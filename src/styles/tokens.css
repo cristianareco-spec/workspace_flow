@@ -1,0 +1,93 @@
+/* Tokens do design system. A marca entra por duas variáveis, definidas em src/config.ts:
+   --accent (cor de acento) e --ink / --ink-rgb (cor de tinta). Todo o resto deriva delas. */
+:root {
+  --accent: #3A5CCC;
+  --ink: #161B26;
+  --ink-rgb: 22 27 38;
+
+  /* Superfícies e texto — tema claro */
+  --canvas: color-mix(in oklab, var(--ink) 4%, white);
+  --dot: rgb(var(--ink-rgb) / 0.10);
+  --surface: #FFFFFF;
+  --surface-2: color-mix(in oklab, var(--ink) 8%, white);
+  --border: rgb(var(--ink-rgb) / 0.12);
+  --border-strong: rgb(var(--ink-rgb) / 0.20);
+  --text: var(--ink);
+  --text-2: color-mix(in oklab, var(--ink) 76%, white);
+  --text-3: color-mix(in oklab, var(--ink) 66%, white);
+  --avatar: color-mix(in oklab, var(--ink) 14%, white);
+  --line: rgb(var(--ink-rgb) / 0.36);
+  --hover: rgb(var(--ink-rgb) / 0.06);
+  --dim: rgb(var(--ink-rgb) / 0.6);
+
+  /* Acento */
+  --accent-hover: color-mix(in oklab, var(--accent) 86%, black);
+  --accent-bg: color-mix(in srgb, var(--accent) 7%, transparent);
+  --accent-line: var(--accent);
+
+  /* Cor por tipo de elemento (só ícone e tag) */
+  --k-step: var(--accent);
+  --k-decision: #B54708;
+  --k-milestone: #067647;
+  --k-doc: #B42318;
+  --k-image: #0E7490;
+  --k-media: #A3366B;
+  --k-link: #475467;
+  --k-checklist: #3E4784;
+  --k-note: #8A6A00;
+  --note-bg: #FFF7DB;
+  --note-border: rgba(138, 106, 0, 0.18);
+
+  /* Saúde */
+  --ok: #067647;
+  --warn: #B54708;
+  --crit: #B42318;
+  --ok-bg: rgba(6, 118, 71, 0.08);
+  --warn-bg: rgba(181, 71, 8, 0.08);
+  --crit-bg: rgba(180, 35, 24, 0.08);
+
+  /* Tipografia */
+  --font: Geist, system-ui, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, monospace;
+  --serif: 'Instrument Serif', Georgia, serif;
+
+  /* Raios */
+  --r-tag: 6px;
+  --r-ctl: 8px;
+  --r-card: 12px;
+  --r-panel: 16px;
+
+  /* Elevação */
+  --e1: 0 1px 2px rgb(var(--ink-rgb) / 0.06);
+  --e2: 0 4px 12px rgb(var(--ink-rgb) / 0.08);
+  --e3: 0 12px 32px rgb(var(--ink-rgb) / 0.12);
+  --e4: 0 24px 64px rgb(var(--ink-rgb) / 0.18);
+
+  /* Movimento */
+  --t-fast: 80ms;
+  --t-click: 140ms;
+  --t-panel: 220ms;
+  --t-camera: 380ms;
+  --t-open: 520ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.4, 0, 1, 1);
+}
+
+[data-theme='dark'] {
+  --canvas: color-mix(in oklab, var(--ink) 60%, black);
+  --dot: rgba(245, 246, 248, 0.07);
+  --surface: color-mix(in oklab, var(--ink) 92%, white);
+  --surface-2: color-mix(in oklab, var(--ink) 84%, white);
+  --border: rgba(245, 246, 248, 0.10);
+  --border-strong: rgba(245, 246, 248, 0.18);
+  --text: #F5F6F8;
+  --text-2: #A9B1C7;
+  --text-3: #A9B1C7;
+  --avatar: color-mix(in oklab, var(--ink) 72%, white);
+  --line: rgba(245, 246, 248, 0.32);
+  --hover: rgba(245, 246, 248, 0.06);
+  --accent-hover: color-mix(in oklab, var(--accent) 86%, white);
+  --accent-bg: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-line: color-mix(in oklab, var(--accent) 60%, white);
+}
