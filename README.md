@@ -31,11 +31,25 @@ npm run dev      # http://localhost:5173
 npm run build
 ```
 
+## App de desktop (Windows)
+
+O mesmo código vira um app instalável com Electron.
+
+- **Instalador pronto:** no GitHub, abra Actions > App Windows > a execução mais recente e baixe
+  `Trama-instalador-windows` em Artifacts. Dentro está `Trama-Setup-<versão>.exe`.
+  Ao criar uma tag `v*` (ex.: `v0.1.0`), o instalador também sai em Releases.
+- **Montar na sua máquina (Windows):** `npm install` e `npm run dist:win`; o `.exe` fica em `release/`.
+- **Abrir sem instalar, para testar:** `npm run app`.
+
+O instalador não tem assinatura digital ainda, então o Windows mostra o aviso do SmartScreen:
+clique em "Mais informações" e depois em "Executar assim mesmo".
+
 ## Stack
 
 - React + TypeScript + Vite
 - React Flow (`@xyflow/react`): canvas, zoom, conexões
 - Motion: abertura do conteúdo (câmera 380ms + expansão 520ms)
+- Electron + electron-builder: app de desktop e instalador do Windows
 - Zustand: estado; por enquanto salvo no `localStorage` (chave `<nome-do-app>:v1`)
 
 ## Estrutura
