@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "app": "vite build && electron .",
-    "dist:win": "vite build && electron-builder --win nsis"
+    "dist:win": "vite build && electron-builder --win nsis --publish never"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
