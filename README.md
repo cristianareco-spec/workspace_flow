@@ -37,7 +37,8 @@ O mesmo código vira um app instalável com Electron.
 
 - **Instalador pronto:** no GitHub, abra Actions > App Windows > a execução mais recente e baixe
   `Trama-instalador-windows` em Artifacts. Dentro está `Trama-Setup-<versão>.exe`.
-  Ao criar uma tag `v*` (ex.: `v0.1.0`), o instalador também sai em Releases.
+  Para publicar em Releases, envie um commit com `[release]` na mensagem (ou uma tag `v*`);
+  a versão vem do `package.json`.
 - **Montar na sua máquina (Windows):** `npm install` e `npm run dist:win`; o `.exe` fica em `release/`.
 - **Abrir sem instalar, para testar:** `npm run app`.
 
