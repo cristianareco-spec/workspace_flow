@@ -1,12 +1,19 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MiniMap, useReactFlow, useViewportStore } from '@xyflow/react';
-import { Avatar, HealthTag, Icon, PersonName } from '../../components/ui';
+import { Avatar, HealthTag, Icon } from '../../components/ui';
+import { Markdown } from '../../components/Markdown';
+import { useTrama } from '../../data/store';
 import type { IconName } from '../../components/icons';
 import { KIND, STEP_STATUS, type Attachment, type PhaseData, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 
 /* ---------- Barra superior (48px) ---------- */
-export function TopBar({ space, onRename, people, online }: { space: Space; onRename: (v: string) => void; people: string[]; online: string[] }) {
+export type View = 'mapa' | 'cronograma' | 'trilha';
+
+export function TopBar({ space, onRename, people, online, view, setView, onSearch, onPresent, onShare }: {
+  space: Space; onRename: (v: string) => void; people: string[]; online: string[];
+  view: View; setView: (v: View) => void; onSearch: () => void; onPresent: () => void; onShare: () => void;
+}) {
   const [editing, setEditing] = useState(false);
   return (
     <header className="cv-header">
@@ -27,9 +34,9 @@ export function TopBar({ space, onRename, people, online }: { space: Space; onRe
         )}
       </div>
       <div className="center seg">
-        <span className="on"><Icon name="grid" />Mapa</span>
-        <button disabled title="Próxima etapa da construção"><Icon name="cal" />Cronograma</button>
-        <button disabled title="Próxima etapa da construção"><Icon name="route" />Trilha</button>
+        <button className={view === 'mapa' ? 'on' : ''} onClick={() => setView('mapa')}><Icon name="grid" />Mapa</button>
+        <button className={view === 'cronograma' ? 'on' : ''} onClick={() => setView('cronograma')}><Icon name="cal" />Cronograma</button>
+        <button className={view === 'trilha' ? 'on' : ''} onClick={() => setView('trilha')}><Icon name="route" />Trilha</button>
       </div>
       <div className="row" style={{ gap: 8 }}>
         <span className="av-stack">
@@ -37,9 +44,9 @@ export function TopBar({ space, onRename, people, online }: { space: Space; onRe
             <Avatar key={p} id={p} style={online.includes(p) ? { boxShadow: '0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink)' } : undefined} />
           ))}
         </span>
-        <button className="btn g i" aria-label="Buscar ⌘K"><Icon name="search" /></button>
-        <button className="btn"><Icon name="play" />Apresentar</button>
-        <button className="btn p"><Icon name="share" />Compartilhar</button>
+        <button className="btn g i" aria-label="Buscar ⌘K" title="Buscar (⌘K)" onClick={onSearch}><Icon name="search" /></button>
+        <button className="btn" onClick={onPresent}><Icon name="play" />Apresentar</button>
+        <button className="btn p" onClick={onShare}><Icon name="share" />Compartilhar</button>
       </div>
     </header>
   );
@@ -160,12 +167,17 @@ function MaterialRow({ n, muted, onClick }: { n: TramaNode; muted?: boolean; onC
 const ATT_ICON: Record<Attachment['kind'], IconName> = { doc: 'doc', image: 'img', media: 'media', note: 'note', checklist: 'check' };
 const ATT_COLOR: Record<Attachment['kind'], string> = { doc: 'var(--k-doc)', image: 'var(--k-image)', media: 'var(--k-media)', note: 'var(--k-note)', checklist: 'var(--k-checklist)' };
 
-export function Inspector({ node, phase, space, flowIn, flowOut, onClose, onOpen, onUpdate }: {
-  node: TramaNode; phase?: string; space: string; flowIn: string; flowOut: string;
-  onClose: () => void; onOpen: (ref: string) => void; onUpdate: (patch: Record<string, unknown>) => void;
+export function Inspector({ node, phase, space, flowIn, flowOut, materials, onClose, onOpen, onOpenBody, onUpdate, onAttach, onUpload, onAction }: {
+  node: TramaNode; phase?: string; space: string; flowIn: string; flowOut: string; materials: TramaNode[];
+  onClose: () => void; onOpen: (ref: string) => void; onOpenBody: () => void; onUpdate: (patch: Record<string, unknown>) => void;
+  onAttach: (ref: string) => void; onUpload: () => void; onAction: (a: 'duplicate' | 'delete' | 'trail') => void;
 }) {
   const d = node.data as StepData;
+  const people = useTrama((s) => s.people);
+  const [menu, setMenu] = useState<'attach' | 'more' | null>(null);
   const firstOpenable = d.attachments.find((a) => a.ref && a.kind !== 'note' && a.kind !== 'checklist');
+  const attached = new Set(d.attachments.map((a) => a.ref));
+  const free = materials.filter((m) => !attached.has(m.id));
   return (
     <aside className="float pop cv-float" style={{ right: 12, top: 60, width: 288, maxHeight: 'calc(100vh - 140px)', overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -174,33 +186,72 @@ export function Inspector({ node, phase, space, flowIn, flowOut, onClose, onOpen
       </div>
       <div>
         <input key={node.id + d.title} defaultValue={d.title} aria-label="Título da etapa" className="h3"
-          style={{ border: 0, outline: 0, padding: 0, width: '100%', background: 'transparent', fontSize: 16, fontWeight: 600 }}
+          style={{ border: 0, outline: 0, padding: 0, width: '100%', background: 'transparent', fontSize: 16, fontWeight: 600, color: 'var(--text)' }}
           onBlur={(e) => e.currentTarget.value.trim() && e.currentTarget.value !== d.title && onUpdate({ title: e.currentTarget.value.trim() })}
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }} />
         <div className="t3" style={{ fontSize: 12, lineHeight: '16px' }}>{phase ? `Fase ${phase} · ` : ''}{space}</div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '92px minmax(0,1fr)', gap: '10px 8px', fontSize: 13, lineHeight: '18px', alignItems: 'center' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '92px minmax(0,1fr)', gap: '8px 8px', fontSize: 13, lineHeight: '18px', alignItems: 'center' }}>
         <span className="t3">Responsável</span>
-        <span className="row" style={{ gap: 6 }}><Avatar id={d.owner} sm /><PersonName id={d.owner} /></span>
-        <span className="t3">Duração</span><span className="mono" style={{ fontSize: 12 }}>{d.minutes} MIN</span>
+        <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}><Avatar id={d.owner} sm />
+          <select className="insp-sel" value={d.owner} aria-label="Responsável" onChange={(e) => onUpdate({ owner: e.target.value })}>
+            {!people[d.owner] && <option value={d.owner}>{d.owner}</option>}
+            {Object.entries(people).map(([id, p]) => <option key={id} value={id}>{p.name}</option>)}
+          </select>
+        </span>
+        <span className="t3">Duração</span>
+        <span className="row" style={{ gap: 4 }}>
+          <input key={node.id + d.minutes} className="insp-sel mono" type="number" min={1} defaultValue={d.minutes} aria-label="Duração em minutos" style={{ width: 56 }}
+            onBlur={(e) => Number(e.currentTarget.value) > 0 && Number(e.currentTarget.value) !== d.minutes && onUpdate({ minutes: Number(e.currentTarget.value) })}
+            onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }} />
+          <span className="mono t3">MIN</span>
+        </span>
         <span className="t3">Status</span>
-        <span className="row" style={{ gap: 6 }}><span className={`status-dot ${d.status}`} />{STEP_STATUS[d.status]}</span>
+        <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}><span className={`status-dot ${d.status}`} />
+          <select className="insp-sel" value={d.status} aria-label="Status" onChange={(e) => onUpdate({ status: e.target.value })}>
+            {(Object.keys(STEP_STATUS) as (keyof typeof STEP_STATUS)[]).map((k) => <option key={k} value={k}>{STEP_STATUS[k]}</option>)}
+          </select>
+        </span>
       </div>
       <div className="divider-h" />
       <div>
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <span className="mono t3">ANEXOS · {d.attachments.length}</span>
-          <button className="btn g" style={{ height: 24, padding: '0 6px', fontSize: 12 }}><Icon name="plus" />Anexar</button>
+          <span className="mono t3">CONTEÚDO</span>
+          <button className="btn g" style={{ height: 24, padding: '0 6px', fontSize: 12 }} onClick={onOpenBody}>{d.body ? 'Abrir' : 'Escrever'}</button>
         </div>
+        {d.body ? <div className="content-box" style={{ marginTop: 6 }}><Markdown text={d.body.slice(0, 600)} /></div>
+          : <div className="t3" style={{ fontSize: 12, marginTop: 4 }}>Sem conteúdo escrito.</div>}
+      </div>
+      <div className="divider-h" />
+      <div style={{ position: 'relative' }}>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <span className="mono t3">ANEXOS · {d.attachments.length}</span>
+          <button className="btn g" style={{ height: 24, padding: '0 6px', fontSize: 12 }} onClick={() => setMenu(menu === 'attach' ? null : 'attach')} aria-expanded={menu === 'attach'}><Icon name="plus" />Anexar</button>
+        </div>
+        {menu === 'attach' && (
+          <div className="float pop menu" style={{ right: 0, top: 28 }} role="menu">
+            <button className="trow" onClick={() => { setMenu(null); onUpload(); }}><Icon name="upload" />Enviar arquivo…</button>
+            <div className="lbl mono t3">MATERIAIS DO ESPAÇO</div>
+            {free.length === 0 && <div className="t3" style={{ padding: '4px 8px 8px', fontSize: 12 }}>Nenhum outro material.</div>}
+            {free.map((m) => {
+              const k = KIND[m.type as keyof typeof KIND];
+              const md = m.data as Record<string, unknown>;
+              return <button key={m.id} className="trow" onClick={() => { setMenu(null); onAttach(m.id); }}><Icon name={k.icon} style={{ color: k.color }} /><span className="ell">{String(md.title ?? md.text ?? k.label)}</span></button>;
+            })}
+          </div>
+        )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 6 }}>
           {d.attachments.map((a, i) => (
-            <button key={i} className="trow" style={{ height: 'auto', minHeight: 32, padding: '6px 8px' }} onClick={() => a.ref && onOpen(a.ref)}>
-              <Icon name={ATT_ICON[a.kind]} style={{ color: ATT_COLOR[a.kind] }} />
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span className="ell" style={{ display: 'block' }}>{a.title}</span>
-                <span className="mono t3">{a.meta}</span>
-              </span>
-            </button>
+            <div key={i} className="row" style={{ gap: 0, flexWrap: 'nowrap' }}>
+              <button className="trow" style={{ height: 'auto', minHeight: 32, padding: '6px 8px', flex: 1 }} onClick={() => a.ref && onOpen(a.ref)}>
+                <Icon name={ATT_ICON[a.kind]} style={{ color: ATT_COLOR[a.kind] }} />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span className="ell" style={{ display: 'block' }}>{a.title}</span>
+                  <span className="mono t3">{a.meta}</span>
+                </span>
+              </button>
+              <button className="btn g i" style={{ width: 24, height: 24 }} aria-label={`Desanexar ${a.title}`} title="Desanexar" onClick={() => onUpdate({ attachments: d.attachments.filter((_, j) => j !== i) })}><Icon name="x" size={12} /></button>
+            </div>
           ))}
         </div>
       </div>
@@ -208,11 +259,18 @@ export function Inspector({ node, phase, space, flowIn, flowOut, onClose, onOpen
       <div style={{ display: 'grid', gridTemplateColumns: '92px minmax(0,1fr)', gap: 8, fontSize: 13, lineHeight: '18px' }}>
         <span className="t3">Entra de</span><span>{flowIn}</span>
         <span className="t3">Sai para</span><span>{flowOut}</span>
-        <span className="t3">Na trilha</span><span>{d.trail ?? 'Sem verificação'}</span>
+        <span className="t3">Na trilha</span><span>{d.done ? 'Concluída' : d.trail ?? 'Sem verificação'}</span>
       </div>
-      <div className="row" style={{ gap: 8 }}>
-        <button className="btn p" style={{ flex: 1 }} disabled={!firstOpenable} onClick={() => firstOpenable?.ref && onOpen(firstOpenable.ref)}>Abrir conteúdo</button>
-        <button className="btn i" aria-label="Mais ações"><Icon name="more" /></button>
+      <div className="row" style={{ gap: 8, position: 'relative' }}>
+        <button className="btn p" style={{ flex: 1 }} disabled={!firstOpenable && !d.body} onClick={() => (firstOpenable?.ref ? onOpen(firstOpenable.ref) : onOpenBody())}>Abrir conteúdo</button>
+        <button className="btn i" aria-label="Mais ações" aria-expanded={menu === 'more'} onClick={() => setMenu(menu === 'more' ? null : 'more')}><Icon name="more" /></button>
+        {menu === 'more' && (
+          <div className="float pop menu" style={{ right: 0, bottom: 40 }} role="menu">
+            <button className="trow" onClick={() => { setMenu(null); onAction('trail'); }}><Icon name="route" />Ver na trilha</button>
+            <button className="trow" onClick={() => { setMenu(null); onAction('duplicate'); }}><Icon name="stack" />Duplicar etapa</button>
+            <button className="trow" style={{ color: 'var(--crit)' }} onClick={() => { setMenu(null); onAction('delete'); }}><Icon name="x" />Excluir etapa</button>
+          </div>
+        )}
       </div>
     </aside>
   );
@@ -261,7 +319,7 @@ export const TOOLS: [Tool, string, string, IconName][] = [
   ['n', 'Nota', 'N', 'note'], ['t', 'Texto', 'T', 'text'], ['f', 'Fase', 'F', 'frame'], ['c', 'Conector', 'C', 'conn'],
 ];
 
-export function Toolbar({ tool, setTool, onUpload, onClaude }: { tool: Tool; setTool: (t: Tool) => void; onUpload: () => void; onClaude: () => void }) {
+export function Toolbar({ tool, setTool, onUpload, onClaude, aiOn }: { tool: Tool; setTool: (t: Tool) => void; onUpload: () => void; onClaude: () => void; aiOn?: boolean }) {
   return (
     <div className="float row cv-float" role="toolbar" aria-label="Ferramentas"
       style={{ left: '50%', transform: 'translateX(-50%)', bottom: 16, padding: 4, borderRadius: 12, gap: 2 }}>
@@ -279,7 +337,7 @@ export function Toolbar({ tool, setTool, onUpload, onClaude }: { tool: Tool; set
         <span className="tip"><span className="tipb">Enviar arquivo<span className="kbd">⌘U</span></span></span>
       </span>
       <span className="divider-v" style={{ margin: '0 4px' }} />
-      <button className="btn g" style={{ height: 36 }} onClick={onClaude}>Claude</button>
+      <button className={`btn ${aiOn ? 'on' : 'g'}`} style={{ height: 36 }} onClick={onClaude} aria-pressed={aiOn}>Claude</button>
     </div>
   );
 }

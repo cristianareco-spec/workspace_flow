@@ -45,13 +45,56 @@ O mesmo código vira um app instalável com Electron.
 O instalador não tem assinatura digital ainda, então o Windows mostra o aviso do SmartScreen:
 clique em "Mais informações" e depois em "Executar assim mesmo".
 
+### Atualização automática
+
+A partir da 0.2.0 o app procura versão nova no GitHub Releases ao abrir e a cada 4 horas,
+baixa em segundo plano e mostra "Reiniciar e atualizar". Ajustes > Atualizações tem
+"Procurar agora". Quem está na 0.1.0 instala a 0.2.0 uma vez, à mão.
+
+### Onde ficam os dados
+
+Tudo fica no computador, em `%APPDATA%\Trama` (Windows):
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `dados.json` | espaços, quadros, pessoas, ajustes e registro da IA |
+| `arquivos/` | PDFs, imagens e demais materiais enviados |
+| `backups/` | uma cópia de `dados.json` por dia, últimos 14 dias |
+| `chaves.bin` | chaves de IA, cifradas pelo Windows (safeStorage) |
+
+Ajustes > Armazenamento abre a pasta, exporta um backup e restaura um backup.
+
+## Inteligência artificial
+
+Em Ajustes > Inteligência artificial, cole a chave de API do Claude (Anthropic), do ChatGPT
+(OpenAI) ou do Gemini (Google) e escolha o modelo. No canvas, o botão de IA abre o painel:
+descreva a implantação, o treinamento ou o planejamento e a IA monta fases, etapas, decisões,
+marcos, checklists e o conteúdo de cada etapa. Tudo chega como rascunho tracejado:
+**Aplicar**, **Revisar um a um** ou **Descartar**.
+
+Sem chave, use **Colar resposta**: o app copia as instruções e o formato, você cola em
+qualquer chat (claude.ai, ChatGPT, Gemini) e cola a resposta de volta.
+
+No Claude, o app usa os *fallbacks* do servidor: se o modelo principal recusar um pedido,
+a Anthropic tenta outro modelo automaticamente.
+
+### Claude Desktop (MCP)
+
+O app traz um servidor MCP. Em Ajustes > Conectar ao Claude Desktop, clique em
+"Instalar no Claude Desktop" e reinicie o Claude Desktop. Ferramentas: `listar_espacos`,
+`ler_mapa`, `criar_espaco`, `adicionar_ao_espaco`. O que o Claude cria também chega como
+rascunho, e cada ação fica no registro da mesma tela.
+
 ## Stack
 
 - React + TypeScript + Vite
 - React Flow (`@xyflow/react`): canvas, zoom, conexões
 - Motion: abertura do conteúdo (câmera 380ms + expansão 520ms)
 - Electron + electron-builder: app de desktop e instalador do Windows
-- Zustand: estado; por enquanto salvo no `localStorage` (chave `<nome-do-app>:v1`)
+- Zustand: estado; salvo em `dados.json` no app de desktop e no `localStorage` no navegador
+- pdf.js: leitura e recorte de PDFs
+- electron-updater: atualização pelo GitHub Releases
+- SDK da Anthropic, APIs da OpenAI e do Gemini: geração de mapas
 
 ## Estrutura
 
@@ -66,7 +109,16 @@ src/
   demo/seed.ts             conteúdo de exemplo, carregado só com VITE_DEMO diferente de false
   data/store.ts            pessoas, espaços, quadro de cada espaço e atividade (vira o banco depois)
   screens/Espacos.tsx      tela 02
-  screens/canvas/          telas 03, 04 e 10 (canvas, conteúdo aberto, canvas vazio)
+  screens/canvas/          canvas, conteúdo aberto, cronograma, trilha, painel de IA
+  screens/Trilhas|Materiais|Pessoas|Ajustes.tsx
+  ai/map.ts                mapa da IA -> rascunhos no canvas (layout)
+  ai/mcp.ts                ferramentas MCP executadas no app
+  platform.ts              ponte com o Electron (arquivos, IA, atualização)
+electron/
+  main.cjs                 janela, dados em disco, IA, atualização, ponte MCP
+  ai.cjs                   chamadas ao Claude, ChatGPT e Gemini
+  map-schema.json          instruções e formato do mapa gerado pela IA
+  mcp-stdio.cjs            servidor MCP usado pelo Claude Desktop
 ```
 
 ## Atalhos do canvas

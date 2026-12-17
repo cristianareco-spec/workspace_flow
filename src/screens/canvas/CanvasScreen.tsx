@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ConnectionMode, ReactFlow, ReactFlowProvider, SelectionMode, ViewportPortal, useEdgesState, useNodesState, useOnSelectionChange, useOnViewportChange, useReactFlow, useViewportStore,
   type Connection, type FinalConnectionState, type OnConnectEnd, type Viewport,
@@ -7,12 +7,18 @@ import {
 import { useReducedMotion } from 'motion/react';
 import { useTrama } from '../../data/store';
 import { config } from '../../config';
-import { type PhaseData, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
+import { KIND, type Attachment, type PhaseData, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { Icon, PersonName, Toast } from '../../components/ui';
 import { CanvasCtx, useCanvasUI } from './context';
 import { nodeTypes } from './nodes';
 import { EdgeMarkers, edgeTypes } from './edges';
-import { Inspector, MapAndZoom, QuickMenu, StructurePanel, TopBar, Toolbar, type Tool } from './Chrome';
+import { Inspector, MapAndZoom, QuickMenu, StructurePanel, TopBar, Toolbar, type Tool, type View } from './Chrome';
+import { AiPanel, type Turn } from './AiPanel';
+import { Cronograma, TrilhaView, orderedPhases } from './views';
+import { SearchPalette, ShareDialog } from './dialogs';
+import { storeFile } from '../../platform';
+import { applyDraft, isDraft, layoutMap, type AiMap } from '../../ai/map';
+import { pdfPageCount } from './pdf';
 import { FocusPanel, type Annotation, type Rect } from './FocusPanel';
 
 export default function CanvasRoute() {
@@ -25,18 +31,39 @@ export default function CanvasRoute() {
 }
 
 type Snapshot = { nodes: TramaNode[]; edges: TramaEdge[] };
+const EMPTY_BOARD = { nodes: [] as TramaNode[], edges: [] as TramaEdge[] };
+const MATERIAL = new Set(['doc', 'image', 'media', 'link', 'checklist', 'note']);
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 function CanvasScreen({ spaceId }: { spaceId: string }) {
   const space = useTrama((s) => s.spaces.find((x) => x.id === spaceId));
-  const board = useTrama((s) => s.boards[spaceId]);
+  const board = useTrama((s) => s.boards[spaceId]) ?? EMPTY_BOARD;
+  const updateAiLog = useTrama((s) => s.updateAiLog);
   const saveBoard = useTrama((s) => s.saveBoard);
   const renameSpace = useTrama((s) => s.renameSpace);
   const me = useTrama((s) => s.me);
 
-  const [nodes, setNodes, onNodesChange] = useNodesState<TramaNode>(board?.nodes ?? []);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<TramaEdge>(board?.edges ?? []);
+  const [nodes, setNodes, onNodesChange] = useNodesState<TramaNode>(board.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<TramaEdge>(board.edges);
+  // Mudanças vindas de fora da tela (IA pelo MCP, restauração de backup): recarrega o quadro.
+  const seenRev = useRef(board.rev ?? 0);
+  useEffect(() => {
+    if ((board.rev ?? 0) === seenRev.current) return;
+    seenRev.current = board.rev ?? 0;
+    setNodes(board.nodes);
+    setEdges(board.edges);
+  }, [board, setNodes, setEdges]);
+  const [params, setParams] = useSearchParams();
+  const view = (params.get('view') as View | null) ?? 'mapa';
+  const setView = useCallback((v: View) => setParams((p) => { const n = new URLSearchParams(p); if (v === 'mapa') n.delete('view'); else n.set('view', v); n.delete('node'); return n; }, { replace: true }), [setParams]);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [review, setReview] = useState<{ batch?: string; ids: string[]; i: number } | null>(null);
+  const [search, setSearch] = useState(false);
+  const [share, setShare] = useState(false);
+  const [present, setPresent] = useState<number | null>(null);
+  const attachTo = useRef<string | null>(null);
   const rf = useReactFlow<TramaNode, TramaEdge>();
   const reduce = useReducedMotion();
 
@@ -84,9 +111,10 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
   }, []);
 
   useEffect(() => {
+    if (!space) return;
     const t = window.setTimeout(() => saveBoard(spaceId, { nodes: nodes.map(stripRuntime), edges, viewport: rf.getViewport() }), 400);
     return () => window.clearTimeout(t);
-  }, [nodes, edges, spaceId, saveBoard, rf]);
+  }, [nodes, edges, spaceId, saveBoard, rf, space]);
 
   /* ---------- Criação de elementos ---------- */
   const phaseAt = useCallback((p: { x: number; y: number }) => {
@@ -207,16 +235,18 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
     const made: TramaNode[] = [];
     const at = () => ({ x: base.x + made.length * 24, y: base.y + made.length * 24 });
     for (const f of files) {
-      const url = URL.createObjectURL(f);
+      const name = f.name || (f.type.startsWith('image/') ? 'imagem-colada.png' : 'arquivo');
+      const url = await storeFile(f, name);
       if (f.type.startsWith('image/')) {
-        const persistent = f.size < 1_500_000 ? await toDataUrl(f) : url;
-        made.push(makeNode('image', at(), { title: f.name || 'imagem-colada.png', url: persistent }));
+        made.push(makeNode('image', at(), { title: name, url }));
       } else if (f.type === 'application/pdf') {
-        made.push(makeNode('doc', at(), { title: f.name, pages: await countPdfPages(f), url }));
+        made.push(makeNode('doc', at(), { title: name, pages: await pdfPageCount(url).catch(() => 1), url }));
       } else if (f.type.startsWith('video/') || f.type.startsWith('audio/')) {
-        made.push(makeNode('media', at(), { title: f.name, minutes: Math.max(1, Math.round((await mediaDuration(url)) / 60)), url }));
+        made.push(makeNode('media', at(), { title: name, minutes: Math.max(1, Math.round((await mediaDuration(url)) / 60)), url }));
+      } else if (/^text\/|json|markdown/.test(f.type) || /\.(md|txt)$/i.test(name)) {
+        made.push(makeNode('doc', at(), { title: name, pages: 1, body: await f.text() }));
       } else {
-        made.push(makeNode('doc', at(), { title: f.name, pages: 1 }));
+        made.push(makeNode('doc', at(), { title: name, pages: 1, url }));
       }
     }
     for (const t of texts) {
@@ -226,13 +256,24 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
       else made.push(makeNode('note', at(), { text: s }));
     }
     if (!made.length) return;
+    const stepId = attachTo.current;
+    attachTo.current = null;
+    const step = stepId ? live.current.nodes.find((n) => n.id === stepId) : undefined;
+    if (step) {
+      // Enviado pelo "Anexar" do inspetor: o material vai para a fase da etapa, logo abaixo dela, já ligado.
+      const placed = made.map((m, i) => ({ ...m, parentId: step.parentId, position: { x: step.position.x + i * 24, y: step.position.y + 150 + i * 24 } }));
+      addNodes(placed, placed.map((m) => ({ id: uid(), source: m.id, target: step.id, sourceHandle: 't', targetHandle: 'b', type: 'flow', data: { attach: true } })), false);
+      setNodes((ns) => ns.map((n) => (n.id === step.id ? { ...n, data: { ...n.data, attachments: [...(n.data as StepData).attachments, ...placed.map(attachmentOf)] } } : n)));
+      say(placed.length === 1 ? 'Arquivo anexado à etapa' : `${placed.length} arquivos anexados`);
+      return;
+    }
     addNodes(made);
     say(made.length === 1 ? '1 item colado' : `${made.length} itens colados`);
-  }, [rf, makeNode, addNodes, say]);
+  }, [rf, makeNode, addNodes, say, setNodes]);
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      if (isTyping(e.target) || focus) return;
+      if (isTyping(e.target) || focus || view !== 'mapa') return;
       const files = Array.from(e.clipboardData?.files ?? []);
       const text = e.clipboardData?.getData('text/plain') ?? '';
       if (!files.length && !text) return;
@@ -241,7 +282,158 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [ingest, focus]);
+  }, [ingest, focus, view]);
+
+  /* ---------- IA: rascunhos, aplicar, revisar, descartar ---------- */
+  const onMap = useCallback((map: AiMap) => {
+    const batch = 'ia-' + Date.now().toString(36);
+    const out = layoutMap(map, live.current.nodes, useTrama.getState().me, { batch, activeFirst: !live.current.nodes.some((n) => n.type === 'phase') });
+    addNodes(out.nodes, out.edges, false);
+    const minutes = out.nodes.reduce((m, n) => m + (n.type === 'step' ? Number((n.data as StepData).minutes) || 0 : 0), 0);
+    window.setTimeout(() => {
+      const ph = out.nodes.filter((n) => n.type === 'phase');
+      if (!ph.length) return;
+      const x0 = Math.min(...ph.map((n) => n.position.x));
+      const y0 = Math.min(...ph.map((n) => n.position.y));
+      const x1 = Math.max(...ph.map((n) => n.position.x + (n.data as PhaseData).w));
+      const y1 = Math.max(...ph.map((n) => n.position.y + (n.data as PhaseData).h));
+      rf.fitBounds({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 }, { padding: 0.15, duration: reduce ? 0 : 520 });
+    }, 60);
+    return { batch, count: out.count, minutes };
+  }, [addNodes, rf, reduce]);
+
+  const settle = useCallback((batch: string | undefined, result: 'applied' | 'discarded') => {
+    setTurns((t) => t.map((x) => {
+      if (batch && x.batch !== batch) return x;
+      if (x.status !== 'draft') return x;
+      if (x.logAt) updateAiLog(x.logAt, result === 'applied' ? 'Aplicado' : 'Descartado');
+      return { ...x, status: result };
+    }));
+    if (!batch || batch.startsWith('mcp-')) {
+      useTrama.getState().aiLog.filter((l) => l.spaceId === spaceId && l.result === 'Aguardando revisão').forEach((l) => updateAiLog(l.at, result === 'applied' ? 'Aplicado' : 'Descartado'));
+    }
+  }, [updateAiLog, spaceId]);
+
+  const applyBatch = useCallback((batch?: string) => {
+    checkpoint();
+    setNodes((ns) => ns.map((n) => applyDraft(n, batch)));
+    setEdges((es) => es.map((e) => applyDraft(e, batch)));
+    settle(batch, 'applied');
+    setReview(null);
+    say('Rascunhos aplicados');
+  }, [checkpoint, setNodes, setEdges, settle, say]);
+
+  const discardBatch = useCallback((batch?: string) => {
+    checkpoint();
+    const gone = new Set(live.current.nodes.filter((n) => isDraft(n, batch)).map((n) => n.id));
+    setNodes((ns) => ns.filter((n) => !gone.has(n.id)));
+    setEdges((es) => es.filter((e) => !isDraft(e, batch) && !gone.has(e.source) && !gone.has(e.target)));
+    settle(batch, 'discarded');
+    setReview(null);
+    say('Rascunhos descartados');
+  }, [checkpoint, setNodes, setEdges, settle, say]);
+
+  const reviewItem = useCallback((r: { ids: string[]; i: number }) => {
+    const id = r.ids[r.i];
+    const internal = id ? rf.getInternalNode(id) : undefined;
+    setNodes((ns) => ns.map((n) => ({ ...n, className: isDraft(n) ? (n.id === id ? 'draft-node review-focus' : 'draft-node') : n.className })));
+    if (internal) {
+      const { x, y } = internal.internals.positionAbsolute;
+      rf.setCenter(x + (internal.measured.width ?? 280) / 2, y + (internal.measured.height ?? 100) / 2, { zoom: Math.max(rf.getZoom(), 0.9), duration: reduce ? 0 : 380 });
+    }
+  }, [rf, reduce, setNodes]);
+
+  const startReview = useCallback((batch?: string) => {
+    const ids = live.current.nodes.filter((n) => isDraft(n, batch) && n.type !== 'phase').map((n) => n.id);
+    if (!ids.length) { applyBatch(batch); return; }
+    const r = { batch, ids, i: 0 };
+    setReview(r);
+    setAiOpen(false);
+    reviewItem(r);
+  }, [applyBatch, reviewItem]);
+
+  const reviewStep = useCallback((keep: boolean) => {
+    if (!review) return;
+    const id = review.ids[review.i];
+    checkpoint();
+    if (keep) setNodes((ns) => ns.map((n) => (n.id === id ? applyDraft(n) : n)));
+    else {
+      setNodes((ns) => ns.filter((n) => n.id !== id));
+      setEdges((es) => es.filter((e) => e.source !== id && e.target !== id));
+    }
+    const next = { ...review, i: review.i + 1 };
+    if (next.i >= review.ids.length) {
+      // Fim da revisão: fases e ligações que sobraram viram definitivas.
+      window.setTimeout(() => applyBatch(review.batch), 0);
+      return;
+    }
+    setReview(next);
+    window.setTimeout(() => reviewItem(next), 0);
+  }, [review, checkpoint, setNodes, setEdges, applyBatch, reviewItem]);
+
+  /* ---------- Apresentar: fase a fase, em tela cheia ---------- */
+  const slides = useMemo(() => {
+    const ph = orderedPhases(nodes);
+    return ph.length ? ph.map((p) => ({ id: p.id, title: (p.data as PhaseData).title, rect: { x: p.position.x, y: p.position.y, width: (p.data as PhaseData).w, height: (p.data as PhaseData).h } })) : [];
+  }, [nodes]);
+  const goSlide = useCallback((i: number) => {
+    if (!slides.length) { rf.fitView({ padding: 0.1, duration: reduce ? 0 : 520 }); setPresent(0); return; }
+    const k = Math.max(0, Math.min(slides.length - 1, i));
+    setPresent(k);
+    rf.fitBounds(slides[k].rect, { padding: 0.08, duration: reduce ? 0 : 520 });
+  }, [slides, rf, reduce]);
+  const startPresent = useCallback(() => {
+    setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
+    setAiOpen(false);
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    window.setTimeout(() => goSlide(0), 120);
+  }, [goSlide, setNodes]);
+  const stopPresent = useCallback(() => {
+    setPresent(null);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }, []);
+  useEffect(() => {
+    const h = () => { if (!document.fullscreenElement) setPresent(null); };
+    document.addEventListener('fullscreenchange', h);
+    return () => document.removeEventListener('fullscreenchange', h);
+  }, []);
+
+  /* ---------- Inspetor: anexar, duplicar, excluir ---------- */
+  const attach = useCallback((stepId: string, ref: string) => {
+    const m = live.current.nodes.find((n) => n.id === ref);
+    if (!m) return;
+    checkpoint();
+    setNodes((ns) => ns.map((n) => (n.id === stepId ? { ...n, data: { ...n.data, attachments: [...(n.data as StepData).attachments, attachmentOf(m)] } } : n)));
+    setEdges((es) => [...es, { id: uid(), source: ref, target: stepId, sourceHandle: 't', targetHandle: 'b', type: 'flow', data: { attach: true } }]);
+    say('Material anexado à etapa');
+  }, [checkpoint, setNodes, setEdges, say]);
+
+  const stepAction = useCallback((stepId: string, a: 'duplicate' | 'delete' | 'trail') => {
+    const st = live.current.nodes.find((n) => n.id === stepId);
+    if (!st) return;
+    if (a === 'trail') { setView('trilha'); return; }
+    checkpoint();
+    if (a === 'delete') {
+      setNodes((ns) => ns.filter((n) => n.id !== stepId));
+      setEdges((es) => es.filter((e) => e.source !== stepId && e.target !== stepId));
+      say('Etapa excluída');
+      return;
+    }
+    const siblings = live.current.nodes.filter((n) => n.type === 'step' && n.parentId === st.parentId);
+    const nn = String(siblings.reduce((m, x) => Math.max(m, Number((x.data as StepData).n) || 0), 0) + 1).padStart(2, '0');
+    const copy: TramaNode = { ...stripRuntime(st), id: uid(), position: { x: st.position.x + 40, y: st.position.y + 140 }, data: { ...structuredClone(st.data), n: nn, title: `${(st.data as StepData).title} (cópia)` }, selected: true };
+    setNodes((ns) => [...ns.map((n) => ({ ...n, selected: false })), copy]);
+    say('Etapa duplicada');
+  }, [checkpoint, setNodes, setEdges, say, setView]);
+
+  const newNote = useCallback((text: string) => {
+    const vp = rf.getViewport();
+    const c = rf.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    void vp;
+    const n = makeNode('note', { x: c.x - 120, y: c.y - 60 }, { label: 'PENDÊNCIA', text });
+    addNodes([n], [], false);
+    say('Pendência criada como nota no mapa');
+  }, [rf, makeNode, addNodes, say]);
 
   /* ---------- Atalhos ---------- */
   useEffect(() => {
@@ -249,6 +441,14 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
     const down = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
       const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); return; }
+      if (present != null) {
+        if (e.key === 'Escape') stopPresent();
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); goSlide(present + 1); }
+        if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goSlide(present - 1); }
+        return;
+      }
+      if (view !== 'mapa' || search || share) return;
       if (e.key === 'Escape') {
         if (focus) close();
         else if (menu) setMenu(null);
@@ -273,7 +473,7 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
-  }, [focus, menu, close, undo, rf, setNodes, open, setEditing]);
+  }, [focus, menu, close, undo, rf, setNodes, open, setEditing, present, view, search, share, goSlide, stopPresent]);
 
   /* ---------- Derivados ---------- */
   const selected = nodes.filter((n) => n.selected);
@@ -327,6 +527,19 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
     say(`Card de imagem criado e ligado à pág. ${page}`);
   };
 
+  const onCropImage = async (dataUrl: string, page: number) => {
+    if (!focusNode) return;
+    const stepId = focus?.stepId;
+    const blob = await (await fetch(dataUrl)).blob();
+    const title = `Recorte pág. ${page} · ${String((focusNode.data as { title?: string }).title ?? '').replace(/\.pdf$/i, '')}`;
+    const url = await storeFile(blob, `recorte-pag-${page}.png`);
+    const n: TramaNode = { id: uid(), type: 'image', position: { x: focusNode.position.x + 300, y: focusNode.position.y + 20 }, parentId: focusNode.parentId, data: { title, url, sourceDoc: focusNode.id, sourcePage: page } };
+    const es: TramaEdge[] = stepId ? [{ id: uid(), source: n.id, target: stepId, sourceHandle: 't', targetHandle: 'b', type: 'flow', data: { attach: true } }] : [];
+    addNodes([n], es, false);
+    if (stepId) setNodes((ns) => ns.map((x) => (x.id === stepId ? { ...x, data: { ...x.data, attachments: [...(x.data as StepData).attachments, { kind: 'image', title, meta: `ORIGEM PÁG. ${page}`, ref: n.id }] } } : x)));
+    say(`Card de imagem criado a partir da pág. ${page}`);
+  };
+
   const onAnnotate = (a: Annotation) => {
     if (!focusNode) return;
     update(focusNode.id, { notes: [...(((focusNode.data as { notes?: Annotation[] }).notes) ?? []), a] });
@@ -341,7 +554,22 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
     }
   };
 
-  if (!space || !board) {
+  // Links de outras telas: ?node=<id> abre o material ou centraliza o item.
+  const deepLink = useRef(params.get('node'));
+  useEffect(() => {
+    const id = deepLink.current;
+    if (!id) return;
+    deepLink.current = null;
+    const t = window.setTimeout(() => {
+      const n = live.current.nodes.find((x) => x.id === id);
+      if (!n) return;
+      if (['doc', 'image', 'media'].includes(n.type!)) open(id);
+      else pick(id);
+    }, 250);
+    return () => window.clearTimeout(t);
+  });
+
+  if (!space) {
     return (
       <div className="grid-bg canvas-root" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div className="row t2">Espaço não encontrado. <Link to="/" className="btn">Voltar para Espaços</Link></div>
@@ -352,15 +580,19 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
   const empty = nodes.length === 0;
   const create = tool !== 'v' && tool !== 'h' && tool !== 'c';
   const pan = tool === 'h' || spaceHeld;
+  const drafts = nodes.filter((n) => isDraft(n));
+  const pendingTurn = turns.some((t) => t.status === 'draft');
+  const materials = nodes.filter((n) => MATERIAL.has(n.type!) && !isDraft(n));
+  const showChrome = !empty || view !== 'mapa';
 
   return (
     <CanvasCtx.Provider value={{ open: (id) => open(id), update }}>
       <div
         ref={rootRef}
-        className={`canvas-root grid-bg ui ${far ? 'z-far' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus ? 'dim-others' : ''}`}
+        className={`canvas-root grid-bg ui ${far ? 'z-far' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus ? 'dim-others' : ''} ${present != null ? 'presenting' : ''}`}
         onMouseMove={(e) => { mouse.current = { x: e.clientX, y: e.clientY }; }}
         onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => { e.preventDefault(); ingest(Array.from(e.dataTransfer.files), [], { x: e.clientX, y: e.clientY }); }}
+        onDrop={(e) => { e.preventDefault(); if (view === 'mapa') ingest(Array.from(e.dataTransfer.files), [], { x: e.clientX, y: e.clientY }); }}
       >
         <EdgeMarkers />
         <ReactFlow<TramaNode, TramaEdge>
@@ -404,25 +636,33 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
           {!empty && <MapAndZoom phases={nodes.filter((n) => n.type === 'phase').length} />}
         </ReactFlow>
 
-        {empty ? (
+        {empty && view === 'mapa' ? (
           <>
             <Link to="/" className="empty-act cv-float" style={{ left: 12, top: 12, height: 32, fontSize: 13 }}><Icon name="chev-r" style={{ transform: 'scaleX(-1)' }} />Espaços</Link>
-            <div className="cv-float" style={{ left: '50%', top: '50%', transform: 'translate(-50%,-50%)', display: 'flex', gap: 4 }}>
+            <div className="cv-float" style={{ left: '50%', top: '50%', transform: 'translate(-50%,-50%)', display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'center', maxWidth: 760 }}>
               <button className="empty-act" onClick={() => fileInput.current?.click()}><Icon name="upload" />Colar ou soltar arquivos<span className="mono t3">⌘V</span></button>
               <button className="empty-act" onClick={() => {
                 const c = rf.screenToFlowPosition({ x: window.innerWidth / 2 - 120, y: window.innerHeight / 2 - 40 });
                 const n = makeNode('note', c); addNodes([n]); setEditing(n.id); say('Nota criada');
               }}><Icon name="note" />Criar nota<span className="mono t3">N</span></button>
               <button className="empty-act" onClick={() => fileInput.current?.click()}><Icon name="folder" />Começar a partir de materiais</button>
+              <button className="empty-act" onClick={() => setAiOpen(true)}><Icon name="stack" />Montar com IA</button>
+              <button className="empty-act" onClick={() => setView('trilha')}><Icon name="route" />Ver como trilha</button>
             </div>
           </>
-        ) : (
+        ) : null}
+
+        {showChrome && (
+          <TopBar space={space} onRename={(v) => renameSpace(space.id, v)}
+            people={[...new Set([me, space.owner, ...(board.presence ?? []).map((c) => c.who)])]}
+            online={(board.presence ?? []).map((c) => c.who)}
+            view={view} setView={setView} onSearch={() => setSearch(true)} onPresent={() => { setView('mapa'); startPresent(); }} onShare={() => setShare(true)} />
+        )}
+
+        {view === 'mapa' && !empty && (
           <>
-            <TopBar space={space} onRename={(v) => renameSpace(space.id, v)}
-              people={[...new Set([me, space.owner, ...(board.presence ?? []).map((c) => c.who)])]}
-              online={(board.presence ?? []).map((c) => c.who)} />
             <StructurePanel nodes={nodes} edges={edges} selectedId={selected[0]?.id ?? null} onPick={pick} onOpen={(id) => open(id)} />
-            {selStep && !far && (
+            {selStep && !far && !aiOpen && (
               <Inspector
                 key={selStep.id}
                 node={selStep}
@@ -430,13 +670,64 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
                 space={space.name}
                 flowIn={flowText(selStep.id, 'in')}
                 flowOut={flowText(selStep.id, 'out')}
+                materials={materials}
                 onClose={() => setNodes((ns) => ns.map((n) => ({ ...n, selected: false })))}
                 onOpen={(ref) => (['doc', 'image', 'media'].includes(nodes.find((n) => n.id === ref)?.type ?? '') ? open(ref, selStep.id) : pick(ref))}
+                onOpenBody={() => open(selStep.id, selStep.id)}
                 onUpdate={(patch) => update(selStep.id, patch)}
+                onAttach={(ref) => attach(selStep.id, ref)}
+                onUpload={() => { attachTo.current = selStep.id; fileInput.current?.click(); }}
+                onAction={(a) => stepAction(selStep.id, a)}
               />
             )}
-            <Toolbar tool={tool} setTool={setTool} onUpload={() => fileInput.current?.click()} onClaude={() => say('O painel do Claude entra na próxima etapa da construção', false)} />
+            <Toolbar tool={tool} setTool={setTool} onUpload={() => fileInput.current?.click()} onClaude={() => setAiOpen((o) => !o)} aiOn={aiOpen} />
           </>
+        )}
+
+        {view === 'cronograma' && (
+          <Cronograma space={space} nodes={nodes} edges={edges} onUpdate={update} onNewNote={newNote}
+            onPick={(id) => { setView('mapa'); window.setTimeout(() => pick(id), 60); }} />
+        )}
+        {view === 'trilha' && (
+          <TrilhaView key={spaceId} space={space} nodes={nodes} onUpdate={update} onMap={() => setView('mapa')}
+            onOpen={(ref, stepId) => { setView('mapa'); window.setTimeout(() => open(ref, stepId), 80); }} />
+        )}
+
+        {aiOpen && view === 'mapa' && (
+          <AiPanel spaceName={space.name} nodes={nodes} turns={turns} setTurns={setTurns} onMap={onMap}
+            onApply={applyBatch} onDiscard={discardBatch} onReview={startReview} onClose={() => setAiOpen(false)} />
+        )}
+
+        {view === 'mapa' && drafts.length > 0 && !aiOpen && !review && !pendingTurn && present == null && (
+          <div className="float pop row cv-float" style={{ left: '50%', transform: 'translateX(-50%)', top: 60, padding: '6px 6px 6px 14px', borderRadius: 12, gap: 8, zIndex: 9 }}>
+            <Icon name="stack" /><span><b>{drafts.length}</b> rascunhos da IA aguardando revisão</span>
+            <button className="btn p" onClick={() => applyBatch()}>Aplicar todos</button>
+            <button className="btn" onClick={() => startReview()}>Revisar um a um</button>
+            <button className="btn g" onClick={() => discardBatch()}>Descartar</button>
+          </div>
+        )}
+
+        {review && (() => {
+          const cur = nodes.find((n) => n.id === review.ids[review.i]);
+          const d = (cur?.data ?? {}) as Record<string, unknown>;
+          return (
+            <div className="float pop row cv-float" style={{ left: '50%', transform: 'translateX(-50%)', top: 60, padding: '6px 6px 6px 14px', borderRadius: 12, gap: 8, zIndex: 9 }}>
+              <span className="mono t3">ITEM {review.i + 1} DE {review.ids.length}</span>
+              <span className="ell" style={{ maxWidth: 320, fontWeight: 500 }}>{String(d.title ?? d.text ?? '')}</span>
+              <button className="btn p" onClick={() => reviewStep(true)}>Manter</button>
+              <button className="btn" onClick={() => reviewStep(false)}>Descartar item</button>
+              <button className="btn g" onClick={() => applyBatch(review.batch)}>Aplicar o resto</button>
+            </div>
+          );
+        })()}
+
+        {present != null && (
+          <div className="float row cv-float present-bar">
+            <button className="btn g i" aria-label="Fase anterior" disabled={present === 0} onClick={() => goSlide(present - 1)}><Icon name="chev-r" style={{ transform: 'scaleX(-1)' }} /></button>
+            <span className="mono" style={{ padding: '0 6px' }}>{slides.length ? `FASE ${present + 1} DE ${slides.length} · ${slides[present]?.title.toUpperCase()}` : 'VISÃO GERAL'}</span>
+            <button className="btn g i" aria-label="Próxima fase" disabled={present >= slides.length - 1} onClick={() => goSlide(present + 1)}><Icon name="chev-r" /></button>
+            <button className="btn" onClick={stopPresent}>Sair <span className="mono t3">ESC</span></button>
+          </div>
         )}
 
         {menu && (
@@ -463,14 +754,20 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
             phaseName={String((nodes.find((n) => n.id === nodes.find((s) => s.id === focus.stepId)?.parentId)?.data as PhaseData | undefined)?.title ?? '')}
             onClose={close}
             onStep={(id) => {
+              if (focusNode.type === 'step') { setFocus((f) => (f ? { ...f, stepId: id, id } : f)); return; }
               const s = nodes.find((n) => n.id === id);
               const att = s && (s.data as StepData).attachments.find((a) => a.ref && ['doc', 'image', 'media'].includes(nodes.find((n) => n.id === a.ref)?.type ?? ''));
               setFocus((f) => (f ? { ...f, stepId: id, id: att?.ref && att.ref !== f.id && !(s!.data as StepData).attachments.some((a) => a.ref === f.id) ? att.ref : f.id } : f));
             }}
             onCrop={onCrop}
             onAnnotate={onAnnotate}
+            onUpdate={(patch) => update(focusNode.id, patch)}
+            onCropImage={onCropImage}
           />
         )}
+
+        {search && <SearchPalette nodes={nodes} onPick={(id) => { setView('mapa'); window.setTimeout(() => (['doc', 'image', 'media'].includes(nodes.find((n) => n.id === id)?.type ?? '') ? open(id) : pick(id)), 60); }} onClose={() => setSearch(false)} />}
+        {share && <ShareDialog space={space} nodes={nodes.map(stripRuntime)} edges={edges} onClose={() => setShare(false)} say={(t) => say(t, false)} />}
 
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => { ingest(Array.from(e.target.files ?? []), []); e.target.value = ''; }} />
       </div>
@@ -484,14 +781,11 @@ function stripRuntime(n: TramaNode): TramaNode {
   void selected; void dragging; void measured;
   return rest as TramaNode;
 }
-function toDataUrl(f: File) {
-  return new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(f); });
-}
-async function countPdfPages(f: File) {
-  // Contagem rápida pelo dicionário de páginas; o leitor completo (pdf.js) entra na etapa de PDFs.
-  const text = await f.slice(0, Math.min(f.size, 8_000_000)).text();
-  const m = text.match(/\/Type\s*\/Page[^s]/g);
-  return m ? m.length : 1;
+function attachmentOf(m: TramaNode): Attachment {
+  const d = m.data as Record<string, unknown>;
+  const kind: Attachment['kind'] = m.type === 'doc' || m.type === 'link' ? 'doc' : m.type === 'image' ? 'image' : m.type === 'media' ? 'media' : m.type === 'checklist' ? 'checklist' : 'note';
+  const meta = m.type === 'doc' ? `${d.pages ?? 1} PÁG.` : m.type === 'media' ? `${d.minutes ?? 1} MIN` : m.type === 'checklist' ? `${(d.items as unknown[] | undefined)?.length ?? 0} ITENS` : (KIND[m.type as keyof typeof KIND]?.label ?? '').toUpperCase();
+  return { kind, title: String(d.title ?? (d.text ? String(d.text).slice(0, 40) : 'Material')), meta, ref: m.id };
 }
 function mediaDuration(url: string) {
   return new Promise<number>((res) => {

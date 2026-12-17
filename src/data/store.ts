@@ -1,40 +1,80 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import type { Activity, Board, Person, Space } from './types';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import type { Activity, AiLog, Board, Person, Space, SpaceKind } from './types';
 import { config, initials } from '../config';
 import { SEED_ACTIVITY, SEED_BOARDS, SEED_ME, SEED_PEOPLE, SEED_SPACES } from '../demo/seed';
+import { desktop, type Provider } from '../platform';
 
 /**
- * Armazenamento local (localStorage) enquanto o backend não está ligado.
- * A forma dos dados (pessoas, espaços, quadro de cada espaço, atividade) é a mesma que vai para o banco.
+ * Dados do app. No desktop ficam num arquivo na pasta do usuário (dados.json, com backup diário);
+ * no navegador, no localStorage. O formato é o mesmo nos dois.
  */
+export type Settings = {
+  provider: Provider;
+  models: Record<Provider, string>;
+  theme: 'light' | 'dark';
+};
+
 type State = {
   people: Record<string, Person>;
   me: string;
   spaces: Space[];
   boards: Record<string, Board>;
   activity: Activity[];
+  settings: Settings;
+  aiLog: AiLog[];
   saveBoard: (id: string, board: Board) => void;
-  createSpace: () => string;
+  /** Troca o quadro inteiro vindo de fora da tela (IA, MCP, importação); o canvas aberto recarrega. */
+  replaceBoard: (id: string, board: Pick<Board, 'nodes' | 'edges'>) => void;
+  createSpace: (name?: string, kind?: SpaceKind) => string;
   renameSpace: (id: string, name: string) => void;
+  updateSpace: (id: string, patch: Partial<Space>) => void;
+  deleteSpace: (id: string) => void;
+  importSpace: (space: Space, board: Board) => string;
+  addPerson: (name: string) => string;
+  updatePerson: (id: string, patch: Partial<Person>) => void;
+  removePerson: (id: string) => void;
+  setMyName: (name: string) => void;
+  setSettings: (patch: Partial<Settings>) => void;
+  log: (a: Omit<Activity, 'when'>) => void;
+  logAi: (l: AiLog) => void;
+  updateAiLog: (at: number, result: string) => void;
 };
 
 const me = initials(config.user.name) || 'EU';
 const initial = config.demo
   ? { people: SEED_PEOPLE, me: SEED_ME, spaces: SEED_SPACES, boards: SEED_BOARDS, activity: SEED_ACTIVITY }
-  : { people: { [me]: { name: config.user.name } }, me, spaces: [], boards: {}, activity: [] };
+  : { people: { [me]: { name: config.user.name } }, me, spaces: [] as Space[], boards: {} as Record<string, Board>, activity: [] as Activity[] };
+
+const bridge = desktop;
+const storage: StateStorage = bridge
+  ? {
+    // Na primeira vez no desktop, aproveita o que já estava salvo no navegador do app (versão 0.1).
+    getItem: (k) => bridge.state.load() ?? localStorage.getItem(k),
+    setItem: (_k, v) => bridge.state.save(v),
+    removeItem: () => {},
+  }
+  : localStorage;
+
+const now = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const newId = (base: string) => base + '-' + Math.random().toString(36).slice(2, 8);
 
 export const useTrama = create<State>()(
   persist(
     (set, get) => ({
       ...initial,
+      settings: { provider: 'anthropic', models: { anthropic: 'claude-opus-5-5', openai: '', gemini: '' }, theme: 'light' },
+      aiLog: [],
       saveBoard: (id, board) => set((s) => ({ boards: { ...s.boards, [id]: { ...s.boards[id], ...board } } })),
-      createSpace: () => {
-        const id = 'espaco-' + Math.random().toString(36).slice(2, 8);
+      replaceBoard: (id, board) => set((s) => ({ boards: { ...s.boards, [id]: { ...s.boards[id], ...board, rev: (s.boards[id]?.rev ?? 0) + 1 } } })),
+      createSpace: (name = 'Novo espaço', kind = 'Implantação') => {
+        const id = newId('espaco');
         const first = config.phases[0];
         set((s) => ({
           spaces: [
-            { id, name: 'Novo espaço', kind: 'Implantação', phase: first, health: 'No prazo', pct: 0, owner: get().me, meta: 'SEM DATA', sub: first ? `Fase ${first}` : '', thumb: config.phases.map(() => 1), current: 0 },
+            kind === 'Trilha'
+              ? { id, name, kind, owner: get().me, meta: 'RASCUNHO', sub: 'Trilha de treinamento', draft: true, thumb: [1, 1, 1, 1, 1] }
+              : { id, name, kind, phase: first, health: 'No prazo', pct: 0, owner: get().me, meta: 'SEM DATA', sub: first ? `Fase ${first}` : '', thumb: config.phases.map(() => 1), current: 0 },
             ...s.spaces,
           ],
           boards: { ...s.boards, [id]: { nodes: [], edges: [] } },
@@ -42,8 +82,38 @@ export const useTrama = create<State>()(
         return id;
       },
       renameSpace: (id, name) => set((s) => ({ spaces: s.spaces.map((x) => (x.id === id ? { ...x, name } : x)) })),
+      updateSpace: (id, patch) => set((s) => ({ spaces: s.spaces.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
+      deleteSpace: (id) => set((s) => {
+        const boards = { ...s.boards };
+        delete boards[id];
+        return { spaces: s.spaces.filter((x) => x.id !== id), boards };
+      }),
+      importSpace: (space, board) => {
+        const id = get().spaces.some((s) => s.id === space.id) ? newId('espaco') : space.id;
+        set((s) => ({ spaces: [{ ...space, id }, ...s.spaces], boards: { ...s.boards, [id]: { nodes: board.nodes, edges: board.edges, viewport: board.viewport } } }));
+        return id;
+      },
+      addPerson: (name) => {
+        const people = get().people;
+        let id = initials(name) || 'PE';
+        for (let i = 2; people[id]; i++) id = (initials(name) || 'P').slice(0, 1) + i;
+        set((s) => ({ people: { ...s.people, [id]: { name } } }));
+        return id;
+      },
+      updatePerson: (id, patch) => set((s) => ({ people: { ...s.people, [id]: { ...s.people[id], ...patch } } })),
+      removePerson: (id) => set((s) => {
+        if (id === s.me) return s;
+        const people = { ...s.people };
+        delete people[id];
+        return { people };
+      }),
+      setMyName: (name) => set((s) => ({ people: { ...s.people, [s.me]: { ...s.people[s.me], name } } })),
+      setSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+      log: (a) => set((s) => ({ activity: [{ ...a, when: now() }, ...s.activity].slice(0, 60) })),
+      logAi: (l) => set((s) => ({ aiLog: [l, ...s.aiLog].slice(0, 200) })),
+      updateAiLog: (at, result) => set((s) => ({ aiLog: s.aiLog.map((l) => (l.at === at ? { ...l, result } : l)) })),
     }),
-    { name: `${config.name.toLowerCase().replace(/\W+/g, '-')}:v1` },
+    { name: `${config.name.toLowerCase().replace(/\W+/g, '-')}:v1`, storage: createJSONStorage(() => storage) },
   ),
 );
 

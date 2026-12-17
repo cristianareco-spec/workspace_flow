@@ -1,0 +1,123 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Icon } from '../../components/ui';
+import { useTrama } from '../../data/store';
+import { exportText, importText } from '../../platform';
+import { KIND, type ChecklistData, type PhaseData, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
+import { orderedPhases } from './views';
+
+/* ---------- Busca (⌘K) ---------- */
+export function SearchPalette({ nodes, onPick, onClose }: { nodes: TramaNode[]; onPick: (id: string) => void; onClose: () => void }) {
+  const [q, setQ] = useState('');
+  const [i, setI] = useState(0);
+  const list = useMemo(() => nodes.filter((n) => {
+    const d = n.data as Record<string, unknown>;
+    const t = `${d.title ?? ''} ${d.text ?? ''} ${d.body ?? ''}`.toLowerCase();
+    return !q || t.includes(q.toLowerCase());
+  }).slice(0, 40), [nodes, q]);
+  const go = (n?: TramaNode) => { if (n) { onPick(n.id); onClose(); } };
+  return (
+    <div className="dialog-back" onMouseDown={onClose}>
+      <div className="dialog float pop" role="dialog" aria-label="Buscar no espaço" onMouseDown={(e) => e.stopPropagation()}>
+        <label className="row" style={{ padding: '12px 14px', gap: 10, borderBottom: '1px solid var(--border)' }}>
+          <Icon name="search" />
+          <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} placeholder="Buscar fases, etapas, materiais e conteúdos" aria-label="Buscar"
+            style={{ flex: 1, border: 0, outline: 0, font: '400 15px var(--font)', background: 'transparent', color: 'var(--text)' }}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Escape') onClose();
+              if (e.key === 'ArrowDown') { e.preventDefault(); setI((x) => Math.min(x + 1, list.length - 1)); }
+              if (e.key === 'ArrowUp') { e.preventDefault(); setI((x) => Math.max(x - 1, 0)); }
+              if (e.key === 'Enter') go(list[i]);
+            }} />
+          <span className="mono t3">ESC</span>
+        </label>
+        <div style={{ maxHeight: 380, overflow: 'auto', padding: 4 }}>
+          {list.length === 0 && <div className="t3" style={{ padding: 14 }}>Nada encontrado.</div>}
+          {list.map((n, k) => {
+            const d = n.data as Record<string, unknown>;
+            const kind = n.type === 'phase' ? { icon: 'frame' as const, color: 'var(--text-2)', label: 'Fase' } : KIND[n.type as keyof typeof KIND];
+            const parent = n.parentId ? (nodes.find((x) => x.id === n.parentId)?.data as PhaseData | undefined)?.title : '';
+            return (
+              <button key={n.id} className={`palette-row ${k === i ? 'on' : ''}`} onMouseEnter={() => setI(k)} onClick={() => go(n)}>
+                <Icon name={kind.icon} style={{ color: kind.color }} />
+                <span className="ell" style={{ flex: 1 }}>{String(d.title ?? d.text ?? kind.label)}</span>
+                <span className="mono t3">{kind.label.toUpperCase()}{parent ? ` · ${parent.toUpperCase()}` : ''}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Compartilhar ---------- */
+export function ShareDialog({ space, nodes, edges, onClose, say }: { space: Space; nodes: TramaNode[]; edges: TramaEdge[]; onClose: () => void; say: (t: string) => void }) {
+  const importSpace = useTrama((s) => s.importSpace);
+  const deleteSpace = useTrama((s) => s.deleteSpace);
+  const navigate = useNavigate();
+  const [msg, setMsg] = useState('');
+  const slug = space.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'espaco';
+
+  const outline = () => {
+    const lines = [`# ${space.name}`, ''];
+    for (const p of orderedPhases(nodes)) {
+      const pd = p.data as PhaseData;
+      lines.push(`## ${pd.title} (${pd.label})`, '');
+      nodes.filter((n) => n.parentId === p.id && n.type !== 'phase').sort((a, b) => (Number((a.data as StepData).n) || 99) - (Number((b.data as StepData).n) || 99) || a.position.y - b.position.y)
+        .forEach((n) => {
+          const d = n.data as Record<string, unknown>;
+          if (n.type === 'step') {
+            lines.push(`### Etapa ${d.n} · ${d.title} (${d.minutes} min)`);
+            if (d.body) lines.push('', String(d.body));
+            lines.push('');
+          } else if (n.type === 'checklist') {
+            lines.push(`**${(d as ChecklistData).title}**`, ...(d as ChecklistData).items.map((i) => `- [${i.done ? 'x' : ' '}] ${i.t}`), '');
+          } else lines.push(`- ${KIND[n.type as keyof typeof KIND]?.label ?? n.type}: ${String(d.title ?? d.text ?? '')}`, '');
+        });
+    }
+    return lines.join('\n');
+  };
+
+  return (
+    <div className="dialog-back" onMouseDown={onClose}>
+      <div className="dialog float pop" role="dialog" aria-label="Compartilhar" onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+        <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
+          <span style={{ fontWeight: 600 }}>Compartilhar “{space.name}”</span>
+          <button className="btn g i" aria-label="Fechar" onClick={onClose}><Icon name="x" /></button>
+        </div>
+        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <p className="t2" style={{ margin: 0, fontSize: 13 }}>Os dados ficam neste computador. Para levar o espaço a outra pessoa, exporte o arquivo e ela importa no Trama dela.</p>
+          <button className="share-opt" onClick={async () => {
+            const r = await exportText(`${slug}.trama.json`, JSON.stringify({ formato: 'trama-espaco', versao: 1, space, board: { nodes, edges } }, null, 2));
+            if (r) setMsg(`Arquivo salvo: ${r}`);
+          }}><Icon name="upload" /><span><b>Exportar espaço</b><span className="t2">Arquivo .trama.json com fases, etapas, conteúdos e ligações.</span></span></button>
+          <button className="share-opt" onClick={async () => {
+            await navigator.clipboard.writeText(outline());
+            say('Roteiro copiado em Markdown');
+            onClose();
+          }}><Icon name="doc" /><span><b>Copiar roteiro em texto</b><span className="t2">Fases e etapas com o conteúdo, para colar em e-mail, documento ou chat.</span></span></button>
+          <button className="share-opt" onClick={async () => {
+            const text = await importText(['json']);
+            if (!text) return;
+            try {
+              const data = JSON.parse(text);
+              if (data.formato !== 'trama-espaco' || !data.space || !data.board) throw new Error();
+              const id = importSpace(data.space, data.board);
+              onClose();
+              navigate(`/espacos/${id}`);
+            } catch { setMsg('Este arquivo não é um espaço exportado do Trama.'); }
+          }}><Icon name="folder" /><span><b>Importar espaço</b><span className="t2">Abre um .trama.json recebido de outra pessoa como um espaço novo.</span></span></button>
+          {msg && <div className="t2" style={{ fontSize: 13 }}>{msg}</div>}
+          <div className="divider-h" />
+          <button className="btn g" style={{ alignSelf: 'flex-start', color: 'var(--crit)' }} onClick={() => {
+            if (!window.confirm(`Excluir o espaço “${space.name}” deste computador? Não dá para desfazer.`)) return;
+            deleteSpace(space.id);
+            navigate('/');
+          }}><Icon name="x" />Excluir espaço</button>
+        </div>
+      </div>
+    </div>
+  );
+}

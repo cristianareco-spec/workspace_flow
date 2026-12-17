@@ -38,13 +38,17 @@ export type PhaseState = 'done' | 'active' | 'next';
 
 export type Attachment = { kind: 'doc' | 'image' | 'media' | 'note' | 'checklist'; title: string; meta: string; ref?: string };
 
-export type PhaseData = { title: PhaseName; state: PhaseState; health?: Health; label: string; w: number; h: number };
+export type PhaseData = { title: PhaseName; state: PhaseState; health?: Health; label: string; w: number; h: number; draft?: boolean; batch?: string };
 export type StepData = {
   n: string; title: string; owner: PersonId; minutes: number; status: StepStatus;
   attachments: Attachment[]; trail?: string; draft?: boolean;
+  /** Conteúdo pronto da etapa (Markdown), escrito à mão ou pela IA. */
+  body?: string;
+  /** Concluída na Trilha. */
+  done?: boolean;
 };
 export type DecisionData = { title: string; draft?: boolean };
-export type MilestoneData = { title: string; date: string };
+export type MilestoneData = { title: string; date: string; body?: string };
 export type NoteData = { label?: string; text: string };
 export type TextData = { text: string };
 export type DocData = { title: string; pages: number; linked?: string; url?: string };
@@ -58,7 +62,7 @@ export type ElData =
   | DocData | ImageData | MediaData | LinkData | ChecklistData;
 
 export type TramaNode = Node<Record<string, unknown>, ElKind>;
-export type TramaEdge = Edge<{ label?: string; attach?: boolean; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number }>;
+export type TramaEdge = Edge<{ label?: string; attach?: boolean; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number; draft?: boolean; batch?: string }>;
 
 export type SpaceKind = 'Implantação' | 'Trilha';
 export type Space = {
@@ -79,6 +83,8 @@ export type Space = {
 
 /** Cursor de outra pessoa no quadro (coordenadas do canvas). Virá do tempo real do backend. */
 export type Presence = { who: PersonId; x: number; y: number };
-export type Board = { nodes: TramaNode[]; edges: TramaEdge[]; viewport?: Viewport; presence?: Presence[] };
+export type Board = { nodes: TramaNode[]; edges: TramaEdge[]; viewport?: Viewport; presence?: Presence[]; /** muda quando algo de fora (IA, MCP, importação) altera o quadro */ rev?: number };
 
 export type Activity = { who: PersonId | 'claude'; label: string; what: string; obj: string; where: string; when: string };
+
+export type AiLog = { at: number; provider: string; model: string; via: 'app' | 'mcp'; action: string; space: string; spaceId?: string; result: string };

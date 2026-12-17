@@ -1,7 +1,7 @@
 {
   "name": "trama",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,26 +12,29 @@
     "dist:win": "vite build && electron-builder --win nsis --publish never"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@fontsource/instrument-serif": "^5.3.1",
-    "@xyflow/react": "^13.1.0",
-    "motion": "^15.0.3",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.8",
-    "zustand": "^5.1.0"
-  },
-  "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@xyflow/react": "^13.1.0",
     "electron": "^45.8.0",
     "electron-builder": "^26.18.0",
+    "motion": "^15.0.3",
     "oxlint": "^1.97.0",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
     "typescript": "~7.0.2",
-    "vite": "^8.4.3"
+    "vite": "^8.4.3",
+    "zustand": "^5.1.0"
   },
   "description": "Workspace em canvas para implantações e trilhas de treinamento",
   "main": "electron/main.cjs",
@@ -61,6 +64,13 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Trama"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "cristianareco-spec",
+        "repo": "workspace_flow"
+      }
+    ]
   }
 }

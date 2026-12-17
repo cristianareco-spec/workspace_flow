@@ -2,7 +2,7 @@ name: App Windows
 
 # Monta o instalador do Windows (Trama-Setup-x.y.z.exe) num Windows de verdade.
 # Baixe em: Actions > App Windows > execução mais recente > Artifacts.
-# Publica em Releases (tag v<versão do package.json>) quando:
+# Publica em Releases (tag v<versão do package.json>), de onde o app instalado se atualiza, quando:
 #   - uma tag v* é enviada, ou
 #   - a mensagem do commit enviado contém [release].
 on:
@@ -43,4 +43,9 @@ jobs:
           body: |
             App de desktop para Windows. Baixe **Trama-Setup-${{ steps.ver.outputs.version }}.exe** abaixo e execute.
             O instalador ainda não tem assinatura digital: no aviso do Windows, clique em "Mais informações" e depois em "Executar assim mesmo".
-          files: release/*.exe
+            A partir da versão 0.2.0 o app se atualiza sozinho: ele baixa as versões novas publicadas aqui e instala ao reiniciar.
+          # latest.yml e .blockmap são lidos pela atualização automática do app instalado.
+          files: |
+            release/*.exe
+            release/*.exe.blockmap
+            release/latest.yml

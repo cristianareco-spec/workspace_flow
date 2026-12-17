@@ -1,0 +1,288 @@
+import { useEffect, useState } from 'react';
+import { useTrama } from '../data/store';
+import { PageHeader, Shell } from '../components/Shell';
+import { Avatar, Icon } from '../components/ui';
+import { desktop, exportText, importText, type McpConfig, type Provider } from '../platform';
+import { useUpdate } from '../updates';
+
+const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; hint: string }[] = [
+  { id: 'anthropic', name: 'Claude', company: 'Anthropic', keyUrl: 'https://console.anthropic.com/settings/keys', hint: 'sk-ant-…' },
+  { id: 'openai', name: 'ChatGPT', company: 'OpenAI', keyUrl: 'https://platform.openai.com/api-keys', hint: 'sk-…' },
+  { id: 'gemini', name: 'Gemini', company: 'Google', keyUrl: 'https://aistudio.google.com/apikey', hint: 'AIza…' },
+];
+
+type Sec = 'perfil' | 'ia' | 'mcp' | 'dados' | 'atualizacoes';
+
+export default function Ajustes() {
+  const [sec, setSec] = useState<Sec>('ia');
+  const item = (k: Sec, label: string) => <button className={sec === k ? 'on' : ''} onClick={() => setSec(k)}>{label}</button>;
+  return (
+    <Shell>
+      <PageHeader title="Ajustes" />
+      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '220px minmax(0,1fr)', gap: 32, padding: '0 32px 24px' }}>
+        <nav className="cfg-nav" aria-label="Seções">
+          <span className="lbl mono t3">CONFIGURAÇÕES</span>
+          {item('perfil', 'Perfil e aparência')}
+          <span className="lbl mono t3">INTEGRAÇÕES</span>
+          {item('ia', 'Inteligência artificial')}
+          {item('mcp', 'Conectar ao Claude Desktop')}
+          <span className="lbl mono t3">ESTE COMPUTADOR</span>
+          {item('dados', 'Armazenamento')}
+          {item('atualizacoes', 'Atualizações')}
+        </nav>
+        <div style={{ overflow: 'auto', paddingBottom: 24 }}>
+          {sec === 'perfil' && <Perfil />}
+          {sec === 'ia' && <IA />}
+          {sec === 'mcp' && <Mcp />}
+          {sec === 'dados' && <Dados />}
+          {sec === 'atualizacoes' && <Atualizacoes />}
+        </div>
+      </div>
+    </Shell>
+  );
+}
+
+function Head({ title, sub }: { title: string; sub: string }) {
+  return (
+    <div>
+      <h2 className="h2" style={{ fontSize: 20, lineHeight: '28px', margin: 0 }}>{title}</h2>
+      <p className="t2" style={{ margin: '4px 0 0', fontSize: 14 }}>{sub}</p>
+    </div>
+  );
+}
+
+function OnlyDesktop() {
+  return <div className="card cfg-card t2">Disponível no app de desktop do Windows. Baixe o instalador na página de versões do projeto.</div>;
+}
+
+/* ---------- Perfil ---------- */
+function Perfil() {
+  const me = useTrama((s) => s.me);
+  const person = useTrama((s) => s.people[s.me]);
+  const setMyName = useTrama((s) => s.setMyName);
+  const theme = useTrama((s) => s.settings.theme);
+  const setSettings = useTrama((s) => s.setSettings);
+  return (
+    <section className="cfg-sec">
+      <Head title="Perfil e aparência" sub="Seu nome aparece como responsável nas etapas que você cria." />
+      <div className="card cfg-card">
+        <div className="kv">
+          <span className="t3">Você</span>
+          <span className="row" style={{ gap: 8 }}><Avatar id={me} />
+            <input className="field" defaultValue={person?.name} style={{ width: 260 }} aria-label="Seu nome"
+              onBlur={(e) => e.currentTarget.value.trim() && setMyName(e.currentTarget.value.trim())}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+          </span>
+          <span className="t3">Tema</span>
+          <span className="seg" style={{ justifySelf: 'start' }}>
+            <button className={theme === 'light' ? 'on' : ''} onClick={() => setSettings({ theme: 'light' })}>Claro</button>
+            <button className={theme === 'dark' ? 'on' : ''} onClick={() => setSettings({ theme: 'dark' })}>Escuro</button>
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- IAs ---------- */
+function IA() {
+  const settings = useTrama((s) => s.settings);
+  const setSettings = useTrama((s) => s.setSettings);
+  const [status, setStatus] = useState<Record<string, boolean> | null>(null);
+  const [models, setModels] = useState<Record<string, string[]>>({});
+  const [msg, setMsg] = useState<Record<string, string>>({});
+  const refresh = () => desktop?.ai.status().then(setStatus);
+  useEffect(() => { refresh(); }, []);
+  if (!desktop) return <section className="cfg-sec"><Head title="Inteligência artificial" sub="Conecte Claude, ChatGPT ou Gemini para a IA desenhar mapas com conteúdo pronto." /><OnlyDesktop /></section>;
+
+  const loadModels = async (p: Provider) => {
+    setMsg((m) => ({ ...m, [p]: 'Buscando modelos…' }));
+    try {
+      const list = await desktop!.ai.models(p);
+      setModels((m) => ({ ...m, [p]: list }));
+      setMsg((m) => ({ ...m, [p]: `${list.length} modelos disponíveis para esta chave.` }));
+      if (!settings.models[p] && list.length) setSettings({ models: { ...useTrama.getState().settings.models, [p]: pickDefault(p, list) } });
+    } catch (e) {
+      setMsg((m) => ({ ...m, [p]: errText(e) }));
+    }
+  };
+
+  return (
+    <section className="cfg-sec">
+      <Head title="Inteligência artificial" sub="A IA lê o espaço e monta fases, etapas, decisões e conteúdos como rascunho. Nada vira definitivo sem você aplicar." />
+      {PROVIDERS.map((p) => {
+        const on = !!status?.[p.id];
+        const list = models[p.id] ?? [];
+        const current = settings.models[p.id];
+        return (
+          <div key={p.id} className="card cfg-card">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <div className="row" style={{ gap: 10 }}>
+                <span className={on ? 'ok-dot' : 'off-dot'} />
+                <span style={{ fontWeight: 600 }}>{p.name}</span>
+                <span className="mono t3">{p.company.toUpperCase()}</span>
+                {settings.provider === p.id && <span className="tag mono" style={{ background: 'var(--accent-bg)', color: 'var(--accent)' }}>PADRÃO</span>}
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                {on && settings.provider !== p.id && <button className="btn" onClick={() => setSettings({ provider: p.id })}>Usar por padrão</button>}
+                {on && <button className="btn g" onClick={async () => { await desktop!.ai.setKey(p.id, ''); refresh(); }}>Remover chave</button>}
+              </div>
+            </div>
+            <form className="row" style={{ gap: 8, flexWrap: 'nowrap' }} onSubmit={async (e) => {
+              e.preventDefault();
+              const input = e.currentTarget.elements.namedItem('key') as HTMLInputElement;
+              if (!input.value.trim()) return;
+              await desktop!.ai.setKey(p.id, input.value.trim());
+              input.value = '';
+              await refresh();
+              if (!useTrama.getState().settings.models[p.id] || !status || !Object.values(status).some(Boolean)) setSettings({ provider: p.id });
+              loadModels(p.id);
+            }}>
+              <input name="key" type="password" className="field" style={{ flex: 1 }} placeholder={on ? 'Chave salva. Cole outra para trocar.' : `Chave da API (${p.hint})`} aria-label={`Chave da API do ${p.name}`} autoComplete="off" />
+              <button className="btn p">Salvar chave</button>
+            </form>
+            <div className="kv">
+              <span className="t3">Modelo</span>
+              <span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+                <input className="field" list={`models-${p.id}`} value={current} placeholder="Busque a lista ou digite o nome do modelo" style={{ flex: 1 }}
+                  onChange={(e) => setSettings({ models: { ...settings.models, [p.id]: e.target.value.trim() } })} aria-label={`Modelo do ${p.name}`} />
+                <datalist id={`models-${p.id}`}>{list.map((m) => <option key={m} value={m} />)}</datalist>
+                <button className="btn" disabled={!on} onClick={() => loadModels(p.id)}>Buscar modelos</button>
+              </span>
+              <span className="t3">Chave</span>
+              <span className="t2">Guardada criptografada neste computador. <a href={p.keyUrl} target="_blank" rel="noreferrer">Criar uma chave</a></span>
+            </div>
+            {msg[p.id] && <div className="t2" style={{ fontSize: 13 }}>{msg[p.id]}</div>}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function pickDefault(p: Provider, list: string[]) {
+  if (p === 'anthropic') return list.includes('claude-opus-5-5') ? 'claude-opus-5-5' : list[0];
+  if (p === 'openai') return list.find((m) => /^gpt-\d+(\.\d+)?$/.test(m)) ?? list[0];
+  return list.find((m) => /^gemini-[\d.]+-pro$/.test(m)) ?? list.find((m) => /pro/.test(m)) ?? list[0];
+}
+const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+
+/* ---------- MCP / Claude Desktop ---------- */
+function Mcp() {
+  const aiLog = useTrama((s) => s.aiLog);
+  const [cfg, setCfg] = useState<McpConfig | null>(null);
+  const [done, setDone] = useState('');
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { desktop?.app.info().then((i) => setCfg(i.mcp)); }, []);
+  const json = cfg ? JSON.stringify({ mcpServers: { trama: cfg } }, null, 2) : '';
+  return (
+    <section className="cfg-sec">
+      <Head title="Conectar ao Claude Desktop" sub="Com o servidor MCP do Trama, o Claude do seu plano lê os espaços e desenha mapas direto aqui, sem chave de API. Tudo entra como rascunho para revisão." />
+      {!desktop ? <OnlyDesktop /> : (
+        <div className="card cfg-card">
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span className="row" style={{ gap: 8 }}><span className="ok-dot" /><span style={{ fontWeight: 600 }}>Servidor MCP local</span></span>
+            <button className="btn p" onClick={async () => {
+              try { setDone(`Pronto. Configuração gravada em ${await desktop!.mcp.installClaudeDesktop()}. Feche e abra o Claude Desktop.`); } catch (e) { setDone(errText(e)); }
+            }}>Instalar no Claude Desktop</button>
+          </div>
+          {done && <div className="t2" style={{ fontSize: 13 }}>{done}</div>}
+          <div className="kv">
+            <span className="t3">Ler espaços e mapas</span><span>Permitido</span>
+            <span className="t3">Criar rascunhos</span><span>Permitido</span>
+            <span className="t3">Aplicar sem revisão</span><span>Desligado. Você aplica no canvas.</span>
+          </div>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span className="mono t3">CONFIGURAÇÃO MANUAL (claude_desktop_config.json)</span>
+            <button className="btn g" onClick={() => { navigator.clipboard.writeText(json); setCopied(true); setTimeout(() => setCopied(false), 1600); }}>{copied ? 'Copiado' : 'Copiar'}</button>
+          </div>
+          <pre className="code">{json}</pre>
+        </div>
+      )}
+      <div className="card" style={{ overflow: 'hidden' }}>
+        <div className="row" style={{ justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
+          <span style={{ fontWeight: 600 }}>Últimas ações da IA</span>
+          <button className="btn g" disabled={!aiLog.length} onClick={() => exportText('registro-ia.json', JSON.stringify(aiLog, null, 2))}>Exportar registro</button>
+        </div>
+        {aiLog.length === 0 && <div className="t3" style={{ padding: 16, fontSize: 13 }}>Nenhuma ação ainda.</div>}
+        {aiLog.slice(0, 30).map((l) => (
+          <div key={l.at} className="log-row">
+            <span className="mono t3">{new Date(l.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+            <span>{l.action}</span>
+            <span className="t2 ell">{l.space}</span>
+            <span className="mono t3">{l.via === 'mcp' ? 'MCP' : l.model}</span>
+            <span className="t2">{l.result}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Armazenamento ---------- */
+function Dados() {
+  const [info, setInfo] = useState<{ data: string; files: string } | null>(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { desktop?.app.info().then(setInfo); }, []);
+  return (
+    <section className="cfg-sec">
+      <Head title="Armazenamento" sub="Seus espaços, quadros e arquivos ficam neste computador. O app guarda uma cópia de segurança por dia (últimos 14 dias)." />
+      <div className="card cfg-card">
+        <div className="kv">
+          <span className="t3">Pasta dos dados</span><span className="mono" style={{ textTransform: 'none' }}>{info?.data ?? 'Armazenamento do navegador'}</span>
+          <span className="t3">Arquivos enviados</span><span className="mono" style={{ textTransform: 'none' }}>{info?.files ?? '—'}</span>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          {desktop && <button className="btn" onClick={() => desktop!.app.openData()}><Icon name="folder" />Abrir pasta</button>}
+          <button className="btn" onClick={async () => {
+            const s = useTrama.getState();
+            const name = `trama-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            const r = await exportText(name, JSON.stringify({ state: { people: s.people, me: s.me, spaces: s.spaces, boards: s.boards, activity: s.activity, settings: s.settings, aiLog: s.aiLog }, version: 0 }));
+            if (r) setMsg(`Backup salvo: ${r}`);
+          }}><Icon name="upload" />Exportar backup</button>
+          <button className="btn" onClick={async () => {
+            const text = await importText(['json']);
+            if (!text) return;
+            try {
+              const parsed = JSON.parse(text);
+              const st = parsed.state ?? parsed;
+              if (!Array.isArray(st.spaces) || typeof st.boards !== 'object') throw new Error('Arquivo não é um backup do Trama.');
+              if (!window.confirm('Substituir todos os dados deste computador pelo backup?')) return;
+              useTrama.setState({ people: st.people, me: st.me, spaces: st.spaces, boards: st.boards, activity: st.activity ?? [], ...(st.settings ? { settings: st.settings } : {}), aiLog: st.aiLog ?? [] });
+              setMsg('Backup restaurado.');
+            } catch (e) { setMsg(errText(e)); }
+          }}>Restaurar backup</button>
+        </div>
+        {msg && <div className="t2" style={{ fontSize: 13 }}>{msg}</div>}
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Atualizações ---------- */
+function Atualizacoes() {
+  const u = useUpdate();
+  const [version, setVersion] = useState('');
+  useEffect(() => { desktop?.app.info().then((i) => setVersion(i.version)); }, []);
+  const text: Record<string, string> = {
+    checking: 'Procurando atualização…', latest: 'Você está na versão mais recente.', dev: 'Atualização automática só no app instalado.',
+    downloading: `Baixando a versão ${u.version ?? ''}${u.percent != null ? ` · ${u.percent}%` : ''}…`, ready: `Versão ${u.version ?? ''} pronta para instalar.`, error: `Não foi possível verificar: ${u.message ?? ''}`,
+  };
+  return (
+    <section className="cfg-sec">
+      <Head title="Atualizações" sub="O app procura novas versões ao abrir e a cada 4 horas, baixa em segundo plano e instala ao reiniciar." />
+      {!desktop ? <OnlyDesktop /> : (
+        <div className="card cfg-card">
+          <div className="kv">
+            <span className="t3">Versão instalada</span><span className="mono">{version}</span>
+            <span className="t3">Situação</span><span>{u.status ? text[u.status] : 'Ainda não verificado nesta sessão.'}</span>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn" onClick={() => desktop!.update.check().then((s) => s.status === 'dev' && useUpdate.setState(s))}>Procurar atualização</button>
+            {u.status === 'ready' && <button className="btn p" onClick={() => desktop!.update.install()}>Reiniciar e atualizar</button>}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

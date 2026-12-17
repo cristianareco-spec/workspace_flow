@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Markdown } from '../../components/Markdown';
+import { renderPage } from './pdf';
 import { motion, useReducedMotion } from 'motion/react';
 import { Avatar, Icon, PersonName } from '../../components/ui';
 import { useTrama } from '../../data/store';
@@ -19,6 +21,8 @@ type Props = {
   onStep: (id: string) => void;
   onCrop: (page: number) => void;
   onAnnotate: (a: Annotation) => void;
+  onUpdate: (patch: Record<string, unknown>) => void;
+  onCropImage: (dataUrl: string, page: number) => void;
   phaseName?: string;
 };
 
@@ -41,7 +45,7 @@ export function FocusPanel(p: Props) {
   const next = stepIdx >= 0 && stepIdx < p.flowSteps.length - 1 ? p.flowSteps[stepIdx + 1] : null;
   const sd = p.step?.data as StepData | undefined;
 
-  const meta = p.node.type === 'doc' ? `${d.pages} PÁG.` : p.node.type === 'media' ? `${d.minutes} MIN` : kind.label.toUpperCase();
+  const meta = p.node.type === 'step' ? `ETAPA ${String(d.n)} · ${String(d.minutes)} MIN` : p.node.type === 'doc' ? `${d.pages} PÁG.` : p.node.type === 'media' ? `${d.minutes} MIN` : kind.label.toUpperCase();
 
   return (
     <>
@@ -69,7 +73,7 @@ export function FocusPanel(p: Props) {
               </span>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 15, lineHeight: '20px' }}>{String(d.title)}</div>
-                <div className="mono t3">{meta}{sd ? ` · ABERTO DA ETAPA ${sd.n} · ${sd.title}` : ''}</div>
+                <div className="mono t3">{meta}{sd && p.node.type !== 'step' ? ` · ABERTO DA ETAPA ${sd.n} · ${sd.title}` : ''}</div>
               </div>
             </div>
             <div className="row" style={{ gap: 8 }}>
@@ -78,7 +82,8 @@ export function FocusPanel(p: Props) {
             </div>
           </header>
 
-          {p.node.type === 'doc' && <DocBody key={p.step?.id ?? 'none'} {...p} />}
+          {(p.node.type === 'step' || (p.node.type === 'doc' && !d.url && typeof d.body === 'string')) && <TextBody key={p.node.id} {...p} />}
+          {p.node.type === 'doc' && (d.url || typeof d.body !== 'string') && <DocBody key={p.step?.id ?? 'none'} {...p} />}
           {p.node.type === 'image' && <MediaShell aside={<UsedIn {...p} />}><ImageView data={d as ImageData} /></MediaShell>}
           {p.node.type === 'media' && <MediaShell aside={<UsedIn {...p} />}><VideoView data={d as MediaData} /></MediaShell>}
 
@@ -130,6 +135,12 @@ function DocBody(p: Props) {
           const linked = linkedRange ? n >= linkedRange[0] && n <= linkedRange[1] : false;
           return (
             <button key={n} data-page={n} className="pdf-th" onClick={() => { setPage(n); setCrop(false); }} aria-label={`Página ${n}`} aria-current={n === page}>
+              {d.url ? (
+                <span style={{ position: 'relative', width: 76, borderRadius: 2, boxShadow: n === page ? '0 0 0 2px var(--accent)' : '0 0 0 1px var(--border)', background: '#fff', display: 'block' }}>
+                  <PdfCanvas url={d.url} page={n} width={76} />
+                  {linked && <span style={{ position: 'absolute', right: -5, top: -5, width: 10, height: 10, borderRadius: '50%', background: 'var(--accent)', border: '2px solid var(--canvas)' }} />}
+                </span>
+              ) : (
               <span style={{ position: 'relative', width: 76, height: 98, background: '#fff', borderRadius: 2, padding: 7, display: 'flex', flexDirection: 'column', gap: 4, boxShadow: n === page ? '0 0 0 2px var(--accent)' : '0 0 0 1px var(--border)' }}>
                 <span style={{ height: 4, width: '60%', background: 'var(--ink)', opacity: 0.6 }} />
                 <span style={{ height: 2, background: '#DDE1EA' }} /><span style={{ height: 2, background: '#DDE1EA' }} />
@@ -138,6 +149,7 @@ function DocBody(p: Props) {
                 <span style={{ height: 2, background: '#DDE1EA' }} />
                 {linked && <span style={{ position: 'absolute', right: -5, top: -5, width: 10, height: 10, borderRadius: '50%', background: 'var(--accent)', border: '2px solid var(--canvas)' }} />}
               </span>
+              )}
               <span className="mono" style={{ color: n === page ? 'var(--accent)' : 'var(--text-3)' }}>{n}</span>
             </button>
           );
@@ -147,12 +159,13 @@ function DocBody(p: Props) {
 
       <div style={{ position: 'relative', overflow: 'auto', background: 'var(--surface-2)', display: 'flex', justifyContent: 'center', padding: '28px 0 40px' }}>
         <div style={{ position: 'absolute', right: 16, top: 16, zIndex: 2 }}>
-          <button className={`btn ${crop ? 'on' : ''}`} onClick={() => { setCrop(!crop); setPage(12); }} disabled={!d.title.startsWith('Manual do executor')}>
+          <button className={`btn ${crop ? 'on' : ''}`} onClick={() => { setCrop(!crop); if (!d.url) setPage(12); }} disabled={!d.url && !d.title.startsWith('Manual do executor')}>
             <Icon name="scissors" />Recortar trecho
           </button>
         </div>
         {d.url ? (
-          <iframe title={d.title} src={`${d.url}#page=${page}`} style={{ width: 'min(820px, 92%)', height: '100%', border: 0, background: '#fff' }} />
+          <PdfPage url={d.url} page={page} crop={crop} onCancel={() => setCrop(false)}
+            onCropped={(img) => { setCrop(false); setCuts((c) => [...c, page]); p.onCropImage(img, page); }} />
         ) : (
           <article style={{ position: 'relative', width: 560, minHeight: 724, background: '#fff', boxShadow: 'var(--e1)', padding: '48px 56px', fontSize: 13, lineHeight: '20px', color: '#44506E', flex: 'none' }}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -212,7 +225,7 @@ function DocBody(p: Props) {
               <div key={i} className="card" style={{ marginTop: 8, padding: 6, display: 'flex', gap: 10, alignItems: 'center' }}>
                 <span style={{ width: 44, height: 56, borderRadius: 6, background: 'var(--canvas)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--k-image)' }}><Icon name="img" /></span>
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 500 }}>Figura {c} · Não se aplica</div>
+                  <div style={{ fontSize: 13, fontWeight: 500 }}>{d.url ? `Recorte da pág. ${c}` : `Figura ${c} · Não se aplica`}</div>
                   <div className="mono t3">ORIGEM PÁG. {c}{p.step ? ` · LIGADO À ETAPA ${(p.step.data as StepData).n}` : ''}</div>
                 </div>
               </div>
@@ -317,6 +330,102 @@ function UsedIn(p: Props & { range?: string }) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/* ---------- PDF real (pdf.js) com recorte ---------- */
+function PdfCanvas({ url, page, width }: { url: string; page: number; width: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (ref.current) renderPage(url, page, ref.current, width).catch(() => {});
+  }, [url, page, width]);
+  return <canvas ref={ref} style={{ display: 'block', width }} />;
+}
+
+function PdfPage({ url, page, crop, onCropped, onCancel }: { url: string; page: number; crop: boolean; onCropped: (dataUrl: string) => void; onCancel: () => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState(false);
+  const [sel, setSel] = useState<{ x0: number; y0: number; x1: number; y1: number; done: boolean } | null>(null);
+  const width = Math.min(820, Math.max(360, window.innerWidth - 2 * 64 - 148 - 320 - 64));
+  useEffect(() => {
+    if (!ref.current) return;
+    renderPage(url, page, ref.current, width).then(() => setError(false)).catch(() => setError(true));
+  }, [url, page, width]);
+  useEffect(() => { if (!crop) setSel(null); }, [crop]);
+  const pos = (e: React.MouseEvent) => {
+    const r = wrap.current!.getBoundingClientRect();
+    return { x: Math.max(0, Math.min(r.width, e.clientX - r.left)), y: Math.max(0, Math.min(r.height, e.clientY - r.top)) };
+  };
+  const box = sel && { left: Math.min(sel.x0, sel.x1), top: Math.min(sel.y0, sel.y1), width: Math.abs(sel.x1 - sel.x0), height: Math.abs(sel.y1 - sel.y0) };
+  const cut = () => {
+    const c = ref.current;
+    if (!c || !box) return;
+    const k = c.width / c.getBoundingClientRect().width;
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, Math.round(box.width * k));
+    out.height = Math.max(1, Math.round(box.height * k));
+    out.getContext('2d')!.drawImage(c, box.left * k, box.top * k, out.width, out.height, 0, 0, out.width, out.height);
+    onCropped(out.toDataURL('image/png'));
+  };
+  if (error) return <div className="t2" style={{ alignSelf: 'center' }}>Não foi possível abrir este PDF.</div>;
+  return (
+    <div ref={wrap} style={{ position: 'relative', alignSelf: 'flex-start', boxShadow: 'var(--e1)', background: '#fff', cursor: crop ? 'crosshair' : 'default', userSelect: 'none' }}
+      onMouseDown={(e) => { if (!crop) return; const p0 = pos(e); setSel({ x0: p0.x, y0: p0.y, x1: p0.x, y1: p0.y, done: false }); }}
+      onMouseMove={(e) => { if (crop && sel && !sel.done) { const p1 = pos(e); setSel({ ...sel, x1: p1.x, y1: p1.y }); } }}
+      onMouseUp={() => { if (sel && !sel.done) setSel(box && box.width > 8 && box.height > 8 ? { ...sel, done: true } : null); }}>
+      <canvas ref={ref} style={{ display: 'block' }} />
+      {crop && !sel && <div className="float pop mono" style={{ position: 'absolute', left: 12, top: 12, padding: '6px 10px', borderRadius: 8 }}>ARRASTE PARA MARCAR O TRECHO</div>}
+      {box && (
+        <div className="crop" style={{ left: box.left, top: box.top, width: box.width, height: box.height }}>
+          <span className="hd" style={{ position: 'absolute', left: -5, top: -5, width: 8, height: 8, background: '#fff', border: '1.5px solid var(--accent)', borderRadius: 2 }} />
+          <span className="hd" style={{ position: 'absolute', right: -5, bottom: -5, width: 8, height: 8, background: '#fff', border: '1.5px solid var(--accent)', borderRadius: 2 }} />
+        </div>
+      )}
+      {box && sel?.done && (
+        <div className="float pop row" style={{ position: 'absolute', left: Math.min(box.left + box.width + 10, width - 280), top: box.top + box.height / 2 - 20, padding: 4, borderRadius: 12, gap: 4 }}
+          onMouseDown={(e) => e.stopPropagation()}>
+          <button className="btn p" onClick={cut}><Icon name="img" />Criar card de imagem</button>
+          <button className="btn g" onClick={() => { setSel(null); onCancel(); }}>Cancelar</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Conteúdo em texto (etapas e documentos escritos) ---------- */
+function TextBody(p: Props) {
+  const d = p.node.data as { body?: string; title?: string };
+  const [edit, setEdit] = useState(!d.body);
+  return (
+    <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 320px', minHeight: 0 }}>
+      <div style={{ overflow: 'auto', background: 'var(--surface-2)', padding: '28px 0 40px', display: 'flex', justifyContent: 'center' }}>
+        <article style={{ width: 'min(760px, 92%)', background: 'var(--surface)', boxShadow: 'var(--e1)', padding: '36px 48px', borderRadius: 4, alignSelf: 'flex-start' }}>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
+            <span className="mono t3">{p.node.type === 'step' ? 'CONTEÚDO DA ETAPA' : 'DOCUMENTO'}</span>
+            <button className="btn g" onClick={() => setEdit(!edit)}>{edit ? 'Ver como leitura' : 'Editar'}</button>
+          </div>
+          {edit ? (
+            <textarea className="field" defaultValue={d.body ?? ''} rows={24} autoFocus aria-label="Conteúdo" placeholder="Escreva em Markdown: # título, - lista, **negrito**"
+              style={{ width: '100%', fontFamily: 'var(--mono)', fontSize: 13 }} onKeyDown={(e) => e.stopPropagation()}
+              onBlur={(e) => e.currentTarget.value !== (d.body ?? '') && p.onUpdate({ body: e.currentTarget.value })} />
+          ) : <Markdown text={d.body ?? ''} />}
+        </article>
+      </div>
+      <aside style={{ borderLeft: '1px solid var(--border)', overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {p.node.type === 'step' ? (
+          <div>
+            <span className="h3" style={{ fontSize: 14 }}>Materiais da etapa</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
+              {(p.node.data as StepData).attachments.length === 0 && <span className="t3" style={{ fontSize: 13 }}>Nenhum anexo. Use “Anexar” no inspetor.</span>}
+              {(p.node.data as StepData).attachments.map((a, i) => (
+                <div key={i} className="row" style={{ gap: 8, fontSize: 13 }}><Icon name={a.kind === 'image' ? 'img' : a.kind === 'checklist' ? 'check' : a.kind} /><span className="ell" style={{ flex: 1 }}>{a.title}</span><span className="mono t3">{a.meta}</span></div>
+              ))}
+            </div>
+          </div>
+        ) : <UsedIn {...p} />}
+      </aside>
     </div>
   );
 }

@@ -1,0 +1,119 @@
+{
+  "system": "Você monta mapas de trabalho no Trama, um canvas para implantações de sistemas, treinamentos e planejamentos.\nResponda sempre em português do Brasil e devolva só o JSON pedido.\n\nComo montar o mapa:\n- Divida o trabalho em fases na ordem em que acontecem (normalmente de 3 a 7).\n- Em cada fase, coloque as etapas na ordem de execução. Use decisões (perguntas de sim ou não) quando o caminho muda, marcos para entregas que fecham a fase, checklists para verificações e notas para riscos, dúvidas e pendências.\n- Cada etapa precisa sair pronta para uso: no campo content escreva em Markdown o objetivo, o roteiro passo a passo, os materiais e o critério de conclusão. Seja concreto para o contexto descrito, sem texto genérico.\n- Ligue os itens em links na ordem do fluxo dentro de cada fase e ligue o último item de uma fase ao primeiro da seguinte. Decisões têm duas saídas, com rótulos SIM e NÃO.\n- Durações realistas em minutos. Quando faltar informação para decidir algo, não invente: deixe uma nota dizendo o que precisa ser confirmado.",
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "title",
+      "summary",
+      "phases",
+      "links"
+    ],
+    "properties": {
+      "title": {
+        "type": "string",
+        "description": "Nome do espaço (cliente, projeto ou trilha)."
+      },
+      "summary": {
+        "type": "string",
+        "description": "Duas ou três frases dizendo o que foi montado e o que ficou pendente."
+      },
+      "phases": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "label",
+            "items"
+          ],
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string",
+              "description": "Rótulo curto em maiúsculas, ex.: \"SEMANA 1\" ou \"2 DIAS\"."
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "key",
+                  "kind",
+                  "title",
+                  "minutes",
+                  "content",
+                  "checklist"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "description": "Identificador curto e único no mapa, ex.: \"f1-e2\"."
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "step",
+                      "decision",
+                      "milestone",
+                      "note",
+                      "checklist"
+                    ]
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Título curto. Decisão: pergunta de sim ou não. Marco: nome da entrega."
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "description": "Duração estimada da etapa em minutos (0 para itens que não são etapas)."
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Etapa: conteúdo pronto em Markdown (objetivo, roteiro passo a passo, materiais, critério de conclusão). Nota: o texto da nota. Marco: data ou critério. Demais: vazio."
+                  },
+                  "checklist": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Itens de verificação (só para kind = checklist)."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "links": {
+        "type": "array",
+        "description": "Ligações do fluxo entre itens, pelas chaves (key).",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "to",
+            "label"
+          ],
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string",
+              "description": "Vazio, ou SIM / NÃO saindo de decisões, ou VOLTA para retornos."
+            }
+          }
+        }
+      }
+    }
+  }
+}

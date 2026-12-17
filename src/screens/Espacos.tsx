@@ -1,19 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Shell, PageHeader } from '../components/Shell';
 import { useTrama } from '../data/store';
 import { config } from '../config';
 import { HEALTH, type Health, type Space } from '../data/types';
 import { Avatar, HealthTag, Icon, PersonName } from '../components/ui';
-import type { IconName } from '../components/icons';
-
-const NAV: [string, IconName, string | null][] = [
-  ['Espaços', 'grid', '/'], ['Trilhas', 'route', null], ['Materiais', 'folder', null], ['Pessoas', 'users', null],
-];
 
 export default function Espacos() {
   const spaces = useTrama((s) => s.spaces);
   const activity = useTrama((s) => s.activity);
-  const me = useTrama((s) => s.me);
+  const boards = useTrama((s) => s.boards);
   const createSpace = useTrama((s) => s.createSpace);
   const navigate = useNavigate();
   const [type, setType] = useState<'Todos' | 'Implantação' | 'Trilha'>('Todos');
@@ -26,38 +22,20 @@ export default function Espacos() {
     (type === 'Todos' || s.kind === type) &&
     (!phase || s.phase === phase) &&
     (!health || s.health === health) &&
-    (!q || s.name.toLowerCase().includes(q.toLowerCase()))), [spaces, type, phase, health, q]);
+    (!q || matches(s.name, q) || (boards[s.id]?.nodes ?? []).some((n) => matches(String((n.data as { title?: string; text?: string }).title ?? (n.data as { text?: string }).text ?? ''), q)))), [spaces, boards, type, phase, health, q]);
 
   return (
-    <div style={{ display: 'flex', height: '100vh', background: 'var(--canvas)' }}
-      onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); search.current?.focus(); } }}>
-      <nav aria-label="Principal" style={{ width: 72, flex: 'none', background: 'var(--surface)', borderRight: '1px solid var(--border)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '12px 0', gap: 4 }}>
-        <span title={config.name} style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--ink)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: config.mark.length > 1 ? 11 : 14, marginBottom: 12 }}>{config.mark}</span>
-        {NAV.map(([label, icon, to]) => to ? (
-          <Link key={label} to={to} className="nav on"><Icon name={icon} className="lg" />{label}</Link>
-        ) : (
-          <span key={label} className="nav" aria-disabled="true" title="Próxima etapa da construção"><Icon name={icon} className="lg" />{label}</span>
-        ))}
-        <span className="nav" aria-disabled="true" style={{ marginTop: 'auto' }} title="Próxima etapa da construção"><Icon name="cog" className="lg" />Ajustes</span>
-        <Avatar id={me} style={{ marginTop: 8, width: 28, height: 28 }} />
-      </nav>
-
-      <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <header className="row" style={{ height: 72, padding: '0 32px', justifyContent: 'space-between', flex: 'none' }}>
-          <div>
-            <div className="mono t3">{config.team.toUpperCase()}</div>
-            <h1 className="h1" style={{ marginTop: 2 }}>Espaços</h1>
-          </div>
-          <div className="row" style={{ gap: 8 }}>
+    <Shell onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); search.current?.focus(); } }}>
+        <PageHeader title="Espaços" actions={<>
             <label className="row t3" style={{ width: 280, height: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', gap: 8 }}>
               <Icon name="search" />
               <input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar espaços" placeholder="Buscar espaços e materiais"
                 style={{ flex: 1, border: 0, outline: 0, font: '400 14px var(--font)', background: 'transparent', minWidth: 0, color: 'var(--text)' }} />
               <span className="mono">⌘K</span>
             </label>
+            <button className="btn" onClick={() => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`)}><Icon name="route" />Nova trilha</button>
             <button className="btn p" onClick={() => navigate(`/espacos/${createSpace()}`)}><Icon name="plus" />Novo espaço</button>
-          </div>
-        </header>
+        </>} />
 
         <div className="row" style={{ padding: '4px 32px 16px', gap: 8, flex: 'none' }}>
           <div className="seg">
@@ -105,15 +83,16 @@ export default function Espacos() {
             </ol>
           </aside>
         </div>
-      </main>
-    </div>
+    </Shell>
   );
 }
+
+const matches = (t: string, q: string) => t.toLowerCase().includes(q.toLowerCase());
 
 function SpaceCard({ s }: { s: Space }) {
   const hc = s.health ? HEALTH[s.health].color : 'var(--text)';
   const isTrail = s.kind === 'Trilha';
-  const to = isTrail ? '#' : `/espacos/${s.id}`;
+  const to = isTrail ? `/espacos/${s.id}?view=trilha` : `/espacos/${s.id}`;
   const cols = isTrail
     ? s.thumb.map((_, i) => ({ f: 1, k: i % 3 === 2 ? 2 : 1, bg: 'transparent', bd: 'transparent', dashed: !!s.draft }))
     : s.thumb.map((n, i) => ({
@@ -122,7 +101,7 @@ function SpaceCard({ s }: { s: Space }) {
       bd: i === s.current ? 'rgb(var(--ink-rgb) / .16)' : 'rgb(var(--ink-rgb) / .08)',
     }));
   return (
-    <Link className="card sp" to={to} aria-disabled={isTrail} title={isTrail ? 'Modo Trilha entra na próxima etapa da construção' : undefined}>
+    <Link className="card sp" to={to}>
       <div className="grid-bg" style={{ position: 'relative', height: 148, borderBottom: '1px solid var(--border)', padding: 14, display: 'flex', gap: 5, alignItems: 'stretch', backgroundSize: '12px 12px', borderRadius: '11px 11px 0 0' }}>
         {cols.map((c, i) => (
           <div key={i} style={{ flex: c.f, borderRadius: 6, background: c.bg, border: `1px solid ${c.bd}`, padding: '5px 4px', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>

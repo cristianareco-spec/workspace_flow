@@ -1,13 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, HashRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter } from 'react-router-dom';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import '@fontsource/instrument-serif';
 import './index.css';
 import { applyBrand } from './config';
-import Espacos from './screens/Espacos';
-import CanvasRoute from './screens/canvas/CanvasScreen';
+import App from './App';
 
 applyBrand();
 
@@ -17,10 +16,7 @@ const Router = window.location.protocol === 'file:' ? HashRouter : BrowserRouter
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Router>
-      <Routes>
-        <Route path="/" element={<Espacos />} />
-        <Route path="/espacos/:id" element={<CanvasRoute />} />
-      </Routes>
+      <App />
     </Router>
   </StrictMode>,
 );
