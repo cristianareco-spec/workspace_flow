@@ -135,7 +135,7 @@ export function StructurePanel({ nodes, edges, selectedId, onPick, onOpen }: {
                     <button key={k.id} className="trow" onClick={() => onPick(k.id)}
                       style={{ paddingLeft: 24, background: sel ? 'var(--accent-bg)' : undefined, color: sel ? 'var(--accent)' : undefined }}>
                       <Icon name={kind.icon} style={{ color: kind.color }} />
-                      <span className="ell">{String(kd.title ?? kd.text ?? '')}</span>
+                      <span className="ell">{String(kd.title ?? kd.text ?? kd.name ?? kd.label ?? '')}</span>
                       <span className="mono t3">{String(kd.n ?? kd.date ?? '')}</span>
                     </button>
                   );
@@ -431,24 +431,89 @@ export function ShapeGlyph({ shape, size = 18 }: { shape: ShapeKind; size?: numb
 }
 
 /* ---------- Menu rápido ao soltar uma conexão no vazio ---------- */
-export type QuickKind = 'step' | 'decision' | 'note' | 'shape' | 'diamond' | 'pill' | 'text';
-export function QuickMenu({ x, y, onPick }: { x: number; y: number; onPick: (k: QuickKind) => void }) {
-  const items: [QuickKind, string, React.ReactNode, string][] = [
-    ['step', 'Etapa', <Icon name="step" style={{ color: KIND.step.color }} />, 'E'],
-    ['decision', 'Decisão', <Icon name="dec" style={{ color: KIND.decision.color }} />, 'D'],
-    ['shape', 'Caixa', <ShapeGlyph shape="round" size={16} />, ''],
-    ['diamond', 'Losango', <ShapeGlyph shape="diamond" size={16} />, ''],
-    ['pill', 'Início / fim', <ShapeGlyph shape="pill" size={16} />, ''],
-    ['note', 'Nota', <Icon name="note" style={{ color: KIND.note.color }} />, 'N'],
-    ['text', 'Texto', <Icon name="text" />, 'T'],
-  ];
+export type QuickKind =
+  | 'step' | 'decision' | 'note' | 'shape' | 'diamond' | 'pill' | 'text'
+  | 'card' | 'hub' | 'group' | 'pin' | 'table'
+  | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
+  | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status';
+
+/** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
+export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Widgets'; icon?: IconName; key?: string }> = {
+  step: { label: 'Etapa', kind: 'step', w: 280, h: 104, group: 'Fluxo', icon: 'step', key: 'E' },
+  decision: { label: 'Decisão', kind: 'decision', w: 240, h: 84, group: 'Fluxo', icon: 'dec', key: 'D' },
+  shape: { label: 'Caixa', kind: 'shape', extra: { shape: 'round' }, w: 170, h: 88, group: 'Fluxo' },
+  diamond: { label: 'Losango', kind: 'shape', extra: { shape: 'diamond' }, w: 160, h: 120, group: 'Fluxo' },
+  pill: { label: 'Início / fim', kind: 'shape', extra: { shape: 'pill' }, w: 170, h: 60, group: 'Fluxo' },
+  note: { label: 'Nota', kind: 'note', w: 280, h: 104, group: 'Fluxo', icon: 'note', key: 'N' },
+  text: { label: 'Texto', kind: 'text', w: 140, h: 36, group: 'Fluxo', icon: 'text', key: 'T' },
+  card: { label: 'Card', kind: 'card', w: 300, h: 180, group: 'Cards', icon: 'panel' },
+  hub: { label: 'Hub / fonte', kind: 'hub', w: 150, h: 170, group: 'Cards', icon: 'spark' },
+  group: { label: 'Grupo de serviços', kind: 'group', w: 250, h: 150, group: 'Cards', icon: 'stack' },
+  table: { label: 'Tabela', kind: 'table', w: 230, h: 120, group: 'Cards', icon: 'grid' },
+  pin: { label: 'Pin / dispositivo', kind: 'pin', w: 36, h: 44, group: 'Cards', icon: 'target' },
+  'app-email': { label: 'E-mail', kind: 'app', extra: { app: 'email' }, w: 340, h: 240, group: 'Apps' },
+  'app-planilha': { label: 'Planilha', kind: 'app', extra: { app: 'planilha' }, w: 380, h: 230, group: 'Apps' },
+  'app-documento': { label: 'Documento', kind: 'app', extra: { app: 'documento' }, w: 340, h: 240, group: 'Apps' },
+  'app-chat': { label: 'Chat', kind: 'app', extra: { app: 'chat' }, w: 340, h: 240, group: 'Apps' },
+  'app-kanban': { label: 'Kanban', kind: 'app', extra: { app: 'kanban' }, w: 420, h: 250, group: 'Apps' },
+  'app-navegador': { label: 'Navegador', kind: 'app', extra: { app: 'navegador' }, w: 340, h: 240, group: 'Apps' },
+  'app-codigo': { label: 'Código', kind: 'app', extra: { app: 'codigo' }, w: 340, h: 240, group: 'Apps' },
+  'app-terminal': { label: 'Terminal', kind: 'app', extra: { app: 'terminal' }, w: 340, h: 240, group: 'Apps' },
+  'app-painel': { label: 'Painel de KPIs', kind: 'app', extra: { app: 'painel' }, w: 360, h: 200, group: 'Apps' },
+  'w-metrica': { label: 'Métrica', kind: 'widget', extra: { kind: 'metrica' }, w: 220, h: 150, group: 'Widgets' },
+  'w-barras': { label: 'Barras', kind: 'widget', extra: { kind: 'barras' }, w: 300, h: 150, group: 'Widgets' },
+  'w-linha': { label: 'Linha', kind: 'widget', extra: { kind: 'linha' }, w: 300, h: 150, group: 'Widgets' },
+  'w-medidor': { label: 'Medidor', kind: 'widget', extra: { kind: 'medidor' }, w: 220, h: 210, group: 'Widgets' },
+  'w-interruptor': { label: 'Interruptor', kind: 'widget', extra: { kind: 'interruptor' }, w: 220, h: 92, group: 'Widgets' },
+  'w-nivel': { label: 'Nível', kind: 'widget', extra: { kind: 'nivel' }, w: 220, h: 110, group: 'Widgets' },
+  'w-status': { label: 'Lista de status', kind: 'widget', extra: { kind: 'status' }, w: 280, h: 150, group: 'Widgets' },
+};
+const Q_GROUPS = ['Fluxo', 'Cards', 'Apps', 'Widgets'] as const;
+const APP_SVG: Record<string, string> = {
+  email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>',
+  planilha: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17"/>',
+  documento: '<path d="M6 2.5h8l4.5 4.5v14.5H6z"/><path d="M14 2.5V7h4.5M9 12h6M9 15.5h6"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+  kanban: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="9.5" y="4" width="5" height="10" rx="1"/><rect x="16" y="4" width="5" height="13" rx="1"/>',
+  navegador: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/>',
+  codigo: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
+  terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/>',
+  painel: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>',
+  metrica: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
+  barras: '<path d="M5 20v-6M10 20V9M15 20v-9M20 20V5"/>',
+  linha: '<path d="m3 17 5-5 4 3 8-8"/><path d="M3 21h18"/>',
+  medidor: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4-5"/>',
+  interruptor: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><circle cx="16.5" cy="12" r="3"/>',
+  nivel: '<path d="M3 12h18"/><circle cx="14" cy="12" r="3"/>',
+  status: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/>',
+};
+function QuickIcon({ k }: { k: QuickKind }) {
+  const q = QUICK[k];
+  if (k === 'shape' || k === 'diamond' || k === 'pill') return <ShapeGlyph shape={k === 'shape' ? 'round' : k} size={16} />;
+  const sub = k.startsWith('app-') ? k.slice(4) : k.startsWith('w-') ? k.slice(2) : null;
+  if (sub) return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: APP_SVG[sub] ?? '' }} />;
+  const kc = (KIND as Record<string, { color: string }>)[q.kind]?.color;
+  return <Icon name={q.icon ?? 'plus'} style={kc ? { color: kc } : undefined} />;
+}
+export function QuickMenu({ x, y, onPick, title = 'CRIAR AQUI' }: { x: number; y: number; onPick: (k: QuickKind) => void; title?: string }) {
+  // Mantém o menu dentro da janela.
+  const W = 420, H = 404;
+  const left = Math.max(8, Math.min(x, window.innerWidth - W - 8));
+  const top = Math.max(8, Math.min(y, window.innerHeight - H - 8));
   return (
-    <motion.div className="float" role="menu" style={{ position: 'absolute', left: x, top: y, zIndex: 20, borderRadius: 12, padding: 4, width: 184 }}
+    <motion.div className="float qmenu" role="menu" style={{ position: 'absolute', left, top, zIndex: 20, borderRadius: 14, padding: 6, width: W }}
       initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.14, ease: [0.2, 0, 0, 1] }}>
-      <div className="mono t3" style={{ padding: '6px 8px 4px' }}>CRIAR AQUI</div>
-      {items.map(([k, label, icon, key]) => (
-        <button key={k} className="trow" onClick={() => onPick(k)}>{icon}{label}{key && <span className="mono t3" style={{ marginLeft: 'auto' }}>{key}</span>}</button>
-      ))}
+      <div className="mono t3" style={{ padding: '6px 8px 2px' }}>{title}</div>
+      <div className="qmenu-cols">
+        {Q_GROUPS.map((g) => (
+          <div key={g} className="qmenu-g">
+            <div className="qmenu-h">{g}</div>
+            {(Object.keys(QUICK) as QuickKind[]).filter((k) => QUICK[k].group === g).map((k) => (
+              <button key={k} className="trow" role="menuitem" onClick={() => onPick(k)}><QuickIcon k={k} /><span className="ell">{QUICK[k].label}</span>{QUICK[k].key && <span className="mono t3" style={{ marginLeft: 'auto' }}>{QUICK[k].key}</span>}</button>
+            ))}
+          </div>
+        ))}
+      </div>
     </motion.div>
   );
 }

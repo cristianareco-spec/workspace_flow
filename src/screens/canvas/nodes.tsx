@@ -14,10 +14,10 @@ import { Markdown } from '../../components/Markdown';
 import { useTrama } from '../../data/store';
 import { stepBoardKey, useCanvasActions, useCanvasUI } from './context';
 
-type P<D> = NodeProps<TramaNode> & { data: D };
+export type P<D> = NodeProps<TramaNode> & { data: D };
 
 /** Portas nos 4 lados. Todas funcionam como origem e destino (ConnectionMode.Loose). */
-function Ports({ side }: { side?: number }) {
+export function Ports({ side }: { side?: number }) {
   const s: CSSProperties | undefined = side != null ? { top: side } : undefined;
   return (
     <>
@@ -31,7 +31,7 @@ function Ports({ side }: { side?: number }) {
 const Corners = () => (<><span className="hd tl" /><span className="hd tr" /><span className="hd bl" /><span className="hd br" /></>);
 
 /** Alças de redimensionar no design do app; guardam um ponto de Desfazer ao começar. */
-function Resizer({ selected, minWidth = 120, minHeight = 60, keep, onEnd }: { selected?: boolean; minWidth?: number; minHeight?: number; keep?: boolean; onEnd?: (w: number, h: number) => void }) {
+export function Resizer({ selected, minWidth = 120, minHeight = 60, keep, onEnd }: { selected?: boolean; minWidth?: number; minHeight?: number; keep?: boolean; onEnd?: (w: number, h: number) => void }) {
   const { checkpoint } = useCanvasActions();
   return (
     <NodeResizer isVisible={!!selected} minWidth={minWidth} minHeight={minHeight} keepAspectRatio={keep}
@@ -39,7 +39,7 @@ function Resizer({ selected, minWidth = 120, minHeight = 60, keep, onEnd }: { se
   );
 }
 
-function useBorn(id: string) {
+export function useBorn(id: string) {
   // Elementos criados agora nascem com escala 0.96→1 e fade de 160ms.
   const [born] = useState(() => id.startsWith('n-'));
   return born ? ' born' : '';
@@ -200,7 +200,7 @@ export const NoteNode = memo(function NoteNode({ id, data, selected, width }: P<
 });
 
 /** Opacidade e espelhamento comuns aos elementos de desenho. */
-function styleOf(d: ElStyle, extra?: CSSProperties): CSSProperties | undefined {
+export function styleOf(d: ElStyle, extra?: CSSProperties): CSSProperties | undefined {
   const o = d.opacity != null && d.opacity < 100 ? { opacity: Math.max(0.05, d.opacity / 100) } : undefined;
   return o || extra ? { ...o, ...extra } : undefined;
 }
@@ -366,7 +366,9 @@ export const RoomNode = memo(function RoomNode({ id, data, selected, width, heig
   return (
     <>
       <Resizer selected={selected && !data.locked} minWidth={sc * 0.8} minHeight={sc * 0.8} />
-      <div className={`el room-el floor-${data.floor ?? 'nenhum'}${data.color ? ` c-${data.color}` : ''}${born}`} style={styleOf(data, width == null ? { width: w, height: h } : undefined)} onDoubleClick={() => !data.locked && setEditing(id)}>
+      <div className={`el room-el floor-${data.floor ?? 'nenhum'} wall-${data.wall ?? 'solida'}${data.color ? ` c-${data.color}` : ''}${born}`}
+        style={styleOf(data, { ...(width == null ? { width: w, height: h } : {}), ['--wall-w' as string]: `${Math.max(2, Math.min(30, (sc * (data.wallCm ?? 15)) / 100))}px`, ['--wall-c' as string]: data.wallColor && data.wallColor !== 'tinta' ? `var(--c-${data.wallColor}-ln)` : 'var(--text)' })}
+        onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
         <div className="room-in">
           {editing ? (
@@ -731,7 +733,7 @@ function focusSoon(ref: React.RefObject<HTMLInputElement | HTMLTextAreaElement |
   raf = requestAnimationFrame(tick);
   return () => cancelAnimationFrame(raf);
 }
-function EditLine({ value, onDone, className, style }: { value: string; onDone: (v: string) => void; className?: string; style?: CSSProperties }) {
+export function EditLine({ value, onDone, className, style }: { value: string; onDone: (v: string) => void; className?: string; style?: CSSProperties }) {
   const ref = useRef<HTMLInputElement>(null);
   // O React Flow mantém o nó invisível até medi-lo; tenta focar nos quadros seguintes.
   useEffect(() => focusSoon(ref, true), []);
@@ -742,7 +744,7 @@ function EditLine({ value, onDone, className, style }: { value: string; onDone: 
       onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} />
   );
 }
-function EditArea({ value, onDone, placeholder, center }: { value: string; onDone: (v: string) => void; placeholder: string; center?: boolean }) {
+export function EditArea({ value, onDone, placeholder, center }: { value: string; onDone: (v: string) => void; placeholder: string; center?: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.style.height = ref.current.scrollHeight + 'px';

@@ -3,12 +3,13 @@ import type { ReactNode } from 'react';
 import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import type { IconName } from '../../components/icons';
-import { ARROWHEADS, COLORS, COLOR_LABEL, ROOM_SCALE, SHAPES, SHAPE_LABEL, type Arrowhead, type ColorName, type ShapeKind, type TramaNode } from '../../data/types';
+import { ARROWHEADS, COLORS, COLOR_LABEL, FLOORS, WALLS, ROOM_SCALE, SHAPES, SHAPE_LABEL, type Arrowhead, type ColorName, type ShapeKind, type TramaNode } from '../../data/types';
 import { TECH_ICONS } from '../../data/techIcons';
 import { roomArea } from './nodes';
 import type { DrawDefaults } from '../../data/store';
 import { ShapeGlyph } from './Chrome';
 import { headPath } from './sketch';
+import { RichFields } from './RichFields';
 
 /** Que propriedades cada tipo aceita. */
 const HAS = {
@@ -24,7 +25,7 @@ const HAS = {
   font: new Set(['shape', 'text', 'note', 'line']),
   align: new Set(['text', 'note']),
 };
-export const STYLEABLE = new Set(['shape', 'line', 'draw', 'text', 'note', 'table', 'lanes', 'room', 'opening']);
+export const STYLEABLE = new Set(['shape', 'line', 'draw', 'text', 'note', 'table', 'lanes', 'room', 'opening', 'card', 'hub', 'app', 'group', 'pin', 'widget']);
 const TOOL_TYPE: Record<string, string> = { r: 'shape', a: 'line', l: 'line', p: 'draw', t: 'text', n: 'note' };
 export const panelTypes = (sel: TramaNode[], tool: string) =>
   sel.length ? [...new Set(sel.filter((n) => STYLEABLE.has(n.type!)).map((n) => n.type!))] : TOOL_TYPE[tool] ? [TOOL_TYPE[tool]] : [];
@@ -54,6 +55,8 @@ function HeadGlyph({ kind, start }: { kind: Arrowhead; start?: boolean }) {
   );
 }
 
+const FLOOR_LABEL: Record<string, string> = { nenhum: 'Liso', piso: 'Cerâmica', madeira: 'Madeira', porcelanato: 'Porcelanato', marmore: 'Mármore', carpete: 'Carpete', cimento: 'Cimento queimado', grama: 'Grama', agua: 'Água / piscina' };
+const WALL_LABEL: Record<string, string> = { solida: 'Alvenaria lisa', tijolo: 'Tijolo aparente', concreto: 'Concreto', vidro: 'Vidro', drywall: 'Drywall', sem: 'Sem parede (área aberta)' };
 const INKS = ['tinta', 'acento', 'azul', 'verde', 'vermelho', 'laranja', 'roxo', 'rosa', 'amarelo', 'cinza'] as const;
 const inkSw = (c: string) => (c === 'tinta' ? 'var(--text)' : c === 'acento' ? 'var(--accent)' : `var(--c-${c === 'vermelho' ? 'rosa' : c}-fg)`);
 const ARROW_LABEL: Record<Arrowhead, string> = { none: 'Sem ponta', arrow: 'Seta', triangle: 'Triângulo', dot: 'Ponto', bar: 'Barra', diamond: 'Losango' };
@@ -89,6 +92,7 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
     <motion.aside className="float style-panel nodrag nopan" aria-label="Propriedades"
       initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} transition={{ type: 'spring', stiffness: 460, damping: 36 }}
       onMouseDown={(e) => e.stopPropagation()}>
+      <RichFields sel={sel} set={set} />
       {types.includes('shape') && sel.length <= 1 && (
         <Row label="Forma">
           <Select className="ghost sm" value={(v.shape as ShapeKind) ?? 'round'} label="Forma" minWidth={210} style={{ width: '100%' }}
@@ -112,11 +116,34 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
       {types.includes('room') && (
         <>
           <Row label="Piso">
-            {(['nenhum', 'piso', 'madeira', 'grama', 'agua'] as const).map((f) => (
-              <Opt key={f} label={{ nenhum: 'Liso', piso: 'Cerâmica', madeira: 'Madeira', grama: 'Grama', agua: 'Água / piscina' }[f]} on={(v.floor ?? 'nenhum') === f} onClick={() => set({ floor: f })}>
+            {FLOORS.map((f) => (
+              <Opt key={f} label={FLOOR_LABEL[f]} on={(v.floor ?? 'nenhum') === f} onClick={() => set({ floor: f })}>
                 <span className={`sp-sw room-sw floor-${f}`} />
               </Opt>
             ))}
+          </Row>
+          <Row label="Paredes">
+            {WALLS.map((w) => (
+              <Opt key={w} label={WALL_LABEL[w]} on={(v.wall ?? 'solida') === w} onClick={() => set({ wall: w })}>
+                <span className={`sp-sw room-sw wall-sw wall-${w}`} />
+              </Opt>
+            ))}
+          </Row>
+          <Row label="Cor das paredes">
+            {(['tinta', 'cinza', 'laranja', 'rosa', 'roxo', 'azul', 'verde', 'amarelo'] as const).map((c) => (
+              <Opt key={c} label={c === 'tinta' ? 'Padrão' : COLOR_LABEL[c]} on={(v.wallColor ?? 'tinta') === c} onClick={() => set({ wallColor: c })}>
+                <span className="sp-sw" style={{ background: c === 'tinta' ? 'var(--text)' : `var(--c-${c}-ln)` }} />
+              </Opt>
+            ))}
+          </Row>
+          <Row label={`Espessura da parede · ${(v.wallCm as number) ?? 15} cm`}>
+            <input type="range" className="sp-range" min={5} max={40} step={1} value={(v.wallCm as number) ?? 15} aria-label="Espessura da parede" onChange={(e) => set({ wallCm: Number(e.target.value) })} />
+          </Row>
+          <Row label={`Pé-direito (vista 3D) · ${((v.height as number) ?? 2.7).toLocaleString('pt-BR')} m`}>
+            <input type="range" className="sp-range" min={2.2} max={4.5} step={0.1} value={(v.height as number) ?? 2.7} aria-label="Pé-direito" onChange={(e) => set({ height: Number(e.target.value) })} />
+          </Row>
+          <Row label="Visualizar">
+            <button className="sp-chip" onClick={() => window.dispatchEvent(new CustomEvent('trama:view3d'))}>Abrir vista 3D</button>
           </Row>
           <Row label={`Escala · ${(v.scale as number) || ROOM_SCALE} px = 1 m`}>
             <input type="range" className="sp-range" min={20} max={120} step={5} value={(v.scale as number) || ROOM_SCALE} aria-label="Escala" onChange={(e) => set({ scale: Number(e.target.value) })} />

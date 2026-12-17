@@ -1,0 +1,20 @@
+/** Dados iniciais dos cards novos (usados pelo canvas, pelos menus e pela IA). */
+export const APP_TITLE: Record<string, string> = {
+  email: 'Caixa de entrada', planilha: 'Planilha.xlsx', documento: 'Documento.docx', chat: 'Chat da equipe', kanban: 'Quadro',
+  navegador: 'Navegador', codigo: 'codigo.ts', terminal: 'Terminal', painel: 'Painel',
+};
+
+export const WIDGET_DEFAULT: Record<string, Record<string, unknown>> = {
+  metrica: { title: 'Alertas', value: 52, trend: '+8%', values: [12, 18, 15, 22, 30, 26, 41, 52], icon: 'alerta', color: 'rosa' },
+  barras: { title: 'Vazão TCP', values: [42, 68, 55, 80, 61, 92], labels: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], unit: 'kbps', color: 'roxo' },
+  linha: { title: 'Consumo de energia', values: [3.2, 4.1, 3.8, 5.2, 4.6, 6.1, 5.4], labels: ['6h', '9h', '12h', '15h', '18h', '21h', '0h'], unit: 'kWh', trend: '-6%', color: 'verde' },
+  medidor: { title: 'Clima', value: 22, min: 16, max: 30, unit: '°C', sub: 'Resfriando', icon: 'clima', color: 'azul' },
+  interruptor: { title: 'Limpeza', sub: 'Robô aspirador', on: true, color: 'roxo' },
+  nivel: { title: 'Iluminação', value: 64, unit: '%', color: 'amarelo' },
+  status: { title: 'Serviços', items: [{ t: 'checkout-api', s: 'Alerta', v: '980 ms' }, { t: 'auth-service', s: 'OK', v: '42 ms' }, { t: 'search', s: 'Aviso', v: '310 ms' }] },
+};
+
+export const WIDGET_SIZE: Record<string, { width: number; height: number }> = {
+  metrica: { width: 220, height: 150 }, barras: { width: 300, height: 170 }, linha: { width: 300, height: 180 }, medidor: { width: 220, height: 210 },
+  interruptor: { width: 220, height: 92 }, nivel: { width: 220, height: 110 }, status: { width: 280, height: 150 },
+};

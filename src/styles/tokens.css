@@ -52,6 +52,8 @@
   --c-verde-bg: #E3F5EA;   --c-verde-bd: #A3D9B6;   --c-verde-fg: #0C5B32;
   --c-cinza-bg: var(--surface-2); --c-cinza-bd: var(--border-strong); --c-cinza-fg: var(--text);
   --c-branco-bg: var(--surface);  --c-branco-bd: var(--border-strong); --c-branco-fg: var(--text);
+  /* Traço de ligações coloridas (fluxos, redes, arquiteturas) */
+  --c-amarelo-ln: #C99A06; --c-laranja-ln: #E07020; --c-rosa-ln: #D6336C; --c-roxo-ln: #7C5CE0; --c-azul-ln: #3D6FE0; --c-verde-ln: #1F9D57; --c-cinza-ln: #8A8F98; --c-branco-ln: #B5B9C0;
 
   /* Saúde */
   --ok: #067647;
@@ -121,6 +123,7 @@
   --c-roxo-bg: #2C2747;    --c-roxo-bd: #4F4585;    --c-roxo-fg: #C9BCF7;
   --c-azul-bg: #1F2A45;    --c-azul-bd: #3A4F85;    --c-azul-fg: #AFC4F5;
   --c-verde-bg: #1D3529;   --c-verde-bd: #36664B;   --c-verde-fg: #A6DDBA;
+  --c-amarelo-ln: #E8C24A; --c-laranja-ln: #F59A55; --c-rosa-ln: #F075A0; --c-roxo-ln: #A58BF5; --c-azul-ln: #7AA2F5; --c-verde-ln: #5BC98A; --c-cinza-ln: #8E939C; --c-branco-ln: #D5D8DD;
   --canvas: color-mix(in oklab, var(--ink) 60%, black);
   --dot: rgba(245, 246, 248, 0.07);
   --surface: color-mix(in oklab, var(--ink) 92%, white);

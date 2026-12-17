@@ -21,19 +21,30 @@ export type CanvasActions = {
   spaceId: string;
   boardKey: string;
   presenting?: boolean;
+  /** Abre o menu para criar um elemento já ligado a este, saindo pelo lado indicado. */
+  spawn: (id: string, side: 't' | 'r' | 'b' | 'l', quick?: string) => void;
+  duplicate: (id: string) => void;
+  remove: (id: string) => void;
+  /** Recolhe ou expande o ramo que sai deste elemento. */
+  toggleBranch: (id: string) => void;
 };
 
 const noop = () => {};
-export const CanvasCtx = createContext<CanvasActions>({ open: noop, update: noop, checkpoint: noop, resized: noop, openStep: noop, phaseAction: noop, reshape: noop, spaceId: '', boardKey: '' });
+export const CanvasCtx = createContext<CanvasActions>({ open: noop, update: noop, checkpoint: noop, resized: noop, openStep: noop, phaseAction: noop, reshape: noop, spawn: noop, duplicate: noop, remove: noop, toggleBranch: noop, spaceId: '', boardKey: '' });
 export const useCanvasActions = () => useContext(CanvasCtx);
 
 /** Chave do quadro interno de uma etapa. */
 export const stepBoardKey = (spaceId: string, stepId: string) => `${spaceId}~${stepId}`;
 
 /** Estado efêmero da interface do canvas, lido pelos nós e conexões. */
-export const useCanvasUI = create<{ hovered: string | null; editing: string | null; setHovered: (id: string | null) => void; setEditing: (id: string | null) => void }>((set) => ({
+export const useCanvasUI = create<{
+  hovered: string | null; editing: string | null; setHovered: (id: string | null) => void; setEditing: (id: string | null) => void;
+  /** Quantos elementos descendem de cada elemento (pelas ligações que saem dele). */
+  branch: Record<string, number>;
+}>((set) => ({
   hovered: null,
   editing: null,
+  branch: {},
   setHovered: (hovered) => set({ hovered }),
   setEditing: (editing) => set({ editing }),
 }));

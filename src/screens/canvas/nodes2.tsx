@@ -1,0 +1,741 @@
+/**
+ * Cards ricos do canvas: card de projeto, hub (fonte das ligações), janela de app,
+ * grupo de serviços (com portas por linha), pin de dispositivo e widgets de painel.
+ */
+import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Handle, Position } from '@xyflow/react';
+import { Icon } from '../../components/ui';
+import { ICONS, type IconName } from '../../components/icons';
+import { Markdown } from '../../components/Markdown';
+import type { AppData, CardData, ColorName, GroupData, GroupRow, HubData, PinCat, PinData, WidgetData } from '../../data/types';
+import { COLORS } from '../../data/types';
+import { techIcon } from '../../data/techIcons';
+import { useCanvasActions, useCanvasUI } from './context';
+import { EditArea, EditLine, Ports, Resizer, styleOf, useBorn, type P } from './nodes';
+
+/* ---------- Ajudantes ---------- */
+
+/** Cor de traço/realce: acento ou a cor de linha da paleta. */
+export const lnVar = (c?: ColorName | 'acento' | 'tinta') => (!c || c === 'acento' ? 'var(--accent)' : c === 'tinta' ? 'var(--text)' : `var(--c-${c}-ln)`);
+
+/** Ícone por nome: primeiro os ícones de diagrama (TECH_ICONS), depois os do app. */
+export function Glyph({ name, size = 16, style, className }: { name?: string; size?: number; style?: CSSProperties; className?: string }) {
+  if (!name) return null;
+  const ti = techIcon(name);
+  if (ti) return <svg className={`glyph ${className ?? ''}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={style} dangerouslySetInnerHTML={{ __html: ti.svg }} />;
+  if (name in ICONS) return <Icon name={name as IconName} size={size} className={className} style={style} />;
+  return null;
+}
+
+const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
+const AV_COLORS = COLORS.filter((c) => c !== 'branco' && c !== 'cinza');
+const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
+export function Person({ name, size = 22 }: { name: string; size?: number }) {
+  const c = AV_COLORS[hash(name) % AV_COLORS.length];
+  return <span className="pav" title={name} style={{ width: size, height: size, fontSize: size * 0.42, background: `var(--c-${c}-bg)`, color: `var(--c-${c}-fg)`, borderColor: `var(--c-${c}-bd)` }}>{initials(name)}</span>;
+}
+function People({ names, size = 22, max = 3 }: { names: string[]; size?: number; max?: number }) {
+  const shown = names.slice(0, max), rest = names.length - shown.length;
+  return (
+    <span className="pstack">
+      {shown.map((n, i) => <Person key={i} name={n} size={size} />)}
+      {rest > 0 && <span className="pav more" style={{ width: size, height: size, fontSize: size * 0.4 }}>+{rest}</span>}
+    </span>
+  );
+}
+
+/** Caminho de uma linha (sparkline) num quadro w×h. */
+export function sparkPath(values: number[], w: number, h: number, pad = 2) {
+  if (!values.length) return '';
+  const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+  const step = values.length > 1 ? (w - pad * 2) / (values.length - 1) : 0;
+  return values.map((v, i) => `${i ? 'L' : 'M'}${(pad + i * step).toFixed(1)} ${(h - pad - ((v - min) / span) * (h - pad * 2)).toFixed(1)}`).join(' ');
+}
+
+/** Botão de recolher/expandir o ramo (só aparece quando há descendentes). */
+function BranchToggle({ id, collapsed, side = 'r' }: { id: string; collapsed?: boolean; side?: 'r' | 'b' }) {
+  const n = useCanvasUI((s) => s.branch[id] ?? 0);
+  const { toggleBranch } = useCanvasActions();
+  if (!n) return null;
+  return (
+    <button className={`branch-tg nodrag side-${side}${collapsed ? ' on' : ''}`} title={collapsed ? `Expandir ${n} ${n === 1 ? 'elemento' : 'elementos'}` : 'Recolher o ramo'}
+      onClick={(e) => { e.stopPropagation(); toggleBranch(id); }} onDoubleClick={(e) => e.stopPropagation()}>
+      {collapsed ? <b>{n}</b> : <Icon name="minus" size={10} />}
+    </button>
+  );
+}
+
+/** Menu ⋯ dos cards (fora do canvas, para não ficar atrás de outros elementos nem mudar com o zoom). */
+function MoreMenu({ id, onEdit, collapsed }: { id: string; onEdit: () => void; collapsed?: boolean }) {
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const a = useCanvasActions();
+  const n = useCanvasUI((s) => s.branch[id] ?? 0);
+  const btn = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pos) return;
+    const off = (e: Event) => { if (!menu.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setPos(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setPos(null); };
+    window.addEventListener('pointerdown', off, true);
+    window.addEventListener('wheel', off, true);
+    window.addEventListener('keydown', esc, true);
+    return () => { window.removeEventListener('pointerdown', off, true); window.removeEventListener('wheel', off, true); window.removeEventListener('keydown', esc, true); };
+  }, [pos]);
+  const toggle = () => {
+    if (pos) { setPos(null); return; }
+    const r = btn.current!.getBoundingClientRect();
+    const W = 200, H = 250;
+    setPos({ x: Math.max(8, Math.min(r.right - W, window.innerWidth - W - 8)), y: r.bottom + H + 8 > window.innerHeight ? Math.max(8, r.top - H - 4) : r.bottom + 4 });
+  };
+  const item = (icon: IconName, label: string, fn: () => void, danger?: boolean) => (
+    <button className={`cm-item${danger ? ' danger' : ''}`} role="menuitem" onClick={(e) => { e.stopPropagation(); setPos(null); fn(); }}><Icon name={icon} size={14} />{label}</button>
+  );
+  return (
+    <div className="cm-wrap nodrag" onDoubleClick={(e) => e.stopPropagation()}>
+      <button ref={btn} className={`cm-btn${pos ? ' on' : ''}`} aria-label="Mais opções" aria-haspopup="menu" aria-expanded={!!pos} onClick={(e) => { e.stopPropagation(); toggle(); }}><Icon name="more" size={15} /></button>
+      {pos && createPortal(
+        <div ref={menu} className="cm-menu" role="menu" style={{ left: pos.x, top: pos.y }}>
+          {item('pen', 'Editar', onEdit)}
+          {item('plus', 'Novo card ligado', () => a.spawn(id, 'r', 'card'))}
+          {item('conn', 'Ligar outro elemento…', () => a.spawn(id, 'b'))}
+          {item('copy', 'Duplicar', () => a.duplicate(id))}
+          {n > 0 && item(collapsed ? 'chev-d' : 'chev-r', collapsed ? `Expandir ramo (${n})` : 'Recolher ramo', () => a.toggleBranch(id))}
+          <div className="cm-sep" />
+          {item('trash', 'Excluir', () => a.remove(id), true)}
+        </div>, document.body)}
+    </div>
+  );
+}
+
+const PRIO: Record<NonNullable<CardData['priority']>, { label: string; color: string }> = {
+  alta: { label: 'Alta', color: 'var(--crit)' }, media: { label: 'Média', color: 'var(--warn)' }, baixa: { label: 'Baixa', color: 'var(--text-3)' },
+};
+
+/* ---------- Card de projeto ---------- */
+export const CardNode = memo(function CardNode({ id, data, selected, width, height }: P<CardData>) {
+  const born = useBorn(id);
+  const { update } = useCanvasActions();
+  const editing = useCanvasUI((s) => s.editing === id);
+  const setEditing = useCanvasUI((s) => s.setEditing);
+  const [part, setPart] = useState<'title' | 'text'>('title');
+  const color = data.color;
+  const tags = data.tags ?? [];
+  const people = data.people ?? [];
+  const foot = !!(data.comments || data.files || data.priority || people.length);
+  const edit = (p: 'title' | 'text') => { if (data.locked) return; setPart(p); setEditing(id); };
+  return (
+    <>
+      <Resizer selected={selected && !data.locked} minWidth={200} minHeight={80} />
+      <div className={`el xcard sel-able${data.dark ? ' dark' : ''}${color ? ` c-${color}` : ''}${born}`}
+        style={styleOf(data, width == null ? { width: 300 } : { width: '100%', height: height != null ? '100%' : undefined })}>
+        <Ports />
+        {color && <span className="xcard-stripe" />}
+        <div className="xcard-hd">
+          {data.icon && <span className="xcard-ic"><Glyph name={data.icon} size={16} /></span>}
+          <div className="xcard-title" onDoubleClick={(e) => { e.stopPropagation(); edit('title'); }}>
+            {editing && part === 'title'
+              ? <EditLine className="nodrag" value={data.title} onDone={(v) => { update(id, { title: v || data.title }); setEditing(null); }} />
+              : data.title || <span className="t3">Título</span>}
+          </div>
+          <MoreMenu id={id} collapsed={data.collapsed} onEdit={() => edit('title')} />
+        </div>
+        {(data.text || (editing && part === 'text')) ? (
+          <div className="xcard-text" onDoubleClick={(e) => { e.stopPropagation(); edit('text'); }}>
+            {editing && part === 'text'
+              ? <EditArea value={data.text ?? ''} placeholder="Descrição" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
+              : data.text}
+          </div>
+        ) : selected && !data.locked ? (
+          <button className="xcard-add nodrag" onClick={(e) => { e.stopPropagation(); edit('text'); }}>+ Descrição</button>
+        ) : null}
+        {(tags.length > 0 || data.status) && (
+          <div className="xcard-tags">
+            {data.status && <span className="xtag status" style={{ ['--tc' as string]: lnVar(data.statusColor ?? 'verde') }}><i />{data.status}</span>}
+            {tags.map((t, i) => <span key={i} className={`xtag c-${t.c ?? 'cinza'}`}>{t.t}</span>)}
+          </div>
+        )}
+        {foot && (
+          <div className="xcard-ft">
+            <span className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+              {!!data.comments && <span className="xmeta"><Icon name="chat" size={13} />{data.comments}</span>}
+              {!!data.files && <span className="xmeta"><Icon name="link" size={13} />{data.files}</span>}
+              {data.priority && <span className="xmeta" style={{ color: PRIO[data.priority].color }}><Icon name="flag" size={13} />{PRIO[data.priority].label}</span>}
+            </span>
+            {people.length > 0 && <People names={people} />}
+          </div>
+        )}
+        <BranchToggle id={id} collapsed={data.collapsed} />
+      </div>
+    </>
+  );
+});
+
+/* ---------- Hub: a fonte de onde nascem as ligações ---------- */
+const hexPath = (s: number) => {
+  const r = s / 2, pts: string[] = [];
+  for (let i = 0; i < 6; i++) { const a = (Math.PI / 3) * i - Math.PI / 2; pts.push(`${(r + r * 0.96 * Math.cos(a)).toFixed(1)},${(r + r * 0.96 * Math.sin(a)).toFixed(1)}`); }
+  return `M${pts.join('L')}Z`;
+};
+export const HubNode = memo(function HubNode({ id, data, selected, width, height }: P<HubData>) {
+  const born = useBorn(id);
+  const { update } = useCanvasActions();
+  const editing = useCanvasUI((s) => s.editing === id);
+  const setEditing = useCanvasUI((s) => s.setEditing);
+  const w = width || 150, h = height || 170;
+  const s = Math.max(48, Math.min(w, h - 34));
+  const c = lnVar(data.color ?? 'acento');
+  const shape = data.shape ?? 'circulo';
+  return (
+    <>
+      <Resizer selected={selected && !data.locked} minWidth={70} minHeight={90} />
+      <div className={`el hub-el${data.glow !== false ? ' glow' : ''}${born}`} style={styleOf(data, { width: w, height: h, ['--hc' as string]: c })}
+        onDoubleClick={() => !data.locked && setEditing(id)}>
+        <Ports side={s / 2} />
+        <div className={`hub-badge sh-${shape}`} style={{ width: s, height: s }}>
+          {shape === 'hexagono' ? (
+            <svg className="hub-hex" width={s} height={s} viewBox={`0 0 ${s} ${s}`} aria-hidden="true"><path d={hexPath(s)} /></svg>
+          ) : null}
+          <span className="hub-ring" />
+          <span className="hub-core"><Glyph name={data.icon || 'spark'} size={Math.round(s * 0.34)} /></span>
+        </div>
+        <div className="hub-txt">
+          {editing ? <EditLine className="nodrag" style={{ textAlign: 'center' }} value={data.title} onDone={(v) => { update(id, { title: v || data.title }); setEditing(null); }} />
+            : <b className="ell">{data.title}</b>}
+          {data.sub && !editing && <small className="ell">{data.sub}</small>}
+        </div>
+        <BranchToggle id={id} collapsed={data.collapsed} side="b" />
+      </div>
+    </>
+  );
+});
+
+/* ---------- Janela de aplicativo ---------- */
+const APP_META: Record<AppData['app'], { label: string; icon: string; c: ColorName }> = {
+  email: { label: 'E-mail', icon: 'email', c: 'azul' },
+  planilha: { label: 'Planilha', icon: 'planilha', c: 'verde' },
+  documento: { label: 'Documento', icon: 'documento', c: 'azul' },
+  chat: { label: 'Chat', icon: 'chat', c: 'roxo' },
+  kanban: { label: 'Kanban', icon: 'kanban', c: 'laranja' },
+  navegador: { label: 'Navegador', icon: 'navegador', c: 'cinza' },
+  codigo: { label: 'Código', icon: 'codigo', c: 'roxo' },
+  terminal: { label: 'Terminal', icon: 'terminal', c: 'cinza' },
+  painel: { label: 'Painel', icon: 'painel', c: 'rosa' },
+};
+export const appMeta = (k?: string) => APP_META[(k as AppData['app']) ?? 'documento'] ?? APP_META.documento;
+
+const APP_GLYPH: Record<string, string> = {
+  email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>',
+  planilha: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17"/>',
+  documento: '<path d="M6 2.5h8l4.5 4.5v14.5H6z"/><path d="M14 2.5V7h4.5M9 12h6M9 15.5h6M9 9h2"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+  kanban: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="9.5" y="4" width="5" height="10" rx="1"/><rect x="16" y="4" width="5" height="13" rx="1"/>',
+  navegador: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/>',
+  codigo: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
+  terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/>',
+  painel: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>',
+};
+function AppGlyph({ app, size = 14 }: { app: string; size?: number }) {
+  return <svg className="glyph" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: APP_GLYPH[app] ?? APP_GLYPH.documento }} />;
+}
+
+const lines = (s: string) => s.replace(/\r/g, '').split('\n');
+
+function EmailBody({ text }: { text: string }) {
+  const head: Record<string, string> = {}; const body: string[] = [];
+  let inBody = false;
+  for (const l of lines(text)) {
+    const m = !inBody && l.match(/^(de|para|assunto|cc|from|to|subject)\s*:\s*(.*)$/i);
+    if (m) head[m[1].toLowerCase()] = m[2];
+    else if (l.trim() || inBody) { inBody = true; body.push(l); }
+  }
+  const from = head.de ?? head.from ?? 'Você';
+  const to = head.para ?? head.to;
+  const subj = head.assunto ?? head.subject;
+  return (
+    <div className="ap-email">
+      <div className="ap-email-hd">
+        <Person name={from} size={28} />
+        <div style={{ minWidth: 0 }}>
+          <b className="ell" style={{ display: 'block' }}>{from}</b>
+          {to && <span className="t3 ell" style={{ display: 'block' }}>para {to}</span>}
+        </div>
+      </div>
+      {subj && <div className="ap-email-subj">{subj}</div>}
+      <div className="ap-email-body">{body.join('\n').trim()}</div>
+      <div className="ap-email-act"><span>Responder</span><span>Encaminhar</span></div>
+    </div>
+  );
+}
+
+const colName = (i: number) => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+export function parseGrid(text: string) {
+  const ls = lines(text).filter((l) => l.trim());
+  const sep = ls.some((l) => l.includes('\t')) ? '\t' : ls.some((l) => l.includes(';')) ? ';' : ls.some((l) => l.includes('|')) ? '|' : ',';
+  return ls.map((l) => {
+    let cells = l.split(sep).map((c) => c.trim());
+    if (sep === '|') { if (cells[0] === '') cells = cells.slice(1); if (cells[cells.length - 1] === '') cells = cells.slice(0, -1); }
+    return cells;
+  }).filter((r) => !(r.length && r.every((c) => /^:?-{2,}:?$/.test(c))));
+}
+function SheetBody({ text }: { text: string }) {
+  const rows = parseGrid(text);
+  const cols = Math.max(1, ...rows.map((r) => r.length));
+  // Coluna marcada com * no cabeçalho fica realçada; célula com * também.
+  const hi = new Set<number>();
+  (rows[0] ?? []).forEach((c, i) => { if (c.startsWith('*')) hi.add(i); });
+  const num = (c: string) => /^[-+]?[R$€$%\s]*[\d.,]+\s*%?$/.test(c);
+  return (
+    <div className="ap-sheet">
+      <table>
+        <thead><tr><th className="rn" />{Array.from({ length: cols }, (_, i) => <th key={i} className={hi.has(i) ? 'hi' : ''}>{colName(i)}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r, ri) => (
+            <tr key={ri} className={ri === 0 ? 'hrow' : ''}>
+              <td className="rn">{ri + 1}</td>
+              {Array.from({ length: cols }, (_, ci) => {
+                const raw = r[ci] ?? '';
+                const star = raw.startsWith('*');
+                const v = star ? raw.slice(1).trim() : raw;
+                return <td key={ci} className={`${hi.has(ci) ? 'hi' : ''}${star && ri > 0 ? ' mark' : ''}${ri > 0 && num(v) ? ' num' : ''}`}>{v}</td>;
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function DocBody({ text }: { text: string }) {
+  return (
+    <div className="ap-doc">
+      <div className="ap-doc-tb"><b>B</b><i>I</i><u>U</u><span className="sep" /><span>H1</span><span>H2</span><span className="sep" /><span>≡</span><span>•</span></div>
+      <div className="ap-doc-page md"><Markdown text={text} /></div>
+    </div>
+  );
+}
+
+function ChatBody({ text }: { text: string }) {
+  const ls = lines(text).filter((l) => l.trim());
+  const chan = ls[0]?.startsWith('#') ? ls.shift()! : null;
+  const msgs = ls.map((l) => { const m = l.match(/^([^:]{1,32}):\s*(.*)$/); return m ? { who: m[1].trim(), t: m[2] } : { who: '', t: l }; });
+  const me = (w: string) => /^(eu|você|voce|me|agente|ia)$/i.test(w);
+  return (
+    <div className="ap-chat">
+      {chan && <div className="ap-chat-ch"># {chan.slice(1).trim()}</div>}
+      <div className="ap-chat-list">
+        {msgs.map((m, i) => (
+          <div key={i} className={`ap-msg${me(m.who) ? ' me' : ''}`}>
+            {m.who && !me(m.who) && <Person name={m.who} size={22} />}
+            <div className="ap-bub">{m.who && !me(m.who) && <b>{m.who}</b>}<span>{m.t}</span></div>
+          </div>
+        ))}
+      </div>
+      <div className="ap-chat-in">Escreva uma mensagem…</div>
+    </div>
+  );
+}
+
+export function parseKanban(text: string) {
+  const cols: { t: string; items: { t: string; tag?: string }[] }[] = [];
+  for (const l of lines(text)) {
+    const h = l.match(/^\s*#{1,3}\s+(.*)$/);
+    const it = l.match(/^\s*[-*•]\s+(.*)$/);
+    if (h) cols.push({ t: h[1].trim(), items: [] });
+    else if (it) {
+      if (!cols.length) cols.push({ t: 'A fazer', items: [] });
+      const tm = it[1].match(/^(.*?)\s*\[([^\]]+)\]\s*$/);
+      cols[cols.length - 1].items.push(tm ? { t: tm[1], tag: tm[2] } : { t: it[1] });
+    }
+  }
+  return cols;
+}
+function KanbanBody({ text }: { text: string }) {
+  const cols = parseKanban(text);
+  return (
+    <div className="ap-kanban">
+      {cols.map((c, i) => (
+        <div key={i} className="ap-col">
+          <div className="ap-col-hd"><span className="ell">{c.t}</span><span className="t3">{c.items.length}</span></div>
+          {c.items.map((it, j) => (
+            <div key={j} className="ap-kc">
+              <span>{it.t}</span>
+              {it.tag && <span className={`xtag c-${AV_COLORS[hash(it.tag) % AV_COLORS.length]}`}>{it.tag}</span>}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function BrowserBody({ text }: { text: string }) {
+  const ls = lines(text);
+  const url = ls[0] && /^(https?:\/\/|www\.|[\w-]+\.[a-z]{2,})/i.test(ls[0].trim()) ? ls.shift()!.trim() : null;
+  return (
+    <div className="ap-web">
+      <div className="ap-web-url"><Icon name="lock" size={11} /><span className="ell">{url ?? 'nova guia'}</span></div>
+      <div className="ap-web-page md"><Markdown text={ls.join('\n')} /></div>
+    </div>
+  );
+}
+
+function codeLine(l: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = /(\/\/.*$|#.*$|--.*$)|("[^"]*"|'[^']*'|`[^`]*`)|(\b\d+(?:\.\d+)?\b)|(\b(?:const|let|var|function|return|if|else|for|while|import|from|export|class|new|async|await|def|public|private|static|void|true|false|null|None|SELECT|FROM|WHERE|INSERT|UPDATE|JOIN|ON|AS|type|interface)\b)/g;
+  let last = 0, m: RegExpExecArray | null, k = 0;
+  while ((m = re.exec(l))) {
+    if (m.index > last) out.push(l.slice(last, m.index));
+    const cls = m[1] ? 'cm' : m[2] ? 'st' : m[3] ? 'nu' : 'kw';
+    out.push(<span key={k++} className={cls}>{m[0]}</span>);
+    last = m.index + m[0].length;
+    if (m[0].length === 0) re.lastIndex++;
+  }
+  if (last < l.length) out.push(l.slice(last));
+  return out;
+}
+function CodeBody({ text, term }: { text: string; term?: boolean }) {
+  const ls = lines(text);
+  return (
+    <div className={term ? 'ap-term' : 'ap-code'}>
+      {ls.map((l, i) => (
+        <div key={i} className="ap-ln">
+          {!term && <span className="no">{i + 1}</span>}
+          {term ? (l.startsWith('$ ') ? <><span className="pr">$</span>{l.slice(1)}</> : <span className={/erro|error|fail/i.test(l) ? 'er' : /ok|sucesso|success|✓/i.test(l) ? 'okk' : ''}>{l || ' '}</span>) : <span>{codeLine(l)}{!l && ' '}</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PanelBody({ text }: { text: string }) {
+  const items = lines(text).filter((l) => l.trim()).map((l) => {
+    const m = l.match(/^([^:]+):\s*(.*?)\s*(?:\(([^)]+)\))?$/);
+    return m ? { k: m[1].trim(), v: m[2], d: m[3] } : { k: '', v: l };
+  });
+  return (
+    <div className="ap-panel">
+      {items.map((it, i) => (
+        <div key={i} className="ap-kpi">
+          <span className="t3 ell">{it.k}</span>
+          <b className="ell">{it.v}</b>
+          {it.d && <span className={`ap-delta ${/^-/.test(it.d) ? 'dn' : 'up'}`}>{it.d}</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export const AppNode = memo(function AppNode({ id, data, selected, width, height }: P<AppData>) {
+  const born = useBorn(id);
+  const { update } = useCanvasActions();
+  const editing = useCanvasUI((s) => s.editing === id);
+  const setEditing = useCanvasUI((s) => s.setEditing);
+  const meta = appMeta(data.app);
+  const [title, setTitle] = useState(data.title);
+  const [txt, setTxt] = useState(data.content ?? '');
+  useEffect(() => { if (editing) { setTitle(data.title); setTxt(data.content ?? ''); } }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
+  const done = () => { update(id, { title: title.trim() || meta.label, content: txt }); setEditing(null); };
+  const c = data.color ?? meta.c;
+  let body: ReactNode;
+  switch (data.app) {
+    case 'email': body = <EmailBody text={data.content ?? ''} />; break;
+    case 'planilha': body = <SheetBody text={data.content ?? ''} />; break;
+    case 'chat': body = <ChatBody text={data.content ?? ''} />; break;
+    case 'kanban': body = <KanbanBody text={data.content ?? ''} />; break;
+    case 'navegador': body = <BrowserBody text={data.content ?? ''} />; break;
+    case 'codigo': body = <CodeBody text={data.content ?? ''} />; break;
+    case 'terminal': body = <CodeBody term text={data.content ?? ''} />; break;
+    case 'painel': body = <PanelBody text={data.content ?? ''} />; break;
+    default: body = <DocBody text={data.content ?? ''} />;
+  }
+  return (
+    <>
+      <Resizer selected={selected && !data.locked} minWidth={200} minHeight={120} />
+      <div className={`el appwin sel-able app-${data.app}${born}`} style={styleOf(data, { width: width || 340, height: height || 240, ['--ac' as string]: lnVar(c) })}
+        onDoubleClick={() => !data.locked && setEditing(id)}>
+        <Ports />
+        <div className="appwin-bar">
+          <span className="appwin-ic"><AppGlyph app={data.app} /></span>
+          {editing ? <input className="nodrag" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setEditing(null); }} />
+            : <span className="ell appwin-t">{data.title || meta.label}</span>}
+          <span className="appwin-ctl"><i /><i /><i /></span>
+        </div>
+        {editing ? (
+          <div className="appwin-edit nodrag nowheel">
+            <textarea value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={APP_HINT[data.app] ?? ''}
+              onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setEditing(null); if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) done(); }} />
+            <div className="row" style={{ justifyContent: 'space-between' }}><span className="t3" style={{ fontSize: 11 }}>{APP_HINT_SHORT[data.app] ?? ''}</span><button className="btn sm" onClick={done}>Pronto</button></div>
+          </div>
+        ) : <div className="appwin-body nowheel">{body}</div>}
+      </div>
+    </>
+  );
+});
+export const APP_HINT: Record<string, string> = {
+  email: 'De: Ana\nPara: Equipe\nAssunto: Previsão do 3º tri\n\nOi, pessoal! Segue a previsão…',
+  planilha: 'Região;*Receita;Meta\nSul;120;100\nNorte;*95;110',
+  documento: '# Visão estratégica\nTexto do documento com **negrito** e listas:\n- ponto 1\n- ponto 2',
+  chat: '#time-produto\nAna: Subi a planilha nova\nEu: Perfeito, vou revisar',
+  kanban: '## A fazer\n- Pesquisa [UX]\n## Fazendo\n- Protótipo\n## Feito\n- Briefing',
+  navegador: 'https://exemplo.com\n# Título da página\nConteúdo',
+  codigo: 'function soma(a, b) {\n  return a + b; // simples\n}',
+  terminal: '$ npm run build\n✓ build ok em 2,1s',
+  painel: 'Receita: R$ 1,2 mi (+12%)\nClientes: 3.420 (+4%)\nChurn: 2,1% (-0,3%)',
+};
+const APP_HINT_SHORT: Record<string, string> = {
+  email: 'De:, Para:, Assunto: e o texto', planilha: 'Colunas com ; ou | · * realça', documento: 'Markdown', chat: '#canal e "Nome: mensagem"',
+  kanban: '## Coluna e - item [etiqueta]', navegador: '1ª linha: endereço', codigo: 'Código', terminal: '$ comando', painel: 'Rótulo: valor (variação)',
+};
+
+/* ---------- Grupo de serviços (portas por linha) ---------- */
+export const rowsText = (rows: GroupRow[]) => rows.map((r) => `${r.t}${r.sub ? ` | ${r.sub}` : ''}`).join('\n');
+export const parseRows = (txt: string): GroupRow[] => lines(txt).map((l) => l.trim()).filter(Boolean).map((l) => {
+  const [t, ...rest] = l.split('|');
+  const sub = rest.join('|').trim();
+  return sub ? { t: t.trim(), sub } : { t: t.trim() };
+});
+const trendOf = (s?: string) => (!s ? null : /↗|▲|\+|alta|up/i.test(s) ? 'up' : /↘|▼|^-|queda|down/i.test(s) ? 'dn' : null);
+export const GroupNode = memo(function GroupNode({ id, data, selected, width }: P<GroupData>) {
+  const born = useBorn(id);
+  const { update } = useCanvasActions();
+  const editing = useCanvasUI((s) => s.editing === id);
+  const setEditing = useCanvasUI((s) => s.setEditing);
+  const rows = data.rows ?? [];
+  const [title, setTitle] = useState(data.title);
+  const [txt, setTxt] = useState(rowsText(rows));
+  useEffect(() => { if (editing) { setTitle(data.title); setTxt(rowsText(rows)); } }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
+  const done = () => { update(id, { title: title.trim() || 'Grupo', rows: parseRows(txt) }); setEditing(null); };
+  const c = data.color ?? 'azul';
+  const closed = !!data.collapsed;
+  return (
+    <>
+      <Resizer selected={selected && !data.locked} minWidth={180} minHeight={44} />
+      <div className={`el grp-el sel-able c-${c}${born}`} style={styleOf(data, width == null ? { width: 250 } : { width: '100%' })} onDoubleClick={() => !data.locked && setEditing(id)}>
+        <Ports side={20} />
+        <div className="grp-hd">
+          <span className="grp-ic"><Glyph name={data.icon || 'servidor'} size={14} /></span>
+          {editing ? <input className="nodrag" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setEditing(null); }} />
+            : <b className="ell">{data.title}</b>}
+          <span className="grp-n">{rows.length}</span>
+          <button className="grp-tg nodrag" aria-label={closed ? 'Expandir' : 'Recolher'} onClick={(e) => { e.stopPropagation(); update(id, { collapsed: !closed }); }} onDoubleClick={(e) => e.stopPropagation()}>
+            <Icon name={closed ? 'chev-r' : 'chev-d'} size={13} />
+          </button>
+        </div>
+        {editing ? (
+          <div className="tbl-edit nodrag">
+            <textarea value={txt} rows={Math.max(4, txt.split('\n').length + 1)} onChange={(e) => setTxt(e.target.value)} placeholder={'US-east-lb | 180 kbps ↗\nUS-west-lb | 96 kbps ↘'}
+              onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setEditing(null); if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) done(); }} />
+            <div className="row" style={{ justifyContent: 'space-between' }}><span className="t3" style={{ fontSize: 11 }}>Uma linha por item · nome | detalhe</span><button className="btn sm" onClick={done}>Pronto</button></div>
+          </div>
+        ) : (
+          <div className={`grp-rows${closed ? ' closed' : ''}`}>
+            {rows.map((r, i) => {
+              const tr = trendOf(r.sub);
+              return (
+                <div key={i} className="grp-row">
+                  <Handle id={`r${i}-l`} type="source" position={Position.Left} className="row-h" />
+                  <span className="grp-dot" style={{ background: lnVar(r.c ?? c) }} />
+                  {r.icon && <Glyph name={r.icon} size={13} />}
+                  <span className="ell grp-t">{r.t}</span>
+                  {r.sub && <span className={`grp-sub ell${tr ? ` ${tr}` : ''}`}>{r.sub}</span>}
+                  <Handle id={`r${i}-r`} type="source" position={Position.Right} className="row-h" />
+                </div>
+              );
+            })}
+            {!rows.length && <div className="grp-row t3">Duplo clique para adicionar itens</div>}
+          </div>
+        )}
+      </div>
+    </>
+  );
+});
+
+/* ---------- Pin de dispositivo ---------- */
+export const PIN_ICON: Record<PinCat, string> = {
+  geral: '<circle cx="12" cy="12" r="3.5"/>',
+  luz: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  clima: '<path d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11M9 4l3 2 3-2M9 20l3-2 3 2"/>',
+  seguranca: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5"/>',
+  energia: '<path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12z"/>',
+  camera: '<path d="M3 7.5h4l2-2.5h6l2 2.5h4V19H3z"/><circle cx="12" cy="13" r="3.5"/>',
+  som: '<path d="M4 9.5h4l5-4v13l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>',
+  agua: '<path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11z"/>',
+};
+export const PIN_LABEL: Record<PinCat, string> = { geral: 'Geral', luz: 'Iluminação', clima: 'Clima', seguranca: 'Segurança', energia: 'Energia', camera: 'Câmera', som: 'Som', agua: 'Água' };
+export const PIN_COLOR: Record<PinCat, ColorName> = { geral: 'roxo', luz: 'amarelo', clima: 'azul', seguranca: 'rosa', energia: 'laranja', camera: 'cinza', som: 'roxo', agua: 'azul' };
+export function PinGlyph({ cat, icon, size = 16 }: { cat?: PinCat; icon?: string; size?: number }) {
+  if (icon && (techIcon(icon) || icon in ICONS)) return <Glyph name={icon} size={size} />;
+  return <svg className="glyph" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PIN_ICON[cat ?? 'geral'] ?? PIN_ICON.geral }} />;
+}
+export const PinNode = memo(function PinNode({ id, data, selected }: P<PinData>) {
+  const born = useBorn(id);
+  const { update } = useCanvasActions();
+  const editing = useCanvasUI((s) => s.editing === id);
+  const setEditing = useCanvasUI((s) => s.setEditing);
+  const cat = data.cat ?? 'geral';
+  const c = lnVar(data.color ?? PIN_COLOR[cat]);
+  const on = data.on !== false;
+  return (
+    <div className={`el pin-el${on ? ' on' : ''}${selected ? ' sel' : ''}${born}`} style={styleOf(data, { ['--pc' as string]: c })} onDoubleClick={() => !data.locked && setEditing(id)}>
+      <Ports />
+      <button className="pin-mark nodrag" title={on ? 'Ligado: clique para desligar' : 'Desligado: clique para ligar'} onClick={(e) => { e.stopPropagation(); update(id, { on: !on }); }} onDoubleClick={(e) => e.stopPropagation()}>
+        <PinGlyph cat={cat} icon={data.icon} size={15} />
+      </button>
+      <span className="pin-tail" />
+      {(data.label || editing) && (
+        <span className="pin-label">
+          {editing ? <EditLine className="nodrag" value={data.label ?? ''} onDone={(v) => { update(id, { label: v }); setEditing(null); }} />
+            : <>{data.label}{data.status && <small>{data.status}</small>}</>}
+        </span>
+      )}
+    </div>
+  );
+});
+
+/* ---------- Widgets ---------- */
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const fmt = (v: number) => (Math.abs(v) >= 1000 ? v.toLocaleString('pt-BR', { maximumFractionDigits: 0 }) : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
+const STATUS_TONE = (s?: string) => (!s ? 'neutral' : /ok|ativo|online|saud|pronto|up|normal/i.test(s) ? 'ok' : /alert|erro|crit|down|falh|off/i.test(s) ? 'crit' : /warn|aviso|aten|lento|degrad/i.test(s) ? 'warn' : 'neutral');
+
+function Gauge({ v, min, max, w, color }: { v: number; min: number; max: number; w: number; color: string }) {
+  const r = w / 2 - 8, cx = w / 2, cy = w / 2;
+  const t = clamp((v - min) / (max - min || 1), 0, 1);
+  const a0 = Math.PI * 0.8, a1 = Math.PI * 2.2; // arco de 252°
+  const pt = (a: number) => `${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`;
+  const arc = (from: number, to: number) => `M${pt(from)}A${r} ${r} 0 ${to - from > Math.PI ? 1 : 0} 1 ${pt(to)}`;
+  const at = a0 + (a1 - a0) * t;
+  return (
+    <svg width={w} height={w * 0.82} viewBox={`0 0 ${w} ${w * 0.82}`} aria-hidden="true" className="wg-gauge">
+      <path d={arc(a0, a1)} className="trk" />
+      {t > 0.002 && <path d={arc(a0, at)} style={{ stroke: color }} className="val" />}
+      {Array.from({ length: 11 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / 10; return <line key={i} x1={cx + (r - 10) * Math.cos(a)} y1={cy + (r - 10) * Math.sin(a)} x2={cx + (r - 14) * Math.cos(a)} y2={cy + (r - 14) * Math.sin(a)} className="tick" />; })}
+      <circle cx={cx + r * Math.cos(at)} cy={cy + r * Math.sin(at)} r={5} style={{ fill: 'var(--surface)', stroke: color }} className="knob" />
+    </svg>
+  );
+}
+
+export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, height }: P<WidgetData>) {
+  const born = useBorn(id);
+  const { update, checkpoint } = useCanvasActions();
+  const editing = useCanvasUI((s) => s.editing === id);
+  const setEditing = useCanvasUI((s) => s.setEditing);
+  const k = data.kind ?? 'metrica';
+  const w = width || (k === 'status' ? 280 : k === 'barras' || k === 'linha' ? 300 : 220);
+  const h = height || (k === 'interruptor' ? 92 : k === 'nivel' ? 110 : k === 'medidor' ? 210 : k === 'status' ? 60 + (data.items?.length ?? 3) * 30 : 150);
+  const color = lnVar(data.color ?? 'acento');
+  const min = data.min ?? 0, max = data.max ?? 100;
+  const value = data.value ?? 0;
+  const values = data.values ?? [];
+  const [drag, setDrag] = useState<number | null>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const setFromX = (clientX: number) => {
+    const r = track.current?.getBoundingClientRect(); if (!r) return value;
+    return Math.round(min + clamp((clientX - r.left) / r.width, 0, 1) * (max - min));
+  };
+  let body: ReactNode = null;
+  if (k === 'metrica') {
+    const up = data.trend ? !/^-/.test(data.trend.trim()) : true;
+    body = (
+      <>
+        <div className="wg-big"><b>{fmt(value)}</b>{data.unit && <span>{data.unit}</span>}{data.trend && <i className={`wg-trend ${up ? 'up' : 'dn'}`}>{data.trend}</i>}</div>
+        {values.length > 1 && (
+          <svg className="wg-spark" width="100%" height={36} viewBox={`0 0 ${Math.max(10, w - 28)} 36`} preserveAspectRatio="none" aria-hidden="true">
+            <path d={`${sparkPath(values, w - 28, 36)} L${w - 28 - 2} 36 L2 36Z`} className="area" style={{ fill: color }} />
+            <path d={sparkPath(values, w - 28, 36)} style={{ stroke: color }} className="ln" />
+          </svg>
+        )}
+      </>
+    );
+  } else if (k === 'barras') {
+    const mx = Math.max(1, ...values);
+    body = (
+      <div className="wg-bars">
+        {values.map((v, i) => (
+          <div key={i} className="wg-bar">
+            <span className="v">{fmt(v)}</span>
+            <i style={{ height: `${(v / mx) * 100}%`, background: color }} />
+            <span className="l ell">{data.labels?.[i] ?? ''}</span>
+          </div>
+        ))}
+      </div>
+    );
+  } else if (k === 'linha') {
+    const cw = Math.max(10, w - 28), ch = Math.max(40, h - 86);
+    body = (
+      <>
+        <div className="wg-big sm"><b>{fmt(values[values.length - 1] ?? value)}</b>{data.unit && <span>{data.unit}</span>}{data.trend && <i className={`wg-trend ${/^-/.test(data.trend) ? 'dn' : 'up'}`}>{data.trend}</i>}</div>
+        <svg className="wg-line" width="100%" height={ch} viewBox={`0 0 ${cw} ${ch}`} preserveAspectRatio="none" aria-hidden="true">
+          {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={0} x2={cw} y1={ch * g} y2={ch * g} className="grid" />)}
+          <path d={`${sparkPath(values, cw, ch, 4)} L${cw - 4} ${ch} L4 ${ch}Z`} className="area" style={{ fill: color }} />
+          <path d={sparkPath(values, cw, ch, 4)} className="ln" style={{ stroke: color }} />
+        </svg>
+        {data.labels && data.labels.length > 0 && <div className="wg-xl">{data.labels.map((l, i) => <span key={i}>{l}</span>)}</div>}
+      </>
+    );
+  } else if (k === 'medidor') {
+    const gw = Math.max(60, Math.min(w - 28, h - 40));
+    body = (
+      <div className="wg-gauge-wrap">
+        <Gauge v={value} min={min} max={max} w={gw} color={color} />
+        <div className="wg-gauge-v" style={{ top: gw * 0.34 }}><b>{fmt(value)}{data.unit}</b>{data.sub && <span>{data.sub}</span>}</div>
+      </div>
+    );
+  } else if (k === 'interruptor') {
+    const on = !!data.on;
+    body = (
+      <div className="wg-sw-row">
+        <span className="t2" style={{ fontSize: 12 }}>{data.sub ?? (on ? 'Ligado' : 'Desligado')}</span>
+        <button className={`wg-sw nodrag${on ? ' on' : ''}`} role="switch" aria-checked={on} style={on ? { background: color } : undefined}
+          onClick={(e) => { e.stopPropagation(); update(id, { on: !on }); }} onDoubleClick={(e) => e.stopPropagation()}><i /></button>
+      </div>
+    );
+  } else if (k === 'nivel') {
+    const v = drag ?? value;
+    const t = clamp((v - min) / (max - min || 1), 0, 1);
+    body = (
+      <>
+        <div className="wg-big sm"><b>{fmt(v)}</b><span>{data.unit ?? '%'}</span></div>
+        <div ref={track} className="wg-slider nodrag" role="slider" aria-valuemin={min} aria-valuemax={max} aria-valuenow={v} tabIndex={0}
+          onPointerDown={(e) => { e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setDrag(setFromX(e.clientX)); }}
+          onPointerMove={(e) => { if (drag != null) setDrag(setFromX(e.clientX)); }}
+          onPointerUp={(e) => { if (drag != null) { checkpoint(); update(id, { value: setFromX(e.clientX) }); setDrag(null); } }}
+          onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.stopPropagation(); update(id, { value: clamp(value + (e.key === 'ArrowRight' ? 1 : -1) * Math.max(1, Math.round((max - min) / 20)), min, max) }); } }}
+          onDoubleClick={(e) => e.stopPropagation()}>
+          <span className="fill" style={{ width: `${t * 100}%`, background: color }} />
+          <span className="knob" style={{ left: `${t * 100}%` }} />
+        </div>
+      </>
+    );
+  } else if (k === 'status') {
+    body = (
+      <div className="wg-list">
+        {(data.items ?? []).map((it, i) => (
+          <div key={i} className="wg-li">
+            <span className="ell">{it.t}</span>
+            {it.v && <span className="mono t2">{it.v}</span>}
+            {it.s && <span className={`wg-pill ${STATUS_TONE(it.s)}`}>{it.s}</span>}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <>
+      <Resizer selected={selected && !data.locked} minWidth={150} minHeight={70} />
+      <div className={`el wg-el sel-able wg-${k}${born}`} style={styleOf(data, { width: w, height: h })} onDoubleClick={() => !data.locked && setEditing(id)}>
+        <Ports />
+        <div className="wg-hd">
+          {data.icon && <span className="wg-ic" style={{ color }}><Glyph name={data.icon} size={14} /></span>}
+          {editing ? <EditLine className="nodrag" value={data.title} onDone={(v) => { update(id, { title: v || data.title }); setEditing(null); }} />
+            : <span className="ell wg-t">{data.title}</span>}
+          {k === 'metrica' && data.sub && <span className="t3 ell" style={{ marginLeft: 'auto', fontSize: 11 }}>{data.sub}</span>}
+        </div>
+        {body}
+      </div>
+    </>
+  );
+});
+
+export const nodeTypes2 = { card: CardNode, hub: HubNode, app: AppNode, group: GroupNode, pin: PinNode, widget: WidgetNode };

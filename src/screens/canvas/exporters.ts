@@ -175,11 +175,31 @@ export function toDrawio(all: TramaNode[], edges: TramaEdge[], name: string): st
         const map: Record<string, string> = { ellipse: 'ellipse;', diamond: 'rhombus;', pill: 'rounded=1;arcSize=50;', round: 'rounded=1;', hexagon: 'shape=hexagon;perimeter=hexagonPerimeter2;', parallelogram: 'shape=parallelogram;', cylinder: 'shape=cylinder3;boundedLbl=1;size=10;', document: 'shape=document;boundedLbl=1;', rect: '' };
         vertex(n.id, `${d.icon ? `<i>[${h(String(d.icon))}]</i><br>` : ''}${label}${sub}`, `${map[String(d.shape)] ?? 'rounded=1;'}${base}`, b); break;
       }
+      case 'card': {
+        const tags = ((d.tags as { t: string }[]) ?? []).map((g) => h(g.t)).join(' · ');
+        const meta = [d.status ? `● ${h(String(d.status))}` : '', tags, ((d.people as string[]) ?? []).length ? `👤 ${h(((d.people as string[]) ?? []).join(', '))}` : ''].filter(Boolean).join('<br>');
+        vertex(n.id, `<b>${label}</b>${d.text ? `<br><font color="#6B6B66">${h(String(d.text))}</font>` : ''}${meta ? `<br><font style="font-size:10px">${meta}</font>` : ''}`,
+          `rounded=1;arcSize=6;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;whiteSpace=wrap;html=1;fillColor=${d.dark ? '#17171C' : '#FFFFFF'};strokeColor=${d.color ? stroke : '#D9D9D5'};fontColor=${d.dark ? '#F3F3F6' : '#1A1A18'};`, b);
+        break;
+      }
+      case 'hub': vertex(n.id, `<b>${label}</b>${d.sub ? `<br>${h(String(d.sub))}` : ''}`, `${d.shape === 'hexagono' ? 'shape=hexagon;perimeter=hexagonPerimeter2;' : d.shape === 'quadrado' ? 'rounded=1;' : 'ellipse;'}whiteSpace=wrap;html=1;fillColor=#E6EBFF;strokeColor=#3D6FE0;strokeWidth=2;fontColor=#1A1A18;`, b); break;
+      case 'app': vertex(n.id, `<b>${label}</b><hr><font style="font-size:10px">${h(String(d.content ?? '')).split('<br>').slice(0, 12).join('<br>')}</font>`, `rounded=1;arcSize=4;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D9D9D5;fontColor=#1A1A18;`, b); break;
+      case 'group': {
+        const rows = ((d.rows as { t: string; sub?: string }[]) ?? []).map((r) => `${h(r.t)}${r.sub ? ` <font color="#6B6B66">${h(r.sub)}</font>` : ''}`).join('<br>');
+        vertex(n.id, `<b>${label}</b><hr>${rows}`, `rounded=1;arcSize=6;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;${base}fillColor=#FFFFFF;`, b); break;
+      }
+      case 'pin': vertex(n.id, label, `ellipse;html=1;whiteSpace=wrap;fillColor=${STROKE[String(d.color ?? 'roxo')] ?? '#7C5CE0'};strokeColor=#FFFFFF;fontColor=#1A1A18;labelPosition=center;verticalLabelPosition=bottom;verticalAlign=top;`, { ...b, w: 28, h: 28 }); break;
+      case 'widget': {
+        const k = String(d.kind ?? 'metrica');
+        const val = k === 'status' ? ((d.items as { t: string; s?: string; v?: string }[]) ?? []).map((i) => `${h(i.t)} — ${h(i.s ?? '')} ${h(i.v ?? '')}`).join('<br>')
+          : k === 'barras' || k === 'linha' ? ((d.values as number[]) ?? []).join(' · ') : k === 'interruptor' ? (d.on ? 'Ligado' : 'Desligado') : `<font style="font-size:20px"><b>${h(String(d.value ?? ''))}${h(String(d.unit ?? ''))}</b></font>`;
+        vertex(n.id, `${label}<br>${val}`, `rounded=1;arcSize=8;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D9D9D5;fontColor=#1A1A18;`, b); break;
+      }
       default: if (label || ['step', 'milestone', 'checklist', 'link'].includes(n.type!)) vertex(n.id, label, `rounded=1;arcSize=8;${base}`, b);
     }
   }
   edges.filter((e) => known.has(e.source) && known.has(e.target) && !e.data?.attach).forEach((e) => {
-    cells.push(`<mxCell id="${x(e.id)}" value="${x(h(String(e.data?.label ?? '')))}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=classic;${e.data?.dashed ? 'dashed=1;' : ''}" edge="1" parent="1" source="${x(e.source)}" target="${x(e.target)}"><mxGeometry relative="1" as="geometry"/></mxCell>`);
+    cells.push(`<mxCell id="${x(e.id)}" value="${x(h(String(e.data?.label ?? '')))}" style="${e.data?.shape === 'curve' ? 'curved=1;' : e.data?.shape === 'straight' ? '' : 'edgeStyle=orthogonalEdgeStyle;rounded=1;'}html=1;endArrow=${e.data?.arrows === 'none' ? 'none' : 'classic'};startArrow=${e.data?.arrows === 'both' ? 'classic' : 'none'};${e.data?.dashed || e.data?.dotted ? 'dashed=1;' : ''}${e.data?.color && e.data.color !== 'acento' ? `strokeColor=${STROKE[e.data.color] ?? '#1A1A18'};` : ''}${e.data?.width ? `strokeWidth=${e.data.width};` : ''}" edge="1" parent="1" source="${x(e.source)}" target="${x(e.target)}"><mxGeometry relative="1" as="geometry"/></mxCell>`);
   });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<mxfile host="Trama" type="device"><diagram id="trama" name="${x(name)}"><mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join('')}</root></mxGraphModel></diagram></mxfile>\n`;
 }

@@ -11,14 +11,29 @@ import { KIND, type Attachment, type Ink, type PhaseData, type ShapeKind, type S
 import { Icon, PersonName, Toast } from '../../components/ui';
 import { CanvasCtx, stepBoardKey, useCanvasUI, type PhaseAction } from './context';
 import { SelectionBar } from './SelectionBar';
-import { LINE_PAD, nodeTypes } from './nodes';
+import { LINE_PAD, nodeTypes as nodeTypes1 } from './nodes';
+import { APP_HINT, nodeTypes2 } from './nodes2';
+import { APP_TITLE, WIDGET_DEFAULT, WIDGET_SIZE } from './defaults';
+
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2 };
+/** Elementos que mostram os botões + para nascer outro elemento já ligado. */
+const SPAWNABLE = new Set(['step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
+const sameQuick = (n: TramaNode): string => {
+  const d = n.data as { app?: string; kind?: string; shape?: string };
+  if (n.type === 'app') return `app-${d.app ?? 'documento'}`;
+  if (n.type === 'widget') return `w-${d.kind ?? 'metrica'}`;
+  if (n.type === 'shape') return d.shape === 'diamond' ? 'diamond' : d.shape === 'pill' ? 'pill' : 'shape';
+  if (n.type === 'hub') return 'card';
+  return ['step', 'decision', 'note', 'text', 'card', 'group', 'table'].includes(n.type!) ? n.type! : 'card';
+};
 import { StylePanel, STYLEABLE, panelTypes, type ArrangeAction } from './StylePanel';
 import { align, distribute, flip, lineGeom, setGroup, setLock, snapToObjects, zorder, type Guides } from './arrange';
 import { ExportDialog, LibraryPanel, ShortcutsDialog, TemplatesDialog, copyPng } from './extras';
 import { buildTemplate, type Template } from './templates';
+import { View3D } from './View3D';
 import { inkVar } from './sketch';
 import { EdgeMarkers, edgeTypes } from './edges';
-import { Inspector, MapAndZoom, QuickMenu, StructurePanel, TopBar, Toolbar, type QuickKind, type Tool, type View } from './Chrome';
+import { Inspector, MapAndZoom, QUICK, QuickMenu, StructurePanel, TopBar, Toolbar, type QuickKind, type Tool, type View } from './Chrome';
 import { AiPanel, type Turn } from './AiPanel';
 import { Cronograma, TrilhaView, orderedPhases } from './views';
 import { SearchPalette, ShareDialog } from './dialogs';
@@ -140,6 +155,18 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const [libOpen, setLibOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [tplOpen, setTplOpen] = useState(false);
+  const [view3d, setView3d] = useState(false);
+  useEffect(() => {
+    const open3d = () => setView3d(true);
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Digit3') { e.preventDefault(); setView3d(true); }
+    };
+    window.addEventListener('trama:view3d', open3d);
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('trama:view3d', open3d); window.removeEventListener('keydown', key); };
+  }, []);
   const [keysOpen, setKeysOpen] = useState(false);
   const [guides, setGuides] = useState<Guides | null>(null);
   const [styleClip, setStyleClip] = useState<Record<string, unknown> | null>(null);
@@ -150,7 +177,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const [stroke, setStroke] = useState<{ pts: { x: number; y: number }[] } | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
-  const [menu, setMenu] = useState<{ x: number; y: number; flow: { x: number; y: number }; from: { node: string; handle: string } } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; flow: { x: number; y: number }; from: { node: string; handle: string }; avoid?: boolean } | null>(null);
   const [toast, setToast] = useState<{ text: string; undo: boolean } | null>(null);
   const [focus, setFocus] = useState<{ id: string; stepId: string | null; from: Rect; prevViewport: Viewport; closing: boolean } | null>(null);
   const setHovered = useCanvasUI((s) => s.setHovered);
@@ -268,6 +295,20 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (kind === 'table') d = { title: 'Tabela', fields: [{ n: 'id', t: 'uuid', k: 'pk' }, { n: 'nome', t: 'texto' }], color: 'azul', ...d };
     if (kind === 'room') { d = { name: 'Cômodo', floor: 'piso', ...d }; size = size ?? { width: 200, height: 150 }; }
     if (kind === 'opening') { d = { kind: 'porta', rot: 0, ...d }; size = (d.kind === 'janela' ? { width: 60, height: 12 } : d.kind === 'porta-dupla' ? { width: 80, height: 40 } : { width: 40, height: 40 }); }
+    if (kind === 'card') d = { title: 'Novo card', text: 'Descreva o objetivo, o escopo ou a próxima ação.', icon: 'ideia', tags: [{ t: 'Planejamento', c: 'roxo' }], status: 'Em andamento', statusColor: 'verde', comments: 0, files: 0, people: ['Eu'], ...d };
+    if (kind === 'hub') { d = { title: 'Agente de IA', sub: 'orquestra tudo', icon: 'robo', color: 'acento', shape: 'circulo', ...d }; size = { width: 150, height: 170 }; }
+    if (kind === 'app') {
+      const app = (d.app as string) ?? 'documento';
+      d = { app, title: APP_TITLE[app] ?? 'Documento', content: APP_HINT[app] ?? '', ...d };
+      size = app === 'kanban' ? { width: 420, height: 250 } : app === 'planilha' ? { width: 380, height: 230 } : app === 'painel' ? { width: 360, height: 200 } : { width: 340, height: 240 };
+    }
+    if (kind === 'group') d = { title: 'Serviços', icon: 'servidor', color: 'azul', rows: [{ t: 'US-east-lb', sub: '180 kbps ↗' }, { t: 'US-west-lb', sub: '96 kbps ↘' }, { t: 'EU-central', sub: '54 kbps' }], ...d };
+    if (kind === 'pin') d = { label: 'Luz da sala', cat: 'luz', on: true, ...d };
+    if (kind === 'widget') {
+      const wk = (d.kind as string) ?? 'metrica';
+      d = { kind: wk, ...WIDGET_DEFAULT[wk], ...d };
+      size = WIDGET_SIZE[wk] ?? { width: 220, height: 150 };
+    }
     if (kind === 'lanes') {
       d = { title: 'Processo', lanes: ['Cliente', 'Atendimento', 'Financeiro'], color: 'cinza', ...d };
       return { id, type: 'lanes', position: at, data: d, width: 960, height: 120 + 140 * (d.lanes as string[]).length, zIndex: -1, dragHandle: '.lanes-hd' };
@@ -353,20 +394,99 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     setMenu({ x: pt.clientX + 8, y: pt.clientY - 14, flow, from: { node: state.fromNode.id, handle: state.fromHandle.id ?? 'r' } });
   }, [rf]);
 
+  /** Cria um elemento do menu rápido ligado a outro, saindo pelo lado `from.handle`. */
+  const createQuick = useCallback((q: QuickKind, from: { node: string; handle: string }, flow: { x: number; y: number }, avoid = false) => {
+    const spec = QUICK[q];
+    if (!spec) return;
+    const opposite: Record<string, string> = { r: 'l', l: 'r', t: 'b', b: 't' };
+    const h = ['t', 'r', 'b', 'l'].includes(from.handle) ? from.handle : 'r';
+    let at = { x: flow.x - (h === 'l' ? spec.w : h === 'r' ? 0 : spec.w / 2), y: flow.y - (h === 't' ? spec.h : h === 'b' ? 0 : spec.h / 2) };
+    if (avoid) {
+      // Irmãos nascem em fila: desce (ou vai para o lado) até achar espaço livre.
+      const boxes = live.current.nodes.filter((n) => !n.hidden && n.type !== 'phase' && n.type !== 'lanes' && n.type !== 'room').map((n) => {
+        const a = rf.getInternalNode(n.id)?.internals.positionAbsolute ?? n.position;
+        return { x: a.x, y: a.y, w: n.measured?.width ?? n.width ?? 200, h: n.measured?.height ?? n.height ?? 100 };
+      });
+      const hit = (p: { x: number; y: number }) => boxes.some((b) => p.x < b.x + b.w + 12 && p.x + spec.w + 12 > b.x && p.y < b.y + b.h + 12 && p.y + spec.h + 12 > b.y);
+      // Ao lado: desce em fila. Abaixo/acima: tenta direita e esquerda alternando.
+      const base = at;
+      const side = h === 'r' || h === 'l';
+      for (let i = 1; i < 60 && hit(at); i++) {
+        const k = side ? i : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+        at = side ? { x: base.x, y: base.y + k * (24 + Math.min(spec.h, 90)) } : { x: base.x + k * (24 + spec.w), y: base.y };
+      }
+    }
+    const n = makeNode(spec.kind, at, spec.extra ? { ...spec.extra } : undefined);
+    const srcType = live.current.nodes.find((x) => x.id === from.node)?.type;
+    // Do hub saem conexões curvas com pontos nas pontas (como fios de um agente).
+    const edata: NonNullable<TramaEdge['data']> = srcType === 'hub' ? { shape: 'curve', dots: true } : {};
+    addNodes([n], [{ id: uid(), source: from.node, sourceHandle: h, target: n.id, targetHandle: opposite[h], type: 'flow', data: edata }]);
+    setMenu(null);
+    if (spec.kind === 'note' || spec.kind === 'shape' || spec.kind === 'text') setEditing(n.id);
+    say(`${spec.label} criado e ligado`);
+  }, [makeNode, addNodes, say, setEditing, rf]);
+
   const createFromMenu = useCallback((q: QuickKind) => {
     if (!menu) return;
-    const kind: TramaNode['type'] = q === 'diamond' || q === 'pill' ? 'shape' : q;
-    const extra = q === 'diamond' ? { shape: 'diamond' } : q === 'pill' ? { shape: 'pill' } : q === 'shape' ? { shape: 'round' } : undefined;
-    const size = q === 'decision' ? { w: 240, h: 84 } : q === 'diamond' ? { w: 160, h: 120 } : q === 'pill' ? { w: 170, h: 60 } : q === 'shape' ? { w: 170, h: 88 } : q === 'text' ? { w: 140, h: 36 } : { w: 280, h: 104 };
-    const opposite: Record<string, string> = { r: 'l', l: 'r', t: 'b', b: 't' };
-    const h = menu.from.handle;
-    const at = { x: menu.flow.x - (h === 'l' ? size.w : h === 'r' ? 0 : size.w / 2), y: menu.flow.y - (h === 't' ? size.h : h === 'b' ? 0 : size.h / 2) };
-    const n = makeNode(kind, at, extra);
-    addNodes([n], [{ id: uid(), source: menu.from.node, sourceHandle: h, target: n.id, targetHandle: opposite[h], type: 'flow', data: {} }]);
-    setMenu(null);
-    if (kind === 'note' || kind === 'shape' || kind === 'text') setEditing(n.id);
-    say('Elemento criado e ligado');
-  }, [menu, makeNode, addNodes, say, setEditing]);
+    createQuick(q, menu.from, menu.flow, !!menu.avoid);
+  }, [menu, createQuick]);
+
+  /** Botões + e menu ⋯: o novo elemento nasce ao lado, já ligado. */
+  const spawn = useCallback((id: string, side: 't' | 'r' | 'b' | 'l', quick?: string) => {
+    const n = rf.getInternalNode(id);
+    if (!n) return;
+    const { x, y } = n.internals.positionAbsolute;
+    const w = n.measured.width ?? 200, h = n.measured.height ?? 100;
+    const gap = 90;
+    const flow = side === 'r' ? { x: x + w + gap, y: y + h / 2 } : side === 'l' ? { x: x - gap, y: y + h / 2 } : side === 'b' ? { x: x + w / 2, y: y + h + gap } : { x: x + w / 2, y: y - gap };
+    if (quick && quick in QUICK) { createQuick(quick as QuickKind, { node: id, handle: side }, flow, true); return; }
+    const box = rootRef.current?.getBoundingClientRect();
+    const sp = rf.flowToScreenPosition(flow);
+    setMenu({ x: sp.x - (box?.left ?? 0) + (side === 'l' ? -420 : 8), y: sp.y - (box?.top ?? 0) - 14, flow, from: { node: id, handle: side }, avoid: true });
+  }, [rf, createQuick]);
+
+  const removeOne = useCallback((id: string) => {
+    checkpoint();
+    setNodes((ns) => ns.filter((n) => n.id !== id && n.parentId !== id));
+    setEdges((es) => es.filter((e) => e.source !== id && e.target !== id));
+    say('Excluído');
+  }, [checkpoint, setNodes, setEdges, say]);
+
+  const toggleBranch = useCallback((id: string) => {
+    const n = live.current.nodes.find((x) => x.id === id);
+    if (!n) return;
+    const was = !!(n.data as { collapsed?: boolean }).collapsed;
+    update(id, { collapsed: !was });
+    say(was ? 'Ramo expandido' : 'Ramo recolhido');
+  }, [update, say]);
+
+  /* ---------- Ramos: contagem de descendentes e elementos ocultos por ramos recolhidos ---------- */
+  const branchRoots = nodes.filter((n) => n.type === 'card' || n.type === 'hub').map((n) => `${n.id}${(n.data as { collapsed?: boolean }).collapsed ? '*' : ''}`).join(',');
+  const { branch, hiddenIds } = useMemo(() => {
+    const out = new Map<string, string[]>();
+    for (const e of edges) { if (e.source !== e.target) out.set(e.source, [...(out.get(e.source) ?? []), e.target]); }
+    const below = (id: string) => {
+      const seen = new Set<string>([id]); const q = [id];
+      while (q.length) { for (const t of out.get(q.shift()!) ?? []) if (!seen.has(t)) { seen.add(t); q.push(t); } }
+      seen.delete(id);
+      return seen;
+    };
+    const branch: Record<string, number> = {};
+    const hiddenIds = new Set<string>();
+    for (const tok of branchRoots ? branchRoots.split(',') : []) {
+      const closed = tok.endsWith('*'); const id = closed ? tok.slice(0, -1) : tok;
+      const d = below(id);
+      if (d.size) branch[id] = d.size;
+      if (closed) d.forEach((x) => hiddenIds.add(x));
+    }
+    return { branch, hiddenIds };
+  }, [edges, branchRoots]);
+  useEffect(() => {
+    const cur = useCanvasUI.getState().branch;
+    const same = Object.keys(cur).length === Object.keys(branch).length && Object.keys(branch).every((k) => cur[k] === branch[k]);
+    if (!same) useCanvasUI.setState({ branch });
+  }, [branch]);
+  const shownNodes = useMemo(() => (hiddenIds.size ? nodes.map((n) => (hiddenIds.has(n.id) ? { ...n, hidden: true, selected: false } : n)) : nodes), [nodes, hiddenIds]);
 
   /* ---------- Clique no vazio com ferramenta de criação ---------- */
   const onPaneClick = useCallback((e: React.MouseEvent) => {
@@ -1116,7 +1236,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const pendingTurn = turns.some((t) => t.status === 'draft');
   const materials = nodes.filter((n) => MATERIAL.has(n.type!) && !isDraft(n));
   const showChrome = !empty || view !== 'mapa' || !!stepId;
-  const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey };
+  const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey, spawn, duplicate: (id: string) => duplicate([id]), remove: removeOne, toggleBranch };
 
   return (
     <CanvasCtx.Provider value={ctx}>
@@ -1129,7 +1249,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       >
         <EdgeMarkers />
         <ReactFlow<TramaNode, TramaEdge>
-          nodes={nodes}
+          nodes={shownNodes}
           edges={edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
@@ -1191,6 +1311,14 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
               <SelectionBar nodes={selected} onPatch={patchSelected} onDuplicate={() => duplicate()} onDelete={removeSelected}
                 onOpen={() => open(selected[0].id)} onLive={() => goLive(selected[0].id)} onOpenStep={() => openStep(selected[0].id)} onEdit={() => setEditing(selected[0].id)} />
             </NodeToolbar>
+          )}
+          {view === 'mapa' && present == null && !focus && selected.length === 1 && !selected[0].dragging && SPAWNABLE.has(selected[0].type!) && !(selected[0].data as { locked?: boolean }).locked && (
+            (['r', 'b', 'l'] as const).map((side) => (
+              <NodeToolbar key={side} nodeId={selected[0].id} position={side === 'r' ? Position.Right : side === 'b' ? Position.Bottom : Position.Left} offset={side === 'b' ? 16 : 14} isVisible>
+                <button className="spawn-btn" aria-label="Criar elemento ligado" title="Criar elemento ligado (clique) · mesmo tipo (Shift+clique)"
+                  onClick={(e) => spawn(selected[0].id, side, e.shiftKey ? sameQuick(selected[0]) : undefined)}><Icon name="plus" size={14} /></button>
+              </NodeToolbar>
+            ))
           )}
         </ReactFlow>
 
@@ -1393,6 +1521,21 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         })()}
 
         {search && <SearchPalette nodes={nodes} onPick={(id) => { setView('mapa'); window.setTimeout(() => (['doc', 'image', 'media'].includes(nodes.find((n) => n.id === id)?.type ?? '') ? open(id) : pick(id)), 60); }} onClose={() => setSearch(false)} />}
+        <AnimatePresence>
+          {view3d && (
+            <View3D nodes={nodes} onClose={() => setView3d(false)} onUpdate={update}
+              onInsert={async (png, w, h) => {
+                const url = await storeFile(png, 'vista-3d.png');
+                const all = live.current.nodes.filter((n) => n.type !== 'phase');
+                const right = all.length ? Math.max(...all.map((n) => { const a = rf.getInternalNode(n.id)?.internals.positionAbsolute ?? n.position; return a.x + (n.measured?.width ?? n.width ?? 200); })) : 0;
+                const top = all.length ? Math.min(...all.map((n) => (rf.getInternalNode(n.id)?.internals.positionAbsolute ?? n.position).y)) : 0;
+                const n = makeNode('image', { x: right + 120, y: top }, { title: 'Vista 3D', url });
+                addNodes([{ ...n, width: Math.round(w * 0.6), height: Math.round(h * 0.6) }]);
+                setView3d(false);
+                say('Imagem da vista 3D inserida no quadro');
+              }} />
+          )}
+        </AnimatePresence>
         {tplOpen && <TemplatesDialog onInsert={insertTemplate} onClose={() => setTplOpen(false)} onAsk={desktop ? (t) => { setAiOpen(false); useChatUI.getState().ask(t, true); } : undefined} />}
         {exportOpen && <ExportDialog nodes={nodes} edges={edges} name={space.name} onClose={() => setExportOpen(false)} say={(t) => say(t, false)} unselect={unselect} />}
         {keysOpen && <ShortcutsDialog onClose={() => setKeysOpen(false)} />}

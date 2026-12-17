@@ -61,6 +61,19 @@ export const TECH_ICONS: Record<string, TechIcon> = {
   piscina: { label: 'Piscina', group: 'Imóveis', svg: '<path d="M2 15c2 0 2 1.5 4 1.5S8 15 10 15s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5M2 19.5c2 0 2 1.5 4 1.5s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5M8 13V5a2 2 0 0 1 4 0M16 13V5a2 2 0 0 0-4 0M8 8h8"/>' },
   escada: { label: 'Escada', group: 'Imóveis', svg: '<path d="M3 20h4v-4h4v-4h4V8h4V4h2"/>' },
   chave: { label: 'Chave / entrega', group: 'Imóveis', svg: '<circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 9-9M17 6l3 3M15 8l2 2"/>' },
+  // Casa inteligente e dispositivos
+  luz: { label: 'Luz / lâmpada', group: 'Imóveis', svg: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>' },
+  clima: { label: 'Clima / ar-condicionado', group: 'Imóveis', svg: '<path d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11M9 4l3 2 3-2M9 20l3-2 3 2"/>' },
+  termometro: { label: 'Temperatura', group: 'Imóveis', svg: '<path d="M14 14.8V4.5a2 2 0 0 0-4 0v10.3a4 4 0 1 0 4 0z"/><path d="M12 9v7"/>' },
+  energia: { label: 'Energia', group: 'Imóveis', svg: '<path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12z"/>' },
+  camera: { label: 'Câmera', group: 'Imóveis', svg: '<path d="M3 7.5h4l2-2.5h6l2 2.5h4V19H3z"/><circle cx="12" cy="13" r="3.5"/>' },
+  som: { label: 'Som / caixa de som', group: 'Imóveis', svg: '<path d="M4 9.5h4l5-4v13l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>' },
+  agua: { label: 'Água', group: 'Imóveis', svg: '<path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11z"/>' },
+  cadeado: { label: 'Fechadura', group: 'Imóveis', svg: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5"/>' },
+  wifi: { label: 'Wi-Fi / rede', group: 'Imóveis', svg: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>' },
+  tv: { label: 'TV', group: 'Imóveis', svg: '<rect x="2.5" y="5" width="19" height="12.5" rx="1.5"/><path d="M8 21h8M12 17.5V21"/>' },
+  robo: { label: 'Robô / agente', group: 'Sistemas', svg: '<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 4.5V8M9 13h.01M15 13h.01M9.5 16h5M2.5 12.5v3M21.5 12.5v3"/><circle cx="12" cy="3.5" r="1"/>' },
+  kanban: { label: 'Kanban / quadro', group: 'Negócios', svg: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="9.5" y="4" width="5" height="10" rx="1"/><rect x="16" y="4" width="5" height="13" rx="1"/>' },
 };
 
 export const TECH_GROUPS = ['Sistemas', 'Negócios', 'Imóveis'] as const;

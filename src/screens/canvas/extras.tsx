@@ -249,6 +249,15 @@ export function Thumb({ nodes }: { nodes: TramaNode[] }) {
         if (n.type === 'room') return <rect key={n.id} x={x} y={y} width={w} height={h} stroke="var(--text)" strokeWidth={sw * 2.2} fill={d.floor === 'grama' ? 'var(--c-verde-bg)' : d.floor === 'agua' ? 'var(--c-azul-bg)' : d.floor === 'madeira' ? 'var(--c-laranja-bg)' : 'var(--surface)'} />;
         if (n.type === 'opening') return <rect key={n.id} x={x} y={y} width={w} height={h} fill="var(--canvas)" stroke="var(--text-3)" strokeWidth={sw / 2} />;
         if (n.type === 'note') return <rect key={n.id} x={x} y={y} width={w} height={h} rx={3} {...st} fill={d.color ? fill : 'var(--c-amarelo-bg)'} />;
+        const lnc = d.color && d.color !== 'acento' ? `var(--c-${d.color}-ln)` : 'var(--accent)';
+        if (n.type === 'hub') { const r = Math.min(w, h - 30) / 2; return <g key={n.id}><circle cx={x + w / 2} cy={y + r} r={r} fill={lnc} fillOpacity={0.18} stroke={lnc} strokeWidth={sw} /><circle cx={x + w / 2} cy={y + r} r={r * 0.5} fill={lnc} /></g>; }
+        if (n.type === 'pin') return <circle key={n.id} cx={x + w / 2} cy={y + h / 3} r={Math.max(6, w / 2.4)} fill={lnc} />;
+        if (n.type === 'app') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={10} {...st} fill="var(--surface)" /><rect x={x} y={y} width={w} height={Math.min(34, h / 5)} rx={10} fill="var(--surface-2)" />
+          {[0.35, 0.5, 0.65].map((f) => <rect key={f} x={x + w * 0.08} y={y + h * f} width={w * 0.7} height={Math.max(4, h / 28)} rx={2} fill="var(--text-3)" opacity={0.6} />)}</g>;
+        if (n.type === 'card' || n.type === 'widget') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={12} {...st} fill={(d as { dark?: boolean }).dark ? '#17171C' : 'var(--surface)'} />
+          <rect x={x + 14} y={y + 16} width={w * 0.5} height={10} rx={3} fill={n.type === 'card' ? 'var(--text-2)' : lnc} /><rect x={x + 14} y={y + 38} width={w * 0.75} height={7} rx={3} fill="var(--text-3)" opacity={0.6} /></g>;
+        if (n.type === 'group') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={10} {...st} fill="var(--surface)" /><rect x={x} y={y} width={w} height={36} rx={10} fill={d.color ? `var(--c-${d.color}-bg)` : 'var(--c-azul-bg)'} />
+          {Array.from({ length: (d as { rows?: unknown[] }).rows?.length ?? 0 }, (_, i) => <rect key={i} x={x + 12} y={y + 48 + i * 30} width={w * 0.6} height={8} rx={2} fill="var(--text-3)" />)}</g>;
         if (d.shape === 'ellipse') return <ellipse key={n.id} cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} {...st} />;
         if (d.shape === 'diamond') return <path key={n.id} d={`M${x + w / 2} ${y}L${x + w} ${y + h / 2}L${x + w / 2} ${y + h}L${x} ${y + h / 2}Z`} {...st} />;
         if (d.shape === 'pill') return <rect key={n.id} x={x} y={y} width={w} height={h} rx={h / 2} {...st} />;

@@ -16,7 +16,7 @@ export const HEALTH: Record<Health, { color: string; bg: string }> = {
 export type PhaseName = string;
 
 /** Tipos de elemento do canvas. A cor vai só no ícone e na tag. */
-export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening';
+export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget';
 
 export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconName; color: string }> = {
   step: { label: 'Etapa', icon: 'step', color: 'var(--k-step)' },
@@ -37,6 +37,12 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
   lanes: { label: 'Raias', icon: 'stack', color: 'var(--text-2)' },
   room: { label: 'Cômodo', icon: 'frame', color: 'var(--text-2)' },
   opening: { label: 'Porta / janela', icon: 'route', color: 'var(--text-2)' },
+  card: { label: 'Card', icon: 'panel', color: 'var(--k-step)' },
+  hub: { label: 'Hub / fonte', icon: 'spark', color: 'var(--accent)' },
+  app: { label: 'Janela de app', icon: 'monitor', color: 'var(--k-link)' },
+  group: { label: 'Grupo de serviços', icon: 'stack', color: 'var(--k-checklist)' },
+  pin: { label: 'Pin / dispositivo', icon: 'target', color: 'var(--crit)' },
+  widget: { label: 'Widget', icon: 'grid', color: 'var(--k-media)' },
 };
 
 /** Cores livres de notas, formas e rascunhos (cada uma tem fundo, borda e texto nos dois temas). */
@@ -104,10 +110,46 @@ export type TableData = { title: string; fields: TableField[]; color?: ColorName
 /** Raias de um processo (quem faz o quê): faixas com o nome de cada área. */
 export type LanesData = { title: string; lanes: string[]; vertical?: boolean; color?: ColorName } & ElStyle;
 /** Cômodo de planta baixa: tamanho em metros pela escala (px por metro). */
-export type RoomData = { name: string; scale?: number; floor?: 'nenhum' | 'madeira' | 'piso' | 'grama' | 'agua'; color?: ColorName; showArea?: boolean } & ElStyle;
+export const FLOORS = ['nenhum', 'piso', 'madeira', 'porcelanato', 'marmore', 'carpete', 'cimento', 'grama', 'agua'] as const;
+export type FloorKind = (typeof FLOORS)[number];
+export const WALLS = ['solida', 'tijolo', 'concreto', 'vidro', 'drywall', 'sem'] as const;
+export type WallKind = (typeof WALLS)[number];
+export type RoomData = {
+  name: string; scale?: number; floor?: FloorKind; color?: ColorName; showArea?: boolean;
+  /** Parede: material, espessura (cm) e cor (cor livre ou tinta). */
+  wall?: WallKind; wallCm?: number; wallColor?: ColorName | 'tinta';
+  /** Altura do pé-direito em metros (vista 3D). */
+  height?: number;
+} & ElStyle;
 export const ROOM_SCALE = 50;
 export type OpeningKind = 'porta' | 'porta-dupla' | 'correr' | 'janela';
 export type OpeningData = { kind: OpeningKind; rot?: 0 | 90 | 180 | 270; flip?: boolean } & ElStyle;
+/** Card rico (projetos, tarefas, ideias): descrição, etiquetas, status, pessoas e contadores. */
+export type CardTag = { t: string; c?: ColorName };
+export type CardData = {
+  title: string; text?: string; icon?: string; tags?: CardTag[]; status?: string; statusColor?: ColorName;
+  people?: string[]; comments?: number; files?: number; priority?: 'alta' | 'media' | 'baixa'; color?: ColorName; dark?: boolean; collapsed?: boolean;
+} & ElStyle;
+/** Hub: a fonte de onde nascem as ligações (agente, serviço central, gateway). */
+export type HubData = { title: string; sub?: string; icon?: string; color?: ColorName | 'acento'; shape?: 'circulo' | 'hexagono' | 'quadrado'; glow?: boolean; collapsed?: boolean } & ElStyle;
+/** Janela de aplicativo: o conteúdo (texto) é desenhado conforme o tipo. */
+export const APP_KINDS = ['email', 'planilha', 'documento', 'chat', 'kanban', 'navegador', 'codigo', 'terminal', 'painel'] as const;
+export type AppKind = (typeof APP_KINDS)[number];
+export type AppData = { title: string; app: AppKind; content: string; color?: ColorName } & ElStyle;
+/** Grupo de serviços: contêiner com linhas, e cada linha tem as próprias portas de ligação. */
+export type GroupRow = { t: string; sub?: string; icon?: string; c?: ColorName };
+export type GroupData = { title: string; icon?: string; rows: GroupRow[]; color?: ColorName; collapsed?: boolean } & ElStyle;
+/** Pin / dispositivo sobre plantas e mapas. */
+export const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camera', 'som', 'agua'] as const;
+export type PinCat = (typeof PIN_CATS)[number];
+export type PinData = { label?: string; icon?: string; cat?: PinCat; color?: ColorName | 'tinta'; status?: string; on?: boolean } & ElStyle;
+/** Widget de painel: métrica, gráficos, medidor, interruptor, nível e lista de status. */
+export const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status'] as const;
+export type WidgetKind = (typeof WIDGET_KINDS)[number];
+export type WidgetData = {
+  kind: WidgetKind; title: string; sub?: string; icon?: string; value?: number; unit?: string; min?: number; max?: number;
+  values?: number[]; labels?: string[]; on?: boolean; trend?: string; items?: { t: string; s?: string; v?: string }[]; color?: ColorName;
+} & ElStyle;
 /** Traço à mão livre: caminho SVG nas coordenadas da caixa original (vw × vh), esticado ao redimensionar. */
 export type DrawData = { d: string; vw: number; vh: number; color?: Ink; stroke?: number } & ElStyle;
 /** Seta ou linha livre: pontos em pixels, relativos ao canto do elemento. */
@@ -128,10 +170,19 @@ export type WebData = { title: string; tabs: WebTab[]; active: number; vw?: numb
 
 export type ElData =
   | PhaseData | StepData | DecisionData | MilestoneData | NoteData | TextData
-  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData | WebData | TableData | LanesData | RoomData | OpeningData;
+  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData | WebData | TableData | LanesData | RoomData | OpeningData | CardData | HubData | AppData | GroupData | PinData | WidgetData;
 
 export type TramaNode = Node<Record<string, unknown>, ElKind>;
-export type TramaEdge = Edge<{ label?: string; attach?: boolean; dashed?: boolean; arrows?: 'end' | 'both' | 'none'; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number; draft?: boolean; batch?: string }>;
+/** Estilo das ligações: formato da rota, cor, espessura, traço, pontas e fluxo animado. */
+export const EDGE_SHAPES = ['smooth', 'elbow', 'curve', 'straight'] as const;
+export type EdgeShape = (typeof EDGE_SHAPES)[number];
+export const EDGE_HEADS = ['arrow', 'triangle', 'dot', 'diamond', 'bar'] as const;
+export type EdgeHead = (typeof EDGE_HEADS)[number];
+export type EdgeStyle = {
+  shape?: EdgeShape; color?: ColorName | 'acento'; width?: 1 | 2 | 3; dotted?: boolean;
+  head?: EdgeHead; dots?: boolean; animated?: boolean;
+};
+export type TramaEdge = Edge<{ label?: string; attach?: boolean; dashed?: boolean; arrows?: 'end' | 'both' | 'none'; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number; draft?: boolean; batch?: string } & EdgeStyle>;
 
 export type SpaceKind = 'Implantação' | 'Trilha';
 export type Space = {
