@@ -6,8 +6,21 @@ const { schema: MAP_SCHEMA, system: MAP_SYSTEM } = require('./map-schema.json');
 
 const COLORS = ['amarelo', 'laranja', 'rosa', 'roxo', 'azul', 'verde', 'cinza', 'branco'];
 const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document'];
-const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase'];
+const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela'];
 const HEADS = ['nenhuma', 'seta', 'triangulo', 'ponto', 'barra', 'losango'];
+
+const EXPLICACAO = {
+  type: 'object',
+  properties: {
+    titulo: { type: 'string', description: 'Nome curto do botão, aba, filtro ou indicador.' },
+    texto: { type: 'string', description: 'O que ele faz e quando usar (1 a 3 frases).' },
+    alvo: { type: 'string', description: 'Texto visível do elemento na página (o rotulo que ler_tela devolve). O app acha e marca o elemento ao vivo.' },
+    x: { type: 'number', description: 'Posição horizontal relativa, 0 a 1 (use o x de ler_tela). Opcional com alvo.' },
+    y: { type: 'number', description: 'Posição vertical relativa, 0 a 1.' },
+    lado: { type: 'string', enum: ['esquerda', 'direita'], description: 'De que lado da tela a explicação aparece (padrão: o lado mais perto do elemento).' },
+  },
+  required: ['titulo', 'texto'],
+};
 
 const where = {
   espaco_id: { type: 'string', description: 'Id do espaço (veja listar_espacos).' },
@@ -50,7 +63,9 @@ const props = {
   rotulo: { type: 'string', description: 'Rótulo curto: prazo da fase (ex.: 2 SEMANAS), etiqueta da nota (ex.: RISCO) ou texto no meio da seta.' },
   estado: { type: 'string', enum: ['concluida', 'ativa', 'proxima'], description: 'Situação da fase.' },
   itens: { type: 'array', items: { type: 'object', properties: { texto: { type: 'string' }, feito: { type: 'boolean' } }, required: ['texto'] } },
-  url: { type: 'string' },
+  url: { type: 'string', description: 'Link, ou endereço do sistema para tipo tela.' },
+  abas: { type: 'array', description: 'Tela: mini abas do sistema (por exemplo Painel, Retenção). Cada uma abre o sistema real naquele endereço.', items: { type: 'object', properties: { titulo: { type: 'string' }, url: { type: 'string' }, explicacoes: { type: 'array', items: EXPLICACAO } }, required: ['url'] } },
+  explicacoes: { type: 'array', description: 'Tela com uma aba só: explicações de cada botão.', items: EXPLICACAO },
 };
 
 const TOOLS = [
@@ -126,6 +141,29 @@ const TOOLS = [
     input_schema: { type: 'object', properties: { ...where, url: { type: 'string' }, titulo: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, largura_janela: { type: 'number', description: 'Largura da janela em pixels (padrão 1280).' } }, required: ['espaco_id', 'url'] },
   },
   {
+    name: 'ler_tela',
+    description: 'Abre uma página do sistema (com os logins do navegador do Trama), lê os elementos reais da tela (botões, abas, filtros, campos, indicadores, seções), com posição relativa (x, y de 0 a 1) e um trecho do texto. Use antes de explicar_tela. Passe url, ou o id de uma tela ao vivo (e a aba).',
+    input_schema: { type: 'object', properties: { ...where, id: { type: 'string', description: 'Id de um elemento do tipo tela.' }, aba: { type: 'number', description: 'Índice da aba (0 = primeira). Padrão: a aba ativa.' }, url: { type: 'string' }, largura_janela: { type: 'number', description: 'Padrão 1366.' }, altura_janela: { type: 'number', description: 'Padrão 768.' } } },
+  },
+  {
+    name: 'explicar_tela',
+    description: 'Escreve as explicações de uma tela ao vivo: cada explicação aparece ao lado do sistema real, à esquerda ou à direita, ligada por uma linha ao botão (achado pelo alvo). Também cria ou renomeia a aba. Para criar uma tela nova, use criar_elementos com tipo tela.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        ...where,
+        id: { type: 'string', description: 'Id do elemento tela.' },
+        aba: { type: 'number', description: 'Índice da aba (padrão: a ativa). Use -1 para criar uma aba nova com url.' },
+        url: { type: 'string', description: 'Endereço da aba (para aba nova ou para trocar).' },
+        titulo_aba: { type: 'string' },
+        explicacoes: { type: 'array', items: EXPLICACAO },
+        substituir: { type: 'boolean', description: 'true apaga as explicações atuais da aba. Padrão: acrescenta (e atualiza as de mesmo alvo ou título).' },
+        abrir: { type: 'boolean', description: 'Abre a tela ao vivo para a pessoa ver (padrão true no chat do app).' },
+      },
+      required: ['espaco_id', 'id'],
+    },
+  },
+  {
     name: 'mostrar_na_tela',
     description: 'Leva a pessoa até um espaço, ao workspace de uma etapa ou a um elemento, para ela ver o que você fez.',
     input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string' } }, required: ['espaco_id'] },
@@ -143,6 +181,7 @@ Como trabalhar:
 - Cada etapa pode ter um workspace interno (etapa_id): use para o detalhe da etapa, como roteiro, telas do sistema, exercícios e materiais.
 - Conteúdo de etapas deve vir pronto para usar: objetivo, passo a passo, falas sugeridas, exercício e como verificar.
 - Escreva em português do Brasil, direto e concreto, sem jargão. Responda curto no chat: diga o que fez e o que a pessoa pode olhar.
+- Telas ao vivo (tipo tela): o sistema real embutido no quadro, com mini abas e explicações ao lado de cada botão. Para treinar alguém num sistema web: crie a tela (criar_elementos, tipo tela, com url ou abas), use ler_tela para ver os elementos reais e explicar_tela para escrever as explicações, com alvo igual ao rotulo lido. Explique em ordem de uso, de cima para baixo e da esquerda para a direita, e priorize o que a pessoa vai usar no dia a dia.
 - O contexto da tela (espaço aberto, etapa, seleção) vem no começo de cada mensagem da pessoa.`;
 
 module.exports = { TOOLS, CHAT_SYSTEM, COLORS, SHAPES, KINDS };

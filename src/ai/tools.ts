@@ -5,6 +5,8 @@ import { stepBoardKey } from '../screens/canvas/context';
 import { pdfText } from '../screens/canvas/pdf';
 import { handles, layoutMap, normalizeMap } from './map';
 import { live } from './live';
+import { newNote, newTab, useLiveView } from '../screens/canvas/web';
+import type { Hotspot, WebData, WebTab } from '../data/types';
 
 /**
  * Executa as ferramentas que a IA usa (chat do app e servidor MCP). As definições ficam em electron/tools.cjs.
@@ -20,7 +22,7 @@ const str = (v: unknown) => (v == null ? undefined : String(v));
 const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
 
 const KIND_IN: Record<string, TramaNode['type']> = {
-  etapa: 'step', decisao: 'decision', marco: 'milestone', nota: 'note', texto: 'text', forma: 'shape', seta: 'line', checklist: 'checklist', link: 'link', fase: 'phase',
+  etapa: 'step', decisao: 'decision', marco: 'milestone', nota: 'note', texto: 'text', forma: 'shape', seta: 'line', checklist: 'checklist', link: 'link', fase: 'phase', tela: 'web',
 };
 /* Estilos de desenho: nomes da IA ↔ dados do quadro. */
 const HEAD_IN: Record<string, string> = { nenhuma: 'none', seta: 'arrow', triangulo: 'triangle', ponto: 'dot', barra: 'bar', losango: 'diamond' };
@@ -57,7 +59,7 @@ const STATE_OUT: Record<string, string> = { done: 'concluida', active: 'ativa', 
 const DEFAULT_SIZE: Record<string, { w: number; h: number }> = {
   step: { w: 280, h: 104 }, decision: { w: 240, h: 84 }, milestone: { w: 200, h: 32 }, note: { w: 280, h: 120 }, text: { w: 240, h: 36 },
   shape: { w: 170, h: 88 }, line: { w: 200, h: 40 }, checklist: { w: 280, h: 150 }, link: { w: 260, h: 64 }, phase: { w: 1000, h: 880 },
-  doc: { w: 280, h: 170 }, image: { w: 220, h: 150 }, media: { w: 280, h: 180 }, draw: { w: 100, h: 100 },
+  doc: { w: 280, h: 170 }, image: { w: 220, h: 150 }, media: { w: 280, h: 180 }, draw: { w: 100, h: 100 }, web: { w: 480, h: 380 },
 };
 
 /* ---------- Quadro: onde está, ler, gravar ---------- */
@@ -142,6 +144,11 @@ function describe(n: TramaNode, all: TramaNode[]) {
   if (n.type === 'doc') out.paginas = d.pages;
   if (Array.isArray(d.attachments) && d.attachments.length) out.anexos = (d.attachments as { title: string; ref?: string }[]).map((x) => ({ titulo: x.title, id: x.ref }));
   if (d.draft) out.rascunho = true;
+  if (n.type === 'web') {
+    const w = d as unknown as WebData;
+    out.aba_ativa = w.active ?? 0;
+    out.abas = (w.tabs ?? []).map((t, i) => ({ aba: i, titulo: t.title, url: t.url, explicacoes: notesOut(t.notes ?? []) }));
+  }
   return out;
 }
 
@@ -197,8 +204,51 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
   else if (type === 'phase') {
     set('title', str(p.titulo)); set('label', str(p.rotulo)?.toUpperCase());
     if (p.estado) d.state = STATE_IN[String(p.estado)] ?? d.state;
+  } else if (type === 'web') {
+    set('title', str(p.titulo));
+    const abas = Array.isArray(p.abas) ? (p.abas as Rec[]) : str(p.url) ? [{ url: p.url, titulo: p.titulo, explicacoes: p.explicacoes }] : null;
+    if (abas) { d.tabs = abas.map((a) => newTab(normUrl(String(a.url ?? '')), str(a.titulo) ?? '', { notes: notesIn(a.explicacoes) })); d.active = 0; }
   } else if (['doc', 'image', 'media'].includes(type)) set('title', str(p.titulo));
   return d;
+}
+
+function normUrl(u: string) {
+  const t = u.trim();
+  if (!t || /^(https?|about):/i.test(t)) return t;
+  return /^(localhost|127\.0\.0\.1|\d+\.\d+\.\d+\.\d+)(:|\/|$)/.test(t) ? `http://${t}` : `https://${t}`;
+}
+/** Explicações da IA → pontos da tela ao vivo. */
+function notesIn(list: unknown): Hotspot[] {
+  if (!Array.isArray(list)) return [];
+  return (list as Rec[]).map((e) => {
+    const fx = num(e.x), fy = num(e.y);
+    return newNote({
+      title: String(e.titulo ?? e.alvo ?? 'Explicação'), text: String(e.texto ?? ''),
+      ...(str(e.alvo) ? { target: str(e.alvo) } : {}),
+      ...(fx != null && fy != null ? { x: Math.max(0, Math.min(1, fx > 1 ? fx / 100 : fx)), y: Math.max(0, Math.min(1, fy > 1 ? fy / 100 : fy)) } : {}),
+      ...(e.lado === 'esquerda' ? { side: 'left' as const } : e.lado === 'direita' ? { side: 'right' as const } : {}),
+    });
+  });
+}
+const notesOut = (ns: Hotspot[]) => ns.map((n) => ({ titulo: n.title, texto: n.text, ...(n.target ? { alvo: n.target } : {}), ...(n.side ? { lado: n.side === 'left' ? 'esquerda' : 'direita' } : {}) }));
+/** Miniaturas das abas sem foto, em segundo plano (com os logins do navegador do Trama). */
+function thumbsLater(key: string, id: string) {
+  if (!desktop) return;
+  void (async () => {
+    const node = useTrama.getState().boards[key]?.nodes.find((n) => n.id === id);
+    const tabs = (node?.data as WebData | undefined)?.tabs ?? [];
+    for (const tab of tabs) {
+      if (tab.thumb || !/^https?:/i.test(tab.url)) continue;
+      try {
+        const shot = await desktop!.browser.capture({ url: tab.url, width: 1366 });
+        const b = useTrama.getState().boards[key];
+        const cur = b?.nodes.find((n) => n.id === id);
+        if (!b || !cur) return;
+        const d = cur.data as WebData;
+        save(key, { nodes: b.nodes.map((n) => (n.id === id ? { ...n, data: { ...d, tabs: d.tabs.map((t) => (t.id === tab.id ? { ...t, thumb: shot.file } : t)) } } : n)), edges: b.edges });
+      } catch { /* sem miniatura: a tela abre ao vivo mesmo assim */ }
+    }
+  })();
 }
 
 function defaults(type: string, n: string): Rec {
@@ -213,6 +263,7 @@ function defaults(type: string, n: string): Rec {
     case 'line': return { points: [[LINE_PAD, LINE_PAD], [200 - LINE_PAD, LINE_PAD]], end: 'arrow' };
     case 'checklist': return { title: 'Checklist', items: [] };
     case 'link': return { title: 'Link', url: '' };
+    case 'web': return { title: 'Tela', tabs: [newTab('', 'Nova aba')], active: 0 };
     case 'phase': return { title: 'Nova fase', state: 'next', label: 'SEM DATA', w: 1000, h: 880 };
     default: return {};
   }
@@ -379,12 +430,14 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
           ...(parent ? { parentId: parent.id } : {}),
           ...(type === 'phase' ? { style: { width: w, height: h }, dragHandle: '.phase-hd', selectable: false, zIndex: -1 } : {}),
           ...(['note', 'shape', 'text'].includes(type!) && (e.largura || e.altura || type === 'shape') ? { width: w, height: h } : {}),
+          ...(type === 'web' ? { width: w } : {}),
         };
         created.push(node);
       }
       const all = [...nodes, ...created];
       const edges = linkEdges(args.ligacoes, ids, all);
       save(t.key, { nodes: all, edges: [...t.board.edges, ...edges] });
+      created.filter((c) => c.type === 'web').forEach((c) => thumbsLater(t.key, c.id));
       logAction(via, `Criou ${created.length} elementos`, t.space);
       return {
         output: { criados: created.map((c) => ({ id: c.id, tipo: KIND_OUT[c.type!], ...(list.find((e) => ids.get(String(e.ref)) === c.id) ? { ref: list.find((e) => ids.get(String(e.ref)) === c.id)!.ref } : {}) })), ligacoes: edges.length },
@@ -473,6 +526,63 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       save(t.key, { nodes: [...t.board.nodes, node], edges: t.board.edges });
       logAction(via, 'Capturou uma página', t.space);
       return { output: { id: node.id, titulo: (node.data as Rec).title }, summary: `Capturou ${String((node.data as Rec).title)}` };
+    }
+    case 'ler_tela': {
+      if (!desktop) throw new Error('Ler telas de sistemas só funciona no app de desktop do Trama.');
+      let url = str(args.url);
+      let t: ReturnType<typeof target> | null = null;
+      let node: TramaNode | undefined, tabIx = 0;
+      if (args.id) {
+        t = target(args);
+        node = t.board.nodes.find((n) => n.id === String(args.id) && n.type === 'web');
+        if (!node) throw new Error('Tela ao vivo não encontrada (o id precisa ser de um elemento tipo tela).');
+        const d = node.data as WebData;
+        tabIx = Math.min(Math.max(0, num(args.aba) ?? d.active ?? 0), d.tabs.length - 1);
+        url = url ?? d.tabs[tabIx]?.url;
+      }
+      if (!url) throw new Error('Informe a url, ou o id de uma tela que tenha endereço.');
+      const r = await desktop.browser.read({ url: normUrl(url), width: num(args.largura_janela) ?? 1366, height: num(args.altura_janela) ?? 768, texto: 3000 });
+      const W = r.largura || 1, H = r.altura || 1;
+      // Guarda a foto como miniatura da aba, se ela ainda não tem.
+      if (t && node) {
+        const d = node.data as WebData;
+        const tab = d.tabs[tabIx];
+        if (tab && !tab.thumb) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node!.id ? { ...n, data: { ...d, tabs: d.tabs.map((x, i) => (i === tabIx ? { ...x, thumb: r.file } : x)) } } : n)), edges: t.board.edges });
+      }
+      const itens = r.itens.map((it) => ({ rotulo: it.rotulo, tipo: it.tipo, regiao: it.regiao, x: +((it.x + it.w / 2) / W).toFixed(3), y: +((it.y + it.h / 2) / H).toFixed(3), ...(it.valor ? { valor: it.valor } : {}), ...(it.desativado ? { desativado: true } : {}) }));
+      return { output: { titulo: r.titulo, url: r.url, itens, texto: r.texto ?? '' }, summary: `Leu ${itens.length} elementos de ${r.titulo || url}` };
+    }
+    case 'explicar_tela': {
+      const t = target(args);
+      const node = t.board.nodes.find((n) => n.id === String(args.id) && n.type === 'web');
+      if (!node) throw new Error('Tela ao vivo não encontrada (crie uma com criar_elementos, tipo tela).');
+      const d = node.data as WebData;
+      let tabs: WebTab[] = [...(d.tabs ?? [])];
+      let ix = num(args.aba) ?? d.active ?? 0;
+      if (ix < 0 || ix >= tabs.length || !tabs.length) {
+        tabs.push(newTab(normUrl(str(args.url) ?? ''), str(args.titulo_aba) ?? ''));
+        ix = tabs.length - 1;
+      }
+      const tab = { ...tabs[ix] };
+      if (str(args.url) && num(args.aba) != null && num(args.aba)! >= 0) { tab.url = normUrl(str(args.url)!); tab.thumb = undefined; }
+      if (str(args.titulo_aba)) tab.title = str(args.titulo_aba)!;
+      const incoming = notesIn(args.explicacoes);
+      let notes = args.substituir ? [] : [...(tab.notes ?? [])];
+      for (const n of incoming) {
+        const k = (x: Hotspot) => (x.target || x.title).toLowerCase();
+        const i = notes.findIndex((x) => k(x) === k(n));
+        if (i >= 0) notes[i] = { ...notes[i], ...n, id: notes[i].id }; else notes.push(n);
+      }
+      tab.notes = notes;
+      tabs = tabs.map((x, i) => (i === ix ? tab : x));
+      save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node.id ? { ...n, data: { ...d, tabs, active: ix } } : n)), edges: t.board.edges });
+      thumbsLater(t.key, node.id);
+      logAction(via, `Explicou a tela ${tab.title}`, t.space);
+      if (via === 'app' ? args.abrir !== false : args.abrir === true) {
+        live.navigate?.(`/espacos/${t.space.id}${t.step ? `/etapa/${t.step.id}` : ''}`);
+        window.setTimeout(() => useLiveView.getState().show(node.id, ix), 300);
+      }
+      return { output: { aba: ix, explicacoes: notes.length }, summary: `Explicou ${incoming.length} ${incoming.length === 1 ? 'item' : 'itens'} da tela ${tab.title}` };
     }
     case 'mostrar_na_tela': {
       const t = target(args);

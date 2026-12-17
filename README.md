@@ -104,10 +104,42 @@ Cada ação fica no registro da mesma tela.
 
 ## Navegador e gravação de tela
 
-O botão do globo abre o navegador interno: logins ficam salvos entre usos, e **Capturar**
-(área visível ou página inteira) põe a imagem no canvas aberto. O botão de gravação grava a
-tela ou uma janela, com microfone e som do computador, pausa e contagem 3-2-1; o vídeo
-entra no canvas como material.
+O botão do globo abre o navegador interno, no estilo do Chrome: várias abas (Ctrl+T, Ctrl+W,
+Ctrl+Tab, arrastar para reordenar, botão do meio fecha), barra de endereço com sugestões do
+histórico e dos favoritos, barra de favoritos (Ctrl+D), localizar na página (Ctrl+F), zoom
+(Ctrl +/−/0), ferramentas do desenvolvedor (F12), menu de contexto e cadeado / "Não seguro".
+Links que abrem outra janela viram uma aba nova. Logins ficam salvos entre usos.
+
+- **Capturar** (área visível ou página inteira, no menu ⋮) põe a imagem no canvas aberto.
+- **Tela ao vivo** manda a aba (ou todas, pelo menu ⋮) para o canvas como tela ao vivo.
+
+O botão de gravação grava a tela ou uma janela, com microfone e som do computador, pausa e
+contagem 3-2-1; o vídeo entra no canvas como material.
+
+## Tela ao vivo (o sistema real dentro do treinamento)
+
+Uma tela ao vivo é um mini navegador no canvas, com mini abas (por exemplo **Painel** e
+**Retenção**) e a miniatura de cada tela. Duplo clique abre o sistema real por cima do canvas:
+
+- **Explicar**: explicações à esquerda e à direita, ligadas por linhas ao botão, aba, filtro
+  ou indicador que explicam. Setas ←/→ (ou os botões embaixo) vão passo a passo, destacando o
+  elemento. Clicar num botão explicado na página acende a explicação dele.
+- **+ Explicação**: clique em qualquer elemento da página para criar a explicação dele.
+- **Ler tela**: lista os elementos reais da página (botões, abas, filtros, campos,
+  indicadores) para virar explicação com um clique.
+- **Explicar com IA**: o Claude lê a tela e escreve as explicações.
+- **Navegar**: navegue à vontade; a tela explicada continua sendo a fixada, com **Voltar para
+  a tela**. **Fixar esta tela** troca a tela da aba pela atual.
+- Tamanho da tela como no DevTools (1280×720, 1366×768, 1920×1080, celular ou ajustar).
+
+Duplo clique num print tirado pelo navegador interno transforma o print em tela ao vivo (o
+print vira a miniatura). Atalho **W** cria uma tela nova. A leitura das páginas vem da fusão
+com o **Copiloto** (o bot de explicar telas do mesmo autor): nomes acessíveis, papéis,
+regiões e valores dos controles, com campos sensíveis mascarados.
+
+A IA usa as ferramentas `ler_tela` e `explicar_tela` (e `criar_elementos` com `tipo: "tela"`),
+no chat do app e no Claude Desktop (MCP). Exemplo de pedido: *"Crie uma tela ao vivo do QAS
+com as abas Painel e Retenção e explique cada botão."*
 
 ## Desenho livre e edição (estilo quadro branco)
 
@@ -181,7 +213,7 @@ electron/
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho
-X borracha · K laser · F fase · C conector · Q mantém a ferramenta ativa · ? todos os atalhos
+X borracha · K laser · F fase · C conector · Q mantém a ferramenta ativa · W tela ao vivo · ? todos os atalhos
 Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desfazer · ⌘⇧Z / ⌘Y refazer · ⌘U enviar arquivo
 ⌘G agrupar · ⌘⇧L travar · ⌘] / ⌘[ camadas · ⇧H / ⇧V espelhar · ⌘⌥C / ⌘⌥V copiar e colar estilo
 ⌘' grade · Alt+S guias · Alt+Z zen · Alt+B biblioteca · ⌘⇧E exportar · Setas movem 1 px (Shift, 10 px)

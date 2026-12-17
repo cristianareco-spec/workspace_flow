@@ -332,9 +332,9 @@ export const TOOLS: [Tool, string, string, IconName][] = [
   ['x', 'Borracha', 'X', 'eraser'], ['k', 'Laser (apontar)', 'K', 'laser'], ['f', 'Fase', 'F', 'frame'], ['c', 'Conector', 'C', 'conn'],
 ];
 
-export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, aiOn, onRecord, onBrowse, locked, onLock, onLibrary, libOn, onExport, onKeys }: {
+export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, aiOn, onRecord, onBrowse, onLive, locked, onLock, onLibrary, libOn, onExport, onKeys }: {
   tool: Tool; setTool: (t: Tool) => void; shape: ShapeKind; setShape: (s: ShapeKind) => void;
-  onUpload: () => void; onClaude: () => void; aiOn?: boolean; onRecord?: () => void; onBrowse?: () => void;
+  onUpload: () => void; onClaude: () => void; aiOn?: boolean; onRecord?: () => void; onBrowse?: () => void; onLive: () => void;
   locked: boolean; onLock: () => void; onLibrary: () => void; libOn: boolean; onExport: () => void; onKeys: () => void;
 }) {
   const small = (label: string, icon: IconName, onClick: () => void, key?: string, on?: boolean) => (
@@ -382,6 +382,10 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
         <span className="tt">
           <button className="btn g i" style={{ width: 36, height: 36 }} aria-label="Enviar arquivo" onClick={onUpload}><Icon name="upload" className="lg" /></button>
           <span className="tip"><span className="tipb">Enviar arquivo<span className="kbd">⌘U</span></span></span>
+        </span>
+        <span className="tt">
+          <button className="btn g i" style={{ width: 36, height: 36 }} aria-label="Tela ao vivo" onClick={onLive}><Icon name="monitor" className="lg" /></button>
+          <span className="tip"><span className="tipb">Tela ao vivo (sistema real com explicações)<span className="kbd">W</span></span></span>
         </span>
         {onBrowse && (
           <span className="tt">

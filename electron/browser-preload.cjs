@@ -1,4 +1,4 @@
-// Ponte da barra do navegador interno.
+// Ponte da barra do navegador interno (abas, endereço, busca na página, favoritos).
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('nav', {
@@ -7,6 +7,24 @@ contextBridge.exposeInMainWorld('nav', {
   forward: () => ipcRenderer.send('nav:forward'),
   reload: () => ipcRenderer.send('nav:reload'),
   external: () => ipcRenderer.send('nav:external'),
+  newTab: (url) => ipcRenderer.send('nav:new', url),
+  close: (id) => ipcRenderer.send('nav:close', id),
+  activate: (id) => ipcRenderer.send('nav:activate', id),
+  move: (id, to) => ipcRenderer.send('nav:move', id, to),
+  tabMenu: (id) => ipcRenderer.send('nav:tab-menu', id),
+  find: (text, opts) => ipcRenderer.send('nav:find', text, opts),
+  findStop: () => ipcRenderer.send('nav:find-stop'),
+  zoom: (d) => ipcRenderer.send('nav:zoom', d),
+  star: () => ipcRenderer.send('nav:star'),
+  unstar: (url) => ipcRenderer.send('nav:unstar', url),
+  menu: (x, y) => ipcRenderer.send('nav:menu', x, y),
+  devtools: () => ipcRenderer.send('nav:devtools'),
+  height: (h) => ipcRenderer.send('nav:height', h),
+  suggest: (text) => ipcRenderer.invoke('nav:suggest', text),
   capture: (mode) => ipcRenderer.invoke('nav:capture', mode),
+  live: (all) => ipcRenderer.invoke('nav:live', all),
   onState: (cb) => ipcRenderer.on('nav:state', (_e, s) => cb(s)),
+  onFound: (cb) => ipcRenderer.on('nav:found', (_e, r) => cb(r)),
+  onFocusUrl: (cb) => ipcRenderer.on('nav:focus-url', () => cb()),
+  onFind: (cb) => ipcRenderer.on('nav:find', () => cb()),
 });

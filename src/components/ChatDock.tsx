@@ -15,7 +15,7 @@ const NAMES: Record<Provider, string> = { anthropic: 'Claude', openai: 'ChatGPT'
 const TOOL_LABEL: Record<string, string> = {
   listar_espacos: 'Vendo os espaços', ler_quadro: 'Lendo o quadro', criar_espaco: 'Criando espaço', editar_espaco: 'Editando espaço',
   desenhar_mapa: 'Desenhando o mapa', criar_elementos: 'Criando elementos', editar_elementos: 'Editando elementos', excluir_elementos: 'Excluindo',
-  ligar_elementos: 'Ligando elementos', ler_material: 'Lendo material', capturar_pagina: 'Capturando página', mostrar_na_tela: 'Mostrando na tela',
+  ligar_elementos: 'Ligando elementos', ler_material: 'Lendo material', capturar_pagina: 'Capturando página', ler_tela: 'Lendo a tela do sistema', explicar_tela: 'Explicando a tela', mostrar_na_tela: 'Mostrando na tela',
 };
 
 /** Estado da janela do chat (não fica salvo). */

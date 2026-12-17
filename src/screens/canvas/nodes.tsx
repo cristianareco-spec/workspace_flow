@@ -2,8 +2,9 @@ import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type Re
 import { Handle, NodeResizer, Position, useNodes, useReactFlow, useViewportStore, type NodeProps } from '@xyflow/react';
 import { Avatar, Icon } from '../../components/ui';
 import type {
-  ChecklistData, DecisionData, DocData, DrawData, ElStyle, ImageData, Ink, LineData, LinkData, MediaData, MilestoneData, NoteData, PhaseData, ShapeData, StepData, TextData, TramaNode,
+  ChecklistData, DecisionData, DocData, DrawData, ElStyle, ImageData, Ink, LineData, LinkData, MediaData, MilestoneData, NoteData, PhaseData, ShapeData, StepData, TextData, TramaNode, WebData,
 } from '../../data/types';
+import { shortUrl, useLiveView } from './web';
 import { STROKE_PX, Sketch, dashOf, fillVar, hatchVar, headPath, inkVar, linePath, seedOf, shapePath, shapeStyle, textClass, type Part } from './sketch';
 import { KIND, STEP_STATUS } from '../../data/types';
 import { Markdown } from '../../components/Markdown';
@@ -363,6 +364,52 @@ export const LineNode = memo(function LineNode({ id, data, selected, width, heig
   );
 });
 
+/* ---------- Tela ao vivo: mini navegador com abas; duplo clique abre o sistema real embutido ---------- */
+export const WebNode = memo(function WebNode({ id, data, selected, width, height }: P<WebData>) {
+  const born = useBorn(id);
+  const { update } = useCanvasActions();
+  const tabs = data.tabs ?? [];
+  const active = Math.min(Math.max(0, data.active ?? 0), Math.max(0, tabs.length - 1));
+  const tab = tabs[active];
+  const open = () => useLiveView.getState().show(id, active);
+  const notes = tab?.notes ?? [];
+  return (
+    <>
+      <Resizer selected={selected} minWidth={260} minHeight={180} />
+      <div className={`el card web-el sel-able${born}${width != null ? ' sized' : ''}`} style={width == null ? { width: 440 } : height == null ? { width: '100%' } : undefined} onDoubleClick={open}>
+        <Ports />
+        <div className="web-top">
+          <span className="web-dots"><i /><i /><i /></span>
+          <div className="web-tabs nodrag">
+            {tabs.map((t, i) => (
+              <button key={t.id} className={`web-tab${i === active ? ' on' : ''}`} title={t.title}
+                onClick={(e) => { e.stopPropagation(); if (i !== active) update(id, { active: i }); }}
+                onDoubleClick={(e) => { e.stopPropagation(); useLiveView.getState().show(id, i); }}>
+                <Icon name="globe" /><span className="ell">{t.title || 'Nova aba'}</span>
+                {t.notes.length > 0 && <span className="web-count">{t.notes.length}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="web-url"><Icon name="lock" /><span className="ell">{tab?.url ? shortUrl(tab.url) : 'Sem endereço'}</span></div>
+        <div className="web-shot">
+          {tab?.thumb ? <img src={tab.thumb} alt="" draggable={false} /> : (
+            <div className="web-empty"><Icon name="monitor" className="lg" /><span>{tab?.url ? 'Duplo clique para abrir ao vivo' : 'Duplo clique e digite o endereço do sistema'}</span></div>
+          )}
+          {tab?.thumb && notes.map((n, i) => (n.x != null && n.y != null ? (
+            <span key={n.id} className="web-pin" style={{ left: `${n.x * 100}%`, top: `${n.y * 100}%` }} title={n.title}>{i + 1}</span>
+          ) : null))}
+        </div>
+        <div className="web-foot">
+          <span className="live-dot" />AO VIVO
+          <span className="t3">· {notes.length ? `${notes.length} ${notes.length === 1 ? 'explicação' : 'explicações'}` : 'sem explicações'}{tabs.length > 1 ? ` · ${tabs.length} abas` : ''}</span>
+          <button className="btn g sm nodrag" style={{ marginLeft: 'auto' }} onClick={(e) => { e.stopPropagation(); open(); }}><Icon name="open" />Abrir</button>
+        </div>
+      </div>
+    </>
+  );
+});
+
 /* ---------- Materiais: clicar abre o conteúdo ---------- */
 function Material({ id, className, children, width = 280 }: { id: string; className: string; children: ReactNode; width?: number | undefined }) {
   const born = useBorn(id);
@@ -558,5 +605,5 @@ function EditArea({ value, onDone, placeholder, center }: { value: string; onDon
 
 export const nodeTypes = {
   phase: PhaseNode, step: StepNode, decision: DecisionNode, milestone: MilestoneNode, note: NoteNode, text: TextNode,
-  doc: DocNode, image: ImageNode, media: MediaNode, link: LinkNode, checklist: ChecklistNode, shape: ShapeNode, draw: DrawNode, line: LineNode,
+  doc: DocNode, image: ImageNode, media: MediaNode, link: LinkNode, checklist: ChecklistNode, shape: ShapeNode, draw: DrawNode, line: LineNode, web: WebNode,
 };

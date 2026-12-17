@@ -2,89 +2,265 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: http: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Navegador</title>
 <style>
-  :root { --bg: #F5F6F8; --surface: #fff; --text: #0B0E14; --text-2: #4A5160; --text-3: #8A90A0; --border: #E3E5EA; --hover: #EEF0F3; --accent: #2E5BFF; --accent-bg: rgba(46,91,255,.10); --ok: #12805C; }
-  [data-theme=dark] { --bg: #0B0E14; --surface: #151922; --text: #F5F6F8; --text-2: #B5BBC8; --text-3: #7D8496; --border: #262C38; --hover: #1D222D; --accent: #6E8BFF; --accent-bg: rgba(110,139,255,.16); --ok: #3CC48E; }
+  :root { --strip: #DFE3EA; --bg: #F7F8FA; --surface: #fff; --text: #0B0E14; --text-2: #4A5160; --text-3: #8A90A0; --border: #D5D9E1; --hover: rgba(11,14,20,.07); --accent: #2E5BFF; --accent-bg: rgba(46,91,255,.12); --ok: #12805C; }
+  [data-theme=dark] { --strip: #07090D; --bg: #151922; --surface: #0F1218; --text: #F5F6F8; --text-2: #B5BBC8; --text-3: #7D8496; --border: #262C38; --hover: rgba(255,255,255,.08); --accent: #6E8BFF; --accent-bg: rgba(110,139,255,.18); --ok: #3CC48E; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 52px; overflow: hidden; background: var(--bg); color: var(--text); font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .bar { height: 52px; display: flex; align-items: center; gap: 4px; padding: 0 150px 0 10px; -webkit-app-region: drag; border-bottom: 1px solid var(--border); }
-  .mac .bar { padding-left: 84px; padding-right: 10px; }
+  html, body { margin: 0; overflow: hidden; background: var(--strip); color: var(--text); font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; }
+  svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   button, input { -webkit-app-region: no-drag; font: inherit; }
-  button { height: 32px; min-width: 32px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; cursor: pointer; transition: background .12s, color .12s, transform .12s; }
+  button { height: 32px; min-width: 32px; border: 1px solid transparent; border-radius: 16px; background: transparent; color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; cursor: pointer; transition: background .12s, color .12s; }
   button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
-  button:active:not(:disabled) { transform: scale(.96); }
   button:disabled { opacity: .35; cursor: default; }
   button.p { background: var(--accent); color: #fff; font-weight: 500; padding: 0 12px; }
-  button.p:hover { background: var(--accent); filter: brightness(1.08); color: #fff; }
-  button.o { border-color: var(--border); background: var(--surface); color: var(--text); padding: 0 10px; }
-  svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  form { flex: 1; min-width: 120px; margin: 0 6px; }
-  input { width: 100%; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0 12px 0 32px; outline: none; transition: border-color .12s, box-shadow .12s; }
-  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
-  .url { position: relative; }
-  .url svg { position: absolute; left: 10px; top: 9px; color: var(--text-3); width: 15px; height: 15px; }
-  .load { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); transform-origin: left; transform: scaleX(0); opacity: 0; transition: opacity .2s; }
+  button.p:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); color: #fff; }
+
+  /* Faixa das abas (arrasta a janela) */
+  .strip { height: 40px; display: flex; align-items: flex-end; padding: 0 150px 0 8px; -webkit-app-region: drag; }
+  .mac .strip { padding-left: 80px; padding-right: 8px; }
+  .tabs { display: flex; align-items: flex-end; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+  .tab { position: relative; height: 34px; width: 220px; min-width: 56px; flex: 0 1 220px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 10px 10px 0 0; color: var(--text-2); cursor: default; -webkit-app-region: no-drag; transition: background .12s; }
+  .tab:hover:not(.on) { background: var(--hover); }
+  .tab.on { background: var(--bg); color: var(--text); }
+  .tab.on::before, .tab.on::after { content: ""; position: absolute; bottom: 0; width: 10px; height: 10px; background: radial-gradient(circle at 0 0, transparent 9.5px, var(--bg) 10px); }
+  .tab.on::before { left: -10px; transform: scaleX(-1); }
+  .tab.on::after { right: -10px; }
+  .tab + .tab:not(.on):not(.after-on)::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 1px; background: var(--border); }
+  .tab .fav { width: 16px; height: 16px; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; }
+  .tab .fav img { width: 16px; height: 16px; }
+  .tab .ttl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .tab .x { width: 20px; height: 20px; min-width: 20px; padding: 0; border-radius: 50%; }
+  .tab .x svg { width: 12px; height: 12px; }
+  .tab.narrow .ttl { display: none; }
+  .tab.narrow:not(.on) .x { display: none; }
+  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent-bg); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .newtab { margin: 0 0 3px 4px; width: 28px; height: 28px; min-width: 28px; padding: 0; border-radius: 50%; }
+
+  /* Barra de ferramentas */
+  .bar { height: 44px; display: flex; align-items: center; gap: 2px; padding: 0 8px; background: var(--bg); }
+  .omni { position: relative; flex: 1; min-width: 160px; margin: 0 6px; }
+  .omni .box { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 12px; border-radius: 17px; background: var(--strip); border: 1px solid transparent; transition: background .12s, border-color .12s, box-shadow .12s; }
+  .omni.focus .box { background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+  .omni input { flex: 1; min-width: 0; height: 32px; border: 0; background: transparent; color: var(--text); outline: none; padding: 0; user-select: text; }
+  .omni .sec { color: var(--text-3); display: flex; align-items: center; gap: 4px; font-size: 12px; }
+  .omni .sec.ok { color: var(--text-2); }
+  .omni .sec.warn { color: #C2410C; }
+  .omni .star.on { color: var(--accent); }
+  .omni .star.on svg { fill: currentColor; }
+  .zoom { height: 24px; padding: 0 8px; border-radius: 12px; font-size: 11px; color: var(--text-2); background: var(--hover); display: none; }
+  .zoom.on { display: inline-flex; }
+  .load { position: absolute; left: 14px; right: 14px; bottom: -2px; height: 2px; border-radius: 1px; background: var(--accent); transform-origin: left; transform: scaleX(0); opacity: 0; }
   .loading .load { opacity: 1; animation: load 1.4s ease-in-out infinite; }
   @keyframes load { 0% { transform: scaleX(0); } 60% { transform: scaleX(.7); } 100% { transform: scaleX(1); opacity: 0; } }
-  .toast { position: fixed; right: 160px; top: 9px; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; background: var(--text); color: var(--bg); font-weight: 500; opacity: 0; transform: translateY(-6px); transition: opacity .18s, transform .18s; pointer-events: none; }
-  .mac .toast { right: 12px; }
+
+  /* Sugestões (empurram a página enquanto abertas) */
+  .sugs { display: none; padding: 4px 8px 6px; background: var(--bg); }
+  .sugs.on { display: block; }
+  .sug { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 12px; border-radius: 8px; color: var(--text-2); cursor: default; }
+  .sug.on, .sug:hover { background: var(--hover); color: var(--text); }
+  .sug .u { color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sug .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; color: var(--text); }
+
+  /* Favoritos */
+  .favs { display: none; height: 30px; align-items: center; gap: 2px; padding: 0 8px 2px; background: var(--bg); overflow: hidden; }
+  .favs.on { display: flex; }
+  .favs button { height: 26px; border-radius: 13px; padding: 0 10px; font-size: 12px; max-width: 180px; }
+  .favs button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .favs img { width: 14px; height: 14px; }
+
+  /* Localizar na página */
+  .find { display: none; height: 40px; align-items: center; gap: 6px; padding: 0 12px; background: var(--bg); border-top: 1px solid var(--border); }
+  .find.on { display: flex; }
+  .find input { width: 280px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0 10px; outline: none; user-select: text; }
+  .find input:focus { border-color: var(--accent); }
+  .find .n { color: var(--text-3); min-width: 64px; font-size: 12px; }
+  .chrome { border-bottom: 1px solid var(--border); }
+  .toast { position: fixed; right: 12px; bottom: 6px; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; background: var(--text); color: var(--bg); font-weight: 500; opacity: 0; transform: translateY(-4px); transition: opacity .18s, transform .18s; pointer-events: none; z-index: 5; }
   .toast.on { opacity: 1; transform: none; }
 </style>
 </head>
 <body>
-<div class="bar" id="bar">
-  <button id="back" title="Voltar" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
-  <button id="fwd" title="Avançar" aria-label="Avançar"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
-  <button id="reload" title="Recarregar" aria-label="Recarregar"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
-  <form id="form" class="url">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-    <input id="url" spellcheck="false" placeholder="Digite um endereço ou pesquise" aria-label="Endereço">
-  </form>
-  <button id="ext" title="Abrir no navegador do computador" aria-label="Abrir no navegador do computador"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
-  <button id="full" class="o" title="Capturar a página inteira">Página inteira</button>
-  <button id="cap" class="p" title="Capturar a área visível e mandar para o canvas"><svg viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 1 2-2h2l2-2h4l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Capturar</button>
-  <div class="load"></div>
+<div class="chrome" id="chrome">
+  <div class="strip" id="strip">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <button class="newtab" id="newtab" title="Nova aba (Ctrl+T)" aria-label="Nova aba"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+  <div class="bar" id="bar">
+    <button id="back" title="Voltar (Alt+←)" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
+    <button id="fwd" title="Avançar (Alt+→)" aria-label="Avançar"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <button id="reload" title="Recarregar (F5)" aria-label="Recarregar"><svg viewBox="0 0 24 24" id="reloadIc"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+    <form id="form" class="omni">
+      <div class="box">
+        <span class="sec" id="sec" title="Informações do site"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span>
+        <input id="url" spellcheck="false" autocomplete="off" placeholder="Pesquise no Google ou digite um URL" aria-label="Barra de endereço e de pesquisa">
+        <span class="zoom" id="zoom" title="Zoom (Ctrl+0 restaura)"></span>
+        <button type="button" class="star" id="star" title="Adicionar aos favoritos (Ctrl+D)" aria-label="Favorito"><svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></button>
+      </div>
+      <div class="load"></div>
+    </form>
+    <button id="live" title="Enviar esta aba para o canvas como tela ao vivo (o sistema real, com explicações)"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Tela ao vivo</button>
+    <button id="cap" class="p" title="Capturar a área visível e mandar para o canvas"><svg viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 1 2-2h2l2-2h4l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Capturar</button>
+    <button id="menu" title="Personalizar e controlar" aria-label="Menu"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
+  </div>
+  <div class="sugs" id="sugs" role="listbox"></div>
+  <div class="favs" id="favs"></div>
+  <div class="find" id="find">
+    <input id="findq" placeholder="Localizar na página" aria-label="Localizar na página">
+    <span class="n" id="findn"></span>
+    <button id="findup" title="Anterior (Shift+Enter)" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg></button>
+    <button id="finddown" title="Próximo (Enter)" aria-label="Próximo"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button id="findx" title="Fechar (Esc)" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
 </div>
-<div class="toast" id="toast"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg><span>Captura enviada ao canvas</span></div>
+<div class="toast" id="toast"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg><span id="toastt">Captura enviada ao canvas</span></div>
 <script>
   const q = new URLSearchParams(location.search);
   document.documentElement.dataset.theme = q.get('theme') || 'light';
   if (q.get('os') === 'darwin') document.documentElement.classList.add('mac');
   const $ = (id) => document.getElementById(id);
+  const ic = {
+    globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+    x: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    warn: '<svg viewBox="0 0 24 24"><path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18h0"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
+    star: '<svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>',
+    reload: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    stop: '<path d="M18 6 6 18M6 6l12 12"/>',
+  };
+  const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fav = (u) => (u && /^(https?|data):/i.test(u) ? `<img src="${esc(u)}" alt="" onerror="this.style.visibility='hidden'">` : ic.globe);
   const input = $('url');
+  let state = null;
   let editing = false;
-  input.addEventListener('focus', () => { editing = true; input.select(); });
-  input.addEventListener('blur', () => { editing = false; });
-  $('form').addEventListener('submit', (e) => { e.preventDefault(); nav.go(input.value); input.blur(); });
+
+  // A página fica logo abaixo da barra: avisa a altura sempre que ela muda.
+  new ResizeObserver(() => nav.height(Math.ceil($('chrome').getBoundingClientRect().height))).observe($('chrome'));
+
+  /* ---------- Abas ---------- */
+  function renderTabs(s) {
+    const box = $('tabs');
+    const max = box.parentElement.clientWidth - 60;
+    const w = Math.max(56, Math.min(220, max / Math.max(1, s.tabs.length)));
+    box.innerHTML = '';
+    s.tabs.forEach((t, i) => {
+      const el = document.createElement('div');
+      const on = t.id === s.current;
+      el.className = 'tab' + (on ? ' on' : '') + (i > 0 && s.tabs[i - 1].id === s.current ? ' after-on' : '') + (w < 90 ? ' narrow' : '');
+      el.style.flexBasis = w + 'px';
+      el.setAttribute('role', 'tab');
+      el.setAttribute('aria-selected', String(on));
+      el.title = t.title + (t.url && t.url !== 'about:blank' ? '\n' + t.url : '');
+      el.draggable = true;
+      el.innerHTML = `<span class="fav">${t.loading ? '<span class="spin"></span>' : fav(t.favicon)}</span><span class="ttl">${esc(t.title)}</span><button class="x" aria-label="Fechar aba" title="Fechar aba (Ctrl+W)">${ic.x}</button>`;
+      el.addEventListener('mousedown', (e) => { if (e.button === 0 && !e.target.closest('.x')) nav.activate(t.id); });
+      el.addEventListener('auxclick', (e) => { if (e.button === 1) nav.close(t.id); });
+      el.addEventListener('contextmenu', (e) => { e.preventDefault(); nav.tabMenu(t.id); });
+      el.querySelector('.x').addEventListener('click', (e) => { e.stopPropagation(); nav.close(t.id); });
+      el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/tab', String(t.id)); });
+      el.addEventListener('dragover', (e) => e.preventDefault());
+      el.addEventListener('drop', (e) => { e.preventDefault(); const id = Number(e.dataTransfer.getData('text/tab')); if (id && id !== t.id) nav.move(id, i); });
+      box.appendChild(el);
+    });
+  }
+
+  /* ---------- Barra de endereço ---------- */
+  function security(url) {
+    const sec = $('sec');
+    if (!url || url === 'about:blank' || editing) { sec.className = 'sec'; sec.innerHTML = ic.search; sec.title = ''; return; }
+    if (url.startsWith('https:')) { sec.className = 'sec ok'; sec.innerHTML = ic.lock; sec.title = 'A conexão é segura'; return; }
+    sec.className = 'sec warn'; sec.innerHTML = ic.warn + '<span>Não seguro</span>'; sec.title = 'A conexão com este site não é segura';
+  }
+  const pretty = (u) => (u === 'about:blank' ? '' : u);
+  nav.onState((s) => {
+    state = s;
+    renderTabs(s);
+    if (!editing) input.value = pretty(s.url);
+    security(s.url);
+    $('back').disabled = !s.back;
+    $('fwd').disabled = !s.forward;
+    $('reloadIc').innerHTML = s.loading ? ic.stop : ic.reload;
+    $('reload').title = s.loading ? 'Parar (Esc)' : 'Recarregar (F5)';
+    $('form').classList.toggle('loading', s.loading);
+    $('zoom').textContent = s.zoom + '%';
+    $('zoom').classList.toggle('on', s.zoom !== 100);
+    $('star').classList.toggle('on', !!s.starred);
+    $('star').title = s.starred ? 'Remover dos favoritos' : 'Adicionar aos favoritos (Ctrl+D)';
+    const favs = $('favs');
+    favs.classList.toggle('on', s.favoritos.length > 0);
+    favs.innerHTML = '';
+    s.favoritos.forEach((f) => {
+      const b = document.createElement('button');
+      b.title = f.title + '\n' + f.url;
+      b.innerHTML = `${ic.globe}<span>${esc(f.title || f.url)}</span>`;
+      b.onclick = (e) => { if (e.ctrlKey || e.metaKey) nav.newTab(f.url); else nav.go(f.url); };
+      b.onauxclick = (e) => { if (e.button === 1) nav.newTab(f.url); };
+      b.oncontextmenu = (e) => { e.preventDefault(); if (confirm(`Remover "${f.title || f.url}" dos favoritos?`)) nav.unstar(f.url); };
+      favs.appendChild(b);
+    });
+  });
+
+  let sugs = [], pick = -1, sugT = 0;
+  function showSugs(list) {
+    sugs = list; pick = -1;
+    const box = $('sugs');
+    box.classList.toggle('on', editing && list.length > 0);
+    box.innerHTML = list.map((x, i) => `<div class="sug" role="option" data-i="${i}">${x.fav ? ic.star : ic.globe}<span class="t">${esc(x.title || x.url)}</span><span class="u">— ${esc(x.url)}</span></div>`).join('');
+    box.querySelectorAll('.sug').forEach((el) => el.addEventListener('mousedown', (e) => { e.preventDefault(); go(sugs[Number(el.dataset.i)].url); }));
+  }
+  const hideSugs = () => { $('sugs').classList.remove('on'); sugs = []; pick = -1; };
+  function go(v) { nav.go(v); hideSugs(); input.blur(); }
+  input.addEventListener('focus', () => { editing = true; $('form').classList.add('focus'); security(''); input.select(); nav.suggest(input.value === pretty(state?.url || '') ? '' : input.value).then(showSugs); });
+  input.addEventListener('blur', () => { editing = false; $('form').classList.remove('focus'); hideSugs(); if (state) { input.value = pretty(state.url); security(state.url); } });
+  input.addEventListener('input', () => { clearTimeout(sugT); sugT = setTimeout(() => nav.suggest(input.value).then(showSugs), 80); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!sugs.length) return;
+      e.preventDefault();
+      // -1 = o texto digitado; 0..n-1 = sugestões (circula como no Chrome)
+      const n = sugs.length + 1;
+      pick = ((pick + 1 + (e.key === 'ArrowDown' ? 1 : -1) + n) % n) - 1;
+      document.querySelectorAll('.sug').forEach((el, i) => el.classList.toggle('on', i === pick));
+      if (pick >= 0) input.value = sugs[pick].url;
+    }
+    if (e.key === 'Escape') { if (sugs.length) hideSugs(); else input.blur(); }
+    if (e.key === 'Enter' && e.altKey) { e.preventDefault(); nav.newTab(input.value); hideSugs(); input.blur(); }
+  });
+  $('form').addEventListener('submit', (e) => { e.preventDefault(); go(input.value); });
+  nav.onFocusUrl(() => { input.focus(); input.select(); });
+
+  $('newtab').onclick = () => { nav.newTab(); setTimeout(() => input.focus(), 60); };
   $('back').onclick = () => nav.back();
   $('fwd').onclick = () => nav.forward();
   $('reload').onclick = () => nav.reload();
-  $('ext').onclick = () => nav.external();
+  $('star').onclick = () => nav.star();
+  $('zoom').onclick = () => nav.zoom(0);
+  $('menu').onclick = () => { const r = $('menu').getBoundingClientRect(); nav.menu(r.right - 260, r.bottom + 4); };
+
   let timer;
-  const shoot = async (mode, btn) => {
-    btn.disabled = true;
-    try {
-      await nav.capture(mode);
-      $('toast').classList.add('on');
-      clearTimeout(timer);
-      timer = setTimeout(() => $('toast').classList.remove('on'), 2200);
-    } finally { btn.disabled = false; }
-  };
-  $('cap').onclick = () => shoot('visible', $('cap'));
-  $('full').onclick = () => shoot('full', $('full'));
-  nav.onState((s) => {
-    if (!editing) input.value = s.url === 'about:blank' ? '' : s.url;
-    $('back').disabled = !s.back;
-    $('fwd').disabled = !s.forward;
-    document.title = s.title || 'Navegador';
-    $('bar').classList.toggle('loading', s.loading);
+  const toast = (t) => { $('toastt').textContent = t; $('toast').classList.add('on'); clearTimeout(timer); timer = setTimeout(() => $('toast').classList.remove('on'), 2200); };
+  $('cap').onclick = async () => { $('cap').disabled = true; try { await nav.capture('visible'); toast('Captura enviada ao canvas'); } finally { $('cap').disabled = false; } };
+  $('live').onclick = async () => { $('live').disabled = true; try { const n = await nav.live(false); toast(n ? 'Tela ao vivo criada no canvas' : 'Abra uma página primeiro'); } finally { $('live').disabled = false; } };
+
+  /* ---------- Localizar na página (Ctrl+F) ---------- */
+  const fq = $('findq');
+  const openFind = () => { $('find').classList.add('on'); fq.focus(); fq.select(); if (fq.value) nav.find(fq.value, {}); };
+  const closeFind = () => { $('find').classList.remove('on'); $('findn').textContent = ''; nav.findStop(); };
+  nav.onFind(openFind);
+  fq.addEventListener('input', () => nav.find(fq.value, {}));
+  fq.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); nav.find(fq.value, { next: true, back: e.shiftKey }); }
+    if (e.key === 'Escape') closeFind();
   });
-  addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') { e.preventDefault(); input.focus(); }
-    if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r')) { e.preventDefault(); nav.reload(); }
-  });
+  $('findup').onclick = () => nav.find(fq.value, { next: true, back: true });
+  $('finddown').onclick = () => nav.find(fq.value, { next: true });
+  $('findx').onclick = closeFind;
+  nav.onFound((r) => { $('findn').textContent = fq.value ? (r.total ? `${r.n} de ${r.total}` : 'Nenhum resultado') : ''; });
+
+  addEventListener('resize', () => state && renderTabs(state));
 </script>
 </body>
 </html>

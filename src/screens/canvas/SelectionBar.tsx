@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import type { TramaEdge, TramaNode } from '../../data/types';
+import { canGoLive } from './web';
 
 
 function Tip({ label, children }: { label: string; children: React.ReactNode }) {
@@ -8,10 +9,10 @@ function Tip({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /** Barra flutuante sobre o elemento selecionado: editar, abrir, duplicar e excluir (o estilo fica no painel de propriedades). */
-export function SelectionBar({ nodes, onDuplicate, onDelete, onOpen, onOpenStep, onEdit }: {
+export function SelectionBar({ nodes, onDuplicate, onDelete, onOpen, onOpenStep, onEdit, onLive }: {
   nodes: TramaNode[];
   onPatch: (patch: Record<string, unknown>) => void;
-  onDuplicate: () => void; onDelete: () => void; onOpen: () => void; onOpenStep: () => void; onEdit: () => void;
+  onDuplicate: () => void; onDelete: () => void; onOpen: () => void; onOpenStep: () => void; onEdit: () => void; onLive: () => void;
 }) {
   const one = nodes.length === 1 ? nodes[0] : null;
   const type = one?.type;
@@ -30,6 +31,8 @@ export function SelectionBar({ nodes, onDuplicate, onDelete, onOpen, onOpenStep,
           <button className="btn g" onClick={onOpenStep}><Icon name="open" />Abrir</button>
         </Tip>
       )}
+      {one && type === 'web' && <Tip label="Abrir o sistema ao vivo"><button className="btn g" onClick={onOpen}><Icon name="monitor" />Abrir ao vivo</button></Tip>}
+      {one && canGoLive(one) && <Tip label="Transformar o print no sistema real, com explicações"><button className="btn g" onClick={onLive}><Icon name="monitor" />Tela ao vivo</button></Tip>}
       {one && ['doc', 'image', 'media'].includes(type!) && <Tip label="Abrir conteúdo"><button className="btn g" onClick={onOpen}><Icon name="open" />Abrir</button></Tip>}
       {btn(nodes.length > 1 ? `Duplicar ${nodes.length} itens (⌘D)` : 'Duplicar (⌘D)', 'copy', onDuplicate)}
       {btn(nodes.length > 1 ? `Excluir ${nodes.length} itens` : 'Excluir (Delete)', 'trash', onDelete, false, true)}

@@ -256,7 +256,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
   ['Ferramentas', [
     ['Selecionar', 'V'], ['Mão (mover o quadro)', 'H ou Espaço'], ['Etapa', 'E'], ['Decisão', 'D'], ['Nota', 'N'], ['Texto', 'T'],
     ['Forma', 'R'], ['Seta', 'A'], ['Linha', 'L'], ['Rascunho à mão livre', 'P'], ['Borracha', 'X'], ['Laser (apontar)', 'K'],
-    ['Fase', 'F'], ['Conector', 'C'], ['Manter a ferramenta ativa', 'Q'],
+    ['Fase', 'F'], ['Conector', 'C'], ['Manter a ferramenta ativa', 'Q'], ['Tela ao vivo (sistema real)', 'W'],
   ]],
   ['Edição', [
     ['Desfazer', 'Ctrl+Z'], ['Refazer', 'Ctrl+Shift+Z ou Ctrl+Y'], ['Duplicar', 'Ctrl+D'], ['Selecionar tudo', 'Ctrl+A'], ['Excluir', 'Delete'],

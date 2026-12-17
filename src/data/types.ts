@@ -16,7 +16,7 @@ export const HEALTH: Record<Health, { color: string; bg: string }> = {
 export type PhaseName = string;
 
 /** Tipos de elemento do canvas. A cor vai só no ícone e na tag. */
-export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line';
+export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web';
 
 export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconName; color: string }> = {
   step: { label: 'Etapa', icon: 'step', color: 'var(--k-step)' },
@@ -32,6 +32,7 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
   shape: { label: 'Forma', icon: 'shape', color: 'var(--text-2)' },
   draw: { label: 'Rascunho', icon: 'pen', color: 'var(--text-2)' },
   line: { label: 'Seta', icon: 'arrow', color: 'var(--text-2)' },
+  web: { label: 'Tela ao vivo', icon: 'monitor', color: 'var(--k-image)' },
 };
 
 /** Cores livres de notas, formas e rascunhos (cada uma tem fundo, borda e texto nos dois temas). */
@@ -103,9 +104,17 @@ export type MediaData = { title: string; minutes: number; seconds?: number; clip
 export type LinkData = { title: string; url: string };
 export type ChecklistData = { title: string; items: { t: string; done: boolean }[] };
 
+/** Explicação presa a um ponto da tela ao vivo: ao elemento com esse nome (target) ou à posição (x, y de 0 a 1). */
+export type Hotspot = { id: string; title: string; text: string; target?: string; x?: number; y?: number; side?: 'left' | 'right' };
+/** Uma aba da tela ao vivo: endereço, miniatura e explicações. */
+export type WebTab = { id: string; title: string; url: string; thumb?: string; notes: Hotspot[] };
+/** Tamanho da página dentro da tela ao vivo (largura x altura em pixels; 0 = ocupa a área toda). */
+export const WEB_SIZES = [[1280, 720], [1366, 768], [1920, 1080], [390, 844], [0, 0]] as const;
+export type WebData = { title: string; tabs: WebTab[]; active: number; vw?: number; vh?: number };
+
 export type ElData =
   | PhaseData | StepData | DecisionData | MilestoneData | NoteData | TextData
-  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData;
+  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData | WebData;
 
 export type TramaNode = Node<Record<string, unknown>, ElKind>;
 export type TramaEdge = Edge<{ label?: string; attach?: boolean; dashed?: boolean; arrows?: 'end' | 'both' | 'none'; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number; draft?: boolean; batch?: string }>;

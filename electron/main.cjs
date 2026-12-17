@@ -303,7 +303,7 @@ ipcMain.on('win:theme', (e, theme) => {
 });
 /* ---------- Navegador interno e gravação de tela ---------- */
 let mainWin = null;
-require('./browser.cjs').setup({ FILES, getMain: () => mainWin, overlay: (dark) => OVERLAY[dark ? 'dark' : 'light'] });
+const browser = require('./browser.cjs').setup({ FILES, getMain: () => mainWin, overlay: (dark) => OVERLAY[dark ? 'dark' : 'light'] });
 let chosenSource = null;
 ipcMain.handle('rec:sources', async () => {
   const list = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });
@@ -325,9 +325,11 @@ function createWindow() {
     // Sem barra de título do sistema: os botões de janela ficam sobre o app, na cor do tema.
     titleBarStyle: 'hidden',
     ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 16 } } : { titleBarOverlay: OVERLAY.light }),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },
+    // webviewTag: telas ao vivo embutidas no canvas (protegidas em browser.guardWebviews).
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true, preload: path.join(__dirname, 'preload.cjs') },
   });
   win.once('ready-to-show', () => win.show());
+  browser.guardWebviews(win);
 
   // Links externos abrem no navegador, não dentro do app.
   win.webContents.setWindowOpenHandler(({ url }) => {

@@ -41,6 +41,15 @@ type Bridge = {
     open: (url?: string) => Promise<void>;
     capture: (req: { url: string; width?: number }) => Promise<{ file: string; title: string; width: number; height: number }>;
     onCaptured: (cb: (shot: { file: string; title: string; url: string; width: number; height: number }) => void) => () => void;
+    read: (req: { url: string; width?: number; height?: number; texto?: number }) => Promise<PageRead & { file: string; width: number; height: number }>;
+    onLive: (cb: (tabs: { url: string; title: string; file?: string; width?: number; height?: number }[]) => void) => () => void;
+  };
+  live: {
+    read: (webContentsId: number, opts?: { texto?: number; limite?: number }) => Promise<PageRead>;
+    find: (webContentsId: number, alvos: string[]) => Promise<{ largura: number; altura: number; caixas: (PageBox | null)[]; foco: string; url: string }>;
+    scrollTo: (webContentsId: number, alvo: string) => Promise<PageBox | null>;
+    at: (webContentsId: number, x: number, y: number) => Promise<(PageBox & { rotulo: string }) | null>;
+    capture: (webContentsId: number) => Promise<{ file: string; title: string; url: string; width: number; height: number }>;
   };
   rec: {
     sources: () => Promise<{ id: string; name: string; thumb: string; screen: boolean }[]>;
@@ -48,6 +57,12 @@ type Bridge = {
   };
   mcp: { installClaudeDesktop: () => Promise<string>; onCall: (cb: (tool: string, args: Record<string, unknown>) => Promise<unknown>) => () => void };
 };
+
+/** Posição de um elemento na página (pixels CSS da área visível). */
+export type PageBox = { x: number; y: number; w: number; h: number };
+/** Leitura da tela feita pelo leitor (fusão com o Copiloto). */
+export type PageItem = PageBox & { rotulo: string; tipo: 'secao' | 'indicador' | 'filtro' | 'campo' | 'aba' | 'link' | 'opcao' | 'botao'; regiao: string; papel?: string; valor?: string; desativado?: boolean };
+export type PageRead = { titulo: string; url: string; largura: number; altura: number; itens: PageItem[]; texto?: string };
 
 export const desktop: Bridge | undefined = (window as unknown as { trama?: Bridge }).trama;
 

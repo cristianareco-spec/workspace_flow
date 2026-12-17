@@ -28,6 +28,8 @@ import { pdfPageCount } from './pdf';
 import { live as aiLive } from '../../ai/live';
 import { useChatUI } from '../../components/ChatDock';
 import { FocusPanel, type Annotation, type Rect } from './FocusPanel';
+import { LiveScreen } from './LiveScreen';
+import { canGoLive, imageToWeb, newTab, useLiveView } from './web';
 
 /** Chaves de estilo copiáveis entre elementos e usadas como padrão do próximo desenho. */
 const STYLE_KEYS = ['ink', 'color', 'fill', 'strokeWidth', 'strokeStyle', 'rough', 'edges', 'opacity', 'font', 'align', 'size', 'start', 'end'] as const;
@@ -276,7 +278,31 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   }, [checkpoint, setNodes]);
 
   /* ---------- Abrir conteúdo (câmera 380ms + expansão 520ms) ---------- */
+  /** Tela ao vivo: abre o sistema real; um print do navegador vira tela ao vivo (o print fica de miniatura). */
+  const goLive = useCallback((id: string) => {
+    const n = live.current.nodes.find((x) => x.id === id);
+    if (!n) return false;
+    if (canGoLive(n)) {
+      checkpoint();
+      setNodes((ns) => ns.map((x) => (x.id === id ? { ...imageToWeb(x), selected: x.selected } : x)));
+    } else if (n.type !== 'web') return false;
+    setMenu(null);
+    useLiveView.getState().show(id, (n.data as { active?: number }).active ?? 0);
+    return true;
+  }, [checkpoint, setNodes]);
+  const newLive = useCallback(() => {
+    const c = rf.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    const n = makeNode('web', { x: c.x - 220, y: c.y - 160 }, { title: 'Tela ao vivo', tabs: [newTab('', 'Nova aba')], active: 0 });
+    addNodes([{ ...n, width: 440 }]);
+    window.setTimeout(() => useLiveView.getState().show(n.id, 0), 30);
+  }, [rf, makeNode, addNodes]);
+  const newLiveRef = useRef(newLive);
+  newLiveRef.current = newLive;
+  useEffect(() => () => useLiveView.getState().hide(), []);
+  const liveOpen = useLiveView((s) => s.open);
+
   const open = useCallback(async (id: string, stepId?: string | null) => {
+    if (goLive(id)) return;
     const internal = rf.getInternalNode(id);
     if (!internal) return;
     const prevViewport = rf.getViewport();
@@ -292,7 +318,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const step = stepId !== undefined ? stepId : (sel ? sel.id : users[0]?.id ?? null);
     setMenu(null);
     setFocus({ id, stepId: step, from: { x: tl.x, y: tl.y, w: w * zoom, h: h * zoom }, prevViewport, closing: false });
-  }, [rf, reduce]);
+  }, [rf, reduce, goLive]);
 
   const close = useCallback(() => {
     setFocus((f) => (f ? { ...f, closing: true } : f));
@@ -861,7 +887,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   useEffect(() => {
     const keys: Record<string, Tool> = { v: 'v', h: 'h', e: 'e', d: 'd', n: 'n', t: 't', r: 'r', a: 'a', l: 'l', p: 'p', x: 'x', k: 'k', f: 'f', c: 'c' };
     const down = (e: KeyboardEvent) => {
-      if (isTyping(e.target)) return;
+      if (isTyping(e.target) || useLiveView.getState().open) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); return; }
       if (present != null) {
@@ -905,6 +931,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       }
       if (e.key === '?' && !mod) { e.preventDefault(); setKeysOpen(true); return; }
       if (!mod && !e.altKey && e.key.toLowerCase() === 'q') { setToolLock((l) => !l); return; }
+      if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'w') { newLiveRef.current(); return; }
       if (!mod && !e.altKey && e.key.startsWith('Arrow')) {
         const sel = live.current.nodes.filter((n) => n.selected && n.type !== 'phase' && !(n.data as { locked?: boolean }).locked);
         if (sel.length) {
@@ -927,7 +954,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       if (!mod && !e.altKey && !e.shiftKey && keys[e.key.toLowerCase()]) setTool(keys[e.key.toLowerCase()]);
       if (e.key === 'Enter') {
         const sel = live.current.nodes.find((n) => n.selected);
-        if (sel && ['doc', 'image', 'media'].includes(sel.type!)) open(sel.id);
+        if (sel && ['doc', 'image', 'media', 'web'].includes(sel.type!)) open(sel.id);
         else if (sel?.type === 'step' && !stepId && !e.shiftKey) openStep(sel.id);
         else if (sel) setEditing(sel.id);
         else { const ed = live.current.edges.find((x) => x.selected); if (ed) setEditing(ed.id); }
@@ -1123,7 +1150,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           {view === 'mapa' && present == null && !focus && selected.length > 0 && !selected.some((n) => n.dragging) && (
             <NodeToolbar nodeId={selected.map((n) => n.id)} position={Position.Top} offset={14} isVisible>
               <SelectionBar nodes={selected} onPatch={patchSelected} onDuplicate={() => duplicate()} onDelete={removeSelected}
-                onOpen={() => open(selected[0].id)} onOpenStep={() => openStep(selected[0].id)} onEdit={() => setEditing(selected[0].id)} />
+                onOpen={() => open(selected[0].id)} onLive={() => goLive(selected[0].id)} onOpenStep={() => openStep(selected[0].id)} onEdit={() => setEditing(selected[0].id)} />
             </NodeToolbar>
           )}
         </ReactFlow>
@@ -1175,7 +1202,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
               />
             )}
             <Toolbar tool={tool} setTool={setTool} shape={shapeKind} setShape={setShapeKind} onUpload={() => fileInput.current?.click()} onClaude={() => openClaude()} aiOn={aiOpen || chatOpen}
-              onBrowse={desktop ? () => desktop!.browser.open() : undefined} onRecord={desktop ? () => useRec.getState().start() : undefined}
+              onBrowse={desktop ? () => desktop!.browser.open() : undefined} onLive={newLive} onRecord={desktop ? () => useRec.getState().start() : undefined}
               locked={toolLock} onLock={() => setToolLock((l) => !l)} onLibrary={() => setLibOpen((o) => !o)} libOn={libOpen} onExport={() => setExportOpen(true)} onKeys={() => setKeysOpen(true)} />
             <AnimatePresence>
               {showStyle && (
@@ -1316,6 +1343,15 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             onCropImage={onCropImage}
           />
         )}
+
+        {liveOpen && (() => {
+          const ln = nodes.find((n) => n.id === liveOpen.id && n.type === 'web');
+          return ln ? (
+            <LiveScreen key={ln.id} node={ln} tab={liveOpen.tab} spaceId={spaceId} stepId={stepId ?? undefined}
+              onChange={(patch) => update(ln.id, patch as Record<string, unknown>)}
+              onClose={() => useLiveView.getState().hide()} onAskAI={(p) => openClaude(p)} />
+          ) : null;
+        })()}
 
         {search && <SearchPalette nodes={nodes} onPick={(id) => { setView('mapa'); window.setTimeout(() => (['doc', 'image', 'media'].includes(nodes.find((n) => n.id === id)?.type ?? '') ? open(id) : pick(id)), 60); }} onClose={() => setSearch(false)} />}
         {exportOpen && <ExportDialog nodes={nodes} edges={edges} name={space.name} onClose={() => setExportOpen(false)} say={(t) => say(t, false)} unselect={unselect} />}

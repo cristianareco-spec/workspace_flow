@@ -10,6 +10,7 @@ import { Recorder, useRec } from './components/Recorder';
 import { Notice, notify } from './components/Notice';
 import { insertNode } from './ai/tools';
 import { Icon } from './components/ui';
+import { hostOf, newTab, useLiveView } from './screens/canvas/web';
 import Espacos from './screens/Espacos';
 import CanvasRoute from './screens/canvas/CanvasScreen';
 import Trilhas from './screens/Trilhas';
@@ -33,6 +34,15 @@ export default function App() {
     const h = Math.round((shot.height / Math.max(1, shot.width)) * (w - 12)) + 44;
     const id = insertNode({ type: 'image', width: w, height: Math.min(h, 1400), data: { title: shot.title, url: shot.file, source: shot.url } });
     notify(id ? 'Captura colocada no canvas.' : 'Abra um espaço para receber as capturas do navegador.');
+  }), []);
+  // Abas enviadas do navegador viram uma tela ao vivo (uma mini aba por página) e já abrem.
+  useEffect(() => desktop?.browser.onLive?.((list) => {
+    const tabs = list.map((t) => newTab(t.url, t.title, t.file ? { thumb: t.file } : {}));
+    const title = list.length > 1 ? hostOf(list[0].url) || 'Sistema' : list[0]?.title || 'Tela';
+    const id = insertNode({ type: 'web', width: 480, data: { title, tabs, active: 0 } });
+    if (!id) { notify('Abra um espaço para receber a tela ao vivo.'); return; }
+    notify(list.length > 1 ? `Tela ao vivo criada com ${list.length} abas.` : 'Tela ao vivo criada no canvas.');
+    window.setTimeout(() => useLiveView.getState().show(id, 0), 400);
   }), []);
   return (
     <>

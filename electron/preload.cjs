@@ -44,8 +44,21 @@ contextBridge.exposeInMainWorld('trama', {
       return () => ipcRenderer.removeListener('update:status', h);
     },
   },
+  live: {
+    read: (id, opts) => ipcRenderer.invoke('live:read', id, opts),
+    find: (id, alvos) => ipcRenderer.invoke('live:find', id, alvos),
+    scrollTo: (id, alvo) => ipcRenderer.invoke('live:scrollTo', id, alvo),
+    at: (id, x, y) => ipcRenderer.invoke('live:at', id, x, y),
+    capture: (id) => ipcRenderer.invoke('live:capture', id),
+  },
   browser: {
     open: (url) => ipcRenderer.invoke('browser:open', url),
+    read: (req) => ipcRenderer.invoke('browser:read', req),
+    onLive: (cb) => {
+      const h = (_e, tabs) => cb(tabs);
+      ipcRenderer.on('browser:live', h);
+      return () => ipcRenderer.removeListener('browser:live', h);
+    },
     capture: (req) => ipcRenderer.invoke('browser:capture', req),
     onCaptured: (cb) => {
       const h = (_e, shot) => cb(shot);
