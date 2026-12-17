@@ -4,14 +4,18 @@ import {
   ConnectionMode, NodeToolbar, Position, ReactFlow, ReactFlowProvider, SelectionMode, ViewportPortal, useEdgesState, useNodesState, useOnSelectionChange, useOnViewportChange, useReactFlow, useViewportStore,
   type Connection, type FinalConnectionState, type OnConnectEnd, type Viewport,
 } from '@xyflow/react';
-import { useReducedMotion } from 'motion/react';
-import { useTrama } from '../../data/store';
+import { AnimatePresence, useReducedMotion } from 'motion/react';
+import { useTrama, type DrawDefaults } from '../../data/store';
 import { config } from '../../config';
-import { KIND, type Attachment, type PhaseData, type ShapeKind, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
+import { KIND, type Attachment, type Ink, type PhaseData, type ShapeKind, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { Icon, PersonName, Toast } from '../../components/ui';
 import { CanvasCtx, stepBoardKey, useCanvasUI, type PhaseAction } from './context';
 import { SelectionBar } from './SelectionBar';
-import { nodeTypes } from './nodes';
+import { LINE_PAD, nodeTypes } from './nodes';
+import { StylePanel, STYLEABLE, panelTypes, type ArrangeAction } from './StylePanel';
+import { align, distribute, flip, lineGeom, setGroup, setLock, snapToObjects, zorder, type Guides } from './arrange';
+import { ExportDialog, LibraryPanel, ShortcutsDialog, copyPng } from './extras';
+import { inkVar } from './sketch';
 import { EdgeMarkers, edgeTypes } from './edges';
 import { Inspector, MapAndZoom, QuickMenu, StructurePanel, TopBar, Toolbar, type QuickKind, type Tool, type View } from './Chrome';
 import { AiPanel, type Turn } from './AiPanel';
@@ -24,6 +28,38 @@ import { pdfPageCount } from './pdf';
 import { live as aiLive } from '../../ai/live';
 import { useChatUI } from '../../components/ChatDock';
 import { FocusPanel, type Annotation, type Rect } from './FocusPanel';
+
+/** Chaves de estilo copiáveis entre elementos e usadas como padrão do próximo desenho. */
+const STYLE_KEYS = ['ink', 'color', 'fill', 'strokeWidth', 'strokeStyle', 'rough', 'edges', 'opacity', 'font', 'align', 'size', 'start', 'end'] as const;
+const LINE_SHAPES = new Set(['straight', 'curve', 'elbow']);
+/** Só as chaves que fazem sentido para o tipo do elemento. */
+function stylePatchFor(type: string | undefined, patch: Record<string, unknown>) {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === 'lineShape') { if (type === 'line') out.shape = v; continue; }
+    if (k === 'shape') { if (type === 'line' ? LINE_SHAPES.has(String(v)) : type === 'shape' && !LINE_SHAPES.has(String(v))) out.shape = v; continue; }
+    if ((k === 'start' || k === 'end') && type !== 'line') continue;
+    if (k === 'fill' && type !== 'shape') continue;
+    if ((k === 'color') && !(type === 'shape' || type === 'note')) continue;
+    if (k === 'ink' && type === 'note') continue;
+    if ((k === 'edges') && type !== 'shape') continue;
+    if (k === 'size' && type === 'note') continue;
+    out[k] = v;
+  }
+  // Mudou a cor do traço: o campo antigo de cor do texto/rascunho deixa de valer.
+  if ('ink' in out && (type === 'text' || type === 'draw')) out.color = undefined;
+  return out;
+}
+/** Estilo padrão aplicado ao criar um elemento. */
+function defaultsFor(type: string, d: DrawDefaults): Record<string, unknown> {
+  const pick = (keys: string[]) => Object.fromEntries(keys.filter((k) => (d as Record<string, unknown>)[k] !== undefined).map((k) => [k, (d as Record<string, unknown>)[k]]));
+  if (type === 'shape') return pick(['ink', 'color', 'fill', 'strokeWidth', 'strokeStyle', 'rough', 'edges', 'opacity', 'font']);
+  if (type === 'line') return { ...pick(['ink', 'strokeWidth', 'strokeStyle', 'rough', 'opacity', 'font', 'start', 'end']), ...(d.lineShape ? { shape: d.lineShape } : {}) };
+  if (type === 'draw') return pick(['ink', 'strokeWidth', 'strokeStyle', 'opacity']);
+  if (type === 'text') return pick(['ink', 'font', 'align', 'opacity']);
+  if (type === 'note') return pick(['font', 'align', 'opacity']);
+  return {};
+}
 
 export default function CanvasRoute() {
   const { id = '', step } = useParams();
@@ -85,7 +121,27 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const rf = useReactFlow<TramaNode, TramaEdge>();
   const reduce = useReducedMotion();
 
-  const [tool, setTool] = useState<Tool>('v');
+  const [tool, setToolRaw] = useState<Tool>('v');
+  const [toolLock, setToolLock] = useState(false);
+  const setTool = useCallback((t: Tool) => { setToolRaw(t); setMenu(null); }, []);
+  /** Depois de criar algo: volta para a seleção, a não ser que a ferramenta esteja travada. */
+  const doneTool = useCallback(() => { if (!toolLockRef.current) setToolRaw('v'); }, []);
+  const toolLockRef = useRef(false);
+  toolLockRef.current = toolLock;
+  const settings = useTrama((s) => s.settings);
+  const setSettings = useTrama((s) => s.setSettings);
+  const drawDefaults = useMemo(() => settings.draw ?? {}, [settings.draw]);
+  const grid = !!settings.grid;
+  const objSnap = settings.objSnap !== false;
+  const [zen, setZen] = useState(false);
+  const [libOpen, setLibOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [guides, setGuides] = useState<Guides | null>(null);
+  const [styleClip, setStyleClip] = useState<Record<string, unknown> | null>(null);
+  const [lineDraft, setLineDraft] = useState<{ a: { x: number; y: number }; b: { x: number; y: number } } | null>(null);
+  const [laser, setLaser] = useState<{ x: number; y: number; t: number }[]>([]);
+  const erasing = useRef<Set<string>>(new Set());
   const [shapeKind, setShapeKind] = useState<ShapeKind>('round');
   const [stroke, setStroke] = useState<{ pts: { x: number; y: number }[] } | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -110,11 +166,13 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
 
   /* ---------- Histórico (Desfazer) e salvamento ---------- */
   const history = useRef<Snapshot[]>([]);
+  const future = useRef<Snapshot[]>([]);
   const live = useRef<Snapshot>({ nodes, edges });
   live.current = { nodes, edges };
   const checkpoint = useCallback(() => {
     history.current.push(structuredClone({ nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges }));
-    if (history.current.length > 60) history.current.shift();
+    if (history.current.length > 80) history.current.shift();
+    future.current = [];
   }, []);
   const undo = useCallback(() => {
     // Pula pontos de restauração iguais ao que já está na tela (ex.: clique sem arrastar).
@@ -123,9 +181,17 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     let snap = history.current.pop();
     while (snap && sig(snap) === now) snap = history.current.pop();
     if (!snap) return;
+    future.current.push(structuredClone({ nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges }));
     setNodes(snap.nodes);
     setEdges(snap.edges);
     setToast(null);
+  }, [setNodes, setEdges]);
+  const redo = useCallback(() => {
+    const snap = future.current.pop();
+    if (!snap) return;
+    history.current.push(structuredClone({ nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges }));
+    setNodes(snap.nodes);
+    setEdges(snap.edges);
   }, [setNodes, setEdges]);
 
   const toastTimer = useRef<number>(0);
@@ -161,6 +227,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   useEffect(() => () => { if (useTrama.getState().spaces.some((x) => x.id === spaceId)) saveBoard(boardKey, { nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges }); }, [saveBoard, boardKey, spaceId]);
 
   /* ---------- Criação de elementos ---------- */
+  const drawRef = useRef<DrawDefaults>(drawDefaults);
+  drawRef.current = drawDefaults;
   const phaseAt = useCallback((p: { x: number; y: number }) => {
     return live.current.nodes.find((n) => {
       if (n.type !== 'phase') return false;
@@ -185,11 +253,11 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       d = { n, title: 'Nova etapa', owner: useTrama.getState().me, minutes: 5, status: 'pending', attachments: [], ...d };
     }
     if (kind === 'decision') d = { title: 'Nova decisão?', ...d };
-    if (kind === 'note') d = { text: '', ...d };
-    if (kind === 'text') d = { text: '', ...d };
+    if (kind === 'note') d = { text: '', ...defaultsFor('note', drawRef.current), ...d };
+    if (kind === 'text') d = { text: '', ...defaultsFor('text', drawRef.current), ...d };
     let size: { width: number; height: number } | undefined;
     if (kind === 'shape') {
-      d = { shape: 'round', text: '', color: 'branco', ...d };
+      d = { shape: 'round', text: '', color: 'branco', ...defaultsFor('shape', drawRef.current), ...d };
       const sk = d.shape as ShapeKind;
       size = sk === 'diamond' ? { width: 160, height: 120 } : sk === 'ellipse' ? { width: 150, height: 100 } : sk === 'pill' ? { width: 170, height: 60 } : { width: 170, height: 88 };
     }
@@ -275,8 +343,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const n = makeNode(kind, kind === 'phase' ? p : kind === 'shape' ? { x: p.x - 85, y: p.y - 44 } : { x: p.x - 20, y: p.y - 20 }, kind === 'shape' ? { shape: shapeKind } : undefined);
     addNodes([n]);
     if (kind === 'note' || kind === 'text' || kind === 'shape') setEditing(n.id);
-    setTool('v');
-  }, [tool, rf, makeNode, addNodes, setEditing, shapeKind]);
+    doneTool();
+  }, [tool, rf, makeNode, addNodes, setEditing, shapeKind, doneTool]);
 
   /* ---------- Rascunho à mão livre ---------- */
   const finishStroke = useCallback((pts: { x: number; y: number }[]) => {
@@ -287,9 +355,106 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad;
     const w = Math.max(12, Math.max(...xs) - x0 + pad), h = Math.max(12, Math.max(...ys) - y0 + pad);
     const d = smoothPath(flow.map((q) => ({ x: +(q.x - x0).toFixed(1), y: +(q.y - y0).toFixed(1) })));
-    const n = makeNode('draw', { x: x0, y: y0 }, { d, vw: +w.toFixed(1), vh: +h.toFixed(1), color: 'tinta', stroke: 2.5 });
+    const dd = defaultsFor('draw', drawRef.current);
+    const n = makeNode('draw', { x: x0, y: y0 }, { d, vw: +w.toFixed(1), vh: +h.toFixed(1), ...(dd.ink ? {} : { color: 'tinta' }), ...(dd.strokeWidth ? {} : { stroke: 2.5 }), ...dd });
     addNodes([{ ...n, width: w, height: h }], [], false);
   }, [rf, makeNode, addNodes]);
+
+  /* ---------- Setas e linhas ---------- */
+  const finishLine = useCallback((a: { x: number; y: number }, b: { x: number; y: number }, arrow: boolean) => {
+    const fa = rf.screenToFlowPosition(a);
+    let fb = rf.screenToFlowPosition(b);
+    // Clique sem arrastar: seta padrão para a direita.
+    if (Math.hypot(b.x - a.x, b.y - a.y) < 6) fb = { x: fa.x + 160, y: fa.y };
+    const g = lineGeom([[fa.x, fa.y], [fb.x, fb.y]], LINE_PAD);
+    const parent = phaseAt(g.position);
+    const pos = parent ? { x: g.position.x - parent.position.x, y: g.position.y - parent.position.y } : g.position;
+    const d = { points: g.points, ...defaultsFor('line', drawRef.current), ...(arrow ? {} : { start: 'none', end: 'none' }) };
+    if (arrow && !('end' in d)) Object.assign(d, { end: 'arrow' });
+    const n: TramaNode = { id: uid(), type: 'line', position: pos, width: g.width, height: g.height, data: d, ...(parent ? { parentId: parent.id } : {}) };
+    addNodes([n]);
+    doneTool();
+  }, [rf, phaseAt, addNodes, doneTool]);
+
+  /** Novo desenho de uma seta a partir dos pontos absolutos (pontas arrastadas, pontos inseridos). */
+  const reshape = useCallback((id: string, abs: [number, number][]) => {
+    const g = lineGeom(abs, LINE_PAD);
+    checkpoint();
+    setNodes((ns) => ns.map((n) => {
+      if (n.id !== id) return n;
+      const parent = n.parentId ? ns.find((q) => q.id === n.parentId) : undefined;
+      return { ...n, position: { x: g.position.x - (parent?.position.x ?? 0), y: g.position.y - (parent?.position.y ?? 0) }, width: g.width, height: g.height, data: { ...n.data, points: g.points } };
+    }));
+  }, [checkpoint, setNodes]);
+
+  /* ---------- Borracha ---------- */
+  const eraseAt = useCallback((x: number, y: number) => {
+    const hit = document.elementsFromPoint(x, y).map((el) => (el as HTMLElement).closest?.('.react-flow__node') as HTMLElement | null).find((el) => el && !el.classList.contains('react-flow__node-phase'));
+    const id = hit?.dataset.id;
+    if (!id || erasing.current.has(id)) return;
+    const n = live.current.nodes.find((q) => q.id === id);
+    if (!n || (n.data as { locked?: boolean }).locked) return;
+    erasing.current.add(id);
+    hit!.classList.add('erasing');
+  }, []);
+  const finishErase = useCallback(() => {
+    const gone = new Set(erasing.current);
+    erasing.current = new Set();
+    document.querySelectorAll('.react-flow__node.erasing').forEach((el) => el.classList.remove('erasing'));
+    if (!gone.size) return;
+    checkpoint();
+    setNodes((ns) => ns.filter((n) => !gone.has(n.id)));
+    setEdges((es) => es.filter((e) => !gone.has(e.source) && !gone.has(e.target)));
+    say(gone.size === 1 ? 'Apagado' : `${gone.size} elementos apagados`);
+  }, [checkpoint, setNodes, setEdges]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------- Laser: rastro que some sozinho ---------- */
+  useEffect(() => {
+    if (!laser.length) return;
+    const t = window.setTimeout(() => setLaser((l) => l.filter((p) => Date.now() - p.t < 700)), 40);
+    return () => window.clearTimeout(t);
+  }, [laser]);
+
+  /* ---------- Estilo (painel de propriedades) ---------- */
+  const applyStyle = useCallback((patch: Record<string, unknown>) => {
+    const sel = live.current.nodes.filter((n) => n.selected && STYLEABLE.has(n.type!));
+    // O padrão dos próximos elementos acompanha a última escolha (como no Excalidraw).
+    const def: Record<string, unknown> = { ...(useTrama.getState().settings.draw ?? {}) };
+    for (const [k, v] of Object.entries(patch)) {
+      if (k === 'shape') { if (LINE_SHAPES.has(String(v))) def.lineShape = v; continue; }
+      if (k === 'stroke' || k === 'sketch' || k === 'outline') continue;
+      def[k] = v;
+    }
+    setSettings({ draw: def as DrawDefaults });
+    if (!sel.length) return;
+    checkpoint();
+    const ids = new Set(sel.map((n) => n.id));
+    setNodes((ns) => ns.map((n) => {
+      if (!ids.has(n.id)) return n;
+      const p = stylePatchFor(n.type, patch);
+      for (const k of ['stroke', 'sketch', 'outline']) if (k in patch) p[k] = undefined;
+      if (n.type === 'shape' && typeof p.shape === 'string' && p.shape !== (n.data as { shape?: string }).shape) {
+        return { ...n, data: { ...n.data, ...p } };
+      }
+      return { ...n, data: { ...n.data, ...p } };
+    }));
+  }, [checkpoint, setNodes, setSettings]);
+
+  const copyStyle = useCallback(() => {
+    const n = live.current.nodes.find((q) => q.selected && STYLEABLE.has(q.type!));
+    if (!n) return;
+    const d = n.data as Record<string, unknown>;
+    const clip = Object.fromEntries(STYLE_KEYS.filter((k) => d[k] !== undefined).map((k) => [k, d[k]]));
+    if (n.type === 'line' && d.shape) clip.lineShape = d.shape;
+    if (!clip.ink && d.color && (n.type === 'text' || n.type === 'draw')) clip.ink = d.color as Ink;
+    setStyleClip(clip);
+    say('Estilo copiado', false);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const pasteStyle = useCallback(() => {
+    if (!styleClip) return;
+    applyStyle(styleClip);
+    say('Estilo colado');
+  }, [styleClip, applyStyle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- Seleção: duplicar, excluir, copiar e colar elementos ---------- */
   const duplicate = useCallback((ids?: string[]) => {
@@ -317,6 +482,98 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     setEdges((es) => es.filter((e) => !edgeGone.has(e.id) && !gone.has(e.source) && !gone.has(e.target)));
     say(gone.size + edgeGone.size === 1 ? 'Excluído' : `${gone.size + edgeGone.size} itens excluídos`);
   }, [checkpoint, setNodes, setEdges, say]);
+
+  /* ---------- Organizar: camadas, alinhar, distribuir, agrupar, travar, espelhar ---------- */
+  const addToLibrary = useCallback(() => {
+    const sel = live.current.nodes.filter((n) => n.selected && n.type !== 'phase');
+    if (!sel.length) return;
+    const ids = new Set(sel.map((n) => n.id));
+    const abs = sel.map((n) => {
+      const p = n.parentId ? live.current.nodes.find((q) => q.id === n.parentId) : undefined;
+      return { ...stripRuntime(n), parentId: undefined, position: { x: n.position.x + (p?.position.x ?? 0), y: n.position.y + (p?.position.y ?? 0) }, width: n.measured?.width ?? n.width, height: n.measured?.height ?? n.height } as TramaNode;
+    });
+    const first = sel[0].data as { text?: string; title?: string };
+    const name = String(first.title ?? first.text ?? KIND[sel[0].type as keyof typeof KIND]?.label ?? 'Item').split('\n')[0].slice(0, 40) || 'Item';
+    useTrama.getState().addLibrary({ name: sel.length > 1 ? `${name} + ${sel.length - 1}` : name, nodes: abs, edges: live.current.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => ({ ...e, selected: false })) });
+    setLibOpen(true);
+    say('Adicionado à biblioteca', false);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const insertLibrary = useCallback((item: { nodes: TramaNode[]; edges: TramaEdge[] }) => {
+    if (!item.nodes.length) return;
+    const el = document.querySelector('.react-flow') as HTMLElement | null;
+    const r = el?.getBoundingClientRect();
+    const c = rf.screenToFlowPosition(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth / 2, y: innerHeight / 2 });
+    const x0 = Math.min(...item.nodes.map((n) => n.position.x)), y0 = Math.min(...item.nodes.map((n) => n.position.y));
+    const x1 = Math.max(...item.nodes.map((n) => n.position.x + (n.width ?? 160))), y1 = Math.max(...item.nodes.map((n) => n.position.y + (n.height ?? 60)));
+    const map = new Map<string, string>();
+    const group = item.nodes.length > 1 ? 'g-' + Math.random().toString(36).slice(2, 8) : undefined;
+    const ns = item.nodes.map((n) => {
+      const id = uid();
+      map.set(n.id, id);
+      return { ...structuredClone(n), id, parentId: undefined, position: { x: c.x - (x1 - x0) / 2 + n.position.x - x0, y: c.y - (y1 - y0) / 2 + n.position.y - y0 }, data: { ...structuredClone(n.data), ...(group ? { group } : {}) } } as TramaNode;
+    });
+    const es = item.edges.filter((e) => map.has(e.source) && map.has(e.target)).map((e) => ({ ...e, id: uid(), source: map.get(e.source)!, target: map.get(e.target)! }));
+    checkpoint();
+    setNodes((all) => [...all.map((n) => ({ ...n, selected: false })), ...ns.map((n) => ({ ...n, selected: true }))]);
+    if (es.length) setEdges((x) => [...x, ...es]);
+    say(ns.length === 1 ? 'Item inserido' : `${ns.length} elementos inseridos (agrupados)`);
+  }, [rf, checkpoint, setNodes, setEdges]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const arrange = useCallback((a: ArrangeAction) => {
+    const sel = live.current.nodes.filter((n) => n.selected && n.type !== 'phase');
+    if (a === 'duplicate') { duplicate(); return; }
+    if (a === 'delete') { removeSelected(); return; }
+    if (a === 'copystyle') { copyStyle(); return; }
+    if (a === 'pastestyle') { pasteStyle(); return; }
+    if (a === 'library') { addToLibrary(); return; }
+    if (!sel.length) return;
+    const ids = new Set(sel.map((n) => n.id));
+    const all = live.current.nodes;
+    const msg: Partial<Record<ArrangeAction, string>> = { group: 'Agrupado', ungroup: 'Desagrupado', lock: 'Travado: não se move por engano', unlock: 'Destravado' };
+    const next =
+      a === 'front' || a === 'back' || a === 'forward' || a === 'backward' ? zorder(all, ids, a)
+      : a === 'al' || a === 'ach' || a === 'ar' || a === 'at' || a === 'acv' || a === 'ab' ? align(all, ids, ({ al: 'l', ach: 'ch', ar: 'r', at: 't', acv: 'cv', ab: 'b' } as const)[a])
+      : a === 'dh' || a === 'dv' ? distribute(all, ids, a === 'dh' ? 'h' : 'v')
+      : a === 'group' || a === 'ungroup' ? setGroup(all, ids, a === 'group')
+      : a === 'lock' || a === 'unlock' ? setLock(all, ids, a === 'lock')
+      : flip(all, ids, a === 'flipx' ? 'x' : 'y');
+    checkpoint();
+    setNodes(next);
+    if (msg[a]) say(msg[a]!);
+  }, [checkpoint, setNodes]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const unselect = useCallback(() => {
+    const ids = new Set(live.current.nodes.filter((n) => n.selected).map((n) => n.id));
+    if (!ids.size) return () => {};
+    setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
+    return () => setNodes((ns) => ns.map((n) => (ids.has(n.id) ? { ...n, selected: true } : n)));
+  }, [setNodes]);
+
+  /** Clicar num elemento agrupado seleciona o grupo inteiro. */
+  const selectGroup = useCallback((n: TramaNode, additive: boolean) => {
+    const g = (n.data as { group?: string }).group;
+    if (!g) return;
+    setNodes((ns) => ns.map((q) => ((q.data as { group?: string }).group === g ? { ...q, selected: true } : additive ? q : q.selected && q.id !== n.id ? { ...q, selected: false } : q)));
+  }, [setNodes]);
+
+  /** Arrastar com guias: encaixa nas bordas e centros dos outros elementos. */
+  const handleNodesChange = useCallback((changes: Parameters<typeof onNodesChange>[0]) => {
+    if (objSnap) {
+      const list = changes.toArray();
+      const drags = list.filter((c) => c.type === 'position' && c.dragging && c.position);
+      if (drags.length === 1 && !grid) {
+        const c = drags[0] as { id: string; position: { x: number; y: number } };
+        const n = live.current.nodes.find((x) => x.id === c.id);
+        if (n && n.type !== 'phase') {
+          const r = snapToObjects(n, c.position, live.current.nodes, rf.getZoom());
+          c.position = { x: r.x, y: r.y };
+          setGuides(r.guides.v.length || r.guides.h.length ? r.guides : null);
+        }
+      } else if (list.some((c) => c.type === 'position' && c.dragging === false)) setGuides(null);
+    }
+    onNodesChange(changes);
+  }, [objSnap, grid, onNodesChange, rf]);
 
   const patchSelected = useCallback((patch: Record<string, unknown>) => {
     checkpoint();
@@ -602,7 +859,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
 
   /* ---------- Atalhos ---------- */
   useEffect(() => {
-    const keys: Record<string, Tool> = { v: 'v', h: 'h', e: 'e', d: 'd', n: 'n', t: 't', r: 'r', p: 'p', f: 'f', c: 'c' };
+    const keys: Record<string, Tool> = { v: 'v', h: 'h', e: 'e', d: 'd', n: 'n', t: 't', r: 'r', a: 'a', l: 'l', p: 'p', x: 'x', k: 'k', f: 'f', c: 'c' };
     const down = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
       const mod = e.metaKey || e.ctrlKey;
@@ -613,7 +870,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goSlide(present - 1); }
         return;
       }
-      if (view !== 'mapa' || search || share) return;
+      if (view !== 'mapa' || search || share || exportOpen || keysOpen) return;
       if (e.key === 'Escape') {
         if (focus) close();
         else if (menu) setMenu(null);
@@ -623,7 +880,43 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         return;
       }
       if (focus) return;
+      if (mod && e.key.toLowerCase() === 'z' && e.shiftKey) { e.preventDefault(); redo(); return; }
+      if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+      if (mod && e.altKey && e.code === 'KeyC') { e.preventDefault(); copyStyle(); return; }
+      if (mod && e.altKey && e.code === 'KeyV') { e.preventDefault(); pasteStyle(); return; }
+      if (e.shiftKey && e.altKey && !mod && e.code === 'KeyC') { e.preventDefault(); copyPng(live.current.nodes, live.current.edges, live.current.nodes.some((n) => n.selected) ? 'sel' : 'all', unselect).then(() => say('Imagem copiada. Cole onde quiser', false), (err) => say(`Não deu para copiar a imagem: ${err?.message ?? err}`, false)); return; }
+      if (mod && e.shiftKey && e.code === 'KeyE') { e.preventDefault(); setExportOpen(true); return; }
+      if (mod && e.code === 'KeyG') { e.preventDefault(); arrange(e.shiftKey ? 'ungroup' : 'group'); return; }
+      if (mod && e.shiftKey && e.code === 'KeyL') {
+        e.preventDefault();
+        const sel = live.current.nodes.filter((n) => n.selected);
+        arrange(sel.length && sel.every((n) => (n.data as { locked?: boolean }).locked) ? 'unlock' : 'lock');
+        return;
+      }
+      if (mod && e.code === 'BracketRight') { e.preventDefault(); arrange(e.shiftKey ? 'front' : 'forward'); return; }
+      if (mod && e.code === 'BracketLeft') { e.preventDefault(); arrange(e.shiftKey ? 'back' : 'backward'); return; }
+      if (mod && e.code === 'Quote') { e.preventDefault(); setSettings({ grid: !grid }); say(grid ? 'Grade desligada' : 'Encaixe na grade ligado', false); return; }
+      if (e.altKey && !mod && e.code === 'KeyS') { e.preventDefault(); setSettings({ objSnap: !objSnap }); say(objSnap ? 'Guias de alinhamento desligadas' : 'Guias de alinhamento ligadas', false); return; }
+      if (e.altKey && !mod && e.code === 'KeyZ') { e.preventDefault(); setZen((z) => !z); return; }
+      if (e.altKey && !mod && e.code === 'KeyB') { e.preventDefault(); setLibOpen((o) => !o); return; }
+      if (e.shiftKey && !mod && !e.altKey && (e.code === 'KeyH' || e.code === 'KeyV')) {
+        if (live.current.nodes.some((n) => n.selected && n.type !== 'phase')) { e.preventDefault(); arrange(e.code === 'KeyH' ? 'flipx' : 'flipy'); return; }
+      }
+      if (e.key === '?' && !mod) { e.preventDefault(); setKeysOpen(true); return; }
+      if (!mod && !e.altKey && e.key.toLowerCase() === 'q') { setToolLock((l) => !l); return; }
+      if (!mod && !e.altKey && e.key.startsWith('Arrow')) {
+        const sel = live.current.nodes.filter((n) => n.selected && n.type !== 'phase' && !(n.data as { locked?: boolean }).locked);
+        if (sel.length) {
+          e.preventDefault();
+          const step = e.shiftKey ? 10 : 1;
+          const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+          if (!e.repeat) checkpoint();
+          const ids = new Set(sel.map((n) => n.id));
+          setNodes((ns) => ns.map((n) => (ids.has(n.id) ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } } : n)));
+          return;
+        }
+      }
       if (mod && e.key.toLowerCase() === 'u') { e.preventDefault(); fileInput.current?.click(); return; }
       if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicate(); return; }
       if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); setNodes((ns) => ns.map((n) => ({ ...n, selected: n.type !== 'phase' }))); return; }
@@ -631,7 +924,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       if (mod && (e.key === '=' || e.key === '+')) { e.preventDefault(); rf.zoomIn({ duration: 220 }); return; }
       if (mod && e.key === '-') { e.preventDefault(); rf.zoomOut({ duration: 220 }); return; }
       if (e.key === ' ' && !e.repeat) { e.preventDefault(); setSpaceHeld(true); return; }
-      if (!mod && !e.altKey && keys[e.key.toLowerCase()]) setTool(keys[e.key.toLowerCase()]);
+      if (!mod && !e.altKey && !e.shiftKey && keys[e.key.toLowerCase()]) setTool(keys[e.key.toLowerCase()]);
       if (e.key === 'Enter') {
         const sel = live.current.nodes.find((n) => n.selected);
         if (sel && ['doc', 'image', 'media'].includes(sel.type!)) open(sel.id);
@@ -644,7 +937,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
-  }, [focus, menu, close, undo, rf, setNodes, open, setEditing, present, view, search, share, goSlide, stopPresent, tool, stepId, backToParent, duplicate, openStep]);
+  }, [focus, menu, close, undo, redo, rf, setNodes, open, setEditing, present, view, search, share, goSlide, stopPresent, tool, stepId, backToParent, duplicate, openStep, copyStyle, pasteStyle, arrange, grid, objSnap, setSettings, exportOpen, keysOpen, checkpoint, say, setTool]);
 
   /* ---------- Derivados ---------- */
   const selected = nodes.filter((n) => n.selected);
@@ -749,19 +1042,21 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   }
 
   const empty = nodes.length === 0;
-  const create = tool !== 'v' && tool !== 'h' && tool !== 'c';
+  const create = tool !== 'v' && tool !== 'h' && tool !== 'c' && tool !== 'x' && tool !== 'k';
+  const styleTypes = panelTypes(selected, tool);
+  const showStyle = view === 'mapa' && !empty && !zen && present == null && !focus && !aiOpen && !libOpen && styleTypes.length > 0 && !(selStep && selected.length === 1);
   const pan = tool === 'h' || spaceHeld;
   const drafts = nodes.filter((n) => isDraft(n));
   const pendingTurn = turns.some((t) => t.status === 'draft');
   const materials = nodes.filter((n) => MATERIAL.has(n.type!) && !isDraft(n));
   const showChrome = !empty || view !== 'mapa' || !!stepId;
-  const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, spaceId, boardKey };
+  const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey };
 
   return (
     <CanvasCtx.Provider value={ctx}>
       <div
         ref={rootRef}
-        className={`canvas-root grid-bg ui ${stepId ? 'enter-zoom' : ''} ${leaving ? 'leaving' : ''} ${far ? 'z-far' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus ? 'dim-others' : ''} ${present != null ? 'presenting' : ''}`}
+        className={`canvas-root grid-bg ui ${stepId ? 'enter-zoom' : ''} ${leaving ? 'leaving' : ''} ${far ? 'z-far' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus ? 'dim-others' : ''} ${present != null ? 'presenting' : ''} ${zen ? 'zen' : ''} ${grid ? 'snap-grid' : ''} tool-${tool}`}
         onMouseMove={(e) => { mouse.current = { x: e.clientX, y: e.clientY }; }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); if (view === 'mapa') ingest(Array.from(e.dataTransfer.files), [], { x: e.clientX, y: e.clientY }); }}
@@ -772,7 +1067,9 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           edges={edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
-          onNodesChange={onNodesChange}
+          onNodesChange={handleNodesChange}
+          snapToGrid={grid}
+          snapGrid={[20, 20]}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
           onConnectEnd={onConnectEnd}
@@ -792,7 +1089,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             setEditing(n.id);
           }}
           zoomOnDoubleClick={false}
-          onNodeClick={(e, n) => { if (n.type === 'phase') onPaneClick(e); }}
+          onNodeClick={(e, n) => { if (n.type === 'phase') onPaneClick(e); else selectGroup(n, e.shiftKey); }}
           connectionMode={ConnectionMode.Loose}
           defaultViewport={board.viewport ?? { x: 300, y: 76, zoom: 0.86 }}
           minZoom={0.1}
@@ -816,7 +1113,13 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
               </div>
             </ViewportPortal>
           ))}
-          {!empty && <MapAndZoom phases={nodes.filter((n) => n.type === 'phase').length} />}
+          {guides && (
+            <ViewportPortal>
+              {guides.v.map((x) => <div key={'v' + x} className="snap-guide v" style={{ transform: `translate(${x}px, -100000px)` }} />)}
+              {guides.h.map((y) => <div key={'h' + y} className="snap-guide h" style={{ transform: `translate(-100000px, ${y}px)` }} />)}
+            </ViewportPortal>
+          )}
+          {!empty && !zen && <MapAndZoom phases={nodes.filter((n) => n.type === 'phase').length} />}
           {view === 'mapa' && present == null && !focus && selected.length > 0 && !selected.some((n) => n.dragging) && (
             <NodeToolbar nodeId={selected.map((n) => n.id)} position={Position.Top} offset={14} isVisible>
               <SelectionBar nodes={selected} onPatch={patchSelected} onDuplicate={() => duplicate()} onDelete={removeSelected}
@@ -852,8 +1155,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
 
         {view === 'mapa' && !empty && (
           <>
-            <StructurePanel nodes={nodes} edges={edges} selectedId={selected[0]?.id ?? null} onPick={pick} onOpen={(id) => open(id)} />
-            {selStep && !far && !aiOpen && !chatOpen && (
+            {!zen && <StructurePanel nodes={nodes} edges={edges} selectedId={selected[0]?.id ?? null} onPick={pick} onOpen={(id) => open(id)} />}
+            {selStep && !far && !aiOpen && !chatOpen && !zen && (
               <Inspector
                 key={selStep.id}
                 node={selStep}
@@ -872,13 +1175,61 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
               />
             )}
             <Toolbar tool={tool} setTool={setTool} shape={shapeKind} setShape={setShapeKind} onUpload={() => fileInput.current?.click()} onClaude={() => openClaude()} aiOn={aiOpen || chatOpen}
-              onBrowse={desktop ? () => desktop!.browser.open() : undefined} onRecord={desktop ? () => useRec.getState().start() : undefined} />
+              onBrowse={desktop ? () => desktop!.browser.open() : undefined} onRecord={desktop ? () => useRec.getState().start() : undefined}
+              locked={toolLock} onLock={() => setToolLock((l) => !l)} onLibrary={() => setLibOpen((o) => !o)} libOn={libOpen} onExport={() => setExportOpen(true)} onKeys={() => setKeysOpen(true)} />
+            <AnimatePresence>
+              {showStyle && (
+                <StylePanel key="style" sel={selected} tool={tool} defaults={drawDefaults} onStyle={applyStyle} onAct={arrange} hasStyleClip={!!styleClip} />
+              )}
+              {libOpen && !zen && (
+                <LibraryPanel key="lib" onInsert={insertLibrary} onAddSelection={addToLibrary} canAdd={selected.some((n) => n.type !== 'phase')} onClose={() => setLibOpen(false)} />
+              )}
+            </AnimatePresence>
+            {(tool === 'a' || tool === 'l') && (
+              <div className="draw-layer line-layer"
+                onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); const p = { x: e.clientX, y: e.clientY }; setLineDraft({ a: p, b: p }); }}
+                onPointerMove={(e) => {
+                  if (!lineDraft) return;
+                  let b = { x: e.clientX, y: e.clientY };
+                  if (e.shiftKey) {
+                    const ang = Math.round(Math.atan2(b.y - lineDraft.a.y, b.x - lineDraft.a.x) / (Math.PI / 12)) * (Math.PI / 12);
+                    const len = Math.hypot(b.x - lineDraft.a.x, b.y - lineDraft.a.y);
+                    b = { x: lineDraft.a.x + Math.cos(ang) * len, y: lineDraft.a.y + Math.sin(ang) * len };
+                  }
+                  setLineDraft({ ...lineDraft, b });
+                }}
+                onPointerUp={() => { if (lineDraft) finishLine(lineDraft.a, lineDraft.b, tool === 'a'); setLineDraft(null); }}>
+                <svg aria-hidden="true">
+                  {lineDraft && <line x1={lineDraft.a.x} y1={lineDraft.a.y} x2={lineDraft.b.x} y2={lineDraft.b.y} stroke={inkVar(drawDefaults.ink)} strokeWidth={2 * rf.getZoom()} strokeLinecap="round" />}
+                </svg>
+              </div>
+            )}
+            {tool === 'x' && (
+              <div className="draw-layer eraser-layer"
+                onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); eraseAt(e.clientX, e.clientY); }}
+                onPointerMove={(e) => { if (e.buttons & 1) eraseAt(e.clientX, e.clientY); }}
+                onPointerUp={finishErase} />
+            )}
+            {tool === 'k' && (
+              <div className="draw-layer laser-layer"
+                onPointerMove={(e) => { if (e.buttons & 1) { const p = { x: e.clientX, y: e.clientY, t: Date.now() }; setLaser((l) => [...l.filter((q) => p.t - q.t < 700), p]); } }}
+                onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setLaser((l) => [...l, { x: e.clientX, y: e.clientY, t: Date.now() }]); }}>
+                <svg aria-hidden="true">
+                  {laser.slice(1).map((p, i) => {
+                    const q = laser[i];
+                    if (p.t - q.t > 120) return null;
+                    const age = Math.min(1, (Date.now() - p.t) / 700);
+                    return <line key={p.t + ':' + i} x1={q.x} y1={q.y} x2={p.x} y2={p.y} stroke="#ff3b30" strokeOpacity={1 - age} strokeWidth={6 * (1 - age) + 1.5} strokeLinecap="round" />;
+                  })}
+                </svg>
+              </div>
+            )}
             {tool === 'p' && (
               <div className="draw-layer"
                 onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setStroke({ pts: [{ x: e.clientX, y: e.clientY }] }); }}
                 onPointerMove={(e) => { if (stroke) setStroke({ pts: [...stroke.pts, { x: e.clientX, y: e.clientY }] }); }}
                 onPointerUp={() => { if (stroke) finishStroke(stroke.pts); setStroke(null); }}>
-                <svg aria-hidden="true">{stroke && <path d={smoothPath(stroke.pts)} fill="none" stroke="var(--text)" strokeWidth={2.5 * rf.getZoom()} strokeLinecap="round" strokeLinejoin="round" />}</svg>
+                <svg aria-hidden="true">{stroke && <path d={smoothPath(stroke.pts)} fill="none" stroke={inkVar(drawDefaults.ink)} strokeWidth={(drawDefaults.strokeWidth === 1 ? 1.5 : drawDefaults.strokeWidth === 4 ? 4.5 : 2.5) * rf.getZoom()} strokeLinecap="round" strokeLinejoin="round" />}</svg>
               </div>
             )}
           </>
@@ -967,6 +1318,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         )}
 
         {search && <SearchPalette nodes={nodes} onPick={(id) => { setView('mapa'); window.setTimeout(() => (['doc', 'image', 'media'].includes(nodes.find((n) => n.id === id)?.type ?? '') ? open(id) : pick(id)), 60); }} onClose={() => setSearch(false)} />}
+        {exportOpen && <ExportDialog nodes={nodes} edges={edges} name={space.name} onClose={() => setExportOpen(false)} say={(t) => say(t, false)} unselect={unselect} />}
+        {keysOpen && <ShortcutsDialog onClose={() => setKeysOpen(false)} />}
         {share && <ShareDialog space={space} nodes={nodes.map(stripRuntime)} edges={edges} onClose={() => setShare(false)} say={(t) => say(t, false)} />}
 
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => { ingest(Array.from(e.target.files ?? []), []); e.target.value = ''; }} />

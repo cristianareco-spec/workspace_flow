@@ -4,6 +4,7 @@ import { BrowserRouter, HashRouter } from 'react-router-dom';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import '@fontsource/instrument-serif';
+import '@fontsource/virgil';
 import './index.css';
 import { applyBrand } from './config';
 import App from './App';

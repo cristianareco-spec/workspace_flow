@@ -16,7 +16,7 @@ export const HEALTH: Record<Health, { color: string; bg: string }> = {
 export type PhaseName = string;
 
 /** Tipos de elemento do canvas. A cor vai só no ícone e na tag. */
-export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw';
+export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line';
 
 export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconName; color: string }> = {
   step: { label: 'Etapa', icon: 'step', color: 'var(--k-step)' },
@@ -31,6 +31,7 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
   checklist: { label: 'Checklist', icon: 'check', color: 'var(--k-checklist)' },
   shape: { label: 'Forma', icon: 'shape', color: 'var(--text-2)' },
   draw: { label: 'Rascunho', icon: 'pen', color: 'var(--text-2)' },
+  line: { label: 'Seta', icon: 'arrow', color: 'var(--text-2)' },
 };
 
 /** Cores livres de notas, formas e rascunhos (cada uma tem fundo, borda e texto nos dois temas). */
@@ -46,6 +47,30 @@ export const SHAPE_LABEL: Record<ShapeKind, string> = {
   hexagon: 'Preparação', parallelogram: 'Entrada / saída', cylinder: 'Banco de dados', document: 'Documento',
 };
 export type TextSize = 's' | 'm' | 'l' | 'xl';
+
+/**
+ * Estilo livre dos elementos de desenho (formas, setas, rascunhos, textos e notas), no espírito do Excalidraw.
+ * `color` é o fundo; `ink`, o traço. Tudo opcional: o padrão de cada tipo vale quando falta.
+ */
+export type Ink = ColorName | 'tinta' | 'acento';
+export const FILLS = ['none', 'solid', 'hachure', 'cross-hatch', 'dots', 'zigzag'] as const;
+export type FillStyle = (typeof FILLS)[number];
+export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
+export type Sloppiness = 0 | 1 | 2;
+export type FontKind = 'sans' | 'hand' | 'mono';
+export type Align = 'left' | 'center' | 'right';
+export const ARROWHEADS = ['none', 'arrow', 'triangle', 'dot', 'bar', 'diamond'] as const;
+export type Arrowhead = (typeof ARROWHEADS)[number];
+export type LineShape = 'straight' | 'curve' | 'elbow';
+export type ElStyle = {
+  ink?: Ink; fill?: FillStyle; strokeWidth?: 1 | 2 | 4; strokeStyle?: StrokeStyle; rough?: Sloppiness;
+  edges?: 'sharp' | 'round'; opacity?: number; font?: FontKind; align?: Align;
+  /** Travado: não move nem redimensiona. */
+  locked?: boolean;
+  /** Elementos com o mesmo grupo são selecionados juntos. */
+  group?: string;
+  flipX?: boolean; flipY?: boolean;
+};
 
 export type StepStatus = 'ok' | 'review' | 'pending';
 export const STEP_STATUS: Record<StepStatus, string> = { ok: 'Pronta', review: 'Em revisão', pending: 'Pendente' };
@@ -65,11 +90,13 @@ export type StepData = {
 };
 export type DecisionData = { title: string; draft?: boolean };
 export type MilestoneData = { title: string; date: string; body?: string };
-export type NoteData = { label?: string; text: string; color?: ColorName };
-export type TextData = { text: string; size?: TextSize; color?: ColorName };
-export type ShapeData = { shape: ShapeKind; text: string; color?: ColorName; sketch?: boolean; size?: TextSize; outline?: boolean };
+export type NoteData = { label?: string; text: string; color?: ColorName } & ElStyle;
+export type TextData = { text: string; size?: TextSize; color?: ColorName } & ElStyle;
+export type ShapeData = { shape: ShapeKind; text: string; color?: ColorName; sketch?: boolean; size?: TextSize; outline?: boolean } & ElStyle;
 /** Traço à mão livre: caminho SVG nas coordenadas da caixa original (vw × vh), esticado ao redimensionar. */
-export type DrawData = { d: string; vw: number; vh: number; color?: ColorName | 'tinta' | 'acento'; stroke?: number };
+export type DrawData = { d: string; vw: number; vh: number; color?: Ink; stroke?: number } & ElStyle;
+/** Seta ou linha livre: pontos em pixels, relativos ao canto do elemento. */
+export type LineData = { points: [number, number][]; shape?: LineShape; start?: Arrowhead; end?: Arrowhead; label?: string; size?: TextSize } & ElStyle;
 export type DocData = { title: string; pages: number; linked?: string; url?: string };
 export type ImageData = { title: string; url?: string };
 export type MediaData = { title: string; minutes: number; seconds?: number; clip?: string; url?: string };
@@ -78,7 +105,7 @@ export type ChecklistData = { title: string; items: { t: string; done: boolean }
 
 export type ElData =
   | PhaseData | StepData | DecisionData | MilestoneData | NoteData | TextData
-  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData;
+  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData;
 
 export type TramaNode = Node<Record<string, unknown>, ElKind>;
 export type TramaEdge = Edge<{ label?: string; attach?: boolean; dashed?: boolean; arrows?: 'end' | 'both' | 'none'; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number; draft?: boolean; batch?: string }>;

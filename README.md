@@ -109,6 +109,28 @@ O botão do globo abre o navegador interno: logins ficam salvos entre usos, e **
 tela ou uma janela, com microfone e som do computador, pausa e contagem 3-2-1; o vídeo
 entra no canvas como material.
 
+## Desenho livre e edição (estilo quadro branco)
+
+Inspirado no [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT):
+
+- **Setas e linhas livres** (A / L): arraste para desenhar; selecione para mover as pontas,
+  criar dobras pelos pontos do meio (duplo clique remove), Shift trava o ângulo. Formato reto,
+  curvo ou em cotovelo, seis tipos de ponta e rótulo no meio (Enter).
+- **Painel de propriedades** à direita: cor do traço e do fundo, preenchimento (sólido, hachura,
+  hachura cruzada, pontos, zigue-zague), espessura, tracejado, traço à mão (preciso, rascunho,
+  bem solto), cantos, fonte manuscrita (Virgil), normal ou código, alinhamento, opacidade.
+  A última escolha vira o padrão do próximo desenho.
+- **Organizar:** camadas (frente/trás), alinhar e distribuir, agrupar, travar, espelhar,
+  copiar e colar estilo, encaixe na grade e guias de alinhamento ao arrastar.
+- **Borracha** (X), **laser** para apresentar (K) e **trava de ferramenta** (Q).
+- **Biblioteca** (Alt+B): blocos prontos e os seus, para reutilizar em qualquer espaço.
+- **Exportar imagem** (Ctrl+Shift+E): PNG ou SVG do quadro ou da seleção, com ou sem fundo,
+  em 1×, 2× ou 3×, ou copiar como PNG (Shift+Alt+C).
+- **Modo zen** (Alt+Z) e lista de atalhos (?).
+
+A IA também usa tudo isso: `criar_elementos` aceita `tipo: seta` (com `pontos` ou `de`/`para`)
+e as propriedades de estilo (`traco`, `preenchimento`, `rugosidade`, `fonte`…).
+
 ## Stack
 
 - React + TypeScript + Vite
@@ -119,6 +141,7 @@ entra no canvas como material.
 - pdf.js: leitura e recorte de PDFs
 - electron-updater: atualização pelo GitHub Releases
 - SDK da Anthropic, APIs da OpenAI e do Gemini: geração de mapas
+- rough.js (MIT): traço à mão e hachuras · fonte Virgil (OFL) · html-to-image (MIT): exportar
 
 ## Estrutura
 
@@ -135,6 +158,10 @@ src/
   screens/Espacos.tsx      tela 02
   screens/canvas/          canvas, conteúdo aberto, cronograma, trilha, painel de IA
   screens/Trilhas|Materiais|Pessoas|Ajustes.tsx
+  screens/canvas/sketch.tsx      traço à mão (rough.js), formas e setas em SVG
+  screens/canvas/StylePanel.tsx  painel de propriedades e organização
+  screens/canvas/arrange.ts      alinhar, distribuir, camadas, grupos, travas, guias
+  screens/canvas/extras.tsx      exportar imagem, biblioteca e atalhos
   ai/map.ts                mapa da IA -> rascunhos no canvas (layout)
   ai/tools.ts              ferramentas da IA (chat e MCP) executadas no app
   ai/mcp.ts                ponte do MCP para ai/tools.ts
@@ -153,8 +180,11 @@ electron/
 
 ## Atalhos do canvas
 
-V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · P rascunho · F fase · C conector
-Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desfazer · ⌘U enviar arquivo
+V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho
+X borracha · K laser · F fase · C conector · Q mantém a ferramenta ativa · ? todos os atalhos
+Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desfazer · ⌘⇧Z / ⌘Y refazer · ⌘U enviar arquivo
+⌘G agrupar · ⌘⇧L travar · ⌘] / ⌘[ camadas · ⇧H / ⇧V espelhar · ⌘⌥C / ⌘⌥V copiar e colar estilo
+⌘' grade · Alt+S guias · Alt+Z zen · Alt+B biblioteca · ⌘⇧E exportar · Setas movem 1 px (Shift, 10 px)
 ⌘D duplicar · ⌘C/⌘V copiar e colar elementos · ⌘A selecionar tudo · ⌘J conversa com a IA
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita

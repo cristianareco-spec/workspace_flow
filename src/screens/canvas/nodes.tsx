@@ -1,9 +1,10 @@
-import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Handle, NodeResizer, Position, useNodes, useViewportStore, type NodeProps } from '@xyflow/react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Handle, NodeResizer, Position, useNodes, useReactFlow, useViewportStore, type NodeProps } from '@xyflow/react';
 import { Avatar, Icon } from '../../components/ui';
 import type {
-  ChecklistData, DecisionData, DocData, DrawData, ImageData, LinkData, MediaData, MilestoneData, NoteData, PhaseData, ShapeData, StepData, TextData, TramaNode,
+  ChecklistData, DecisionData, DocData, DrawData, ElStyle, ImageData, Ink, LineData, LinkData, MediaData, MilestoneData, NoteData, PhaseData, ShapeData, StepData, TextData, TramaNode,
 } from '../../data/types';
+import { STROKE_PX, Sketch, dashOf, fillVar, hatchVar, headPath, inkVar, linePath, seedOf, shapePath, shapeStyle, textClass, type Part } from './sketch';
 import { KIND, STEP_STATUS } from '../../data/types';
 import { Markdown } from '../../components/Markdown';
 import { useTrama } from '../../data/store';
@@ -176,11 +177,11 @@ export const NoteNode = memo(function NoteNode({ id, data, selected, width }: P<
   const setEditing = useCanvasUI((s) => s.setEditing);
   return (
     <>
-      <Resizer selected={selected} minWidth={160} minHeight={72} />
-      <div className={`el note c-${data.color ?? 'amarelo'} sel-able${born}${width != null ? ' sized' : ''}`} onDoubleClick={() => setEditing(id)}>
+      <Resizer selected={selected && !data.locked} minWidth={160} minHeight={72} />
+      <div className={`el note c-${data.color ?? 'amarelo'} sel-able${born}${width != null ? ' sized' : ''}${textClass(data)}`} style={styleOf(data)} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
         <div className="row note-hd">
-          <Icon name="note" /><span className="mono">{data.label || 'NOTA'}</span>
+          <Icon name="note" /><span className="mono">{data.label || 'NOTA'}</span>{data.locked && <Icon name="lock" className="lock-ic" />}
         </div>
         {editing ? (
           <EditArea value={data.text} placeholder="Escreva a nota (aceita listas, **negrito** e # títulos)" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
@@ -194,16 +195,24 @@ export const NoteNode = memo(function NoteNode({ id, data, selected, width }: P<
   );
 });
 
+/** Opacidade e espelhamento comuns aos elementos de desenho. */
+function styleOf(d: ElStyle, extra?: CSSProperties): CSSProperties | undefined {
+  const o = d.opacity != null && d.opacity < 100 ? { opacity: Math.max(0.05, d.opacity / 100) } : undefined;
+  return o || extra ? { ...o, ...extra } : undefined;
+}
+const flipOf = (d: ElStyle): CSSProperties | undefined => (d.flipX || d.flipY ? { transform: `scale(${d.flipX ? -1 : 1}, ${d.flipY ? -1 : 1})` } : undefined);
+
 /* ---------- Texto livre ---------- */
 export const TextNode = memo(function TextNode({ id, data, selected, width }: P<TextData>) {
   const born = useBorn(id);
   const { update } = useCanvasActions();
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
+  const ink = data.ink ?? (data.color as Ink | undefined);
   return (
     <>
-      <Resizer selected={selected} minWidth={80} minHeight={24} />
-      <div className={`el text-el ts-${data.size ?? 'm'}${data.color ? ` c-${data.color} colored` : ''}${born}${width != null ? ' sized' : ''}`} onDoubleClick={() => setEditing(id)}>
+      <Resizer selected={selected && !data.locked} minWidth={80} minHeight={24} />
+      <div className={`el text-el ts-${data.size ?? 'm'}${born}${width != null ? ' sized' : ''}${textClass(data)}`} style={styleOf(data, ink ? { color: inkVar(ink) } : undefined)} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
         {editing ? (
           <EditArea value={data.text} placeholder="Digite o texto" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
@@ -215,41 +224,36 @@ export const TextNode = memo(function TextNode({ id, data, selected, width }: P<
   );
 });
 
-/* ---------- Forma (fluxograma) ---------- */
-const SHAPE_PATH: Partial<Record<ShapeData['shape'], string>> = {
-  diamond: 'M50 1 L99 50 L50 99 L1 50 Z',
-  hexagon: 'M17 1 H83 L99 50 L83 99 H17 L1 50 Z',
-  parallelogram: 'M20 1 H99 L80 99 H1 Z',
-  cylinder: 'M1 12 C1 -3 99 -3 99 12 V88 C99 103 1 103 1 88 Z',
-  document: 'M1 1 H99 V84 C76 72 58 101 32 93 C17 89 9 87 1 91 Z',
-};
+/* ---------- Forma (fluxograma), com estilo de rascunho opcional ---------- */
 export const ShapeNode = memo(function ShapeNode({ id, data, selected, width, height }: P<ShapeData>) {
   const born = useBorn(id);
   const { update } = useCanvasActions();
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
-  const path = SHAPE_PATH[data.shape];
-  const style: CSSProperties = width == null ? { width: 160, height: data.shape === 'diamond' ? 120 : 88 } : {};
+  const w = width ?? 160, h = height ?? (data.shape === 'diamond' ? 120 : 88);
+  const st = shapeStyle(data);
+  const color = data.color ?? 'branco';
+  const { d, extra } = shapePath(data.shape, w, h, data.edges);
+  const stroke = data.ink ? inkVar(data.ink) : st.fill === 'none' && !data.color ? 'var(--text)' : `var(--c-${color}-bd)`;
+  const parts = useMemo<Part[]>(() => [
+    { d, stroke: selected ? 'var(--accent)' : stroke, fill: st.fill, fillColor: fillVar(color), hatchColor: hatchVar(color) },
+    ...(extra ? [{ d: extra, stroke: selected ? 'var(--accent)' : stroke }] : []),
+  ], [d, extra, stroke, st.fill, color, selected]);
+  const textColor = data.ink ? inkVar(data.ink) : `var(--c-${color}-fg)`;
   return (
     <>
-      <Resizer selected={selected} minWidth={48} minHeight={32} />
-      <div className={`el shape-el s-${data.shape} c-${data.color ?? 'branco'}${data.outline ? ' outline' : ''}${born}`} style={style} onDoubleClick={() => setEditing(id)}>
+      <Resizer selected={selected && !data.locked} minWidth={40} minHeight={28} />
+      <div className={`el shape-el s-${data.shape}${born}`} style={styleOf(data, width == null ? { width: w, height: h } : undefined)} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
-        {path ? (
-          <svg className="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style={data.sketch ? { filter: 'url(#trama-sketch)' } : undefined}>
-            <path d={path} vectorEffect="non-scaling-stroke" />
-            {data.shape === 'cylinder' && <path d="M1 12 C1 27 99 27 99 12" fill="none" vectorEffect="non-scaling-stroke" />}
-          </svg>
-        ) : (
-          <div className="shape-bg" style={data.sketch ? { filter: 'url(#trama-sketch)' } : undefined} />
-        )}
-        <div className={`shape-text ts-${data.size ?? 's'}`} style={data.shape === 'cylinder' ? { paddingTop: (height ?? 88) * 0.18 } : undefined}>
+        <Sketch className="shape-svg" parts={parts} w={w} h={h} seed={seedOf(id)} rough={st.rough} strokeWidth={STROKE_PX[st.strokeWidth]} strokeStyle={st.strokeStyle} style={flipOf(data)} />
+        <div className={`shape-text ts-${data.size ?? 's'}${textClass(data)}`} style={{ color: textColor, ...(data.shape === 'cylinder' ? { paddingTop: h * 0.18 } : {}) }}>
           {editing ? (
             <EditArea center value={data.text} placeholder="Texto" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
           ) : (
             <span>{data.text || (selected ? <span className="t3">Duplo clique para escrever</span> : null)}</span>
           )}
         </div>
+        {data.locked && selected && <Icon name="lock" className="lock-ic abs" />}
       </div>
     </>
   );
@@ -257,16 +261,105 @@ export const ShapeNode = memo(function ShapeNode({ id, data, selected, width, he
 
 /* ---------- Rascunho (traço à mão livre) ---------- */
 export const DrawNode = memo(function DrawNode({ data, selected }: P<DrawData>) {
-  const color = data.color === 'tinta' || !data.color ? 'var(--text)' : data.color === 'acento' ? 'var(--accent)' : `var(--c-${data.color}-fg)`;
+  const color = inkVar(data.ink ?? data.color);
+  const sw = data.strokeWidth ? STROKE_PX[data.strokeWidth] : data.stroke ?? 2.5;
   return (
     <>
-      <Resizer selected={selected} minWidth={16} minHeight={16} />
-      <div className="el draw-el">
-        <svg viewBox={`0 0 ${data.vw} ${data.vh}`} preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true" style={{ overflow: 'visible' }}>
-          <path d={data.d} fill="none" stroke={color} strokeWidth={data.stroke ?? 2.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <Resizer selected={selected && !data.locked} minWidth={16} minHeight={16} />
+      <div className="el draw-el" style={styleOf(data)}>
+        <svg viewBox={`0 0 ${data.vw} ${data.vh}`} preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true" style={{ overflow: 'visible', ...flipOf(data) }}>
+          <path d={data.d} fill="none" stroke={color} strokeWidth={sw} strokeDasharray={dashOf(data.strokeStyle, sw)?.join(' ')} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         </svg>
       </div>
     </>
+  );
+});
+
+/* ---------- Seta / linha livre ---------- */
+export const LINE_PAD = 18;
+type Pt = [number, number];
+export const LineNode = memo(function LineNode({ id, data, selected, width, height, positionAbsoluteX, positionAbsoluteY }: P<LineData>) {
+  const { update, reshape } = useCanvasActions();
+  const editing = useCanvasUI((s) => s.editing === id);
+  const setEditing = useCanvasUI((s) => s.setEditing);
+  const rf = useReactFlow();
+  const [drag, setDrag] = useState<Pt[] | null>(null);
+  const pts = drag ?? data.points;
+  const w = width ?? 200, h = height ?? 60;
+  const sw = STROKE_PX[data.strokeWidth ?? 2];
+  const ink = inkVar(data.ink);
+  const stroke = selected && !drag ? 'var(--accent)' : ink;
+  const geo = linePath(pts, data.shape);
+  const heads = [
+    data.start ? headPath(data.start, pts[0], geo.start, sw) : null,
+    headPath(data.end ?? 'arrow', pts[pts.length - 1], geo.end, sw),
+  ].filter(Boolean) as { d: string; filled: boolean }[];
+  const parts = useMemo<Part[]>(() => [
+    { d: geo.d, stroke },
+    ...heads.map((x) => ({ d: x.d, stroke, ...(x.filled ? { fill: 'solid' as const, fillColor: stroke } : {}) })),
+  ], [geo.d, stroke, heads.map((x) => x.d).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mid = pts.length % 2 ? pts[(pts.length - 1) / 2] : ([(pts[pts.length / 2 - 1][0] + pts[pts.length / 2][0]) / 2, (pts[pts.length / 2 - 1][1] + pts[pts.length / 2][1]) / 2] as Pt);
+
+  // Arrastar uma ponta, um ponto do meio ou criar um ponto novo no meio de um trecho.
+  const startDrag = (e: React.PointerEvent, index: number, insert: boolean) => {
+    if (data.locked) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const base: Pt[] = insert ? [...data.points.slice(0, index), data.points[index - 1], ...data.points.slice(index)] : [...data.points];
+    const el = e.currentTarget as Element;
+    el.setPointerCapture(e.pointerId);
+    let cur = base;
+    const move = (ev: PointerEvent) => {
+      const f = rf.screenToFlowPosition({ x: ev.clientX, y: ev.clientY });
+      let q: Pt = [f.x - positionAbsoluteX, f.y - positionAbsoluteY];
+      const ref = cur[index === 0 ? 1 : index - 1];
+      if (ev.shiftKey && ref) {
+        // Shift: trava o ângulo de 15 em 15 graus.
+        const a = Math.round(Math.atan2(q[1] - ref[1], q[0] - ref[0]) / (Math.PI / 12)) * (Math.PI / 12);
+        const len = Math.hypot(q[0] - ref[0], q[1] - ref[1]);
+        q = [ref[0] + Math.cos(a) * len, ref[1] + Math.sin(a) * len];
+      }
+      cur = cur.map((p, i) => (i === index ? q : p));
+      setDrag(cur);
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move as EventListener);
+      el.removeEventListener('pointerup', up);
+      setDrag(null);
+      reshape(id, cur.map(([x, y]) => [x + positionAbsoluteX, y + positionAbsoluteY]));
+    };
+    el.addEventListener('pointermove', move as EventListener);
+    el.addEventListener('pointerup', up);
+  };
+  const removePoint = (i: number) => {
+    if (i === 0 || i === data.points.length - 1) return;
+    reshape(id, data.points.filter((_, k) => k !== i).map(([x, y]) => [x + positionAbsoluteX, y + positionAbsoluteY]));
+  };
+
+  return (
+    <div className="line-el" style={styleOf(data, { width: w, height: h })} onDoubleClick={() => !data.locked && setEditing(id)}>
+      <Sketch parts={parts} w={w} h={h} seed={seedOf(id)} rough={data.rough ?? 0} strokeWidth={sw} strokeStyle={data.strokeStyle} />
+      <svg className="line-hit-svg" width={w} height={h} aria-hidden="true">
+        <path className="line-hit" d={geo.d} />
+      </svg>
+      {(data.label || editing) && (
+        <div className={`line-label nodrag ts-${data.size ?? 's'}${textClass(data)}`} style={{ left: mid[0], top: mid[1], color: ink }}>
+          {editing ? <EditArea center value={data.label ?? ''} placeholder="Rótulo" onDone={(v) => { update(id, { label: v.trim() }); setEditing(null); }} /> : data.label}
+        </div>
+      )}
+      {selected && !data.locked && (
+        <>
+          {data.shape !== 'elbow' && pts.slice(1).map((p, i) => (
+            <span key={`m${i}`} className="line-pt mid nodrag nopan" title="Arraste para dobrar" style={{ left: (pts[i][0] + p[0]) / 2, top: (pts[i][1] + p[1]) / 2 }} onPointerDown={(e) => startDrag(e, i + 1, true)} />
+          ))}
+          {pts.map((p, i) => (data.shape === 'elbow' && i > 0 && i < pts.length - 1 ? null : (
+            <span key={i} className={`line-pt nodrag nopan${i === 0 || i === pts.length - 1 ? ' end' : ''}`} title={i === 0 || i === pts.length - 1 ? 'Arraste a ponta (Shift trava o ângulo)' : 'Arraste; duplo clique remove'}
+              style={{ left: p[0], top: p[1] }} onPointerDown={(e) => startDrag(e, i, false)} onDoubleClick={(e) => { e.stopPropagation(); removePoint(i); }} />
+          )))}
+        </>
+      )}
+      {data.locked && selected && <Icon name="lock" className="lock-ic abs" />}
+    </div>
   );
 });
 
@@ -465,5 +558,5 @@ function EditArea({ value, onDone, placeholder, center }: { value: string; onDon
 
 export const nodeTypes = {
   phase: PhaseNode, step: StepNode, decision: DecisionNode, milestone: MilestoneNode, note: NoteNode, text: TextNode,
-  doc: DocNode, image: ImageNode, media: MediaNode, link: LinkNode, checklist: ChecklistNode, shape: ShapeNode, draw: DrawNode,
+  doc: DocNode, image: ImageNode, media: MediaNode, link: LinkNode, checklist: ChecklistNode, shape: ShapeNode, draw: DrawNode, line: LineNode,
 };

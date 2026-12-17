@@ -33,7 +33,7 @@ type Bridge = {
   app: {
     info: () => Promise<{ version: string; data: string; files: string; packaged: boolean; mcp: McpConfig }>;
     openData: () => Promise<string>;
-    exportFile: (name: string, content: string) => Promise<string | null>;
+    exportFile: (name: string, content: string | Uint8Array) => Promise<string | null>;
     importFile: (filters: { name: string; extensions: string[] }[]) => Promise<string | null>;
   };
   update: { check: () => Promise<UpdateStatus>; install: () => Promise<void>; busy: (b: boolean) => void; onStatus: (cb: (s: UpdateStatus) => void) => () => void };

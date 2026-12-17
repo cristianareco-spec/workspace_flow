@@ -186,13 +186,7 @@
 
 /* Formas */
 .shape-el { position: relative; width: 100%; height: 100%; color: var(--cfg); }
-.shape-bg { position: absolute; inset: 0; background: var(--cbg); border: 1.5px solid var(--cbd); border-radius: 8px; transition: border-color var(--t-fast); }
-.s-round .shape-bg { border-radius: 18px; }
-.s-pill .shape-bg { border-radius: 999px; }
-.s-ellipse .shape-bg { border-radius: 50%; }
 .shape-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.shape-svg path { fill: var(--cbg); stroke: var(--cbd); stroke-width: 1.5; transition: stroke var(--t-fast); }
-.shape-el.outline .shape-bg, .shape-el.outline .shape-svg path { background: transparent; fill: transparent; stroke: var(--cfg); border-color: var(--cfg); }
 .shape-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px 14px; overflow: hidden; }
 .s-diamond .shape-text { padding: 18% 22%; }
 .s-hexagon .shape-text, .s-parallelogram .shape-text { padding: 8px 20%; }
@@ -202,8 +196,6 @@
 .shape-text.ts-m { font-size: 17px; line-height: 23px; font-weight: 600; }
 .shape-text.ts-l { font-size: 22px; line-height: 28px; font-weight: 600; }
 .shape-text.ts-xl { font-size: 30px; line-height: 36px; font-weight: 600; }
-.react-flow__node:hover .shape-bg, .react-flow__node:hover .shape-svg path { stroke: var(--border-strong); }
-.selected > .shape-el .shape-bg, .selected > .shape-el .shape-svg path { border-color: var(--accent); stroke: var(--accent); }
 
 /* Rascunho */
 .draw-el { width: 100%; height: 100%; }
@@ -246,3 +238,85 @@
 @keyframes enter-zoom { from { opacity: 0; transform: scale(0.94); } }
 .canvas-root.leaving .react-flow { transition: opacity 300ms var(--ease-out); opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .canvas-root.enter-zoom .react-flow { animation: none; } }
+
+/* ---------- Estilo de desenho (0.4.0) ---------- */
+.f-hand { font-family: 'Virgil', 'Segoe Print', 'Comic Sans MS', cursive !important; font-weight: 400 !important; letter-spacing: 0 !important; }
+.f-mono { font-family: var(--mono) !important; font-weight: 500; }
+.ta-left { text-align: left; justify-content: flex-start; }
+.ta-center { text-align: center; justify-content: center; }
+.ta-right { text-align: right; justify-content: flex-end; }
+.note.ta-center .note-body, .note.ta-center .note-hd { text-align: center; justify-content: center; }
+.note.ta-right .note-body, .note.ta-right .note-hd { text-align: right; justify-content: flex-end; }
+.shape-text.ta-left { text-align: left; justify-content: flex-start; }
+.shape-text.ta-right { text-align: right; justify-content: flex-end; }
+.lock-ic { width: 12px; height: 12px; color: var(--text-3); margin-left: auto; }
+.lock-ic.abs { position: absolute; top: -8px; right: -8px; width: 18px; height: 18px; padding: 3px; border-radius: 6px; background: var(--surface); box-shadow: var(--e1); color: var(--text-2); }
+.react-flow__node.erasing { opacity: 0.25; transition: opacity 80ms; }
+.draw-layer.eraser-layer { cursor: cell; }
+.draw-layer.laser-layer { cursor: crosshair; }
+
+/* Setas e linhas: só o traço recebe clique, o retângulo em volta não atrapalha. */
+.react-flow__node-line { pointer-events: none !important; }
+.line-el { position: relative; }
+.line-el > svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.line-hit-svg { pointer-events: none; }
+.line-hit { pointer-events: stroke; stroke: transparent; stroke-width: 16; fill: none; cursor: move; }
+.selected .line-hit { stroke: var(--accent-bg); stroke-opacity: .55; }
+.line-pt { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--accent); pointer-events: auto; cursor: grab; z-index: 2; }
+.line-pt.end { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
+.line-pt.mid { width: 8px; height: 8px; margin: -4px 0 0 -4px; opacity: .55; border-style: dashed; }
+.line-pt.mid:hover { opacity: 1; }
+.line-pt:active { cursor: grabbing; }
+.line-label { position: absolute; transform: translate(-50%, -50%); padding: 2px 6px; border-radius: 6px; background: var(--canvas); white-space: pre-wrap; text-align: center; pointer-events: auto; max-width: 260px; }
+.line-label.ts-s { font-size: 13px; line-height: 18px; font-weight: 500; }
+.line-label.ts-m { font-size: 16px; line-height: 22px; font-weight: 600; }
+.line-label.ts-l { font-size: 21px; line-height: 27px; font-weight: 600; }
+.line-label.ts-xl { font-size: 28px; line-height: 34px; font-weight: 600; }
+.line-label textarea { font: inherit; color: inherit; border: 0; outline: 0; resize: none; background: transparent; width: 180px; text-align: center; }
+.dim-others .react-flow__node:not(:hover) .line-el { opacity: 0.35; }
+
+/* Forma selecionada: contorno suave em volta (o traço já fica na cor de destaque). */
+.selected > .shape-el::after { content: ''; position: absolute; inset: -6px; border: 1px dashed var(--accent); border-radius: 6px; pointer-events: none; opacity: .7; }
+.selected > .draw-el { outline: 1px dashed var(--accent); }
+
+/* Guias de alinhamento ao arrastar */
+.snap-guide { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1000; }
+.snap-guide.v { width: 0; height: 200000px; border-left: 1px solid #ff4d8d; }
+.snap-guide.h { height: 0; width: 200000px; border-top: 1px solid #ff4d8d; }
+
+/* Painel de propriedades */
+.style-panel { position: absolute; right: 12px; top: 60px; width: 236px; max-height: calc(100% - 140px); overflow: auto; z-index: 12; border-radius: 12px; padding: 10px 10px 6px; display: flex; flex-direction: column; gap: 10px; transition: right 240ms var(--ease); }
+.chat-open .style-panel, .chat-open .lib-panel { right: 456px; }
+.sp-lb { font: 500 11px var(--font); color: var(--text-3); letter-spacing: .02em; margin-bottom: 5px; }
+.sp-ctl { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.sp-opt { width: 30px; height: 30px; border-radius: 8px; border: 1px solid transparent; background: var(--surface-2); color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast); }
+.sp-opt:hover { background: var(--hover); color: var(--text); }
+.sp-opt.on { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+.sp-opt svg { width: 18px; height: 18px; }
+.sp-sw { width: 16px; height: 16px; border-radius: 5px; border: 1px solid rgb(var(--fg-rgb) / .14); display: block; }
+.sp-t { font: 600 12px var(--font); }
+.sp-range { width: 100%; accent-color: var(--accent); }
+.zen .style-panel { display: none; }
+
+/* Biblioteca */
+.lib-panel { position: absolute; right: 12px; top: 60px; bottom: 76px; width: 288px; z-index: 12; border-radius: 12px; display: flex; flex-direction: column; transition: right 240ms var(--ease); }
+.lib-scroll { overflow: auto; padding: 0 10px 10px; flex: 1; min-height: 0; }
+.lib-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lib-card { display: flex; flex-direction: column; gap: 4px; }
+.lib-thumb { height: 84px; border-radius: 10px; border: 1px solid var(--border); background: var(--canvas); padding: 8px; cursor: pointer; transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+.lib-thumb:hover { border-color: var(--accent); box-shadow: var(--e1); }
+.btn.sm { height: 26px; font-size: 12px; padding: 0 8px; }
+.btn.i.sm { width: 26px; padding: 0; }
+
+/* Exportar e atalhos */
+.export-dlg { width: 720px; max-width: calc(100vw - 40px); }
+.export-prev { height: 300px; border-radius: 10px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--canvas); }
+.export-prev img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.export-prev.checker { background: repeating-conic-gradient(rgb(var(--fg-rgb) / .06) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+.keys-grid { padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; max-height: 70vh; overflow: auto; }
+.keys-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 13px; border-bottom: 1px solid var(--border); }
+.keys-row .kbd { background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+
+/* Modo zen e grade */
+.zen .structure-panel, .zen .react-flow__minimap { display: none !important; }
+.exporting .react-flow__node.selected > .el, .exporting .selected > .shape-el::after { box-shadow: none !important; }

@@ -15,6 +15,8 @@ export type CanvasActions = {
   /** Entra no workspace da etapa. */
   openStep: (id: string) => void;
   phaseAction: (id: string, a: PhaseAction) => void;
+  /** Novos pontos (absolutos) de uma seta/linha: recalcula a caixa. */
+  reshape: (id: string, points: [number, number][]) => void;
   /** Espaço e quadro abertos (o quadro de uma etapa é `espaço~etapa`). */
   spaceId: string;
   boardKey: string;
@@ -22,7 +24,7 @@ export type CanvasActions = {
 };
 
 const noop = () => {};
-export const CanvasCtx = createContext<CanvasActions>({ open: noop, update: noop, checkpoint: noop, resized: noop, openStep: noop, phaseAction: noop, spaceId: '', boardKey: '' });
+export const CanvasCtx = createContext<CanvasActions>({ open: noop, update: noop, checkpoint: noop, resized: noop, openStep: noop, phaseAction: noop, reshape: noop, spaceId: '', boardKey: '' });
 export const useCanvasActions = () => useContext(CanvasCtx);
 
 /** Chave do quadro interno de uma etapa. */

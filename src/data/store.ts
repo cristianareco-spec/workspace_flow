@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
-import type { Activity, AiLog, Board, Person, Space, SpaceKind } from './types';
+import type { Activity, AiLog, Arrowhead, Board, ColorName, ElStyle, LineShape, Person, Space, SpaceKind, TextSize, TramaEdge, TramaNode } from './types';
 import { config, initials } from '../config';
 import { SEED_ACTIVITY, SEED_BOARDS, SEED_ME, SEED_PEOPLE, SEED_SPACES } from '../demo/seed';
 import { desktop, type ChatMsg, type Provider } from '../platform';
@@ -13,7 +13,13 @@ export type Settings = {
   provider: Provider;
   models: Record<Provider, string>;
   theme: 'light' | 'dark';
+  /** Estilo usado nos próximos elementos desenhados (como no Excalidraw). */
+  draw?: DrawDefaults;
+  /** Encaixe na grade e nos outros elementos. */
+  grid?: boolean;
+  objSnap?: boolean;
 };
+export type DrawDefaults = ElStyle & { color?: ColorName; size?: TextSize; start?: Arrowhead; end?: Arrowhead; lineShape?: LineShape };
 
 type State = {
   people: Record<string, Person>;
@@ -42,11 +48,16 @@ type State = {
   /** Conversas com a IA por espaço ('geral' fora de um espaço). */
   chats: Record<string, ChatMsg[]>;
   chatHistory: Record<string, ChatThread[]>;
+  /** Biblioteca de elementos reutilizáveis (como a do Excalidraw). */
+  library: LibItem[];
+  addLibrary: (item: Omit<LibItem, 'id' | 'at'>) => void;
+  removeLibrary: (id: string) => void;
   setChat: (scope: string, msgs: ChatMsg[]) => void;
   newChat: (scope: string) => void;
   openChat: (scope: string, at: number) => void;
 };
 export type ChatThread = { at: number; title: string; msgs: ChatMsg[] };
+export type LibItem = { id: string; at: number; name: string; thumb?: string; nodes: TramaNode[]; edges: TramaEdge[] };
 
 const me = initials(config.user.name) || 'EU';
 const initial = config.demo
@@ -121,6 +132,9 @@ export const useTrama = create<State>()(
       updateAiLog: (at, result) => set((s) => ({ aiLog: s.aiLog.map((l) => (l.at === at ? { ...l, result } : l)) })),
       chats: {},
       chatHistory: {},
+      library: [],
+      addLibrary: (item) => set((s) => ({ library: [{ ...item, id: 'lib-' + Math.random().toString(36).slice(2, 8), at: Date.now() }, ...s.library].slice(0, 200) })),
+      removeLibrary: (id) => set((s) => ({ library: s.library.filter((x) => x.id !== id) })),
       setChat: (scope, msgs) => set((s) => ({ chats: { ...s.chats, [scope]: msgs.slice(-120) } })),
       newChat: (scope) => set((s) => {
         const cur = s.chats[scope] ?? [];

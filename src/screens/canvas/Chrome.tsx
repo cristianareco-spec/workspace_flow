@@ -104,7 +104,7 @@ export function StructurePanel({ nodes, edges, selectedId, onPick, onOpen }: {
     .sort((a, b) => order(a) - order(b));
 
   return (
-    <aside className="float pop cv-float" style={{ left: 12, top: 60, width: 248, height: 480, display: 'flex', flexDirection: 'column' }}>
+    <aside className="float pop cv-float structure-panel" style={{ left: 12, top: 60, width: 248, height: 480, display: 'flex', flexDirection: 'column' }}>
       <div className="row" style={{ padding: '8px 8px 0 12px', justifyContent: 'space-between', borderBottom: '1px solid var(--border)' }}>
         <div style={{ display: 'flex', gap: 16 }}>
           {tabBtn('e', 'Estrutura')}
@@ -325,17 +325,24 @@ export function MapAndZoom({ phases }: { phases: number }) {
 }
 
 /* ---------- Barra de ferramentas ---------- */
-export type Tool = 'v' | 'h' | 'e' | 'd' | 'n' | 't' | 'r' | 'p' | 'f' | 'c';
+export type Tool = 'v' | 'h' | 'e' | 'd' | 'n' | 't' | 'r' | 'a' | 'l' | 'p' | 'x' | 'k' | 'f' | 'c';
 export const TOOLS: [Tool, string, string, IconName][] = [
   ['v', 'Selecionar', 'V', 'cursor'], ['h', 'Mão', 'H', 'hand'], ['e', 'Etapa', 'E', 'step'], ['d', 'Decisão', 'D', 'dec'],
-  ['n', 'Nota', 'N', 'note'], ['t', 'Texto', 'T', 'text'], ['r', 'Forma', 'R', 'shape'], ['p', 'Rascunho à mão livre', 'P', 'pen'],
-  ['f', 'Fase', 'F', 'frame'], ['c', 'Conector', 'C', 'conn'],
+  ['n', 'Nota', 'N', 'note'], ['t', 'Texto', 'T', 'text'], ['r', 'Forma', 'R', 'shape'], ['a', 'Seta', 'A', 'arrow'], ['p', 'Rascunho à mão livre', 'P', 'pen'],
+  ['x', 'Borracha', 'X', 'eraser'], ['k', 'Laser (apontar)', 'K', 'laser'], ['f', 'Fase', 'F', 'frame'], ['c', 'Conector', 'C', 'conn'],
 ];
 
-export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, aiOn, onRecord, onBrowse }: {
+export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, aiOn, onRecord, onBrowse, locked, onLock, onLibrary, libOn, onExport, onKeys }: {
   tool: Tool; setTool: (t: Tool) => void; shape: ShapeKind; setShape: (s: ShapeKind) => void;
   onUpload: () => void; onClaude: () => void; aiOn?: boolean; onRecord?: () => void; onBrowse?: () => void;
+  locked: boolean; onLock: () => void; onLibrary: () => void; libOn: boolean; onExport: () => void; onKeys: () => void;
 }) {
+  const small = (label: string, icon: IconName, onClick: () => void, key?: string, on?: boolean) => (
+    <span className="tt">
+      <button className={`btn i ${on ? 'on' : 'g'}`} style={{ width: 36, height: 36 }} aria-label={label} aria-pressed={on} onClick={onClick}><Icon name={icon} className="lg" /></button>
+      <span className="tip"><span className="tipb">{label}{key && <span className="kbd">{key}</span>}</span></span>
+    </span>
+  );
   return (
     <div className="cv-float cv-tools" style={{ bottom: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
       <AnimatePresence>
@@ -352,11 +359,20 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
             ))}
           </motion.div>
         )}
+        {(tool === 'a' || tool === 'l') && (
+          <motion.div className="float row" role="toolbar" aria-label="Tipo de traço" style={{ padding: 4, borderRadius: 12, gap: 2 }}
+            initial={{ opacity: 0, y: 6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.98 }} transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}>
+            <button className={`btn ${tool === 'a' ? 'on' : 'g'}`} style={{ height: 34 }} aria-pressed={tool === 'a'} onClick={() => setTool('a')}><Icon name="arrow" />Seta<span className="kbd">A</span></button>
+            <button className={`btn ${tool === 'l' ? 'on' : 'g'}`} style={{ height: 34 }} aria-pressed={tool === 'l'} onClick={() => setTool('l')}><Icon name="line" />Linha<span className="kbd">L</span></button>
+          </motion.div>
+        )}
       </AnimatePresence>
       <div className="float row" role="toolbar" aria-label="Ferramentas" style={{ padding: 4, borderRadius: 12, gap: 2 }}>
+        {small(locked ? 'Ferramenta fica ativa depois de usar' : 'Manter ferramenta ativa', locked ? 'lock' : 'unlock', onLock, 'Q', locked)}
+        <span className="divider-v" style={{ margin: '0 2px' }} />
         {TOOLS.map(([k, n, key, icon]) => (
           <span className="tt" key={k}>
-            <button className={`btn i ${tool === k ? 'on' : 'g'}`} style={{ width: 36, height: 36 }} aria-label={n} aria-pressed={tool === k} onClick={() => setTool(k)}>
+            <button className={`btn i ${tool === k || (k === 'a' && tool === 'l') ? 'on' : 'g'}`} style={{ width: 36, height: 36 }} aria-label={n} aria-pressed={tool === k} onClick={() => setTool(k)}>
               <Icon name={icon} className="lg" />
             </button>
             <span className="tip"><span className="tipb">{n}<span className="kbd">{key}</span></span></span>
@@ -379,6 +395,9 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
             <span className="tip"><span className="tipb">Gravar tela</span></span>
           </span>
         )}
+        {small('Biblioteca', 'library', onLibrary, 'Alt+B', libOn)}
+        {small('Exportar imagem', 'download', onExport, 'Ctrl+Shift+E')}
+        {small('Atalhos do teclado', 'keyboard', onKeys, '?')}
         <span className="divider-v" style={{ margin: '0 4px' }} />
         <button className={`btn ${aiOn ? 'on' : 'g'}`} style={{ height: 36 }} onClick={onClaude} aria-pressed={aiOn}><Icon name="spark" />Claude<span className="kbd" style={{ marginLeft: 2 }}>⌘J</span></button>
       </div>

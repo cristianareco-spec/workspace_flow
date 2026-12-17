@@ -6,7 +6,8 @@ const { schema: MAP_SCHEMA, system: MAP_SYSTEM } = require('./map-schema.json');
 
 const COLORS = ['amarelo', 'laranja', 'rosa', 'roxo', 'azul', 'verde', 'cinza', 'branco'];
 const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document'];
-const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'checklist', 'link', 'fase'];
+const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase'];
+const HEADS = ['nenhuma', 'seta', 'triangulo', 'ponto', 'barra', 'losango'];
 
 const where = {
   espaco_id: { type: 'string', description: 'Id do espaço (veja listar_espacos).' },
@@ -25,13 +26,28 @@ const props = {
   cor: { type: 'string', enum: COLORS },
   forma: { type: 'string', enum: SHAPES, description: 'Para tipo forma: rect, round (cartão), pill (início/fim), ellipse, diamond (decisão), hexagon (preparação), parallelogram (entrada/saída), cylinder (banco de dados), document.' },
   tamanho: { type: 'string', enum: ['s', 'm', 'l', 'xl'], description: 'Tamanho do texto (texto e forma).' },
-  traco_a_mao: { type: 'boolean', description: 'Forma com traço de rascunho, feito à mão.' },
-  contorno: { type: 'boolean', description: 'Forma só com contorno, sem fundo.' },
+  traco_a_mao: { type: 'boolean', description: 'Atalho para rugosidade 1 (traço de rascunho, feito à mão).' },
+  contorno: { type: 'boolean', description: 'Forma só com contorno, sem fundo (o mesmo que preenchimento nenhum).' },
+  traco: { type: 'string', enum: ['tinta', 'acento', ...COLORS], description: 'Cor do traço e do texto (formas, setas, textos, rascunhos). tinta = cor do texto do tema; acento = cor de destaque da marca.' },
+  preenchimento: { type: 'string', enum: ['nenhum', 'solido', 'hachura', 'hachura_cruzada', 'pontos', 'zigue_zague'], description: 'Fundo da forma. Hachuras dão aparência de desenho à mão.' },
+  espessura: { type: 'string', enum: ['fino', 'medio', 'grosso'], description: 'Espessura do traço.' },
+  estilo_traco: { type: 'string', enum: ['continuo', 'tracejado', 'pontilhado'] },
+  rugosidade: { type: 'number', enum: [0, 1, 2], description: 'Traço à mão: 0 preciso, 1 rascunho, 2 bem solto.' },
+  cantos: { type: 'string', enum: ['retos', 'arredondados'] },
+  opacidade: { type: 'number', description: '10 a 100.' },
+  fonte: { type: 'string', enum: ['normal', 'mao', 'codigo'], description: 'mao = letra manuscrita (estilo quadro branco).' },
+  alinhamento: { type: 'string', enum: ['esquerda', 'centro', 'direita'], description: 'Alinhamento do texto (texto e nota).' },
+  pontos: { type: 'array', items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, description: 'Seta: pontos [x, y] no quadro, do início ao fim (2 ou mais). Ou use de/para.' },
+  de: { type: 'string', description: 'Seta: id ou ref do elemento de onde ela sai (a ponta encosta na borda).' },
+  para: { type: 'string', description: 'Seta: id ou ref do elemento onde ela chega.' },
+  ponta_inicio: { type: 'string', enum: HEADS, description: 'Seta: ponta do início (padrão nenhuma).' },
+  ponta_fim: { type: 'string', enum: HEADS, description: 'Seta: ponta do fim (padrão seta). Use nenhuma nas duas para uma linha simples.' },
+  formato_seta: { type: 'string', enum: ['reta', 'curva', 'cotovelo'] },
   minutos: { type: 'number' },
   responsavel: { type: 'string', description: 'Iniciais ou nome da pessoa.' },
   status: { type: 'string', enum: ['pendente', 'revisao', 'pronta'] },
   data: { type: 'string', description: 'Data do marco, por exemplo 12 JAN.' },
-  rotulo: { type: 'string', description: 'Rótulo curto: prazo da fase (ex.: 2 SEMANAS) ou etiqueta da nota (ex.: RISCO).' },
+  rotulo: { type: 'string', description: 'Rótulo curto: prazo da fase (ex.: 2 SEMANAS), etiqueta da nota (ex.: RISCO) ou texto no meio da seta.' },
   estado: { type: 'string', enum: ['concluida', 'ativa', 'proxima'], description: 'Situação da fase.' },
   itens: { type: 'array', items: { type: 'object', properties: { texto: { type: 'string' }, feito: { type: 'boolean' } }, required: ['texto'] } },
   url: { type: 'string' },
@@ -65,7 +81,7 @@ const TOOLS = [
   },
   {
     name: 'criar_elementos',
-    description: 'Cria elementos no quadro na hora (sem rascunho) e as ligações entre eles. Use ref para ligar elementos criados na mesma chamada. Sem x/y, o app encaixa ao lado do que existe (ou dentro da fase informada). Para fluxogramas use tipo forma com forma pill (início/fim), round (passo), diamond (decisão).',
+    description: 'Cria elementos no quadro na hora (sem rascunho) e as ligações entre eles. Use ref para ligar elementos criados na mesma chamada. Sem x/y, o app encaixa ao lado do que existe (ou dentro da fase informada). Para fluxogramas use tipo forma com forma pill (início/fim), round (passo), diamond (decisão). Tipo seta desenha setas e linhas livres (pontos ou de/para), com estilo de quadro branco se quiser (rugosidade, fonte mao, hachura).',
     input_schema: {
       type: 'object',
       properties: {
@@ -123,6 +139,7 @@ Como trabalhar:
 - Leia o quadro (ler_quadro) antes de editar algo que já existe; use os ids que ele devolve.
 - Para um mapa inteiro de implantação, treinamento ou planejamento, use desenhar_mapa (entra como rascunho para revisão). Para ajustes, fluxogramas e anotações, use criar_elementos e editar_elementos, que valem na hora.
 - Fluxogramas: formas pill para início e fim, round para passos, diamond para decisões, com ligações rotuladas (Sim / Não). Organize de cima para baixo ou da esquerda para a direita, com espaço de 60 a 100 px entre os elementos.
+- Estilo de quadro branco (como Excalidraw) quando pedirem algo informal, rascunho ou explicação visual: rugosidade 1, fonte mao, preenchimento hachura e setas (tipo seta) curvas apontando para o que importa. Ligações (ligacoes) servem para fluxo entre etapas; setas livres servem para anotar e destacar.
 - Cada etapa pode ter um workspace interno (etapa_id): use para o detalhe da etapa, como roteiro, telas do sistema, exercícios e materiais.
 - Conteúdo de etapas deve vir pronto para usar: objetivo, passo a passo, falas sugeridas, exercício e como verificar.
 - Escreva em português do Brasil, direto e concreto, sem jargão. Responda curto no chat: diga o que fez e o que a pessoa pode olhar.

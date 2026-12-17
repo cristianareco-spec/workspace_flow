@@ -20,8 +20,34 @@ const str = (v: unknown) => (v == null ? undefined : String(v));
 const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
 
 const KIND_IN: Record<string, TramaNode['type']> = {
-  etapa: 'step', decisao: 'decision', marco: 'milestone', nota: 'note', texto: 'text', forma: 'shape', checklist: 'checklist', link: 'link', fase: 'phase',
+  etapa: 'step', decisao: 'decision', marco: 'milestone', nota: 'note', texto: 'text', forma: 'shape', seta: 'line', checklist: 'checklist', link: 'link', fase: 'phase',
 };
+/* Estilos de desenho: nomes da IA ↔ dados do quadro. */
+const HEAD_IN: Record<string, string> = { nenhuma: 'none', seta: 'arrow', triangulo: 'triangle', ponto: 'dot', barra: 'bar', losango: 'diamond' };
+const FILL_IN: Record<string, string> = { nenhum: 'none', solido: 'solid', hachura: 'hachure', hachura_cruzada: 'cross-hatch', pontos: 'dots', zigue_zague: 'zigzag' };
+const WIDTH_IN: Record<string, number> = { fino: 1, medio: 2, grosso: 4 };
+const DASH_IN: Record<string, string> = { continuo: 'solid', tracejado: 'dashed', pontilhado: 'dotted' };
+const FONT_IN: Record<string, string> = { normal: 'sans', mao: 'hand', codigo: 'mono' };
+const ALIGN_IN: Record<string, string> = { esquerda: 'left', centro: 'center', direita: 'right' };
+const LSHAPE_IN: Record<string, string> = { reta: 'straight', curva: 'curve', cotovelo: 'elbow' };
+const flipMap = (m: Record<string, string | number>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [String(v), k]));
+const HEAD_OUT = flipMap(HEAD_IN), FILL_OUT = flipMap(FILL_IN), WIDTH_OUT = flipMap(WIDTH_IN), DASH_OUT = flipMap(DASH_IN), FONT_OUT = flipMap(FONT_IN), ALIGN_OUT = flipMap(ALIGN_IN), LSHAPE_OUT = flipMap(LSHAPE_IN);
+const INKS = ['tinta', 'acento', ...COLORS];
+const LINE_PAD = 18;
+/** Caixa e pontos relativos de uma seta a partir de pontos absolutos. */
+function lineBox(abs: [number, number][]) {
+  const xs = abs.map((p) => p[0]), ys = abs.map((p) => p[1]);
+  const x0 = Math.min(...xs) - LINE_PAD, y0 = Math.min(...ys) - LINE_PAD;
+  return { x: x0, y: y0, w: Math.round(Math.max(...xs) - x0 + LINE_PAD), h: Math.round(Math.max(...ys) - y0 + LINE_PAD), points: abs.map(([x, y]) => [+(x - x0).toFixed(1), +(y - y0).toFixed(1)] as [number, number]) };
+}
+/** Ponto na borda da caixa b, na direção do ponto alvo. */
+function edgePoint(b: { x: number; y: number; w: number; h: number }, to: { x: number; y: number }, gap = 6): [number, number] {
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  const dx = to.x - cx, dy = to.y - cy;
+  if (!dx && !dy) return [cx, cy];
+  const s = Math.min(Math.abs((b.w / 2 + gap) / (dx || 1e-9)), Math.abs((b.h / 2 + gap) / (dy || 1e-9)));
+  return [+(cx + dx * s).toFixed(1), +(cy + dy * s).toFixed(1)];
+}
 const KIND_OUT: Record<string, string> = Object.fromEntries(Object.entries(KIND_IN).map(([k, v]) => [v, k]));
 Object.assign(KIND_OUT, { doc: 'documento', image: 'imagem', media: 'video', draw: 'rascunho' });
 const STATUS_IN: Record<string, string> = { pendente: 'pending', revisao: 'review', pronta: 'ok' };
@@ -30,7 +56,7 @@ const STATE_IN: Record<string, string> = { concluida: 'done', ativa: 'active', p
 const STATE_OUT: Record<string, string> = { done: 'concluida', active: 'ativa', next: 'proxima' };
 const DEFAULT_SIZE: Record<string, { w: number; h: number }> = {
   step: { w: 280, h: 104 }, decision: { w: 240, h: 84 }, milestone: { w: 200, h: 32 }, note: { w: 280, h: 120 }, text: { w: 240, h: 36 },
-  shape: { w: 170, h: 88 }, checklist: { w: 280, h: 150 }, link: { w: 260, h: 64 }, phase: { w: 1000, h: 880 },
+  shape: { w: 170, h: 88 }, line: { w: 200, h: 40 }, checklist: { w: 280, h: 150 }, link: { w: 260, h: 64 }, phase: { w: 1000, h: 880 },
   doc: { w: 280, h: 170 }, image: { w: 220, h: 150 }, media: { w: 280, h: 180 }, draw: { w: 100, h: 100 },
 };
 
@@ -87,6 +113,24 @@ function describe(n: TramaNode, all: TramaNode[]) {
   if (d.shape) out.forma = d.shape;
   if (d.size) out.tamanho = d.size;
   if (d.sketch) out.traco_a_mao = true;
+  if (d.ink) out.traco = d.ink;
+  if (d.fill) out.preenchimento = FILL_OUT[String(d.fill)];
+  if (d.strokeWidth) out.espessura = WIDTH_OUT[String(d.strokeWidth)];
+  if (d.strokeStyle && d.strokeStyle !== 'solid') out.estilo_traco = DASH_OUT[String(d.strokeStyle)];
+  if (d.rough) out.rugosidade = d.rough;
+  if (d.edges) out.cantos = d.edges === 'sharp' ? 'retos' : 'arredondados';
+  if (d.opacity != null && Number(d.opacity) < 100) out.opacidade = d.opacity;
+  if (d.font && d.font !== 'sans') out.fonte = FONT_OUT[String(d.font)];
+  if (d.align) out.alinhamento = ALIGN_OUT[String(d.align)];
+  if (d.locked) out.travado = true;
+  if (d.group) out.grupo = d.group;
+  if (n.type === 'line') {
+    delete out.forma;
+    out.pontos = ((d.points as [number, number][]) ?? []).map(([x, y]) => [Math.round(x + a.x), Math.round(y + a.y)]);
+    out.ponta_inicio = HEAD_OUT[String(d.start ?? 'none')];
+    out.ponta_fim = HEAD_OUT[String(d.end ?? 'arrow')];
+    if (d.shape) out.formato_seta = LSHAPE_OUT[String(d.shape)];
+  }
   if (d.minutes != null) out.minutos = d.minutes;
   if (d.owner) out.responsavel = useTrama.getState().people[String(d.owner)]?.name ?? d.owner;
   if (d.status) out.status = STATUS_OUT[String(d.status)] ?? d.status;
@@ -117,6 +161,16 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
   const color = str(p.cor);
   if (color && (COLORS as readonly string[]).includes(color)) d.color = color;
   if (p.tamanho && ['s', 'm', 'l', 'xl'].includes(String(p.tamanho))) d.size = p.tamanho;
+  // Estilo de desenho (formas, setas, textos, notas e rascunhos).
+  const ink = str(p.traco);
+  if (ink && INKS.includes(ink) && type !== 'note') d.ink = ink;
+  if (p.espessura && WIDTH_IN[String(p.espessura)]) { d.strokeWidth = WIDTH_IN[String(p.espessura)]; delete d.stroke; }
+  if (p.estilo_traco && DASH_IN[String(p.estilo_traco)]) d.strokeStyle = DASH_IN[String(p.estilo_traco)];
+  if (num(p.rugosidade) != null) { d.rough = Math.max(0, Math.min(2, Math.round(num(p.rugosidade)!))); delete d.sketch; }
+  else if (p.traco_a_mao !== undefined && (type === 'shape' || type === 'line')) { d.rough = p.traco_a_mao ? 1 : 0; delete d.sketch; }
+  if (num(p.opacidade) != null) d.opacity = Math.max(10, Math.min(100, num(p.opacidade)!));
+  if (p.fonte && FONT_IN[String(p.fonte)]) d.font = FONT_IN[String(p.fonte)];
+  if (p.alinhamento && ALIGN_IN[String(p.alinhamento)]) d.align = ALIGN_IN[String(p.alinhamento)];
   if (type === 'step') {
     set('title', str(p.titulo)); set('body', str(p.conteudo)); set('minutes', num(p.minutos));
     if (p.responsavel !== undefined) d.owner = person(p.responsavel);
@@ -128,8 +182,14 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
   else if (type === 'shape') {
     set('text', str(p.texto ?? p.titulo));
     if (p.forma && (SHAPES as readonly string[]).includes(String(p.forma))) d.shape = p.forma;
-    if (p.traco_a_mao !== undefined) d.sketch = !!p.traco_a_mao;
-    if (p.contorno !== undefined) d.outline = !!p.contorno;
+    if (p.contorno !== undefined) { d.fill = p.contorno ? 'none' : 'solid'; delete d.outline; }
+    if (p.preenchimento && FILL_IN[String(p.preenchimento)]) { d.fill = FILL_IN[String(p.preenchimento)]; delete d.outline; }
+    if (p.cantos) d.edges = p.cantos === 'retos' ? 'sharp' : 'round';
+  } else if (type === 'line') {
+    if (p.rotulo !== undefined || p.texto !== undefined) set('label', str(p.rotulo ?? p.texto));
+    if (p.ponta_inicio && HEAD_IN[String(p.ponta_inicio)]) d.start = HEAD_IN[String(p.ponta_inicio)];
+    if (p.ponta_fim && HEAD_IN[String(p.ponta_fim)]) d.end = HEAD_IN[String(p.ponta_fim)];
+    if (p.formato_seta && LSHAPE_IN[String(p.formato_seta)]) d.shape = LSHAPE_IN[String(p.formato_seta)];
   } else if (type === 'checklist') {
     set('title', str(p.titulo));
     if (Array.isArray(p.itens)) d.items = (p.itens as unknown[]).map((i) => (typeof i === 'string' ? { t: i, done: false } : { t: String((i as Rec).texto ?? ''), done: !!(i as Rec).feito }));
@@ -150,11 +210,44 @@ function defaults(type: string, n: string): Rec {
     case 'note': return { text: '' };
     case 'text': return { text: '' };
     case 'shape': return { shape: 'round', text: '', color: 'branco' };
+    case 'line': return { points: [[LINE_PAD, LINE_PAD], [200 - LINE_PAD, LINE_PAD]], end: 'arrow' };
     case 'checklist': return { title: 'Checklist', items: [] };
     case 'link': return { title: 'Link', url: '' };
     case 'phase': return { title: 'Nova fase', state: 'next', label: 'SEM DATA', w: 1000, h: 880 };
     default: return {};
   }
+}
+
+/** Pontos absolutos de uma seta: pontos informados, ou da borda de um elemento até a borda do outro. */
+function linePoints(e: Rec, all: TramaNode[], ids: Map<string, string>, cur?: TramaNode): [number, number][] {
+  const raw = Array.isArray(e.pontos) ? (e.pontos as unknown[]) : [];
+  const pts = raw.map((q) => (Array.isArray(q) ? [num(q[0]), num(q[1])] : [num((q as Rec)?.x), num((q as Rec)?.y)]))
+    .filter((q): q is [number, number] => q[0] != null && q[1] != null);
+  const boxOf = (ref: unknown) => {
+    const n = ref ? all.find((x) => x.id === (ids.get(String(ref)) ?? String(ref))) : undefined;
+    if (ref && !n) throw new Error(`Elemento "${String(ref)}" não encontrado para a seta.`);
+    if (!n) return undefined;
+    const a = absOf(n, all), s = sizeOf(n);
+    return { x: a.x, y: a.y, w: s.w, h: s.h };
+  };
+  const from = boxOf(e.de), to = boxOf(e.para);
+  if (from || to) {
+    const mid = pts.length ? pts : [];
+    const cOf = (b: { x: number; y: number; w: number; h: number }) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+    const start = from ? edgePoint(from, mid[0] ? { x: mid[0][0], y: mid[0][1] } : to ? cOf(to) : { x: from.x + from.w + 100, y: from.y + from.h / 2 }) : pts[0];
+    const last = mid.length ? { x: mid[mid.length - 1][0], y: mid[mid.length - 1][1] } : from ? cOf(from) : undefined;
+    const end = to ? edgePoint(to, last ?? cOf(to)) : pts[pts.length - 1];
+    if (!start || !end) throw new Error('Informe pontos ou de/para para a seta.');
+    const inner = from && to ? mid : from ? mid.slice(0, -1) : mid.slice(1);
+    return [start, ...inner, end];
+  }
+  if (pts.length >= 2) return pts;
+  if (cur) {
+    const a = absOf(cur, all);
+    return ((cur.data as { points: [number, number][] }).points).map(([x, y]) => [x + a.x, y + a.y] as [number, number]);
+  }
+  const x = num(e.x) ?? 0, y = num(e.y) ?? 0;
+  return [[x, y], [x + (num(e.largura) ?? 160), y + (num(e.altura) ?? 0)]];
 }
 
 /** Próximo lugar livre: dentro da fase (abaixo dos itens) ou à direita de tudo. */
@@ -250,8 +343,9 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       const ids = new Map<string, string>();
       const placed = new Map<string, { x: number; y: number; w: number; h: number }[]>();
       const created: TramaNode[] = [];
-      // Fases primeiro, para os itens poderem morar nelas na mesma chamada.
-      const order = [...list].sort((a, b) => (a.tipo === 'fase' ? -1 : 0) - (b.tipo === 'fase' ? -1 : 0));
+      // Fases primeiro (os itens moram nelas) e setas por último (ligam itens da mesma chamada).
+      const rank = (e: Rec) => (e.tipo === 'fase' ? 0 : e.tipo === 'seta' ? 2 : 1);
+      const order = [...list].sort((a, b) => rank(a) - rank(b));
       for (const e of order) {
         const type = KIND_IN[String(e.tipo)];
         if (!type) throw new Error(`Tipo desconhecido: ${String(e.tipo)}`);
@@ -268,6 +362,14 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
         if (type === 'phase') { data.w = Math.round(w); data.h = Math.round(h); }
         let pos: { x: number; y: number };
         const bucket = placed.get(parent?.id ?? '') ?? [];
+        if (type === 'line') {
+          const abs = linePoints(e, all, ids);
+          const g = lineBox(abs);
+          data.points = g.points;
+          const node: TramaNode = { id, type, position: parent ? { x: g.x - parent.position.x, y: g.y - parent.position.y } : { x: g.x, y: g.y }, width: g.w, height: g.h, data, ...(parent ? { parentId: parent.id } : {}) };
+          created.push(node);
+          continue;
+        }
         if (num(e.x) != null && num(e.y) != null) pos = parent ? { x: num(e.x)! - parent.position.x, y: num(e.y)! - parent.position.y } : { x: num(e.x)!, y: num(e.y)! };
         else pos = freeSpot(all, parent, w, h, bucket);
         bucket.push({ ...pos, w, h });
@@ -299,6 +401,13 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
         const cur = nodes.find((n) => n.id === id);
         if (!cur) { missing.push(id); continue; }
         let next: TramaNode = { ...cur, data: dataFrom(cur.type!, m, cur.data as Rec) };
+        if (cur.type === 'line' && (Array.isArray(m.pontos) || m.de || m.para)) {
+          const g = lineBox(linePoints(m, nodes, new Map(), cur));
+          const ph = cur.parentId ? nodes.find((n) => n.id === cur.parentId) : undefined;
+          next = { ...next, position: { x: g.x - (ph?.position.x ?? 0), y: g.y - (ph?.position.y ?? 0) }, width: g.w, height: g.h, data: { ...next.data, points: g.points } };
+          nodes = nodes.map((n) => (n.id === id ? next : n));
+          continue;
+        }
         if (m.fase !== undefined && cur.type !== 'phase') {
           const a = absOf(cur, nodes);
           const ph = m.fase ? nodes.find((n) => n.id === String(m.fase) && n.type === 'phase') : undefined;

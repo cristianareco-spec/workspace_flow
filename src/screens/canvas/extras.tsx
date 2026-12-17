@@ -1,0 +1,296 @@
+import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import { getNodesBounds, getViewportForBounds } from '@xyflow/react';
+import { toBlob, toSvg } from 'html-to-image';
+import { Icon } from '../../components/ui';
+import { useTrama, type LibItem } from '../../data/store';
+import { desktop } from '../../platform';
+import type { TramaEdge, TramaNode } from '../../data/types';
+import { sizeOf, absOf } from './arrange';
+
+/* ---------- Exportar imagem (PNG, SVG, copiar) ---------- */
+type Scope = 'all' | 'sel';
+/** Elementos de edição que não entram na imagem. */
+const SKIP = ['react-flow__resize-control', 'react-flow__handle', 'line-pt', 'react-flow__node-toolbar', 'react-flow__nodesselection', 'lock-ic', 'remote-cursor'];
+
+/** Tira a seleção da tela enquanto a imagem é gerada (a cor de destaque não entra na imagem). */
+export type Unselect = () => () => void;
+const frames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+
+async function render(nodes: TramaNode[], edges: TramaEdge[], opts: { scope: Scope; bg: boolean; scale: number; dark: boolean; unselect?: Unselect }, kind: 'png' | 'svg') {
+  const pick = opts.scope === 'sel' ? nodes.filter((n) => n.selected) : nodes;
+  const list = pick.length ? pick : nodes;
+  const ids = new Set(list.map((n) => n.id));
+  // Uma fase escolhida leva junto o que está dentro dela.
+  nodes.forEach((n) => { if (n.parentId && ids.has(n.parentId)) ids.add(n.id); });
+  const boxes = nodes.filter((n) => ids.has(n.id)).map((n) => ({ ...absOf(n, nodes), ...sizeOf(n) }));
+  const b = boxes.length
+    ? getNodesBounds(boxes.map((x, i) => ({ id: String(i), position: { x: x.x, y: x.y }, width: x.w, height: x.h, data: {} })))
+    : { x: 0, y: 0, width: 100, height: 100 };
+  const pad = 32;
+  const w = Math.ceil(b.width + pad * 2), h = Math.ceil(b.height + pad * 2);
+  const vp = getViewportForBounds(b, w, h, 0.05, 4, 0);
+  const el = document.querySelector('.react-flow__viewport') as HTMLElement;
+  const keepEdge = (id: string) => { const e = edges.find((x) => x.id === id); return !e || (ids.has(e.source) && ids.has(e.target)); };
+  const filter = (node: HTMLElement) => {
+    const cl = node.classList;
+    if (!cl) return true;
+    if (SKIP.some((c) => cl.contains(c))) return false;
+    if (cl.contains('react-flow__node') && node.dataset.id && !ids.has(node.dataset.id)) return false;
+    if (cl.contains('react-flow__edge') && node.dataset.id && !keepEdge(node.dataset.id)) return false;
+    return true;
+  };
+  const common = {
+    width: w, height: h, filter, pixelRatio: opts.scale,
+    backgroundColor: opts.bg ? getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || (opts.dark ? '#111' : '#fff') : undefined,
+    style: { width: `${w}px`, height: `${h}px`, transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` },
+  };
+  const restore = opts.unselect?.();
+  document.documentElement.classList.add('exporting');
+  try {
+    if (restore) await frames();
+    if (kind === 'svg') return await toSvg(el, common);
+    return await toBlob(el, common);
+  } finally {
+    document.documentElement.classList.remove('exporting');
+    restore?.();
+  }
+}
+
+async function saveBytes(name: string, data: Blob | string) {
+  if (desktop) {
+    const bytes = typeof data === 'string' ? decodeURIComponent(data.slice(data.indexOf(',') + 1)) : new Uint8Array(await data.arrayBuffer());
+    return desktop.app.exportFile(name, bytes);
+  }
+  const a = document.createElement('a');
+  a.download = name;
+  a.href = typeof data === 'string' ? data : URL.createObjectURL(data);
+  a.click();
+  if (typeof data !== 'string') window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return name;
+}
+
+export async function copyPng(nodes: TramaNode[], edges: TramaEdge[], scope: Scope, unselect?: Unselect) {
+  const blob = await render(nodes, edges, { scope, bg: true, scale: 2, dark: document.documentElement.dataset.theme === 'dark', unselect }, 'png');
+  if (!blob || !(blob instanceof Blob)) throw new Error('Não foi possível gerar a imagem');
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+}
+
+export function ExportDialog({ nodes: liveNodes, edges, name, onClose, say, unselect }: { nodes: TramaNode[]; edges: TramaEdge[]; name: string; onClose: () => void; say: (t: string) => void; unselect: Unselect }) {
+  // A seleção é lida uma vez: durante a geração ela some da tela e volta depois.
+  const [nodes] = useState(liveNodes);
+  const hasSel = nodes.some((n) => n.selected);
+  const [scope, setScope] = useState<Scope>(hasSel ? 'sel' : 'all');
+  const [bg, setBg] = useState(true);
+  const [scale, setScale] = useState(2);
+  const [busy, setBusy] = useState('');
+  const [preview, setPreview] = useState<string>('');
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'quadro';
+
+  useEffect(() => {
+    let off = false;
+    render(nodes, edges, { scope, bg, scale: 1, dark, unselect }, 'png').then((b) => { if (!off && b instanceof Blob) setPreview(URL.createObjectURL(b)); }).catch(() => {});
+    return () => { off = true; };
+  }, [scope, bg]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const run = async (what: 'png' | 'svg' | 'copy') => {
+    setBusy(what);
+    try {
+      if (what === 'copy') { await copyPng(nodes, edges, scope, unselect); say('Imagem copiada. Cole onde quiser'); }
+      else {
+        const out = await render(nodes, edges, { scope, bg, scale, dark, unselect }, what);
+        if (!out) throw new Error('vazio');
+        const r = await saveBytes(`${slug}.${what}`, out as Blob | string);
+        if (r) say(`Imagem salva: ${r}`);
+      }
+      onClose();
+    } catch (err) {
+      say(`Não deu para exportar: ${String((err as Error)?.message ?? err)}`);
+    } finally { setBusy(''); }
+  };
+
+  return (
+    <div className="dialog-back" onMouseDown={onClose}>
+      <div className="dialog float pop export-dlg" role="dialog" aria-label="Exportar imagem" onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+        <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
+          <span style={{ fontWeight: 600 }}>Exportar imagem</span>
+          <button className="btn g i" aria-label="Fechar" onClick={onClose}><Icon name="x" /></button>
+        </div>
+        <div style={{ padding: 16, display: 'grid', gridTemplateColumns: '1fr 220px', gap: 16 }}>
+          <div className={`export-prev${bg ? '' : ' checker'}`}>{preview ? <img src={preview} alt="Prévia da imagem" /> : <span className="t3">Gerando prévia…</span>}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div>
+              <div className="mono t3" style={{ marginBottom: 6 }}>O QUE EXPORTAR</div>
+              <div className="seg">
+                <button className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')}>Quadro todo</button>
+                <button className={scope === 'sel' ? 'on' : ''} disabled={!hasSel} onClick={() => setScope('sel')}>Seleção</button>
+              </div>
+            </div>
+            <label className="row" style={{ gap: 8, cursor: 'pointer' }}>
+              <input type="checkbox" checked={bg} onChange={(e) => setBg(e.target.checked)} /> Fundo do quadro
+            </label>
+            <div>
+              <div className="mono t3" style={{ marginBottom: 6 }}>ESCALA</div>
+              <div className="seg">
+                {[1, 2, 3].map((s) => <button key={s} className={scale === s ? 'on' : ''} onClick={() => setScale(s)}>{s}×</button>)}
+              </div>
+            </div>
+            <div style={{ flex: 1 }} />
+            <button className="btn p" disabled={!!busy} onClick={() => run('png')}><Icon name="download" />{busy === 'png' ? 'Gerando…' : 'Salvar PNG'}</button>
+            <button className="btn" disabled={!!busy} onClick={() => run('svg')}><Icon name="download" />{busy === 'svg' ? 'Gerando…' : 'Salvar SVG'}</button>
+            <button className="btn" disabled={!!busy} onClick={() => run('copy')}><Icon name="copy" />{busy === 'copy' ? 'Copiando…' : 'Copiar como PNG'}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Biblioteca de elementos ---------- */
+const S = (id: string, x: number, y: number, w: number, h: number, data: Record<string, unknown>): TramaNode => ({ id, type: 'shape', position: { x, y }, width: w, height: h, data: { color: 'branco', ...data } });
+const L = (id: string, pts: [number, number][], data: Record<string, unknown> = {}): TramaNode => {
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs) - 18, y0 = Math.min(...ys) - 18;
+  return { id, type: 'line', position: { x: x0, y: y0 }, width: Math.max(...xs) - x0 + 18, height: Math.max(...ys) - y0 + 18, data: { points: pts.map(([x, y]) => [x - x0, y - y0]), end: 'arrow', ...data } };
+};
+const BUILTIN: Omit<LibItem, 'at'>[] = [
+  { id: 'b-flow', name: 'Fluxo simples', nodes: [
+    S('a', 0, 0, 150, 56, { shape: 'pill', text: 'Início', color: 'verde' }), L('l1', [[75, 56], [75, 110]]),
+    S('b', -10, 110, 170, 80, { shape: 'round', text: 'Processo' }), L('l2', [[75, 190], [75, 240]]),
+    S('c', 5, 240, 140, 110, { shape: 'diamond', text: 'Decisão?', color: 'amarelo' }),
+  ], edges: [] },
+  { id: 'b-yesno', name: 'Decisão sim/não', nodes: [
+    S('d', 0, 0, 150, 110, { shape: 'diamond', text: 'Aprovado?', color: 'amarelo' }),
+    L('l1', [[150, 55], [240, 55]], { label: 'Sim' }), S('y', 240, 20, 150, 70, { shape: 'round', text: 'Seguir', color: 'verde' }),
+    L('l2', [[75, 110], [75, 190]], { label: 'Não' }), S('n', 0, 190, 150, 70, { shape: 'round', text: 'Corrigir', color: 'rosa' }),
+  ], edges: [] },
+  { id: 'b-system', name: 'Sistema e banco', nodes: [
+    S('s', 0, 0, 170, 90, { shape: 'rect', text: 'Sistema', color: 'azul', edges: 'round' }),
+    L('l', [[170, 45], [250, 45]], { start: 'arrow' }),
+    S('db', 250, 0, 120, 100, { shape: 'cylinder', text: 'Banco', color: 'roxo' }),
+  ], edges: [] },
+  { id: 'b-doc', name: 'Documento e entrada', nodes: [
+    S('i', 0, 0, 170, 80, { shape: 'parallelogram', text: 'Entrada', color: 'laranja' }),
+    L('l', [[85, 80], [85, 140]]),
+    S('d', 0, 140, 170, 90, { shape: 'document', text: 'Relatório', color: 'branco' }),
+  ], edges: [] },
+  { id: 'b-sketch', name: 'Rascunho à mão', nodes: [
+    S('a', 0, 0, 170, 90, { shape: 'rect', text: 'Ideia', rough: 1, fill: 'hachure', color: 'amarelo', font: 'hand' }),
+    L('l', [[170, 45], [260, 45]], { rough: 1, shape: 'curve' }),
+    S('b', 260, 0, 170, 90, { shape: 'ellipse', text: 'Resultado', rough: 1, fill: 'cross-hatch', color: 'verde', font: 'hand' }),
+  ], edges: [] },
+  { id: 'b-callout', name: 'Destaque com seta', nodes: [
+    { id: 't', type: 'text', position: { x: 0, y: 0 }, data: { text: 'Atenção aqui', size: 'l', ink: 'rosa', font: 'hand' } },
+    L('l', [[60, 44], [40, 90], [110, 130]], { ink: 'rosa', shape: 'curve', rough: 1, strokeWidth: 2 }),
+  ], edges: [] },
+];
+
+/** Miniatura do item: caixas e linhas simplificadas. */
+function Thumb({ nodes }: { nodes: TramaNode[] }) {
+  const boxes = nodes.map((n) => ({ n, x: n.position.x, y: n.position.y, w: n.width ?? 160, h: n.height ?? 60 }));
+  const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y));
+  const x1 = Math.max(...boxes.map((b) => b.x + b.w)), y1 = Math.max(...boxes.map((b) => b.y + b.h));
+  return (
+    <svg viewBox={`${x0 - 8} ${y0 - 8} ${x1 - x0 + 16} ${y1 - y0 + 16}`} width="100%" height="100%" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+      {boxes.map(({ n, x, y, w, h }) => {
+        const d = n.data as { shape?: string; color?: string; points?: [number, number][] };
+        const fill = d.color ? `var(--c-${d.color}-bg)` : 'none';
+        const st = { stroke: 'var(--text-2)', strokeWidth: Math.max(2, (x1 - x0) / 90), fill };
+        if (n.type === 'line' && d.points) return <polyline key={n.id} points={d.points.map(([px, py]) => `${px + x},${py + y}`).join(' ')} {...st} fill="none" />;
+        if (n.type === 'text') return <rect key={n.id} x={x} y={y + h / 3} width={w * 0.8} height={h / 4} rx={2} fill="var(--text-3)" />;
+        if (d.shape === 'ellipse') return <ellipse key={n.id} cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} {...st} />;
+        if (d.shape === 'diamond') return <path key={n.id} d={`M${x + w / 2} ${y}L${x + w} ${y + h / 2}L${x + w / 2} ${y + h}L${x} ${y + h / 2}Z`} {...st} />;
+        if (d.shape === 'pill') return <rect key={n.id} x={x} y={y} width={w} height={h} rx={h / 2} {...st} />;
+        return <rect key={n.id} x={x} y={y} width={w} height={h} rx={d.shape === 'rect' ? 2 : 10} {...st} />;
+      })}
+    </svg>
+  );
+}
+
+export function LibraryPanel({ onInsert, onAddSelection, canAdd, onClose }: { onInsert: (item: Pick<LibItem, 'nodes' | 'edges'>) => void; onAddSelection: () => void; canAdd: boolean; onClose: () => void }) {
+  const mine = useTrama((s) => s.library);
+  const remove = useTrama((s) => s.removeLibrary);
+  const [q, setQ] = useState('');
+  const list = useMemo(() => {
+    const k = q.trim().toLowerCase();
+    const f = (x: { name: string }) => !k || x.name.toLowerCase().includes(k);
+    return { mine: mine.filter(f), builtin: BUILTIN.filter(f) };
+  }, [mine, q]);
+  const card = (it: Pick<LibItem, 'id' | 'name' | 'nodes' | 'edges'>, own: boolean) => (
+    <div key={it.id} className="lib-card">
+      <button className="lib-thumb" onClick={() => onInsert(it)} aria-label={`Inserir ${it.name}`} draggable={false}><Thumb nodes={it.nodes} /></button>
+      <div className="row" style={{ gap: 4 }}>
+        <span className="ell grow" style={{ fontSize: 12 }}>{it.name}</span>
+        {own && <button className="btn g i sm" aria-label={`Remover ${it.name} da biblioteca`} onClick={() => remove(it.id)}><Icon name="trash" /></button>}
+      </div>
+    </div>
+  );
+  return (
+    <motion.aside className="float lib-panel nodrag nopan" aria-label="Biblioteca"
+      initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 12 }} transition={{ type: 'spring', stiffness: 460, damping: 36 }}>
+      <div className="row" style={{ justifyContent: 'space-between', padding: '10px 10px 6px 14px' }}>
+        <span style={{ fontWeight: 600 }}>Biblioteca</span>
+        <button className="btn g i" aria-label="Fechar biblioteca" onClick={onClose}><Icon name="x" /></button>
+      </div>
+      <div style={{ padding: '0 10px 8px' }}>
+        <input className="field" placeholder="Buscar na biblioteca" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%' }} />
+      </div>
+      <div className="lib-scroll">
+        <div className="row" style={{ justifyContent: 'space-between', padding: '4px 4px 6px' }}>
+          <span className="mono t3">MEUS ITENS</span>
+          <button className="btn sm" disabled={!canAdd} onClick={onAddSelection}><Icon name="plus" />Adicionar seleção</button>
+        </div>
+        {list.mine.length ? <div className="lib-grid">{list.mine.map((it) => card(it, true))}</div>
+          : <p className="t3" style={{ fontSize: 12, margin: '2px 4px 12px' }}>Selecione elementos no quadro e use “Adicionar seleção” para guardar e reutilizar em qualquer espaço.</p>}
+        <div className="mono t3" style={{ padding: '10px 4px 6px' }}>PRONTOS</div>
+        <div className="lib-grid">{list.builtin.map((it) => card(it, false))}</div>
+      </div>
+    </motion.aside>
+  );
+}
+
+/* ---------- Atalhos ---------- */
+const SHORTCUTS: [string, [string, string][]][] = [
+  ['Ferramentas', [
+    ['Selecionar', 'V'], ['Mão (mover o quadro)', 'H ou Espaço'], ['Etapa', 'E'], ['Decisão', 'D'], ['Nota', 'N'], ['Texto', 'T'],
+    ['Forma', 'R'], ['Seta', 'A'], ['Linha', 'L'], ['Rascunho à mão livre', 'P'], ['Borracha', 'X'], ['Laser (apontar)', 'K'],
+    ['Fase', 'F'], ['Conector', 'C'], ['Manter a ferramenta ativa', 'Q'],
+  ]],
+  ['Edição', [
+    ['Desfazer', 'Ctrl+Z'], ['Refazer', 'Ctrl+Shift+Z ou Ctrl+Y'], ['Duplicar', 'Ctrl+D'], ['Selecionar tudo', 'Ctrl+A'], ['Excluir', 'Delete'],
+    ['Copiar / colar', 'Ctrl+C / Ctrl+V'], ['Copiar / colar estilo', 'Ctrl+Alt+C / Ctrl+Alt+V'], ['Mover 1 px / 10 px', 'Setas / Shift+Setas'],
+    ['Editar texto', 'Enter ou duplo clique'], ['Trava ângulo da seta', 'Shift ao arrastar ponta'],
+  ]],
+  ['Organizar', [
+    ['Agrupar / desagrupar', 'Ctrl+G / Ctrl+Shift+G'], ['Travar / destravar', 'Ctrl+Shift+L'], ['Trazer para frente', 'Ctrl+]'], ['Enviar para trás', 'Ctrl+['],
+    ['Para frente de tudo', 'Ctrl+Shift+]'], ['Para trás de tudo', 'Ctrl+Shift+['], ['Espelhar horizontal / vertical', 'Shift+H / Shift+V'],
+  ]],
+  ['Visualizar', [
+    ['Buscar', 'Ctrl+K'], ['Zoom 100%', 'Ctrl+0'], ['Aproximar / afastar', 'Ctrl+ / Ctrl−'], ['Encaixar na grade', "Ctrl+'"], ['Guias de alinhamento', 'Alt+S'],
+    ['Modo zen', 'Alt+Z'], ['Biblioteca', 'Alt+B'], ['Exportar imagem', 'Ctrl+Shift+E'], ['Copiar como PNG', 'Shift+Alt+C'], ['Atalhos', '?'],
+  ]],
+];
+export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="dialog-back" onMouseDown={onClose}>
+      <div className="dialog float pop" role="dialog" aria-label="Atalhos do teclado" style={{ width: 760, maxWidth: 'calc(100vw - 40px)' }} onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+        <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
+          <span className="row" style={{ fontWeight: 600, gap: 8 }}><Icon name="keyboard" />Atalhos do teclado</span>
+          <button className="btn g i" aria-label="Fechar" autoFocus onClick={onClose}><Icon name="x" /></button>
+        </div>
+        <div className="keys-grid">
+          {SHORTCUTS.map(([title, rows]) => (
+            <section key={title}>
+              <div className="mono t3" style={{ marginBottom: 6 }}>{title.toUpperCase()}</div>
+              {rows.map(([label, key]) => (
+                <div key={label} className="keys-row"><span>{label}</span><span className="kbd">{key}</span></div>
+              ))}
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
