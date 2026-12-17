@@ -1,31 +1,36 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ConnectionMode, ReactFlow, ReactFlowProvider, SelectionMode, ViewportPortal, useEdgesState, useNodesState, useOnSelectionChange, useOnViewportChange, useReactFlow, useViewportStore,
+  ConnectionMode, NodeToolbar, Position, ReactFlow, ReactFlowProvider, SelectionMode, ViewportPortal, useEdgesState, useNodesState, useOnSelectionChange, useOnViewportChange, useReactFlow, useViewportStore,
   type Connection, type FinalConnectionState, type OnConnectEnd, type Viewport,
 } from '@xyflow/react';
 import { useReducedMotion } from 'motion/react';
 import { useTrama } from '../../data/store';
 import { config } from '../../config';
-import { KIND, type Attachment, type PhaseData, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
+import { KIND, type Attachment, type PhaseData, type ShapeKind, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { Icon, PersonName, Toast } from '../../components/ui';
-import { CanvasCtx, useCanvasUI } from './context';
+import { CanvasCtx, stepBoardKey, useCanvasUI, type PhaseAction } from './context';
+import { SelectionBar } from './SelectionBar';
 import { nodeTypes } from './nodes';
 import { EdgeMarkers, edgeTypes } from './edges';
-import { Inspector, MapAndZoom, QuickMenu, StructurePanel, TopBar, Toolbar, type Tool, type View } from './Chrome';
+import { Inspector, MapAndZoom, QuickMenu, StructurePanel, TopBar, Toolbar, type QuickKind, type Tool, type View } from './Chrome';
 import { AiPanel, type Turn } from './AiPanel';
 import { Cronograma, TrilhaView, orderedPhases } from './views';
 import { SearchPalette, ShareDialog } from './dialogs';
-import { storeFile } from '../../platform';
+import { desktop, storeFile } from '../../platform';
+import { useRec } from '../../components/Recorder';
 import { applyDraft, isDraft, layoutMap, type AiMap } from '../../ai/map';
 import { pdfPageCount } from './pdf';
+import { live as aiLive } from '../../ai/live';
+import { useChatUI } from '../../components/ChatDock';
 import { FocusPanel, type Annotation, type Rect } from './FocusPanel';
 
 export default function CanvasRoute() {
-  const { id = '' } = useParams();
+  const { id = '', step } = useParams();
+  const key = step ? stepBoardKey(id, step) : id;
   return (
-    <ReactFlowProvider key={id}>
-      <CanvasScreen spaceId={id} />
+    <ReactFlowProvider key={key}>
+      <CanvasScreen spaceId={id} stepId={step ?? null} />
     </ReactFlowProvider>
   );
 }
@@ -36,9 +41,12 @@ const MATERIAL = new Set(['doc', 'image', 'media', 'link', 'checklist', 'note'])
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
-function CanvasScreen({ spaceId }: { spaceId: string }) {
+function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | null }) {
   const space = useTrama((s) => s.spaces.find((x) => x.id === spaceId));
-  const board = useTrama((s) => s.boards[spaceId]) ?? EMPTY_BOARD;
+  const boardKey = stepId ? stepBoardKey(spaceId, stepId) : spaceId;
+  const board = useTrama((s) => s.boards[boardKey]) ?? EMPTY_BOARD;
+  const parentStep = useTrama((s) => (stepId ? s.boards[spaceId]?.nodes.find((n) => n.id === stepId) : undefined));
+  const navigate = useNavigate();
   const updateAiLog = useTrama((s) => s.updateAiLog);
   const saveBoard = useTrama((s) => s.saveBoard);
   const renameSpace = useTrama((s) => s.renameSpace);
@@ -51,6 +59,8 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
   useEffect(() => {
     if ((board.rev ?? 0) === seenRev.current) return;
     seenRev.current = board.rev ?? 0;
+    // A mudança veio de fora (IA, MCP): guarda o estado atual para poder desfazer.
+    history.current.push(structuredClone({ nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges }));
     setNodes(board.nodes);
     setEdges(board.edges);
   }, [board, setNodes, setEdges]);
@@ -58,6 +68,14 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
   const view = (params.get('view') as View | null) ?? 'mapa';
   const setView = useCallback((v: View) => setParams((p) => { const n = new URLSearchParams(p); if (v === 'mapa') n.delete('view'); else n.set('view', v); n.delete('node'); return n; }, { replace: true }), [setParams]);
   const [aiOpen, setAiOpen] = useState(false);
+  const chatOpen = useChatUI((s) => s.open);
+  const legacy = useChatUI((s) => s.legacy);
+  const legacySeen = useRef(legacy);
+  useEffect(() => { if (legacy !== legacySeen.current) { legacySeen.current = legacy; setAiOpen(true); } }, [legacy]);
+  const openClaude = useCallback((prompt?: string) => {
+    setAiOpen(false);
+    if (prompt) useChatUI.getState().ask(prompt); else useChatUI.getState().toggle();
+  }, []);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [review, setReview] = useState<{ batch?: string; ids: string[]; i: number } | null>(null);
   const [search, setSearch] = useState(false);
@@ -68,6 +86,9 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
   const reduce = useReducedMotion();
 
   const [tool, setTool] = useState<Tool>('v');
+  const [shapeKind, setShapeKind] = useState<ShapeKind>('round');
+  const [stroke, setStroke] = useState<{ pts: { x: number; y: number }[] } | null>(null);
+  const [leaving, setLeaving] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; flow: { x: number; y: number }; from: { node: string; handle: string } } | null>(null);
   const [toast, setToast] = useState<{ text: string; undo: boolean } | null>(null);
@@ -96,7 +117,11 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
     if (history.current.length > 60) history.current.shift();
   }, []);
   const undo = useCallback(() => {
-    const snap = history.current.pop();
+    // Pula pontos de restauração iguais ao que já está na tela (ex.: clique sem arrastar).
+    const sig = (x: Snapshot) => JSON.stringify([x.nodes.map((n) => [n.id, Math.round(n.position.x), Math.round(n.position.y), n.parentId, n.data, n.width, n.height]), x.edges.map((e) => [e.id, e.source, e.target, e.data])]);
+    const now = sig(live.current);
+    let snap = history.current.pop();
+    while (snap && sig(snap) === now) snap = history.current.pop();
     if (!snap) return;
     setNodes(snap.nodes);
     setEdges(snap.edges);
@@ -112,9 +137,28 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
 
   useEffect(() => {
     if (!space) return;
-    const t = window.setTimeout(() => saveBoard(spaceId, { nodes: nodes.map(stripRuntime), edges, viewport: rf.getViewport() }), 400);
+    const t = window.setTimeout(() => saveBoard(boardKey, { nodes: nodes.map(stripRuntime), edges, viewport: rf.getViewport() }), 400);
     return () => window.clearTimeout(t);
-  }, [nodes, edges, spaceId, saveBoard, rf, space]);
+  }, [nodes, edges, boardKey, saveBoard, rf, space]);
+  // Ao sair da tela, grava na hora o que estiver pendente.
+  // A IA (chat e MCP) grava direto no armazenamento: antes, o que está na tela é salvo.
+  useEffect(() => {
+    aiLive.flush.set(boardKey, () => saveBoard(boardKey, { nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges, viewport: rf.getViewport() }));
+    aiLive.ui.spaceId = spaceId;
+    aiLive.ui.stepId = stepId ?? null;
+    aiLive.center = () => {
+      const el = document.querySelector('.react-flow') as HTMLElement | null;
+      const r = el?.getBoundingClientRect();
+      return rf.screenToFlowPosition(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth / 2, y: innerHeight / 2 });
+    };
+    return () => {
+      aiLive.center = null;
+      aiLive.flush.delete(boardKey);
+      if (aiLive.ui.spaceId === spaceId) Object.assign(aiLive.ui, { spaceId: null, stepId: null, selected: [] });
+    };
+  }, [boardKey, spaceId, stepId, saveBoard, rf]);
+  useEffect(() => { aiLive.ui.selected = nodes.filter((n) => n.selected).map((n) => n.id); }, [nodes]);
+  useEffect(() => () => { if (useTrama.getState().spaces.some((x) => x.id === spaceId)) saveBoard(boardKey, { nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges }); }, [saveBoard, boardKey, spaceId]);
 
   /* ---------- Criação de elementos ---------- */
   const phaseAt = useCallback((p: { x: number; y: number }) => {
@@ -143,7 +187,13 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
     if (kind === 'decision') d = { title: 'Nova decisão?', ...d };
     if (kind === 'note') d = { text: '', ...d };
     if (kind === 'text') d = { text: '', ...d };
-    return { id, type: kind, position: pos, data: d, ...(parent ? { parentId: parent.id } : {}) };
+    let size: { width: number; height: number } | undefined;
+    if (kind === 'shape') {
+      d = { shape: 'round', text: '', color: 'branco', ...d };
+      const sk = d.shape as ShapeKind;
+      size = sk === 'diamond' ? { width: 160, height: 120 } : sk === 'ellipse' ? { width: 150, height: 100 } : sk === 'pill' ? { width: 170, height: 60 } : { width: 170, height: 88 };
+    }
+    return { id, type: kind, position: pos, data: d, ...(size ?? {}), ...(parent ? { parentId: parent.id } : {}) };
   }, [phaseAt]);
 
   const addNodes = useCallback((list: TramaNode[], newEdges: TramaEdge[] = [], select = true) => {
@@ -200,31 +250,123 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
     setMenu({ x: pt.clientX + 8, y: pt.clientY - 14, flow, from: { node: state.fromNode.id, handle: state.fromHandle.id ?? 'r' } });
   }, [rf]);
 
-  const createFromMenu = useCallback((kind: 'step' | 'decision' | 'note') => {
+  const createFromMenu = useCallback((q: QuickKind) => {
     if (!menu) return;
-    const size = kind === 'decision' ? { w: 240, h: 84 } : { w: 280, h: 104 };
+    const kind: TramaNode['type'] = q === 'diamond' || q === 'pill' ? 'shape' : q;
+    const extra = q === 'diamond' ? { shape: 'diamond' } : q === 'pill' ? { shape: 'pill' } : q === 'shape' ? { shape: 'round' } : undefined;
+    const size = q === 'decision' ? { w: 240, h: 84 } : q === 'diamond' ? { w: 160, h: 120 } : q === 'pill' ? { w: 170, h: 60 } : q === 'shape' ? { w: 170, h: 88 } : q === 'text' ? { w: 140, h: 36 } : { w: 280, h: 104 };
     const opposite: Record<string, string> = { r: 'l', l: 'r', t: 'b', b: 't' };
     const h = menu.from.handle;
     const at = { x: menu.flow.x - (h === 'l' ? size.w : h === 'r' ? 0 : size.w / 2), y: menu.flow.y - (h === 't' ? size.h : h === 'b' ? 0 : size.h / 2) };
-    const n = makeNode(kind, at);
+    const n = makeNode(kind, at, extra);
     addNodes([n], [{ id: uid(), source: menu.from.node, sourceHandle: h, target: n.id, targetHandle: opposite[h], type: 'flow', data: {} }]);
     setMenu(null);
-    if (kind === 'note') setEditing(n.id);
+    if (kind === 'note' || kind === 'shape' || kind === 'text') setEditing(n.id);
     say('Elemento criado e ligado');
   }, [menu, makeNode, addNodes, say, setEditing]);
 
   /* ---------- Clique no vazio com ferramenta de criação ---------- */
   const onPaneClick = useCallback((e: React.MouseEvent) => {
     setMenu(null);
-    const map: Partial<Record<Tool, TramaNode['type']>> = { e: 'step', d: 'decision', n: 'note', t: 'text', f: 'phase' };
+    const map: Partial<Record<Tool, TramaNode['type']>> = { e: 'step', d: 'decision', n: 'note', t: 'text', f: 'phase', r: 'shape' };
     const kind = map[tool];
     if (!kind) return;
     const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-    const n = makeNode(kind, kind === 'phase' ? p : { x: p.x - 20, y: p.y - 20 });
+    const n = makeNode(kind, kind === 'phase' ? p : kind === 'shape' ? { x: p.x - 85, y: p.y - 44 } : { x: p.x - 20, y: p.y - 20 }, kind === 'shape' ? { shape: shapeKind } : undefined);
     addNodes([n]);
-    if (kind === 'note' || kind === 'text') setEditing(n.id);
+    if (kind === 'note' || kind === 'text' || kind === 'shape') setEditing(n.id);
     setTool('v');
-  }, [tool, rf, makeNode, addNodes, setEditing]);
+  }, [tool, rf, makeNode, addNodes, setEditing, shapeKind]);
+
+  /* ---------- Rascunho à mão livre ---------- */
+  const finishStroke = useCallback((pts: { x: number; y: number }[]) => {
+    if (pts.length < 2) return;
+    const flow = pts.map((q) => rf.screenToFlowPosition(q));
+    const xs = flow.map((q) => q.x), ys = flow.map((q) => q.y);
+    const pad = 4;
+    const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad;
+    const w = Math.max(12, Math.max(...xs) - x0 + pad), h = Math.max(12, Math.max(...ys) - y0 + pad);
+    const d = smoothPath(flow.map((q) => ({ x: +(q.x - x0).toFixed(1), y: +(q.y - y0).toFixed(1) })));
+    const n = makeNode('draw', { x: x0, y: y0 }, { d, vw: +w.toFixed(1), vh: +h.toFixed(1), color: 'tinta', stroke: 2.5 });
+    addNodes([{ ...n, width: w, height: h }], [], false);
+  }, [rf, makeNode, addNodes]);
+
+  /* ---------- Seleção: duplicar, excluir, copiar e colar elementos ---------- */
+  const duplicate = useCallback((ids?: string[]) => {
+    const pick = new Set(ids ?? live.current.nodes.filter((n) => n.selected && n.type !== 'phase').map((n) => n.id));
+    if (!pick.size) return;
+    const map = new Map<string, string>();
+    const copies = live.current.nodes.filter((n) => pick.has(n.id)).map((n) => {
+      const id = uid();
+      map.set(n.id, id);
+      return { ...stripRuntime(n), id, position: { x: n.position.x + 32, y: n.position.y + 32 }, data: structuredClone(n.data) } as TramaNode;
+    });
+    const es = live.current.edges.filter((e) => map.has(e.source) && map.has(e.target)).map((e) => ({ ...e, id: uid(), source: map.get(e.source)!, target: map.get(e.target)!, selected: false }));
+    checkpoint();
+    setNodes((ns) => [...ns.map((n) => ({ ...n, selected: false })), ...copies.map((c) => ({ ...c, selected: true }))]);
+    if (es.length) setEdges((x) => [...x, ...es]);
+    say(copies.length === 1 ? 'Elemento duplicado' : `${copies.length} elementos duplicados`);
+  }, [checkpoint, setNodes, setEdges, say]);
+
+  const removeSelected = useCallback(() => {
+    const gone = new Set(live.current.nodes.filter((n) => n.selected).map((n) => n.id));
+    const edgeGone = new Set(live.current.edges.filter((e) => e.selected).map((e) => e.id));
+    if (!gone.size && !edgeGone.size) return;
+    checkpoint();
+    setNodes((ns) => ns.filter((n) => !gone.has(n.id)));
+    setEdges((es) => es.filter((e) => !edgeGone.has(e.id) && !gone.has(e.source) && !gone.has(e.target)));
+    say(gone.size + edgeGone.size === 1 ? 'Excluído' : `${gone.size + edgeGone.size} itens excluídos`);
+  }, [checkpoint, setNodes, setEdges, say]);
+
+  const patchSelected = useCallback((patch: Record<string, unknown>) => {
+    checkpoint();
+    setNodes((ns) => ns.map((n) => (n.selected ? { ...n, data: { ...n.data, ...patch } } : n)));
+  }, [checkpoint, setNodes]);
+
+  /* ---------- Fases: renomear, excluir, redimensionar ---------- */
+  const resized = useCallback((id: string, w: number, h: number) => {
+    setNodes((ns) => ns.map((n) => (n.id === id && n.type === 'phase' ? { ...n, style: { ...n.style, width: w, height: h }, data: { ...n.data, w: Math.round(w), h: Math.round(h) } } : n)));
+  }, [setNodes]);
+
+  const phaseAction = useCallback((id: string, a: PhaseAction) => {
+    if (a === 'rename') { setEditing(id); return; }
+    const ph = live.current.nodes.find((n) => n.id === id);
+    if (!ph) return;
+    checkpoint();
+    if (a === 'delete-all') {
+      const gone = new Set([id, ...live.current.nodes.filter((n) => n.parentId === id).map((n) => n.id)]);
+      setNodes((ns) => ns.filter((n) => !gone.has(n.id)));
+      setEdges((es) => es.filter((e) => !gone.has(e.source) && !gone.has(e.target)));
+      say('Fase e itens excluídos');
+    } else {
+      // Os itens ficam no mesmo lugar, soltos no quadro.
+      setNodes((ns) => ns.filter((n) => n.id !== id).map((n) => (n.parentId === id ? { ...n, parentId: undefined, position: { x: n.position.x + ph.position.x, y: n.position.y + ph.position.y } } : n)));
+      say('Moldura da fase excluída; os itens continuam no quadro');
+    }
+  }, [checkpoint, setNodes, setEdges, say, setEditing]);
+
+  /* ---------- Workspace da etapa ---------- */
+  const openStep = useCallback(async (id: string) => {
+    if (stepId) return;
+    const st = live.current.nodes.find((n) => n.id === id);
+    if (!st) return;
+    const key = stepBoardKey(spaceId, id);
+    if (!useTrama.getState().boards[key]) useTrama.getState().saveBoard(key, seedStepBoard(st, live.current.nodes));
+    saveBoard(boardKey, { nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges, viewport: rf.getViewport() });
+    const internal = rf.getInternalNode(id);
+    if (internal && !reduce) {
+      const { x, y } = internal.internals.positionAbsolute;
+      setLeaving(true);
+      await rf.setCenter(x + (internal.measured.width ?? 280) / 2, y + (internal.measured.height ?? 100) / 2, { zoom: 2.4, duration: 340 });
+    }
+    navigate(`/espacos/${spaceId}/etapa/${id}`);
+  }, [stepId, spaceId, boardKey, rf, reduce, navigate, saveBoard]);
+
+  const backToParent = useCallback(() => {
+    if (!stepId) return;
+    saveBoard(boardKey, { nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges, viewport: rf.getViewport() });
+    navigate(`/espacos/${spaceId}?node=${stepId}`);
+  }, [stepId, spaceId, boardKey, rf, navigate, saveBoard]);
 
   /* ---------- Colar e soltar arquivos ---------- */
   const mouse = useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
@@ -278,11 +420,34 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
       const text = e.clipboardData?.getData('text/plain') ?? '';
       if (!files.length && !text) return;
       e.preventDefault();
+      if (text.startsWith(CLIP)) { pasteNodes(text); return; }
       ingest(files, files.length ? [] : [text]);
     };
+    const onCopy = (e: ClipboardEvent) => {
+      if (isTyping(e.target) || focus || view !== 'mapa') return;
+      const sel = live.current.nodes.filter((n) => n.selected && n.type !== 'phase');
+      if (!sel.length || window.getSelection()?.toString()) return;
+      const ids = new Set(sel.map((n) => n.id));
+      e.preventDefault();
+      e.clipboardData?.setData('text/plain', CLIP + JSON.stringify({ nodes: sel.map(stripRuntime), edges: live.current.edges.filter((x) => ids.has(x.source) && ids.has(x.target)) }));
+      say(sel.length === 1 ? 'Copiado' : `${sel.length} itens copiados`, false);
+    };
+    const pasteNodes = (text: string) => {
+      try {
+        const clip = JSON.parse(text.slice(CLIP.length)) as { nodes: TramaNode[]; edges: TramaEdge[] };
+        const at = rf.screenToFlowPosition(mouse.current);
+        const x0 = Math.min(...clip.nodes.map((n) => n.position.x)), y0 = Math.min(...clip.nodes.map((n) => n.position.y));
+        const map = new Map<string, string>();
+        const ns = clip.nodes.map((n) => { const id = uid(); map.set(n.id, id); return { ...n, id, parentId: undefined, position: { x: at.x + n.position.x - x0, y: at.y + n.position.y - y0 } } as TramaNode; });
+        const es = clip.edges.map((x) => ({ ...x, id: uid(), source: map.get(x.source)!, target: map.get(x.target)! }));
+        addNodes(ns, es);
+        say(ns.length === 1 ? 'Colado' : `${ns.length} itens colados`);
+      } catch { /* conteúdo inválido */ }
+    };
     window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  }, [ingest, focus, view]);
+    window.addEventListener('copy', onCopy);
+    return () => { window.removeEventListener('paste', onPaste); window.removeEventListener('copy', onCopy); };
+  }, [ingest, focus, view, rf, addNodes, say]);
 
   /* ---------- IA: rascunhos, aplicar, revisar, descartar ---------- */
   const onMap = useCallback((map: AiMap) => {
@@ -437,7 +602,7 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
 
   /* ---------- Atalhos ---------- */
   useEffect(() => {
-    const keys: Record<string, Tool> = { v: 'v', h: 'h', e: 'e', d: 'd', n: 'n', t: 't', f: 'f', c: 'c' };
+    const keys: Record<string, Tool> = { v: 'v', h: 'h', e: 'e', d: 'd', n: 'n', t: 't', r: 'r', p: 'p', f: 'f', c: 'c' };
     const down = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
       const mod = e.metaKey || e.ctrlKey;
@@ -452,12 +617,16 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
       if (e.key === 'Escape') {
         if (focus) close();
         else if (menu) setMenu(null);
+        else if (tool !== 'v') setTool('v');
+        else if (stepId && !live.current.nodes.some((n) => n.selected)) backToParent();
         else setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
         return;
       }
       if (focus) return;
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
       if (mod && e.key.toLowerCase() === 'u') { e.preventDefault(); fileInput.current?.click(); return; }
+      if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicate(); return; }
+      if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); setNodes((ns) => ns.map((n) => ({ ...n, selected: n.type !== 'phase' }))); return; }
       if (mod && e.key === '0') { e.preventDefault(); rf.zoomTo(1, { duration: 380 }); return; }
       if (mod && (e.key === '=' || e.key === '+')) { e.preventDefault(); rf.zoomIn({ duration: 220 }); return; }
       if (mod && e.key === '-') { e.preventDefault(); rf.zoomOut({ duration: 220 }); return; }
@@ -466,14 +635,16 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
       if (e.key === 'Enter') {
         const sel = live.current.nodes.find((n) => n.selected);
         if (sel && ['doc', 'image', 'media'].includes(sel.type!)) open(sel.id);
+        else if (sel?.type === 'step' && !stepId && !e.shiftKey) openStep(sel.id);
         else if (sel) setEditing(sel.id);
+        else { const ed = live.current.edges.find((x) => x.selected); if (ed) setEditing(ed.id); }
       }
     };
     const up = (e: KeyboardEvent) => { if (e.key === ' ') setSpaceHeld(false); };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
-  }, [focus, menu, close, undo, rf, setNodes, open, setEditing, present, view, search, share, goSlide, stopPresent]);
+  }, [focus, menu, close, undo, rf, setNodes, open, setEditing, present, view, search, share, goSlide, stopPresent, tool, stepId, backToParent, duplicate, openStep]);
 
   /* ---------- Derivados ---------- */
   const selected = nodes.filter((n) => n.selected);
@@ -569,7 +740,7 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
     return () => window.clearTimeout(t);
   });
 
-  if (!space) {
+  if (!space || (stepId && !parentStep)) {
     return (
       <div className="grid-bg canvas-root" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div className="row t2">Espaço não encontrado. <Link to="/" className="btn">Voltar para Espaços</Link></div>
@@ -583,13 +754,14 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
   const drafts = nodes.filter((n) => isDraft(n));
   const pendingTurn = turns.some((t) => t.status === 'draft');
   const materials = nodes.filter((n) => MATERIAL.has(n.type!) && !isDraft(n));
-  const showChrome = !empty || view !== 'mapa';
+  const showChrome = !empty || view !== 'mapa' || !!stepId;
+  const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, spaceId, boardKey };
 
   return (
-    <CanvasCtx.Provider value={{ open: (id) => open(id), update }}>
+    <CanvasCtx.Provider value={ctx}>
       <div
         ref={rootRef}
-        className={`canvas-root grid-bg ui ${far ? 'z-far' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus ? 'dim-others' : ''} ${present != null ? 'presenting' : ''}`}
+        className={`canvas-root grid-bg ui ${stepId ? 'enter-zoom' : ''} ${leaving ? 'leaving' : ''} ${far ? 'z-far' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus ? 'dim-others' : ''} ${present != null ? 'presenting' : ''}`}
         onMouseMove={(e) => { mouse.current = { x: e.clientX, y: e.clientY }; }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); if (view === 'mapa') ingest(Array.from(e.dataTransfer.files), [], { x: e.clientX, y: e.clientY }); }}
@@ -609,6 +781,17 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
           onNodeMouseEnter={(_, n) => n.type !== 'phase' && setHovered(n.id)}
           onNodeMouseLeave={() => setHovered(null)}
           onPaneClick={onPaneClick}
+          onDoubleClick={(e) => {
+            // Duplo clique no vazio cria uma nota já em edição.
+            const t = e.target as HTMLElement;
+            const onPane = t.classList.contains('react-flow__pane') || (t.classList.contains('phase-frame') && !t.closest('.phase-hd'));
+            if (tool !== 'v' || !onPane) return;
+            const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+            const n = makeNode('note', { x: p.x - 140, y: p.y - 36 });
+            addNodes([n]);
+            setEditing(n.id);
+          }}
+          zoomOnDoubleClick={false}
           onNodeClick={(e, n) => { if (n.type === 'phase') onPaneClick(e); }}
           connectionMode={ConnectionMode.Loose}
           defaultViewport={board.viewport ?? { x: 300, y: 76, zoom: 0.86 }}
@@ -634,11 +817,18 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
             </ViewportPortal>
           ))}
           {!empty && <MapAndZoom phases={nodes.filter((n) => n.type === 'phase').length} />}
+          {view === 'mapa' && present == null && !focus && selected.length > 0 && !selected.some((n) => n.dragging) && (
+            <NodeToolbar nodeId={selected.map((n) => n.id)} position={Position.Top} offset={14} isVisible>
+              <SelectionBar nodes={selected} onPatch={patchSelected} onDuplicate={() => duplicate()} onDelete={removeSelected}
+                onOpen={() => open(selected[0].id)} onOpenStep={() => openStep(selected[0].id)} onEdit={() => setEditing(selected[0].id)} />
+            </NodeToolbar>
+          )}
         </ReactFlow>
 
         {empty && view === 'mapa' ? (
           <>
-            <Link to="/" className="empty-act cv-float" style={{ left: 12, top: 12, height: 32, fontSize: 13 }}><Icon name="chev-r" style={{ transform: 'scaleX(-1)' }} />Espaços</Link>
+            <div className="drag cv-float" style={{ left: 0, right: 0, top: 0, height: 48 }} />
+            {!stepId && <Link to="/" className="empty-act cv-float" style={{ left: 12, top: 12, height: 32, fontSize: 13 }}><Icon name="chev-r" style={{ transform: 'scaleX(-1)' }} />Espaços</Link>}
             <div className="cv-float" style={{ left: '50%', top: '50%', transform: 'translate(-50%,-50%)', display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'center', maxWidth: 760 }}>
               <button className="empty-act" onClick={() => fileInput.current?.click()}><Icon name="upload" />Colar ou soltar arquivos<span className="mono t3">⌘V</span></button>
               <button className="empty-act" onClick={() => {
@@ -646,7 +836,7 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
                 const n = makeNode('note', c); addNodes([n]); setEditing(n.id); say('Nota criada');
               }}><Icon name="note" />Criar nota<span className="mono t3">N</span></button>
               <button className="empty-act" onClick={() => fileInput.current?.click()}><Icon name="folder" />Começar a partir de materiais</button>
-              <button className="empty-act" onClick={() => setAiOpen(true)}><Icon name="stack" />Montar com IA</button>
+              <button className="empty-act" onClick={() => openClaude(stepId ? 'Prepare este workspace da etapa com roteiro, conteúdo pronto, checklist e materiais de apoio' : 'Monte o mapa completo deste espaço, com fases, etapas e conteúdo pronto')}><Icon name="spark" />Montar com IA</button>
               <button className="empty-act" onClick={() => setView('trilha')}><Icon name="route" />Ver como trilha</button>
             </div>
           </>
@@ -654,6 +844,7 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
 
         {showChrome && (
           <TopBar space={space} onRename={(v) => renameSpace(space.id, v)}
+            step={parentStep ? { title: String((parentStep.data as StepData).title), n: String((parentStep.data as StepData).n ?? ''), onBack: backToParent } : undefined}
             people={[...new Set([me, space.owner, ...(board.presence ?? []).map((c) => c.who)])]}
             online={(board.presence ?? []).map((c) => c.who)}
             view={view} setView={setView} onSearch={() => setSearch(true)} onPresent={() => { setView('mapa'); startPresent(); }} onShare={() => setShare(true)} />
@@ -662,7 +853,7 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
         {view === 'mapa' && !empty && (
           <>
             <StructurePanel nodes={nodes} edges={edges} selectedId={selected[0]?.id ?? null} onPick={pick} onOpen={(id) => open(id)} />
-            {selStep && !far && !aiOpen && (
+            {selStep && !far && !aiOpen && !chatOpen && (
               <Inspector
                 key={selStep.id}
                 node={selStep}
@@ -680,7 +871,16 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
                 onAction={(a) => stepAction(selStep.id, a)}
               />
             )}
-            <Toolbar tool={tool} setTool={setTool} onUpload={() => fileInput.current?.click()} onClaude={() => setAiOpen((o) => !o)} aiOn={aiOpen} />
+            <Toolbar tool={tool} setTool={setTool} shape={shapeKind} setShape={setShapeKind} onUpload={() => fileInput.current?.click()} onClaude={() => openClaude()} aiOn={aiOpen || chatOpen}
+              onBrowse={desktop ? () => desktop!.browser.open() : undefined} onRecord={desktop ? () => useRec.getState().start() : undefined} />
+            {tool === 'p' && (
+              <div className="draw-layer"
+                onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setStroke({ pts: [{ x: e.clientX, y: e.clientY }] }); }}
+                onPointerMove={(e) => { if (stroke) setStroke({ pts: [...stroke.pts, { x: e.clientX, y: e.clientY }] }); }}
+                onPointerUp={() => { if (stroke) finishStroke(stroke.pts); setStroke(null); }}>
+                <svg aria-hidden="true">{stroke && <path d={smoothPath(stroke.pts)} fill="none" stroke="var(--text)" strokeWidth={2.5 * rf.getZoom()} strokeLinecap="round" strokeLinejoin="round" />}</svg>
+              </div>
+            )}
           </>
         )}
 
@@ -776,6 +976,35 @@ function CanvasScreen({ spaceId }: { spaceId: string }) {
 }
 
 /* ---------- utilidades ---------- */
+const CLIP = 'trama-elementos:';
+
+/** Curva suave pelos pontos do traço (pontos médios + curvas quadráticas). */
+function smoothPath(pts: { x: number; y: number }[]) {
+  if (!pts.length) return '';
+  if (pts.length < 3) return `M${pts[0].x} ${pts[0].y}` + pts.slice(1).map((q) => ` L${q.x} ${q.y}`).join('');
+  let d = `M${pts[0].x} ${pts[0].y}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
+    d += ` Q${pts[i].x} ${pts[i].y} ${+mx.toFixed(1)} ${+my.toFixed(1)}`;
+  }
+  const last = pts[pts.length - 1];
+  return d + ` L${last.x} ${last.y}`;
+}
+
+/** Primeiro conteúdo do workspace de uma etapa: título, conteúdo escrito e cópias dos materiais anexados. */
+function seedStepBoard(step: TramaNode, all: TramaNode[]): { nodes: TramaNode[]; edges: TramaEdge[] } {
+  const d = step.data as StepData;
+  const nodes: TramaNode[] = [
+    { id: uid(), type: 'text', position: { x: 0, y: 0 }, data: { text: d.title, size: 'l' } },
+    { id: uid(), type: 'text', position: { x: 0, y: 46 }, data: { text: `Etapa ${d.n} · ${d.minutes} min`, size: 's', color: 'cinza' } },
+  ];
+  if (d.body) nodes.push({ id: uid(), type: 'note', position: { x: 0, y: 100 }, width: 460, height: 360, data: { label: 'CONTEÚDO DA ETAPA', text: d.body, color: 'branco' } });
+  const mats = d.attachments.map((a) => all.find((n) => n.id === a.ref)).filter((n): n is TramaNode => !!n);
+  mats.forEach((m, i) => nodes.push({ ...stripRuntime(m), id: uid(), parentId: undefined, position: { x: 520 + (i % 2) * 300, y: 100 + Math.floor(i / 2) * 220 }, data: structuredClone(m.data) }));
+  if (!d.body && !mats.length) nodes.push({ id: uid(), type: 'note', position: { x: 0, y: 100 }, data: { label: 'COMECE AQUI', text: 'Anote, desenhe e traga materiais desta etapa.\n\n- Duplo clique no vazio cria uma nota\n- R cria formas de fluxograma, P desenha à mão\n- Esc volta para o mapa', color: 'amarelo' } });
+  return { nodes, edges: [] };
+}
+
 function stripRuntime(n: TramaNode): TramaNode {
   const { selected, dragging, measured, ...rest } = n as TramaNode & { measured?: unknown };
   void selected; void dragging; void measured;

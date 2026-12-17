@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import { Avatar, HealthTag, Icon, PersonName } from '../../components/ui';
 import { Markdown } from '../../components/Markdown';
 import { useTrama } from '../../data/store';
-import { KIND, STEP_STATUS, type ChecklistData, type MilestoneData, type NoteData, type PhaseData, type PhaseState, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
+import { HEALTH, KIND, STEP_STATUS, type ChecklistData, type MilestoneData, type NoteData, type PhaseData, type PhaseState, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
+import { Select } from '../../components/Select';
 
 const STATE: Record<PhaseState, string> = { done: 'Concluída', active: 'Em andamento', next: 'Planejada' };
-const STATE_COLOR: Record<PhaseState, string> = { done: 'var(--ok)', active: 'var(--warn)', next: 'rgb(var(--ink-rgb) / .22)' };
+const STATE_COLOR: Record<PhaseState, string> = { done: 'var(--ok)', active: 'var(--warn)', next: 'rgb(var(--fg-rgb) / .22)' };
 
 export function orderedPhases(nodes: TramaNode[]) {
   return nodes.filter((n) => n.type === 'phase').sort((a, b) => a.position.x - b.position.x);
@@ -46,10 +47,9 @@ export function Cronograma({ space, nodes, onUpdate, onPick, onNewNote }: {
           <div className="card sum">
             <span className="mono t3">SAÚDE</span>
             {space.health ? <HealthTag health={space.health}> · <span className="mono">{space.pct ?? 0}%</span></HealthTag> : <span className="t2">Sem avaliação</span>}
-            <select className="field" value={space.health ?? ''} aria-label="Saúde do espaço" style={{ height: 28, fontSize: 12 }}
-              onChange={(e) => useTrama.getState().updateSpace(space.id, { health: (e.target.value || undefined) as Space['health'] })}>
-              <option value="">Sem avaliação</option><option>No prazo</option><option>Atenção</option><option>Crítico</option>
-            </select>
+            <Select className="sm" value={space.health ?? ''} label="Saúde do espaço" style={{ width: '100%' }}
+              onChange={(v) => useTrama.getState().updateSpace(space.id, { health: (v || undefined) as Space['health'] })}
+              options={[{ value: '', label: 'Sem avaliação' }, ...(['No prazo', 'Atenção', 'Crítico'] as const).map((h) => ({ value: h, label: h, icon: <span className="dot" style={{ width: 6, height: 6, borderRadius: 3, background: HEALTH[h].color }} /> }))]} />
           </div>
           <div className="card sum">
             <span className="mono t3">PRÓXIMO MARCO</span>
@@ -87,10 +87,9 @@ export function Cronograma({ space, nodes, onUpdate, onPick, onNewNote }: {
                   <button className="row gantt-name" onClick={() => setOpen((o) => ({ ...o, [p.id]: !isOpen }))}>
                     <Icon name={isOpen ? 'chev-d' : 'chev-r'} /><span className="ell" style={{ fontWeight: 500 }}>{d.title}</span>
                   </button>
-                  <select className="field" value={d.state} aria-label={`Situação da fase ${d.title}`} style={{ height: 26, fontSize: 12, width: 130 }}
-                    onChange={(e) => onUpdate(p.id, { state: e.target.value })}>
-                    {(Object.keys(STATE) as PhaseState[]).map((k) => <option key={k} value={k}>{STATE[k]}</option>)}
-                  </select>
+                  <Select className="sm" value={d.state} label={`Situação da fase ${d.title}`} style={{ width: 130, fontSize: 12 }}
+                    onChange={(v) => onUpdate(p.id, { state: v })}
+                    options={(Object.keys(STATE) as PhaseState[]).map((k) => ({ value: k, label: STATE[k] }))} />
                   <input className="inline-edit mono" defaultValue={d.label} aria-label={`Prazo da fase ${d.title}`} style={{ width: 110, fontSize: 11 }}
                     onBlur={(e) => e.currentTarget.value !== d.label && onUpdate(p.id, { label: e.currentTarget.value.toUpperCase() })} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }} />
                   <div className="gantt-track">

@@ -1,27 +1,42 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { MiniMap, useReactFlow, useViewportStore } from '@xyflow/react';
 import { Avatar, HealthTag, Icon } from '../../components/ui';
 import { Markdown } from '../../components/Markdown';
 import { useTrama } from '../../data/store';
 import type { IconName } from '../../components/icons';
-import { KIND, STEP_STATUS, type Attachment, type PhaseData, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
+import { KIND, SHAPES, SHAPE_LABEL, STEP_STATUS, type ShapeKind, type Attachment, type PhaseData, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
+import { Select } from '../../components/Select';
 
 /* ---------- Barra superior (48px) ---------- */
 export type View = 'mapa' | 'cronograma' | 'trilha';
 
-export function TopBar({ space, onRename, people, online, view, setView, onSearch, onPresent, onShare }: {
-  space: Space; onRename: (v: string) => void; people: string[]; online: string[];
+export function TopBar({ space, step, onRename, people, online, view, setView, onSearch, onPresent, onShare }: {
+  space: Space; step?: { title: string; n: string; onBack: () => void }; onRename: (v: string) => void; people: string[]; online: string[];
   view: View; setView: (v: View) => void; onSearch: () => void; onPresent: () => void; onShare: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   return (
     <header className="cv-header">
       <div className="row" style={{ gap: 8, minWidth: 0 }}>
-        <Link to="/" className="btn g i" aria-label="Espaços"><Icon name="grid" /></Link>
-        <Link to="/" className="t2" style={{ fontSize: 13, textDecoration: 'none' }}>Espaços</Link>
-        <span className="t3">/</span>
-        {editing ? (
+        {step ? (
+          <button className="btn" onClick={step.onBack} title="Voltar ao mapa (Esc)"><Icon name="back" />Mapa</button>
+        ) : (
+          <>
+            <Link to="/" className="btn g i" aria-label="Espaços"><Icon name="grid" /></Link>
+            <Link to="/" className="t2" style={{ fontSize: 13, textDecoration: 'none' }}>Espaços</Link>
+            <span className="t3">/</span>
+          </>
+        )}
+        {step ? (
+          <>
+            <button className="t2" onClick={step.onBack} style={{ fontSize: 13, border: 0, background: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-2)' }}>{space.name}</button>
+            <span className="t3">/</span>
+            <span className="tag step mono"><Icon name="step" size={12} />ETAPA {step.n}</span>
+            <span style={{ fontWeight: 600, fontSize: 13 }} className="ell">{step.title}</span>
+          </>
+        ) : editing ? (
           <input autoFocus defaultValue={space.name} aria-label="Nome do espaço"
             style={{ fontWeight: 600, fontSize: 13, border: 0, outline: 0, background: 'transparent', padding: 0, width: 240 }}
             onBlur={(e) => { onRename(e.currentTarget.value.trim() || space.name); setEditing(false); }}
@@ -29,19 +44,19 @@ export function TopBar({ space, onRename, people, online, view, setView, onSearc
         ) : (
           <span style={{ fontWeight: 600, fontSize: 13 }} onDoubleClick={() => setEditing(true)}>{space.name}</span>
         )}
-        {space.health && (
+        {space.health && !step && (
           <HealthTag health={space.health}> · <span className="mono" style={{ fontSize: 11 }}>{space.pct}%</span></HealthTag>
         )}
       </div>
-      <div className="center seg">
+      {step ? null : <div className="center seg">
         <button className={view === 'mapa' ? 'on' : ''} onClick={() => setView('mapa')}><Icon name="grid" />Mapa</button>
         <button className={view === 'cronograma' ? 'on' : ''} onClick={() => setView('cronograma')}><Icon name="cal" />Cronograma</button>
         <button className={view === 'trilha' ? 'on' : ''} onClick={() => setView('trilha')}><Icon name="route" />Trilha</button>
-      </div>
+      </div>}
       <div className="row" style={{ gap: 8 }}>
         <span className="av-stack">
           {people.map((p) => (
-            <Avatar key={p} id={p} style={online.includes(p) ? { boxShadow: '0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink)' } : undefined} />
+            <Avatar key={p} id={p} style={online.includes(p) ? { boxShadow: '0 0 0 2px var(--surface), 0 0 0 3.5px var(--text)' } : undefined} />
           ))}
         </span>
         <button className="btn g i" aria-label="Buscar ⌘K" title="Buscar (⌘K)" onClick={onSearch}><Icon name="search" /></button>
@@ -194,10 +209,8 @@ export function Inspector({ node, phase, space, flowIn, flowOut, materials, onCl
       <div style={{ display: 'grid', gridTemplateColumns: '92px minmax(0,1fr)', gap: '8px 8px', fontSize: 13, lineHeight: '18px', alignItems: 'center' }}>
         <span className="t3">Responsável</span>
         <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}><Avatar id={d.owner} sm />
-          <select className="insp-sel" value={d.owner} aria-label="Responsável" onChange={(e) => onUpdate({ owner: e.target.value })}>
-            {!people[d.owner] && <option value={d.owner}>{d.owner}</option>}
-            {Object.entries(people).map(([id, p]) => <option key={id} value={id}>{p.name}</option>)}
-          </select>
+          <Select className="insp-sel" value={d.owner} label="Responsável" onChange={(v) => onUpdate({ owner: v })} style={{ flex: 1 }}
+            options={[...(!people[d.owner] ? [{ value: d.owner, label: d.owner }] : []), ...Object.entries(people).map(([id, p]) => ({ value: id, label: p.name, icon: <Avatar id={id} sm /> }))]} />
         </span>
         <span className="t3">Duração</span>
         <span className="row" style={{ gap: 4 }}>
@@ -208,9 +221,8 @@ export function Inspector({ node, phase, space, flowIn, flowOut, materials, onCl
         </span>
         <span className="t3">Status</span>
         <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}><span className={`status-dot ${d.status}`} />
-          <select className="insp-sel" value={d.status} aria-label="Status" onChange={(e) => onUpdate({ status: e.target.value })}>
-            {(Object.keys(STEP_STATUS) as (keyof typeof STEP_STATUS)[]).map((k) => <option key={k} value={k}>{STEP_STATUS[k]}</option>)}
-          </select>
+          <Select className="insp-sel" value={d.status} label="Status" onChange={(v) => onUpdate({ status: v })} style={{ flex: 1 }}
+            options={(Object.keys(STEP_STATUS) as (keyof typeof STEP_STATUS)[]).map((k) => ({ value: k, label: STEP_STATUS[k], icon: <span className={`status-dot ${k}`} /> }))} />
         </span>
       </div>
       <div className="divider-h" />
@@ -287,14 +299,14 @@ export function MapAndZoom({ phases }: { phases: number }) {
         className="float"
         style={{ width: 176, height: 110, margin: 12, borderRadius: 12, overflow: 'hidden' }}
         bgColor="var(--surface)"
-        maskColor="rgba(245,246,248,0.55)"
+        maskColor="var(--minimap-mask)"
         maskStrokeColor="var(--accent)"
         maskStrokeWidth={1.5}
         nodeBorderRadius={40}
         nodeColor={(n) => {
-          if (n.type !== 'phase') return n.parentId ? 'transparent' : 'rgb(var(--ink-rgb) / .18)';
+          if (n.type !== 'phase') return n.parentId ? 'transparent' : 'rgb(var(--fg-rgb) / .18)';
           const d = n.data as PhaseData;
-          return d.state === 'done' ? 'rgba(6,118,71,.35)' : d.state === 'active' ? 'rgba(181,71,8,.5)' : 'rgb(var(--ink-rgb) / .14)';
+          return d.state === 'done' ? 'rgba(6,118,71,.35)' : d.state === 'active' ? 'rgba(181,71,8,.5)' : 'rgb(var(--fg-rgb) / .14)';
         }}
         pannable
         zoomable
@@ -313,46 +325,103 @@ export function MapAndZoom({ phases }: { phases: number }) {
 }
 
 /* ---------- Barra de ferramentas ---------- */
-export type Tool = 'v' | 'h' | 'e' | 'd' | 'n' | 't' | 'f' | 'c';
+export type Tool = 'v' | 'h' | 'e' | 'd' | 'n' | 't' | 'r' | 'p' | 'f' | 'c';
 export const TOOLS: [Tool, string, string, IconName][] = [
   ['v', 'Selecionar', 'V', 'cursor'], ['h', 'Mão', 'H', 'hand'], ['e', 'Etapa', 'E', 'step'], ['d', 'Decisão', 'D', 'dec'],
-  ['n', 'Nota', 'N', 'note'], ['t', 'Texto', 'T', 'text'], ['f', 'Fase', 'F', 'frame'], ['c', 'Conector', 'C', 'conn'],
+  ['n', 'Nota', 'N', 'note'], ['t', 'Texto', 'T', 'text'], ['r', 'Forma', 'R', 'shape'], ['p', 'Rascunho à mão livre', 'P', 'pen'],
+  ['f', 'Fase', 'F', 'frame'], ['c', 'Conector', 'C', 'conn'],
 ];
 
-export function Toolbar({ tool, setTool, onUpload, onClaude, aiOn }: { tool: Tool; setTool: (t: Tool) => void; onUpload: () => void; onClaude: () => void; aiOn?: boolean }) {
+export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, aiOn, onRecord, onBrowse }: {
+  tool: Tool; setTool: (t: Tool) => void; shape: ShapeKind; setShape: (s: ShapeKind) => void;
+  onUpload: () => void; onClaude: () => void; aiOn?: boolean; onRecord?: () => void; onBrowse?: () => void;
+}) {
   return (
-    <div className="float row cv-float" role="toolbar" aria-label="Ferramentas"
-      style={{ left: '50%', transform: 'translateX(-50%)', bottom: 16, padding: 4, borderRadius: 12, gap: 2 }}>
-      {TOOLS.map(([k, n, key, icon]) => (
-        <span className="tt" key={k}>
-          <button className={`btn i ${tool === k ? 'on' : 'g'}`} style={{ width: 36, height: 36 }} aria-label={n} aria-pressed={tool === k} onClick={() => setTool(k)}>
-            <Icon name={icon} className="lg" />
-          </button>
-          <span className="tip"><span className="tipb">{n}<span className="kbd">{key}</span></span></span>
+    <div className="cv-float cv-tools" style={{ bottom: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+      <AnimatePresence>
+        {tool === 'r' && (
+          <motion.div className="float row" role="toolbar" aria-label="Formas" style={{ padding: 4, borderRadius: 12, gap: 2 }}
+            initial={{ opacity: 0, y: 6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.98 }} transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}>
+            {SHAPES.map((k) => (
+              <span className="tt" key={k}>
+                <button className={`btn i ${shape === k ? 'on' : 'g'}`} style={{ width: 34, height: 34 }} aria-label={SHAPE_LABEL[k]} aria-pressed={shape === k} onClick={() => setShape(k)}>
+                  <ShapeGlyph shape={k} />
+                </button>
+                <span className="tip"><span className="tipb">{SHAPE_LABEL[k]}</span></span>
+              </span>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className="float row" role="toolbar" aria-label="Ferramentas" style={{ padding: 4, borderRadius: 12, gap: 2 }}>
+        {TOOLS.map(([k, n, key, icon]) => (
+          <span className="tt" key={k}>
+            <button className={`btn i ${tool === k ? 'on' : 'g'}`} style={{ width: 36, height: 36 }} aria-label={n} aria-pressed={tool === k} onClick={() => setTool(k)}>
+              <Icon name={icon} className="lg" />
+            </button>
+            <span className="tip"><span className="tipb">{n}<span className="kbd">{key}</span></span></span>
+          </span>
+        ))}
+        <span className="divider-v" style={{ margin: '0 4px' }} />
+        <span className="tt">
+          <button className="btn g i" style={{ width: 36, height: 36 }} aria-label="Enviar arquivo" onClick={onUpload}><Icon name="upload" className="lg" /></button>
+          <span className="tip"><span className="tipb">Enviar arquivo<span className="kbd">⌘U</span></span></span>
         </span>
-      ))}
-      <span className="divider-v" style={{ margin: '0 4px' }} />
-      <span className="tt">
-        <button className="btn g i" style={{ width: 36, height: 36 }} aria-label="Enviar arquivo" onClick={onUpload}><Icon name="upload" className="lg" /></button>
-        <span className="tip"><span className="tipb">Enviar arquivo<span className="kbd">⌘U</span></span></span>
-      </span>
-      <span className="divider-v" style={{ margin: '0 4px' }} />
-      <button className={`btn ${aiOn ? 'on' : 'g'}`} style={{ height: 36 }} onClick={onClaude} aria-pressed={aiOn}>Claude</button>
+        {onBrowse && (
+          <span className="tt">
+            <button className="btn g i" style={{ width: 36, height: 36 }} aria-label="Navegador e capturas" onClick={onBrowse}><Icon name="globe" className="lg" /></button>
+            <span className="tip"><span className="tipb">Navegador e capturas</span></span>
+          </span>
+        )}
+        {onRecord && (
+          <span className="tt">
+            <button className="btn g i" style={{ width: 36, height: 36 }} aria-label="Gravar tela" onClick={onRecord}><Icon name="rec" className="lg" /></button>
+            <span className="tip"><span className="tipb">Gravar tela</span></span>
+          </span>
+        )}
+        <span className="divider-v" style={{ margin: '0 4px' }} />
+        <button className={`btn ${aiOn ? 'on' : 'g'}`} style={{ height: 36 }} onClick={onClaude} aria-pressed={aiOn}><Icon name="spark" />Claude<span className="kbd" style={{ marginLeft: 2 }}>⌘J</span></button>
+      </div>
     </div>
   );
 }
 
+/** Miniatura da forma (botões e menus). */
+export function ShapeGlyph({ shape, size = 18 }: { shape: ShapeKind; size?: number }) {
+  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinejoin: 'round' as const };
+  const el: Record<ShapeKind, React.ReactNode> = {
+    rect: <rect x="3" y="6" width="18" height="12" rx="1.5" {...common} />,
+    round: <rect x="3" y="6" width="18" height="12" rx="4" {...common} />,
+    pill: <rect x="2" y="7" width="20" height="10" rx="5" {...common} />,
+    ellipse: <ellipse cx="12" cy="12" rx="10" ry="7" {...common} />,
+    diamond: <path d="M12 3 21 12 12 21 3 12Z" {...common} />,
+    hexagon: <path d="M7 5h10l4 7-4 7H7l-4-7z" {...common} />,
+    parallelogram: <path d="M7 6h14l-4 12H3z" {...common} />,
+    cylinder: <><path d="M4 7c0-3 16-3 16 0v10c0 3-16 3-16 0z" {...common} /><path d="M4 7c0 3 16 3 16 0" {...common} /></>,
+    document: <path d="M4 4h16v13c-4-2-6 3-10 1.5S6 17 4 18z" {...common} />,
+  };
+  return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">{el[shape]}</svg>;
+}
+
 /* ---------- Menu rápido ao soltar uma conexão no vazio ---------- */
-export function QuickMenu({ x, y, onPick }: { x: number; y: number; onPick: (k: 'step' | 'decision' | 'note') => void }) {
-  const item = (k: 'step' | 'decision' | 'note', key: string) => (
-    <button className="trow" onClick={() => onPick(k)}>
-      <Icon name={KIND[k].icon} style={{ color: KIND[k].color }} />{KIND[k].label}<span className="mono t3" style={{ marginLeft: 'auto' }}>{key}</span>
-    </button>
-  );
+export type QuickKind = 'step' | 'decision' | 'note' | 'shape' | 'diamond' | 'pill' | 'text';
+export function QuickMenu({ x, y, onPick }: { x: number; y: number; onPick: (k: QuickKind) => void }) {
+  const items: [QuickKind, string, React.ReactNode, string][] = [
+    ['step', 'Etapa', <Icon name="step" style={{ color: KIND.step.color }} />, 'E'],
+    ['decision', 'Decisão', <Icon name="dec" style={{ color: KIND.decision.color }} />, 'D'],
+    ['shape', 'Caixa', <ShapeGlyph shape="round" size={16} />, ''],
+    ['diamond', 'Losango', <ShapeGlyph shape="diamond" size={16} />, ''],
+    ['pill', 'Início / fim', <ShapeGlyph shape="pill" size={16} />, ''],
+    ['note', 'Nota', <Icon name="note" style={{ color: KIND.note.color }} />, 'N'],
+    ['text', 'Texto', <Icon name="text" />, 'T'],
+  ];
   return (
-    <div className="float pop" role="menu" style={{ position: 'absolute', left: x, top: y, zIndex: 20, borderRadius: 12, padding: 4, width: 168 }}>
+    <motion.div className="float" role="menu" style={{ position: 'absolute', left: x, top: y, zIndex: 20, borderRadius: 12, padding: 4, width: 184 }}
+      initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.14, ease: [0.2, 0, 0, 1] }}>
       <div className="mono t3" style={{ padding: '6px 8px 4px' }}>CRIAR AQUI</div>
-      {item('step', 'E')}{item('decision', 'D')}{item('note', 'N')}
-    </div>
+      {items.map(([k, label, icon, key]) => (
+        <button key={k} className="trow" onClick={() => onPick(k)}>{icon}{label}{key && <span className="mono t3" style={{ marginLeft: 'auto' }}>{key}</span>}</button>
+      ))}
+    </motion.div>
   );
 }

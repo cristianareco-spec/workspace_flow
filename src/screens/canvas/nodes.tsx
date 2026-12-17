@@ -1,11 +1,13 @@
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Handle, Position, useNodes, useViewportStore, type NodeProps } from '@xyflow/react';
+import { Handle, NodeResizer, Position, useNodes, useViewportStore, type NodeProps } from '@xyflow/react';
 import { Avatar, Icon } from '../../components/ui';
 import type {
-  ChecklistData, DecisionData, DocData, ImageData, LinkData, MediaData, MilestoneData, NoteData, PhaseData, StepData, TextData, TramaNode,
+  ChecklistData, DecisionData, DocData, DrawData, ImageData, LinkData, MediaData, MilestoneData, NoteData, PhaseData, ShapeData, StepData, TextData, TramaNode,
 } from '../../data/types';
 import { KIND, STEP_STATUS } from '../../data/types';
-import { useCanvasActions, useCanvasUI } from './context';
+import { Markdown } from '../../components/Markdown';
+import { useTrama } from '../../data/store';
+import { stepBoardKey, useCanvasActions, useCanvasUI } from './context';
 
 type P<D> = NodeProps<TramaNode> & { data: D };
 
@@ -23,6 +25,15 @@ function Ports({ side }: { side?: number }) {
 }
 const Corners = () => (<><span className="hd tl" /><span className="hd tr" /><span className="hd bl" /><span className="hd br" /></>);
 
+/** Alças de redimensionar no design do app; guardam um ponto de Desfazer ao começar. */
+function Resizer({ selected, minWidth = 120, minHeight = 60, keep, onEnd }: { selected?: boolean; minWidth?: number; minHeight?: number; keep?: boolean; onEnd?: (w: number, h: number) => void }) {
+  const { checkpoint } = useCanvasActions();
+  return (
+    <NodeResizer isVisible={!!selected} minWidth={minWidth} minHeight={minHeight} keepAspectRatio={keep}
+      handleClassName="rz-h" lineClassName="rz-l" onResizeStart={checkpoint} onResizeEnd={(_, p) => onEnd?.(p.width, p.height)} />
+  );
+}
+
 function useBorn(id: string) {
   // Elementos criados agora nascem com escala 0.96→1 e fade de 160ms.
   const [born] = useState(() => id.startsWith('n-'));
@@ -32,13 +43,30 @@ function useBorn(id: string) {
 /* ---------- Fase ---------- */
 export const PhaseNode = memo(function PhaseNode({ id, data }: P<PhaseData>) {
   const far = useViewportStore((s) => s.transform[2] < 0.4);
+  const { update, phaseAction, resized, checkpoint } = useCanvasActions();
+  const [renaming, setRenaming] = useState(false);
+  const [menu, setMenu] = useState(false);
   const tone = data.state === 'active' ? (data.health === 'Crítico' ? 'crit' : data.health === 'Atenção' ? 'warn' : 'ok') : '';
   const labelColor = data.state === 'done' ? 'var(--ok)' : data.state === 'active' ? `var(--${tone === 'warn' ? 'warn' : tone === 'crit' ? 'crit' : 'ok'})` : 'var(--text-3)';
   return (
     <div className={`phase-frame ${data.state} ${tone}`}>
-      <div className="phase-hd">
-        <span className="name">{data.title}</span>
+      <NodeResizer isVisible minWidth={360} minHeight={260} handleClassName="rz-h phase-rz" lineClassName="rz-l phase-rz"
+        onResizeStart={checkpoint} onResizeEnd={(_, p) => resized(id, p.width, p.height)} />
+      <div className="phase-hd" onDoubleClick={() => setRenaming(true)}>
+        {renaming ? (
+          <EditLine className="name nodrag" style={{ width: 260, fontSize: 16 }} value={data.title} onDone={(v) => { if (v && v !== data.title) update(id, { title: v }); setRenaming(false); }} />
+        ) : <span className="name">{data.title}</span>}
         <span className="mono" style={{ color: labelColor }}>{data.label}</span>
+        <span className="phase-more nodrag">
+          <button className="btn g i" style={{ width: 24, height: 24 }} aria-label={`Ações da fase ${data.title}`} onClick={(e) => { e.stopPropagation(); setMenu((m) => !m); }}><Icon name="more" size={14} /></button>
+          {menu && (
+            <span className="float pop menu" role="menu" style={{ left: 0, top: 28, zIndex: 5 }} onMouseLeave={() => setMenu(false)}>
+              <button className="trow" onClick={() => { setMenu(false); setRenaming(true); }}><Icon name="type" />Renomear fase</button>
+              <button className="trow" onClick={() => { setMenu(false); phaseAction(id, 'delete-frame'); }}><Icon name="frame" />Excluir só a moldura</button>
+              <button className="trow" style={{ color: 'var(--crit)' }} onClick={() => { setMenu(false); phaseAction(id, 'delete-all'); }}><Icon name="trash" />Excluir fase e itens</button>
+            </span>
+          )}
+        </span>
       </div>
       {far && <PhaseOverview id={id} title={String(data.title)} label={data.state === 'active' && data.health ? data.health.toUpperCase() : data.label} color={labelColor} />}
     </div>
@@ -74,8 +102,11 @@ export const StepNode = memo(function StepNode({ id, data }: P<StepData>) {
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
   const nax = data.attachments?.length ?? 0;
+  const { spaceId, boardKey, openStep } = useCanvasActions();
+  const inner = useTrama((s) => s.boards[stepBoardKey(spaceId, id)]?.nodes.length ?? 0);
+  const nested = boardKey !== spaceId;
   return (
-    <div className={`card el el-step pad12${born}${data.draft ? ' draft' : ''}`} style={{ padding: 12 }} onDoubleClick={() => setEditing(id)}>
+    <div className={`card el el-step pad12${born}${data.draft ? ' draft' : ''}`} style={{ padding: 12 }} onDoubleClick={(e) => { if ((e.target as HTMLElement).closest('.title')) setEditing(id); else if (!nested) openStep(id); }}>
       <Corners />
       <Ports side={51} />
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -91,6 +122,11 @@ export const StepNode = memo(function StepNode({ id, data }: P<StepData>) {
         <Avatar id={data.owner} sm />
         <span className="mono">{data.minutes} MIN</span>
         <span className="mono">{nax} {nax === 1 ? 'ANEXO' : 'ANEXOS'}</span>
+        {!nested && (
+          <button className="step-open nodrag mono" onClick={(e) => { e.stopPropagation(); openStep(id); }} title={inner > 0 ? `Abrir o workspace da etapa (${inner} itens)` : 'Abrir o workspace da etapa (duplo clique no card)'} aria-label="Abrir o workspace da etapa">
+            {inner > 0 && inner}<Icon name="open" size={12} />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -133,50 +169,113 @@ export const MilestoneNode = memo(function MilestoneNode({ id, data }: P<Milesto
 });
 
 /* ---------- Nota ---------- */
-export const NoteNode = memo(function NoteNode({ id, data }: P<NoteData>) {
+export const NoteNode = memo(function NoteNode({ id, data, selected, width }: P<NoteData>) {
   const born = useBorn(id);
   const { update } = useCanvasActions();
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
   return (
-    <div className={`el note sel-able${born}`} onDoubleClick={() => setEditing(id)}>
-      <Ports />
-      <div className="row" style={{ gap: 6, color: 'var(--k-note)' }}>
-        <Icon name="note" /><span className="mono">{data.label || 'NOTA'}</span>
+    <>
+      <Resizer selected={selected} minWidth={160} minHeight={72} />
+      <div className={`el note c-${data.color ?? 'amarelo'} sel-able${born}${width != null ? ' sized' : ''}`} onDoubleClick={() => setEditing(id)}>
+        <Ports />
+        <div className="row note-hd">
+          <Icon name="note" /><span className="mono">{data.label || 'NOTA'}</span>
+        </div>
+        {editing ? (
+          <EditArea value={data.text} placeholder="Escreva a nota (aceita listas, **negrito** e # títulos)" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
+        ) : data.text ? (
+          <div className="note-body nowheel"><Markdown text={data.text} /></div>
+        ) : (
+          <p className="note-ph">Duplo clique para escrever</p>
+        )}
       </div>
-      {editing ? (
-        <EditArea value={data.text} placeholder="Escreva a nota" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
-      ) : (
-        <p>{data.text || <span className="t3">Nota sem título</span>}</p>
-      )}
-    </div>
+    </>
   );
 });
 
 /* ---------- Texto livre ---------- */
-export const TextNode = memo(function TextNode({ id, data }: P<TextData>) {
+export const TextNode = memo(function TextNode({ id, data, selected, width }: P<TextData>) {
   const born = useBorn(id);
   const { update } = useCanvasActions();
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
   return (
-    <div className={`el text-el${born}`} onDoubleClick={() => setEditing(id)}>
-      <Ports />
-      {editing ? (
-        <EditArea value={data.text} placeholder="Texto" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
-      ) : (
-        <span style={{ whiteSpace: 'pre-wrap' }}>{data.text || <span className="t3">Texto</span>}</span>
-      )}
-    </div>
+    <>
+      <Resizer selected={selected} minWidth={80} minHeight={24} />
+      <div className={`el text-el ts-${data.size ?? 'm'}${data.color ? ` c-${data.color} colored` : ''}${born}${width != null ? ' sized' : ''}`} onDoubleClick={() => setEditing(id)}>
+        <Ports />
+        {editing ? (
+          <EditArea value={data.text} placeholder="Digite o texto" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
+        ) : (
+          <span style={{ whiteSpace: 'pre-wrap' }}>{data.text || <span className="t3">Duplo clique para escrever</span>}</span>
+        )}
+      </div>
+    </>
+  );
+});
+
+/* ---------- Forma (fluxograma) ---------- */
+const SHAPE_PATH: Partial<Record<ShapeData['shape'], string>> = {
+  diamond: 'M50 1 L99 50 L50 99 L1 50 Z',
+  hexagon: 'M17 1 H83 L99 50 L83 99 H17 L1 50 Z',
+  parallelogram: 'M20 1 H99 L80 99 H1 Z',
+  cylinder: 'M1 12 C1 -3 99 -3 99 12 V88 C99 103 1 103 1 88 Z',
+  document: 'M1 1 H99 V84 C76 72 58 101 32 93 C17 89 9 87 1 91 Z',
+};
+export const ShapeNode = memo(function ShapeNode({ id, data, selected, width, height }: P<ShapeData>) {
+  const born = useBorn(id);
+  const { update } = useCanvasActions();
+  const editing = useCanvasUI((s) => s.editing === id);
+  const setEditing = useCanvasUI((s) => s.setEditing);
+  const path = SHAPE_PATH[data.shape];
+  const style: CSSProperties = width == null ? { width: 160, height: data.shape === 'diamond' ? 120 : 88 } : {};
+  return (
+    <>
+      <Resizer selected={selected} minWidth={48} minHeight={32} />
+      <div className={`el shape-el s-${data.shape} c-${data.color ?? 'branco'}${data.outline ? ' outline' : ''}${born}`} style={style} onDoubleClick={() => setEditing(id)}>
+        <Ports />
+        {path ? (
+          <svg className="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style={data.sketch ? { filter: 'url(#trama-sketch)' } : undefined}>
+            <path d={path} vectorEffect="non-scaling-stroke" />
+            {data.shape === 'cylinder' && <path d="M1 12 C1 27 99 27 99 12" fill="none" vectorEffect="non-scaling-stroke" />}
+          </svg>
+        ) : (
+          <div className="shape-bg" style={data.sketch ? { filter: 'url(#trama-sketch)' } : undefined} />
+        )}
+        <div className={`shape-text ts-${data.size ?? 's'}`} style={data.shape === 'cylinder' ? { paddingTop: (height ?? 88) * 0.18 } : undefined}>
+          {editing ? (
+            <EditArea center value={data.text} placeholder="Texto" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
+          ) : (
+            <span>{data.text || (selected ? <span className="t3">Duplo clique para escrever</span> : null)}</span>
+          )}
+        </div>
+      </div>
+    </>
+  );
+});
+
+/* ---------- Rascunho (traço à mão livre) ---------- */
+export const DrawNode = memo(function DrawNode({ data, selected }: P<DrawData>) {
+  const color = data.color === 'tinta' || !data.color ? 'var(--text)' : data.color === 'acento' ? 'var(--accent)' : `var(--c-${data.color}-fg)`;
+  return (
+    <>
+      <Resizer selected={selected} minWidth={16} minHeight={16} />
+      <div className="el draw-el">
+        <svg viewBox={`0 0 ${data.vw} ${data.vh}`} preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true" style={{ overflow: 'visible' }}>
+          <path d={data.d} fill="none" stroke={color} strokeWidth={data.stroke ?? 2.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+      </div>
+    </>
   );
 });
 
 /* ---------- Materiais: clicar abre o conteúdo ---------- */
-function Material({ id, className, children, width = 280 }: { id: string; className: string; children: ReactNode; width?: number }) {
+function Material({ id, className, children, width = 280 }: { id: string; className: string; children: ReactNode; width?: number | undefined }) {
   const born = useBorn(id);
   const { open } = useCanvasActions();
   return (
-    <div className={`card el clickable ${className}${born}`} style={{ width }} onClick={(e) => { if (!e.shiftKey) open(id); }}>
+    <div className={`card el clickable ${className}${born}`} style={width != null ? { width } : { width: '100%', height: '100%' }} onDoubleClick={() => open(id)} title="Duplo clique para abrir">
       <Corners />
       <Ports />
       {children}
@@ -230,9 +329,11 @@ function PhoneSketch() {
   );
 }
 
-export const ImageNode = memo(function ImageNode({ id, data }: P<ImageData>) {
+export const ImageNode = memo(function ImageNode({ id, data, selected, width }: P<ImageData>) {
   return (
-    <Material id={id} className="image" width={220}>
+    <>
+    <Resizer selected={selected} minWidth={140} minHeight={100} />
+    <Material id={id} className={`image${width != null ? ' sized' : ''}`} width={width != null ? undefined : 220}>
       <div style={{ padding: 6 }}>
         <div className="thumb">{data.url ? <img src={data.url} alt="" draggable={false} /> : <PhoneSketch />}</div>
         <div className="row" style={{ gap: 6, padding: '8px 4px 2px', flexWrap: 'nowrap' }}>
@@ -241,6 +342,7 @@ export const ImageNode = memo(function ImageNode({ id, data }: P<ImageData>) {
         </div>
       </div>
     </Material>
+    </>
   );
 });
 
@@ -250,7 +352,7 @@ export const MediaNode = memo(function MediaNode({ id, data }: P<MediaData>) {
       <div className="thumb">
         {data.url && <video src={data.url} muted preload="metadata" />}
         <span className="play"><Icon name="play" /></span>
-        <span className="mono dur">{String(data.minutes).padStart(2, '0')}:00</span>
+        <span className="mono dur">{data.seconds != null ? `${String(Math.floor(data.seconds / 60)).padStart(2, '0')}:${String(Math.round(data.seconds % 60)).padStart(2, '0')}` : `${String(data.minutes).padStart(2, '0')}:00`}</span>
         <div className="bar"><div style={{ position: 'absolute', left: '24%', width: '35%', height: 3, background: '#fff' }} /></div>
       </div>
       <div className="foot">
@@ -347,21 +449,21 @@ function EditLine({ value, onDone, className, style }: { value: string; onDone: 
       onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} />
   );
 }
-function EditArea({ value, onDone, placeholder }: { value: string; onDone: (v: string) => void; placeholder: string }) {
+function EditArea({ value, onDone, placeholder, center }: { value: string; onDone: (v: string) => void; placeholder: string; center?: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.style.height = ref.current.scrollHeight + 'px';
     return focusSoon(ref, false);
   }, []);
   return (
-    <textarea ref={ref} className="nodrag nowheel" defaultValue={value} placeholder={placeholder} aria-label={placeholder}
+    <textarea ref={ref} className="nodrag nowheel" style={center ? { textAlign: 'center' } : undefined} defaultValue={value} placeholder={placeholder} aria-label={placeholder}
       onInput={(e) => { e.currentTarget.style.height = 'auto'; e.currentTarget.style.height = e.currentTarget.scrollHeight + 'px'; }}
       onBlur={(e) => onDone(e.currentTarget.value)}
-      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') e.currentTarget.blur(); }} />
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) e.currentTarget.blur(); }} />
   );
 }
 
 export const nodeTypes = {
   phase: PhaseNode, step: StepNode, decision: DecisionNode, milestone: MilestoneNode, note: NoteNode, text: TextNode,
-  doc: DocNode, image: ImageNode, media: MediaNode, link: LinkNode, checklist: ChecklistNode,
+  doc: DocNode, image: ImageNode, media: MediaNode, link: LinkNode, checklist: ChecklistNode, shape: ShapeNode, draw: DrawNode,
 };

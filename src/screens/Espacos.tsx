@@ -5,6 +5,7 @@ import { useTrama } from '../data/store';
 import { config } from '../config';
 import { HEALTH, type Health, type Space } from '../data/types';
 import { Avatar, HealthTag, Icon, PersonName } from '../components/ui';
+import { Select } from '../components/Select';
 
 export default function Espacos() {
   const spaces = useTrama((s) => s.spaces);
@@ -43,14 +44,8 @@ export default function Espacos() {
               <button key={t} className={type === t ? 'on' : ''} onClick={() => setType(t)}>{t}</button>
             ))}
           </div>
-          <label className="row" style={{ gap: 0 }}>
-            <span className="sr">Fase</span>
-            <select value={phase} onChange={(e) => setPhase(e.target.value)}
-              style={{ height: 32, borderRadius: 8, border: '1px solid var(--border)', padding: '0 10px', font: '500 13px var(--font)', color: 'var(--text-2)', background: 'var(--surface)' }}>
-              <option value="">Todas as fases</option>
-              {config.phases.map((p) => <option key={p}>{p}</option>)}
-            </select>
-          </label>
+          <Select value={phase} label="Fase" onChange={setPhase} style={{ width: 180, fontSize: 13 }}
+            options={[{ value: '', label: 'Todas as fases' }, ...config.phases.map((p) => ({ value: p, label: p }))]} />
           <span className="divider-v" style={{ margin: '0 4px' }} />
           {(Object.keys(HEALTH) as Health[]).map((h) => (
             <button key={h} className={`chip ${health === h ? 'on' : ''}`} onClick={() => setHealth(health === h ? null : h)} aria-pressed={health === h}>
@@ -97,8 +92,8 @@ function SpaceCard({ s }: { s: Space }) {
     ? s.thumb.map((_, i) => ({ f: 1, k: i % 3 === 2 ? 2 : 1, bg: 'transparent', bd: 'transparent', dashed: !!s.draft }))
     : s.thumb.map((n, i) => ({
       f: i === s.current ? 1.6 : 1, k: n, dashed: false,
-      bg: i < (s.current ?? 0) ? 'rgba(6,118,71,.07)' : i === s.current ? `color-mix(in srgb, ${hc} 12%, transparent)` : 'rgb(var(--ink-rgb) / .03)',
-      bd: i === s.current ? 'rgb(var(--ink-rgb) / .16)' : 'rgb(var(--ink-rgb) / .08)',
+      bg: i < (s.current ?? 0) ? 'rgba(6,118,71,.07)' : i === s.current ? `color-mix(in srgb, ${hc} 12%, transparent)` : 'rgb(var(--fg-rgb) / .03)',
+      bd: i === s.current ? 'rgb(var(--fg-rgb) / .16)' : 'rgb(var(--fg-rgb) / .08)',
     }));
   return (
     <Link className="card sp" to={to}>
@@ -115,7 +110,7 @@ function SpaceCard({ s }: { s: Space }) {
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <span style={{ fontWeight: 600, fontSize: 15, lineHeight: '20px' }}>{s.name}</span>
           {s.health && <span style={{ flex: 'none' }}><HealthTag health={s.health} /></span>}
-          {s.draft && <span className="tag mono" style={{ flex: 'none', border: '1px dashed rgb(var(--ink-rgb) / .3)', background: 'transparent' }}>RASCUNHO</span>}
+          {s.draft && <span className="tag mono" style={{ flex: 'none', border: '1px dashed rgb(var(--fg-rgb) / .3)', background: 'transparent' }}>RASCUNHO</span>}
         </div>
         <div className="row t2" style={{ gap: 8, fontSize: 13 }}><span className="tag mono">{s.kind.toUpperCase()}</span><span>{s.sub}</span></div>
         {s.pct != null && (

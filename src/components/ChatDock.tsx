@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { create } from 'zustand';
+import { useTrama } from '../data/store';
+import { desktop, type ChatMsg, type Provider, type ToolCall } from '../platform';
+import { runTool } from '../ai/tools';
+import { live } from '../ai/live';
+import type { StepData } from '../data/types';
+import { Icon } from './ui';
+import { Markdown } from './Markdown';
+import { Select } from './Select';
+
+const NAMES: Record<Provider, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
+const TOOL_LABEL: Record<string, string> = {
+  listar_espacos: 'Vendo os espaços', ler_quadro: 'Lendo o quadro', criar_espaco: 'Criando espaço', editar_espaco: 'Editando espaço',
+  desenhar_mapa: 'Desenhando o mapa', criar_elementos: 'Criando elementos', editar_elementos: 'Editando elementos', excluir_elementos: 'Excluindo',
+  ligar_elementos: 'Ligando elementos', ler_material: 'Lendo material', capturar_pagina: 'Capturando página', mostrar_na_tela: 'Mostrando na tela',
+};
+
+/** Estado da janela do chat (não fica salvo). */
+export const useChatUI = create<{ open: boolean; draft: string; legacy: number; toggle: (v?: boolean) => void; ask: (text: string) => void }>((set) => ({
+  open: false,
+  draft: '',
+  legacy: 0,
+  toggle: (v) => set((s) => ({ open: v ?? !s.open })),
+  ask: (text) => set({ open: true, draft: text }),
+}));
+
+const clean = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+
+function contextLine() {
+  const st = useTrama.getState();
+  const { spaceId, stepId, selected } = live.ui;
+  const sp = st.spaces.find((s) => s.id === spaceId);
+  const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+  if (!sp) return `[Contexto do app: a pessoa está fora de um espaço (lista de espaços ou ajustes). Hoje é ${today}.]`;
+  const step = stepId ? st.boards[sp.id]?.nodes.find((n) => n.id === stepId) : undefined;
+  return `[Contexto do app: a pessoa está no espaço "${sp.name}" (espaco_id ${sp.id})${step ? `, dentro do workspace da etapa "${(step.data as StepData).title}" (etapa_id ${step.id})` : ', no mapa principal'}${selected.length ? `, com selecionados: ${selected.join(', ')}` : ''}. Hoje é ${today}.]`;
+}
+
+/** Janela de conversa com a IA: ela lê e mexe no Trama pelas ferramentas. */
+export function ChatDock() {
+  const { open, draft, toggle } = useChatUI();
+  const reduce = useReducedMotion();
+  const settings = useTrama((s) => s.settings);
+  const setSettings = useTrama((s) => s.setSettings);
+  const [scope, setScope] = useState(live.ui.spaceId ?? 'geral');
+  const msgs = useTrama((s) => s.chats[scope]) ?? [];
+  const history = useTrama((s) => s.chatHistory[scope]) ?? [];
+  const spaceName = useTrama((s) => s.spaces.find((x) => x.id === scope)?.name);
+  const [keys, setKeys] = useState<Record<Provider, boolean> | null>(null);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [stream, setStream] = useState('');
+  const [running, setRunning] = useState<ToolCall[]>([]);
+  const [error, setError] = useState('');
+  const [hist, setHist] = useState(false);
+  const turnId = useRef('');
+  const stopped = useRef(false);
+  const list = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+
+  // Ao abrir, a conversa acompanha o espaço em que a pessoa está.
+  useEffect(() => {
+    if (!open) return;
+    if (!busy) setScope(live.ui.spaceId ?? 'geral');
+    desktop?.ai.status().then(setKeys).catch(() => setKeys(null));
+    window.setTimeout(() => input.current?.focus(), 60);
+  }, [open, busy]);
+  useEffect(() => { document.documentElement.classList.toggle('chat-open', open); }, [open]);
+  useEffect(() => { if (draft) { setText(draft); useChatUI.setState({ draft: '' }); window.setTimeout(() => input.current?.focus(), 80); } }, [draft]);
+  useEffect(() => desktop?.ai.onDelta((id, d) => { if (id === turnId.current) setStream((s) => s + d); }), []);
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: reduce ? 'auto' : 'smooth' }); }, [msgs.length, stream, running.length, busy, reduce]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); toggle(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggle]);
+  useEffect(() => {
+    if (!input.current) return;
+    input.current.style.height = 'auto';
+    input.current.style.height = Math.min(input.current.scrollHeight, 180) + 'px';
+  }, [text]);
+
+  const configured = (Object.keys(NAMES) as Provider[]).filter((k) => keys?.[k]);
+  const provider = configured.includes(settings.provider) ? settings.provider : configured[0];
+
+  const send = useCallback(async (raw: string) => {
+    const t = raw.trim();
+    if (!t || busy || !desktop || !provider) return;
+    const st = useTrama.getState();
+    const sc = scope;
+    let convo: ChatMsg[] = [...(st.chats[sc] ?? []), { role: 'user', text: `${contextLine()}\n\n${t}`, shown: t, at: Date.now() }];
+    const commit = () => useTrama.getState().setChat(sc, convo);
+    commit();
+    setText('');
+    setError('');
+    setBusy(true);
+    stopped.current = false;
+    try {
+      for (let step = 0; step < 40; step++) {
+        turnId.current = Math.random().toString(36).slice(2);
+        setStream('');
+        const turn = await desktop.ai.chat({ id: turnId.current, provider, model: useTrama.getState().settings.models[provider], messages: convo });
+        convo = [...convo, { role: 'assistant', text: turn.text, calls: turn.calls, raw: turn.raw, model: turn.model, note: turn.note, at: Date.now() }];
+        commit();
+        setStream('');
+        if (!turn.calls.length) break;
+        const results: Extract<ChatMsg, { role: 'tool' }>['results'] = [];
+        for (const c of turn.calls) {
+          if (stopped.current) { results.push({ id: c.id, name: c.name, ok: false, output: 'A pessoa interrompeu antes desta ferramenta rodar.' }); continue; }
+          setRunning((r) => [...r, c]);
+          try {
+            const r = await runTool(c.name, c.input, 'app');
+            results.push({ id: c.id, name: c.name, ok: true, output: typeof r.output === 'string' ? r.output : JSON.stringify(r.output), summary: r.summary });
+          } catch (e) {
+            results.push({ id: c.id, name: c.name, ok: false, output: `Erro: ${clean(e)}`, summary: clean(e) });
+          }
+          setRunning((r) => r.filter((x) => x.id !== c.id));
+        }
+        convo = [...convo, { role: 'tool', results, at: Date.now() }];
+        commit();
+        if (stopped.current) break;
+      }
+    } catch (e) {
+      const m = clean(e);
+      if (!/Interrompido/.test(m)) setError(m);
+    } finally {
+      setBusy(false);
+      setStream('');
+      setRunning([]);
+    }
+  }, [busy, provider, scope]);
+
+  const stop = () => { stopped.current = true; desktop?.ai.abort(turnId.current); };
+  const fresh = () => { useTrama.getState().newChat(scope); setError(''); setHist(false); input.current?.focus(); };
+  const suggestions = scope === 'geral'
+    ? ['Crie um espaço de implantação completo para um cliente novo, com conteúdo pronto', 'Monte uma trilha de treinamento para usuários finais', 'Resuma o andamento de todos os espaços']
+    : ['Monte o mapa completo desta implantação, com conteúdo pronto em cada etapa', 'Desenhe um fluxograma do processo de atendimento com decisões', 'Revise o mapa e sugira o que está faltando', 'Prepare o workspace da etapa selecionada com roteiro e checklist'];
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.aside
+          className="chat-dock"
+          role="complementary"
+          aria-label="Conversa com a IA"
+          initial={reduce ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.98 }}
+          animate={{ opacity: 1, x: 0, scale: 1 }}
+          exit={reduce ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.98 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+        >
+          <header className="chat-hd">
+            <span className="chat-mark"><Icon name="spark" /></span>
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div className="chat-title">{provider ? NAMES[provider] : 'IA'}</div>
+              <div className="chat-sub">{spaceName ? `Em ${spaceName}` : 'Todos os espaços'}</div>
+            </div>
+            {configured.length > 1 && (
+              <Select className="ghost sm" label="Provedor" value={provider!} onChange={(v) => setSettings({ provider: v })} options={configured.map((k) => ({ value: k, label: NAMES[k] }))} />
+            )}
+            <div style={{ position: 'relative' }}>
+              <button className="btn g i" aria-label="Conversas anteriores" title="Conversas anteriores" onClick={() => setHist((h) => !h)} disabled={!history.length}><Icon name="history" /></button>
+              <AnimatePresence>
+                {hist && (
+                  <motion.div className="sel-menu chat-hist" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.14 }}>
+                    {history.map((h) => (
+                      <button key={h.at} className="sel-opt" onClick={() => { useTrama.getState().openChat(scope, h.at); setHist(false); }}>
+                        <span className="grow" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.title}</span>
+                        <span className="mono" style={{ fontSize: 10, color: 'var(--text-3)' }}>{new Date(h.at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</span>
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+            <button className="btn g i" aria-label="Nova conversa" title="Nova conversa" onClick={fresh} disabled={busy || !msgs.length}><Icon name="plus" /></button>
+            <button className="btn g i" aria-label="Fechar" title="Fechar (Ctrl+J)" onClick={() => toggle(false)}><Icon name="x" /></button>
+          </header>
+
+          <div className="chat-list" ref={list}>
+            {!desktop ? (
+              <Setup web />
+            ) : keys && !provider ? (
+              <Setup />
+            ) : msgs.length === 0 && !busy ? (
+              <div className="chat-empty">
+                <div className="chat-hello">Do que você precisa?</div>
+                <p>Eu leio e mexo no Trama: crio mapas, fluxogramas, notas, etapas com conteúdo pronto e organizo o workspace de cada etapa. Tudo pode ser desfeito com Ctrl+Z.</p>
+                <div className="chat-sugs">
+                  {suggestions.map((s, i) => (
+                    <motion.button key={s} className="chat-sug" onClick={() => send(s)} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>{s}</motion.button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <Messages msgs={msgs} />
+            )}
+            {busy && (
+              <div className="chat-msg ai">
+                {stream ? <div className="chat-text"><Markdown text={stream} /><span className="caret" /></div> : !running.length && <div className="chat-think"><span /><span /><span /></div>}
+                {running.map((c) => <div key={c.id} className="chat-tool run"><span className="spin" />{TOOL_LABEL[c.name] ?? c.name}…</div>)}
+              </div>
+            )}
+            {error && <div className="chat-err"><Icon name="alert" />{error}</div>}
+          </div>
+
+          {desktop && provider && (
+            <form className="chat-in" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+              <textarea
+                ref={input}
+                rows={1}
+                value={text}
+                placeholder={`Peça ao ${NAMES[provider]}…`}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
+              />
+              {busy ? (
+                <button type="button" className="btn i chat-send stop" aria-label="Parar" title="Parar" onClick={stop}><Icon name="stop" /></button>
+              ) : (
+                <button type="submit" className="btn p i chat-send" aria-label="Enviar" disabled={!text.trim()}><Icon name="send" /></button>
+              )}
+            </form>
+          )}
+        </motion.aside>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function Messages({ msgs }: { msgs: ChatMsg[] }) {
+  // Resultados de ferramentas aparecem como etiquetas logo abaixo da resposta que as pediu.
+  const results = new Map<string, { ok: boolean; summary?: string; name: string }>();
+  msgs.forEach((m) => { if (m.role === 'tool') m.results.forEach((r) => results.set(r.id, r)); });
+  return (
+    <>
+      {msgs.map((m, i) => {
+        if (m.role === 'tool') return null;
+        if (m.role === 'user') return (
+          <motion.div key={i} className="chat-msg me" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+            <div className="chat-bubble">{m.shown ?? m.text}</div>
+          </motion.div>
+        );
+        if (!m.text && !m.calls?.length && !m.note) return null;
+        return (
+          <motion.div key={i} className="chat-msg ai" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+            {m.text && <div className="chat-text"><Markdown text={m.text} /></div>}
+            {m.calls?.map((c) => {
+              const r = results.get(c.id);
+              return (
+                <div key={c.id} className={`chat-tool ${r ? (r.ok ? 'ok' : 'bad') : ''}`} title={r?.summary}>
+                  <Icon name={r ? (r.ok ? 'ok' : 'alert') : 'spark'} />
+                  <span>{r?.summary ?? TOOL_LABEL[c.name] ?? c.name}</span>
+                </div>
+              );
+            })}
+            {m.note && <div className="chat-err soft"><Icon name="alert" />{m.note}</div>}
+          </motion.div>
+        );
+      })}
+    </>
+  );
+}
+
+function Setup({ web }: { web?: boolean }) {
+  const toggle = useChatUI((s) => s.toggle);
+  const inSpace = !!live.ui.spaceId;
+  return (
+    <div className="chat-empty">
+      <div className="chat-hello">Conecte uma IA</div>
+      {web ? (
+        <p>A conversa com ferramentas funciona no app de desktop. Aqui no navegador você pode gerar o mapa no Claude ou no ChatGPT e colar a resposta.</p>
+      ) : (
+        <p>Cole a chave do Claude, ChatGPT ou Gemini em Ajustes. Se você já entrou com <span className="mono">ant auth login</span> neste computador, o Claude funciona sem chave.</p>
+      )}
+      <div className="chat-sugs">
+        {!web && <Link className="chat-sug" to="/ajustes" onClick={() => toggle(false)}><Icon name="cog" />Abrir Ajustes → Inteligência artificial</Link>}
+        {inSpace && <button className="chat-sug" onClick={() => { toggle(false); useChatUI.setState((s) => ({ legacy: s.legacy + 1 })); }}><Icon name="copy" />Sem chave: gerar e colar a resposta</button>}
+      </div>
+    </div>
+  );
+}

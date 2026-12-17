@@ -16,7 +16,7 @@ export const HEALTH: Record<Health, { color: string; bg: string }> = {
 export type PhaseName = string;
 
 /** Tipos de elemento do canvas. A cor vai só no ícone e na tag. */
-export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist';
+export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw';
 
 export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconName; color: string }> = {
   step: { label: 'Etapa', icon: 'step', color: 'var(--k-step)' },
@@ -29,7 +29,23 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
   media: { label: 'Mídia', icon: 'media', color: 'var(--k-media)' },
   link: { label: 'Link', icon: 'link', color: 'var(--k-link)' },
   checklist: { label: 'Checklist', icon: 'check', color: 'var(--k-checklist)' },
+  shape: { label: 'Forma', icon: 'shape', color: 'var(--text-2)' },
+  draw: { label: 'Rascunho', icon: 'pen', color: 'var(--text-2)' },
 };
+
+/** Cores livres de notas, formas e rascunhos (cada uma tem fundo, borda e texto nos dois temas). */
+export const COLORS = ['amarelo', 'laranja', 'rosa', 'roxo', 'azul', 'verde', 'cinza', 'branco'] as const;
+export type ColorName = (typeof COLORS)[number];
+export const COLOR_LABEL: Record<ColorName, string> = { amarelo: 'Amarelo', laranja: 'Laranja', rosa: 'Rosa', roxo: 'Roxo', azul: 'Azul', verde: 'Verde', cinza: 'Cinza', branco: 'Branco' };
+
+/** Formas de fluxograma. */
+export const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document'] as const;
+export type ShapeKind = (typeof SHAPES)[number];
+export const SHAPE_LABEL: Record<ShapeKind, string> = {
+  rect: 'Retângulo', round: 'Cartão', pill: 'Início / fim', ellipse: 'Elipse', diamond: 'Decisão (losango)',
+  hexagon: 'Preparação', parallelogram: 'Entrada / saída', cylinder: 'Banco de dados', document: 'Documento',
+};
+export type TextSize = 's' | 'm' | 'l' | 'xl';
 
 export type StepStatus = 'ok' | 'review' | 'pending';
 export const STEP_STATUS: Record<StepStatus, string> = { ok: 'Pronta', review: 'Em revisão', pending: 'Pendente' };
@@ -49,20 +65,23 @@ export type StepData = {
 };
 export type DecisionData = { title: string; draft?: boolean };
 export type MilestoneData = { title: string; date: string; body?: string };
-export type NoteData = { label?: string; text: string };
-export type TextData = { text: string };
+export type NoteData = { label?: string; text: string; color?: ColorName };
+export type TextData = { text: string; size?: TextSize; color?: ColorName };
+export type ShapeData = { shape: ShapeKind; text: string; color?: ColorName; sketch?: boolean; size?: TextSize; outline?: boolean };
+/** Traço à mão livre: caminho SVG nas coordenadas da caixa original (vw × vh), esticado ao redimensionar. */
+export type DrawData = { d: string; vw: number; vh: number; color?: ColorName | 'tinta' | 'acento'; stroke?: number };
 export type DocData = { title: string; pages: number; linked?: string; url?: string };
 export type ImageData = { title: string; url?: string };
-export type MediaData = { title: string; minutes: number; clip?: string; url?: string };
+export type MediaData = { title: string; minutes: number; seconds?: number; clip?: string; url?: string };
 export type LinkData = { title: string; url: string };
 export type ChecklistData = { title: string; items: { t: string; done: boolean }[] };
 
 export type ElData =
   | PhaseData | StepData | DecisionData | MilestoneData | NoteData | TextData
-  | DocData | ImageData | MediaData | LinkData | ChecklistData;
+  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData;
 
 export type TramaNode = Node<Record<string, unknown>, ElKind>;
-export type TramaEdge = Edge<{ label?: string; attach?: boolean; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number; draft?: boolean; batch?: string }>;
+export type TramaEdge = Edge<{ label?: string; attach?: boolean; dashed?: boolean; arrows?: 'end' | 'both' | 'none'; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number; draft?: boolean; batch?: string }>;
 
 export type SpaceKind = 'Implantação' | 'Trilha';
 export type Space = {

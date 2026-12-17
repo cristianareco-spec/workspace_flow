@@ -1,7 +1,9 @@
 import { memo } from 'react';
-import { EdgeLabelRenderer, Position, getSmoothStepPath, type EdgeProps } from '@xyflow/react';
+import { EdgeLabelRenderer, EdgeToolbar, Position, getSmoothStepPath, type EdgeProps } from '@xyflow/react';
+import { EdgeBar } from './SelectionBar';
 import type { TramaEdge } from '../../data/types';
-import { useCanvasUI } from './context';
+import { useCanvasActions, useCanvasUI } from './context';
+import { useReactFlow } from '@xyflow/react';
 
 /** Conector ortogonal com cantos de 8px e seta aberta, como no design. */
 export const FlowEdge = memo(function FlowEdge(p: EdgeProps<TramaEdge>) {
@@ -15,15 +17,39 @@ export const FlowEdge = memo(function FlowEdge(p: EdgeProps<TramaEdge>) {
       borderRadius: 8, offset: 20,
     });
   const attach = !!p.data?.attach;
-  const marker = attach ? undefined : hot || p.selected ? 'url(#trama-arrow-hot)' : 'url(#trama-arrow)';
+  const arrows = p.data?.arrows ?? 'end';
+  const marker = attach || arrows === 'none' ? undefined : hot || p.selected ? 'url(#trama-arrow-hot)' : 'url(#trama-arrow)';
+  const editing = useCanvasUI((s) => s.editing === p.id);
+  const setEditing = useCanvasUI((s) => s.setEditing);
+  const { checkpoint, presenting } = useCanvasActions();
+  const rf = useReactFlow();
+  const save = (v: string) => {
+    setEditing(null);
+    if (v === (p.data?.label ?? '')) return;
+    checkpoint();
+    rf.setEdges((es) => es.map((e) => (e.id === p.id ? { ...e, data: { ...e.data, label: v || undefined } } : e)));
+  };
   return (
     <>
-      <path d={path} className="react-flow__edge-interaction" fill="none" strokeOpacity={0} strokeWidth={16} />
-      <path d={path} className={`edge-path${attach ? ' attach' : ''}${hot ? ' hot' : ''}`} markerEnd={marker} />
-      {p.data?.label && (
+      <path d={path} className="react-flow__edge-interaction" fill="none" strokeOpacity={0} strokeWidth={16} onDoubleClick={() => setEditing(p.id)} />
+      <path d={path} className={`edge-path${attach ? ' attach' : ''}${hot ? ' hot' : ''}${p.data?.dashed ? ' dashed' : ''}`} markerEnd={marker} markerStart={arrows === 'both' ? marker : undefined} />
+      {editing ? (
         <EdgeLabelRenderer>
-          <span className={`edge-label mono${hot ? ' hot' : ''}`} style={{ left: lx, top: ly }}>{p.data.label}</span>
+          <input className="edge-input nodrag nopan" autoFocus defaultValue={p.data?.label ?? ''} placeholder="Rótulo" aria-label="Rótulo da ligação" style={{ left: lx, top: ly }}
+            onBlur={(e) => save(e.currentTarget.value.trim())}
+            onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} />
         </EdgeLabelRenderer>
+      ) : p.data?.label ? (
+        <EdgeLabelRenderer>
+          <span className={`edge-label mono${hot ? ' hot' : ''}`} style={{ left: lx, top: ly, pointerEvents: 'all', cursor: 'text' }} onDoubleClick={() => setEditing(p.id)}>{p.data.label}</span>
+        </EdgeLabelRenderer>
+      ) : null}
+      {p.selected && !editing && !presenting && (
+        <EdgeToolbar edgeId={p.id} x={lx} y={ly - 24} isVisible>
+          <EdgeBar edge={{ id: p.id, source: p.source, target: p.target, data: p.data }} onLabel={() => setEditing(p.id)}
+            onPatch={(pt) => { checkpoint(); rf.setEdges((es) => es.map((e) => (e.id === p.id ? { ...e, data: { ...e.data, ...pt } } : e))); }}
+            onDelete={() => { checkpoint(); rf.deleteElements({ edges: [{ id: p.id }] }); }} />
+        </EdgeToolbar>
       )}
     </>
   );
@@ -58,6 +84,11 @@ export function EdgeMarkers() {
       <defs>
         {m('trama-arrow', 'var(--line)')}
         {m('trama-arrow-hot', 'var(--accent-line)')}
+        {/* Traço de rascunho (feito à mão), como no diagram-design: só nas formas, nunca no texto */}
+        <filter id="trama-sketch" x="-3%" y="-3%" width="106%" height="106%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4" />
+          <feDisplacementMap in="SourceGraphic" scale="3" />
+        </filter>
       </defs>
     </svg>
   );

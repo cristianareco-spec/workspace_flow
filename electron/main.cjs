@@ -1,13 +1,14 @@
 // Processo principal do app de desktop.
 // Guarda os dados no computador (pasta do usuário), serve os arquivos enviados,
 // fala com as IAs (Claude, ChatGPT, Gemini), atualiza sozinho e expõe um servidor MCP local.
-const { app, BrowserWindow, shell, Menu, ipcMain, protocol, net, dialog, safeStorage } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, protocol, net, dialog, safeStorage, desktopCapturer, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const ai = require('./ai.cjs');
+const { chatTurn } = require('./chat.cjs');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 
@@ -38,19 +39,50 @@ function flush() {
   writeAtomic(STATE, pending);
   pending = null;
 }
-function backupDaily() {
+// Cópias de segurança: uma por dia (14 dias), uma a cada abertura (10) e uma por hora de uso (24).
+function snapshot(prefix, keep, name) {
   if (!fs.existsSync(STATE)) return;
-  const day = new Date().toISOString().slice(0, 10);
-  const target = path.join(BACKUPS, `dados-${day}.json`);
+  const target = path.join(BACKUPS, name ?? `${prefix}-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.json`);
   if (!fs.existsSync(target)) fs.copyFileSync(STATE, target);
-  const all = fs.readdirSync(BACKUPS).filter((f) => f.startsWith('dados-')).sort();
-  while (all.length > 14) fs.rmSync(path.join(BACKUPS, all.shift()));
+  const all = fs.readdirSync(BACKUPS).filter((f) => f.startsWith(prefix + '-')).sort();
+  while (all.length > keep) fs.rmSync(path.join(BACKUPS, all.shift()));
 }
+function backupDaily() {
+  try {
+    snapshot('dados', 14, `dados-${new Date().toISOString().slice(0, 10)}.json`);
+    snapshot('abertura', 10);
+  } catch { /* disco cheio ou sem permissão: o app segue funcionando */ }
+}
+setInterval(() => { try { flush(); snapshot('hora', 24); } catch { /* ignora */ } }, 60 * 60 * 1000).unref();
+let restoring = false;
+ipcMain.handle('backup:list', () => fs.readdirSync(BACKUPS).filter((f) => f.endsWith('.json')).map((f) => {
+  const st = fs.statSync(path.join(BACKUPS, f));
+  let spaces = null;
+  try { spaces = JSON.parse(fs.readFileSync(path.join(BACKUPS, f), 'utf8'))?.state?.spaces?.length ?? null; } catch { /* arquivo inválido */ }
+  return { file: f, at: st.mtimeMs, size: st.size, spaces };
+}).sort((a, b) => b.at - a.at));
+ipcMain.handle('backup:now', () => { flush(); snapshot('manual', 20); return true; });
+ipcMain.handle('backup:restore', (e, file) => {
+  const src = path.join(BACKUPS, path.basename(file));
+  const json = fs.readFileSync(src, 'utf8');
+  JSON.parse(json); // não restaura arquivo corrompido
+  flush();
+  snapshot('antes-de-restaurar', 10);
+  restoring = true;
+  clearTimeout(timer);
+  pending = null;
+  writeAtomic(STATE, json);
+  const wc = e.sender;
+  wc.once('did-finish-load', () => { restoring = false; });
+  wc.reload();
+  return true;
+});
 
 ipcMain.on('state:load', (e) => {
   try { e.returnValue = fs.existsSync(STATE) ? fs.readFileSync(STATE, 'utf8') : null; } catch { e.returnValue = null; }
 });
 ipcMain.on('state:save', (_e, json) => {
+  if (restoring) return;
   pending = json;
   clearTimeout(timer);
   timer = setTimeout(flush, 300);
@@ -78,9 +110,16 @@ function writeKeys(keys) {
   const json = JSON.stringify(keys);
   writeAtomic(KEYS, safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(json) : Buffer.from(json));
 }
+/** Login feito com `ant auth login` (conta do Console da Anthropic) neste computador. */
+function anthropicLogin() {
+  const base = process.env.ANTHROPIC_CONFIG_DIR
+    || (process.platform === 'win32' ? path.join(process.env.APPDATA || '', 'Anthropic') : path.join(process.env.XDG_CONFIG_HOME || path.join(app.getPath('home'), '.config'), 'anthropic'));
+  try { return fs.readdirSync(path.join(base, 'configs')).some((f) => f.endsWith('.json')); } catch { return false; }
+}
 ipcMain.handle('ai:status', () => {
   const k = readKeys();
-  return { anthropic: !!k.anthropic, openai: !!k.openai, gemini: !!k.gemini, encrypted: safeStorage.isEncryptionAvailable() };
+  const login = anthropicLogin();
+  return { anthropic: !!k.anthropic || login, anthropicLogin: login && !k.anthropic, openai: !!k.openai, gemini: !!k.gemini, encrypted: safeStorage.isEncryptionAvailable() };
 });
 ipcMain.handle('ai:setKey', (_e, provider, key) => {
   const k = readKeys();
@@ -95,9 +134,22 @@ ipcMain.handle('ai:models', async (_e, provider) => {
 });
 ipcMain.handle('ai:generate', async (_e, req) => {
   const key = readKeys()[req.provider];
-  if (!key) throw new Error('Configure a chave deste provedor em Ajustes → Inteligência artificial.');
+  if (!key && !(req.provider === 'anthropic' && anthropicLogin())) throw new Error('Configure a chave deste provedor em Ajustes → Inteligência artificial.');
   return ai.generateMap({ ...req, key });
 });
+
+/* ---------- Chat com ferramentas: um turno por chamada; o texto do Claude chega aos pedaços ---------- */
+const chats = new Map();
+ipcMain.handle('ai:chat', async (e, req) => {
+  const key = readKeys()[req.provider];
+  if (!key && !(req.provider === 'anthropic' && anthropicLogin())) throw new Error('Configure a chave deste provedor em Ajustes → Inteligência artificial.');
+  const ctrl = new AbortController();
+  chats.set(req.id, ctrl);
+  try {
+    return await chatTurn({ ...req, key, signal: ctrl.signal, onText: (d) => { if (!e.sender.isDestroyed()) e.sender.send('ai:chatDelta', req.id, d); } });
+  } finally { chats.delete(req.id); }
+});
+ipcMain.on('ai:chatAbort', (_e, id) => chats.get(id)?.abort());
 
 /* ---------- Pastas, backup e informações ---------- */
 ipcMain.handle('app:info', () => ({
@@ -160,13 +212,13 @@ ipcMain.on('mcp:reply', (_e, id, ok, result) => {
   ok ? w.resolve(result) : w.reject(new Error(String(result)));
 });
 function askRenderer(tool, args) {
-  const [win] = BrowserWindow.getAllWindows();
-  if (!win) return Promise.reject(new Error('A janela do Trama não está aberta.'));
+  const win = mainWin;
+  if (!win || win.isDestroyed()) return Promise.reject(new Error('A janela do Trama não está aberta.'));
   const id = crypto.randomUUID();
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject });
     win.webContents.send('mcp:call', id, tool, args);
-    setTimeout(() => { if (waiting.delete(id)) reject(new Error('O app não respondeu a tempo.')); }, 30000);
+    setTimeout(() => { if (waiting.delete(id)) reject(new Error('O app não respondeu a tempo.')); }, 90000);
   });
 }
 function startMcpBridge() {
@@ -214,6 +266,28 @@ ipcMain.handle('mcp:installClaudeDesktop', () => {
 });
 
 /* ---------- Janela ---------- */
+const OVERLAY = {
+  light: { color: '#00000000', symbolColor: '#161B26', height: 48 },
+  dark: { color: '#00000000', symbolColor: '#F5F6F8', height: 48 },
+};
+ipcMain.on('win:theme', (e, theme) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (!win || process.platform === 'darwin') return;
+  try { win.setTitleBarOverlay(OVERLAY[theme === 'dark' ? 'dark' : 'light']); } catch { /* janela sem overlay */ }
+  win.setBackgroundColor(theme === 'dark' ? '#0B0E14' : '#F5F6F8');
+});
+/* ---------- Navegador interno e gravação de tela ---------- */
+let mainWin = null;
+require('./browser.cjs').setup({ FILES, getMain: () => mainWin, overlay: (dark) => OVERLAY[dark ? 'dark' : 'light'] });
+let chosenSource = null;
+ipcMain.handle('rec:sources', async () => {
+  const list = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });
+  return list
+    .filter((s) => s.name || s.id.startsWith('screen'))
+    .map((s) => ({ id: s.id, name: s.id.startsWith('screen') ? (list.filter((x) => x.id.startsWith('screen')).length > 1 ? s.name : 'Tela inteira') : s.name, thumb: s.thumbnail.toDataURL(), screen: s.id.startsWith('screen') }));
+});
+ipcMain.handle('rec:choose', (_e, id) => { chosenSource = id; });
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440,
@@ -223,6 +297,9 @@ function createWindow() {
     backgroundColor: '#F5F6F8',
     show: false,
     autoHideMenuBar: true,
+    // Sem barra de título do sistema: os botões de janela ficam sobre o app, na cor do tema.
+    titleBarStyle: 'hidden',
+    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 16 } } : { titleBarOverlay: OVERLAY.light }),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },
   });
   win.once('ready-to-show', () => win.show());
@@ -239,11 +316,17 @@ function createWindow() {
   if (process.env.ELECTRON_DEV_URL) win.loadURL(process.env.ELECTRON_DEV_URL);
   else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   setupUpdater(win);
+  mainWin = win;
+  win.on('closed', () => {
+    if (mainWin === win) mainWin = null;
+    // Fechar o app fecha também o navegador interno.
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.close();
+  });
   return win;
 }
 
 app.on('second-instance', () => {
-  const [win] = BrowserWindow.getAllWindows();
+  const win = mainWin;
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
 });
 app.whenReady().then(() => {
@@ -256,11 +339,19 @@ app.whenReady().then(() => {
     headers.set('Access-Control-Allow-Origin', '*');
     return new Response(r.body, { status: r.status, headers });
   });
+  // Gravação: a tela/janela escolhida no seletor do app responde ao getDisplayMedia.
+  session.defaultSession.setDisplayMediaRequestHandler(async (_req, cb) => {
+    const list = await desktopCapturer.getSources({ types: ['screen', 'window'] });
+    const src = list.find((s) => s.id === chosenSource) ?? list.find((s) => s.id.startsWith('screen'));
+    chosenSource = null;
+    if (!src) return cb({});
+    cb({ video: src, ...(process.platform === 'win32' ? { audio: 'loopback' } : {}) });
+  });
   Menu.setApplicationMenu(null);
   backupDaily();
   startMcpBridge();
   createWindow();
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+  app.on('activate', () => { if (!mainWin) createWindow(); });
 });
 app.on('before-quit', () => { flush(); try { fs.rmSync(MCP_INFO); } catch { /* já removido */ } });
 app.on('window-all-closed', () => { flush(); if (process.platform !== 'darwin') app.quit(); });

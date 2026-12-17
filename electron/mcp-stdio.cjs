@@ -4,34 +4,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
-const { MAP_SCHEMA, SYSTEM } = require('./ai.cjs');
+const { TOOLS: DEFS, CHAT_SYSTEM } = require('./tools.cjs');
 
 const dataIdx = process.argv.indexOf('--data');
 const DATA = dataIdx > 0 ? process.argv[dataIdx + 1] : path.join(process.env.APPDATA || path.join(require('node:os').homedir(), '.config'), 'Trama');
 const INFO = path.join(DATA, 'mcp.json');
 
-const TOOLS = [
-  {
-    name: 'listar_espacos',
-    description: 'Lista os espaços do Trama (implantações, treinamentos e planejamentos) com id, tipo, fase atual e quantidade de itens.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-  },
-  {
-    name: 'ler_mapa',
-    description: 'Lê o mapa de um espaço: fases, etapas, decisões, marcos, notas, checklists, materiais e ligações.',
-    inputSchema: { type: 'object', properties: { espaco_id: { type: 'string' } }, required: ['espaco_id'], additionalProperties: false },
-  },
-  {
-    name: 'criar_espaco',
-    description: `Cria um espaço novo no Trama já com o mapa desenhado. Os itens entram como rascunho para a pessoa revisar e aplicar no app.\n\n${SYSTEM}`,
-    inputSchema: { type: 'object', properties: { tipo: { type: 'string', enum: ['Implantação', 'Trilha'] }, mapa: MAP_SCHEMA }, required: ['mapa'], additionalProperties: false },
-  },
-  {
-    name: 'adicionar_ao_espaco',
-    description: `Acrescenta fases e itens a um espaço existente, à direita do que já existe, como rascunho. Leia o mapa antes para não repetir o que já está lá.\n\n${SYSTEM}`,
-    inputSchema: { type: 'object', properties: { espaco_id: { type: 'string' }, mapa: MAP_SCHEMA }, required: ['espaco_id', 'mapa'], additionalProperties: false },
-  },
-];
+const TOOLS = DEFS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema }));
 
 function readInfo() {
   try { return JSON.parse(fs.readFileSync(INFO, 'utf8')); } catch { return null; }
@@ -78,7 +57,7 @@ async function handle(msg) {
         protocolVersion: params?.protocolVersion ?? '2025-06-18',
         capabilities: { tools: {} },
         serverInfo: { name: 'trama', version: '1.0.0' },
-        instructions: 'Use as ferramentas do Trama para ler e desenhar mapas de implantações, treinamentos e planejamentos. Tudo o que você cria entra como rascunho para revisão.',
+        instructions: CHAT_SYSTEM,
       } });
     }
     if (method === 'ping') return send({ jsonrpc: '2.0', id, result: {} });

@@ -4,6 +4,10 @@
   --accent: #3A5CCC;
   --ink: #161B26;
   --ink-rgb: 22 27 38;
+  /* Cor de primeiro plano em RGB: tinta no claro, quase branco no escuro (bordas, véus, tintas leves). */
+  --fg-rgb: var(--ink-rgb);
+  --solid-bg: var(--ink);
+  --solid-fg: #fff;
 
   /* Superfícies e texto — tema claro */
   --canvas: color-mix(in oklab, var(--ink) 4%, white);
@@ -19,6 +23,7 @@
   --line: rgb(var(--ink-rgb) / 0.36);
   --hover: rgb(var(--ink-rgb) / 0.06);
   --dim: rgb(var(--ink-rgb) / 0.6);
+  --minimap-mask: rgba(245, 246, 248, 0.55);
 
   /* Acento */
   --accent-hover: color-mix(in oklab, var(--accent) 86%, black);
@@ -37,6 +42,16 @@
   --k-note: #8A6A00;
   --note-bg: #FFF7DB;
   --note-border: rgba(138, 106, 0, 0.18);
+
+  /* Cores livres para notas, formas e rascunhos: fundo, borda e texto de cada uma */
+  --c-amarelo-bg: #FFF7DB; --c-amarelo-bd: #E9D38C; --c-amarelo-fg: #6B5300;
+  --c-laranja-bg: #FFEBDD; --c-laranja-bd: #F2B98F; --c-laranja-fg: #8A3A06;
+  --c-rosa-bg: #FDE7EF;    --c-rosa-bd: #EFB0C6;    --c-rosa-fg: #8C1D47;
+  --c-roxo-bg: #EFEAFD;    --c-roxo-bd: #C6B8F2;    --c-roxo-fg: #4A2F9E;
+  --c-azul-bg: #E6EEFD;    --c-azul-bd: #A9C0F2;    --c-azul-fg: #1F3F94;
+  --c-verde-bg: #E3F5EA;   --c-verde-bd: #A3D9B6;   --c-verde-fg: #0C5B32;
+  --c-cinza-bg: var(--surface-2); --c-cinza-bd: var(--border-strong); --c-cinza-fg: var(--text);
+  --c-branco-bg: var(--surface);  --c-branco-bd: var(--border-strong); --c-branco-fg: var(--text);
 
   /* Saúde */
   --ok: #067647;
@@ -75,6 +90,37 @@
 }
 
 [data-theme='dark'] {
+  --fg-rgb: 245 246 248;
+  --solid-bg: #F5F6F8;
+  --solid-fg: var(--ink);
+  --k-note: #E8C35A;
+  --k-decision: #F0A060;
+  --k-milestone: #4CC38A;
+  --k-doc: #F07B6E;
+  --k-image: #4CC2DD;
+  --k-media: #E57AAE;
+  --k-link: #A9B1C7;
+  --k-checklist: #9AA5F0;
+  --ok: #4CC38A;
+  --warn: #F0A060;
+  --crit: #F07B6E;
+  --ok-bg: rgba(76, 195, 138, 0.12);
+  --warn-bg: rgba(240, 160, 96, 0.12);
+  --crit-bg: rgba(240, 123, 110, 0.12);
+  --note-bg: #3A3220;
+  --note-border: rgba(232, 195, 90, 0.28);
+  --dim: rgba(0, 0, 0, 0.6);
+  --minimap-mask: rgba(11, 14, 20, 0.55);
+  --e1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --e2: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --e3: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --e4: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --c-amarelo-bg: #3A3220; --c-amarelo-bd: #6B5A2A; --c-amarelo-fg: #F2D98A;
+  --c-laranja-bg: #3D2A1F; --c-laranja-bd: #74462A; --c-laranja-fg: #F6BE93;
+  --c-rosa-bg: #3D2230;    --c-rosa-bd: #74384F;    --c-rosa-fg: #F4AECB;
+  --c-roxo-bg: #2C2747;    --c-roxo-bd: #4F4585;    --c-roxo-fg: #C9BCF7;
+  --c-azul-bg: #1F2A45;    --c-azul-bd: #3A4F85;    --c-azul-fg: #AFC4F5;
+  --c-verde-bg: #1D3529;   --c-verde-bd: #36664B;   --c-verde-fg: #A6DDBA;
   --canvas: color-mix(in oklab, var(--ink) 60%, black);
   --dot: rgba(245, 246, 248, 0.07);
   --surface: color-mix(in oklab, var(--ink) 92%, white);

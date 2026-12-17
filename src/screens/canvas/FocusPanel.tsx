@@ -167,7 +167,7 @@ function DocBody(p: Props) {
           <PdfPage url={d.url} page={page} crop={crop} onCancel={() => setCrop(false)}
             onCropped={(img) => { setCrop(false); setCuts((c) => [...c, page]); p.onCropImage(img, page); }} />
         ) : (
-          <article style={{ position: 'relative', width: 560, minHeight: 724, background: '#fff', boxShadow: 'var(--e1)', padding: '48px 56px', fontSize: 13, lineHeight: '20px', color: '#44506E', flex: 'none' }}>
+          <article className="paper" style={{ position: 'relative', width: 560, minHeight: 724, background: '#fff', boxShadow: 'var(--e1)', padding: '48px 56px', fontSize: 13, lineHeight: '20px', color: '#44506E', flex: 'none' }}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <span className="mono t3">4 · EXECUÇÃO DA ORDEM DE SERVIÇO</span><span className="mono t3">PÁG. {page}</span>
             </div>

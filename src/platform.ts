@@ -1,17 +1,34 @@
 /** Recursos do app de desktop (Electron). No navegador, `desktop` é undefined e o app usa o armazenamento do navegador. */
 export type Provider = 'anthropic' | 'openai' | 'gemini';
 export type UpdateStatus = { status: 'checking' | 'downloading' | 'latest' | 'ready' | 'error' | 'dev'; version?: string; percent?: number; message?: string };
+/** Conversa num formato comum aos três provedores (o processo principal converte). */
+export type ToolCall = { id: string; name: string; input: Record<string, unknown> };
+export type ChatMsg =
+  | { role: 'user'; text: string; shown?: string; at: number }
+  | { role: 'assistant'; text: string; calls?: ToolCall[]; raw?: unknown; model?: string; note?: string; at: number }
+  | { role: 'tool'; results: { id: string; name: string; ok: boolean; output: string; summary?: string }[]; at: number };
+export type ChatTurn = { text: string; calls: ToolCall[]; note: string; raw: unknown; model: string; usage: { input?: number; output?: number; cached?: number } };
 export type McpConfig = { command: string; args: string[]; env: Record<string, string> };
 
 type Bridge = {
   desktop: true;
+  platform: string;
+  win: { theme: (t: 'light' | 'dark') => void };
   state: { load: () => string | null; save: (json: string) => void };
   saveFile: (name: string, bytes: ArrayBuffer) => Promise<string>;
   ai: {
-    status: () => Promise<Record<Provider, boolean> & { encrypted: boolean }>;
+    status: () => Promise<Record<Provider, boolean> & { encrypted: boolean; anthropicLogin?: boolean }>;
     setKey: (p: Provider, key: string) => Promise<boolean>;
     models: (p: Provider) => Promise<string[]>;
     generate: (req: { provider: Provider; model: string; prompt: string; context: string }) => Promise<{ map: unknown; model: string; usage: { input?: number; output?: number } }>;
+    chat: (req: { id: string; provider: Provider; model: string; messages: ChatMsg[] }) => Promise<ChatTurn>;
+    abort: (id: string) => void;
+    onDelta: (cb: (id: string, delta: string) => void) => () => void;
+  };
+  backup: {
+    list: () => Promise<{ file: string; at: number; size: number; spaces: number | null }[]>;
+    now: () => Promise<boolean>;
+    restore: (file: string) => Promise<boolean>;
   };
   app: {
     info: () => Promise<{ version: string; data: string; files: string; packaged: boolean; mcp: McpConfig }>;
@@ -20,6 +37,15 @@ type Bridge = {
     importFile: (filters: { name: string; extensions: string[] }[]) => Promise<string | null>;
   };
   update: { check: () => Promise<UpdateStatus>; install: () => Promise<void>; onStatus: (cb: (s: UpdateStatus) => void) => () => void };
+  browser: {
+    open: (url?: string) => Promise<void>;
+    capture: (req: { url: string; width?: number }) => Promise<{ file: string; title: string; width: number; height: number }>;
+    onCaptured: (cb: (shot: { file: string; title: string; url: string; width: number; height: number }) => void) => () => void;
+  };
+  rec: {
+    sources: () => Promise<{ id: string; name: string; thumb: string; screen: boolean }[]>;
+    choose: (id: string) => Promise<void>;
+  };
   mcp: { installClaudeDesktop: () => Promise<string>; onCall: (cb: (tool: string, args: Record<string, unknown>) => Promise<unknown>) => () => void };
 };
 

@@ -32,7 +32,7 @@ export function normalizeMap(raw: unknown): AiMap {
   return { title: String(m.title || 'Novo mapa'), summary: String(m.summary ?? ''), phases, links };
 }
 
-function handles(a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) {
+export function handles(a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) {
   const dx = b.x + b.w / 2 - (a.x + a.w / 2);
   const dy = b.y + b.h / 2 - (a.y + a.h / 2);
   if (Math.abs(dx) >= Math.abs(dy) * 0.8) return dx >= 0 ? ['r', 'l'] : ['l', 'r'];

@@ -3,7 +3,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import type { Activity, AiLog, Board, Person, Space, SpaceKind } from './types';
 import { config, initials } from '../config';
 import { SEED_ACTIVITY, SEED_BOARDS, SEED_ME, SEED_PEOPLE, SEED_SPACES } from '../demo/seed';
-import { desktop, type Provider } from '../platform';
+import { desktop, type ChatMsg, type Provider } from '../platform';
 
 /**
  * Dados do app. No desktop ficam num arquivo na pasta do usuário (dados.json, com backup diário);
@@ -39,7 +39,14 @@ type State = {
   log: (a: Omit<Activity, 'when'>) => void;
   logAi: (l: AiLog) => void;
   updateAiLog: (at: number, result: string) => void;
+  /** Conversas com a IA por espaço ('geral' fora de um espaço). */
+  chats: Record<string, ChatMsg[]>;
+  chatHistory: Record<string, ChatThread[]>;
+  setChat: (scope: string, msgs: ChatMsg[]) => void;
+  newChat: (scope: string) => void;
+  openChat: (scope: string, at: number) => void;
 };
+export type ChatThread = { at: number; title: string; msgs: ChatMsg[] };
 
 const me = initials(config.user.name) || 'EU';
 const initial = config.demo
@@ -85,7 +92,7 @@ export const useTrama = create<State>()(
       updateSpace: (id, patch) => set((s) => ({ spaces: s.spaces.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
       deleteSpace: (id) => set((s) => {
         const boards = { ...s.boards };
-        delete boards[id];
+        for (const k of Object.keys(boards)) if (k === id || k.startsWith(id + '~')) delete boards[k];
         return { spaces: s.spaces.filter((x) => x.id !== id), boards };
       }),
       importSpace: (space, board) => {
@@ -112,6 +119,25 @@ export const useTrama = create<State>()(
       log: (a) => set((s) => ({ activity: [{ ...a, when: now() }, ...s.activity].slice(0, 60) })),
       logAi: (l) => set((s) => ({ aiLog: [l, ...s.aiLog].slice(0, 200) })),
       updateAiLog: (at, result) => set((s) => ({ aiLog: s.aiLog.map((l) => (l.at === at ? { ...l, result } : l)) })),
+      chats: {},
+      chatHistory: {},
+      setChat: (scope, msgs) => set((s) => ({ chats: { ...s.chats, [scope]: msgs.slice(-120) } })),
+      newChat: (scope) => set((s) => {
+        const cur = s.chats[scope] ?? [];
+        if (!cur.length) return {};
+        const first = cur.find((m) => m.role === 'user') as { text: string; shown?: string } | undefined;
+        const title = (first?.shown ?? first?.text ?? 'Conversa').slice(0, 70);
+        return { chats: { ...s.chats, [scope]: [] }, chatHistory: { ...s.chatHistory, [scope]: [{ at: Date.now(), title, msgs: cur }, ...(s.chatHistory[scope] ?? [])].slice(0, 15) } };
+      }),
+      openChat: (scope, at) => set((s) => {
+        const hist = s.chatHistory[scope] ?? [];
+        const t = hist.find((h) => h.at === at);
+        if (!t) return {};
+        const cur = s.chats[scope] ?? [];
+        const first = cur.find((m) => m.role === 'user') as { text: string; shown?: string } | undefined;
+        const rest = hist.filter((h) => h.at !== at);
+        return { chats: { ...s.chats, [scope]: t.msgs }, chatHistory: { ...s.chatHistory, [scope]: cur.length ? [{ at: Date.now(), title: (first?.shown ?? first?.text ?? 'Conversa').slice(0, 70), msgs: cur }, ...rest] : rest } };
+      }),
     }),
     { name: `${config.name.toLowerCase().replace(/\W+/g, '-')}:v1`, storage: createJSONStorage(() => storage) },
   ),

@@ -16,7 +16,7 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
   return (
     <div style={{ display: 'flex', height: '100vh', background: 'var(--canvas)' }} onKeyDown={onKeyDown}>
       <nav aria-label="Principal" style={{ width: 72, flex: 'none', background: 'var(--surface)', borderRight: '1px solid var(--border)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '12px 0', gap: 4 }}>
-        <span title={config.name} style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--ink)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: config.mark.length > 1 ? 11 : 14, marginBottom: 12 }}>{config.mark}</span>
+        <span title={config.name} style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--solid-bg)', color: 'var(--solid-fg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: config.mark.length > 1 ? 11 : 14, marginBottom: 12 }}>{config.mark}</span>
         {NAV.map(([label, icon, to]) => (
           <NavLink key={label} to={to} end className={cls}><Icon name={icon} className="lg" />{label}</NavLink>
         ))}
@@ -30,7 +30,7 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
 
 export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
-    <header className="row" style={{ height: 72, padding: '0 32px', justifyContent: 'space-between', flex: 'none' }}>
+    <header className="row page-hd" style={{ height: 72, padding: '0 32px', justifyContent: 'space-between', flex: 'none' }}>
       <div>
         <div className="mono t3">{config.team.toUpperCase()}</div>
         <h1 className="h1" style={{ marginTop: 2 }}>{title}</h1>

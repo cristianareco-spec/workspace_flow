@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('trama', {
   desktop: true,
+  platform: process.platform,
+  win: { theme: (t) => ipcRenderer.send('win:theme', t) },
   state: {
     load: () => ipcRenderer.sendSync('state:load'),
     save: (json) => ipcRenderer.send('state:save', json),
@@ -13,6 +15,18 @@ contextBridge.exposeInMainWorld('trama', {
     setKey: (provider, key) => ipcRenderer.invoke('ai:setKey', provider, key),
     models: (provider) => ipcRenderer.invoke('ai:models', provider),
     generate: (req) => ipcRenderer.invoke('ai:generate', req),
+    chat: (req) => ipcRenderer.invoke('ai:chat', req),
+    abort: (id) => ipcRenderer.send('ai:chatAbort', id),
+    onDelta: (cb) => {
+      const h = (_e, id, d) => cb(id, d);
+      ipcRenderer.on('ai:chatDelta', h);
+      return () => ipcRenderer.removeListener('ai:chatDelta', h);
+    },
+  },
+  backup: {
+    list: () => ipcRenderer.invoke('backup:list'),
+    now: () => ipcRenderer.invoke('backup:now'),
+    restore: (file) => ipcRenderer.invoke('backup:restore', file),
   },
   app: {
     info: () => ipcRenderer.invoke('app:info'),
@@ -28,6 +42,19 @@ contextBridge.exposeInMainWorld('trama', {
       ipcRenderer.on('update:status', h);
       return () => ipcRenderer.removeListener('update:status', h);
     },
+  },
+  browser: {
+    open: (url) => ipcRenderer.invoke('browser:open', url),
+    capture: (req) => ipcRenderer.invoke('browser:capture', req),
+    onCaptured: (cb) => {
+      const h = (_e, shot) => cb(shot);
+      ipcRenderer.on('browser:captured', h);
+      return () => ipcRenderer.removeListener('browser:captured', h);
+    },
+  },
+  rec: {
+    sources: () => ipcRenderer.invoke('rec:sources'),
+    choose: (id) => ipcRenderer.invoke('rec:choose', id),
   },
   mcp: {
     installClaudeDesktop: () => ipcRenderer.invoke('mcp:installClaudeDesktop'),

@@ -17,7 +17,7 @@ export function Icon({ name, size, className = '', style }: { name: IconName; si
 
 export function Avatar({ id, sm, style }: { id: PersonId | 'claude'; sm?: boolean; style?: CSSProperties }) {
   if (id === 'claude') {
-    return <span className={`av ${sm ? 'sm' : ''}`} style={{ background: 'var(--ink)', color: '#fff', ...style }} title="Claude">C</span>;
+    return <span className={`av ${sm ? 'sm' : ''}`} style={{ background: 'var(--solid-bg)', color: 'var(--solid-fg)', ...style }} title="Claude">C</span>;
   }
   return <PersonAvatar id={id} sm={sm} style={style} />;
 }

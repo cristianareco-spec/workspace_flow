@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTrama } from '../data/store';
 import { PageHeader, Shell } from '../components/Shell';
 import { Avatar, Icon } from '../components/ui';
+import { Combobox } from '../components/Select';
 import { desktop, exportText, importText, type McpConfig, type Provider } from '../platform';
 import { useUpdate } from '../updates';
 
@@ -88,7 +89,7 @@ function Perfil() {
 function IA() {
   const settings = useTrama((s) => s.settings);
   const setSettings = useTrama((s) => s.setSettings);
-  const [status, setStatus] = useState<Record<string, boolean> | null>(null);
+  const [status, setStatus] = useState<(Record<string, boolean> & { anthropicLogin?: boolean }) | null>(null);
   const [models, setModels] = useState<Record<string, string[]>>({});
   const [msg, setMsg] = useState<Record<string, string>>({});
   const refresh = () => desktop?.ai.status().then(setStatus);
@@ -109,7 +110,7 @@ function IA() {
 
   return (
     <section className="cfg-sec">
-      <Head title="Inteligência artificial" sub="A IA lê o espaço e monta fases, etapas, decisões e conteúdos como rascunho. Nada vira definitivo sem você aplicar." />
+      <Head title="Inteligência artificial" sub="Converse com a IA pelo botão Claude (Ctrl+J): ela lê, cria e edita mapas, fluxogramas, notas e o workspace de cada etapa. Tudo pode ser desfeito." />
       {PROVIDERS.map((p) => {
         const on = !!status?.[p.id];
         const list = models[p.id] ?? [];
@@ -144,14 +145,19 @@ function IA() {
             <div className="kv">
               <span className="t3">Modelo</span>
               <span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
-                <input className="field" list={`models-${p.id}`} value={current} placeholder="Busque a lista ou digite o nome do modelo" style={{ flex: 1 }}
-                  onChange={(e) => setSettings({ models: { ...settings.models, [p.id]: e.target.value.trim() } })} aria-label={`Modelo do ${p.name}`} />
-                <datalist id={`models-${p.id}`}>{list.map((m) => <option key={m} value={m} />)}</datalist>
+                <Combobox value={current} suggestions={list} placeholder="Busque a lista ou digite o nome do modelo" style={{ flex: 1 }}
+                  onChange={(v) => setSettings({ models: { ...settings.models, [p.id]: v.trim() } })} label={`Modelo do ${p.name}`} />
                 <button className="btn" disabled={!on} onClick={() => loadModels(p.id)}>Buscar modelos</button>
               </span>
               <span className="t3">Chave</span>
               <span className="t2">Guardada criptografada neste computador. <a href={p.keyUrl} target="_blank" rel="noreferrer">Criar uma chave</a></span>
             </div>
+            {p.id === 'anthropic' && (
+              <div className="t2" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+                {status?.anthropicLogin ? <><b>Login detectado:</b> sem chave, o Trama usa a conta conectada com <span className="mono">ant auth login</span> neste computador. </> : <>Sem chave? Rode <span className="mono">ant auth login</span> no terminal deste computador e o Claude funciona sem colar nada. </>}
+                A assinatura do Claude Desktop não pode ser usada por outros apps; para usar o Claude Desktop com o Trama, conecte o MCP abaixo.
+              </div>
+            )}
             {msg[p.id] && <div className="t2" style={{ fontSize: 13 }}>{msg[p.id]}</div>}
           </div>
         );
@@ -226,7 +232,7 @@ function Dados() {
   useEffect(() => { desktop?.app.info().then(setInfo); }, []);
   return (
     <section className="cfg-sec">
-      <Head title="Armazenamento" sub="Seus espaços, quadros e arquivos ficam neste computador. O app guarda uma cópia de segurança por dia (últimos 14 dias)." />
+      <Head title="Armazenamento" sub="Seus espaços, quadros e arquivos ficam neste computador. Tudo é salvo sozinho, a cada mudança, e o app guarda cópias de segurança automáticas." />
       <div className="card cfg-card">
         <div className="kv">
           <span className="t3">Pasta dos dados</span><span className="mono" style={{ textTransform: 'none' }}>{info?.data ?? 'Armazenamento do navegador'}</span>
@@ -237,7 +243,7 @@ function Dados() {
           <button className="btn" onClick={async () => {
             const s = useTrama.getState();
             const name = `trama-backup-${new Date().toISOString().slice(0, 10)}.json`;
-            const r = await exportText(name, JSON.stringify({ state: { people: s.people, me: s.me, spaces: s.spaces, boards: s.boards, activity: s.activity, settings: s.settings, aiLog: s.aiLog }, version: 0 }));
+            const r = await exportText(name, JSON.stringify({ state: { people: s.people, me: s.me, spaces: s.spaces, boards: s.boards, activity: s.activity, settings: s.settings, aiLog: s.aiLog, chats: s.chats, chatHistory: s.chatHistory }, version: 0 }));
             if (r) setMsg(`Backup salvo: ${r}`);
           }}><Icon name="upload" />Exportar backup</button>
           <button className="btn" onClick={async () => {
@@ -248,14 +254,61 @@ function Dados() {
               const st = parsed.state ?? parsed;
               if (!Array.isArray(st.spaces) || typeof st.boards !== 'object') throw new Error('Arquivo não é um backup do Trama.');
               if (!window.confirm('Substituir todos os dados deste computador pelo backup?')) return;
-              useTrama.setState({ people: st.people, me: st.me, spaces: st.spaces, boards: st.boards, activity: st.activity ?? [], ...(st.settings ? { settings: st.settings } : {}), aiLog: st.aiLog ?? [] });
+              useTrama.setState({ people: st.people, me: st.me, spaces: st.spaces, boards: st.boards, activity: st.activity ?? [], ...(st.settings ? { settings: st.settings } : {}), aiLog: st.aiLog ?? [], chats: st.chats ?? {}, chatHistory: st.chatHistory ?? {} });
               setMsg('Backup restaurado.');
             } catch (e) { setMsg(errText(e)); }
           }}>Restaurar backup</button>
         </div>
         {msg && <div className="t2" style={{ fontSize: 13 }}>{msg}</div>}
       </div>
+      {desktop && <Copias />}
     </section>
+  );
+}
+
+const KIND_LABEL: Record<string, string> = { dados: 'Diária', abertura: 'Ao abrir o app', hora: 'A cada hora', manual: 'Manual', 'antes-de-restaurar': 'Antes de restaurar' };
+function Copias() {
+  const [list, setList] = useState<{ file: string; at: number; size: number; spaces: number | null }[] | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const load = () => desktop!.backup.list().then(setList);
+  useEffect(() => { load(); }, []);
+  const shown = all ? list : list?.slice(0, 6);
+  return (
+    <div className="card cfg-card">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div>
+          <div style={{ fontWeight: 600 }}>Cópias de segurança automáticas</div>
+          <div className="t3" style={{ fontSize: 12.5 }}>Uma por dia, uma a cada abertura e uma por hora de uso. Restaurar guarda antes uma cópia do estado atual.</div>
+        </div>
+        <button className="btn" onClick={async () => { await desktop!.backup.now(); load(); }}><Icon name="plus" />Fazer cópia agora</button>
+      </div>
+      <div className="bk-list">
+        {list == null && <div className="t3" style={{ padding: 8 }}>Carregando…</div>}
+        {list?.length === 0 && <div className="t3" style={{ padding: 8 }}>Nenhuma cópia ainda. A primeira é feita ao abrir o app amanhã, ou agora pelo botão acima.</div>}
+        {shown?.map((b) => {
+          const kind = Object.keys(KIND_LABEL).find((k) => b.file.startsWith(k + '-')) ?? 'dados';
+          return (
+            <div key={b.file} className="bk-row">
+              <Icon name="history" />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ fontWeight: 500 }}>{new Date(b.at).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                <span className="t3 mono" style={{ fontSize: 11, marginLeft: 8 }}>{KIND_LABEL[kind].toUpperCase()} · {b.spaces ?? '?'} ESPAÇOS · {(b.size / 1024).toFixed(0)} KB</span>
+              </span>
+              {confirm === b.file ? (
+                <>
+                  <button className="btn g" onClick={() => setConfirm(null)}>Cancelar</button>
+                  <button className="btn p" onClick={() => desktop!.backup.restore(b.file)}>Confirmar restauração</button>
+                </>
+              ) : (
+                <button className="btn" onClick={() => setConfirm(b.file)}>Restaurar</button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {list && list.length > 6 && <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => setAll((v) => !v)}>{all ? 'Mostrar menos' : `Mostrar todas (${list.length})`}</button>}
+    </div>
   );
 }
 

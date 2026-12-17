@@ -1,0 +1,165 @@
+// Um turno de conversa com ferramentas, para Claude, ChatGPT ou Gemini.
+// A interface guarda a conversa num formato comum e roda as ferramentas; aqui só se monta o pedido
+// de cada provedor, se chama a API e se devolve a resposta no mesmo formato comum.
+//
+// Formato comum das mensagens:
+//   { role: 'user', text }
+//   { role: 'assistant', text, calls: [{ id, name, input }], raw: { provider, content } }
+//   { role: 'tool', results: [{ id, name, ok, output }] }
+
+const { TOOLS, CHAT_SYSTEM } = require('./tools.cjs');
+
+async function httpJson(url, init) {
+  const r = await fetch(url, init);
+  const text = await r.text();
+  let body;
+  try { body = JSON.parse(text); } catch { body = { raw: text }; }
+  if (!r.ok) {
+    const err = new Error(String(body?.error?.message ?? body?.raw ?? `HTTP ${r.status}`).slice(0, 400));
+    err.status = r.status;
+    throw err;
+  }
+  return body;
+}
+
+/* ---------- Claude ---------- */
+function toClaude(messages) {
+  const out = [];
+  const push = (role, content) => {
+    const last = out[out.length - 1];
+    // Mensagens seguidas do mesmo papel viram uma só.
+    if (last && last.role === role) last.content = [...last.content, ...content];
+    else out.push({ role, content });
+  };
+  for (const m of messages) {
+    if (m.role === 'user') push('user', [{ type: 'text', text: m.text }]);
+    else if (m.role === 'tool') push('user', m.results.map((r) => ({ type: 'tool_result', tool_use_id: r.id, content: r.output, is_error: !r.ok })));
+    else if (m.raw?.provider === 'anthropic') push('assistant', m.raw.content);
+    else push('assistant', [...(m.text ? [{ type: 'text', text: m.text }] : []), ...(m.calls ?? []).map((c) => ({ type: 'tool_use', id: c.id, name: c.name, input: c.input }))]);
+  }
+  return out;
+}
+
+async function claude({ key, model, messages, signal, onText }) {
+  const Anthropic = require('@anthropic-ai/sdk');
+  // Sem chave salva, o SDK usa o login feito com `ant auth login` neste computador.
+  const client = key ? new Anthropic({ apiKey: key }) : new Anthropic();
+  const tools = TOOLS.map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema, eager_input_streaming: true }));
+  const stream = client.beta.messages.stream({
+    model: model || 'claude-opus-5-5',
+    max_tokens: 32000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    thinking: { type: 'adaptive' },
+    output_config: { effort: 'medium' },
+    cache_control: { type: 'ephemeral' },
+    system: CHAT_SYSTEM,
+    tools,
+    messages: toClaude(messages),
+  }, { signal });
+  stream.on('text', (d) => onText(d));
+  let msg;
+  try {
+    msg = await stream.finalMessage();
+  } catch (err) {
+    if (signal?.aborted) throw new Error('Interrompido.');
+    if (err instanceof Anthropic.AuthenticationError) throw new Error('A chave do Claude foi recusada. Confira em Ajustes.');
+    if (err instanceof Anthropic.RateLimitError) throw new Error('Limite de uso do Claude atingido. Tente de novo em instantes.');
+    if (err instanceof Anthropic.APIError) throw new Error(`Claude: ${err.message}`);
+    if (/credential|api key|authentication/i.test(String(err?.message))) throw new Error('Sem chave do Claude. Cole a chave em Ajustes → Inteligência artificial.');
+    throw err;
+  }
+  const text = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  const calls = msg.stop_reason === 'tool_use'
+    ? msg.content.filter((b) => b.type === 'tool_use').map((b) => ({ id: b.id, name: b.name, input: b.input }))
+    : [];
+  let note = '';
+  if (msg.stop_reason === 'refusal') note = 'O Claude recusou este pedido. Reformule e tente de novo.';
+  if (msg.stop_reason === 'max_tokens') note = 'A resposta ficou grande demais e foi cortada. Peça em partes menores.';
+  return {
+    text, calls, note,
+    // Um pedido de ferramenta cortado no meio não volta para a conversa (ficaria sem resultado).
+    raw: { provider: 'anthropic', content: msg.stop_reason === 'tool_use' ? msg.content : msg.content.filter((b) => b.type !== 'tool_use') },
+    model: msg.model,
+    usage: { input: msg.usage.input_tokens, output: msg.usage.output_tokens, cached: msg.usage.cache_read_input_tokens ?? 0 },
+  };
+}
+
+/* ---------- ChatGPT ---------- */
+function toOpenAI(messages) {
+  const out = [{ role: 'system', content: CHAT_SYSTEM }];
+  for (const m of messages) {
+    if (m.role === 'user') out.push({ role: 'user', content: m.text });
+    else if (m.role === 'tool') for (const r of m.results) out.push({ role: 'tool', tool_call_id: r.id, content: r.output });
+    else out.push({ role: 'assistant', content: m.text || null, ...(m.calls?.length ? { tool_calls: m.calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.input ?? {}) } })) } : {}) });
+  }
+  return out;
+}
+
+async function openai({ key, model, messages, signal }) {
+  if (!model) throw new Error('Escolha um modelo do ChatGPT em Ajustes.');
+  const body = await httpJson('https://api.openai.com/v1/chat/completions', {
+    method: 'POST', signal,
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model, messages: toOpenAI(messages), tools: TOOLS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })) }),
+  });
+  const choice = body.choices?.[0];
+  const m = choice?.message ?? {};
+  const calls = (m.tool_calls ?? []).map((c) => {
+    let input = {};
+    try { input = JSON.parse(c.function.arguments || '{}'); } catch { input = { __invalido: c.function.arguments }; }
+    return { id: c.id, name: c.function.name, input };
+  });
+  return {
+    text: m.content ?? '', calls,
+    note: m.refusal ? `ChatGPT recusou: ${m.refusal}` : choice?.finish_reason === 'length' ? 'A resposta ficou grande demais e foi cortada.' : '',
+    raw: null, model: body.model, usage: { input: body.usage?.prompt_tokens, output: body.usage?.completion_tokens },
+  };
+}
+
+/* ---------- Gemini ---------- */
+function toGemini(messages) {
+  const out = [];
+  const names = new Map();
+  for (const m of messages) {
+    if (m.role === 'user') out.push({ role: 'user', parts: [{ text: m.text }] });
+    else if (m.role === 'tool') out.push({ role: 'user', parts: m.results.map((r) => ({ functionResponse: { name: r.name ?? names.get(r.id), response: { result: r.output } } })) });
+    else {
+      (m.calls ?? []).forEach((c) => names.set(c.id, c.name));
+      // As partes originais levam a assinatura de raciocínio que o Gemini pede de volta.
+      out.push({ role: 'model', parts: m.raw?.provider === 'gemini' ? m.raw.content : [...(m.text ? [{ text: m.text }] : []), ...(m.calls ?? []).map((c) => ({ functionCall: { name: c.name, args: c.input } }))] });
+    }
+  }
+  return out;
+}
+
+async function gemini({ key, model, messages, signal }) {
+  if (!model) throw new Error('Escolha um modelo do Gemini em Ajustes.');
+  const body = await httpJson(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST', signal,
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: CHAT_SYSTEM }] },
+      contents: toGemini(messages),
+      tools: [{ functionDeclarations: TOOLS.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.input_schema })) }],
+    }),
+  });
+  const cand = body.candidates?.[0];
+  if (!cand) throw new Error(`Gemini não respondeu (${body.promptFeedback?.blockReason ?? 'sem candidato'}).`);
+  const parts = cand.content?.parts ?? [];
+  const calls = parts.filter((p) => p.functionCall).map((p, i) => ({ id: p.functionCall.id ?? `g${Date.now().toString(36)}${i}`, name: p.functionCall.name, input: p.functionCall.args ?? {} }));
+  return {
+    text: parts.filter((p) => p.text && !p.thought).map((p) => p.text).join(''), calls,
+    note: cand.finishReason === 'MAX_TOKENS' ? 'A resposta ficou grande demais e foi cortada.' : '',
+    raw: { provider: 'gemini', content: parts }, model,
+    usage: { input: body.usageMetadata?.promptTokenCount, output: body.usageMetadata?.candidatesTokenCount },
+  };
+}
+
+async function chatTurn(req) {
+  const fn = { anthropic: claude, openai, gemini }[req.provider];
+  if (!fn) throw new Error('Provedor desconhecido.');
+  return fn(req);
+}
+
+module.exports = { chatTurn, TOOLS };

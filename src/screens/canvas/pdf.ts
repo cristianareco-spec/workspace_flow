@@ -34,3 +34,22 @@ export async function renderPage(url: string, page: number, canvas: HTMLCanvasEl
   canvas.style.height = `${Math.floor(vp.height / dpr)}px`;
   await pg.render({ canvas, viewport: vp }).promise;
 }
+
+/** Texto das páginas pedidas ("1-3,5"; vazio = todas, até 40). */
+export async function pdfText(url: string, pages?: string) {
+  const doc = await loadPdf(url);
+  const want = new Set<number>();
+  for (const part of (pages ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
+    const [a, b] = part.split('-').map((x) => parseInt(x, 10));
+    if (Number.isFinite(a)) for (let p = a; p <= (Number.isFinite(b) ? b : a); p++) if (p >= 1 && p <= doc.numPages) want.add(p);
+  }
+  const list = want.size ? [...want].sort((x, y) => x - y) : Array.from({ length: Math.min(doc.numPages, 40) }, (_, i) => i + 1);
+  const out: string[] = [];
+  for (const p of list) {
+    const pg = await doc.getPage(p);
+    const tc = await pg.getTextContent();
+    const text = tc.items.map((i) => ('str' in i ? i.str + (i.hasEOL ? '\n' : ' ') : '')).join('').replace(/[ \t]+/g, ' ').trim();
+    out.push(`--- página ${p} de ${doc.numPages} ---\n${text}`);
+  }
+  return out.join('\n\n');
+}

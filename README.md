@@ -59,18 +59,31 @@ Tudo fica no computador, em `%APPDATA%\Trama` (Windows):
 | --- | --- |
 | `dados.json` | espaços, quadros, pessoas, ajustes e registro da IA |
 | `arquivos/` | PDFs, imagens e demais materiais enviados |
-| `backups/` | uma cópia de `dados.json` por dia, últimos 14 dias |
+| `backups/` | cópias de `dados.json`: uma por dia (14), uma a cada abertura (10), uma por hora de uso (24) |
 | `chaves.bin` | chaves de IA, cifradas pelo Windows (safeStorage) |
 
-Ajustes > Armazenamento abre a pasta, exporta um backup e restaura um backup.
+Tudo é salvo sozinho a cada mudança. Ajustes > Armazenamento abre a pasta, exporta e importa
+um backup, faz uma cópia na hora e restaura qualquer cópia automática (antes de restaurar, o app
+guarda o estado atual).
 
 ## Inteligência artificial
 
 Em Ajustes > Inteligência artificial, cole a chave de API do Claude (Anthropic), do ChatGPT
-(OpenAI) ou do Gemini (Google) e escolha o modelo. No canvas, o botão de IA abre o painel:
-descreva a implantação, o treinamento ou o planejamento e a IA monta fases, etapas, decisões,
-marcos, checklists e o conteúdo de cada etapa. Tudo chega como rascunho tracejado:
-**Aplicar**, **Revisar um a um** ou **Descartar**.
+(OpenAI) ou do Gemini (Google) e escolha o modelo. Para o Claude também dá para entrar sem
+colar chave: rode `ant auth login` no terminal do computador e o app usa esse login.
+
+A assinatura do Claude Desktop/claude.ai não pode ser usada por outros apps. Para usar o
+Claude Desktop com o Trama, conecte o MCP (abaixo): o Claude Desktop passa a ter as mesmas
+ferramentas do chat do app.
+
+### Chat (Ctrl/⌘ + J)
+
+O botão **Claude** do canvas abre a conversa. A IA lê e mexe no Trama com ferramentas:
+lê o quadro, desenha mapas completos (como rascunho para aplicar ou revisar), cria, edita,
+liga e exclui elementos (etapas, decisões, marcos, notas, textos, formas de fluxograma,
+checklists, links e fases), monta o workspace de cada etapa, lê PDFs enviados, captura
+páginas com o navegador interno e mostra o resultado na tela. Tudo pode ser desfeito com
+Ctrl/⌘ + Z. As conversas ficam salvas por espaço, com histórico.
 
 Sem chave, use **Colar resposta**: o app copia as instruções e o formato, você cola em
 qualquer chat (claude.ai, ChatGPT, Gemini) e cola a resposta de volta.
@@ -81,9 +94,17 @@ a Anthropic tenta outro modelo automaticamente.
 ### Claude Desktop (MCP)
 
 O app traz um servidor MCP. Em Ajustes > Conectar ao Claude Desktop, clique em
-"Instalar no Claude Desktop" e reinicie o Claude Desktop. Ferramentas: `listar_espacos`,
-`ler_mapa`, `criar_espaco`, `adicionar_ao_espaco`. O que o Claude cria também chega como
-rascunho, e cada ação fica no registro da mesma tela.
+"Instalar no Claude Desktop" e reinicie o Claude Desktop. Ferramentas: as mesmas do chat
+(`listar_espacos`, `ler_quadro`, `desenhar_mapa`, `criar_elementos`, `editar_elementos`,
+`excluir_elementos`, `ligar_elementos`, `ler_material`, `capturar_pagina`, `mostrar_na_tela`…).
+Cada ação fica no registro da mesma tela.
+
+## Navegador e gravação de tela
+
+O botão do globo abre o navegador interno: logins ficam salvos entre usos, e **Capturar**
+(área visível ou página inteira) põe a imagem no canvas aberto. O botão de gravação grava a
+tela ou uma janela, com microfone e som do computador, pausa e contagem 3-2-1; o vídeo
+entra no canvas como material.
 
 ## Stack
 
@@ -112,17 +133,25 @@ src/
   screens/canvas/          canvas, conteúdo aberto, cronograma, trilha, painel de IA
   screens/Trilhas|Materiais|Pessoas|Ajustes.tsx
   ai/map.ts                mapa da IA -> rascunhos no canvas (layout)
-  ai/mcp.ts                ferramentas MCP executadas no app
+  ai/tools.ts              ferramentas da IA (chat e MCP) executadas no app
+  ai/mcp.ts                ponte do MCP para ai/tools.ts
+  components/ChatDock.tsx  conversa com a IA
+  components/Recorder.tsx  gravação de tela
   platform.ts              ponte com o Electron (arquivos, IA, atualização)
 electron/
   main.cjs                 janela, dados em disco, IA, atualização, ponte MCP
-  ai.cjs                   chamadas ao Claude, ChatGPT e Gemini
+  ai.cjs                   geração de mapas (Claude, ChatGPT, Gemini)
+  chat.cjs                 turnos de conversa com ferramentas nos três provedores
+  tools.cjs                definição das ferramentas da IA (chat e MCP)
+  browser.cjs              navegador interno e captura de páginas
   map-schema.json          instruções e formato do mapa gerado pela IA
   mcp-stdio.cjs            servidor MCP usado pelo Claude Desktop
 ```
 
 ## Atalhos do canvas
 
-V selecionar · H mão · E etapa · D decisão · N nota · T texto · F fase · C conector
+V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · P rascunho · F fase · C conector
 Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desfazer · ⌘U enviar arquivo
-Enter abre o material selecionado · Esc fecha · Delete apaga · duplo clique edita
+⌘D duplicar · ⌘C/⌘V copiar e colar elementos · ⌘A selecionar tudo · ⌘J conversa com a IA
+Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
+Duplo clique no vazio cria uma nota · duplo clique num elemento edita

@@ -6,6 +6,7 @@ import { Avatar, Icon } from '../../components/ui';
 import { describeBoard, normalizeMap, type AiMap } from '../../ai/map';
 import type { TramaNode } from '../../data/types';
 import shared from '../../../electron/map-schema.json';
+import { Select } from '../../components/Select';
 
 const NAMES: Record<Provider, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
 const SUGGESTIONS = [
@@ -104,9 +105,8 @@ export function AiPanel(p: Props) {
         <div className="row" style={{ gap: 8 }}>
           <Avatar id="claude" sm />
           {desktop && configured.length > 1 ? (
-            <select className="ai-select" value={provider} onChange={(e) => setSettings({ provider: e.target.value as Provider })} aria-label="Provedor de IA">
-              {configured.map((k) => <option key={k} value={k}>{NAMES[k]}</option>)}
-            </select>
+            <Select className="ai-select" value={provider} onChange={(v) => setSettings({ provider: v })} label="Provedor de IA" minWidth={140}
+              options={configured.map((k) => ({ value: k, label: NAMES[k] }))} />
           ) : <span style={{ fontWeight: 600 }}>{provider ? NAMES[provider] : 'IA'}</span>}
         </div>
         <div className="row" style={{ gap: 4 }}>
