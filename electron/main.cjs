@@ -23,6 +23,9 @@ const BACKUPS = path.join(DATA, 'backups');
 const STATE = path.join(DATA, 'dados.json');
 const KEYS = path.join(DATA, 'chaves.bin');
 const MCP_INFO = path.join(DATA, 'mcp.json');
+// Marca de "instalação em andamento": o servidor MCP se encerra enquanto ela existe.
+const UPDATING = path.join(DATA, 'atualizando');
+try { fs.rmSync(UPDATING, { force: true }); } catch { /* sem marca */ }
 for (const d of [FILES, BACKUPS]) fs.mkdirSync(d, { recursive: true });
 
 function writeAtomic(file, data) {
@@ -185,6 +188,7 @@ let lastCheck = 0;
 function installUpdate() {
   if (!updater || !updateReady) return;
   flush();
+  try { fs.writeFileSync(UPDATING, 'app'); } catch { /* segue sem a marca */ }
   // Silencioso e abre o app de novo depois de instalar.
   setImmediate(() => updater.quitAndInstall(true, true));
 }
@@ -374,5 +378,10 @@ app.whenReady().then(() => {
   createWindow();
   app.on('activate', () => { if (!mainWin) createWindow(); });
 });
-app.on('before-quit', () => { flush(); try { fs.rmSync(MCP_INFO); } catch { /* já removido */ } });
+app.on('before-quit', () => {
+  flush();
+  try { fs.rmSync(MCP_INFO); } catch { /* já removido */ }
+  // Atualização pronta instala ao fechar: avisa o servidor MCP para não segurar os arquivos.
+  if (updateReady) try { fs.writeFileSync(UPDATING, 'app'); } catch { /* segue sem a marca */ }
+});
 app.on('window-all-closed', () => { flush(); if (process.platform !== 'darwin') app.quit(); });
