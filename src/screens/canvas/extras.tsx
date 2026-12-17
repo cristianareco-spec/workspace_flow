@@ -7,6 +7,8 @@ import { useTrama, type LibItem } from '../../data/store';
 import { desktop } from '../../platform';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { sizeOf, absOf } from './arrange';
+import { mermaidFile, toDrawio, toPdf } from './exporters';
+import { TEMPLATES, TEMPLATE_CATS, buildTemplate, type Template } from './templates';
 
 /* ---------- Exportar imagem (PNG, SVG, copiar) ---------- */
 type Scope = 'all' | 'sel';
@@ -47,11 +49,19 @@ async function render(nodes: TramaNode[], edges: TramaEdge[], opts: { scope: Sco
   };
   const restore = opts.unselect?.();
   document.documentElement.classList.add('exporting');
+  // Traços das ligações vêm do CSS (variáveis do tema); a cópia da imagem só leva o que está no próprio elemento.
+  const inlined: [SVGElement, string | null][] = [];
   try {
     if (restore) await frames();
+    el.querySelectorAll<SVGElement>('.react-flow__edge path, .react-flow__edge polyline, .react-flow__edges marker path').forEach((p) => {
+      const cs = getComputedStyle(p);
+      inlined.push([p, p.getAttribute('style')]);
+      p.setAttribute('style', `${p.getAttribute('style') ?? ''};stroke:${cs.stroke};stroke-width:${cs.strokeWidth};fill:${cs.fill};stroke-dasharray:${cs.strokeDasharray};opacity:${cs.opacity}`);
+    });
     if (kind === 'svg') return await toSvg(el, common);
     return await toBlob(el, common);
   } finally {
+    inlined.forEach(([p, st]) => (st == null ? p.removeAttribute('style') : p.setAttribute('style', st)));
     document.documentElement.classList.remove('exporting');
     restore?.();
   }
@@ -95,10 +105,28 @@ export function ExportDialog({ nodes: liveNodes, edges, name, onClose, say, unse
   }, [scope, bg]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
-  const run = async (what: 'png' | 'svg' | 'copy') => {
+  const picked = () => {
+    if (scope !== 'sel') return nodes;
+    const ids = new Set(nodes.filter((n) => n.selected).map((n) => n.id));
+    nodes.forEach((n) => { if (n.parentId && ids.has(n.parentId)) ids.add(n.id); });
+    return nodes.filter((n) => ids.has(n.id));
+  };
+  const run = async (what: 'png' | 'svg' | 'copy' | 'pdf' | 'mmd' | 'drawio' | 'copymmd') => {
     setBusy(what);
     try {
       if (what === 'copy') { await copyPng(nodes, edges, scope, unselect); say('Imagem copiada. Cole onde quiser'); }
+      else if (what === 'copymmd') { await navigator.clipboard.writeText(mermaidFile(picked(), edges).text); say('Mermaid copiado. Cole no GitHub, Notion ou num editor Mermaid'); }
+      else if (what === 'mmd' || what === 'drawio') {
+        const mm = what === 'mmd' ? mermaidFile(picked(), edges) : null;
+        const text = mm ? mm.text : toDrawio(picked(), edges, name);
+        const r = await saveBytes(`${slug}.${mm ? mm.ext : 'drawio'}`, new Blob([text], { type: 'text/plain;charset=utf-8' }));
+        if (r) say(`Arquivo salvo: ${r}`);
+      } else if (what === 'pdf') {
+        const png = await render(nodes, edges, { scope, bg, scale: 2, dark, unselect }, 'png');
+        if (!(png instanceof Blob)) throw new Error('vazio');
+        const r = await saveBytes(`${slug}.pdf`, await toPdf(png, 2, name));
+        if (r) say(`PDF salvo: ${r}`);
+      }
       else {
         const out = await render(nodes, edges, { scope, bg, scale, dark, unselect }, what);
         if (!out) throw new Error('vazio');
@@ -115,7 +143,7 @@ export function ExportDialog({ nodes: liveNodes, edges, name, onClose, say, unse
     <div className="dialog-back" onMouseDown={onClose}>
       <div className="dialog float pop export-dlg" role="dialog" aria-label="Exportar imagem" onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
         <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
-          <span style={{ fontWeight: 600 }}>Exportar imagem</span>
+          <span style={{ fontWeight: 600 }}>Exportar</span>
           <button className="btn g i" aria-label="Fechar" onClick={onClose}><Icon name="x" /></button>
         </div>
         <div style={{ padding: 16, display: 'grid', gridTemplateColumns: '1fr 220px', gap: 16 }}>
@@ -140,7 +168,14 @@ export function ExportDialog({ nodes: liveNodes, edges, name, onClose, say, unse
             <div style={{ flex: 1 }} />
             <button className="btn p" disabled={!!busy} onClick={() => run('png')}><Icon name="download" />{busy === 'png' ? 'Gerando…' : 'Salvar PNG'}</button>
             <button className="btn" disabled={!!busy} onClick={() => run('svg')}><Icon name="download" />{busy === 'svg' ? 'Gerando…' : 'Salvar SVG'}</button>
+            <button className="btn" disabled={!!busy} onClick={() => run('pdf')}><Icon name="download" />{busy === 'pdf' ? 'Gerando…' : 'Salvar PDF'}</button>
             <button className="btn" disabled={!!busy} onClick={() => run('copy')}><Icon name="copy" />{busy === 'copy' ? 'Copiando…' : 'Copiar como PNG'}</button>
+            <div className="mono t3" style={{ marginTop: 4 }}>PARA OUTRAS FERRAMENTAS</div>
+            <button className="btn" disabled={!!busy} onClick={() => run('drawio')} title="Abre no draw.io / diagrams.net, editável"><Icon name="download" />draw.io (.drawio)</button>
+            <div className="row" style={{ gap: 6 }}>
+              <button className="btn grow" disabled={!!busy} onClick={() => run('mmd')} title="Texto Mermaid: fluxograma e entidades"><Icon name="download" />Mermaid</button>
+              <button className="btn" disabled={!!busy} onClick={() => run('copymmd')} aria-label="Copiar Mermaid"><Icon name="copy" />Copiar</button>
+            </div>
           </div>
         </div>
       </div>
@@ -188,24 +223,86 @@ const BUILTIN: Omit<LibItem, 'at'>[] = [
 ];
 
 /** Miniatura do item: caixas e linhas simplificadas. */
-function Thumb({ nodes }: { nodes: TramaNode[] }) {
-  const boxes = nodes.map((n) => ({ n, x: n.position.x, y: n.position.y, w: n.width ?? 160, h: n.height ?? 60 }));
+export function Thumb({ nodes }: { nodes: TramaNode[] }) {
+  const boxes = nodes.map((n) => ({ n, ...absOf(n, nodes), ...sizeOf(n) }));
+  if (!boxes.length) return null;
   const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y));
   const x1 = Math.max(...boxes.map((b) => b.x + b.w)), y1 = Math.max(...boxes.map((b) => b.y + b.h));
+  const sw = Math.max(2, Math.max(x1 - x0, y1 - y0) / 110);
   return (
     <svg viewBox={`${x0 - 8} ${y0 - 8} ${x1 - x0 + 16} ${y1 - y0 + 16}`} width="100%" height="100%" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
       {boxes.map(({ n, x, y, w, h }) => {
-        const d = n.data as { shape?: string; color?: string; points?: [number, number][] };
+        const d = n.data as { shape?: string; color?: string; points?: [number, number][]; lanes?: string[]; fields?: unknown[]; floor?: string };
         const fill = d.color ? `var(--c-${d.color}-bg)` : 'none';
-        const st = { stroke: 'var(--text-2)', strokeWidth: Math.max(2, (x1 - x0) / 90), fill };
+        const st = { stroke: 'var(--text-2)', strokeWidth: sw, fill };
         if (n.type === 'line' && d.points) return <polyline key={n.id} points={d.points.map(([px, py]) => `${px + x},${py + y}`).join(' ')} {...st} fill="none" />;
         if (n.type === 'text') return <rect key={n.id} x={x} y={y + h / 3} width={w * 0.8} height={h / 4} rx={2} fill="var(--text-3)" />;
+        if (n.type === 'phase') return <rect key={n.id} x={x} y={y} width={w} height={h} rx={12} {...st} fill="none" strokeDasharray={`${sw * 3} ${sw * 2}`} />;
+        if (n.type === 'lanes') {
+          const k = d.lanes?.length || 1, lh = (h - 34) / k;
+          return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={8} {...st} fill={fill === 'none' ? 'none' : fill} fillOpacity={0.35} />
+            {Array.from({ length: k }, (_, i) => <line key={i} x1={x} x2={x + w} y1={y + 34 + lh * i} y2={y + 34 + lh * i} stroke="var(--text-3)" strokeWidth={sw} />)}
+            <line x1={x + 40} x2={x + 40} y1={y + 34} y2={y + h} stroke="var(--text-3)" strokeWidth={sw} /></g>;
+        }
+        if (n.type === 'table') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={6} {...st} fill="var(--surface)" /><rect x={x} y={y} width={w} height={34} rx={6} fill={fill} />
+          {Array.from({ length: d.fields?.length ?? 0 }, (_, i) => <rect key={i} x={x + 12} y={y + 44 + i * 25} width={w * 0.55} height={8} rx={2} fill="var(--text-3)" />)}</g>;
+        if (n.type === 'room') return <rect key={n.id} x={x} y={y} width={w} height={h} stroke="var(--text)" strokeWidth={sw * 2.2} fill={d.floor === 'grama' ? 'var(--c-verde-bg)' : d.floor === 'agua' ? 'var(--c-azul-bg)' : d.floor === 'madeira' ? 'var(--c-laranja-bg)' : 'var(--surface)'} />;
+        if (n.type === 'opening') return <rect key={n.id} x={x} y={y} width={w} height={h} fill="var(--canvas)" stroke="var(--text-3)" strokeWidth={sw / 2} />;
+        if (n.type === 'note') return <rect key={n.id} x={x} y={y} width={w} height={h} rx={3} {...st} fill={d.color ? fill : 'var(--c-amarelo-bg)'} />;
         if (d.shape === 'ellipse') return <ellipse key={n.id} cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} {...st} />;
         if (d.shape === 'diamond') return <path key={n.id} d={`M${x + w / 2} ${y}L${x + w} ${y + h / 2}L${x + w / 2} ${y + h}L${x} ${y + h / 2}Z`} {...st} />;
         if (d.shape === 'pill') return <rect key={n.id} x={x} y={y} width={w} height={h} rx={h / 2} {...st} />;
         return <rect key={n.id} x={x} y={y} width={w} height={h} rx={d.shape === 'rect' ? 2 : 10} {...st} />;
       })}
     </svg>
+  );
+}
+
+/* ---------- Modelos prontos ---------- */
+export function TemplatesDialog({ onInsert, onClose, onAsk }: { onInsert: (t: Template) => void; onClose: () => void; onAsk?: (text: string) => void }) {
+  const [cat, setCat] = useState<string>('Processos');
+  const [q, setQ] = useState('');
+  const [prompt, setPrompt] = useState('');
+  const built = useMemo(() => new Map(TEMPLATES.map((t) => { try { return [t.id, buildTemplate(t).nodes] as const; } catch { return [t.id, [] as TramaNode[]] as const; } })), []);
+  const k = q.trim().toLowerCase();
+  const list = TEMPLATES.filter((t) => (k ? (t.name + ' ' + t.desc + ' ' + t.cat).toLowerCase().includes(k) : t.cat === cat));
+  const ideas = ['Arquitetura de um e-commerce com pagamentos e filas', 'Planta de apartamento 2 quartos com 60 m²', 'Processo de contratação com raias para RH, gestor e candidato', 'Modelo de banco de dados de uma clínica'];
+  return (
+    <div className="dialog-back" onMouseDown={onClose}>
+      <div className="dialog float pop tpl-dlg" role="dialog" aria-label="Modelos prontos" onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+        <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)', gap: 12 }}>
+          <span className="row" style={{ fontWeight: 600, gap: 8 }}><Icon name="library" />Modelos prontos</span>
+          <input className="field" placeholder="Buscar modelo" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 240, marginLeft: 'auto' }} autoFocus />
+          <button className="btn g i" aria-label="Fechar" onClick={onClose}><Icon name="x" /></button>
+        </div>
+        <div className="tpl-body">
+          <nav className="tpl-cats" aria-label="Categorias">
+            {TEMPLATE_CATS.map((c) => (
+              <button key={c} className={`btn g${!k && cat === c ? ' on' : ''}`} aria-pressed={!k && cat === c} onClick={() => { setCat(c); setQ(''); }}>{c}<span className="t3" style={{ marginLeft: 'auto', fontSize: 11 }}>{TEMPLATES.filter((t) => t.cat === c).length}</span></button>
+            ))}
+            {onAsk && (
+              <div className="tpl-ai">
+                <div className="mono t3" style={{ marginBottom: 6 }}>DESENHAR COM IA</div>
+                <textarea className="field" rows={4} value={prompt} placeholder="Descreva o que quer desenhar…" onChange={(e) => setPrompt(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && prompt.trim()) { onAsk(prompt.trim()); onClose(); } }} />
+                <button className="btn p sm" disabled={!prompt.trim()} onClick={() => { onAsk(prompt.trim()); onClose(); }}><Icon name="spark" />Desenhar</button>
+                <div className="tpl-ideas">{ideas.map((i) => <button key={i} className="chip" onClick={() => setPrompt(i)}>{i}</button>)}</div>
+              </div>
+            )}
+          </nav>
+          <div className="tpl-grid">
+            {list.map((t) => (
+              <button key={t.id} className="tpl-card" onClick={() => { onInsert(t); onClose(); }} aria-label={`Inserir modelo ${t.name}`}>
+                <span className="tpl-thumb"><Thumb nodes={built.get(t.id) ?? []} /></span>
+                <b>{t.name}</b>
+                <span className="t3">{t.desc}</span>
+              </button>
+            ))}
+            {!list.length && <p className="t3" style={{ padding: 12 }}>Nenhum modelo com esse nome. Descreva para a IA desenhar.</p>}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -256,7 +353,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
   ['Ferramentas', [
     ['Selecionar', 'V'], ['Mão (mover o quadro)', 'H ou Espaço'], ['Etapa', 'E'], ['Decisão', 'D'], ['Nota', 'N'], ['Texto', 'T'],
     ['Forma', 'R'], ['Seta', 'A'], ['Linha', 'L'], ['Rascunho à mão livre', 'P'], ['Borracha', 'X'], ['Laser (apontar)', 'K'],
-    ['Fase', 'F'], ['Conector', 'C'], ['Manter a ferramenta ativa', 'Q'], ['Tela ao vivo (sistema real)', 'W'],
+    ['Fase', 'F'], ['Conector', 'C'], ['Manter a ferramenta ativa', 'Q'], ['Tela ao vivo (sistema real)', 'W'], ['Modelos prontos', 'M'],
   ]],
   ['Edição', [
     ['Desfazer', 'Ctrl+Z'], ['Refazer', 'Ctrl+Shift+Z ou Ctrl+Y'], ['Duplicar', 'Ctrl+D'], ['Selecionar tudo', 'Ctrl+A'], ['Excluir', 'Delete'],
@@ -269,7 +366,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
   ]],
   ['Visualizar', [
     ['Buscar', 'Ctrl+K'], ['Zoom 100%', 'Ctrl+0'], ['Aproximar / afastar', 'Ctrl+ / Ctrl−'], ['Encaixar na grade', "Ctrl+'"], ['Guias de alinhamento', 'Alt+S'],
-    ['Modo zen', 'Alt+Z'], ['Biblioteca', 'Alt+B'], ['Exportar imagem', 'Ctrl+Shift+E'], ['Copiar como PNG', 'Shift+Alt+C'], ['Atalhos', '?'],
+    ['Modo zen', 'Alt+Z'], ['Biblioteca', 'Alt+B'], ['Exportar (PNG, SVG, PDF, draw.io, Mermaid)', 'Ctrl+Shift+E'], ['Copiar como PNG', 'Shift+Alt+C'], ['Atalhos', '?'],
   ]],
 ];
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {

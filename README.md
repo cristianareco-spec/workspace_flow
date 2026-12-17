@@ -181,6 +181,31 @@ Inspirado no [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT):
 A IA também usa tudo isso: `criar_elementos` aceita `tipo: seta` (com `pontos` ou `de`/`para`)
 e as propriedades de estilo (`traco`, `preenchimento`, `rugosidade`, `fonte`…).
 
+## Para qualquer diagrama: processos, arquitetura, banco de dados e imóveis
+
+**Modelos prontos** (botão *Modelos* ou tecla M), com prévia e busca:
+
+- **Processos:** raias por área ou papel (BPMN simples) com início, atividades e decisões; fluxogramas.
+- **Arquitetura:** aplicação web, e-commerce com microsserviços e filas, pipeline de dados.
+  Formas com **ícone** (usuário, API, servidor, banco, cache, fila, evento, função, container,
+  nuvem, segurança, pagamento, IA…) e uma linha de **detalhe** com a tecnologia.
+- **Técnicos:** banco de dados com **tabelas** (campos com PK, FK e UK; duplo clique edita
+  `nome: tipo pk`), máquina de estados e diagrama de sequência.
+- **Negócios:** organograma, mapa mental, linha do tempo e matriz SWOT.
+- **Imóveis:** planta baixa com **cômodos** (paredes, piso, medidas e área em m², escala
+  50 px = 1 m), **portas, portas de correr e janelas** (girar e espelhar), móveis com ícones e a
+  **ficha do imóvel**. Exemplos: apartamento de 2 quartos e casa térrea com quintal e piscina.
+
+**Desenhar com IA:** descreva (por exemplo *“arquitetura de um e-commerce com pagamentos e
+filas”* ou *“planta de apartamento 2 quartos 60 m²”*) e a IA monta no quadro. As ferramentas
+`criar_elementos` (tipos `tabela`, `raias`, `comodo`, `abertura`, `icone`, `detalhe`, `raia`,
+`x_m`/`y_m` em metros) e `organizar` fazem a **organização automática**: de cima para baixo,
+da esquerda para a direita, radial (mapa mental), em linha (linha do tempo) ou em grade.
+
+**Exportar** (Ctrl+Shift+E): PNG, SVG, **PDF**, **draw.io** (.drawio, editável no diagrams.net)
+e **Mermaid** (fluxograma com raias e fases como grupos; tabelas viram `erDiagram`), para salvar
+ou copiar.
+
 ## Stack
 
 - React + TypeScript + Vite
@@ -231,7 +256,7 @@ electron/
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho
-X borracha · K laser · F fase · C conector · Q mantém a ferramenta ativa · W tela ao vivo · ? todos os atalhos
+X borracha · K laser · F fase · C conector · Q mantém a ferramenta ativa · W tela ao vivo · M modelos · ? todos os atalhos
 Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desfazer · ⌘⇧Z / ⌘Y refazer · ⌘U enviar arquivo
 ⌘G agrupar · ⌘⇧L travar · ⌘] / ⌘[ camadas · ⇧H / ⇧V espelhar · ⌘⌥C / ⌘⌥V copiar e colar estilo
 ⌘' grade · Alt+S guias · Alt+Z zen · Alt+B biblioteca · ⌘⇧E exportar · Setas movem 1 px (Shift, 10 px)

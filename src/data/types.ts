@@ -16,7 +16,7 @@ export const HEALTH: Record<Health, { color: string; bg: string }> = {
 export type PhaseName = string;
 
 /** Tipos de elemento do canvas. A cor vai só no ícone e na tag. */
-export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web';
+export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening';
 
 export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconName; color: string }> = {
   step: { label: 'Etapa', icon: 'step', color: 'var(--k-step)' },
@@ -33,6 +33,10 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
   draw: { label: 'Rascunho', icon: 'pen', color: 'var(--text-2)' },
   line: { label: 'Seta', icon: 'arrow', color: 'var(--text-2)' },
   web: { label: 'Tela ao vivo', icon: 'monitor', color: 'var(--k-image)' },
+  table: { label: 'Tabela / entidade', icon: 'grid', color: 'var(--text-2)' },
+  lanes: { label: 'Raias', icon: 'stack', color: 'var(--text-2)' },
+  room: { label: 'Cômodo', icon: 'frame', color: 'var(--text-2)' },
+  opening: { label: 'Porta / janela', icon: 'route', color: 'var(--text-2)' },
 };
 
 /** Cores livres de notas, formas e rascunhos (cada uma tem fundo, borda e texto nos dois temas). */
@@ -93,7 +97,17 @@ export type DecisionData = { title: string; draft?: boolean };
 export type MilestoneData = { title: string; date: string; body?: string };
 export type NoteData = { label?: string; text: string; color?: ColorName } & ElStyle;
 export type TextData = { text: string; size?: TextSize; color?: ColorName } & ElStyle;
-export type ShapeData = { shape: ShapeKind; text: string; color?: ColorName; sketch?: boolean; size?: TextSize; outline?: boolean } & ElStyle;
+export type ShapeData = { shape: ShapeKind; text: string; color?: ColorName; sketch?: boolean; size?: TextSize; outline?: boolean; icon?: string; sub?: string } & ElStyle;
+/** Tabela de banco / entidade / classe: título e campos (nome, tipo, chave). */
+export type TableField = { n: string; t?: string; k?: 'pk' | 'fk' | 'uk' };
+export type TableData = { title: string; fields: TableField[]; color?: ColorName; note?: string } & ElStyle;
+/** Raias de um processo (quem faz o quê): faixas com o nome de cada área. */
+export type LanesData = { title: string; lanes: string[]; vertical?: boolean; color?: ColorName } & ElStyle;
+/** Cômodo de planta baixa: tamanho em metros pela escala (px por metro). */
+export type RoomData = { name: string; scale?: number; floor?: 'nenhum' | 'madeira' | 'piso' | 'grama' | 'agua'; color?: ColorName; showArea?: boolean } & ElStyle;
+export const ROOM_SCALE = 50;
+export type OpeningKind = 'porta' | 'porta-dupla' | 'correr' | 'janela';
+export type OpeningData = { kind: OpeningKind; rot?: 0 | 90 | 180 | 270; flip?: boolean } & ElStyle;
 /** Traço à mão livre: caminho SVG nas coordenadas da caixa original (vw × vh), esticado ao redimensionar. */
 export type DrawData = { d: string; vw: number; vh: number; color?: Ink; stroke?: number } & ElStyle;
 /** Seta ou linha livre: pontos em pixels, relativos ao canto do elemento. */
@@ -114,7 +128,7 @@ export type WebData = { title: string; tabs: WebTab[]; active: number; vw?: numb
 
 export type ElData =
   | PhaseData | StepData | DecisionData | MilestoneData | NoteData | TextData
-  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData | WebData;
+  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData | WebData | TableData | LanesData | RoomData | OpeningData;
 
 export type TramaNode = Node<Record<string, unknown>, ElKind>;
 export type TramaEdge = Edge<{ label?: string; attach?: boolean; dashed?: boolean; arrows?: 'end' | 'both' | 'none'; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number; draft?: boolean; batch?: string }>;

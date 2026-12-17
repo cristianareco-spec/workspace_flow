@@ -332,10 +332,10 @@ export const TOOLS: [Tool, string, string, IconName][] = [
   ['x', 'Borracha', 'X', 'eraser'], ['k', 'Laser (apontar)', 'K', 'laser'], ['f', 'Fase', 'F', 'frame'], ['c', 'Conector', 'C', 'conn'],
 ];
 
-export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, aiOn, onRecord, onBrowse, onLive, locked, onLock, onLibrary, libOn, onExport, onKeys }: {
+export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, aiOn, onRecord, onBrowse, onLive, locked, onLock, onLibrary, libOn, onExport, onKeys, onTemplates }: {
   tool: Tool; setTool: (t: Tool) => void; shape: ShapeKind; setShape: (s: ShapeKind) => void;
   onUpload: () => void; onClaude: () => void; aiOn?: boolean; onRecord?: () => void; onBrowse?: () => void; onLive: () => void;
-  locked: boolean; onLock: () => void; onLibrary: () => void; libOn: boolean; onExport: () => void; onKeys: () => void;
+  locked: boolean; onLock: () => void; onLibrary: () => void; libOn: boolean; onExport: () => void; onKeys: () => void; onTemplates: () => void;
 }) {
   const small = (label: string, icon: IconName, onClick: () => void, key?: string, on?: boolean) => (
     <span className="tt">
@@ -399,6 +399,10 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
             <span className="tip"><span className="tipb">Gravar tela</span></span>
           </span>
         )}
+        <span className="tt">
+          <button className="btn g" style={{ height: 36 }} aria-label="Modelos prontos" onClick={onTemplates}><Icon name="grid" />Modelos</button>
+          <span className="tip"><span className="tipb">Modelos: processos, arquitetura, banco de dados, organograma, mapa mental, plantas de imóveis<span className="kbd">M</span></span></span>
+        </span>
         {small('Biblioteca', 'library', onLibrary, 'Alt+B', libOn)}
         {small('Exportar imagem', 'download', onExport, 'Ctrl+Shift+E')}
         {small('Atalhos do teclado', 'keyboard', onKeys, '?')}

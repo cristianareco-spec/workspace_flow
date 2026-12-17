@@ -3,7 +3,9 @@ import type { ReactNode } from 'react';
 import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import type { IconName } from '../../components/icons';
-import { ARROWHEADS, COLORS, COLOR_LABEL, SHAPES, SHAPE_LABEL, type Arrowhead, type ColorName, type ShapeKind, type TramaNode } from '../../data/types';
+import { ARROWHEADS, COLORS, COLOR_LABEL, ROOM_SCALE, SHAPES, SHAPE_LABEL, type Arrowhead, type ColorName, type ShapeKind, type TramaNode } from '../../data/types';
+import { TECH_ICONS } from '../../data/techIcons';
+import { roomArea } from './nodes';
 import type { DrawDefaults } from '../../data/store';
 import { ShapeGlyph } from './Chrome';
 import { headPath } from './sketch';
@@ -11,7 +13,7 @@ import { headPath } from './sketch';
 /** Que propriedades cada tipo aceita. */
 const HAS = {
   ink: new Set(['shape', 'line', 'draw', 'text']),
-  bg: new Set(['shape', 'note']),
+  bg: new Set(['shape', 'note', 'table', 'lanes', 'room']),
   fill: new Set(['shape']),
   width: new Set(['shape', 'line', 'draw']),
   dash: new Set(['shape', 'line', 'draw']),
@@ -22,7 +24,7 @@ const HAS = {
   font: new Set(['shape', 'text', 'note', 'line']),
   align: new Set(['text', 'note']),
 };
-export const STYLEABLE = new Set(['shape', 'line', 'draw', 'text', 'note']);
+export const STYLEABLE = new Set(['shape', 'line', 'draw', 'text', 'note', 'table', 'lanes', 'room', 'opening']);
 const TOOL_TYPE: Record<string, string> = { r: 'shape', a: 'line', l: 'line', p: 'draw', t: 'text', n: 'note' };
 export const panelTypes = (sel: TramaNode[], tool: string) =>
   sel.length ? [...new Set(sel.filter((n) => STYLEABLE.has(n.type!)).map((n) => n.type!))] : TOOL_TYPE[tool] ? [TOOL_TYPE[tool]] : [];
@@ -91,6 +93,60 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
         <Row label="Forma">
           <Select className="ghost sm" value={(v.shape as ShapeKind) ?? 'round'} label="Forma" minWidth={210} style={{ width: '100%' }}
             onChange={(k) => set({ shape: k })} options={SHAPES.map((k) => ({ value: k, label: SHAPE_LABEL[k], icon: <ShapeGlyph shape={k} size={16} /> }))} />
+        </Row>
+      )}
+      {types.includes('shape') && sel.length <= 1 && (
+        <>
+          <Row label="Ícone">
+            <Select className="ghost sm" value={(v.icon as string) || '-'} label="Ícone" minWidth={230} style={{ width: '100%' }}
+              onChange={(k) => set({ icon: k === '-' ? undefined : k })}
+              options={[{ value: '-', label: 'Sem ícone' }, ...Object.entries(TECH_ICONS).map(([k, t]) => ({ value: k, label: t.label, hint: t.group, icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: t.svg }} /> }))]} />
+          </Row>
+          {first && (
+            <Row label="Detalhe (tecnologia, responsável…)">
+              <input key={first.id} className="sp-input" defaultValue={(v.sub as string) ?? ''} placeholder="Ex.: PostgreSQL" onBlur={(e) => set({ sub: e.target.value.trim() || undefined })} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+            </Row>
+          )}
+        </>
+      )}
+      {types.includes('room') && (
+        <>
+          <Row label="Piso">
+            {(['nenhum', 'piso', 'madeira', 'grama', 'agua'] as const).map((f) => (
+              <Opt key={f} label={{ nenhum: 'Liso', piso: 'Cerâmica', madeira: 'Madeira', grama: 'Grama', agua: 'Água / piscina' }[f]} on={(v.floor ?? 'nenhum') === f} onClick={() => set({ floor: f })}>
+                <span className={`sp-sw room-sw floor-${f}`} />
+              </Opt>
+            ))}
+          </Row>
+          <Row label={`Escala · ${(v.scale as number) || ROOM_SCALE} px = 1 m`}>
+            <input type="range" className="sp-range" min={20} max={120} step={5} value={(v.scale as number) || ROOM_SCALE} aria-label="Escala" onChange={(e) => set({ scale: Number(e.target.value) })} />
+          </Row>
+          {(() => {
+            const rooms = sel.filter((n) => n.type === 'room');
+            const total = rooms.reduce((a, n) => a + roomArea(n.width ?? n.measured?.width ?? 200, n.height ?? n.measured?.height ?? 150, (n.data as { scale?: number }).scale || ROOM_SCALE), 0);
+            return <Row label="Área"><span className="mono">{total.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m²{rooms.length > 1 ? ` em ${rooms.length} cômodos` : ''}</span></Row>;
+          })()}
+        </>
+      )}
+      {types.includes('opening') && (
+        <>
+          <Row label="Tipo">
+            {(['porta', 'porta-dupla', 'correr', 'janela'] as const).map((k) => (
+              <Opt key={k} label={{ porta: 'Porta', 'porta-dupla': 'Porta dupla', correr: 'Porta de correr', janela: 'Janela' }[k]} on={(v.kind ?? 'porta') === k} onClick={() => set({ kind: k })}>
+                <G>{k === 'janela' ? <path d="M2 8h16M2 10h16M2 12h16" /> : k === 'correr' ? <path d="M2 12h9M9 15h9" /> : k === 'porta-dupla' ? <path d="M2 17V9M18 17V9M2 9a8 8 0 0 1 8 8M18 9a8 8 0 0 0-8 8" /> : <path d="M3 17V3M3 3a14 14 0 0 1 14 14" />}</G>
+              </Opt>
+            ))}
+          </Row>
+          <Row label="Direção">
+            <Opt label="Girar 90°" onClick={() => set({ rot: ((((v.rot as number) ?? 0) + 90) % 360) })}><Icon name="reload" /></Opt>
+            <Opt label="Inverter abertura" on={!!v.flip} onClick={() => set({ flip: !v.flip })}><Icon name="flip-h" /></Opt>
+          </Row>
+        </>
+      )}
+      {types.includes('lanes') && (
+        <Row label="Direção das raias">
+          <Opt label="Horizontais" on={!v.vertical} onClick={() => set({ vertical: false })}><G><path d="M3 5h14M3 10h14M3 15h14" /></G></Opt>
+          <Opt label="Verticais" on={!!v.vertical} onClick={() => set({ vertical: true })}><G><path d="M5 3v14M10 3v14M15 3v14" /></G></Opt>
         </Row>
       )}
       {has('ink') && (

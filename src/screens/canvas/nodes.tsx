@@ -3,7 +3,10 @@ import { Handle, NodeResizer, Position, useNodes, useReactFlow, useViewportStore
 import { Avatar, Icon } from '../../components/ui';
 import type {
   ChecklistData, DecisionData, DocData, DrawData, ElStyle, ImageData, Ink, LineData, LinkData, MediaData, MilestoneData, NoteData, PhaseData, ShapeData, StepData, TextData, TramaNode, WebData,
+  TableData, TableField, LanesData, RoomData, OpeningData,
 } from '../../data/types';
+import { ROOM_SCALE } from '../../data/types';
+import { techIcon } from '../../data/techIcons';
 import { shortUrl, useLiveView } from './web';
 import { STROKE_PX, Sketch, dashOf, fillVar, hatchVar, headPath, inkVar, linePath, seedOf, shapePath, shapeStyle, textClass, type Part } from './sketch';
 import { KIND, STEP_STATUS } from '../../data/types';
@@ -241,20 +244,170 @@ export const ShapeNode = memo(function ShapeNode({ id, data, selected, width, he
     ...(extra ? [{ d: extra, stroke: selected ? 'var(--accent)' : stroke }] : []),
   ], [d, extra, stroke, st.fill, color, selected]);
   const textColor = data.ink ? inkVar(data.ink) : `var(--c-${color}-fg)`;
+  const ti = techIcon(data.icon);
   return (
     <>
       <Resizer selected={selected && !data.locked} minWidth={40} minHeight={28} />
       <div className={`el shape-el s-${data.shape}${born}`} style={styleOf(data, width == null ? { width: w, height: h } : undefined)} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
         <Sketch className="shape-svg" parts={parts} w={w} h={h} seed={seedOf(id)} rough={st.rough} strokeWidth={STROKE_PX[st.strokeWidth]} strokeStyle={st.strokeStyle} style={flipOf(data)} />
-        <div className={`shape-text ts-${data.size ?? 's'}${textClass(data)}`} style={{ color: textColor, ...(data.shape === 'cylinder' ? { paddingTop: h * 0.18 } : {}) }}>
+        <div className={`shape-text ts-${data.size ?? 's'}${textClass(data)}${ti ? ' has-ic' : ''}`} style={{ color: textColor, ...(data.shape === 'cylinder' ? { paddingTop: h * 0.18 } : {}) }}>
+          {ti && <svg className="shape-ic" viewBox="0 0 24 24" aria-hidden="true" style={!data.text && !data.sub ? { width: Math.max(14, Math.min(w, h) * 0.66), height: Math.max(14, Math.min(w, h) * 0.66) } : undefined} dangerouslySetInnerHTML={{ __html: ti.svg }} />}
           {editing ? (
             <EditArea center value={data.text} placeholder="Texto" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
           ) : (
-            <span>{data.text || (selected ? <span className="t3">Duplo clique para escrever</span> : null)}</span>
+            data.text ? <span>{data.text}</span> : selected && !ti ? <span><span className="t3">Duplo clique para escrever</span></span> : null
           )}
+          {data.sub && !editing && <small className="shape-sub">{data.sub}</small>}
         </div>
         {data.locked && selected && <Icon name="lock" className="lock-ic abs" />}
+      </div>
+    </>
+  );
+});
+
+/* ---------- Tabela / entidade (banco de dados, classes, cadastros) ---------- */
+const parseFields = (txt: string): TableField[] => txt.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+  const k = /\b(pk|fk|uk)\b/i.exec(l)?.[1]?.toLowerCase() as TableField['k'] | undefined;
+  const clean = l.replace(/\b(pk|fk|uk)\b/ig, '').trim();
+  const [n, ...rest] = clean.split(/[:\s]+/);
+  return { n, ...(rest.join(' ').trim() ? { t: rest.join(' ').trim() } : {}), ...(k ? { k } : {}) };
+});
+const fieldsText = (f: TableField[]) => f.map((x) => `${x.n}${x.t ? `: ${x.t}` : ''}${x.k ? ` ${x.k}` : ''}`).join('\n');
+export const TableNode = memo(function TableNode({ id, data, selected, width }: P<TableData>) {
+  const born = useBorn(id);
+  const { update } = useCanvasActions();
+  const editing = useCanvasUI((s) => s.editing === id);
+  const setEditing = useCanvasUI((s) => s.setEditing);
+  const color = data.color ?? 'azul';
+  const [title, setTitle] = useState(data.title);
+  const [txt, setTxt] = useState(fieldsText(data.fields ?? []));
+  useEffect(() => { if (editing) { setTitle(data.title); setTxt(fieldsText(data.fields ?? [])); } }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
+  const done = () => { update(id, { title: title.trim() || 'Tabela', fields: parseFields(txt) }); setEditing(null); };
+  return (
+    <>
+      <Resizer selected={selected && !data.locked} minWidth={160} minHeight={60} />
+      <div className={`el card tbl-el sel-able c-${color}${born}`} style={styleOf(data, width == null ? { width: 230 } : { width: '100%', height: '100%' })} onDoubleClick={() => !data.locked && setEditing(id)}>
+        <Ports />
+        <div className="tbl-hd">
+          {editing ? <input className="nodrag" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); }} /> : <span className="ell">{data.title}</span>}
+        </div>
+        {editing ? (
+          <div className="tbl-edit nodrag">
+            <textarea value={txt} rows={Math.max(4, txt.split('\n').length + 1)} onChange={(e) => setTxt(e.target.value)} placeholder={'id: uuid pk\nnome: texto\ncliente_id: uuid fk'} onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) done(); }} />
+            <div className="row" style={{ justifyContent: 'space-between' }}><span className="t3" style={{ fontSize: 11 }}>Uma linha por campo · pk, fk, uk</span><button className="btn sm" onClick={done}>Pronto</button></div>
+          </div>
+        ) : (
+          <div className="tbl-rows">
+            {(data.fields ?? []).map((f, i) => (
+              <div key={i} className="tbl-row">
+                <span className={`tbl-k${f.k ? ` k-${f.k}` : ''}`}>{f.k ? f.k.toUpperCase() : ''}</span>
+                <span className="ell tbl-n">{f.n}</span>
+                <span className="ell tbl-t">{f.t ?? ''}</span>
+              </div>
+            ))}
+            {!(data.fields ?? []).length && <div className="tbl-row t3">Duplo clique para adicionar campos</div>}
+          </div>
+        )}
+        {data.note && <div className="tbl-note">{data.note}</div>}
+      </div>
+    </>
+  );
+});
+
+/* ---------- Raias (processos com áreas responsáveis) ---------- */
+export const LanesNode = memo(function LanesNode({ id, data, selected }: P<LanesData>) {
+  const { update } = useCanvasActions();
+  const [edit, setEdit] = useState(false);
+  const lanes = data.lanes?.length ? data.lanes : ['Área'];
+  const color = data.color ?? 'cinza';
+  const vert = !!data.vertical;
+  return (
+    <>
+      <Resizer selected={selected && !data.locked} minWidth={240} minHeight={120} />
+      <div className={`lanes-el c-${color}${vert ? ' vert' : ''}${selected ? ' on' : ''}`} style={styleOf(data)}>
+        <div className="lanes-title lanes-hd" onDoubleClick={() => setEdit(true)} title="Arraste por aqui · duplo clique para editar">
+          {edit ? (
+            <div className="lanes-edit nodrag" onMouseDown={(e) => e.stopPropagation()}>
+              <input autoFocus defaultValue={data.title} id={`lt-${id}`} placeholder="Nome do processo" />
+              <textarea defaultValue={lanes.join('\n')} id={`ll-${id}`} rows={Math.max(3, lanes.length + 1)} placeholder="Uma raia por linha" />
+              <button className="btn sm" onClick={() => {
+                const t = (document.getElementById(`lt-${id}`) as HTMLInputElement).value;
+                const l = (document.getElementById(`ll-${id}`) as HTMLTextAreaElement).value.split('\n').map((x) => x.trim()).filter(Boolean);
+                update(id, { title: t, lanes: l.length ? l : ['Área'] }); setEdit(false);
+              }}>Pronto</button>
+            </div>
+          ) : <span>{data.title}</span>}
+        </div>
+        <div className="lanes-body">
+          {lanes.map((l, i) => (
+            <div key={i} className="lane">
+              <div className="lane-lb lanes-hd" onDoubleClick={() => setEdit(true)}><span>{l}</span></div>
+              <div className="lane-area" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+});
+
+/* ---------- Planta baixa: cômodo com medidas e área ---------- */
+const m2 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const roomArea = (w: number, h: number, scale = ROOM_SCALE) => (w / scale) * (h / scale);
+export const RoomNode = memo(function RoomNode({ id, data, selected, width, height }: P<RoomData>) {
+  const born = useBorn(id);
+  const { update } = useCanvasActions();
+  const editing = useCanvasUI((s) => s.editing === id);
+  const setEditing = useCanvasUI((s) => s.setEditing);
+  const sc = data.scale || ROOM_SCALE;
+  const w = width ?? 200, h = height ?? 150;
+  const mw = w / sc, mh = h / sc;
+  return (
+    <>
+      <Resizer selected={selected && !data.locked} minWidth={sc * 0.8} minHeight={sc * 0.8} />
+      <div className={`el room-el floor-${data.floor ?? 'nenhum'}${data.color ? ` c-${data.color}` : ''}${born}`} style={styleOf(data, width == null ? { width: w, height: h } : undefined)} onDoubleClick={() => !data.locked && setEditing(id)}>
+        <Ports />
+        <div className="room-in">
+          {editing ? (
+            <EditLine className="nodrag" style={{ width: '80%', textAlign: 'center', fontWeight: 600 }} value={data.name} onDone={(v) => { update(id, { name: v || data.name }); setEditing(null); }} />
+          ) : <b>{data.name}</b>}
+          {data.showArea !== false && <span>{m2(mw * mh)} m²</span>}
+        </div>
+        <span className="room-dim top">{m2(mw)} m</span>
+        <span className="room-dim left">{m2(mh)} m</span>
+      </div>
+    </>
+  );
+});
+
+/* ---------- Porta, porta dupla, porta de correr e janela ---------- */
+export const OpeningNode = memo(function OpeningNode({ data, selected, width, height }: P<OpeningData>) {
+  const w = width ?? 40, h = height ?? 40;
+  const rot = data.rot ?? 0;
+  const k = data.kind ?? 'porta';
+  // Desenha num quadro "deitado" (largura = vão) e gira; para 90/270 troca largura e altura.
+  const side = rot === 90 || rot === 270;
+  const W = side ? h : w, H = side ? w : h;
+  let body: ReactNode;
+  if (k === 'janela') {
+    const y = H / 2;
+    body = (<><rect x={0} y={y - 5} width={W} height={10} className="op-wall" /><path d={`M0 ${y - 5}H${W}M0 ${y}H${W}M0 ${y + 5}H${W}`} /></>);
+  } else if (k === 'correr') {
+    body = (<><rect x={0} y={H - 8} width={W} height={8} className="op-wall" /><path d={`M0 ${H - 10}H${W * 0.6}M${W * 0.4} ${H - 3}H${W}`} strokeWidth={3} /></>);
+  } else if (k === 'porta-dupla') {
+    const r = W / 2;
+    body = (<><rect x={0} y={H - 6} width={W} height={6} className="op-wall" /><path d={`M0 ${H}V${H - r}M${W} ${H}V${H - r}`} strokeWidth={2.5} /><path d={`M0 ${H - r}A${r} ${r} 0 0 1 ${r} ${H}M${W} ${H - r}A${r} ${r} 0 0 0 ${r} ${H}`} strokeDasharray="3 3" /></>);
+  } else {
+    const r = Math.min(W, H);
+    body = (<><rect x={0} y={H - 6} width={W} height={6} className="op-wall" /><path d={`M0 ${H}V${H - r}`} strokeWidth={2.5} /><path d={`M0 ${H - r}A${r} ${r} 0 0 1 ${W} ${H}`} strokeDasharray="3 3" /></>);
+  }
+  const tf = `translate(${w / 2} ${h / 2}) rotate(${rot}) ${data.flip ? 'scale(-1 1)' : ''} translate(${-W / 2} ${-H / 2})`;
+  return (
+    <>
+      <Resizer selected={selected && !data.locked} minWidth={10} minHeight={10} />
+      <div className="el op-el" style={styleOf(data, width == null ? { width: w, height: h } : undefined)}>
+        <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} overflow="visible" aria-hidden="true"><g transform={tf}>{body}</g></svg>
       </div>
     </>
   );
@@ -605,5 +758,5 @@ function EditArea({ value, onDone, placeholder, center }: { value: string; onDon
 
 export const nodeTypes = {
   phase: PhaseNode, step: StepNode, decision: DecisionNode, milestone: MilestoneNode, note: NoteNode, text: TextNode,
-  doc: DocNode, image: ImageNode, media: MediaNode, link: LinkNode, checklist: ChecklistNode, shape: ShapeNode, draw: DrawNode, line: LineNode, web: WebNode,
+  doc: DocNode, image: ImageNode, media: MediaNode, link: LinkNode, checklist: ChecklistNode, shape: ShapeNode, draw: DrawNode, line: LineNode, web: WebNode, table: TableNode, lanes: LanesNode, room: RoomNode, opening: OpeningNode,
 };

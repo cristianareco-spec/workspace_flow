@@ -6,7 +6,9 @@ import { pdfText } from '../screens/canvas/pdf';
 import { handles, layoutMap, normalizeMap } from './map';
 import { live } from './live';
 import { newNote, newTab, useLiveView } from '../screens/canvas/web';
-import type { Hotspot, WebData, WebTab } from '../data/types';
+import { ROOM_SCALE, type Hotspot, type LanesData, type TableField, type WebData, type WebTab } from '../data/types';
+import { TECH_ICONS } from '../data/techIcons';
+import { autoLayout, LAYOUTS, type LayoutMode } from './autolayout';
 
 /**
  * Executa as ferramentas que a IA usa (chat do app e servidor MCP). As definições ficam em electron/tools.cjs.
@@ -23,6 +25,7 @@ const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)
 
 const KIND_IN: Record<string, TramaNode['type']> = {
   etapa: 'step', decisao: 'decision', marco: 'milestone', nota: 'note', texto: 'text', forma: 'shape', seta: 'line', checklist: 'checklist', link: 'link', fase: 'phase', tela: 'web',
+  tabela: 'table', raias: 'lanes', comodo: 'room', abertura: 'opening',
 };
 /* Estilos de desenho: nomes da IA ↔ dados do quadro. */
 const HEAD_IN: Record<string, string> = { nenhuma: 'none', seta: 'arrow', triangulo: 'triangle', ponto: 'dot', barra: 'bar', losango: 'diamond' };
@@ -60,7 +63,10 @@ const DEFAULT_SIZE: Record<string, { w: number; h: number }> = {
   step: { w: 280, h: 104 }, decision: { w: 240, h: 84 }, milestone: { w: 200, h: 32 }, note: { w: 280, h: 120 }, text: { w: 240, h: 36 },
   shape: { w: 170, h: 88 }, line: { w: 200, h: 40 }, checklist: { w: 280, h: 150 }, link: { w: 260, h: 64 }, phase: { w: 1000, h: 880 },
   doc: { w: 280, h: 170 }, image: { w: 220, h: 150 }, media: { w: 280, h: 180 }, draw: { w: 100, h: 100 }, web: { w: 480, h: 380 },
+  table: { w: 240, h: 110 }, lanes: { w: 1100, h: 454 }, room: { w: 200, h: 150 }, opening: { w: 40, h: 40 },
 };
+/** Altura de uma tabela pelo número de campos. */
+const tableH = (n: number) => 46 + Math.max(1, n) * 25;
 
 /* ---------- Quadro: onde está, ler, gravar ---------- */
 function target(args: Rec) {
@@ -144,6 +150,16 @@ function describe(n: TramaNode, all: TramaNode[]) {
   if (n.type === 'doc') out.paginas = d.pages;
   if (Array.isArray(d.attachments) && d.attachments.length) out.anexos = (d.attachments as { title: string; ref?: string }[]).map((x) => ({ titulo: x.title, id: x.ref }));
   if (d.draft) out.rascunho = true;
+  if (d.icon) out.icone = d.icon;
+  if (d.sub) out.detalhe = d.sub;
+  if (n.type === 'table') { out.campos = ((d.fields as TableField[]) ?? []).map((f) => ({ nome: f.n, ...(f.t ? { tipo: f.t } : {}), ...(f.k ? { chave: f.k } : {}) })); if (d.note) out.nota = d.note; }
+  if (n.type === 'lanes') { out.raias = d.lanes; if (d.vertical) out.vertical = true; }
+  if (n.type === 'room') {
+    const sc = Number(d.scale) || ROOM_SCALE;
+    out.nome = d.name; out.piso = d.floor ?? 'nenhum'; out.escala = sc;
+    out.largura_m = +(sz.w / sc).toFixed(2); out.altura_m = +(sz.h / sc).toFixed(2); out.area_m2 = +((sz.w / sc) * (sz.h / sc)).toFixed(2);
+  }
+  if (n.type === 'opening') { out.tipo_abertura = d.kind; out.rotacao = d.rot ?? 0; if (d.flip) out.inverter = true; }
   if (n.type === 'web') {
     const w = d as unknown as WebData;
     out.aba_ativa = w.active ?? 0;
@@ -192,6 +208,26 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (p.contorno !== undefined) { d.fill = p.contorno ? 'none' : 'solid'; delete d.outline; }
     if (p.preenchimento && FILL_IN[String(p.preenchimento)]) { d.fill = FILL_IN[String(p.preenchimento)]; delete d.outline; }
     if (p.cantos) d.edges = p.cantos === 'retos' ? 'sharp' : 'round';
+    const ic = str(p.icone);
+    if (ic !== undefined) { if (TECH_ICONS[ic]) d.icon = ic; else if (!ic || ic === 'nenhum') delete d.icon; }
+    if (p.detalhe !== undefined) set('sub', str(p.detalhe) || undefined);
+  } else if (type === 'table') {
+    set('title', str(p.titulo ?? p.texto)); set('note', str(p.nota));
+    if (Array.isArray(p.campos)) d.fields = fieldsIn(p.campos);
+  } else if (type === 'lanes') {
+    set('title', str(p.titulo ?? p.texto));
+    if (Array.isArray(p.raias) && p.raias.length) d.lanes = (p.raias as unknown[]).map(String);
+    if (p.vertical !== undefined) d.vertical = !!p.vertical;
+  } else if (type === 'room') {
+    set('name', str(p.nome ?? p.titulo ?? p.texto));
+    if (p.piso && ['nenhum', 'madeira', 'piso', 'grama', 'agua'].includes(String(p.piso))) d.floor = p.piso;
+    if (num(p.escala) != null) d.scale = Math.max(10, Math.min(200, num(p.escala)!));
+    if (p.mostrar_area !== undefined) d.showArea = !!p.mostrar_area;
+  } else if (type === 'opening') {
+    const k = String(p.tipo_abertura ?? '');
+    if (['porta', 'porta-dupla', 'correr', 'janela'].includes(k)) d.kind = k;
+    if (num(p.rotacao) != null) d.rot = (((Math.round(num(p.rotacao)! / 90) * 90) % 360) + 360) % 360;
+    if (p.inverter !== undefined) d.flip = !!p.inverter;
   } else if (type === 'line') {
     if (p.rotulo !== undefined || p.texto !== undefined) set('label', str(p.rotulo ?? p.texto));
     if (p.ponta_inicio && HEAD_IN[String(p.ponta_inicio)]) d.start = HEAD_IN[String(p.ponta_inicio)];
@@ -210,6 +246,19 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (abas) { d.tabs = abas.map((a) => newTab(normUrl(String(a.url ?? '')), str(a.titulo) ?? '', { notes: notesIn(a.explicacoes) })); d.active = 0; }
   } else if (['doc', 'image', 'media'].includes(type)) set('title', str(p.titulo));
   return d;
+}
+
+/** Campos de tabela: [{nome, tipo, chave}] ou textos "nome: tipo pk". */
+function fieldsIn(list: unknown[]): TableField[] {
+  return list.map((f) => {
+    if (typeof f === 'string') {
+      const m = f.trim().match(/^([^:\s]+)\s*:?\s*([^\s]*)\s*(pk|fk|uk)?$/i);
+      return m ? { n: m[1], ...(m[2] ? { t: m[2] } : {}), ...(m[3] ? { k: m[3].toLowerCase() as TableField['k'] } : {}) } : { n: f };
+    }
+    const r = f as Rec;
+    const k = str(r.chave)?.toLowerCase();
+    return { n: String(r.nome ?? r.n ?? 'campo'), ...(str(r.tipo) ? { t: str(r.tipo) } : {}), ...(k && ['pk', 'fk', 'uk'].includes(k) ? { k: k as TableField['k'] } : {}) };
+  });
 }
 
 function normUrl(u: string) {
@@ -265,6 +314,10 @@ function defaults(type: string, n: string): Rec {
     case 'link': return { title: 'Link', url: '' };
     case 'web': return { title: 'Tela', tabs: [newTab('', 'Nova aba')], active: 0 };
     case 'phase': return { title: 'Nova fase', state: 'next', label: 'SEM DATA', w: 1000, h: 880 };
+    case 'table': return { title: 'Tabela', fields: [{ n: 'id', t: 'int', k: 'pk' }], color: 'azul' };
+    case 'lanes': return { title: 'Processo', lanes: ['Cliente', 'Atendimento'], color: 'cinza' };
+    case 'room': return { name: 'Cômodo', floor: 'piso' };
+    case 'opening': return { kind: 'porta', rot: 0 };
     default: return {};
   }
 }
@@ -338,6 +391,163 @@ function linkEdges(list: unknown, ids: Map<string, string>, nodes: TramaNode[]):
   });
 }
 
+const gapOf = (args: Rec) => ({ x: num(args.espaco_x) ?? 70, y: num(args.espaco_y) ?? 90 });
+/** Recalcula os lados de saída e chegada das ligações depois de mover elementos. */
+function rehandle(edges: TramaEdge[], nodes: TramaNode[], moved: Set<string>) {
+  return edges.map((e) => {
+    if (!moved.has(e.source) && !moved.has(e.target)) return e;
+    const a = nodes.find((n) => n.id === e.source), b = nodes.find((n) => n.id === e.target);
+    if (!a || !b || e.data?.attach) return e;
+    const [sh, th] = handles({ ...absOf(a, nodes), ...sizeOf(a) }, { ...absOf(b, nodes), ...sizeOf(b) });
+    return { ...e, sourceHandle: sh, targetHandle: th };
+  });
+}
+
+const OPENING_SIZE: Record<string, { w: number; h: number }> = { janela: { w: 60, h: 12 }, 'porta-dupla': { w: 80, h: 40 }, correr: { w: 80, h: 20 }, porta: { w: 40, h: 40 } };
+const LANE_TOP = 34, LANE_LB = 40;
+
+/**
+ * Monta elementos (formato das ferramentas da IA) sobre um quadro existente: refs, fases, raias, metros,
+ * organização automática e ligações. Serve às ferramentas e aos modelos prontos.
+ */
+export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, opt: { mode?: LayoutMode; relative?: boolean; gap?: { x: number; y: number }; origin?: { x: number; y: number } } = {}) {
+  const ids = new Map<string, string>();
+  const placed = new Map<string, { x: number; y: number; w: number; h: number }[]>();
+  const created: TramaNode[] = [];
+  const explicit = new Set<string>();
+  const laneOf = new Map<string, { lanes: string; lane: number }>();
+  const mode = opt.mode && (LAYOUTS as string[]).includes(opt.mode) ? opt.mode : undefined;
+  // Fases e raias primeiro (os itens moram nelas) e setas por último (ligam itens da mesma chamada).
+  const rank = (e: Rec) => (e.tipo === 'fase' || e.tipo === 'raias' ? 0 : e.tipo === 'seta' ? 2 : 1);
+  const order = [...list].sort((a, b) => rank(a) - rank(b));
+  list.forEach((e) => { if (e.ref && KIND_IN[String(e.tipo)]) ids.set(String(e.ref), uid()); });
+  const lines: [Rec, string][] = [];
+  for (const e of order) {
+    const type = KIND_IN[String(e.tipo)];
+    if (!type) throw new Error(`Tipo desconhecido: ${String(e.tipo)}`);
+    const id: string = (e.ref ? ids.get(String(e.ref)) : undefined) ?? uid();
+    if (type === 'line') { lines.push([e, id]); continue; }
+    const all = [...nodes, ...created];
+    const parent = type !== 'phase' && e.fase ? all.find((n) => n.id === (ids.get(String(e.fase)) ?? String(e.fase)) && n.type === 'phase') : undefined;
+    if (e.fase && type !== 'phase' && !parent) throw new Error(`Fase "${String(e.fase)}" não encontrada.`);
+    const siblings = all.filter((n) => n.type === 'step' && n.parentId === parent?.id);
+    const n = String(siblings.reduce((m, s) => Math.max(m, Number((s.data as StepData).n) || 0), 0) + 1).padStart(2, '0');
+    const data = dataFrom(type!, e, defaults(type!, n));
+    const sc = Number(data.scale) || ROOM_SCALE;
+    const m = (k: string) => (num(e[k]) != null ? num(e[k])! * sc : undefined);
+    let def = DEFAULT_SIZE[type!];
+    if (type === 'table') def = { w: 240, h: tableH((data.fields as unknown[]).length) };
+    if (type === 'lanes') def = { w: 1100, h: LANE_TOP + 140 * (data.lanes as unknown[]).length };
+    if (type === 'opening') { const o = OPENING_SIZE[String(data.kind)] ?? OPENING_SIZE.porta; const side = data.rot === 90 || data.rot === 270; const vao = m('largura_m') ?? o.w; def = side ? { w: o.h, h: vao } : { w: vao, h: o.h }; }
+    if (type === 'shape' && data.icon && data.sub) def = { w: 180, h: 110 };
+    else if (type === 'shape' && data.icon) def = { w: 170, h: 96 };
+    const w = num(e.largura) ?? (type === 'opening' ? def.w : m('largura_m')) ?? def.w;
+    const h = num(e.altura) ?? (type === 'opening' ? def.h : m('altura_m')) ?? def.h;
+    if (type === 'phase') { data.w = Math.round(w); data.h = Math.round(h); }
+    const ex = num(e.x) ?? m('x_m'), ey = num(e.y) ?? m('y_m');
+    let pos: { x: number; y: number };
+    const bucket = placed.get(parent?.id ?? '') ?? [];
+    if (ex != null && ey != null) { pos = parent ? { x: ex - parent.position.x, y: ey - parent.position.y } : { x: ex, y: ey }; explicit.add(id); }
+    else pos = freeSpot(all, parent, w, h, bucket);
+    bucket.push({ ...pos, w, h });
+    placed.set(parent?.id ?? '', bucket);
+    if (e.raia != null && type !== 'lanes') {
+      const lanesId: string | undefined = e.processo ? ids.get(String(e.processo)) ?? String(e.processo) : [...created].reverse().find((c) => c.type === 'lanes')?.id ?? [...nodes].reverse().find((c) => c.type === 'lanes')?.id;
+      const ln = all.find((c) => c.id === lanesId && c.type === 'lanes');
+      if (ln) {
+        const names = (ln.data as LanesData).lanes;
+        const ix = typeof e.raia === 'number' ? e.raia : names.findIndex((x) => x.toLowerCase() === String(e.raia).toLowerCase());
+        laneOf.set(id, { lanes: ln.id, lane: Math.max(0, Math.min(names.length - 1, ix < 0 ? 0 : ix)) });
+      }
+    }
+    created.push({
+      id, type, position: pos, data,
+      ...(parent ? { parentId: parent.id } : {}),
+      ...(type === 'phase' ? { style: { width: w, height: h }, dragHandle: '.phase-hd', selectable: false, zIndex: -1 } : {}),
+      ...(type === 'lanes' ? { width: w, height: h, zIndex: -1, dragHandle: '.lanes-hd' } : {}),
+      ...(['note', 'shape', 'text', 'table', 'room', 'opening'].includes(type!) && (e.largura || e.altura || e.largura_m || e.altura_m || ['shape', 'table', 'room', 'opening'].includes(type!)) ? { width: w, height: h } : {}),
+      ...(type === 'web' ? { width: w } : {}),
+    });
+  }
+  const linkPairs = (Array.isArray(links) ? (links as Rec[]) : []).map((l) => [ids.get(String(l.de)) ?? String(l.de), ids.get(String(l.para)) ?? String(l.para)] as [string, string]);
+  const at = (id: string) => created.find((c) => c.id === id)!;
+
+  // Processo em raias: colunas pela ordem do fluxo, linha pela raia; a raia cresce para caber.
+  const byLanes = new Map<string, string[]>();
+  laneOf.forEach((v, id) => { if (!explicit.has(id)) byLanes.set(v.lanes, [...(byLanes.get(v.lanes) ?? []), id]); });
+  byLanes.forEach((members, lanesId) => {
+    const ln = [...nodes, ...created].find((c) => c.id === lanesId)!;
+    const names = (ln.data as LanesData).lanes;
+    const set = new Set(members);
+    const items = members.map((id) => ({ id, ...sizeOf(at(id)) }));
+    const cols = autoLayout(items, linkPairs.filter(([a, b]) => set.has(a) && set.has(b)), 'esquerda-direita', { x: 60, y: 60 });
+    const colX = [...new Set(members.map((id) => Math.round(cols[id].x)))].sort((a, b) => a - b);
+    const colW = colX.map((x) => Math.max(...members.filter((id) => Math.round(cols[id].x) === x).map((id) => sizeOf(at(id)).w)));
+    const cell = new Map<string, string[]>();
+    members.forEach((id) => { const k = `${laneOf.get(id)!.lane}:${colX.indexOf(Math.round(cols[id].x))}`; cell.set(k, [...(cell.get(k) ?? []), id]); });
+    const laneH = names.map((_, li) => Math.max(140, ...colX.map((_, ci) => (cell.get(`${li}:${ci}`) ?? []).reduce((a, id) => a + sizeOf(at(id)).h + 24, 36))));
+    const gapX = 70;
+    const xs: number[] = []; let acc = LANE_LB + 50;
+    colW.forEach((cw) => { xs.push(acc); acc += cw + gapX; });
+    let top = LANE_TOP;
+    names.forEach((_, li) => {
+      colX.forEach((_, ci) => {
+        const ids2 = cell.get(`${li}:${ci}`) ?? [];
+        const tot = ids2.reduce((a, id) => a + sizeOf(at(id)).h, 0) + (ids2.length - 1) * 24;
+        let y = top + (laneH[li] - tot) / 2;
+        ids2.forEach((id) => { const node = at(id); const s = sizeOf(node); node.position = { x: Math.round(ln.position.x + xs[ci] + (colW[ci] - s.w) / 2), y: Math.round(ln.position.y + y) }; y += s.h + 24; explicit.add(id); });
+      });
+      top += laneH[li];
+    });
+    if (created.includes(ln)) {
+      const W = Math.max(sizeOf(ln).w, acc - gapX + 60);
+      ln.width = W; ln.height = top;
+    }
+  });
+
+  // Organização automática do restante (sem x/y, fora de fases).
+  if (mode) {
+    const free = created.filter((c) => !explicit.has(c.id) && !c.parentId && !['phase', 'lanes'].includes(c.type!));
+    if (free.length) {
+      const set = new Set(free.map((c) => c.id));
+      const pos = autoLayout(free.map((c) => ({ id: c.id, ...sizeOf(c) })), linkPairs.filter(([a, b]) => set.has(a) && set.has(b)), mode, opt.gap ?? { x: 70, y: 90 });
+      const minX = Math.min(...Object.values(pos).map((p) => p.x)), minY = Math.min(...Object.values(pos).map((p) => p.y));
+      const bw = Math.max(...free.map((c) => pos[c.id].x - minX + sizeOf(c).w)), bh = Math.max(...free.map((c) => pos[c.id].y - minY + sizeOf(c).h));
+      const others = [...nodes, ...created.filter((c) => !set.has(c.id))];
+      const o = opt.origin ?? freeSpot(others, undefined, bw, bh, []);
+      free.forEach((c) => { c.position = { x: Math.round(pos[c.id].x - minX + o.x), y: Math.round(pos[c.id].y - minY + o.y) }; explicit.add(c.id); });
+    }
+  }
+
+  // Coordenadas relativas: o grupo todo vai para um lugar livre (ou para a origem pedida).
+  let shift = { dx: 0, dy: 0 };
+  if (opt.relative || opt.origin) {
+    const top = created.filter((c) => !c.parentId);
+    if (top.length) {
+      const x0 = Math.min(...top.map((c) => c.position.x)), y0 = Math.min(...top.map((c) => c.position.y));
+      const bw = Math.max(...top.map((c) => c.position.x - x0 + sizeOf(c).w)), bh = Math.max(...top.map((c) => c.position.y - y0 + sizeOf(c).h));
+      const o = opt.origin ?? freeSpot(nodes, undefined, bw, bh, []);
+      shift = { dx: Math.round(o.x - x0), dy: Math.round(o.y - y0) };
+      top.forEach((c) => { c.position = { x: c.position.x + shift.dx, y: c.position.y + shift.dy }; });
+    }
+  }
+
+  // Setas livres, depois que tudo tem lugar.
+  for (const [e0, id] of lines) {
+    const e = (shift.dx || shift.dy) && Array.isArray(e0.pontos)
+      ? { ...e0, pontos: (e0.pontos as unknown[]).map((q) => (Array.isArray(q) ? [Number(q[0]) + shift.dx, Number(q[1]) + shift.dy] : { x: Number((q as Rec).x) + shift.dx, y: Number((q as Rec).y) + shift.dy })) }
+      : e0;
+    const all = [...nodes, ...created];
+    const parent = e.fase ? all.find((n) => n.id === (ids.get(String(e.fase)) ?? String(e.fase)) && n.type === 'phase') : undefined;
+    const data = dataFrom('line', e, defaults('line', '01'));
+    const g = lineBox(linePoints(e, all, ids));
+    data.points = g.points;
+    created.push({ id, type: 'line', position: parent ? { x: g.x - parent.position.x, y: g.y - parent.position.y } : { x: g.x, y: g.y }, width: g.w, height: g.h, data, ...(parent ? { parentId: parent.id } : {}) });
+  }
+  const edges = linkEdges(links, ids, [...nodes, ...created]);
+  return { created, edges, ids };
+}
+
 /* ---------- Ferramentas ---------- */
 export async function runTool(name: string, args: Rec, via: Via = 'app'): Promise<ToolResult> {
   const st = useTrama.getState();
@@ -390,59 +600,32 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       const t = target(args);
       const list = Array.isArray(args.elementos) ? (args.elementos as Rec[]) : [];
       if (!list.length) throw new Error('Mande pelo menos um elemento.');
-      const nodes = t.board.nodes;
-      const ids = new Map<string, string>();
-      const placed = new Map<string, { x: number; y: number; w: number; h: number }[]>();
-      const created: TramaNode[] = [];
-      // Fases primeiro (os itens moram nelas) e setas por último (ligam itens da mesma chamada).
-      const rank = (e: Rec) => (e.tipo === 'fase' ? 0 : e.tipo === 'seta' ? 2 : 1);
-      const order = [...list].sort((a, b) => rank(a) - rank(b));
-      for (const e of order) {
-        const type = KIND_IN[String(e.tipo)];
-        if (!type) throw new Error(`Tipo desconhecido: ${String(e.tipo)}`);
-        const id = uid();
-        if (e.ref) ids.set(String(e.ref), id);
-        const all = [...nodes, ...created];
-        const parent = type !== 'phase' && e.fase ? all.find((n) => n.id === (ids.get(String(e.fase)) ?? String(e.fase)) && n.type === 'phase') : undefined;
-        if (e.fase && type !== 'phase' && !parent) throw new Error(`Fase "${String(e.fase)}" não encontrada.`);
-        const def = DEFAULT_SIZE[type!];
-        const w = num(e.largura) ?? def.w, h = num(e.altura) ?? def.h;
-        const siblings = all.filter((n) => n.type === 'step' && n.parentId === parent?.id);
-        const n = String(siblings.reduce((m, s) => Math.max(m, Number((s.data as StepData).n) || 0), 0) + 1).padStart(2, '0');
-        const data = dataFrom(type!, e, defaults(type!, n));
-        if (type === 'phase') { data.w = Math.round(w); data.h = Math.round(h); }
-        let pos: { x: number; y: number };
-        const bucket = placed.get(parent?.id ?? '') ?? [];
-        if (type === 'line') {
-          const abs = linePoints(e, all, ids);
-          const g = lineBox(abs);
-          data.points = g.points;
-          const node: TramaNode = { id, type, position: parent ? { x: g.x - parent.position.x, y: g.y - parent.position.y } : { x: g.x, y: g.y }, width: g.w, height: g.h, data, ...(parent ? { parentId: parent.id } : {}) };
-          created.push(node);
-          continue;
-        }
-        if (num(e.x) != null && num(e.y) != null) pos = parent ? { x: num(e.x)! - parent.position.x, y: num(e.y)! - parent.position.y } : { x: num(e.x)!, y: num(e.y)! };
-        else pos = freeSpot(all, parent, w, h, bucket);
-        bucket.push({ ...pos, w, h });
-        placed.set(parent?.id ?? '', bucket);
-        const node: TramaNode = {
-          id, type, position: pos, data,
-          ...(parent ? { parentId: parent.id } : {}),
-          ...(type === 'phase' ? { style: { width: w, height: h }, dragHandle: '.phase-hd', selectable: false, zIndex: -1 } : {}),
-          ...(['note', 'shape', 'text'].includes(type!) && (e.largura || e.altura || type === 'shape') ? { width: w, height: h } : {}),
-          ...(type === 'web' ? { width: w } : {}),
-        };
-        created.push(node);
-      }
-      const all = [...nodes, ...created];
-      const edges = linkEdges(args.ligacoes, ids, all);
-      save(t.key, { nodes: all, edges: [...t.board.edges, ...edges] });
-      created.filter((c) => c.type === 'web').forEach((c) => thumbsLater(t.key, c.id));
-      logAction(via, `Criou ${created.length} elementos`, t.space);
+      const r = buildElements(t.board.nodes, list, args.ligacoes, { mode: str(args.organizar) as LayoutMode | undefined, relative: !!args.relativo });
+      save(t.key, { nodes: [...t.board.nodes, ...r.created], edges: [...t.board.edges, ...r.edges] });
+      r.created.filter((c) => c.type === 'web').forEach((c) => thumbsLater(t.key, c.id));
+      logAction(via, `Criou ${r.created.length} elementos`, t.space);
+      const refOf = new Map([...r.ids].map(([ref, id]) => [id, ref]));
       return {
-        output: { criados: created.map((c) => ({ id: c.id, tipo: KIND_OUT[c.type!], ...(list.find((e) => ids.get(String(e.ref)) === c.id) ? { ref: list.find((e) => ids.get(String(e.ref)) === c.id)!.ref } : {}) })), ligacoes: edges.length },
-        summary: `Criou ${created.length} ${created.length === 1 ? 'elemento' : 'elementos'}${edges.length ? ` e ${edges.length} ${edges.length === 1 ? 'ligação' : 'ligações'}` : ''}`,
+        output: { criados: r.created.map((c) => ({ id: c.id, tipo: KIND_OUT[c.type!], ...(refOf.has(c.id) ? { ref: refOf.get(c.id) } : {}) })), ligacoes: r.edges.length },
+        summary: `Criou ${r.created.length} ${r.created.length === 1 ? 'elemento' : 'elementos'}${r.edges.length ? ` e ${r.edges.length} ${r.edges.length === 1 ? 'ligação' : 'ligações'}` : ''}`,
       };
+    }
+    case 'organizar': {
+      const t = target(args);
+      const mode = (LAYOUTS as string[]).includes(String(args.modo)) ? (args.modo as LayoutMode) : 'cima-baixo';
+      const want = Array.isArray(args.ids) && args.ids.length ? new Set((args.ids as unknown[]).map(String)) : null;
+      const rooms = t.board.nodes.filter((n) => n.type === 'room').map((n) => ({ ...n.position, ...sizeOf(n) }));
+      const inRoom = (n: TramaNode) => { const s = sizeOf(n), cx = n.position.x + s.w / 2, cy = n.position.y + s.h / 2; return rooms.some((r) => cx > r.x && cx < r.x + r.w && cy > r.y && cy < r.y + r.h); };
+      const pick = t.board.nodes.filter((n) => !n.parentId && !['phase', 'lanes', 'line', 'room', 'opening'].includes(n.type!) && (want ? want.has(n.id) : !inRoom(n)));
+      if (!pick.length) throw new Error('Nada para organizar.');
+      const ids = new Set(pick.map((n) => n.id));
+      const x0 = Math.min(...pick.map((n) => n.position.x)), y0 = Math.min(...pick.map((n) => n.position.y));
+      const pos = autoLayout(pick.map((n) => ({ id: n.id, ...sizeOf(n) })), t.board.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => [e.source, e.target]), mode, gapOf(args));
+      const minX = Math.min(...Object.values(pos).map((p) => p.x)), minY = Math.min(...Object.values(pos).map((p) => p.y));
+      const nodes = t.board.nodes.map((n) => (pos[n.id] ? { ...n, position: { x: Math.round(pos[n.id].x - minX + x0), y: Math.round(pos[n.id].y - minY + y0) } } : n));
+      save(t.key, { nodes, edges: rehandle(t.board.edges, nodes, ids) });
+      logAction(via, `Organizou ${pick.length} elementos`, t.space);
+      return { output: { organizados: pick.length, modo: mode }, summary: `Organizou ${pick.length} elementos (${mode})` };
     }
     case 'editar_elementos': {
       const t = target(args);

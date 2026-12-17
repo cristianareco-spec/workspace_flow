@@ -32,7 +32,7 @@ export const FlowEdge = memo(function FlowEdge(p: EdgeProps<TramaEdge>) {
   return (
     <>
       <path d={path} className="react-flow__edge-interaction" fill="none" strokeOpacity={0} strokeWidth={16} onDoubleClick={() => setEditing(p.id)} />
-      <path d={path} className={`edge-path${attach ? ' attach' : ''}${hot ? ' hot' : ''}${p.data?.dashed ? ' dashed' : ''}`} markerEnd={marker} markerStart={arrows === 'both' ? marker : undefined} />
+      <path d={path} fill="none" className={`edge-path${attach ? ' attach' : ''}${hot ? ' hot' : ''}${p.data?.dashed ? ' dashed' : ''}`} markerEnd={marker} markerStart={arrows === 'both' ? marker : undefined} />
       {editing ? (
         <EdgeLabelRenderer>
           <input className="edge-input nodrag nopan" autoFocus defaultValue={p.data?.label ?? ''} placeholder="Rótulo" aria-label="Rótulo da ligação" style={{ left: lx, top: ly }}

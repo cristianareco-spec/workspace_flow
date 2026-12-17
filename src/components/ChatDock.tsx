@@ -15,17 +15,18 @@ const NAMES: Record<Provider, string> = { anthropic: 'Claude', openai: 'ChatGPT'
 const TOOL_LABEL: Record<string, string> = {
   listar_espacos: 'Vendo os espaços', ler_quadro: 'Lendo o quadro', criar_espaco: 'Criando espaço', editar_espaco: 'Editando espaço',
   desenhar_mapa: 'Desenhando o mapa', criar_elementos: 'Criando elementos', editar_elementos: 'Editando elementos', excluir_elementos: 'Excluindo',
-  ligar_elementos: 'Ligando elementos', ler_material: 'Lendo material', capturar_pagina: 'Capturando página', ler_tela: 'Lendo a tela do sistema', explicar_tela: 'Explicando a tela', mostrar_na_tela: 'Mostrando na tela',
+  ligar_elementos: 'Ligando elementos', ler_material: 'Lendo material', capturar_pagina: 'Capturando página', ler_tela: 'Lendo a tela do sistema', explicar_tela: 'Explicando a tela', mostrar_na_tela: 'Mostrando na tela', organizar: 'Organizando o quadro',
 };
 
 /** Estado da janela do chat (não fica salvo). */
-export const useChatUI = create<{ open: boolean; draft: string; legacy: number; busy: boolean; toggle: (v?: boolean) => void; ask: (text: string) => void }>((set) => ({
+export const useChatUI = create<{ open: boolean; draft: string; go: boolean; legacy: number; busy: boolean; toggle: (v?: boolean) => void; ask: (text: string, go?: boolean) => void }>((set) => ({
   open: false,
   draft: '',
   legacy: 0,
   busy: false,
   toggle: (v) => set((s) => ({ open: v ?? !s.open })),
-  ask: (text) => set({ open: true, draft: text }),
+  go: false,
+  ask: (text, go = false) => set({ open: true, draft: text, go }),
 }));
 
 const clean = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -71,7 +72,14 @@ export function ChatDock() {
     window.setTimeout(() => input.current?.focus(), 60);
   }, [open, busy]);
   useEffect(() => { document.documentElement.classList.toggle('chat-open', open); }, [open]);
-  useEffect(() => { if (draft) { setText(draft); useChatUI.setState({ draft: '' }); window.setTimeout(() => input.current?.focus(), 80); } }, [draft]);
+  const pending = useRef('');
+  useEffect(() => {
+    if (!draft) return;
+    setText(draft);
+    if (useChatUI.getState().go) pending.current = draft;
+    useChatUI.setState({ draft: '', go: false });
+    window.setTimeout(() => input.current?.focus(), 80);
+  }, [draft]);
   useEffect(() => desktop?.ai.onDelta((id, d) => { if (id === turnId.current) setStream((s) => s + d); }), []);
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: reduce ? 'auto' : 'smooth' }); }, [msgs.length, stream, running.length, busy, reduce]);
   useEffect(() => {
@@ -89,6 +97,15 @@ export function ChatDock() {
 
   const configured = (Object.keys(NAMES) as Provider[]).filter((k) => keys?.[k]);
   const provider = configured.includes(settings.provider) ? settings.provider : configured[0];
+
+  // Pedido que já vem para enviar (ex.: "Desenhar com IA" nos modelos): manda assim que a IA estiver pronta.
+  useEffect(() => {
+    if (!pending.current || !keys || busy) return;
+    const t = pending.current;
+    pending.current = '';
+    if (provider) void sendRef.current?.(t);
+  }, [keys, provider, busy]);
+  const sendRef = useRef<((raw: string) => Promise<void>) | null>(null);
 
   const send = useCallback(async (raw: string) => {
     const t = raw.trim();
@@ -136,6 +153,7 @@ export function ChatDock() {
       setRunning([]);
     }
   }, [busy, provider, scope]);
+  sendRef.current = send;
 
   const stop = () => { stopped.current = true; desktop?.ai.abort(turnId.current); };
   const fresh = () => { useTrama.getState().newChat(scope); setError(''); setHist(false); input.current?.focus(); };

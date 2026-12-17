@@ -14,7 +14,8 @@ import { SelectionBar } from './SelectionBar';
 import { LINE_PAD, nodeTypes } from './nodes';
 import { StylePanel, STYLEABLE, panelTypes, type ArrangeAction } from './StylePanel';
 import { align, distribute, flip, lineGeom, setGroup, setLock, snapToObjects, zorder, type Guides } from './arrange';
-import { ExportDialog, LibraryPanel, ShortcutsDialog, copyPng } from './extras';
+import { ExportDialog, LibraryPanel, ShortcutsDialog, TemplatesDialog, copyPng } from './extras';
+import { buildTemplate, type Template } from './templates';
 import { inkVar } from './sketch';
 import { EdgeMarkers, edgeTypes } from './edges';
 import { Inspector, MapAndZoom, QuickMenu, StructurePanel, TopBar, Toolbar, type QuickKind, type Tool, type View } from './Chrome';
@@ -138,6 +139,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const [zen, setZen] = useState(false);
   const [libOpen, setLibOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [tplOpen, setTplOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
   const [guides, setGuides] = useState<Guides | null>(null);
   const [styleClip, setStyleClip] = useState<Record<string, unknown> | null>(null);
@@ -262,6 +264,13 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       d = { shape: 'round', text: '', color: 'branco', ...defaultsFor('shape', drawRef.current), ...d };
       const sk = d.shape as ShapeKind;
       size = sk === 'diamond' ? { width: 160, height: 120 } : sk === 'ellipse' ? { width: 150, height: 100 } : sk === 'pill' ? { width: 170, height: 60 } : { width: 170, height: 88 };
+    }
+    if (kind === 'table') d = { title: 'Tabela', fields: [{ n: 'id', t: 'uuid', k: 'pk' }, { n: 'nome', t: 'texto' }], color: 'azul', ...d };
+    if (kind === 'room') { d = { name: 'Cômodo', floor: 'piso', ...d }; size = size ?? { width: 200, height: 150 }; }
+    if (kind === 'opening') { d = { kind: 'porta', rot: 0, ...d }; size = (d.kind === 'janela' ? { width: 60, height: 12 } : d.kind === 'porta-dupla' ? { width: 80, height: 40 } : { width: 40, height: 40 }); }
+    if (kind === 'lanes') {
+      d = { title: 'Processo', lanes: ['Cliente', 'Atendimento', 'Financeiro'], color: 'cinza', ...d };
+      return { id, type: 'lanes', position: at, data: d, width: 960, height: 120 + 140 * (d.lanes as string[]).length, zIndex: -1, dragHandle: '.lanes-hd' };
     }
     return { id, type: kind, position: pos, data: d, ...(size ?? {}), ...(parent ? { parentId: parent.id } : {}) };
   }, [phaseAt]);
@@ -545,6 +554,35 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (es.length) setEdges((x) => [...x, ...es]);
     say(ns.length === 1 ? 'Item inserido' : `${ns.length} elementos inseridos (agrupados)`);
   }, [rf, checkpoint, setNodes, setEdges]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Modelo pronto: entra no centro da tela, já selecionado, e a câmera enquadra. */
+  const insertTemplate = useCallback((tp: Template) => {
+    const { nodes: ns, edges: es } = buildTemplate(tp);
+    if (!ns.length) return;
+    const el = document.querySelector('.react-flow') as HTMLElement | null;
+    const r = el?.getBoundingClientRect();
+    const c = rf.screenToFlowPosition(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth / 2, y: innerHeight / 2 });
+    const top = ns.filter((n) => !n.parentId);
+    const box = (n: TramaNode) => ({ w: n.type === 'phase' ? Number((n.data as { w?: number }).w) || 1000 : n.measured?.width ?? n.width ?? 240, h: n.type === 'phase' ? Number((n.data as { h?: number }).h) || 880 : n.measured?.height ?? n.height ?? 80 });
+    const x1 = Math.max(...top.map((n) => n.position.x + box(n).w)), y1 = Math.max(...top.map((n) => n.position.y + box(n).h));
+    let dx = Math.round(c.x - x1 / 2), dy = Math.round(c.y - y1 / 2);
+    // Se o centro da tela já tem coisas, o modelo vai para a direita de tudo (a câmera vai junto).
+    const others = live.current.nodes.filter((n) => !n.parentId).map((n) => ({ ...n.position, ...box(n) }));
+    if (others.some((o) => dx < o.x + o.w + 40 && dx + x1 + 40 > o.x && dy < o.y + o.h + 40 && dy + y1 + 40 > o.y)) {
+      dx = Math.round(Math.max(...others.map((o) => o.x + o.w)) + 160);
+      dy = Math.round(Math.min(...others.map((o) => o.y)));
+    }
+    const placed = ns.map((n) => (n.parentId ? n : { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } }));
+    checkpoint();
+    setNodes((all) => [...all.map((n) => ({ ...n, selected: false })), ...placed]);
+    if (es.length) setEdges((x) => [...x, ...es]);
+    window.setTimeout(() => {
+      const r2 = (document.querySelector('.react-flow') as HTMLElement | null)?.getBoundingClientRect();
+      const zoom = Math.min(1.1, ((r2?.width ?? innerWidth) * 0.72) / x1, ((r2?.height ?? innerHeight) * 0.72) / y1);
+      rf.setCenter(dx + x1 / 2, dy + y1 / 2, { zoom, duration: reduce ? 0 : 420 });
+    }, 60);
+    say(`Modelo “${tp.name}” inserido`);
+  }, [rf, checkpoint, setNodes, setEdges, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const arrange = useCallback((a: ArrangeAction) => {
     const sel = live.current.nodes.filter((n) => n.selected && n.type !== 'phase');
@@ -932,6 +970,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       if (e.key === '?' && !mod) { e.preventDefault(); setKeysOpen(true); return; }
       if (!mod && !e.altKey && e.key.toLowerCase() === 'q') { setToolLock((l) => !l); return; }
       if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'w') { newLiveRef.current(); return; }
+      if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); setTplOpen(true); return; }
       if (!mod && !e.altKey && e.key.startsWith('Arrow')) {
         const sel = live.current.nodes.filter((n) => n.selected && n.type !== 'phase' && !(n.data as { locked?: boolean }).locked);
         if (sel.length) {
@@ -1203,7 +1242,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             )}
             <Toolbar tool={tool} setTool={setTool} shape={shapeKind} setShape={setShapeKind} onUpload={() => fileInput.current?.click()} onClaude={() => openClaude()} aiOn={aiOpen || chatOpen}
               onBrowse={desktop ? () => desktop!.browser.open() : undefined} onLive={newLive} onRecord={desktop ? () => useRec.getState().start() : undefined}
-              locked={toolLock} onLock={() => setToolLock((l) => !l)} onLibrary={() => setLibOpen((o) => !o)} libOn={libOpen} onExport={() => setExportOpen(true)} onKeys={() => setKeysOpen(true)} />
+              locked={toolLock} onLock={() => setToolLock((l) => !l)} onLibrary={() => setLibOpen((o) => !o)} libOn={libOpen} onExport={() => setExportOpen(true)} onKeys={() => setKeysOpen(true)} onTemplates={() => setTplOpen(true)} />
             <AnimatePresence>
               {showStyle && (
                 <StylePanel key="style" sel={selected} tool={tool} defaults={drawDefaults} onStyle={applyStyle} onAct={arrange} hasStyleClip={!!styleClip} />
@@ -1354,6 +1393,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         })()}
 
         {search && <SearchPalette nodes={nodes} onPick={(id) => { setView('mapa'); window.setTimeout(() => (['doc', 'image', 'media'].includes(nodes.find((n) => n.id === id)?.type ?? '') ? open(id) : pick(id)), 60); }} onClose={() => setSearch(false)} />}
+        {tplOpen && <TemplatesDialog onInsert={insertTemplate} onClose={() => setTplOpen(false)} onAsk={desktop ? (t) => { setAiOpen(false); useChatUI.getState().ask(t, true); } : undefined} />}
         {exportOpen && <ExportDialog nodes={nodes} edges={edges} name={space.name} onClose={() => setExportOpen(false)} say={(t) => say(t, false)} unselect={unselect} />}
         {keysOpen && <ShortcutsDialog onClose={() => setKeysOpen(false)} />}
         {share && <ShareDialog space={space} nodes={nodes.map(stripRuntime)} edges={edges} onClose={() => setShare(false)} say={(t) => say(t, false)} />}

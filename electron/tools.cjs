@@ -6,7 +6,9 @@ const { schema: MAP_SCHEMA, system: MAP_SYSTEM } = require('./map-schema.json');
 
 const COLORS = ['amarelo', 'laranja', 'rosa', 'roxo', 'azul', 'verde', 'cinza', 'branco'];
 const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document'];
-const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela'];
+const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'comodo', 'abertura'];
+const ICONS = ['usuario', 'usuarios', 'navegador', 'celular', 'desktop', 'servidor', 'api', 'banco', 'cache', 'fila', 'evento', 'funcao', 'container', 'nuvem', 'armazenamento', 'seguranca', 'balanceador', 'rede', 'ia', 'email', 'pagamento', 'monitoramento', 'codigo', 'integracao', 'documento', 'planilha', 'dinheiro', 'alvo', 'grafico', 'calendario', 'chat', 'caminhao', 'loja', 'engrenagem', 'ok', 'alerta', 'ideia', 'casa', 'predio', 'cama', 'sofa', 'mesa', 'vaso', 'chuveiro', 'pia', 'fogao', 'geladeira', 'armario', 'carro', 'arvore', 'piscina', 'escada', 'chave'];
+const LAYOUTS = ['cima-baixo', 'esquerda-direita', 'radial', 'linha', 'grade'];
 const HEADS = ['nenhuma', 'seta', 'triangulo', 'ponto', 'barra', 'losango'];
 
 const EXPLICACAO = {
@@ -66,6 +68,24 @@ const props = {
   url: { type: 'string', description: 'Link, ou endereço do sistema para tipo tela.' },
   abas: { type: 'array', description: 'Tela: mini abas do sistema (por exemplo Painel, Retenção). Cada uma abre o sistema real naquele endereço.', items: { type: 'object', properties: { titulo: { type: 'string' }, url: { type: 'string' }, explicacoes: { type: 'array', items: EXPLICACAO } }, required: ['url'] } },
   explicacoes: { type: 'array', description: 'Tela com uma aba só: explicações de cada botão.', items: EXPLICACAO },
+  icone: { type: 'string', enum: ICONS, description: 'Forma: ícone acima do texto (arquitetura de software, sistemas, negócios, móveis de planta). Ex.: banco, fila, api, servidor, nuvem, usuario, pagamento, cache.' },
+  detalhe: { type: 'string', description: 'Forma: linha menor abaixo do texto (tecnologia, porta, responsável). Ex.: PostgreSQL 16.' },
+  campos: { type: 'array', description: 'Tabela (entidade): campos. Objetos {nome, tipo, chave} ou textos "nome: tipo pk".', items: { anyOf: [{ type: 'string' }, { type: 'object', properties: { nome: { type: 'string' }, tipo: { type: 'string' }, chave: { type: 'string', enum: ['pk', 'fk', 'uk'] } }, required: ['nome'] }] } },
+  nota: { type: 'string', description: 'Tabela: observação curta no rodapé.' },
+  raias: { type: 'array', items: { type: 'string' }, description: 'Tipo raias: nome de cada raia (área, papel ou sistema), na ordem.' },
+  vertical: { type: 'boolean', description: 'Raias em colunas (padrão: faixas horizontais).' },
+  raia: { type: 'string', description: 'Elemento dentro de um processo com raias: nome da raia. Sem x/y, o app põe na raia e em colunas pela ordem das ligações.' },
+  processo: { type: 'string', description: 'Ref ou id do elemento raias (padrão: o último criado).' },
+  nome: { type: 'string', description: 'Cômodo: nome (Sala, Quarto 1, Cozinha...).' },
+  piso: { type: 'string', enum: ['nenhum', 'madeira', 'piso', 'grama', 'agua'], description: 'Cômodo: acabamento do piso (agua = piscina, grama = jardim).' },
+  escala: { type: 'number', description: 'Cômodo: pixels por metro (padrão 50).' },
+  largura_m: { type: 'number', description: 'Cômodo: largura em metros (vira pixels pela escala). Abertura: largura do vão.' },
+  altura_m: { type: 'number', description: 'Cômodo: profundidade em metros.' },
+  x_m: { type: 'number', description: 'Posição em metros (planta baixa, escala 50 px = 1 m). Use com y_m.' },
+  y_m: { type: 'number' },
+  tipo_abertura: { type: 'string', enum: ['porta', 'porta-dupla', 'correr', 'janela'], description: 'Abertura: porta, porta dupla, porta de correr ou janela.' },
+  rotacao: { type: 'number', enum: [0, 90, 180, 270], description: 'Abertura: 0 parede horizontal abrindo para cima, 180 abrindo para baixo, 90/270 parede vertical.' },
+  inverter: { type: 'boolean', description: 'Abertura: espelha o lado da dobradiça.' },
 };
 
 const TOOLS = [
@@ -103,9 +123,16 @@ const TOOLS = [
         ...where,
         elementos: { type: 'array', items: { type: 'object', properties: { ref: { type: 'string', description: 'Apelido para usar em ligacoes ou fase.' }, tipo: { type: 'string', enum: KINDS }, ...props }, required: ['tipo'] } },
         ligacoes: { type: 'array', items: { type: 'object', properties: { de: { type: 'string', description: 'Id ou ref de origem.' }, para: { type: 'string' }, rotulo: { type: 'string' }, tracejada: { type: 'boolean' } }, required: ['de', 'para'] } },
+        organizar: { type: 'string', enum: LAYOUTS, description: 'Organização automática dos elementos sem x/y, seguindo as ligações: cima-baixo (fluxos, organogramas, arquiteturas em camadas), esquerda-direita (processos, pipelines), radial (mapa mental: a ideia central no meio), linha (linha do tempo), grade (tabelas de banco, cartões). Prefira isto a calcular x/y.' },
+        relativo: { type: 'boolean', description: 'true: os x/y (ou x_m/y_m) informados valem só entre os elementos desta chamada, e o conjunto vai para um lugar livre do quadro. Use em plantas baixas.' },
       },
       required: ['espaco_id', 'elementos'],
     },
+  },
+  {
+    name: 'organizar',
+    description: 'Reorganiza elementos que já existem no quadro seguindo as ligações (sem mexer em fases, raias, cômodos e setas livres). Sem ids, organiza tudo.',
+    input_schema: { type: 'object', properties: { ...where, modo: { type: 'string', enum: LAYOUTS }, ids: { type: 'array', items: { type: 'string' } }, espaco_x: { type: 'number', description: 'Distância horizontal entre elementos (padrão 70).' }, espaco_y: { type: 'number', description: 'Distância vertical (padrão 90).' } }, required: ['espaco_id'] },
   },
   {
     name: 'editar_elementos',
@@ -182,6 +209,13 @@ Como trabalhar:
 - Conteúdo de etapas deve vir pronto para usar: objetivo, passo a passo, falas sugeridas, exercício e como verificar.
 - Escreva em português do Brasil, direto e concreto, sem jargão. Responda curto no chat: diga o que fez e o que a pessoa pode olhar.
 - Telas ao vivo (tipo tela): o sistema real embutido no quadro, com mini abas e explicações ao lado de cada botão. Para treinar alguém num sistema web: crie a tela (criar_elementos, tipo tela, com url ou abas), use ler_tela para ver os elementos reais e explicar_tela para escrever as explicações, com alvo igual ao rotulo lido. Explique em ordem de uso, de cima para baixo e da esquerda para a direita, e priorize o que a pessoa vai usar no dia a dia.
+- O Trama serve para qualquer diagrama. Use criar_elementos com organizar (cima-baixo, esquerda-direita, radial, linha, grade) em vez de calcular posições:
+  • Arquitetura de software e sistemas: formas round com icone (usuario, navegador, celular, api, servidor, banco, cache, fila, evento, funcao, container, nuvem, armazenamento, seguranca, balanceador, pagamento, email, monitoramento, ia, integracao) e detalhe com a tecnologia (ex.: PostgreSQL, RabbitMQ, Stripe). Ligações rotuladas com o protocolo ou a ação (HTTPS, publica pedido, consome). Use cima-baixo: clientes no topo, borda (balanceador, gateway), serviços, dados embaixo. Agrupe camadas ou nuvens com fases (fase com titulo da VPC ou do domínio) quando ajudar.
+  • Processos (BPMN simples): um elemento raias com as áreas e os passos com raia = nome da área; forma pill para início/fim, round para atividades, diamond para decisões (ligações Sim/Não). O app põe cada passo na raia certa e em colunas pela ordem do fluxo.
+  • Banco de dados (entidades): tipo tabela com campos (pk, fk, uk) e ligações da tabela filha para a mãe com rotulo 1:N ou N:N; organizar grade ou cima-baixo.
+  • Estados e sequência: formas pill/round ligadas com rótulos do evento; organizar esquerda-direita.
+  • Organograma: formas round com detalhe = cargo; cima-baixo. Mapa mental: ideia central com tamanho l e ramos; radial. Linha do tempo: marcos ou formas em ordem; linha.
+  • Imóveis (planta baixa): escala 50 px = 1 m. Use relativo true e tipo comodo com x_m, y_m, largura_m, altura_m, cômodos encostados (paredes compartilhadas), a soma das áreas próxima da metragem pedida. Portas e janelas (tipo abertura) sobre as paredes: janela em parede externa, porta entre cômodos; rotacao 0/180 para paredes horizontais, 90/270 para verticais. Móveis com formas pequenas com icone (cama, sofa, mesa, vaso, chuveiro, pia, fogao, geladeira, armario, carro, arvore, piscina). Ao lado, uma nota com a ficha do imóvel (área total, quartos, banheiros, vagas, observações).
 - O contexto da tela (espaço aberto, etapa, seleção) vem no começo de cada mensagem da pessoa.`;
 
 module.exports = { TOOLS, CHAT_SYSTEM, COLORS, SHAPES, KINDS };
