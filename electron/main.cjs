@@ -8,7 +8,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const ai = require('./ai.cjs');
-const { chatTurn } = require('./chat.cjs');
+const { chatTurn, explainPage } = require('./chat.cjs');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 
@@ -143,7 +143,26 @@ ipcMain.handle('ai:generate', async (_e, req) => {
 
 /* ---------- Chat com ferramentas: um turno por chamada; o texto do Claude chega aos pedaços ---------- */
 const chats = new Map();
+// Último provedor e modelo usados no app: o Copiloto do navegador usa os mesmos.
+const AI_PREF = path.join(DATA, 'ia-preferida.json');
+function rememberAi(provider, model) {
+  try { fs.writeFileSync(AI_PREF, JSON.stringify({ provider, model })); } catch { /* */ }
+}
+async function explainForBrowser(page, pergunta) {
+  let pref = {};
+  try { pref = JSON.parse(fs.readFileSync(AI_PREF, 'utf8')); } catch { /* */ }
+  const keys = readKeys();
+  let provider = pref.provider, model = pref.model;
+  if (!provider || !(keys[provider] || (provider === 'anthropic' && anthropicLogin()))) {
+    if (keys.anthropic || anthropicLogin()) { provider = 'anthropic'; model = 'claude-opus-5-5'; }
+    else if (keys.openai || keys.gemini) { provider = keys.openai ? 'openai' : 'gemini'; model = pref.provider === provider ? pref.model : ''; }
+    else throw new Error('Conecte uma IA em Ajustes → Inteligência artificial para explicar com IA.');
+  }
+  if (!model && provider !== 'anthropic') throw new Error('Escolha o modelo da IA em Ajustes e use o chat uma vez.');
+  return explainPage({ provider, key: keys[provider], model: provider === 'anthropic' ? model || 'claude-opus-5-5' : model, page, pergunta });
+}
 ipcMain.handle('ai:chat', async (e, req) => {
+  rememberAi(req.provider, req.model);
   const key = readKeys()[req.provider];
   if (!key && !(req.provider === 'anthropic' && anthropicLogin())) throw new Error('Configure a chave deste provedor em Ajustes → Inteligência artificial.');
   const ctrl = new AbortController();
@@ -303,7 +322,7 @@ ipcMain.on('win:theme', (e, theme) => {
 });
 /* ---------- Navegador interno e gravação de tela ---------- */
 let mainWin = null;
-const browser = require('./browser.cjs').setup({ FILES, getMain: () => mainWin, overlay: (dark) => OVERLAY[dark ? 'dark' : 'light'] });
+const browser = require('./browser.cjs').setup({ FILES, explain: explainForBrowser, getMain: () => mainWin, overlay: (dark) => OVERLAY[dark ? 'dark' : 'light'] });
 let chosenSource = null;
 ipcMain.handle('rec:sources', async () => {
   const list = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });

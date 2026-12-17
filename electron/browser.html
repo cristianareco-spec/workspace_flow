@@ -78,6 +78,42 @@
   .find input:focus { border-color: var(--accent); }
   .find .n { color: var(--text-3); min-width: 64px; font-size: 12px; }
   .chrome { border-bottom: 1px solid var(--border); }
+  /* Painel do Copiloto (à direita, a página encolhe) */
+  #copbtn.on { background: var(--accent-bg); color: var(--accent); }
+  .cop { position: fixed; right: 0; bottom: 0; width: 360px; display: none; flex-direction: column; background: var(--bg); border-left: 1px solid var(--border); }
+  .cop.on { display: flex; }
+  .cop-hd { display: flex; align-items: center; gap: 8px; padding: 10px 10px 6px 14px; font-weight: 600; }
+  .cop-hd .sp { flex: 1; }
+  .cop-body { flex: 1; overflow-y: auto; padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .card h3 { margin: 0 0 4px; font-size: 14px; }
+  .card p { margin: 0; color: var(--text-2); line-height: 1.45; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .row button { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; height: 32px; }
+  .row button.p { border-color: transparent; background: var(--accent); color: #fff; }
+  .sw { display: flex; align-items: center; gap: 10px; padding: 6px 2px; color: var(--text-2); cursor: pointer; }
+  .sw input { width: 30px; height: 18px; accent-color: var(--accent); margin: 0; }
+  .sw b { color: var(--text); font-weight: 500; display: block; }
+  .it { display: flex; gap: 10px; padding: 10px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; }
+  .it:hover { background: var(--hover); }
+  .it.on { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-bg); }
+  .it .n { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex: none; }
+  .it b { display: block; font-weight: 600; }
+  .it span { color: var(--text-2); line-height: 1.4; }
+  .ask { display: flex; gap: 6px; }
+  .ask input { flex: 1; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0 10px; outline: none; user-select: text; }
+  .ask input:focus { border-color: var(--accent); }
+  .muted { color: var(--text-3); font-size: 12px; line-height: 1.4; }
+  .err { color: #C2410C; font-size: 12px; }
+  .rec { color: #DC2626; }
+  .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: #DC2626; animation: blink 1s infinite; display: inline-block; }
+  @keyframes blink { 50% { opacity: .3; } }
+  .step { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--border); }
+  .step:first-child { border-top: 0; }
+  .step .n { background: #DC2626; }
+  .step div { flex: 1; min-width: 0; }
+  .step small { color: var(--text-3); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .busy { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
   .toast { position: fixed; right: 12px; bottom: 6px; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; background: var(--text); color: var(--bg); font-weight: 500; opacity: 0; transform: translateY(-4px); transition: opacity .18s, transform .18s; pointer-events: none; z-index: 5; }
   .toast.on { opacity: 1; transform: none; }
 </style>
@@ -101,6 +137,7 @@
       </div>
       <div class="load"></div>
     </form>
+    <button id="copbtn" title="Copiloto: explica esta tela e cada botão (Ctrl+E)"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Copiloto</button>
     <button id="live" title="Enviar esta aba para o canvas como tela ao vivo (o sistema real, com explicações)"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Tela ao vivo</button>
     <button id="cap" class="p" title="Capturar a área visível e mandar para o canvas"><svg viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 1 2-2h2l2-2h4l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Capturar</button>
     <button id="menu" title="Personalizar e controlar" aria-label="Menu"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
@@ -115,6 +152,29 @@
     <button id="findx" title="Fechar (Esc)" aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
 </div>
+<aside class="cop" id="cop" aria-label="Copiloto">
+  <div class="cop-hd"><span>Copiloto</span><span class="sp"></span><span class="muted" id="copmem"></span><button id="copx" title="Fechar (Ctrl+E)" aria-label="Fechar Copiloto"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="cop-body">
+    <div class="card" id="copscreen"><h3 id="coptela">Esta tela</h3><p id="copresumo">Navegue até a tela que quer aprender ou ensinar e peça a explicação. O Copiloto lê os botões, abas, filtros e números reais da página.</p></div>
+    <div class="row">
+      <button class="p" id="copai">Explicar com IA</button>
+      <button id="copmap" title="Numera os elementos da tela sem usar IA">Mapear elementos</button>
+      <button id="copclear" title="Apaga a explicação desta tela">Limpar</button>
+    </div>
+    <div class="err" id="coperr"></div>
+    <div class="busy" id="copbusy" hidden><span class="spin"></span>Lendo a tela e explicando…</div>
+    <form class="ask" id="copask"><input id="copq" placeholder="Pergunte sobre esta tela… (ex.: como emito um relatório?)" aria-label="Pergunta sobre a tela"><button class="p" style="border-radius:10px;height:34px;background:var(--accent);color:#fff">Perguntar</button></form>
+    <label class="sw"><input type="checkbox" id="copclick" checked><span><b>Explicar ao clicar</b>Clique num botão da página e a explicação dele aparece.</span></label>
+    <div id="copitems"></div>
+    <div class="row" id="copnav" hidden><button id="copprev">← Anterior</button><span class="muted" id="copcount"></span><button id="copnext">Próximo →</button></div>
+    <div class="card">
+      <h3 class="row" style="justify-content:space-between">Gravar treinamento <span id="recstate" class="muted"></span></h3>
+      <p class="muted">Ligue, navegue e clique como um usuário faria. Cada clique vira um passo explicado, com a foto da tela. Depois envie ao canvas como tela ao vivo.</p>
+      <div class="row" style="margin-top:8px"><button id="recbtn">● Gravar</button><button id="recsend" disabled>Enviar ao canvas</button><button id="recclear" disabled>Limpar</button></div>
+      <div id="steps" style="margin-top:6px"></div>
+    </div>
+  </div>
+</aside>
 <div class="toast" id="toast"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg><span id="toastt">Captura enviada ao canvas</span></div>
 <script>
   const q = new URLSearchParams(location.search);
@@ -261,6 +321,63 @@
   nav.onFound((r) => { $('findn').textContent = fq.value ? (r.total ? `${r.n} de ${r.total}` : 'Nenhum resultado') : ''; });
 
   addEventListener('resize', () => state && renderTabs(state));
+
+  /* ---------- Copiloto ---------- */
+  const COPW = 360;
+  let cs = null, copOn = false;
+  const setCop = (on) => {
+    copOn = on;
+    $('cop').classList.toggle('on', on);
+    $('copbtn').classList.toggle('on', on);
+    nav.right(on ? COPW : 0);
+    nav.cop.open(on);
+  };
+  const placeCop = () => { $('cop').style.top = Math.ceil($('chrome').getBoundingClientRect().height) + 'px'; };
+  new ResizeObserver(placeCop).observe($('chrome'));
+  placeCop();
+  $('copbtn').onclick = () => setCop(!copOn);
+  $('copx').onclick = () => setCop(false);
+  nav.cop.onToggle(() => setCop(!copOn));
+  nav.cop.onOpen(() => { if (!copOn) setCop(true); });
+  $('copai').onclick = () => nav.cop.explain({});
+  $('copmap').onclick = () => nav.cop.explain({ semIa: true });
+  $('copclear').onclick = () => nav.cop.clear();
+  $('copask').onsubmit = (e) => { e.preventDefault(); const q = $('copq').value.trim(); if (q) nav.cop.explain({ pergunta: q }); };
+  $('copclick').onchange = (e) => nav.cop.click(e.target.checked);
+  $('copprev').onclick = () => cs && nav.cop.select(Math.max(0, cs.sel - 1));
+  $('copnext').onclick = () => cs && nav.cop.select(Math.min(cs.itens.length - 1, cs.sel + 1));
+  $('recbtn').onclick = () => cs && nav.cop.record(!cs.gravando);
+  $('recclear').onclick = () => nav.cop.stepsClear();
+  $('recsend').onclick = async () => { const n = await nav.cop.send(); toast(n ? `Treinamento enviado ao canvas (${n} ${n === 1 ? 'tela' : 'telas'})` : 'Nenhum passo gravado'); };
+  addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') { e.preventDefault(); setCop(!copOn); } });
+  addEventListener('keydown', (e) => {
+    if (!copOn || !cs || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); nav.cop.select(Math.min(cs.itens.length - 1, cs.sel + 1)); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); nav.cop.select(Math.max(0, cs.sel - 1)); }
+  });
+  nav.cop.onState((s) => {
+    cs = s;
+    $('coptela').textContent = s.tela || 'Esta tela';
+    $('copresumo').textContent = s.resumo || 'Navegue até a tela que quer aprender ou ensinar e peça a explicação. O Copiloto lê os botões, abas, filtros e números reais da página.';
+    $('copmem').textContent = s.telas ? `${s.telas} ${s.telas === 1 ? 'tela aprendida' : 'telas aprendidas'}` : '';
+    $('copbusy').hidden = !s.ocupado;
+    $('copai').disabled = $('copmap').disabled = s.ocupado;
+    $('coperr').textContent = s.erro || '';
+    $('copclick').checked = s.clique;
+    const box = $('copitems');
+    box.innerHTML = s.itens.map((it, i) => `<div class="it${i === s.sel ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><div><b>${esc(it.titulo)}</b><span>${esc(it.texto)}</span></div></div>`).join('');
+    box.querySelectorAll('.it').forEach((el) => el.addEventListener('click', () => nav.cop.select(Number(el.dataset.i))));
+    box.querySelector('.it.on')?.scrollIntoView({ block: 'nearest' });
+    $('copnav').hidden = !s.itens.length;
+    $('copcount').textContent = s.itens.length ? `${s.sel + 1} de ${s.itens.length}` : '';
+    $('recbtn').textContent = s.gravando ? '■ Parar' : '● Gravar';
+    $('recbtn').classList.toggle('rec', s.gravando);
+    $('recstate').innerHTML = s.gravando ? '<span class="rec-dot"></span> gravando' : s.passos.length ? `${s.passos.length} passos` : '';
+    $('recsend').disabled = $('recclear').disabled = !s.passos.length;
+    $('steps').innerHTML = s.passos.map((p, i) => `<div class="step"><span class="n">${i + 1}</span><div><b>${esc(p.titulo)}</b><small>${esc(p.tela)}</small></div><button data-i="${i}" title="Remover passo" aria-label="Remover passo">${ic.x}</button></div>`).join('');
+    $('steps').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => nav.cop.stepRemove(Number(b.dataset.i))));
+  });
+  nav.cop.onClicked((c) => { if (!c.explicacao && cs && !cs.gravando && cs.clique && cs.itens.length) toast(`"${c.rotulo}" ainda não tem explicação`); });
 </script>
 </body>
 </html>

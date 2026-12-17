@@ -10,7 +10,7 @@ import { Recorder, useRec } from './components/Recorder';
 import { Notice, notify } from './components/Notice';
 import { insertNode } from './ai/tools';
 import { Icon } from './components/ui';
-import { hostOf, newTab, useLiveView } from './screens/canvas/web';
+import { hostOf, newNote, newTab, useLiveView } from './screens/canvas/web';
 import Espacos from './screens/Espacos';
 import CanvasRoute from './screens/canvas/CanvasScreen';
 import Trilhas from './screens/Trilhas';
@@ -37,7 +37,7 @@ export default function App() {
   }), []);
   // Abas enviadas do navegador viram uma tela ao vivo (uma mini aba por página) e já abrem.
   useEffect(() => desktop?.browser.onLive?.((list) => {
-    const tabs = list.map((t) => newTab(t.url, t.title, t.file ? { thumb: t.file } : {}));
+    const tabs = list.map((t) => newTab(t.url, t.title, { ...(t.file ? { thumb: t.file } : {}), notes: (t.notes ?? []).map((n) => newNote({ title: n.title, text: n.text, ...(n.target ? { target: n.target } : {}), ...(n.x != null && n.y != null ? { x: n.x, y: n.y } : {}) })) }));
     const title = list.length > 1 ? hostOf(list[0].url) || 'Sistema' : list[0]?.title || 'Tela';
     const id = insertNode({ type: 'web', width: 480, data: { title, tabs, active: 0 } });
     if (!id) { notify('Abra um espaço para receber a tela ao vivo.'); return; }

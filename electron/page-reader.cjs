@@ -35,7 +35,13 @@ function reader(opts) {
       } catch { /* id estranho */ }
     }
     const lab = el.closest('label');
-    if (lab && lab !== el) return limpo(lab.innerText).slice(0, 120);
+    if (lab && lab !== el) {
+      // Só o texto do rótulo, sem as opções do campo que está dentro dele.
+      const c = lab.cloneNode(true);
+      c.querySelectorAll('select,input,textarea,button').forEach((x) => x.remove());
+      const t = limpo(c.textContent);
+      if (t) return t.slice(0, 120);
+    }
     if (el.matches('input,select,textarea')) {
       const leg = el.closest('fieldset') && el.closest('fieldset').querySelector('legend');
       if (leg) return limpo(leg.innerText);
@@ -158,7 +164,93 @@ function reader(opts) {
     }
     if (!el) return null;
     const ehCab = /^(H[1-4]|LEGEND|DT)$/.test(el.tagName) || el.getAttribute('role') === 'heading';
-    return caixa(ehCab ? cartaoDe(el) : el);
+    return o.elemento ? (ehCab ? cartaoDe(el) : el) : caixa(ehCab ? cartaoDe(el) : el);
+  }
+
+  /* ---------- Camada do Copiloto na própria página (roda num mundo isolado) ---------- */
+  if (o.camada) {
+    const W = window;
+    const C = W.__tramaCamada || (W.__tramaCamada = { itens: [], els: [], sel: -1, clique: false, raf: 0, host: null });
+    const elDe = (alvo) => { o.elemento = true; const e = achar(alvo); o.elemento = false; return e; };
+    const montar = () => {
+      if (C.host && C.host.isConnected) return;
+      C.host = document.createElement('trama-copiloto');
+      C.host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483646;';
+      const sh = C.host.attachShadow({ mode: 'closed' });
+      sh.innerHTML = `<style>
+        .m{position:fixed;border:2px solid #3A5CCC;border-radius:6px;transition:all .18s;box-sizing:border-box}
+        .m.on{border-width:3px;box-shadow:0 0 0 4px rgba(58,92,204,.25),0 0 0 9999px rgba(10,14,25,.32)}
+        .n{position:fixed;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#3A5CCC;color:#fff;font:600 11px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.3)}
+        .c{position:fixed;max-width:300px;background:#fff;color:#151922;border-radius:12px;padding:12px 14px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.25);border:1px solid #d5d9e1}
+        .c b{display:block;font-size:13px;margin-bottom:4px}
+        .c i{font-style:normal;color:#8a90a0;font-size:11px;display:block;margin-top:6px}
+      </style><div id=r></div>`;
+      C.root = sh.getElementById('r');
+      document.documentElement.appendChild(C.host);
+    };
+    const desenhar = () => {
+      if (!C.root) return;
+      let html = '';
+      C.els.forEach((el, i) => {
+        if (!el || !el.isConnected) return;
+        const r = el.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight || !r.width) return;
+        html += `<div class="m${i === C.sel ? ' on' : ''}" style="left:${r.left - 3}px;top:${r.top - 3}px;width:${r.width + 6}px;height:${r.height + 6}px"></div><div class=n style="left:${r.left}px;top:${r.top}px">${i + 1}</div>`;
+      });
+      const it = C.itens[C.sel], el = C.els[C.sel];
+      if (it && el && el.isConnected) {
+        const r = el.getBoundingClientRect();
+        const w = 300, below = r.bottom + 12 + 120 < innerHeight;
+        const x = Math.max(8, Math.min(innerWidth - w - 8, r.left));
+        const y = below ? r.bottom + 12 : Math.max(8, r.top - 12 - 110);
+        const esc = (t) => String(t || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+        html += `<div class=c style="left:${x}px;top:${y}px;width:${w}px"><b>${C.sel + 1}. ${esc(it.titulo)}</b>${esc(it.texto)}<i>${C.sel + 1} de ${C.itens.length} · ← → no painel do Copiloto</i></div>`;
+      }
+      if (html !== C.last) { C.root.innerHTML = html; C.last = html; }
+    };
+    const laco = () => { desenhar(); C.raf = requestAnimationFrame(laco); };
+    if (o.camada === 'mostrar') {
+      montar();
+      C.itens = o.itens || [];
+      C.els = C.itens.map((i) => elDe(i.alvo));
+      C.sel = o.sel == null ? -1 : o.sel;
+      const el = C.els[C.sel];
+      if (el) { const r = el.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 140) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      cancelAnimationFrame(C.raf);
+      laco();
+      // A página muda (SPA): procura de novo os elementos de tempos em tempos.
+      clearInterval(C.busca);
+      C.busca = setInterval(() => { C.els = C.itens.map((i, k) => (C.els[k] && C.els[k].isConnected ? C.els[k] : elDe(i.alvo))); }, 1200);
+      return { achados: C.els.map((e) => !!e) };
+    }
+    if (o.camada === 'limpar') {
+      cancelAnimationFrame(C.raf); clearInterval(C.busca);
+      C.itens = []; C.els = []; C.sel = -1;
+      if (C.host) C.host.remove();
+      C.host = null; C.last = '';
+      return true;
+    }
+    if (o.camada === 'clique') {
+      C.clique = !!o.ligado;
+      if (!C.ouvindo) {
+        C.ouvindo = true;
+        // Só observa: o clique segue normal para a página.
+        document.addEventListener('click', (ev) => {
+          if (!W.__tramaCamada.clique) return;
+          const t = ev.target instanceof Element ? ev.target : null;
+          if (!t) return;
+          const el = t.closest(CONTROLES) || t.closest('h1,h2,h3,h4,label,th,li,td') || t;
+          const nome = nomeAcessivel(el) || limpo(el.innerText).slice(0, 80);
+          if (!nome || nome.length > 80) return;
+          const r = el.getBoundingClientRect();
+          const tag = el.tagName;
+          const tipo = /^(A)$/.test(tag) ? 'link' : /^(INPUT|TEXTAREA|SELECT)$/.test(tag) ? 'campo' : el.getAttribute('role') === 'tab' ? 'aba' : 'botao';
+          console.log('__trama_clique__' + JSON.stringify({ rotulo: nome, tipo, regiao: regiao(el), x: r.left, y: r.top, w: r.width, h: r.height, largura: innerWidth, altura: innerHeight, url: location.href, titulo: document.title }));
+        }, true);
+      }
+      return true;
+    }
+    return null;
   }
 
   // O que está neste ponto: o controle (ou o cartão do título) mais próximo, com nome e caixa.

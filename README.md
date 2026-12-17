@@ -113,6 +113,24 @@ Links que abrem outra janela viram uma aba nova. Logins ficam salvos entre usos.
 - **Capturar** (área visível ou página inteira, no menu ⋮) põe a imagem no canvas aberto.
 - **Tela ao vivo** manda a aba (ou todas, pelo menu ⋮) para o canvas como tela ao vivo.
 
+### Copiloto no navegador (Ctrl+E)
+
+O botão **Copiloto** abre um painel ao lado da página (fusão com o bot Copiloto):
+
+- **Explicar com IA**: lê os botões, abas, filtros, campos e números reais da página e explica
+  cada um, numerado na própria página, com um balão sobre o elemento escolhido (← → avançam).
+- **Mapear elementos**: numera tudo sem usar IA.
+- **Pergunte sobre esta tela**: "como emito um relatório?" e ele aponta os elementos.
+- **Explicar ao clicar**: clicou num botão, a explicação dele acende.
+- **Gravar treinamento**: navegue e clique como um usuário; cada clique vira um passo com a
+  foto da tela. **Enviar ao canvas** cria uma tela ao vivo com uma mini aba por tela visitada.
+- Telas explicadas ficam salvas: ao voltar a uma tela conhecida, as explicações aparecem
+  sozinhas (o menu ⋮ apaga a memória). A IA usada é a mesma configurada no app.
+
+O navegador se apresenta como um Chrome comum (logins do Google funcionam) e guarda os
+logins entre usos. **Complementos** (menu ⋮) ativa extensões do Chrome a partir da pasta
+descompactada (com `manifest.json`); a Chrome Web Store não instala direto no Trama.
+
 O botão de gravação grava a tela ou uma janela, com microfone e som do computador, pausa e
 contagem 3-2-1; o vídeo entra no canvas como material.
 

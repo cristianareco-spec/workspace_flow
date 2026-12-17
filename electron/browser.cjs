@@ -3,14 +3,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { BrowserWindow, Menu, WebContentsView, clipboard, ipcMain, session, shell, webContents } = require('electron');
+const { BrowserWindow, Menu, WebContentsView, clipboard, dialog, ipcMain, session, shell, webContents } = require('electron');
 const { readerScript } = require('./page-reader.cjs');
 
 const PARTITION = 'persist:trama-navegador';
 const TABS = 40; // faixa das abas (também a altura dos botões da janela no Windows)
 const BAR = 84; // abas + barra de endereço
 
-function setup({ FILES, getMain, overlay }) {
+function setup({ FILES, getMain, overlay, explain }) {
   let win = null;
 
   const savePng = (img, title) => {
@@ -29,7 +29,7 @@ function setup({ FILES, getMain, overlay }) {
   };
   /* ---------- Favoritos e histórico (para a barra de endereço sugerir) ---------- */
   const STORE = path.join(path.dirname(FILES), 'navegador.json');
-  let store = { favoritos: [], historico: [] };
+  let store = { favoritos: [], historico: [], telas: {}, complementos: [] };
   try { store = { ...store, ...JSON.parse(fs.readFileSync(STORE, 'utf8')) }; } catch { /* primeira vez */ }
   let saveT = null;
   const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { fs.writeFileSync(STORE, JSON.stringify(store)); } catch { /* */ } }, 600); };
@@ -46,6 +46,7 @@ function setup({ FILES, getMain, overlay }) {
   let tabs = [];
   let current = null;
   let top = BAR;
+  let right = 0; // painel do Copiloto
   let seq = 0;
   const tabInfo = (t) => {
     const wc = t.view.webContents;
@@ -70,7 +71,7 @@ function setup({ FILES, getMain, overlay }) {
     if (!win) return;
     const [w, h] = win.getContentSize();
     for (const t of tabs) {
-      t.view.setBounds({ x: 0, y: top, width: w, height: Math.max(0, h - top) });
+      t.view.setBounds({ x: 0, y: top, width: Math.max(200, w - right), height: Math.max(0, h - top) });
       t.view.setVisible(t.id === current);
     }
   };
@@ -81,6 +82,7 @@ function setup({ FILES, getMain, overlay }) {
     const t = tabs.find((x) => x.id === id);
     if (t && win?.isFocused()) t.view.webContents.focus();
     sendState();
+    sendCop();
   };
   const active = () => tabs.find((x) => x.id === current)?.view.webContents;
 
@@ -104,6 +106,14 @@ function setup({ FILES, getMain, overlay }) {
     });
     wc.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && shortcut(input)) e.preventDefault(); });
     wc.on('context-menu', (_e, p) => contextMenu(t, p));
+    t.cop = { itens: [], sel: -1, tela: '', resumo: '', chave: '' };
+    wc.on('console-message', (ev, _lvl, msg2) => {
+      const msg = typeof ev?.message === 'string' ? ev.message : String(msg2 || '');
+      if (msg.startsWith('__trama_clique__')) { try { onPageClick(t, JSON.parse(msg.slice(16))); } catch { /* */ } }
+    });
+    // Página nova: a camada some com ela. Se o Copiloto já conhece esta tela, explica de novo sozinho.
+    wc.on('did-finish-load', () => afterLoad(t));
+    wc.on('did-navigate-in-page', () => afterLoad(t));
     layout();
     if (!background) activate(t.id); else { view.setVisible(false); sendState(); }
     wc.loadURL(normalize(url || 'https://www.google.com')).catch(() => {});
@@ -139,6 +149,7 @@ function setup({ FILES, getMain, overlay }) {
     if (mod && key === '-') { zoomBy(-0.1); return true; }
     if (mod && key === '0') { zoomBy(0); return true; }
     if (mod && key === 'd') { toggleStar(); return true; }
+    if (mod && key === 'e') { win.webContents.send('cop:toggle'); return true; }
     if (key === 'escape' && wc?.isLoading()) { wc.stop(); return false; }
     return false;
   }
@@ -167,6 +178,7 @@ function setup({ FILES, getMain, overlay }) {
       { label: 'Avançar', enabled: wc.navigationHistory.canGoForward(), click: () => wc.navigationHistory.goForward() },
       { label: 'Recarregar', click: () => wc.reload() },
       { type: 'separator' },
+      { label: 'Copiloto: explicar esta tela', click: () => { cop.aberto = true; win.webContents.send('cop:open'); copExplain(t); } },
       { label: 'Capturar para o canvas', click: () => capture('visible') },
       { label: 'Enviar como tela ao vivo', click: () => sendLive([t]) },
       { type: 'separator' },
@@ -209,14 +221,148 @@ function setup({ FILES, getMain, overlay }) {
         if (t.id !== current) { t.view.setVisible(true); await new Promise((r) => setTimeout(r, 120)); }
         shot = savePng((await wc.capturePage()).resize({ width: 1280, quality: 'good' }), wc.getTitle());
       } catch { /* sem miniatura */ } finally { if (t.id !== current) t.view.setVisible(false); }
-      out.push({ url, title: wc.getTitle() || url, ...shot });
+      // O que o Copiloto já explicou nesta aba vai junto, como explicações da tela ao vivo.
+      const notes = (t.cop?.itens || []).map((i) => ({ title: i.titulo, text: i.texto, target: i.alvo }));
+      out.push({ url, title: wc.getTitle() || url, ...shot, ...(notes.length ? { notes } : {}) });
     }
     const main = getMain();
     if (out.length && main && !main.isDestroyed()) { main.webContents.send('browser:live', out); main.show(); main.focus(); }
     return out.length;
   }
 
+  /* ---------- Copiloto no navegador (fusão com o bot de explicar telas) ---------- */
+  const WORLD = 1999;
+  const iso = (wc, opts) => wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: readerScript(opts) }], true);
+  /** Mesma tela = mesmo endereço sem consulta e sem números de registro (ids) no caminho. */
+  const screenKey = (u) => {
+    try {
+      const x = new URL(u);
+      const clean = (p) => p.replace(/\/\d+(?=\/|$)/g, '/:id').replace(/\/[0-9a-f-]{16,}(?=\/|$)/gi, '/:id').replace(/\/$/, '');
+      return (x.origin + clean(x.pathname) + clean(x.hash.split('?')[0])).toLowerCase();
+    } catch { return u; }
+  };
+  let cop = { aberto: false, clique: true, gravando: false, passos: [], ocupado: false, erro: '' };
+  const tabOf = () => tabs.find((x) => x.id === current);
+  const sendCop = () => {
+    if (!win || win.isDestroyed()) return;
+    const t = tabOf();
+    win.webContents.send('cop:state', {
+      ...cop, passos: cop.passos.map(({ titulo, texto, url, tela }) => ({ titulo, texto, url, tela })),
+      itens: t?.cop.itens || [], sel: t?.cop.sel ?? -1, tela: t?.cop.tela || '', resumo: t?.cop.resumo || '', conhecida: !!(t && store.telas[screenKey(t.view.webContents.getURL())]),
+      telas: Object.keys(store.telas).length,
+    });
+  };
+  const paint = async (t) => {
+    const wc = t.view.webContents;
+    try {
+      if (cop.aberto && t.cop.itens.length) await iso(wc, { camada: 'mostrar', itens: t.cop.itens, sel: t.cop.sel });
+      else await iso(wc, { camada: 'limpar' });
+      await iso(wc, { camada: 'clique', ligado: cop.aberto && (cop.clique || cop.gravando) });
+    } catch { /* página trocando */ }
+  };
+  function afterLoad(t) {
+    const key = screenKey(t.view.webContents.getURL());
+    if (key !== t.cop.chave) {
+      const k = store.telas[key];
+      t.cop = k ? { itens: k.itens, sel: -1, tela: k.tela, resumo: k.resumo, chave: key } : { itens: [], sel: -1, tela: '', resumo: '', chave: key };
+    }
+    paint(t);
+    if (t.id === current) sendCop();
+  }
+  const generic = (it) => ({
+    botao: 'Botão: executa uma ação nesta tela.', link: 'Link: leva para outra página ou seção.', aba: 'Aba: troca o conteúdo mostrado.',
+    filtro: 'Filtro: restringe o que aparece na lista.', campo: 'Campo para preencher ou escolher.', opcao: 'Opção que liga ou desliga algo.',
+    indicador: 'Indicador com um número ou situação importante.', secao: 'Bloco da tela com informações relacionadas.',
+  }[it.tipo] || 'Elemento da tela.') + (it.valor ? ` Valor atual: ${it.valor}.` : '');
+  async function copExplain(t, { pergunta, semIa } = {}) {
+    const wc = t.view.webContents;
+    cop.ocupado = true; cop.erro = ''; sendCop();
+    try {
+      const page = await iso(wc, { limite: 120, texto: 3000 });
+      let r;
+      if (semIa) {
+        const itens = (page.itens || []).filter((i) => i.tipo !== 'secao' || i.rotulo.length < 40).slice(0, 24);
+        r = { tela: page.titulo, resumo: `Mapa de ${itens.length} elementos desta tela. Use "Explicar com IA" para explicações completas.`, itens: itens.map((i) => ({ alvo: i.rotulo, titulo: i.rotulo, texto: generic(i) })) };
+      } else {
+        if (!explain) throw new Error('IA indisponível.');
+        r = await explain(page, pergunta);
+      }
+      const key = screenKey(wc.getURL());
+      t.cop = { itens: r.itens, sel: r.itens.length ? 0 : -1, tela: r.tela, resumo: r.resumo, chave: key };
+      if (!pergunta) { store.telas[key] = { tela: r.tela, resumo: r.resumo, itens: r.itens, url: wc.getURL(), at: Date.now() }; persist(); }
+      await paint(t);
+    } catch (err) {
+      cop.erro = String(err?.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+    } finally { cop.ocupado = false; sendCop(); }
+  }
+  async function onPageClick(t, c) {
+    if (t.id !== current) return;
+    const nome = String(c.rotulo || '').toLowerCase();
+    const i = t.cop.itens.findIndex((x) => x.alvo.toLowerCase() === nome || nome.startsWith(x.alvo.toLowerCase()));
+    if (cop.clique && i >= 0) { t.cop.sel = i; paint(t); }
+    if (cop.gravando) {
+      const wc = t.view.webContents;
+      let file = '';
+      try { file = savePng((await wc.capturePage()).resize({ width: 1280, quality: 'good' }), wc.getTitle()).file; } catch { /* */ }
+      const exp = i >= 0 ? t.cop.itens[i] : null;
+      cop.passos.push({
+        titulo: exp?.titulo || c.rotulo, texto: exp?.texto || `Clique em "${c.rotulo}".`, alvo: c.rotulo,
+        url: c.url, tela: c.titulo || wc.getTitle(), file,
+        x: +((c.x + c.w / 2) / Math.max(1, c.largura)).toFixed(4), y: +((c.y + c.h / 2) / Math.max(1, c.altura)).toFixed(4),
+      });
+    }
+    win?.webContents.send('cop:clicked', { rotulo: c.rotulo, tipo: c.tipo, explicacao: i >= 0 ? t.cop.itens[i] : null, indice: i });
+    sendCop();
+  }
+  /** Passos gravados → tela ao vivo no canvas: uma mini aba por tela visitada, um ponto por clique. */
+  function sendSteps() {
+    const groups = [];
+    for (const p of cop.passos) {
+      const k = screenKey(p.url);
+      let g = groups[groups.length - 1];
+      if (!g || g.k !== k) { g = { k, url: p.url, title: p.tela, file: p.file, notes: [] }; groups.push(g); }
+      g.notes.push({ title: p.titulo, text: p.texto, target: p.alvo, x: p.x, y: p.y });
+    }
+    const main = getMain();
+    if (!groups.length || !main || main.isDestroyed()) return 0;
+    main.webContents.send('browser:live', groups.map(({ url, title, file, notes }) => ({ url, title, file, notes })));
+    main.show(); main.focus();
+    return groups.length;
+  }
+
+  /* ---------- Sessão: parece um Chrome comum (logins do Google) e carrega complementos ---------- */
+  let sesReady = false;
+  function ensureSession() {
+    if (sesReady) return;
+    sesReady = true;
+    const ses = session.fromPartition(PARTITION);
+    ses.setUserAgent(ses.getUserAgent().replace(/\s(Electron|trama|Trama)\/\S+/g, ''));
+    for (const dir of store.complementos) loadExt(dir).catch(() => {});
+  }
+  const exts = () => session.fromPartition(PARTITION).extensions || session.fromPartition(PARTITION);
+  const loadExt = (dir) => exts().loadExtension(dir, { allowFileAccess: false });
+  async function addExtension() {
+    const r = await dialog.showOpenDialog(win, { title: 'Escolha a pasta do complemento (descompactado, com manifest.json)', properties: ['openDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return;
+    const dir = r.filePaths[0];
+    try {
+      const ext = await loadExt(dir);
+      if (!store.complementos.includes(dir)) store.complementos.push(dir);
+      persist();
+      dialog.showMessageBox(win, { message: `Complemento "${ext.name}" ativado.`, detail: 'Ele vale para todas as abas do navegador do Trama.' });
+    } catch (err) {
+      dialog.showMessageBox(win, { type: 'warning', message: 'Não deu para ativar este complemento.', detail: String(err?.message || err) });
+    }
+  }
+  function removeExtension(dir) {
+    const e = exts().getAllExtensions().find((x) => x.path === dir);
+    if (e) exts().removeExtension(e.id);
+    store.complementos = store.complementos.filter((d) => d !== dir);
+    persist();
+  }
+
   function open(url) {
+    ensureSession();
     if (win && !win.isDestroyed()) {
       if (url) newTab(url);
       win.show();
@@ -243,7 +389,7 @@ function setup({ FILES, getMain, overlay }) {
     win.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && shortcut(input)) e.preventDefault(); });
     win.on('closed', () => {
       for (const t of tabs) { try { t.view.webContents.close(); } catch { /* */ } }
-      tabs = []; current = null; win = null;
+      tabs = []; current = null; win = null; right = 0; cop.aberto = false;
     });
     top = BAR;
     newTab(url || 'https://www.google.com');
@@ -282,6 +428,7 @@ function setup({ FILES, getMain, overlay }) {
   ipcMain.on('nav:unstar', (e, url) => { if (!fromBar(e)) return; store.favoritos = store.favoritos.filter((f) => f.url !== url); persist(); sendState(); });
   ipcMain.on('nav:devtools', (e) => { if (fromBar(e)) active()?.toggleDevTools(); });
   ipcMain.on('nav:height', (e, h) => { if (fromBar(e)) { top = Math.max(40, Math.min(200, Number(h) || BAR)); layout(); } });
+  ipcMain.on('nav:right', (e, w) => { if (fromBar(e)) { right = Math.max(0, Math.min(640, Number(w) || 0)); layout(); } });
   ipcMain.on('nav:tab-menu', (e, id) => {
     if (!fromBar(e)) return;
     const t = tabs.find((x) => x.id === Number(id));
@@ -314,7 +461,13 @@ function setup({ FILES, getMain, overlay }) {
       { label: 'Ferramentas do desenvolvedor', accelerator: 'F12', click: () => wc?.toggleDevTools() },
       { label: 'Abrir no navegador do computador', click: () => { const u = wc?.getURL(); if (u && /^https?:/.test(u)) shell.openExternal(u); } },
       { type: 'separator' },
+      { label: 'Complementos', submenu: [
+        { label: 'Adicionar complemento (pasta descompactada)…', click: () => addExtension() },
+        ...(store.complementos.length ? [{ type: 'separator' }] : []),
+        ...store.complementos.map((d) => ({ label: `Remover ${path.basename(d)}`, click: () => removeExtension(d) })),
+      ] },
       { label: 'Limpar histórico de endereços', click: () => { store.historico = []; persist(); } },
+      { label: `Esquecer explicações salvas (${Object.keys(store.telas).length} telas)`, enabled: Object.keys(store.telas).length > 0, click: () => { store.telas = {}; persist(); tabs.forEach((t) => { t.cop = { itens: [], sel: -1, tela: '', resumo: '', chave: '' }; paint(t); }); sendCop(); } },
     ]).popup({ window: win, x: Math.round(Number(x) || 0), y: Math.round(Number(y) || 0) });
   });
   ipcMain.handle('nav:suggest', (e, text) => {
@@ -327,11 +480,21 @@ function setup({ FILES, getMain, overlay }) {
     return [...fav, ...hist].slice(0, 8).map(({ url, title, fav: f }) => ({ url, title, fav: !!f }));
   });
   ipcMain.handle('nav:capture', (e, mode) => (fromBar(e) ? capture(mode) : null));
+  ipcMain.on('cop:open', (e, on) => { if (!fromBar(e)) return; cop.aberto = !!on; tabs.forEach((t) => paint(t)); sendCop(); });
+  ipcMain.handle('cop:explain', (e, opts) => { const t = tabOf(); if (fromBar(e) && t) return copExplain(t, opts || {}); return null; });
+  ipcMain.on('cop:select', (e, i) => { const t = tabOf(); if (!fromBar(e) || !t) return; t.cop.sel = Math.max(-1, Math.min(t.cop.itens.length - 1, Number(i))); paint(t); sendCop(); });
+  ipcMain.on('cop:clear', (e) => { const t = tabOf(); if (!fromBar(e) || !t) return; delete store.telas[t.cop.chave]; persist(); t.cop = { itens: [], sel: -1, tela: '', resumo: '', chave: t.cop.chave }; paint(t); sendCop(); });
+  ipcMain.on('cop:click', (e, on) => { if (!fromBar(e)) return; cop.clique = !!on; tabs.forEach((t) => paint(t)); sendCop(); });
+  ipcMain.on('cop:record', (e, on) => { if (!fromBar(e)) return; cop.gravando = !!on; tabs.forEach((t) => paint(t)); sendCop(); });
+  ipcMain.on('cop:steps-clear', (e) => { if (!fromBar(e)) return; cop.passos = []; sendCop(); });
+  ipcMain.on('cop:step-remove', (e, i) => { if (!fromBar(e)) return; cop.passos.splice(Number(i), 1); sendCop(); });
+  ipcMain.handle('cop:send', (e) => (fromBar(e) ? sendSteps() : 0));
   ipcMain.handle('nav:live', (e, all) => (fromBar(e) ? sendLive(all ? tabs : tabs.filter((x) => x.id === current)) : 0));
 
   // Captura sem mostrar janela (usada pela IA). Usa o mesmo login do navegador interno.
   ipcMain.handle('browser:capture', async (_e, { url, width = 1280 }) => {
     const w = Math.min(Math.max(Number(width) || 1280, 360), 2560);
+    ensureSession();
     const hidden = new BrowserWindow({ show: false, width: w, height: 860, webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, offscreen: false } });
     try {
       await Promise.race([
@@ -351,6 +514,7 @@ function setup({ FILES, getMain, overlay }) {
   const guests = new Set();
   function guardWebviews(win) {
     win.webContents.on('will-attach-webview', (e, prefs, params) => {
+      ensureSession();
       delete prefs.preload;
       prefs.nodeIntegration = false;
       prefs.nodeIntegrationInSubFrames = false;
@@ -390,6 +554,7 @@ function setup({ FILES, getMain, overlay }) {
   async function readHidden({ url, width = 1366, height = 768, texto = 3000 } = {}) {
     const w = Math.min(Math.max(Number(width) || 1366, 360), 2560);
     const h = Math.min(Math.max(Number(height) || 768, 360), 1600);
+    ensureSession();
     const hidden = new BrowserWindow({ show: false, width: w, height: h, useContentSize: true, webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true } });
     try {
       await Promise.race([

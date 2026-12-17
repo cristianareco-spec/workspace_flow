@@ -42,7 +42,7 @@ type Bridge = {
     capture: (req: { url: string; width?: number }) => Promise<{ file: string; title: string; width: number; height: number }>;
     onCaptured: (cb: (shot: { file: string; title: string; url: string; width: number; height: number }) => void) => () => void;
     read: (req: { url: string; width?: number; height?: number; texto?: number }) => Promise<PageRead & { file: string; width: number; height: number }>;
-    onLive: (cb: (tabs: { url: string; title: string; file?: string; width?: number; height?: number }[]) => void) => () => void;
+    onLive: (cb: (tabs: { url: string; title: string; file?: string; width?: number; height?: number; notes?: { title: string; text: string; target?: string; x?: number; y?: number }[] }[]) => void) => () => void;
   };
   live: {
     read: (webContentsId: number, opts?: { texto?: number; limite?: number }) => Promise<PageRead>;
