@@ -47,9 +47,12 @@ clique em "Mais informações" e depois em "Executar assim mesmo".
 
 ### Atualização automática
 
-A partir da 0.2.0 o app procura versão nova no GitHub Releases ao abrir e a cada 4 horas,
-baixa em segundo plano e mostra "Reiniciar e atualizar". Ajustes > Atualizações tem
-"Procurar agora". Quem está na 0.1.0 instala a 0.2.0 uma vez, à mão.
+O app procura versão nova no GitHub Releases ao abrir, a cada hora e ao voltar para a janela.
+Baixa em segundo plano e, a partir da 0.3.1, se instala sozinho: mostra um aviso com contagem
+de 60 segundos e reinicia já na versão nova (salva os dados antes). Não reinicia no meio de
+uma gravação ou conversa com a IA; "Depois" deixa para quando o computador ficar parado
+10 minutos ou o app for fechado. Ajustes > Atualizações tem "Procurar agora".
+Quem está na 0.1.0 instala a versão nova uma vez, à mão.
 
 ### Onde ficam os dados
 

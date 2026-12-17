@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('trama', {
   update: {
     check: () => ipcRenderer.invoke('update:check'),
     install: () => ipcRenderer.invoke('update:install'),
+    busy: (b) => ipcRenderer.send('update:busy', b),
     onStatus: (cb) => {
       const h = (_e, s) => cb(s);
       ipcRenderer.on('update:status', h);

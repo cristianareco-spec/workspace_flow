@@ -1,7 +1,7 @@
 // Processo principal do app de desktop.
 // Guarda os dados no computador (pasta do usuário), serve os arquivos enviados,
 // fala com as IAs (Claude, ChatGPT, Gemini), atualiza sozinho e expõe um servidor MCP local.
-const { app, BrowserWindow, shell, Menu, ipcMain, protocol, net, dialog, safeStorage, desktopCapturer, session } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, protocol, net, dialog, safeStorage, desktopCapturer, session, powerMonitor } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -176,6 +176,19 @@ ipcMain.handle('app:importFile', async (e, filters) => {
 
 /* ---------- Atualização automática (GitHub Releases) ---------- */
 let updater = null;
+// Atualização sozinha: baixa em segundo plano e instala sem perguntar quando a pessoa não está
+// no meio de algo (gravação, conversa com a IA). A interface avisa e conta 60 s antes de reiniciar;
+// com o computador parado há 10 min, instala direto. Fechar o app também instala.
+let updateReady = null;
+let rendererBusy = false;
+let lastCheck = 0;
+function installUpdate() {
+  if (!updater || !updateReady) return;
+  flush();
+  // Silencioso e abre o app de novo depois de instalar.
+  setImmediate(() => updater.quitAndInstall(true, true));
+}
+ipcMain.on('update:busy', (_e, busy) => { rendererBusy = !!busy; });
 function setupUpdater(win) {
   if (!app.isPackaged) return;
   try {
@@ -184,22 +197,30 @@ function setupUpdater(win) {
   updater.autoDownload = true;
   updater.autoInstallOnAppQuit = true;
   const send = (status, extra = {}) => { if (!win.isDestroyed()) win.webContents.send('update:status', { status, ...extra }); };
-  updater.on('checking-for-update', () => send('checking'));
+  updater.on('checking-for-update', () => { if (!updateReady) send('checking'); });
   updater.on('update-available', (i) => send('downloading', { version: i.version }));
-  updater.on('update-not-available', () => send('latest'));
+  updater.on('update-not-available', () => { if (!updateReady) send('latest'); });
   updater.on('download-progress', (p) => send('downloading', { percent: Math.round(p.percent) }));
-  updater.on('update-downloaded', (i) => send('ready', { version: i.version }));
-  updater.on('error', (err) => send('error', { message: String(err?.message ?? err).slice(0, 200) }));
-  const check = () => updater.checkForUpdates().catch(() => {});
+  updater.on('update-downloaded', (i) => { updateReady = i.version; send('ready', { version: i.version }); });
+  updater.on('error', (err) => { if (!updateReady) send('error', { message: String(err?.message ?? err).slice(0, 200) }); });
+  const check = () => { lastCheck = Date.now(); updater.checkForUpdates().catch(() => {}); };
   setTimeout(check, 5000);
-  setInterval(check, 4 * 60 * 60 * 1000);
+  setInterval(check, 60 * 60 * 1000);
+  // Ao voltar para o app ou acordar o computador, procura de novo se faz mais de 20 min.
+  win.on('focus', () => { if (Date.now() - lastCheck > 20 * 60 * 1000) check(); });
+  powerMonitor.on('resume', () => setTimeout(check, 10000));
+  setInterval(() => {
+    if (updateReady && !rendererBusy && powerMonitor.getSystemIdleTime() >= 600) installUpdate();
+  }, 60 * 1000);
 }
 ipcMain.handle('update:check', async () => {
   if (!updater) return { status: app.isPackaged ? 'error' : 'dev' };
+  if (updateReady) return { status: 'ready', version: updateReady };
+  lastCheck = Date.now();
   await updater.checkForUpdates().catch(() => {});
   return { status: 'checking' };
 });
-ipcMain.handle('update:install', () => { if (updater) updater.quitAndInstall(); });
+ipcMain.handle('update:install', () => installUpdate());
 
 /* ---------- Servidor MCP local (o Claude Desktop conversa com o app por aqui) ---------- */
 let mcpPort = 0;

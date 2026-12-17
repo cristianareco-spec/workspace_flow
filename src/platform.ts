@@ -36,7 +36,7 @@ type Bridge = {
     exportFile: (name: string, content: string) => Promise<string | null>;
     importFile: (filters: { name: string; extensions: string[] }[]) => Promise<string | null>;
   };
-  update: { check: () => Promise<UpdateStatus>; install: () => Promise<void>; onStatus: (cb: (s: UpdateStatus) => void) => () => void };
+  update: { check: () => Promise<UpdateStatus>; install: () => Promise<void>; busy: (b: boolean) => void; onStatus: (cb: (s: UpdateStatus) => void) => () => void };
   browser: {
     open: (url?: string) => Promise<void>;
     capture: (req: { url: string; width?: number }) => Promise<{ file: string; title: string; width: number; height: number }>;

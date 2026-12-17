@@ -1,12 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Route, Routes, useNavigate } from 'react-router-dom';
 import { useTrama } from './data/store';
 import { desktop } from './platform';
 import { useUpdate } from './updates';
 import { handleMcp } from './ai/mcp';
 import { live } from './ai/live';
-import { ChatDock } from './components/ChatDock';
-import { Recorder } from './components/Recorder';
+import { ChatDock, useChatUI } from './components/ChatDock';
+import { Recorder, useRec } from './components/Recorder';
 import { Notice, notify } from './components/Notice';
 import { insertNode } from './ai/tools';
 import { Icon } from './components/ui';
@@ -53,15 +53,33 @@ export default function App() {
   );
 }
 
-/** Aviso discreto quando uma versão nova já foi baixada. */
+/**
+ * Atualização sozinha: com a versão nova baixada, conta 60 s e reinicia para instalar.
+ * Espera se houver gravação ou conversa com a IA em andamento; "Depois" deixa para quando
+ * o computador ficar parado ou o app for fechado.
+ */
 function UpdateBanner() {
   const u = useUpdate();
-  if (u.status !== 'ready' || !desktop) return null;
+  const recording = useRec((s) => s.phase !== 'idle');
+  const chatting = useChatUI((s) => s.busy);
+  const busy = recording || chatting;
+  const [left, setLeft] = useState(60);
+  const [later, setLater] = useState(false);
+  useEffect(() => { desktop?.update.busy(busy); }, [busy]);
+  const ready = u.status === 'ready' && !!desktop;
+  useEffect(() => {
+    if (!ready || later || busy) return;
+    const t = window.setInterval(() => setLeft((n) => n - 1), 1000);
+    return () => window.clearInterval(t);
+  }, [ready, later, busy]);
+  useEffect(() => { if (ready && !later && !busy && left <= 0) void desktop?.update.install(); }, [ready, later, busy, left]);
+  if (!ready || later) return null;
   return (
     <div className="toast pop" role="status" style={{ position: 'fixed', right: 16, top: 56, zIndex: 100 }}>
-      <Icon name="ok" />Versão {u.version} pronta
-      <button className="btn p" style={{ height: 28 }} onClick={() => desktop?.update.install()}>Reiniciar e atualizar</button>
-      <button className="btn g i" aria-label="Depois" onClick={() => useUpdate.setState({ status: 'latest' })}><Icon name="x" /></button>
+      <Icon name="ok" />
+      {busy ? `Versão ${u.version} pronta: atualiza quando você terminar` : `Atualizando para a versão ${u.version} em ${left}s`}
+      <button className="btn p" style={{ height: 28 }} onClick={() => desktop?.update.install()}>Atualizar agora</button>
+      <button className="btn g" style={{ height: 28 }} onClick={() => setLater(true)}>Depois</button>
     </div>
   );
 }

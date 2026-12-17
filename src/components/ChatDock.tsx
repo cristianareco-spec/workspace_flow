@@ -19,10 +19,11 @@ const TOOL_LABEL: Record<string, string> = {
 };
 
 /** Estado da janela do chat (não fica salvo). */
-export const useChatUI = create<{ open: boolean; draft: string; legacy: number; toggle: (v?: boolean) => void; ask: (text: string) => void }>((set) => ({
+export const useChatUI = create<{ open: boolean; draft: string; legacy: number; busy: boolean; toggle: (v?: boolean) => void; ask: (text: string) => void }>((set) => ({
   open: false,
   draft: '',
   legacy: 0,
+  busy: false,
   toggle: (v) => set((s) => ({ open: v ?? !s.open })),
   ask: (text) => set({ open: true, draft: text }),
 }));
@@ -51,7 +52,8 @@ export function ChatDock() {
   const spaceName = useTrama((s) => s.spaces.find((x) => x.id === scope)?.name);
   const [keys, setKeys] = useState<Record<Provider, boolean> | null>(null);
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusyState] = useState(false);
+  const setBusy = (b: boolean) => { setBusyState(b); useChatUI.setState({ busy: b }); };
   const [stream, setStream] = useState('');
   const [running, setRunning] = useState<ToolCall[]>([]);
   const [error, setError] = useState('');

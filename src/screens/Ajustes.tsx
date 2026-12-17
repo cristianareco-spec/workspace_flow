@@ -323,7 +323,7 @@ function Atualizacoes() {
   };
   return (
     <section className="cfg-sec">
-      <Head title="Atualizações" sub="O app procura novas versões ao abrir e a cada 4 horas, baixa em segundo plano e instala ao reiniciar." />
+      <Head title="Atualizações" sub="O app se atualiza sozinho: procura versão nova ao abrir e a cada hora, baixa em segundo plano e reinicia para instalar depois de um aviso de 60 segundos (nunca no meio de uma gravação ou conversa com a IA). Seus dados ficam salvos antes." />
       {!desktop ? <OnlyDesktop /> : (
         <div className="card cfg-card">
           <div className="kv">
