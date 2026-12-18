@@ -98,14 +98,39 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - [ ] A IA escreve o código a partir das telas desenhadas (do fluxo para a pasta).
 - [ ] GitHub: comentários e checks em linha do tempo; Actions ao vivo.
 
-## 0.15 — Mapear sistemas
+## 0.15 — Conta e tela de login
+- [ ] Tela de login na abertura do app: e-mail e senha, entrar com Google, link mágico por e-mail, "esqueci a senha".
+- [ ] Servidor de contas (recomendado: Supabase Auth + banco Postgres). A senha fica só no servidor de login; o Trama guarda apenas a sessão, criptografada no computador (safeStorage).
+- [ ] Funciona sem internet depois do primeiro login (sessão guardada).
+- [ ] Conta do dono: acesso total a tudo, sem limites de plano. O dono é definido no servidor, nunca no código do app.
+- [ ] Marca em um só lugar (logo, nome, cores): logo provisória agora; a logo oficial entra trocando um arquivo (app, login, ícone, instalador).
+- [ ] Perfil: nome, foto, sair, trocar de conta.
+
+## 0.16 — Equipe
+- [ ] Organização (empresa) com membros, convite por e-mail e link.
+- [ ] Papéis: Dono, Admin, Editor, Leitor; tela de gerenciar equipe (convidar, mudar papel, remover).
+- [ ] Planos (Grátis, Pro, Equipe) com limites; o dono passa por cima de todos.
+- [ ] Registro de atividades (quem entrou, quem mudou o quê).
+
+## 0.17 — Espaços compartilhados
+- [ ] Espaços salvos na nuvem da equipe, com permissão por espaço.
+- [ ] Edição em tempo real com cursores e presença.
+- [ ] Pagamento dos planos (Stripe).
+
+## 0.15–0.17 em paralelo — Lacunas das referências
+- [ ] Planta humanizada vista de cima com móveis, rótulos e medidas por cômodo (penthouse, casa japonesa em corte).
+- [ ] Data center em andares empilhados ligados por faixas (infográfico vertical).
+- [ ] Verduras e plantas ilustradas de verdade nos cartazes de horta (hoje são ícones).
+- [ ] Pranchas de detalhe da estrutura: elevação frontal e lateral, encaixes, tesoura do telhado.
+- [ ] Imagem de fundo real (foto ou gerada por IA) em cartazes e cenas.
+
+## 0.18 — Mapear sistemas
 - [ ] Colar um link e o Trama traz o site em várias abas, com cada parte explicada (abas, botões, detalhes, tecnologia).
 - [ ] Login do próprio usuário no navegador embutido (autorizado por ele); percorre as telas, captura, zoom, clicável, explicações por módulo; planejar rota e próximas páginas.
 - [ ] Explicar como uma IA, automação, API ou código funciona (fluxo e conexões).
 - [ ] Senha nunca guardada pelo Trama; só a sessão do navegador local.
 
-## 0.16 — Conta, equipe e proteção
-- [ ] Criação de conta, compartilhar com equipe (servidor), planos pagos (Pro/Equipe), pagamento.
+## 0.19 — Proteção do código
 - [ ] Núcleo open source básico; funções Pro no servidor.
 - [ ] Proteção contra cópia: código ofuscado/compilado, instalador assinado, verificação de integridade.
 
