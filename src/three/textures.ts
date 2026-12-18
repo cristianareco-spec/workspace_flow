@@ -55,6 +55,45 @@ export function floorTex(kind: string): THREE.CanvasTexture {
         g.fillStyle = 'rgba(40,25,10,.55)'; g.fillRect(0, y + n / 6 - 2, n, 2);
       }
     });
+    case 'madeira': return canvasTex('madeira', 512, (g, n) => {
+      // Piso de madeira clara (tábuas de 16 cm, emendas desencontradas).
+      const r = rnd(21), rows = 6;
+      for (let i = 0; i < rows; i++) {
+        const y = (i * n) / rows, hh = n / rows;
+        let x = -r() * n * 0.6;
+        while (x < n) {
+          const len = n * (0.45 + r() * 0.5);
+          const tone = ['#C9A27A', '#D2AE88', '#BF956C', '#D8B793', '#C49A70'][Math.floor(r() * 5)];
+          g.fillStyle = tone; g.fillRect(x, y, len, hh);
+          for (let k = 0; k < 14; k++) { g.strokeStyle = `rgba(110,70,35,${0.05 + r() * 0.1})`; g.lineWidth = 1; g.beginPath(); const yy = y + r() * hh; g.moveTo(x, yy); g.bezierCurveTo(x + len / 3, yy + (r() - 0.5) * 4, x + (2 * len) / 3, yy + (r() - 0.5) * 4, x + len, yy + (r() - 0.5) * 3); g.stroke(); }
+          g.fillStyle = 'rgba(70,40,20,.35)'; g.fillRect(x + len - 1, y, 1.5, hh);
+          x += len;
+        }
+        g.fillStyle = 'rgba(70,40,20,.4)'; g.fillRect(0, y + hh - 1.5, n, 1.5);
+      }
+    });
+    case 'porcelanato': return canvasTex('porcelanato', 256, (g, n) => {
+      noise(g, n, '#E7E4DE', ['#DCD8D1', '#F1EEE9'], 500, 1, 6, 13);
+      g.strokeStyle = 'rgba(120,110,100,.35)'; g.lineWidth = 2; g.strokeRect(0, 0, n, n);
+    });
+    case 'piso': return canvasTex('piso', 256, (g, n) => {
+      noise(g, n, '#DCD6CC', ['#D0C9BE', '#E6E1D8'], 600, 1, 4, 17);
+      g.strokeStyle = 'rgba(110,100,90,.4)'; g.lineWidth = 2;
+      for (let i = 0; i <= 2; i++) { g.beginPath(); g.moveTo((i * n) / 2, 0); g.lineTo((i * n) / 2, n); g.stroke(); g.beginPath(); g.moveTo(0, (i * n) / 2); g.lineTo(n, (i * n) / 2); g.stroke(); }
+    });
+    case 'marmore': return canvasTex('marmore', 512, (g, n) => {
+      g.fillStyle = '#F2EFEA'; g.fillRect(0, 0, n, n);
+      const r = rnd(29);
+      for (let k = 0; k < 9; k++) {
+        g.strokeStyle = `rgba(150,140,130,${0.15 + r() * 0.25})`; g.lineWidth = 0.6 + r() * 1.6;
+        g.beginPath(); let x = r() * n, y = 0; g.moveTo(x, y);
+        while (y < n) { x += (r() - 0.5) * 60; y += 20 + r() * 40; g.lineTo(x, y); }
+        g.stroke();
+      }
+      g.strokeStyle = 'rgba(160,150,140,.3)'; g.lineWidth = 2; g.strokeRect(0, 0, n, n);
+    });
+    case 'carpete': return canvasTex('carpete', 128, (g, n) => noise(g, n, '#9AA2B2', ['#8C95A6', '#A9B0BE'], 1800, 0.4, 1.2, 19));
+    case 'cimento': return floorTex('concreto');
     case 'agua': return canvasTex('agua', 128, (g, n) => noise(g, n, '#4FA3C7', ['#6CC0E0', '#3B8DB3'], 300, 2, 6, 2));
     default: return canvasTex('terra', 256, (g, n) => noise(g, n, '#7A5A3E', ['#6A4C33', '#8A694B', '#5B402A', '#94765A'], 2400, 0.6, 2.6, 11));
   }
@@ -106,6 +145,131 @@ export function skyTex(night: boolean, dark: boolean): THREE.CanvasTexture {
     g.fillStyle = grd; g.fillRect(0, 0, n, n);
     if (night) { const r = rnd(4); g.fillStyle = '#fff'; for (let i = 0; i < 160; i++) { g.globalAlpha = r() * 0.8; g.fillRect(r() * n, r() * n * 0.6, 1, 1); } g.globalAlpha = 1; }
   }, false);
+}
+
+/** Telha cerâmica (fileiras com sombra): u ao longo do beiral, v subindo a água. 1 m × 1 m. */
+export function tileTex(): THREE.CanvasTexture {
+  return canvasTex('telha-ceramica', 256, (g, n) => {
+    const r = rnd(31), rows = 4, cols = 5;
+    g.fillStyle = '#9C4A2B'; g.fillRect(0, 0, n, n);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const x = (i * n) / cols + (j % 2 ? n / cols / 2 : 0), y = (j * n) / rows, w = n / cols, h = n / rows;
+      const grd = g.createLinearGradient(x, 0, x + w, 0);
+      const base = [0.0, 0.05, -0.04][Math.floor(r() * 3)];
+      const c = (l: number) => `hsl(${16 + base * 40}, 52%, ${l}%)`;
+      grd.addColorStop(0, c(30)); grd.addColorStop(0.5, c(44)); grd.addColorStop(1, c(30));
+      g.fillStyle = grd; g.fillRect(x, y, w, h); g.fillRect(x - n, y, w, h);
+      g.fillStyle = 'rgba(30,10,5,.45)'; g.fillRect(x - n, y + h - 4, n * 2, 4);
+    }
+  });
+}
+
+/** Telha shingle (asfáltica) em tom grafite. 1 m × 1 m. */
+export function shingleTex(tone = '#4A4D52'): THREE.CanvasTexture {
+  return canvasTex('shingle' + tone, 256, (g, n) => {
+    const r = rnd(37), rows = 6;
+    g.fillStyle = tone; g.fillRect(0, 0, n, n);
+    for (let j = 0; j < rows; j++) {
+      const y = (j * n) / rows, h = n / rows;
+      let x = j % 2 ? -n / 12 : 0;
+      while (x < n) {
+        const w = n / 6 + (r() - 0.5) * 8;
+        g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${0.04 + r() * 0.08})`; g.fillRect(x, y, w, h);
+        g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x + w - 1.5, y, 1.5, h);
+        x += w;
+      }
+      g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, y + h - 3, n, 3);
+    }
+    for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.08})`; g.fillRect(r() * n, r() * n, 1, 1); }
+  });
+}
+
+/** Corte do terreno: grama no topo, terra com pedras e camadas (lado do bloco). u em metros, v = 0 no topo. */
+export function soilTex(): THREE.CanvasTexture {
+  return canvasTex('solo', 256, (g, n) => {
+    const grd = g.createLinearGradient(0, 0, 0, n);
+    grd.addColorStop(0, '#5E4630'); grd.addColorStop(0.45, '#6E5238'); grd.addColorStop(1, '#4E3B29');
+    g.fillStyle = grd; g.fillRect(0, 0, n, n);
+    const r = rnd(41);
+    for (let i = 0; i < 900; i++) { g.fillStyle = ['#7D6247', '#4A3624', '#8C7458', '#3E2E20'][Math.floor(r() * 4)]; g.globalAlpha = 0.3 + r() * 0.5; g.beginPath(); g.arc(r() * n, r() * n, 0.5 + r() * 2, 0, 7); g.fill(); }
+    for (let i = 0; i < 30; i++) { g.fillStyle = ['#9A928A', '#7E776F', '#B1A9A0'][Math.floor(r() * 3)]; g.globalAlpha = 0.9; g.beginPath(); g.ellipse(r() * n, n * 0.3 + r() * n * 0.7, 2 + r() * 5, 1.5 + r() * 3, r() * 3, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+    g.fillStyle = '#4F7A2E'; g.fillRect(0, 0, n, 7);
+    for (let x = 0; x < n; x += 2) { g.fillStyle = r() < 0.5 ? '#5E8C36' : '#3F6526'; g.fillRect(x, 6, 2, 2 + r() * 5); }
+  });
+}
+
+/** Tapete: base clara com borda e trama. */
+export function rugTex(tone = '#D9D4CB'): THREE.CanvasTexture {
+  return canvasTex('rug' + tone, 256, (g, n) => {
+    noise(g, n, tone, ['rgba(0,0,0,.25)', 'rgba(255,255,255,.4)'], 3000, 0.3, 1, 43);
+    g.strokeStyle = 'rgba(0,0,0,.15)'; g.lineWidth = 8; g.strokeRect(10, 10, n - 20, n - 20);
+  }, false);
+}
+
+/** Folha de desenho técnico sob a casa: grade, linhas da planta, cotas e textos (papel claro ou planta azul). */
+export type PlanSheet = {
+  w: number; d: number; margin: number;
+  rooms: { x: number; y: number; w: number; d: number; name: string }[];
+  walls: { x0: number; y0: number; x1: number; y1: number }[];
+};
+export function sheetTex(p: PlanSheet, mode: 'papel' | 'azul'): THREE.CanvasTexture {
+  const W = p.w + p.margin * 2, D = p.d + p.margin * 2;
+  const ppm = Math.min(96, 2048 / Math.max(W, D));
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * ppm); c.height = Math.round(D * ppm);
+  const g = c.getContext('2d')!;
+  const bg = mode === 'azul' ? '#1D3557' : '#F4F4F2', ink = mode === 'azul' ? 'rgba(235,242,255,' : 'rgba(40,44,52,';
+  g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+  const X = (m: number) => (m + p.margin) * ppm, Y = (m: number) => (m + p.margin) * ppm;
+  // grade de 1 m
+  g.strokeStyle = ink + (mode === 'azul' ? '0.08)' : '0.06)'); g.lineWidth = 1;
+  for (let i = 0; i <= W; i++) { g.beginPath(); g.moveTo(i * ppm, 0); g.lineTo(i * ppm, c.height); g.stroke(); }
+  for (let j = 0; j <= D; j++) { g.beginPath(); g.moveTo(0, j * ppm); g.lineTo(c.width, j * ppm); g.stroke(); }
+  // linhas de construção que passam das paredes (como no desenho técnico)
+  g.strokeStyle = ink + '0.35)'; g.lineWidth = 1.2;
+  const xs = new Set<number>(), ys = new Set<number>();
+  p.rooms.forEach((r) => { xs.add(+r.x.toFixed(2)); xs.add(+(r.x + r.w).toFixed(2)); ys.add(+r.y.toFixed(2)); ys.add(+(r.y + r.d).toFixed(2)); });
+  xs.forEach((x) => { g.beginPath(); g.moveTo(X(x), Y(-p.margin * 0.75)); g.lineTo(X(x), Y(p.d + p.margin * 0.75)); g.stroke(); });
+  ys.forEach((y) => { g.beginPath(); g.moveTo(X(-p.margin * 0.75), Y(y)); g.lineTo(X(p.w + p.margin * 0.75), Y(y)); g.stroke(); });
+  // paredes (traço forte)
+  g.strokeStyle = ink + '0.9)'; g.lineWidth = Math.max(2, ppm * 0.05);
+  p.walls.forEach((w) => { g.beginPath(); g.moveTo(X(w.x0), Y(w.y0)); g.lineTo(X(w.x1), Y(w.y1)); g.stroke(); });
+  // cotas
+  const fmt = (v: number) => v.toFixed(2).replace('.', ',');
+  const font = Math.max(12, ppm * 0.28);
+  g.font = `500 ${font}px Inter, system-ui, sans-serif`; g.fillStyle = ink + '0.85)'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+  const dimH = (x0: number, x1: number, y: number) => {
+    g.strokeStyle = ink + '0.8)'; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(X(x0), Y(y)); g.lineTo(X(x1), Y(y)); g.stroke();
+    for (const x of [x0, x1]) { g.beginPath(); g.moveTo(X(x) - 6, Y(y) + 6); g.lineTo(X(x) + 6, Y(y) - 6); g.stroke(); g.beginPath(); g.moveTo(X(x), Y(y) - 10); g.lineTo(X(x), Y(y) + 10); g.stroke(); }
+    if (x1 - x0 > 0.6) g.fillText(fmt(x1 - x0), (X(x0) + X(x1)) / 2, Y(y) - 4);
+  };
+  const dimV = (y0: number, y1: number, x: number) => {
+    g.save(); g.translate(X(x), (Y(y0) + Y(y1)) / 2); g.rotate(-Math.PI / 2);
+    g.strokeStyle = ink + '0.8)'; g.lineWidth = 1.4;
+    const L = (y1 - y0) * ppm;
+    g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(L / 2, 0); g.stroke();
+    for (const s of [-L / 2, L / 2]) { g.beginPath(); g.moveTo(s - 6, 6); g.lineTo(s + 6, -6); g.stroke(); g.beginPath(); g.moveTo(s, -10); g.lineTo(s, 10); g.stroke(); }
+    if (y1 - y0 > 0.6) g.fillText(fmt(y1 - y0), 0, -4);
+    g.restore();
+  };
+  const sx = [...xs].sort((a, b) => a - b), sy = [...ys].sort((a, b) => a - b);
+  for (let i = 1; i < sx.length; i++) dimH(sx[i - 1], sx[i], -p.margin * 0.4);
+  dimH(sx[0], sx[sx.length - 1], -p.margin * 0.7);
+  for (let i = 1; i < sy.length; i++) dimV(sy[i - 1], sy[i], -p.margin * 0.4);
+  dimV(sy[0], sy[sy.length - 1], -p.margin * 0.7);
+  for (let i = 1; i < sx.length; i++) dimH(sx[i - 1], sx[i], p.d + p.margin * 0.5);
+  // marcas circulares nos eixos (como nas pranchas)
+  g.fillStyle = mode === 'azul' ? '#F4A261' : '#E07A4F';
+  sx.forEach((x) => { g.beginPath(); g.arc(X(x), Y(p.d + p.margin * 0.85), Math.max(4, ppm * 0.09), 0, 7); g.fill(); });
+  sy.forEach((y) => { g.beginPath(); g.arc(X(p.w + p.margin * 0.85), Y(y), Math.max(4, ppm * 0.09), 0, 7); g.fill(); });
+  // carimbo
+  g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.font = `600 ${font * 0.9}px Inter, system-ui, sans-serif`; g.fillStyle = ink + '0.7)';
+  g.fillText('PLANTA BAIXA · ESC. 1:50', c.width - ppm * 0.4, c.height - ppm * 0.3);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
 }
 
 export function disposeTextures() {

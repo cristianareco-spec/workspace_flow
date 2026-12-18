@@ -19,18 +19,45 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - [x] IA monta, lê e edita estruturas e orçamentos (tipo estrutura); 5 modelos prontos em "3D e orçamento".
 - [ ] Preços reais por região (SINAPI, fornecedores) — depende da pesquisa (item 3).
 
-## 0.10 — Painéis no estilo das referências
+## 0.10 — Casa 3D em camadas (referências de arquitetura)
+- [x] Casa a partir da planta: fundação com armadura, pisos com textura, paredes com acabamento no topo, portas com batente e folha, janelas e portas de correr com caixilho e vidro.
+- [x] Móveis feitos por código: sofá, cama, mesa com cadeiras, armário, geladeira, fogão, pia com armários, vaso, box, TV com rack, carro, escada, piscina, árvore; decoração automática (tapete, mesa de centro, quadro, criados-mudos com abajur, pendente, plantas).
+- [x] Telhados: laje com platibanda e claraboia em pirâmide, duas águas com oitões, quatro águas, uma água; telha cerâmica, shingle ou metálica; forro e tesouras de madeira.
+- [x] Terreno gramado ou bloco de terra em corte; jardim com cerca viva, caminho de pedras, canteiros com flores, árvores e balizadores que acendem à noite.
+- [x] Vista explodida (terreno › fundação › pavimento › estrutura › telhado › instalações).
+- [x] Instalações: água fria, água quente, gás, elétrica e clima (ar-condicionado) com rotas até cada ponto; abas no rodapé.
+- [x] Estilos: realista (dia, entardecer e noite), maquete branca, traço, planta azul com cotas e eixos, zonas coloridas (fundo escuro).
+- [x] Rótulos flutuantes com linha guia (cômodos e dispositivos), minimapa da planta (clique leva a câmera ao cômodo), Corte.
+- [x] Ficha do imóvel (área, quartos, suítes, banheiros, vagas), custo estimado da obra por padrão (R$/m² editável, real/dólar/euro) e simulador de financiamento (Price e SAC).
+- [x] IA escolhe estilo, telhado, telhas, claraboia, terreno, jardim e padrão de acabamento.
+
+### Referências de arquitetura (as 12 imagens) — o que já existe e o que falta
+- [x] 1. Painel escuro do imóvel: casa à noite com luzes, abas de instalações (água, elétrica, gás, clima), manhã/tarde/noite, minimapa, quartos/banheiros, calculadora de financiamento. Falta: imóveis semelhantes e galeria de fotos.
+- [x] 2. Corte branco sobre papel (maquete + Corte), vidro, escada e piscina.
+- [x] 3. Paredes brancas e piso de madeira sobre planta azul com cotas (estilo Planta azul).
+- [x] 4. Planta vista de cima com cotas e marcas de eixo (Planta azul/Traço + Vista de cima). Falta: anotações de zoneamento escritas à mão.
+- [~] 5. Esboço → meio renderizado → renderizado: há Traço, Maquete e Realista; falta a transição animada entre eles na mesma imagem.
+- [x] 6. Vista aérea de casa moderna com platibanda, claraboia em pirâmide, cerca viva, caminho de pedras, canteiros e árvores.
+- [x] 7. Casa explodida com telhado, tesouras, paredes, laje e bloco de terra.
+- [x] 8. Explodida com armadura na laje, grama e luzes de jardim.
+- [x] 9. Tipos de telhado (duas águas, quatro águas, uma água, laje) com telha cerâmica, shingle e metálica. Falta: telhados em L e cruzados num só telhado (hoje cada bloco recebe o seu).
+- [x] 10. Casa inteligente com cartões flutuantes ligados por linhas e dispositivos acesos.
+- [x] 11. Zonas coloridas translúcidas com pins e rótulos em fundo escuro.
+- [ ] 12. Vários pavimentos com dutos e tubulações no topo, vigas e pilares. Hoje: um pavimento, com instalações e tesouras; falta multi-andar, vigas/pilares e garagem em subsolo.
+- [ ] Qualidade de foto (modelos GLB, materiais PBR escaneados, reflexos em tempo real) — depende da pesquisa de modelos com licença livre.
+
+## 0.11 — Painéis no estilo das referências
 - [ ] Painel com imagem/3D central e cards em volta (condições, consumo, alertas, crescimento, energia).
 - [ ] Gráficos: matriz de pontos (Site Power / eficiência), rosca, barras de progresso, previsão do tempo, abas (Live/Dia/Semana/Mês/Ano).
 - [ ] Modelos: estufa, usina solar, obra, logística, implantação de software.
 
-## 0.11 — Mapear sistemas
+## 0.12 — Mapear sistemas
 - [ ] Colar um link e o Trama traz o site em várias abas, com cada parte explicada (abas, botões, detalhes, tecnologia).
 - [ ] Login do próprio usuário no navegador embutido (autorizado por ele); percorre as telas, captura, zoom, clicável, explicações por módulo; planejar rota e próximas páginas.
 - [ ] Explicar como uma IA, automação, API ou código funciona (fluxo e conexões).
 - [ ] Senha nunca guardada pelo Trama; só a sessão do navegador local.
 
-## 0.12 — Conta, equipe e proteção
+## 0.13 — Conta, equipe e proteção
 - [ ] Criação de conta, compartilhar com equipe (servidor), planos pagos (Pro/Equipe), pagamento.
 - [ ] Núcleo open source básico; funções Pro no servidor.
 - [ ] Proteção contra cópia: código ofuscado/compilado, instalador assinado, verificação de integridade.
@@ -39,3 +66,4 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - 0.1–0.7: canvas, IA (Claude/ChatGPT/Gemini/MCP), navegador, tela ao vivo, copiloto, diagramas, plantas.
 - 0.8: cards ricos, hub, apps, grupos, pins, widgets, ligações com estilo, botões +, vista 3D isométrica, casa inteligente.
 - 0.9: motor 3D realista, Estrutura 3D com estúdio e orçamento em três moedas, planta em 3D realista.
+- 0.10: casa 3D em camadas, estilos de prancha, vista explodida, instalações, custo da obra e financiamento.

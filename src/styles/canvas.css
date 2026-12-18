@@ -891,3 +891,33 @@ textarea.sp-input { height: auto; }
   .v3-top .lbl { display: none; }
   .bs-time input { width: 90px; }
 }
+
+/* 0.10 — casa em camadas: barra de instalações, minimapa, ficha do imóvel e financiamento */
+.v3-util { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgb(14 18 28 / 0.78); backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgb(0 0 0 / 0.25); z-index: 3; }
+.v3-util button { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: rgb(255 255 255 / 0.75); font: 500 12px var(--font); cursor: pointer; white-space: nowrap; }
+.v3-util button i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+.v3-util button:hover { color: #fff; }
+.v3-util button.on { background: #fff; color: #141824; }
+.v3-util button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.v3-panel.right:has(.hs-map) { width: 272px; }
+.hs-map svg { width: 100%; height: auto; max-height: 170px; display: block; }
+.hs-map g { cursor: pointer; }
+.hs-map g:hover rect { fill-opacity: 0.45; }
+.hs-map g, .hs-map g:focus { outline: none; }
+.v3-stage .v3-panel { z-index: 5; }
+.hs-map g:focus-visible rect { stroke-width: 0.12; }
+.hs-map text { fill: currentColor; opacity: 0.8; font-family: var(--font); pointer-events: none; }
+.hs-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.hs-facts span { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 10px; background: rgb(0 0 0 / 0.04); font-size: 11px; opacity: 0.85; }
+.hs-facts b { font-size: 17px; letter-spacing: -0.02em; }
+[data-theme='dark'] .hs-facts span { background: rgb(255 255 255 / 0.06); }
+.hs-in { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.hs-in span { opacity: 0.7; }
+.hs-in input { width: 120px; height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: 12px var(--font); text-align: right; }
+.hs-rg { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.hs-rg span { opacity: 0.7; }
+.hs-fin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.hs-fin span { display: flex; flex-direction: column; font-size: 10.5px; opacity: 0.85; }
+.hs-fin b { font-size: 13px; }
+.v3-card-hd b small { font-size: 11px; font-weight: 500; opacity: 0.6; margin-left: 2px; }
+.v3-card[hidden] { display: none; }

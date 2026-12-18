@@ -201,7 +201,11 @@ function describe(n: TramaNode, all: TramaNode[]) {
     out.largura_m = +(sz.w / sc).toFixed(2); out.altura_m = +(sz.h / sc).toFixed(2); out.area_m2 = +((sz.w / sc) * (sz.h / sc)).toFixed(2);
   }
   if (n.type === 'opening') { out.tipo_abertura = d.kind; out.rotacao = d.rot ?? 0; if (d.flip) out.inverter = true; }
-  if (n.type === 'room') { out.paredes = d.wall ?? 'solida'; out.espessura_parede_cm = d.wallCm ?? 15; if (d.wallColor) out.cor_parede = d.wallColor; out.pe_direito = d.height ?? 2.7; }
+  if (n.type === 'room') {
+    out.paredes = d.wall ?? 'solida'; out.espessura_parede_cm = d.wallCm ?? 15; if (d.wallColor) out.cor_parede = d.wallColor; out.pe_direito = d.height ?? 2.7;
+    const h3 = d.house3d as Record<string, unknown> | undefined;
+    if (h3) Object.assign(out, { casa_estilo: h3.style, casa_telhado: h3.roof, casa_telha: h3.roofMat, casa_claraboia: h3.skylight, casa_terreno: h3.terrain, casa_jardim: h3.garden, padrao_acabamento: h3.padrao });
+  }
   if (n.type === 'card') {
     if (d.status) out.situacao = d.status; if (d.statusColor) out.cor_situacao = d.statusColor;
     if (Array.isArray(d.tags)) out.etiquetas = (d.tags as { t: string; c?: string }[]).map((g) => ({ texto: g.t, ...(g.c ? { cor: g.c } : {}) }));
@@ -303,6 +307,18 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     const wc = str(p.cor_parede);
     if (wc && (wc === 'tinta' || (COLORS as readonly string[]).includes(wc))) d.wallColor = wc;
     if (num(p.pe_direito) != null) d.height = Math.max(2.2, Math.min(4.5, num(p.pe_direito)!));
+    // aparência da casa 3D (guardada no cômodo, vale para a planta toda)
+    const h3: Record<string, unknown> = { ...((d.house3d as Record<string, unknown> | undefined) ?? {}) };
+    const en = (v: unknown, list: string[]) => (typeof v === 'string' && list.includes(v) ? v : undefined);
+    const put = (k: string, v: unknown) => { if (v !== undefined) h3[k] = v; };
+    put('style', en(p.casa_estilo, ['realista', 'maquete', 'traco', 'azul', 'zonas']));
+    put('roof', en(p.casa_telhado, ['nenhum', 'laje', 'duas-aguas', 'quatro-aguas', 'uma-agua']));
+    put('roofMat', en(p.casa_telha, ['ceramica', 'shingle', 'metalica']));
+    put('terrain', en(p.casa_terreno, ['gramado', 'bloco']));
+    put('padrao', en(p.padrao_acabamento, ['baixo', 'normal', 'alto']));
+    if (p.casa_claraboia !== undefined) h3.skylight = !!p.casa_claraboia;
+    if (p.casa_jardim !== undefined) h3.garden = !!p.casa_jardim;
+    if (Object.keys(h3).length) d.house3d = h3;
   } else if (type === 'card') {
     set('title', str(p.titulo)); set('text', str(p.texto ?? p.conteudo));
     const ic = str(p.icone); if (ic !== undefined) d.icon = TECH_ICONS[ic] ? ic : undefined;

@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildGroup, type SceneSpec } from './models';
-import { floorTex, skyTex } from './textures';
+import { buildHouse, type Anchor, type HouseSpec } from './house';
+import { floorTex, sheetTex, skyTex } from './textures';
+
+export type Style3D = 'realista' | 'maquete' | 'traco' | 'azul' | 'zonas';
+export type LabelMode = 'off' | 'rooms' | 'pins' | 'all';
 
 /**
  * Visualizador 3D realista: luz do sol pela hora do dia, sombras suaves, reflexos (ambiente de estúdio gerado
@@ -18,6 +22,15 @@ export type Viewer = {
   setAutoRotate(on: boolean): void;
   snapshot(maxW?: number): string;
   dispose(): void;
+  /** Casa em camadas a partir da planta. */
+  setHouse(h: HouseSpec): void;
+  setStyle(s: Style3D): void;
+  setExplode(t: number): void;
+  setLayer(name: string, visible: boolean): void;
+  setCut(on: boolean): void;
+  setLabels(mode: LabelMode): void;
+  focus(x: number, z: number, r?: number): void;
+  onPick(cb: ((id: string) => void) | null): void;
 };
 
 export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): Viewer {
@@ -64,7 +77,8 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
   let lamps: { pos: THREE.Vector3; mesh: THREE.Mesh; color: string; on: boolean }[] = [];
   const pointLights: THREE.PointLight[] = [];
   let radius = 10;
-  let hour = 10, lampLevel = 1, night = false, xray = false;
+  let hourSet = 10, lampLevel = 1, night = false, xray = false;
+  let style: Style3D = 'realista';
   const center = new THREE.Vector3();
 
   function disposeObj(o: THREE.Object3D) {
@@ -76,6 +90,8 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
 
   function applyLight() {
     // Sol: nasce no leste (+x) às 6h, se põe no oeste às 18h; inclinado para o norte.
+    // Nos estilos de prancha (maquete, traço, azul, zonas) a luz é sempre a de fim de manhã.
+    const hour = style === 'realista' ? hourSet : 10.5;
     const t = (hour - 6) / 12;
     const elev = Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
     night = hour < 6.2 || hour > 17.8;
@@ -90,9 +106,12 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     hemi.intensity = night ? 0.12 : 0.25 + elev * 0.4;
     hemi.color.set(night ? '#2A3A66' : '#DCEBFF');
     renderer.toneMappingExposure = night ? 1.25 : 0.92;
-    scene.background = skyTex(night, !!opts.dark && !night);
+    scene.background = style === 'realista' ? skyTex(night, !!opts.dark && !night) : new THREE.Color(BG[style]);
     scene.environmentIntensity = night ? 0.15 : 0.3 + elev * 0.25;
     (ground.material as THREE.MeshStandardMaterial).color.set(night ? '#5A6A58' : '#C9D8BE');
+    if (style === 'traco') { hemi.intensity = 1.1; scene.environmentIntensity = 0.6; sun.intensity = 1.2; renderer.toneMappingExposure = 1; }
+    if (style === 'maquete' || style === 'azul') { renderer.toneMappingExposure = 0.78; hemi.intensity = 0.55; sun.intensity = 1.7; }
+    if (style === 'zonas') { hemi.intensity = 0.35; scene.environmentIntensity = 0.2; sun.intensity = 0.9; }
     const cam = sun.shadow.camera as THREE.OrthographicCamera;
     cam.left = cam.bottom = -radius * 1.4; cam.right = cam.top = radius * 1.4; cam.near = 0.5; cam.far = R * 3;
     cam.updateProjectionMatrix();
@@ -100,6 +119,7 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
   }
 
   function applyLamps() {
+    const hour = style === 'realista' ? hourSet : 10.5;
     const lit = night || hour < 7.5 || hour > 16.5;
     const k = lit ? lampLevel : 0;
     lamps.forEach((l) => {
@@ -121,6 +141,7 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
 
   function setScene(spec: SceneSpec) {
     if (content) { scene.remove(content); disposeObj(content); }
+    leaveHouse(); style = 'realista';
     const built = buildGroup(spec);
     content = built.group; covers = built.covers; lamps = built.lamps;
     scene.add(content);
@@ -155,6 +176,201 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     covers.forEach((c) => { c.visible = !on; });
   }
 
+  /* ================= casa em camadas ================= */
+  const BG: Record<Style3D, string> = { realista: '#DDE7F0', maquete: '#EEF0F2', traco: '#FAFAF8', azul: '#1D3557', zonas: '#0A0F1C' };
+  let house: ReturnType<typeof buildHouse> | null = null;
+  let houseSpec: HouseSpec | null = null;
+  let sheets: Partial<Record<'papel' | 'azul', THREE.Texture>> = {};
+  let sheet: THREE.Mesh | null = null;
+  let explodeT = 0, explodeCur = 0, cut = false;
+  const layerVis: Record<string, boolean> = { terreno: true, fundacao: true, pavimento: true, estrutura: true, telhado: true, instalacoes: false, zonas: false };
+  let labelMode: LabelMode = 'off';
+  let pickCb: ((id: string) => void) | null = null;
+  let tween: { t0: THREE.Vector3; t1: THREE.Vector3; p0: THREE.Vector3; p1: THREE.Vector3; k: number } | null = null;
+  const CUT_H = 1.2;
+
+  if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2';
+  host.appendChild(overlay);
+  if (!document.getElementById('v3-lab-css')) {
+    const st = document.createElement('style'); st.id = 'v3-lab-css';
+    st.textContent = `.v3-lab{position:absolute;left:0;top:0;will-change:transform}
+.v3-lab i{position:absolute;left:-1px;bottom:0;width:2px;height:42px;background:linear-gradient(var(--c),transparent);opacity:.9}
+.v3-lab u{position:absolute;left:-5px;bottom:-5px;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 30%,transparent),0 0 14px var(--c)}
+.v3-lab div{position:absolute;bottom:42px;left:0;transform:translateX(-50%);pointer-events:auto;cursor:pointer;white-space:nowrap;padding:5px 10px 6px;border-radius:9px;background:rgba(14,18,28,.82);color:#F2F5FA;font:600 11.5px/1.2 Inter,system-ui,sans-serif;backdrop-filter:blur(6px);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.v3-lab div b{display:flex;align-items:center;gap:6px;font-weight:650}
+.v3-lab div b:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--c)}
+.v3-lab div span{display:block;font-weight:500;font-size:10.5px;opacity:.72;margin-top:2px}
+.v3-lab.light div{background:rgba(255,255,255,.92);color:#1E2430;border-color:rgba(0,0,0,.08)}`;
+    document.head.appendChild(st);
+  }
+  const labelEls = new Map<string, { el: HTMLElement; a: Anchor }>();
+  function buildLabels() {
+    overlay.textContent = ''; labelEls.clear();
+    if (!house || labelMode === 'off') return;
+    for (const a of house.anchors) {
+      if (labelMode === 'rooms' && a.kind !== 'room') continue;
+      if (labelMode === 'pins' && a.kind !== 'pin') continue;
+      const el = document.createElement('div'); el.className = 'v3-lab' + (style === 'realista' || style === 'maquete' || style === 'traco' ? ' light' : '');
+      el.style.setProperty('--c', a.color);
+      const card = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = a.label; card.appendChild(b);
+      if (a.sub) { const sp = document.createElement('span'); sp.textContent = a.sub; card.appendChild(sp); }
+      card.addEventListener('click', () => pickCb?.(a.id));
+      el.append(document.createElement('i'), document.createElement('u'), card);
+      overlay.appendChild(el); labelEls.set(a.id, { el, a });
+    }
+  }
+  const tmpV = new THREE.Vector3();
+  function placeLabels() {
+    const w = overlay.clientWidth, h = overlay.clientHeight;
+    labelEls.forEach(({ el, a }) => {
+      a.obj.getWorldPosition(tmpV);
+      const roofOn = a.kind === 'room' && explodeCur < 0.05 && !!house?.group.children.find((g) => g.userData.layer === 'telhado' && g.visible && g.children.length);
+      const vis = a.obj.parent?.visible !== false && !roofOn;
+      tmpV.project(camera);
+      if (!vis || tmpV.z > 1 || Math.abs(tmpV.x) > 1.05 || Math.abs(tmpV.y) > 1.05) { el.style.display = 'none'; return; }
+      el.style.display = '';
+      el.style.transform = `translate(${((tmpV.x + 1) / 2) * w}px,${((1 - tmpV.y) / 2) * h}px)`;
+    });
+  }
+
+  type Orig = { mat: THREE.Material | THREE.Material[]; sy: number; py: number };
+  const orig = (o: THREE.Object3D) => o.userData.orig as Orig | undefined;
+  const clayM = new THREE.MeshStandardMaterial({ color: '#F6F4F0', roughness: 0.92 });
+  const inkM = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 1, emissive: '#FFFFFF', emissiveIntensity: 0.25 });
+  const lineM = new THREE.LineBasicMaterial({ color: '#23262D', transparent: true, opacity: 0.85 });
+  const zWall = new THREE.MeshStandardMaterial({ color: '#33405A', roughness: 0.5, transparent: true, opacity: 0.38, depthWrite: false });
+  const zSolid = new THREE.MeshStandardMaterial({ color: '#2A3347', roughness: 0.7 });
+  const zFloor = new THREE.MeshStandardMaterial({ color: '#121A2A', roughness: 0.8 });
+  const zCap = new THREE.MeshStandardMaterial({ color: '#7F95BD', emissive: '#4A6CB0', emissiveIntensity: 0.5 });
+  const edgeCache = new Map<string, THREE.EdgesGeometry>();
+  let edgesBuilt = false;
+
+  function forMeshes(cb: (m: THREE.Mesh, kind: string) => void) {
+    content?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !(o as THREE.Object3D).userData.edge) cb(m, o.userData.kind ?? ''); });
+  }
+  function applyStyle() {
+    if (!house) { applyLight(); return; }
+    const isTr = (m: THREE.Mesh) => { const om = orig(m)?.mat; return !Array.isArray(om) && !!om && (om as THREE.Material).transparent; };
+    if (style === 'traco' && !edgesBuilt) {
+      edgesBuilt = true;
+      forMeshes((m, k) => {
+        if ((m as THREE.InstancedMesh).isInstancedMesh || isTr(m) || !['wall', 'cap', 'frame', 'door', 'furn', 'roof', 'slab', 'floor', 'lamp', 'ac', 'art', 'pendant'].includes(k)) return;
+        let eg = edgeCache.get(m.geometry.uuid);
+        if (!eg) { eg = new THREE.EdgesGeometry(m.geometry, 35); edgeCache.set(m.geometry.uuid, eg); }
+        const ls = new THREE.LineSegments(eg, lineM); ls.userData.edge = true; ls.raycast = () => {};
+        m.add(ls);
+      });
+    }
+    content?.traverse((o) => { if (o.userData.edge) o.visible = style === 'traco'; });
+    forMeshes((m, k) => {
+      const o = orig(m); if (!o) return;
+      if (style === 'realista' || k === 'zone' || k === 'pipe' || k === 'lamp' || isTr(m)) { m.material = o.mat; return; }
+      if (style === 'zonas') m.material = k === 'floor' || k === 'slab' ? zFloor : k === 'wall' || k === 'glass' ? zWall : k === 'cap' ? zCap : zSolid;
+      else if (style === 'traco') m.material = inkM;
+      else m.material = k === 'floor' || k === 'site' ? o.mat : clayM; // maquete e azul mantêm os pisos
+    });
+    // folha da planta sob a casa
+    if (sheet) {
+      const mode = style === 'azul' ? 'azul' : 'papel';
+      (sheet.material as THREE.MeshBasicMaterial).map = sheets[mode] ?? null;
+      (sheet.material as THREE.MeshBasicMaterial).needsUpdate = true;
+      sheet.visible = style === 'maquete' || style === 'traco' || style === 'azul';
+    }
+    ground.visible = style === 'realista' && houseSpec?.terrain !== 'bloco';
+    applyLayers();
+    buildLabels();
+  }
+  function applyLayers() {
+    if (!house) return;
+    house.group.children.forEach((g) => {
+      const n = g.userData.layer as string;
+      let v = layerVis[n] ?? true;
+      if (n === 'terreno') v = v && style === 'realista';
+      if (n === 'telhado' || n === 'estrutura') v = v && !cut && (style === 'realista' || explodeT > 0) && style !== 'zonas' && !(layerVis.instalacoes && explodeT === 0);
+      if (n === 'zonas') v = v || style === 'zonas';
+      g.visible = v;
+    });
+    house.group.traverse((o) => { if (o.userData.util) o.visible = layerVis['util:' + o.userData.util] ?? true; });
+  }
+  function applyCut() {
+    forMeshes((m, k) => {
+      const o = orig(m); if (!o) return;
+      if (k === 'wall' || k === 'glass' || k === 'frame') {
+        const y0 = o.py - o.sy / 2, y1 = o.py + o.sy / 2;
+        if (!cut) { m.visible = true; m.scale.y = o.sy; m.position.y = o.py; return; }
+        if (y0 >= CUT_H) { m.visible = false; return; }
+        const top = Math.min(y1, CUT_H); m.visible = true; m.scale.y = Math.max(0.001, top - y0); m.position.y = (y0 + top) / 2;
+      } else if (k === 'cap') {
+        m.position.y = cut ? CUT_H + 0.005 : o.py;
+      }
+    });
+    house?.group.traverse((x) => {
+      const k = x.userData.kind;
+      if ((k === 'lamp' && x.parent?.userData.layer === 'pavimento') || k === 'ac' || k === 'art' || k === 'pendant') x.visible = !cut;
+      if (k === 'door' && x.parent?.userData.layer === 'pavimento') x.scale.y = cut ? CUT_H / 2.15 : 1;
+    });
+  }
+  function leaveHouse() {
+    house = null; houseSpec = null;
+    if (sheet) { scene.remove(sheet); sheet.geometry.dispose(); (sheet.material as THREE.Material).dispose(); sheet = null; }
+    Object.values(sheets).forEach((t) => t?.dispose()); sheets = {};
+    ground.position.y = 0; ground.visible = true;
+    overlay.textContent = ''; labelEls.clear();
+    edgesBuilt = false; edgeCache.forEach((g) => g.dispose()); edgeCache.clear();
+  }
+  function setHouse(h: HouseSpec) {
+    if (content) { scene.remove(content); disposeObj(content); }
+    leaveHouse();
+    const built = buildHouse(h);
+    house = built; houseSpec = h;
+    content = built.group; covers = []; lamps = built.lamps;
+    scene.add(content);
+    content.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) o.userData.orig = { mat: m.material, sy: m.scale.y, py: m.position.y } as Orig; });
+    // folha de desenho sob a casa
+    const b = built.bounds, W = b.x1 - b.x0, D = b.z1 - b.z0, margin = 3;
+    const ps = {
+      w: W, d: D, margin,
+      rooms: h.rooms.map((r) => ({ x: r.x - b.x0, y: r.y - b.z0, w: r.w, d: r.d, name: r.name })),
+      walls: h.walls.filter((w) => !w.glass && !w.pane).map((w) => (w.x1 - w.x0 >= w.y1 - w.y0
+        ? { x0: w.x0 - b.x0, y0: (w.y0 + w.y1) / 2 - b.z0, x1: w.x1 - b.x0, y1: (w.y0 + w.y1) / 2 - b.z0 }
+        : { x0: (w.x0 + w.x1) / 2 - b.x0, y0: w.y0 - b.z0, x1: (w.x0 + w.x1) / 2 - b.x0, y1: w.y1 - b.z0 })),
+    };
+    sheets = { papel: sheetTex(ps, 'papel'), azul: sheetTex(ps, 'azul') };
+    sheet = new THREE.Mesh(new THREE.PlaneGeometry(W + margin * 2, D + margin * 2), new THREE.MeshBasicMaterial({ map: sheets.papel ?? null }));
+    sheet.rotation.x = -Math.PI / 2; sheet.position.set(b.x0 + W / 2, -0.305, b.z0 + D / 2);
+    scene.add(sheet);
+    ground.position.y = -0.31;
+    // enquadramento
+    const firstFrame = !camera.userData.house;
+    center.set((b.x0 + b.x1) / 2, h.H * 0.3, (b.z0 + b.z1) / 2);
+    radius = Math.max(5, Math.hypot(W, D) * 0.62 + 2);
+    controls.target.copy(center);
+    controls.maxDistance = radius * 10; controls.minDistance = 1.2;
+    explodeCur = explodeT;
+    applyStyle(); applyCut(); applyLight();
+    if (firstFrame) { view('iso'); camera.userData.house = true; camera.userData.placed = true; }
+  }
+  function stepHouse() {
+    if (tween) {
+      tween.k = Math.min(1, tween.k + 0.045);
+      const e = 1 - Math.pow(1 - tween.k, 3);
+      controls.target.lerpVectors(tween.t0, tween.t1, e);
+      camera.position.lerpVectors(tween.p0, tween.p1, e);
+      if (tween.k >= 1) tween = null;
+    }
+    if (!house) return;
+    if (Math.abs(explodeT - explodeCur) > 0.001) {
+      explodeCur += (explodeT - explodeCur) * 0.12;
+      if (Math.abs(explodeT - explodeCur) < 0.002) explodeCur = explodeT;
+      house.group.children.forEach((g) => { g.position.y = (g.userData.explode ?? 0) * explodeCur; });
+      house.group.traverse((o) => { if (o.userData.onlyExploded) o.visible = explodeCur > 0.05; });
+      applyLayers();
+    }
+  }
+
   let raf = 0, alive = true;
   const resize = () => {
     const w = host.clientWidth || 800, h = host.clientHeight || 600;
@@ -169,14 +385,16 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     if (!alive) return;
     raf = requestAnimationFrame(loop);
     if (document.hidden) return;
+    stepHouse();
     controls.update();
     renderer.render(scene, camera);
+    if (labelMode !== 'off' && house) placeLabels();
   };
   loop();
 
   return {
     setScene,
-    setTime(h) { hour = Math.max(0, Math.min(24, h)); applyLight(); },
+    setTime(h) { hourSet = Math.max(0, Math.min(24, h)); applyLight(); },
     setXray,
     setLamps(level) { lampLevel = Math.max(0, Math.min(1, level)); applyLamps(); },
     setLampOn(i, on) { if (lamps[i]) { lamps[i].on = on; applyLamps(); } },
@@ -191,8 +409,29 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
       c.getContext('2d')!.drawImage(src, 0, 0, c.width, c.height);
       return c.toDataURL('image/png');
     },
+    setHouse,
+    setStyle(st) { style = st; applyStyle(); applyLight(); },
+    setExplode(t) {
+      const nt = Math.max(0, Math.min(1, t));
+      if (house && Math.abs(nt - explodeT) > 0.01) {
+        // afasta e sobe a câmera para caber as camadas separadas
+        const to = center.clone().add(new THREE.Vector3(0, 3.6 * nt, 0));
+        const dir = camera.position.clone().sub(controls.target).normalize();
+        tween = { t0: controls.target.clone(), t1: to, p0: camera.position.clone(), p1: to.clone().add(dir.multiplyScalar(radius * 2.05 * (1 + 0.55 * nt))), k: 0 };
+      }
+      explodeT = nt;
+    },
+    setLayer(name, v) { layerVis[name] = v; applyLayers(); },
+    setCut(on) { cut = on; applyCut(); applyLayers(); },
+    setLabels(mode) { labelMode = mode; buildLabels(); },
+    focus(x, z, r = 3) {
+      const to = new THREE.Vector3(x, 0.6, z);
+      const dir = camera.position.clone().sub(controls.target).normalize();
+      tween = { t0: controls.target.clone(), t1: to, p0: camera.position.clone(), p1: to.clone().add(dir.multiplyScalar(Math.max(4, r * 2.6))), k: 0 };
+    },
+    onPick(cb) { pickCb = cb; },
     dispose() {
-      alive = false; cancelAnimationFrame(raf); ro.disconnect(); controls.dispose();
+      alive = false; overlay.remove(); cancelAnimationFrame(raf); ro.disconnect(); controls.dispose();
       if (content) disposeObj(content);
       envTex.dispose(); pmrem.dispose(); renderer.dispose();
       renderer.domElement.remove();

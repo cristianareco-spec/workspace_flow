@@ -299,6 +299,19 @@ Para projetos físicos: estufa, horta, cobertura de vidro, pergolado, tenda de e
 - **Planta em 3D realista**: na vista 3D (Shift+3), o botão **Realista** mostra paredes, pisos e móveis com luz e sombra; **Corte** baixa as paredes para ver por dentro (maquete) e as luzes da casa inteligente acendem ao anoitecer.
 - **IA**: o tipo `estrutura` em criar_elementos/editar_elementos (estrutura, largura_m, comprimento_m, perfil, cobertura, laterais, cultura, placas, moeda, precos, extras…). `ler_quadro` devolve o orçamento com total e itens.
 
+## Casa 3D em camadas (0.10)
+
+Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos cômodos, portas, janelas, móveis e pins:
+
+- **Camadas**: terreno (gramado ou bloco de terra em corte), fundação com armadura, pavimento (pisos, paredes, portas com folha, janelas com caixilho, móveis detalhados e decoração automática), forro e tesouras, telhado e instalações. **Vista explodida** separa tudo.
+- **Telhado**: laje com platibanda e claraboia em pirâmide, duas águas, quatro águas, uma água ou sem; telha cerâmica, shingle ou metálica. Paredes que só cercam jardim, quintal ou piscina viram muretas.
+- **Estilos**: realista (manhã, tarde, noite com luzes acesas), maquete branca, traço, planta azul (com cotas e eixos desenhados no papel) e zonas coloridas em fundo escuro.
+- **Instalações** (barra no rodapé): água fria, água quente, gás, elétrica e clima, com o caminho até cada ponto.
+- **Rótulos** flutuantes por cômodo e por dispositivo (clique para ir até o cômodo ou ligar/desligar), **minimapa** da planta e **Corte**.
+- **Ficha do imóvel** (área, quartos, suítes, banheiros, vagas), **custo da obra** por padrão de acabamento (R$/m² editável, em real, dólar ou euro) e **financiamento** (entrada, prazo, juros; parcelas Price e SAC).
+- Estilo, telhado e terreno ficam salvos na planta. A IA pode escolher (`casa_estilo`, `casa_telhado`, `casa_telha`, `casa_claraboia`, `casa_terreno`, `casa_jardim`, `padrao_acabamento` no tipo `comodo`).
+- O checklist das referências de arquitetura (o que existe e o que falta) está em `docs/ROADMAP.md`.
+
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho
