@@ -215,7 +215,7 @@ export type EdgeStyle = {
   /** Rótulo como pílula cheia (TAP, Alias) ou número em círculo; números sozinhos viram círculo. */
   tag?: 'pill' | 'badge';
 };
-export type TramaEdge = Edge<{ label?: string; attach?: boolean; dashed?: boolean; arrows?: 'end' | 'both' | 'none'; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number; draft?: boolean; batch?: string } & EdgeStyle>;
+export type TramaEdge = Edge<{ label?: string; attach?: boolean; dashed?: boolean; arrows?: 'end' | 'both' | 'none'; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number; draft?: boolean; batch?: string; /** saída do passo de automação (n8n: 0 = sim/principal, 1 = não…) */ port?: number } & EdgeStyle>;
 
 export type SpaceKind = 'Implantação' | 'Trilha';
 export type Space = {

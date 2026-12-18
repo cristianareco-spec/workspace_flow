@@ -125,6 +125,16 @@ contextBridge.exposeInMainWorld('trama', {
     clickupStatus: (task, status) => ipcRenderer.invoke('dados:clickupStatus', task, status),
     clickupCriar: (list, name) => ipcRenderer.invoke('dados:clickupCriar', list, name),
   },
+  n8n: {
+    status: () => ipcRenderer.invoke('n8n:status'),
+    setKey: (url, key) => ipcRenderer.invoke('n8n:setKey', url, key),
+    workflows: () => ipcRenderer.invoke('n8n:workflows'),
+    workflow: (id) => ipcRenderer.invoke('n8n:workflow', id),
+    save: (wf, id) => ipcRenderer.invoke('n8n:save', wf, id),
+    activate: (id, on) => ipcRenderer.invoke('n8n:activate', id, on),
+    executions: (id, limit) => ipcRenderer.invoke('n8n:executions', id, limit),
+    run: (path, payload, test) => ipcRenderer.invoke('n8n:run', path, payload, test),
+  },
   notion: {
     status: () => ipcRenderer.invoke('notion:status'),
     setToken: (t) => ipcRenderer.invoke('notion:setToken', t),

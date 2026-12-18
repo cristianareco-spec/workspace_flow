@@ -3,6 +3,7 @@
  * e Dado (nó de linhagem com origem, status, dono e prévia).
  */
 import { NotionBody } from './NotionCard';
+import { N8nBody, StepBody } from './AutomacaoCard';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Handle, Position, useReactFlow } from '@xyflow/react';
 import { Icon } from '../../components/ui';
@@ -185,7 +186,18 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
     const m = SOURCE_META[d.source ?? 'arquivo'];
     head = <div className="dv-hd"><span className="dv-logo" style={{ background: lnVar(d.color ?? m.c) }}>{m.glyph}</span><span className="ell"><b className="dv-code">{d.title}</b><small>{m.label}{d.sub ? ` · ${d.sub}` : ''}</small></span>{d.status && <span className={`dv-st ${toneOf(d.status)}`}><i />{d.status}</span>}</div>;
   }
-  if (k === 'terminal' || k === 'aovivo' || k === 'github' || k === 'pr' || k === 'notion' || k === 'clickup') {
+  if (k === 'passo') {
+    return (
+      <>
+        <Resizer selected={selected && !d.locked} minWidth={180} minHeight={70} />
+        <div className={`el dv-el dv-passo sel-able${born}${selected ? ' on' : ''}`} style={{ width: W, height: H }}>
+          <Ports />
+          <StepBody id={id} d={d} selected={!!selected} />
+        </div>
+      </>
+    );
+  }
+  if (k === 'terminal' || k === 'aovivo' || k === 'github' || k === 'pr' || k === 'notion' || k === 'clickup' || k === 'n8n') {
     /** Terminal → card Ao vivo da mesma pasta, ligado a ele. */
     const live = () => {
       const me = rf.getNode(id);
@@ -197,13 +209,14 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
     };
     return (
       <>
-        <Resizer selected={selected && !d.locked} minWidth={k === 'terminal' ? 320 : k === 'notion' || k === 'clickup' ? 360 : 240} minHeight={k === 'terminal' ? 200 : k === 'notion' || k === 'clickup' ? 240 : 160} />
+        <Resizer selected={selected && !d.locked} minWidth={k === 'terminal' ? 320 : k === 'notion' || k === 'clickup' ? 360 : k === 'n8n' ? 320 : 240} minHeight={k === 'terminal' ? 200 : k === 'notion' || k === 'clickup' ? 240 : 160} />
         <div className={`el dv-el dv-${k} sel-able${born}${k === 'terminal' ? ' dark' : ''}${selected ? ' on' : ''}`} style={{ width: W, height: H }} onDoubleClick={(e) => e.stopPropagation()}>
           <Ports />
           {k === 'terminal' ? <TerminalBody id={id} d={d} onLive={live} />
             : k === 'aovivo' ? <AoVivoBody id={id} d={d} w={W} />
               : k === 'github' ? <GithubBody id={id} d={d} w={W} />
               : k === 'notion' || k === 'clickup' ? <NotionBody id={id} d={d} w={W} h={H} />
+              : k === 'n8n' ? <N8nBody id={id} d={d} w={W} />
                 : <PrBody d={d} />}
         </div>
       </>

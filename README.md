@@ -374,7 +374,8 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Base do Notion e lista do ClickUp** como card (tabela, quadro, lista, detalhe, trazer para o quadro). Chaves no cofre do app.
 - **Gráficos com dados**: gráfico novo mostra "Sem dados" até ser ligado. Fontes: Do quadro (base, checklist, cards, etapas), Meta Ads, Google Ads, ClickUp, CSV. Novo gráfico Rosca.
 - **Gestão de projetos**: modelos de condomínio, obra, arquitetura e software; acabamento dos cards (topo, lateral, sombra).
-- **MCP oficiais** prontos em Ajustes: Meta Ads, ClickUp e Google Ads.
+- **Automações (n8n)**: passos do n8n no quadro (menu + › Automação), Enviar para o n8n ou Copiar/colar JSON, card do fluxo (liga/desliga, execuções, executar), 5 modelos em Automações e aviso quando falha. O n8n é da pessoa (Cloud ou `npx n8n`); o Trama não embute o n8n (licença Sustainable Use). Código: `electron/n8n.cjs`, `src/data/n8n.ts`, `AutomacaoCard.tsx`.
+- **MCP oficiais** prontos em Ajustes: Meta Ads, ClickUp, Google Ads e n8n.
 
 ## Atalhos do canvas
 

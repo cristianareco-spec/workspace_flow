@@ -1598,3 +1598,71 @@ textarea.sp-input { height: auto; }
 .wg-empty small { font-size: 11px; color: var(--text-3); }
 .wg-empty .btn { margin-top: 6px; }
 .wg-empty .wg-empty-alt { font-size: 10px; opacity: .8; }
+
+/* ---------- Automações (n8n): passo e card do fluxo ---------- */
+.dv-passo { background: transparent !important; border: 0 !important; box-shadow: none !important; overflow: visible !important; padding: 0 !important; }
+.au-step { position: relative; height: 100%; display: flex; align-items: center; gap: 11px; padding: 10px 12px 10px 10px; border-radius: 16px; background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--au) 26%, var(--line)); box-shadow: 0 1px 0 rgb(255 255 255 / .6) inset, 0 10px 24px -16px color-mix(in srgb, var(--au) 70%, rgba(0,0,0,.4)), 0 2px 6px -3px rgba(0,0,0,.12); transition: box-shadow .18s, transform .18s; }
+.dv-passo.on .au-step { box-shadow: 0 0 0 2px color-mix(in srgb, var(--au) 55%, transparent), 0 14px 30px -16px color-mix(in srgb, var(--au) 80%, rgba(0,0,0,.4)); }
+.au-step.trig { border-radius: 30px 16px 16px 30px; }
+.au-step.trig::before { content: ''; position: absolute; left: -7px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--au); box-shadow: 0 0 0 3px var(--surface); }
+.au-step.off { opacity: .55; filter: grayscale(.6); }
+.au-ic { flex: none; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; font: 700 17px var(--font); color: #fff;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--au) 85%, #fff), var(--au)); box-shadow: 0 6px 14px -6px var(--au), inset 0 1px 0 rgb(255 255 255 / .35); }
+.au-step.trig .au-ic { border-radius: 50%; }
+.au-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.au-k { font: 600 9px var(--mono, ui-monospace); letter-spacing: .07em; text-transform: uppercase; color: color-mix(in srgb, var(--au) 80%, var(--text-3)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.au-txt b { font-size: 13.5px; font-weight: 650; }
+.au-txt small { font-size: 11px; color: var(--text-3); }
+.au-sent { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #EA4B71; color: #fff; box-shadow: 0 0 0 2px var(--surface); }
+.au-bar { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 28px -14px rgba(0,0,0,.35); white-space: nowrap; z-index: 5; }
+.au-bar button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--text-2); font: 600 11.5px var(--font); padding: 6px 9px; border-radius: 8px; cursor: pointer; }
+.au-bar button:hover { background: rgb(var(--fg-rgb) / .06); color: var(--text); }
+.au-bar .au-go { background: #EA4B71; color: #fff; } .au-bar .au-go:hover { background: #d63c62; color: #fff; }
+.au-bar button:disabled { opacity: .5; cursor: progress; }
+.au-pop { position: absolute; left: 0; top: calc(100% + 10px); z-index: 6; width: max(300px, 100%); }
+.au-edit { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 18px 40px -18px rgba(0,0,0,.4); }
+.au-edit label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--text-3); font-weight: 600; }
+.au-edit input, .au-edit textarea, .au-edit select { font: 13px var(--font); color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; resize: vertical; }
+.au-edit textarea.mono { font: 11.5px var(--mono, ui-monospace); }
+.au-edit textarea.bad { border-color: #E5484D; }
+.au-edit small { font-size: 10.5px; }
+.dv-n8n { padding: 0 !important; overflow: hidden; }
+.au-box { height: 100%; display: flex; flex-direction: column; min-height: 0; background: linear-gradient(180deg, color-mix(in srgb, #EA4B71 6%, var(--surface)), var(--surface) 90px); }
+.au-hd { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.au-hd > .ell { flex: 1; display: flex; flex-direction: column; min-width: 0; } .au-hd b { font-size: 13.5px; } .au-hd small { font-size: 11px; color: var(--text-3); }
+.au-logo { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: #EA4B71; color: #fff; box-shadow: 0 6px 14px -8px #EA4B71; }
+.au-sw { flex: none; width: 40px; height: 23px; border-radius: 999px; border: 0; background: rgb(var(--fg-rgb) / .16); position: relative; cursor: pointer; transition: background .2s; }
+.au-sw i { position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .22s cubic-bezier(.2,.8,.2,1.2); }
+.au-sw.on { background: #30A46C; } .au-sw.on i { transform: translateX(17px); }
+.au-setup { padding: 12px 14px; font-size: 12.5px; overflow: auto; }
+.au-setup p { margin: 0 0 8px; }
+.au-setup ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.au-setup li { display: flex; gap: 10px; } .au-setup li > span { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.au-setup li u { flex: none; text-decoration: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, #EA4B71 14%, transparent); color: #EA4B71; font: 700 11px var(--font); }
+.au-pick { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
+.au-list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.au-row { display: flex; align-items: center; gap: 9px; text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.au-row:hover { background: rgb(var(--fg-rgb) / .04); border-color: var(--line); }
+.au-row > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--fg-rgb) / .2); } .au-row > i.on { background: #30A46C; box-shadow: 0 0 0 3px rgb(48 164 108 / .18); }
+.au-row .ell { flex: 1; display: flex; flex-direction: column; } .au-row b { font-size: 12.5px; } .au-row small { font-size: 10.5px; color: var(--text-3); }
+.au-types { display: flex; gap: 3px; font-size: 11px; color: var(--text-3); }
+.au-wf { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+.au-strip { display: flex; align-items: center; flex-wrap: wrap; row-gap: 6px; }
+.au-chip { display: inline-flex; align-items: center; }
+.au-chip > span { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: #fff; font: 700 12px var(--font); background: var(--au); box-shadow: 0 4px 10px -6px var(--au); }
+.au-chip > em { width: 12px; height: 2px; background: rgb(var(--fg-rgb) / .18); }
+.au-kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.au-kpi span { display: flex; flex-direction: column; padding: 7px 9px; border-radius: 10px; background: rgb(var(--fg-rgb) / .035); }
+.au-kpi b { font-size: 13px; } .au-kpi small { font-size: 10px; color: var(--text-3); }
+.au-ex { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 3px; }
+.au-exr { display: grid; grid-template-columns: 10px 1fr auto auto auto; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; border: 0; background: transparent; color: inherit; font: 12px var(--font); text-align: left; cursor: pointer; }
+.au-exr:hover { background: rgb(var(--fg-rgb) / .04); }
+.au-exr i { width: 8px; height: 8px; border-radius: 50%; background: #8B8D98; }
+.au-exr.ok i { background: #30A46C; } .au-exr.erro i { background: #E5484D; } .au-exr.run i { background: #F5A524; animation: au-pulse 1.2s infinite; }
+.au-exr.erro span { color: #E5484D; font-weight: 600; }
+.au-exr small { font-size: 10.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+@keyframes au-pulse { 50% { opacity: .35; } }
+.au-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.au-err { margin: 0 12px 10px; padding: 7px 10px; border-radius: 9px; font-size: 11.5px; color: #B42318; background: rgb(229 72 77 / .1); }
+.q-au { width: 16px; height: 16px; display: inline-grid; place-items: center; font: 700 11px var(--font); }

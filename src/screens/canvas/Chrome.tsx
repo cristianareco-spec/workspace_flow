@@ -3,6 +3,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { MiniMap, useReactFlow, useViewportStore } from '@xyflow/react';
+import { stepByKey } from '../../data/n8n';
+import { N8nGlyph } from './AutomacaoCard';
 import { Avatar, HealthTag, Icon } from '../../components/ui';
 import { Markdown } from '../../components/Markdown';
 import { useTrama } from '../../data/store';
@@ -457,10 +459,11 @@ export type QuickKind =
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-rosca' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
   | 'embed' | 'dev-notion' | 'dev-clickup' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
-  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
+  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
+  | 'au-n8n' | 'au-webhook' | 'au-agenda' | 'au-formulario' | 'au-whatsapp' | 'au-telegram' | 'au-slack' | 'au-discord' | 'au-gmail' | 'au-planilha' | 'au-notion' | 'au-clickup' | 'au-http' | 'au-campos' | 'au-se' | 'au-esperar' | 'au-codigo' | 'au-agente' | 'au-claude' | 'au-memoria';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
-export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio' | 'Dev' | 'Marketing'; icon?: IconName; key?: string }> = {
+export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio' | 'Dev' | 'Marketing' | 'Automação'; icon?: IconName; key?: string }> = {
   step: { label: 'Etapa', kind: 'step', w: 280, h: 104, group: 'Fluxo', icon: 'step', key: 'E' },
   decision: { label: 'Decisão', kind: 'decision', w: 240, h: 84, group: 'Fluxo', icon: 'dec', key: 'D' },
   shape: { label: 'Caixa', kind: 'shape', extra: { shape: 'round' }, w: 170, h: 88, group: 'Fluxo' },
@@ -531,8 +534,28 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'b-adega': { label: 'Adega de raízes', kind: 'build', extra: { kind: 'adega' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
   'b-deposito': { label: 'Depósito de ferramentas', kind: 'build', extra: { kind: 'deposito' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
   'b-cabana': { label: 'Cabana', kind: 'build', extra: { kind: 'cabana' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
+  'au-n8n': { label: 'Automação do n8n (card)', kind: 'dev', extra: { kind: 'n8n' }, w: 400, h: 380, group: 'Automação' },
+  'au-webhook': { label: stepByKey('webhook')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'webhook' }, w: 230, h: 92, group: 'Automação' },
+  'au-agenda': { label: stepByKey('agenda')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'agenda' }, w: 230, h: 92, group: 'Automação' },
+  'au-formulario': { label: stepByKey('formulario')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'formulario' }, w: 230, h: 92, group: 'Automação' },
+  'au-whatsapp': { label: stepByKey('whatsapp')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'whatsapp' }, w: 230, h: 92, group: 'Automação' },
+  'au-telegram': { label: stepByKey('telegram')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'telegram' }, w: 230, h: 92, group: 'Automação' },
+  'au-slack': { label: stepByKey('slack')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'slack' }, w: 230, h: 92, group: 'Automação' },
+  'au-discord': { label: stepByKey('discord')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'discord' }, w: 230, h: 92, group: 'Automação' },
+  'au-gmail': { label: stepByKey('gmail')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'gmail' }, w: 230, h: 92, group: 'Automação' },
+  'au-planilha': { label: stepByKey('planilha')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'planilha' }, w: 230, h: 92, group: 'Automação' },
+  'au-notion': { label: stepByKey('notion')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'notion' }, w: 230, h: 92, group: 'Automação' },
+  'au-clickup': { label: stepByKey('clickup')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'clickup' }, w: 230, h: 92, group: 'Automação' },
+  'au-http': { label: stepByKey('http')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'http' }, w: 230, h: 92, group: 'Automação' },
+  'au-campos': { label: stepByKey('campos')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'campos' }, w: 230, h: 92, group: 'Automação' },
+  'au-se': { label: stepByKey('se')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'se' }, w: 230, h: 92, group: 'Automação' },
+  'au-esperar': { label: stepByKey('esperar')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'esperar' }, w: 230, h: 92, group: 'Automação' },
+  'au-codigo': { label: stepByKey('codigo')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'codigo' }, w: 230, h: 92, group: 'Automação' },
+  'au-agente': { label: stepByKey('agente')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'agente' }, w: 230, h: 92, group: 'Automação' },
+  'au-claude': { label: stepByKey('claude')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'claude' }, w: 230, h: 92, group: 'Automação' },
+  'au-memoria': { label: stepByKey('memoria')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'memoria' }, w: 230, h: 92, group: 'Automação' },
 };
-const Q_GROUPS = ['Fluxo', 'Cards', 'Dev', 'Apps', 'Conectar', 'Widgets', 'Marketing', '3D e orçamento', 'Horta e sítio'] as const;
+const Q_GROUPS = ['Fluxo', 'Cards', 'Dev', 'Apps', 'Conectar', 'Automação', 'Widgets', 'Marketing', '3D e orçamento', 'Horta e sítio'] as const;
 const APP_SVG: Record<string, string> = {
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>',
   planilha: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17"/>',
@@ -554,6 +577,8 @@ const APP_SVG: Record<string, string> = {
 function QuickIcon({ k }: { k: QuickKind }) {
   const q = QUICK[k];
   if (k === 'shape' || k === 'diamond' || k === 'pill') return <ShapeGlyph shape={k === 'shape' ? 'round' : k} size={16} />;
+  if (k === 'au-n8n') return <span className="q-au" style={{ color: '#EA4B71' }}><N8nGlyph size={15} /></span>;
+  if (k.startsWith('au-')) { const st = stepByKey(k.slice(3)); return <span className="q-au" style={{ color: `var(--c-${st?.color ?? 'cinza'}-ln)` }}>{st?.glyph}</span>; }
   const sub = k.startsWith('app-') ? k.slice(4) : k.startsWith('w-') ? k.slice(2) : null;
   if (sub) return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: APP_SVG[sub] ?? '' }} />;
   const kc = (KIND as Record<string, { color: string }>)[q.kind]?.color;

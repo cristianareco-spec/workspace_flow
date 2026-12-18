@@ -227,6 +227,57 @@ export function FontesDados() {
   );
 }
 
+/* ---------- Automações (n8n) ---------- */
+export function N8nConexao() {
+  const [st, setSt] = useState<{ connected: boolean; url: string; total?: number; error?: string } | null>(null);
+  const [url, setUrl] = useState('');
+  const [key, setKey] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = () => desktop?.n8n.status().then((x) => { setSt(x); setUrl((u) => u || x.url); }).catch(() => setSt({ connected: false, url: '' }));
+  useEffect(() => { void load(); }, []);
+  const save = async (clear = false) => {
+    setBusy(true); setMsg('');
+    try {
+      await desktop!.n8n.setKey(clear ? '' : url, clear ? '' : key);
+      setKey('');
+      const s = await desktop!.n8n.status(); setSt(s);
+      if (clear) { setUrl(''); setMsg('Desconectado. A chave foi apagada do cofre.'); return; }
+      if (s.connected) { const w = await desktop!.n8n.workflows(); setMsg(`Conectado. ${w.length} ${w.length === 1 ? 'automação encontrada' : 'automações encontradas'}.`); } else setMsg(s.error ?? 'Não conectou.');
+    } catch (e) { setMsg(errText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <section className="cfg-sec">
+      <Head title="Automações (n8n)" sub="Desenhe a automação no quadro e o seu n8n executa. Funciona com o n8n Cloud ou com o n8n instalado no seu computador." />
+      {!desktop ? <OnlyDesktop /> : (
+        <>
+          <div className="card cfg-card">
+            <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+              <span className={`dot ${st?.connected ? 'ok' : ''}`} style={{ width: 9, height: 9, borderRadius: 9, background: st?.connected ? '#30A46C' : 'rgb(var(--fg-rgb) / .2)' }} />
+              <b>{st?.connected ? `Conectado a ${st.url.replace(/^https?:\/\//, '')}` : 'Não conectado'}</b>
+            </div>
+            <input className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://suaempresa.app.n8n.cloud ou http://localhost:5678" aria-label="Endereço do n8n" />
+            <input className="field" type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={st?.connected ? 'Chave guardada (cole outra para trocar)' : 'Chave da API do n8n'} autoComplete="off" aria-label="Chave da API do n8n" />
+            <div className="row" style={{ gap: 6 }}>
+              <button className="btn" disabled={busy || !url} onClick={() => void save()}>{busy ? 'Testando…' : 'Conectar e testar'}</button>
+              {st?.url && <button className="btn g" onClick={() => void save(true)}>Desconectar</button>}
+              <button className="btn g" onClick={() => void desktop!.browser.open('https://docs.n8n.io/api/authentication/')}><Icon name="open" />Onde pegar a chave</button>
+            </div>
+            {msg && <p className="t2" style={{ margin: 0, fontSize: 13 }}>{msg}</p>}
+          </div>
+          <ol className="t2" style={{ fontSize: 13, lineHeight: 1.6, paddingLeft: 18, margin: 0 }}>
+            <li>Sem n8n ainda? Crie no <b>n8n Cloud</b>, ou no quadro use o card <b>Automação do n8n → Rodar no computador</b> (roda <code>npx n8n</code> e abre em http://localhost:5678).</li>
+            <li>No n8n: <b>Settings → n8n API → Create an API key</b>. No n8n Cloud, a API pede um plano pago.</li>
+            <li>No quadro: menu <b>+ → Automação</b>. Ligue os passos, selecione um e clique em <b>Enviar para o n8n</b>.</li>
+            <li>Senhas dos serviços (Gmail, WhatsApp, Slack…) ficam nas <b>Credenciais do n8n</b>, nunca no Trama.</li>
+          </ol>
+          <p className="t3" style={{ fontSize: 12, margin: 0 }}>A IA também pode usar o MCP oficial do n8n: em Servidores MCP extras, adicione "n8n (oficial, da sua instância)".</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 /* ---------- Servidores MCP extras ---------- */
 const PRESETS: (McpServer & { label: string; help: string })[] = [
   { label: 'Google Stitch (design de telas)', name: 'stitch', url: 'https://stitch.googleapis.com/mcp', headers: { 'X-Goog-Api-Key': '' }, on: true, help: 'Crie a chave em stitch.withgoogle.com → Configurações → Chaves de API.' },
@@ -235,6 +286,7 @@ const PRESETS: (McpServer & { label: string; help: string })[] = [
   { label: 'Meta Ads (oficial)', name: 'meta-ads', url: 'https://mcp.facebook.com/ads', headers: {}, on: true, help: 'Servidor oficial da Meta: campanhas, conjuntos, anúncios e relatórios. O Claude Code abre o login da Meta na primeira vez.' },
   { label: 'ClickUp (oficial)', name: 'clickup', url: 'https://mcp.clickup.com/mcp', headers: {}, on: true, help: 'Servidor oficial do ClickUp (beta): tarefas, listas e documentos. Login pelo ClickUp na primeira vez (não usa chave).' },
   { label: 'Google Ads (oficial, local)', name: 'google-ads', command: 'pipx', args: ['run', 'google-ads-mcp'], on: true, help: 'Servidor oficial do Google (googleads/google-ads-mcp). Precisa do Python com pipx e do arquivo google-ads.yaml com o token de desenvolvedor.' },
+  { label: 'n8n (oficial, da sua instância)', name: 'n8n', url: 'https://SEU-N8N/mcp-server/http', headers: { Authorization: 'Bearer ' }, on: true, help: 'No n8n: Settings → Instance-level MCP → ligue e crie um token de acesso. Troque SEU-N8N pelo endereço do seu n8n. Depois, em cada automação, ligue "Disponível no MCP".' },
   { label: 'Comando local (stdio)', name: 'meu-servidor', command: 'npx', args: ['-y', 'pacote-do-servidor'], on: true, help: 'Qualquer servidor MCP que rode por comando neste computador.' },
 ];
 export function McpExtras() {

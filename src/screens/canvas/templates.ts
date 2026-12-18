@@ -6,6 +6,7 @@ import { TEMPLATES_3D } from './templates3d';
 import { TEMPLATES_DEV, TEMPLATES_HUD } from './templatesDev';
 import { TEMPLATES_MKT } from './templatesMkt';
 import { TEMPLATES_GESTAO } from './templatesGestao';
+import { TEMPLATES_AUTO } from './templatesAuto';
 
 /**
  * Modelos prontos: escritos no mesmo formato das ferramentas da IA (tipo, ref, raia, x_m...),
@@ -13,7 +14,7 @@ import { TEMPLATES_GESTAO } from './templatesGestao';
  */
 type El = Record<string, unknown>;
 export type Template = { id: string; name: string; cat: string; desc: string; mode?: LayoutMode; gap?: { x: number; y: number }; els: El[]; links?: El[] };
-export const TEMPLATE_CATS = ['Elementos', 'Processos', 'Arquitetura', 'Painéis e IA', 'Técnicos', 'Negócios', 'Imóveis', '3D e orçamento', 'Horta e sítio', 'Dados e TI', 'Energia solar', 'Logística', 'Dev e produto', 'Marketing', 'Gestão de projetos'] as const;
+export const TEMPLATE_CATS = ['Elementos', 'Processos', 'Arquitetura', 'Painéis e IA', 'Técnicos', 'Negócios', 'Imóveis', '3D e orçamento', 'Horta e sítio', 'Dados e TI', 'Energia solar', 'Logística', 'Dev e produto', 'Marketing', 'Gestão de projetos', 'Automações'] as const;
 
 const f = (ref: string, text: string, more: El = {}): El => ({ ref, tipo: 'forma', forma: 'round', texto: text, ...more });
 const ic = (ref: string, text: string, icone: string, detalhe?: string, more: El = {}): El => f(ref, text, { icone, ...(detalhe ? { detalhe } : {}), ...more });
@@ -578,6 +579,7 @@ export const TEMPLATES: Template[] = [
   ...TEMPLATES_HUD,
   ...TEMPLATES_MKT,
   ...TEMPLATES_GESTAO,
+  ...TEMPLATES_AUTO,
 ];
 
 /** Monta o modelo na origem (0, 0): nós em coordenadas do quadro e ligações. */

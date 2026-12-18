@@ -116,7 +116,8 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - [x] Card de base do Notion e lista do ClickUp (status e nova tarefa)
 - [x] Fontes de dados: Meta Ads, Google Ads, ClickUp, CSV e Do quadro; gráfico vazio avisa "Sem dados"; gráfico Rosca
 - [x] Modelos de gestão: condomínio, obra, arquitetura e software; acabamento dos cards
-- [ ] Testar Meta, Google Ads e ClickUp com contas reais (precisa das chaves da pessoa)
+- [x] Automações com o n8n: passos no quadro, conversão quadro ↔ n8n (com IA e Sim/Não), API pública (criar, atualizar, ligar, execuções, webhook), card do fluxo, modelos, avisos de falha, MCP do n8n
+- [ ] Testar Meta, Google Ads, ClickUp e n8n com contas reais (precisa das chaves da pessoa)
 
 ## 0.16 — Área de marketing (sem servidor)
 - [x] Área Marketing no Novo espaço com 8 modelos: estratégia completa, estrutura de gestão, funil e metas, personas e jornada, plano de 90 dias com calendário, automações, plano de campanha e painel escuro.

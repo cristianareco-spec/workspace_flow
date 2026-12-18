@@ -42,6 +42,7 @@ import { CenaStudio } from './CenaStudio';
 import { CenaNode } from './CenaNode';
 import { DevNode } from './DevNode';
 import { DEV_SIZE, DEVICE_SIZE, newDev, type DevKind } from '../../data/dev';
+import { isN8nJson, n8nToBoard, newStep } from '../../data/n8n';
 import { newScene, type SceneData } from '../../data/scene';
 import { newBuild, type BuildData, type BuildKind } from '../../data/build';
 import { inkVar } from './sketch';
@@ -350,6 +351,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (kind === 'cena') { d = { ...newScene(), ...d }; size = { width: 640, height: 460 }; }
     if (kind === 'dev') {
       const dk = (d.kind as DevKind) ?? 'tela';
+      if (dk === 'passo' && typeof d.stepKey === 'string') { const sk = d.stepKey; delete d.stepKey; d = { ...newStep(sk), ...d, kind: 'passo' }; }
       d = { ...newDev(dk), ...d };
       const sz = dk === 'tela' ? DEVICE_SIZE[(d.device as keyof typeof DEVICE_SIZE) ?? 'celular'] : DEV_SIZE[dk];
       size = { width: sz.w, height: sz.h };
@@ -936,6 +938,16 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       if (!files.length && !text) return;
       e.preventDefault();
       if (text.startsWith(CLIP)) { pasteNodes(text); return; }
+      // Nós ou fluxo copiados do n8n (Ctrl+C no editor do n8n): viram passos de automação ligados.
+      if (/^\s*\{/.test(text) && /"nodes"/.test(text)) {
+        try {
+          const wf = JSON.parse(text);
+          if (isN8nJson(wf)) {
+            const r = n8nToBoard({ ...wf, connections: wf.connections ?? {} }, rf.screenToFlowPosition(mouse.current));
+            if (r.nodes.length) { addNodes(r.nodes, r.edges); say(`${r.nodes.length} passos do n8n colados`); return; }
+          }
+        } catch { /* não é JSON do n8n */ }
+      }
       ingest(files, files.length ? [] : [text]);
     };
     const onCopy = (e: ClipboardEvent) => {

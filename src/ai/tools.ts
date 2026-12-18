@@ -38,7 +38,7 @@ const KIND_IN: Record<string, TramaNode['type']> = {
   card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build', canteiro: 'canteiro', cena: 'cena', tela_app: 'dev',
 };
 /** Tipos da IA que viram o elemento de dev (subtipo em data.kind). */
-const DEV_TIPO: Record<string, DevKind> = { tela_app: 'tela', wireframe: 'tela', agente: 'agente', agente_ia: 'agente', dado: 'dado', linhagem: 'dado', terminal: 'terminal', ao_vivo: 'aovivo', github: 'github', pull_request: 'pr', notion: 'notion', base_notion: 'notion', notion_base: 'notion', clickup: 'clickup', lista_clickup: 'clickup' };
+const DEV_TIPO: Record<string, DevKind> = { tela_app: 'tela', wireframe: 'tela', agente: 'agente', agente_ia: 'agente', dado: 'dado', linhagem: 'dado', terminal: 'terminal', ao_vivo: 'aovivo', github: 'github', pull_request: 'pr', notion: 'notion', base_notion: 'notion', notion_base: 'notion', clickup: 'clickup', lista_clickup: 'clickup', passo: 'passo', passo_automacao: 'passo', automacao: 'passo', n8n: 'n8n', automacao_n8n: 'n8n' };
 for (const k of Object.keys(DEV_TIPO)) KIND_IN[k] = 'dev';
 /* Ligações: estilo. */
 const ESHAPE_IN: Record<string, string> = { suave: 'smooth', cotovelo: 'elbow', curva: 'curve', reta: 'straight' };

@@ -102,6 +102,17 @@ type Bridge = {
     clickupStatus: (taskId: string, status: string) => Promise<boolean>;
     clickupCriar: (listId: string, name: string) => Promise<{ id: string; url: string }>;
   };
+  /** n8n da própria pessoa (Cloud ou local) pela API pública: as automações rodam lá. */
+  n8n: {
+    status: () => Promise<{ connected: boolean; url: string; total?: number; error?: string }>;
+    setKey: (url: string, key: string) => Promise<boolean>;
+    workflows: () => Promise<N8nWorkflowInfo[]>;
+    workflow: (id: string) => Promise<N8nWorkflow & { id: string; active: boolean; url: string }>;
+    save: (wf: N8nWorkflow, id?: string) => Promise<{ id: string; url: string; active: boolean }>;
+    activate: (id: string, on: boolean) => Promise<boolean>;
+    executions: (id?: string, limit?: number) => Promise<N8nExecution[]>;
+    run: (path: string, payload?: unknown, test?: boolean) => Promise<{ status: number; body: string }>;
+  };
   /** Notion por integração (chave no cofre do app): bases de dados como card, só leitura. */
   notion: {
     status: () => Promise<{ token: boolean; user: string; workspace: string }>;
@@ -132,7 +143,7 @@ type Bridge = {
 };
 
 export type AgentId = 'claude' | 'codex' | 'gemini';
-export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'npm' | 'gh';
+export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'npm' | 'gh' | 'n8n';
 export type TermState = { buffer: string; running: boolean; preset?: TermPreset; cwd?: string };
 export type GitInfo = { branch: string; changed: { st: string; file: string }[]; commits: { hash: string; author: string; when: string; msg: string }[]; remote: string };
 export type DevChange = { files: { file: string; kind: string }[]; scan: ProjectScan; git: GitInfo | null; at: number };
@@ -196,6 +207,10 @@ export type NotionRow = { id: string; url: string; cells: Record<string, string>
 export type NotionTable = { id: string; title: string; url: string; icon?: string; props: NotionProp[]; rows: NotionRow[]; at: number; more?: boolean };
 
 /** Fonte de dados ligada a um gráfico. conta = conta de anúncios, lista do ClickUp ou link CSV. */
+export type N8nNode = { id?: string; name: string; type: string; typeVersion: number; position: [number, number]; parameters: Record<string, unknown>; webhookId?: string; credentials?: unknown; disabled?: boolean; notes?: string };
+export type N8nWorkflow = { name: string; nodes: N8nNode[]; connections: Record<string, Record<string, { node: string; type: string; index: number }[][]>>; settings?: Record<string, unknown> };
+export type N8nWorkflowInfo = { id: string; name: string; active: boolean; updatedAt: string; tags: string[]; nodes: number; types: string[] };
+export type N8nExecution = { id: string; workflowId: string; status: string; mode: string; startedAt: string; stoppedAt: string };
 export type GhRun = { id: number; name: string; title: string; branch: string; status: string; conclusion: string | null; url: string; actor: string; updated: string; event: string };
 export type DataProvider = 'quadro' | 'meta' | 'gads' | 'clickup' | 'csv';
 export type DataSrc = { p: DataProvider; conta: string; contaNome?: string; metrica: string; dias?: number; /** quadro: coluna somada e coluna que agrupa */ campo?: string; agrupar?: string };

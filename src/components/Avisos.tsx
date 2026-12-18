@@ -24,9 +24,9 @@ export type Aviso = {
   ref?: string; url?: string; tone?: 'ok' | 'erro' | 'andamento';
 };
 export type AvisoPrefs = {
-  on: boolean; previa: boolean; som: boolean; silencio: string[]; repos: string[];
+  on: boolean; previa: boolean; som: boolean; silencio: string[]; repos: string[]; n8n: boolean;
 };
-const PREFS0: AvisoPrefs = { on: true, previa: true, som: false, silencio: [], repos: [] };
+const PREFS0: AvisoPrefs = { on: true, previa: true, som: false, silencio: [], repos: [], n8n: true };
 const loadPrefs = (): AvisoPrefs => { try { return { ...PREFS0, ...JSON.parse(localStorage.getItem('trama.avisos') || '{}') }; } catch { return PREFS0; } };
 
 type St = {
@@ -50,7 +50,7 @@ export const useAvisos = create<St>((set, get) => ({
     if (desktop && !document.hasFocus() && 'Notification' in window) {
       try {
         const sv = serviceOf(a.svc);
-        const n = new Notification(`${a.title}${sv && a.svc !== 'github' ? ` · ${sv.name}` : ''}`, { body: p.previa ? a.body : 'Nova mensagem', silent: !p.som, tag: av.id });
+        const n = new Notification(`${a.title}${sv && !isSys(a.svc) ? ` · ${sv.name}` : ''}`, { body: p.previa ? a.body : 'Nova mensagem', silent: !p.som, tag: av.id });
         n.onclick = () => { window.focus(); openAviso(av); };
       } catch { /* sistema sem avisos */ }
     }
@@ -83,7 +83,9 @@ const ago = (t: number, now: number) => { const s = Math.round((now - t) / 1000)
 const initials = (n: string) => n.replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '•';
 
 const GH = { id: 'github', name: 'GitHub', color: '#1F2328', svg: '<path d="M9 19c-4 1.3-4-2-6-2.5m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.7 4.7 0 0 0-1.3-3.2 4.4 4.4 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C6.8 2.3 5.8 2.6 5.8 2.6a4.4 4.4 0 0 0-.1 3.2A4.7 4.7 0 0 0 4.4 9c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>' };
-const svcOf = (id: string) => (id === 'github' ? GH : serviceOf(id));
+const N8N = { id: 'n8n', name: 'n8n', color: '#EA4B71', svg: '<circle cx="4.5" cy="12" r="2.2"/><circle cx="12" cy="7" r="2.2"/><circle cx="12" cy="17" r="2.2"/><circle cx="19.5" cy="12" r="2.2"/><path d="M6.6 11 10 8M6.6 13 10 16M14.2 7.6l3.3 3M14.2 16.4l3.3-3"/>' };
+const svcOf = (id: string) => (id === 'github' ? GH : id === 'n8n' ? N8N : serviceOf(id));
+const isSys = (id: string) => id === 'github' || id === 'n8n';
 
 function Card({ a, now, idx }: { a: Aviso; now: number; idx: number }) {
   const dismiss = useAvisos((s) => s.dismiss);
@@ -107,14 +109,14 @@ function Card({ a, now, idx }: { a: Aviso; now: number; idx: number }) {
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <span className="av-side" />
       <div className="av-who">
-        {a.icon ? <img className="av-pic" src={a.icon} alt="" referrerPolicy="no-referrer" /> : <span className="av-pic av-ini">{a.svc === 'github' ? <Icon name="cpu" size={16} /> : initials(a.title)}</span>}
+        {a.icon ? <img className="av-pic" src={a.icon} alt="" referrerPolicy="no-referrer" /> : <span className="av-pic av-ini">{isSys(a.svc) ? <Icon name="cpu" size={16} /> : initials(a.title)}</span>}
         {s && <span className="av-svc" title={s.name}><svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ color: s.color }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: s.svg }} /></span>}
       </div>
       <button className="av-main" onClick={() => openAviso(a)} aria-label={`Abrir: ${a.title}`}>
         <span className="av-top"><b className="ell">{a.title}</b><small>{s?.name} · {ago(a.at, now)}</small></span>
-        <span className="av-body">{previa || a.svc === 'github' ? a.body || 'Nova mensagem' : 'Nova mensagem'}</span>
+        <span className="av-body">{previa || isSys(a.svc) ? a.body || 'Nova mensagem' : 'Nova mensagem'}</span>
         <span className="av-acts">
-          <span className="av-go">{a.svc === 'github' ? 'Ver execução' : 'Responder'}<Icon name="arrow" size={12} /></span>
+          <span className="av-go">{isSys(a.svc) ? 'Ver execução' : 'Responder'}<Icon name="arrow" size={12} /></span>
         </span>
       </button>
       <button className="av-x" aria-label="Dispensar aviso" title="Dispensar" onClick={() => dismiss(a.id)}><Icon name="x" size={12} /></button>
@@ -130,6 +132,7 @@ export function Avisos() {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 20000); return () => window.clearInterval(t); }, []);
   useDeployWatch();
+  useN8nWatch();
   const shown = list.slice(0, 4);
   return (
     <div className="av-stack" aria-live="polite">
@@ -181,6 +184,34 @@ function useDeployWatch() {
   }, [repos]);
 }
 
+/** Automações do n8n que falharam: a cada 2 minutos olha as últimas execuções. */
+function useN8nWatch() {
+  const on = useAvisos((s) => s.prefs.n8n && s.prefs.on);
+  const seen = useRef(new Set<string>());
+  useEffect(() => {
+    if (!desktop?.n8n || !on) return;
+    let alive = true;
+    let first = true;
+    let names = new Map<string, string>();
+    const tick = async () => {
+      const st = await desktop!.n8n.status().catch(() => null);
+      if (!st?.connected || !alive) return;
+      const ex = await desktop!.n8n.executions(undefined, 20).catch(() => []);
+      if (ex.some((x) => !names.has(x.workflowId))) names = new Map((await desktop!.n8n.workflows().catch(() => [])).map((w) => [w.id, w.name]));
+      for (const x of ex) {
+        if (seen.current.has(x.id)) continue;
+        seen.current.add(x.id);
+        if (first || (x.status !== 'error' && x.status !== 'crashed')) continue;
+        useAvisos.getState().push({ svc: 'n8n', title: `${names.get(x.workflowId) ?? 'Automação'} falhou`, body: `Execução ${x.id}${x.mode ? ` · ${x.mode}` : ''}. Abra para ver em qual passo parou.`, url: `${st.url}/workflow/${x.workflowId}/executions/${x.id}`, tone: 'erro' });
+      }
+      first = false;
+    };
+    void tick();
+    const t = window.setInterval(() => void tick(), 120_000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, [on]);
+}
+
 /** Ajustes → Avisos. */
 export function AvisosPrefs() {
   const prefs = useAvisos((s) => s.prefs);
@@ -216,6 +247,7 @@ export function AvisosPrefs() {
         })}
       </div>
       <p className="t3" style={{ fontSize: 11.5, margin: '6px 0 0' }}>Funciona com as conversas que você já abriu em Conversas (Ctrl+Shift+M). Elas ficam carregadas em segundo plano, então o aviso chega mesmo com o painel fechado.</p>
+      <div className="av-pref"><span><b>Automações do n8n que falharem</b><small>Avisa quando uma automação conectada em Ajustes → Automações (n8n) dá erro.</small></span>{sw(prefs.n8n, () => setPrefs({ n8n: !prefs.n8n }), 'Avisar falhas do n8n')}</div>
       <h4 className="av-h">Deploys e testes (GitHub Actions)</h4>
       <div className="row" style={{ gap: 6 }}>
         <input className="sp-input" value={repo} onChange={(e) => setRepo(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addRepo(); }} placeholder="dono/repositorio ou link do GitHub" aria-label="Repositório" style={{ flex: 1 }} />

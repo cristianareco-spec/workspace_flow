@@ -5,7 +5,7 @@ import { Avatar, Icon } from '../components/ui';
 import { Combobox } from '../components/Select';
 import { desktop, exportText, importText, type McpConfig, type Provider } from '../platform';
 import { useUpdate } from '../updates';
-import { Contas, FontesDados, McpExtras, MinhaConta } from './Conexoes';
+import { Contas, FontesDados, N8nConexao, McpExtras, MinhaConta } from './Conexoes';
 import { AvisosPrefs } from '../components/Avisos';
 
 const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; hint: string }[] = [
@@ -14,7 +14,7 @@ const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; 
   { id: 'gemini', name: 'Gemini', company: 'Google', keyUrl: 'https://aistudio.google.com/apikey', hint: 'AIza…' },
 ];
 
-type Sec = 'perfil' | 'ia' | 'conta' | 'contas' | 'fontes' | 'avisos' | 'mcpx' | 'mcp' | 'dados' | 'atualizacoes';
+type Sec = 'perfil' | 'ia' | 'conta' | 'contas' | 'fontes' | 'n8n' | 'avisos' | 'mcpx' | 'mcp' | 'dados' | 'atualizacoes';
 
 export default function Ajustes() {
   const [sec, setSec] = useState<Sec>(() => (new URLSearchParams(location.search).get('secao') as Sec) || 'contas');
@@ -29,6 +29,7 @@ export default function Ajustes() {
           <span className="lbl mono t3">INTEGRAÇÕES</span>
           {item('contas', 'Contas conectadas')}
           {item('fontes', 'Dados conectados (anúncios e tarefas)')}
+          {item('n8n', 'Automações (n8n)')}
           {item('avisos', 'Avisos (mensagens e deploys)')}
           {item('conta', 'Usar minha conta de IA')}
           {item('ia', 'Chaves de API das IAs')}
@@ -44,6 +45,7 @@ export default function Ajustes() {
           {sec === 'conta' && <MinhaConta />}
           {sec === 'contas' && <Contas />}
           {sec === 'fontes' && <FontesDados />}
+          {sec === 'n8n' && <N8nConexao />}
           {sec === 'avisos' && <AvisosPrefs />}
           {sec === 'mcpx' && <McpExtras />}
           {sec === 'mcp' && <Mcp />}

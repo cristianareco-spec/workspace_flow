@@ -47,6 +47,8 @@ const PRESETS = {
   cursor: { name: 'Cursor Agent', cmd: 'cursor-agent', bin: 'cursor-agent' },
   npm: { name: 'npm run dev', cmd: 'npm run dev', bin: 'npm' },
   gh: { name: 'GitHub CLI (login)', cmd: 'gh auth login', bin: 'gh' },
+  // n8n no próprio computador (instalado pela pessoa via npm; o Trama não embute o n8n).
+  n8n: { name: 'n8n neste computador', cmd: 'npx n8n', bin: 'npx' },
 };
 
 function shell() {

@@ -18,6 +18,24 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'automacoes', title: 'Automações com o n8n', icon: 'conn', version: '0.17',
+    what: 'Desenhe a automação no quadro (gatilho, WhatsApp, planilha, condição, IA…) e envie para o seu n8n, que executa. Liga, desliga, executa e mostra se deu certo, sem sair do Trama.',
+    img: '/guia/automacoes-n8n.png', imgAlt: 'Passos de automação ligados no quadro: webhook, condição com Sim e Não, planilha, WhatsApp e Slack, e o card do n8n',
+    steps: [
+      'Em Ajustes → Automações (n8n), cole o endereço do seu n8n e a chave da API (n8n → Settings → n8n API).',
+      'No quadro, clique no + e abra o grupo Automação. Comece por um gatilho (Webhook, Agendamento, Formulário…) e ligue os próximos passos.',
+      'Dois cliques num passo para preencher (mensagem, endereço, código). Do passo Se saem duas ligações: Sim e Não.',
+      'Selecione um passo e clique em Enviar para o n8n. Aparece o card do fluxo: ligue o interruptor para ele rodar sozinho.',
+    ],
+    tips: [
+      'Copiou nós no editor do n8n? Aperte Ctrl+V no quadro e eles viram passos ligados. O botão Copiar faz o caminho de volta.',
+      'Senhas do Gmail, WhatsApp e Slack ficam nas Credenciais do n8n, nunca no Trama.',
+      'Sem n8n? Use o n8n Cloud ou, no card do n8n, Rodar no computador.',
+      'Se uma automação falhar, um aviso aparece no canto esquerdo (Ajustes → Avisos).',
+      'Peça ao Claude: "automatize: quando chegar lead do site, salve na planilha e mande boas-vindas no WhatsApp".',
+    ],
+  },
+  {
     id: 'avisos', title: 'Avisos de mensagens e deploys', icon: 'chat', version: '0.17',
     what: 'Chegou mensagem no WhatsApp, Slack, Discord ou Gmail abertos em Conversas, ou um deploy terminou no GitHub? Um cartão desliza no canto esquerdo com o ícone, quem mandou e o começo da mensagem.',
     img: '/guia/avisos.png', imgAlt: 'Cartão de aviso do WhatsApp com foto, nome, mensagem e botão Responder',
