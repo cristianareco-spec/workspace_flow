@@ -7,6 +7,7 @@ const { BrowserWindow, Menu, WebContentsView, clipboard, dialog, ipcMain, sessio
 const { readerScript } = require('./page-reader.cjs');
 
 const PARTITION = 'persist:trama-navegador';
+const COM_PARTITION = 'persist:trama-conversas';
 const TABS = 40; // faixa das abas (também a altura dos botões da janela no Windows)
 const BAR = 84; // abas + barra de endereço
 
@@ -342,6 +343,7 @@ function setup({ FILES, getMain, overlay, explain }) {
     sesReady = true;
     const ses = session.fromPartition(PARTITION);
     require('./identity.cjs').apply(ses);
+    require('./identity.cjs').apply(session.fromPartition(COM_PARTITION));
     for (const dir of store.complementos) loadExt(dir).catch(() => {});
   }
   const exts = () => session.fromPartition(PARTITION).extensions || session.fromPartition(PARTITION);
@@ -401,6 +403,13 @@ function setup({ FILES, getMain, overlay, explain }) {
   }
 
   ipcMain.handle('browser:open', (_e, url) => open(url));
+  // "Abrir no Chrome": entrega o link ao navegador padrão do computador (só https).
+  ipcMain.handle('browser:external', (e, url) => {
+    if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.');
+    const u = String(url || '');
+    if (!/^https:\/\//i.test(u)) throw new Error('Só links https.');
+    return shell.openExternal(u);
+  });
 
   // Barra do navegador (só a janela do navegador fala por estes canais)
   const fromBar = (e) => !!win && e.sender === win.webContents;
@@ -526,14 +535,25 @@ function setup({ FILES, getMain, overlay, explain }) {
       prefs.contextIsolation = true;
       prefs.sandbox = true;
       prefs.webSecurity = true;
-      params.partition = PARTITION;
+      // Só duas sessões: a do navegador e a isolada das conversas.
+      params.partition = params.partition === COM_PARTITION ? COM_PARTITION : PARTITION;
+      // Nas conversas, a ponte de avisos (só repassa os avisos que o próprio site mostraria).
+      if (params.partition === COM_PARTITION) prefs.preload = path.join(__dirname, 'com-preload.cjs');
       if (params.src && !/^(https?|about|data):/i.test(params.src)) e.preventDefault();
     });
     win.webContents.on('did-attach-webview', (_e, wc) => {
       guests.add(wc.id);
       wc.once('destroyed', () => guests.delete(wc.id));
-      // Links que abririam outra janela abrem na mesma tela.
-      wc.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) wc.loadURL(url); return { action: 'deny' }; });
+      // Links que abririam outra janela abrem na mesma tela. Nas conversas (WhatsApp, Slack…),
+      // um link de outro site abre no navegador do Trama, para não tirar a pessoa da conversa.
+      const isCom = wc.session === session.fromPartition(COM_PARTITION);
+      wc.setWindowOpenHandler(({ url }) => {
+        if (!/^https?:/i.test(url)) return { action: 'deny' };
+        let same = false;
+        try { same = new URL(url).hostname.split('.').slice(-2).join('.') === new URL(wc.getURL()).hostname.split('.').slice(-2).join('.'); } catch { /* endereço inválido */ }
+        if (isCom && !same) open(url); else wc.loadURL(url);
+        return { action: 'deny' };
+      });
       wc.on('will-navigate', (ev, url) => { if (!/^(https?|about|data):/i.test(url)) ev.preventDefault(); });
     });
   }

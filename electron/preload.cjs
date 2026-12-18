@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld('trama', {
   },
   browser: {
     open: (url) => ipcRenderer.invoke('browser:open', url),
+    external: (url) => ipcRenderer.invoke('browser:external', url),
     makeDefault: () => ipcRenderer.invoke('browser:makeDefault'),
     read: (req) => ipcRenderer.invoke('browser:read', req),
     onLive: (cb) => {
@@ -72,6 +73,11 @@ contextBridge.exposeInMainWorld('trama', {
     choose: (id) => ipcRenderer.invoke('rec:choose', id),
   },
   accounts: {
+    onOpenCom: (cb) => {
+      const h = (_e, id) => cb(id);
+      ipcRenderer.on('com:open', h);
+      return () => ipcRenderer.removeListener('com:open', h);
+    },
     status: () => ipcRenderer.invoke('accounts:status'),
     connect: (id) => ipcRenderer.invoke('accounts:connect', id),
     disconnect: (id) => ipcRenderer.invoke('accounts:disconnect', id),
@@ -110,11 +116,27 @@ contextBridge.exposeInMainWorld('trama', {
       return () => ipcRenderer.removeListener('term:exit', h);
     },
   },
+  dados: {
+    status: () => ipcRenderer.invoke('dados:status'),
+    setKey: (p, v) => ipcRenderer.invoke('dados:setKey', p, v),
+    contas: (p) => ipcRenderer.invoke('dados:contas', p),
+    serie: (src) => ipcRenderer.invoke('dados:serie', src),
+    clickupTabela: (id) => ipcRenderer.invoke('dados:clickupTabela', id),
+    clickupStatus: (task, status) => ipcRenderer.invoke('dados:clickupStatus', task, status),
+    clickupCriar: (list, name) => ipcRenderer.invoke('dados:clickupCriar', list, name),
+  },
+  notion: {
+    status: () => ipcRenderer.invoke('notion:status'),
+    setToken: (t) => ipcRenderer.invoke('notion:setToken', t),
+    databases: () => ipcRenderer.invoke('notion:databases'),
+    query: (id) => ipcRenderer.invoke('notion:query', id),
+  },
   github: {
     status: () => ipcRenderer.invoke('github:status'),
     setToken: (t) => ipcRenderer.invoke('github:setToken', t),
     prs: (owner, repo) => ipcRenderer.invoke('github:prs', owner, repo),
     files: (owner, repo, n) => ipcRenderer.invoke('github:files', owner, repo, n),
+    runs: (owner, repo) => ipcRenderer.invoke('github:runs', owner, repo),
   },
   agents: {
     status: () => ipcRenderer.invoke('agents:status'),

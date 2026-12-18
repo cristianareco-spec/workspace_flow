@@ -1,3 +1,4 @@
+import { useConversas } from '../../components/Conversas';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Link } from 'react-router-dom';
@@ -411,9 +412,24 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
         {small('Exportar imagem', 'download', onExport, 'Ctrl+Shift+E')}
         {small('Atalhos do teclado', 'keyboard', onKeys, '?')}
         <span className="divider-v" style={{ margin: '0 4px' }} />
+        <ConversasBtn />
         <button className={`btn ${aiOn ? 'on' : 'g'}`} style={{ height: 36 }} onClick={onClaude} aria-pressed={aiOn}><Icon name="spark" />Claude<span className="kbd" style={{ marginLeft: 2 }}>⌘J</span></button>
       </div>
     </div>
+  );
+}
+
+/** Abre o painel Conversas (WhatsApp, Telegram, Slack…) ao lado do quadro. */
+function ConversasBtn() {
+  const on = useConversas((s) => s.open);
+  const total = useConversas((s) => Object.values(s.unread).reduce((a, b) => a + b, 0));
+  return (
+    <span className="tt">
+      <button className={`btn ${on ? 'on' : 'g'} cv-com-btn`} style={{ height: 36 }} onClick={() => useConversas.getState().toggle()} aria-pressed={on}>
+        <Icon name="chat" />Conversas{total > 0 && <i className="cv-com-badge in">{total > 99 ? '99+' : total}</i>}
+      </button>
+      <span className="tip"><span className="tipb">WhatsApp, Telegram, Slack, Discord, Gather, Teams e e-mail ao lado do quadro<span className="kbd">Ctrl+Shift+M</span></span></span>
+    </span>
   );
 }
 
@@ -439,8 +455,8 @@ export type QuickKind =
   | 'step' | 'decision' | 'note' | 'shape' | 'diamond' | 'pill' | 'text'
   | 'card' | 'hub' | 'group' | 'pin' | 'table'
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
-  | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
-  | 'embed' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
+  | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-rosca' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
+  | 'embed' | 'dev-notion' | 'dev-clickup' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
   | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
@@ -467,6 +483,10 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'app-terminal': { label: 'Terminal', kind: 'app', extra: { app: 'terminal' }, w: 340, h: 240, group: 'Apps' },
   'app-painel': { label: 'Painel de KPIs', kind: 'app', extra: { app: 'painel' }, w: 360, h: 200, group: 'Apps' },
   embed: { label: 'Arquivo conectado', kind: 'embed', w: 620, h: 440, group: 'Conectar', icon: 'plug' },
+  'dev-notion': { label: 'Base do Notion (tabela e quadro)', kind: 'dev', extra: { kind: 'notion' }, w: 640, h: 420, group: 'Conectar', icon: 'stack' },
+  'dev-clickup': { label: 'Lista do ClickUp (tarefas)', kind: 'dev', extra: { kind: 'clickup' }, w: 640, h: 420, group: 'Conectar', icon: 'check' },
+  'com-whatsapp': { label: 'WhatsApp no quadro', kind: 'embed', extra: { service: 'whatsapp', url: 'https://web.whatsapp.com/', title: 'WhatsApp' }, w: 460, h: 620, group: 'Conectar', icon: 'chat' },
+  'com-slack': { label: 'Slack no quadro', kind: 'embed', extra: { service: 'slack', url: 'https://app.slack.com/client', title: 'Slack' }, w: 560, h: 560, group: 'Conectar', icon: 'chat' },
   'w-metrica': { label: 'Métrica', kind: 'widget', extra: { kind: 'metrica' }, w: 220, h: 150, group: 'Widgets' },
   'w-barras': { label: 'Barras', kind: 'widget', extra: { kind: 'barras' }, w: 300, h: 150, group: 'Widgets' },
   'w-linha': { label: 'Linha', kind: 'widget', extra: { kind: 'linha' }, w: 300, h: 150, group: 'Widgets' },
@@ -475,6 +495,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'w-nivel': { label: 'Nível', kind: 'widget', extra: { kind: 'nivel' }, w: 220, h: 110, group: 'Widgets' },
   'w-status': { label: 'Lista de status', kind: 'widget', extra: { kind: 'status' }, w: 280, h: 150, group: 'Widgets' },
   'w-anel': { label: 'Anel de meta (KPI)', kind: 'widget', extra: { kind: 'anel' }, w: 220, h: 230, group: 'Widgets' },
+  'w-rosca': { label: 'Rosca (partes do todo)', kind: 'widget', extra: { kind: 'rosca' }, w: 320, h: 220, group: 'Widgets' },
   'w-ranking': { label: 'Ranking', kind: 'widget', extra: { kind: 'ranking' }, w: 280, h: 220, group: 'Widgets' },
   'w-pessoa': { label: 'Cartão de pessoa', kind: 'widget', extra: { kind: 'pessoa' }, w: 260, h: 200, group: 'Widgets' },
   'w-cartaz': { label: 'Cartaz com chips', kind: 'widget', extra: { kind: 'cartaz' }, w: 360, h: 420, group: 'Widgets' },

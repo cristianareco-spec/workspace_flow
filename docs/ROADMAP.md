@@ -109,6 +109,15 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - [x] Tela Entrar: conta do dono na primeira abertura, perfis da equipe, PIN opcional guardado embaralhado (PBKDF2), Sair.
 - [x] Papéis locais: Dono (tudo, não pode ser removido), Admin, Editor, Leitor (quadro só leitura).
 
+## 0.17 — Conversas, avisos, dados reais e gestão de projetos (sem servidor)
+
+- [x] Painel Conversas com 14 serviços em sessão isolada; Abrir no Chrome (o Electron já é Chromium e segue atualizado)
+- [x] Avisos na tela: mensagens (ponte de notificação do próprio site) e deploys do GitHub Actions; prévia, som e serviços em Ajustes
+- [x] Card de base do Notion e lista do ClickUp (status e nova tarefa)
+- [x] Fontes de dados: Meta Ads, Google Ads, ClickUp, CSV e Do quadro; gráfico vazio avisa "Sem dados"; gráfico Rosca
+- [x] Modelos de gestão: condomínio, obra, arquitetura e software; acabamento dos cards
+- [ ] Testar Meta, Google Ads e ClickUp com contas reais (precisa das chaves da pessoa)
+
 ## 0.16 — Área de marketing (sem servidor)
 - [x] Área Marketing no Novo espaço com 8 modelos: estratégia completa, estrutura de gestão, funil e metas, personas e jornada, plano de 90 dias com calendário, automações, plano de campanha e painel escuro.
 - [x] Assistente de estratégia: 8 perguntas e o quadro sai montado, com metas calculadas por segmento (funil, valor dos clientes, CAC, retorno, verba por canal).

@@ -38,7 +38,7 @@ const KIND_IN: Record<string, TramaNode['type']> = {
   card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build', canteiro: 'canteiro', cena: 'cena', tela_app: 'dev',
 };
 /** Tipos da IA que viram o elemento de dev (subtipo em data.kind). */
-const DEV_TIPO: Record<string, DevKind> = { tela_app: 'tela', wireframe: 'tela', agente: 'agente', agente_ia: 'agente', dado: 'dado', linhagem: 'dado', terminal: 'terminal', ao_vivo: 'aovivo', github: 'github', pull_request: 'pr' };
+const DEV_TIPO: Record<string, DevKind> = { tela_app: 'tela', wireframe: 'tela', agente: 'agente', agente_ia: 'agente', dado: 'dado', linhagem: 'dado', terminal: 'terminal', ao_vivo: 'aovivo', github: 'github', pull_request: 'pr', notion: 'notion', base_notion: 'notion', notion_base: 'notion', clickup: 'clickup', lista_clickup: 'clickup' };
 for (const k of Object.keys(DEV_TIPO)) KIND_IN[k] = 'dev';
 /* Ligações: estilo. */
 const ESHAPE_IN: Record<string, string> = { suave: 'smooth', cotovelo: 'elbow', curva: 'curve', reta: 'straight' };
@@ -226,6 +226,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
     if (Array.isArray(d.tags)) out.etiquetas = (d.tags as { t: string; c?: string }[]).map((g) => ({ texto: g.t, ...(g.c ? { cor: g.c } : {}) }));
     if (Array.isArray(d.people)) out.pessoas = d.people; if (d.comments) out.comentarios = d.comments; if (d.files) out.anexos_qtd = d.files;
     if (d.priority) out.prioridade = d.priority; if (d.dark) out.escuro = true; if (d.collapsed) out.recolhido = true;
+    if (d.accent) out.acabamento = d.accent;
   }
   if (n.type === 'hub') { if (d.shape) out.formato_hub = d.shape; if (d.glow === false) out.brilho = false; if (d.collapsed) out.recolhido = true; }
   if (n.type === 'app') { out.app = d.app; out.conteudo = d.content; }
@@ -237,6 +238,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
     if (d.kind === 'interruptor' || (d.kind === 'pessoa' && d.on != null)) out.ligado = !!d.on;
     if (d.dark) out.escuro = true;
     if (Array.isArray(d.items)) { delete out.itens; out.linhas = (d.items as { t: string; s?: string; v?: string }[]).map((i) => ({ nome: i.t, ...(i.s ? { status: i.s } : {}), ...(i.v ? { valor: i.v } : {}) })); }
+    if (d.src) out.fonte = d.src;
   }
   if (n.type === 'cena') { Object.assign(out, sceneToSpec(normScene(d))); delete out.cor; }
   if (n.type === 'dev') { const sp = devToSpec(d as DevData); out.tipo = sp.elemento === 'tela' ? 'tela_app' : sp.elemento === 'aovivo' ? 'ao_vivo' : sp.elemento === 'pr' ? 'pull_request' : sp.elemento; delete sp.elemento; Object.assign(out, sp); }
@@ -368,6 +370,7 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (p.prioridade !== undefined) d.priority = ['alta', 'media', 'baixa'].includes(String(p.prioridade)) ? p.prioridade : undefined;
     if (p.escuro !== undefined) d.dark = !!p.escuro || undefined;
     if (p.recolhido !== undefined) d.collapsed = !!p.recolhido || undefined;
+    if (p.acabamento !== undefined) d.accent = ['topo', 'lado', 'sombra'].includes(String(p.acabamento)) ? p.acabamento : undefined;
   } else if (type === 'hub') {
     set('title', str(p.titulo ?? p.texto)); if (p.detalhe !== undefined) d.sub = str(p.detalhe) || undefined;
     const ic = str(p.icone); if (ic !== undefined) d.icon = TECH_ICONS[ic] ? ic : undefined;
@@ -448,6 +451,10 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (p.ligado !== undefined) d.on = !!p.ligado;
     if (p.escuro !== undefined) d.dark = !!p.escuro || undefined;
     if (Array.isArray(p.linhas)) d.items = (p.linhas as unknown[]).map((r) => typeof r === 'string' ? { t: r } : { t: String((r as Rec).nome ?? ''), ...(str((r as Rec).status) ? { s: str((r as Rec).status) } : {}), ...(str((r as Rec).valor) ? { v: str((r as Rec).valor) } : {}) });
+    if (p.fonte && typeof p.fonte === 'object') {
+      const f = p.fonte as Rec;
+      if (['quadro', 'meta', 'gads', 'clickup', 'csv'].includes(String(f.p))) d.src = { p: f.p, conta: String(f.conta ?? ''), metrica: String(f.metrica ?? ''), ...(num(f.dias) ? { dias: num(f.dias) } : {}), ...(str(f.campo) ? { campo: str(f.campo) } : {}), ...(str(f.agrupar) ? { agrupar: str(f.agrupar) } : {}) };
+    } else if (p.fonte === null) d.src = undefined;
   } else if (type === 'opening') {
     const k = String(p.tipo_abertura ?? '');
     if (['porta', 'porta-dupla', 'correr', 'janela'].includes(k)) d.kind = k;
@@ -742,6 +749,8 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
     });
   }
   const linkPairs = (Array.isArray(links) ? (links as Rec[]) : []).map((l) => [ids.get(String(l.de)) ?? String(l.de), ids.get(String(l.para)) ?? String(l.para)] as [string, string]);
+  // Gráfico ligado a uma base criada na mesma chamada: troca a ref pelo id real.
+  created.forEach((c) => { const sr = (c.data as { src?: { p: string; conta: string } }).src; if (sr?.p === 'quadro' && ids.has(sr.conta)) sr.conta = ids.get(sr.conta)!; });
   const at = (id: string) => created.find((c) => c.id === id)!;
 
   // Processo em raias: colunas pela ordem do fluxo, linha pela raia; a raia cresce para caber.

@@ -18,6 +18,59 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'avisos', title: 'Avisos de mensagens e deploys', icon: 'chat', version: '0.17',
+    what: 'Chegou mensagem no WhatsApp, Slack, Discord ou Gmail abertos em Conversas, ou um deploy terminou no GitHub? Um cartão desliza no canto esquerdo com o ícone, quem mandou e o começo da mensagem.',
+    img: '/guia/avisos.png', imgAlt: 'Cartão de aviso do WhatsApp com foto, nome, mensagem e botão Responder',
+    steps: [
+      'Abra Conversas (Ctrl+Shift+M) e entre no serviço uma vez (QR code no WhatsApp, login nos outros).',
+      'Pode fechar o painel: a conversa fica carregada e o aviso chega mesmo assim.',
+      'Clique em Responder no cartão: o Trama abre a conversa certa.',
+      'Para deploys, vá em Ajustes → Avisos e escreva o repositório (dono/repositorio).',
+    ],
+    tips: [
+      'O aviso é o mesmo que o site daria no Chrome. O Trama não lê suas conversas.',
+      'Em reunião ou tela compartilhada, desligue Mostrar o começo da mensagem.',
+      'Com o Trama minimizado, o aviso também aparece no Windows ou no macOS.',
+    ],
+  },
+  {
+    id: 'graficos-dados', title: 'Gráficos com dados do quadro', icon: 'target', version: '0.17',
+    what: 'Gráfico novo não inventa números: ele avisa que não tem dados e pede uma base. Ligue o gráfico a uma base do Notion ou ClickUp, a um checklist ou aos cards do fluxo, e ele se atualiza sozinho.',
+    img: '/guia/graficos-quadro.png', imgAlt: 'Rosca ligada à base Chamados dos moradores, agrupada por Status',
+    steps: [
+      'Crie um gráfico pelo + (Barras, Linha, Rosca, Métrica…). Ele aparece com Sem dados para mostrar.',
+      'Clique em Conectar dados. No painel, em Dados reais, escolha Do quadro.',
+      'Escolha a origem (a base, o checklist ou os cards) e o cálculo: contar, somar, média ou % concluído.',
+      'Escolha como agrupar (por Status, por Responsável…). Uma linha tracejada DADOS mostra de onde vêm os números.',
+    ],
+    tips: [
+      'Rosca serve para partes do todo, barras para comparar, linha para acompanhar no tempo.',
+      'Meta Ads, Google Ads, ClickUp e planilha CSV também alimentam gráficos (Ajustes → Dados conectados).',
+      'Prefere digitar? Dê dois cliques no gráfico e escolha Manual.',
+    ],
+  },
+  {
+    id: 'conversas', title: 'Conversas ao lado do fluxo', icon: 'chat', version: '0.17',
+    what: 'WhatsApp, Telegram, Slack, Discord, Teams, Meet, Gather, Gmail e outros num painel ao lado do quadro, em uma sessão isolada só deste computador.',
+    img: '/guia/conversas.png', imgAlt: 'Painel Conversas com WhatsApp aberto ao lado do quadro',
+    steps: ['Clique em Conversas na barra de baixo (ou Ctrl+Shift+M).', 'Escolha o serviço no trilho de ícones e entre (QR code no WhatsApp).', 'Use o botão de quadro para colocar a conversa como card, ou Abrir no Chrome.'],
+    tips: ['O Trama nunca guarda senha: só a sessão do navegador, neste computador.', 'Ajustes → Contas → Sair e apagar sessão desconecta tudo.'],
+  },
+  {
+    id: 'notion-base', title: 'Base do Notion e lista do ClickUp como card', icon: 'stack', version: '0.17',
+    what: 'Uma base de dados vira um card que você redimensiona, filtra e abre: tabela, quadro por status ou lista, com detalhe de cada linha.',
+    img: '/guia/notion-base.png', imgAlt: 'Card da base do Notion em tabela com o detalhe de uma linha aberto',
+    steps: ['No +, grupo Conectar, escolha Base do Notion ou Lista do ClickUp.', 'Cole a chave da integração (fica no cofre do app) e escolha a base.', 'Troque entre Tabela, Quadro e Lista, busque e clique numa linha para ver tudo.', 'Trazer para o quadro transforma as linhas em cards ligados.'],
+    tips: ['No ClickUp dá para mudar o status e criar tarefa sem sair do Trama.', 'Copiar como planilha leva a tabela para Excel ou Google Planilhas.'],
+  },
+  {
+    id: 'gestao', title: 'Gestão de projetos: condomínio, obra, arquitetura e software', icon: 'check', version: '0.17',
+    what: 'Quatro modelos completos de gestão, com cards de acabamento colorido, base de dados, gráficos e checklist.',
+    img: '/guia/gestao-condominio.png', imgAlt: 'Modelo de gestão de condomínio com cards, base de chamados e gráficos',
+    steps: ['Clique em Novo espaço e escolha a área Gestão de projetos.', 'Escolha Condomínio, Obra, Arquitetura ou Software.', 'No painel de estilo, Acabamento do card troca entre faixa, cor no topo, cor na lateral e sombra colorida.'],
+    tips: ['Os gráficos dos modelos podem ser ligados à base do próprio quadro em Dados reais → Do quadro.'],
+  },
+  {
     id: 'marketing', title: 'Marketing: estratégia montada para você', icon: 'target', version: '0.16',
     what: 'Responda 8 perguntas sobre o seu negócio e o Trama desenha a estratégia inteira: metas do funil, custo por cliente, retorno, verba por canal, time, público, plano de 90 dias, calendário, automações e painel.',
     img: '/guia/marketing-assistente.png', imgAlt: 'Assistente de estratégia com tipo de negócio, objetivo, orçamento, canais e a prévia do funil',

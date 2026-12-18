@@ -8,7 +8,7 @@ import { PIN_LABEL, appMeta, rowsText, parseRows } from './nodes2';
 export const RICH = new Set(['card', 'hub', 'app', 'group', 'pin', 'widget']);
 
 const APP_LABEL: Record<string, string> = { email: 'E-mail', planilha: 'Planilha', documento: 'Documento', chat: 'Chat', kanban: 'Kanban', navegador: 'Navegador', codigo: 'Código', terminal: 'Terminal', painel: 'Painel de KPIs' };
-const WIDGET_LABEL: Record<string, string> = { metrica: 'Métrica', barras: 'Barras', linha: 'Linha', medidor: 'Medidor', interruptor: 'Interruptor', nivel: 'Nível (controle deslizante)', status: 'Lista de status' };
+const WIDGET_LABEL: Record<string, string> = { metrica: 'Métrica', barras: 'Barras', linha: 'Linha', medidor: 'Medidor', interruptor: 'Interruptor', nivel: 'Nível (controle deslizante)', status: 'Lista de status', anel: 'Anel de meta', ranking: 'Ranking', pessoa: 'Cartão de pessoa', cartaz: 'Cartaz', midia: 'Mídia', cultivos: 'Cultivos', funil: 'Funil', persona: 'Persona', calendario: 'Calendário', rosca: 'Rosca (partes do todo)' };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return <div className="sp-row"><div className="sp-lb">{label}</div><div className="sp-ctl">{children}</div></div>;

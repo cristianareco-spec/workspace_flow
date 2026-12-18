@@ -7,6 +7,8 @@ import { handleMcp } from './ai/mcp';
 import { live } from './ai/live';
 import { ChatDock, useChatUI } from './components/ChatDock';
 import { Recorder, useRec } from './components/Recorder';
+import { Conversas } from './components/Conversas';
+import { Avisos } from './components/Avisos';
 import { Notice, notify } from './components/Notice';
 import { insertNode } from './ai/tools';
 import { Icon } from './components/ui';
@@ -61,6 +63,8 @@ export default function App() {
         <Route path="/ajuda" element={<Ajuda />} />
       </Routes>
       <ChatDock />
+      <Conversas />
+      <Avisos />
       <Recorder />
       <Notice />
       <UpdateBanner />

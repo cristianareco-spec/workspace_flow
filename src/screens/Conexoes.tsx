@@ -67,15 +67,16 @@ export function Contas() {
                     {on && <span className="tag mono" style={{ background: 'var(--accent-bg)', color: 'var(--accent)' }}>CONECTADA</span>}
                   </div>
                   <div className="row" style={{ gap: 8 }}>
-                    <button className={`btn${on ? '' : ' p'}`} disabled={busy === a.id} onClick={async () => { setMsg(''); try { await desktop!.accounts.connect(a.id); setMsg('Entre na conta na janela do navegador do Trama. Quando terminar, volte aqui.'); } catch (e) { setMsg(errText(e)); } }}>
-                      {on ? 'Trocar de conta' : 'Conectar'}
+                    <button className={`btn${on ? '' : ' p'}`} disabled={busy === a.id} onClick={async () => { setMsg(''); try { await desktop!.accounts.connect(a.id); setMsg(a.partition ? `O painel Conversas abriu no ${a.name.split(' (')[0]}. Entre por lá: a sessão fica isolada do navegador comum.` : 'Entre na conta na janela do navegador do Trama. Quando terminar, volte aqui.'); } catch (e) { setMsg(errText(e)); } }}>
+                      {a.inPage ? 'Abrir em Conversas' : on ? 'Trocar de conta' : 'Conectar'}
                     </button>
-                    {on && <button className="btn g" disabled={busy === a.id} onClick={async () => { setBusy(a.id); try { await desktop!.accounts.disconnect(a.id); setMsg(`${a.name.split(' (')[0]} desconectada.`); } catch (e) { setMsg(errText(e)); } finally { setBusy(''); } }}>Desconectar</button>}
+                    {(on || a.inPage) && <button className="btn g" disabled={busy === a.id} onClick={async () => { setBusy(a.id); try { await desktop!.accounts.disconnect(a.id); setMsg(`${a.name.split(' (')[0]} desconectada.`); } catch (e) { setMsg(errText(e)); } finally { setBusy(''); } }}>{a.inPage ? 'Sair e apagar sessão' : 'Desconectar'}</button>}
                   </div>
                 </div>
                 <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                   {svcs.map((s) => <span key={s.id} className="tag" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><ServiceGlyph s={s} size={13} />{s.name}</span>)}
                 </div>
+                {a.inPage && a.note && <div className="t3" style={{ fontSize: 12.5 }}>{a.note}</div>}
               </div>
             );
           })}
@@ -153,11 +154,87 @@ export function MinhaConta() {
   );
 }
 
+/* ---------- Dados conectados: Meta Ads, Google Ads, ClickUp ---------- */
+type Fonte = { id: 'meta' | 'gads' | 'clickup'; name: string; color: string; what: string; how: string; link: string; fields: { k: string; label: string; ph: string }[] };
+const FONTES: Fonte[] = [
+  { id: 'meta', name: 'Meta Ads (Facebook e Instagram)', color: '#0866FF', what: 'Investimento, alcance, cliques, leads, compras e ROAS por dia e por campanha.',
+    how: 'No Gerenciador de Negócios: Configurações → Usuários do sistema → Gerar token (permissão ads_read).', link: 'https://business.facebook.com/settings/system-users',
+    fields: [{ k: 'token', label: 'Token de acesso', ph: 'EAAB…' }] },
+  { id: 'gads', name: 'Google Ads', color: '#34A853', what: 'Investimento, cliques, conversões e ROAS por dia e por campanha.',
+    how: 'Central da API no Google Ads (token de desenvolvedor) e um cliente OAuth do Google Cloud com o refresh token.', link: 'https://ads.google.com/aw/apicenter',
+    fields: [{ k: 'devToken', label: 'Token de desenvolvedor', ph: '' }, { k: 'clientId', label: 'Client ID (OAuth)', ph: '….apps.googleusercontent.com' }, { k: 'clientSecret', label: 'Client secret', ph: '' }, { k: 'refreshToken', label: 'Refresh token', ph: '1//…' }, { k: 'loginCustomerId', label: 'Conta administradora (MCC, opcional)', ph: '123-456-7890' }] },
+  { id: 'clickup', name: 'ClickUp', color: '#7B68EE', what: 'Listas de tarefas como card (tabela e quadro), mudar status, criar tarefas e gráficos de progresso.',
+    how: 'No ClickUp: avatar → Configurações → Apps → API Token (começa com pk_).', link: 'https://app.clickup.com/settings/apps',
+    fields: [{ k: 'token', label: 'Token pessoal', ph: 'pk_…' }] },
+];
+export function FontesDados() {
+  const [st, setSt] = useState<Record<string, boolean>>({});
+  const [form, setForm] = useState<Record<string, Record<string, string>>>({});
+  const [msg, setMsg] = useState<Record<string, string>>({});
+  const load = () => desktop?.dados.status().then(setSt).catch(() => {});
+  useEffect(() => { void load(); }, []);
+  const save = async (f: Fonte, clear = false) => {
+    setMsg((m) => ({ ...m, [f.id]: '' }));
+    try {
+      await desktop!.dados.setKey(f.id, clear ? null : form[f.id] ?? {});
+      setForm((x) => ({ ...x, [f.id]: {} }));
+      await load();
+      if (clear) { setMsg((m) => ({ ...m, [f.id]: 'Desconectado. A chave foi apagada do cofre.' })); return; }
+      const contas = await desktop!.dados.contas(f.id);
+      setMsg((m) => ({ ...m, [f.id]: `Conectado. ${contas.length} ${f.id === 'clickup' ? 'listas' : 'contas'} encontradas.` }));
+    } catch (e) { setMsg((m) => ({ ...m, [f.id]: errText(e) })); }
+  };
+  return (
+    <section className="cfg-sec">
+      <Head title="Dados conectados" sub="Os gráficos do quadro mostram números reais quando a conta está conectada: selecione o gráfico → Dados reais. As chaves ficam no cofre criptografado deste computador." />
+      {!desktop ? <OnlyDesktop /> : FONTES.map((f) => {
+        const on = !!st[f.id];
+        return (
+          <div key={f.id} className="card cfg-card" style={{ borderTop: `3px solid ${f.color}` }}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <div className="row" style={{ gap: 10 }}>
+                <span className={on ? 'ok-dot' : 'off-dot'} />
+                <span style={{ fontWeight: 600 }}>{f.name}</span>
+                {on && <span className="tag mono" style={{ background: 'var(--accent-bg)', color: 'var(--accent)' }}>CONECTADO</span>}
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <button className="btn g" onClick={() => void desktop!.browser.open(f.link)}><Icon name="open" />Onde pegar a chave</button>
+                {on && <button className="btn g" onClick={() => void save(f, true)}>Desconectar</button>}
+              </div>
+            </div>
+            <div className="t2" style={{ fontSize: 13 }}>{f.what}</div>
+            <div className="t3" style={{ fontSize: 12.5 }}>{f.how}</div>
+            {f.fields.map((x) => (
+              <div key={x.k} className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+                <span className="t3" style={{ width: 220, fontSize: 12.5 }}>{x.label}</span>
+                <input className="field" type={x.k === 'loginCustomerId' || x.k === 'clientId' ? 'text' : 'password'} style={{ flex: 1 }} autoComplete="off"
+                  placeholder={on ? 'Guardado no cofre (deixe vazio para manter)' : x.ph} value={form[f.id]?.[x.k] ?? ''}
+                  onChange={(e) => setForm((s) => ({ ...s, [f.id]: { ...s[f.id], [x.k]: e.target.value } }))} aria-label={x.label} />
+              </div>
+            ))}
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn p" disabled={!Object.values(form[f.id] ?? {}).some((v) => v.trim())} onClick={() => void save(f)}>{on ? 'Trocar e testar' : 'Conectar e testar'}</button>
+              {msg[f.id] && <span className="t2" style={{ fontSize: 13 }}>{msg[f.id]}</span>}
+            </div>
+          </div>
+        );
+      })}
+      <div className="t3" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
+        Anúncios: o Trama só lê relatórios, não cria nem pausa campanhas. Para gerenciar campanhas conversando com a IA, ligue os servidores MCP oficiais da Meta e do Google Ads em Servidores MCP extras.
+        Planilhas: qualquer ferramenta que exporte para o Google Planilhas (Looker, RD Station, Hotmart, CRM) vira gráfico ao vivo com Arquivo → Publicar na Web → CSV.
+      </div>
+    </section>
+  );
+}
+
 /* ---------- Servidores MCP extras ---------- */
 const PRESETS: (McpServer & { label: string; help: string })[] = [
   { label: 'Google Stitch (design de telas)', name: 'stitch', url: 'https://stitch.googleapis.com/mcp', headers: { 'X-Goog-Api-Key': '' }, on: true, help: 'Crie a chave em stitch.withgoogle.com → Configurações → Chaves de API.' },
   { label: 'GitHub', name: 'github', url: 'https://api.githubcopilot.com/mcp/', headers: { Authorization: 'Bearer ' }, on: true, help: 'Use um token pessoal do GitHub (Settings → Developer settings).' },
   { label: 'Notion', name: 'notion', url: 'https://mcp.notion.com/mcp', headers: {}, on: true, help: 'O Claude Code abre o login do Notion na primeira vez.' },
+  { label: 'Meta Ads (oficial)', name: 'meta-ads', url: 'https://mcp.facebook.com/ads', headers: {}, on: true, help: 'Servidor oficial da Meta: campanhas, conjuntos, anúncios e relatórios. O Claude Code abre o login da Meta na primeira vez.' },
+  { label: 'ClickUp (oficial)', name: 'clickup', url: 'https://mcp.clickup.com/mcp', headers: {}, on: true, help: 'Servidor oficial do ClickUp (beta): tarefas, listas e documentos. Login pelo ClickUp na primeira vez (não usa chave).' },
+  { label: 'Google Ads (oficial, local)', name: 'google-ads', command: 'pipx', args: ['run', 'google-ads-mcp'], on: true, help: 'Servidor oficial do Google (googleads/google-ads-mcp). Precisa do Python com pipx e do arquivo google-ads.yaml com o token de desenvolvedor.' },
   { label: 'Comando local (stdio)', name: 'meu-servidor', command: 'npx', args: ['-y', 'pacote-do-servidor'], on: true, help: 'Qualquer servidor MCP que rode por comando neste computador.' },
 ];
 export function McpExtras() {
@@ -170,7 +247,7 @@ export function McpExtras() {
   const patch = (i: number, p: Partial<McpServer>) => setList((l) => l.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
     <section className="cfg-sec">
-      <Head title="Servidores MCP extras" sub="Dê mais ferramentas à IA: Google Stitch para desenhar telas, GitHub, Notion ou qualquer servidor MCP. Valem quando o chat usa a sua conta de IA." />
+      <Head title="Servidores MCP extras" sub="Dê mais ferramentas à IA: Meta Ads, Google Ads, ClickUp, Google Stitch, GitHub, Notion ou qualquer servidor MCP. Valem quando o chat usa a sua conta de IA." />
       {!desktop ? <OnlyDesktop /> : (
         <>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>

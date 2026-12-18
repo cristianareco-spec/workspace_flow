@@ -39,6 +39,8 @@ type Bridge = {
   update: { check: () => Promise<UpdateStatus>; install: () => Promise<void>; busy: (b: boolean) => void; onStatus: (cb: (s: UpdateStatus) => void) => () => void };
   browser: {
     open: (url?: string) => Promise<void>;
+    /** Abre o link no navegador padrão do computador (Chrome, Edge…). Só https. */
+    external: (url: string) => Promise<void>;
     /** Abre a tela do sistema para escolher o Trama como navegador padrão (Windows) ou registra direto (macOS/Linux). */
     makeDefault: () => Promise<'settings' | 'ok' | 'fail'>;
     capture: (req: { url: string; width?: number }) => Promise<{ file: string; title: string; width: number; height: number }>;
@@ -59,8 +61,11 @@ type Bridge = {
   };
   /** Contas conectadas no navegador do Trama (a senha nunca passa pelo Trama). */
   accounts: {
-    status: () => Promise<Record<string, boolean>>;
-    connect: (id: string) => Promise<void>;
+    /** null = o login é dentro da página (QR code), o Trama não sabe pelos cookies. */
+    status: () => Promise<Record<string, boolean | null>>;
+    connect: (id: string) => Promise<unknown>;
+    /** Pedido para abrir o painel Conversas numa conta (vem de Ajustes → Contas). */
+    onOpenCom: (cb: (id: string) => void) => () => void;
     disconnect: (id: string) => Promise<void>;
   };
   /** Modo desenvolvedor: mapa do projeto de código numa pasta (só leitura). */
@@ -87,12 +92,30 @@ type Bridge = {
     onData: (cb: (id: string, data: string) => void) => () => void;
     onExit: (cb: (id: string, code: number) => void) => () => void;
   };
+  /** Dados conectados para os gráficos: Meta Ads, Google Ads, ClickUp e planilha CSV (chaves no cofre). */
+  dados: {
+    status: () => Promise<{ meta: boolean; gads: boolean; clickup: boolean; csv: boolean }>;
+    setKey: (provider: 'meta' | 'gads' | 'clickup', value: Record<string, string> | null) => Promise<boolean>;
+    contas: (provider: DataProvider) => Promise<{ id: string; nome: string }[]>;
+    serie: (src: DataSrc) => Promise<DataResult>;
+    clickupTabela: (listId: string) => Promise<NotionTable>;
+    clickupStatus: (taskId: string, status: string) => Promise<boolean>;
+    clickupCriar: (listId: string, name: string) => Promise<{ id: string; url: string }>;
+  };
+  /** Notion por integração (chave no cofre do app): bases de dados como card, só leitura. */
+  notion: {
+    status: () => Promise<{ token: boolean; user: string; workspace: string }>;
+    setToken: (token: string) => Promise<boolean>;
+    databases: () => Promise<{ id: string; title: string; url: string; icon?: string }[]>;
+    query: (id: string) => Promise<NotionTable>;
+  };
   /** GitHub só leitura: via GitHub CLI logado ou token no cofre do app. */
   github: {
     status: () => Promise<{ cli: boolean; token: boolean; user: string }>;
     setToken: (token: string) => Promise<boolean>;
     prs: (owner: string, repo: string) => Promise<{ repo: string; prs: PullRequest[]; at: number }>;
     files: (owner: string, repo: string, n: number) => Promise<{ file: string; status: string; add: number; del: number }[]>;
+    runs: (owner: string, repo: string) => Promise<GhRun[]>;
   };
   /** IAs que a pessoa já usa no computador (Claude Code, Codex, Gemini CLI) e servidores MCP extras. */
   agents: {
@@ -166,3 +189,17 @@ export function importText(ext: string[]): Promise<string | null> {
     i.click();
   });
 }
+
+/** Base de dados do Notion já convertida em texto: colunas e linhas (só leitura). */
+export type NotionProp = { name: string; type: string; options?: { name: string; color: string }[] };
+export type NotionRow = { id: string; url: string; cells: Record<string, string> };
+export type NotionTable = { id: string; title: string; url: string; icon?: string; props: NotionProp[]; rows: NotionRow[]; at: number; more?: boolean };
+
+/** Fonte de dados ligada a um gráfico. conta = conta de anúncios, lista do ClickUp ou link CSV. */
+export type GhRun = { id: number; name: string; title: string; branch: string; status: string; conclusion: string | null; url: string; actor: string; updated: string; event: string };
+export type DataProvider = 'quadro' | 'meta' | 'gads' | 'clickup' | 'csv';
+export type DataSrc = { p: DataProvider; conta: string; contaNome?: string; metrica: string; dias?: number; /** quadro: coluna somada e coluna que agrupa */ campo?: string; agrupar?: string };
+export type DataResult = {
+  fonte: string; total: number; prev?: number; serie: number[]; rotulos: string[];
+  itens: { nome: string; valor: number; status?: string }[]; funil: { nome: string; valor: number }[]; at: number; colunas?: string[];
+};

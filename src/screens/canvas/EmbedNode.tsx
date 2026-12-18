@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom';
 import { Icon } from '../../components/ui';
 import { desktop } from '../../platform';
 import type { EmbedData } from '../../data/types';
-import { SERVICES, accountOf, previewUrl, safeWebUrl, serviceFromUrl, serviceOf, type Service } from '../../data/services';
+import { SERVICES, accountOf, partitionOf, previewUrl, safeWebUrl, serviceFromUrl, serviceOf, type Service } from '../../data/services';
 import { Ports, Resizer, styleOf, useBorn } from './nodes';
 import { useCanvasActions, useCanvasUI } from './context';
 
@@ -29,7 +29,7 @@ export function ServiceGlyph({ s, size = 16 }: { s: Service; size?: number }) {
 
 /** Contas conectadas (atualiza ao voltar para a janela, depois do login no navegador do Trama). */
 export function useAccounts() {
-  const [st, setSt] = useState<Record<string, boolean>>({});
+  const [st, setSt] = useState<Record<string, boolean | null>>({});
   useEffect(() => {
     if (!desktop?.accounts) return;
     let alive = true;
@@ -52,7 +52,7 @@ export function ServicePicker({ onPick, compact }: { onPick: (service: string, u
     if (!u) { setErr('Cole um link que comece com https://'); return; }
     onPick(serviceFromUrl(u).id, u);
   };
-  const groups = ['Google', 'Microsoft', 'Produtividade'] as const;
+  const groups = ['Comunicação', 'Google', 'Microsoft', 'Produtividade'] as const;
   return (
     <div className={`svc-pick nodrag nowheel${compact ? ' compact' : ''}`} onDoubleClick={(e) => e.stopPropagation()}>
       <form className="svc-link" onSubmit={(e) => { e.preventDefault(); submit(); }}>
@@ -74,7 +74,7 @@ export function ServicePicker({ onPick, compact }: { onPick: (service: string, u
                   <button className="svc-main" onClick={() => onPick(s.id, s.home)}>
                     <ServiceGlyph s={s} size={20} />
                     <span className="ell">{s.name}</span>
-                    {desktop && acc && <i className={`svc-dot${on ? ' on' : ''}`} title={on ? 'Conta conectada' : 'Conta não conectada'} />}
+                    {desktop && acc && on != null && <i className={`svc-dot${on ? ' on' : ''}`} title={on ? 'Conta conectada' : 'Conta não conectada'} />}
                   </button>
                   {s.create && <button className="svc-new" title={`Criar ${s.name} novo`} aria-label={`Criar ${s.name} novo`} onClick={() => onPick(s.id, s.create!)}><Icon name="plus" size={13} /></button>}
                 </div>
@@ -89,7 +89,7 @@ export function ServicePicker({ onPick, compact }: { onPick: (service: string, u
 }
 
 /** A página do serviço: <webview> no app; prévia em <iframe> no navegador. */
-function Frame({ url, onNav, live, big }: { url: string; onNav?: (url: string, title: string) => void; live: boolean; big?: boolean }) {
+function Frame({ url, onNav, live, big, partition }: { url: string; onNav?: (url: string, title: string) => void; live: boolean; big?: boolean; partition: string }) {
   const ref = useRef<WebviewEl | null>(null);
   const first = useRef(url);
   useEffect(() => {
@@ -112,7 +112,7 @@ function Frame({ url, onNav, live, big }: { url: string; onNav?: (url: string, t
   }, [onNav]);
   if (desktop) {
     return createElement('webview', {
-      ref, src: first.current, partition: 'persist:trama-navegador', className: `emb-view${big ? ' big' : ''}`,
+      ref, src: first.current, partition, className: `emb-view${big ? ' big' : ''}`,
       style: { pointerEvents: live ? 'auto' : 'none' },
     });
   }
@@ -157,7 +157,8 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
             <span className="emb-acts nodrag" onDoubleClick={(e) => e.stopPropagation()}>
               <button className="btn g i sm" title="Recarregar" aria-label="Recarregar" onClick={() => setKey((k) => k + 1)}><Icon name="reload" size={13} /></button>
               <button className="btn g i sm" title="Abrir em tela cheia" aria-label="Abrir em tela cheia" onClick={() => setBig(true)}><Icon name="open" size={13} /></button>
-              {desktop && <button className="btn g i sm" title="Abrir no navegador do Trama" aria-label="Abrir no navegador do Trama" onClick={() => desktop!.browser.open(url)}><Icon name="globe" size={13} /></button>}
+              {desktop && !svc.partition && <button className="btn g i sm" title="Abrir no navegador do Trama" aria-label="Abrir no navegador do Trama" onClick={() => desktop!.browser.open(url)}><Icon name="globe" size={13} /></button>}
+              {desktop && /^https:/i.test(url) && <button className="btn g i sm" title="Abrir no Chrome (navegador do computador)" aria-label="Abrir no Chrome" onClick={() => void desktop!.browser.external(url).catch(() => undefined)}><Icon name="open" size={13} /></button>}
               <button className="btn g i sm" title="Trocar de arquivo" aria-label="Trocar de arquivo" onClick={() => update(id, { url: undefined, title: undefined })}><Icon name="link" size={13} /></button>
             </span>
           )}
@@ -171,7 +172,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
         <div className="emb-body">
           {url ? (
             <>
-              {!big && <Frame key={key} url={url} live={editing} onNav={onNav} />}
+              {!big && <Frame key={key} url={url} live={editing} onNav={onNav} partition={partitionOf(svc)} />}
               {!editing && !big && (
                 <div className="emb-shield" title="Duplo clique para editar o arquivo">
                   {selected && <span className="emb-tip">Duplo clique para editar · Esc volta ao canvas</span>}
@@ -192,7 +193,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
             <span className="t3 ell" style={{ flex: 1 }}>{url}</span>
             <button className="btn sm" onClick={() => setBig(false)}><Icon name="x" />Voltar ao canvas<span className="kbd">Esc</span></button>
           </div>
-          <Frame url={url} live big onNav={onNav} />
+          <Frame url={url} live big onNav={onNav} partition={partitionOf(svc)} />
         </div>,
         document.body,
       )}

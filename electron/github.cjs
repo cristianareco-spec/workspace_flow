@@ -58,6 +58,17 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     return true;
   });
 
+  // Execuções recentes do GitHub Actions (deploys, testes): base dos avisos de deploy.
+  ipcMain.handle('github:runs', async (e, owner, repo) => {
+    trusted(e);
+    if (!ok(owner, repo)) throw new Error('Repositório inválido.');
+    const r = await api(`/repos/${owner}/${repo}/actions/runs?per_page=10`);
+    return (r.workflow_runs || []).map((w) => ({
+      id: w.id, name: w.name || w.display_title || 'Workflow', title: w.display_title || '', branch: w.head_branch || '',
+      status: w.status, conclusion: w.conclusion, url: w.html_url, actor: w.actor?.login || '', updated: w.updated_at, event: w.event,
+    }));
+  });
+
   ipcMain.handle('github:prs', async (e, owner, repo) => {
     trusted(e);
     if (!ok(owner, repo)) throw new Error('Repositório inválido.');

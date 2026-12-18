@@ -2,12 +2,13 @@
  * Cards ricos do canvas: card de projeto, hub (fonte das ligações), janela de app,
  * grupo de serviços (com portas por linha), pin de dispositivo e widgets de painel.
  */
+import { LiveBadge, useLiveData } from '../../data/liveData';
 import { PhotoPick } from './PhotoPick';
 import { CropArt } from './cropArt';
 import { CROP_INFO, type CropKey } from '../../data/crops';
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Handle, Position } from '@xyflow/react';
+import { Handle, Position, useReactFlow } from '@xyflow/react';
 import { Icon } from '../../components/ui';
 import { ICONS, type IconName } from '../../components/icons';
 import { Markdown } from '../../components/Markdown';
@@ -130,7 +131,7 @@ export const CardNode = memo(function CardNode({ id, data, selected, width, heig
   return (
     <>
       <Resizer selected={selected && !data.locked} minWidth={200} minHeight={80} />
-      <div className={`el xcard sel-able${data.dark ? ' dark' : ''}${color ? ` c-${color}` : ''}${born}`}
+      <div className={`el xcard sel-able${data.dark ? ' dark' : ''}${color ? ` c-${color}` : ''}${color && data.accent ? ` acc-${data.accent}` : ''}${born}`}
         style={styleOf(data, width == null ? { width: 300 } : { width: '100%', height: height != null ? '100%' : undefined })}>
         <Ports />
         {color && <span className="xcard-stripe" />}
@@ -657,7 +658,7 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
   const hasValue = ['metrica', 'medidor', 'nivel', 'anel'].includes(k);
   const hasRange = ['medidor', 'nivel', 'anel'].includes(k);
   const hasSeries = ['metrica', 'barras', 'linha', 'cartaz'].includes(k);
-  const hasRows = ['status', 'ranking', 'pessoa', 'cartaz', 'funil', 'persona', 'calendario'].includes(k);
+  const hasRows = ['status', 'ranking', 'rosca', 'pessoa', 'cartaz', 'funil', 'persona', 'calendario'].includes(k);
   const [f, setF] = useState({
     title: data.title ?? '', sub: data.sub ?? '', value: String(data.value ?? ''), min: String(data.min ?? ''), max: String(data.max ?? ''), unit: data.unit ?? '', trend: data.trend ?? '',
     values: (data.values ?? []).join(', '), labels: k === 'cultivos' ? (data.labels ?? []).map((x) => CROP_INFO[x as CropKey]?.nome ?? x).join(', ') : (data.labels ?? []).join(', '),
@@ -697,13 +698,25 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
   );
 }
 
+/** Gráficos que só fazem sentido com dados (de uma base, do quadro ou digitados). */
+const CHART_KINDS: string[] = ['metrica', 'barras', 'linha', 'medidor', 'anel', 'nivel', 'ranking', 'status', 'funil', 'rosca'];
+function isEmptyChart(k: string, d: WidgetData) {
+  if (d.live) return false;
+  if (['barras', 'linha'].includes(k)) return !(d.values?.length);
+  if (['ranking', 'status', 'funil', 'rosca'].includes(k)) return !(d.items?.length);
+  if (k === 'metrica') return !d.value && !(d.values?.length) && !d.title;
+  return !d.value && !d.title;
+}
+
 export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, height }: P<WidgetData>) {
   const born = useBorn(id);
   const { update, checkpoint } = useCanvasActions();
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
   const k = data.kind ?? 'metrica';
-  const NEW_SZ: Record<string, [number, number]> = { anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420], midia: [400, 230], cultivos: [560, 420], funil: [420, 340], persona: [320, 330], calendario: [620, 300] };
+  const liveSt = useLiveData(id, data);
+  const rf = useReactFlow();
+  const NEW_SZ: Record<string, [number, number]> = { rosca: [320, 220], anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420], midia: [400, 230], cultivos: [560, 420], funil: [420, 340], persona: [320, 330], calendario: [620, 300] };
   const w = width || NEW_SZ[k]?.[0] || (k === 'status' ? 280 : k === 'barras' || k === 'linha' ? 300 : 220);
   const h = height || NEW_SZ[k]?.[1] || (k === 'interruptor' ? 92 : k === 'nivel' ? 110 : k === 'medidor' ? 210 : k === 'status' ? 60 + (data.items?.length ?? 3) * 30 : 150);
   const color = lnVar(data.color ?? 'acento');
@@ -942,6 +955,32 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
         </div>
       </div>
     );
+  } else if (k === 'rosca') {
+    const items = data.items ?? [];
+    const nums = items.map((it) => numOf(it.v));
+    const tot = nums.reduce((a, b) => a + b, 0) || 1;
+    const PAL = ['acento', 'azul', 'verde', 'amarelo', 'rosa', 'roxo', 'laranja', 'cinza'] as const;
+    const R = Math.max(28, Math.min(h - 70, (w - 24) * 0.42) / 2), C = 2 * Math.PI * R;
+    let acc = 0;
+    body = (
+      <div className="wg-donut">
+        <div className="wg-donut-c">
+          <svg width={R * 2 + 18} height={R * 2 + 18} viewBox={`0 0 ${R * 2 + 18} ${R * 2 + 18}`} aria-hidden>
+            <circle cx={R + 9} cy={R + 9} r={R} className="bg" />
+            {nums.map((v, i) => {
+              const len = (v / tot) * C; const off = acc; acc += len;
+              return <circle key={i} cx={R + 9} cy={R + 9} r={R} className="seg" style={{ stroke: lnVar(PAL[i % PAL.length]), strokeDasharray: `${Math.max(0, len - 2)} ${C}`, strokeDashoffset: -off }} transform={`rotate(-90 ${R + 9} ${R + 9})`} />;
+            })}
+          </svg>
+          <div className="wg-donut-v"><b>{fmt(nums.reduce((a, b) => a + b, 0))}</b><small>{data.unit || 'total'}</small></div>
+        </div>
+        <div className="wg-donut-l">
+          {items.map((it, i) => (
+            <span key={i} className="wg-donut-it"><i style={{ background: lnVar(PAL[i % PAL.length]) }} /><span className="ell">{it.t}</span><b>{Math.round((nums[i] / tot) * 100)}%</b></span>
+          ))}
+        </div>
+      </div>
+    );
   } else if (k === 'status') {
     body = (
       <div className="wg-list">
@@ -955,11 +994,23 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
       </div>
     );
   }
+  // Gráfico sem base: em vez de números inventados, avisa e convida a ligar os dados.
+  const empty = !data.src && !editing && CHART_KINDS.includes(k) && isEmptyChart(k, data);
+  if (empty) body = (
+    <div className="wg-empty">
+      <span className="wg-empty-ic" style={{ color }}><svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg></span>
+      <b>Sem dados para mostrar</b>
+      <small>Nenhuma base ligada a este gráfico.</small>
+      <button className="btn sm nodrag" onClick={(e) => { e.stopPropagation(); rf.setNodes((ns) => ns.map((n) => (n.selected === (n.id === id) ? n : { ...n, selected: n.id === id }))); }} onDoubleClick={(e) => e.stopPropagation()}>Conectar dados</button>
+      <small className="wg-empty-alt">ou dois cliques para digitar</small>
+    </div>
+  );
   return (
     <>
       <Resizer selected={selected && !data.locked} minWidth={150} minHeight={70} />
-      <div className={`el wg-el sel-able wg-${k}${data.dark ? ' wg-dark' : ''}${born}`} style={styleOf(data, { width: w, height: h })} onDoubleClick={() => !data.locked && setEditing(id)}>
+      <div className={`el wg-el sel-able wg-${k}${empty ? ' is-empty' : ''}${data.dark ? ' wg-dark' : ''}${born}`} style={styleOf(data, { width: w, height: h })} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
+        <LiveBadge d={data} st={liveSt} />
         {k !== 'cartaz' && k !== 'pessoa' && k !== 'midia' && k !== 'cultivos' && k !== 'persona' && !editing && <div className="wg-hd">
           {data.icon && <span className="wg-ic" style={{ color }}><Glyph name={data.icon} size={14} /></span>}
           <span className="ell wg-t">{data.title || <span className="t3">Título</span>}</span>

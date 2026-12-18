@@ -1,3 +1,4 @@
+import type { DataSrc } from '../platform';
 import type { Edge, Node, Viewport } from '@xyflow/react';
 import type { IconName } from '../components/icons';
 
@@ -147,6 +148,8 @@ export type CardTag = { t: string; c?: ColorName };
 export type CardData = {
   title: string; text?: string; icon?: string; tags?: CardTag[]; status?: string; statusColor?: ColorName;
   people?: string[]; comments?: number; files?: number; priority?: 'alta' | 'media' | 'baixa'; color?: ColorName; dark?: boolean; collapsed?: boolean;
+  /** Acabamento: cor no topo, na lateral ou sombra colorida (sem: faixa fina). */
+  accent?: 'topo' | 'lado' | 'sombra';
 } & ElStyle;
 /** Hub: a fonte de onde nascem as ligações (agente, serviço central, gateway). */
 export type HubData = { title: string; sub?: string; icon?: string; color?: ColorName | 'acento'; shape?: 'circulo' | 'hexagono' | 'quadrado'; glow?: boolean; collapsed?: boolean } & ElStyle;
@@ -162,13 +165,15 @@ export const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camer
 export type PinCat = (typeof PIN_CATS)[number];
 export type PinData = { label?: string; icon?: string; cat?: PinCat; color?: ColorName | 'tinta'; status?: string; on?: boolean } & ElStyle;
 /** Widget de painel: métrica, gráficos, medidor, interruptor, nível e lista de status. */
-export const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status', 'anel', 'ranking', 'pessoa', 'cartaz', 'midia', 'cultivos', 'funil', 'persona', 'calendario'] as const;
+export const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status', 'anel', 'ranking', 'pessoa', 'cartaz', 'midia', 'cultivos', 'funil', 'persona', 'calendario', 'rosca'] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export type WidgetData = {
   kind: WidgetKind; title: string; sub?: string; icon?: string; value?: number; unit?: string; min?: number; max?: number;
   values?: number[]; labels?: string[]; on?: boolean; trend?: string; items?: { t: string; s?: string; v?: string }[]; color?: ColorName | 'acento';
   /** Painel escuro (HUD). */ dark?: boolean;
   /** Foto de fundo (cartaz). */ img?: string;
+  /** Fonte de dados reais (Meta Ads, Google Ads, ClickUp, planilha) e a hora da última busca. */
+  src?: DataSrc; live?: { fonte: string; at: number };
 } & ElStyle;
 /** Traço à mão livre: caminho SVG nas coordenadas da caixa original (vw × vh), esticado ao redimensionar. */
 export type DrawData = { d: string; vw: number; vh: number; color?: Ink; stroke?: number } & ElStyle;

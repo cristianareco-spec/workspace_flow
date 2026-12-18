@@ -12,6 +12,7 @@ export const WIDGET_DEFAULT: Record<string, Record<string, unknown>> = {
   interruptor: { title: 'Limpeza', sub: 'Robô aspirador', on: true, color: 'roxo' },
   nivel: { title: 'Iluminação', value: 64, unit: '%', color: 'amarelo' },
   status: { title: 'Serviços', items: [{ t: 'checkout-api', s: 'Alerta', v: '980 ms' }, { t: 'auth-service', s: 'OK', v: '42 ms' }, { t: 'search', s: 'Aviso', v: '310 ms' }] },
+  rosca: { title: 'Chamados por tipo', items: [{ t: 'Manutenção', v: '14' }, { t: 'Barulho', v: '6' }, { t: 'Limpeza', v: '5' }, { t: 'Segurança', v: '3' }], color: 'azul' },
   anel: { title: 'Meta do mês', value: 72, max: 100, unit: '%', sub: '36 de 50 instalações', color: 'rosa' },
   ranking: { title: 'Ranking da equipe', unit: 'pts', items: [{ t: 'Ana Souza', v: '980' }, { t: 'Bruno Lima', v: '860' }, { t: 'Carla Dias', v: '720' }, { t: 'Davi Reis', v: '540' }], color: 'roxo' },
   pessoa: { title: 'Marina Costa', sub: 'Gerente de implantação', items: [{ t: 'Projetos', v: '12' }, { t: 'No prazo', v: '92%' }, { t: 'Equipe', v: '8' }], on: true, color: 'azul' },
@@ -26,7 +27,7 @@ export const WIDGET_DEFAULT: Record<string, Record<string, unknown>> = {
 export const WIDGET_SIZE: Record<string, { width: number; height: number }> = {
   metrica: { width: 220, height: 150 }, barras: { width: 300, height: 170 }, linha: { width: 300, height: 180 }, medidor: { width: 220, height: 210 },
   interruptor: { width: 220, height: 92 }, nivel: { width: 220, height: 110 }, status: { width: 280, height: 150 },
-  anel: { width: 220, height: 230 }, ranking: { width: 280, height: 220 }, pessoa: { width: 260, height: 200 }, cartaz: { width: 360, height: 420 }, midia: { width: 400, height: 230 }, cultivos: { width: 560, height: 420 }, funil: { width: 420, height: 340 }, persona: { width: 320, height: 330 }, calendario: { width: 620, height: 300 },
+  rosca: { width: 320, height: 220 }, anel: { width: 220, height: 230 }, ranking: { width: 280, height: 220 }, pessoa: { width: 260, height: 200 }, cartaz: { width: 360, height: 420 }, midia: { width: 400, height: 230 }, cultivos: { width: 560, height: 420 }, funil: { width: 420, height: 340 }, persona: { width: 320, height: 330 }, calendario: { width: 620, height: 300 },
 };
 
 /** Widgets novos nascem vazios: só o tipo, a cor e as escalas; os dados são da pessoa. */
@@ -39,6 +40,7 @@ export const WIDGET_EMPTY: Record<string, Record<string, unknown>> = {
   nivel: { title: '', value: 0, unit: '%', color: 'amarelo' },
   status: { title: '', items: [] },
   anel: { title: '', value: 0, max: 100, unit: '%', color: 'rosa' },
+  rosca: { title: '', items: [], color: 'azul' },
   ranking: { title: '', items: [], color: 'roxo' },
   pessoa: { title: '', items: [], color: 'azul' },
   cartaz: { title: '', items: [], color: 'verde' },

@@ -18,6 +18,7 @@ import type { TramaNode } from '../data/types';
 type Area = { id: string; t: string; s: string; icon: IconName; color: string; tpl: string[] };
 export const AREAS: Area[] = [
   { id: 'dev', t: 'Dev e software', s: 'Telas, fluxos, agentes de IA e o código real', icon: 'monitor', color: '#7C4DFF', tpl: ['dv-estacao', 'dv-app', 'dv-cadastro', 'dv-pipeline', 'dv-player', 'a-web'] },
+  { id: 'gestao', t: 'Gestão de projetos', s: 'Condomínio, obra, escritório de arquitetura e software', icon: 'check', color: '#0F766E', tpl: ['gp-condominio', 'gp-obra', 'gp-arquitetura', 'gp-software', 'd-proj', 'n-time'] },
   { id: 'imovel', t: 'Imóvel e construção', s: 'Plantas, casa inteligente, obra e orçamento', icon: 'frame', color: '#F26B1D', tpl: ['i-apto', 'i-casa', 'i-smart', 'i-ficha', 'b-galpao', 'c3-torre'] },
   { id: 'solar', t: 'Energia solar', s: 'Usinas, baterias, rede e proposta comercial', icon: 'sun', color: '#2E9E4F', tpl: ['c3-solar', 'c3-pv', 'c3-bess', 'c3-comunidade', 'hud-cartaz-solar', 'b-solar'] },
   { id: 'marketing', t: 'Marketing', s: 'Estratégia, time, funil, conteúdo e automações', icon: 'target', color: '#C2185B', tpl: ['mk-estrategia', 'mk-estrutura', 'mk-funil', 'mk-automacao', 'mk-plano', 'mk-personas', 'mk-campanha', 'mk-painel'] },

@@ -6,11 +6,13 @@
  * Trama (a página oficial de login do Google, da Microsoft etc.). A sessão fica no navegador local
  * do Trama, e cada arquivo conectado abre a página oficial do serviço dentro do card, já logada.
  */
-export type AccountId = 'google' | 'microsoft' | 'notion' | 'trello' | 'figma' | 'miro' | 'airtable' | 'atlassian';
+export type AccountId = 'google' | 'microsoft' | 'notion' | 'trello' | 'figma' | 'miro' | 'airtable' | 'atlassian'
+  | 'whatsapp' | 'telegram' | 'slack' | 'discord' | 'gather' | 'zoom' | 'instagram' | 'messenger' | 'linkedin';
 export type ServiceId =
   | 'gdocs' | 'gsheets' | 'gslides' | 'gforms' | 'gdrive' | 'looker' | 'gcalendar'
   | 'word' | 'excel' | 'powerpoint' | 'onedrive' | 'teams' | 'powerbi'
-  | 'notion' | 'trello' | 'figma' | 'miro' | 'airtable' | 'jira' | 'site';
+  | 'notion' | 'trello' | 'figma' | 'miro' | 'airtable' | 'jira'
+  | 'whatsapp' | 'telegram' | 'slack' | 'discord' | 'gather' | 'gchat' | 'gmeet' | 'gmail' | 'outlook' | 'zoom' | 'instagram' | 'messenger' | 'linkedin' | 'clickupweb' | 'asana' | 'monday' | 'site';
 
 export type Account = {
   id: AccountId; name: string; color: string;
@@ -20,6 +22,10 @@ export type Account = {
   domains: string[];
   cookies: string[];
   note?: string;
+  /** O login acontece dentro da própria página (QR code do WhatsApp, Telegram…): o Trama não tem como saber pelos cookies. */
+  inPage?: boolean;
+  /** Sessão separada (as conversas ficam isoladas do navegador comum). */
+  partition?: string;
 };
 
 export type Service = {
@@ -33,8 +39,13 @@ export type Service = {
   /** Reconhece links deste serviço. */
   match: RegExp;
   hint: string;
-  group: 'Google' | 'Microsoft' | 'Produtividade' | 'Outro';
+  group: ServiceGroup;
+  /** Sessão separada do navegador comum (conversas). */
+  partition?: string;
 };
+export type ServiceGroup = 'Comunicação' | 'Google' | 'Microsoft' | 'Produtividade' | 'Outro';
+/** Sessão isolada das conversas: WhatsApp, Telegram, Slack, Discord e Gather não dividem cookies com outros sites. */
+export const COM_PARTITION = 'persist:trama-conversas';
 
 export const ACCOUNTS: Account[] = [
   { id: 'google', name: 'Google (pessoal ou Workspace)', color: '#4285F4', login: 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fdrive.google.com%2F', domains: ['google.com'], cookies: ['SID', '__Secure-1PSID', '__Secure-3PSID'], note: 'Docs, Planilhas, Apresentações, Drive, Formulários, Looker Studio e Agenda.' },
@@ -45,6 +56,15 @@ export const ACCOUNTS: Account[] = [
   { id: 'figma', name: 'Figma', color: '#A259FF', login: 'https://www.figma.com/login', domains: ['figma.com'], cookies: ['__Host-figma.authn', 'figma.st'] },
   { id: 'miro', name: 'Miro', color: '#FFD02F', login: 'https://miro.com/login/', domains: ['miro.com'], cookies: ['token', 'connect.sid'] },
   { id: 'airtable', name: 'Airtable', color: '#18BFFF', login: 'https://airtable.com/login', domains: ['airtable.com'], cookies: ['__Host-airtable-session'] },
+  { id: 'whatsapp', name: 'WhatsApp', color: '#25D366', login: 'https://web.whatsapp.com/', domains: ['whatsapp.com', 'whatsapp.net'], cookies: [], inPage: true, partition: COM_PARTITION, note: 'Abra o painel Conversas e escaneie o QR code com o celular (Aparelhos conectados). A sessão fica só neste computador.' },
+  { id: 'telegram', name: 'Telegram', color: '#229ED9', login: 'https://web.telegram.org/a/', domains: ['telegram.org'], cookies: [], inPage: true, partition: COM_PARTITION, note: 'Entre pelo QR code ou pelo número, dentro do painel Conversas.' },
+  { id: 'slack', name: 'Slack', color: '#4A154B', login: 'https://app.slack.com/signin', domains: ['slack.com'], cookies: ['d'], partition: COM_PARTITION },
+  { id: 'discord', name: 'Discord', color: '#5865F2', login: 'https://discord.com/login', domains: ['discord.com'], cookies: [], inPage: true, partition: COM_PARTITION },
+  { id: 'zoom', name: 'Zoom', color: '#0B5CFF', login: 'https://app.zoom.us/wc', domains: ['zoom.us'], cookies: [], inPage: true, partition: COM_PARTITION },
+  { id: 'instagram', name: 'Instagram (Direct)', color: '#E4405F', login: 'https://www.instagram.com/accounts/login/', domains: ['instagram.com'], cookies: ['sessionid'], partition: COM_PARTITION },
+  { id: 'messenger', name: 'Messenger (Facebook)', color: '#0866FF', login: 'https://www.messenger.com/', domains: ['messenger.com', 'facebook.com'], cookies: ['c_user'], partition: COM_PARTITION },
+  { id: 'linkedin', name: 'LinkedIn (mensagens)', color: '#0A66C2', login: 'https://www.linkedin.com/login', domains: ['linkedin.com'], cookies: ['li_at'], partition: COM_PARTITION },
+  { id: 'gather', name: 'Gather (escritório virtual)', color: '#4E57D9', login: 'https://app.gather.town/', domains: ['gather.town'], cookies: [], inPage: true, partition: COM_PARTITION },
 ];
 
 const doc = '<path d="M6 2.5h8l4.5 4.5v14.5H6z" fill="currentColor" opacity=".18"/><path d="M6 2.5h8l4.5 4.5v14.5H6z"/><path d="M14 2.5V7h4.5M9 12h6M9 15.5h6M9 9h3"/>';
@@ -63,9 +83,35 @@ const figma = '<path d="M9 3h3v6H9a3 3 0 0 1 0-6zM12 3h3a3 3 0 0 1 0 6h-3zM9 9h3
 const miro = '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 17l2.5-10M12 17l2.5-10M16 17l1.5-8"/>';
 const table = '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11M15 9v11"/>';
 const jira = '<path d="M12 3l9 9-9 9-9-9z"/><path d="M12 8l4 4-4 4-4-4z"/>';
+const wa = '<path d="M4 20l1.2-3.6A8 8 0 1 1 8 19z" fill="currentColor" opacity=".18"/><path d="M4 20l1.2-3.6A8 8 0 1 1 8 19z"/><path d="M9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.6-2-1-1 .9c-1.2-.5-2.3-1.6-2.8-2.8l.9-1-1-2z" fill="currentColor"/>';
+const tg = '<path d="M21 4 3 11l6 2 2 6 3-4 5 4z" fill="currentColor" opacity=".18"/><path d="M21 4 3 11l6 2 2 6 3-4 5 4zM9 13l12-9"/>';
+const slack = '<rect x="9.5" y="3" width="3" height="8" rx="1.5"/><rect x="3" y="11.5" width="8" height="3" rx="1.5"/><rect x="11.5" y="13" width="3" height="8" rx="1.5"/><rect x="13" y="9.5" width="8" height="3" rx="1.5"/>';
+const discord = '<path d="M6 6.5c4-1.8 8-1.8 12 0 1.6 2.6 2.4 5.4 2.2 9.5-1.6 1.3-3.2 2-4.8 2.4l-1-1.8M6 6.5C4.4 9.1 3.6 11.9 3.8 16c1.6 1.3 3.2 2 4.8 2.4l1-1.8" /><circle cx="9.3" cy="12.5" r="1.3" fill="currentColor"/><circle cx="14.7" cy="12.5" r="1.3" fill="currentColor"/>';
+const gather = '<rect x="3" y="4" width="18" height="16" rx="3" fill="currentColor" opacity=".18"/><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="11" r="2"/><circle cx="15.5" cy="13" r="2"/><path d="M6 20c.6-2 1.8-3 3-3M12.5 20c.6-1.6 1.7-2.5 3-2.5"/>';
+const chatb = '<path d="M4 5h16v11H9l-5 4z" fill="currentColor" opacity=".18"/><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>';
+const meet = '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>';
+const mail = '<rect x="3" y="5" width="18" height="14" rx="2" fill="currentColor" opacity=".18"/><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>';
+const zoom = '<rect x="2.5" y="6" width="13" height="12" rx="3" fill="currentColor" opacity=".18"/><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/>';
+const insta = '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r="1" fill="currentColor"/>';
+const msgr = '<path d="M12 3a9 8.5 0 0 0-5 15.6V21l3-1.6A9 8.5 0 1 0 12 3z" fill="currentColor" opacity=".18"/><path d="M12 3a9 8.5 0 0 0-5 15.6V21l3-1.6A9 8.5 0 1 0 12 3z"/><path d="m7 13.5 3-3 2.5 2 3.5-3-3 3-2.5-2z"/>';
+const lin = '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10.5V17M8 7.3v.2M11.5 17v-6.5M11.5 13.5c0-2 1.2-3 2.7-3s2.3 1 2.3 3V17"/>';
+const cup = '<path d="M5 15.5 8 13c1.4 1.8 2.6 2.7 4 2.7s2.6-.9 4-2.7l3 2.5c-2 2.6-4.3 3.9-7 3.9s-5-1.3-7-3.9z"/><path d="m7 9.5 5-4.5 5 4.5"/>';
 const globe = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/>';
 
 export const SERVICES: Service[] = [
+  { id: 'whatsapp', name: 'WhatsApp', account: 'whatsapp', color: '#25D366', svg: wa, group: 'Comunicação', partition: COM_PARTITION, home: 'https://web.whatsapp.com/', match: /web\.whatsapp\.com/i, hint: 'Escaneie o QR code uma vez e as conversas ficam abertas ao lado do fluxo.' },
+  { id: 'telegram', name: 'Telegram', account: 'telegram', color: '#229ED9', svg: tg, group: 'Comunicação', partition: COM_PARTITION, home: 'https://web.telegram.org/a/', match: /web\.telegram\.org/i, hint: 'Grupos e canais do Telegram dentro do Trama.' },
+  { id: 'slack', name: 'Slack', account: 'slack', color: '#E01E5A', svg: slack, group: 'Comunicação', partition: COM_PARTITION, home: 'https://app.slack.com/client', match: /slack\.com/i, hint: 'Canais e mensagens do Slack da empresa.' },
+  { id: 'discord', name: 'Discord', account: 'discord', color: '#5865F2', svg: discord, group: 'Comunicação', partition: COM_PARTITION, home: 'https://discord.com/app', match: /discord\.com/i, hint: 'Servidores e canais da comunidade.' },
+  { id: 'gather', name: 'Gather', account: 'gather', color: '#4E57D9', svg: gather, group: 'Comunicação', partition: COM_PARTITION, home: 'https://app.gather.town/', match: /gather\.town/i, hint: 'Escritório virtual: veja quem está por perto e entre na sala.' },
+  { id: 'zoom', name: 'Zoom', account: 'zoom', color: '#0B5CFF', svg: zoom, group: 'Comunicação', partition: COM_PARTITION, home: 'https://app.zoom.us/wc', match: /zoom\.us/i, hint: 'Reuniões e chat do Zoom pelo navegador.' },
+  { id: 'instagram', name: 'Instagram Direct', account: 'instagram', color: '#E4405F', svg: insta, group: 'Comunicação', partition: COM_PARTITION, home: 'https://www.instagram.com/direct/inbox/', match: /instagram\.com/i, hint: 'Mensagens de clientes no Direct.' },
+  { id: 'messenger', name: 'Messenger', account: 'messenger', color: '#0866FF', svg: msgr, group: 'Comunicação', partition: COM_PARTITION, home: 'https://www.messenger.com/', match: /messenger\.com/i, hint: 'Conversas do Facebook e da página.' },
+  { id: 'linkedin', name: 'LinkedIn', account: 'linkedin', color: '#0A66C2', svg: lin, group: 'Comunicação', partition: COM_PARTITION, home: 'https://www.linkedin.com/messaging/', match: /linkedin\.com/i, hint: 'Mensagens e contatos do LinkedIn.' },
+  { id: 'gchat', name: 'Google Chat', account: 'google', color: '#00AC47', svg: chatb, group: 'Comunicação', home: 'https://chat.google.com/', match: /chat\.google\.com|mail\.google\.com\/chat/i, hint: 'Conversas e espaços do Google Workspace.' },
+  { id: 'gmeet', name: 'Google Meet', account: 'google', color: '#00897B', svg: meet, group: 'Comunicação', home: 'https://meet.google.com/', match: /meet\.google\.com/i, hint: 'Reuniões com câmera e microfone (o Trama pergunta antes de liberar).' },
+  { id: 'gmail', name: 'Gmail', account: 'google', color: '#EA4335', svg: mail, group: 'Comunicação', home: 'https://mail.google.com/mail/u/0/', match: /mail\.google\.com/i, hint: 'E-mails ao lado do processo.' },
+  { id: 'outlook', name: 'Outlook', account: 'microsoft', color: '#0F6CBD', svg: mail, group: 'Comunicação', home: 'https://outlook.office.com/mail/', match: /outlook\.(office|live)\.com/i, hint: 'E-mail e agenda do Microsoft 365.' },
   { id: 'gdocs', name: 'Google Docs', account: 'google', color: '#4285F4', svg: doc, group: 'Google', home: 'https://docs.google.com/document/u/0/', create: 'https://docs.google.com/document/create', match: /docs\.google\.com\/document/i, hint: 'Documentos com edição completa, comentários e histórico.' },
   { id: 'gsheets', name: 'Google Planilhas', account: 'google', color: '#0F9D58', svg: sheet, group: 'Google', home: 'https://docs.google.com/spreadsheets/u/0/', create: 'https://docs.google.com/spreadsheets/create', match: /docs\.google\.com\/spreadsheets/i, hint: 'Planilhas com fórmulas, filtros e gráficos.' },
   { id: 'gslides', name: 'Google Apresentações', account: 'google', color: '#F4B400', svg: slides, group: 'Google', home: 'https://docs.google.com/presentation/u/0/', create: 'https://docs.google.com/presentation/create', match: /docs\.google\.com\/presentation/i, hint: 'Slides para treinamentos e reuniões.' },
@@ -84,6 +130,9 @@ export const SERVICES: Service[] = [
   { id: 'jira', name: 'Jira', account: 'atlassian', color: '#0052CC', svg: jira, group: 'Produtividade', home: 'https://home.atlassian.com/', match: /atlassian\.net|jira/i, hint: 'Projetos e chamados do Jira.' },
   { id: 'figma', name: 'Figma', account: 'figma', color: '#A259FF', svg: figma, group: 'Produtividade', home: 'https://www.figma.com/files/recents-and-sharing', match: /figma\.com/i, hint: 'Telas e protótipos do Figma.' },
   { id: 'miro', name: 'Miro', account: 'miro', color: '#E8B400', svg: miro, group: 'Produtividade', home: 'https://miro.com/app/dashboard/', match: /miro\.com/i, hint: 'Quadros do Miro lado a lado com o Trama.' },
+  { id: 'clickupweb', name: 'ClickUp', color: '#7B68EE', svg: cup, group: 'Produtividade', home: 'https://app.clickup.com/', match: /app\.clickup\.com/i, hint: 'O ClickUp completo dentro do card (para tabela e gráficos, use o card Lista do ClickUp).' },
+  { id: 'asana', name: 'Asana', color: '#F06A6A', svg: board, group: 'Produtividade', home: 'https://app.asana.com/', match: /asana\.com/i, hint: 'Projetos e tarefas do Asana.' },
+  { id: 'monday', name: 'monday.com', color: '#FF3D57', svg: board, group: 'Produtividade', home: 'https://monday.com/', match: /monday\.com/i, hint: 'Quadros do monday.com.' },
   { id: 'airtable', name: 'Airtable', account: 'airtable', color: '#18BFFF', svg: table, group: 'Produtividade', home: 'https://airtable.com/', match: /airtable\.com/i, hint: 'Bases e tabelas do Airtable.' },
   { id: 'site', name: 'Qualquer site ou sistema', color: '#64748B', svg: globe, group: 'Outro', home: '', match: /.*/, hint: 'Cole o endereço de qualquer página.' },
 ];
@@ -91,6 +140,10 @@ export const SERVICES: Service[] = [
 export const serviceOf = (id?: string) => SERVICES.find((s) => s.id === id) ?? SERVICES[SERVICES.length - 1];
 /** Descobre o serviço pelo link colado. */
 export const serviceFromUrl = (url: string): Service => SERVICES.find((s) => s.id !== 'site' && s.match.test(url)) ?? serviceOf('site');
+/** Sessão do navegador usada pelo serviço. */
+export const partitionOf = (s?: Service) => s?.partition ?? 'persist:trama-navegador';
+/** Serviços que aparecem no painel Conversas. */
+export const COM_SERVICES = () => SERVICES.filter((s) => s.group === 'Comunicação' || s.id === 'teams');
 export const accountOf = (id?: AccountId) => ACCOUNTS.find((a) => a.id === id);
 
 /** Só endereços web (https; http apenas para a rede local) entram num card conectado. */

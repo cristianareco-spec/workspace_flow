@@ -5,13 +5,14 @@ import { useViewportStore } from '@xyflow/react';
 import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import type { IconName } from '../../components/icons';
-import { ARROWHEADS, COLORS, COLOR_LABEL, FLOORS, WALLS, ROOM_SCALE, SHAPES, SHAPE_LABEL, type Arrowhead, type ColorName, type ShapeKind, type TramaNode } from '../../data/types';
+import { ARROWHEADS, COLORS, COLOR_LABEL, FLOORS, WALLS, ROOM_SCALE, SHAPES, SHAPE_LABEL, type Arrowhead, type ColorName, type ShapeKind, type TramaNode, type WidgetData } from '../../data/types';
 import { TECH_ICONS } from '../../data/techIcons';
 import { roomArea } from './nodes';
 import type { DrawDefaults } from '../../data/store';
 import { ShapeGlyph } from './Chrome';
 import { headPath } from './sketch';
 import { RichFields } from './RichFields';
+import { DataSourceRow } from './DataSourceRow';
 
 /** Que propriedades cada tipo aceita. */
 const HAS = {
@@ -184,6 +185,18 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
             <Opt label="Inverter abertura" on={!!v.flip} onClick={() => set({ flip: !v.flip })}><Icon name="flip-h" /></Opt>
           </Row>
         </>
+      )}
+      {types.includes('widget') && sel.length === 1 && sel[0].type === 'widget' && (
+        <Row label="Dados reais"><DataSourceRow id={sel[0].id} d={sel[0].data as unknown as WidgetData} /></Row>
+      )}
+      {types.includes('card') && (
+        <Row label="Acabamento do card">
+          {([['', 'Faixa fina'], ['topo', 'Cor no topo'], ['lado', 'Cor na lateral'], ['sombra', 'Sombra colorida']] as const).map(([k, l]) => (
+            <Opt key={k || 'fina'} label={l} on={((v.accent as string) ?? '') === k} onClick={() => set({ accent: k || undefined, ...(!v.color && k ? { color: 'azul' } : {}) })}>
+              <span className={`sp-acc acc-${k || 'fina'}`} />
+            </Opt>
+          ))}
+        </Row>
       )}
       {types.includes('lanes') && (
         <Row label="Direção das raias">

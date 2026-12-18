@@ -331,6 +331,8 @@ require('./accounts.cjs').setup({ getMain: () => mainWin, openBrowser: (url) => 
 require('./devmap.cjs').setup({ getMain: () => mainWin });
 require('./terminal.cjs').setup({ getMain: () => mainWin, DATA });
 require('./github.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
+require('./notion.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
+require('./dados.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 require('./agents.cjs').setup({ getMain: () => mainWin, DATA, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), mcpConfig: () => mcpConfig() });
 let chosenSource = null;
 ipcMain.handle('rec:sources', async () => {

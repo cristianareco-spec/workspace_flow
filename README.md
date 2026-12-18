@@ -367,6 +367,15 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Elementos**: funil com conversões, persona e calendário de conteúdo (menu + › Marketing).
 - **8 modelos** na categoria Marketing. O cálculo fica em `src/data/marketing.ts`.
 
+## Conversas, dados e gestão (0.17)
+
+- **Conversas** (Ctrl+Shift+M): WhatsApp, Telegram, Slack, Discord, Teams, Meet, Zoom, Gather, Google Chat, Instagram, Messenger, LinkedIn, Gmail e Outlook num painel ao lado do quadro, em sessão isolada (`persist:trama-conversas`). O Trama não guarda senha. Botão Abrir no Chrome.
+- **Avisos na tela**: mensagens das conversas abertas e deploys do GitHub Actions viram cartões no canto esquerdo (Ajustes › Avisos). A ponte `electron/com-preload.cjs` só repassa o aviso que o próprio site daria.
+- **Base do Notion e lista do ClickUp** como card (tabela, quadro, lista, detalhe, trazer para o quadro). Chaves no cofre do app.
+- **Gráficos com dados**: gráfico novo mostra "Sem dados" até ser ligado. Fontes: Do quadro (base, checklist, cards, etapas), Meta Ads, Google Ads, ClickUp, CSV. Novo gráfico Rosca.
+- **Gestão de projetos**: modelos de condomínio, obra, arquitetura e software; acabamento dos cards (topo, lateral, sombra).
+- **MCP oficiais** prontos em Ajustes: Meta Ads, ClickUp e Google Ads.
+
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho
