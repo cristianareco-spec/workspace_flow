@@ -70,6 +70,25 @@ contextBridge.exposeInMainWorld('trama', {
     sources: () => ipcRenderer.invoke('rec:sources'),
     choose: (id) => ipcRenderer.invoke('rec:choose', id),
   },
+  accounts: {
+    status: () => ipcRenderer.invoke('accounts:status'),
+    connect: (id) => ipcRenderer.invoke('accounts:connect', id),
+    disconnect: (id) => ipcRenderer.invoke('accounts:disconnect', id),
+  },
+  agents: {
+    status: () => ipcRenderer.invoke('agents:status'),
+    install: (id) => ipcRenderer.invoke('agents:install', id),
+    login: (id) => ipcRenderer.invoke('agents:login', id),
+    run: (req) => ipcRenderer.invoke('agents:run', req),
+    abort: (id) => ipcRenderer.send('agents:abort', id),
+    onDelta: (cb) => {
+      const h = (_e, id, d) => cb(id, d);
+      ipcRenderer.on('agents:delta', h);
+      return () => ipcRenderer.removeListener('agents:delta', h);
+    },
+    mcpList: () => ipcRenderer.invoke('agents:mcpList'),
+    mcpSave: (list) => ipcRenderer.invoke('agents:mcpSave', list),
+  },
   mcp: {
     installClaudeDesktop: () => ipcRenderer.invoke('mcp:installClaudeDesktop'),
     onCall: (cb) => {

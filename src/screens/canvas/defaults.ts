@@ -18,3 +18,14 @@ export const WIDGET_SIZE: Record<string, { width: number; height: number }> = {
   metrica: { width: 220, height: 150 }, barras: { width: 300, height: 170 }, linha: { width: 300, height: 180 }, medidor: { width: 220, height: 210 },
   interruptor: { width: 220, height: 92 }, nivel: { width: 220, height: 110 }, status: { width: 280, height: 150 },
 };
+
+/** Widgets novos nascem vazios: só o tipo, a cor e as escalas; os dados são da pessoa. */
+export const WIDGET_EMPTY: Record<string, Record<string, unknown>> = {
+  metrica: { title: '', value: 0, values: [], icon: 'alerta', color: 'rosa' },
+  barras: { title: '', values: [], labels: [], color: 'roxo' },
+  linha: { title: '', values: [], labels: [], color: 'verde' },
+  medidor: { title: '', value: 0, min: 0, max: 100, icon: 'clima', color: 'azul' },
+  interruptor: { title: '', on: false, color: 'roxo' },
+  nivel: { title: '', value: 0, unit: '%', color: 'amarelo' },
+  status: { title: '', items: [] },
+};

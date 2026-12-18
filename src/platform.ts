@@ -55,8 +55,30 @@ type Bridge = {
     sources: () => Promise<{ id: string; name: string; thumb: string; screen: boolean }[]>;
     choose: (id: string) => Promise<void>;
   };
+  /** Contas conectadas no navegador do Trama (a senha nunca passa pelo Trama). */
+  accounts: {
+    status: () => Promise<Record<string, boolean>>;
+    connect: (id: string) => Promise<void>;
+    disconnect: (id: string) => Promise<void>;
+  };
+  /** IAs que a pessoa já usa no computador (Claude Code, Codex, Gemini CLI) e servidores MCP extras. */
+  agents: {
+    status: () => Promise<AgentInfo[]>;
+    install: (id: AgentId) => Promise<void>;
+    login: (id: AgentId) => Promise<void>;
+    run: (req: { id: string; agent: AgentId; prompt: string }) => Promise<{ text: string; usage?: string }>;
+    abort: (id: string) => void;
+    onDelta: (cb: (id: string, delta: string) => void) => () => void;
+    mcpList: () => Promise<McpServer[]>;
+    mcpSave: (list: McpServer[]) => Promise<boolean>;
+  };
   mcp: { installClaudeDesktop: () => Promise<string>; onCall: (cb: (tool: string, args: Record<string, unknown>) => Promise<unknown>) => () => void };
 };
+
+export type AgentId = 'claude' | 'codex' | 'gemini';
+export type AgentInfo = { id: AgentId; name: string; installed: boolean; loggedIn: boolean; version?: string; path?: string };
+/** Servidor MCP extra (Stitch, Gemini, GitHub…): comando local ou endereço HTTP. Os segredos dos cabeçalhos ficam criptografados. */
+export type McpServer = { name: string; command?: string; args?: string[]; url?: string; headers?: Record<string, string>; on: boolean };
 
 /** Posição de um elemento na página (pixels CSS da área visível). */
 export type PageBox = { x: number; y: number; w: number; h: number };

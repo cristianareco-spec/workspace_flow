@@ -12,10 +12,11 @@ import { Icon, PersonName, Toast } from '../../components/ui';
 import { CanvasCtx, stepBoardKey, useCanvasUI, type PhaseAction } from './context';
 import { SelectionBar } from './SelectionBar';
 import { LINE_PAD, nodeTypes as nodeTypes1 } from './nodes';
-import { APP_HINT, nodeTypes2 } from './nodes2';
-import { APP_TITLE, WIDGET_DEFAULT, WIDGET_SIZE } from './defaults';
+import { nodeTypes2 } from './nodes2';
+import { EmbedNode } from './EmbedNode';
+import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
 
-const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode };
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
 const SPAWNABLE = new Set(['build', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
 const sameQuick = (n: TramaNode): string => {
@@ -64,7 +65,6 @@ function stylePatchFor(type: string | undefined, patch: Record<string, unknown>)
     if ((k === 'color') && !(type === 'shape' || type === 'note')) continue;
     if (k === 'ink' && type === 'note') continue;
     if ((k === 'edges') && type !== 'shape') continue;
-    if (k === 'size' && type === 'note') continue;
     out[k] = v;
   }
   // Mudou a cor do traço: o campo antigo de cor do texto/rascunho deixa de valer.
@@ -95,6 +95,8 @@ export default function CanvasRoute() {
 type Snapshot = { nodes: TramaNode[]; edges: TramaEdge[] };
 const EMPTY_BOARD = { nodes: [] as TramaNode[], edges: [] as TramaEdge[] };
 const MATERIAL = new Set(['doc', 'image', 'media', 'link', 'checklist', 'note']);
+/** Tipos que já nascem em edição: a pessoa escreve o título na hora (nada de texto de exemplo). */
+const EDIT_ON_CREATE = new Set<string>(['note', 'text', 'shape', 'step', 'decision', 'card', 'hub', 'group', 'table', 'pin', 'app', 'widget', 'room']);
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
@@ -296,37 +298,39 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (kind === 'step') {
       const siblings = live.current.nodes.filter((n) => n.type === 'step' && n.parentId === parent?.id);
       const n = String(siblings.reduce((m, s) => Math.max(m, Number((s.data as StepData).n) || 0), 0) + 1).padStart(2, '0');
-      d = { n, title: 'Nova etapa', owner: useTrama.getState().me, minutes: 5, status: 'pending', attachments: [], ...d };
+      d = { n, title: '', owner: useTrama.getState().me, minutes: 5, status: 'pending', attachments: [], ...d };
     }
-    if (kind === 'decision') d = { title: 'Nova decisão?', ...d };
+    if (kind === 'decision') d = { title: '', ...d };
     if (kind === 'note') d = { text: '', ...defaultsFor('note', drawRef.current), ...d };
     if (kind === 'text') d = { text: '', ...defaultsFor('text', drawRef.current), ...d };
     let size: { width: number; height: number } | undefined;
+    if (kind === 'note') size = { width: 240, height: 160 };
     if (kind === 'shape') {
       d = { shape: 'round', text: '', color: 'branco', ...defaultsFor('shape', drawRef.current), ...d };
       const sk = d.shape as ShapeKind;
       size = sk === 'diamond' ? { width: 160, height: 120 } : sk === 'ellipse' ? { width: 150, height: 100 } : sk === 'pill' ? { width: 170, height: 60 } : { width: 170, height: 88 };
     }
-    if (kind === 'table') d = { title: 'Tabela', fields: [{ n: 'id', t: 'uuid', k: 'pk' }, { n: 'nome', t: 'texto' }], color: 'azul', ...d };
-    if (kind === 'room') { d = { name: 'Cômodo', floor: 'piso', ...d }; size = size ?? { width: 200, height: 150 }; }
+    if (kind === 'table') d = { title: '', fields: [], color: 'azul', ...d };
+    if (kind === 'room') { d = { name: '', floor: 'piso', ...d }; size = size ?? { width: 200, height: 150 }; }
     if (kind === 'opening') { d = { kind: 'porta', rot: 0, ...d }; size = (d.kind === 'janela' ? { width: 60, height: 12 } : d.kind === 'porta-dupla' ? { width: 80, height: 40 } : { width: 40, height: 40 }); }
-    if (kind === 'card') d = { title: 'Novo card', text: 'Descreva o objetivo, o escopo ou a próxima ação.', icon: 'ideia', tags: [{ t: 'Planejamento', c: 'roxo' }], status: 'Em andamento', statusColor: 'verde', comments: 0, files: 0, people: ['Eu'], ...d };
-    if (kind === 'hub') { d = { title: 'Agente de IA', sub: 'orquestra tudo', icon: 'robo', color: 'acento', shape: 'circulo', ...d }; size = { width: 150, height: 170 }; }
+    if (kind === 'card') d = { title: '', text: '', icon: 'ideia', tags: [], comments: 0, files: 0, people: [], ...d };
+    if (kind === 'hub') { d = { title: '', icon: 'robo', color: 'acento', shape: 'circulo', ...d }; size = { width: 150, height: 170 }; }
     if (kind === 'app') {
       const app = (d.app as string) ?? 'documento';
-      d = { app, title: APP_TITLE[app] ?? 'Documento', content: APP_HINT[app] ?? '', ...d };
+      d = { app, title: '', content: '', ...d };
       size = app === 'kanban' ? { width: 420, height: 250 } : app === 'planilha' ? { width: 380, height: 230 } : app === 'painel' ? { width: 360, height: 200 } : { width: 340, height: 240 };
     }
-    if (kind === 'group') d = { title: 'Serviços', icon: 'servidor', color: 'azul', rows: [{ t: 'US-east-lb', sub: '180 kbps ↗' }, { t: 'US-west-lb', sub: '96 kbps ↘' }, { t: 'EU-central', sub: '54 kbps' }], ...d };
-    if (kind === 'pin') d = { label: 'Luz da sala', cat: 'luz', on: true, ...d };
+    if (kind === 'group') d = { title: '', icon: 'servidor', color: 'azul', rows: [], ...d };
+    if (kind === 'pin') d = { label: '', cat: 'luz', on: true, ...d };
     if (kind === 'widget') {
       const wk = (d.kind as string) ?? 'metrica';
-      d = { kind: wk, ...WIDGET_DEFAULT[wk], ...d };
+      d = { kind: wk, ...WIDGET_EMPTY[wk], ...d };
       size = WIDGET_SIZE[wk] ?? { width: 220, height: 150 };
     }
+    if (kind === 'embed') size = { width: 620, height: 440 };
     if (kind === 'build') { d = { ...newBuild((d.kind as BuildKind) ?? 'estufa'), ...d }; size = { width: 340, height: 330 }; }
     if (kind === 'lanes') {
-      d = { title: 'Processo', lanes: ['Cliente', 'Atendimento', 'Financeiro'], color: 'cinza', ...d };
+      d = { title: '', lanes: ['', '', ''], color: 'cinza', ...d };
       return { id, type: 'lanes', position: at, data: d, width: 960, height: 120 + 140 * (d.lanes as string[]).length, zIndex: -1, dragHandle: '.lanes-hd' };
     }
     return { id, type: kind, position: pos, data: d, ...(size ?? {}), ...(parent ? { parentId: parent.id } : {}) };
@@ -362,6 +366,15 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     addNodes([{ ...n, width: 440 }]);
     window.setTimeout(() => useLiveView.getState().show(n.id, 0), 30);
   }, [rf, makeNode, addNodes]);
+  /** Arquivo conectado (Google, Microsoft, Notion…) no centro da tela, já pedindo o arquivo. */
+  const newEmbed = useCallback((service?: string, url?: string) => {
+    const c = rf.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    const n = makeNode('embed', { x: c.x - 310, y: c.y - 220 }, service ? { service, url } : {});
+    addNodes([n]);
+    say(url ? 'Arquivo conectado' : 'Escolha o arquivo para conectar');
+  }, [rf, makeNode, addNodes, say]);
+  const newEmbedRef = useRef(newEmbed);
+  newEmbedRef.current = newEmbed;
   const newLiveRef = useRef(newLive);
   newLiveRef.current = newLive;
   useEffect(() => () => useLiveView.getState().hide(), []);
@@ -438,7 +451,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const edata: NonNullable<TramaEdge['data']> = srcType === 'hub' ? { shape: 'curve', dots: true } : {};
     addNodes([n], [{ id: uid(), source: from.node, sourceHandle: h, target: n.id, targetHandle: opposite[h], type: 'flow', data: edata }]);
     setMenu(null);
-    if (spec.kind === 'note' || spec.kind === 'shape' || spec.kind === 'text') setEditing(n.id);
+    if (EDIT_ON_CREATE.has(spec.kind!)) setEditing(n.id);
     say(`${spec.label} criado e ligado`);
   }, [makeNode, addNodes, say, setEditing, rf]);
 
@@ -513,7 +526,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
     const n = makeNode(kind, kind === 'phase' ? p : kind === 'shape' ? { x: p.x - 85, y: p.y - 44 } : { x: p.x - 20, y: p.y - 20 }, kind === 'shape' ? { shape: shapeKind } : undefined);
     addNodes([n]);
-    if (kind === 'note' || kind === 'text' || kind === 'shape') setEditing(n.id);
+    if (EDIT_ON_CREATE.has(kind)) setEditing(n.id);
     doneTool();
   }, [tool, rf, makeNode, addNodes, setEditing, shapeKind, doneTool]);
 
@@ -1106,6 +1119,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       if (e.key === '?' && !mod) { e.preventDefault(); setKeysOpen(true); return; }
       if (!mod && !e.altKey && e.key.toLowerCase() === 'q') { setToolLock((l) => !l); return; }
       if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'w') { newLiveRef.current(); return; }
+      if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'g') { newEmbedRef.current(); return; }
       if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); setTplOpen(true); return; }
       if (!mod && !e.altKey && e.key.startsWith('Arrow')) {
         const sel = live.current.nodes.filter((n) => n.selected && n.type !== 'phase' && !(n.data as { locked?: boolean }).locked);
@@ -1252,7 +1266,11 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const pendingTurn = turns.some((t) => t.status === 'draft');
   const materials = nodes.filter((n) => MATERIAL.has(n.type!) && !isDraft(n));
   const showChrome = !empty || view !== 'mapa' || !!stepId;
-  const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey, spawn, duplicate: (id: string) => duplicate([id]), remove: removeOne, toggleBranch };
+  const convert = (id: string, type: string, data: Record<string, unknown>, size?: { width: number; height: number }) => {
+    checkpoint();
+    setNodes((ns) => ns.map((x) => (x.id === id ? { ...x, type: type as TramaNode['type'], data, ...(size ?? {}) } : x)));
+  };
+  const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey, spawn, duplicate: (id: string) => duplicate([id]), remove: removeOne, toggleBranch, convert };
 
   return (
     <CanvasCtx.Provider value={ctx}>
@@ -1385,7 +1403,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
               />
             )}
             <Toolbar tool={tool} setTool={setTool} shape={shapeKind} setShape={setShapeKind} onUpload={() => fileInput.current?.click()} onClaude={() => openClaude()} aiOn={aiOpen || chatOpen}
-              onBrowse={desktop ? () => desktop!.browser.open() : undefined} onLive={newLive} onRecord={desktop ? () => useRec.getState().start() : undefined}
+              onBrowse={desktop ? () => desktop!.browser.open() : undefined} onLive={newLive} onConnect={() => newEmbed()} onRecord={desktop ? () => useRec.getState().start() : undefined}
               locked={toolLock} onLock={() => setToolLock((l) => !l)} onLibrary={() => setLibOpen((o) => !o)} libOn={libOpen} onExport={() => setExportOpen(true)} onKeys={() => setKeysOpen(true)} onTemplates={() => setTplOpen(true)} />
             <AnimatePresence>
               {showStyle && (

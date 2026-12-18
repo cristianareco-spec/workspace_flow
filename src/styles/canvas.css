@@ -921,3 +921,62 @@ textarea.sp-input { height: auto; }
 .hs-fin b { font-size: 13px; }
 .v3-card-hd b small { font-size: 11px; font-weight: 500; opacity: 0.6; margin-left: 2px; }
 .v3-card[hidden] { display: none; }
+
+/* Nota 0.11: o texto acompanha o tamanho da nota (--fit vem de useFitText) */
+.note.fit { width: 240px; min-height: 140px; padding: 14px 16px; }
+.note.fit.sized { width: 100%; height: 100%; min-height: 0; }
+.note.fit .note-body { margin-top: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; font-size: var(--fit, 16px); line-height: 1.32; }
+.note.fit .note-hd + .note-body { margin-top: 6px; }
+.note.fit .md { font-size: inherit; line-height: inherit; }
+.note.fit .md h1, .note.fit .md h2, .note.fit .md h3 { font-size: 1.25em; line-height: 1.2; margin: .2em 0; }
+.note.fit .md h4 { font-size: 1.1em; margin: .2em 0; }
+.note.fit .md p, .note.fit .md ul, .note.fit .md ol { margin: .15em 0; }
+.note.fit textarea { font-size: inherit; line-height: inherit; margin: 0; min-height: 1.4em; text-align: inherit; }
+.note.fit .note-ph { font-size: 14px; margin: 0; }
+.note.fit.ta-center .md ul, .note.fit.ta-center .md ol { display: inline-block; text-align: left; margin-inline: auto; }
+
+/* Painel de propriedades como pop-up ao lado do elemento (0.11): sem barra de rolagem visível */
+.style-panel.pop { right: auto; top: 0; left: 0; display: block; column-gap: 12px; column-fill: balance; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding: 10px 10px 4px; transition: none; box-shadow: 0 12px 40px rgb(0 0 0 / .28), 0 0 0 1px rgb(var(--fg-rgb) / .06); }
+.style-panel.pop::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.style-panel.pop > * { break-inside: avoid; margin-bottom: 10px; }
+.chat-open .style-panel.pop { right: auto; }
+.note.fit p, .note.fit li { font-size: inherit; line-height: inherit; color: inherit; }
+.note.fit .md { overflow-wrap: anywhere; }
+
+/* Arquivo conectado (0.11): Google Docs, Excel, Power BI, Notion… vivos no canvas */
+.emb-el { width: 100%; height: 100%; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 1px 2px rgb(0 0 0 / .06); }
+.react-flow__node.selected .emb-el { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.emb-el.live { border-color: var(--svc, var(--accent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--svc, var(--accent)) 55%, transparent), 0 12px 40px rgb(0 0 0 / .25); }
+.emb-bar { flex: none; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 11px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.emb-t { flex: 1; font: 500 12.5px var(--font); color: var(--text); }
+.emb-acts { display: flex; gap: 2px; }
+.emb-acts .btn.sm.i { width: 26px; height: 26px; }
+.emb-body { position: relative; flex: 1; min-height: 0; }
+.emb-view { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; display: flex; }
+.emb-shield { position: absolute; inset: 0; cursor: default; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; }
+.emb-tip { font: 500 11.5px var(--font); color: #fff; background: rgb(17 20 28 / .82); padding: 5px 10px; border-radius: 999px; }
+.emb-away { position: absolute; inset: 0; display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--text-3); font: 13px var(--font); }
+.emb-login { flex: none; display: flex; align-items: center; gap: 10px; padding: 7px 11px; font: 12px var(--font); color: var(--text-2); background: color-mix(in srgb, var(--svc, var(--accent)) 10%, var(--surface)); border-bottom: 1px solid var(--border); }
+.emb-login span { flex: 1; }
+.emb-full { position: fixed; inset: 0; z-index: 1000; background: var(--bg); display: flex; flex-direction: column; }
+.emb-full-bar { height: 48px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); background: var(--surface); -webkit-app-region: no-drag; }
+.emb-full > .emb-view { position: relative; flex: 1; height: auto; }
+
+/* Seletor de serviço */
+.svc-pick { position: absolute; inset: 0; overflow: auto; scrollbar-width: none; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.svc-pick::-webkit-scrollbar { display: none; }
+.svc-pick:not(.compact) { position: static; padding: 0; overflow: visible; }
+.svc-link { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 4px 0 11px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text-3); }
+.svc-link:focus-within { border-color: var(--accent); }
+.svc-link input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: 13px var(--font); }
+.svc-err { font: 12px var(--font); color: var(--crit); margin-top: -6px; }
+.svc-gl { font: 600 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); margin-bottom: 6px; }
+.svc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 6px; }
+.svc-tile { position: relative; display: flex; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); transition: border-color var(--t-fast), background var(--t-fast); }
+.svc-tile:hover { border-color: var(--border-strong); background: var(--hover); }
+.svc-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 10px; border: 0; background: transparent; color: var(--text); font: 500 12.5px var(--font); cursor: pointer; text-align: left; }
+.svc-new { flex: none; width: 30px; border: 0; border-left: 1px solid var(--border); background: transparent; color: var(--text-3); cursor: pointer; border-radius: 0 10px 10px 0; display: flex; align-items: center; justify-content: center; }
+.svc-new:hover { color: var(--accent); background: var(--accent-bg); }
+.svc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); flex: none; margin-left: auto; }
+.svc-dot.on { background: var(--ok, #2F9E44); }
+.svc-note { margin: 0; font: 12px var(--font); color: var(--text-3); }

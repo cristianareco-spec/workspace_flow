@@ -46,18 +46,31 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - [ ] 12. Vários pavimentos com dutos e tubulações no topo, vigas e pilares. Hoje: um pavimento, com instalações e tesouras; falta multi-andar, vigas/pilares e garagem em subsolo.
 - [ ] Qualidade de foto (modelos GLB, materiais PBR escaneados, reflexos em tempo real) — depende da pesquisa de modelos com licença livre.
 
-## 0.11 — Painéis no estilo das referências
+## 0.11 — Conexões e ajustes do canvas
+- [x] Elementos novos chegam vazios (sem títulos, textos ou linhas de exemplo); o texto de ajuda some quando você digita.
+- [x] Texto da nota cresce com o tamanho da nota (tamanho "A" automático; S/M/L/XL continuam fixos).
+- [x] Editor de estilo como pop-up ao lado do elemento: nunca cortado, sem barra de rolagem, vira colunas quando falta altura.
+- [x] Arquivo conectado (G): Google Docs, Planilhas, Apresentações, Formulários, Drive, Looker Studio, Agenda, Word, Excel, PowerPoint, OneDrive, Teams, Power BI, Notion, Trello, Jira, Figma, Miro, Airtable ou qualquer site — edição de verdade dentro do card; tela cheia; vários ao mesmo tempo.
+- [x] Contas conectadas (Google pessoal/Workspace, Microsoft pessoal/365, Notion, Trello, Atlassian, Figma, Miro, Airtable): login na página oficial, o Trama nunca vê nem guarda senha; desconectar apaga a sessão.
+- [x] Permissões do navegador embutido: câmera, microfone, notificações e localização só com sua autorização; downloads perguntam onde salvar.
+- [x] Usar minha conta de IA (como o OpenBot): Claude Code, Codex (ChatGPT) e Gemini CLI instalados e logados no computador viram opção do chat, com as ferramentas do Trama; link para ver plano/créditos.
+- [x] Servidores MCP extras: Google Stitch, GitHub, Notion ou comando local; chaves no cofre do app.
+- [x] Guia de uso dentro do app (menu Ajuda) com prints, passos, dicas e ideias.
+- [ ] Apps de desktop do Gemini/ChatGPT não compartilham login com outros programas — hoje o caminho é o CLI oficial.
+- [ ] Testar login real Google/Microsoft no Windows (contas com bloqueio do administrador podem recusar).
+
+## 0.12 — Painéis no estilo das referências
 - [ ] Painel com imagem/3D central e cards em volta (condições, consumo, alertas, crescimento, energia).
 - [ ] Gráficos: matriz de pontos (Site Power / eficiência), rosca, barras de progresso, previsão do tempo, abas (Live/Dia/Semana/Mês/Ano).
 - [ ] Modelos: estufa, usina solar, obra, logística, implantação de software.
 
-## 0.12 — Mapear sistemas
+## 0.13 — Mapear sistemas
 - [ ] Colar um link e o Trama traz o site em várias abas, com cada parte explicada (abas, botões, detalhes, tecnologia).
 - [ ] Login do próprio usuário no navegador embutido (autorizado por ele); percorre as telas, captura, zoom, clicável, explicações por módulo; planejar rota e próximas páginas.
 - [ ] Explicar como uma IA, automação, API ou código funciona (fluxo e conexões).
 - [ ] Senha nunca guardada pelo Trama; só a sessão do navegador local.
 
-## 0.13 — Conta, equipe e proteção
+## 0.14 — Conta, equipe e proteção
 - [ ] Criação de conta, compartilhar com equipe (servidor), planos pagos (Pro/Equipe), pagamento.
 - [ ] Núcleo open source básico; funções Pro no servidor.
 - [ ] Proteção contra cópia: código ofuscado/compilado, instalador assinado, verificação de integridade.
@@ -67,3 +80,4 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - 0.8: cards ricos, hub, apps, grupos, pins, widgets, ligações com estilo, botões +, vista 3D isométrica, casa inteligente.
 - 0.9: motor 3D realista, Estrutura 3D com estúdio e orçamento em três moedas, planta em 3D realista.
 - 0.10: casa 3D em camadas, estilos de prancha, vista explodida, instalações, custo da obra e financiamento.
+- 0.11: elementos vazios, nota com texto automático, editor em pop-up, arquivos conectados (Google, Microsoft, BI, Notion, Trello), contas, IA com a sua conta, MCP extras e Guia de uso.

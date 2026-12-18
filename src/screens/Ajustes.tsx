@@ -5,6 +5,7 @@ import { Avatar, Icon } from '../components/ui';
 import { Combobox } from '../components/Select';
 import { desktop, exportText, importText, type McpConfig, type Provider } from '../platform';
 import { useUpdate } from '../updates';
+import { Contas, McpExtras, MinhaConta } from './Conexoes';
 
 const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; hint: string }[] = [
   { id: 'anthropic', name: 'Claude', company: 'Anthropic', keyUrl: 'https://console.anthropic.com/settings/keys', hint: 'sk-ant-…' },
@@ -12,10 +13,10 @@ const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; 
   { id: 'gemini', name: 'Gemini', company: 'Google', keyUrl: 'https://aistudio.google.com/apikey', hint: 'AIza…' },
 ];
 
-type Sec = 'perfil' | 'ia' | 'mcp' | 'dados' | 'atualizacoes';
+type Sec = 'perfil' | 'ia' | 'conta' | 'contas' | 'mcpx' | 'mcp' | 'dados' | 'atualizacoes';
 
 export default function Ajustes() {
-  const [sec, setSec] = useState<Sec>('ia');
+  const [sec, setSec] = useState<Sec>(() => (new URLSearchParams(location.search).get('secao') as Sec) || 'contas');
   const item = (k: Sec, label: string) => <button className={sec === k ? 'on' : ''} onClick={() => setSec(k)}>{label}</button>;
   return (
     <Shell>
@@ -25,7 +26,10 @@ export default function Ajustes() {
           <span className="lbl mono t3">CONFIGURAÇÕES</span>
           {item('perfil', 'Perfil e aparência')}
           <span className="lbl mono t3">INTEGRAÇÕES</span>
-          {item('ia', 'Inteligência artificial')}
+          {item('contas', 'Contas conectadas')}
+          {item('conta', 'Usar minha conta de IA')}
+          {item('ia', 'Chaves de API das IAs')}
+          {item('mcpx', 'Servidores MCP extras')}
           {item('mcp', 'Conectar ao Claude Desktop')}
           <span className="lbl mono t3">ESTE COMPUTADOR</span>
           {item('dados', 'Armazenamento')}
@@ -34,6 +38,9 @@ export default function Ajustes() {
         <div style={{ overflow: 'auto', paddingBottom: 24 }}>
           {sec === 'perfil' && <Perfil />}
           {sec === 'ia' && <IA />}
+          {sec === 'conta' && <MinhaConta />}
+          {sec === 'contas' && <Contas />}
+          {sec === 'mcpx' && <McpExtras />}
           {sec === 'mcp' && <Mcp />}
           {sec === 'dados' && <Dados />}
           {sec === 'atualizacoes' && <Atualizacoes />}

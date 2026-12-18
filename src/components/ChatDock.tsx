@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { create } from 'zustand';
 import { useTrama } from '../data/store';
-import { desktop, type ChatMsg, type Provider, type ToolCall } from '../platform';
+import { desktop, type AgentId, type AgentInfo, type ChatMsg, type Provider, type ToolCall } from '../platform';
 import { runTool } from '../ai/tools';
 import { live } from '../ai/live';
 import type { StepData } from '../data/types';
@@ -12,6 +12,7 @@ import { Markdown } from './Markdown';
 import { Select } from './Select';
 
 const NAMES: Record<Provider, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
+const AGENT_NAMES: Record<AgentId, string> = { claude: 'Claude (minha conta)', codex: 'ChatGPT (minha conta)', gemini: 'Gemini (minha conta)' };
 const TOOL_LABEL: Record<string, string> = {
   listar_espacos: 'Vendo os espaços', ler_quadro: 'Lendo o quadro', criar_espaco: 'Criando espaço', editar_espaco: 'Editando espaço',
   desenhar_mapa: 'Desenhando o mapa', criar_elementos: 'Criando elementos', editar_elementos: 'Editando elementos', excluir_elementos: 'Excluindo',
@@ -52,6 +53,7 @@ export function ChatDock() {
   const history = useTrama((s) => s.chatHistory[scope]) ?? [];
   const spaceName = useTrama((s) => s.spaces.find((x) => x.id === scope)?.name);
   const [keys, setKeys] = useState<Record<Provider, boolean> | null>(null);
+  const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusyState] = useState(false);
   const setBusy = (b: boolean) => { setBusyState(b); useChatUI.setState({ busy: b }); };
@@ -69,6 +71,7 @@ export function ChatDock() {
     if (!open) return;
     if (!busy) setScope(live.ui.spaceId ?? 'geral');
     desktop?.ai.status().then(setKeys).catch(() => setKeys(null));
+    desktop?.agents?.status().then(setAgents).catch(() => setAgents([]));
     window.setTimeout(() => input.current?.focus(), 60);
   }, [open, busy]);
   useEffect(() => { document.documentElement.classList.toggle('chat-open', open); }, [open]);
@@ -81,6 +84,7 @@ export function ChatDock() {
     window.setTimeout(() => input.current?.focus(), 80);
   }, [draft]);
   useEffect(() => desktop?.ai.onDelta((id, d) => { if (id === turnId.current) setStream((s) => s + d); }), []);
+  useEffect(() => desktop?.agents?.onDelta((id, d) => { if (id === turnId.current) setStream((s) => s + d); }), []);
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: reduce ? 'auto' : 'smooth' }); }, [msgs.length, stream, running.length, busy, reduce]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -96,20 +100,26 @@ export function ChatDock() {
   }, [text]);
 
   const configured = (Object.keys(NAMES) as Provider[]).filter((k) => keys?.[k]);
-  const provider = configured.includes(settings.provider) ? settings.provider : configured[0];
+  const ready = agents.filter((x) => x.installed && x.loggedIn).map((x) => x.id);
+  const via: AgentId | undefined = settings.chatVia && ready.includes(settings.chatVia) ? settings.chatVia : (!configured.length ? ready[0] : undefined);
+  const provider = via ? undefined : configured.includes(settings.provider) ? settings.provider : configured[0];
+  const label = via ? AGENT_NAMES[via] : provider ? NAMES[provider] : 'IA';
+  const choice = via ? `agent:${via}` : provider;
+  const choices = [...configured.map((k) => ({ value: k as string, label: `${NAMES[k]} (chave de API)` })), ...ready.map((k) => ({ value: `agent:${k}`, label: AGENT_NAMES[k] }))];
+  const pick = (v: string) => (v.startsWith('agent:') ? setSettings({ chatVia: v.slice(6) as AgentId }) : setSettings({ provider: v as Provider, chatVia: undefined }));
 
   // Pedido que já vem para enviar (ex.: "Desenhar com IA" nos modelos): manda assim que a IA estiver pronta.
   useEffect(() => {
     if (!pending.current || !keys || busy) return;
     const t = pending.current;
     pending.current = '';
-    if (provider) void sendRef.current?.(t);
-  }, [keys, provider, busy]);
+    if (provider || via) void sendRef.current?.(t);
+  }, [keys, provider, via, busy]);
   const sendRef = useRef<((raw: string) => Promise<void>) | null>(null);
 
   const send = useCallback(async (raw: string) => {
     const t = raw.trim();
-    if (!t || busy || !desktop || !provider) return;
+    if (!t || busy || !desktop || (!provider && !via)) return;
     const st = useTrama.getState();
     const sc = scope;
     let convo: ChatMsg[] = [...(st.chats[sc] ?? []), { role: 'user', text: `${contextLine()}\n\n${t}`, shown: t, at: Date.now() }];
@@ -120,6 +130,17 @@ export function ChatDock() {
     setBusy(true);
     stopped.current = false;
     try {
+      if (via) {
+        // Pela conta da pessoa: o programa da IA conversa e usa as ferramentas do Trama sozinho (MCP).
+        turnId.current = Math.random().toString(36).slice(2);
+        setStream('');
+        const recent = convo.slice(-12).map((m) => (m.role === 'user' ? `Pessoa: ${m.text}` : m.role === 'assistant' && m.text ? `Assistente: ${m.text}` : '')).filter(Boolean).join('\n\n');
+        const r = await desktop.agents.run({ id: turnId.current, agent: via, prompt: recent });
+        convo = [...convo, { role: 'assistant', text: r.text, model: AGENT_NAMES[via], note: r.usage ? `Uso: ${r.usage}` : undefined, at: Date.now() }];
+        commit();
+        return;
+      }
+      if (!provider) return;
       for (let step = 0; step < 40; step++) {
         turnId.current = Math.random().toString(36).slice(2);
         setStream('');
@@ -152,10 +173,10 @@ export function ChatDock() {
       setStream('');
       setRunning([]);
     }
-  }, [busy, provider, scope]);
+  }, [busy, provider, via, scope]);
   sendRef.current = send;
 
-  const stop = () => { stopped.current = true; desktop?.ai.abort(turnId.current); };
+  const stop = () => { stopped.current = true; desktop?.ai.abort(turnId.current); desktop?.agents?.abort(turnId.current); };
   const fresh = () => { useTrama.getState().newChat(scope); setError(''); setHist(false); input.current?.focus(); };
   const suggestions = scope === 'geral'
     ? ['Crie um espaço de implantação completo para um cliente novo, com conteúdo pronto', 'Monte uma trilha de treinamento para usuários finais', 'Resuma o andamento de todos os espaços']
@@ -176,11 +197,11 @@ export function ChatDock() {
           <header className="chat-hd">
             <span className="chat-mark"><Icon name="spark" /></span>
             <div className="grow" style={{ minWidth: 0 }}>
-              <div className="chat-title">{provider ? NAMES[provider] : 'IA'}</div>
+              <div className="chat-title">{label}</div>
               <div className="chat-sub">{spaceName ? `Em ${spaceName}` : 'Todos os espaços'}</div>
             </div>
-            {configured.length > 1 && (
-              <Select className="ghost sm" label="Provedor" value={provider!} onChange={(v) => setSettings({ provider: v })} options={configured.map((k) => ({ value: k, label: NAMES[k] }))} />
+            {choices.length > 1 && (
+              <Select className="ghost sm" label="Provedor" value={choice!} onChange={pick} options={choices} />
             )}
             <div style={{ position: 'relative' }}>
               <button className="btn g i" aria-label="Conversas anteriores" title="Conversas anteriores" onClick={() => setHist((h) => !h)} disabled={!history.length}><Icon name="history" /></button>
@@ -204,7 +225,7 @@ export function ChatDock() {
           <div className="chat-list" ref={list}>
             {!desktop ? (
               <Setup web />
-            ) : keys && !provider ? (
+            ) : keys && !provider && !via ? (
               <Setup />
             ) : msgs.length === 0 && !busy ? (
               <div className="chat-empty">
@@ -228,13 +249,13 @@ export function ChatDock() {
             {error && <div className="chat-err"><Icon name="alert" />{error}</div>}
           </div>
 
-          {desktop && provider && (
+          {desktop && (provider || via) && (
             <form className="chat-in" onSubmit={(e) => { e.preventDefault(); send(text); }}>
               <textarea
                 ref={input}
                 rows={1}
                 value={text}
-                placeholder={`Peça ao ${NAMES[provider]}…`}
+                placeholder={`Peça ao ${label.replace(' (minha conta)', '')}…`}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
               />

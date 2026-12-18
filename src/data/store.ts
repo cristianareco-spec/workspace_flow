@@ -3,7 +3,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import type { Activity, AiLog, Arrowhead, Board, ColorName, ElStyle, LineShape, Person, Space, SpaceKind, TextSize, TramaEdge, TramaNode } from './types';
 import { config, initials } from '../config';
 import { SEED_ACTIVITY, SEED_BOARDS, SEED_ME, SEED_PEOPLE, SEED_SPACES } from '../demo/seed';
-import { desktop, type ChatMsg, type Provider } from '../platform';
+import { type AgentId, desktop, type ChatMsg, type Provider } from '../platform';
 
 /**
  * Dados do app. No desktop ficam num arquivo na pasta do usuário (dados.json, com backup diário);
@@ -12,6 +12,8 @@ import { desktop, type ChatMsg, type Provider } from '../platform';
 export type Settings = {
   provider: Provider;
   models: Record<Provider, string>;
+  /** Chat pela conta da pessoa (Claude Code, Codex, Gemini CLI) em vez da chave de API. */
+  chatVia?: AgentId;
   theme: 'light' | 'dark';
   /** Estilo usado nos próximos elementos desenhados (como no Excalidraw). */
   draw?: DrawDefaults;

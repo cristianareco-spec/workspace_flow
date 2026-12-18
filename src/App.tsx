@@ -17,6 +17,7 @@ import Trilhas from './screens/Trilhas';
 import Materiais from './screens/Materiais';
 import Pessoas from './screens/Pessoas';
 import Ajustes from './screens/Ajustes';
+import Ajuda from './screens/Ajuda';
 
 export default function App() {
   const theme = useTrama((s) => s.settings.theme);
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="/materiais" element={<Materiais />} />
         <Route path="/pessoas" element={<Pessoas />} />
         <Route path="/ajustes" element={<Ajustes />} />
+        <Route path="/ajuda" element={<Ajuda />} />
       </Routes>
       <ChatDock />
       <Recorder />

@@ -312,6 +312,17 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - Estilo, telhado e terreno ficam salvos na planta. A IA pode escolher (`casa_estilo`, `casa_telhado`, `casa_telha`, `casa_claraboia`, `casa_terreno`, `casa_jardim`, `padrao_acabamento` no tipo `comodo`).
 - O checklist das referências de arquitetura (o que existe e o que falta) está em `docs/ROADMAP.md`.
 
+## Conexões e ajustes do canvas (0.11)
+
+- **Elementos vazios**: nota, card, tabela, grupo, hub, app, widget e os demais chegam sem textos de exemplo e já abrem para você escrever.
+- **Nota com texto automático**: no tamanho **A** (padrão) o texto cresce e diminui junto com a nota.
+- **Editor em pop-up**: o painel de estilo abre ao lado do elemento selecionado, sem cortar e sem barra de rolagem.
+- **Arquivo conectado** (`G` ou o botão de tomada): cole o link ou escolha o serviço (Google Docs/Planilhas/Apresentações/Drive/Looker Studio, Word/Excel/PowerPoint/OneDrive/Teams/Power BI, Notion, Trello, Jira, Figma, Miro, Airtable ou qualquer site). Clique duas vezes para editar dentro do card; tela cheia com o botão de expandir.
+- **Contas conectadas** (Ajustes › Contas conectadas): o login acontece na página oficial, no navegador do Trama. O Trama **nunca guarda senha**, só a sessão local; desconectar apaga a sessão daquela conta.
+- **Usar minha conta de IA** (Ajustes): Claude Code, Codex (ChatGPT) e Gemini CLI instalados e logados no computador aparecem no chat, usando a sua assinatura e as ferramentas do Trama.
+- **Servidores MCP extras**: Google Stitch, GitHub, Notion ou um comando local; as chaves ficam no cofre do app.
+- **Guia de uso** (menu Ajuda): passo a passo com prints de cada recurso novo.
+
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho

@@ -201,7 +201,7 @@ export const HubNode = memo(function HubNode({ id, data, selected, width, height
         </div>
         <div className="hub-txt">
           {editing ? <EditLine className="nodrag" style={{ textAlign: 'center' }} value={data.title} onDone={(v) => { update(id, { title: v || data.title }); setEditing(null); }} />
-            : <b className="ell">{data.title}</b>}
+            : <b className="ell">{data.title || <span className="t3">Título</span>}</b>}
           {data.sub && !editing && <small className="ell">{data.sub}</small>}
         </div>
         <BranchToggle id={id} collapsed={data.collapsed} side="b" />
@@ -429,14 +429,14 @@ function PanelBody({ text }: { text: string }) {
 
 export const AppNode = memo(function AppNode({ id, data, selected, width, height }: P<AppData>) {
   const born = useBorn(id);
-  const { update } = useCanvasActions();
+  const { update, convert } = useCanvasActions();
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
   const meta = appMeta(data.app);
   const [title, setTitle] = useState(data.title);
   const [txt, setTxt] = useState(data.content ?? '');
   useEffect(() => { if (editing) { setTitle(data.title); setTxt(data.content ?? ''); } }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
-  const done = () => { update(id, { title: title.trim() || meta.label, content: txt }); setEditing(null); };
+  const done = () => { update(id, { title: title.trim(), content: txt }); setEditing(null); };
   const c = data.color ?? meta.c;
   let body: ReactNode;
   switch (data.app) {
@@ -466,13 +466,25 @@ export const AppNode = memo(function AppNode({ id, data, selected, width, height
           <div className="appwin-edit nodrag nowheel">
             <textarea value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={APP_HINT[data.app] ?? ''}
               onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setEditing(null); if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) done(); }} />
-            <div className="row" style={{ justifyContent: 'space-between' }}><span className="t3" style={{ fontSize: 11 }}>{APP_HINT_SHORT[data.app] ?? ''}</span><button className="btn sm" onClick={done}>Pronto</button></div>
+            <div className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
+              <span className="t3" style={{ fontSize: 11 }}>{APP_HINT_SHORT[data.app] ?? ''}</span>
+              <span className="row" style={{ gap: 6 }}>
+                {CONNECTABLE[data.app] && (
+                  <button className="btn sm g" title="Trocar este card por um arquivo real do Google, da Microsoft ou de outro serviço" onClick={() => { setEditing(null); convert(id, 'embed', { service: CONNECTABLE[data.app] }, { width: Math.max(width ?? 0, 560), height: Math.max(height ?? 0, 400) }); }}>
+                    <Icon name="plug" />Conectar arquivo real
+                  </button>
+                )}
+                <button className="btn sm" onClick={done}>Pronto</button>
+              </span>
+            </div>
           </div>
         ) : <div className="appwin-body nowheel">{body}</div>}
       </div>
     </>
   );
 });
+/** Apps que viram arquivo conectado: o serviço sugerido ao trocar (a pessoa escolhe outro se quiser). */
+const CONNECTABLE: Record<string, string> = { documento: 'gdocs', planilha: 'gsheets', kanban: 'trello', painel: 'looker', chat: 'teams', email: 'site', navegador: 'site' };
 export const APP_HINT: Record<string, string> = {
   email: 'De: Ana\nPara: Equipe\nAssunto: Previsão do 3º tri\n\nOi, pessoal! Segue a previsão…',
   planilha: 'Região;*Receita;Meta\nSul;120;100\nNorte;*95;110',
@@ -517,7 +529,7 @@ export const GroupNode = memo(function GroupNode({ id, data, selected, width }: 
         <div className="grp-hd">
           <span className="grp-ic"><Glyph name={data.icon || 'servidor'} size={14} /></span>
           {editing ? <input className="nodrag" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setEditing(null); }} />
-            : <b className="ell">{data.title}</b>}
+            : <b className="ell">{data.title || <span className="t3">Nome do grupo</span>}</b>}
           <span className="grp-n">{rows.length}</span>
           <button className="grp-tg nodrag" aria-label={closed ? 'Expandir' : 'Recolher'} onClick={(e) => { e.stopPropagation(); update(id, { collapsed: !closed }); }} onDoubleClick={(e) => e.stopPropagation()}>
             <Icon name={closed ? 'chev-r' : 'chev-d'} size={13} />
@@ -586,10 +598,10 @@ export const PinNode = memo(function PinNode({ id, data, selected }: P<PinData>)
         <PinGlyph cat={cat} icon={data.icon} size={15} />
       </button>
       <span className="pin-tail" />
-      {(data.label || editing) && (
+      {(data.label || editing || selected) && (
         <span className="pin-label">
           {editing ? <EditLine className="nodrag" value={data.label ?? ''} onDone={(v) => { update(id, { label: v }); setEditing(null); }} />
-            : <>{data.label}{data.status && <small>{data.status}</small>}</>}
+            : <>{data.label || <span className="t3">Nome</span>}{data.status && <small>{data.status}</small>}</>}
         </span>
       )}
     </div>
@@ -731,7 +743,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
         <div className="wg-hd">
           {data.icon && <span className="wg-ic" style={{ color }}><Glyph name={data.icon} size={14} /></span>}
           {editing ? <EditLine className="nodrag" value={data.title} onDone={(v) => { update(id, { title: v || data.title }); setEditing(null); }} />
-            : <span className="ell wg-t">{data.title}</span>}
+            : <span className="ell wg-t">{data.title || <span className="t3">Título</span>}</span>}
           {k === 'metrica' && data.sub && <span className="t3 ell" style={{ marginLeft: 'auto', fontSize: 11 }}>{data.sub}</span>}
         </div>
         {body}

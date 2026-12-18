@@ -16,7 +16,7 @@ export const HEALTH: Record<Health, { color: string; bg: string }> = {
 export type PhaseName = string;
 
 /** Tipos de elemento do canvas. A cor vai só no ícone e na tag. */
-export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build';
+export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'embed';
 
 export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconName; color: string }> = {
   step: { label: 'Etapa', icon: 'step', color: 'var(--k-step)' },
@@ -25,6 +25,7 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
   note: { label: 'Nota', icon: 'note', color: 'var(--k-note)' },
   text: { label: 'Texto', icon: 'text', color: 'var(--text-2)' },
   doc: { label: 'Documento', icon: 'doc', color: 'var(--k-doc)' },
+  embed: { label: 'Arquivo conectado', icon: 'link', color: 'var(--k-link)' },
   image: { label: 'Imagem', icon: 'img', color: 'var(--k-image)' },
   media: { label: 'Mídia', icon: 'media', color: 'var(--k-media)' },
   link: { label: 'Link', icon: 'link', color: 'var(--k-link)' },
@@ -102,7 +103,7 @@ export type StepData = {
 };
 export type DecisionData = { title: string; draft?: boolean };
 export type MilestoneData = { title: string; date: string; body?: string };
-export type NoteData = { label?: string; text: string; color?: ColorName } & ElStyle;
+export type NoteData = { label?: string; text: string; color?: ColorName; size?: TextSize | 'auto' } & ElStyle;
 export type TextData = { text: string; size?: TextSize; color?: ColorName } & ElStyle;
 export type ShapeData = { shape: ShapeKind; text: string; color?: ColorName; sketch?: boolean; size?: TextSize; outline?: boolean; icon?: string; sub?: string } & ElStyle;
 /** Tabela de banco / entidade / classe: título e campos (nome, tipo, chave). */
@@ -169,9 +170,12 @@ export type WebTab = { id: string; title: string; url: string; thumb?: string; n
 export const WEB_SIZES = [[1280, 720], [1366, 768], [1920, 1080], [390, 844], [0, 0]] as const;
 export type WebData = { title: string; tabs: WebTab[]; active: number; vw?: number; vh?: number };
 
+/** Arquivo ou sistema da web conectado ao canvas (Google Docs, Excel, Power BI, Notion…), editável no próprio card. */
+export type EmbedData = { service?: string; url?: string; title?: string; zoom?: number } & ElStyle;
+
 export type ElData =
   | PhaseData | StepData | DecisionData | MilestoneData | NoteData | TextData
-  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData | WebData | TableData | LanesData | RoomData | OpeningData | CardData | HubData | AppData | GroupData | PinData | WidgetData;
+  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData | WebData | TableData | LanesData | RoomData | OpeningData | CardData | HubData | AppData | GroupData | PinData | WidgetData | EmbedData;
 
 export type TramaNode = Node<Record<string, unknown>, ElKind>;
 /** Estilo das ligações: formato da rota, cor, espessura, traço, pontas e fluxo animado. */

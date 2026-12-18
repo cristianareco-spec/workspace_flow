@@ -27,10 +27,12 @@ export type CanvasActions = {
   remove: (id: string) => void;
   /** Recolhe ou expande o ramo que sai deste elemento. */
   toggleBranch: (id: string) => void;
+  /** Troca o tipo de um elemento mantendo lugar e ligações (ex.: documento escrito → arquivo conectado). */
+  convert: (id: string, type: string, data: Record<string, unknown>, size?: { width: number; height: number }) => void;
 };
 
 const noop = () => {};
-export const CanvasCtx = createContext<CanvasActions>({ open: noop, update: noop, checkpoint: noop, resized: noop, openStep: noop, phaseAction: noop, reshape: noop, spawn: noop, duplicate: noop, remove: noop, toggleBranch: noop, spaceId: '', boardKey: '' });
+export const CanvasCtx = createContext<CanvasActions>({ open: noop, update: noop, checkpoint: noop, resized: noop, openStep: noop, phaseAction: noop, reshape: noop, spawn: noop, duplicate: noop, remove: noop, toggleBranch: noop, convert: noop, spaceId: '', boardKey: '' });
 export const useCanvasActions = () => useContext(CanvasCtx);
 
 /** Chave do quadro interno de uma etapa. */

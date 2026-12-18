@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useViewportStore } from '@xyflow/react';
 import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import type { IconName } from '../../components/icons';
@@ -21,7 +22,7 @@ const HAS = {
   rough: new Set(['shape', 'line']),
   edges: new Set(['shape']),
   arrow: new Set(['line']),
-  size: new Set(['shape', 'text', 'line']),
+  size: new Set(['shape', 'text', 'line', 'note']),
   font: new Set(['shape', 'text', 'note', 'line']),
   align: new Set(['text', 'note']),
 };
@@ -88,10 +89,12 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
     </span>
   );
 
+  const pop = usePopoverPlace(sel);
   return (
-    <motion.aside className="float style-panel nodrag nopan" aria-label="Propriedades"
-      initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-      onMouseDown={(e) => e.stopPropagation()}>
+    <motion.aside ref={pop.ref} className="float style-panel pop nodrag nopan nowheel" aria-label="Propriedades"
+      style={pop.style}
+      initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+      onMouseDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
       <RichFields sel={sel} set={set} />
       {types.includes('shape') && sel.length <= 1 && (
         <Row label="Forma">
@@ -250,8 +253,11 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
       )}
       {has('size') && (
         <Row label="Tamanho do texto">
+          {types.includes('note') && (
+            <Opt label="Automático: cresce com a nota" on={!v.size || v.size === 'auto'} onClick={() => set({ size: 'auto' })}><span className="sp-t">A</span></Opt>
+          )}
           {(['s', 'm', 'l', 'xl'] as const).map((k, i) => (
-            <Opt key={k} label={['Pequeno', 'Médio', 'Grande', 'Muito grande'][i]} on={(v.size ?? (first?.type === 'text' ? 'm' : 's')) === k} onClick={() => set({ size: k })}><span className="sp-t">{['P', 'M', 'G', 'GG'][i]}</span></Opt>
+            <Opt key={k} label={['Pequeno', 'Médio', 'Grande', 'Muito grande'][i]} on={(v.size ?? (first?.type === 'text' ? 'm' : first?.type === 'note' ? 'auto' : 's')) === k} onClick={() => set({ size: k })}><span className="sp-t">{['P', 'M', 'G', 'GG'][i]}</span></Opt>
           ))}
         </Row>
       )}
@@ -265,7 +271,7 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
       {has('align') && (
         <Row label="Alinhamento">
           {(['left', 'center', 'right'] as const).map((a) => (
-            <Opt key={a} label={a === 'left' ? 'À esquerda' : a === 'center' ? 'Centralizado' : 'À direita'} on={(v.align ?? 'left') === a} onClick={() => set({ align: a })}>
+            <Opt key={a} label={a === 'left' ? 'À esquerda' : a === 'center' ? 'Centralizado' : 'À direita'} on={(v.align ?? (first?.type === 'note' ? 'center' : 'left')) === a} onClick={() => set({ align: a })}>
               <G>{a === 'left' ? <path d="M3 5h14M3 10h9M3 15h12" /> : a === 'center' ? <path d="M3 5h14M5.5 10h9M4 15h12" /> : <path d="M3 5h14M8 10h9M5 15h12" />}</G>
             </Opt>
           ))}
@@ -306,4 +312,65 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
       )}
     </motion.aside>
   );
+}
+
+const COL = 232; // largura de uma coluna do painel
+const GAP = 14; // distância do elemento
+const EDGE = 10; // margem até a borda da tela
+const BOTTOM = 84; // espaço da barra de ferramentas de baixo
+
+/**
+ * Posição do painel como pop-up ao lado da seleção: à direita se couber, senão à esquerda, senão
+ * por cima. Nunca sai da tela: se o conteúdo for mais alto que a área visível, ele se divide em
+ * colunas lado a lado em vez de criar barra de rolagem.
+ */
+function usePopoverPlace(sel: TramaNode[]) {
+  const ref = useRef<HTMLElement>(null);
+  const transform = useViewportStore((s) => s.transform);
+  const ids = sel.map((n) => `${n.id}:${n.type}:${(n.data as { shape?: string }).shape ?? ''}`).join(',');
+  const [style] = useState<CSSProperties>({ left: -9999, top: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const host = el?.offsetParent as HTMLElement | null;
+    if (!el || !host) return;
+    const nodes = sel.filter((n) => n.type !== 'phase');
+    const seen = new Set<HTMLElement>();
+    const place = () => {
+      const els = nodes.map((n) => document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(n.id)}"]`)).filter((x): x is HTMLElement => !!x);
+      for (const x of els) if (!seen.has(x)) { seen.add(x); ro.observe(x); mo.observe(x, { attributes: true, attributeFilter: ['style'] }); }
+      const H = host.clientHeight, W = host.clientWidth;
+      const avail = H - EDGE - BOTTOM;
+      // Mede o conteúdo numa coluna só e decide quantas colunas precisa para caber na altura.
+      el.style.columnCount = '1'; el.style.width = `${COL + 20}px`; el.style.maxHeight = 'none';
+      const natural = el.scrollHeight;
+      const cols = Math.min(3, Math.max(1, Math.ceil(natural / avail)));
+      const width = cols * COL + (cols - 1) * 12 + 20;
+      el.style.columnCount = String(cols); el.style.width = `${width}px`;
+      const h = Math.min(el.scrollHeight, avail);
+      el.style.maxHeight = `${avail}px`;
+      const hb = host.getBoundingClientRect();
+      // Caixa da seleção na tela, lida do próprio DOM (já considera zoom, rolagem e tamanho real).
+      const rects = els.map((x) => x.getBoundingClientRect());
+      let left = W - EDGE - width, top = 60;
+      if (rects.length) {
+        const x0 = Math.min(...rects.map((r) => r.left)) - hb.left, y0 = Math.min(...rects.map((r) => r.top)) - hb.top;
+        const x1 = Math.max(...rects.map((r) => r.right)) - hb.left;
+        if (x1 + GAP + width <= W - EDGE) left = x1 + GAP;
+        else if (x0 - GAP - width >= EDGE) left = x0 - GAP - width;
+        top = y0;
+      }
+      el.style.left = `${Math.max(EDGE, Math.min(W - EDGE - width, left))}px`;
+      el.style.top = `${Math.max(EDGE, Math.min(H - BOTTOM - h, top))}px`;
+    };
+    let raf = 0;
+    const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
+    const ro = new ResizeObserver(again);
+    ro.observe(host);
+    const mo = new MutationObserver(again);
+    mo.observe(el, { childList: true, subtree: true });
+    place();
+    again();
+    return () => { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(raf); };
+  }, [ids, transform]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { ref, style };
 }

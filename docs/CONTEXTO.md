@@ -73,18 +73,23 @@ electron/
   ai.cjs, chat.cjs   chamadas às IAs (Claude/OpenAI/Gemini), janela de chat
   tools.cjs          SCHEMAS das ferramentas da IA + CHAT_SYSTEM (prompt do sistema)
   mcp-stdio.cjs      servidor MCP para o Claude Desktop
+  accounts.cjs       contas conectadas (sessão do navegador, nunca senha), permissões e downloads
+  agents.cjs         "Usar minha conta de IA": Claude Code / Codex / Gemini CLI logados no PC; MCP extras
   browser.cjs/.html  navegador estilo Chrome (abas, favoritos, F12, extensões, Copiloto)
   browser-preload.cjs, page-reader.cjs  leitura de elementos reais da página
   map-schema.json    formato do "desenhar_mapa"
 src/
   config.ts          marca white-label (cores e nome vindos do .env)
   data/types.ts, store.ts   modelo e estado (zustand); salva no disco via Electron
+  data/services.ts   serviços que viram "arquivo conectado" (Google, Microsoft, Notion, Trello, BI...)
+  docs/guia.ts       conteúdo do Guia de uso (tela Ajuda); prints em public/guia/
   data/build.ts      catálogo de estruturas 3D e orçamento (materiais, preços, moedas)
   ai/tools.ts        EXECUÇÃO das ferramentas da IA (dataFrom/describe por tipo de elemento)
   ai/map.ts, autolayout.ts, live.ts, mcp.ts
-  screens/           Espacos, Trilhas, Materiais, Pessoas, Ajustes
+  screens/           Espacos, Trilhas, Materiais, Pessoas, Ajustes, Conexoes (contas, IA, MCP), Ajuda
   screens/canvas/    CanvasScreen (núcleo), nodes/nodes2 (elementos), edges, StylePanel,
-                     FocusPanel (workspace da etapa), LiveScreen (tela ao vivo), Chrome,
+                     FocusPanel (workspace da etapa), LiveScreen (tela ao vivo), Chrome, EmbedNode
+                     (arquivo conectado), fit.ts (texto que cresce com a nota),
                      BuildStudio/BuildNode (estrutura 3D + orçamento), View3D (vista 3D),
                      HouseSide (ficha do imóvel, custo, financiamento), templates, exporters
   three/
@@ -126,6 +131,7 @@ do primeiro cômodo.
 | 0.8 | cards ricos, hubs, apps, grupos, pins, widgets, ligações com estilo, botões +, 3D isométrico, casa inteligente |
 | 0.9 | motor 3D realista (Three.js), estrutura 3D com estúdio e orçamento em BRL/USD/EUR com cotação |
 | 0.10 | casa 3D em camadas, telhados, terreno e jardim, vista explodida, instalações, 5 estilos, rótulos, minimapa, custo da obra e financiamento |
+| 0.11 | elementos vazios, nota com texto automático, editor em pop-up, arquivos conectados (Google, Microsoft, BI, Notion, Trello...), contas conectadas, IA com a conta do usuário (CLIs), MCP extras, Guia de uso |
 
 ## 6. Como publicar uma versão
 
@@ -183,5 +189,8 @@ Detalhe completo em `docs/ROADMAP.md`.
 
 1. Abrir o repositório numa sessão do Claude Code (claude.ai/code) com acesso ao GitHub
    `cristianareco-spec/workspace_flow`.
-2. Pedir: "Leia docs/CONTEXTO.md, docs/ROADMAP.md e README.md e continue o Trama a partir da 0.10.0".
+2. Pedir: "Leia docs/CONTEXTO.md, docs/ROADMAP.md e README.md e continue o Trama a partir da 0.11.0".
 3. O branch de trabalho é `claude/trama-pro`; o `main` tem tudo o que já foi publicado.
+   (Algumas sessões só podem enviar para um branch próprio, como `claude/busy-gates-4tnh20`; nesse caso,
+   pedir ao dono antes de levar ao `main`.)
+4. Toda função nova ou alterada ganha um tópico no Guia de uso (`src/docs/guia.ts`) com print em `public/guia/`.

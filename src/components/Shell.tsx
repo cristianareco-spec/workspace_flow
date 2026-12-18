@@ -20,7 +20,8 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
         {NAV.map(([label, icon, to]) => (
           <NavLink key={label} to={to} end className={cls}><Icon name={icon} className="lg" />{label}</NavLink>
         ))}
-        <NavLink to="/ajustes" className={cls} style={{ marginTop: 'auto' }}><Icon name="cog" className="lg" />Ajustes</NavLink>
+        <NavLink to="/ajuda" className={cls} style={{ marginTop: 'auto' }}><Icon name="book" className="lg" />Ajuda</NavLink>
+        <NavLink to="/ajustes" className={cls}><Icon name="cog" className="lg" />Ajustes</NavLink>
         <NavLink to="/ajustes" title="Seu perfil" style={{ marginTop: 8 }}><Avatar id={me} style={{ width: 28, height: 28 }} /></NavLink>
       </nav>
       <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>{children}</main>

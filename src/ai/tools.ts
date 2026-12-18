@@ -214,6 +214,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
   }
   if (n.type === 'hub') { if (d.shape) out.formato_hub = d.shape; if (d.glow === false) out.brilho = false; if (d.collapsed) out.recolhido = true; }
   if (n.type === 'app') { out.app = d.app; out.conteudo = d.content; }
+  if (n.type === 'embed') { out.arquivo_conectado = true; if (d.service) out.servico = d.service; if (d.url) out.link = d.url; if (d.title) out.titulo = d.title; }
   if (n.type === 'group') { out.linhas = ((d.rows as { t: string; sub?: string; c?: string; icon?: string }[]) ?? []).map((r, i) => ({ linha: i + 1, nome: r.t, ...(r.sub ? { detalhe: r.sub } : {}), ...(r.c ? { cor: r.c } : {}), ...(r.icon ? { icone: r.icon } : {}) })); if (d.collapsed) out.recolhido = true; }
   if (n.type === 'pin') { out.titulo = d.label; out.categoria = d.cat ?? 'geral'; out.ligado = d.on !== false; if (d.status) out.situacao = d.status; }
   if (n.type === 'widget') {

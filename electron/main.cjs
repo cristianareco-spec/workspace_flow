@@ -325,6 +325,8 @@ ipcMain.on('win:theme', (e, theme) => {
 /* ---------- Navegador interno e gravação de tela ---------- */
 let mainWin = null;
 const browser = require('./browser.cjs').setup({ FILES, explain: explainForBrowser, getMain: () => mainWin, overlay: (dark) => OVERLAY[dark ? 'dark' : 'light'] });
+require('./accounts.cjs').setup({ getMain: () => mainWin, openBrowser: (url) => browser.open(url) });
+require('./agents.cjs').setup({ getMain: () => mainWin, DATA, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), mcpConfig: () => mcpConfig() });
 let chosenSource = null;
 ipcMain.handle('rec:sources', async () => {
   const list = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });

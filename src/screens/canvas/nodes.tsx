@@ -8,6 +8,7 @@ import type {
 import { ROOM_SCALE } from '../../data/types';
 import { techIcon } from '../../data/techIcons';
 import { shortUrl, useLiveView } from './web';
+import { useFitText } from './fit';
 import { STROKE_PX, Sketch, dashOf, fillVar, hatchVar, headPath, inkVar, linePath, seedOf, shapePath, shapeStyle, textClass, type Part } from './sketch';
 import { KIND, STEP_STATUS } from '../../data/types';
 import { Markdown } from '../../components/Markdown';
@@ -121,7 +122,7 @@ export const StepNode = memo(function StepNode({ id, data }: P<StepData>) {
       {editing ? (
         <EditLine className="title nodrag" value={data.title} onDone={(v) => { update(id, { title: v || data.title }); setEditing(null); }} />
       ) : (
-        <div className="title">{data.title}</div>
+        <div className="title">{data.title || <span className="t3">Nome da etapa</span>}</div>
       )}
       <div className="row meta">
         <Avatar id={data.owner} sm />
@@ -152,7 +153,7 @@ export const DecisionNode = memo(function DecisionNode({ id, data }: P<DecisionD
         {editing ? (
           <EditLine className="nodrag" style={{ fontWeight: 600 }} value={data.title} onDone={(v) => { update(id, { title: v || data.title }); setEditing(null); }} />
         ) : (
-          <span style={{ fontWeight: 600 }}>{data.title}</span>
+          <span style={{ fontWeight: 600 }}>{data.title || <span className="t3">Pergunta da decisão</span>}</span>
         )}
       </div>
       <div className="opts"><span className="mono">SIM</span><span className="mono">NÃO</span></div>
@@ -174,26 +175,32 @@ export const MilestoneNode = memo(function MilestoneNode({ id, data }: P<Milesto
 });
 
 /* ---------- Nota ---------- */
-export const NoteNode = memo(function NoteNode({ id, data, selected, width }: P<NoteData>) {
+const NOTE_PX: Record<string, number> = { s: 13, m: 17, l: 23, xl: 32 };
+export const NoteNode = memo(function NoteNode({ id, data, selected, width, height }: P<NoteData>) {
   const born = useBorn(id);
   const { update } = useCanvasActions();
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
+  const body = useRef<HTMLDivElement>(null);
+  // Sem tamanho escolhido (P/M/G/GG), o texto se ajusta à nota: cresce quando ela cresce.
+  const auto = !data.size || data.size === 'auto';
+  useFitText(body, auto && !editing, [data.text, data.font, width, height]);
+  const fixed = !auto ? { ['--fit' as string]: `${NOTE_PX[data.size as string] ?? 13}px` } : undefined;
   return (
     <>
-      <Resizer selected={selected && !data.locked} minWidth={160} minHeight={72} />
-      <div className={`el note c-${data.color ?? 'amarelo'} sel-able${born}${width != null ? ' sized' : ''}${textClass(data)}`} style={styleOf(data)} onDoubleClick={() => !data.locked && setEditing(id)}>
+      <Resizer selected={selected && !data.locked} minWidth={120} minHeight={72} />
+      <div className={`el note fit c-${data.color ?? 'amarelo'} sel-able${born}${width != null ? ' sized' : ''}${textClass({ ...data, align: data.align ?? 'center' })}`} style={styleOf(data, fixed)} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
-        <div className="row note-hd">
-          <Icon name="note" /><span className="mono">{data.label || 'NOTA'}</span>{data.locked && <Icon name="lock" className="lock-ic" />}
-        </div>
-        {editing ? (
-          <EditArea value={data.text} placeholder="Escreva a nota (aceita listas, **negrito** e # títulos)" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
-        ) : data.text ? (
-          <div className="note-body nowheel"><Markdown text={data.text} /></div>
-        ) : (
-          <p className="note-ph">Duplo clique para escrever</p>
+        {data.label && (
+          <div className="row note-hd">
+            <Icon name="note" /><span className="mono">{data.label}</span>{data.locked && <Icon name="lock" className="lock-ic" />}
+          </div>
         )}
+        <div ref={body} className={`note-body nowheel${data.text ? '' : ' empty'}`}>
+          {editing ? (
+            <EditArea value={data.text} placeholder="Escreva a nota" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
+          ) : data.text ? <Markdown text={data.text} /> : <p className="note-ph">Duplo clique para escrever</p>}
+        </div>
       </div>
     </>
   );
@@ -290,7 +297,7 @@ export const TableNode = memo(function TableNode({ id, data, selected, width }: 
       <div className={`el card tbl-el sel-able c-${color}${born}`} style={styleOf(data, width == null ? { width: 230 } : { width: '100%', height: '100%' })} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
         <div className="tbl-hd">
-          {editing ? <input className="nodrag" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); }} /> : <span className="ell">{data.title}</span>}
+          {editing ? <input className="nodrag" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); }} /> : <span className="ell">{data.title || <span className="t3">Nome da tabela</span>}</span>}
         </div>
         {editing ? (
           <div className="tbl-edit nodrag">
@@ -337,12 +344,12 @@ export const LanesNode = memo(function LanesNode({ id, data, selected }: P<Lanes
                 update(id, { title: t, lanes: l.length ? l : ['Área'] }); setEdit(false);
               }}>Pronto</button>
             </div>
-          ) : <span>{data.title}</span>}
+          ) : <span>{data.title || <span className="t3">Nome do processo</span>}</span>}
         </div>
         <div className="lanes-body">
           {lanes.map((l, i) => (
             <div key={i} className="lane">
-              <div className="lane-lb lanes-hd" onDoubleClick={() => setEdit(true)}><span>{l}</span></div>
+              <div className="lane-lb lanes-hd" onDoubleClick={() => setEdit(true)}><span>{l || <span className="t3">Raia {i + 1}</span>}</span></div>
               <div className="lane-area" />
             </div>
           ))}
@@ -373,7 +380,7 @@ export const RoomNode = memo(function RoomNode({ id, data, selected, width, heig
         <div className="room-in">
           {editing ? (
             <EditLine className="nodrag" style={{ width: '80%', textAlign: 'center', fontWeight: 600 }} value={data.name} onDone={(v) => { update(id, { name: v || data.name }); setEditing(null); }} />
-          ) : <b>{data.name}</b>}
+          ) : <b>{data.name || <span className="t3">Nome do cômodo</span>}</b>}
           {data.showArea !== false && <span>{m2(mw * mh)} m²</span>}
         </div>
         <span className="room-dim top">{m2(mw)} m</span>

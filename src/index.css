@@ -399,3 +399,26 @@ textarea.field { height: auto; padding: 8px 10px; line-height: 20px; resize: ver
 .chat-open .cv-tools .kbd { display: none; }
 .chat-open .cv-float.zoom-ctl, .chat-open .present-bar { left: calc((100% - 444px) / 2); }
 .grow { flex: 1; min-width: 0; }
+
+/* Guia de uso */
+.guia { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px; padding: 0 32px 24px; }
+.guia .cfg-nav button { display: flex; align-items: center; gap: 8px; }
+.guia-new { margin-left: auto; font: 600 10px var(--mono); text-transform: uppercase; color: var(--accent); background: var(--accent-bg); padding: 1px 6px; border-radius: 999px; }
+.guia-main { overflow: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 20px; padding-bottom: 32px; max-width: 1080px; }
+.guia-hero { display: flex; gap: 16px; align-items: center; }
+.guia-ic { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-bg); color: var(--accent); flex: none; }
+.guia-shot { margin: 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); box-shadow: 0 10px 30px rgb(0 0 0 / .12); }
+.guia-shot img { display: block; width: 100%; height: auto; }
+.guia-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.guia-side { display: flex; flex-direction: column; gap: 16px; }
+.guia-card { padding: 16px 18px; }
+.guia-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; }
+.guia-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.guia-steps li { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.5; }
+.guia-steps li b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 12.5px; }
+.guia-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.5; color: var(--text-2); }
+.guia-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.guia-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 13px; color: var(--text-2); }
+.guia-keys span { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 1000px) { .guia-cols { grid-template-columns: 1fr; } }
+.guia-main > * { flex: none; }

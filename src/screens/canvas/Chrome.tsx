@@ -332,9 +332,9 @@ export const TOOLS: [Tool, string, string, IconName][] = [
   ['x', 'Borracha', 'X', 'eraser'], ['k', 'Laser (apontar)', 'K', 'laser'], ['f', 'Fase', 'F', 'frame'], ['c', 'Conector', 'C', 'conn'],
 ];
 
-export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, aiOn, onRecord, onBrowse, onLive, locked, onLock, onLibrary, libOn, onExport, onKeys, onTemplates }: {
+export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, aiOn, onRecord, onBrowse, onLive, onConnect, locked, onLock, onLibrary, libOn, onExport, onKeys, onTemplates }: {
   tool: Tool; setTool: (t: Tool) => void; shape: ShapeKind; setShape: (s: ShapeKind) => void;
-  onUpload: () => void; onClaude: () => void; aiOn?: boolean; onRecord?: () => void; onBrowse?: () => void; onLive: () => void;
+  onUpload: () => void; onClaude: () => void; aiOn?: boolean; onRecord?: () => void; onBrowse?: () => void; onLive: () => void; onConnect: () => void;
   locked: boolean; onLock: () => void; onLibrary: () => void; libOn: boolean; onExport: () => void; onKeys: () => void; onTemplates: () => void;
 }) {
   const small = (label: string, icon: IconName, onClick: () => void, key?: string, on?: boolean) => (
@@ -382,6 +382,10 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
         <span className="tt">
           <button className="btn g i" style={{ width: 36, height: 36 }} aria-label="Enviar arquivo" onClick={onUpload}><Icon name="upload" className="lg" /></button>
           <span className="tip"><span className="tipb">Enviar arquivo<span className="kbd">⌘U</span></span></span>
+        </span>
+        <span className="tt">
+          <button className="btn g i" style={{ width: 36, height: 36 }} aria-label="Conectar arquivo" onClick={onConnect}><Icon name="plug" className="lg" /></button>
+          <span className="tip"><span className="tipb">Conectar arquivo: Google Docs, Planilhas, Excel, Power BI, Notion, Trello…<span className="kbd">G</span></span></span>
         </span>
         <span className="tt">
           <button className="btn g i" style={{ width: 36, height: 36 }} aria-label="Tela ao vivo" onClick={onLive}><Icon name="monitor" className="lg" /></button>
@@ -436,10 +440,10 @@ export type QuickKind =
   | 'card' | 'hub' | 'group' | 'pin' | 'table'
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status'
-  | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar';
+  | 'embed' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
-export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Widgets' | '3D e orçamento'; icon?: IconName; key?: string }> = {
+export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento'; icon?: IconName; key?: string }> = {
   step: { label: 'Etapa', kind: 'step', w: 280, h: 104, group: 'Fluxo', icon: 'step', key: 'E' },
   decision: { label: 'Decisão', kind: 'decision', w: 240, h: 84, group: 'Fluxo', icon: 'dec', key: 'D' },
   shape: { label: 'Caixa', kind: 'shape', extra: { shape: 'round' }, w: 170, h: 88, group: 'Fluxo' },
@@ -461,6 +465,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'app-codigo': { label: 'Código', kind: 'app', extra: { app: 'codigo' }, w: 340, h: 240, group: 'Apps' },
   'app-terminal': { label: 'Terminal', kind: 'app', extra: { app: 'terminal' }, w: 340, h: 240, group: 'Apps' },
   'app-painel': { label: 'Painel de KPIs', kind: 'app', extra: { app: 'painel' }, w: 360, h: 200, group: 'Apps' },
+  embed: { label: 'Arquivo conectado', kind: 'embed', w: 620, h: 440, group: 'Conectar', icon: 'plug' },
   'w-metrica': { label: 'Métrica', kind: 'widget', extra: { kind: 'metrica' }, w: 220, h: 150, group: 'Widgets' },
   'w-barras': { label: 'Barras', kind: 'widget', extra: { kind: 'barras' }, w: 300, h: 150, group: 'Widgets' },
   'w-linha': { label: 'Linha', kind: 'widget', extra: { kind: 'linha' }, w: 300, h: 150, group: 'Widgets' },
@@ -475,7 +480,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'b-galpao': { label: 'Galpão', kind: 'build', extra: { kind: 'galpao' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
   'b-solar': { label: 'Usina solar', kind: 'build', extra: { kind: 'solar' }, w: 340, h: 330, group: '3D e orçamento', icon: 'sun' },
 };
-const Q_GROUPS = ['Fluxo', 'Cards', 'Apps', 'Widgets', '3D e orçamento'] as const;
+const Q_GROUPS = ['Fluxo', 'Cards', 'Apps', 'Conectar', 'Widgets', '3D e orçamento'] as const;
 const APP_SVG: Record<string, string> = {
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>',
   planilha: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17"/>',

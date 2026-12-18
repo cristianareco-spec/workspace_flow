@@ -1,0 +1,91 @@
+// Contas conectadas (Google, Microsoft 365, Notion, Trello…) e regras de segurança da sessão web.
+//
+// Como é seguro: a pessoa entra na conta pela página OFICIAL de login do serviço, aberta no
+// navegador do Trama. O Trama nunca vê nem guarda a senha: o serviço devolve uma sessão (cookies)
+// que fica só na pasta do navegador do Trama neste computador, como num Chrome comum. Para sair,
+// "Desconectar" apaga os cookies e os dados daquele serviço.
+const { app, BrowserWindow, dialog, ipcMain, session } = require('electron');
+
+const PARTITION = 'persist:trama-navegador';
+
+// Mesma lista de src/data/services.ts (o processo principal não confia em endereços vindos da interface).
+const ACCOUNTS = {
+  google: { login: 'https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fdrive.google.com%2F', domains: ['google.com'], cookies: ['SID', '__Secure-1PSID', '__Secure-3PSID'] },
+  microsoft: { login: 'https://www.office.com/login', domains: ['login.microsoftonline.com', 'login.live.com', 'office.com', 'microsoft365.com'], cookies: ['ESTSAUTHPERSISTENT', 'ESTSAUTH', 'MSPAuth', 'MSPProf'] },
+  notion: { login: 'https://www.notion.so/login', domains: ['notion.so'], cookies: ['token_v2'] },
+  trello: { login: 'https://trello.com/login', domains: ['trello.com', 'id.atlassian.com'], cookies: ['token', 'cloud.session.token'] },
+  atlassian: { login: 'https://id.atlassian.com/login', domains: ['atlassian.com', 'atlassian.net'], cookies: ['cloud.session.token', 'tenant.session.token'] },
+  figma: { login: 'https://www.figma.com/login', domains: ['figma.com'], cookies: ['__Host-figma.authn', 'figma.st'] },
+  miro: { login: 'https://miro.com/login/', domains: ['miro.com'], cookies: ['token', 'connect.sid'] },
+  airtable: { login: 'https://airtable.com/login', domains: ['airtable.com'], cookies: ['__Host-airtable-session'] },
+};
+
+// Permissões que uma página pode pedir. O resto é negado sem perguntar.
+const ALWAYS = new Set(['clipboard-sanitized-write', 'clipboard-read', 'fullscreen', 'pointerLock', 'window-management']);
+const ASK = { media: 'usar o microfone e a câmera', notifications: 'mostrar notificações', geolocation: 'saber sua localização' };
+
+function setup({ getMain, openBrowser }) {
+  const ses = () => session.fromPartition(PARTITION);
+  const remembered = new Map(); // origem+permissão → resposta da pessoa nesta execução
+
+  function harden() {
+    const s = ses();
+    s.setPermissionRequestHandler((wc, permission, callback, details) => {
+      if (ALWAYS.has(permission)) return callback(true);
+      const what = ASK[permission];
+      if (!what) return callback(false);
+      let origin = '';
+      try { origin = new URL(details.requestingUrl || wc.getURL()).origin; } catch { return callback(false); }
+      if (!origin.startsWith('https://')) return callback(false);
+      const key = `${origin}|${permission}`;
+      if (remembered.has(key)) return callback(remembered.get(key));
+      const win = BrowserWindow.fromWebContents(wc.hostWebContents || wc) || getMain();
+      dialog.showMessageBox(win, {
+        type: 'question', buttons: ['Permitir', 'Bloquear'], defaultId: 1, cancelId: 1,
+        message: `${origin.replace('https://', '')} quer ${what}.`,
+        detail: 'Só permita se você confia neste site. A escolha vale até fechar o Trama.',
+      }).then(({ response }) => { const ok = response === 0; remembered.set(key, ok); callback(ok); }).catch(() => callback(false));
+    });
+    s.setPermissionCheckHandler((_wc, permission) => ALWAYS.has(permission));
+    // Downloads sempre perguntam onde salvar.
+    s.on('will-download', (_e, item) => { item.setSaveDialogOptions({ title: 'Salvar arquivo baixado' }); });
+  }
+  app.whenReady().then(harden);
+
+  async function status() {
+    const out = {};
+    const all = await ses().cookies.get({});
+    const now = Date.now() / 1000;
+    for (const [id, a] of Object.entries(ACCOUNTS)) {
+      out[id] = all.some((c) => a.cookies.includes(c.name)
+        && a.domains.some((d) => c.domain.replace(/^\./, '').endsWith(d))
+        && (!c.expirationDate || c.expirationDate > now));
+    }
+    return out;
+  }
+
+  async function disconnect(id) {
+    const a = ACCOUNTS[id];
+    if (!a) throw new Error('Conta desconhecida.');
+    const s = ses();
+    const all = await s.cookies.get({});
+    const mine = all.filter((c) => a.domains.some((d) => c.domain.replace(/^\./, '').endsWith(d)));
+    await Promise.all(mine.map((c) => s.cookies.remove(`https://${c.domain.replace(/^\./, '')}${c.path || '/'}`, c.name).catch(() => {})));
+    // Também apaga armazenamento local, cache e service workers das páginas deste serviço.
+    const origins = new Set(mine.map((c) => `https://${c.domain.replace(/^\./, '')}`));
+    for (const d of a.domains) { origins.add(`https://${d}`); origins.add(`https://www.${d}`); }
+    await Promise.all([...origins].map((origin) => s.clearStorageData({ origin }).catch(() => {})));
+  }
+
+  const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
+  ipcMain.handle('accounts:status', (e) => { trusted(e); return status(); });
+  ipcMain.handle('accounts:connect', (e, id) => {
+    trusted(e);
+    const a = ACCOUNTS[id];
+    if (!a) throw new Error('Conta desconhecida.');
+    return openBrowser(a.login);
+  });
+  ipcMain.handle('accounts:disconnect', (e, id) => { trusted(e); return disconnect(String(id)); });
+}
+
+module.exports = { setup, PARTITION };
