@@ -194,7 +194,7 @@ Detalhe completo em `docs/ROADMAP.md`.
 
 1. Abrir o repositório numa sessão do Claude Code (claude.ai/code) com acesso ao GitHub
    `cristianareco-spec/workspace_flow`.
-2. Pedir: "Leia docs/CONTEXTO.md, docs/ROADMAP.md e README.md e continue o Trama a partir da 0.12.0".
+2. Pedir: "Leia docs/CONTEXTO.md, docs/ROADMAP.md e README.md e continue o Trama a partir da 0.12.1".
 3. O branch de trabalho é `claude/trama-pro`; o `main` tem tudo o que já foi publicado.
    (Algumas sessões só podem enviar para um branch próprio, como `claude/busy-gates-4tnh20`; nesse caso,
    pedir ao dono antes de levar ao `main`.)
