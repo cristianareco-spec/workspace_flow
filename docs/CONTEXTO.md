@@ -1,0 +1,187 @@
+# Trama — contexto completo do projeto
+
+Documento de passagem: tudo o que um novo assistente (ou outra conta do Claude) precisa saber
+para continuar o projeto sem perder nada. Leia também `docs/ROADMAP.md` (lista do que foi pedido,
+entregue e pendente) e `README.md` (manual do usuário).
+
+Estado em 18/12/2026: **versão 0.10.0 publicada**.
+
+- Repositório: https://github.com/cristianareco-spec/workspace_flow
+- Última versão: https://github.com/cristianareco-spec/workspace_flow/releases/tag/v0.10.0
+- Instalador: https://github.com/cristianareco-spec/workspace_flow/releases/download/v0.10.0/Trama-Setup-0.10.0.exe
+
+---
+
+## 1. O que é o Trama
+
+**Trama** começou como um microSaaS de treinamentos e implantações de sistemas, com interfaces já
+desenhadas. Hoje é um **planejador visual de projetos de qualquer área**. O espaço de trabalho é um
+canvas infinito com zoom e serve para:
+
+- trilhas de treinamento e implantação de sistemas (fases, etapas, materiais, pessoas);
+- diagramas de processos e de arquitetura de software, fluxogramas e mapas;
+- imóveis: planta baixa, casa 3D em camadas, casa inteligente, custo da obra, financiamento;
+- estruturas 3D com orçamento: estufa, cobertura, pergolado, tenda, galpão, usina solar;
+- explicar sistemas reais: o navegador embutido e o Copiloto explicam cada botão de uma tela.
+
+Regras de base pedidas pelo dono:
+
+- **White-label.** Não pode ficar preso a nenhuma empresa. Nome, cores, equipe e fases vêm de
+  `.env`/`src/config.ts`. O conteúdo de exemplo fica isolado em `src/demo/`.
+- **App de desktop Windows** (Electron) que **se atualiza sozinho** pelo GitHub Releases.
+- **Dados salvos no computador**, com backups automáticos. Nada pode se perder.
+- **IA plugável:** Claude, ChatGPT ou Gemini (chave do usuário), mais o servidor MCP para o Claude
+  Desktop e o modo "Colar resposta" sem chave.
+- **Todos os botões devem funcionar.** Engenharia boa, ferramentas sempre corretas.
+- Nível visual alto: as referências são dashboards de estufa ("Greenhouse A1", "SolarSync"), as 12
+  imagens de arquitetura e o Excalidraw.
+
+## 2. Preferências do dono (seguir sempre)
+
+- **Responder em português.**
+- **"Sempre traga o link":** toda resposta final traz o link da página da versão e do instalador.
+- Commits em português; o autor e as linhas de coautoria estão na seção 6.
+- Não abrir pull request a menos que ele peça. Trabalhar no branch `claude/trama-pro` e levar ao `main`.
+- O bot dele (https://github.com/cristianareco-spec/bot) é dele, com licença dele, e foi fundido
+  como **Copiloto** no navegador.
+- Login do usuário nos próprios sistemas: só sistemas dele, autorizados por ele. **O Trama nunca
+  guarda senha**, só a sessão do navegador local.
+- Chaves de API ficam só no armazenamento seguro do app (`chaves.bin`, safeStorage). Nunca no chat,
+  em variáveis de ambiente ou no repositório.
+
+## 3. Stack
+
+| Parte | Tecnologia |
+|---|---|
+| Interface | Vite 8, React 19, TypeScript 7 (`tsc -b`), zustand, motion, react-router |
+| Canvas | @xyflow/react (React Flow), roughjs + fonte Virgil (traço de esboço), html-to-image |
+| 3D | Three.js 0.187, carregado sob demanda (chunk separado) |
+| PDF | pdfjs-dist |
+| Desktop | Electron 45, electron-builder (NSIS), electron-updater |
+| IA | @anthropic-ai/sdk (Claude, com *fallbacks* do servidor), OpenAI e Gemini por HTTP, servidor MCP stdio |
+| CI | GitHub Actions `.github/workflows/windows.yml` (windows-latest) |
+
+Comandos: `npm install`, `npm run dev` (5173), `npm run build`, `npm run app` (Electron local) e
+`npm run dist:win` (instalador em `release/`).
+
+## 4. Mapa do código
+
+```
+electron/
+  main.cjs           janela sem barra de título, dados em %APPDATA%\Trama, backups, updater, IPC
+  preload.cjs        ponte segura para a interface
+  ai.cjs, chat.cjs   chamadas às IAs (Claude/OpenAI/Gemini), janela de chat
+  tools.cjs          SCHEMAS das ferramentas da IA + CHAT_SYSTEM (prompt do sistema)
+  mcp-stdio.cjs      servidor MCP para o Claude Desktop
+  browser.cjs/.html  navegador estilo Chrome (abas, favoritos, F12, extensões, Copiloto)
+  browser-preload.cjs, page-reader.cjs  leitura de elementos reais da página
+  map-schema.json    formato do "desenhar_mapa"
+src/
+  config.ts          marca white-label (cores e nome vindos do .env)
+  data/types.ts, store.ts   modelo e estado (zustand); salva no disco via Electron
+  data/build.ts      catálogo de estruturas 3D e orçamento (materiais, preços, moedas)
+  ai/tools.ts        EXECUÇÃO das ferramentas da IA (dataFrom/describe por tipo de elemento)
+  ai/map.ts, autolayout.ts, live.ts, mcp.ts
+  screens/           Espacos, Trilhas, Materiais, Pessoas, Ajustes
+  screens/canvas/    CanvasScreen (núcleo), nodes/nodes2 (elementos), edges, StylePanel,
+                     FocusPanel (workspace da etapa), LiveScreen (tela ao vivo), Chrome,
+                     BuildStudio/BuildNode (estrutura 3D + orçamento), View3D (vista 3D),
+                     HouseSide (ficha do imóvel, custo, financiamento), templates, exporters
+  three/
+    engine.ts        Viewer: sol pela hora, sombras, noite, estilos, explodir, camadas, corte, rótulos
+    house.ts         buildHouse(spec): casa em camadas a partir da planta
+    furniture.ts     móveis e decoração feitos por código
+    models.ts        estruturas (estufa, tenda etc.)
+    textures.ts      texturas procedurais (pisos, telhas, terra, folha de planta com cotas)
+docs/ ROADMAP.md, pesquisa.html (lista de pesquisa que o dono deve trazer), CONTEXTO.md
+```
+
+### Ferramentas da IA
+
+O padrão para acrescentar uma ferramenta ou propriedade:
+
+1. Declarar o schema em `electron/tools.cjs`.
+2. Implementar a execução em `src/ai/tools.ts`: `dataFrom(type, p, base)` monta os dados e `describe` devolve o que a IA lê.
+
+As mesmas ferramentas servem ao chat do app e ao MCP:
+
+- espaços e quadros: `listar_espacos`, `ler_quadro`, `criar_espaco`, `editar_espaco`;
+- elementos: `desenhar_mapa`, `criar_elementos`, `organizar`, `editar_elementos`, `excluir_elementos`, `ligar_elementos`;
+- materiais e telas: `ler_material`, `capturar_pagina`, `ler_tela`, `explicar_tela`, `mostrar_na_tela`.
+
+Propriedades da casa 3D no elemento `comodo` (0.10): `casa_estilo`, `casa_telhado`, `casa_telha`,
+`casa_claraboia`, `casa_terreno`, `casa_jardim` e `padrao_acabamento`. Elas ficam em `data.house3d`
+do primeiro cômodo.
+
+## 5. Histórico de versões
+
+| Versão | Conteúdo |
+|---|---|
+| 0.1 | canvas inicial, app Windows, instalador |
+| 0.2–0.3 | SaaS local: dados no disco + backups, IA (Claude/ChatGPT/Gemini), MCP, atualização automática silenciosa, temas, chat, sem barra de título |
+| 0.4 | elementos do Excalidraw (formas, esboço, setas), correção do instalador |
+| 0.5 | tela ao vivo, navegador estilo Chrome, fusão com o bot (Copiloto) |
+| 0.6 | Copiloto dentro do navegador, gravar treinamento, favoritos, complementos |
+| 0.7 | qualquer diagrama: modelos (arquitetura, processos, imóveis), IA que organiza, exportações |
+| 0.8 | cards ricos, hubs, apps, grupos, pins, widgets, ligações com estilo, botões +, 3D isométrico, casa inteligente |
+| 0.9 | motor 3D realista (Three.js), estrutura 3D com estúdio e orçamento em BRL/USD/EUR com cotação |
+| 0.10 | casa 3D em camadas, telhados, terreno e jardim, vista explodida, instalações, 5 estilos, rótulos, minimapa, custo da obra e financiamento |
+
+## 6. Como publicar uma versão
+
+1. Subir a versão em `package.json` e `package-lock.json` e atualizar o README e o ROADMAP.
+2. `npm run build` sem erros.
+3. Commitar no `claude/trama-pro` com o autor
+   `-c user.name="Cristian Areco" -c user.email="cristianareco-spec@users.noreply.github.com"`.
+4. Fazer o fast-forward do `main` e enviar.
+5. Enviar um commit vazio `Publicar X.Y.Z em Releases [release]`. O workflow vê `[release]`,
+   monta o `.exe` no Windows e publica a tag `vX.Y.Z` com `latest.yml` e `.blockmap`, os arquivos
+   que a atualização automática lê.
+6. Conferir com `gh api repos/cristianareco-spec/workspace_flow/actions/runs` e
+   `gh api repos/cristianareco-spec/workspace_flow/releases/tags/vX.Y.Z`.
+7. Responder com os dois links.
+
+Antes de commitar, apagar as pastas soltas `shots/`, `undefined/` e `release/`. O instalador não
+tem assinatura digital: no SmartScreen, o usuário clica em "Mais informações" e depois em
+"Executar assim mesmo".
+
+Testes feitos até a 0.10:
+
+- `tsc` + `vite build` sem erros.
+- Scripts Playwright sobre `vite preview` nos temas claro e escuro: modelos, exportações, 3D, estúdio e IA.
+- Teste do app Electron real com `xvfb-run` (estúdio, canvas e ferramentas da IA).
+
+Esses scripts ficavam na pasta temporária da sessão e não estão no repositório. Vale recriá-los
+em `tests/`.
+
+## 7. O que falta (prioridade sugerida)
+
+Detalhe completo em `docs/ROADMAP.md`.
+
+1. **Referências de arquitetura pendentes:**
+   - multi-andar, vigas e pilares, garagem no subsolo (ref. 12);
+   - telhado em L ou cruzado como peça única (ref. 9);
+   - transição animada esboço → renderizado (ref. 5);
+   - anotações de zoneamento à mão (ref. 4);
+   - imóveis semelhantes e galeria de fotos (ref. 1).
+2. **0.11 Painéis no estilo das referências:** imagem ou 3D central com cards em volta, matriz de
+   pontos, rosca, barras de progresso, previsão do tempo, abas Live/Dia/Semana/Mês/Ano, e modelos de
+   estufa, usina solar, obra, logística e implantação.
+3. **0.12 Mapear sistemas:**
+   - colar um link e receber o site em várias abas explicadas;
+   - login do usuário no navegador, com rota e próximas páginas;
+   - explicar como uma IA, API ou automação funciona.
+4. **0.13 Conta, equipe e proteção:**
+   - contas, compartilhamento com a equipe num servidor, planos Pro e Equipe, pagamento;
+   - núcleo open source;
+   - ofuscação, instalador assinado e verificação de integridade.
+5. **Itens que dependem da pesquisa do dono** (`docs/pesquisa.html`):
+   - modelos GLB e materiais PBR com licença livre (qualidade de foto, bateria);
+   - preços reais por região (SINAPI, fornecedores).
+
+## 8. Como começar na outra conta
+
+1. Abrir o repositório numa sessão do Claude Code (claude.ai/code) com acesso ao GitHub
+   `cristianareco-spec/workspace_flow`.
+2. Pedir: "Leia docs/CONTEXTO.md, docs/ROADMAP.md e README.md e continue o Trama a partir da 0.10.0".
+3. O branch de trabalho é `claude/trama-pro`; o `main` tem tudo o que já foi publicado.
