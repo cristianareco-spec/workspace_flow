@@ -3,6 +3,7 @@ import type { LayoutMode } from '../../ai/autolayout';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { CROP_INFO } from '../../data/crops';
 import { TEMPLATES_3D } from './templates3d';
+import { TEMPLATES_DEV } from './templatesDev';
 
 /**
  * Modelos prontos: escritos no mesmo formato das ferramentas da IA (tipo, ref, raia, x_m...),
@@ -546,6 +547,7 @@ export const TEMPLATES: Template[] = [
     ],
   },
   ...TEMPLATES_3D,
+  ...TEMPLATES_DEV,
 ];
 
 /** Monta o modelo na origem (0, 0): nós em coordenadas do quadro e ligações. */

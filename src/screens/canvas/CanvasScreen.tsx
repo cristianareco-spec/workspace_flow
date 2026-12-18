@@ -16,9 +16,9 @@ import { nodeTypes2 } from './nodes2';
 import { EmbedNode } from './EmbedNode';
 import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
 
-const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode };
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
-const SPAWNABLE = new Set(['build', 'canteiro', 'cena', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
+const SPAWNABLE = new Set(['build', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
 const sameQuick = (n: TramaNode): string => {
   const d = n.data as { app?: string; kind?: string; shape?: string };
   if (n.type === 'app') return `app-${d.app ?? 'documento'}`;
@@ -37,6 +37,8 @@ import { CanteiroNode } from './CanteiroNode';
 import { BuildStudio } from './BuildStudio';
 import { CenaStudio } from './CenaStudio';
 import { CenaNode } from './CenaNode';
+import { DevNode } from './DevNode';
+import { DEV_SIZE, DEVICE_SIZE, newDev, type DevKind } from '../../data/dev';
 import { newScene, type SceneData } from '../../data/scene';
 import { newBuild, type BuildData, type BuildKind } from '../../data/build';
 import { inkVar } from './sketch';
@@ -341,6 +343,12 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (kind === 'embed') size = { width: 620, height: 440 };
     if (kind === 'canteiro') size = { width: 300, height: 380 };
     if (kind === 'cena') { d = { ...newScene(), ...d }; size = { width: 640, height: 460 }; }
+    if (kind === 'dev') {
+      const dk = (d.kind as DevKind) ?? 'tela';
+      d = { ...newDev(dk), ...d };
+      const sz = dk === 'tela' ? DEVICE_SIZE[(d.device as keyof typeof DEVICE_SIZE) ?? 'celular'] : DEV_SIZE[dk];
+      size = { width: sz.w, height: sz.h };
+    }
     if (kind === 'build') { d = { ...newBuild((d.kind as BuildKind) ?? 'estufa'), ...d }; size = { width: 340, height: 330 }; }
     if (kind === 'lanes') {
       d = { title: '', lanes: ['', '', ''], color: 'cinza', ...d };

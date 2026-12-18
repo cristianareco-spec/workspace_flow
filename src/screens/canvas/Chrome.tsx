@@ -441,10 +441,10 @@ export type QuickKind =
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status'
   | 'embed' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
-  | 'cena' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
+  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
-export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio'; icon?: IconName; key?: string }> = {
+export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio' | 'Dev'; icon?: IconName; key?: string }> = {
   step: { label: 'Etapa', kind: 'step', w: 280, h: 104, group: 'Fluxo', icon: 'step', key: 'E' },
   decision: { label: 'Decisão', kind: 'decision', w: 240, h: 84, group: 'Fluxo', icon: 'dec', key: 'D' },
   shape: { label: 'Caixa', kind: 'shape', extra: { shape: 'round' }, w: 170, h: 88, group: 'Fluxo' },
@@ -481,6 +481,10 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'b-galpao': { label: 'Galpão', kind: 'build', extra: { kind: 'galpao' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
   'b-solar': { label: 'Usina solar', kind: 'build', extra: { kind: 'solar' }, w: 340, h: 330, group: '3D e orçamento', icon: 'sun' },
   cena: { label: 'Cena 3D (peças e fluxo)', kind: 'cena', w: 640, h: 460, group: '3D e orçamento', icon: 'cube' },
+  'dev-celular': { label: 'Tela de app (celular)', kind: 'dev', extra: { kind: 'tela', device: 'celular' }, w: 200, h: 400, group: 'Dev', icon: 'monitor' },
+  'dev-computador': { label: 'Tela de sistema (computador)', kind: 'dev', extra: { kind: 'tela', device: 'computador' }, w: 460, h: 320, group: 'Dev', icon: 'monitor' },
+  'dev-agente': { label: 'Agente de IA (roda no Claude/Codex)', kind: 'dev', extra: { kind: 'agente' }, w: 300, h: 230, group: 'Dev', icon: 'spark' },
+  'dev-dado': { label: 'Dado / linhagem', kind: 'dev', extra: { kind: 'dado' }, w: 270, h: 200, group: 'Dev', icon: 'stack' },
   canteiro: { label: 'Canteiro / vaso', kind: 'canteiro', w: 300, h: 380, group: 'Horta e sítio', icon: 'leaf' },
   'b-horta': { label: 'Horta urbana', kind: 'build', extra: { kind: 'horta' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
   'b-oficina': { label: 'Oficina com área coberta', kind: 'build', extra: { kind: 'oficina' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
@@ -495,7 +499,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'b-deposito': { label: 'Depósito de ferramentas', kind: 'build', extra: { kind: 'deposito' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
   'b-cabana': { label: 'Cabana', kind: 'build', extra: { kind: 'cabana' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
 };
-const Q_GROUPS = ['Fluxo', 'Cards', 'Apps', 'Conectar', 'Widgets', '3D e orçamento', 'Horta e sítio'] as const;
+const Q_GROUPS = ['Fluxo', 'Cards', 'Dev', 'Apps', 'Conectar', 'Widgets', '3D e orçamento', 'Horta e sítio'] as const;
 const APP_SVG: Record<string, string> = {
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>',
   planilha: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17"/>',

@@ -15,6 +15,7 @@ import { CROP_INFO, findCrop, harvestWindow, isCropKey, yieldText, fmtDate } fro
 import { bedDims, bedPlants, BED_FORMS } from '../screens/canvas/CanteiroNode';
 import { kindSummary } from '../data/buildKinds';
 import { newScene, normScene, sceneFromSpec, sceneToSpec, type SceneData } from '../data/scene';
+import { DEV_SIZE, DEVICE_SIZE, devFromSpec, devToSpec, type DevData, type DevKind } from '../data/dev';
 import { BUILD_KINDS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, FLOORS3D, FRAME_COLORS, PROFILES, ROOFS, budget, buildParts, newBuild, normBuild, type BuildData, type BuildKind } from '../data/build';
 
 /**
@@ -33,8 +34,11 @@ const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)
 const KIND_IN: Record<string, TramaNode['type']> = {
   etapa: 'step', decisao: 'decision', marco: 'milestone', nota: 'note', texto: 'text', forma: 'shape', seta: 'line', checklist: 'checklist', link: 'link', fase: 'phase', tela: 'web',
   tabela: 'table', raias: 'lanes', comodo: 'room', abertura: 'opening',
-  card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build', canteiro: 'canteiro', cena: 'cena',
+  card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build', canteiro: 'canteiro', cena: 'cena', tela_app: 'dev',
 };
+/** Tipos da IA que viram o elemento de dev (subtipo em data.kind). */
+const DEV_TIPO: Record<string, DevKind> = { tela_app: 'tela', wireframe: 'tela', agente: 'agente', agente_ia: 'agente', dado: 'dado', linhagem: 'dado' };
+for (const k of Object.keys(DEV_TIPO)) KIND_IN[k] = 'dev';
 /* Ligações: estilo. */
 const ESHAPE_IN: Record<string, string> = { suave: 'smooth', cotovelo: 'elbow', curva: 'curve', reta: 'straight' };
 const EHEAD_IN: Record<string, string> = { seta: 'arrow', triangulo: 'triangle', ponto: 'dot', losango: 'diamond', barra: 'bar' };
@@ -55,6 +59,7 @@ function edgeStyleIn(l: Rec): Rec {
   if (l.setas && ['fim', 'ambas', 'nenhuma'].includes(String(l.setas))) d.arrows = l.setas === 'fim' ? 'end' : l.setas === 'ambas' ? 'both' : 'none';
   if (l.pontos_nas_pontas !== undefined) d.dots = !!l.pontos_nas_pontas || undefined;
   if (l.animada !== undefined) d.animated = !!l.animada || undefined;
+  if (l.etiqueta !== undefined) d.tag = l.etiqueta === 'pilula' ? 'pill' : l.etiqueta === 'numero' ? 'badge' : undefined;
   return d;
 }
 function edgeStyleOut(e: TramaEdge): Rec {
@@ -64,6 +69,9 @@ function edgeStyleOut(e: TramaEdge): Rec {
     ...(d.color ? { cor: d.color } : {}), ...(d.shape ? { formato: ESHAPE_OUT[d.shape] } : {}), ...(d.width ? { espessura: d.width } : {}),
     ...(d.head ? { ponta: EHEAD_OUT[d.head] } : {}), ...(d.arrows ? { setas: d.arrows === 'end' ? 'fim' : d.arrows === 'both' ? 'ambas' : 'nenhuma' } : {}),
     ...(d.dots ? { pontos_nas_pontas: true } : {}), ...(d.animated ? { animada: true } : {}),
+    ...(d.tag ? { etiqueta: d.tag === 'pill' ? 'pilula' : 'numero' } : {}),
+    ...(e.sourceHandle && /^out\d+$/.test(e.sourceHandle) ? { de_linha: Number(e.sourceHandle.slice(3)) + 1 } : {}),
+    ...(e.targetHandle && /^in\d+$/.test(e.targetHandle) ? { para_linha: Number(e.targetHandle.slice(2)) + 1 } : {}),
     ...(e.sourceHandle && /^r\d+-/.test(e.sourceHandle) ? { de_linha: Number(e.sourceHandle.slice(1).split('-')[0]) + 1 } : {}),
     ...(e.targetHandle && /^r\d+-/.test(e.targetHandle) ? { para_linha: Number(e.targetHandle.slice(1).split('-')[0]) + 1 } : {}),
   };
@@ -105,7 +113,7 @@ const DEFAULT_SIZE: Record<string, { w: number; h: number }> = {
   shape: { w: 170, h: 88 }, line: { w: 200, h: 40 }, checklist: { w: 280, h: 150 }, link: { w: 260, h: 64 }, phase: { w: 1000, h: 880 },
   doc: { w: 280, h: 170 }, image: { w: 220, h: 150 }, media: { w: 280, h: 180 }, draw: { w: 100, h: 100 }, web: { w: 480, h: 380 },
   table: { w: 240, h: 110 }, lanes: { w: 1100, h: 454 }, room: { w: 200, h: 150 }, opening: { w: 40, h: 40 },
-  card: { w: 300, h: 190 }, hub: { w: 150, h: 170 }, app: { w: 340, h: 240 }, group: { w: 250, h: 136 }, pin: { w: 36, h: 44 }, widget: { w: 220, h: 150 }, build: { w: 340, h: 330 }, canteiro: { w: 300, h: 380 }, cena: { w: 640, h: 460 },
+  card: { w: 300, h: 190 }, hub: { w: 150, h: 170 }, app: { w: 340, h: 240 }, group: { w: 250, h: 136 }, pin: { w: 36, h: 44 }, widget: { w: 220, h: 150 }, build: { w: 340, h: 330 }, canteiro: { w: 300, h: 380 }, cena: { w: 640, h: 460 }, dev: { w: 300, h: 230 },
 };
 const groupH = (n: number) => 42 + Math.max(1, n) * 30 + 8;
 /** Altura de uma tabela pelo número de campos. */
@@ -227,6 +235,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
     if (Array.isArray(d.items)) { delete out.itens; out.linhas = (d.items as { t: string; s?: string; v?: string }[]).map((i) => ({ nome: i.t, ...(i.s ? { status: i.s } : {}), ...(i.v ? { valor: i.v } : {}) })); }
   }
   if (n.type === 'cena') { Object.assign(out, sceneToSpec(normScene(d))); delete out.cor; }
+  if (n.type === 'dev') { const sp = devToSpec(d as DevData); out.tipo = sp.elemento === 'tela' ? 'tela_app' : sp.elemento; delete sp.elemento; Object.assign(out, sp); }
   if (n.type === 'canteiro') {
     delete out.forma; delete out.cor;
     const k = isCropKey(d.crop) ? d.crop : undefined, dm = bedDims(d);
@@ -279,6 +288,7 @@ function person(v: unknown) {
 
 function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
   if (type === 'cena') return { ...base, ...sceneFromSpec(p, base as Partial<SceneData>) };
+  if (type === 'dev') { const k = DEV_TIPO[String(p.tipo)] ?? ((base as Partial<DevData>).kind ?? 'tela'); return { ...base, ...devFromSpec(k, p, base as Partial<DevData>) }; }
   const d: Rec = { ...base };
   const set = (k: string, v: unknown) => { if (v !== undefined) d[k] = v; };
   const color = str(p.cor);
@@ -534,6 +544,7 @@ function defaults(type: string, n: string): Rec {
     case 'build': return { ...newBuild('estufa') };
     case 'canteiro': return {};
     case 'cena': return { ...newScene() };
+    case 'dev': return {};
     default: return {};
   }
 }
@@ -611,7 +622,13 @@ function linkEdges(list: unknown, ids: Map<string, string>, nodes: TramaNode[]):
     const pa = absOf(a, nodes), pb = absOf(b, nodes);
     let [sh, th] = handles({ ...pa, ...sizeOf(a) }, { ...pb, ...sizeOf(b) });
     const rowHandle = (n: TramaNode, r: number | undefined, other: { x: number }, self: { x: number }) => {
-      if (r == null || n.type !== 'group') return undefined;
+      if (r == null) return undefined;
+      if (n.type === 'dev' && (n.data as Rec).kind === 'agente') {
+        const io = ((n.data as Rec)[n === a ? 'outputs' : 'inputs'] as unknown[]) ?? [];
+        if (r < 1 || r > io.length) throw new Error(`O agente "${String((n.data as Rec).title)}" tem ${io.length} ${n === a ? 'saídas' : 'entradas'}.`);
+        return n === a ? `out${r - 1}` : `in${r - 1}`;
+      }
+      if (n.type !== 'group') return undefined;
       const rows = ((n.data as Rec).rows as unknown[]) ?? [];
       if (r < 1 || r > rows.length) throw new Error(`Linha ${r} não existe no grupo "${String((n.data as Rec).title)}" (tem ${rows.length}).`);
       return `r${r - 1}-${other.x >= self.x + sizeOf(n).w / 2 ? 'r' : 'l'}`;
@@ -673,6 +690,7 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
     if (type === 'opening') { const o = OPENING_SIZE[String(data.kind)] ?? OPENING_SIZE.porta; const side = data.rot === 90 || data.rot === 270; const vao = m('largura_m') ?? o.w; def = side ? { w: o.h, h: vao } : { w: vao, h: o.h }; }
     if (type === 'group') def = { w: 250, h: groupH(((data.rows as unknown[]) ?? []).length) };
     if (type === 'widget') { const ws = WIDGET_SIZE[String(data.kind)] ?? { width: 220, height: 150 }; def = { w: ws.width, h: String(data.kind) === 'status' ? 60 + 30 * (((data.items as unknown[]) ?? []).length || 3) : ws.height }; }
+    if (type === 'dev') { const dk = data.kind as DevKind; const sz = dk === 'tela' ? DEVICE_SIZE[(data.device as keyof typeof DEVICE_SIZE) ?? 'celular'] : DEV_SIZE[dk] ?? DEV_SIZE.agente; def = { w: sz.w, h: sz.h }; }
     if (type === 'app') def = data.app === 'kanban' ? { w: 420, h: 250 } : data.app === 'planilha' ? { w: 380, h: 230 } : data.app === 'painel' ? { w: 360, h: 200 } : { w: 340, h: 240 };
     if (type === 'card') def = { w: 300, h: 150 + (data.text ? 40 : 0) + ((data.tags as unknown[] | undefined)?.length || data.status ? 30 : 0) };
     if (type === 'shape' && data.icon && data.sub) def = { w: 180, h: 110 };
@@ -705,7 +723,7 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
       ...(type === 'lanes' ? { width: w, height: h, zIndex: -1, dragHandle: '.lanes-hd' } : {}),
       ...(['note', 'shape', 'text', 'table', 'room', 'opening'].includes(type!) && (e.largura || e.altura || e.largura_m || e.altura_m || ['shape', 'table', 'room', 'opening'].includes(type!)) ? { width: w, height: h } : {}),
       ...(type === 'web' ? { width: w } : {}),
-      ...(['hub', 'app', 'widget', 'build', 'canteiro', 'cena'].includes(type!) ? { width: w, height: h } : {}),
+      ...(['hub', 'app', 'widget', 'build', 'canteiro', 'cena', 'dev'].includes(type!) ? { width: w, height: h } : {}),
       ...(['card', 'group'].includes(type!) && (e.largura || e.altura) ? { width: w } : {}),
       ...(type === 'pin' ? { zIndex: 5 } : {}),
     });

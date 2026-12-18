@@ -103,6 +103,8 @@ export function EdgeBar({ edge, onPatch, onLabel, onDelete }: { edge: TramaEdge;
           </div>
           <span className="mono t3">PONTA</span>
           <div className="seg">{EDGE_HEADS.map((k) => <button key={k} className={(d.head ?? 'arrow') === k ? 'on' : ''} aria-label={HEAD_G[k][0]} title={HEAD_G[k][0]} onClick={() => onPatch({ head: k })}>{HEAD_G[k][1]}</button>)}</div>
+          <span className="mono t3">RÓTULO</span>
+          <div className="seg">{([[undefined, 'Texto'], ['pill', 'Pílula'], ['badge', 'Número']] as const).map(([k, t]) => <button key={t} className={d.tag === k ? 'on' : ''} onClick={() => onPatch({ tag: k })}>{t}</button>)}</div>
           <label className="row" style={{ gap: 8, cursor: 'pointer' }}><input type="checkbox" checked={!!d.dots} onChange={(e) => onPatch({ dots: e.target.checked })} />Pontos nas pontas</label>
           <label className="row" style={{ gap: 8, cursor: 'pointer' }}><input type="checkbox" checked={!!d.animated} onChange={(e) => onPatch({ animated: e.target.checked })} />Fluxo animado</label>
         </div>

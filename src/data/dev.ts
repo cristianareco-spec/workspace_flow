@@ -1,0 +1,144 @@
+/**
+ * Elementos de desenvolvimento (0.13): Tela (wireframe de app), Agente IA (ferramenta com prompt e portas)
+ * e Dado (nó de linhagem: origem, status, dono, tamanho e prévia).
+ */
+import type { ColorName, ElStyle } from './types';
+
+export const DEV_KINDS = ['tela', 'agente', 'dado'] as const;
+export type DevKind = (typeof DEV_KINDS)[number];
+export type Device = 'celular' | 'computador' | 'tablet';
+export type AgentTool = 'claude' | 'codex' | 'gemini' | 'cursor' | 'figma' | 'shadcn' | 'playground' | 'mcp' | 'api' | 'script';
+export type DataSource = 'bigquery' | 'storage' | 'powerbi' | 'planilha' | 'banco' | 'api' | 'jupyter' | 'atlas' | 'arquivo';
+
+export type DevData = {
+  kind: DevKind; title: string; sub?: string; color?: ColorName; n?: number;
+  /* Tela */
+  device?: Device; dark?: boolean; blocks?: string[]; route?: string; file?: string;
+  /* Agente */
+  tool?: AgentTool; prompt?: string; inputs?: string[]; outputs?: string[]; out?: string; status?: string;
+  /* Dado */
+  source?: DataSource; owner?: string; updated?: string; size?: string; rows?: string; values?: number[]; fields?: string[];
+} & ElStyle;
+
+export const DEVICE_SIZE: Record<Device, { w: number; h: number }> = { celular: { w: 200, h: 400 }, tablet: { w: 320, h: 420 }, computador: { w: 460, h: 320 } };
+export const DEV_SIZE: Record<DevKind, { w: number; h: number }> = { tela: DEVICE_SIZE.celular, agente: { w: 300, h: 230 }, dado: { w: 270, h: 200 } };
+
+export const TOOL_META: Record<AgentTool, { label: string; c: ColorName; glyph: string; run?: 'claude' | 'codex' | 'gemini' }> = {
+  claude: { label: 'Claude', c: 'laranja', glyph: '✳', run: 'claude' },
+  codex: { label: 'Codex', c: 'cinza', glyph: '◎', run: 'codex' },
+  gemini: { label: 'Gemini', c: 'azul', glyph: '✦', run: 'gemini' },
+  cursor: { label: 'Cursor', c: 'cinza', glyph: '▲' },
+  figma: { label: 'Figma', c: 'rosa', glyph: '◐' },
+  shadcn: { label: 'shadcn/ui', c: 'cinza', glyph: '⁄' },
+  playground: { label: 'Playground', c: 'verde', glyph: '▶' },
+  mcp: { label: 'Conector MCP', c: 'roxo', glyph: '⌘' },
+  api: { label: 'API', c: 'azul', glyph: '{}' },
+  script: { label: 'Script', c: 'amarelo', glyph: '$' },
+};
+export const SOURCE_META: Record<DataSource, { label: string; c: ColorName; glyph: string }> = {
+  bigquery: { label: 'BigQuery', c: 'azul', glyph: '◈' },
+  storage: { label: 'Cloud Storage', c: 'azul', glyph: '▤' },
+  powerbi: { label: 'Power BI', c: 'amarelo', glyph: '▥' },
+  planilha: { label: 'Planilha', c: 'verde', glyph: '▦' },
+  banco: { label: 'Banco de dados', c: 'roxo', glyph: '◫' },
+  api: { label: 'API', c: 'rosa', glyph: '{}' },
+  jupyter: { label: 'Jupyter', c: 'laranja', glyph: '◍' },
+  atlas: { label: 'Catálogo', c: 'verde', glyph: '◉' },
+  arquivo: { label: 'Arquivo', c: 'cinza', glyph: '▢' },
+};
+
+/* ---------- Tela: blocos do wireframe ---------- */
+export type Block =
+  | { k: 'barra'; t: string } | { k: 'busca'; t: string } | { k: 'abas'; items: string[] } | { k: 'menu'; items: string[] }
+  | { k: 'titulo'; t: string } | { k: 'texto'; t: string } | { k: 'imagem'; t: string } | { k: 'lista'; n: number; t: string }
+  | { k: 'cartoes'; n: number; t: string } | { k: 'campo'; t: string } | { k: 'botao'; t: string } | { k: 'grafico'; t: string }
+  | { k: 'avatar'; t: string } | { k: 'player'; t: string } | { k: 'tabela'; n: number; t: string } | { k: 'lateral'; items: string[] };
+
+const BLOCK_ALIAS: Record<string, Block['k']> = {
+  barra: 'barra', topo: 'barra', header: 'barra', cabecalho: 'barra', busca: 'busca', pesquisa: 'busca', search: 'busca',
+  abas: 'abas', tabs: 'abas', menu: 'menu', rodape: 'menu', nav: 'menu', titulo: 'titulo', title: 'titulo', texto: 'texto', text: 'texto',
+  imagem: 'imagem', foto: 'imagem', banner: 'imagem', image: 'imagem', lista: 'lista', list: 'lista', cartoes: 'cartoes', cards: 'cartoes', grade: 'cartoes',
+  campo: 'campo', input: 'campo', botao: 'botao', button: 'botao', grafico: 'grafico', chart: 'grafico', avatar: 'avatar', perfil: 'avatar',
+  player: 'player', video: 'player', musica: 'player', tabela: 'tabela', table: 'tabela', lateral: 'lateral', sidebar: 'lateral',
+};
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+/** "botão: Entrar", "abas: Início | Explorar", "lista: 4 Pedidos", "imagem" → bloco. */
+export function parseBlock(line: string): Block | null {
+  const m = /^\s*([^:]+?)\s*(?::\s*(.*))?$/.exec(line);
+  if (!m) return null;
+  const k = BLOCK_ALIAS[fold(m[1])];
+  const rest = (m[2] ?? '').trim();
+  if (!k) return line.trim() ? { k: 'texto', t: line.trim() } : null;
+  const items = rest.split('|').map((x) => x.trim()).filter(Boolean);
+  const num = /^(\d+)\s*(.*)$/.exec(rest);
+  switch (k) {
+    case 'abas': case 'menu': case 'lateral': return { k, items: items.length ? items : k === 'menu' ? ['Início', 'Busca', 'Perfil'] : ['Aba 1', 'Aba 2', 'Aba 3'] };
+    case 'lista': case 'cartoes': case 'tabela': return { k, n: Math.max(1, Math.min(8, num ? +num[1] : 3)), t: num ? num[2] : rest };
+    default: return { k, t: rest } as Block;
+  }
+}
+export const parseBlocks = (lines: string[] = []) => lines.map(parseBlock).filter((b): b is Block => !!b);
+
+export const DEFAULT_BLOCKS: Record<Device, string[]> = {
+  celular: ['barra: Início', 'busca: Buscar', 'imagem', 'cartoes: 2', 'lista: 3', 'menu: Início | Busca | Perfil'],
+  tablet: ['barra: Painel', 'abas: Hoje | Semana | Mês', 'grafico', 'cartoes: 3'],
+  computador: ['barra: Painel', 'lateral: Início | Projetos | Relatórios | Ajustes', 'titulo: Visão geral', 'cartoes: 3', 'grafico'],
+};
+
+export function newDev(kind: DevKind = 'tela', sample = true): DevData {
+  if (!sample) return kind === 'tela' ? { kind, title: 'Tela', device: 'celular', blocks: DEFAULT_BLOCKS.celular } : kind === 'agente' ? { kind, title: 'Agente', tool: 'claude', color: 'laranja' } : { kind, title: 'dados', source: 'arquivo' };
+  if (kind === 'agente') return { kind, title: 'Agente', tool: 'claude', prompt: 'Descreva o que este passo faz…', inputs: ['Entrada'], outputs: ['Resultado'], color: 'laranja' };
+  if (kind === 'dado') return { kind, title: 'tabela_vendas', source: 'bigquery', status: 'Ativo', owner: 'Equipe de dados', updated: 'Hoje', size: '1,2 GB', rows: '3,4 mi', values: [4, 6, 5, 8, 7, 9, 12, 10, 13] };
+  return { kind: 'tela', title: 'Tela inicial', device: 'celular', blocks: DEFAULT_BLOCKS.celular };
+}
+
+/* ---------- formato da IA ---------- */
+type Rec = Record<string, unknown>;
+const str = (v: unknown) => (v == null || v === '' ? undefined : String(v));
+const list = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.map(String).filter(Boolean) : typeof v === 'string' && v.trim() ? v.split(/\n|;/).map((x) => x.trim()).filter(Boolean) : undefined);
+const num = (v: unknown) => (v == null || v === '' || !isFinite(Number(v)) ? undefined : Number(v));
+const pick = <T extends string>(v: unknown, opts: readonly T[], alias: Record<string, T> = {}): T | undefined => {
+  const f = v == null ? '' : fold(String(v));
+  return (opts as readonly string[]).includes(f) ? (f as T) : alias[f];
+};
+const DEVICE_ALIAS: Record<string, Device> = { mobile: 'celular', telefone: 'celular', phone: 'celular', app: 'celular', desktop: 'computador', web: 'computador', site: 'computador', pc: 'computador', ipad: 'tablet' };
+const TOOL_ALIAS: Record<string, AgentTool> = { 'claude code': 'claude', opus: 'claude', anthropic: 'claude', chatgpt: 'codex', openai: 'codex', gpt: 'codex', 'shadcn/ui': 'shadcn', conector: 'mcp', 'multi-connector': 'mcp', http: 'api', terminal: 'script', codigo: 'script' };
+const SOURCE_ALIAS: Record<string, DataSource> = { 'cloud storage': 'storage', gcs: 'storage', s3: 'storage', bucket: 'storage', 'power bi': 'powerbi', bi: 'powerbi', looker: 'powerbi', excel: 'planilha', sheets: 'planilha', postgres: 'banco', mysql: 'banco', sql: 'banco', supabase: 'banco', notebook: 'jupyter', catalogo: 'atlas', csv: 'arquivo' };
+
+/** Converte os campos da IA (português) para DevData. */
+export function devFromSpec(kind: DevKind, p: Rec, base: Partial<DevData> = {}): DevData {
+  const d: DevData = { ...newDev(kind, false), ...base, kind };
+  const t = str(p.titulo ?? p.title ?? p.nome); if (t) d.title = t;
+  const sub = str(p.detalhe ?? p.subtitulo); if (sub) d.sub = sub;
+  const n = num(p.numero); if (n != null) d.n = n;
+  if (kind === 'tela') {
+    const dev = pick(p.dispositivo, ['celular', 'computador', 'tablet'] as const, DEVICE_ALIAS); if (dev) { d.device = dev; if (!p.blocos) d.blocks = DEFAULT_BLOCKS[dev]; }
+    const b = list(p.blocos); if (b) d.blocks = b;
+    if (p.escuro != null) d.dark = !!p.escuro;
+    const r = str(p.rota); if (r) d.route = r;
+    const f = str(p.arquivo); if (f) d.file = f;
+  } else if (kind === 'agente') {
+    const tool = pick(p.ferramenta, Object.keys(TOOL_META) as AgentTool[], TOOL_ALIAS); if (tool) { d.tool = tool; if (!p.cor) d.color = TOOL_META[tool].c; }
+    const pr = str(p.prompt ?? p.instrucao); if (pr) d.prompt = pr;
+    const i = list(p.entradas); if (i) d.inputs = i;
+    const o = list(p.saidas); if (o) d.outputs = o;
+    const s = str(p.situacao ?? p.status); if (s) d.status = s;
+  } else {
+    const src = pick(p.origem, Object.keys(SOURCE_META) as DataSource[], SOURCE_ALIAS); if (src) d.source = src;
+    const sz = p.tamanho_dados ?? (['s', 'm', 'l', 'xl'].includes(String(p.tamanho)) ? undefined : p.tamanho);
+    const vals: [keyof DevData, unknown][] = [['status', p.situacao ?? p.status], ['owner', p.dono], ['updated', p.atualizado], ['size', sz], ['rows', p.linhas_dados ?? (Array.isArray(p.linhas) ? undefined : p.linhas)]];
+    for (const [k, v] of vals) { const x = str(v); if (x) (d as Rec)[k] = x; }
+    if (Array.isArray(p.valores)) d.values = (p.valores as unknown[]).map(Number).filter((x) => isFinite(x)).slice(0, 40);
+    if (Array.isArray(p.campos)) d.fields = (p.campos as unknown[]).map((c) => (c && typeof c === 'object' ? String((c as Rec).nome ?? '') : String(c))).filter(Boolean);
+  }
+  return d;
+}
+/** DevData → campos da IA. */
+export function devToSpec(d: DevData): Rec {
+  const o: Rec = { elemento: d.kind, titulo: d.title };
+  if (d.sub) o.detalhe = d.sub; if (d.n) o.numero = d.n;
+  if (d.kind === 'tela') Object.assign(o, { dispositivo: d.device ?? 'celular', blocos: d.blocks ?? [], ...(d.dark ? { escuro: true } : {}), ...(d.route ? { rota: d.route } : {}), ...(d.file ? { arquivo: d.file } : {}) });
+  else if (d.kind === 'agente') Object.assign(o, { ferramenta: d.tool, prompt: d.prompt, entradas: d.inputs ?? [], saidas: d.outputs ?? [], ...(d.status ? { situacao: d.status } : {}), ...(d.out ? { ultima_resposta: d.out.slice(0, 600) } : {}) });
+  else Object.assign(o, { origem: d.source, situacao: d.status, dono: d.owner, atualizado: d.updated, tamanho_dados: d.size, linhas_dados: d.rows, ...(d.values?.length ? { valores: d.values } : {}), ...(d.fields?.length ? { campos: d.fields } : {}) });
+  return o;
+}

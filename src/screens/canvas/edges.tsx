@@ -75,7 +75,13 @@ export const FlowEdge = memo(function FlowEdge(p: EdgeProps<TramaEdge>) {
         </EdgeLabelRenderer>
       ) : d.label ? (
         <EdgeLabelRenderer>
-          <span className={`edge-label mono${hot ? ' hot' : ''}${d.color ? ' tinted' : ''}`} style={{ left: lx, top: ly, pointerEvents: 'all', cursor: 'text', ...(d.color && !hot ? { color: edgeColor(d.color), borderColor: edgeColor(d.color) } : {}) }} onDoubleClick={() => setEditing(p.id)}>{d.label}</span>
+          {(() => {
+            const tag = d.tag ?? (/^\d{1,3}$/.test(d.label) ? 'badge' : undefined);
+            const fill = d.color ? edgeColor(d.color) : 'var(--accent)';
+            return tag
+              ? <span className={`edge-label edge-${tag}${hot ? ' hot' : ''}`} style={{ left: lx, top: ly, pointerEvents: 'all', cursor: 'text', background: fill, borderColor: fill }} onDoubleClick={() => setEditing(p.id)}>{d.label}</span>
+              : <span className={`edge-label mono${hot ? ' hot' : ''}${d.color ? ' tinted' : ''}`} style={{ left: lx, top: ly, pointerEvents: 'all', cursor: 'text', ...(d.color && !hot ? { color: edgeColor(d.color), borderColor: edgeColor(d.color) } : {}) }} onDoubleClick={() => setEditing(p.id)}>{d.label}</span>;
+          })()}
         </EdgeLabelRenderer>
       ) : null}
       {p.selected && !editing && !presenting && (

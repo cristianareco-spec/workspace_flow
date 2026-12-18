@@ -6,7 +6,7 @@ const { schema: MAP_SCHEMA, system: MAP_SYSTEM } = require('./map-schema.json');
 
 const COLORS = ['amarelo', 'laranja', 'rosa', 'roxo', 'azul', 'verde', 'cinza', 'branco'];
 const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document'];
-const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'comodo', 'abertura', 'card', 'hub', 'app', 'grupo', 'pin', 'widget', 'estrutura', 'canteiro'];
+const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'comodo', 'abertura', 'card', 'hub', 'app', 'grupo', 'pin', 'widget', 'estrutura', 'canteiro', 'cena', 'tela_app', 'agente', 'dado'];
 const ICONS = ['usuario', 'usuarios', 'navegador', 'celular', 'desktop', 'servidor', 'api', 'banco', 'cache', 'fila', 'evento', 'funcao', 'container', 'nuvem', 'armazenamento', 'seguranca', 'balanceador', 'rede', 'ia', 'email', 'pagamento', 'monitoramento', 'codigo', 'integracao', 'documento', 'planilha', 'dinheiro', 'alvo', 'grafico', 'calendario', 'chat', 'caminhao', 'loja', 'engrenagem', 'ok', 'alerta', 'ideia', 'casa', 'predio', 'cama', 'sofa', 'mesa', 'vaso', 'chuveiro', 'pia', 'fogao', 'geladeira', 'armario', 'carro', 'arvore', 'piscina', 'escada', 'chave', 'luz', 'clima', 'termometro', 'energia', 'camera', 'som', 'agua', 'cadeado', 'wifi', 'tv', 'robo', 'kanban'];
 const APP_KINDS = ['email', 'planilha', 'documento', 'chat', 'kanban', 'navegador', 'codigo', 'terminal', 'painel'];
 const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camera', 'som', 'agua', 'limpeza', 'rede'];
@@ -83,7 +83,7 @@ const props = {
   explicacoes: { type: 'array', description: 'Tela com uma aba só: explicações de cada botão.', items: EXPLICACAO },
   icone: { type: 'string', enum: ICONS, description: 'Forma: ícone acima do texto (arquitetura de software, sistemas, negócios, móveis de planta). Ex.: banco, fila, api, servidor, nuvem, usuario, pagamento, cache.' },
   detalhe: { type: 'string', description: 'Forma: linha menor abaixo do texto (tecnologia, porta, responsável). Ex.: PostgreSQL 16.' },
-  campos: { type: 'array', description: 'Tabela (entidade): campos. Objetos {nome, tipo, chave} ou textos "nome: tipo pk".', items: { anyOf: [{ type: 'string' }, { type: 'object', properties: { nome: { type: 'string' }, tipo: { type: 'string' }, chave: { type: 'string', enum: ['pk', 'fk', 'uk'] } }, required: ['nome'] }] } },
+  campos: { type: 'array', description: 'Tabela (entidade) ou dado (colunas): campos. Objetos {nome, tipo, chave} ou textos "nome: tipo pk".', items: { anyOf: [{ type: 'string' }, { type: 'object', properties: { nome: { type: 'string' }, tipo: { type: 'string' }, chave: { type: 'string', enum: ['pk', 'fk', 'uk'] } }, required: ['nome'] }] } },
   nota: { type: 'string', description: 'Tabela: observação curta no rodapé.' },
   raias: { type: 'array', items: { type: 'string' }, description: 'Tipo raias: nome de cada raia (área, papel ou sistema), na ordem.' },
   vertical: { type: 'boolean', description: 'Raias em colunas (padrão: faixas horizontais).' },
@@ -107,9 +107,9 @@ const props = {
   comentarios: { type: 'number', description: 'Card: número de comentários.' },
   anexos_qtd: { type: 'number', description: 'Card: número de anexos.' },
   prioridade: { type: 'string', enum: ['alta', 'media', 'baixa'], description: 'Card: prioridade.' },
-  situacao: { type: 'string', description: 'Card: situação curta (ex.: Em andamento). Pin: estado do dispositivo (ex.: 22 °C).' },
+  situacao: { type: 'string', description: 'Card: situação curta (ex.: Em andamento). Pin: estado do dispositivo (ex.: 22 °C). Agente e dado: Ativo, Rodando, Concluído, Erro.' },
   cor_situacao: { type: 'string', enum: COLORS, description: 'Card: cor do selo de situação.' },
-  escuro: { type: 'boolean', description: 'Card: versão escura (destaque).' },
+  escuro: { type: 'boolean', description: 'Card: versão escura (destaque). Tela_app: tema escuro.' },
   recolhido: { type: 'boolean', description: 'Card, hub ou grupo: recolhe o ramo (esconde o que sai dele).' },
   formato_hub: { type: 'string', enum: ['circulo', 'hexagono', 'quadrado'], description: 'Hub: formato da fonte central.' },
   brilho: { type: 'boolean', description: 'Hub: halo luminoso (padrão true).' },
@@ -122,7 +122,7 @@ const props = {
   unidade: { type: 'string', description: 'Widget: unidade (%, ms, °C, req/s).' },
   minimo: { type: 'number' },
   maximo: { type: 'number' },
-  valores: { type: 'array', items: { type: 'number' }, description: 'Widget barras/linha: série de valores.' },
+  valores: { type: 'array', items: { type: 'number' }, description: 'Widget barras/linha: série de valores. Dado: prévia (mini gráfico).' },
   rotulos: { type: 'array', items: { type: 'string' }, description: 'Widget barras: rótulo de cada barra.' },
   tendencia: { type: 'string', description: 'Widget métrica: variação, ex.: +12%.' },
   escala: { type: 'number', description: 'Cômodo: pixels por metro (padrão 50).' },
@@ -179,6 +179,34 @@ const props = {
   margem: { type: 'number', description: 'Estrutura: margem/BDI em % (0 a 100).' },
   mao_de_obra: { type: 'boolean', description: 'Estrutura: incluir mão de obra no orçamento.' },
   precos: { type: 'object', additionalProperties: { type: 'number' }, description: 'Estrutura: preço unitário em reais por id de item do orçamento (os ids vêm em ler_quadro › orcamento.itens), para usar o preço do fornecedor.' },
+  /* ---- Cena 3D (tipo cena) ---- */
+  estilo: { type: 'string', enum: ['maquete', 'realista', 'neon', 'traco'], description: 'Cena: maquete (branca com cor de destaque, como diagrama isométrico), realista (materiais e sombras), neon (fundo escuro, arestas brilhantes, HUD) ou traco (arame preto e branco com destaque).' },
+  destaque: { type: 'string', description: 'Cena: cor de destaque (verde, azul, laranja, vermelho, roxo, ciano, amarelo, rosa ou #hex).' },
+  rotulos_cena: { type: 'string', enum: ['nomes', 'numeros', 'nenhum'], description: 'Cena: rótulos com linha tracejada até a peça, números em círculo com legenda ao lado, ou nenhum.' },
+  fundo: { type: 'string', enum: ['nenhum', 'claro', 'escuro'], description: 'Cena: nenhum (flutua no quadro, sem card), claro ou escuro.' },
+  angulo: { type: 'number', description: 'Cena: giro da câmera em graus (45 = isométrico clássico; 0 frente; 90 lado).' },
+  inclinacao: { type: 'number', description: 'Cena: altura da câmera em graus (35 isométrico; 89 vista de cima; 12 quase de frente).' },
+  perspectiva: { type: 'boolean', description: 'Cena: perspectiva real (padrão: isométrica sem distorção).' },
+  areas: { type: 'array', description: 'Cena: plataformas/zonas (andares, salas, lotes). x_m/z_m é o centro, em metros; altura_m eleva a plataforma (andares empilhados).', items: { type: 'object', properties: { ref: { type: 'string' }, nome: { type: 'string' }, detalhe: { type: 'string' }, x_m: { type: 'number' }, z_m: { type: 'number' }, largura_m: { type: 'number' }, profundidade_m: { type: 'number' }, altura_m: { type: 'number' }, tom: { type: 'string', enum: ['claro', 'destaque', 'escuro', 'grama', 'asfalto', 'vidro'] } } } },
+  pecas: { type: 'array', description: 'Cena: peças 3D. Com area, x_m/z_m são relativos ao centro da área (ou omita para o app distribuir sem sobrepor).', items: { type: 'object', properties: { ref: { type: 'string' }, peca: { type: 'string', enum: ['servidor','rack','datalake','chip_ia','banco','nuvem','laptop','monitor','celular','telao','roteador','documentos','mesa','mesa_equipe','pessoa','atendente','sala_servidores','van','caminhao','empilhadeira','palete','caixas','estante','esteira','doca','balanca','painel_solar','tracker','carport','inversor','bateria','torre','poste','turbina','carregador','transformador','medidor','predio','torre_vidro','hospital','casa','casa_moderna','fabrica','armazem','loja','carro','arvore','planta','lago'] }, area: { type: 'string', description: 'ref da área' }, x_m: { type: 'number' }, z_m: { type: 'number' }, giro: { type: 'number' }, escala: { type: 'number' }, rotulo: { type: 'string' }, detalhe: { type: 'string' }, destaque: { type: 'boolean' }, quantidade: { type: 'number', description: 'Gavetas, racks, placas, pessoas, andares… conforme a peça.' }, placas_teto: { type: 'number', description: 'Prédios e casas: placas solares no telhado.' } }, required: ['peca'] } },
+  ligacoes_cena: { type: 'array', description: 'Cena: ligações 3D entre refs de peças ou áreas: dados (linha fina com pontos correndo), energia, cabo (fios entre torres/postes), tubo (duto grosso entre andares), agua, rota (setas no chão, fluxo de pessoas/mercadoria).', items: { type: 'object', properties: { de: { type: 'string' }, para: { type: 'string' }, tipo: { type: 'string', enum: ['dados', 'energia', 'cabo', 'tubo', 'agua', 'rota'] }, rotulo: { type: 'string' }, destaque: { type: 'boolean' } }, required: ['de', 'para'] } },
+  legenda: { type: 'array', description: 'Cena: itens da legenda lateral (textos ou {titulo, detalhe}).', items: { anyOf: [{ type: 'string' }, { type: 'object', properties: { titulo: { type: 'string' }, detalhe: { type: 'string' } } }] } },
+  etapas: { type: 'array', items: { type: 'string' }, description: 'Cena: faixa de etapas numeradas embaixo (ex.: Recebimento, Conferência, Estoque…).' },
+  /* ---- Elementos de dev (tipos tela_app, agente, dado) ---- */
+  numero: { type: 'number', description: 'Tela_app ou agente: número em círculo (ordem no fluxo).' },
+  dispositivo: { type: 'string', enum: ['celular', 'tablet', 'computador'], description: 'Tela_app: moldura do wireframe.' },
+  blocos: { type: 'array', items: { type: 'string' }, description: 'Tela_app: blocos do wireframe, de cima para baixo: "barra: Título", "busca: Buscar", "abas: A | B | C", "titulo: Texto", "texto: …", "imagem", "lista: 3 Pedidos", "cartoes: 4", "tabela: 5", "campo: E-mail", "botao: Entrar", "grafico", "avatar: Nome", "player: Música", "lateral: Início | Projetos" (menu lateral, computador), "menu: Início | Busca | Perfil" (barra inferior).' },
+  rota: { type: 'string', description: 'Tela_app: rota ou endereço da tela (ex.: /login).' },
+  arquivo: { type: 'string', description: 'Tela_app: arquivo do código que desenha a tela (ex.: src/pages/Login.tsx).' },
+  ferramenta: { type: 'string', enum: ['claude', 'codex', 'gemini', 'cursor', 'figma', 'shadcn', 'playground', 'mcp', 'api', 'script'], description: 'Agente: ferramenta do passo. claude, codex e gemini rodam de verdade na conta da pessoa (botão Rodar).' },
+  prompt: { type: 'string', description: 'Agente: instrução que o passo executa.' },
+  entradas: { type: 'array', items: { type: 'string' }, description: 'Agente: portas de entrada (ligue com para_linha = N).' },
+  saidas: { type: 'array', items: { type: 'string' }, description: 'Agente: portas de saída (ligue com de_linha = N).' },
+  origem: { type: 'string', enum: ['bigquery', 'storage', 'powerbi', 'planilha', 'banco', 'api', 'jupyter', 'atlas', 'arquivo'], description: 'Dado: de onde vem a tabela/arquivo (linhagem de dados).' },
+  dono: { type: 'string', description: 'Dado: dono ou equipe responsável.' },
+  atualizado: { type: 'string', description: 'Dado: última atualização (ex.: Hoje 08:10).' },
+  tamanho_dados: { type: 'string', description: 'Dado: tamanho (ex.: 1,2 GB).' },
+  linhas_dados: { type: 'string', description: 'Dado: quantidade de linhas (ex.: 3,4 mi).' },
   extras: { type: 'array', description: 'Estrutura: itens extras do orçamento (preço em reais).', items: { type: 'object', properties: { nome: { type: 'string' }, qtd: { type: 'number' }, unidade: { type: 'string' }, preco: { type: 'number' }, categoria: { type: 'string' } }, required: ['nome', 'preco'] } },
 };
 
@@ -189,6 +217,9 @@ const LIGACAO = { type: 'object', properties: {
           espessura: { type: 'number', enum: [1, 2, 3] }, ponta: { type: 'string', enum: ['seta', 'triangulo', 'ponto', 'losango', 'barra'] },
           setas: { type: 'string', enum: ['fim', 'ambas', 'nenhuma'] }, pontos_nas_pontas: { type: 'boolean', description: 'Bolinhas nas duas pontas (estilo orquestração).' },
           animada: { type: 'boolean', description: 'Fluxo animado ao longo da linha.' },
+          etiqueta: { type: 'string', enum: ['texto', 'pilula', 'numero'], description: 'Como o rótulo aparece: texto, pilula cheia colorida (TAP, ALIAS, SIM) ou numero em círculo (passo 1, 2, 3).' },
+          de_linha: { type: 'number', description: 'Saída N (1 = primeira) de um agente, ou linha N de um grupo.' },
+          para_linha: { type: 'number', description: 'Entrada N de um agente, ou linha N de um grupo.' },
         }, required: ['de', 'para'] };
 
 const TOOLS = [
@@ -325,7 +356,9 @@ Como trabalhar:
   • Casa inteligente: planta com cômodos (paredes, cor_parede, pe_direito, piso) e tipo pin para dispositivos (categoria luz, clima, seguranca, camera, limpeza, energia, agua, som, rede; ligado) posicionados com x_m/y_m dentro dos cômodos; widgets interruptor, nivel e medidor ao lado. A pessoa abre a vista 3D (Shift+3) para ver a planta em perspectiva com os dispositivos.
   • Projetos físicos com orçamento (estufa, horta, cobertura de vidro, pergolado, tenda/barraca de evento, galpão, usina solar no solo): tipo estrutura com estrutura (o tipo), medidas em metros (largura_m, comprimento_m, pe_direito), telhado, perfil (tipo de ferro), cobertura e laterais (vidro sim/não = cobertura vidro-8 ou outra), cultura e fileiras, placas solares, luminarias e moeda. O app monta o modelo 3D realista (luz do sol pela hora, noite com luzes) e o orçamento peça a peça; ler_quadro devolve o total e os itens. Ao lado, cards ou etapas com o cronograma (fundação, estrutura, fechamento, instalação) e uma nota com premissas de preço. A pessoa abre o estúdio 3D com duplo clique.
   • Horta, sítio e construções de madeira (referências de hortas pequenas, oficina com área coberta, celeiro com mezanino, ateliê com estufa, contêiner de cultivo, captação de chuva com IBC, galinheiro, composteira, lenheiro, adega de raízes, depósito de ferramentas e cabana): tipo estrutura com estrutura horta/oficina/celeiro/atelie/conteiner/cisterna/galinheiro/composteira/lenheiro/adega/deposito/cabana e os campos próprios (canteiros, trelica, area_coberta_m, mezanino, galpao_lateral_m, estufa_anexa_m, uso_conteiner, tanques, aves, baias). Para um canteiro, vaso, calha ou torre sozinho no quadro, use tipo canteiro com planta, formato, medidas em cm e plantio: o card mostra quantas mudas cabem, o ciclo, a colheita prevista, a rebrota e o vaso mínimo. Num mapa de sítio autossuficiente, ligue as estruturas com setas nomeadas pelo que circula (água limpa, irrigação, restos de cozinha, adubo de esterco, ovos frescos, combustível, armazenamento frio, ferramentas e reparos).
-- Ligações têm estilo: cor, formato (suave, cotovelo, curva, reta), espessura 1–3, tracejada ou pontilhada, ponta, setas (fim, ambas, nenhuma), pontos_nas_pontas e animada (fluxo em movimento). Use cores para distinguir tipos de tráfego e animada para fluxos ativos.
+  • Cena 3D (tipo cena): para explicar operações físicas e arquiteturas em 3D, vista de qualquer ângulo — data center, arquitetura de dados, escritório de logística, armazém numerado, usina solar com baterias e rede, comunidade solar, carport, torre em corte, bairro em HUD neon. Monte areas (zonas/andares; altura_m empilha andares) e pecas dentro delas, ligue com ligacoes_cena (dados, energia, cabo, tubo, agua, rota) e escolha estilo (maquete para diagramas limpos com uma cor de destaque; realista; traco; neon para HUD escuro). Rótulos curtos com detalhe de uma linha; rotulos_cena numeros + legenda + etapas para processos (ex.: armazém de 1 a 6). Use cena quando a pessoa pedir 3D, isométrico, maquete, “como se fosse um game” ou visual de implantação física.
+  • Produto e desenvolvimento (fluxos roxo/vermelho, como no Figma): tipo tela_app para cada tela (dispositivo celular ou computador, blocos do wireframe, numero na ordem, rota e arquivo quando houver código), ligadas por setas com rotulo curto do gesto ou ação e etiqueta pilula (TAP, CLIQUE, SWIPE) ou numero; decisões (tipo decisao) para caminhos como logado/não logado e papéis de usuário. Pipeline de IA: tipo agente (ferramenta claude/codex/gemini/cursor/figma/shadcn/playground/mcp; prompt; entradas e saidas como portas) ligados de_linha → para_linha. Linhagem de dados: tipo dado (origem bigquery/storage/powerbi/planilha/banco/jupyter/atlas, situacao, dono, atualizado, tamanho_dados, linhas_dados, valores) organizados em raias por sistema. Tokens de design: tipo grupo com uma linha por token ("color/primary | #E60000") e ligações linha a linha ("ref#N") com rotulo ALIAS e etiqueta pilula. Mapa mental de estudo (roadmap): forma pill com cor roxo para o tema central e etapas/notas nos ramos.
+- Ligações têm estilo: cor, formato (suave, cotovelo, curva, reta), espessura 1–3, tracejada ou pontilhada, ponta, setas (fim, ambas, nenhuma), pontos_nas_pontas, animada (fluxo em movimento) e etiqueta (pilula ou numero). Use cores para distinguir tipos de tráfego e animada para fluxos ativos.
 - O contexto da tela (espaço aberto, etapa, seleção) vem no começo de cada mensagem da pessoa.`;
 
 module.exports = { TOOLS, CHAT_SYSTEM, COLORS, SHAPES, KINDS, APP_KINDS, PIN_CATS, WIDGET_KINDS };

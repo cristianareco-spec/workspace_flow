@@ -16,7 +16,7 @@ export const HEALTH: Record<Health, { color: string; bg: string }> = {
 export type PhaseName = string;
 
 /** Tipos de elemento do canvas. A cor vai só no ícone e na tag. */
-export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'embed' | 'canteiro' | 'cena';
+export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'embed' | 'canteiro' | 'cena' | 'dev';
 
 export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconName; color: string }> = {
   step: { label: 'Etapa', icon: 'step', color: 'var(--k-step)' },
@@ -47,6 +47,7 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
   build: { label: 'Estrutura 3D', icon: 'cube', color: 'var(--k-checklist)' },
   canteiro: { label: 'Canteiro / vaso', icon: 'leaf', color: 'var(--ok, #3F8F4E)' },
   cena: { label: 'Cena 3D', icon: 'cube', color: 'var(--accent)' },
+  dev: { label: 'Elemento de dev', icon: 'monitor', color: 'var(--k-link)' },
 };
 
 /** Cores livres de notas, formas e rascunhos (cada uma tem fundo, borda e texto nos dois temas). */
@@ -191,6 +192,8 @@ export type EdgeHead = (typeof EDGE_HEADS)[number];
 export type EdgeStyle = {
   shape?: EdgeShape; color?: ColorName | 'acento'; width?: 1 | 2 | 3; dotted?: boolean;
   head?: EdgeHead; dots?: boolean; animated?: boolean;
+  /** Rótulo como pílula cheia (TAP, Alias) ou número em círculo; números sozinhos viram círculo. */
+  tag?: 'pill' | 'badge';
 };
 export type TramaEdge = Edge<{ label?: string; attach?: boolean; dashed?: boolean; arrows?: 'end' | 'both' | 'none'; /** desvio vertical da rota de retorno, relativo ao destino */ via?: number; draft?: boolean; batch?: string } & EdgeStyle>;
 

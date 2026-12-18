@@ -248,7 +248,7 @@ export function sceneFromSpec(p: Rec, base?: Partial<SceneData>): SceneData {
   if (p.titulo !== undefined || p.texto !== undefined) d.title = ss(p.titulo ?? p.texto) ?? d.title;
   const st = ss(p.estilo); if (st && STYLE_IN[st.toLowerCase()]) d.style = STYLE_IN[st.toLowerCase()];
   const ac = ss(p.destaque ?? p.cor_destaque); if (ac) { const hx = NAMED[ac.toLowerCase()] ?? ac; if (/^#[0-9a-f]{6}$/i.test(hx)) d.accent = hx; }
-  const lb = ss(p.rotulos); if (lb) d.labels = lb === 'numeros' || lb === 'numerados' ? 'numeros' : lb === 'nenhum' ? 'off' : 'nomes';
+  const lb = ss(p.rotulos_cena ?? (typeof p.rotulos === 'string' ? p.rotulos : undefined)); if (lb) d.labels = lb === 'numeros' || lb === 'numerados' ? 'numeros' : lb === 'nenhum' ? 'off' : 'nomes';
   const bg = ss(p.fundo); if (bg && ['nenhum', 'claro', 'escuro'].includes(bg)) d.bg = bg as SceneData['bg'];
   if (nn(p.angulo) != null) d.az = ((nn(p.angulo)! % 360) + 360) % 360;
   if (nn(p.inclinacao) != null) d.el = Math.max(5, Math.min(89, nn(p.inclinacao)!));
@@ -278,8 +278,9 @@ export function sceneFromSpec(p: Rec, base?: Partial<SceneData>): SceneData {
     for (const r of raw) { const pl = d.plats.find((q) => q.id === r.p); if (pl && r.x != null && r.z != null) { r.x += pl.x; r.z += pl.z; } }
     d.items = autoPlace(raw.map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) as typeof r), d.plats);
   }
-  if (Array.isArray(p.ligacoes)) {
-    d.links = (p.ligacoes as Rec[]).map((l) => {
+  const lig = p.ligacoes_cena ?? p.ligacoes;
+  if (Array.isArray(lig)) {
+    d.links = (lig as Rec[]).map((l) => {
       const a = refs.get(String(l.de)), b = refs.get(String(l.para));
       if (!a || !b || a === b) return null;
       return { id: newLinkId(), a, b, kind: KIND_IN[String(l.tipo ?? 'dados')] ?? 'dados', label: ss(l.rotulo), flow: l.fluxo === false ? false : undefined, hi: l.destaque ? true : undefined };
@@ -298,11 +299,11 @@ export function sceneToSpec(d: SceneData) {
   d.items.forEach((x, i) => ref.set(x.id, 'p' + (i + 1)));
   const STY: Record<SceneStyle, string> = { clean: 'maquete', realista: 'realista', neon: 'neon', traco: 'traco' };
   return {
-    estilo: STY[d.style], destaque: d.accent, rotulos: d.labels === 'off' ? 'nenhum' : d.labels, angulo: d.az, inclinacao: d.el, perspectiva: !!d.persp, fundo: d.bg,
+    estilo: STY[d.style], destaque: d.accent, rotulos_cena: d.labels === 'off' ? 'nenhum' : d.labels, angulo: d.az, inclinacao: d.el, perspectiva: !!d.persp, fundo: d.bg,
     resumo: sceneSummary(d),
     areas: d.plats.map((p) => ({ ref: ref.get(p.id), nome: p.label, detalhe: p.sub, x_m: p.x, z_m: p.z, largura_m: p.w, profundidade_m: p.d, altura_m: p.y ?? 0, tom: p.tone ?? 'claro' })),
     pecas: d.items.map((x) => ({ ref: ref.get(x.id), peca: x.t, rotulo: x.label, detalhe: x.sub, x_m: x.x, z_m: x.z, ...(x.p ? { area: ref.get(x.p) } : {}), ...(x.ry ? { giro: x.ry } : {}), ...(x.s && x.s !== 1 ? { escala: x.s } : {}), ...(x.hi ? { destaque: true } : {}), ...(x.n ? { quantidade: x.n } : {}), ...(x.solar ? { placas_teto: x.solar } : {}) })),
-    ligacoes: d.links.map((l) => ({ de: ref.get(l.a), para: ref.get(l.b), tipo: l.kind ?? 'dados', ...(l.label ? { rotulo: l.label } : {}) })),
+    ligacoes_cena: d.links.map((l) => ({ de: ref.get(l.a), para: ref.get(l.b), tipo: l.kind ?? 'dados', ...(l.label ? { rotulo: l.label } : {}) })),
     ...(d.legend?.length ? { legenda: d.legend.map((l) => ({ titulo: l.t, detalhe: l.s })) } : {}),
     ...(d.steps?.length ? { etapas: d.steps } : {}),
   };
