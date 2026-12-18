@@ -170,7 +170,9 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
       <div className="dv-cap">
         {d.n != null && <u className="dv-n">{d.n}</u>}
         <b className="ell">{d.title}</b>
-        {d.file && <code className="ell" title={d.file}>{d.file.split(/[\\/]/).pop()}</code>}
+        {d.file && (desktop?.dev && d.root
+          ? <button className="dv-file nodrag" title={`Abrir ${d.file} no editor`} onClick={(e) => { e.stopPropagation(); void desktop!.dev.open(d.root!, d.file!).catch(() => undefined); }} onDoubleClick={(e) => e.stopPropagation()}>{d.file.split(/[\\/]/).pop()}</button>
+          : <code className="ell" title={d.file}>{d.file.split(/[\\/]/).pop()}</code>)}
       </div>
     );
   } else if (k === 'agente') {

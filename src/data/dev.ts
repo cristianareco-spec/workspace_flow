@@ -13,7 +13,7 @@ export type DataSource = 'bigquery' | 'storage' | 'powerbi' | 'planilha' | 'banc
 export type DevData = {
   kind: DevKind; title: string; sub?: string; color?: ColorName; n?: number;
   /* Tela */
-  device?: Device; dark?: boolean; blocks?: string[]; route?: string; file?: string;
+  device?: Device; dark?: boolean; blocks?: string[]; route?: string; file?: string; /** pasta do projeto (modo desenvolvedor) */ root?: string;
   /* Agente */
   tool?: AgentTool; prompt?: string; inputs?: string[]; outputs?: string[]; out?: string; status?: string;
   /* Dado */
@@ -117,6 +117,7 @@ export function devFromSpec(kind: DevKind, p: Rec, base: Partial<DevData> = {}):
     if (p.escuro != null) d.dark = !!p.escuro;
     const r = str(p.rota); if (r) d.route = r;
     const f = str(p.arquivo); if (f) d.file = f;
+    const rt = str(p.pasta); if (rt) d.root = rt;
   } else if (kind === 'agente') {
     const tool = pick(p.ferramenta, Object.keys(TOOL_META) as AgentTool[], TOOL_ALIAS); if (tool) { d.tool = tool; if (!p.cor) d.color = TOOL_META[tool].c; }
     const pr = str(p.prompt ?? p.instrucao); if (pr) d.prompt = pr;
@@ -137,7 +138,7 @@ export function devFromSpec(kind: DevKind, p: Rec, base: Partial<DevData> = {}):
 export function devToSpec(d: DevData): Rec {
   const o: Rec = { elemento: d.kind, titulo: d.title };
   if (d.sub) o.detalhe = d.sub; if (d.n) o.numero = d.n;
-  if (d.kind === 'tela') Object.assign(o, { dispositivo: d.device ?? 'celular', blocos: d.blocks ?? [], ...(d.dark ? { escuro: true } : {}), ...(d.route ? { rota: d.route } : {}), ...(d.file ? { arquivo: d.file } : {}) });
+  if (d.kind === 'tela') Object.assign(o, { dispositivo: d.device ?? 'celular', blocos: d.blocks ?? [], ...(d.dark ? { escuro: true } : {}), ...(d.route ? { rota: d.route } : {}), ...(d.file ? { arquivo: d.file } : {}), ...(d.root ? { pasta: d.root } : {}) });
   else if (d.kind === 'agente') Object.assign(o, { ferramenta: d.tool, prompt: d.prompt, entradas: d.inputs ?? [], saidas: d.outputs ?? [], ...(d.status ? { situacao: d.status } : {}), ...(d.out ? { ultima_resposta: d.out.slice(0, 600) } : {}) });
   else Object.assign(o, { origem: d.source, situacao: d.status, dono: d.owner, atualizado: d.updated, tamanho_dados: d.size, linhas_dados: d.rows, ...(d.values?.length ? { valores: d.values } : {}), ...(d.fields?.length ? { campos: d.fields } : {}) });
   return o;

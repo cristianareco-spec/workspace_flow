@@ -4,11 +4,12 @@ import { getNodesBounds, getViewportForBounds } from '@xyflow/react';
 import { toBlob, toSvg } from 'html-to-image';
 import { Icon } from '../../components/ui';
 import { useTrama, type LibItem } from '../../data/store';
-import { desktop } from '../../platform';
+import { desktop, type ProjectScan } from '../../platform';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { sizeOf, absOf } from './arrange';
 import { mermaidFile, toDrawio, toPdf } from './exporters';
 import { TEMPLATES, TEMPLATE_CATS, buildTemplate, type Template } from './templates';
+import { projectTemplate } from '../../data/devProject';
 
 /* ---------- Exportar imagem (PNG, SVG, copiar) ---------- */
 type Scope = 'all' | 'sel';
@@ -270,6 +271,30 @@ export function Thumb({ nodes }: { nodes: TramaNode[] }) {
 }
 
 /* ---------- Modelos prontos ---------- */
+/** Modo desenvolvedor: escolhe a pasta do projeto e desenha telas, rotas, APIs e tabelas do código real. */
+function ProjectCard({ onInsert }: { onInsert: (t: Template) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  // Só no modo de desenvolvimento do Vite: os testes entregam um projeto já lido.
+  const fake = import.meta.env.DEV ? (window as unknown as { __tramaScan?: ProjectScan }).__tramaScan : undefined;
+  const go = async () => {
+    if (fake) { onInsert(projectTemplate(fake)); return; }
+    if (!desktop?.dev) return;
+    setErr('');
+    const root = await desktop.dev.pick();
+    if (!root) return;
+    setBusy(true);
+    try { onInsert(projectTemplate(await desktop.dev.scan(root))); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  return (
+    <button className="tpl-card tpl-proj" onClick={() => void go()} disabled={busy || (!desktop?.dev && !fake)} aria-label="Mapear projeto de código de uma pasta">
+      <span className="tpl-thumb tpl-proj-art"><Icon name="folder" size={26} /><code>src/app/page.tsx</code></span>
+      <b>{busy ? 'Lendo o projeto…' : 'Mapear meu projeto de código'}</b>
+      <span className="t3">{err || (desktop?.dev ? 'Escolha a pasta: o Trama lê telas, rotas, links, APIs e tabelas (Next.js, React Router, Expo, SvelteKit, Nuxt, Prisma, SQL) e desenha o fluxo. Só leitura.' : 'Disponível no app de desktop.')}</span>
+    </button>
+  );
+}
+
 export function TemplatesDialog({ onInsert, onClose, onAsk }: { onInsert: (t: Template) => void; onClose: () => void; onAsk?: (text: string) => void }) {
   const [cat, setCat] = useState<string>('Processos');
   const [q, setQ] = useState('');
@@ -302,6 +327,7 @@ export function TemplatesDialog({ onInsert, onClose, onAsk }: { onInsert: (t: Te
             )}
           </nav>
           <div className="tpl-grid">
+            {!k && cat === 'Dev e produto' && <ProjectCard onInsert={(t) => { onInsert(t); onClose(); }} />}
             {list.map((t) => (
               <button key={t.id} className="tpl-card" onClick={() => { onInsert(t); onClose(); }} aria-label={`Inserir modelo ${t.name}`}>
                 <span className="tpl-thumb"><Thumb nodes={built.get(t.id) ?? []} /></span>

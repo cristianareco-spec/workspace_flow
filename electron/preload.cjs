@@ -76,6 +76,13 @@ contextBridge.exposeInMainWorld('trama', {
     connect: (id) => ipcRenderer.invoke('accounts:connect', id),
     disconnect: (id) => ipcRenderer.invoke('accounts:disconnect', id),
   },
+  /** Modo desenvolvedor: lê telas, rotas, APIs e tabelas de uma pasta de código (só leitura). */
+  dev: {
+    pick: () => ipcRenderer.invoke('dev:pick'),
+    scan: (root) => ipcRenderer.invoke('dev:scan', root),
+    open: (root, file) => ipcRenderer.invoke('dev:open', root, file),
+    reveal: (root) => ipcRenderer.invoke('dev:reveal', root),
+  },
   agents: {
     status: () => ipcRenderer.invoke('agents:status'),
     install: (id) => ipcRenderer.invoke('agents:install', id),

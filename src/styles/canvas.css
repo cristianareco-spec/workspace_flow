@@ -1135,6 +1135,11 @@ textarea.sp-input { height: auto; }
 .dv-cap { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); display: flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; }
 .dv-cap b { font-weight: 650; }
 .dv-cap code { font-size: 10px; color: var(--text-3); padding: 1px 5px; border-radius: 5px; background: rgb(var(--fg-rgb) / .05); max-width: 50%; }
+.dv-file { font: 10px var(--mono, ui-monospace, monospace); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border: 0; border-radius: 5px; padding: 1px 6px; cursor: pointer; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-file:hover { text-decoration: underline; }
+.tpl-proj { border-style: dashed !important; }
+.tpl-proj-art { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.tpl-proj-art code { font-size: 10.5px; color: var(--text-3); }
 .dw-screen { --w-bg: #FFFFFF; --w-ink: #1C2230; --w-soft: #EEF1F5; --w-line: #DCE1E8; --w-mute: #8A94A6; --w-acc: var(--accent);
   flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--w-bg); color: var(--w-ink); border: 1px solid var(--w-line); overflow: hidden; box-shadow: 0 1px 2px rgb(0 0 0 / .05), 0 10px 26px rgb(0 0 0 / .08); }
 .dv-el.dark .dw-screen { --w-bg: #0F1118; --w-ink: #E8EAF2; --w-soft: #1B1F2B; --w-line: #262B3A; --w-mute: #7D8599; --w-acc: #E5484D; }

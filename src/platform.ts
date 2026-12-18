@@ -63,6 +63,13 @@ type Bridge = {
     connect: (id: string) => Promise<void>;
     disconnect: (id: string) => Promise<void>;
   };
+  /** Modo desenvolvedor: mapa do projeto de código numa pasta (só leitura). */
+  dev: {
+    pick: () => Promise<string | null>;
+    scan: (root: string) => Promise<ProjectScan>;
+    open: (root: string, file: string) => Promise<boolean>;
+    reveal: (root: string) => Promise<boolean>;
+  };
   /** IAs que a pessoa já usa no computador (Claude Code, Codex, Gemini CLI) e servidores MCP extras. */
   agents: {
     status: () => Promise<AgentInfo[]>;
@@ -78,6 +85,12 @@ type Bridge = {
 };
 
 export type AgentId = 'claude' | 'codex' | 'gemini';
+export type ProjectScan = {
+  root: string; name: string; framework: string; frameworkLabel: string; mobile: boolean; files: number; scripts: string[];
+  screens: { route: string; file: string; title: string; blocks: string[]; links: string[] }[];
+  apis: { route: string; methods: string[]; file: string }[];
+  tables: { name: string; fields: { name: string; type: string; key: string }[]; file: string }[];
+};
 export type AgentInfo = { id: AgentId; name: string; installed: boolean; loggedIn: boolean; version?: string; path?: string };
 /** Servidor MCP extra (Stitch, Gemini, GitHub…): comando local ou endereço HTTP. Os segredos dos cabeçalhos ficam criptografados. */
 export type McpServer = { name: string; command?: string; args?: string[]; url?: string; headers?: Record<string, string>; on: boolean };
