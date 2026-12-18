@@ -88,7 +88,7 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - [ ] Gráficos: matriz de pontos (Site Power / eficiência), previsão do tempo, abas (Live/Dia/Semana/Mês/Ano).
 - [ ] Modo dev, próxima etapa: a IA escreve o código nas pastas a partir das telas desenhadas.
 
-## 0.14 — Desenvolver ao vivo no quadro
+## 0.14.0 — Desenvolver ao vivo no quadro (publicada junto com a 0.13)
 - [x] Card de Terminal real (pty): Claude Code, Codex, Gemini CLI, Cursor Agent, shell, npm run dev, GitHub CLI; pasta do projeto, prompt pela barra, zoom de letra, tela cheia, histórico salvo só no computador.
 - [x] Projeto ao vivo: acompanha a pasta, desenha telas, APIs e tabelas novas ligadas ao card; lista de arquivos alterados, ramo e commits.
 - [x] GitHub: pull requests com CI e revisão (GitHub CLI logado ou token no cofre), desenhados no fluxo e ligados às telas que alteram.
