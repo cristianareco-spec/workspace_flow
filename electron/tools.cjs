@@ -6,15 +6,19 @@ const { schema: MAP_SCHEMA, system: MAP_SYSTEM } = require('./map-schema.json');
 
 const COLORS = ['amarelo', 'laranja', 'rosa', 'roxo', 'azul', 'verde', 'cinza', 'branco'];
 const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document'];
-const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'comodo', 'abertura', 'card', 'hub', 'app', 'grupo', 'pin', 'widget', 'estrutura'];
+const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'comodo', 'abertura', 'card', 'hub', 'app', 'grupo', 'pin', 'widget', 'estrutura', 'canteiro'];
 const ICONS = ['usuario', 'usuarios', 'navegador', 'celular', 'desktop', 'servidor', 'api', 'banco', 'cache', 'fila', 'evento', 'funcao', 'container', 'nuvem', 'armazenamento', 'seguranca', 'balanceador', 'rede', 'ia', 'email', 'pagamento', 'monitoramento', 'codigo', 'integracao', 'documento', 'planilha', 'dinheiro', 'alvo', 'grafico', 'calendario', 'chat', 'caminhao', 'loja', 'engrenagem', 'ok', 'alerta', 'ideia', 'casa', 'predio', 'cama', 'sofa', 'mesa', 'vaso', 'chuveiro', 'pia', 'fogao', 'geladeira', 'armario', 'carro', 'arvore', 'piscina', 'escada', 'chave', 'luz', 'clima', 'termometro', 'energia', 'camera', 'som', 'agua', 'cadeado', 'wifi', 'tv', 'robo', 'kanban'];
 const APP_KINDS = ['email', 'planilha', 'documento', 'chat', 'kanban', 'navegador', 'codigo', 'terminal', 'painel'];
 const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camera', 'som', 'agua', 'limpeza', 'rede'];
 const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status'];
-const BUILD_KINDS = ['estufa', 'cobertura', 'pergolado', 'tenda', 'galpao', 'solar'];
+const BUILD_KINDS = ['estufa', 'cobertura', 'pergolado', 'tenda', 'galpao', 'solar', 'horta', 'oficina', 'celeiro', 'atelie', 'conteiner', 'cisterna', 'galinheiro', 'composteira', 'lenheiro', 'adega', 'deposito', 'cabana'];
+// Plantas do catálogo (src/data/crops.ts): ciclo, espaçamento, rebrota, vaso, treliça e rendimento.
+const CROPS = ['alface', 'rucula', 'espinafre', 'acelga', 'couve', 'mostarda', 'agriao', 'repolho', 'brocolis', 'couveflor', 'aipo', 'microverdes', 'coentro', 'cebolinha', 'salsa', 'manjericao', 'hortela', 'oregano', 'alho', 'alhoporo', 'cebola', 'cenoura', 'beterraba', 'rabanete', 'batata', 'tomate', 'tomatecereja', 'pimenta', 'pimentao', 'berinjela', 'quiabo', 'morango', 'pepino', 'vagem', 'ervilha', 'abobrinha', 'abobora', 'melao', 'melancia', 'cabaca', 'bucha', 'capuchinha', 'tagetes'];
+const BED_FORMS = ['canteiro', 'vaso', 'calha', 'torre', 'trelica'];
+const TRELLIS = ['auto', 'nenhuma', 'fio', 'arco', 'inclinada', 'florida'];
 const ROOFS = ['duas-aguas', 'arco', 'uma-agua', 'plano'];
-const PROFILES = ['metalon-30', 'metalon-50', 'metalon-50x100', 'tubo-galv-40', 'tubo-galv-60', 'cantoneira-38', 'aluminio-40', 'madeira-10'];
-const COVERS = ['vidro-8', 'vidro-laminado', 'policarbonato', 'telha-metalica', 'telha-termica', 'lona', 'filme-estufa', 'sombrite', 'nenhuma'];
+const PROFILES = ['metalon-30', 'metalon-50', 'metalon-50x100', 'tubo-galv-40', 'tubo-galv-60', 'cantoneira-38', 'aluminio-40', 'madeira-10', 'madeira-15'];
+const COVERS = ['vidro-8', 'vidro-laminado', 'policarbonato', 'telha-metalica', 'telha-termica', 'lona', 'filme-estufa', 'sombrite', 'telha-escura', 'shingle', 'grama', 'tabua', 'tabua-verde', 'tabua-cinza', 'pedra', 'tela', 'chapa', 'nenhuma'];
 const FLOORS = ['nenhum', 'piso', 'madeira', 'porcelanato', 'marmore', 'carpete', 'cimento', 'grama', 'agua'];
 const WALLS = ['solida', 'tijolo', 'concreto', 'vidro', 'drywall', 'sem'];
 const LAYOUTS = ['cima-baixo', 'esquerda-direita', 'radial', 'linha', 'grade'];
@@ -139,7 +143,31 @@ const props = {
   cobertura: { type: 'string', enum: COVERS, description: 'Estrutura: material do telhado (vidro-8 = vidro temperado 8 mm; nenhuma = aberto).' },
   laterais: { type: 'string', enum: COVERS, description: 'Estrutura: fechamento das laterais.' },
   piso_estrutura: { type: 'string', enum: ['terra', 'grama', 'brita', 'concreto', 'deck'] },
-  cultura: { type: 'string', enum: ['tomate', 'alface', 'morango', 'folhagem', 'flores', 'nenhuma'], description: 'Estrutura: o que é plantado (estufa, pergolado).' },
+  cultura: { type: 'string', enum: [...CROPS, 'folhagem', 'flores', 'nenhuma'], description: 'Estrutura: o que é plantado (estufa, pergolado, ateliê, contêiner).' },
+  canteiros: { type: 'array', items: { type: 'string', enum: [...CROPS, 'nenhuma'] }, description: 'Estrutura horta: uma planta por canteiro elevado, na ordem (ex.: ["alface","tomate","cenoura","pepino"]). Trepadeiras e tomates ganham treliça.' },
+  largura_canteiro_m: { type: 'number', description: 'Estrutura horta: largura de cada canteiro (0,4 a 2 m; 1,2 m é o ideal para alcançar o meio).' },
+  altura_canteiro_m: { type: 'number', description: 'Estrutura horta: altura do canteiro elevado.' },
+  trelica: { type: 'string', enum: TRELLIS, description: 'Estrutura horta ou canteiro com formato trelica: fio (ervilha, vagem, capuchinha), arco (abóbora, melão, cabaça, pepino, bucha), inclinada (pepino, melão pequeno, tomate), florida (tomate: trama entre estacas); auto escolhe pela planta.' },
+  composteira: { type: 'boolean', description: 'Estrutura horta: inclui composteira.' },
+  barril_chuva: { type: 'boolean', description: 'Estrutura horta: barril de chuva.' },
+  torre_ervas: { type: 'boolean', description: 'Estrutura horta: torre de ervas empilhada.' },
+  calhas_morango: { type: 'boolean', description: 'Estrutura horta: calhas de morango presas na cerca.' },
+  vasos: { type: 'number', description: 'Estrutura horta: vasos de 20 L para pimentão e berinjela.' },
+  area_coberta_m: { type: 'number', description: 'Estrutura oficina: comprimento da área coberta aberta (o resto é oficina fechada).' },
+  mezanino: { type: 'boolean', description: 'Estrutura celeiro: mezanino com varanda e escada.' },
+  galpao_lateral_m: { type: 'number', description: 'Estrutura celeiro: largura do galpão lateral de uma água (0 = sem).' },
+  estufa_anexa_m: { type: 'number', description: 'Estrutura ateliê: largura da estufa de vidro encostada.' },
+  uso_conteiner: { type: 'string', enum: ['fazenda', 'estufa'], description: 'Estrutura contêiner: fazenda vertical com LED ou estufa com lateral de vidro. largura_m 6,06 (20 pés) ou 12,19 (40 pés).' },
+  niveis: { type: 'number', description: 'Estrutura contêiner fazenda: níveis por estante (2 a 6).' },
+  tanques: { type: 'number', description: 'Estrutura cisterna: tanques IBC de 1.000 L.' },
+  aves: { type: 'number', description: 'Estrutura galinheiro: número de galinhas.' },
+  baias: { type: 'number', description: 'Estrutura composteira: baias (fresco, curtindo, pronto).' },
+  planta: { type: 'string', enum: CROPS, description: 'Canteiro: a planta (o app calcula quantas cabem, ciclo, colheita, rebrota, vaso mínimo, treliça e rendimento).' },
+  formato: { type: 'string', enum: BED_FORMS, description: 'Canteiro: canteiro elevado, vaso, calha suspensa, torre de ervas ou canteiro com treliça.' },
+  largura_cm: { type: 'number', description: 'Canteiro: largura (ou diâmetro do vaso) em cm.' },
+  comprimento_cm: { type: 'number', description: 'Canteiro: comprimento em cm.' },
+  altura_cm: { type: 'number', description: 'Canteiro: altura/profundidade de terra em cm.' },
+  plantio: { type: 'string', description: 'Canteiro: data de plantio aaaa-mm-dd (mostra a janela de colheita e o progresso).' },
   fileiras: { type: 'number', description: 'Estrutura: fileiras de plantio.' },
   espacamento_m: { type: 'number', description: 'Estrutura: espaçamento entre plantas na fileira.' },
   bancadas: { type: 'boolean', description: 'Estrutura: cultivo em bancadas (vasos) em vez do chão.' },
@@ -296,6 +324,7 @@ Como trabalhar:
   • Observabilidade e infraestrutura: tipo grupo com linhas de serviço ("api-gateway | 12 ms") e ícones; um hub hexagono como roteador central; ligações coloridas por linha ("ref#2") com rótulos de latência ou protocolo; widgets ao lado (metrica com tendencia, linha com valores, status com linhas ok/alerta/erro, medidor).
   • Casa inteligente: planta com cômodos (paredes, cor_parede, pe_direito, piso) e tipo pin para dispositivos (categoria luz, clima, seguranca, camera, limpeza, energia, agua, som, rede; ligado) posicionados com x_m/y_m dentro dos cômodos; widgets interruptor, nivel e medidor ao lado. A pessoa abre a vista 3D (Shift+3) para ver a planta em perspectiva com os dispositivos.
   • Projetos físicos com orçamento (estufa, horta, cobertura de vidro, pergolado, tenda/barraca de evento, galpão, usina solar no solo): tipo estrutura com estrutura (o tipo), medidas em metros (largura_m, comprimento_m, pe_direito), telhado, perfil (tipo de ferro), cobertura e laterais (vidro sim/não = cobertura vidro-8 ou outra), cultura e fileiras, placas solares, luminarias e moeda. O app monta o modelo 3D realista (luz do sol pela hora, noite com luzes) e o orçamento peça a peça; ler_quadro devolve o total e os itens. Ao lado, cards ou etapas com o cronograma (fundação, estrutura, fechamento, instalação) e uma nota com premissas de preço. A pessoa abre o estúdio 3D com duplo clique.
+  • Horta, sítio e construções de madeira (referências de hortas pequenas, oficina com área coberta, celeiro com mezanino, ateliê com estufa, contêiner de cultivo, captação de chuva com IBC, galinheiro, composteira, lenheiro, adega de raízes, depósito de ferramentas e cabana): tipo estrutura com estrutura horta/oficina/celeiro/atelie/conteiner/cisterna/galinheiro/composteira/lenheiro/adega/deposito/cabana e os campos próprios (canteiros, trelica, area_coberta_m, mezanino, galpao_lateral_m, estufa_anexa_m, uso_conteiner, tanques, aves, baias). Para um canteiro, vaso, calha ou torre sozinho no quadro, use tipo canteiro com planta, formato, medidas em cm e plantio: o card mostra quantas mudas cabem, o ciclo, a colheita prevista, a rebrota e o vaso mínimo. Num mapa de sítio autossuficiente, ligue as estruturas com setas nomeadas pelo que circula (água limpa, irrigação, restos de cozinha, adubo de esterco, ovos frescos, combustível, armazenamento frio, ferramentas e reparos).
 - Ligações têm estilo: cor, formato (suave, cotovelo, curva, reta), espessura 1–3, tracejada ou pontilhada, ponta, setas (fim, ambas, nenhuma), pontos_nas_pontas e animada (fluxo em movimento). Use cores para distinguir tipos de tráfego e animada para fluxos ativos.
 - O contexto da tela (espaço aberto, etapa, seleção) vem no começo de cada mensagem da pessoa.`;
 

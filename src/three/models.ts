@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { COVERS, FRAME_COLORS, PROFILES, type Cover, type FrameColor, type Part, type Profile, type V3 } from '../data/build';
-import { fabricTex, floorTex, ribTex, solarTex } from './textures';
+import { COVERS, MAT_COLOR, FRAME_COLORS, PROFILES, type Cover, type FrameColor, type Mat, type Part, type Profile, type V3 } from '../data/build';
+import { cropInfo } from '../data/crops';
+import { corrugTex, fabricTex, floorTex, meshTex, ribTex, shingleTex, sidingTex, solarTex, stoneTex } from './textures';
 
 /** Caixa genérica (paredes, móveis, pisos de plantas baixas). */
 export type Box3D = { c: V3; s: V3; color: string; mat?: 'parede' | 'vidro' | 'madeira' | 'metal' | 'tecido' | 'piso'; floor?: string; opacity?: number; ry?: number; noShadow?: boolean };
@@ -71,6 +72,12 @@ export function coverMaterial(c: Cover): THREE.Material {
   else if (k === 'filme') m = new THREE.MeshStandardMaterial({ color: '#F4F8F9', roughness: 0.5, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
   else if (k === 'telha') { const t = ribTex().clone(); t.needsUpdate = true; t.repeat.set(4, 1); m = new THREE.MeshStandardMaterial({ color: c === 'telha-termica' ? '#C9CED4' : '#9EA6AE', metalness: 0.55, roughness: 0.42, bumpMap: t, bumpScale: 2, side: THREE.DoubleSide }); }
   else if (k === 'lona') m = new THREE.MeshStandardMaterial({ map: fabricTex(), color: '#FFFFFF', roughness: 0.88, side: THREE.DoubleSide });
+  else if (k === 'madeira') m = new THREE.MeshStandardMaterial({ map: sidingTex(c === 'tabua-verde' ? '#5F6E5C' : c === 'tabua-cinza' ? '#B8B4AA' : '#A9733F'), roughness: 0.8, side: THREE.DoubleSide });
+  else if (k === 'shingle') { const t = shingleTex('#3F4448').clone(); t.needsUpdate = true; t.repeat.set(2, 2); m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, side: THREE.DoubleSide }); }
+  else if (k === 'grama') { const t = floorTex('grama').clone(); t.needsUpdate = true; t.repeat.set(1, 1); m = new THREE.MeshStandardMaterial({ map: t, color: '#CFE3B5', roughness: 0.95, side: THREE.DoubleSide }); }
+  else if (k === 'pedra') m = new THREE.MeshStandardMaterial({ map: stoneTex(), roughness: 0.95, side: THREE.DoubleSide });
+  else if (k === 'grade') { const t = meshTex().clone(); t.needsUpdate = true; t.repeat.set(4, 4); m = new THREE.MeshStandardMaterial({ map: t, color: '#C9CED3', metalness: 0.6, roughness: 0.4, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }); }
+  else if (k === 'chapa') { const t = corrugTex().clone(); t.needsUpdate = true; t.repeat.set(3, 1); m = new THREE.MeshStandardMaterial({ map: t, metalness: 0.45, roughness: 0.55, side: THREE.DoubleSide }); }
   else m = new THREE.MeshStandardMaterial({ color: '#1F2C22', roughness: 0.9, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
   coverMats.set(c, m);
   return m;
@@ -79,6 +86,29 @@ export function coverMaterial(c: Cover): THREE.Material {
 function frameMaterial(fc: FrameColor, prof: Profile): THREE.MeshStandardMaterial {
   const wood = !PROFILES[prof].metal || fc === 'madeira';
   return new THREE.MeshStandardMaterial({ color: FRAME_COLORS[fc], metalness: wood ? 0 : fc === 'galvanizado' ? 0.85 : 0.5, roughness: wood ? 0.75 : fc === 'galvanizado' ? 0.32 : 0.45 });
+}
+
+/** Materiais das peças sólidas. */
+const SOLID = MAT_COLOR;
+const solidMats = new Map<string, THREE.Material>();
+function solidMaterial(m: Mat): THREE.Material {
+  const hit = solidMats.get(m);
+  if (hit) return hit;
+  const c = SOLID[m] ?? '#999999';
+  let mat: THREE.Material;
+  if (m === 'tanque') mat = new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.45, transmission: 0.35, transparent: true, opacity: 0.62, depthWrite: false });
+  else if (m === 'agua') mat = new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.1, transparent: true, opacity: 0.55, depthWrite: false });
+  else if (m === 'vidro' || m === 'pote') mat = new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.08, transmission: 0.8, transparent: true, opacity: 0.5, depthWrite: false });
+  else if (m === 'led' || m === 'tela-led') mat = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.6, roughness: 0.4 });
+  else if (m === 'pedra') { const tx = stoneTex().clone(); tx.needsUpdate = true; tx.repeat.set(2, 2); mat = new THREE.MeshStandardMaterial({ map: tx, roughness: 0.95 }); }
+  else if (m === 'grama') { const t = floorTex('grama').clone(); t.needsUpdate = true; t.repeat.set(4, 4); mat = new THREE.MeshStandardMaterial({ map: t, color: '#D8EBC2', roughness: 0.95 }); }
+  else if (m === 'chapa') { const t = corrugTex().clone(); t.needsUpdate = true; mat = new THREE.MeshStandardMaterial({ map: t, metalness: 0.45, roughness: 0.55 }); }
+  else {
+    const metal = m === 'metal' || m === 'latao' || m === 'preto';
+    mat = new THREE.MeshStandardMaterial({ color: c, roughness: metal ? 0.4 : m === 'barril' || m === 'pvc' || m === 'vermelho' || m === 'amarelo' || m === 'azul' ? 0.5 : 0.85, metalness: m === 'metal' || m === 'latao' ? 0.7 : m === 'preto' ? 0.3 : 0 });
+  }
+  solidMats.set(m, mat);
+  return mat;
 }
 
 /* ---------- Plantas (instanciadas: folhas, frutos, caules, tutores e vasos) ---------- */
@@ -97,7 +127,7 @@ function leafGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-type Acc = { leaves: THREE.Matrix4[]; leafC: THREE.Color[]; fruit: THREE.Matrix4[]; fruitC: THREE.Color[]; stem: THREE.Matrix4[]; stake: THREE.Matrix4[]; pot: THREE.Matrix4[] };
+type Acc = { leaves: THREE.Matrix4[]; leafC: THREE.Color[]; fruit: THREE.Matrix4[]; fruitC: THREE.Color[]; stem: THREE.Matrix4[]; stemC?: THREE.Color[]; stake: THREE.Matrix4[]; pot: THREE.Matrix4[] };
 
 function addLeaf(acc: Acc, base: THREE.Vector3, yaw: number, pitch: number, size: number, color: THREE.Color) {
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + pitch, yaw, 0, 'YXZ'));
@@ -105,34 +135,114 @@ function addLeaf(acc: Acc, base: THREE.Vector3, yaw: number, pitch: number, size
   acc.leafC.push(color);
 }
 
-function plant(acc: Acc, p: V3, crop: string, s: number, r: () => number) {
+function fruitAt(acc: Acc, pos: THREE.Vector3, size: THREE.Vector3, color: THREE.Color, q?: THREE.Quaternion) {
+  acc.fruit.push(new THREE.Matrix4().compose(pos, q ?? new THREE.Quaternion(), size));
+  acc.fruitC.push(color);
+}
+
+/** Uma planta: tomate, folhas, ervas, bulbos, raízes, arbustos com frutos, trepadeiras, rasteiras, morango, flores. */
+function plant(acc: Acc, p: V3, crop: string, s: number, r: () => number, bed = false, climb?: number) {
   const o = new THREE.Vector3(...p);
-  const green = (l: number) => new THREE.Color().setHSL(0.27 + r() * 0.06, 0.55 + r() * 0.15, l + r() * 0.06);
-  if (crop === 'tomate') {
-    const h = 1.5 * s;
-    acc.stake.push(new THREE.Matrix4().compose(o.clone().add(new THREE.Vector3(0.05, 0.9, 0)), new THREE.Quaternion(), new THREE.Vector3(0.025, 1.8, 0.025)));
-    acc.stem.push(new THREE.Matrix4().compose(o.clone().add(new THREE.Vector3(0, h / 2, 0)), new THREE.Quaternion(), new THREE.Vector3(0.025, h, 0.025)));
-    for (let i = 0; i < 16; i++) { const y = 0.15 + (i / 16) * h; addLeaf(acc, o.clone().add(new THREE.Vector3(0, y, 0)), i * 2.4 + r(), 0.5 + r() * 0.4, 0.22 * (1.1 - i / 32), green(0.25)); }
-    for (let i = 0; i < 7; i++) {
-      const y = 0.4 + r() * h * 0.6, a = r() * Math.PI * 2;
-      acc.fruit.push(new THREE.Matrix4().compose(o.clone().add(new THREE.Vector3(Math.cos(a) * 0.12, y, Math.sin(a) * 0.12)), new THREE.Quaternion(), new THREE.Vector3(0.045, 0.04, 0.045)));
-      acc.fruitC.push(new THREE.Color().setHSL(r() < 0.25 ? 0.25 : 0.0 + r() * 0.03, 0.8, 0.42));
+  const info = cropInfo(crop);
+  const hue = info?.folha ?? 0.27;
+  const green = (l: number) => new THREE.Color().setHSL(hue + r() * 0.05, 0.55 + r() * 0.15, l + r() * 0.06);
+  const main = new THREE.Color(info?.cor ?? '#4C8A2E');
+  const up = (y: number) => o.clone().add(new THREE.Vector3(0, y, 0));
+  const form = info?.forma ?? (crop === 'flores' ? 'flor' : 'folhagem');
+  const H = (info?.alt ?? 0.3) * s;
+
+  if (form === 'tomate') {
+    const h = Math.min(climb ?? 1.6, info?.alt ?? 1.5) * s;
+    if (!climb) acc.stake.push(new THREE.Matrix4().compose(up(0.9), new THREE.Quaternion(), new THREE.Vector3(0.025, 1.8, 0.025)).premultiply(new THREE.Matrix4().makeTranslation(0.05, 0, 0)));
+    acc.stem.push(new THREE.Matrix4().compose(up(h / 2), new THREE.Quaternion(), new THREE.Vector3(0.025, h, 0.025)));
+    for (let i = 0; i < 16; i++) { const y = 0.15 + (i / 16) * h; addLeaf(acc, up(y), i * 2.4 + r(), 0.5 + r() * 0.4, 0.22 * (1.1 - i / 32), green(0.25)); }
+    const cherry = crop === 'tomatecereja', n = cherry ? 12 : 7;
+    for (let i = 0; i < n; i++) {
+      const y = 0.4 + r() * h * 0.6, a = r() * Math.PI * 2, k = cherry ? 0.025 : 0.045;
+      fruitAt(acc, o.clone().add(new THREE.Vector3(Math.cos(a) * 0.12, y, Math.sin(a) * 0.12)), new THREE.Vector3(k, k * 0.9, k), r() < 0.25 ? new THREE.Color('#7CB342') : main.clone().offsetHSL(r() * 0.02, 0, 0));
     }
-  } else if (crop === 'alface') {
-    for (let i = 0; i < 14; i++) addLeaf(acc, o.clone().add(new THREE.Vector3(0, 0.02 + i * 0.006, 0)), i * 2.2 + r(), 1.05 - i * 0.05, 0.13 * s * (1.2 - i / 30), new THREE.Color().setHSL(0.24 + r() * 0.04, 0.6, 0.45 + r() * 0.1));
-  } else if (crop === 'morango') {
-    acc.pot.push(new THREE.Matrix4().compose(o.clone().add(new THREE.Vector3(0, 0.08, 0)), new THREE.Quaternion(), new THREE.Vector3(0.16, 0.16, 0.16)));
-    for (let i = 0; i < 9; i++) addLeaf(acc, o.clone().add(new THREE.Vector3(0, 0.17, 0)), i * 0.7 + r(), 0.9, 0.09 * s, green(0.3));
-    for (let i = 0; i < 4; i++) { const a = r() * 6.28; acc.fruit.push(new THREE.Matrix4().compose(o.clone().add(new THREE.Vector3(Math.cos(a) * 0.1, 0.12, Math.sin(a) * 0.1)), new THREE.Quaternion(), new THREE.Vector3(0.022, 0.028, 0.022))); acc.fruitC.push(new THREE.Color('#C8202E')); }
-  } else if (crop === 'flores') {
-    acc.pot.push(new THREE.Matrix4().compose(o.clone().add(new THREE.Vector3(0, 0.12, 0)), new THREE.Quaternion(), new THREE.Vector3(0.24, 0.24, 0.24)));
-    const hue = [0.92, 0.12, 0.78, 0.0, 0.58][Math.floor(r() * 5)];
-    for (let i = 0; i < 8; i++) addLeaf(acc, o.clone().add(new THREE.Vector3(0, 0.25, 0)), i * 0.8, 0.6, 0.12 * s, green(0.28));
-    for (let i = 0; i < 7; i++) { const a = r() * 6.28, rr = r() * 0.1; acc.fruit.push(new THREE.Matrix4().compose(o.clone().add(new THREE.Vector3(Math.cos(a) * rr, 0.38 + r() * 0.15, Math.sin(a) * rr)), new THREE.Quaternion(), new THREE.Vector3(0.04, 0.03, 0.04))); acc.fruitC.push(new THREE.Color().setHSL(hue + r() * 0.04, 0.75, 0.6)); }
+  } else if (form === 'roseta') {
+    const n = 12 + Math.floor(r() * 4), big = (info?.alt ?? 0.25) * 0.55 * s;
+    const stems = crop === 'acelga';
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.2 + r(), pitch = 1.05 - i * 0.05;
+      addLeaf(acc, up(0.02 + i * 0.006), a, pitch, big * (1.2 - i / 30), green(crop === 'alface' ? 0.45 : crop === 'couve' ? 0.22 : 0.3));
+      if (stems && i % 2 === 0) acc.stem.push(new THREE.Matrix4().compose(o.clone().add(new THREE.Vector3(Math.cos(a) * 0.04, big * 0.3, Math.sin(a) * 0.04)), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4)), new THREE.Vector3(0.02, big * 0.6, 0.02)));
+    }
+    if (stems) for (let i = 0; i < 4; i++) fruitAt(acc, up(0.05 + i * 0.03), new THREE.Vector3(0.012, 0.06, 0.012), main.clone());
+  } else if (form === 'cabeca') {
+    for (let i = 0; i < 9; i++) addLeaf(acc, up(0.03), i * 0.7 + r(), 0.85 + r() * 0.3, 0.2 * s, green(0.3));
+    const k = 0.09 * s;
+    fruitAt(acc, up(0.08 + k * 0.6), new THREE.Vector3(k, k * 0.8, k), main.clone());
+    if (crop === 'brocolis') for (let i = 0; i < 6; i++) { const a = i; fruitAt(acc, o.clone().add(new THREE.Vector3(Math.cos(a) * k * 0.6, 0.1 + k, Math.sin(a) * k * 0.6)), new THREE.Vector3(k * 0.45, k * 0.4, k * 0.45), main.clone().offsetHSL(0, 0, -0.04)); }
+  } else if (form === 'tufo') {
+    const n = 18;
+    for (let i = 0; i < n; i++) {
+      const a = r() * Math.PI * 2, rr = r() * 0.06 * s, y = 0.03 + r() * H * 0.8;
+      addLeaf(acc, o.clone().add(new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr)), a, 0.3 + r() * 0.6, (0.06 + r() * 0.05) * (crop === 'manjericao' || crop === 'hortela' ? 1.3 : 1) * s, green(0.3));
+    }
+    acc.stem.push(new THREE.Matrix4().compose(up(H * 0.35), new THREE.Quaternion(), new THREE.Vector3(0.012, H * 0.7, 0.012)));
+  } else if (form === 'fios') {
+    const n = crop === 'cebolinha' ? 14 : 7;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + r(), lean = 0.08 + r() * 0.18, h = H * (0.7 + r() * 0.3);
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(a) * lean, 0, -Math.cos(a) * lean));
+      acc.stem.push(new THREE.Matrix4().compose(up(h / 2), q, new THREE.Vector3(crop === 'alhoporo' ? 0.03 : 0.012, h, crop === 'alhoporo' ? 0.012 : 0.012)));
+    }
+    if (crop === 'cebola' || crop === 'alho') fruitAt(acc, up(0.03), new THREE.Vector3(0.05 * s, 0.04 * s, 0.05 * s), main.clone());
+    if (crop === 'alhoporo') fruitAt(acc, up(0.08), new THREE.Vector3(0.035, 0.1, 0.035), main.clone());
+    if (crop === 'cebolinha' && r() < 0.5) for (let i = 0; i < 3; i++) fruitAt(acc, o.clone().add(new THREE.Vector3((r() - 0.5) * 0.08, H, (r() - 0.5) * 0.08)), new THREE.Vector3(0.025, 0.025, 0.025), main.clone());
+  } else if (form === 'raiz') {
+    for (let i = 0; i < 9; i++) addLeaf(acc, up(0.03), i * 0.7 + r(), 0.25 + r() * 0.3, (crop === 'cenoura' ? 0.12 : 0.1) * s, green(crop === 'beterraba' ? 0.24 : 0.32));
+    const k = crop === 'rabanete' ? 0.03 : crop === 'beterraba' ? 0.045 : 0.025;
+    fruitAt(acc, up(0.01), new THREE.Vector3(k, crop === 'cenoura' ? 0.05 : k, k), main.clone());
+  } else if (form === 'arbusto') {
+    const h = H;
+    acc.stem.push(new THREE.Matrix4().compose(up(h / 2), new THREE.Quaternion(), new THREE.Vector3(0.02, h, 0.02)));
+    for (let i = 0; i < 22; i++) { const a = r() * Math.PI * 2, y = h * (0.3 + r() * 0.7), rr = 0.05 + r() * 0.12 * s; addLeaf(acc, o.clone().add(new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr)), a, 0.4 + r() * 0.5, 0.11 * s, green(0.26)); }
+    if (crop !== 'batata') {
+      const n = crop === 'pimenta' ? 10 : crop === 'quiabo' ? 6 : 5;
+      const colors = crop === 'pimentao' ? ['#D32F2F', '#2E7D32', '#F9A825', '#E65100'] : [info?.cor ?? '#C62828'];
+      for (let i = 0; i < n; i++) {
+        const a = r() * Math.PI * 2, y = h * (0.3 + r() * 0.5), rr = 0.08 + r() * 0.06;
+        const size = crop === 'pimenta' ? new THREE.Vector3(0.012, 0.04, 0.012) : crop === 'berinjela' ? new THREE.Vector3(0.035, 0.08, 0.035) : crop === 'quiabo' ? new THREE.Vector3(0.012, 0.05, 0.012) : new THREE.Vector3(0.04, 0.045, 0.04);
+        fruitAt(acc, o.clone().add(new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr)), size, new THREE.Color(colors[i % colors.length]), new THREE.Quaternion().setFromEuler(new THREE.Euler(crop === 'quiabo' ? 0 : Math.PI * 0.08, 0, 0)));
+      }
+    }
+  } else if (form === 'trepadeira') {
+    // Sobe pela treliça (climb) ou fica numa estaca curta.
+    const h = Math.min(climb ?? 1, info?.alt ?? 1.5) * s;
+    acc.stem.push(new THREE.Matrix4().compose(up(h / 2), new THREE.Quaternion(), new THREE.Vector3(0.015, h, 0.015)));
+    for (let i = 0; i < 18; i++) { const y = 0.1 + (i / 18) * h, a = i * 2.3 + r(); addLeaf(acc, o.clone().add(new THREE.Vector3(Math.cos(a) * 0.05, y, Math.sin(a) * 0.05)), a, 0.1 + r() * 0.4, (crop === 'ervilha' || crop === 'vagem' ? 0.08 : 0.16) * s, green(0.28)); }
+    const big = crop === 'abobora' || crop === 'melao' || crop === 'cabaca';
+    const n = big ? 2 : crop === 'pepino' ? 4 : 7;
+    for (let i = 0; i < n; i++) {
+      const y = h * (0.3 + r() * 0.6), a = r() * Math.PI * 2;
+      const size = crop === 'abobora' ? new THREE.Vector3(0.1, 0.08, 0.1) : crop === 'melao' ? new THREE.Vector3(0.08, 0.08, 0.08) : crop === 'cabaca' ? new THREE.Vector3(0.06, 0.1, 0.06) : crop === 'pepino' || crop === 'bucha' ? new THREE.Vector3(0.025, 0.1, 0.025) : new THREE.Vector3(0.008, 0.06, 0.008);
+      fruitAt(acc, o.clone().add(new THREE.Vector3(Math.cos(a) * 0.1, y - size.y, Math.sin(a) * 0.1)), size, main.clone().offsetHSL(0, 0, (r() - 0.5) * 0.08));
+    }
+    if (crop === 'pepino' || crop === 'abobora' || crop === 'melao') for (let i = 0; i < 3; i++) fruitAt(acc, o.clone().add(new THREE.Vector3((r() - 0.5) * 0.15, h * r(), (r() - 0.5) * 0.15)), new THREE.Vector3(0.02, 0.012, 0.02), new THREE.Color('#F9D648'));
+  } else if (form === 'rasteira') {
+    for (let i = 0; i < 12; i++) { const a = r() * Math.PI * 2, rr = r() * 0.35 * s; addLeaf(acc, o.clone().add(new THREE.Vector3(Math.cos(a) * rr, 0.05 + r() * 0.15, Math.sin(a) * rr)), a, 0.9 + r() * 0.3, 0.2 * s, green(0.27)); }
+    const size = crop === 'melancia' ? new THREE.Vector3(0.14, 0.12, 0.2) : new THREE.Vector3(0.04, 0.04, 0.16);
+    fruitAt(acc, o.clone().add(new THREE.Vector3(0.15, size.y, 0.1)), size, main.clone());
+  } else if (form === 'micro') {
+    for (let i = 0; i < 26; i++) addLeaf(acc, o.clone().add(new THREE.Vector3((r() - 0.5) * 0.1, 0.03 + r() * 0.04, (r() - 0.5) * 0.1)), r() * 6.3, 0.4 + r() * 0.5, 0.03, green(0.38));
+  } else if (form === 'morango') {
+    if (!bed) acc.pot.push(new THREE.Matrix4().compose(up(0.08), new THREE.Quaternion(), new THREE.Vector3(0.16, 0.16, 0.16)));
+    const base = bed ? 0.02 : 0.17;
+    for (let i = 0; i < 9; i++) addLeaf(acc, up(base), i * 0.7 + r(), 0.9, 0.09 * s, green(0.3));
+    for (let i = 0; i < 4; i++) { const a = r() * 6.28; fruitAt(acc, o.clone().add(new THREE.Vector3(Math.cos(a) * 0.1, base - 0.04, Math.sin(a) * 0.1)), new THREE.Vector3(0.022, 0.028, 0.022), new THREE.Color(i === 3 ? '#F2F2E6' : '#C8202E')); }
+  } else if (form === 'flor') {
+    if (!bed) acc.pot.push(new THREE.Matrix4().compose(up(0.12), new THREE.Quaternion(), new THREE.Vector3(0.24, 0.24, 0.24)));
+    const base = bed ? 0.02 : 0.25, fh = info ? info.alt * s : 0.3;
+    const fhue = info ? new THREE.Color(info.cor) : new THREE.Color().setHSL([0.92, 0.12, 0.78, 0.0, 0.58][Math.floor(r() * 5)], 0.75, 0.6);
+    for (let i = 0; i < 8; i++) addLeaf(acc, up(base), i * 0.8, 0.6, 0.12 * s, green(0.28));
+    for (let i = 0; i < 7; i++) { const a = r() * 6.28, rr = r() * 0.1; fruitAt(acc, o.clone().add(new THREE.Vector3(Math.cos(a) * rr, base + fh * 0.4 + r() * fh * 0.5, Math.sin(a) * rr)), new THREE.Vector3(0.04, 0.03, 0.04), fhue.clone().offsetHSL(r() * 0.04, 0, 0)); }
   } else {
     // Folhagens em vaso de barro.
-    acc.pot.push(new THREE.Matrix4().compose(o.clone().add(new THREE.Vector3(0, 0.15, 0)), new THREE.Quaternion(), new THREE.Vector3(0.3, 0.3, 0.3)));
-    for (let i = 0; i < 9; i++) addLeaf(acc, o.clone().add(new THREE.Vector3(0, 0.3, 0)), i * 0.7 + r(), 0.15 + r() * 0.45, 0.42 * s, green(0.22));
+    if (!bed) acc.pot.push(new THREE.Matrix4().compose(up(0.15), new THREE.Quaternion(), new THREE.Vector3(0.3, 0.3, 0.3)));
+    for (let i = 0; i < 9; i++) addLeaf(acc, up(bed ? 0.02 : 0.3), i * 0.7 + r(), 0.15 + r() * 0.45, 0.42 * s, green(0.22));
   }
 }
 
@@ -203,7 +313,7 @@ export function buildGroup(spec: SceneSpec): { group: THREE.Group; covers: THREE
   // Plantas.
   const r = rnd(7);
   const acc: Acc = { leaves: [], leafC: [], fruit: [], fruitC: [], stem: [], stake: [], pot: [] };
-  for (const p of parts) if (p.t === 'plant') plant(acc, [p.p[0], p.p[1] + 0.06, p.p[2]], p.crop, p.s, r);
+  for (const p of parts) if (p.t === 'plant') plant(acc, [p.p[0], p.p[1] + (p.bed ? 0 : 0.06), p.p[2]], p.crop, p.s, r, p.bed, p.climb);
   const leafMat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.65, side: THREE.DoubleSide });
   for (const m of [
     instanced(leafGeometry(), leafMat, acc.leaves, acc.leafC),
@@ -246,6 +356,34 @@ export function buildGroup(spec: SceneSpec): { group: THREE.Group; covers: THREE
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), new THREE.MeshStandardMaterial({ color: '#FFF3D6', emissive: '#FFD9A0', emissiveIntensity: 0 }));
     g.add(bulb); group.add(g);
     lamps.push({ pos: new THREE.Vector3(...p.p), mesh: bulb, color: '#FFD9A0', on: true });
+  }
+
+  // Peças sólidas das estruturas de madeira, horta e sítio (instanciadas por material).
+  const solid = new Map<string, { geo: THREE.BufferGeometry; mat: Mat; wall: boolean; m: THREE.Matrix4[] }>();
+  const put = (key: string, geo: () => THREE.BufferGeometry, mat: Mat, wall: boolean, m: THREE.Matrix4) => {
+    let g = solid.get(key);
+    if (!g) { g = { geo: geo(), mat, wall, m: [] }; solid.set(key, g); }
+    g.m.push(m);
+  };
+  const qAxis = (axis?: 'x' | 'y' | 'z') => axis === 'x' ? new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)) : axis === 'z' ? new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)) : new THREE.Quaternion();
+  for (const p of parts) {
+    if (p.t === 'box') {
+      const q = new THREE.Quaternion().setFromEuler(p.rot ? new THREE.Euler(...p.rot) : new THREE.Euler(0, p.ry ?? 0, 0));
+      put(`b:${p.mat}:${p.wall ? 1 : 0}`, () => new THREE.BoxGeometry(1, 1, 1), p.mat, !!p.wall, new THREE.Matrix4().compose(new THREE.Vector3(...p.c), q, new THREE.Vector3(...p.s)));
+    } else if (p.t === 'cyl') {
+      const ratio = Math.round(((p.r2 ?? p.r) / p.r) * 20) / 20, seg = p.seg ?? 14;
+      const start = p.half ? (p.axis === 'z' ? (p.half === 'up' ? Math.PI / 2 : Math.PI * 1.5) : (p.half === 'up' ? 0 : Math.PI)) : 0;
+      put(`c:${p.mat}:${ratio}:${seg}:${p.half ?? ''}:${p.axis ?? 'y'}:${p.wall ? 1 : 0}`, () => new THREE.CylinderGeometry(ratio, 1, 1, seg, 1, false, start, p.half ? Math.PI : Math.PI * 2), p.mat, !!p.wall,
+        new THREE.Matrix4().compose(new THREE.Vector3(...p.c), qAxis(p.axis), new THREE.Vector3(p.r, p.h, p.r)));
+    } else if (p.t === 'ball') put(`s:${p.mat}`, () => new THREE.SphereGeometry(1, 12, 9), p.mat, false, new THREE.Matrix4().compose(new THREE.Vector3(...p.c), new THREE.Quaternion(), new THREE.Vector3(...p.s)));
+    else if (p.t === 'wire') { const m = beamMatrix(p.a, p.b, 0.008); if (m) put(`w:${p.mat ?? 'metal'}`, () => new THREE.CylinderGeometry(0.5, 0.5, 1, 4), p.mat ?? 'metal', false, m); }
+  }
+  for (const g of solid.values()) {
+    const mesh = instanced(g.geo, solidMaterial(g.mat), g.m, undefined, g.mat !== 'tanque' && g.mat !== 'agua' && g.mat !== 'vidro' && g.mat !== 'led');
+    if (!mesh) continue;
+    if (g.mat === 'tanque' || g.mat === 'agua' || g.mat === 'vidro' || g.mat === 'pote') mesh.renderOrder = 3;
+    group.add(mesh);
+    if (g.wall) covers.push(mesh);
   }
 
   // Caixas genéricas (plantas baixas).

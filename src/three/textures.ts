@@ -184,6 +184,72 @@ export function shingleTex(tone = '#4A4D52'): THREE.CanvasTexture {
   });
 }
 
+/** Tábuas verticais com mata-junta (1 m × 1 m): madeira natural ou pintada. */
+export function sidingTex(tone = '#B07A48'): THREE.CanvasTexture {
+  return canvasTex('siding' + tone, 256, (g, n) => {
+    const r = rnd(53), boards = 5, bw = n / boards;
+    g.fillStyle = tone; g.fillRect(0, 0, n, n);
+    for (let i = 0; i < boards; i++) {
+      const x = i * bw;
+      g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${0.03 + r() * 0.07})`; g.fillRect(x, 0, bw, n);
+      for (let k = 0; k < 14; k++) { g.strokeStyle = `rgba(60,35,15,${0.06 + r() * 0.1})`; g.lineWidth = 0.6 + r(); const xx = x + 4 + r() * (bw - 8); g.beginPath(); g.moveTo(xx, 0); g.bezierCurveTo(xx + (r() - 0.5) * 6, n * 0.3, xx + (r() - 0.5) * 6, n * 0.7, xx + (r() - 0.5) * 4, n); g.stroke(); }
+      g.fillStyle = 'rgba(0,0,0,.38)'; g.fillRect(x, 0, 2, n);
+      g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 2, 0, 1.5, n);
+    }
+  });
+}
+
+/** Alvenaria de pedra irregular (1 m × 1 m). */
+export function stoneTex(): THREE.CanvasTexture {
+  return canvasTex('pedra', 256, (g, n) => {
+    const r = rnd(61);
+    // Alvenaria de pedra: blocos irregulares de cantos arredondados com rejunte claro.
+    g.fillStyle = '#7A746B'; g.fillRect(0, 0, n, n);
+    let y = 0;
+    while (y < n) {
+      const h = 22 + r() * 16; let x = -r() * 30;
+      while (x < n) {
+        const w = 30 + r() * 34, t = 105 + Math.floor(r() * 75), j = () => (r() - 0.5) * 5;
+        g.fillStyle = `rgb(${t},${t - 4 - r() * 10},${t - 12 - r() * 14})`;
+        g.beginPath();
+        g.moveTo(x + 4 + j(), y + 3 + j()); g.lineTo(x + w - 4 + j(), y + 3 + j()); g.lineTo(x + w - 2 + j(), y + h - 4 + j()); g.lineTo(x + 3 + j(), y + h - 3 + j());
+        g.closePath(); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = g.fillStyle; g.stroke(); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(x + 6, y + 5, w * 0.5, 3);
+        g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + 5, y + h - 6, w - 10, 2);
+        x += w;
+      }
+      y += h;
+    }
+  });
+}
+
+/** Tela de arame (alfa): quadriculado fino sobre transparente. */
+export function meshTex(): THREE.CanvasTexture {
+  return canvasTex('tela', 128, (g, n) => {
+    g.clearRect(0, 0, n, n);
+    // Tela hexagonal de galinheiro (linhas grossas para não sumirem de longe).
+    g.strokeStyle = 'rgba(175,182,190,1)'; g.lineWidth = 3.2; g.lineJoin = 'round';
+    const k = 4, s = n / k;
+    for (let r = 0; r <= k; r++) for (let c = 0; c <= k; c++) {
+      const x = c * s + (r % 2 ? s / 2 : 0), y = r * s;
+      g.beginPath(); g.moveTo(x - s / 2, y); g.lineTo(x - s / 4, y - s / 2); g.lineTo(x + s / 4, y - s / 2); g.lineTo(x + s / 2, y); g.lineTo(x + s / 4, y + s / 2); g.lineTo(x - s / 4, y + s / 2); g.closePath(); g.stroke();
+    }
+  });
+}
+
+/** Chapa ondulada de contêiner (nervuras verticais). */
+export function corrugTex(tone = '#2F4A3A'): THREE.CanvasTexture {
+  return canvasTex('chapa' + tone, 128, (g, n) => {
+    g.fillStyle = tone; g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 8; i++) {
+      const x = (i * n) / 8;
+      const grd = g.createLinearGradient(x, 0, x + n / 8, 0);
+      grd.addColorStop(0, 'rgba(0,0,0,.25)'); grd.addColorStop(0.35, 'rgba(255,255,255,.12)'); grd.addColorStop(0.7, 'rgba(0,0,0,.05)'); grd.addColorStop(1, 'rgba(0,0,0,.3)');
+      g.fillStyle = grd; g.fillRect(x, 0, n / 8, n);
+    }
+  });
+}
+
 /** Corte do terreno: grama no topo, terra com pedras e camadas (lado do bloco). u em metros, v = 0 no topo. */
 export function soilTex(): THREE.CanvasTexture {
   return canvasTex('solo', 256, (g, n) => {

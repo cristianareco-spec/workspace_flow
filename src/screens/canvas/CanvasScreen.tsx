@@ -16,9 +16,9 @@ import { nodeTypes2 } from './nodes2';
 import { EmbedNode } from './EmbedNode';
 import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
 
-const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode };
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
-const SPAWNABLE = new Set(['build', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
+const SPAWNABLE = new Set(['build', 'canteiro', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
 const sameQuick = (n: TramaNode): string => {
   const d = n.data as { app?: string; kind?: string; shape?: string };
   if (n.type === 'app') return `app-${d.app ?? 'documento'}`;
@@ -33,6 +33,7 @@ import { ExportDialog, LibraryPanel, ShortcutsDialog, TemplatesDialog, copyPng }
 import { buildTemplate, type Template } from './templates';
 import { View3D } from './View3D';
 import { BuildNode } from './BuildNode';
+import { CanteiroNode } from './CanteiroNode';
 import { BuildStudio } from './BuildStudio';
 import { newBuild, type BuildData, type BuildKind } from '../../data/build';
 import { inkVar } from './sketch';
@@ -328,6 +329,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       size = WIDGET_SIZE[wk] ?? { width: 220, height: 150 };
     }
     if (kind === 'embed') size = { width: 620, height: 440 };
+    if (kind === 'canteiro') size = { width: 300, height: 380 };
     if (kind === 'build') { d = { ...newBuild((d.kind as BuildKind) ?? 'estufa'), ...d }; size = { width: 340, height: 330 }; }
     if (kind === 'lanes') {
       d = { title: '', lanes: ['', '', ''], color: 'cinza', ...d };

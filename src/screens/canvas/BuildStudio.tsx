@@ -7,10 +7,20 @@ import { motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import {
-  BUILD_KINDS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, CURRENCIES, FLOORS3D, FRAME_COLORS, PROFILES, ROOFS, ROOF_LABEL,
+  BUILD_GROUPS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, CURRENCIES, FLOORS3D, FRAME_COLORS, PROFILES, ROOFS, ROOF_LABEL, TRELLIS_OPTS,
   budget, budgetCSV, buildParts, conv, fetchRates, money, normBuild,
-  type BudgetExtra, type BuildData, type BuildKind, type Cover, type Crop, type Currency, type Floor3D, type FrameColor, type Profile, type Roof,
+  type BudgetExtra, type BuildData, type BuildKind, type Cover, type Crop, type Currency, type Floor3D, type FrameColor, type Profile, type Roof, type TrellisOpt,
 } from '../../data/build';
+import { kindSummary, NEW_KINDS } from '../../data/buildKinds';
+import { CROP_INFO, GROUP_LABEL, TRELLIS_LABEL, cropInfo, type CropGroup, type CropKey } from '../../data/crops';
+
+const TRELLIS_OPT_LABEL: Record<TrellisOpt, string> = { auto: 'Automática', nenhuma: 'Sem treliça', ...TRELLIS_LABEL };
+/** Opções de cultura agrupadas (folhas, ervas, raízes...). */
+const cropOptions = (withNone = true) => [
+  ...(Object.keys(GROUP_LABEL) as CropGroup[]).flatMap((g) => (Object.keys(CROP_INFO) as CropKey[]).filter((k) => CROP_INFO[k].grupo === g).map((k) => ({ value: k as Crop, label: `${CROP_INFO[k].nome} · ${GROUP_LABEL[g].toLowerCase()} · ${CROP_INFO[k].ciclo[0]}–${CROP_INFO[k].ciclo[1]} dias` }))),
+  { value: 'folhagem' as Crop, label: CROPS.folhagem }, { value: 'flores' as Crop, label: CROPS.flores },
+  ...(withNone ? [{ value: 'nenhuma' as Crop, label: CROPS.nenhuma }] : []),
+];
 import type { Viewer } from '../../three/engine';
 
 type Tab = 'projeto' | 'orcamento';
@@ -88,6 +98,9 @@ export function BuildStudio({ data, startTab = 'projeto', dark, onChange, onClos
   }, [ready, parts, b.frame, b.frameColor, b.landscape, b.w, b.d]);
   useEffect(() => { viewer.current?.setTime(hour); }, [hour, ready, parts]);
   useEffect(() => { viewer.current?.setXray(xray); }, [xray, ready, parts]);
+  // Fazenda vertical: o que importa está dentro, então o Raio-X já começa ligado.
+  const inside = b.kind === 'conteiner' && b.variant !== 'estufa';
+  useEffect(() => { setXray(inside); }, [inside]);
   useEffect(() => { viewer.current?.setLamps(lamp / 100); }, [lamp, ready, parts]);
   useEffect(() => { viewer.current?.setAutoRotate(spin); }, [spin, ready]);
 
@@ -111,7 +124,13 @@ export function BuildStudio({ data, startTab = 'projeto', dark, onChange, onClos
   const plants = parts.filter((p) => p.t === 'plant').length;
   const solar = parts.filter((p) => p.t === 'solar').length;
   const lights = parts.filter((p) => p.t === 'light').length;
-  const short = b.panels > solar;
+  const short = b.panels > solar && !NEW_KINDS.has(b.kind);
+  const isNew = NEW_KINDS.has(b.kind), k = b.kind;
+  const summary = useMemo(() => kindSummary(b, parts), [b, parts]);
+  const roofless = k === 'solar' || k === 'horta' || k === 'composteira';
+  const hasWalls = ['oficina', 'celeiro', 'atelie', 'galinheiro', 'deposito', 'cabana'].includes(k);
+  const hasCrop = ['estufa', 'cobertura', 'pergolado', 'tenda', 'galpao', 'atelie', 'conteiner'].includes(k);
+  const beds = b.beds ?? [];
 
   const updRates = async () => {
     setBusy(true); setErr('');
@@ -166,19 +185,78 @@ export function BuildStudio({ data, startTab = 'projeto', dark, onChange, onClos
 
         <aside className="v3-panel left bs-params" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
           <Section title="Tipo">
-            <Chips label="Tipo" value={b.kind} onChange={(k: BuildKind) => set({ ...BUILD_PRESETS[k], kind: k, title: b.title === BUILD_LABEL[b.kind] ? BUILD_LABEL[k] : b.title })}
-              options={BUILD_KINDS.map((k) => ({ v: k, t: BUILD_LABEL[k] }))} />
+            {BUILD_GROUPS.map((g) => (
+              <div key={g.t} className="bs-kgroup">
+                <span className="v3-lb">{g.t}</span>
+                <Chips label={g.t} value={b.kind} onChange={(nk: BuildKind) => set({ ...BUILD_PRESETS[nk], kind: nk, title: !b.title || b.title === BUILD_LABEL[b.kind] ? BUILD_LABEL[nk] : b.title })}
+                  options={g.kinds.map((x) => ({ v: x, t: BUILD_LABEL[x] }))} />
+              </div>
+            ))}
           </Section>
+          {summary.length > 0 && <div className="v3-note bs-summary">{summary.map((t) => <span key={t}>{t}</span>)}</div>}
+          {k === 'horta' && <Section title="Canteiros">
+            {beds.map((c, i) => {
+              const info = cropInfo(c);
+              return (
+                <div key={i} className="bs-bed">
+                  <span className="bs-bed-n">{i + 1}</span>
+                  <Select label={`Canteiro ${i + 1}`} value={c} minWidth={210} onChange={(v: Crop) => set({ beds: beds.map((x, j) => (j === i ? v : x)) })} options={cropOptions(true)} />
+                  <button className="btn g i sm" aria-label={`Remover canteiro ${i + 1}`} title="Remover canteiro" onClick={() => set({ beds: beds.filter((_, j) => j !== i) })}><Icon name="trash" size={13} /></button>
+                  {info && <small className="bs-bed-i">{info.ciclo[0]}–{info.ciclo[1]} dias{info.rebrota ? ` · rebrota em ${info.rebrota[0]}${info.rebrota[1] !== info.rebrota[0] ? `–${info.rebrota[1]}` : ''} dias` : ''} · {info.esp} cm{info.trelica ? ` · ${TRELLIS_LABEL[info.trelica[0]].toLowerCase()}` : ''}</small>}
+                </div>
+              );
+            })}
+            <button className="btn g sm" onClick={() => set({ beds: [...beds, 'alface'] })}><Icon name="plus" size={13} />Adicionar canteiro</button>
+            <Num label="Largura do canteiro" unit="m" value={b.bedW ?? 1} min={0.4} max={2} step={0.1} onChange={(v) => set({ bedW: v })} />
+            <Num label="Altura do canteiro" unit="m" value={b.bedH ?? 0.3} min={0.1} max={0.9} step={0.05} onChange={(v) => set({ bedH: v })} />
+            <span className="v3-lb">Treliça das trepadeiras e tomates</span>
+            <Chips label="Treliça" value={(b.trellis ?? 'auto') as TrellisOpt} onChange={(v: TrellisOpt) => set({ trellis: v })} options={TRELLIS_OPTS.map((v) => ({ v, t: TRELLIS_OPT_LABEL[v] }))} />
+            <div className="v3-ctl">
+              <Toggle on={!!b.gutters} label="Calhas de morango na cerca" onChange={(v) => set({ gutters: v })} />
+              <Toggle on={!!b.tower} label="Torre de ervas" onChange={(v) => set({ tower: v })} />
+              <Toggle on={!!b.compost} label="Composteira" onChange={(v) => set({ compost: v })} />
+              <Toggle on={!!b.barrel} label="Barril de chuva" onChange={(v) => set({ barrel: v })} />
+              <Toggle on={b.irrigation} label="Gotejamento" onChange={(v) => set({ irrigation: v })} />
+            </div>
+            <Num label="Vasos de 20 L (pimentão e berinjela)" unit="un" value={b.pots ?? 0} min={0} max={12} step={1} onChange={(v) => set({ pots: Math.round(v) })} />
+          </Section>}
+          {k === 'oficina' && <Section title="Oficina">
+            <Num label="Área coberta" unit="m" value={b.covered ?? 4} min={0} max={Math.max(0, b.w - 2)} step={0.1} onChange={(v) => set({ covered: v })} />
+            <small className="t3">O resto do comprimento ({(b.w - (b.covered ?? 0)).toFixed(1).replace('.', ',')} m) é a oficina fechada.</small>
+          </Section>}
+          {k === 'celeiro' && <Section title="Celeiro">
+            <div className="v3-ctl"><Toggle on={b.loft !== false} label="Mezanino com varanda e escada" onChange={(v) => set({ loft: v })} /></div>
+            <Num label="Galpão lateral" unit="m" value={b.shed ?? 0} min={0} max={6} step={0.1} onChange={(v) => set({ shed: v })} />
+          </Section>}
+          {k === 'atelie' && <Section title="Estufa anexa">
+            <Num label="Largura da estufa" unit="m" value={b.gh ?? 2.4} min={1} max={5} step={0.1} onChange={(v) => set({ gh: v })} />
+          </Section>}
+          {k === 'conteiner' && <Section title="Contêiner">
+            <Chips label="Uso" value={b.variant ?? 'fazenda'} onChange={(v: 'fazenda' | 'estufa') => set({ variant: v })} options={[{ v: 'fazenda', t: 'Fazenda vertical (LED)' }, { v: 'estufa', t: 'Estufa com lateral de vidro' }]} />
+            <Chips label="Tamanho" value={b.w >= 9 ? '40' : '20'} onChange={(v: '20' | '40') => set({ w: v === '40' ? 12.19 : 6.06 })} options={[{ v: '20', t: '20 pés (6 m)' }, { v: '40', t: '40 pés (12 m)' }]} />
+            {b.variant !== 'estufa' && <Num label="Níveis por estante" unit="" value={b.shelves ?? 4} min={2} max={6} step={1} onChange={(v) => set({ shelves: Math.round(v) })} />}
+          </Section>}
+          {k === 'cisterna' && <Section title="Tanques">
+            <Num label="Tanques IBC de 1.000 L" unit="un" value={b.tanks ?? 2} min={1} max={8} step={1} onChange={(v) => set({ tanks: Math.round(v) })} />
+          </Section>}
+          {k === 'galinheiro' && <Section title="Galinheiro">
+            <Num label="Aves" unit="un" value={b.hens ?? 6} min={1} max={40} step={1} onChange={(v) => set({ hens: Math.round(v) })} />
+            <small className="t3">Casinha com 0,3 m² por ave e um ninho para cada 4 aves.</small>
+          </Section>}
+          {k === 'composteira' && <Section title="Composteira">
+            <Num label="Baias" unit="un" value={b.bins ?? 3} min={1} max={5} step={1} onChange={(v) => set({ bins: Math.round(v) })} />
+            <small className="t3">Fresco → curtindo → pronto: vire o material de uma baia para a próxima.</small>
+          </Section>}
           <Section title="Medidas">
-            <Num label="Largura" unit="m" value={b.w} min={1} max={60} step={0.5} onChange={(v) => set({ w: v })} />
-            <Num label="Comprimento" unit="m" value={b.d} min={1} max={120} step={0.5} onChange={(v) => set({ d: v })} />
-            {b.kind !== 'solar' && <>
-              <Num label="Pé-direito" unit="m" value={b.h} min={1.8} max={12} step={0.1} onChange={(v) => set({ h: v })} />
-              <Num label="Altura do telhado" unit="m" value={b.ridge} min={0} max={6} step={0.1} onChange={(v) => set({ ridge: v })} />
-              <Num label="Vão entre pórticos" unit="m" value={b.bay} min={1} max={8} step={0.5} onChange={(v) => set({ bay: v })} />
+            {!(k === 'conteiner') && <Num label={isNew ? 'Comprimento (frente)' : 'Largura'} unit="m" value={b.w} min={1} max={60} step={0.1} onChange={(v) => set({ w: v })} />}
+            {!(k === 'conteiner') && <Num label={isNew ? 'Profundidade' : 'Comprimento'} unit="m" value={b.d} min={1} max={120} step={0.1} onChange={(v) => set({ d: v })} />}
+            {!roofless && k !== 'conteiner' && <>
+              <Num label={k === 'celeiro' ? 'Altura do mezanino' : 'Pé-direito'} unit="m" value={b.h} min={['galinheiro', 'deposito'].includes(k) ? 0.8 : 1.8} max={12} step={0.1} onChange={(v) => set({ h: v })} />
+              {k !== 'adega' && <Num label={k === 'cisterna' || k === 'lenheiro' ? 'Caimento do telhado' : 'Altura do telhado'} unit="m" value={b.ridge} min={0} max={6} step={0.05} onChange={(v) => set({ ridge: v })} />}
+              {!isNew && <Num label="Vão entre pórticos" unit="m" value={b.bay} min={1} max={8} step={0.5} onChange={(v) => set({ bay: v })} />}
             </>}
           </Section>
-          {b.kind !== 'solar' && <Section title="Telhado">
+          {!roofless && !isNew && <Section title="Telhado">
             <Chips label="Telhado" value={b.roof} onChange={(v: Roof) => set({ roof: v })} options={ROOFS.map((v) => ({ v, t: ROOF_LABEL[v] }))} />
           </Section>}
           <Section title="Estrutura">
@@ -190,28 +268,31 @@ export function BuildStudio({ data, startTab = 'projeto', dark, onChange, onClos
               ))}
             </div>
           </Section>
-          {b.kind !== 'solar' && <Section title="Fechamentos">
+          {!roofless && k !== 'conteiner' && k !== 'adega' && <Section title={isNew ? 'Telhado e paredes' : 'Fechamentos'}>
             <span className="v3-lb">Cobertura</span>
             <Select label="Cobertura" value={b.cover} minWidth={220} onChange={(v: Cover) => set({ cover: v })} options={(Object.keys(COVERS) as Cover[]).map((k) => ({ value: k, label: `${COVERS[k].label}${COVERS[k].price ? ` · R$ ${COVERS[k].price}/m²` : ''}` }))} />
-            <span className="v3-lb">Laterais</span>
-            <Select label="Laterais" value={b.sides} minWidth={220} onChange={(v: Cover) => set({ sides: v })} options={(Object.keys(COVERS) as Cover[]).map((k) => ({ value: k, label: COVERS[k].label }))} />
-            <div className="v3-ctl">
+            {(!isNew || hasWalls) && <>
+              <span className="v3-lb">{isNew ? 'Paredes' : 'Laterais'}</span>
+              <Select label="Laterais" value={b.sides} minWidth={220} onChange={(v: Cover) => set({ sides: v })} options={(Object.keys(COVERS) as Cover[]).map((k) => ({ value: k, label: COVERS[k].label }))} />
+            </>}
+            {!isNew && <div className="v3-ctl">
               <button className={`sp-chip${COVERS[b.cover].kind === 'vidro' ? ' on' : ''}`} onClick={() => set({ cover: COVERS[b.cover].kind === 'vidro' ? 'policarbonato' : 'vidro-8' })}>Vidro {COVERS[b.cover].kind === 'vidro' ? 'sim' : 'não'}</button>
-            </div>
+            </div>}
           </Section>}
           <Section title="Piso">
             <Chips label="Piso" value={b.floor} onChange={(v: Floor3D) => set({ floor: v })} options={(Object.keys(FLOORS3D) as Floor3D[]).map((v) => ({ v, t: FLOORS3D[v] }))} />
           </Section>
-          {b.kind !== 'solar' && <Section title="Plantio">
-            <Select label="Cultura" value={b.crop} minWidth={200} onChange={(v: Crop) => set({ crop: v, rows: v !== 'nenhuma' && !b.rows ? 3 : b.rows })} options={(Object.keys(CROPS) as Crop[]).map((k) => ({ value: k, label: CROPS[k] }))} />
-            {b.crop !== 'nenhuma' && <>
+          {hasCrop && <Section title="Plantio">
+            <Select label="Cultura" value={b.crop} minWidth={200} onChange={(v: Crop) => set({ crop: v, rows: v !== 'nenhuma' && !b.rows ? 3 : b.rows })} options={cropOptions(true)} />
+            {cropInfo(b.crop) && <small className="t3">{cropInfo(b.crop)!.dica}</small>}
+            {b.crop !== 'nenhuma' && !isNew && <>
               <Num label="Fileiras" unit="" value={b.rows} min={0} max={20} step={1} onChange={(v) => set({ rows: Math.round(v) })} />
               <Num label="Espaçamento" unit="m" value={b.spacing} min={0.15} max={2} step={0.05} onChange={(v) => set({ spacing: v })} />
               <div className="v3-ctl"><Toggle on={b.benches} label="Bancadas" onChange={(v) => set({ benches: v })} /><Toggle on={b.irrigation} label="Irrigação" onChange={(v) => set({ irrigation: v })} /></div>
             </>}
           </Section>}
           <Section title="Energia e luz">
-            <Num label="Placas solares" unit="un" value={b.panels} min={0} max={b.kind === 'solar' ? 400 : 120} step={1} onChange={(v) => set({ panels: Math.round(v) })} />
+            {(!isNew || k === 'cabana') && <Num label="Placas solares" unit="un" value={b.panels} min={0} max={b.kind === 'solar' ? 400 : k === 'cabana' ? 12 : 120} step={1} onChange={(v) => set({ panels: Math.round(v) })} />}
             {b.panels > 0 && <Num label="Potência da placa" unit="W" value={b.watts} min={300} max={700} step={5} onChange={(v) => set({ watts: v })} />}
             {short && <div className="v3-note">Cabem {solar} placas neste telhado; aumente o comprimento ou a largura.</div>}
             {b.kind !== 'solar' && <Num label="Luminárias" unit="un" value={b.lights} min={0} max={60} step={1} onChange={(v) => set({ lights: Math.round(v) })} />}

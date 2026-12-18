@@ -323,6 +323,13 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Servidores MCP extras**: Google Stitch, GitHub, Notion ou um comando local; as chaves ficam no cofre do app.
 - **Guia de uso** (menu Ajuda): passo a passo com prints de cada recurso novo.
 
+## Horta, sítio e construções (0.12)
+
+- **Catálogo de plantas** (`src/data/crops.ts`): 42 culturas com ciclo, espaçamento, rebrota, vaso mínimo, treliça, sol, altura, rendimento e dica. O 3D desenha cada uma pela forma real.
+- **12 estruturas novas no estúdio 3D**, com orçamento peça a peça: horta em canteiros, oficina com área coberta, celeiro com mezanino, ateliê com estufa, contêiner (fazenda vertical ou estufa), captação de chuva, galinheiro, composteira, lenheiro, adega de raízes, depósito de ferramentas e cabana. Cada uma tem controles próprios (canteiros e treliças, área coberta, mezanino, tanques, aves…).
+- **Canteiro / vaso** (menu + › Horta e sítio): card com desenho isométrico, plantas que cabem, ciclo, colheita pela data de plantio, rebrota, vaso mínimo e rendimento.
+- **19 modelos "Horta e sítio"**: horta urbana 2,4 × 2,4 m, mapa do sítio autossuficiente com o que circula entre as estruturas, oficina com detalhes construtivos, verduras que rebrotam, vaso certo, treliças, tempo até colher, casa com pátio interno e outros.
+
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho

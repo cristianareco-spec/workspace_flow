@@ -16,7 +16,7 @@ export const HEALTH: Record<Health, { color: string; bg: string }> = {
 export type PhaseName = string;
 
 /** Tipos de elemento do canvas. A cor vai só no ícone e na tag. */
-export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'embed';
+export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'embed' | 'canteiro';
 
 export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconName; color: string }> = {
   step: { label: 'Etapa', icon: 'step', color: 'var(--k-step)' },
@@ -45,6 +45,7 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
   pin: { label: 'Pin / dispositivo', icon: 'target', color: 'var(--crit)' },
   widget: { label: 'Widget', icon: 'grid', color: 'var(--k-media)' },
   build: { label: 'Estrutura 3D', icon: 'cube', color: 'var(--k-checklist)' },
+  canteiro: { label: 'Canteiro / vaso', icon: 'leaf', color: 'var(--ok, #3F8F4E)' },
 };
 
 /** Cores livres de notas, formas e rascunhos (cada uma tem fundo, borda e texto nos dois temas). */
@@ -171,11 +172,14 @@ export const WEB_SIZES = [[1280, 720], [1366, 768], [1920, 1080], [390, 844], [0
 export type WebData = { title: string; tabs: WebTab[]; active: number; vw?: number; vh?: number };
 
 /** Arquivo ou sistema da web conectado ao canvas (Google Docs, Excel, Power BI, Notion…), editável no próprio card. */
+/** Canteiro, vaso, calha, torre ou treliça com uma cultura do catálogo (medidas em cm, plantio em aaaa-mm-dd). */
+export type BedForm = 'canteiro' | 'vaso' | 'calha' | 'torre' | 'trelica';
+export type CanteiroData = { crop?: string; forma?: BedForm; trelica?: 'fio' | 'arco' | 'inclinada' | 'florida'; w?: number; d?: number; h?: number; plantado?: string; title?: string; nota?: string } & ElStyle;
 export type EmbedData = { service?: string; url?: string; title?: string; zoom?: number } & ElStyle;
 
 export type ElData =
   | PhaseData | StepData | DecisionData | MilestoneData | NoteData | TextData
-  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData | WebData | TableData | LanesData | RoomData | OpeningData | CardData | HubData | AppData | GroupData | PinData | WidgetData | EmbedData;
+  | DocData | ImageData | MediaData | LinkData | ChecklistData | ShapeData | DrawData | LineData | WebData | TableData | LanesData | RoomData | OpeningData | CardData | HubData | AppData | GroupData | PinData | WidgetData | EmbedData | CanteiroData;
 
 export type TramaNode = Node<Record<string, unknown>, ElKind>;
 /** Estilo das ligações: formato da rota, cor, espessura, traço, pontas e fluxo animado. */

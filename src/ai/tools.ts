@@ -11,7 +11,10 @@ import { TECH_ICONS } from '../data/techIcons';
 import { APP_KINDS, FLOORS, PIN_CATS, WIDGET_KINDS } from '../data/types';
 import { APP_TITLE, WIDGET_DEFAULT, WIDGET_SIZE } from '../screens/canvas/defaults';
 import { autoLayout, LAYOUTS, type LayoutMode } from './autolayout';
-import { BUILD_KINDS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, FLOORS3D, FRAME_COLORS, PROFILES, ROOFS, budget, newBuild, normBuild, type BuildData, type BuildKind } from '../data/build';
+import { CROP_INFO, findCrop, harvestWindow, isCropKey, yieldText, fmtDate } from '../data/crops';
+import { bedDims, bedPlants, BED_FORMS } from '../screens/canvas/CanteiroNode';
+import { kindSummary } from '../data/buildKinds';
+import { BUILD_KINDS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, FLOORS3D, FRAME_COLORS, PROFILES, ROOFS, budget, buildParts, newBuild, normBuild, type BuildData, type BuildKind } from '../data/build';
 
 /**
  * Executa as ferramentas que a IA usa (chat do app e servidor MCP). As definições ficam em electron/tools.cjs.
@@ -29,7 +32,7 @@ const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)
 const KIND_IN: Record<string, TramaNode['type']> = {
   etapa: 'step', decisao: 'decision', marco: 'milestone', nota: 'note', texto: 'text', forma: 'shape', seta: 'line', checklist: 'checklist', link: 'link', fase: 'phase', tela: 'web',
   tabela: 'table', raias: 'lanes', comodo: 'room', abertura: 'opening',
-  card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build',
+  card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build', canteiro: 'canteiro',
 };
 /* Ligações: estilo. */
 const ESHAPE_IN: Record<string, string> = { suave: 'smooth', cotovelo: 'elbow', curva: 'curve', reta: 'straight' };
@@ -101,7 +104,7 @@ const DEFAULT_SIZE: Record<string, { w: number; h: number }> = {
   shape: { w: 170, h: 88 }, line: { w: 200, h: 40 }, checklist: { w: 280, h: 150 }, link: { w: 260, h: 64 }, phase: { w: 1000, h: 880 },
   doc: { w: 280, h: 170 }, image: { w: 220, h: 150 }, media: { w: 280, h: 180 }, draw: { w: 100, h: 100 }, web: { w: 480, h: 380 },
   table: { w: 240, h: 110 }, lanes: { w: 1100, h: 454 }, room: { w: 200, h: 150 }, opening: { w: 40, h: 40 },
-  card: { w: 300, h: 190 }, hub: { w: 150, h: 170 }, app: { w: 340, h: 240 }, group: { w: 250, h: 136 }, pin: { w: 36, h: 44 }, widget: { w: 220, h: 150 }, build: { w: 340, h: 330 },
+  card: { w: 300, h: 190 }, hub: { w: 150, h: 170 }, app: { w: 340, h: 240 }, group: { w: 250, h: 136 }, pin: { w: 36, h: 44 }, widget: { w: 220, h: 150 }, build: { w: 340, h: 330 }, canteiro: { w: 300, h: 380 },
 };
 const groupH = (n: number) => 42 + Math.max(1, n) * 30 + 8;
 /** Altura de uma tabela pelo número de campos. */
@@ -222,6 +225,15 @@ function describe(n: TramaNode, all: TramaNode[]) {
     if (d.kind === 'interruptor') out.ligado = !!d.on;
     if (Array.isArray(d.items)) { delete out.itens; out.linhas = (d.items as { t: string; s?: string; v?: string }[]).map((i) => ({ nome: i.t, ...(i.s ? { status: i.s } : {}), ...(i.v ? { valor: i.v } : {}) })); }
   }
+  if (n.type === 'canteiro') {
+    delete out.forma; delete out.cor;
+    const k = isCropKey(d.crop) ? d.crop : undefined, dm = bedDims(d);
+    Object.assign(out, { ...(d.trelica ? { trelica: d.trelica } : {}), formato: dm.forma, largura_cm: dm.w, comprimento_cm: dm.d, altura_cm: dm.h, ...(d.plantado ? { plantio: d.plantado } : {}) });
+    if (k) {
+      const c = CROP_INFO[k], n2 = bedPlants(k, d), hv = harvestWindow(k, d.plantado as string | undefined);
+      Object.assign(out, { planta: k, nome_planta: c.nome, plantas: n2, espacamento_cm: c.esp, ciclo_dias: c.ciclo, ...(c.rebrota ? { rebrota_dias: c.rebrota } : {}), vaso_minimo_l: c.vaso, ...(c.trelica ? { trelicas_indicadas: c.trelica } : {}), rendimento: yieldText(k, n2) || undefined, etapa: hv.stage, ...(hv.from ? { colheita: `${fmtDate(hv.from)} a ${fmtDate(hv.to)}` } : {}), dica: c.dica });
+    } else out.planta = null;
+  }
   if (n.type === 'build') {
     const b = normBuild(d as Partial<BuildData>), r = budget(b);
     const rate = b.currency === 'BRL' ? 1 : b.rates[b.currency];
@@ -232,6 +244,11 @@ function describe(n: TramaNode, all: TramaNode[]) {
       perfil: b.frame, cor_estrutura: b.frameColor, cobertura: b.cover, laterais: b.sides, piso_estrutura: b.floor, cultura: b.crop, fileiras: b.rows,
       espacamento_m: b.spacing, bancadas: b.benches, irrigacao: b.irrigation, placas: b.panels, potencia_w: b.watts, luminarias: b.lights,
       moeda: b.currency, margem: b.margin, mao_de_obra: b.labor,
+      ...(b.beds ? { canteiros: b.beds, trelica: b.trellis ?? 'auto', composteira: !!b.compost, barril_chuva: !!b.barrel, torre_ervas: !!b.tower, calhas_morango: !!b.gutters, vasos: b.pots ?? 0 } : {}),
+      ...(b.kind === 'oficina' ? { area_coberta_m: b.covered } : {}), ...(b.kind === 'celeiro' ? { mezanino: b.loft !== false, galpao_lateral_m: b.shed ?? 0 } : {}),
+      ...(b.kind === 'atelie' ? { estufa_anexa_m: b.gh } : {}), ...(b.kind === 'conteiner' ? { uso_conteiner: b.variant ?? 'fazenda', niveis: b.shelves } : {}),
+      ...(b.kind === 'cisterna' ? { tanques: b.tanks } : {}), ...(b.kind === 'galinheiro' ? { aves: b.hens } : {}), ...(b.kind === 'composteira' ? { baias: b.bins } : {}),
+      resumo: kindSummary(b, buildParts(b)),
       orcamento: {
         moeda: b.currency, cotacao: b.rates, area_m2: +r.area.toFixed(2), ...(r.kwp ? { kwp: +r.kwp.toFixed(2) } : {}),
         subtotal: cv(r.subtotal), margem: cv(r.margin), total: cv(r.total),
@@ -363,6 +380,13 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     set('cover', pick(p.cobertura, COVERS)); set('sides', pick(p.laterais, COVERS)); set('floor', pick(p.piso_estrutura, FLOORS3D)); set('crop', pick(p.cultura, CROPS));
     set('rows', n2('fileiras')); set('spacing', n2('espacamento_m')); set('panels', n2('placas')); set('watts', n2('potencia_w')); set('lights', n2('luminarias')); set('margin', n2('margem'));
     if (p.bancadas !== undefined) d.benches = !!p.bancadas;
+    if (Array.isArray(p.canteiros)) d.beds = (p.canteiros as unknown[]).map((c) => (String(c) === 'nenhuma' ? 'nenhuma' : findCrop(c) ?? 'alface'));
+    set('bedW', n2('largura_canteiro_m')); set('bedH', n2('altura_canteiro_m'));
+    set('trellis', pick(p.trelica, ['auto', 'nenhuma', 'fio', 'arco', 'inclinada', 'florida'] as const));
+    for (const [a, b2] of [['composteira', 'compost'], ['barril_chuva', 'barrel'], ['torre_ervas', 'tower'], ['calhas_morango', 'gutters'], ['mezanino', 'loft']] as const) if (p[a] !== undefined) d[b2] = !!p[a];
+    set('pots', n2('vasos')); set('covered', n2('area_coberta_m')); set('shed', n2('galpao_lateral_m')); set('gh', n2('estufa_anexa_m'));
+    set('variant', pick(p.uso_conteiner, ['fazenda', 'estufa'] as const)); set('shelves', n2('niveis')); set('tanks', n2('tanques')); set('hens', n2('aves')); set('bins', n2('baias'));
+    if (p.cultura !== undefined && !d.crop) { const fc = findCrop(p.cultura); if (fc) d.crop = fc; }
     if (p.irrigacao !== undefined) d.irrigation = !!p.irrigacao;
     if (p.mao_de_obra !== undefined) d.labor = !!p.mao_de_obra;
     if (['BRL', 'USD', 'EUR'].includes(String(p.moeda))) d.currency = p.moeda;
@@ -370,6 +394,15 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (Array.isArray(p.extras)) d.extras = (p.extras as Rec[]).map((x) => ({ t: String(x.nome ?? x.texto ?? 'Item'), qty: num(x.qtd) ?? 1, unit: str(x.unidade) ?? 'un', price: num(x.preco) ?? 0, ...(str(x.categoria) ? { cat: str(x.categoria) } : {}) }));
     Object.assign(d, normBuild(d as Partial<BuildData>));
     delete d.preview; // o modelo mudou: a miniatura é refeita
+  } else if (type === 'canteiro') {
+    delete d.color;
+    set('title', str(p.titulo ?? p.texto));
+    if (p.planta !== undefined || p.cultura !== undefined) { const fc = findCrop(p.planta ?? p.cultura); d.crop = fc; }
+    const f = str(p.formato); if (f && BED_FORMS.some((x) => x.v === f)) { if (f !== d.forma) { d.w = d.d = d.h = undefined; } d.forma = f; }
+    set('w', num(p.largura_cm)); set('d', num(p.comprimento_cm)); set('h', num(p.altura_cm));
+    const pl = str(p.plantio); if (pl !== undefined) d.plantado = /^\d{4}-\d{2}-\d{2}$/.test(pl) ? pl : undefined;
+    if (p.nota !== undefined) d.nota = str(p.nota);
+    const tr = str(p.trelica); if (tr !== undefined) d.trelica = ['fio', 'arco', 'inclinada', 'florida'].includes(tr) ? tr : undefined;
   } else if (type === 'pin') {
     if (p.titulo !== undefined || p.texto !== undefined) d.label = str(p.titulo ?? p.texto);
     if (p.categoria && (PIN_CATS as readonly string[]).includes(String(p.categoria))) d.cat = p.categoria;
@@ -496,6 +529,7 @@ function defaults(type: string, n: string): Rec {
     case 'pin': return { cat: 'geral', on: true };
     case 'widget': return { kind: 'metrica', ...WIDGET_DEFAULT.metrica };
     case 'build': return { ...newBuild('estufa') };
+    case 'canteiro': return {};
     default: return {};
   }
 }
@@ -667,7 +701,7 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
       ...(type === 'lanes' ? { width: w, height: h, zIndex: -1, dragHandle: '.lanes-hd' } : {}),
       ...(['note', 'shape', 'text', 'table', 'room', 'opening'].includes(type!) && (e.largura || e.altura || e.largura_m || e.altura_m || ['shape', 'table', 'room', 'opening'].includes(type!)) ? { width: w, height: h } : {}),
       ...(type === 'web' ? { width: w } : {}),
-      ...(['hub', 'app', 'widget', 'build'].includes(type!) ? { width: w, height: h } : {}),
+      ...(['hub', 'app', 'widget', 'build', 'canteiro'].includes(type!) ? { width: w, height: h } : {}),
       ...(['card', 'group'].includes(type!) && (e.largura || e.altura) ? { width: w } : {}),
       ...(type === 'pin' ? { zIndex: 5 } : {}),
     });

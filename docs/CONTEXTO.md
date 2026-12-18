@@ -84,13 +84,15 @@ src/
   data/services.ts   serviços que viram "arquivo conectado" (Google, Microsoft, Notion, Trello, BI...)
   docs/guia.ts       conteúdo do Guia de uso (tela Ajuda); prints em public/guia/
   data/build.ts      catálogo de estruturas 3D e orçamento (materiais, preços, moedas)
+  data/buildKinds.ts geometria das estruturas de horta, sítio e madeira (0.12): paredes, portas, telhados, treliças
+  data/crops.ts      catálogo de plantas: ciclo, espaçamento, rebrota, vaso, treliça, rendimento
   ai/tools.ts        EXECUÇÃO das ferramentas da IA (dataFrom/describe por tipo de elemento)
   ai/map.ts, autolayout.ts, live.ts, mcp.ts
   screens/           Espacos, Trilhas, Materiais, Pessoas, Ajustes, Conexoes (contas, IA, MCP), Ajuda
   screens/canvas/    CanvasScreen (núcleo), nodes/nodes2 (elementos), edges, StylePanel,
                      FocusPanel (workspace da etapa), LiveScreen (tela ao vivo), Chrome, EmbedNode
                      (arquivo conectado), fit.ts (texto que cresce com a nota),
-                     BuildStudio/BuildNode (estrutura 3D + orçamento), View3D (vista 3D),
+                     BuildStudio/BuildNode (estrutura 3D + orçamento), CanteiroNode (canteiro/vaso), View3D (vista 3D),
                      HouseSide (ficha do imóvel, custo, financiamento), templates, exporters
   three/
     engine.ts        Viewer: sol pela hora, sombras, noite, estilos, explodir, camadas, corte, rótulos
@@ -132,6 +134,7 @@ do primeiro cômodo.
 | 0.9 | motor 3D realista (Three.js), estrutura 3D com estúdio e orçamento em BRL/USD/EUR com cotação |
 | 0.10 | casa 3D em camadas, telhados, terreno e jardim, vista explodida, instalações, 5 estilos, rótulos, minimapa, custo da obra e financiamento |
 | 0.11 | elementos vazios, nota com texto automático, editor em pop-up, arquivos conectados (Google, Microsoft, BI, Notion, Trello...), contas conectadas, IA com a conta do usuário (CLIs), MCP extras, Guia de uso |
+| 0.12 | catálogo de 42 plantas, 12 estruturas de horta/sítio/madeira no 3D (`src/data/buildKinds.ts`), elemento Canteiro (`CanteiroNode.tsx`), 19 modelos Horta e sítio |
 
 ## 6. Como publicar uma versão
 
@@ -157,8 +160,9 @@ Testes feitos até a 0.10:
 - Scripts Playwright sobre `vite preview` nos temas claro e escuro: modelos, exportações, 3D, estúdio e IA.
 - Teste do app Electron real com `xvfb-run` (estúdio, canvas e ferramentas da IA).
 
-Esses scripts ficavam na pasta temporária da sessão e não estão no repositório. Vale recriá-los
-em `tests/`.
+Desde a 0.11 os scripts ficam em `tests/` (`canvas-0.11.mjs`, `estruturas-0.12.mjs`, `horta-0.12.mjs`,
+`guia-prints.mjs`, `guia-horta.mjs`). O 3D no Playwright precisa de
+`--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
 
 ## 7. O que falta (prioridade sugerida)
 
@@ -170,14 +174,14 @@ Detalhe completo em `docs/ROADMAP.md`.
    - transição animada esboço → renderizado (ref. 5);
    - anotações de zoneamento à mão (ref. 4);
    - imóveis semelhantes e galeria de fotos (ref. 1).
-2. **0.11 Painéis no estilo das referências:** imagem ou 3D central com cards em volta, matriz de
+2. **0.13 Painéis no estilo das referências:** imagem ou 3D central com cards em volta, matriz de
    pontos, rosca, barras de progresso, previsão do tempo, abas Live/Dia/Semana/Mês/Ano, e modelos de
    estufa, usina solar, obra, logística e implantação.
-3. **0.12 Mapear sistemas:**
+3. **0.14 Mapear sistemas:**
    - colar um link e receber o site em várias abas explicadas;
    - login do usuário no navegador, com rota e próximas páginas;
    - explicar como uma IA, API ou automação funciona.
-4. **0.13 Conta, equipe e proteção:**
+4. **0.15 Conta, equipe e proteção:**
    - contas, compartilhamento com a equipe num servidor, planos Pro e Equipe, pagamento;
    - núcleo open source;
    - ofuscação, instalador assinado e verificação de integridade.
@@ -189,7 +193,7 @@ Detalhe completo em `docs/ROADMAP.md`.
 
 1. Abrir o repositório numa sessão do Claude Code (claude.ai/code) com acesso ao GitHub
    `cristianareco-spec/workspace_flow`.
-2. Pedir: "Leia docs/CONTEXTO.md, docs/ROADMAP.md e README.md e continue o Trama a partir da 0.11.0".
+2. Pedir: "Leia docs/CONTEXTO.md, docs/ROADMAP.md e README.md e continue o Trama a partir da 0.12.0".
 3. O branch de trabalho é `claude/trama-pro`; o `main` tem tudo o que já foi publicado.
    (Algumas sessões só podem enviar para um branch próprio, como `claude/busy-gates-4tnh20`; nesse caso,
    pedir ao dono antes de levar ao `main`.)

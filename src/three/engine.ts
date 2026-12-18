@@ -153,8 +153,11 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     const size = box.getSize(new THREE.Vector3());
     const c = box.getCenter(new THREE.Vector3());
     const firstFrame = center.lengthSq() === 0 && radius === 10;
+    const prev = radius;
     center.set(c.x, Math.min(c.y, size.y * 0.35), c.z);
     radius = Math.max(2.5, Math.hypot(size.x, size.z) / 2, size.y * 0.9);
+    // Mudou muito de tamanho (outro tipo de estrutura): reenquadra.
+    if (Math.abs(radius - prev) / prev > 0.35) camera.userData.placed = false;
     controls.target.copy(center);
     controls.maxDistance = radius * 10;
     controls.minDistance = Math.max(0.6, radius * 0.15);
@@ -164,7 +167,7 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
   }
 
   function view(preset: 'iso' | 'top' | 'front' | 'side') {
-    const d = radius * (preset === 'top' ? 2.4 : 2.05);
+    const d = radius * (preset === 'top' ? 2.5 : 2.3);
     const dir = preset === 'top' ? new THREE.Vector3(0.001, 1, 0.001) : preset === 'front' ? new THREE.Vector3(0, 0.35, 1) : preset === 'side' ? new THREE.Vector3(1, 0.35, 0) : new THREE.Vector3(1, 0.75, 1.1);
     camera.position.copy(center).add(dir.normalize().multiplyScalar(d));
     controls.target.copy(center);

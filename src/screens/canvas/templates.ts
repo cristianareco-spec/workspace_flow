@@ -1,6 +1,7 @@
 import { buildElements } from '../../ai/tools';
 import type { LayoutMode } from '../../ai/autolayout';
 import type { TramaEdge, TramaNode } from '../../data/types';
+import { CROP_INFO } from '../../data/crops';
 
 /**
  * Modelos prontos: escritos no mesmo formato das ferramentas da IA (tipo, ref, raia, x_m...),
@@ -8,7 +9,7 @@ import type { TramaEdge, TramaNode } from '../../data/types';
  */
 type El = Record<string, unknown>;
 export type Template = { id: string; name: string; cat: string; desc: string; mode?: LayoutMode; gap?: { x: number; y: number }; els: El[]; links?: El[] };
-export const TEMPLATE_CATS = ['Elementos', 'Processos', 'Arquitetura', 'Painéis e IA', 'Técnicos', 'Negócios', 'Imóveis', '3D e orçamento'] as const;
+export const TEMPLATE_CATS = ['Elementos', 'Processos', 'Arquitetura', 'Painéis e IA', 'Técnicos', 'Negócios', 'Imóveis', '3D e orçamento', 'Horta e sítio'] as const;
 
 const f = (ref: string, text: string, more: El = {}): El => ({ ref, tipo: 'forma', forma: 'round', texto: text, ...more });
 const ic = (ref: string, text: string, icone: string, detalhe?: string, more: El = {}): El => f(ref, text, { icone, ...(detalhe ? { detalhe } : {}), ...more });
@@ -26,6 +27,16 @@ const obra = (est: El, premissas: string, etapas: [string, string, string?][]): 
   { tipo: 'nota', x: 380, y: 0, largura: 300, altura: 330, rotulo: 'PREMISSAS', cor: 'amarelo', texto: premissas },
   ...etapas.map(([t, txt, sit], i): El => ({ tipo: 'card', ref: 'c' + i, x: i * 330, y: 400, titulo: t, texto: txt, icone: 'engrenagem', etiquetas: [{ texto: `Semana ${i + 1}`, cor: 'azul' }], ...(sit ? { situacao: sit, cor_situacao: sit === 'Concluído' ? 'verde' : 'laranja' } : {}) })),
 ];
+/** Canteiro solto no quadro (planta do catálogo, formato e medidas em cm). */
+const bed = (ref: string, x: number, y: number, planta: string, formato = 'canteiro', more: El = {}): El => ({ tipo: 'canteiro', ref, x, y, planta, formato, ...more });
+/** Vaso redondo com o volume pedido (litros): diâmetro = altura. */
+const potL = (L: number) => { const d = Math.ceil(Math.cbrt((4 * L * 1000) / Math.PI)); return { largura_cm: d, altura_cm: d }; };
+const hoje = () => new Date().toISOString().slice(0, 10);
+const diasAtras = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+const CROP_DAYS = Object.fromEntries(Object.entries(CROP_INFO).map(([k, c]) => [k, c.ciclo[0]]));
+/** Legumes para espaço pequeno: nome e caixa mínima (cm). */
+const SMALL: [string, string][] = [['rabanete', 'Rabanete'], ['alface', 'Alface'], ['espinafre', 'Espinafre'], ['rucula', 'Rúcula'], ['cebolinha', 'Cebolinha'], ['tomatecereja', 'Tomate-cereja'], ['pimenta', 'Pimenta'], ['vagem', 'Vagem'], ['ervilha', 'Ervilha'], ['beterraba', 'Beterraba'], ['cenoura', 'Cenoura'], ['acelga', 'Acelga'], ['couve', 'Couve'], ['morango', 'Morango'], ['abobrinha', 'Abobrinha'], ['pepino', 'Pepino']];
+const SMALL_INFO = (k: string) => { const c = (CROP_INFO as Record<string, { ciclo: [number, number]; caixa: [number, number] }>)[k]; return c ? `${c.ciclo[0]}–${c.ciclo[1]} dias · caixa ${c.caixa[0]} × ${c.caixa[1]} cm` : ''; };
 const obraLinks = (n: number): El[] => [L('E', 'c0', 'OBRA', { formato: 'curva', pontos_nas_pontas: true }), ...Array.from({ length: n - 1 }, (_, i) => L('c' + i, 'c' + (i + 1), undefined, { formato: 'suave' }))];
 
 export const TEMPLATES: Template[] = [
@@ -348,6 +359,190 @@ export const TEMPLATES: Template[] = [
       '- Estrutura metálica em metalon 50 × 100.\n- Telha térmica no telhado e telha metálica nas laterais.\n- 24 placas de 550 W no telhado (13,2 kWp).\n- Piso de concreto.',
       [['Fundação', 'Sapatas e piso de concreto.'], ['Estrutura metálica', 'Pórticos, terças e contraventamento.'], ['Fechamentos', 'Telhas do telhado e laterais.'], ['Energia solar', 'Placas, inversor e ligação.']]),
     links: obraLinks(4),
+  },
+  /* ---------- Horta e sítio ---------- */
+  {
+    id: 'hs-horta-urbana', cat: 'Horta e sítio', name: 'Horta urbana 2,4 × 2,4 m', desc: 'Canteiro de folhas, tomate com manjericão, pepino na treliça, calhas de morango, torre de ervas, vasos, composteira e barril.',
+    els: [
+      { tipo: 'estrutura', ref: 'H', x: 0, y: 0, estrutura: 'horta', titulo: 'Horta urbana 2,4 × 2,4 m', largura_m: 2.4, comprimento_m: 2.4, canteiros: ['alface', 'tomate', 'pepino'], largura_canteiro_m: 0.6, trelica: 'auto', calhas_morango: true, torre_ervas: true, vasos: 2, composteira: true, barril_chuva: true, irrigacao: true },
+      { tipo: 'tabela', ref: 'T', x: 380, y: 0, titulo: 'Colheita por temporada', cor: 'verde', largura: 280, campos: [
+        { nome: 'Folhas (canteiro de salada)', tipo: '15+ cabeças' }, { nome: 'Tomate (com manjericão)', tipo: '25+ frutos' }, { nome: 'Pimentão e berinjela (vasos)', tipo: '20+ frutos' },
+        { nome: 'Pepino e vagem (treliça)', tipo: '15+ frutos' }, { nome: 'Morango (calhas)', tipo: '3+ litros' }, { nome: 'Ervas (torre)', tipo: 'maços o ano todo' }] },
+      { tipo: 'nota', x: 380, y: 230, largura: 280, altura: 150, cor: 'amarelo', rotulo: 'DICAS', texto: '- Tagetes nas bordas afastam pragas.\n- Treliça no lado sul para não sombrear.\n- Composteira e barril ficam fora da área de plantio.\n- Gotejo economiza água do barril.' },
+      bed('b1', 0, 400, 'alface', 'canteiro', { largura_cm: 60, comprimento_cm: 180, plantio: diasAtras(20) }),
+      bed('b2', 320, 400, 'morango', 'calha', { largura_cm: 100, plantio: diasAtras(40) }),
+      bed('b3', 640, 400, 'manjericao', 'torre', { plantio: diasAtras(25) }),
+    ],
+    links: [L('H', 'T', 'RENDE', { formato: 'curva' })],
+  },
+  {
+    id: 'hs-horta-familiar', cat: 'Horta e sítio', name: 'Horta familiar com 6 canteiros', desc: 'Canteiros elevados de 1,2 m com folhas, raízes, frutos e trepadeiras em arco.',
+    els: [
+      { tipo: 'estrutura', ref: 'H', x: 0, y: 0, estrutura: 'horta', titulo: 'Horta familiar', largura_m: 7, comprimento_m: 5.5, canteiros: ['alface', 'cenoura', 'tomate', 'abobora', 'beterraba', 'ervilha'], largura_canteiro_m: 1.2, trelica: 'auto', composteira: true, barril_chuva: true, torre_ervas: true, irrigacao: true },
+      bed('c1', 380, 0, 'cenoura', 'canteiro', { largura_cm: 120, comprimento_cm: 240, plantio: diasAtras(30) }),
+      bed('c2', 700, 0, 'abobora', 'trelica', { largura_cm: 120, comprimento_cm: 240, plantio: diasAtras(45) }),
+      { tipo: 'nota', x: 380, y: 400, largura: 620, altura: 120, cor: 'verde', rotulo: 'ROTAÇÃO', texto: 'Troque as famílias de canteiro a cada ciclo: folhas → frutos → raízes → leguminosas (ervilha, vagem). As leguminosas devolvem nitrogênio ao solo.' },
+    ],
+  },
+  {
+    id: 'hs-sitio', cat: 'Horta e sítio', name: 'Sítio autossuficiente', desc: 'As estruturas essenciais e o que circula entre elas: água, comida, adubo, energia e reparos.',
+    els: [
+      ic('casa', 'Casa principal', 'casa', 'Cozinha, despensa e família', { x: 520, y: 330, cor: 'amarelo' }),
+      ic('chuva', 'Captação de chuva', 'agua', '2 tanques IBC · 2.000 L', { x: 120, y: 120, cor: 'azul' }),
+      ic('horta', 'Horta em canteiros', 'arvore', 'Folhas, raízes e frutos', { x: 120, y: 420, cor: 'verde' }),
+      ic('estufa', 'Estufa', 'termometro', 'Mudas e colheita no frio', { x: 120, y: 700, cor: 'verde' }),
+      ic('med', 'Horta medicinal', 'vaso', 'Hortelã, manjericão, orégano', { x: 420, y: 700, cor: 'verde' }),
+      ic('gal', 'Galinheiro', 'ok', '6 aves · ≈ 34 ovos/semana', { x: 920, y: 120, cor: 'laranja' }),
+      ic('comp', 'Composteira', 'arvore', '3 baias: fresco, curtindo, pronto', { x: 520, y: 40, cor: 'laranja' }),
+      ic('lenha', 'Lenheiro', 'energia', 'Lenha seca e coberta', { x: 920, y: 420, cor: 'cinza' }),
+      ic('adega', 'Adega de raízes', 'armario', 'Fria, escura e úmida', { x: 920, y: 700, cor: 'roxo' }),
+      ic('ofi', 'Oficina', 'engrenagem', 'Ferramentas e reparos', { x: 1220, y: 420, cor: 'cinza' }),
+      ic('solar', 'Placas solares', 'energia', 'Energia da casa e da bomba', { x: 1220, y: 120, cor: 'amarelo' }),
+      { tipo: 'nota', x: 1220, y: 640, largura: 300, altura: 190, cor: 'amarelo', rotulo: 'COMO LER', texto: 'Cada seta é o que circula entre as estruturas. Abra qualquer uma em 3D pelo menu rápido (Horta e sítio) e veja o orçamento.' },
+    ],
+    links: [
+      L('chuva', 'horta', 'irrigação', { cor: 'azul', animada: true, formato: 'curva' }), L('chuva', 'casa', 'água limpa', { cor: 'azul', animada: true, formato: 'curva' }),
+      L('casa', 'comp', 'restos de cozinha', { cor: 'laranja', formato: 'curva' }), L('comp', 'horta', 'fertilidade do solo', { cor: 'verde', formato: 'curva' }),
+      L('gal', 'comp', 'adubo de esterco', { cor: 'laranja', formato: 'curva' }), L('gal', 'casa', 'ovos frescos', { cor: 'laranja', formato: 'curva' }),
+      L('lenha', 'casa', 'combustível sustentável', { cor: 'cinza', formato: 'curva' }), L('horta', 'adega', 'armazenamento da colheita', { cor: 'verde', formato: 'curva' }),
+      L('adega', 'casa', 'alimentos conservados · frio', { cor: 'roxo', formato: 'curva' }), L('estufa', 'casa', 'segurança alimentar', { cor: 'verde', formato: 'curva' }),
+      L('med', 'casa', 'chás e temperos', { cor: 'verde', formato: 'curva' }), L('ofi', 'lenha', 'ferramentas e reparos', { cor: 'cinza', tracejada: true, formato: 'curva' }),
+      L('ofi', 'adega', 'manutenção de estruturas', { cor: 'cinza', tracejada: true, formato: 'curva' }), L('solar', 'casa', 'energia', { cor: 'amarelo', animada: true, formato: 'curva' }),
+    ],
+  },
+  {
+    id: 'hs-oficina', cat: 'Horta e sítio', name: 'Oficina com área coberta', desc: '7,3 × 4,3 m: 4 m cobertos + oficina fechada, postes sobre pedra, portas duplas em X.',
+    els: [
+      ...obra({ estrutura: 'oficina', titulo: 'Oficina com área coberta', largura_m: 7.3, comprimento_m: 4.3, pe_direito: 2.9, area_coberta_m: 4, luminarias: 3 },
+        '- 24 × 14 pés ≈ 7,3 × 4,3 m; altura total ≈ 3,35 m.\n- Postes 15 × 15 cm sobre base de pedra.\n- Telha metálica com beiral nos caibros.\n- Portas duplas 1,93 × 2,18 m com travessa em X.',
+        [['Bases de pedra', 'Sapata 30 × 30 cm, pedra e chapa 20 × 20 cm.'], ['Estrutura', 'Postes, vigas, mãos-francesas e caibros.'], ['Fechamento', 'Tábuas, janelas e portas duplas.'], ['Interior', 'Bancada, painel de ferramentas e prateleiras.']]),
+      { tipo: 'card', x: 0, y: 640, titulo: 'Base do pilar', texto: 'Poste 15 × 15 cm · chapa 20 × 20 cm · sapata 30 × 30 cm sobre pedra: a madeira não encosta no chão.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
+      { tipo: 'card', x: 330, y: 640, titulo: 'Ligação viga-pilar', texto: 'Viga apoiada no topo do poste com chapa de aço parafusada dos dois lados e mão-francesa a 45°.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
+      { tipo: 'card', x: 660, y: 640, titulo: 'Beiral dos caibros', texto: 'Caibros passam 30 cm da parede: protegem as tábuas da chuva.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
+      { tipo: 'card', x: 990, y: 640, titulo: 'Porta dupla em X', texto: 'Duas folhas de 0,96 m, moldura e travessas em X; abre para a área coberta.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
+    ],
+    links: obraLinks(4),
+  },
+  {
+    id: 'hs-celeiro', cat: 'Horta e sítio', name: 'Celeiro com mezanino', desc: '7,3 × 7,3 m em madeira, mezanino com varanda, tesoura aparente, lucarna e galpão lateral.',
+    els: obra({ estrutura: 'celeiro', titulo: 'Celeiro com mezanino', largura_m: 7.3, comprimento_m: 7.3, pe_direito: 3.05, altura_telhado_m: 1.9, mezanino: true, galpao_lateral_m: 3.65, luminarias: 3 },
+      '- 24 × 24 pés ≈ 7,3 × 7,3 m; galpão lateral de 12 pés ≈ 3,65 m.\n- Piso do mezanino a 3,05 m (10 pés); cumeeira ≈ 5,5 m.\n- Telhado metálico; tesoura aparente no oitão.\n- Escada de madeira até o mezanino.',
+      [['Fundação', 'Sapatas e chapas de base.'], ['Pórticos', 'Postes, vigas e mãos-francesas.'], ['Mezanino e telhado', 'Piso, guarda-corpo, tesoura e telhas.'], ['Galpão lateral', 'Uma água, porta de correr e lenha.']]),
+    links: obraLinks(4),
+  },
+  {
+    id: 'hs-atelie', cat: 'Horta e sítio', name: 'Ateliê com estufa', desc: 'Oficina de 3,65 m + estufa de vidro de 2,45 m, 4,9 m de fundo, base de pedra.',
+    els: obra({ estrutura: 'atelie', titulo: 'Ateliê com estufa', largura_m: 3.65, comprimento_m: 4.9, estufa_anexa_m: 2.45, cultura: 'tomate' },
+      '- 12 pés de oficina + 8 pés de estufa, 16 pés de fundo.\n- Estrutura de madeira aparente sobre rodapé de pedra.\n- Estufa de vidro encostada, com bancadas em degrau.\n- Mesa de vasos na frente.',
+      [['Base de pedra', 'Rodapé e sapatas.'], ['Oficina', 'Estrutura, tábuas, portas e veneziana.'], ['Estufa', 'Perfis pretos e vidro.'], ['Bancadas', 'Bancada de trabalho e degraus de vasos.']]),
+    links: obraLinks(4),
+  },
+  {
+    id: 'hs-casinha', cat: 'Horta e sítio', name: 'Casinha de jardim com estufa', desc: 'Tábuas verde-sálvia, telhado escuro e estufa de vidro encostada (casinha de mudas).',
+    els: obra({ estrutura: 'atelie', titulo: 'Casinha de jardim', largura_m: 3, comprimento_m: 3.6, estufa_anexa_m: 2, laterais: 'tabua-verde', cobertura: 'telha-escura', cultura: 'manjericao' },
+      '- Paredes de tábua pintadas de verde-sálvia.\n- Telhado de telha escura (efeito ardósia).\n- Estufa de vidro de uma água para mudas.',
+      [['Base', 'Pedra e sapatas.'], ['Casinha', 'Estrutura, tábuas e telhado.'], ['Estufa', 'Perfis e vidro.']]),
+    links: obraLinks(3),
+  },
+  {
+    id: 'hs-deposito', cat: 'Horta e sítio', name: 'Depósito de ferramentas', desc: 'Casinha 1,6 × 1,3 m com painel de ferramentas, prateleira e cortador de grama.',
+    els: obra({ estrutura: 'deposito', titulo: 'Depósito de ferramentas' },
+      '- Piso elevado sobre caibros (sem umidade).\n- Painel perfurado para as ferramentas de cabo.\n- Floreira na janela.',
+      [['Base', 'Nivelar e apoiar o piso.'], ['Montagem', 'Paredes, telhado e porta.'], ['Organização', 'Painel, prateleira e ganchos.']]),
+    links: obraLinks(3),
+  },
+  {
+    id: 'hs-conteiner-fazenda', cat: 'Horta e sítio', name: 'Fazenda vertical em contêiner', desc: 'Contêiner de 20 pés com estantes, LED rosa de cultivo, hidroponia e controle de clima.',
+    els: obra({ estrutura: 'conteiner', titulo: 'Fazenda vertical', largura_m: 6.06, uso_conteiner: 'fazenda', niveis: 4, cultura: 'alface' },
+      '- Contêiner 20 pés (6,06 × 2,44 m), isolado.\n- LED de espectro rosa (vermelho + azul).\n- Hidroponia com reservatório e bomba.\n- Clima controlado: colheita o ano todo.',
+      [['Contêiner', 'Isolamento, piso e elétrica.'], ['Estantes e LED', 'Níveis, calhas e luminárias.'], ['Hidroponia', 'Reservatório, bomba e timer.'], ['Primeiro plantio', 'Mudas de alface e ervas.']]),
+    links: obraLinks(4),
+  },
+  {
+    id: 'hs-conteiner-estufa', cat: 'Horta e sítio', name: 'Estufa em contêiner', desc: 'Contêiner com a lateral trocada por vidro e canteiros de tomate, pepino e folhas.',
+    els: obra({ estrutura: 'conteiner', titulo: 'Estufa em contêiner', largura_m: 6.06, uso_conteiner: 'estufa', cultura: 'alface' },
+      '- Corte da lateral e reforço com perfis.\n- Vidro na lateral e no teto inclinado.\n- Dois canteiros ao longo do vidro.',
+      [['Corte e reforço', 'Abrir a lateral e reforçar.'], ['Vidros', 'Perfis pretos e vidro temperado.'], ['Canteiros', 'Tábuas, terra e mudas.']]),
+    links: obraLinks(3),
+  },
+  {
+    id: 'hs-chuva', cat: 'Horta e sítio', name: 'Captação de chuva 2.000 L', desc: 'Dois IBC de 1.000 L num abrigo de madeira de 2,40 m, com filtro, ladrão e engate de mangueira.',
+    els: [
+      ...obra({ estrutura: 'cisterna', titulo: 'Captação de chuva', largura_m: 2.4, tanques: 2 },
+        '- 2 tanques IBC de 1.000 L ligados por tubo de equilíbrio.\n- Filtro de folhas na entrada da calha.\n- Ladrão (extravasor) para o excesso.\n- Registro de latão e engate para mangueira.\n- 1 mm de chuva em 1 m² de telhado = 1 litro.',
+        [['Base e abrigo', 'Piso nivelado e abrigo de madeira.'], ['Tanques', 'IBC, gaiola e tubo de equilíbrio.'], ['Calha e filtro', 'Descida, filtro e ladrão.'], ['Saída', 'Registro de latão e engate.']]),
+      { tipo: 'widget', widget: 'nivel', x: 0, y: 640, titulo: 'Nível dos tanques', valor: 70, unidade: '%', cor: 'azul' },
+    ],
+    links: obraLinks(4),
+  },
+  {
+    id: 'hs-estufa-vidro', cat: 'Horta e sítio', name: 'Estufa de vidro 3 × 6 m', desc: 'Estufa de vidro com canteiros nas laterais e espaço para uma mesa no meio.',
+    els: obra({ estrutura: 'estufa', titulo: 'Estufa de vidro', largura_m: 3, comprimento_m: 6, telhado: 'duas-aguas', perfil: 'aluminio-40', cor_estrutura: 'preto', cobertura: 'vidro-8', laterais: 'vidro-8', cultura: 'tomatecereja', fileiras: 2, piso_estrutura: 'brita', luminarias: 3 },
+      '- 3 × 6 m em alumínio preto e vidro temperado.\n- Duas fileiras de canteiros nas laterais.\n- Corredor central largo para mesa e cadeiras.\n- Luzes quentes para usar à noite.',
+      [['Base', 'Fundação corrida e piso de brita.'], ['Estrutura', 'Perfis de alumínio.'], ['Vidros', 'Telhado e laterais.'], ['Canteiros e mesa', 'Plantio e mobiliário.']]),
+    links: obraLinks(4),
+  },
+  {
+    id: 'hs-galinheiro', cat: 'Horta e sítio', name: 'Galinheiro com solário', desc: 'Casinha elevada com ninhos, poleiros e rampa; solário de tela com comedouro.',
+    els: obra({ estrutura: 'galinheiro', titulo: 'Galinheiro', aves: 6 },
+      '- 0,3 m² de casinha por ave e 1 ninho para cada 4.\n- Solário de tela para as aves ciscarem.\n- O esterco vai para a composteira.',
+      [['Casinha', 'Piso elevado, telhado, ninhos e poleiros.'], ['Solário', 'Postes e tela.'], ['Rotina', 'Água, ração e limpeza semanal.']]),
+    links: obraLinks(3),
+  },
+  {
+    id: 'hs-rebrota', cat: 'Horta e sítio', name: 'Verduras que rebrotam', desc: 'Onze verduras que se colhem sem parar: corte acima de 5 cm, não arranque a raiz, regue e adube.',
+    els: [
+      { tipo: 'nota', x: 0, y: 0, largura: 960, altura: 90, cor: 'verde', rotulo: 'COMO COLHER SEM PARAR', texto: '1. Corte acima de 5 cm do solo.   2. Não arranque as raízes.   3. Regue e adube depois de cada corte.' },
+      ...['alface', 'rucula', 'espinafre', 'acelga', 'couve', 'mostarda', 'agriao', 'cebolinha', 'salsa', 'coentro', 'manjericao'].map((k, i) => bed('r' + i, (i % 4) * 320, 130 + Math.floor(i / 4) * 410, k, 'canteiro', { largura_cm: 60, comprimento_cm: 100, plantio: diasAtras(10 + i * 4) })),
+    ],
+  },
+  {
+    id: 'hs-vasos', cat: 'Horta e sítio', name: 'Vaso certo para cada planta', desc: 'De 5 a 20 litros: o volume mínimo de vaso para folhas, ervas, frutos e raízes.',
+    els: [
+      ...['alface', 'manjericao', 'morango', 'rabanete', 'cenoura', 'pimenta', 'pimentao', 'tomate'].map((k, i) => bed('v' + i, (i % 4) * 320, Math.floor(i / 4) * 410, k, 'vaso', potL((CROP_INFO as Record<string, { vaso: number }>)[k].vaso))),
+      { tipo: 'nota', x: 1290, y: 0, largura: 260, altura: 200, cor: 'amarelo', rotulo: 'REGRA', texto: 'Folhas e ervas: 5 L.\nRaízes: 10 L.\nPimenta, pimentão e berinjela: 15 L.\nTomate: 20 L ou mais.\nO card avisa quando o vaso é pequeno.' },
+    ],
+  },
+  {
+    id: 'hs-trelicas', cat: 'Horta e sítio', name: 'Tipos de treliça', desc: 'Fio, arco de tela, inclinada e trama entre estacas, cada uma com a planta certa.',
+    els: [
+      bed('t1', 0, 0, 'ervilha', 'trelica', { titulo: 'Treliça de fio', trelica: 'fio', largura_cm: 60, comprimento_cm: 180 }),
+      bed('t2', 320, 0, 'abobora', 'trelica', { titulo: 'Arco de tela', trelica: 'arco', largura_cm: 90, comprimento_cm: 180 }),
+      bed('t3', 640, 0, 'pepino', 'trelica', { titulo: 'Treliça inclinada', trelica: 'inclinada', largura_cm: 60, comprimento_cm: 180 }),
+      bed('t4', 960, 0, 'tomate', 'trelica', { titulo: 'Trama entre estacas', trelica: 'florida', largura_cm: 60, comprimento_cm: 240 }),
+      { tipo: 'tabela', x: 0, y: 420, titulo: 'Qual treliça para qual planta', cor: 'verde', largura: 620, campos: [
+        { nome: 'Fio', tipo: 'ervilha, vagem, capuchinha' }, { nome: 'Arco de tela', tipo: 'abóbora, melão, cabaça, pepino, bucha' },
+        { nome: 'Inclinada', tipo: 'pepino, melão pequeno, tomate, tomate-cereja' }, { nome: 'Trama entre estacas', tipo: 'tomate' }] },
+    ],
+  },
+  {
+    id: 'hs-colheita', cat: 'Horta e sítio', name: 'Quanto tempo até colher', desc: 'Do mais rápido ao mais lento: dias até a primeira colheita e canteiros com o progresso.',
+    els: [
+      { tipo: 'widget', widget: 'barras', x: 0, y: 0, largura: 640, altura: 220, titulo: 'Dias até colher (mínimo)', unidade: 'dias', cor: 'verde',
+        rotulos: ['Microverdes', 'Rabanete', 'Rúcula', 'Alface', 'Espinafre', 'Vagem', 'Pepino', 'Cenoura', 'Tomate', 'Abóbora'],
+        valores: ['microverdes', 'rabanete', 'rucula', 'alface', 'espinafre', 'vagem', 'pepino', 'cenoura', 'tomate', 'abobora'].map((k) => (CROP_DAYS as Record<string, number>)[k] ?? 60) },
+      bed('k1', 0, 260, 'rabanete', 'canteiro', { largura_cm: 60, comprimento_cm: 100, plantio: diasAtras(18) }),
+      bed('k2', 320, 260, 'alface', 'canteiro', { largura_cm: 60, comprimento_cm: 100, plantio: diasAtras(12) }),
+      bed('k3', 640, 260, 'tomate', 'trelica', { largura_cm: 60, comprimento_cm: 180, plantio: hoje() }),
+      { tipo: 'nota', x: 680, y: 0, largura: 260, altura: 220, cor: 'amarelo', rotulo: 'ETAPAS', texto: 'Muda → crescendo → pronto.\nInforme a data de plantio em cada canteiro e a barra mostra quanto falta.' },
+    ],
+  },
+  {
+    id: 'hs-pequenos', cat: 'Horta e sítio', name: '16 legumes para espaço pequeno', desc: 'Ciclo e tamanho mínimo de caixa para cada um.',
+    els: [{ tipo: 'tabela', x: 0, y: 0, titulo: 'Legumes para espaço pequeno', cor: 'verde', largura: 380, campos: SMALL.map(([k, nome]) => ({ nome, tipo: SMALL_INFO(k) })) }],
+  },
+  {
+    id: 'hs-casa-japonesa', cat: 'Horta e sítio', name: 'Casa com pátio interno', desc: 'Planta em volta de um pátio-jardim: entrada, sala, cozinha, jantar, terraço, sala de chá e quartos.',
+    els: [
+      room('Entrada (genkan)', 0, 0, 2, 2), room('Sala de estar', 2, 0, 5, 4, 'madeira'), room('Cozinha', 7, 0, 3, 4, 'porcelanato'), room('Jantar', 10, 0, 3, 4, 'madeira'),
+      room('Sala de chá', 0, 4, 4, 3, 'madeira'), room('Pátio interno', 4, 4, 5, 3, 'grama'), room('Terraço', 9, 4, 4, 3, 'madeira'),
+      room('Quarto de hóspedes', 0, 7, 4, 3, 'madeira'), room('Banheiro', 4, 7, 3, 3, 'porcelanato'), room('Suíte', 7, 7, 6, 3, 'madeira'),
+      door(0.6, 0, 0.9, 0), door(2, 0.6, 0.9, 90), door(4, 4.6, 0.9, 90), door(9, 4.8, 1.6, 90, 'correr'), door(5, 4, 1.6, 0, 'correr'), door(1.4, 7, 0.8, 0), door(5, 7, 0.8, 0), door(9, 7, 0.9, 0),
+      win(4, 0.12, 2), win(11.5, 0.12, 1.2), win(2, 10.12, 1.2), win(10, 10.12, 2),
+      furn('arvore', 7.6, 4.3, 1.1, 1.1), furn('agua', 4.3, 5.9, 1.3, 0.8), furn('vaso', 8.2, 6.1, 0.6, 0.6),
+      furn('sofa', 2.6, 0.4, 2, 0.9), furn('mesa', 10.7, 0.4, 1.6, 1), furn('fogao', 7.2, 0.3, 0.8, 0.6), furn('pia', 8.1, 0.3, 1.2, 0.6), furn('geladeira', 9.2, 0.3, 0.7, 0.7),
+      furn('cama', 11, 7.5, 1.8, 2), furn('cama', 0.3, 8, 1.6, 1.8), furn('chuveiro', 4.2, 7.2, 1, 1), furn('pia', 5.9, 7.2, 0.9, 0.5), furn('mesa', 0.4, 5.6, 1.2, 1.2),
+    ],
   },
 ];
 

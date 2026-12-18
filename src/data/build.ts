@@ -4,11 +4,23 @@
  * Unidades: metros; x = largura, z = profundidade, y = altura; origem no centro do piso.
  */
 
-export const BUILD_KINDS = ['estufa', 'cobertura', 'pergolado', 'tenda', 'galpao', 'solar'] as const;
+import { CROP_INFO, CROP_KEYS, cropInfo, findCrop, type CropKey, type Trellis } from './crops';
+import { kindParts, NEW_KINDS } from './buildKinds';
+
+export const BUILD_KINDS = ['estufa', 'cobertura', 'pergolado', 'tenda', 'galpao', 'solar', 'horta', 'oficina', 'celeiro', 'atelie', 'conteiner', 'cisterna', 'galinheiro', 'composteira', 'lenheiro', 'adega', 'deposito', 'cabana'] as const;
 export type BuildKind = (typeof BUILD_KINDS)[number];
 export const BUILD_LABEL: Record<BuildKind, string> = {
   estufa: 'Estufa', cobertura: 'Cobertura', pergolado: 'Pergolado', tenda: 'Tenda / barraca', galpao: 'Galpão', solar: 'Usina solar no solo',
+  horta: 'Horta em canteiros', oficina: 'Oficina com área coberta', celeiro: 'Celeiro com mezanino', atelie: 'Ateliê com estufa', conteiner: 'Contêiner de cultivo',
+  cisterna: 'Captação de chuva', galinheiro: 'Galinheiro', composteira: 'Composteira', lenheiro: 'Lenheiro', adega: 'Adega de raízes', deposito: 'Depósito de ferramentas', cabana: 'Cabana',
 };
+/** Grupos do seletor de tipo no estúdio. */
+export const BUILD_GROUPS: { t: string; kinds: BuildKind[] }[] = [
+  { t: 'Coberturas e galpões', kinds: ['estufa', 'cobertura', 'pergolado', 'tenda', 'galpao', 'solar'] },
+  { t: 'Horta e cultivo', kinds: ['horta', 'atelie', 'conteiner', 'composteira'] },
+  { t: 'Construções de madeira', kinds: ['oficina', 'celeiro', 'cabana', 'deposito', 'lenheiro'] },
+  { t: 'Sítio autossuficiente', kinds: ['cisterna', 'galinheiro', 'adega'] },
+];
 
 export const ROOFS = ['duas-aguas', 'arco', 'uma-agua', 'plano'] as const;
 export type Roof = (typeof ROOFS)[number];
@@ -24,6 +36,7 @@ export const PROFILES = {
   'cantoneira-38': { label: 'Cantoneira 1½″ × ⅛″', size: 0.038, round: false, metal: true, price: 95 },
   'aluminio-40': { label: 'Perfil de alumínio 40×40 mm', size: 0.04, round: false, metal: true, price: 240 },
   'madeira-10': { label: 'Viga de madeira 10×10 cm (eucalipto tratado)', size: 0.1, round: false, metal: false, price: 145 },
+  'madeira-15': { label: 'Viga de madeira 15×15 cm (pinus autoclavado)', size: 0.15, round: false, metal: false, price: 290 },
 } as const;
 export type Profile = keyof typeof PROFILES;
 
@@ -37,6 +50,15 @@ export const COVERS = {
   lona: { label: 'Lona PVC 500 g/m²', kind: 'lona', price: 48 },
   'filme-estufa': { label: 'Filme agrícola 150 µm', kind: 'filme', price: 6 },
   sombrite: { label: 'Tela sombrite 50%', kind: 'tela', price: 9 },
+  'telha-escura': { label: 'Telha metálica preta (trapezoidal)', kind: 'telha', price: 88 },
+  shingle: { label: 'Telha shingle (ardósia)', kind: 'shingle', price: 110 },
+  grama: { label: 'Telhado verde (manta + terra + grama)', kind: 'grama', price: 190 },
+  tabua: { label: 'Tábuas de madeira (natural)', kind: 'madeira', price: 120 },
+  'tabua-verde': { label: 'Tábuas de madeira pintadas (verde-musgo)', kind: 'madeira', price: 135 },
+  'tabua-cinza': { label: 'Tábuas de madeira pintadas (cinza-claro)', kind: 'madeira', price: 135 },
+  pedra: { label: 'Alvenaria de pedra', kind: 'pedra', price: 210 },
+  tela: { label: 'Tela de arame (galinheiro)', kind: 'grade', price: 18 },
+  chapa: { label: 'Chapa ondulada de contêiner', kind: 'chapa', price: 0 },
   nenhuma: { label: 'Aberto / sem fechamento', kind: 'nenhuma', price: 0 },
 } as const;
 export type Cover = keyof typeof COVERS;
@@ -47,8 +69,17 @@ export type FrameColor = keyof typeof FRAME_COLORS;
 export const FLOORS3D = { terra: 'Terra', grama: 'Grama', brita: 'Brita', concreto: 'Concreto', deck: 'Deck de madeira' } as const;
 export type Floor3D = keyof typeof FLOORS3D;
 
-export const CROPS = { tomate: 'Tomate', alface: 'Alface', morango: 'Morango', folhagem: 'Folhagens', flores: 'Flores', nenhuma: 'Sem plantio' } as const;
-export type Crop = keyof typeof CROPS;
+/** Culturas: todo o catálogo (src/data/crops.ts) mais folhagens e flores de vaso das versões antigas. */
+export type Crop = CropKey | 'folhagem' | 'flores' | 'nenhuma';
+export const CROPS = {
+  ...(Object.fromEntries(CROP_KEYS.map((k) => [k, CROP_INFO[k].nome])) as Record<CropKey, string>),
+  folhagem: 'Folhagens (vaso)', flores: 'Flores (vaso)', nenhuma: 'Sem plantio',
+} as Record<Crop, string>;
+export const cropName = (c: string) => (CROPS as Record<string, string>)[c] ?? c;
+
+export const TRELLIS_OPTS = ['auto', 'nenhuma', 'fio', 'arco', 'inclinada', 'florida'] as const;
+export type TrellisOpt = 'auto' | 'nenhuma' | Trellis;
+export type Variant = 'fazenda' | 'estufa';
 
 export const CURRENCIES = { BRL: { sym: 'R$', label: 'Real' }, USD: { sym: 'US$', label: 'Dólar' }, EUR: { sym: '€', label: 'Euro' } } as const;
 export type Currency = keyof typeof CURRENCIES;
@@ -73,6 +104,12 @@ export type BuildData = {
   preview?: string;
   landscape?: boolean;
   locked?: boolean;
+  /* Horta em canteiros */
+  beds?: Crop[]; bedW?: number; bedH?: number; trellis?: TrellisOpt;
+  compost?: boolean; barrel?: boolean; tower?: boolean; gutters?: boolean; pots?: number;
+  /* Construções */
+  covered?: number; loft?: boolean; shed?: number; gh?: number;
+  variant?: Variant; shelves?: number; tanks?: number; hens?: number; bins?: number;
 };
 
 export const DEFAULT_RATES = { USD: 5.5, EUR: 6.0 };
@@ -84,6 +121,19 @@ export const BUILD_PRESETS: Record<BuildKind, Partial<BuildData>> = {
   tenda: { w: 10, d: 15, h: 3, ridge: 2.2, bay: 5, roof: 'duas-aguas', frame: 'aluminio-40', frameColor: 'branco', cover: 'lona', sides: 'lona', floor: 'grama', crop: 'nenhuma', rows: 0, spacing: 0.5, benches: false, irrigation: false, panels: 0, lights: 8 },
   galpao: { w: 15, d: 25, h: 6, ridge: 1.8, bay: 5, roof: 'duas-aguas', frame: 'metalon-50x100', frameColor: 'grafite', cover: 'telha-termica', sides: 'telha-metalica', floor: 'concreto', crop: 'nenhuma', rows: 0, spacing: 0.5, benches: false, irrigation: false, panels: 24, watts: 550, lights: 12 },
   solar: { w: 14, d: 10, h: 0, ridge: 0, bay: 3, roof: 'plano', frame: 'aluminio-40', frameColor: 'galvanizado', cover: 'nenhuma', sides: 'nenhuma', floor: 'brita', crop: 'nenhuma', rows: 0, spacing: 0.5, benches: false, irrigation: false, panels: 20, watts: 550, lights: 0 },
+  horta: { w: 4.8, d: 3.6, h: 0, ridge: 0, roof: 'plano', frame: 'madeira-10', frameColor: 'madeira', cover: 'nenhuma', sides: 'nenhuma', floor: 'brita', crop: 'nenhuma', rows: 0, panels: 0, lights: 0, irrigation: true,
+    beds: ['alface', 'tomate', 'cenoura', 'pepino'], bedW: 1, bedH: 0.3, trellis: 'auto', compost: true, barrel: true, tower: true, gutters: true, pots: 4 },
+  oficina: { w: 7.3, d: 4.3, h: 2.9, ridge: 0.65, roof: 'duas-aguas', frame: 'madeira-15', frameColor: 'madeira', cover: 'telha-escura', sides: 'tabua', floor: 'concreto', crop: 'nenhuma', rows: 0, panels: 0, lights: 3, covered: 4 },
+  celeiro: { w: 7.3, d: 7.3, h: 3.05, ridge: 1.9, roof: 'duas-aguas', frame: 'madeira-15', frameColor: 'madeira', cover: 'telha-escura', sides: 'tabua', floor: 'concreto', crop: 'nenhuma', rows: 0, panels: 0, lights: 3, loft: true, shed: 3.65 },
+  atelie: { w: 3.65, d: 4.9, h: 2.75, ridge: 0.85, roof: 'duas-aguas', frame: 'madeira-10', frameColor: 'madeira', cover: 'telha-escura', sides: 'tabua', floor: 'concreto', crop: 'tomate', rows: 2, panels: 0, lights: 2, gh: 2.45 },
+  conteiner: { w: 6.06, d: 2.44, h: 2.59, ridge: 0, roof: 'plano', frame: 'metalon-50', frameColor: 'verde', cover: 'chapa', sides: 'chapa', floor: 'brita', crop: 'alface', rows: 0, panels: 0, lights: 0, variant: 'fazenda', shelves: 4 },
+  cisterna: { w: 2.4, d: 1.4, h: 2.6, ridge: 0.25, roof: 'uma-agua', frame: 'madeira-10', frameColor: 'madeira', cover: 'telha-metalica', sides: 'nenhuma', floor: 'brita', crop: 'nenhuma', rows: 0, panels: 0, lights: 0, tanks: 2 },
+  galinheiro: { w: 4, d: 2.4, h: 1.9, ridge: 0.5, roof: 'duas-aguas', frame: 'madeira-10', frameColor: 'madeira', cover: 'telha-metalica', sides: 'tabua-cinza', floor: 'terra', crop: 'nenhuma', rows: 0, panels: 0, lights: 1, hens: 6 },
+  composteira: { w: 3, d: 1, h: 1, ridge: 0, roof: 'plano', frame: 'madeira-10', frameColor: 'madeira', cover: 'nenhuma', sides: 'nenhuma', floor: 'terra', crop: 'nenhuma', rows: 0, panels: 0, lights: 0, bins: 3 },
+  lenheiro: { w: 3, d: 1.3, h: 2.1, ridge: 0.35, roof: 'uma-agua', frame: 'madeira-10', frameColor: 'madeira', cover: 'telha-escura', sides: 'nenhuma', floor: 'brita', crop: 'nenhuma', rows: 0, panels: 0, lights: 0 },
+  adega: { w: 2.6, d: 4.5, h: 2.1, ridge: 0, roof: 'arco', frame: 'madeira-10', frameColor: 'madeira', cover: 'grama', sides: 'pedra', floor: 'grama', crop: 'nenhuma', rows: 0, panels: 0, lights: 1 },
+  deposito: { w: 1.6, d: 1.3, h: 2, ridge: 0.6, roof: 'duas-aguas', frame: 'madeira-10', frameColor: 'madeira', cover: 'shingle', sides: 'tabua-cinza', floor: 'deck', crop: 'nenhuma', rows: 0, panels: 0, lights: 1 },
+  cabana: { w: 6, d: 5, h: 2.8, ridge: 2.4, roof: 'duas-aguas', frame: 'madeira-15', frameColor: 'madeira', cover: 'grama', sides: 'tabua', floor: 'deck', crop: 'nenhuma', rows: 0, panels: 4, watts: 550, lights: 3 },
 };
 
 export function newBuild(kind: BuildKind = 'estufa', title?: string): BuildData {
@@ -101,7 +151,7 @@ export function normBuild(d: Partial<BuildData>): BuildData {
   const k = (BUILD_KINDS as readonly string[]).includes(String(d.kind)) ? (d.kind as BuildKind) : 'estufa';
   const b = { ...newBuild(k), ...d, kind: k } as BuildData;
   const cl = (v: unknown, a: number, z: number, def: number) => { const n = Number(v); return Number.isFinite(n) ? Math.max(a, Math.min(z, n)) : def; };
-  b.w = cl(b.w, 1, 80, 8); b.d = cl(b.d, 1, 150, 12); b.h = cl(b.h, k === 'solar' ? 0 : 1.8, 15, 3); b.ridge = cl(b.ridge, 0, 8, 1);
+  b.w = cl(b.w, 1, 80, 8); b.d = cl(b.d, 1, 150, 12); b.h = cl(b.h, k === 'solar' || k === 'horta' ? 0 : ['composteira', 'galinheiro', 'deposito'].includes(k) ? 0.8 : 1.8, 15, 3); b.ridge = cl(b.ridge, 0, 8, 1);
   b.bay = cl(b.bay, 1, 8, 2.5); b.rows = Math.round(cl(b.rows, 0, 40, 0)); b.spacing = cl(b.spacing, 0.15, 3, 0.5);
   b.panels = Math.round(cl(b.panels, 0, 2000, 0)); b.watts = cl(b.watts, 100, 800, 550); b.lights = Math.round(cl(b.lights, 0, 200, 0));
   b.margin = cl(b.margin, 0, 300, 20);
@@ -111,7 +161,15 @@ export function normBuild(d: Partial<BuildData>): BuildData {
   if (!(b.sides in COVERS)) b.sides = 'nenhuma';
   if (!(b.frameColor in FRAME_COLORS)) b.frameColor = 'galvanizado';
   if (!(b.floor in FLOORS3D)) b.floor = 'terra';
-  if (!(b.crop in CROPS)) b.crop = 'nenhuma';
+  if (!(b.crop in CROPS)) b.crop = findCrop(b.crop) ?? 'nenhuma';
+  if (k === 'horta') {
+    b.beds = (Array.isArray(b.beds) ? b.beds : []).map((c) => (c in CROPS ? c : findCrop(c) ?? 'alface') as Crop).slice(0, 24);
+    b.bedW = cl(b.bedW, 0.4, 2, 1); b.bedH = cl(b.bedH, 0.1, 0.9, 0.3); b.pots = Math.round(cl(b.pots, 0, 20, 0));
+    if (!(TRELLIS_OPTS as readonly string[]).includes(String(b.trellis))) b.trellis = 'auto';
+  }
+  b.covered = cl(b.covered, 0, b.w - 1, Math.min(4, b.w / 2)); b.shed = cl(b.shed, 0, 6, 0); b.gh = cl(b.gh, 1, 5, 2.4);
+  b.shelves = Math.round(cl(b.shelves, 2, 6, 4)); b.tanks = Math.round(cl(b.tanks, 1, 8, 2)); b.hens = Math.round(cl(b.hens, 1, 40, 6)); b.bins = Math.round(cl(b.bins, 1, 5, 3));
+  if (b.variant !== 'estufa') b.variant = 'fazenda';
   if (!(b.currency in CURRENCIES)) b.currency = 'BRL';
   b.rates = { USD: cl(b.rates?.USD, 0.01, 1000, DEFAULT_RATES.USD), EUR: cl(b.rates?.EUR, 0.01, 1000, DEFAULT_RATES.EUR) };
   return b;
@@ -123,7 +181,12 @@ export type V3 = [number, number, number];
 export type Part =
   | { t: 'beam'; a: V3; b: V3; role: 'pilar' | 'viga' | 'tesoura' | 'terca' | 'travessa' | 'ripa' | 'suporte' }
   | { t: 'panel'; pts: V3[]; cover: Cover; role: 'cobertura' | 'lateral' }
-  | { t: 'plant'; p: V3; crop: Crop; s: number }
+  | { t: 'plant'; p: V3; crop: Crop; s: number; bed?: boolean; climb?: number }
+  /** Caixa sólida (tábuas, pedras, tanques, móveis). item/q entram no orçamento; wall some no raio-X. */
+  | { t: 'box'; c: V3; s: V3; mat: Mat; ry?: number; rot?: V3; item?: string; q?: number; wall?: boolean }
+  | { t: 'cyl'; c: V3; r: number; h: number; mat: Mat; axis?: 'x' | 'y' | 'z'; r2?: number; seg?: number; half?: 'up' | 'down'; item?: string; q?: number; wall?: boolean }
+  | { t: 'ball'; c: V3; s: V3; mat: Mat }
+  | { t: 'wire'; a: V3; b: V3; mat?: Mat }
   | { t: 'bench'; p: V3; w: number; d: number; h: number }
   | { t: 'solar'; p: V3; rx: number; ry: number; rz?: number; w: number; h: number }
   | { t: 'light'; p: V3 }
@@ -131,6 +194,10 @@ export type Part =
   | { t: 'floor'; w: number; d: number; floor: Floor3D };
 
 export const PANEL_W = 2.28, PANEL_H = 1.13;
+
+/** Materiais das peças sólidas (cores em models.ts). */
+export const MATS = ['madeira', 'madeira-clara', 'madeira-escura', 'pedra', 'concreto', 'terra', 'composto', 'grama', 'metal', 'preto', 'vermelho', 'verde', 'tanque', 'agua', 'led', 'lenha', 'barril', 'vaso', 'branco', 'palha', 'latao', 'pvc', 'galinha', 'galinha2', 'vidro', 'pote', 'saco', 'amarelo', 'azul', 'tela', 'chapa', 'tela-led', 'laranja'] as const;
+export type Mat = (typeof MATS)[number];
 
 /** Altura do telhado no ponto x (−w/2..w/2), acima do chão. */
 export function roofY(b: BuildData, x: number): number {
@@ -154,6 +221,7 @@ export function buildParts(b0: Partial<BuildData>): Part[] {
   const parts: Part[] = [];
   const hw = b.w / 2, hd = b.d / 2;
   parts.push({ t: 'floor', w: b.w, d: b.d, floor: b.floor });
+  if (NEW_KINDS.has(b.kind)) { kindParts(b, parts); return parts; }
 
   if (b.kind === 'solar') {
     // Mesas de painéis no solo, em fileiras com inclinação de 20°.
@@ -332,6 +400,60 @@ export const CATALOG: Record<string, { t: string; unit: string; price: number; c
   'cabo-solar': { t: 'Cabo solar 6 mm²', unit: 'm', price: 8.5, cat: 'Energia solar' },
   stringbox: { t: 'String box / proteção CC', unit: 'un', price: 690, cat: 'Energia solar' },
   luminaria: { t: 'Luminária LED 50 W', unit: 'un', price: 120, cat: 'Elétrica' },
+  /* Horta */
+  'tabua-canteiro': { t: 'Tábua de pinus autoclavado para canteiro', unit: 'm²', price: 95, cat: 'Canteiros', spec: 'Laterais dos canteiros elevados' },
+  'terra-vegetal': { t: 'Terra vegetal + composto orgânico', unit: 'm³', price: 220, cat: 'Canteiros' },
+  trelica: { t: 'Treliça (estacas, tela ou fios)', unit: 'm', price: 42, cat: 'Canteiros' },
+  composteira: { t: 'Composteira de ripas (1 m³)', unit: 'un', price: 380, cat: 'Compostagem' },
+  'barril-chuva': { t: 'Barril de chuva 200 L com torneira e desviador', unit: 'un', price: 320, cat: 'Água' },
+  'torre-ervas': { t: 'Torre de vasos para ervas', unit: 'un', price: 180, cat: 'Canteiros' },
+  'calha-morango': { t: 'Calha de PVC 100 mm para morangos', unit: 'm', price: 38, cat: 'Canteiros' },
+  'vaso-grande': { t: 'Vaso 20 L (pimentão, berinjela)', unit: 'un', price: 35, cat: 'Canteiros' },
+  cerca: { t: 'Cerca de madeira', unit: 'm²', price: 85, cat: 'Canteiros' },
+  /* Construções de madeira */
+  sapata: { t: 'Sapata de concreto 30 × 30 cm', unit: 'un', price: 85, cat: 'Fundação' },
+  'base-pedra': { t: 'Pilarete de pedra para o poste', unit: 'un', price: 260, cat: 'Fundação' },
+  'pedra-rodape': { t: 'Rodapé de pedra', unit: 'm²', price: 230, cat: 'Fundação' },
+  'pilar-concreto': { t: 'Pilar de concreto 20 × 20 cm (piso elevado)', unit: 'un', price: 70, cat: 'Fundação' },
+  'piso-madeira': { t: 'Assoalho e barrotes de madeira', unit: 'm²', price: 160, cat: 'Piso' },
+  'mao-francesa': { t: 'Mão-francesa de madeira', unit: 'un', price: 48, cat: 'Estrutura' },
+  'chapa-ligacao': { t: 'Chapa metálica de ligação viga-pilar', unit: 'un', price: 42, cat: 'Estrutura' },
+  'porta-celeiro': { t: 'Porta dupla de madeira com travessa em X', unit: 'un', price: 1900, cat: 'Esquadrias' },
+  'porta-madeira': { t: 'Porta de madeira', unit: 'un', price: 950, cat: 'Esquadrias' },
+  'porta-vidro': { t: 'Porta de vidro com caixilho', unit: 'un', price: 1400, cat: 'Esquadrias' },
+  'janela-madeira': { t: 'Janela de madeira com vidro', unit: 'un', price: 650, cat: 'Esquadrias' },
+  'bancada-oficina': { t: 'Bancada de trabalho', unit: 'm', price: 380, cat: 'Mobiliário' },
+  prateleira: { t: 'Prateleira de madeira', unit: 'm', price: 120, cat: 'Mobiliário' },
+  'painel-ferramentas': { t: 'Painel organizador de ferramentas', unit: 'un', price: 220, cat: 'Mobiliário' },
+  'escada-madeira': { t: 'Escada de madeira com corrimão', unit: 'un', price: 1800, cat: 'Estrutura' },
+  'piso-mezanino': { t: 'Mezanino (vigas + assoalho)', unit: 'm²', price: 190, cat: 'Estrutura' },
+  'guarda-corpo': { t: 'Guarda-corpo de madeira', unit: 'm', price: 220, cat: 'Estrutura' },
+  chamine: { t: 'Fogão a lenha com chaminé', unit: 'un', price: 3200, cat: 'Aquecimento' },
+  'perfil-estufa': { t: 'Caixilho preto de alumínio (estufa)', unit: 'm', price: 58, cat: 'Estrutura' },
+  /* Contêiner */
+  conteiner: { t: 'Contêiner marítimo usado', unit: 'un', price: 19000, cat: 'Contêiner' },
+  'adapt-conteiner': { t: 'Recortes, isolamento e pintura do contêiner', unit: 'm²', price: 260, cat: 'Contêiner' },
+  'estante-cultivo': { t: 'Estante de cultivo (por nível e metro)', unit: 'm', price: 160, cat: 'Cultivo indoor' },
+  'led-cultivo': { t: 'Barra LED de cultivo full spectrum', unit: 'un', price: 140, cat: 'Cultivo indoor' },
+  hidroponia: { t: 'Kit hidropônico (reservatório, bomba, timer)', unit: 'kit', price: 1600, cat: 'Cultivo indoor' },
+  'controle-clima': { t: 'Controlador de clima e irrigação com tela', unit: 'un', price: 1200, cat: 'Cultivo indoor' },
+  /* Água da chuva */
+  ibc: { t: 'Tanque IBC 1.000 L', unit: 'un', price: 650, cat: 'Água da chuva' },
+  'filtro-calha': { t: 'Filtro de entrada (folhas e primeira água)', unit: 'un', price: 180, cat: 'Água da chuva' },
+  'tubo-pvc': { t: 'Tubo e conexões de PVC 100 mm', unit: 'm', price: 24, cat: 'Água da chuva' },
+  registro: { t: 'Registro de esfera de latão', unit: 'un', price: 65, cat: 'Água da chuva' },
+  engate: { t: 'Engate rápido para mangueira', unit: 'un', price: 40, cat: 'Água da chuva' },
+  ladrao: { t: 'Tubo de equilíbrio e ladrão', unit: 'un', price: 55, cat: 'Água da chuva' },
+  /* Galinheiro, compostagem, lenha, adega */
+  ninho: { t: 'Ninho com tampa', unit: 'un', price: 60, cat: 'Galinheiro' },
+  poleiro: { t: 'Poleiro', unit: 'm', price: 15, cat: 'Galinheiro' },
+  comedouro: { t: 'Comedouro e bebedouro', unit: 'kit', price: 120, cat: 'Galinheiro' },
+  rampa: { t: 'Rampa com ripas', unit: 'un', price: 40, cat: 'Galinheiro' },
+  ripa: { t: 'Ripas de madeira (baias e laterais)', unit: 'm²', price: 75, cat: 'Estrutura' },
+  lenha: { t: 'Lenha seca (estoque inicial)', unit: 'm³', price: 160, cat: 'Lenha' },
+  'cepo-machado': { t: 'Cepo de rachar e machado', unit: 'kit', price: 190, cat: 'Lenha' },
+  'aterro-terra': { t: 'Aterro de terra e manta de drenagem', unit: 'm³', price: 75, cat: 'Fundação' },
+  'potes-conserva': { t: 'Potes de vidro para conserva', unit: 'un', price: 9, cat: 'Armazenamento' },
   'cabo-eletrico': { t: 'Cabo elétrico 2,5 mm²', unit: 'm', price: 4.2, cat: 'Elétrica' },
   'mo-estrutura': { t: 'Montagem da estrutura e fechamento', unit: 'm²', price: 85, cat: 'Mão de obra' },
   'mo-solar': { t: 'Instalação solar e homologação', unit: 'kWp', price: 650, cat: 'Mão de obra' },
@@ -368,12 +490,20 @@ export function budget(b0: Partial<BuildData>, parts = buildParts(b0)): { lines:
   }
   const area = b.w * b.d;
   add('piso-' + b.floor, area);
-  const plants = parts.filter((p) => p.t === 'plant').length;
+  const plantParts = parts.filter((p): p is Extract<Part, { t: 'plant' }> => p.t === 'plant');
+  const plants = plantParts.length;
   if (plants) {
-    add('muda', plants, { t: `Mudas de ${CROPS[b.crop].toLowerCase()}` });
-    if (b.benches || b.crop === 'morango' || b.crop === 'flores') add('vaso', plants);
-    add('substrato', plants * (b.crop === 'tomate' ? 8 : 3));
+    const byCrop = new Map<string, number>();
+    for (const p of plantParts) byCrop.set(p.crop, (byCrop.get(p.crop) ?? 0) + 1);
+    for (const [c, n] of byCrop) add(byCrop.size === 1 && c === b.crop ? 'muda' : 'muda:' + c, n, { t: `Mudas de ${cropName(c).toLowerCase()}`, price: CATALOG.muda.price, cat: 'Plantio', unit: 'un' });
+    const loose = plantParts.filter((p) => !p.bed).length;
+    if (loose && (b.benches || b.crop === 'morango' || b.crop === 'flores')) add('vaso', loose);
+    if (loose) add('substrato', loose * (b.crop === 'tomate' ? 8 : Math.min(8, cropInfo(b.crop)?.vaso ?? 3)));
   }
+  // Peças sólidas com item de orçamento (tábuas, tanques, portas, vasos...).
+  const items = new Map<string, number>();
+  for (const p of parts) if ((p.t === 'box' || p.t === 'cyl') && p.item) items.set(p.item, (items.get(p.item) ?? 0) + (p.q ?? 1));
+  for (const [id, q] of items) add(id, id === 'trelica' || id === 'tubo-pvc' || id === 'calha-morango' || id.startsWith('estante') || id === 'prateleira' || id === 'bancada-oficina' || id === 'guarda-corpo' || id === 'perfil-estufa' || id === 'poleiro' ? Math.ceil(q * 10) / 10 : q);
   for (const p of parts) if (p.t === 'bench') add('bancada', p.d);
   const pipes = parts.filter((p): p is Extract<Part, { t: 'pipe' }> => p.t === 'pipe').reduce((s, p) => s + len3(p.a, p.b), 0);
   if (pipes) { add('gotejo', pipes * 1.05); add('irrig-kit', 1); }
@@ -433,3 +563,11 @@ export function budgetCSV(b0: Partial<BuildData>): string {
   rows.push([], ['', 'Subtotal', '', '', '', '', f(r.subtotal)], ['', `Margem (${b.margin}%)`, '', '', '', '', f(r.margin)], ['', 'Total', '', '', '', '', f(r.total)]);
   return rows.map((row) => row.map((c) => (/[;"\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(';')).join('\n');
 }
+
+/** Cor base de cada material sólido (usada no 3D e no desenho em arame). */
+export const MAT_COLOR: Record<Mat, string> = {
+  madeira: '#A8743F', 'madeira-clara': '#C99B62', 'madeira-escura': '#5E4128', pedra: '#8F8B84', concreto: '#B9B6AF', terra: '#4A3526', composto: '#3B2A1C', grama: '#5E8C3A',
+  metal: '#9AA0A6', preto: '#26282C', vermelho: '#B23A32', verde: '#2F5E3A', tanque: '#F4F6F5', agua: '#4FA3C7', led: '#FF6AD5', lenha: '#8A6240', barril: '#2F6B3A',
+  vaso: '#B5653B', branco: '#ECEBE6', palha: '#D9C27A', latao: '#C9A23A', pvc: '#D9D9D4', galinha: '#F3EFE6', galinha2: '#9C5A2E', vidro: '#DCEFF5', pote: '#CFE0D8',
+  saco: '#CDB891', amarelo: '#E5B935', azul: '#3A6EA5', tela: '#9AA3AA', chapa: '#2F4A3A', 'tela-led': '#7FE3FF', laranja: '#E8742A',
+};

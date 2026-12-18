@@ -18,6 +18,52 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'canteiros', title: 'Canteiros e vasos', icon: 'leaf', version: '0.12',
+    what: 'Um card com o desenho do canteiro, vaso, calha, torre ou treliça e a planta escolhida: mostra quantas mudas cabem, o ciclo, a colheita prevista, a rebrota e o vaso mínimo.',
+    img: '/guia/canteiros.png', imgAlt: 'Cards de vasos com alface, manjericão, morango e tomate, cada um com ciclo, volume e dica',
+    steps: [
+      'Passe o mouse num elemento, clique no + e escolha Horta e sítio → Canteiro / vaso (ou use o modelo "Vaso certo para cada planta").',
+      'O card nasce vazio: escolha a planta (42 do catálogo: folhas, ervas, raízes, bulbos, frutos, trepadeiras e flores).',
+      'Escolha o formato: canteiro elevado, vaso, calha suspensa, torre de ervas ou treliça. Com o card selecionado, ajuste as medidas em cm.',
+      'Informe a data de plantio: a barra mostra o progresso (muda → crescendo → pronto) e as datas da colheita.',
+    ],
+    tips: [
+      'O número de plantas segue o espaçamento de cada cultura.',
+      'Se o vaso for pequeno para a planta, o card avisa.',
+      'Verduras que rebrotam mostram em quantos dias voltam: corte acima de 5 cm e não arranque a raiz.',
+      'Na treliça, escolha fio, arco de tela, inclinada ou trama entre estacas; o card diz qual combina com a planta.',
+    ],
+    ideas: ['Planejar a horta da varanda', 'Calendário de colheita da família', 'Lista de mudas para comprar'],
+  },
+  {
+    id: 'estruturas-sitio', title: 'Horta, sítio e construções em 3D', icon: 'cube', version: '0.12',
+    what: 'Doze estruturas novas no estúdio 3D, com orçamento peça a peça: horta em canteiros, oficina com área coberta, celeiro com mezanino, ateliê com estufa, contêiner de cultivo, captação de chuva, galinheiro, composteira, lenheiro, adega de raízes, depósito de ferramentas e cabana.',
+    img: '/guia/estruturas-sitio.png', imgAlt: 'Estúdio 3D com uma horta de canteiros, treliças, calhas de morango, composteira e barril',
+    steps: [
+      'No + de um elemento, abra Horta e sítio e escolha a estrutura (ou use um modelo da categoria Horta e sítio).',
+      'Clique em "Abrir em 3D". Os tipos ficam em grupos à esquerda: troque quando quiser.',
+      'Cada tipo tem seus controles: canteiros e plantas da horta, área coberta da oficina, mezanino e galpão do celeiro, tanques da cisterna, aves do galinheiro…',
+      'Veja o orçamento ao lado e a lista em Orçamento. Os destaques (litros guardados, ovos por semana, primeira colheita) aparecem acima dos controles.',
+    ],
+    tips: [
+      'Raio-X esconde paredes e telhado para ver o interior; no contêiner de fazenda ele já começa ligado.',
+      'Arraste a hora do dia para ver o sol e, à noite, as luzes acesas.',
+      '"Inserir imagem" coloca uma foto do modelo no quadro.',
+    ],
+    ideas: ['Orçar uma horta comunitária', 'Planejar a oficina do quintal', 'Montar um sítio autossuficiente aos poucos'],
+  },
+  {
+    id: 'modelos-horta', title: 'Modelos de horta e sítio', icon: 'grid', version: '0.12',
+    what: 'Dezenove modelos prontos: horta urbana 2,4 × 2,4 m, horta familiar, mapa do sítio autossuficiente, oficina com detalhes construtivos, celeiro, ateliê, contêineres, captação de chuva, estufa de vidro, galinheiro, verduras que rebrotam, vasos, treliças, tempo até colher, legumes para espaço pequeno e casa com pátio interno.',
+    img: '/guia/sitio.png', imgAlt: 'Mapa do sítio autossuficiente com setas de água, adubo, ovos, energia e reparos entre as estruturas',
+    steps: [
+      'Aperte M (ou o botão Modelos) e escolha a categoria Horta e sítio.',
+      'Clique no modelo: ele entra no quadro já ligado e editável.',
+      'No mapa do sítio, cada seta diz o que circula entre as estruturas (água limpa, irrigação, restos de cozinha, adubo de esterco, ovos frescos, combustível, ferramentas e reparos).',
+    ],
+    tips: ['Peça à IA: "monte uma horta de 3 × 2 m com alface, tomate e pepino" e ela usa as mesmas peças.'],
+  },
+  {
     id: 'comecar', title: 'Criar no canvas', icon: 'plus', version: '0.11',
     what: 'Tudo o que você cria nasce vazio e já pronto para digitar: nada de título ou texto de exemplo para apagar.',
     img: '/guia/criar.png', imgAlt: 'Card recém-criado, vazio, com o cursor no título',

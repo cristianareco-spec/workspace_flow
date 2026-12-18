@@ -59,18 +59,28 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - [ ] Apps de desktop do Gemini/ChatGPT não compartilham login com outros programas — hoje o caminho é o CLI oficial.
 - [ ] Testar login real Google/Microsoft no Windows (contas com bloqueio do administrador podem recusar).
 
-## 0.12 — Painéis no estilo das referências
+## 0.12 — Horta, sítio e construções (1ª camada de referências)
+- [x] Catálogo de 42 plantas (folhas, ervas, raízes, bulbos, frutos, trepadeiras, flores): ciclo, espaçamento, rebrota, vaso mínimo (5–20 L), treliça indicada, sol, altura, rendimento e dica.
+- [x] Plantas desenhadas no 3D pela forma real: roseta, cabeça, tufo, raiz, arbusto, tomate com tutor, trepadeira, rasteira, morango, microverdes, flores.
+- [x] 12 estruturas novas no estúdio 3D com orçamento: horta em canteiros, oficina com área coberta, celeiro com mezanino, ateliê com estufa, contêiner (fazenda vertical LED ou estufa), captação de chuva com IBC, galinheiro, composteira, lenheiro, adega de raízes, depósito de ferramentas, cabana.
+- [x] Detalhes das referências: postes sobre pedra, chapa e sapata, mão-francesa, portas duplas em X, tesoura aparente, lucarna, galpão lateral, mezanino com escada e varanda, treliças (fio, arco, inclinada, trama entre estacas), calhas de morango, torre de ervas, filtro, ladrão, registro de latão.
+- [x] Elemento Canteiro / vaso no quadro: desenho isométrico, plantas que cabem, ciclo, colheita pela data de plantio, rebrota, vaso mínimo, treliça e rendimento.
+- [x] IA cria estruturas e canteiros novos (tipo canteiro e campos de cada estrutura).
+- [x] 19 modelos "Horta e sítio" e tópicos no Guia de uso.
+- [ ] Próximas camadas de referências (o dono vai enviar).
+
+## 0.13 — Painéis no estilo das referências
 - [ ] Painel com imagem/3D central e cards em volta (condições, consumo, alertas, crescimento, energia).
 - [ ] Gráficos: matriz de pontos (Site Power / eficiência), rosca, barras de progresso, previsão do tempo, abas (Live/Dia/Semana/Mês/Ano).
 - [ ] Modelos: estufa, usina solar, obra, logística, implantação de software.
 
-## 0.13 — Mapear sistemas
+## 0.14 — Mapear sistemas
 - [ ] Colar um link e o Trama traz o site em várias abas, com cada parte explicada (abas, botões, detalhes, tecnologia).
 - [ ] Login do próprio usuário no navegador embutido (autorizado por ele); percorre as telas, captura, zoom, clicável, explicações por módulo; planejar rota e próximas páginas.
 - [ ] Explicar como uma IA, automação, API ou código funciona (fluxo e conexões).
 - [ ] Senha nunca guardada pelo Trama; só a sessão do navegador local.
 
-## 0.14 — Conta, equipe e proteção
+## 0.15 — Conta, equipe e proteção
 - [ ] Criação de conta, compartilhar com equipe (servidor), planos pagos (Pro/Equipe), pagamento.
 - [ ] Núcleo open source básico; funções Pro no servidor.
 - [ ] Proteção contra cópia: código ofuscado/compilado, instalador assinado, verificação de integridade.
@@ -81,3 +91,4 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - 0.9: motor 3D realista, Estrutura 3D com estúdio e orçamento em três moedas, planta em 3D realista.
 - 0.10: casa 3D em camadas, estilos de prancha, vista explodida, instalações, custo da obra e financiamento.
 - 0.11: elementos vazios, nota com texto automático, editor em pop-up, arquivos conectados (Google, Microsoft, BI, Notion, Trello), contas, IA com a sua conta, MCP extras e Guia de uso.
+- 0.12: catálogo de plantas, 12 estruturas de horta e sítio no 3D, elemento Canteiro, 19 modelos Horta e sítio.
