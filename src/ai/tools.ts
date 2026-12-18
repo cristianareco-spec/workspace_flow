@@ -1,4 +1,5 @@
 import { useTrama } from '../data/store';
+import { CANAIS, EQUIPES, OBJETIVOS, SEGMENTOS, estrategia, metas, type Brief, type Canal, type Equipe, type Objetivo, type Segmento } from '../data/marketing';
 import { COLORS, SHAPES, type Board, type PhaseData, type SpaceKind, type StepData, type TramaEdge, type TramaNode } from '../data/types';
 import { desktop } from '../platform';
 import { stepBoardKey } from '../screens/canvas/context';
@@ -198,6 +199,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
   if (d.date) out.data = d.date;
   if (d.label) out.rotulo = d.label;
   if (n.type === 'phase') out.estado = STATE_OUT[String(d.state)] ?? d.state;
+  if (n.type === 'checklist' && d.full) out.completo = true;
   if (Array.isArray(d.items)) out.itens = (d.items as { t: string; done: boolean }[]).map((i) => ({ texto: i.t, feito: i.done }));
   if (d.url && !String(d.url).startsWith('data:')) out.url = d.url;
   if (n.type === 'doc') out.paginas = d.pages;
@@ -459,6 +461,7 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
   } else if (type === 'checklist') {
     set('title', str(p.titulo));
     if (Array.isArray(p.itens)) d.items = (p.itens as unknown[]).map((i) => (typeof i === 'string' ? { t: i, done: false } : { t: String((i as Rec).texto ?? ''), done: !!(i as Rec).feito }));
+    if (p.completo !== undefined) d.full = !!p.completo || undefined;
   } else if (type === 'link') { set('title', str(p.titulo)); set('url', str(p.url)); }
   else if (type === 'phase') {
     set('title', str(p.titulo)); set('label', str(p.rotulo)?.toUpperCase());
@@ -641,6 +644,10 @@ function linkEdges(list: unknown, ids: Map<string, string>, nodes: TramaNode[]):
     };
     sh = rowHandle(a, rs, pb, pa) ?? sh;
     th = rowHandle(b, rt, pa, pb) ?? th;
+    // Lado pedido (organograma: sai por baixo, entra por cima).
+    const SIDE: Record<string, string> = { cima: 't', baixo: 'b', esquerda: 'l', direita: 'r' };
+    if (SIDE[String(l.saida)] && !rs) sh = SIDE[String(l.saida)];
+    if (SIDE[String(l.entrada)] && !rt) th = SIDE[String(l.entrada)];
     return { id: eid(), source: s, target: t, sourceHandle: sh, targetHandle: th, type: 'flow', data: edgeStyleIn(l) as TramaEdge['data'] };
   });
 }
@@ -873,6 +880,27 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       return {
         output: { criados: r.created.map((c) => ({ id: c.id, tipo: KIND_OUT[c.type!], ...(refOf.has(c.id) ? { ref: refOf.get(c.id) } : {}) })), ligacoes: r.edges.length },
         summary: `Criou ${r.created.length} ${r.created.length === 1 ? 'elemento' : 'elementos'}${r.edges.length ? ` e ${r.edges.length} ${r.edges.length === 1 ? 'ligação' : 'ligações'}` : ''}`,
+      };
+    }
+    case 'montar_estrategia_marketing': {
+      const t = target(args);
+      const pick = <V extends string>(v: unknown, ok: readonly V[], def: V) => (ok as readonly string[]).includes(String(v)) ? (String(v) as V) : def;
+      const b: Brief = {
+        negocio: str(args.negocio) || 'Minha empresa', produto: str(args.produto) || 'Produto principal', publico: str(args.publico) || 'Clientes ideais',
+        segmento: pick(args.segmento, Object.keys(SEGMENTOS) as Segmento[], 'servicos'), objetivo: pick(args.objetivo, Object.keys(OBJETIVOS) as Objetivo[], 'vendas'),
+        ticket: Math.max(1, num(args.ticket) ?? 100), orcamento: Math.max(100, num(args.orcamento) ?? 2000),
+        canais: (Array.isArray(args.canais) ? (args.canais as unknown[]).map(String) : []).filter((c): c is Canal => c in CANAIS),
+        equipe: pick(args.equipe, Object.keys(EQUIPES) as Equipe[], 'pequena'),
+      };
+      if (!b.canais.length) b.canais = ['instagram', 'meta', 'whatsapp'];
+      const e = estrategia(b);
+      const r = buildElements(t.board.nodes, e.els, e.links, { relative: true });
+      save(t.key, { nodes: [...t.board.nodes, ...r.created], edges: [...t.board.edges, ...r.edges] });
+      logAction(via, `Montou a estratégia de marketing de ${b.negocio}`, t.space);
+      const m = metas(b);
+      return {
+        output: { criados: r.created.length, metas: { contatos_mes: Math.round(m.funil[1]), vendas_mes: Math.round(m.vendas), valor_dos_clientes: Math.round(m.receita), cac: Math.round(m.cac), retorno: Math.round(m.roas * 10) / 10 } },
+        summary: `Montou a estratégia de marketing (${r.created.length} elementos)`,
       };
     }
     case 'organizar': {

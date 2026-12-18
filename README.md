@@ -361,6 +361,12 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Entrar**: conta do dono na primeira abertura, perfis com PIN opcional (guardado embaralhado), papéis Dono, Admin, Editor e Leitor. Tudo neste computador.
 - **Logo**: troque `public/brand/logo.svg` (e `build/icon.ico` para o instalador) pela logo oficial.
 
+## Marketing (0.16)
+
+- **Assistente de estratégia** (Novo espaço › Marketing): negócio, o que vende, para quem, tipo de negócio, objetivo, ticket, orçamento, equipe e canais. O Trama monta metas, time, público, plano de 90 dias, calendário, automações e painel.
+- **Elementos**: funil com conversões, persona e calendário de conteúdo (menu + › Marketing).
+- **8 modelos** na categoria Marketing. O cálculo fica em `src/data/marketing.ts`.
+
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho

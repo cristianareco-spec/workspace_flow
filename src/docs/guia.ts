@@ -18,6 +18,33 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'marketing', title: 'Marketing: estratégia montada para você', icon: 'target', version: '0.16',
+    what: 'Responda 8 perguntas sobre o seu negócio e o Trama desenha a estratégia inteira: metas do funil, custo por cliente, retorno, verba por canal, time, público, plano de 90 dias, calendário, automações e painel.',
+    img: '/guia/marketing-assistente.png', imgAlt: 'Assistente de estratégia com tipo de negócio, objetivo, orçamento, canais e a prévia do funil',
+    steps: [
+      'Clique em Novo espaço e escolha a área Marketing.',
+      'Clique em Montar minha estratégia (assistente).',
+      'Preencha o nome, o que vende, para quem, o tipo de negócio, o objetivo, o ticket, o orçamento, quem vai fazer e os canais. A prévia mostra o funil e o retorno na hora.',
+      'Clique em Montar estratégia no quadro. Depois troque qualquer texto ou número.',
+    ],
+    tips: [
+      'As metas usam taxas médias de cada tipo de negócio. Depois do primeiro mês, troque pelos seus números reais.',
+      'O valor dos clientes conta quanto tempo o cliente fica (mensalidade, renovação ou recompra).',
+      'Peça ao Claude: "monte a estratégia de marketing da minha clínica, ticket de 300 e 4 mil por mês". Ele usa o mesmo assistente.',
+    ],
+  },
+  {
+    id: 'marketing-elementos', title: 'Funil, persona e calendário de conteúdo', icon: 'stack', version: '0.16',
+    what: 'Três elementos novos no grupo Marketing do +: o funil calcula a conversão entre as etapas, a persona mostra o cliente ideal e o calendário organiza os posts da semana por canal.',
+    img: '/guia/marketing-elementos.png', imgAlt: 'Funil com conversões, persona e calendário semanal com posts coloridos por canal',
+    steps: [
+      'Passe o mouse num elemento, clique no + e, no grupo Marketing, escolha Funil, Persona ou Calendário de conteúdo.',
+      'Dê dois cliques para editar. Escreva uma linha por item: Etapa | quantidade (funil), Objetivo | texto (persona) ou Post | Seg | Instagram (calendário).',
+      'O funil calcula sozinho a porcentagem que passa de uma etapa para a outra.',
+    ],
+    tips: ['Cada canal tem uma cor no calendário: Instagram rosa, e-mail azul, WhatsApp verde, anúncio amarelo.', 'Nos Modelos, a categoria Marketing tem estrutura do time, automações, plano de campanha e painel escuro.'],
+  },
+  {
     id: 'entrar', title: 'Entrar, conta do dono e equipe', icon: 'users', version: '0.15',
     what: 'O Trama abre com a tela de entrada: cada pessoa escolhe o próprio perfil. Você é o dono, com acesso total. Tudo fica neste computador, sem servidor.',
     img: '/guia/entrar.png', imgAlt: 'Tela Entrar no Trama com os perfis da equipe e o PIN do dono',

@@ -15,7 +15,7 @@ for (const [cat, name] of list) {
   await page.goto(base + '/');
   await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
   await page.waitForTimeout(700);
-  if (process.env.CLIP) { await page.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {}); await page.addStyleTag({ content: '.react-flow__minimap,[role=toolbar],.react-flow__controls{display:none!important}' }); }
+  if (process.env.CLIP) { await page.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {}); await page.addStyleTag({ content: '.react-flow__minimap,[role=toolbar],.react-flow__controls,.structure-panel,.cv-float{display:none!important}' }); }
   await page.mouse.click(700, 250); await page.keyboard.press('m');
   await page.waitForTimeout(400);
   const c = page.locator('.tpl-cats button', { hasText: cat }).first();

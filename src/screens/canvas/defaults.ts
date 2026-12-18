@@ -16,6 +16,9 @@ export const WIDGET_DEFAULT: Record<string, Record<string, unknown>> = {
   ranking: { title: 'Ranking da equipe', unit: 'pts', items: [{ t: 'Ana Souza', v: '980' }, { t: 'Bruno Lima', v: '860' }, { t: 'Carla Dias', v: '720' }, { t: 'Davi Reis', v: '540' }], color: 'roxo' },
   pessoa: { title: 'Marina Costa', sub: 'Gerente de implantação', items: [{ t: 'Projetos', v: '12' }, { t: 'No prazo', v: '92%' }, { t: 'Equipe', v: '8' }], on: true, color: 'azul' },
   midia: { title: 'Treinamento de segurança — módulo 3', sub: 'Aula ao vivo · 2ª turma', unit: '03:29:11', value: 46, labels: ['Módulo 2', 'Módulo 4'], dark: true, color: 'rosa' },
+  funil: { title: 'Funil de vendas', items: [{ t: 'Visitantes', v: '12000' }, { t: 'Leads', v: '600' }, { t: 'Oportunidades', v: '120' }, { t: 'Vendas', v: '30' }], color: 'roxo' },
+  persona: { title: 'Marina, dona de loja', sub: '34 anos · loja de roupas no bairro', items: [{ t: 'Objetivo', v: 'Vender mais pelo Instagram sem perder tempo' }, { t: 'Dor', v: 'Não sabe o que postar nem quanto investir' }, { t: 'Canal', v: 'Instagram e WhatsApp' }, { t: 'Objeção', v: 'Acha que anúncio é caro' }], color: 'rosa' },
+  calendario: { title: 'Calendário de conteúdo', sub: 'Semana tipo', labels: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'], items: [{ t: 'Dica rápida', v: 'Seg', s: 'Instagram' }, { t: 'Newsletter', v: 'Ter', s: 'E-mail' }, { t: 'Artigo do blog', v: 'Qua', s: 'Blog' }, { t: 'Prova social', v: 'Qui', s: 'Instagram' }, { t: 'Oferta da semana', v: 'Sex', s: 'WhatsApp' }], color: 'azul' },
   cultivos: { title: 'Verduras para espaço pequeno', sub: 'Ciclo até a colheita', labels: ['alface', 'rucula', 'espinafre', 'cenoura', 'rabanete', 'cebolinha', 'tomatecereja', 'morango'], unit: 'ciclo', dark: true, color: 'verde' },
   cartaz: { title: 'Energia solar no seu negócio', sub: 'Economia de até 95% na conta de luz', items: [{ t: 'Retorno', v: '4 anos' }, { t: 'Geração', v: '1.250 kWh/mês' }, { t: 'CO₂ evitado', v: '6 t/ano' }], color: 'verde' },
 };
@@ -23,7 +26,7 @@ export const WIDGET_DEFAULT: Record<string, Record<string, unknown>> = {
 export const WIDGET_SIZE: Record<string, { width: number; height: number }> = {
   metrica: { width: 220, height: 150 }, barras: { width: 300, height: 170 }, linha: { width: 300, height: 180 }, medidor: { width: 220, height: 210 },
   interruptor: { width: 220, height: 92 }, nivel: { width: 220, height: 110 }, status: { width: 280, height: 150 },
-  anel: { width: 220, height: 230 }, ranking: { width: 280, height: 220 }, pessoa: { width: 260, height: 200 }, cartaz: { width: 360, height: 420 }, midia: { width: 400, height: 230 }, cultivos: { width: 560, height: 420 },
+  anel: { width: 220, height: 230 }, ranking: { width: 280, height: 220 }, pessoa: { width: 260, height: 200 }, cartaz: { width: 360, height: 420 }, midia: { width: 400, height: 230 }, cultivos: { width: 560, height: 420 }, funil: { width: 420, height: 340 }, persona: { width: 320, height: 330 }, calendario: { width: 620, height: 300 },
 };
 
 /** Widgets novos nascem vazios: só o tipo, a cor e as escalas; os dados são da pessoa. */
@@ -41,4 +44,7 @@ export const WIDGET_EMPTY: Record<string, Record<string, unknown>> = {
   cartaz: { title: '', items: [], color: 'verde' },
   midia: { title: '', unit: '00:00', value: 0, dark: true },
   cultivos: { title: '', labels: [], unit: 'ciclo', dark: true, color: 'verde' },
+  funil: { title: 'Funil', items: [] },
+  persona: { title: 'Persona', items: [] },
+  calendario: { title: 'Calendário', labels: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'], items: [] },
 };

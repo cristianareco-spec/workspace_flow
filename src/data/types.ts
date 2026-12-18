@@ -162,7 +162,7 @@ export const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camer
 export type PinCat = (typeof PIN_CATS)[number];
 export type PinData = { label?: string; icon?: string; cat?: PinCat; color?: ColorName | 'tinta'; status?: string; on?: boolean } & ElStyle;
 /** Widget de painel: métrica, gráficos, medidor, interruptor, nível e lista de status. */
-export const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status', 'anel', 'ranking', 'pessoa', 'cartaz', 'midia', 'cultivos'] as const;
+export const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status', 'anel', 'ranking', 'pessoa', 'cartaz', 'midia', 'cultivos', 'funil', 'persona', 'calendario'] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export type WidgetData = {
   kind: WidgetKind; title: string; sub?: string; icon?: string; value?: number; unit?: string; min?: number; max?: number;
@@ -178,7 +178,7 @@ export type DocData = { title: string; pages: number; linked?: string; url?: str
 export type ImageData = { title: string; url?: string };
 export type MediaData = { title: string; minutes: number; seconds?: number; clip?: string; url?: string };
 export type LinkData = { title: string; url: string };
-export type ChecklistData = { title: string; items: { t: string; done: boolean }[] };
+export type ChecklistData = { title: string; items: { t: string; done: boolean }[]; /** Mostra todos os itens (não só 2 + 2). */ full?: boolean };
 
 /** Explicação presa a um ponto da tela ao vivo: ao elemento com esse nome (target) ou à posição (x, y de 0 a 1). */
 export type Hotspot = { id: string; title: string; text: string; target?: string; x?: number; y?: number; side?: 'left' | 'right' };

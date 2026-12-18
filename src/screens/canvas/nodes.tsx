@@ -695,9 +695,9 @@ export const ChecklistNode = memo(function ChecklistNode({ id, data }: P<Checkli
   const { update } = useCanvasActions();
   const done = data.items.filter((i) => i.done).length;
   // O card mostra os 2 últimos concluídos e os 2 primeiros pendentes, como no design.
-  const doneIdx = data.items.map((it, i) => (it.done ? i : -1)).filter((i) => i >= 0).slice(-2);
-  const openIdx = data.items.map((it, i) => (!it.done ? i : -1)).filter((i) => i >= 0).slice(0, 2);
-  const shown = [...doneIdx, ...openIdx];
+  const doneIdx = data.items.map((it, i) => (it.done ? i : -1)).filter((i) => i >= 0).slice(data.full ? 0 : -2);
+  const openIdx = data.items.map((it, i) => (!it.done ? i : -1)).filter((i) => i >= 0).slice(0, data.full ? undefined : 2);
+  const shown = data.full ? data.items.map((_, i) => i) : [...doneIdx, ...openIdx];
   const rest = data.items.length - shown.length;
   const toggle = (i: number) => update(id, { items: data.items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)) });
   return (

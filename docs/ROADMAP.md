@@ -109,6 +109,13 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - [x] Tela Entrar: conta do dono na primeira abertura, perfis da equipe, PIN opcional guardado embaralhado (PBKDF2), Sair.
 - [x] Papéis locais: Dono (tudo, não pode ser removido), Admin, Editor, Leitor (quadro só leitura).
 
+## 0.16 — Área de marketing (sem servidor)
+- [x] Área Marketing no Novo espaço com 8 modelos: estratégia completa, estrutura de gestão, funil e metas, personas e jornada, plano de 90 dias com calendário, automações, plano de campanha e painel escuro.
+- [x] Assistente de estratégia: 8 perguntas e o quadro sai montado, com metas calculadas por segmento (funil, valor dos clientes, CAC, retorno, verba por canal).
+- [x] Elementos novos: funil (conversão automática), persona e calendário de conteúdo por canal.
+- [x] O chat do Claude monta a mesma estratégia (ferramenta `montar_estrategia_marketing`).
+- [ ] Próximo: ligar o painel a dados reais (Meta Ads, Google Ads, GA4) quando houver servidor; testes A/B registrados no quadro.
+
 ## Depois — com servidor (adiado por decisão do dono)
 - [ ] Contas na nuvem: e-mail e senha, Google, link mágico, "esqueci a senha"; o dono definido no servidor.
 - [ ] Organização com convite por e-mail e link; planos (Grátis, Pro, Equipe) com limites.

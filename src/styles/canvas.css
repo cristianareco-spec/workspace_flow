@@ -1402,3 +1402,51 @@ textarea.sp-input { height: auto; }
 /* papel Leitor: sem ferramentas nem edição */
 .canvas-root.read-only .react-flow__node { pointer-events: auto; }
 .canvas-root.read-only .tb, .canvas-root.read-only .sp-panel, .canvas-root.read-only .sel-bar, .canvas-root.read-only .add-btn { display: none !important; }
+
+/* ---------- Marketing: funil, persona e calendário de conteúdo ---------- */
+.wg-funnel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 2px; }
+.wg-funnel-sub, .wg-cal-sub { font-size: 11px; margin: -4px 0 4px; }
+.wg-fn-row { position: relative; flex: 1; min-height: 26px; display: flex; align-items: stretch; }
+.wg-fn-bar { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--pc); color: #fff; border-radius: 4px; font-size: 12px; min-width: 0; padding: 0 22%; }
+.wg-fn-bar b { font-size: 15px; letter-spacing: -.01em; }
+.wg-fn-bar span { opacity: .92; }
+.wg-fn-conv { position: absolute; left: 0; top: -9px; z-index: 1; font: 600 10px var(--mono); color: var(--pc); background: var(--surface); padding: 0 4px; border-radius: 4px; }
+.wg-fn-note { position: absolute; right: 0; top: 50%; transform: translateY(-50%); max-width: 22%; font-size: 10px; color: var(--text-3); text-align: right; }
+.wg-dark .wg-fn-conv { background: transparent; }
+.wg-psn { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding-top: 2px; overflow: hidden; }
+.wg-av.lg { width: 54px; height: 54px; border-radius: 50%; font-size: 17px; }
+.wg-ps-rows { display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
+.wg-ps-row { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 12px; line-height: 1.35; }
+.wg-ps-k { display: inline-flex; align-items: center; gap: 5px; font-weight: 650; color: var(--pc); font-size: 11px; }
+.wg-ps-v { color: var(--text-2); }
+.wg-cal { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wg-cal-g { flex: 1; min-height: 0; display: grid; gap: 6px; }
+.wg-cal-col { display: flex; flex-direction: column; gap: 5px; min-width: 0; background: var(--surface-2); border-radius: 10px; padding: 6px; overflow: hidden; }
+.wg-dark .wg-cal-col { background: rgb(255 255 255 / .06); }
+.wg-cal-h { font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; padding: 0 2px 2px; }
+.wg-cal-it { display: flex; flex-direction: column; gap: 1px; padding: 6px 7px; border-radius: 8px; background: var(--surface); border-left: 3px solid var(--cc); font-size: 11.5px; min-width: 0; box-shadow: 0 1px 2px rgb(0 0 0 / .05); }
+.wg-dark .wg-cal-it { background: rgb(255 255 255 / .08); }
+.wg-cal-it b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.wg-cal-it small { color: var(--cc); font-size: 10px; font-weight: 600; }
+
+/* ---------- Assistente de estratégia de marketing ---------- */
+.tpl-mk .tpl-proj-art { color: #C2185B; background: color-mix(in srgb, #C2185B 7%, var(--surface)); }
+.mw { display: grid; grid-template-columns: minmax(0, 1fr) 260px; min-width: 0; min-height: 0; }
+.mw-form { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; overflow: auto; min-width: 0; }
+.mw-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.mw-f { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mw-f .field { width: 100%; }
+.mw-l { font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+.mw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mw-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 11px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.mw-chip small { color: var(--text-3); font-size: 10.5px; }
+.mw-chip:hover { border-color: var(--border-strong, var(--text-3)); }
+.mw-chip.on { background: #C2185B; border-color: #C2185B; color: #fff; }
+.mw-chip.on small { color: rgb(255 255 255 / .8); }
+.mw-prev { border-left: 1px solid var(--border); background: var(--surface-2); padding: 16px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.mw-fn { display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 4px 0 6px; }
+.mw-fn-r { background: #C2185B; color: #fff; border-radius: 6px; padding: 5px 8px; display: flex; gap: 6px; align-items: baseline; justify-content: center; font-size: 11px; min-width: 0; }
+.mw-fn-r b { font-size: 13px; }
+.mw-k { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--text-2); border-bottom: 1px dashed var(--border); padding-bottom: 6px; }
+.mw-k b { font-size: 15px; color: var(--text); }
+.mw-warn { display: flex; gap: 6px; font-size: 11.5px; color: #B54708; background: #FFF4E5; border-radius: 8px; padding: 7px 8px; }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { pegarEstrategia } from '../../data/marketing';
 import { canEdit, useMyRole } from '../../data/account';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -772,6 +773,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       }
       const tp = TEMPLATES.find((x) => x.id === modelo);
       if (tp) insertTemplate(tp);
+      else if (modelo.startsWith('mk-gerada-')) { const g = pegarEstrategia(modelo); if (g) insertTemplate({ id: modelo, cat: 'Marketing', ...g }); }
     }, 250);
     return () => window.clearTimeout(t);
   }, [modelo]); // eslint-disable-line react-hooks/exhaustive-deps

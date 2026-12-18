@@ -614,6 +614,16 @@ export const PinNode = memo(function PinNode({ id, data, selected }: P<PinData>)
 /* ---------- Widgets ---------- */
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const fmt = (v: number) => (Math.abs(v) >= 1000 ? v.toLocaleString('pt-BR', { maximumFractionDigits: 0 }) : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
+/** Número escrito como texto (12.000, 1,5 mil, 30%). */
+const numOf = (v?: string) => { const t = String(v ?? '').toLowerCase().replace(/\s/g, ''); const m = parseFloat(t.replace(/\.(?=\d{3})/g, '').replace(',', '.')) || 0; return /mil/.test(t) ? m * 1000 : /mi/.test(t) ? m * 1e6 : m; };
+const fmtNum = (n: number) => n >= 1e6 ? `${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : n >= 10000 ? `${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : n.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+/** Cor de cada canal no calendário de conteúdo. */
+const CHANNEL_COLOR: [RegExp, ColorName][] = [[/insta|reels|stories/i, 'rosa'], [/e-?mail|news/i, 'azul'], [/blog|seo|artigo|site/i, 'verde'], [/you ?tube|v[íi]deo|live/i, 'laranja'],
+  [/linked/i, 'azul'], [/tik ?tok|shorts/i, 'roxo'], [/whats|zap|sms/i, 'verde'], [/an[úu]ncio|ads|m[íi]dia|google|meta/i, 'amarelo'], [/podcast|evento|webinar/i, 'roxo']];
+const channelColor = (c?: string): ColorName => CHANNEL_COLOR.find(([r]) => r.test(c ?? ''))?.[1] ?? 'cinza';
+/** Iniciais só das palavras ("Carla, 34" → CA, "Diretora de operações" → DO). */
+const personaInitials = (t?: string) => { const w = String(t ?? '').split(/[\s,]+/).filter((x) => /^\p{L}/u.test(x) && !/^(de|da|do|e)$/i.test(x)); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] ?? '?').slice(0, 2)).toUpperCase(); };
+const PERSONA_IC: [RegExp, IconName][] = [[/objet|meta|quer/i, 'target'], [/dor|problema|medo/i, 'alert'], [/canal|onde/i, 'chat'], [/obje[çc]/i, 'stop'], [/gatilho|compra|decis/i, 'spark'], [/renda|or[çc]a|ticket/i, 'flag']];
 const STATUS_TONE = (s?: string) => (!s ? 'neutral' : /ok|ativo|online|saud|pronto|up|normal/i.test(s) ? 'ok' : /alert|erro|crit|down|falh|off/i.test(s) ? 'crit' : /warn|aviso|aten|lento|degrad/i.test(s) ? 'warn' : 'neutral');
 
 function Gauge({ v, min, max, w, color }: { v: number; min: number; max: number; w: number; color: string }) {
@@ -647,7 +657,7 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
   const hasValue = ['metrica', 'medidor', 'nivel', 'anel'].includes(k);
   const hasRange = ['medidor', 'nivel', 'anel'].includes(k);
   const hasSeries = ['metrica', 'barras', 'linha', 'cartaz'].includes(k);
-  const hasRows = ['status', 'ranking', 'pessoa', 'cartaz'].includes(k);
+  const hasRows = ['status', 'ranking', 'pessoa', 'cartaz', 'funil', 'persona', 'calendario'].includes(k);
   const [f, setF] = useState({
     title: data.title ?? '', sub: data.sub ?? '', value: String(data.value ?? ''), min: String(data.min ?? ''), max: String(data.max ?? ''), unit: data.unit ?? '', trend: data.trend ?? '',
     values: (data.values ?? []).join(', '), labels: k === 'cultivos' ? (data.labels ?? []).map((x) => CROP_INFO[x as CropKey]?.nome ?? x).join(', ') : (data.labels ?? []).join(', '),
@@ -661,23 +671,24 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
     ...(hasRange ? { min: Number(f.min) || 0, max: Number(f.max) || 100 } : {}),
     ...(hasSeries ? { values: nums(f.values) } : {}),
     ...(k === 'cultivos' ? { labels: f.labels.split(',').map(cropKeyOf).filter((x): x is CropKey => !!x), unit: f.unit || 'ciclo' } : {}),
-    ...(k === 'barras' || k === 'linha' ? { labels: f.labels.split(',').map((x) => x.trim()).filter(Boolean) } : {}),
+    ...(k === 'barras' || k === 'linha' || k === 'calendario' ? { labels: f.labels.split(',').map((x) => x.trim()).filter(Boolean) } : {}),
     ...(hasRows ? { items: f.rows.split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((r) => r[0]).map(([t, v, st]) => ({ t, ...(v ? { v } : {}), ...(st ? { s: st } : {}) })) } : {}),
   });
   const key = (e: React.KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Escape') onDone(null); if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save(); };
   return (
     <div className="wg-edit nodrag nowheel" onDoubleClick={(e) => e.stopPropagation()} onKeyDown={key}>
       <input value={f.title} onChange={set('title')} placeholder="Título" aria-label="Título" autoFocus />
-      <input value={f.sub} onChange={set('sub')} placeholder={k === 'pessoa' ? 'Cargo' : 'Detalhe'} aria-label="Detalhe" />
+      <input value={f.sub} onChange={set('sub')} placeholder={k === 'pessoa' ? 'Cargo' : k === 'persona' ? 'Perfil (idade, profissão, cidade)' : 'Detalhe'} aria-label="Detalhe" />
       {hasValue && <div className="row" style={{ gap: 6 }}><input value={f.value} onChange={set('value')} placeholder="Valor" aria-label="Valor" /><input value={f.unit} onChange={set('unit')} placeholder="Unidade" aria-label="Unidade" />{k === 'metrica' && <input value={f.trend} onChange={set('trend')} placeholder="+8%" aria-label="Tendência" />}</div>}
       {hasRange && <div className="row" style={{ gap: 6 }}><input value={f.min} onChange={set('min')} placeholder="Mínimo" aria-label="Mínimo" /><input value={f.max} onChange={set('max')} placeholder="Máximo" aria-label="Máximo" /></div>}
       {hasSeries && <input value={f.values} onChange={set('values')} placeholder="Série: 12, 18, 15, 22" aria-label="Série de valores" />}
+      {k === 'calendario' && <input value={f.labels} onChange={set('labels')} placeholder="Colunas: Seg, Ter, Qua, Qui, Sex" aria-label="Colunas" />}
       {(k === 'barras' || k === 'linha') && <input value={f.labels} onChange={set('labels')} placeholder="Rótulos: Seg, Ter, Qua" aria-label="Rótulos" />}
       {k === 'cultivos' && <textarea rows={3} value={f.labels} onChange={set('labels')} placeholder="Plantas: alface, tomate, cenoura, morango" aria-label="Plantas" />}
       {k === 'cultivos' && <select value={f.unit || 'ciclo'} onChange={set('unit')} aria-label="Informação de cada planta"><option value="ciclo">Ciclo até a colheita</option><option value="rebrota">Rebrota depois do corte</option><option value="vaso">Vaso mínimo (litros)</option><option value="caixa">Caixa mínima (cm)</option></select>}
       {k === 'ranking' && <input value={f.unit} onChange={set('unit')} placeholder="Unidade (pts)" aria-label="Unidade" />}
       {k === 'cartaz' && <PhotoPick value={f.img} onChange={(img) => setF((o) => ({ ...o, img }))} />}
-      {hasRows && <textarea rows={4} value={f.rows} onChange={set('rows')} placeholder={k === 'status' ? 'checkout-api | 980 ms | Alerta' : 'Nome | valor'} aria-label="Linhas" />}
+      {hasRows && <textarea rows={4} value={f.rows} onChange={set('rows')} placeholder={k === 'status' ? 'checkout-api | 980 ms | Alerta' : k === 'funil' ? 'Etapa | quantidade | observação' : k === 'persona' ? 'Objetivo | o que ela quer\nDor | o que incomoda\nCanal | onde está' : k === 'calendario' ? 'Post | coluna (Seg) | canal (Instagram)' : 'Nome | valor'} aria-label="Linhas" />}
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <label className="row" style={{ gap: 5, fontSize: 11 }}><input type="checkbox" checked={f.dark} onChange={(e) => setF((o) => ({ ...o, dark: e.target.checked }))} />Escuro (HUD)</label>
         <button className="btn sm" onClick={save}>Pronto</button>
@@ -692,7 +703,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
   const k = data.kind ?? 'metrica';
-  const NEW_SZ: Record<string, [number, number]> = { anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420], midia: [400, 230], cultivos: [560, 420] };
+  const NEW_SZ: Record<string, [number, number]> = { anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420], midia: [400, 230], cultivos: [560, 420], funil: [420, 340], persona: [320, 330], calendario: [620, 300] };
   const w = width || NEW_SZ[k]?.[0] || (k === 'status' ? 280 : k === 'barras' || k === 'linha' ? 300 : 220);
   const h = height || NEW_SZ[k]?.[1] || (k === 'interruptor' ? 92 : k === 'nivel' ? 110 : k === 'medidor' ? 210 : k === 'status' ? 60 + (data.items?.length ?? 3) * 30 : 150);
   const color = lnVar(data.color ?? 'acento');
@@ -870,6 +881,67 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
         <div className="wg-chips">{(data.items ?? []).map((it, i) => <span key={i} className="wg-glass"><small>{it.t}</small><b>{it.v}</b></span>)}</div>
       </div>
     );
+  } else if (k === 'funil') {
+    const items = data.items ?? [];
+    const n = items.length;
+    const vals = items.map((it) => numOf(it.v));
+    body = (
+      <div className="wg-funnel" style={{ ['--pc' as string]: color }}>
+        {data.sub && <span className="t3 wg-funnel-sub">{data.sub}</span>}
+        {items.map((it, i) => {
+          const top = 100 - (i * 62) / Math.max(1, n), bot = 100 - ((i + 1) * 62) / Math.max(1, n);
+          const conv = i > 0 && vals[i - 1] > 0 ? (vals[i] / vals[i - 1]) * 100 : null;
+          return (
+            <div key={i} className="wg-fn-row">
+              {conv != null && <span className="wg-fn-conv">↓ {conv.toLocaleString('pt-BR', { maximumFractionDigits: conv < 10 ? 1 : 0 })}%</span>}
+              <div className="wg-fn-bar" style={{ clipPath: `polygon(${(100 - top) / 2}% 0, ${100 - (100 - top) / 2}% 0, ${100 - (100 - bot) / 2}% 100%, ${(100 - bot) / 2}% 100%)`, opacity: 1 - (i / Math.max(1, n)) * 0.55 }}>
+                <b>{it.v ? fmtNum(vals[i]) : ''}</b><span className="ell">{it.t}</span>
+              </div>
+              {it.s && <small className="wg-fn-note ell">{it.s}</small>}
+            </div>
+          );
+        })}
+        {!n && <span className="t3">Dê dois cliques e escreva as etapas: Visitantes | 12000</span>}
+      </div>
+    );
+  } else if (k === 'persona') {
+    body = (
+      <div className="wg-psn" style={{ ['--pc' as string]: color }}>
+        <div className="row" style={{ gap: 10 }}>
+          <span className="wg-av lg" style={{ background: color }}>{personaInitials(data.title)}</span>
+          <span className="grow" style={{ minWidth: 0 }}><span className="mono t3" style={{ fontSize: 9.5, letterSpacing: '.08em' }}>PERSONA</span><b className="ell" style={{ display: 'block', fontSize: 15 }}>{data.title}</b><span className="t3" style={{ display: 'block', fontSize: 11.5 }}>{data.sub}</span></span>
+        </div>
+        <div className="wg-ps-rows">
+          {(data.items ?? []).map((it, i) => (
+            <div key={i} className="wg-ps-row">
+              <span className="wg-ps-k"><Icon name={PERSONA_IC.find(([r]) => r.test(it.t))?.[1] ?? 'spark'} size={12} />{it.t}</span>
+              <span className="wg-ps-v">{it.v}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  } else if (k === 'calendario') {
+    const cols = data.labels?.length ? data.labels : ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
+    const items = data.items ?? [];
+    const norm = (x?: string) => String(x ?? '').trim().toLowerCase().slice(0, 3);
+    body = (
+      <div className="wg-cal">
+        {data.sub && <span className="t3 wg-cal-sub">{data.sub}</span>}
+        <div className="wg-cal-g" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
+          {cols.map((c) => (
+            <div key={c} className="wg-cal-col">
+              <span className="wg-cal-h mono">{c}</span>
+              {items.filter((it) => norm(it.v) === norm(c)).map((it, i) => (
+                <span key={i} className="wg-cal-it" style={{ ['--cc' as string]: lnVar(channelColor(it.s)) }}>
+                  <b>{it.t}</b>{it.s && <small>{it.s}</small>}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   } else if (k === 'status') {
     body = (
       <div className="wg-list">
@@ -888,7 +960,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
       <Resizer selected={selected && !data.locked} minWidth={150} minHeight={70} />
       <div className={`el wg-el sel-able wg-${k}${data.dark ? ' wg-dark' : ''}${born}`} style={styleOf(data, { width: w, height: h })} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
-        {k !== 'cartaz' && k !== 'pessoa' && k !== 'midia' && k !== 'cultivos' && !editing && <div className="wg-hd">
+        {k !== 'cartaz' && k !== 'pessoa' && k !== 'midia' && k !== 'cultivos' && k !== 'persona' && !editing && <div className="wg-hd">
           {data.icon && <span className="wg-ic" style={{ color }}><Glyph name={data.icon} size={14} /></span>}
           <span className="ell wg-t">{data.title || <span className="t3">Título</span>}</span>
           {k === 'metrica' && data.sub && <span className="t3 ell" style={{ marginLeft: 'auto', fontSize: 11 }}>{data.sub}</span>}

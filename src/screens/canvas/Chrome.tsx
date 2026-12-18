@@ -441,10 +441,10 @@ export type QuickKind =
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
   | 'embed' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
-  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
+  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
-export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio' | 'Dev'; icon?: IconName; key?: string }> = {
+export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio' | 'Dev' | 'Marketing'; icon?: IconName; key?: string }> = {
   step: { label: 'Etapa', kind: 'step', w: 280, h: 104, group: 'Fluxo', icon: 'step', key: 'E' },
   decision: { label: 'Decisão', kind: 'decision', w: 240, h: 84, group: 'Fluxo', icon: 'dec', key: 'D' },
   shape: { label: 'Caixa', kind: 'shape', extra: { shape: 'round' }, w: 170, h: 88, group: 'Fluxo' },
@@ -479,6 +479,9 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'w-pessoa': { label: 'Cartão de pessoa', kind: 'widget', extra: { kind: 'pessoa' }, w: 260, h: 200, group: 'Widgets' },
   'w-cartaz': { label: 'Cartaz com chips', kind: 'widget', extra: { kind: 'cartaz' }, w: 360, h: 420, group: 'Widgets' },
   'w-cultivos': { label: 'Cartaz de verduras (desenhadas)', kind: 'widget', extra: { kind: 'cultivos' }, w: 560, h: 420, group: 'Widgets' },
+  'w-funil': { label: 'Funil de marketing e vendas', kind: 'widget', extra: { kind: 'funil' }, w: 420, h: 340, group: 'Marketing' },
+  'w-persona': { label: 'Persona (cliente ideal)', kind: 'widget', extra: { kind: 'persona' }, w: 320, h: 330, group: 'Marketing' },
+  'w-calendario': { label: 'Calendário de conteúdo', kind: 'widget', extra: { kind: 'calendario' }, w: 620, h: 300, group: 'Marketing' },
   'w-midia': { label: 'Tela de mídia (tempo e faixa)', kind: 'widget', extra: { kind: 'midia' }, w: 400, h: 230, group: 'Widgets' },
   'b-estufa': { label: 'Estufa', kind: 'build', extra: { kind: 'estufa' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
   'b-cobertura': { label: 'Cobertura', kind: 'build', extra: { kind: 'cobertura' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
@@ -508,7 +511,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'b-deposito': { label: 'Depósito de ferramentas', kind: 'build', extra: { kind: 'deposito' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
   'b-cabana': { label: 'Cabana', kind: 'build', extra: { kind: 'cabana' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
 };
-const Q_GROUPS = ['Fluxo', 'Cards', 'Dev', 'Apps', 'Conectar', 'Widgets', '3D e orçamento', 'Horta e sítio'] as const;
+const Q_GROUPS = ['Fluxo', 'Cards', 'Dev', 'Apps', 'Conectar', 'Widgets', 'Marketing', '3D e orçamento', 'Horta e sítio'] as const;
 const APP_SVG: Record<string, string> = {
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>',
   planilha: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17"/>',

@@ -10,7 +10,7 @@ const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'c
 const ICONS = ['usuario', 'usuarios', 'navegador', 'celular', 'desktop', 'servidor', 'api', 'banco', 'cache', 'fila', 'evento', 'funcao', 'container', 'nuvem', 'armazenamento', 'seguranca', 'balanceador', 'rede', 'ia', 'email', 'pagamento', 'monitoramento', 'codigo', 'integracao', 'documento', 'planilha', 'dinheiro', 'alvo', 'grafico', 'calendario', 'chat', 'caminhao', 'loja', 'engrenagem', 'ok', 'alerta', 'ideia', 'casa', 'predio', 'cama', 'sofa', 'mesa', 'vaso', 'chuveiro', 'pia', 'fogao', 'geladeira', 'armario', 'carro', 'arvore', 'piscina', 'escada', 'chave', 'luz', 'clima', 'termometro', 'energia', 'camera', 'som', 'agua', 'cadeado', 'wifi', 'tv', 'robo', 'kanban'];
 const APP_KINDS = ['email', 'planilha', 'documento', 'chat', 'kanban', 'navegador', 'codigo', 'terminal', 'painel'];
 const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camera', 'som', 'agua', 'limpeza', 'rede'];
-const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status', 'anel', 'ranking', 'pessoa', 'cartaz', 'midia', 'cultivos'];
+const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status', 'anel', 'ranking', 'pessoa', 'cartaz', 'midia', 'cultivos', 'funil', 'persona', 'calendario'];
 const BUILD_KINDS = ['estufa', 'cobertura', 'pergolado', 'tenda', 'galpao', 'solar', 'horta', 'oficina', 'celeiro', 'atelie', 'conteiner', 'cisterna', 'galinheiro', 'composteira', 'lenheiro', 'adega', 'deposito', 'cabana'];
 // Plantas do catálogo (src/data/crops.ts): ciclo, espaçamento, rebrota, vaso, treliça e rendimento.
 const CROPS = ['alface', 'rucula', 'espinafre', 'acelga', 'couve', 'mostarda', 'agriao', 'repolho', 'brocolis', 'couveflor', 'aipo', 'microverdes', 'coentro', 'cebolinha', 'salsa', 'manjericao', 'hortela', 'oregano', 'alho', 'alhoporo', 'cebola', 'cenoura', 'beterraba', 'rabanete', 'batata', 'tomate', 'tomatecereja', 'pimenta', 'pimentao', 'berinjela', 'quiabo', 'morango', 'pepino', 'vagem', 'ervilha', 'abobrinha', 'abobora', 'melao', 'melancia', 'cabaca', 'bucha', 'capuchinha', 'tagetes'];
@@ -77,6 +77,7 @@ const props = {
   data: { type: 'string', description: 'Data do marco, por exemplo 12 JAN.' },
   rotulo: { type: 'string', description: 'Rótulo curto: prazo da fase (ex.: 2 SEMANAS), etiqueta da nota (ex.: RISCO) ou texto no meio da seta.' },
   estado: { type: 'string', enum: ['concluida', 'ativa', 'proxima'], description: 'Situação da fase.' },
+  completo: { type: 'boolean', description: 'Checklist: true mostra todos os itens no card (padrão: 2 concluídos e 2 pendentes).' },
   itens: { type: 'array', items: { type: 'object', properties: { texto: { type: 'string' }, feito: { type: 'boolean' } }, required: ['texto'] } },
   url: { type: 'string', description: 'Link, ou endereço do sistema para tipo tela.' },
   abas: { type: 'array', description: 'Tela: mini abas do sistema (por exemplo Painel, Retenção). Cada uma abre o sistema real naquele endereço.', items: { type: 'object', properties: { titulo: { type: 'string' }, url: { type: 'string' }, explicacoes: { type: 'array', items: EXPLICACAO } }, required: ['url'] } },
@@ -120,7 +121,7 @@ const props = {
   linhas: { type: 'array', description: 'Grupo: linhas de serviço, textos "nome | detalhe" ou {nome, detalhe, cor, icone}; ligue a uma linha com "ref#N" (N começa em 1). Widget status: {nome, status (OK, Aviso, Alerta), valor}.', items: { anyOf: [{ type: 'string' }, { type: 'object', properties: { nome: { type: 'string' }, detalhe: { type: 'string' }, cor: { type: 'string', enum: COLORS }, icone: { type: 'string', enum: ICONS }, status: { type: 'string', description: 'OK, Aviso, Alerta, Erro…' }, valor: { type: 'string' } }, required: ['nome'] }] } },
   categoria: { type: 'string', enum: PIN_CATS, description: 'Pin: categoria do dispositivo (filtra as abas da vista 3D).' },
   ligado: { type: 'boolean', description: 'Pin ou widget interruptor: ligado/desligado.' },
-  widget: { type: 'string', enum: WIDGET_KINDS, description: 'Widget: metrica (número grande), barras, linha (gráfico), medidor (gauge), interruptor, nivel (slider), status (tabela de saúde), anel (meta circular em %: valor, maximo, unidade, detalhe), ranking (linhas {nome, valor} em ordem, com barras), pessoa (titulo = nome, detalhe = cargo, linhas {nome, valor} com 3 números, ligado = online), cartaz (pôster colorido: titulo grande, detalhe, valores opcionais e linhas {nome, valor} como chips de vidro). cultivos (cartaz de horta com verduras desenhadas: rotulos = chaves do catálogo de plantas, unidade = ciclo, rebrota, vaso ou caixa, que é a informação mostrada em cada planta). Use escuro: true para painel HUD ou fundo de terra.' },
+  widget: { type: 'string', enum: WIDGET_KINDS, description: 'Widget: metrica (número grande), barras, linha (gráfico), medidor (gauge), interruptor, nivel (slider), status (tabela de saúde), anel (meta circular em %: valor, maximo, unidade, detalhe), ranking (linhas {nome, valor} em ordem, com barras), pessoa (titulo = nome, detalhe = cargo, linhas {nome, valor} com 3 números, ligado = online), cartaz (pôster colorido: titulo grande, detalhe, valores opcionais e linhas {nome, valor} como chips de vidro). cultivos (cartaz de horta com verduras desenhadas: rotulos = chaves do catálogo de plantas, unidade = ciclo, rebrota, vaso ou caixa, que é a informação mostrada em cada planta). funil (etapas do funil de marketing e vendas: linhas {nome = etapa, valor = quantidade, status = observação}; a conversão entre etapas é calculada). persona (cliente ideal: titulo = nome da persona, detalhe = perfil, linhas {nome = Objetivo | Dor | Canal | Objeção | Gatilho, valor = texto}). calendario (calendário de conteúdo: rotulos = colunas, como Seg, Ter, Qua ou Sem 1, Sem 2; linhas {nome = post, valor = coluna, status = canal como Instagram, E-mail, Blog, YouTube, LinkedIn, TikTok, WhatsApp, Anúncio}). Use escuro: true para painel HUD ou fundo de terra.' },
   valor: { type: 'number', description: 'Widget: valor atual.' },
   unidade: { type: 'string', description: 'Widget: unidade (%, ms, °C, req/s).' },
   minimo: { type: 'number' },
@@ -223,6 +224,8 @@ const LIGACAO = { type: 'object', properties: {
           setas: { type: 'string', enum: ['fim', 'ambas', 'nenhuma'] }, pontos_nas_pontas: { type: 'boolean', description: 'Bolinhas nas duas pontas (estilo orquestração).' },
           animada: { type: 'boolean', description: 'Fluxo animado ao longo da linha.' },
           etiqueta: { type: 'string', enum: ['texto', 'pilula', 'numero'], description: 'Como o rótulo aparece: texto, pilula cheia colorida (TAP, ALIAS, SIM) ou numero em círculo (passo 1, 2, 3).' },
+          saida: { type: 'string', enum: ['cima', 'baixo', 'esquerda', 'direita'], description: 'Opcional: lado de onde a ligação sai (padrão: o mais perto). Em organogramas use saida baixo e entrada cima.' },
+          entrada: { type: 'string', enum: ['cima', 'baixo', 'esquerda', 'direita'], description: 'Opcional: lado por onde a ligação chega.' },
           de_linha: { type: 'number', description: 'Saída N (1 = primeira) de um agente, ou linha N de um grupo.' },
           para_linha: { type: 'number', description: 'Entrada N de um agente, ou linha N de um grupo.' },
         }, required: ['de', 'para'] };
@@ -266,6 +269,23 @@ const TOOLS = [
         relativo: { type: 'boolean', description: 'true: os x/y (ou x_m/y_m) informados valem só entre os elementos desta chamada, e o conjunto vai para um lugar livre do quadro. Use em plantas baixas.' },
       },
       required: ['espaco_id', 'elementos'],
+    },
+  },
+  {
+    name: 'montar_estrategia_marketing',
+    description: 'Monta no quadro a estratégia de marketing completa de um negócio, com metas calculadas: resumo, funil, CAC e retorno, verba por canal, estrutura do time com KPIs e rituais, personas e jornada, plano de 90 dias, calendário de conteúdo, automações (nutrição e pós-venda ou carrinho abandonado) e painel de métricas. Pergunte antes o que faltar (segmento, objetivo, ticket, orçamento e canais). Depois ajuste os textos com editar_elementos.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        ...where,
+        negocio: { type: 'string', description: 'Nome do negócio.' }, produto: { type: 'string', description: 'O que vende.' }, publico: { type: 'string', description: 'Para quem vende.' },
+        segmento: { type: 'string', enum: ['servicos', 'b2b', 'saas', 'ecommerce', 'infoproduto'], description: 'servicos = serviço ou negócio local; b2b = empresa para empresa; saas = software ou assinatura; ecommerce = loja virtual; infoproduto = curso.' },
+        objetivo: { type: 'string', enum: ['leads', 'vendas', 'lancamento', 'marca'] },
+        ticket: { type: 'number', description: 'Valor médio de uma venda em reais.' }, orcamento: { type: 'number', description: 'Orçamento mensal de marketing em reais.' },
+        canais: { type: 'array', items: { type: 'string', enum: ['instagram', 'tiktok', 'youtube', 'linkedin', 'google', 'meta', 'email', 'whatsapp', 'blog'] } },
+        equipe: { type: 'string', enum: ['solo', 'pequena', 'completa'], description: 'solo = o dono faz com freelancers; pequena = 2 a 4 pessoas; completa = 5 ou mais.' },
+      },
+      required: ['espaco_id', 'negocio', 'segmento', 'objetivo', 'ticket', 'orcamento', 'canais'],
     },
   },
   {

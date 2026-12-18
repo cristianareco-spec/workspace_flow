@@ -11,6 +11,8 @@ import { useTrama } from '../data/store';
 import { desktop } from '../platform';
 import { TEMPLATES, buildTemplate } from './canvas/templates';
 import { Thumb } from './canvas/extras';
+import { MarketingWizard } from './MarketingWizard';
+import { guardarEstrategia } from '../data/marketing';
 import type { TramaNode } from '../data/types';
 
 type Area = { id: string; t: string; s: string; icon: IconName; color: string; tpl: string[] };
@@ -18,6 +20,7 @@ export const AREAS: Area[] = [
   { id: 'dev', t: 'Dev e software', s: 'Telas, fluxos, agentes de IA e o código real', icon: 'monitor', color: '#7C4DFF', tpl: ['dv-estacao', 'dv-app', 'dv-cadastro', 'dv-pipeline', 'dv-player', 'a-web'] },
   { id: 'imovel', t: 'Imóvel e construção', s: 'Plantas, casa inteligente, obra e orçamento', icon: 'frame', color: '#F26B1D', tpl: ['i-apto', 'i-casa', 'i-smart', 'i-ficha', 'b-galpao', 'c3-torre'] },
   { id: 'solar', t: 'Energia solar', s: 'Usinas, baterias, rede e proposta comercial', icon: 'sun', color: '#2E9E4F', tpl: ['c3-solar', 'c3-pv', 'c3-bess', 'c3-comunidade', 'hud-cartaz-solar', 'b-solar'] },
+  { id: 'marketing', t: 'Marketing', s: 'Estratégia, time, funil, conteúdo e automações', icon: 'target', color: '#C2185B', tpl: ['mk-estrategia', 'mk-estrutura', 'mk-funil', 'mk-automacao', 'mk-plano', 'mk-personas', 'mk-campanha', 'mk-painel'] },
   { id: 'logistica', t: 'Logística', s: 'Armazém, rotas, frota e operação', icon: 'route', color: '#E8590C', tpl: ['c3-logistica', 'c3-armazem', 'hud-implantacao', 'p-atend', 'p-compras'] },
   { id: 'dados', t: 'Dados e TI', s: 'Arquitetura, data center, linhagem e observabilidade', icon: 'stack', color: '#1E88E5', tpl: ['c3-dados', 'c3-datacenter', 'dv-linhagem', 'a-data', 'd-obs', 'dv-tokens'] },
   { id: 'horta', t: 'Horta e sítio', s: 'Canteiros, estufas, água e construções de madeira', icon: 'leaf', color: '#43A047', tpl: ['hs-horta-urbana', 'hs-sitio', 'hs-horta-familiar', 'hs-chuva', 'hs-estufa-vidro'] },
@@ -29,6 +32,7 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [area, setArea] = useState(AREAS[0].id);
   const [name, setName] = useState('');
+  const [wizard, setWizard] = useState(false);
   const a = AREAS.find((x) => x.id === area)!;
   const list = useMemo(() => a.tpl.map((id) => TEMPLATES.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t), [a]);
   const thumbs = useMemo(() => new Map(list.map((t) => { try { return [t.id, buildTemplate(t).nodes] as const; } catch { return [t.id, [] as TramaNode[]] as const; } })), [list]);
@@ -50,18 +54,31 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
           <nav className="ns-areas" aria-label="Área do projeto">
             <div className="mono t3" style={{ padding: '2px 8px 6px' }}>QUAL É O PROJETO?</div>
             {AREAS.map((x) => (
-              <button key={x.id} className={`ns-area${x.id === area ? ' on' : ''}`} aria-pressed={x.id === area} onClick={() => setArea(x.id)} style={{ ['--ac' as string]: x.color }}>
+              <button key={x.id} className={`ns-area${x.id === area ? ' on' : ''}`} aria-pressed={x.id === area} onClick={() => { setArea(x.id); setWizard(false); }} style={{ ['--ac' as string]: x.color }}>
                 <span className="ns-ic"><Icon name={x.icon} size={16} /></span>
                 <span><b>{x.t}</b><small>{x.s}</small></span>
               </button>
             ))}
           </nav>
-          <div className="ns-main">
+          {wizard ? (
+            <MarketingWizard initialName={name} onBack={() => setWizard(false)} onDone={(b) => {
+              const id = createSpace(name.trim() || `Marketing · ${b.negocio}`);
+              navigate(`/espacos/${id}?modelo=${guardarEstrategia(b)}`);
+              onClose();
+            }} />
+          ) : <div className="ns-main">
             <div className="row" style={{ justifyContent: 'space-between', gap: 10 }}>
               <span><b style={{ fontSize: 14 }}>Recomendados para {a.t.toLowerCase()}</b><span className="t3" style={{ display: 'block', fontSize: 12 }}>Comece por um modelo pronto e troque o que quiser. A IA também monta a partir deles.</span></span>
               <button className="btn" onClick={() => go()} autoFocus><Icon name="plus" />Começar em branco</button>
             </div>
             <div className="ns-grid">
+              {a.id === 'marketing' && (
+                <button className="tpl-card tpl-proj tpl-mk" onClick={() => setWizard(true)} aria-label="Montar minha estratégia de marketing">
+                  <span className="tpl-thumb tpl-proj-art"><Icon name="spark" size={26} /><code>assistente</code></span>
+                  <b>Montar minha estratégia (assistente)</b>
+                  <span className="t3">Responda 8 perguntas e o Trama desenha metas, time, público, plano, calendário, automações e painel.</span>
+                </button>
+              )}
               {a.id === 'dev' && (
                 <button className="tpl-card tpl-proj" onClick={() => go(undefined, true)} disabled={!desktop?.dev} aria-label="Começar mapeando meu projeto de código">
                   <span className="tpl-thumb tpl-proj-art"><Icon name="folder" size={26} /><code>minha-pasta/</code></span>
@@ -77,7 +94,7 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
         </div>
       </div>
     </div>
