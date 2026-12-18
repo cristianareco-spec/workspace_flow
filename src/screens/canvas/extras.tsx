@@ -368,6 +368,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
     ['Desfazer', 'Ctrl+Z'], ['Refazer', 'Ctrl+Shift+Z ou Ctrl+Y'], ['Duplicar', 'Ctrl+D'], ['Selecionar tudo', 'Ctrl+A'], ['Excluir', 'Delete'],
     ['Copiar / colar', 'Ctrl+C / Ctrl+V'], ['Copiar / colar estilo', 'Ctrl+Alt+C / Ctrl+Alt+V'], ['Mover 1 px / 10 px', 'Setas / Shift+Setas'],
     ['Editar texto', 'Enter ou duplo clique'], ['Trava ângulo da seta', 'Shift ao arrastar ponta'],
+    ['Novo card ligado (botões +)', 'Clique no +'], ['Repetir o mesmo tipo', 'Shift + clique no +'],
   ]],
   ['Organizar', [
     ['Agrupar / desagrupar', 'Ctrl+G / Ctrl+Shift+G'], ['Travar / destravar', 'Ctrl+Shift+L'], ['Trazer para frente', 'Ctrl+]'], ['Enviar para trás', 'Ctrl+['],
@@ -375,7 +376,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
   ]],
   ['Visualizar', [
     ['Buscar', 'Ctrl+K'], ['Zoom 100%', 'Ctrl+0'], ['Aproximar / afastar', 'Ctrl+ / Ctrl−'], ['Encaixar na grade', "Ctrl+'"], ['Guias de alinhamento', 'Alt+S'],
-    ['Modo zen', 'Alt+Z'], ['Biblioteca', 'Alt+B'], ['Exportar (PNG, SVG, PDF, draw.io, Mermaid)', 'Ctrl+Shift+E'], ['Copiar como PNG', 'Shift+Alt+C'], ['Atalhos', '?'],
+    ['Modo zen', 'Alt+Z'], ['Biblioteca', 'Alt+B'], ['Exportar (PNG, SVG, PDF, draw.io, Mermaid)', 'Ctrl+Shift+E'], ['Copiar como PNG', 'Shift+Alt+C'], ['Vista 3D da planta', 'Shift+3'], ['Atalhos', '?'],
   ]],
 ];
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {

@@ -195,7 +195,7 @@ function facesOf(boxes: Box[], pr: ReturnType<typeof projector>) {
 /* ---------- Componente ---------- */
 const TAB_CATS: { k: 'todos' | PinCat; label: string }[] = [
   { k: 'todos', label: 'Tudo' }, { k: 'luz', label: 'Iluminação' }, { k: 'clima', label: 'Clima' }, { k: 'seguranca', label: 'Segurança' },
-  { k: 'energia', label: 'Energia' }, { k: 'camera', label: 'Câmeras' }, { k: 'som', label: 'Som' }, { k: 'agua', label: 'Água' }, { k: 'geral', label: 'Outros' },
+  { k: 'energia', label: 'Energia' }, { k: 'camera', label: 'Câmeras' }, { k: 'som', label: 'Som' }, { k: 'agua', label: 'Água' }, { k: 'limpeza', label: 'Limpeza' }, { k: 'rede', label: 'Rede' }, { k: 'geral', label: 'Outros' },
 ];
 
 export function View3D({ nodes, onClose, onUpdate, onInsert }: {

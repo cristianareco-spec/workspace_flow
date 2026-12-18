@@ -6,8 +6,13 @@ const { schema: MAP_SCHEMA, system: MAP_SYSTEM } = require('./map-schema.json');
 
 const COLORS = ['amarelo', 'laranja', 'rosa', 'roxo', 'azul', 'verde', 'cinza', 'branco'];
 const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document'];
-const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'comodo', 'abertura'];
-const ICONS = ['usuario', 'usuarios', 'navegador', 'celular', 'desktop', 'servidor', 'api', 'banco', 'cache', 'fila', 'evento', 'funcao', 'container', 'nuvem', 'armazenamento', 'seguranca', 'balanceador', 'rede', 'ia', 'email', 'pagamento', 'monitoramento', 'codigo', 'integracao', 'documento', 'planilha', 'dinheiro', 'alvo', 'grafico', 'calendario', 'chat', 'caminhao', 'loja', 'engrenagem', 'ok', 'alerta', 'ideia', 'casa', 'predio', 'cama', 'sofa', 'mesa', 'vaso', 'chuveiro', 'pia', 'fogao', 'geladeira', 'armario', 'carro', 'arvore', 'piscina', 'escada', 'chave'];
+const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'comodo', 'abertura', 'card', 'hub', 'app', 'grupo', 'pin', 'widget'];
+const ICONS = ['usuario', 'usuarios', 'navegador', 'celular', 'desktop', 'servidor', 'api', 'banco', 'cache', 'fila', 'evento', 'funcao', 'container', 'nuvem', 'armazenamento', 'seguranca', 'balanceador', 'rede', 'ia', 'email', 'pagamento', 'monitoramento', 'codigo', 'integracao', 'documento', 'planilha', 'dinheiro', 'alvo', 'grafico', 'calendario', 'chat', 'caminhao', 'loja', 'engrenagem', 'ok', 'alerta', 'ideia', 'casa', 'predio', 'cama', 'sofa', 'mesa', 'vaso', 'chuveiro', 'pia', 'fogao', 'geladeira', 'armario', 'carro', 'arvore', 'piscina', 'escada', 'chave', 'luz', 'clima', 'termometro', 'energia', 'camera', 'som', 'agua', 'cadeado', 'wifi', 'tv', 'robo', 'kanban'];
+const APP_KINDS = ['email', 'planilha', 'documento', 'chat', 'kanban', 'navegador', 'codigo', 'terminal', 'painel'];
+const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camera', 'som', 'agua', 'limpeza', 'rede'];
+const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status'];
+const FLOORS = ['nenhum', 'piso', 'madeira', 'porcelanato', 'marmore', 'carpete', 'cimento', 'grama', 'agua'];
+const WALLS = ['solida', 'tijolo', 'concreto', 'vidro', 'drywall', 'sem'];
 const LAYOUTS = ['cima-baixo', 'esquerda-direita', 'radial', 'linha', 'grade'];
 const HEADS = ['nenhuma', 'seta', 'triangulo', 'ponto', 'barra', 'losango'];
 
@@ -38,7 +43,7 @@ const props = {
   y: { type: 'number' },
   largura: { type: 'number' },
   altura: { type: 'number' },
-  cor: { type: 'string', enum: COLORS },
+  cor: { type: 'string', enum: [...COLORS, 'acento'], description: 'Cor do elemento. acento (cor da marca) vale para hub e widget.' },
   forma: { type: 'string', enum: SHAPES, description: 'Para tipo forma: rect, round (cartão), pill (início/fim), ellipse, diamond (decisão), hexagon (preparação), parallelogram (entrada/saída), cylinder (banco de dados), document.' },
   tamanho: { type: 'string', enum: ['s', 'm', 'l', 'xl'], description: 'Tamanho do texto (texto e forma).' },
   traco_a_mao: { type: 'boolean', description: 'Atalho para rugosidade 1 (traço de rascunho, feito à mão).' },
@@ -77,7 +82,34 @@ const props = {
   raia: { type: 'string', description: 'Elemento dentro de um processo com raias: nome da raia. Sem x/y, o app põe na raia e em colunas pela ordem das ligações.' },
   processo: { type: 'string', description: 'Ref ou id do elemento raias (padrão: o último criado).' },
   nome: { type: 'string', description: 'Cômodo: nome (Sala, Quarto 1, Cozinha...).' },
-  piso: { type: 'string', enum: ['nenhum', 'madeira', 'piso', 'grama', 'agua'], description: 'Cômodo: acabamento do piso (agua = piscina, grama = jardim).' },
+  piso: { type: 'string', enum: FLOORS, description: 'Cômodo: acabamento do piso (agua = piscina, grama = jardim).' },
+  paredes: { type: 'string', enum: WALLS, description: 'Cômodo: material das paredes (aparece na planta e na vista 3D).' },
+  espessura_parede_cm: { type: 'number', description: 'Cômodo: espessura da parede, 5 a 40 cm (padrão 15).' },
+  cor_parede: { type: 'string', enum: ['tinta', ...COLORS], description: 'Cômodo: cor das paredes.' },
+  pe_direito: { type: 'number', description: 'Cômodo: altura das paredes em metros, 2.2 a 4.5 (padrão 2.7), usada na vista 3D.' },
+  etiquetas: { type: 'array', description: 'Card: etiquetas coloridas. Textos ou {texto, cor}.', items: { anyOf: [{ type: 'string' }, { type: 'object', properties: { texto: { type: 'string' }, cor: { type: 'string', enum: COLORS } }, required: ['texto'] }] } },
+  pessoas: { type: 'array', items: { type: 'string' }, description: 'Card: nomes ou iniciais das pessoas (avatares).' },
+  comentarios: { type: 'number', description: 'Card: número de comentários.' },
+  anexos_qtd: { type: 'number', description: 'Card: número de anexos.' },
+  prioridade: { type: 'string', enum: ['alta', 'media', 'baixa'], description: 'Card: prioridade.' },
+  situacao: { type: 'string', description: 'Card: situação curta (ex.: Em andamento). Pin: estado do dispositivo (ex.: 22 °C).' },
+  cor_situacao: { type: 'string', enum: COLORS, description: 'Card: cor do selo de situação.' },
+  escuro: { type: 'boolean', description: 'Card: versão escura (destaque).' },
+  recolhido: { type: 'boolean', description: 'Card, hub ou grupo: recolhe o ramo (esconde o que sai dele).' },
+  formato_hub: { type: 'string', enum: ['circulo', 'hexagono', 'quadrado'], description: 'Hub: formato da fonte central.' },
+  brilho: { type: 'boolean', description: 'Hub: halo luminoso (padrão true).' },
+  app: { type: 'string', enum: APP_KINDS, description: 'App: tipo de janela (email, planilha, documento, chat, kanban, navegador, codigo, terminal, painel).' },
+  linhas: { type: 'array', description: 'Grupo: linhas de serviço, textos "nome | detalhe" ou {nome, detalhe, cor, icone}; ligue a uma linha com "ref#N" (N começa em 1). Widget status: {nome, status (OK, Aviso, Alerta), valor}.', items: { anyOf: [{ type: 'string' }, { type: 'object', properties: { nome: { type: 'string' }, detalhe: { type: 'string' }, cor: { type: 'string', enum: COLORS }, icone: { type: 'string', enum: ICONS }, status: { type: 'string', description: 'OK, Aviso, Alerta, Erro…' }, valor: { type: 'string' } }, required: ['nome'] }] } },
+  categoria: { type: 'string', enum: PIN_CATS, description: 'Pin: categoria do dispositivo (filtra as abas da vista 3D).' },
+  ligado: { type: 'boolean', description: 'Pin ou widget interruptor: ligado/desligado.' },
+  widget: { type: 'string', enum: WIDGET_KINDS, description: 'Widget: metrica (número grande), barras, linha (gráfico), medidor (gauge), interruptor, nivel (slider), status (tabela de saúde).' },
+  valor: { type: 'number', description: 'Widget: valor atual.' },
+  unidade: { type: 'string', description: 'Widget: unidade (%, ms, °C, req/s).' },
+  minimo: { type: 'number' },
+  maximo: { type: 'number' },
+  valores: { type: 'array', items: { type: 'number' }, description: 'Widget barras/linha: série de valores.' },
+  rotulos: { type: 'array', items: { type: 'string' }, description: 'Widget barras: rótulo de cada barra.' },
+  tendencia: { type: 'string', description: 'Widget métrica: variação, ex.: +12%.' },
   escala: { type: 'number', description: 'Cômodo: pixels por metro (padrão 50).' },
   largura_m: { type: 'number', description: 'Cômodo: largura em metros (vira pixels pela escala). Abertura: largura do vão.' },
   altura_m: { type: 'number', description: 'Cômodo: profundidade em metros.' },
@@ -87,6 +119,15 @@ const props = {
   rotacao: { type: 'number', enum: [0, 90, 180, 270], description: 'Abertura: 0 parede horizontal abrindo para cima, 180 abrindo para baixo, 90/270 parede vertical.' },
   inverter: { type: 'boolean', description: 'Abertura: espelha o lado da dobradiça.' },
 };
+
+const LIGACAO = { type: 'object', properties: {
+          de: { type: 'string', description: 'Id ou ref de origem. Para sair de uma linha de grupo: "ref#N".' }, para: { type: 'string' },
+          rotulo: { type: 'string' }, tracejada: { type: 'boolean' }, pontilhada: { type: 'boolean' },
+          cor: { type: 'string', enum: [...COLORS, 'acento'] }, formato: { type: 'string', enum: ['suave', 'cotovelo', 'curva', 'reta'] },
+          espessura: { type: 'number', enum: [1, 2, 3] }, ponta: { type: 'string', enum: ['seta', 'triangulo', 'ponto', 'losango', 'barra'] },
+          setas: { type: 'string', enum: ['fim', 'ambas', 'nenhuma'] }, pontos_nas_pontas: { type: 'boolean', description: 'Bolinhas nas duas pontas (estilo orquestração).' },
+          animada: { type: 'boolean', description: 'Fluxo animado ao longo da linha.' },
+        }, required: ['de', 'para'] };
 
 const TOOLS = [
   {
@@ -122,7 +163,7 @@ const TOOLS = [
       properties: {
         ...where,
         elementos: { type: 'array', items: { type: 'object', properties: { ref: { type: 'string', description: 'Apelido para usar em ligacoes ou fase.' }, tipo: { type: 'string', enum: KINDS }, ...props }, required: ['tipo'] } },
-        ligacoes: { type: 'array', items: { type: 'object', properties: { de: { type: 'string', description: 'Id ou ref de origem.' }, para: { type: 'string' }, rotulo: { type: 'string' }, tracejada: { type: 'boolean' } }, required: ['de', 'para'] } },
+        ligacoes: { type: 'array', items: LIGACAO },
         organizar: { type: 'string', enum: LAYOUTS, description: 'Organização automática dos elementos sem x/y, seguindo as ligações: cima-baixo (fluxos, organogramas, arquiteturas em camadas), esquerda-direita (processos, pipelines), radial (mapa mental: a ideia central no meio), linha (linha do tempo), grade (tabelas de banco, cartões). Prefira isto a calcular x/y.' },
         relativo: { type: 'boolean', description: 'true: os x/y (ou x_m/y_m) informados valem só entre os elementos desta chamada, e o conjunto vai para um lugar livre do quadro. Use em plantas baixas.' },
       },
@@ -153,7 +194,7 @@ const TOOLS = [
     description: 'Cria ligações (setas) entre elementos existentes.',
     input_schema: {
       type: 'object',
-      properties: { ...where, ligacoes: { type: 'array', items: { type: 'object', properties: { de: { type: 'string' }, para: { type: 'string' }, rotulo: { type: 'string' }, tracejada: { type: 'boolean' } }, required: ['de', 'para'] } } },
+      properties: { ...where, ligacoes: { type: 'array', items: LIGACAO } },
       required: ['espaco_id', 'ligacoes'],
     },
   },
@@ -216,6 +257,11 @@ Como trabalhar:
   • Estados e sequência: formas pill/round ligadas com rótulos do evento; organizar esquerda-direita.
   • Organograma: formas round com detalhe = cargo; cima-baixo. Mapa mental: ideia central com tamanho l e ramos; radial. Linha do tempo: marcos ou formas em ordem; linha.
   • Imóveis (planta baixa): escala 50 px = 1 m. Use relativo true e tipo comodo com x_m, y_m, largura_m, altura_m, cômodos encostados (paredes compartilhadas), a soma das áreas próxima da metragem pedida. Portas e janelas (tipo abertura) sobre as paredes: janela em parede externa, porta entre cômodos; rotacao 0/180 para paredes horizontais, 90/270 para verticais. Móveis com formas pequenas com icone (cama, sofa, mesa, vaso, chuveiro, pia, fogao, geladeira, armario, carro, arvore, piscina). Ao lado, uma nota com a ficha do imóvel (área total, quartos, banheiros, vagas, observações).
+  • Agente de IA orquestrando apps: um hub (icone robo, formato_hub circulo, cor acento) no centro e janelas tipo app ao redor (email, planilha, documento, chat, kanban, navegador, codigo, terminal, painel) com conteudo realista; ligações do hub para cada app com formato curva, pontos_nas_pontas true e rótulos curtos da ação (lê, escreve, envia). Organize radial.
+  • Projetos e equipes: tipo card com titulo, texto, etiquetas coloridas, pessoas, prioridade, situacao e comentarios; ligue cards pai → filhos (cima-baixo ou esquerda-direita). Cards e hubs recolhem o ramo (recolhido).
+  • Observabilidade e infraestrutura: tipo grupo com linhas de serviço ("api-gateway | 12 ms") e ícones; um hub hexagono como roteador central; ligações coloridas por linha ("ref#2") com rótulos de latência ou protocolo; widgets ao lado (metrica com tendencia, linha com valores, status com linhas ok/alerta/erro, medidor).
+  • Casa inteligente: planta com cômodos (paredes, cor_parede, pe_direito, piso) e tipo pin para dispositivos (categoria luz, clima, seguranca, camera, limpeza, energia, agua, som, rede; ligado) posicionados com x_m/y_m dentro dos cômodos; widgets interruptor, nivel e medidor ao lado. A pessoa abre a vista 3D (Shift+3) para ver a planta em perspectiva com os dispositivos.
+- Ligações têm estilo: cor, formato (suave, cotovelo, curva, reta), espessura 1–3, tracejada ou pontilhada, ponta, setas (fim, ambas, nenhuma), pontos_nas_pontas e animada (fluxo em movimento). Use cores para distinguir tipos de tráfego e animada para fluxos ativos.
 - O contexto da tela (espaço aberto, etapa, seleção) vem no começo de cada mensagem da pessoa.`;
 
-module.exports = { TOOLS, CHAT_SYSTEM, COLORS, SHAPES, KINDS };
+module.exports = { TOOLS, CHAT_SYSTEM, COLORS, SHAPES, KINDS, APP_KINDS, PIN_CATS, WIDGET_KINDS };

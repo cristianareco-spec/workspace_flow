@@ -681,6 +681,8 @@
 .pin-tail { width: 6px; height: 6px; border-radius: 50%; background: var(--pc); margin-top: 6px; opacity: 0.8; }
 .pin-label { position: absolute; top: 100%; margin-top: 4px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 500; box-shadow: var(--e1); display: inline-flex; gap: 6px; align-items: center; }
 .pin-label small { color: var(--text-3); font-size: 10.5px; }
+.pin-el .pin-label { opacity: 0; pointer-events: none; transition: opacity var(--t-fast); z-index: 2; }
+.pin-el:hover .pin-label, .pin-el.sel .pin-label, .pin-el.ed .pin-label, .pins-labels .pin-el .pin-label { opacity: 1; pointer-events: auto; }
 .pin-label input { width: 110px; }
 
 /* Widgets */

@@ -8,6 +8,8 @@ import { live } from './live';
 import { newNote, newTab, useLiveView } from '../screens/canvas/web';
 import { ROOM_SCALE, type Hotspot, type LanesData, type TableField, type WebData, type WebTab } from '../data/types';
 import { TECH_ICONS } from '../data/techIcons';
+import { APP_KINDS, FLOORS, PIN_CATS, WIDGET_KINDS } from '../data/types';
+import { APP_TITLE, WIDGET_DEFAULT, WIDGET_SIZE } from '../screens/canvas/defaults';
 import { autoLayout, LAYOUTS, type LayoutMode } from './autolayout';
 
 /**
@@ -26,7 +28,41 @@ const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)
 const KIND_IN: Record<string, TramaNode['type']> = {
   etapa: 'step', decisao: 'decision', marco: 'milestone', nota: 'note', texto: 'text', forma: 'shape', seta: 'line', checklist: 'checklist', link: 'link', fase: 'phase', tela: 'web',
   tabela: 'table', raias: 'lanes', comodo: 'room', abertura: 'opening',
+  card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget',
 };
+/* Ligações: estilo. */
+const ESHAPE_IN: Record<string, string> = { suave: 'smooth', cotovelo: 'elbow', curva: 'curve', reta: 'straight' };
+const EHEAD_IN: Record<string, string> = { seta: 'arrow', triangulo: 'triangle', ponto: 'dot', losango: 'diamond', barra: 'bar' };
+const ESHAPE_OUT = Object.fromEntries(Object.entries(ESHAPE_IN).map(([k, v]) => [v, k]));
+const EHEAD_OUT = Object.fromEntries(Object.entries(EHEAD_IN).map(([k, v]) => [v, k]));
+/** Propriedades de estilo de uma ligação (formato da IA → dados). */
+function edgeStyleIn(l: Rec): Rec {
+  const d: Rec = {};
+  if (l.rotulo !== undefined) d.label = str(l.rotulo) ? String(l.rotulo).toUpperCase() : undefined;
+  if (l.tracejada !== undefined) d.dashed = !!l.tracejada || undefined;
+  if (l.pontilhada !== undefined) d.dotted = !!l.pontilhada || undefined;
+  const c = str(l.cor);
+  if (c && (c === 'acento' || (COLORS as readonly string[]).includes(c))) d.color = c;
+  if (l.formato && ESHAPE_IN[String(l.formato)]) d.shape = ESHAPE_IN[String(l.formato)];
+  const w = num(l.espessura) ?? ({ fino: 1, medio: 2, grosso: 3 } as Rec)[String(l.espessura)] as number | undefined;
+  if (w != null) d.width = Math.max(1, Math.min(3, Math.round(w)));
+  if (l.ponta && EHEAD_IN[String(l.ponta)]) d.head = EHEAD_IN[String(l.ponta)];
+  if (l.setas && ['fim', 'ambas', 'nenhuma'].includes(String(l.setas))) d.arrows = l.setas === 'fim' ? 'end' : l.setas === 'ambas' ? 'both' : 'none';
+  if (l.pontos_nas_pontas !== undefined) d.dots = !!l.pontos_nas_pontas || undefined;
+  if (l.animada !== undefined) d.animated = !!l.animada || undefined;
+  return d;
+}
+function edgeStyleOut(e: TramaEdge): Rec {
+  const d = e.data ?? {};
+  return {
+    ...(d.label ? { rotulo: d.label } : {}), ...(d.dashed ? { tracejada: true } : {}), ...(d.dotted ? { pontilhada: true } : {}),
+    ...(d.color ? { cor: d.color } : {}), ...(d.shape ? { formato: ESHAPE_OUT[d.shape] } : {}), ...(d.width ? { espessura: d.width } : {}),
+    ...(d.head ? { ponta: EHEAD_OUT[d.head] } : {}), ...(d.arrows ? { setas: d.arrows === 'end' ? 'fim' : d.arrows === 'both' ? 'ambas' : 'nenhuma' } : {}),
+    ...(d.dots ? { pontos_nas_pontas: true } : {}), ...(d.animated ? { animada: true } : {}),
+    ...(e.sourceHandle && /^r\d+-/.test(e.sourceHandle) ? { de_linha: Number(e.sourceHandle.slice(1).split('-')[0]) + 1 } : {}),
+    ...(e.targetHandle && /^r\d+-/.test(e.targetHandle) ? { para_linha: Number(e.targetHandle.slice(1).split('-')[0]) + 1 } : {}),
+  };
+}
 /* Estilos de desenho: nomes da IA ↔ dados do quadro. */
 const HEAD_IN: Record<string, string> = { nenhuma: 'none', seta: 'arrow', triangulo: 'triangle', ponto: 'dot', barra: 'bar', losango: 'diamond' };
 const FILL_IN: Record<string, string> = { nenhum: 'none', solido: 'solid', hachura: 'hachure', hachura_cruzada: 'cross-hatch', pontos: 'dots', zigue_zague: 'zigzag' };
@@ -64,7 +100,9 @@ const DEFAULT_SIZE: Record<string, { w: number; h: number }> = {
   shape: { w: 170, h: 88 }, line: { w: 200, h: 40 }, checklist: { w: 280, h: 150 }, link: { w: 260, h: 64 }, phase: { w: 1000, h: 880 },
   doc: { w: 280, h: 170 }, image: { w: 220, h: 150 }, media: { w: 280, h: 180 }, draw: { w: 100, h: 100 }, web: { w: 480, h: 380 },
   table: { w: 240, h: 110 }, lanes: { w: 1100, h: 454 }, room: { w: 200, h: 150 }, opening: { w: 40, h: 40 },
+  card: { w: 300, h: 190 }, hub: { w: 150, h: 170 }, app: { w: 340, h: 240 }, group: { w: 250, h: 136 }, pin: { w: 36, h: 44 }, widget: { w: 220, h: 150 },
 };
+const groupH = (n: number) => 42 + Math.max(1, n) * 30 + 8;
 /** Altura de uma tabela pelo número de campos. */
 const tableH = (n: number) => 46 + Math.max(1, n) * 25;
 
@@ -104,7 +142,9 @@ const absOf = (n: TramaNode, all: TramaNode[]) => {
 const sizeOf = (n: TramaNode) => {
   const d = n.data as Rec;
   if (n.type === 'phase') return { w: Number(d.w) || 1000, h: Number(d.h) || 880 };
-  const def = DEFAULT_SIZE[n.type!] ?? { w: 240, h: 100 };
+  let def = DEFAULT_SIZE[n.type!] ?? { w: 240, h: 100 };
+  if (n.type === 'group') def = { w: def.w, h: d.collapsed ? 46 : groupH(((d.rows as unknown[]) ?? []).length) };
+  if (n.type === 'widget') { const ws = WIDGET_SIZE[String(d.kind)]; if (ws) def = { w: ws.width, h: d.kind === 'status' ? 60 + 30 * (((d.items as unknown[]) ?? []).length || 3) : ws.height }; }
   return { w: n.width ?? n.measured?.width ?? def.w, h: n.height ?? n.measured?.height ?? def.h };
 };
 
@@ -160,6 +200,22 @@ function describe(n: TramaNode, all: TramaNode[]) {
     out.largura_m = +(sz.w / sc).toFixed(2); out.altura_m = +(sz.h / sc).toFixed(2); out.area_m2 = +((sz.w / sc) * (sz.h / sc)).toFixed(2);
   }
   if (n.type === 'opening') { out.tipo_abertura = d.kind; out.rotacao = d.rot ?? 0; if (d.flip) out.inverter = true; }
+  if (n.type === 'room') { out.paredes = d.wall ?? 'solida'; out.espessura_parede_cm = d.wallCm ?? 15; if (d.wallColor) out.cor_parede = d.wallColor; out.pe_direito = d.height ?? 2.7; }
+  if (n.type === 'card') {
+    if (d.status) out.situacao = d.status; if (d.statusColor) out.cor_situacao = d.statusColor;
+    if (Array.isArray(d.tags)) out.etiquetas = (d.tags as { t: string; c?: string }[]).map((g) => ({ texto: g.t, ...(g.c ? { cor: g.c } : {}) }));
+    if (Array.isArray(d.people)) out.pessoas = d.people; if (d.comments) out.comentarios = d.comments; if (d.files) out.anexos_qtd = d.files;
+    if (d.priority) out.prioridade = d.priority; if (d.dark) out.escuro = true; if (d.collapsed) out.recolhido = true;
+  }
+  if (n.type === 'hub') { if (d.shape) out.formato_hub = d.shape; if (d.glow === false) out.brilho = false; if (d.collapsed) out.recolhido = true; }
+  if (n.type === 'app') { out.app = d.app; out.conteudo = d.content; }
+  if (n.type === 'group') { out.linhas = ((d.rows as { t: string; sub?: string; c?: string; icon?: string }[]) ?? []).map((r, i) => ({ linha: i + 1, nome: r.t, ...(r.sub ? { detalhe: r.sub } : {}), ...(r.c ? { cor: r.c } : {}), ...(r.icon ? { icone: r.icon } : {}) })); if (d.collapsed) out.recolhido = true; }
+  if (n.type === 'pin') { out.titulo = d.label; out.categoria = d.cat ?? 'geral'; out.ligado = d.on !== false; if (d.status) out.situacao = d.status; }
+  if (n.type === 'widget') {
+    out.widget = d.kind; for (const [a, b] of [['value', 'valor'], ['unit', 'unidade'], ['min', 'minimo'], ['max', 'maximo'], ['values', 'valores'], ['labels', 'rotulos'], ['trend', 'tendencia']] as const) if (d[a] != null) out[b] = d[a];
+    if (d.kind === 'interruptor') out.ligado = !!d.on;
+    if (Array.isArray(d.items)) { delete out.itens; out.linhas = (d.items as { t: string; s?: string; v?: string }[]).map((i) => ({ nome: i.t, ...(i.s ? { status: i.s } : {}), ...(i.v ? { valor: i.v } : {}) })); }
+  }
   if (n.type === 'web') {
     const w = d as unknown as WebData;
     out.aba_ativa = w.active ?? 0;
@@ -220,9 +276,69 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (p.vertical !== undefined) d.vertical = !!p.vertical;
   } else if (type === 'room') {
     set('name', str(p.nome ?? p.titulo ?? p.texto));
-    if (p.piso && ['nenhum', 'madeira', 'piso', 'grama', 'agua'].includes(String(p.piso))) d.floor = p.piso;
+    if (p.piso && (FLOORS as readonly string[]).includes(String(p.piso))) d.floor = p.piso;
     if (num(p.escala) != null) d.scale = Math.max(10, Math.min(200, num(p.escala)!));
     if (p.mostrar_area !== undefined) d.showArea = !!p.mostrar_area;
+    if (p.paredes && ['solida', 'tijolo', 'concreto', 'vidro', 'drywall', 'sem'].includes(String(p.paredes))) d.wall = p.paredes;
+    if (num(p.espessura_parede_cm) != null) d.wallCm = Math.max(5, Math.min(40, num(p.espessura_parede_cm)!));
+    const wc = str(p.cor_parede);
+    if (wc && (wc === 'tinta' || (COLORS as readonly string[]).includes(wc))) d.wallColor = wc;
+    if (num(p.pe_direito) != null) d.height = Math.max(2.2, Math.min(4.5, num(p.pe_direito)!));
+  } else if (type === 'card') {
+    set('title', str(p.titulo)); set('text', str(p.texto ?? p.conteudo));
+    const ic = str(p.icone); if (ic !== undefined) d.icon = TECH_ICONS[ic] ? ic : undefined;
+    if (p.situacao !== undefined) d.status = str(p.situacao) || undefined;
+    const sc2 = str(p.cor_situacao); if (sc2 && (COLORS as readonly string[]).includes(sc2)) d.statusColor = sc2;
+    if (Array.isArray(p.etiquetas)) d.tags = (p.etiquetas as unknown[]).map((g) => typeof g === 'string' ? { t: g } : { t: String((g as Rec).texto ?? ''), ...((COLORS as readonly string[]).includes(String((g as Rec).cor)) ? { c: (g as Rec).cor } : {}) }).filter((g) => g.t);
+    if (Array.isArray(p.pessoas)) d.people = (p.pessoas as unknown[]).map(String);
+    if (num(p.comentarios) != null) d.comments = Math.max(0, Math.round(num(p.comentarios)!));
+    if (num(p.anexos_qtd) != null) d.files = Math.max(0, Math.round(num(p.anexos_qtd)!));
+    if (p.prioridade !== undefined) d.priority = ['alta', 'media', 'baixa'].includes(String(p.prioridade)) ? p.prioridade : undefined;
+    if (p.escuro !== undefined) d.dark = !!p.escuro || undefined;
+    if (p.recolhido !== undefined) d.collapsed = !!p.recolhido || undefined;
+  } else if (type === 'hub') {
+    set('title', str(p.titulo ?? p.texto)); if (p.detalhe !== undefined) d.sub = str(p.detalhe) || undefined;
+    const ic = str(p.icone); if (ic !== undefined) d.icon = TECH_ICONS[ic] ? ic : undefined;
+    if (str(p.cor) === 'acento') d.color = 'acento';
+    if (p.formato_hub && ['circulo', 'hexagono', 'quadrado'].includes(String(p.formato_hub))) d.shape = p.formato_hub;
+    if (p.brilho !== undefined) d.glow = !!p.brilho;
+    if (p.recolhido !== undefined) d.collapsed = !!p.recolhido || undefined;
+  } else if (type === 'app') {
+    const a = str(p.app); if (a && (APP_KINDS as readonly string[]).includes(a)) { d.app = a; if (!p.titulo && !base.__keepTitle) d.title = APP_TITLE[a]; }
+    set('title', str(p.titulo)); if (p.conteudo !== undefined || p.texto !== undefined) d.content = str(p.conteudo ?? p.texto) ?? '';
+  } else if (type === 'group') {
+    set('title', str(p.titulo ?? p.texto));
+    const ic = str(p.icone); if (ic !== undefined) d.icon = TECH_ICONS[ic] ? ic : undefined;
+    if (Array.isArray(p.linhas)) d.rows = (p.linhas as unknown[]).map((r) => {
+      if (typeof r === 'string') { const [t, ...rest] = r.split('|'); const sub = rest.join('|').trim(); return sub ? { t: t.trim(), sub } : { t: t.trim() }; }
+      const o = r as Rec; const c = str(o.cor); const ic2 = str(o.icone);
+      return { t: String(o.nome ?? o.texto ?? ''), ...(str(o.detalhe) ? { sub: str(o.detalhe) } : {}), ...(c && (COLORS as readonly string[]).includes(c) ? { c } : {}), ...(ic2 && TECH_ICONS[ic2] ? { icon: ic2 } : {}) };
+    });
+    if (p.recolhido !== undefined) d.collapsed = !!p.recolhido || undefined;
+  } else if (type === 'pin') {
+    if (p.titulo !== undefined || p.texto !== undefined) d.label = str(p.titulo ?? p.texto);
+    if (p.categoria && (PIN_CATS as readonly string[]).includes(String(p.categoria))) d.cat = p.categoria;
+    const ic = str(p.icone); if (ic !== undefined) d.icon = TECH_ICONS[ic] ? ic : undefined;
+    if (p.ligado !== undefined) d.on = !!p.ligado;
+    if (p.situacao !== undefined) d.status = str(p.situacao) || undefined;
+  } else if (type === 'widget') {
+    const k = str(p.widget);
+    if (k && (WIDGET_KINDS as readonly string[]).includes(k) && k !== d.kind) {
+      // Troca de tipo: tira os valores padrão do tipo anterior (os que a pessoa não mudou) e põe os do novo.
+      const old = WIDGET_DEFAULT[String(d.kind)] ?? {};
+      for (const [kk, v] of Object.entries(old)) if (JSON.stringify(d[kk]) === JSON.stringify(v)) delete d[kk];
+      Object.assign(d, WIDGET_DEFAULT[k], { kind: k });
+    }
+    set('title', str(p.titulo)); if (p.detalhe !== undefined) d.sub = str(p.detalhe) || undefined;
+    const ic = str(p.icone); if (ic !== undefined) d.icon = TECH_ICONS[ic] ? ic : undefined;
+    if (str(p.cor) === 'acento') d.color = 'acento';
+    set('value', num(p.valor)); set('min', num(p.minimo)); set('max', num(p.maximo));
+    if (p.unidade !== undefined) d.unit = str(p.unidade) || undefined;
+    if (p.tendencia !== undefined) d.trend = str(p.tendencia) || undefined;
+    if (Array.isArray(p.valores)) d.values = (p.valores as unknown[]).map(Number).filter(Number.isFinite);
+    if (Array.isArray(p.rotulos)) d.labels = (p.rotulos as unknown[]).map(String);
+    if (p.ligado !== undefined) d.on = !!p.ligado;
+    if (Array.isArray(p.linhas)) d.items = (p.linhas as unknown[]).map((r) => typeof r === 'string' ? { t: r } : { t: String((r as Rec).nome ?? ''), ...(str((r as Rec).status) ? { s: str((r as Rec).status) } : {}), ...(str((r as Rec).valor) ? { v: str((r as Rec).valor) } : {}) });
   } else if (type === 'opening') {
     const k = String(p.tipo_abertura ?? '');
     if (['porta', 'porta-dupla', 'correr', 'janela'].includes(k)) d.kind = k;
@@ -318,6 +434,12 @@ function defaults(type: string, n: string): Rec {
     case 'lanes': return { title: 'Processo', lanes: ['Cliente', 'Atendimento'], color: 'cinza' };
     case 'room': return { name: 'Cômodo', floor: 'piso' };
     case 'opening': return { kind: 'porta', rot: 0 };
+    case 'card': return { title: 'Card' };
+    case 'hub': return { title: 'Hub', icon: 'robo', color: 'acento', shape: 'circulo' };
+    case 'app': return { app: 'documento', title: APP_TITLE.documento, content: '' };
+    case 'group': return { title: 'Grupo', icon: 'servidor', color: 'azul', rows: [] };
+    case 'pin': return { cat: 'geral', on: true };
+    case 'widget': return { kind: 'metrica', ...WIDGET_DEFAULT.metrica };
     default: return {};
   }
 }
@@ -379,15 +501,30 @@ function freeSpot(nodes: TramaNode[], parent: TramaNode | undefined, w: number, 
 
 function linkEdges(list: unknown, ids: Map<string, string>, nodes: TramaNode[]): TramaEdge[] {
   if (!Array.isArray(list)) return [];
+  // "ref#3" ou de_linha/para_linha: liga a uma linha de um grupo de serviços (1 = primeira).
+  const split = (v: unknown, row: unknown): [string, number | undefined] => {
+    const t = String(v); const m = t.match(/^(.*)#(\d+)$/);
+    const r = num(row);
+    return m ? [m[1], Number(m[2])] : [t, r != null ? r : undefined];
+  };
   return (list as Rec[]).map((l) => {
-    const s = ids.get(String(l.de)) ?? String(l.de);
-    const t = ids.get(String(l.para)) ?? String(l.para);
+    const [ds, rs] = split(l.de, l.de_linha), [dt, rt] = split(l.para, l.para_linha);
+    const s = ids.get(ds) ?? ds;
+    const t = ids.get(dt) ?? dt;
     const a = nodes.find((n) => n.id === s);
     const b = nodes.find((n) => n.id === t);
     if (!a || !b) throw new Error(`Ligação inválida: "${l.de}" → "${l.para}" (id ou ref não encontrado).`);
     const pa = absOf(a, nodes), pb = absOf(b, nodes);
-    const [sh, th] = handles({ ...pa, ...sizeOf(a) }, { ...pb, ...sizeOf(b) });
-    return { id: eid(), source: s, target: t, sourceHandle: sh, targetHandle: th, type: 'flow', data: { ...(l.rotulo ? { label: String(l.rotulo).toUpperCase() } : {}), ...(l.tracejada ? { dashed: true } : {}) } };
+    let [sh, th] = handles({ ...pa, ...sizeOf(a) }, { ...pb, ...sizeOf(b) });
+    const rowHandle = (n: TramaNode, r: number | undefined, other: { x: number }, self: { x: number }) => {
+      if (r == null || n.type !== 'group') return undefined;
+      const rows = ((n.data as Rec).rows as unknown[]) ?? [];
+      if (r < 1 || r > rows.length) throw new Error(`Linha ${r} não existe no grupo "${String((n.data as Rec).title)}" (tem ${rows.length}).`);
+      return `r${r - 1}-${other.x >= self.x + sizeOf(n).w / 2 ? 'r' : 'l'}`;
+    };
+    sh = rowHandle(a, rs, pb, pa) ?? sh;
+    th = rowHandle(b, rt, pa, pb) ?? th;
+    return { id: eid(), source: s, target: t, sourceHandle: sh, targetHandle: th, type: 'flow', data: edgeStyleIn(l) as TramaEdge['data'] };
   });
 }
 
@@ -398,6 +535,7 @@ function rehandle(edges: TramaEdge[], nodes: TramaNode[], moved: Set<string>) {
     if (!moved.has(e.source) && !moved.has(e.target)) return e;
     const a = nodes.find((n) => n.id === e.source), b = nodes.find((n) => n.id === e.target);
     if (!a || !b || e.data?.attach) return e;
+    if (/^r\d+-/.test(e.sourceHandle ?? '') || /^r\d+-/.test(e.targetHandle ?? '')) return e;
     const [sh, th] = handles({ ...absOf(a, nodes), ...sizeOf(a) }, { ...absOf(b, nodes), ...sizeOf(b) });
     return { ...e, sourceHandle: sh, targetHandle: th };
   });
@@ -439,12 +577,18 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
     if (type === 'table') def = { w: 240, h: tableH((data.fields as unknown[]).length) };
     if (type === 'lanes') def = { w: 1100, h: LANE_TOP + 140 * (data.lanes as unknown[]).length };
     if (type === 'opening') { const o = OPENING_SIZE[String(data.kind)] ?? OPENING_SIZE.porta; const side = data.rot === 90 || data.rot === 270; const vao = m('largura_m') ?? o.w; def = side ? { w: o.h, h: vao } : { w: vao, h: o.h }; }
+    if (type === 'group') def = { w: 250, h: groupH(((data.rows as unknown[]) ?? []).length) };
+    if (type === 'widget') { const ws = WIDGET_SIZE[String(data.kind)] ?? { width: 220, height: 150 }; def = { w: ws.width, h: String(data.kind) === 'status' ? 60 + 30 * (((data.items as unknown[]) ?? []).length || 3) : ws.height }; }
+    if (type === 'app') def = data.app === 'kanban' ? { w: 420, h: 250 } : data.app === 'planilha' ? { w: 380, h: 230 } : data.app === 'painel' ? { w: 360, h: 200 } : { w: 340, h: 240 };
+    if (type === 'card') def = { w: 300, h: 150 + (data.text ? 40 : 0) + ((data.tags as unknown[] | undefined)?.length || data.status ? 30 : 0) };
     if (type === 'shape' && data.icon && data.sub) def = { w: 180, h: 110 };
     else if (type === 'shape' && data.icon) def = { w: 170, h: 96 };
     const w = num(e.largura) ?? (type === 'opening' ? def.w : m('largura_m')) ?? def.w;
     const h = num(e.altura) ?? (type === 'opening' ? def.h : m('altura_m')) ?? def.h;
     if (type === 'phase') { data.w = Math.round(w); data.h = Math.round(h); }
-    const ex = num(e.x) ?? m('x_m'), ey = num(e.y) ?? m('y_m');
+    let ex = num(e.x) ?? m('x_m'), ey = num(e.y) ?? m('y_m');
+    // Pin em metros: x_m/y_m é o ponto do dispositivo (a ponta), não o canto.
+    if (type === 'pin' && num(e.x) == null && ex != null && ey != null) { ex -= w / 2; ey -= h * 0.8; }
     let pos: { x: number; y: number };
     const bucket = placed.get(parent?.id ?? '') ?? [];
     if (ex != null && ey != null) { pos = parent ? { x: ex - parent.position.x, y: ey - parent.position.y } : { x: ex, y: ey }; explicit.add(id); }
@@ -467,6 +611,9 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
       ...(type === 'lanes' ? { width: w, height: h, zIndex: -1, dragHandle: '.lanes-hd' } : {}),
       ...(['note', 'shape', 'text', 'table', 'room', 'opening'].includes(type!) && (e.largura || e.altura || e.largura_m || e.altura_m || ['shape', 'table', 'room', 'opening'].includes(type!)) ? { width: w, height: h } : {}),
       ...(type === 'web' ? { width: w } : {}),
+      ...(['hub', 'app', 'widget'].includes(type!) ? { width: w, height: h } : {}),
+      ...(['card', 'group'].includes(type!) && (e.largura || e.altura) ? { width: w } : {}),
+      ...(type === 'pin' ? { zIndex: 5 } : {}),
     });
   }
   const linkPairs = (Array.isArray(links) ? (links as Rec[]) : []).map((l) => [ids.get(String(l.de)) ?? String(l.de), ids.get(String(l.para)) ?? String(l.para)] as [string, string]);
@@ -563,7 +710,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       const out = {
         espaco: { id: t.space.id, nome: t.space.name, tipo: t.space.kind }, ...(t.step ? { etapa: { id: t.step.id, titulo: (t.step.data as StepData).title } } : {}),
         elementos: t.board.nodes.map((n) => describe(n, t.board.nodes)),
-        ligacoes: t.board.edges.filter((e) => !e.data?.attach).map((e) => ({ id: e.id, de: e.source, para: e.target, ...(e.data?.label ? { rotulo: e.data.label } : {}), ...(e.data?.dashed ? { tracejada: true } : {}) })),
+        ligacoes: t.board.edges.filter((e) => !e.data?.attach).map((e) => ({ id: e.id, de: e.source, para: e.target, ...edgeStyleOut(e) })),
       };
       return { output: out, summary: `Leu ${t.board.nodes.length} elementos de ${t.step ? 'uma etapa' : t.space.name}` };
     }
@@ -659,6 +806,16 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
           const sz = sizeOf(cur);
           const w = num(m.largura) ?? sz.w, h = num(m.altura) ?? sz.h;
           next = cur.type === 'phase' ? { ...next, style: { ...next.style, width: w, height: h }, data: { ...next.data, w, h } } : { ...next, width: w, height: h };
+        } else if (cur.type === 'widget' && m.widget && (next.data as Rec).kind !== (cur.data as Rec).kind) {
+          // Mudou o tipo do widget: volta ao tamanho padrão do novo tipo.
+          const k = String((next.data as Rec).kind), ws = WIDGET_SIZE[k] ?? { width: 220, height: 150 };
+          next = { ...next, width: ws.width, height: k === 'status' ? 60 + 30 * ((((next.data as Rec).items as unknown[]) ?? []).length || 3) : ws.height };
+        } else if (cur.type === 'app' && m.app && (next.data as Rec).app !== (cur.data as Rec).app) {
+          const a = String((next.data as Rec).app);
+          const sz = a === 'kanban' ? { w: 420, h: 250 } : a === 'planilha' ? { w: 380, h: 230 } : a === 'painel' ? { w: 360, h: 200 } : { w: 340, h: 240 };
+          next = { ...next, width: sz.w, height: sz.h };
+        } else if (cur.type === 'group' && Array.isArray(m.linhas) && cur.height) {
+          next = { ...next, height: groupH(((next.data as Rec).rows as unknown[]).length) };
         }
         nodes = nodes.map((n) => (n.id === id ? next : n));
       }

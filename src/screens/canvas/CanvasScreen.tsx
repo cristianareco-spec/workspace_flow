@@ -183,7 +183,10 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const setHovered = useCanvasUI((s) => s.setHovered);
   const hovered = useCanvasUI((s) => s.hovered);
   const setEditing = useCanvasUI((s) => s.setEditing);
-  const far = useViewportStore((s) => s.transform[2] < 0.4);
+  const zoomedOut = useViewportStore((s) => s.transform[2] < 0.4);
+  // Visão de longe (só fases) apenas em quadros com fases; sem elas, os elementos continuam visíveis.
+  const hasPhases = useMemo(() => nodes.some((n) => n.type === 'phase'), [nodes]);
+  const far = zoomedOut && hasPhases;
   const rootRef = useRef<HTMLDivElement>(null);
   // O zoom vai para uma variável CSS sem re-renderizar a tela (usada pela visão geral das fases).
   useOnViewportChange({ onChange: (v) => rootRef.current?.style.setProperty('--z', String(v.zoom)) });

@@ -8,7 +8,7 @@ import type { TramaEdge, TramaNode } from '../../data/types';
  */
 type El = Record<string, unknown>;
 export type Template = { id: string; name: string; cat: string; desc: string; mode?: LayoutMode; gap?: { x: number; y: number }; els: El[]; links?: El[] };
-export const TEMPLATE_CATS = ['Elementos', 'Processos', 'Arquitetura', 'Técnicos', 'Negócios', 'Imóveis'] as const;
+export const TEMPLATE_CATS = ['Elementos', 'Processos', 'Arquitetura', 'Painéis e IA', 'Técnicos', 'Negócios', 'Imóveis'] as const;
 
 const f = (ref: string, text: string, more: El = {}): El => ({ ref, tipo: 'forma', forma: 'round', texto: text, ...more });
 const ic = (ref: string, text: string, icone: string, detalhe?: string, more: El = {}): El => f(ref, text, { icone, ...(detalhe ? { detalhe } : {}), ...more });
@@ -29,6 +29,13 @@ export const TEMPLATES: Template[] = [
   { id: 'e-door', cat: 'Elementos', name: 'Porta', desc: 'Porta de giro de 80 cm.', els: [door(0, 0, 0.8, 0)] },
   { id: 'e-door2', cat: 'Elementos', name: 'Porta de correr', desc: 'Vão de 1,60 m.', els: [door(0, 0, 1.6, 0, 'correr')] },
   { id: 'e-window', cat: 'Elementos', name: 'Janela', desc: 'Janela de 1,20 m.', els: [win(0, 0.12, 1.2)] },
+  { id: 'e-card', cat: 'Elementos', name: 'Card de projeto', desc: 'Etiquetas, pessoas, prioridade e situação.', els: [{ tipo: 'card', titulo: 'Redesenho do onboarding', texto: 'Novo fluxo de boas-vindas com tour guiado.', icone: 'alvo', etiquetas: [{ texto: 'UX', cor: 'roxo' }, { texto: 'Q3', cor: 'azul' }], pessoas: ['Ana Lima', 'Bruno Reis'], prioridade: 'alta', situacao: 'Em andamento', cor_situacao: 'laranja', comentarios: 4 }] },
+  { id: 'e-hub', cat: 'Elementos', name: 'Hub (fonte central)', desc: 'Centro de onde nascem cards e ligações.', els: [{ tipo: 'hub', titulo: 'Agente de IA', detalhe: 'Orquestrador', icone: 'robo', cor: 'acento', formato_hub: 'circulo' }] },
+  { id: 'e-app', cat: 'Elementos', name: 'Janela de app', desc: 'E-mail, planilha, documento, chat, kanban…', els: [{ tipo: 'app', app: 'planilha', conteudo: 'Região;*Receita;Meta\nSul;120;100\nNorte;*95;110\nLeste;140;120' }] },
+  { id: 'e-group', cat: 'Elementos', name: 'Grupo de serviços', desc: 'Linhas ligáveis uma a uma.', els: [{ tipo: 'grupo', titulo: 'Pagamentos', icone: 'pagamento', cor: 'roxo', linhas: ['checkout-api | 120 ms', 'billing | 45 ms', 'fraude | 80 ms'] }] },
+  { id: 'e-pin', cat: 'Elementos', name: 'Dispositivo (pin)', desc: 'Luz, clima, câmera… liga e desliga.', els: [{ tipo: 'pin', titulo: 'Luz da sala', categoria: 'luz', ligado: true }] },
+  { id: 'e-gauge', cat: 'Elementos', name: 'Widget medidor', desc: 'Gauge com mínimo e máximo.', els: [{ tipo: 'widget', widget: 'medidor' }] },
+  { id: 'e-metric', cat: 'Elementos', name: 'Widget métrica', desc: 'Número grande com tendência.', els: [{ tipo: 'widget', widget: 'metrica' }] },
 
   /* ---------- Processos ---------- */
   {
@@ -103,6 +110,62 @@ export const TEMPLATES: Template[] = [
       ic('bi', 'Painéis', 'grafico', 'Power BI', { cor: 'roxo' }), ic('ml', 'Modelos de IA', 'ia', 'Previsões', { cor: 'rosa' }),
     ],
     links: [L('erp', 'k'), L('app', 'k'), L('crm', 'k'), L('k', 'etl'), L('etl', 'lake'), L('etl', 'dw'), L('dw', 'bi'), L('lake', 'ml')],
+  },
+
+  /* ---------- Painéis e IA ---------- */
+  {
+    id: 'd-agent', cat: 'Painéis e IA', name: 'Agente de IA orquestrando apps', desc: 'Hub central ligado a e-mail, planilha, documento, chat e quadro.',
+    els: [
+      { ref: 'H', tipo: 'hub', titulo: 'Agente de IA', detalhe: 'Orquestra tarefas', icone: 'robo', cor: 'acento', formato_hub: 'circulo', x: 620, y: 300, largura: 160, altura: 180 },
+      { ref: 'E', tipo: 'app', app: 'email', titulo: 'Caixa de entrada', x: 0, y: 0, largura: 340, altura: 240, conteudo: 'De: Marina Costa\nPara: Equipe comercial\nAssunto: Previsão do 3º trimestre\n\nOi, pessoal! Fechei a previsão com base no pipeline atual. Destaque para a região Sul, que já passou da meta.' },
+      { ref: 'P', tipo: 'app', app: 'planilha', titulo: 'Previsao_Q3.xlsx', x: 0, y: 320, largura: 380, altura: 230, conteudo: 'Região;*Receita;Meta;Var.\nSul;*1,2 mi;1,0 mi;+20%\nSudeste;2,4 mi;2,5 mi;-4%\nNorte;0,6 mi;0,7 mi;-14%\nNordeste;0,9 mi;0,8 mi;+12%' },
+      { ref: 'D', tipo: 'app', app: 'documento', titulo: 'Plano_Estrategico.docx', x: 20, y: 630, largura: 340, altura: 240, conteudo: '# Plano estratégico\nResumo gerado a partir da planilha e do e-mail:\n- **Sul** acima da meta: ampliar equipe\n- **Norte** abaixo: revisar preço\n- Próxima revisão em 15 dias' },
+      { ref: 'K', tipo: 'app', app: 'kanban', titulo: 'Quadro do time', x: 1000, y: 0, largura: 420, altura: 250, conteudo: '## A fazer\n- Revisar preço Norte [Vendas]\n- Contratar 2 SDRs [RH]\n## Fazendo\n- Campanha Sul [Marketing]\n## Feito\n- Previsão Q3' },
+      { ref: 'C', tipo: 'app', app: 'chat', titulo: '#time-comercial', x: 1040, y: 330, largura: 340, altura: 240, conteudo: 'Marina: Subi a previsão nova\nAgente: Resumi no plano e criei as tarefas no quadro\nBruno: Perfeito, vou revisar o Norte' },
+      { ref: 'T', tipo: 'app', app: 'painel', titulo: 'Indicadores', x: 1040, y: 640, largura: 360, altura: 200, conteudo: 'Receita: R$ 5,1 mi (+8%)\nClientes: 3.420 (+4%)\nChurn: 2,1% (-0,3%)' },
+      { tipo: 'nota', rotulo: 'COMO FUNCIONA', x: 520, y: 660, largura: 380, altura: 110, cor: 'roxo', texto: 'O agente lê o **e-mail** e a **planilha**, escreve o **plano**, cria tarefas no **quadro**, avisa o **chat** e atualiza os **indicadores**.' },
+    ],
+    links: [
+      L('E', 'H', 'lê', { formato: 'curva', pontos_nas_pontas: true, cor: 'azul' }),
+      L('P', 'H', 'analisa', { formato: 'curva', pontos_nas_pontas: true, cor: 'verde' }),
+      L('H', 'D', 'escreve', { formato: 'curva', pontos_nas_pontas: true, cor: 'roxo', animada: true }),
+      L('H', 'K', 'cria tarefas', { formato: 'curva', pontos_nas_pontas: true, cor: 'laranja', animada: true }),
+      L('H', 'C', 'avisa', { formato: 'curva', pontos_nas_pontas: true, cor: 'rosa' }),
+      L('H', 'T', 'atualiza', { formato: 'curva', pontos_nas_pontas: true, cor: 'acento' }),
+    ],
+  },
+  {
+    id: 'd-proj', cat: 'Painéis e IA', name: 'Mapa de projeto (cards)', desc: 'Projeto central com frentes, etiquetas, pessoas e prioridades.',
+    els: [
+      { ref: 'P', tipo: 'card', titulo: 'Lançamento do app 2.0', texto: 'Nova versão com onboarding guiado, pagamentos e painel.', icone: 'alvo', escuro: true, etiquetas: [{ texto: 'Produto', cor: 'roxo' }, { texto: 'Q3', cor: 'azul' }], pessoas: ['Ana Lima', 'Bruno Reis', 'Carla Dias'], situacao: 'Em andamento', cor_situacao: 'laranja', prioridade: 'alta', comentarios: 12, anexos_qtd: 3, x: 420, y: 0, largura: 320 },
+      { ref: 'A', tipo: 'card', titulo: 'Pesquisa com clientes', texto: '15 entrevistas e mapa de dores.', icone: 'usuarios', etiquetas: [{ texto: 'UX', cor: 'rosa' }], pessoas: ['Ana Lima'], situacao: 'Concluída', cor_situacao: 'verde', prioridade: 'media', comentarios: 5, x: 0, y: 330 },
+      { ref: 'B', tipo: 'card', titulo: 'Pagamentos com Pix', texto: 'Integração com o gateway e conciliação.', icone: 'pagamento', etiquetas: [{ texto: 'Backend', cor: 'azul' }, { texto: 'Risco', cor: 'laranja' }], pessoas: ['Bruno Reis', 'Diego Melo'], situacao: 'Em revisão', cor_situacao: 'amarelo', prioridade: 'alta', comentarios: 8, anexos_qtd: 2, x: 430, y: 330 },
+      { ref: 'C', tipo: 'card', titulo: 'Painel de indicadores', texto: 'Receita, ativação e churn em tempo real.', icone: 'grafico', etiquetas: [{ texto: 'Dados', cor: 'verde' }], pessoas: ['Carla Dias'], situacao: 'A fazer', cor_situacao: 'cinza', prioridade: 'baixa', comentarios: 1, x: 860, y: 330 },
+      { ref: 'B1', tipo: 'card', titulo: 'Webhook de confirmação', icone: 'api', etiquetas: [{ texto: 'API', cor: 'azul' }], pessoas: ['Diego Melo'], situacao: 'Fazendo', cor_situacao: 'laranja', x: 260, y: 640 },
+      { ref: 'B2', tipo: 'card', titulo: 'Testes de fraude', icone: 'seguranca', etiquetas: [{ texto: 'Segurança', cor: 'rosa' }], pessoas: ['Bruno Reis'], situacao: 'A fazer', cor_situacao: 'cinza', x: 600, y: 640 },
+    ],
+    links: [
+      L('P', 'A', undefined, { formato: 'curva', pontos_nas_pontas: true }), L('P', 'B', undefined, { formato: 'curva', pontos_nas_pontas: true }), L('P', 'C', undefined, { formato: 'curva', pontos_nas_pontas: true }),
+      L('B', 'B1', undefined, { formato: 'cotovelo', cor: 'azul' }), L('B', 'B2', undefined, { formato: 'cotovelo', cor: 'rosa', tracejada: true }),
+    ],
+  },
+  {
+    id: 'd-obs', cat: 'Painéis e IA', name: 'Observabilidade de serviços', desc: 'Grupos de serviços, roteador central, tráfego colorido e alertas.',
+    els: [
+      { ref: 'F', tipo: 'grupo', titulo: 'Frontend', icone: 'navegador', cor: 'azul', x: 0, y: 40, linhas: [{ nome: 'web-app', detalhe: 'React · 3 pods' }, { nome: 'mobile-bff', detalhe: 'Node · 2 pods' }, { nome: 'admin', detalhe: 'Next · 1 pod' }] },
+      { ref: 'G', tipo: 'hub', titulo: 'API Gateway', detalhe: '12,4 mil req/s', icone: 'balanceador', cor: 'acento', formato_hub: 'hexagono', x: 400, y: 60, largura: 150, altura: 170 },
+      { ref: 'S', tipo: 'grupo', titulo: 'Serviços', icone: 'servidor', cor: 'roxo', x: 760, y: 0, linhas: [{ nome: 'auth-service', detalhe: '42 ms' }, { nome: 'checkout-api', detalhe: '980 ms', cor: 'rosa' }, { nome: 'search', detalhe: '310 ms', cor: 'amarelo' }, { nome: 'catalog', detalhe: '64 ms' }] },
+      { ref: 'D', tipo: 'grupo', titulo: 'Dados', icone: 'banco', cor: 'verde', x: 1240, y: 20, linhas: [{ nome: 'postgres', detalhe: 'primário', icone: 'banco' }, { nome: 'redis', detalhe: 'cache', icone: 'cache' }, { nome: 'kafka', detalhe: 'eventos', icone: 'fila' }] },
+      { tipo: 'widget', widget: 'metrica', titulo: 'Alertas', valor: 52, tendencia: '+8%', valores: [12, 18, 15, 22, 30, 26, 41, 52], icone: 'alerta', cor: 'rosa', x: 0, y: 340 },
+      { tipo: 'widget', widget: 'linha', titulo: 'Latência p95', valores: [120, 140, 135, 210, 380, 520, 410], rotulos: ['10h', '11h', '12h', '13h', '14h', '15h', '16h'], unidade: 'ms', tendencia: '+34%', cor: 'laranja', x: 260, y: 340 },
+      { tipo: 'widget', widget: 'barras', titulo: 'Vazão', valores: [42, 68, 55, 80, 61, 92], rotulos: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], unidade: 'mil req', cor: 'roxo', x: 600, y: 340 },
+      { tipo: 'widget', widget: 'status', titulo: 'Saúde dos serviços', linhas: [{ nome: 'checkout-api', status: 'Alerta', valor: '980 ms' }, { nome: 'search', status: 'Aviso', valor: '310 ms' }, { nome: 'auth-service', status: 'OK', valor: '42 ms' }, { nome: 'postgres', status: 'OK', valor: '8 ms' }], x: 940, y: 340 },
+    ],
+    links: [
+      L('F#1', 'G', 'HTTPS', { cor: 'azul', formato: 'curva', animada: true }), L('F#2', 'G', undefined, { cor: 'azul', formato: 'curva' }), L('F#3', 'G', undefined, { cor: 'cinza', formato: 'curva', tracejada: true }),
+      L('G', 'S#1', 'gRPC', { cor: 'verde', formato: 'curva' }), L('G', 'S#2', '980 ms', { cor: 'rosa', formato: 'curva', animada: true, espessura: 2 }), L('G', 'S#3', undefined, { cor: 'amarelo', formato: 'curva' }), L('G', 'S#4', undefined, { cor: 'verde', formato: 'curva' }),
+      L('S#1', 'D#2', undefined, { cor: 'roxo', formato: 'curva' }), L('S#2', 'D#1', 'SQL', { cor: 'roxo', formato: 'curva' }), L('S#2', 'D#3', 'publica', { cor: 'laranja', formato: 'curva', pontilhada: true, animada: true }), L('S#4', 'D#1', undefined, { cor: 'roxo', formato: 'curva' }),
+    ],
   },
 
   /* ---------- Técnicos ---------- */
@@ -206,6 +269,32 @@ export const TEMPLATES: Template[] = [
       furn('carro', 0.6, 1.2, 2, 3.6), furn('sofa', 3.6, 0.6, 2.2, 0.9), furn('mesa', 5.8, 2.4, 1.6, 1.1), furn('cama', 4, 6, 1.6, 2), furn('cama', 9.4, 6, 1.6, 2), furn('cama', 0.4, 6, 0.9, 1.9),
       furn('fogao', 8.4, 0.2, 0.6, 0.6), furn('geladeira', 11.1, 0.2, 0.7, 0.7), furn('chuveiro', 7.5, 7.7, 0.8, 0.8), furn('arvore', 1, 9.6, 1.2, 1.2), furn('arvore', 3.6, 10.2, 1, 1),
       { tipo: 'nota', rotulo: 'FICHA DO IMÓVEL', x_m: 12.8, y_m: 0, largura: 280, altura: 250, cor: 'amarelo', texto: '**Casa térrea**\n- Terreno: 12 × 12 m (144 m²)\n- Área construída: 104 m²\n- 3 quartos · 1 banheiro\n- Garagem para 1 carro\n- Jardim com piscina\n- Documentação: matrícula em dia' },
+    ],
+  },
+  {
+    id: 'i-smart', cat: 'Imóveis', name: 'Casa inteligente', desc: 'Planta com dispositivos, paredes coloridas e painel de controle. Abra a vista 3D (Shift+3).',
+    els: [
+      { ...room('Sala', 0, 0, 5, 4, 'madeira'), paredes: 'solida', cor_parede: 'roxo' }, { ...room('Cozinha', 5, 0, 3.4, 4, 'porcelanato'), paredes: 'solida', cor_parede: 'roxo' },
+      { ...room('Quarto', 0, 4, 4, 3.4, 'carpete'), paredes: 'solida', cor_parede: 'roxo' }, { ...room('Banho', 4, 4, 2, 3.4, 'marmore'), paredes: 'solida', cor_parede: 'roxo' },
+      { ...room('Escritório', 6, 4, 2.4, 3.4, 'madeira'), paredes: 'vidro' },
+      door(2, 0, 1, 180), door(1.2, 4, 0.8, 0), door(4.6, 4, 0.7, 0), door(6.6, 4, 0.8, 0), door(5, 1.2, 1.2, 90, 'correr'),
+      win(1, 0, 1.6), win(6, 0, 1.4), win(1, 7.4, 1.4), winV(8.4, 5, 1.2),
+      furn('sofa', 0.4, 2.8, 2.4, 0.9), furn('tv', 0.6, 0.2, 1.6, 0.3), furn('mesa', 3.4, 1.2, 1.2, 1.2), furn('fogao', 5.3, 3.2, 0.6, 0.6), furn('geladeira', 7.6, 0.2, 0.7, 0.7), furn('pia', 6.2, 3.3, 0.9, 0.6),
+      furn('cama', 1, 5.1, 1.6, 2), furn('chuveiro', 5.1, 6.5, 0.8, 0.8), furn('vaso', 4.2, 6.6, 0.6, 0.6), furn('mesa', 6.6, 6.2, 1.4, 0.8),
+      { tipo: 'pin', titulo: 'Luz da sala', categoria: 'luz', ligado: true, x_m: 1.4, y_m: 1.5 },
+      { tipo: 'pin', titulo: 'Ar-condicionado', categoria: 'clima', ligado: true, situacao: '22 °C', x_m: 0.3, y_m: 1.4 },
+      { tipo: 'pin', titulo: 'Câmera da entrada', categoria: 'seguranca', ligado: true, x_m: 2.9, y_m: 0.2 },
+      { tipo: 'pin', titulo: 'Robô aspirador', categoria: 'limpeza', ligado: true, x_m: 3.6, y_m: 3 },
+      { tipo: 'pin', titulo: 'Luz da cozinha', categoria: 'luz', ligado: false, x_m: 5.9, y_m: 1.3 },
+      { tipo: 'pin', titulo: 'Tomada inteligente', categoria: 'energia', ligado: true, x_m: 7.9, y_m: 3.6 },
+      { tipo: 'pin', titulo: 'Luz do quarto', categoria: 'luz', ligado: true, x_m: 2.6, y_m: 5.2 },
+      { tipo: 'pin', titulo: 'Fechadura', categoria: 'seguranca', ligado: true, x_m: 2.1, y_m: 3.2 },
+      { tipo: 'pin', titulo: 'Aquecedor', categoria: 'agua', ligado: false, x_m: 5.2, y_m: 4.4 },
+      { tipo: 'pin', titulo: 'Wi-Fi', categoria: 'rede', ligado: true, x_m: 7.1, y_m: 4.6 },
+      { tipo: 'widget', widget: 'interruptor', titulo: 'Limpeza', detalhe: 'Robô aspirador', ligado: true, cor: 'roxo', x_m: 9.2, y_m: 0 },
+      { tipo: 'widget', widget: 'nivel', titulo: 'Iluminação', valor: 64, unidade: '%', cor: 'amarelo', x_m: 9.2, y_m: 2.1 },
+      { tipo: 'widget', widget: 'medidor', titulo: 'Clima', valor: 22, minimo: 16, maximo: 30, unidade: '°C', detalhe: 'Resfriando', icone: 'clima', cor: 'azul', x_m: 9.2, y_m: 4.5 },
+      { tipo: 'widget', widget: 'linha', titulo: 'Energia hoje', valores: [3.2, 4.1, 3.8, 5.2, 4.6, 6.1, 5.4], rotulos: ['6h', '9h', '12h', '15h', '18h', '21h', '0h'], unidade: 'kWh', tendencia: '-6%', cor: 'verde', x_m: 0, y_m: 8 },
     ],
   },
   {

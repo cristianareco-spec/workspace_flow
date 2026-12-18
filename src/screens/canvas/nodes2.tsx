@@ -562,9 +562,11 @@ export const PIN_ICON: Record<PinCat, string> = {
   camera: '<path d="M3 7.5h4l2-2.5h6l2 2.5h4V19H3z"/><circle cx="12" cy="13" r="3.5"/>',
   som: '<path d="M4 9.5h4l5-4v13l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>',
   agua: '<path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11z"/>',
+  limpeza: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5"/>',
+  rede: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>',
 };
-export const PIN_LABEL: Record<PinCat, string> = { geral: 'Geral', luz: 'Iluminação', clima: 'Clima', seguranca: 'Segurança', energia: 'Energia', camera: 'Câmera', som: 'Som', agua: 'Água' };
-export const PIN_COLOR: Record<PinCat, ColorName> = { geral: 'roxo', luz: 'amarelo', clima: 'azul', seguranca: 'rosa', energia: 'laranja', camera: 'cinza', som: 'roxo', agua: 'azul' };
+export const PIN_LABEL: Record<PinCat, string> = { geral: 'Geral', luz: 'Iluminação', clima: 'Clima', seguranca: 'Segurança', energia: 'Energia', camera: 'Câmera', som: 'Som', agua: 'Água', limpeza: 'Limpeza', rede: 'Rede' };
+export const PIN_COLOR: Record<PinCat, ColorName> = { geral: 'roxo', luz: 'amarelo', clima: 'azul', seguranca: 'rosa', energia: 'laranja', camera: 'cinza', som: 'roxo', agua: 'azul', limpeza: 'roxo', rede: 'verde' };
 export function PinGlyph({ cat, icon, size = 16 }: { cat?: PinCat; icon?: string; size?: number }) {
   if (icon && (techIcon(icon) || icon in ICONS)) return <Glyph name={icon} size={size} />;
   return <svg className="glyph" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PIN_ICON[cat ?? 'geral'] ?? PIN_ICON.geral }} />;
@@ -578,7 +580,7 @@ export const PinNode = memo(function PinNode({ id, data, selected }: P<PinData>)
   const c = lnVar(data.color ?? PIN_COLOR[cat]);
   const on = data.on !== false;
   return (
-    <div className={`el pin-el${on ? ' on' : ''}${selected ? ' sel' : ''}${born}`} style={styleOf(data, { ['--pc' as string]: c })} onDoubleClick={() => !data.locked && setEditing(id)}>
+    <div className={`el pin-el${on ? ' on' : ''}${selected ? ' sel' : ''}${editing ? ' ed' : ''}${born}`} style={styleOf(data, { ['--pc' as string]: c })} onDoubleClick={() => !data.locked && setEditing(id)}>
       <Ports />
       <button className="pin-mark nodrag" title={on ? 'Ligado: clique para desligar' : 'Desligado: clique para ligar'} onClick={(e) => { e.stopPropagation(); update(id, { on: !on }); }} onDoubleClick={(e) => e.stopPropagation()}>
         <PinGlyph cat={cat} icon={data.icon} size={15} />

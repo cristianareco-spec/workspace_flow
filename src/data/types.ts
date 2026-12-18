@@ -140,7 +140,7 @@ export type AppData = { title: string; app: AppKind; content: string; color?: Co
 export type GroupRow = { t: string; sub?: string; icon?: string; c?: ColorName };
 export type GroupData = { title: string; icon?: string; rows: GroupRow[]; color?: ColorName; collapsed?: boolean } & ElStyle;
 /** Pin / dispositivo sobre plantas e mapas. */
-export const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camera', 'som', 'agua'] as const;
+export const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camera', 'som', 'agua', 'limpeza', 'rede'] as const;
 export type PinCat = (typeof PIN_CATS)[number];
 export type PinData = { label?: string; icon?: string; cat?: PinCat; color?: ColorName | 'tinta'; status?: string; on?: boolean } & ElStyle;
 /** Widget de painel: métrica, gráficos, medidor, interruptor, nível e lista de status. */

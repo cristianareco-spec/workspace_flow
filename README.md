@@ -253,10 +253,44 @@ electron/
   mcp-stdio.cjs            servidor MCP usado pelo Claude Desktop
 ```
 
+## Cards, hubs, painéis e casa inteligente (0.8)
+
+Elementos ricos que nascem uns dos outros, como num app moderno de orquestração:
+
+- **Botões +** em volta do elemento selecionado criam um novo elemento já ligado (direita, baixo,
+  esquerda). O menu traz fluxo, **cards, apps e widgets**; Shift + clique repete o mesmo tipo.
+  Cards e hubs **recolhem o ramo** (botão com o número de filhos).
+- **Card de projeto:** título, descrição, ícone, **etiquetas coloridas**, pessoas (avatares),
+  prioridade, situação, comentários e anexos; menu ⋯ com editar, novo card ligado, duplicar,
+  recolher e excluir. Versão escura para destaque.
+- **Hub (fonte central):** círculo, hexágono ou quadrado com halo; ligações saem curvas e com
+  pontos nas pontas, como um agente orquestrando apps.
+- **Janelas de app:** e-mail, planilha (célula destacada com `*`), documento, chat, kanban,
+  navegador, código, terminal e painel de indicadores, com conteúdo editável.
+- **Grupo de serviços:** linhas que se ligam **uma a uma** (cada linha tem pontos de ligação).
+- **Widgets:** métrica com tendência, barras, linha, medidor (gauge), interruptor, nível (slider)
+  e tabela de status (OK, Aviso, Alerta).
+- **Dispositivos (pins):** luz, clima, segurança, câmera, som, energia, água, limpeza e rede; clique
+  liga e desliga.
+- **Ligações com estilo:** suave, cotovelo, curva ou reta; cor, espessura, tracejada ou
+  pontilhada, pontas (seta, triângulo, ponto, losango, barra), setas no fim, nas duas ou em
+  nenhuma, pontos nas pontas e **fluxo animado**.
+- **Plantas:** paredes sólidas, tijolo, concreto, vidro, drywall ou sem parede; cor e
+  espessura da parede, pé-direito e pisos (madeira, porcelanato, mármore, carpete, cimento,
+  grama, água). **Vista 3D** (Shift+3 ou botão na seleção): gire, incline e aproxime, troque o
+  estilo e a cor das paredes, filtre dispositivos por abas, ligue e desligue luzes e insira a
+  imagem no quadro.
+
+Modelos novos em *Painéis e IA*: **agente de IA orquestrando apps**, **mapa de projeto
+(cards)** e **observabilidade de serviços**; em *Imóveis*: **casa inteligente**. A IA usa os
+mesmos tipos (`card`, `hub`, `app`, `grupo`, `pin`, `widget`), liga linhas de grupos com
+`ref#N` e define o estilo de cada ligação.
+
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho
 X borracha · K laser · F fase · C conector · Q mantém a ferramenta ativa · W tela ao vivo · M modelos · ? todos os atalhos
++ em volta da seleção cria um elemento ligado (Shift repete o tipo) · Shift+3 vista 3D da planta
 Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desfazer · ⌘⇧Z / ⌘Y refazer · ⌘U enviar arquivo
 ⌘G agrupar · ⌘⇧L travar · ⌘] / ⌘[ camadas · ⇧H / ⇧V espelhar · ⌘⌥C / ⌘⌥V copiar e colar estilo
 ⌘' grade · Alt+S guias · Alt+Z zen · Alt+B biblioteca · ⌘⇧E exportar · Setas movem 1 px (Shift, 10 px)
