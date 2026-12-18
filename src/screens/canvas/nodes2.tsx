@@ -677,7 +677,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
   const k = data.kind ?? 'metrica';
-  const NEW_SZ: Record<string, [number, number]> = { anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420] };
+  const NEW_SZ: Record<string, [number, number]> = { anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420], midia: [400, 230] };
   const w = width || NEW_SZ[k]?.[0] || (k === 'status' ? 280 : k === 'barras' || k === 'linha' ? 300 : 220);
   const h = height || NEW_SZ[k]?.[1] || (k === 'interruptor' ? 92 : k === 'nivel' ? 110 : k === 'medidor' ? 210 : k === 'status' ? 60 + (data.items?.length ?? 3) * 30 : 150);
   const color = lnVar(data.color ?? 'acento');
@@ -805,6 +805,20 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
         <div className="wg-stats">{(data.items ?? []).slice(0, 4).map((it, i) => <span key={i}><b>{it.v}</b><small>{it.t}</small></span>)}</div>
       </div>
     );
+  } else if (k === 'midia') {
+    const pct = Math.max(0, Math.min(100, Number(data.value ?? 0)));
+    body = (
+      <div className="wg-media" style={{ ['--pc' as string]: color }}>
+        <div className="wg-media-clock">{data.unit || '00:00'}</div>
+        <div className="wg-media-t ell"><b>{data.title || 'Sem título'}</b>{data.sub && <span>{data.sub}</span>}</div>
+        <div className="wg-media-bar"><span className="fill" style={{ width: `${pct}%` }} /><span className="knob" style={{ left: `${pct}%` }} /></div>
+        <div className="wg-media-ctl">
+          <small className="ell">{data.labels?.[0] ? `◂ ${data.labels[0]}` : ''}</small>
+          <span>⏮</span><span className="pl">▶</span><span>⏭</span>
+          <small className="ell r">{data.labels?.[1] ? `${data.labels[1]} ▸` : ''}</small>
+        </div>
+      </div>
+    );
   } else if (k === 'cartaz') {
     body = (
       <div className="wg-poster" style={{ ['--pc' as string]: color }}>
@@ -837,7 +851,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
       <Resizer selected={selected && !data.locked} minWidth={150} minHeight={70} />
       <div className={`el wg-el sel-able wg-${k}${data.dark ? ' wg-dark' : ''}${born}`} style={styleOf(data, { width: w, height: h })} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
-        {k !== 'cartaz' && k !== 'pessoa' && !editing && <div className="wg-hd">
+        {k !== 'cartaz' && k !== 'pessoa' && k !== 'midia' && !editing && <div className="wg-hd">
           {data.icon && <span className="wg-ic" style={{ color }}><Glyph name={data.icon} size={14} /></span>}
           <span className="ell wg-t">{data.title || <span className="t3">Título</span>}</span>
           {k === 'metrica' && data.sub && <span className="t3 ell" style={{ marginLeft: 'auto', fontSize: 11 }}>{data.sub}</span>}

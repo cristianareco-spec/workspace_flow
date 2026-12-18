@@ -18,6 +18,57 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'terminal', title: 'Terminal de verdade no quadro', icon: 'keyboard', version: '0.14',
+    what: 'Um card com o terminal do seu computador, já na pasta do projeto: abra o Claude Code, o Codex, o Gemini CLI, o Cursor ou o próprio PowerShell e acompanhe tudo ao lado do fluxo.',
+    img: '/guia/terminal.png', imgAlt: 'Card de terminal com o Claude Code criando a tela de configurações',
+    steps: [
+      'Passe o mouse num elemento, clique no + e, no grupo Dev, escolha Terminal (ou use o modelo "Estação de desenvolvimento ao vivo").',
+      'Escolha o programa (Claude Code, Codex, Gemini CLI, Cursor Agent, Terminal, npm run dev ou GitHub CLI) e a pasta do projeto.',
+      'Clique em Iniciar. Digite direto no terminal ou escreva na barra de baixo e aperte Enter para mandar o prompt.',
+      'Use A− e A+ para o tamanho da letra e o botão de tela cheia para trabalhar grande (Shift+Esc volta ao quadro).',
+    ],
+    tips: [
+      'Nada começa sozinho: só você inicia o terminal. A IA do chat pode desenhar o card, mas não roda comandos nele.',
+      'O Claude, o Codex e o Gemini usam a conta já logada no seu computador.',
+      'O histórico fica só neste computador, na pasta de dados do Trama. A borracha apaga.',
+      'O botão de fluxo cria o card Projeto ao vivo da mesma pasta, ligado ao terminal.',
+    ],
+  },
+  {
+    id: 'ao-vivo', title: 'Projeto ao vivo: o fluxo se desenha sozinho', icon: 'route', version: '0.14',
+    what: 'Enquanto você (ou a IA no terminal) escreve o código, o Trama acompanha a pasta e desenha no quadro cada tela, API e tabela nova, ligada ao card, com a lista do que mudou e os commits.',
+    img: '/guia/ao-vivo.png', imgAlt: 'Card Projeto ao vivo com nova tela, arquivos alterados e commit',
+    steps: [
+      'Crie o card Projeto ao vivo (grupo Dev) ou clique no botão de fluxo de um terminal.',
+      'Escolha a pasta do projeto e clique em Acompanhar.',
+      'Cada tela nova aparece ao lado com a pílula NOVA TELA; APIs e tabelas também. A lista mostra arquivos alterados e commits.',
+      'Clique em Pausar para parar de acompanhar.',
+    ],
+    tips: ['O Trama só lê a pasta: nada é alterado nem enviado.', 'Funciona com Next.js, React Router, Expo, SvelteKit, Nuxt, Vue, Angular, Express, Prisma e SQL.'],
+  },
+  {
+    id: 'github', title: 'GitHub: pull requests no fluxo', icon: 'conn', version: '0.14',
+    what: 'Veja os pull requests do repositório com CI e revisão, e desenhe os abertos no quadro, ligados às telas e tabelas que cada um altera.',
+    img: '/guia/github.png', imgAlt: 'Card do GitHub com quatro pull requests, CI e situação da revisão',
+    steps: [
+      'Crie o card GitHub (grupo Dev). Com a pasta do projeto, o repositório é lido do git; ou digite dono/repositório.',
+      'Conecte: faça login no GitHub CLI (abra um Terminal com "GitHub CLI (login)") ou cole um token de acesso pessoal.',
+      'A lista se atualiza a cada minuto e meio: Aberto, Rascunho, Mesclado; CI passou, falhou ou rodando; aprovado ou pede mudanças.',
+      'Clique em Desenhar PRs abertos no fluxo: cada PR vira um card com os arquivos e ligações ALTERA até as telas do mapa.',
+    ],
+    tips: ['O token fica no cofre criptografado do Trama e nunca volta para a tela.', 'É só leitura: o Trama não aprova, não comenta nem faz merge.'],
+  },
+  {
+    id: 'pecas-014', title: 'Torre em corte, selos, baterias e tela de mídia', icon: 'cube', version: '0.14',
+    what: 'Peças e modelos novos tirados das referências: torre com núcleo de concreto e pele de vidro, selos com ícone flutuando, baterias em cilindro, transição de energia em 3 etapas e o widget Tela de mídia.',
+    img: '/guia/hud-casa.png', imgAlt: 'Painel escuro com casa em arame vermelho, ranking, notícias e tela de mídia com cronômetro',
+    steps: [
+      'No estúdio da Cena 3D, o catálogo agora tem Baterias em cilindro e Selo com ícone (escolha a altura).',
+      'Modelos novos: Transição de energia em 3 etapas, Painel escuro da casa em arame (HUD) e a Torre em corte refeita.',
+      'O widget Tela de mídia (grupo Widgets) mostra um cronômetro grande, a faixa ou aula, o progresso e os controles.',
+    ],
+  },
+  {
     id: 'novo-espaco', title: 'Novo espaço com modelos recomendados', icon: 'plus', version: '0.13',
     what: 'Ao criar um espaço, diga que tipo de projeto é (software, imóvel, energia solar, logística, dados, horta ou geral) e comece por um modelo pronto, ou em branco.',
     img: '/guia/novo-espaco.png', imgAlt: 'Janela Novo espaço com as áreas à esquerda e os modelos recomendados para energia solar',

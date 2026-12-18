@@ -88,13 +88,23 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - [ ] Gráficos: matriz de pontos (Site Power / eficiência), previsão do tempo, abas (Live/Dia/Semana/Mês/Ano).
 - [ ] Modo dev, próxima etapa: a IA escreve o código nas pastas a partir das telas desenhadas.
 
-## 0.14 — Mapear sistemas
+## 0.14 — Desenvolver ao vivo no quadro
+- [x] Card de Terminal real (pty): Claude Code, Codex, Gemini CLI, Cursor Agent, shell, npm run dev, GitHub CLI; pasta do projeto, prompt pela barra, zoom de letra, tela cheia, histórico salvo só no computador.
+- [x] Projeto ao vivo: acompanha a pasta, desenha telas, APIs e tabelas novas ligadas ao card; lista de arquivos alterados, ramo e commits.
+- [x] GitHub: pull requests com CI e revisão (GitHub CLI logado ou token no cofre), desenhados no fluxo e ligados às telas que alteram.
+- [x] Modelo "Estação de desenvolvimento ao vivo" e recomendação no Novo espaço (Dev e software).
+- [x] Lacunas das referências: torre em corte refeita (núcleo em grelha, pele de vidro, andares abertos, cotas), selos com ícone, baterias em cilindro, casa solar com faixa de recursos, logística mais cheia, transição de energia em 3 etapas, painel escuro da casa em arame e widget Tela de mídia.
+- [ ] Planta humanizada vista de cima com móveis realistas (referência do penthouse).
+- [ ] A IA escreve o código a partir das telas desenhadas (do fluxo para a pasta).
+- [ ] GitHub: comentários e checks em linha do tempo; Actions ao vivo.
+
+## 0.15 — Mapear sistemas
 - [ ] Colar um link e o Trama traz o site em várias abas, com cada parte explicada (abas, botões, detalhes, tecnologia).
 - [ ] Login do próprio usuário no navegador embutido (autorizado por ele); percorre as telas, captura, zoom, clicável, explicações por módulo; planejar rota e próximas páginas.
 - [ ] Explicar como uma IA, automação, API ou código funciona (fluxo e conexões).
 - [ ] Senha nunca guardada pelo Trama; só a sessão do navegador local.
 
-## 0.15 — Conta, equipe e proteção
+## 0.16 — Conta, equipe e proteção
 - [ ] Criação de conta, compartilhar com equipe (servidor), planos pagos (Pro/Equipe), pagamento.
 - [ ] Núcleo open source básico; funções Pro no servidor.
 - [ ] Proteção contra cópia: código ofuscado/compilado, instalador assinado, verificação de integridade.
@@ -104,6 +114,7 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - 0.8: cards ricos, hub, apps, grupos, pins, widgets, ligações com estilo, botões +, vista 3D isométrica, casa inteligente.
 - 0.9: motor 3D realista, Estrutura 3D com estúdio e orçamento em três moedas, planta em 3D realista.
 - 0.10: casa 3D em camadas, estilos de prancha, vista explodida, instalações, custo da obra e financiamento.
+- 0.14: terminal de verdade, projeto ao vivo e GitHub no quadro.
 - 0.12–0.13: horta e sítio, navegador confiável, Cena 3D, modo desenvolvedor, painéis estilo jogo e Novo espaço com modelos.
 - 0.11: elementos vazios, nota com texto automático, editor em pop-up, arquivos conectados (Google, Microsoft, BI, Notion, Trello), contas, IA com a sua conta, MCP extras e Guia de uso.
 - 0.12: catálogo de plantas, 12 estruturas de horta e sítio no 3D, elemento Canteiro, 19 modelos Horta e sítio.

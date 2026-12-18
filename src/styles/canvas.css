@@ -1350,3 +1350,18 @@ textarea.sp-input { height: auto; }
 .pr-f .add { color: #1A7F37; font-family: var(--mono); font-size: 10.5px; }
 .pr-f .del { color: #CF222E; font-family: var(--mono); font-size: 10.5px; }
 .pr-open { margin: 6px 12px 10px; height: 26px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 11.5px; cursor: pointer; }
+
+/* Widget Tela de mídia (0.14): cronômetro grande, faixa, progresso e controles (painel tipo karaokê/aula ao vivo). */
+.wg-media { flex: 1; color: var(--text); display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 4px 16px 14px; min-height: 0; }
+.wg-media-clock { font-family: var(--mono); font-size: 34px; font-weight: 600; letter-spacing: .04em; line-height: 1; text-align: center; color: inherit; text-shadow: 0 0 18px color-mix(in srgb, var(--pc) 45%, transparent); }
+.wg-media-t { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.wg-media-t b { font-size: 13px; padding: 3px 10px; border-radius: 6px; background: color-mix(in srgb, var(--pc) 22%, transparent); color: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wg-media-t span { font-size: 11px; color: var(--text-3); margin-top: 3px; }
+.wg-media-bar { position: relative; height: 4px; border-radius: 4px; background: color-mix(in srgb, currentColor 16%, transparent); }
+.wg-media-bar .fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--pc); box-shadow: 0 0 10px var(--pc); }
+.wg-media-bar .knob { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 50%, transparent); }
+.wg-dark .wg-media { color: #F2F5FA; }
+.wg-media-ctl { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 12px; font-size: 13px; color: var(--text-2); }
+.wg-media-ctl .pl { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--pc); color: #fff; font-size: 11px; }
+.wg-media-ctl small { font-size: 10.5px; color: var(--text-3); }
+.wg-media-ctl small.r { text-align: right; }

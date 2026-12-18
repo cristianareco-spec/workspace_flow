@@ -441,7 +441,7 @@ export type QuickKind =
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
   | 'embed' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
-  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
+  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
 export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio' | 'Dev'; icon?: IconName; key?: string }> = {
@@ -478,6 +478,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'w-ranking': { label: 'Ranking', kind: 'widget', extra: { kind: 'ranking' }, w: 280, h: 220, group: 'Widgets' },
   'w-pessoa': { label: 'Cartão de pessoa', kind: 'widget', extra: { kind: 'pessoa' }, w: 260, h: 200, group: 'Widgets' },
   'w-cartaz': { label: 'Cartaz com chips', kind: 'widget', extra: { kind: 'cartaz' }, w: 360, h: 420, group: 'Widgets' },
+  'w-midia': { label: 'Tela de mídia (tempo e faixa)', kind: 'widget', extra: { kind: 'midia' }, w: 400, h: 230, group: 'Widgets' },
   'b-estufa': { label: 'Estufa', kind: 'build', extra: { kind: 'estufa' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
   'b-cobertura': { label: 'Cobertura', kind: 'build', extra: { kind: 'cobertura' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
   'b-pergolado': { label: 'Pergolado', kind: 'build', extra: { kind: 'pergolado' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },

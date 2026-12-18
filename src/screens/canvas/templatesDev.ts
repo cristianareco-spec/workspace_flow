@@ -184,6 +184,20 @@ export const TEMPLATES_HUD: T[] = [
     ],
   },
   {
+    id: 'hud-casa', cat: 'Painéis e IA', name: 'Painel escuro da casa em arame (HUD)', desc: 'Casa e prédio em arame vermelho, vencedor da semana, ranking, alertas e a tela de mídia com cronômetro.',
+    els: [
+      { tipo: 'cena', ref: 'S', titulo: 'Casa do Wang — vistoria', estilo: 'neon', destaque: 'vermelho', x: 300, y: 0, largura: 600, altura: 460, angulo: 42, inclinacao: 32,
+        pecas: [{ ref: 'h', peca: 'casa_moderna', x_m: -2, z_m: 0, rotulo: 'Cozinha', destaque: true }, { ref: 'p', peca: 'predio', x_m: 9, z_m: -6, quantidade: 5, rotulo: 'Bloco B' },
+          { ref: 'c', peca: 'carro', x_m: 5, z_m: 5, giro: 90 }, { ref: 'a', peca: 'arvore', x_m: -9, z_m: 5 }],
+        ligacoes_cena: [{ de: 'h', para: 'p', tipo: 'dados' }, { de: 'c', para: 'h', tipo: 'rota' }] },
+      W('v', 'anel', 0, 0, { titulo: 'Vencedor da semana', valor: 87, maximo: 100, unidade: 'pts', detalhe: 'Equipe Wang', cor: 'rosa' }),
+      W('k', 'metrica', 0, 250, { titulo: 'Tarefas concluídas', valor: 1051, unidade: '', tendencia: '+14%', valores: [620, 700, 760, 820, 900, 980, 1051], cor: 'rosa' }),
+      W('r', 'ranking', 920, 0, { titulo: 'Ajuda mútua', unidade: 'pts', cor: 'rosa', linhas: [{ nome: 'Li Long', valor: '1051' }, { nome: 'Qi Wang', valor: '930' }, { nome: 'Shou Xu', valor: '812' }] }),
+      W('s', 'status', 920, 240, { titulo: 'Notícias', linhas: [{ nome: 'Coleta seletiva · Bloco B', status: 'OK', valor: '08:10' }, { nome: 'Vazamento · cozinha', status: 'Alerta', valor: '09:42' }, { nome: 'Mutirão sábado', status: 'Aviso', valor: '14:00' }] }),
+      W('m', 'midia', 300, 480, { titulo: 'Karaokê da comunidade — faixa 12', detalhe: 'Sala de festas · ao vivo', unidade: '03:29:11', valor: 46, rotulos: ['Anterior', 'Próxima'], cor: 'rosa', largura: 600, altura: 230 }),
+    ],
+  },
+  {
     id: 'hud-cartaz-solar', cat: 'Painéis e IA', name: 'Cartaz de energia solar', desc: 'Pôster verde com chips de vidro, a casa solar em 3D e os números que vendem a proposta.',
     els: [
       { tipo: 'widget', ref: 'c', widget: 'cartaz', x: 0, y: 0, largura: 380, altura: 470, cor: 'verde', titulo: 'Sua conta de luz até 95% menor', detalhe: 'Placas no telhado, bateria para a noite e app para acompanhar', valores: [120, 180, 260, 330, 420, 480], linhas: [{ nome: 'Retorno', valor: '4 anos' }, { nome: 'Geração', valor: '1.250 kWh/mês' }, { nome: 'CO₂ evitado', valor: '6 t/ano' }] },

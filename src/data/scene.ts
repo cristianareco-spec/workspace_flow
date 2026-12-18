@@ -14,11 +14,13 @@ export type PropKind =
   // logística
   | 'van' | 'caminhao' | 'empilhadeira' | 'palete' | 'caixas' | 'estante' | 'esteira' | 'doca' | 'balanca'
   // energia
-  | 'painel_solar' | 'tracker' | 'carport' | 'inversor' | 'bateria' | 'torre' | 'poste' | 'turbina' | 'carregador' | 'transformador' | 'medidor'
+  | 'painel_solar' | 'tracker' | 'carport' | 'inversor' | 'bateria' | 'celulas' | 'torre' | 'poste' | 'turbina' | 'carregador' | 'transformador' | 'medidor'
   // construções
   | 'predio' | 'torre_vidro' | 'hospital' | 'casa' | 'casa_moderna' | 'fabrica' | 'armazem' | 'loja' | 'carro'
   // natureza
-  | 'arvore' | 'planta' | 'lago';
+  | 'arvore' | 'planta' | 'lago'
+  // sinalização
+  | 'selo';
 
 export type SceneStyle = 'clean' | 'realista' | 'neon' | 'traco';
 export type LinkKind = 'dados' | 'energia' | 'cabo' | 'tubo' | 'agua' | 'rota';
@@ -102,6 +104,7 @@ export const PROPS: Record<PropKind, PropInfo> = {
   carport: { label: 'Estacionamento solar', group: 'Energia', w: 10, d: 5.5, h: 3.6, n: [1, 6, 3], nLabel: 'Vagas' },
   inversor: { label: 'Inversor', group: 'Energia', w: 0.8, d: 0.5, h: 1.2 },
   bateria: { label: 'Baterias (contêiner BESS)', group: 'Energia', w: 6.1, d: 2.5, h: 2.9, hint: 'Armazena a energia do sol para a noite' },
+  celulas: { label: 'Baterias em cilindro', group: 'Energia', w: 2.4, d: 1.2, h: 2.2, n: [1, 6, 3], nLabel: 'Células', hint: 'Células de bateria, como nos infográficos de armazenamento' },
   torre: { label: 'Torre de transmissão', group: 'Energia', w: 4, d: 3, h: 16 },
   poste: { label: 'Poste de energia', group: 'Energia', w: 1.6, d: 0.4, h: 7 },
   turbina: { label: 'Turbina eólica', group: 'Energia', w: 10, d: 3, h: 22 },
@@ -120,6 +123,7 @@ export const PROPS: Record<PropKind, PropInfo> = {
   arvore: { label: 'Árvore', group: 'Natureza e cidade', w: 3, d: 3, h: 5 },
   planta: { label: 'Planta em vaso', group: 'Natureza e cidade', w: 0.7, d: 0.7, h: 1.1 },
   lago: { label: 'Lago / reservatório', group: 'Natureza e cidade', w: 6, d: 4, h: 0.3 },
+  selo: { label: 'Selo com ícone (flutuando)', group: 'Natureza e cidade', w: 2, d: 0.4, h: 6, n: [2, 12, 5], nLabel: 'Altura (m)', hint: 'Círculo na cor de destaque com um raio no meio, preso por uma haste fina' },
 };
 export const PROP_KINDS = Object.keys(PROPS) as PropKind[];
 export const isProp = (v: unknown): v is PropKind => typeof v === 'string' && v in PROPS;

@@ -331,7 +331,7 @@ export function GithubBody({ id, d, w }: { id: string; d: DevData; w: number }) 
         if (existing) rf.setNodes((ns) => ns.map((n) => (n.id === nid ? { ...n, data: { ...n.data, pr: p, files } } : n)));
         else {
           nodes.push({ id: nid, type: 'dev', position: { x: (me?.position.x ?? 0) + w + 120, y: (me?.position.y ?? 0) + i * 250 }, width: 300, height: 220, data: { kind: 'pr', title: `#${p.number}`, repo: d.repo, pr: p, files } });
-          edges.push({ id: uid(), source: id, sourceHandle: 'r', target: nid, targetHandle: 'l', type: 'flow', data: { label: p.branch, tag: 'pill', color: p.checks?.fail ? 'vermelho' : 'roxo' } as TramaEdge['data'] });
+          edges.push({ id: uid(), source: id, sourceHandle: 'r', target: nid, targetHandle: 'l', type: 'flow', data: { label: p.branch, tag: 'pill', color: p.checks?.fail ? 'rosa' : 'roxo' } as TramaEdge['data'] });
         }
         i++;
         for (const f of files) {

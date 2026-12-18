@@ -136,6 +136,7 @@ do primeiro cômodo.
 | 0.11 | elementos vazios, nota com texto automático, editor em pop-up, arquivos conectados (Google, Microsoft, BI, Notion, Trello...), contas conectadas, IA com a conta do usuário (CLIs), MCP extras, Guia de uso |
 | 0.12 | catálogo de 42 plantas, 12 estruturas de horta/sítio/madeira no 3D (`src/data/buildKinds.ts`), elemento Canteiro (`CanteiroNode.tsx`), 19 modelos Horta e sítio |
 | 0.13 | Cena 3D (`src/data/scene.ts`, `src/three/scene.ts`, `CenaStudio.tsx`), elementos de dev (`src/data/dev.ts`, `DevNode.tsx`), modo desenvolvedor (`electron/devmap.cjs` → `src/data/devProject.ts`), widgets anel/ranking/pessoa/cartaz (`nodes2.tsx`), Novo espaço com modelos por área (`src/screens/NewSpace.tsx`), modelos em `templates3d.ts` e `templatesDev.ts` |
+| 0.14 | terminal real (`electron/terminal.cjs` com `@lydell/node-pty`, xterm em `DevLive.tsx`), projeto ao vivo (`dev:watch` em `electron/devmap.cjs`), GitHub só leitura (`electron/github.cjs`: gh CLI ou token em `chaves.bin`), cards `terminal`/`aovivo`/`github`/`pr` em `src/data/dev.ts`, peças `selo` e `celulas`, widget `midia` |
 | 0.12.1 | navegador confiável: identidade em `electron/identity.cjs` + `identity-preload.cjs`, pop-ups de OAuth, registro de navegador padrão em `build/installer.nsh`, botão Tornar padrão |
 
 ## 6. Como publicar uma versão
@@ -163,7 +164,7 @@ Testes feitos até a 0.10:
 - Teste do app Electron real com `xvfb-run` (estúdio, canvas e ferramentas da IA).
 
 Desde a 0.11 os scripts ficam em `tests/` (`canvas-0.11.mjs`, `estruturas-0.12.mjs`, `horta-0.12.mjs`,
-`guia-prints.mjs`, `guia-horta.mjs`; na 0.13 `cenas-0.13.mjs`, `dev-0.13.mjs`, `devmode-0.13.mjs`, `novo-espaco-0.13.mjs`). O 3D no Playwright precisa de
+`guia-prints.mjs`, `guia-horta.mjs`; na 0.13 `cenas-0.13.mjs`, `dev-0.13.mjs`, `devmode-0.13.mjs`, `novo-espaco-0.13.mjs`; na 0.14 `devlive-0.14.mjs`). O terminal real foi testado no Electron com `xvfb-run` e Playwright `_electron`. O 3D no Playwright precisa de
 `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
 
 ## 7. O que falta (prioridade sugerida)
@@ -195,7 +196,7 @@ Detalhe completo em `docs/ROADMAP.md`.
 
 1. Abrir o repositório numa sessão do Claude Code (claude.ai/code) com acesso ao GitHub
    `cristianareco-spec/workspace_flow`.
-2. Pedir: "Leia docs/CONTEXTO.md, docs/ROADMAP.md e README.md e continue o Trama a partir da 0.13".
+2. Pedir: "Leia docs/CONTEXTO.md, docs/ROADMAP.md e README.md e continue o Trama a partir da 0.14".
 3. O branch de trabalho é `claude/trama-pro`; o `main` tem tudo o que já foi publicado.
    (Algumas sessões só podem enviar para um branch próprio, como `claude/busy-gates-4tnh20`; nesse caso,
    pedir ao dono antes de levar ao `main`.)

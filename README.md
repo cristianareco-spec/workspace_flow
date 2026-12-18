@@ -344,6 +344,13 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Modo desenvolvedor**: escolha a pasta de um projeto e o Trama desenha telas, rotas, APIs e tabelas. Só lê os arquivos.
 - **Painéis estilo jogo**: widgets anel de meta, ranking, pessoa e cartaz, com modo escuro.
 
+## Desenvolver ao vivo (0.14)
+
+- **Terminal no card** (menu + › Dev): o terminal do seu computador na pasta do projeto, com Claude Code, Codex, Gemini CLI, Cursor, PowerShell/bash, npm ou GitHub CLI. Prompt pela barra, zoom de letra e tela cheia. Só você inicia; o histórico fica só no computador.
+- **Projeto ao vivo**: acompanha a pasta e desenha sozinho cada tela, API e tabela nova, com arquivos alterados e commits.
+- **GitHub**: pull requests com CI e revisão (GitHub CLI logado ou token no cofre), desenhados no fluxo e ligados às telas que alteram. Só leitura.
+- **Modelos e peças novos**: Estação de desenvolvimento ao vivo, torre em corte, transição de energia em 3 etapas, painel escuro da casa em arame, selos com ícone, baterias em cilindro e widget Tela de mídia.
+
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho

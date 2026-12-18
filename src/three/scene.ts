@@ -98,7 +98,7 @@ function makeMats(style: SceneStyle, accent: string): Mats {
     const ledM = std({ color: acc, emissive: acc, emissiveIntensity: 0.9 });
     const sol = solarTex();
     map = {
-      body: white, body2: soft, dark: darkM, metal: mid, glass: std({ color: tr ? '#FFFFFF' : '#DCE6EE', transparent: true, opacity: tr ? 0.0 : 0.45, roughness: 0.1, depthWrite: false }),
+      body: white, body2: soft, dark: darkM, metal: mid, glass: std({ color: tr ? '#9CC3E6' : '#DCE6EE', transparent: true, opacity: tr ? 0.42 : 0.45, roughness: 0.1, depthWrite: false }),
       accent: accM, led: ledM, solar: tr ? std({ color: '#9AA3AE', roughness: 0.4 }) : phys({ map: sol, color: '#C9D4E6', roughness: 0.25, clearcoat: 0.6 }),
       wood: soft, card: tr ? white : std({ color: '#E7DCCB', roughness: 0.85 }), tire: darkM, skin: soft, shirt: accM, pants: mid, hair: darkM,
       leaf: tr ? white : std({ color: '#F1F3F0', roughness: 0.9, flatShading: true }), trunk: mid, road: soft, concrete: soft, window: tr ? white : std({ color: '#CFD8E2', roughness: 0.3 }),

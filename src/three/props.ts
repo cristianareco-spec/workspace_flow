@@ -412,19 +412,54 @@ const B: Record<SceneItem['t'], Build> = {
     k.box(3, 2.4, 0.3, 0, 0, D / 2 + 0.1, 'glass');
   },
   torre_vidro(k, i) {
-    const n = Math.max(4, Math.min(24, i.n ?? 10)), fh = 3, W = 10, D = 10;
-    k.box(18, 0.8, 16, 0, 0, 1.5, 'concrete');
-    for (let s = 0; s < 6; s++) k.box(6, 0.13, 0.4, 3.5, 0.8 - (s + 1) * 0.13, 9.5 + s * 0.4, 'concrete');
-    const core = n * fh;
-    k.box(3, core, D, -W / 2 + 1.5, 0.8, 0, 'concrete');
+    // Referência: torre em corte com núcleo de concreto em grelha, pele de vidro azul, andares de baixo abertos e praça com escadaria.
+    const n = Math.max(4, Math.min(24, i.n ?? 10)), fh = 3.2, W = 12, D = 10, base = 1.0;
+    k.box(26, base, 22, 0, 0, 2, 'concrete');
+    for (let s = 0; s < 8; s++) k.box(10, 0.125, 0.45, 4, base - (s + 1) * 0.125, 11 + s * 0.45, 'concrete');
+    for (const [x, z, sc] of [[-10, 9, 0.8], [10.5, 10, 0.7], [-11, -6, 0.75], [11, -5, 0.6]] as const) tree(k, x, z, sc);
+    for (let b = 0; b < 3; b++) k.box(2.2, 0.45, 0.6, -6 + b * 3.4, base, 9.5, 'wood');
+    const H = base + n * fh;
+    // bloco A: concreto em grelha (lado esquerdo)
+    const ax = -W / 2 + 2.6;
     for (let f = 0; f < n; f++) {
-      const y = 0.8 + f * fh, open = f % 4 === 2;
-      k.box(W - 3, 0.35, D, 1.5, y, 0, 'concrete');
-      if (!open) { k.box(0.06, fh - 0.35, D, W / 2, y + 0.35, 0, 'glass'); k.box(W - 3, fh - 0.35, 0.06, 1.5, y + 0.35, D / 2, 'glass'); }
-      for (let c = 0; c < 4; c++) k.box(0.05, fh - 0.35, 0.05, -1 + c * 2.4, y + 0.35, D / 2 - 0.2, 'metal');
-      if (open) { desk(k.sub(1.5, y + 0.35, 0), -1.5, 0, 0, 1); pottedPlant(k.sub(4, y + 0.35, 3), 0, 0, 1.4); }
+      const y = base + f * fh;
+      k.box(5.2, 0.4, D, ax, y, 0, 'concrete');
+      if (f < 2) continue;
+      for (const z of [D / 2, -D / 2]) for (let c = 0; c < 3; c++) k.box(1.2, fh - 0.8, 0.08, ax - 1.6 + c * 1.6, y + 0.6, z, 'window');
+      for (let c = 0; c < 4; c++) k.box(0.32, fh - 0.4, 0.32, ax - 2.45 + c * 1.63, y + 0.4, D / 2 - 0.1, 'concrete');
+      for (let c = 0; c < 5; c++) k.box(0.08, fh - 0.8, 1.6, ax - 2.6, y + 0.6, -D / 2 + 1 + c * 2, 'window');
+      k.box(5.2, 0.4, 0.3, ax, y + fh - 0.4, D / 2 - 0.05, 'concrete');
     }
-    k.box(W, 0.6, D, 0, 0.8 + core, 0, 'concrete');
+    // bloco B: vidro azul com montantes, mais alto; alguns andares cortados mostrando o interior
+    const bx = W / 2 - 3.2, bn = n + 2;
+    for (let f = 0; f < bn; f++) {
+      const y = base + f * fh, cut = f >= 1 && f <= 2 || f === Math.floor(bn * 0.55);
+      k.box(6.4, 0.32, D, bx, y, 0, 'concrete');
+      if (cut) {
+        desk(k.sub(bx - 1, y + 0.32, 1.5), 0, 0, 0, 2);
+        desk(k.sub(bx + 1.4, y + 0.32, -1.5), 0, 0, Math.PI, 1);
+        pottedPlant(k.sub(bx + 2.6, y + 0.32, 3.6), 0, 0, 1.2);
+        for (let c = 0; c < 4; c++) k.box(0.22, fh - 0.32, 0.22, bx - 2.9 + c * 1.95, y + 0.32, D / 2 - 0.2, 'concrete');
+        continue;
+      }
+      k.box(6.3, fh - 0.32, 0.06, bx, y + 0.32, D / 2, 'glass');
+      k.box(0.06, fh - 0.32, D, bx + 3.2, y + 0.32, 0, 'glass');
+      for (let c = 0; c <= 5; c++) k.box(0.07, fh - 0.32, 0.1, bx - 3.15 + c * 1.26, y + 0.32, D / 2 + 0.02, 'metal');
+      for (let c = 0; c <= 7; c++) k.box(0.1, fh - 0.32, 0.07, bx + 3.22, y + 0.32, -D / 2 + c * (D / 7), 'metal');
+      k.box(6.4, 0.08, 0.12, bx, y + fh * 0.5, D / 2 + 0.03, 'metal');
+    }
+    k.box(6.6, 0.5, D + 0.2, bx, base + bn * fh, 0, 'concrete');
+    k.box(5.4, 0.5, D + 0.2, ax, H, 0, 'concrete');
+    k.box(2.2, 1.6, 2.4, bx - 1, base + bn * fh + 0.5, -2, 'body2'); k.box(1.4, 1.2, 1.4, ax, H + 0.5, 2, 'body2');
+    // térreo aberto: pilotis e recepção de vidro
+    for (let c = 0; c < 5; c++) k.cyl(0.25, fh * 2 - 0.4, -W / 2 + 0.6 + c * 2.7, base, D / 2 + 1.2, 'concrete', { seg: 12 });
+    k.box(10, fh - 0.4, 0.06, 0, base, D / 2 - 0.6, 'glass');
+    // cotas vermelhas (linhas de projeto)
+    const top = base + bn * fh;
+    k.rod([W / 2 + 2.5, base, D / 2 + 1], [W / 2 + 2.5, top, D / 2 + 1], 0.04, 'red');
+    for (const y of [base, base + fh * 2, top]) k.rod([W / 2 + 1.8, y, D / 2 + 1], [W / 2 + 3.2, y, D / 2 + 1], 0.04, 'red');
+    k.rod([-W / 2 - 3, base, -D / 2 - 2], [-W / 2 - 3, base, D / 2 + 6], 0.03, 'red');
+    k.rod([-W / 2 - 3, base + 0.02, D / 2 + 6], [W / 2 + 4, base + 0.02, D / 2 + 6], 0.03, 'red');
   },
   hospital(k, i) {
     k.box(12, 9, 7, 0, 0, -1, 'body', { r: 0.05 });
@@ -453,6 +488,10 @@ const B: Record<SceneItem['t'], Build> = {
     k.box(6.5, 2.7, 5.4, 0.8, 3.6, -1.1, 'body', { r: 0.02 });
     k.box(6.3, 2.4, 0.06, 0.8, 3.7, 1.62, 'glass');
     k.box(9, 1.0, 0.06, 0.3, 3.6, 3.15, 'glass');
+    for (let c = 0; c <= 5; c++) k.box(0.07, 2.6, 0.09, -4.4 + c * 1.56, 0.4, 2.26, 'dark');
+    for (let c = 0; c <= 4; c++) k.box(0.07, 2.4, 0.09, -2.35 + c * 1.57, 3.7, 1.65, 'dark');
+    k.box(7.8, 0.08, 0.1, -0.5, 2.95, 2.27, 'dark'); k.box(6.3, 0.08, 0.1, 0.8, 6.05, 1.66, 'dark');
+    k.box(0.3, 2.7, 5.4, 4.2, 3.6, -1.1, 'dark');
     k.box(7.2, 0.35, 6.2, 0.8, 6.3, -1.1, 'body');
     const rows = i.solar ?? 3; for (let r = 0; r < Math.min(3, rows); r++) for (let c = 0; c < 4; c++) k.panel(1.4, 1.2, -1.5 + c * 1.5, 6.95, -3.2 + r * 1.5, 0.12);
     k.box(2.6, 0.5, 0.9, -3.4, 0.3, 3.6, 'concrete'); pottedPlant(k, -3.4, 3.6, 1.4);
@@ -499,6 +538,31 @@ const B: Record<SceneItem['t'], Build> = {
   arvore(k, i) { tree(k, 0, 0, i.s ? 1 : 1); },
   planta(k) { pottedPlant(k, 0, 0, 1.3); },
   lago(k) { k.box(6, 0.2, 4, 0, 0, 0, 'concrete', { r: 0.1 }); k.box(5.6, 0.06, 3.6, 0, 0.18, 0, 'water', { r: 0.03 }); },
+  celulas(k, i) {
+    const n = Math.max(1, Math.min(6, i.n ?? 3));
+    k.box(n * 0.75 + 0.3, 0.12, 1.1, 0, 0, 0, 'body2', { r: 0.04 });
+    for (let c = 0; c < n; c++) {
+      const x = -((n - 1) * 0.75) / 2 + c * 0.75;
+      k.cyl(0.32, 1.7, x, 0.12, 0, i.hi === false ? 'body' : 'accent', { seg: 28 });
+      k.cyl(0.33, 0.1, x, 0.12, 0, 'body', { seg: 28 });
+      k.cyl(0.33, 0.12, x, 1.7, 0, 'body', { seg: 28 });
+      k.cyl(0.12, 0.12, x, 1.82, 0, 'metal', { seg: 14 });
+      k.box(0.12, 0.5, 0.02, x, 0.8, 0.32, 'body');
+    }
+  },
+  selo(k, i) {
+    const h = Math.max(2, Math.min(12, i.n ?? 5));
+    k.cyl(0.03, h - 0.9, 0, 0, 0, 'line', { seg: 6 });
+    k.cyl(0.18, 0.02, 0, 0, 0, 'accent', { seg: 18 });
+    const b = k.sub(0, h, 0);
+    b.cyl(0.95, 0.16, 0, 0, 0, i.hi === false ? 'body2' : 'accent', { axis: 'z', seg: 40 });
+    b.cyl(0.72, 0.18, 0, 0, 0.01, 'body', { axis: 'z', seg: 40 });
+    b.cyl(0.6, 0.2, 0, 0, 0.02, i.hi === false ? 'body2' : 'accent', { axis: 'z', seg: 40 });
+    // raio no meio
+    b.box(0.16, 0.55, 0.06, 0.05, -0.05, 0.12, 'body', { rz: -0.5 });
+    b.box(0.16, 0.55, 0.06, -0.05, -0.45, 0.12, 'body', { rz: -0.5 });
+    b.box(0.34, 0.12, 0.06, 0, -0.18, 0.12, 'body');
+  },
 };
 
 /** Monta uma peça. O grupo traz userData.id e userData.top (altura do rótulo). */
