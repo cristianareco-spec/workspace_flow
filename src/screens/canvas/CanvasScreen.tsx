@@ -30,7 +30,8 @@ const sameQuick = (n: TramaNode): string => {
 import { StylePanel, STYLEABLE, panelTypes, type ArrangeAction } from './StylePanel';
 import { align, distribute, flip, lineGeom, setGroup, setLock, snapToObjects, zorder, type Guides } from './arrange';
 import { ExportDialog, LibraryPanel, ShortcutsDialog, TemplatesDialog, copyPng } from './extras';
-import { buildTemplate, type Template } from './templates';
+import { TEMPLATES, buildTemplate, type Template } from './templates';
+import { projectTemplate } from '../../data/devProject';
 import { View3D } from './View3D';
 import { BuildNode } from './BuildNode';
 import { CanteiroNode } from './CanteiroNode';
@@ -753,6 +754,24 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     }, 60);
     say(`Modelo “${tp.name}” inserido`);
   }, [rf, checkpoint, setNodes, setEdges, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Novo espaço com modelo recomendado (?modelo=id) ou com o projeto de código (?modelo=projeto).
+  const modelo = params.get('modelo');
+  useEffect(() => {
+    if (!modelo) return;
+    const t = window.setTimeout(async () => {
+      setParams((p) => { const n = new URLSearchParams(p); n.delete('modelo'); return n; }, { replace: true });
+      if (modelo === 'projeto') {
+        const root = desktop?.dev ? await desktop.dev.pick() : null;
+        if (!root || !desktop?.dev) return;
+        try { insertTemplate(projectTemplate(await desktop.dev.scan(root))); } catch (e) { say(e instanceof Error ? e.message : String(e)); }
+        return;
+      }
+      const tp = TEMPLATES.find((x) => x.id === modelo);
+      if (tp) insertTemplate(tp);
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [modelo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const arrange = useCallback((a: ArrangeAction) => {
     const sel = live.current.nodes.filter((n) => n.selected && n.type !== 'phase');

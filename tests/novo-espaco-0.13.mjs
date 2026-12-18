@@ -1,0 +1,23 @@
+// Teste do Novo espaço com recomendação por área (0.13): abre o diálogo, fotografa cada área e cria com um modelo.
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const out = process.argv[2] || 'shots';
+const base = process.env.BASE || 'http://localhost:4173';
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF || 1) });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+await page.goto(base + '/');
+await page.getByRole('button', { name: 'Novo espaço' }).click();
+await page.waitForTimeout(600);
+await page.screenshot({ path: `${out}/ns-dev.png` });
+await page.locator('.ns-area', { hasText: 'Energia solar' }).click();
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/ns-solar.png` });
+await page.getByRole('button', { name: 'Começar com Comunidade solar (3D)' }).click();
+await page.waitForTimeout(800);
+await page.locator('.cena-img img').first().waitFor({ timeout: 60000 }).catch(() => errors.push('sem cena'));
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/ns-criado.png` });
+console.log(JSON.stringify({ errors, url: page.url(), nodes: await page.locator('.react-flow__node').count() }));
+await browser.close();

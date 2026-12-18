@@ -13,7 +13,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.addInitScript((s) => { window.__tramaScan = s; }, scan);
 await page.goto(base + '/');
-await page.getByRole('button', { name: 'Novo espaço' }).click();
+await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
 await page.waitForTimeout(900);
 await page.mouse.click(700, 250); await page.keyboard.press('m');
 await page.waitForTimeout(500);

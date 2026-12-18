@@ -257,6 +257,26 @@ export function Thumb({ nodes }: { nodes: TramaNode[] }) {
           {[0.35, 0.5, 0.65].map((f) => <rect key={f} x={x + w * 0.08} y={y + h * f} width={w * 0.7} height={Math.max(4, h / 28)} rx={2} fill="var(--text-3)" opacity={0.6} />)}</g>;
         if (n.type === 'build') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={12} {...st} fill="var(--surface)" />
           <path d={`M${x + w * 0.18} ${y + h * 0.55}L${x + w * 0.5} ${y + h * 0.22}L${x + w * 0.82} ${y + h * 0.55}V${y + h * 0.7}H${x + w * 0.18}Z`} fill="var(--c-verde-bg)" stroke="var(--text-3)" strokeWidth={sw} /></g>;
+        if (n.type === 'cena') {
+          const sc = n.data as { accent?: string; style?: string; bg?: string };
+          const ac = sc.accent ?? 'var(--accent)', dk = sc.style === 'neon' || sc.bg === 'escuro';
+          const cx = x + w / 2, cy = y + h * 0.56, s2 = Math.min(w, h) * 0.3;
+          const P = (dx: number, dy: number) => `${cx + dx * s2},${cy + dy * s2}`;
+          return <g key={n.id}>{dk && <rect x={x} y={y} width={w} height={h} rx={14} fill="#0B111C" />}
+            <polygon points={`${P(-1.5, 0.2)} ${P(0, -0.55)} ${P(1.5, 0.2)} ${P(0, 0.95)}`} fill={dk ? '#151D2C' : 'var(--surface-2, #eef1f4)'} stroke="var(--text-3)" strokeWidth={sw / 2} />
+            <polygon points={`${P(-0.55, -0.15)} ${P(0, -0.42)} ${P(0, -1.3)} ${P(-0.55, -1.03)}`} fill={dk ? '#1C2638' : '#fff'} stroke="var(--text-3)" strokeWidth={sw / 2} />
+            <polygon points={`${P(0, -0.42)} ${P(0.55, -0.15)} ${P(0.55, -1.03)} ${P(0, -1.3)}`} fill={dk ? '#121a28' : '#e3e7ec'} stroke="var(--text-3)" strokeWidth={sw / 2} />
+            <polygon points={`${P(0.45, 0.35)} ${P(0.8, 0.17)} ${P(1.15, 0.35)} ${P(0.8, 0.53)}`} fill={ac} />
+            <polygon points={`${P(-1.1, 0.25)} ${P(-0.8, 0.1)} ${P(-0.5, 0.25)} ${P(-0.8, 0.4)}`} fill={ac} opacity={0.6} /></g>;
+        }
+        if (n.type === 'dev') {
+          const dv = n.data as { kind?: string; dark?: boolean; device?: string };
+          if (dv.kind === 'tela') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={dv.device === 'celular' ? 22 : 8} fill={dv.dark ? '#0F1118' : 'var(--surface)'} stroke="#1A1D24" strokeWidth={sw * 1.6} />
+            {[0.14, 0.3, 0.46, 0.62].map((f) => <rect key={f} x={x + w * 0.12} y={y + h * f} width={w * 0.76} height={h * 0.1} rx={4} fill={dv.dark ? '#262B3A' : 'var(--text-3)'} opacity={0.35} />)}
+            <rect x={x + w * 0.12} y={y + h * 0.8} width={w * 0.76} height={h * 0.07} rx={4} fill="var(--accent)" /></g>;
+          return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={12} {...st} fill="var(--surface)" /><rect x={x + 12} y={y + 12} width={28} height={28} rx={8} fill={dv.kind === 'agente' ? 'var(--c-laranja-ln)' : 'var(--c-azul-ln)'} />
+            <rect x={x + 50} y={y + 18} width={w * 0.45} height={9} rx={3} fill="var(--text-2)" /><rect x={x + 12} y={y + 56} width={w - 24} height={h * 0.3} rx={6} fill="var(--text-3)" opacity={0.2} /></g>;
+        }
         if (n.type === 'card' || n.type === 'widget') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={12} {...st} fill={(d as { dark?: boolean }).dark ? '#17171C' : 'var(--surface)'} />
           <rect x={x + 14} y={y + 16} width={w * 0.5} height={10} rx={3} fill={n.type === 'card' ? 'var(--text-2)' : lnc} /><rect x={x + 14} y={y + 38} width={w * 0.75} height={7} rx={3} fill="var(--text-3)" opacity={0.6} /></g>;
         if (n.type === 'group') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={10} {...st} fill="var(--surface)" /><rect x={x} y={y} width={w} height={36} rx={10} fill={d.color ? `var(--c-${d.color}-bg)` : 'var(--c-azul-bg)'} />

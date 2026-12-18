@@ -11,7 +11,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(base + '/');
-await page.getByRole('button', { name: 'Novo espaço' }).click();
+await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
 await page.waitForTimeout(800);
 await page.keyboard.press('n');
 await page.mouse.click(300, 300);

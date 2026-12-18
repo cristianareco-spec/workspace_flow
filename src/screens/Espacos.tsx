@@ -6,6 +6,7 @@ import { config } from '../config';
 import { HEALTH, type Health, type Space } from '../data/types';
 import { Avatar, HealthTag, Icon, PersonName } from '../components/ui';
 import { Select } from '../components/Select';
+import { NewSpaceDialog } from './NewSpace';
 
 export default function Espacos() {
   const spaces = useTrama((s) => s.spaces);
@@ -18,6 +19,7 @@ export default function Espacos() {
   const [health, setHealth] = useState<Health | null>(null);
   const [q, setQ] = useState('');
   const search = useRef<HTMLInputElement>(null);
+  const [creating, setCreating] = useState(false);
 
   const list = useMemo(() => spaces.filter((s) =>
     (type === 'Todos' || s.kind === type) &&
@@ -35,7 +37,7 @@ export default function Espacos() {
               <span className="mono">⌘K</span>
             </label>
             <button className="btn" onClick={() => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`)}><Icon name="route" />Nova trilha</button>
-            <button className="btn p" onClick={() => navigate(`/espacos/${createSpace()}`)}><Icon name="plus" />Novo espaço</button>
+            <button className="btn p" onClick={() => setCreating(true)}><Icon name="plus" />Novo espaço</button>
         </>} />
 
         <div className="row" style={{ padding: '4px 32px 16px', gap: 8, flex: 'none' }}>
@@ -78,6 +80,7 @@ export default function Espacos() {
             </ol>
           </aside>
         </div>
+    {creating && <NewSpaceDialog onClose={() => setCreating(false)} />}
     </Shell>
   );
 }

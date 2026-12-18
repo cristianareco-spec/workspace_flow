@@ -10,7 +10,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(base + '/');
 await page.evaluate(() => localStorage.setItem('trama-theme', 'dark'));
-await page.getByRole('button', { name: 'Novo espaço' }).click();
+await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
 await page.waitForTimeout(800);
 // Nota com N + clique
 await page.keyboard.press('n');

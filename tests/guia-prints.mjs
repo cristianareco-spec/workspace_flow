@@ -45,7 +45,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 const shot = (name) => page.screenshot({ path: `${out}/${name}.png` });
 
 await page.goto(base + '/');
-await page.getByRole('button', { name: 'Novo espaço' }).click();
+await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
 await page.waitForTimeout(800);
 // criar: nota recém-criada, vazia e em edição
 await page.keyboard.press('n'); await page.mouse.click(560, 320); await page.waitForTimeout(500);

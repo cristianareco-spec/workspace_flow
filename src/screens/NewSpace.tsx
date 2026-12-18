@@ -1,0 +1,85 @@
+/**
+ * Novo espaço (0.13): a pessoa escolhe a área do projeto e o Trama recomenda os modelos que fazem sentido
+ * (dev e software, imóvel e construção, energia solar, logística, dados e TI, horta e sítio, projetos gerais).
+ * O modelo escolhido entra no quadro já na abertura (?modelo=id); "Começar em branco" cria vazio.
+ */
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Icon } from '../components/ui';
+import type { IconName } from '../components/icons';
+import { useTrama } from '../data/store';
+import { desktop } from '../platform';
+import { TEMPLATES, buildTemplate } from './canvas/templates';
+import { Thumb } from './canvas/extras';
+import type { TramaNode } from '../data/types';
+
+type Area = { id: string; t: string; s: string; icon: IconName; color: string; tpl: string[] };
+export const AREAS: Area[] = [
+  { id: 'dev', t: 'Dev e software', s: 'Telas, fluxos, agentes de IA e o código real', icon: 'monitor', color: '#7C4DFF', tpl: ['dv-app', 'dv-cadastro', 'dv-pipeline', 'dv-player', 'a-web', 't-er'] },
+  { id: 'imovel', t: 'Imóvel e construção', s: 'Plantas, casa inteligente, obra e orçamento', icon: 'frame', color: '#F26B1D', tpl: ['i-apto', 'i-casa', 'i-smart', 'i-ficha', 'b-galpao', 'c3-torre'] },
+  { id: 'solar', t: 'Energia solar', s: 'Usinas, baterias, rede e proposta comercial', icon: 'sun', color: '#2E9E4F', tpl: ['c3-solar', 'c3-pv', 'c3-bess', 'c3-comunidade', 'hud-cartaz-solar', 'b-solar'] },
+  { id: 'logistica', t: 'Logística', s: 'Armazém, rotas, frota e operação', icon: 'route', color: '#E8590C', tpl: ['c3-logistica', 'c3-armazem', 'hud-implantacao', 'p-atend', 'p-compras'] },
+  { id: 'dados', t: 'Dados e TI', s: 'Arquitetura, data center, linhagem e observabilidade', icon: 'stack', color: '#1E88E5', tpl: ['c3-dados', 'c3-datacenter', 'dv-linhagem', 'a-data', 'd-obs', 'dv-tokens'] },
+  { id: 'horta', t: 'Horta e sítio', s: 'Canteiros, estufas, água e construções de madeira', icon: 'leaf', color: '#43A047', tpl: ['hs-horta-urbana', 'hs-sitio', 'hs-horta-familiar', 'hs-chuva', 'hs-estufa-vidro'] },
+  { id: 'geral', t: 'Projetos gerais', s: 'Cronograma, mapa do projeto, decisões e equipe', icon: 'flag', color: '#546E7A', tpl: ['d-proj', 'n-time', 'p-flow', 'n-mind', 'n-swot', 'dv-roadmap'] },
+];
+
+export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
+  const createSpace = useTrama((s) => s.createSpace);
+  const navigate = useNavigate();
+  const [area, setArea] = useState(AREAS[0].id);
+  const [name, setName] = useState('');
+  const a = AREAS.find((x) => x.id === area)!;
+  const list = useMemo(() => a.tpl.map((id) => TEMPLATES.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t), [a]);
+  const thumbs = useMemo(() => new Map(list.map((t) => { try { return [t.id, buildTemplate(t).nodes] as const; } catch { return [t.id, [] as TramaNode[]] as const; } })), [list]);
+  const go = (tpl?: string, dev?: boolean) => {
+    const id = createSpace(name.trim() || (tpl ? TEMPLATES.find((t) => t.id === tpl)?.name : undefined) || 'Novo espaço');
+    navigate(`/espacos/${id}${tpl ? `?modelo=${tpl}` : dev ? '?modelo=projeto' : ''}`);
+    onClose();
+  };
+  return (
+    <div className="dialog-back" onMouseDown={onClose}>
+      <div className="dialog float pop ns-dlg" role="dialog" aria-label="Novo espaço" onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+        <div className="row" style={{ padding: '16px 18px 12px', gap: 12, borderBottom: '1px solid var(--border)' }}>
+          <span className="row" style={{ fontWeight: 650, gap: 8, fontSize: 15 }}><Icon name="plus" />Novo espaço</span>
+          <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome do projeto (opcional)" aria-label="Nome do espaço" style={{ marginLeft: 'auto', width: 260 }}
+            onKeyDown={(e) => { if (e.key === 'Enter') go(); }} />
+          <button className="btn g i" aria-label="Fechar" onClick={onClose}><Icon name="x" /></button>
+        </div>
+        <div className="ns-body">
+          <nav className="ns-areas" aria-label="Área do projeto">
+            <div className="mono t3" style={{ padding: '2px 8px 6px' }}>QUAL É O PROJETO?</div>
+            {AREAS.map((x) => (
+              <button key={x.id} className={`ns-area${x.id === area ? ' on' : ''}`} aria-pressed={x.id === area} onClick={() => setArea(x.id)} style={{ ['--ac' as string]: x.color }}>
+                <span className="ns-ic"><Icon name={x.icon} size={16} /></span>
+                <span><b>{x.t}</b><small>{x.s}</small></span>
+              </button>
+            ))}
+          </nav>
+          <div className="ns-main">
+            <div className="row" style={{ justifyContent: 'space-between', gap: 10 }}>
+              <span><b style={{ fontSize: 14 }}>Recomendados para {a.t.toLowerCase()}</b><span className="t3" style={{ display: 'block', fontSize: 12 }}>Comece por um modelo pronto e troque o que quiser. A IA também monta a partir deles.</span></span>
+              <button className="btn" onClick={() => go()} autoFocus><Icon name="plus" />Começar em branco</button>
+            </div>
+            <div className="ns-grid">
+              {a.id === 'dev' && (
+                <button className="tpl-card tpl-proj" onClick={() => go(undefined, true)} disabled={!desktop?.dev} aria-label="Começar mapeando meu projeto de código">
+                  <span className="tpl-thumb tpl-proj-art"><Icon name="folder" size={26} /><code>minha-pasta/</code></span>
+                  <b>Mapear meu projeto de código</b>
+                  <span className="t3">{desktop?.dev ? 'Escolha a pasta e o Trama desenha as telas, rotas, APIs e tabelas reais.' : 'Disponível no app de desktop.'}</span>
+                </button>
+              )}
+              {list.map((t) => (
+                <button key={t.id} className="tpl-card" onClick={() => go(t.id)} aria-label={`Começar com ${t.name}`}>
+                  <span className="tpl-thumb"><Thumb nodes={thumbs.get(t.id) ?? []} /></span>
+                  <b>{t.name}</b>
+                  <span className="t3">{t.desc}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
