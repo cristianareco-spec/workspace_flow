@@ -98,7 +98,7 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - [ ] A IA escreve o código a partir das telas desenhadas (do fluxo para a pasta).
 - [ ] GitHub: comentários e checks em linha do tempo; Actions ao vivo.
 
-## 0.15 — Elementos das referências, entrada local e equipe (sem servidor)
+## 0.15.0 — Elementos das referências, entrada local e equipe (sem servidor, publicada)
 Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nada de servidor nem Supabase nesta fase.
 - [x] Planta humanizada vista de cima: móveis por tipo de cômodo, piso de madeira, rótulos e medidas (modelo Penthouse humanizado).
 - [x] Data center em andares ligados por faixas de cabos (ligação `faixa` nas cenas 3D).
