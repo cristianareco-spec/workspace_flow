@@ -1310,7 +1310,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     checkpoint();
     setNodes((ns) => ns.map((x) => (x.id === id ? { ...x, type: type as TramaNode['type'], data, ...(size ?? {}) } : x)));
   };
-  const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey, spawn, duplicate: (id: string) => duplicate([id]), remove: removeOne, toggleBranch, convert };
+  const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey, spawn, duplicate: (id: string) => duplicate([id]), remove: removeOne, toggleBranch, convert, insert: (ns: TramaNode[], es: TramaEdge[] = []) => addNodes(ns, es, false) };
 
   return (
     <CanvasCtx.Provider value={ctx}>

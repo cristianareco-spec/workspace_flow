@@ -15,7 +15,7 @@ import type { TramaNode } from '../data/types';
 
 type Area = { id: string; t: string; s: string; icon: IconName; color: string; tpl: string[] };
 export const AREAS: Area[] = [
-  { id: 'dev', t: 'Dev e software', s: 'Telas, fluxos, agentes de IA e o código real', icon: 'monitor', color: '#7C4DFF', tpl: ['dv-app', 'dv-cadastro', 'dv-pipeline', 'dv-player', 'a-web', 't-er'] },
+  { id: 'dev', t: 'Dev e software', s: 'Telas, fluxos, agentes de IA e o código real', icon: 'monitor', color: '#7C4DFF', tpl: ['dv-estacao', 'dv-app', 'dv-cadastro', 'dv-pipeline', 'dv-player', 'a-web'] },
   { id: 'imovel', t: 'Imóvel e construção', s: 'Plantas, casa inteligente, obra e orçamento', icon: 'frame', color: '#F26B1D', tpl: ['i-apto', 'i-casa', 'i-smart', 'i-ficha', 'b-galpao', 'c3-torre'] },
   { id: 'solar', t: 'Energia solar', s: 'Usinas, baterias, rede e proposta comercial', icon: 'sun', color: '#2E9E4F', tpl: ['c3-solar', 'c3-pv', 'c3-bess', 'c3-comunidade', 'hud-cartaz-solar', 'b-solar'] },
   { id: 'logistica', t: 'Logística', s: 'Armazém, rotas, frota e operação', icon: 'route', color: '#E8590C', tpl: ['c3-logistica', 'c3-armazem', 'hud-implantacao', 'p-atend', 'p-compras'] },

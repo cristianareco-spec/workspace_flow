@@ -37,7 +37,7 @@ const KIND_IN: Record<string, TramaNode['type']> = {
   card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build', canteiro: 'canteiro', cena: 'cena', tela_app: 'dev',
 };
 /** Tipos da IA que viram o elemento de dev (subtipo em data.kind). */
-const DEV_TIPO: Record<string, DevKind> = { tela_app: 'tela', wireframe: 'tela', agente: 'agente', agente_ia: 'agente', dado: 'dado', linhagem: 'dado' };
+const DEV_TIPO: Record<string, DevKind> = { tela_app: 'tela', wireframe: 'tela', agente: 'agente', agente_ia: 'agente', dado: 'dado', linhagem: 'dado', terminal: 'terminal', ao_vivo: 'aovivo', github: 'github', pull_request: 'pr' };
 for (const k of Object.keys(DEV_TIPO)) KIND_IN[k] = 'dev';
 /* Ligações: estilo. */
 const ESHAPE_IN: Record<string, string> = { suave: 'smooth', cotovelo: 'elbow', curva: 'curve', reta: 'straight' };
@@ -236,7 +236,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
     if (Array.isArray(d.items)) { delete out.itens; out.linhas = (d.items as { t: string; s?: string; v?: string }[]).map((i) => ({ nome: i.t, ...(i.s ? { status: i.s } : {}), ...(i.v ? { valor: i.v } : {}) })); }
   }
   if (n.type === 'cena') { Object.assign(out, sceneToSpec(normScene(d))); delete out.cor; }
-  if (n.type === 'dev') { const sp = devToSpec(d as DevData); out.tipo = sp.elemento === 'tela' ? 'tela_app' : sp.elemento; delete sp.elemento; Object.assign(out, sp); }
+  if (n.type === 'dev') { const sp = devToSpec(d as DevData); out.tipo = sp.elemento === 'tela' ? 'tela_app' : sp.elemento === 'aovivo' ? 'ao_vivo' : sp.elemento === 'pr' ? 'pull_request' : sp.elemento; delete sp.elemento; Object.assign(out, sp); }
   if (n.type === 'canteiro') {
     delete out.forma; delete out.cor;
     const k = isCropKey(d.crop) ? d.crop : undefined, dm = bedDims(d);

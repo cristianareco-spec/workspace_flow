@@ -17,6 +17,17 @@ const L = (de: string, para: string, rotulo?: string, more: El = {}): El => ({ d
 
 export const TEMPLATES_DEV: T[] = [
   {
+    id: 'dv-estacao', cat: CAT, name: 'Estação de desenvolvimento ao vivo', desc: 'Terminal com Claude Code, Codex ao lado, projeto ao vivo desenhando as telas novas e os pull requests do GitHub.',
+    els: [
+      { tipo: 'terminal', ref: 'T1', titulo: 'Claude Code', ferramenta: 'claude', x: 0, y: 0, largura: 560, altura: 360 },
+      { tipo: 'terminal', ref: 'T2', titulo: 'Codex', ferramenta: 'codex', x: 0, y: 420, largura: 560, altura: 300 },
+      { tipo: 'ao_vivo', ref: 'V', titulo: 'Projeto ao vivo', x: 660, y: 0, largura: 320, altura: 400 },
+      { tipo: 'github', ref: 'G', titulo: 'GitHub', x: 660, y: 460, largura: 380, altura: 420 },
+      { tipo: 'nota', x: 1100, y: 0, largura: 260, altura: 190, rotulo: 'COMO USAR', cor: 'roxo', texto: 'Escolha a pasta do projeto no terminal e clique em Iniciar. Ligue o Projeto ao vivo: cada tela, API ou tabela nova aparece aqui no fluxo. No GitHub, desenhe os PRs ligados às telas que eles mudam.' },
+    ],
+    links: [L('T1', 'V', 'AO VIVO', { etiqueta: 'pilula', cor: 'verde' }), L('T2', 'V', undefined, { tracejada: true }), L('V', 'G', 'PRs', { etiqueta: 'pilula', cor: 'roxo' })],
+  },
+  {
     id: 'dv-cadastro', cat: CAT, name: 'Cadastro por papel de usuário', desc: 'Entrada, decisão “tem conta?”, cadastro e caminhos diferentes para cliente, profissional e administrador.',
     els: [
       pill('ini', 'Abriu o app', 0, 174, 'verde'),

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import { create } from 'zustand';
+import type { TramaEdge, TramaNode } from '../../data/types';
 
 export type PhaseAction = 'rename' | 'delete-frame' | 'delete-all';
 
@@ -29,10 +30,12 @@ export type CanvasActions = {
   toggleBranch: (id: string) => void;
   /** Troca o tipo de um elemento mantendo lugar e ligações (ex.: documento escrito → arquivo conectado). */
   convert: (id: string, type: string, data: Record<string, unknown>, size?: { width: number; height: number }) => void;
+  /** Põe elementos e ligações novos no quadro sem mudar a seleção (cards ao vivo, GitHub). */
+  insert: (nodes: TramaNode[], edges?: TramaEdge[]) => void;
 };
 
 const noop = () => {};
-export const CanvasCtx = createContext<CanvasActions>({ open: noop, update: noop, checkpoint: noop, resized: noop, openStep: noop, phaseAction: noop, reshape: noop, spawn: noop, duplicate: noop, remove: noop, toggleBranch: noop, convert: noop, spaceId: '', boardKey: '' });
+export const CanvasCtx = createContext<CanvasActions>({ open: noop, update: noop, checkpoint: noop, resized: noop, openStep: noop, phaseAction: noop, reshape: noop, spawn: noop, duplicate: noop, remove: noop, toggleBranch: noop, convert: noop, insert: noop, spaceId: '', boardKey: '' });
 export const useCanvasActions = () => useContext(CanvasCtx);
 
 /** Chave do quadro interno de uma etapa. */

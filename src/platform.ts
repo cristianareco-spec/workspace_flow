@@ -69,6 +69,30 @@ type Bridge = {
     scan: (root: string) => Promise<ProjectScan>;
     open: (root: string, file: string) => Promise<boolean>;
     reveal: (root: string) => Promise<boolean>;
+    /** Ao vivo: acompanha a pasta e avisa a cada mudança (com o projeto lido de novo). */
+    watch: (root: string) => Promise<{ scan: ProjectScan; git: GitInfo | null }>;
+    unwatch: (root: string) => Promise<boolean>;
+    git: (root: string) => Promise<GitInfo | null>;
+    onChange: (cb: (root: string, ch: DevChange) => void) => () => void;
+  };
+  /** Terminais de verdade nos cards (pty). Só abrem quando a pessoa clica em Iniciar. */
+  term: {
+    presets: () => Promise<{ id: TermPreset; name: string; installed: boolean }[]>;
+    start: (id: string, opts: { preset?: TermPreset; cwd?: string; cols?: number; rows?: number }) => Promise<TermState>;
+    attach: (id: string) => Promise<TermState>;
+    write: (id: string, data: string) => void;
+    resize: (id: string, cols: number, rows: number) => void;
+    stop: (id: string) => Promise<boolean>;
+    clear: (id: string) => Promise<boolean>;
+    onData: (cb: (id: string, data: string) => void) => () => void;
+    onExit: (cb: (id: string, code: number) => void) => () => void;
+  };
+  /** GitHub só leitura: via GitHub CLI logado ou token no cofre do app. */
+  github: {
+    status: () => Promise<{ cli: boolean; token: boolean; user: string }>;
+    setToken: (token: string) => Promise<boolean>;
+    prs: (owner: string, repo: string) => Promise<{ repo: string; prs: PullRequest[]; at: number }>;
+    files: (owner: string, repo: string, n: number) => Promise<{ file: string; status: string; add: number; del: number }[]>;
   };
   /** IAs que a pessoa já usa no computador (Claude Code, Codex, Gemini CLI) e servidores MCP extras. */
   agents: {
@@ -85,6 +109,15 @@ type Bridge = {
 };
 
 export type AgentId = 'claude' | 'codex' | 'gemini';
+export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'npm' | 'gh';
+export type TermState = { buffer: string; running: boolean; preset?: TermPreset; cwd?: string };
+export type GitInfo = { branch: string; changed: { st: string; file: string }[]; commits: { hash: string; author: string; when: string; msg: string }[]; remote: string };
+export type DevChange = { files: { file: string; kind: string }[]; scan: ProjectScan; git: GitInfo | null; at: number };
+export type PullRequest = {
+  number: number; title: string; state: 'open' | 'closed' | 'merged'; draft: boolean; author: string; branch: string; base: string;
+  updated: string; url: string; checks: { total: number; fail: number; pend: number; pass: number } | null;
+  review: 'aprovado' | 'mudancas' | 'comentado' | 'aguardando' | null;
+};
 export type ProjectScan = {
   root: string; name: string; framework: string; frameworkLabel: string; mobile: boolean; files: number; scripts: string[];
   screens: { route: string; file: string; title: string; blocks: string[]; links: string[] }[];

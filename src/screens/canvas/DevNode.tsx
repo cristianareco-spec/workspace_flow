@@ -6,10 +6,12 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Handle, Position, useReactFlow } from '@xyflow/react';
 import { Icon } from '../../components/ui';
 import { desktop } from '../../platform';
-import { DEFAULT_BLOCKS, DEVICE_SIZE, SOURCE_META, TOOL_META, parseBlocks, type Block, type Device, type DevData } from '../../data/dev';
+import { DEFAULT_BLOCKS, DEVICE_SIZE, DEV_SIZE, SOURCE_META, TOOL_META, parseBlocks, type Block, type Device, type DevData } from '../../data/dev';
 import { useCanvasActions, useCanvasUI } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
 import { lnVar, sparkPath } from './nodes2';
+import { AoVivoBody, GithubBody, PrBody, TerminalBody } from './DevLive';
+import type { TramaEdge } from '../../data/types';
 
 const toneOf = (s?: string) => (!s ? 'neutral' : /ok|ativo|online|saud|pronto|up|normal|feito|conclu/i.test(s) ? 'ok' : /alert|erro|crit|down|falh|off|bloq/i.test(s) ? 'crit' : /warn|aviso|aten|lento|degrad|rodando|andamento/i.test(s) ? 'warn' : 'neutral');
 
@@ -150,7 +152,7 @@ function Editor({ id, d, done }: { id: string; d: DevData; done: () => void }) {
 
 export const DevNode = memo(function DevNode({ id, data, selected, width, height }: P<DevData>) {
   const born = useBorn(id);
-  const { update, checkpoint } = useCanvasActions();
+  const { update, checkpoint, insert } = useCanvasActions();
   const rf = useReactFlow();
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
@@ -161,7 +163,7 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
     rf.setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, width: sz.w, height: sz.h, data: { ...n.data, device: v, ...(!d.blocks?.length ? { blocks: DEFAULT_BLOCKS[v] } : {}) } } : n)));
   };
   const k = d.kind ?? 'tela';
-  const def = k === 'tela' ? DEVICE_SIZE[d.device ?? 'celular'] : k === 'agente' ? { w: 300, h: 230 } : { w: 270, h: 200 };
+  const def = k === 'tela' ? DEVICE_SIZE[d.device ?? 'celular'] : DEV_SIZE[k] ?? { w: 270, h: 200 };
   const W = width ?? def.w, H = height ?? def.h;
   const dark = k === 'tela' ? !!d.dark : false;
   let head;
@@ -181,6 +183,29 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
   } else {
     const m = SOURCE_META[d.source ?? 'arquivo'];
     head = <div className="dv-hd"><span className="dv-logo" style={{ background: lnVar(d.color ?? m.c) }}>{m.glyph}</span><span className="ell"><b className="dv-code">{d.title}</b><small>{m.label}{d.sub ? ` · ${d.sub}` : ''}</small></span>{d.status && <span className={`dv-st ${toneOf(d.status)}`}><i />{d.status}</span>}</div>;
+  }
+  if (k === 'terminal' || k === 'aovivo' || k === 'github' || k === 'pr') {
+    /** Terminal → card Ao vivo da mesma pasta, ligado a ele. */
+    const live = () => {
+      const me = rf.getNode(id);
+      const exists = rf.getNodes().find((n) => n.type === 'dev' && (n.data as DevData).kind === 'aovivo' && (n.data as DevData).root === d.root);
+      if (exists) { rf.fitView({ nodes: [{ id: exists.id }], duration: 400, maxZoom: 1 }); return; }
+      const nid = 'n-' + Math.random().toString(36).slice(2, 9);
+      insert([{ id: nid, type: 'dev', position: { x: (me?.position.x ?? 0) + W + 100, y: me?.position.y ?? 0 }, width: 320, height: 400, data: { kind: 'aovivo', title: 'Projeto ao vivo', root: d.root, watching: true, feed: [] } }],
+        [{ id: 'n-' + Math.random().toString(36).slice(2, 9), source: id, sourceHandle: 'r', target: nid, targetHandle: 'l', type: 'flow', data: { label: 'AO VIVO', tag: 'pill', color: 'verde' } as TramaEdge['data'] }]);
+    };
+    return (
+      <>
+        <Resizer selected={selected && !d.locked} minWidth={k === 'terminal' ? 320 : 240} minHeight={k === 'terminal' ? 200 : 160} />
+        <div className={`el dv-el dv-${k} sel-able${born}${k === 'terminal' ? ' dark' : ''}${selected ? ' on' : ''}`} style={{ width: W, height: H }} onDoubleClick={(e) => e.stopPropagation()}>
+          <Ports />
+          {k === 'terminal' ? <TerminalBody id={id} d={d} onLive={live} />
+            : k === 'aovivo' ? <AoVivoBody id={id} d={d} w={W} />
+              : k === 'github' ? <GithubBody id={id} d={d} w={W} />
+                : <PrBody d={d} />}
+        </div>
+      </>
+    );
   }
   return (
     <>

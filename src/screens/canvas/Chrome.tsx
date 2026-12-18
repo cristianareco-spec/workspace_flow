@@ -441,7 +441,7 @@ export type QuickKind =
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
   | 'embed' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
-  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
+  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
 export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio' | 'Dev'; icon?: IconName; key?: string }> = {
@@ -489,6 +489,9 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'dev-computador': { label: 'Tela de sistema (computador)', kind: 'dev', extra: { kind: 'tela', device: 'computador' }, w: 460, h: 320, group: 'Dev', icon: 'monitor' },
   'dev-agente': { label: 'Agente de IA (roda no Claude/Codex)', kind: 'dev', extra: { kind: 'agente' }, w: 300, h: 230, group: 'Dev', icon: 'spark' },
   'dev-dado': { label: 'Dado / linhagem', kind: 'dev', extra: { kind: 'dado' }, w: 270, h: 200, group: 'Dev', icon: 'stack' },
+  'dev-terminal': { label: 'Terminal (Claude, Codex, Gemini…)', kind: 'dev', extra: { kind: 'terminal' }, w: 560, h: 360, group: 'Dev', icon: 'keyboard' },
+  'dev-aovivo': { label: 'Projeto ao vivo (pasta)', kind: 'dev', extra: { kind: 'aovivo' }, w: 320, h: 400, group: 'Dev', icon: 'route' },
+  'dev-github': { label: 'GitHub: pull requests', kind: 'dev', extra: { kind: 'github' }, w: 380, h: 420, group: 'Dev', icon: 'conn' },
   canteiro: { label: 'Canteiro / vaso', kind: 'canteiro', w: 300, h: 380, group: 'Horta e sítio', icon: 'leaf' },
   'b-horta': { label: 'Horta urbana', kind: 'build', extra: { kind: 'horta' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
   'b-oficina': { label: 'Oficina com área coberta', kind: 'build', extra: { kind: 'oficina' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },

@@ -329,6 +329,8 @@ let mainWin = null;
 const browser = require('./browser.cjs').setup({ FILES, explain: explainForBrowser, getMain: () => mainWin, overlay: (dark) => OVERLAY[dark ? 'dark' : 'light'] });
 require('./accounts.cjs').setup({ getMain: () => mainWin, openBrowser: (url) => browser.open(url) });
 require('./devmap.cjs').setup({ getMain: () => mainWin });
+require('./terminal.cjs').setup({ getMain: () => mainWin, DATA });
+require('./github.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 require('./agents.cjs').setup({ getMain: () => mainWin, DATA, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), mcpConfig: () => mcpConfig() });
 let chosenSource = null;
 ipcMain.handle('rec:sources', async () => {

@@ -82,6 +82,39 @@ contextBridge.exposeInMainWorld('trama', {
     scan: (root) => ipcRenderer.invoke('dev:scan', root),
     open: (root, file) => ipcRenderer.invoke('dev:open', root, file),
     reveal: (root) => ipcRenderer.invoke('dev:reveal', root),
+    watch: (root) => ipcRenderer.invoke('dev:watch', root),
+    unwatch: (root) => ipcRenderer.invoke('dev:unwatch', root),
+    git: (root) => ipcRenderer.invoke('dev:git', root),
+    onChange: (cb) => {
+      const h = (_e, root, ch) => cb(root, ch);
+      ipcRenderer.on('dev:change', h);
+      return () => ipcRenderer.removeListener('dev:change', h);
+    },
+  },
+  term: {
+    presets: () => ipcRenderer.invoke('term:presets'),
+    start: (id, opts) => ipcRenderer.invoke('term:start', id, opts),
+    attach: (id) => ipcRenderer.invoke('term:attach', id),
+    write: (id, data) => ipcRenderer.send('term:write', id, data),
+    resize: (id, cols, rows) => ipcRenderer.send('term:resize', id, cols, rows),
+    stop: (id) => ipcRenderer.invoke('term:stop', id),
+    clear: (id) => ipcRenderer.invoke('term:clear', id),
+    onData: (cb) => {
+      const h = (_e, id, d) => cb(id, d);
+      ipcRenderer.on('term:data', h);
+      return () => ipcRenderer.removeListener('term:data', h);
+    },
+    onExit: (cb) => {
+      const h = (_e, id, code) => cb(id, code);
+      ipcRenderer.on('term:exit', h);
+      return () => ipcRenderer.removeListener('term:exit', h);
+    },
+  },
+  github: {
+    status: () => ipcRenderer.invoke('github:status'),
+    setToken: (t) => ipcRenderer.invoke('github:setToken', t),
+    prs: (owner, repo) => ipcRenderer.invoke('github:prs', owner, repo),
+    files: (owner, repo, n) => ipcRenderer.invoke('github:files', owner, repo, n),
   },
   agents: {
     status: () => ipcRenderer.invoke('agents:status'),

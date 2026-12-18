@@ -204,6 +204,70 @@ function setup({ getMain }) {
     return true;
   });
   ipcMain.handle('dev:reveal', (e, root) => { trusted(e); if (root && fs.existsSync(root)) shell.openPath(path.resolve(String(root))); return true; });
+
+  // Ao vivo: acompanha a pasta enquanto a pessoa (ou a IA no terminal) desenvolve. A cada mudança,
+  // lê o projeto de novo e avisa o quadro, que desenha as telas, APIs e tabelas novas. Só leitura.
+  const watchers = new Map(); // root -> { w, timer, files: Map, count }
+  const send = (...a) => { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send(...a); };
+  const fire = (root) => {
+    const it = watchers.get(root);
+    if (!it) return;
+    const files = [...it.files.entries()].map(([f, k]) => ({ file: f, kind: k }));
+    it.files.clear();
+    let result;
+    try { result = scan(root); } catch { return; }
+    git(root).then((g) => send('dev:change', root, { files, scan: result, git: g, at: Date.now() }));
+  };
+  ipcMain.handle('dev:watch', async (e, root) => {
+    trusted(e);
+    const base = path.resolve(String(root || ''));
+    if (!fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
+    const it = watchers.get(base);
+    if (it) { it.count++; return { scan: scan(base), git: await git(base) }; }
+    let w;
+    try {
+      w = fs.watch(base, { recursive: true }, (_ev, name) => {
+        if (!name) return;
+        const rel = String(name).split(path.sep).join('/');
+        if (rel.split('/').some((seg) => SKIP.has(seg) || (seg.startsWith('.') && seg !== '.env.example'))) return;
+        const cur = watchers.get(base);
+        if (!cur) return;
+        let st = null;
+        try { st = fs.statSync(path.join(base, name)); } catch { /* removido */ }
+        if (st && !st.isFile()) return;
+        cur.files.set(rel, st ? 'mudou' : 'removido');
+        clearTimeout(cur.timer);
+        cur.timer = setTimeout(() => fire(base), 1200);
+      });
+    } catch (err) { throw new Error('Não foi possível acompanhar a pasta: ' + String(err?.message || err)); }
+    watchers.set(base, { w, timer: null, files: new Map(), count: 1 });
+    return { scan: scan(base), git: await git(base) };
+  });
+  ipcMain.handle('dev:unwatch', (e, root) => {
+    trusted(e);
+    const base = path.resolve(String(root || ''));
+    const it = watchers.get(base);
+    if (it && --it.count <= 0) { clearTimeout(it.timer); try { it.w.close(); } catch { /* */ } watchers.delete(base); }
+    return true;
+  });
+  ipcMain.handle('dev:git', (e, root) => { trusted(e); return git(path.resolve(String(root || ''))); });
 }
 
-module.exports = { scan, setup };
+/** Ramo atual, arquivos alterados e últimos commits (git só leitura). */
+function git(root) {
+  const { execFile } = require('node:child_process');
+  const run = (args) => new Promise((res) => execFile('git', args, { cwd: root, timeout: 5000, windowsHide: true, maxBuffer: 2 << 20 }, (err, out) => res(err ? null : String(out))));
+  return Promise.all([
+    run(['rev-parse', '--abbrev-ref', 'HEAD']),
+    run(['status', '--porcelain']),
+    run(['log', '-8', '--pretty=format:%h\t%an\t%ar\t%s']),
+    run(['remote', 'get-url', 'origin']),
+  ]).then(([branch, status, log, remote]) => branch == null ? null : ({
+    branch: branch.trim(),
+    changed: (status || '').split('\n').filter(Boolean).slice(0, 200).map((l) => ({ st: l.slice(0, 2).trim(), file: l.slice(3).trim() })),
+    commits: (log || '').split('\n').filter(Boolean).map((l) => { const [hash, author, when, ...m] = l.split('\t'); return { hash, author, when, msg: m.join('\t') }; }),
+    remote: (remote || '').trim().replace(/\/\/[^@/]+@/, '//'),
+  }));
+}
+
+module.exports = { scan, setup, git };

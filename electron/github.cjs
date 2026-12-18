@@ -1,0 +1,107 @@
+// GitHub no quadro: pull requests, checagens (CI), revisões e arquivos alterados de um repositório.
+//
+// Duas formas de acesso, sem o Trama nunca ver senha:
+// 1. GitHub CLI (`gh`) já logado neste computador: o Trama só chama `gh api` e lê a resposta.
+//    O login continua com o próprio gh.
+// 2. Um token pessoal colado em Ajustes do card: fica no cofre criptografado do Trama (chaves.bin,
+//    safeStorage) e nunca volta para a tela. Só é enviado para api.github.com.
+// Tudo é só leitura: o Trama não aprova, não comenta nem faz merge.
+const { execFile } = require('node:child_process');
+const { ipcMain } = require('electron');
+
+const NAME = /^[A-Za-z0-9_.-]{1,100}$/;
+const ok = (o, r) => NAME.test(String(o)) && NAME.test(String(r));
+
+function setup({ getMain, readSecrets, writeSecrets }) {
+  const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
+
+  const gh = (args) => new Promise((res) => execFile('gh', args, { timeout: 20000, windowsHide: true, maxBuffer: 16 << 20 }, (err, out) => res(err ? null : String(out))));
+  let ghState = null; // cache do "gh está logado?"
+  const ghReady = async () => {
+    if (ghState && Date.now() - ghState.at < 60000) return ghState.ok;
+    const out = await gh(['api', 'user', '--jq', '.login']);
+    ghState = { ok: !!(out && out.trim()), user: out ? out.trim() : '', at: Date.now() };
+    return ghState.ok;
+  };
+
+  async function api(p) {
+    if (!/^\/[A-Za-z0-9_./?=&%-]+$/.test(p)) throw new Error('Caminho inválido.');
+    const token = readSecrets().github;
+    if (token) {
+      const r = await fetch('https://api.github.com' + p, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Trama' } });
+      if (r.status === 401) throw new Error('O token do GitHub não vale mais. Cole um novo no card.');
+      if (!r.ok) throw new Error(`GitHub respondeu ${r.status}.`);
+      return r.json();
+    }
+    if (await ghReady()) {
+      const out = await gh(['api', '-H', 'Accept: application/vnd.github+json', p.slice(1)]);
+      if (out == null) throw new Error('O GitHub CLI não conseguiu ler este repositório.');
+      return JSON.parse(out);
+    }
+    throw new Error('Conecte o GitHub: faça login no GitHub CLI (gh auth login) ou cole um token no card.');
+  }
+
+  ipcMain.handle('github:status', async (e) => {
+    trusted(e);
+    const token = !!readSecrets().github;
+    const cli = await ghReady();
+    let user = cli ? ghState.user : '';
+    if (token && !user) try { user = (await api('/user')).login || ''; } catch { /* token inválido */ }
+    return { cli, token, user };
+  });
+  ipcMain.handle('github:setToken', (e, token) => {
+    trusted(e);
+    const k = readSecrets();
+    const t = String(token || '').trim();
+    if (t) k.github = t; else delete k.github;
+    writeSecrets(k);
+    return true;
+  });
+
+  ipcMain.handle('github:prs', async (e, owner, repo) => {
+    trusted(e);
+    if (!ok(owner, repo)) throw new Error('Repositório inválido.');
+    const base = `/repos/${owner}/${repo}`;
+    const list = await api(`${base}/pulls?state=all&sort=updated&direction=desc&per_page=12`);
+    const prs = await Promise.all(list.map(async (p) => {
+      const pr = {
+        number: p.number, title: p.title, state: p.merged_at ? 'merged' : p.state, draft: !!p.draft,
+        author: p.user?.login || '', branch: p.head?.ref || '', base: p.base?.ref || '',
+        updated: p.updated_at, url: p.html_url, checks: null, review: null,
+      };
+      if (p.state === 'open') {
+        try {
+          const runs = await api(`${base}/commits/${p.head.sha}/check-runs?per_page=50`);
+          const rs = runs.check_runs || [];
+          const fail = rs.filter((c) => ['failure', 'timed_out', 'cancelled', 'action_required'].includes(c.conclusion)).length;
+          const pend = rs.filter((c) => c.status !== 'completed').length;
+          pr.checks = { total: rs.length, fail, pend, pass: rs.length - fail - pend };
+        } catch { /* sem checagens */ }
+        try {
+          const rv = await api(`${base}/pulls/${p.number}/reviews?per_page=50`);
+          const last = {};
+          for (const r of rv) if (r.user) last[r.user.login] = r.state;
+          const st = Object.values(last);
+          pr.review = st.includes('CHANGES_REQUESTED') ? 'mudancas' : st.includes('APPROVED') ? 'aprovado' : st.length ? 'comentado' : 'aguardando';
+        } catch { /* sem revisões */ }
+      }
+      return pr;
+    }));
+    return { repo: `${owner}/${repo}`, prs, at: Date.now() };
+  });
+
+  ipcMain.handle('github:files', async (e, owner, repo, number) => {
+    trusted(e);
+    if (!ok(owner, repo) || !(Number(number) > 0)) throw new Error('Pedido inválido.');
+    const files = await api(`/repos/${owner}/${repo}/pulls/${Number(number)}/files?per_page=100`);
+    return files.map((f) => ({ file: f.filename, status: f.status, add: f.additions, del: f.deletions }));
+  });
+}
+
+/** owner/repo a partir do endereço do remoto do git (https ou ssh). */
+function parseRemote(url) {
+  const m = String(url || '').match(/github\.com[/:]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/);
+  return m ? { owner: m[1], repo: m[2] } : null;
+}
+
+module.exports = { setup, parseRemote };

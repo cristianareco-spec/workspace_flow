@@ -14,6 +14,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
     "@fontsource/virgil": "^5.2.2",
+    "@lydell/node-pty": "^1.2.0-beta.19",
     "electron-updater": "^6.8.11",
     "html-to-image": "^1.11.13",
     "roughjs": "^4.6.6"
@@ -27,6 +28,8 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "@xyflow/react": "^13.1.0",
     "electron": "^45.8.0",
     "electron-builder": "^26.18.0",
