@@ -473,7 +473,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (quick && quick in QUICK) { createQuick(quick as QuickKind, { node: id, handle: side }, flow, true); return; }
     const box = rootRef.current?.getBoundingClientRect();
     const sp = rf.flowToScreenPosition(flow);
-    setMenu({ x: sp.x - (box?.left ?? 0) + (side === 'l' ? -420 : 8), y: sp.y - (box?.top ?? 0) - 14, flow, from: { node: id, handle: side }, avoid: true });
+    setMenu({ x: sp.x - (box?.left ?? 0) + (side === 'l' ? -828 : 8), y: sp.y - (box?.top ?? 0) - 14, flow, from: { node: id, handle: side }, avoid: true });
   }, [rf, createQuick]);
 
   const removeOne = useCallback((id: string) => {

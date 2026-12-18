@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { MiniMap, useReactFlow, useViewportStore } from '@xyflow/react';
@@ -522,12 +522,28 @@ function QuickIcon({ k }: { k: QuickKind }) {
   return <Icon name={q.icon ?? 'plus'} style={kc ? { color: kc } : undefined} />;
 }
 export function QuickMenu({ x, y, onPick, title = 'CRIAR AQUI' }: { x: number; y: number; onPick: (k: QuickKind) => void; title?: string }) {
-  // Mantém o menu dentro da janela.
-  const W = 600, H = 470;
-  const left = Math.max(8, Math.min(x, window.innerWidth - W - 8));
-  const top = Math.max(8, Math.min(y, window.innerHeight - H - 8));
+  // Mantém o menu inteiro dentro da área do canvas: mede o tamanho real e,
+  // se não couber nem assim, rola por dentro.
+  const ref = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ left: number; top: number; maxH: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    const place = () => {
+      const area = el.offsetParent as HTMLElement | null;
+      const aw = area?.clientWidth ?? window.innerWidth, ah = area?.clientHeight ?? window.innerHeight;
+      const w = Math.min(820, aw - 16);
+      const maxH = ah - 16;
+      el.style.width = `${w}px`; el.style.maxHeight = `${maxH}px`;
+      const h = Math.min(el.scrollHeight, maxH);
+      setBox({ w, maxH, left: Math.max(8, Math.min(x, aw - w - 8)), top: Math.max(8, Math.min(y, ah - h - 8)) });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [x, y]);
   return (
-    <motion.div className="float qmenu" role="menu" style={{ position: 'absolute', left, top, zIndex: 20, borderRadius: 14, padding: 6, width: W }}
+    <motion.div ref={ref} className="float qmenu" role="menu"
+      style={{ position: 'absolute', left: box?.left ?? x, top: box?.top ?? y, width: box?.w, maxHeight: box?.maxH, overflowY: 'auto', visibility: box ? 'visible' : 'hidden', zIndex: 20, borderRadius: 14, padding: 6 }}
       initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.14, ease: [0.2, 0, 0, 1] }}>
       <div className="mono t3" style={{ padding: '6px 8px 2px' }}>{title}</div>
       <div className="qmenu-cols">
