@@ -76,10 +76,17 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - [x] Trama registrado como navegador no Windows (http, https, .html) e botão Tornar padrão.
 - [x] Links de outros programas abrem numa aba (segunda instância e macOS open-url).
 
-## 0.13 — Painéis no estilo das referências
-- [ ] Painel com imagem/3D central e cards em volta (condições, consumo, alertas, crescimento, energia).
-- [ ] Gráficos: matriz de pontos (Site Power / eficiência), rosca, barras de progresso, previsão do tempo, abas (Live/Dia/Semana/Mês/Ano).
-- [ ] Modelos: estufa, usina solar, obra, logística, implantação de software.
+## 0.13 — Cena 3D, modo desenvolvedor e painéis estilo jogo
+- [x] Cena 3D: catálogo de 49 peças, estúdio (girar, aproximar), estilos traço branco/realista/neon, fundo claro/escuro/transparente, rótulos, áreas e ligações; 11 modelos (usina solar, BESS, comunidade solar, armazém, logística, data center, arquitetura de dados, torre…).
+- [x] Elementos de dev: Tela (celular, tablet, computador) com wireframe por blocos, Agente de IA que roda com o Claude/Codex/Gemini logado, Dado para linhagem.
+- [x] Ligações com rótulo em pílula (TAP, SWIPE, ABRE) ou número.
+- [x] 9 modelos "Dev e produto": cadastro por papel, app, player escuro, desafio numerado, IA de vídeos, tokens com alias, linhagem em raias, pipeline de agentes, roadmap.
+- [x] Modo desenvolvedor: escolher a pasta de um projeto e desenhar telas, rotas, ligações, APIs e tabelas (Next, React Router, Expo, SvelteKit, Nuxt, Vue, Angular, Express, Prisma, SQL). Só leitura; abrir o arquivo no editor.
+- [x] Widgets anel de meta, ranking, pessoa e cartaz; modo escuro; editor de dados dos widgets; modelos Painel HUD e Cartaz solar.
+- [x] Novo espaço pergunta a área (dev, imóvel, solar, logística, dados, horta, geral) e recomenda modelos.
+- [x] IA conhece cena, tela_app, agente, dado, widgets novos e rótulos de ligação.
+- [ ] Gráficos: matriz de pontos (Site Power / eficiência), previsão do tempo, abas (Live/Dia/Semana/Mês/Ano).
+- [ ] Modo dev, próxima etapa: a IA escreve o código nas pastas a partir das telas desenhadas.
 
 ## 0.14 — Mapear sistemas
 - [ ] Colar um link e o Trama traz o site em várias abas, com cada parte explicada (abas, botões, detalhes, tecnologia).
@@ -97,5 +104,6 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - 0.8: cards ricos, hub, apps, grupos, pins, widgets, ligações com estilo, botões +, vista 3D isométrica, casa inteligente.
 - 0.9: motor 3D realista, Estrutura 3D com estúdio e orçamento em três moedas, planta em 3D realista.
 - 0.10: casa 3D em camadas, estilos de prancha, vista explodida, instalações, custo da obra e financiamento.
+- 0.12–0.13: horta e sítio, navegador confiável, Cena 3D, modo desenvolvedor, painéis estilo jogo e Novo espaço com modelos.
 - 0.11: elementos vazios, nota com texto automático, editor em pop-up, arquivos conectados (Google, Microsoft, BI, Notion, Trello), contas, IA com a sua conta, MCP extras e Guia de uso.
 - 0.12: catálogo de plantas, 12 estruturas de horta e sítio no 3D, elemento Canteiro, 19 modelos Horta e sítio.

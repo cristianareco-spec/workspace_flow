@@ -18,6 +18,66 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'novo-espaco', title: 'Novo espaço com modelos recomendados', icon: 'plus', version: '0.13',
+    what: 'Ao criar um espaço, diga que tipo de projeto é (software, imóvel, energia solar, logística, dados, horta ou geral) e comece por um modelo pronto, ou em branco.',
+    img: '/guia/novo-espaco.png', imgAlt: 'Janela Novo espaço com as áreas à esquerda e os modelos recomendados para energia solar',
+    steps: [
+      'Em Espaços, clique em Novo espaço.',
+      'Dê um nome (opcional) e escolha a área do projeto à esquerda.',
+      'Clique num dos modelos recomendados: o espaço já abre com ele no quadro. Ou clique em Começar em branco.',
+      'Em Dev e software, o cartão Mapear meu projeto de código abre o espaço e desenha as telas da pasta que você escolher.',
+    ],
+    tips: ['Todo modelo é editável: troque textos, cores e peças à vontade.', 'A IA também monta a partir deles: "use o modelo de usina solar e troque por 2 baterias".'],
+  },
+  {
+    id: 'cena-3d', title: 'Cena 3D', icon: 'cube', version: '0.13',
+    what: 'Uma ilustração 3D de verdade no quadro (usina, armazém, data center, cidade, casa solar): gire, aproxime e veja de qualquer ângulo, com rótulos, áreas coloridas e ligações entre as peças.',
+    img: '/guia/cena-3d.png', imgAlt: 'Cena 3D de usina solar com turbinas, placas, baterias, torres de transmissão e fábrica',
+    steps: [
+      'Aperte M (Modelos) e escolha um modelo com "(3D)", ou crie pelo + → 3D e orçamento → Cena 3D.',
+      'Dê duplo clique na cena para abrir o estúdio: arraste para girar, use a roda para aproximar.',
+      'No catálogo à esquerda, adicione peças (49 tipos: prédios, placas solares, baterias, turbinas, caminhões, servidores, árvores…).',
+      'Escolha o estilo (traço branco, realista, neon), a cor de destaque e o fundo (claro, escuro ou transparente).',
+    ],
+    tips: ['Com fundo transparente, a cena "flutua" sobre o quadro, ótima ao lado de widgets.', 'A IA monta cenas: "desenhe um armazém com docas, caminhões e painel de controle em 3D".'],
+    ideas: ['Proposta de energia solar', 'Mapa de operação logística', 'Arquitetura de dados para a diretoria'],
+  },
+  {
+    id: 'dev-elementos', title: 'Telas, agentes de IA e dados', icon: 'monitor', version: '0.13',
+    what: 'Elementos para desenhar software: telas de celular, tablet ou computador com wireframe, agentes de IA que rodam de verdade com o seu Claude, Codex ou Gemini, e cartões de dados para linhagem.',
+    img: '/guia/dev-telas.png', imgAlt: 'Fluxo de oito telas de app numeradas ligadas por pílulas TAP e SWIPE',
+    steps: [
+      'Passe o mouse num elemento, clique no + e escolha o grupo Dev (Tela de app, Tela de sistema, Agente de IA, Dado / linhagem).',
+      'Duplo clique edita: escreva os blocos da tela, um por linha (barra:, busca:, abas: A | B, lista: 3, botao: Entrar, tabela:, grafico…).',
+      'Ligue as telas e, no menu da ligação, escolha Rótulo → Pílula para escrever TAP, SWIPE ou ABRE.',
+      'No Agente de IA, escreva o prompt e clique em Rodar com Claude: a resposta aparece no próprio card.',
+    ],
+    tips: ['O agente usa a conta de IA já logada no seu computador (Ajustes → Usar minha conta de IA). Nenhuma chave fica no quadro.', 'Na categoria Dev e produto há 9 modelos: cadastro por papel, app, player escuro, desafio, IA de vídeos, tokens, linhagem, pipeline de agentes e roadmap.'],
+  },
+  {
+    id: 'modo-dev', title: 'Modo desenvolvedor: mapear o código', icon: 'folder', version: '0.13',
+    what: 'Escolha a pasta de um projeto no seu computador e o Trama desenha cada tela, as rotas, as ligações entre telas, as APIs e as tabelas do banco.',
+    img: '/guia/modo-dev.png', imgAlt: 'Mapa de um projeto Next.js com quatro telas, uma API e duas tabelas',
+    steps: [
+      'Em Modelos → Dev e produto, clique em Mapear projeto de código de uma pasta (ou crie um espaço na área Dev e software).',
+      'Escolha a pasta do projeto. O Trama só lê os arquivos: nada é alterado nem enviado.',
+      'Cada tela mostra a rota e o arquivo: clique no arquivo para abri-lo no seu editor.',
+      'Peça à IA para explicar ou propor mudanças em cima do mapa.',
+    ],
+    tips: ['Reconhece Next.js, React Router, Expo, React Native, SvelteKit, Nuxt, Vue, Angular e APIs Express.', 'Tabelas vêm do Prisma ou de arquivos SQL; as ligações N:1 saem das chaves estrangeiras.'],
+  },
+  {
+    id: 'hud', title: 'Painéis estilo jogo', icon: 'target', version: '0.13',
+    what: 'Widgets novos para painéis vivos: anel de meta, ranking com avatares, pessoa com status e cartaz com chips de vidro, todos com modo escuro.',
+    img: '/guia/hud.png', imgAlt: 'Painel escuro com anéis de meta, pessoas, ranking de equipes, alertas e cidade 3D neon',
+    steps: [
+      'Passe o mouse num elemento, clique no + e, em Widgets, escolha Anel de meta, Ranking, Cartão de pessoa ou Cartaz com chips.',
+      'Duplo clique abre o editor: título, valor, meta, séries e linhas ("Nome | valor | status").',
+      'Marque Escuro para o visual de painel de jogo.',
+      'Ou use os modelos Painel HUD de implantação e Cartaz de energia solar.',
+    ],
+  },
+  {
     id: 'canteiros', title: 'Canteiros e vasos', icon: 'leaf', version: '0.12',
     what: 'Um card com o desenho do canteiro, vaso, calha, torre ou treliça e a planta escolhida: mostra quantas mudas cabem, o ciclo, a colheita prevista, a rebrota e o vaso mínimo.',
     img: '/guia/canteiros.png', imgAlt: 'Cards de vasos com alface, manjericão, morango e tomate, cada um com ciclo, volume e dica',

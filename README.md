@@ -336,6 +336,14 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Canteiro / vaso** (menu + › Horta e sítio): card com desenho isométrico, plantas que cabem, ciclo, colheita pela data de plantio, rebrota, vaso mínimo e rendimento.
 - **19 modelos "Horta e sítio"**: horta urbana 2,4 × 2,4 m, mapa do sítio autossuficiente com o que circula entre as estruturas, oficina com detalhes construtivos, verduras que rebrotam, vaso certo, treliças, tempo até colher, casa com pátio interno e outros.
 
+## Cena 3D, modo desenvolvedor e painéis (0.13)
+
+- **Novo espaço**: escolha a área do projeto (software, imóvel, solar, logística, dados, horta, geral) e comece por um modelo recomendado ou em branco.
+- **Cena 3D**: ilustração 3D que gira e aproxima, com 49 peças, estilos traço branco, realista e neon, rótulos, áreas e ligações. 11 modelos.
+- **Elementos de dev** (menu + › Dev): telas de celular, tablet e computador com wireframe, Agente de IA que roda com o seu Claude/Codex/Gemini e Dado para linhagem. Ligações com pílulas TAP/SWIPE e números.
+- **Modo desenvolvedor**: escolha a pasta de um projeto e o Trama desenha telas, rotas, APIs e tabelas. Só lê os arquivos.
+- **Painéis estilo jogo**: widgets anel de meta, ranking, pessoa e cartaz, com modo escuro.
+
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho

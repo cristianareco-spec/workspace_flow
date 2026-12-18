@@ -22,7 +22,7 @@ await page.getByRole('button', { name: 'Mapear projeto de código de uma pasta' 
 await page.waitForTimeout(1200);
 await page.keyboard.press('Shift+1');
 await page.waitForTimeout(800);
-await page.mouse.click(5, 500);
+await page.keyboard.press('Escape'); await page.mouse.click(1560, 140); await page.mouse.move(1590, 990); await page.waitForTimeout(400);
 await page.screenshot({ path: out });
 console.log(JSON.stringify({ errors, nodes: await page.locator('.react-flow__node').count(), edges: await page.locator('.react-flow__edge').count() }));
 await browser.close();
