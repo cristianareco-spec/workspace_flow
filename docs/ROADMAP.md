@@ -109,7 +109,7 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - [x] Tela Entrar: conta do dono na primeira abertura, perfis da equipe, PIN opcional guardado embaralhado (PBKDF2), Sair.
 - [x] Papéis locais: Dono (tudo, não pode ser removido), Admin, Editor, Leitor (quadro só leitura).
 
-## 0.17 — Conversas, avisos, dados reais e gestão de projetos (sem servidor)
+## 0.17.0 — Conversas, avisos, dados reais, gestão de projetos e automações n8n (sem servidor, publicada; inclui a 0.16)
 
 - [x] Painel Conversas com 14 serviços em sessão isolada; Abrir no Chrome (o Electron já é Chromium e segue atualizado)
 - [x] Avisos na tela: mensagens (ponte de notificação do próprio site) e deploys do GitHub Actions; prévia, som e serviços em Ajustes
@@ -119,7 +119,7 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - [x] Automações com o n8n: passos no quadro, conversão quadro ↔ n8n (com IA e Sim/Não), API pública (criar, atualizar, ligar, execuções, webhook), card do fluxo, modelos, avisos de falha, MCP do n8n
 - [ ] Testar Meta, Google Ads, ClickUp e n8n com contas reais (precisa das chaves da pessoa)
 
-## 0.16 — Área de marketing (sem servidor)
+## 0.16 — Área de marketing (sem servidor, publicada na 0.17.0)
 - [x] Área Marketing no Novo espaço com 8 modelos: estratégia completa, estrutura de gestão, funil e metas, personas e jornada, plano de 90 dias com calendário, automações, plano de campanha e painel escuro.
 - [x] Assistente de estratégia: 8 perguntas e o quadro sai montado, com metas calculadas por segmento (funil, valor dos clientes, CAC, retorno, verba por canal).
 - [x] Elementos novos: funil (conversão automática), persona e calendário de conteúdo por canal.
