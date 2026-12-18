@@ -1,4 +1,5 @@
 import type { TramaEdge, TramaNode } from '../../data/types';
+import { BUILD_LABEL, COVERS, budget, money, normBuild, type BuildData } from '../../data/build';
 import { ROOM_SCALE } from '../../data/types';
 import { absOf, sizeOf } from './arrange';
 
@@ -194,6 +195,12 @@ export function toDrawio(all: TramaNode[], edges: TramaEdge[], name: string): st
         const val = k === 'status' ? ((d.items as { t: string; s?: string; v?: string }[]) ?? []).map((i) => `${h(i.t)} — ${h(i.s ?? '')} ${h(i.v ?? '')}`).join('<br>')
           : k === 'barras' || k === 'linha' ? ((d.values as number[]) ?? []).join(' · ') : k === 'interruptor' ? (d.on ? 'Ligado' : 'Desligado') : `<font style="font-size:20px"><b>${h(String(d.value ?? ''))}${h(String(d.unit ?? ''))}</b></font>`;
         vertex(n.id, `${label}<br>${val}`, `rounded=1;arcSize=8;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D9D9D5;fontColor=#1A1A18;`, b); break;
+      }
+      case 'build': {
+        const bd = normBuild(d as Partial<BuildData>), r = budget(bd);
+        vertex(n.id, `<b>${label}</b><br><font color="#6B6B66">${h(BUILD_LABEL[bd.kind])} · ${bd.w} × ${bd.d} × ${bd.h} m · ${h(COVERS[bd.cover].label)}</font><hr>${r.lines.slice(0, 14).map((l) => `${h(l.t)} — ${h(money(bd, l.total, 0))}`).join('<br>')}<br><b>Total ${h(money(bd, r.total, 0))}</b>`,
+          `rounded=1;arcSize=4;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D9D9D5;fontColor=#1A1A18;`, b);
+        break;
       }
       default: if (label || ['step', 'milestone', 'checklist', 'link'].includes(n.type!)) vertex(n.id, label, `rounded=1;arcSize=8;${base}`, b);
     }

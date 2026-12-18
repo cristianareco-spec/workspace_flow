@@ -435,10 +435,11 @@ export type QuickKind =
   | 'step' | 'decision' | 'note' | 'shape' | 'diamond' | 'pill' | 'text'
   | 'card' | 'hub' | 'group' | 'pin' | 'table'
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
-  | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status';
+  | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status'
+  | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
-export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Widgets'; icon?: IconName; key?: string }> = {
+export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Widgets' | '3D e orçamento'; icon?: IconName; key?: string }> = {
   step: { label: 'Etapa', kind: 'step', w: 280, h: 104, group: 'Fluxo', icon: 'step', key: 'E' },
   decision: { label: 'Decisão', kind: 'decision', w: 240, h: 84, group: 'Fluxo', icon: 'dec', key: 'D' },
   shape: { label: 'Caixa', kind: 'shape', extra: { shape: 'round' }, w: 170, h: 88, group: 'Fluxo' },
@@ -467,8 +468,14 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'w-interruptor': { label: 'Interruptor', kind: 'widget', extra: { kind: 'interruptor' }, w: 220, h: 92, group: 'Widgets' },
   'w-nivel': { label: 'Nível', kind: 'widget', extra: { kind: 'nivel' }, w: 220, h: 110, group: 'Widgets' },
   'w-status': { label: 'Lista de status', kind: 'widget', extra: { kind: 'status' }, w: 280, h: 150, group: 'Widgets' },
+  'b-estufa': { label: 'Estufa', kind: 'build', extra: { kind: 'estufa' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
+  'b-cobertura': { label: 'Cobertura', kind: 'build', extra: { kind: 'cobertura' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
+  'b-pergolado': { label: 'Pergolado', kind: 'build', extra: { kind: 'pergolado' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
+  'b-tenda': { label: 'Tenda / barraca', kind: 'build', extra: { kind: 'tenda' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
+  'b-galpao': { label: 'Galpão', kind: 'build', extra: { kind: 'galpao' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
+  'b-solar': { label: 'Usina solar', kind: 'build', extra: { kind: 'solar' }, w: 340, h: 330, group: '3D e orçamento', icon: 'sun' },
 };
-const Q_GROUPS = ['Fluxo', 'Cards', 'Apps', 'Widgets'] as const;
+const Q_GROUPS = ['Fluxo', 'Cards', 'Apps', 'Widgets', '3D e orçamento'] as const;
 const APP_SVG: Record<string, string> = {
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>',
   planilha: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17"/>',

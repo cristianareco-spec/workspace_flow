@@ -8,7 +8,7 @@ import type { TramaEdge, TramaNode } from '../../data/types';
  */
 type El = Record<string, unknown>;
 export type Template = { id: string; name: string; cat: string; desc: string; mode?: LayoutMode; gap?: { x: number; y: number }; els: El[]; links?: El[] };
-export const TEMPLATE_CATS = ['Elementos', 'Processos', 'Arquitetura', 'Painéis e IA', 'Técnicos', 'Negócios', 'Imóveis'] as const;
+export const TEMPLATE_CATS = ['Elementos', 'Processos', 'Arquitetura', 'Painéis e IA', 'Técnicos', 'Negócios', 'Imóveis', '3D e orçamento'] as const;
 
 const f = (ref: string, text: string, more: El = {}): El => ({ ref, tipo: 'forma', forma: 'round', texto: text, ...more });
 const ic = (ref: string, text: string, icone: string, detalhe?: string, more: El = {}): El => f(ref, text, { icone, ...(detalhe ? { detalhe } : {}), ...more });
@@ -19,6 +19,14 @@ const door = (x: number, y: number, vao: number, rot: 0 | 90 | 180 | 270, kind =
 const win = (x: number, wallY: number, vao: number): El => ({ tipo: 'abertura', tipo_abertura: 'janela', x_m: x, y_m: wallY - 0.12, largura_m: vao, rotacao: 0 });
 const winV = (wallX: number, y: number, vao: number): El => ({ tipo: 'abertura', tipo_abertura: 'janela', x_m: wallX - 0.12, y_m: y, largura_m: vao, rotacao: 90 });
 const furn = (icone: string, x: number, y: number, w: number, h: number, texto = ''): El => ({ tipo: 'forma', forma: 'rect', icone, texto, x_m: x, y_m: y, largura_m: w, altura_m: h, cor: 'branco', tamanho: 's' });
+
+/** Projeto físico: estrutura 3D + premissas + etapas da obra em linha. */
+const obra = (est: El, premissas: string, etapas: [string, string, string?][]): El[] => [
+  { tipo: 'estrutura', ref: 'E', x: 0, y: 0, ...est },
+  { tipo: 'nota', x: 380, y: 0, largura: 300, altura: 330, rotulo: 'PREMISSAS', cor: 'amarelo', texto: premissas },
+  ...etapas.map(([t, txt, sit], i): El => ({ tipo: 'card', ref: 'c' + i, x: i * 330, y: 400, titulo: t, texto: txt, icone: 'engrenagem', etiquetas: [{ texto: `Semana ${i + 1}`, cor: 'azul' }], ...(sit ? { situacao: sit, cor_situacao: sit === 'Concluído' ? 'verde' : 'laranja' } : {}) })),
+];
+const obraLinks = (n: number): El[] => [L('E', 'c0', 'OBRA', { formato: 'curva', pontos_nas_pontas: true }), ...Array.from({ length: n - 1 }, (_, i) => L('c' + i, 'c' + (i + 1), undefined, { formato: 'suave' }))];
 
 export const TEMPLATES: Template[] = [
   /* ---------- Elementos soltos ---------- */
@@ -35,6 +43,7 @@ export const TEMPLATES: Template[] = [
   { id: 'e-group', cat: 'Elementos', name: 'Grupo de serviços', desc: 'Linhas ligáveis uma a uma.', els: [{ tipo: 'grupo', titulo: 'Pagamentos', icone: 'pagamento', cor: 'roxo', linhas: ['checkout-api | 120 ms', 'billing | 45 ms', 'fraude | 80 ms'] }] },
   { id: 'e-pin', cat: 'Elementos', name: 'Dispositivo (pin)', desc: 'Luz, clima, câmera… liga e desliga.', els: [{ tipo: 'pin', titulo: 'Luz da sala', categoria: 'luz', ligado: true }] },
   { id: 'e-gauge', cat: 'Elementos', name: 'Widget medidor', desc: 'Gauge com mínimo e máximo.', els: [{ tipo: 'widget', widget: 'medidor' }] },
+  { id: 'e-build', cat: 'Elementos', name: 'Estrutura 3D com orçamento', desc: 'Estufa, cobertura, tenda, galpão ou usina solar.', els: [{ tipo: 'estrutura', estrutura: 'estufa' }] },
   { id: 'e-metric', cat: 'Elementos', name: 'Widget métrica', desc: 'Número grande com tendência.', els: [{ tipo: 'widget', widget: 'metrica' }] },
 
   /* ---------- Processos ---------- */
@@ -302,6 +311,43 @@ export const TEMPLATES: Template[] = [
     els: [{ tipo: 'tabela', titulo: 'Ficha do imóvel', cor: 'amarelo', campos: [
       { nome: 'Tipo', tipo: 'Apartamento' }, { nome: 'Endereço', tipo: 'Rua …, nº' }, { nome: 'Área útil', tipo: '69 m²' }, { nome: 'Quartos', tipo: '2 (1 suíte)' }, { nome: 'Banheiros', tipo: '2' },
       { nome: 'Vagas', tipo: '1' }, { nome: 'Andar', tipo: '5º' }, { nome: 'Valor', tipo: 'R$ …' }, { nome: 'Condomínio', tipo: 'R$ …' }, { nome: 'IPTU', tipo: 'R$ … / ano' }], largura: 300 }],
+  },
+
+  /* ---------- 3D e orçamento ---------- */
+  {
+    id: 'b-estufa', cat: '3D e orçamento', name: 'Estufa de tomates', desc: 'Estufa em arco 8 × 24 m com filme, gotejo e luzes. Orçamento peça a peça.',
+    els: obra({ estrutura: 'estufa', titulo: 'Estufa de tomates', largura_m: 8, comprimento_m: 24, telhado: 'arco', cultura: 'tomate', fileiras: 5, irrigacao: true, luminarias: 8 },
+      '- Preços de referência em reais (ajuste no estúdio > Orçamento).\n- Filme agrícola 150 µm com aditivo UV.\n- Gotejo com uma linha por fileira.\n- Mão de obra por m² de área coberta.\n- Cotação do dólar e do euro editável.',
+      [['Terreno e fundação', 'Nivelar, marcar e concretar as bases dos pilares.', 'Concluído'], ['Estrutura', 'Montar os arcos de tubo galvanizado e as terças.', 'Em andamento'], ['Cobertura e laterais', 'Esticar o filme e fixar com perfil e mola.'], ['Irrigação e plantio', 'Linhas de gotejo, timer e transplante das mudas.']]),
+    links: obraLinks(4),
+  },
+  {
+    id: 'b-vidro', cat: '3D e orçamento', name: 'Cobertura de vidro com ferro', desc: 'Área gourmet com metalon 50 × 100 preto e vidro laminado.',
+    els: obra({ estrutura: 'cobertura', titulo: 'Cobertura de vidro', largura_m: 5, comprimento_m: 7, perfil: 'metalon-50x100', cor_estrutura: 'preto', cobertura: 'vidro-laminado', piso_estrutura: 'deck', luminarias: 4 },
+      '- Vidro laminado 8 mm (4+4) por segurança em cobertura.\n- Ferro metalon 50 × 100 com pintura esmalte preto.\n- Caimento de 10% para a calha.\n- Troque para policarbonato e compare o preço.',
+      [['Medição e projeto', 'Confirmar medidas e o caimento.'], ['Serralheria', 'Cortar, soldar e pintar a estrutura.'], ['Vidros', 'Instalar o vidro laminado com vedação.'], ['Acabamento', 'Calha, luzes e limpeza.']]),
+    links: obraLinks(4),
+  },
+  {
+    id: 'b-solar', cat: '3D e orçamento', name: 'Usina solar no solo', desc: '40 placas de 550 W em mesas de alumínio sobre brita.',
+    els: obra({ estrutura: 'solar', titulo: 'Usina solar 22 kWp', largura_m: 22, comprimento_m: 12, placas: 40, potencia_w: 550 },
+      '- 40 placas × 550 W = 22 kWp.\n- Inversor dimensionado pela potência.\n- Mesas de alumínio inclinadas a 20°.\n- Confira a irradiação do local (CRESESB) antes de fechar.',
+      [['Projeto e homologação', 'Projeto elétrico e pedido na distribuidora.'], ['Fundação das mesas', 'Estacas e nivelamento.'], ['Montagem', 'Mesas, placas, cabos e string box.'], ['Inversor e vistoria', 'Ligação, testes e troca do medidor.']]),
+    links: obraLinks(4),
+  },
+  {
+    id: 'b-tenda', cat: '3D e orçamento', name: 'Tenda para evento', desc: 'Tenda 10 × 20 m de lona com estrutura de alumínio e luzes.',
+    els: obra({ estrutura: 'tenda', titulo: 'Tenda do evento', largura_m: 10, comprimento_m: 20, luminarias: 12 },
+      '- Lona PVC 500 g/m² branca.\n- Estrutura de alumínio desmontável.\n- Piso de grama (sem tablado).\n- Mude a moeda para cotar fornecedores de fora.',
+      [['Montagem da estrutura', 'Pórticos e travamento.'], ['Lona e laterais', 'Esticar e amarrar.'], ['Elétrica e luz', 'Luminárias e quadro provisório.'], ['Desmontagem', 'Depois do evento.']]),
+    links: obraLinks(4),
+  },
+  {
+    id: 'b-galpao', cat: '3D e orçamento', name: 'Galpão com placas solares', desc: 'Galpão 15 × 25 m com telha térmica e 24 placas no telhado.',
+    els: obra({ estrutura: 'galpao', titulo: 'Galpão logístico' },
+      '- Estrutura metálica em metalon 50 × 100.\n- Telha térmica no telhado e telha metálica nas laterais.\n- 24 placas de 550 W no telhado (13,2 kWp).\n- Piso de concreto.',
+      [['Fundação', 'Sapatas e piso de concreto.'], ['Estrutura metálica', 'Pórticos, terças e contraventamento.'], ['Fechamentos', 'Telhas do telhado e laterais.'], ['Energia solar', 'Placas, inversor e ligação.']]),
+    links: obraLinks(4),
   },
 ];
 

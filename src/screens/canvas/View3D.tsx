@@ -11,6 +11,8 @@ import { ROOM_SCALE, type ColorName, type PinCat, type TramaNode } from '../../d
 import { techIcon } from '../../data/techIcons';
 import { absOf, sizeOf } from './arrange';
 import { PIN_COLOR, PIN_ICON, PIN_LABEL } from './nodes2';
+import type { Viewer } from '../../three/engine';
+import type { Box3D, Glow3D } from '../../three/models';
 
 /* ---------- Cores fixas (a imagem exportada não conhece as variáveis CSS) ---------- */
 const LN: Record<ColorName, string> = { amarelo: '#C99A06', laranja: '#E07020', rosa: '#D6336C', roxo: '#7C5CE0', azul: '#3D6FE0', verde: '#1F9D57', cinza: '#8A8F98', branco: '#B5B9C0' };
@@ -72,7 +74,7 @@ export function buildScene(nodes: TramaNode[]) {
 }
 
 /** Paredes: une os lados dos cômodos (sem duplicar paredes vizinhas) e recorta portas e janelas. */
-function buildWalls(rooms: Room[], openings: Opening[], H: number, style: WallStyle, tint?: string) {
+function buildWalls(rooms: Room[], openings: Opening[], H: number, style: WallStyle, tint?: string, split = true) {
   type Seg = { o: 'h' | 'v'; c: number; a: number; b: number; t: number; room: Room };
   const segs = new Map<string, Seg[]>();
   const add = (s: Seg) => { const k = `${s.o}:${Math.round(s.c * 20) / 20}`; segs.set(k, [...(segs.get(k) ?? []), s]); };
@@ -124,7 +126,7 @@ function buildWalls(rooms: Room[], openings: Opening[], H: number, style: WallSt
     }
     // Peças longas viram trechos de até 1 m (ordenação de profundidade mais estável).
     for (const p of pieces) {
-      const n = Math.max(1, Math.ceil((p.b - p.a) / 1));
+      const n = split ? Math.max(1, Math.ceil((p.b - p.a) / 1)) : 1;
       for (let i = 0; i < n; i++) {
         const a = p.a + ((p.b - p.a) * i) / n, b = p.a + ((p.b - p.a) * (i + 1)) / n;
         const bx: Box = s0.o === 'h'
@@ -135,6 +137,22 @@ function buildWalls(rooms: Room[], openings: Opening[], H: number, style: WallSt
     }
   }
   return boxes;
+}
+
+/** Converte a planta (metros, x/y no plano) para a cena do motor realista (x/z, y para cima). */
+const REAL_FLOOR: Record<string, string | undefined> = { madeira: 'deck', cimento: 'concreto', grama: 'grama', agua: 'agua' };
+function realSpec(rooms: Room[], walls: Box[], furniture: Box[], pins: Pin[], H: number, cx: number, cy: number, b: { x0: number; y0: number; x1: number; y1: number }) {
+  const boxes: Box3D[] = [];
+  const toB = (q: Box, extra: Partial<Box3D>): Box3D => ({ c: [(q.x0 + q.x1) / 2 - cx, (q.z0 + q.z1) / 2, (q.y0 + q.y1) / 2 - cy], s: [q.x1 - q.x0, q.z1 - q.z0, q.y1 - q.y0], color: q.color, ...extra });
+  boxes.push({ c: [0, -0.06, 0], s: [b.x1 - b.x0 + 0.7, 0.12, b.y1 - b.y0 + 0.7], color: '#B9B6AE', mat: 'piso', floor: 'concreto' });
+  for (const r of rooms) {
+    const f = REAL_FLOOR[r.floor];
+    boxes.push({ c: [r.x + r.w / 2 - cx, 0.012, r.y + r.h / 2 - cy], s: [r.w, 0.024, r.h], color: f ? '#FFFFFF' : FLOOR[r.floor] ?? FLOOR.nenhum, mat: 'piso', floor: f, noShadow: true });
+  }
+  for (const w of walls) boxes.push(toB(w, w.glass ? { mat: 'vidro' } : { mat: 'parede', color: w.color.startsWith('rgb') ? '#F2F2F4' : w.color }));
+  for (const f of furniture) boxes.push(toB(f, { mat: f.glass ? 'vidro' : f.icon === 'mesa' || f.icon === 'escada' ? 'madeira' : f.icon === 'geladeira' || f.icon === 'fogao' || f.icon === 'carro' ? 'metal' : f.icon === 'cama' || f.icon === 'sofa' ? 'tecido' : undefined }));
+  const glows: Glow3D[] = pins.filter((p) => p.cat === 'luz').map((p) => ({ p: [p.x - cx, H - 0.12, p.y - cy], color: '#FFD9A0', on: p.on, r: 0.09 }));
+  return { boxes, glows, landscape: true, site: { w: b.x1 - b.x0 + 6, d: b.y1 - b.y0 + 6 } };
 }
 
 /* ---------- Projeção ---------- */
@@ -215,6 +233,13 @@ export function View3D({ nodes, onClose, onUpdate, onInsert }: {
   const [light, setLight] = useState(64);
   const [tab, setTab] = useState<'todos' | PinCat>('todos');
   const [spin, setSpin] = useState(false);
+  const [real, setReal] = useState(false);
+  const [hour, setHour] = useState(15);
+  const [xray, setXray] = useState(false);
+  const [realErr, setRealErr] = useState('');
+  const realHost = useRef<HTMLDivElement>(null);
+  const viewer = useRef<Viewer | null>(null);
+  const [realReady, setRealReady] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ w: 1200, h: 800 });
@@ -265,6 +290,27 @@ export function View3D({ nodes, onClose, onUpdate, onInsert }: {
   const plinth = useMemo(() => ({ x0: bounds.x0 - 0.35, y0: bounds.y0 - 0.35, x1: bounds.x1 + 0.35, y1: bounds.y1 + 0.35, z0: -0.28, z1: 0, color: '#2E2A3B' }), [bounds]);
   const plinthFaces = useMemo(() => facesOf([plinth], pr), [plinth, cam, size]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Modo realista: Three.js carregado só quando pedido.
+  useEffect(() => {
+    if (!real) return;
+    let dead = false;
+    import('../../three/engine').then(({ createViewer }) => {
+      if (dead || !realHost.current) return;
+      try { viewer.current = createViewer(realHost.current, { dark: document.documentElement.dataset.theme === 'dark' }); setRealReady(true); }
+      catch (e) { setRealErr('Não foi possível iniciar o 3D realista neste computador (WebGL indisponível). ' + (e as Error).message); }
+    });
+    return () => { dead = true; viewer.current?.dispose(); viewer.current = null; setRealReady(false); };
+  }, [real]);
+  useEffect(() => {
+    if (!realReady || !viewer.current) return;
+    // Corte (maquete): paredes a 1 m para ver os ambientes por dentro.
+    const rw = buildWalls(rooms, openings, xray ? Math.min(1, H) : H, style, tint, false);
+    viewer.current.setScene(realSpec(rooms, rw, showFurn ? furniture : [], pins, xray ? Math.min(1.9, H) : H, cx, cy, bounds));
+  }, [realReady, rooms, openings, style, tint, xray, furniture, showFurn, pins, H, cx, cy, bounds]);
+  useEffect(() => { viewer.current?.setTime(hour); }, [hour, realReady, walls, pins]);
+  useEffect(() => { viewer.current?.setLamps(light / 100); }, [light, realReady, walls, pins]);
+  useEffect(() => { viewer.current?.setAutoRotate(spin && real); }, [spin, real, realReady]);
+
   const area = rooms.reduce((a, r) => a + r.w * r.h, 0);
   const cats = new Set(pins.map((p) => p.cat));
   const tabs = TAB_CATS.filter((t) => t.k === 'todos' || cats.has(t.k as PinCat));
@@ -272,6 +318,14 @@ export function View3D({ nodes, onClose, onUpdate, onInsert }: {
   const onCount = pins.filter((p) => p.on).length;
 
   const snapshot = async () => {
+    if (real) {
+      const url = viewer.current?.snapshot(1600); if (!url) return;
+      const bin = atob(url.slice(url.indexOf(',') + 1)), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const blob = new Blob([u8], { type: url.slice(5, url.indexOf(';')) });
+      onInsert(blob, size.w, size.h);
+      return;
+    }
     const svg = svgRef.current; if (!svg) return;
     const clone = svg.cloneNode(true) as SVGSVGElement;
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -295,22 +349,28 @@ export function View3D({ nodes, onClose, onUpdate, onInsert }: {
     <motion.div className="v3d" role="dialog" aria-label="Vista 3D da planta" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
       <div className="v3-top">
         <div className="v3-title"><b>Vista 3D</b><span>{rooms.length} {rooms.length === 1 ? 'cômodo' : 'cômodos'} · {fmt(area)} m²</span></div>
-        <div className="v3-tabs" role="tablist">
+        <div className="v3-tabs" role="tablist" hidden={real}>
           {tabs.map((t) => <button key={t.k} role="tab" aria-selected={tab === t.k} className={tab === t.k ? 'on' : ''} onClick={() => setTab(t.k)}>{t.k !== 'todos' && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: PIN_ICON[t.k as PinCat] }} />}{t.label}</button>)}
         </div>
         <div className="v3-acts">
-          <button className="btn g i" aria-label="Girar à esquerda" title="Girar à esquerda (←)" onClick={() => setCam((c) => ({ ...c, th: c.th - Math.PI / 4 }))}><Icon name="undo" /></button>
-          <button className="btn g i" aria-label="Girar à direita" title="Girar à direita (→)" onClick={() => setCam((c) => ({ ...c, th: c.th + Math.PI / 4 }))}><Icon name="redo" /></button>
-          <button className={`btn g ${spin ? 'on' : ''}`} aria-pressed={spin} onClick={() => setSpin((v) => !v)}><Icon name="reload" />Girar sozinho</button>
-          <button className="btn g" onClick={() => setCam({ th: 0, ph: Math.PI / 2 - 0.001, s: fitS(0, Math.PI / 2 - 0.001) })}>Vista de cima</button>
-          <button className="btn g" onClick={() => setCam({ ...START, s: fitS(START.th, START.ph) })}>Isométrica</button>
-          <button className="btn" onClick={snapshot} disabled={!rooms.length}><Icon name="img" />Inserir no quadro</button>
+          <div className="v3-mode" role="radiogroup" aria-label="Modo da vista">
+            <button role="radio" aria-checked={!real} className={!real ? 'on' : ''} onClick={() => setReal(false)}>Desenho</button>
+            <button role="radio" aria-checked={real} className={real ? 'on' : ''} onClick={() => setReal(true)} disabled={!rooms.length}>Realista</button>
+          </div>
+          {real && <label className="bs-time" title="Hora do dia (posição do sol)"><Icon name="sun" size={14} /><input type="range" min={5} max={22} step={0.25} value={hour} onChange={(e) => setHour(Number(e.target.value))} aria-label="Hora do dia" /><span className="mono">{String(Math.floor(hour)).padStart(2, '0')}:{String(Math.round((hour % 1) * 60)).padStart(2, '0')}</span></label>}
+          {real && <button className={`btn g ${xray ? 'on' : ''}`} aria-label="Corte" title="Corte: paredes baixas para ver por dentro" aria-pressed={xray} onClick={() => setXray((v) => !v)}><Icon name="xray" /><span className="lbl">Corte</span></button>}
+          <button className="btn g i" aria-label="Girar à esquerda" title="Girar à esquerda (←)" onClick={() => real ? undefined : setCam((c) => ({ ...c, th: c.th - Math.PI / 4 }))} disabled={real}><Icon name="undo" /></button>
+          <button className="btn g i" aria-label="Girar à direita" title="Girar à direita (→)" onClick={() => setCam((c) => ({ ...c, th: c.th + Math.PI / 4 }))} disabled={real}><Icon name="redo" /></button>
+          <button className={`btn g ${spin ? 'on' : ''}`} aria-label="Girar sozinho" title="Girar sozinho" aria-pressed={spin} onClick={() => setSpin((v) => !v)}><Icon name="reload" /><span className="lbl">Girar sozinho</span></button>
+          <button className="btn g" onClick={() => real ? viewer.current?.view('top') : setCam({ th: 0, ph: Math.PI / 2 - 0.001, s: fitS(0, Math.PI / 2 - 0.001) })}>Vista de cima</button>
+          <button className="btn g" onClick={() => real ? viewer.current?.view('iso') : setCam({ ...START, s: fitS(START.th, START.ph) })}>Isométrica</button>
+          <button className="btn" aria-label="Inserir no quadro" title="Inserir no quadro" onClick={snapshot} disabled={!rooms.length}><Icon name="img" /><span className="lbl">Inserir no quadro</span></button>
           <button className="btn g i" aria-label="Fechar vista 3D" onClick={onClose}><Icon name="x" /></button>
         </div>
       </div>
 
       <div className="v3-stage" ref={wrap}
-        onPointerDown={(e) => { if ((e.target as HTMLElement).closest('.v3-pin')) return; e.preventDefault(); drag.current = { x: e.clientX, y: e.clientY }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setSpin(false); }}
+        onPointerDown={(e) => { if (real || (e.target as HTMLElement).closest('.v3-pin')) return; e.preventDefault(); drag.current = { x: e.clientX, y: e.clientY }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setSpin(false); }}
         onPointerMove={(e) => {
           if (!drag.current) return;
           const dx = e.clientX - drag.current.x, dy = e.clientY - drag.current.y;
@@ -318,11 +378,16 @@ export function View3D({ nodes, onClose, onUpdate, onInsert }: {
           setCam((c) => ({ ...c, th: c.th + dx * 0.008, ph: Math.max(0.22, Math.min(Math.PI / 2 - 0.001, c.ph + dy * 0.006)) }));
         }}
         onPointerUp={() => { drag.current = null; }}
-        onWheel={(e) => setCam((c) => ({ ...c, s: Math.max(6, Math.min(400, c.s * Math.exp(-e.deltaY * 0.0012))) }))}>
+        onWheel={(e) => !real && setCam((c) => ({ ...c, s: Math.max(6, Math.min(400, c.s * Math.exp(-e.deltaY * 0.0012))) }))}>
         {!rooms.length ? (
           <div className="v3-empty">
             <b>Nenhum cômodo neste quadro</b>
             <span>Desenhe a planta com cômodos, portas e janelas (ou use Modelos › Imóveis) e abra a vista 3D de novo.</span>
+          </div>
+        ) : real ? (
+          <div className="v3-real" ref={realHost}>
+            {!realReady && !realErr && <div className="v3-empty"><span>Preparando a cena realista…</span></div>}
+            {realErr && <div className="v3-empty"><b>3D realista indisponível</b><span>{realErr}</span></div>}
           </div>
         ) : (
           <svg ref={svgRef} width={size.w} height={size.h} viewBox={`0 0 ${size.w} ${size.h}`} className="v3-svg" fontFamily="Inter, system-ui, sans-serif">
@@ -446,7 +511,7 @@ export function View3D({ nodes, onClose, onUpdate, onInsert }: {
         <span><i className="v3-dot" />Ao vivo</span>
         <span>{rooms.length} cômodos · {fmt(area)} m² · {openings.length} portas e janelas · {furniture.length} móveis</span>
         <span>{onCount} de {pins.length} dispositivos ligados</span>
-        <span className="t3">Arraste para girar e inclinar · roda do mouse para zoom · ← → giram 22,5°</span>
+        <span className="t3">{real ? 'Arraste para girar · botão direito move · roda do mouse aproxima · luzes acendem ao entardecer' : 'Arraste para girar e inclinar · roda do mouse para zoom · ← → giram 22,5°'}</span>
       </div>
     </motion.div>
   );

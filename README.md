@@ -286,6 +286,19 @@ Modelos novos em *Painéis e IA*: **agente de IA orquestrando apps**, **mapa de 
 mesmos tipos (`card`, `hub`, `app`, `grupo`, `pin`, `widget`), liga linhas de grupos com
 `ref#N` e define o estilo de cada ligação.
 
+## Estruturas 3D e orçamento (0.9)
+
+Para projetos físicos: estufa, horta, cobertura de vidro, pergolado, tenda de evento, galpão e usina solar no solo.
+
+- **Elemento Estrutura 3D** (menu + › 3D e orçamento, ou Modelos › 3D e orçamento): card com a miniatura, área, medidas, cobertura e o **total do orçamento** em real, dólar ou euro.
+- **Estúdio 3D** (duplo clique ou "Abrir em 3D"): motor 3D realista (Three.js) com sol pela hora do dia, sombras, noite com luminárias acesas, raio-X (esconde coberturas), giro, vistas isométrica/frente/cima e "Inserir imagem" no quadro.
+  - Tipo com valores típicos; medidas (largura, comprimento, pé-direito, telhado, vão entre pórticos); telhado (duas águas, arco, uma água, plano).
+  - Estrutura: perfil (metalon 30/50/50×100, tubo galvanizado, cantoneira, alumínio, madeira) e cor; fechamentos (vidro temperado ou laminado — "Vidro sim/não" —, policarbonato, telhas, lona, filme agrícola, sombrite) e piso.
+  - Plantio (tomate, alface, morango, folhagens, flores), fileiras, espaçamento, bancadas e gotejo; placas solares e potência; luminárias; paisagem ao redor.
+- **Orçamento peça a peça**: quantidades calculadas do modelo (barras de 6 m com perda, m² de cobertura, mudas, substrato, gotejo, placas, inversor, cabos, mão de obra), preço unitário editável (use o do seu fornecedor), itens extras, margem/BDI, cotação do dia (USD/EUR) e exportação CSV ou planilha no quadro ligada à estrutura. Preços de referência são aproximados: ajuste para a sua região.
+- **Planta em 3D realista**: na vista 3D (Shift+3), o botão **Realista** mostra paredes, pisos e móveis com luz e sombra; **Corte** baixa as paredes para ver por dentro (maquete) e as luzes da casa inteligente acendem ao anoitecer.
+- **IA**: o tipo `estrutura` em criar_elementos/editar_elementos (estrutura, largura_m, comprimento_m, perfil, cobertura, laterais, cultura, placas, moeda, precos, extras…). `ler_quadro` devolve o orçamento com total e itens.
+
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho

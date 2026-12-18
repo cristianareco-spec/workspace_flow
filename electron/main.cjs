@@ -2,6 +2,8 @@
 // Guarda os dados no computador (pasta do usuário), serve os arquivos enviados,
 // fala com as IAs (Claude, ChatGPT, Gemini), atualiza sozinho e expõe um servidor MCP local.
 const { app, BrowserWindow, shell, Menu, ipcMain, protocol, net, dialog, safeStorage, desktopCapturer, session, powerMonitor } = require('electron');
+// 3D (Three.js): se a placa de vídeo não puder ser usada, o WebGL cai para o modo por software em vez de falhar.
+app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');

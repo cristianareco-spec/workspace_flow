@@ -6,11 +6,15 @@ const { schema: MAP_SCHEMA, system: MAP_SYSTEM } = require('./map-schema.json');
 
 const COLORS = ['amarelo', 'laranja', 'rosa', 'roxo', 'azul', 'verde', 'cinza', 'branco'];
 const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document'];
-const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'comodo', 'abertura', 'card', 'hub', 'app', 'grupo', 'pin', 'widget'];
+const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'comodo', 'abertura', 'card', 'hub', 'app', 'grupo', 'pin', 'widget', 'estrutura'];
 const ICONS = ['usuario', 'usuarios', 'navegador', 'celular', 'desktop', 'servidor', 'api', 'banco', 'cache', 'fila', 'evento', 'funcao', 'container', 'nuvem', 'armazenamento', 'seguranca', 'balanceador', 'rede', 'ia', 'email', 'pagamento', 'monitoramento', 'codigo', 'integracao', 'documento', 'planilha', 'dinheiro', 'alvo', 'grafico', 'calendario', 'chat', 'caminhao', 'loja', 'engrenagem', 'ok', 'alerta', 'ideia', 'casa', 'predio', 'cama', 'sofa', 'mesa', 'vaso', 'chuveiro', 'pia', 'fogao', 'geladeira', 'armario', 'carro', 'arvore', 'piscina', 'escada', 'chave', 'luz', 'clima', 'termometro', 'energia', 'camera', 'som', 'agua', 'cadeado', 'wifi', 'tv', 'robo', 'kanban'];
 const APP_KINDS = ['email', 'planilha', 'documento', 'chat', 'kanban', 'navegador', 'codigo', 'terminal', 'painel'];
 const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camera', 'som', 'agua', 'limpeza', 'rede'];
 const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status'];
+const BUILD_KINDS = ['estufa', 'cobertura', 'pergolado', 'tenda', 'galpao', 'solar'];
+const ROOFS = ['duas-aguas', 'arco', 'uma-agua', 'plano'];
+const PROFILES = ['metalon-30', 'metalon-50', 'metalon-50x100', 'tubo-galv-40', 'tubo-galv-60', 'cantoneira-38', 'aluminio-40', 'madeira-10'];
+const COVERS = ['vidro-8', 'vidro-laminado', 'policarbonato', 'telha-metalica', 'telha-termica', 'lona', 'filme-estufa', 'sombrite', 'nenhuma'];
 const FLOORS = ['nenhum', 'piso', 'madeira', 'porcelanato', 'marmore', 'carpete', 'cimento', 'grama', 'agua'];
 const WALLS = ['solida', 'tijolo', 'concreto', 'vidro', 'drywall', 'sem'];
 const LAYOUTS = ['cima-baixo', 'esquerda-direita', 'radial', 'linha', 'grade'];
@@ -118,6 +122,29 @@ const props = {
   tipo_abertura: { type: 'string', enum: ['porta', 'porta-dupla', 'correr', 'janela'], description: 'Abertura: porta, porta dupla, porta de correr ou janela.' },
   rotacao: { type: 'number', enum: [0, 90, 180, 270], description: 'Abertura: 0 parede horizontal abrindo para cima, 180 abrindo para baixo, 90/270 parede vertical.' },
   inverter: { type: 'boolean', description: 'Abertura: espelha o lado da dobradiça.' },
+  estrutura: { type: 'string', enum: BUILD_KINDS, description: 'Estrutura 3D: estufa, cobertura (de vidro, policarbonato, telha), pergolado, tenda (barraca/evento), galpao, solar (usina no solo). Aplica medidas e materiais típicos; os demais campos ajustam.' },
+  comprimento_m: { type: 'number', description: 'Estrutura: comprimento em metros (largura_m é a largura; pe_direito a altura das colunas).' },
+  altura_telhado_m: { type: 'number', description: 'Estrutura: altura extra da cumeeira/arco acima do pé-direito.' },
+  vao_m: { type: 'number', description: 'Estrutura: distância entre pórticos (1 a 8 m).' },
+  telhado: { type: 'string', enum: ROOFS, description: 'Estrutura: formato do telhado.' },
+  perfil: { type: 'string', enum: PROFILES, description: 'Estrutura: perfil de ferro/alumínio/madeira (metalon = tubo retangular de aço; tubo-galv = tubo redondo galvanizado).' },
+  cor_estrutura: { type: 'string', enum: ['galvanizado', 'preto', 'branco', 'grafite', 'verde', 'madeira'] },
+  cobertura: { type: 'string', enum: COVERS, description: 'Estrutura: material do telhado (vidro-8 = vidro temperado 8 mm; nenhuma = aberto).' },
+  laterais: { type: 'string', enum: COVERS, description: 'Estrutura: fechamento das laterais.' },
+  piso_estrutura: { type: 'string', enum: ['terra', 'grama', 'brita', 'concreto', 'deck'] },
+  cultura: { type: 'string', enum: ['tomate', 'alface', 'morango', 'folhagem', 'flores', 'nenhuma'], description: 'Estrutura: o que é plantado (estufa, pergolado).' },
+  fileiras: { type: 'number', description: 'Estrutura: fileiras de plantio.' },
+  espacamento_m: { type: 'number', description: 'Estrutura: espaçamento entre plantas na fileira.' },
+  bancadas: { type: 'boolean', description: 'Estrutura: cultivo em bancadas (vasos) em vez do chão.' },
+  irrigacao: { type: 'boolean', description: 'Estrutura: irrigação por gotejo.' },
+  placas: { type: 'number', description: 'Estrutura: número de painéis solares (no telhado ou, em solar, no solo).' },
+  potencia_w: { type: 'number', description: 'Estrutura: potência de cada painel solar (W).' },
+  luminarias: { type: 'number', description: 'Estrutura: luminárias LED internas.' },
+  moeda: { type: 'string', enum: ['BRL', 'USD', 'EUR'], description: 'Estrutura: moeda do orçamento.' },
+  margem: { type: 'number', description: 'Estrutura: margem/BDI em % (0 a 100).' },
+  mao_de_obra: { type: 'boolean', description: 'Estrutura: incluir mão de obra no orçamento.' },
+  precos: { type: 'object', additionalProperties: { type: 'number' }, description: 'Estrutura: preço unitário em reais por id de item do orçamento (os ids vêm em ler_quadro › orcamento.itens), para usar o preço do fornecedor.' },
+  extras: { type: 'array', description: 'Estrutura: itens extras do orçamento (preço em reais).', items: { type: 'object', properties: { nome: { type: 'string' }, qtd: { type: 'number' }, unidade: { type: 'string' }, preco: { type: 'number' }, categoria: { type: 'string' } }, required: ['nome', 'preco'] } },
 };
 
 const LIGACAO = { type: 'object', properties: {
@@ -261,6 +288,7 @@ Como trabalhar:
   • Projetos e equipes: tipo card com titulo, texto, etiquetas coloridas, pessoas, prioridade, situacao e comentarios; ligue cards pai → filhos (cima-baixo ou esquerda-direita). Cards e hubs recolhem o ramo (recolhido).
   • Observabilidade e infraestrutura: tipo grupo com linhas de serviço ("api-gateway | 12 ms") e ícones; um hub hexagono como roteador central; ligações coloridas por linha ("ref#2") com rótulos de latência ou protocolo; widgets ao lado (metrica com tendencia, linha com valores, status com linhas ok/alerta/erro, medidor).
   • Casa inteligente: planta com cômodos (paredes, cor_parede, pe_direito, piso) e tipo pin para dispositivos (categoria luz, clima, seguranca, camera, limpeza, energia, agua, som, rede; ligado) posicionados com x_m/y_m dentro dos cômodos; widgets interruptor, nivel e medidor ao lado. A pessoa abre a vista 3D (Shift+3) para ver a planta em perspectiva com os dispositivos.
+  • Projetos físicos com orçamento (estufa, horta, cobertura de vidro, pergolado, tenda/barraca de evento, galpão, usina solar no solo): tipo estrutura com estrutura (o tipo), medidas em metros (largura_m, comprimento_m, pe_direito), telhado, perfil (tipo de ferro), cobertura e laterais (vidro sim/não = cobertura vidro-8 ou outra), cultura e fileiras, placas solares, luminarias e moeda. O app monta o modelo 3D realista (luz do sol pela hora, noite com luzes) e o orçamento peça a peça; ler_quadro devolve o total e os itens. Ao lado, cards ou etapas com o cronograma (fundação, estrutura, fechamento, instalação) e uma nota com premissas de preço. A pessoa abre o estúdio 3D com duplo clique.
 - Ligações têm estilo: cor, formato (suave, cotovelo, curva, reta), espessura 1–3, tracejada ou pontilhada, ponta, setas (fim, ambas, nenhuma), pontos_nas_pontas e animada (fluxo em movimento). Use cores para distinguir tipos de tráfego e animada para fluxos ativos.
 - O contexto da tela (espaço aberto, etapa, seleção) vem no começo de cada mensagem da pessoa.`;
 

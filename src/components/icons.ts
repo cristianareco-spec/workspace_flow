@@ -1,5 +1,8 @@
 // Ícones de traço 1.5px (Lucide), extraídos das telas do design
 export const ICONS = {
+  'cube': '<path d="M21 8 12 3 3 8v8l9 5 9-5z"></path><path d="M3 8l9 5 9-5M12 13v8"></path>',
+  'sun': '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>',
+  'xray': '<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 3"></rect><path d="M4 12h16M12 4v16"></path>',
   'arrow': '<path d="M5 19 19 5"></path><path d="M10 5h9v9"></path>',
   'eraser': '<path d="m7 21-4-4a2 2 0 0 1 0-2.8L13.2 4a2 2 0 0 1 2.8 0l4 4a2 2 0 0 1 0 2.8L11 21z"></path><path d="M22 21H7M5.5 11.5l7 7"></path>',
   'laser': '<path d="M3 20c4-1 6-4 8-8s4-7 8-8"></path><circle cx="19" cy="4" r="2"></circle>',

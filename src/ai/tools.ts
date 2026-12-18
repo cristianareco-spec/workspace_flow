@@ -11,6 +11,7 @@ import { TECH_ICONS } from '../data/techIcons';
 import { APP_KINDS, FLOORS, PIN_CATS, WIDGET_KINDS } from '../data/types';
 import { APP_TITLE, WIDGET_DEFAULT, WIDGET_SIZE } from '../screens/canvas/defaults';
 import { autoLayout, LAYOUTS, type LayoutMode } from './autolayout';
+import { BUILD_KINDS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, FLOORS3D, FRAME_COLORS, PROFILES, ROOFS, budget, newBuild, normBuild, type BuildData, type BuildKind } from '../data/build';
 
 /**
  * Executa as ferramentas que a IA usa (chat do app e servidor MCP). As definições ficam em electron/tools.cjs.
@@ -28,7 +29,7 @@ const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)
 const KIND_IN: Record<string, TramaNode['type']> = {
   etapa: 'step', decisao: 'decision', marco: 'milestone', nota: 'note', texto: 'text', forma: 'shape', seta: 'line', checklist: 'checklist', link: 'link', fase: 'phase', tela: 'web',
   tabela: 'table', raias: 'lanes', comodo: 'room', abertura: 'opening',
-  card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget',
+  card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build',
 };
 /* Ligações: estilo. */
 const ESHAPE_IN: Record<string, string> = { suave: 'smooth', cotovelo: 'elbow', curva: 'curve', reta: 'straight' };
@@ -100,7 +101,7 @@ const DEFAULT_SIZE: Record<string, { w: number; h: number }> = {
   shape: { w: 170, h: 88 }, line: { w: 200, h: 40 }, checklist: { w: 280, h: 150 }, link: { w: 260, h: 64 }, phase: { w: 1000, h: 880 },
   doc: { w: 280, h: 170 }, image: { w: 220, h: 150 }, media: { w: 280, h: 180 }, draw: { w: 100, h: 100 }, web: { w: 480, h: 380 },
   table: { w: 240, h: 110 }, lanes: { w: 1100, h: 454 }, room: { w: 200, h: 150 }, opening: { w: 40, h: 40 },
-  card: { w: 300, h: 190 }, hub: { w: 150, h: 170 }, app: { w: 340, h: 240 }, group: { w: 250, h: 136 }, pin: { w: 36, h: 44 }, widget: { w: 220, h: 150 },
+  card: { w: 300, h: 190 }, hub: { w: 150, h: 170 }, app: { w: 340, h: 240 }, group: { w: 250, h: 136 }, pin: { w: 36, h: 44 }, widget: { w: 220, h: 150 }, build: { w: 340, h: 330 },
 };
 const groupH = (n: number) => 42 + Math.max(1, n) * 30 + 8;
 /** Altura de uma tabela pelo número de campos. */
@@ -216,6 +217,24 @@ function describe(n: TramaNode, all: TramaNode[]) {
     if (d.kind === 'interruptor') out.ligado = !!d.on;
     if (Array.isArray(d.items)) { delete out.itens; out.linhas = (d.items as { t: string; s?: string; v?: string }[]).map((i) => ({ nome: i.t, ...(i.s ? { status: i.s } : {}), ...(i.v ? { valor: i.v } : {}) })); }
   }
+  if (n.type === 'build') {
+    const b = normBuild(d as Partial<BuildData>), r = budget(b);
+    const rate = b.currency === 'BRL' ? 1 : b.rates[b.currency];
+    const cv = (v: number) => +(v / rate).toFixed(2);
+    delete out.forma; delete out.cor;
+    Object.assign(out, {
+      titulo: b.title, estrutura: b.kind, largura_m: b.w, comprimento_m: b.d, pe_direito: b.h, altura_telhado_m: b.ridge, vao_m: b.bay, telhado: b.roof,
+      perfil: b.frame, cor_estrutura: b.frameColor, cobertura: b.cover, laterais: b.sides, piso_estrutura: b.floor, cultura: b.crop, fileiras: b.rows,
+      espacamento_m: b.spacing, bancadas: b.benches, irrigacao: b.irrigation, placas: b.panels, potencia_w: b.watts, luminarias: b.lights,
+      moeda: b.currency, margem: b.margin, mao_de_obra: b.labor,
+      orcamento: {
+        moeda: b.currency, cotacao: b.rates, area_m2: +r.area.toFixed(2), ...(r.kwp ? { kwp: +r.kwp.toFixed(2) } : {}),
+        subtotal: cv(r.subtotal), margem: cv(r.margin), total: cv(r.total),
+        itens: r.lines.map((l) => ({ id: l.id, categoria: l.cat, item: l.t, qtd: +l.qty.toFixed(2), unidade: l.unit, preco_unit_brl: +l.price.toFixed(2), total: cv(l.total) })),
+      },
+    });
+    if (b.extras?.length) out.extras = b.extras.map((x) => ({ nome: x.t, qtd: x.qty, unidade: x.unit, preco: x.price, ...(x.cat ? { categoria: x.cat } : {}) }));
+  }
   if (n.type === 'web') {
     const w = d as unknown as WebData;
     out.aba_ativa = w.active ?? 0;
@@ -315,6 +334,25 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
       return { t: String(o.nome ?? o.texto ?? ''), ...(str(o.detalhe) ? { sub: str(o.detalhe) } : {}), ...(c && (COLORS as readonly string[]).includes(c) ? { c } : {}), ...(ic2 && TECH_ICONS[ic2] ? { icon: ic2 } : {}) };
     });
     if (p.recolhido !== undefined) d.collapsed = !!p.recolhido || undefined;
+  } else if (type === 'build') {
+    delete d.color;
+    const k = str(p.estrutura);
+    if (k && (BUILD_KINDS as readonly string[]).includes(k) && k !== d.kind) { const oldT = BUILD_LABEL[d.kind as BuildKind]; Object.assign(d, BUILD_PRESETS[k as BuildKind], { kind: k }); if (!d.title || d.title === oldT) d.title = BUILD_LABEL[k as BuildKind]; }
+    set('title', str(p.titulo ?? p.texto));
+    const n2 = (k2: string) => num(p[k2]);
+    set('w', n2('largura_m')); set('d', n2('comprimento_m')); set('h', n2('pe_direito')); set('ridge', n2('altura_telhado_m')); set('bay', n2('vao_m'));
+    const pick = <T extends string>(v: unknown, list: readonly T[] | Record<T, unknown>) => { const sv = str(v); const ok = Array.isArray(list) ? list.includes(sv as T) : sv != null && sv in list; return ok ? (sv as T) : undefined; };
+    set('roof', pick(p.telhado, ROOFS)); set('frame', pick(p.perfil, PROFILES)); set('frameColor', pick(p.cor_estrutura, FRAME_COLORS));
+    set('cover', pick(p.cobertura, COVERS)); set('sides', pick(p.laterais, COVERS)); set('floor', pick(p.piso_estrutura, FLOORS3D)); set('crop', pick(p.cultura, CROPS));
+    set('rows', n2('fileiras')); set('spacing', n2('espacamento_m')); set('panels', n2('placas')); set('watts', n2('potencia_w')); set('lights', n2('luminarias')); set('margin', n2('margem'));
+    if (p.bancadas !== undefined) d.benches = !!p.bancadas;
+    if (p.irrigacao !== undefined) d.irrigation = !!p.irrigacao;
+    if (p.mao_de_obra !== undefined) d.labor = !!p.mao_de_obra;
+    if (['BRL', 'USD', 'EUR'].includes(String(p.moeda))) d.currency = p.moeda;
+    if (p.precos && typeof p.precos === 'object') d.prices = { ...(d.prices as Rec ?? {}), ...Object.fromEntries(Object.entries(p.precos as Rec).filter(([, v]) => Number.isFinite(Number(v))).map(([kk, v]) => [kk, Number(v)])) };
+    if (Array.isArray(p.extras)) d.extras = (p.extras as Rec[]).map((x) => ({ t: String(x.nome ?? x.texto ?? 'Item'), qty: num(x.qtd) ?? 1, unit: str(x.unidade) ?? 'un', price: num(x.preco) ?? 0, ...(str(x.categoria) ? { cat: str(x.categoria) } : {}) }));
+    Object.assign(d, normBuild(d as Partial<BuildData>));
+    delete d.preview; // o modelo mudou: a miniatura é refeita
   } else if (type === 'pin') {
     if (p.titulo !== undefined || p.texto !== undefined) d.label = str(p.titulo ?? p.texto);
     if (p.categoria && (PIN_CATS as readonly string[]).includes(String(p.categoria))) d.cat = p.categoria;
@@ -440,6 +478,7 @@ function defaults(type: string, n: string): Rec {
     case 'group': return { title: 'Grupo', icon: 'servidor', color: 'azul', rows: [] };
     case 'pin': return { cat: 'geral', on: true };
     case 'widget': return { kind: 'metrica', ...WIDGET_DEFAULT.metrica };
+    case 'build': return { ...newBuild('estufa') };
     default: return {};
   }
 }
@@ -583,8 +622,8 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
     if (type === 'card') def = { w: 300, h: 150 + (data.text ? 40 : 0) + ((data.tags as unknown[] | undefined)?.length || data.status ? 30 : 0) };
     if (type === 'shape' && data.icon && data.sub) def = { w: 180, h: 110 };
     else if (type === 'shape' && data.icon) def = { w: 170, h: 96 };
-    const w = num(e.largura) ?? (type === 'opening' ? def.w : m('largura_m')) ?? def.w;
-    const h = num(e.altura) ?? (type === 'opening' ? def.h : m('altura_m')) ?? def.h;
+    const w = num(e.largura) ?? (type === 'opening' || type === 'build' ? def.w : m('largura_m')) ?? def.w;
+    const h = num(e.altura) ?? (type === 'opening' || type === 'build' ? def.h : m('altura_m')) ?? def.h;
     if (type === 'phase') { data.w = Math.round(w); data.h = Math.round(h); }
     let ex = num(e.x) ?? m('x_m'), ey = num(e.y) ?? m('y_m');
     // Pin em metros: x_m/y_m é o ponto do dispositivo (a ponta), não o canto.
@@ -611,7 +650,7 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
       ...(type === 'lanes' ? { width: w, height: h, zIndex: -1, dragHandle: '.lanes-hd' } : {}),
       ...(['note', 'shape', 'text', 'table', 'room', 'opening'].includes(type!) && (e.largura || e.altura || e.largura_m || e.altura_m || ['shape', 'table', 'room', 'opening'].includes(type!)) ? { width: w, height: h } : {}),
       ...(type === 'web' ? { width: w } : {}),
-      ...(['hub', 'app', 'widget'].includes(type!) ? { width: w, height: h } : {}),
+      ...(['hub', 'app', 'widget', 'build'].includes(type!) ? { width: w, height: h } : {}),
       ...(['card', 'group'].includes(type!) && (e.largura || e.altura) ? { width: w } : {}),
       ...(type === 'pin' ? { zIndex: 5 } : {}),
     });

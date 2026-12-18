@@ -1,0 +1,82 @@
+/**
+ * Estrutura 3D no quadro: prévia (imagem do estúdio ou desenho em arame calculado da geometria),
+ * medidas, materiais e o total do orçamento. Duplo clique abre o estúdio 3D.
+ */
+import { memo, useMemo } from 'react';
+import { Icon } from '../../components/ui';
+import { BUILD_LABEL, COVERS, PROFILES, budget, buildParts, money, normBuild, type BuildData, type Part } from '../../data/build';
+import { useCanvasActions } from './context';
+import { Ports, Resizer, styleOf, useBorn, type P } from './nodes';
+
+export const openStudio = (id: string, tab: 'projeto' | 'orcamento' = 'projeto') => window.dispatchEvent(new CustomEvent('trama:build', { detail: { id, tab } }));
+
+/** Desenho isométrico em arame (SVG) das peças. */
+export function Wireframe({ parts, w, h }: { parts: Part[]; w: number; h: number }) {
+  const proj = (p: [number, number, number]) => [(p[0] - p[2]) * 0.866, (p[0] + p[2]) * 0.5 - p[1]] as const;
+  const items: { k: string; el: 'line' | 'poly' | 'dot' | 'rect'; pts: (readonly [number, number])[]; c?: string }[] = [];
+  let i = 0;
+  for (const p of parts) {
+    if (p.t === 'floor') { const hw = p.w / 2, hd = p.d / 2; items.push({ k: 'f', el: 'poly', pts: [proj([-hw, 0, -hd]), proj([hw, 0, -hd]), proj([hw, 0, hd]), proj([-hw, 0, hd])], c: 'floor' }); }
+    else if (p.t === 'panel') items.push({ k: 'p' + i++, el: 'poly', pts: p.pts.map(proj), c: COVERS[p.cover].kind });
+    else if (p.t === 'beam') items.push({ k: 'b' + i++, el: 'line', pts: [proj(p.a), proj(p.b)] });
+    else if (p.t === 'plant') items.push({ k: 'g' + i++, el: 'dot', pts: [proj([p.p[0], p.p[1] + 0.3, p.p[2]])] });
+    else if (p.t === 'solar') { const c = Math.cos(p.rz ?? 0), s = Math.sin(p.rz ?? 0), a = p.w / 2, b = p.h / 2; items.push({ k: 's' + i++, el: 'poly', pts: [[-a, -b], [a, -b], [a, b], [-a, b]].map(([x, z]) => proj([p.p[0] + x * c, p.p[1] + x * s, p.p[2] + z])), c: 'solar' }); }
+  }
+  const all = items.flatMap((x) => x.pts);
+  if (!all.length) return null;
+  const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const pad = 10, k = Math.min((w - pad * 2) / Math.max(0.1, maxX - minX), (h - pad * 2) / Math.max(0.1, maxY - minY));
+  const ox = (w - (maxX - minX) * k) / 2 - minX * k, oy = (h - (maxY - minY) * k) / 2 - minY * k;
+  const P = (p: readonly [number, number]) => `${(p[0] * k + ox).toFixed(1)},${(p[1] * k + oy).toFixed(1)}`;
+  const fill: Record<string, string> = { floor: 'var(--bs-floor)', vidro: 'rgb(120 190 220 / .18)', poli: 'rgb(200 225 235 / .25)', filme: 'rgb(220 235 240 / .18)', telha: 'rgb(140 150 160 / .35)', lona: 'rgb(250 248 240 / .7)', tela: 'rgb(30 50 35 / .35)', solar: '#1D2C50' };
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="bs-wire" aria-hidden>
+      {items.filter((x) => x.el === 'poly' && x.c === 'floor').map((x) => <polygon key={x.k} points={x.pts.map(P).join(' ')} fill={fill.floor} />)}
+      {items.filter((x) => x.el === 'dot').map((x) => <circle key={x.k} cx={x.pts[0][0] * k + ox} cy={x.pts[0][1] * k + oy} r={Math.max(1.2, k * 0.12)} fill="#4E9A3A" />)}
+      {items.filter((x) => x.el === 'line').map((x) => <line key={x.k} x1={x.pts[0][0] * k + ox} y1={x.pts[0][1] * k + oy} x2={x.pts[1][0] * k + ox} y2={x.pts[1][1] * k + oy} stroke="var(--bs-frame)" strokeWidth={1} strokeLinecap="round" />)}
+      {items.filter((x) => x.el === 'poly' && x.c !== 'floor').map((x) => <polygon key={x.k} points={x.pts.map(P).join(' ')} fill={fill[x.c ?? ''] ?? 'none'} stroke={x.c === 'solar' ? '#8FA3C8' : 'var(--bs-edge)'} strokeWidth={0.6} />)}
+    </svg>
+  );
+}
+
+export const BuildNode = memo(function BuildNode({ id, data, selected, width, height }: P<BuildData>) {
+  const born = useBorn(id);
+  const { update } = useCanvasActions();
+  const b = useMemo(() => normBuild(data), [data]);
+  const parts = useMemo(() => buildParts(b), [b]);
+  const r = useMemo(() => budget(b, parts), [b, parts]);
+  const w = width || 340, h = height || 330;
+  const imgH = Math.max(90, h - 150);
+  const solar = parts.filter((p) => p.t === 'solar').length;
+  const plants = parts.filter((p) => p.t === 'plant').length;
+  return (
+    <>
+      <Resizer selected={selected && !data.locked} minWidth={240} minHeight={240} />
+      <div className={`el bs-el sel-able${born}`} style={styleOf(data, { width: w, height: h })} onDoubleClick={(e) => { e.stopPropagation(); openStudio(id); }}>
+        <Ports />
+        <div className="bs-hd">
+          <span className="bs-ic"><Icon name="cube" size={14} /></span>
+          <span className="ell bs-t">{b.title}</span>
+          <span className="bs-kind">{BUILD_LABEL[b.kind]}</span>
+        </div>
+        <div className="bs-img" style={{ height: imgH }}>
+          {b.preview ? <img src={b.preview} alt="" draggable={false} /> : <Wireframe parts={parts} w={w - 2} h={imgH} />}
+          <button className="bs-open nodrag" onClick={(e) => { e.stopPropagation(); openStudio(id); }}><Icon name="cube" size={13} />Abrir em 3D</button>
+        </div>
+        <div className="bs-stats">
+          <span><small>Área</small><b>{r.area.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} m²</b></span>
+          <span><small>{b.kind === 'solar' ? 'Placas' : 'Medidas'}</small><b>{b.kind === 'solar' ? `${solar} · ${r.kwp.toFixed(1).replace(".", ",")} kWp` : `${b.w} × ${b.d} × ${b.h} m`}</b></span>
+          <span className="ell"><small>{b.kind === 'solar' ? 'Estrutura' : 'Cobertura'}</small><b className="ell">{b.kind === 'solar' ? PROFILES[b.frame].label.replace(/^Perfil de /, '').split(' ').slice(0, 2).join(' ') : COVERS[b.cover].label.split(' ').slice(0, 2).join(' ')}</b></span>
+        </div>
+        <div className="bs-foot">
+          <div className="bs-total"><small>Orçamento{plants ? ` · ${plants} plantas` : ''}{solar && b.kind !== 'solar' ? ` · ${r.kwp.toFixed(1).replace(".", ",")} kWp` : ''}</small><b>{money(b, r.total, 0)}</b></div>
+          <div className="bs-cur nodrag" role="group" aria-label="Moeda">
+            {(['BRL', 'USD', 'EUR'] as const).map((c) => <button key={c} className={b.currency === c ? 'on' : ''} onClick={(e) => { e.stopPropagation(); update(id, { currency: c }); }}>{c}</button>)}
+          </div>
+          <button className="btn sm nodrag" onClick={(e) => { e.stopPropagation(); openStudio(id, 'orcamento'); }}>Itens</button>
+        </div>
+      </div>
+    </>
+  );
+});

@@ -254,6 +254,8 @@ export function Thumb({ nodes }: { nodes: TramaNode[] }) {
         if (n.type === 'pin') return <circle key={n.id} cx={x + w / 2} cy={y + h / 3} r={Math.max(6, w / 2.4)} fill={lnc} />;
         if (n.type === 'app') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={10} {...st} fill="var(--surface)" /><rect x={x} y={y} width={w} height={Math.min(34, h / 5)} rx={10} fill="var(--surface-2)" />
           {[0.35, 0.5, 0.65].map((f) => <rect key={f} x={x + w * 0.08} y={y + h * f} width={w * 0.7} height={Math.max(4, h / 28)} rx={2} fill="var(--text-3)" opacity={0.6} />)}</g>;
+        if (n.type === 'build') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={12} {...st} fill="var(--surface)" />
+          <path d={`M${x + w * 0.18} ${y + h * 0.55}L${x + w * 0.5} ${y + h * 0.22}L${x + w * 0.82} ${y + h * 0.55}V${y + h * 0.7}H${x + w * 0.18}Z`} fill="var(--c-verde-bg)" stroke="var(--text-3)" strokeWidth={sw} /></g>;
         if (n.type === 'card' || n.type === 'widget') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={12} {...st} fill={(d as { dark?: boolean }).dark ? '#17171C' : 'var(--surface)'} />
           <rect x={x + 14} y={y + 16} width={w * 0.5} height={10} rx={3} fill={n.type === 'card' ? 'var(--text-2)' : lnc} /><rect x={x + 14} y={y + 38} width={w * 0.75} height={7} rx={3} fill="var(--text-3)" opacity={0.6} /></g>;
         if (n.type === 'group') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={10} {...st} fill="var(--surface)" /><rect x={x} y={y} width={w} height={36} rx={10} fill={d.color ? `var(--c-${d.color}-bg)` : 'var(--c-azul-bg)'} />

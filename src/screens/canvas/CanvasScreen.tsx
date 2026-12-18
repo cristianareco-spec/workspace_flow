@@ -15,9 +15,9 @@ import { LINE_PAD, nodeTypes as nodeTypes1 } from './nodes';
 import { APP_HINT, nodeTypes2 } from './nodes2';
 import { APP_TITLE, WIDGET_DEFAULT, WIDGET_SIZE } from './defaults';
 
-const nodeTypes = { ...nodeTypes1, ...nodeTypes2 };
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
-const SPAWNABLE = new Set(['step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
+const SPAWNABLE = new Set(['build', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
 const sameQuick = (n: TramaNode): string => {
   const d = n.data as { app?: string; kind?: string; shape?: string };
   if (n.type === 'app') return `app-${d.app ?? 'documento'}`;
@@ -31,6 +31,9 @@ import { align, distribute, flip, lineGeom, setGroup, setLock, snapToObjects, zo
 import { ExportDialog, LibraryPanel, ShortcutsDialog, TemplatesDialog, copyPng } from './extras';
 import { buildTemplate, type Template } from './templates';
 import { View3D } from './View3D';
+import { BuildNode } from './BuildNode';
+import { BuildStudio } from './BuildStudio';
+import { newBuild, type BuildData, type BuildKind } from '../../data/build';
 import { inkVar } from './sketch';
 import { EdgeMarkers, edgeTypes } from './edges';
 import { Inspector, MapAndZoom, QUICK, QuickMenu, StructurePanel, TopBar, Toolbar, type QuickKind, type Tool, type View } from './Chrome';
@@ -156,6 +159,12 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const [exportOpen, setExportOpen] = useState(false);
   const [tplOpen, setTplOpen] = useState(false);
   const [view3d, setView3d] = useState(false);
+  const [studio, setStudio] = useState<{ id: string; tab: 'projeto' | 'orcamento' } | null>(null);
+  useEffect(() => {
+    const open = (e: Event) => { const d = (e as CustomEvent<{ id: string; tab?: 'projeto' | 'orcamento' }>).detail; if (d?.id) setStudio({ id: d.id, tab: d.tab ?? 'projeto' }); };
+    window.addEventListener('trama:build', open);
+    return () => window.removeEventListener('trama:build', open);
+  }, []);
   useEffect(() => {
     const open3d = () => setView3d(true);
     const key = (e: KeyboardEvent) => {
@@ -208,6 +217,9 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (history.current.length > 80) history.current.shift();
     future.current = [];
   }, []);
+  // Abrir o estúdio 3D cria um ponto de desfazer (as mudanças dentro dele voltam de uma vez).
+  const studioId = studio?.id;
+  useEffect(() => { if (studioId) checkpoint(); }, [studioId, checkpoint]);
   const undo = useCallback(() => {
     // Pula pontos de restauração iguais ao que já está na tela (ex.: clique sem arrastar).
     const sig = (x: Snapshot) => JSON.stringify([x.nodes.map((n) => [n.id, Math.round(n.position.x), Math.round(n.position.y), n.parentId, n.data, n.width, n.height]), x.edges.map((e) => [e.id, e.source, e.target, e.data])]);
@@ -312,6 +324,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       d = { kind: wk, ...WIDGET_DEFAULT[wk], ...d };
       size = WIDGET_SIZE[wk] ?? { width: 220, height: 150 };
     }
+    if (kind === 'build') { d = { ...newBuild((d.kind as BuildKind) ?? 'estufa'), ...d }; size = { width: 340, height: 330 }; }
     if (kind === 'lanes') {
       d = { title: 'Processo', lanes: ['Cliente', 'Atendimento', 'Financeiro'], color: 'cinza', ...d };
       return { id, type: 'lanes', position: at, data: d, width: 960, height: 120 + 140 * (d.lanes as string[]).length, zIndex: -1, dragHandle: '.lanes-hd' };
@@ -1538,6 +1551,39 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
                 say('Imagem da vista 3D inserida no quadro');
               }} />
           )}
+        </AnimatePresence>
+        <AnimatePresence>
+          {studio && (() => {
+            const bn = nodes.find((n) => n.id === studio.id && n.type === 'build');
+            if (!bn) return null;
+            // Edições no estúdio não criam um ponto de desfazer por movimento de controle: um só ao abrir.
+            const quiet = (patch: Partial<BuildData>) => setNodes((ns) => ns.map((n) => (n.id === bn.id ? { ...n, data: { ...n.data, ...patch } } : n)));
+            const rightOf = (w: number) => { const a = rf.getInternalNode(bn.id)?.internals.positionAbsolute ?? bn.position; return { x: a.x + (bn.measured?.width ?? bn.width ?? 340) + 80, y: a.y, w }; };
+            return (
+              <BuildStudio key={bn.id} data={bn.data as Partial<BuildData>} startTab={studio.tab} dark={document.documentElement.dataset.theme === 'dark'}
+                onChange={quiet}
+                onClose={async (shot) => {
+                  setStudio(null);
+                  if (shot) { const blob = await (await fetch(shot)).blob(); const url = await storeFile(blob, 'estrutura-3d.png'); quiet({ preview: url }); }
+                }}
+                onInsertImage={async (png) => {
+                  const blob = await (await fetch(png)).blob();
+                  const url = await storeFile(blob, 'estrutura-3d.png');
+                  const at = rightOf(640);
+                  const n = makeNode('image', { x: at.x, y: at.y }, { title: `${(bn.data as BuildData).title} · 3D`, url });
+                  addNodes([{ ...n, width: 640, height: 400 }]);
+                  say('Imagem do projeto 3D inserida ao lado');
+                }}
+                onInsertBudget={(content, title) => {
+                  const at = rightOf(520);
+                  const n = makeNode('app', { x: at.x, y: at.y + 420 }, { app: 'planilha', title, content });
+                  const rows = content.split('\n').length;
+                  addNodes([{ ...n, width: 560, height: Math.min(900, 80 + rows * 26) }], [{ id: uid(), source: bn.id, target: n.id, type: 'flow', data: { label: 'ORÇAMENTO', shape: 'curve', dots: true } } as TramaEdge]);
+                  setStudio(null);
+                  say('Planilha do orçamento inserida e ligada ao projeto');
+                }} />
+            );
+          })()}
         </AnimatePresence>
         {tplOpen && <TemplatesDialog onInsert={insertTemplate} onClose={() => setTplOpen(false)} onAsk={desktop ? (t) => { setAiOpen(false); useChatUI.getState().ask(t, true); } : undefined} />}
         {exportOpen && <ExportDialog nodes={nodes} edges={edges} name={space.name} onClose={() => setExportOpen(false)} say={(t) => say(t, false)} unselect={unselect} />}
