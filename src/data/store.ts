@@ -43,6 +43,12 @@ type State = {
   updatePerson: (id: string, patch: Partial<Person>) => void;
   removePerson: (id: string) => void;
   setMyName: (name: string) => void;
+  /** Dono do Trama neste computador (acesso total). Sem valor, é quem abriu o app primeiro (me). */
+  owner?: string;
+  /** Tela de entrada: saiu da conta, ou ainda não entrou nenhuma vez (desktop). */
+  signedOut?: boolean; welcomed?: boolean;
+  signIn: (id: string) => void;
+  signOut: () => void;
   setSettings: (patch: Partial<Settings>) => void;
   log: (a: Omit<Activity, 'when'>) => void;
   logAi: (l: AiLog) => void;
@@ -122,11 +128,13 @@ export const useTrama = create<State>()(
       },
       updatePerson: (id, patch) => set((s) => ({ people: { ...s.people, [id]: { ...s.people[id], ...patch } } })),
       removePerson: (id) => set((s) => {
-        if (id === s.me) return s;
+        if (id === s.me || id === (s.owner ?? s.me)) return s;
         const people = { ...s.people };
         delete people[id];
         return { people };
       }),
+      signIn: (id) => set((s) => ({ owner: s.owner ?? s.me, me: s.people[id] ? id : s.me, signedOut: false, welcomed: true })),
+      signOut: () => set((s) => ({ owner: s.owner ?? s.me, signedOut: true })),
       setMyName: (name) => set((s) => ({ people: { ...s.people, [s.me]: { ...s.people[s.me], name } } })),
       setSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
       log: (a) => set((s) => ({ activity: [{ ...a, when: now() }, ...s.activity].slice(0, 60) })),

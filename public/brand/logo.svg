@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Logo provisória do Trama: fios que se cruzam (trama). Troque este arquivo pela logo oficial. -->
+  <rect width="64" height="64" rx="16" fill="#161B26"/>
+  <g stroke-linecap="round" stroke-width="6" fill="none">
+    <path d="M16 22H48" stroke="#3A5CCC"/>
+    <path d="M16 42H48" stroke="#3A5CCC"/>
+    <path d="M24 14V50" stroke="#F4F6FB"/>
+    <path d="M40 14V50" stroke="#F4F6FB"/>
+  </g>
+  <g stroke="#3A5CCC" stroke-width="6" stroke-linecap="butt">
+    <path d="M37 22H43"/>
+    <path d="M21 42H27"/>
+  </g>
+  <circle cx="32" cy="32" r="3.5" fill="#F2A93B"/>
+</svg>

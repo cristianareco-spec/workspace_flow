@@ -1,4 +1,5 @@
 import { motion } from 'motion/react';
+import { ROOM_USE_LABEL } from './furnish';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useViewportStore } from '@xyflow/react';
 import { Icon } from '../../components/ui';
@@ -125,6 +126,17 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
               </Opt>
             ))}
           </Row>
+          <Row label="Móveis (planta humanizada)">
+            <Opt label="Sem móveis" on={!v.furnish} onClick={() => set({ furnish: false })}><span className="sp-sw room-sw floor-piso" /></Opt>
+            <Opt label="Mobiliado" on={!!v.furnish} onClick={() => set({ furnish: true })}><span className="sp-sw room-sw floor-madeira" /></Opt>
+          </Row>
+          {!!v.furnish && sel.length <= 1 && (
+            <Row label="Tipo de cômodo">
+              <Select className="ghost sm" value={(v.use as string) || '-'} label="Tipo de cômodo" minWidth={200} style={{ width: '100%' }}
+                onChange={(k) => set({ use: k === '-' ? undefined : k })}
+                options={[{ value: '-', label: 'Pelo nome do cômodo' }, ...Object.entries(ROOM_USE_LABEL).map(([k, t]) => ({ value: k, label: t }))]} />
+            </Row>
+          )}
           <Row label="Paredes">
             {WALLS.map((w) => (
               <Opt key={w} label={WALL_LABEL[w]} on={(v.wall ?? 'solida') === w} onClick={() => set({ wall: w })}>

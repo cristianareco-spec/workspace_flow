@@ -98,31 +98,21 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - [ ] A IA escreve o código a partir das telas desenhadas (do fluxo para a pasta).
 - [ ] GitHub: comentários e checks em linha do tempo; Actions ao vivo.
 
-## 0.15 — Conta e tela de login
-- [ ] Tela de login na abertura do app: e-mail e senha, entrar com Google, link mágico por e-mail, "esqueci a senha".
-- [ ] Servidor de contas (recomendado: Supabase Auth + banco Postgres). A senha fica só no servidor de login; o Trama guarda apenas a sessão, criptografada no computador (safeStorage).
-- [ ] Funciona sem internet depois do primeiro login (sessão guardada).
-- [ ] Conta do dono: acesso total a tudo, sem limites de plano. O dono é definido no servidor, nunca no código do app.
-- [ ] Marca em um só lugar (logo, nome, cores): logo provisória agora; a logo oficial entra trocando um arquivo (app, login, ícone, instalador).
-- [ ] Perfil: nome, foto, sair, trocar de conta.
+## 0.15 — Elementos das referências, entrada local e equipe (sem servidor)
+Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nada de servidor nem Supabase nesta fase.
+- [x] Planta humanizada vista de cima: móveis por tipo de cômodo, piso de madeira, rótulos e medidas (modelo Penthouse humanizado).
+- [x] Data center em andares ligados por faixas de cabos (ligação `faixa` nas cenas 3D).
+- [x] Verduras e legumes desenhados nos cartazes de horta (widget `cultivos`, mais de 60 desenhos).
+- [x] Prancha técnica das estruturas: perspectiva + frente, lateral e planta com cotas em vermelho.
+- [x] Foto de fundo (arquivo ou câmera) em cartazes e cenas.
+- [x] Marca em um só lugar: logo provisória em `public/brand/logo.svg`; a oficial entra trocando esse arquivo (e `build/icon.ico` para o instalador).
+- [x] Tela Entrar: conta do dono na primeira abertura, perfis da equipe, PIN opcional guardado embaralhado (PBKDF2), Sair.
+- [x] Papéis locais: Dono (tudo, não pode ser removido), Admin, Editor, Leitor (quadro só leitura).
 
-## 0.16 — Equipe
-- [ ] Organização (empresa) com membros, convite por e-mail e link.
-- [ ] Papéis: Dono, Admin, Editor, Leitor; tela de gerenciar equipe (convidar, mudar papel, remover).
-- [ ] Planos (Grátis, Pro, Equipe) com limites; o dono passa por cima de todos.
-- [ ] Registro de atividades (quem entrou, quem mudou o quê).
-
-## 0.17 — Espaços compartilhados
-- [ ] Espaços salvos na nuvem da equipe, com permissão por espaço.
-- [ ] Edição em tempo real com cursores e presença.
-- [ ] Pagamento dos planos (Stripe).
-
-## 0.15–0.17 em paralelo — Lacunas das referências
-- [ ] Planta humanizada vista de cima com móveis, rótulos e medidas por cômodo (penthouse, casa japonesa em corte).
-- [ ] Data center em andares empilhados ligados por faixas (infográfico vertical).
-- [ ] Verduras e plantas ilustradas de verdade nos cartazes de horta (hoje são ícones).
-- [ ] Pranchas de detalhe da estrutura: elevação frontal e lateral, encaixes, tesoura do telhado.
-- [ ] Imagem de fundo real (foto ou gerada por IA) em cartazes e cenas.
+## Depois — com servidor (adiado por decisão do dono)
+- [ ] Contas na nuvem: e-mail e senha, Google, link mágico, "esqueci a senha"; o dono definido no servidor.
+- [ ] Organização com convite por e-mail e link; planos (Grátis, Pro, Equipe) com limites.
+- [ ] Registro de atividades; espaços na nuvem com permissão por espaço; edição em tempo real; pagamento.
 
 ## 0.18 — Mapear sistemas
 - [ ] Colar um link e o Trama traz o site em várias abas, com cada parte explicada (abas, botões, detalhes, tecnologia).

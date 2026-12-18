@@ -1,4 +1,5 @@
 /** Ajuda: guia visual de cada recurso (para que serve, passo a passo, dicas e possibilidades). */
+import { asset } from '../config';
 import { useEffect, useState } from 'react';
 import { PageHeader, Shell } from '../components/Shell';
 import { Icon } from '../components/ui';
@@ -28,7 +29,7 @@ export default function Ajuda() {
               <p className="t2" style={{ margin: '6px 0 0', fontSize: 15, maxWidth: 640 }}>{t.what}</p>
             </div>
           </div>
-          {t.img && <figure className="guia-shot"><img src={t.img} alt={t.imgAlt ?? t.title} /></figure>}
+          {t.img && <figure className="guia-shot"><img src={asset(t.img)} alt={t.imgAlt ?? t.title} /></figure>}
           <div className="guia-cols">
             <section className="card guia-card">
               <h3><Icon name="list" />Passo a passo</h3>

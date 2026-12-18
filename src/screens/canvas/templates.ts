@@ -21,14 +21,18 @@ const room = (nome: string, x: number, y: number, w: number, h: number, piso = '
 const door = (x: number, y: number, vao: number, rot: 0 | 90 | 180 | 270, kind = 'porta'): El => ({ tipo: 'abertura', tipo_abertura: kind, x_m: x, y_m: y, largura_m: vao, rotacao: rot });
 const win = (x: number, wallY: number, vao: number): El => ({ tipo: 'abertura', tipo_abertura: 'janela', x_m: x, y_m: wallY - 0.12, largura_m: vao, rotacao: 0 });
 const winV = (wallX: number, y: number, vao: number): El => ({ tipo: 'abertura', tipo_abertura: 'janela', x_m: wallX - 0.12, y_m: y, largura_m: vao, rotacao: 90 });
+const roomF = (nome: string, x: number, y: number, w: number, h: number, piso = 'piso'): El => ({ ...room(nome, x, y, w, h, piso), mobiliado: true });
 const furn = (icone: string, x: number, y: number, w: number, h: number, texto = ''): El => ({ tipo: 'forma', forma: 'rect', icone, texto, x_m: x, y_m: y, largura_m: w, altura_m: h, cor: 'branco', tamanho: 's' });
 
 /** Projeto físico: estrutura 3D + premissas + etapas da obra em linha. */
-const obra = (est: El, premissas: string, etapas: [string, string, string?][]): El[] => [
+const obra = (est: El, premissas: string, etapas: [string, string, string?][]): El[] => {
+  const W = Number(est.largura ?? 340), H = Number(est.altura ?? 330);
+  return [
   { tipo: 'estrutura', ref: 'E', x: 0, y: 0, ...est },
-  { tipo: 'nota', x: 380, y: 0, largura: 300, altura: 330, rotulo: 'PREMISSAS', cor: 'amarelo', texto: premissas },
-  ...etapas.map(([t, txt, sit], i): El => ({ tipo: 'card', ref: 'c' + i, x: i * 330, y: 400, titulo: t, texto: txt, icone: 'engrenagem', etiquetas: [{ texto: `Semana ${i + 1}`, cor: 'azul' }], ...(sit ? { situacao: sit, cor_situacao: sit === 'Concluído' ? 'verde' : 'laranja' } : {}) })),
-];
+  { tipo: 'nota', x: W + 40, y: 0, largura: 300, altura: 330, rotulo: 'PREMISSAS', cor: 'amarelo', texto: premissas },
+  ...etapas.map(([t, txt, sit], i): El => ({ tipo: 'card', ref: 'c' + i, x: i * 330, y: H + 70, titulo: t, texto: txt, icone: 'engrenagem', etiquetas: [{ texto: `Semana ${i + 1}`, cor: 'azul' }], ...(sit ? { situacao: sit, cor_situacao: sit === 'Concluído' ? 'verde' : 'laranja' } : {}) })),
+  ];
+};
 /** Canteiro solto no quadro (planta do catálogo, formato e medidas em cm). */
 const bed = (ref: string, x: number, y: number, planta: string, formato = 'canteiro', more: El = {}): El => ({ tipo: 'canteiro', ref, x, y, planta, formato, ...more });
 /** Vaso redondo com o volume pedido (litros): diâmetro = altura. */
@@ -281,6 +285,22 @@ export const TEMPLATES: Template[] = [
     ],
   },
   {
+    id: 'i-penthouse', cat: 'Imóveis', name: 'Penthouse humanizado (vista de cima)', desc: 'Planta com móveis vistos de cima, piso de madeira, varanda e medidas em cada cômodo.',
+    els: [
+      roomF('Varanda', 0, 0, 16, 2.4, 'madeira'),
+      roomF('Cozinha', 0, 2.4, 4.4, 5.6, 'porcelanato'), roomF('Sala de estar', 4.4, 2.4, 11.6, 5.6, 'madeira'),
+      roomF('Quarto 2', 0, 8, 4.4, 4.2, 'madeira'), roomF('Jantar', 4.4, 8, 5.6, 4.2, 'madeira'), roomF('Suíte master', 10, 8, 6, 5, 'madeira'),
+      roomF('Banho 2', 0, 12.2, 2.4, 2.6, 'marmore'), roomF('Lavabo', 2.4, 12.2, 2, 2.6, 'marmore'), roomF('Hall de entrada', 4.4, 12.2, 2.2, 6.8, 'porcelanato'),
+      roomF('Escritório', 6.6, 12.2, 3.4, 6.8, 'madeira'), roomF('Closet', 10, 13, 3, 6, 'madeira'), roomF('Banho da suíte', 13, 13, 3, 6, 'marmore'),
+      roomF('Área de serviço', 0, 14.8, 4.4, 4.2, 'porcelanato'),
+      { ...door(4.4, 18.9, 1.1, 0, 'porta-dupla') }, door(4.6, 12.2, 0.9, 180), door(10, 9.6, 0.9, 90), door(10.6, 13, 0.8, 180), door(13, 14.2, 0.8, 90),
+      door(4.4, 9.4, 0.9, 90), door(1, 12.2, 0.8, 180), door(2.8, 12.2, 0.8, 180), door(6.6, 13.4, 0.9, 90), door(2, 14.8, 0.8, 0), door(4.4, 4.2, 0.9, 90),
+      { ...door(5.5, 2.4, 3.2, 0, 'correr') }, { ...door(11.5, 2.4, 3.2, 0, 'correr') },
+      winV(16, 9.2, 2.4), winV(16, 3.4, 3), winV(0, 9.2, 2), winV(0, 3.6, 1.6), win(7.4, 19, 1.6), win(1.4, 19, 1.4),
+      { tipo: 'nota', rotulo: 'PENTHOUSE · 1:100', x_m: 17, y_m: 0, largura: 300, altura: 250, cor: 'amarelo', texto: '**Penthouse moderno**\n- Área: 304 m²\n- Suíte master com closet e banho\n- Estar com varanda corrida\n- Escritório e quarto 2\n- Clique num cômodo › Estilo › Móveis para ligar ou desligar' },
+    ],
+  },
+  {
     id: 'i-casa', cat: 'Imóveis', name: 'Casa térrea com quintal', desc: '3 quartos, garagem, jardim e piscina.',
     els: [
       room('Garagem', 0, 0, 3.2, 5.5, 'nenhum'), room('Sala', 3.2, 0, 5, 4.5, 'madeira'), room('Cozinha', 8.2, 0, 3.8, 3.5), room('Lavanderia', 8.2, 3.5, 3.8, 2),
@@ -415,26 +435,26 @@ export const TEMPLATES: Template[] = [
   {
     id: 'hs-oficina', cat: 'Horta e sítio', name: 'Oficina com área coberta', desc: '7,3 × 4,3 m: 4 m cobertos + oficina fechada, postes sobre pedra, portas duplas em X.',
     els: [
-      ...obra({ estrutura: 'oficina', titulo: 'Oficina com área coberta', largura_m: 7.3, comprimento_m: 4.3, pe_direito: 2.9, area_coberta_m: 4, luminarias: 3 },
+      ...obra({ estrutura: 'oficina', titulo: 'Oficina com área coberta', prancha: true, largura: 720, altura: 640, largura_m: 7.3, comprimento_m: 4.3, pe_direito: 2.9, area_coberta_m: 4, luminarias: 3 },
         '- 24 × 14 pés ≈ 7,3 × 4,3 m; altura total ≈ 3,35 m.\n- Postes 15 × 15 cm sobre base de pedra.\n- Telha metálica com beiral nos caibros.\n- Portas duplas 1,93 × 2,18 m com travessa em X.',
         [['Bases de pedra', 'Sapata 30 × 30 cm, pedra e chapa 20 × 20 cm.'], ['Estrutura', 'Postes, vigas, mãos-francesas e caibros.'], ['Fechamento', 'Tábuas, janelas e portas duplas.'], ['Interior', 'Bancada, painel de ferramentas e prateleiras.']]),
-      { tipo: 'card', x: 0, y: 640, titulo: 'Base do pilar', texto: 'Poste 15 × 15 cm · chapa 20 × 20 cm · sapata 30 × 30 cm sobre pedra: a madeira não encosta no chão.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
-      { tipo: 'card', x: 330, y: 640, titulo: 'Ligação viga-pilar', texto: 'Viga apoiada no topo do poste com chapa de aço parafusada dos dois lados e mão-francesa a 45°.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
-      { tipo: 'card', x: 660, y: 640, titulo: 'Beiral dos caibros', texto: 'Caibros passam 30 cm da parede: protegem as tábuas da chuva.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
-      { tipo: 'card', x: 990, y: 640, titulo: 'Porta dupla em X', texto: 'Duas folhas de 0,96 m, moldura e travessas em X; abre para a área coberta.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
+      { tipo: 'card', x: 0, y: 940, titulo: 'Base do pilar', texto: 'Poste 15 × 15 cm · chapa 20 × 20 cm · sapata 30 × 30 cm sobre pedra: a madeira não encosta no chão.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
+      { tipo: 'card', x: 330, y: 940, titulo: 'Ligação viga-pilar', texto: 'Viga apoiada no topo do poste com chapa de aço parafusada dos dois lados e mão-francesa a 45°.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
+      { tipo: 'card', x: 660, y: 940, titulo: 'Beiral dos caibros', texto: 'Caibros passam 30 cm da parede: protegem as tábuas da chuva.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
+      { tipo: 'card', x: 990, y: 940, titulo: 'Porta dupla em X', texto: 'Duas folhas de 0,96 m, moldura e travessas em X; abre para a área coberta.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
     ],
     links: obraLinks(4),
   },
   {
     id: 'hs-celeiro', cat: 'Horta e sítio', name: 'Celeiro com mezanino', desc: '7,3 × 7,3 m em madeira, mezanino com varanda, tesoura aparente, lucarna e galpão lateral.',
-    els: obra({ estrutura: 'celeiro', titulo: 'Celeiro com mezanino', largura_m: 7.3, comprimento_m: 7.3, pe_direito: 3.05, altura_telhado_m: 1.9, mezanino: true, galpao_lateral_m: 3.65, luminarias: 3 },
+    els: obra({ estrutura: 'celeiro', titulo: 'Celeiro com mezanino', prancha: true, largura: 720, altura: 640, largura_m: 7.3, comprimento_m: 7.3, pe_direito: 3.05, altura_telhado_m: 1.9, mezanino: true, galpao_lateral_m: 3.65, luminarias: 3 },
       '- 24 × 24 pés ≈ 7,3 × 7,3 m; galpão lateral de 12 pés ≈ 3,65 m.\n- Piso do mezanino a 3,05 m (10 pés); cumeeira ≈ 5,5 m.\n- Telhado metálico; tesoura aparente no oitão.\n- Escada de madeira até o mezanino.',
       [['Fundação', 'Sapatas e chapas de base.'], ['Pórticos', 'Postes, vigas e mãos-francesas.'], ['Mezanino e telhado', 'Piso, guarda-corpo, tesoura e telhas.'], ['Galpão lateral', 'Uma água, porta de correr e lenha.']]),
     links: obraLinks(4),
   },
   {
     id: 'hs-atelie', cat: 'Horta e sítio', name: 'Ateliê com estufa', desc: 'Oficina de 3,65 m + estufa de vidro de 2,45 m, 4,9 m de fundo, base de pedra.',
-    els: obra({ estrutura: 'atelie', titulo: 'Ateliê com estufa', largura_m: 3.65, comprimento_m: 4.9, estufa_anexa_m: 2.45, cultura: 'tomate' },
+    els: obra({ estrutura: 'atelie', titulo: 'Ateliê com estufa', prancha: true, largura: 720, altura: 640, largura_m: 3.65, comprimento_m: 4.9, estufa_anexa_m: 2.45, cultura: 'tomate' },
       '- 12 pés de oficina + 8 pés de estufa, 16 pés de fundo.\n- Estrutura de madeira aparente sobre rodapé de pedra.\n- Estufa de vidro encostada, com bancadas em degrau.\n- Mesa de vasos na frente.',
       [['Base de pedra', 'Rodapé e sapatas.'], ['Oficina', 'Estrutura, tábuas, portas e veneziana.'], ['Estufa', 'Perfis pretos e vidro.'], ['Bancadas', 'Bancada de trabalho e degraus de vasos.']]),
     links: obraLinks(4),
@@ -495,6 +515,7 @@ export const TEMPLATES: Template[] = [
     id: 'hs-rebrota', cat: 'Horta e sítio', name: 'Verduras que rebrotam', desc: 'Onze verduras que se colhem sem parar: corte acima de 5 cm, não arranque a raiz, regue e adube.',
     els: [
       { tipo: 'nota', x: 0, y: 0, largura: 960, altura: 90, cor: 'verde', rotulo: 'COMO COLHER SEM PARAR', texto: '1. Corte acima de 5 cm do solo.   2. Não arranque as raízes.   3. Regue e adube depois de cada corte.' },
+      { tipo: 'widget', widget: 'cultivos', x: 1300, y: 0, largura: 620, altura: 860, titulo: '11 verduras que se colhem sem parar', detalhe: 'Plante uma vez e colha por muito tempo', rotulos: ['alface', 'espinafre', 'couve', 'acelga', 'rucula', 'mostarda', 'coentro', 'cebolinha', 'alhoporo', 'agriao', 'hortela'], unidade: 'rebrota', escuro: false, cor: 'verde' },
       ...['alface', 'rucula', 'espinafre', 'acelga', 'couve', 'mostarda', 'agriao', 'cebolinha', 'salsa', 'coentro', 'manjericao'].map((k, i) => bed('r' + i, (i % 4) * 320, 130 + Math.floor(i / 4) * 410, k, 'canteiro', { largura_cm: 60, comprimento_cm: 100, plantio: diasAtras(10 + i * 4) })),
     ],
   },
@@ -502,6 +523,7 @@ export const TEMPLATES: Template[] = [
     id: 'hs-vasos', cat: 'Horta e sítio', name: 'Vaso certo para cada planta', desc: 'De 5 a 20 litros: o volume mínimo de vaso para folhas, ervas, frutos e raízes.',
     els: [
       ...['alface', 'manjericao', 'morango', 'rabanete', 'cenoura', 'pimenta', 'pimentao', 'tomate'].map((k, i) => bed('v' + i, (i % 4) * 320, Math.floor(i / 4) * 410, k, 'vaso', potL((CROP_INFO as Record<string, { vaso: number }>)[k].vaso))),
+      { tipo: 'widget', widget: 'cultivos', x: 1290, y: 240, largura: 560, altura: 560, titulo: 'Vaso certo para cada planta', detalhe: 'Volume mínimo em litros', rotulos: ['alface', 'manjericao', 'rabanete', 'cenoura', 'repolho', 'pimentao', 'tomate', 'pepino', 'batata'], unidade: 'vaso', escuro: true, cor: 'laranja' },
       { tipo: 'nota', x: 1290, y: 0, largura: 260, altura: 200, cor: 'amarelo', rotulo: 'REGRA', texto: 'Folhas e ervas: 5 L.\nRaízes: 10 L.\nPimenta, pimentão e berinjela: 15 L.\nTomate: 20 L ou mais.\nO card avisa quando o vaso é pequeno.' },
     ],
   },
@@ -531,7 +553,10 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: 'hs-pequenos', cat: 'Horta e sítio', name: '16 legumes para espaço pequeno', desc: 'Ciclo e tamanho mínimo de caixa para cada um.',
-    els: [{ tipo: 'tabela', x: 0, y: 0, titulo: 'Legumes para espaço pequeno', cor: 'verde', largura: 380, campos: SMALL.map(([k, nome]) => ({ nome, tipo: SMALL_INFO(k) })) }],
+    els: [
+      { tipo: 'widget', widget: 'cultivos', x: 0, y: 0, largura: 760, altura: 820, titulo: '16 legumes para espaço pequeno', detalhe: 'Ciclo do plantio à colheita', rotulos: SMALL.map(([k]) => k), unidade: 'ciclo', escuro: true, cor: 'verde' },
+      { tipo: 'tabela', x: 800, y: 0, titulo: 'Legumes para espaço pequeno', cor: 'verde', largura: 380, campos: SMALL.map(([k, nome]) => ({ nome, tipo: SMALL_INFO(k) })) },
+    ],
   },
   {
     id: 'hs-casa-japonesa', cat: 'Horta e sítio', name: 'Casa com pátio interno', desc: 'Planta em volta de um pátio-jardim: entrada, sala, cozinha, jantar, terraço, sala de chá e quartos.',

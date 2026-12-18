@@ -5,6 +5,9 @@
  */
 const env = import.meta.env;
 
+/** Endereço de um arquivo de public/ que vale no navegador (/x) e no app instalado (file://…/dist/x). */
+export const asset = (p: string) => (/^(https?:|data:|blob:|trama:)/.test(p) ? p : (typeof window !== 'undefined' && window.location.protocol === 'file:' ? './' : '/') + p.replace(/^\.?\//, ''));
+
 const list = (v: string | undefined) => v?.split(',').map((s) => s.trim()).filter(Boolean);
 
 const name = env.VITE_APP_NAME || 'Trama';
@@ -12,6 +15,8 @@ const name = env.VITE_APP_NAME || 'Trama';
 export const config = {
   /** Nome do produto (aba do navegador e marca na barra lateral). */
   name,
+  /** Logo (barra lateral, tela de entrada). Troque public/brand/logo.svg ou aponte VITE_BRAND_LOGO para outro arquivo. */
+  logo: asset(env.VITE_BRAND_LOGO || 'brand/logo.svg'),
   /** Letra ou sigla curta mostrada no quadrado da marca. */
   mark: env.VITE_APP_MARK || name.charAt(0).toUpperCase(),
   /** Nome da equipe ou organização acima do título "Espaços". */

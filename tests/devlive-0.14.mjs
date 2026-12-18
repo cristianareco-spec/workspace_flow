@@ -58,6 +58,9 @@ await page.addInitScript(mock, scan);
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(base + '/');
+// 0.15: no app de desktop o primeiro uso abre a tela de entrada (conta do dono).
+const dono = page.getByRole('button', { name: 'Criar conta do dono e entrar' });
+if (await dono.isVisible().catch(() => false)) await dono.click();
 await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
 await page.waitForTimeout(800);
 await page.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {});

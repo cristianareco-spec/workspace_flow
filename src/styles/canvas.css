@@ -1365,3 +1365,40 @@ textarea.sp-input { height: auto; }
 .wg-media-ctl .pl { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--pc); color: #fff; font-size: 11px; }
 .wg-media-ctl small { font-size: 10.5px; color: var(--text-3); }
 .wg-media-ctl small.r { text-align: right; }
+/* planta humanizada */
+.room-furn { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.room-el.furn .room-in { z-index: 1; justify-content: center; padding-top: 20px; }
+.room-el.furn .room-in b { box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.room-el.furn .room-in b, .room-el.furn .room-in span { background: rgb(255 255 255 / .9); color: #2a2622; padding: 0 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+.room-el.furn .room-in span { font-size: 10px; letter-spacing: 0; text-transform: none; }
+.room-el.furn.floor-madeira { background-image: repeating-linear-gradient(90deg, transparent 0 13px, rgb(120 80 35 / .28) 13px 14px), repeating-linear-gradient(0deg, transparent 0 60px, rgb(120 80 35 / .14) 60px 61px), linear-gradient(#D9B88C, #D2AE80); }
+.room-el.furn.floor-porcelanato, .room-el.furn.floor-marmore { background-color: #EDEBE6; }
+/* cartaz de cultivos (verduras desenhadas) */
+.wg-cultivos { padding: 0 !important; overflow: hidden; }
+.wg-crops { height: 100%; display: flex; flex-direction: column; padding: 14px 16px; gap: 10px; background: linear-gradient(#F3F7EA, #E4EED6); color: #1F3318; }
+.wg-dark .wg-crops { background: radial-gradient(120% 80% at 50% 0%, #3B2C20, #1E1610); color: #F4EEDF; }
+.wg-crops-t { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.wg-crops-t b { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+.wg-crops-t span { font-size: 12px; opacity: .75; }
+.wg-crops-g { flex: 1; display: grid; gap: 8px; align-content: start; min-height: 0; overflow: hidden; }
+.wg-crop { position: relative; display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border-radius: 10px; background: rgb(255 255 255 / .7); border: 1px solid rgb(60 90 40 / .15); min-width: 0; }
+.wg-dark .wg-crop { background: rgb(255 255 255 / .05); border-color: rgb(255 255 255 / .08); }
+.wg-crop b { font-size: 12.5px; max-width: 100%; }
+.wg-crop small { font-size: 10.5px; opacity: .75; max-width: 100%; }
+.wg-crop .n { position: absolute; top: 5px; left: 6px; width: 18px; height: 18px; border-radius: 50%; background: var(--pc); color: #fff; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; }
+/* prancha técnica da estrutura */
+.bs-img.bs-sheet { display: grid; grid-template-columns: 55% 45%; grid-template-rows: repeat(3, 1fr); background: #FBFAF7; }
+.bs-sheet .bs-cell { position: relative; border-left: 1px solid rgb(0 0 0 / .08); border-top: 1px solid rgb(0 0 0 / .08); display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; min-height: 0; }
+.bs-sheet .bs-cell.big { grid-row: 1 / span 3; border-left: 0; border-top: 0; }
+.bs-sheet .bs-cell.big img { width: 100%; height: 100%; object-fit: cover; }
+.bs-sheet .bs-cell small { position: absolute; top: 4px; left: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #4B4740; background: rgb(251 250 247 / .85); padding: 0 4px; border-radius: 3px; z-index: 1; }
+.bs-dim path { stroke: #D23B2E; stroke-width: .9; fill: none; }
+.bs-dim path.ar { fill: #D23B2E; stroke: none; }
+.bs-dim text { fill: #D23B2E; font-size: 9px; font-weight: 600; font-family: var(--mono, monospace); }
+/* foto de fundo (cartaz e cena) */
+.wg-poster.photo { background-size: cover; background-position: center; }
+.cena-el.photo { background-size: cover; background-position: center; }
+.photo-pick { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+/* papel Leitor: sem ferramentas nem edição */
+.canvas-root.read-only .react-flow__node { pointer-events: auto; }
+.canvas-root.read-only .tb, .canvas-root.read-only .sp-panel, .canvas-root.read-only .sel-bar, .canvas-root.read-only .add-btn { display: none !important; }

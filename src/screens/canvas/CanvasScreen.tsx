@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { canEdit, useMyRole } from '../../data/account';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ConnectionMode, NodeToolbar, Position, ReactFlow, ReactFlowProvider, SelectionMode, ViewportPortal, useEdgesState, useNodesState, useOnSelectionChange, useOnViewportChange, useReactFlow, useViewportStore,
@@ -147,6 +148,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const [search, setSearch] = useState(false);
   const [share, setShare] = useState(false);
   const [present, setPresent] = useState<number | null>(null);
+  /** Papel Leitor: vê o quadro, sem editar. */
+  const readOnly = !canEdit(useMyRole());
   const attachTo = useRef<string | null>(null);
   const rf = useReactFlow<TramaNode, TramaEdge>();
   const reduce = useReducedMotion();
@@ -1133,6 +1136,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         return;
       }
       if (focus) return;
+      // Leitor: só navega (Shift+número para enquadrar), sem atalhos que editam.
+      if (readOnly && !(e.shiftKey && /^Digit[0-9]$/.test(e.code))) return;
       if (mod && e.key.toLowerCase() === 'z' && e.shiftKey) { e.preventDefault(); redo(); return; }
       if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
@@ -1193,7 +1198,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
-  }, [focus, menu, close, undo, redo, rf, setNodes, open, setEditing, present, view, search, share, goSlide, stopPresent, tool, stepId, backToParent, duplicate, openStep, copyStyle, pasteStyle, arrange, grid, objSnap, setSettings, exportOpen, keysOpen, checkpoint, say, setTool]);
+  }, [focus, menu, close, undo, redo, rf, setNodes, open, setEditing, present, view, search, share, goSlide, stopPresent, tool, stepId, backToParent, duplicate, openStep, copyStyle, pasteStyle, arrange, grid, objSnap, setSettings, exportOpen, keysOpen, checkpoint, say, setTool, readOnly]);
 
   /* ---------- Derivados ---------- */
   const selected = nodes.filter((n) => n.selected);
@@ -1316,12 +1321,13 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     <CanvasCtx.Provider value={ctx}>
       <div
         ref={rootRef}
-        className={`canvas-root grid-bg ui ${stepId ? 'enter-zoom' : ''} ${leaving ? 'leaving' : ''} ${far ? 'z-far' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus ? 'dim-others' : ''} ${present != null ? 'presenting' : ''} ${zen ? 'zen' : ''} ${grid ? 'snap-grid' : ''} tool-${tool}`}
+        className={`canvas-root grid-bg ui ${stepId ? 'enter-zoom' : ''} ${leaving ? 'leaving' : ''} ${far ? 'z-far' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus ? 'dim-others' : ''} ${present != null ? 'presenting' : ''} ${zen ? 'zen' : ''} ${readOnly ? 'read-only' : ''} ${grid ? 'snap-grid' : ''} tool-${tool}`}
         onMouseMove={(e) => { mouse.current = { x: e.clientX, y: e.clientY }; }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); if (view === 'mapa') ingest(Array.from(e.dataTransfer.files), [], { x: e.clientX, y: e.clientY }); }}
       >
         <EdgeMarkers />
+        {readOnly && <div className="ro-banner">Somente leitura · seu papel é Leitor</div>}
         <ReactFlow<TramaNode, TramaEdge>
           nodes={shownNodes}
           edges={edges}
@@ -1339,6 +1345,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           onNodeMouseLeave={() => setHovered(null)}
           onPaneClick={onPaneClick}
           onDoubleClick={(e) => {
+            if (readOnly) return;
             // Duplo clique no vazio cria uma nota já em edição.
             const t = e.target as HTMLElement;
             const onPane = t.classList.contains('react-flow__pane') || (t.classList.contains('phase-frame') && !t.closest('.phase-hd'));
@@ -1360,8 +1367,9 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           panOnDrag={pan ? true : [1]}
           selectionOnDrag={!pan && tool === 'v'}
           selectionMode={SelectionMode.Partial}
-          nodesDraggable={!pan}
-          deleteKeyCode={['Backspace', 'Delete']}
+          nodesDraggable={!pan && !readOnly}
+          nodesConnectable={!readOnly}
+          deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
           multiSelectionKeyCode="Shift"
           connectionLineStyle={{ stroke: 'var(--accent-line)', strokeWidth: 1.5 }}
         >
@@ -1442,11 +1450,11 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
                 onAction={(a) => stepAction(selStep.id, a)}
               />
             )}
-            <Toolbar tool={tool} setTool={setTool} shape={shapeKind} setShape={setShapeKind} onUpload={() => fileInput.current?.click()} onClaude={() => openClaude()} aiOn={aiOpen || chatOpen}
+            {!readOnly && <Toolbar tool={tool} setTool={setTool} shape={shapeKind} setShape={setShapeKind} onUpload={() => fileInput.current?.click()} onClaude={() => openClaude()} aiOn={aiOpen || chatOpen}
               onBrowse={desktop ? () => desktop!.browser.open() : undefined} onLive={newLive} onConnect={() => newEmbed()} onRecord={desktop ? () => useRec.getState().start() : undefined}
-              locked={toolLock} onLock={() => setToolLock((l) => !l)} onLibrary={() => setLibOpen((o) => !o)} libOn={libOpen} onExport={() => setExportOpen(true)} onKeys={() => setKeysOpen(true)} onTemplates={() => setTplOpen(true)} />
+              locked={toolLock} onLock={() => setToolLock((l) => !l)} onLibrary={() => setLibOpen((o) => !o)} libOn={libOpen} onExport={() => setExportOpen(true)} onKeys={() => setKeysOpen(true)} onTemplates={() => setTplOpen(true)} />}
             <AnimatePresence>
-              {showStyle && (
+              {showStyle && !readOnly && (
                 <StylePanel key="style" sel={selected} tool={tool} defaults={drawDefaults} onStyle={applyStyle} onAct={arrange} hasStyleClip={!!styleClip} />
               )}
               {libOpen && !zen && (

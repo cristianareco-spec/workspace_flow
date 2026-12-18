@@ -53,7 +53,7 @@ export const TEMPLATES_3D: T[] = [
         pc('d3', 'rack', -2, 1.6, { area: 'dist', quantidade: 2 }),
         pc('tec', 'pessoa', 1.5, 1.8, { area: 'dist' }),
       ],
-      ligacoes: [lk('sup', 'proc', 'tubo'), lk('proc', 'arm', 'tubo'), lk('arm', 'dist', 'tubo')],
+      ligacoes: [lk('sup', 'proc', 'faixa'), lk('proc', 'arm', 'faixa'), lk('arm', 'dist', 'faixa')],
     })],
   },
   {

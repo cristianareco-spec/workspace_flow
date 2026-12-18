@@ -3,6 +3,7 @@
  * lado, clicar para escolher, arrastar para mover) e propriedades à direita (rótulo, destaque,
  * quantidade, giro, tamanho, plataforma e ligações com fluxo).
  */
+import { PhotoPick } from './PhotoPick';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../../components/ui';
@@ -205,6 +206,7 @@ export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
             </Field>
             <Field label="Fundo do card">
               <div className="v3-ctl">{(['nenhum', 'claro', 'escuro'] as const).map((m) => <button key={m} className={`sp-chip${(d.bg ?? 'nenhum') === m ? ' on' : ''}`} onClick={() => onChange({ bg: m })}>{m === 'nenhum' ? 'Transparente' : m === 'claro' ? 'Claro' : 'Escuro'}</button>)}</div>
+              <div className="v3-ctl"><PhotoPick value={d.bgImg} onChange={(bgImg) => onChange({ bgImg })} /></div>
             </Field>
             <Field label="Legenda (uma por linha: título — detalhe)"><textarea rows={4} defaultValue={lines(d.legend)} onBlur={(e) => onChange({ legend: parse(e.target.value) })} onKeyDown={stop} /></Field>
             <Field label="Etapas do fluxo (uma por linha)"><textarea rows={3} defaultValue={(d.steps ?? []).join('\n')} onBlur={(e) => onChange({ steps: e.target.value.split('\n').map((x) => x.trim()).filter(Boolean) })} onKeyDown={stop} /></Field>

@@ -351,6 +351,16 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **GitHub**: pull requests com CI e revisão (GitHub CLI logado ou token no cofre), desenhados no fluxo e ligados às telas que alteram. Só leitura.
 - **Modelos e peças novos**: Estação de desenvolvimento ao vivo, torre em corte, transição de energia em 3 etapas, painel escuro da casa em arame, selos com ícone, baterias em cilindro e widget Tela de mídia.
 
+## Referências, entrada e equipe (0.15, sem servidor)
+
+- **Planta humanizada**: cômodos com móveis vistos de cima (sala, quarto, cozinha, banho, garagem, jardim…). Estilo › Móveis › Mobiliado. Modelo Imóveis › Penthouse humanizado.
+- **Faixa de cabos**: ligação larga entre andares nas cenas 3D (modelo Data center em andares).
+- **Cartaz de verduras**: plantas desenhadas e numeradas com ciclo, rebrota, vaso ou caixa.
+- **Prancha técnica**: a estrutura 3D com frente, lateral e planta cotadas no quadro.
+- **Foto de fundo** em cartazes e cenas (arquivo ou câmera).
+- **Entrar**: conta do dono na primeira abertura, perfis com PIN opcional (guardado embaralhado), papéis Dono, Admin, Editor e Leitor. Tudo neste computador.
+- **Logo**: troque `public/brand/logo.svg` (e `build/icon.ico` para o instalador) pela logo oficial.
+
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho

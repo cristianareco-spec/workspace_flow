@@ -23,7 +23,7 @@ export type PropKind =
   | 'selo';
 
 export type SceneStyle = 'clean' | 'realista' | 'neon' | 'traco';
-export type LinkKind = 'dados' | 'energia' | 'cabo' | 'tubo' | 'agua' | 'rota';
+export type LinkKind = 'dados' | 'energia' | 'cabo' | 'tubo' | 'agua' | 'rota' | 'faixa';
 export type LabelMode = 'nomes' | 'numeros' | 'off';
 
 export type SceneItem = {
@@ -56,6 +56,8 @@ export type SceneData = {
   steps?: string[];
   /** fundo do card: transparente (a cena flutua no quadro), claro ou escuro */
   bg?: 'nenhum' | 'claro' | 'escuro';
+  /** Foto de fundo atrás da cena (a cena é desenhada sem fundo por cima). */
+  bgImg?: string;
 };
 
 export const SCENE_STYLES: { v: SceneStyle; t: string; d: string }[] = [
@@ -65,7 +67,7 @@ export const SCENE_STYLES: { v: SceneStyle; t: string; d: string }[] = [
   { v: 'traco', t: 'Traço', d: 'Desenho de linha preta sobre branco' },
 ];
 export const ACCENTS = ['#39B54A', '#1E88E5', '#F26B1D', '#E53935', '#7E57C2', '#00ACC1', '#F4B400', '#111827'] as const;
-export const LINK_LABEL: Record<LinkKind, string> = { dados: 'Dados', energia: 'Energia', cabo: 'Cabo', tubo: 'Tubulação', agua: 'Água', rota: 'Rota / fluxo de pessoas' };
+export const LINK_LABEL: Record<LinkKind, string> = { dados: 'Dados', energia: 'Energia', cabo: 'Cabo', tubo: 'Tubulação', agua: 'Água', rota: 'Rota / fluxo de pessoas', faixa: 'Faixa de cabos (entre andares)' };
 
 export type PropInfo = { label: string; group: PropGroup; w: number; d: number; h: number; n?: [number, number, number]; nLabel?: string; hint?: string };
 export type PropGroup = 'Tecnologia e dados' | 'Escritório e pessoas' | 'Logística' | 'Energia' | 'Construções' | 'Natureza e cidade';
@@ -242,7 +244,7 @@ type Rec = Record<string, unknown>;
 const NAMED: Record<string, string> = { verde: '#39B54A', azul: '#1E88E5', laranja: '#F26B1D', vermelho: '#E53935', roxo: '#7E57C2', ciano: '#00ACC1', amarelo: '#F4B400', preto: '#111827', rosa: '#E91E63' };
 const STYLE_IN: Record<string, SceneStyle> = { maquete: 'clean', branca: 'clean', clean: 'clean', realista: 'realista', neon: 'neon', escuro: 'neon', traco: 'traco', linha: 'traco' };
 const TONE_IN: Record<string, NonNullable<ScenePlat['tone']>> = { claro: 'claro', destaque: 'destaque', escuro: 'escuro', grama: 'grama', asfalto: 'asfalto', vidro: 'vidro' };
-const KIND_IN: Record<string, LinkKind> = { dados: 'dados', energia: 'energia', cabo: 'cabo', tubo: 'tubo', tubulacao: 'tubo', agua: 'agua', rota: 'rota', fluxo: 'rota', pessoas: 'rota' };
+const KIND_IN: Record<string, LinkKind> = { dados: 'dados', energia: 'energia', cabo: 'cabo', tubo: 'tubo', tubulacao: 'tubo', agua: 'agua', rota: 'rota', faixa: 'faixa', feixe: 'faixa', cabos: 'faixa', fluxo: 'rota', pessoas: 'rota' };
 const nn = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
 const ss = (v: unknown) => (v == null || v === '' ? undefined : String(v));
 

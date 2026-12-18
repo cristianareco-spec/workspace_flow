@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { RoomFurniture, type RoomUse } from './furnish';
 import { Handle, NodeResizer, Position, useNodes, useReactFlow, useViewportStore, type NodeProps } from '@xyflow/react';
 import { Avatar, Icon } from '../../components/ui';
 import type {
@@ -373,15 +374,16 @@ export const RoomNode = memo(function RoomNode({ id, data, selected, width, heig
   return (
     <>
       <Resizer selected={selected && !data.locked} minWidth={sc * 0.8} minHeight={sc * 0.8} />
-      <div className={`el room-el floor-${data.floor ?? 'nenhum'} wall-${data.wall ?? 'solida'}${data.color ? ` c-${data.color}` : ''}${born}`}
+      <div className={`el room-el floor-${data.floor ?? 'nenhum'} wall-${data.wall ?? 'solida'}${data.color ? ` c-${data.color}` : ''}${data.furnish ? ' furn' : ''}${born}`}
         style={styleOf(data, { ...(width == null ? { width: w, height: h } : {}), ['--wall-w' as string]: `${Math.max(2, Math.min(30, (sc * (data.wallCm ?? 15)) / 100))}px`, ['--wall-c' as string]: data.wallColor && data.wallColor !== 'tinta' ? `var(--c-${data.wallColor}-ln)` : 'var(--text)' })}
         onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
+        {data.furnish && <RoomFurniture name={data.name} w={mw} h={mh} use={data.use as RoomUse | undefined} />}
         <div className="room-in">
           {editing ? (
             <EditLine className="nodrag" style={{ width: '80%', textAlign: 'center', fontWeight: 600 }} value={data.name} onDone={(v) => { update(id, { name: v || data.name }); setEditing(null); }} />
           ) : <b>{data.name || <span className="t3">Nome do cômodo</span>}</b>}
-          {data.showArea !== false && <span>{m2(mw * mh)} m²</span>}
+          {data.furnish ? <span>{mw.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} × {mh.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} m</span> : data.showArea !== false && <span>{m2(mw * mh)} m²</span>}
         </div>
         <span className="room-dim top">{m2(mw)} m</span>
         <span className="room-dim left">{m2(mh)} m</span>

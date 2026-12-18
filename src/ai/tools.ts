@@ -210,6 +210,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
   if (n.type === 'room') {
     const sc = Number(d.scale) || ROOM_SCALE;
     out.nome = d.name; out.piso = d.floor ?? 'nenhum'; out.escala = sc;
+    if (d.furnish) out.mobiliado = true; if (d.use) out.uso_comodo = d.use;
     out.largura_m = +(sz.w / sc).toFixed(2); out.altura_m = +(sz.h / sc).toFixed(2); out.area_m2 = +((sz.w / sc) * (sz.h / sc)).toFixed(2);
   }
   if (n.type === 'opening') { out.tipo_abertura = d.kind; out.rotacao = d.rot ?? 0; if (d.flip) out.inverter = true; }
@@ -252,7 +253,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
     const cv = (v: number) => +(v / rate).toFixed(2);
     delete out.forma; delete out.cor;
     Object.assign(out, {
-      titulo: b.title, estrutura: b.kind, largura_m: b.w, comprimento_m: b.d, pe_direito: b.h, altura_telhado_m: b.ridge, vao_m: b.bay, telhado: b.roof,
+      ...(b.sheet ? { prancha: true } : {}), titulo: b.title, estrutura: b.kind, largura_m: b.w, comprimento_m: b.d, pe_direito: b.h, altura_telhado_m: b.ridge, vao_m: b.bay, telhado: b.roof,
       perfil: b.frame, cor_estrutura: b.frameColor, cobertura: b.cover, laterais: b.sides, piso_estrutura: b.floor, cultura: b.crop, fileiras: b.rows,
       espacamento_m: b.spacing, bancadas: b.benches, irrigacao: b.irrigation, placas: b.panels, potencia_w: b.watts, luminarias: b.lights,
       moeda: b.currency, margem: b.margin, mao_de_obra: b.labor,
@@ -334,6 +335,8 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (p.piso && (FLOORS as readonly string[]).includes(String(p.piso))) d.floor = p.piso;
     if (num(p.escala) != null) d.scale = Math.max(10, Math.min(200, num(p.escala)!));
     if (p.mostrar_area !== undefined) d.showArea = !!p.mostrar_area;
+    if (p.mobiliado !== undefined) d.furnish = !!p.mobiliado;
+    if (typeof p.uso_comodo === 'string' && p.uso_comodo) d.use = p.uso_comodo;
     if (p.paredes && ['solida', 'tijolo', 'concreto', 'vidro', 'drywall', 'sem'].includes(String(p.paredes))) d.wall = p.paredes;
     if (num(p.espessura_parede_cm) != null) d.wallCm = Math.max(5, Math.min(40, num(p.espessura_parede_cm)!));
     const wc = str(p.cor_parede);
@@ -387,6 +390,7 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     const k = str(p.estrutura);
     if (k && (BUILD_KINDS as readonly string[]).includes(k) && k !== d.kind) { const oldT = BUILD_LABEL[d.kind as BuildKind]; Object.assign(d, BUILD_PRESETS[k as BuildKind], { kind: k }); if (!d.title || d.title === oldT) d.title = BUILD_LABEL[k as BuildKind]; }
     set('title', str(p.titulo ?? p.texto));
+    if (p.prancha !== undefined) d.sheet = !!p.prancha || undefined;
     const n2 = (k2: string) => num(p[k2]);
     set('w', n2('largura_m')); set('d', n2('comprimento_m')); set('h', n2('pe_direito')); set('ridge', n2('altura_telhado_m')); set('bay', n2('vao_m'));
     const pick = <T extends string>(v: unknown, list: readonly T[] | Record<T, unknown>) => { const sv = str(v); const ok = Array.isArray(list) ? list.includes(sv as T) : sv != null && sv in list; return ok ? (sv as T) : undefined; };
@@ -438,7 +442,7 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (p.unidade !== undefined) d.unit = str(p.unidade) || undefined;
     if (p.tendencia !== undefined) d.trend = str(p.tendencia) || undefined;
     if (Array.isArray(p.valores)) d.values = (p.valores as unknown[]).map(Number).filter(Number.isFinite);
-    if (Array.isArray(p.rotulos)) d.labels = (p.rotulos as unknown[]).map(String);
+    if (Array.isArray(p.rotulos)) d.labels = (p.rotulos as unknown[]).map(String).map((x) => (d.kind === 'cultivos' ? findCrop(x) ?? x : x));
     if (p.ligado !== undefined) d.on = !!p.ligado;
     if (p.escuro !== undefined) d.dark = !!p.escuro || undefined;
     if (Array.isArray(p.linhas)) d.items = (p.linhas as unknown[]).map((r) => typeof r === 'string' ? { t: r } : { t: String((r as Rec).nome ?? ''), ...(str((r as Rec).status) ? { s: str((r as Rec).status) } : {}), ...(str((r as Rec).valor) ? { v: str((r as Rec).valor) } : {}) });

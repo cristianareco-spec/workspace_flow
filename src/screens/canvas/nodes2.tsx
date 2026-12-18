@@ -2,6 +2,9 @@
  * Cards ricos do canvas: card de projeto, hub (fonte das ligações), janela de app,
  * grupo de serviços (com portas por linha), pin de dispositivo e widgets de painel.
  */
+import { PhotoPick } from './PhotoPick';
+import { CropArt } from './cropArt';
+import { CROP_INFO, type CropKey } from '../../data/crops';
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Handle, Position } from '@xyflow/react';
@@ -631,6 +634,14 @@ function Gauge({ v, min, max, w, color }: { v: number; min: number; max: number;
 }
 
 /** Editor dos dados do widget (duplo clique): número, escala, detalhe, série e linhas. */
+const normCrop = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+/** Aceita o nome ("Tomate-cereja") ou a chave ("tomatecereja") de uma planta do catálogo. */
+function cropKeyOf(t: string): CropKey | undefined {
+  const n = normCrop(t.trim()); if (!n) return undefined;
+  if (n in CROP_INFO) return n as CropKey;
+  const all = Object.entries(CROP_INFO) as [CropKey, (typeof CROP_INFO)[CropKey]][];
+  return all.find(([, c]) => normCrop(c.nome) === n)?.[0] ?? all.find(([, c]) => normCrop(c.nome).startsWith(n))?.[0];
+}
 function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Partial<WidgetData> | null) => void }) {
   const k = data.kind;
   const hasValue = ['metrica', 'medidor', 'nivel', 'anel'].includes(k);
@@ -639,16 +650,17 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
   const hasRows = ['status', 'ranking', 'pessoa', 'cartaz'].includes(k);
   const [f, setF] = useState({
     title: data.title ?? '', sub: data.sub ?? '', value: String(data.value ?? ''), min: String(data.min ?? ''), max: String(data.max ?? ''), unit: data.unit ?? '', trend: data.trend ?? '',
-    values: (data.values ?? []).join(', '), labels: (data.labels ?? []).join(', '),
-    rows: (data.items ?? []).map((i) => [i.t, i.v ?? '', i.s ?? ''].filter((x, j) => x || j === 0).join(' | ')).join('\n'), dark: !!data.dark,
+    values: (data.values ?? []).join(', '), labels: k === 'cultivos' ? (data.labels ?? []).map((x) => CROP_INFO[x as CropKey]?.nome ?? x).join(', ') : (data.labels ?? []).join(', '),
+    rows: (data.items ?? []).map((i) => [i.t, i.v ?? '', i.s ?? ''].filter((x, j) => x || j === 0).join(' | ')).join('\n'), dark: !!data.dark, img: data.img,
   });
   const set = (key: keyof typeof f) => (e: { target: { value: string } }) => setF((o) => ({ ...o, [key]: e.target.value }));
   const nums = (t: string) => t.split(/[;,\s]+/).map((x) => Number(x.replace(',', '.'))).filter((x) => Number.isFinite(x));
   const save = () => onDone({
-    title: f.title.trim() || data.title, sub: f.sub.trim() || undefined, unit: f.unit.trim() || undefined, trend: f.trend.trim() || undefined, dark: f.dark || undefined,
+    title: f.title.trim() || data.title, sub: f.sub.trim() || undefined, unit: f.unit.trim() || undefined, ...(k === 'cartaz' ? { img: f.img } : {}), trend: f.trend.trim() || undefined, dark: f.dark || undefined,
     ...(hasValue && f.value.trim() !== '' && Number.isFinite(Number(f.value.replace(',', '.'))) ? { value: Number(f.value.replace(',', '.')) } : {}),
     ...(hasRange ? { min: Number(f.min) || 0, max: Number(f.max) || 100 } : {}),
     ...(hasSeries ? { values: nums(f.values) } : {}),
+    ...(k === 'cultivos' ? { labels: f.labels.split(',').map(cropKeyOf).filter((x): x is CropKey => !!x), unit: f.unit || 'ciclo' } : {}),
     ...(k === 'barras' || k === 'linha' ? { labels: f.labels.split(',').map((x) => x.trim()).filter(Boolean) } : {}),
     ...(hasRows ? { items: f.rows.split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((r) => r[0]).map(([t, v, st]) => ({ t, ...(v ? { v } : {}), ...(st ? { s: st } : {}) })) } : {}),
   });
@@ -661,7 +673,10 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
       {hasRange && <div className="row" style={{ gap: 6 }}><input value={f.min} onChange={set('min')} placeholder="Mínimo" aria-label="Mínimo" /><input value={f.max} onChange={set('max')} placeholder="Máximo" aria-label="Máximo" /></div>}
       {hasSeries && <input value={f.values} onChange={set('values')} placeholder="Série: 12, 18, 15, 22" aria-label="Série de valores" />}
       {(k === 'barras' || k === 'linha') && <input value={f.labels} onChange={set('labels')} placeholder="Rótulos: Seg, Ter, Qua" aria-label="Rótulos" />}
+      {k === 'cultivos' && <textarea rows={3} value={f.labels} onChange={set('labels')} placeholder="Plantas: alface, tomate, cenoura, morango" aria-label="Plantas" />}
+      {k === 'cultivos' && <select value={f.unit || 'ciclo'} onChange={set('unit')} aria-label="Informação de cada planta"><option value="ciclo">Ciclo até a colheita</option><option value="rebrota">Rebrota depois do corte</option><option value="vaso">Vaso mínimo (litros)</option><option value="caixa">Caixa mínima (cm)</option></select>}
       {k === 'ranking' && <input value={f.unit} onChange={set('unit')} placeholder="Unidade (pts)" aria-label="Unidade" />}
+      {k === 'cartaz' && <PhotoPick value={f.img} onChange={(img) => setF((o) => ({ ...o, img }))} />}
       {hasRows && <textarea rows={4} value={f.rows} onChange={set('rows')} placeholder={k === 'status' ? 'checkout-api | 980 ms | Alerta' : 'Nome | valor'} aria-label="Linhas" />}
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <label className="row" style={{ gap: 5, fontSize: 11 }}><input type="checkbox" checked={f.dark} onChange={(e) => setF((o) => ({ ...o, dark: e.target.checked }))} />Escuro (HUD)</label>
@@ -677,7 +692,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
   const k = data.kind ?? 'metrica';
-  const NEW_SZ: Record<string, [number, number]> = { anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420], midia: [400, 230] };
+  const NEW_SZ: Record<string, [number, number]> = { anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420], midia: [400, 230], cultivos: [560, 420] };
   const w = width || NEW_SZ[k]?.[0] || (k === 'status' ? 280 : k === 'barras' || k === 'linha' ? 300 : 220);
   const h = height || NEW_SZ[k]?.[1] || (k === 'interruptor' ? 92 : k === 'nivel' ? 110 : k === 'medidor' ? 210 : k === 'status' ? 60 + (data.items?.length ?? 3) * 30 : 150);
   const color = lnVar(data.color ?? 'acento');
@@ -819,9 +834,31 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
         </div>
       </div>
     );
+  } else if (k === 'cultivos') {
+    const keys = (data.labels ?? []).filter((x): x is CropKey => x in CROP_INFO);
+    const mode = data.unit || 'ciclo';
+    const cols = Math.max(2, Math.min(6, Math.round(Math.sqrt((keys.length || 1) * (w / Math.max(120, h - 60))))));
+    const info = (c: (typeof CROP_INFO)[CropKey]) => mode === 'rebrota' ? (c.rebrota ? `Rebrota em ${c.rebrota[0]}${c.rebrota[1] !== c.rebrota[0] ? `–${c.rebrota[1]}` : ''} dias` : 'Colheita única')
+      : mode === 'vaso' ? `Vaso de ${c.vaso} L` : mode === 'caixa' ? `Caixa ${c.caixa[0]} × ${c.caixa[1]} cm` : `Ciclo ${c.ciclo[0]}–${c.ciclo[1]} dias`;
+    body = (
+      <div className="wg-crops" style={{ ['--pc' as string]: color }}>
+        <div className="wg-crops-t"><b>{data.title || 'Cultivos'}</b>{data.sub && <span>{data.sub}</span>}</div>
+        <div className="wg-crops-g" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+          {keys.map((key, i) => (
+            <div key={key} className="wg-crop">
+              <span className="n">{i + 1}</span>
+              <CropArt k={key} size={Math.max(48, Math.min(120, (w / cols) * 0.62))} />
+              <b className="ell">{CROP_INFO[key].nome}</b>
+              <small className="ell">{info(CROP_INFO[key])}</small>
+            </div>
+          ))}
+          {!keys.length && <span className="t3">Dê dois cliques e escreva as plantas (alface, tomate, cenoura…)</span>}
+        </div>
+      </div>
+    );
   } else if (k === 'cartaz') {
     body = (
-      <div className="wg-poster" style={{ ['--pc' as string]: color }}>
+      <div className={`wg-poster${data.img ? ' photo' : ''}`} style={{ ['--pc' as string]: color, ...(data.img ? { backgroundImage: `linear-gradient(100deg, rgb(10 20 10 / .72) 0%, rgb(10 20 10 / .35) 55%, transparent 80%), url("${data.img}")` } : {}) }}>
         <div className="glow" />
         <div className="wg-poster-t"><b>{data.title}</b>{data.sub && <span>{data.sub}</span>}</div>
         {values.length > 1 && (
@@ -851,7 +888,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
       <Resizer selected={selected && !data.locked} minWidth={150} minHeight={70} />
       <div className={`el wg-el sel-able wg-${k}${data.dark ? ' wg-dark' : ''}${born}`} style={styleOf(data, { width: w, height: h })} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
-        {k !== 'cartaz' && k !== 'pessoa' && k !== 'midia' && !editing && <div className="wg-hd">
+        {k !== 'cartaz' && k !== 'pessoa' && k !== 'midia' && k !== 'cultivos' && !editing && <div className="wg-hd">
           {data.icon && <span className="wg-ic" style={{ color }}><Glyph name={data.icon} size={14} /></span>}
           <span className="ell wg-t">{data.title || <span className="t3">Título</span>}</span>
           {k === 'metrica' && data.sub && <span className="t3 ell" style={{ marginLeft: 'auto', fontSize: 11 }}>{data.sub}</span>}

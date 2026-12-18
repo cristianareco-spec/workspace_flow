@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { canEdit, useMyRole } from '../data/account';
 import { Link, useNavigate } from 'react-router-dom';
 import { Shell, PageHeader } from '../components/Shell';
 import { useTrama } from '../data/store';
@@ -14,6 +15,7 @@ export default function Espacos() {
   const boards = useTrama((s) => s.boards);
   const createSpace = useTrama((s) => s.createSpace);
   const navigate = useNavigate();
+  const role = useMyRole();
   const [type, setType] = useState<'Todos' | 'Implantação' | 'Trilha'>('Todos');
   const [phase, setPhase] = useState('');
   const [health, setHealth] = useState<Health | null>(null);
@@ -37,7 +39,7 @@ export default function Espacos() {
               <span className="mono">⌘K</span>
             </label>
             <button className="btn" onClick={() => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`)}><Icon name="route" />Nova trilha</button>
-            <button className="btn p" onClick={() => setCreating(true)}><Icon name="plus" />Novo espaço</button>
+            {canEdit(role) && <button className="btn p" onClick={() => setCreating(true)}><Icon name="plus" />Novo espaço</button>}
         </>} />
 
         <div className="row" style={{ padding: '4px 32px 16px', gap: 8, flex: 'none' }}>

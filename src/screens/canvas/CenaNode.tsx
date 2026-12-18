@@ -28,7 +28,7 @@ function pump() {
   if (ric) ric(go, { timeout: 300 }); else setTimeout(go, 30);
 }
 function requestShot(d: SceneData, w: number, h: number): Promise<Shot | null> {
-  const key = JSON.stringify([d.items, d.plats, d.links, d.style, d.accent, d.az, d.el, d.zoom, d.persp, d.bg, Math.round(w), Math.round(h)]);
+  const key = JSON.stringify([d.items, d.plats, d.links, d.style, d.accent, d.az, d.el, d.zoom, d.persp, d.bg, !!d.bgImg, Math.round(w), Math.round(h)]);
   const hit = cache.get(key);
   if (hit) return Promise.resolve(hit);
   return new Promise((res) => {
@@ -98,7 +98,7 @@ export const CenaNode = memo(function CenaNode({ id, data, selected, width, heig
   return (
     <>
       <Resizer selected={selected && !data.locked} minWidth={260} minHeight={200} />
-      <div className={`el cena-el sel-able${born}${dark ? ' dark' : ''}${d.bg === 'nenhum' ? ' float' : ''}${selected ? ' on' : ''}`} style={{ width: W, height: H, ['--acc' as string]: d.accent }}
+      <div className={`el cena-el sel-able${born}${dark ? ' dark' : ''}${d.bg === 'nenhum' && !d.bgImg ? ' float' : ''}${d.bgImg ? ' photo' : ''}${selected ? ' on' : ''}`} style={{ width: W, height: H, ['--acc' as string]: d.accent, ...(d.bgImg ? { backgroundImage: `url("${d.bgImg}")` } : {}) }}
         onDoubleClick={(e) => { e.stopPropagation(); openCena(id); }}>
         <Ports />
         {titleH > 0 && <div className="cena-title"><b>{d.title}</b></div>}

@@ -297,6 +297,7 @@ export function BuildStudio({ data, startTab = 'projeto', dark, onChange, onClos
             {short && <div className="v3-note">Cabem {solar} placas neste telhado; aumente o comprimento ou a largura.</div>}
             {b.kind !== 'solar' && <Num label="Luminárias" unit="un" value={b.lights} min={0} max={60} step={1} onChange={(v) => set({ lights: Math.round(v) })} />}
             <div className="v3-ctl"><Toggle on={b.landscape !== false} label="Paisagem ao redor" onChange={(v) => set({ landscape: v })} /></div>
+            <div className="v3-ctl"><Toggle on={!!b.sheet} label="Prancha técnica no quadro (frente, lateral e planta com cotas)" onChange={(v) => set({ sheet: v || undefined })} /></div>
           </Section>
         </aside>
 

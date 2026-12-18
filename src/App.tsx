@@ -18,6 +18,7 @@ import Materiais from './screens/Materiais';
 import Pessoas from './screens/Pessoas';
 import Ajustes from './screens/Ajustes';
 import Ajuda from './screens/Ajuda';
+import Entrar from './screens/Entrar';
 
 export default function App() {
   const theme = useTrama((s) => s.settings.theme);
@@ -45,6 +46,8 @@ export default function App() {
     notify(list.length > 1 ? `Tela ao vivo criada com ${list.length} abas.` : 'Tela ao vivo criada no canvas.');
     window.setTimeout(() => useLiveView.getState().show(id, 0), 400);
   }), []);
+  const gate = useTrama((s) => !!s.signedOut || (!!desktop && !s.welcomed && !s.owner));
+  if (gate) return <><Entrar /><Notice /></>;
   return (
     <>
       <Routes>

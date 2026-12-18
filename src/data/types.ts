@@ -3,7 +3,18 @@ import type { IconName } from '../components/icons';
 
 /** Iniciais ou id da pessoa; nomes ficam no armazenamento (useTrama().people). */
 export type PersonId = string;
-export type Person = { name: string };
+/** Papéis da equipe (tudo neste computador, sem servidor). O dono tem acesso total. */
+export type Role = 'dono' | 'admin' | 'editor' | 'leitor';
+export const ROLE_LABEL: Record<Role, string> = { dono: 'Dono', admin: 'Admin', editor: 'Editor', leitor: 'Leitor' };
+export const ROLE_HINT: Record<Role, string> = {
+  dono: 'Acesso total a tudo, sem limites. Não pode ser removido.',
+  admin: 'Edita tudo e gerencia a equipe (menos o dono).',
+  editor: 'Cria e edita espaços; não mexe na equipe.',
+  leitor: 'Só vê os espaços, sem editar.',
+};
+/** PIN guardado embaralhado (PBKDF2): o Trama nunca guarda o PIN em texto. */
+export type PinHash = { h: string; s: string };
+export type Person = { name: string; role?: Role; pin?: PinHash };
 
 export type Health = 'No prazo' | 'Atenção' | 'Crítico';
 export const HEALTH: Record<Health, { color: string; bg: string }> = {
@@ -125,6 +136,8 @@ export type RoomData = {
   wall?: WallKind; wallCm?: number; wallColor?: ColorName | 'tinta';
   /** Altura do pé-direito em metros (vista 3D). */
   height?: number;
+  /** Planta humanizada: móveis vistos de cima; o uso vem do nome, ou fixado aqui. */
+  furnish?: boolean; use?: string;
 } & ElStyle;
 export const ROOM_SCALE = 50;
 export type OpeningKind = 'porta' | 'porta-dupla' | 'correr' | 'janela';
@@ -149,12 +162,13 @@ export const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camer
 export type PinCat = (typeof PIN_CATS)[number];
 export type PinData = { label?: string; icon?: string; cat?: PinCat; color?: ColorName | 'tinta'; status?: string; on?: boolean } & ElStyle;
 /** Widget de painel: métrica, gráficos, medidor, interruptor, nível e lista de status. */
-export const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status', 'anel', 'ranking', 'pessoa', 'cartaz', 'midia'] as const;
+export const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status', 'anel', 'ranking', 'pessoa', 'cartaz', 'midia', 'cultivos'] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export type WidgetData = {
   kind: WidgetKind; title: string; sub?: string; icon?: string; value?: number; unit?: string; min?: number; max?: number;
   values?: number[]; labels?: string[]; on?: boolean; trend?: string; items?: { t: string; s?: string; v?: string }[]; color?: ColorName | 'acento';
   /** Painel escuro (HUD). */ dark?: boolean;
+  /** Foto de fundo (cartaz). */ img?: string;
 } & ElStyle;
 /** Traço à mão livre: caminho SVG nas coordenadas da caixa original (vw × vh), esticado ao redimensionar. */
 export type DrawData = { d: string; vw: number; vh: number; color?: Ink; stroke?: number } & ElStyle;

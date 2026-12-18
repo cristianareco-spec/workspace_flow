@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { ICONS, type IconName } from './icons';
 import { HEALTH, type Health, type PersonId } from '../data/types';
 import { usePerson } from '../data/store';
+import { initials } from '../config';
 
 export function Icon({ name, size, className = '', style }: { name: IconName; size?: number; className?: string; style?: CSSProperties }) {
   return (
@@ -24,7 +25,7 @@ export function Avatar({ id, sm, style }: { id: PersonId | 'claude'; sm?: boolea
 
 function PersonAvatar({ id, sm, style }: { id: PersonId; sm?: boolean; style?: CSSProperties }) {
   const p = usePerson(id);
-  return <span className={`av ${sm ? 'sm' : ''}`} style={style} title={p?.name}>{id.slice(0, 2).toUpperCase()}</span>;
+  return <span className={`av ${sm ? 'sm' : ''}`} style={style} title={p?.name}>{(p?.name ? initials(p.name) : '') || id.slice(0, 2).toUpperCase()}</span>;
 }
 
 export function PersonName({ id }: { id: PersonId }) {

@@ -16,13 +16,14 @@ export const WIDGET_DEFAULT: Record<string, Record<string, unknown>> = {
   ranking: { title: 'Ranking da equipe', unit: 'pts', items: [{ t: 'Ana Souza', v: '980' }, { t: 'Bruno Lima', v: '860' }, { t: 'Carla Dias', v: '720' }, { t: 'Davi Reis', v: '540' }], color: 'roxo' },
   pessoa: { title: 'Marina Costa', sub: 'Gerente de implantação', items: [{ t: 'Projetos', v: '12' }, { t: 'No prazo', v: '92%' }, { t: 'Equipe', v: '8' }], on: true, color: 'azul' },
   midia: { title: 'Treinamento de segurança — módulo 3', sub: 'Aula ao vivo · 2ª turma', unit: '03:29:11', value: 46, labels: ['Módulo 2', 'Módulo 4'], dark: true, color: 'rosa' },
+  cultivos: { title: 'Verduras para espaço pequeno', sub: 'Ciclo até a colheita', labels: ['alface', 'rucula', 'espinafre', 'cenoura', 'rabanete', 'cebolinha', 'tomatecereja', 'morango'], unit: 'ciclo', dark: true, color: 'verde' },
   cartaz: { title: 'Energia solar no seu negócio', sub: 'Economia de até 95% na conta de luz', items: [{ t: 'Retorno', v: '4 anos' }, { t: 'Geração', v: '1.250 kWh/mês' }, { t: 'CO₂ evitado', v: '6 t/ano' }], color: 'verde' },
 };
 
 export const WIDGET_SIZE: Record<string, { width: number; height: number }> = {
   metrica: { width: 220, height: 150 }, barras: { width: 300, height: 170 }, linha: { width: 300, height: 180 }, medidor: { width: 220, height: 210 },
   interruptor: { width: 220, height: 92 }, nivel: { width: 220, height: 110 }, status: { width: 280, height: 150 },
-  anel: { width: 220, height: 230 }, ranking: { width: 280, height: 220 }, pessoa: { width: 260, height: 200 }, cartaz: { width: 360, height: 420 }, midia: { width: 400, height: 230 },
+  anel: { width: 220, height: 230 }, ranking: { width: 280, height: 220 }, pessoa: { width: 260, height: 200 }, cartaz: { width: 360, height: 420 }, midia: { width: 400, height: 230 }, cultivos: { width: 560, height: 420 },
 };
 
 /** Widgets novos nascem vazios: só o tipo, a cor e as escalas; os dados são da pessoa. */
@@ -39,4 +40,5 @@ export const WIDGET_EMPTY: Record<string, Record<string, unknown>> = {
   pessoa: { title: '', items: [], color: 'azul' },
   cartaz: { title: '', items: [], color: 'verde' },
   midia: { title: '', unit: '00:00', value: 0, dark: true },
+  cultivos: { title: '', labels: [], unit: 'ciclo', dark: true, color: 'verde' },
 };

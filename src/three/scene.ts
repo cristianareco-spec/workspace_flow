@@ -237,6 +237,32 @@ export function buildScene(d: SceneData, mats: Mats, opts: { animated?: boolean 
       continue;
     }
     const [a, b] = linkEnds(l, items, plats, objs);
+    if (kind === 'faixa') {
+      // fita larga de cabos paralelos (andares do data center): vários fios lado a lado + fita translúcida
+      const dir = new THREE.Vector3(b.x - a.x, 0, b.z - a.z);
+      if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0);
+      const side = new THREE.Vector3().crossVectors(dir.normalize(), new THREE.Vector3(0, 1, 0)).normalize();
+      const N = 11, W = 3;
+      for (let j = 0; j < N; j++) {
+        const o = (j / (N - 1) - 0.5) * W;
+        const pa = a.clone().addScaledVector(side, o), pb = b.clone().addScaledVector(side, o);
+        const path = elbow(pa, pb);
+        const k: MatKey = l.hi && j % 3 === 1 ? 'led' : j % 4 === 1 ? 'accent' : 'body2';
+        const tg = new THREE.TubeGeometry(path, Math.max(16, Math.round(path.getLength() * 5)), 0.1, 6, false); disposables.push(tg);
+        const m = new THREE.Mesh(tg, mats.get(k)); m.userData.m = k; m.castShadow = true; group.add(m);
+      }
+      for (const p of [a, b]) {
+        const bg = new THREE.BoxGeometry(0.35, 0.12, W + 0.5); disposables.push(bg);
+        const clamp = new THREE.Mesh(bg, mats.get('metal')); clamp.position.copy(p).add(new THREE.Vector3(0, 0.05, 0));
+        clamp.rotation.y = Math.atan2(side.x, side.z); clamp.userData.m = 'metal'; group.add(clamp);
+      }
+      if (l.label) {
+        const mid = elbow(a, b).getPointAt(0.5);
+        const a2 = new THREE.Object3D(); a2.position.copy(mid).add(new THREE.Vector3(0, 0.3, 0)); group.add(a2);
+        anchors.push({ id: l.id, kind: 'item', label: l.label, n: 0, obj: a2 });
+      }
+      continue;
+    }
     const path = elbow(a, b);
     const r = LINK_R[kind] ?? 0.04;
     const matK: MatKey = l.hi || kind === 'dados' || kind === 'energia' ? 'led' : kind === 'agua' ? 'water' : kind === 'tubo' ? 'body2' : 'dark';
@@ -346,7 +372,7 @@ export function renderSceneImage(d: SceneData, w: number, h: number, dpr = 2): {
   const r = off();
   const W = Math.max(64, Math.round(w * dpr)), H = Math.max(64, Math.round(h * dpr));
   r.setSize(W, H, false);
-  const transparent = d.bg !== 'escuro' && d.style !== 'neon' ? d.bg !== 'claro' : false;
+  const transparent = d.bgImg ? true : d.bg !== 'escuro' && d.style !== 'neon' ? d.bg !== 'claro' : false;
   r.setClearColor(bgOf(d), transparent ? 0 : 1);
   r.toneMappingExposure = d.style === 'realista' ? 0.95 : d.style === 'neon' ? 1.1 : 1.08;
   const scene = new THREE.Scene(); scene.environment = envTex; scene.environmentIntensity = d.style === 'neon' ? 0.15 : 0.45;

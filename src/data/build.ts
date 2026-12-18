@@ -103,6 +103,8 @@ export type BuildData = {
   extras?: BudgetExtra[];
   preview?: string;
   landscape?: boolean;
+  /** Prancha técnica no quadro: perspectiva + frente, lateral e planta com cotas. */
+  sheet?: boolean;
   locked?: boolean;
   /* Horta em canteiros */
   beds?: Crop[]; bedW?: number; bedH?: number; trellis?: TrellisOpt;

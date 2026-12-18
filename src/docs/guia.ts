@@ -18,6 +18,72 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'entrar', title: 'Entrar, conta do dono e equipe', icon: 'users', version: '0.15',
+    what: 'O Trama abre com a tela de entrada: cada pessoa escolhe o próprio perfil. Você é o dono, com acesso total. Tudo fica neste computador, sem servidor.',
+    img: '/guia/entrar.png', imgAlt: 'Tela Entrar no Trama com os perfis da equipe e o PIN do dono',
+    steps: [
+      'Na primeira vez, digite seu nome e, se quiser, um PIN de 4 a 8 números. Clique em Criar conta do dono e entrar.',
+      'Em Pessoas, adicione a equipe e escolha o papel: Admin (edita e gerencia a equipe), Editor (cria e edita espaços) ou Leitor (só vê).',
+      'Cada pessoa pode criar o próprio PIN na linha dela. O dono não pode ser removido nem rebaixado.',
+      'Para trocar de pessoa, clique em Sair na barra lateral e escolha outro perfil.',
+    ],
+    tips: ['O PIN é guardado embaralhado, nunca em texto.', 'O Leitor abre os espaços sem barra de ferramentas e sem poder mover ou apagar nada.', 'A logo oficial entra trocando um único arquivo: public/brand/logo.svg.'],
+  },
+  {
+    id: 'planta-humanizada', title: 'Planta humanizada (móveis vistos de cima)', icon: 'grid', version: '0.15',
+    what: 'Os cômodos da planta ganham móveis desenhados vistos de cima, do jeito que o arquiteto apresenta: sofá, cama, mesa, cozinha, banheiro, carro e jardim.',
+    img: '/guia/planta-humanizada.png', imgAlt: 'Penthouse com sala, quartos, cozinha e varanda mobiliados vistos de cima',
+    steps: [
+      'Insira o modelo Imóveis → Penthouse humanizado, ou selecione um cômodo seu.',
+      'No painel de estilo, em Móveis, escolha Mobiliado.',
+      'O tipo de cômodo é reconhecido pelo nome (Sala, Suíte, Cozinha…). Se quiser outro, escolha em Tipo de cômodo.',
+    ],
+    tips: ['Os móveis se ajustam ao tamanho do cômodo: salas grandes ganham um segundo ambiente de estar.', 'Peça ao Claude: "monte a planta de um apartamento de 3 quartos mobiliado".'],
+  },
+  {
+    id: 'cartaz-verduras', title: 'Cartaz de verduras desenhadas', icon: 'leaf', version: '0.15',
+    what: 'Um cartaz com as verduras e legumes desenhados, numerados, com o ciclo, o tamanho de vaso ou de caixa e quantas vezes rebrota.',
+    img: '/guia/cartaz-verduras.png', imgAlt: 'Cartaz Verduras que rebrotam com 11 plantas ilustradas',
+    steps: [
+      'Use o + (grupo Widgets) → Cartaz de verduras, ou os modelos da categoria Horta e sítio.',
+      'Na edição, escreva uma planta por linha (alface, cenoura, tomate…).',
+      'Escolha o que mostrar embaixo de cada uma: ciclo, rebrota, vaso ou caixa.',
+    ],
+    tips: ['Mais de 60 plantas já têm desenho próprio.'],
+  },
+  {
+    id: 'prancha', title: 'Prancha técnica das estruturas', icon: 'frame', version: '0.15',
+    what: 'A estrutura em 3D vira uma prancha de projeto: perspectiva grande, mais frente, lateral e planta de cima, com as cotas em vermelho.',
+    img: '/guia/prancha.png', imgAlt: 'Celeiro em perspectiva com vistas de frente, lateral e planta cotadas',
+    steps: [
+      'Abra uma estrutura (duplo clique) ou insira Horta e sítio → Celeiro com mezanino.',
+      'No estúdio, ligue Prancha técnica no quadro.',
+      'Volte ao quadro: as quatro vistas aparecem lado a lado com as medidas.',
+    ],
+    tips: ['As cotas mostram a medida total, incluindo puxados e galpões laterais.'],
+  },
+  {
+    id: 'faixa-cabos', title: 'Faixa de cabos entre andares', icon: 'conn', version: '0.15',
+    what: 'Nas cenas 3D, uma faixa larga de cabos paralelos liga as plataformas, como num data center, com presilhas metálicas nas pontas.',
+    img: '/guia/faixa-cabos.png', imgAlt: 'Data center em quatro andares ligados por faixas de cabos azuis',
+    steps: [
+      'Insira Dados e TI → Data center em andares (3D), ou abra uma cena sua.',
+      'Na ligação entre duas plataformas, escolha o tipo Faixa de cabos.',
+    ],
+    tips: ['Com destaque ligado, os cabos acendem na cor da cena.'],
+  },
+  {
+    id: 'foto-fundo', title: 'Foto de fundo em cartazes e cenas', icon: 'img', version: '0.15',
+    what: 'Coloque uma foto real atrás de um cartaz ou de uma cena 3D: uma obra, um terreno, uma sala. O texto fica legível por cima.',
+    img: '/guia/foto-fundo.png', imgAlt: 'Cartaz de energia solar com foto de telhado ao fundo',
+    steps: [
+      'Edite o cartaz (ou abra o estúdio da cena, em Fundo do card).',
+      'Clique em Foto de fundo… e escolha a imagem, ou em Tirar foto para usar a câmera.',
+      'Para trocar, clique em Trocar foto…',
+    ],
+    tips: ['A foto é reduzida e guardada no próprio espaço, neste computador.'],
+  },
+  {
     id: 'terminal', title: 'Terminal de verdade no quadro', icon: 'keyboard', version: '0.14',
     what: 'Um card com o terminal do seu computador, já na pasta do projeto: abra o Claude Code, o Codex, o Gemini CLI, o Cursor ou o próprio PowerShell e acompanhe tudo ao lado do fluxo.',
     img: '/guia/terminal.png', imgAlt: 'Card de terminal com o Claude Code criando a tela de configurações',
