@@ -16,9 +16,9 @@ import { nodeTypes2 } from './nodes2';
 import { EmbedNode } from './EmbedNode';
 import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
 
-const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode };
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
-const SPAWNABLE = new Set(['build', 'canteiro', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
+const SPAWNABLE = new Set(['build', 'canteiro', 'cena', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
 const sameQuick = (n: TramaNode): string => {
   const d = n.data as { app?: string; kind?: string; shape?: string };
   if (n.type === 'app') return `app-${d.app ?? 'documento'}`;
@@ -35,6 +35,9 @@ import { View3D } from './View3D';
 import { BuildNode } from './BuildNode';
 import { CanteiroNode } from './CanteiroNode';
 import { BuildStudio } from './BuildStudio';
+import { CenaStudio } from './CenaStudio';
+import { CenaNode } from './CenaNode';
+import { newScene, type SceneData } from '../../data/scene';
 import { newBuild, type BuildData, type BuildKind } from '../../data/build';
 import { inkVar } from './sketch';
 import { EdgeMarkers, edgeTypes } from './edges';
@@ -168,6 +171,12 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     window.addEventListener('trama:build', open);
     return () => window.removeEventListener('trama:build', open);
   }, []);
+  const [cenaId, setCenaId] = useState<string | null>(null);
+  useEffect(() => {
+    const open = (e: Event) => { const d = (e as CustomEvent<{ id: string }>).detail; if (d?.id) setCenaId(d.id); };
+    window.addEventListener('trama:cena', open);
+    return () => window.removeEventListener('trama:cena', open);
+  }, []);
   useEffect(() => {
     const open3d = () => setView3d(true);
     const key = (e: KeyboardEvent) => {
@@ -223,6 +232,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   // Abrir o estúdio 3D cria um ponto de desfazer (as mudanças dentro dele voltam de uma vez).
   const studioId = studio?.id;
   useEffect(() => { if (studioId) checkpoint(); }, [studioId, checkpoint]);
+  useEffect(() => { if (cenaId) checkpoint(); }, [cenaId, checkpoint]);
   const undo = useCallback(() => {
     // Pula pontos de restauração iguais ao que já está na tela (ex.: clique sem arrastar).
     const sig = (x: Snapshot) => JSON.stringify([x.nodes.map((n) => [n.id, Math.round(n.position.x), Math.round(n.position.y), n.parentId, n.data, n.width, n.height]), x.edges.map((e) => [e.id, e.source, e.target, e.data])]);
@@ -330,6 +340,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     }
     if (kind === 'embed') size = { width: 620, height: 440 };
     if (kind === 'canteiro') size = { width: 300, height: 380 };
+    if (kind === 'cena') { d = { ...newScene(), ...d }; size = { width: 640, height: 460 }; }
     if (kind === 'build') { d = { ...newBuild((d.kind as BuildKind) ?? 'estufa'), ...d }; size = { width: 340, height: 330 }; }
     if (kind === 'lanes') {
       d = { title: '', lanes: ['', '', ''], color: 'cinza', ...d };
@@ -1571,6 +1582,24 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
                 say('Imagem da vista 3D inserida no quadro');
               }} />
           )}
+        </AnimatePresence>
+        <AnimatePresence>
+          {cenaId && (() => {
+            const cn = nodes.find((n) => n.id === cenaId && n.type === 'cena');
+            if (!cn) return null;
+            const quiet = (patch: Partial<SceneData>) => setNodes((ns) => ns.map((n) => (n.id === cn.id ? { ...n, data: { ...n.data, ...patch } } : n)));
+            return (
+              <CenaStudio key={cn.id} data={cn.data as Partial<SceneData>} onChange={quiet} onClose={() => setCenaId(null)}
+                onInsertImage={async (png) => {
+                  const blob = await (await fetch(png)).blob();
+                  const url = await storeFile(blob, 'cena-3d.png');
+                  const a = rf.getInternalNode(cn.id)?.internals.positionAbsolute ?? cn.position;
+                  const n = makeNode('image', { x: a.x + (cn.measured?.width ?? 640) + 80, y: a.y }, { title: `${(cn.data as SceneData).title} · 3D`, url });
+                  addNodes([{ ...n, width: 640, height: 400 }]);
+                  say('Imagem da cena 3D inserida ao lado');
+                }} />
+            );
+          })()}
         </AnimatePresence>
         <AnimatePresence>
           {studio && (() => {

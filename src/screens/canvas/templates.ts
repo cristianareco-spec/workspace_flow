@@ -2,6 +2,7 @@ import { buildElements } from '../../ai/tools';
 import type { LayoutMode } from '../../ai/autolayout';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { CROP_INFO } from '../../data/crops';
+import { TEMPLATES_3D } from './templates3d';
 
 /**
  * Modelos prontos: escritos no mesmo formato das ferramentas da IA (tipo, ref, raia, x_m...),
@@ -9,7 +10,7 @@ import { CROP_INFO } from '../../data/crops';
  */
 type El = Record<string, unknown>;
 export type Template = { id: string; name: string; cat: string; desc: string; mode?: LayoutMode; gap?: { x: number; y: number }; els: El[]; links?: El[] };
-export const TEMPLATE_CATS = ['Elementos', 'Processos', 'Arquitetura', 'Painéis e IA', 'Técnicos', 'Negócios', 'Imóveis', '3D e orçamento', 'Horta e sítio'] as const;
+export const TEMPLATE_CATS = ['Elementos', 'Processos', 'Arquitetura', 'Painéis e IA', 'Técnicos', 'Negócios', 'Imóveis', '3D e orçamento', 'Horta e sítio', 'Dados e TI', 'Energia solar', 'Logística', 'Dev e produto'] as const;
 
 const f = (ref: string, text: string, more: El = {}): El => ({ ref, tipo: 'forma', forma: 'round', texto: text, ...more });
 const ic = (ref: string, text: string, icone: string, detalhe?: string, more: El = {}): El => f(ref, text, { icone, ...(detalhe ? { detalhe } : {}), ...more });
@@ -544,6 +545,7 @@ export const TEMPLATES: Template[] = [
       furn('cama', 11, 7.5, 1.8, 2), furn('cama', 0.3, 8, 1.6, 1.8), furn('chuveiro', 4.2, 7.2, 1, 1), furn('pia', 5.9, 7.2, 0.9, 0.5), furn('mesa', 0.4, 5.6, 1.2, 1.2),
     ],
   },
+  ...TEMPLATES_3D,
 ];
 
 /** Monta o modelo na origem (0, 0): nós em coordenadas do quadro e ligações. */

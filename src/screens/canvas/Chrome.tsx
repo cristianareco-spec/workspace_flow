@@ -441,7 +441,7 @@ export type QuickKind =
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status'
   | 'embed' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
-  | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
+  | 'cena' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
 export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio'; icon?: IconName; key?: string }> = {
@@ -480,6 +480,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'b-tenda': { label: 'Tenda / barraca', kind: 'build', extra: { kind: 'tenda' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
   'b-galpao': { label: 'Galpão', kind: 'build', extra: { kind: 'galpao' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
   'b-solar': { label: 'Usina solar', kind: 'build', extra: { kind: 'solar' }, w: 340, h: 330, group: '3D e orçamento', icon: 'sun' },
+  cena: { label: 'Cena 3D (peças e fluxo)', kind: 'cena', w: 640, h: 460, group: '3D e orçamento', icon: 'cube' },
   canteiro: { label: 'Canteiro / vaso', kind: 'canteiro', w: 300, h: 380, group: 'Horta e sítio', icon: 'leaf' },
   'b-horta': { label: 'Horta urbana', kind: 'build', extra: { kind: 'horta' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
   'b-oficina': { label: 'Oficina com área coberta', kind: 'build', extra: { kind: 'oficina' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },

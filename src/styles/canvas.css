@@ -1017,3 +1017,74 @@ textarea.sp-input { height: auto; }
 .cb-facts b { color: var(--text); font-weight: 600; }
 .cb-tip { color: var(--text-3); font-style: italic; }
 .cb-warn { color: var(--warn, #C77700); font-style: normal; }
+
+/* ---------- Cena 3D (0.13) ---------- */
+.cena-el { position: relative; display: flex; flex-direction: column; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); overflow: visible; font-family: var(--font); }
+.cena-el.float { background: transparent; border-color: transparent; }
+.cena-el.float.on { border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); }
+.cena-el.dark { background: #070B14; border-color: #1B2436; color: #E6ECF5; }
+.cena-title { height: 34px; display: flex; align-items: center; padding: 0 14px; font-size: 14px; letter-spacing: -0.01em; }
+.cena-body { display: flex; min-height: 0; }
+.cena-img { position: relative; flex: none; }
+.cena-img img { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; user-select: none; }
+.cena-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; color: var(--text-3); }
+.cena-lines { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.cena-lines line { stroke: color-mix(in srgb, var(--text) 45%, transparent); stroke-width: 1; stroke-dasharray: 2 3; }
+.cena-lines circle { fill: var(--acc); stroke: #fff; stroke-width: 1; }
+.cena-el.dark .cena-lines line { stroke: color-mix(in srgb, var(--acc) 70%, transparent); }
+.cena-lab { position: absolute; display: flex; flex-direction: column; gap: 1px; padding: 0 2px; font-size: 11.5px; line-height: 14px; color: var(--text); pointer-events: none; }
+.cena-lab b { font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cena-lab span { font-size: 10px; line-height: 13px; color: var(--text-3); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cena-lab.hi b { color: color-mix(in srgb, var(--acc) 85%, #000); }
+.cena-el.dark .cena-lab { color: #E6ECF5; } .cena-el.dark .cena-lab span { color: #8B97AB; } .cena-el.dark .cena-lab.hi b { color: var(--acc); }
+.cena-num { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; font: 700 11px var(--font); color: #fff; background: #D7392F; box-shadow: 0 0 0 3px rgb(255 255 255 / .9), 0 4px 10px rgb(0 0 0 / .2); pointer-events: none; }
+.cena-num.hi { background: var(--acc); }
+.cena-legend { list-style: none; margin: 0; padding: 12px 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; flex: none; }
+.cena-legend li { display: flex; gap: 9px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: var(--surface-2, rgb(0 0 0 / .03)); border: 1px solid var(--border); }
+.cena-legend u { flex: none; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; font: 700 10.5px var(--font); color: #fff; background: #D7392F; }
+.cena-legend b { display: block; font-size: 12px; line-height: 15px; }
+.cena-legend small { display: block; font-size: 10.5px; line-height: 13px; color: var(--text-3); margin-top: 2px; }
+.cena-el.dark .cena-legend li { background: #0E1524; border-color: #1B2436; } .cena-el.dark .cena-legend small { color: #8B97AB; }
+.cena-steps { height: 58px; display: flex; align-items: center; gap: 6px; padding: 0 12px; overflow: hidden; flex: none; }
+.cena-step { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 5px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: 11.5px; white-space: nowrap; }
+.cena-step u { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; font: 700 10.5px var(--font); color: #fff; background: var(--acc); }
+.cena-step svg { margin-left: 4px; color: var(--text-3); }
+.cena-el.dark .cena-step { background: #0E1524; border-color: #1B2436; }
+.cena-tools { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-2, 0 8px 24px rgb(0 0 0 / .12)); white-space: nowrap; z-index: 5; color: var(--text); }
+.cena-tools button { height: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: 500 12px var(--font); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.cena-tools button:hover { background: var(--hover, rgb(0 0 0 / .05)); }
+.cena-tools button.pri { background: var(--accent); color: #fff; }
+.cena-tools .sep { width: 1px; height: 18px; background: var(--border); margin: 0 3px; }
+
+.sc-studio .bs-gl { position: absolute; inset: 0; }
+.sc-studio.dark { background: #070B14; color: #E6ECF5; }
+.sc-studio.dark .v3-panel.left, .sc-studio.dark .v3-card { background: rgb(14 21 36 / .88); border-color: #1B2436; color: #E6ECF5; }
+.sc-styles button { white-space: nowrap; }
+.sc-swatches { display: flex; gap: 4px; }
+.sc-swatches button { width: 20px; height: 20px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .9); box-shadow: 0 0 0 1px rgb(0 0 0 / .15); cursor: pointer; padding: 0; }
+.sc-swatches button.on { box-shadow: 0 0 0 2px #1D1B26; }
+.sc-cat { width: 232px; }
+.sc-search { height: 30px; border-radius: 9px; border: 1px solid rgb(0 0 0 / .1); padding: 0 10px; font: 12.5px var(--font); background: rgb(255 255 255 / .8); }
+.sc-grp { display: flex; flex-direction: column; gap: 6px; }
+.sc-items { display: flex; flex-wrap: wrap; gap: 4px; }
+.sc-add { height: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid rgb(0 0 0 / .1); background: rgb(255 255 255 / .85); font: 12px var(--font); cursor: pointer; color: inherit; }
+.sc-add:hover { border-color: var(--accent); color: var(--accent); }
+.sc-studio.dark .sc-add, .sc-studio.dark .sc-search { background: #0E1524; border-color: #26324A; color: #E6ECF5; }
+.sc-props { width: 270px; top: 12px; }
+.sc-f { display: flex; flex-direction: column; gap: 4px; }
+.sc-f input:not([type=range]), .sc-f textarea, .sc-f select, .sc-link select, .sc-linkto { border: 1px solid rgb(0 0 0 / .12); border-radius: 8px; padding: 6px 8px; font: 12.5px var(--font); background: rgb(255 255 255 / .9); color: inherit; resize: vertical; }
+.sc-f input[type=range] { width: 100%; }
+.sc-link { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.sc-link span { flex: 1; min-width: 0; }
+.sc-lk { margin-top: 4px; }
+.sc-acts { justify-content: space-between; margin-top: 4px; }
+.sc-empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 360px; text-align: center; font-size: 13px; opacity: .65; pointer-events: none; }
+.sc-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.sc-lab { position: absolute; left: 0; top: 0; will-change: transform; }
+.sc-lab i { position: absolute; left: -0.5px; bottom: 0; width: 0; height: 34px; border-left: 1px dashed rgb(30 36 48 / .5); }
+.sc-lab > div { position: absolute; bottom: 34px; left: 0; transform: translateX(-50%); white-space: nowrap; font: 11.5px/1.25 var(--font); color: #1E2430; text-align: center; }
+.sc-lab > div b { display: block; font-weight: 650; }
+.sc-lab > div span { display: block; font-size: 10px; opacity: .65; max-width: 180px; white-space: normal; }
+.sc-lab.hi > div b { color: color-mix(in srgb, var(--acc) 85%, #000); }
+.sc-lab.dark > div { color: #E6ECF5; } .sc-lab.dark i { border-color: color-mix(in srgb, var(--acc) 70%, transparent); } .sc-lab.dark.hi > div b { color: var(--acc); }
+.sc-lab.num u { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-decoration: none; font: 700 11px var(--font); color: #fff; background: #D7392F; box-shadow: 0 0 0 3px #fff; }
