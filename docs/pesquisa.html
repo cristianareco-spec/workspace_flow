@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trama — o que pesquisar e trazer</title>
+<style>
+  :root { --bg:#F4F5F7; --card:#FFFFFF; --ink:#16181D; --ink2:#5B606B; --ln:#E4E6EA; --acc:#3B5BDB; --ok:#2F9E44; --warn:#E8590C; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0F1115; --card:#181B21; --ink:#ECEEF2; --ink2:#9AA0AC; --ln:#272B33; --acc:#748FFC; --ok:#51CF66; --warn:#FF922B; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:980px; margin:0 auto; padding:40px 20px 80px; }
+  header h1 { font-size:30px; margin:0 0 6px; letter-spacing:-.02em; }
+  header p { color:var(--ink2); margin:0; max-width:720px; }
+  .bar { position:sticky; top:0; z-index:5; background:var(--bg); padding:14px 0; margin:18px 0 8px; display:flex; gap:14px; align-items:center; }
+  .prog { flex:1; height:8px; border-radius:99px; background:var(--ln); overflow:hidden; }
+  .prog i { display:block; height:100%; width:0; background:var(--ok); transition:width .3s; }
+  .bar b { font-variant-numeric:tabular-nums; min-width:70px; text-align:right; }
+  section { background:var(--card); border:1px solid var(--ln); border-radius:16px; padding:22px 24px; margin:16px 0; }
+  section h2 { margin:0 0 4px; font-size:19px; display:flex; align-items:center; gap:10px; }
+  section h2 span.n { display:inline-grid; place-items:center; width:28px; height:28px; border-radius:8px; background:var(--acc); color:#fff; font-size:14px; }
+  section > p { color:var(--ink2); margin:0 0 12px; }
+  .tag { font-size:11px; font-weight:600; padding:2px 8px; border-radius:99px; margin-left:auto; }
+  .alta { background:color-mix(in srgb,var(--warn) 16%,transparent); color:var(--warn); }
+  .media { background:color-mix(in srgb,var(--acc) 16%,transparent); color:var(--acc); }
+  ul { list-style:none; margin:0; padding:0; }
+  li { border-top:1px solid var(--ln); }
+  label { display:flex; gap:12px; padding:10px 2px; cursor:pointer; }
+  input[type=checkbox] { width:18px; height:18px; margin-top:2px; accent-color:var(--ok); flex:none; }
+  li.done label > div > strong { text-decoration:line-through; color:var(--ink2); }
+  label strong { display:block; font-weight:600; }
+  label small { color:var(--ink2); display:block; }
+  a { color:var(--acc); }
+  .note { margin-top:8px; font-size:13px; color:var(--ink2); background:color-mix(in srgb,var(--acc) 7%,transparent); border-radius:10px; padding:10px 12px; }
+  .road { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+  .road div { border:1px solid var(--ln); border-radius:12px; padding:14px; }
+  .road b { color:var(--acc); }
+  .road p { margin:6px 0 0; font-size:13.5px; color:var(--ink2); }
+  footer { color:var(--ink2); font-size:13px; text-align:center; margin-top:30px; }
+  textarea { width:100%; min-height:110px; border:1px solid var(--ln); border-radius:10px; background:transparent; color:var(--ink); padding:10px; font:inherit; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>O que pesquisar e trazer para o Trama</h1>
+    <p>Lista do material que deixa o Trama no nível das referências (estufa “Greenhouse A1” e “SolarSync”): 3D realista, orçamento real peça a peça e planejamento de projetos de qualquer área. Marque o que já conseguiu; fica salvo neste navegador.</p>
+  </header>
+
+  <div class="bar"><div class="prog"><i id="pg"></i></div><b id="pc">0 de 0</b></div>
+
+  <section>
+    <h2><span class="n">1</span>Referências visuais por área <span class="tag alta">prioridade alta</span></h2>
+    <p>5 a 10 imagens de cada área, no nível de acabamento que você quer (dashboards, renders, plantas). Pode ser print do Dribbble, Behance ou Pinterest.</p>
+    <ul>
+      <li><label><input type="checkbox" data-k="ref-estufa"><div><strong>Estufa, horta, jardinagem</strong><small>Estrutura, canteiros, irrigação, painel de sensores (temperatura, umidade, solo, luz).</small></div></label></li>
+      <li><label><input type="checkbox" data-k="ref-solar"><div><strong>Energia solar</strong><small>Telhado com placas, usina, painel de produção, consumo, bateria e rede.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="ref-cobertura"><div><strong>Coberturas, barracas, pergolados, galpões</strong><small>Com vidro e sem vidro, ferro aparente, lona, policarbonato.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="ref-casa"><div><strong>Casa e apartamento por dentro</strong><small>Plantas de andar realistas, luzes, móveis, materiais.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="ref-logistica"><div><strong>Logística</strong><small>Galpão, docas, rotas, frota, painel de entregas.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="ref-software"><div><strong>Software, sistemas e IA</strong><small>Arquitetura, fluxo de APIs e automações, telas de sistema explicadas.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="ref-empresa"><div><strong>Planejamento de empresa e implantação</strong><small>Cronogramas, metas, orçamento, painel executivo.</small></div></label></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>Modelos 3D com licença comercial <span class="tag alta">prioridade alta</span></h2>
+    <p>Formato <b>GLB/glTF</b>. Escolha o estilo que te agrada e mande os links; eu confiro a licença antes de usar.</p>
+    <ul>
+      <li><label><input type="checkbox" data-k="3d-plantas"><div><strong>Plantas, árvores, vasos, grama, canteiros</strong><small>Tomate, alface, folhagens, árvores de jardim.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="3d-solar"><div><strong>Painel solar, inversor, bateria, medidor</strong></div></label></li>
+      <li><label><input type="checkbox" data-k="3d-estrutura"><div><strong>Perfis e estruturas</strong><small>Tubo, metalon, cantoneira, treliça, telha, lona.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="3d-moveis"><div><strong>Móveis e objetos de casa</strong></div></label></li>
+      <li><label><input type="checkbox" data-k="3d-texturas"><div><strong>Texturas e iluminação (HDRI)</strong><small>Madeira, concreto, piso, grama, céu.</small></div></label></li>
+    </ul>
+    <div class="note">Fontes de uso livre (CC0): <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (texturas e HDRI), <a href="https://quaternius.com" target="_blank" rel="noopener">Quaternius</a> e <a href="https://kenney.nl/assets" target="_blank" rel="noopener">Kenney</a> (modelos). Com licença por modelo: <a href="https://sketchfab.com" target="_blank" rel="noopener">Sketchfab</a> (verifique se permite uso comercial).</div>
+  </section>
+
+  <section>
+    <h2><span class="n">3</span>Catálogos com especificação e preço <span class="tag alta">prioridade alta</span></h2>
+    <p>É o que transforma o desenho em orçamento real. Planilha, PDF ou link de loja servem.</p>
+    <ul>
+      <li><label><input type="checkbox" data-k="cat-sinapi"><div><strong>Tabela SINAPI (Caixa)</strong><small>Custos de referência de construção no Brasil, por estado.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="cat-ferro"><div><strong>Ferro e alumínio</strong><small>Metalon, cantoneira, tubo galvanizado, perfis de alumínio: bitola, espessura, preço por metro ou barra.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="cat-vidro"><div><strong>Vidro e cobertura</strong><small>Temperado 6/8/10 mm, laminado, policarbonato, telhas, lonas: preço por m².</small></div></label></li>
+      <li><label><input type="checkbox" data-k="cat-solar"><div><strong>Solar</strong><small>2 ou 3 fabricantes de painel (potência, medidas, preço), inversores, baterias, estruturas de fixação.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="cat-agro"><div><strong>Agricultura</strong><small>Mudas, sementes, substrato, adubo, irrigação (gotejo, aspersão), sensores.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="cat-mao"><div><strong>Mão de obra e serviços</strong><small>Diária ou m² de montador, eletricista, pedreiro, instalação solar.</small></div></label></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">4</span>Regras de cálculo da sua área <span class="tag media">prioridade média</span></h2>
+    <p>Fórmulas que você ou seus clientes já usam. Planilhas que você já usa valem ouro.</p>
+    <ul>
+      <li><label><input type="checkbox" data-k="calc-solar"><div><strong>Dimensionamento solar</strong><small>Consumo kWh/mês, irradiação da cidade (<a href="https://cresesb.cepel.br/index.php?section=sundata" target="_blank" rel="noopener">CRESESB SunData</a>), perdas, nº de placas.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="calc-estrutura"><div><strong>Estruturas e coberturas</strong><small>Inclinação, vão máximo por perfil, perfis por m², fixações.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="calc-plantio"><div><strong>Plantio</strong><small>Espaçamento por cultura, água por dia, ciclo até a colheita.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="calc-margem"><div><strong>Margens, impostos e frete</strong><small>Como você monta o preço final para o cliente.</small></div></label></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">5</span>Decisões de negócio <span class="tag media">prioridade média</span></h2>
+    <ul>
+      <li><label><input type="checkbox" data-k="neg-planos"><div><strong>Planos</strong><small>O que é grátis, o que é Pro e Equipe, e os valores mensais.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="neg-pagamento"><div><strong>Pagamento</strong><small>Stripe, Mercado Pago ou outro.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="neg-open"><div><strong>Open source</strong><small>O que fica aberto (núcleo básico) e o que fica no servidor (Pro).</small></div></label></li>
+      <li><label><input type="checkbox" data-k="neg-marca"><div><strong>Marca e domínio</strong><small>Nome final, logo, cores, domínio do site.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="neg-moedas"><div><strong>Moedas</strong><small>Real, dólar, euro — e se o preço segue a cotação do dia ou um valor fixo.</small></div></label></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">6</span>Para o recurso “mapear sistemas” <span class="tag media">prioridade média</span></h2>
+    <ul>
+      <li><label><input type="checkbox" data-k="sis-teste"><div><strong>Um sistema de teste com login</strong><small>Seu ou que você esteja autorizado a usar, para eu construir o mapeamento de telas.</small></div></label></li>
+      <li><label><input type="checkbox" data-k="sis-sites"><div><strong>3 sites ou ferramentas públicas</strong><small>Que você gostaria de ver explicados em abas (ex.: um SaaS, uma IA, um e-commerce).</small></div></label></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">✎</span>Anotações</h2>
+    <p>Links e ideias que você for juntando (fica salvo neste navegador).</p>
+    <textarea id="notes" placeholder="Cole aqui links, preços, nomes de fornecedores…"></textarea>
+  </section>
+
+  <section>
+    <h2><span class="n">→</span>O que vem em cada versão</h2>
+    <div class="road">
+      <div><b>0.9 · 3D e orçamento</b><p>3D realista (luz, sombras, vidro, ferro, plantas), estufas, coberturas, barracas e solar; lista de materiais com preço em real, dólar ou euro.</p></div>
+      <div><b>0.10 · Painéis</b><p>Painéis no estilo das referências: imagem/3D central, cards, matriz de pontos, rosca, progresso, previsão do tempo.</p></div>
+      <div><b>0.11 · Mapear sistemas</b><p>Cole um link ou faça login: o Trama percorre as telas, cria abas com capturas, zoom e explicações.</p></div>
+      <div><b>0.12 · Conta e proteção</b><p>Contas, equipes, planos pagos, servidor e proteção contra cópia.</p></div>
+    </div>
+  </section>
+
+  <footer>Trama · lista de pesquisa · as marcações ficam salvas só neste navegador</footer>
+</div>
+<script>
+  const KEY = 'trama-pesquisa';
+  const st = JSON.parse(localStorage.getItem(KEY) || '{}');
+  const boxes = [...document.querySelectorAll('input[type=checkbox]')];
+  const notes = document.getElementById('notes');
+  const upd = () => {
+    const n = boxes.filter((b) => b.checked).length;
+    document.getElementById('pg').style.width = (100 * n / boxes.length) + '%';
+    document.getElementById('pc').textContent = n + ' de ' + boxes.length;
+    boxes.forEach((b) => b.closest('li').classList.toggle('done', b.checked));
+  };
+  boxes.forEach((b) => { b.checked = !!st[b.dataset.k]; b.addEventListener('change', () => { st[b.dataset.k] = b.checked; localStorage.setItem(KEY, JSON.stringify(st)); upd(); }); });
+  notes.value = st.__notes || '';
+  notes.addEventListener('input', () => { st.__notes = notes.value; localStorage.setItem(KEY, JSON.stringify(st)); });
+  upd();
+</script>
+</body>
+</html>
