@@ -149,3 +149,36 @@ export const TEMPLATES_DEV: T[] = [
     ],
   },
 ];
+
+/** Painéis HUD e cartazes (referências de painel escuro com anéis, pessoas e mapa; cartaz solar com chips de vidro). */
+const W = (ref: string, widget: string, x: number, y: number, more: El = {}): El => ({ tipo: 'widget', ref, widget, x, y, escuro: true, ...more });
+export const TEMPLATES_HUD: T[] = [
+  {
+    id: 'hud-implantacao', cat: 'Painéis e IA', name: 'Painel HUD de implantação (escuro)', desc: 'Anéis de meta, equipe em campo, ranking, alertas e a cidade em 3D neon, como um painel de jogo.',
+    els: [
+      { tipo: 'cena', ref: 'S', titulo: 'Mapa da operação', estilo: 'neon', destaque: 'vermelho', x: 470, y: 0, largura: 620, altura: 470, angulo: 40, inclinacao: 34,
+        pecas: [
+          { ref: 'a', peca: 'predio', x_m: -6, z_m: -4, rotulo: 'Torre A', quantidade: 6, destaque: true }, { ref: 'b', peca: 'predio', x_m: 0, z_m: -5, rotulo: 'Torre B', quantidade: 4 },
+          { ref: 'c', peca: 'fabrica', x_m: 6, z_m: 1, rotulo: 'Centro de distribuição' }, { ref: 'd', peca: 'casa', x_m: -6, z_m: 4, rotulo: 'Base de campo' },
+          { ref: 'e', peca: 'van', x_m: 1, z_m: 5, giro: 90 }, { ref: 'f', peca: 'torre', x_m: 9, z_m: -6 },
+        ],
+        ligacoes_cena: [{ de: 'd', para: 'a', tipo: 'rota' }, { de: 'c', para: 'b', tipo: 'dados' }, { de: 'f', para: 'c', tipo: 'energia' }] },
+      W('k1', 'anel', 0, 0, { titulo: 'Instalações', valor: 72, maximo: 100, unidade: '%', detalhe: '36 de 50', cor: 'rosa' }),
+      W('k2', 'anel', 235, 0, { titulo: 'SLA de atendimento', valor: 94, maximo: 100, unidade: '%', detalhe: 'meta 90%', cor: 'verde' }),
+      W('p1', 'pessoa', 0, 250, { titulo: 'Marina Costa', detalhe: 'Gerente de implantação', ligado: true, cor: 'rosa', linhas: [{ nome: 'Projetos', valor: '12' }, { nome: 'No prazo', valor: '92%' }, { nome: 'Equipe', valor: '8' }] }),
+      W('p2', 'pessoa', 0, 465, { titulo: 'Rafael Nunes', detalhe: 'Líder de campo', ligado: false, cor: 'azul', linhas: [{ nome: 'Visitas', valor: '31' }, { nome: 'Pendentes', valor: '4' }, { nome: 'Nota', valor: '4,8' }] }),
+      W('r', 'ranking', 1110, 0, { titulo: 'Ranking de equipes', unidade: 'pts', cor: 'rosa', linhas: [{ nome: 'Equipe Norte', valor: '980' }, { nome: 'Equipe Sul', valor: '860' }, { nome: 'Equipe Leste', valor: '720' }, { nome: 'Equipe Oeste', valor: '540' }] }),
+      W('s', 'status', 1110, 240, { titulo: 'Alertas', linhas: [{ nome: 'Torre A · inversor', status: 'Alerta', valor: '12 min' }, { nome: 'Van 03 · rota', status: 'Aviso', valor: '+18 min' }, { nome: 'CD · estoque', status: 'OK', valor: '98%' }] }),
+      W('m', 'linha', 470, 490, { titulo: 'Entregas por dia', valores: [18, 22, 19, 26, 31, 28, 35], rotulos: ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'], tendencia: '+12%', unidade: 'entregas', cor: 'rosa', largura: 620, altura: 180 }),
+    ],
+  },
+  {
+    id: 'hud-cartaz-solar', cat: 'Painéis e IA', name: 'Cartaz de energia solar', desc: 'Pôster verde com chips de vidro, a casa solar em 3D e os números que vendem a proposta.',
+    els: [
+      { tipo: 'widget', ref: 'c', widget: 'cartaz', x: 0, y: 0, largura: 380, altura: 470, cor: 'verde', titulo: 'Sua conta de luz até 95% menor', detalhe: 'Placas no telhado, bateria para a noite e app para acompanhar', valores: [120, 180, 260, 330, 420, 480], linhas: [{ nome: 'Retorno', valor: '4 anos' }, { nome: 'Geração', valor: '1.250 kWh/mês' }, { nome: 'CO₂ evitado', valor: '6 t/ano' }] },
+      { tipo: 'cena', ref: 'S', titulo: 'Casa com placas e bateria', estilo: 'realista', destaque: 'verde', fundo: 'nenhum', x: 410, y: 0, largura: 520, altura: 470, angulo: 35, inclinacao: 30, rotulos_cena: 'nomes',
+        pecas: [{ ref: 'h', peca: 'casa_moderna', x_m: 0, z_m: 0, placas_teto: 12, rotulo: 'Placas no telhado', detalhe: '12 × 550 W' }, { ref: 'b', peca: 'bateria', x_m: 5, z_m: 3, rotulo: 'Bateria', detalhe: 'Guarda a energia do dia', destaque: true }, { ref: 'i', peca: 'inversor', x_m: 4, z_m: -1, rotulo: 'Inversor' }, { ref: 'car', peca: 'carro', x_m: -5, z_m: 4 }, { ref: 'ch', peca: 'carregador', x_m: -3, z_m: 5, rotulo: 'Carregador do carro' }, { ref: 't', peca: 'arvore', x_m: -6, z_m: -3 }],
+        ligacoes_cena: [{ de: 'h', para: 'i', tipo: 'energia' }, { de: 'i', para: 'b', tipo: 'energia' }, { de: 'i', para: 'ch', tipo: 'energia' }] },
+    ],
+  },
+];

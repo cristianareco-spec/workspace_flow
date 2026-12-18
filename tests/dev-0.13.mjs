@@ -17,7 +17,7 @@ for (const name of names) {
   await page.waitForTimeout(700);
   await page.mouse.click(700, 250); await page.keyboard.press('m');
   await page.waitForTimeout(400);
-  const c = page.locator('.tpl-cats button', { hasText: 'Dev e produto' }).first();
+  const c = page.locator('.tpl-cats button', { hasText: process.env.CAT || 'Dev e produto' }).first();
   if (await c.count()) { await c.click(); await page.waitForTimeout(300); }
   const it = page.getByRole('button', { name: `Inserir modelo ${name}` }).first();
   if (!(await it.count())) { errors.push('sem modelo ' + name); i++; continue; }
@@ -25,7 +25,7 @@ for (const name of names) {
   await page.waitForTimeout(900);
   await page.keyboard.press('Shift+1');
   await page.waitForTimeout(700);
-  await page.mouse.click(5, 500);
+  await page.keyboard.press('Escape'); await page.mouse.move(1590, 990); await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/d${String(i).padStart(2, '0')}.png` });
   i++;
 }

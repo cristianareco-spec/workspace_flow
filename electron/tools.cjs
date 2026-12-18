@@ -10,7 +10,7 @@ const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'c
 const ICONS = ['usuario', 'usuarios', 'navegador', 'celular', 'desktop', 'servidor', 'api', 'banco', 'cache', 'fila', 'evento', 'funcao', 'container', 'nuvem', 'armazenamento', 'seguranca', 'balanceador', 'rede', 'ia', 'email', 'pagamento', 'monitoramento', 'codigo', 'integracao', 'documento', 'planilha', 'dinheiro', 'alvo', 'grafico', 'calendario', 'chat', 'caminhao', 'loja', 'engrenagem', 'ok', 'alerta', 'ideia', 'casa', 'predio', 'cama', 'sofa', 'mesa', 'vaso', 'chuveiro', 'pia', 'fogao', 'geladeira', 'armario', 'carro', 'arvore', 'piscina', 'escada', 'chave', 'luz', 'clima', 'termometro', 'energia', 'camera', 'som', 'agua', 'cadeado', 'wifi', 'tv', 'robo', 'kanban'];
 const APP_KINDS = ['email', 'planilha', 'documento', 'chat', 'kanban', 'navegador', 'codigo', 'terminal', 'painel'];
 const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camera', 'som', 'agua', 'limpeza', 'rede'];
-const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status'];
+const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status', 'anel', 'ranking', 'pessoa', 'cartaz'];
 const BUILD_KINDS = ['estufa', 'cobertura', 'pergolado', 'tenda', 'galpao', 'solar', 'horta', 'oficina', 'celeiro', 'atelie', 'conteiner', 'cisterna', 'galinheiro', 'composteira', 'lenheiro', 'adega', 'deposito', 'cabana'];
 // Plantas do catálogo (src/data/crops.ts): ciclo, espaçamento, rebrota, vaso, treliça e rendimento.
 const CROPS = ['alface', 'rucula', 'espinafre', 'acelga', 'couve', 'mostarda', 'agriao', 'repolho', 'brocolis', 'couveflor', 'aipo', 'microverdes', 'coentro', 'cebolinha', 'salsa', 'manjericao', 'hortela', 'oregano', 'alho', 'alhoporo', 'cebola', 'cenoura', 'beterraba', 'rabanete', 'batata', 'tomate', 'tomatecereja', 'pimenta', 'pimentao', 'berinjela', 'quiabo', 'morango', 'pepino', 'vagem', 'ervilha', 'abobrinha', 'abobora', 'melao', 'melancia', 'cabaca', 'bucha', 'capuchinha', 'tagetes'];
@@ -109,7 +109,7 @@ const props = {
   prioridade: { type: 'string', enum: ['alta', 'media', 'baixa'], description: 'Card: prioridade.' },
   situacao: { type: 'string', description: 'Card: situação curta (ex.: Em andamento). Pin: estado do dispositivo (ex.: 22 °C). Agente e dado: Ativo, Rodando, Concluído, Erro.' },
   cor_situacao: { type: 'string', enum: COLORS, description: 'Card: cor do selo de situação.' },
-  escuro: { type: 'boolean', description: 'Card: versão escura (destaque). Tela_app: tema escuro.' },
+  escuro: { type: 'boolean', description: 'Card: versão escura (destaque). Tela_app: tema escuro. Widget: painel escuro (HUD).' },
   recolhido: { type: 'boolean', description: 'Card, hub ou grupo: recolhe o ramo (esconde o que sai dele).' },
   formato_hub: { type: 'string', enum: ['circulo', 'hexagono', 'quadrado'], description: 'Hub: formato da fonte central.' },
   brilho: { type: 'boolean', description: 'Hub: halo luminoso (padrão true).' },
@@ -117,7 +117,7 @@ const props = {
   linhas: { type: 'array', description: 'Grupo: linhas de serviço, textos "nome | detalhe" ou {nome, detalhe, cor, icone}; ligue a uma linha com "ref#N" (N começa em 1). Widget status: {nome, status (OK, Aviso, Alerta), valor}.', items: { anyOf: [{ type: 'string' }, { type: 'object', properties: { nome: { type: 'string' }, detalhe: { type: 'string' }, cor: { type: 'string', enum: COLORS }, icone: { type: 'string', enum: ICONS }, status: { type: 'string', description: 'OK, Aviso, Alerta, Erro…' }, valor: { type: 'string' } }, required: ['nome'] }] } },
   categoria: { type: 'string', enum: PIN_CATS, description: 'Pin: categoria do dispositivo (filtra as abas da vista 3D).' },
   ligado: { type: 'boolean', description: 'Pin ou widget interruptor: ligado/desligado.' },
-  widget: { type: 'string', enum: WIDGET_KINDS, description: 'Widget: metrica (número grande), barras, linha (gráfico), medidor (gauge), interruptor, nivel (slider), status (tabela de saúde).' },
+  widget: { type: 'string', enum: WIDGET_KINDS, description: 'Widget: metrica (número grande), barras, linha (gráfico), medidor (gauge), interruptor, nivel (slider), status (tabela de saúde), anel (meta circular em %: valor, maximo, unidade, detalhe), ranking (linhas {nome, valor} em ordem, com barras), pessoa (titulo = nome, detalhe = cargo, linhas {nome, valor} com 3 números, ligado = online), cartaz (pôster colorido: titulo grande, detalhe, valores opcionais e linhas {nome, valor} como chips de vidro). Use escuro: true para painel HUD.' },
   valor: { type: 'number', description: 'Widget: valor atual.' },
   unidade: { type: 'string', description: 'Widget: unidade (%, ms, °C, req/s).' },
   minimo: { type: 'number' },

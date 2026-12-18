@@ -231,7 +231,8 @@ function describe(n: TramaNode, all: TramaNode[]) {
   if (n.type === 'pin') { out.titulo = d.label; out.categoria = d.cat ?? 'geral'; out.ligado = d.on !== false; if (d.status) out.situacao = d.status; }
   if (n.type === 'widget') {
     out.widget = d.kind; for (const [a, b] of [['value', 'valor'], ['unit', 'unidade'], ['min', 'minimo'], ['max', 'maximo'], ['values', 'valores'], ['labels', 'rotulos'], ['trend', 'tendencia']] as const) if (d[a] != null) out[b] = d[a];
-    if (d.kind === 'interruptor') out.ligado = !!d.on;
+    if (d.kind === 'interruptor' || (d.kind === 'pessoa' && d.on != null)) out.ligado = !!d.on;
+    if (d.dark) out.escuro = true;
     if (Array.isArray(d.items)) { delete out.itens; out.linhas = (d.items as { t: string; s?: string; v?: string }[]).map((i) => ({ nome: i.t, ...(i.s ? { status: i.s } : {}), ...(i.v ? { valor: i.v } : {}) })); }
   }
   if (n.type === 'cena') { Object.assign(out, sceneToSpec(normScene(d))); delete out.cor; }
@@ -439,6 +440,7 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (Array.isArray(p.valores)) d.values = (p.valores as unknown[]).map(Number).filter(Number.isFinite);
     if (Array.isArray(p.rotulos)) d.labels = (p.rotulos as unknown[]).map(String);
     if (p.ligado !== undefined) d.on = !!p.ligado;
+    if (p.escuro !== undefined) d.dark = !!p.escuro || undefined;
     if (Array.isArray(p.linhas)) d.items = (p.linhas as unknown[]).map((r) => typeof r === 'string' ? { t: r } : { t: String((r as Rec).nome ?? ''), ...(str((r as Rec).status) ? { s: str((r as Rec).status) } : {}), ...(str((r as Rec).valor) ? { v: str((r as Rec).valor) } : {}) });
   } else if (type === 'opening') {
     const k = String(p.tipo_abertura ?? '');

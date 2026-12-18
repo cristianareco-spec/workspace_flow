@@ -439,7 +439,7 @@ export type QuickKind =
   | 'step' | 'decision' | 'note' | 'shape' | 'diamond' | 'pill' | 'text'
   | 'card' | 'hub' | 'group' | 'pin' | 'table'
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
-  | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status'
+  | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
   | 'embed' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
   | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana';
 
@@ -474,6 +474,10 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'w-interruptor': { label: 'Interruptor', kind: 'widget', extra: { kind: 'interruptor' }, w: 220, h: 92, group: 'Widgets' },
   'w-nivel': { label: 'Nível', kind: 'widget', extra: { kind: 'nivel' }, w: 220, h: 110, group: 'Widgets' },
   'w-status': { label: 'Lista de status', kind: 'widget', extra: { kind: 'status' }, w: 280, h: 150, group: 'Widgets' },
+  'w-anel': { label: 'Anel de meta (KPI)', kind: 'widget', extra: { kind: 'anel' }, w: 220, h: 230, group: 'Widgets' },
+  'w-ranking': { label: 'Ranking', kind: 'widget', extra: { kind: 'ranking' }, w: 280, h: 220, group: 'Widgets' },
+  'w-pessoa': { label: 'Cartão de pessoa', kind: 'widget', extra: { kind: 'pessoa' }, w: 260, h: 200, group: 'Widgets' },
+  'w-cartaz': { label: 'Cartaz com chips', kind: 'widget', extra: { kind: 'cartaz' }, w: 360, h: 420, group: 'Widgets' },
   'b-estufa': { label: 'Estufa', kind: 'build', extra: { kind: 'estufa' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
   'b-cobertura': { label: 'Cobertura', kind: 'build', extra: { kind: 'cobertura' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
   'b-pergolado': { label: 'Pergolado', kind: 'build', extra: { kind: 'pergolado' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },

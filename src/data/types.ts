@@ -149,11 +149,12 @@ export const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camer
 export type PinCat = (typeof PIN_CATS)[number];
 export type PinData = { label?: string; icon?: string; cat?: PinCat; color?: ColorName | 'tinta'; status?: string; on?: boolean } & ElStyle;
 /** Widget de painel: métrica, gráficos, medidor, interruptor, nível e lista de status. */
-export const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status'] as const;
+export const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status', 'anel', 'ranking', 'pessoa', 'cartaz'] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export type WidgetData = {
   kind: WidgetKind; title: string; sub?: string; icon?: string; value?: number; unit?: string; min?: number; max?: number;
-  values?: number[]; labels?: string[]; on?: boolean; trend?: string; items?: { t: string; s?: string; v?: string }[]; color?: ColorName;
+  values?: number[]; labels?: string[]; on?: boolean; trend?: string; items?: { t: string; s?: string; v?: string }[]; color?: ColorName | 'acento';
+  /** Painel escuro (HUD). */ dark?: boolean;
 } & ElStyle;
 /** Traço à mão livre: caminho SVG nas coordenadas da caixa original (vw × vh), esticado ao redimensionar. */
 export type DrawData = { d: string; vw: number; vh: number; color?: Ink; stroke?: number } & ElStyle;

@@ -630,14 +630,56 @@ function Gauge({ v, min, max, w, color }: { v: number; min: number; max: number;
   );
 }
 
+/** Editor dos dados do widget (duplo clique): número, escala, detalhe, série e linhas. */
+function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Partial<WidgetData> | null) => void }) {
+  const k = data.kind;
+  const hasValue = ['metrica', 'medidor', 'nivel', 'anel'].includes(k);
+  const hasRange = ['medidor', 'nivel', 'anel'].includes(k);
+  const hasSeries = ['metrica', 'barras', 'linha', 'cartaz'].includes(k);
+  const hasRows = ['status', 'ranking', 'pessoa', 'cartaz'].includes(k);
+  const [f, setF] = useState({
+    title: data.title ?? '', sub: data.sub ?? '', value: String(data.value ?? ''), min: String(data.min ?? ''), max: String(data.max ?? ''), unit: data.unit ?? '', trend: data.trend ?? '',
+    values: (data.values ?? []).join(', '), labels: (data.labels ?? []).join(', '),
+    rows: (data.items ?? []).map((i) => [i.t, i.v ?? '', i.s ?? ''].filter((x, j) => x || j === 0).join(' | ')).join('\n'), dark: !!data.dark,
+  });
+  const set = (key: keyof typeof f) => (e: { target: { value: string } }) => setF((o) => ({ ...o, [key]: e.target.value }));
+  const nums = (t: string) => t.split(/[;,\s]+/).map((x) => Number(x.replace(',', '.'))).filter((x) => Number.isFinite(x));
+  const save = () => onDone({
+    title: f.title.trim() || data.title, sub: f.sub.trim() || undefined, unit: f.unit.trim() || undefined, trend: f.trend.trim() || undefined, dark: f.dark || undefined,
+    ...(hasValue && f.value.trim() !== '' && Number.isFinite(Number(f.value.replace(',', '.'))) ? { value: Number(f.value.replace(',', '.')) } : {}),
+    ...(hasRange ? { min: Number(f.min) || 0, max: Number(f.max) || 100 } : {}),
+    ...(hasSeries ? { values: nums(f.values) } : {}),
+    ...(k === 'barras' || k === 'linha' ? { labels: f.labels.split(',').map((x) => x.trim()).filter(Boolean) } : {}),
+    ...(hasRows ? { items: f.rows.split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((r) => r[0]).map(([t, v, st]) => ({ t, ...(v ? { v } : {}), ...(st ? { s: st } : {}) })) } : {}),
+  });
+  const key = (e: React.KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Escape') onDone(null); if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save(); };
+  return (
+    <div className="wg-edit nodrag nowheel" onDoubleClick={(e) => e.stopPropagation()} onKeyDown={key}>
+      <input value={f.title} onChange={set('title')} placeholder="Título" aria-label="Título" autoFocus />
+      <input value={f.sub} onChange={set('sub')} placeholder={k === 'pessoa' ? 'Cargo' : 'Detalhe'} aria-label="Detalhe" />
+      {hasValue && <div className="row" style={{ gap: 6 }}><input value={f.value} onChange={set('value')} placeholder="Valor" aria-label="Valor" /><input value={f.unit} onChange={set('unit')} placeholder="Unidade" aria-label="Unidade" />{k === 'metrica' && <input value={f.trend} onChange={set('trend')} placeholder="+8%" aria-label="Tendência" />}</div>}
+      {hasRange && <div className="row" style={{ gap: 6 }}><input value={f.min} onChange={set('min')} placeholder="Mínimo" aria-label="Mínimo" /><input value={f.max} onChange={set('max')} placeholder="Máximo" aria-label="Máximo" /></div>}
+      {hasSeries && <input value={f.values} onChange={set('values')} placeholder="Série: 12, 18, 15, 22" aria-label="Série de valores" />}
+      {(k === 'barras' || k === 'linha') && <input value={f.labels} onChange={set('labels')} placeholder="Rótulos: Seg, Ter, Qua" aria-label="Rótulos" />}
+      {k === 'ranking' && <input value={f.unit} onChange={set('unit')} placeholder="Unidade (pts)" aria-label="Unidade" />}
+      {hasRows && <textarea rows={4} value={f.rows} onChange={set('rows')} placeholder={k === 'status' ? 'checkout-api | 980 ms | Alerta' : 'Nome | valor'} aria-label="Linhas" />}
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <label className="row" style={{ gap: 5, fontSize: 11 }}><input type="checkbox" checked={f.dark} onChange={(e) => setF((o) => ({ ...o, dark: e.target.checked }))} />Escuro (HUD)</label>
+        <button className="btn sm" onClick={save}>Pronto</button>
+      </div>
+    </div>
+  );
+}
+
 export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, height }: P<WidgetData>) {
   const born = useBorn(id);
   const { update, checkpoint } = useCanvasActions();
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
   const k = data.kind ?? 'metrica';
-  const w = width || (k === 'status' ? 280 : k === 'barras' || k === 'linha' ? 300 : 220);
-  const h = height || (k === 'interruptor' ? 92 : k === 'nivel' ? 110 : k === 'medidor' ? 210 : k === 'status' ? 60 + (data.items?.length ?? 3) * 30 : 150);
+  const NEW_SZ: Record<string, [number, number]> = { anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420] };
+  const w = width || NEW_SZ[k]?.[0] || (k === 'status' ? 280 : k === 'barras' || k === 'linha' ? 300 : 220);
+  const h = height || NEW_SZ[k]?.[1] || (k === 'interruptor' ? 92 : k === 'nivel' ? 110 : k === 'medidor' ? 210 : k === 'status' ? 60 + (data.items?.length ?? 3) * 30 : 150);
   const color = lnVar(data.color ?? 'acento');
   const min = data.min ?? 0, max = data.max ?? 100;
   const value = data.value ?? 0;
@@ -722,6 +764,61 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
         </div>
       </>
     );
+  } else if (k === 'anel') {
+    const t = clamp((value - min) / (max - min || 1), 0, 1);
+    const R = Math.max(30, Math.min(w - 40, h - 80) / 2), C = 2 * Math.PI * R;
+    body = (
+      <div className="wg-ring">
+        <svg width={R * 2 + 16} height={R * 2 + 16} viewBox={`0 0 ${R * 2 + 16} ${R * 2 + 16}`} aria-hidden>
+          <circle cx={R + 8} cy={R + 8} r={R} className="bg" />
+          <circle cx={R + 8} cy={R + 8} r={R} className="fg" style={{ stroke: color, strokeDasharray: `${C * t} ${C}` }} transform={`rotate(-90 ${R + 8} ${R + 8})`} />
+          {Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * Math.PI * 2; const r1 = R - 12, r2 = R - (i % 4 ? 15 : 19); return <line key={i} className="tick" x1={R + 8 + Math.cos(a) * r1} y1={R + 8 + Math.sin(a) * r1} x2={R + 8 + Math.cos(a) * r2} y2={R + 8 + Math.sin(a) * r2} />; })}
+        </svg>
+        <div className="wg-ring-v"><b>{fmt(value)}<small>{data.unit}</small></b>{data.sub && <span>{data.sub}</span>}</div>
+      </div>
+    );
+  } else if (k === 'ranking') {
+    const items = data.items ?? [];
+    const nums = items.map((it) => parseFloat(String(it.v ?? '0').replace(/\./g, '').replace(',', '.')) || 0);
+    const mx = Math.max(1, ...nums);
+    body = (
+      <div className="wg-rank">
+        {items.map((it, i) => (
+          <div key={i} className="wg-rank-row">
+            <u className={i === 0 ? 'top' : ''} style={i === 0 ? { background: color } : undefined}>{i + 1}</u>
+            <Person name={it.t} size={22} />
+            <span className="grow">
+              <span className="row" style={{ justifyContent: 'space-between', gap: 6 }}><span className="ell">{it.t}</span><b>{it.v}{data.unit && <small> {data.unit}</small>}</b></span>
+              <i className="bar"><i style={{ width: `${(nums[i] / mx) * 100}%`, background: color }} /></i>
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  } else if (k === 'pessoa') {
+    body = (
+      <div className="wg-person">
+        <div className="row" style={{ gap: 10 }}>
+          <span className="wg-av" style={{ background: color }}>{(data.title || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase()}{data.on != null && <i className={data.on ? 'on' : ''} />}</span>
+          <span className="grow" style={{ minWidth: 0 }}><b className="ell" style={{ display: 'block' }}>{data.title}</b><span className="t3 ell" style={{ display: 'block', fontSize: 11.5 }}>{data.sub}</span></span>
+        </div>
+        <div className="wg-stats">{(data.items ?? []).slice(0, 4).map((it, i) => <span key={i}><b>{it.v}</b><small>{it.t}</small></span>)}</div>
+      </div>
+    );
+  } else if (k === 'cartaz') {
+    body = (
+      <div className="wg-poster" style={{ ['--pc' as string]: color }}>
+        <div className="glow" />
+        <div className="wg-poster-t"><b>{data.title}</b>{data.sub && <span>{data.sub}</span>}</div>
+        {values.length > 1 && (
+          <svg className="wg-poster-ch" width="100%" height={60} viewBox={`0 0 ${Math.max(10, w - 40)} 60`} preserveAspectRatio="none" aria-hidden>
+            <path d={`${sparkPath(values, w - 40, 60)} L${w - 42} 60 L2 60Z`} style={{ fill: 'rgb(255 255 255 / .18)' }} />
+            <path d={sparkPath(values, w - 40, 60)} style={{ stroke: '#fff', fill: 'none', strokeWidth: 2 }} />
+          </svg>
+        )}
+        <div className="wg-chips">{(data.items ?? []).map((it, i) => <span key={i} className="wg-glass"><small>{it.t}</small><b>{it.v}</b></span>)}</div>
+      </div>
+    );
   } else if (k === 'status') {
     body = (
       <div className="wg-list">
@@ -738,15 +835,14 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
   return (
     <>
       <Resizer selected={selected && !data.locked} minWidth={150} minHeight={70} />
-      <div className={`el wg-el sel-able wg-${k}${born}`} style={styleOf(data, { width: w, height: h })} onDoubleClick={() => !data.locked && setEditing(id)}>
+      <div className={`el wg-el sel-able wg-${k}${data.dark ? ' wg-dark' : ''}${born}`} style={styleOf(data, { width: w, height: h })} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
-        <div className="wg-hd">
+        {k !== 'cartaz' && k !== 'pessoa' && !editing && <div className="wg-hd">
           {data.icon && <span className="wg-ic" style={{ color }}><Glyph name={data.icon} size={14} /></span>}
-          {editing ? <EditLine className="nodrag" value={data.title} onDone={(v) => { update(id, { title: v || data.title }); setEditing(null); }} />
-            : <span className="ell wg-t">{data.title || <span className="t3">Título</span>}</span>}
+          <span className="ell wg-t">{data.title || <span className="t3">Título</span>}</span>
           {k === 'metrica' && data.sub && <span className="t3 ell" style={{ marginLeft: 'auto', fontSize: 11 }}>{data.sub}</span>}
-        </div>
-        {body}
+        </div>}
+        {editing ? <WidgetEditor data={{ ...data, kind: k }} onDone={(p) => { if (p) update(id, p); setEditing(null); }} /> : body}
       </div>
     </>
   );
