@@ -135,6 +135,7 @@ do primeiro cômodo.
 | 0.10 | casa 3D em camadas, telhados, terreno e jardim, vista explodida, instalações, 5 estilos, rótulos, minimapa, custo da obra e financiamento |
 | 0.11 | elementos vazios, nota com texto automático, editor em pop-up, arquivos conectados (Google, Microsoft, BI, Notion, Trello...), contas conectadas, IA com a conta do usuário (CLIs), MCP extras, Guia de uso |
 | 0.12 | catálogo de 42 plantas, 12 estruturas de horta/sítio/madeira no 3D (`src/data/buildKinds.ts`), elemento Canteiro (`CanteiroNode.tsx`), 19 modelos Horta e sítio |
+| 0.12.1 | navegador confiável: identidade em `electron/identity.cjs` + `identity-preload.cjs`, pop-ups de OAuth, registro de navegador padrão em `build/installer.nsh`, botão Tornar padrão |
 
 ## 6. Como publicar uma versão
 

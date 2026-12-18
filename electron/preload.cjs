@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld('trama', {
   },
   browser: {
     open: (url) => ipcRenderer.invoke('browser:open', url),
+    makeDefault: () => ipcRenderer.invoke('browser:makeDefault'),
     read: (req) => ipcRenderer.invoke('browser:read', req),
     onLive: (cb) => {
       const h = (_e, tabs) => cb(tabs);

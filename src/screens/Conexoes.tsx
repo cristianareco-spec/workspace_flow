@@ -37,6 +37,24 @@ export function Contas() {
             o serviço devolve uma sessão que fica só neste computador, como num navegador comum. Verificação em duas etapas continua
             funcionando. "Desconectar" apaga a sessão e os dados daquele serviço.
           </div>
+          <div className="card cfg-card">
+            <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
+              <div className="row" style={{ gap: 10 }}>
+                <Icon name="globe" />
+                <div>
+                  <div style={{ fontWeight: 600 }}>Navegador do Trama como padrão</div>
+                  <div className="t3" style={{ fontSize: 12.5 }}>Links de e-mail, WhatsApp e outros programas abrem no Trama, com Copiloto e captura para o canvas.</div>
+                </div>
+              </div>
+              <button className="btn" onClick={async () => {
+                setMsg('');
+                try {
+                  const r = await desktop!.browser.makeDefault();
+                  setMsg(r === 'settings' ? 'Na tela que abriu, escolha "Trama" e clique em "Definir padrão". O Windows só deixa você mesmo fazer essa troca.' : r === 'ok' ? 'Pronto: o Trama agora abre os links.' : 'O sistema não aceitou a troca. Escolha o Trama nas configurações de aplicativos padrão.');
+                } catch (e) { setMsg(errText(e)); }
+              }}>Tornar padrão</button>
+            </div>
+          </div>
           {ACCOUNTS.map((a) => {
             const on = !!st[a.id];
             const svcs = SERVICES.filter((s) => s.account === a.id);

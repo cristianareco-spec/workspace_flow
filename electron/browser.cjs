@@ -101,6 +101,11 @@ function setup({ FILES, getMain, overlay, explain }) {
     wc.on('zoom-changed', (_e, dir) => { wc.setZoomFactor(Math.min(3, Math.max(0.3, wc.getZoomFactor() + (dir === 'in' ? 0.1 : -0.1)))); sendState(); });
     // Links que abririam outra janela abrem numa aba nova, ao lado.
     wc.setWindowOpenHandler(({ url: u, disposition }) => {
+      // Janelinhas de login ("Entrar com Google/Microsoft" em outros sites) precisam continuar ligadas
+      // à página que as abriu: abrem como janela de verdade, na mesma sessão.
+      if (disposition === 'new-window' && /^https:/i.test(u)) {
+        return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, parent: win, autoHideMenuBar: true, backgroundColor: '#FFFFFF', webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true } } };
+      }
       if (/^https?:/i.test(u)) newTab(u, { background: disposition === 'background-tab', after: t.id });
       return { action: 'deny' };
     });
@@ -336,7 +341,7 @@ function setup({ FILES, getMain, overlay, explain }) {
     if (sesReady) return;
     sesReady = true;
     const ses = session.fromPartition(PARTITION);
-    ses.setUserAgent(ses.getUserAgent().replace(/\s(Electron|trama|Trama)\/\S+/g, ''));
+    require('./identity.cjs').apply(ses);
     for (const dir of store.complementos) loadExt(dir).catch(() => {});
   }
   const exts = () => session.fromPartition(PARTITION).extensions || session.fromPartition(PARTITION);

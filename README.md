@@ -110,6 +110,12 @@ histórico e dos favoritos, barra de favoritos (Ctrl+D), localizar na página (C
 (Ctrl +/−/0), ferramentas do desenvolvedor (F12), menu de contexto e cadeado / "Não seguro".
 Links que abrem outra janela viram uma aba nova. Logins ficam salvos entre usos.
 
+Ele se apresenta como um navegador comum (sem a marca "Electron"), e nas páginas de login do
+Google usa uma identidade de navegador aceita por elas: assim "Entrar com Google" funciona. Janelas
+de login (OAuth) abrem numa janela própria, como no Chrome. O instalador registra o Trama em
+**Aplicativos padrão** do Windows; em Ajustes → Contas conectadas → **Tornar padrão** abre essa
+tela, e links de outros programas passam a abrir numa aba do Trama (`electron/identity.cjs`).
+
 - **Capturar** (área visível ou página inteira, no menu ⋮) põe a imagem no canvas aberto.
 - **Tela ao vivo** manda a aba (ou todas, pelo menu ⋮) para o canvas como tela ao vivo.
 

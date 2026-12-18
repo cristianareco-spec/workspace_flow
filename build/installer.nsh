@@ -34,3 +34,38 @@
     ${EndIf}
   Sleep 300
 !macroend
+
+; Navegador do Trama na lista de "Aplicativos padrão" do Windows (Navegador da Web, http, https, .html).
+; O Windows não deixa nenhum programa se tornar padrão sozinho: a pessoa escolhe o Trama em
+; Configurações > Aplicativos > Aplicativos padrão (o Trama abre essa tela em Ajustes).
+!macro customInstall
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Trama" "" "Trama"
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Trama\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Trama\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --navegador'
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Trama\Capabilities" "ApplicationName" "Trama"
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Trama\Capabilities" "ApplicationDescription" "Navegador do Trama, com Copiloto, tela ao vivo e captura para o canvas."
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Trama\Capabilities" "ApplicationIcon" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Trama\Capabilities\URLAssociations" "http" "TramaURL"
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Trama\Capabilities\URLAssociations" "https" "TramaURL"
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Trama\Capabilities\FileAssociations" ".htm" "TramaHTML"
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Trama\Capabilities\FileAssociations" ".html" "TramaHTML"
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\Trama\Capabilities\StartMenu" "StartMenuInternet" "Trama"
+  WriteRegStr HKCU "Software\RegisteredApplications" "Trama" "Software\Clients\StartMenuInternet\Trama\Capabilities"
+  WriteRegStr HKCU "Software\Classes\TramaURL" "" "Página da web (Trama)"
+  WriteRegStr HKCU "Software\Classes\TramaURL" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\TramaURL\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
+  WriteRegStr HKCU "Software\Classes\TramaURL\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --abrir-link "%1"'
+  WriteRegStr HKCU "Software\Classes\TramaHTML" "" "Documento HTML (Trama)"
+  WriteRegStr HKCU "Software\Classes\TramaHTML\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
+  WriteRegStr HKCU "Software\Classes\TramaHTML\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --abrir-link "%1"'
+  ; Avisa o Windows que a lista de programas mudou.
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+!macroend
+
+!macro customUnInstall
+  DeleteRegKey HKCU "Software\Clients\StartMenuInternet\Trama"
+  DeleteRegValue HKCU "Software\RegisteredApplications" "Trama"
+  DeleteRegKey HKCU "Software\Classes\TramaURL"
+  DeleteRegKey HKCU "Software\Classes\TramaHTML"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+!macroend

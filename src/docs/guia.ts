@@ -134,6 +134,22 @@ export const GUIA: Topic[] = [
     ],
   },
   {
+    id: 'navegador-padrao', title: 'Navegador confiável e padrão', icon: 'globe', version: '0.12.1',
+    what: 'O navegador do Trama se apresenta como um navegador comum: o login do Google, do Microsoft 365 e de outros serviços abre normalmente, e você pode deixar o Trama como navegador padrão do Windows.',
+    img: '/guia/navegador.png', imgAlt: 'Ajustes, Contas conectadas, com o cartão Navegador do Trama como padrão',
+    steps: [
+      'Vá em Ajustes → Contas conectadas e clique em Tornar padrão.',
+      'Na tela do Windows que abrir (Aplicativos padrão → Trama), clique em Definir padrão.',
+      'Pronto: links do e-mail, do WhatsApp e de outros programas abrem numa aba do Trama.',
+    ],
+    tips: [
+      'Janelas de login ("Entrar com Google", "Entrar com Microsoft") abrem numa janela própria, como em qualquer navegador, e fecham sozinhas no fim.',
+      'O Windows não deixa nenhum programa se tornar padrão sozinho: o último clique é sempre seu.',
+      'O Trama continua sem ver nem guardar senhas. Só a sessão fica neste computador.',
+      'Se o Google ainda recusar, use Conectar em Contas conectadas e tente de novo depois de atualizar o Trama.',
+    ],
+  },
+  {
     id: 'minha-ia', title: 'Usar minha conta de IA', icon: 'spark', version: '0.11',
     what: 'Use o Claude, o ChatGPT ou o Gemini que você já assina, sem chave de API: o Trama abre o programa oficial de cada IA, já logado.',
     img: '/guia/minha-ia.png', imgAlt: 'Ajustes, Usar minha conta de IA, com Claude, ChatGPT e Gemini',

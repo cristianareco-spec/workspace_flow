@@ -69,6 +69,13 @@ montar e orçar o projeto peça a peça. SaaS self-service: núcleo aberto/grát
 - [x] 19 modelos "Horta e sítio" e tópicos no Guia de uso.
 - [ ] Próximas camadas de referências (o dono vai enviar).
 
+## 0.12.1 — Navegador confiável e padrão
+- [x] Identidade de navegador comum em todas as sessões (sem "Electron" no User-Agent).
+- [x] Login do Google aceito: identidade Firefox só em accounts.google.com (UA, Client Hints e navigator).
+- [x] "Entrar com Google/Microsoft" em janela própria (pop-up de OAuth de verdade).
+- [x] Trama registrado como navegador no Windows (http, https, .html) e botão Tornar padrão.
+- [x] Links de outros programas abrem numa aba (segunda instância e macOS open-url).
+
 ## 0.13 — Painéis no estilo das referências
 - [ ] Painel com imagem/3D central e cards em volta (condições, consumo, alertas, crescimento, energia).
 - [ ] Gráficos: matriz de pontos (Site Power / eficiência), rosca, barras de progresso, previsão do tempo, abas (Live/Dia/Semana/Mês/Ano).

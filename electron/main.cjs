@@ -13,6 +13,8 @@ const ai = require('./ai.cjs');
 const { chatTurn, explainPage } = require('./chat.cjs');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+// O navegador do Trama se apresenta como um navegador comum (logins do Google, bancos etc.).
+require('./identity.cjs').setup('persist:trama-navegador');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'trama', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } },
@@ -375,9 +377,29 @@ function createWindow() {
   return win;
 }
 
-app.on('second-instance', () => {
+/** Links e páginas que o Windows manda abrir quando o Trama é o navegador padrão. */
+function linkFromArgs(argv) {
+  const args = argv.slice(1);
+  for (const a of args) {
+    if (/^https?:\/\//i.test(a)) return a;
+    if (/\.html?$/i.test(a) && fs.existsSync(a)) return pathToFileURL(a).toString();
+  }
+  return args.includes('--navegador') ? 'https://www.google.com' : null;
+}
+app.on('second-instance', (_e, argv) => {
+  const link = linkFromArgs(argv);
+  if (link) { browser.open(link); return; }
   const win = mainWin;
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+});
+ipcMain.handle('browser:makeDefault', async () => {
+  // O Windows só deixa a própria pessoa escolher o navegador padrão: abrimos a tela certa já no Trama.
+  if (process.platform === 'win32') {
+    await shell.openExternal('ms-settings:defaultapps?registeredAppUser=Trama').catch(() => shell.openExternal('ms-settings:defaultapps'));
+    return 'settings';
+  }
+  const ok = app.setAsDefaultProtocolClient('http') && app.setAsDefaultProtocolClient('https');
+  return ok ? 'ok' : 'fail';
 });
 app.whenReady().then(() => {
   protocol.handle('trama', async (req) => {
@@ -402,7 +424,11 @@ app.whenReady().then(() => {
   startMcpBridge();
   createWindow();
   app.on('activate', () => { if (!mainWin) createWindow(); });
+  const link = linkFromArgs(process.argv);
+  if (link) browser.open(link);
 });
+// macOS: links abertos com o Trama como navegador.
+app.on('open-url', (e, url) => { e.preventDefault(); app.whenReady().then(() => browser.open(url)); });
 app.on('before-quit', () => {
   flush();
   try { fs.rmSync(MCP_INFO); } catch { /* já removido */ }

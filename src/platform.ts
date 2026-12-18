@@ -39,6 +39,8 @@ type Bridge = {
   update: { check: () => Promise<UpdateStatus>; install: () => Promise<void>; busy: (b: boolean) => void; onStatus: (cb: (s: UpdateStatus) => void) => () => void };
   browser: {
     open: (url?: string) => Promise<void>;
+    /** Abre a tela do sistema para escolher o Trama como navegador padrão (Windows) ou registra direto (macOS/Linux). */
+    makeDefault: () => Promise<'settings' | 'ok' | 'fail'>;
     capture: (req: { url: string; width?: number }) => Promise<{ file: string; title: string; width: number; height: number }>;
     onCaptured: (cb: (shot: { file: string; title: string; url: string; width: number; height: number }) => void) => () => void;
     read: (req: { url: string; width?: number; height?: number; texto?: number }) => Promise<PageRead & { file: string; width: number; height: number }>;
