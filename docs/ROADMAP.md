@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.26 — Estoque na cena e equipe (em preparo, não publicada)
+## 0.26 — Estoque na cena e equipe (publicada na 0.26.0)
 
 - Feito: estoque real na Cena 3D (digitado ou vindo de tabela/checklist), visão do gestor, espaço reservado, quem editou e quando, menções `[[Nome]]` na Rede, posição dos pontos da Rede guardada, barra de zoom fora do caminho da barra de ferramentas.
 - Falta conferir no app do Windows: tudo acima (testado só no navegador de teste), em especial o card ao vivo redesenhando com estoque vindo de tabela do Notion/ClickUp real.
