@@ -225,19 +225,19 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.24 — Construir peça por peça, equipe e arquivar (em preparo, não publicada)
+## 0.24 — Construir peça por peça, equipe e arquivar (publicada na 0.24.0)
 
 - Feito: peças de construção na Cena 3D com medidas, elevação, giro livre e material; desmontar construção pronta; esteira e veículos animados; perfil da pessoa; subtarefas no card; arquivar/excluir espaço; cartões de transferência; Guia redesenhado.
 - Falta conferir no app do Windows: desempenho do 3D com muitas peças e o progresso de envio com arquivo grande gravado em disco.
 - Depois (pedido do dono, ainda não feito): cena viva direto no card do quadro (hoje o movimento é só no estúdio); peças ligadas a dados reais (quantidade em estoque mudando a cena); a mesma lógica de "peça por peça" nas Estruturas (planta de casa) e nos projetos solares; importar modelos 3D de fora (glTF); tela do gestor com todos os espaços do time, espaços confidenciais e conta de empresa (precisa de servidor, ainda não autorizado).
 
-## 0.23 — Manual em HTML com senha e importação (em preparo, não publicada)
+## 0.23 — Manual em HTML com senha e importação (publicada na 0.24.0)
 
 - Feito: exportar o espaço como manual `.html` (com subtelas, imagens e mapa), senha opcional (AES-256-GCM + PBKDF2), importar `.html`/`.trama.json` com animação, `.trama.json` versão 2 com subtelas, limpeza do arquivo na saída e na entrada.
 - Falta conferir no app do Windows: imagens guardadas em disco (`trama://arquivos`) entrando no manual, e o "Salvar como" com `.html`.
 - Depois: vídeo e documento anexado dentro do manual; escolher quais fases entram; marca do cliente na capa.
 
-## 0.23 — Menu "Mais ferramentas" (em preparo, não publicada)
+## 0.23 — Menu "Mais ferramentas" (publicada na 0.24.0)
 
 Feito (no ramo de desenvolvimento):
 - Em janela estreita, o que não é ferramenta de desenho vai para o menu de três pontinhos; a barra cabe inteira até 860 px.
