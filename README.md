@@ -403,9 +403,9 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
-## Correções do QA (0.21, em preparo)
+## Correções do QA (0.21)
 
-Rodada de correções a partir de um teste completo do app instalado. Ainda não publicada.
+Rodada de correções a partir de um teste completo do app instalado.
 
 - **Editar visual** (`canvas/VisualEdit.tsx`, `src/data/cssPatch.ts`): o inspetor ignora `:hover/:focus/:active` ao escolher a regra (antes gravava no estado errado), seletor de **Estado**, cores de degradê por parada, prévia do que vai mudar e **Desfazer no código**.
 - **Rodar com diagnóstico** (`electron/rodar.cjs`, `canvas/CodeCards.tsx`): checklist de Node, gerenciador (pelo arquivo de trava), dependências e porta, com botões "Usar npm" e "Instalar e rodar". O terminal marca **falhou** quando o comando falha e a interface espera a porta responder.

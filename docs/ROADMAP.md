@@ -199,9 +199,9 @@ Ideias seguintes:
 - 0.11: elementos vazios, nota com texto automático, editor em pop-up, arquivos conectados (Google, Microsoft, BI, Notion, Trello), contas, IA com a sua conta, MCP extras e Guia de uso.
 - 0.12: catálogo de plantas, 12 estruturas de horta e sítio no 3D, elemento Canteiro, 19 modelos Horta e sítio.
 
-## 0.21 — Correções do QA (em preparo, não publicada)
+## 0.21 — Correções do QA (publicada na 0.21.0)
 
-Feito (no ramo de desenvolvimento):
+Feito:
 - Editar visual grava no estado certo, mostra a prévia e desfaz no código.
 - Rodar confere Node, gerenciador, dependências e porta antes de subir; falha aparece como falha.
 - Raio-X sem ruído de arquivos de trava e com a linha em destaque.
