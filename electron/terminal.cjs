@@ -91,10 +91,11 @@ function setup({ getMain, DATA }) {
     // Rodar o projeto: confere antes se o programa existe neste computador (0.27).
     const rodar = require('./rodar.cjs');
     let usar = opts.usar === 'npm' || opts.usar === 'instalar' ? opts.usar : undefined;
-    let aviso = '';
+    let aviso = '', porta = 0;
     if (preset === 'rodar') {
       const d0 = rodar.detect(cwd, { usar });
       if (!d0) throw new Error('Não reconheci como rodar esta pasta. Confira se a pasta do projeto está certa (botão da pasta) ou digite o comando num terminal comum.');
+      porta = Number(d0.porta) || 0;
       if (d0.falta === 'node') throw new Error('Falta o Node.js neste computador. Instale em nodejs.org e clique em Iniciar de novo.');
       if (d0.falta && !usar) {
         if (!d0.alternativa) throw new Error(`Falta o ${d0.falta} neste computador${d0.instalarGerenciador ? `. Para instalar, rode: ${d0.instalarGerenciador}` : ''}.`);
@@ -125,15 +126,28 @@ function setup({ getMain, DATA }) {
       if (!typed) setTimeout(typeCmd, 250);
     });
     setTimeout(typeCmd, 1500);
-    p.onExit(({ exitCode }) => { s.alive = false; flushLog(key, s); send('term:exit', key, exitCode); });
+    p.onExit(({ exitCode }) => { s.alive = false; clearInterval(s.vigia); flushLog(key, s); send('term:exit', key, exitCode); });
     s.timer = setInterval(() => flushLog(key, s), 3000);
+    // Rodar: o status segue o servidor de verdade (a porta), não só o terminal aberto (0.28).
+    if (porta) {
+      let ocupado = false;
+      s.vigia = setInterval(async () => {
+        if (!s.alive || ocupado) return;
+        ocupado = true;
+        const up = await rodar.portaAberta(porta).catch(() => false);
+        ocupado = false;
+        if (up === !!s.up && s.up !== undefined) return;
+        if (up) { s.up = true; if (s.failed) { s.failed = false; send('term:fail', key, false); } send('term:server', key, true); }
+        else if (s.up) { s.up = false; send('term:server', key, false); }
+      }, 3000);
+    }
     return { buffer: s.buf, running: true, preset, cwd };
   });
 
   ipcMain.handle('term:attach', (e, id) => {
     trusted(e);
     const s = sessions.get(safeId(id));
-    return s ? { buffer: s.buf, running: s.alive, preset: s.preset, cwd: s.cwd, failed: !!s.failed } : { buffer: '', running: false };
+    return s ? { buffer: s.buf, running: s.alive, preset: s.preset, cwd: s.cwd, failed: !!s.failed, server: s.up } : { buffer: '', running: false };
   });
   ipcMain.on('term:write', (e, id, data) => {
     if (e.sender !== getMain()?.webContents) return;
@@ -160,7 +174,7 @@ function setup({ getMain, DATA }) {
     return true;
   });
 
-  const killAll = () => { for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); if (s.alive) try { s.p.kill(); } catch { /* */ } } };
+  const killAll = () => { for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); if (s.alive) try { s.p.kill(); } catch { /* */ } } };
   app.on('before-quit', killAll);
 }
 

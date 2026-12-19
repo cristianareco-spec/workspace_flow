@@ -50,6 +50,12 @@ const rodar = require('../electron/rodar.cjs');
   r.subiuNext = rodar.SUBIU.test(' ✓ Ready in 1.2s') || rodar.SUBIU.test('- Local: http://localhost:3000');
   r.subiuDjango = rodar.SUBIU.test('Starting development server at http://127.0.0.1:8000/');
   r.naoSubiuErro = !rodar.SUBIU.test("pnpm : O termo 'pnpm' não é reconhecido como nome de cmdlet") && !rodar.SUBIU.test('npx vite --port 5173') && !rodar.SUBIU.test(rodar.MARCA);
+  // 0.28: o status do card segue a porta de verdade
+  const srv2 = require('node:net').createServer(); await new Promise((ok) => srv2.listen(0, '127.0.0.1', ok));
+  const pt = srv2.address().port;
+  r.portaAberta = await rodar.portaAberta(pt) === true;
+  await new Promise((ok) => srv2.close(ok));
+  r.portaFechada = await rodar.portaAberta(pt) === false && await rodar.portaAberta(0) === false;
   fs.rmSync(tmp, { recursive: true, force: true });
   const bad = Object.entries(r).filter(([, v]) => v !== true).map(([k]) => k);
   console.log(JSON.stringify({ ok: !bad.length, total: Object.keys(r).length, falhas: bad }));

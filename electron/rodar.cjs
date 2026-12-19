@@ -101,6 +101,15 @@ function portaLivre(porta) {
     srv.listen(porta, '127.0.0.1');
   });
 }
+/** Tem alguém atendendo nessa porta? Só tenta conectar (não ocupa a porta, então não atrapalha o servidor que está subindo). */
+function portaAberta(porta) {
+  const tenta = (host) => new Promise((res) => {
+    const c = require('node:net').connect({ port: porta, host });
+    const fim = (v) => { c.destroy(); res(v); };
+    c.setTimeout(700, () => fim(false)); c.once('connect', () => fim(true)); c.once('error', () => fim(false));
+  });
+  return porta ? Promise.all([tenta('127.0.0.1'), tenta('::1')]).then((r) => r.some(Boolean)) : Promise.resolve(false);
+}
 /** Diagnóstico antes de rodar: o que o projeto precisa e o que este computador tem. */
 async function diagnostico(base, opt = {}) {
   const d = detect(base, opt);
@@ -110,4 +119,4 @@ async function diagnostico(base, opt = {}) {
   return { ...d, checks: { node: js ? existe('node') : null, gerenciador: js ? !d.falta || d.falta === 'node' ? existe(d.gerenciador) : false : null, dependencias: js ? has(base, 'node_modules') : null, portaLivre: await portaLivre(d.porta) } };
 }
 
-module.exports = { detect, linha, which, portaLivre, diagnostico, MARCA, SUBIU };
+module.exports = { detect, linha, which, portaLivre, diagnostico, MARCA, SUBIU, portaAberta };

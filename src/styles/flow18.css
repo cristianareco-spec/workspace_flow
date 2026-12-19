@@ -1006,3 +1006,6 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 .term-bar { cursor: grab; }
 .emb-wait .btn { margin-top: 4px; }
 .chat-err { flex-wrap: wrap; } .chat-err > span { flex: 1; min-width: 0; } .chat-err .btn { margin-left: auto; }
+
+/* 0.28: na espera do servidor o botão "Rodar agora" recebe o clique direto (a película do card não cobre) */
+.emb-body:has(.emb-wait) .emb-shield { pointer-events: none; }

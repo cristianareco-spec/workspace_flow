@@ -177,6 +177,7 @@ export function devFromSpec(kind: DevKind, p: Rec, base: Partial<DevData> = {}):
     const pg = str(p.pergunta); if (pg && kind === 'raiox') d.pergunta = pg;
     const f = str(p.arquivo); if (f && kind === 'codigo') d.file = f;
     const rt = str(p.pasta); if (rt) d.root = rt;
+    if (kind === 'aovivo' && rt && p.acompanhando === true) d.watching = true;
     const pr = pick(p.ferramenta, Object.keys(TERM_PRESETS) as TermPreset[], { 'claude code': 'claude', chatgpt: 'codex', openai: 'codex', 'cursor-agent': 'cursor', bash: 'shell', powershell: 'shell', terminal: 'shell' });
     if (pr && kind === 'terminal') d.preset = pr;
     const repo = str(p.repositorio); if (repo && /^[\w.-]+\/[\w.-]+$/.test(repo)) d.repo = repo;

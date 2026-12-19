@@ -75,6 +75,8 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
   const [running, setRunning] = useState(false);
   const [exit, setExit] = useState<number | null>(null);
   const [falhou, setFalhou] = useState(false);
+  /** Rodar: o servidor está respondendo na porta? (undefined = ainda não se sabe) */
+  const [servidor, setServidor] = useState<boolean | undefined>(undefined);
   const [full, setFull] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -85,11 +87,12 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
   useEffect(() => {
     if (!desktop?.term) return;
     // botão Rodar: o terminal já nasce executando o comando do projeto (uma vez só)
-    void desktop.term.attach(id).then((s) => { setRunning(s.running); setFalhou(!!s.failed); if (d.auto) { update(id, { auto: false }); if (!s.running) void desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, ...TAMANHO.get(id) }).then(() => { setRunning(true); setFalhou(false); setExit(null); setErr(''); }).catch((e) => setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))); } });
+    void desktop.term.attach(id).then((s) => { setRunning(s.running); setFalhou(!!s.failed); setServidor((s as { server?: boolean }).server); if (d.auto) { update(id, { auto: false }); if (!s.running) void desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, ...TAMANHO.get(id) }).then(() => { setRunning(true); setFalhou(false); setServidor(undefined); setExit(null); setErr(''); }).catch((e) => setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))); } });
     void desktop.term.presets().then((l) => setInstalled(Object.fromEntries(l.map((p) => [p.id, p.installed]))));
+    const offSrv = desktop.term.onServer?.((tid, up) => { if (tid === id) setServidor(up); });
     const offFail = desktop.term.onFail?.((tid, f) => { if (tid === id) setFalhou(f); });
     const offExit = desktop.term.onExit((tid, code) => { if (tid === id) { setRunning(false); setExit(code); } });
-    return () => { offFail?.(); offExit(); };
+    return () => { offFail?.(); offSrv?.(); offExit(); };
     // d.auto: outro card (a Interface) pode pedir para este terminal rodar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, d.auto]);
@@ -100,7 +103,7 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
     return () => window.removeEventListener('keydown', k);
   }, [full]);
   const start = async () => {
-    setErr(''); setExit(null); setFalhou(false);
+    setErr(''); setExit(null); setFalhou(false); setServidor(undefined);
     try { await desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, ...TAMANHO.get(id) }); setRunning(true); } catch (e) { setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
   };
   const send = () => {
@@ -110,7 +113,7 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
   const bar = (
     <div className="term-bar" onDoubleClick={stop} title="Arraste por aqui para mover o terminal">
       <span className="dv-logo" style={{ background: lnVar(meta.c) }}>{meta.glyph}</span>
-      <span className="ell term-t"><b>{d.title || meta.label}</b><small className={falhou || (exit != null && exit !== 0) ? 'term-bad' : ''}>{falhou ? 'falhou: veja a mensagem no terminal' : running ? (preset === 'rodar' ? 'rodando' : 'aberto') : exit != null ? `encerrado (${exit})` : 'parado'}{installed[preset] === false ? ' · não instalado' : ''}</small></span>
+      <span className="ell term-t"><b>{d.title || meta.label}</b><small className={falhou || (exit != null && exit !== 0) ? 'term-bad' : ''}>{falhou ? 'falhou: veja a mensagem no terminal' : running ? (preset === 'rodar' ? (servidor === false ? 'servidor parado' : servidor ? 'rodando' : 'subindo') : 'aberto') : exit != null ? `encerrado (${exit})` : 'parado'}{installed[preset] === false ? ' · não instalado' : ''}</small></span>
       {!running && (
         <select className="nodrag" value={preset} onChange={(e) => update(id, { preset: e.target.value })} aria-label="Programa do terminal" onMouseDown={stop}>
           {(Object.keys(TERM_PRESETS) as TermPreset[]).map((k) => <option key={k} value={k}>{TERM_PRESETS[k].label}{installed[k] === false ? ' (não instalado)' : ''}</option>)}

@@ -50,7 +50,7 @@ export function workspaceTemplate(p: ProjectIndex): Template {
   els.push({ tipo: 'editor_codigo', ref: 'ed', x: X2, y: 0, largura: 820, altura: 520, titulo: abrir ? abrir.split('/').pop() : 'Editor de código', pasta, ...(abrir ? { arquivo: abrir } : {}) });
   els.push({ tipo: 'terminal', ref: 'tm', x: X2, y: 550, largura: 820, altura: 340, titulo: 'Terminal', ferramenta: 'shell', pasta });
   els.push({ tipo: 'sessoes_nuvem', ref: 'ss', x: X2 + 850, y: 0, largura: 420, altura: 520, titulo: 'Sessões na nuvem', pasta });
-  els.push({ tipo: 'ao_vivo', ref: 'lv', x: X2 + 850, y: 550, largura: 420, altura: 340, titulo: 'Projeto ao vivo', pasta });
+  els.push({ tipo: 'ao_vivo', ref: 'lv', x: X2 + 850, y: 550, largura: 420, altura: 340, titulo: 'Projeto ao vivo', pasta, acompanhando: true });
   // 0.22: espaço de dev pronto. A interface (o app rodando) e o Raio-X já nascem ligados à mesma pasta.
   const porta = portaDoProjeto(p);
   let X3 = X2 + 1300;

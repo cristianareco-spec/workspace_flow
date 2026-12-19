@@ -225,6 +225,14 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.28 — Reteste do QA (em preparo, não publicada)
+
+Reteste da 0.27.0 no Windows (19/12): D1, D2, D6, D7, D8 e D9 passaram.
+- Feito: "Rodar agora" na Interface recebe o clique direto (a película do card cobria o botão); o status do terminal Rodar segue a porta de verdade ("subindo", "rodando", "servidor parado"); o Projeto ao vivo do espaço "Abrir meu projeto de código" já nasce acompanhando.
+- Falta conferir no app do Windows: os três itens acima.
+- Não mudado: o card Comandos mostra o texto real dos scripts do `package.json` (se o script chama pnpm, aparece pnpm). O aviso amarelo de "faltou pnpm" só aparece quando o projeto tem `pnpm-lock.yaml`; sem ele o Trama já usa npm direto.
+- `tests/workspace-0.19.mjs` oscila (espera de um botão estoura de vez em quando); passa ao repetir.
+
 ## 0.27 — Correções do teste de dev no Windows (publicada na 0.27.0)
 
 Achados da conversa de QA no app 0.26.0 instalado (19/12):

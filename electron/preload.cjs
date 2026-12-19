@@ -151,6 +151,7 @@ contextBridge.exposeInMainWorld('trama', {
     resize: (id, cols, rows) => ipcRenderer.send('term:resize', id, cols, rows),
     stop: (id) => ipcRenderer.invoke('term:stop', id),
     clear: (id) => ipcRenderer.invoke('term:clear', id),
+    onServer: (cb) => { const h = (_e, id, up) => cb(id, !!up); ipcRenderer.on('term:server', h); return () => ipcRenderer.removeListener('term:server', h); },
     onFail: (cb) => { const h = (_e, id, falhou) => cb(id, falhou !== false); ipcRenderer.on('term:fail', h); return () => ipcRenderer.removeListener('term:fail', h); },
     onData: (cb) => {
       const h = (_e, id, d) => cb(id, d);
