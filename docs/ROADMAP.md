@@ -109,7 +109,7 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - [x] Tela Entrar: conta do dono na primeira abertura, perfis da equipe, PIN opcional guardado embaralhado (PBKDF2), Sair.
 - [x] Papéis locais: Dono (tudo, não pode ser removido), Admin, Editor, Leitor (quadro só leitura).
 
-## 0.18 — Interface nova, integrações, CRM de vendas e dia a dia (sem servidor, ainda não publicada)
+## 0.18.0 — Interface nova, integrações, CRM de vendas e dia a dia (sem servidor, publicada)
 
 - Tela de integrações com permissões claras; barra lateral recolhível; abas de espaços; menu do botão direito; janela Configurar card; conversa com a IA flutuante; movimento geral.
 - CRM: HubSpot e Pipedrive só leitura (testados contra respostas falsas, não com conta real), Notion como CRM. Salesforce fica para depois (hoje: CSV ou MCP).
