@@ -130,15 +130,18 @@ const LINK_R: Record<string, number> = { dados: 0.05, energia: 0.06, cabo: 0.04,
 
 type Built = {
   group: THREE.Group; anchors: (Omit<SceneAnchor, 'x' | 'y' | 'visible'> & { obj: THREE.Object3D })[];
+  /** caixas que andam na esteira e veículos que percorrem as rotas (cena viva) */
+  belts: THREE.Object3D[]; movers: { id: string; obj: THREE.Object3D; curve: THREE.Curve<THREE.Vector3>; base: THREE.Vector3; ry: number; inv: boolean }[];
   spin: THREE.Object3D[]; flows: { curve: THREE.Curve<THREE.Vector3>; dots: THREE.Mesh[] }[];
   pick: Map<string, THREE.Object3D>; disposables: { dispose(): void }[];
   bounds: THREE.Box3;
 };
 
+const VEICULOS = new Set<SceneItem['t']>(['van', 'caminhao', 'empilhadeira', 'carro']);
 function linkEnds(l: SceneLink, items: Map<string, SceneItem>, plats: Map<string, ScenePlat>, objs: Map<string, THREE.Object3D>) {
   const at = (id: string): THREE.Vector3 => {
     const it = items.get(id);
-    if (it) { const p = plats.get(it.p ?? ''); return new THREE.Vector3(it.x, platTop(p) + 0.06, it.z); }
+    if (it) { const p = plats.get(it.p ?? ''); return new THREE.Vector3(it.x, platTop(p) + (it.y ?? 0) + 0.06, it.z); }
     const p = plats.get(id)!; return new THREE.Vector3(p.x, platTop(p) + 0.06, p.z);
   };
   void objs;
@@ -179,6 +182,8 @@ export function buildScene(d: SceneData, mats: Mats, opts: { animated?: boolean 
   const anchors: Built['anchors'] = [];
   const spin: THREE.Object3D[] = [];
   const flows: Built['flows'] = [];
+  const belts: Built['belts'] = [];
+  const movers: Built['movers'] = [];
   const pick = new Map<string, THREE.Object3D>();
   const disposables: { dispose(): void }[] = [];
   const plats = new Map(d.plats.map((p) => [p.id, p]));
@@ -209,10 +214,10 @@ export function buildScene(d: SceneData, mats: Mats, opts: { animated?: boolean 
   for (const it of d.items) {
     const g = buildProp(it);
     const p = plats.get(it.p ?? '');
-    g.position.set(it.x, platTop(p), it.z);
-    g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = mats.get(o.userData.m ?? 'body', o.userData.scr); if (o.userData.spin) spin.push(o); });
+    g.position.set(it.x, platTop(p) + (it.y ?? 0), it.z);
+    g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = mats.get(o.userData.m ?? 'body', o.userData.scr); if (o.userData.spin) spin.push(o); if (o.userData.belt) belts.push(o); });
     group.add(g); objs.set(it.id, g); pick.set(it.id, g);
-    const a = new THREE.Object3D(); a.position.set(it.x, platTop(p) + g.userData.top + 0.15, it.z); group.add(a);
+    const a = new THREE.Object3D(); a.position.set(it.x, platTop(p) + (it.y ?? 0) + g.userData.top + 0.15, it.z); group.add(a);
     anchors.push({ id: it.id, kind: 'item', label: it.label, sub: it.sub, hi: it.hi, n: it.label ? ++num : 0, obj: a });
   }
   // ligações
@@ -276,6 +281,10 @@ export function buildScene(d: SceneData, mats: Mats, opts: { animated?: boolean 
         const m = new THREE.Mesh(sg, mats.get('red')); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.atan2(-tan.z, tan.x);
         m.position.set(p.x, p.y + 0.02, p.z); m.userData.m = 'red'; group.add(m);
       }
+      // veículo numa das pontas de uma rota: com a cena animada, ele vai e volta por ela
+      const dono = A && VEICULOS.has(A.t) ? A : Bi && VEICULOS.has(Bi.t) ? Bi : null;
+      const vo = dono ? objs.get(dono.id) : null;
+      if (opts.animated && dono && vo && l.flow !== false && !movers.some((mv) => mv.id === dono.id)) movers.push({ id: dono.id, obj: vo, curve: path, base: vo.position.clone(), ry: vo.rotation.y, inv: dono !== A });
       continue;
     }
     const tg = new THREE.TubeGeometry(path, Math.max(16, Math.round(path.getLength() * 6)), r, 8, false); disposables.push(tg);
@@ -319,7 +328,7 @@ export function buildScene(d: SceneData, mats: Mats, opts: { animated?: boolean 
   const bounds = new THREE.Box3();
   group.children.forEach((c) => { if (!(c.userData.edge)) bounds.expandByObject(c); });
   if (bounds.isEmpty()) bounds.set(new THREE.Vector3(-4, 0, -4), new THREE.Vector3(4, 2, 4));
-  return { group, anchors, spin, flows, pick, disposables, bounds };
+  return { group, anchors, spin, flows, belts, movers, pick, disposables, bounds };
 }
 
 /* ---------------- luz, chão e câmera ---------------- */
@@ -607,7 +616,7 @@ export function createSceneViewer(host: HTMLElement): SceneViewer {
     cam.updateProjectionMatrix();
   };
   const ro = new ResizeObserver(resize); ro.observe(host);
-  let raf = 0, alive = true, t0 = performance.now();
+  let raf = 0, alive = true, t0 = performance.now(), parado = true;
   const loop = () => {
     if (!alive) return;
     raf = requestAnimationFrame(loop);
@@ -616,6 +625,23 @@ export function createSceneViewer(host: HTMLElement): SceneViewer {
     if (built && animate) {
       for (const s of built.spin) s.rotation.z = t * 1.4 * (s.userData.spin || 0);
       for (const f of built.flows) for (const dt of f.dots) dt.position.copy(f.curve.getPointAt((((dt.userData.t0 as number) + t * 0.12) % 1 + 1) % 1));
+      // esteiras: as caixas andam e voltam ao começo
+      for (const o of built.belts) { const { L, x0 } = o.userData.belt as { L: number; x0: number }; const faixa = Math.max(0.5, L - 1); o.position.x = -L / 2 + 0.5 + (((x0 + L / 2 - 0.5 + t * 0.7) % faixa) + faixa) % faixa; }
+      // veículos: vão até o fim da rota, viram e voltam (a peça escolhida fica parada para dar para arrastar)
+      for (const mv of built.movers) {
+        if (mv.id === selected) continue;
+        const L = Math.max(1, mv.curve.getLength()), ciclo = (2 * L) / 2.4, f = (t % ciclo) / ciclo, indo = f < 0.5;
+        const u0 = Math.min(0.999, Math.max(0.001, indo ? f * 2 : 2 - f * 2)), u = mv.inv ? 1 - u0 : u0;
+        const p = mv.curve.getPointAt(u), tan = mv.curve.getTangentAt(u);
+        mv.obj.position.set(p.x, mv.base.y, p.z);
+        mv.obj.rotation.y = Math.atan2(tan.x, tan.z) + (indo !== mv.inv ? 0 : Math.PI);
+      }
+      parado = false;
+    } else if (built && !parado) {
+      // animação desligada: tudo volta ao lugar onde foi posto
+      for (const o of built.belts) o.position.x = (o.userData.belt as { x0: number }).x0;
+      for (const mv of built.movers) { mv.obj.position.copy(mv.base); mv.obj.rotation.y = mv.ry; }
+      parado = true;
     }
     controls?.update();
     renderer.render(scene, cam);

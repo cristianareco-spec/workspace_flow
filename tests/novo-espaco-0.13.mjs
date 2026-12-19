@@ -8,7 +8,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, dev
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(base + '/');
-await page.getByRole('button', { name: 'Novo espaço' }).click();
+await page.getByRole('button', { name: 'Novo espaço', exact: true }).click();
 await page.waitForTimeout(600);
 await page.screenshot({ path: `${out}/ns-dev.png` });
 await page.locator('.ns-area', { hasText: 'Energia solar' }).click();

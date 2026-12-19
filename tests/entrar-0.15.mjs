@@ -40,7 +40,7 @@ await page.screenshot({ path: `${out}/e03-entrar-pin.png` });
 await page.getByRole('button', { name: 'Entrar como Bruno' }).click(); await page.waitForTimeout(800);
 const name = await page.locator('.avatar, [title*="Bruno"]').first().getAttribute('title').catch(() => '');
 await page.getByRole('link', { name: 'Espaços' }).click(); await page.waitForTimeout(500);
-const novo = await page.getByRole('button', { name: 'Novo espaço' }).count();
+const novo = await page.getByRole('button', { name: 'Novo espaço', exact: true }).count();
 await page.locator('a[href*="/espacos/"]').first().click();
 await page.waitForTimeout(1500);
 const ro = await page.locator('.ro-banner').count();

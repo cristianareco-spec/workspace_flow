@@ -9,7 +9,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: Number(process.env.DSF || 1) });
 const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
 await page.goto(base + '/');
-await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.waitForTimeout(300);
+await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.waitForTimeout(300);
 await page.locator('.ns-area', { hasText: 'Dev e software' }).click(); await page.waitForTimeout(300);
 await page.getByRole('button', { name: 'Começar mapeando meu projeto de código' }).click();
 await page.waitForSelector('.pl', { state: 'detached', timeout: 9000 });

@@ -8,7 +8,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF || 1) });
 const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
 await page.goto(base + '/');
-await page.getByRole('button', { name: 'Novo espaço' }).click();
+await page.getByRole('button', { name: 'Novo espaço', exact: true }).click();
 await page.locator('.ns-area', { hasText: 'Vendas e criação' }).click(); await page.waitForTimeout(300);
 await page.locator('.ns-dlg').getByText('Painel de operação do plano', { exact: true }).first().click(); await page.waitForTimeout(400);
 const btn = page.locator('.ns-dlg').getByRole('button', { name: /Criar|Usar|Começar com/ }).last();

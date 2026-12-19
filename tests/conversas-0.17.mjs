@@ -10,7 +10,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error' && !/web\.whatsapp|telegram|slack|Failed to load resource/.test(m.text())) errors.push(m.text()); });
 await page.goto(base + '/');
-await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
+await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
 await page.waitForTimeout(700);
 // 2. Modelo com base do Notion
 await page.mouse.click(700, 250); await page.keyboard.press('m');

@@ -1,9 +1,12 @@
 /** Ajuda: guia visual de cada recurso (para que serve, passo a passo, dicas e possibilidades). */
 import { asset } from '../config';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { PageHeader, Shell } from '../components/Shell';
 import { Icon } from '../components/ui';
 import { GUIA } from '../docs/guia';
+
+/** Versões cujos tópicos aparecem como novidade no topo da lista. */
+const NOVAS = ['0.22', '0.23', '0.24'];
 
 export default function Ajuda() {
   const [id, setId] = useState(() => location.hash.slice(1) || GUIA[0].id);
@@ -13,6 +16,7 @@ export default function Ajuda() {
   const [q, setQ] = useState('');
   const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const termo = norm(q.trim());
+  const pos = GUIA.indexOf(t), ant = GUIA[pos - 1], prox = GUIA[pos + 1];
   const lista = termo ? GUIA.filter((x) => norm([x.title, x.what, ...x.steps, ...(x.tips ?? []), ...(x.ideas ?? [])].join(' ')).includes(termo)) : GUIA;
   return (
     <Shell>
@@ -20,20 +24,24 @@ export default function Ajuda() {
       <div className="guia">
         <nav className="cfg-nav" aria-label="Tópicos">
           <label className="guia-busca"><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar na ajuda" aria-label="Buscar na ajuda" onKeyDown={(e) => { if (e.key === 'Enter' && lista[0]) setId(lista[0].id); }} /></label>
-          <span className="lbl mono t3">{termo ? `${lista.length} ${lista.length === 1 ? 'TÓPICO' : 'TÓPICOS'}` : 'RECURSOS'}</span>
+          <span className="lbl mono t3">{termo ? `${lista.length} ${lista.length === 1 ? 'TÓPICO' : 'TÓPICOS'}` : NOVAS.includes(lista[0]?.version) ? 'NOVIDADES' : 'RECURSOS'}</span>
           {termo && !lista.length && <span className="t3" style={{ padding: '4px 10px', fontSize: 13 }}>Nada encontrado. Tente outra palavra.</span>}
-          {lista.map((x) => (
-            <button key={x.id} className={x.id === id ? 'on' : ''} onClick={() => setId(x.id)}>
-              <Icon name={x.icon} />{x.title}{['0.21', '0.22', '0.23'].includes(x.version) && <span className="guia-new">novo</span>}
-            </button>
+          {lista.map((x, i) => (
+            <Fragment key={x.id}>
+              {!termo && i > 0 && NOVAS.includes(lista[i - 1].version) && !NOVAS.includes(x.version) && <span className="lbl mono t3 guia-sep">TODOS OS RECURSOS</span>}
+              <button className={x.id === id ? 'on' : ''} aria-current={x.id === id ? 'page' : undefined} onClick={() => setId(x.id)}>
+                <Icon name={x.icon} /><span className="guia-nav-t">{x.title}</span>{NOVAS.includes(x.version) && <span className="guia-new">novo</span>}
+              </button>
+            </Fragment>
           ))}
         </nav>
         <article id="guia-main" className="guia-main">
           <div className="guia-hero">
             <span className="guia-ic"><Icon name={t.icon} className="lg" /></span>
             <div>
-              <h2 className="h2" style={{ margin: 0, fontSize: 24 }}>{t.title}</h2>
-              <p className="t2" style={{ margin: '6px 0 0', fontSize: 15, maxWidth: 640 }}>{t.what}</p>
+              <span className="guia-ver mono">DESDE A VERSÃO {t.version}</span>
+              <h2 className="guia-titulo">{t.title}</h2>
+              <p className="guia-lead">{t.what}</p>
             </div>
           </div>
           {t.img && <figure className="guia-shot"><img src={asset(t.img)} alt={t.imgAlt ?? t.title} /></figure>}
@@ -63,7 +71,10 @@ export default function Ajuda() {
               )}
             </div>
           </div>
-          <p className="t3 mono" style={{ fontSize: 11 }}>DESDE A VERSÃO {t.version}</p>
+          <nav className="guia-pe" aria-label="Outros tópicos">
+            {ant ? <button onClick={() => setId(ant.id)}><small>Anterior</small><span>{ant.title}</span></button> : <span />}
+            {prox ? <button className="prox" onClick={() => setId(prox.id)}><small>Próximo</small><span>{prox.title}</span></button> : <span />}
+          </nav>
         </article>
       </div>
     </Shell>

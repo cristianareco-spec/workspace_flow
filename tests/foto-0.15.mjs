@@ -7,7 +7,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF || 1) });
 const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(base + '/');
-await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
+await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
 await page.waitForTimeout(700);
 await page.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {});
 await page.mouse.click(700, 250); await page.keyboard.press('m'); await page.waitForTimeout(400);

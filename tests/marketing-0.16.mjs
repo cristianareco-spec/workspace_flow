@@ -8,7 +8,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF || 1) });
 const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(base + '/');
-await page.getByRole('button', { name: 'Novo espaço' }).click();
+await page.getByRole('button', { name: 'Novo espaço', exact: true }).click();
 await page.getByRole('button', { name: /Marketing/ }).first().click();
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/mk01-area.png` });

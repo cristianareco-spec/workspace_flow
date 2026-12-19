@@ -12,7 +12,7 @@ const r = {};
 const shot = (n) => page.screenshot({ path: `${out}/${n}.png` });
 const fromModel = async (name) => {
   await page.goto(base + '/');
-  await page.getByRole('button', { name: 'Novo espaço' }).click();
+  await page.getByRole('button', { name: 'Novo espaço', exact: true }).click();
   await page.locator('.ns-area', { hasText: 'Vendas e criação' }).click();
   await page.waitForTimeout(300);
   await page.locator('.ns-dlg').getByText(name, { exact: true }).first().click();
@@ -76,7 +76,7 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
 // 6. Funil sem moldura.
 await page.goto(base + '/');
-await page.getByRole('button', { name: 'Novo espaço' }).click();
+await page.getByRole('button', { name: 'Novo espaço', exact: true }).click();
 await page.getByRole('button', { name: /Marketing/ }).first().click(); await page.waitForTimeout(300);
 await page.locator('.ns-dlg').getByText('Funil, metas e orçamento', { exact: false }).first().click(); await page.waitForTimeout(300);
 const b2 = page.locator('.ns-dlg').getByRole('button', { name: /Criar|Usar|Começar com/ }).last();

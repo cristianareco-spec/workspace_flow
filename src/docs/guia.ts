@@ -18,6 +18,67 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'cena-kit', title: 'Cena 3D: montar peça por peça e ver funcionando', icon: 'cube', version: '0.24',
+    what: 'Em vez de colar um prédio pronto, você levanta a construção com peças soltas: piso, paredes, pilares, vigas, telhado, blocos e placas solares uma a uma. Cada peça tem a sua medida, altura e giro. Com Animar ligado, as caixas andam na esteira e os veículos percorrem as rotas.',
+    img: '/guia/cena-kit.png', imgAlt: 'Estúdio da cena 3D com um galpão montado com piso, paredes, uma parede de blocos, laje com placas solares, esteira com caixas e um caminhão andando pela rota',
+    steps: [
+      'Abra uma Cena 3D (duplo clique no card) e use o grupo Peças de construção, no topo do catálogo.',
+      'Comece pelo Piso. Depois ponha as Paredes: em cada uma, ajuste Largura, Altura e Espessura em metros (deslizando ou digitando).',
+      'Use Elevação para subir a peça: a laje vai na altura do topo das paredes, o telhado em cima da laje, a placa solar em cima do telhado.',
+      'Gire com o controle de Giro (qualquer ângulo) e, na placa solar, ajuste a Inclinação.',
+      'Já tem uma casa ou galpão pronto na cena? Escolha e clique em Desmontar em peças: vira piso, paredes e cobertura soltos, no mesmo lugar.',
+      'Para dar vida: ponha uma Esteira, e ligue um caminhão a um ponto com uma ligação do tipo Rota. Deixe Animar ligado.',
+    ],
+    keys: [['R', 'gira 45°'], ['Alt + R', 'gira 5°'], ['PageUp / PageDown', 'sobe e desce 25 cm'], ['Setas', 'move 50 cm'], ['Alt + setas', 'move 5 cm'], ['D', 'duplica']],
+    tips: [
+      'Duplicar (D) e mover com as setas é o jeito mais rápido de levantar uma parede de blocos ou uma fileira de placas.',
+      'O material de cada peça muda nos botões Alvenaria, Concreto, Madeira, Metal, Vidro e Telha.',
+      'A IA também monta com peças: peça "levante um galpão de 12 por 8 com laje e seis placas solares".',
+      'O card no quadro mostra uma foto da cena; o movimento aparece dentro do estúdio.',
+    ],
+    ideas: ['Casa cômodo por cômodo', 'Galpão logístico', 'Telhado com placas solares', 'Linha de produção', 'Canteiro de obra'],
+  },
+  {
+    id: 'perfil', title: 'Perfil da pessoa: quem é, no que trabalha e como falar', icon: 'users', version: '0.24',
+    what: 'Clique em qualquer avatar para abrir o perfil: cargo, marcadores, os espaços em que a pessoa trabalha, o que ela fez por último e o canal de conversa. Dali você abre o espaço dela e acompanha.',
+    img: '/guia/perfil.png', imgAlt: 'Pop-up de perfil com avatar, nome, papel, cargo, marcadores, lista de espaços com progresso das etapas, última atividade e botão Abrir conversa',
+    steps: [
+      'Clique no avatar de alguém: no card do espaço, numa etapa, na atividade recente ou num card de tarefa.',
+      'Preencha o cargo, uma linha sobre a pessoa e os marcadores (digite e aperte Enter). O dono, os admins e a própria pessoa podem editar.',
+      'Em Trabalho, clique num espaço para abrir e ver o andamento das etapas dela.',
+      'Em Conversar, escolha o canal (Discord, Slack, WhatsApp…) e clique em Abrir conversa: o serviço abre no painel Conversas, com o seu login.',
+    ],
+    tips: [
+      'Os números vêm do que está guardado: etapas em que a pessoa é responsável e quantas estão prontas.',
+      'No card de tarefa, escreva o nome de alguém da equipe em Pessoas: o avatar do card também abre o perfil.',
+      'Hoje a equipe fica neste computador. Os campos já estão prontos para quando houver conta de empresa e sincronização.',
+    ],
+  },
+  {
+    id: 'arquivar', title: 'Arquivar ou excluir um espaço', icon: 'folder', version: '0.24',
+    what: 'Na tela inicial, cada espaço tem um menu de três pontinhos para arquivar ou excluir. Arquivar tira da frente sem apagar; excluir apaga de vez.',
+    img: '/guia/arquivar.png', imgAlt: 'Tela inicial com o menu de três pontinhos de um espaço aberto, mostrando Arquivar e Excluir',
+    steps: [
+      'Na tela inicial, passe o mouse no espaço e clique nos três pontinhos, no canto de cima.',
+      'Arquivar: o espaço sai da lista e vai para Arquivados. Nada é apagado.',
+      'Para ver ou trazer de volta, clique no filtro Arquivados e, no espaço, escolha Desarquivar.',
+      'Excluir: pede confirmação e apaga o espaço e as subtelas dele deste computador.',
+    ],
+    tips: ['Dentro do espaço, os mesmos botões ficam em Compartilhar.', 'Quer guardar uma cópia antes de excluir? Compartilhar → Exportar espaço.'],
+  },
+  {
+    id: 'transferencias', title: 'Progresso ao enviar e exportar arquivos', icon: 'upload', version: '0.24',
+    what: 'Ao soltar um arquivo no quadro ou exportar um manual, aparece um cartão no canto com o nome, a barra de progresso, o tamanho e o aviso de concluído.',
+    img: '/guia/transferencias.png', imgAlt: 'Quadro com um cartão no canto inferior direito mostrando manual-do-executor.pdf, barra verde cheia, Concluído e 2,5 MB guardado neste computador',
+    steps: [
+      'Arraste um arquivo para o quadro (ou use Enviar arquivo). O cartão mostra quanto já foi lido.',
+      'Quando termina, a barra fica verde e aparece Concluído, com o tamanho guardado.',
+      'Na exportação do manual em HTML, o cartão mostra cada passo: juntar o conteúdo, proteger com a senha e salvar.',
+      'O cartão some sozinho depois de alguns segundos, ou feche no X.',
+    ],
+    tips: ['A barra mostra o que de fato aconteceu. Quando não dá para medir, ela fica andando em vez de mostrar um número inventado.', 'Se algo der errado, o cartão fica vermelho com o motivo e não some sozinho.'],
+  },
+  {
     id: 'manual-html', title: 'Manual em HTML, com senha, e importar de volta', icon: 'doc', version: '0.23',
     what: 'Transforme um espaço em um arquivo .html que abre em qualquer navegador: capa com o mapa, menu, busca e uma página por etapa, com o que está dentro de cada uma. Com senha, o conteúdo vai cifrado. Quem tem o Trama importa o mesmo arquivo e continua o trabalho.',
     img: '/guia/manual-html.png', imgAlt: 'Manual aberto no navegador: menu lateral com as etapas, a página da etapa Boas-vindas com objetivo, o checklist de dentro da etapa e os botões Anterior e Próxima',

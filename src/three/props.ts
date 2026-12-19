@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { PROPS, type SceneItem } from '../data/scene';
+import { kitDims, PROPS, type KitMat, type SceneItem } from '../data/scene';
 
 export type MatKey =
   | 'body' | 'body2' | 'dark' | 'metal' | 'glass' | 'screen' | 'accent' | 'led' | 'solar' | 'wood' | 'card' | 'tire'
@@ -312,7 +312,8 @@ const B: Record<SceneItem['t'], Build> = {
     const L = Math.max(2, Math.min(12, i.n ?? 6));
     k.box(L, 0.12, 0.9, 0, 0.78, 0, 'body2', { r: 0.03 }); k.box(L - 0.1, 0.03, 0.7, 0, 0.9, 0, 'dark');
     for (let x = -L / 2 + 0.4; x < L / 2; x += 1.2) for (const z of [-0.38, 0.38]) k.box(0.07, 0.78, 0.07, x, 0, z, 'metal');
-    for (let x = -L / 2 + 0.6; x < L / 2 - 0.4; x += 1.4) box3(k, 0.5, 0.36, 0.42, x, 0.93, 0);
+    // cada caixa fica num grupo próprio: com a cena animada, elas andam pela esteira
+    for (let x = -L / 2 + 0.6; x < L / 2 - 0.4; x += 1.4) { const c = k.sub(x, 0.93, 0); box3(c, 0.5, 0.36, 0.42, 0, 0, 0); if (i.on !== false) c.g.userData.belt = { L, x0: x }; }
   },
   doca(k, i) {
     k.box(4, 4.6, 0.4, 0, 0, -0.4, 'body', { r: 0.02 });
@@ -563,7 +564,50 @@ const B: Record<SceneItem['t'], Build> = {
     b.box(0.16, 0.55, 0.06, -0.05, -0.45, 0.12, 'body', { rz: -0.5 });
     b.box(0.34, 0.12, 0.06, 0, -0.18, 0.12, 'body');
   },
+  /* ---- peças de construção: cada uma com a sua medida, para montar parte por parte ---- */
+  bloco(k, i) { const { w, h, d } = kitDims(i); k.box(w, h, d, 0, 0, 0, kmat(i, 'parede'), { r: 0.006 }); },
+  caixa(k, i) { const { w, h, d } = kitDims(i); box3(k, w, h, d, 0, 0, 0); },
+  parede(k, i) { const { w, h, d } = kitDims(i); k.box(w, h, d, 0, 0, 0, kmat(i, 'parede')); },
+  parede_porta(k, i) {
+    const { w, h, d } = kitDims(i), m = kmat(i, 'parede');
+    const pw = Math.min(0.9, w * 0.5), ph = Math.min(2.1, h * 0.8), lado = (w - pw) / 2;
+    if (lado > 0.01) { k.box(lado, h, d, -w / 2 + lado / 2, 0, 0, m); k.box(lado, h, d, w / 2 - lado / 2, 0, 0, m); }
+    if (h - ph > 0.01) k.box(pw, h - ph, d, 0, ph, 0, m);
+    k.box(pw - 0.06, ph - 0.03, Math.min(0.05, d * 0.5), 0, 0, 0, 'wood');
+  },
+  parede_janela(k, i) {
+    const { w, h, d } = kitDims(i), m = kmat(i, 'parede');
+    const jw = Math.min(1.6, w * 0.5), base = Math.min(0.95, h * 0.35), jh = Math.min(1.2, h * 0.42), lado = (w - jw) / 2;
+    if (lado > 0.01) { k.box(lado, h, d, -w / 2 + lado / 2, 0, 0, m); k.box(lado, h, d, w / 2 - lado / 2, 0, 0, m); }
+    k.box(jw, base, d, 0, 0, 0, m);
+    if (h - base - jh > 0.01) k.box(jw, h - base - jh, d, 0, base + jh, 0, m);
+    k.box(jw, jh, Math.min(0.03, d * 0.4), 0, base, 0, 'window');
+  },
+  piso(k, i) { const { w, h, d } = kitDims(i); k.box(w, h, d, 0, 0, 0, kmat(i, 'concreto')); },
+  telhado(k, i) { const { w, h, d } = kitDims(i); k.gable(w, d, h, 0, 0, 0, kmat(i, 'telha'), 0); },
+  telhado_agua(k, i) {
+    const { w, h, d } = kitDims(i);
+    const g = geo(`ta${q(w)},${q(d)},${q(h)}`, () => {
+      const e = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(-d / 2, h)]), { depth: w, bevelEnabled: false });
+      e.translate(0, 0, -w / 2); e.rotateY(Math.PI / 2); return e;
+    });
+    const mesh = new THREE.Mesh(g, PLACEHOLDER); mesh.userData.m = kmat(i, 'telha'); mesh.castShadow = true; mesh.receiveShadow = true; k.g.add(mesh);
+  },
+  pilar(k, i) { const { w, h, d } = kitDims(i); k.box(w, h, d, 0, 0, 0, kmat(i, 'concreto')); },
+  viga(k, i) { const { w, h, d } = kitDims(i); k.box(w, h, d, 0, 0, 0, kmat(i, 'concreto')); },
+  escada(k, i) {
+    const { w, h, d } = kitDims(i), n = Math.max(2, Math.min(30, Math.round(h / 0.18))), hs = h / n, ds = d / n, m = kmat(i, 'concreto');
+    for (let j = 0; j < n; j++) k.box(w, hs * (j + 1), ds, 0, 0, d / 2 - ds * (j + 0.5), m);
+  },
+  placa_solar(k, i) {
+    const { w, d } = kitDims(i), tilt = (Math.max(0, Math.min(80, i.inc ?? 15)) * Math.PI) / 180;
+    k.panel(w, d, 0, Math.sin(tilt) * d / 2 + 0.04, 0, tilt);
+  },
 };
+
+const KMAT: Record<KitMat, MatKey> = { parede: 'body', concreto: 'concrete', madeira: 'wood', metal: 'metal', vidro: 'glass', telha: 'roof', destaque: 'accent', escuro: 'dark' };
+/** Material de uma peça de construção: o escolhido, a cor de destaque quando em destaque, ou o padrão da peça. */
+function kmat(i: SceneItem, padrao: KitMat): MatKey { return i.hi ? 'accent' : KMAT[i.mat ?? padrao] ?? 'body'; }
 
 /** Monta uma peça. O grupo traz userData.id e userData.top (altura do rótulo). */
 export function buildProp(i: SceneItem): THREE.Group {
@@ -574,6 +618,6 @@ export function buildProp(i: SceneItem): THREE.Group {
   const s = i.s ?? 1; g.scale.setScalar(s);
   g.userData.id = i.id;
   const box = new THREE.Box3().setFromObject(g);
-  g.userData.top = Math.max(PROPS[i.t].h * s * 0.6, box.max.y);
+  g.userData.top = PROPS[i.t].kit ? box.max.y : Math.max(PROPS[i.t].h * s * 0.6, box.max.y);
   return g;
 }

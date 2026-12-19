@@ -8,7 +8,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const model = async (name) => {
   await page.goto(base + '/');
-  await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
+  await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
   await page.waitForTimeout(700);
   await page.mouse.click(700, 250); await page.keyboard.press('m');
   await page.waitForTimeout(300);

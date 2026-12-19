@@ -28,7 +28,7 @@ const WF = {
   },
 };
 await page.goto(base + '/');
-await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
+await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
 await page.waitForTimeout(700);
 await page.mouse.move(420, 260);
 await page.evaluate((t) => { const dt = new DataTransfer(); dt.setData('text/plain', t); window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true })); }, JSON.stringify(WF));

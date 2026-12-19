@@ -13,7 +13,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 let i = 1;
 for (const [cat, name] of list) {
   await page.goto(base + '/');
-  await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
+  await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
   await page.waitForTimeout(700);
   if (process.env.CLIP) { await page.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {}); await page.addStyleTag({ content: '.react-flow__minimap,[role=toolbar],.react-flow__controls,.structure-panel,.cv-float{display:none!important}' }); }
   await page.mouse.click(700, 250); await page.keyboard.press('m');

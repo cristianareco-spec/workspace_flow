@@ -13,7 +13,7 @@ await page.goto(base + '/');
 let i = 1;
 for (const name of names) {
   await page.goto(base + '/');
-  await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
+  await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
   await page.waitForTimeout(700);
   await page.mouse.click(700, 250); await page.keyboard.press('m');
   await page.waitForTimeout(400);

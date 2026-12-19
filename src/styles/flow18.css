@@ -847,3 +847,49 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 .xcard-tasks label button { border: 0; background: transparent; color: var(--text-2); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 2px; }
 .xcard-task-nova { border: 0; border-bottom: 1px dashed var(--border); background: transparent; color: var(--text); font: 400 13px var(--font); padding: 3px 0; outline: 0; }
 .xcard-task-nova:focus { border-bottom-color: var(--accent); border-bottom-style: solid; }
+
+/* ---------- 0.24 · Cena 3D: peças de construção ---------- */
+.sc-med { display: flex; align-items: center; gap: 6px; }
+.sc-med input[type="range"] { flex: 1; min-width: 0; }
+.sc-med input[type="number"] { width: 64px; height: 26px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 400 12.5px var(--font); padding: 0 6px; }
+.sc-mats { flex-wrap: wrap; }
+.sc-desm { align-self: flex-start; }
+
+/* ---------- 0.24 · Guia de uso: leitura confortável ---------- */
+.guia { grid-template-columns: 272px minmax(0, 1fr); gap: 40px; }
+.guia > .cfg-nav { gap: 2px; padding-bottom: 24px; }
+.guia .cfg-nav button { height: auto; min-height: 36px; padding: 8px 10px; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.38; }
+.guia .cfg-nav button > .ic { flex: none; margin-top: 2px; }
+.guia-nav-t { flex: 1; min-width: 0; }
+.guia .cfg-nav .guia-new { flex: none; margin-top: 1px; }
+.guia .cfg-nav .lbl { padding: 14px 10px 6px; font-size: 11px; letter-spacing: .08em; }
+.guia .cfg-nav .guia-sep { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 16px; }
+.guia-main { padding: 8px 8px 56px 0; gap: 28px; max-width: none; }
+.guia-main > * { max-width: 1040px; }
+.guia-hero { align-items: flex-start; gap: 20px; }
+.guia-ic { flex: none; width: 56px; height: 56px; border-radius: 16px; }
+.guia-ver { display: inline-block; font-size: 11px; letter-spacing: .08em; color: var(--accent); background: var(--accent-bg); padding: 4px 9px; border-radius: 999px; }
+.guia-titulo { margin: 12px 0 0; font-size: 30px; line-height: 1.18; font-weight: 650; letter-spacing: -.02em; text-wrap: balance; }
+.guia-lead { margin: 12px 0 0; font-size: 16.5px; line-height: 1.62; color: var(--text-2); max-width: 68ch; }
+.guia-shot { margin: 0; border-radius: 16px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 12px 40px rgb(0 0 0 / .08); }
+.guia-shot img { display: block; width: 100%; height: auto; }
+.guia-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.guia-side { display: flex; flex-direction: column; gap: 20px; }
+.guia-card { padding: 22px 24px 24px; border-radius: 16px; }
+.guia-card h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; font-size: 13px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.guia-steps { gap: 18px; }
+.guia-steps li { gap: 14px; font-size: 15px; line-height: 1.6; }
+.guia-steps li b { width: 28px; height: 28px; font-size: 13px; margin-top: -1px; }
+.guia-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.guia-list li { position: relative; padding-left: 18px; font-size: 14.5px; line-height: 1.6; color: var(--text); }
+.guia-list li::before { content: ''; position: absolute; left: 2px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.guia-keys { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; font-size: 14px; }
+.guia-keys > span { display: contents; }
+.guia-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.guia-chips .tag { padding: 5px 11px; font-size: 13px; }
+.guia-pe { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; padding-top: 24px; border-top: 1px solid var(--border); }
+.guia-pe button { display: flex; flex-direction: column; gap: 4px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); font: 550 14.5px/1.35 var(--font); text-align: left; cursor: pointer; transition: border-color .14s; }
+.guia-pe button:hover { border-color: var(--accent); }
+.guia-pe button.prox { text-align: right; align-items: flex-end; }
+.guia-pe small { font: 500 11px var(--mono, ui-monospace, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+@media (max-width: 1100px) { .guia-cols { grid-template-columns: 1fr; } .guia { grid-template-columns: 232px minmax(0, 1fr); gap: 24px; } .guia-titulo { font-size: 25px; } }

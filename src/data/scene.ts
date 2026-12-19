@@ -20,7 +20,9 @@ export type PropKind =
   // natureza
   | 'arvore' | 'planta' | 'lago'
   // sinalização
-  | 'selo';
+  | 'selo'
+  // peças de construção (0.24): montar parede por parede, bloco por bloco
+  | 'bloco' | 'parede' | 'parede_porta' | 'parede_janela' | 'piso' | 'telhado' | 'telhado_agua' | 'pilar' | 'viga' | 'escada' | 'placa_solar' | 'caixa';
 
 export type SceneStyle = 'clean' | 'realista' | 'neon' | 'traco';
 export type LinkKind = 'dados' | 'energia' | 'cabo' | 'tubo' | 'agua' | 'rota' | 'faixa';
@@ -41,7 +43,18 @@ export type SceneItem = {
   on?: boolean;
   /** fileiras de placas solares no telhado (prédios, casas, galpões) */
   solar?: number;
+  /** peças de construção: largura, altura e profundidade em metros (cada peça tem a sua medida) */
+  w?: number; h?: number; d?: number;
+  /** elevação acima do chão ou da plataforma, em metros (para empilhar: laje sobre parede, telhado sobre laje) */
+  y?: number;
+  /** inclinação em graus (placa solar avulsa) */
+  inc?: number;
+  /** material da peça de construção */
+  mat?: KitMat;
 };
+export const KIT_MATS = ['parede', 'concreto', 'madeira', 'metal', 'vidro', 'telha', 'destaque', 'escuro'] as const;
+export type KitMat = (typeof KIT_MATS)[number];
+export const KIT_MAT_LABEL: Record<KitMat, string> = { parede: 'Alvenaria', concreto: 'Concreto', madeira: 'Madeira', metal: 'Metal', vidro: 'Vidro', telha: 'Telha', destaque: 'Cor de destaque', escuro: 'Escuro' };
 export type ScenePlat = { id: string; x: number; z: number; w: number; d: number; y?: number; label?: string; sub?: string; tone?: 'claro' | 'destaque' | 'escuro' | 'grama' | 'asfalto' | 'vidro' };
 export type SceneLink = { id: string; a: string; b: string; kind?: LinkKind; label?: string; flow?: boolean; hi?: boolean };
 export type SceneData = {
@@ -69,9 +82,9 @@ export const SCENE_STYLES: { v: SceneStyle; t: string; d: string }[] = [
 export const ACCENTS = ['#39B54A', '#1E88E5', '#F26B1D', '#E53935', '#7E57C2', '#00ACC1', '#F4B400', '#111827'] as const;
 export const LINK_LABEL: Record<LinkKind, string> = { dados: 'Dados', energia: 'Energia', cabo: 'Cabo', tubo: 'Tubulação', agua: 'Água', rota: 'Rota / fluxo de pessoas', faixa: 'Faixa de cabos (entre andares)' };
 
-export type PropInfo = { label: string; group: PropGroup; w: number; d: number; h: number; n?: [number, number, number]; nLabel?: string; hint?: string };
-export type PropGroup = 'Tecnologia e dados' | 'Escritório e pessoas' | 'Logística' | 'Energia' | 'Construções' | 'Natureza e cidade';
-export const PROP_GROUPS: PropGroup[] = ['Tecnologia e dados', 'Escritório e pessoas', 'Logística', 'Energia', 'Construções', 'Natureza e cidade'];
+export type PropInfo = { label: string; group: PropGroup; w: number; d: number; h: number; n?: [number, number, number]; nLabel?: string; hint?: string; /** peça de construção: medidas livres (mínimo e máximo de cada lado, em metros) */ kit?: { min: number; max: number } };
+export type PropGroup = 'Peças de construção' | 'Tecnologia e dados' | 'Escritório e pessoas' | 'Logística' | 'Energia' | 'Construções' | 'Natureza e cidade';
+export const PROP_GROUPS: PropGroup[] = ['Peças de construção', 'Tecnologia e dados', 'Escritório e pessoas', 'Logística', 'Energia', 'Construções', 'Natureza e cidade'];
 
 /** Catálogo: rótulo, grupo e caixa aproximada (largura × profundidade × altura) para posicionar e enquadrar. */
 export const PROPS: Record<PropKind, PropInfo> = {
@@ -126,6 +139,18 @@ export const PROPS: Record<PropKind, PropInfo> = {
   planta: { label: 'Planta em vaso', group: 'Natureza e cidade', w: 0.7, d: 0.7, h: 1.1 },
   lago: { label: 'Lago / reservatório', group: 'Natureza e cidade', w: 6, d: 4, h: 0.3 },
   selo: { label: 'Selo com ícone (flutuando)', group: 'Natureza e cidade', w: 2, d: 0.4, h: 6, n: [2, 12, 5], nLabel: 'Altura (m)', hint: 'Círculo na cor de destaque com um raio no meio, preso por uma haste fina' },
+  bloco: { label: 'Bloco / tijolo', group: 'Peças de construção', w: 0.4, d: 0.2, h: 0.2, kit: { min: 0.05, max: 6 }, hint: 'A menor peça: empilhe para levantar o que quiser' },
+  parede: { label: 'Parede', group: 'Peças de construção', w: 4, d: 0.15, h: 2.8, kit: { min: 0.1, max: 40 } },
+  parede_porta: { label: 'Parede com porta', group: 'Peças de construção', w: 4, d: 0.15, h: 2.8, kit: { min: 0.1, max: 40 } },
+  parede_janela: { label: 'Parede com janela', group: 'Peças de construção', w: 4, d: 0.15, h: 2.8, kit: { min: 0.1, max: 40 } },
+  piso: { label: 'Piso / laje', group: 'Peças de construção', w: 4, d: 4, h: 0.15, kit: { min: 0.05, max: 60 } },
+  telhado: { label: 'Telhado de duas águas', group: 'Peças de construção', w: 4, d: 4, h: 1.4, kit: { min: 0.2, max: 60 } },
+  telhado_agua: { label: 'Telhado de uma água', group: 'Peças de construção', w: 4, d: 4, h: 1, kit: { min: 0.2, max: 60 } },
+  pilar: { label: 'Pilar', group: 'Peças de construção', w: 0.25, d: 0.25, h: 3, kit: { min: 0.05, max: 30 } },
+  viga: { label: 'Viga', group: 'Peças de construção', w: 4, d: 0.2, h: 0.3, kit: { min: 0.05, max: 40 } },
+  escada: { label: 'Escada', group: 'Peças de construção', w: 1, d: 3, h: 2.8, kit: { min: 0.3, max: 20 } },
+  placa_solar: { label: 'Placa solar (uma)', group: 'Peças de construção', w: 1.1, d: 2.2, h: 0.04, kit: { min: 0.3, max: 4 }, hint: 'Uma placa só: gire, incline e suba até o telhado' },
+  caixa: { label: 'Caixa', group: 'Peças de construção', w: 0.5, d: 0.45, h: 0.4, kit: { min: 0.1, max: 4 } },
 };
 export const PROP_KINDS = Object.keys(PROPS) as PropKind[];
 export const isProp = (v: unknown): v is PropKind => typeof v === 'string' && v in PROPS;
@@ -150,6 +175,7 @@ const ALIAS: Record<string, PropKind> = {
   'torre de transmissao': 'torre', linha: 'torre', eolica: 'turbina', vento: 'turbina', 'carro eletrico': 'carregador', ev: 'carregador',
   subestacao: 'transformador', quadro: 'medidor', edificio: 'predio', escritorios: 'predio', arranha_ceu: 'torre_vidro', centro_distribuicao: 'armazem',
   galpao: 'armazem', cd: 'armazem', mercado: 'loja', comercio: 'loja', residencia: 'casa', casa_solar: 'casa_moderna', industria: 'fabrica',
+  tijolo: 'bloco', muro: 'parede', porta: 'parede_porta', janela: 'parede_janela', laje: 'piso', chao: 'piso', telha: 'telhado', cobertura: 'telhado', coluna: 'pilar', degraus: 'escada', placa: 'placa_solar', modulo_solar: 'placa_solar', pacote: 'caixa',
   tree: 'arvore', vaso: 'planta', reservatorio: 'lago', agua: 'lago',
 };
 export function findProp(v: unknown): PropKind | undefined {
@@ -188,13 +214,56 @@ export const platTop = (p?: ScenePlat) => (p ? (p.y ?? 0) + 0.3 : 0);
 /** Caixa aproximada de uma peça (rotação de 90° troca largura e profundidade). */
 export function itemBox(i: SceneItem) {
   const info = PROPS[i.t], s = i.s ?? 1;
-  const r = Math.abs(Math.round(((i.ry ?? 0) % 180) / 90)) % 2 === 1;
-  let w = info.w, d = info.d;
+  const k = kitDims(i);
+  let w = k.w, d = k.d;
   if (i.t === 'painel_solar') d = 1.6 + (Math.max(1, i.n ?? 3) - 1) * 1.5;
   if (i.t === 'rack') w = 0.8 * Math.max(1, i.n ?? 1);
   if (i.t === 'carport') w = 2.7 * Math.max(1, i.n ?? 3) + 0.4;
   if (i.t === 'esteira') w = Math.max(2, i.n ?? 6);
-  return { w: (r ? d : w) * s, d: (r ? w : d) * s, h: info.h * s };
+  // giro livre: a caixa que envolve a peça girada
+  const a = ((i.ry ?? 0) * Math.PI) / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+  return { w: (w * c + d * sn) * s, d: (w * sn + d * c) * s, h: (info.kit ? k.h : info.h) * s };
+}
+
+/** Medidas de uma peça (as de construção têm medida própria; as outras usam a do catálogo). */
+export function kitDims(i: Pick<SceneItem, 't' | 'w' | 'h' | 'd'>) {
+  const info = PROPS[i.t];
+  if (!info.kit) return { w: info.w, h: info.h, d: info.d };
+  const lim = (v: number | undefined, padrao: number) => (Number.isFinite(v) ? Math.max(info.kit!.min, Math.min(info.kit!.max, v!)) : padrao);
+  return { w: lim(i.w, info.w), h: lim(i.h, info.h), d: lim(i.d, info.d) };
+}
+
+/** Construções que podem ser desmontadas em peças soltas. */
+export const DESMONTAVEIS: PropKind[] = ['casa', 'casa_moderna', 'loja', 'armazem', 'fabrica', 'hospital', 'predio'];
+/**
+ * Troca uma construção pronta por peças soltas no mesmo lugar: piso, quatro paredes (a da frente com
+ * porta, as dos lados com janela) e a cobertura. Assim dá para mexer em cada parte: tirar uma parede,
+ * subir um andar, trocar o telhado.
+ */
+export function desmontar(i: SceneItem): SceneItem[] {
+  if (!DESMONTAVEIS.includes(i.t)) return [i];
+  const info = PROPS[i.t], s = i.s ?? 1;
+  const W = info.w * s, D = info.d * s, esp = 0.2;
+  const comTelhado = i.t === 'casa';
+  const H = (i.t === 'predio' ? Math.max(2, i.n ?? 7) * 3 : comTelhado ? 3 : info.h) * s;
+  const a = ((i.ry ?? 0) * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+  const base = i.y ?? 0;
+  const nome = i.label || info.label;
+  // posição local (lx, lz) girada junto com a construção
+  const em = (lx: number, lz: number) => ({ x: +(i.x + lx * cos + lz * sin).toFixed(3), z: +(i.z - lx * sin + lz * cos).toFixed(3) });
+  const peca = (t: PropKind, lx: number, lz: number, giro: number, extra: Partial<SceneItem>): SceneItem => ({
+    id: newItemId(), t, ...em(lx, lz), ry: (((i.ry ?? 0) + giro) % 360 + 360) % 360, ...(i.p ? { p: i.p } : {}), ...extra,
+  });
+  return [
+    peca('piso', 0, 0, 0, { w: W, d: D, h: 0.15, y: base, mat: 'concreto', label: `${nome}: piso` }),
+    peca('parede_porta', 0, D / 2 - esp / 2, 0, { w: W, h: H, d: esp, y: base + 0.15, label: `${nome}: frente` }),
+    peca('parede', 0, -D / 2 + esp / 2, 0, { w: W, h: H, d: esp, y: base + 0.15 }),
+    peca('parede_janela', -W / 2 + esp / 2, 0, 90, { w: D - esp * 2, h: H, d: esp, y: base + 0.15 }),
+    peca('parede_janela', W / 2 - esp / 2, 0, 90, { w: D - esp * 2, h: H, d: esp, y: base + 0.15 }),
+    comTelhado
+      ? peca('telhado', 0, 0, 0, { w: W + 0.6, d: D + 0.6, h: 2.4 * s, y: base + 0.15 + H, mat: 'telha', label: `${nome}: telhado` })
+      : peca('piso', 0, 0, 0, { w: W + 0.3, d: D + 0.3, h: 0.2, y: base + 0.15 + H, mat: 'concreto', label: `${nome}: cobertura` }),
+  ];
 }
 
 /**
@@ -278,6 +347,7 @@ export function sceneFromSpec(p: Rec, base?: Partial<SceneData>): SceneData {
       return {
         id, t, p: area, x: nn(q.x_m), z: nn(q.z_m), ry: nn(q.giro), s: nn(q.escala), label: ss(q.rotulo ?? q.titulo), sub: ss(q.detalhe),
         hi: q.destaque !== undefined ? !!q.destaque : undefined, n: nn(q.quantidade), on: q.ligado !== undefined ? !!q.ligado : undefined, solar: nn(q.placas_teto),
+        w: nn(q.largura_m), h: nn(q.altura_m), d: nn(q.profundidade_m), y: nn(q.elevacao_m), inc: nn(q.inclinacao), mat: (KIT_MATS as readonly string[]).includes(String(q.material)) ? (q.material as KitMat) : undefined,
       };
     }).filter(Boolean) as (Omit<SceneItem, 'x' | 'z'> & { x?: number; z?: number })[];
     // com área, x_m/z_m são relativos ao centro da área
@@ -308,7 +378,7 @@ export function sceneToSpec(d: SceneData) {
     estilo: STY[d.style], destaque: d.accent, rotulos_cena: d.labels === 'off' ? 'nenhum' : d.labels, angulo: d.az, inclinacao: d.el, perspectiva: !!d.persp, fundo: d.bg,
     resumo: sceneSummary(d),
     areas: d.plats.map((p) => ({ ref: ref.get(p.id), nome: p.label, detalhe: p.sub, x_m: p.x, z_m: p.z, largura_m: p.w, profundidade_m: p.d, altura_m: p.y ?? 0, tom: p.tone ?? 'claro' })),
-    pecas: d.items.map((x) => ({ ref: ref.get(x.id), peca: x.t, rotulo: x.label, detalhe: x.sub, x_m: x.x, z_m: x.z, ...(x.p ? { area: ref.get(x.p) } : {}), ...(x.ry ? { giro: x.ry } : {}), ...(x.s && x.s !== 1 ? { escala: x.s } : {}), ...(x.hi ? { destaque: true } : {}), ...(x.n ? { quantidade: x.n } : {}), ...(x.solar ? { placas_teto: x.solar } : {}) })),
+    pecas: d.items.map((x) => ({ ref: ref.get(x.id), peca: x.t, rotulo: x.label, detalhe: x.sub, x_m: x.x, z_m: x.z, ...(x.p ? { area: ref.get(x.p) } : {}), ...(x.ry ? { giro: x.ry } : {}), ...(x.s && x.s !== 1 ? { escala: x.s } : {}), ...(x.hi ? { destaque: true } : {}), ...(x.w != null ? { largura_m: x.w } : {}), ...(x.h != null ? { altura_m: x.h } : {}), ...(x.d != null ? { profundidade_m: x.d } : {}), ...(x.y ? { elevacao_m: x.y } : {}), ...(x.inc ? { inclinacao: x.inc } : {}), ...(x.mat ? { material: x.mat } : {}), ...(x.n ? { quantidade: x.n } : {}), ...(x.solar ? { placas_teto: x.solar } : {}) })),
     ligacoes_cena: d.links.map((l) => ({ de: ref.get(l.a), para: ref.get(l.b), tipo: l.kind ?? 'dados', ...(l.label ? { rotulo: l.label } : {}) })),
     ...(d.legend?.length ? { legenda: d.legend.map((l) => ({ titulo: l.t, detalhe: l.s })) } : {}),
     ...(d.steps?.length ? { etapas: d.steps } : {}),

@@ -403,6 +403,17 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
+## Construir peça por peça, equipe e arquivar (0.24, em preparo)
+
+- **Cena 3D, peças de construção**: bloco, parede (lisa, com porta, com janela), piso/laje, telhado (uma e duas águas), pilar, viga, escada, placa solar avulsa e caixa. Cada peça tem largura, altura e profundidade próprias, elevação, giro livre e material. **Desmontar em peças** troca uma casa, galpão ou prédio pronto por piso, paredes e cobertura soltos.
+- **Cena viva**: com Animar ligado, as caixas andam nas esteiras e os veículos vão e voltam pelas ligações do tipo rota.
+- **Perfil da pessoa**: clicar num avatar abre cargo, marcadores, espaços e etapas da pessoa, última atividade e o canal de conversa (abre no painel Conversas). Dados reais do que está guardado; sem servidor.
+- **Card de tarefa** com subtarefas marcáveis.
+- **Arquivar e excluir espaço** pelo menu de cada espaço na tela inicial, com filtro Arquivados.
+- **Transferências**: cartão com progresso real ao enviar arquivo e ao exportar.
+- **Guia de uso** com layout novo: lista sem texto encavalado, novidades separadas, título e espaçamento maiores, anterior/próximo.
+- Testes: `tests/cena-kit-0.24.mjs`, `tests/cena-tela-0.24.mjs`, `tests/equipe-0.24.mjs`.
+
 ## Manual em HTML, senha e importação (0.23, em preparo)
 
 - Compartilhar → **Exportar manual em HTML**: um único `.html` com capa (mapa), menu, busca, uma página por etapa e a subtela de cada etapa. Abre sem internet e sem o Trama.

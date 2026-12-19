@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import {
-  ACCENTS, autoPlace, LINK_LABEL, newItemId, newLinkId, newPlatId, normScene, PROP_GROUPS, PROP_KINDS, PROPS, SCENE_STYLES,
+  ACCENTS, autoPlace, desmontar, DESMONTAVEIS, KIT_MATS, KIT_MAT_LABEL, kitDims, LINK_LABEL, newItemId, newLinkId, newPlatId, normScene, PROP_GROUPS, PROP_KINDS, PROPS, SCENE_STYLES,
   type LinkKind, type PropKind, type SceneData, type SceneItem, type ScenePlat,
 } from '../../data/scene';
 import type { SceneViewer } from '../../three/scene';
@@ -79,7 +79,7 @@ export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
     const onPlat = plat ?? (item?.p ? d.plats.find((p) => p.id === item.p) : undefined);
     // sem plataforma: procura lugar livre perto do centro da tela (área provisória de 60 × 60 m)
     const area: ScenePlat = onPlat ?? { id: '__tmp', x: c.x, z: c.z, w: 60, d: 60 };
-    const fresh = { id: newItemId(), t, p: area.id, label: PROPS[t].label } as Omit<SceneItem, 'x' | 'z'>;
+    const fresh = { id: newItemId(), t, p: area.id, ...(PROPS[t].kit ? {} : { label: PROPS[t].label }) } as Omit<SceneItem, 'x' | 'z'>;
     const placed = autoPlace([...d.items, fresh], [...d.plats, area]);
     const it = { ...placed.find((i) => i.id === fresh.id)!, ...(onPlat ? {} : { p: undefined }) };
     onChange({ items: [...d.items, it] }); setSel(it.id);
@@ -96,6 +96,13 @@ export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
   const duplicate = () => {
     if (item) { const n = { ...item, id: newItemId(), x: item.x + 1.5, z: item.z + 1.5 }; onChange({ items: [...d.items, n] }); setSel(n.id); }
   };
+  /** Troca a construção pronta pelas peças soltas (piso, paredes, cobertura) no mesmo lugar. */
+  const desmontarItem = () => {
+    if (!item) return;
+    const pecas = desmontar(item);
+    onChange({ items: [...d.items.filter((i) => i.id !== item.id), ...pecas], links: d.links.filter((l) => l.a !== item.id && l.b !== item.id) });
+    setSel(pecas[0].id);
+  };
   const links = d.links.filter((l) => sel && (l.a === sel || l.b === sel));
   const nameOf = (id: string) => { const i = d.items.find((x) => x.id === id); if (i) return i.label || PROPS[i.t].label; return d.plats.find((p) => p.id === id)?.label ?? 'Área'; };
 
@@ -107,10 +114,11 @@ export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
       if (!sel) return;
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); remove(sel); }
       else if (e.key.toLowerCase() === 'd' && item) { e.preventDefault(); e.stopPropagation(); duplicate(); }
-      else if (e.key.toLowerCase() === 'r' && item) { e.stopPropagation(); setItem({ ry: ((item.ry ?? 0) + (e.shiftKey ? -45 : 45)) % 360 }); }
+      else if (e.key.toLowerCase() === 'r' && item) { e.stopPropagation(); const g = e.altKey ? 5 : 45; setItem({ ry: (((item.ry ?? 0) + (e.shiftKey ? -g : g)) % 360 + 360) % 360 }); }
+      else if ((e.key === 'PageUp' || e.key === 'PageDown') && item) { e.preventDefault(); e.stopPropagation(); const st = e.altKey ? 0.05 : e.shiftKey ? 1 : 0.25; setItem({ y: Math.max(0, +((item.y ?? 0) + (e.key === 'PageUp' ? st : -st)).toFixed(2)) }); }
       else if (e.key.startsWith('Arrow')) {
         e.preventDefault(); e.stopPropagation();
-        const st = e.shiftKey ? 2 : 0.5, dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, dz = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
+        const st = e.altKey ? 0.05 : e.shiftKey ? 2 : 0.5, dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, dz = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
         if (item) setItem({ x: item.x + dx, z: item.z + dz });
         else if (plat) onChange({ plats: d.plats.map((p) => (p.id === plat.id ? { ...p, x: p.x + dx, z: p.z + dz } : p)), items: d.items.map((i) => (i.p === plat.id ? { ...i, x: i.x + dx, z: i.z + dz } : i)) });
       }
@@ -144,7 +152,7 @@ export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
             <button onClick={() => viewer.current?.view(90, 12)}>Lado</button>
           </div>
           <button className={`btn g ${d.persp ? 'on' : ''}`} aria-pressed={!!d.persp} onClick={() => onChange({ persp: !d.persp })} title="Perspectiva (desligada: isométrica, como as ilustrações técnicas)">Perspectiva</button>
-          <button className={`btn g ${anim ? 'on' : ''}`} aria-pressed={anim} onClick={() => setAnim((v) => !v)} title="Fluxo nas ligações e turbinas girando"><Icon name="play" size={13} />Animar</button>
+          <button className={`btn g ${anim ? 'on' : ''}`} aria-pressed={anim} onClick={() => setAnim((v) => !v)} title="Cena viva: caixas andando nas esteiras, veículos indo e voltando pelas rotas, fluxo nas ligações e turbinas girando"><Icon name="play" size={13} />Animar</button>
           <button className="btn" disabled={!ready} onClick={() => { const png = viewer.current?.snapshot(1600); if (png) onInsertImage(png); }}><Icon name="img" />Inserir imagem</button>
           <button className="btn g i" aria-label="Fechar estúdio" title="Fechar (Esc)" onClick={onClose}><Icon name="x" /></button>
         </div>
@@ -152,7 +160,7 @@ export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
       <div className="v3-stage">
         <div ref={host} className="bs-gl" />
         {err && <div className="bs-err" role="alert">{err}</div>}
-        {!d.items.length && !d.plats.length && <div className="sc-empty">Escolha peças à esquerda ou peça à IA: “monte um data center com suporte, processamento, armazenamento e distribuição”.</div>}
+        {!d.items.length && !d.plats.length && <div className="sc-empty">Comece pelas Peças de construção (piso, paredes, telhado) e monte parte por parte. Ou peça à IA: “monte um data center com suporte, processamento, armazenamento e distribuição”.</div>}
 
         <aside className="v3-panel left sc-cat" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
           <input className="sc-search" placeholder="Procurar peça…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={stop} aria-label="Procurar peça" />
@@ -174,16 +182,39 @@ export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
             <Field label="Detalhe"><textarea rows={2} value={item.sub ?? ''} onChange={(e) => setItem({ sub: e.target.value || undefined })} onKeyDown={stop} /></Field>
             <div className="v3-ctl">
               <button className={`sp-tg${item.hi ? ' on' : ''}`} role="switch" aria-checked={!!item.hi} onClick={() => setItem({ hi: !item.hi })}><i />Destaque</button>
+              {(item.t === 'esteira') && <button className={`sp-tg${item.on !== false ? ' on' : ''}`} role="switch" aria-checked={item.on !== false} onClick={() => setItem({ on: item.on === false })}><i />Caixas andando</button>}
               {(item.t === 'turbina') && <button className={`sp-tg${item.on !== false ? ' on' : ''}`} role="switch" aria-checked={item.on !== false} onClick={() => setItem({ on: item.on === false })}><i />Girando</button>}
             </div>
             {PROPS[item.t].n && <Field label={`${PROPS[item.t].nLabel} · ${item.n ?? PROPS[item.t].n![2]}`}><input type="range" min={PROPS[item.t].n![0]} max={PROPS[item.t].n![1]} value={item.n ?? PROPS[item.t].n![2]} onChange={(e) => setItem({ n: Number(e.target.value) })} /></Field>}
             {BUILDINGS.has(item.t) && <Field label={`Placas no telhado · ${item.solar ?? 0} fileiras`}><input type="range" min={0} max={6} value={item.solar ?? 0} onChange={(e) => setItem({ solar: Number(e.target.value) })} /></Field>}
-            <Field label={`Tamanho · ${Math.round((item.s ?? 1) * 100)}%`}><input type="range" min={0.4} max={3} step={0.1} value={item.s ?? 1} onChange={(e) => setItem({ s: Number(e.target.value) })} /></Field>
-            <div className="v3-ctl">
-              <span className="v3-lb">Giro {item.ry ?? 0}°</span>
-              <button className="btn sm g" onClick={() => setItem({ ry: ((item.ry ?? 0) - 45 + 360) % 360 })}><Icon name="undo" size={12} />45°</button>
-              <button className="btn sm g" onClick={() => setItem({ ry: ((item.ry ?? 0) + 45) % 360 })}><Icon name="redo" size={12} />45°</button>
-            </div>
+            {PROPS[item.t].kit ? (() => {
+              const k = kitDims(item), lim = PROPS[item.t].kit!;
+              const lado = (rot: string, c: 'w' | 'h' | 'd', v: number) => (
+                <Field label={`${rot} · ${v.toFixed(2).replace('.', ',')} m`}>
+                  <div className="sc-med">
+                    <input type="range" min={lim.min} max={Math.min(lim.max, Math.max(4, v * 2.5))} step={0.05} value={v} aria-label={rot} onChange={(e) => setItem({ [c]: Number(e.target.value) })} />
+                    <input type="number" min={lim.min} max={lim.max} step={0.05} value={v} aria-label={`${rot} em metros`} onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n > 0) setItem({ [c]: n }); }} onKeyDown={stop} />
+                  </div>
+                </Field>
+              );
+              return <>
+                {lado('Largura', 'w', k.w)}
+                {item.t !== 'placa_solar' && lado('Altura', 'h', k.h)}
+                {lado(item.t.startsWith('parede') ? 'Espessura' : 'Profundidade', 'd', k.d)}
+                {item.t === 'placa_solar'
+                  ? <Field label={`Inclinação · ${item.inc ?? 15}°`}><input type="range" min={0} max={80} step={1} value={item.inc ?? 15} onChange={(e) => setItem({ inc: Number(e.target.value) })} /></Field>
+                  : item.t !== 'caixa' && <div className="v3-ctl sc-mats" role="radiogroup" aria-label="Material">{KIT_MATS.map((m) => <button key={m} role="radio" aria-checked={item.mat === m} className={`sp-chip${item.mat === m ? ' on' : ''}`} onClick={() => setItem({ mat: item.mat === m ? undefined : m })}>{KIT_MAT_LABEL[m]}</button>)}</div>}
+              </>;
+            })() : <Field label={`Tamanho · ${Math.round((item.s ?? 1) * 100)}%`}><input type="range" min={0.4} max={3} step={0.1} value={item.s ?? 1} onChange={(e) => setItem({ s: Number(e.target.value) })} /></Field>}
+            <Field label={`Elevação · ${(item.y ?? 0).toFixed(2).replace('.', ',')} m do chão`}><input type="range" min={0} max={Math.max(12, (item.y ?? 0) * 1.5)} step={0.05} value={item.y ?? 0} onChange={(e) => setItem({ y: Number(e.target.value) || undefined })} /></Field>
+            <Field label={`Giro · ${Math.round(item.ry ?? 0)}°`}>
+              <div className="sc-med">
+                <input type="range" min={0} max={359} step={1} value={item.ry ?? 0} aria-label="Giro" onChange={(e) => setItem({ ry: Number(e.target.value) })} />
+                <button className="btn sm g" title="Girar 45° para a esquerda" onClick={() => setItem({ ry: ((item.ry ?? 0) - 45 + 360) % 360 })}><Icon name="undo" size={12} /></button>
+                <button className="btn sm g" title="Girar 45° para a direita (tecla R)" onClick={() => setItem({ ry: ((item.ry ?? 0) + 45) % 360 })}><Icon name="redo" size={12} /></button>
+              </div>
+            </Field>
+            {DESMONTAVEIS.includes(item.t) && <button className="btn sm sc-desm" onClick={desmontarItem} title="Troca esta construção por piso, paredes e cobertura soltos, para mexer em cada parte"><Icon name="frame" size={13} />Desmontar em peças</button>}
             {d.plats.length > 0 && <Field label="Sobre a área">
               <select value={item.p ?? ''} onChange={(e) => setItem({ p: e.target.value || undefined })}>
                 <option value="">Chão</option>
@@ -200,7 +231,7 @@ export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
             <div className="v3-ctl">{TONES.map((t) => <button key={t.v} className={`sp-chip${(plat.tone ?? 'claro') === t.v ? ' on' : ''}`} onClick={() => setPlat({ tone: t.v })}>{t.t}</button>)}</div>
           </> : <>
             <div className="v3-h">Cena</div>
-            <div className="v3-note">Clique numa peça para editar. Arraste a peça escolhida para mover. Teclas: R gira, D duplica, Delete apaga, setas movem.</div>
+            <div className="v3-note">Clique numa peça para editar. Arraste a peça escolhida para mover. Teclas: R gira, D duplica, Delete apaga, setas movem, PageUp e PageDown sobem e descem. Com Alt, o passo fica fino (5 cm, 5°).</div>
             <Field label="Rótulos">
               <div className="v3-ctl">{(['nomes', 'numeros', 'off'] as const).map((m) => <button key={m} className={`sp-chip${d.labels === m ? ' on' : ''}`} onClick={() => onChange({ labels: m })}>{m === 'nomes' ? 'Nomes' : m === 'numeros' ? 'Números' : 'Nenhum'}</button>)}</div>
             </Field>
