@@ -33,6 +33,33 @@ export const GUIA: Topic[] = [
     ],
   },
   {
+    id: 'edicao-visual', title: 'Edição visual da interface', icon: 'pen', version: '0.19',
+    what: 'A tela real do seu projeto de um lado, o código do outro. Clique num botão, texto ou cartão da tela, mude tamanho, espaços e cores com o mouse, veja na hora e salve direto no arquivo de estilo.',
+    img: '/guia/edicao-visual.png', imgAlt: 'Editor de código ligado ao card da interface; um botão laranja selecionado com bolinhas de arrastar e o painel de tamanho, espaços e cores ao lado',
+    steps: [
+      'Deixe o projeto rodando (npm run dev no card de terminal). No editor, o globo abre a interface num card ao lado.',
+      'No card da interface, toque em Editar visual e clique em qualquer elemento da tela.',
+      'Arraste as bolinhas para mudar largura e altura, ou use o painel: espaço por dentro, espaço por fora, cantos, cores e texto. A tela muda na hora.',
+      'Celular, Tablet e Desktop trocam o tamanho da tela. Com Só no celular marcado, a mudança vale apenas para telas pequenas.',
+      'Salvar no código grava na regra CSS daquele elemento, dentro da pasta do projeto. Desfazer volta ao que estava antes de salvar.',
+      'Quando o estilo não vem de um arquivo CSS (Tailwind, estilo dentro do componente), o botão vira Pedir para a IA aplicar: o Trama monta o pedido exato com o elemento e os valores.',
+      'Segurança: só liga em endereços do próprio computador (localhost). Em sites de terceiros o botão nem aparece.',
+    ],
+  },
+  {
+    id: 'oficina-codigo', title: 'Oficina de código: dividir, depurar e voltar atrás', icon: 'cpu', version: '0.19',
+    what: 'O editor ganhou o que faltava para programar de verdade, pensado para quem programa com IA: ver o que mudou, desfazer por arquivo, guardar pontos de restauração e rodar o programa parando linha a linha.',
+    img: '/guia/depurador.png', imgAlt: 'Editor dividido em dois arquivos, com a lista de pastas, uma linha pausada em destaque e o painel do depurador mostrando variáveis e o caminho até ali',
+    steps: [
+      'Dividir: o botão de dois painéis (Ctrl+\\) mostra dois arquivos lado a lado no mesmo card.',
+      'Ir para a definição: Ctrl+clique ou F12 num nome. Ctrl+T procura funções, componentes e tabelas do projeto inteiro. O autocompletar sugere os nomes do seu projeto.',
+      'Renomear e apagar: na lista de pastas (Ctrl+B), passe o mouse no arquivo. Apagar pede confirmação e manda para a lixeira do computador.',
+      'Depurar (F5): clique no número da linha para marcar onde parar. O programa roda e para ali, mostrando o valor de cada variável. F10 anda uma linha, F11 entra na função. Funciona com JavaScript e TypeScript.',
+      'O que mudou: no card de arquivos, clique num arquivo alterado para ver linha a linha. Dali dá para abrir no editor, pedir à IA para explicar ou desfazer só aquele arquivo.',
+      'Pontos de restauração: toque em Guardar agora antes de deixar a IA mexer. Se der errado, Voltar devolve o projeto inteiro àquele momento, sem bagunçar o histórico do Git.',
+    ],
+  },
+  {
     id: 'sessoes-nuvem', title: 'Sessões de IA na nuvem (Claude, Codex…)', icon: 'globe', version: '0.19',
     what: 'Acompanhe o que os agentes estão fazendo no seu repositório: cada ramo de agente aparece com os commits, os arquivos mexidos e o pull request.',
     img: '/guia/sessoes-nuvem.png', imgAlt: 'Card escuro com dois ramos de agentes; o primeiro aberto mostra commits, arquivos alterados e o pull request',

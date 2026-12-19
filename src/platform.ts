@@ -81,7 +81,21 @@ type Bridge = {
     commit: (root: string, mensagem: string) => Promise<ProjGit>;
     push: (root: string) => Promise<ProjGit>;
     env: (root: string) => Promise<{ arquivo: string; criado: boolean; ignorado: boolean; protegido: boolean }>;
+    symbols: (root: string) => Promise<ProjSymbol[]>;
+    rename: (root: string, de: string, para: string) => Promise<{ caminho: string }>;
+    remove: (root: string, file: string) => Promise<{ ok: boolean }>;
+    diff: (root: string, file: string) => Promise<{ novo: boolean; patch: string }>;
+    undo: (root: string, file: string) => Promise<ProjGit>;
+    points: (root: string) => Promise<ProjPoint[]>;
+    point: (root: string, nome: string) => Promise<ProjPoint[]>;
+    restore: (root: string, id: string) => Promise<ProjGit>;
     onProgress: (cb: (root: string, p: ProjProgress) => void) => () => void;
+  };
+  /** Depurador de Node: roda um arquivo, pausa nas linhas marcadas e mostra as variáveis. */
+  dbg: {
+    start: (root: string, file: string, pontos: { file: string; line: number }[]) => Promise<{ id: string }>;
+    cmd: (id: string, cmd: 'continuar' | 'passo' | 'entrar' | 'sair' | 'parar' | 'pontos', arg?: { file: string; line: number }[]) => Promise<boolean>;
+    onEvent: (cb: (id: string, ev: DbgEvent) => void) => () => void;
   };
   dev: {
     pick: () => Promise<string | null>;
@@ -161,6 +175,10 @@ type Bridge = {
 
 export type AgentId = 'claude' | 'codex' | 'gemini';
 export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'npm' | 'gh' | 'n8n' | 'teleport';
+export type ProjSymbol = { nome: string; tipo: string; linha: number; trecho: string; arquivo: string };
+export type ProjPoint = { id: string; sha: string; quando: string; nome: string };
+export type DbgPause = { tipo: 'pausa'; arquivo: string; linha: number; motivo: 'erro' | 'parada'; pilha: { fn: string; arquivo: string; linha: number }[]; vars: { nome: string; valor: string; onde: string }[] };
+export type DbgEvent = DbgPause | { tipo: 'saida'; texto: string; erro?: boolean } | { tipo: 'rodando' } | { tipo: 'fim'; codigo: number | null };
 export type ProjGit = { ramo: string; aFrente: number; atras: number; remoto: boolean; total: number; arquivos: { st: string; file: string; segredo: boolean }[] };
 export type GhBranch = { nome: string; agente: string; sha: string; msg: string; autor: string; quando: string; aFrente: number; atras: number; commits: { sha: string; msg: string; quando: string }[]; arquivos: { file: string; status: string; add: number; del: number; patch?: string }[]; pr?: { number: number; url: string; state: string; draft: boolean }; url: string };
 export type TermState = { buffer: string; running: boolean; preset?: TermPreset; cwd?: string };

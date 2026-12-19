@@ -6,13 +6,15 @@
  * O conteúdo dos arquivos fica só na memória do card: nunca entra no quadro salvo nem vai para a IA.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { EditorState } from '@codemirror/state';
-import type { EditorView } from '@codemirror/view';
+import type { EditorState, Extension, RangeSet, StateEffectType, StateField } from '@codemirror/state';
+import type { DecorationSet, EditorView, GutterMarker } from '@codemirror/view';
+import type { CompletionContext } from '@codemirror/autocomplete';
+import { useChatUI } from '../../components/ChatDock';
 import { useReactFlow } from '@xyflow/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
-import { desktop, type GhBranch, type ProjEntry, type ProjGit } from '../../platform';
+import { desktop, type DbgPause, type GhBranch, type ProjEntry, type ProjGit, type ProjPoint, type ProjSymbol } from '../../platform';
 import { AGENT_ICON, iconOf, visivel } from './fileIcons';
 import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
@@ -63,11 +65,31 @@ let cmP: Promise<CM> | null = null;
 const loadCM = () => (cmP ??= Promise.all([import('codemirror'), import('@codemirror/state'), import('@codemirror/view'), import('@codemirror/commands'), import('@codemirror/theme-one-dark'), import('@codemirror/language-data'), import('@codemirror/language'), import('@codemirror/autocomplete')])
   .then(([cm, st, vw, cmd, theme, data, lg, ac]) => ({ cm, st, vw, cmd, theme, data, lg, ac })));
 type Meta = { linguagem: string; cor: string; area: string };
+/** Símbolos do projeto por pasta: alimentam o autocompletar e o "ir para a definição". */
+const SYMS = new Map<string, ProjSymbol[]>();
+const demoSyms = (): ProjSymbol[] => Object.entries(DEMO_FILES).flatMap(([arquivo, src]) => src.split('\n').flatMap((l, i) => { const m = /(?:function|class|type|def)\s+([A-Za-z_]\w*)/.exec(l); return m ? [{ nome: m[1], tipo: /type/.test(l) ? 'tipo' : 'função', linha: i + 1, trecho: l.trim(), arquivo }] : []; }));
+async function loadSyms(root: string) { try { SYMS.set(root, desktop?.proj && root ? await desktop.proj.symbols(root) : demoSyms()); } catch { /* fica com o que tinha */ } }
+type Extra = { bp: Extension; bpField: StateField<RangeSet<GutterMarker>>; pause: StateEffectType<number | null>; pauseExt: Extension };
+let extra: Extra | null = null;
+/** Bolinha vermelha na margem (ponto de parada) e a linha onde o programa está pausado. */
+function extras(c: CM): Extra {
+  if (extra) return extra;
+  const { StateEffect, StateField, RangeSet } = c.st; const { GutterMarker, gutter, Decoration, EditorView: EV } = c.vw;
+  const toggle = StateEffect.define<{ pos: number; on: boolean }>({ map: (v, m) => ({ pos: m.mapPos(v.pos), on: v.on }) });
+  const marker = new (class extends GutterMarker { toDOM() { const e = document.createElement('i'); e.className = 'cm-bp-dot'; return e; } })();
+  const bpField = StateField.define<RangeSet<GutterMarker>>({ create: () => RangeSet.empty, update(set, tr) { set = set.map(tr.changes); for (const e of tr.effects) if (e.is(toggle)) set = e.value.on ? set.update({ add: [marker.range(e.value.pos)] }) : set.update({ filter: (from) => from !== e.value.pos }); return set; } });
+  const flip = (view: EditorView, line: { from: number }) => { let has = false; view.state.field(bpField).between(line.from, line.from, () => { has = true; }); view.dispatch({ effects: toggle.of({ pos: line.from, on: !has }) }); return true; };
+  const bp = [bpField, gutter({ class: 'cm-bp', markers: (v) => v.state.field(bpField), initialSpacer: () => marker, domEventHandlers: { mousedown: flip } }), c.vw.lineNumbers({ domEventHandlers: { mousedown: flip } })];
+  const pause = StateEffect.define<number | null>();
+  const pauseField = StateField.define<DecorationSet>({ create: () => Decoration.none, update(v, tr) { v = v.map(tr.changes); for (const e of tr.effects) if (e.is(pause)) v = e.value && e.value <= tr.state.doc.lines ? Decoration.set([Decoration.line({ class: 'cm-paused' }).range(tr.state.doc.line(e.value).from)]) : Decoration.none; return v; }, provide: (f) => EV.decorations.from(f) });
+  return (extra = { bp, bpField, pause, pauseExt: pauseField });
+}
+const bpLines = (st: EditorState): number[] => { if (!extra) return []; const out: number[] = []; const it = st.field(extra.bpField, false)?.iter(); while (it && it.value) { out.push(st.doc.lineAt(it.from).number); it.next(); } return out; };
 /** Um arquivo aberto: o estado do editor (texto, desfazer, cursor), a data do disco e se há alteração por salvar. */
 type Buf = { state: EditorState; mtime: number; dirty: boolean; meta: Meta };
 /** Os arquivos abertos de cada card ficam fora do componente: sobrevivem quando o card sai da tela e volta. */
 const BUFS = new Map<string, Map<string, Buf>>();
-const HOOKS = new Map<string, { change: (file: string) => void; save: () => void; pos: (l: number, c: number, sel: number) => void }>();
+const HOOKS = new Map<string, { change: (file: string) => void; save: () => void; pos: (l: number, c: number, sel: number) => void; goto: (word: string) => void; focus: (file: string) => void; bps: () => void }>();
 const bufsOf = (id: string) => { let m = BUFS.get(id); if (!m) { m = new Map(); BUFS.set(id, m); } return m; };
 const DEMO_FILES: Record<string, string> = {
   'app/page.tsx': "import { Vitrine } from '../src/components/Vitrine';\nimport { buscarProdutos } from '../src/lib/produtos';\n\n// Exemplo: no app de desktop, este editor abre e salva os arquivos da sua pasta.\nexport default async function Inicio() {\n  const produtos = await buscarProdutos({ destaque: true });\n  return (\n    <main className=\"pagina\">\n      <h1>Loja</h1>\n      <Vitrine itens={produtos} />\n    </main>\n  );\n}\n",
@@ -79,18 +101,32 @@ const DEMO_FILES: Record<string, string> = {
 const demoText = (f: string) => DEMO_FILES[f] ?? `// ${f}\n// Exemplo: no app de desktop, este editor abre e salva os arquivos da sua pasta.\n`;
 const demoArea = (f: string) => (/\.(py)$/.test(f) || f.startsWith('server') ? 'back' : /\.sql$/.test(f) ? 'dados' : 'front');
 
-async function makeState(c: CM, id: string, file: string, text: string) {
+async function makeState(c: CM, id: string, root: string, file: string, text: string) {
+  const x = extras(c);
+  const wordAt = (st: EditorState, pos: number) => { const w = st.wordAt(pos); return w ? st.sliceDoc(w.from, w.to) : ''; };
   const desc = c.lg.LanguageDescription.matchFilename(c.data.languages, file.split('/').pop() ?? file);
   const sup = desc ? await desc.load().catch(() => null) : null;
   return c.st.EditorState.create({
     doc: text,
     extensions: [
-      c.cm.basicSetup, c.theme.oneDark, ...(sup ? [sup] : []),
-      c.st.EditorState.languageData.of(() => [{ autocomplete: c.ac.completeAnyWord }]),
+      x.bp, c.cm.basicSetup, c.theme.oneDark, ...(sup ? [sup] : []), x.pauseExt,
+      c.st.EditorState.languageData.of(() => [{ autocomplete: c.ac.completeAnyWord }, {
+        autocomplete: (ctx: CompletionContext) => {
+          const w = ctx.matchBefore(/[\w$]+/); if (!w || (w.from === w.to && !ctx.explicit) || w.to - w.from < 2) return null;
+          const seen = new Set<string>(); const options = [];
+          for (const sy of SYMS.get(root) ?? []) { if (seen.has(sy.nome)) continue; seen.add(sy.nome); options.push({ label: sy.nome, type: sy.tipo === 'função' ? 'function' : sy.tipo === 'classe' ? 'class' : sy.tipo === 'tipo' ? 'type' : 'variable', detail: sy.arquivo.split('/').pop(), boost: sy.arquivo === file ? 2 : 1 }); if (options.length > 3000) break; }
+          return { from: w.from, options, validFor: /^[\w$]*$/ };
+        },
+      }]),
+      c.cm.EditorView.domEventHandlers({
+        mousedown: (e, v) => { if (!(e.ctrlKey || e.metaKey)) return false; const pos = v.posAtCoords({ x: e.clientX, y: e.clientY }); const w = pos == null ? '' : wordAt(v.state, pos); if (!w) return false; e.preventDefault(); HOOKS.get(id)?.goto(w); return true; },
+        focus: () => { HOOKS.get(id)?.focus(file); return false; },
+      }),
       c.st.EditorState.tabSize.of(2),
-      c.vw.keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => { HOOKS.get(id)?.save(); return true; } }, c.cmd.indentWithTab]),
+      c.vw.keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => { HOOKS.get(id)?.save(); return true; } }, { key: 'F12', run: (v) => { const w = wordAt(v.state, v.state.selection.main.head); if (w) HOOKS.get(id)?.goto(w); return true; } }, c.cmd.indentWithTab]),
       c.cm.EditorView.updateListener.of((u) => {
         if (u.docChanged) HOOKS.get(id)?.change(file);
+        if (u.transactions.some((t) => t.effects.length)) HOOKS.get(id)?.bps();
         if (u.selectionSet || u.docChanged) { const m = u.state.selection.main, ln = u.state.doc.lineAt(m.head); HOOKS.get(id)?.pos(ln.number, m.head - ln.from + 1, Math.abs(m.to - m.from)); }
       }),
       c.cm.EditorView.theme({ '&': { height: '100%', fontSize: '12.5px', backgroundColor: 'transparent' }, '.cm-scroller': { fontFamily: 'var(--mono)', lineHeight: '1.55' }, '.cm-gutters': { backgroundColor: 'transparent', border: 'none' } }),
@@ -99,7 +135,9 @@ async function makeState(c: CM, id: string, file: string, text: string) {
 }
 
 /** Árvore de pastas dentro do editor (a mesma leitura do card Arquivos do projeto). */
-function MiniTree({ root, atual, onOpen }: { root: string; atual: string; onOpen: (f: string) => void }) {
+function MiniTree({ root, atual, onOpen, onMoved, onGone }: { root: string; atual: string; onOpen: (f: string) => void; onMoved: (de: string, para: string) => void; onGone: (f: string) => void }) {
+  const [ren, setRen] = useState('');
+  const [nome, setNome] = useState('');
   const real = !!(desktop?.proj && root);
   const [dirs, setDirs] = useState<Record<string, ProjEntry[]>>({});
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -115,7 +153,12 @@ function MiniTree({ root, atual, onOpen }: { root: string; atual: string; onOpen
       <button className={`fx-row${e.pesada ? ' dim' : ''}${e.caminho === atual ? ' cur' : ''}`} style={{ paddingLeft: 6 + depth * 12 }} onClick={() => (e.pasta ? toggle(e.caminho) : onOpen(e.caminho))} title={e.caminho}>
         {e.pasta ? <span className={`fx-caret${open.has(e.caminho) ? ' on' : ''}`}><Icon name="chev-r" size={12} /></span> : <span className="fx-caret" />}
         {e.pasta ? <span className="fx-dir"><Icon name="folder" size={14} /></span> : <FileBadge file={e.nome} cor={e.cor} />}
-        <span className="ell">{e.nome}</span>
+        {ren === e.caminho ? <input className="cd-ren" autoFocus value={nome} aria-label={`Novo nome de ${e.nome}`} onClick={(ev) => ev.stopPropagation()} onChange={(ev) => setNome(ev.target.value)} onBlur={() => setRen('')}
+          onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === 'Escape') setRen(''); if (ev.key === 'Enter') { const para = [...e.caminho.split('/').slice(0, -1), nome.trim()].join('/'); setRen(''); if (nome.trim() && para !== e.caminho) void desktop!.proj.rename(root, e.caminho, para).then((r) => { onMoved(e.caminho, r.caminho); void list(dir); }).catch((er) => notify(errText(er))); } }} /> : <span className="ell">{e.nome}</span>}
+        {real && !e.pasta && ren !== e.caminho && <span className="cd-row-act">
+          <i role="button" tabIndex={0} title="Renomear" aria-label={`Renomear ${e.nome}`} onClick={(ev) => { ev.stopPropagation(); setNome(e.nome); setRen(e.caminho); }}><Icon name="text" size={11} /></i>
+          <i role="button" tabIndex={0} title="Apagar (vai para a lixeira)" aria-label={`Apagar ${e.nome}`} onClick={(ev) => { ev.stopPropagation(); void desktop!.proj.remove(root, e.caminho).then(() => { onGone(e.caminho); void list(dir); }).catch((er) => { const m = errText(er); if (m !== 'Cancelado.') notify(m); }); }}><Icon name="x" size={11} /></i>
+        </span>}
       </button>
       {e.pasta && open.has(e.caminho) && rows(e.caminho, depth + 1)}
     </div>
@@ -123,194 +166,329 @@ function MiniTree({ root, atual, onOpen }: { root: string; atual: string; onOpen
   return <div className="cd-side nodrag nowheel">{rows('', 0)}{!(dirs['']?.length) && <div className="fx-empty">Pasta vazia.</div>}</div>;
 }
 
+type Dbg = { id: string; file: string; rodando: boolean; pausa: DbgPause | null; out: { texto: string; erro?: boolean }[]; fim: number | null | undefined };
 export function CodigoBody({ id, d }: { id: string; d: DevData }) {
-  const host = useRef<HTMLDivElement>(null);
-  const view = useRef<EditorView | null>(null);
-  const shown = useRef('');
-  const seq = useRef(0);
+  const hosts = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
+  const views = useRef<(EditorView | null)[]>([null, null]);
+  const shown = useRef<string[]>(['', '']);
+  const seq = useRef([0, 0]);
   const [, setTick] = useState(0); const bump = () => setTick((t) => t + 1);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [pos, setPos] = useState({ l: 1, c: 1, sel: 0 });
-  const [quick, setQuick] = useState(false);
+  const [fp, setFp] = useState(0);
+  const [quick, setQuick] = useState<'' | 'arq' | 'sim'>('');
   const [q, setQ] = useState('');
-  const [found, setFound] = useState<string[]>([]);
+  const [found, setFound] = useState<{ arquivo: string; linha?: number; nome?: string; tipo?: string }[]>([]);
+  const [dbg, setDbg] = useState<Dbg | null>(null);
+  const dbgRef = useRef<Dbg | null>(null); dbgRef.current = dbg;
   const { remove, insert, update } = useCanvasActions();
   const rf = useReactFlow();
   const root = d.root ?? '';
   const real = !!(desktop?.proj && root);
   const tabs = d.tabs?.length ? d.tabs : d.file ? [d.file] : [];
   const file = d.file && tabs.includes(d.file) ? d.file : tabs[0] ?? '';
+  const file2 = d.file2 && tabs.includes(d.file2) && d.file2 !== file ? d.file2 : '';
+  const paneFiles = [file, file2];
+  const active = (fp === 1 && file2) ? file2 : file;
   const bufs = bufsOf(id);
-  const buf = bufs.get(file);
+  const buf = bufs.get(active);
   const dirtyN = [...bufs.values()].filter((b) => b.dirty).length;
   const tree = d.tree ?? false;
+  const stateOf = (f: string) => { const i = shown.current.indexOf(f); return i >= 0 && views.current[i] ? views.current[i]!.state : bufs.get(f)?.state; };
 
   /** Abre a interface do projeto (servidor de desenvolvimento local) num card de navegador ligado a este editor. */
   const verInterface = async () => {
     const me = rf.getNode(id);
     const ja = rf.getNodes().find((n) => n.type === 'embed' && /^http:\/\/(localhost|127\.0\.0\.1)/.test(String((n.data as { url?: string }).url ?? '')));
-    if (ja) { void rf.fitView({ nodes: [{ id: ja.id }], duration: 400, maxZoom: 1, padding: 0.3 }); return; }
+    if (ja) { void rf.fitView({ nodes: [{ id }, { id: ja.id }], duration: 400, maxZoom: 1, padding: 0.1 }); return; }
     let porta = 5173;
     if (real) { try { const pj = (await desktop!.proj.read(root, 'package.json')).texto; porta = /"next"|"react-scripts"|"nuxt"|"@remix-run/.test(pj) ? 3000 : /"astro"/.test(pj) ? 4321 : /"@angular\/core"/.test(pj) ? 4200 : /"vite"/.test(pj) ? 5173 : 3000; } catch { /* sem package.json */ } }
     const nid = uid();
-    insert([{ id: nid, type: 'embed', position: { x: (me?.position.x ?? 0) + (me?.width ?? 640) + 80, y: me?.position.y ?? 0 }, width: 560, height: 420, data: { service: 'site', url: `http://localhost:${porta}`, title: 'Interface ao vivo' } } as TramaNode],
+    insert([{ id: nid, type: 'embed', position: { x: (me?.position.x ?? 0) + (me?.width ?? 640) + 80, y: me?.position.y ?? 0 }, width: 620, height: me?.height ?? 520, data: { service: 'site', url: real ? `http://localhost:${porta}` : `${window.location.origin}/exemplo-interface.html`, title: 'Interface ao vivo', root } } as TramaNode],
       [{ id: uid(), source: id, sourceHandle: 'r', target: nid, targetHandle: 'l', type: 'flow', data: { label: 'MOSTRA', tag: 'pill', color: 'verde' } } as TramaEdge]);
-    notify(`Interface em localhost:${porta}. Deixe o projeto rodando no terminal (npm run dev) e troque o endereço no card se a porta for outra.`);
-    window.setTimeout(() => void rf.fitView({ nodes: [{ id }, { id: nid }], duration: 450, maxZoom: 1, padding: 0.12 }), 80);
+    notify(!real ? 'Interface de exemplo ao lado. Toque em "Editar visual" para ajustar a tela com o mouse.' : `Interface em localhost:${porta}. Deixe o projeto rodando no terminal (npm run dev) e troque o endereço no card se a porta for outra.`);
+    window.setTimeout(() => void rf.fitView({ nodes: [{ id }, { id: nid }], duration: 450, maxZoom: 1, padding: 0.1 }), 80);
   };
   const terminal = () => {
     const me = rf.getNode(id);
     insert([{ id: uid(), type: 'dev', position: { x: me?.position.x ?? 0, y: (me?.position.y ?? 0) + (me?.height ?? 480) + 40 }, width: Math.max(480, me?.width ?? 640), height: 300, data: { kind: 'terminal', title: 'Terminal', preset: 'shell', root } as DevData } as TramaNode]);
   };
 
-  const keep = () => { if (view.current && shown.current && bufs.has(shown.current)) bufs.get(shown.current)!.state = view.current.state; };
-  const openTab = (f: string, line?: number) => update(id, { tabs: tabs.includes(f) ? tabs : [...tabs, f], file: f, line: line ?? 0, title: f.split('/').pop() });
+  const keep = () => { for (const i of [0, 1]) { const f = shown.current[i]; if (views.current[i] && f && bufs.has(f)) bufs.get(f)!.state = views.current[i]!.state; } };
+  /** Abre o arquivo como aba no lado em foco (ou só foca, se já estiver aberto do outro lado). */
+  const openTab = (f: string, line?: number, pane = fp) => {
+    const nt = tabs.includes(f) ? tabs : [...tabs, f];
+    if (f === file) { setFp(0); update(id, { tabs: nt, line: line ?? 0, lineAt: Date.now() }); views.current[0]?.focus(); return; }
+    if (f === file2) { setFp(1); update(id, { tabs: nt, line: line ?? 0, lineAt: Date.now() }); views.current[1]?.focus(); return; }
+    update(id, pane === 1 && file2 ? { tabs: nt, file2: f, line: line ?? 0, lineAt: Date.now() } : { tabs: nt, file: f, line: line ?? 0, lineAt: Date.now(), title: f.split('/').pop() });
+  };
   const writeBuf = async (f: string) => {
-    const b = bufs.get(f); if (!b) return;
-    const text = (f === shown.current && view.current ? view.current.state : b.state).doc.toString();
-    const r = await desktop!.proj.write(root, f, text, b.mtime);
+    const b = bufs.get(f), st = stateOf(f); if (!b || !st) return;
+    const r = await desktop!.proj.write(root, f, st.doc.toString(), b.mtime);
     b.mtime = r.mtime; b.dirty = false;
   };
   const save = async (all = false) => {
     if (!real) { notify('Salvar funciona no app de desktop, com uma pasta de projeto aberta.'); return; }
-    const alvo = all ? [...bufs.entries()].filter(([, b]) => b.dirty).map(([f]) => f) : file ? [file] : [];
-    try { for (const f of alvo) await writeBuf(f); setErr(''); if (alvo.length) notify(alvo.length > 1 ? `${alvo.length} arquivos salvos.` : `${alvo[0].split('/').pop()} salvo.`); } catch (e) { setErr(errText(e)); }
+    const alvo = all ? [...bufs.entries()].filter(([, b]) => b.dirty).map(([f]) => f) : active ? [active] : [];
+    try { for (const f of alvo) await writeBuf(f); setErr(''); if (alvo.length) { notify(alvo.length > 1 ? `${alvo.length} arquivos salvos.` : `${alvo[0].split('/').pop()} salvo.`); void loadSyms(root); } } catch (e) { setErr(errText(e)); }
     bump();
   };
-  const saveRef = useRef(save); saveRef.current = save;
+  const allBps = () => [...bufs.keys()].flatMap((f) => { const st = stateOf(f); return st ? bpLines(st).map((line) => ({ file: f, line })) : []; });
+  const goto = (word: string) => {
+    const list = (SYMS.get(root) ?? []).filter((x) => x.nome === word);
+    const st = stateOf(active), here = st ? st.doc.lineAt(st.selection.main.head).number : 0;
+    const alvo = list.find((x) => !(x.arquivo === active && x.linha === here)) ?? list[0];
+    if (!alvo) { notify(`Não achei onde "${word}" é definido neste projeto.`); return; }
+    openTab(alvo.arquivo, alvo.linha);
+  };
+  const live = useRef({ save, goto, allBps, paneFiles, openTab }); live.current = { save, goto, allBps, paneFiles, openTab };
   useEffect(() => {
-    HOOKS.set(id, { change: (f) => { const b = bufsOf(id).get(f); if (b && !b.dirty) { b.dirty = true; bump(); } }, save: () => void saveRef.current(), pos: (l, c, sel) => setPos({ l, c, sel }) });
+    HOOKS.set(id, {
+      change: (f) => { const b = bufsOf(id).get(f); if (b && !b.dirty) { b.dirty = true; bump(); } }, save: () => void live.current.save(), pos: (l, c, sel) => setPos({ l, c, sel }),
+      goto: (w) => live.current.goto(w), focus: (f) => setFp(live.current.paneFiles[1] === f ? 1 : 0),
+      bps: () => { const s = dbgRef.current; if (s && s.fim === undefined && desktop?.dbg) void desktop.dbg.cmd(s.id, 'pontos', live.current.allBps()); },
+    });
+    void loadSyms(root).then(bump);
     return () => { HOOKS.delete(id); };
-  }, [id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, root]);
 
-  const show = useCallback(async (f: string, force = false) => {
-    const my = ++seq.current;
+  const show = useCallback(async (pane: number, f: string, force = false) => {
+    const my = ++seq.current[pane];
     const c = await loadCM();
-    if (my !== seq.current || !host.current) return;
+    const host = hosts[pane].current;
+    if (my !== seq.current[pane]) return;
     keep();
-    if (!f) { view.current?.destroy(); view.current = null; shown.current = ''; bump(); return; }
+    if (!f || !host) { views.current[pane]?.destroy(); views.current[pane] = null; shown.current[pane] = ''; bump(); return; }
     let b = force ? undefined : bufs.get(f);
     if (!b) {
       setBusy(true);
       try {
         let text = demoText(f), mtime = 0, meta: Meta = { linguagem: '', cor: '', area: demoArea(f) };
         if (real) { const r = await desktop!.proj.read(root, f); text = r.texto; mtime = r.mtime; meta = { linguagem: r.linguagem, cor: r.cor, area: r.area }; }
-        const state = await makeState(c, id, f, text);
-        if (my !== seq.current) return;
+        const state = await makeState(c, id, root, f, text);
+        if (my !== seq.current[pane]) return;
         b = { state, mtime, dirty: false, meta }; bufs.set(f, b); setErr('');
-      } catch (e) { if (my === seq.current) { setErr(errText(e)); setBusy(false); view.current?.destroy(); view.current = null; shown.current = ''; } return; }
+      } catch (e) { if (my === seq.current[pane]) { setErr(errText(e)); setBusy(false); views.current[pane]?.destroy(); views.current[pane] = null; shown.current[pane] = ''; } return; }
       setBusy(false);
     }
-    if (!host.current) return;
-    if (!view.current) { host.current.textContent = ''; view.current = new c.cm.EditorView({ parent: host.current, state: b.state }); } else view.current.setState(b.state);
-    shown.current = f;
-    const ln = d.line;
-    if (ln && ln > 0 && ln <= view.current.state.doc.lines) { const at = view.current.state.doc.line(ln).from; view.current.dispatch({ selection: { anchor: at }, effects: c.cm.EditorView.scrollIntoView(at, { y: 'center' }) }); }
-    const m = view.current.state.selection.main, l = view.current.state.doc.lineAt(m.head); setPos({ l: l.number, c: m.head - l.from + 1, sel: 0 });
+    let v = views.current[pane];
+    if (!v || !host.contains(v.dom)) { v?.destroy(); host.textContent = ''; v = views.current[pane] = new c.cm.EditorView({ parent: host, state: b.state }); } else v.setState(b.state);
+    shown.current[pane] = f;
     bump();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, real, root]);
-  useEffect(() => { void show(file); }, [show, file, d.line]);
-  useEffect(() => () => { keep(); view.current?.destroy(); view.current = null; shown.current = ''; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void show(0, file); }, [show, file]);
+  // a edição visual gravou um arquivo de estilo: mostra o código novo aqui, na linha da regra
+  useEffect(() => {
+    const h = (e: Event) => {
+      const g = (e as CustomEvent<{ root: string; file: string; line: number }>).detail;
+      if (!g || g.root !== root) return;
+      if (bufsOf(id).get(g.file)?.dirty) { notify(`${g.file.split('/').pop()} tem alterações não salvas aqui no editor; recarregue para ver o que a edição visual gravou.`); return; }
+      const i = shown.current.indexOf(g.file);
+      const first = rf.getNodes().find((n) => n.type === 'dev' && (n.data as DevData).kind === 'codigo' && ((n.data as DevData).root ?? '') === root)?.id === id;
+      if (i < 0 && !first) return;
+      bufsOf(id).delete(g.file);
+      if (i >= 0) void show(i, g.file, true).then(() => update(id, { line: g.line, lineAt: Date.now() } as Partial<DevData>));
+      else live.current.openTab(g.file, g.line);
+    };
+    window.addEventListener('trama:arquivo-gravado', h);
+    return () => window.removeEventListener('trama:arquivo-gravado', h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, root, show]);
+  useEffect(() => { void show(1, file2); }, [show, file2]);
+  // ir para a linha pedida (busca, definição, depurador)
+  const lineAt = (d as DevData & { lineAt?: number }).lineAt;
+  useEffect(() => {
+    const ln = d.line; if (!ln) return;
+    const t = window.setTimeout(() => void loadCM().then((c) => { const i = shown.current.indexOf(active); const v = i >= 0 ? views.current[i] : null; if (!v || ln > v.state.doc.lines) return; const at = v.state.doc.line(ln).from; v.dispatch({ selection: { anchor: at }, effects: c.cm.EditorView.scrollIntoView(at, { y: 'center' }) }); v.focus(); }), 140);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d.line, lineAt, active]);
+  useEffect(() => () => { keep(); for (const i of [0, 1]) { views.current[i]?.destroy(); views.current[i] = null; shown.current[i] = ''; } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const closeTab = (f: string) => {
+  const closeTab = (f: string, semPerguntar = false) => {
     const b = bufs.get(f);
-    if (b?.dirty && !window.confirm(`Fechar ${f.split('/').pop()} sem salvar as alterações?`)) return;
-    if (f === shown.current) shown.current = '';
+    if (!semPerguntar && b?.dirty && !window.confirm(`Fechar ${f.split('/').pop()} sem salvar as alterações?`)) return;
+    const i = shown.current.indexOf(f); if (i >= 0) shown.current[i] = '';
     bufs.delete(f);
-    const i = tabs.indexOf(f), rest = tabs.filter((t) => t !== f);
-    update(id, { tabs: rest, file: f === file ? rest[Math.min(i, rest.length - 1)] ?? '' : file, line: 0 });
+    const at = tabs.indexOf(f), rest = tabs.filter((t) => t !== f);
+    if (f === file2) { setFp(0); update(id, { tabs: rest, file2: '' }); return; }
+    const livre = rest.filter((t) => t !== file2);
+    update(id, f === file ? { tabs: rest, file: livre[Math.min(at, livre.length - 1)] ?? (file2 || ''), ...(livre.length ? {} : { file2: '' }), line: 0 } : { tabs: rest });
   };
-  /** Solta a aba num card só dela, ao lado (para ver dois arquivos ao mesmo tempo). */
+  /** Divide o editor: o arquivo vai para o lado direito do mesmo card. */
+  const dividir = (f: string) => {
+    if (file2) { setFp(0); update(id, { file2: '' }); return; }
+    const outro = tabs.find((t) => t !== f);
+    if (!outro) { notify('Abra mais um arquivo (Ctrl+P) para dividir o editor em dois.'); return; }
+    update(id, f === file ? { file: outro, file2: f } : { file2: f }); setFp(1);
+  };
+  /** Solta a aba num card só dela, ao lado. */
   const separar = (f: string) => {
-    const b = bufs.get(f);
-    if (b?.dirty) { notify('Salve o arquivo antes de separar em outro card.'); return; }
+    if (bufs.get(f)?.dirty) { notify('Salve o arquivo antes de separar em outro card.'); return; }
     const me = rf.getNode(id), nid = uid();
     insert([{ id: nid, type: 'dev', position: { x: (me?.position.x ?? 0) + (me?.width ?? 640) + 60, y: me?.position.y ?? 0 }, width: 600, height: me?.height ?? 480, data: { kind: 'codigo', title: f.split('/').pop() ?? f, root, file: f, tabs: [f] } as DevData } as TramaNode],
       [{ id: uid(), source: id, sourceHandle: 'r', target: nid, targetHandle: 'l', type: 'flow', data: { color: 'cinza', dashed: true } } as TramaEdge]);
     if (tabs.length > 1) closeTab(f);
   };
-  const criar = async (f: string) => {
-    try { await desktop!.proj.read(root, f); } catch { try { await desktop!.proj.write(root, f, ''); } catch (e) { setErr(errText(e)); setQuick(false); return; } }
-    openTab(f); setQuick(false);
+  const moved = (de: string, para: string) => {
+    if (!tabs.includes(de)) return;
+    if (bufs.get(de)?.dirty) notify('O arquivo renomeado tinha alterações não salvas: elas foram descartadas.');
+    bufs.delete(de); const i = shown.current.indexOf(de); if (i >= 0) shown.current[i] = '';
+    update(id, { tabs: tabs.map((t) => (t === de ? para : t)), ...(file === de ? { file: para } : {}), ...(file2 === de ? { file2: para } : {}) });
+    void loadSyms(root);
   };
-  const cycle = (dir: number) => { if (tabs.length > 1) openTab(tabs[(tabs.indexOf(file) + dir + tabs.length) % tabs.length]); };
+  const criar = async (f: string) => {
+    try { await desktop!.proj.read(root, f); } catch { try { await desktop!.proj.write(root, f, ''); } catch (e) { setErr(errText(e)); setQuick(''); return; } }
+    openTab(f); setQuick('');
+  };
+  const cycle = (dir: number) => { const l = tabs.filter((t) => t !== (fp === 1 ? file : file2)); if (l.length > 1) openTab(l[(l.indexOf(active) + dir + l.length) % l.length]); };
+  /** Pede à IA do Trama para explicar o trecho selecionado (ou o arquivo), em linguagem simples. */
+  const explicar = () => {
+    const st = stateOf(active); if (!st) return;
+    const m = st.selection.main, sel = m.from !== m.to ? st.sliceDoc(m.from, m.to) : st.doc.toString();
+    useChatUI.getState().ask(`Explique em português simples, para quem está começando, o que este código faz, passo a passo, e aponte qualquer risco ou erro que você notar.\n\nArquivo: ${active}\n\n\`\`\`\n${sel.slice(0, 7000)}\n\`\`\``);
+  };
+
+  /* ---------- depurador ---------- */
+  useEffect(() => {
+    if (!desktop?.dbg) return;
+    return desktop.dbg.onEvent((sid, ev) => setDbg((s) => {
+      if (!s || s.id !== sid) return s;
+      if (ev.tipo === 'saida') return { ...s, out: [...s.out, { texto: ev.texto, erro: ev.erro }].slice(-300) };
+      if (ev.tipo === 'pausa') return { ...s, rodando: false, pausa: ev };
+      if (ev.tipo === 'rodando') return { ...s, rodando: true, pausa: null };
+      return { ...s, rodando: false, pausa: null, fim: ev.codigo };
+    }));
+  }, []);
+  const pausa = dbg?.pausa ?? null;
+  useEffect(() => { if (pausa) openTab(pausa.arquivo, pausa.linha); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pausa]);
+  useEffect(() => {
+    if (!extra) return;
+    for (const i of [0, 1]) { const v = views.current[i]; if (v) v.dispatch({ effects: extra.pause.of(pausa && shown.current[i] === pausa.arquivo ? pausa.linha : null) }); }
+  });
+  const depurar = async () => {
+    if (real && !/\.(m?js|cjs|m?ts)$/.test(active)) { notify('O depurador roda arquivos JavaScript e TypeScript (.js, .mjs, .cjs, .ts). Para o resto, use o terminal.'); return; }
+    if (!real || !desktop?.dbg) {   // exemplo no navegador
+      const st = stateOf(active), ln = (st && bpLines(st)[0]) || 3;
+      setDbg({ id: 'demo', file: active, rodando: false, fim: undefined, out: [{ texto: 'Exemplo: no app de desktop, o programa roda de verdade e para nas bolinhas vermelhas.\n' }], pausa: { tipo: 'pausa', arquivo: active, linha: ln, motivo: 'parada', pilha: [{ fn: 'calcularTotal', arquivo: active, linha: ln }, { fn: '(início)', arquivo: active, linha: 1 }], vars: [{ nome: 'itens', valor: 'Array(3)', onde: 'aqui' }, { nome: 'desconto', valor: '0.1', onde: 'aqui' }, { nome: 'total', valor: '269.1', onde: 'aqui' }] } });
+      return;
+    }
+    if (dirtyN) await save(true);
+    try { const r = await desktop.dbg.start(root, active, allBps()); setDbg({ id: r.id, file: active, rodando: true, pausa: null, out: [], fim: undefined }); } catch (e) { setErr(errText(e)); }
+  };
+  const cmd = (c: 'continuar' | 'passo' | 'entrar' | 'sair' | 'parar') => {
+    if (!dbg) return;
+    if (dbg.id === 'demo') { setDbg(c === 'parar' || c === 'continuar' ? { ...dbg, pausa: null, fim: 0, out: [...dbg.out, { texto: 'total 269.1\n' }] } : { ...dbg, pausa: dbg.pausa && { ...dbg.pausa, linha: dbg.pausa.linha + 1, pilha: dbg.pausa.pilha.map((p, i) => (i ? p : { ...p, linha: p.linha + 1 })) } }); return; }
+    void desktop!.dbg.cmd(dbg.id, c).catch(() => undefined);
+  };
+
   useEffect(() => {
     if (!quick) return;
     const t = q.trim().toLowerCase();
-    if (!real) { setFound(Object.keys(DEMO_FILES).filter((f) => f.toLowerCase().includes(t))); return; }
+    if (quick === 'sim') { setFound((SYMS.get(root) ?? []).filter((x) => x.nome.toLowerCase().includes(t)).sort((a, b) => Number(b.nome.toLowerCase().startsWith(t)) - Number(a.nome.toLowerCase().startsWith(t))).slice(0, 40)); return; }
+    if (!real) { setFound(Object.keys(DEMO_FILES).filter((f) => f.toLowerCase().includes(t)).map((arquivo) => ({ arquivo }))); return; }
     if (t.length < 2) { setFound([]); return; }
-    const h = window.setTimeout(() => void desktop!.proj.search(root, t).then((r) => setFound([...new Set(r.filter((x) => !x.linha).map((x) => x.arquivo))].slice(0, 30))).catch(() => setFound([])), 220);
+    const h = window.setTimeout(() => void desktop!.proj.search(root, t).then((r) => setFound([...new Set(r.filter((x) => !x.linha).map((x) => x.arquivo))].slice(0, 30).map((arquivo) => ({ arquivo })))).catch(() => setFound([])), 220);
     return () => window.clearTimeout(h);
   }, [q, quick, real, root]);
+  const abrirQuick = (m: 'arq' | 'sim') => { setQ(''); setQuick(m); };
   const onKey = (e: React.KeyboardEvent) => {
     e.stopPropagation();
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-    if (e.key === 'Escape' && quick) { setQuick(false); view.current?.focus(); return; }
-    if (mod && k === 'p') { e.preventDefault(); setQ(''); setQuick(true); }
-    else if (mod && k === 'w') { e.preventDefault(); if (file) closeTab(file); }
+    if (e.key === 'Escape' && quick) { setQuick(''); views.current[fp]?.focus(); return; }
+    if (mod && k === 'p') { e.preventDefault(); abrirQuick(e.shiftKey ? 'sim' : 'arq'); }
+    else if (mod && k === 't') { e.preventDefault(); abrirQuick('sim'); }
+    else if (mod && k === 'w') { e.preventDefault(); if (active) closeTab(active); }
     else if (mod && k === 'b') { e.preventDefault(); update(id, { tree: !tree }); }
+    else if (mod && k === '\\') { e.preventDefault(); if (active) dividir(active); }
     else if (mod && k === 's') { e.preventDefault(); void save(e.shiftKey); }
     else if (e.ctrlKey && e.key === 'Tab') { e.preventDefault(); cycle(e.shiftKey ? -1 : 1); }
+    else if (e.key === 'F5') { e.preventDefault(); if (dbg?.pausa) cmd('continuar'); else void depurar(); }
+    else if (e.key === 'F10' && dbg?.pausa) { e.preventDefault(); cmd('passo'); }
+    else if (e.key === 'F11' && dbg?.pausa) { e.preventDefault(); cmd(e.shiftKey ? 'sair' : 'entrar'); }
   };
   const am = AREA_META[buf?.meta.area ?? ''];
-  const lang = buf?.meta.linguagem || (file ? iconOf(file)?.title : '') || 'Texto';
+  const lang = buf?.meta.linguagem || (active ? iconOf(active)?.title : '') || 'Texto';
+  const vivo = dbg && dbg.fim === undefined;
   return (
     <div className="cd" onKeyDown={onKey} onKeyUp={stop} onPaste={stop} onCopy={stop} onCut={stop} onContextMenu={stop}>
       <div className="cd-hd">
         <button className={`cd-btn${tree ? ' on' : ''}`} title="Mostrar ou esconder as pastas (Ctrl+B)" aria-label="Pastas" aria-pressed={tree} onClick={() => update(id, { tree: !tree })}><Icon name="panel" size={14} /></button>
-        <span className="cd-name"><b className="ell">{root ? root.split(/[\\/]/).pop() : 'Editor de código'}</b><small className="ell" title={file}>{file || 'Nenhum arquivo aberto'}</small></span>
+        <span className="cd-name"><b className="ell">{root ? root.split(/[\\/]/).pop() : 'Editor de código'}</b><small className="ell" title={active}>{active || 'Nenhum arquivo aberto'}</small></span>
         {am && <span className="cd-area" style={{ color: am.cor, borderColor: am.cor }}>{am.tag}</span>}
-        <button className="cd-btn" title="Abrir arquivo pelo nome (Ctrl+P)" aria-label="Abrir arquivo pelo nome" onClick={() => { setQ(''); setQuick(true); }}><Icon name="search" size={14} /></button>
+        <button className="cd-btn" title="Abrir arquivo pelo nome (Ctrl+P) · função ou classe (Ctrl+T)" aria-label="Abrir arquivo pelo nome" onClick={() => abrirQuick('arq')}><Icon name="search" size={14} /></button>
+        {active && <button className={`cd-btn${file2 ? ' on' : ''}`} title={file2 ? 'Juntar de novo (Ctrl+\\)' : 'Dividir em dois lados (Ctrl+\\)'} aria-label="Dividir o editor" aria-pressed={!!file2} onClick={() => dividir(active)}><Icon name="grid" size={14} /></button>}
+        {active && <button className="cd-btn" title="Explicar este código com a IA (ou só o trecho selecionado)" aria-label="Explicar com a IA" onClick={explicar}><Icon name="spark" size={14} /></button>}
+        {active && <button className={`cd-btn${vivo ? ' on' : ''}`} title="Rodar passo a passo (F5): para nas bolinhas vermelhas (clique no número da linha para marcar)" aria-label="Depurar" onClick={() => void depurar()}><Icon name="route" size={14} /></button>}
         <button className="cd-btn" title="Terminal nesta pasta" aria-label="Terminal nesta pasta" onClick={terminal}><Icon name="terminal" size={14} /></button>
         <button className="cd-btn" title="Ver a interface ao lado (navegador no localhost)" aria-label="Ver a interface" onClick={() => void verInterface()}><Icon name="globe" size={14} /></button>
-        {file && <button className="cd-btn" title="Recarregar este arquivo do disco" aria-label="Recarregar" onClick={() => { if (!buf?.dirty || window.confirm('Descartar as alterações e recarregar do disco?')) void show(file, true); }}><Icon name="history" size={14} /></button>}
+        {active && <button className="cd-btn" title="Recarregar este arquivo do disco" aria-label="Recarregar" onClick={() => { if (!buf?.dirty || window.confirm('Descartar as alterações e recarregar do disco?')) void show(shown.current.indexOf(active) === 1 ? 1 : 0, active, true); }}><Icon name="history" size={14} /></button>}
         <button className={`cd-save${dirtyN ? ' on' : ''}`} onClick={() => void save(dirtyN > 1)} disabled={!dirtyN} title={dirtyN > 1 ? 'Salvar todos (Ctrl+Shift+S)' : 'Salvar (Ctrl+S)'}>{dirtyN > 1 ? `Salvar ${dirtyN}` : 'Salvar'}</button>
         <ExpandBtn id={id} />
-        <button className="cd-btn" title="Fechar o card" aria-label="Fechar" onClick={() => { if (!dirtyN || window.confirm('Fechar sem salvar as alterações?')) { BUFS.delete(id); remove(id); } }}><Icon name="x" size={14} /></button>
+        <button className="cd-btn" title="Fechar o card" aria-label="Fechar" onClick={() => { if (!dirtyN || window.confirm('Fechar sem salvar as alterações?')) { if (vivo) cmd('parar'); BUFS.delete(id); remove(id); } }}><Icon name="x" size={14} /></button>
       </div>
       <div className="cd-tabs nodrag nowheel" role="tablist" aria-label="Arquivos abertos" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY + e.deltaX; }}>
         {tabs.map((t) => {
           const b = bufs.get(t);
           return (
-            <div key={t} className={`cd-tab${t === file ? ' on' : ''}${b?.dirty ? ' dirty' : ''}`} role="tab" aria-selected={t === file} title={t} onClick={() => openTab(t)} onAuxClick={(e) => { if (e.button === 1) closeTab(t); }}>
+            <div key={t} className={`cd-tab${t === active ? ' on' : t === file || t === file2 ? ' vis' : ''}${b?.dirty ? ' dirty' : ''}`} role="tab" aria-selected={t === active} title={t} onClick={() => openTab(t)} onAuxClick={(e) => { if (e.button === 1) closeTab(t); }}>
               <FileBadge file={t} />
               <span className="ell">{t.split('/').pop()}</span>
-              {t === file && <button className="cd-tab-x pop" title="Separar em outro card" aria-label={`Separar ${t} em outro card`} onClick={(e) => { e.stopPropagation(); separar(t); }}><Icon name="open" size={11} /></button>}
+              {t === active && <button className="cd-tab-x pop" title="Separar em outro card" aria-label={`Separar ${t} em outro card`} onClick={(e) => { e.stopPropagation(); separar(t); }}><Icon name="open" size={11} /></button>}
               <button className="cd-tab-x" title="Fechar (Ctrl+W)" aria-label={`Fechar ${t}`} onClick={(e) => { e.stopPropagation(); closeTab(t); }}>{b?.dirty ? <i /> : <Icon name="x" size={11} />}</button>
             </div>
           );
         })}
-        <button className="cd-tab-add" title="Abrir outro arquivo (Ctrl+P)" aria-label="Abrir outro arquivo" onClick={() => { setQ(''); setQuick(true); }}><Icon name="plus" size={13} /></button>
+        <button className="cd-tab-add" title="Abrir outro arquivo (Ctrl+P)" aria-label="Abrir outro arquivo" onClick={() => abrirQuick('arq')}><Icon name="plus" size={13} /></button>
       </div>
       {err && <div className="cd-err">{err}</div>}
       <div className="cd-main">
-        {tree && <MiniTree root={root} atual={file} onOpen={(f) => openTab(f)} />}
-        <div className="cd-body nodrag nowheel" ref={host} style={{ display: file ? undefined : 'none' }} />
+        {tree && <MiniTree root={root} atual={active} onOpen={(f) => openTab(f)} onMoved={moved} onGone={(f) => { if (tabs.includes(f)) closeTab(f, true); void loadSyms(root); }} />}
+        <div className={`cd-body nodrag nowheel${file2 && fp === 0 ? ' foco' : ''}`} ref={hosts[0]} style={{ display: file ? undefined : 'none' }} onPointerDown={() => setFp(0)} />
+        {file2 && <div className={`cd-body cd-body2 nodrag nowheel${fp === 1 ? ' foco' : ''}`} ref={hosts[1]} onPointerDown={() => setFp(1)} />}
         {!file && (
           <div className="cd-vazio nodrag">
             <Icon name="terminal" size={22} />
             <b>Nenhum arquivo aberto</b>
             <span>Ctrl+P abre pelo nome · Ctrl+B mostra as pastas</span>
-            <button className="cd-save on" onClick={() => { setQ(''); setQuick(true); }}>Abrir arquivo</button>
+            <button className="cd-save on" onClick={() => abrirQuick('arq')}>Abrir arquivo</button>
           </div>
         )}
       </div>
+      {dbg && (
+        <div className="cd-dbg nodrag nowheel">
+          <div className="cd-dbg-bar">
+            <b>{dbg.pausa ? (dbg.pausa.motivo === 'erro' ? 'Parou num erro' : 'Pausado') : vivo ? 'Rodando…' : dbg.fim === 0 ? 'Terminou sem erro' : `Terminou com erro (código ${dbg.fim ?? '?'})`}</b>
+            {dbg.pausa && <small className="ell">{dbg.pausa.arquivo}:{dbg.pausa.linha}</small>}
+            <span style={{ flex: 1 }} />
+            {dbg.pausa && <><button className="op-btn" onClick={() => cmd('continuar')} title="Continuar até a próxima parada (F5)">Continuar</button><button className="op-btn" onClick={() => cmd('passo')} title="Próxima linha (F10)">Próxima linha</button><button className="op-btn" onClick={() => cmd('entrar')} title="Entrar na função (F11)">Entrar</button><button className="op-btn" onClick={() => cmd('sair')} title="Sair da função (Shift+F11)">Sair</button></>}
+            {vivo ? <button className="op-btn" onClick={() => cmd('parar')}>Parar</button> : <button className="op-btn" onClick={() => void depurar()}>Rodar de novo</button>}
+            <button className="cd-btn" title="Fechar o painel" aria-label="Fechar o depurador" onClick={() => { if (vivo) cmd('parar'); setDbg(null); }}><Icon name="x" size={13} /></button>
+          </div>
+          <div className="cd-dbg-bd">
+            {dbg.pausa && <div className="cd-dbg-vars"><small>VARIÁVEIS</small>{dbg.pausa.vars.map((v) => <div key={v.nome} className={v.onde === 'aqui' ? '' : 'fora'}><code>{v.nome}</code><span className="ell" title={v.valor}>{v.valor}</span></div>)}{!dbg.pausa.vars.length && <em>Nenhuma variável neste ponto.</em>}
+              <small>CAMINHO ATÉ AQUI</small>{dbg.pausa.pilha.map((p, i) => <button key={i} onClick={() => openTab(p.arquivo, p.linha)}><code>{p.fn}</code><span className="ell">{p.arquivo.split('/').pop()}:{p.linha}</span></button>)}</div>}
+            <pre className="cd-dbg-out">{dbg.out.map((o, i) => <span key={i} className={o.erro ? 'e' : ''}>{o.texto}</span>)}{!dbg.out.length && <em>{vivo ? 'Sem saída ainda. Clique no número de uma linha para marcar a bolinha vermelha: o programa para ali.' : 'O programa não escreveu nada.'}</em>}</pre>
+          </div>
+        </div>
+      )}
       {busy && <div className="cd-load"><span /><span /><span /></div>}
       {quick && (
-        <div className="cd-quick nodrag nowheel" onPointerDown={(e) => { if (e.target === e.currentTarget) setQuick(false); }}>
+        <div className="cd-quick nodrag nowheel" onPointerDown={(e) => { if (e.target === e.currentTarget) setQuick(''); }}>
           <div className="cd-quick-in">
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nome do arquivo" aria-label="Abrir arquivo pelo nome" onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) { openTab(found[0]); setQuick(false); } }} />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={quick === 'sim' ? 'Nome da função, classe ou tipo' : 'Nome do arquivo'} aria-label={quick === 'sim' ? 'Ir para função ou classe' : 'Abrir arquivo pelo nome'} onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) { openTab(found[0].arquivo, found[0].linha); setQuick(''); } }} />
             <div className="cd-quick-ls">
-              {found.map((f) => <button key={f} className="fx-row" onClick={() => { openTab(f); setQuick(false); }}><FileBadge file={f} /><span className="ell">{f.split('/').pop()}</span><small className="ell">{f.split('/').slice(0, -1).join('/')}</small></button>)}
-              {!found.length && <div className="fx-empty">{real && q.trim().length < 2 ? 'Digite pelo menos 2 letras.' : 'Nada encontrado.'}</div>}
-              {real && /^[\w@()[\] .-]+(\/[\w@()[\] .-]+)*\.[\w]+$/.test(q.trim()) && !found.includes(q.trim()) && <button className="fx-row novo" onClick={() => void criar(q.trim())}><Icon name="plus" size={13} /><span className="ell">Criar o arquivo {q.trim()}</span></button>}
+              {found.map((f, i) => <button key={i} className="fx-row" onClick={() => { openTab(f.arquivo, f.linha); setQuick(''); }}><FileBadge file={f.arquivo} /><span className="ell">{f.nome ?? f.arquivo.split('/').pop()}</span><small className="ell">{f.nome ? `${f.tipo} · ${f.arquivo}:${f.linha}` : f.arquivo.split('/').slice(0, -1).join('/')}</small></button>)}
+              {!found.length && <div className="fx-empty">{quick === 'arq' && real && q.trim().length < 2 ? 'Digite pelo menos 2 letras.' : 'Nada encontrado.'}</div>}
+              {quick === 'arq' && real && /^[\w@()[\] .-]+(\/[\w@()[\] .-]+)*\.[\w]+$/.test(q.trim()) && !found.some((f) => f.arquivo === q.trim()) && <button className="fx-row novo" onClick={() => void criar(q.trim())}><Icon name="plus" size={13} /><span className="ell">Criar o arquivo {q.trim()}</span></button>}
             </div>
           </div>
         </div>
       )}
-      <div className="cd-ft"><span>{lang}<em>Ln {pos.l}, Col {pos.c}{pos.sel ? ` (${pos.sel} selecionados)` : ''}</em>{tabs.length > 1 && <em>{tabs.length} abas</em>}</span><span>{real ? 'Ctrl+S salva · Ctrl+P abre · Ctrl+F busca' : 'Exemplo (abra uma pasta no app)'}</span></div>
+      <div className="cd-ft"><span>{lang}<em>Ln {pos.l}, Col {pos.c}{pos.sel ? ` (${pos.sel} selecionados)` : ''}</em>{tabs.length > 1 && <em>{tabs.length} abas</em>}</span><span>{real ? 'Ctrl+clique vai para a definição · F5 roda passo a passo' : 'Exemplo (abra uma pasta no app)'}</span></div>
     </div>
   );
 }
@@ -386,6 +564,20 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
     setGitBusy(true);
     try { setGit(await f()); setErr(''); notify(ok); } catch (e) { setErr(errText(e)); } finally { setGitBusy(false); }
   };
+  const [dif, setDif] = useState<{ file: string; patch: string } | null>(null);
+  const [pts, setPts] = useState<ProjPoint[]>([]);
+  const loadPts = useCallback(() => { if (real) void desktop!.proj.points(root).then(setPts).catch(() => setPts([])); else setPts(root ? [] : [{ id: 'demo', sha: 'a1b2c3d', quando: new Date(Date.now() - 25 * 60000).toISOString(), nome: 'Antes de pedir o checkout para a IA' }]); }, [real, root]);
+  useEffect(() => { if (gitOpen) loadPts(); }, [gitOpen, loadPts]);
+  const verDif = async (f: string) => {
+    if (dif?.file === f) { setDif(null); return; }
+    if (!real) { setDif({ file: f, patch: '@@ -3,4 +3,5 @@\n export function App() {\n-  return <Loja />;\n+  const tema = useTema();\n+  return <Loja tema={tema} />;\n }' }); return; }
+    try { const r = await desktop!.proj.diff(root, f); setDif({ file: f, patch: r.patch }); } catch (e) { setErr(errText(e)); }
+  };
+  const guardar = async () => {
+    if (!real) { notify('Pontos de restauração funcionam no app de desktop, com a pasta do projeto aberta.'); return; }
+    const h = new Date(); setGitBusy(true);
+    try { setPts(await desktop!.proj.point(root, msg.trim() || `Ponto das ${String(h.getHours()).padStart(2, '0')}:${String(h.getMinutes()).padStart(2, '0')}`)); notify('Ponto guardado. Se algo quebrar, é só voltar para ele.'); } catch (e) { setErr(errText(e)); } finally { setGitBusy(false); }
+  };
   const chaves = async () => {
     if (!real) { notify('Preencher chaves funciona no app de desktop, com a pasta do projeto aberta.'); return; }
     try { const r = await desktop!.proj.env(root); openFile(r.arquivo); notify(`${r.criado ? 'Criei o .env a partir do exemplo. ' : ''}Preencha os valores e salve com Ctrl+S.${r.protegido ? ' Coloquei o .env no .gitignore para ele não ir para o GitHub.' : ''}`); void list(''); } catch (e) { setErr(errText(e)); }
@@ -438,7 +630,21 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
           {gitOpen && (
             <div className="fx-git-bd">
               <div className="fx-git-ls">
-                {git.arquivos.map((a) => <button key={a.file} className="fx-row" onClick={() => openFile(a.file)} title={a.segredo ? 'Parece guardar chaves: não vai para o commit' : a.file}><i className={`fx-st s-${a.st[0] === '?' ? 'n' : a.st[0].toLowerCase()}`}>{a.st[0] === '?' ? 'N' : a.st[0]}</i><FileBadge file={a.file} /><span className="ell">{a.file}</span>{a.segredo && <em className="fx-sec">chave</em>}</button>)}
+                {git.arquivos.map((a) => (
+                  <div key={a.file}>
+                    <button className={`fx-row${dif?.file === a.file ? ' cur' : ''}`} onClick={() => void verDif(a.file)} aria-expanded={dif?.file === a.file} title={a.segredo ? 'Parece guardar chaves: não vai para o commit' : 'Ver o que mudou neste arquivo'}><i className={`fx-st s-${a.st[0] === '?' ? 'n' : a.st[0].toLowerCase()}`}>{a.st[0] === '?' ? 'N' : a.st[0]}</i><FileBadge file={a.file} /><span className="ell">{a.file}</span>{a.segredo && <em className="fx-sec">chave</em>}</button>
+                    {dif?.file === a.file && (
+                      <div className="fx-dif">
+                        <pre className="ss-diff">{dif.patch ? dif.patch.split('\n').map((l, i) => <span key={i} className={l.startsWith('@@') ? 'h' : l.startsWith('+') ? 'a' : l.startsWith('-') ? 'd' : ''}>{l || ' '}</span>) : <span className="h">Sem diferença de texto para mostrar.</span>}</pre>
+                        <div className="ss-act">
+                          <button className="op-btn" onClick={() => openFile(a.file)}>Abrir no editor</button>
+                          {!a.segredo && <button className="op-btn" onClick={() => useChatUI.getState().ask(`Explique em português simples o que mudou neste arquivo e se há algum risco. Arquivo: ${a.file}\n\n\`\`\`diff\n${dif.patch.slice(0, 7000)}\n\`\`\``)}>Explicar com a IA</button>}
+                          {a.st[0] !== '?' && <button className="op-btn" onClick={() => void gitDo(() => desktop!.proj.undo(root, a.file), 'Arquivo voltou ao último commit.').then(() => setDif(null))}>Desfazer este arquivo</button>}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
                 {!git.arquivos.length && <div className="fx-empty">Nenhum arquivo alterado.</div>}
               </div>
               <form className="fx-git-form" onSubmit={(e) => { e.preventDefault(); void gitDo(() => desktop!.proj.commit(root, msg), 'Alterações gravadas (commit).').then(() => setMsg('')); }}>
@@ -446,6 +652,11 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
                 <button className="cd-save on" disabled={gitBusy || msg.trim().length < 3 || !git.arquivos.length}>Gravar</button>
                 <button type="button" className="cd-save" style={{ cursor: 'pointer', color: '#E6E9F2' }} disabled={gitBusy} onClick={() => void gitDo(() => desktop!.proj.push(root), 'Enviado para o repositório remoto.')} title="Enviar para o GitHub (pede confirmação)">Enviar</button>
               </form>
+              <div className="fx-pts">
+                <div className="fx-pts-hd"><b>Pontos de restauração</b><button className="cd-save on" disabled={gitBusy} onClick={() => void guardar()} title="Guarda uma foto de todos os arquivos agora. Use antes de pedir uma mudança grande para a IA.">Guardar agora</button></div>
+                {pts.slice(0, 6).map((p) => <div key={p.id} className="fx-pt"><span className="ell" title={p.nome}>{p.nome}</span><small>{ago(p.quando)}</small><button className="op-btn" disabled={gitBusy} onClick={() => void gitDo(() => desktop!.proj.restore(root, p.id), `Arquivos voltaram para "${p.nome}".`).then(loadPts)}>Voltar</button></div>)}
+                {!pts.length && <div className="fx-empty">Nenhum ponto guardado. Guarde um antes de pedir uma mudança grande: se quebrar, você volta em um clique.</div>}
+              </div>
             </div>
           )}
         </div>

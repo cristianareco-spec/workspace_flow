@@ -37,6 +37,20 @@ r.guardouEdicao = (await ed.locator('.cm-content').innerText()).includes('# alte
 await ed.locator('[aria-label="Pastas"]').click(); await page.waitForTimeout(500);
 r.pastas = await ed.locator('.cd-side .fx-row').count();
 await ed.locator('.cd-tab').nth(1).click(); await page.waitForTimeout(600);
+// dividir em dois, ir para a definição, ponto de parada e depurador (exemplo)
+await ed.locator('[aria-label="Dividir o editor"]').click(); await page.waitForTimeout(900);
+r.doisLados = await ed.locator('.cd-main > .cd-body .cm-editor').count();
+await ed.locator('.cd-body').first().locator('.cm-content').click(); await page.keyboard.press('Control+t'); await page.waitForTimeout(300);
+await ed.locator('.cd-quick input').fill('listar'); await page.waitForTimeout(300); r.simbolos = await ed.locator('.cd-quick-ls .fx-row').count(); await ed.locator('.cd-quick input').press('Enter'); await page.waitForTimeout(900);
+r.foiParaDefinicao = (await ed.locator('.cd-ft').innerText()).includes('Ln 7');
+await ed.locator('.cd-body .cm-lineNumbers .cm-gutterElement').nth(3).click(); await page.waitForTimeout(300);
+r.pontoDeParada = await ed.locator('.cm-bp-dot').count();
+await ed.locator('.cd-tab', { hasText: 'page.tsx' }).click(); await page.waitForTimeout(700);
+await ed.locator('[aria-label="Depurar"]').click(); await page.waitForTimeout(700);
+r.depurador = await ed.locator('.cd-dbg-vars code').count(); r.linhaPausada = await ed.locator('.cm-paused').count();
+await ed.locator('.cd-dbg .op-btn', { hasText: 'Próxima linha' }).click(); await page.waitForTimeout(400);
+await page.screenshot({ path: `${out}/w7-depurador.png` });
+await ed.locator('[aria-label="Fechar o depurador"]').click(); await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/w3-editor.png` });
 await page.locator('.dv-codigo [aria-label="Reduzir"]').first().click({ force: true }); await page.waitForTimeout(900);
 // sessões: abre um ramo
@@ -51,7 +65,9 @@ await page.locator('.dv-sessoes [aria-label="Reduzir"]').first().click({ force: 
 // Git no card de arquivos
 await page.locator('.dv-arquivos [aria-label="Expandir"]').first().evaluate((b) => b.click()); await page.waitForTimeout(1300);
 await page.locator('.dv-arquivos .fx-git-hd').click({ force: true }); await page.waitForTimeout(400);
-r.gitArquivos = await page.locator('.dv-arquivos .fx-git-ls .fx-row').count(); r.gitChave = await page.locator('.dv-arquivos .fx-sec').count();
+r.gitArquivos = await page.locator('.dv-arquivos .fx-git-ls .fx-row').count();
+await page.locator('.dv-arquivos .fx-git-ls .fx-row').first().click({ force: true }); await page.waitForTimeout(400);
+r.oQueMudou = await page.locator('.dv-arquivos .fx-dif .ss-diff .a').count(); r.pontos = await page.locator('.dv-arquivos .fx-pt').count(); r.gitChave = await page.locator('.dv-arquivos .fx-sec').count();
 await page.screenshot({ path: `${out}/w6-git.png` });
 await page.locator('.dv-arquivos [aria-label="Reduzir"]').first().click({ force: true }); await page.waitForTimeout(700);
 // cronograma

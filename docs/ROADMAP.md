@@ -115,8 +115,11 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - Não testado: app Windows instalado, `github:branches` com conta real, `claude --teleport` no terminal do card.
 - Feito depois: ícones reais das linguagens, diff por arquivo nas sessões, Git no card de arquivos (commit e envio com confirmação) e chaves do `.env`.
 - Feito depois: editor com várias abas, pastas ao lado, abrir/criar pelo nome, autocompletar por palavras.
-- Falta para chegar perto de um VS Code: autocompletar que entende o projeto (language server), ir para a definição, renomear e apagar arquivos, depurador, dividir o editor dentro do mesmo card.
-- Depois: VS Code web num card (`code serve-web`; precisa de token para não expor o computador), trocar de ramo e puxar (pull) pelo card.
+- Feito depois (oficina de código): dividir o editor, ir para a definição e autocompletar por índice de símbolos, renomear e apagar, depurador JS/TS, "o que mudou" com desfazer por arquivo, pontos de restauração.
+- Feito depois (edição visual): selecionar elementos na tela real (localhost), ajustar com o mouse e salvar na regra CSS; celular/tablet/desktop.
+- Não testado: depurador e edição visual dentro do app Windows instalado (testados com Node puro e no navegador); edição visual num projeto real com Vite/Next.
+- Limites: o índice de símbolos é por padrões de texto, não um language server (não entende tipos); depurador só JavaScript/TypeScript; a edição visual grava sozinha só em arquivos CSS, no resto entrega o pedido à IA.
+- Depois: language server de TypeScript, trocar de ramo e puxar (pull) pelo card, edição visual gravando classes do Tailwind, arrastar para mover elementos.
 - Limite conhecido: não há API pública para ler a conversa de uma sessão do Claude Code na nuvem; o acompanhamento é pelos ramos no GitHub.
 
 ## 0.19 — Painel de operação com alertas (sem servidor, ainda não publicada)

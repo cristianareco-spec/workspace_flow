@@ -26,6 +26,8 @@ export type DevData = {
   line?: number;
   /** Editor de código: arquivos abertos em abas (o ativo é `file`) e a árvore de pastas ao lado. */
   tabs?: string[];
+  /** Segundo arquivo, à direita, quando o editor está dividido. */
+  file2?: string;
   tree?: boolean;
   /* Ao vivo */
   watching?: boolean; feed?: FeedItem[]; branch?: string; changed?: number;

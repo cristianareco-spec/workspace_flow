@@ -10,12 +10,14 @@
  */
 import { createElement, memo, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useReactFlow } from '@xyflow/react';
 import { Icon } from '../../components/ui';
 import { desktop } from '../../platform';
 import type { EmbedData } from '../../data/types';
 import { SERVICES, accountOf, partitionOf, previewUrl, safeWebUrl, serviceFromUrl, serviceOf, type Service } from '../../data/services';
 import { Ports, Resizer, styleOf, useBorn } from './nodes';
 import { useCanvasActions, useCanvasUI } from './context';
+import { DEVICES, VisualPanel, isLocalUrl, type Device, type FrameEl } from './VisualEdit';
 
 type WebviewEl = HTMLElement & { getURL: () => string; getTitle: () => string; reload: () => void; goBack: () => void; canGoBack: () => boolean; loadURL: (u: string) => Promise<void> };
 type P = { id: string; data: EmbedData; selected?: boolean; width?: number; height?: number };
@@ -89,8 +91,9 @@ export function ServicePicker({ onPick, compact }: { onPick: (service: string, u
 }
 
 /** A página do serviço: <webview> no app; prévia em <iframe> no navegador. */
-function Frame({ url, onNav, live, big, partition }: { url: string; onNav?: (url: string, title: string) => void; live: boolean; big?: boolean; partition: string }) {
+function Frame({ url, onNav, live, big, partition, hold }: { url: string; onNav?: (url: string, title: string) => void; live: boolean; big?: boolean; partition: string; hold?: { current: FrameEl | null } }) {
   const ref = useRef<WebviewEl | null>(null);
+  const keep = (el: HTMLElement | null) => { ref.current = el as WebviewEl | null; if (hold) hold.current = el as FrameEl | null; };
   const first = useRef(url);
   useEffect(() => {
     const el = ref.current;
@@ -112,11 +115,11 @@ function Frame({ url, onNav, live, big, partition }: { url: string; onNav?: (url
   }, [onNav]);
   if (desktop) {
     return createElement('webview', {
-      ref, src: first.current, partition, className: `emb-view${big ? ' big' : ''}`,
+      ref: keep, src: first.current, partition, className: `emb-view${big ? ' big' : ''}`,
       style: { pointerEvents: live ? 'auto' : 'none' },
     });
   }
-  return <iframe className="emb-view" src={previewUrl(url)} title="Prévia do arquivo" sandbox="allow-scripts allow-same-origin allow-popups allow-forms" referrerPolicy="no-referrer" style={{ pointerEvents: live ? 'auto' : 'none' }} />;
+  return <iframe ref={hold ? keep : undefined} className="emb-view" src={previewUrl(url)} title="Prévia do arquivo" sandbox="allow-scripts allow-same-origin allow-popups allow-forms" referrerPolicy="no-referrer" style={{ pointerEvents: live ? 'auto' : 'none' }} />;
 }
 
 export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
@@ -126,11 +129,24 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
   const setEditing = useCanvasUI((s) => s.setEditing);
   const [big, setBig] = useState(false);
   const [key, setKey] = useState(0);
+  const [visual, setVisual] = useState(false);
+  const [device, setDevice] = useState<Device>('desktop');
+  const hold = useRef<FrameEl | null>(null);
+  const rf = useReactFlow();
+  /** Liga a edição visual e alarga o card para caber a tela e o painel lado a lado. */
+  const toggleVisual = () => {
+    setBig(false);
+    if (!visual) rf.setNodes((ns) => ns.map((n) => (n.id === id && ((n.width ?? 0) < 900 || (n.height ?? 0) < 660) ? { ...n, width: Math.max(n.width ?? 0, 900), height: Math.max(n.height ?? 0, 660) } : n)));
+    if (!visual) window.setTimeout(() => void rf.fitView({ nodes: [{ id }, ...rf.getEdges().filter((e) => e.target === id).map((e) => ({ id: e.source }))], duration: 420, maxZoom: 1, padding: 0.06 }), 60);
+    setVisual(!visual);
+  };
   const svc = serviceOf(data.service);
   const acc = accountOf(svc.account);
   const accounts = useAccounts();
   const needLogin = !!(desktop && acc && accounts[acc.id] === false);
   const url = data.url ? safeWebUrl(data.url) : null;
+  const local = !!url && isLocalUrl(url);
+  const vis = visual && local && !big;
   const onNav = useRef((u: string, t: string) => {
     const d = { url: u, title: t };
     update(id, { url: d.url, ...(d.title && !/^(Google (Docs|Sheets|Slides|Drive)|Sign in|Fazer login)/i.test(d.title) ? { title: d.title } : {}) });
@@ -147,7 +163,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
   return (
     <>
       <Resizer selected={selected && !data.locked} minWidth={280} minHeight={200} />
-      <div className={`el emb-el sel-able${born}${editing ? ' live nodrag nowheel nopan' : ''}`} style={styleOf(data, { ['--svc' as string]: svc.color })}
+      <div className={`el emb-el sel-able${born}${editing ? ' live nodrag nowheel nopan' : ''}${vis ? ' ve-on' : ''}`} style={styleOf(data, { ['--svc' as string]: svc.color })}
         onDoubleClick={() => url && !data.locked && setEditing(id)}>
         <Ports />
         <div className="emb-bar">
@@ -155,6 +171,14 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
           <span className="ell emb-t">{data.title || (url ? svc.name : 'Conectar arquivo')}</span>
           {url && (
             <span className="emb-acts nodrag" onDoubleClick={(e) => e.stopPropagation()}>
+              {local && (
+                <>
+                  <button className={`btn sm emb-ve${vis ? ' on' : ''}`} title="Clique num elemento da tela, ajuste tamanho, espaços e cores e salve no código" onClick={toggleVisual}><Icon name="pen" size={13} />Editar visual</button>
+                  <span className="emb-dev" role="group" aria-label="Tamanho da tela">
+                    {(Object.keys(DEVICES) as Device[]).map((d) => <button key={d} className={device === d ? 'on' : ''} title={`Ver como ${DEVICES[d].nome.toLowerCase()}${DEVICES[d].w ? ` (${DEVICES[d].w}px)` : ''}`} onClick={() => setDevice(d)}>{DEVICES[d].nome}</button>)}
+                  </span>
+                </>
+              )}
               <button className="btn g i sm" title="Recarregar" aria-label="Recarregar" onClick={() => setKey((k) => k + 1)}><Icon name="reload" size={13} /></button>
               <button className="btn g i sm" title="Abrir em tela cheia" aria-label="Abrir em tela cheia" onClick={() => setBig(true)}><Icon name="open" size={13} /></button>
               {desktop && !svc.partition && <button className="btn g i sm" title="Abrir no navegador do Trama" aria-label="Abrir no navegador do Trama" onClick={() => desktop!.browser.open(url)}><Icon name="globe" size={13} /></button>}
@@ -172,8 +196,15 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
         <div className="emb-body">
           {url ? (
             <>
-              {!big && <Frame key={key} url={url} live={editing} onNav={onNav} partition={partitionOf(svc)} />}
-              {!editing && !big && (
+              {!big && (
+                <div className={`emb-stage${local && device !== 'desktop' ? ' dev' : ''}`}>
+                  <div className="emb-port" style={local && DEVICES[device].w ? { width: DEVICES[device].w } : undefined}>
+                    <Frame key={key} url={url} live={editing || vis} onNav={onNav} partition={partitionOf(svc)} hold={hold} />
+                  </div>
+                </div>
+              )}
+              {vis && <VisualPanel key={`v${key}`} frame={() => hold.current} root={data.root ?? ''} device={device} onClose={() => setVisual(false)} />}
+              {!editing && !vis && !big && (
                 <div className="emb-shield" title="Duplo clique para editar o arquivo">
                   {selected && <span className="emb-tip">Duplo clique para editar · Esc volta ao canvas</span>}
                 </div>

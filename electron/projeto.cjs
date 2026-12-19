@@ -294,7 +294,7 @@ function setup({ getMain, userData }) {
   });
   /* ---------- Git local: ver o que mudou, gravar um commit e enviar (só com confirmação numa janela do sistema) ---------- */
   const { execFile } = require('node:child_process');
-  const git = (base, args) => new Promise((res, rej) => execFile('git', args, { cwd: base, maxBuffer: 4 * 1024 * 1024, timeout: 60000, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } },
+  const git = (base, args, env) => new Promise((res, rej) => execFile('git', args, { cwd: base, maxBuffer: 8 * 1024 * 1024, timeout: 60000, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(env || {}) } },
     (err, out, se) => (err ? rej(new Error(err.code === 'ENOENT' ? 'O Git não está instalado neste computador.' : String(se || err.message).trim().split('\n').slice(-2).join(' ').slice(0, 300))) : res(String(out)))));
   const SECRET = /(^|\/)(\.env(\.(?!example$|sample$|template$)[\w.-]+)?|[^/]*\.pem|[^/]*\.key|id_rsa|id_ed25519|credentials\.json|[^/]*\.p12|[^/]*\.pfx)$/i;
   async function status(base) {
@@ -349,6 +349,7 @@ function setup({ getMain, userData }) {
     else if (fs.existsSync(path.join(base, '.git')) || cur) { await fsp.writeFile(gi, cur + (cur && !cur.endsWith('\n') ? '\n' : '') + '# chaves locais (adicionado pelo Trama)\n.env\n', 'utf8'); ignorado = true; protegido = true; }
     return { arquivo: '.env', criado, ignorado, protegido };
   });
+  require('./oficina.cjs').setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick });
   return { allow };
 }
 

@@ -398,6 +398,8 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - Cards de trabalho têm alça de tamanho sempre visível e botão **Expandir**.
 - Segurança (`electron/projeto.cjs`): pasta liberada pela pessoa numa janela nativa; leitura e escrita só dentro dela; sem escrita em `.git` e `node_modules`; `.env.example` só com nomes. Teste: `node tests/projeto-0.19.cjs`.
 - Cronograma em duas colunas na tela inteira; minimapa redesenhado; marca "React Flow" escondida.
+- **Oficina de código** (`electron/oficina.cjs`): dividir o editor em dois (Ctrl+\\), ir para a definição (Ctrl+clique, F12, Ctrl+T), autocompletar com os nomes do projeto, renomear e apagar (lixeira), depurador de JavaScript/TypeScript (pontos de parada no número da linha, variáveis, F5/F10/F11), "o que mudou" por arquivo com desfazer, e **pontos de restauração** (`refs/trama/pontos/*`, sem mexer no histórico).
+- **Edição visual** (`canvas/VisualEdit.tsx`, `data/cssPatch.ts`): no card da interface em `localhost`, clicar num elemento, arrastar tamanho, mudar espaços, cores e cantos, ver como celular/tablet/desktop e **Salvar no código** (grava na regra CSS do arquivo; "só no celular" grava em `@media (max-width: 480px)`). Sem regra em arquivo CSS (Tailwind, estilo em linha), monta o pedido para a IA. Só liga em endereços do próprio computador. Testes: `node tests/css-patch-0.19.mjs`, `node tests/visual-0.19.mjs`.
 
 ## Painel de operação (0.19, ainda não publicada)
 
