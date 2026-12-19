@@ -787,7 +787,7 @@ export function SessoesBody({ id, d }: { id: string; d: DevData }) {
       )}
       {err && <div className="cd-err">{err}</div>}
       <div className="ss-list nodrag nowheel">
-        {busy && !data && <div className="cd-load in"><span /><span /><span /></div>}
+        {busy && !data && <div className="cd-load in" role="status"><span /><span /><span /><small className="ss-lendo">Lendo os ramos no GitHub. Pode levar alguns segundos.</small></div>}
         {data?.ramos.map((b) => {
           const a = AGENTE[b.agente] ?? AGENTE[''];
           const on = openB === b.nome;
@@ -795,8 +795,8 @@ export function SessoesBody({ id, d }: { id: string; d: DevData }) {
             <div key={b.nome} className={`ss-item${on ? ' on' : ''}`}>
               <button className="ss-row" onClick={() => setOpenB(on ? '' : b.nome)}>
                 <span className="ss-ag" style={{ background: a.cor }}>{AGENT_ICON[b.agente] ? <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d={AGENT_ICON[b.agente].path} fill="#fff" /></svg> : a.glyph}</span>
-                <span className="ss-t"><b className="ell">{b.msg || b.nome}</b><small className="ell">{a.nome} · {b.nome}</small></span>
-                <span className="ss-meta"><em>+{b.aFrente}</em><small>{ago(b.quando)}</small></span>
+                <span className="ss-t"><b className="ell">{b.msg || b.nome}</b><small className="ell">{a.nome} · {b.nome}{b.pr ? ` · PR #${b.pr.number} ${b.pr.state === 'merged' ? 'mesclado' : b.pr.state === 'closed' ? 'fechado' : b.pr.draft ? 'rascunho' : 'aberto'}` : ''}</small></span>
+                <span className="ss-meta" title={b.aFrente > 0 ? `${b.aFrente} commit${b.aFrente > 1 ? 's' : ''} neste ramo que ainda não ${b.aFrente > 1 ? 'estão' : 'está'} em ${data.padrao}` : `Nada novo em relação a ${data.padrao}`}><em className={b.aFrente > 0 ? '' : 'zero'}>{b.aFrente > 0 ? `+${b.aFrente} ${b.aFrente > 1 ? 'commits' : 'commit'}` : 'nada novo'}</em><small>{ago(b.quando)}</small></span>
               </button>
               <AnimatePresence initial={false}>
                 {on && (

@@ -91,7 +91,8 @@ export function ServicePicker({ onPick, compact }: { onPick: (service: string, u
 }
 
 /** A página do serviço: <webview> no app; prévia em <iframe> no navegador. */
-function Frame({ url, onNav, live, big, partition, hold }: { url: string; onNav?: (url: string, title: string) => void; live: boolean; big?: boolean; partition: string; hold?: { current: FrameEl | null } }) {
+function Frame({ url, onNav, live, big, partition, hold, onRodar }: { url: string; onNav?: (url: string, title: string) => void; live: boolean; big?: boolean; partition: string; hold?: { current: FrameEl | null }; onRodar?: () => string }) {
+  const [aviso, setAviso] = useState('');
   const ref = useRef<WebviewEl | null>(null);
   const keep = (el: HTMLElement | null) => { ref.current = el as WebviewEl | null; if (hold) hold.current = el as FrameEl | null; };
   const first = useRef(url);
@@ -126,7 +127,10 @@ function Frame({ url, onNav, live, big, partition, hold }: { url: string; onNav?
   }, [onNav, up]);
   if (desktop && !up) {
     let porta = ''; try { porta = new URL(url).port || '80'; } catch { /* endereço incompleto */ }
-    return <div className="emb-wait"><i />Esperando o servidor em :{porta}…<small>A tela aparece sozinha quando o projeto terminar de subir. Se o terminal mostrar erro, o servidor não vai responder.</small></div>;
+    return <div className="emb-wait"><i />Esperando o servidor em :{porta}…<small>A tela aparece sozinha quando o projeto terminar de subir. Se o terminal mostrar erro, o servidor não vai responder.</small>
+      {onRodar && <button className="btn p sm nodrag" onClick={(e) => { e.stopPropagation(); setAviso(onRodar()); }}><Icon name="play" />Rodar agora</button>}
+      {aviso && <small role="status">{aviso}</small>}
+    </div>;
   }
   if (desktop) {
     return createElement('webview', {
@@ -139,7 +143,7 @@ function Frame({ url, onNav, live, big, partition, hold }: { url: string; onNav?
 
 export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
   const born = useBorn(id);
-  const { update } = useCanvasActions();
+  const { update, insert } = useCanvasActions();
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
   const [big, setBig] = useState(false);
@@ -148,6 +152,18 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
   const [device, setDevice] = useState<Device>('desktop');
   const hold = useRef<FrameEl | null>(null);
   const rf = useReactFlow();
+  /** Interface esperando o servidor: sobe o projeto daqui mesmo, no terminal "Rodar" do quadro (cria um se não houver). */
+  const rodarAgora = () => {
+    const ns = rf.getNodes();
+    const dado = (n: { data: unknown }) => n.data as { kind?: string; preset?: string; root?: string };
+    const term = ns.find((n) => n.type === 'dev' && dado(n).kind === 'terminal' && dado(n).preset === 'rodar' && !!dado(n).root);
+    const root = term ? dado(term).root : ns.map(dado).find((x) => !!x.root && !x.root.startsWith('github:'))?.root;
+    if (!root) return 'Este quadro ainda não tem a pasta do projeto. Abra a pasta num card de Arquivos ou Terminal primeiro.';
+    if (term) { update(term.id, { auto: true }); return 'Rodando no terminal do projeto. A tela aparece aqui quando o servidor responder.'; }
+    const me = rf.getNode(id);
+    insert([{ id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, type: 'dev', position: { x: me?.position.x ?? 0, y: (me?.position.y ?? 0) + (me?.height ?? 440) + 40 }, width: Math.max(480, me?.width ?? 620), height: 300, data: { kind: 'terminal', title: 'Rodar o projeto', preset: 'rodar', root, auto: true } } as never]);
+    return 'Abri um terminal logo abaixo e mandei rodar. A tela aparece aqui quando o servidor responder.';
+  };
   /** Liga a edição visual e alarga o card para caber a tela e o painel lado a lado. */
   const toggleVisual = () => {
     setBig(false);
@@ -217,7 +233,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
               {!big && (
                 <div className={`emb-stage${local && device !== 'desktop' ? ' dev' : ''}`}>
                   <div className="emb-port" style={local && DEVICES[device].w ? { width: DEVICES[device].w } : undefined}>
-                    <Frame key={key} url={url} live={editing || vis} onNav={onNav} partition={partitionOf(svc)} hold={hold} />
+                    <Frame key={key} url={url} live={editing || vis} onNav={onNav} partition={partitionOf(svc)} hold={hold} onRodar={rodarAgora} />
                   </div>
                 </div>
               )}
@@ -242,7 +258,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
             <span className="t3 ell" style={{ flex: 1 }}>{url}</span>
             <button className="btn sm" onClick={() => setBig(false)}><Icon name="x" />Voltar ao canvas<span className="kbd">Esc</span></button>
           </div>
-          <Frame url={url} live big onNav={onNav} partition={partitionOf(svc)} />
+          <Frame url={url} live big onNav={onNav} partition={partitionOf(svc)} onRodar={rodarAgora} />
         </div>,
         document.body,
       )}

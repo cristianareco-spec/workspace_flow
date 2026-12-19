@@ -998,3 +998,11 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 
 .sel-ed { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 4px; white-space: nowrap; }
 .sel-ed .av { width: 20px; height: 20px; font-size: 9px; }
+
+/* ---------- 0.27: achados do teste de dev ---------- */
+.ss-lendo { flex-basis: 100%; text-align: center; color: #8A93A6; font-size: 11.5px; margin-top: 8px; }
+.cd-load.in:has(.ss-lendo) { flex-wrap: wrap; }
+.ss-meta em.zero { color: #8A93A6; font-weight: 400; }
+.term-bar { cursor: grab; }
+.emb-wait .btn { margin-top: 4px; }
+.chat-err { flex-wrap: wrap; } .chat-err > span { flex: 1; min-width: 0; } .chat-err .btn { margin-left: auto; }

@@ -48,7 +48,8 @@ function XTerm({ id, fontSize }: { id: string; fontSize: number }) {
     termRef.current = { t, fit };
     let ready = false; const queue: string[] = [];
     const off = desktop.term.onData((tid, d) => { if (tid !== id) return; if (ready) t.write(d); else queue.push(d); });
-    const fitNow = () => { try { fit.fit(); desktop!.term.resize(id, t.cols, t.rows); } catch { /* ainda sem tamanho */ } };
+    const fitNow = () => { try { fit.fit(); TAMANHO.set(id, { cols: t.cols, rows: t.rows }); desktop!.term.resize(id, t.cols, t.rows); } catch { /* ainda sem tamanho */ } };
+    fitNow();
     void desktop.term.attach(id).then((s) => { if (s.buffer) t.write(s.buffer); else queue.forEach((d) => t.write(d)); ready = true; fitNow(); });
     const sub = t.onData((d) => desktop!.term.write(id, d));
     const ro = new ResizeObserver(() => fitNow());
@@ -64,6 +65,9 @@ function XTerm({ id, fontSize }: { id: string; fontSize: number }) {
   }, [fontSize, id]);
   return <div ref={host} className="term-host nodrag nowheel nopan" onMouseDown={stop} onDoubleClick={stop} onWheel={stop} />;
 }
+
+/** Tamanho atual de cada terminal na tela, para o programa já nascer na medida certa (sem primeira pintura embaralhada). */
+const TAMANHO = new Map<string, { cols: number; rows: number }>();
 
 export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive: () => void }) {
   const { update } = useCanvasActions();
@@ -81,12 +85,14 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
   useEffect(() => {
     if (!desktop?.term) return;
     // botão Rodar: o terminal já nasce executando o comando do projeto (uma vez só)
-    void desktop.term.attach(id).then((s) => { setRunning(s.running); setFalhou(!!s.failed); if (d.auto) { update(id, { auto: false }); if (!s.running) void desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar }).then(() => setRunning(true)).catch((e) => setErr(String((e as Error).message || e))); } });
+    void desktop.term.attach(id).then((s) => { setRunning(s.running); setFalhou(!!s.failed); if (d.auto) { update(id, { auto: false }); if (!s.running) void desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, ...TAMANHO.get(id) }).then(() => { setRunning(true); setFalhou(false); setExit(null); setErr(''); }).catch((e) => setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))); } });
     void desktop.term.presets().then((l) => setInstalled(Object.fromEntries(l.map((p) => [p.id, p.installed]))));
-    const offFail = desktop.term.onFail?.((tid) => { if (tid === id) setFalhou(true); });
+    const offFail = desktop.term.onFail?.((tid, f) => { if (tid === id) setFalhou(f); });
     const offExit = desktop.term.onExit((tid, code) => { if (tid === id) { setRunning(false); setExit(code); } });
     return () => { offFail?.(); offExit(); };
-  }, [id]);
+    // d.auto: outro card (a Interface) pode pedir para este terminal rodar
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, d.auto]);
   useEffect(() => {
     if (!full) return;
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && e.shiftKey) setFull(false); };
@@ -95,18 +101,18 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
   }, [full]);
   const start = async () => {
     setErr(''); setExit(null); setFalhou(false);
-    try { await desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar }); setRunning(true); } catch (e) { setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
+    try { await desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, ...TAMANHO.get(id) }); setRunning(true); } catch (e) { setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
   };
   const send = () => {
     const t = msg.trim(); if (!t || !running) return;
     desktop!.term.write(id, t + '\r'); setMsg('');
   };
   const bar = (
-    <div className="term-bar nodrag" onDoubleClick={stop}>
+    <div className="term-bar" onDoubleClick={stop} title="Arraste por aqui para mover o terminal">
       <span className="dv-logo" style={{ background: lnVar(meta.c) }}>{meta.glyph}</span>
       <span className="ell term-t"><b>{d.title || meta.label}</b><small className={falhou || (exit != null && exit !== 0) ? 'term-bad' : ''}>{falhou ? 'falhou: veja a mensagem no terminal' : running ? (preset === 'rodar' ? 'rodando' : 'aberto') : exit != null ? `encerrado (${exit})` : 'parado'}{installed[preset] === false ? ' · não instalado' : ''}</small></span>
       {!running && (
-        <select value={preset} onChange={(e) => update(id, { preset: e.target.value })} aria-label="Programa do terminal" onMouseDown={stop}>
+        <select className="nodrag" value={preset} onChange={(e) => update(id, { preset: e.target.value })} aria-label="Programa do terminal" onMouseDown={stop}>
           {(Object.keys(TERM_PRESETS) as TermPreset[]).map((k) => <option key={k} value={k}>{TERM_PRESETS[k].label}{installed[k] === false ? ' (não instalado)' : ''}</option>)}
         </select>
       )}
@@ -246,10 +252,12 @@ export function AoVivoBody({ id, d, w }: { id: string; d: DevData; w: number }) 
         <span className="ell"><b>{d.title || 'Projeto ao vivo'}</b><small>{d.root ? base(d.root) : 'Sem pasta'}{d.branch ? ` · ${d.branch}` : ''}{d.changed ? ` · ${d.changed} alterados` : ''}</small></span>
       </div>
       <div className="live-act nodrag" onDoubleClick={stop}>
-        <button onClick={async () => { const r = await pickFolder(); if (r) update(id, { root: r }); }} disabled={!desktop?.dev}><Icon name="folder" size={12} />{d.root ? 'Trocar pasta' : 'Escolher pasta'}</button>
-        <button className={d.watching ? '' : 'pri'} disabled={!d.root || !desktop?.dev} onClick={() => update(id, { watching: !d.watching })}>
-          <Icon name={d.watching ? 'pause' : 'play'} size={12} />{d.watching ? 'Pausar' : 'Acompanhar'}
-        </button>
+        {d.root && (
+          <button className={d.watching ? '' : 'pri'} disabled={!desktop?.dev} onClick={() => update(id, { watching: !d.watching })} title={d.watching ? 'Parar de acompanhar' : `Acompanhar ${base(d.root)} (não pede a pasta de novo)`}>
+            <Icon name={d.watching ? 'pause' : 'play'} size={12} />{d.watching ? 'Pausar' : 'Acompanhar'}
+          </button>
+        )}
+        <button className={d.root ? '' : 'pri'} onClick={async () => { const r = await pickFolder(); if (r) update(id, { root: r, watching: true }); }} disabled={!desktop?.dev} title={d.root ? `Pasta atual: ${d.root}` : 'Escolher a pasta do projeto'}><Icon name="folder" size={12} />{d.root ? 'Trocar pasta' : 'Escolher pasta'}</button>
         {feed.length > 0 && <button title="Limpar a lista" onClick={() => update(id, { feed: [] })}><Icon name="eraser" size={12} /></button>}
       </div>
       {err && <div className="term-err">{err}</div>}

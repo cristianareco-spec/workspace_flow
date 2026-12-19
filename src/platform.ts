@@ -144,7 +144,7 @@ type Bridge = {
     onData: (cb: (id: string, data: string) => void) => () => void;
     onExit: (cb: (id: string, code: number) => void) => () => void;
     /** O comando do botão Rodar falhou (o terminal continua aberto). */
-    onFail?: (cb: (id: string) => void) => () => void;
+    onFail?: (cb: (id: string, falhou: boolean) => void) => () => void;
   };
   /** Dados conectados para os gráficos: Meta Ads, Google Ads, ClickUp e planilha CSV (chaves no cofre). */
   dados: {

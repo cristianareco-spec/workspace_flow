@@ -74,6 +74,8 @@ function detect(base, opt = {}) {
 /** Frase que o terminal escreve quando o comando falha. O app procura por ela para marcar o card como "falhou". */
 const MARCA = '[trama] O comando falhou.';
 const [M1, M2] = [MARCA.slice(0, 18), MARCA.slice(18)];
+/** Sinais de que um servidor de desenvolvimento ficou pronto (Vite, Next, Django, Flask, uvicorn, serve…). */
+const SUBIU = /https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):\d{2,5}|\bready in \d|Compiled successfully|Starting development server at|Uvicorn running on|Running on http/i;
 
 /**
  * Linha pronta para o terminal: instala antes, se faltar, e avisa quando qualquer passo falha.
@@ -108,4 +110,4 @@ async function diagnostico(base, opt = {}) {
   return { ...d, checks: { node: js ? existe('node') : null, gerenciador: js ? !d.falta || d.falta === 'node' ? existe(d.gerenciador) : false : null, dependencias: js ? has(base, 'node_modules') : null, portaLivre: await portaLivre(d.porta) } };
 }
 
-module.exports = { detect, linha, which, portaLivre, diagnostico, MARCA };
+module.exports = { detect, linha, which, portaLivre, diagnostico, MARCA, SUBIU };

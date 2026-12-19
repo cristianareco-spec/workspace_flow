@@ -88,16 +88,29 @@ function setup({ getMain, DATA }) {
     let cwd = String(opts.cwd || '');
     try { if (!cwd || !fs.statSync(cwd).isDirectory()) cwd = os.homedir(); } catch { cwd = os.homedir(); }
     const sh = shell();
+    // Rodar o projeto: confere antes se o programa existe neste computador (0.27).
+    const rodar = require('./rodar.cjs');
+    let usar = opts.usar === 'npm' || opts.usar === 'instalar' ? opts.usar : undefined;
+    let aviso = '';
+    if (preset === 'rodar') {
+      const d0 = rodar.detect(cwd, { usar });
+      if (!d0) throw new Error('Não reconheci como rodar esta pasta. Confira se a pasta do projeto está certa (botão da pasta) ou digite o comando num terminal comum.');
+      if (d0.falta === 'node') throw new Error('Falta o Node.js neste computador. Instale em nodejs.org e clique em Iniciar de novo.');
+      if (d0.falta && !usar) {
+        if (!d0.alternativa) throw new Error(`Falta o ${d0.falta} neste computador${d0.instalarGerenciador ? `. Para instalar, rode: ${d0.instalarGerenciador}` : ''}.`);
+        usar = 'npm';
+        aviso = `\x1b[33m[trama] O ${d0.falta} não está instalado neste computador. Rodando com npm: ${d0.alternativa.comando}\x1b[0m\r\n`;
+      }
+    }
     const p = loadPty().spawn(sh.file, sh.args, {
       name: 'xterm-256color', cols: Math.max(20, Math.min(400, Number(opts.cols) || 100)), rows: Math.max(5, Math.min(200, Number(opts.rows) || 28)),
       cwd, env: { ...process.env, TERM_PROGRAM: 'Trama', COLORTERM: 'truecolor' },
     });
-    const s = { p, buf: old?.buf ? old.buf + '\r\n' : '', preset, cwd, alive: true, logQ: '', started: Date.now() };
+    const s = { p, buf: (old?.buf ? old.buf + '\r\n' : '') + aviso, preset, cwd, alive: true, logQ: '', started: Date.now() };
     sessions.set(key, s);
+    if (aviso) send('term:data', key, aviso);
     s.logQ += `\n===== ${new Date().toISOString()} · ${PRESETS[preset].name} · ${cwd} =====\n`;
     let typed = false;
-    const rodar = require('./rodar.cjs');
-    const usar = opts.usar === 'npm' || opts.usar === 'instalar' ? opts.usar : undefined;
     const cmdLine = preset === 'rodar' ? rodar.linha(rodar.detect(cwd, { usar }), /pwsh|powershell/i.test(sh.file)) : PRESETS[preset].cmd;
     const typeCmd = () => { if (typed || !cmdLine) return; typed = true; p.write(cmdLine + '\r'); };
     p.onData((d) => {
@@ -106,7 +119,9 @@ function setup({ getMain, DATA }) {
       if (s.logQ.length > 8000) flushLog(key, s);
       send('term:data', key, d);
       // o comando do botão Rodar falhou (programa ausente, erro de instalação, servidor caiu): avisa o card
-      if (preset === 'rodar' && !s.failed && s.buf.slice(-600).includes(rodar.MARCA)) { s.failed = true; send('term:fail', key); }
+      if (preset === 'rodar' && !s.failed && s.buf.slice(-600).includes(rodar.MARCA)) { s.failed = true; send('term:fail', key, true); }
+      // depois da falha a pessoa rodou outro comando e o servidor subiu: o card deixa de dizer "falhou"
+      else if (s.failed && rodar.SUBIU.test(d)) { s.failed = false; send('term:fail', key, false); }
       if (!typed) setTimeout(typeCmd, 250);
     });
     setTimeout(typeCmd, 1500);

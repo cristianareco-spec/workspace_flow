@@ -45,6 +45,11 @@ const rodar = require('../electron/rodar.cjs');
   r.diagFalta = dq.checks.gerenciador === false && dq.checks.node === true && dq.checks.dependencias === false;
   r.diagPython = (await rodar.diagnostico(mk('dj', { 'manage.py': '' }), { existe: tudo })).checks.node === null;
   r.which = !!rodar.which('node') && rodar.which('programa-que-nao-existe-xyz') === '';
+  // 0.27: sinais de "servidor pronto" (tiram o "falhou" do card) e o que não é sinal
+  r.subiuVite = rodar.SUBIU.test('  ➜  Local:   http://localhost:5173/');
+  r.subiuNext = rodar.SUBIU.test(' ✓ Ready in 1.2s') || rodar.SUBIU.test('- Local: http://localhost:3000');
+  r.subiuDjango = rodar.SUBIU.test('Starting development server at http://127.0.0.1:8000/');
+  r.naoSubiuErro = !rodar.SUBIU.test("pnpm : O termo 'pnpm' não é reconhecido como nome de cmdlet") && !rodar.SUBIU.test('npx vite --port 5173') && !rodar.SUBIU.test(rodar.MARCA);
   fs.rmSync(tmp, { recursive: true, force: true });
   const bad = Object.entries(r).filter(([, v]) => v !== true).map(([k]) => k);
   console.log(JSON.stringify({ ok: !bad.length, total: Object.keys(r).length, falhas: bad }));

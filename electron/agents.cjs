@@ -183,9 +183,12 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       // Claude Code
       if (o.type === 'stream_event' && o.event?.delta?.type === 'text_delta') { text += o.event.delta.text; send(o.event.delta.text); }
       if (o.type === 'result' && req.agent === 'claude') {
-        if (!text && o.result) { text = String(o.result); send(text); }
-        if (o.total_cost_usd != null) usage = `custo estimado US$ ${Number(o.total_cost_usd).toFixed(4)} (descontado do seu plano)`;
-        if (o.is_error && !text) errText = String(o.result || 'Erro do Claude Code.');
+        // resultado com erro (sessão vencida, limite, etc.) não é resposta: vira aviso, sem custo
+        if (o.is_error) { if (!text) errText = String(o.result || 'Erro do Claude Code.'); }
+        else {
+          if (!text && o.result) { text = String(o.result); send(text); }
+          if (o.total_cost_usd != null) usage = `custo estimado US$ ${Number(o.total_cost_usd).toFixed(4)} (descontado do seu plano)`;
+        }
       }
       // Codex
       const item = o.item || o.msg;
@@ -207,7 +210,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       if (buf.trim()) onLine(buf.trim());
       if (!text) {
         const why = errText.trim();
-        if (/log ?in|auth|credential|unauthori|401/i.test(why)) throw new Error(`${a.name}: entre na sua conta (Ajustes → Usar minha conta → Entrar).`);
+        if (/log ?in|auth|credential|unauthori|401|expired/i.test(why)) throw new Error(`${a.name}: ${/expired|refresh/i.test(why) ? 'a sua sessão venceu' : 'você ainda não entrou na sua conta'}. Clique em Entrar de novo e tente outra vez.`);
         throw new Error(why ? `${a.name}: ${why.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 400)}` : `${a.name} terminou sem resposta (código ${code}).`);
       }
       return { text, usage };

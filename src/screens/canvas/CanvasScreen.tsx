@@ -341,7 +341,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     // 0.22: card de dev novo herda a pasta do projeto que já está aberta neste quadro (não pede de novo).
     if (kind === 'dev' && !d.root && ['arquivos', 'codigo', 'terminal', 'raiox', 'aovivo', 'sessoes'].includes(String(d.kind))) {
       const pasta = (live.current.nodes.find((n) => n.type === 'dev' && !!(n.data as { root?: string }).root)?.data as { root?: string } | undefined)?.root;
-      if (pasta && !pasta.startsWith('github:')) d = { ...d, root: pasta };
+      if (pasta && !pasta.startsWith('github:')) d = { ...d, root: pasta, ...(d.kind === 'aovivo' ? { watching: true } : {}) };
     }
     if (kind === 'checklist') d = { title: 'Checklist', items: [], full: true, ...d };
     if (kind === 'note') d = { text: '', ...defaultsFor('note', drawRef.current), ...d };
@@ -566,10 +566,21 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       addNodes([n]); setMenu(null);
       if (EDIT_ON_CREATE.has(spec.kind!)) setEditing(n.id);
       say(`${spec.label} criado`);
+      // card grande criado perto da borda: a tela anda o necessário para ele aparecer inteiro
+      {
+        const box = rootRef.current?.getBoundingClientRect();
+        const vp = rf.getViewport();
+        const w = (n.width ?? spec.w ?? 240) * vp.zoom, h = (n.height ?? spec.h ?? 160) * vp.zoom;
+        if (box) {
+          const tela = rf.flowToScreenPosition({ x: menu.flow.x, y: menu.flow.y });
+          const dx = Math.min(0, box.right - 24 - (tela.x + w)), dy = Math.min(0, box.bottom - 96 - (tela.y + h));
+          if (dx < 0 || dy < 0) void rf.setViewport({ x: vp.x + Math.max(dx, box.left + 24 - tela.x), y: vp.y + Math.max(dy, box.top + 70 - tela.y), zoom: vp.zoom }, { duration: 320 });
+        }
+      }
       return;
     }
     createQuick(q, menu.from, menu.flow, !!menu.avoid);
-  }, [menu, createQuick, makeNode, addNodes, setEditing, say]);
+  }, [menu, createQuick, makeNode, addNodes, setEditing, say, rf]);
 
   /** Botões + e menu ⋯: o novo elemento nasce ao lado, já ligado. */
   const spawn = useCallback((id: string, side: 't' | 'r' | 'b' | 'l', quick?: string) => {
@@ -1222,6 +1233,14 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       if (isTyping(e.target) || useLiveView.getState().open) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); return; }
+      // Terminal selecionado: o que a pessoa digita vai para o terminal, não vira atalho nem nota (0.27).
+      if (present == null && view === 'mapa' && !mod && !e.altKey && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace')) {
+        const sel = live.current.nodes.filter((n) => n.selected);
+        if (sel.length === 1 && sel[0].type === 'dev' && (sel[0].data as { kind?: string }).kind === 'terminal') {
+          const campo = document.querySelector<HTMLTextAreaElement>(`.react-flow__node[data-id="${sel[0].id}"] .xterm-helper-textarea`);
+          if (campo) { e.preventDefault(); campo.focus(); desktop?.term?.write(sel[0].id, e.key === 'Enter' ? '\r' : e.key === 'Backspace' ? '\x7f' : e.key); return; }
+        }
+      }
       if (present != null) {
         if (e.key === 'Escape') stopPresent();
         if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); goSlide(present + 1); }

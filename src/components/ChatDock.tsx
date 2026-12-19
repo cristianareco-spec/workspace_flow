@@ -252,7 +252,11 @@ export function ChatDock() {
                 {running.map((c) => <div key={c.id} className="chat-tool run"><span className="spin" />{TOOL_LABEL[c.name] ?? c.name}…</div>)}
               </div>
             )}
-            {error && <div className="chat-err"><Icon name="alert" />{error}</div>}
+            {error && (
+              <div className="chat-err"><Icon name="alert" /><span>{error}</span>
+                {via && desktop?.agents && /Entrar de novo/.test(error) && <button className="btn sm" onClick={() => { void desktop!.agents.login(via); setError('Abrimos a tela de entrada do ' + AGENT_NAMES[via] + ' num terminal. Depois de entrar, mande a pergunta de novo.'); }}>Entrar de novo</button>}
+              </div>
+            )}
           </div>
 
           {desktop && (provider || via) && (

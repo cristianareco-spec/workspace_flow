@@ -225,6 +225,14 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.27 — Correções do teste de dev no Windows (em preparo, não publicada)
+
+Achados da conversa de QA no app 0.26.0 instalado (19/12):
+- Feito: painel Claude com sessão vencida mostra aviso em português, botão "Entrar de novo" e não mostra custo quando falha; "Rodar o projeto" confere o gerenciador e roda com npm quando falta pnpm/yarn/bun (avisa no terminal); o card deixa de dizer "falhou" quando um servidor sobe depois; Projeto ao vivo herda a pasta do quadro e já nasce acompanhando; Interface ganhou "Rodar agora" na espera do servidor; card criado na borda faz a tela andar para aparecer inteiro; terminal se arrasta pelo cabeçalho; com um terminal selecionado, o que se digita vai para o terminal (não vira atalho nem nota); terminal nasce do tamanho do card (primeira pintura); Sessões na nuvem explica a espera e troca "+0" por "nada novo", com o PR na linha.
+- Falta conferir no app do Windows: tudo acima. Só o arrasto, a criação na borda e o Projeto ao vivo sem pasta foram testados na tela (`tests/dev-0.27.mjs`); o resto depende do app.
+- Não feito: Ctrl+Z depois de uma nota criada por engano (não consegui reproduzir); estado "rodando/parada" da sessão na nuvem (o GitHub não informa).
+- Ideias do QA para depois: cada sessão/ramo/PR virar card com status ao vivo e mover etapas quando o PR fecha; "o que mudou desde ontem" no espaço; painel Claude usar o Claude Code já logado no terminal.
+
 ## 0.26 — Estoque na cena e equipe (publicada na 0.26.0)
 
 - Feito: estoque real na Cena 3D (digitado ou vindo de tabela/checklist), visão do gestor, espaço reservado, quem editou e quando, menções `[[Nome]]` na Rede, posição dos pontos da Rede guardada, barra de zoom fora do caminho da barra de ferramentas.
