@@ -36,7 +36,7 @@ export type DevData = {
   /* Base do Notion (cópia das linhas, visualização e agrupamento) */
   nt?: NotionTable; ntView?: 'tabela' | 'quadro' | 'lista'; ntGroup?: string; /** CRM conectado direto */ crmP?: 'hubspot' | 'pipedrive';
   /* Central de nuvem: de onde ler os ambientes e qual base de dados (só identificadores; tokens ficam no cofre) */
-  vercel?: string; vercelTime?: string; vercelNome?: string; cloudflare?: string; cfNome?: string; sbRef?: string; sbNome?: string; ambiente?: 'producao' | 'staging' | 'dev';
+  vercel?: string; vercelTime?: string; vercelNome?: string; cloudflare?: string; cfNome?: string; gcloud?: boolean; sbRef?: string; sbNome?: string; ambiente?: 'producao' | 'staging' | 'dev';
   /** Terminal: começar sozinho ao aparecer (botão Rodar). */
   auto?: boolean;
   /* Automação (n8n): passo do fluxo e card do fluxo no n8n */

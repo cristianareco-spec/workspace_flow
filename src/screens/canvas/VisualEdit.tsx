@@ -80,10 +80,10 @@ const INSPECTOR = String.raw`(() => {
 })()`;
 
 export type FrameEl = HTMLElement & { executeJavaScript?: (code: string) => Promise<unknown>; getURL?: () => string; contentWindow?: Window | null };
-function bridge(el: FrameEl) {
+function bridge(el: FrameEl, allow: (u: string) => boolean) {
   const web = typeof el.executeJavaScript === 'function';
   return {
-    run: (code: string): Promise<unknown> => { try { if (web && !isLocalUrl(el.getURL?.() ?? '')) return Promise.reject(new Error('fora do computador')); return web ? el.executeJavaScript!(code) : Promise.resolve((el.contentWindow as unknown as { eval: (c: string) => unknown }).eval(code)); } catch (e) { return Promise.reject(e); } },
+    run: (code: string): Promise<unknown> => { try { if (web && !allow(el.getURL?.() ?? '')) return Promise.reject(new Error('fora do projeto')); return web ? el.executeJavaScript!(code) : Promise.resolve((el.contentWindow as unknown as { eval: (c: string) => unknown }).eval(code)); } catch (e) { return Promise.reject(e); } },
     on: (cb: (m: Msg) => void) => {
       if (web) { const h = (e: Event) => { const t = String((e as Event & { message?: string }).message ?? ''); if (t.startsWith('__TRAMA__')) { try { cb(JSON.parse(t.slice(9))); } catch { /* */ } } }; el.addEventListener('console-message', h); return () => el.removeEventListener('console-message', h); }
       const h = (e: MessageEvent) => { if (e.source === el.contentWindow && e.data?.__trama) cb(e.data.__trama as Msg); };
@@ -105,7 +105,9 @@ function alvo(sel: Sel): Rule | null {
   return own[own.length - 1] ?? ok[ok.length - 1] ?? null;
 }
 
-export function VisualPanel({ frame, root, device, onClose }: { frame: () => FrameEl | null; root: string; device: Device; onClose: () => void }) {
+export function VisualPanel({ frame, root, device, onClose, host }: { frame: () => FrameEl | null; root: string; device: Device; onClose: () => void; /** endereço da prévia publicada do próprio projeto (além do localhost) */ host?: string }) {
+  const nuvem = root.startsWith('github:');
+  const allow = (u: string) => isLocalUrl(u) || (!!host && (() => { try { return new URL(u).host === host; } catch { return false; } })());
   const [sel, setSel] = useState<Sel | null>(null);
   const [chg, setChg] = useState<Record<string, string>>({});
   const [soCel, setSoCel] = useState(false);
@@ -115,8 +117,8 @@ export function VisualPanel({ frame, root, device, onClose }: { frame: () => Fra
   const run = useCallback((code: string) => br.current?.run(code).catch(() => undefined), []);
   useEffect(() => {
     const el = frame(); if (!el) return;
-    const b = bridge(el); br.current = b;
-    const start = () => void b.run(INSPECTOR).then(() => setFalha('')).catch(() => setFalha('Não consegui entrar nesta página. A edição visual funciona na interface do seu projeto rodando no próprio computador (localhost).'));
+    const b = bridge(el, allow); br.current = b;
+    const start = () => void b.run(INSPECTOR).then(() => setFalha('')).catch(() => setFalha('Não consegui entrar nesta página. A edição visual funciona na interface do seu projeto: rodando no computador (localhost) ou na prévia publicada de um ramo seu.'));
     const offMsg = b.on((m) => {
       if (m.t === 'sel') { setSel(m.sel); setChg({}); }
       if (m.t === 'size') setChg((c) => ({ ...c, ...(m.w ? { width: m.w + 'px' } : {}), ...(m.h ? { height: m.h + 'px' } : {}) }));
@@ -153,7 +155,7 @@ export function VisualPanel({ frame, root, device, onClose }: { frame: () => Fra
       // arquivo da regra: caminho que o Vite informa, ou busca pelo seletor nos arquivos de estilo do projeto
       const base = root.replace(/\\/g, '/').replace(/\/$/, '');
       let file = regra.file.replace(/\\/g, '/').split('?')[0];
-      if (file.startsWith(base + '/')) file = file.slice(base.length + 1);
+      if (!nuvem && file.startsWith(base + '/')) file = file.slice(base.length + 1);
       else {
         const hits = await desktop.proj.search(root, regra.selector.split(',')[0].trim());
         const h = hits.find((x) => /\.(css|scss|less|pcss)$/.test(x.arquivo) && x.linha);
@@ -163,11 +165,11 @@ export function VisualPanel({ frame, root, device, onClose }: { frame: () => Fra
       const cur = await desktop.proj.read(root, file);
       const next = patchCss(cur.texto, regra.selector, chg, media);
       await desktop.proj.write(root, file, next, cur.mtime);
-      notify(`Salvo em ${file} (${regra.selector}${media ? ', só no celular' : ''}).`);
+      notify(nuvem ? `Gravado no ramo do GitHub: ${file} (${regra.selector}). A prévia publicada atualiza sozinha em cerca de um minuto.` : `Salvo em ${file} (${regra.selector}${media ? ', só no celular' : ''}).`);
       const at = media ? next.lastIndexOf(regra.selector) : next.indexOf(regra.selector);
       window.dispatchEvent(new CustomEvent('trama:arquivo-gravado', { detail: { root, file, line: at < 0 ? 1 : next.slice(0, at).split('\n').length } }));
       setChg({});
-      window.setTimeout(() => void run('window.__trama && window.__trama.clear()'), 700);
+      if (!nuvem) window.setTimeout(() => void run('window.__trama && window.__trama.clear()'), 700);
     } catch (e) { notify(String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
     setBusy(false);
   };

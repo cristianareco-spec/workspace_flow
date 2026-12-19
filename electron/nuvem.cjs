@@ -13,7 +13,8 @@
 // - Cada token só é enviado ao endereço oficial do próprio serviço (lista HOSTS abaixo).
 // - Tudo que altera algo fora do computador pede confirmação numa janela do sistema, que o quadro
 //   (e a IA) não conseguem clicar.
-const HOSTS = { vercel: 'https://api.vercel.com', supabase: 'https://api.supabase.com', cloudflare: 'https://api.cloudflare.com/client/v4' };
+const HOSTS = { vercel: 'https://api.vercel.com', supabase: 'https://api.supabase.com', cloudflare: 'https://api.cloudflare.com/client/v4', gcloud: 'https://run.googleapis.com' };
+const G_TOKEN = 'https://oauth2.googleapis.com/token'; // fixo: o endereço que vem dentro do arquivo da conta de serviço é ignorado
 const NAME = /^[A-Za-z0-9_.-]{1,100}$/;
 const REF = /^(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]{0,180}$/;
 const IDENT = /^[A-Za-z_][A-Za-z0-9_$]{0,62}$/;
@@ -49,20 +50,50 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
     if (!r.ok) throw new Error(String(body?.error?.message || body?.message || body?.errors?.[0]?.message || (typeof body === 'string' ? body : '') || `${NOME[p]} respondeu ${r.status}.`).slice(0, 300));
     return body;
   }
-  const NOME = { vercel: 'a Vercel', supabase: 'o Supabase', cloudflare: 'o Cloudflare' };
+  const NOME = { vercel: 'a Vercel', supabase: 'o Supabase', cloudflare: 'o Cloudflare', gcloud: 'o Google Cloud' };
+
+  /* ---------- Google Cloud (Cloud Run): conta de serviço só de leitura ---------- */
+  const gConta = () => { try { const j = JSON.parse(key('gcloud')); return j && j.type === 'service_account' && /^[a-z][a-z0-9-]{4,40}$/.test(String(j.project_id)) && /@/.test(String(j.client_email)) && /BEGIN PRIVATE KEY/.test(String(j.private_key)) ? j : null; } catch { return null; } };
+  let gTok = null;
+  async function gToken() {
+    const c = gConta(); if (!c) throw new Error('Conecte o Google Cloud primeiro (cole o arquivo JSON da conta de serviço no card).');
+    if (gTok && gTok.email === c.client_email && gTok.ate > Date.now() + 60000) return gTok.valor;
+    const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
+    const agora = Math.floor(Date.now() / 1000);
+    const corpo = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: c.client_email, scope: 'https://www.googleapis.com/auth/cloud-platform.read-only', aud: G_TOKEN, iat: agora, exp: agora + 3000 })}`;
+    let assinatura; try { assinatura = require('node:crypto').createSign('RSA-SHA256').update(corpo).sign(c.private_key).toString('base64url'); } catch { throw new Error('A chave da conta de serviço do Google Cloud está inválida.'); }
+    const r = await fetchFn(G_TOKEN, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: '' }, body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${corpo}.${assinatura}`, signal: AbortSignal.timeout(25000) });
+    let j = null; try { j = JSON.parse(await r.text()); } catch { /* */ }
+    if (!r.ok || !j?.access_token) throw new Error('O Google Cloud recusou esta conta de serviço. Confira se ela existe e não foi desativada.');
+    gTok = { valor: String(j.access_token), ate: Date.now() + (Number(j.expires_in) || 3000) * 1000, email: c.client_email };
+    return gTok.valor;
+  }
+  async function gAmbientes() {
+    const c = gConta(), token = await gToken();
+    const r = await fetchFn(`${HOSTS.gcloud}/v2/projects/${c.project_id}/locations/-/services?pageSize=50`, { method: 'GET', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(25000) });
+    let j = null; try { j = JSON.parse(await r.text()); } catch { /* */ }
+    if (r.status === 403) throw new Error('A conta de serviço não tem permissão para ver o Cloud Run. Dê a ela o papel "Leitor do Cloud Run" (roles/run.viewer).');
+    if (!r.ok) throw new Error(String(j?.error?.message || `O Google Cloud respondeu ${r.status}.`).slice(0, 300));
+    return (j?.services || []).slice(0, 12).map((x) => {
+      const nome = String(x.name || '').split('/').pop(), regiao = String(x.name || '').split('/')[3] || '', t = tipoDe(nome), st = String(x.terminalCondition?.state || '');
+      return { id: `gcp:${regiao}:${nome}`, provedor: 'gcloud', tipo: t === 'previa' ? 'producao' : t, nome: `Cloud Run ${nome}`, url: /^https:\/\//.test(String(x.uri)) ? String(x.uri) : '', estado: st === 'CONDITION_SUCCEEDED' ? 'ok' : st === 'CONDITION_FAILED' ? 'erro' : x.reconciling ? 'construindo' : 'fila', ramo: '', sha: '', msg: `${regiao}${x.latestReadyRevision ? ' · ' + String(x.latestReadyRevision).split('/').pop() : ''}`, quando: iso(x.updateTime), autor: String(x.lastModifier || '').split('@')[0] };
+    });
+  }
 
   /* ---------- Conectar ---------- */
   const QUEM = {
     vercel: async () => { const u = await call('vercel', '/v2/user', { auth: true }); return u?.user?.username || u?.user?.email || 'conta Vercel'; },
     supabase: async () => { const l = await call('supabase', '/v1/projects', { auth: true }); return `${(l || []).length} projeto(s)`; },
     cloudflare: async () => { const l = await call('cloudflare', '/accounts?per_page=5', { auth: true }); return l?.result?.[0]?.name || 'conta Cloudflare'; },
+    gcloud: async () => { gTok = null; await gToken(); return `projeto ${gConta().project_id}`; },
   };
-  function status() { return { vercel: !!key('vercel'), supabase: !!key('supabase'), cloudflare: !!key('cloudflare') }; }
+  function status() { return { vercel: !!key('vercel'), supabase: !!key('supabase'), cloudflare: !!key('cloudflare'), gcloud: !!gConta() }; }
   async function setKey(p, token) {
     if (!HOSTS[p]) throw new Error('Serviço desconhecido.');
     const k = readSecrets(), t = String(token || '').trim(), antes = k[p];
     if (!t) { delete k[p]; writeSecrets(k); return { ok: true, quem: '' }; }
-    if (t.length < 16 || t.length > 400 || /\s/.test(t)) throw new Error('Isto não parece um token.');
+    if (p === 'gcloud') { let j = null; try { j = JSON.parse(t); } catch { /* */ } if (t.length > 6000 || j?.type !== 'service_account' || !j.private_key || !j.client_email || !j.project_id) throw new Error('Cole o conteúdo inteiro do arquivo JSON da conta de serviço (aquele que o Google Cloud baixa ao criar a chave).'); }
+    else if (t.length < 16 || t.length > 400 || /\s/.test(t)) throw new Error('Isto não parece um token.');
     k[p] = t; writeSecrets(k);
     try { return { ok: true, quem: await QUEM[p]() }; }
     catch (e) { const k2 = readSecrets(); if (antes) k2[p] = antes; else delete k2[p]; writeSecrets(k2); throw e; }
@@ -165,8 +196,9 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
     const jobs = [];
     if (fonte.vercel) jobs.push(['Vercel', vercelAmbientes(String(fonte.vercel), String(fonte.vercelTime || ''))]);
     if (fonte.cloudflare) jobs.push(['Cloudflare', cfAmbientes(String(fonte.cloudflare))]);
+    if (fonte.gcloud) jobs.push(['Google Cloud', gAmbientes()]);
     if (fonte.repo) jobs.push(['GitHub', ghAmbientes(String(fonte.repo))]);
-    if (!jobs.length) throw new Error('Escolha de onde ler: um projeto da Vercel, do Cloudflare ou um repositório do GitHub.');
+    if (!jobs.length) throw new Error('Escolha de onde ler: um projeto da Vercel, do Cloudflare, o Google Cloud ou um repositório do GitHub.');
     const res = await Promise.allSettled(jobs.map((j) => j[1]));
     const todos = [], erros = [];
     res.forEach((r, i) => { if (r.status === 'fulfilled') todos.push(...r.value); else erros.push(`${jobs[i][0]}: ${String(r.reason?.message || r.reason).slice(0, 200)}`); });
@@ -174,26 +206,61 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
     const lista = todos.filter((a, i) => !a.url || todos.findIndex((b) => b.url === a.url) === i);
     const ordem = { producao: 0, staging: 1, dev: 2, previa: 3 };
     lista.sort((a, b) => ordem[a.tipo] - ordem[b.tipo] || String(b.quando).localeCompare(String(a.quando)));
-    return { ambientes: lista.slice(0, 16), erros, at: Date.now() };
+    let padraoRamo = ''; if (fonte.repo) try { const { o, r } = repoDe(fonte.repo); padraoRamo = await padrao(o, r); } catch { /* sem GitHub */ }
+    return { ambientes: lista.slice(0, 20), erros, padrao: padraoRamo, at: Date.now() };
   }
 
   /* ---------- Telas do sistema: rotas lidas do repositório (Next, Nuxt, SvelteKit, Astro, Remix) ---------- */
+  const limpaRota = (r) => ('/' + String(r)).replace(/\/+/g, '/').replace(/\/+$/, '') || '/';
+  /** Telas pelo nome dos arquivos: Next, Nuxt, Gatsby, SvelteKit, Astro, Remix, Expo Router, TanStack Router e HTML simples. */
   function rotasDe(paths) {
     const out = new Set();
+    const semGrupo = (x) => x.split('/').filter((s) => s && !/^\(.*\)$/.test(s) && !s.startsWith('@') && !s.startsWith('_')).join('/');
     for (const p of paths) {
       let m;
-      if ((m = /^(?:src\/)?app\/(.*?)\/?page\.(tsx|jsx|ts|js|mdx)$/.exec(p))) out.add('/' + m[1].split('/').filter((s) => s && !/^\(.*\)$/.test(s) && !s.startsWith('@')).join('/'));
-      else if ((m = /^(?:src\/)?pages\/(.+)\.(tsx|jsx|ts|js|mdx|vue|astro)$/.exec(p)) && !/^(api\/|_)/.test(m[1])) out.add('/' + m[1].replace(/(^|\/)index$/, ''));
-      else if ((m = /^src\/routes\/(.*?)\/?\+page\.svelte$/.exec(p))) out.add('/' + m[1].split('/').filter((s) => s && !/^\(.*\)$/.test(s)).join('/'));
-      else if ((m = /^app\/routes\/(.+)\.(tsx|jsx)$/.exec(p))) out.add('/' + m[1].replace(/^_index$/, '').replace(/\._index$/, '').replace(/\./g, '/').replace(/\$/g, ':'));
+      if ((m = /^(?:src\/)?app\/(.*?)\/?page\.(tsx|jsx|ts|js|mdx)$/.exec(p))) out.add(semGrupo(m[1]));
+      else if ((m = /^(?:src\/)?pages\/(.+)\.(tsx|jsx|ts|js|mdx|vue|astro|md)$/.exec(p)) && !/^(api\/|_)/.test(m[1])) out.add(m[1].replace(/(^|\/)index$/, ''));
+      else if ((m = /^src\/routes\/(.*?)\/?\+page\.svelte$/.exec(p))) out.add(semGrupo(m[1]));
+      else if ((m = /^app\/routes\/(.+)\.(tsx|jsx)$/.exec(p))) out.add(m[1].replace(/^_index$/, '').replace(/\._index$/, '').replace(/\./g, '/').replace(/\$(\w*)/g, '[$1]'));
+      else if ((m = /^src\/routes\/(.+)\.(tsx|jsx)$/.exec(p)) && !/(^|\/)__root$|\.lazy$/.test(m[1]) && !paths.some((x) => /\+page\.svelte$/.test(x))) out.add(m[1].replace(/(^|[/.])index$/, '').replace(/\./g, '/').replace(/\$(\w*)/g, '[$1]').split('/').filter((x) => !x.startsWith('_')).join('/'));
+      else if ((m = /^(?:src\/)?app\/(.*?)\/?(index)?\.(tsx|jsx)$/.exec(p)) && paths.some((x) => /(^|\/)_layout\.(tsx|jsx)$/.test(x)) && !/_layout|\+/.test(p)) out.add(semGrupo(m[1]));
+      else if ((m = /^(?:public\/|dist\/|docs\/)?([\w/-]+)\.html$/.exec(p)) && !/node_modules/.test(p)) out.add(m[1].replace(/(^|\/)index$/, ''));
     }
-    return [...out].map((r) => r.replace(/\/+$/, '') || '/').filter((r, i, a) => a.indexOf(r) === i).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b)).slice(0, 60)
-      .map((r) => ({ rota: r, fixa: !/[[:]/.test(r) }));
+    return [...out].map(limpaRota);
   }
+  /** Telas escritas dentro do código: React Router, Vue Router, Angular, Django, Laravel, Rails, Flask e FastAPI. */
+  function rotasDoCodigo(arquivo, texto) {
+    const out = [], t = String(texto).slice(0, 300000), add = (r) => { const x = String(r || '').trim().replace(/\/\*$/, '').replace(/<(?:\w+:)?(\w+)>/g, '[$1]').replace(/\{(\w+)\??\}/g, '[$1]').replace(/:(\w+)\??/g, '[$1]'); if (x.length < 200 && !/^(https?:|\*|\/?api\b|\/\*)|[\s{}`<>]/.test(x) && !/\.(json|xml|txt|ico|png|js|css)$/.test(x)) out.push(limpaRota(x)); };
+    let m;
+    if (/urls\.py$/.test(arquivo)) { const re = /\b(?:re_)?path\(\s*r?['"]\^?([^'"$]*)\$?['"]/g; while ((m = re.exec(t))) add(m[1]); }
+    else if (/routes\/web\.php$/.test(arquivo)) { const re = /Route::(?:get|view|inertia)\(\s*['"]([^'"]*)['"]/g; while ((m = re.exec(t))) add(m[1]); }
+    else if (/config\/routes\.rb$/.test(arquivo)) { const re = /^\s*get\s+['"]([^'"]+)['"]/gm; while ((m = re.exec(t))) add(m[1]); if (/^\s*root\b/m.test(t)) add('/'); }
+    else if (/\.py$/.test(arquivo)) { const re = /@\w+\.(?:route|get)\(\s*['"]([^'"]+)['"]/g; while ((m = re.exec(t))) add(m[1]); }
+    else { const re = /\bpath\s*[:=]\s*\{?\s*['"]([^'"]*)['"]/g; while ((m = re.exec(t))) add(m[1]); if (/<Route\b[^>]*\bindex\b/.test(t)) add('/'); }
+    return out;
+  }
+  const ROTEADOR = /(^|\/)(urls\.py|routes\/web\.php|config\/routes\.rb|(app|main|server)\.py|[\w.-]*rout\w*\.(tsx?|jsx?|vue)|(App|main|index)\.(tsx|jsx)|router\/index\.(ts|js))$/i;
   async function rotas(repo, ref) {
     const { o, r } = repoDe(repo);
-    const t = await arvore(o, r, ref ? String(ref) : (await github.api(`/repos/${o}/${r}`)).default_branch);
-    return rotasDe(t.itens.filter((x) => !x.pasta).map((x) => x.caminho));
+    const t = await arvore(o, r, ref ? String(ref) : await padrao(o, r));
+    const arqs = t.itens.filter((x) => !x.pasta && !/(^|\/)(node_modules|vendor|dist|build|\.next|test|tests|__tests__)\//.test(x.caminho));
+    let lista = rotasDe(arqs.map((x) => x.caminho));
+    if (lista.length < 2) {
+      const cand = arqs.filter((x) => ROTEADOR.test(x.caminho) && x.tamanho < 200000).sort((a, b) => a.caminho.split('/').length - b.caminho.split('/').length).slice(0, 10);
+      for (const c of cand) { try { lista.push(...rotasDoCodigo(c.caminho, await blob(o, r, c.sha))); } catch { /* arquivo ilegível */ } }
+    }
+    lista = lista.filter((x, i, a) => a.indexOf(x) === i).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b)).slice(0, 80);
+    return lista.map((x) => ({ rota: x, fixa: !/[[:*]/.test(x) }));
+  }
+  const blobs = new Map();
+  async function blob(o, r, sha) {
+    if (!/^[0-9a-f]{40}$/.test(String(sha))) throw new Error('Arquivo inválido.');
+    if (blobs.has(sha)) return blobs.get(sha);
+    const b = await github.api(`/repos/${o}/${r}/git/blobs/${sha}`);
+    const txt = Buffer.from(String(b?.content || ''), 'base64').toString('utf8');
+    if (blobs.size > 300) blobs.clear();
+    blobs.set(sha, txt);
+    return txt;
   }
 
   /* ---------- Supabase ---------- */
@@ -291,7 +358,15 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
       }
       if (nome === 'proj:search') {
         const q = String(args[0] || '').trim().toLowerCase(); if (q.length < 2) return [];
-        return (await arvore(o, r, ramo)).itens.filter((x) => !x.pasta && x.caminho.toLowerCase().includes(q)).slice(0, 120).map((x) => ({ arquivo: x.caminho, linha: 0, trecho: '' }));
+        const itens = (await arvore(o, r, ramo)).itens.filter((x) => !x.pasta);
+        const hits = itens.filter((x) => x.caminho.toLowerCase().includes(q)).slice(0, 80).map((x) => ({ arquivo: x.caminho, linha: 0, trecho: '' }));
+        // dentro dos arquivos: só os de estilo (é o que a edição visual precisa), para não gastar o limite do GitHub
+        const estilos = itens.filter((x) => /\.(css|scss|sass|less|pcss)$/i.test(x.caminho) && x.tamanho < 400000 && !/(^|\/)(node_modules|dist|build|vendor)\//.test(x.caminho)).slice(0, 30);
+        for (let i = 0; i < estilos.length && hits.length < 120; i += 6) {
+          const lote = await Promise.all(estilos.slice(i, i + 6).map((x) => blob(o, r, x.sha).then((t) => [x, t]).catch(() => null)));
+          for (const par of lote) { if (!par) continue; const ls = par[1].split('\n'); for (let n = 0, c = 0; n < ls.length && c < 3; n++) if (ls[n].toLowerCase().includes(q)) { hits.push({ arquivo: par[0].caminho, linha: n + 1, trecho: ls[n].trim().slice(0, 140) }); c++; } }
+        }
+        return hits;
       }
       if (nome === 'proj:git' || nome === 'proj:run') return null;
       if (nome === 'proj:symbols' || nome === 'proj:points') return [];
@@ -311,7 +386,31 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
     return { ramo: novo, root: `github:${o}/${r}@${novo}` };
   }
 
-  return { status, setKey, projetos: async () => { const [v, c, s] = await Promise.allSettled([key('vercel') ? vercelProjetos() : [], key('cloudflare') ? cfProjetos() : [], key('supabase') ? sbProjetos() : []]); const val = (x) => (x.status === 'fulfilled' ? x.value : []); return { vercel: val(v), cloudflare: val(c), supabase: val(s), erros: [v, c, s].filter((x) => x.status === 'rejected').map((x) => String(x.reason?.message || x.reason).slice(0, 200)) }; },
+  /** Pull request do ramo: existe? Abrir (confirma) e juntar no principal (confirma com aviso de produção). */
+  async function prDe(repo, ramo) {
+    const { o, r } = repoDe(repo); if (!REF.test(String(ramo))) throw new Error('Ramo inválido.');
+    const l = await github.api(`/repos/${o}/${r}/pulls?state=open&per_page=5&head=${encodeURIComponent(`${o}:${ramo}`)}`);
+    const p = (l || [])[0];
+    return p ? { numero: Number(p.number), titulo: String(p.title || ''), url: String(p.html_url || ''), rascunho: !!p.draft } : null;
+  }
+  async function abrirPr(repo, ramo, titulo) {
+    const { o, r } = repoDe(repo), base = await padrao(o, r), t = String(titulo || '').trim().slice(0, 200) || `Mudanças de ${ramo}`;
+    if (!REF.test(String(ramo)) || ramo === base) throw new Error('Escolha um ramo de trabalho (não o principal).');
+    if (!(await confirm({ titulo: 'Abrir pull request', mensagem: `Abrir um pull request de "${ramo}" para "${base}" em ${o}/${r}?`, detalhe: `Título: ${t}\n\nIsto só pede a revisão. Nada entra em produção ainda.`, botao: 'Abrir pull request' }))) throw new Error('Cancelado.');
+    const p = await github.send('POST', `/repos/${o}/${r}/pulls`, { title: t, head: ramo, base, body: 'Aberto pelo Trama.' });
+    return { numero: Number(p.number), titulo: t, url: String(p.html_url || ''), rascunho: false };
+  }
+  async function juntar(repo, numero) {
+    const { o, r } = repoDe(repo), n = Number(numero); if (!Number.isInteger(n) || n < 1) throw new Error('Pull request inválido.');
+    const p = await github.api(`/repos/${o}/${r}/pulls/${n}`), base = String(p?.base?.ref || '');
+    if (p?.state !== 'open') throw new Error('Este pull request já foi fechado.');
+    if (!(await confirm({ titulo: 'Juntar no ramo principal', mensagem: `Juntar o pull request #${n} em "${base}" de ${o}/${r}?`, detalhe: `"${String(p.title || '').slice(0, 160)}"\n\nATENÇÃO: o que entra em "${base}" normalmente é publicado em PRODUÇÃO logo em seguida. Confira a prévia antes.`, botao: 'Juntar e publicar', perigo: true }))) throw new Error('Cancelado. Nada foi juntado.');
+    try { await github.send('PUT', `/repos/${o}/${r}/pulls/${n}/merge`, { merge_method: 'squash' }); }
+    catch (e) { throw new Error(/405|409|422/.test(String(e.message)) ? 'O GitHub não deixou juntar: pode haver conflito, checagens falhando ou uma revisão obrigatória. Abra o pull request para ver.' : String(e.message)); }
+    return { ok: true, base };
+  }
+
+  return { status, setKey, prDe, abrirPr, juntar, rotasDoCodigo, projetos: async () => { const [v, c, s] = await Promise.allSettled([key('vercel') ? vercelProjetos() : [], key('cloudflare') ? cfProjetos() : [], key('supabase') ? sbProjetos() : []]); const val = (x) => (x.status === 'fulfilled' ? x.value : []); return { vercel: val(v), cloudflare: val(c), supabase: val(s), erros: [v, c, s].filter((x) => x.status === 'rejected').map((x) => String(x.reason?.message || x.reason).slice(0, 200)) }; },
     ambientes, rotas, rotasDe, sbTabelas, sbLinhas, sbSql, criarRamo, remoto };
 }
 
@@ -327,6 +426,9 @@ function setup({ getMain, readSecrets, writeSecrets, github, helpers }) {
   on('nuvem:ambientes', (fonte) => n.ambientes(fonte && typeof fonte === 'object' ? fonte : {}));
   on('nuvem:rotas', (repo, ref) => n.rotas(repo, ref));
   on('nuvem:ramo', (repo, base, nome) => n.criarRamo(repo, base, nome));
+  on('nuvem:pr', (repo, ramo) => n.prDe(repo, ramo));
+  on('nuvem:abrirPr', (repo, ramo, titulo) => n.abrirPr(repo, ramo, titulo));
+  on('nuvem:juntar', (repo, numero) => n.juntar(repo, numero));
   on('nuvem:sb:tabelas', (ref) => n.sbTabelas(ref));
   on('nuvem:sb:linhas', (ref, esquema, tabela, limite) => n.sbLinhas(ref, esquema, tabela, limite));
   on('nuvem:sb:sql', (ref, sql, opts) => n.sbSql(ref, sql, opts && typeof opts === 'object' ? opts : {}));

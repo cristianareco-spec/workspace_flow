@@ -61,6 +61,7 @@ await page.goto(base + '/');
 // 0.15: no app de desktop o primeiro uso abre a tela de entrada (conta do dono).
 const dono = page.getByRole('button', { name: 'Criar conta do dono e entrar' });
 if (await dono.isVisible().catch(() => false)) await dono.click();
+await page.waitForTimeout(600); if (await page.locator('.itg-back').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); if (await page.locator('.itg-back').count()) await page.locator('.itg-back').click({ position: { x: 4, y: 4 } }).catch(() => {}); await page.waitForTimeout(400); }
 await page.getByRole('button', { name: 'Novo espaço' }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
 await page.waitForTimeout(800);
 await page.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {});

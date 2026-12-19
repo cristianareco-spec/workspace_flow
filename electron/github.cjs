@@ -43,7 +43,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
 
   /** Escrita no GitHub (criar ramo, gravar arquivo). Só é chamada depois de confirmação numa janela do sistema (electron/nuvem.cjs). */
   async function send(method, p, body) {
-    if (!/^(PUT|POST)$/.test(method) || !/^\/repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(contents\/[A-Za-z0-9_./%-]+|git\/refs)$/.test(p)) throw new Error('Operação não permitida.');
+    if (!/^(PUT|POST)$/.test(method) || !/^\/repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(contents\/[A-Za-z0-9_./%-]+|git\/refs|pulls|pulls\/\d+\/merge)$/.test(p)) throw new Error('Operação não permitida.');
     const json = JSON.stringify(body || {});
     const token = readSecrets().github;
     if (token) {
@@ -56,7 +56,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     if (await ghReady()) {
       return new Promise((res, rej) => {
         const c = execFile('gh', ['api', '-X', method, '-H', 'Accept: application/vnd.github+json', p.slice(1), '--input', '-'], { timeout: 30000, windowsHide: true, maxBuffer: 16 << 20 },
-          (err, out, se) => { if (err) rej(new Error(/409|422/.test(String(se)) ? 'GitHub respondeu 409.' : 'O GitHub CLI não conseguiu gravar neste repositório.')); else { try { res(JSON.parse(String(out))); } catch { res({}); } } });
+          (err, out, se) => { if (err) rej(new Error(/40[59]|422/.test(String(se)) ? 'GitHub respondeu 409.' : 'O GitHub CLI não conseguiu gravar neste repositório.')); else { try { res(JSON.parse(String(out))); } catch { res({}); } } });
         c.stdin.end(json);
       });
     }

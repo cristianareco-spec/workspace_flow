@@ -145,7 +145,10 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
   const accounts = useAccounts();
   const needLogin = !!(desktop && acc && accounts[acc.id] === false);
   const url = data.url ? safeWebUrl(data.url) : null;
-  const local = !!url && isLocalUrl(url);
+  // edição visual: no localhost, ou na prévia publicada de um ramo do próprio projeto (aberta pelo card de Ambientes)
+  const previa = !!url && !!data.visual && !!data.root?.startsWith('github:') && !!desktop;
+  const local = !!url && (isLocalUrl(url) || previa);
+  const hostPrevia = previa ? (() => { try { return new URL(url!).host; } catch { return ''; } })() : '';
   const vis = visual && local && !big;
   const onNav = useRef((u: string, t: string) => {
     const d = { url: u, title: t };
@@ -203,7 +206,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
                   </div>
                 </div>
               )}
-              {vis && <VisualPanel key={`v${key}`} frame={() => hold.current} root={data.root ?? ''} device={device} onClose={() => setVisual(false)} />}
+              {vis && <VisualPanel key={`v${key}`} frame={() => hold.current} root={data.root ?? ''} device={device} host={hostPrevia} onClose={() => setVisual(false)} />}
               {!editing && !vis && !big && (
                 <div className="emb-shield" title="Duplo clique para editar o arquivo">
                   {selected && <span className="emb-tip">Duplo clique para editar · Esc volta ao canvas</span>}

@@ -73,7 +73,11 @@ type Bridge = {
     status: () => Promise<Record<CloudProvider, boolean>>;
     setKey: (provedor: CloudProvider, token: string) => Promise<{ ok: boolean; quem: string }>;
     projetos: () => Promise<CloudProjects>;
-    ambientes: (fonte: { repo?: string; vercel?: string; vercelTime?: string; cloudflare?: string }) => Promise<{ ambientes: CloudEnv[]; erros: string[]; at: number }>;
+    ambientes: (fonte: { repo?: string; vercel?: string; vercelTime?: string; cloudflare?: string; gcloud?: boolean }) => Promise<{ ambientes: CloudEnv[]; erros: string[]; padrao?: string; at: number }>;
+    /** Pull request do ramo: ver, abrir e juntar no principal (os dois últimos pedem confirmação numa janela do sistema). */
+    pr: (repo: string, ramo: string) => Promise<CloudPr | null>;
+    abrirPr: (repo: string, ramo: string, titulo: string) => Promise<CloudPr>;
+    juntar: (repo: string, numero: number) => Promise<{ ok: boolean; base: string }>;
     rotas: (repo: string, ref?: string) => Promise<{ rota: string; fixa: boolean }[]>;
     ramo: (repo: string, base: string, nome: string) => Promise<{ ramo: string; root: string }>;
     tabelas: (ref: string) => Promise<DbTable[]>;
@@ -283,10 +287,11 @@ export type DataResult = {
   itens: { nome: string; valor: number; status?: string }[]; funil: { nome: string; valor: number }[]; at: number; colunas?: string[];
 };
 
-export type CloudProvider = 'vercel' | 'supabase' | 'cloudflare';
+export type CloudProvider = 'vercel' | 'supabase' | 'cloudflare' | 'gcloud';
 export type CloudEnvKind = 'producao' | 'staging' | 'dev' | 'previa';
-export type CloudEnv = { id: string; provedor: 'vercel' | 'cloudflare' | 'github'; tipo: CloudEnvKind; nome: string; url: string; estado: 'ok' | 'erro' | 'construindo' | 'fila' | 'cancelado'; ramo: string; sha: string; msg: string; quando: string; autor: string };
+export type CloudEnv = { id: string; provedor: 'vercel' | 'cloudflare' | 'github' | 'gcloud'; tipo: CloudEnvKind; nome: string; url: string; estado: 'ok' | 'erro' | 'construindo' | 'fila' | 'cancelado'; ramo: string; sha: string; msg: string; quando: string; autor: string };
 export type CloudProjects = { vercel: { id: string; nome: string; time: string; repo: string; framework: string }[]; cloudflare: { id: string; nome: string; tipo: 'pages' | 'worker'; url: string }[]; supabase: { ref: string; nome: string; regiao: string; estado: string }[]; erros: string[] };
+export type CloudPr = { numero: number; titulo: string; url: string; rascunho: boolean };
 export type DbTable = { esquema: string; tabela: string; linhas: number; rls: boolean };
 export type DbRows = { colunas: string[]; linhas: (string | null)[][]; total: number };
 export type RunCmd = { comando: string; instalar: string; porta: number; motivo: string };

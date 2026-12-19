@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
-import { desktop, type CloudEnv, type CloudEnvKind, type CloudProjects, type CloudProvider, type DbRows, type DbTable } from '../../platform';
+import { desktop, type CloudPr, type CloudEnv, type CloudEnvKind, type CloudProjects, type CloudProvider, type DbRows, type DbTable } from '../../platform';
 import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
@@ -28,6 +28,7 @@ const ESTADO: Record<CloudEnv['estado'], { nome: string; cor: string }> = { ok: 
 const PROV: Record<CloudProvider, { nome: string; onde: string; dica: string }> = {
   vercel: { nome: 'Vercel', onde: 'https://vercel.com/account/tokens', dica: 'Crie um token em Account Settings → Tokens.' },
   cloudflare: { nome: 'Cloudflare', onde: 'https://dash.cloudflare.com/profile/api-tokens', dica: 'Crie um token só de leitura para Pages e Workers.' },
+  gcloud: { nome: 'Google Cloud', onde: 'https://console.cloud.google.com/iam-admin/serviceaccounts', dica: 'Crie uma conta de serviço com o papel Leitor do Cloud Run, gere uma chave JSON e cole o conteúdo do arquivo.' },
   supabase: { nome: 'Supabase', onde: 'https://supabase.com/dashboard/account/tokens', dica: 'Crie um token em Account → Access Tokens.' },
 };
 
@@ -55,7 +56,7 @@ function TokenRow({ p, on, onDone }: { p: CloudProvider; on: boolean; onDone: ()
       <i className={`nv-dot${on ? ' on' : ''}`} /><b>{PROV[p].nome}</b>
       {on ? <><span className="nv-ok">conectado</span><button className="nv-link" onClick={() => void save('')}>Desconectar</button></>
         : <form onSubmit={(e) => { e.preventDefault(); if (v.trim()) void save(v); }}>
-            <input className="field" type="password" autoComplete="off" value={v} onChange={(e) => setV(e.target.value)} placeholder="Cole o token" aria-label={`Token da ${PROV[p].nome}`} />
+            <input className="field" type="password" autoComplete="off" value={v} onChange={(e) => setV(e.target.value)} placeholder={p === 'gcloud' ? 'Cole o conteúdo do arquivo JSON' : 'Cole o token'} aria-label={`Token da ${PROV[p].nome}`} />
             <button className="cd-save on" disabled={busy || !v.trim()}>{busy ? '…' : 'Conectar'}</button>
             <button type="button" className="nv-link" title={PROV[p].dica} onClick={() => open(PROV[p].onde)}>Onde pego?</button>
           </form>}
@@ -65,7 +66,7 @@ function TokenRow({ p, on, onDone }: { p: CloudProvider; on: boolean; onDone: ()
 }
 
 function useNuvem() {
-  const [st, setSt] = useState<Record<CloudProvider, boolean>>({ vercel: false, supabase: false, cloudflare: false });
+  const [st, setSt] = useState<Record<CloudProvider, boolean>>({ vercel: false, supabase: false, cloudflare: false, gcloud: false });
   const [pj, setPj] = useState<CloudProjects | null>(null);
   const load = useCallback(async () => {
     if (!desktop?.nuvem) return;
@@ -94,29 +95,35 @@ export function AmbientesBody({ id, d }: { id: string; d: DevData }) {
   const rf = useReactFlow();
   const { st, pj, load: loadNuvem } = useNuvem();
   const real = !!desktop?.nuvem;
-  const temFonte = !!(d.repo || d.vercel || d.cloudflare);
+  const temFonte = !!(d.repo || d.vercel || d.cloudflare || d.gcloud);
   const [cfg, setCfg] = useState(false);
   const [repoIn, setRepoIn] = useState(d.repo ?? '');
-  const [data, setData] = useState<{ ambientes: CloudEnv[]; erros: string[] } | null>(null);
+  const [data, setData] = useState<{ ambientes: CloudEnv[]; erros: string[]; padrao?: string } | null>(null);
+  /** telas com endereço variável (ex.: /reserva/[id]) esperando um valor de exemplo, e o pull request de cada ramo */
+  const [dyn, setDyn] = useState<{ env: string; rotas: string[] } | null>(null);
+  const [dynV, setDynV] = useState<Record<string, string>>({});
+  const [prs, setPrs] = useState<Record<string, CloudPr | null>>({});
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [openE, setOpenE] = useState('');
   const [ramoIn, setRamoIn] = useState('');
   const load = useCallback(async () => {
-    if (!real) { setData({ ambientes: DEMO_ENVS, erros: [] }); return; }
+    if (!real) { setData({ ambientes: DEMO_ENVS, erros: [], padrao: 'main' }); return; }
     if (!temFonte) { setData(null); return; }
     setBusy(true);
-    try { setData(await desktop!.nuvem!.ambientes({ repo: d.repo || undefined, vercel: d.vercel, vercelTime: d.vercelTime, cloudflare: d.cloudflare })); setErr(''); } catch (e) { setErr(errText(e)); }
+    try { setData(await desktop!.nuvem!.ambientes({ repo: d.repo || undefined, vercel: d.vercel, vercelTime: d.vercelTime, cloudflare: d.cloudflare, gcloud: d.gcloud })); setErr(''); } catch (e) { setErr(errText(e)); }
     setBusy(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d.repo, d.vercel, d.vercelTime, d.cloudflare, real]);
+  }, [d.repo, d.vercel, d.vercelTime, d.cloudflare, d.gcloud, real]);
   useEffect(() => { void load(); const t = window.setInterval(() => void load(), 45000); return () => window.clearInterval(t); }, [load]);
   const repo = real ? d.repo ?? '' : 'acme/loja';
 
+  /** Prévia de um ramo de trabalho do próprio repositório: dá para editar visualmente e gravar no ramo. Produção e ramo principal, nunca. */
+  const editavel = (e: CloudEnv) => !!repo && !!e.ramo && e.tipo !== 'producao' && e.ramo !== (data?.padrao || 'main');
   const tela = (e: CloudEnv, rota = '', i = 0, total = 1) => {
     const me = rf.getNode(id), nid = uid(), col = i % 3, lin = Math.floor(i / 3);
     const w = total > 1 ? 480 : 760, h = total > 1 ? 360 : 560;
-    return { node: { id: nid, type: 'embed', position: { x: (me?.position.x ?? 0) + (me?.width ?? 460) + 90 + col * (w + 40), y: (me?.position.y ?? 0) + lin * (h + 40) }, width: w, height: h, data: { service: 'site', url: e.url.replace(/\/$/, '') + rota, title: `${ENV_KIND[e.tipo].nome} · ${rota || host(e.url)}` } } as TramaNode, nid };
+    return { node: { id: nid, type: 'embed', position: { x: (me?.position.x ?? 0) + (me?.width ?? 460) + 90 + col * (w + 40), y: (me?.position.y ?? 0) + lin * (h + 40) }, width: w, height: h, data: { service: 'site', url: e.url.replace(/\/$/, '') + rota, title: `${ENV_KIND[e.tipo].nome} · ${rota || host(e.url)}`, ...(editavel(e) ? { root: `github:${repo}@${e.ramo}`, visual: true } : {}) } } as TramaNode, nid };
   };
   const abrirTela = (e: CloudEnv) => {
     const t = tela(e);
@@ -125,18 +132,36 @@ export function AmbientesBody({ id, d }: { id: string; d: DevData }) {
     window.setTimeout(() => void rf.fitView({ nodes: [{ id }, { id: t.nid }], duration: 450, maxZoom: 1, padding: 0.08 }), 90);
   };
   const telaPorTela = async (e: CloudEnv) => {
-    let rotas = DEMO_ROTAS, puladas = 0;
+    let rotas = DEMO_ROTAS, variaveis: string[] = real ? [] : ['/produtos/[id]', '/pedidos/[numero]'];
     if (real) {
       if (!repo) { notify('Informe o repositório do GitHub nos ajustes do card: é dele que o Trama lê a lista de telas.'); setCfg(true); return; }
       setBusy(true);
-      try { const r = await desktop!.nuvem!.rotas(repo, e.ramo || undefined); rotas = r.filter((x) => x.fixa).map((x) => x.rota); puladas = r.length - rotas.length; } catch (er) { setErr(errText(er)); setBusy(false); return; }
+      try { const r = await desktop!.nuvem!.rotas(repo, e.ramo || undefined); rotas = r.filter((x) => x.fixa).map((x) => x.rota); variaveis = r.filter((x) => !x.fixa).map((x) => x.rota).slice(0, 12); } catch (er) { setErr(errText(er)); setBusy(false); return; }
       setBusy(false);
     }
-    if (!rotas.length) { notify('Não reconheci a lista de telas neste repositório. Abra a tela inicial e navegue por ela.'); return; }
+    setDyn(variaveis.length ? { env: e.id, rotas: variaveis } : null);
+    if (!rotas.length) { notify(variaveis.length ? 'Este sistema só tem telas com endereço variável: preencha um exemplo em cada uma, aqui no card.' : 'Não reconheci a lista de telas neste repositório. Abra a tela inicial e navegue por ela.'); return; }
     const lista = rotas.slice(0, 12), ts = lista.map((r, i) => tela(e, r === '/' ? '' : r, i, lista.length));
     insert(ts.map((t) => t.node), [{ id: uid(), source: id, sourceHandle: 'r', target: ts[0].nid, targetHandle: 'l', type: 'flow', data: { label: ENV_KIND[e.tipo].nome, tag: 'pill', color: e.tipo === 'producao' ? 'vermelho' : 'verde' } } as TramaEdge]);
-    notify(`${lista.length} telas abertas${rotas.length > 12 ? ` (de ${rotas.length})` : ''}${puladas ? `; ${puladas} com endereço variável ficaram de fora` : ''}.`);
+    notify(`${lista.length} telas abertas${rotas.length > 12 ? ` (de ${rotas.length})` : ''}${variaveis.length ? `. ${variaveis.length} têm endereço variável: preencha um exemplo no card para abrir` : ''}.`);
     window.setTimeout(() => void rf.fitView({ nodes: [{ id }, ...ts.map((t) => ({ id: t.nid }))], duration: 500, padding: 0.06 }), 90);
+  };
+  const abrirVariavel = (e: CloudEnv, rota: string) => {
+    let falta = false;
+    const pronta = rota.replace(/\[(?:\.\.\.)?(\w*)\]/g, (_m, nome: string) => { const v = (dynV[`${rota}|${nome}`] ?? '').trim(); if (!v) falta = true; return encodeURIComponent(v); });
+    if (falta) { notify('Preencha um valor de exemplo (um id que exista nesse ambiente).'); return; }
+    const t = tela(e, pronta, rf.getNodes().filter((n) => n.type === 'embed').length % 3, 6);
+    insert([t.node], []);
+    window.setTimeout(() => void rf.fitView({ nodes: [{ id: t.nid }], duration: 400, maxZoom: 1, padding: 0.3 }), 90);
+  };
+  const verPr = async (ramo: string) => { if (!real || !repo || ramo in prs) return; try { const p = await desktop!.nuvem!.pr(repo, ramo); setPrs((x) => ({ ...x, [ramo]: p })); } catch { /* sem acesso */ } };
+  const abrirPr = async (e: CloudEnv) => {
+    if (!real) { notify('No app de desktop isto abre o pull request no GitHub, depois de você confirmar.'); return; }
+    try { const p = await desktop!.nuvem!.abrirPr(repo, e.ramo, e.msg || `Mudanças de ${e.ramo}`); setPrs((x) => ({ ...x, [e.ramo]: p })); notify(`Pull request #${p.numero} aberto.`); } catch (er) { setErr(errText(er)); }
+  };
+  const juntar = async (e: CloudEnv) => {
+    const p = prs[e.ramo]; if (!p) return;
+    try { const r = await desktop!.nuvem!.juntar(repo, p.numero); setPrs((x) => ({ ...x, [e.ramo]: null })); notify(`Juntado em ${r.base}. A publicação em produção aparece aqui na lista em instantes.`); window.setTimeout(() => void load(), 4000); } catch (er) { setErr(errText(er)); }
   };
   const editar = (ramo: string) => { if (!repo) { notify('Informe o repositório do GitHub nos ajustes do card.'); setCfg(true); return; } abrirRamo(rf, insert, id, repo, ramo); };
   const novoRamo = async () => {
@@ -145,7 +170,7 @@ export function AmbientesBody({ id, d }: { id: string; d: DevData }) {
     if (!repo) { setCfg(true); return; }
     try { const r = await desktop!.nuvem!.ramo(repo, '', nome.includes('/') ? nome : `trama/${nome}`); setRamoIn(''); abrirRamo(rf, insert, id, repo, r.ramo); } catch (e) { setErr(errText(e)); }
   };
-  const fontes = [d.vercelNome && `Vercel: ${d.vercelNome}`, d.cfNome && `Cloudflare: ${d.cfNome}`, d.repo && `GitHub: ${d.repo}`].filter(Boolean).join(' · ');
+  const fontes = [d.gcloud && 'Google Cloud', d.vercelNome && `Vercel: ${d.vercelNome}`, d.cfNome && `Cloudflare: ${d.cfNome}`, d.repo && `GitHub: ${d.repo}`].filter(Boolean).join(' · ');
   const showCfg = real && (cfg || !temFonte);
   return (
     <div className="ss nv" onKeyDown={stop}>
@@ -162,6 +187,8 @@ export function AmbientesBody({ id, d }: { id: string; d: DevData }) {
           {st.vercel && <label className="nv-sel"><span>Projeto</span><select value={d.vercel ?? ''} onChange={(e) => { const p = pj?.vercel.find((x) => x.id === e.target.value); update(id, { vercel: p?.id, vercelTime: p?.time || undefined, vercelNome: p?.nome, ...(p?.repo && !d.repo ? { repo: p.repo } : {}) }); if (p?.repo && !d.repo) setRepoIn(p.repo); }}><option value="">Escolher…</option>{pj?.vercel.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>}
           <TokenRow p="cloudflare" on={st.cloudflare} onDone={() => void loadNuvem()} />
           {st.cloudflare && <label className="nv-sel"><span>Projeto</span><select value={d.cloudflare ?? ''} onChange={(e) => { const p = pj?.cloudflare.find((x) => x.id === e.target.value); update(id, { cloudflare: p?.id, cfNome: p?.nome }); }}><option value="">Escolher…</option>{pj?.cloudflare.map((p) => <option key={p.id} value={p.id}>{p.nome} ({p.tipo === 'worker' ? 'Worker' : 'Pages'})</option>)}</select></label>}
+          <TokenRow p="gcloud" on={st.gcloud} onDone={() => { void loadNuvem(); update(id, { gcloud: true }); }} />
+          {st.gcloud && <label className="nv-sel"><span>Cloud Run</span><select value={d.gcloud ? '1' : ''} onChange={(e) => update(id, { gcloud: e.target.value === '1' })}><option value="">Não mostrar</option><option value="1">Mostrar os serviços</option></select></label>}
           <form className="nv-sel" onSubmit={(e) => { e.preventDefault(); const v = repoIn.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, ''); if (!v || /^[\w.-]+\/[\w.-]+$/.test(v)) { update(id, { repo: v }); setErr(''); } else setErr('Escreva o repositório como dono/repositorio.'); }}>
             <span>GitHub</span><input className="field" value={repoIn} onChange={(e) => setRepoIn(e.target.value)} placeholder="dono/repositorio" aria-label="Repositório do GitHub" /><button className="cd-save on">Usar</button>
           </form>
@@ -176,20 +203,35 @@ export function AmbientesBody({ id, d }: { id: string; d: DevData }) {
           const k = ENV_KIND[e.tipo], s = ESTADO[e.estado], on = openE === e.id;
           return (
             <div key={e.id} className={`ss-item nv-env${on ? ' on' : ''}`}>
-              <button className="ss-row" onClick={() => setOpenE(on ? '' : e.id)} aria-expanded={on}>
+              <button className="ss-row" onClick={() => { setOpenE(on ? '' : e.id); if (!on && editavel(e)) void verPr(e.ramo); }} aria-expanded={on}>
                 <span className="nv-kind" style={{ background: k.cor }}>{k.nome}</span>
                 <span className="ss-t"><b className="ell">{e.url ? host(e.url) : e.nome}</b><small className="ell">{e.ramo ? `${e.ramo} · ` : ''}{e.msg || e.nome}</small></span>
                 <span className="ss-meta"><em style={{ color: s.cor }}><i className={`nv-st${e.estado === 'construindo' ? ' pulse' : ''}`} style={{ background: s.cor }} />{s.nome}</em><small>{ago(e.quando)}</small></span>
               </button>
               {on && (
                 <div className="ss-more">
-                  <div className="ss-chips"><span className="ss-chip">{e.provedor === 'github' ? 'GitHub' : PROV[e.provedor].nome}</span>{e.sha && <span className="ss-chip">{e.sha}</span>}{e.autor && <span className="ss-chip">{e.autor}</span>}</div>
+                  <div className="ss-chips"><span className="ss-chip">{e.provedor === 'github' ? 'GitHub' : PROV[e.provedor].nome}</span>{editavel(e) && <span className="ss-chip open">edição visual liberada</span>}{prs[e.ramo] && <span className="ss-chip open">PR #{prs[e.ramo]!.numero}</span>}{e.sha && <span className="ss-chip">{e.sha}</span>}{e.autor && <span className="ss-chip">{e.autor}</span>}</div>
                   <div className="ss-act">
                     {e.url && <button className="op-btn p" onClick={() => abrirTela(e)}>Abrir a tela aqui</button>}
                     {e.url && <button className="op-btn" onClick={() => void telaPorTela(e)}>Tela por tela</button>}
                     {e.ramo && <button className="op-btn" onClick={() => editar(e.ramo)}>Editar o código deste ramo</button>}
                     {e.url && <button className="op-btn" onClick={() => open(e.url)}>Abrir no navegador</button>}
+                    {editavel(e) && !prs[e.ramo] && <button className="op-btn" title="Pede a revisão das mudanças deste ramo" onClick={() => void abrirPr(e)}>Abrir pull request</button>}
+                    {editavel(e) && prs[e.ramo] && <button className="op-btn" onClick={() => open(prs[e.ramo]!.url)}>Ver pull request</button>}
+                    {editavel(e) && prs[e.ramo] && <button className="op-btn nv-danger" title="Junta no ramo principal: vai para produção" onClick={() => void juntar(e)}>Juntar no principal</button>}
                   </div>
+                  {dyn?.env === e.id && (
+                    <div className="nv-dyn">
+                      <small>Telas com endereço variável: dê um exemplo para abrir</small>
+                      {dyn.rotas.map((rt) => (
+                        <form key={rt} onSubmit={(ev) => { ev.preventDefault(); abrirVariavel(e, rt); }}>
+                          <code className="ell" title={rt}>{rt}</code>
+                          {[...rt.matchAll(/\[(?:\.\.\.)?(\w*)\]/g)].map((m) => <input key={m[1]} className="field" placeholder={m[1] || 'valor'} aria-label={`Valor de ${m[1] || 'exemplo'} em ${rt}`} value={dynV[`${rt}|${m[1]}`] ?? ''} onChange={(ev) => setDynV((x) => ({ ...x, [`${rt}|${m[1]}`]: ev.target.value }))} />)}
+                          <button className="op-btn">Abrir</button>
+                        </form>
+                      ))}
+                    </div>
+                  )}
                   {e.tipo === 'producao' && <p className="nv-note">Produção é para olhar. Para mudar algo, crie um ramo de trabalho aqui embaixo: a prévia dele aparece nesta lista.</p>}
                 </div>
               )}
@@ -197,7 +239,7 @@ export function AmbientesBody({ id, d }: { id: string; d: DevData }) {
           );
         })}
         {real && temFonte && data && !data.ambientes.length && !data.erros.length && <div className="fx-empty">Nenhuma publicação encontrada ainda.</div>}
-        {real && !temFonte && <div className="fx-empty">Conecte a Vercel ou o Cloudflare, ou informe o repositório do GitHub, para ver o que está no ar.</div>}
+        {real && !temFonte && <div className="fx-empty">Conecte a Vercel, o Cloudflare ou o Google Cloud, ou informe o repositório do GitHub, para ver o que está no ar.</div>}
       </div>
       <form className="ss-ft nv-ft nodrag" onSubmit={(e) => { e.preventDefault(); void novoRamo(); }}>
         <input className="field" value={ramoIn} onChange={(e) => setRamoIn(e.target.value)} placeholder="Novo ramo de trabalho (ex.: ajuste-botao)" aria-label="Nome do novo ramo de trabalho" />

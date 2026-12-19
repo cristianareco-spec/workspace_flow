@@ -27,6 +27,15 @@ await amb.locator('.nv-env.on .op-btn', { hasText: 'Tela por tela' }).evaluate((
 r.telas = await page.locator('.emb-el').count();
 r.rotaStaging = (await page.locator('.emb-el iframe').evaluateAll((l) => l.map((f) => f.getAttribute('src')))).filter((u) => u.includes('loja-staging')).length;
 await page.screenshot({ path: `${out}/n2-tela-por-tela.png` });
+// telas com endereço variável: preenche um exemplo e abre
+r.variaveis = await amb.locator('.nv-dyn form').count();
+await amb.locator('.nv-dyn form').first().locator('input').fill('42'); await amb.locator('.nv-dyn form').first().locator('.op-btn').evaluate((b) => b.click()); await page.waitForTimeout(700);
+r.telaVariavel = (await page.locator('.emb-el iframe').evaluateAll((l) => l.map((f) => f.getAttribute('src')))).some((u) => u.endsWith('/produtos/42'));
+// prévia de um ramo de trabalho: edição visual liberada e pull request; produção não
+await amb.locator('.nv-env .ss-row').nth(2).evaluate((b) => b.click()); await page.waitForTimeout(300);
+r.previaAcoes = await amb.locator('.nv-env.on .op-btn').allInnerTexts(); r.previaLiberada = await amb.locator('.nv-env.on .ss-chip.open').count();
+await amb.locator('.nv-env .ss-row').first().evaluate((b) => b.click()); await page.waitForTimeout(300);
+r.producaoSemPr = !(await amb.locator('.nv-env.on .op-btn').allInnerTexts()).some((t) => /pull request|Juntar/.test(t));
 // base de dados
 await page.goto(base + '/');
 await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click(); await page.waitForTimeout(800);

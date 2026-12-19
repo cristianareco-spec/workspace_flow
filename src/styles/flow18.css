@@ -651,3 +651,8 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 .db-sql textarea { flex: 1; min-width: 0; resize: none; background: #0B0F16; border: 1px solid var(--cd-ln); border-radius: 7px; color: var(--cd-tx); font: 12px/1.45 var(--mono, ui-monospace, Menlo, monospace); padding: 6px 8px; }
 .db-act { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 4px; }
 .db-wr { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--cd-mu); white-space: nowrap; cursor: pointer; } .db-wr.on { color: #FF6369; font-weight: 600; }
+.nv .op-btn.nv-danger { background: rgb(229 72 77 / .2); color: #FF8589; }
+.nv-dyn { display: flex; flex-direction: column; gap: 5px; padding: 4px 0 8px; } .nv-dyn > small { color: var(--cd-mu); font-size: 10.5px; }
+.nv-dyn form { display: flex; align-items: center; gap: 6px; } .nv-dyn code { flex: 1; min-width: 60px; font-size: 11px; color: var(--cd-tx); }
+.nv-dyn .field { width: 84px; flex: none; height: 24px; background: #0B0F16; border: 1px solid var(--cd-ln); border-radius: 6px; color: var(--cd-tx); font: 11.5px var(--font); padding: 0 6px; }
+.nv-dyn .op-btn { height: 24px; padding: 0 10px; font-size: 11px; }
