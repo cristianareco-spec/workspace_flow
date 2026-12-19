@@ -10,6 +10,7 @@ import { HEALTH, type Health, type Space } from '../data/types';
 import { Avatar, HealthTag, Icon, PersonName } from '../components/ui';
 import { Select } from '../components/Select';
 import { NewSpaceDialog } from './NewSpace';
+import { importarEspaco } from '../components/TrocaEspaco';
 
 export default function Espacos() {
   const spaces = useTrama((s) => s.spaces);
@@ -42,6 +43,7 @@ export default function Espacos() {
               <span className="mono">{atalho('K')}</span>
             </label>
             <button className="btn" onClick={() => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`)}><Icon name="route" />Nova trilha</button>
+            {canEdit(role) && <button className="btn" title="Abrir um manual .html ou um .trama.json recebido" onClick={async () => { const id = await importarEspaco((m, importante) => { if (importante) window.alert(m); }); if (id) navigate(`/espacos/${id}`); }}><Icon name="folder" />Importar</button>}
             {canEdit(role) && <button className="btn p" onClick={() => setCreating(true)}><Icon name="plus" />Novo espaço</button>}
         </>} />
 

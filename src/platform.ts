@@ -256,10 +256,10 @@ export async function storeFile(f: Blob, name: string): Promise<string> {
 }
 
 /** Baixa um texto como arquivo (no desktop, abre o "Salvar como"). */
-export async function exportText(name: string, content: string) {
+export async function exportText(name: string, content: string, type = 'application/json') {
   if (desktop) return desktop.app.exportFile(name, content);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([content], { type }));
   a.download = name;
   a.click();
   return name;

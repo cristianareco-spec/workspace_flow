@@ -24,6 +24,7 @@ import Ajuda from './screens/Ajuda';
 import Entrar from './screens/Entrar';
 import { Integrar } from './screens/Integrar';
 import { ProjetoLoader } from './components/ProjetoLoader';
+import { SenhaImportar } from './components/TrocaEspaco';
 
 export default function App() {
   const theme = useTrama((s) => s.settings.theme);
@@ -69,6 +70,7 @@ export default function App() {
       <ChatDock />
       <Integrar />
       <ProjetoLoader />
+      <SenhaImportar />
       <Conversas />
       <Avisos />
       <Recorder />

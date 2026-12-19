@@ -225,6 +225,12 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.23 — Manual em HTML com senha e importação (em preparo, não publicada)
+
+- Feito: exportar o espaço como manual `.html` (com subtelas, imagens e mapa), senha opcional (AES-256-GCM + PBKDF2), importar `.html`/`.trama.json` com animação, `.trama.json` versão 2 com subtelas, limpeza do arquivo na saída e na entrada.
+- Falta conferir no app do Windows: imagens guardadas em disco (`trama://arquivos`) entrando no manual, e o "Salvar como" com `.html`.
+- Depois: vídeo e documento anexado dentro do manual; escolher quais fases entram; marca do cliente na capa.
+
 ## 0.23 — Menu "Mais ferramentas" (em preparo, não publicada)
 
 Feito (no ramo de desenvolvimento):

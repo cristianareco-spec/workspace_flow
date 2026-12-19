@@ -773,3 +773,11 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 /* o menu "Mais ferramentas" fica por cima dos avisos; em janela estreita o minimapa sai para não cobrir a barra */
 .cv-tools:has(.tb-menu) { z-index: 60; }
 @media (max-width: 1180px) { .react-flow__minimap, .mm-tag { display: none; } }
+
+/* ---------- 0.23 · Manual em HTML e senha ---------- */
+.share-opt.on { border-color: var(--accent); }
+.share-manual { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2, var(--surface)); }
+.share-manual input[type="password"], .senha-dlg input[type="password"] { height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 400 14px var(--font); outline: 0; width: 100%; }
+.share-manual input[type="password"]:focus, .senha-dlg input[type="password"]:focus { border-color: var(--accent); }
+.senha-dlg { width: min(400px, calc(100vw - 32px)); padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.senha-erro { color: var(--crit); font-size: 13px; min-height: 18px; }

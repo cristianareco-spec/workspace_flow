@@ -82,6 +82,11 @@ async function saveBytes(name: string, data: Blob | string) {
   return name;
 }
 
+/** Imagem do quadro inteiro que está na tela (para a capa do manual em HTML). */
+export async function mapaPng(nodes: TramaNode[], edges: TramaEdge[]): Promise<Blob | null> {
+  try { const b = await render(nodes, edges, { scope: 'all', bg: true, scale: 1, dark: false }, 'png'); return b instanceof Blob ? b : null; } catch { return null; }
+}
+
 export async function copyPng(nodes: TramaNode[], edges: TramaEdge[], scope: Scope, unselect?: Unselect) {
   const blob = await render(nodes, edges, { scope, bg: true, scale: 2, dark: document.documentElement.dataset.theme === 'dark', unselect }, 'png');
   if (!blob || !(blob instanceof Blob)) throw new Error('Não foi possível gerar a imagem');

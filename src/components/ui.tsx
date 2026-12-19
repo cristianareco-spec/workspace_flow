@@ -25,7 +25,7 @@ export function Avatar({ id, sm, style }: { id: PersonId | 'claude'; sm?: boolea
 
 function PersonAvatar({ id, sm, style }: { id: PersonId; sm?: boolean; style?: CSSProperties }) {
   const p = usePerson(id);
-  return <span className={`av ${sm ? 'sm' : ''}`} style={style} title={p?.name}>{(p?.name ? initials(p.name) : '') || id.slice(0, 2).toUpperCase()}</span>;
+  return <span className={`av ${sm ? 'sm' : ''}`} style={style} title={p?.name}>{(p?.name ? initials(p.name) : '') || String(id ?? '?').slice(0, 2).toUpperCase()}</span>;
 }
 
 export function PersonName({ id }: { id: PersonId }) {

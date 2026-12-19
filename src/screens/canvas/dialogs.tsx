@@ -2,7 +2,11 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/ui';
 import { useTrama } from '../../data/store';
-import { exportText, importText } from '../../platform';
+import { exportText } from '../../platform';
+import { cifrar, senhaFraca } from '../../data/cofreArquivo';
+import { corpoHtml, paginaHtml } from '../../data/manualHtml';
+import { importarEspaco, montarPacote } from '../../components/TrocaEspaco';
+import { mapaPng } from './extras';
 import { KIND, type ChecklistData, type PhaseData, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { orderedPhases } from './views';
 
@@ -53,8 +57,27 @@ export function SearchPalette({ nodes, onPick, onClose }: { nodes: TramaNode[]; 
 }
 
 /* ---------- Compartilhar ---------- */
-export function ShareDialog({ space, nodes, edges, onClose, say }: { space: Space; nodes: TramaNode[]; edges: TramaEdge[]; onClose: () => void; say: (t: string) => void }) {
-  const importSpace = useTrama((s) => s.importSpace);
+export function ShareDialog({ space, nodes, edges, raiz, onClose, say }: { space: Space; nodes: TramaNode[]; edges: TramaEdge[]; /** o quadro na tela é o principal (não uma subtela) */ raiz: boolean; onClose: () => void; say: (t: string) => void }) {
+  const [manual, setManual] = useState(false);
+  const [senha, setSenha] = useState('');
+  const [comMapa, setComMapa] = useState(true);
+  const [fazendo, setFazendo] = useState('');
+  const fraca = senha ? senhaFraca(senha) : '';
+  const gerarManual = async () => {
+    if (fraca || fazendo) return;
+    try {
+      setFazendo('Juntando o conteúdo…');
+      const { pacote, fora } = await montarPacote(space, raiz && comMapa ? await mapaPng(nodes, edges) : null);
+      let html: string;
+      if (senha) {
+        setFazendo('Protegendo com a senha…');
+        html = paginaHtml(pacote, await cifrar(JSON.stringify({ corpo: corpoHtml(pacote), pacote }), senha));
+      } else html = paginaHtml(pacote);
+      const r = await exportText(`${slug}.html`, html, 'text/html');
+      if (r) setMsg(`Manual salvo: ${r}${senha ? '. Envie a senha por outro canal, separado do arquivo.' : ''}${fora ? ` ${fora} ${fora === 1 ? 'imagem ficou' : 'imagens ficaram'} de fora por tamanho ou formato.` : ''}`);
+      setSenha('');
+    } catch (e) { setMsg(`Não foi possível gerar o manual: ${String((e as Error)?.message ?? e)}`); } finally { setFazendo(''); }
+  };
   const deleteSpace = useTrama((s) => s.deleteSpace);
   const navigate = useNavigate();
   const [msg, setMsg] = useState('');
@@ -90,25 +113,32 @@ export function ShareDialog({ space, nodes, edges, onClose, say }: { space: Spac
         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <p className="t2" style={{ margin: 0, fontSize: 13 }}>Os dados ficam neste computador. Para levar o espaço a outra pessoa, exporte o arquivo e ela importa no Trama dela.</p>
           <button className="share-opt" onClick={async () => {
-            const r = await exportText(`${slug}.trama.json`, JSON.stringify({ formato: 'trama-espaco', versao: 1, space, board: { nodes, edges } }, null, 2));
+            const { pacote } = await montarPacote(space);
+            const r = await exportText(`${slug}.trama.json`, JSON.stringify(pacote, null, 2));
             if (r) setMsg(`Arquivo salvo: ${r}`);
-          }}><Icon name="upload" /><span><b>Exportar espaço</b><span className="t2">Arquivo .trama.json com fases, etapas, conteúdos e ligações.</span></span></button>
+          }}><Icon name="upload" /><span><b>Exportar espaço</b><span className="t2">Arquivo .trama.json com fases, etapas, subtelas, conteúdos e ligações.</span></span></button>
+          <button className={`share-opt${manual ? ' on' : ''}`} aria-expanded={manual} onClick={() => setManual((v) => !v)}><Icon name="doc" /><span><b>Exportar manual em HTML</b><span className="t2">Um arquivo que abre em qualquer navegador, com menu, busca e as subtelas de cada etapa. Quem tem o Trama importa o mesmo arquivo.</span></span></button>
+          {manual && (
+            <div className="share-manual">
+              <label className="col" style={{ gap: 4 }}>
+                <span className="t2" style={{ fontSize: 12.5 }}>Senha (opcional)</span>
+                <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Deixe em branco para um arquivo aberto" aria-label="Senha do manual" autoComplete="new-password"
+                  onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void gerarManual(); if (e.key === 'Escape') onClose(); }} />
+                <span className={fraca ? 'senha-erro' : 't3'} style={{ fontSize: 12.5 }}>{fraca || (senha ? 'Com senha, o conteúdo vai cifrado (AES-256). Sem a senha ninguém abre, nem o Trama recupera.' : 'Sem senha, qualquer pessoa com o arquivo lê o conteúdo.')}</span>
+              </label>
+              {raiz && <label className="row" style={{ gap: 8, fontSize: 13 }}><input type="checkbox" checked={comMapa} onChange={(e) => setComMapa(e.target.checked)} />Incluir a imagem do mapa na capa</label>}
+              <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={!!fraca || !!fazendo} onClick={() => void gerarManual()}>{fazendo || (senha ? 'Gerar manual protegido' : 'Gerar manual')}</button>
+            </div>
+          )}
           <button className="share-opt" onClick={async () => {
             await navigator.clipboard.writeText(outline());
             say('Roteiro copiado em Markdown');
             onClose();
           }}><Icon name="doc" /><span><b>Copiar roteiro em texto</b><span className="t2">Fases e etapas com o conteúdo, para colar em e-mail, documento ou chat.</span></span></button>
           <button className="share-opt" onClick={async () => {
-            const text = await importText(['json']);
-            if (!text) return;
-            try {
-              const data = JSON.parse(text);
-              if (data.formato !== 'trama-espaco' || !data.space || !data.board) throw new Error();
-              const id = importSpace(data.space, data.board);
-              onClose();
-              navigate(`/espacos/${id}`);
-            } catch { setMsg('Este arquivo não é um espaço exportado do Trama.'); }
-          }}><Icon name="folder" /><span><b>Importar espaço</b><span className="t2">Abre um .trama.json recebido de outra pessoa como um espaço novo.</span></span></button>
+            const id = await importarEspaco(setMsg);
+            if (id) { onClose(); navigate(`/espacos/${id}`); }
+          }}><Icon name="folder" /><span><b>Importar espaço</b><span className="t2">Abre um manual .html ou um .trama.json recebido de outra pessoa como um espaço novo.</span></span></button>
           {msg && <div className="t2" style={{ fontSize: 13 }}>{msg}</div>}
           <div className="divider-h" />
           <button className="btn g" style={{ alignSelf: 'flex-start', color: 'var(--crit)' }} onClick={() => {

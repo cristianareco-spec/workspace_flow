@@ -197,6 +197,7 @@ ipcMain.handle('app:importFile', async (e, filters) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters });
   if (r.canceled || !r.filePaths[0]) return null;
+  if (fs.statSync(r.filePaths[0]).size > 120 * 1024 * 1024) throw new Error('Arquivo grande demais para importar (limite de 120 MB).');
   return fs.readFileSync(r.filePaths[0], 'utf8');
 });
 

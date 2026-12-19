@@ -403,6 +403,14 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
+## Manual em HTML, senha e importação (0.23, em preparo)
+
+- Compartilhar → **Exportar manual em HTML**: um único `.html` com capa (mapa), menu, busca, uma página por etapa e a subtela de cada etapa. Abre sem internet e sem o Trama.
+- **Senha opcional**: o conteúdo e os dados vão cifrados com AES-256-GCM, chave derivada por PBKDF2-SHA256 (600 mil voltas). A senha não é guardada.
+- **Importar** (tela inicial ou Compartilhar): aceita o `.html` e o `.trama.json`, pede a senha quando precisa, mostra a animação de carregando e recria o espaço com as subtelas e as imagens.
+- Segurança: o arquivo é conferido e limpo na saída e na entrada (`higienizar`, `validarPacote`): pastas do computador, comandos que rodam sozinhos e endereços que não sejam http(s) não viajam. A página exportada proíbe qualquer acesso à rede.
+- Código: `src/data/manualHtml.ts`, `src/data/cofreArquivo.ts`, `src/components/TrocaEspaco.tsx`. Testes: `tests/manual-0.23.mjs` (regras) e `tests/manual-tela-0.23.mjs` (tela).
+
 ## Menu "Mais ferramentas" em janela estreita (0.23, em preparo)
 
 - **Barra de ferramentas** (`Toolbar` em `canvas/Chrome.tsx`): abaixo de 1180 px, enviar, conectar, tela ao vivo, modelos, biblioteca, exportar e atalhos vão para um menu de três pontinhos. As ferramentas de desenho, Conversas e Claude continuam na barra. O minimapa sai em janela estreita.

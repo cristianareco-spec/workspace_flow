@@ -40,7 +40,7 @@ type State = {
   renameSpace: (id: string, name: string) => void;
   updateSpace: (id: string, patch: Partial<Space>) => void;
   deleteSpace: (id: string) => void;
-  importSpace: (space: Space, board: Board) => string;
+  importSpace: (space: Space, board: Board, sub?: Record<string, Board>) => string;
   addPerson: (name: string) => string;
   updatePerson: (id: string, patch: Partial<Person>) => void;
   removePerson: (id: string) => void;
@@ -128,9 +128,12 @@ export const useTrama = create<State>()(
         for (const k of Object.keys(boards)) if (k === id || k.startsWith(id + '~')) delete boards[k];
         return { spaces: s.spaces.filter((x) => x.id !== id), boards };
       }),
-      importSpace: (space, board) => {
+      importSpace: (space, board, sub) => {
         const id = get().spaces.some((s) => s.id === space.id) ? newId('espaco') : space.id;
-        set((s) => ({ spaces: [{ ...space, id }, ...s.spaces], boards: { ...s.boards, [id]: { nodes: board.nodes, edges: board.edges, viewport: board.viewport } } }));
+        // As subtelas (o quadro de dentro de cada etapa) entram junto, na chave "espaço~etapa".
+        const dentro: Record<string, Board> = {};
+        for (const [etapa, q] of Object.entries(sub ?? {})) dentro[`${id}~${etapa}`] = { nodes: q.nodes, edges: q.edges };
+        set((s) => ({ spaces: [{ ...space, id }, ...s.spaces], boards: { ...s.boards, ...dentro, [id]: { nodes: board.nodes, edges: board.edges, viewport: board.viewport } } }));
         return id;
       },
       addPerson: (name) => {

@@ -18,6 +18,24 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'manual-html', title: 'Manual em HTML, com senha, e importar de volta', icon: 'doc', version: '0.23',
+    what: 'Transforme um espaço em um arquivo .html que abre em qualquer navegador: capa com o mapa, menu, busca e uma página por etapa, com o que está dentro de cada uma. Com senha, o conteúdo vai cifrado. Quem tem o Trama importa o mesmo arquivo e continua o trabalho.',
+    img: '/guia/manual-html.png', imgAlt: 'Manual aberto no navegador: menu lateral com as etapas, a página da etapa Boas-vindas com objetivo, o checklist de dentro da etapa e os botões Anterior e Próxima',
+    steps: [
+      'No espaço, clique em Compartilhar → Exportar manual em HTML.',
+      'Quer proteger? Digite uma senha (8 caracteres ou mais, misturando letras e números). Em branco, o arquivo fica aberto.',
+      'Clique em Gerar manual e escolha onde salvar. Envie o arquivo; a senha vai por outro canal (por exemplo, arquivo por e-mail e senha por mensagem).',
+      'Quem recebe abre com dois cliques. No manual: menu à esquerda, busca, setas do teclado, tema claro ou escuro e Imprimir (que também salva em PDF).',
+      'Para trazer para o Trama: tela inicial → Importar (ou Compartilhar → Importar espaço), escolha o .html ou o .trama.json e digite a senha se houver.',
+    ],
+    tips: [
+      'A senha não fica guardada em lugar nenhum. Se perder, o arquivo protegido não abre mais: gere outro.',
+      'O arquivo não leva pastas do seu computador nem comandos. Em espaço de desenvolvimento, quem importa escolhe a própria pasta do projeto, e nenhum terminal roda sozinho.',
+      'Vídeos, áudios e documentos anexados não vão dentro do HTML; imagens vão (até 6 MB cada). O manual funciona sem internet.',
+      'As caixas de marcar do manual guardam o que a pessoa marcou no navegador dela.',
+    ],
+  },
+  {
     id: 'barra-mais', title: 'Janela pequena: o menu Mais ferramentas', icon: 'panel', version: '0.23',
     what: 'Com a janela estreita, a barra de baixo guarda o que não é ferramenta de desenho num menu de três pontinhos. Nada some: só muda de lugar.',
     img: '/guia/barra-mais.png', imgAlt: 'Barra de ferramentas em janela estreita com o menu Mais ferramentas aberto, listando enviar arquivo, conectar arquivo, tela ao vivo, modelos, biblioteca, exportar e atalhos',

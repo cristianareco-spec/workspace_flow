@@ -1812,7 +1812,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         {tplOpen && <TemplatesDialog onInsert={insertTemplate} onClose={() => setTplOpen(false)} onAsk={desktop ? (t) => { setAiOpen(false); useChatUI.getState().ask(t, true); } : undefined} />}
         {exportOpen && <ExportDialog nodes={nodes} edges={edges} name={space.name} onClose={() => setExportOpen(false)} say={(t) => say(t, false)} unselect={unselect} />}
         {keysOpen && <ShortcutsDialog onClose={() => setKeysOpen(false)} />}
-        {share && <ShareDialog space={space} nodes={nodes.map(stripRuntime)} edges={edges} onClose={() => setShare(false)} say={(t) => say(t, false)} />}
+        {share && <ShareDialog space={space} nodes={nodes.map(stripRuntime)} edges={edges} raiz={!stepId} onClose={() => setShare(false)} say={(t) => say(t, false)} />}
 
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => { ingest(Array.from(e.target.files ?? []), []); e.target.value = ''; }} />
       </div>
