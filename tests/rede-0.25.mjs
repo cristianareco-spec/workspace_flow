@@ -1,7 +1,7 @@
 // Regras da Rede: montar a partir dos quadros e simular forças. Roda sem navegador.
 import { registerHooks } from 'node:module';
 registerHooks({ resolve(s, c, n) { try { return n(s, c); } catch (e) { if (s.startsWith('.') && !/\.\w+$/.test(s)) return n(s + '.ts', c); throw e; } } });
-const { montarRede, criarSim, passo, vizinhos, limites, rotuloDe } = await import('../src/graph/rede.ts');
+const { montarRede, criarSim, posicoes, passo, vizinhos, limites, rotuloDe } = await import('../src/graph/rede.ts');
 let ok = 0; const erros = [];
 const t = (nome, cond) => { if (cond) ok++; else erros.push(nome); };
 
@@ -34,6 +34,15 @@ t('só um espaço', montarRede(spaces, boards, people, { so: 's2' }).nos.length 
 t('rótulo longo é cortado', rotuloDe('card', { title: 'x'.repeat(90) }).length === 60);
 t('vizinhos ignoram o elo de pertencer', vizinhos(r)[id('s1/c')].length === 0 && vizinhos(r)[id('s1/a')].length === 3);
 
+// menções [[nome]] entre notas, inclusive de um espaço para outro
+const bm = { a: { nodes: [{ id: 'n1', type: 'note', data: { text: 'Ver [[Plano de obra]] e [[não existe]] e [[plano de obra]]' } }, { id: 'n2', type: 'card', data: { title: 'Plano de obra' } }], edges: [] },
+  b: { nodes: [{ id: 'n3', type: 'note', data: { text: 'Depende de [[Plano de obra]]' } }], edges: [] } };
+const rm = montarRede([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], bm, {});
+const im = (s) => rm.nos.findIndex((n) => n.id === s);
+t('menção vira fio, uma vez só', rm.elos.filter((e) => e.tipo === 'mencao' && [e.a, e.b].includes(im('a/n1'))).length === 1);
+t('menção atravessa espaços', rm.elos.some((e) => e.tipo === 'mencao' && [e.a, e.b].includes(im('b/n3')) && [e.a, e.b].includes(im('a/n2'))));
+t('menção conta no grau', rm.nos[im('a/n2')].grau === 2);
+
 // simulação: sem número inválido, acalma, e ligados ficam mais perto que soltos
 const s = criarSim(r);
 let e = 0; for (let i = 0; i < 400; i++) e = passo(s);
@@ -44,6 +53,20 @@ t('ligados ficam perto', dist(id('s1/a'), id('s1/b')) < 140);
 t('pontos não se empilham', r.nos.every((_, i) => r.nos.every((__, j) => i === j || dist(i, j) > 4)));
 const s2 = criarSim(r); for (let i = 0; i < 400; i++) passo(s2);
 t('mesma rede, mesmo desenho', s.x.every((v, i) => v === s2.x[i]));
+
+// 0.26: a rede reabre como ficou, e o ponto arrastado não sai do lugar
+const s3 = criarSim(r); for (let i = 0; i < 400; i++) passo(s3);
+const ia = id('s1/a'); s3.x[ia] = 900; s3.y[ia] = -700; s3.fixo[ia] = 1;
+for (let i = 0; i < 200; i++) passo(s3);
+t('ponto fixado resiste às forças', s3.x[ia] === 900 && s3.y[ia] === -700);
+const guard = JSON.parse(JSON.stringify(posicoes(r, s3)));
+t('guarda todos os pontos e o fixo', Object.keys(guard.p).length === r.nos.length && guard.f.length === 1);
+const s4 = criarSim(r, guard);
+t('reabre nas mesmas posições', r.nos.every((n, i) => s4.x[i] === guard.p[n.id][0] && s4.y[i] === guard.p[n.id][1]));
+t('reabre com o ponto fixo e calma', s4.fixo[ia] === 1 && s4.alfa <= 0.02);
+for (let i = 0; i < 100; i++) passo(s4);
+t('depois de reabrir o fixo continua', s4.x[ia] === 900 && [...s4.x].every(Number.isFinite));
+t('guardado estragado não quebra', [...criarSim(r, { p: { [r.nos[0].id]: ['x', null] }, f: 'nada' }).x].every(Number.isFinite) && [...criarSim(r, {}).x].every(Number.isFinite));
 
 // volume: 5.000 pontos, 6.000 ligações
 const nodes = Array.from({ length: 5000 }, (_, i) => ({ id: 'n' + i, type: 'note', data: { text: 'n' + i } }));

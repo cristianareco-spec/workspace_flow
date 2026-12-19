@@ -1,3 +1,4 @@
+import { useEspacosVisiveis } from '../data/account';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTrama } from '../data/store';
 import { PageHeader, Shell } from '../components/Shell';
@@ -6,7 +7,7 @@ import type { StepData } from '../data/types';
 
 /** Todas as trilhas: espaços do tipo Trilha e o caminho de etapas de cada implantação. */
 export default function Trilhas() {
-  const spaces = useTrama((s) => s.spaces);
+  const spaces = useEspacosVisiveis();
   const boards = useTrama((s) => s.boards);
   const createSpace = useTrama((s) => s.createSpace);
   const navigate = useNavigate();

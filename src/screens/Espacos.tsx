@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SEED_SPACES } from '../demo/seed';
 import { atalho } from '../data/atalho';
-import { canEdit, useMyRole } from '../data/account';
+import { canEdit, canManageTeam, useEspacosVisiveis, useMyRole } from '../data/account';
 import { Link, useNavigate } from 'react-router-dom';
 import { Shell, PageHeader } from '../components/Shell';
 import { useTrama } from '../data/store';
@@ -13,7 +13,7 @@ import { NewSpaceDialog } from './NewSpace';
 import { importarEspaco } from '../components/TrocaEspaco';
 
 export default function Espacos() {
-  const spaces = useTrama((s) => s.spaces);
+  const spaces = useEspacosVisiveis();
   const activity = useTrama((s) => s.activity);
   const boards = useTrama((s) => s.boards);
   const createSpace = useTrama((s) => s.createSpace);
@@ -105,6 +105,9 @@ const matches = (t: string, q: string) => t.toLowerCase().includes(q.toLowerCase
 function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
   const archiveSpace = useTrama((st) => st.archiveSpace);
   const deleteSpace = useTrama((st) => st.deleteSpace);
+  const updateSpace = useTrama((st) => st.updateSpace);
+  const eu = useTrama((st) => st.me);
+  const podeReservar = s.owner === eu || canManageTeam(useMyRole());
   const [menu, setMenu] = useState(false);
   const caixa = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -133,6 +136,7 @@ function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
           {menu && (
             <span className="sp-menu float" role="menu">
               <button role="menuitem" onClick={(e) => agir(e, () => archiveSpace(s.id, !s.arquivado))}><Icon name="folder" />{s.arquivado ? 'Desarquivar' : 'Arquivar'}</button>
+              {podeReservar && <button role="menuitem" onClick={(e) => agir(e, () => updateSpace(s.id, { reservado: !s.reservado }))} title="Reservado: só você, o Dono e os Admins veem este espaço neste computador"><Icon name="lock" />{s.reservado ? 'Liberar para a equipe' : 'Reservar'}</button>}
               <button role="menuitem" className="perigo" onClick={(e) => agir(e, () => { if (window.confirm(`Excluir o espaço “${s.name}” deste computador? Não dá para desfazer. Para só tirar da frente, use Arquivar.`)) deleteSpace(s.id); })}><Icon name="trash" />Excluir</button>
             </span>
           )}
@@ -152,6 +156,7 @@ function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
           <span style={{ fontWeight: 600, fontSize: 15, lineHeight: '20px' }}>{s.name}</span>
           {s.health && <span style={{ flex: 'none' }}><HealthTag health={s.health} /></span>}
           {s.arquivado && <span className="tag mono sp-ex" style={{ flex: 'none' }}>ARQUIVADO</span>}
+          {s.reservado && <span className="tag mono sp-ex sp-res" style={{ flex: 'none' }} title="Só o dono do espaço, o Dono e os Admins veem">RESERVADO</span>}
           {s.draft && <span className="tag mono" style={{ flex: 'none', border: '1px dashed rgb(var(--fg-rgb) / .3)', background: 'transparent' }}>RASCUNHO</span>}
         </div>
         <div className="row t2" style={{ gap: 8, fontSize: 13 }}><span className="tag mono">{(s.tipo ?? s.kind).toUpperCase()}</span>{EXEMPLOS.has(s.id) && <span className="tag mono sp-ex" title="Espaço de demonstração. Use Limpar exemplos para tirar.">EXEMPLO</span>}<span>{s.sub}</span></div>

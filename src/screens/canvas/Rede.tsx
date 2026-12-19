@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTrama } from '../../data/store';
+import { useEspacosVisiveis } from '../../data/account';
 import { KIND } from '../../data/types';
 import { Icon } from '../../components/ui';
-import { criarSim, limites, montarRede, passo, vizinhos, type Sim } from '../../graph/rede';
+import { criarSim, limites, montarRede, passo, posicoes, vizinhos, type RedeGuardada, type Sim } from '../../graph/rede';
 
 type Cam = { x: number; y: number; k: number };
 const NOME_TIPO = (t: string) => (t === 'espaco' ? 'Espaço' : t === 'pessoa' ? 'Pessoa' : t === 'phase' ? 'Fase' : (KIND as Record<string, { label: string }>)[t]?.label ?? 'Elemento');
@@ -10,7 +11,7 @@ const raio = (tipo: string, grau: number) => (tipo === 'espaco' ? 9 : tipo === '
 
 /** O espaço visto como rede de pontos ligados. Desenho em canvas, forças calculadas por nós. */
 export function RedeView({ spaceId, onAbrir }: { spaceId: string; onAbrir: (espaco: string, quadro: string, ref: string) => void }) {
-  const spaces = useTrama((s) => s.spaces);
+  const spaces = useEspacosVisiveis();
   const boards = useTrama((s) => s.boards);
   const people = useTrama((s) => s.people);
   const [tudo, setTudo] = useState(false);
@@ -37,6 +38,9 @@ export function RedeView({ spaceId, onAbrir }: { spaceId: string; onAbrir: (espa
   const st = useRef({ sel, achados, rede, viz });
   st.current = { sel, achados, rede, viz };
   const pedir = useRef<() => void>(() => {});
+  const salvar = useRef<() => void>(() => {});
+  const soltar = useRef<() => void>(() => {});
+  const [fixos, setFixos] = useState(0);
 
   const enquadrar = useCallback(() => {
     const c = cv.current, s = sim.current;
@@ -49,7 +53,16 @@ export function RedeView({ spaceId, onAbrir }: { spaceId: string; onAbrir: (espa
   useEffect(() => {
     const c = cv.current;
     if (!c) return;
-    sim.current = criarSim(rede);
+    // a rede reabre como a pessoa deixou (posições guardadas só neste computador)
+    const chave = `trama:rede:${tudo ? '*' : spaceId}`;
+    let guardadas: RedeGuardada | undefined;
+    try { guardadas = JSON.parse(localStorage.getItem(chave) ?? 'null') ?? undefined; if (guardadas && typeof guardadas.p !== 'object') guardadas = undefined; } catch { guardadas = undefined; }
+    const veio = !!guardadas && rede.nos.length > 0 && rede.nos.filter((n) => guardadas!.p[n.id]).length / rede.nos.length >= 0.7;
+    sim.current = criarSim(rede, guardadas);
+    const guardar = () => { try { if (sim.current && rede.nos.length <= 6000) localStorage.setItem(chave, JSON.stringify(posicoes(rede, sim.current))); } catch { /* sem espaço: segue sem guardar */ } };
+    salvar.current = guardar;
+    soltar.current = () => { const s = sim.current; if (!s) return; s.fixo.fill(0); s.alfa = 0.6; try { localStorage.removeItem(chave); } catch { /* nada a apagar */ } setFixos(0); pedir.current(); };
+    setFixos(sim.current.fixo.reduce((t, v) => t + v, 0));
     livre.current = false;
     setSel(null);
     const ctx = c.getContext('2d')!;
@@ -84,7 +97,7 @@ export function RedeView({ spaceId, onAbrir }: { spaceId: string; onAbrir: (espa
       for (const passe of [0, 1] as const) {
         ctx.beginPath();
         for (const e of s.elos) {
-          const forte = e.tipo === 'liga' || e.tipo === 'subtela';
+          const forte = e.tipo === 'liga' || e.tipo === 'subtela' || e.tipo === 'mencao';
           if ((passe === 1) !== forte) continue;
           const ax = s.x[e.a] * k + ox, ay = s.y[e.a] * k + oy, bx = s.x[e.b] * k + ox, by = s.y[e.b] * k + oy;
           if ((ax < 0 && bx < 0) || (ax > w && bx > w) || (ay < 0 && by < 0) || (ay > h && by > h)) continue;
@@ -151,14 +164,14 @@ export function RedeView({ spaceId, onAbrir }: { spaceId: string; onAbrir: (espa
     pedir.current = () => { parado = 0; if (!quadro && vivo) quadro = requestAnimationFrame(laco); };
     // aquecimento: a rede já aparece arrumada, sem ficar pulando na frente da pessoa
     const calma = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const aquece = Math.min(calma ? 500 : 140, Math.max(40, Math.round(600000 / Math.max(rede.nos.length, 1))));
+    const aquece = veio ? 0 : Math.min(calma ? 500 : 140, Math.max(40, Math.round(600000 / Math.max(rede.nos.length, 1))));
     for (let i = 0; i < aquece; i++) passo(sim.current);
     if (calma) sim.current.alfa = 0.02;
     pedir.current();
     const ro = new ResizeObserver(() => pedir.current());
     ro.observe(c);
-    return () => { vivo = false; cancelAnimationFrame(quadro); ro.disconnect(); };
-  }, [rede, enquadrar]);
+    return () => { guardar(); vivo = false; cancelAnimationFrame(quadro); ro.disconnect(); };
+  }, [rede, enquadrar, tudo, spaceId]);
   useEffect(() => { pedir.current(); }, [sel, achados]);
 
   const noEm = (cx: number, cy: number) => {
@@ -208,7 +221,7 @@ export function RedeView({ spaceId, onAbrir }: { spaceId: string; onAbrir: (espa
           else { cam.current = { ...cam.current, x: cam.current.x + dx, y: cam.current.y + dy }; }
           livre.current = true; pedir.current();
         }}
-        onPointerUp={() => { const a = arrasto.current; arrasto.current = null; if (sim.current) sim.current.preso = -1; if (a && !a.andou) setSel(a.no >= 0 ? a.no : null); pedir.current(); }}
+        onPointerUp={() => { const a = arrasto.current; arrasto.current = null; if (sim.current) sim.current.preso = -1; if (a?.andou && a.no >= 0 && sim.current) { sim.current.fixo[a.no] = 1; setFixos((n) => n + 1); salvar.current(); } if (a && !a.andou) setSel(a.no >= 0 ? a.no : null); pedir.current(); }}
         onPointerLeave={() => { if (hover.current >= 0) { hover.current = -1; pedir.current(); } }}
         onDoubleClick={(e) => { const no = noEm(e.clientX, e.clientY); if (no >= 0) abrir(no); }}
         onKeyDown={(e) => { if (e.key === '+' || e.key === '=') zoom(1.25); else if (e.key === '-') zoom(0.8); else if (e.key === 'Enter' && sel != null) abrir(sel); else if (e.key === 'Escape') setSel(null); }} />
@@ -236,6 +249,7 @@ export function RedeView({ spaceId, onAbrir }: { spaceId: string; onAbrir: (espa
         <button className="btn g i" aria-label="Diminuir zoom" onClick={() => zoom(0.8)}><Icon name="minus" /></button>
         <button className="btn g i" aria-label="Aumentar zoom" onClick={() => zoom(1.25)}><Icon name="plus" /></button>
         <button className="btn g i" aria-label="Ajustar à tela" onClick={() => { livre.current = false; enquadrar(); pedir.current(); }}><Icon name="fit" /></button>
+        {fixos > 0 && <button className="btn g sm" title="Os pontos que você arrastou ficam onde você deixou. Soltar devolve todos ao arranjo automático." onClick={() => soltar.current()}><Icon name="unlock" />Soltar pontos</button>}
       </div>
 
       {vazio && (

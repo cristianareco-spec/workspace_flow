@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { atalho } from '../../data/atalho';
 import { motion } from 'motion/react';
-import { Icon } from '../../components/ui';
+import { Avatar, Icon } from '../../components/ui';
+import { useTrama } from '../../data/store';
 import { COLOR_LABEL, EDGE_HEADS, EDGE_SHAPES, type ColorName, type EdgeHead, type EdgeShape, type TramaEdge, type TramaNode } from '../../data/types';
 import { edgeColor } from './edges';
 const COLOR_NAME: Record<string, string> = { ...COLOR_LABEL, acento: 'Cor da marca' };
@@ -41,6 +42,7 @@ export function SelectionBar({ nodes, onDuplicate, onDelete, onOpen, onOpenStep,
       {nodes.some((n) => n.type === 'room' || n.type === 'opening' || n.type === 'pin') && <Tip label="Ver a planta em 3D (girar, paredes, cores e dispositivos)"><button className="btn g" onClick={() => window.dispatchEvent(new CustomEvent('trama:view3d'))}><Icon name="frame" />Vista 3D</button></Tip>}
       {btn(nodes.length > 1 ? `Duplicar ${nodes.length} itens (${atalho('D')})` : `Duplicar (${atalho('D')})`, 'copy', onDuplicate)}
       {btn(nodes.length > 1 ? `Excluir ${nodes.length} itens` : 'Excluir (Delete)', 'trash', onDelete, false, true)}
+      {one && <Editado ed={(one.data as { ed?: { por: string; em: number } }).ed} />}
     </motion.div>
   );
 }
@@ -111,5 +113,23 @@ export function EdgeBar({ edge, onPatch, onLabel, onDelete }: { edge: TramaEdge;
         </div>
       )}
     </motion.div>
+  );
+}
+
+export const haQuanto = (em: number, agora = Date.now()) => {
+  const s = Math.max(0, Math.round((agora - em) / 1000));
+  return s < 60 ? 'agora' : s < 3600 ? `há ${Math.round(s / 60)} min` : s < 86400 ? `há ${Math.round(s / 3600)} h` : s < 86400 * 30 ? `há ${Math.round(s / 86400)} d` : new Date(em).toLocaleDateString('pt-BR');
+};
+/** Quem editou o elemento por último, e quando. Só aparece depois da primeira edição registrada. */
+function Editado({ ed }: { ed?: { por: string; em: number } }) {
+  const nome = useTrama((s) => (ed ? s.people[ed.por]?.name : undefined));
+  if (!ed || !Number.isFinite(ed.em)) return null;
+  return (
+    <>
+      <span className="divider-v" />
+      <span className="sel-ed" title={`Última edição: ${nome ?? 'alguém que saiu da equipe'}, ${new Date(ed.em).toLocaleString('pt-BR')}`}>
+        <Avatar id={ed.por} /><span className="mono t3">{haQuanto(ed.em)}</span>
+      </span>
+    </>
   );
 }

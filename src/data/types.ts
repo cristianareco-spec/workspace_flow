@@ -239,6 +239,8 @@ export type Space = {
   tipo?: string;
   /** Arquivado (data ISO): sai da tela inicial, mas continua guardado e pode voltar. */
   arquivado?: string;
+  /** Reservado: só o dono do espaço, o Dono e os Admins veem e abrem. É organização neste computador, não criptografia. */
+  reservado?: boolean;
   /** Veio dos dados de demonstração. */
   exemplo?: boolean;
   /** Proporções da miniatura (contagem de cards por fase ou etapas da trilha) */

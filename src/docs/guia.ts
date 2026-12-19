@@ -18,6 +18,56 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'estoque', title: 'Estoque na cena: a pilha de caixas acompanha o número', icon: 'stack', version: '0.26',
+    what: 'Palete, caixas e estante da Cena 3D mostram a quantidade de verdade. O número pode ser digitado ou vir de uma tabela ou checklist do próprio quadro. Quando o número muda, a pilha muda junto, no estúdio e no card.',
+    img: '/guia/estoque.png', imgAlt: 'Estúdio da cena com um palete de caixas, o painel de estoque ligado a uma checklist, a barra de nível e o aviso Hora de repor',
+    steps: [
+      'Abra a cena e clique num palete, numa pilha de caixas, numa caixa ou numa estante.',
+      'No painel da direita, ligue Mostrar estoque.',
+      'Em De onde vem a quantidade, escolha Digitar aqui ou uma tabela ou checklist do quadro.',
+      'Se escolheu uma fonte, diga como contar: contar as linhas, somar uma coluna ou ler o valor de uma linha.',
+      'Ajuste a Capacidade (quanto cabe) e o Repor ao chegar em (o ponto de pedido).',
+    ],
+    tips: [
+      'Abaixo do ponto de reposição a peça ganha destaque e o rótulo mostra "repor".',
+      'Se a fonte for apagada, a cena mostra "sem dados da fonte". Ela nunca inventa número.',
+      'Com Ao vivo ligado, o card do quadro redesenha sozinho quando o número muda.',
+      'A IA também entende: peça "palete com 12 de 40 caixas, repor em 8".',
+    ],
+    ideas: ['Armazém por corredor', 'Estoque mínimo de loja', 'Material de obra', 'Kits de onboarding'],
+  },
+  {
+    id: 'gestor', title: 'Visão do gestor: a equipe inteira numa tela', icon: 'users', version: '0.26',
+    what: 'Em Pessoas, Dono e Admin veem um cartão por pessoa: quanto já concluiu, em quais espaços está e o que fez por último.',
+    img: '/guia/gestor.png', imgAlt: 'Tela Pessoas com a Visão do gestor: um cartão por pessoa, com barra de progresso, espaços e última atividade',
+    steps: [
+      'Abra Pessoas no menu da esquerda.',
+      'No topo aparece a Visão do gestor, com um cartão por pessoa.',
+      'Clique no nome para abrir o perfil. Clique num espaço para ir direto a ele.',
+    ],
+    tips: [
+      'Só Dono e Admin veem esta parte. Editor e Leitor veem a lista normal.',
+      'A barra mostra etapas concluídas sobre o total atribuído à pessoa.',
+      'Tudo é calculado na hora, a partir dos quadros deste computador.',
+    ],
+    ideas: ['Reunião semanal', 'Ver quem está sobrecarregado', 'Acompanhar onboarding'],
+  },
+  {
+    id: 'reservado', title: 'Espaço reservado e quem editou por último', icon: 'lock', version: '0.26',
+    what: 'Um espaço reservado some para quem não é o dono dele, Dono ou Admin. E cada card mostra quem mexeu nele por último e há quanto tempo.',
+    img: '/guia/reservado.png', imgAlt: 'Tela de espaços com o menu de ações de um espaço aberto, mostrando a opção Reservar',
+    steps: [
+      'Na tela Espaços, abra os três pontinhos do espaço e clique em Reservar.',
+      'O espaço ganha a etiqueta RESERVADO e some das listas, da Rede e das abas das outras pessoas.',
+      'Para devolver, use Liberar para a equipe no mesmo menu.',
+      'No quadro, selecione um card: a barra mostra a foto de quem editou por último e "há X".',
+    ],
+    tips: [
+      'Reservado é organização dentro deste computador. Não é criptografia. Para mandar algo protegido a alguém, use Exportar manual com senha.',
+      'Quem tenta abrir um espaço reservado pelo endereço vê o aviso "Este espaço é reservado".',
+    ],
+  },
+  {
     id: 'rede', title: 'Rede: o espaço como um cérebro de pontos ligados', icon: 'share', version: '0.25',
     what: 'A visão Rede mostra cada card, nota, etapa e pessoa como um ponto, e cada ligação como um fio. Serve para enxergar o todo quando o espaço cresce: o que está no centro, o que ficou solto e o que conversa com o quê.',
     img: '/guia/rede.png', imgAlt: 'Visão Rede em fundo preto: pontos coloridos ligados por fios, um ponto escolhido com as ligações acesas e o painel com o botão Abrir no mapa',
@@ -27,12 +77,14 @@ export const GUIA: Topic[] = [
       'Abrir no mapa leva você direto ao card, já centralizado. Dois cliques no ponto fazem o mesmo.',
       'Troque Este espaço por Todos os espaços para ver tudo o que existe no Trama numa rede só. As pessoas ligam os espaços entre si.',
       'Use a busca para acender só os pontos com aquele texto.',
+      'Escreva [[Nome do card]] dentro de uma nota para criar um fio até aquele card, mesmo em outro espaço.',
+      'Arraste um ponto e solte: ele fica onde você deixou, inclusive ao reabrir. Soltar pontos devolve o arranjo automático.',
     ],
     keys: [['Rolar', 'zoom'], ['Arrastar o fundo', 'mover a rede'], ['Arrastar um ponto', 'puxar e reorganizar'], ['Enter', 'abrir o ponto escolhido'], ['+ e -', 'zoom pelo teclado']],
     tips: [
       'O tamanho do ponto mostra quantas ligações ele tem. Ponto grande é assunto central.',
       'Pontos na borda, sem fio, são cards soltos: bons candidatos a ligar ou apagar.',
-      'A rede é calculada na hora a partir dos seus quadros. Nada é guardado à parte, então nunca fica desatualizada.',
+      'A rede é calculada na hora a partir dos seus quadros, então nunca fica desatualizada. Só a posição dos pontos fica guardada, neste computador.',
       'O cálculo é do próprio Trama e aguenta milhares de pontos.',
     ],
     ideas: ['Segundo cérebro de anotações', 'Mapa de dependências', 'Quem cuida do quê', 'Achar cards esquecidos'],

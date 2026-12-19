@@ -1,3 +1,4 @@
+import { useEspacosVisiveis } from '../data/account';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTrama } from '../data/store';
@@ -9,7 +10,7 @@ const KINDS = ['doc', 'image', 'media', 'link', 'checklist', 'note'] as const;
 
 /** Todos os materiais (documentos, imagens, mídias, links, checklists e notas) de todos os espaços. */
 export default function Materiais() {
-  const spaces = useTrama((s) => s.spaces);
+  const spaces = useEspacosVisiveis();
   const boards = useTrama((s) => s.boards);
   const [kind, setKind] = useState<string>('');
   const [q, setQ] = useState('');

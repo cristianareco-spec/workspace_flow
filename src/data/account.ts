@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 /**
  * Conta local (sem servidor): quem está usando o Trama neste computador, o papel de cada pessoa
  * e o PIN opcional. O PIN é embaralhado com PBKDF2 (100 mil rodadas e sal próprio) antes de ser
@@ -29,3 +30,13 @@ export const roleOf = (id: string, s = useTrama.getState()): Role => (id === (s.
 export const useMyRole = () => useTrama((s) => roleOf(s.me, s));
 export const canManageTeam = (r: Role) => r === 'dono' || r === 'admin';
 export const canEdit = (r: Role) => r !== 'leitor';
+
+/** Quem enxerga um espaço: todos, menos nos reservados (só quem cuida dele e quem administra a equipe). */
+export const podeVer = (sp: { owner: string; reservado?: boolean }, me: string, r: Role) => !sp.reservado || sp.owner === me || canManageTeam(r);
+/** Os espaços que a pessoa logada pode ver. */
+export const useEspacosVisiveis = () => {
+  const spaces = useTrama((s) => s.spaces);
+  const me = useTrama((s) => s.me);
+  const r = useMyRole();
+  return useMemo(() => spaces.filter((sp) => podeVer(sp, me, r)), [spaces, me, r]);
+};

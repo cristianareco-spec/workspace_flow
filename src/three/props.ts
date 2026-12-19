@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { kitDims, PROPS, type KitMat, type SceneItem } from '../data/scene';
+import { kitDims, nivelEstoque, PROPS, type KitMat, type SceneItem } from '../data/scene';
 
 export type MatKey =
   | 'body' | 'body2' | 'dark' | 'metal' | 'glass' | 'screen' | 'accent' | 'led' | 'solar' | 'wood' | 'card' | 'tire'
@@ -149,12 +149,18 @@ function box3(k: Kit, w: number, h: number, d: number, x: number, y0: number, z:
   k.box(w, h, d, x, y0, z, 'card', { r: 0.01 });
   k.box(w + 0.004, 0.06, d * 0.3, x, y0 + h - 0.055, z, 'stripe');
 }
-function pallet(k: Kit, x: number, z: number, layers = 3, ry = 0) {
+/** Palete. `caixas` (estoque) desenha exatamente esse número; sem ele, camadas cheias. */
+function pallet(k: Kit, x: number, z: number, layers = 3, ry = 0, caixas?: number) {
   const p = k.sub(x, 0, z, ry);
   for (const sz of [-0.42, 0, 0.42]) p.box(1.2, 0.1, 0.12, 0, 0.0, sz, 'wood');
   p.box(1.2, 0.03, 1, 0, 0.1, 0, 'wood');
-  for (let l = 0; l < layers; l++) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) box3(p, 0.56, 0.36, 0.46, -0.29 + i * 0.58, 0.13 + l * 0.37, -0.24 + j * 0.48);
+  const total = caixas ?? layers * 4;
+  for (let c = 0; c < total; c++) { const l = Math.floor(c / 4), i = c % 2, j = Math.floor((c % 4) / 2); box3(p, 0.56, 0.36, 0.46, -0.29 + i * 0.58, 0.13 + l * 0.37, -0.24 + j * 0.48); }
   return p;
+}
+/** Pilha de caixas (estoque): 3 por 3 em cada camada, de baixo para cima. */
+function pilha(k: Kit, total: number, w: number, h: number, d: number) {
+  for (let c = 0; c < total; c++) { const l = Math.floor(c / 9), i = c % 3, j = Math.floor((c % 9) / 3); box3(k, w, h, d, (i - 1) * (w + 0.03), l * (h + 0.01), (j - 1) * (d + 0.03)); }
 }
 function windowsBand(k: Kit, w: number, y0: number, h: number, z: number, count: number, x0 = 0) {
   const gap = w / count;
@@ -292,8 +298,10 @@ const B: Record<SceneItem['t'], Build> = {
     chair(k, 0, -0.35, 0); person(k, 0, -0.35, 0, true);
     for (const z of [0.45, -0.85]) for (const x of [-0.5, 0.5]) wheel(k, x, 0.25, z, 0.25, 0.2);
   },
-  palete(k, i) { pallet(k, 0, 0, Math.max(1, Math.min(4, i.n ?? 3))); },
+  palete(k, i) { const e = nivelEstoque(i); pallet(k, 0, 0, Math.max(1, Math.min(4, i.n ?? 3)), 0, e ? e.desenhadas : undefined); },
   caixas(k, i) {
+    const e = nivelEstoque(i);
+    if (e) { pilha(k, e.desenhadas, 0.46, 0.42, 0.42); return; }
     const n = Math.max(1, Math.min(6, i.n ?? 3));
     const pos: V3[] = [[0, 0, 0], [0.5, 0, 0.05], [0.25, 0.42, 0], [-0.4, 0, 0.1], [-0.15, 0.42, 0.05], [0.05, 0.84, 0.02]];
     for (let j = 0; j < n; j++) box3(k, 0.46, 0.42, 0.42, pos[j][0], pos[j][1], pos[j][2]);
@@ -302,10 +310,16 @@ const B: Record<SceneItem['t'], Build> = {
     const lv = Math.max(2, Math.min(5, i.n ?? 3)), H = 0.6 + lv * 1.2, bays = 2;
     for (let b = 0; b <= bays; b++) for (const z of [-0.5, 0.5]) k.box(0.09, H, 0.09, -2.7 + b * 2.7, 0, z, i.hi ? 'accent' : 'body2');
     for (let b = 0; b <= bays; b++) for (let y = 0.4; y < H; y += 0.8) k.rod([-2.7 + b * 2.7, y, -0.5], [-2.7 + b * 2.7, y + 0.6, 0.5], 0.02, 'body2');
+    const e = nivelEstoque(i);
+    let vaga = 0; // estoque: enche de baixo para cima, uma vaga de palete por vez
     for (let l = 0; l < lv; l++) {
       const y = 0.15 + l * 1.2;
       for (const z of [-0.52, 0.52]) k.box(5.4, 0.12, 0.06, 0, y, z, 'red');
-      for (let b = 0; b < bays; b++) { const p = k.sub(-1.35 + b * 2.7, y + 0.12, 0); pallet(p, -0.62, 0, 2); pallet(p, 0.62, 0, l % 2 ? 1 : 2); }
+      for (let b = 0; b < bays; b++) {
+        const p = k.sub(-1.35 + b * 2.7, y + 0.12, 0);
+        if (e) { for (const px of [-0.62, 0.62]) if (vaga++ < e.desenhadas) pallet(p, px, 0, 2); }
+        else { pallet(p, -0.62, 0, 2); pallet(p, 0.62, 0, l % 2 ? 1 : 2); }
+      }
     }
   },
   esteira(k, i) {
@@ -566,7 +580,7 @@ const B: Record<SceneItem['t'], Build> = {
   },
   /* ---- peças de construção: cada uma com a sua medida, para montar parte por parte ---- */
   bloco(k, i) { const { w, h, d } = kitDims(i); k.box(w, h, d, 0, 0, 0, kmat(i, 'parede'), { r: 0.006 }); },
-  caixa(k, i) { const { w, h, d } = kitDims(i); box3(k, w, h, d, 0, 0, 0); },
+  caixa(k, i) { const { w, h, d } = kitDims(i); const e = nivelEstoque(i); if (e) pilha(k, e.desenhadas, w, h, d); else box3(k, w, h, d, 0, 0, 0); },
   parede(k, i) { const { w, h, d } = kitDims(i); k.box(w, h, d, 0, 0, 0, kmat(i, 'parede')); },
   parede_porta(k, i) {
     const { w, h, d } = kitDims(i), m = kmat(i, 'parede');

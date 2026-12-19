@@ -18,7 +18,7 @@ export type NoRede = {
   grau: number;
   cor?: string;
 };
-export type EloRede = { a: number; b: number; tipo: 'liga' | 'pertence' | 'pessoa' | 'subtela' };
+export type EloRede = { a: number; b: number; tipo: 'liga' | 'pertence' | 'pessoa' | 'subtela' | 'mencao' };
 export type Rede = { nos: NoRede[]; elos: EloRede[] };
 
 /** Elementos que são desenho solto e não viram ponto. */
@@ -51,6 +51,8 @@ export function montarRede(spaces: Space[], boards: Record<string, Board>, peopl
     elos.push({ a, b, tipo });
     if (tipo !== 'pertence') { nos[a].grau++; nos[b].grau++; }
   };
+  /** textos com [[Nome de outro card]]: viram fio entre os dois, mesmo em espaços diferentes */
+  const citam: { de: number; nomes: string[] }[] = [];
   const lista = spaces.filter((s) => (opts.so ? s.id === opts.so : !s.arquivado));
   for (const s of lista) {
     const centro = por({ id: `e:${s.id}`, rotulo: s.name, tipo: 'espaco', espaco: s.id, grau: 0 });
@@ -62,6 +64,8 @@ export function montarRede(spaces: Space[], boards: Record<string, Board>, peopl
         if (d.draft || FORA.has(n.type ?? '')) continue;
         const rotulo = rotuloDe(n.type, d);
         if (!rotulo && (n.type === 'shape' || n.type === 'text' || n.type === 'group')) continue;
+        const cit = [...`${txt(d.text)}\n${txt(d.body)}\n${txt(d.sub)}`.matchAll(/\[\[([^\[\]\n]{1,80})\]\]/g)].map((m) => m[1].trim().toLowerCase()).filter(Boolean);
+        if (cit.length) citam.push({ de: nos.length, nomes: cit });
         por({ id: `${k}/${n.id}`, rotulo: rotulo || 'Sem título', tipo: n.type ?? 'card', espaco: s.id, quadro: k, ref: n.id, grau: 0, cor: typeof d.color === 'string' ? d.color : undefined });
       }
     }
@@ -91,6 +95,11 @@ export function montarRede(spaces: Space[], boards: Record<string, Board>, peopl
       }
     }
   }
+  if (citam.length) {
+    const porNome = new Map<string, number>();
+    nos.forEach((n, i) => { const k = n.rotulo.toLowerCase(); if (n.tipo !== 'pessoa' && !porNome.has(k)) porNome.set(k, i); });
+    for (const c of citam) for (const nome of c.nomes) { const alvo = porNome.get(nome); if (alvo != null) ligar(c.de, alvo, 'mencao'); }
+  }
   return { nos, elos };
 }
 
@@ -104,24 +113,43 @@ export type Sim = {
   alfa: number;
   elos: EloRede[];
   massa: Float32Array;
+  /** 1 = ponto que a pessoa arrastou e deixou ali; as forças não o tiram do lugar */
+  fixo: Uint8Array;
 };
 
+/** O que fica guardado da rede: onde cada ponto estava e quais a pessoa fixou. */
+export type RedeGuardada = { p: Record<string, [number, number]>; f: string[] };
+
 /** Posições de partida: espiral determinística (mesma rede, mesmo desenho). */
-export function criarSim(rede: Rede): Sim {
+/** `guardadas`: posições de uma visita anterior (id do ponto → [x, y]); a rede reabre do jeito que a pessoa deixou. */
+export function criarSim(rede: Rede, guardadas?: RedeGuardada): Sim {
   const n = rede.nos.length;
-  const s: Sim = { n, x: new Float32Array(n), y: new Float32Array(n), vx: new Float32Array(n), vy: new Float32Array(n), preso: -1, alfa: 1, elos: rede.elos, massa: new Float32Array(n) };
+  const s: Sim = { n, x: new Float32Array(n), y: new Float32Array(n), vx: new Float32Array(n), vy: new Float32Array(n), preso: -1, alfa: 1, elos: rede.elos, massa: new Float32Array(n), fixo: new Uint8Array(n) };
+  const fixos = new Set(Array.isArray(guardadas?.f) ? guardadas!.f : []);
   const passo = 26;
+  let conhecidos = 0;
   for (let i = 0; i < n; i++) {
     const r = passo * Math.sqrt(i + 0.5), a = i * 2.399963229728653;
     s.x[i] = r * Math.cos(a); s.y[i] = r * Math.sin(a);
     const no = rede.nos[i];
+    const g = guardadas?.p?.[no.id];
+    if (Array.isArray(g) && Number.isFinite(g[0]) && Number.isFinite(g[1])) { s.x[i] = g[0]; s.y[i] = g[1]; conhecidos++; if (fixos.has(no.id)) s.fixo[i] = 1; }
     s.massa[i] = no.tipo === 'espaco' ? 6 : no.tipo === 'pessoa' ? 3 : 1 + Math.min(no.grau, 12) * 0.15;
   }
+  // quase tudo já tinha lugar: começa calma, só acomoda os pontos novos
+  if (n > 0 && conhecidos / n >= 0.7) s.alfa = 0.02;
   return s;
 }
 
-const COMPR: Record<EloRede['tipo'], number> = { liga: 84, pertence: 120, subtela: 96, pessoa: 200 };
-const RIGIDEZ: Record<EloRede['tipo'], number> = { liga: 0.09, pertence: 0.025, subtela: 0.05, pessoa: 0.006 };
+/** Posições atuais, para guardar e reabrir igual. */
+export function posicoes(rede: Rede, s: Sim): RedeGuardada {
+  const p: Record<string, [number, number]> = {}, f: string[] = [];
+  for (let i = 0; i < s.n; i++) { p[rede.nos[i].id] = [Math.round(s.x[i]), Math.round(s.y[i])]; if (s.fixo[i]) f.push(rede.nos[i].id); }
+  return { p, f };
+}
+
+const COMPR: Record<EloRede['tipo'], number> = { liga: 84, pertence: 120, subtela: 96, pessoa: 200, mencao: 110 };
+const RIGIDEZ: Record<EloRede['tipo'], number> = { liga: 0.09, pertence: 0.025, subtela: 0.05, pessoa: 0.006, mencao: 0.05 };
 
 /** Árvore de quadrantes em vetores (sem objetos por nó, para aguentar milhares de pontos). */
 function arvore(s: Sim) {
@@ -205,7 +233,7 @@ export function passo(s: Sim, forca = 1): number {
   }
   let energia = 0;
   for (let i = 0; i < n; i++) {
-    if (i === s.preso) { s.vx[i] = 0; s.vy[i] = 0; continue; }
+    if (i === s.preso || s.fixo[i]) { s.vx[i] = 0; s.vy[i] = 0; continue; }
     s.vx[i] *= 0.6; s.vy[i] *= 0.6;
     const v = Math.hypot(s.vx[i], s.vy[i]);
     if (v > 40) { s.vx[i] *= 40 / v; s.vy[i] *= 40 / v; }

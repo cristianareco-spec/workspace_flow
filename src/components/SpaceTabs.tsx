@@ -3,6 +3,7 @@
  * Ctrl+Tab (próxima) e Ctrl+Shift+Tab (anterior), fecha com Ctrl+W ou no ×. As abas abertas
  * ficam guardadas neste computador.
  */
+import { useEspacosVisiveis } from '../data/account';
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
@@ -27,7 +28,7 @@ export const activeSpace = (path: string) => /^\/espacos\/([^/]+)/.exec(path)?.[
 /** Lista de abas válidas (espaços que ainda existem). */
 export function useOpenTabs() {
   const ids = useTabs((s) => s.ids);
-  const spaces = useTrama((s) => s.spaces);
+  const spaces = useEspacosVisiveis();
   return ids.map((id) => spaces.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s);
 }
 

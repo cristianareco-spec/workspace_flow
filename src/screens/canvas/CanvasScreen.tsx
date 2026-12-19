@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { atalho } from '../../data/atalho';
 import { pegarEstrategia } from '../../data/marketing';
-import { canEdit, useMyRole } from '../../data/account';
+import { canEdit, podeVer, useMyRole } from '../../data/account';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ConnectionMode, NodeToolbar, Position, ReactFlow, ReactFlowProvider, SelectionMode, ViewportPortal, useEdgesState, useNodesState, useOnSelectionChange, useOnViewportChange, useReactFlow, useViewportStore,
@@ -99,6 +99,17 @@ function defaultsFor(type: string, d: DrawDefaults): Record<string, unknown> {
 export default function CanvasRoute() {
   const { id = '', step } = useParams();
   const key = step ? stepBoardKey(id, step) : id;
+  const sp = useTrama((s) => s.spaces.find((x) => x.id === id));
+  const eu = useTrama((s) => s.me);
+  const papel = useMyRole();
+  if (sp && !podeVer(sp, eu, papel)) return (
+    <div className="grid-bg canvas-root reservado-tela">
+      <Icon name="lock" className="lg" />
+      <b>Este espaço é reservado</b>
+      <span className="t2">Só quem cuida dele, o Dono e os Admins podem abrir. Peça acesso a quem administra a equipe.</span>
+      <Link className="btn p" to="/">Voltar aos espaços</Link>
+    </div>
+  );
   return (
     <ReactFlowProvider key={key}>
       <CanvasScreen spaceId={id} stepId={step ?? null} />
@@ -385,7 +396,9 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
 
   const update = useCallback((id: string, patch: Record<string, unknown>) => {
     checkpoint();
-    setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, ...patch } } : n)));
+    // quem mexeu por último e quando: fica no próprio elemento (aparece na barra dele)
+    const ed = { por: useTrama.getState().me, em: Date.now() };
+    setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, ...patch, ed } } : n)));
   }, [checkpoint, setNodes]);
 
   /* ---------- Abrir conteúdo (câmera 380ms + expansão 520ms) ---------- */
@@ -1776,7 +1789,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             if (!cn) return null;
             const quiet = (patch: Partial<SceneData>) => setNodes((ns) => ns.map((n) => (n.id === cn.id ? { ...n, data: { ...n.data, ...patch } } : n)));
             return (
-              <CenaStudio key={cn.id} data={cn.data as Partial<SceneData>} onChange={quiet} onClose={() => setCenaId(null)}
+              <CenaStudio key={cn.id} data={cn.data as Partial<SceneData>} nodes={nodes} onChange={quiet} onClose={() => setCenaId(null)}
                 onInsertImage={async (png) => {
                   const blob = await (await fetch(png)).blob();
                   const url = await storeFile(blob, 'cena-3d.png');

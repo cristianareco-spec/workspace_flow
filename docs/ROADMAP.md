@@ -225,6 +225,12 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.26 — Estoque na cena e equipe (em preparo, não publicada)
+
+- Feito: estoque real na Cena 3D (digitado ou vindo de tabela/checklist), visão do gestor, espaço reservado, quem editou e quando, menções `[[Nome]]` na Rede, posição dos pontos da Rede guardada, barra de zoom fora do caminho da barra de ferramentas.
+- Falta conferir no app do Windows: tudo acima (testado só no navegador de teste), em especial o card ao vivo redesenhando com estoque vindo de tabela do Notion/ClickUp real.
+- Continua de fora: conta de empresa e sincronização entre computadores (precisa de servidor, ainda não autorizado; por isso "reservado" e a visão do gestor valem só dentro de um computador); Unity e repositórios de game (faltam os links); terminal com muitas abas (aguarda o teste de dev); técnicas do VisualKit na cena (sombras de contato, céu, partículas).
+
 ## 0.25 — Rede, aparência e cena ao vivo (publicada na 0.25.0)
 
 - Feito: visão Rede (um espaço ou todos), aparência Branco/Preto puros e pontos, cena 3D ao vivo no card, correções do perfil e das barras de rolagem.

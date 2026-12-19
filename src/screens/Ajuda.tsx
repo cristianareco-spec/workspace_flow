@@ -6,7 +6,7 @@ import { Icon } from '../components/ui';
 import { GUIA } from '../docs/guia';
 
 /** Versões cujos tópicos aparecem como novidade no topo da lista. */
-const NOVAS = ['0.24', '0.25'];
+const NOVAS = ['0.25', '0.26'];
 
 export default function Ajuda() {
   const [id, setId] = useState(() => location.hash.slice(1) || GUIA[0].id);

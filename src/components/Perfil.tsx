@@ -11,7 +11,7 @@ import { Icon } from './ui';
 import { useConversas } from './Conversas';
 import { usePerfil } from '../data/perfil';
 import { useTrama } from '../data/store';
-import { canManageTeam, roleOf, useMyRole } from '../data/account';
+import { canManageTeam, roleOf, useEspacosVisiveis, useMyRole } from '../data/account';
 import { COM_SERVICES } from '../data/services';
 import { ROLE_LABEL, type StepData } from '../data/types';
 
@@ -27,7 +27,7 @@ export function Perfil() {
 function Cartao({ id, x, y, fechar }: { id: string; x: number; y: number; fechar: () => void }) {
   const p = useTrama((s) => s.people[id]);
   const me = useTrama((s) => s.me);
-  const spaces = useTrama((s) => s.spaces);
+  const spaces = useEspacosVisiveis();
   const boards = useTrama((s) => s.boards);
   const activity = useTrama((s) => s.activity);
   const updatePerson = useTrama((s) => s.updatePerson);

@@ -8,10 +8,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import {
-  ACCENTS, autoPlace, desmontar, DESMONTAVEIS, KIT_MATS, KIT_MAT_LABEL, kitDims, LINK_LABEL, newItemId, newLinkId, newPlatId, normScene, PROP_GROUPS, PROP_KINDS, PROPS, SCENE_STYLES,
+  ACCENTS, autoPlace, ESTOQUE, nivelEstoque, desmontar, DESMONTAVEIS, KIT_MATS, KIT_MAT_LABEL, kitDims, LINK_LABEL, newItemId, newLinkId, newPlatId, normScene, PROP_GROUPS, PROP_KINDS, PROPS, SCENE_STYLES,
   type LinkKind, type PropKind, type SceneData, type SceneItem, type ScenePlat,
 } from '../../data/scene';
 import type { SceneViewer } from '../../three/scene';
+import { comEstoque, fmtQtd, valorDaFonte } from '../../data/estoque';
+import { boardSources, rowsOf } from '../../data/boardData';
+import type { TramaNode } from '../../data/types';
 
 const BUILDINGS = new Set<PropKind>(['predio', 'hospital', 'casa', 'casa_moderna', 'fabrica', 'armazem', 'loja']);
 const TONES: { v: NonNullable<ScenePlat['tone']>; t: string }[] = [
@@ -23,8 +26,10 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
 
-export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
+export function CenaStudio({ data, nodes = [], onChange, onClose, onInsertImage }: {
   data: Partial<SceneData>;
+  /** elementos do quadro: de onde o estoque das peças pode vir */
+  nodes?: TramaNode[];
   onChange: (patch: Partial<SceneData>) => void;
   onClose: () => void;
   onInsertImage: (png: string) => void;
@@ -38,6 +43,9 @@ export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
   const [anim, setAnim] = useState(true);
   const [q, setQ] = useState('');
   const dref = useRef(d); dref.current = d;
+  // o que vai para o 3D: a mesma cena, com as quantidades de estoque já lidas da fonte
+  const vista = useMemo(() => comEstoque(d, nodes), [d, nodes]);
+  const vref = useRef(vista); vref.current = vista;
 
   useEffect(() => {
     let dead = false;
@@ -65,8 +73,8 @@ export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
     return () => { dead = true; viewer.current?.dispose(); viewer.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // a vista (az/el/zoom) vem do próprio estúdio: não reconstrói por ela
-  const sceneKey = JSON.stringify([d.items, d.plats, d.links, d.style, d.accent, d.persp, d.labels]);
-  useEffect(() => { if (ready) viewer.current?.set(dref.current); }, [ready, sceneKey]);
+  const sceneKey = JSON.stringify([vista.items, d.plats, d.links, d.style, d.accent, d.persp, d.labels]);
+  useEffect(() => { if (ready) viewer.current?.set(vref.current); }, [ready, sceneKey]);
   useEffect(() => { viewer.current?.select(sel); }, [sel, ready, sceneKey]);
   useEffect(() => { viewer.current?.setAnimate(anim); }, [anim, ready]);
 
@@ -186,6 +194,7 @@ export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
               {(item.t === 'turbina') && <button className={`sp-tg${item.on !== false ? ' on' : ''}`} role="switch" aria-checked={item.on !== false} onClick={() => setItem({ on: item.on === false })}><i />Girando</button>}
             </div>
             {PROPS[item.t].n && <Field label={`${PROPS[item.t].nLabel} · ${item.n ?? PROPS[item.t].n![2]}`}><input type="range" min={PROPS[item.t].n![0]} max={PROPS[item.t].n![1]} value={item.n ?? PROPS[item.t].n![2]} onChange={(e) => setItem({ n: Number(e.target.value) })} /></Field>}
+            {ESTOQUE[item.t] && <Estoque item={item} nodes={nodes} setItem={setItem} />}
             {BUILDINGS.has(item.t) && <Field label={`Placas no telhado · ${item.solar ?? 0} fileiras`}><input type="range" min={0} max={6} value={item.solar ?? 0} onChange={(e) => setItem({ solar: Number(e.target.value) })} /></Field>}
             {PROPS[item.t].kit ? (() => {
               const k = kitDims(item), lim = PROPS[item.t].kit!;
@@ -265,5 +274,54 @@ export function CenaStudio({ data, onChange, onClose, onInsertImage }: {
         </aside>
       </div>
     </motion.div>
+  );
+}
+
+/** Estoque da peça: número digitado ou lido de uma tabela/checklist do quadro. */
+function Estoque({ item, nodes, setItem }: { item: SceneItem; nodes: TramaNode[]; setItem: (p: Partial<SceneItem>) => void }) {
+  const e = ESTOQUE[item.t]!;
+  const ligado = item.qtd != null || !!item.fonte;
+  const fontes = useMemo(() => boardSources(nodes), [nodes]);
+  const f = item.fonte;
+  const base = f ? rowsOf(nodes, f.conta) : null;
+  const lido = f ? valorDaFonte(nodes, f) : null;
+  const nivel = nivelEstoque(f ? { ...item, qtd: lido ?? undefined } : item);
+  const n = (v: string) => (v.trim() === '' || !Number.isFinite(Number(v.replace(',', '.'))) ? undefined : Math.max(0, Number(v.replace(',', '.'))));
+  const colunas = base ? (base.numeric.length ? base.numeric : base.cols.filter((c) => c !== base.title)) : [];
+  return (
+    <div className="sc-estq">
+      <div className="v3-ctl">
+        <button className={`sp-tg${ligado ? ' on' : ''}`} role="switch" aria-checked={ligado} onClick={() => setItem(ligado ? { qtd: undefined, cap: undefined, min: undefined, fonte: undefined } : { qtd: Math.round(e.max / 2), cap: e.max })}><i />Mostrar estoque</button>
+      </div>
+      {ligado && <>
+        <Field label="De onde vem a quantidade">
+          <select aria-label="Fonte do estoque" value={f?.conta ?? ''} onChange={(ev) => setItem(ev.target.value ? { fonte: { conta: ev.target.value, modo: 'contar' } } : { fonte: undefined, qtd: item.qtd ?? lido ?? 0 })}>
+            <option value="">Número digitado</option>
+            {fontes.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+            {f && !fontes.some((s) => s.id === f.conta) && <option value={f.conta}>Fonte que não existe mais</option>}
+          </select>
+        </Field>
+        {!f && <Field label={`Quantidade (${e.un})`}><input type="number" min={0} aria-label="Quantidade em estoque" value={item.qtd ?? 0} onChange={(ev) => setItem({ qtd: n(ev.target.value) ?? 0 })} onKeyDown={stop} /></Field>}
+        {f && base && <>
+          <Field label="Como contar">
+            <select aria-label="Como contar" value={f.modo} onChange={(ev) => setItem({ fonte: { ...f, modo: ev.target.value as 'contar' | 'somar' | 'linha', campo: f.campo ?? colunas[0], linha: f.linha ?? base.rows[0]?.[base.title] } })}>
+              <option value="contar">Contar as linhas</option>
+              {colunas.length > 0 && <option value="somar">Somar uma coluna</option>}
+              {colunas.length > 0 && <option value="linha">Valor de uma linha</option>}
+            </select>
+          </Field>
+          {f.modo !== 'contar' && <Field label="Coluna"><select aria-label="Coluna do estoque" value={f.campo ?? colunas[0]} onChange={(ev) => setItem({ fonte: { ...f, campo: ev.target.value } })}>{colunas.map((c) => <option key={c}>{c}</option>)}</select></Field>}
+          {f.modo === 'linha' && <Field label="Linha"><select aria-label="Linha do estoque" value={f.linha ?? ''} onChange={(ev) => setItem({ fonte: { ...f, linha: ev.target.value } })}>{base.rows.map((r, i) => <option key={i}>{r[base.title]}</option>)}</select></Field>}
+        </>}
+        <div className="sc-estq-2">
+          <Field label="Capacidade"><input type="number" min={1} aria-label="Capacidade" placeholder={String(e.max)} value={item.cap ?? ''} onChange={(ev) => setItem({ cap: n(ev.target.value) || undefined })} onKeyDown={stop} /></Field>
+          <Field label="Repor ao chegar em"><input type="number" min={0} aria-label="Ponto de reposição" placeholder="sem aviso" value={item.min ?? ''} onChange={(ev) => setItem({ min: n(ev.target.value) })} onKeyDown={stop} /></Field>
+        </div>
+        <div className={`sc-estq-agora${nivel?.baixo ? ' baixo' : ''}`} role="status">
+          {nivel ? <><b>{fmtQtd(nivel.qtd)}</b> de {fmtQtd(nivel.cap)} {e.un}<i><i style={{ width: `${nivel.frac * 100}%` }} /></i>{nivel.baixo && <span>Hora de repor</span>}</>
+            : <span>Sem dados: a fonte não existe mais ou não tem esse valor.</span>}
+        </div>
+      </>}
+    </div>
   );
 }

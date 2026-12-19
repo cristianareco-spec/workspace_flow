@@ -350,7 +350,7 @@ export function MapAndZoom({ phases }: { phases: number }) {
         ariaLabel="Minimapa"
       />
       {phases > 0 && <span className="mm-tag cv-float">{phases} {phases === 1 ? 'fase' : 'fases'}</span>}
-      <div className="float row cv-float" style={{ left: 208, bottom: 12, padding: 4, borderRadius: 12, gap: 2 }}>
+      <div className="float row cv-float zoom-bar" style={{ left: 12, bottom: 142, padding: 4, borderRadius: 12, gap: 2 }}>
         <button className="btn g i" aria-label="Diminuir zoom" onClick={() => rf.zoomOut({ duration: 220 })}><Icon name="minus" /></button>
         <button className="mono" onClick={() => rf.zoomTo(1, { duration: 380 })} title="Voltar a 100%"
           style={{ width: 44, textAlign: 'center', border: 0, background: 'none', cursor: 'pointer', padding: 0 }}>{Math.round(zoom * 100)}%</button>

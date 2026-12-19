@@ -7,6 +7,9 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/ui';
 import { normScene, SCENE_STYLES, type SceneData } from '../../data/scene';
 import type { SceneAnchor } from '../../three/scene';
+import { useNodes } from '@xyflow/react';
+import { comEstoque, fontesDaCena, valorDaFonte } from '../../data/estoque';
+import type { TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
 
@@ -66,10 +69,22 @@ function layoutLabels(list: { id: string; ax: number; ay: number; t: string; s?:
   return out;
 }
 
-export const CenaNode = memo(function CenaNode({ id, data, selected, width, height }: P<Partial<SceneData>>) {
+/** Só escuta o quadro inteiro quando a cena tem estoque ligado a uma fonte; e só redesenha quando o número muda. */
+export const CenaNode = memo(function CenaNode(props: P<Partial<SceneData>>) {
+  const cru = useMemo(() => normScene(props.data), [props.data]);
+  const temFonte = useMemo(() => fontesDaCena(cru).length > 0, [cru]);
+  const semFonte = useMemo(() => comEstoque(cru, []), [cru]);
+  return temFonte ? <CenaComFonte {...props} cru={cru} /> : <CenaCorpo {...props} d={semFonte} />;
+});
+function CenaComFonte(props: P<Partial<SceneData>> & { cru: SceneData }) {
+  const nos = useNodes<TramaNode>();
+  const valores = props.cru.items.map((i) => (i.fonte ? valorDaFonte(nos, i.fonte) : '')).join('|');
+  const d = useMemo(() => comEstoque(props.cru, nos), [props.cru, valores]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <CenaCorpo {...props} d={d} />;
+}
+const CenaCorpo = memo(function CenaCorpo({ id, data, selected, width, height, d }: P<Partial<SceneData>> & { d: SceneData }) {
   const born = useBorn(id);
   const { update } = useCanvasActions();
-  const d = useMemo(() => normScene(data), [data]);
   const W = width || 640, H = height || 460;
   const side = (d.legend?.length ?? 0) > 0 || (d.labels === 'numeros' && d.items.some((i) => i.label));
   const legW = side ? Math.min(230, Math.max(170, W * 0.3)) : 0;

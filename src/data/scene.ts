@@ -51,7 +51,29 @@ export type SceneItem = {
   inc?: number;
   /** material da peça de construção */
   mat?: KitMat;
+  /** estoque: quantidade atual, capacidade e ponto de reposição (repor quando a quantidade chega nele ou abaixo) */
+  qtd?: number; cap?: number; min?: number;
+  /** de onde vem a quantidade: uma tabela ou checklist do mesmo quadro. Sem fonte, vale o número digitado. */
+  fonte?: FonteEstoque;
 };
+export type FonteEstoque = { conta: string; modo: 'contar' | 'somar' | 'linha'; campo?: string; linha?: string };
+
+/** Peças que mostram estoque, e quantas unidades cada uma consegue desenhar. */
+export const ESTOQUE: Partial<Record<PropKind, { max: number; un: string }>> = {
+  palete: { max: 16, un: 'caixas' }, caixas: { max: 27, un: 'caixas' }, caixa: { max: 27, un: 'caixas' }, estante: { max: 20, un: 'paletes' },
+};
+export const temEstoque = (i: Pick<SceneItem, 't' | 'qtd'>) => !!ESTOQUE[i.t] && i.qtd != null && Number.isFinite(i.qtd);
+/** Quanto desenhar: a quantidade real cabe na capacidade, e a capacidade cabe no que a peça consegue mostrar. */
+export function nivelEstoque(i: Pick<SceneItem, 't' | 'qtd' | 'cap' | 'min' | 'n'>) {
+  const e = ESTOQUE[i.t];
+  if (!e || i.qtd == null || !Number.isFinite(i.qtd)) return null;
+  const max = i.t === 'estante' ? Math.max(2, Math.min(5, i.n ?? 3)) * 4 : e.max;
+  const qtd = Math.max(0, i.qtd);
+  const cap = Math.max(1, i.cap != null && Number.isFinite(i.cap) && i.cap > 0 ? i.cap : Math.max(max, qtd));
+  const frac = Math.min(1, qtd / cap);
+  const desenhadas = qtd <= 0 ? 0 : Math.max(1, Math.round(frac * max));
+  return { qtd, cap, frac, max, desenhadas, baixo: i.min != null && Number.isFinite(i.min) && qtd <= i.min, un: e.un };
+}
 export const KIT_MATS = ['parede', 'concreto', 'madeira', 'metal', 'vidro', 'telha', 'destaque', 'escuro'] as const;
 export type KitMat = (typeof KIT_MATS)[number];
 export const KIT_MAT_LABEL: Record<KitMat, string> = { parede: 'Alvenaria', concreto: 'Concreto', madeira: 'Madeira', metal: 'Metal', vidro: 'Vidro', telha: 'Telha', destaque: 'Cor de destaque', escuro: 'Escuro' };
@@ -349,7 +371,7 @@ export function sceneFromSpec(p: Rec, base?: Partial<SceneData>): SceneData {
       return {
         id, t, p: area, x: nn(q.x_m), z: nn(q.z_m), ry: nn(q.giro), s: nn(q.escala), label: ss(q.rotulo ?? q.titulo), sub: ss(q.detalhe),
         hi: q.destaque !== undefined ? !!q.destaque : undefined, n: nn(q.quantidade), on: q.ligado !== undefined ? !!q.ligado : undefined, solar: nn(q.placas_teto),
-        w: nn(q.largura_m), h: nn(q.altura_m), d: nn(q.profundidade_m), y: nn(q.elevacao_m), inc: nn(q.inclinacao), mat: (KIT_MATS as readonly string[]).includes(String(q.material)) ? (q.material as KitMat) : undefined,
+        w: nn(q.largura_m), h: nn(q.altura_m), d: nn(q.profundidade_m), y: nn(q.elevacao_m), qtd: nn(q.quantidade), cap: nn(q.capacidade), min: nn(q.repor_abaixo_de), inc: nn(q.inclinacao), mat: (KIT_MATS as readonly string[]).includes(String(q.material)) ? (q.material as KitMat) : undefined,
       };
     }).filter(Boolean) as (Omit<SceneItem, 'x' | 'z'> & { x?: number; z?: number })[];
     // com área, x_m/z_m são relativos ao centro da área
@@ -380,7 +402,7 @@ export function sceneToSpec(d: SceneData) {
     estilo: STY[d.style], destaque: d.accent, rotulos_cena: d.labels === 'off' ? 'nenhum' : d.labels, angulo: d.az, inclinacao: d.el, perspectiva: !!d.persp, fundo: d.bg,
     resumo: sceneSummary(d),
     areas: d.plats.map((p) => ({ ref: ref.get(p.id), nome: p.label, detalhe: p.sub, x_m: p.x, z_m: p.z, largura_m: p.w, profundidade_m: p.d, altura_m: p.y ?? 0, tom: p.tone ?? 'claro' })),
-    pecas: d.items.map((x) => ({ ref: ref.get(x.id), peca: x.t, rotulo: x.label, detalhe: x.sub, x_m: x.x, z_m: x.z, ...(x.p ? { area: ref.get(x.p) } : {}), ...(x.ry ? { giro: x.ry } : {}), ...(x.s && x.s !== 1 ? { escala: x.s } : {}), ...(x.hi ? { destaque: true } : {}), ...(x.w != null ? { largura_m: x.w } : {}), ...(x.h != null ? { altura_m: x.h } : {}), ...(x.d != null ? { profundidade_m: x.d } : {}), ...(x.y ? { elevacao_m: x.y } : {}), ...(x.inc ? { inclinacao: x.inc } : {}), ...(x.mat ? { material: x.mat } : {}), ...(x.n ? { quantidade: x.n } : {}), ...(x.solar ? { placas_teto: x.solar } : {}) })),
+    pecas: d.items.map((x) => ({ ref: ref.get(x.id), peca: x.t, rotulo: x.label, detalhe: x.sub, x_m: x.x, z_m: x.z, ...(x.p ? { area: ref.get(x.p) } : {}), ...(x.ry ? { giro: x.ry } : {}), ...(x.s && x.s !== 1 ? { escala: x.s } : {}), ...(x.hi ? { destaque: true } : {}), ...(x.qtd != null ? { quantidade: x.qtd } : {}), ...(x.cap != null ? { capacidade: x.cap } : {}), ...(x.min != null ? { repor_abaixo_de: x.min } : {}), ...(x.w != null ? { largura_m: x.w } : {}), ...(x.h != null ? { altura_m: x.h } : {}), ...(x.d != null ? { profundidade_m: x.d } : {}), ...(x.y ? { elevacao_m: x.y } : {}), ...(x.inc ? { inclinacao: x.inc } : {}), ...(x.mat ? { material: x.mat } : {}), ...(x.n ? { quantidade: x.n } : {}), ...(x.solar ? { placas_teto: x.solar } : {}) })),
     ligacoes_cena: d.links.map((l) => ({ de: ref.get(l.a), para: ref.get(l.b), tipo: l.kind ?? 'dados', ...(l.label ? { rotulo: l.label } : {}) })),
     ...(d.legend?.length ? { legenda: d.legend.map((l) => ({ titulo: l.t, detalhe: l.s })) } : {}),
     ...(d.steps?.length ? { etapas: d.steps } : {}),

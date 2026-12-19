@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { usePerfil } from '../data/perfil';
 import { useTrama } from '../data/store';
 import { PageHeader, Shell } from '../components/Shell';
 import { Avatar, Icon } from '../components/ui';
-import { canManageTeam, hashPin, pinSupported, roleOf, useMyRole } from '../data/account';
+import { canManageTeam, hashPin, pinSupported, roleOf, useEspacosVisiveis, useMyRole } from '../data/account';
 import { ROLE_HINT, ROLE_LABEL, type Role, type StepData } from '../data/types';
 
 /**
@@ -14,7 +16,7 @@ export default function Pessoas() {
   const me = useTrama((s) => s.me);
   const owner = useTrama((s) => s.owner ?? s.me);
   const boards = useTrama((s) => s.boards);
-  const spaces = useTrama((s) => s.spaces);
+  const spaces = useEspacosVisiveis();
   const addPerson = useTrama((s) => s.addPerson);
   const updatePerson = useTrama((s) => s.updatePerson);
   const removePerson = useTrama((s) => s.removePerson);
@@ -45,6 +47,7 @@ export default function Pessoas() {
         </form>
       )} />
       <div style={{ padding: '0 32px 24px', overflow: 'auto' }}>
+        {manage && <Gestor />}
         <div className="team-roles">
           {(Object.keys(ROLE_LABEL) as Role[]).map((r) => <span key={r} className={`role-chip r-${r}`}><b>{ROLE_LABEL[r]}</b> {ROLE_HINT[r]}</span>)}
         </div>
@@ -89,5 +92,59 @@ export default function Pessoas() {
         <p className="t3" style={{ fontSize: 12, marginTop: 12 }}>A equipe e os papéis ficam só neste computador. Para entrar como outra pessoa, use <b>Sair</b> na barra lateral.</p>
       </div>
     </Shell>
+  );
+}
+
+/**
+ * Visão do gestor: todo o time numa tela, com o que cada pessoa tem em mãos e onde.
+ * Só Dono e Admins veem. Os números são contados dos quadros guardados neste computador.
+ */
+function Gestor() {
+  const people = useTrama((s) => s.people);
+  const boards = useTrama((s) => s.boards);
+  const activity = useTrama((s) => s.activity);
+  const spaces = useEspacosVisiveis();
+  const abrir = usePerfil((s) => s.abrir);
+  const linhas = useMemo(() => Object.entries(people).map(([id, p]) => {
+    const onde = spaces.filter((s) => !s.arquivado).map((s) => {
+      const etapas = (boards[s.id]?.nodes ?? []).filter((n) => n.type === 'step' && (n.data as StepData).owner === id);
+      return { s, dono: s.owner === id, total: etapas.length, prontas: etapas.filter((n) => (n.data as StepData).status === 'ok').length };
+    }).filter((x) => x.dono || x.total);
+    const total = onde.reduce((a, x) => a + x.total, 0), prontas = onde.reduce((a, x) => a + x.prontas, 0);
+    return { id, p, onde, total, prontas, ultimo: activity.find((a) => a.who === id) };
+  }).sort((a, b) => (b.total - b.prontas) - (a.total - a.prontas)), [people, boards, activity, spaces]);
+  const aberto = linhas.reduce((a, l) => a + l.total - l.prontas, 0);
+  return (
+    <section className="gestor" aria-label="Visão do gestor">
+      <div className="gestor-h">
+        <b>Visão do gestor</b>
+        <span className="mono t3">{linhas.length} {linhas.length === 1 ? 'PESSOA' : 'PESSOAS'} · {aberto} {aberto === 1 ? 'ETAPA EM ABERTO' : 'ETAPAS EM ABERTO'}</span>
+      </div>
+      <div className="gestor-grade">
+        {linhas.map(({ id, p, onde, total, prontas, ultimo }) => (
+          <article key={id} className="card gestor-c">
+            <button className="gestor-quem" onClick={(e) => abrir(id, e.currentTarget)} title={`Abrir o perfil de ${p.name}`}>
+              <Avatar id={id} />
+              <span className="ell"><b>{p.name}</b><small>{p.cargo || ROLE_LABEL[roleOf(id)]}</small></span>
+            </button>
+            <div className="gestor-prog" title={total ? `${prontas} de ${total} etapas prontas` : 'Sem etapas'}>
+              <i><i style={{ width: total ? `${(prontas / total) * 100}%` : 0 }} /></i>
+              <span className="mono t3">{total ? `${prontas}/${total}` : 'SEM ETAPAS'}</span>
+            </div>
+            <div className="gestor-esp">
+              {onde.slice(0, 4).map(({ s, dono, total: t2, prontas: ok }) => (
+                <Link key={s.id} to={`/espacos/${s.id}`} title={`Abrir ${s.name}`}>
+                  <span className="ell">{s.name}</span>
+                  <small>{t2 ? `${ok}/${t2}` : dono ? 'dono' : ''}</small>
+                </Link>
+              ))}
+              {onde.length > 4 && <small className="t3">mais {onde.length - 4}</small>}
+              {onde.length === 0 && <small className="t3">Ainda sem espaço ou etapa.</small>}
+            </div>
+            {ultimo && <p className="gestor-ult"><span className="t2">{ultimo.what}</span> <b>{ultimo.obj}</b><span className="mono t3"> · {ultimo.when}</span></p>}
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
