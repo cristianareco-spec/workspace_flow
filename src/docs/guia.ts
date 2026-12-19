@@ -26,7 +26,9 @@ export const GUIA: Topic[] = [
       'No card Arquivos do projeto, clique num arquivo: ele abre num card de editor ao lado, ligado por uma linha.',
       'No editor: edite, Ctrl+S salva no disco. O globo abre a interface (localhost) num card de navegador ao lado.',
       'Qualquer card de trabalho: arraste o canto para esticar, ou use Expandir para ocupar a tela inteira.',
-      'Segurança: nada sai da pasta liberada, não grava em .git nem node_modules, e de .env só mostra os nomes das variáveis.',
+      'Embaixo do card de arquivos aparece o Git: o que mudou, Gravar (commit) e Enviar (pede confirmação numa janela do sistema).',
+      'O ícone de tomada cria o .env a partir do exemplo, abre para você preencher as chaves e já coloca o .env no .gitignore.',
+      'Segurança: nada sai da pasta liberada, arquivo com chave não entra em commit, não grava em .git nem node_modules, e de .env só mostra os nomes das variáveis.',
     ],
   },
   {
@@ -35,7 +37,7 @@ export const GUIA: Topic[] = [
     img: '/guia/sessoes-nuvem.png', imgAlt: 'Card escuro com dois ramos de agentes; o primeiro aberto mostra commits, arquivos alterados e o pull request',
     steps: [
       '+ → Dev → Sessões na nuvem. Escreva dono/repositorio (o GitHub precisa estar conectado em Integrações).',
-      'Clique num ramo para ver commits e arquivos. Atualiza sozinho a cada minuto.',
+      'Clique num ramo para ver commits e arquivos; clique num arquivo para ver o que mudou, linha a linha. Atualiza sozinho a cada minuto.',
       'Abrir Claude Code na nuvem: abre claude.ai/code no navegador do Trama, com o seu login.',
       'Trazer para este computador: abre um terminal com claude --teleport para continuar a sessão localmente.',
       'Limite honesto: a Anthropic não oferece uma forma de outro app ler a conversa da sessão. O Trama mostra o resultado dela (o código no GitHub).',

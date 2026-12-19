@@ -393,6 +393,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Abrir meu projeto de código** (Novo espaço → Dev e software): lê a pasta aos poucos, com tela de carregamento, e monta métricas, linguagens, arquitetura por área, arquivos, editor, terminal, sessões e telas.
 - Cards novos: **Arquivos do projeto**, **Editor de código** (CodeMirror, Ctrl+S salva) e **Sessões na nuvem** (ramos de agentes no GitHub, `claude --teleport`).
 - Editor → globo: abre a interface em `localhost` num card de navegador ligado ao editor.
+- Ícones reais das linguagens (Simple Icons, CC0). Git no card de arquivos: alterações, **Gravar** (commit) e **Enviar** (confirmação nativa; recusa arquivo com chave). Botão de chaves cria o `.env` e o protege no `.gitignore`. Diff por arquivo no card de sessões.
 - Cards de trabalho têm alça de tamanho sempre visível e botão **Expandir**.
 - Segurança (`electron/projeto.cjs`): pasta liberada pela pessoa numa janela nativa; leitura e escrita só dentro dela; sem escrita em `.git` e `node_modules`; `.env.example` só com nomes. Teste: `node tests/projeto-0.19.cjs`.
 - Cronograma em duas colunas na tela inteira; minimapa redesenhado; marca "React Flow" escondida.

@@ -29,9 +29,18 @@ await page.locator('.dv-codigo [aria-label="Reduzir"]').first().click({ force: t
 // sessões: abre um ramo
 await page.locator('.dv-sessoes .ss-row').first().click({ force: true }).catch(() => {}); await page.waitForTimeout(500);
 r.ramos = await page.locator('.dv-sessoes .ss-item').count();
+await page.locator('.dv-sessoes button.ss-file').first().click({ force: true }); await page.waitForTimeout(400);
+r.diff = await page.locator('.dv-sessoes .ss-diff .a').count();
+r.iconesReais = await page.locator('.cd-ico svg').count();
 await page.locator('.dv-sessoes [aria-label="Expandir"]').first().click({ force: true }); await page.waitForTimeout(1300);
 await page.screenshot({ path: `${out}/w4-sessoes.png` });
 await page.locator('.dv-sessoes [aria-label="Reduzir"]').first().click({ force: true }); await page.waitForTimeout(700);
+// Git no card de arquivos
+await page.locator('.dv-arquivos [aria-label="Expandir"]').first().evaluate((b) => b.click()); await page.waitForTimeout(1300);
+await page.locator('.dv-arquivos .fx-git-hd').click({ force: true }); await page.waitForTimeout(400);
+r.gitArquivos = await page.locator('.dv-arquivos .fx-git-ls .fx-row').count(); r.gitChave = await page.locator('.dv-arquivos .fx-sec').count();
+await page.screenshot({ path: `${out}/w6-git.png` });
+await page.locator('.dv-arquivos [aria-label="Reduzir"]').first().click({ force: true }); await page.waitForTimeout(700);
 // cronograma
 await page.getByRole('button', { name: /Cronograma/ }).first().click().catch(() => {}); await page.waitForTimeout(700);
 r.cronoBlocos = await page.locator('.cg-bloco').count();

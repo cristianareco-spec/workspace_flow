@@ -88,7 +88,7 @@ export function StructurePanel({ nodes, edges, selectedId, onPick, onOpen }: {
 
   if (!open) {
     return (
-      <button className="btn float cv-float" onClick={() => setOpen(true)} style={{ left: 12, top: 60, height: 36, borderRadius: 12 }}>
+      <button className="btn float cv-float struct-btn" onClick={() => setOpen(true)} style={{ left: 12, top: 60, height: 36, borderRadius: 12 }}>
         <Icon name="panel" />Estrutura
       </button>
     );

@@ -78,7 +78,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
       ramos.push({
         nome: b.name, agente, sha: String(b.commit?.sha || '').slice(0, 7), msg: commits[0]?.msg || '', autor: last?.commit?.author?.name || '', quando: last?.commit?.author?.date || '',
         aFrente: c?.ahead_by ?? 0, atras: c?.behind_by ?? 0, commits,
-        arquivos: (c?.files || []).slice(0, 40).map((f) => ({ file: f.filename, status: f.status, add: f.additions, del: f.deletions })),
+        arquivos: (c?.files || []).slice(0, 40).map((f) => ({ file: f.filename, status: f.status, add: f.additions, del: f.deletions, patch: String(f.patch || '').slice(0, 6000) })),
         ...(pr ? { pr: { number: pr.number, url: pr.html_url, state: pr.merged_at ? 'merged' : pr.state, draft: !!pr.draft } } : {}),
         url: `https://github.com/${owner}/${repo}/tree/${b.name}`,
       });

@@ -90,6 +90,10 @@ contextBridge.exposeInMainWorld('trama', {
     read: (root, file) => ipcRenderer.invoke('proj:read', root, file),
     write: (root, file, texto, mtime) => ipcRenderer.invoke('proj:write', root, file, texto, mtime),
     search: (root, termo) => ipcRenderer.invoke('proj:search', root, termo),
+    git: (root) => ipcRenderer.invoke('proj:git', root),
+    commit: (root, mensagem) => ipcRenderer.invoke('proj:commit', root, mensagem),
+    push: (root) => ipcRenderer.invoke('proj:push', root),
+    env: (root) => ipcRenderer.invoke('proj:env', root),
     onProgress: (cb) => { const h = (_e, root, p) => cb(root, p); ipcRenderer.on('proj:progress', h); return () => ipcRenderer.removeListener('proj:progress', h); },
   },
   dev: {

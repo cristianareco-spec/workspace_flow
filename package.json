@@ -24,7 +24,8 @@
     "codemirror": "^6.0.2",
     "electron-updater": "^6.8.11",
     "html-to-image": "^1.11.13",
-    "roughjs": "^4.6.6"
+    "roughjs": "^4.6.6",
+    "simple-icons": "^16.41.0"
   },
   "devDependencies": {
     "@fontsource-variable/geist": "^5.3.1",

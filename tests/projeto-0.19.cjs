@@ -39,6 +39,20 @@ const falha = async (f) => { try { await f(); return ''; } catch (e) { return St
   const w = await handlers['proj:write'](eu, root, 'src/a.ts', lido.texto + '// ok\n', lido.mtime); r.salvou = fs.readFileSync(path.join(root, 'src', 'a.ts'), 'utf8').endsWith('// ok\n') && w.mtime > 0;
   r.conflito = !!(await falha(() => handlers['proj:write'](eu, root, 'src/a.ts', 'antigo', lido.mtime - 5000)));
   const busca = await handlers['proj:search'](eu, root, 'export const b'); r.busca = busca.some((h) => h.arquivo === 'src/b.ts');
+  // chaves: cria o .env do exemplo e protege no .gitignore; commit recusa arquivo com chave
+  const { execFileSync } = require('node:child_process');
+  const g = (...x) => execFileSync('git', x, { cwd: root, stdio: 'pipe' }).toString();
+  g('init', '-q'); g('config', 'user.email', 'teste@exemplo.local'); g('config', 'user.name', 'Teste'); g('config', 'commit.gpgsign', 'false');
+  fs.writeFileSync(path.join(root, '.env.local'), 'TOKEN=abc');
+  r.commitRecusaChave = /chaves ou senhas/.test(await falha(() => handlers['proj:commit'](eu, root, 'primeiro commit')));
+  fs.rmSync(path.join(root, '.env.local')); try { fs.rmSync(path.join(root, 'atalho.txt')); } catch { /* */ }
+  const env = await handlers['proj:env'](eu, root);
+  r.envCriado = env.criado && fs.readFileSync(path.join(root, '.env'), 'utf8').includes('API_KEY') && fs.readFileSync(path.join(root, '.gitignore'), 'utf8').includes('.env');
+  const st0 = await handlers['proj:git'](eu, root); r.envForaDoGit = !st0.arquivos.some((a) => a.file === '.env');
+  r.mensagemObrigatoria = !!(await falha(() => handlers['proj:commit'](eu, root, ' ')));
+  const st1 = await handlers['proj:commit'](eu, root, 'primeiro commit'); r.commit = st1.arquivos.length === 0 && g('log', '--oneline').includes('primeiro commit') && !g('ls-files').includes('.env\n');
+  resposta = 1; r.pushPedeConfirmacao = !!(await falha(() => handlers['proj:push'](eu, root)));
+  r.gitEstranho = !!(await falha(() => handlers['proj:commit'](estranho, root, 'x y z')));
   const ok = Object.entries(r).every(([k, v]) => v === true || v === 'sem atalho' || (k === 'nome' && v === 'app-teste') || (k === 'arquivos' && v >= 4) || (k === 'todos' && v === 1));
   console.log(JSON.stringify({ ok, ...r }));
   fs.rmSync(tmp, { recursive: true, force: true });

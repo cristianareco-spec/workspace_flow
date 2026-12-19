@@ -10,7 +10,8 @@ import { useReactFlow } from '@xyflow/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
-import { desktop, type GhBranch, type ProjEntry } from '../../platform';
+import { desktop, type GhBranch, type ProjEntry, type ProjGit } from '../../platform';
+import { AGENT_ICON, iconOf, visivel } from './fileIcons';
 import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
@@ -50,6 +51,8 @@ const extOf = (f: string) => { const b = f.split('/').pop() ?? ''; const i = b.l
 /** Selo do arquivo: a extensão na cor da linguagem. */
 export const FileBadge = ({ file, cor }: { file: string; cor?: string }) => {
   const e = extOf(file);
+  const ic = iconOf(file);
+  if (ic) return <span className="cd-ico" title={ic.title}><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d={ic.path} fill={visivel(ic.hex)} /></svg></span>;
   return <span className="cd-badge" style={{ background: cor || EXT_COLOR[e] || '#6B7280' }}>{(e || '··').slice(0, 3).toUpperCase()}</span>;
 };
 const DEMO = `// Exemplo: no app de desktop, este card abre e salva arquivos de verdade.
@@ -170,6 +173,7 @@ function useOpenFile(id: string, root: string) {
 }
 
 /* ---------- Arquivos do projeto ---------- */
+const DEMO_GIT: ProjGit = { ramo: 'main', aFrente: 1, atras: 0, remoto: true, total: 3, arquivos: [{ st: 'M', file: 'App.tsx', segredo: false }, { st: '?', file: 'api.py', segredo: false }, { st: '?', file: '.env.local', segredo: true }] };
 const DEMO_TREE: ProjEntry[] = [
   { nome: 'src', caminho: 'src', pasta: true, tamanho: 0, ext: '', pesada: false, area: '', linguagem: '', cor: '' },
   { nome: 'server', caminho: 'server', pasta: true, tamanho: 0, ext: '', pesada: false, area: '', linguagem: '', cor: '' },
@@ -204,6 +208,24 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
     if (n.has(e.caminho)) n.delete(e.caminho); else { n.add(e.caminho); if (!dirs[e.caminho]) void list(e.caminho); }
     setOpen(n);
   };
+  const [git, setGit] = useState<ProjGit | null>(null);
+  const [gitOpen, setGitOpen] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [gitBusy, setGitBusy] = useState(false);
+  const loadGit = useCallback(() => {
+    if (!real) { setGit(root ? null : DEMO_GIT); return; }
+    void desktop!.proj.git(root).then(setGit).catch(() => setGit(null));
+  }, [real, root]);
+  useEffect(() => { loadGit(); if (!real) return; const t = window.setInterval(loadGit, 8000); window.addEventListener('focus', loadGit); return () => { window.clearInterval(t); window.removeEventListener('focus', loadGit); }; }, [loadGit, real]);
+  const gitDo = async (f: () => Promise<ProjGit>, ok: string) => {
+    if (!real) { notify('Gravar e enviar funcionam no app de desktop, com a pasta do projeto aberta.'); return; }
+    setGitBusy(true);
+    try { setGit(await f()); setErr(''); notify(ok); } catch (e) { setErr(errText(e)); } finally { setGitBusy(false); }
+  };
+  const chaves = async () => {
+    if (!real) { notify('Preencher chaves funciona no app de desktop, com a pasta do projeto aberta.'); return; }
+    try { const r = await desktop!.proj.env(root); openFile(r.arquivo); notify(`${r.criado ? 'Criei o .env a partir do exemplo. ' : ''}Preencha os valores e salve com Ctrl+S.${r.protegido ? ' Coloquei o .env no .gitignore para ele não ir para o GitHub.' : ''}`); void list(''); } catch (e) { setErr(errText(e)); }
+  };
   const pick = async () => { const r = desktop?.proj ? await desktop.proj.pick() : null; if (r) update(id, { root: r, title: r.split(/[\\/]/).pop() || 'Projeto' }); else if (!desktop) notify('Abrir uma pasta funciona no app de desktop.'); };
   const terminal = () => {
     const me = rf.getNode(id);
@@ -227,6 +249,7 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
       <div className="cd-hd">
         <span className="cd-badge" style={{ background: '#F59E0B' }}><Icon name="folder" size={12} /></span>
         <span className="cd-name"><b className="ell">{d.title || 'Arquivos do projeto'}</b><small className="ell" title={root}>{root || 'Nenhuma pasta aberta'}</small></span>
+        <button className="cd-btn" title="Preencher chaves do projeto (.env)" aria-label="Preencher chaves" onClick={() => void chaves()}><Icon name="plug" size={14} /></button>
         {root && <button className="cd-btn" title="Terminal nesta pasta" aria-label="Terminal nesta pasta" onClick={terminal}><Icon name="terminal" size={14} /></button>}
         <button className="cd-btn" title="Atualizar" aria-label="Atualizar" onClick={() => { setDirs({}); void list(''); open.forEach((p) => void list(p)); }}><Icon name="history" size={14} /></button>
         <button className="cd-btn" title="Escolher pasta" aria-label="Escolher pasta" onClick={() => void pick()}><Icon name="open" size={14} /></button>
@@ -240,6 +263,29 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
         )) : <div className="fx-empty">Nada encontrado.</div>) : rows('', 0)}
         {!root && desktop?.proj && <button className="fx-pick" onClick={() => void pick()}><Icon name="folder" size={15} />Escolher pasta do projeto</button>}
       </div>
+      {git && (
+        <div className={`fx-git nodrag nowheel${gitOpen ? ' on' : ''}`}>
+          <button className="fx-git-hd" onClick={() => setGitOpen(!gitOpen)} aria-expanded={gitOpen}>
+            <span className="fx-caret on" style={{ transform: gitOpen ? 'rotate(90deg)' : 'rotate(-90deg)' }}><Icon name="chev-r" size={12} /></span>
+            <b className="ell">{git.ramo || 'sem ramo'}</b>
+            {git.total > 0 ? <em>{git.total} {git.total === 1 ? 'alteração' : 'alterações'}</em> : <small>tudo gravado</small>}
+            {git.aFrente > 0 && <em className="up">↑{git.aFrente}</em>}
+          </button>
+          {gitOpen && (
+            <div className="fx-git-bd">
+              <div className="fx-git-ls">
+                {git.arquivos.map((a) => <button key={a.file} className="fx-row" onClick={() => openFile(a.file)} title={a.segredo ? 'Parece guardar chaves: não vai para o commit' : a.file}><i className={`fx-st s-${a.st[0] === '?' ? 'n' : a.st[0].toLowerCase()}`}>{a.st[0] === '?' ? 'N' : a.st[0]}</i><FileBadge file={a.file} /><span className="ell">{a.file}</span>{a.segredo && <em className="fx-sec">chave</em>}</button>)}
+                {!git.arquivos.length && <div className="fx-empty">Nenhum arquivo alterado.</div>}
+              </div>
+              <form className="fx-git-form" onSubmit={(e) => { e.preventDefault(); void gitDo(() => desktop!.proj.commit(root, msg), 'Alterações gravadas (commit).').then(() => setMsg('')); }}>
+                <input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="O que mudou?" aria-label="Mensagem do commit" maxLength={200} />
+                <button className="cd-save on" disabled={gitBusy || msg.trim().length < 3 || !git.arquivos.length}>Gravar</button>
+                <button type="button" className="cd-save" style={{ cursor: 'pointer', color: '#E6E9F2' }} disabled={gitBusy} onClick={() => void gitDo(() => desktop!.proj.push(root), 'Enviado para o repositório remoto.')} title="Enviar para o GitHub (pede confirmação)">Enviar</button>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
       <div className="cd-ft"><span>{Object.entries(AREA_META).slice(0, 4).map(([k, a]) => <em key={k}><i style={{ background: a.cor }} />{a.tag}</em>)}</span></div>
     </div>
   );
@@ -250,12 +296,13 @@ const AGENTE: Record<string, { nome: string; cor: string; glyph: string }> = { c
 const ago = (iso: string) => { const t = Date.parse(iso); if (!t) return ''; const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
 const parseRepo = (s?: string) => { const m = /(?:github\.com[:/])?([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/.exec((s ?? '').trim()); return m ? { owner: m[1], repo: m[2] } : null; };
 const DEMO_BR: GhBranch[] = [
-  { nome: 'claude/checkout-novo', agente: 'claude', sha: 'a1b2c3d', msg: 'Checkout em uma página com Pix', autor: 'Claude', quando: new Date(Date.now() - 14 * 60000).toISOString(), aFrente: 4, atras: 0, commits: [{ sha: 'a1b2c3d', msg: 'Checkout em uma página com Pix', quando: '' }, { sha: '9f8e7d6', msg: 'Validação do CPF no formulário', quando: '' }], arquivos: [{ file: 'src/pages/Checkout.tsx', status: 'modified', add: 120, del: 34 }, { file: 'server/pix.ts', status: 'added', add: 88, del: 0 }], pr: { number: 42, url: '', state: 'open', draft: true }, url: '' },
+  { nome: 'claude/checkout-novo', agente: 'claude', sha: 'a1b2c3d', msg: 'Checkout em uma página com Pix', autor: 'Claude', quando: new Date(Date.now() - 14 * 60000).toISOString(), aFrente: 4, atras: 0, commits: [{ sha: 'a1b2c3d', msg: 'Checkout em uma página com Pix', quando: '' }, { sha: '9f8e7d6', msg: 'Validação do CPF no formulário', quando: '' }], arquivos: [{ file: 'src/pages/Checkout.tsx', status: 'modified', add: 120, del: 34, patch: '@@ -12,7 +12,9 @@ export function Checkout() {\n   const [etapa, setEtapa] = useState(1);\n-  const total = soma(itens);\n+  const total = soma(itens) - desconto;\n+  const pix = usePix(total);\n   return (\n     <Pagina titulo="Pagamento">\n-      <Cartao total={total} />\n+      <Pix codigo={pix.codigo} total={total} />' }, { file: 'server/pix.ts', status: 'added', add: 88, del: 0 }], pr: { number: 42, url: '', state: 'open', draft: true }, url: '' },
   { nome: 'codex/relatorio-mensal', agente: 'codex', sha: '77aa11b', msg: 'Relatório mensal em PDF', autor: 'Codex', quando: new Date(Date.now() - 3 * 3600000).toISOString(), aFrente: 2, atras: 1, commits: [{ sha: '77aa11b', msg: 'Relatório mensal em PDF', quando: '' }], arquivos: [{ file: 'server/relatorio.py', status: 'added', add: 140, del: 0 }], url: '' },
 ];
 export function SessoesBody({ id, d }: { id: string; d: DevData }) {
   const { update, insert } = useCanvasActions();
   const rf = useReactFlow();
+  const [diff, setDiff] = useState('');
   const [repoIn, setRepoIn] = useState(d.repo ?? '');
   const [data, setData] = useState<{ padrao: string; ramos: GhBranch[]; at: number } | null>(null);
   const [err, setErr] = useState('');
@@ -305,7 +352,7 @@ export function SessoesBody({ id, d }: { id: string; d: DevData }) {
           return (
             <div key={b.nome} className={`ss-item${on ? ' on' : ''}`}>
               <button className="ss-row" onClick={() => setOpenB(on ? '' : b.nome)}>
-                <span className="ss-ag" style={{ background: a.cor }}>{a.glyph}</span>
+                <span className="ss-ag" style={{ background: a.cor }}>{AGENT_ICON[b.agente] ? <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d={AGENT_ICON[b.agente].path} fill="#fff" /></svg> : a.glyph}</span>
                 <span className="ss-t"><b className="ell">{b.msg || b.nome}</b><small className="ell">{a.nome} · {b.nome}</small></span>
                 <span className="ss-meta"><em>+{b.aFrente}</em><small>{ago(b.quando)}</small></span>
               </button>
@@ -318,7 +365,10 @@ export function SessoesBody({ id, d }: { id: string; d: DevData }) {
                     </div>
                     {b.commits.map((c) => <div key={c.sha} className="ss-commit"><code>{c.sha}</code><span className="ell">{c.msg}</span></div>)}
                     {b.arquivos.slice(0, 12).map((f) => (
-                      <div key={f.file} className="ss-file"><FileBadge file={f.file} /><span className="ell" title={f.file}>{f.file}</span><em className="add">+{f.add}</em><em className="del">−{f.del}</em></div>
+                      <div key={f.file}>
+                        <button className={`ss-file${diff === b.nome + f.file ? ' on' : ''}`} onClick={() => setDiff(diff === b.nome + f.file ? '' : b.nome + f.file)} aria-expanded={diff === b.nome + f.file} title="Ver o que mudou neste arquivo"><FileBadge file={f.file} /><span className="ell">{f.file}</span><em className="add">+{f.add}</em><em className="del">−{f.del}</em></button>
+                        {diff === b.nome + f.file && <pre className="ss-diff">{f.patch ? f.patch.split('\n').map((l, i) => <span key={i} className={l.startsWith('@@') ? 'h' : l.startsWith('+') ? 'a' : l.startsWith('-') ? 'd' : ''}>{l || ' '}</span>) : <span className="h">Sem prévia (arquivo binário, grande demais ou só renomeado). Abra no GitHub para ver.</span>}</pre>}
+                      </div>
                     ))}
                     {b.arquivos.length > 12 && <div className="fx-empty">e mais {b.arquivos.length - 12} arquivos</div>}
                     <div className="ss-act">

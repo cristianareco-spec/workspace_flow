@@ -292,6 +292,63 @@ function setup({ getMain, userData }) {
     }
     return hits;
   });
+  /* ---------- Git local: ver o que mudou, gravar um commit e enviar (só com confirmação numa janela do sistema) ---------- */
+  const { execFile } = require('node:child_process');
+  const git = (base, args) => new Promise((res, rej) => execFile('git', args, { cwd: base, maxBuffer: 4 * 1024 * 1024, timeout: 60000, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } },
+    (err, out, se) => (err ? rej(new Error(err.code === 'ENOENT' ? 'O Git não está instalado neste computador.' : String(se || err.message).trim().split('\n').slice(-2).join(' ').slice(0, 300))) : res(String(out)))));
+  const SECRET = /(^|\/)(\.env(\.(?!example$|sample$|template$)[\w.-]+)?|[^/]*\.pem|[^/]*\.key|id_rsa|id_ed25519|credentials\.json|[^/]*\.p12|[^/]*\.pfx)$/i;
+  async function status(base) {
+    const out = await git(base, ['status', '--porcelain=v1', '-b', '--untracked-files=all']);
+    const ls = out.split('\n').filter(Boolean);
+    const head = ls[0]?.startsWith('## ') ? ls.shift().slice(3) : '';
+    const ramo = head.split('...')[0].replace(/^No commits yet on /, '') || '';
+    const aFrente = Number((/ahead (\d+)/.exec(head) || [])[1] || 0), atras = Number((/behind (\d+)/.exec(head) || [])[1] || 0);
+    const arquivos = ls.slice(0, 300).map((l) => { const f = l.slice(3).replace(/^"|"$/g, '').split(' -> ').pop(); return { st: l.slice(0, 2).trim() || '?', file: f, segredo: SECRET.test(f) }; });
+    return { ramo, aFrente, atras, remoto: head.includes('...'), arquivos, total: ls.length };
+  }
+  ipcMain.handle('proj:git', async (e, root) => { trusted(e); const base = await ensure(root); if (!fs.existsSync(path.join(base, '.git'))) return null; return status(base); });
+  ipcMain.handle('proj:commit', async (e, root, mensagem) => {
+    trusted(e);
+    const base = await ensure(root);
+    const msg = String(mensagem || '').trim();
+    if (msg.length < 3 || msg.length > 2000) throw new Error('Escreva uma mensagem para o commit (o que mudou).');
+    const st = await status(base);
+    if (!st.arquivos.length) throw new Error('Nada para gravar: nenhum arquivo mudou.');
+    const seg = st.arquivos.filter((a) => a.segredo);
+    if (seg.length) throw new Error(`Parei: ${seg[0].file} parece guardar chaves ou senhas e entraria no commit. Coloque no .gitignore antes.`);
+    await git(base, ['add', '-A']);
+    await git(base, ['commit', '-m', msg]);
+    return status(base);
+  });
+  ipcMain.handle('proj:push', async (e, root) => {
+    trusted(e);
+    const base = await ensure(root);
+    const st = await status(base);
+    if (!st.ramo || !/^[\w./-]+$/.test(st.ramo)) throw new Error('Ramo inválido.');
+    let remoto = ''; try { remoto = (await git(base, ['remote', 'get-url', 'origin'])).trim().replace(/\/\/[^@/]+@/, '//'); } catch { throw new Error('Este projeto não tem um repositório remoto (origin).'); }
+    const r = await dialog.showMessageBox(getMain(), { type: 'question', buttons: ['Enviar', 'Cancelar'], defaultId: 0, cancelId: 1, title: 'Enviar para o GitHub', message: `Enviar o ramo ${st.ramo} para o repositório remoto?`, detail: `${remoto}\n${st.aFrente || 'Novos'} commit(s). Quem tem acesso ao repositório vai ver o código.` });
+    if (r.response !== 0) throw new Error('Envio cancelado.');
+    await git(base, ['push', '-u', 'origin', st.ramo]);
+    return status(base);
+  });
+  /** Chaves do projeto: cria o .env a partir do exemplo e garante que ele fica fora do Git. O Trama não lê nem guarda os valores. */
+  ipcMain.handle('proj:env', async (e, root) => {
+    trusted(e);
+    const base = await ensure(root);
+    const alvo = path.join(base, '.env');
+    let criado = false;
+    if (!fs.existsSync(alvo)) {
+      const ex = ['.env.example', '.env.sample', '.env.template'].map((f) => path.join(base, f)).find((f) => fs.existsSync(f));
+      await fsp.writeFile(alvo, ex ? await fsp.readFile(ex, 'utf8') : '# Uma chave por linha: NOME=valor\n', { encoding: 'utf8', flag: 'wx' });
+      criado = true;
+    }
+    let ignorado = false, protegido = false;
+    const gi = path.join(base, '.gitignore');
+    const cur = fs.existsSync(gi) ? await fsp.readFile(gi, 'utf8') : '';
+    if (cur.split(/\r?\n/).some((l) => /^\/?\.env(\*|\.\*)?$/.test(l.trim()))) ignorado = true;
+    else if (fs.existsSync(path.join(base, '.git')) || cur) { await fsp.writeFile(gi, cur + (cur && !cur.endsWith('\n') ? '\n' : '') + '# chaves locais (adicionado pelo Trama)\n.env\n', 'utf8'); ignorado = true; protegido = true; }
+    return { arquivo: '.env', criado, ignorado, protegido };
+  });
   return { allow };
 }
 

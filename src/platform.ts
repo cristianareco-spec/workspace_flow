@@ -77,6 +77,10 @@ type Bridge = {
     read: (root: string, file: string) => Promise<{ texto: string; mtime: number; tamanho: number; ext: string; linguagem: string; cor: string; area: string }>;
     write: (root: string, file: string, texto: string, mtime?: number) => Promise<{ mtime: number }>;
     search: (root: string, termo: string) => Promise<{ arquivo: string; linha: number; trecho: string }[]>;
+    git: (root: string) => Promise<ProjGit | null>;
+    commit: (root: string, mensagem: string) => Promise<ProjGit>;
+    push: (root: string) => Promise<ProjGit>;
+    env: (root: string) => Promise<{ arquivo: string; criado: boolean; ignorado: boolean; protegido: boolean }>;
     onProgress: (cb: (root: string, p: ProjProgress) => void) => () => void;
   };
   dev: {
@@ -157,7 +161,8 @@ type Bridge = {
 
 export type AgentId = 'claude' | 'codex' | 'gemini';
 export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'npm' | 'gh' | 'n8n' | 'teleport';
-export type GhBranch = { nome: string; agente: string; sha: string; msg: string; autor: string; quando: string; aFrente: number; atras: number; commits: { sha: string; msg: string; quando: string }[]; arquivos: { file: string; status: string; add: number; del: number }[]; pr?: { number: number; url: string; state: string; draft: boolean }; url: string };
+export type ProjGit = { ramo: string; aFrente: number; atras: number; remoto: boolean; total: number; arquivos: { st: string; file: string; segredo: boolean }[] };
+export type GhBranch = { nome: string; agente: string; sha: string; msg: string; autor: string; quando: string; aFrente: number; atras: number; commits: { sha: string; msg: string; quando: string }[]; arquivos: { file: string; status: string; add: number; del: number; patch?: string }[]; pr?: { number: number; url: string; state: string; draft: boolean }; url: string };
 export type TermState = { buffer: string; running: boolean; preset?: TermPreset; cwd?: string };
 export type GitInfo = { branch: string; changed: { st: string; file: string }[]; commits: { hash: string; author: string; when: string; msg: string }[]; remote: string };
 export type DevChange = { files: { file: string; kind: string }[]; scan: ProjectScan; git: GitInfo | null; at: number };
