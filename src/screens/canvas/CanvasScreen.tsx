@@ -33,7 +33,7 @@ import { StylePanel, STYLEABLE, panelTypes, type ArrangeAction } from './StylePa
 import { align, distribute, flip, lineGeom, setGroup, setLock, snapToObjects, zorder, type Guides } from './arrange';
 import { ExportDialog, LibraryPanel, ShortcutsDialog, TemplatesDialog, copyPng } from './extras';
 import { TEMPLATES, buildTemplate, type Template } from './templates';
-import { projectTemplate } from '../../data/devProject';
+import { importarProjeto } from '../../components/ProjetoLoader';
 import { View3D } from './View3D';
 import { BuildNode } from './BuildNode';
 import { CanteiroNode } from './CanteiroNode';
@@ -782,9 +782,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const t = window.setTimeout(async () => {
       setParams((p) => { const n = new URLSearchParams(p); n.delete('modelo'); return n; }, { replace: true });
       if (modelo === 'projeto') {
-        const root = desktop?.dev ? await desktop.dev.pick() : null;
-        if (!root || !desktop?.dev) return;
-        try { insertTemplate(projectTemplate(await desktop.dev.scan(root))); } catch (e) { say(e instanceof Error ? e.message : String(e)); }
+        await importarProjeto(insertTemplate, say);
         return;
       }
       const tp = TEMPLATES.find((x) => x.id === modelo);
@@ -1426,6 +1424,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           connectionMode={ConnectionMode.Loose}
           defaultViewport={board.viewport ?? { x: 300, y: 76, zoom: 0.86 }}
           minZoom={0.1}
+          proOptions={{ hideAttribution: true }}
           maxZoom={3}
           panOnScroll
           zoomOnScroll={false}

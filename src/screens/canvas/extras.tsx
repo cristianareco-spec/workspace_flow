@@ -10,6 +10,7 @@ import { sizeOf, absOf } from './arrange';
 import { mermaidFile, toDrawio, toPdf } from './exporters';
 import { TEMPLATES, TEMPLATE_CATS, buildTemplate, type Template } from './templates';
 import { projectTemplate } from '../../data/devProject';
+import { importarProjeto } from '../../components/ProjetoLoader';
 
 /* ---------- Exportar imagem (PNG, SVG, copiar) ---------- */
 type Scope = 'all' | 'sel';
@@ -299,15 +300,11 @@ function ProjectCard({ onInsert }: { onInsert: (t: Template) => void }) {
   const fake = import.meta.env.DEV ? (window as unknown as { __tramaScan?: ProjectScan }).__tramaScan : undefined;
   const go = async () => {
     if (fake) { onInsert(projectTemplate(fake)); return; }
-    if (!desktop?.dev) return;
-    setErr('');
-    const root = await desktop.dev.pick();
-    if (!root) return;
-    setBusy(true);
-    try { onInsert(projectTemplate(await desktop.dev.scan(root))); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+    setErr(''); setBusy(true);
+    try { await importarProjeto(onInsert, setErr); } finally { setBusy(false); }
   };
   return (
-    <button className="tpl-card tpl-proj" onClick={() => void go()} disabled={busy || (!desktop?.dev && !fake)} aria-label="Mapear projeto de código de uma pasta">
+    <button className="tpl-card tpl-proj" onClick={() => void go()} disabled={busy} aria-label="Mapear projeto de código de uma pasta">
       <span className="tpl-thumb tpl-proj-art"><Icon name="folder" size={26} /><code>src/app/page.tsx</code></span>
       <b>{busy ? 'Lendo o projeto…' : 'Mapear meu projeto de código'}</b>
       <span className="t3">{err || (desktop?.dev ? 'Escolha a pasta: o Trama lê telas, rotas, links, APIs e tabelas (Next.js, React Router, Expo, SvelteKit, Nuxt, Prisma, SQL) e desenha o fluxo. Só leitura.' : 'Disponível no app de desktop.')}</span>

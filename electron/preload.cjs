@@ -83,6 +83,15 @@ contextBridge.exposeInMainWorld('trama', {
     disconnect: (id) => ipcRenderer.invoke('accounts:disconnect', id),
   },
   /** Modo desenvolvedor: lê telas, rotas, APIs e tabelas de uma pasta de código (só leitura). */
+  proj: {
+    pick: () => ipcRenderer.invoke('proj:pick'),
+    scan: (root) => ipcRenderer.invoke('proj:scan', root),
+    list: (root, dir) => ipcRenderer.invoke('proj:list', root, dir),
+    read: (root, file) => ipcRenderer.invoke('proj:read', root, file),
+    write: (root, file, texto, mtime) => ipcRenderer.invoke('proj:write', root, file, texto, mtime),
+    search: (root, termo) => ipcRenderer.invoke('proj:search', root, termo),
+    onProgress: (cb) => { const h = (_e, root, p) => cb(root, p); ipcRenderer.on('proj:progress', h); return () => ipcRenderer.removeListener('proj:progress', h); },
+  },
   dev: {
     pick: () => ipcRenderer.invoke('dev:pick'),
     scan: (root) => ipcRenderer.invoke('dev:scan', root),
@@ -148,6 +157,7 @@ contextBridge.exposeInMainWorld('trama', {
     prs: (owner, repo) => ipcRenderer.invoke('github:prs', owner, repo),
     files: (owner, repo, n) => ipcRenderer.invoke('github:files', owner, repo, n),
     runs: (owner, repo) => ipcRenderer.invoke('github:runs', owner, repo),
+    branches: (owner, repo) => ipcRenderer.invoke('github:branches', owner, repo),
   },
   agents: {
     status: () => ipcRenderer.invoke('agents:status'),

@@ -69,6 +69,16 @@ type Bridge = {
     disconnect: (id: string) => Promise<void>;
   };
   /** Modo desenvolvedor: mapa do projeto de código numa pasta (só leitura). */
+  /** Workspace de programação: índice rico do projeto, árvore, abrir, buscar e salvar arquivos (só na pasta liberada). */
+  proj: {
+    pick: () => Promise<string | null>;
+    scan: (root: string) => Promise<ProjectIndex>;
+    list: (root: string, dir: string) => Promise<ProjEntry[]>;
+    read: (root: string, file: string) => Promise<{ texto: string; mtime: number; tamanho: number; ext: string; linguagem: string; cor: string; area: string }>;
+    write: (root: string, file: string, texto: string, mtime?: number) => Promise<{ mtime: number }>;
+    search: (root: string, termo: string) => Promise<{ arquivo: string; linha: number; trecho: string }[]>;
+    onProgress: (cb: (root: string, p: ProjProgress) => void) => () => void;
+  };
   dev: {
     pick: () => Promise<string | null>;
     scan: (root: string) => Promise<ProjectScan>;
@@ -128,6 +138,8 @@ type Bridge = {
     prs: (owner: string, repo: string) => Promise<{ repo: string; prs: PullRequest[]; at: number }>;
     files: (owner: string, repo: string, n: number) => Promise<{ file: string; status: string; add: number; del: number }[]>;
     runs: (owner: string, repo: string) => Promise<GhRun[]>;
+    /** Ramos em que agentes de IA estão trabalhando (claude/, codex/…), com commits e arquivos alterados. Só leitura. */
+    branches: (owner: string, repo: string) => Promise<{ padrao: string; ramos: GhBranch[]; at: number }>;
   };
   /** IAs que a pessoa já usa no computador (Claude Code, Codex, Gemini CLI) e servidores MCP extras. */
   agents: {
@@ -144,7 +156,8 @@ type Bridge = {
 };
 
 export type AgentId = 'claude' | 'codex' | 'gemini';
-export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'npm' | 'gh' | 'n8n';
+export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'npm' | 'gh' | 'n8n' | 'teleport';
+export type GhBranch = { nome: string; agente: string; sha: string; msg: string; autor: string; quando: string; aFrente: number; atras: number; commits: { sha: string; msg: string; quando: string }[]; arquivos: { file: string; status: string; add: number; del: number }[]; pr?: { number: number; url: string; state: string; draft: boolean }; url: string };
 export type TermState = { buffer: string; running: boolean; preset?: TermPreset; cwd?: string };
 export type GitInfo = { branch: string; changed: { st: string; file: string }[]; commits: { hash: string; author: string; when: string; msg: string }[]; remote: string };
 export type DevChange = { files: { file: string; kind: string }[]; scan: ProjectScan; git: GitInfo | null; at: number };
@@ -152,6 +165,19 @@ export type PullRequest = {
   number: number; title: string; state: 'open' | 'closed' | 'merged'; draft: boolean; author: string; branch: string; base: string;
   updated: string; url: string; checks: { total: number; fail: number; pend: number; pass: number } | null;
   review: 'aprovado' | 'mudancas' | 'comentado' | 'aguardando' | null;
+};
+export type ProjProgress = { fase: string; feito: number; total: number; atual: string };
+export type ProjEntry = { nome: string; caminho: string; pasta: boolean; tamanho: number; ext: string; pesada: boolean; area: string; linguagem: string; cor: string };
+export type ProjArea = 'front' | 'back' | 'dados' | 'infra' | 'testes' | 'docs' | 'config';
+export type ProjectIndex = Omit<ProjectScan, 'scripts'> & {
+  descricao: string; versao: string; arquivos: number; linhas: number; dependencias: number; todos: number; testes: number; cortado: boolean; ms: number;
+  linguagens: { nome: string; cor: string; arquivos: number; linhas: number }[];
+  areas: { id: ProjArea; nome: string; arquivos: number; linhas: number }[];
+  tecnologias: { nome: string; area: ProjArea; cor: string; onde: string }[];
+  modulos: { nome: string; arquivos: number; linhas: number; area: ProjArea; linguagem: string }[];
+  ligacoes: { de: string; para: string; n: number }[];
+  maiores: { arquivo: string; linhas: number }[];
+  scripts: ({ nome: string; comando: string } | string)[]; env: string[]; leiame: string; entradas: string[];
 };
 export type ProjectScan = {
   root: string; name: string; framework: string; frameworkLabel: string; mobile: boolean; files: number; scripts: string[];

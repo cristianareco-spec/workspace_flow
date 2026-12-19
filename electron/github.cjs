@@ -59,6 +59,33 @@ function setup({ getMain, readSecrets, writeSecrets }) {
   });
 
   // Execuções recentes do GitHub Actions (deploys, testes): base dos avisos de deploy.
+  // Sessões de agentes na nuvem deixam o trabalho em ramos (claude/…, codex/…). Lê os ramos, o que mudou e o PR. Só leitura.
+  const AGENTES = [['claude', /^claude\//i], ['codex', /^codex\//i], ['copilot', /^copilot\//i], ['cursor', /^cursor\//i], ['gemini', /^(gemini|jules)\//i], ['devin', /^devin\//i]];
+  ipcMain.handle('github:branches', async (e, owner, repo) => {
+    trusted(e);
+    if (!ok(owner, repo)) throw new Error('Repositório inválido.');
+    const [info, list, prs] = await Promise.all([api(`/repos/${owner}/${repo}`), api(`/repos/${owner}/${repo}/branches?per_page=100`), api(`/repos/${owner}/${repo}/pulls?state=all&per_page=50&sort=updated&direction=desc`).catch(() => [])]);
+    const padrao = info.default_branch || 'main';
+    const cand = (list || []).filter((b) => b.name !== padrao && /^[A-Za-z0-9_./-]+$/.test(b.name)).map((b) => ({ b, agente: (AGENTES.find(([, re]) => re.test(b.name)) || ['', null])[0] }))
+      .sort((x, y) => Number(!!y.agente) - Number(!!x.agente)).slice(0, 12);
+    const ramos = [];
+    for (const { b, agente } of cand) {
+      let c = null;
+      try { c = await api(`/repos/${owner}/${repo}/compare/${padrao}...${b.name}`); } catch { /* ramo sem base comum */ }
+      const commits = (c?.commits || []).slice(-6).reverse().map((x) => ({ sha: String(x.sha).slice(0, 7), msg: String(x.commit?.message || '').split('\n')[0].slice(0, 140), quando: x.commit?.author?.date || '' }));
+      const last = (c?.commits || []).slice(-1)[0];
+      const pr = (prs || []).find((p) => p.head?.ref === b.name);
+      ramos.push({
+        nome: b.name, agente, sha: String(b.commit?.sha || '').slice(0, 7), msg: commits[0]?.msg || '', autor: last?.commit?.author?.name || '', quando: last?.commit?.author?.date || '',
+        aFrente: c?.ahead_by ?? 0, atras: c?.behind_by ?? 0, commits,
+        arquivos: (c?.files || []).slice(0, 40).map((f) => ({ file: f.filename, status: f.status, add: f.additions, del: f.deletions })),
+        ...(pr ? { pr: { number: pr.number, url: pr.html_url, state: pr.merged_at ? 'merged' : pr.state, draft: !!pr.draft } } : {}),
+        url: `https://github.com/${owner}/${repo}/tree/${b.name}`,
+      });
+    }
+    ramos.sort((a, z) => String(z.quando).localeCompare(String(a.quando)));
+    return { padrao, ramos, at: Date.now() };
+  });
   ipcMain.handle('github:runs', async (e, owner, repo) => {
     trusted(e);
     if (!ok(owner, repo)) throw new Error('Repositório inválido.');

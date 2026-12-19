@@ -388,6 +388,15 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Conversa com a IA** em janela flutuante, que arrasta e expande.
 - **Movimento** em botões, páginas e janelas (respeita "reduzir movimento" do sistema). O funil fica solto no quadro, sem moldura.
 
+## Workspace de programação (0.19, ainda não publicada)
+
+- **Abrir meu projeto de código** (Novo espaço → Dev e software): lê a pasta aos poucos, com tela de carregamento, e monta métricas, linguagens, arquitetura por área, arquivos, editor, terminal, sessões e telas.
+- Cards novos: **Arquivos do projeto**, **Editor de código** (CodeMirror, Ctrl+S salva) e **Sessões na nuvem** (ramos de agentes no GitHub, `claude --teleport`).
+- Editor → globo: abre a interface em `localhost` num card de navegador ligado ao editor.
+- Cards de trabalho têm alça de tamanho sempre visível e botão **Expandir**.
+- Segurança (`electron/projeto.cjs`): pasta liberada pela pessoa numa janela nativa; leitura e escrita só dentro dela; sem escrita em `.git` e `node_modules`; `.env.example` só com nomes. Teste: `node tests/projeto-0.19.cjs`.
+- Cronograma em duas colunas na tela inteira; minimapa redesenhado; marca "React Flow" escondida.
+
 ## Painel de operação (0.19, ainda não publicada)
 
 - **Painel de operação** (menu + › Widgets, ou modelo em Vendas e criação): cada item vira uma placa com o valor; abaixo de 60% do esperado (meta ou mediana) ou com status de problema, a placa acende em vermelho e oferece Criar tarefa e Avisar. Aceita as mesmas fontes de dados dos gráficos (`src/screens/canvas/OperacaoWidget.tsx`).

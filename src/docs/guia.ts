@@ -18,6 +18,42 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'workspace-codigo', title: 'Workspace de programação', icon: 'terminal', version: '0.19',
+    what: 'Abra a pasta de um projeto e o Trama monta o quadro inteiro: números, linguagens, arquitetura colorida por área (front, back, dados), arquivos, editor, terminal e as telas. Projetos grandes são lidos aos poucos, com uma tela de carregamento.',
+    img: '/guia/workspace-codigo.png', imgAlt: 'Quadro com explorador de arquivos, métricas, rosca de linguagens, editor escuro, terminal, cards de arquitetura ligados e telas do app',
+    steps: [
+      'Novo espaço → Dev e software → Abrir meu projeto de código. Escolha a pasta e confirme a liberação (o Trama só lê e grava dentro dela).',
+      'No card Arquivos do projeto, clique num arquivo: ele abre num card de editor ao lado, ligado por uma linha.',
+      'No editor: edite, Ctrl+S salva no disco. O globo abre a interface (localhost) num card de navegador ao lado.',
+      'Qualquer card de trabalho: arraste o canto para esticar, ou use Expandir para ocupar a tela inteira.',
+      'Segurança: nada sai da pasta liberada, não grava em .git nem node_modules, e de .env só mostra os nomes das variáveis.',
+    ],
+  },
+  {
+    id: 'sessoes-nuvem', title: 'Sessões de IA na nuvem (Claude, Codex…)', icon: 'globe', version: '0.19',
+    what: 'Acompanhe o que os agentes estão fazendo no seu repositório: cada ramo de agente aparece com os commits, os arquivos mexidos e o pull request.',
+    img: '/guia/sessoes-nuvem.png', imgAlt: 'Card escuro com dois ramos de agentes; o primeiro aberto mostra commits, arquivos alterados e o pull request',
+    steps: [
+      '+ → Dev → Sessões na nuvem. Escreva dono/repositorio (o GitHub precisa estar conectado em Integrações).',
+      'Clique num ramo para ver commits e arquivos. Atualiza sozinho a cada minuto.',
+      'Abrir Claude Code na nuvem: abre claude.ai/code no navegador do Trama, com o seu login.',
+      'Trazer para este computador: abre um terminal com claude --teleport para continuar a sessão localmente.',
+      'Limite honesto: a Anthropic não oferece uma forma de outro app ler a conversa da sessão. O Trama mostra o resultado dela (o código no GitHub).',
+    ],
+  },
+  {
+    id: 'cronograma-colunas', title: 'Cronograma em duas colunas', icon: 'panel', version: '0.19',
+    what: 'O cronograma é o espaço em lista: o que vem primeiro, quem faz e o que falta. Agora ocupa a tela inteira, com uma coluna principal e uma lateral.',
+    img: '/guia/cronograma-colunas.png', imgAlt: 'Cronograma com a coluna Resumo à esquerda e a lista do que há no quadro à direita',
+    steps: [
+      'No topo do espaço, clique em Cronograma.',
+      'Principal: À esquerda ou À direita escolhe o lado da coluna principal.',
+      'Arraste a barrinha entre as colunas para esticar a lateral.',
+      'Passe o mouse num bloco para mover de coluna ou tirar. Adicionar traz de volta: Fases, O que há no quadro, Pendências, Resumo, Marcos, Quem faz o quê.',
+      'Sem fases no quadro (um CRM, um projeto de código), a principal lista os cards por tipo.',
+    ],
+  },
+  {
     id: 'painel-operacao', title: 'Painel de operação com alertas', icon: 'target', version: '0.19',
     what: 'Um painel escuro onde cada frente do seu plano vira uma placa com o número em cima. A que está abaixo do esperado acende em vermelho e já sugere o que fazer.',
     img: '/guia/painel-operacao.png', imgAlt: 'Painel escuro com placas inclinadas; a placa E-mail está vermelha e mostra o cartão Abaixo do esperado com o botão Criar tarefa',

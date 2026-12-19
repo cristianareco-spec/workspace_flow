@@ -27,7 +27,7 @@ function walk(root) {
   }
   return out;
 }
-const read = (f) => { try { const st = fs.statSync(f); return st.size > MAX_SIZE ? '' : fs.readFileSync(f, 'utf8'); } catch { return ''; } };
+const readFile = (f) => { try { const st = fs.statSync(f); return st.size > MAX_SIZE ? '' : fs.readFileSync(f, 'utf8'); } catch { return ''; } };
 const rel = (root, f) => path.relative(root, f).split(path.sep).join('/');
 const nice = (s) => s.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).trim();
 
@@ -86,9 +86,12 @@ function detect(pkg, files, root) {
 const FW_LABEL = { expo: 'Expo (React Native)', 'next-app': 'Next.js (App Router)', 'next-pages': 'Next.js (Pages)', sveltekit: 'SvelteKit', nuxt: 'Nuxt', 'react-native': 'React Native', 'react-router': 'React + React Router', vue: 'Vue', angular: 'Angular', react: 'React', api: 'API (Node)', desconhecido: 'Projeto' };
 
 /** Lê o projeto e devolve o mapa. */
-function scan(root) {
+function scan(root, pre) {
   if (!root || !fs.existsSync(root) || !fs.statSync(root).isDirectory()) throw new Error('Pasta não encontrada.');
-  const files = walk(root);
+  const files = pre?.files ?? walk(root);
+  // Cada arquivo é lido uma vez só por leitura do projeto (antes relia o mesmo arquivo várias vezes e travava em projetos grandes).
+  const memo = pre?.cache ?? new Map();
+  const read = (f) => { let v = memo.get(f); if (v === undefined) { v = readFile(f); memo.set(f, v); } return v; };
   let pkg = {};
   try { pkg = JSON.parse(read(path.join(root, 'package.json')) || '{}'); } catch { /* */ }
   const fw = detect(pkg, files, root);

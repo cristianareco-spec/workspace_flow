@@ -298,14 +298,22 @@ export function MapAndZoom({ phases }: { phases: number }) {
       <MiniMap
         position="bottom-left"
         className="float"
-        style={{ width: 176, height: 110, margin: 12, borderRadius: 12, overflow: 'hidden' }}
+        style={{ width: 188, height: 118, margin: 12, borderRadius: 16, overflow: 'hidden' }}
         bgColor="var(--surface)"
         maskColor="var(--minimap-mask)"
         maskStrokeColor="var(--accent)"
-        maskStrokeWidth={1.5}
-        nodeBorderRadius={40}
+        maskStrokeWidth={0}
+        nodeBorderRadius={14}
+        nodeStrokeWidth={0}
         nodeColor={(n) => {
-          if (n.type !== 'phase') return n.parentId ? 'transparent' : 'rgb(var(--fg-rgb) / .18)';
+          if (n.type !== 'phase') {
+            if (n.parentId) return 'transparent';
+            const c = (n.data as { color?: string }).color;
+            if (c && c !== 'cinza' && /^[a-z]+$/.test(c)) return `var(--c-${c}-ln)`;
+            if (n.type === 'dev') return 'var(--mm-dev)';
+            if (n.type === 'widget') return 'var(--mm-widget)';
+            return 'rgb(var(--fg-rgb) / .2)';
+          }
           const d = n.data as PhaseData;
           return d.state === 'done' ? 'rgba(6,118,71,.35)' : d.state === 'active' ? 'rgba(181,71,8,.5)' : 'rgb(var(--fg-rgb) / .14)';
         }}
@@ -313,8 +321,8 @@ export function MapAndZoom({ phases }: { phases: number }) {
         zoomable
         ariaLabel="Minimapa"
       />
-      <span className="mono t3 cv-float" style={{ left: 22, bottom: 18, pointerEvents: 'none' }}>{phases} {phases === 1 ? 'FASE' : 'FASES'}</span>
-      <div className="float row cv-float" style={{ left: 196, bottom: 12, padding: 4, borderRadius: 12, gap: 2 }}>
+      {phases > 0 && <span className="mm-tag cv-float">{phases} {phases === 1 ? 'fase' : 'fases'}</span>}
+      <div className="float row cv-float" style={{ left: 208, bottom: 12, padding: 4, borderRadius: 12, gap: 2 }}>
         <button className="btn g i" aria-label="Diminuir zoom" onClick={() => rf.zoomOut({ duration: 220 })}><Icon name="minus" /></button>
         <button className="mono" onClick={() => rf.zoomTo(1, { duration: 380 })} title="Voltar a 100%"
           style={{ width: 44, textAlign: 'center', border: 0, background: 'none', cursor: 'pointer', padding: 0 }}>{Math.round(zoom * 100)}%</button>
@@ -458,6 +466,7 @@ export type QuickKind =
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-rosca' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
   | 'embed' | 'dev-notion' | 'dev-clickup' | 'dev-crm' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
   | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'w-agenda' | 'w-habito' | 'w-operacao' | 'w-mes' | 'w-dia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
+  | 'dev-codigo' | 'dev-arquivos' | 'dev-sessoes'
   | 'au-n8n' | 'au-webhook' | 'au-agenda' | 'au-formulario' | 'au-whatsapp' | 'au-telegram' | 'au-slack' | 'au-discord' | 'au-gmail' | 'au-planilha' | 'au-notion' | 'au-clickup' | 'au-http' | 'au-campos' | 'au-se' | 'au-esperar' | 'au-codigo' | 'au-agente' | 'au-claude' | 'au-memoria';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
@@ -523,6 +532,9 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'dev-agente': { label: 'Agente de IA (roda no Claude/Codex)', kind: 'dev', extra: { kind: 'agente' }, w: 300, h: 230, group: 'Dev', icon: 'spark' },
   'dev-dado': { label: 'Dado / linhagem', kind: 'dev', extra: { kind: 'dado' }, w: 270, h: 200, group: 'Dev', icon: 'stack' },
   'dev-terminal': { label: 'Terminal (Claude, Codex, Gemini…)', kind: 'dev', extra: { kind: 'terminal' }, w: 560, h: 360, group: 'Dev', icon: 'keyboard' },
+  'dev-arquivos': { label: 'Arquivos do projeto', kind: 'dev', extra: { kind: 'arquivos' }, w: 300, h: 520, group: 'Dev', icon: 'folder' },
+  'dev-codigo': { label: 'Editor de código', kind: 'dev', extra: { kind: 'codigo' }, w: 640, h: 480, group: 'Dev', icon: 'terminal' },
+  'dev-sessoes': { label: 'Sessões na nuvem (Claude, Codex…)', kind: 'dev', extra: { kind: 'sessoes' }, w: 420, h: 520, group: 'Dev', icon: 'globe' },
   'dev-aovivo': { label: 'Projeto ao vivo (pasta)', kind: 'dev', extra: { kind: 'aovivo' }, w: 320, h: 400, group: 'Dev', icon: 'route' },
   'dev-github': { label: 'GitHub: pull requests', kind: 'dev', extra: { kind: 'github' }, w: 380, h: 420, group: 'Dev', icon: 'conn' },
   canteiro: { label: 'Canteiro / vaso', kind: 'canteiro', w: 300, h: 380, group: 'Horta e sítio', icon: 'leaf' },

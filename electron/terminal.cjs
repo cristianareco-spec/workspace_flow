@@ -48,6 +48,8 @@ const PRESETS = {
   npm: { name: 'npm run dev', cmd: 'npm run dev', bin: 'npm' },
   gh: { name: 'GitHub CLI (login)', cmd: 'gh auth login', bin: 'gh' },
   // n8n no próprio computador (instalado pela pessoa via npm; o Trama não embute o n8n).
+  // Traz para este computador uma sessão do Claude Code que está rodando na nuvem (a pessoa escolhe qual na lista).
+  teleport: { name: 'Claude Code: trazer sessão da nuvem', cmd: 'claude --teleport', bin: 'claude' },
   n8n: { name: 'n8n neste computador', cmd: 'npx n8n', bin: 'npx' },
 };
 

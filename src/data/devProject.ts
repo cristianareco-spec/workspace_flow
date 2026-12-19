@@ -14,7 +14,7 @@ function routeMatch(pattern: string, path: string) {
   return a.every((p, i) => /^(\[.*\]|:.+)$/.test(p) || p === b[i]);
 }
 
-export function projectTemplate(p: ProjectScan): Template {
+export function projectTemplate(p: Omit<ProjectScan, 'scripts'> & { scripts?: unknown[] }): Template {
   const els: El[] = [];
   const links: El[] = [];
   const mobile = p.mobile;
@@ -23,7 +23,7 @@ export function projectTemplate(p: ProjectScan): Template {
   const ref = new Map<string, string>();
   els.push({
     tipo: 'nota', ref: 'info', x: 0, y: -280, largura: 420, altura: 200, rotulo: 'PROJETO', cor: 'roxo',
-    texto: `${p.name}\n${p.frameworkLabel} · ${p.files} arquivos\n${p.screens.length} telas · ${p.apis.length} APIs · ${p.tables.length} tabelas\n\nPasta: ${p.root}${p.scripts.length ? `\nComandos: ${p.scripts.slice(0, 5).join(', ')}` : ''}`,
+    texto: `${p.name}\n${p.frameworkLabel} · ${p.files} arquivos\n${p.screens.length} telas · ${p.apis.length} APIs · ${p.tables.length} tabelas\n\nPasta: ${p.root}${p.scripts?.length ? `\nComandos: ${p.scripts.slice(0, 5).map((s) => (typeof s === 'string' ? s : (s as { nome: string }).nome)).join(', ')}` : ''}`,
   });
   screens.forEach((s, i) => {
     const r = 's' + i;
