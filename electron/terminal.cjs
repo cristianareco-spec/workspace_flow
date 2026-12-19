@@ -51,6 +51,8 @@ const PRESETS = {
   // Traz para este computador uma sessão do Claude Code que está rodando na nuvem (a pessoa escolhe qual na lista).
   teleport: { name: 'Claude Code: trazer sessão da nuvem', cmd: 'claude --teleport', bin: 'claude' },
   n8n: { name: 'n8n neste computador', cmd: 'npx n8n', bin: 'npx' },
+  // comando descoberto na pasta (electron/rodar.cjs): npm run dev, python manage.py runserver…
+  rodar: { name: 'Rodar o projeto', cmd: null, bin: null },
 };
 
 function shell() {
@@ -94,7 +96,9 @@ function setup({ getMain, DATA }) {
     sessions.set(key, s);
     s.logQ += `\n===== ${new Date().toISOString()} · ${PRESETS[preset].name} · ${cwd} =====\n`;
     let typed = false;
-    const typeCmd = () => { if (typed || !PRESETS[preset].cmd) return; typed = true; p.write(PRESETS[preset].cmd + '\r'); };
+    const rodar = require('./rodar.cjs');
+    const cmdLine = preset === 'rodar' ? rodar.linha(rodar.detect(cwd), /pwsh|powershell/i.test(sh.file)) : PRESETS[preset].cmd;
+    const typeCmd = () => { if (typed || !cmdLine) return; typed = true; p.write(cmdLine + '\r'); };
     p.onData((d) => {
       s.buf = (s.buf + d).slice(-MAX_BUF);
       s.logQ += d;

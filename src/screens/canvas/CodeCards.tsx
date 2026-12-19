@@ -14,7 +14,7 @@ import { useReactFlow } from '@xyflow/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
-import { desktop, type DbgPause, type GhBranch, type ProjEntry, type ProjGit, type ProjPoint, type ProjSymbol } from '../../platform';
+import { desktop, type RunCmd, type DbgPause, type GhBranch, type ProjEntry, type ProjGit, type ProjPoint, type ProjSymbol } from '../../platform';
 import { AGENT_ICON, iconOf, visivel } from './fileIcons';
 import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
@@ -198,17 +198,35 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
   const stateOf = (f: string) => { const i = shown.current.indexOf(f); return i >= 0 && views.current[i] ? views.current[i]!.state : bufs.get(f)?.state; };
 
   /** Abre a interface do projeto (servidor de desenvolvimento local) num card de navegador ligado a este editor. */
-  const verInterface = async () => {
+  const nuvemRoot = root.startsWith('github:');
+  const verInterface = async (portaCerta?: number) => {
+    if (nuvemRoot) { notify('Este código está no GitHub. Depois de salvar, a prévia publicada aparece no card de Ambientes.'); return; }
     const me = rf.getNode(id);
     const ja = rf.getNodes().find((n) => n.type === 'embed' && /^http:\/\/(localhost|127\.0\.0\.1)/.test(String((n.data as { url?: string }).url ?? '')));
     if (ja) { void rf.fitView({ nodes: [{ id }, { id: ja.id }], duration: 400, maxZoom: 1, padding: 0.1 }); return; }
-    let porta = 5173;
-    if (real) { try { const pj = (await desktop!.proj.read(root, 'package.json')).texto; porta = /"next"|"react-scripts"|"nuxt"|"@remix-run/.test(pj) ? 3000 : /"astro"/.test(pj) ? 4321 : /"@angular\/core"/.test(pj) ? 4200 : /"vite"/.test(pj) ? 5173 : 3000; } catch { /* sem package.json */ } }
+    let porta = portaCerta || 5173;
+    if (real && !portaCerta) { try { const pj = (await desktop!.proj.read(root, 'package.json')).texto; porta = /"next"|"react-scripts"|"nuxt"|"@remix-run/.test(pj) ? 3000 : /"astro"/.test(pj) ? 4321 : /"@angular\/core"/.test(pj) ? 4200 : /"vite"/.test(pj) ? 5173 : 3000; } catch { /* sem package.json */ } }
     const nid = uid();
     insert([{ id: nid, type: 'embed', position: { x: (me?.position.x ?? 0) + (me?.width ?? 640) + 80, y: me?.position.y ?? 0 }, width: 620, height: me?.height ?? 520, data: { service: 'site', url: real ? `http://localhost:${porta}` : `${window.location.origin}/exemplo-interface.html`, title: 'Interface ao vivo', root } } as TramaNode],
       [{ id: uid(), source: id, sourceHandle: 'r', target: nid, targetHandle: 'l', type: 'flow', data: { label: 'MOSTRA', tag: 'pill', color: 'verde' } } as TramaEdge]);
     notify(!real ? 'Interface de exemplo ao lado. Toque em "Editar visual" para ajustar a tela com o mouse.' : `Interface em localhost:${porta}. Deixe o projeto rodando no terminal (npm run dev) e troque o endereço no card se a porta for outra.`);
     window.setTimeout(() => void rf.fitView({ nodes: [{ id }, { id: nid }], duration: 450, maxZoom: 1, padding: 0.1 }), 80);
+  };
+  /** Rodar: descobre o comando do projeto, abre um terminal já executando e a interface ao lado. */
+  const rodar = async () => {
+    if (nuvemRoot) { notify('Este código está no GitHub: não roda neste computador. Salve e veja a prévia no card de Ambientes.'); return; }
+    let cmd: RunCmd | null = { comando: 'npm run dev', instalar: '', porta: 5173, motivo: 'exemplo' };
+    if (real) { try { cmd = await desktop!.proj.run(root); } catch (e) { setErr(errText(e)); return; } }
+    if (!cmd) { notify('Não reconheci como rodar este projeto. Abri um terminal para você digitar o comando.'); terminal(); return; }
+    const ja = rf.getNodes().find((n) => n.type === 'dev' && (n.data as DevData).kind === 'terminal' && (n.data as DevData).preset === 'rodar' && ((n.data as DevData).root ?? '') === root);
+    if (ja) void rf.fitView({ nodes: [{ id }, { id: ja.id }], duration: 400, maxZoom: 1, padding: 0.1 });
+    else {
+      const me = rf.getNode(id), tid = uid();
+      insert([{ id: tid, type: 'dev', position: { x: me?.position.x ?? 0, y: (me?.position.y ?? 0) + (me?.height ?? 480) + 40 }, width: Math.max(480, me?.width ?? 640), height: 300, data: { kind: 'terminal', title: cmd.comando, preset: 'rodar', root, auto: true } as DevData } as TramaNode],
+        [{ id: uid(), source: id, sourceHandle: 'b', target: tid, targetHandle: 't', type: 'flow', data: { label: 'RODA', tag: 'pill', color: 'verde' } } as TramaEdge]);
+      notify(`Rodando ${cmd.instalar ? `${cmd.instalar} e depois ` : ''}${cmd.comando} · ${cmd.motivo}${cmd.porta ? ` · interface em localhost:${cmd.porta}` : ''}.`);
+    }
+    if (cmd.porta) window.setTimeout(() => void verInterface(cmd!.porta), ja ? 0 : 500);
   };
   const terminal = () => {
     const me = rf.getNode(id);
@@ -417,13 +435,14 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
     <div className="cd" onKeyDown={onKey} onKeyUp={stop} onPaste={stop} onCopy={stop} onCut={stop} onContextMenu={stop}>
       <div className="cd-hd">
         <button className={`cd-btn${tree ? ' on' : ''}`} title="Mostrar ou esconder as pastas (Ctrl+B)" aria-label="Pastas" aria-pressed={tree} onClick={() => update(id, { tree: !tree })}><Icon name="panel" size={14} /></button>
-        <span className="cd-name"><b className="ell">{root ? root.split(/[\\/]/).pop() : 'Editor de código'}</b><small className="ell" title={active}>{active || 'Nenhum arquivo aberto'}</small></span>
+        <span className="cd-name"><b className="ell">{nuvemRoot ? root.slice(7).replace('@', ' · ') : root ? root.split(/[\\/]/).pop() : 'Editor de código'}</b><small className="ell" title={active}>{active || 'Nenhum arquivo aberto'}</small></span>
         {am && <span className="cd-area" style={{ color: am.cor, borderColor: am.cor }}>{am.tag}</span>}
         <button className="cd-btn" title="Abrir arquivo pelo nome (Ctrl+P) · função ou classe (Ctrl+T)" aria-label="Abrir arquivo pelo nome" onClick={() => abrirQuick('arq')}><Icon name="search" size={14} /></button>
         {active && <button className={`cd-btn${file2 ? ' on' : ''}`} title={file2 ? 'Juntar de novo (Ctrl+\\)' : 'Dividir em dois lados (Ctrl+\\)'} aria-label="Dividir o editor" aria-pressed={!!file2} onClick={() => dividir(active)}><Icon name="grid" size={14} /></button>}
         {active && <button className="cd-btn" title="Explicar este código com a IA (ou só o trecho selecionado)" aria-label="Explicar com a IA" onClick={explicar}><Icon name="spark" size={14} /></button>}
         {active && <button className={`cd-btn${vivo ? ' on' : ''}`} title="Rodar passo a passo (F5): para nas bolinhas vermelhas (clique no número da linha para marcar)" aria-label="Depurar" onClick={() => void depurar()}><Icon name="route" size={14} /></button>}
         <button className="cd-btn" title="Terminal nesta pasta" aria-label="Terminal nesta pasta" onClick={terminal}><Icon name="terminal" size={14} /></button>
+        <button className="cd-btn cd-run" title="Rodar o projeto: o Trama descobre o comando certo, abre o terminal e a interface" aria-label="Rodar o projeto" onClick={() => void rodar()}><Icon name="play" size={14} /></button>
         <button className="cd-btn" title="Ver a interface ao lado (navegador no localhost)" aria-label="Ver a interface" onClick={() => void verInterface()}><Icon name="globe" size={14} /></button>
         {active && <button className="cd-btn" title="Recarregar este arquivo do disco" aria-label="Recarregar" onClick={() => { if (!buf?.dirty || window.confirm('Descartar as alterações e recarregar do disco?')) void show(shown.current.indexOf(active) === 1 ? 1 : 0, active, true); }}><Icon name="history" size={14} /></button>}
         <button className={`cd-save${dirtyN ? ' on' : ''}`} onClick={() => void save(dirtyN > 1)} disabled={!dirtyN} title={dirtyN > 1 ? 'Salvar todos (Ctrl+Shift+S)' : 'Salvar (Ctrl+S)'}>{dirtyN > 1 ? `Salvar ${dirtyN}` : 'Salvar'}</button>
@@ -748,6 +767,7 @@ export function SessoesBody({ id, d }: { id: string; d: DevData }) {
                     {b.arquivos.length > 12 && <div className="fx-empty">e mais {b.arquivos.length - 12} arquivos</div>}
                     <div className="ss-act">
                       {b.url && desktop && <button className="op-btn" onClick={() => void desktop!.browser.open(b.pr?.url || b.url)}>Ver no GitHub</button>}
+                      {d.repo && desktop?.nuvem && <button className="op-btn" title="Abre os arquivos deste ramo direto do GitHub, sem pasta no computador" onClick={() => { const me = rf.getNode(id), x = (me?.position.x ?? 0) + (me?.width ?? 420) + 80, y = me?.position.y ?? 0, root = `github:${d.repo}@${b.nome}`; insert([{ id: uid(), type: 'dev', position: { x, y }, width: 280, height: 520, data: { kind: 'arquivos', title: b.nome, root } as DevData } as TramaNode, { id: uid(), type: 'dev', position: { x: x + 300, y }, width: 760, height: 520, data: { kind: 'codigo', title: 'Editor de código', root } as DevData } as TramaNode]); }}>Editar este ramo</button>}
                     </div>
                   </motion.div>
                 )}
@@ -760,6 +780,7 @@ export function SessoesBody({ id, d }: { id: string; d: DevData }) {
       <div className="ss-ft">
         <button className="op-btn p" onClick={nuvem}>☁ Abrir Claude Code na nuvem</button>
         <button className="op-btn" onClick={trazer} title="Abre um terminal com claude --teleport">Trazer para este computador</button>
+        <button className="op-btn" title="Ver produção, staging e prévias deste repositório" onClick={() => { const me = rf.getNode(id); insert([{ id: uid(), type: 'dev', position: { x: me?.position.x ?? 0, y: (me?.position.y ?? 0) + (me?.height ?? 520) + 40 }, width: 460, height: 520, data: { kind: 'ambientes', title: 'Ambientes', repo: d.repo ?? '' } as DevData } as TramaNode]); }}>Ambientes</button>
       </div>
     </div>
   );

@@ -182,8 +182,10 @@ async function scan(root, progress = () => {}) {
   };
 }
 
-function setup({ getMain, userData }) {
-  const { ipcMain, dialog } = require('electron');
+function setup({ getMain, userData, remoto }) {
+  const { ipcMain: ipcReal, dialog } = require('electron');
+  // "Pasta" que começa com github: é um ramo aberto direto no GitHub (electron/nuvem.cjs). O resto é pasta do computador.
+  const ipcMain = { handle: (nome, fn) => ipcReal.handle(nome, (e, root, ...a) => { const r = remoto?.(); if (r && r.eh(root)) { trusted(e); return r.chamar(nome, root, a); } return fn(e, root, ...a); }) };
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
   const store = path.join(userData, 'pastas.json');
   let allowed = new Set();
@@ -332,6 +334,8 @@ function setup({ getMain, userData }) {
     return status(base);
   });
   /** Chaves do projeto: cria o .env a partir do exemplo e garante que ele fica fora do Git. O Trama não lê nem guarda os valores. */
+  // Botão Rodar: qual comando sobe este projeto e em que porta a interface aparece.
+  ipcMain.handle('proj:run', async (e, root) => { trusted(e); const base = await ensure(root); return require('./rodar.cjs').detect(base); });
   ipcMain.handle('proj:env', async (e, root) => {
     trusted(e);
     const base = await ensure(root);
@@ -353,4 +357,4 @@ function setup({ getMain, userData }) {
   return { allow };
 }
 
-module.exports = { setup, scan, areaOf, moduleOf };
+module.exports = { setup, scan, areaOf, moduleOf, extOf, LANG };

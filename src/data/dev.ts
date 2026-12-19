@@ -6,7 +6,7 @@ import type { ColorName, ElStyle } from './types';
 import type { N8nExecution, NotionTable, PullRequest, TermPreset } from '../platform';
 import { STEPS, metaOf, newStep, stepByType, type StepData } from './n8n';
 
-export const DEV_KINDS = ['tela', 'agente', 'dado', 'terminal', 'aovivo', 'github', 'pr', 'notion', 'clickup', 'crm', 'passo', 'n8n', 'codigo', 'arquivos', 'sessoes'] as const;
+export const DEV_KINDS = ['tela', 'agente', 'dado', 'terminal', 'aovivo', 'github', 'pr', 'notion', 'clickup', 'crm', 'passo', 'n8n', 'codigo', 'arquivos', 'sessoes', 'ambientes', 'banco'] as const;
 export type DevKind = (typeof DEV_KINDS)[number];
 export type Device = 'celular' | 'computador' | 'tablet';
 export type AgentTool = 'claude' | 'codex' | 'gemini' | 'cursor' | 'figma' | 'shadcn' | 'playground' | 'mcp' | 'api' | 'script';
@@ -35,6 +35,10 @@ export type DevData = {
   repo?: string; prs?: PullRequest[]; checked?: number; pr?: PullRequest; files?: { file: string; status: string; add: number; del: number }[];
   /* Base do Notion (cópia das linhas, visualização e agrupamento) */
   nt?: NotionTable; ntView?: 'tabela' | 'quadro' | 'lista'; ntGroup?: string; /** CRM conectado direto */ crmP?: 'hubspot' | 'pipedrive';
+  /* Central de nuvem: de onde ler os ambientes e qual base de dados (só identificadores; tokens ficam no cofre) */
+  vercel?: string; vercelTime?: string; vercelNome?: string; cloudflare?: string; cfNome?: string; sbRef?: string; sbNome?: string; ambiente?: 'producao' | 'staging' | 'dev';
+  /** Terminal: começar sozinho ao aparecer (botão Rodar). */
+  auto?: boolean;
   /* Automação (n8n): passo do fluxo e card do fluxo no n8n */
   step?: StepData; wfId?: string; wfUrl?: string; wfActive?: boolean; wfName?: string; execs?: N8nExecution[]; sent?: number;
 } & ElStyle;
@@ -49,10 +53,11 @@ export const TERM_PRESETS: Record<TermPreset, { label: string; glyph: string; c:
   gh: { label: 'GitHub CLI (login)', glyph: '⑂', c: 'cinza' },
   n8n: { label: 'n8n neste computador', glyph: '∞', c: 'rosa' },
   teleport: { label: 'Trazer sessão da nuvem', glyph: '☁', c: 'laranja' },
+  rodar: { label: 'Rodar o projeto', glyph: '▶', c: 'verde' },
 };
 
 export const DEVICE_SIZE: Record<Device, { w: number; h: number }> = { celular: { w: 200, h: 400 }, tablet: { w: 320, h: 420 }, computador: { w: 460, h: 320 } };
-export const DEV_SIZE: Record<DevKind, { w: number; h: number }> = { tela: DEVICE_SIZE.celular, agente: { w: 300, h: 230 }, dado: { w: 270, h: 200 }, terminal: { w: 560, h: 360 }, aovivo: { w: 320, h: 400 }, github: { w: 380, h: 420 }, pr: { w: 300, h: 210 }, notion: { w: 640, h: 420 }, clickup: { w: 640, h: 420 }, crm: { w: 760, h: 460 }, passo: { w: 230, h: 92 }, n8n: { w: 400, h: 380 }, codigo: { w: 640, h: 480 }, arquivos: { w: 300, h: 520 }, sessoes: { w: 420, h: 520 } };
+export const DEV_SIZE: Record<DevKind, { w: number; h: number }> = { tela: DEVICE_SIZE.celular, agente: { w: 300, h: 230 }, dado: { w: 270, h: 200 }, terminal: { w: 560, h: 360 }, aovivo: { w: 320, h: 400 }, github: { w: 380, h: 420 }, pr: { w: 300, h: 210 }, notion: { w: 640, h: 420 }, clickup: { w: 640, h: 420 }, crm: { w: 760, h: 460 }, passo: { w: 230, h: 92 }, n8n: { w: 400, h: 380 }, codigo: { w: 640, h: 480 }, arquivos: { w: 300, h: 520 }, sessoes: { w: 420, h: 520 }, ambientes: { w: 460, h: 560 }, banco: { w: 720, h: 500 } };
 
 export const TOOL_META: Record<AgentTool, { label: string; c: ColorName; glyph: string; run?: 'claude' | 'codex' | 'gemini' }> = {
   claude: { label: 'Claude', c: 'laranja', glyph: '✳', run: 'claude' },
@@ -129,6 +134,8 @@ export function newDev(kind: DevKind = 'tela', sample = true): DevData {
   if (kind === 'codigo') return { kind, title: 'Editor de código' };
   if (kind === 'arquivos') return { kind, title: 'Arquivos do projeto' };
   if (kind === 'sessoes') return { kind, title: 'Sessões na nuvem', repo: '' };
+  if (kind === 'ambientes') return { kind, title: 'Ambientes', repo: '' };
+  if (kind === 'banco') return { kind, title: 'Base de dados' };
   if (!sample) return kind === 'tela' ? { kind, title: 'Tela', device: 'celular', blocks: DEFAULT_BLOCKS.celular } : kind === 'agente' ? { kind, title: 'Agente', tool: 'claude', color: 'laranja' } : { kind, title: 'dados', source: 'arquivo' };
   if (kind === 'agente') return { kind, title: 'Agente', tool: 'claude', prompt: 'Descreva o que este passo faz…', inputs: ['Entrada'], outputs: ['Resultado'], color: 'laranja' };
   if (kind === 'dado') return { kind, title: 'tabela_vendas', source: 'bigquery', status: 'Ativo', owner: 'Equipe de dados', updated: 'Hoje', size: '1,2 GB', rows: '3,4 mi', values: [4, 6, 5, 8, 7, 9, 12, 10, 13] };
@@ -161,7 +168,7 @@ export function devFromSpec(kind: DevKind, p: Rec, base: Partial<DevData> = {}):
     const r = str(p.rota); if (r) d.route = r;
     const f = str(p.arquivo); if (f) d.file = f;
     const rt = str(p.pasta); if (rt) d.root = rt;
-  } else if (kind === 'terminal' || kind === 'aovivo' || kind === 'github' || kind === 'pr' || kind === 'codigo' || kind === 'arquivos' || kind === 'sessoes') {
+  } else if (kind === 'terminal' || kind === 'aovivo' || kind === 'github' || kind === 'pr' || kind === 'codigo' || kind === 'arquivos' || kind === 'sessoes' || kind === 'ambientes' || kind === 'banco') {
     const f = str(p.arquivo); if (f && kind === 'codigo') d.file = f;
     const rt = str(p.pasta); if (rt) d.root = rt;
     const pr = pick(p.ferramenta, Object.keys(TERM_PRESETS) as TermPreset[], { 'claude code': 'claude', chatgpt: 'codex', openai: 'codex', 'cursor-agent': 'cursor', bash: 'shell', powershell: 'shell', terminal: 'shell' });

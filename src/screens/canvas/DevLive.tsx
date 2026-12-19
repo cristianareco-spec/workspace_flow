@@ -79,7 +79,8 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
   const fs = d.fontSize ?? 12;
   useEffect(() => {
     if (!desktop?.term) return;
-    void desktop.term.attach(id).then((s) => setRunning(s.running));
+    // botão Rodar: o terminal já nasce executando o comando do projeto (uma vez só)
+    void desktop.term.attach(id).then((s) => { setRunning(s.running); if (d.auto) { update(id, { auto: false }); if (!s.running) void desktop!.term.start(id, { preset, cwd: d.root }).then(() => setRunning(true)).catch((e) => setErr(String((e as Error).message || e))); } });
     void desktop.term.presets().then((l) => setInstalled(Object.fromEntries(l.map((p) => [p.id, p.installed]))));
     return desktop.term.onExit((tid, code) => { if (tid === id) { setRunning(false); setExit(code); } });
   }, [id]);

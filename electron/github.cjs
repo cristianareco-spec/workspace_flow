@@ -41,6 +41,28 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     throw new Error('Conecte o GitHub: faça login no GitHub CLI (gh auth login) ou cole um token no card.');
   }
 
+  /** Escrita no GitHub (criar ramo, gravar arquivo). Só é chamada depois de confirmação numa janela do sistema (electron/nuvem.cjs). */
+  async function send(method, p, body) {
+    if (!/^(PUT|POST)$/.test(method) || !/^\/repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(contents\/[A-Za-z0-9_./%-]+|git\/refs)$/.test(p)) throw new Error('Operação não permitida.');
+    const json = JSON.stringify(body || {});
+    const token = readSecrets().github;
+    if (token) {
+      const r = await fetch('https://api.github.com' + p, { method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Trama', 'Content-Type': 'application/json' }, body: json });
+      if (r.status === 401) throw new Error('O token do GitHub não vale mais. Cole um novo no card.');
+      if (r.status === 403 || r.status === 404) throw new Error('O token do GitHub não tem permissão de escrita neste repositório.');
+      if (!r.ok) throw new Error(`GitHub respondeu ${r.status}.`);
+      return r.json();
+    }
+    if (await ghReady()) {
+      return new Promise((res, rej) => {
+        const c = execFile('gh', ['api', '-X', method, '-H', 'Accept: application/vnd.github+json', p.slice(1), '--input', '-'], { timeout: 30000, windowsHide: true, maxBuffer: 16 << 20 },
+          (err, out, se) => { if (err) rej(new Error(/409|422/.test(String(se)) ? 'GitHub respondeu 409.' : 'O GitHub CLI não conseguiu gravar neste repositório.')); else { try { res(JSON.parse(String(out))); } catch { res({}); } } });
+        c.stdin.end(json);
+      });
+    }
+    throw new Error('Conecte o GitHub: faça login no GitHub CLI (gh auth login) ou cole um token no card.');
+  }
+
   ipcMain.handle('github:status', async (e) => {
     trusted(e);
     const token = !!readSecrets().github;
@@ -134,6 +156,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     const files = await api(`/repos/${owner}/${repo}/pulls/${Number(number)}/files?per_page=100`);
     return files.map((f) => ({ file: f.filename, status: f.status, add: f.additions, del: f.deletions }));
   });
+  return { api, send };
 }
 
 /** owner/repo a partir do endereço do remoto do git (https ou ssh). */

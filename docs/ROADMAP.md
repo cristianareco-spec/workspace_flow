@@ -119,6 +119,10 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - Feito depois (edição visual): selecionar elementos na tela real (localhost), ajustar com o mouse e salvar na regra CSS; celular/tablet/desktop.
 - Não testado: depurador e edição visual dentro do app Windows instalado (testados com Node puro e no navegador); edição visual num projeto real com Vite/Next.
 - Limites: o índice de símbolos é por padrões de texto, não um language server (não entende tipos); depurador só JavaScript/TypeScript; a edição visual grava sozinha só em arquivos CSS, no resto entrega o pedido à IA.
+- Feito depois (central de nuvem): ambientes da Vercel, Cloudflare e GitHub; telas publicadas no quadro; base do Supabase só leitura com alteração confirmada; edição direta no GitHub por ramo; botão Rodar.
+- Não testado com contas reais: Vercel, Cloudflare e Supabase foram testados com respostas simuladas (formato das APIs conforme a documentação pública). Gravar no GitHub só foi testado simulado.
+- Limites: conexão por token colado (não é o login com um clique dos conectores do ChatGPT/Claude, que exige registrar o Trama como aplicativo em cada serviço); Google Cloud ainda não entra; a edição visual não grava em telas publicadas (só localhost); a lista de telas reconhece Next, Nuxt, SvelteKit, Astro e Remix.
+- Depois (nuvem): Google Cloud Run, logs de publicação e de erros, abrir pull request e juntar pelo card, login por OAuth, Neon/Postgres direto, comparar staging e produção lado a lado.
 - Depois: language server de TypeScript, trocar de ramo e puxar (pull) pelo card, edição visual gravando classes do Tailwind, arrastar para mover elementos.
 - Limite conhecido: não há API pública para ler a conversa de uma sessão do Claude Code na nuvem; o acompanhamento é pelos ramos no GitHub.
 

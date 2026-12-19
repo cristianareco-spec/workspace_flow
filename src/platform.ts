@@ -68,6 +68,18 @@ type Bridge = {
     onOpenCom: (cb: (id: string) => void) => () => void;
     disconnect: (id: string) => Promise<void>;
   };
+  /** Central de nuvem: ambientes publicados, base de dados e ramos no GitHub. Tokens ficam no cofre; a tela nunca os recebe. */
+  nuvem?: {
+    status: () => Promise<Record<CloudProvider, boolean>>;
+    setKey: (provedor: CloudProvider, token: string) => Promise<{ ok: boolean; quem: string }>;
+    projetos: () => Promise<CloudProjects>;
+    ambientes: (fonte: { repo?: string; vercel?: string; vercelTime?: string; cloudflare?: string }) => Promise<{ ambientes: CloudEnv[]; erros: string[]; at: number }>;
+    rotas: (repo: string, ref?: string) => Promise<{ rota: string; fixa: boolean }[]>;
+    ramo: (repo: string, base: string, nome: string) => Promise<{ ramo: string; root: string }>;
+    tabelas: (ref: string) => Promise<DbTable[]>;
+    linhas: (ref: string, esquema: string, tabela: string, limite?: number) => Promise<DbRows>;
+    sql: (ref: string, sql: string, opts: { escrever?: boolean; ambiente?: string; nome?: string }) => Promise<DbRows & { alterou: boolean }>;
+  };
   /** Modo desenvolvedor: mapa do projeto de código numa pasta (só leitura). */
   /** Workspace de programação: índice rico do projeto, árvore, abrir, buscar e salvar arquivos (só na pasta liberada). */
   proj: {
@@ -81,6 +93,8 @@ type Bridge = {
     commit: (root: string, mensagem: string) => Promise<ProjGit>;
     push: (root: string) => Promise<ProjGit>;
     env: (root: string) => Promise<{ arquivo: string; criado: boolean; ignorado: boolean; protegido: boolean }>;
+    /** Botão Rodar: comando que sobe o projeto e porta onde a interface aparece (null se não reconhece). */
+    run: (root: string) => Promise<RunCmd | null>;
     symbols: (root: string) => Promise<ProjSymbol[]>;
     rename: (root: string, de: string, para: string) => Promise<{ caminho: string }>;
     remove: (root: string, file: string) => Promise<{ ok: boolean }>;
@@ -174,7 +188,7 @@ type Bridge = {
 };
 
 export type AgentId = 'claude' | 'codex' | 'gemini';
-export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'npm' | 'gh' | 'n8n' | 'teleport';
+export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
 export type ProjSymbol = { nome: string; tipo: string; linha: number; trecho: string; arquivo: string };
 export type ProjPoint = { id: string; sha: string; quando: string; nome: string };
 export type DbgPause = { tipo: 'pausa'; arquivo: string; linha: number; motivo: 'erro' | 'parada'; pilha: { fn: string; arquivo: string; linha: number }[]; vars: { nome: string; valor: string; onde: string }[] };
@@ -268,3 +282,11 @@ export type DataResult = {
   fonte: string; total: number; prev?: number; serie: number[]; rotulos: string[];
   itens: { nome: string; valor: number; status?: string }[]; funil: { nome: string; valor: number }[]; at: number; colunas?: string[];
 };
+
+export type CloudProvider = 'vercel' | 'supabase' | 'cloudflare';
+export type CloudEnvKind = 'producao' | 'staging' | 'dev' | 'previa';
+export type CloudEnv = { id: string; provedor: 'vercel' | 'cloudflare' | 'github'; tipo: CloudEnvKind; nome: string; url: string; estado: 'ok' | 'erro' | 'construindo' | 'fila' | 'cancelado'; ramo: string; sha: string; msg: string; quando: string; autor: string };
+export type CloudProjects = { vercel: { id: string; nome: string; time: string; repo: string; framework: string }[]; cloudflare: { id: string; nome: string; tipo: 'pages' | 'worker'; url: string }[]; supabase: { ref: string; nome: string; regiao: string; estado: string }[]; erros: string[] };
+export type DbTable = { esquema: string; tabela: string; linhas: number; rls: boolean };
+export type DbRows = { colunas: string[]; linhas: (string | null)[][]; total: number };
+export type RunCmd = { comando: string; instalar: string; porta: number; motivo: string };
