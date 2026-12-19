@@ -209,24 +209,35 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
     const nid = uid();
     insert([{ id: nid, type: 'embed', position: { x: (me?.position.x ?? 0) + (me?.width ?? 640) + 80, y: me?.position.y ?? 0 }, width: 620, height: me?.height ?? 520, data: { service: 'site', url: real ? `http://localhost:${porta}` : `${window.location.origin}/exemplo-interface.html`, title: 'Interface ao vivo', root } } as TramaNode],
       [{ id: uid(), source: id, sourceHandle: 'r', target: nid, targetHandle: 'l', type: 'flow', data: { label: 'MOSTRA', tag: 'pill', color: 'verde' } } as TramaEdge]);
-    notify(!real ? 'Interface de exemplo ao lado. Toque em "Editar visual" para ajustar a tela com o mouse.' : `Interface em localhost:${porta}. Deixe o projeto rodando no terminal (npm run dev) e troque o endereço no card se a porta for outra.`);
+    notify(!real ? 'Interface de exemplo ao lado. Toque em "Editar visual" para ajustar a tela com o mouse.' : `Card da interface em localhost:${porta}. Ele espera o servidor e carrega sozinho; troque o endereço no card se a porta for outra.`);
     window.setTimeout(() => void rf.fitView({ nodes: [{ id }, { id: nid }], duration: 450, maxZoom: 1, padding: 0.1 }), 80);
   };
   /** Rodar: descobre o comando do projeto, abre um terminal já executando e a interface ao lado. */
+  /** Diagnóstico do Rodar: aparece quando falta algo neste computador (gerenciador, Node) ou a porta está ocupada. */
+  const [diag, setDiag] = useState<RunCmd | null>(null);
+  const iniciar = (cmd: RunCmd, usar?: 'npm' | 'instalar') => {
+    setDiag(null);
+    const feito = usar === 'npm' && cmd.alternativa ? { ...cmd, ...cmd.alternativa } : cmd;
+    const ja = rf.getNodes().find((n) => n.type === 'dev' && (n.data as DevData).kind === 'terminal' && (n.data as DevData).preset === 'rodar' && ((n.data as DevData).root ?? '') === root);
+    if (ja && usar) remove(ja.id);
+    if (ja && !usar) void rf.fitView({ nodes: [{ id }, { id: ja.id }], duration: 400, maxZoom: 1, padding: 0.1 });
+    else {
+      const me = rf.getNode(id), tid = uid();
+      insert([{ id: tid, type: 'dev', position: { x: me?.position.x ?? 0, y: (me?.position.y ?? 0) + (me?.height ?? 480) + 40 }, width: Math.max(480, me?.width ?? 640), height: 300, data: { kind: 'terminal', title: feito.comando, preset: 'rodar', root, auto: true, ...(usar ? { usar } : {}) } as DevData } as TramaNode],
+        [{ id: uid(), source: id, sourceHandle: 'b', target: tid, targetHandle: 't', type: 'flow', data: { label: 'RODA', tag: 'pill', color: 'verde' } } as TramaEdge]);
+      notify(`${usar === 'instalar' && cmd.instalarGerenciador ? `${cmd.instalarGerenciador}, depois ` : ''}${feito.instalar ? `${feito.instalar} e depois ` : ''}${feito.comando} · ${cmd.motivo}.${feito.porta ? ' A interface aparece no card ao lado quando o servidor responder.' : ''}`);
+    }
+    if (feito.porta) window.setTimeout(() => void verInterface(feito.porta), ja && !usar ? 0 : 500);
+  };
   const rodar = async () => {
     if (nuvemRoot) { notify('Este código está no GitHub: não roda neste computador. Salve e veja a prévia no card de Ambientes.'); return; }
     let cmd: RunCmd | null = { comando: 'npm run dev', instalar: '', porta: 5173, motivo: 'exemplo' };
     if (real) { try { cmd = await desktop!.proj.run(root); } catch (e) { setErr(errText(e)); return; } }
     if (!cmd) { notify('Não reconheci como rodar este projeto. Abri um terminal para você digitar o comando.'); terminal(); return; }
-    const ja = rf.getNodes().find((n) => n.type === 'dev' && (n.data as DevData).kind === 'terminal' && (n.data as DevData).preset === 'rodar' && ((n.data as DevData).root ?? '') === root);
-    if (ja) void rf.fitView({ nodes: [{ id }, { id: ja.id }], duration: 400, maxZoom: 1, padding: 0.1 });
-    else {
-      const me = rf.getNode(id), tid = uid();
-      insert([{ id: tid, type: 'dev', position: { x: me?.position.x ?? 0, y: (me?.position.y ?? 0) + (me?.height ?? 480) + 40 }, width: Math.max(480, me?.width ?? 640), height: 300, data: { kind: 'terminal', title: cmd.comando, preset: 'rodar', root, auto: true } as DevData } as TramaNode],
-        [{ id: uid(), source: id, sourceHandle: 'b', target: tid, targetHandle: 't', type: 'flow', data: { label: 'RODA', tag: 'pill', color: 'verde' } } as TramaEdge]);
-      notify(`Rodando ${cmd.instalar ? `${cmd.instalar} e depois ` : ''}${cmd.comando} · ${cmd.motivo}${cmd.porta ? ` · interface em localhost:${cmd.porta}` : ''}.`);
-    }
-    if (cmd.porta) window.setTimeout(() => void verInterface(cmd!.porta), ja ? 0 : 500);
+    const rodando = rf.getNodes().some((n) => n.type === 'dev' && (n.data as DevData).kind === 'terminal' && (n.data as DevData).preset === 'rodar' && ((n.data as DevData).root ?? '') === root);
+    // falta um programa, ou a porta já está em uso por outra coisa: mostra o que falta em vez de rodar e falhar
+    if (cmd.falta || (cmd.checks && !cmd.checks.portaLivre && !rodando)) { setDiag(cmd); return; }
+    iniciar(cmd);
   };
   const terminal = () => {
     const me = rf.getNode(id);
@@ -320,8 +331,19 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
   const lineAt = (d as DevData & { lineAt?: number }).lineAt;
   useEffect(() => {
     const ln = d.line; if (!ln) return;
-    const t = window.setTimeout(() => void loadCM().then((c) => { const i = shown.current.indexOf(active); const v = i >= 0 ? views.current[i] : null; if (!v || ln > v.state.doc.lines) return; const at = v.state.doc.line(ln).from; v.dispatch({ selection: { anchor: at }, effects: c.cm.EditorView.scrollIntoView(at, { y: 'center' }) }); v.focus(); }), 140);
-    return () => window.clearTimeout(t);
+    // O arquivo pode ainda estar carregando (editor recém-criado): tenta até a linha existir, centraliza e destaca por 2 s.
+    let t = 0, n = 0, off = false;
+    const ir = () => void loadCM().then((c) => {
+      if (off) return;
+      const i = shown.current.indexOf(active); const v = i >= 0 ? views.current[i] : null;
+      if (!v || ln > v.state.doc.lines) { if (++n < 25) t = window.setTimeout(ir, 140); return; }
+      const at = v.state.doc.line(ln).from;
+      v.dispatch({ selection: { anchor: at }, effects: c.cm.EditorView.scrollIntoView(at, { y: 'center' }) });
+      v.focus();
+      window.setTimeout(() => { try { const n0 = v.domAtPos(at).node; const el = (n0.nodeType === 1 ? (n0 as HTMLElement) : n0.parentElement)?.closest('.cm-line'); if (el) { el.classList.add('cd-alvo'); window.setTimeout(() => el.classList.remove('cd-alvo'), 2200); } } catch { /* linha fora da tela */ } }, 60);
+    });
+    t = window.setTimeout(ir, 140);
+    return () => { off = true; window.clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.line, lineAt, active]);
   useEffect(() => () => { keep(); for (const i of [0, 1]) { views.current[i]?.destroy(); views.current[i] = null; shown.current[i] = ''; } }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -463,6 +485,25 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
         })}
         <button className="cd-tab-add" title="Abrir outro arquivo (Ctrl+P)" aria-label="Abrir outro arquivo" onClick={() => abrirQuick('arq')}><Icon name="plus" size={13} /></button>
       </div>
+      {diag && (
+        <div className="cd-diag nodrag">
+          <b>{diag.falta ? `Falta ${diag.falta === 'node' ? 'o Node.js' : `o ${diag.falta}`} neste computador` : `A porta ${diag.porta} já está em uso`}</b>
+          <ul>
+            {diag.checks?.node != null && <li className={diag.checks.node ? 'ok' : 'no'}>Node.js {diag.checks.node ? 'instalado' : 'não encontrado'}</li>}
+            {diag.checks?.gerenciador != null && <li className={diag.checks.gerenciador ? 'ok' : 'no'}>{diag.gerenciador} {diag.checks.gerenciador ? 'instalado' : 'não encontrado (o projeto usa este gerenciador)'}</li>}
+            {diag.checks?.dependencias != null && <li className={diag.checks.dependencias ? 'ok' : 'av'}>Dependências {diag.checks.dependencias ? 'instaladas' : 'ainda não instaladas (o Trama instala antes de rodar)'}</li>}
+            {diag.checks && <li className={diag.checks.portaLivre ? 'ok' : 'no'}>Porta {diag.porta} {diag.checks.portaLivre ? 'livre' : 'ocupada: talvez o projeto já esteja rodando em outro terminal'}</li>}
+          </ul>
+          <div>
+            {diag.falta && diag.falta !== 'node' && diag.alternativa && <button className="op-btn p" onClick={() => iniciar(diag, 'npm')} title={`${diag.alternativa.instalar ? diag.alternativa.instalar + ' e depois ' : ''}${diag.alternativa.comando}`}>Usar npm</button>}
+            {diag.falta && diag.falta !== 'node' && diag.instalarGerenciador && <button className="op-btn" onClick={() => iniciar(diag, 'instalar')} title={diag.instalarGerenciador}>Instalar {diag.falta} e rodar</button>}
+            {diag.falta === 'node' && <button className="op-btn p" onClick={() => void desktop?.browser.open('https://nodejs.org/pt/download')}>Baixar o Node.js</button>}
+            {!diag.falta && <button className="op-btn p" onClick={() => { setDiag(null); void verInterface(diag.porta); }}>Ver a interface nessa porta</button>}
+            {!diag.falta && <button className="op-btn" onClick={() => iniciar(diag)}>Rodar mesmo assim</button>}
+            <button className="op-btn" onClick={() => setDiag(null)}>Fechar</button>
+          </div>
+        </div>
+      )}
       {err && <div className="cd-err">{err}</div>}
       <div className="cd-main">
         {tree && <MiniTree root={root} atual={active} onOpen={(f) => openTab(f)} onMoved={moved} onGone={(f) => { if (tabs.includes(f)) closeTab(f, true); void loadSyms(root); }} />}
@@ -521,7 +562,7 @@ export function useOpenFile(id: string, root: string) {
     const has = eds.find((n) => tabsOf(n as TramaNode).includes(file)) ?? (novo ? undefined : eds[0]);
     if (has) {
       const t = tabsOf(has as TramaNode);
-      update(has.id, { tabs: t.includes(file) ? t : [...t, file], file, line: line ?? 0 });
+      update(has.id, { tabs: t.includes(file) ? t : [...t, file], file, line: line ?? 0, lineAt: Date.now() } as Partial<DevData>);
       void rf.fitView({ nodes: [{ id: has.id }], duration: 400, maxZoom: 1, padding: 0.25 });
       return;
     }
@@ -555,7 +596,8 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
   const [hits, setHits] = useState<{ arquivo: string; linha: number; trecho: string }[] | null>(null);
   const openFile = useOpenFile(id, root);
   const list = useCallback(async (dir: string) => {
-    if (!real) { setDirs((s) => ({ ...s, [dir]: dir === '' ? DEMO_TREE : [] })); return; }
+    // 0.21: os arquivos de exemplo só aparecem no navegador. No app, sem pasta, o card fica vazio de verdade.
+    if (!real) { setDirs((s) => ({ ...s, [dir]: dir === '' && !desktop?.proj ? DEMO_TREE : [] })); return; }
     try { const r = await desktop!.proj.list(root, dir || '.'); setDirs((s) => ({ ...s, [dir]: r })); setErr(''); } catch (e) { setErr(errText(e)); }
   }, [real, root]);
   useEffect(() => { setDirs({}); setOpen(new Set()); void list(''); }, [list]);
@@ -574,7 +616,7 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
   const [msg, setMsg] = useState('');
   const [gitBusy, setGitBusy] = useState(false);
   const loadGit = useCallback(() => {
-    if (!real) { setGit(root ? null : DEMO_GIT); return; }
+    if (!real) { setGit(root || desktop?.proj ? null : DEMO_GIT); return; }
     void desktop!.proj.git(root).then(setGit).catch(() => setGit(null));
   }, [real, root]);
   useEffect(() => { loadGit(); if (!real) return; const t = window.setInterval(loadGit, 8000); window.addEventListener('focus', loadGit); return () => { window.clearInterval(t); window.removeEventListener('focus', loadGit); }; }, [loadGit, real]);
@@ -623,7 +665,7 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
     <div className="fx" onKeyDown={stop}>
       <div className="cd-hd">
         <span className="cd-badge" style={{ background: '#F59E0B' }}><Icon name="folder" size={12} /></span>
-        <span className="cd-name"><b className="ell">{d.title || 'Arquivos do projeto'}</b><small className="ell" title={root}>{root || 'Nenhuma pasta aberta'}</small></span>
+        <span className="cd-name"><b className="ell">{d.title || 'Arquivos do projeto'}</b><small className="ell" title={root}>{root || (desktop?.proj ? 'Nenhuma pasta aberta' : 'Exemplo: abra uma pasta no app de desktop')}</small></span>
         <button className="cd-btn" title="Preencher chaves do projeto (.env)" aria-label="Preencher chaves" onClick={() => void chaves()}><Icon name="plug" size={14} /></button>
         {root && <button className="cd-btn" title="Terminal nesta pasta" aria-label="Terminal nesta pasta" onClick={terminal}><Icon name="terminal" size={14} /></button>}
         <button className="cd-btn" title="Atualizar" aria-label="Atualizar" onClick={() => { setDirs({}); void list(''); open.forEach((p) => void list(p)); }}><Icon name="history" size={14} /></button>
@@ -636,7 +678,7 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
         {hits ? (hits.length ? hits.map((h, i) => (
           <button key={i} className="fx-hit" onClick={() => openFile(h.arquivo, h.linha || undefined)}><FileBadge file={h.arquivo} /><span><b className="ell">{h.arquivo}{h.linha ? `:${h.linha}` : ''}</b>{h.trecho && <small className="ell">{h.trecho}</small>}</span></button>
         )) : <div className="fx-empty">Nada encontrado.</div>) : rows('', 0)}
-        {!root && desktop?.proj && <button className="fx-pick" onClick={() => void pick()}><Icon name="folder" size={15} />Escolher pasta do projeto</button>}
+        {!root && desktop?.proj && <div className="fx-vazio"><p>Nenhuma pasta aberta. Escolha a pasta do seu projeto para ver os arquivos de verdade.</p><button className="fx-pick" onClick={() => void pick()}><Icon name="folder" size={15} />Escolher pasta do projeto</button></div>}
       </div>
       {git && (
         <div className={`fx-git nodrag nowheel${gitOpen ? ' on' : ''}`}>

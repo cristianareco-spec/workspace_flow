@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
+import { SEED_SPACES } from '../demo/seed';
+import { atalho } from '../data/atalho';
 import { canEdit, useMyRole } from '../data/account';
 import { Link, useNavigate } from 'react-router-dom';
 import { Shell, PageHeader } from '../components/Shell';
@@ -14,6 +16,7 @@ export default function Espacos() {
   const activity = useTrama((s) => s.activity);
   const boards = useTrama((s) => s.boards);
   const createSpace = useTrama((s) => s.createSpace);
+  const clearDemo = useTrama((s) => s.clearDemo);
   const navigate = useNavigate();
   const role = useMyRole();
   const [type, setType] = useState<'Todos' | 'Implantação' | 'Trilha'>('Todos');
@@ -36,7 +39,7 @@ export default function Espacos() {
               <Icon name="search" />
               <input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar espaços" placeholder="Buscar espaços e materiais"
                 style={{ flex: 1, border: 0, outline: 0, font: '400 14px var(--font)', background: 'transparent', minWidth: 0, color: 'var(--text)' }} />
-              <span className="mono">⌘K</span>
+              <span className="mono">{atalho('K')}</span>
             </label>
             <button className="btn" onClick={() => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`)}><Icon name="route" />Nova trilha</button>
             {canEdit(role) && <button className="btn p" onClick={() => setCreating(true)}><Icon name="plus" />Novo espaço</button>}
@@ -56,7 +59,8 @@ export default function Espacos() {
               <span style={{ width: 6, height: 6, borderRadius: '50%', background: HEALTH[h].color }} />{h}
             </button>
           ))}
-          <span className="mono t3" style={{ marginLeft: 'auto' }}>{list.length} {list.length === 1 ? 'ESPAÇO' : 'ESPAÇOS'}</span>
+          {spaces.some((x) => EXEMPLOS.has(x.id)) && <button className="chip" style={{ marginLeft: 'auto' }} title="Apaga os espaços e a atividade de demonstração. Os seus espaços ficam." onClick={() => { if (window.confirm('Apagar os espaços de exemplo e a atividade de demonstração? Os seus espaços continuam.')) clearDemo(); }}><Icon name="x" />Limpar exemplos</button>}
+          <span className="mono t3" style={{ marginLeft: spaces.some((x) => EXEMPLOS.has(x.id)) ? 0 : 'auto' }}>{list.length} {list.length === 1 ? 'ESPAÇO' : 'ESPAÇOS'}</span>
         </div>
 
         <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 320px', gap: 24, padding: '0 32px 24px' }}>
@@ -87,6 +91,7 @@ export default function Espacos() {
   );
 }
 
+const EXEMPLOS = new Set(SEED_SPACES.map((x) => x.id));
 const matches = (t: string, q: string) => t.toLowerCase().includes(q.toLowerCase());
 
 function SpaceCard({ s }: { s: Space }) {
@@ -117,7 +122,7 @@ function SpaceCard({ s }: { s: Space }) {
           {s.health && <span style={{ flex: 'none' }}><HealthTag health={s.health} /></span>}
           {s.draft && <span className="tag mono" style={{ flex: 'none', border: '1px dashed rgb(var(--fg-rgb) / .3)', background: 'transparent' }}>RASCUNHO</span>}
         </div>
-        <div className="row t2" style={{ gap: 8, fontSize: 13 }}><span className="tag mono">{s.kind.toUpperCase()}</span><span>{s.sub}</span></div>
+        <div className="row t2" style={{ gap: 8, fontSize: 13 }}><span className="tag mono">{(s.tipo ?? s.kind).toUpperCase()}</span>{EXEMPLOS.has(s.id) && <span className="tag mono sp-ex" title="Espaço de demonstração. Use Limpar exemplos para tirar.">EXEMPLO</span>}<span>{s.sub}</span></div>
         {s.pct != null && (
           <div className="row" style={{ gap: 10 }}>
             <div style={{ flex: 1, height: 4, borderRadius: 999, background: 'var(--surface-2)', overflow: 'hidden' }}>

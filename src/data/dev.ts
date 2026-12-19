@@ -41,7 +41,7 @@ export type DevData = {
   /* Raio-X (investigação com evidências) e QA (achados de quem usou o app) */
   pergunta?: string; alvo?: string; conclusao?: string; evid?: Evidencia[]; duvidas?: string[]; achados?: Achado[];
   /** Terminal: começar sozinho ao aparecer (botão Rodar). */
-  auto?: boolean;
+  auto?: boolean; /** Rodar com npm no lugar do gerenciador que falta, ou instalando o gerenciador antes. */ usar?: 'npm' | 'instalar';
   /* Automação (n8n): passo do fluxo e card do fluxo no n8n */
   step?: StepData; wfId?: string; wfUrl?: string; wfActive?: boolean; wfName?: string; execs?: N8nExecution[]; sent?: number;
 } & ElStyle;

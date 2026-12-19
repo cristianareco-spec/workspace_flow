@@ -691,3 +691,78 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 .ag-det { padding: 0 10px 10px 32px; font-size: 11.5px; line-height: 1.5; color: #C5CCDD; } .ag-det h6 { margin: 6px 0 2px; font: 700 9.5px var(--font); letter-spacing: .07em; text-transform: uppercase; color: var(--cd-mu); }
 .ag-det p, .ag-det ol { margin: 0; } .ag-det ol { padding-left: 16px; } .ag-mu { color: var(--cd-mu); }
 .ag-acts { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .ag-acts select { height: 24px; background: #0B0F16; border: 1px solid var(--cd-ln); border-radius: 6px; color: var(--cd-tx); font: 11px var(--font); }
+
+/* ---------- 0.21: edição visual (estado da regra, degradê, prévia do que será salvo) ---------- */
+.ve-aviso { margin: 4px 0 6px; padding: 7px 8px; border-radius: 8px; background: color-mix(in srgb, #F7C948 18%, transparent); color: var(--text); font-size: 11px; line-height: 1.4; }
+.ve-est { margin-top: 12px; } .ve-est select { flex: 1; min-width: 0; }
+.ve-diff { display: block; margin-top: 6px; white-space: pre-wrap; color: #2F9E63; font: 11px var(--mono, ui-monospace, Menlo, monospace); }
+
+/* ---------- 0.21: Rodar com diagnóstico, terminal que avisa falha e interface que espera o servidor ---------- */
+.cd-diag { flex: none; padding: 10px 12px; background: #2A2413; border-bottom: 1px solid #5A4A1C; color: #F4E7B8; font-size: 11.5px; }
+.cd-diag b { display: block; font-size: 12.5px; color: #FFE08A; margin-bottom: 6px; }
+.cd-diag ul { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.cd-diag li::before { content: '•'; display: inline-block; width: 14px; font-weight: 700; } .cd-diag li.ok::before { content: '✓'; color: #3DD68C; } .cd-diag li.no::before { content: '✕'; color: #FF6B6B; } .cd-diag li.av::before { content: '!'; color: #F7C948; }
+.cd-diag > div { display: flex; flex-wrap: wrap; gap: 6px; } .cd-diag .op-btn.p { background: #C6F135; color: #0B0F16; font-weight: 600; }
+.term-t small.term-bad { color: #FF8F8F; font-weight: 600; }
+.emb-wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; background: var(--surface-2); color: var(--text); font: 500 13px var(--font); }
+.emb-wait small { max-width: 320px; color: var(--text-3); font-size: 11.5px; line-height: 1.45; font-weight: 400; }
+.emb-wait i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent); animation: emb-spin .9s linear infinite; }
+@keyframes emb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .emb-wait i { animation: none; } }
+.cd-body .cm-line.cd-alvo { background: color-mix(in srgb, #C6F135 26%, transparent); transition: background .4s ease; }
+
+/* 0.21: fio do Conector enquanto arrasta de um card a outro */
+.fio-conector { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
+.fio-conector line { stroke: var(--accent, #4f7cff); stroke-width: 2; stroke-dasharray: 6 5; }
+.fio-conector circle { fill: var(--accent, #4f7cff); }
+.tool-c .react-flow__node { cursor: crosshair !important; }
+
+/* 0.21: checklist que se edita no próprio card */
+.chkl-in { width: 100%; min-width: 0; border: 0; border-bottom: 1px dashed var(--line, rgba(128,128,128,.35)); background: none; color: inherit; font: inherit; padding: 3px 0; outline: none; }
+.chkl-in:focus { border-bottom-color: var(--k-checklist); }
+.chkl-x { border: 0; background: none; color: var(--ink-3, #888); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 3px; opacity: 0; }
+.chkl-it:hover .chkl-x, .chkl-x:focus-visible { opacity: 1; }
+
+/* 0.21: busca e recentes no menu Criar aqui */
+.qmenu-top { display: flex; align-items: center; gap: 10px; padding: 4px 8px 6px; position: sticky; top: -6px; background: inherit; z-index: 2; }
+.qmenu-busca { flex: 1; min-width: 0; height: 30px; border-radius: 8px; border: 1px solid var(--line, rgba(128,128,128,.3)); background: var(--surface-2, transparent); color: inherit; font: inherit; padding: 0 10px; outline: none; }
+.qmenu-busca:focus { border-color: var(--accent, #4f7cff); }
+.qmenu-rec { padding: 0 2px 4px; }
+.qmenu-recs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 6px; }
+
+/* 0.21: Arquivos do projeto sem pasta */
+.fx-vazio { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 16px; text-align: center; color: var(--cd-mu); font-size: 12.5px; }
+.fx-vazio p { margin: 0; max-width: 240px; }
+
+/* 0.21: janela estreita. A barra de ferramentas vira só ícones para caber inteira. */
+.cv-tools { max-width: calc(100% - 16px); }
+@media (max-width: 1180px) {
+  .cv-tools > .float:last-child > .btn:not(.i), .cv-tools > .float:last-child > .tt > .btn:not(.i), .cv-tools > .float:last-child > span > .btn:not(.i) { font-size: 0; gap: 0; padding: 0 9px; }
+  .cv-tools > .float:last-child .kbd { display: none; }
+  .cv-tools > .float:last-child .divider-v { margin: 0 1px !important; }
+}
+@media (max-width: 860px) { .cv-tools > .float:last-child { max-width: 100%; overflow-x: auto; } }
+
+/* 0.21: nota longa cresce; o que ainda sobrar ganha "ver mais" */
+.note { position: relative; }
+.note-mais { position: absolute; right: 8px; bottom: 6px; border: 0; border-radius: 999px; padding: 2px 9px; font: 600 11px var(--font); cursor: pointer; background: var(--cfg, #333); color: var(--cbg, #fff); opacity: .88; }
+.note-mais:hover { opacity: 1; }
+/* 0.21: ao passar o mouse num card, os outros esmaecem pouco (antes pareciam desativados) */
+.dim-others .react-flow__node:not(:hover) .el, .dim-others .react-flow__node:not(:hover) .line-el { opacity: 0.78; }
+.dim-others .react-flow__edge .edge-path:not(.hot), .dim-others .edge-label:not(.hot) { opacity: 0.6; }
+
+/* 0.21: a barra da seta só aceita clique depois de 0,4 s, para o clique duplo cair na seta (rótulo) e não num botão */
+@keyframes edge-bar-espera { from { pointer-events: none; } to { pointer-events: auto; } }
+.edge-bar { animation: edge-bar-espera 0.4s step-end; }
+
+/* 0.21: Ajuda com busca; a lista de tópicos rola sozinha e a barra lateral do app fica parada */
+.guia { grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+.guia > .cfg-nav { overflow-y: auto; min-height: 0; scrollbar-width: thin; padding-right: 4px; }
+.guia-busca { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); position: sticky; top: 0; z-index: 1; flex: none; margin-bottom: 6px; }
+.guia-busca input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+.guia-busca:focus-within { border-color: var(--accent); }
+.guia .cfg-nav button { flex: none; text-align: left; }
+.sb-tema { margin-right: 2px; }
+
+/* 0.21: espaço de demonstração marcado na tela inicial */
+.sp-ex { border: 1px dashed rgb(var(--fg-rgb) / .3); background: transparent; }

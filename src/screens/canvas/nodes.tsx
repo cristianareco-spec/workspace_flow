@@ -187,6 +187,24 @@ export const NoteNode = memo(function NoteNode({ id, data, selected, width, heig
   const auto = !data.size || data.size === 'auto';
   useFitText(body, auto && !editing, [data.text, data.font, width, height]);
   const fixed = !auto ? { ['--fit' as string]: `${NOTE_PX[data.size as string] ?? 13}px` } : undefined;
+  // 0.21: texto que não cabe nem na fonte mínima faz a nota crescer (até 640 px). Passou disso, aparece "ver mais".
+  const rf = useReactFlow();
+  const [mais, setMais] = useState(false);
+  const sobra = () => { const el = body.current, c = el?.firstElementChild as HTMLElement | null; return el && c ? c.scrollHeight - el.clientHeight : 0; };
+  const crescer = (teto: number) => {
+    const el = body.current, card = el?.parentElement;
+    const falta = sobra();
+    if (!el || !card || falta <= 2) return;
+    const atual = card.offsetHeight;
+    const novo = Math.min(teto, atual + falta + 10);
+    if (novo > atual + 2) rf.updateNode(id, { height: novo, width: card.offsetWidth });
+  };
+  useEffect(() => {
+    if (editing || data.locked) return;
+    const t = window.setTimeout(() => { crescer(640); window.setTimeout(() => setMais(sobra() > 6), 60); }, 30);
+    return () => window.clearTimeout(t);
+  }, [data.text, editing]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = window.setTimeout(() => setMais(sobra() > 6), 80); return () => window.clearTimeout(t); }, [width, height]);
   return (
     <>
       <Resizer selected={selected && !data.locked} minWidth={120} minHeight={72} />
@@ -202,6 +220,7 @@ export const NoteNode = memo(function NoteNode({ id, data, selected, width, heig
             <EditArea value={data.text} placeholder="Escreva a nota" onDone={(v) => { update(id, { text: v }); setEditing(null); }} />
           ) : data.text ? <Markdown text={data.text} /> : <p className="note-ph">Duplo clique para escrever</p>}
         </div>
+        {mais && !editing && <button className="note-mais nodrag" onClick={(e) => { e.stopPropagation(); crescer(4000); window.setTimeout(() => setMais(sobra() > 6), 80); }} title="Mostrar a nota inteira">… ver mais</button>}
       </div>
     </>
   );
@@ -693,36 +712,53 @@ export const LinkNode = memo(function LinkNode({ id, data }: P<LinkData>) {
 export const ChecklistNode = memo(function ChecklistNode({ id, data }: P<ChecklistData>) {
   const born = useBorn(id);
   const { update } = useCanvasActions();
-  const done = data.items.filter((i) => i.done).length;
-  // O card mostra os 2 últimos concluídos e os 2 primeiros pendentes, como no design.
-  const doneIdx = data.items.map((it, i) => (it.done ? i : -1)).filter((i) => i >= 0).slice(data.full ? 0 : -2);
-  const openIdx = data.items.map((it, i) => (!it.done ? i : -1)).filter((i) => i >= 0).slice(0, data.full ? undefined : 2);
-  const shown = data.full ? data.items.map((_, i) => i) : [...doneIdx, ...openIdx];
-  const rest = data.items.length - shown.length;
-  const toggle = (i: number) => update(id, { items: data.items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)) });
+  const [novo, setNovo] = useState('');
+  const [titulo, setTitulo] = useState<string | null>(null);
+  const items = data.items ?? [];
+  const done = items.filter((i) => i.done).length;
+  // Resumido (modelos antigos): os 2 últimos concluídos e os 2 primeiros pendentes. Completo: todos, com campo para adicionar.
+  const doneIdx = items.map((it, i) => (it.done ? i : -1)).filter((i) => i >= 0).slice(data.full ? 0 : -2);
+  const openIdx = items.map((it, i) => (!it.done ? i : -1)).filter((i) => i >= 0).slice(0, data.full ? undefined : 2);
+  const shown = data.full ? items.map((_, i) => i) : [...doneIdx, ...openIdx];
+  const rest = items.length - shown.length;
+  const toggle = (i: number) => update(id, { items: items.map((it, j) => (j === i ? { ...it, done: !it.done } : it)) });
+  const tirar = (i: number) => update(id, { items: items.filter((_, j) => j !== i) });
+  const somar = () => { const t = novo.trim(); if (!t) return; update(id, { items: [...items, { t, done: false }], full: true }); setNovo(''); };
+  const fechaTitulo = () => { if (titulo != null) { update(id, { title: titulo.trim() || data.title }); setTitulo(null); } };
   return (
-    <div className={`card el pad12${born}`} style={{ width: 280, padding: 12 }}>
+    <div className={`card el pad12 chkl${born}`} style={{ width: 280, padding: 12 }}>
       <Corners />
       <Ports />
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
-        <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+        <span className="row" style={{ gap: 6, flexWrap: 'nowrap', minWidth: 0, flex: 1 }}>
           <Icon name="check" style={{ color: 'var(--k-checklist)' }} />
-          <span style={{ fontWeight: 600 }}>{data.title}</span>
+          {titulo != null
+            ? <input className="chkl-in nodrag" autoFocus value={titulo} onChange={(e) => setTitulo(e.target.value)} onBlur={fechaTitulo}
+                onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') fechaTitulo(); if (e.key === 'Escape') setTitulo(null); }} style={{ fontWeight: 600 }} aria-label="Título do checklist" />
+            : <span className="ell" style={{ fontWeight: 600 }} title="Clique duplo para renomear" onDoubleClick={(e) => { e.stopPropagation(); setTitulo(data.title); }}>{data.title}</span>}
         </span>
-        <span className="mono t2">{done} DE {data.items.length}</span>
+        <span className="mono t2" style={{ flex: 'none' }}>{done} DE {items.length}</span>
       </div>
       <div style={{ height: 4, borderRadius: 999, background: 'var(--surface-2)', marginTop: 10, overflow: 'hidden' }}>
-        <div style={{ width: `${(done / data.items.length) * 100}%`, height: '100%', background: 'var(--k-checklist)', transition: 'width 220ms var(--ease)' }} />
+        <div style={{ width: `${items.length ? (done / items.length) * 100 : 0}%`, height: '100%', background: 'var(--k-checklist)', transition: 'width 220ms var(--ease)' }} />
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 10, fontSize: 13, lineHeight: '18px' }}>
         {shown.map((i) => (
-          <button key={i} className={`row nodrag ${data.items[i].done ? 't2' : ''}`} onClick={() => toggle(i)}
-            style={{ gap: 8, flexWrap: 'nowrap', border: 0, background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
-            <span className={`chk ${data.items[i].done ? 'on' : ''}`}>{data.items[i].done && <Icon name="ok" size={10} style={{ strokeWidth: 3 }} />}</span>
-            {data.items[i].t}
-          </button>
+          <div key={i} className="row chkl-it" style={{ gap: 4, flexWrap: 'nowrap' }}>
+            <button className={`row nodrag ${items[i].done ? 't2' : ''}`} onClick={() => toggle(i)} aria-pressed={items[i].done}
+              style={{ gap: 8, flexWrap: 'nowrap', border: 0, background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', flex: 1, minWidth: 0, color: 'inherit', font: 'inherit' }}>
+              <span className={`chk ${items[i].done ? 'on' : ''}`}>{items[i].done && <Icon name="ok" size={10} style={{ strokeWidth: 3 }} />}</span>
+              <span style={{ textDecoration: items[i].done ? 'line-through' : undefined }}>{items[i].t}</span>
+            </button>
+            {data.full && <button className="chkl-x nodrag" onClick={() => tirar(i)} aria-label={`Remover ${items[i].t}`} title="Remover item">×</button>}
+          </div>
         ))}
-        {rest > 0 && <div className="mono t3">+{rest} {rest === 1 ? 'ITEM' : 'ITENS'}</div>}
+        {rest > 0 && <button className="mono t3 nodrag" style={{ border: 0, background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer' }} onClick={() => update(id, { full: true })} title="Mostrar todos">+{rest} {rest === 1 ? 'ITEM' : 'ITENS'}</button>}
+        {data.full && (
+          <input className="chkl-in nodrag" value={novo} placeholder="Adicionar item e Enter" aria-label="Adicionar item"
+            onChange={(e) => setNovo(e.target.value)} onBlur={somar}
+            onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); somar(); } if (e.key === 'Escape') { setNovo(''); (e.target as HTMLInputElement).blur(); } }} />
+        )}
       </div>
     </div>
   );

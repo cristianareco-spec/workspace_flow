@@ -43,7 +43,26 @@ export function aplicarTrocas(texto: string, trocas: Troca[]): { texto: string; 
 /* ---------- Raio-X: pergunta → evidências conferidas → o que ainda não se sabe ---------- */
 export type Evidencia = { arquivo: string; linha: number; trecho: string; nota?: string; /** true = o trecho está mesmo nessa linha do arquivo */ ok?: boolean; busca?: boolean };
 
-const VAZIAS = new Set('a o as os um uma de da do das dos e ou em no na nos nas para por com como que se é ser the of to in on and or how does do is are what where when why onde quando qual quais funciona funcionam feito feita faz fazem acontece esse essa este esta isso isto meu minha seu sua app sistema codigo código'.split(' '));
+const VAZIAS = new Set(('a o as os um uma uns umas de da do das dos e ou em no na nos nas num numa para pra por pelo pela com sem sob sobre entre ate até que se e é sao são ser foi tem ter ha há mais menos muito '
+  + 'como onde quando qual quais quem quanto porque por que fica ficam ficar esta está estao estão vai vem faz fazem feito feita funciona funcionam acontece usa usado usada chama chamado mostra aparece '
+  + 'esse essa esses essas este esta estes estas isso isto aquele aquela meu minha seu sua nosso nossa dele dela ele ela eles elas eu voce você '
+  + 'the of to in on and or how does do is are was what where when why which who it this that with for from '
+  + 'app sistema codigo código projeto arquivo botao botão tela pagina página').split(' '));
+/** Arquivos que só fazem barulho numa busca por "como isso funciona": travas de dependência, saídas de build, minificados. */
+export function ruido(file: string): boolean {
+  const f = String(file ?? '').replace(/\\/g, '/');
+  return /(^|\/)(node_modules|dist|build|out|coverage|vendor|\.git|\.next|\.nuxt|\.svelte-kit|\.turbo|\.cache|__pycache__)(\/|$)/i.test(f)
+    || /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|composer\.lock|Cargo\.lock|poetry\.lock|Gemfile\.lock|uv\.lock)$/i.test(f)
+    || /\.(min\.(js|css)|map|lock|snap|svg|png|jpe?g|gif|ico|woff2?|ttf|pdf)$/i.test(f);
+}
+/** Frases que valem ouro na busca: o que está entre aspas e nomes com inicial maiúscula em sequência ("Agendar demonstração"). */
+export function frases(pergunta: string): string[] {
+  const q = String(pergunta ?? '');
+  const out: string[] = [];
+  for (const m of q.matchAll(/["“']([^"”']{3,60})["”']/g)) out.push(m[1].trim());
+  for (const m of q.matchAll(/\p{Lu}[\p{L}\p{N}]+(?:\s+[\p{L}\p{N}]{3,}){1,3}/gu)) if (m.index && m.index > 0) out.push(m[0].trim());
+  return [...new Set(out)].slice(0, 3);
+}
 /** Palavras que valem a busca, tiradas da pergunta (as mais longas primeiro, no máximo 5). */
 export function termos(pergunta: string): string[] {
   const seen = new Set<string>();

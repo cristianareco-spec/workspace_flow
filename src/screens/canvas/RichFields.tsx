@@ -191,9 +191,9 @@ export function RichFields({ sel, set }: { sel: TramaNode[]; set: (patch: Record
       {one && (k === 'medidor' || k === 'interruptor' || k === 'metrica') && <Row label="Legenda"><Txt id={id} value={(v.sub as string) ?? ''} onDone={(x) => set({ sub: x.trim() || undefined })} /></Row>}
       {k === 'interruptor' && <Row label="Estado"><Toggle on={!!v.on} label={v.on ? 'Ligado' : 'Desligado'} onChange={(x) => set({ on: x })} /></Row>}
       {one && k === 'status' && (
-        <Row label="Itens (nome | status | valor)">
-          <Txt id={id} area rows={5} value={((v.items as { t: string; s?: string; v?: string }[]) ?? []).map((i) => [i.t, i.s ?? '', i.v ?? ''].join(' | ').replace(/( \| )+$/, '')).join('\n')}
-            onDone={(x) => set({ items: x.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [a, b, c] = l.split('|').map((y) => y.trim()); return { t: a, ...(b ? { s: b } : {}), ...(c ? { v: c } : {}) }; }) })} />
+        <Row label="Itens (nome | valor | status)">
+          <Txt id={id} area rows={5} placeholder="checkout-api | 980 ms | Alerta" value={((v.items as { t: string; s?: string; v?: string }[]) ?? []).map((i) => [i.t, i.v ?? '', i.s ?? ''].join(' | ').replace(/( \| )+$/, '')).join('\n')}
+            onDone={(x) => set({ items: x.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [a, b, c] = l.split('|').map((y) => y.trim()); return { t: a, ...(b ? { v: b } : {}), ...(c ? { s: c } : {}) }; }) })} />
         </Row>
       )}
     </>

@@ -1,6 +1,6 @@
 // Edição visual → código (0.19): o remendo de CSS troca só o que precisa, sem bagunçar o arquivo.
 // Uso: node tests/css-patch-0.19.mjs   (Node 22.18+ lê o .ts direto)
-import { findRule, patchCss } from '../src/data/cssPatch.ts';
+import { coresDoDegrade, escolherRegra, estadoDe, estadosCom, findRule, patchCss, semEstado, trocarCorDoDegrade } from '../src/data/cssPatch.ts';
 const r = {};
 const a = `.btn { height: 34px; padding: 0 12px; color: #111; }\n/* .btn { fake } */\n.card,\n.painel > .item {\n  padding: 8px;\n  background: #fff\n}\n@media (max-width: 480px) {\n  .btn { height: 40px; }\n}\n`;
 let t = patchCss(a, '.btn', { padding: '0 20px', 'border-radius': '12px' });
@@ -20,6 +20,19 @@ r.ultimaVence = (() => { const s = '.a { color: red; }\n.a { color: blue; }'; re
 r.important = patchCss('.a { color: red !important; }', '.a', { color: 'blue' }) === '.a { color: blue !important; }';
 r.naoConfundeProp = patchCss('.a { background-color: red; }', '.a', { color: 'blue' }) === '.a { background-color: red; color: blue; }';
 r.naoAcha = findRule(a, '.inexistente') === null;
+// 0.21 (achado A1 do QA): com o mouse em cima, a regra :hover também "casa". A mudança vai para a regra base.
+const el = { classes: ['btn-primary'], id: '' };
+const regras = [{ selector: '.btn-primary', file: '/p/src/index.css' }, { selector: '.btn-primary:hover', file: '/p/src/index.css' }, { selector: '.btn-primary:focus-visible, .btn-primary:active', file: '/p/src/index.css' }];
+r.estado = estadoDe('.a:hover') === 'hover' && estadoDe('.a, .a:hover') === 'normal' && estadoDe('.a:focus-visible') === 'focus' && estadoDe('.hoverable') === 'normal' && estadoDe('.a:disabled') === 'disabled';
+r.baseMesmoComHover = escolherRegra(regras, el)?.selector === '.btn-primary';
+r.hoverSoSePedir = escolherRegra(regras, el, 'hover')?.selector === '.btn-primary:hover';
+r.estadosDisponiveis = estadosCom(regras, el).join() === 'normal,hover,focus';
+r.soHoverNaoVale = escolherRegra([{ selector: '.x:hover', file: '/p/a.css' }], { classes: ['x'] }) === null;
+r.semEstado = semEstado('.a:hover > .b:focus-visible') === '.a > .b';
+r.ignoraBiblioteca = escolherRegra([{ selector: '.btn', file: '/p/node_modules/x.css' }, { selector: 'body', file: '/p/a.css' }], { classes: ['btn'] }) === null;
+const g = 'linear-gradient(135deg, rgb(124, 92, 255), rgb(59, 91, 219))';
+r.degrade = coresDoDegrade(g).length === 2 && coresDoDegrade('none').length === 0 && coresDoDegrade('url(a.png)').length === 0;
+r.trocaDegrade = trocarCorDoDegrade(g, 1, '#000000') === 'linear-gradient(135deg, rgb(124, 92, 255), #000000)';
 const ok = Object.values(r).every((v) => v === true);
 console.log(JSON.stringify({ ok, ...r }));
 process.exit(ok ? 0 : 1);

@@ -34,7 +34,9 @@ type State = {
   saveBoard: (id: string, board: Board) => void;
   /** Troca o quadro inteiro vindo de fora da tela (IA, MCP, importação); o canvas aberto recarrega. */
   replaceBoard: (id: string, board: Pick<Board, 'nodes' | 'edges'>) => void;
-  createSpace: (name?: string, kind?: SpaceKind) => string;
+  createSpace: (name?: string, kind?: SpaceKind, tipo?: string) => string;
+  /** Apaga os espaços e a atividade de demonstração, deixando só o que é seu. */
+  clearDemo: () => void;
   renameSpace: (id: string, name: string) => void;
   updateSpace: (id: string, patch: Partial<Space>) => void;
   deleteSpace: (id: string) => void;
@@ -93,20 +95,32 @@ export const useTrama = create<State>()(
       aiLog: [],
       saveBoard: (id, board) => set((s) => ({ boards: { ...s.boards, [id]: { ...s.boards[id], ...board } } })),
       replaceBoard: (id, board) => set((s) => ({ boards: { ...s.boards, [id]: { ...s.boards[id], ...board, rev: (s.boards[id]?.rev ?? 0) + 1 } } })),
-      createSpace: (name = 'Novo espaço', kind = 'Implantação') => {
+      createSpace: (pedido = 'Novo espaço', kind = 'Implantação', tipo) => {
         const id = newId('espaco');
+        // 0.21: nomes não se repetem ("Novo espaço", "Novo espaço 2"…) e a criação entra na atividade.
+        const usados = new Set(get().spaces.map((x) => x.name));
+        let name = pedido;
+        for (let i = 2; usados.has(name); i++) name = `${pedido} ${i}`;
         const first = config.phases[0];
         set((s) => ({
           spaces: [
             kind === 'Trilha'
               ? { id, name, kind, owner: get().me, meta: 'RASCUNHO', sub: 'Trilha de treinamento', draft: true, thumb: [1, 1, 1, 1, 1] }
-              : { id, name, kind, phase: first, health: 'No prazo', pct: 0, owner: get().me, meta: 'SEM DATA', sub: first ? `Fase ${first}` : '', thumb: config.phases.map(() => 1), current: 0 },
+              : { id, name, kind, tipo, phase: first, health: 'No prazo', pct: 0, owner: get().me, meta: 'SEM DATA', sub: tipo ? 'Espaço novo' : first ? `Fase ${first}` : '', thumb: config.phases.map(() => 1), current: 0 },
             ...s.spaces,
           ],
           boards: { ...s.boards, [id]: { nodes: [], edges: [] } },
+          activity: [{ who: s.me, label: (s.people[s.me]?.name ?? 'Você').split(' ')[0], what: kind === 'Trilha' ? 'criou a trilha' : 'criou o espaço', obj: name, where: (tipo ?? kind).toUpperCase(), when: now() }, ...s.activity].slice(0, 60),
         }));
         return id;
       },
+      clearDemo: () => set((s) => {
+        const fora = new Set(SEED_SPACES.map((x) => x.id));
+        const boards = { ...s.boards };
+        for (const k of Object.keys(boards)) if (fora.has(k.split('~')[0])) delete boards[k];
+        const demo = new Set(SEED_ACTIVITY.map((a) => `${a.who}|${a.what}|${a.obj}|${a.where}`));
+        return { spaces: s.spaces.filter((x) => !fora.has(x.id)), boards, activity: s.activity.filter((a) => !demo.has(`${a.who}|${a.what}|${a.obj}|${a.where}`)) };
+      }),
       renameSpace: (id, name) => set((s) => ({ spaces: s.spaces.map((x) => (x.id === id ? { ...x, name } : x)) })),
       updateSpace: (id, patch) => set((s) => ({ spaces: s.spaces.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
       deleteSpace: (id) => set((s) => {

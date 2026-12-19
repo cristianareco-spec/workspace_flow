@@ -669,7 +669,7 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
   });
   const set = (key: keyof typeof f) => (e: { target: { value: string } }) => setF((o) => ({ ...o, [key]: e.target.value }));
   const nums = (t: string) => t.split(/[;,\s]+/).map((x) => Number(x.replace(',', '.'))).filter((x) => Number.isFinite(x));
-  const save = () => onDone({
+  const build = () => ({
     title: f.title.trim() || data.title, sub: f.sub.trim() || undefined, unit: f.unit.trim() || undefined, ...(k === 'cartaz' ? { img: f.img } : {}), trend: f.trend.trim() || undefined, dark: f.dark || undefined,
     ...(hasValue && f.value.trim() !== '' && Number.isFinite(Number(f.value.replace(',', '.'))) ? { value: Number(f.value.replace(',', '.')) } : {}),
     ...(hasRange ? { min: Number(f.min) || 0, max: Number(f.max) || 100 } : {}),
@@ -679,9 +679,13 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
     ...(k === 'barras' || k === 'linha' || k === 'calendario' ? { labels: f.labels.split(',').map((x) => x.trim()).filter(Boolean) } : {}),
     ...(hasRows ? { items: f.rows.split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((r) => r[0]).map(([t, v, st]) => ({ t, ...(v ? { v } : {}), ...(st ? { s: st } : {}) })) } : {}),
   });
-  const key = (e: React.KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Escape') onDone(null); if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save(); };
+  const cancelou = useRef(false);
+  const save = () => { if (!cancelou.current) onDone(build()); };
+  /** Sair do formulário (clicar no painel lateral, no quadro ou em outro card) grava e fecha: o card e o painel nunca editam ao mesmo tempo. */
+  const sair = (e: React.FocusEvent<HTMLDivElement>) => { const para = e.relatedTarget as Node | null; if (para && e.currentTarget.contains(para)) return; save(); };
+  const key = (e: React.KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Escape') { cancelou.current = true; onDone(null); } if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save(); };
   return (
-    <div className="wg-edit nodrag nowheel" onDoubleClick={(e) => e.stopPropagation()} onKeyDown={key}>
+    <div className="wg-edit nodrag nowheel" onDoubleClick={(e) => e.stopPropagation()} onKeyDown={key} onBlur={sair}>
       <input value={f.title} onChange={set('title')} placeholder="Título" aria-label="Título" autoFocus />
       <input value={f.sub} onChange={set('sub')} placeholder={k === 'pessoa' ? 'Cargo' : k === 'persona' ? 'Perfil (idade, profissão, cidade)' : 'Detalhe'} aria-label="Detalhe" />
       {hasValue && <div className="row" style={{ gap: 6 }}><input value={f.value} onChange={set('value')} placeholder="Valor" aria-label="Valor" /><input value={f.unit} onChange={set('unit')} placeholder="Unidade" aria-label="Unidade" />{k === 'metrica' && <input value={f.trend} onChange={set('trend')} placeholder="+8%" aria-label="Tendência" />}</div>}

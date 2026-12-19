@@ -126,9 +126,10 @@ const falha = async (f) => { try { await f(); return ''; } catch (e) { return St
   // comando de rodar
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-rodar-'));
   const mk = (nome, arquivos) => { const d = path.join(tmp, nome); fs.mkdirSync(d); for (const [f, t] of Object.entries(arquivos)) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); } return d; };
-  const next = rodar.detect(mk('next', { 'package.json': JSON.stringify({ scripts: { dev: 'next dev', start: 'next start' }, dependencies: { next: '15' } }), 'pnpm-lock.yaml': '' }));
-  const vite = rodar.detect(mk('vite', { 'package.json': JSON.stringify({ scripts: { dev: 'vite --port 4000' }, devDependencies: { vite: '5' } }), 'node_modules/x': '' }));
-  r.rodarNext = next.comando === 'pnpm run dev' && next.instalar === 'pnpm install' && next.porta === 3000 && rodar.linha(next, false) === 'pnpm install && pnpm run dev' && rodar.linha(next, true) === 'pnpm install; if ($?) { pnpm run dev }';
+  const tem = { existe: () => true };
+  const next = rodar.detect(mk('next', { 'package.json': JSON.stringify({ scripts: { dev: 'next dev', start: 'next start' }, dependencies: { next: '15' } }), 'pnpm-lock.yaml': '' }), tem);
+  const vite = rodar.detect(mk('vite', { 'package.json': JSON.stringify({ scripts: { dev: 'vite --port 4000' }, devDependencies: { vite: '5' } }), 'node_modules/x': '' }), tem);
+  r.rodarNext = next.comando === 'pnpm run dev' && next.instalar === 'pnpm install' && next.porta === 3000 && rodar.linha(next, false).startsWith('pnpm install && pnpm run dev || ') && rodar.linha(next, true).startsWith('$t = 0; pnpm install; if ($?) { pnpm run dev; if (-not $?) { $t = 1 } } else { $t = 1 };');
   r.rodarVite = vite.comando === 'npm run dev' && vite.instalar === '' && vite.porta === 4000;
   r.rodarOutros = rodar.detect(mk('dj', { 'manage.py': '' })).porta === 8000 && rodar.detect(mk('api', { 'main.py': '', 'requirements.txt': 'fastapi\n' })).comando === 'uvicorn main:app --reload' && rodar.detect(mk('vazio', { 'x.txt': '' })) === null;
   fs.rmSync(tmp, { recursive: true, force: true });

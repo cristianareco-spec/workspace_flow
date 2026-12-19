@@ -97,13 +97,16 @@ function setup({ getMain, DATA }) {
     s.logQ += `\n===== ${new Date().toISOString()} · ${PRESETS[preset].name} · ${cwd} =====\n`;
     let typed = false;
     const rodar = require('./rodar.cjs');
-    const cmdLine = preset === 'rodar' ? rodar.linha(rodar.detect(cwd), /pwsh|powershell/i.test(sh.file)) : PRESETS[preset].cmd;
+    const usar = opts.usar === 'npm' || opts.usar === 'instalar' ? opts.usar : undefined;
+    const cmdLine = preset === 'rodar' ? rodar.linha(rodar.detect(cwd, { usar }), /pwsh|powershell/i.test(sh.file)) : PRESETS[preset].cmd;
     const typeCmd = () => { if (typed || !cmdLine) return; typed = true; p.write(cmdLine + '\r'); };
     p.onData((d) => {
       s.buf = (s.buf + d).slice(-MAX_BUF);
       s.logQ += d;
       if (s.logQ.length > 8000) flushLog(key, s);
       send('term:data', key, d);
+      // o comando do botão Rodar falhou (programa ausente, erro de instalação, servidor caiu): avisa o card
+      if (preset === 'rodar' && !s.failed && s.buf.slice(-600).includes(rodar.MARCA)) { s.failed = true; send('term:fail', key); }
       if (!typed) setTimeout(typeCmd, 250);
     });
     setTimeout(typeCmd, 1500);
@@ -115,7 +118,7 @@ function setup({ getMain, DATA }) {
   ipcMain.handle('term:attach', (e, id) => {
     trusted(e);
     const s = sessions.get(safeId(id));
-    return s ? { buffer: s.buf, running: s.alive, preset: s.preset, cwd: s.cwd } : { buffer: '', running: false };
+    return s ? { buffer: s.buf, running: s.alive, preset: s.preset, cwd: s.cwd, failed: !!s.failed } : { buffer: '', running: false };
   });
   ipcMain.on('term:write', (e, id, data) => {
     if (e.sender !== getMain()?.webContents) return;

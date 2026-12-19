@@ -135,7 +135,7 @@ type Bridge = {
   /** Terminais de verdade nos cards (pty). Só abrem quando a pessoa clica em Iniciar. */
   term: {
     presets: () => Promise<{ id: TermPreset; name: string; installed: boolean }[]>;
-    start: (id: string, opts: { preset?: TermPreset; cwd?: string; cols?: number; rows?: number }) => Promise<TermState>;
+    start: (id: string, opts: { preset?: TermPreset; cwd?: string; cols?: number; rows?: number; usar?: 'npm' | 'instalar' }) => Promise<TermState>;
     attach: (id: string) => Promise<TermState>;
     write: (id: string, data: string) => void;
     resize: (id: string, cols: number, rows: number) => void;
@@ -143,6 +143,8 @@ type Bridge = {
     clear: (id: string) => Promise<boolean>;
     onData: (cb: (id: string, data: string) => void) => () => void;
     onExit: (cb: (id: string, code: number) => void) => () => void;
+    /** O comando do botão Rodar falhou (o terminal continua aberto). */
+    onFail?: (cb: (id: string) => void) => () => void;
   };
   /** Dados conectados para os gráficos: Meta Ads, Google Ads, ClickUp e planilha CSV (chaves no cofre). */
   dados: {
@@ -205,7 +207,7 @@ export type DbgPause = { tipo: 'pausa'; arquivo: string; linha: number; motivo: 
 export type DbgEvent = DbgPause | { tipo: 'saida'; texto: string; erro?: boolean } | { tipo: 'rodando' } | { tipo: 'fim'; codigo: number | null };
 export type ProjGit = { ramo: string; aFrente: number; atras: number; remoto: boolean; total: number; arquivos: { st: string; file: string; segredo: boolean }[] };
 export type GhBranch = { nome: string; agente: string; sha: string; msg: string; autor: string; quando: string; aFrente: number; atras: number; commits: { sha: string; msg: string; quando: string }[]; arquivos: { file: string; status: string; add: number; del: number; patch?: string }[]; pr?: { number: number; url: string; state: string; draft: boolean }; url: string };
-export type TermState = { buffer: string; running: boolean; preset?: TermPreset; cwd?: string };
+export type TermState = { buffer: string; running: boolean; preset?: TermPreset; cwd?: string; failed?: boolean };
 export type GitInfo = { branch: string; changed: { st: string; file: string }[]; commits: { hash: string; author: string; when: string; msg: string }[]; remote: string };
 export type DevChange = { files: { file: string; kind: string }[]; scan: ProjectScan; git: GitInfo | null; at: number };
 export type PullRequest = {
@@ -300,4 +302,11 @@ export type CloudProjects = { vercel: { id: string; nome: string; time: string; 
 export type CloudPr = { numero: number; titulo: string; url: string; rascunho: boolean };
 export type DbTable = { esquema: string; tabela: string; linhas: number; rls: boolean };
 export type DbRows = { colunas: string[]; linhas: (string | null)[][]; total: number };
-export type RunCmd = { comando: string; instalar: string; porta: number; motivo: string };
+export type RunCmd = {
+  comando: string; instalar: string; porta: number; motivo: string;
+  /** npm, pnpm, yarn ou bun (projetos JavaScript) */ gerenciador?: string;
+  /** programa que o comando precisa e não está instalado neste computador */ falta?: string;
+  /** caminho com npm quando o gerenciador do projeto não está instalado */ alternativa?: { comando: string; instalar: string } | null;
+  instalarGerenciador?: string;
+  checks?: { node: boolean | null; gerenciador: boolean | null; dependencias: boolean | null; portaLivre: boolean };
+};

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { atalho } from '../../data/atalho';
 import { pegarEstrategia } from '../../data/marketing';
 import { canEdit, useMyRole } from '../../data/account';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -47,19 +48,18 @@ import { newScene, type SceneData } from '../../data/scene';
 import { newBuild, type BuildData, type BuildKind } from '../../data/build';
 import { inkVar } from './sketch';
 import { EdgeMarkers, edgeTypes } from './edges';
-import { Inspector, MapAndZoom, QUICK, QuickMenu, StructurePanel, TopBar, Toolbar, type QuickKind, type Tool, type View } from './Chrome';
+import { Inspector, MapAndZoom, margemLivre, QUICK, QuickMenu, StructurePanel, TopBar, Toolbar, type QuickKind, type Tool, type View } from './Chrome';
 import { AiPanel, type Turn } from './AiPanel';
 import { Cronograma, TrilhaView, orderedPhases } from './views';
 import { SearchPalette, ShareDialog } from './dialogs';
 import { desktop, storeFile } from '../../platform';
 import { useRec } from '../../components/Recorder';
-import { applyDraft, isDraft, layoutMap, type AiMap } from '../../ai/map';
+import { applyDraft, handles, isDraft, layoutMap, type AiMap } from '../../ai/map';
 import { pdfPageCount } from './pdf';
 import { live as aiLive } from '../../ai/live';
 import { useChatUI } from '../../components/ChatDock';
 import { FocusPanel, type Annotation, type Rect } from './FocusPanel';
 import { LiveScreen } from './LiveScreen';
-import { SpaceTabs } from '../../components/SpaceTabs';
 import { ConfigPop, CtxMenu, type CtxAction } from './CardMenu';
 import { canGoLive, imageToWeb, newTab, useLiveView } from './web';
 
@@ -325,6 +325,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       d = { n, title: '', owner: useTrama.getState().me, minutes: 5, status: 'pending', attachments: [], ...d };
     }
     if (kind === 'decision') d = { title: '', ...d };
+    if (kind === 'checklist') d = { title: 'Checklist', items: [], full: true, ...d };
     if (kind === 'note') d = { text: '', ...defaultsFor('note', drawRef.current), ...d };
     if (kind === 'text') d = { text: '', ...defaultsFor('text', drawRef.current), ...d };
     let size: { width: number; height: number } | undefined;
@@ -449,12 +450,60 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     setEdges((es) => [...es, { id: uid(), source: c.source, target: c.target, sourceHandle: c.sourceHandle, targetHandle: c.targetHandle, type: 'flow', data: {} }]);
   }, [checkpoint, setEdges]);
 
+  /* 0.21: com o Conector ativo, arrastar do corpo de um card até outro cria a seta
+     (antes só as bolinhas da borda ligavam, e arrastar do meio movia o card). */
+  const [fio, setFio] = useState<{ de: string; x1: number; y1: number; x2: number; y2: number } | null>(null);
+  const noEm = (el: Element | null) => (el?.closest('.react-flow__node') as HTMLElement | null)?.dataset.id ?? null;
+  const fioDown = (e: React.PointerEvent) => {
+    if (tool !== 'c' || readOnly || e.button !== 0) return;
+    const t = e.target as Element;
+    if (t.closest('.react-flow__handle')) return;
+    const de = noEm(t);
+    if (!de) return;
+    e.stopPropagation();
+    e.preventDefault();
+    setFio({ de, x1: e.clientX, y1: e.clientY, x2: e.clientX, y2: e.clientY });
+  };
+  useEffect(() => {
+    if (!fio) return;
+    const de = fio.de;
+    const move = (e: PointerEvent) => setFio((f) => (f ? { ...f, x2: e.clientX, y2: e.clientY } : f));
+    const up = (e: PointerEvent) => {
+      setFio(null);
+      const para = noEm(document.elementFromPoint(e.clientX, e.clientY));
+      if (!para || para === de || live.current.nodes.find((n) => n.id === para)?.type === 'phase') return;
+      const caixa = (id: string) => {
+        const n = rf.getInternalNode(id);
+        if (!n) return null;
+        return { x: n.internals.positionAbsolute.x, y: n.internals.positionAbsolute.y, w: n.measured?.width ?? 200, h: n.measured?.height ?? 100 };
+      };
+      const a = caixa(de), b = caixa(para);
+      if (!a || !b) return;
+      const [sh, th] = handles(a, b);
+      onConnect({ source: de, target: para, sourceHandle: sh, targetHandle: th });
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setFio(null); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('keydown', esc);
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('keydown', esc); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fio?.de]);
+
+  const colou = useRef({ x: -1, y: -1, n: 0 });
   const onConnectEnd: OnConnectEnd = useCallback((event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
     if (state.isValid || !state.fromNode || !state.fromHandle) return;
     const pt = 'changedTouches' in event ? event.changedTouches[0] : event;
+    // 0.21: soltar em cima de um card (fora da bolinha) liga nele, em vez de abrir o menu de criar.
+    const alvo = noEm(document.elementFromPoint(pt.clientX, pt.clientY));
+    if (alvo && alvo !== state.fromNode.id && live.current.nodes.find((n) => n.id === alvo)?.type !== 'phase') {
+      const cx = (id: string) => { const n = rf.getInternalNode(id); return n ? { x: n.internals.positionAbsolute.x, y: n.internals.positionAbsolute.y, w: n.measured?.width ?? 200, h: n.measured?.height ?? 100 } : null; };
+      const a = cx(state.fromNode.id), b = cx(alvo);
+      if (a && b) { onConnect({ source: state.fromNode.id, target: alvo, sourceHandle: state.fromHandle.id ?? 'r', targetHandle: handles(a, b)[1] }); return; }
+    }
     const flow = rf.screenToFlowPosition({ x: pt.clientX, y: pt.clientY });
     setMenu({ x: pt.clientX + 8, y: pt.clientY - 14, flow, from: { node: state.fromNode.id, handle: state.fromHandle.id ?? 'r' } });
-  }, [rf]);
+  }, [rf, onConnect]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Cria um elemento do menu rápido ligado a outro, saindo pelo lado `from.handle`. */
   const createQuick = useCallback((q: QuickKind, from: { node: string; handle: string }, flow: { x: number; y: number }, avoid = false) => {
@@ -974,7 +1023,11 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const pasteNodes = (text: string) => {
       try {
         const clip = JSON.parse(text.slice(CLIP.length)) as { nodes: TramaNode[]; edges: TramaEdge[] };
-        const at = rf.screenToFlowPosition(mouse.current);
+        // 0.21: colar várias vezes sem mexer o mouse desloca cada cópia, em vez de empilhar.
+        const mesmo = colou.current.x === mouse.current.x && colou.current.y === mouse.current.y;
+        colou.current = { x: mouse.current.x, y: mouse.current.y, n: mesmo ? colou.current.n + 1 : 0 };
+        const base = rf.screenToFlowPosition(mouse.current);
+        const at = { x: base.x + colou.current.n * 16, y: base.y + colou.current.n * 16 };
         const x0 = Math.min(...clip.nodes.map((n) => n.position.x)), y0 = Math.min(...clip.nodes.map((n) => n.position.y));
         const map = new Map<string, string>();
         const ns = clip.nodes.map((n) => { const id = uid(); map.set(n.id, id); return { ...n, id, parentId: undefined, position: { x: at.x + n.position.x - x0, y: at.y + n.position.y - y0 } } as TramaNode; });
@@ -1191,6 +1244,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       if (!mod && !e.altKey && e.key.toLowerCase() === 'q') { setToolLock((l) => !l); return; }
       if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'w') { newLiveRef.current(); return; }
       if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'g') { newEmbedRef.current(); return; }
+      if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'i' && !readOnly) { const c = rf.screenToFlowPosition(mouse.current.x ? mouse.current : { x: innerWidth / 2, y: innerHeight / 2 }); addNodes([makeNode('checklist', { x: c.x - 140, y: c.y - 40 })]); say('Checklist criado'); return; }
       if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); setTplOpen(true); return; }
       if (!mod && !e.altKey && e.key.startsWith('Arrow')) {
         const sel = live.current.nodes.filter((n) => n.selected && n.type !== 'phase' && !(n.data as { locked?: boolean }).locked);
@@ -1336,7 +1390,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const drafts = nodes.filter((n) => isDraft(n));
   const pendingTurn = turns.some((t) => t.status === 'draft');
   const materials = nodes.filter((n) => MATERIAL.has(n.type!) && !isDraft(n));
-  const showChrome = !empty || view !== 'mapa' || !!stepId;
+  // 0.21: a barra de cima, as ferramentas e a Estrutura aparecem desde o quadro vazio.
+  const showChrome = true;
   const convert = (id: string, type: string, data: Record<string, unknown>, size?: { width: number; height: number }) => {
     checkpoint();
     setNodes((ns) => ns.map((x) => (x.id === id ? { ...x, type: type as TramaNode['type'], data, ...(size ?? {}) } : x)));
@@ -1362,7 +1417,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     else if (a === 'copy') document.execCommand('copy');
     else if (a === 'library' || a === 'front' || a === 'back' || a === 'lock' || a === 'unlock' || a === 'delete') arrange(a);
     else if (a === 'all') setNodes((ns) => ns.map((n) => ({ ...n, selected: n.type !== 'phase' })));
-    else if (a === 'fit') rf.fitView({ padding: 0.15, duration: reduce ? 0 : 520 });
+    else if (a === 'fit') rf.fitView({ padding: margemLivre(), duration: reduce ? 0 : 520 });
     else if (a === 'templates') setTplOpen(true);
     else if (at && (a === 'create' || a === 'note')) {
       const flow = rf.screenToFlowPosition({ x: at.x, y: at.y });
@@ -1384,6 +1439,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         ref={rootRef}
         className={`canvas-root grid-bg ui ${stepId ? 'enter-zoom' : ''} ${leaving ? 'leaving' : ''} ${far ? 'z-far' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus ? 'dim-others' : ''} ${present != null ? 'presenting' : ''} ${zen ? 'zen' : ''} ${readOnly ? 'read-only' : ''} ${grid ? 'snap-grid' : ''} tool-${tool}`}
         onMouseMove={(e) => { mouse.current = { x: e.clientX, y: e.clientY }; }}
+        onPointerDownCapture={fioDown}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); if (view === 'mapa') ingest(Array.from(e.dataTransfer.files), [], { x: e.clientX, y: e.clientY }); }}
       >
@@ -1400,7 +1456,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
           onConnectEnd={onConnectEnd}
-          onBeforeDelete={async () => { checkpoint(); return true; }}
+          onBeforeDelete={async ({ nodes: dn, edges: de }) => { checkpoint(); const q = dn.length + de.length; if (q) say(q === 1 ? 'Apagado' : `${q} itens apagados`); return true; }}
           onNodeDragStart={checkpoint}
           onNodeMouseEnter={(_, n) => n.type !== 'phase' && setHovered(n.id)}
           onNodeMouseLeave={() => setHovered(null)}
@@ -1432,7 +1488,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           panOnDrag={pan ? true : [1]}
           selectionOnDrag={!pan && tool === 'v'}
           selectionMode={SelectionMode.Partial}
-          nodesDraggable={!pan && !readOnly}
+          nodesDraggable={!pan && !readOnly && tool !== 'c'}
           nodesConnectable={!readOnly}
           deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
           multiSelectionKeyCode="Shift"
@@ -1468,14 +1524,17 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             ))
           )}
         </ReactFlow>
+        {fio && (
+          <svg className="fio-conector" aria-hidden>
+            <line x1={fio.x1} y1={fio.y1} x2={fio.x2} y2={fio.y2} />
+            <circle cx={fio.x2} cy={fio.y2} r={5} />
+          </svg>
+        )}
 
         {empty && view === 'mapa' ? (
           <>
-            <div className="drag cv-float" style={{ left: 0, right: 0, top: 0, height: 48 }} />
-            {!stepId && <Link to="/" className="empty-act cv-float" style={{ left: 12, top: 12, height: 32, fontSize: 13 }}><Icon name="chev-r" style={{ transform: 'scaleX(-1)' }} />Espaços</Link>}
-            {!stepId && <div className="cv-float" style={{ left: 118, top: 8, right: 160 }}><SpaceTabs /></div>}
             <div className="cv-float" style={{ left: '50%', top: '50%', transform: 'translate(-50%,-50%)', display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'center', maxWidth: 760 }}>
-              <button className="empty-act" onClick={() => fileInput.current?.click()}><Icon name="upload" />Colar ou soltar arquivos<span className="mono t3">⌘V</span></button>
+              <button className="empty-act" onClick={() => fileInput.current?.click()}><Icon name="upload" />Colar ou soltar arquivos<span className="mono t3">{atalho('V')}</span></button>
               <button className="empty-act" onClick={() => {
                 const c = rf.screenToFlowPosition({ x: window.innerWidth / 2 - 120, y: window.innerHeight / 2 - 40 });
                 const n = makeNode('note', c); addNodes([n]); setEditing(n.id); say('Nota criada');
@@ -1495,7 +1554,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             view={view} setView={setView} onSearch={() => setSearch(true)} onPresent={() => { setView('mapa'); startPresent(); }} onShare={() => setShare(true)} />
         )}
 
-        {view === 'mapa' && !empty && (
+        {view === 'mapa' && (
           <>
             {!zen && <StructurePanel nodes={nodes} edges={edges} selectedId={selected[0]?.id ?? null} onPick={pick} onOpen={(id) => open(id)} />}
             {selStep && !far && !aiOpen && !chatOpen && !zen && (
@@ -1626,7 +1685,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         {menu && (
           <>
             <button aria-label="Fechar menu" onClick={() => setMenu(null)} style={{ position: 'absolute', inset: 0, background: 'transparent', border: 0, zIndex: 19 }} />
-            <QuickMenu x={menu.x} y={menu.y} onPick={createFromMenu} />
+            <QuickMenu x={menu.x} y={menu.y} onPick={createFromMenu} first={nodes.some((n) => n.type === 'dev') ? 'Dev' : undefined} />
           </>
         )}
 
@@ -1641,7 +1700,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         </AnimatePresence>
 
         {toast && (
-          <div className="cv-float" style={{ left: '50%', transform: 'translateX(-50%)', bottom: empty ? 24 : 76, zIndex: 50 }}>
+          <div className="cv-float" style={{ left: '50%', transform: 'translateX(-50%)', bottom: 76, zIndex: 50 }}>
             <Toast text={toast.text} onUndo={toast.undo ? undo : undefined} />
           </div>
         )}

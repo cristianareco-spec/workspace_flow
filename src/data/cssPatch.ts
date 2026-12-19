@@ -53,3 +53,41 @@ export function patchCss(text: string, selector: string, changes: Record<string,
   if (m) return `${text.slice(0, m.close).replace(/\s+$/, '')}\n  ${selector} { ${decls.join(' ')} }\n${text.slice(m.close)}`;
   return `${text}${nl}${media} {\n  ${selector} { ${decls.join(' ')} }\n}\n`;
 }
+
+/* ---------- Estado da regra (normal, hover, foco…) ---------- */
+export type Estado = 'normal' | 'hover' | 'focus' | 'active' | 'disabled';
+export const ESTADO_PT: Record<Estado, string> = { normal: 'Normal', hover: 'Com o mouse em cima', focus: 'Com foco (teclado)', active: 'Ao clicar', disabled: 'Desativado' };
+const PSEUDO: [RegExp, Estado][] = [[/:hover\b/, 'hover'], [/:focus(-visible|-within)?\b/, 'focus'], [/:active\b/, 'active'], [/:disabled\b|\[disabled\]/, 'disabled']];
+/** Estado de um seletor: "normal" se alguma parte (separada por vírgula) vale sem o mouse em cima. */
+export function estadoDe(selector: string): Estado {
+  const partes = selector.split(',').map((x) => x.trim()).filter(Boolean);
+  const de = (x: string): Estado => PSEUDO.find(([re]) => re.test(x))?.[1] ?? 'normal';
+  const todos = partes.map(de);
+  return todos.includes('normal') || !todos.length ? 'normal' : todos[0];
+}
+/** O mesmo seletor sem os estados de interação: serve para saber se a regra é deste elemento mesmo sem o mouse em cima. */
+export function semEstado(selector: string): string {
+  return selector.replace(/:(hover|focus-visible|focus-within|focus|active)\b/g, '');
+}
+export type RegraVista = { selector: string; file: string; props?: string[] };
+/**
+ * Qual regra recebe a mudança: a última regra do projeto que seja "deste elemento" e do estado pedido.
+ * Nunca cai numa regra de hover/foco por acaso (o mouse está sempre em cima do elemento durante a edição).
+ */
+export function escolherRegra<T extends RegraVista>(rules: T[], el: { classes: string[]; id?: string }, estado: Estado = 'normal'): T | null {
+  const ok = rules.filter((r) => r.file && !/node_modules/.test(r.file) && !/^(\*|html|body|:root)\b/.test(r.selector.trim()) && estadoDe(r.selector) === estado);
+  const own = ok.filter((r) => el.classes.some((c) => r.selector.includes('.' + c)) || (!!el.id && r.selector.includes('#' + el.id)));
+  return own[own.length - 1] ?? ok[ok.length - 1] ?? null;
+}
+/** Estados que têm regra própria para este elemento (o normal sempre aparece). */
+export function estadosCom(rules: RegraVista[], el: { classes: string[]; id?: string }): Estado[] {
+  return (['normal', 'hover', 'focus', 'active', 'disabled'] as Estado[]).filter((e) => e === 'normal' || !!escolherRegra(rules, el, e));
+}
+/** Cores de um degradê (na ordem) e a troca de uma delas. */
+export function coresDoDegrade(bg: string): string[] {
+  return /gradient\(/.test(bg) ? bg.match(/rgba?\([^)]*\)|#[0-9a-f]{3,8}\b/gi) ?? [] : [];
+}
+export function trocarCorDoDegrade(bg: string, i: number, cor: string): string {
+  let n = -1;
+  return bg.replace(/rgba?\([^)]*\)|#[0-9a-f]{3,8}\b/gi, (m) => (++n === i ? cor : m));
+}

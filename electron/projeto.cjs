@@ -191,7 +191,7 @@ function setup({ getMain, userData, remoto }) {
   let allowed = new Set();
   try { allowed = new Set(JSON.parse(fs.readFileSync(store, 'utf8'))); } catch { /* primeira vez */ }
   const save = () => { try { fs.writeFileSync(store, JSON.stringify([...allowed].slice(-40))); } catch { /* */ } };
-  const allow = (root) => { allowed.add(path.resolve(root)); save(); };
+  const allow = (root) => { const p = path.resolve(root); allowed.delete(p); allowed.add(p); save(); };
   /** Pasta liberada? Se não, pergunta numa janela do sistema (o quadro não consegue responder por você). */
   async function ensure(root) {
     const base = path.resolve(String(root || ''));
@@ -218,7 +218,9 @@ function setup({ getMain, userData, remoto }) {
 
   ipcMain.handle('proj:pick', async (e) => {
     trusted(e);
-    const r = await dialog.showOpenDialog(getMain(), { title: 'Escolha a pasta do projeto', properties: ['openDirectory'] });
+    // 0.21: abre na última pasta usada (em vez de sempre em Downloads).
+    const ultima = [...allowed].reverse().find((p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } });
+    const r = await dialog.showOpenDialog(getMain(), { title: 'Escolha a pasta do projeto', properties: ['openDirectory'], ...(ultima ? { defaultPath: ultima } : {}) });
     if (r.canceled || !r.filePaths[0]) return null;
     allow(r.filePaths[0]);
     return path.resolve(r.filePaths[0]);
@@ -335,7 +337,7 @@ function setup({ getMain, userData, remoto }) {
   });
   /** Chaves do projeto: cria o .env a partir do exemplo e garante que ele fica fora do Git. O Trama não lê nem guarda os valores. */
   // Botão Rodar: qual comando sobe este projeto e em que porta a interface aparece.
-  ipcMain.handle('proj:run', async (e, root) => { trusted(e); const base = await ensure(root); return require('./rodar.cjs').detect(base); });
+  ipcMain.handle('proj:run', async (e, root) => { trusted(e); const base = await ensure(root); return require('./rodar.cjs').diagnostico(base); });
   ipcMain.handle('proj:env', async (e, root) => {
     trusted(e);
     const base = await ensure(root);

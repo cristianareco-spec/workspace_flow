@@ -229,6 +229,10 @@ export type Space = {
   meta: string;
   sub: string;
   draft?: boolean;
+  /** Tipo escolhido ao criar (Desenvolvimento, Marketing…): é o rótulo do card na tela inicial. */
+  tipo?: string;
+  /** Veio dos dados de demonstração. */
+  exemplo?: boolean;
   /** Proporções da miniatura (contagem de cards por fase ou etapas da trilha) */
   thumb: number[];
   current?: number;

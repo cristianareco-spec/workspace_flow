@@ -198,3 +198,21 @@ Ideias seguintes:
 - 0.12–0.13: horta e sítio, navegador confiável, Cena 3D, modo desenvolvedor, painéis estilo jogo e Novo espaço com modelos.
 - 0.11: elementos vazios, nota com texto automático, editor em pop-up, arquivos conectados (Google, Microsoft, BI, Notion, Trello), contas, IA com a sua conta, MCP extras e Guia de uso.
 - 0.12: catálogo de plantas, 12 estruturas de horta e sítio no 3D, elemento Canteiro, 19 modelos Horta e sítio.
+
+## 0.21 — Correções do QA (em preparo, não publicada)
+
+Feito (no ramo de desenvolvimento):
+- Editar visual grava no estado certo, mostra a prévia e desfaz no código.
+- Rodar confere Node, gerenciador, dependências e porta antes de subir; falha aparece como falha.
+- Raio-X sem ruído de arquivos de trava e com a linha em destaque.
+- Conector pelo meio do card, seta que liga ao soltar no card, Checklist editável, busca no Criar aqui.
+- Lista de status, nota longa, colar repetido, aviso ao apagar, Enquadrar, janela estreita e quadro vazio.
+- Tela inicial com exemplos marcados e atividade real; Ajuda com busca e cinco tópicos novos.
+
+Ficou de fora desta rodada:
+- Espaço de dev pronto (Arquivos + Editor + Terminal + Interface + Raio-X já ligados à mesma pasta).
+- Menu "mais…" na barra em janela estreita (hoje a barra vira só ícones).
+- Ícone de "não pode ligar" (não foi preciso: todo card aceita seta).
+
+Falta testar em uso real:
+- Tudo acima no app instalado no Windows: diagnóstico do Rodar sem pnpm, seletor de pasta abrindo na última pasta, Desfazer no código.

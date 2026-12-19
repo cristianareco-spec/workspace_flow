@@ -40,7 +40,7 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
   const list = useMemo(() => a.tpl.map((id) => TEMPLATES.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t), [a]);
   const thumbs = useMemo(() => new Map(list.map((t) => { try { return [t.id, buildTemplate(t).nodes] as const; } catch { return [t.id, [] as TramaNode[]] as const; } })), [list]);
   const go = (tpl?: string, dev?: boolean) => {
-    const id = createSpace(name.trim() || (tpl ? TEMPLATES.find((t) => t.id === tpl)?.name : undefined) || 'Novo espaço');
+    const id = createSpace(name.trim() || (tpl ? TEMPLATES.find((t) => t.id === tpl)?.name : undefined) || 'Novo espaço', undefined, a.t);
     navigate(`/espacos/${id}${tpl ? `?modelo=${tpl}` : dev ? '?modelo=projeto' : ''}`);
     onClose();
   };
@@ -65,7 +65,7 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
           </nav>
           {wizard ? (
             <MarketingWizard initialName={name} onBack={() => setWizard(false)} onDone={(b) => {
-              const id = createSpace(name.trim() || `Marketing · ${b.negocio}`);
+              const id = createSpace(name.trim() || `Marketing · ${b.negocio}`, undefined, a.t);
               navigate(`/espacos/${id}?modelo=${guardarEstrategia(b)}`);
               onClose();
             }} />

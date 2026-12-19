@@ -4,11 +4,12 @@
  * Relatório de QA: os achados de quem usou o app como uma pessoa (um agente ou você), por gravidade.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { useReactFlow } from '@xyflow/react';
 import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
 import { desktop } from '../../platform';
 import type { DevData } from '../../data/dev';
-import { GRAV_LABEL, GRAVIDADES, TIPO_LABEL, ACHADO_TIPOS, achado, ordenar, recusa, termos, type Achado, type AchadoTipo, type Evidencia } from '../../data/agente';
+import { GRAV_LABEL, GRAVIDADES, TIPO_LABEL, ACHADO_TIPOS, achado, frases, ordenar, recusa, ruido, termos, type Achado, type AchadoTipo, type Evidencia } from '../../data/agente';
 import { conferirNoProjeto } from '../../ai/codigo';
 import { useCanvasActions } from './context';
 import { ExpandBtn, useOpenFile } from './CodeCards';
@@ -33,7 +34,12 @@ const DEMO_RX: Pick<DevData, 'pergunta' | 'conclusao' | 'evid' | 'duvidas'> = {
 export function RaioXBody({ id, d }: { id: string; d: DevData }) {
   const { update } = useCanvasActions();
   const real = !!desktop;
+  const rf = useReactFlow();
+  /** Pasta do projeto que já está aberta em outro card deste quadro (Arquivos, Editor, Ao vivo, Terminal). */
+  const doQuadro = () => String((rf.getNodes().find((n) => n.id !== id && n.type === 'dev' && !!(n.data as DevData).root)?.data as DevData | undefined)?.root ?? '');
   const root = d.root ?? '';
+  // herda a pasta do projeto do espaço, em vez de pedir de novo
+  useEffect(() => { if (!d.root) { const r = doQuadro(); if (r) update(id, { root: r }); } }, [d.root]); // eslint-disable-line react-hooks/exhaustive-deps
   const vazio = !d.pergunta && !(d.evid?.length) && !d.conclusao;
   const v = !real && vazio ? { ...d, ...DEMO_RX } : d;
   const [q, setQ] = useState(v.pergunta ?? '');
@@ -44,25 +50,28 @@ export function RaioXBody({ id, d }: { id: string; d: DevData }) {
   const evid = v.evid ?? [];
   const boas = evid.filter((e) => e.ok === true).length, ruins = evid.filter((e) => e.ok === false).length;
 
-  const pasta = async () => { try { const p = await desktop!.proj.pick(); if (p) update(id, { root: p }); } catch (e) { setErr(errText(e)); } };
+  const pasta = async () => { try { const p = await desktop!.proj.pick(); if (p) { update(id, { root: p }); setErr(''); } } catch (e) { setErr(errText(e)); } };
   /** Busca sem IA: as palavras da pergunta, procuradas no código. Cada resultado já vem do arquivo real. */
   const procurar = async () => {
     const pergunta = q.trim();
     if (!pergunta) return;
     if (!real) { notify('No app de desktop a busca roda no código da sua pasta.'); return; }
-    if (!root) { void pasta(); return; }
+    const base = root || doQuadro();
+    if (!base) { setErr('Escolha a pasta do projeto primeiro (botão de pasta no topo deste card).'); void pasta(); return; }
+    if (!root) update(id, { root: base });
     setBusy(true); setErr('');
     try {
-      const ts = termos(pergunta);
+      const ts = [...frases(pergunta), ...termos(pergunta)];
       if (!ts.length) throw new Error('Escreva a pergunta com o nome do recurso, da tela ou da função.');
       const achou: Evidencia[] = [];
       for (const t of ts) {
-        const hits = await desktop!.proj.search(root, t);
-        for (const h of hits.filter((x) => !recusa(x.arquivo)).slice(0, 4)) if (!achou.some((a) => a.arquivo === h.arquivo && a.linha === h.linha)) achou.push({ arquivo: h.arquivo, linha: h.linha || 1, trecho: h.trecho.trim().slice(0, 300), nota: `Contém "${t}"`, ok: true, busca: true });
+        const hits = (await desktop!.proj.search(base, t)).filter((x) => !recusa(x.arquivo) && !ruido(x.arquivo));
+        for (const h of hits.slice(0, 4)) if (!achou.some((a) => a.arquivo === h.arquivo && a.linha === h.linha)) achou.push({ arquivo: h.arquivo, linha: h.linha || 1, trecho: h.trecho.trim().slice(0, 300), nota: `Contém "${t}"`, ok: true, busca: true });
       }
       const manter = (d.evid ?? []).filter((e) => !e.busca);
       update(id, { pergunta, evid: [...manter, ...achou.slice(0, 14)].slice(0, 40) });
-      if (!achou.length) notify('Nada no código com essas palavras. Tente o nome que aparece na tela ou peça para a IA investigar.');
+      if (!achou.length) setErr('Nada no código com essas palavras. Tente o texto que aparece na tela, entre aspas, ou peça para a IA investigar.');
+
     } catch (e) { setErr(errText(e)); }
     setBusy(false);
   };

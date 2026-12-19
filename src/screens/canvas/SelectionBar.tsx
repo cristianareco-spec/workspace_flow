@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { atalho } from '../../data/atalho';
 import { motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import { COLOR_LABEL, EDGE_HEADS, EDGE_SHAPES, type ColorName, type EdgeHead, type EdgeShape, type TramaEdge, type TramaNode } from '../../data/types';
@@ -38,7 +39,7 @@ export function SelectionBar({ nodes, onDuplicate, onDelete, onOpen, onOpenStep,
       {one && canGoLive(one) && <Tip label="Transformar o print no sistema real, com explicações"><button className="btn g" onClick={onLive}><Icon name="monitor" />Tela ao vivo</button></Tip>}
       {one && ['doc', 'image', 'media'].includes(type!) && <Tip label="Abrir conteúdo"><button className="btn g" onClick={onOpen}><Icon name="open" />Abrir</button></Tip>}
       {nodes.some((n) => n.type === 'room' || n.type === 'opening' || n.type === 'pin') && <Tip label="Ver a planta em 3D (girar, paredes, cores e dispositivos)"><button className="btn g" onClick={() => window.dispatchEvent(new CustomEvent('trama:view3d'))}><Icon name="frame" />Vista 3D</button></Tip>}
-      {btn(nodes.length > 1 ? `Duplicar ${nodes.length} itens (⌘D)` : 'Duplicar (⌘D)', 'copy', onDuplicate)}
+      {btn(nodes.length > 1 ? `Duplicar ${nodes.length} itens (${atalho('D')})` : `Duplicar (${atalho('D')})`, 'copy', onDuplicate)}
       {btn(nodes.length > 1 ? `Excluir ${nodes.length} itens` : 'Excluir (Delete)', 'trash', onDelete, false, true)}
     </motion.div>
   );

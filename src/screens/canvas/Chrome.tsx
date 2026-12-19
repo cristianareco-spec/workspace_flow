@@ -1,4 +1,5 @@
 import { useConversas } from '../../components/Conversas';
+import { atalho } from '../../data/atalho';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Link } from 'react-router-dom';
@@ -60,7 +61,7 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
             <Avatar key={p} id={p} style={online.includes(p) ? { boxShadow: '0 0 0 2px var(--surface), 0 0 0 3.5px var(--text)' } : undefined} />
           ))}
         </span>
-        <button className="btn g i" aria-label="Buscar ⌘K" title="Buscar (⌘K)" onClick={onSearch}><Icon name="search" /></button>
+        <button className="btn g i" aria-label={`Buscar ${atalho('K')}`} title={`Buscar (${atalho('K')})`} onClick={onSearch}><Icon name="search" /></button>
         <button className="btn" onClick={onPresent}><Icon name="play" />Apresentar</button>
         <button className="btn p" onClick={onShare}><Icon name="share" />Compartilhar</button>
       </div>
@@ -74,7 +75,7 @@ const MATERIAL_KINDS = new Set(['doc', 'image', 'media', 'link', 'checklist', 'n
 export function StructurePanel({ nodes, edges, selectedId, onPick, onOpen }: {
   nodes: TramaNode[]; edges: TramaEdge[]; selectedId: string | null; onPick: (id: string) => void; onOpen: (id: string) => void;
 }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => window.innerWidth >= 1200);
   const [tab, setTab] = useState<'e' | 'm'>('e');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -144,7 +145,31 @@ export function StructurePanel({ nodes, edges, selectedId, onPick, onOpen }: {
               </div>
             );
           })}
-          {phases.length === 0 && <div className="t3" style={{ padding: 8, fontSize: 13 }}>Crie uma fase com F.</div>}
+          {(() => {
+            // 0.21: o que está fora de fases também aparece na Estrutura.
+            const soltos = nodes.filter((n) => !n.parentId && n.type !== 'phase' && KIND[n.type as keyof typeof KIND] && !MATERIAL_KINDS.has(n.type!) && !n.hidden).sort((a, b) => order(a) - order(b));
+            if (!soltos.length) return phases.length === 0 ? <div className="t3" style={{ padding: 8, fontSize: 13, lineHeight: '19px' }}>Nada no quadro ainda. Crie uma etapa com <b>E</b>. Uma fase (<b>F</b>) é a caixa que agrupa etapas.</div> : null;
+            return (
+              <div>
+                {phases.length > 0 && <div className="qmenu-h">Fora de fases</div>}
+                {soltos.slice(0, 80).map((k) => {
+                  const kd = k.data as Record<string, unknown>;
+                  const kind = KIND[k.type as keyof typeof KIND];
+                  const sel = selectedId === k.id;
+                  const nome = String(kd.title ?? kd.text ?? kd.name ?? kd.label ?? '').trim() || kind.label;
+                  return (
+                    <button key={k.id} className="trow" onClick={() => onPick(k.id)} title={nome}
+                      style={{ background: sel ? 'var(--accent-bg)' : undefined, color: sel ? 'var(--accent)' : undefined }}>
+                      <Icon name={kind.icon} style={{ color: kind.color }} />
+                      <span className="ell">{nome}</span>
+                      <span className="mono t3">{String(kd.n ?? kd.date ?? '')}</span>
+                    </button>
+                  );
+                })}
+                {phases.length === 0 && <div className="t3" style={{ padding: '8px 8px 4px', fontSize: 12 }}>Dica: uma fase (<b>F</b>) agrupa etapas.</div>}
+              </div>
+            );
+          })()}
         </div>
       ) : (
         <div style={{ padding: 6, overflow: 'auto', flex: 1, display: 'flex', flexDirection: 'column' }}>
@@ -327,7 +352,7 @@ export function MapAndZoom({ phases }: { phases: number }) {
         <button className="mono" onClick={() => rf.zoomTo(1, { duration: 380 })} title="Voltar a 100%"
           style={{ width: 44, textAlign: 'center', border: 0, background: 'none', cursor: 'pointer', padding: 0 }}>{Math.round(zoom * 100)}%</button>
         <button className="btn g i" aria-label="Aumentar zoom" onClick={() => rf.zoomIn({ duration: 220 })}><Icon name="plus" /></button>
-        <button className="btn g i" aria-label="Ajustar à tela" onClick={() => rf.fitView({ duration: 380, padding: 0.12 })}><Icon name="fit" /></button>
+        <button className="btn g i" aria-label="Ajustar à tela" onClick={() => rf.fitView({ duration: 380, padding: margemLivre() })}><Icon name="fit" /></button>
       </div>
     </>
   );
@@ -390,7 +415,7 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
         <span className="divider-v" style={{ margin: '0 4px' }} />
         <span className="tt">
           <button className="btn g i" style={{ width: 36, height: 36 }} aria-label="Enviar arquivo" onClick={onUpload}><Icon name="upload" className="lg" /></button>
-          <span className="tip"><span className="tipb">Enviar arquivo<span className="kbd">⌘U</span></span></span>
+          <span className="tip"><span className="tipb">Enviar arquivo<span className="kbd">{atalho('U')}</span></span></span>
         </span>
         <span className="tt">
           <button className="btn g i" style={{ width: 36, height: 36 }} aria-label="Conectar arquivo" onClick={onConnect}><Icon name="plug" className="lg" /></button>
@@ -421,7 +446,7 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
         {small('Atalhos do teclado', 'keyboard', onKeys, '?')}
         <span className="divider-v" style={{ margin: '0 4px' }} />
         <ConversasBtn />
-        <button className={`btn ${aiOn ? 'on' : 'g'}`} style={{ height: 36 }} onClick={onClaude} aria-pressed={aiOn}><Icon name="spark" />Claude<span className="kbd" style={{ marginLeft: 2 }}>⌘J</span></button>
+        <button className={`btn ${aiOn ? 'on' : 'g'}`} style={{ height: 36 }} onClick={onClaude} aria-pressed={aiOn}><Icon name="spark" />Claude<span className="kbd" style={{ marginLeft: 2 }}>{atalho('J')}</span></button>
       </div>
     </div>
   );
@@ -458,9 +483,16 @@ export function ShapeGlyph({ shape, size = 18 }: { shape: ShapeKind; size?: numb
   return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">{el[shape]}</svg>;
 }
 
+/** 0.21: margem do Enquadrar descontando o que cobre o quadro (Estrutura à esquerda, barras em cima e embaixo, inspetor à direita). */
+export function margemLivre() {
+  const larg = (sel: string) => { const el = document.querySelector(sel) as HTMLElement | null; return el && el.offsetParent ? el.getBoundingClientRect().width + 24 : 0; };
+  const px = (n: number) => `${Math.round(n)}px` as `${number}px`;
+  return { top: px(76), bottom: px(96), left: px(Math.max(32, larg('.structure-panel'))), right: px(Math.max(32, larg('.inspector'), larg('.style-panel'))) };
+}
+
 /* ---------- Menu rápido ao soltar uma conexão no vazio ---------- */
 export type QuickKind =
-  | 'step' | 'decision' | 'note' | 'shape' | 'diamond' | 'pill' | 'text'
+  | 'step' | 'decision' | 'checklist' | 'note' | 'shape' | 'diamond' | 'pill' | 'text'
   | 'card' | 'hub' | 'group' | 'pin' | 'table'
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-rosca' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
@@ -477,6 +509,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   diamond: { label: 'Losango', kind: 'shape', extra: { shape: 'diamond' }, w: 160, h: 120, group: 'Fluxo' },
   pill: { label: 'Início / fim', kind: 'shape', extra: { shape: 'pill' }, w: 170, h: 60, group: 'Fluxo' },
   note: { label: 'Nota', kind: 'note', w: 280, h: 104, group: 'Fluxo', icon: 'note', key: 'N' },
+  checklist: { label: 'Checklist', kind: 'checklist', w: 280, h: 150, group: 'Fluxo', icon: 'check', key: 'I' },
   text: { label: 'Texto', kind: 'text', w: 140, h: 36, group: 'Fluxo', icon: 'text', key: 'T' },
   card: { label: 'Card', kind: 'card', w: 300, h: 180, group: 'Cards', icon: 'panel' },
   hub: { label: 'Hub / fonte', kind: 'hub', w: 150, h: 170, group: 'Cards', icon: 'spark' },
@@ -609,7 +642,7 @@ function QuickIcon({ k }: { k: QuickKind }) {
   const kc = (KIND as Record<string, { color: string }>)[q.kind]?.color;
   return <Icon name={q.icon ?? 'plus'} style={kc ? { color: kc } : undefined} />;
 }
-export function QuickMenu({ x, y, onPick, title = 'CRIAR AQUI' }: { x: number; y: number; onPick: (k: QuickKind) => void; title?: string }) {
+export function QuickMenu({ x, y, onPick, title = 'CRIAR AQUI', first }: { x: number; y: number; onPick: (k: QuickKind) => void; title?: string; first?: string }) {
   // Mantém o menu inteiro dentro da área do canvas: mede o tamanho real e,
   // se não couber nem assim, rola por dentro.
   const ref = useRef<HTMLDivElement>(null);
@@ -629,20 +662,60 @@ export function QuickMenu({ x, y, onPick, title = 'CRIAR AQUI' }: { x: number; y
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
   }, [x, y]);
+  // 0.21: busca com foco automático, recentes e nome completo no tooltip.
+  const [q, setQ] = useState('');
+  const [rec] = useState<QuickKind[]>(() => { try { return (JSON.parse(localStorage.getItem('trama.criar.recentes') || '[]') as QuickKind[]).filter((k) => QUICK[k]).slice(0, 6); } catch { return []; } });
+  const pick = (k: QuickKind) => {
+    try { localStorage.setItem('trama.criar.recentes', JSON.stringify([k, ...rec.filter((r) => r !== k)].slice(0, 6))); } catch { /* sem armazenamento */ }
+    onPick(k);
+  };
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const termo = norm(q.trim());
+  const todos = Object.keys(QUICK) as QuickKind[];
+  const casa = (k: QuickKind) => !termo || norm(QUICK[k].label).includes(termo) || norm(QUICK[k].group).includes(termo);
+  const achados = todos.filter(casa);
+  const grupos = first && (Q_GROUPS as readonly string[]).includes(first) ? [first, ...Q_GROUPS.filter((g) => g !== first)] : [...Q_GROUPS];
+  const linha = (k: QuickKind, pre = '') => (
+    <button key={pre + k} className="trow" role="menuitem" title={QUICK[k].label} onClick={() => pick(k)}><QuickIcon k={k} /><span className="ell">{QUICK[k].label}</span>{QUICK[k].key && <span className="mono t3" style={{ marginLeft: 'auto' }}>{QUICK[k].key}</span>}</button>
+  );
+  useLayoutEffect(() => { window.dispatchEvent(new Event('resize')); }, [termo]);
+  // O foco só pega depois que o menu fica visível (ele nasce escondido para medir o tamanho).
+  const busca = useRef<HTMLInputElement>(null);
+  const visivel = !!box;
+  useLayoutEffect(() => { if (visivel) busca.current?.focus({ preventScroll: true }); }, [visivel]);
   return (
     <motion.div ref={ref} className="float qmenu" role="menu"
       style={{ position: 'absolute', left: box?.left ?? x, top: box?.top ?? y, width: box?.w, maxHeight: box?.maxH, overflowY: 'auto', visibility: box ? 'visible' : 'hidden', zIndex: 20, borderRadius: 14, padding: 6 }}
       initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.14, ease: [0.2, 0, 0, 1] }}>
-      <div className="mono t3" style={{ padding: '6px 8px 2px' }}>{title}</div>
+      <div className="qmenu-top">
+        <span className="mono t3">{title}</span>
+        <input ref={busca} className="qmenu-busca" value={q} placeholder="Buscar elemento…" aria-label="Buscar elemento para criar"
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            // Esc: sai do campo e repassa a tecla, para o quadro fechar o menu.
+            if (e.key === 'Escape') { e.currentTarget.blur(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
+            if (e.key === 'Enter' && achados.length) { e.preventDefault(); pick(achados[0]); }
+          }} />
+      </div>
+      {termo && !achados.length && <div className="t3" style={{ padding: '10px 8px' }}>Nada com “{q.trim()}”. Tente outro nome.</div>}
+      {!termo && rec.length > 0 && (
+        <div className="qmenu-rec">
+          <div className="qmenu-h">Recentes</div>
+          <div className="qmenu-recs">{rec.map((k) => linha(k, 'r-'))}</div>
+        </div>
+      )}
       <div className="qmenu-cols">
-        {Q_GROUPS.map((g) => (
-          <div key={g} className="qmenu-g">
-            <div className="qmenu-h">{g}</div>
-            {(Object.keys(QUICK) as QuickKind[]).filter((k) => QUICK[k].group === g).map((k) => (
-              <button key={k} className="trow" role="menuitem" onClick={() => onPick(k)}><QuickIcon k={k} /><span className="ell">{QUICK[k].label}</span>{QUICK[k].key && <span className="mono t3" style={{ marginLeft: 'auto' }}>{QUICK[k].key}</span>}</button>
-            ))}
-          </div>
-        ))}
+        {grupos.map((g) => {
+          const ks = achados.filter((k) => QUICK[k].group === g);
+          if (!ks.length) return null;
+          return (
+            <div key={g} className="qmenu-g">
+              <div className="qmenu-h">{g}</div>
+              {ks.map((k) => linha(k))}
+            </div>
+          );
+        })}
       </div>
     </motion.div>
   );

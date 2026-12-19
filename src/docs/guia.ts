@@ -18,6 +18,70 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'setas', title: 'Setas e o Conector: ligar um card ao outro', icon: 'arrow', version: '0.21',
+    what: 'Três jeitos de ligar: puxar a bolinha da borda, usar o Conector (C) arrastando do meio de um card até o outro, ou soltar a seta em cima do destino.',
+    img: '/guia/setas.png', imgAlt: 'Quadro com um checklist ligado a uma decisão e um fio tracejado azul saindo do meio do card, com o Conector ativo na barra',
+    steps: [
+      'Passe o mouse num card: aparecem bolinhas nas quatro bordas. Arraste uma delas até outro card e solte em qualquer parte dele.',
+      'Prefere não mirar na bolinha? Aperte C (Conector) e arraste do meio de um card até o outro. Com o Conector ligado, os cards não saem do lugar.',
+      'Soltou a seta no vazio? Abre o menu Criar aqui: o elemento escolhido já nasce ligado.',
+      'Clique duplo na seta para escrever o rótulo. Um clique abre a barra dela: cor, traço, pontas, curva e apagar.',
+      'Mova os cards à vontade: a seta acompanha. Apagar um card apaga as setas dele (Ctrl Z traz tudo de volta).',
+    ],
+    keys: [['C', 'Conector'], ['A', 'Seta solta'], ['L', 'Linha solta'], ['Delete', 'Apagar a seta selecionada']],
+    tips: ['Checklists, widgets e cards de dev também aceitam seta.', 'Esc cancela uma ligação pela metade.'],
+  },
+  {
+    id: 'checklist', title: 'Checklist: lista de marcar no quadro', icon: 'check', version: '0.21',
+    what: 'Uma lista simples de caixas de marcar, com barra de progresso. Você escreve e marca direto no card.',
+    img: '/guia/checklist.png', imgAlt: 'Card Checklist com quatro itens, dois marcados, barra de progresso em 2 de 4 e o campo Adicionar item',
+    steps: [
+      'Aperte I, ou clique direito → Criar aqui → Fluxo → Checklist.',
+      'Escreva no campo "Adicionar item" e aperte Enter. O campo continua pronto para o próximo item.',
+      'Clique num item para marcar ou desmarcar. A barra e o contador (2 DE 5) atualizam na hora.',
+      'Clique duplo no título para renomear. Passe o mouse num item e clique no × para remover.',
+    ],
+    keys: [['I', 'Novo checklist'], ['Enter', 'Adicionar item']],
+    ideas: ['Entrega de versão', 'Onboarding de cliente', 'Revisão antes de publicar'],
+  },
+  {
+    id: 'atalhos', title: 'Atalhos do teclado, desfazer e refazer', icon: 'keyboard', version: '0.21',
+    what: 'Os atalhos que mais economizam tempo no quadro. No Windows a tecla é Ctrl; no Mac, ⌘.',
+    img: '/guia/atalhos.png', imgAlt: 'Janela com a lista de atalhos do teclado do quadro',
+    steps: [
+      'Aperte ? no quadro para ver a lista completa de atalhos a qualquer momento.',
+      'Criar: E etapa, D decisão, N nota, T texto, I checklist, F fase, R formas, C conector.',
+      'Errou? Ctrl Z desfaz e Ctrl Shift Z (ou Ctrl Y) refaz. Vale para criar, mover, apagar, colar e ligar. Os avisos na parte de baixo também trazem o botão Desfazer.',
+      'Ctrl C e Ctrl V copiam e colam cards (com as setas entre eles). Colar várias vezes seguidas desloca cada cópia. Ctrl D duplica.',
+      'Ctrl K busca no espaço, Ctrl J abre o Claude, Ctrl U envia um arquivo.',
+    ],
+    keys: [['Ctrl Z', 'Desfazer'], ['Ctrl Shift Z', 'Refazer'], ['Ctrl K', 'Buscar'], ['Ctrl D', 'Duplicar'], ['Delete', 'Apagar'], ['?', 'Todos os atalhos'], ['V', 'Selecionar'], ['H', 'Mover o quadro']],
+    tips: ['Clique direito no vazio → Criar aqui tem busca: digite o nome do elemento e aperte Enter.'],
+  },
+  {
+    id: 'rodar', title: 'Rodar o projeto: o que o botão confere antes', icon: 'terminal', version: '0.21',
+    what: 'O botão Rodar do card Arquivos do projeto sobe o seu app. Antes de rodar, o Trama confere o que precisa estar instalado e mostra o que falta, com um botão para resolver.',
+    steps: [
+      'Abra a pasta do projeto no card Arquivos do projeto e clique em Rodar.',
+      'O Trama confere quatro coisas: Node.js instalado, o gerenciador do projeto (pnpm, yarn, bun ou npm, descoberto pelo arquivo de trava), as dependências (pasta node_modules) e se a porta está livre.',
+      'Faltou o gerenciador? Escolha "Usar npm" ou "Instalar e rodar". Faltou o Node.js? O botão abre a página de download.',
+      'Porta ocupada costuma ser o próprio projeto já rodando: use "Ver a interface nessa porta".',
+      'O card da interface mostra "Esperando o servidor…" e só carrega a página quando ela responde.',
+      'Se o comando falhar, o terminal mostra "falhou: veja a mensagem no terminal" em vermelho, em vez de "rodando".',
+    ],
+    tips: ['Tudo roda no seu computador, na pasta que você escolheu.', 'A IA do chat só roda o projeto depois de você permitir na janela do sistema.'],
+  },
+  {
+    id: 'tema', title: 'Tema claro e escuro', icon: 'panel', version: '0.21',
+    what: 'Troque entre claro e escuro quando quiser. A escolha fica salva neste computador.',
+    img: '/guia/tema.png', imgAlt: 'Tela inicial no tema escuro, com o botão de tema ao lado do nome na barra lateral',
+    steps: [
+      'Na barra lateral, embaixo, ao lado do seu nome, clique no botão de tema (sol ou lua).',
+      'Ou abra Ajustes: a primeira seção, Perfil e aparência, tem os botões Claro e Escuro.',
+      'Os cards de código, o terminal e as imagens exportadas seguem o tema escolhido.',
+    ],
+  },
+  {
     id: 'agente-codigo', title: 'Agente no código: a IA lê, edita e roda o projeto', icon: 'spark', version: '0.20',
     what: 'A IA do chat, o Claude Desktop ou outro agente conectado trabalha no seu projeto pelo Trama: abre cards, lê e altera o código, sobe o projeto e mostra a tela. Você libera cada tipo de acesso numa janela do sistema.',
     img: '/guia/agente-codigo.png', imgAlt: 'Quadro com um card Relatório de QA com dois achados e um card Raio-X com a resposta, uma evidência e uma dúvida, criados pela IA',

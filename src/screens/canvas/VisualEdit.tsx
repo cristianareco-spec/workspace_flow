@@ -10,7 +10,7 @@ import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
 import { useChatUI } from '../../components/ChatDock';
 import { desktop } from '../../platform';
-import { patchCss } from '../../data/cssPatch';
+import { ESTADO_PT, coresDoDegrade, escolherRegra, estadosCom, patchCss, trocarCorDoDegrade, type Estado } from '../../data/cssPatch';
 
 export const isLocalUrl = (u: string) => { try { const x = new URL(u); return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(x.hostname) || x.origin === window.location.origin; } catch { return false; } };
 export const DEVICES = { celular: { nome: 'Celular', w: 390 }, tablet: { nome: 'Tablet', w: 820 }, desktop: { nome: 'Desktop', w: 0 } } as const;
@@ -43,19 +43,20 @@ const INSPECTOR = String.raw`(() => {
   const rulesOf = (el) => {
     const out = [];
     const walk = (list, file) => { for (const r of list) { try {
-      if (r.type === 1 && r.selectorText) { let ok = false; try { ok = el.matches(r.selectorText); } catch (e) {} if (ok) out.push({ selector: r.selectorText, file, props: Array.from(r.style) }); }
+      if (r.type === 1 && r.selectorText) { let ok = false; try { ok = el.matches(r.selectorText.replace(/:(hover|focus-visible|focus-within|focus|active)\\b/g, '')); } catch (e) {} if (ok) out.push({ selector: r.selectorText, file, props: Array.from(r.style) }); }
       else if (r.cssRules && r.type !== 4) walk(r.cssRules, file);
     } catch (e) {} } };
     for (const s of document.styleSheets) { try { const o = s.ownerNode; walk(s.cssRules, (o && o.getAttribute && (o.getAttribute('data-vite-dev-id') || o.getAttribute('data-file'))) || s.href || ''); } catch (e) {} }
-    return out.slice(-12);
+    return out.slice(-24);
   };
   const fonteOf = (el) => { try { for (let e = el; e && e !== document.body; e = e.parentElement) { const d = e.getAttribute('data-source') || e.getAttribute('data-loc') || e.getAttribute('data-inspector-relative-path'); if (d) return d; const k = Object.keys(e).find((x) => x.startsWith('__reactFiber$')); let f = k && e[k]; for (let i = 0; f && i < 12; i++, f = f.return) if (f._debugSource) return f._debugSource.fileName + ':' + f._debugSource.lineNumber; } } catch (e) {} return ''; };
   const info = () => {
     const c = getComputedStyle(sel), r = sel.getBoundingClientRect(), css = {};
-    for (const p of ['color', 'background-color', 'font-size', 'font-weight', 'line-height', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'border-radius', 'gap', 'display', 'width', 'height', 'opacity']) css[p] = c.getPropertyValue(p);
+    for (const p of ['color', 'background-color', 'font-size', 'font-weight', 'line-height', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'border-radius', 'gap', 'display', 'width', 'height', 'opacity', 'background-image']) css[p] = c.getPropertyValue(p);
     return { tag: sel.tagName.toLowerCase(), id: sel.id || '', classes: Array.from(sel.classList), texto: (sel.innerText || '').trim().slice(0, 60), w: Math.round(r.width), h: Math.round(r.height), css, rules: rulesOf(sel), fonte: fonteOf(sel), n: ++n };
   };
-  const pick = (el) => { sel = el; place(); send({ t: 'sel', sel: info() }); };
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => place()) : null;
+  const pick = (el) => { sel = el; if (ro) { ro.disconnect(); ro.observe(el); } place(); send({ t: 'sel', sel: info() }); };
   const over = (e) => { if (!active || mine(e.target)) return; const r = e.target.getBoundingClientRect(); hov.style.cssText += ';display:block;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;'; };
   const click = (e) => { if (!active || mine(e.target)) return; e.preventDefault(); e.stopPropagation(); if (justDragged || e.target === document.documentElement) return; pick(e.target); };
   let drag = null, justDragged = false;
@@ -98,19 +99,15 @@ const hex = (v?: string) => { if (/^#[0-9a-f]{6}$/i.test(v ?? '')) return v!; co
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 const SIDE_PT = { top: 'cima', right: 'direita', bottom: 'baixo', left: 'esquerda' };
 
-/** Qual regra CSS receber a mudança: a mais específica do projeto que tenha cara de "regra deste elemento". */
-function alvo(sel: Sel): Rule | null {
-  const ok = sel.rules.filter((r) => r.file && !/node_modules/.test(r.file) && !/^(\*|html|body|:root)\b/.test(r.selector.trim()));
-  const own = ok.filter((r) => sel.classes.some((c) => r.selector.includes('.' + c)) || (sel.id && r.selector.includes('#' + sel.id)));
-  return own[own.length - 1] ?? ok[ok.length - 1] ?? null;
-}
-
 export function VisualPanel({ frame, root, device, onClose, host }: { frame: () => FrameEl | null; root: string; device: Device; onClose: () => void; /** endereço da prévia publicada do próprio projeto (além do localhost) */ host?: string }) {
   const nuvem = root.startsWith('github:');
   const allow = (u: string) => isLocalUrl(u) || (!!host && (() => { try { return new URL(u).host === host; } catch { return false; } })());
   const [sel, setSel] = useState<Sel | null>(null);
   const [chg, setChg] = useState<Record<string, string>>({});
   const [soCel, setSoCel] = useState(false);
+  const [estado, setEstado] = useState<Estado>('normal');
+  /** Última gravação: guarda o texto de antes para o "Desfazer no código". */
+  const [ultimo, setUltimo] = useState<{ file: string; antes: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [falha, setFalha] = useState('');
   const br = useRef<ReturnType<typeof bridge> | null>(null);
@@ -120,7 +117,7 @@ export function VisualPanel({ frame, root, device, onClose, host }: { frame: () 
     const b = bridge(el, allow); br.current = b;
     const start = () => void b.run(INSPECTOR).then(() => setFalha('')).catch(() => setFalha('Não consegui entrar nesta página. A edição visual funciona na interface do seu projeto: rodando no computador (localhost) ou na prévia publicada de um ramo seu.'));
     const offMsg = b.on((m) => {
-      if (m.t === 'sel') { setSel(m.sel); setChg({}); }
+      if (m.t === 'sel') { setSel(m.sel); setChg({}); setEstado('normal'); }
       if (m.t === 'size') setChg((c) => ({ ...c, ...(m.w ? { width: m.w + 'px' } : {}), ...(m.h ? { height: m.h + 'px' } : {}) }));
     });
     const offLoad = b.onLoad(start);
@@ -139,7 +136,9 @@ export function VisualPanel({ frame, root, device, onClose, host }: { frame: () 
     <label className="ve-f ve-cor"><span>{label}</span><input type="color" value={hex(val(p)) || '#000000'} aria-label={label} onChange={(e) => set(p, e.target.value)} /><code>{hex(val(p)) || 'sem cor'}</code></label>
   );
   const n = Object.keys(chg).length;
-  const regra = sel ? alvo(sel) : null;
+  const estados = sel ? estadosCom(sel.rules, sel) : (['normal'] as Estado[]);
+  const est = estados.includes(estado) ? estado : 'normal';
+  const regra = sel ? escolherRegra(sel.rules, sel, est) : null;
   const media = soCel || device === 'celular' ? '@media (max-width: 480px)' : undefined;
   const cssTxt = () => Object.entries(chg).map(([p, v]) => `${p}: ${v};`).join('\n  ');
   const pedirIA = () => {
@@ -165,6 +164,7 @@ export function VisualPanel({ frame, root, device, onClose, host }: { frame: () 
       const cur = await desktop.proj.read(root, file);
       const next = patchCss(cur.texto, regra.selector, chg, media);
       await desktop.proj.write(root, file, next, cur.mtime);
+      setUltimo({ file, antes: cur.texto });
       notify(nuvem ? `Gravado no ramo do GitHub: ${file} (${regra.selector}). A prévia publicada atualiza sozinha em cerca de um minuto.` : `Salvo em ${file} (${regra.selector}${media ? ', só no celular' : ''}).`);
       const at = media ? next.lastIndexOf(regra.selector) : next.indexOf(regra.selector);
       window.dispatchEvent(new CustomEvent('trama:arquivo-gravado', { detail: { root, file, line: at < 0 ? 1 : next.slice(0, at).split('\n').length } }));
@@ -173,6 +173,19 @@ export function VisualPanel({ frame, root, device, onClose, host }: { frame: () 
     } catch (e) { notify(String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
     setBusy(false);
   };
+  const desfazerNoCodigo = async () => {
+    if (!ultimo || !desktop?.proj) return;
+    setBusy(true);
+    try {
+      const cur = await desktop.proj.read(root, ultimo.file);
+      await desktop.proj.write(root, ultimo.file, ultimo.antes, cur.mtime);
+      window.dispatchEvent(new CustomEvent('trama:arquivo-gravado', { detail: { root, file: ultimo.file, line: 1 } }));
+      notify(`Desfeito: ${ultimo.file} voltou a ser como era antes de salvar.`);
+      setUltimo(null);
+    } catch (e) { notify(String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
+    setBusy(false);
+  };
+  const grad = coresDoDegrade(val('background-image'));
   return (
     <aside className="ve nodrag nowheel" onKeyDown={(e) => e.stopPropagation()}>
       <header className="ve-hd"><b>Edição visual</b><button className="btn g i sm" title="Sair da edição visual" aria-label="Sair da edição visual" onClick={onClose}><Icon name="x" size={13} /></button></header>
@@ -188,15 +201,25 @@ export function VisualPanel({ frame, root, device, onClose, host }: { frame: () 
           <div className="ve-g4">{SIDES.map((s) => num(`margin-${s}`, SIDE_PT[s]))}</div>
           <div className="ve-g2">{num('gap', 'Entre os itens')}{num('border-radius', 'Cantos')}</div>
           <h5>Cores</h5>
-          {cor('color', 'Texto')}{cor('background-color', 'Fundo')}
+          {cor('color', 'Texto')}
+          {grad.length ? (
+            <>
+              <p className="ve-aviso">Este elemento usa degradê: a cor de fundo simples não aparece. Mude as cores do degradê:</p>
+              {grad.map((c, i) => (
+                <label className="ve-f ve-cor" key={i}><span>Degradê {i + 1}</span><input type="color" value={hex(c) || '#000000'} aria-label={`Cor ${i + 1} do degradê`} onChange={(e) => set('background-image', trocarCorDoDegrade(val('background-image'), i, e.target.value))} /><code>{hex(c) || c}</code></label>
+              ))}
+            </>
+          ) : cor('background-color', 'Fundo')}
           <h5>Texto</h5>
           <div className="ve-g2">{num('font-size', 'Tamanho', 200)}<label className="ve-f"><span>Peso</span><select value={val('font-weight')} aria-label="Peso do texto" onChange={(e) => set('font-weight', e.target.value)}>{['300', '400', '500', '600', '700', '800'].map((w) => <option key={w} value={w}>{w}</option>)}</select></label></div>
-          <p className="ve-onde">{regra ? <>Vai para <code>{regra.selector}</code><br /><small>{regra.file.split('?')[0].split('/').slice(-2).join('/') || 'arquivo de estilo do projeto'}</small></> : 'Este elemento não usa uma regra de arquivo CSS (provavelmente Tailwind ou estilo no componente): o Trama monta o pedido para a IA aplicar no lugar certo.'}</p>
+          {estados.length > 1 && <label className="ve-f ve-est"><span>Estado</span><select value={est} aria-label="Estado do elemento" onChange={(e) => setEstado(e.target.value as Estado)}>{estados.map((x) => <option key={x} value={x}>{ESTADO_PT[x]}</option>)}</select></label>}
+          <p className="ve-onde">{regra ? <>Vai salvar em <code>{regra.selector}</code>{media ? ' (só no celular)' : ''}<br /><small>{regra.file.split('?')[0].split('/').slice(-2).join('/') || 'arquivo de estilo do projeto'}</small>{n > 0 && <code className="ve-diff">{Object.entries(chg).map(([p, v]) => `+ ${p}: ${v.length > 46 ? v.slice(0, 44) + '…' : v};`).join('\n')}</code>}</> : 'Este elemento não usa uma regra de arquivo CSS (provavelmente Tailwind ou estilo no componente): o Trama monta o pedido para a IA aplicar no lugar certo.'}</p>
         </div>
       )}
       <footer className="ve-ft">
         <label className="ve-chk"><input type="checkbox" checked={soCel || device === 'celular'} disabled={device === 'celular'} onChange={(e) => setSoCel(e.target.checked)} />Só no celular</label>
         <button className="btn sm" disabled={!n} onClick={() => { setChg({}); void run('window.__trama.clear()'); }}>Desfazer</button>
+        {ultimo && !n && <button className="btn sm" disabled={busy} title={`Voltar ${ultimo.file} para como era antes de salvar`} onClick={() => void desfazerNoCodigo()}>Desfazer no código</button>}
         <button className="btn sm p" disabled={!n || busy} onClick={() => void salvar()}>{regra || !desktop ? `Salvar no código${n ? ` (${n})` : ''}` : 'Pedir para a IA aplicar'}</button>
       </footer>
     </aside>

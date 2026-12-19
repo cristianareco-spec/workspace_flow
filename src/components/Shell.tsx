@@ -42,6 +42,8 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
   const name = useTrama((s) => s.people[s.me]?.name ?? '');
   const peopleCount = useTrama((s) => Object.keys(s.people).length);
   const signOut = useTrama((s) => s.signOut);
+  const tema = useTrama((s) => s.settings.theme);
+  const setSettings = useTrama((s) => s.setSettings);
   const role = useMyRole();
   const reduce = useReducedMotion();
   const navigate = useNavigate();
@@ -103,6 +105,9 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
               <b className="ell">{name}</b><small>{ROLE_LABEL[role]}</small>
             </motion.span>
           )}
+          {wide && <button className="sb-out sb-tema" onClick={() => setSettings({ theme: tema === 'dark' ? 'light' : 'dark' })} title={tema === 'dark' ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'} aria-label={tema === 'dark' ? 'Tema claro' : 'Tema escuro'}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{tema === 'dark' ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5" /></> : <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5z" />}</svg>
+          </button>}
           {wide && <button className="sb-out" onClick={signOut} title="Sair e trocar de pessoa" aria-label="Sair"><Icon name="lock" size={15} /></button>}
         </div>
       </motion.nav>

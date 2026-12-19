@@ -403,6 +403,17 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
+## Correções do QA (0.21, em preparo)
+
+Rodada de correções a partir de um teste completo do app instalado. Ainda não publicada.
+
+- **Editar visual** (`canvas/VisualEdit.tsx`, `src/data/cssPatch.ts`): o inspetor ignora `:hover/:focus/:active` ao escolher a regra (antes gravava no estado errado), seletor de **Estado**, cores de degradê por parada, prévia do que vai mudar e **Desfazer no código**.
+- **Rodar com diagnóstico** (`electron/rodar.cjs`, `canvas/CodeCards.tsx`): checklist de Node, gerenciador (pelo arquivo de trava), dependências e porta, com botões "Usar npm" e "Instalar e rodar". O terminal marca **falhou** quando o comando falha e a interface espera a porta responder.
+- **Raio-X**: herda a pasta de outro card, ignora arquivos de trava, `dist` e `node_modules`, busca por frases e leva à linha certa com destaque.
+- **Quadro**: Conector (C) liga arrastando do meio do card; soltar a seta em cima de qualquer card liga nele; **Checklist** (I) editável no card; busca, recentes e nomes completos em Criar aqui; lista de status grava ao sair do formulário; nota longa cresce e ganha "ver mais"; colagens repetidas se deslocam; apagar avisa com Desfazer; Enquadrar desconta os painéis; barras e Estrutura aparecem no quadro vazio e cabem em janela estreita.
+- **Tela inicial, Ajustes e Ajuda**: exemplos marcados com "Limpar exemplos", atividade real, espaço rotulado pelo tipo, nomes sem repetição; Ajustes abre em Perfil e o tema troca na barra lateral; Ajuda com busca e tópicos de setas, checklist, atalhos, Rodar e tema. Atalhos mostram Ctrl fora do Mac (`src/data/atalho.ts`).
+- Testes: `tests/qa-0.21.mjs`, `tests/rodar-0.21.cjs`, casos novos em `tests/css-patch-0.19.mjs`. Imagens do Guia: `tests/guia-0.21.mjs`.
+
 ## Agentes no código, Raio-X e QA (0.20)
 
 - **Ferramentas de código para a IA** (`src/ai/codigo.ts`, `electron/tools.cjs`): `listar_arquivos`, `ler_codigo`, `buscar_codigo`, `editar_codigo` (trocas de trecho exato; arquivo novo só com `conteudo`) e `rodar_projeto`. Valem para o chat do app e para o servidor MCP (Claude Desktop). O agente só trabalha em pastas que já estão em cards do quadro.

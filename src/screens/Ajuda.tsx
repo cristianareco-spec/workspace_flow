@@ -9,15 +9,22 @@ export default function Ajuda() {
   const [id, setId] = useState(() => location.hash.slice(1) || GUIA[0].id);
   useEffect(() => { history.replaceState(null, '', `#${id}`); document.getElementById('guia-main')?.scrollTo({ top: 0 }); }, [id]);
   const t = GUIA.find((x) => x.id === id) ?? GUIA[0];
+  // 0.21: busca nos tópicos (título, resumo, passos e dicas), sem diferenciar acentos.
+  const [q, setQ] = useState('');
+  const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const termo = norm(q.trim());
+  const lista = termo ? GUIA.filter((x) => norm([x.title, x.what, ...x.steps, ...(x.tips ?? []), ...(x.ideas ?? [])].join(' ')).includes(termo)) : GUIA;
   return (
     <Shell>
       <PageHeader title="Guia de uso" />
       <div className="guia">
         <nav className="cfg-nav" aria-label="Tópicos">
-          <span className="lbl mono t3">RECURSOS</span>
-          {GUIA.map((x) => (
+          <label className="guia-busca"><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar na ajuda" aria-label="Buscar na ajuda" onKeyDown={(e) => { if (e.key === 'Enter' && lista[0]) setId(lista[0].id); }} /></label>
+          <span className="lbl mono t3">{termo ? `${lista.length} ${lista.length === 1 ? 'TÓPICO' : 'TÓPICOS'}` : 'RECURSOS'}</span>
+          {termo && !lista.length && <span className="t3" style={{ padding: '4px 10px', fontSize: 13 }}>Nada encontrado. Tente outra palavra.</span>}
+          {lista.map((x) => (
             <button key={x.id} className={x.id === id ? 'on' : ''} onClick={() => setId(x.id)}>
-              <Icon name={x.icon} />{x.title}{x.version === '0.11' && <span className="guia-new">novo</span>}
+              <Icon name={x.icon} />{x.title}{x.version === '0.21' && <span className="guia-new">novo</span>}
             </button>
           ))}
         </nav>

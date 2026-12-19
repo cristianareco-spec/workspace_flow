@@ -6,8 +6,24 @@ const path = require('node:path');
 const has = (base, f) => { try { return fs.existsSync(path.join(base, f)); } catch { return false; } };
 const read = (base, f) => { try { return fs.readFileSync(path.join(base, f), 'utf8').slice(0, 400000); } catch { return ''; } };
 
-/** { comando, instalar, porta, motivo } ou null quando não reconhece o projeto. */
-function detect(base) {
+/** Procura um programa no PATH, sem executar nada (no Windows, também .cmd/.exe/.bat). */
+function which(bin) {
+  const exts = process.platform === 'win32' ? ['.cmd', '.exe', '.bat', '.ps1', ''] : [''];
+  for (const dir of String(process.env.PATH || '').split(path.delimiter)) {
+    if (!dir) continue;
+    for (const x of exts) { try { if (fs.statSync(path.join(dir, bin + x)).isFile()) return path.join(dir, bin + x); } catch { /* não está aqui */ } }
+  }
+  return '';
+}
+const INSTALAR_PM = { pnpm: 'npm install -g pnpm', yarn: 'npm install -g yarn', bun: 'npm install -g bun' };
+
+/**
+ * { comando, instalar, porta, motivo, gerenciador, falta, alternativa, instalarGerenciador } ou null quando não reconhece o projeto.
+ * `falta` = programa que o comando precisa e não está instalado neste computador.
+ * `opt.usar`: 'npm' roda pela alternativa com npm; 'instalar' instala o gerenciador antes.
+ */
+function detect(base, opt = {}) {
+  const existe = opt.existe || ((b) => !!which(b));
   const pj = read(base, 'package.json');
   if (pj) {
     let j = {}; try { j = JSON.parse(pj); } catch { /* package.json quebrado */ }
@@ -20,7 +36,19 @@ function detect(base) {
       const cfg = read(base, 'vite.config.ts') || read(base, 'vite.config.js') || read(base, 'vite.config.mts') || read(base, 'vite.config.mjs');
       const m = /(?:--port|-p)[ =](\d{2,5})/.exec(txt) || /\bPORT=(\d{2,5})/.exec(txt) || /\bport\s*:\s*(\d{2,5})/.exec(cfg);
       const porta = m ? Number(m[1]) : deps.next || deps.nuxt || deps['react-scripts'] ? 3000 : deps.astro ? 4321 : deps['@angular/core'] ? 4200 : deps['@sveltejs/kit'] || deps.vite || /\bvite\b/.test(txt) ? 5173 : 3000;
-      return { comando, instalar: has(base, 'node_modules') ? '' : `${pm} install`, porta, motivo: `package.json → script "${nome}" (${pm})` };
+      const d = { comando, instalar: has(base, 'node_modules') ? '' : `${pm} install`, porta, motivo: `package.json → script "${nome}" (${pm})`, gerenciador: pm, falta: '', alternativa: null, instalarGerenciador: '' };
+      if (!existe('node')) return { ...d, falta: 'node' };
+      if (pm !== 'npm' && !existe(pm)) {
+        d.falta = pm; d.instalarGerenciador = INSTALAR_PM[pm] || '';
+        // Com npm: se o próprio script chama o gerenciador que falta, "npm run" falharia igual; vai direto na ferramenta.
+        const chama = new RegExp(`\\b${pm}\\b`).test(txt);
+        const direto = deps.vite || /\bvite\b/.test(txt) ? `npx vite --port ${porta}` : deps.next ? 'npx next dev' : deps.astro ? 'npx astro dev' : '';
+        const alt = chama ? direto : `npm run ${nome}`;
+        if (alt && existe('npm')) d.alternativa = { comando: alt, instalar: has(base, 'node_modules') ? '' : 'npm install' };
+        if (opt.usar === 'npm' && d.alternativa) return { ...d, ...d.alternativa, falta: '', motivo: `${d.motivo}, rodando com npm porque ${pm} não está instalado` };
+        if (opt.usar === 'instalar' && d.instalarGerenciador) return { ...d, antes: d.instalarGerenciador, falta: '' };
+      }
+      return d;
     }
   }
   if (has(base, 'manage.py')) return { comando: 'python manage.py runserver', instalar: '', porta: 8000, motivo: 'Django (manage.py)' };
@@ -43,11 +71,41 @@ function detect(base) {
   return null;
 }
 
-/** Linha pronta para o terminal: instala antes, se faltar. No PowerShell antigo não existe &&. */
+/** Frase que o terminal escreve quando o comando falha. O app procura por ela para marcar o card como "falhou". */
+const MARCA = '[trama] O comando falhou.';
+const [M1, M2] = [MARCA.slice(0, 18), MARCA.slice(18)];
+
+/**
+ * Linha pronta para o terminal: instala antes, se faltar, e avisa quando qualquer passo falha.
+ * A frase de falha é montada em duas partes para não aparecer no eco do que foi digitado. No PowerShell antigo não existe &&.
+ */
 function linha(d, powershell) {
   if (!d) return '';
-  if (!d.instalar) return d.comando;
-  return powershell ? `${d.instalar}; if ($?) { ${d.comando} }` : `${d.instalar} && ${d.comando}`;
+  const passos = [d.antes, d.instalar, d.comando].filter(Boolean);
+  if (powershell) {
+    const aninha = (i) => (i === passos.length - 1 ? `${passos[i]}; if (-not $?) { $t = 1 }` : `${passos[i]}; if ($?) { ${aninha(i + 1)} } else { $t = 1 }`);
+    return `$t = 0; ${aninha(0)}; if ($t) { Write-Host ('${M1}' + '${M2}') -ForegroundColor Red }`;
+  }
+  return `${passos.join(' && ')} || { [ $? -ge 130 ] || echo "${M1}""${M2}"; }`;
 }
 
-module.exports = { detect, linha };
+/** A porta está livre neste computador? (false = já tem algo rodando nela) */
+function portaLivre(porta) {
+  return new Promise((res) => {
+    if (!porta) return res(true);
+    const srv = require('node:net').createServer();
+    srv.once('error', () => res(false));
+    srv.once('listening', () => srv.close(() => res(true)));
+    srv.listen(porta, '127.0.0.1');
+  });
+}
+/** Diagnóstico antes de rodar: o que o projeto precisa e o que este computador tem. */
+async function diagnostico(base, opt = {}) {
+  const d = detect(base, opt);
+  if (!d) return null;
+  const existe = opt.existe || ((b) => !!which(b));
+  const js = !!d.gerenciador;
+  return { ...d, checks: { node: js ? existe('node') : null, gerenciador: js ? !d.falta || d.falta === 'node' ? existe(d.gerenciador) : false : null, dependencias: js ? has(base, 'node_modules') : null, portaLivre: await portaLivre(d.porta) } };
+}
+
+module.exports = { detect, linha, which, portaLivre, diagnostico, MARCA };

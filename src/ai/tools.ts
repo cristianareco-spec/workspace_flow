@@ -1033,6 +1033,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       if (p.root.startsWith('github:')) throw new Error('Este código está no GitHub: não roda neste computador. Veja a prévia no card de Ambientes.');
       const cmd = await desktop!.proj.run(p.root);
       if (!cmd) throw new Error('Não reconheci como rodar este projeto. Peça para a pessoa abrir um terminal e dizer o comando.');
+      if (cmd.falta) throw new Error(`Este projeto precisa de ${cmd.falta === 'node' ? 'Node.js' : cmd.falta}, que não está instalado neste computador. Peça para a pessoa clicar em Rodar no editor: o Trama oferece ${cmd.alternativa ? '"Usar npm" ou ' : ''}instalar o que falta.`);
       const ja = t.board.nodes.find((n) => n.type === 'dev' && (n.data as DevData).kind === 'terminal' && (n.data as DevData).preset === 'rodar' && (n.data as DevData).root === p.root);
       let tid = ja?.id;
       if (!ja) {

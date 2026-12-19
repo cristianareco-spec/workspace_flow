@@ -95,6 +95,17 @@ function Frame({ url, onNav, live, big, partition, hold }: { url: string; onNav?
   const ref = useRef<WebviewEl | null>(null);
   const keep = (el: HTMLElement | null) => { ref.current = el as WebviewEl | null; if (hold) hold.current = el as FrameEl | null; };
   const first = useRef(url);
+  // Interface do projeto (localhost): só carrega quando o servidor responde, e carrega sozinha.
+  const local = !!desktop && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url);
+  const [up, setUp] = useState(!local);
+  useEffect(() => {
+    if (!local || up) return;
+    let off = false;
+    const tick = () => { void fetch(first.current, { mode: 'no-cors', cache: 'no-store' }).then(() => { if (!off) setUp(true); }, () => undefined); };
+    tick();
+    const t = window.setInterval(tick, 2000);
+    return () => { off = true; window.clearInterval(t); };
+  }, [local, up]);
   useEffect(() => {
     const el = ref.current;
     if (!el || !onNav) return;
@@ -112,7 +123,11 @@ function Frame({ url, onNav, live, big, partition, hold }: { url: string; onNav?
     el.addEventListener('did-navigate-in-page', report);
     el.addEventListener('page-title-updated', report);
     return () => { window.clearTimeout(t); el.removeEventListener('did-navigate', report); el.removeEventListener('did-navigate-in-page', report); el.removeEventListener('page-title-updated', report); };
-  }, [onNav]);
+  }, [onNav, up]);
+  if (desktop && !up) {
+    let porta = ''; try { porta = new URL(url).port || '80'; } catch { /* endereço incompleto */ }
+    return <div className="emb-wait"><i />Esperando o servidor em :{porta}…<small>A tela aparece sozinha quando o projeto terminar de subir. Se o terminal mostrar erro, o servidor não vai responder.</small></div>;
+  }
   if (desktop) {
     return createElement('webview', {
       ref: keep, src: first.current, partition, className: `emb-view${big ? ' big' : ''}`,
