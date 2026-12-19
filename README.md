@@ -403,6 +403,14 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
+## Correções do teste de dev (0.27)
+
+- Painel Claude: sessão vencida vira aviso em português com "Entrar de novo".
+- "Rodar o projeto" confere o gerenciador e usa npm quando falta pnpm, yarn ou bun; o card sai de "falhou" quando um servidor sobe.
+- Projeto ao vivo herda a pasta do quadro; a Interface tem "Rodar agora"; terminal arrasta pelo cabeçalho e recebe a digitação quando selecionado.
+- Sessões na nuvem: espera explicada e "nada novo" no lugar de "+0".
+- Testes: `tests/dev-0.27.mjs`, `tests/rodar-0.21.cjs`.
+
 ## Estoque na cena e equipe (0.26)
 
 - **Estoque na cena**: palete, caixas, caixa e estante desenham a quantidade real. O número é digitado ou vem de uma tabela ou checklist do quadro (contar linhas, somar coluna, ler uma linha). Capacidade, ponto de reposição e aviso "repor". Fonte apagada mostra "sem dados da fonte" (`src/data/estoque.ts`, `nivelEstoque` em `src/data/scene.ts`).

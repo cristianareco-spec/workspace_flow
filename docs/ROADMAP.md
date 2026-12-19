@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.27 — Correções do teste de dev no Windows (em preparo, não publicada)
+## 0.27 — Correções do teste de dev no Windows (publicada na 0.27.0)
 
 Achados da conversa de QA no app 0.26.0 instalado (19/12):
 - Feito: painel Claude com sessão vencida mostra aviso em português, botão "Entrar de novo" e não mostra custo quando falha; "Rodar o projeto" confere o gerenciador e roda com npm quando falta pnpm/yarn/bun (avisa no terminal); o card deixa de dizer "falhou" quando um servidor sobe depois; Projeto ao vivo herda a pasta do quadro e já nasce acompanhando; Interface ganhou "Rodar agora" na espera do servidor; card criado na borda faz a tela andar para aparecer inteiro; terminal se arrasta pelo cabeçalho; com um terminal selecionado, o que se digita vai para o terminal (não vira atalho nem nota); terminal nasce do tamanho do card (primeira pintura); Sessões na nuvem explica a espera e troca "+0" por "nada novo", com o PR na linha.
