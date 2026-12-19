@@ -216,9 +216,9 @@ Ficou de fora desta rodada:
 Falta testar em uso real:
 - Tudo acima no app instalado no Windows: diagnóstico do Rodar sem pnpm, seletor de pasta abrindo na última pasta, Desfazer no código.
 
-## 0.22 — Espaço de dev pronto (em preparo, não publicada)
+## 0.22 — Espaço de dev pronto (publicada na 0.22.0)
 
-Feito (no ramo de desenvolvimento):
+Feito:
 - Abrir o projeto monta Arquivos, Editor, Terminal, Interface e Raio-X na mesma pasta.
 - Rodar acerta a porta do card de Interface; cards de dev novos herdam a pasta.
 - A IA cria o card de interface (tipo `interface`).
