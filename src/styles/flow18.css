@@ -524,3 +524,27 @@ body.cd-max .react-flow__minimap, body.cd-max .structure-panel, body.cd-max .mm-
 button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% + 12px); border: 0; border-radius: 6px; background: none; cursor: pointer; text-align: left; } button.ss-file:hover, button.ss-file.on { background: rgb(255 255 255 / .06); }
 .ss-diff { margin: 4px 0 8px; padding: 8px 0; max-height: 260px; overflow: auto; border-radius: 8px; background: #090B10; border: 1px solid var(--cd-ln); font: 11px/1.55 var(--mono, ui-monospace, Menlo, monospace); color: #AEB6C8; white-space: pre; scrollbar-width: thin; scrollbar-color: #2B3345 transparent; user-select: text; }
 .ss-diff span { display: block; padding: 0 10px; min-width: max-content; } .ss-diff .a { background: rgb(46 160 67 / .16); color: #7EE787; } .ss-diff .d { background: rgb(218 54 51 / .16); color: #FFA198; } .ss-diff .h { color: #79A8F0; white-space: normal; }
+/* editor com abas */
+.cd-tabs { flex: none; display: flex; align-items: stretch; height: 34px; background: var(--cd-bg); border-bottom: 1px solid var(--cd-ln); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.cd-tabs::-webkit-scrollbar { display: none; }
+.cd-tab { position: relative; flex: none; display: flex; align-items: center; gap: 6px; max-width: 220px; padding: 0 6px 0 10px; border-right: 1px solid var(--cd-ln); color: var(--cd-mu); font: 12px var(--mono, ui-monospace, Menlo, monospace); cursor: pointer; transition: background .12s, color .12s; }
+.cd-tab:hover { background: rgb(255 255 255 / .04); color: var(--cd-tx); }
+.cd-tab.on { background: var(--cd-bg2); color: #fff; } .cd-tab.on::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--cd-lime); }
+.cd-tab > .ell { min-width: 0; }
+.cd-tab-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 0; border-radius: 5px; background: none; color: inherit; cursor: pointer; opacity: 0; }
+.cd-tab:hover .cd-tab-x, .cd-tab.on .cd-tab-x, .cd-tab.dirty .cd-tab-x, .cd-tab-x:focus-visible { opacity: .8; } .cd-tab-x:hover { background: rgb(255 255 255 / .12); opacity: 1; }
+.cd-tab-x i { width: 8px; height: 8px; border-radius: 50%; background: var(--cd-lime); }
+.cd-tab-add { flex: none; width: 34px; border: 0; background: none; color: var(--cd-mu); cursor: pointer; } .cd-tab-add:hover { color: #fff; background: rgb(255 255 255 / .05); }
+.cd-main { flex: 1; min-height: 0; display: flex; }
+.cd-main > .cd-body { flex: 1; min-width: 0; }
+.cd-side { flex: none; width: 200px; overflow: auto; padding: 6px 4px; border-right: 1px solid var(--cd-ln); background: #0B0D13; scrollbar-width: thin; scrollbar-color: #2B3345 transparent; }
+.fx-row.cur { background: rgb(198 241 53 / .1); color: #fff; }
+.cd-vazio { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--cd-mu); font-size: 12px; text-align: center; padding: 20px; } .cd-vazio b { color: var(--cd-tx); font-size: 14px; }
+.cd-quick { position: absolute; inset: 44px 0 0; z-index: 8; display: flex; justify-content: center; align-items: flex-start; padding-top: 12px; background: rgb(8 10 15 / .5); }
+.cd-quick-in { width: min(480px, calc(100% - 32px)); border-radius: 12px; background: #141925; border: 1px solid #2B3345; box-shadow: 0 24px 60px -20px rgb(0 0 0 / .8); overflow: hidden; }
+.cd-quick-in input { width: 100%; height: 40px; padding: 0 14px; border: 0; border-bottom: 1px solid #222938; outline: 0; background: none; color: #fff; font: 13px var(--font); }
+.cd-quick-ls { max-height: 260px; overflow: auto; padding: 4px; } .cd-quick-ls .fx-row small { flex: none; max-width: 45%; font-size: 10.5px; color: var(--cd-mu); }
+.cd-ft em { font-weight: 500; letter-spacing: 0; font-size: 10.5px; }
+.cd-body .cm-tooltip { background: #141925; border: 1px solid #2B3345; border-radius: 8px; overflow: hidden; } .cd-body .cm-tooltip-autocomplete ul li[aria-selected] { background: rgb(198 241 53 / .18); color: #fff; }
+.cd-body .cm-panels { background: #141925; color: var(--cd-tx); border-top: 1px solid #222938; } .cd-body .cm-textfield { background: #0D1017; border: 1px solid #2B3345; color: #fff; border-radius: 6px; } .cd-body .cm-button { background: #222938; border: 0; color: #fff; border-radius: 6px; background-image: none; }
+.fx-row.novo { color: var(--cd-lime); }

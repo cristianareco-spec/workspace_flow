@@ -391,6 +391,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 ## Workspace de programação (0.19, ainda não publicada)
 
 - **Abrir meu projeto de código** (Novo espaço → Dev e software): lê a pasta aos poucos, com tela de carregamento, e monta métricas, linguagens, arquitetura por área, arquivos, editor, terminal, sessões e telas.
+- **Editor de código com abas**: vários arquivos por card, pastas ao lado (Ctrl+B), abrir ou criar pelo nome (Ctrl+P), autocompletar, busca (Ctrl+F), salvar todos, separar aba em outro card. Estado das abas em `BUFS` (fora do componente).
 - Cards novos: **Arquivos do projeto**, **Editor de código** (CodeMirror, Ctrl+S salva) e **Sessões na nuvem** (ramos de agentes no GitHub, `claude --teleport`).
 - Editor → globo: abre a interface em `localhost` num card de navegador ligado ao editor.
 - Ícones reais das linguagens (Simple Icons, CC0). Git no card de arquivos: alterações, **Gravar** (commit) e **Enviar** (confirmação nativa; recusa arquivo com chave). Botão de chaves cria o `.env` e o protege no `.gitignore`. Diff por arquivo no card de sessões.

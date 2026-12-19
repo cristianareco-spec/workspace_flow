@@ -32,10 +32,10 @@ export function workspaceTemplate(p: ProjectIndex): Template {
   // 2. Bancada: editor no arquivo de entrada, terminal e sessões na nuvem.
   const X2 = 1670;
   const abrir = p.entradas[0] || p.leiame;
-  els.push({ tipo: 'editor_codigo', ref: 'ed', x: X2, y: 0, largura: 680, altura: 520, titulo: abrir ? abrir.split('/').pop() : 'Editor de código', pasta, ...(abrir ? { arquivo: abrir } : {}) });
-  els.push({ tipo: 'terminal', ref: 'tm', x: X2, y: 550, largura: 680, altura: 340, titulo: 'Terminal', ferramenta: 'shell', pasta });
-  els.push({ tipo: 'sessoes_nuvem', ref: 'ss', x: X2 + 710, y: 0, largura: 420, altura: 520, titulo: 'Sessões na nuvem', pasta });
-  els.push({ tipo: 'ao_vivo', ref: 'lv', x: X2 + 710, y: 550, largura: 420, altura: 340, titulo: 'Projeto ao vivo', pasta });
+  els.push({ tipo: 'editor_codigo', ref: 'ed', x: X2, y: 0, largura: 820, altura: 520, titulo: abrir ? abrir.split('/').pop() : 'Editor de código', pasta, ...(abrir ? { arquivo: abrir } : {}) });
+  els.push({ tipo: 'terminal', ref: 'tm', x: X2, y: 550, largura: 820, altura: 340, titulo: 'Terminal', ferramenta: 'shell', pasta });
+  els.push({ tipo: 'sessoes_nuvem', ref: 'ss', x: X2 + 850, y: 0, largura: 420, altura: 520, titulo: 'Sessões na nuvem', pasta });
+  els.push({ tipo: 'ao_vivo', ref: 'lv', x: X2 + 850, y: 550, largura: 420, altura: 340, titulo: 'Projeto ao vivo', pasta });
   links.push({ de: 'fx', para: 'ed', cor: 'cinza', tracejado: true });
   links.push({ de: 'ed', para: 'tm', rotulo: 'RODA', etiqueta: 'pilula', cor: 'verde' });
   // 3. Arquitetura: cada parte do projeto é um card na coluna da sua área, ligado a quem ele importa.

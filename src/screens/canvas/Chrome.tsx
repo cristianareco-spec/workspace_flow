@@ -533,7 +533,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'dev-dado': { label: 'Dado / linhagem', kind: 'dev', extra: { kind: 'dado' }, w: 270, h: 200, group: 'Dev', icon: 'stack' },
   'dev-terminal': { label: 'Terminal (Claude, Codex, Gemini…)', kind: 'dev', extra: { kind: 'terminal' }, w: 560, h: 360, group: 'Dev', icon: 'keyboard' },
   'dev-arquivos': { label: 'Arquivos do projeto', kind: 'dev', extra: { kind: 'arquivos' }, w: 300, h: 520, group: 'Dev', icon: 'folder' },
-  'dev-codigo': { label: 'Editor de código', kind: 'dev', extra: { kind: 'codigo' }, w: 640, h: 480, group: 'Dev', icon: 'terminal' },
+  'dev-codigo': { label: 'Editor de código', kind: 'dev', extra: { kind: 'codigo', tree: true }, w: 820, h: 520, group: 'Dev', icon: 'terminal' },
   'dev-sessoes': { label: 'Sessões na nuvem (Claude, Codex…)', kind: 'dev', extra: { kind: 'sessoes' }, w: 420, h: 520, group: 'Dev', icon: 'globe' },
   'dev-aovivo': { label: 'Projeto ao vivo (pasta)', kind: 'dev', extra: { kind: 'aovivo' }, w: 320, h: 400, group: 'Dev', icon: 'route' },
   'dev-github': { label: 'GitHub: pull requests', kind: 'dev', extra: { kind: 'github' }, w: 380, h: 420, group: 'Dev', icon: 'conn' },

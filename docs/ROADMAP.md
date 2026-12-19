@@ -114,6 +114,8 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - Feito: leitor de projeto assíncrono com progresso; quadro rico do projeto; cards Arquivos, Editor de código e Sessões na nuvem; pré-visualização em localhost; Expandir e alça de tamanho; cronograma em duas colunas; minimapa novo; marca do React Flow escondida.
 - Não testado: app Windows instalado, `github:branches` com conta real, `claude --teleport` no terminal do card.
 - Feito depois: ícones reais das linguagens, diff por arquivo nas sessões, Git no card de arquivos (commit e envio com confirmação) e chaves do `.env`.
+- Feito depois: editor com várias abas, pastas ao lado, abrir/criar pelo nome, autocompletar por palavras.
+- Falta para chegar perto de um VS Code: autocompletar que entende o projeto (language server), ir para a definição, renomear e apagar arquivos, depurador, dividir o editor dentro do mesmo card.
 - Depois: VS Code web num card (`code serve-web`; precisa de token para não expor o computador), trocar de ramo e puxar (pull) pelo card.
 - Limite conhecido: não há API pública para ler a conversa de uma sessão do Claude Code na nuvem; o acompanhamento é pelos ramos no GitHub.
 

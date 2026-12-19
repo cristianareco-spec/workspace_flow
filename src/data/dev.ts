@@ -24,6 +24,9 @@ export type DevData = {
   preset?: TermPreset; fontSize?: number;
   /* Editor de código: linha para onde ir ao abrir (o texto do arquivo nunca é guardado aqui) */
   line?: number;
+  /** Editor de código: arquivos abertos em abas (o ativo é `file`) e a árvore de pastas ao lado. */
+  tabs?: string[];
+  tree?: boolean;
   /* Ao vivo */
   watching?: boolean; feed?: FeedItem[]; branch?: string; changed?: number;
   /* GitHub e PR */

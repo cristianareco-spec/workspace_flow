@@ -23,8 +23,9 @@ export const GUIA: Topic[] = [
     img: '/guia/workspace-codigo.png', imgAlt: 'Quadro com explorador de arquivos, métricas, rosca de linguagens, editor escuro, terminal, cards de arquitetura ligados e telas do app',
     steps: [
       'Novo espaço → Dev e software → Abrir meu projeto de código. Escolha a pasta e confirme a liberação (o Trama só lê e grava dentro dela).',
-      'No card Arquivos do projeto, clique num arquivo: ele abre num card de editor ao lado, ligado por uma linha.',
-      'No editor: edite, Ctrl+S salva no disco. O globo abre a interface (localhost) num card de navegador ao lado.',
+      'No card Arquivos do projeto, clique num arquivo: ele abre como aba no editor. Alt+clique abre num card separado.',
+      'Editor com abas: Ctrl+P abre pelo nome (ou cria um arquivo novo), Ctrl+B mostra as pastas, Ctrl+Tab troca de aba, Ctrl+W fecha, Ctrl+F busca, Ctrl+S salva (Ctrl+Shift+S salva todos).',
+      'Na aba ativa, a setinha separa o arquivo num card só dele, para ver dois lado a lado. O globo abre a interface (localhost) num card de navegador.',
       'Qualquer card de trabalho: arraste o canto para esticar, ou use Expandir para ocupar a tela inteira.',
       'Embaixo do card de arquivos aparece o Git: o que mudou, Gravar (commit) e Enviar (pede confirmação numa janela do sistema).',
       'O ícone de tomada cria o .env a partir do exemplo, abre para você preencher as chaves e já coloca o .env no .gitignore.',

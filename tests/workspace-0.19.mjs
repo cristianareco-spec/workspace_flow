@@ -24,6 +24,19 @@ await page.locator('.dv-codigo').first().scrollIntoViewIfNeeded().catch(() => {}
 await page.locator('.dv-codigo [aria-label="Expandir"]').first().click({ force: true }); await page.waitForTimeout(1600);
 const box = await page.locator('.dv-codigo').first().boundingBox();
 r.editorExpandido = !!box && box.width > 1200; r.codemirror = await page.locator('.dv-codigo .cm-editor').count();
+// abas: abre mais dois arquivos pelo nome, edita, troca de aba e mostra as pastas
+const ed = page.locator('.dv-codigo').first();
+for (const nome of ['Vitrine', 'pedidos']) { await ed.locator('[aria-label="Abrir outro arquivo"]').click(); await page.waitForTimeout(250); await ed.locator('.cd-quick input').fill(nome); await page.waitForTimeout(350); await ed.locator('.cd-quick input').press('Enter'); await page.waitForTimeout(700); }
+r.abas = await ed.locator('.cd-tab').count(); r.abaAtiva = await ed.locator('.cd-tab.on').innerText();
+await ed.locator('.cm-content').click(); await page.keyboard.type('# alterado\n'); await page.waitForTimeout(250);
+r.naoSalvo = await ed.locator('.cd-tab.dirty').count();
+await ed.locator('.cd-tab').nth(1).click(); await page.waitForTimeout(600);
+r.trocou = (await ed.locator('.cm-content').innerText()).includes('Vitrine');
+await ed.locator('.cd-tab').nth(2).click(); await page.waitForTimeout(600);
+r.guardouEdicao = (await ed.locator('.cm-content').innerText()).includes('# alterado');
+await ed.locator('[aria-label="Pastas"]').click(); await page.waitForTimeout(500);
+r.pastas = await ed.locator('.cd-side .fx-row').count();
+await ed.locator('.cd-tab').nth(1).click(); await page.waitForTimeout(600);
 await page.screenshot({ path: `${out}/w3-editor.png` });
 await page.locator('.dv-codigo [aria-label="Reduzir"]').first().click({ force: true }); await page.waitForTimeout(900);
 // sessões: abre um ramo
