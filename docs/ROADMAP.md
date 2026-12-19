@@ -109,7 +109,7 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - [x] Tela Entrar: conta do dono na primeira abertura, perfis da equipe, PIN opcional guardado embaralhado (PBKDF2), Sair.
 - [x] Papéis locais: Dono (tudo, não pode ser removido), Admin, Editor, Leitor (quadro só leitura).
 
-## 0.19 — Workspace de programação (sem servidor, ainda não publicada)
+## 0.19 — Workspace de programação (sem servidor, publicada na 0.19.0)
 
 - Feito: leitor de projeto assíncrono com progresso; quadro rico do projeto; cards Arquivos, Editor de código e Sessões na nuvem; pré-visualização em localhost; Expandir e alça de tamanho; cronograma em duas colunas; minimapa novo; marca do React Flow escondida.
 - Não testado: app Windows instalado, `github:branches` com conta real, `claude --teleport` no terminal do card.
@@ -127,7 +127,7 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - Depois: language server de TypeScript, trocar de ramo e puxar (pull) pelo card, edição visual gravando classes do Tailwind, arrastar para mover elementos.
 - Limite conhecido: não há API pública para ler a conversa de uma sessão do Claude Code na nuvem; o acompanhamento é pelos ramos no GitHub.
 
-## 0.19 — Painel de operação com alertas (sem servidor, ainda não publicada)
+## 0.19 — Painel de operação com alertas (sem servidor, publicada na 0.19.0)
 
 - Widget `operacao`: placas com valor, alerta na que está abaixo do esperado, cartão com ação e Criar tarefa ligada ao painel. Modelo "Painel de operação do plano".
 
