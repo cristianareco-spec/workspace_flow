@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.25 — Rede, aparência e cena ao vivo (em preparo, não publicada)
+## 0.25 — Rede, aparência e cena ao vivo (publicada na 0.25.0)
 
 - Feito: visão Rede (um espaço ou todos), aparência Branco/Preto puros e pontos, cena 3D ao vivo no card, correções do perfil e das barras de rolagem.
 - Falta conferir no app do Windows: cor da janela no Preto/Branco, desempenho da Rede com espaço grande de verdade, cena ao vivo com placa de vídeo real.

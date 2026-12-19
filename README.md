@@ -403,7 +403,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
-## Rede, aparência e cena ao vivo (0.25, em preparo)
+## Rede, aparência e cena ao vivo (0.25)
 
 - **Rede**: quarta visão do espaço (Mapa, Cronograma, Trilha, Rede). Cada card, nota, etapa e pessoa vira um ponto; cada ligação, um fio. Vale para um espaço ou para todos. Simulação de forças própria (`src/graph/rede.ts`, Barnes-Hut), desenhada em canvas, testada com 5.000 pontos.
 - **Aparência**: Claro, Branco (puro), Escuro e Preto (puro, sem azulado), e pontos do fundo ligáveis. Botão de paleta no topo do espaço e em Ajustes.
