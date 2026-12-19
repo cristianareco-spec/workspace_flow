@@ -18,6 +18,20 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'dev-pronto', title: 'Espaço de dev pronto: tudo ligado à mesma pasta', icon: 'folder', version: '0.22',
+    what: 'Ao abrir seu projeto de código, o Trama já monta a bancada inteira: Arquivos, Editor, Terminal, Interface e Raio-X, todos apontando para a mesma pasta. Você escolhe a pasta uma vez só.',
+    img: '/guia/dev-pronto.png', imgAlt: 'Bancada com o editor de código, o terminal, as sessões na nuvem, a interface do app rodando e o card Raio-X lado a lado',
+    steps: [
+      'Novo espaço → Dev e software → Abrir meu projeto de código. Escolha a pasta.',
+      'O Trama lê o projeto e monta: números e tecnologias, Arquivos, Editor no arquivo de entrada, Terminal, Interface e Raio-X. Mais abaixo, a arquitetura e o fluxo de telas.',
+      'Clique em Rodar no editor. O card da Interface mostra "Esperando o servidor…" e carrega sozinho quando o app sobe. Se a porta for outra, o Trama acerta o endereço.',
+      'No Raio-X, escreva uma pergunta ("onde fica o botão de entrar?") e ele procura no código da mesma pasta.',
+      'Precisa de mais um terminal, editor ou Raio-X? Clique direito → Criar aqui: o card novo já nasce na pasta do projeto, e a lista Dev aparece primeiro.',
+    ],
+    tips: ['Projeto sem tela web (só API, biblioteca ou app de celular) não ganha o card de Interface.', 'A IA também cria o card: elemento do tipo "interface", com o endereço e a pasta.'],
+    ideas: ['Corrigir um erro vendo código e tela lado a lado', 'Pedir para a IA mudar a tela e conferir na hora'],
+  },
+  {
     id: 'setas', title: 'Setas e o Conector: ligar um card ao outro', icon: 'arrow', version: '0.21',
     what: 'Três jeitos de ligar: puxar a bolinha da borda, usar o Conector (C) arrastando do meio de um card até o outro, ou soltar a seta em cima do destino.',
     img: '/guia/setas.png', imgAlt: 'Quadro com um checklist ligado a uma decisão e um fio tracejado azul saindo do meio do card, com o Conector ativo na barra',

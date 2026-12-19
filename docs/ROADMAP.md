@@ -210,9 +210,18 @@ Feito:
 - Tela inicial com exemplos marcados e atividade real; Ajuda com busca e cinco tópicos novos.
 
 Ficou de fora desta rodada:
-- Espaço de dev pronto (Arquivos + Editor + Terminal + Interface + Raio-X já ligados à mesma pasta).
 - Menu "mais…" na barra em janela estreita (hoje a barra vira só ícones).
 - Ícone de "não pode ligar" (não foi preciso: todo card aceita seta).
 
 Falta testar em uso real:
 - Tudo acima no app instalado no Windows: diagnóstico do Rodar sem pnpm, seletor de pasta abrindo na última pasta, Desfazer no código.
+
+## 0.22 — Espaço de dev pronto (em preparo, não publicada)
+
+Feito (no ramo de desenvolvimento):
+- Abrir o projeto monta Arquivos, Editor, Terminal, Interface e Raio-X na mesma pasta.
+- Rodar acerta a porta do card de Interface; cards de dev novos herdam a pasta.
+- A IA cria o card de interface (tipo `interface`).
+
+Falta testar em uso real:
+- Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.

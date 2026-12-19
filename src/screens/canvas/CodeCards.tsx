@@ -203,7 +203,13 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
     if (nuvemRoot) { notify('Este código está no GitHub. Depois de salvar, a prévia publicada aparece no card de Ambientes.'); return; }
     const me = rf.getNode(id);
     const ja = rf.getNodes().find((n) => n.type === 'embed' && /^http:\/\/(localhost|127\.0\.0\.1)/.test(String((n.data as { url?: string }).url ?? '')));
-    if (ja) { void rf.fitView({ nodes: [{ id }, { id: ja.id }], duration: 400, maxZoom: 1, padding: 0.1 }); return; }
+    if (ja) {
+      // 0.22: o card de interface já existe (espaço de dev pronto): acerta a porta se o projeto subiu em outra.
+      const certo = portaCerta ? `http://localhost:${portaCerta}` : '';
+      if (certo && !String((ja.data as { url?: string }).url ?? '').startsWith(certo)) update(ja.id, { url: certo });
+      void rf.fitView({ nodes: [{ id }, { id: ja.id }], duration: 400, maxZoom: 1, padding: 0.1 });
+      return;
+    }
     let porta = portaCerta || 5173;
     if (real && !portaCerta) { try { const pj = (await desktop!.proj.read(root, 'package.json')).texto; porta = /"next"|"react-scripts"|"nuxt"|"@remix-run/.test(pj) ? 3000 : /"astro"/.test(pj) ? 4321 : /"@angular\/core"/.test(pj) ? 4200 : /"vite"/.test(pj) ? 5173 : 3000; } catch { /* sem package.json */ } }
     const nid = uid();

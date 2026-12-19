@@ -14,6 +14,21 @@ const AREA: Record<ProjArea, { tag: string; cor: string; icone: string; col: num
 };
 const mil = (n: number) => (n >= 10000 ? `${(n / 1000).toFixed(1).replace('.', ',')} mil` : n.toLocaleString('pt-BR'));
 
+/** Porta em que o projeto costuma subir (0 quando não parece ter interface web). O botão Rodar corrige se for outra. */
+export function portaDoProjeto(p: Pick<ProjectIndex, 'framework' | 'mobile' | 'tecnologias' | 'screens' | 'scripts'>): number {
+  if (p.mobile) return 0;
+  const fw = p.framework, tec = p.tecnologias.map((t) => t.nome.toLowerCase());
+  const tem = (re: RegExp) => tec.some((t) => re.test(t));
+  if (/^next|nuxt/.test(fw) || tem(/^(next|nuxt|remix|create react app)/)) return 3000;
+  if (fw === 'angular' || tem(/^angular/)) return 4200;
+  if (tem(/^astro/)) return 4321;
+  if (['sveltekit', 'vue', 'react', 'react-router'].includes(fw) || tem(/^(vite|svelte|vue)/)) return 5173;
+  if (tem(/^(django|fastapi)/)) return 8000;
+  if (tem(/^flask/)) return 5000;
+  const roda = p.scripts.some((s) => /^(dev|start|serve)$/.test(typeof s === 'string' ? s : s.nome));
+  return p.screens.length && roda ? 3000 : 0;
+}
+
 export function workspaceTemplate(p: ProjectIndex): Template {
   const els: El[] = []; const links: El[] = [];
   const pasta = p.root;
@@ -36,6 +51,15 @@ export function workspaceTemplate(p: ProjectIndex): Template {
   els.push({ tipo: 'terminal', ref: 'tm', x: X2, y: 550, largura: 820, altura: 340, titulo: 'Terminal', ferramenta: 'shell', pasta });
   els.push({ tipo: 'sessoes_nuvem', ref: 'ss', x: X2 + 850, y: 0, largura: 420, altura: 520, titulo: 'Sessões na nuvem', pasta });
   els.push({ tipo: 'ao_vivo', ref: 'lv', x: X2 + 850, y: 550, largura: 420, altura: 340, titulo: 'Projeto ao vivo', pasta });
+  // 0.22: espaço de dev pronto. A interface (o app rodando) e o Raio-X já nascem ligados à mesma pasta.
+  const porta = portaDoProjeto(p);
+  let X3 = X2 + 1300;
+  if (porta) {
+    els.push({ tipo: 'interface', ref: 'ui', x: X3, y: 0, largura: 640, altura: 890, titulo: 'Interface ao vivo', url: pasta ? `http://localhost:${porta}` : `${typeof window !== 'undefined' ? window.location.origin : ''}/exemplo-interface.html`, pasta });
+    links.push({ de: 'ed', para: 'ui', rotulo: 'MOSTRA', etiqueta: 'pilula', cor: 'verde' });
+    X3 += 670;
+  }
+  els.push({ tipo: 'raio_x', ref: 'rx', x: X3, y: 0, largura: 520, altura: 890, titulo: 'Raio-X', pasta });
   links.push({ de: 'fx', para: 'ed', cor: 'cinza', tracejado: true });
   links.push({ de: 'ed', para: 'tm', rotulo: 'RODA', etiqueta: 'pilula', cor: 'verde' });
   // 3. Arquitetura: cada parte do projeto é um card na coluna da sua área, ligado a quem ele importa.

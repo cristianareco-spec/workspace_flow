@@ -37,7 +37,7 @@ const num = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)
 const KIND_IN: Record<string, TramaNode['type']> = {
   etapa: 'step', decisao: 'decision', marco: 'milestone', nota: 'note', texto: 'text', forma: 'shape', seta: 'line', checklist: 'checklist', link: 'link', fase: 'phase', tela: 'web',
   tabela: 'table', raias: 'lanes', comodo: 'room', abertura: 'opening',
-  card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build', canteiro: 'canteiro', cena: 'cena', tela_app: 'dev',
+  card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build', canteiro: 'canteiro', cena: 'cena', tela_app: 'dev', interface: 'embed',
 };
 /** Tipos da IA que viram o elemento de dev (subtipo em data.kind). */
 const DEV_TIPO: Record<string, DevKind> = { tela_app: 'tela', wireframe: 'tela', agente: 'agente', agente_ia: 'agente', dado: 'dado', linhagem: 'dado', terminal: 'terminal', ao_vivo: 'aovivo', github: 'github', pull_request: 'pr', crm: 'crm', crm_vendas: 'crm', hubspot: 'crm', pipedrive: 'crm', notion: 'notion', base_notion: 'notion', notion_base: 'notion', clickup: 'clickup', lista_clickup: 'clickup', passo: 'passo', passo_automacao: 'passo', automacao: 'passo', n8n: 'n8n', automacao_n8n: 'n8n', codigo: 'codigo', editor_codigo: 'codigo', arquivos: 'arquivos', explorador: 'arquivos', sessoes: 'sessoes', sessoes_nuvem: 'sessoes', ambientes: 'ambientes', ambientes_nuvem: 'ambientes', deploys: 'ambientes', banco_dados: 'banco', base_dados: 'banco', supabase: 'banco' , raio_x: 'raiox', raiox: 'raiox', investigacao: 'raiox', qa: 'qa', relatorio_qa: 'qa' };
@@ -479,6 +479,12 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     set('title', str(p.titulo));
     const abas = Array.isArray(p.abas) ? (p.abas as Rec[]) : str(p.url) ? [{ url: p.url, titulo: p.titulo, explicacoes: p.explicacoes }] : null;
     if (abas) { d.tabs = abas.map((a) => newTab(normUrl(String(a.url ?? '')), str(a.titulo) ?? '', { notes: notesIn(a.explicacoes) })); d.active = 0; }
+  } else if (type === 'embed') {
+    // 0.22: card da interface do projeto (o app rodando). Só aceita endereço http(s).
+    const u = str(p.url) ?? '';
+    d.service = 'site'; set('title', str(p.titulo) ?? 'Interface ao vivo');
+    if (/^https?:\/\//i.test(u)) d.url = u;
+    const rt = str(p.pasta); if (rt) d.root = rt;
   } else if (['doc', 'image', 'media'].includes(type)) set('title', str(p.titulo));
   return d;
 }
@@ -714,6 +720,7 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
     if (type === 'widget') { const ws = WIDGET_SIZE[String(data.kind)] ?? { width: 220, height: 150 }; def = { w: ws.width, h: String(data.kind) === 'status' ? 60 + 30 * (((data.items as unknown[]) ?? []).length || 3) : ws.height }; }
     if (type === 'dev') { const dk = data.kind as DevKind; const sz = dk === 'tela' ? DEVICE_SIZE[(data.device as keyof typeof DEVICE_SIZE) ?? 'celular'] : DEV_SIZE[dk] ?? DEV_SIZE.agente; def = { w: sz.w, h: sz.h }; }
     if (type === 'app') def = data.app === 'kanban' ? { w: 420, h: 250 } : data.app === 'planilha' ? { w: 380, h: 230 } : data.app === 'painel' ? { w: 360, h: 200 } : { w: 340, h: 240 };
+    if (type === 'embed') def = { w: 620, h: 440 };
     if (type === 'card') def = { w: 300, h: 150 + (data.text ? 40 : 0) + ((data.tags as unknown[] | undefined)?.length || data.status ? 30 : 0) };
     if (type === 'shape' && data.icon && data.sub) def = { w: 180, h: 110 };
     else if (type === 'shape' && data.icon) def = { w: 170, h: 96 };
@@ -745,7 +752,7 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
       ...(type === 'lanes' ? { width: w, height: h, zIndex: -1, dragHandle: '.lanes-hd' } : {}),
       ...(['note', 'shape', 'text', 'table', 'room', 'opening'].includes(type!) && (e.largura || e.altura || e.largura_m || e.altura_m || ['shape', 'table', 'room', 'opening'].includes(type!)) ? { width: w, height: h } : {}),
       ...(type === 'web' ? { width: w } : {}),
-      ...(['hub', 'app', 'widget', 'build', 'canteiro', 'cena', 'dev'].includes(type!) ? { width: w, height: h } : {}),
+      ...(['hub', 'app', 'widget', 'build', 'canteiro', 'cena', 'dev', 'embed'].includes(type!) ? { width: w, height: h } : {}),
       ...(['card', 'group'].includes(type!) && (e.largura || e.altura) ? { width: w } : {}),
       ...(type === 'pin' ? { zIndex: 5 } : {}),
     });
@@ -1044,7 +1051,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
         save(t.key, { nodes: [...t.board.nodes, term], edges: t.board.edges });
         logAction(via, `Rodou o projeto (${cmd.comando})`, t.space);
       }
-      return { output: { terminal_id: tid, comando: cmd.comando, instalar: cmd.instalar || null, ja_estava_rodando: !!ja, ...(cmd.porta ? { endereco: `http://localhost:${cmd.porta}`, dica: 'Para ver a interface, crie um elemento tipo tela com esse endereço.' } : {}) }, summary: `Rodou ${cmd.comando}` };
+      return { output: { terminal_id: tid, comando: cmd.comando, instalar: cmd.instalar || null, ja_estava_rodando: !!ja, ...(cmd.porta ? { endereco: `http://localhost:${cmd.porta}`, dica: 'Para ver a interface, crie um elemento tipo interface com esse endereço em url e a mesma pasta.' } : {}) }, summary: `Rodou ${cmd.comando}` };
     }
     case 'registrar_investigacao': {
       const t = target(args);

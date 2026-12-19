@@ -86,7 +86,7 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
                 <button className="tpl-card tpl-proj" onClick={() => go(undefined, true)} aria-label="Começar mapeando meu projeto de código">
                   <span className="tpl-thumb tpl-proj-art"><Icon name="folder" size={26} /><code>minha-pasta/</code></span>
                   <b>Abrir meu projeto de código</b>
-                  <span className="t3">{desktop?.dev ? 'Escolha a pasta: o Trama lê aos poucos e monta arquivos, editor, terminal, arquitetura, telas e APIs.' : 'Veja com um projeto de exemplo. No app de desktop, lê a sua pasta de verdade.'}</span>
+                  <span className="t3">{desktop?.dev ? 'Escolha a pasta uma vez: o Trama monta arquivos, editor, terminal, interface e Raio-X já ligados, mais a arquitetura e as telas.' : 'Veja com um projeto de exemplo. No app de desktop, lê a sua pasta de verdade.'}</span>
                 </button>
               )}
               {list.map((t) => (
