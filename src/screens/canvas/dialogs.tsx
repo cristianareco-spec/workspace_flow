@@ -7,6 +7,7 @@ import { cifrar, senhaFraca } from '../../data/cofreArquivo';
 import { corpoHtml, paginaHtml } from '../../data/manualHtml';
 import { importarEspaco, montarPacote } from '../../components/TrocaEspaco';
 import { mapaPng } from './extras';
+import { acompanhar, tamanho } from '../../components/Transferencias';
 import { KIND, type ChecklistData, type PhaseData, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { orderedPhases } from './views';
 
@@ -65,20 +66,25 @@ export function ShareDialog({ space, nodes, edges, raiz, onClose, say }: { space
   const fraca = senha ? senhaFraca(senha) : '';
   const gerarManual = async () => {
     if (fraca || fazendo) return;
+    // Quatro passos reais: juntar, montar (ou proteger), salvar, pronto.
+    const tr = acompanhar(`${slug}.html`, 'saida', 3, 'passos');
     try {
-      setFazendo('Juntando o conteúdo…');
+      setFazendo('Juntando o conteúdo…'); tr.passo(0, 'Juntando o conteúdo e as imagens');
       const { pacote, fora } = await montarPacote(space, raiz && comMapa ? await mapaPng(nodes, edges) : null);
       let html: string;
       if (senha) {
-        setFazendo('Protegendo com a senha…');
+        setFazendo('Protegendo com a senha…'); tr.passo(1, 'Protegendo com a senha');
         html = paginaHtml(pacote, await cifrar(JSON.stringify({ corpo: corpoHtml(pacote), pacote }), senha));
-      } else html = paginaHtml(pacote);
+      } else { tr.passo(1, 'Montando as páginas'); html = paginaHtml(pacote); }
+      tr.passo(2, 'Salvando o arquivo');
       const r = await exportText(`${slug}.html`, html, 'text/html');
-      if (r) setMsg(`Manual salvo: ${r}${senha ? '. Envie a senha por outro canal, separado do arquivo.' : ''}${fora ? ` ${fora} ${fora === 1 ? 'imagem ficou' : 'imagens ficaram'} de fora por tamanho ou formato.` : ''}`);
+      if (r) { tr.fim(`${tamanho(new Blob([html]).size)} · ${senha ? 'protegido por senha' : 'sem senha'}`); setMsg(`Manual salvo: ${r}${senha ? '. Envie a senha por outro canal, separado do arquivo.' : ''}${fora ? ` ${fora} ${fora === 1 ? 'imagem ficou' : 'imagens ficaram'} de fora por tamanho ou formato.` : ''}`); }
+      else tr.cancelar();
       setSenha('');
-    } catch (e) { setMsg(`Não foi possível gerar o manual: ${String((e as Error)?.message ?? e)}`); } finally { setFazendo(''); }
+    } catch (e) { const m = String((e as Error)?.message ?? e); tr.erro(m); setMsg(`Não foi possível gerar o manual: ${m}`); } finally { setFazendo(''); }
   };
   const deleteSpace = useTrama((s) => s.deleteSpace);
+  const archiveSpace = useTrama((s) => s.archiveSpace);
   const navigate = useNavigate();
   const [msg, setMsg] = useState('');
   const slug = space.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'espaco';
@@ -113,9 +119,15 @@ export function ShareDialog({ space, nodes, edges, raiz, onClose, say }: { space
         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <p className="t2" style={{ margin: 0, fontSize: 13 }}>Os dados ficam neste computador. Para levar o espaço a outra pessoa, exporte o arquivo e ela importa no Trama dela.</p>
           <button className="share-opt" onClick={async () => {
-            const { pacote } = await montarPacote(space);
-            const r = await exportText(`${slug}.trama.json`, JSON.stringify(pacote, null, 2));
-            if (r) setMsg(`Arquivo salvo: ${r}`);
+            const tr = acompanhar(`${slug}.trama.json`, 'saida', 2, 'passos');
+            try {
+              tr.passo(0, 'Juntando o conteúdo e as imagens');
+              const { pacote } = await montarPacote(space);
+              const texto = JSON.stringify(pacote, null, 2);
+              tr.passo(1, 'Salvando o arquivo');
+              const r = await exportText(`${slug}.trama.json`, texto);
+              if (r) { tr.fim(tamanho(new Blob([texto]).size)); setMsg(`Arquivo salvo: ${r}`); } else tr.cancelar();
+            } catch (e) { tr.erro(String((e as Error)?.message ?? e)); }
           }}><Icon name="upload" /><span><b>Exportar espaço</b><span className="t2">Arquivo .trama.json com fases, etapas, subtelas, conteúdos e ligações.</span></span></button>
           <button className={`share-opt${manual ? ' on' : ''}`} aria-expanded={manual} onClick={() => setManual((v) => !v)}><Icon name="doc" /><span><b>Exportar manual em HTML</b><span className="t2">Um arquivo que abre em qualquer navegador, com menu, busca e as subtelas de cada etapa. Quem tem o Trama importa o mesmo arquivo.</span></span></button>
           {manual && (
@@ -141,11 +153,14 @@ export function ShareDialog({ space, nodes, edges, raiz, onClose, say }: { space
           }}><Icon name="folder" /><span><b>Importar espaço</b><span className="t2">Abre um manual .html ou um .trama.json recebido de outra pessoa como um espaço novo.</span></span></button>
           {msg && <div className="t2" style={{ fontSize: 13 }}>{msg}</div>}
           <div className="divider-h" />
-          <button className="btn g" style={{ alignSelf: 'flex-start', color: 'var(--crit)' }} onClick={() => {
+          <div className="row" style={{ gap: 8 }}>
+          <button className="btn g" onClick={() => { archiveSpace(space.id, true); navigate('/'); }} title="Tira da tela inicial sem apagar. Volta em Arquivados."><Icon name="folder" />Arquivar espaço</button>
+          <button className="btn g" style={{ color: 'var(--crit)' }} onClick={() => {
             if (!window.confirm(`Excluir o espaço “${space.name}” deste computador? Não dá para desfazer.`)) return;
             deleteSpace(space.id);
             navigate('/');
-          }}><Icon name="x" />Excluir espaço</button>
+          }}><Icon name="trash" />Excluir espaço</button>
+          </div>
         </div>
       </div>
     </div>

@@ -40,6 +40,7 @@ type State = {
   renameSpace: (id: string, name: string) => void;
   updateSpace: (id: string, patch: Partial<Space>) => void;
   deleteSpace: (id: string) => void;
+  archiveSpace: (id: string, on: boolean) => void;
   importSpace: (space: Space, board: Board, sub?: Record<string, Board>) => string;
   addPerson: (name: string) => string;
   updatePerson: (id: string, patch: Partial<Person>) => void;
@@ -123,6 +124,7 @@ export const useTrama = create<State>()(
       }),
       renameSpace: (id, name) => set((s) => ({ spaces: s.spaces.map((x) => (x.id === id ? { ...x, name } : x)) })),
       updateSpace: (id, patch) => set((s) => ({ spaces: s.spaces.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
+      archiveSpace: (id, on) => set((s) => ({ spaces: s.spaces.map((x) => { if (x.id !== id) return x; const { arquivado: _a, ...resto } = x; return on ? { ...resto, arquivado: new Date().toISOString() } : resto; }) })),
       deleteSpace: (id) => set((s) => {
         const boards = { ...s.boards };
         for (const k of Object.keys(boards)) if (k === id || k.startsWith(id + '~')) delete boards[k];

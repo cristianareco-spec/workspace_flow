@@ -15,7 +15,11 @@ export const ROLE_HINT: Record<Role, string> = {
 };
 /** PIN guardado embaralhado (PBKDF2): o Trama nunca guarda o PIN em texto. */
 export type PinHash = { h: string; s: string };
-export type Person = { name: string; role?: Role; pin?: PinHash };
+export type Person = {
+  name: string; role?: Role; pin?: PinHash;
+  /** Perfil (0.24): cargo, uma linha sobre a pessoa, marcadores e por onde falar com ela (id de um serviço de Conversas). */
+  cargo?: string; sobre?: string; tags?: string[]; canal?: string;
+};
 
 export type Health = 'No prazo' | 'Atenção' | 'Crítico';
 export const HEALTH: Record<Health, { color: string; bg: string }> = {
@@ -147,6 +151,8 @@ export type OpeningData = { kind: OpeningKind; rot?: 0 | 90 | 180 | 270; flip?: 
 export type CardTag = { t: string; c?: ColorName };
 export type CardData = {
   title: string; text?: string; icon?: string; tags?: CardTag[]; status?: string; statusColor?: ColorName;
+  /** Subtarefas marcáveis dentro do card (0.24). */
+  tasks?: { t: string; done?: boolean }[];
   people?: string[]; comments?: number; files?: number; priority?: 'alta' | 'media' | 'baixa'; color?: ColorName; dark?: boolean; collapsed?: boolean;
   /** Acabamento: cor no topo, na lateral ou sombra colorida (sem: faixa fina). */
   accent?: 'topo' | 'lado' | 'sombra';
@@ -231,6 +237,8 @@ export type Space = {
   draft?: boolean;
   /** Tipo escolhido ao criar (Desenvolvimento, Marketing…): é o rótulo do card na tela inicial. */
   tipo?: string;
+  /** Arquivado (data ISO): sai da tela inicial, mas continua guardado e pode voltar. */
+  arquivado?: string;
   /** Veio dos dados de demonstração. */
   exemplo?: boolean;
   /** Proporções da miniatura (contagem de cards por fase ou etapas da trilha) */

@@ -35,6 +35,7 @@ import { align, distribute, flip, lineGeom, setGroup, setLock, snapToObjects, zo
 import { ExportDialog, LibraryPanel, ShortcutsDialog, TemplatesDialog, copyPng } from './extras';
 import { TEMPLATES, buildTemplate, type Template } from './templates';
 import { importarProjeto } from '../../components/ProjetoLoader';
+import { acompanhar, tamanho } from '../../components/Transferencias';
 import { View3D } from './View3D';
 import { BuildNode } from './BuildNode';
 import { CanteiroNode } from './CanteiroNode';
@@ -961,7 +962,10 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const at = () => ({ x: base.x + made.length * 24, y: base.y + made.length * 24 });
     for (const f of files) {
       const name = f.name || (f.type.startsWith('image/') ? 'imagem-colada.png' : 'arquivo');
-      const url = await storeFile(f, name);
+      const tr = acompanhar(name, 'envio', f.size);
+      let url: string;
+      try { url = await storeFile(f, name, (lido, total) => tr.passo(lido, lido >= total ? 'Guardando' : 'Lendo o arquivo', total)); tr.fim(`${tamanho(f.size)} guardado neste computador`); }
+      catch (e) { tr.erro(String((e as Error)?.message ?? e)); continue; }
       if (f.type.startsWith('image/')) {
         made.push(makeNode('image', at(), { title: name, url }));
       } else if (f.type === 'application/pdf') {

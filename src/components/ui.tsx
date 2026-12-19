@@ -3,6 +3,7 @@ import { ICONS, type IconName } from './icons';
 import { HEALTH, type Health, type PersonId } from '../data/types';
 import { usePerson } from '../data/store';
 import { initials } from '../config';
+import { usePerfil } from '../data/perfil';
 
 export function Icon({ name, size, className = '', style }: { name: IconName; size?: number; className?: string; style?: CSSProperties }) {
   return (
@@ -25,7 +26,9 @@ export function Avatar({ id, sm, style }: { id: PersonId | 'claude'; sm?: boolea
 
 function PersonAvatar({ id, sm, style }: { id: PersonId; sm?: boolean; style?: CSSProperties }) {
   const p = usePerson(id);
-  return <span className={`av ${sm ? 'sm' : ''}`} style={style} title={p?.name}>{(p?.name ? initials(p.name) : '') || String(id ?? '?').slice(0, 2).toUpperCase()}</span>;
+  // Clicar no avatar abre o perfil da pessoa (a não ser que o avatar já esteja dentro de um botão).
+  const abrir = (e: React.MouseEvent<HTMLElement>) => { if (!p || e.currentTarget.closest('button')) return; e.preventDefault(); e.stopPropagation(); usePerfil.getState().abrir(id, e.currentTarget); };
+  return <span className={`av ${sm ? 'sm' : ''}${p ? ' clicavel' : ''}`} style={style} title={p ? `${p.name} · ver perfil` : undefined} onClick={abrir}>{(p?.name ? initials(p.name) : '') || String(id ?? '?').slice(0, 2).toUpperCase()}</span>;
 }
 
 export function PersonName({ id }: { id: PersonId }) {

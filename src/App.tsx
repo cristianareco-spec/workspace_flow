@@ -25,6 +25,8 @@ import Entrar from './screens/Entrar';
 import { Integrar } from './screens/Integrar';
 import { ProjetoLoader } from './components/ProjetoLoader';
 import { SenhaImportar } from './components/TrocaEspaco';
+import { Transferencias } from './components/Transferencias';
+import { Perfil } from './components/Perfil';
 
 export default function App() {
   const theme = useTrama((s) => s.settings.theme);
@@ -71,6 +73,8 @@ export default function App() {
       <Integrar />
       <ProjetoLoader />
       <SenhaImportar />
+      <Transferencias />
+      <Perfil />
       <Conversas />
       <Avisos />
       <Recorder />

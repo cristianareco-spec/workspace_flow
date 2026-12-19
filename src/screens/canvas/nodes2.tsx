@@ -10,6 +10,8 @@ import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { createPortal } from 'react-dom';
 import { Handle, Position, useReactFlow } from '@xyflow/react';
 import { Icon } from '../../components/ui';
+import { useTrama } from '../../data/store';
+import { usePerfil } from '../../data/perfil';
 import { ICONS, type IconName } from '../../components/icons';
 import { Markdown } from '../../components/Markdown';
 import type { AppData, CardData, ColorName, GroupData, GroupRow, HubData, PinCat, PinData, WidgetData } from '../../data/types';
@@ -39,7 +41,9 @@ const AV_COLORS = COLORS.filter((c) => c !== 'branco' && c !== 'cinza');
 const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
 export function Person({ name, size = 22 }: { name: string; size?: number }) {
   const c = AV_COLORS[hash(name) % AV_COLORS.length];
-  return <span className="pav" title={name} style={{ width: size, height: size, fontSize: size * 0.42, background: `var(--c-${c}-bg)`, color: `var(--c-${c}-fg)`, borderColor: `var(--c-${c}-bd)` }}>{initials(name)}</span>;
+  // Se o nome é de alguém da equipe, o clique abre o perfil dessa pessoa.
+  const pid = useTrama((s) => Object.keys(s.people).find((k) => k === name || s.people[k].name.toLowerCase() === name.toLowerCase()));
+  return <span className={`pav${pid ? ' clicavel nodrag' : ''}`} title={pid ? `${name} · ver perfil` : name} onClick={pid ? (e) => { e.stopPropagation(); usePerfil.getState().abrir(pid, e.currentTarget); } : undefined} style={{ width: size, height: size, fontSize: size * 0.42, background: `var(--c-${c}-bg)`, color: `var(--c-${c}-fg)`, borderColor: `var(--c-${c}-bd)` }}>{initials(name)}</span>;
 }
 function People({ names, size = 22, max = 3 }: { names: string[]; size?: number; max?: number }) {
   const shown = names.slice(0, max), rest = names.length - shown.length;
@@ -128,7 +132,8 @@ export const CardNode = memo(function CardNode({ id, data, selected, width, heig
   const color = data.color;
   const tags = data.tags ?? [];
   const people = data.people ?? [];
-  const foot = !!(data.comments || data.files || data.priority || people.length);
+  const tasks = data.tasks ?? [];
+  const foot = !!(data.comments || data.files || data.priority || people.length || tasks.length);
   const edit = (p: 'title' | 'text') => { if (data.locked) return; setPart(p); setEditing(id); };
   return (
     <>
@@ -155,6 +160,21 @@ export const CardNode = memo(function CardNode({ id, data, selected, width, heig
         ) : selected && !data.locked ? (
           <button className="xcard-add nodrag" onClick={(e) => { e.stopPropagation(); edit('text'); }}>+ Descrição</button>
         ) : null}
+        {(tasks.length > 0 || (selected && !data.locked)) && (
+          <div className="xcard-tasks nodrag">
+            {tasks.map((k, i) => (
+              <label key={i} className={k.done ? 'ok' : ''}>
+                <input type="checkbox" checked={!!k.done} disabled={data.locked} onChange={() => update(id, { tasks: tasks.map((x, j) => (j === i ? { ...x, done: !x.done } : x)) })} />
+                <span>{k.t}</span>
+                {selected && !data.locked && <button aria-label={`Tirar subtarefa ${k.t}`} onClick={(e) => { e.preventDefault(); update(id, { tasks: tasks.filter((_, j) => j !== i) }); }}>×</button>}
+              </label>
+            ))}
+            {selected && !data.locked && (
+              <input className="xcard-task-nova" placeholder="+ Subtarefa" aria-label="Nova subtarefa"
+                onKeyDown={(e) => { e.stopPropagation(); const v = e.currentTarget.value.trim(); if (e.key === 'Enter' && v) { update(id, { tasks: [...tasks, { t: v.slice(0, 120) }] }); e.currentTarget.value = ''; } }} />
+            )}
+          </div>
+        )}
         {(tags.length > 0 || data.status) && (
           <div className="xcard-tags">
             {data.status && <span className="xtag status" style={{ ['--tc' as string]: lnVar(data.statusColor ?? 'verde') }}><i />{data.status}</span>}
@@ -164,6 +184,7 @@ export const CardNode = memo(function CardNode({ id, data, selected, width, heig
         {foot && (
           <div className="xcard-ft">
             <span className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+              {tasks.length > 0 && <span className="xmeta" title="Subtarefas prontas"><Icon name="check" size={13} />{tasks.filter((k) => k.done).length}/{tasks.length}</span>}
               {!!data.comments && <span className="xmeta"><Icon name="chat" size={13} />{data.comments}</span>}
               {!!data.files && <span className="xmeta"><Icon name="link" size={13} />{data.files}</span>}
               {data.priority && <span className="xmeta" style={{ color: PRIO[data.priority].color }}><Icon name="flag" size={13} />{PRIO[data.priority].label}</span>}

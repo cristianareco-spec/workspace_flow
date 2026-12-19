@@ -247,11 +247,18 @@ export type PageRead = { titulo: string; url: string; largura: number; altura: n
 export const desktop: Bridge | undefined = (window as unknown as { trama?: Bridge }).trama;
 
 /** Guarda um arquivo enviado e devolve um endereço que continua valendo depois de fechar o app. */
-export async function storeFile(f: Blob, name: string): Promise<string> {
-  if (desktop) return desktop.saveFile(name, await f.arrayBuffer());
-  if (f.size < 1_500_000) {
-    return new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(f); });
-  }
+export async function storeFile(f: Blob, name: string, aoLer?: (lido: number, total: number) => void): Promise<string> {
+  // A leitura avisa quantos bytes já passaram: é isso que a barra de progresso mostra (dado real, não estimado).
+  const ler = <T extends 'buf' | 'url'>(como: T) => new Promise<T extends 'buf' ? ArrayBuffer : string>((res, rej) => {
+    const r = new FileReader();
+    r.onprogress = (e) => aoLer?.(e.loaded, e.total || f.size);
+    r.onload = () => { aoLer?.(f.size, f.size); res(r.result as never); };
+    r.onerror = () => rej(r.error ?? new Error('Não foi possível ler o arquivo.'));
+    if (como === 'buf') r.readAsArrayBuffer(f); else r.readAsDataURL(f);
+  });
+  if (desktop) return desktop.saveFile(name, await ler('buf'));
+  if (f.size < 1_500_000) return ler('url');
+  aoLer?.(f.size, f.size);
   return URL.createObjectURL(f);
 }
 

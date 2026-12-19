@@ -120,6 +120,7 @@ const props = {
   comentarios: { type: 'number', description: 'Card: número de comentários.' },
   anexos_qtd: { type: 'number', description: 'Card: número de anexos.' },
   prioridade: { type: 'string', enum: ['alta', 'media', 'baixa'], description: 'Card: prioridade.' },
+  subtarefas: { type: 'array', description: 'Card: subtarefas marcáveis dentro do card.', items: { type: 'object', properties: { texto: { type: 'string' }, feito: { type: 'boolean' } }, required: ['texto'] } },
   situacao: { type: 'string', description: 'Card: situação curta (ex.: Em andamento). Pin: estado do dispositivo (ex.: 22 °C). Agente e dado: Ativo, Rodando, Concluído, Erro.' },
   cor_situacao: { type: 'string', enum: COLORS, description: 'Card: cor do selo de situação.' },
   escuro: { type: 'boolean', description: 'Card: versão escura (destaque). Tela_app: tema escuro. Widget: painel escuro (HUD).' },

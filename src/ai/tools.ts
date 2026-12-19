@@ -227,6 +227,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
     if (d.status) out.situacao = d.status; if (d.statusColor) out.cor_situacao = d.statusColor;
     if (Array.isArray(d.tags)) out.etiquetas = (d.tags as { t: string; c?: string }[]).map((g) => ({ texto: g.t, ...(g.c ? { cor: g.c } : {}) }));
     if (Array.isArray(d.people)) out.pessoas = d.people; if (d.comments) out.comentarios = d.comments; if (d.files) out.anexos_qtd = d.files;
+    if (Array.isArray(d.tasks)) out.subtarefas = (d.tasks as { t: string; done?: boolean }[]).map((k) => ({ texto: k.t, feito: !!k.done }));
     if (d.priority) out.prioridade = d.priority; if (d.dark) out.escuro = true; if (d.collapsed) out.recolhido = true;
     if (d.accent) out.acabamento = d.accent;
   }
@@ -367,6 +368,7 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     const sc2 = str(p.cor_situacao); if (sc2 && (COLORS as readonly string[]).includes(sc2)) d.statusColor = sc2;
     if (Array.isArray(p.etiquetas)) d.tags = (p.etiquetas as unknown[]).map((g) => typeof g === 'string' ? { t: g } : { t: String((g as Rec).texto ?? ''), ...((COLORS as readonly string[]).includes(String((g as Rec).cor)) ? { c: (g as Rec).cor } : {}) }).filter((g) => g.t);
     if (Array.isArray(p.pessoas)) d.people = (p.pessoas as unknown[]).map(String);
+    if (Array.isArray(p.subtarefas)) d.tasks = (p.subtarefas as unknown[]).slice(0, 30).map((g) => typeof g === 'string' ? { t: g } : { t: String((g as Rec).texto ?? ''), ...((g as Rec).feito ? { done: true } : {}) }).filter((g) => g.t);
     if (num(p.comentarios) != null) d.comments = Math.max(0, Math.round(num(p.comentarios)!));
     if (num(p.anexos_qtd) != null) d.files = Math.max(0, Math.round(num(p.anexos_qtd)!));
     if (p.prioridade !== undefined) d.priority = ['alta', 'media', 'baixa'].includes(String(p.prioridade)) ? p.prioridade : undefined;

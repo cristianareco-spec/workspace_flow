@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SEED_SPACES } from '../demo/seed';
 import { atalho } from '../data/atalho';
 import { canEdit, useMyRole } from '../data/account';
@@ -26,12 +26,16 @@ export default function Espacos() {
   const [q, setQ] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState(false);
+  const [arq, setArq] = useState(false);
+  const nArq = spaces.filter((s) => s.arquivado).length;
+  useEffect(() => { if (!nArq) setArq(false); }, [nArq]);
 
   const list = useMemo(() => spaces.filter((s) =>
+    !!s.arquivado === arq &&
     (type === 'Todos' || s.kind === type) &&
     (!phase || s.phase === phase) &&
     (!health || s.health === health) &&
-    (!q || matches(s.name, q) || (boards[s.id]?.nodes ?? []).some((n) => matches(String((n.data as { title?: string; text?: string }).title ?? (n.data as { text?: string }).text ?? ''), q)))), [spaces, boards, type, phase, health, q]);
+    (!q || matches(s.name, q) || (boards[s.id]?.nodes ?? []).some((n) => matches(String((n.data as { title?: string; text?: string }).title ?? (n.data as { text?: string }).text ?? ''), q)))), [spaces, boards, type, phase, health, q, arq]);
 
   return (
     <Shell onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); search.current?.focus(); } }}>
@@ -61,13 +65,15 @@ export default function Espacos() {
               <span style={{ width: 6, height: 6, borderRadius: '50%', background: HEALTH[h].color }} />{h}
             </button>
           ))}
+          {nArq > 0 && <button className={`chip ${arq ? 'on' : ''}`} aria-pressed={arq} onClick={() => setArq((v) => !v)} title="Espaços guardados fora da tela inicial"><Icon name="folder" />Arquivados {nArq}</button>}
           {spaces.some((x) => EXEMPLOS.has(x.id)) && <button className="chip" style={{ marginLeft: 'auto' }} title="Apaga os espaços e a atividade de demonstração. Os seus espaços ficam." onClick={() => { if (window.confirm('Apagar os espaços de exemplo e a atividade de demonstração? Os seus espaços continuam.')) clearDemo(); }}><Icon name="x" />Limpar exemplos</button>}
           <span className="mono t3" style={{ marginLeft: spaces.some((x) => EXEMPLOS.has(x.id)) ? 0 : 'auto' }}>{list.length} {list.length === 1 ? 'ESPAÇO' : 'ESPAÇOS'}</span>
         </div>
 
         <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 320px', gap: 24, padding: '0 32px 24px' }}>
           <div style={{ overflow: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16, alignContent: 'start', padding: 2 }}>
-            {list.map((s) => <SpaceCard key={s.id} s={s} />)}
+            {list.map((s) => <SpaceCard key={s.id} s={s} pode={canEdit(role)} />)}
+            {arq && list.length === 0 && <p className="t3" style={{ fontSize: 13 }}>Nenhum espaço arquivado com esses filtros.</p>}
           </div>
           <aside className="card" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
@@ -96,7 +102,19 @@ export default function Espacos() {
 const EXEMPLOS = new Set(SEED_SPACES.map((x) => x.id));
 const matches = (t: string, q: string) => t.toLowerCase().includes(q.toLowerCase());
 
-function SpaceCard({ s }: { s: Space }) {
+function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
+  const archiveSpace = useTrama((st) => st.archiveSpace);
+  const deleteSpace = useTrama((st) => st.deleteSpace);
+  const [menu, setMenu] = useState(false);
+  const caixa = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const fora = (e: PointerEvent) => { if (!caixa.current?.contains(e.target as Node)) setMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
+    window.addEventListener('pointerdown', fora, true); window.addEventListener('keydown', esc);
+    return () => { window.removeEventListener('pointerdown', fora, true); window.removeEventListener('keydown', esc); };
+  }, [menu]);
+  const agir = (e: React.MouseEvent, f: () => void) => { e.preventDefault(); e.stopPropagation(); setMenu(false); f(); };
   const hc = s.health ? HEALTH[s.health].color : 'var(--text)';
   const isTrail = s.kind === 'Trilha';
   const to = isTrail ? `/espacos/${s.id}?view=trilha` : `/espacos/${s.id}`;
@@ -108,7 +126,18 @@ function SpaceCard({ s }: { s: Space }) {
       bd: i === s.current ? 'rgb(var(--fg-rgb) / .16)' : 'rgb(var(--fg-rgb) / .08)',
     }));
   return (
-    <Link className="card sp" to={to}>
+    <Link className={`card sp${s.arquivado ? ' arq' : ''}`} to={to}>
+      {pode && (
+        <span className="sp-acoes" ref={caixa}>
+          <button className="btn g i sm" aria-label={`Ações de ${s.name}`} aria-haspopup="menu" aria-expanded={menu} title="Arquivar ou excluir" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMenu((v) => !v); }}><Icon name="more" /></button>
+          {menu && (
+            <span className="sp-menu float" role="menu">
+              <button role="menuitem" onClick={(e) => agir(e, () => archiveSpace(s.id, !s.arquivado))}><Icon name="folder" />{s.arquivado ? 'Desarquivar' : 'Arquivar'}</button>
+              <button role="menuitem" className="perigo" onClick={(e) => agir(e, () => { if (window.confirm(`Excluir o espaço “${s.name}” deste computador? Não dá para desfazer. Para só tirar da frente, use Arquivar.`)) deleteSpace(s.id); })}><Icon name="trash" />Excluir</button>
+            </span>
+          )}
+        </span>
+      )}
       <div className="grid-bg" style={{ position: 'relative', height: 148, borderBottom: '1px solid var(--border)', padding: 14, display: 'flex', gap: 5, alignItems: 'stretch', backgroundSize: '12px 12px', borderRadius: '11px 11px 0 0' }}>
         {cols.map((c, i) => (
           <div key={i} style={{ flex: c.f, borderRadius: 6, background: c.bg, border: `1px solid ${c.bd}`, padding: '5px 4px', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
@@ -122,6 +151,7 @@ function SpaceCard({ s }: { s: Space }) {
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <span style={{ fontWeight: 600, fontSize: 15, lineHeight: '20px' }}>{s.name}</span>
           {s.health && <span style={{ flex: 'none' }}><HealthTag health={s.health} /></span>}
+          {s.arquivado && <span className="tag mono sp-ex" style={{ flex: 'none' }}>ARQUIVADO</span>}
           {s.draft && <span className="tag mono" style={{ flex: 'none', border: '1px dashed rgb(var(--fg-rgb) / .3)', background: 'transparent' }}>RASCUNHO</span>}
         </div>
         <div className="row t2" style={{ gap: 8, fontSize: 13 }}><span className="tag mono">{(s.tipo ?? s.kind).toUpperCase()}</span>{EXEMPLOS.has(s.id) && <span className="tag mono sp-ex" title="Espaço de demonstração. Use Limpar exemplos para tirar.">EXEMPLO</span>}<span>{s.sub}</span></div>
