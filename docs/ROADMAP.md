@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.28 — Reteste do QA (em preparo, não publicada)
+## 0.28 — Reteste do QA (publicada na 0.28.0)
 
 Reteste da 0.27.0 no Windows (19/12): D1, D2, D6, D7, D8 e D9 passaram.
 - Feito: "Rodar agora" na Interface recebe o clique direto (a película do card cobria o botão); o status do terminal Rodar segue a porta de verdade ("subindo", "rodando", "servidor parado"); o Projeto ao vivo do espaço "Abrir meu projeto de código" já nasce acompanhando.
