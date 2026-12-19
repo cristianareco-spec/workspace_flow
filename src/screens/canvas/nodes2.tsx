@@ -18,6 +18,7 @@ import { techIcon } from '../../data/techIcons';
 import { useCanvasActions, useCanvasUI } from './context';
 import { EditArea, EditLine, Ports, Resizer, styleOf, useBorn, type P } from './nodes';
 import { AgendaBody, DayBody, HabitBody, MonthBody } from './DayWidgets';
+import { OperacaoBody } from './OperacaoWidget';
 
 /* ---------- Ajudantes ---------- */
 
@@ -660,7 +661,7 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
   const hasRange = ['medidor', 'nivel', 'anel'].includes(k);
   const hasGoal = k === 'habito' || k === 'mes';
   const hasSeries = ['metrica', 'barras', 'linha', 'cartaz'].includes(k);
-  const hasRows = ['status', 'ranking', 'rosca', 'pessoa', 'cartaz', 'funil', 'persona', 'calendario', 'agenda', 'mes', 'dia'].includes(k);
+  const hasRows = ['status', 'ranking', 'rosca', 'pessoa', 'cartaz', 'funil', 'persona', 'calendario', 'agenda', 'mes', 'dia', 'operacao'].includes(k);
   const [f, setF] = useState({
     title: data.title ?? '', sub: data.sub ?? '', value: String(data.value ?? ''), min: String(data.min ?? ''), max: String(data.max ?? ''), unit: data.unit ?? '', trend: data.trend ?? '',
     values: (data.values ?? []).join(', '), labels: k === 'cultivos' ? (data.labels ?? []).map((x) => CROP_INFO[x as CropKey]?.nome ?? x).join(', ') : (data.labels ?? []).join(', '),
@@ -703,11 +704,11 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
 }
 
 /** Gráficos que só fazem sentido com dados (de uma base, do quadro ou digitados). */
-const CHART_KINDS: string[] = ['metrica', 'barras', 'linha', 'medidor', 'anel', 'nivel', 'ranking', 'status', 'funil', 'rosca'];
+const CHART_KINDS: string[] = ['metrica', 'barras', 'linha', 'medidor', 'anel', 'nivel', 'ranking', 'status', 'funil', 'rosca', 'operacao'];
 function isEmptyChart(k: string, d: WidgetData) {
   if (d.live) return false;
   if (['barras', 'linha'].includes(k)) return !(d.values?.length);
-  if (['ranking', 'status', 'funil', 'rosca'].includes(k)) return !(d.items?.length);
+  if (['ranking', 'status', 'funil', 'rosca', 'operacao'].includes(k)) return !(d.items?.length);
   if (k === 'metrica') return !d.value && !(d.values?.length) && !d.title;
   return !d.value && !d.title;
 }
@@ -720,7 +721,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
   const k = data.kind ?? 'metrica';
   const liveSt = useLiveData(id, data);
   const rf = useReactFlow();
-  const NEW_SZ: Record<string, [number, number]> = { rosca: [320, 220], anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420], midia: [400, 230], cultivos: [560, 420], funil: [420, 340], persona: [320, 330], calendario: [620, 300], agenda: [320, 400], habito: [340, 170], mes: [320, 380], dia: [320, 400] };
+  const NEW_SZ: Record<string, [number, number]> = { rosca: [320, 220], anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420], midia: [400, 230], cultivos: [560, 420], funil: [420, 340], persona: [320, 330], calendario: [620, 300], agenda: [320, 400], habito: [340, 170], mes: [320, 380], dia: [320, 400], operacao: [640, 520] };
   const w = width || NEW_SZ[k]?.[0] || (k === 'status' ? 280 : k === 'barras' || k === 'linha' ? 300 : 220);
   const h = height || NEW_SZ[k]?.[1] || (k === 'interruptor' ? 92 : k === 'nivel' ? 110 : k === 'medidor' ? 210 : k === 'status' ? 60 + (data.items?.length ?? 3) * 30 : 150);
   const color = lnVar(data.color ?? 'acento');
@@ -960,6 +961,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
       </div>
     );
   } else if (k === 'agenda') { body = <AgendaBody id={id} data={data} color={color} />;
+  } else if (k === 'operacao') { body = <OperacaoBody id={id} data={data} color={color} width={w} />;
   } else if (k === 'habito') { body = <HabitBody id={id} data={data} color={color} />;
   } else if (k === 'mes') { body = <MonthBody id={id} data={data} color={color} />;
   } else if (k === 'dia') { body = <DayBody id={id} data={data} color={color} />;
@@ -1019,7 +1021,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
       <div className={`el wg-el sel-able wg-${k}${empty ? ' is-empty' : ''}${data.dark ? ' wg-dark' : ''}${born}`} style={styleOf(data, { width: w, height: h })} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
         <LiveBadge d={data} st={liveSt} />
-        {!['cartaz', 'pessoa', 'midia', 'cultivos', 'persona', 'agenda', 'habito', 'mes', 'dia'].includes(k) && !editing && <div className="wg-hd">
+        {!['cartaz', 'pessoa', 'midia', 'cultivos', 'persona', 'agenda', 'habito', 'mes', 'dia', 'operacao'].includes(k) && !editing && <div className="wg-hd">
           {data.icon && <span className="wg-ic" style={{ color }}><Glyph name={data.icon} size={14} /></span>}
           <span className="ell wg-t">{data.title || <span className="t3">Título</span>}</span>
           {k === 'metrica' && data.sub && <span className="t3 ell" style={{ marginLeft: 'auto', fontSize: 11 }}>{data.sub}</span>}

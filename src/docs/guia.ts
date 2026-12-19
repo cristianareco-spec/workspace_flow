@@ -18,6 +18,22 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'painel-operacao', title: 'Painel de operação com alertas', icon: 'target', version: '0.19',
+    what: 'Um painel escuro onde cada frente do seu plano vira uma placa com o número em cima. A que está abaixo do esperado acende em vermelho e já sugere o que fazer.',
+    img: '/guia/painel-operacao.png', imgAlt: 'Painel escuro com placas inclinadas; a placa E-mail está vermelha e mostra o cartão Abaixo do esperado com o botão Criar tarefa',
+    steps: [
+      'Novo espaço → Vendas e criação → Painel de operação do plano. Ou no quadro: + → Widgets → Painel de operação.',
+      'Dois cliques no painel e escreva um item por linha: Nome | valor | status.',
+      'Clique numa placa para ver o número. Na vermelha, clique em Criar tarefa: a ação aparece ligada ao painel.',
+      'Para dados reais: botão direito → Configurar → Dados (base do quadro, CRM, ClickUp ou planilha).',
+    ],
+    tips: [
+      'Alerta = abaixo de 60% do esperado. O esperado é a Meta que você escrever; sem meta, vale o valor do meio dos itens.',
+      'Status Alerta, Atrasado ou Risco também acende a placa, qualquer que seja o número.',
+      'Serve para canais de venda, vendedores, lojas, projetos, etapas ou equipamentos.',
+    ],
+  },
+  {
     id: 'integracoes', title: 'Conecte suas ferramentas', icon: 'plug', version: '0.18',
     what: 'Uma tela só para ligar o que você já usa: CRM, anúncios, tarefas, conversas e IA. Antes de conectar, o Trama mostra o que vai poder fazer e o que nunca faz.',
     img: '/guia/integracoes.png', imgAlt: 'Tela Conecte suas ferramentas com a parede de ícones à esquerda e a lista de ferramentas com o botão Conectar',

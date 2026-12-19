@@ -61,6 +61,7 @@ export function applyResult(kind: WidgetKind, r: DataResult, src: DataSrc): Part
     case 'ranking': return { items: r.itens.slice(0, 8).map((i) => ({ t: i.nome, v: String(round(i.valor)) })), unit, live };
     case 'status': return { items: r.itens.slice(0, 8).map((i) => ({ t: i.nome, v: fmtV(i.valor), s: i.status ? STATUS_TXT[i.status] ?? i.status : 'OK' })), live };
     case 'rosca': return { items: r.itens.filter((i) => i.valor > 0).slice(0, 8).map((i) => ({ t: i.nome, v: String(round(i.valor)) })), value: round(r.total), ...(unit ? { unit } : {}), live };
+    case 'operacao': return { items: r.itens.slice(0, 32).map((i) => ({ t: i.nome, v: String(round(i.valor)), ...(i.status ? { s: i.status } : {}) })), ...(unit ? { unit } : {}), ...(r.serie.length > 1 ? { values: r.serie.slice(-30) } : {}), live };
     case 'funil': return { items: r.funil.filter((f) => f.valor > 0 || r.funil.length <= 4).map((f) => ({ t: f.nome, v: String(round(f.valor)) })), live };
     default: return { value: round(r.total), live };
   }

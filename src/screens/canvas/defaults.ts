@@ -21,6 +21,7 @@ export const WIDGET_DEFAULT: Record<string, Record<string, unknown>> = {
   persona: { title: 'Marina, dona de loja', sub: '34 anos · loja de roupas no bairro', items: [{ t: 'Objetivo', v: 'Vender mais pelo Instagram sem perder tempo' }, { t: 'Dor', v: 'Não sabe o que postar nem quanto investir' }, { t: 'Canal', v: 'Instagram e WhatsApp' }, { t: 'Objeção', v: 'Acha que anúncio é caro' }], color: 'rosa' },
   calendario: { title: 'Calendário de conteúdo', sub: 'Semana tipo', labels: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'], items: [{ t: 'Dica rápida', v: 'Seg', s: 'Instagram' }, { t: 'Newsletter', v: 'Ter', s: 'E-mail' }, { t: 'Artigo do blog', v: 'Qua', s: 'Blog' }, { t: 'Prova social', v: 'Qui', s: 'Instagram' }, { t: 'Oferta da semana', v: 'Sex', s: 'WhatsApp' }], color: 'azul' },
   agenda: { title: 'Tarefas e eventos', items: [{ t: 'Revisar proposta', v: '09:00', s: 'feito' }, { t: 'Reunião com cliente', v: '11:30', s: 'Trabalho' }, { t: 'Treino', v: '15:30', s: 'Pessoal' }, { t: 'Enviar orçamento', v: '17:00', s: 'Trabalho' }], color: 'azul' },
+  operacao: { title: 'Canais de venda', sub: 'Plano do mês', unit: 'vendas', items: [{ t: 'Instagram', v: '42' }, { t: 'Google', v: '39' }, { t: 'Indicação', v: '44' }, { t: 'WhatsApp', v: '37' }, { t: 'E-mail', v: '12', s: 'Alerta' }, { t: 'Site', v: '41' }, { t: 'Eventos', v: '34' }, { t: 'Parcerias', v: '38' }, { t: 'TikTok', v: '31' }, { t: 'YouTube', v: '36' }, { t: 'LinkedIn', v: '40' }, { t: 'Loja', v: '45' }] },
   habito: { title: 'Prospecção', sub: 'Diário', value: 34, max: 90, values: [1, 1, 0, 0, 0, 0, 0], icon: 'target', color: 'verde' },
   mes: { title: 'Entregas do mês', items: [], color: 'azul' },
   dia: { title: 'Meu dia', items: [], color: 'azul' },
@@ -32,7 +33,7 @@ export const WIDGET_SIZE: Record<string, { width: number; height: number }> = {
   metrica: { width: 220, height: 150 }, barras: { width: 300, height: 170 }, linha: { width: 300, height: 180 }, medidor: { width: 220, height: 210 },
   interruptor: { width: 220, height: 92 }, nivel: { width: 220, height: 110 }, status: { width: 280, height: 150 },
   rosca: { width: 320, height: 220 }, anel: { width: 220, height: 230 }, ranking: { width: 280, height: 220 }, pessoa: { width: 260, height: 200 }, cartaz: { width: 360, height: 420 }, midia: { width: 400, height: 230 }, cultivos: { width: 560, height: 420 }, funil: { width: 420, height: 340 }, persona: { width: 320, height: 330 }, calendario: { width: 620, height: 300 },
-  agenda: { width: 320, height: 400 }, habito: { width: 340, height: 170 }, mes: { width: 320, height: 380 }, dia: { width: 320, height: 400 },
+  agenda: { width: 320, height: 400 }, habito: { width: 340, height: 170 }, operacao: { width: 640, height: 520 }, mes: { width: 320, height: 380 }, dia: { width: 320, height: 400 },
 };
 
 /** Widgets novos nascem vazios: só o tipo, a cor e as escalas; os dados são da pessoa. */
@@ -55,6 +56,7 @@ export const WIDGET_EMPTY: Record<string, Record<string, unknown>> = {
   persona: { title: 'Persona', items: [] },
   calendario: { title: 'Calendário', labels: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'], items: [] },
   agenda: { title: 'Tarefas e eventos', items: [], color: 'azul' },
+  operacao: { title: '', sub: 'Operação', items: [] },
   habito: { title: '', sub: 'Diário', value: 0, values: [0, 0, 0, 0, 0, 0, 0], icon: 'target', color: 'verde' },
   mes: { title: 'Calendário', items: [], color: 'azul' },
   dia: { title: 'Meu dia', items: [], color: 'azul' },

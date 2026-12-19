@@ -93,4 +93,18 @@ const meuDia: T = {
   ],
 };
 
-export const TEMPLATES_VENDAS: T[] = [crm, criacao, meuDia];
+const operacao: T = {
+  id: 'op-painel', cat: 'Vendas e CRM', name: 'Painel de operação do plano', desc: 'Cada frente do plano vira uma placa com o número em cima. A que está abaixo do esperado acende em vermelho e já oferece Criar tarefa. Serve para canais, vendedores, lojas, projetos ou equipamentos.',
+  els: [
+    { tipo: 'widget', ref: 'p1', widget: 'operacao', x: 0, y: 0, largura: 660, altura: 540, titulo: 'Canais de venda', detalhe: 'Plano comercial / Dezembro', unidade: 'vendas', linhas: [
+      { nome: 'Instagram', valor: '42' }, { nome: 'Google', valor: '39' }, { nome: 'Indicação', valor: '44' }, { nome: 'WhatsApp', valor: '37' }, { nome: 'E-mail', valor: '9' }, { nome: 'Site', valor: '41' },
+      { nome: 'Eventos', valor: '34' }, { nome: 'Parcerias', valor: '38' }, { nome: 'TikTok', valor: '31' }, { nome: 'YouTube', valor: '36' }, { nome: 'LinkedIn', valor: '40' }, { nome: 'Loja', valor: '45' },
+      { nome: 'Revendas', valor: '33' }, { nome: 'Feiras', valor: '35' }, { nome: 'Outbound', valor: '43' }, { nome: 'Marketplace', valor: '38' }], valores: [28, 31, 30, 35, 38, 36, 41, 39, 44, 42, 37, 40] },
+    { tipo: 'widget', ref: 'p2', widget: 'operacao', x: 700, y: 0, largura: 560, altura: 540, titulo: 'Projetos em andamento', detalhe: 'Entrega / % concluído', unidade: '%', maximo: 70, linhas: [
+      { nome: 'Site novo', valor: '82' }, { nome: 'App', valor: '64' }, { nome: 'Campanha', valor: '75' }, { nome: 'CRM', valor: '28', status: 'Atrasado' }, { nome: 'Treinamento', valor: '90' }, { nome: 'Loja 2', valor: '58' }, { nome: 'Catálogo', valor: '71' }, { nome: 'Automação', valor: '66' }] },
+    C('c1', 0, 580, 'Como usar', 'Clique numa placa para ver o número. A vermelha está abaixo do esperado: clique em Criar tarefa e a ação aparece ligada ao painel.', 'ideia', 'amarelo'),
+    C('c2', 310, 580, 'Ligue a dados reais', 'Botão direito no painel → Configurar → Dados. Dá para ler uma base do quadro, o CRM, o ClickUp ou uma planilha.', 'alvo', 'azul'),
+  ],
+};
+
+export const TEMPLATES_VENDAS: T[] = [crm, criacao, meuDia, operacao];

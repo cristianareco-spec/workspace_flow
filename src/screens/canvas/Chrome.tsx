@@ -457,7 +457,7 @@ export type QuickKind =
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-rosca' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
   | 'embed' | 'dev-notion' | 'dev-clickup' | 'dev-crm' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
-  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'w-agenda' | 'w-habito' | 'w-mes' | 'w-dia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
+  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'w-agenda' | 'w-habito' | 'w-operacao' | 'w-mes' | 'w-dia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
   | 'au-n8n' | 'au-webhook' | 'au-agenda' | 'au-formulario' | 'au-whatsapp' | 'au-telegram' | 'au-slack' | 'au-discord' | 'au-gmail' | 'au-planilha' | 'au-notion' | 'au-clickup' | 'au-http' | 'au-campos' | 'au-se' | 'au-esperar' | 'au-codigo' | 'au-agente' | 'au-claude' | 'au-memoria';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
@@ -507,6 +507,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'w-calendario': { label: 'Calendário de conteúdo', kind: 'widget', extra: { kind: 'calendario' }, w: 620, h: 300, group: 'Marketing' },
   'w-dia': { label: 'Resumo do dia (lê o quadro)', kind: 'widget', extra: { kind: 'dia' }, w: 320, h: 400, group: 'Dia a dia' },
   'w-agenda': { label: 'Tarefas e eventos (linha do tempo)', kind: 'widget', extra: { kind: 'agenda' }, w: 320, h: 400, group: 'Dia a dia' },
+  'w-operacao': { label: 'Painel de operação (alertas)', kind: 'widget', extra: { kind: 'operacao' }, w: 640, h: 520, group: 'Widgets' },
   'w-habito': { label: 'Hábito da semana', kind: 'widget', extra: { kind: 'habito' }, w: 340, h: 170, group: 'Dia a dia' },
   'w-mes': { label: 'Calendário do mês', kind: 'widget', extra: { kind: 'mes' }, w: 320, h: 380, group: 'Dia a dia' },
   'w-midia': { label: 'Tela de mídia (tempo e faixa)', kind: 'widget', extra: { kind: 'midia' }, w: 400, h: 230, group: 'Widgets' },
@@ -576,6 +577,7 @@ const APP_SVG: Record<string, string> = {
   interruptor: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><circle cx="16.5" cy="12" r="3"/>',
   nivel: '<path d="M3 12h18"/><circle cx="14" cy="12" r="3"/>',
   agenda: '<path d="M7 4v16"/><circle cx="7" cy="7" r="2.2"/><circle cx="7" cy="16" r="2.2"/><path d="M12 7h8M12 16h6"/>',
+  operacao: '<path d="M3 15 9 6h12l-6 9z"/><path d="M6 10.5h12M12 6l-6 9M16.5 6l-6 9"/><path d="M8 15v4M15 15v4"/>',
   habito: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',
   mes: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   dia: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',

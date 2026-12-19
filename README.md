@@ -388,6 +388,10 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Conversa com a IA** em janela flutuante, que arrasta e expande.
 - **Movimento** em botões, páginas e janelas (respeita "reduzir movimento" do sistema). O funil fica solto no quadro, sem moldura.
 
+## Painel de operação (0.19, ainda não publicada)
+
+- **Painel de operação** (menu + › Widgets, ou modelo em Vendas e criação): cada item vira uma placa com o valor; abaixo de 60% do esperado (meta ou mediana) ou com status de problema, a placa acende em vermelho e oferece Criar tarefa e Avisar. Aceita as mesmas fontes de dados dos gráficos (`src/screens/canvas/OperacaoWidget.tsx`).
+
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho

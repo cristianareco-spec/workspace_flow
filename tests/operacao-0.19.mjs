@@ -1,0 +1,34 @@
+// Painel de operação (0.19): placas com valor, alerta na que está abaixo do esperado e Criar tarefa.
+// Uso: npm run build && npx vite preview --port 4173 & node tests/operacao-0.19.mjs [pasta]
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const out = process.argv[2] || 'shots';
+const base = process.env.BASE || 'http://localhost:4173';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF || 1) });
+const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+await page.goto(base + '/');
+await page.getByRole('button', { name: 'Novo espaço' }).click();
+await page.locator('.ns-area', { hasText: 'Vendas e criação' }).click(); await page.waitForTimeout(300);
+await page.locator('.ns-dlg').getByText('Painel de operação do plano', { exact: true }).first().click(); await page.waitForTimeout(400);
+const btn = page.locator('.ns-dlg').getByRole('button', { name: /Criar|Usar|Começar com/ }).last();
+if (await btn.count()) await btn.click().catch(() => {});
+await page.waitForTimeout(1500);
+await page.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {});
+await page.keyboard.press('Escape'); await page.mouse.click(1380, 140); await page.keyboard.press('Shift+1'); await page.waitForTimeout(1500);
+const r = { paineis: await page.locator('.wg-operacao').count(), placas: await page.locator('.op-tile').count(), alertas: await page.locator('.op-tile.bad').count() };
+await page.screenshot({ path: `${out}/o1-painel.png` });
+const antes = await page.locator('.react-flow__node').count();
+await page.locator('.op-tile.bad').first().click({ force: true }); await page.waitForTimeout(600);
+r.cartao = await page.locator('.op-card.bad b').first().innerText();
+await page.screenshot({ path: `${out}/o2-alerta.png` });
+await page.getByRole('button', { name: 'Criar tarefa' }).click(); await page.waitForTimeout(900);
+r.tarefaCriada = (await page.locator('.react-flow__node').count()) === antes + 1;
+r.tarefa = await page.locator('.react-flow__node', { hasText: 'Resolver: E-mail' }).count();
+await page.locator('.op-tile:not(.bad)').first().click({ force: true }); await page.waitForTimeout(500);
+r.noRitmo = await page.locator('.op-card .op-tag').innerText();
+await page.keyboard.press('Shift+1'); await page.waitForTimeout(1000);
+await page.screenshot({ path: `${out}/o3-tarefa.png` });
+console.log(JSON.stringify({ errors, ...r }));
+await browser.close();
+process.exit(errors.length ? 1 : 0);
