@@ -18,6 +18,18 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'barra-mais', title: 'Janela pequena: o menu Mais ferramentas', icon: 'panel', version: '0.23',
+    what: 'Com a janela estreita, a barra de baixo guarda o que não é ferramenta de desenho num menu de três pontinhos. Nada some: só muda de lugar.',
+    img: '/guia/barra-mais.png', imgAlt: 'Barra de ferramentas em janela estreita com o menu Mais ferramentas aberto, listando enviar arquivo, conectar arquivo, tela ao vivo, modelos, biblioteca, exportar e atalhos',
+    steps: [
+      'Diminua a janela do Trama (abaixo de uns 1180 px de largura). As ferramentas de desenho continuam na barra.',
+      'Clique nos três pontinhos (Mais ferramentas): ali estão Enviar arquivo, Conectar arquivo, Tela ao vivo, Modelos prontos, Biblioteca, Exportar imagem e Atalhos.',
+      'Escolha um item: o menu fecha e a ação acontece. Esc ou um clique fora também fecham.',
+      'Aumentou a janela? Os botões voltam sozinhos para a barra.',
+    ],
+    tips: ['Os atalhos do teclado continuam valendo em qualquer tamanho: M abre os modelos, G conecta um arquivo, ? mostra todos.', 'Em janela estreita o painel Estrutura começa recolhido e o minimapa sai, para sobrar quadro.'],
+  },
+  {
     id: 'dev-pronto', title: 'Espaço de dev pronto: tudo ligado à mesma pasta', icon: 'folder', version: '0.22',
     what: 'Ao abrir seu projeto de código, o Trama já monta a bancada inteira: Arquivos, Editor, Terminal, Interface e Raio-X, todos apontando para a mesma pasta. Você escolhe a pasta uma vez só.',
     img: '/guia/dev-pronto.png', imgAlt: 'Bancada com o editor de código, o terminal, as sessões na nuvem, a interface do app rodando e o card Raio-X lado a lado',

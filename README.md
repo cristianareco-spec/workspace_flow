@@ -403,6 +403,11 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
+## Menu "Mais ferramentas" em janela estreita (0.23, em preparo)
+
+- **Barra de ferramentas** (`Toolbar` em `canvas/Chrome.tsx`): abaixo de 1180 px, enviar, conectar, tela ao vivo, modelos, biblioteca, exportar e atalhos vão para um menu de três pontinhos. As ferramentas de desenho, Conversas e Claude continuam na barra. O minimapa sai em janela estreita.
+- Teste: `tests/barra-0.23.mjs`.
+
 ## Espaço de dev pronto (0.22)
 
 - **Bancada completa ao abrir o projeto** (`src/data/projectBoard.ts`): além de Arquivos, Editor e Terminal, o modelo traz a **Interface** (`portaDoProjeto` escolhe a porta pelo framework; sem tela web, sem card) e o **Raio-X**, todos com a mesma pasta.

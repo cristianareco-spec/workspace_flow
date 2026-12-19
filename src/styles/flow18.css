@@ -734,14 +734,18 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 .fx-vazio { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 16px; text-align: center; color: var(--cd-mu); font-size: 12.5px; }
 .fx-vazio p { margin: 0; max-width: 240px; }
 
-/* 0.21: janela estreita. A barra de ferramentas vira só ícones para caber inteira. */
+/* 0.23: janela estreita. O que não é ferramenta de desenho vai para o menu "Mais ferramentas";
+   abaixo de 940 px, Conversas e Claude ficam só com o ícone. */
 .cv-tools { max-width: calc(100% - 16px); }
-@media (max-width: 1180px) {
+.tb-mais { position: relative; }
+.tb-menu { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: 264px; padding: 6px; border-radius: 14px; display: flex; flex-direction: column; z-index: 30; }
+.tb-menu .trow { height: 34px; font-size: 13px; }
+.tb-menu .trow.on { color: var(--accent); }
+@media (max-width: 1180px) { .cv-tools > .float:last-child .divider-v { margin: 0 1px !important; } }
+@media (max-width: 940px) {
   .cv-tools > .float:last-child > .btn:not(.i), .cv-tools > .float:last-child > .tt > .btn:not(.i), .cv-tools > .float:last-child > span > .btn:not(.i) { font-size: 0; gap: 0; padding: 0 9px; }
   .cv-tools > .float:last-child .kbd { display: none; }
-  .cv-tools > .float:last-child .divider-v { margin: 0 1px !important; }
 }
-@media (max-width: 860px) { .cv-tools > .float:last-child { max-width: 100%; overflow-x: auto; } }
 
 /* 0.21: nota longa cresce; o que ainda sobrar ganha "ver mais" */
 .note { position: relative; }
@@ -766,3 +770,6 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 
 /* 0.21: espaço de demonstração marcado na tela inicial */
 .sp-ex { border: 1px dashed rgb(var(--fg-rgb) / .3); background: transparent; }
+/* o menu "Mais ferramentas" fica por cima dos avisos; em janela estreita o minimapa sai para não cobrir a barra */
+.cv-tools:has(.tb-menu) { z-index: 60; }
+@media (max-width: 1180px) { .react-flow__minimap, .mm-tag { display: none; } }

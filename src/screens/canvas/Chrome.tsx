@@ -1,6 +1,6 @@
 import { useConversas } from '../../components/Conversas';
 import { atalho } from '../../data/atalho';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { MiniMap, useReactFlow, useViewportStore } from '@xyflow/react';
@@ -377,6 +377,32 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
       <span className="tip"><span className="tipb">{label}{key && <span className="kbd">{key}</span>}</span></span>
     </span>
   );
+  // 0.23: em janela estreita, enviar, conectar, modelos, biblioteca e afins vão para o menu "Mais ferramentas".
+  const [estreita, setEstreita] = useState(() => window.innerWidth < 1180);
+  const [mais, setMais] = useState(false);
+  const maisRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const medir = () => { const e = window.innerWidth < 1180; setEstreita(e); if (!e) setMais(false); };
+    window.addEventListener('resize', medir);
+    return () => window.removeEventListener('resize', medir);
+  }, []);
+  useEffect(() => {
+    if (!mais) return;
+    const fora = (e: PointerEvent) => { if (!maisRef.current?.contains(e.target as Node)) setMais(false); };
+    window.addEventListener('pointerdown', fora, true);
+    return () => window.removeEventListener('pointerdown', fora, true);
+  }, [mais]);
+  const itensMais: [string, IconName, () => void, string?, boolean?][] = [
+    ['Enviar arquivo', 'upload', onUpload, atalho('U')],
+    ['Conectar arquivo', 'plug', onConnect, 'G'],
+    ['Tela ao vivo', 'monitor', onLive, 'W'],
+    ...(onBrowse ? [['Navegador e capturas', 'globe', onBrowse] as [string, IconName, () => void]] : []),
+    ...(onRecord ? [['Gravar tela', 'rec', onRecord] as [string, IconName, () => void]] : []),
+    ['Modelos prontos', 'grid', onTemplates, 'M'],
+    ['Biblioteca', 'library', onLibrary, 'Alt+B', libOn],
+    ['Exportar imagem', 'download', onExport, 'Ctrl+Shift+E'],
+    ['Atalhos do teclado', 'keyboard', onKeys, '?'],
+  ];
   return (
     <div className="cv-float cv-tools" style={{ bottom: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
       <AnimatePresence>
@@ -413,6 +439,23 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
           </span>
         ))}
         <span className="divider-v" style={{ margin: '0 4px' }} />
+        {estreita ? (
+          <span className="tt tb-mais" ref={maisRef} onKeyDown={(e) => { if (e.key === 'Escape' && mais) { e.stopPropagation(); setMais(false); } }}>
+            <button className={`btn i ${mais || libOn ? 'on' : 'g'}`} style={{ width: 36, height: 36 }} aria-label="Mais ferramentas" aria-haspopup="menu" aria-expanded={mais} onClick={() => setMais((v) => !v)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+            </button>
+            {!mais && <span className="tip"><span className="tipb">Mais ferramentas</span></span>}
+            {mais && (
+              <div className="float pop tb-menu" role="menu" aria-label="Mais ferramentas">
+                {itensMais.map(([rotulo, icone, fn, tecla, ligado]) => (
+                  <button key={rotulo} className={`trow${ligado ? ' on' : ''}`} role="menuitem" onClick={() => { setMais(false); fn(); }}>
+                    <Icon name={icone} /><span className="ell">{rotulo}</span>{tecla && <span className="mono t3" style={{ marginLeft: 'auto' }}>{tecla}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </span>
+        ) : (<>
         <span className="tt">
           <button className="btn g i" style={{ width: 36, height: 36 }} aria-label="Enviar arquivo" onClick={onUpload}><Icon name="upload" className="lg" /></button>
           <span className="tip"><span className="tipb">Enviar arquivo<span className="kbd">{atalho('U')}</span></span></span>
@@ -444,6 +487,7 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
         {small('Biblioteca', 'library', onLibrary, 'Alt+B', libOn)}
         {small('Exportar imagem', 'download', onExport, 'Ctrl+Shift+E')}
         {small('Atalhos do teclado', 'keyboard', onKeys, '?')}
+        </>)}
         <span className="divider-v" style={{ margin: '0 4px' }} />
         <ConversasBtn />
         <button className={`btn ${aiOn ? 'on' : 'g'}`} style={{ height: 36 }} onClick={onClaude} aria-pressed={aiOn}><Icon name="spark" />Claude<span className="kbd" style={{ marginLeft: 2 }}>{atalho('J')}</span></button>

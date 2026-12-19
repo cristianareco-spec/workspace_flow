@@ -210,7 +210,6 @@ Feito:
 - Tela inicial com exemplos marcados e atividade real; Ajuda com busca e cinco tópicos novos.
 
 Ficou de fora desta rodada:
-- Menu "mais…" na barra em janela estreita (hoje a barra vira só ícones).
 - Ícone de "não pode ligar" (não foi preciso: todo card aceita seta).
 
 Falta testar em uso real:
@@ -225,3 +224,8 @@ Feito:
 
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
+
+## 0.23 — Menu "Mais ferramentas" (em preparo, não publicada)
+
+Feito (no ramo de desenvolvimento):
+- Em janela estreita, o que não é ferramenta de desenho vai para o menu de três pontinhos; a barra cabe inteira até 860 px.

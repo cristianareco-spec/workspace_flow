@@ -24,7 +24,7 @@ export default function Ajuda() {
           {termo && !lista.length && <span className="t3" style={{ padding: '4px 10px', fontSize: 13 }}>Nada encontrado. Tente outra palavra.</span>}
           {lista.map((x) => (
             <button key={x.id} className={x.id === id ? 'on' : ''} onClick={() => setId(x.id)}>
-              <Icon name={x.icon} />{x.title}{(x.version === '0.21' || x.version === '0.22') && <span className="guia-new">novo</span>}
+              <Icon name={x.icon} />{x.title}{['0.21', '0.22', '0.23'].includes(x.version) && <span className="guia-new">novo</span>}
             </button>
           ))}
         </nav>
