@@ -512,7 +512,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
   );
 }
 
-function useOpenFile(id: string, root: string) {
+export function useOpenFile(id: string, root: string) {
   const rf = useReactFlow();
   const { insert, update } = useCanvasActions();
   return (file: string, line?: number, novo?: boolean) => {

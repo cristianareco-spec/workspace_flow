@@ -287,6 +287,8 @@ export function N8nConexao() {
 
 /* ---------- Servidores MCP extras ---------- */
 const PRESETS: (McpServer & { label: string; help: string })[] = [
+  { label: 'Freefall (controla o computador)', name: 'freefall', command: 'freefall', args: ['mcp'], on: true, help: 'Agente de voz e tela, de código aberto (walidboulanouar/freefall). Instale o Freefall antes; no Windows ele ainda é prévia. Com ele ligado, a IA enxerga a tela e pode clicar e digitar: ligue só quando for usar. Sem o app do Freefall aberto ele só simula (dry-run).' },
+  { label: 'REA (como um app funciona por dentro)', name: 'rea', command: 'rea', args: ['mcp'], on: true, help: 'Investigação com evidências em apps e sites sem o código-fonte (morluto/rea). Instale com "npx rea-agents setup" num terminal. Para o seu próprio código, use o card Raio-X, que não precisa de nada instalado.' },
   { label: 'Google Stitch (design de telas)', name: 'stitch', url: 'https://stitch.googleapis.com/mcp', headers: { 'X-Goog-Api-Key': '' }, on: true, help: 'Crie a chave em stitch.withgoogle.com → Configurações → Chaves de API.' },
   { label: 'GitHub', name: 'github', url: 'https://api.githubcopilot.com/mcp/', headers: { Authorization: 'Bearer ' }, on: true, help: 'Use um token pessoal do GitHub (Settings → Developer settings).' },
   { label: 'Notion', name: 'notion', url: 'https://mcp.notion.com/mcp', headers: {}, on: true, help: 'O Claude Code abre o login do Notion na primeira vez.' },

@@ -109,6 +109,25 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - [x] Tela Entrar: conta do dono na primeira abertura, perfis da equipe, PIN opcional guardado embaralhado (PBKDF2), Sair.
 - [x] Papéis locais: Dono (tudo, não pode ser removido), Admin, Editor, Leitor (quadro só leitura).
 
+## 0.20 — Agentes no código, Raio-X e QA (sem servidor, ainda não publicada)
+
+Feito:
+- IA lê, busca, edita e roda o projeto pelo quadro, com permissão por pasta numa janela do sistema e ponto de restauração antes da primeira edição.
+- Arquivos de chaves, `.git` e workflows fora do alcance de qualquer agente.
+- Card Raio-X: resposta com evidências conferidas contra o arquivo real.
+- Card Relatório de QA e roteiro do agente de QA (`docs/QA-AGENTE.md`).
+- Conectores prontos para Freefall e REA.
+
+Falta testar em uso real:
+- As janelas de permissão e a edição pelo agente dentro do app instalado no Windows.
+- Freefall no Windows (prévia) com o Claude Desktop, seguindo `docs/QA-AGENTE.md`.
+- REA conectado ao chat do Trama.
+
+Ideias seguintes:
+- Lista das permissões ativas em Ajustes, com botão de revogar (a ponte `agente:lista` e `agente:revogar` já existe).
+- Achado de QA virar tarefa no cronograma com um clique.
+- Raio-X de uma tela ao vivo (rede e eventos da página), além do código.
+
 ## 0.19 — Workspace de programação (sem servidor, publicada na 0.19.0)
 
 - Feito: leitor de projeto assíncrono com progresso; quadro rico do projeto; cards Arquivos, Editor de código e Sessões na nuvem; pré-visualização em localhost; Expandir e alça de tamanho; cronograma em duas colunas; minimapa novo; marca do React Flow escondida.

@@ -18,6 +18,44 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'agente-codigo', title: 'Agente no código: a IA lê, edita e roda o projeto', icon: 'spark', version: '0.20',
+    what: 'A IA do chat, o Claude Desktop ou outro agente conectado trabalha no seu projeto pelo Trama: abre cards, lê e altera o código, sobe o projeto e mostra a tela. Você libera cada tipo de acesso numa janela do sistema.',
+    img: '/guia/agente-codigo.png', imgAlt: 'Quadro com um card Relatório de QA com dois achados e um card Raio-X com a resposta, uma evidência e uma dúvida, criados pela IA',
+    steps: [
+      'Deixe um projeto no quadro: clique direito → Criar aqui → Dev → Arquivos do projeto, e escolha a pasta. O agente só trabalha em pastas que estão em cards.',
+      'Peça no chat do Trama (ou no Claude Desktop conectado em Ajustes → Conexões): "leia o projeto e me explique", "troque a cor do botão de entrar", "rode o projeto e abra a tela".',
+      'Na primeira leitura, na primeira edição e na primeira vez que for rodar, o Trama abre uma janela do sistema com a pasta. Sem o seu "Permitir", nada acontece. A permissão vale até fechar o Trama.',
+      'Cada alteração aparece na hora no editor do quadro. Antes da primeira, o Trama cria o ponto de restauração "Antes do agente" (Git → Pontos) para você voltar atrás.',
+      'Fora do alcance de qualquer agente: arquivos de chaves e senhas (.env, certificados), a pasta .git e os workflows do GitHub.',
+      'Agente que controla o computador (Freefall) e investigação de apps sem código (REA): ligue em Ajustes → Conexões → Servidores MCP. O Freefall enxerga a tela e clica: ligue só quando for usar.',
+    ],
+  },
+  {
+    id: 'raio-x', title: 'Raio-X: como isso funciona, com provas', icon: 'target', version: '0.20',
+    what: 'Faça uma pergunta sobre o código e receba a resposta com as linhas que provam. O Trama confere cada prova contra o arquivo real e marca a que não bate.',
+    img: '/guia/raio-x.png', imgAlt: 'Card escuro Raio-X com a pergunta, a resposta em texto simples, quatro evidências com arquivo e linha (três verdes e uma vermelha que não confere) e o placar 3/4',
+    steps: [
+      'Clique direito no quadro → Criar aqui → Dev → Raio-X. Toque na pasta no topo do card e escolha o projeto.',
+      'Escreva a pergunta e toque em Procurar: o Trama acha, sem IA, os trechos do código que têm as palavras da pergunta.',
+      'Para a resposta completa, toque em Pedir para a IA investigar e cole o pedido no chat. A IA lê o código e grava a conclusão, as evidências e o que não conseguiu confirmar.',
+      'Bolinha verde: o trecho está mesmo naquela linha. Vermelha: a IA citou algo que não está no arquivo, então a afirmação ficou sem prova. O placar no topo resume.',
+      'Clique numa evidência para abrir o arquivo na linha, no editor ao lado.',
+      'Para apps e sites sem o código-fonte, ligue o conector REA em Ajustes → Conexões. O Raio-X do Trama é para o código que está na sua pasta.',
+    ],
+  },
+  {
+    id: 'qa-agente', title: 'Relatório de QA: um agente testa e anota', icon: 'check', version: '0.20',
+    what: 'Um agente usa o sistema como uma pessoa (o Trama, a Roomix ou outro) e grava aqui cada bug, problema de experiência e ideia de melhoria, por gravidade.',
+    img: '/guia/qa-agente.png', imgAlt: 'Card escuro Relatório de QA com filtros Todos, Bug, Experiência e Melhoria; o primeiro achado, de gravidade alta, aberto com passos, esperado, aconteceu e sugestão',
+    steps: [
+      'Clique direito no quadro → Criar aqui → Dev → Relatório de QA. Ou deixe o agente criar: ele abre o card no primeiro achado.',
+      'O roteiro pronto para o Claude Desktop com o Freefall está em docs/QA-AGENTE.md, no repositório do Trama.',
+      'Cada achado tem gravidade (crítico, alto, médio, baixo), tipo, onde aconteceu, passos para repetir, o esperado, o que aconteceu e a sugestão.',
+      'Marque a caixa quando resolver. Os abertos mais graves ficam no topo. O botão de copiar leva o relatório inteiro em texto.',
+      'Você também anota à mão, no campo de baixo.',
+    ],
+  },
+  {
     id: 'workspace-codigo', title: 'Workspace de programação', icon: 'terminal', version: '0.19',
     what: 'Abra a pasta de um projeto e o Trama monta o quadro inteiro: números, linguagens, arquitetura colorida por área (front, back, dados), arquivos, editor, terminal e as telas. Projetos grandes são lidos aos poucos, com uma tela de carregamento.',
     img: '/guia/workspace-codigo.png', imgAlt: 'Quadro com explorador de arquivos, métricas, rosca de linguagens, editor escuro, terminal, cards de arquitetura ligados e telas do app',

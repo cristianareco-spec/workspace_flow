@@ -6,7 +6,7 @@ const { schema: MAP_SCHEMA, system: MAP_SYSTEM } = require('./map-schema.json');
 
 const COLORS = ['amarelo', 'laranja', 'rosa', 'roxo', 'azul', 'verde', 'cinza', 'branco'];
 const SHAPES = ['rect', 'round', 'pill', 'ellipse', 'diamond', 'hexagon', 'parallelogram', 'cylinder', 'document'];
-const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'comodo', 'abertura', 'card', 'hub', 'app', 'grupo', 'pin', 'widget', 'estrutura', 'canteiro', 'cena', 'tela_app', 'agente', 'dado', 'terminal', 'ao_vivo', 'github', 'notion', 'clickup', 'crm', 'passo', 'automacao_n8n', 'editor_codigo', 'arquivos', 'sessoes_nuvem', 'ambientes_nuvem', 'banco_dados'];
+const KINDS = ['etapa', 'decisao', 'marco', 'nota', 'texto', 'forma', 'seta', 'checklist', 'link', 'fase', 'tela', 'tabela', 'raias', 'comodo', 'abertura', 'card', 'hub', 'app', 'grupo', 'pin', 'widget', 'estrutura', 'canteiro', 'cena', 'tela_app', 'agente', 'dado', 'terminal', 'ao_vivo', 'github', 'notion', 'clickup', 'crm', 'passo', 'automacao_n8n', 'editor_codigo', 'arquivos', 'sessoes_nuvem', 'ambientes_nuvem', 'banco_dados', 'raio_x', 'relatorio_qa'];
 const ICONS = ['usuario', 'usuarios', 'navegador', 'celular', 'desktop', 'servidor', 'api', 'banco', 'cache', 'fila', 'evento', 'funcao', 'container', 'nuvem', 'armazenamento', 'seguranca', 'balanceador', 'rede', 'ia', 'email', 'pagamento', 'monitoramento', 'codigo', 'integracao', 'documento', 'planilha', 'dinheiro', 'alvo', 'grafico', 'calendario', 'chat', 'caminhao', 'loja', 'engrenagem', 'ok', 'alerta', 'ideia', 'casa', 'predio', 'cama', 'sofa', 'mesa', 'vaso', 'chuveiro', 'pia', 'fogao', 'geladeira', 'armario', 'carro', 'arvore', 'piscina', 'escada', 'chave', 'luz', 'clima', 'termometro', 'energia', 'camera', 'som', 'agua', 'cadeado', 'wifi', 'tv', 'robo', 'kanban'];
 const APP_KINDS = ['email', 'planilha', 'documento', 'chat', 'kanban', 'navegador', 'codigo', 'terminal', 'painel'];
 const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camera', 'som', 'agua', 'limpeza', 'rede'];
@@ -211,6 +211,7 @@ const props = {
   blocos: { type: 'array', items: { type: 'string' }, description: 'Tela_app: blocos do wireframe, de cima para baixo: "barra: Título", "busca: Buscar", "abas: A | B | C", "titulo: Texto", "texto: …", "imagem", "lista: 3 Pedidos", "cartoes: 4", "tabela: 5", "campo: E-mail", "botao: Entrar", "grafico", "avatar: Nome", "player: Música", "lateral: Início | Projetos" (menu lateral, computador), "menu: Início | Busca | Perfil" (barra inferior).' },
   rota: { type: 'string', description: 'Tela_app: rota ou endereço da tela (ex.: /login).' },
   arquivo: { type: 'string', description: 'Tela_app: arquivo do código que desenha a tela (ex.: src/pages/Login.tsx).' },
+  pergunta: { type: 'string', description: 'Raio_x: a pergunta investigada (ex.: Como o login guarda a sessão?).' },
   pasta: { type: 'string', description: 'Tela_app, terminal, ao_vivo, arquivos, editor_codigo ou sessoes_nuvem: pasta do projeto no computador (só se a pessoa informou).' },
   ferramenta: { type: 'string', enum: ['claude', 'codex', 'gemini', 'cursor', 'figma', 'shadcn', 'playground', 'mcp', 'api', 'script', 'shell', 'npm', 'gh'], description: 'Agente: ferramenta do passo (claude, codex e gemini rodam de verdade na conta da pessoa, botão Rodar). Terminal: programa que abre (claude, codex, gemini, cursor, shell, npm, gh); a pessoa é quem clica em Iniciar.' },
   repositorio: { type: 'string', description: 'GitHub: repositório no formato dono/nome.' },
@@ -326,6 +327,45 @@ const TOOLS = [
     },
   },
   {
+    name: 'listar_arquivos',
+    description: 'Lista arquivos e pastas do projeto de código que está no quadro. Na primeira vez a pessoa confirma a leitura numa janela do sistema. Arquivos de chaves (.env, certificados) nunca aparecem.',
+    input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string', description: 'Opcional: id do card que tem a pasta do projeto (arquivos, editor_codigo, ao_vivo). Sem ele, usa o projeto do quadro.' }, pasta: { type: 'string', description: 'Subpasta (ex.: src/pages). Vazio = raiz do projeto.' } }, required: ['espaco_id'] },
+  },
+  {
+    name: 'ler_codigo',
+    description: 'Lê um arquivo do projeto, com o número de cada linha. Leia antes de editar e antes de afirmar como algo funciona.',
+    input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string', description: 'Opcional: id do card que tem a pasta do projeto (arquivos, editor_codigo, ao_vivo). Sem ele, usa o projeto do quadro.' }, arquivo: { type: 'string', description: 'Caminho dentro do projeto (ex.: src/App.tsx).' }, de_linha: { type: 'number' }, ate_linha: { type: 'number', description: 'Padrão: 400 linhas a partir de de_linha.' } }, required: ['espaco_id', 'arquivo'] },
+  },
+  {
+    name: 'buscar_codigo',
+    description: 'Procura um texto no código do projeto e devolve arquivo, linha e trecho.',
+    input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string', description: 'Opcional: id do card que tem a pasta do projeto (arquivos, editor_codigo, ao_vivo). Sem ele, usa o projeto do quadro.' }, termo: { type: 'string' } }, required: ['espaco_id', 'termo'] },
+  },
+  {
+    name: 'editar_codigo',
+    description: 'Altera um arquivo do projeto trocando trechos exatos (trocas), ou cria um arquivo novo (conteudo). A pessoa confirma a edição numa janela do sistema e o Trama cria um ponto de restauração antes da primeira alteração. O editor no quadro mostra a mudança na hora. Não altera arquivos de chaves nem workflows.',
+    input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string', description: 'Opcional: id do card que tem a pasta do projeto (arquivos, editor_codigo, ao_vivo). Sem ele, usa o projeto do quadro.' }, arquivo: { type: 'string' },
+      trocas: { type: 'array', description: 'Para arquivo existente. Cada "de" precisa aparecer uma única vez no arquivo.', items: { type: 'object', properties: { de: { type: 'string', description: 'Trecho exato atual (copie de ler_codigo, sem os números de linha).' }, por: { type: 'string', description: 'Trecho novo.' } }, required: ['de', 'por'] } },
+      conteudo: { type: 'string', description: 'Só para criar um arquivo que ainda não existe.' } }, required: ['espaco_id', 'arquivo'] },
+  },
+  {
+    name: 'rodar_projeto',
+    description: 'Sobe o projeto neste computador: descobre o comando (npm run dev, pnpm dev, python manage.py runserver…), abre um card de terminal rodando e devolve o endereço local. A pessoa confirma numa janela do sistema.',
+    input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string', description: 'Opcional: id do card que tem a pasta do projeto (arquivos, editor_codigo, ao_vivo). Sem ele, usa o projeto do quadro.' } }, required: ['espaco_id'] },
+  },
+  {
+    name: 'registrar_investigacao',
+    description: 'Raio-X: grava no quadro a resposta de "como isso funciona?" com provas. Cada evidência aponta arquivo, linha e trecho; o Trama confere uma a uma contra o arquivo real e marca as que não batem. Liste em duvidas o que você não conseguiu confirmar. Use depois de ler_codigo e buscar_codigo.',
+    input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string', description: 'Opcional: id de um card raio_x existente para atualizar, ou do card com a pasta do projeto.' }, titulo: { type: 'string' }, pergunta: { type: 'string' }, alvo: { type: 'string', description: 'O que foi investigado (recurso, tela, fluxo).' }, conclusao: { type: 'string', description: 'Resposta em linguagem simples, 2 a 6 frases.' },
+      evidencias: { type: 'array', items: { type: 'object', properties: { arquivo: { type: 'string' }, linha: { type: 'number' }, trecho: { type: 'string', description: 'A linha de código, copiada exata.' }, nota: { type: 'string', description: 'O que essa linha prova.' } }, required: ['arquivo', 'linha', 'trecho'] } },
+      duvidas: { type: 'array', items: { type: 'string' }, description: 'O que ainda não se sabe ou não deu para confirmar.' } }, required: ['espaco_id', 'pergunta', 'conclusao'] },
+  },
+  {
+    name: 'registrar_achado_qa',
+    description: 'QA: grava um achado no card Relatório de QA do quadro (cria o card se não existir). Um achado por chamada: bug, problema de experiência ou ideia de melhoria, com passos para repetir.',
+    input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string', description: 'Opcional: id do card relatorio_qa.' }, titulo: { type: 'string' }, tipo: { type: 'string', enum: ['bug', 'experiencia', 'melhoria'] }, gravidade: { type: 'string', enum: ['critico', 'alto', 'medio', 'baixo'], description: 'critico = perde dados ou trava; alto = impede uma tarefa; medio = atrapalha; baixo = detalhe.' }, area: { type: 'string', description: 'Onde no app (ex.: Editor de código, Menu de criar).' }, passos: { type: 'array', items: { type: 'string' } }, esperado: { type: 'string' }, aconteceu: { type: 'string' }, sugestao: { type: 'string' } }, required: ['espaco_id', 'titulo', 'tipo', 'gravidade'] },
+  },
+  {
     name: 'ler_material',
     description: 'Lê o texto de um material do quadro (PDF, documento de texto, nota ou conteúdo de etapa) para usar como base.',
     input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string' }, paginas: { type: 'string', description: 'Opcional, para PDF: por exemplo 1-5.' } }, required: ['espaco_id', 'elemento_id'] },
@@ -393,6 +433,9 @@ Como trabalhar:
   • Cena 3D (tipo cena): para explicar operações físicas e arquiteturas em 3D, vista de qualquer ângulo — data center, arquitetura de dados, escritório de logística, armazém numerado, usina solar com baterias e rede, comunidade solar, carport, torre em corte, bairro em HUD neon. Monte areas (zonas/andares; altura_m empilha andares) e pecas dentro delas, ligue com ligacoes_cena (dados, energia, cabo, tubo, agua, rota) e escolha estilo (maquete para diagramas limpos com uma cor de destaque; realista; traco; neon para HUD escuro). Rótulos curtos com detalhe de uma linha; rotulos_cena numeros + legenda + etapas para processos (ex.: armazém de 1 a 6). Use cena quando a pessoa pedir 3D, isométrico, maquete, “como se fosse um game” ou visual de implantação física.
   • Produto e desenvolvimento (fluxos roxo/vermelho, como no Figma): tipo tela_app para cada tela (dispositivo celular ou computador, blocos do wireframe, numero na ordem, rota e arquivo quando houver código), ligadas por setas com rotulo curto do gesto ou ação e etiqueta pilula (TAP, CLIQUE, SWIPE) ou numero; decisões (tipo decisao) para caminhos como logado/não logado e papéis de usuário. Pipeline de IA: tipo agente (ferramenta claude/codex/gemini/cursor/figma/shadcn/playground/mcp; prompt; entradas e saidas como portas) ligados de_linha → para_linha. Linhagem de dados: tipo dado (origem bigquery/storage/powerbi/planilha/banco/jupyter/atlas, situacao, dono, atualizado, tamanho_dados, linhas_dados, valores) organizados em raias por sistema. Tokens de design: tipo grupo com uma linha por token ("color/primary | #E60000") e ligações linha a linha ("ref#N") com rotulo ALIAS e etiqueta pilula. Mapa mental de estudo (roadmap): forma pill com cor roxo para o tema central e etapas/notas nos ramos.
   • Workspace de código: tipo arquivos (explorador da pasta; clicar num arquivo abre um editor ao lado), tipo editor_codigo (editor com destaque de sintaxe; campos pasta e arquivo) e tipo sessoes_nuvem (ramos de agentes como Claude e Codex no GitHub; campo repositorio dono/nome). Só preencha pasta se a pessoa informou.
+  • Agente no código: com um projeto no quadro (card arquivos ou editor_codigo), use listar_arquivos, buscar_codigo e ler_codigo para entender, editar_codigo para alterar (trocas com trecho exato; leia antes) e rodar_projeto para subir e testar. A pessoa libera cada tipo de acesso numa janela do sistema: se ela recusar, não insista. Nunca peça nem escreva chaves, senhas ou tokens; arquivos .env ficam fora do seu alcance.
+  • Raio-X (como isso funciona?): investigue com buscar_codigo e ler_codigo e grave com registrar_investigacao: conclusão curta, evidências com arquivo, linha e trecho exato, e duvidas com o que não confirmou. Não afirme nada sem evidência. Para apps sem código-fonte (binários, apps instalados), diga que isso pede o conector REA.
+  • QA: ao testar um sistema ou o próprio Trama, grave cada problema com registrar_achado_qa (um por chamada, com passos, esperado e aconteceu).
   • Sistema já publicado: tipo ambientes_nuvem (produção, staging e prévias; campo repositorio dono/repo) e tipo banco_dados (base do Supabase, só leitura). A pessoa conecta as contas no próprio card; nunca peça tokens no chat.
   • Desenvolver ao vivo: tipo terminal (ferramenta claude/codex/gemini/cursor/shell/npm/gh) abre um terminal de verdade no card quando a pessoa clica em Iniciar; tipo ao_vivo acompanha a pasta do projeto e desenha sozinho as telas, APIs e tabelas novas; tipo github mostra pull requests, CI e revisões (repositorio dono/nome) e desenha os PRs ligados às telas que eles alteram. Monte "estação de desenvolvimento" com terminal → ao_vivo e github ao lado. Você não inicia terminais nem digita neles.
   • CRM: tipo crm é o funil de vendas no quadro (mesmos campos do notion: colunas com Negócio/title, Etapa/status, Valor/number, Responsável/people; visualizacao quadro). A pessoa conecta HubSpot ou Pipedrive em Ajustes; num modelo mande linhas de exemplo. Ligue gráficos a ele com fonte {p: 'quadro', conta: ref do crm, metrica: somar, campo: 'Valor', agrupar: 'Etapa'}.

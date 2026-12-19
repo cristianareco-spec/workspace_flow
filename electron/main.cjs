@@ -327,6 +327,7 @@ ipcMain.on('win:theme', (e, theme) => {
 /* ---------- Navegador interno e gravação de tela ---------- */
 let mainWin = null;
 const browser = require('./browser.cjs').setup({ FILES, explain: explainForBrowser, getMain: () => mainWin, overlay: (dark) => OVERLAY[dark ? 'dark' : 'light'] });
+require('./agente.cjs').setup({ getMain: () => mainWin });
 require('./accounts.cjs').setup({ getMain: () => mainWin, openBrowser: (url) => browser.open(url) });
 require('./devmap.cjs').setup({ getMain: () => mainWin });
 let nuvem = null;

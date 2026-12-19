@@ -16,6 +16,8 @@ import { CROP_INFO, findCrop, harvestWindow, isCropKey, yieldText, fmtDate } fro
 import { bedDims, bedPlants, BED_FORMS } from '../screens/canvas/CanteiroNode';
 import { kindSummary } from '../data/buildKinds';
 import { newScene, normScene, sceneFromSpec, sceneToSpec, type SceneData } from '../data/scene';
+import { achado, evidencias, type Troca } from '../data/agente';
+import * as codigo from './codigo';
 import { DEV_SIZE, DEVICE_SIZE, devFromSpec, devToSpec, type DevData, type DevKind } from '../data/dev';
 import { BUILD_KINDS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, FLOORS3D, FRAME_COLORS, PROFILES, ROOFS, budget, buildParts, newBuild, normBuild, type BuildData, type BuildKind } from '../data/build';
 
@@ -38,7 +40,7 @@ const KIND_IN: Record<string, TramaNode['type']> = {
   card: 'card', hub: 'hub', app: 'app', grupo: 'group', pin: 'pin', widget: 'widget', estrutura: 'build', canteiro: 'canteiro', cena: 'cena', tela_app: 'dev',
 };
 /** Tipos da IA que viram o elemento de dev (subtipo em data.kind). */
-const DEV_TIPO: Record<string, DevKind> = { tela_app: 'tela', wireframe: 'tela', agente: 'agente', agente_ia: 'agente', dado: 'dado', linhagem: 'dado', terminal: 'terminal', ao_vivo: 'aovivo', github: 'github', pull_request: 'pr', crm: 'crm', crm_vendas: 'crm', hubspot: 'crm', pipedrive: 'crm', notion: 'notion', base_notion: 'notion', notion_base: 'notion', clickup: 'clickup', lista_clickup: 'clickup', passo: 'passo', passo_automacao: 'passo', automacao: 'passo', n8n: 'n8n', automacao_n8n: 'n8n', codigo: 'codigo', editor_codigo: 'codigo', arquivos: 'arquivos', explorador: 'arquivos', sessoes: 'sessoes', sessoes_nuvem: 'sessoes', ambientes: 'ambientes', ambientes_nuvem: 'ambientes', deploys: 'ambientes', banco_dados: 'banco', base_dados: 'banco', supabase: 'banco' };
+const DEV_TIPO: Record<string, DevKind> = { tela_app: 'tela', wireframe: 'tela', agente: 'agente', agente_ia: 'agente', dado: 'dado', linhagem: 'dado', terminal: 'terminal', ao_vivo: 'aovivo', github: 'github', pull_request: 'pr', crm: 'crm', crm_vendas: 'crm', hubspot: 'crm', pipedrive: 'crm', notion: 'notion', base_notion: 'notion', notion_base: 'notion', clickup: 'clickup', lista_clickup: 'clickup', passo: 'passo', passo_automacao: 'passo', automacao: 'passo', n8n: 'n8n', automacao_n8n: 'n8n', codigo: 'codigo', editor_codigo: 'codigo', arquivos: 'arquivos', explorador: 'arquivos', sessoes: 'sessoes', sessoes_nuvem: 'sessoes', ambientes: 'ambientes', ambientes_nuvem: 'ambientes', deploys: 'ambientes', banco_dados: 'banco', base_dados: 'banco', supabase: 'banco' , raio_x: 'raiox', raiox: 'raiox', investigacao: 'raiox', qa: 'qa', relatorio_qa: 'qa' };
 for (const k of Object.keys(DEV_TIPO)) KIND_IN[k] = 'dev';
 /* Ligações: estilo. */
 const ESHAPE_IN: Record<string, string> = { suave: 'smooth', cotovelo: 'elbow', curva: 'curve', reta: 'straight' };
@@ -829,6 +831,23 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
   return { created, edges, ids };
 }
 
+/** Projeto de código de um quadro: o card indicado, ou o primeiro que tem pasta. O agente não escolhe pastas soltas. */
+function projeto(nodes: TramaNode[], args: Rec): { root: string; node?: TramaNode } {
+  const id = str(args.elemento_id);
+  const com = nodes.filter((n) => n.type === 'dev' && !!(n.data as DevData).root);
+  const node = id ? com.find((n) => n.id === id) : com.find((n) => ['arquivos', 'codigo', 'aovivo'].includes((n.data as DevData).kind)) ?? com[0];
+  if (!node) throw new Error(id ? 'Esse elemento não tem pasta de projeto.' : 'Este quadro não tem projeto de código. Peça para a pessoa criar o card "Arquivos do projeto" e escolher a pasta.');
+  return { root: String((node.data as DevData).root), node };
+}
+
+/** Põe um card de dev num lugar livre do quadro (sem cair em cima dos outros). */
+function plantar(t: { key: string; board: Board }, kind: DevKind, data: DevData): string {
+  const { w, h } = DEV_SIZE[kind];
+  const id = uid();
+  save(t.key, { nodes: [...t.board.nodes, { id, type: 'dev', position: freeSpot(t.board.nodes, undefined, w, h, []), width: w, height: h, data } as TramaNode], edges: t.board.edges });
+  return id;
+}
+
 /* ---------- Ferramentas ---------- */
 export async function runTool(name: string, args: Rec, via: Via = 'app'): Promise<ToolResult> {
   const st = useTrama.getState();
@@ -998,6 +1017,62 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       save(t.key, { nodes: t.board.nodes, edges: [...t.board.edges, ...edges] });
       logAction(via, `Ligou ${edges.length} elementos`, t.space);
       return { output: { criadas: edges.map((e) => e.id) }, summary: `Criou ${edges.length} ${edges.length === 1 ? 'ligação' : 'ligações'}` };
+    }
+    case 'listar_arquivos': case 'ler_codigo': case 'buscar_codigo': case 'editar_codigo': case 'rodar_projeto': {
+      const t = target(args);
+      const p = projeto(t.board.nodes, args);
+      if (name === 'listar_arquivos') { const itens = await codigo.listar(p.root, str(args.pasta) ?? '', via); return { output: { pasta_do_projeto: p.root, itens }, summary: `Listou ${itens.length} itens do projeto` }; }
+      if (name === 'ler_codigo') { const r = await codigo.ler(p.root, String(args.arquivo ?? ''), num(args.de_linha), num(args.ate_linha), via); return { output: r, summary: `Leu ${r.arquivo}` }; }
+      if (name === 'buscar_codigo') { const r = await codigo.buscar(p.root, String(args.termo ?? ''), via); return { output: { resultados: r }, summary: `Buscou "${String(args.termo)}" (${r.length})` }; }
+      if (name === 'editar_codigo') {
+        const r = await codigo.editar(p.root, String(args.arquivo ?? ''), { trocas: Array.isArray(args.trocas) ? (args.trocas as Troca[]) : undefined, conteudo: args.conteudo == null ? undefined : String(args.conteudo) }, via);
+        logAction(via, `${r.criado ? 'Criou' : 'Editou'} ${r.arquivo}`, t.space);
+        return { output: r, summary: `${r.criado ? 'Criou' : 'Editou'} ${r.arquivo}` };
+      }
+      await codigo.liberar(p.root, 'rodar', via);
+      if (p.root.startsWith('github:')) throw new Error('Este código está no GitHub: não roda neste computador. Veja a prévia no card de Ambientes.');
+      const cmd = await desktop!.proj.run(p.root);
+      if (!cmd) throw new Error('Não reconheci como rodar este projeto. Peça para a pessoa abrir um terminal e dizer o comando.');
+      const ja = t.board.nodes.find((n) => n.type === 'dev' && (n.data as DevData).kind === 'terminal' && (n.data as DevData).preset === 'rodar' && (n.data as DevData).root === p.root);
+      let tid = ja?.id;
+      if (!ja) {
+        tid = uid();
+        const w = 560, h = 300;
+        const pos = p.node ? { x: p.node.position.x, y: p.node.position.y + (p.node.height ?? 480) + 40 } : freeSpot(t.board.nodes, undefined, w, h, []);
+        const term = { id: tid, type: 'dev', position: pos, width: w, height: h, data: { kind: 'terminal', title: cmd.comando, preset: 'rodar', root: p.root, auto: true } as DevData } as TramaNode;
+        save(t.key, { nodes: [...t.board.nodes, term], edges: t.board.edges });
+        logAction(via, `Rodou o projeto (${cmd.comando})`, t.space);
+      }
+      return { output: { terminal_id: tid, comando: cmd.comando, instalar: cmd.instalar || null, ja_estava_rodando: !!ja, ...(cmd.porta ? { endereco: `http://localhost:${cmd.porta}`, dica: 'Para ver a interface, crie um elemento tipo tela com esse endereço.' } : {}) }, summary: `Rodou ${cmd.comando}` };
+    }
+    case 'registrar_investigacao': {
+      const t = target(args);
+      const pergunta = str(args.pergunta);
+      if (!pergunta) throw new Error('Informe a pergunta investigada.');
+      const alvoId = str(args.elemento_id);
+      const ja = t.board.nodes.find((n) => n.type === 'dev' && (n.data as DevData).kind === 'raiox' && (alvoId ? n.id === alvoId : (n.data as DevData).pergunta === pergunta));
+      let root = (ja?.data as DevData | undefined)?.root;
+      if (!root) { try { root = projeto(t.board.nodes, { elemento_id: alvoId && !ja ? alvoId : undefined }).root; } catch { root = undefined; } }
+      if (root && desktop?.agente) await codigo.liberar(root, 'ler', via);
+      const evid = await codigo.conferirNoProjeto(root, evidencias(args.evidencias));
+      const patch: Partial<DevData> = { pergunta, ...(root ? { root } : {}), conclusao: (str(args.conclusao) ?? '').slice(0, 2000), evid, duvidas: (Array.isArray(args.duvidas) ? args.duvidas : []).slice(0, 12).map((x) => String(x).slice(0, 240)).filter(Boolean), ...(str(args.alvo) ? { alvo: str(args.alvo) } : {}) };
+      let id = ja?.id;
+      if (ja) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === ja.id ? ({ ...n, data: { ...n.data, ...patch } } as TramaNode) : n)), edges: t.board.edges });
+      else id = plantar(t, 'raiox', { kind: 'raiox', title: (str(args.titulo) ?? 'Raio-X').slice(0, 60), ...patch } as DevData);
+      const boas = evid.filter((e) => e.ok === true).length, ruins = evid.filter((e) => e.ok === false);
+      logAction(via, `Registrou a investigação "${pergunta.slice(0, 50)}"`, t.space);
+      return { output: { elemento_id: id, evidencias_conferidas: boas, nao_conferem: ruins.map((e) => `${e.arquivo}:${e.linha}`), ...(ruins.length ? { aviso: 'Algumas evidências não estão no arquivo. Leia o arquivo de novo e registre com o trecho exato, ou tire a afirmação.' } : {}), ...(root ? {} : { aviso_pasta: 'Sem pasta de projeto no quadro: as evidências ficaram sem conferência.' }) }, summary: `Registrou a investigação (${boas}/${evid.length} evidências conferidas)` };
+    }
+    case 'registrar_achado_qa': {
+      const t = target(args);
+      const alvoId = str(args.elemento_id);
+      const ja = t.board.nodes.find((n) => n.type === 'dev' && (n.data as DevData).kind === 'qa' && (!alvoId || n.id === alvoId));
+      const novo = achado(args, uid(), Date.now());
+      let id = ja?.id;
+      if (ja) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === ja.id ? ({ ...n, data: { ...n.data, achados: [...((n.data as DevData).achados ?? []), novo].slice(-200) } } as TramaNode) : n)), edges: t.board.edges });
+      else id = plantar(t, 'qa', { kind: 'qa', title: 'Relatório de QA', achados: [novo] } as DevData);
+      logAction(via, `QA: ${novo.titulo.slice(0, 60)}`, t.space);
+      return { output: { elemento_id: id, achado_id: novo.id, gravidade: novo.gravidade, tipo: novo.tipo }, summary: `Registrou achado de QA (${novo.gravidade})` };
     }
     case 'ler_material': {
       const t = target(args);

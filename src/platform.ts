@@ -68,6 +68,12 @@ type Bridge = {
     onOpenCom: (cb: (id: string) => void) => () => void;
     disconnect: (id: string) => Promise<void>;
   };
+  /** Portão dos agentes: a pessoa libera, numa janela do sistema, que uma IA leia, edite ou rode um projeto. */
+  agente?: {
+    permitir: (root: string, acao: 'ler' | 'editar' | 'rodar', quem: 'app' | 'mcp') => Promise<boolean>;
+    lista: () => Promise<{ root: string; acoes: string[] }[]>;
+    revogar: (root?: string) => Promise<{ root: string; acoes: string[] }[]>;
+  };
   /** Central de nuvem: ambientes publicados, base de dados e ramos no GitHub. Tokens ficam no cofre; a tela nunca os recebe. */
   nuvem?: {
     status: () => Promise<Record<CloudProvider, boolean>>;

@@ -105,6 +105,11 @@ contextBridge.exposeInMainWorld('trama', {
     restore: (root, id) => ipcRenderer.invoke('proj:restore', root, id),
     onProgress: (cb) => { const h = (_e, root, p) => cb(root, p); ipcRenderer.on('proj:progress', h); return () => ipcRenderer.removeListener('proj:progress', h); },
   },
+  agente: {
+    permitir: (root, acao, quem) => ipcRenderer.invoke('agente:permitir', root, acao, quem),
+    lista: () => ipcRenderer.invoke('agente:lista'),
+    revogar: (root) => ipcRenderer.invoke('agente:revogar', root),
+  },
   nuvem: {
     status: () => ipcRenderer.invoke('nuvem:status'),
     setKey: (provedor, token) => ipcRenderer.invoke('nuvem:setKey', provedor, token),

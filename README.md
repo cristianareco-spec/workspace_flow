@@ -403,6 +403,16 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
+## Agentes no código, Raio-X e QA (0.20, em preparação)
+
+- **Ferramentas de código para a IA** (`src/ai/codigo.ts`, `electron/tools.cjs`): `listar_arquivos`, `ler_codigo`, `buscar_codigo`, `editar_codigo` (trocas de trecho exato; arquivo novo só com `conteudo`) e `rodar_projeto`. Valem para o chat do app e para o servidor MCP (Claude Desktop). O agente só trabalha em pastas que já estão em cards do quadro.
+- **Portão de permissão** (`electron/agente.cjs`): ler, editar e rodar pedem, cada um, um "Permitir" numa janela do sistema, por pasta, até fechar o app. Depois de um "Recusar" o agente fica dois minutos sem poder perguntar de novo. Disco inteiro e pasta pessoal são recusados.
+- **Fora do alcance de agentes** (`src/data/agente.ts`): `.env*`, certificados e chaves, `.git`, `.ssh`, `.aws`; workflows do GitHub não são gravados. Antes da primeira edição, ponto de restauração "Antes do agente".
+- **Raio-X** (`canvas/AgentCards.tsx`, ferramenta `registrar_investigacao`): pergunta → resposta → evidências (arquivo, linha, trecho) conferidas contra o arquivo real → o que ainda não se sabe. Busca local sem IA pelas palavras da pergunta. Inspirado no método do REA (morluto/rea), aplicado ao código da pasta.
+- **Relatório de QA** (ferramenta `registrar_achado_qa`): achados por gravidade e tipo, com passos, esperado, aconteceu e sugestão. Roteiro do agente em `docs/QA-AGENTE.md`.
+- **Conectores prontos** (Ajustes → Conexões → Servidores MCP): Freefall (`freefall mcp`, controla o computador) e REA (`rea mcp`, apps sem código-fonte).
+- Testes: `tests/agente-0.20.mjs`, `tests/agente-codigo-0.20.mjs`, `tests/agente-tela-0.20.mjs`.
+
 ## Painel de operação (0.19)
 
 - **Painel de operação** (menu + › Widgets, ou modelo em Vendas e criação): cada item vira uma placa com o valor; abaixo de 60% do esperado (meta ou mediana) ou com status de problema, a placa acende em vermelho e oferece Criar tarefa e Avisar. Aceita as mesmas fontes de dados dos gráficos (`src/screens/canvas/OperacaoWidget.tsx`).
