@@ -32,11 +32,11 @@ export function rowsOf(nodes: TramaNode[], conta: string): BoardRows | null {
   const n = nodes.find((x) => x.id === conta);
   if (!n) return null;
   const d = n.data as Record<string, unknown>;
-  if (n.type === 'dev' && (d.kind === 'notion' || d.kind === 'clickup') && d.nt) {
+  if (n.type === 'dev' && (d.kind === 'notion' || d.kind === 'clickup' || d.kind === 'crm') && d.nt) {
     const nt = d.nt as { title: string; props: { name: string; type: string }[]; rows: { cells: Record<string, string> }[] };
     const title = nt.props.find((p) => p.type === 'title')?.name ?? nt.props[0]?.name ?? '';
     const numeric = nt.props.filter((p) => p.type === 'number' || p.type === 'formula' || p.type === 'rollup' || (nt.rows.length && nt.rows.every((r) => !r.cells[p.name] || !isNaN(toNum(r.cells[p.name]))) && p.type !== 'title' && p.type !== 'date')).map((p) => p.name);
-    return { nome: `${d.kind === 'clickup' ? 'ClickUp' : 'Notion'} · ${nt.title}`, title, cols: nt.props.map((p) => p.name), numeric, group: nt.props.filter((p) => ['status', 'select', 'multi_select', 'people', 'checkbox'].includes(p.type)).map((p) => p.name), rows: nt.rows.map((r) => r.cells) };
+    return { nome: `${d.kind === 'clickup' ? 'ClickUp' : d.kind === 'crm' ? 'CRM' : 'Notion'} · ${nt.title}`, title, cols: nt.props.map((p) => p.name), numeric, group: nt.props.filter((p) => ['status', 'select', 'multi_select', 'people', 'checkbox'].includes(p.type)).map((p) => p.name), rows: nt.rows.map((r) => r.cells) };
   }
   if (n.type === 'checklist') {
     const items = (d.items as { t: string; done: boolean }[] | undefined) ?? [];

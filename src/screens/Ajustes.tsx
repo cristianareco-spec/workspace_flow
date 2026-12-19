@@ -17,7 +17,7 @@ const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; 
 type Sec = 'perfil' | 'ia' | 'conta' | 'contas' | 'fontes' | 'n8n' | 'avisos' | 'mcpx' | 'mcp' | 'dados' | 'atualizacoes';
 
 export default function Ajustes() {
-  const [sec, setSec] = useState<Sec>(() => (new URLSearchParams(location.search).get('secao') as Sec) || 'contas');
+  const [sec, setSec] = useState<Sec>(() => (new URLSearchParams(location.search || location.hash.split('?')[1] || '').get('secao') as Sec) || 'contas');
   const item = (k: Sec, label: string) => <button className={sec === k ? 'on' : ''} onClick={() => setSec(k)}>{label}</button>;
   return (
     <Shell>

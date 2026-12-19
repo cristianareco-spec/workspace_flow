@@ -11,6 +11,7 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/r
 import { useReactFlow } from '@xyflow/react';
 import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
+import { useAvisos } from '../../components/Avisos';
 import { desktop, type NotionRow, type NotionTable } from '../../platform';
 import type { DevData } from '../../data/dev';
 import type { ColorName, TramaEdge, TramaNode } from '../../data/types';
@@ -40,6 +41,14 @@ export const ClickUpGlyph = ({ size = 15 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 15.5 8 13c1.4 1.8 2.6 2.7 4 2.7s2.6-.9 4-2.7l3 2.5c-2 2.6-4.3 3.9-7 3.9s-5-1.3-7-3.9z" /><path d="m7 9.5 5-4.5 5 4.5" /></svg>
 );
 
+export const CrmGlyph = ({ size = 15 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>
+);
+const toNum = (s?: string) => { const n = Number(String(s ?? '').replace(/[R$%\s]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const brl = (n: number) => (n >= 1e6 ? `R$ ${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : n >= 10000 ? `R$ ${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} mil` : `R$ ${n.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`);
+const WON = /ganh|won|fechado e ganho|conclu|vendid/i;
+const LOST = /perd|lost|cancel/i;
+
 function Chip({ t, color }: { t: string; color?: string }) {
   const c = NC[color ?? 'default'] ?? NC.default;
   return <span className="nt-chip" style={{ background: c.bg, color: c.fg }}><i style={{ background: c.fg }} />{t}</span>;
@@ -64,26 +73,33 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
   const [newTask, setNewTask] = useState('');
 
   const cu = d.kind === 'clickup';
-  const app = cu ? 'ClickUp' : 'Notion';
-  const can = !!(cu ? desktop?.dados : desktop?.notion);
+  const crm = d.kind === 'crm';
+  const app = crm ? (nt?.id === 'pipedrive' ? 'Pipedrive' : nt?.id === 'hubspot' ? 'HubSpot' : 'CRM') : cu ? 'ClickUp' : 'Notion';
+  const can = !!(cu || crm ? desktop?.dados : desktop?.notion);
+  const [crmOn, setCrmOn] = useState<{ hubspot?: boolean; pipedrive?: boolean }>({});
   useEffect(() => {
+    if (crm) { if (desktop?.dados) void desktop.dados.status().then((x) => { setCrmOn(x); setSt({ token: !!(x.hubspot || x.pipedrive), user: '', workspace: '' }); }).catch(() => setSt({ token: false, user: '', workspace: '' })); return; }
     if (cu) { if (desktop?.dados) void desktop.dados.status().then((x) => setSt({ token: x.clickup, user: '', workspace: '' })).catch(() => setSt({ token: false, user: '', workspace: '' })); return; }
     if (desktop?.notion) void desktop.notion.status().then(setSt).catch(() => setSt({ token: false, user: '', workspace: '' }));
   }, [cu]);
   const load = async (dbId = nt?.id) => {
     if (!dbId || !can) return;
     setBusy(true); setErr('');
-    try { const t = cu ? await desktop!.dados.clickupTabela(dbId) : await desktop!.notion.query(dbId); quiet({ nt: { ...t, rows: t.rows.slice(0, 300) }, title: t.title }); }
+    try {
+      const t = crm ? await desktop!.dados.crmTabela(dbId as 'hubspot' | 'pipedrive') : cu ? await desktop!.dados.clickupTabela(dbId) : await desktop!.notion.query(dbId);
+      if (crm && nt?.id === t.id && nt.rows.length) crmNews(nt.rows, t.rows, t.props.find((p) => p.type === 'status')?.name ?? 'Etapa', t.props.find((p) => p.type === 'title')?.name ?? 'Negócio');
+      quiet({ nt: { ...t, rows: t.rows.slice(0, 300) }, title: t.title });
+    }
     catch (e) { setErr(clean(e)); }
     finally { setBusy(false); }
   };
   const pickList = async () => {
     if (!can) return;
     setBusy(true); setErr('');
-    try { setDbs(cu ? (await desktop!.dados.contas('clickup')).map((c) => ({ id: c.id, title: c.nome, url: '' })) : await desktop!.notion.databases()); } catch (e) { setErr(clean(e)); } finally { setBusy(false); }
+    try { setDbs(crm ? [...(crmOn.hubspot ? [{ id: 'hubspot', title: 'Negócios do HubSpot', url: '' }] : []), ...(crmOn.pipedrive ? [{ id: 'pipedrive', title: 'Negócios do Pipedrive', url: '' }] : [])] : cu ? (await desktop!.dados.contas('clickup')).map((c) => ({ id: c.id, title: c.nome, url: '' })) : await desktop!.notion.databases()); } catch (e) { setErr(clean(e)); } finally { setBusy(false); }
   };
   // Conectado e sem base escolhida: mostra as bases que a integração enxerga.
-  useEffect(() => { if (st?.token && !nt && !dbs) void pickList(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [st?.token, nt]);
+  useEffect(() => { if (st?.token && !nt && !dbs) void pickList(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [st?.token, nt, crmOn]);
   // Atualiza sozinho a cada 2 minutos enquanto o quadro está aberto.
   useEffect(() => {
     if (!st?.token || !nt?.id) return;
@@ -140,17 +156,17 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
           color: status ? (NC[colorOf(groupP!.name, status) ?? 'default'] ?? NC.default).c : 'cinza', accent: 'lado',
         },
       });
-      if (i < 3) edges.push({ id: uid(), source: id, sourceHandle: 'r', target: nid, targetHandle: 'l', type: 'flow', data: { label: d.kind === 'clickup' ? 'CLICKUP' : 'NOTION', tag: 'pill', color: 'cinza', dashed: true } as TramaEdge['data'] });
+      if (i < 3) edges.push({ id: uid(), source: id, sourceHandle: 'r', target: nid, targetHandle: 'l', type: 'flow', data: { label: app.toUpperCase(), tag: 'pill', color: 'cinza', dashed: true } as TramaEdge['data'] });
     });
-    if (nodes.length) { insert(nodes, edges); notify(`${nodes.length} cards trazidos do ${d.kind === 'clickup' ? 'ClickUp' : 'Notion'}.`); }
+    if (nodes.length) { insert(nodes, edges); notify(`${nodes.length} cards trazidos do ${app}.`); }
   };
 
   /* ---------- Estados de conexão ---------- */
   const head = (
     <div className="nt-hd">
-      <span className={`nt-logo${cu ? ' cu' : ''}`}>{cu ? <ClickUpGlyph /> : <NotionGlyph />}</span>
+      <span className={`nt-logo${cu ? ' cu' : ''}${crm ? ' crm' : ''}`}>{crm ? <CrmGlyph /> : cu ? <ClickUpGlyph /> : <NotionGlyph />}</span>
       <span className="ell nt-ht">
-        <b className="ell">{nt?.icon ? `${nt.icon} ` : ''}{nt?.title || d.title || (cu ? 'Lista do ClickUp' : 'Base do Notion')}</b>
+        <b className="ell">{nt?.icon ? `${nt.icon} ` : ''}{nt?.title || d.title || (crm ? 'CRM de vendas' : cu ? 'Lista do ClickUp' : 'Base do Notion')}</b>
         <small>{nt ? `${rows.length}${q ? ` de ${nt.rows.length}` : ''} linhas${nt.more ? '+' : ''} · ${can && st?.token ? `atualizado ${hhmm(nt.at)}` : 'cópia guardada no quadro'}` : !can ? 'no app de desktop' : !st ? 'verificando…' : st.token ? `conectado${st.workspace ? ` · ${st.workspace}` : ''}` : 'não conectado'}</small>
       </span>
       {nt?.id && can && st?.token && <button className="nt-ico nodrag" title="Atualizar agora" aria-label="Atualizar" disabled={busy} onClick={() => void load()}><Icon name="reload" size={13} className={busy ? 'spin' : ''} /></button>}
@@ -165,8 +181,13 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
         {head}
         <div className="nt-setup nodrag nowheel">
           {!can ? (
-            <p className="nt-p">No app de desktop do Trama, conecte {cu ? 'uma lista do ClickUp' : 'uma base do Notion'} e ela aparece aqui como tabela ou quadro. Atualiza sozinha.</p>
-          ) : !st ? null : cu && !st.token ? (
+            <p className="nt-p">No app de desktop do Trama, conecte {crm ? 'o seu CRM (HubSpot ou Pipedrive)' : cu ? 'uma lista do ClickUp' : 'uma base do Notion'} e {crm ? 'os negócios aparecem aqui como funil' : 'ela aparece aqui como tabela ou quadro'}. Atualiza sozinha.</p>
+          ) : !st ? null : crm && !st.token ? (
+            <>
+              <p className="nt-p">Conecte o <b>HubSpot</b> ou o <b>Pipedrive</b> em <b>Ajustes → Dados conectados</b>. Depois os negócios aparecem aqui como funil, com valor por etapa. O Trama só lê: nada é alterado no seu CRM.</p>
+              <p className="nt-p">Seu CRM está no <b>Notion</b>? Use o card “Base do Notion”. Usa <b>Salesforce, RD Station</b> ou outro? Exporte o relatório para uma planilha publicada (CSV) e ligue aos gráficos, ou conecte pelo MCP em Ajustes → Conexões.</p>
+            </>
+          ) : cu && !st.token ? (
             <p className="nt-p">Conecte o ClickUp em <b>Ajustes → Dados conectados</b> (token pessoal pk_…). Depois escolha a lista aqui.</p>
           ) : !st.token ? (
             <>
@@ -185,17 +206,17 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
             </>
           ) : (
             <>
-              <div className="nt-lbl">{cu ? 'Escolha a lista' : 'Escolha a base'} <button className="nt-ico" title="Procurar de novo" onClick={() => void pickList()}><Icon name="reload" size={12} /></button></div>
+              <div className="nt-lbl">{crm ? 'Escolha o CRM' : cu ? 'Escolha a lista' : 'Escolha a base'} <button className="nt-ico" title="Procurar de novo" onClick={() => void pickList()}><Icon name="reload" size={12} /></button></div>
               <div className="nt-dbs">
                 {(dbs ?? []).map((b, i) => (
                   <motion.button key={b.id} className="nt-db" onClick={() => void load(b.id)} disabled={busy}
                     initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
-                    <span className="nt-db-ic">{b.icon ?? <NotionGlyph size={14} />}</span><span className="ell">{b.title}</span><Icon name="chev-r" size={13} />
+                    <span className="nt-db-ic">{b.icon ?? (crm ? <CrmGlyph size={14} /> : <NotionGlyph size={14} />)}</span><span className="ell">{b.title}</span><Icon name="chev-r" size={13} />
                   </motion.button>
                 ))}
                 {dbs && !dbs.length && <p className="nt-p">{cu ? 'Nenhuma lista encontrada neste ClickUp.' : 'Nenhuma base compartilhada com a integração ainda. No Notion: base → ••• → Conexões.'}</p>}
               </div>
-              {!cu && <button className="nt-link" onClick={async () => { await desktop!.notion.setToken(''); setSt(await desktop!.notion.status()); setDbs(null); }}>Desconectar a chave</button>}
+              {!cu && !crm && <button className="nt-link" onClick={async () => { await desktop!.notion.setToken(''); setSt(await desktop!.notion.status()); setDbs(null); }}>Desconectar a chave</button>}
             </>
           )}
           {err && <div className="nt-err">{err}</div>}
@@ -205,6 +226,13 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
   }
 
   /* ---------- Base carregada ---------- */
+  // Funil de vendas: valor em aberto, ganho e conversão (quando a base tem uma coluna de valor).
+  const valP = props.find((p) => p.type === 'number' && /valor|value|amount|pre[cç]o|receita|ticket|deal/i.test(p.name)) ?? (crm ? props.find((p) => p.type === 'number') : undefined);
+  const sumOf = (rs: NotionRow[]) => (valP ? rs.reduce((a, r) => a + toNum(r.cells[valP.name]), 0) : 0);
+  const stageOf = (r: NotionRow) => (groupP ? r.cells[groupP.name] ?? '' : '');
+  const wonRows = rows.filter((r) => WON.test(stageOf(r))), lostRows = rows.filter((r) => LOST.test(stageOf(r)));
+  const openRows = rows.filter((r) => !WON.test(stageOf(r)) && !LOST.test(stageOf(r)));
+  const closed = wonRows.length + lostRows.length;
   const groups = groupP ? [...(groupP.options ?? []).map((o) => o.name), ...(rows.some((r) => !r.cells[groupP.name]) ? [''] : [])] : [];
   return (
     <div className="nt-box" onDoubleClick={stop}>
@@ -228,6 +256,14 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
         )}
         <label className="nt-search"><Icon name="search" size={13} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar" aria-label="Buscar na base" onKeyDown={stop} /></label>
       </div>
+      {valP && groupP && (crm || wonRows.length > 0) && (
+        <div className="nt-kpis nodrag">
+          <span><small>Em aberto</small><b>{brl(sumOf(openRows))}</b><i>{openRows.length} negócios</i></span>
+          <span className="won"><small>Ganho</small><b>{brl(sumOf(wonRows))}</b><i>{wonRows.length} negócios</i></span>
+          <span><small>Conversão</small><b>{closed ? `${Math.round((wonRows.length / closed) * 100)}%` : '—'}</b><i>{closed ? `${closed} fechados` : 'sem fechados ainda'}</i></span>
+          <span><small>Ticket médio</small><b>{rows.length ? brl(sumOf(rows) / rows.length) : '—'}</b><i>{rows.length} no total</i></span>
+        </div>
+      )}
       <div className="nt-body nodrag nowheel" style={{ ['--nt-h' as string]: `${h}px` }}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={view} className={`nt-view nt-${view}`}
@@ -253,12 +289,13 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
                   const c = NC[colorOf(groupP.name, g) ?? 'default'] ?? NC.default;
                   return (
                     <div key={g || '_'} className="nt-col" style={{ ['--nt-c' as string]: c.fg }}>
-                      <div className="nt-col-hd"><Chip t={g || 'Sem status'} color={colorOf(groupP.name, g)} /><small>{inG.length}</small></div>
+                      <div className="nt-col-hd"><Chip t={g || 'Sem status'} color={colorOf(groupP.name, g)} /><small>{inG.length}{valP && sumOf(inG) > 0 ? ` · ${brl(sumOf(inG))}` : ''}</small></div>
                       {inG.map((r, i) => (
                         <motion.button key={r.id} className="nt-card" onClick={() => setOpen(r)} layout={!reduce}
                           initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.025 }}>
                           <b>{r.cells[titleP] || 'Sem título'}</b>
-                          {cols.filter((p) => p.name !== groupP.name).slice(0, 2).map((p) => r.cells[p.name] ? <span key={p.name} className="nt-card-f">{cell(r, p)}</span> : null)}
+                          {valP && r.cells[valP.name] && <span className="nt-card-val">{brl(toNum(r.cells[valP.name]))}</span>}
+                          {cols.filter((p) => p.name !== groupP.name && p.name !== valP?.name).slice(0, 2).map((p) => r.cells[p.name] ? <span key={p.name} className="nt-card-f">{cell(r, p)}</span> : null)}
                         </motion.button>
                       ))}
                     </div>
@@ -311,6 +348,18 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
       </div>
     </div>
   );
+}
+
+/** CRM atualizou: avisa o que mudou (negócio novo, mudança de etapa, negócio ganho). No máximo 3 por vez. */
+function crmNews(old: NotionRow[], now: NotionRow[], stageP: string, titleP: string) {
+  const before = new Map(old.map((r) => [r.id, r]));
+  let n = 0;
+  for (const r of now) {
+    if (n >= 3) break;
+    const o = before.get(r.id); const name = r.cells[titleP] || 'Negócio'; const stage = r.cells[stageP] ?? '';
+    if (!o) { useAvisos.getState().push({ svc: 'crm', title: `Novo negócio: ${name}`, body: `${stage || 'Sem etapa'}${r.cells.Valor ? ` · R$ ${r.cells.Valor}` : ''}` }); n++; }
+    else if ((o.cells[stageP] ?? '') !== stage) { useAvisos.getState().push({ svc: 'crm', title: name, body: `${o.cells[stageP] || 'Sem etapa'} → ${stage}${r.cells.Valor ? ` · R$ ${r.cells.Valor}` : ''}`, ...(WON.test(stage) ? { tone: 'ok' as const } : LOST.test(stage) ? { tone: 'erro' as const } : {}) }); n++; }
+  }
 }
 
 /** Base de exemplo (modelos e prévias sem conexão). */

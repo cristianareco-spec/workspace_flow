@@ -7,6 +7,7 @@ import { TEMPLATES_DEV, TEMPLATES_HUD } from './templatesDev';
 import { TEMPLATES_MKT } from './templatesMkt';
 import { TEMPLATES_GESTAO } from './templatesGestao';
 import { TEMPLATES_AUTO } from './templatesAuto';
+import { TEMPLATES_VENDAS } from './templatesVendas';
 
 /**
  * Modelos prontos: escritos no mesmo formato das ferramentas da IA (tipo, ref, raia, x_m...),
@@ -580,6 +581,7 @@ export const TEMPLATES: Template[] = [
   ...TEMPLATES_MKT,
   ...TEMPLATES_GESTAO,
   ...TEMPLATES_AUTO,
+  ...TEMPLATES_VENDAS,
 ];
 
 /** Monta o modelo na origem (0, 0): nós em coordenadas do quadro e ligações. */

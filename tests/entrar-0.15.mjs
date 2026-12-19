@@ -19,6 +19,9 @@ await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/e01-primeiro-uso.png` });
 await page.getByPlaceholder('Como você quer ser chamado').fill('Cristian');
 await page.getByRole('button', { name: 'Criar conta do dono e entrar' }).click();
+await page.waitForTimeout(900);
+const integrar = await page.locator('.itg').count(); // 0.18: integrações abrem sozinhas no primeiro acesso do app
+await page.getByRole('button', { name: /Pular por agora|Continuar/ }).click().catch(() => {});
 await page.waitForTimeout(800);
 await page.goto(base + '/#/pessoas').catch(() => {});
 await page.evaluate(() => { history.pushState({}, '', '/pessoas'); dispatchEvent(new PopStateEvent('popstate')); });

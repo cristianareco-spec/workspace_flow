@@ -94,11 +94,12 @@ type Bridge = {
   };
   /** Dados conectados para os gráficos: Meta Ads, Google Ads, ClickUp e planilha CSV (chaves no cofre). */
   dados: {
-    status: () => Promise<{ meta: boolean; gads: boolean; clickup: boolean; csv: boolean }>;
-    setKey: (provider: 'meta' | 'gads' | 'clickup', value: Record<string, string> | null) => Promise<boolean>;
+    status: () => Promise<{ meta: boolean; gads: boolean; clickup: boolean; hubspot?: boolean; pipedrive?: boolean; csv: boolean }>;
+    setKey: (provider: 'meta' | 'gads' | 'clickup' | 'hubspot' | 'pipedrive', value: Record<string, string> | null) => Promise<boolean>;
     contas: (provider: DataProvider) => Promise<{ id: string; nome: string }[]>;
     serie: (src: DataSrc) => Promise<DataResult>;
     clickupTabela: (listId: string) => Promise<NotionTable>;
+    crmTabela: (provider: 'hubspot' | 'pipedrive') => Promise<NotionTable>;
     clickupStatus: (taskId: string, status: string) => Promise<boolean>;
     clickupCriar: (listId: string, name: string) => Promise<{ id: string; url: string }>;
   };

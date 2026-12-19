@@ -18,6 +18,91 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'integracoes', title: 'Conecte suas ferramentas', icon: 'plug', version: '0.18',
+    what: 'Uma tela só para ligar o que você já usa: CRM, anúncios, tarefas, conversas e IA. Antes de conectar, o Trama mostra o que vai poder fazer e o que nunca faz.',
+    img: '/guia/integracoes.png', imgAlt: 'Tela Conecte suas ferramentas com a parede de ícones à esquerda e a lista de ferramentas com o botão Conectar',
+    steps: [
+      'Ela abre sozinha na primeira vez que você entra no app. Depois, clique em Integrações na barra lateral.',
+      'Clique numa ferramenta. Leia "O Trama vai poder" e "O Trama nunca vai".',
+      'Cole a chave (o link Onde pegar a chave abre a página certa) e clique em Permitir e conectar.',
+      'Google, Microsoft e Figma abrem a página oficial de login. WhatsApp, Slack e Discord abrem em Conversas.',
+    ],
+    tips: [
+      'As chaves ficam só no cofre deste computador. Senhas nunca passam pelo Trama.',
+      'Desconectar apaga a chave do cofre na hora.',
+      'Não achou a ferramenta? Dá para ligar por MCP em Ajustes → Servidores MCP extras.',
+    ],
+  },
+  {
+    id: 'crm-vendas', title: 'CRM de vendas no quadro', icon: 'target', version: '0.18',
+    what: 'Um card de CRM com o funil por etapa, valor em aberto, ganho, conversão e ticket médio. Ele lê o HubSpot, o Pipedrive ou uma base do Notion, e avisa quando um negócio entra ou muda de etapa.',
+    img: '/guia/crm-vendas.png', imgAlt: 'Modelo CRM de vendas: funil em colunas com valores, indicadores, gráficos por etapa e por vendedor e follow-ups do dia',
+    steps: [
+      'Novo espaço → Vendas e criação → CRM de vendas. O modelo já vem com dados de exemplo.',
+      'Conecte seu CRM em Integrações (HubSpot ou Pipedrive) ou use uma base do Notion.',
+      'No card do funil, escolha o CRM conectado e clique em Atualizar.',
+      'Os gráficos ao lado já estão ligados ao card: mudou o funil, mudam os números.',
+    ],
+    tips: [
+      'A leitura do CRM é só leitura: o Trama não altera seus negócios.',
+      'Salesforce ainda não tem conexão direta. Use uma planilha CSV ou um servidor MCP.',
+      'Peça ao Claude: "resuma o funil e diga onde estou perdendo mais negócios".',
+    ],
+  },
+  {
+    id: 'meu-dia', title: 'Tarefas, hábitos e calendário', icon: 'check', version: '0.18',
+    what: 'Quatro cards para o dia a dia: resumo do dia (lê o quadro sozinho), linha do tempo de tarefas, hábito da semana e calendário do mês. Tudo clicável.',
+    img: '/guia/meu-dia.png', imgAlt: 'Modelo Meu dia com resumo do dia, linha do tempo de tarefas, dois hábitos e o calendário do mês',
+    steps: [
+      'No quadro, clique no + e abra o grupo Dia a dia. Ou comece pelo modelo Meu dia.',
+      'Na linha do tempo, clique no círculo para marcar feito. Escreva "15:30 Nova tarefa" e aperte Enter.',
+      'No hábito, clique nos dias da semana. No calendário, clique num dia para marcar.',
+      'No resumo do dia, clique em Lembrar-me para receber um aviso no canto da tela.',
+    ],
+  },
+  {
+    id: 'direcao-arte', title: 'Direção de arte e criação', icon: 'spark', version: '0.18',
+    what: 'Um quadro para o time de criação: briefing, conceito, referências, key visual, peças por status, revisão criativa e entregas no calendário.',
+    img: '/guia/direcao-arte.png', imgAlt: 'Modelo Direção de arte e criação com o fluxo do briefing ao key visual, quadro de peças, persona, gráfico por status e calendário de entregas',
+    steps: [
+      'Novo espaço → Vendas e criação → Direção de arte e criação.',
+      'Troque os textos do briefing e do conceito. Arraste as peças entre as colunas do quadro.',
+      'Use a lista Revisão criativa antes de mandar qualquer peça para aprovação.',
+    ],
+  },
+  {
+    id: 'configurar-card', title: 'Botão direito e Configurar card', icon: 'cog', version: '0.18',
+    what: 'Clique com o botão direito em qualquer card para ver as ações. Configurar abre uma janela com tudo do card: tipo, a que ele está ligado, dados, status, pessoas, etiquetas e cor.',
+    img: '/guia/configurar-card.png', imgAlt: 'Janela Configurar card com os campos Tipo, Ligações, Status, Prioridade, Pessoas, Etiquetas, Cor e Travar',
+    steps: [
+      'Botão direito sobre um card → Configurar.',
+      'Em Ligações, clique num nome para ir até o card vizinho.',
+      'Em gráficos, escolha de onde vêm os dados. Em cards conectados, veja o serviço e o estado.',
+      'Botão direito no vazio: criar aqui, nota rápida, colar, modelos e pedir à IA.',
+    ],
+  },
+  {
+    id: 'abas-espacos', title: 'Abas de espaços e barra lateral', icon: 'grid', version: '0.18',
+    what: 'Cada espaço que você abre vira uma aba no topo, como num navegador. A barra lateral agora recolhe e mostra os espaços abertos.',
+    img: '/guia/abas-espacos.png', imgAlt: 'Barra superior com três abas de espaços, cada uma com uma bolinha colorida',
+    steps: [
+      'Abra dois ou mais espaços. Clique na aba para trocar.',
+      'Dois cliques na aba ativa mudam o nome. O × (ou o botão do meio do mouse) fecha.',
+      'Na barra lateral, clique na seta do topo para recolher ou expandir.',
+    ],
+    keys: [['Ctrl+Tab', 'Próxima aba'], ['Ctrl+Shift+Tab', 'Aba anterior'], ['Ctrl+W', 'Fechar a aba']],
+  },
+  {
+    id: 'chat-flutuante', title: 'Conversa com a IA em janela flutuante', icon: 'chat', version: '0.18',
+    what: 'A conversa com a IA abre numa janela solta no canto, que não empurra o quadro. Dá para arrastar, expandir e trocar de IA sem sair dela.',
+    img: '/guia/chat-flutuante.png', imgAlt: 'Janela flutuante da conversa com a IA no canto inferior direito do quadro',
+    steps: [
+      'Aperte Ctrl+J ou clique em Conversar com a IA na barra lateral.',
+      'Arraste pelo cabeçalho para mudar de lugar. O botão de expandir deixa a janela grande.',
+      'Escolha a IA no seletor embaixo do campo de texto.',
+    ],
+  },
+  {
     id: 'automacoes', title: 'Automações com o n8n', icon: 'conn', version: '0.17',
     what: 'Desenhe a automação no quadro (gatilho, WhatsApp, planilha, condição, IA…) e envie para o seu n8n, que executa. Liga, desliga, executa e mostra se deu certo, sem sair do Trama.',
     img: '/guia/automacoes-n8n.png', imgAlt: 'Passos de automação ligados no quadro: webhook, condição com Sim e Não, planilha, WhatsApp e Slack, e o card do n8n',

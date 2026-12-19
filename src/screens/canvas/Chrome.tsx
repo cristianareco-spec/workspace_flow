@@ -11,6 +11,7 @@ import { useTrama } from '../../data/store';
 import type { IconName } from '../../components/icons';
 import { KIND, SHAPES, SHAPE_LABEL, STEP_STATUS, type ShapeKind, type Attachment, type PhaseData, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { Select } from '../../components/Select';
+import { SpaceTabs } from '../../components/SpaceTabs';
 
 /* ---------- Barra superior (48px) ---------- */
 export type View = 'mapa' | 'cronograma' | 'trilha';
@@ -27,9 +28,8 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
           <button className="btn" onClick={step.onBack} title="Voltar ao mapa (Esc)"><Icon name="back" />Mapa</button>
         ) : (
           <>
-            <Link to="/" className="btn g i" aria-label="Espaços"><Icon name="grid" /></Link>
-            <Link to="/" className="t2" style={{ fontSize: 13, textDecoration: 'none' }}>Espaços</Link>
-            <span className="t3">/</span>
+            <Link to="/" className="btn g i" aria-label="Espaços" title="Todos os espaços"><Icon name="grid" /></Link>
+            {!editing && <SpaceTabs onRename={() => setEditing(true)} />}
           </>
         )}
         {step ? (
@@ -40,13 +40,11 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
             <span style={{ fontWeight: 600, fontSize: 13 }} className="ell">{step.title}</span>
           </>
         ) : editing ? (
-          <input autoFocus defaultValue={space.name} aria-label="Nome do espaço"
+          <input autoFocus className="sp-rename" defaultValue={space.name} aria-label="Nome do espaço"
             style={{ fontWeight: 600, fontSize: 13, border: 0, outline: 0, background: 'transparent', padding: 0, width: 240 }}
             onBlur={(e) => { onRename(e.currentTarget.value.trim() || space.name); setEditing(false); }}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} />
-        ) : (
-          <span style={{ fontWeight: 600, fontSize: 13 }} onDoubleClick={() => setEditing(true)}>{space.name}</span>
-        )}
+        ) : null}
         {space.health && !step && (
           <HealthTag health={space.health}> · <span className="mono" style={{ fontSize: 11 }}>{space.pct}%</span></HealthTag>
         )}
@@ -458,12 +456,12 @@ export type QuickKind =
   | 'card' | 'hub' | 'group' | 'pin' | 'table'
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-rosca' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
-  | 'embed' | 'dev-notion' | 'dev-clickup' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
-  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
+  | 'embed' | 'dev-notion' | 'dev-clickup' | 'dev-crm' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
+  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'w-agenda' | 'w-habito' | 'w-mes' | 'w-dia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
   | 'au-n8n' | 'au-webhook' | 'au-agenda' | 'au-formulario' | 'au-whatsapp' | 'au-telegram' | 'au-slack' | 'au-discord' | 'au-gmail' | 'au-planilha' | 'au-notion' | 'au-clickup' | 'au-http' | 'au-campos' | 'au-se' | 'au-esperar' | 'au-codigo' | 'au-agente' | 'au-claude' | 'au-memoria';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
-export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio' | 'Dev' | 'Marketing' | 'Automação'; icon?: IconName; key?: string }> = {
+export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio' | 'Dev' | 'Marketing' | 'Automação' | 'Dia a dia'; icon?: IconName; key?: string }> = {
   step: { label: 'Etapa', kind: 'step', w: 280, h: 104, group: 'Fluxo', icon: 'step', key: 'E' },
   decision: { label: 'Decisão', kind: 'decision', w: 240, h: 84, group: 'Fluxo', icon: 'dec', key: 'D' },
   shape: { label: 'Caixa', kind: 'shape', extra: { shape: 'round' }, w: 170, h: 88, group: 'Fluxo' },
@@ -487,6 +485,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'app-painel': { label: 'Painel de KPIs', kind: 'app', extra: { app: 'painel' }, w: 360, h: 200, group: 'Apps' },
   embed: { label: 'Arquivo conectado', kind: 'embed', w: 620, h: 440, group: 'Conectar', icon: 'plug' },
   'dev-notion': { label: 'Base do Notion (tabela e quadro)', kind: 'dev', extra: { kind: 'notion' }, w: 640, h: 420, group: 'Conectar', icon: 'stack' },
+  'dev-crm': { label: 'CRM de vendas (HubSpot, Pipedrive)', kind: 'dev', extra: { kind: 'crm' }, w: 760, h: 460, group: 'Conectar', icon: 'flag' },
   'dev-clickup': { label: 'Lista do ClickUp (tarefas)', kind: 'dev', extra: { kind: 'clickup' }, w: 640, h: 420, group: 'Conectar', icon: 'check' },
   'com-whatsapp': { label: 'WhatsApp no quadro', kind: 'embed', extra: { service: 'whatsapp', url: 'https://web.whatsapp.com/', title: 'WhatsApp' }, w: 460, h: 620, group: 'Conectar', icon: 'chat' },
   'com-slack': { label: 'Slack no quadro', kind: 'embed', extra: { service: 'slack', url: 'https://app.slack.com/client', title: 'Slack' }, w: 560, h: 560, group: 'Conectar', icon: 'chat' },
@@ -506,6 +505,10 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'w-funil': { label: 'Funil de marketing e vendas', kind: 'widget', extra: { kind: 'funil' }, w: 420, h: 340, group: 'Marketing' },
   'w-persona': { label: 'Persona (cliente ideal)', kind: 'widget', extra: { kind: 'persona' }, w: 320, h: 330, group: 'Marketing' },
   'w-calendario': { label: 'Calendário de conteúdo', kind: 'widget', extra: { kind: 'calendario' }, w: 620, h: 300, group: 'Marketing' },
+  'w-dia': { label: 'Resumo do dia (lê o quadro)', kind: 'widget', extra: { kind: 'dia' }, w: 320, h: 400, group: 'Dia a dia' },
+  'w-agenda': { label: 'Tarefas e eventos (linha do tempo)', kind: 'widget', extra: { kind: 'agenda' }, w: 320, h: 400, group: 'Dia a dia' },
+  'w-habito': { label: 'Hábito da semana', kind: 'widget', extra: { kind: 'habito' }, w: 340, h: 170, group: 'Dia a dia' },
+  'w-mes': { label: 'Calendário do mês', kind: 'widget', extra: { kind: 'mes' }, w: 320, h: 380, group: 'Dia a dia' },
   'w-midia': { label: 'Tela de mídia (tempo e faixa)', kind: 'widget', extra: { kind: 'midia' }, w: 400, h: 230, group: 'Widgets' },
   'b-estufa': { label: 'Estufa', kind: 'build', extra: { kind: 'estufa' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
   'b-cobertura': { label: 'Cobertura', kind: 'build', extra: { kind: 'cobertura' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
@@ -555,7 +558,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'au-claude': { label: stepByKey('claude')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'claude' }, w: 230, h: 92, group: 'Automação' },
   'au-memoria': { label: stepByKey('memoria')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'memoria' }, w: 230, h: 92, group: 'Automação' },
 };
-const Q_GROUPS = ['Fluxo', 'Cards', 'Dev', 'Apps', 'Conectar', 'Automação', 'Widgets', 'Marketing', '3D e orçamento', 'Horta e sítio'] as const;
+const Q_GROUPS = ['Fluxo', 'Cards', 'Dev', 'Apps', 'Conectar', 'Automação', 'Dia a dia', 'Widgets', 'Marketing', '3D e orçamento', 'Horta e sítio'] as const;
 const APP_SVG: Record<string, string> = {
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>',
   planilha: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17"/>',
@@ -572,6 +575,10 @@ const APP_SVG: Record<string, string> = {
   medidor: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4-5"/>',
   interruptor: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><circle cx="16.5" cy="12" r="3"/>',
   nivel: '<path d="M3 12h18"/><circle cx="14" cy="12" r="3"/>',
+  agenda: '<path d="M7 4v16"/><circle cx="7" cy="7" r="2.2"/><circle cx="7" cy="16" r="2.2"/><path d="M12 7h8M12 16h6"/>',
+  habito: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',
+  mes: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  dia: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
   status: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/>',
 };
 function QuickIcon({ k }: { k: QuickKind }) {

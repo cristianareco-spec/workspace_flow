@@ -84,8 +84,11 @@ const initials = (n: string) => n.replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/
 
 const GH = { id: 'github', name: 'GitHub', color: '#1F2328', svg: '<path d="M9 19c-4 1.3-4-2-6-2.5m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.7 4.7 0 0 0-1.3-3.2 4.4 4.4 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C6.8 2.3 5.8 2.6 5.8 2.6a4.4 4.4 0 0 0-.1 3.2A4.7 4.7 0 0 0 4.4 9c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>' };
 const N8N = { id: 'n8n', name: 'n8n', color: '#EA4B71', svg: '<circle cx="4.5" cy="12" r="2.2"/><circle cx="12" cy="7" r="2.2"/><circle cx="12" cy="17" r="2.2"/><circle cx="19.5" cy="12" r="2.2"/><path d="M6.6 11 10 8M6.6 13 10 16M14.2 7.6l3.3 3M14.2 16.4l3.3-3"/>' };
-const svcOf = (id: string) => (id === 'github' ? GH : id === 'n8n' ? N8N : serviceOf(id));
-const isSys = (id: string) => id === 'github' || id === 'n8n';
+const TRAMA = { id: 'trama', name: 'Lembrete', color: '#5B6CF0', svg: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9 2.5h6"/>' };
+const CRM = { id: 'crm', name: 'CRM', color: '#F0603C', svg: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>' };
+const svcOf = (id: string) => (id === 'github' ? GH : id === 'n8n' ? N8N : id === 'trama' ? TRAMA : id === 'crm' ? CRM : serviceOf(id));
+const isSys = (id: string) => id === 'github' || id === 'n8n' || id === 'trama' || id === 'crm';
+const SYS_ICON: Record<string, 'cpu' | 'clock' | 'flag'> = { trama: 'clock', crm: 'flag' };
 
 function Card({ a, now, idx }: { a: Aviso; now: number; idx: number }) {
   const dismiss = useAvisos((s) => s.dismiss);
@@ -109,15 +112,15 @@ function Card({ a, now, idx }: { a: Aviso; now: number; idx: number }) {
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <span className="av-side" />
       <div className="av-who">
-        {a.icon ? <img className="av-pic" src={a.icon} alt="" referrerPolicy="no-referrer" /> : <span className="av-pic av-ini">{isSys(a.svc) ? <Icon name="cpu" size={16} /> : initials(a.title)}</span>}
+        {a.icon ? <img className="av-pic" src={a.icon} alt="" referrerPolicy="no-referrer" /> : <span className="av-pic av-ini">{isSys(a.svc) ? <Icon name={SYS_ICON[a.svc] ?? 'cpu'} size={16} /> : initials(a.title)}</span>}
         {s && <span className="av-svc" title={s.name}><svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ color: s.color }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: s.svg }} /></span>}
       </div>
       <button className="av-main" onClick={() => openAviso(a)} aria-label={`Abrir: ${a.title}`}>
         <span className="av-top"><b className="ell">{a.title}</b><small>{s?.name} · {ago(a.at, now)}</small></span>
         <span className="av-body">{previa || isSys(a.svc) ? a.body || 'Nova mensagem' : 'Nova mensagem'}</span>
-        <span className="av-acts">
+        {a.svc !== 'trama' && a.svc !== 'crm' && <span className="av-acts">
           <span className="av-go">{isSys(a.svc) ? 'Ver execução' : 'Responder'}<Icon name="arrow" size={12} /></span>
-        </span>
+        </span>}
       </button>
       <button className="av-x" aria-label="Dispensar aviso" title="Dispensar" onClick={() => dismiss(a.id)}><Icon name="x" size={12} /></button>
       {!reduce && <span className="av-life" style={{ animationDuration: `${life}ms`, animationPlayState: hover ? 'paused' : 'running' }} />}
@@ -135,7 +138,7 @@ export function Avisos() {
   useN8nWatch();
   const shown = list.slice(0, 4);
   return (
-    <div className="av-stack" aria-live="polite">
+    <div className="avs-stack" aria-live="polite">
       <AnimatePresence initial={false}>
         {shown.map((a, i) => <Card key={a.id} a={a} now={now} idx={i} />)}
       </AnimatePresence>

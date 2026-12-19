@@ -59,6 +59,8 @@ import { live as aiLive } from '../../ai/live';
 import { useChatUI } from '../../components/ChatDock';
 import { FocusPanel, type Annotation, type Rect } from './FocusPanel';
 import { LiveScreen } from './LiveScreen';
+import { SpaceTabs } from '../../components/SpaceTabs';
+import { ConfigPop, CtxMenu, type CtxAction } from './CardMenu';
 import { canGoLive, imageToWeb, newTab, useLiveView } from './web';
 
 /** Chaves de estilo copiáveis entre elementos e usadas como padrão do próximo desenho. */
@@ -206,7 +208,10 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const [stroke, setStroke] = useState<{ pts: { x: number; y: number }[] } | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
-  const [menu, setMenu] = useState<{ x: number; y: number; flow: { x: number; y: number }; from: { node: string; handle: string }; avoid?: boolean } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; flow: { x: number; y: number }; from?: { node: string; handle: string }; avoid?: boolean } | null>(null);
+  /** Menu do botão direito (sobre um card ou no vazio) e janela Configurar. */
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; id: string | null } | null>(null);
+  const [cfg, setCfg] = useState<{ id: string; x: number; y: number } | null>(null);
   const [toast, setToast] = useState<{ text: string; undo: boolean } | null>(null);
   const [focus, setFocus] = useState<{ id: string; stepId: string | null; from: Rect; prevViewport: Viewport; closing: boolean } | null>(null);
   const setHovered = useCanvasUI((s) => s.setHovered);
@@ -485,8 +490,17 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
 
   const createFromMenu = useCallback((q: QuickKind) => {
     if (!menu) return;
+    if (!menu.from) {
+      // Criado pelo botão direito no vazio: nasce solto, no ponto do clique.
+      const spec = QUICK[q];
+      const n = makeNode(spec.kind, { x: menu.flow.x, y: menu.flow.y }, spec.extra ? { ...spec.extra } : undefined);
+      addNodes([n]); setMenu(null);
+      if (EDIT_ON_CREATE.has(spec.kind!)) setEditing(n.id);
+      say(`${spec.label} criado`);
+      return;
+    }
     createQuick(q, menu.from, menu.flow, !!menu.avoid);
-  }, [menu, createQuick]);
+  }, [menu, createQuick, makeNode, addNodes, setEditing, say]);
 
   /** Botões + e menu ⋯: o novo elemento nasce ao lado, já ligado. */
   const spawn = useCallback((id: string, side: 't' | 'r' | 'b' | 'l', quick?: string) => {
@@ -1329,6 +1343,41 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     checkpoint();
     setNodes((ns) => ns.map((x) => (x.id === id ? { ...x, type: type as TramaNode['type'], data, ...(size ?? {}) } : x)));
   };
+  const openCtx = (e: { preventDefault: () => void; clientX: number; clientY: number }, n?: TramaNode) => {
+    e.preventDefault();
+    if (view !== 'mapa' || present != null || focus) return;
+    setMenu(null); setCfg(null);
+    if (n && n.type !== 'phase') {
+      // Botão direito num card fora da seleção: seleciona só ele.
+      if (!n.selected) setNodes((ns) => ns.map((q) => (q.selected === (q.id === n.id) ? q : { ...q, selected: q.id === n.id })));
+      setCtxMenu({ x: e.clientX, y: e.clientY, id: n.id });
+    } else setCtxMenu({ x: e.clientX, y: e.clientY, id: null });
+  };
+  const ctxAct = (a: CtxAction) => {
+    const at = ctxMenu ?? cfg;
+    const id = ctxMenu?.id ?? cfg?.id ?? null;
+    if (a === 'config' && id && ctxMenu) { setCfg({ id, x: ctxMenu.x, y: ctxMenu.y }); setCtxMenu(null); }
+    else if (a === 'edit' && id) setEditing(id);
+    else if (a === 'open' && id) { const n = nodes.find((x) => x.id === id); if (n?.type === 'step') void openStep(id); else void open(id); }
+    else if (a === 'ai') useChatUI.getState().toggle(true);
+    else if (a === 'duplicate') duplicate();
+    else if (a === 'copy') document.execCommand('copy');
+    else if (a === 'library' || a === 'front' || a === 'back' || a === 'lock' || a === 'unlock' || a === 'delete') arrange(a);
+    else if (a === 'all') setNodes((ns) => ns.map((n) => ({ ...n, selected: n.type !== 'phase' })));
+    else if (a === 'fit') rf.fitView({ padding: 0.15, duration: reduce ? 0 : 520 });
+    else if (a === 'templates') setTplOpen(true);
+    else if (at && (a === 'create' || a === 'note')) {
+      const flow = rf.screenToFlowPosition({ x: at.x, y: at.y });
+      if (a === 'note') { const n = makeNode('note', { x: flow.x - 20, y: flow.y - 20 }); addNodes([n]); setEditing(n.id); }
+      else { const box = rootRef.current?.getBoundingClientRect(); setMenu({ x: Math.min(at.x - (box?.left ?? 0), (box?.width ?? 1200) - 840), y: at.y - (box?.top ?? 0) - 14, flow }); }
+    } else if (a === 'paste') {
+      void navigator.clipboard?.readText().then((text) => {
+        if (!text) { say('Nada para colar', false); return; }
+        const dt = new DataTransfer(); dt.setData('text/plain', text);
+        window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt }));
+      }).catch(() => say('Use Ctrl+V para colar', false));
+    }
+  };
   const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey, spawn, duplicate: (id: string) => duplicate([id]), remove: removeOne, toggleBranch, convert, insert: (ns: TramaNode[], es: TramaEdge[] = []) => addNodes(ns, es, false) };
 
   return (
@@ -1358,6 +1407,9 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           onNodeMouseEnter={(_, n) => n.type !== 'phase' && setHovered(n.id)}
           onNodeMouseLeave={() => setHovered(null)}
           onPaneClick={onPaneClick}
+          onNodeContextMenu={(e, n) => openCtx(e, n)}
+          onPaneContextMenu={(e) => openCtx(e as React.MouseEvent)}
+          onSelectionContextMenu={(e, ns) => openCtx(e, ns[0])}
           onDoubleClick={(e) => {
             if (readOnly) return;
             // Duplo clique no vazio cria uma nota já em edição.
@@ -1422,6 +1474,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           <>
             <div className="drag cv-float" style={{ left: 0, right: 0, top: 0, height: 48 }} />
             {!stepId && <Link to="/" className="empty-act cv-float" style={{ left: 12, top: 12, height: 32, fontSize: 13 }}><Icon name="chev-r" style={{ transform: 'scaleX(-1)' }} />Espaços</Link>}
+            {!stepId && <div className="cv-float" style={{ left: 118, top: 8, right: 160 }}><SpaceTabs /></div>}
             <div className="cv-float" style={{ left: '50%', top: '50%', transform: 'translate(-50%,-50%)', display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'center', maxWidth: 760 }}>
               <button className="empty-act" onClick={() => fileInput.current?.click()}><Icon name="upload" />Colar ou soltar arquivos<span className="mono t3">⌘V</span></button>
               <button className="empty-act" onClick={() => {
@@ -1577,6 +1630,16 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             <QuickMenu x={menu.x} y={menu.y} onPick={createFromMenu} />
           </>
         )}
+
+        <AnimatePresence>
+          {ctxMenu && (
+            <CtxMenu key="ctx" x={ctxMenu.x} y={ctxMenu.y} node={ctxMenu.id ? nodes.find((n) => n.id === ctxMenu.id) ?? null : null} count={selected.length} readOnly={readOnly}
+              onAct={ctxAct} onColor={(c) => { patchSelected({ color: c }); setCtxMenu(null); }} onClose={() => setCtxMenu(null)} />
+          )}
+          {cfg && nodes.some((n) => n.id === cfg.id) && (
+            <ConfigPop key="cfg" node={nodes.find((n) => n.id === cfg.id)!} x={cfg.x} y={cfg.y} onUpdate={(p) => update(cfg.id, p)} onAct={ctxAct} onClose={() => setCfg(null)} />
+          )}
+        </AnimatePresence>
 
         {toast && (
           <div className="cv-float" style={{ left: '50%', transform: 'translateX(-50%)', bottom: empty ? 24 : 76, zIndex: 50 }}>

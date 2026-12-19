@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { config } from '../config';
 import { BrandLogo } from './Brand';
 import { useMyRole } from '../data/account';
@@ -7,31 +8,108 @@ import { ROLE_LABEL } from '../data/types';
 import { useTrama } from '../data/store';
 import { Avatar, Icon } from './ui';
 import type { IconName } from './icons';
+import { spaceDot, useOpenTabs } from './SpaceTabs';
+import { useChatUI } from './ChatDock';
+import { useConversas } from './Conversas';
+import { useIntegrar } from '../screens/Integrar';
 
 const NAV: [string, IconName, string][] = [
   ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Pessoas', 'users', '/pessoas'],
 ];
+const OTHER: [string, IconName, string][] = [['Ajuda', 'book', '/ajuda'], ['Ajustes', 'cog', '/ajustes']];
+const SPRING = { type: 'spring', stiffness: 380, damping: 34 } as const;
 
-/** Barra lateral (72px) + área principal, igual nas telas fora do canvas. */
+/** Item da barra: ícone, rótulo (some ao recolher) e dica ao passar o mouse quando recolhida. */
+function Item({ icon, label, to, wide, on, badge, onClick, end }: { icon: IconName; label: string; to?: string; wide: boolean; on?: boolean; badge?: number; onClick?: () => void; end?: boolean }) {
+  const body = (active: boolean) => (
+    <>
+      {active && <motion.i className="sb-on" layoutId="sb-on" transition={SPRING} />}
+      <Icon name={icon} className="lg" />
+      <AnimatePresence initial={false}>
+        {wide && <motion.span className="sb-label" initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }} transition={{ duration: 0.16 }}>{label}</motion.span>}
+      </AnimatePresence>
+      {!!badge && <span className="sb-badge">{badge}</span>}
+      {!wide && <span className="sb-tip">{label}</span>}
+    </>
+  );
+  if (to) return <NavLink to={to} end={end} className={({ isActive }) => `sb-item${isActive ? ' on' : ''}`} aria-label={label}>{({ isActive }) => body(isActive)}</NavLink>;
+  return <button className={`sb-item${on ? ' on' : ''}`} onClick={onClick} aria-label={label} aria-pressed={on}>{body(false)}</button>;
+}
+
+/** Barra lateral (recolhível) + área principal, igual nas telas fora do canvas. */
 export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?: React.KeyboardEventHandler }) {
   const me = useTrama((s) => s.me);
   const name = useTrama((s) => s.people[s.me]?.name ?? '');
+  const peopleCount = useTrama((s) => Object.keys(s.people).length);
   const signOut = useTrama((s) => s.signOut);
   const role = useMyRole();
-  const cls = ({ isActive }: { isActive: boolean }) => `nav ${isActive ? 'on' : ''}`;
+  const reduce = useReducedMotion();
+  const navigate = useNavigate();
+  const tabs = useOpenTabs();
+  const chatOpen = useChatUI((s) => s.open);
+  const comOpen = useConversas((s) => s.open);
+  const unread = useConversas((s) => Object.values(s.unread).reduce((a, b) => a + b, 0));
+  const [wide, setWide] = useState(() => localStorage.getItem('trama.barra') !== '0');
+  const [openSub, setOpenSub] = useState(true);
+  const flip = () => setWide((w) => { localStorage.setItem('trama.barra', w ? '0' : '1'); return !w; });
+  useEffect(() => {
+    document.documentElement.style.setProperty('--side-w', `${wide ? 244 : 68}px`);
+    return () => { document.documentElement.style.removeProperty('--side-w'); };
+  }, [wide]);
   return (
     <div style={{ display: 'flex', height: '100vh', background: 'var(--canvas)' }} onKeyDown={onKeyDown}>
-      <nav aria-label="Principal" style={{ width: 72, flex: 'none', background: 'var(--surface)', borderRight: '1px solid var(--border)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '12px 0', gap: 4 }}>
-        <span style={{ marginBottom: 12, display: 'flex' }}><BrandLogo size={32} /></span>
-        {NAV.map(([label, icon, to]) => (
-          <NavLink key={label} to={to} end className={cls}><Icon name={icon} className="lg" />{label}</NavLink>
-        ))}
-        <NavLink to="/ajuda" className={cls} style={{ marginTop: 'auto' }}><Icon name="book" className="lg" />Ajuda</NavLink>
-        <NavLink to="/ajustes" className={cls}><Icon name="cog" className="lg" />Ajustes</NavLink>
-        <button className="nav" onClick={signOut} title="Sair e trocar de pessoa"><Icon name="lock" className="lg" />Sair</button>
-        <NavLink to="/pessoas" title={`${name} · ${ROLE_LABEL[role]}`} style={{ marginTop: 8 }}><Avatar id={me} style={{ width: 28, height: 28 }} /></NavLink>
-      </nav>
-      <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>{children}</main>
+      <motion.nav aria-label="Principal" className={`sb${wide ? ' wide' : ''}`} initial={false} animate={{ width: wide ? 244 : 68 }} transition={reduce ? { duration: 0 } : SPRING}>
+        <div className="sb-top">
+          <BrandLogo size={30} />
+          {wide && <motion.b className="sb-brand ell" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{config.name}</motion.b>}
+          <button className="sb-flip" onClick={flip} aria-label={wide ? 'Recolher a barra' : 'Abrir a barra'} title={wide ? 'Recolher' : 'Abrir'}>
+            <motion.span animate={{ rotate: wide ? 180 : 0 }} transition={SPRING} style={{ display: 'grid' }}><Icon name="chev-r" size={14} /></motion.span>
+          </button>
+        </div>
+        <LayoutGroup id="sidebar">
+          <div className="sb-sec">{wide ? 'MENU' : '·'}</div>
+          <div className="sb-group">
+            <Item icon="grid" label="Espaços" to="/" end wide={wide} />
+            {wide && tabs.length > 0 && (
+              <button className={`sb-caret${openSub ? ' on' : ''}`} onClick={() => setOpenSub((o) => !o)} aria-label={openSub ? 'Esconder os espaços abertos' : 'Mostrar os espaços abertos'}><Icon name="chev-d" size={13} /></button>
+            )}
+          </div>
+          <AnimatePresence initial={false}>
+            {(openSub || !wide) && tabs.length > 0 && (
+              <motion.div className="sb-sub" initial={reduce ? false : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }} transition={SPRING}>
+                {tabs.slice(0, 6).map((s, i) => (
+                  <motion.button key={s.id} className="sb-subit" onClick={() => navigate(`/espacos/${s.id}`)} aria-label={`Abrir ${s.name}`}
+                    initial={reduce ? false : { opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.03 * i }}>
+                    <i style={{ background: spaceDot(s.id) }} />
+                    {wide && <span className="ell">{s.name}</span>}
+                    {!wide && <span className="sb-tip">{s.name}</span>}
+                  </motion.button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+          {NAV.slice(1).map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} badge={to === '/pessoas' && peopleCount > 1 ? peopleCount : undefined} />)}
+          <div className="sb-sec">{wide ? 'ATALHOS' : '·'}</div>
+          <Item icon="spark" label="Conversar com a IA" wide={wide} on={chatOpen} onClick={() => useChatUI.getState().toggle()} />
+          <Item icon="chat" label="Conversas (WhatsApp, Slack…)" wide={wide} on={comOpen} badge={unread || undefined} onClick={() => useConversas.getState().toggle()} />
+          <Item icon="plug" label="Integrações" wide={wide} onClick={() => useIntegrar.getState().show()} />
+          <div className="sb-sec" style={{ marginTop: 'auto' }}>{wide ? 'OUTROS' : '·'}</div>
+          {OTHER.map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} />)}
+        </LayoutGroup>
+        <div className="sb-me">
+          <NavLink to="/pessoas" title={`${name} · ${ROLE_LABEL[role]}`} className="sb-av"><Avatar id={me} style={{ width: 30, height: 30 }} /></NavLink>
+          {wide && (
+            <motion.span className="sb-who" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              <b className="ell">{name}</b><small>{ROLE_LABEL[role]}</small>
+            </motion.span>
+          )}
+          {wide && <button className="sb-out" onClick={signOut} title="Sair e trocar de pessoa" aria-label="Sair"><Icon name="lock" size={15} /></button>}
+        </div>
+      </motion.nav>
+      <motion.main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}
+        initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: [0.2, 0, 0, 1] }}>
+        {children}
+      </motion.main>
     </div>
   );
 }

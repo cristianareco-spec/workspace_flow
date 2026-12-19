@@ -17,6 +17,7 @@ import { COLORS } from '../../data/types';
 import { techIcon } from '../../data/techIcons';
 import { useCanvasActions, useCanvasUI } from './context';
 import { EditArea, EditLine, Ports, Resizer, styleOf, useBorn, type P } from './nodes';
+import { AgendaBody, DayBody, HabitBody, MonthBody } from './DayWidgets';
 
 /* ---------- Ajudantes ---------- */
 
@@ -655,10 +656,11 @@ function cropKeyOf(t: string): CropKey | undefined {
 }
 function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Partial<WidgetData> | null) => void }) {
   const k = data.kind;
-  const hasValue = ['metrica', 'medidor', 'nivel', 'anel'].includes(k);
+  const hasValue = ['metrica', 'medidor', 'nivel', 'anel', 'habito', 'mes'].includes(k);
   const hasRange = ['medidor', 'nivel', 'anel'].includes(k);
+  const hasGoal = k === 'habito' || k === 'mes';
   const hasSeries = ['metrica', 'barras', 'linha', 'cartaz'].includes(k);
-  const hasRows = ['status', 'ranking', 'rosca', 'pessoa', 'cartaz', 'funil', 'persona', 'calendario'].includes(k);
+  const hasRows = ['status', 'ranking', 'rosca', 'pessoa', 'cartaz', 'funil', 'persona', 'calendario', 'agenda', 'mes', 'dia'].includes(k);
   const [f, setF] = useState({
     title: data.title ?? '', sub: data.sub ?? '', value: String(data.value ?? ''), min: String(data.min ?? ''), max: String(data.max ?? ''), unit: data.unit ?? '', trend: data.trend ?? '',
     values: (data.values ?? []).join(', '), labels: k === 'cultivos' ? (data.labels ?? []).map((x) => CROP_INFO[x as CropKey]?.nome ?? x).join(', ') : (data.labels ?? []).join(', '),
@@ -670,6 +672,7 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
     title: f.title.trim() || data.title, sub: f.sub.trim() || undefined, unit: f.unit.trim() || undefined, ...(k === 'cartaz' ? { img: f.img } : {}), trend: f.trend.trim() || undefined, dark: f.dark || undefined,
     ...(hasValue && f.value.trim() !== '' && Number.isFinite(Number(f.value.replace(',', '.'))) ? { value: Number(f.value.replace(',', '.')) } : {}),
     ...(hasRange ? { min: Number(f.min) || 0, max: Number(f.max) || 100 } : {}),
+    ...(hasGoal ? { max: Number(f.max) || undefined } : {}),
     ...(hasSeries ? { values: nums(f.values) } : {}),
     ...(k === 'cultivos' ? { labels: f.labels.split(',').map(cropKeyOf).filter((x): x is CropKey => !!x), unit: f.unit || 'ciclo' } : {}),
     ...(k === 'barras' || k === 'linha' || k === 'calendario' ? { labels: f.labels.split(',').map((x) => x.trim()).filter(Boolean) } : {}),
@@ -681,6 +684,7 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
       <input value={f.title} onChange={set('title')} placeholder="Título" aria-label="Título" autoFocus />
       <input value={f.sub} onChange={set('sub')} placeholder={k === 'pessoa' ? 'Cargo' : k === 'persona' ? 'Perfil (idade, profissão, cidade)' : 'Detalhe'} aria-label="Detalhe" />
       {hasValue && <div className="row" style={{ gap: 6 }}><input value={f.value} onChange={set('value')} placeholder="Valor" aria-label="Valor" /><input value={f.unit} onChange={set('unit')} placeholder="Unidade" aria-label="Unidade" />{k === 'metrica' && <input value={f.trend} onChange={set('trend')} placeholder="+8%" aria-label="Tendência" />}</div>}
+      {hasGoal && <input value={f.max} onChange={set('max')} placeholder="Meta (ex.: 90)" aria-label="Meta" />}
       {hasRange && <div className="row" style={{ gap: 6 }}><input value={f.min} onChange={set('min')} placeholder="Mínimo" aria-label="Mínimo" /><input value={f.max} onChange={set('max')} placeholder="Máximo" aria-label="Máximo" /></div>}
       {hasSeries && <input value={f.values} onChange={set('values')} placeholder="Série: 12, 18, 15, 22" aria-label="Série de valores" />}
       {k === 'calendario' && <input value={f.labels} onChange={set('labels')} placeholder="Colunas: Seg, Ter, Qua, Qui, Sex" aria-label="Colunas" />}
@@ -689,7 +693,7 @@ function WidgetEditor({ data, onDone }: { data: WidgetData; onDone: (patch: Part
       {k === 'cultivos' && <select value={f.unit || 'ciclo'} onChange={set('unit')} aria-label="Informação de cada planta"><option value="ciclo">Ciclo até a colheita</option><option value="rebrota">Rebrota depois do corte</option><option value="vaso">Vaso mínimo (litros)</option><option value="caixa">Caixa mínima (cm)</option></select>}
       {k === 'ranking' && <input value={f.unit} onChange={set('unit')} placeholder="Unidade (pts)" aria-label="Unidade" />}
       {k === 'cartaz' && <PhotoPick value={f.img} onChange={(img) => setF((o) => ({ ...o, img }))} />}
-      {hasRows && <textarea rows={4} value={f.rows} onChange={set('rows')} placeholder={k === 'status' ? 'checkout-api | 980 ms | Alerta' : k === 'funil' ? 'Etapa | quantidade | observação' : k === 'persona' ? 'Objetivo | o que ela quer\nDor | o que incomoda\nCanal | onde está' : k === 'calendario' ? 'Post | coluna (Seg) | canal (Instagram)' : 'Nome | valor'} aria-label="Linhas" />}
+      {hasRows && <textarea rows={4} value={f.rows} onChange={set('rows')} placeholder={k === 'status' ? 'checkout-api | 980 ms | Alerta' : k === 'funil' ? 'Etapa | quantidade | observação' : k === 'persona' ? 'Objetivo | o que ela quer\nDor | o que incomoda\nCanal | onde está' : k === 'calendario' ? 'Post | coluna (Seg) | canal (Instagram)' : k === 'agenda' ? 'Reunião com cliente | 11:30 | Trabalho\nTreino | 15:30 | feito' : k === 'mes' ? 'Entrega do site | 12/05' : k === 'dia' ? 'Vazio = lê o quadro sozinho\n3 tarefas para hoje | 2 com prioridade alta' : 'Nome | valor'} aria-label="Linhas" />}
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <label className="row" style={{ gap: 5, fontSize: 11 }}><input type="checkbox" checked={f.dark} onChange={(e) => setF((o) => ({ ...o, dark: e.target.checked }))} />Escuro (HUD)</label>
         <button className="btn sm" onClick={save}>Pronto</button>
@@ -716,7 +720,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
   const k = data.kind ?? 'metrica';
   const liveSt = useLiveData(id, data);
   const rf = useReactFlow();
-  const NEW_SZ: Record<string, [number, number]> = { rosca: [320, 220], anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420], midia: [400, 230], cultivos: [560, 420], funil: [420, 340], persona: [320, 330], calendario: [620, 300] };
+  const NEW_SZ: Record<string, [number, number]> = { rosca: [320, 220], anel: [220, 230], ranking: [280, 220], pessoa: [260, 200], cartaz: [360, 420], midia: [400, 230], cultivos: [560, 420], funil: [420, 340], persona: [320, 330], calendario: [620, 300], agenda: [320, 400], habito: [340, 170], mes: [320, 380], dia: [320, 400] };
   const w = width || NEW_SZ[k]?.[0] || (k === 'status' ? 280 : k === 'barras' || k === 'linha' ? 300 : 220);
   const h = height || NEW_SZ[k]?.[1] || (k === 'interruptor' ? 92 : k === 'nivel' ? 110 : k === 'medidor' ? 210 : k === 'status' ? 60 + (data.items?.length ?? 3) * 30 : 150);
   const color = lnVar(data.color ?? 'acento');
@@ -955,6 +959,10 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
         </div>
       </div>
     );
+  } else if (k === 'agenda') { body = <AgendaBody id={id} data={data} color={color} />;
+  } else if (k === 'habito') { body = <HabitBody id={id} data={data} color={color} />;
+  } else if (k === 'mes') { body = <MonthBody id={id} data={data} color={color} />;
+  } else if (k === 'dia') { body = <DayBody id={id} data={data} color={color} />;
   } else if (k === 'rosca') {
     const items = data.items ?? [];
     const nums = items.map((it) => numOf(it.v));
@@ -1011,7 +1019,7 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
       <div className={`el wg-el sel-able wg-${k}${empty ? ' is-empty' : ''}${data.dark ? ' wg-dark' : ''}${born}`} style={styleOf(data, { width: w, height: h })} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
         <LiveBadge d={data} st={liveSt} />
-        {k !== 'cartaz' && k !== 'pessoa' && k !== 'midia' && k !== 'cultivos' && k !== 'persona' && !editing && <div className="wg-hd">
+        {!['cartaz', 'pessoa', 'midia', 'cultivos', 'persona', 'agenda', 'habito', 'mes', 'dia'].includes(k) && !editing && <div className="wg-hd">
           {data.icon && <span className="wg-ic" style={{ color }}><Glyph name={data.icon} size={14} /></span>}
           <span className="ell wg-t">{data.title || <span className="t3">Título</span>}</span>
           {k === 'metrica' && data.sub && <span className="t3 ell" style={{ marginLeft: 'auto', fontSize: 11 }}>{data.sub}</span>}

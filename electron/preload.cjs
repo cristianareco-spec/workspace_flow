@@ -122,6 +122,7 @@ contextBridge.exposeInMainWorld('trama', {
     contas: (p) => ipcRenderer.invoke('dados:contas', p),
     serie: (src) => ipcRenderer.invoke('dados:serie', src),
     clickupTabela: (id) => ipcRenderer.invoke('dados:clickupTabela', id),
+    crmTabela: (p) => ipcRenderer.invoke('dados:crmTabela', p),
     clickupStatus: (task, status) => ipcRenderer.invoke('dados:clickupStatus', task, status),
     clickupCriar: (list, name) => ipcRenderer.invoke('dados:clickupCriar', list, name),
   },

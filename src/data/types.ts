@@ -165,7 +165,7 @@ export const PIN_CATS = ['geral', 'luz', 'clima', 'seguranca', 'energia', 'camer
 export type PinCat = (typeof PIN_CATS)[number];
 export type PinData = { label?: string; icon?: string; cat?: PinCat; color?: ColorName | 'tinta'; status?: string; on?: boolean } & ElStyle;
 /** Widget de painel: métrica, gráficos, medidor, interruptor, nível e lista de status. */
-export const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status', 'anel', 'ranking', 'pessoa', 'cartaz', 'midia', 'cultivos', 'funil', 'persona', 'calendario', 'rosca'] as const;
+export const WIDGET_KINDS = ['metrica', 'barras', 'linha', 'medidor', 'interruptor', 'nivel', 'status', 'anel', 'ranking', 'pessoa', 'cartaz', 'midia', 'cultivos', 'funil', 'persona', 'calendario', 'rosca', 'agenda', 'habito', 'mes', 'dia'] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 export type WidgetData = {
   kind: WidgetKind; title: string; sub?: string; icon?: string; value?: number; unit?: string; min?: number; max?: number;

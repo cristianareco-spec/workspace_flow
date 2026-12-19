@@ -20,7 +20,7 @@ export function DataSourceRow({ id, d }: { id: string; d: WidgetData }) {
   const fontes = useMemo(() => boardSources(nodes), [nodes.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const base = src?.p === 'quadro' && src.conta ? rowsOf(nodes, src.conta) : null;
   /** Título sugerido a partir da origem ("Chamados dos moradores"). */
-  const autoTitle = (conta?: string) => { const b = conta ? rowsOf(nodes, conta) : null; return b ? b.nome.replace(/^(Notion|ClickUp|Checklist) · /, '') : ''; };
+  const autoTitle = (conta?: string) => { const b = conta ? rowsOf(nodes, conta) : null; return b ? b.nome.replace(/^(Notion|ClickUp|CRM|Checklist) · /, '') : ''; };
   /** Liga a origem ao gráfico com uma linha tracejada "DADOS" (uma só por gráfico). */
   const linkFrom = (from: string) => {
     const old = rf.getEdges().filter((e) => e.target === id && ((e.data as { label?: string })?.label === 'DADOS' || e.source === from));

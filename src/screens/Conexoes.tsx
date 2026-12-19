@@ -155,7 +155,7 @@ export function MinhaConta() {
 }
 
 /* ---------- Dados conectados: Meta Ads, Google Ads, ClickUp ---------- */
-type Fonte = { id: 'meta' | 'gads' | 'clickup'; name: string; color: string; what: string; how: string; link: string; fields: { k: string; label: string; ph: string }[] };
+type Fonte = { id: 'meta' | 'gads' | 'clickup' | 'hubspot' | 'pipedrive'; name: string; color: string; what: string; how: string; link: string; fields: { k: string; label: string; ph: string }[] };
 const FONTES: Fonte[] = [
   { id: 'meta', name: 'Meta Ads (Facebook e Instagram)', color: '#0866FF', what: 'Investimento, alcance, cliques, leads, compras e ROAS por dia e por campanha.',
     how: 'No Gerenciador de Negócios: Configurações → Usuários do sistema → Gerar token (permissão ads_read).', link: 'https://business.facebook.com/settings/system-users',
@@ -166,6 +166,12 @@ const FONTES: Fonte[] = [
   { id: 'clickup', name: 'ClickUp', color: '#7B68EE', what: 'Listas de tarefas como card (tabela e quadro), mudar status, criar tarefas e gráficos de progresso.',
     how: 'No ClickUp: avatar → Configurações → Apps → API Token (começa com pk_).', link: 'https://app.clickup.com/settings/apps',
     fields: [{ k: 'token', label: 'Token pessoal', ph: 'pk_…' }] },
+  { id: 'hubspot', name: 'HubSpot (CRM)', color: '#FF7A59', what: 'Negócios do funil de vendas como card de CRM: etapa, valor, responsável e fechamento. Só leitura.',
+    how: 'No HubSpot: Configurações → Integrações → Apps privados → criar app com o escopo crm.objects.deals.read e copiar o token.', link: 'https://app.hubspot.com/l/private-apps',
+    fields: [{ k: 'token', label: 'Token do app privado', ph: 'pat-…' }] },
+  { id: 'pipedrive', name: 'Pipedrive (CRM)', color: '#017737', what: 'Negócios do funil como card de CRM: etapa, valor, empresa, responsável e fechamento. Só leitura.',
+    how: 'No Pipedrive: foto do perfil → Preferências pessoais → API → Seu token pessoal de API.', link: 'https://app.pipedrive.com/settings/api',
+    fields: [{ k: 'token', label: 'Token pessoal de API', ph: '' }] },
 ];
 export function FontesDados() {
   const [st, setSt] = useState<Record<string, boolean>>({});
@@ -180,6 +186,7 @@ export function FontesDados() {
       setForm((x) => ({ ...x, [f.id]: {} }));
       await load();
       if (clear) { setMsg((m) => ({ ...m, [f.id]: 'Desconectado. A chave foi apagada do cofre.' })); return; }
+      if (f.id === 'hubspot' || f.id === 'pipedrive') { const t = await desktop!.dados.crmTabela(f.id); setMsg((m) => ({ ...m, [f.id]: `Conectado. ${t.rows.length} negócios encontrados. Agora coloque o card “CRM de vendas” no quadro.` })); return; }
       const contas = await desktop!.dados.contas(f.id);
       setMsg((m) => ({ ...m, [f.id]: `Conectado. ${contas.length} ${f.id === 'clickup' ? 'listas' : 'contas'} encontradas.` }));
     } catch (e) { setMsg((m) => ({ ...m, [f.id]: errText(e) })); }

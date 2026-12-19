@@ -377,6 +377,17 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Automações (n8n)**: passos do n8n no quadro (menu + › Automação), Enviar para o n8n ou Copiar/colar JSON, card do fluxo (liga/desliga, execuções, executar), 5 modelos em Automações e aviso quando falha. O n8n é da pessoa (Cloud ou `npx n8n`); o Trama não embute o n8n (licença Sustainable Use). Código: `electron/n8n.cjs`, `src/data/n8n.ts`, `AutomacaoCard.tsx`.
 - **MCP oficiais** prontos em Ajustes: Meta Ads, ClickUp, Google Ads e n8n.
 
+## Interface nova, CRM e dia a dia (0.18)
+
+- **Integrações**: tela "Conecte suas ferramentas" no primeiro acesso do app e na barra lateral. Cada conexão mostra o que o Trama pode e o que nunca faz (`src/screens/Integrar.tsx`).
+- **CRM de vendas**: card `crm` lê HubSpot, Pipedrive (só leitura, chave no cofre) ou base do Notion; indicadores, soma por etapa e avisos de negócio novo ou que mudou de etapa.
+- **Dia a dia**: cards Resumo do dia, Linha do tempo, Hábito e Calendário do mês (menu + › Dia a dia).
+- **Modelos** em Vendas e criação: CRM de vendas, Direção de arte e criação, Meu dia.
+- **Botão direito** em qualquer card e janela **Configurar card** (tipo, ligações, dados, status, pessoas, etiquetas, cor).
+- **Abas de espaços** no topo (Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+W) e **barra lateral** escura que recolhe.
+- **Conversa com a IA** em janela flutuante, que arrasta e expande.
+- **Movimento** em botões, páginas e janelas (respeita "reduzir movimento" do sistema). O funil fica solto no quadro, sem moldura.
+
 ## Atalhos do canvas
 
 V selecionar · H mão · E etapa · D decisão · N nota · T texto · R forma · A seta · L linha · P rascunho

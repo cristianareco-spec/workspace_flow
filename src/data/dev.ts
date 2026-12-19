@@ -6,7 +6,7 @@ import type { ColorName, ElStyle } from './types';
 import type { N8nExecution, NotionTable, PullRequest, TermPreset } from '../platform';
 import { STEPS, metaOf, newStep, stepByType, type StepData } from './n8n';
 
-export const DEV_KINDS = ['tela', 'agente', 'dado', 'terminal', 'aovivo', 'github', 'pr', 'notion', 'clickup', 'passo', 'n8n'] as const;
+export const DEV_KINDS = ['tela', 'agente', 'dado', 'terminal', 'aovivo', 'github', 'pr', 'notion', 'clickup', 'crm', 'passo', 'n8n'] as const;
 export type DevKind = (typeof DEV_KINDS)[number];
 export type Device = 'celular' | 'computador' | 'tablet';
 export type AgentTool = 'claude' | 'codex' | 'gemini' | 'cursor' | 'figma' | 'shadcn' | 'playground' | 'mcp' | 'api' | 'script';
@@ -27,7 +27,7 @@ export type DevData = {
   /* GitHub e PR */
   repo?: string; prs?: PullRequest[]; checked?: number; pr?: PullRequest; files?: { file: string; status: string; add: number; del: number }[];
   /* Base do Notion (cópia das linhas, visualização e agrupamento) */
-  nt?: NotionTable; ntView?: 'tabela' | 'quadro' | 'lista'; ntGroup?: string;
+  nt?: NotionTable; ntView?: 'tabela' | 'quadro' | 'lista'; ntGroup?: string; /** CRM conectado direto */ crmP?: 'hubspot' | 'pipedrive';
   /* Automação (n8n): passo do fluxo e card do fluxo no n8n */
   step?: StepData; wfId?: string; wfUrl?: string; wfActive?: boolean; wfName?: string; execs?: N8nExecution[]; sent?: number;
 } & ElStyle;
@@ -44,7 +44,7 @@ export const TERM_PRESETS: Record<TermPreset, { label: string; glyph: string; c:
 };
 
 export const DEVICE_SIZE: Record<Device, { w: number; h: number }> = { celular: { w: 200, h: 400 }, tablet: { w: 320, h: 420 }, computador: { w: 460, h: 320 } };
-export const DEV_SIZE: Record<DevKind, { w: number; h: number }> = { tela: DEVICE_SIZE.celular, agente: { w: 300, h: 230 }, dado: { w: 270, h: 200 }, terminal: { w: 560, h: 360 }, aovivo: { w: 320, h: 400 }, github: { w: 380, h: 420 }, pr: { w: 300, h: 210 }, notion: { w: 640, h: 420 }, clickup: { w: 640, h: 420 }, passo: { w: 230, h: 92 }, n8n: { w: 400, h: 380 } };
+export const DEV_SIZE: Record<DevKind, { w: number; h: number }> = { tela: DEVICE_SIZE.celular, agente: { w: 300, h: 230 }, dado: { w: 270, h: 200 }, terminal: { w: 560, h: 360 }, aovivo: { w: 320, h: 400 }, github: { w: 380, h: 420 }, pr: { w: 300, h: 210 }, notion: { w: 640, h: 420 }, clickup: { w: 640, h: 420 }, crm: { w: 760, h: 460 }, passo: { w: 230, h: 92 }, n8n: { w: 400, h: 380 } };
 
 export const TOOL_META: Record<AgentTool, { label: string; c: ColorName; glyph: string; run?: 'claude' | 'codex' | 'gemini' }> = {
   claude: { label: 'Claude', c: 'laranja', glyph: '✳', run: 'claude' },
@@ -115,6 +115,7 @@ export function newDev(kind: DevKind = 'tela', sample = true): DevData {
   if (kind === 'pr') return { kind, title: 'Pull request' };
   if (kind === 'notion') return { kind, title: 'Base do Notion', ntView: 'tabela' };
   if (kind === 'clickup') return { kind, title: 'Lista do ClickUp', ntView: 'quadro' };
+  if (kind === 'crm') return { kind, title: 'CRM de vendas', ntView: 'quadro' };
   if (kind === 'passo') return { kind, title: 'Webhook', color: 'roxo', step: { type: 'n8n-nodes-base.webhook', v: 2, params: { httpMethod: 'POST', path: 'trama-entrada' } } };
   if (kind === 'n8n') return { kind, title: 'Automação n8n' };
   if (!sample) return kind === 'tela' ? { kind, title: 'Tela', device: 'celular', blocks: DEFAULT_BLOCKS.celular } : kind === 'agente' ? { kind, title: 'Agente', tool: 'claude', color: 'laranja' } : { kind, title: 'dados', source: 'arquivo' };
@@ -154,7 +155,7 @@ export function devFromSpec(kind: DevKind, p: Rec, base: Partial<DevData> = {}):
     const pr = pick(p.ferramenta, Object.keys(TERM_PRESETS) as TermPreset[], { 'claude code': 'claude', chatgpt: 'codex', openai: 'codex', 'cursor-agent': 'cursor', bash: 'shell', powershell: 'shell', terminal: 'shell' });
     if (pr && kind === 'terminal') d.preset = pr;
     const repo = str(p.repositorio); if (repo && /^[\w.-]+\/[\w.-]+$/.test(repo)) d.repo = repo;
-  } else if (kind === 'notion' || kind === 'clickup') {
+  } else if (kind === 'notion' || kind === 'clickup' || kind === 'crm') {
     const v = pick(p.visualizacao, ['tabela', 'quadro', 'lista'] as const, { board: 'quadro', kanban: 'quadro', table: 'tabela', list: 'lista' }); if (v) d.ntView = v;
     const g = str(p.agrupar_por); if (g) d.ntGroup = g;
     // Base de exemplo (modelos): colunas {nome, tipo, opcoes} e linhas como listas de valores.
@@ -204,7 +205,7 @@ export function devToSpec(d: DevData): Rec {
   else if (d.kind === 'aovivo') Object.assign(o, { ...(d.root ? { pasta: d.root } : {}), acompanhando: !!d.watching, ...(d.branch ? { ramo: d.branch } : {}), novidades: (d.feed ?? []).slice(0, 12).map((f) => f.t) });
   else if (d.kind === 'github') Object.assign(o, { repositorio: d.repo ?? '', ...(d.prs?.length ? { prs: d.prs.slice(0, 10).map((p) => `#${p.number} ${p.title} (${p.state}${p.checks?.fail ? ', CI falhou' : ''}${p.review ? ', ' + p.review : ''})`) } : {}) });
   else if (d.kind === 'pr') Object.assign(o, { ...(d.repo ? { repositorio: d.repo } : {}), ...(d.pr ? { pr: `#${d.pr.number} ${d.pr.title}`, ramo: d.pr.branch } : {}), arquivos: (d.files ?? []).slice(0, 30).map((f) => f.file) });
-  else if (d.kind === 'notion' || d.kind === 'clickup') Object.assign(o, { visualizacao: d.ntView ?? 'tabela', ...(d.nt ? { base: d.nt.title, colunas: d.nt.props.map((p) => p.name), linhas: d.nt.rows.slice(0, 60).map((r) => d.nt!.props.map((p) => r.cells[p.name] ?? '')), total_linhas: d.nt.rows.length } : { conectada: false }) });
+  else if (d.kind === 'notion' || d.kind === 'clickup' || d.kind === 'crm') Object.assign(o, { visualizacao: d.ntView ?? 'tabela', ...(d.nt ? { base: d.nt.title, colunas: d.nt.props.map((p) => p.name), linhas: d.nt.rows.slice(0, 60).map((r) => d.nt!.props.map((p) => r.cells[p.name] ?? '')), total_linhas: d.nt.rows.length } : { conectada: false }) });
   else if (d.kind === 'passo') Object.assign(o, { passo: STEPS.find((x) => x.type === d.step?.type)?.key ?? '', tipo_n8n: d.step?.type ?? '', parametros: d.step?.params ?? {}, ...(d.wfId ? { automacao_id: d.wfId, no_n8n: true } : {}) });
   else if (d.kind === 'n8n') Object.assign(o, { automacao_id: d.wfId ?? '', ligada: !!d.wfActive, ultimas_execucoes: (d.execs ?? []).slice(0, 8).map((x) => `${x.status} ${x.startedAt}`) });
   else if (d.kind === 'agente') Object.assign(o, { ferramenta: d.tool, prompt: d.prompt, entradas: d.inputs ?? [], saidas: d.outputs ?? [], ...(d.status ? { situacao: d.status } : {}), ...(d.out ? { ultima_resposta: d.out.slice(0, 600) } : {}) });

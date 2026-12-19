@@ -9,6 +9,7 @@ import { ChatDock, useChatUI } from './components/ChatDock';
 import { Recorder, useRec } from './components/Recorder';
 import { Conversas } from './components/Conversas';
 import { Avisos } from './components/Avisos';
+import { useTabKeys } from './components/SpaceTabs';
 import { Notice, notify } from './components/Notice';
 import { insertNode } from './ai/tools';
 import { Icon } from './components/ui';
@@ -21,6 +22,7 @@ import Pessoas from './screens/Pessoas';
 import Ajustes from './screens/Ajustes';
 import Ajuda from './screens/Ajuda';
 import Entrar from './screens/Entrar';
+import { Integrar } from './screens/Integrar';
 
 export default function App() {
   const theme = useTrama((s) => s.settings.theme);
@@ -32,6 +34,7 @@ export default function App() {
   useEffect(() => desktop?.mcp.onCall(handleMcp), []);
   const navigate = useNavigate();
   useEffect(() => { live.navigate = navigate; }, [navigate]);
+  useTabKeys();
   // Capturas do navegador interno entram no quadro aberto.
   useEffect(() => desktop?.browser.onCaptured((shot) => {
     const w = 480;
@@ -63,6 +66,7 @@ export default function App() {
         <Route path="/ajuda" element={<Ajuda />} />
       </Routes>
       <ChatDock />
+      <Integrar />
       <Conversas />
       <Avisos />
       <Recorder />

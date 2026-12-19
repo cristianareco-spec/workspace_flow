@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'motion/react';
 import { create } from 'zustand';
 import { useTrama } from '../data/store';
 import { desktop, type AgentId, type AgentInfo, type ChatMsg, type Provider, type ToolCall } from '../platform';
@@ -61,6 +61,11 @@ export function ChatDock() {
   const [running, setRunning] = useState<ToolCall[]>([]);
   const [error, setError] = useState('');
   const [hist, setHist] = useState(false);
+  // Janela flutuante: pequena no canto, ou expandida. Pode ser arrastada pelo cabeçalho.
+  const [big, setBig] = useState(() => localStorage.getItem('trama.chat.grande') === '1');
+  const drag = useDragControls();
+  const area = useRef<HTMLDivElement>(null);
+  const grow = () => setBig((b) => { localStorage.setItem('trama.chat.grande', b ? '0' : '1'); return !b; });
   const turnId = useRef('');
   const stopped = useRef(false);
   const list = useRef<HTMLDivElement>(null);
@@ -74,7 +79,6 @@ export function ChatDock() {
     desktop?.agents?.status().then(setAgents).catch(() => setAgents([]));
     window.setTimeout(() => input.current?.focus(), 60);
   }, [open, busy]);
-  useEffect(() => { document.documentElement.classList.toggle('chat-open', open); }, [open]);
   const pending = useRef('');
   useEffect(() => {
     if (!draft) return;
@@ -183,26 +187,27 @@ export function ChatDock() {
     : ['Monte o mapa completo desta implantação, com conteúdo pronto em cada etapa', 'Desenhe um fluxograma do processo de atendimento com decisões', 'Revise o mapa e sugira o que está faltando', 'Prepare o workspace da etapa selecionada com roteiro e checklist'];
 
   return (
+    <>
+    <div ref={area} className="chat-area" aria-hidden />
     <AnimatePresence>
       {open && (
         <motion.aside
-          className="chat-dock"
+          layout={!reduce}
+          drag dragControls={drag} dragListener={false} dragMomentum={false} dragElastic={0.06} dragConstraints={area}
+          className={`chat-dock${big ? ' big' : ''}`}
           role="complementary"
           aria-label="Conversa com a IA"
-          initial={reduce ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.98 }}
-          animate={{ opacity: 1, x: 0, scale: 1 }}
-          exit={reduce ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.98 }}
-          transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+          initial={reduce ? { opacity: 0 } : { opacity: 0, y: 28, scale: 0.9 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={reduce ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.94 }}
+          transition={{ type: 'spring', stiffness: 440, damping: 34 }}
         >
-          <header className="chat-hd">
+          <header className="chat-hd" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button, [role="combobox"], .sel')) drag.start(e); }}>
             <span className="chat-mark"><Icon name="spark" /></span>
             <div className="grow" style={{ minWidth: 0 }}>
               <div className="chat-title">{label}</div>
               <div className="chat-sub">{spaceName ? `Em ${spaceName}` : 'Todos os espaços'}</div>
             </div>
-            {choices.length > 1 && (
-              <Select className="ghost sm" label="Provedor" value={choice!} onChange={pick} options={choices} />
-            )}
             <div style={{ position: 'relative' }}>
               <button className="btn g i" aria-label="Conversas anteriores" title="Conversas anteriores" onClick={() => setHist((h) => !h)} disabled={!history.length}><Icon name="history" /></button>
               <AnimatePresence>
@@ -219,6 +224,7 @@ export function ChatDock() {
               </AnimatePresence>
             </div>
             <button className="btn g i" aria-label="Nova conversa" title="Nova conversa" onClick={fresh} disabled={busy || !msgs.length}><Icon name="plus" /></button>
+            <button className="btn g i" aria-label={big ? 'Diminuir a janela' : 'Expandir a janela'} title={big ? 'Diminuir' : 'Expandir'} onClick={grow}><Icon name={big ? 'minus' : 'fit'} /></button>
             <button className="btn g i" aria-label="Fechar" title="Fechar (Ctrl+J)" onClick={() => toggle(false)}><Icon name="x" /></button>
           </header>
 
@@ -259,16 +265,24 @@ export function ChatDock() {
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
               />
+              <div className="chat-in-bar">
+                <span className="chat-ctx" title="A IA enxerga este espaço e o que está selecionado"><Icon name="target" size={12} /><span className="ell">{spaceName ?? 'Todos os espaços'}</span></span>
+                {choices.length > 1
+                  ? <Select className="ghost sm chat-model" label="Qual IA responde" value={choice!} onChange={pick} options={choices} minWidth={230} />
+                  : <span className="chat-ctx"><Icon name="spark" size={12} />{label}</span>}
+                <span className="grow" />
               {busy ? (
                 <button type="button" className="btn i chat-send stop" aria-label="Parar" title="Parar" onClick={stop}><Icon name="stop" /></button>
               ) : (
                 <button type="submit" className="btn p i chat-send" aria-label="Enviar" disabled={!text.trim()}><Icon name="send" /></button>
               )}
+              </div>
             </form>
           )}
         </motion.aside>
       )}
     </AnimatePresence>
+    </>
   );
 }
 

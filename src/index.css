@@ -489,7 +489,7 @@ button.nav { border: 0; background: none; cursor: pointer; font-family: inherit;
 @keyframes cv-pop { from { transform: translateY(8px) scale(.9); opacity: 0; } }
 
 /* ---------- Avisos na tela (mensagens e deploys) ---------- */
-.av-stack { position: fixed; z-index: 90; left: 84px; bottom: 18px; width: 356px; max-width: calc(100vw - 32px); display: flex; flex-direction: column-reverse; gap: 10px; pointer-events: none; }
+.avs-stack { position: fixed; z-index: 90; left: 84px; bottom: 18px; width: 356px; max-width: calc(100vw - 32px); display: flex; flex-direction: column-reverse; gap: 10px; pointer-events: none; }
 .av-card { pointer-events: auto; position: relative; display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: start; padding: 13px 34px 13px 14px; border-radius: 16px; overflow: hidden;
   background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
   border: 1px solid color-mix(in srgb, var(--svc) 22%, var(--line));

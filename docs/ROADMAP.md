@@ -109,6 +109,13 @@ Decisão do dono: por enquanto tudo fica no GitHub e no computador, offline. Nad
 - [x] Tela Entrar: conta do dono na primeira abertura, perfis da equipe, PIN opcional guardado embaralhado (PBKDF2), Sair.
 - [x] Papéis locais: Dono (tudo, não pode ser removido), Admin, Editor, Leitor (quadro só leitura).
 
+## 0.18 — Interface nova, integrações, CRM de vendas e dia a dia (sem servidor, ainda não publicada)
+
+- Tela de integrações com permissões claras; barra lateral recolhível; abas de espaços; menu do botão direito; janela Configurar card; conversa com a IA flutuante; movimento geral.
+- CRM: HubSpot e Pipedrive só leitura (testados contra respostas falsas, não com conta real), Notion como CRM. Salesforce fica para depois (hoje: CSV ou MCP).
+- Cards do dia a dia (resumo, linha do tempo, hábito, calendário) e modelos de vendas e de direção de arte.
+- Funil sem moldura de card.
+
 ## 0.17.0 — Conversas, avisos, dados reais, gestão de projetos e automações n8n (sem servidor, publicada; inclui a 0.16)
 
 - [x] Painel Conversas com 14 serviços em sessão isolada; Abrir no Chrome (o Electron já é Chromium e segue atualizado)

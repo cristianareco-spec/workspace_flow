@@ -6,6 +6,7 @@
 //   valor de volta, só "conectado / não conectado".
 // - Cada chave só é enviada para o endereço oficial do próprio serviço (graph.facebook.com,
 //   googleads.googleapis.com / oauth2.googleapis.com, api.clickup.com).
+// - CRM (HubSpot em api.hubapi.com, Pipedrive em api.pipedrive.com): só LEITURA dos negócios.
 // - Anúncios: só LEITURA (relatórios). ClickUp: leitura e, quando a pessoa pede no card, mudar o
 //   status de uma tarefa ou criar uma tarefa.
 const { ipcMain } = require('electron');
@@ -307,11 +308,72 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     return { fonte: 'Planilha', total: sum(serie), serie: serie.slice(-60), rotulos: itens.map((i) => i.nome).slice(-60), itens: itens.slice(0, 30), funil: itens.slice(0, 6), colunas: head };
   }
 
+  /* ---------------- CRM: HubSpot e Pipedrive (só leitura dos negócios) ---------------- */
+  const CRM_COLORS = ['gray', 'blue', 'purple', 'yellow', 'orange', 'pink', 'green', 'red'];
+  const money = (v) => (num(v) ? num(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) : '');
+  async function crmGet(url, headers, nome) {
+    const r = await req(url, { headers });
+    if (r.status === 401 || r.status === 403) throw new Error(`O ${nome} recusou a chave. Confira em Ajustes → Dados conectados.`);
+    if (r.status === 429) throw new Error(`O ${nome} pediu uma pausa. Tente de novo em instantes.`);
+    if (!r.ok) throw new Error(`O ${nome} respondeu ${r.status}.`);
+    return r.body;
+  }
+  async function hubspotTabela() {
+    const token = keys().hubspot?.token;
+    if (!token) throw new Error('Conecte o HubSpot em Ajustes → Dados conectados.');
+    const h = { Authorization: `Bearer ${token}` };
+    const base = 'https://api.hubapi.com';
+    const [pipes, owners] = await Promise.all([
+      crmGet(`${base}/crm/v3/pipelines/deals`, h, 'HubSpot'),
+      crmGet(`${base}/crm/v3/owners?limit=200`, h, 'HubSpot').catch(() => ({ results: [] })),
+    ]);
+    const stages = new Map(); const order = [];
+    for (const p of pipes.results || []) for (const s of (p.stages || []).sort((a, b) => num(a.displayOrder) - num(b.displayOrder))) { if (!stages.has(s.id)) { stages.set(s.id, s.label); order.push(s.label); } }
+    const who = new Map((owners.results || []).map((o) => [String(o.id), [o.firstName, o.lastName].filter(Boolean).join(' ') || o.email || '']));
+    const deals = []; let after = '';
+    for (let page = 0; page < 3; page++) {
+      const d = await crmGet(`${base}/crm/v3/objects/deals?limit=100&properties=dealname,amount,dealstage,closedate,hubspot_owner_id${after ? `&after=${encodeURIComponent(after)}` : ''}`, h, 'HubSpot');
+      deals.push(...(d.results || []));
+      after = d.paging?.next?.after || '';
+      if (!after) break;
+    }
+    const names = [...new Set(order)];
+    const props = [
+      { name: 'Negócio', type: 'title' },
+      { name: 'Etapa', type: 'status', options: names.map((n, i) => ({ name: n, color: /ganh|won|fechado e ganho/i.test(n) ? 'green' : /perd|lost/i.test(n) ? 'red' : CRM_COLORS[i % 6] })) },
+      { name: 'Valor', type: 'number' }, { name: 'Responsável', type: 'people' }, { name: 'Fechamento', type: 'date' },
+    ];
+    const rows = deals.map((d) => ({
+      id: String(d.id), url: '',
+      cells: { 'Negócio': d.properties?.dealname || 'Sem nome', Etapa: stages.get(d.properties?.dealstage) || '', Valor: money(d.properties?.amount), 'Responsável': who.get(String(d.properties?.hubspot_owner_id || '')) || '', Fechamento: d.properties?.closedate ? br(String(d.properties.closedate).slice(0, 10)) + '/' + String(d.properties.closedate).slice(0, 4) : '' },
+    }));
+    return { id: 'hubspot', title: 'Negócios do HubSpot', url: 'https://app.hubspot.com/', props, rows, at: Date.now(), more: !!after };
+  }
+  async function pipedriveTabela() {
+    const token = keys().pipedrive?.token;
+    if (!token) throw new Error('Conecte o Pipedrive em Ajustes → Dados conectados.');
+    const h = { 'x-api-token': token };
+    const base = 'https://api.pipedrive.com/v1';
+    const [st, dl] = await Promise.all([crmGet(`${base}/stages`, h, 'Pipedrive'), crmGet(`${base}/deals?status=all_not_deleted&limit=300`, h, 'Pipedrive')]);
+    const stages = new Map((st.data || []).sort((a, b) => num(a.order_nr) - num(b.order_nr)).map((s) => [s.id, s.name]));
+    const names = [...new Set(stages.values()), 'Ganho', 'Perdido'];
+    const props = [
+      { name: 'Negócio', type: 'title' },
+      { name: 'Etapa', type: 'status', options: names.map((n, i) => ({ name: n, color: n === 'Ganho' ? 'green' : n === 'Perdido' ? 'red' : CRM_COLORS[i % 6] })) },
+      { name: 'Valor', type: 'number' }, { name: 'Empresa', type: 'rich_text' }, { name: 'Responsável', type: 'people' }, { name: 'Fechamento', type: 'date' },
+    ];
+    const rows = (dl.data || []).map((d) => ({
+      id: String(d.id), url: '',
+      cells: { 'Negócio': d.title || 'Sem nome', Etapa: d.status === 'won' ? 'Ganho' : d.status === 'lost' ? 'Perdido' : stages.get(d.stage_id) || '', Valor: money(d.value), Empresa: d.org_name || (d.org_id && d.org_id.name) || '', 'Responsável': d.owner_name || (d.user_id && d.user_id.name) || '', Fechamento: d.expected_close_date ? String(d.expected_close_date).split('-').reverse().join('/') : '' },
+    }));
+    return { id: 'pipedrive', title: 'Negócios do Pipedrive', url: 'https://app.pipedrive.com/', props, rows, at: Date.now(), more: !!dl.additional_data?.pagination?.more_items_in_collection };
+  }
+
   /* ---------------- IPC ---------------- */
   ipcMain.handle('dados:status', (e) => {
     trusted(e);
     const k = keys();
-    return { meta: !!k.meta?.token, gads: !!(k.gads?.devToken && k.gads?.refreshToken), clickup: !!k.clickup?.token, csv: true };
+    return { meta: !!k.meta?.token, gads: !!(k.gads?.devToken && k.gads?.refreshToken), clickup: !!k.clickup?.token, hubspot: !!k.hubspot?.token, pipedrive: !!k.pipedrive?.token, csv: true };
   });
   ipcMain.handle('dados:setKey', (e, provider, value) => {
     trusted(e);
@@ -322,6 +384,8 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     if (provider === 'meta') { if (v && s(v.token)) d.meta = { token: s(v.token) }; else delete d.meta; }
     else if (provider === 'clickup') {
       if (v && s(v.token)) { if (!/^pk_[\w-]{10,}$/.test(s(v.token))) throw new Error('O token pessoal do ClickUp começa com pk_.'); d.clickup = { token: s(v.token) }; } else delete d.clickup;
+    } else if (provider === 'hubspot' || provider === 'pipedrive') {
+      if (v && s(v.token)) { if (s(v.token).length < 16 || /\s/.test(s(v.token))) throw new Error('Essa chave parece incompleta.'); d[provider] = { token: s(v.token) }; } else delete d[provider];
     } else if (provider === 'gads') {
       if (v) {
         const old = d.gads || {};
@@ -348,6 +412,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     if (!out) throw new Error('Fonte desconhecida.');
     return { ...out, at: Date.now() };
   });
+  ipcMain.handle('dados:crmTabela', (e, provider) => { trusted(e); if (provider === 'hubspot') return hubspotTabela(); if (provider === 'pipedrive') return pipedriveTabela(); throw new Error('CRM desconhecido.'); });
   ipcMain.handle('dados:clickupTabela', (e, listId) => { trusted(e); return clickupTabela(String(listId)); });
   ipcMain.handle('dados:clickupStatus', async (e, taskId, status) => {
     trusted(e);

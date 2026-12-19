@@ -19,6 +19,7 @@ type Area = { id: string; t: string; s: string; icon: IconName; color: string; t
 export const AREAS: Area[] = [
   { id: 'dev', t: 'Dev e software', s: 'Telas, fluxos, agentes de IA e o código real', icon: 'monitor', color: '#7C4DFF', tpl: ['dv-estacao', 'dv-app', 'dv-cadastro', 'dv-pipeline', 'dv-player', 'a-web'] },
   { id: 'automacoes', t: 'Automações', s: 'Fluxos do n8n: leads, atendimento com IA, chamados, deploys e relatórios', icon: 'conn', color: '#EA4B71', tpl: ['au-lead', 'au-atendimento-ia', 'au-chamado', 'au-deploy', 'au-relatorio'] },
+  { id: 'vendas', t: 'Vendas e criação', s: 'CRM com funil e valores, direção de arte e painel do dia', icon: 'flag', color: '#F0603C', tpl: ['vd-crm', 'cr-direcao', 'dd-meudia', 'mk-funil'] },
   { id: 'gestao', t: 'Gestão de projetos', s: 'Condomínio, obra, escritório de arquitetura e software', icon: 'check', color: '#0F766E', tpl: ['gp-condominio', 'gp-obra', 'gp-arquitetura', 'gp-software', 'd-proj', 'n-time'] },
   { id: 'imovel', t: 'Imóvel e construção', s: 'Plantas, casa inteligente, obra e orçamento', icon: 'frame', color: '#F26B1D', tpl: ['i-apto', 'i-casa', 'i-smart', 'i-ficha', 'b-galpao', 'c3-torre'] },
   { id: 'solar', t: 'Energia solar', s: 'Usinas, baterias, rede e proposta comercial', icon: 'sun', color: '#2E9E4F', tpl: ['c3-solar', 'c3-pv', 'c3-bess', 'c3-comunidade', 'hud-cartaz-solar', 'b-solar'] },

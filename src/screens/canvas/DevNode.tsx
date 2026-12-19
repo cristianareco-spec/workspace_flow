@@ -197,7 +197,7 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
       </>
     );
   }
-  if (k === 'terminal' || k === 'aovivo' || k === 'github' || k === 'pr' || k === 'notion' || k === 'clickup' || k === 'n8n') {
+  if (k === 'terminal' || k === 'aovivo' || k === 'github' || k === 'pr' || k === 'notion' || k === 'clickup' || k === 'crm' || k === 'n8n') {
     /** Terminal → card Ao vivo da mesma pasta, ligado a ele. */
     const live = () => {
       const me = rf.getNode(id);
@@ -209,13 +209,13 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
     };
     return (
       <>
-        <Resizer selected={selected && !d.locked} minWidth={k === 'terminal' ? 320 : k === 'notion' || k === 'clickup' ? 360 : k === 'n8n' ? 320 : 240} minHeight={k === 'terminal' ? 200 : k === 'notion' || k === 'clickup' ? 240 : 160} />
+        <Resizer selected={selected && !d.locked} minWidth={k === 'terminal' ? 320 : k === 'notion' || k === 'clickup' || k === 'crm' ? 360 : k === 'n8n' ? 320 : 240} minHeight={k === 'terminal' ? 200 : k === 'notion' || k === 'clickup' || k === 'crm' ? 240 : 160} />
         <div className={`el dv-el dv-${k} sel-able${born}${k === 'terminal' ? ' dark' : ''}${selected ? ' on' : ''}`} style={{ width: W, height: H }} onDoubleClick={(e) => e.stopPropagation()}>
           <Ports />
           {k === 'terminal' ? <TerminalBody id={id} d={d} onLive={live} />
             : k === 'aovivo' ? <AoVivoBody id={id} d={d} w={W} />
               : k === 'github' ? <GithubBody id={id} d={d} w={W} />
-              : k === 'notion' || k === 'clickup' ? <NotionBody id={id} d={d} w={W} h={H} />
+              : k === 'notion' || k === 'clickup' || k === 'crm' ? <NotionBody id={id} d={d} w={W} h={H} />
               : k === 'n8n' ? <N8nBody id={id} d={d} w={W} />
                 : <PrBody d={d} />}
         </div>
