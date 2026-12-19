@@ -3,7 +3,7 @@
  * rótulos e linhas guia em HTML nítido, legenda numerada ao lado e faixa de etapas embaixo.
  * Botões: girar, vistas, estilo, rótulos. Duplo clique abre o estúdio (órbita livre e edição).
  */
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/ui';
 import { normScene, SCENE_STYLES, type SceneData } from '../../data/scene';
 import type { SceneAnchor } from '../../three/scene';
@@ -38,6 +38,10 @@ function requestShot(d: SceneData, w: number, h: number): Promise<Shot | null> {
     pump();
   });
 }
+
+/* Ao vivo: poucas cenas em movimento ao mesmo tempo (cada uma usa um contexto 3D do computador). */
+const VIVAS_MAX = 3;
+const vivas = new Set<string>();
 
 /** Rótulos sem se sobrepor: cada um sobe pela linha guia até achar espaço. */
 function layoutLabels(list: { id: string; ax: number; ay: number; t: string; s?: string }[], W: number) {
@@ -81,6 +85,25 @@ export const CenaNode = memo(function CenaNode({ id, data, selected, width, heig
     }, 60);
     return () => { alive = false; clearTimeout(t); };
   }, [d, imgW, imgH]);
+  // Ao vivo: monta o visualizador 3D dentro do card. O mouse não pega nele, então o card arrasta normal.
+  const palco = useRef<HTMLDivElement>(null);
+  const [aoVivo, setAoVivo] = useState(false);
+  const [cheio, setCheio] = useState(false);
+  const dRef = useRef(d); dRef.current = d;
+  const viewer = useRef<{ set(d: SceneData): void; dispose(): void } | null>(null);
+  useEffect(() => {
+    if (!d.vivo) { setCheio(false); return; }
+    if (vivas.size >= VIVAS_MAX && !vivas.has(id)) { setCheio(true); return; }
+    let alive = true;
+    vivas.add(id); setCheio(false);
+    import('../../three/scene').then((m) => {
+      if (!alive || !palco.current) return;
+      try { const v = m.createSceneViewer(palco.current); v.setAnimate(true); v.set(dRef.current); viewer.current = v; setAoVivo(true); }
+      catch { vivas.delete(id); setErr(true); }
+    });
+    return () => { alive = false; vivas.delete(id); viewer.current?.dispose(); viewer.current = null; setAoVivo(false); };
+  }, [d.vivo, id]);
+  useEffect(() => { viewer.current?.set(d); }, [d]);
   const dark = d.style === 'neon' || d.bg === 'escuro';
   const numbered = d.labels === 'numeros';
   const anchors = (shot?.anchors ?? []).filter((a) => a.visible);
@@ -111,16 +134,18 @@ export const CenaNode = memo(function CenaNode({ id, data, selected, width, heig
             </ol>
           )}
           <div className="cena-img" style={{ width: imgW, height: imgH }}>
-            {shot ? <img src={shot.url} alt={d.title} draggable={false} /> : <div className="cena-wait">{err ? 'Não foi possível desenhar o 3D neste computador.' : <><Icon name="cube" size={18} />Montando a cena…</>}</div>}
-            {shot && numbered && anchors.filter((a) => a.n && a.label).map((a) => (
+            {d.vivo && <div ref={palco} className="cena-vivo" aria-hidden />}
+            {aoVivo && <span className="cena-vivo-tag"><i />AO VIVO</span>}
+            {aoVivo ? null : shot ? <img src={shot.url} alt={d.title} draggable={false} /> : <div className="cena-wait">{err ? 'Não foi possível desenhar o 3D neste computador.' : <><Icon name="cube" size={18} />Montando a cena…</>}</div>}
+            {shot && !aoVivo && numbered && anchors.filter((a) => a.n && a.label).map((a) => (
               <u key={a.id} className={`cena-num${a.hi ? ' hi' : ''}`} style={{ left: a.x * imgW, top: a.y * imgH }}>{a.n}</u>
             ))}
-            {shot && labels.length > 0 && (
+            {shot && !aoVivo && labels.length > 0 && (
               <svg className="cena-lines" width={imgW} height={imgH} aria-hidden>
                 {labels.map((l) => <g key={l.id}><line x1={l.ax} y1={l.ay} x2={Math.max(l.x + 8, Math.min(l.x + l.w - 8, l.ax))} y2={l.y + l.h} /><circle cx={l.ax} cy={l.ay} r={2.6} /></g>)}
               </svg>
             )}
-            {shot && labels.map((l) => {
+            {shot && !aoVivo && labels.map((l) => {
               const a = anchors.find((x) => x.id === l.id);
               return <div key={l.id} className={`cena-lab${a?.hi ? ' hi' : ''}`} style={{ left: l.x, top: l.y, width: l.w }}><b>{l.t}</b>{l.s && <span>{l.s}</span>}</div>;
             })}
@@ -143,6 +168,7 @@ export const CenaNode = memo(function CenaNode({ id, data, selected, width, heig
             <span className="sep" />
             <button onClick={nextStyle} title="Trocar estilo">{SCENE_STYLES.find((s) => s.v === d.style)?.t}</button>
             <button onClick={() => update(id, { labels: d.labels === 'nomes' ? 'numeros' : d.labels === 'numeros' ? 'off' : 'nomes' })} title="Rótulos: nomes, números ou nenhum">{d.labels === 'nomes' ? 'Nomes' : d.labels === 'numeros' ? 'Números' : 'Sem rótulos'}</button>
+            <button className={d.vivo ? 'on' : ''} aria-pressed={!!d.vivo} onClick={() => update(id, { vivo: !d.vivo })} title={cheio ? `Só ${VIVAS_MAX} cenas ficam ao vivo ao mesmo tempo. Desligue outra para ligar esta.` : 'Mostrar a cena em movimento aqui no quadro'}>{cheio ? 'Ao vivo (cheio)' : 'Ao vivo'}</button>
             <button className="pri" onClick={() => openCena(id)}><Icon name="cube" size={13} />Abrir em 3D</button>
           </div>
         )}

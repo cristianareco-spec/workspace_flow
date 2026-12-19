@@ -71,6 +71,8 @@ export type SceneData = {
   bg?: 'nenhum' | 'claro' | 'escuro';
   /** Foto de fundo atrás da cena (a cena é desenhada sem fundo por cima). */
   bgImg?: string;
+  /** Ao vivo: o card do quadro mostra a cena em movimento (esteiras e veículos), não uma foto. */
+  vivo?: boolean;
 };
 
 export const SCENE_STYLES: { v: SceneStyle; t: string; d: string }[] = [

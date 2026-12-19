@@ -225,6 +225,13 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.25 — Rede, aparência e cena ao vivo (em preparo, não publicada)
+
+- Feito: visão Rede (um espaço ou todos), aparência Branco/Preto puros e pontos, cena 3D ao vivo no card, correções do perfil e das barras de rolagem.
+- Falta conferir no app do Windows: cor da janela no Preto/Branco, desempenho da Rede com espaço grande de verdade, cena ao vivo com placa de vídeo real.
+- Avaliado e não adotado inteiro: `nexu-io/opengame` (estúdio de jogos por IA, 458 MB, preso à nuvem deles; não tem gráficos nem grafo). Vale como referência de técnica para a cena 3D: sombras de contato e céu (VisualKit), sombras recalculadas só quando algo muda, partículas (VfxKit). Licença Apache-2.0; manter o NOTICE se algum trecho for copiado. O catálogo de animações dele tem direitos de terceiros: não usar.
+- Depois: quantidade real mexendo na cena (estoque → pilha de caixas); guardar posição dos pontos da Rede; ligações por menção (`[[nome]]`) entre notas; técnicas do VisualKit na cena; tela do gestor e conta de empresa (precisa de servidor, ainda não autorizado); terminal com muitas abas (aguarda o teste de dev).
+
 ## 0.24 — Construir peça por peça, equipe e arquivar (publicada na 0.24.0)
 
 - Feito: peças de construção na Cena 3D com medidas, elevação, giro livre e material; desmontar construção pronta; esteira e veículos animados; perfil da pessoa; subtarefas no card; arquivar/excluir espaço; cartões de transferência; Guia redesenhado.

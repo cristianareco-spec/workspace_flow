@@ -1,3 +1,4 @@
+import { FundoBotao } from '../../components/Fundo';
 import { useConversas } from '../../components/Conversas';
 import { atalho } from '../../data/atalho';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -15,7 +16,7 @@ import { Select } from '../../components/Select';
 import { SpaceTabs } from '../../components/SpaceTabs';
 
 /* ---------- Barra superior (48px) ---------- */
-export type View = 'mapa' | 'cronograma' | 'trilha';
+export type View = 'mapa' | 'cronograma' | 'trilha' | 'rede';
 
 export function TopBar({ space, step, onRename, people, online, view, setView, onSearch, onPresent, onShare }: {
   space: Space; step?: { title: string; n: string; onBack: () => void }; onRename: (v: string) => void; people: string[]; online: string[];
@@ -54,6 +55,7 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
         <button className={view === 'mapa' ? 'on' : ''} onClick={() => setView('mapa')}><Icon name="grid" />Mapa</button>
         <button className={view === 'cronograma' ? 'on' : ''} onClick={() => setView('cronograma')}><Icon name="cal" />Cronograma</button>
         <button className={view === 'trilha' ? 'on' : ''} onClick={() => setView('trilha')}><Icon name="route" />Trilha</button>
+        <button className={view === 'rede' ? 'on' : ''} onClick={() => setView('rede')}><Icon name="share" />Rede</button>
       </div>}
       <div className="row" style={{ gap: 8 }}>
         <span className="av-stack">
@@ -62,6 +64,7 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
           ))}
         </span>
         <button className="btn g i" aria-label={`Buscar ${atalho('K')}`} title={`Buscar (${atalho('K')})`} onClick={onSearch}><Icon name="search" /></button>
+        <FundoBotao />
         <button className="btn" onClick={onPresent}><Icon name="play" />Apresentar</button>
         <button className="btn p" onClick={onShare}><Icon name="share" />Compartilhar</button>
       </div>

@@ -18,6 +18,53 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'rede', title: 'Rede: o espaço como um cérebro de pontos ligados', icon: 'share', version: '0.25',
+    what: 'A visão Rede mostra cada card, nota, etapa e pessoa como um ponto, e cada ligação como um fio. Serve para enxergar o todo quando o espaço cresce: o que está no centro, o que ficou solto e o que conversa com o quê.',
+    img: '/guia/rede.png', imgAlt: 'Visão Rede em fundo preto: pontos coloridos ligados por fios, um ponto escolhido com as ligações acesas e o painel com o botão Abrir no mapa',
+    steps: [
+      'No topo do espaço, clique em Rede (ao lado de Mapa, Cronograma e Trilha).',
+      'Passe o mouse num ponto para acender as ligações dele. Clique para abrir o painel com o nome, o tipo e a lista de ligações.',
+      'Abrir no mapa leva você direto ao card, já centralizado. Dois cliques no ponto fazem o mesmo.',
+      'Troque Este espaço por Todos os espaços para ver tudo o que existe no Trama numa rede só. As pessoas ligam os espaços entre si.',
+      'Use a busca para acender só os pontos com aquele texto.',
+    ],
+    keys: [['Rolar', 'zoom'], ['Arrastar o fundo', 'mover a rede'], ['Arrastar um ponto', 'puxar e reorganizar'], ['Enter', 'abrir o ponto escolhido'], ['+ e -', 'zoom pelo teclado']],
+    tips: [
+      'O tamanho do ponto mostra quantas ligações ele tem. Ponto grande é assunto central.',
+      'Pontos na borda, sem fio, são cards soltos: bons candidatos a ligar ou apagar.',
+      'A rede é calculada na hora a partir dos seus quadros. Nada é guardado à parte, então nunca fica desatualizada.',
+      'O cálculo é do próprio Trama e aguenta milhares de pontos.',
+    ],
+    ideas: ['Segundo cérebro de anotações', 'Mapa de dependências', 'Quem cuida do quê', 'Achar cards esquecidos'],
+  },
+  {
+    id: 'aparencia', title: 'Aparência: preto de verdade, branco de verdade, com ou sem pontos', icon: 'palette', version: '0.25',
+    what: 'Quatro aparências: Claro, Branco, Escuro e Preto. O Preto é preto mesmo, sem tom azulado, e o Branco é branco puro. Os pontos do fundo do quadro ligam e desligam.',
+    img: '/guia/aparencia.png', imgAlt: 'Quadro em fundo preto com o seletor de aparência aberto, mostrando Claro, Branco, Escuro e Preto e a opção de pontos',
+    steps: [
+      'No topo do espaço, clique no ícone de paleta (ao lado da busca).',
+      'Escolha Claro, Branco, Escuro ou Preto. A troca vale para o app inteiro.',
+      'Marque ou desmarque Pontos no fundo do quadro para ter o fundo pontilhado ou liso.',
+      'A mesma escolha fica em Ajustes, em Perfil e aparência.',
+    ],
+    tips: ['A escolha fica guardada e volta igual ao reabrir o app.', 'No Preto, os cards ficam em cinza bem escuro para destacar do fundo.'],
+  },
+  {
+    id: 'cena-vivo', title: 'Cena 3D ao vivo dentro do card', icon: 'cube', version: '0.25',
+    what: 'O card da Cena 3D pode mostrar a cena em movimento no próprio quadro, sem abrir o estúdio: caixas na esteira e veículos nas rotas.',
+    img: '/guia/cena-vivo.png', imgAlt: 'Card de cena 3D de logística no quadro com o selo AO VIVO e o botão Ao vivo ligado',
+    steps: [
+      'Clique no card da cena para selecionar.',
+      'Na barra do card, clique em Ao vivo. Aparece o selo AO VIVO e a cena começa a se mexer.',
+      'Clique de novo em Ao vivo para voltar à foto parada.',
+    ],
+    tips: [
+      'Até 3 cenas ficam ao vivo ao mesmo tempo, para não pesar o computador. A quarta avisa que está cheio.',
+      'Para algo se mexer, a cena precisa de uma esteira ou de um veículo ligado por uma ligação do tipo Rota.',
+      'Para editar, continue usando Abrir em 3D.',
+    ],
+  },
+  {
     id: 'cena-kit', title: 'Cena 3D: montar peça por peça e ver funcionando', icon: 'cube', version: '0.24',
     what: 'Em vez de colar um prédio pronto, você levanta a construção com peças soltas: piso, paredes, pilares, vigas, telhado, blocos e placas solares uma a uma. Cada peça tem a sua medida, altura e giro. Com Animar ligado, as caixas andam na esteira e os veículos percorrem as rotas.',
     img: '/guia/cena-kit.png', imgAlt: 'Estúdio da cena 3D com um galpão montado com piso, paredes, uma parede de blocos, laje com placas solares, esteira com caixas e um caminhão andando pela rota',

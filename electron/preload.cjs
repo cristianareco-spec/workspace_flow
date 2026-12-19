@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('trama', {
   desktop: true,
   platform: process.platform,
-  win: { theme: (t) => ipcRenderer.send('win:theme', t) },
+  win: { theme: (t, puro) => ipcRenderer.send('win:theme', t, !!puro) },
   state: {
     load: () => ipcRenderer.sendSync('state:load'),
     save: (json) => ipcRenderer.send('state:save', json),

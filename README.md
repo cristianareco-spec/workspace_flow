@@ -403,6 +403,14 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
+## Rede, aparência e cena ao vivo (0.25, em preparo)
+
+- **Rede**: quarta visão do espaço (Mapa, Cronograma, Trilha, Rede). Cada card, nota, etapa e pessoa vira um ponto; cada ligação, um fio. Vale para um espaço ou para todos. Simulação de forças própria (`src/graph/rede.ts`, Barnes-Hut), desenhada em canvas, testada com 5.000 pontos.
+- **Aparência**: Claro, Branco (puro), Escuro e Preto (puro, sem azulado), e pontos do fundo ligáveis. Botão de paleta no topo do espaço e em Ajustes.
+- **Cena 3D ao vivo no card**: botão "Ao vivo" mostra a cena em movimento no quadro (até 3 ao mesmo tempo).
+- **Correções**: perfil da pessoa sempre inteiro dentro da janela, campo "sobre" cresce com o texto, selo Dono legível no escuro; barras de rolagem finas e discretas no app inteiro.
+- Testes: `tests/rede-0.25.mjs`, `tests/rede-tela-0.25.mjs`, `tests/cena-vivo-0.25.mjs`, `tests/perfil-0.25.mjs`.
+
 ## Construir peça por peça, equipe e arquivar (0.24)
 
 - **Cena 3D, peças de construção**: bloco, parede (lisa, com porta, com janela), piso/laje, telhado (uma e duas águas), pilar, viga, escada, placa solar avulsa e caixa. Cada peça tem largura, altura e profundidade próprias, elevação, giro livre e material. **Desmontar em peças** troca uma casa, galpão ou prédio pronto por piso, paredes e cobertura soltos.

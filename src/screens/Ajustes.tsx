@@ -1,3 +1,4 @@
+import { FundoOpcoes } from '../components/Fundo';
 import { useEffect, useState } from 'react';
 import { useTrama } from '../data/store';
 import { PageHeader, Shell } from '../components/Shell';
@@ -75,8 +76,6 @@ function Perfil() {
   const me = useTrama((s) => s.me);
   const person = useTrama((s) => s.people[s.me]);
   const setMyName = useTrama((s) => s.setMyName);
-  const theme = useTrama((s) => s.settings.theme);
-  const setSettings = useTrama((s) => s.setSettings);
   return (
     <section className="cfg-sec">
       <Head title="Perfil e aparência" sub="Seu nome aparece como responsável nas etapas que você cria." />
@@ -88,11 +87,8 @@ function Perfil() {
               onBlur={(e) => e.currentTarget.value.trim() && setMyName(e.currentTarget.value.trim())}
               onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
           </span>
-          <span className="t3">Tema</span>
-          <span className="seg" style={{ justifySelf: 'start' }}>
-            <button className={theme === 'light' ? 'on' : ''} onClick={() => setSettings({ theme: 'light' })}>Claro</button>
-            <button className={theme === 'dark' ? 'on' : ''} onClick={() => setSettings({ theme: 'dark' })}>Escuro</button>
-          </span>
+          <span className="t3">Aparência</span>
+          <FundoOpcoes />
         </div>
       </div>
     </section>

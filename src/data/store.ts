@@ -15,6 +15,10 @@ export type Settings = {
   /** Chat pela conta da pessoa (Claude Code, Codex, Gemini CLI) em vez da chave de API. */
   chatVia?: AgentId;
   theme: 'light' | 'dark';
+  /** Tom puro: branco de verdade no claro, preto de verdade (sem azulado) no escuro. */
+  puro?: boolean;
+  /** Pontos no fundo do quadro. Ligado quando ausente. */
+  pontos?: boolean;
   /** Estilo usado nos próximos elementos desenhados (como no Excalidraw). */
   draw?: DrawDefaults;
   /** Encaixe na grade e nos outros elementos. */

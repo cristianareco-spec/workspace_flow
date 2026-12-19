@@ -49,6 +49,7 @@ import { newScene, type SceneData } from '../../data/scene';
 import { newBuild, type BuildData, type BuildKind } from '../../data/build';
 import { inkVar } from './sketch';
 import { EdgeMarkers, edgeTypes } from './edges';
+import { RedeView } from './Rede';
 import { Inspector, MapAndZoom, margemLivre, QUICK, QuickMenu, StructurePanel, TopBar, Toolbar, type QuickKind, type Tool, type View } from './Chrome';
 import { AiPanel, type Turn } from './AiPanel';
 import { Cronograma, TrilhaView, orderedPhases } from './views';
@@ -1648,6 +1649,13 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         {view === 'cronograma' && (
           <Cronograma space={space} nodes={nodes} edges={edges} onUpdate={update} onNewNote={newNote}
             onPick={(id) => { setView('mapa'); window.setTimeout(() => pick(id), 60); }} />
+        )}
+        {view === 'rede' && (
+          <RedeView spaceId={spaceId} onAbrir={(esp, quadro, ref) => {
+            if (quadro === (stepId ? `${spaceId}~${stepId}` : spaceId)) { setView('mapa'); if (ref) window.setTimeout(() => pick(ref), 80); return; }
+            const sub = quadro.includes('~') ? `/etapa/${quadro.slice(quadro.indexOf('~') + 1)}` : '';
+            navigate(`/espacos/${esp}${sub}${ref ? `?node=${encodeURIComponent(ref)}` : ''}`);
+          }} />
         )}
         {view === 'trilha' && (
           <TrilhaView key={spaceId} space={space} nodes={nodes} onUpdate={update} onMap={() => setView('mapa')}

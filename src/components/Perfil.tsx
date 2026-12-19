@@ -37,9 +37,17 @@ function Cartao({ id, x, y, fechar }: { id: string; x: number; y: number; fechar
   const [pos, setPos] = useState({ left: x, top: y });
   const [nova, setNova] = useState('');
 
+  // Posição: cabe sempre na janela. Mede a altura real (não a do efeito de entrada) e refaz quando o conteúdo muda.
   useLayoutEffect(() => {
-    const r = caixa.current?.getBoundingClientRect(); if (!r) return;
-    setPos({ left: Math.max(12, Math.min(x - r.width / 2, window.innerWidth - r.width - 12)), top: Math.max(12, Math.min(y, window.innerHeight - r.height - 12)) });
+    const el = caixa.current; if (!el) return;
+    const por = () => {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      setPos({ left: Math.max(12, Math.min(x - w / 2, window.innerWidth - w - 12)), top: Math.max(12, Math.min(y, window.innerHeight - h - 12)) });
+    };
+    por();
+    const ro = new ResizeObserver(por); ro.observe(el);
+    window.addEventListener('resize', por);
+    return () => { ro.disconnect(); window.removeEventListener('resize', por); };
   }, [x, y]);
   useEffect(() => {
     const fora = (e: PointerEvent) => { if (!caixa.current?.contains(e.target as Node)) fechar(); };
@@ -70,7 +78,7 @@ function Cartao({ id, x, y, fechar }: { id: string; x: number; y: number; fechar
         ? <input className="perfil-campo" defaultValue={p.cargo ?? ''} placeholder="Cargo (ex.: Designer de produto)" aria-label="Cargo" onBlur={(e) => updatePerson(id, { cargo: e.target.value.trim() || undefined })} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }} />
         : p.cargo && <span className="t2 perfil-cargo">{p.cargo}</span>}
       {pode
-        ? <textarea className="perfil-campo" rows={2} defaultValue={p.sobre ?? ''} placeholder="Uma linha sobre a pessoa: no que é boa, o que cuida" aria-label="Sobre" onBlur={(e) => updatePerson(id, { sobre: e.target.value.trim() || undefined })} onKeyDown={(e) => e.stopPropagation()} />
+        ? <textarea className="perfil-campo perfil-sobre-ed" rows={1} ref={(el) => { if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; } }} onInput={(e) => { const el = e.currentTarget; el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; }} defaultValue={p.sobre ?? ''} placeholder="Uma linha sobre a pessoa: no que é boa, o que cuida" aria-label="Sobre" onBlur={(e) => updatePerson(id, { sobre: e.target.value.trim() || undefined })} onKeyDown={(e) => e.stopPropagation()} />
         : p.sobre && <p className="t2 perfil-sobre">{p.sobre}</p>}
       <div className="perfil-tags">
         {tags.map((t) => <span key={t} className="xtag c-cinza">{t}{pode && <button aria-label={`Tirar ${t}`} onClick={() => updatePerson(id, { tags: tags.filter((x) => x !== t) })}>×</button>}</span>)}

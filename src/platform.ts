@@ -13,7 +13,7 @@ export type McpConfig = { command: string; args: string[]; env: Record<string, s
 type Bridge = {
   desktop: true;
   platform: string;
-  win: { theme: (t: 'light' | 'dark') => void };
+  win: { theme: (t: 'light' | 'dark', puro?: boolean) => void };
   state: { load: () => string | null; save: (json: string) => void };
   saveFile: (name: string, bytes: ArrayBuffer) => Promise<string>;
   ai: {

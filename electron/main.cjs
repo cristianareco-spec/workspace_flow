@@ -319,11 +319,11 @@ const OVERLAY = {
   light: { color: '#00000000', symbolColor: '#161B26', height: 48 },
   dark: { color: '#00000000', symbolColor: '#F5F6F8', height: 48 },
 };
-ipcMain.on('win:theme', (e, theme) => {
+ipcMain.on('win:theme', (e, theme, puro) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   if (!win || process.platform === 'darwin') return;
   try { win.setTitleBarOverlay(OVERLAY[theme === 'dark' ? 'dark' : 'light']); } catch { /* janela sem overlay */ }
-  win.setBackgroundColor(theme === 'dark' ? '#0B0E14' : '#F5F6F8');
+  win.setBackgroundColor(theme === 'dark' ? (puro ? '#000000' : '#0B0E14') : (puro ? '#FFFFFF' : '#F5F6F8'));
 });
 /* ---------- Navegador interno e gravação de tela ---------- */
 let mainWin = null;

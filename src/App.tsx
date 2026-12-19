@@ -30,10 +30,14 @@ import { Perfil } from './components/Perfil';
 
 export default function App() {
   const theme = useTrama((s) => s.settings.theme);
+  const puro = useTrama((s) => !!s.settings.puro);
+  const pontos = useTrama((s) => s.settings.pontos !== false);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    desktop?.win.theme(theme);
-  }, [theme]);
+    document.documentElement.dataset.tom = puro ? 'puro' : 'suave';
+    document.documentElement.dataset.pontos = pontos ? 'sim' : 'nao';
+    desktop?.win.theme(theme, puro);
+  }, [theme, puro, pontos]);
   useEffect(() => { if (desktop) document.documentElement.classList.add('desktop', `os-${desktop.platform}`); }, []);
   useEffect(() => desktop?.mcp.onCall(handleMcp), []);
   const navigate = useNavigate();
