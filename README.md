@@ -403,6 +403,14 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
+## Sessões dos agentes: pull request, interface ao vivo e fluxo das telas (0.33, em preparo, não publicada)
+
+- No card **Sessões dos agentes** (`src/screens/canvas/AgentesCard.tsx`): estado do pull request do ramo da sessão (abrir com confirmação nativa, enviar ramo, ver o PR aberto); botão **Interface** (card ao vivo do projeto, terminal Rodar ao lado); botão **Fluxo das telas** (até 8 telas como cards ao vivo, setas LEVA A pelos links, MUDOU/CRIOU da sessão e CÓDIGO até o arquivo). Funções puras em `src/data/agentesFluxo.ts`.
+- **Recarregar sozinho**: quando a sessão tem edição nova (só mudanças, não leituras), os cards dela recarregam por evento `trama:recarregar` (não grava no quadro nem no desfazer); com edição visual ou a tela em uso, espera terminar.
+- Ícones reais dos agentes agora carregam também no app instalado (`asset()`).
+- Testes: `node tests/agentes-fluxo-0.33.mjs` e `xvfb-run -a node tests/agentes-ui-app-0.33.mjs` (projeto Next de exemplo, sessão e GitHub simulados).
+- Limites: não testado com GitHub real nem com um agente rodando de verdade; recarrega na releitura do card (a cada 10 s a 10 min, ou "Reler agora").
+
 ## Login da empresa (0.33, em preparo, não publicada)
 
 - **Um login para tudo**: Google Workspace, Microsoft Entra ID (365) ou Keycloak, por OpenID Connect com PKCE no navegador do computador (RFC 8252), sem servidor do trama. Fluxo e conferências em `electron/sso.cjs`; tela em Ajustes → Login da empresa (`src/screens/LoginEmpresa.tsx`); botão na entrada (`src/components/BotaoEmpresa.tsx`); pessoa e papel em `src/data/sso.ts`.

@@ -497,7 +497,7 @@
 @media (prefers-reduced-motion: reduce) { .react-flow__edge .edge-flow { animation: none; } }
 .dim-others .react-flow__edge:not(:has(.hot)) .edge-head, .dim-others .react-flow__edge:not(:has(.hot)) .edge-flow, .dim-others .react-flow__edge:not(:has(.hot)) .edge-dot { opacity: 0.35; }
 .edge-label.tinted { background: var(--surface); }
-.edge-label.edge-pill { color: #fff; font: 700 10.5px var(--font); letter-spacing: .04em; text-transform: uppercase; padding: 3px 9px; box-shadow: 0 2px 6px rgb(0 0 0 / .18); }
+.edge-label.edge-pill { white-space: nowrap; color: #fff; font: 700 10.5px var(--font); letter-spacing: .04em; text-transform: uppercase; padding: 3px 9px; box-shadow: 0 2px 6px rgb(0 0 0 / .18); }
 .edge-label.edge-badge { color: #fff; font: 700 11px var(--font); width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px var(--canvas-bg, var(--bg)); }
 .edge-bar { position: relative; }
 .edge-bar .divider-v { margin: 0 3px; }
@@ -951,6 +951,7 @@ textarea.sp-input { height: auto; }
 .emb-el.live { border-color: var(--svc, var(--accent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--svc, var(--accent)) 55%, transparent), 0 12px 40px rgb(0 0 0 / .25); }
 .emb-bar { flex: none; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 11px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
 .emb-t { flex: 1; font: 500 12.5px var(--font); color: var(--text); }
+.emb-rota { flex-shrink: 0; font: 600 11px var(--mono, ui-monospace, monospace); color: var(--text); background: var(--soft, rgb(0 0 0 / .06)); border-radius: 6px; padding: 2px 7px; }
 .emb-acts { display: flex; gap: 2px; }
 .emb-acts .btn.sm.i { width: 26px; height: 26px; }
 .emb-body { position: relative; flex: 1; min-height: 0; }

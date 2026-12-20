@@ -229,7 +229,9 @@ export type WebData = { title: string; tabs: WebTab[]; active: number; vw?: numb
 /** Canteiro, vaso, calha, torre ou treliça com uma cultura do catálogo (medidas em cm, plantio em aaaa-mm-dd). */
 export type BedForm = 'canteiro' | 'vaso' | 'calha' | 'torre' | 'trelica';
 export type CanteiroData = { crop?: string; forma?: BedForm; trelica?: 'fio' | 'arco' | 'inclinada' | 'florida'; w?: number; d?: number; h?: number; plantado?: string; title?: string; nota?: string } & ElStyle;
-export type EmbedData = { service?: string; url?: string; title?: string; zoom?: number; /** pasta do projeto (para a edição visual salvar no código) */ root?: string; /** prévia publicada de um ramo do próprio projeto: a edição visual pode ligar e grava no ramo */ visual?: boolean } & ElStyle;
+export type EmbedData = { service?: string; url?: string; title?: string; zoom?: number; /** pasta do projeto (para a edição visual salvar no código) */ root?: string; /** prévia publicada de um ramo do próprio projeto: a edição visual pode ligar e grava no ramo */ visual?: boolean;
+  /** Sessões dos agentes (0.33): card criado pelo card de sessões (id dele) e rota da tela no fluxograma. */
+  sessao?: string; tela?: string } & ElStyle;
 
 export type ElData =
   | PhaseData | StepData | DecisionData | MilestoneData | NoteData | TextData

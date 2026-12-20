@@ -193,8 +193,22 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
   const vis = visual && local && !big;
   const onNav = useRef((u: string, t: string) => {
     const d = { url: u, title: t };
-    update(id, { url: d.url, ...(d.title && !/^(Google (Docs|Sheets|Slides|Drive)|Sign in|Fazer login)/i.test(d.title) ? { title: d.title } : {}) });
+    // tela do fluxo de uma sessão: o nome fica o da rota (o título da página costuma ser o mesmo em todas)
+    update(id, { url: d.url, ...(d.title && !data.tela && !/^(Google (Docs|Sheets|Slides|Drive)|Sign in|Fazer login)/i.test(d.title) ? { title: d.title } : {}) });
   }).current;
+  // O agente mudou o código: a sessão pede para recarregar (o servidor de desenvolvimento já recompilou).
+  // Com a pessoa mexendo na tela (edição visual ou usando a página), espera ela terminar para não perder o que fazia.
+  const recarregaPendente = useRef(false);
+  const ocupadaAqui = vis || !!editing;
+  useEffect(() => {
+    const h = (e: Event) => {
+      if (!((e as CustomEvent<string[]>).detail ?? []).includes(id)) return;
+      if (ocupadaAqui) recarregaPendente.current = true; else setKey((k) => k + 1);
+    };
+    window.addEventListener('trama:recarregar', h);
+    return () => window.removeEventListener('trama:recarregar', h);
+  }, [id, ocupadaAqui]);
+  useEffect(() => { if (!ocupadaAqui && recarregaPendente.current) { recarregaPendente.current = false; setKey((k) => k + 1); } }, [ocupadaAqui]);
   // Clicou fora (o card perdeu a seleção): volta ao canvas.
   useEffect(() => { if (editing && !selected) setEditing(null); }, [editing, selected, setEditing]);
   useEffect(() => {
@@ -212,6 +226,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
         <Ports />
         <div className="emb-bar">
           {url ? <ServiceGlyph s={svc} size={15} /> : <Icon name="plug" size={15} />}
+          {data.tela && <span className="emb-rota" title={`Tela ${data.tela} do projeto`}>{data.tela}</span>}
           <span className="ell emb-t">{data.title || (url ? svc.name : 'Conectar arquivo')}</span>
           {url && (
             <span className="emb-acts nodrag" onDoubleClick={(e) => e.stopPropagation()}>

@@ -18,6 +18,26 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'agentes-fluxo', title: 'Sessões dos agentes: pull request, interface ao vivo e fluxo das telas', icon: 'route', version: '0.33',
+    what: 'No card Sessões dos agentes, a conversa do Claude Code, Codex, Gemini, Cursor ou Antigravity vira trabalho no quadro: abra o pull request do ramo da sessão sem sair do trama, veja a interface do projeto rodando (clicável) e desenhe as telas como fluxograma, cada uma ligada ao código que o agente mexeu.',
+    img: '/guia/agentes-fluxo.png', imgAlt: 'Três telas do projeto ao vivo no quadro (checkout, início e conta), com a seta LEVA A entre elas e a seta CÓDIGO ligando a tela ao arquivo que o agente editou',
+    steps: [
+      'Abra um projeto de código (Novo espaço → Dev e software → Começar mapeando meu projeto) e escolha uma sessão no card Sessões dos agentes.',
+      'No topo da conversa aparece o pull request: "Abrir pull request" (o trama confirma antes), "Enviar ramo" se o ramo ainda não está no GitHub, ou "PR #n aberto" para abrir no navegador.',
+      'Clique em "Interface": aparece a tela do projeto, ao vivo, com o terminal Rodar ao lado. Ela carrega sozinha quando o projeto responder.',
+      'Clique em "Fluxo das telas": cada tela vira um card clicável, com setas LEVA A pelos links do código, MUDOU ou CRIOU da sessão e CÓDIGO até o arquivo.',
+      'Quando o agente mudar um arquivo, a interface e as telas recarregam sozinhas alguns segundos depois.',
+    ],
+    tips: [
+      'Abrir pull request só pede revisão: nada entra em produção. Do ramo principal não sai pull request.',
+      'Se você estiver usando a edição visual ou mexendo na tela, ela espera você terminar para recarregar.',
+      'Abrir outra sessão não recarrega nada: só mudança nova do agente conta.',
+    ],
+    ideas: [
+      'Deixar o Claude Code trabalhando e acompanhar a tela nova aparecer no quadro, já ligada ao código.',
+    ],
+  },
+  {
     id: 'login-empresa', title: 'Login da empresa: a mesma conta de todos os sistemas', icon: 'lock', version: '0.33',
     what: 'A equipe entra no trama com a conta que já usa na empresa: Google Workspace, Microsoft (Entra ID / 365) ou Keycloak. Criou a pessoa lá, ela entra aqui; tirou o acesso lá, ela não entra mais. O papel no trama vem dos grupos da empresa.',
     img: '/guia/login-empresa.png', imgAlt: 'Ajustes, Login da empresa: Google Workspace, Microsoft e Keycloak com os logos oficiais, Keycloak escolhido, campos preenchidos e o botão Entrar com Keycloak',

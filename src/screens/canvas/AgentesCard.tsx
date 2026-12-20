@@ -20,6 +20,21 @@ import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
 import { ExpandBtn, FileBadge } from './CodeCards';
 import { AGENTES, AgenteLogo, ESFORCOS, MODELOS } from './agentesInfo';
+import { ramoDeTrabalho, repoDoRemoto, telasDaSessao, ultimaMudanca, type TelaProjeto } from '../../data/agentesFluxo';
+import { abrirLink } from '../../components/NavDentro';
+
+/** Pull request da sessão: em que pé está o ramo em que o agente trabalhou. */
+type EstadoPr =
+  | { e: 'lendo' } | { e: 'sem-github'; msg: string } | { e: 'principal'; ramo: string } | { e: 'erro'; msg: string }
+  | { e: 'nao-enviado'; ramo: string; repo: string; commits: number } | { e: 'pode'; ramo: string; repo: string } | { e: 'aberto'; ramo: string; repo: string; numero: number; url: string };
+
+/** Telas de exemplo (no navegador, sem o app): o checkout que a sessão de exemplo mexeu. */
+const DEMO_TELAS: TelaProjeto[] = [
+  { route: '/', file: 'src/pages/Home.tsx', title: 'Início', links: ['/produtos'] },
+  { route: '/produtos', file: 'src/pages/Produtos.tsx', title: 'Produtos', links: ['/checkout'] },
+  { route: '/checkout', file: 'src/pages/Checkout.tsx', title: 'Checkout', links: ['/pix'] },
+  { route: '/pix', file: 'src/pages/Pix.tsx', title: 'Pagamento Pix', links: ['/'] },
+];
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -232,6 +247,153 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
     const me = rf.getNode(id);
     insert([{ id: uid(), type: 'dev', position: { x: me?.position.x ?? 0, y: (me?.position.y ?? 0) + (me?.height ?? 600) + 50 }, width: 760, height: 440, data: { kind: 'terminal', title: AGENTES[a].nome, preset: a, ...(modelo && MODELOS[a].some((x) => x.id === modelo) ? { modelo } : {}), ...(esforco && ESFORCOS[a]?.some((x) => x.id === esforco) ? { esforco } : {}), root } as DevData } as TramaNode]);
   };
+  /* ---------- parte 2 (0.33): pull request, interface ao vivo e fluxograma das telas ---------- */
+  const [pr, setPr] = useState<EstadoPr | null>(null);
+  const [ocupado, setOcupado] = useState('');
+  const ramoSessao = sessao?.ramo ?? '';
+  // cada consulta tem um número: resposta de uma sessão anterior (ou de antes do ramo carregar) é descartada
+  const prPedido = useRef(0);
+  const verPr = useCallback(async () => {
+    const meu = ++prPedido.current;
+    if (!real || !root || !aberta) { setPr(null); return; }
+    setPr({ e: 'lendo' });
+    const setPrSeVale = (v: EstadoPr) => { if (meu === prPedido.current) setPr(v); };
+    try {
+      const [g, info] = await Promise.all([desktop!.proj.git(root).catch(() => null), desktop!.dev.git(root).catch(() => null)]);
+      const repo = repoDoRemoto(info?.remote ?? '');
+      const ramo = ramoSessao || g?.ramo || '';
+      if (!repo) { setPrSeVale({ e: 'sem-github', msg: 'Esta pasta não está ligada a um repositório do GitHub.' }); return; }
+      if (!ramoDeTrabalho(ramo)) { setPrSeVale({ e: 'principal', ramo }); return; }
+      if (!desktop!.nuvem) { setPrSeVale({ e: 'sem-github', msg: 'Pull request não está disponível nesta versão.' }); return; }
+      const ja = await desktop!.nuvem.pr(repo, ramo);
+      if (ja) { setPrSeVale({ e: 'aberto', ramo, repo, numero: ja.numero, url: ja.url }); return; }
+      if (g && g.ramo === ramo && (!g.remoto || g.aFrente > 0)) { setPrSeVale({ e: 'nao-enviado', ramo, repo, commits: g.aFrente }); return; }
+      setPrSeVale({ e: 'pode', ramo, repo });
+    } catch (e) {
+      const m = errText(e);
+      setPrSeVale(/token|401|403|GitHub CLI|conect/i.test(m) ? { e: 'sem-github', msg: 'Conecte o GitHub em Ajustes → Contas conectadas para ver e abrir pull requests.' } : { e: 'erro', msg: m });
+    }
+  }, [real, root, aberta?.agente, aberta?.id, ramoSessao]);
+  useEffect(() => { void verPr(); }, [verPr]);
+  const enviarRamo = async () => {
+    setOcupado('enviar');
+    try { await desktop!.proj.push(root); notify('Ramo enviado ao GitHub.'); } catch (e) { const m = errText(e); if (!/cancelad/i.test(m)) notify(m); }
+    setOcupado(''); void verPr();
+  };
+  const abrirPr = async () => {
+    if (!pr || pr.e !== 'pode' || !desktop?.nuvem) return;
+    setOcupado('pr');
+    const pedido = prPedido.current;
+    try {
+      const p = await desktop.nuvem.abrirPr(pr.repo, pr.ramo, sessao?.titulo ?? aberta?.titulo ?? `Mudanças de ${pr.ramo}`);
+      // trocou de sessão enquanto o diálogo estava aberto: não marca o PR na sessão nova
+      if (pedido === prPedido.current) setPr({ e: 'aberto', ramo: pr.ramo, repo: pr.repo, numero: p.numero, url: p.url });
+      notify(`Pull request #${p.numero} aberto. Nada entrou em produção: ele só pede a revisão.`);
+    } catch (e) { const m = errText(e); if (!/cancelad/i.test(m)) notify(m); }
+    setOcupado('');
+  };
+
+  /** Interface ao vivo: o card espera o servidor do projeto e carrega sozinho; recarrega quando o agente muda arquivos. */
+  const baseLocal = async () => {
+    if (!real) return { base: `${window.location.origin}/exemplo-interface.html`, porta: 0 };
+    let porta = 0;
+    try { porta = (await desktop!.proj.run(root))?.porta ?? 0; } catch { /* sem comando reconhecido */ }
+    return { base: `http://localhost:${porta || 5173}`, porta: porta || 5173 };
+  };
+  const garantirRodar = (perto: { x: number; y: number }) => {
+    if (!real) return null;
+    const ja = rf.getNodes().find((n) => n.type === 'dev' && (n.data as DevData).kind === 'terminal' && (n.data as DevData).preset === 'rodar' && ((n.data as DevData).root ?? '') === root);
+    if (ja) return null;
+    return { id: uid(), type: 'dev', position: perto, width: 560, height: 280, data: { kind: 'terminal', title: 'Rodar o projeto', preset: 'rodar', root, auto: true } } as TramaNode;
+  };
+  const verInterface = async () => {
+    if (real && !root) return;
+    setOcupado('ui');
+    const { base } = await baseLocal();
+    const me = rf.getNode(id);
+    const existente = rf.getNodes().find((n) => n.type === 'embed' && (n.data as { sessao?: string; tela?: string }).sessao === id && !(n.data as { tela?: string }).tela);
+    if (existente) {
+      const origem = (u: string) => { try { return new URL(u).origin; } catch { return ''; } };
+      const titulo = `Interface · ${sessao?.titulo ?? 'sessão'}`;
+      if (origem(String((existente.data as { url?: string }).url ?? '')) !== origem(base)) update(existente.id, { url: base, title: titulo });
+      else if ((existente.data as { title?: string }).title !== titulo) update(existente.id, { title: titulo });
+      void rf.fitView({ nodes: [{ id: existente.id }], duration: 420, maxZoom: 1, padding: 0.2 });
+      setOcupado(''); return;
+    }
+    const x = me?.position.x ?? 0, y = (me?.position.y ?? 0) + (me?.height ?? 600) + 60;
+    const nid = uid();
+    const term = garantirRodar({ x: x + 760, y });
+    insert([{ id: nid, type: 'embed', position: { x, y }, width: 720, height: 520, data: { service: 'site', url: base, title: `Interface · ${sessao?.titulo ?? 'sessão'}`, root, sessao: id } } as TramaNode, ...(term ? [term] : [])],
+      [{ id: uid(), source: id, sourceHandle: 'b', target: nid, targetHandle: 't', type: 'flow', data: { label: 'MOSTRA', tag: 'pill', color: 'verde' } } as TramaEdge,
+        ...(term ? [{ id: uid(), source: term.id, sourceHandle: 'l', target: nid, targetHandle: 'r', type: 'flow', data: { label: 'RODA', tag: 'pill', color: 'verde' } } as TramaEdge] : [])]);
+    notify(real ? `A interface aparece sozinha quando o projeto responder em ${base.replace('http://', '')}${term ? '. Abri o terminal Rodar ao lado' : ''}. Ela recarrega quando o agente mudar arquivos.` : 'Interface de exemplo. No app, ela carrega o projeto de verdade e recarrega sozinha.');
+    window.setTimeout(() => void rf.fitView({ nodes: [{ id: nid }, ...(term ? [{ id: term.id }] : [])], duration: 450, maxZoom: 1, padding: 0.15 }), 80);
+    setOcupado('');
+  };
+  // o agente mudou arquivos: recarrega a interface e as telas desta sessão (o servidor precisa de um instante para recompilar)
+  // Só conta mudança nova da MESMA sessão (abrir outra sessão não recarrega nada). O aviso vai por evento,
+  // sem gravar no quadro (não entra no salvar nem no desfazer).
+  const ultimaVista = useRef({ k: '', t: 0 });
+  const recarga = useRef(0);
+  useEffect(() => {
+    if (!conv) return;
+    const k = `${conv.agente}:${conv.id}`;
+    const t = ultimaMudanca(conv.mensagens);
+    const antes = ultimaVista.current;
+    ultimaVista.current = { k, t: Math.max(t, antes.k === k ? antes.t : 0) };
+    if (antes.k !== k || !antes.t || t <= antes.t) return;
+    window.clearTimeout(recarga.current);
+    recarga.current = window.setTimeout(() => {
+      const alvos = rf.getNodes().filter((n) => n.type === 'embed' && (n.data as { sessao?: string }).sessao === id).map((n) => n.id);
+      if (alvos.length) window.dispatchEvent(new CustomEvent('trama:recarregar', { detail: alvos }));
+    }, 1800);
+  }, [conv, id, rf]);
+  useEffect(() => () => window.clearTimeout(recarga.current), []);
+
+  /** Fluxograma das telas: cada tela do projeto vira uma interface ao vivo, com setas pelos links do código. */
+  const fluxoTelas = async () => {
+    if (real && !root) return;
+    setOcupado('telas');
+    try {
+      const { base } = await baseLocal();
+      const telas = real ? (await desktop!.dev.scan(root)).screens : DEMO_TELAS;
+      const marcadas = real ? mexidos : conv?.arquivos ?? [];
+      const r = telasDaSessao(telas, marcadas, base, 8);
+      if (!r.telas.length) { notify('Não achei telas neste projeto (rotas ou páginas). Use "Interface" para ver a tela inicial.'); return; }
+      const nodes = rf.getNodes();
+      const me = rf.getNode(id);
+      const temUi = nodes.some((n) => n.type === 'embed' && (n.data as { sessao?: string; tela?: string }).sessao === id && !(n.data as { tela?: string }).tela);
+      const x0 = me?.position.x ?? 0, y0 = (me?.position.y ?? 0) + (me?.height ?? 600) + 60 + (temUi ? 600 : 0);
+      const ids: string[] = [], novos: TramaNode[] = [], setas: TramaEdge[] = [];
+      r.telas.forEach((t, i) => {
+        const ja = nodes.find((n) => n.type === 'embed' && (n.data as { sessao?: string; tela?: string }).sessao === id && (n.data as { tela?: string }).tela === t.route);
+        if (ja) { ids.push(ja.id); return; }
+        const nid = uid(); ids.push(nid);
+        const col = i % 4, lin = Math.floor(i / 4);
+        const url = real ? t.url : base;
+        novos.push({ id: nid, type: 'embed', position: { x: x0 + col * 600, y: y0 + lin * 460 }, width: 540, height: 370, data: { service: 'site', url, title: t.title || t.route, root, sessao: id, tela: t.route } } as TramaNode);
+        if (t.mexida) setas.push({ id: uid(), source: id, sourceHandle: 'b', target: nid, targetHandle: 't', type: 'flow', data: { label: t.mexida === 'criou' ? 'CRIOU' : 'MUDOU', tag: 'pill', color: t.mexida === 'criou' ? 'verde' : 'laranja' } } as TramaEdge);
+      });
+      const existe = (a: string, b: string) => rf.getEdges().some((e) => e.source === a && e.target === b);
+      for (const s of r.setas) if (!existe(ids[s.de], ids[s.para])) setas.push({ id: uid(), source: ids[s.de], sourceHandle: 'r', target: ids[s.para], targetHandle: 'l', type: 'flow', data: { label: 'LEVA A', tag: 'pill', color: 'azul' } } as TramaEdge);
+      const term = novos.length ? garantirRodar({ x: x0 + 4 * 600, y: y0 }) : null;
+      if (novos.length || setas.length || term) insert([...novos, ...(term ? [term] : [])], setas);
+      // código de cada tela que a sessão mexeu, ligado à tela (entender o código dela)
+      const tocadas = r.telas.map((t, i) => ({ t, nid: ids[i] })).filter((x) => x.t.mexida);
+      if (real && tocadas.length) {
+        noQuadro(tocadas.map((x) => mexidos.find((m) => m.arquivo === x.t.file)!).filter(Boolean), false);
+        window.setTimeout(() => {
+          const cods = rf.getNodes().filter((n) => n.type === 'dev' && (n.data as DevData).kind === 'codigo' && ((n.data as DevData).root ?? '') === root);
+          const extra: TramaEdge[] = [];
+          for (const x of tocadas) { const c = cods.find((n) => (n.data as DevData).file === x.t.file); if (c && !rf.getEdges().some((e) => e.source === x.nid && e.target === c.id)) extra.push({ id: uid(), source: x.nid, sourceHandle: 'r', target: c.id, targetHandle: 'l', type: 'flow', data: { label: 'CÓDIGO', tag: 'pill', color: 'roxo' } } as TramaEdge); }
+          if (extra.length) insert([], extra);
+        }, 120);
+      }
+      notify(`${plural(r.telas.length, 'tela', 'telas')} no quadro${r.tocadas ? ` (${r.tocadas} desta sessão)` : ''}${r.total > r.telas.length ? `, de ${r.total} do projeto` : ''}. Cada uma é clicável e recarrega quando o agente mudar o código.`);
+      window.setTimeout(() => void rf.fitView({ nodes: ids.map((x) => ({ id: x })), duration: 500, maxZoom: 1, padding: 0.12 }), 160);
+    } catch (e) { notify(errText(e)); } finally { setOcupado(''); }
+  };
+
   const copiar = () => { const c = conv?.retomar ?? sessao?.retomar; if (c) { void navigator.clipboard.writeText(c); notify('Comando copiado.'); } };
 
   const mf = ultimas.get(sel);
@@ -240,6 +402,8 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
       <div className="cd-hd">
         <span className="cd-badge ag-badge">{aberta ? <AgenteLogo a={aberta.agente} size={16} /> : '⌘'}</span>
         <span className="cd-name"><b className="ell">{d.title || 'Sessões dos agentes'}</b><small className="ell">{root ? root : real ? 'Escolha a pasta do projeto' : 'Exemplo (abra uma pasta no app)'}</small></span>
+        <button className="op-btn ag-acao" disabled={!!ocupado || (real && !root)} onClick={() => void verInterface()} title="Mostra a interface do projeto ao vivo, clicável, e recarrega quando o agente mudar arquivos"><Icon name="monitor" size={13} />Interface</button>
+        <button className="op-btn ag-acao" disabled={!!ocupado || (real && !root)} onClick={() => void fluxoTelas()} title="Desenha as telas do projeto como fluxograma: cada tela ao vivo, setas pelos links do código"><Icon name="route" size={13} />{ocupado === 'telas' ? 'Lendo telas…' : 'Fluxo das telas'}</button>
         <label className="ag-int" title="De quanto em quanto tempo reler as sessões. Só lê arquivos do computador: não gasta tokens.">
           <Icon name="history" size={13} />
           <select className="nodrag" value={intervalo} onChange={(e) => update(id, { intervalo: Number(e.target.value) } as Partial<DevData>)} aria-label="Reler a cada">
@@ -290,6 +454,15 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
                 {(sessao?.ativa || conv.ativa) && <span className="ag-tag viva">ativa</span>}
                 {sessao?.modelo && <span className="ag-tag">{sessao.modelo}</span>}
                 {conv.cortado && <span className="ag-tag" title={`Mostrando as últimas ${conv.mensagens.length} de ${conv.total} mensagens`}>últimas {conv.mensagens.length}</span>}
+                <span className="ag-pr" role="status" aria-label="Pull request da sessão">
+                  {!real && <button className="op-btn" onClick={() => notify('No app, abre o pull request do ramo desta sessão no GitHub (pede confirmação).')}>Abrir pull request</button>}
+                  {pr?.e === 'lendo' && <small>conferindo o ramo…</small>}
+                  {pr?.e === 'aberto' && <button className="ag-tag pr-on" onClick={() => abrirLink(pr.url)} title={pr.url}>PR #{pr.numero} aberto</button>}
+                  {pr?.e === 'pode' && <button className="op-btn p" disabled={!!ocupado} onClick={() => void abrirPr()} title={`De ${pr.ramo} em ${pr.repo}`}>{ocupado === 'pr' ? 'Abrindo…' : 'Abrir pull request'}</button>}
+                  {pr?.e === 'nao-enviado' && <button className="op-btn" disabled={!!ocupado} onClick={() => void enviarRamo()} title={`O ramo ${pr.ramo} ainda não está no GitHub${pr.commits ? ` (${pr.commits} commits a enviar)` : ''}`}>{ocupado === 'enviar' ? 'Enviando…' : 'Enviar ramo'}</button>}
+                  {pr?.e === 'principal' && <small title="Pull request só sai de um ramo de trabalho">no ramo principal{pr.ramo ? ` (${pr.ramo})` : ''}</small>}
+                  {(pr?.e === 'sem-github' || pr?.e === 'erro') && <small title={pr.msg}>{pr.e === 'sem-github' ? 'sem GitHub' : 'PR indisponível'}</small>}
+                </span>
               </div>
               <div className="ag-msgs" ref={chatRef} onScroll={(e) => { const el = e.currentTarget; noFim.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
                 {conv.mensagens.map((m, i) => <Mensagem key={i} m={m} abrir={abrirArquivo} />)}
