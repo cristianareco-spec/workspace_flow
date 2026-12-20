@@ -225,6 +225,13 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.29 — Segundo reteste do QA (em preparo, não publicada)
+
+Reteste da 0.28.0 no Windows (20/12): "Iniciar" com um clique, status "servidor parado" e Projeto ao vivo acompanhando passaram.
+- Feito: "Rodar agora" e o novo "Rodar de novo" rodam no mesmo terminal quando o servidor parou (antes o terminal aberto era tratado como "já rodando"); a Interface volta para a espera quando o servidor cai; abrir no navegador com o servidor parado avisa em vez de abrir página branca; Projeto ao vivo só registra mudança real (leitura de arquivo não conta) e distingue Criou / Mudou / Removido; o aviso amarelo de gerenciador ausente sai depois do prompt (o PowerShell apagava); o card Comandos usa o gerenciador do projeto e marca "precisa de pnpm (não instalado)".
+- Falta conferir no app do Windows: tudo acima. Só a detecção de mudança real tem teste automático (`tests/aovivo-0.29.cjs`).
+- Pendente de decisão do dono: PR 1 (ramo `claude/sessoes-locais`, card "Sessões dos agentes"), aberto pela conversa de QA. Mexe em `electron/terminal.cjs` e `DevLive.tsx`, os mesmos arquivos desta versão; vai precisar de ajuste ao juntar.
+
 ## 0.28 — Reteste do QA (publicada na 0.28.0)
 
 Reteste da 0.27.0 no Windows (19/12): D1, D2, D6, D7, D8 e D9 passaram.
