@@ -404,7 +404,21 @@ export const GUIA: Topic[] = [
       'Clique num ramo para ver commits e arquivos; clique num arquivo para ver o que mudou, linha a linha. Atualiza sozinho a cada minuto.',
       'Abrir Claude Code na nuvem: abre claude.ai/code no navegador do Trama, com o seu login.',
       'Trazer para este computador: abre um terminal com claude --teleport para continuar a sessão localmente.',
-      'Limite honesto: a Anthropic não oferece uma forma de outro app ler a conversa da sessão. O Trama mostra o resultado dela (o código no GitHub).',
+      'Limite honesto: uma sessão que roda na nuvem não fica gravada no seu computador, então o Trama mostra o resultado dela (o código no GitHub). Para sessões que rodam neste computador, use o card Sessões dos agentes, que mostra a conversa inteira.',
+    ],
+  },
+  {
+    id: 'sessoes-agentes', title: 'Sessões dos agentes neste computador (Claude Code, Codex, Gemini, Cursor, Antigravity)', icon: 'history', version: '0.29',
+    what: 'Veja, como chat, tudo o que os agentes de programação fizeram na pasta do projeto, os arquivos que cada um mudou, e retome qualquer sessão num terminal do quadro.',
+    steps: [
+      '+ → Dev → Sessões dos agentes (neste PC). No espaço de programação ele já vem pronto, ligado à pasta do projeto.',
+      'A lista mostra as sessões do Claude Code, Codex, Gemini CLI, Cursor Agent e Antigravity feitas nesta pasta, da mais recente para a mais antiga. O ponto verde quer dizer que a sessão mexeu há poucos minutos.',
+      'Clique numa sessão para ver a conversa como chat. Leituras, buscas e comandos aparecem resumidos ("Leu 5 arquivos"); as mudanças em arquivos aparecem destacadas.',
+      'À direita ficam os arquivos que o agente criou ou editou. Clique num deles para ver o trecho de antes e depois.',
+      'Fluxo no quadro: cada arquivo mexido vira um card de código ligado à sessão por uma seta (CRIOU ou EDITOU). Marque "automático" para os arquivos novos entrarem sozinhos enquanto o agente trabalha.',
+      'Reler a cada 10 s, 20 s, 1 min, 2 min ou 10 min: o Trama só lê os arquivos que os próprios agentes gravam no computador. Não gasta tokens e nada sai do computador.',
+      'Retomar no terminal: abre um terminal do quadro já continuando a sessão (claude --resume, codex resume, gemini --resume, cursor-agent --resume ou agy --conversation), com o modelo que você escolher. Os ícones no rodapé abrem um agente novo na mesma pasta.',
+      'O agente precisa estar instalado no computador para retomar. O Trama não guarda a conversa no quadro: só qual sessão está aberta.',
     ],
   },
   {

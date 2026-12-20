@@ -335,6 +335,8 @@ let nuvem = null;
 const projeto = require('./projeto.cjs');
 projeto.setup({ getMain: () => mainWin, userData: DATA, remoto: () => nuvem?.remoto });
 require('./terminal.cjs').setup({ getMain: () => mainWin, DATA });
+// Sessões do Claude Code, Codex, Gemini, Cursor e Antigravity neste computador (só leitura, 0.29).
+require('./sessoes.cjs').setup({ getMain: () => mainWin });
 const github = require('./github.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 nuvem = require('./nuvem.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), github, helpers: { extOf: projeto.extOf, areaOf: projeto.areaOf, LANG: projeto.LANG } });
 require('./notion.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });

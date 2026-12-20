@@ -41,7 +41,7 @@ export function workspaceTemplate(p: ProjectIndex): Template {
   if (p.modulos.length) els.push({ tipo: 'widget', widget: 'ranking', x: 768, y: 144, largura: 414, altura: 250, titulo: 'Maiores partes do projeto', unidade: 'linhas', cor: 'roxo', linhas: p.modulos.slice(0, 5).map((m) => ({ nome: m.nome, valor: String(m.linhas) })) });
   if (p.areas.length) els.push({ tipo: 'widget', widget: 'barras', x: 1196, y: 144, largura: 414, altura: 250, titulo: 'Onde está o código (arquivos)', cor: 'verde', valores: p.areas.slice(0, 6).map((a) => a.arquivos), rotulos: p.areas.slice(0, 6).map((a) => AREA[a.id]?.tag ?? a.id) });
   if (p.tecnologias.length) els.push({ tipo: 'grupo', ref: 'tec', titulo: `Tecnologias (${p.tecnologias.length})`, icone: 'camadas', cor: 'azul', x: 340, y: 414, largura: 300, linhas: p.tecnologias.slice(0, 14).map((t) => ({ nome: t.nome, detalhe: AREA[t.area]?.tag ?? '' })) });
-  if (p.scripts.length) els.push({ tipo: 'grupo', ref: 'cmd', titulo: 'Comandos', icone: 'terminal', cor: 'verde', x: 654, y: 414, largura: 300, linhas: p.scripts.slice(0, 10).map((s) => (typeof s === 'string' ? { nome: s } : { nome: `npm run ${s.nome}`, detalhe: s.comando })) });
+  if (p.scripts.length) els.push({ tipo: 'grupo', ref: 'cmd', titulo: 'Comandos', icone: 'terminal', cor: 'verde', x: 654, y: 414, largura: 300, linhas: [...(p.faltaGerenciador ? [{ nome: `⚠ Falta o ${p.faltaGerenciador} neste PC`, detalhe: `instale: npm install -g ${p.faltaGerenciador}` }] : []), ...p.scripts.slice(0, p.faltaGerenciador ? 9 : 10).map((s) => (typeof s === 'string' ? { nome: s } : { nome: `${p.gerenciador === 'yarn' ? 'yarn' : `${p.gerenciador || 'npm'} run`} ${s.nome}`, detalhe: s.comando }))] });
   if (p.maiores.length) els.push({ tipo: 'grupo', ref: 'big', titulo: 'Maiores arquivos', icone: 'doc', cor: 'laranja', x: 968, y: 414, largura: 320, linhas: p.maiores.slice(0, 8).map((m) => ({ nome: m.arquivo.split('/').slice(-2).join('/'), detalhe: `${mil(m.linhas)} linhas` })) });
   if (p.env.length) els.push({ tipo: 'grupo', ref: 'env', titulo: 'Variáveis de ambiente (só os nomes)', icone: 'cadeado', cor: 'cinza', x: 1302, y: 414, largura: 308, linhas: p.env.slice(0, 10).map((k) => ({ nome: k })) });
   // 2. Bancada: editor no arquivo de entrada, terminal e sessões na nuvem.
@@ -60,6 +60,9 @@ export function workspaceTemplate(p: ProjectIndex): Template {
     X3 += 670;
   }
   els.push({ tipo: 'raio_x', ref: 'rx', x: X3, y: 0, largura: 520, altura: 890, titulo: 'Raio-X', pasta });
+  // 0.29: o que os agentes (Claude Code, Codex, Gemini, Cursor, Antigravity) fizeram nesta pasta.
+  els.push({ tipo: 'sessoes_agentes', ref: 'ag', x: X3 + 550, y: 0, largura: 980, altura: 600, titulo: 'Sessões dos agentes', pasta });
+  links.push({ de: 'ag', para: 'tm', rotulo: 'RETOMA', etiqueta: 'pilula', cor: 'azul', tracejado: true });
   links.push({ de: 'fx', para: 'ed', cor: 'cinza', tracejado: true });
   links.push({ de: 'ed', para: 'tm', rotulo: 'RODA', etiqueta: 'pilula', cor: 'verde' });
   // 3. Arquitetura: cada parte do projeto é um card na coluna da sua área, ligado a quem ele importa.

@@ -339,7 +339,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     }
     if (kind === 'decision') d = { title: '', ...d };
     // 0.22: card de dev novo herda a pasta do projeto que já está aberta neste quadro (não pede de novo).
-    if (kind === 'dev' && !d.root && ['arquivos', 'codigo', 'terminal', 'raiox', 'aovivo', 'sessoes'].includes(String(d.kind))) {
+    if (kind === 'dev' && !d.root && ['arquivos', 'codigo', 'terminal', 'raiox', 'aovivo', 'sessoes', 'agentes'].includes(String(d.kind))) {
       const pasta = (live.current.nodes.find((n) => n.type === 'dev' && !!(n.data as { root?: string }).root)?.data as { root?: string } | undefined)?.root;
       if (pasta && !pasta.startsWith('github:')) d = { ...d, root: pasta, ...(d.kind === 'aovivo' ? { watching: true } : {}) };
     }

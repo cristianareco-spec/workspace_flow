@@ -45,6 +45,7 @@ const PRESETS = {
   codex: { name: 'Codex (ChatGPT)', cmd: 'codex', bin: 'codex' },
   gemini: { name: 'Gemini CLI', cmd: 'gemini', bin: 'gemini' },
   cursor: { name: 'Cursor Agent', cmd: 'cursor-agent', bin: 'cursor-agent' },
+  antigravity: { name: 'Antigravity (agy)', cmd: 'agy', bin: 'agy' },
   npm: { name: 'npm run dev', cmd: 'npm run dev', bin: 'npm' },
   gh: { name: 'GitHub CLI (login)', cmd: 'gh auth login', bin: 'gh' },
   // n8n no próprio computador (instalado pela pessoa via npm; o Trama não embute o n8n).
@@ -54,6 +55,43 @@ const PRESETS = {
   // comando descoberto na pasta (electron/rodar.cjs): npm run dev, python manage.py runserver…
   rodar: { name: 'Rodar o projeto', cmd: null, bin: null },
 };
+
+/** Só chaves próprias da tabela (nada de constructor, __proto__, toString…): o quadro pode vir de fora. */
+const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+/** Agentes cuja sessão dá para retomar (0.29). */
+const RETOMA_AGENTE = { claude: 1, codex: 1, gemini: 1, cursor: 1, antigravity: 1 };
+/** Como cada programa recebe o modelo escolhido no card (0.29). */
+const FLAG_MODELO = { claude: '--model', codex: '-m', gemini: '-m', cursor: '--model', antigravity: '--model' };
+const MODELO_OK = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,63}$/;
+/** Esforço (o mesmo catálogo do Orca): como cada programa recebe. */
+const ESFORCO = { claude: { flag: (v) => `--effort ${v}`, ok: ['low', 'medium', 'high', 'xhigh', 'max'] }, codex: { flag: (v) => `-c model_reasoning_effort=${v}`, ok: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'] }, antigravity: { flag: (v) => `--effort ${v}`, ok: ['low', 'medium', 'high'] } };
+/**
+ * Linha do agente: o atalho fixo, ou "retomar sessão" (id validado em electron/sessoes.cjs), mais o modelo.
+ * Texto livre do quadro nunca chega aqui: id e modelo passam por expressões estritas.
+ */
+function linhaAgente(preset, opts) {
+  const sessoes = require('./sessoes.cjs');
+  let cmd = own(PRESETS, preset) ? PRESETS[preset].cmd : null;
+  if (opts.retomar && typeof opts.retomar === 'object') {
+    if (opts.retomar.agente !== preset || !own(RETOMA_AGENTE, preset)) throw new Error('Sessão inválida para retomar.');
+    const c = sessoes.comando(String(opts.retomar.agente || ''), String(opts.retomar.id || ''));
+    if (!c) throw new Error('Sessão inválida para retomar.');
+    cmd = c;
+  }
+  const m = String(opts.modelo || '');
+  // modelo e esforço só valem para o programa que os aceita (o card pode ter trocado de atalho depois)
+  if (cmd && m && own(FLAG_MODELO, preset)) {
+    if (!MODELO_OK.test(m)) throw new Error('Nome de modelo inválido.');
+    cmd += ` ${FLAG_MODELO[preset]} ${m}`;
+  }
+  const ef = String(opts.esforco || '');
+  if (cmd && ef && own(ESFORCO, preset)) {
+    const e = ESFORCO[preset];
+    if (!e.ok.includes(ef)) throw new Error('Nível de esforço inválido.');
+    cmd += ' ' + e.flag(ef);
+  }
+  return cmd;
+}
 
 function shell() {
   if (WIN) return { file: which('pwsh') || 'powershell.exe', args: ['-NoLogo'] };
@@ -84,7 +122,9 @@ function setup({ getMain, DATA }) {
     const old = sessions.get(key);
     if (old && old.alive) return { buffer: old.buf, running: true, preset: old.preset, cwd: old.cwd };
     if ([...sessions.values()].filter((s) => s.alive).length >= MAX_SESSIONS) throw new Error('Muitos terminais abertos. Feche algum antes.');
-    const preset = PRESETS[opts.preset] ? opts.preset : 'shell';
+    // retomar sessão: o programa é o do agente da sessão
+    const preset = opts.retomar && own(RETOMA_AGENTE, opts.retomar.agente) ? opts.retomar.agente : own(PRESETS, opts.preset) ? opts.preset : 'shell';
+    const linhaIa = linhaAgente(preset, opts);
     let cwd = String(opts.cwd || '');
     try { if (!cwd || !fs.statSync(cwd).isDirectory()) cwd = os.homedir(); } catch { cwd = os.homedir(); }
     const sh = shell();
@@ -93,11 +133,12 @@ function setup({ getMain, DATA }) {
     let usar = opts.usar === 'npm' || opts.usar === 'instalar' ? opts.usar : undefined;
     let aviso = '', porta = 0;
     if (preset === 'rodar') {
-      const d0 = rodar.detect(cwd, { usar });
+      // detecta sem a escolha salva no card, para saber se o gerenciador falta mesmo quando o card já pediu npm (0.29)
+      const d0 = rodar.detect(cwd, {});
       if (!d0) throw new Error('Não reconheci como rodar esta pasta. Confira se a pasta do projeto está certa (botão da pasta) ou digite o comando num terminal comum.');
       porta = Number(d0.porta) || 0;
       if (d0.falta === 'node') throw new Error('Falta o Node.js neste computador. Instale em nodejs.org e clique em Iniciar de novo.');
-      if (d0.falta && !usar) {
+      if (d0.falta && d0.falta !== 'node' && usar !== 'instalar') {
         if (!d0.alternativa) throw new Error(`Falta o ${d0.falta} neste computador${d0.instalarGerenciador ? `. Para instalar, rode: ${d0.instalarGerenciador}` : ''}.`);
         usar = 'npm';
         aviso = `\x1b[33m[trama] O ${d0.falta} não está instalado neste computador. Rodando com npm: ${d0.alternativa.comando}\x1b[0m\r\n`;
@@ -112,7 +153,8 @@ function setup({ getMain, DATA }) {
     if (aviso) send('term:data', key, aviso);
     s.logQ += `\n===== ${new Date().toISOString()} · ${PRESETS[preset].name} · ${cwd} =====\n`;
     let typed = false;
-    const cmdLine = preset === 'rodar' ? rodar.linha(rodar.detect(cwd, { usar }), /pwsh|powershell/i.test(sh.file)) : PRESETS[preset].cmd;
+    const cmdLine = preset === 'rodar' ? rodar.linha(rodar.detect(cwd, { usar }), /pwsh|powershell/i.test(sh.file)) : linhaIa;
+    s.cmdLine = cmdLine; s.porta = porta;
     const typeCmd = () => { if (typed || !cmdLine) return; typed = true; p.write(cmdLine + '\r'); };
     p.onData((d) => {
       s.buf = (s.buf + d).slice(-MAX_BUF);
@@ -142,6 +184,25 @@ function setup({ getMain, DATA }) {
       }, 3000);
     }
     return { buffer: s.buf, running: true, preset, cwd };
+  });
+
+  /**
+   * "Rodar agora" com o terminal Rodar já aberto (0.29): depois de Ctrl+C o shell fica vivo no prompt e o
+   * term:start não faz nada. Aqui o mesmo comando do projeto é digitado de novo nesse shell, mas só quando o
+   * servidor caiu, falhou ou nunca subiu (nunca por cima de um servidor rodando ou ainda subindo).
+   */
+  ipcMain.handle('term:rerun', async (e, id) => {
+    trusted(e);
+    const s = sessions.get(safeId(id));
+    if (!s || !s.alive) return 'parado';
+    if (s.preset !== 'rodar' || !s.cmdLine) return 'nao';
+    if (s.porta && await require('./rodar.cjs').portaAberta(s.porta).catch(() => false)) return 'rodando';
+    const parado = s.up === false || s.failed || Date.now() - s.started > 30_000;
+    if (!parado) return 'subindo';
+    if (s.failed) { s.failed = false; send('term:fail', safeId(id), false); }
+    s.up = undefined; s.started = Date.now();
+    s.p.write(s.cmdLine + '\r');
+    return 'ok';
   });
 
   ipcMain.handle('term:attach', (e, id) => {
@@ -178,4 +239,4 @@ function setup({ getMain, DATA }) {
   app.on('before-quit', killAll);
 }
 
-module.exports = { setup, PRESETS };
+module.exports = { setup, PRESETS, linhaAgente };

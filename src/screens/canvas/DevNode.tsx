@@ -14,6 +14,7 @@ import { useCanvasActions, useCanvasUI } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
 import { lnVar, sparkPath } from './nodes2';
 import { ArquivosBody, CodigoBody, SessoesBody } from './CodeCards';
+import { AgentesBody } from './AgentesCard';
 import { AmbientesBody, BancoBody } from './CloudCards';
 import { AoVivoBody, GithubBody, PrBody, TerminalBody } from './DevLive';
 import type { TramaEdge } from '../../data/types';
@@ -200,7 +201,7 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
       </>
     );
   }
-  if (k === 'terminal' || k === 'aovivo' || k === 'github' || k === 'pr' || k === 'notion' || k === 'clickup' || k === 'crm' || k === 'n8n' || k === 'codigo' || k === 'arquivos' || k === 'sessoes' || k === 'ambientes' || k === 'banco' || k === 'raiox' || k === 'qa') {
+  if (k === 'terminal' || k === 'aovivo' || k === 'github' || k === 'pr' || k === 'notion' || k === 'clickup' || k === 'crm' || k === 'n8n' || k === 'codigo' || k === 'arquivos' || k === 'sessoes' || k === 'agentes' || k === 'ambientes' || k === 'banco' || k === 'raiox' || k === 'qa') {
     /** Terminal → card Ao vivo da mesma pasta, ligado a ele. */
     const live = () => {
       const me = rf.getNode(id);
@@ -212,8 +213,8 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
     };
     return (
       <>
-        <Resizer selected={selected && !d.locked} minWidth={k === 'terminal' ? 320 : k === 'notion' || k === 'clickup' || k === 'crm' ? 360 : k === 'n8n' ? 320 : 240} minHeight={k === 'terminal' ? 200 : k === 'notion' || k === 'clickup' || k === 'crm' ? 240 : 160} />
-        <div className={`el dv-el dv-${k} sel-able${born}${k === 'terminal' || k === 'codigo' || k === 'arquivos' || k === 'sessoes' || k === 'ambientes' || k === 'banco' || k === 'raiox' || k === 'qa' ? ' dark' : ''}${selected ? ' on' : ''}`} style={{ width: W, height: H }} onDoubleClick={(e) => e.stopPropagation()}>
+        <Resizer selected={selected && !d.locked} minWidth={k === 'agentes' ? 720 : k === 'terminal' ? 320 : k === 'notion' || k === 'clickup' || k === 'crm' ? 360 : k === 'n8n' ? 320 : 240} minHeight={k === 'agentes' ? 420 : k === 'terminal' ? 200 : k === 'notion' || k === 'clickup' || k === 'crm' ? 240 : 160} />
+        <div className={`el dv-el dv-${k} sel-able${born}${k === 'terminal' || k === 'codigo' || k === 'arquivos' || k === 'sessoes' || k === 'agentes' || k === 'ambientes' || k === 'banco' || k === 'raiox' || k === 'qa' ? ' dark' : ''}${selected ? ' on' : ''}`} style={{ width: W, height: H }} onDoubleClick={(e) => e.stopPropagation()}>
           <Ports />
           {!d.locked && <NodeResizeControl position="bottom-right" className="rz-grip nodrag" minWidth={240} minHeight={160}><i /></NodeResizeControl>}
           {k === 'terminal' ? <TerminalBody id={id} d={d} onLive={live} />
@@ -224,6 +225,7 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
               : k === 'codigo' ? <CodigoBody id={id} d={d} />
               : k === 'arquivos' ? <ArquivosBody id={id} d={d} />
               : k === 'sessoes' ? <SessoesBody id={id} d={d} />
+              : k === 'agentes' ? <AgentesBody id={id} d={d} />
               : k === 'ambientes' ? <AmbientesBody id={id} d={d} />
               : k === 'banco' ? <BancoBody id={id} d={d} />
               : k === 'raiox' ? <RaioXBody id={id} d={d} />
