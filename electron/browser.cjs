@@ -43,27 +43,15 @@ function setup({ FILES, getMain, overlay, explain }) {
     persist();
   };
 
-  const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i;
-  const paginaParado = (porta) => `<!doctype html><meta charset="utf-8"><title>Servidor parado (:${porta})</title>
-<style>body{margin:0;height:100vh;display:grid;place-items:center;background:#16181d;color:#e6e6e6;font:15px system-ui,sans-serif}
-div{max-width:440px;text-align:center;line-height:1.5}b{display:block;font-size:19px;margin-bottom:8px}small{color:#9aa0aa}
-i{display:inline-block;width:18px;height:18px;border:2px solid #4b7bec;border-top-color:transparent;border-radius:50%;animation:g 1s linear infinite;margin-bottom:14px}
-@keyframes g{to{transform:rotate(360deg)}}</style>
-<div><i></i><b>O servidor do projeto está parado (:${porta})</b>
-Volte ao quadro do Trama e clique em <b style="display:inline;font-size:inherit">Rodar agora</b> (card da Interface) ou em Iniciar no terminal "Rodar o projeto".<br>
-<small>Esta página abre sozinha quando o servidor responder.</small></div>`;
-
   /* ---------- Abas (uma WebContentsView por aba, como no Chrome) ---------- */
   let tabs = [];
   let current = null;
   let top = BAR;
   let right = 0; // painel do Copiloto
   let seq = 0;
-  /** Aba esperando o servidor local: a barra mostra o endereço pedido, não a página de aviso (0.29). */
-  const urlDe = (t, wc) => { const u = wc.getURL(); return t?.espera && /^data:/i.test(u) ? t.espera : u; };
   const tabInfo = (t) => {
     const wc = t.view.webContents;
-    const url = urlDe(t, wc);
+    const url = wc.getURL();
     return { id: t.id, url, title: wc.getTitle() || (url === 'about:blank' ? 'Nova aba' : url), favicon: t.favicon || '', loading: wc.isLoading(), audible: wc.isCurrentlyAudible?.() || false };
   };
   const sendState = () => {
@@ -72,7 +60,7 @@ Volte ao quadro do Trama e clique em <b style="display:inline;font-size:inherit"
     const wc = t?.view.webContents;
     win.webContents.send('nav:state', {
       tabs: tabs.map(tabInfo), current,
-      url: wc ? urlDe(t, wc) : '', title: wc ? wc.getTitle() : '',
+      url: wc ? wc.getURL() : '', title: wc ? wc.getTitle() : '',
       back: !!wc && wc.navigationHistory.canGoBack(), forward: !!wc && wc.navigationHistory.canGoForward(), loading: !!wc && wc.isLoading(),
       zoom: wc ? Math.round(wc.getZoomFactor() * 100) : 100,
       starred: !!wc && store.favoritos.some((f) => f.url === wc.getURL()),
@@ -132,19 +120,6 @@ Volte ao quadro do Trama e clique em <b style="display:inline;font-size:inherit"
     // Página nova: a camada some com ela. Se o Copiloto já conhece esta tela, explica de novo sozinho.
     wc.on('did-finish-load', () => afterLoad(t));
     wc.on('did-navigate-in-page', () => afterLoad(t));
-    // Servidor do projeto parado (localhost recusou): em vez da página branca, um aviso que tenta de novo sozinho (0.29).
-    wc.on('did-fail-load', (_e, code, _desc, url, principal) => {
-      if (!principal || code === -3 || !LOCAL.test(String(url))) return;
-      let porta = 80; try { porta = Number(new URL(url).port) || 80; } catch { /* */ }
-      t.espera = url;
-      wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(paginaParado(porta))).catch(() => {});
-      clearInterval(t.esperaT);
-      t.esperaT = setInterval(async () => {
-        if (wc.isDestroyed() || !/^data:/i.test(wc.getURL()) || t.espera !== url) { clearInterval(t.esperaT); return; }
-        if (await require('./rodar.cjs').portaAberta(porta).catch(() => false)) { clearInterval(t.esperaT); t.espera = ''; wc.loadURL(url).catch(() => {}); }
-      }, 2000);
-    });
-    wc.on('destroyed', () => clearInterval(t.esperaT));
     layout();
     if (!background) activate(t.id); else { view.setVisible(false); sendState(); }
     wc.loadURL(normalize(url || 'https://www.google.com')).catch(() => {});

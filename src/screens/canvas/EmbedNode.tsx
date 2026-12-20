@@ -107,15 +107,6 @@ function Frame({ url, onNav, live, big, partition, hold, onRodar }: { url: strin
     const t = window.setInterval(tick, 2000);
     return () => { off = true; window.clearInterval(t); };
   }, [local, up]);
-  // Servidor caiu com a tela aberta: em vez de mostrar a página velha (ou branca), volta para "Esperando… / Rodar agora".
-  useEffect(() => {
-    if (!local || !up) return;
-    let off = false, falhas = 0;
-    const t = window.setInterval(() => {
-      void fetch(first.current, { mode: 'no-cors', cache: 'no-store' }).then(() => { falhas = 0; }, () => { if (!off && ++falhas >= 2) { setAviso(''); setUp(false); } });
-    }, 4000);
-    return () => { off = true; window.clearInterval(t); };
-  }, [local, up]);
   useEffect(() => {
     const el = ref.current;
     if (!el || !onNav) return;

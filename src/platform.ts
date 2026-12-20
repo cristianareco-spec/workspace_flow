@@ -140,8 +140,6 @@ type Bridge = {
     write: (id: string, data: string) => void;
     resize: (id: string, cols: number, rows: number) => void;
     stop: (id: string) => Promise<boolean>;
-    /** Rodar: digita de novo o comando do projeto no terminal já aberto, se o servidor caiu (0.29). */
-    rerun?: (id: string) => Promise<'ok' | 'rodando' | 'subindo' | 'parado' | 'nao'>;
     clear: (id: string) => Promise<boolean>;
     onData: (cb: (id: string, data: string) => void) => () => void;
     onExit: (cb: (id: string, code: number) => void) => () => void;
@@ -235,8 +233,6 @@ export type ProjProgress = { fase: string; feito: number; total: number; atual: 
 export type ProjEntry = { nome: string; caminho: string; pasta: boolean; tamanho: number; ext: string; pesada: boolean; area: string; linguagem: string; cor: string };
 export type ProjArea = 'front' | 'back' | 'dados' | 'infra' | 'testes' | 'docs' | 'config';
 export type ProjectIndex = Omit<ProjectScan, 'scripts'> & {
-  /** npm, pnpm, yarn ou bun (pelo arquivo de trava); faltaGerenciador = o gerenciador não está instalado neste PC (0.29). */
-  gerenciador?: string; faltaGerenciador?: string;
   descricao: string; versao: string; arquivos: number; linhas: number; dependencias: number; todos: number; testes: number; cortado: boolean; ms: number;
   linguagens: { nome: string; cor: string; arquivos: number; linhas: number }[];
   areas: { id: ProjArea; nome: string; arquivos: number; linhas: number }[];

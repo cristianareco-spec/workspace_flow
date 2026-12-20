@@ -133,12 +133,11 @@ function setup({ getMain, DATA }) {
     let usar = opts.usar === 'npm' || opts.usar === 'instalar' ? opts.usar : undefined;
     let aviso = '', porta = 0;
     if (preset === 'rodar') {
-      // detecta sem a escolha salva no card, para saber se o gerenciador falta mesmo quando o card já pediu npm (0.29)
-      const d0 = rodar.detect(cwd, {});
+      const d0 = rodar.detect(cwd, { usar });
       if (!d0) throw new Error('Não reconheci como rodar esta pasta. Confira se a pasta do projeto está certa (botão da pasta) ou digite o comando num terminal comum.');
       porta = Number(d0.porta) || 0;
       if (d0.falta === 'node') throw new Error('Falta o Node.js neste computador. Instale em nodejs.org e clique em Iniciar de novo.');
-      if (d0.falta && d0.falta !== 'node' && usar !== 'instalar') {
+      if (d0.falta && !usar) {
         if (!d0.alternativa) throw new Error(`Falta o ${d0.falta} neste computador${d0.instalarGerenciador ? `. Para instalar, rode: ${d0.instalarGerenciador}` : ''}.`);
         usar = 'npm';
         aviso = `\x1b[33m[trama] O ${d0.falta} não está instalado neste computador. Rodando com npm: ${d0.alternativa.comando}\x1b[0m\r\n`;
@@ -154,7 +153,6 @@ function setup({ getMain, DATA }) {
     s.logQ += `\n===== ${new Date().toISOString()} · ${PRESETS[preset].name} · ${cwd} =====\n`;
     let typed = false;
     const cmdLine = preset === 'rodar' ? rodar.linha(rodar.detect(cwd, { usar }), /pwsh|powershell/i.test(sh.file)) : linhaIa;
-    s.cmdLine = cmdLine; s.porta = porta;
     const typeCmd = () => { if (typed || !cmdLine) return; typed = true; p.write(cmdLine + '\r'); };
     p.onData((d) => {
       s.buf = (s.buf + d).slice(-MAX_BUF);
@@ -184,25 +182,6 @@ function setup({ getMain, DATA }) {
       }, 3000);
     }
     return { buffer: s.buf, running: true, preset, cwd };
-  });
-
-  /**
-   * "Rodar agora" com o terminal Rodar já aberto (0.29): depois de Ctrl+C o shell fica vivo no prompt e o
-   * term:start não faz nada. Aqui o mesmo comando do projeto é digitado de novo nesse shell, mas só quando o
-   * servidor caiu, falhou ou nunca subiu (nunca por cima de um servidor rodando ou ainda subindo).
-   */
-  ipcMain.handle('term:rerun', async (e, id) => {
-    trusted(e);
-    const s = sessions.get(safeId(id));
-    if (!s || !s.alive) return 'parado';
-    if (s.preset !== 'rodar' || !s.cmdLine) return 'nao';
-    if (s.porta && await require('./rodar.cjs').portaAberta(s.porta).catch(() => false)) return 'rodando';
-    const parado = s.up === false || s.failed || Date.now() - s.started > 30_000;
-    if (!parado) return 'subindo';
-    if (s.failed) { s.failed = false; send('term:fail', safeId(id), false); }
-    s.up = undefined; s.started = Date.now();
-    s.p.write(s.cmdLine + '\r');
-    return 'ok';
   });
 
   ipcMain.handle('term:attach', (e, id) => {

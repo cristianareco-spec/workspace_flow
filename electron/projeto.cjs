@@ -166,10 +166,6 @@ async function scan(root, progress = () => {}) {
   let mapa = { framework: 'desconhecido', frameworkLabel: '', mobile: false, screens: [], apis: [], tables: [] };
   try { await tick(); mapa = devmap.scan(base, { files: abs.slice(0, 6000), cache }); } catch { /* segue sem o mapa */ }
   const modList = [...mods.values()].map((m) => ({ nome: m.nome, arquivos: m.arquivos, linhas: m.linhas, area: Object.entries(m.areas).sort((a, b) => b[1] - a[1])[0][0], linguagem: Object.entries(m.langs).sort((a, b) => b[1] - a[1])[0]?.[0] || '' })).sort((a, b) => b.linhas - a.linhas || b.arquivos - a.arquivos);
-  // Gerenciador do projeto pelo arquivo de trava; o card Comandos avisa quando ele não está instalado aqui (0.29).
-  const gerenciador = fs.existsSync(path.join(base, 'pnpm-lock.yaml')) ? 'pnpm' : fs.existsSync(path.join(base, 'yarn.lock')) ? 'yarn' : fs.existsSync(path.join(base, 'bun.lockb')) || fs.existsSync(path.join(base, 'bun.lock')) ? 'bun' : 'npm';
-  let faltaGerenciador = '';
-  if (gerenciador !== 'npm' && scripts.length) try { if (!require('./rodar.cjs').which(gerenciador)) faltaGerenciador = gerenciador; } catch { /* sem como conferir */ }
   const keep = new Set(modList.slice(0, 14).map((m) => m.nome));
   return {
     root: base, name, descricao: String(pkgRoot.description || '').slice(0, 200), versao: String(pkgRoot.version || ''),
@@ -180,7 +176,7 @@ async function scan(root, progress = () => {}) {
     modulos: modList.slice(0, 14),
     ligacoes: [...edges.entries()].map(([k, n]) => { const [de, para] = k.split('\u0000'); return { de, para, n }; }).filter((e) => keep.has(e.de) && keep.has(e.para)).sort((a, b) => b.n - a.n).slice(0, 28),
     maiores: files.filter((x) => x.lines).sort((a, b) => b.lines - a.lines).slice(0, 10).map((x) => ({ arquivo: x.f, linhas: x.lines })),
-    scripts: scripts.slice(0, 14), gerenciador, faltaGerenciador, env, leiame: readme ? readme.f : '',
+    scripts: scripts.slice(0, 14), env, leiame: readme ? readme.f : '',
     entradas: ['src/main.tsx', 'src/main.ts', 'src/index.tsx', 'src/index.ts', 'src/App.tsx', 'app/page.tsx', 'app/layout.tsx', 'pages/index.tsx', 'main.py', 'app.py', 'manage.py', 'main.go', 'src/main.rs', 'index.js', 'server.js', 'electron/main.cjs'].filter((f) => known.has(f)).slice(0, 4),
     framework: mapa.framework, frameworkLabel: mapa.frameworkLabel, mobile: mapa.mobile, screens: mapa.screens, apis: mapa.apis, tables: mapa.tables, files: files.length,
   };
