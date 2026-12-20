@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.32 — Manual vivo: conferência e treinamento guiado (em preparo, não publicada)
+## 0.32 — Manual vivo: conferência e treinamento guiado (publicada na 0.32.0)
 
 Aposta de produto: o Trama como **manual vivo de sistemas** (a tela real com explicações), para se diferenciar de quadros de desenho.
 - Feito: conferência do manual (automática ao abrir e pelo botão Conferir), com sugestão de nome novo; treinamento guiado com modo Guiado e Prova, quatro tipos de passo e resultado por pessoa; avisos no card do quadro; dois tópicos no Guia.
@@ -234,7 +234,7 @@ Aposta de produto: o Trama como **manual vivo de sistemas** (a tela real com exp
 - Próximos da aposta: IA que monta o manual navegando o sistema; conferir todas as telas do quadro de uma vez, sem abrir; treino que atravessa várias telas; primeiro uso em 5 minutos.
 - Pedido do dono para depois: **CRM vivo** dentro do Trama, que ajude o vendedor a vender mais (não só guardar dados). Planejar antes de construir.
 
-Também na 0.32 (em preparo):
+Também na 0.32:
 - Mapear sistema: levantamento automático das telas (só leitura) e Manual do sistema com exportação em HTML offline, PDF e Word.
 - CRM vivo: Hoje, Funil, Tabela e Números.
 - Navegador dentro do Trama e aviso "o sistema mudou".
