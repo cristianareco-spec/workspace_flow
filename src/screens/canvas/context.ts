@@ -17,7 +17,9 @@ export type PipeOp =
   /** Nome ou cor do pipe inteiro. */
   | { k: 'pipe'; fase: string; nome?: string; cor?: string }
   /** Propriedades do pipe (valem para todas as fases). */
-  | { k: 'props'; fase: string; props: import('../../data/pipes').PipeProp[] };
+  | { k: 'props'; fase: string; props: import('../../data/pipes').PipeProp[] }
+  /** Cards vindos de uma planilha (Pipefy, Jira, Notion…): num pipe novo ou juntando no pipe da fase `em`. */
+  | { k: 'importar'; nome: string; imp: import('../../data/pipesImport').PipeImportado; em?: string };
 
 export type CanvasActions = {
   /** Abre o conteúdo de um card no painel de foco (câmera + expansão). */

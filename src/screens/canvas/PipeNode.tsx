@@ -10,6 +10,7 @@ import { mediaTxt, normCard, normPipe, termometro, type PipeData } from '../../d
 import { Ports, Resizer, useBorn, type P } from './nodes';
 import { useCanvasActions } from './context';
 import { Paleta } from './PipeUI';
+import { abrirJanela } from './PipeJanela';
 
 /** Texto que só grava ao sair ou com Enter (um ponto de Desfazer por edição, não por tecla). */
 export function Campo({ valor, onSalvar, ph, area, rotulo, tipo, lista, className, autoFocus }: { valor: string; onSalvar: (v: string) => void; ph?: string; area?: boolean; rotulo: string; tipo?: string; lista?: string; className?: string; autoFocus?: boolean }) {
@@ -57,6 +58,7 @@ export const PipeNode = memo(function PipeNode({ id, data, selected }: P<Partial
   }, [menu]);
   const salvar = (patch: Partial<PipeData>) => update(id, patch as Record<string, unknown>);
   const cor = d.cor ?? 'azul';
+  const nRegras = (d.regras ?? []).filter((r) => !r.off).length;
   const dica = `Agora: média de ${mediaTxt(t.mediaAgora)} nesta fase${t.passaram ? ` · já passaram ${t.passaram}, média de ${mediaTxt(t.mediaPassaram)}, ${t.pctProblema}% deu problema` : ''}${d.limite ? ` · limite de ${d.limite} ${d.limite === 1 ? 'dia' : 'dias'}` : ''}`;
 
   return (
@@ -71,6 +73,7 @@ export const PipeNode = memo(function PipeNode({ id, data, selected }: P<Partial
           {renomear
             ? <Campo autoFocus rotulo="Nome da fase" valor={d.fase} className="pipe-fase-in" onSalvar={(v) => { setRenomear(false); if (v.trim()) salvar({ fase: v.trim() }); }} />
             : <b onDoubleClick={() => setRenomear(true)} title="Duplo clique para renomear">{d.final && <Icon name="check" size={14} />}{d.fase}</b>}
+          {nRegras > 0 && <button className="nodrag pipe-regras" onClick={() => abrirJanela({ k: 'regras', id })} title="Regras automáticas desta fase" aria-label={`${nRegras} ${nRegras === 1 ? 'regra automática' : 'regras automáticas'}`}><Icon name="spark" size={12} />{nRegras}</button>}
           <span className="pipe-n" aria-label={`${t.n} ${t.n === 1 ? 'card' : 'cards'}`}>{t.n}</span>
         </div>
         <div className={`pipe-termo n-${t.nivel}`} title={dica}>
@@ -84,7 +87,10 @@ export const PipeNode = memo(function PipeNode({ id, data, selected }: P<Partial
           <label>Nome<Campo rotulo="Nome da fase" valor={d.fase} onSalvar={(v) => v.trim() && salvar({ fase: v.trim() })} /></label>
           <label>Card parado depois de<span className="pp-com-un"><Campo rotulo="Limite de dias" tipo="number" valor={d.limite ? String(d.limite) : ''} ph="sem limite" onSalvar={(v) => salvar({ limite: Math.max(0, Math.round(Number(v))) || undefined })} /><em>dias</em></span></label>
           <label className="pp-chave"><input type="checkbox" checked={!!d.final} onChange={(e) => salvar({ final: e.target.checked || undefined })} /><span><b>Fase de conclusão</b><small>O que chega aqui conta como feito.</small></span></label>
+          <button className="pipe-op-bt" onClick={() => { setMenu(false); abrirJanela({ k: 'regras', id }); }}><Icon name="spark" size={14} /><span><b>Regras automáticas</b><small>{nRegras ? `${nRegras} ${nRegras === 1 ? 'regra ligada' : 'regras ligadas'}` : 'Ao entrar ou sair: prazo, responsável, avisos…'}</small></span></button>
           <span className="pp-sec">Pipe inteiro</span>
+          <button className="pipe-op-bt" onClick={() => { setMenu(false); abrirJanela({ k: 'tabela', id }); }}><Icon name="grid" size={14} /><span><b>Ver em tabela</b><small>Todos os cards, busca, filtros e CSV</small></span></button>
+          <button className="pipe-op-bt" onClick={() => { setMenu(false); abrirJanela({ k: 'importar', id }); }}><Icon name="upload" size={14} /><span><b>Importar cards</b><small>Pipefy, Jira, Notion ou planilha</small></span></button>
           <label>Nome do pipe<Campo rotulo="Nome do pipe" valor={d.pipe} onSalvar={(v) => v.trim() && pipe({ k: 'pipe', fase: id, nome: v.trim() })} /></label>
           <Paleta rotulo="Cor do pipe" valor={cor} onEscolher={(c) => pipe({ k: 'pipe', fase: id, cor: c })} />
           <button className="btn s" onClick={() => { setMenu(false); pipe({ k: 'fase', fase: id }); }}><Icon name="plus" size={13} /> Próxima fase</button>

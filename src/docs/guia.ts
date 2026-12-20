@@ -18,6 +18,69 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'pipe-regras', title: 'Regras automáticas por fase: o pipe trabalha sozinho', icon: 'spark', version: '0.34',
+    what: 'Cada fase pode ter regras que rodam quando um card entra ou sai dela: exigir campos antes de entrar, preencher o prazo, pôr um responsável, mudar o estado, criar subtarefas, avisar alguém ou limpar um campo.',
+    img: '/guia/pipe-regras.png', imgAlt: 'Janela de regras da fase Proposta: exigir Valor, prazo de hoje mais 5 dias e criar duas subtarefas, cada uma com seu interruptor',
+    steps: [
+      'No ⋯ da fase, escolha "Regras automáticas" (ou clique no selo com o número de regras, no topo da fase).',
+      'Em "Quando um card entra" ou "Quando um card sai", clique em "Adicionar regra" e escolha o que fazer.',
+      'Complete a regra (por exemplo, Prazo = hoje + 5 dias) e clique em "Salvar regra". O interruptor liga e desliga sem apagar.',
+      'Agora arraste um card para a fase: o aviso embaixo diz o que as regras fizeram, com "Desfazer".',
+    ],
+    tips: [
+      '"Exigir campos" segura o card na fase de onde ele veio e abre o card para você preencher o que falta.',
+      'As regras valem do mesmo jeito arrastando, pelo pop-up do card ou pela tabela. Cards criados pela IA ou importados entram sem rodar as regras.',
+      'Quem é avisado recebe um aviso no trama, e tudo fica no registro de atividade.',
+    ],
+    ideas: [
+      'Proposta: exigir Valor e criar as subtarefas "Montar a proposta" e "Enviar ao cliente".',
+      'Ganho: avisar o time de implantação e marcar "Contrato assinado".',
+    ],
+  },
+  {
+    id: 'pipe-tabela', title: 'Pipe em tabela: todos os cards numa planilha, com filtro e CSV', icon: 'grid', version: '0.34',
+    what: 'Veja o pipe inteiro como uma tabela: uma linha por card, uma coluna por propriedade. Busque, filtre, ordene, edite na própria linha e baixe tudo em CSV para abrir no Excel ou no Google Planilhas.',
+    img: '/guia/pipe-tabela.png', imgAlt: 'Tabela do pipe Vendas com busca, filtros por fase e estado, e colunas de fase, estado, dias na fase, responsáveis, prazo e tags',
+    steps: [
+      'No ⋯ de qualquer fase, escolha "Ver em tabela".',
+      'Use a busca, os chips de fase e de estado (parados, atrasados, deu problema) e "Só meus cards".',
+      'Clique no nome de uma coluna para ordenar; clique de novo para inverter e uma terceira vez para tirar a ordem.',
+      'Mude fase, estado, responsável, prazo ou qualquer campo direto na linha. Clique no título para abrir o card.',
+      'Clique em "Exportar CSV" para baixar a planilha.',
+    ],
+    tips: [
+      'Mudar a fase pela tabela passa pelas regras automáticas, igual a arrastar.',
+      'O rodapé soma as colunas de número, moeda e fórmula.',
+    ],
+  },
+  {
+    id: 'pipe-importar', title: 'Importar cards do Pipefy, Jira, Notion ou de uma planilha', icon: 'upload', version: '0.34',
+    what: 'Traga o processo que você já tem: o trama lê o CSV exportado de outro sistema (ou a base do Notion conectado), reconhece cada coluna e monta as fases e os cards no quadro.',
+    img: '/guia/pipe-importar.png', imgAlt: 'Importação de um CSV do Jira: cada coluna com o papel que vai ter, a escolha entre pipe novo ou pipe existente e a prévia das fases',
+    steps: [
+      'Na barra de cima, clique em "Importar pipe" (ou em "Importar" na tabela, ou no ⋯ da fase).',
+      'Escolha "Arquivo CSV" ou, no aplicativo, uma base do Notion conectado. A janela explica como exportar de cada sistema.',
+      'Confira o que cada coluna vira: título, fase, responsáveis, prazo, tags, anotações ou uma propriedade nova. Troque o que quiser.',
+      'Escolha entre colocar os cards num pipe que já existe ou criar um pipe novo, veja a prévia e clique em "Importar".',
+    ],
+    tips: [
+      'Fases com o mesmo nome recebem os cards; fases novas entram depois da última. Fases de conclusão (Done, Concluído) vão para o fim.',
+      'Pessoas com o mesmo nome de alguém da equipe viram essa pessoa no card.',
+      'As regras automáticas não rodam na importação, para não disparar avisos em massa. Tudo volta com Ctrl+Z.',
+    ],
+  },
+  {
+    id: 'calendario', title: 'Calendário do trama em todas as datas', icon: 'cal', version: '0.34',
+    what: 'Toda data do trama (prazo do card, próximo passo do CRM, plantio do canteiro) abre o mesmo calendário, com a cara do trama, em vez do calendário genérico do sistema.',
+    img: '/guia/calendario.png', imgAlt: 'Calendário aberto no prazo de um card, com campo para digitar a data, mês, grade de dias e atalhos Hoje, Amanhã e +1 semana',
+    steps: [
+      'Clique em qualquer campo de data.',
+      'Escolha o dia na grade, digite a data (dd/mm/aaaa) ou use Hoje, Amanhã e +1 semana.',
+      'Clique no nome do mês para pular para outro mês ou ano. "Limpar" tira a data.',
+    ],
+    keys: [['Setas', 'andar pelos dias'], ['PageUp / PageDown', 'mês anterior / seguinte'], ['Enter', 'escolher o dia'], ['Esc', 'fechar sem mudar']],
+  },
+  {
     id: 'pipes', title: 'Pipes no quadro: processos com cards que andam de fase', icon: 'route', version: '0.34',
     what: 'Monte um processo inteiro (vendas, compras, desenvolvimento, atendimento) como fluxograma solto no quadro. Cada fase é uma raia; cada card é um elemento próprio que você arrasta de uma fase para outra. O termômetro de cada fase mostra onde trava e o que deu mais problema. Pipes se ligam por seta: quando um card chega na fase final de um, nasce um card no outro.',
     img: '/guia/pipes.png', imgAlt: 'Modelo Pipes ligados: o pipe de Vendas em cima (Lead, Contato feito, Proposta, Ganho, Perdido) e o de Implantação embaixo, ligados pela seta cria card',

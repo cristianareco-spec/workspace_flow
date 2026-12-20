@@ -230,7 +230,11 @@ Falta testar em uso real:
 - Pipes soltos no quadro: fases como raias, cards como elementos que andam de fase, termômetro de gargalo e problema, pipes ligados por seta.
 - Card em pop-up (médio ou grande): propriedades do pipe com fórmulas, @menção com foto, subtarefas, caminho, conexões e workspace próprio.
 - Foto de perfil das pessoas (só neste computador).
-- Próximo nos pipes: regras automáticas por fase (ao entrar, preencher ou avisar), vista em tabela do pipe inteiro, importar do Pipefy, Jira e Notion e usar o trama como base.
+- Regras automáticas por fase (exigir campos, preencher, responsável, estado, subtarefas, avisar, limpar), ao entrar e ao sair.
+- Vista em tabela do pipe inteiro com filtros, edição na linha, somas e exportar CSV.
+- Importar do Pipefy, Jira, Notion (CSV ou base conectada) e planilhas, para um pipe novo ou existente.
+- Calendário do trama em todas as datas do app.
+- Próximo nos pipes: regras com condição (só se o valor passar de X), automações de tempo (card parado há N dias) e sincronizar de volta com o Notion.
 
 - Página `.html` única do quadro inteiro, offline, clicável, com busca, seções, apresentação e versão com senha.
 - Modelos: Central de desenvolvimento com IA; Sistema financeiro seguro.

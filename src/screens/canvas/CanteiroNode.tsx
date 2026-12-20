@@ -13,6 +13,7 @@ import {
 } from '../../data/crops';
 import { useCanvasActions } from './context';
 import { Ports, Resizer, styleOf, useBorn, type P } from './nodes';
+import { CampoData } from '../../components/CampoData';
 
 export const BED_FORMS: { v: BedForm; t: string }[] = [
   { v: 'canteiro', t: 'Canteiro' }, { v: 'vaso', t: 'Vaso' }, { v: 'calha', t: 'Calha' }, { v: 'torre', t: 'Torre' }, { v: 'trelica', t: 'Treliça' },
@@ -190,7 +191,7 @@ export const CanteiroNode = memo(function CanteiroNode({ id, data, selected, wid
               {dims.forma !== 'vaso' && <label>Comp.<input type="number" min={10} max={1200} value={dims.d} onChange={(e) => set({ d: Number(e.target.value) || undefined })} /></label>}
               <label>Alt.<input type="number" min={5} max={200} value={dims.h} onChange={(e) => set({ h: Number(e.target.value) || undefined })} /></label>
               <span className="t3">cm</span>
-              <label className="cb-date">Plantio<input type="date" value={data.plantado ?? ''} onChange={(e) => set({ plantado: e.target.value || undefined })} /></label>
+              <span className="cb-date">Plantio<CampoData rotulo="Data do plantio" valor={data.plantado ?? ''} onMudar={(v) => set({ plantado: v || undefined })} /></span>
             </div>}
           </div>
         )}

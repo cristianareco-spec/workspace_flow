@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../../components/ui';
+import { CampoData } from '../../components/CampoData';
 import { useTrama } from '../../data/store';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import {
@@ -24,7 +25,7 @@ const dataLonga = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day
 const tituloDe = (n?: TramaNode) => { if (!n) return 'Elemento'; const d = n.data as Rec; return String(d.title ?? d.fase ?? d.text ?? d.label ?? d.name ?? 'Elemento').slice(0, 60); };
 
 /** Caixa flutuante que fecha ao clicar fora. */
-function Pop({ onClose, children, className }: { onClose: () => void; children: ReactNode; className?: string }) {
+export function Pop({ onClose, children, className }: { onClose: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const fechar = useRef(onClose);
   fechar.current = onClose;
@@ -65,7 +66,7 @@ export function PipeCardModal({ id, nodes, edges, onClose }: { id: string; nodes
     return () => { if (antes?.isConnected) antes.focus({ preventScroll: true }); };
   }, []);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.ppm-pop, .ppm-mencao')) fechar.current(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.ppm-pop, .ppm-mencao, .tcal-pop')) fechar.current(); };
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, []);
@@ -232,7 +233,7 @@ function PropLinha({ p, props, c, setVal, setProps, nome, atrasado: atr }: { p: 
   );
 }
 
-function Editor({ p, v, setVal, c, props, nome, atrasado: atr, onProp }: { p: PipeProp; v: unknown; setVal: (v: unknown) => void; c: PipeCardData; props: PipeProp[]; nome: (id: string) => string; atrasado: boolean; onProp: (patch: Partial<PipeProp>) => void }) {
+export function Editor({ p, v, setVal, c, props, nome, atrasado: atr, onProp }: { p: PipeProp; v: unknown; setVal: (v: unknown) => void; c: PipeCardData; props: PipeProp[]; nome: (id: string) => string; atrasado: boolean; onProp: (patch: Partial<PipeProp>) => void }) {
   const [aberto, setAberto] = useState(false);
   switch (p.tipo) {
     case 'texto': return <Campo rotulo={p.nome} valor={typeof v === 'string' ? v : ''} ph="Vazio" onSalvar={(x) => setVal(x || null)} />;
@@ -245,7 +246,7 @@ function Editor({ p, v, setVal, c, props, nome, atrasado: atr, onProp }: { p: Pi
     case 'numero': return <Campo rotulo={p.nome} tipo="number" valor={typeof v === 'number' ? String(v) : ''} ph="Vazio" onSalvar={(x) => setVal(x.trim() === '' ? null : Number(x))} />;
     case 'moeda': return <Campo rotulo={p.nome} valor={typeof v === 'number' ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : ''} ph="R$ 0,00"
       onSalvar={(x) => { const n = Number(x.replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); setVal(x.trim() === '' || !Number.isFinite(n) ? null : n); }} />;
-    case 'data': return <span className={atr && p.id === 'prazo' ? 'ppm-data ruim' : 'ppm-data'}><Campo rotulo={p.nome} tipo="date" valor={typeof v === 'string' ? v : ''} onSalvar={(x) => setVal(/^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null)} />{atr && p.id === 'prazo' && <em>vencido</em>}</span>;
+    case 'data': return <span className={atr && p.id === 'prazo' ? 'ppm-data ruim' : 'ppm-data'}><CampoData rotulo={p.nome} valor={typeof v === 'string' ? v : ''} ruim={atr && p.id === 'prazo'} onMudar={(x) => setVal(x)} />{atr && p.id === 'prazo' && <em>vencido</em>}</span>;
     case 'caixa': return <label className="ppm-caixa"><input type="checkbox" checked={v === true} onChange={(e) => setVal(e.target.checked)} /><span>{v === true ? 'Sim' : 'Não'}</span></label>;
     case 'formula': { const r = formulaTxt(p, c, props, nome); return <span className={`ppm-formula${r.ok ? '' : ' erro'}`} title={p.formula}>{r.ok ? (r.texto || <em>Vazio</em>) : r.texto}</span>; }
     case 'pessoa': {
@@ -273,7 +274,7 @@ function Editor({ p, v, setVal, c, props, nome, atrasado: atr, onProp }: { p: Pi
   }
 }
 
-function EscolherPessoa({ ja, onClose, onEscolher }: { ja: string[]; onClose: () => void; onEscolher: (id: string) => void }) {
+export function EscolherPessoa({ ja, onClose, onEscolher }: { ja: string[]; onClose: () => void; onEscolher: (id: string) => void }) {
   const people = useTrama((s) => s.people);
   const [q, setQ] = useState('');
   const lista = Object.entries(people).filter(([pid, p]) => !ja.includes(pid) && p.name.toLowerCase().includes(q.toLowerCase())).slice(0, 8);

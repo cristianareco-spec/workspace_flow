@@ -1,7 +1,7 @@
 // Pipes no quadro (0.34), regras sem tela: fases, cards como elementos, mover, termômetro,
 // pipes ligados, processo do card, propriedades, fórmulas e menções.
 // Uso: node tests/pipes-dados-0.34.mjs
-import { normPipe, normCard, moverCard, termometro, destinos, cardsLigados, processoDoCard, progressoPipe, fasesDoPipe, diasNaFase, lugarLivre, valorDe, formulaTxt, textoDoCard, mencoes, CARD_H, TOPO, GAP } from '../src/data/pipes.ts';
+import { normPipe, normCard, moverCard, termometro, destinos, cardsLigados, processoDoCard, progressoPipe, fasesDoPipe, diasNaFase, lugarLivre, valorDe, formulaTxt, textoDoCard, mencoes, CARD_H, TOPO, GAP, normRegras, aplicarRegras, faltamParaEntrar, fraseRegra } from '../src/data/pipes.ts';
 import { calcular, mostrarFormula, dataLocal } from '../src/data/formula.ts';
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const DIA = 86400000, agora = Date.UTC(2026, 11, 20, 12);
@@ -92,6 +92,61 @@ ok(mencoes('Fala com @Ana Souza e @Bruno.', ['Ana Souza', 'Bruno', 'Carla']).joi
   ok(dataLocal(noite) === '2026-12-20', 'dataLocal: ' + dataLocal(noite));
   ok(calcular('hoje()', () => null, noite) === '2026-12-20', 'hoje() à noite');
   ok(calcular('dias(hoje())', () => null, noite) === 0, 'dias(hoje()) à noite');
+}
+
+// regras automáticas por fase
+{
+  const props = [{ id: 'quem', nome: 'Responsáveis', tipo: 'pessoa' }, { id: 'prazo', nome: 'Prazo', tipo: 'data' }, { id: 'tags', nome: 'Tags', tipo: 'tags', opcoes: [{ id: 'q', t: 'Quente', cor: 'coral' }] },
+    { id: 'v', nome: 'Valor', tipo: 'moeda' }, { id: 'ok', nome: 'Contrato assinado', tipo: 'caixa' }, { id: 'pr', nome: 'Prioridade', tipo: 'selecao', opcoes: [{ id: 'a', t: 'Alta', cor: 'rosa' }] }, { id: 'f', nome: 'Total', tipo: 'formula', formula: 'prop("Valor")*2' }];
+  const regras = normRegras([
+    { quando: 'entrar', acao: { k: 'valor', prop: 'prazo', dias: 3 } },
+    { quando: 'entrar', acao: { k: 'valor', prop: 'quem', v: ['ana'] } },
+    { quando: 'entrar', acao: { k: 'valor', prop: 'tags', v: ['q', 'fantasma'] } },
+    { quando: 'entrar', acao: { k: 'valor', prop: 'pr', v: 'a' } },
+    { quando: 'entrar', acao: { k: 'estado', v: 'atencao' } },
+    { quando: 'entrar', acao: { k: 'subtarefas', itens: ['Ligar', 'Mandar proposta', 'ligar'] } },
+    { quando: 'entrar', acao: { k: 'avisar', pessoas: ['bia'] } },
+    { quando: 'entrar', acao: { k: 'exigir', props: ['v', 'ok', 'f'] } },
+    { quando: 'sair', acao: { k: 'exigir', props: ['v'] } },
+    { quando: 'sair', acao: { k: 'limpar', prop: 'pr' } },
+    { quando: 'entrar', acao: { k: 'hack' } },
+    { quando: 'entrar', acao: { k: 'valor', prop: 'f', v: 9 } },
+    { quando: 'entrar', off: true, acao: { k: 'estado', v: 'problema' } },
+  ]);
+  ok(regras.length === 11, 'normRegras tira ação desconhecida e "exigir" ao sair: ' + regras.length);
+  const fase = normPipe({ pipe: 'V', pipeId: 'v', fase: 'Proposta', props, regras });
+  ok(fase.regras?.length === 11, 'normPipe guarda as regras');
+  const c = { title: 'Loja', vals: { quem: ['ana'] }, check: [{ t: 'Ligar', done: true }], desde: agora, criado: agora };
+  ok(faltamParaEntrar(fase, c).join() === 'Valor,Contrato assinado', 'faltam: ' + faltamParaEntrar(fase, c).join());
+  ok(faltamParaEntrar(fase, { ...c, vals: { v: 0, ok: true } }).length === 0, 'zero conta como preenchido; caixa marcada');
+  ok(faltamParaEntrar(fase, { ...c, vals: { v: 10, ok: false } }).join() === 'Contrato assinado', 'caixa desmarcada falta');
+  const r = aplicarRegras(fase, 'entrar', c, agora);
+  ok(r.card.vals.prazo === '2026-12-23', 'prazo = hoje + 3: ' + r.card.vals.prazo);
+  ok(r.card.vals.quem.join() === 'ana', 'pessoa não repete');
+  ok(r.card.vals.tags.join() === 'q', 'tag que não existe é ignorada');
+  ok(r.card.vals.pr === 'a' && r.card.estado === 'atencao', 'seleção e estado');
+  ok(r.card.check.length === 2 && r.card.check[1].t === 'Mandar proposta', 'subtarefas sem repetir: ' + JSON.stringify(r.card.check));
+  ok(r.avisos.length === 1 && r.avisos[0].pessoas[0] === 'bia' && /Loja.*chegou em Proposta/.test(r.avisos[0].texto), 'aviso: ' + JSON.stringify(r.avisos));
+  ok(!('f' in r.card.vals), 'fórmula não é preenchida por regra');
+  ok(c.vals.prazo === undefined && c.check.length === 1, 'aplicarRegras não muda o card original');
+  const s = aplicarRegras(fase, 'sair', r.card, agora);
+  ok(!('pr' in s.card.vals) && s.card.estado === 'atencao', 'sair limpa a prioridade');
+  ok(fraseRegra(regras[0], props) === 'Prazo = hoje + 3 dias', 'frase: ' + fraseRegra(regras[0], props));
+  ok(fraseRegra(regras[7], props) === 'Exigir: Valor, Contrato assinado, Total', 'frase exigir: ' + fraseRegra(regras[7], props));
+  ok(fraseRegra(regras[1], props, (id) => id.toUpperCase()) === 'Pôr em Responsáveis: ANA', 'frase pessoa');
+  const n = aplicarRegras(fase, 'entrar', { ...c, vals: { v: 'abc' } }, agora);
+  ok(n.card.vals.v === 'abc', 'valor do card que já estava fica');
+  const fn = normPipe({ fase: 'x', props, regras: [{ acao: { k: 'valor', prop: 'v', v: '12,5' } }, { acao: { k: 'estado', v: 'nenhum' } }] });
+  const n2 = aplicarRegras(fn, 'entrar', { ...c, estado: 'problema' }, agora);
+  ok(n2.card.vals.v === 12.5 && !n2.card.estado, 'moeda com vírgula e tirar estado: ' + JSON.stringify(n2.card));
+}
+
+{ // hoje + 1 dia no fim do horário de verão (rodar também com TZ=America/New_York): conta no calendário, não em 24 h
+  const fase = normPipe({ pipe: 'P', fase: 'F', regras: [{ id: 'r', quando: 'entrar', acao: { k: 'valor', prop: 'prazo', dias: 1 } }] });
+  const c = normCard({ title: 'x' });
+  const meiaNoite = new Date(2026, 10, 1, 0, 30).getTime();
+  const r = aplicarRegras(fase, 'entrar', c, meiaNoite);
+  ok(r.card.vals.prazo === '2026-11-02', 'hoje + 1 no fim do horário de verão: ' + r.card.vals.prazo);
 }
 
 console.log(erros.length ? `pipes-dados: ${erros.length} falha(s)\n- ${erros.join('\n- ')}` : 'pipes-dados: sem erros');

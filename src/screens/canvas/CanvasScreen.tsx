@@ -14,7 +14,13 @@ import { KIND, type Attachment, type Ink, type PhaseData, type ShapeKind, type S
 import { Icon, PersonName, Toast } from '../../components/ui';
 import { CanvasCtx, stepBoardKey, useCanvasUI, type PhaseAction, type PipeOp } from './context';
 import { PipeNode } from './PipeNode';
-import { CARD_H, CARD_W, CORES_PIPE, TOPO, cardsLigados, lugarLivre, moverCard, normCard, normPipe, novoCard, processoDoCard, type PipeData } from '../../data/pipes';
+import { GAP, fasesDoPipe, CARD_H, CARD_W, CORES_PIPE, TOPO, aplicarRegras, cardsLigados, faltamParaEntrar, lugarLivre, moverCard, normCard, normPipe, novoCard, processoDoCard, type PipeData, type RegraAviso } from '../../data/pipes';
+import { useAvisos } from '../../components/Avisos';
+import { PipeRegras } from './PipeRegras';
+import { LIMITE_CARDS, juntarNoPipe, type PipeImportado } from '../../data/pipesImport';
+import { PipeTabela } from './PipeTabela';
+import { PipeImportar } from './PipeImportar';
+import type { JanelaPipe } from './PipeJanela';
 import { PipeCardNode } from './PipeCardNode';
 import { PipeCardModal } from './PipeCardModal';
 type Rec0 = Record<string, unknown>;
@@ -45,7 +51,7 @@ const sameQuick = (n: TramaNode): string => {
   return ['step', 'decision', 'note', 'text', 'card', 'group', 'table'].includes(n.type!) ? n.type! : 'card';
 };
 import { StylePanel, STYLEABLE, panelTypes, type ArrangeAction } from './StylePanel';
-import { align, distribute, flip, lineGeom, setGroup, setLock, snapToObjects, zorder, type Guides } from './arrange';
+import { align, distribute, empilharAoSoltar, flip, lineGeom, paraFrenteAoPegar, setGroup, setLock, snapToObjects, zorder, type Guides } from './arrange';
 import { ExportDialog, LibraryPanel, ShortcutsDialog, TemplatesDialog, copyPng } from './extras';
 import { TEMPLATES, buildTemplate, type Template } from './templates';
 import { importarProjeto } from '../../components/ProjetoLoader';
@@ -433,6 +439,14 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     window.addEventListener('trama:pipecard', on);
     return () => window.removeEventListener('trama:pipecard', on);
   }, []);
+  // regras da fase, tabela do pipe e importação: janelas grandes por cima do quadro
+  const [janela, setJanela] = useState<JanelaPipe | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setJanela((e as CustomEvent<JanelaPipe>).detail);
+    window.addEventListener('trama:pipejanela', on);
+    return () => window.removeEventListener('trama:pipejanela', on);
+  }, []);
+  useEffect(() => { if (janela && janela.k !== 'importar' && !nodes.some((n) => n.id === janela.id)) setJanela(null); }, [janela, nodes]);
   // card apagado ou desfeito com o pop-up aberto: o pop-up fecha de vez (não volta sozinho num refazer)
   useEffect(() => { if (cardAberto && !nodes.some((n) => n.id === cardAberto)) setCardAberto(null); }, [cardAberto, nodes]);
   /** A fase cresce para caber os cards (nunca encolhe sozinha). */
@@ -448,8 +462,18 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const de = card?.parentId ? ns.find((n) => n.id === card.parentId && n.type === 'pipe') : undefined;
     if (!card || card.type !== 'pipecard' || !alvo || alvo.type !== 'pipe' || de?.id === alvo.id) return null;
     const fa = normPipe(alvo.data as Rec0);
-    const fd = de ? normPipe(de.data as Rec0) : { ...fa, fase: 'fora do pipe' };
-    const r = moverCard(fd, fa, normCard(card.data as Rec0, agora), agora, por);
+    const fd = de ? normPipe(de.data as Rec0) : { ...fa, fase: 'fora do pipe', regras: undefined };
+    const c0 = normCard(card.data as Rec0, agora);
+    // regra "exigir": o card só entra com os campos preenchidos
+    const faltam = faltamParaEntrar(fa, c0);
+    if (faltam.length) return { bloqueio: { card: card.id, titulo: c0.title, fase: fa.fase, faltam } };
+    const r = moverCard(fd, fa, c0, agora, por);
+    // regras automáticas: primeiro as de saída da fase de origem, depois as de entrada no destino
+    const saiu = de ? aplicarRegras(fd, 'sair', r.card, agora) : { card: r.card, avisos: [], feitos: [] };
+    const entrou = aplicarRegras(fa, 'entrar', saiu.card, agora);
+    r.card = entrou.card;
+    const avisos: { a: RegraAviso; titulo: string; onde: string }[] = [...saiu.avisos.map((a) => ({ a, titulo: c0.title, onde: `${fd.pipe} · ${fd.fase}` })), ...entrou.avisos.map((a) => ({ a, titulo: c0.title, onde: `${fa.pipe} · ${fa.fase}` }))];
+    const feitos = [...saiu.feitos, ...entrou.feitos];
     const irmaos = ns.filter((n) => n.type === 'pipecard' && n.parentId === alvo.id);
     const pos = onde ?? lugarLivre(irmaos.map(caixa), alvo.width ?? alvo.measured?.width ?? 300);
     const { dragging: _d, ...base } = card as TramaNode & { dragging?: boolean };
@@ -461,14 +485,33 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     for (const x of extra) {
       const f = depois.find((n) => n.id === x.faseId)!;
       const ja = [...depois, ...novos].filter((n) => n.type === 'pipecard' && n.parentId === f.id);
-      novos.push({ id: uid(), type: 'pipecard', parentId: f.id, position: lugarLivre(ja.map(caixa), f.width ?? f.measured?.width ?? 300), width: CARD_W, height: CARD_H, data: x.card as unknown as TramaNode['data'] });
+      // o card que nasce no outro pipe também passa pelas regras de entrada da fase de lá
+      const pf = normPipe(f.data as Rec0);
+      const rr = aplicarRegras(pf, 'entrar', x.card, agora);
+      for (const a of rr.avisos) avisos.push({ a, titulo: x.card.title, onde: `${pf.pipe} · ${pf.fase}` });
+      novos.push({ id: uid(), type: 'pipecard', parentId: f.id, position: lugarLivre(ja.map(caixa), f.width ?? f.measured?.width ?? 300), width: CARD_W, height: CARD_H, data: rr.card as unknown as TramaNode['data'] });
     }
     // o filho vem depois do pai no array (regra do React Flow)
     let lista = [...depois.map((n) => (n.selected ? { ...n, selected: false } : n)), movido, ...novos];
     const crescer = new Set([alvo.id, ...extra.map((x) => x.faseId)]);
     lista = lista.map((n) => (crescer.has(n.id) ? cabe(n, lista.filter((c) => c.parentId === n.id)) : n));
     const outros = extra.map((x) => { const p = normPipe(depois.find((n) => n.id === x.faseId)!.data as Rec0); return `${p.pipe} · ${p.fase}`; });
-    return { lista, msg: `"${r.card.title}" foi para ${fa.fase}${outros.length ? `. Card novo em ${outros.join(', ')}` : ''}` };
+    return { lista, avisos, msg: `"${r.card.title}" foi para ${fa.fase}${outros.length ? `. Card novo em ${outros.join(', ')}` : ''}${feitos.length ? `. Regras: ${feitos.slice(0, 3).join(', ')}${feitos.length > 3 ? ` e mais ${feitos.length - 3}` : ''}` : ''}` };
+  };
+  /** Regra "avisar": fica no registro de atividade; quem está usando o trama agora recebe o aviso na tela. */
+  const darAvisos = (avisos: { a: RegraAviso; titulo: string; onde: string }[]) => {
+    const st = useTrama.getState();
+    for (const { a, titulo, onde } of avisos) {
+      const nomes = a.pessoas.map((id) => st.people[id]?.name ?? id).filter(Boolean);
+      if (!nomes.length) continue;
+      st.log({ who: st.me, label: st.people[st.me]?.name ?? 'Alguém', what: `avisou ${nomes.join(', ')} sobre`, obj: titulo, where: onde });
+      if (a.pessoas.includes(st.me)) useAvisos.getState().push({ svc: 'trama', title: onde, body: a.texto });
+    }
+  };
+  /** Faltam campos para entrar: avisa o que falta e abre o card para preencher. */
+  const bloqueado = (b: { card: string; titulo: string; fase: string; faltam: string[] }) => {
+    say(`Para entrar em ${b.fase}, "${b.titulo}" precisa de: ${b.faltam.join(', ')}`, false);
+    setCardAberto(b.card);
   };
   const pipeOp = useCallback((op: PipeOp) => {
     const ns = live.current.nodes, es = live.current.edges;
@@ -479,9 +522,11 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (op.k === 'mover') {
       const r = calcMover(ns, es, op.card, op.para, op.onde, agora, por);
       if (!r) return;
+      if (r.bloqueio) { bloqueado(r.bloqueio); return; }
       checkpoint();
       setNodes(r.lista);
       say(r.msg);
+      darAvisos(r.avisos);
       return;
     }
     if (op.k === 'processo') {
@@ -502,13 +547,17 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       say(`"${cd.title}" ganhou um fluxo próprio, logo abaixo`);
       return;
     }
+    if (op.k === 'importar') { importarPipe(op.nome, op.imp, op.em); return; }
     const fase = ns.find((n) => n.id === op.fase);
     if (!fase || fase.type !== 'pipe') return;
     const fd = normPipe(fase.data as Rec0);
     if (op.k === 'novo') {
       const irmaos = ns.filter((n) => n.type === 'pipecard' && n.parentId === fase.id);
       const id = uid();
-      const novo: TramaNode = { id, type: 'pipecard', parentId: fase.id, position: lugarLivre(irmaos.map(caixa), fase.width ?? fase.measured?.width ?? 300), width: CARD_W, height: CARD_H, selected: true, data: novoCard(op.titulo ?? 'Novo card', agora) as unknown as TramaNode['data'] };
+      // card criado direto na fase também passa pelas regras de entrada (sem "exigir": ele nasce ali)
+      const rr = aplicarRegras(fd, 'entrar', novoCard(op.titulo ?? 'Novo card', agora), agora);
+      darAvisos(rr.avisos.map((a) => ({ a, titulo: rr.card.title, onde: `${fd.pipe} · ${fd.fase}` })));
+      const novo: TramaNode = { id, type: 'pipecard', parentId: fase.id, position: lugarLivre(irmaos.map(caixa), fase.width ?? fase.measured?.width ?? 300), width: CARD_W, height: CARD_H, selected: true, data: rr.card as unknown as TramaNode['data'] };
       checkpoint();
       setNodes((cur) => { const lista = [...cur.map((n) => ({ ...n, selected: false })), novo]; return lista.map((n) => (n.id === fase.id ? cabe(n, lista.filter((c) => c.parentId === fase.id)) : n)); });
       setCardAberto(id);
@@ -526,6 +575,61 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       : n)));
   }, [checkpoint, setNodes, setEdges, addNodes, say]);
 
+  /** Importação: fases lado a lado ligadas por setas e os cards em coluna; ou juntando num pipe que já está no quadro
+   *  (fases de mesmo nome recebem os cards, as que faltam entram depois da última). Um desfazer só. */
+  const importarPipe = (nome: string, imp0: PipeImportado, em?: string) => {
+    const ns = live.current.nodes, es = live.current.edges;
+    const W = 300, PASSO = 420;
+    const altura = (n: number) => Math.max(400, TOPO + n * (CARD_H + GAP) + 64);
+    const base = em ? ns.find((n) => n.id === em && n.type === 'pipe') : undefined;
+    const fb = base ? normPipe(base.data as Rec0) : undefined;
+    const { props, cards } = fb ? juntarNoPipe(fb.props ?? [], imp0) : { props: imp0.props, cards: imp0.cards };
+    const pipeId = fb?.pipeId ?? uid();
+    const cor = fb?.cor ?? CORES_PIPE[(ns.filter((n) => n.type === 'pipe').length + 2) % CORES_PIPE.length];
+    const existentes = fb ? fasesDoPipe(ns, es, pipeId) as TramaNode[] : [];
+    const novasFases: TramaNode[] = [], novasSetas: TramaEdge[] = [];
+    // onde começa: à direita da última fase do pipe, ou no meio da tela
+    const ult = existentes[existentes.length - 1];
+    const c = rf.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    // pipe novo: abaixo de tudo o que já está no quadro (nunca por cima), alinhado à esquerda do conteúdo
+    const soltos = ns.filter((n) => !n.parentId);
+    const fundo = soltos.length ? Math.max(...soltos.map((n) => n.position.y + (n.height ?? n.measured?.height ?? 200))) : undefined;
+    const esq = soltos.length ? Math.min(...soltos.map((n) => n.position.x)) : undefined;
+    let x = ult ? ult.position.x + (ult.width ?? ult.measured?.width ?? W) + 120 : esq ?? Math.round(c.x - (Math.min(imp0.fases.length, 3) * PASSO) / 2);
+    const y = ult ? ult.position.y : fundo != null ? Math.round(fundo + 200) : Math.round(c.y - 200);
+    let anterior = ult?.id;
+    const idDaFase = imp0.fases.map((f) => {
+      const ja = existentes.find((n) => normPipe(n.data as Rec0).fase.toLowerCase() === f.nome.toLowerCase());
+      if (ja) return ja.id;
+      // arquivo sem coluna de fase, juntando num pipe: tudo entra na fase de onde se importou
+      if (base && imp0.semFase) return base.id;
+      const id = uid();
+      const n = cards.filter((k) => imp0.fases[k.fase] === f).length;
+      novasFases.push({ id, type: 'pipe', dragHandle: '.pipe-hd', position: { x, y }, width: W, height: altura(n),
+        data: { pipe: fb?.pipe ?? nome, pipeId, fase: f.nome, cor, ...(f.final ? { final: true } : {}), props } as unknown as TramaNode['data'], ...(ult?.parentId ? { parentId: ult.parentId } : {}) });
+      if (anterior) novasSetas.push({ id: uid(), source: anterior, target: id, sourceHandle: 'r', targetHandle: 'l' } as TramaEdge);
+      anterior = id; x += PASSO;
+      return id;
+    });
+    let lista: TramaNode[] = [...ns.map((n) => ({ ...n, selected: false })), ...novasFases].map((n) => (n.type === 'pipe' && (n.data as PipeData).pipeId === pipeId ? { ...n, data: { ...(n.data as object), props } as TramaNode['data'] } : n));
+    const novosCards: TramaNode[] = [];
+    for (const k of cards) {
+      const faseId = idDaFase[k.fase];
+      const f = lista.find((n) => n.id === faseId)!;
+      const irmaos = [...lista, ...novosCards].filter((n) => n.type === 'pipecard' && n.parentId === faseId);
+      const pos = lugarLivre(irmaos.map((n) => ({ x: n.position.x, y: n.position.y, w: n.width ?? n.measured?.width ?? CARD_W, h: n.height ?? n.measured?.height ?? CARD_H })), f.width ?? f.measured?.width ?? W);
+      novosCards.push({ id: uid(), type: 'pipecard', parentId: faseId, position: pos, width: CARD_W, height: CARD_H, data: k.card as unknown as TramaNode['data'] });
+    }
+    lista = [...lista, ...novosCards];
+    const tocadas = new Set(idDaFase);
+    lista = lista.map((n) => (tocadas.has(n.id) ? cabe(n, lista.filter((k) => k.parentId === n.id)) : n));
+    checkpoint();
+    setNodes(lista);
+    if (novasSetas.length) setEdges((cur) => [...cur, ...novasSetas]);
+    say(`${cards.length} ${cards.length === 1 ? 'card importado' : 'cards importados'} em ${new Set(idDaFase).size} ${new Set(idDaFase).size === 1 ? 'fase' : 'fases'}${imp0.cortados ? ` (${imp0.cortados} ficaram de fora: até ${LIMITE_CARDS} por vez)` : ''}`);
+    window.setTimeout(() => rf.fitView({ nodes: [...new Set(idDaFase)].map((id) => ({ id })), padding: 0.15, duration: 500, maxZoom: 1 }), 60);
+  };
+
   /** Card solto sobre outra fase do mesmo pipe: muda de fase ali mesmo. Solto fora, ou sobre outro pipe:
    *  volta para dentro da fase dele. Vários cards soltos juntos andam numa passada só (um desfazer só,
    *  o do começo do arraste). */
@@ -537,6 +641,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const es = live.current.edges;
     const msgs: string[] = [];
     let mudou = false, outroPipe = false;
+    let bloqueio: { card: string; titulo: string; fase: string; faltam: string[] } | undefined;
+    const avisos: { a: RegraAviso; titulo: string; onde: string }[] = [];
     // a fase sob o card que a pessoa segura vale para todos os cards arrastados juntos
     const faseSob = (id: string) => {
       const it = rf.getInternalNode(id);
@@ -562,7 +668,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       if (sob && sob.f.id !== n.parentId && mesmoPipe) {
         const pa = sob.i!.internals.positionAbsolute;
         const r = calcMover(ns, es, n.id, sob.f.id, exato ? { x: Math.max(12, Math.min((sob.i!.measured.width ?? 300) - w - 12, Math.round(ax - pa.x))), y: Math.max(TOPO - 8, Math.round(ay - pa.y)) } : undefined, agora, por);
-        if (r) { ns = r.lista; msgs.push(r.msg); mudou = true; continue; }
+        if (r?.bloqueio) bloqueio = r.bloqueio;
+        else if (r) { ns = r.lista; msgs.push(r.msg); avisos.push(...r.avisos); mudou = true; continue; }
       }
       if (sob && !mesmoPipe) outroPipe = true;
       // continua na fase dele: volta para dentro dela (sem ficar meio para fora) e a fase cresce se precisar
@@ -576,7 +683,10 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       mudou = true;
     }
     if (mudou) setNodes(ns);
-    if (outroPipe) say('Este card é de outro pipe. Para ele seguir para lá, ligue as fases por seta: nasce um card no outro pipe.');
+    darAvisos(avisos);
+    if (bloqueio && !msgs.length) bloqueado(bloqueio);
+    else if (bloqueio) say(`${msgs.length === 1 ? msgs[0] : `${msgs.length} cards mudaram de fase`}. "${bloqueio.titulo}" ficou: faltam ${bloqueio.faltam.join(', ')}`);
+    else if (outroPipe) say('Este card é de outro pipe. Para ele seguir para lá, ligue as fases por seta: nasce um card no outro pipe.');
     else if (msgs.length === 1) say(msgs[0]);
     else if (msgs.length > 1) say(`${msgs.length} cards mudaram de fase`);
   }, [rf, setNodes, say]);
@@ -1704,8 +1814,17 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           onConnect={onConnect}
           onConnectEnd={onConnectEnd}
           onBeforeDelete={async ({ nodes: dn, edges: de }) => { checkpoint(); const q = dn.length + de.length; if (q) say(q === 1 ? 'Apagado' : `${q} itens apagados`); return true; }}
-          onNodeDragStart={checkpoint}
-          onNodeDragStop={(_, segurado, soltos) => pipeSoltou(soltos, segurado)}
+          elevateNodesOnSelect={false}
+          onNodeDragStart={(_, __, pegos) => { checkpoint(); const ids = new Set(pegos.map((n) => n.id)); setNodes((ns) => paraFrenteAoPegar(ns, ids)); }}
+          onNodeDragStop={(_, segurado, soltos) => {
+            pipeSoltou(soltos, segurado);
+            // o menor sempre por cima de um maior em que encosta: nada some debaixo de outro card
+            const ids = new Set(soltos.map((n) => n.id));
+            setNodes((ns) => empilharAoSoltar(ns, ids, (n) => {
+              const i = rf.getInternalNode(n.id);
+              return { x: i?.internals.positionAbsolute.x ?? n.position.x, y: i?.internals.positionAbsolute.y ?? n.position.y, w: i?.measured.width ?? n.measured?.width ?? n.width ?? 240, h: i?.measured.height ?? n.measured?.height ?? n.height ?? 80 };
+            }));
+          }}
           onNodeMouseEnter={(_, n) => n.type !== 'phase' && setHovered(n.id)}
           onNodeMouseLeave={() => setHovered(null)}
           onPaneClick={onPaneClick}
@@ -1738,7 +1857,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           selectionMode={SelectionMode.Partial}
           nodesDraggable={!pan && !readOnly && tool !== 'c'}
           nodesConnectable={!readOnly}
-          deleteKeyCode={readOnly || cardAberto ? null : ['Backspace', 'Delete']}
+          deleteKeyCode={readOnly || cardAberto || janela ? null : ['Backspace', 'Delete']}
           multiSelectionKeyCode="Shift"
           connectionLineStyle={{ stroke: 'var(--accent-line)', strokeWidth: 1.5 }}
         >
@@ -1955,7 +2074,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         </AnimatePresence>
 
         {toast && (
-          <div className="cv-float" style={{ left: '50%', transform: 'translateX(-50%)', bottom: 76, zIndex: 50 }}>
+          <div className="cv-float" style={{ left: '50%', transform: 'translateX(-50%)', bottom: 76, zIndex: 1400 }}>
             <Toast text={toast.text} onUndo={toast.undo ? undo : undefined} />
           </div>
         )}
@@ -2017,6 +2136,9 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           })()}
         </AnimatePresence>
         <AnimatePresence>
+          {janela?.k === 'tabela' && nodes.some((n) => n.id === janela.id && n.type === 'pipe') && <PipeTabela key={'t' + janela.id} faseId={janela.id} nodes={nodes} edges={edges} onClose={() => setJanela(null)} />}
+          {janela?.k === 'importar' && <PipeImportar key="imp" faseId={janela.id || undefined} nodes={nodes} onClose={() => setJanela(null)} />}
+          {janela?.k === 'regras' && nodes.some((n) => n.id === janela.id && n.type === 'pipe') && <PipeRegras key={'r' + janela.id} faseId={janela.id} nodes={nodes} onClose={() => setJanela(null)} />}
           {cardAberto && (() => {
             const cn = nodes.find((n) => n.id === cardAberto && n.type === 'pipecard');
             if (!cn) return null;

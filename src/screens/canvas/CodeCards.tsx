@@ -25,7 +25,7 @@ const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
 /** Expandir: o card ocupa a tela inteira (e volta ao tamanho de antes). Vale para qualquer card de trabalho. */
-const antes = new Map<string, { x: number; y: number; w?: number; h?: number }>();
+const antes = new Map<string, { x: number; y: number; w?: number; h?: number; z?: number }>();
 export function ExpandBtn({ id }: { id: string }) {
   const rf = useReactFlow();
   const [on, setOn] = useState(antes.has(id));
@@ -34,14 +34,14 @@ export function ExpandBtn({ id }: { id: string }) {
     const prev = antes.get(id);
     if (prev) {
       antes.delete(id); setOn(false); document.body.classList.toggle('cd-max', antes.size > 0);
-      rf.setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, position: { x: prev.x, y: prev.y }, width: prev.w, height: prev.h } : n)));
+      rf.setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, position: { x: prev.x, y: prev.y }, width: prev.w, height: prev.h, zIndex: prev.z } : n)));
       window.setTimeout(() => void rf.fitView({ nodes: [{ id }], duration: 380, maxZoom: 1, padding: 0.4 }), 40);
       return;
     }
     const pane = document.querySelector('.react-flow')?.getBoundingClientRect();
     const w = Math.max(560, Math.round((pane?.width ?? 1200) - 96)), h = Math.max(380, Math.round((pane?.height ?? 760) - 150));
-    antes.set(id, { x: me.position.x, y: me.position.y, w: me.width, h: me.height }); setOn(true); document.body.classList.add('cd-max');
-    rf.setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, width: w, height: h, zIndex: 50 } : n)));
+    antes.set(id, { x: me.position.x, y: me.position.y, w: me.width, h: me.height, z: me.zIndex }); setOn(true); document.body.classList.add('cd-max');
+    rf.setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, width: w, height: h, zIndex: 100000 } : n)));
     window.setTimeout(() => void rf.fitView({ nodes: [{ id }], duration: 380, maxZoom: 1, minZoom: 1, padding: 0.02 }), 40);
   };
   return <button className={`cd-btn${on ? ' on' : ''}`} title={on ? 'Voltar ao tamanho de antes' : 'Expandir na tela inteira'} aria-label={on ? 'Reduzir' : 'Expandir'} aria-pressed={on} onClick={toggle}><Icon name={on ? 'minus' : 'fit'} size={14} /></button>;

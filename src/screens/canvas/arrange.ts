@@ -135,3 +135,57 @@ export function snapToObjects(n: TramaNode, pos: { x: number; y: number }, all: 
     guides: { v: bx ? [bx.v] : [], h: by ? [by.v] : [] },
   };
 }
+
+/** Tipos que são fundo do quadro (ficam sempre atrás) e não entram na regra de camadas ao soltar. */
+const FUNDO = new Set(['phase', 'lanes']);
+const livre = (n: TramaNode) => !n.parentId && !n.hidden && !FUNDO.has(n.type ?? '') && (n.zIndex ?? 0) < 100000;
+const area = (b: Box) => b.w * b.h;
+/** Camada de quem está expandido na tela inteira (card de código): fica fora da contagem. */
+const EXPANDIDO = 100000;
+const zMax = (ns: TramaNode[]) => Math.max(0, ...ns.map((n) => n.zIndex ?? 0).filter((z) => z < EXPANDIDO));
+const cruza = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * Ao soltar elementos em cima de outros, o menor sempre fica por cima (para continuar pegável).
+ * Só mexe quando há um menor escondido debaixo de um maior; senão a ordem escolhida pela pessoa fica.
+ * O maior do grupo mantém a camada; os outros sobem acima de tudo, do maior para o menor.
+ */
+export function empilharAoSoltar(all: TramaNode[], ids: Set<string>, caixa: (n: TramaNode) => Box = (n) => boxOf(n, all)): TramaNode[] {
+  const nos = all.filter(livre);
+  const ordem = new Map(nos.map((n, i) => [n.id, i]));
+  const cx = new Map(nos.map((n) => [n.id, caixa(n)]));
+  const z = (n: TramaNode) => n.zIndex ?? 0;
+  const acima = (a: TramaNode, b: TramaNode) => z(a) > z(b) || (z(a) === z(b) && ordem.get(a.id)! > ordem.get(b.id)!);
+  const grupo = new Map<string, TramaNode>();
+  for (const n of nos) if (ids.has(n.id)) grupo.set(n.id, n);
+  if (!grupo.size) return all;
+  for (const d of [...grupo.values()]) for (const o of nos) if (o.id !== d.id && cruza(cx.get(d.id)!, cx.get(o.id)!)) grupo.set(o.id, o);
+  // inclui os menores que já estavam em cima de quem vai subir (para não ficarem escondidos)
+  for (let volta = 0; volta < 4; volta++) {
+    let cresceu = false;
+    for (const m of [...grupo.values()]) for (const o of nos) {
+      if (grupo.has(o.id)) continue;
+      if (cruza(cx.get(m.id)!, cx.get(o.id)!) && area(cx.get(o.id)!) < area(cx.get(m.id)!)) { grupo.set(o.id, o); cresceu = true; }
+    }
+    if (!cresceu) break;
+  }
+  const g = [...grupo.values()];
+  const escondido = g.some((a) => g.some((b) => a !== b && cruza(cx.get(a.id)!, cx.get(b.id)!) && area(cx.get(a.id)!) < area(cx.get(b.id)!) && acima(b, a)));
+  if (!escondido) return all;
+  g.sort((a, b) => area(cx.get(b.id)!) - area(cx.get(a.id)!) || (acima(a, b) ? 1 : -1));
+  let topo = zMax(nos);
+  const novo = new Map<string, number>();
+  for (const n of g.slice(1)) novo.set(n.id, ++topo);
+  return all.map((n) => (novo.has(n.id) ? { ...n, zIndex: novo.get(n.id) } : n));
+}
+
+/** Ao começar a arrastar: o que está na mão vem para a frente enquanto anda. */
+export function paraFrenteAoPegar(all: TramaNode[], ids: Set<string>): TramaNode[] {
+  const nos = all.filter(livre);
+  const mexe = nos.filter((n) => ids.has(n.id));
+  if (!mexe.length) return all;
+  let topo = zMax(nos);
+  if (mexe.every((n) => (n.zIndex ?? 0) === topo) && mexe.length === 1 && nos.filter((n) => (n.zIndex ?? 0) === topo).length === 1) return all;
+  const novo = new Map(mexe.map((n) => [n.id, ++topo]));
+  return all.map((n) => (novo.has(n.id) ? { ...n, zIndex: novo.get(n.id) } : n));
+}

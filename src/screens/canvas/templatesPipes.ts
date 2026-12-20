@@ -38,10 +38,16 @@ export const TEMPLATES_PIPES: T[] = [
         { titulo: 'Loja Azul', responsavel: 'Bruno', dias: 8, estado: 'problema', campos: { Valor: 'R$ 12.000' }, notas: 'Pediu desconto de 30%. Travou na aprovação do diretor.' },
         { titulo: 'Pet Shop Amigo', responsavel: 'Carla', dias: 3, estado: 'atencao', prazo: em(1), campos: { Valor: 'R$ 4.100' } },
         { titulo: 'Construtora Alicerce', responsavel: 'Ana', dias: 1, prazo: em(6), campos: { Valor: 'R$ 18.500' } },
-      ], { limite_dias: 5 }),
+      ], { limite_dias: 5, regras: [
+        { quando: 'entrar', fazer: 'exigir', campos: ['Valor'] },
+        { quando: 'entrar', fazer: 'preencher', campo: 'Prazo', dias: 5 },
+        { quando: 'entrar', fazer: 'subtarefas', itens: ['Montar a proposta', 'Enviar ao cliente'] },
+      ] }),
       fase('v4', 'Vendas', 'Ganho', 'verde', 3, 0, [
         { titulo: 'Farmácia Vida', responsavel: 'Ana', dias: 0, campos: { Valor: 'R$ 7.300' } },
-      ], { conclusao: true }),
+      ], { conclusao: true, regras: [
+        { quando: 'entrar', fazer: 'avisar', pessoas: ['Diego'], texto: 'Venda ganha: prepare o kickoff' },
+      ] }),
       fase('v5', 'Vendas', 'Perdido', 'cinza', 2, 680, [
         { titulo: 'Bar do Zé', responsavel: 'Bruno', dias: 6, campos: { Motivo: 'Preço' } },
       ], { conclusao: true, altura: 220 }),

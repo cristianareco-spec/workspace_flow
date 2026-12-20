@@ -14,6 +14,7 @@ import type { IconName } from '../../components/icons';
 import { KIND, SHAPES, SHAPE_LABEL, STEP_STATUS, type ShapeKind, type Attachment, type PhaseData, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { Select } from '../../components/Select';
 import { SpaceTabs } from '../../components/SpaceTabs';
+import { abrirJanela } from './PipeJanela';
 
 /* ---------- Barra superior (48px) ---------- */
 export type View = 'mapa' | 'cronograma' | 'trilha' | 'rede';
@@ -403,6 +404,7 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
     ...(onBrowse ? [['Navegador e capturas', 'globe', onBrowse] as [string, IconName, () => void]] : []),
     ...(onRecord ? [['Gravar tela', 'rec', onRecord] as [string, IconName, () => void]] : []),
     ['Modelos prontos', 'grid', onTemplates, 'M'],
+    ['Importar pipe (Pipefy, Jira, Notion, planilha)', 'route', () => abrirJanela({ k: 'importar', id: '' })],
     ['Biblioteca', 'library', onLibrary, 'Alt+B', libOn],
     ['Exportar imagem', 'download', onExport, 'Ctrl+Shift+E'],
     ['Atalhos do teclado', 'keyboard', onKeys, '?'],
@@ -488,6 +490,7 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
           <button className="btn g" style={{ height: 36 }} aria-label="Modelos prontos" onClick={onTemplates}><Icon name="grid" />Modelos</button>
           <span className="tip"><span className="tipb">Modelos: processos, arquitetura, banco de dados, organograma, mapa mental, plantas de imóveis<span className="kbd">M</span></span></span>
         </span>
+        {small('Importar pipe (Pipefy, Jira, Notion, planilha)', 'route', () => abrirJanela({ k: 'importar', id: '' }))}
         {small('Biblioteca', 'library', onLibrary, 'Alt+B', libOn)}
         {small('Exportar imagem', 'download', onExport, 'Ctrl+Shift+E')}
         {small('Atalhos do teclado', 'keyboard', onKeys, '?')}

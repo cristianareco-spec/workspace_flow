@@ -26,6 +26,8 @@ export type PipeData = {
   final?: boolean;
   stats?: PipeStats;
   props?: PipeProp[];
+  /** Regras automáticas desta fase (só desta fase). */
+  regras?: Regra[];
 };
 
 /** Dados do card. Valores das propriedades em `vals` (pessoa e tags são listas). */
@@ -103,6 +105,7 @@ export function normPipe(d: Partial<PipeData> | Record<string, unknown> | undefi
     ...(x.final ? { final: true } : {}),
     ...(st ? { stats: { passaram: num(st.passaram) ?? 0, dias: num(st.dias) ?? 0, problemas: num(st.problemas) ?? 0 } } : {}),
     props: normProps(x.props),
+    ...(normRegras(x.regras)?.length ? { regras: normRegras(x.regras) } : {}),
   };
 }
 
@@ -325,4 +328,132 @@ export function textoDoCard(card: PipeCardData, props: PipeProp[], nomePessoa?: 
 export function mencoes(texto: string, nomes: string[]): string[] {
   const t = texto ?? '';
   return nomes.filter((n) => n && new RegExp(`(^|\\s)@${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[\\s.,;:!?])`, 'i').test(t));
+}
+
+/* ---------- Regras automáticas por fase (0.34) ----------
+ * Cada fase pode ter regras que rodam quando um card ENTRA ou SAI dela:
+ * preencher um campo, pôr responsável, mudar o estado, criar subtarefas, avisar pessoas
+ * e exigir campos preenchidos antes de entrar (o card não entra enquanto faltar).
+ * Puro: recebe o card e devolve o card novo com o que aconteceu. */
+export type RegraQuando = 'entrar' | 'sair';
+export type RegraAcao =
+  /** Preenche uma propriedade. Data: `dias` a partir de hoje. Pessoa e tags: somam à lista. */
+  | { k: 'valor'; prop: string; v?: Valor | string[]; dias?: number }
+  /** Limpa uma propriedade. */
+  | { k: 'limpar'; prop: string }
+  | { k: 'estado'; v: PipeEstado | 'nenhum' }
+  | { k: 'subtarefas'; itens: string[] }
+  | { k: 'avisar'; pessoas: string[]; texto?: string }
+  /** Só em "entrar": estes campos precisam estar preenchidos. */
+  | { k: 'exigir'; props: string[] };
+export type Regra = { id: string; quando: RegraQuando; acao: RegraAcao; off?: boolean };
+export type RegraAviso = { pessoas: string[]; texto: string };
+
+const KS = new Set(['valor', 'limpar', 'estado', 'subtarefas', 'avisar', 'exigir']);
+const lista = (v: unknown, n = 30, m = 80) => (Array.isArray(v) ? v.map((x) => str(x, m)).filter(Boolean).slice(0, n) : []);
+
+export function normRegras(v: unknown): Regra[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: Regra[] = [];
+  for (const r0 of v.slice(0, 30)) {
+    if (!r0 || typeof r0 !== 'object') continue;
+    const r = r0 as Record<string, unknown>;
+    const a = (r.acao ?? {}) as Record<string, unknown>;
+    if (!KS.has(a.k as string)) continue;
+    const quando: RegraQuando = r.quando === 'sair' ? 'sair' : 'entrar';
+    let acao: RegraAcao;
+    if (a.k === 'valor') {
+      const vv = a.v;
+      acao = { k: 'valor', prop: str(a.prop, 40), ...(num(a.dias) != null ? { dias: Math.max(-3650, Math.min(3650, Math.round(num(a.dias)!))) } : {}),
+        ...(Array.isArray(vv) ? { v: lista(vv) } : vv == null || typeof vv === 'number' || typeof vv === 'boolean' ? (vv == null ? {} : { v: vv as Valor }) : { v: str(vv, 2000) }) };
+      if (!acao.prop) continue;
+    } else if (a.k === 'limpar') { acao = { k: 'limpar', prop: str(a.prop, 40) }; if (!acao.prop) continue; }
+    else if (a.k === 'estado') acao = { k: 'estado', v: a.v === 'ok' || a.v === 'atencao' || a.v === 'problema' ? a.v : 'nenhum' };
+    else if (a.k === 'subtarefas') acao = { k: 'subtarefas', itens: lista(a.itens, 30, 200) };
+    else if (a.k === 'avisar') acao = { k: 'avisar', pessoas: lista(a.pessoas, 30, 40), ...(a.texto ? { texto: str(a.texto, 300) } : {}) };
+    else { if (quando === 'sair') continue; acao = { k: 'exigir', props: lista(a.props, 40, 40) }; }
+    out.push({ id: str(r.id, 40) || novoId(), quando, acao, ...(r.off ? { off: true } : {}) });
+  }
+  return out;
+}
+
+/** Propriedade vazia (para "exigir"): caixa precisa estar marcada; fórmula nunca é exigida. */
+export function vazio(p: PipeProp, card: PipeCardData): boolean {
+  if (p.tipo === 'formula') return false;
+  const v = card.vals?.[p.id];
+  if (Array.isArray(v)) return v.length === 0;
+  if (p.tipo === 'caixa') return v !== true;
+  return v == null || v === '' || (typeof v === 'number' && !Number.isFinite(v));
+}
+
+/** O que falta para o card entrar na fase (nomes das propriedades). */
+export function faltamParaEntrar(fase: PipeData, card: PipeCardData): string[] {
+  const props = fase.props ?? [];
+  const ids = new Set<string>();
+  for (const r of fase.regras ?? []) if (!r.off && r.quando === 'entrar' && r.acao.k === 'exigir') for (const id of r.acao.props) ids.add(id);
+  return props.filter((p) => ids.has(p.id) && vazio(p, card)).map((p) => p.nome);
+}
+
+/** Roda as regras da fase ("entrar" ou "sair") no card. Devolve o card novo, os avisos e o que foi feito. */
+export function aplicarRegras(fase: PipeData, quando: RegraQuando, card: PipeCardData, agora = Date.now()): { card: PipeCardData; avisos: RegraAviso[]; feitos: string[] } {
+  const props = fase.props ?? [];
+  let c: PipeCardData = { ...card, vals: { ...(card.vals ?? {}) } };
+  const avisos: RegraAviso[] = [], feitos: string[] = [];
+  for (const r of fase.regras ?? []) {
+    if (r.off || r.quando !== quando) continue;
+    const a = r.acao;
+    if (a.k === 'valor' || a.k === 'limpar') {
+      const p = props.find((x) => x.id === a.prop);
+      if (!p || p.tipo === 'formula') continue;
+      if (a.k === 'limpar') { delete c.vals![p.id]; feitos.push(`${p.nome} limpo`); continue; }
+      if (p.tipo === 'data') {
+        const v = a.dias != null ? diasDepois(agora, a.dias) : typeof a.v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.v) ? a.v : undefined;
+        if (v) { c.vals![p.id] = v; feitos.push(`${p.nome}: ${v.split('-').reverse().join('/')}`); }
+      } else if (p.tipo === 'pessoa' || p.tipo === 'tags') {
+        const add = Array.isArray(a.v) ? a.v : typeof a.v === 'string' && a.v ? [a.v] : [];
+        const ok = p.tipo === 'tags' ? add.filter((id) => p.opcoes?.some((o) => o.id === id)) : add;
+        const ja = Array.isArray(c.vals![p.id]) ? (c.vals![p.id] as string[]) : [];
+        const novo = [...ja, ...ok.filter((x) => !ja.includes(x))];
+        if (novo.length !== ja.length) { c.vals![p.id] = novo; feitos.push(`${p.nome} atualizado`); }
+      } else if (p.tipo === 'selecao') {
+        if (typeof a.v === 'string' && p.opcoes?.some((o) => o.id === a.v)) { c.vals![p.id] = a.v; feitos.push(`${p.nome}: ${p.opcoes.find((o) => o.id === a.v)!.t}`); }
+      } else if (p.tipo === 'caixa') { c.vals![p.id] = !!a.v; feitos.push(`${p.nome}: ${a.v ? 'sim' : 'não'}`); }
+      else if (p.tipo === 'numero' || p.tipo === 'moeda') { const n = typeof a.v === 'number' ? a.v : Number(String(a.v ?? '').replace(',', '.')); if (Number.isFinite(n) && a.v !== '' && a.v != null) { c.vals![p.id] = n; feitos.push(`${p.nome}: ${n}`); } }
+      else if (a.v != null && a.v !== '') { c.vals![p.id] = String(a.v); feitos.push(`${p.nome} preenchido`); }
+    } else if (a.k === 'estado') {
+      if (a.v === 'nenhum') { if (c.estado) { const { estado: _e, ...resto } = c; void _e; c = resto; feitos.push('Estado limpo'); } }
+      else { c = { ...c, estado: a.v }; feitos.push(`Estado: ${a.v === 'ok' ? 'tudo certo' : a.v === 'atencao' ? 'atenção' : 'problema'}`); }
+    } else if (a.k === 'subtarefas') {
+      const ja = c.check ?? [];
+      const novas = a.itens.filter((t) => !ja.some((k) => k.t.toLowerCase() === t.toLowerCase())).map((t) => ({ t, done: false }));
+      if (novas.length) { c = { ...c, check: [...ja, ...novas].slice(0, 100) }; feitos.push(`${novas.length} ${novas.length === 1 ? 'subtarefa' : 'subtarefas'}`); }
+    } else if (a.k === 'avisar') {
+      if (a.pessoas.length) avisos.push({ pessoas: a.pessoas, texto: a.texto || `"${c.title}" ${quando === 'entrar' ? 'chegou em' : 'saiu de'} ${fase.fase}` });
+    }
+  }
+  return { card: c, avisos, feitos };
+}
+
+/** Hoje + N dias no calendário local (não em horas: o horário de verão não tira nem põe um dia). */
+const diasDepois = (agora: number, n: number) => { const d = new Date(agora); return dataLocalDe(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12).getTime()); };
+const dataLocalDe = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/** Frase da regra para a lista do editor ("Quando entra: Prazo = hoje + 3 dias"). */
+export function fraseRegra(r: Regra, props: PipeProp[], nomePessoa: (id: string) => string = (x) => x): string {
+  const a = r.acao;
+  const p = 'prop' in a ? props.find((x) => x.id === a.prop) : undefined;
+  if (a.k === 'valor') {
+    if (!p) return 'Preencher um campo que não existe mais';
+    if (p.tipo === 'data') return `${p.nome} = ${a.dias == null ? String(a.v ?? '').split('-').reverse().join('/') : a.dias === 0 ? 'hoje' : `hoje ${a.dias > 0 ? '+' : '−'} ${Math.abs(a.dias)} ${Math.abs(a.dias) === 1 ? 'dia' : 'dias'}`}`;
+    if (p.tipo === 'pessoa') return `Pôr em ${p.nome}: ${(Array.isArray(a.v) ? a.v : []).map(nomePessoa).join(', ') || 'ninguém'}`;
+    if (p.tipo === 'tags') return `Pôr a tag ${(Array.isArray(a.v) ? a.v : []).map((id) => p.opcoes?.find((o) => o.id === id)?.t ?? '').filter(Boolean).join(', ') || '—'}`;
+    if (p.tipo === 'selecao') return `${p.nome} = ${p.opcoes?.find((o) => o.id === a.v)?.t ?? '—'}`;
+    if (p.tipo === 'caixa') return `${p.nome} = ${a.v ? 'marcado' : 'desmarcado'}`;
+    return `${p.nome} = ${a.v ?? '—'}`;
+  }
+  if (a.k === 'limpar') return p ? `Limpar ${p.nome}` : 'Limpar um campo que não existe mais';
+  if (a.k === 'estado') return a.v === 'nenhum' ? 'Tirar o estado' : `Estado = ${a.v === 'ok' ? 'tudo certo' : a.v === 'atencao' ? 'atenção' : 'problema'}`;
+  if (a.k === 'subtarefas') return `Criar subtarefas: ${a.itens.join(', ') || '—'}`;
+  if (a.k === 'avisar') return `Avisar ${a.pessoas.map(nomePessoa).join(', ') || 'ninguém'}`;
+  return `Exigir: ${a.props.map((id) => props.find((x) => x.id === id)?.nome).filter(Boolean).join(', ') || '—'}`;
 }

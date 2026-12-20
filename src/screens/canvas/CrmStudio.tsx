@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import { abrirLink } from '../../components/NavDentro';
+import { CampoData } from '../../components/CampoData';
 import {
   MOTIVOS, VISTAS, abertos, adiar, apagar, brl, criar, curto, diasNaEtapa, editar, etapaDe, exemplo, feito, ganhar, gargalo, hoje, hojeISO, linkWhats,
   maisDias, mensagem, mover, normCrm, numeros, perder, rotuloMotivo, type CrmData, type Negocio, type Vista,
@@ -133,7 +134,7 @@ function Feito({ n, agora, onClose, onOk }: { n: Negocio; agora: number; onClose
       <div className="crm-campo"><span>Quando?</span>
         <div className="crm-chips">
           {[[1, 'Amanhã'], [2, 'Em 2 dias'], [7, 'Em 1 semana'], [15, 'Em 15 dias']].map(([k, t]) => <button key={k} className={quando === maisDias(agora, k as number) ? 'on' : ''} onClick={() => setQuando(maisDias(agora, k as number))}>{t}</button>)}
-          <input type="date" value={quando} min={hojeISO(agora)} aria-label="Data do próximo passo" onChange={(e) => setQuando(e.target.value)} onKeyDown={stop} />
+          <CampoData className="borda" rotulo="Data do próximo passo" valor={quando} min={hojeISO(agora)} sem="limpar" vazio="Outra data" onMudar={(v) => v && setQuando(v)} />
         </div>
       </div>
       <p className="crm-dica">Negócio sem próximo passo esfria. Por isso ele é obrigatório.</p>
@@ -161,7 +162,7 @@ function Novo({ d, onClose, onOk }: { d: CrmData; onClose: () => void; onOk: (p:
       <datalist id="crm-origens">{[...new Set(d.negocios.map((n) => n.origem).filter(Boolean))].map((o) => <option key={o} value={o} />)}</datalist>
       <div className="crm-duas">
         <label className="crm-campo"><span>Próximo passo</span><input value={f.prox} aria-label="Primeiro passo" placeholder="Ex.: primeira ligação" onChange={up('prox')} onKeyDown={stop} /></label>
-        <label className="crm-campo"><span>Quando</span><input type="date" value={f.quando} aria-label="Data" onChange={up('quando')} onKeyDown={stop} /></label>
+        <div className="crm-campo"><span>Quando</span><CampoData className="borda" rotulo="Data" valor={f.quando} onMudar={(v) => setF({ ...f, quando: v ?? '' })} /></div>
       </div>
       <div className="crm-rodape"><button className="crm-btn" onClick={onClose}>Cancelar</button><button className="crm-btn pri" disabled={!ok} onClick={salvar}>Cadastrar</button></div>
     </Caixa>
@@ -248,7 +249,7 @@ function Tabela({ d, set, onAbrir }: { d: CrmData; set: (d: CrmData) => void; on
                 <td><input className="num" value={n.valor || ''} aria-label="Valor" inputMode="decimal" onChange={(e) => ed(n.id, { valor: Math.max(0, Number(e.target.value.replace(/[^\d,.]/g, '').replace(',', '.')) || 0) })} onKeyDown={stop} /></td>
                 <td><select value={n.etapa} aria-label="Etapa" onChange={(e) => set(mover(d, n.id, e.target.value, Date.now()))}>{d.etapas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select></td>
                 <td><input value={n.prox ?? ''} aria-label="Próximo passo" placeholder={n.st ? '' : 'Defina o próximo passo'} onChange={(e) => ed(n.id, { prox: e.target.value || undefined })} onKeyDown={stop} /></td>
-                <td><input type="date" value={n.quando ?? ''} aria-label="Quando" onChange={(e) => ed(n.id, { quando: e.target.value || undefined })} onKeyDown={stop} /></td>
+                <td><CampoData rotulo="Quando" valor={n.quando ?? ''} vazio="—" onMudar={(v) => ed(n.id, { quando: v || undefined })} /></td>
                 <td><input value={n.origem ?? ''} aria-label="Origem" onChange={(e) => ed(n.id, { origem: e.target.value || undefined })} onKeyDown={stop} /></td>
                 <td><span className={`crm-sit ${n.st ?? 'aberto'}`}>{n.st === 'ganho' ? 'Ganho' : n.st === 'perdido' ? `Perdido${n.motivo ? ` · ${n.motivo}` : ''}` : 'Em aberto'}</span></td>
                 <td><button className="crm-ic" title="Abrir a ficha" aria-label={`Abrir ${n.nome}`} onClick={() => onAbrir(n.id)}><Icon name="open" size={14} /></button></td>

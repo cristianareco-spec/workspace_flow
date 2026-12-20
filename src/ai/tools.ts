@@ -1,4 +1,4 @@
-import { CORES_PIPE, CARD_H, CARD_W, GAP, TOPO, diasNaFase, lugarLivre, normCard, normPipe, novoId, termometro, textoDoCard, type PipeProp } from '../data/pipes';
+import { CORES_PIPE, CARD_H, CARD_W, GAP, TOPO, diasNaFase, fraseRegra, lugarLivre, normCard, normPipe, normRegras, novoId, termometro, textoDoCard, type PipeProp, type PropTipo, type Regra } from '../data/pipes';
 import { useTrama } from '../data/store';
 import { CANAIS, EQUIPES, OBJETIVOS, SEGMENTOS, estrategia, metas, type Brief, type Canal, type Equipe, type Objetivo, type Segmento } from '../data/marketing';
 import { COLORS, SHAPES, type Board, type PhaseData, type SpaceKind, type StepData, type TramaEdge, type TramaNode } from '../data/types';
@@ -253,7 +253,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
     const nomeP = (id: string) => useTrama.getState().people[id]?.name ?? id;
     delete out.cor; delete out.titulo; delete out.itens;
     Object.assign(out, { tipo: 'fase_pipe', pipe: pd.pipe, titulo: pd.fase, ...(pd.cor ? { cor: pd.cor } : {}), ...(pd.limite ? { limite_dias: pd.limite } : {}), ...(pd.final ? { conclusao: true } : {}),
-      termometro: termometro(pd, cards).resumo, propriedades: (pd.props ?? []).map((pp) => ({ nome: pp.nome, tipo: pp.tipo, ...(pp.formula ? { formula: pp.formula } : {}) })),
+      termometro: termometro(pd, cards).resumo, ...(pd.regras?.length ? { regras: pd.regras.map((r) => `${r.off ? '(desligada) ' : ''}ao ${r.quando}: ${fraseRegra(r, pd.props ?? [], nomeP)}`) } : {}), propriedades: (pd.props ?? []).map((pp) => ({ nome: pp.nome, tipo: pp.tipo, ...(pp.formula ? { formula: pp.formula } : {}) })),
       cards: filhos.map((x, i) => ({ id: x.id, titulo: cards[i].title, resumo: textoDoCard(cards[i], pd.props ?? [], nomeP), dias_na_fase: diasNaFase(cards[i]), ...(cards[i].estado ? { estado: cards[i].estado } : {}) })) });
   }
   if (n.type === 'pipecard') {
@@ -457,19 +457,19 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (num(p.limite_dias) != null) d.limite = Math.max(0, Math.round(num(p.limite_dias)!)) || undefined;
     if (p.conclusao !== undefined) d.final = !!p.conclusao || undefined;
     Object.assign(d, normPipe(d));
-    if (Array.isArray(p.cards_pipe)) {
-      // os cards viram elementos filhos da fase (buildElements cria); campos viram propriedades do pipe
-      const props = (d.props as PipeProp[]).slice();
-      const propDe = (nomeP: string, v: string): string => {
-        const ach = props.find((x) => x.nome.toLowerCase() === nomeP.toLowerCase());
-        if (ach) return ach.id;
-        const id = nomeP.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || novoId();
-        props.push({ id, nome: nomeP, tipo: /^R\$\s?[\d.,]+$/.test(v.trim()) ? 'moeda' : /^-?[\d.,]+$/.test(v.trim()) ? 'numero' : 'texto' });
-        return id;
-      };
-      d.__cards = (p.cards_pipe as unknown[]).slice(0, 60).map((c0) => cardDaIA(c0, props, propDe));
-      d.props = props;
-    }
+    // campos dos cards e das regras viram propriedades do pipe (o id vem do nome: igual em todas as fases)
+    const props = (d.props as PipeProp[]).slice();
+    const propDe = (nomeP: string, v: string, tipo?: PropTipo): string => {
+      const ach = props.find((x) => x.nome.toLowerCase() === nomeP.toLowerCase());
+      if (ach) return ach.id;
+      const id = nomeP.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || novoId();
+      props.push({ id, nome: nomeP, tipo: tipo ?? (/^R\$\s?[\d.,]+$/.test(v.trim()) ? 'moeda' : /^-?[\d.,]+$/.test(v.trim()) ? 'numero' : 'texto') });
+      return id;
+    };
+    // os cards viram elementos filhos da fase (buildElements cria)
+    if (Array.isArray(p.cards_pipe)) d.__cards = (p.cards_pipe as unknown[]).slice(0, 60).map((c0) => cardDaIA(c0, props, propDe));
+    if (Array.isArray(p.regras)) d.regras = regrasDaIA(p.regras, props, propDe);
+    d.props = props;
   } else if (type === 'canteiro') {
     delete d.color;
     set('title', str(p.titulo ?? p.texto));
@@ -768,6 +768,38 @@ function cardDaIA(c0: unknown, props: PipeProp[], propDe: (nome: string, v: stri
     ...(notas ? { notas } : {}) }, agora);
 }
 
+/** Regras da fase vindas da IA (por nome): {quando, fazer, campo, valor, dias, pessoas, itens, campos, texto}. */
+function regrasDaIA(lista: unknown[], props: PipeProp[], propDe: (nome: string, v: string, tipo?: PropTipo) => string): Regra[] {
+  const out: unknown[] = [];
+  for (const r0 of lista.slice(0, 30)) {
+    if (!r0 || typeof r0 !== 'object') continue;
+    const r = r0 as Rec;
+    const quando = r.quando === 'sair' ? 'sair' : 'entrar';
+    const fazer = String(r.fazer ?? r.acao ?? '').toLowerCase();
+    const campo = str(r.campo);
+    const pessoas = (Array.isArray(r.pessoas) ? r.pessoas : r.pessoas ? [r.pessoas] : []).map((x) => pessoaPipe(String(x)));
+    if (fazer === 'responsavel') { const id = campo ? propDe(campo, '', 'pessoa') : 'quem'; if (props.some((x) => x.id === id)) out.push({ quando, acao: { k: 'valor', prop: id, v: pessoas } }); }
+    else if (fazer === 'preencher' && campo) {
+      const v = r.valor;
+      const id = propDe(campo, String(v ?? ''), num(r.dias) != null ? 'data' : typeof v === 'boolean' || /^(sim|true|marcad[oa])$/i.test(String(v ?? '')) ? 'caixa' : typeof v === 'number' ? 'numero' : undefined);
+      const pp = props.find((x) => x.id === id)!;
+      if (pp.tipo === 'tags' || pp.tipo === 'selecao') {
+        pp.opcoes = [...(pp.opcoes ?? [])];
+        const ids = (Array.isArray(v) ? v : [v]).filter((x) => x != null && x !== '').map((t) => { const tt = String(t); let o = pp.opcoes!.find((x) => x.t.toLowerCase() === tt.toLowerCase()); if (!o) { o = { id: novoId(), t: tt, cor: CORES_PIPE[(pp.opcoes!.length + 2) % CORES_PIPE.length] }; pp.opcoes!.push(o); } return o.id; });
+        out.push({ quando, acao: { k: 'valor', prop: id, v: pp.tipo === 'tags' ? ids : ids[0] } });
+      } else if (pp.tipo === 'pessoa') out.push({ quando, acao: { k: 'valor', prop: id, v: pessoas.length ? pessoas : [pessoaPipe(String(v ?? ''))] } });
+      else if (pp.tipo === 'data') out.push({ quando, acao: { k: 'valor', prop: id, ...(num(r.dias) != null ? { dias: num(r.dias) } : { v: str(v) }) } });
+      else if (pp.tipo === 'moeda' || pp.tipo === 'numero') out.push({ quando, acao: { k: 'valor', prop: id, v: typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')) } });
+      else out.push({ quando, acao: { k: 'valor', prop: id, v: pp.tipo === 'caixa' ? v !== false && !/^(false|n[aã]o|0|desmarcad[oa])$/i.test(String(v ?? '')) : String(v ?? '') } });
+    } else if (fazer === 'limpar' && campo) out.push({ quando, acao: { k: 'limpar', prop: propDe(campo, '') } });
+    else if (fazer === 'estado') out.push({ quando, acao: { k: 'estado', v: r.valor ?? r.estado } });
+    else if (fazer === 'subtarefas') out.push({ quando, acao: { k: 'subtarefas', itens: r.itens } });
+    else if (fazer === 'avisar') out.push({ quando, acao: { k: 'avisar', pessoas, ...(r.texto ? { texto: r.texto } : {}) } });
+    else if (fazer === 'exigir' && quando === 'entrar') out.push({ quando, acao: { k: 'exigir', props: (Array.isArray(r.campos) ? r.campos : campo ? [campo] : []).map((c) => propDe(String(c), '')) } });
+  }
+  return normRegras(out) ?? [];
+}
+
 export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, opt: { mode?: LayoutMode; relative?: boolean; gap?: { x: number; y: number }; origin?: { x: number; y: number }; pipesPorNome?: boolean } = {}) {
   const cardsSoltos: { id: string; fase: string; card: ReturnType<typeof normCard> }[] = [];
   const ids = new Map<string, string>();
@@ -970,6 +1002,8 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
     const pd = c.data as Rec;
     pd.props = porPipe.get(String(pd.pipeId)) ?? pd.props;
     delete pd.__renomear;
+    // regras que apontam para uma opção que virou outra (mesmo nome em outra fase)
+    if (Array.isArray(pd.regras)) for (const r of pd.regras as Regra[]) if (r.acao.k === 'valor') { const m = troca.get(r.acao.prop); if (m && r.acao.v != null) r.acao.v = Array.isArray(r.acao.v) ? [...new Set(r.acao.v.map((x) => m.get(x) ?? x))] : typeof r.acao.v === 'string' ? m.get(r.acao.v) ?? r.acao.v : r.acao.v; }
     const cards = (pd.__cards as Rec[] | undefined) ?? [];
     delete pd.__cards;
     const w = c.width ?? 300;
@@ -1123,6 +1157,11 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
           delete (next.data as Rec).__renomear;
           const pid = (cur.data as Rec).pipeId, novo = (next.data as Rec).pipe;
           nodes = nodes.map((n) => (n.type === 'pipe' && n.id !== id && (n.data as Rec).pipeId === pid ? { ...n, data: { ...n.data, pipe: novo } } : n));
+        }
+        if (cur.type === 'pipe' && (next.data as Rec).props !== (cur.data as Rec).props) {
+          // propriedades são do pipe inteiro: um campo novo (de card ou de regra) vale em todas as fases dele
+          const pid = (cur.data as Rec).pipeId, props = (next.data as Rec).props;
+          nodes = nodes.map((n) => (n.type === 'pipe' && n.id !== id && (n.data as Rec).pipeId === pid ? { ...n, data: { ...n.data, props } } : n));
         }
         if (cur.type === 'line' && (Array.isArray(m.pontos) || m.de || m.para)) {
           const g = lineBox(linePoints(m, nodes, new Map(), cur));
