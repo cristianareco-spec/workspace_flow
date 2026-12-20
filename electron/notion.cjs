@@ -6,6 +6,7 @@
 //   nunca volta para a tela. Só é enviada para api.notion.com.
 // - A integração só enxerga as páginas e bases que a pessoa compartilhar com ela no Notion
 //   (menu ••• da base → Conexões). O trama só LÊ: não cria, não edita e não apaga nada no Notion.
+const { fetchRede } = require('./rede.cjs');
 const { ipcMain } = require('electron');
 
 const API = 'https://api.notion.com/v1';
@@ -18,7 +19,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
   async function api(path, body) {
     const token = readSecrets().notion;
     if (!token) throw new Error('Cole a chave da integração do Notion no card.');
-    const r = await fetch(API + path, {
+    const r = await fetchRede(API + path, {
       method: body ? 'POST' : 'GET',
       headers: { Authorization: `Bearer ${token}`, 'Notion-Version': VERSION, 'Content-Type': 'application/json' },
       ...(body ? { body: JSON.stringify(body) } : {}),

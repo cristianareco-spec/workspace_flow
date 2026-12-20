@@ -231,6 +231,8 @@ Falta testar em uso real:
 - Abertura com o logo no meio da tela e entrada redesenhada.
 - Cores por espaço: destaque, setas e cada tipo de elemento.
 - Tela inicial: miniatura real do quadro, sem títulos e botões de enchimento; app instalado começa vazio.
+- Blindagem do app instalado (travas do Electron, integridade do app.asar, recusa de modo de inspeção, CSP), conferida no CI do Windows sem falso positivo.
+- Rede da empresa: VPN, proxy e certificados do sistema em todos os conectores; token de serviço do Cloudflare Access por endereço; teste de caminho para o TI.
 - Fica para depois: tema de cores salvo como modelo para reaproveitar em outros espaços; cor por elemento individual além de notas, formas e setas (que já têm).
 
 ## 0.32 — Manual vivo: conferência e treinamento guiado (publicada na 0.32.0)

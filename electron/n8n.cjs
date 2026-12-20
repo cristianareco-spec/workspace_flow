@@ -7,6 +7,7 @@
 //   (chaves.bin, safeStorage). A chave nunca volta para a tela e só vai para o endereço do n8n.
 // - Endereço só https, ou http no próprio computador (localhost / 127.0.0.1).
 // - "Executar agora" chama a URL de webhook do próprio fluxo, e só no mesmo endereço do n8n.
+const { fetchRede } = require('./rede.cjs');
 const { ipcMain } = require('electron');
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -28,12 +29,12 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     const c = conf();
     if (!c?.url || !c?.key) throw new Error('Conecte o n8n em Ajustes → Automações (n8n).');
     const qs = query ? '?' + new URLSearchParams(Object.entries(query).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)])) : '';
-    const r = await fetch(`${c.url}/api/v1${path}${qs}`, {
+    const r = await fetchRede(`${c.url}/api/v1${path}${qs}`, {
       method,
       headers: { 'X-N8N-API-KEY': c.key, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
       signal: AbortSignal.timeout(20000),
-    }).catch((err) => { throw new Error(`Não consegui falar com o n8n em ${c.url} (${err.cause?.code || err.name}). Ele está ligado?`); });
+    }).catch((err) => { throw new Error(`Não consegui falar com o n8n em ${c.url} (${err.cause?.code || err.message || err.name}). Ele está ligado?`); });
     if (r.status === 401) throw new Error('A chave do n8n não vale mais. Crie outra em n8n → Settings → n8n API.');
     if (r.status === 403) throw new Error('Este n8n não liberou a API (no n8n Cloud, a API exige plano pago).');
     if (r.status === 404) throw new Error('Não encontrado no n8n.');
@@ -132,7 +133,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     if (!c?.url) throw new Error('Conecte o n8n primeiro.');
     const p = String(path || '').replace(/^\/+/, '');
     if (!/^[A-Za-z0-9/_:.-]{1,200}$/.test(p) || p.split('/').some((x) => x === '..' || x === '.')) throw new Error('Caminho do webhook inválido.');
-    const r = await fetch(`${c.url}/${test ? 'webhook-test' : 'webhook'}/${p}`, {
+    const r = await fetchRede(`${c.url}/${test ? 'webhook-test' : 'webhook'}/${p}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload ?? { origem: 'trama' }), signal: AbortSignal.timeout(30000),
     });
     const txt = (await r.text()).slice(0, 4000);

@@ -12,6 +12,18 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { pathToFileURL, fileURLToPath } = require('node:url');
 
+/** Node do computador para o depurador. O trama instalado não aceita --inspect (blindagem), então o código do
+ *  projeto roda no Node que o desenvolvedor já tem. Fora do app instalado, usa o próprio Electron como Node. */
+function acharNode() {
+  const nomes = process.platform === 'win32' ? ['node.exe'] : ['node'];
+  const pastas = (process.env.PATH || process.env.Path || '').split(path.delimiter).filter((d) => d && path.isAbsolute(d));
+  if (process.platform === 'win32') pastas.push(path.join(process.env.ProgramFiles || 'C:\\Program Files', 'nodejs'));
+  for (const d of pastas) for (const n of nomes) { const f = path.join(d, n); try { if (fs.statSync(f).isFile()) return f; } catch { /* segue */ } }
+  return null;
+}
+let empacotado = false;
+try { empacotado = require('electron').app.isPackaged; } catch { /* testes */ }
+
 const RULES = [
   [/^(?:js|jsx|mjs|cjs|ts|tsx|mts|cts|vue|svelte|astro)$/, [
     [/^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)/, 'função'],
@@ -157,7 +169,11 @@ function setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, wa
     for (const s of sess.values()) if (s.base === base) s.kill();
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const emit = (ev) => send('dbg:event', id, ev);
-    const child = spawn(process.execPath, ['--inspect-brk=127.0.0.1:0', full], { cwd: base, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', FORCE_COLOR: '0' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const node = acharNode();
+    if (!node && empacotado) throw new Error('Para depurar, instale o Node.js (nodejs.org) e abra o trama de novo.');
+    const child = node
+      ? spawn(node, ['--inspect-brk=127.0.0.1:0', full], { cwd: base, env: { ...process.env, FORCE_COLOR: '0' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+      : spawn(process.execPath, ['--inspect-brk=127.0.0.1:0', full], { cwd: base, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', FORCE_COLOR: '0' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let ws = null, n = 0, first = true, done = false; const wait = new Map(); const scripts = new Map();
     const call = (method, params = {}) => new Promise((res) => { if (!ws || ws.readyState !== 1) return res(null); const i = ++n; wait.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
     const s = { base, kill: () => { if (done) return; done = true; try { ws?.close(); } catch { /* */ } try { child.kill(); } catch { /* */ } sess.delete(id); }, call, bps: [] };

@@ -1,6 +1,7 @@
 // Geração de mapas com IA: Claude (SDK oficial da Anthropic), ChatGPT e Gemini (APIs HTTP).
 // Todos devolvem o mesmo JSON (MAP_SCHEMA), que a interface transforma em cards no canvas.
 
+const { fetchRede } = require('./rede.cjs');
 const { schema: MAP_SCHEMA, system: SYSTEM } = require('./map-schema.json');
 
 function userPrompt({ prompt, context }) {
@@ -18,7 +19,7 @@ function parseJson(text) {
 }
 
 async function httpJson(url, init) {
-  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(15 * 60 * 1000) });
+  const r = await fetchRede(url, { ...init, signal: AbortSignal.timeout(15 * 60 * 1000) });
   const text = await r.text();
   let body;
   try { body = JSON.parse(text); } catch { body = { raw: text }; }
@@ -34,7 +35,7 @@ async function httpJson(url, init) {
 /* ---------- Claude ---------- */
 async function claude({ key, model, prompt, context }) {
   const Anthropic = require('@anthropic-ai/sdk');
-  const client = new Anthropic({ apiKey: key });
+  const client = new Anthropic({ apiKey: key, fetch: fetchRede });
   const stream = client.beta.messages.stream({
     model: model || 'claude-opus-5-5',
     max_tokens: 64000,
@@ -118,7 +119,7 @@ async function generateMap(req) {
 async function listModels(provider, key) {
   if (provider === 'anthropic') {
     const Anthropic = require('@anthropic-ai/sdk');
-    const client = new Anthropic({ apiKey: key });
+    const client = new Anthropic({ apiKey: key, fetch: fetchRede });
     const ids = [];
     for await (const m of client.models.list()) ids.push(m.id);
     return ids;

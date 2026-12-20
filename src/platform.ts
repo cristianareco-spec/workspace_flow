@@ -178,6 +178,13 @@ type Bridge = {
     clickupStatus: (taskId: string, status: string) => Promise<boolean>;
     clickupCriar: (listId: string, name: string) => Promise<{ id: string; url: string }>;
   };
+  /** Rede da empresa: proxy/VPN do sistema e tokens de serviço do Cloudflare Access (segredo nunca volta). */
+  rede: {
+    status: () => Promise<{ acessos: RedeAcesso[] }>;
+    salvarAcesso: (endereco: string, id: string, segredo: string) => Promise<{ acessos: RedeAcesso[] }>;
+    removerAcesso: (host: string) => Promise<{ acessos: RedeAcesso[] }>;
+    testar: (endereco: string) => Promise<{ ok: boolean; status?: number; erro?: string; caminho: string; ms: number; token: boolean }>;
+  };
   /** n8n da própria pessoa (Cloud ou local) pela API pública: as automações rodam lá. */
   n8n: {
     status: () => Promise<{ connected: boolean; url: string; total?: number; error?: string }>;
@@ -221,6 +228,7 @@ type Bridge = {
 };
 
 export type AgentId = 'claude' | 'codex' | 'gemini';
+export type RedeAcesso = { host: string; id: string };
 export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
 export type AgenteSessao = 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity';
 /** Uma sessão de agente achada nos arquivos do próprio agente (electron/sessoes.cjs). */

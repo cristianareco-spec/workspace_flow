@@ -185,6 +185,12 @@ contextBridge.exposeInMainWorld('trama', {
     clickupStatus: (task, status) => ipcRenderer.invoke('dados:clickupStatus', task, status),
     clickupCriar: (list, name) => ipcRenderer.invoke('dados:clickupCriar', list, name),
   },
+  rede: {
+    status: () => ipcRenderer.invoke('rede:status'),
+    salvarAcesso: (endereco, id, segredo) => ipcRenderer.invoke('rede:salvarAcesso', endereco, id, segredo),
+    removerAcesso: (host) => ipcRenderer.invoke('rede:removerAcesso', host),
+    testar: (endereco) => ipcRenderer.invoke('rede:testar', endereco),
+  },
   n8n: {
     status: () => ipcRenderer.invoke('n8n:status'),
     setKey: (url, key) => ipcRenderer.invoke('n8n:setKey', url, key),

@@ -18,6 +18,26 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'rede-empresa', title: 'Rede da empresa e app protegido', icon: 'lock', version: '0.33',
+    what: 'O trama usa a mesma rede do computador: VPN, proxy e certificados que o TI instalou já valem para Notion, n8n, GitHub, IA e os outros conectores. Para sistemas protegidos pelo Cloudflare Access, cadastre o token de serviço que o TI passar. O app instalado também se protege: não abre em modo de inspeção e recusa arquivos alterados.',
+    img: '/guia/rede-empresa.png', imgAlt: 'Ajustes, seção Rede da empresa: teste de um endereço com resultado 200 e caminho direto, um token do Cloudflare Access cadastrado e o que fica com o TI',
+    steps: [
+      'Abra Ajustes e clique em "Rede da empresa".',
+      'Em "Testar um endereço", digite o sistema da empresa e clique em Testar: aparece se chegou, por qual caminho (direto ou proxy) e o que houve.',
+      'Se o sistema usa Cloudflare Access, peça ao TI um token de serviço com regra "Service Auth".',
+      'Cole o endereço, o Client ID e o Client Secret e clique em "Salvar token". Teste de novo.',
+    ],
+    tips: [
+      'O token vai só para o endereço cadastrado, só em https, e não acompanha redirecionamento para outro endereço.',
+      'O segredo fica criptografado neste computador e nunca aparece de novo na tela.',
+      '"Certificado não confiável" na rede da empresa: o TI instala o certificado raiz da empresa no Windows.',
+      'Se o app avisar que foi aberto em modo de inspeção, feche e abra pelo atalho normal.',
+    ],
+    ideas: [
+      'Mandar a foto do teste de endereço para o TI quando um conector não chegar.',
+    ],
+  },
+  {
     id: 'cores-espaco', title: 'A cara do trama e as cores de cada espaço', icon: 'palette', version: '0.33',
     what: 'O trama tem identidade própria: logo com o ponto coral, tema claro e tema escuro em preto de verdade. Essas são as cores de fábrica. Em cada espaço você troca o destaque, as setas e a cor de cada tipo de elemento.',
     img: '/guia/cores-espaco.png', imgAlt: 'Quadro com o painel Fundo e cores aberto: aparência clara ou escura em cima e, embaixo, as cores deste espaço, com as setas em verde e as etapas em roxo',

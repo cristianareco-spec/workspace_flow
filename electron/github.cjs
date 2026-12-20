@@ -6,6 +6,7 @@
 // 2. Um token pessoal colado em Ajustes do card: fica no cofre criptografado do trama (chaves.bin,
 //    safeStorage) e nunca volta para a tela. Só é enviado para api.github.com.
 // Tudo é só leitura: o trama não aprova, não comenta nem faz merge.
+const { fetchRede } = require('./rede.cjs');
 const { execFile } = require('node:child_process');
 const { ipcMain } = require('electron');
 
@@ -28,7 +29,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     if (!/^\/[A-Za-z0-9_./?=&%-]+$/.test(p)) throw new Error('Caminho inválido.');
     const token = readSecrets().github;
     if (token) {
-      const r = await fetch('https://api.github.com' + p, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'trama' } });
+      const r = await fetchRede('https://api.github.com' + p, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'trama' } });
       if (r.status === 401) throw new Error('O token do GitHub não vale mais. Cole um novo no card.');
       if (!r.ok) throw new Error(`GitHub respondeu ${r.status}.`);
       return r.json();
@@ -47,7 +48,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     const json = JSON.stringify(body || {});
     const token = readSecrets().github;
     if (token) {
-      const r = await fetch('https://api.github.com' + p, { method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'trama', 'Content-Type': 'application/json' }, body: json });
+      const r = await fetchRede('https://api.github.com' + p, { method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'trama', 'Content-Type': 'application/json' }, body: json });
       if (r.status === 401) throw new Error('O token do GitHub não vale mais. Cole um novo no card.');
       if (r.status === 403 || r.status === 404) throw new Error('O token do GitHub não tem permissão de escrita neste repositório.');
       if (!r.ok) throw new Error(`GitHub respondeu ${r.status}.`);

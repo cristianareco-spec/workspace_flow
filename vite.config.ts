@@ -1,9 +1,33 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+
+/** Política de conteúdo da tela principal (só no build: o servidor de desenvolvimento precisa de scripts embutidos).
+ *  Só roda script do próprio app: nada embutido no HTML, nada de fora, sem eval. Imagens, vídeos, prévias e
+ *  consultas de endereços que a pessoa colocou no quadro continuam funcionando. */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: trama: file: https: http:",
+  "media-src 'self' data: blob: trama: file: https: http:",
+  "font-src 'self' data:",
+  "connect-src 'self' data: blob: trama: file: https: http: ws: wss:",
+  "frame-src 'self' data: blob: trama: file: https: http:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+
+const politica = (): Plugin => ({
+  name: 'trama-csp',
+  apply: 'build',
+  transformIndexHtml: (html) => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
+})
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), politica()],
   // Caminhos relativos: o mesmo build serve na web e dentro do app de desktop (Electron).
   base: './',
 })

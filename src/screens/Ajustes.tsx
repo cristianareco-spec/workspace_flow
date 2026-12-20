@@ -9,6 +9,7 @@ import { desktop, exportText, importText, type McpConfig, type Provider } from '
 import { useUpdate } from '../updates';
 import { Contas, FontesDados, N8nConexao, McpExtras, MinhaConta } from './Conexoes';
 import { AvisosPrefs } from '../components/Avisos';
+import { RedeEmpresa } from './RedeEmpresa';
 
 const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; hint: string }[] = [
   { id: 'anthropic', name: 'Claude', company: 'Anthropic', keyUrl: 'https://console.anthropic.com/settings/keys', hint: 'sk-ant-…' },
@@ -16,7 +17,7 @@ const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; 
   { id: 'gemini', name: 'Gemini', company: 'Google', keyUrl: 'https://aistudio.google.com/apikey', hint: 'AIza…' },
 ];
 
-type Sec = 'perfil' | 'ia' | 'conta' | 'contas' | 'fontes' | 'n8n' | 'avisos' | 'mcpx' | 'mcp' | 'dados' | 'atualizacoes';
+type Sec = 'perfil' | 'ia' | 'conta' | 'contas' | 'fontes' | 'n8n' | 'avisos' | 'mcpx' | 'mcp' | 'dados' | 'rede' | 'atualizacoes';
 
 export default function Ajustes() {
   const [sec, setSec] = useState<Sec>(() => (new URLSearchParams(location.search || location.hash.split('?')[1] || '').get('secao') as Sec) || 'perfil');
@@ -39,6 +40,7 @@ export default function Ajustes() {
           {item('mcp', 'Conectar ao Claude Desktop')}
           <span className="lbl mono t3">ESTE COMPUTADOR</span>
           {item('dados', 'Armazenamento')}
+          {item('rede', 'Rede da empresa')}
           {item('atualizacoes', 'Atualizações')}
         </nav>
         <div style={{ overflow: 'auto', paddingBottom: 24 }}>
@@ -52,6 +54,7 @@ export default function Ajustes() {
           {sec === 'mcpx' && <McpExtras />}
           {sec === 'mcp' && <Mcp />}
           {sec === 'dados' && <Dados />}
+          {sec === 'rede' && <RedeEmpresa />}
           {sec === 'atualizacoes' && <Atualizacoes />}
         </div>
       </div>

@@ -12,6 +12,23 @@ const { pathToFileURL } = require('node:url');
 const ai = require('./ai.cjs');
 const { chatTurn, explainPage } = require('./chat.cjs');
 
+/* ---------- Blindagem ----------
+ * No app instalado, o trama não abre em modo de inspeção: sem depurador no processo principal e sem porta de
+ * depuração remota nas telas. As travas do empacotamento (package.json, electronFuses) fecham o resto:
+ * NODE_OPTIONS e --inspect são ignorados e o app.asar é conferido contra a impressão gravada no executável.
+ * "--verificar-inicio" é usado pelo teste do instalador: abre, confere se a tela montou e sai (0 = ok). */
+const VERIFICAR = process.argv.includes('--verificar-inicio');
+if (app.isPackaged) {
+  const sw = (n) => app.commandLine.hasSwitch(n);
+  let inspetor = false;
+  try { inspetor = !!require('node:inspector').url(); } catch { /* sem inspetor */ }
+  if (inspetor || sw('remote-debugging-port') || sw('remote-debugging-pipe') || sw('inspect') || sw('inspect-brk')) {
+    if (!VERIFICAR) dialog.showErrorBox('trama', 'O trama foi aberto em modo de inspeção e não vai continuar.\nAbra pelo atalho normal.');
+    app.exit(3);
+    return;
+  }
+}
+
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 // O navegador do trama se apresenta como um navegador comum (logins do Google, bancos etc.).
 require('./identity.cjs').setup('persist:trama-navegador');
@@ -218,7 +235,7 @@ function installUpdate() {
 }
 ipcMain.on('update:busy', (_e, busy) => { rendererBusy = !!busy; });
 function setupUpdater(win) {
-  if (!app.isPackaged) return;
+  if (!app.isPackaged || VERIFICAR) return;
   try {
     ({ autoUpdater: updater } = require('electron-updater'));
   } catch { return; }
@@ -341,6 +358,7 @@ const github = require('./github.cjs').setup({ getMain: () => mainWin, readSecre
 nuvem = require('./nuvem.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), github, helpers: { extOf: projeto.extOf, areaOf: projeto.areaOf, LANG: projeto.LANG } });
 require('./notion.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 require('./n8n.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
+require('./rede.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 require('./dados.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 require('./agents.cjs').setup({ getMain: () => mainWin, DATA, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), mcpConfig: () => mcpConfig() });
 let chosenSource = null;
@@ -365,9 +383,22 @@ function createWindow() {
     titleBarStyle: 'hidden',
     ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 16 } } : { titleBarOverlay: OVERLAY.light }),
     // webviewTag: telas ao vivo embutidas no canvas (protegidas em browser.guardWebviews).
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true, preload: path.join(__dirname, 'preload.cjs') },
+    // devTools: só fora do app instalado (no instalado, ninguém abre o console da tela principal).
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true, devTools: !app.isPackaged, preload: path.join(__dirname, 'preload.cjs') },
   });
   win.once('ready-to-show', () => win.show());
+  // Testes: anota o que a política de conteúdo bloqueou (só fora do app instalado).
+  if (!app.isPackaged && process.env.TRAMA_LOG_CSP) {
+    win.webContents.on('console-message', (ev) => { const m = String(ev.message ?? ''); if (/Content Security Policy|Refused to/i.test(m)) try { fs.appendFileSync(process.env.TRAMA_LOG_CSP, m.slice(0, 400) + '\n'); } catch { /* */ } });
+  }
+  if (VERIFICAR) {
+    win.webContents.once('did-finish-load', () => setTimeout(async () => {
+      const ok = await win.webContents.executeJavaScript('document.querySelector("#root")?.children.length || 0').catch(() => 0);
+      app.exit(ok > 0 ? 0 : 4);
+    }, 2500));
+    win.webContents.once('render-process-gone', () => app.exit(5));
+    setTimeout(() => app.exit(6), 60000);
+  }
   browser.guardWebviews(win);
 
   // Links externos abrem no navegador, não dentro do app.
@@ -434,8 +465,7 @@ app.whenReady().then(() => {
     cb({ video: src, ...(process.platform === 'win32' ? { audio: 'loopback' } : {}) });
   });
   Menu.setApplicationMenu(null);
-  backupDaily();
-  startMcpBridge();
+  if (!VERIFICAR) { backupDaily(); startMcpBridge(); }
   createWindow();
   app.on('activate', () => { if (!mainWin) createWindow(); });
   const link = linkFromArgs(process.argv);

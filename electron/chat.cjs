@@ -7,10 +7,11 @@
 //   { role: 'assistant', text, calls: [{ id, name, input }], raw: { provider, content } }
 //   { role: 'tool', results: [{ id, name, ok, output }] }
 
+const { fetchRede } = require('./rede.cjs');
 const { TOOLS, CHAT_SYSTEM } = require('./tools.cjs');
 
 async function httpJson(url, init) {
-  const r = await fetch(url, init);
+  const r = await fetchRede(url, init);
   const text = await r.text();
   let body;
   try { body = JSON.parse(text); } catch { body = { raw: text }; }
@@ -43,7 +44,7 @@ function toClaude(messages) {
 async function claude({ key, model, messages, signal, onText = () => {}, system, noTools, effort }) {
   const Anthropic = require('@anthropic-ai/sdk');
   // Sem chave salva, o SDK usa o login feito com `ant auth login` neste computador.
-  const client = key ? new Anthropic({ apiKey: key }) : new Anthropic();
+  const client = key ? new Anthropic({ apiKey: key, fetch: fetchRede }) : new Anthropic({ fetch: fetchRede });
   const tools = TOOLS.map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema, eager_input_streaming: true }));
   const stream = client.beta.messages.stream({
     model: model || 'claude-opus-5-5',

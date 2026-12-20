@@ -9,6 +9,7 @@
 // - CRM (HubSpot em api.hubapi.com, Pipedrive em api.pipedrive.com): só LEITURA dos negócios.
 // - Anúncios: só LEITURA (relatórios). ClickUp: leitura e, quando a pessoa pede no card, mudar o
 //   status de uma tarefa ou criar uma tarefa.
+const { fetchRede } = require('./rede.cjs');
 const { ipcMain } = require('electron');
 
 const META = 'https://graph.facebook.com/v23.0';
@@ -22,7 +23,7 @@ const num = (v) => (v == null || v === '' || !isFinite(Number(v)) ? 0 : Number(v
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 
 async function req(url, opts = {}) {
-  const r = await fetch(url, { ...opts, signal: AbortSignal.timeout(25000) });
+  const r = await fetchRede(url, { ...opts, signal: AbortSignal.timeout(25000) });
   const text = await r.text();
   let body = null;
   try { body = JSON.parse(text); } catch { body = text; }

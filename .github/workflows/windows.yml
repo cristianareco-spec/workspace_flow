@@ -4,7 +4,8 @@ name: App Windows
 # Baixe em: Actions > App Windows > execução mais recente > Artifacts.
 # Publica em Releases (tag v<versão do package.json>), de onde o app instalado se atualiza, quando:
 #   - uma tag v* é enviada, ou
-#   - a mensagem do commit enviado contém [release].
+#   - a mensagem do commit enviado a main contém [release] (só main e tags publicam, para a versão
+#     publicada ser sempre a montada com o certificado, quando houver).
 on:
   push:
     branches: [main, 'claude/**']
@@ -24,7 +25,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Assinatura digital: liga sozinha quando os segredos WIN_CSC_LINK (certificado .pfx em base64) e
+      # WIN_CSC_KEY_PASSWORD existirem no repositório. Sem eles, o instalador sai sem assinatura, como hoje.
+      # O certificado só é entregue em main e nas tags v*: código enviado a outros ramos nunca o recebe.
       - run: npm run dist:win
+        env:
+          CSC_LINK: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.WIN_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+      # Blindagem: o app limpo precisa abrir, recusar modo de inspeção e não abrir com código alterado.
+      # Se falhar, nada é publicado.
+      - run: node tests/blindagem-app.mjs release/win-unpacked
       - uses: actions/upload-artifact@v4
         with:
           name: Trama-instalador-windows
@@ -33,7 +43,7 @@ jobs:
       - id: ver
         shell: bash
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-      - if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]')
+      - if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}

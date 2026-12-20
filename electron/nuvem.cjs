@@ -13,6 +13,7 @@
 // - Cada token só é enviado ao endereço oficial do próprio serviço (lista HOSTS abaixo).
 // - Tudo que altera algo fora do computador pede confirmação numa janela do sistema, que o quadro
 //   (e a IA) não conseguem clicar.
+const { fetchRede } = require('./rede.cjs');
 const HOSTS = { vercel: 'https://api.vercel.com', supabase: 'https://api.supabase.com', cloudflare: 'https://api.cloudflare.com/client/v4', gcloud: 'https://run.googleapis.com' };
 const G_TOKEN = 'https://oauth2.googleapis.com/token'; // fixo: o endereço que vem dentro do arquivo da conta de serviço é ignorado
 const NAME = /^[A-Za-z0-9_.-]{1,100}$/;
@@ -418,7 +419,7 @@ function setup({ getMain, readSecrets, writeSecrets, github, helpers }) {
   const { ipcMain, dialog } = require('electron');
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
   const confirm = async ({ titulo, mensagem, detalhe, botao, perigo }) => (await dialog.showMessageBox(getMain(), { type: perigo ? 'warning' : 'question', buttons: ['Cancelar', botao || 'Continuar'], defaultId: 0, cancelId: 0, title: titulo, message: mensagem, detail: detalhe, noLink: true })).response === 1;
-  const n = create({ fetchFn: (...a) => fetch(...a), readSecrets, writeSecrets, github, confirm, helpers });
+  const n = create({ fetchFn: (...a) => fetchRede(...a), readSecrets, writeSecrets, github, confirm, helpers });
   const on = (nome, fn) => ipcMain.handle(nome, (e, ...a) => { trusted(e); return fn(...a); });
   on('nuvem:status', () => n.status());
   on('nuvem:setKey', (p, t) => n.setKey(String(p), t));
