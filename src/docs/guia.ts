@@ -18,6 +18,77 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'mapa-sistema', title: 'Manual do sistema inteiro: o Trama percorre as telas e monta a central de ajuda', icon: 'book', version: '0.32',
+    what: 'Você entra no seu sistema dentro do Trama e manda mapear. Ele passa tela por tela, fotografa cada uma de cima a baixo e lista tudo o que existe: menus, botões, campos, abas e links, sem resumir. Depois você revisa e exporta em HTML (central de ajuda que abre sem internet), PDF ou Word.',
+    img: '/guia/mapa-sistema.png', imgAlt: 'Manual do sistema: lista de telas à esquerda, foto da tela com números em cada botão no meio e a explicação de cada elemento à direita',
+    steps: [
+      'Abra a Tela ao vivo, digite o endereço do sistema e faça o login normalmente.',
+      'Clique em Mapear sistema e escolha O sistema inteiro.',
+      'Espere o aviso de quantas telas foram levantadas. Não mexa na página enquanto isso.',
+      'Clique em Manual. Em cada tela, escreva quem usa, para que serve e o passo a passo, e ajuste os textos.',
+      'Clique em Exportar HTML, PDF ou Word.',
+    ],
+    tips: [
+      'O levantamento só lê. Ele troca de tela pelo endereço, nunca clica em botão, nunca preenche campo e pula endereços de sair, excluir, cancelar e baixar arquivo.',
+      'Valor de campo e senha não são levantados: só o nome e a posição de cada coisa.',
+      'Fichas iguais contam uma vez: cliente 1 e cliente 2 são a mesma tela.',
+      'Sistema que troca de tela por botão (sem link) não é percorrido sozinho. Abra cada tela e use Só esta tela.',
+      'Os textos nascem de regras simples pelo nome do botão. Revise: o que você escreve fica marcado como revisado e não se perde ao mapear de novo.',
+      'O HTML é um arquivo só, com menu, busca e filtro por tipo. Funciona sem internet e sem VPN. Os endereços do sistema aparecem como texto, não como link.',
+      'Telas muito compridas são fotografadas até 7.000 pixels de altura. Listas que rolam por dentro da tela aparecem só na parte visível.',
+    ],
+    ideas: [
+      'Treinamento de uma atualização: mapeie, escreva o passo a passo das telas que mudaram e mande o HTML para a equipe.',
+      'Entregue o Word para quem precisa anexar o manual em um processo.',
+      'Mapeie de novo depois de uma atualização do sistema: as telas são atualizadas, não duplicadas.',
+    ],
+  },
+  {
+    id: 'crm-vivo', title: 'CRM vivo: a lista do que fazer hoje para vender', icon: 'target', version: '0.32',
+    what: 'Um CRM que começa pela ação. A tela Hoje mostra, em ordem, com quem falar agora: o que está atrasado, o que é de hoje, negócio sem próximo passo e negócio parado. Todo negócio aberto tem sempre um próximo passo com data.',
+    img: '/guia/crm.png', imgAlt: 'CRM vivo na tela Hoje: seis tarefas em ordem, com etiqueta de atrasado, para hoje, sem próximo passo e parado, valor e botões WhatsApp, Feito e Amanhã',
+    steps: [
+      'No menu de elementos, em Vendas, escolha CRM vivo e clique em Abrir.',
+      'Clique em Novo negócio e preencha cliente, WhatsApp, valor e o primeiro passo.',
+      'Na tela Hoje, comece de cima. WhatsApp abre a conversa com a mensagem já escrita.',
+      'Depois de falar com o cliente, clique em Feito e diga qual é o próximo passo e quando.',
+      'Em Funil, arraste o negócio de etapa. Solte em ganhou ou perdeu quando fechar.',
+    ],
+    tips: [
+      'O WhatsApp abre dentro do Trama, no WhatsApp Web em que você já entrou pelo QR code. A mensagem vai escrita, mas quem envia é você.',
+      'Feito só salva com o próximo passo e a data. É isso que impede o negócio de esfriar.',
+      'Em Etapas e meta você muda as etapas, a chance de fechar de cada uma, a mensagem pronta de cada etapa e a meta do mês.',
+      'Tabela edita direto na célula, com busca, ordem por coluna e filtro por situação.',
+      'Números são calculados dos seus negócios: previsão (valor × chance), meta do mês, funil com conversão, vendas por semana, motivos de perda e origem. Sem negócio, o gráfico diz que não há dados.',
+      'Tudo fica no quadro, neste computador.',
+    ],
+    ideas: [
+      'Abra o dia pela tela Hoje e só feche quando ela disser Tudo em dia.',
+      'Na reunião de vendas, use Números: o aviso do funil mostra em qual etapa mais se perde.',
+      'Um CRM por vendedor no mesmo quadro, lado a lado.',
+    ],
+  },
+  {
+    id: 'nav-dentro', title: 'Links abrem dentro do Trama, ao lado do quadro', icon: 'globe', version: '0.32',
+    what: 'Qualquer link aberto pelo Trama agora aparece em um painel dentro do próprio aplicativo, ao lado do quadro, e não em uma janela separada. Você pode expandir para a tela toda ou levar a página para o quadro.',
+    img: '/guia/nav-dentro.png', imgAlt: 'Página aberta em um painel à direita do quadro, com os botões No quadro, Expandir, Abrir em janela separada e Fechar',
+    steps: [
+      'Clique em qualquer link ou no botão Navegador.',
+      'A página abre no painel ao lado. Use Expandir para ocupar a tela toda.',
+      'Clique em No quadro para a página virar uma Tela ao vivo no seu fluxo.',
+      'Esc encolhe ou fecha o painel.',
+    ],
+    tips: [
+      'O login fica guardado na sessão do navegador do Trama. O Trama não guarda senha.',
+      'O painel só abre endereços http e https.',
+      'Se preferir, Abrir em janela separada continua disponível.',
+    ],
+    ideas: [
+      'Consulte o sistema ao lado enquanto desenha o processo.',
+      'Leve a tela para o quadro e explique os botões na Tela ao vivo.',
+    ],
+  },
+  {
     id: 'conferir', title: 'Manual que não fica velho: o Trama avisa quando o sistema muda', icon: 'check', version: '0.32',
     what: 'Cada explicação da Tela ao vivo aponta para um botão de verdade. O Trama confere se esse botão ainda existe. Se ele mudou de nome ou sumiu, a explicação fica marcada como desatualizada, na tela e no card do quadro.',
     img: '/guia/conferir.png', imgAlt: 'Tela ao vivo com duas explicações marcadas como desatualizadas: uma com a sugestão do nome novo do botão e outra avisando que o botão não existe mais',

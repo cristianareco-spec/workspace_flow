@@ -57,6 +57,14 @@ type Bridge = {
     check: (webContentsId: number, alvos: string[]) => Promise<{ url: string; achados: string[]; nomes: string[] }>;
     /** Treinamento: repassa o clique certo para a página (x, y em px da página). */
     click: (webContentsId: number, x: number, y: number) => Promise<boolean>;
+    /** Mapa do sistema: lê a página inteira (posições na página toda) e fotografa de cima a baixo. Só leitura. */
+    mapa?: (webContentsId: number) => Promise<PageMapa>;
+    /** Vai para outra tela do mesmo sistema, só por endereço. Nunca clica. */
+    ir?: (webContentsId: number, url: string) => Promise<{ url: string; mesma: boolean }>;
+    /** Foto guardada → data URL (para o manual exportado). */
+    arquivo?: (file: string) => Promise<string>;
+    /** Manual em PDF a partir do HTML (sem scripts e sem rede). */
+    pdf?: (html: string) => Promise<Uint8Array>;
     capture: (webContentsId: number) => Promise<{ file: string; title: string; url: string; width: number; height: number }>;
   };
   rec: {
@@ -264,6 +272,9 @@ export type McpServer = { name: string; command?: string; args?: string[]; url?:
 export type PageBox = { x: number; y: number; w: number; h: number };
 /** Leitura da tela feita pelo leitor (fusão com o Copiloto). */
 export type PageItem = PageBox & { rotulo: string; tipo: 'secao' | 'indicador' | 'filtro' | 'campo' | 'aba' | 'link' | 'opcao' | 'botao'; regiao: string; papel?: string; valor?: string; desativado?: boolean };
+export type PageMapaItem = PageItem & { dica?: string; href?: string; obrigatorio?: boolean };
+export type PageMapa = { titulo: string; nomeDoc?: string; url: string; largura: number; altura: number; docW: number; docH: number; resumo?: string; itens: PageMapaItem[];
+  links: { nome: string; href: string; regiao: string }[]; foto: { file: string; width: number; height: number; inteira: boolean; cortada?: boolean } };
 export type PageRead = { titulo: string; url: string; largura: number; altura: number; itens: PageItem[]; texto?: string };
 
 export const desktop: Bridge | undefined = (window as unknown as { trama?: Bridge }).trama;

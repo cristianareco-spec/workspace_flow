@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { BrowserWindow, Menu, WebContentsView, clipboard, dialog, ipcMain, session, shell, webContents } = require('electron');
+const { BrowserWindow, Menu, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, session, shell, webContents } = require('electron');
 const { readerScript } = require('./page-reader.cjs');
 
 const PARTITION = 'persist:trama-navegador';
@@ -603,6 +603,106 @@ Volte ao quadro do Trama e clique em <b style="display:inline;font-size:inherit"
     wc.sendInputEvent({ type: 'mouseDown', x: px, y: py, button: 'left', clickCount: 1 });
     wc.sendInputEvent({ type: 'mouseUp', x: px, y: py, button: 'left', clickCount: 1 });
     return true;
+  });
+  /* ---------- Mapa do sistema: lê a página inteira e fotografa de cima a baixo. Só leitura: nada é clicado. ---------- */
+  const PERIGO = /(sair|logout|log[-_]?out|sign[-_]?out|deslogar|encerrar|excluir|apagar|deletar|delete|remover|remove|destroy|cancelar|desativar|revogar|revoke|download|baixar|exportar|export|imprimir|print|unsubscribe)/i;
+  const mesmaOrigem = (a, b) => { try { return new URL(a).origin === new URL(b).origin; } catch { return false; } };
+  // Foto da página inteira: rola, fotografa cada trecho e costura numa imagem só, sobre fundo branco.
+  // O que é fixo na tela (menu lateral, topo, rodapé, botões flutuantes) aparece só no primeiro trecho, para não se repetir;
+  // tudo é devolvido como estava no fim. Nada é clicado.
+  const ESCONDE = `(() => { let n = 0; for (const el of document.querySelectorAll('body *')) { const st = getComputedStyle(el); if (st.position !== 'fixed' && st.position !== 'sticky') continue; const r = el.getBoundingClientRect(); if (r.height < 2 || (st.position === 'sticky' && r.height >= innerHeight * 0.6)) continue; el.setAttribute('data-trama-foto', el.style.visibility || ''); el.style.visibility = 'hidden'; n += 1; } return n; })()`;
+  const MOSTRA = `(() => { for (const el of document.querySelectorAll('[data-trama-foto]')) { el.style.visibility = el.getAttribute('data-trama-foto'); el.removeAttribute('data-trama-foto'); } })()`;
+  async function lerEFotografar(wc) {
+    // sem a barra de rolagem na foto (e as posições são lidas já sem ela)
+    const semBarra = await wc.insertCSS('::-webkit-scrollbar{display:none!important}').catch(() => null);
+    await new Promise((r) => setTimeout(r, 120));
+    const l = await run(wc, { mapa: true, limite: 260 });
+    l.docHOriginal = l.docH;
+    const vw = Math.max(1, Math.round(l.largura)), vh = Math.max(1, Math.round(l.altura));
+    const total = Math.min(7000, Math.max(vh, Math.round(l.docH) || vh));
+    const outW = Math.min(1280, vw), k = outW / vw;
+    const [sx, sy] = await wc.executeJavaScript('[scrollX, scrollY]', true);
+    const faixas = [];
+    try {
+      for (let y = 0, i = 0; y < total && i < 12; y += vh, i += 1) {
+        const topo = Math.max(0, Math.min(y, total - vh));
+        await wc.executeJavaScript(`scrollTo({ left: 0, top: ${topo}, behavior: 'instant' })`, true);
+        if (i === 1) await wc.executeJavaScript(ESCONDE, true);
+        await new Promise((r) => setTimeout(r, i === 0 ? 180 : 260));
+        const real = await wc.executeJavaScript('scrollY', true);
+        const img = (await wc.capturePage()).resize({ width: outW, quality: 'good' });
+        const { width, height } = img.getSize();
+        const bmp = img.toBitmap();
+        if (!width || bmp.length !== width * height * 4) throw new Error('foto');
+        // linhas deste trecho que ainda não entraram (o último trecho costuma repetir o fim do anterior)
+        const pular = Math.max(0, Math.round((y - real) * k));
+        if (i > 0 && Math.abs(real - topo) > 2 && real < y - vh + 2) break; // a página não rolou: é só o que se vê
+        faixas.push({ bmp, width, height, pular: Math.min(pular, height) });
+        if (real + vh >= total) break;
+      }
+    } finally {
+      await wc.executeJavaScript(MOSTRA, true).catch(() => {});
+      if (semBarra) await wc.removeInsertedCSS(semBarra).catch(() => {});
+      await wc.executeJavaScript(`scrollTo({ left: ${Number(sx) || 0}, top: ${Number(sy) || 0}, behavior: 'instant' })`, true).catch(() => {});
+    }
+    const W = faixas[0].width;
+    const linhas = faixas.reduce((n, f) => n + (f.height - f.pular), 0);
+    const out = Buffer.alloc(W * linhas * 4);
+    let o = 0;
+    for (const f of faixas) { const ini = f.pular * W * 4; f.bmp.copy(out, o, ini); o += f.bmp.length - ini; }
+    // fundo branco onde a página é transparente (BGRA)
+    for (let i = 0; i < out.length; i += 4) { const a = out[i + 3]; if (a !== 255) { const t = 255 - a; out[i] = Math.min(255, out[i] + t); out[i + 1] = Math.min(255, out[i + 1] + t); out[i + 2] = Math.min(255, out[i + 2] + t); out[i + 3] = 255; } }
+    const img = nativeImage.createFromBitmap(out, { width: W, height: linhas });
+    const altReal = linhas / k;
+    l.docW = vw; l.docH = altReal;
+    l.itens = l.itens.filter((i) => i.y < altReal && i.x < vw);
+    const name = `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}-mapa.jpg`;
+    fs.writeFileSync(path.join(FILES, name), img.toJPEG(78));
+    return { ...l, foto: { file: `trama://arquivos/${encodeURIComponent(name)}`, width: W, height: linhas, cortada: (Math.round(l0h(l)) || 0) > 7000 } };
+  }
+  const l0h = (l) => l.docHOriginal || 0;
+  ipcMain.handle('live:mapa', (e, id) => lerEFotografar(guest(id, e)));
+  // Vai para outra tela do MESMO sistema, só por endereço (como digitar na barra). Nunca clica em nada.
+  ipcMain.handle('live:ir', async (e, id, url) => {
+    const wc = guest(id, e);
+    const alvo = String(url || '');
+    if (!/^https?:\/\//i.test(alvo) || !mesmaOrigem(alvo, wc.getURL())) throw new Error('Só telas do mesmo sistema.');
+    let u; try { u = new URL(alvo); } catch { throw new Error('Endereço inválido.'); }
+    if (PERIGO.test(u.pathname + u.search + u.hash)) throw new Error('Endereço que parece executar uma ação: pulado.');
+    const antes = wc.getURL();
+    const soHash = antes.split('#')[0] === alvo.split('#')[0];
+    await Promise.race([
+      soHash ? wc.executeJavaScript(`location.hash = ${JSON.stringify(u.hash)}`, true) : wc.loadURL(alvo).catch(() => null),
+      new Promise((r) => setTimeout(r, 20000)),
+    ]);
+    for (let i = 0; i < 40 && wc.isLoading(); i += 1) await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 1100));
+    return { url: wc.getURL(), mesma: mesmaOrigem(wc.getURL(), alvo) };
+  });
+  // Foto guardada → dados, para entrar no manual exportado. Só arquivos da pasta do próprio Trama.
+  ipcMain.handle('live:arquivo', (e, file) => {
+    if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.');
+    const m = /^trama:\/\/arquivos\/([^/?#]+)$/.exec(String(file || ''));
+    const nome = m ? path.basename(decodeURIComponent(m[1])) : '';
+    if (!nome || !/\.(png|jpe?g)$/i.test(nome)) throw new Error('Arquivo inválido.');
+    const p = path.join(FILES, nome);
+    if (!p.startsWith(FILES) || !fs.existsSync(p)) throw new Error('Arquivo não encontrado.');
+    return `data:image/${/png$/i.test(nome) ? 'png' : 'jpeg'};base64,${fs.readFileSync(p).toString('base64')}`;
+  });
+  // Manual em PDF: a página do manual (sem scripts, sem rede) impressa pelo próprio Chromium.
+  ipcMain.handle('manual:pdf', async (e, html) => {
+    if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.');
+    const texto = String(html || '');
+    if (texto.length > 120 * 1024 * 1024) throw new Error('Manual grande demais para PDF.');
+    const tmp = path.join(app.getPath('temp'), `trama-manual-${crypto.randomBytes(6).toString('hex')}.html`);
+    fs.writeFileSync(tmp, texto);
+    const w = new BrowserWindow({ show: false, width: 1100, height: 1400, webPreferences: { javascript: false, sandbox: true, contextIsolation: true, partition: 'trama-manual-pdf' } });
+    try {
+      w.webContents.session.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(file|data):/i.test(d.url) }));
+      await w.loadFile(tmp);
+      const pdf = await w.webContents.printToPDF({ printBackground: true, pageSize: 'A4', margins: { top: 0.5, bottom: 0.5, left: 0.45, right: 0.45 } });
+      return new Uint8Array(pdf);
+    } finally { if (!w.isDestroyed()) w.destroy(); try { fs.unlinkSync(tmp); } catch { /* já saiu */ } }
   });
   ipcMain.handle('live:at', (e, id, x, y) => run(guest(id, e), { ponto: { x: Number(x), y: Number(y) } }));
   ipcMain.handle('live:scrollTo', (e, id, alvo) => run(guest(id, e), { rolarAte: String(alvo || '') }));

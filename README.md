@@ -403,6 +403,14 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
+## Manual do sistema inteiro, CRM vivo e navegador dentro (0.32, em preparo, não publicada)
+
+- **Mapear sistema** (Tela ao vivo): percorre as telas de um sistema em que a pessoa já entrou e levanta tudo (seções, campos, botões, abas, links), com foto da página inteira. Só leitura: muda de tela pelo endereço, nunca clica, nunca preenche, pula sair/excluir/cancelar/download, não levanta valor de campo nem senha. Regras em `src/data/mapear.ts`; leitura e foto em `electron/page-reader.cjs` (modo `mapa`) e `electron/browser.cjs` (`live:mapa`, `live:ir`, `live:arquivo`, `manual:pdf`).
+- **Manual do sistema** (`src/screens/canvas/ManualSistema.tsx`, `src/data/manualSistema.ts`): revisão tela a tela e exportação em HTML (um arquivo, sem rede, com menu, busca e filtros), PDF e Word. Limite: sistemas que trocam de tela por botão precisam de "Só esta tela"; os textos nascem de regras pelo nome (sem IA) e a pessoa revisa.
+- **CRM vivo** (`src/data/crm.ts`, `CrmNode.tsx`, `CrmStudio.tsx`): elemento `crm` com Hoje, Funil, Tabela e Números. O WhatsApp só abre a conversa com a mensagem escrita.
+- **Navegador dentro do Trama** (`src/components/NavDentro.tsx`): links abrem em painel ao lado do quadro, com expandir e "No quadro".
+- Testes: `tests/mapa-sistema-0.32.mjs`, `tests/mapa-sistema-app-0.32.mjs` (Electron, `xvfb-run -a`), `tests/crm-0.32.mjs`, `tests/crm-tela-0.32.mjs`, `tests/nav-dentro-app-0.32.mjs`.
+
 ## Manual vivo: conferência e treinamento (0.32, em preparo, não publicada)
 
 - **Conferir o manual**: a Tela ao vivo confere se cada explicação ainda aponta para um botão que existe. Mudou de nome → sugere o nome novo; sumiu → avisa. Aceitar, marcar de novo ou "fica escondido". O card do quadro mostra "Manual em dia" ou quantas estão desatualizadas (`src/data/conferir.ts`, `live:check` em `electron/browser.cjs`, opção `conferir` do leitor).

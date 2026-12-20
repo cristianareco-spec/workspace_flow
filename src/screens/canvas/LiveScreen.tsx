@@ -7,7 +7,12 @@ import { newNote, newTab, sameScreen, shortUrl, wid } from './web';
 import { useTrama } from '../../data/store';
 import { ACOES, acaoDe, aceitar, aplicar, avaliar, avancar, comecar, conferiveis, dentroDe, desatualizadas, errou, fechar, guardar, haQuanto, ignorar, mostraOnde, novidades, passou, porPessoa, tempo, type Andamento } from '../../data/conferir';
 import type { Treino } from '../../data/types';
+import { chaveTela, contagem, escolherLinks, guardarTela, ligarTelas, pareceLogin, type Leitura } from '../../data/mapear';
+import { ManualSistema } from './ManualSistema';
+import type { TelaSis } from '../../data/types';
 
+/** Nome do sistema para o manual: o nome que a pessoa deu ao elemento ou, se não deu, o endereço do sistema. */
+const nomeSistema = (titulo: string, telas: TelaSis[]) => { if (titulo && titulo !== 'Tela ao vivo') return titulo; try { return new URL(telas[0]?.url ?? '').hostname.replace(/^www\./, ''); } catch { return 'Sistema'; } };
 /** A parte do <webview> que usamos (o elemento do Electron). */
 type WebviewEl = HTMLElement & {
   loadURL: (u: string) => Promise<void>; getURL: () => string; getTitle: () => string;
@@ -268,6 +273,60 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     setHover(null);
     setSel(n.id);
     setEditing(n.id);
+  };
+
+  /* ---------- Mapa do sistema: percorre as telas e levanta tudo. Só leitura: muda de tela pelo endereço, nunca clica. ---------- */
+  const telas = useMemo(() => data.telas ?? [], [data.telas]);
+  const [mapMenu, setMapMenu] = useState(false);
+  const [mapa, setMapa] = useState<{ feitas: number; fila: number; nome: string } | null>(null);
+  const [manual, setManual] = useState(false);
+  const pararMapa = useRef(false);
+  const LIMITE_TELAS = 40;
+  const mapear = async (tudo: boolean) => {
+    const st = tab ? lives.current.get(tab.id) : undefined;
+    if (!desktop?.live.mapa || !desktop.live.ir || st?.wc == null || mapa) return;
+    setMapMenu(false); setConfMsg(''); pararMapa.current = false;
+    const id = st.wc, inicio = st.url;
+    let lista: TelaSis[] = data.telas ?? [];
+    const hrefs = new Map<string, Map<string, string>>();
+    const vistas = new Set<string>(); const fila: { nome: string; href: string; chave: string }[] = [];
+    let novas = 0, refeitas = 0, puladas = 0, aviso = '';
+    setMapa({ feitas: 0, fila: 0, nome: 'esta tela' });
+    try {
+      for (let n = 0; n < (tudo ? LIMITE_TELAS : 1); n += 1) {
+        if (pararMapa.current) { aviso = ' Você parou o levantamento.'; break; }
+        const l = await desktop.live.mapa(id);
+        const ch = chaveTela(l.url);
+        if (!vistas.has(ch)) {
+          vistas.add(ch);
+          const g = guardarTela(lista, l as unknown as Leitura, Date.now(), hrefs);
+          lista = g.telas; if (g.nova) novas += 1; else refeitas += 1;
+          onChange({ telas: lista });
+          if (tudo) fila.push(...escolherLinks(l.links, inicio, new Set([...vistas, ...fila.map((f) => f.chave)])));
+        }
+        if (!tudo) break;
+        // próxima tela ainda não vista
+        let foi = false;
+        while (fila.length && !foi && !pararMapa.current) {
+          const prox = fila.shift()!;
+          if (vistas.has(prox.chave)) continue;
+          setMapa({ feitas: vistas.size, fila: fila.length, nome: prox.nome || 'próxima tela' });
+          try {
+            const r = await desktop.live.ir(id, prox.href);
+            if (!r.mesma || (pareceLogin(r.url) && !pareceLogin(prox.href))) { aviso = ' O sistema pediu login de novo: entre outra vez e continue o levantamento.'; fila.length = 0; break; }
+            if (vistas.has(chaveTela(r.url))) { vistas.add(prox.chave); continue; }
+            foi = true;
+          } catch { puladas += 1; vistas.add(prox.chave); }
+        }
+        if (!foi) break;
+        if (n === LIMITE_TELAS - 1 && fila.length) aviso = ` Parei em ${LIMITE_TELAS} telas; ainda havia ${fila.length} na fila. Abra uma delas e mapeie de novo para continuar.`;
+      }
+      lista = ligarTelas(lista, hrefs);
+      onChange({ telas: lista });
+      if (tudo && inicio && lives.current.get(tab!.id)?.url !== inicio) { try { await desktop.live.ir(id, inicio); } catch { /* fica onde parou */ } }
+      const c = contagem(lista);
+      setConfMsg(`${novas ? `${novas} ${novas === 1 ? 'tela nova levantada' : 'telas novas levantadas'}` : ''}${novas && refeitas ? ' e ' : ''}${refeitas ? `${refeitas} ${refeitas === 1 ? 'atualizada' : 'atualizadas'}` : ''}${!novas && !refeitas ? 'Nenhuma tela nova' : ''}. O manual tem ${c.telas} ${c.telas === 1 ? 'tela' : 'telas'} e ${c.itens} elementos.${puladas ? ` ${puladas} ${puladas === 1 ? 'endereço foi pulado' : 'endereços foram pulados'} por segurança.` : ''}${tudo && novas + refeitas === 1 && !aviso ? ' Não achei links para outras telas: este sistema troca de tela por botões. Abra cada tela e use “Só esta tela”.' : ''}${aviso}`);
+    } catch (e) { setConfMsg(`Não deu para levantar: ${String((e as Error)?.message ?? e)}`); } finally { setMapa(null); }
   };
 
   const read = async () => {
@@ -630,6 +689,16 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
           <>
             <button className={`btn ${picking ? 'on' : 'g'}`} disabled={!desktop || wc == null} onClick={() => setPicking((p) => !p)}><Icon name="target" />+ Explicação</button>
             <button className="btn g" disabled={!desktop || wc == null || reading} onClick={read}><Icon name="list" />{reading ? 'Lendo…' : 'Ler tela'}</button>
+            <span className="map-wrap">
+              <button className={`btn ${mapMenu ? 'on' : 'g'}`} disabled={!desktop?.live.mapa || wc == null || !!mapa} aria-expanded={mapMenu} onClick={() => setMapMenu((v) => !v)} title="Levanta tudo o que existe nas telas do sistema para virar manual. Só lê: não clica em nada."><Icon name="route" />{mapa ? 'Levantando…' : 'Mapear sistema'}</button>
+              {mapMenu && (
+                <div className="float map-menu" role="menu">
+                  <button role="menuitem" onClick={() => void mapear(true)}><b>O sistema inteiro</b><span>Percorre o menu e as telas ligadas (até {LIMITE_TELAS}). Só navega pelos endereços: não clica em botões, não preenche nada e pula “sair”, “excluir” e downloads.</span></button>
+                  <button role="menuitem" onClick={() => void mapear(false)}><b>Só esta tela</b><span>Para telas que abrem por botão. Abra a tela e levante uma por vez.</span></button>
+                </div>
+              )}
+            </span>
+            {telas.length > 0 && <button className="btn g" onClick={() => setManual(true)} title="Revisar os textos e exportar em HTML, PDF ou Word"><Icon name="book" />Manual ({telas.length})</button>}
             <button className={`btn ${ruins ? 'warn' : 'g'}`} disabled={!desktop?.live.check || wc == null || checking} onClick={() => conferir()} title={`Confere se cada explicação ainda aponta para um botão que existe. ${haQuanto(tab?.conf?.em ?? 0, Date.now())}.`}><Icon name="check" />{checking ? 'Conferindo…' : ruins ? `Conferir (${ruins})` : 'Conferir'}</button>
           </>
         )}
@@ -676,6 +745,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
           )}
           {picking && <div className="float live-banner">{repick ? 'Clique no botão certo para esta explicação' : 'Clique no botão, aba ou campo que quer explicar'} <button className="btn g sm" onClick={() => { setPicking(false); setRepick(null); }}>Cancelar</button></div>}
           {confMsg && !picking && !treinar && <div className={`float live-banner conf${/desatualizad|Não deu/.test(confMsg) ? ' warn' : ''}`} role="status">{confMsg}<button className="btn i g sm" aria-label="Fechar aviso" onClick={() => setConfMsg('')}><Icon name="x" /></button></div>}
+          {mapa && <div className="float live-banner mapa" role="status"><span className="map-pulso" />Levantando {mapa.nome}… {mapa.feitas} {mapa.feitas === 1 ? 'tela pronta' : 'telas prontas'}{mapa.fila ? `, ${mapa.fila} na fila` : ''}. Não mexa na página agora.<button className="btn g sm" onClick={() => { pararMapa.current = true; }}>Parar</button></div>}
           {trMsg && <div className={`float live-banner tr-msg ${trMsg.ok ? 'ok' : 'no'}`} role="status">{trMsg.t}</div>}
           {explain && notes.length > 0 && (
             <div className="float live-steps" role="group" aria-label="Passo a passo">
@@ -692,6 +762,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
           </svg>
         )}
       </div>
+      {manual && telas.length > 0 && <ManualSistema nome={data.sistema ?? nomeSistema(data.title, telas)} onNome={(n) => onChange({ sistema: n })} telas={telas} tabs={tabs} autor={meuNome || undefined} onChange={(t) => onChange({ telas: t })} onClose={() => setManual(false)} />}
       <span hidden>{shortUrl(liveUrl)}</span>
     </div>
   );

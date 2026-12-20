@@ -234,6 +234,13 @@ Aposta de produto: o Trama como **manual vivo de sistemas** (a tela real com exp
 - Próximos da aposta: IA que monta o manual navegando o sistema; conferir todas as telas do quadro de uma vez, sem abrir; treino que atravessa várias telas; primeiro uso em 5 minutos.
 - Pedido do dono para depois: **CRM vivo** dentro do Trama, que ajude o vendedor a vender mais (não só guardar dados). Planejar antes de construir.
 
+Também na 0.32 (em preparo):
+- Mapear sistema: levantamento automático das telas (só leitura) e Manual do sistema com exportação em HTML offline, PDF e Word.
+- CRM vivo: Hoje, Funil, Tabela e Números.
+- Navegador dentro do Trama e aviso "o sistema mudou".
+
+Fica para depois: IA escrevendo os textos do manual a partir do levantamento; percorrer sistemas que trocam de tela por botão; manual com senha; CRM na IA do quadro (hoje o tipo `crm` da IA é o card de HubSpot/Pipedrive); importar contatos de planilha no CRM.
+
 ## 0.31 — Reteste da 0.29 (publicada na 0.31.0)
 
 - Feito (PR 2 do QA, ramo `claude/reteste-029`): aviso do pnpm visível no terminal e no subtítulo; card Comandos com aviso no título; Novidades do Guia em ordem; títulos das sessões dos agentes.

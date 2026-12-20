@@ -116,9 +116,12 @@ function reader(opts) {
     const vistos = new Set();
     const incluir = (el, rotulo, tipo, extra) => {
       const k = norm(rotulo) + '|' + tipo;
-      if (!norm(rotulo) || vistos.has(k) || rotulo.length > 80 || !naTela(el)) return;
+      if (!norm(rotulo) || vistos.has(k) || rotulo.length > 80 || (!o.mapa && !naTela(el))) return;
       vistos.add(k);
-      itens.push({ rotulo, tipo, regiao: regiao(el), ...caixa(el), ...(extra || {}) });
+      const cx = caixa(el);
+      // No mapa do sistema a posição é na página inteira (não só na parte visível), para casar com a foto completa.
+      if (o.mapa) { cx.x += Math.round(scrollX); cx.y += Math.round(scrollY); if (cx.w < 2 || cx.h < 2) return; }
+      itens.push({ rotulo, tipo, regiao: regiao(el), ...cx, ...(extra || {}) });
     };
     const h1 = document.querySelector('h1,[role=heading][aria-level="1"]') || document.querySelector('h2');
     for (const cab of [...document.querySelectorAll('h1,h2,h3,h4,legend,dt,[role=heading]')].filter(visivel).slice(0, 60)) {
@@ -129,12 +132,20 @@ function reader(opts) {
       const ehIndicador = cartao !== cab && num && resto.length < 80;
       incluir(ehIndicador ? cartao : cab, rotulo, cab.tagName === 'LEGEND' ? 'filtro' : ehIndicador ? 'indicador' : 'secao', ehIndicador ? { valor: num[0].trim() } : undefined);
     }
-    const ctrls = [...document.querySelectorAll(CONTROLES)].filter(visivel).filter(naTela).slice(0, o.limite || 120);
+    const ctrls = [...document.querySelectorAll(CONTROLES)].filter(visivel).filter((el) => o.mapa || naTela(el)).slice(0, o.limite || 120);
     for (const el of ctrls) {
       const papel = papelDe(el);
       const tipo = ['textbox', 'searchbox', 'combobox'].includes(papel) ? 'campo' : papel === 'tab' ? 'aba' : papel === 'link' ? 'link' : ['checkbox', 'radio', 'switch'].includes(papel) ? 'opcao' : 'botao';
       const v = valorDoControle(el);
-      incluir(el, nomeAcessivel(el), tipo, { papel, ...(v ? { valor: v } : {}), ...(el.disabled ? { desativado: true } : {}) });
+      const mais = {};
+      if (o.mapa) {
+        // Ajuda que o próprio sistema dá (title, descrição, exemplo do campo) e para onde o link leva.
+        const d = limpo(el.getAttribute('aria-description') || el.title || (el.getAttribute('aria-describedby') || '').split(/\s+/).map((id) => (document.getElementById(id) || {}).innerText || '').join(' ') || el.placeholder || '').slice(0, 200);
+        if (d && norm(d) !== norm(nomeAcessivel(el))) mais.dica = d;
+        if (papel === 'link' && el.href && /^https?:/i.test(el.href)) mais.href = String(el.href).slice(0, 500);
+        if (el.required || el.getAttribute('aria-required') === 'true') mais.obrigatorio = true;
+      }
+      incluir(el, nomeAcessivel(el), tipo, { papel, ...(v && !o.mapa ? { valor: v } : {}), ...(el.disabled ? { desativado: true } : {}), ...mais });
     }
     itens.sort((a, b) => a.y - b.y || a.x - b.x);
     return {
@@ -144,6 +155,19 @@ function reader(opts) {
       altura: innerHeight,
       itens,
       ...(o.texto ? { texto: limpo(document.body ? document.body.innerText : '').slice(0, o.texto) } : {}),
+      ...(o.mapa ? (() => {
+        const de = document.documentElement, b = document.body || de;
+        const links = []; const ja = new Set();
+        for (const el of [...document.querySelectorAll('a[href]')].filter(visivel).slice(0, 500)) {
+          const href = String(el.href || '');
+          if (!/^https?:/i.test(href) || ja.has(href)) continue;
+          ja.add(href);
+          links.push({ nome: nomeAcessivel(el).slice(0, 80), href: href.slice(0, 500), regiao: regiao(el) });
+        }
+        const p = [...document.querySelectorAll('main p, [role=main] p, p')].filter(visivel).map((x) => limpo(x.innerText)).find((t) => t.length > 40);
+        const meta = document.querySelector('meta[name=description]');
+        return { docW: Math.max(de.scrollWidth, innerWidth), docH: Math.max(de.scrollHeight, b.scrollHeight, innerHeight), links, resumo: limpo((meta && meta.content) || p || '').slice(0, 300), nomeDoc: limpo(document.title).slice(0, 120) };
+      })() : {}),
     };
   }
 
