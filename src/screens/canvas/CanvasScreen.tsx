@@ -12,7 +12,18 @@ import { useTrama, type DrawDefaults } from '../../data/store';
 import { config } from '../../config';
 import { KIND, type Attachment, type Ink, type PhaseData, type ShapeKind, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { Icon, PersonName, Toast } from '../../components/ui';
-import { CanvasCtx, stepBoardKey, useCanvasUI, type PhaseAction } from './context';
+import { CanvasCtx, stepBoardKey, useCanvasUI, type PhaseAction, type PipeOp } from './context';
+import { PipeNode } from './PipeNode';
+import { CARD_H, CARD_W, CORES_PIPE, TOPO, cardsLigados, lugarLivre, moverCard, normCard, normPipe, novoCard, processoDoCard, type PipeData } from '../../data/pipes';
+import { PipeCardNode } from './PipeCardNode';
+import { PipeCardModal } from './PipeCardModal';
+type Rec0 = Record<string, unknown>;
+/** Fase do pipe selecionada leva os cards dela junto (copiar, duplicar). */
+const comCardsDasFases = (ns: TramaNode[], ids: Set<string>) => {
+  const fases = new Set(ns.filter((n) => ids.has(n.id) && n.type === 'pipe').map((n) => n.id));
+  if (fases.size) for (const n of ns) if (n.parentId && fases.has(n.parentId)) ids.add(n.id);
+  return ids;
+};
 import { SelectionBar } from './SelectionBar';
 import { LINE_PAD, nodeTypes as nodeTypes1 } from './nodes';
 import { nodeTypes2 } from './nodes2';
@@ -22,7 +33,7 @@ import { CrmStudio } from './CrmStudio';
 import { novoCrm, type CrmData } from '../../data/crm';
 import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
 
-const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode };
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
 const SPAWNABLE = new Set(['crm', 'build', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
 const sameQuick = (n: TramaNode): string => {
@@ -215,6 +226,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (document.querySelector('.ppm-fundo')) return;
       if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Digit3') { e.preventDefault(); setView3d(true); }
     };
     window.addEventListener('trama:view3d', open3d);
@@ -385,6 +397,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (kind === 'canteiro') size = { width: 300, height: 380 };
     if (kind === 'cena') { d = { ...newScene(), ...d }; size = { width: 640, height: 460 }; }
     if (kind === 'crm') { d = { ...novoCrm(), ...d }; size = { width: 380, height: 320 }; }
+    if (kind === 'pipe') { d = { ...normPipe({ pipe: 'Novo processo', fase: 'Entrada', ...d, pipeId: (d.pipeId as string) || uid() }) }; return { id, type: 'pipe', position: pos, data: d, width: 300, height: 420, dragHandle: '.pipe-hd', ...(parent ? { parentId: parent.id } : {}) }; }
     if (kind === 'dev') {
       const dk = (d.kind as DevKind) ?? 'tela';
       if (dk === 'passo' && typeof d.stepKey === 'string') { const sk = d.stepKey; delete d.stepKey; d = { ...newStep(sk), ...d, kind: 'passo' }; }
@@ -412,6 +425,161 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const ed = { por: useTrama.getState().me, em: Date.now() };
     setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, ...patch, ed } } : n)));
   }, [checkpoint, setNodes]);
+
+  /* ---------- Pipes: mover card, card novo, próxima fase, processo do card, nome, cor e propriedades ---------- */
+  const [cardAberto, setCardAberto] = useState<string | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setCardAberto((e as CustomEvent<{ id: string }>).detail.id);
+    window.addEventListener('trama:pipecard', on);
+    return () => window.removeEventListener('trama:pipecard', on);
+  }, []);
+  // card apagado ou desfeito com o pop-up aberto: o pop-up fecha de vez (não volta sozinho num refazer)
+  useEffect(() => { if (cardAberto && !nodes.some((n) => n.id === cardAberto)) setCardAberto(null); }, [cardAberto, nodes]);
+  /** A fase cresce para caber os cards (nunca encolhe sozinha). */
+  const cabe = (fase: TramaNode, filhos: TramaNode[]) => {
+    const h0 = fase.height ?? fase.measured?.height ?? 380;
+    const fundo = filhos.reduce((m, c) => Math.max(m, c.position.y + (c.height ?? c.measured?.height ?? CARD_H)), 0) + 72;
+    return fundo > h0 ? { ...fase, height: fundo } : fase;
+  };
+  /** Move um card de fase sobre uma lista de nós (sem gravar): devolve a lista nova e o aviso. Encadeável. */
+  const calcMover = (ns: TramaNode[], es: TramaEdge[], cardId: string, paraId: string, onde: { x: number; y: number } | undefined, agora: number, por?: string) => {
+    const caixa = (n: TramaNode) => ({ x: n.position.x, y: n.position.y, w: n.width ?? n.measured?.width ?? CARD_W, h: n.height ?? n.measured?.height ?? CARD_H });
+    const card = ns.find((n) => n.id === cardId), alvo = ns.find((n) => n.id === paraId);
+    const de = card?.parentId ? ns.find((n) => n.id === card.parentId && n.type === 'pipe') : undefined;
+    if (!card || card.type !== 'pipecard' || !alvo || alvo.type !== 'pipe' || de?.id === alvo.id) return null;
+    const fa = normPipe(alvo.data as Rec0);
+    const fd = de ? normPipe(de.data as Rec0) : { ...fa, fase: 'fora do pipe' };
+    const r = moverCard(fd, fa, normCard(card.data as Rec0, agora), agora, por);
+    const irmaos = ns.filter((n) => n.type === 'pipecard' && n.parentId === alvo.id);
+    const pos = onde ?? lugarLivre(irmaos.map(caixa), alvo.width ?? alvo.measured?.width ?? 300);
+    const { dragging: _d, ...base } = card as TramaNode & { dragging?: boolean };
+    void _d;
+    const movido: TramaNode = { ...base, parentId: alvo.id, position: pos, selected: true, data: r.card as unknown as TramaNode['data'] };
+    const depois = ns.filter((n) => n.id !== card.id).map((n) => (de && n.id === de.id ? { ...n, data: { ...(n.data as object), stats: r.stats } as TramaNode['data'] } : n));
+    const extra = cardsLigados([...depois, movido], es, alvo.id, card.id, r.card, agora);
+    const novos: TramaNode[] = [];
+    for (const x of extra) {
+      const f = depois.find((n) => n.id === x.faseId)!;
+      const ja = [...depois, ...novos].filter((n) => n.type === 'pipecard' && n.parentId === f.id);
+      novos.push({ id: uid(), type: 'pipecard', parentId: f.id, position: lugarLivre(ja.map(caixa), f.width ?? f.measured?.width ?? 300), width: CARD_W, height: CARD_H, data: x.card as unknown as TramaNode['data'] });
+    }
+    // o filho vem depois do pai no array (regra do React Flow)
+    let lista = [...depois.map((n) => (n.selected ? { ...n, selected: false } : n)), movido, ...novos];
+    const crescer = new Set([alvo.id, ...extra.map((x) => x.faseId)]);
+    lista = lista.map((n) => (crescer.has(n.id) ? cabe(n, lista.filter((c) => c.parentId === n.id)) : n));
+    const outros = extra.map((x) => { const p = normPipe(depois.find((n) => n.id === x.faseId)!.data as Rec0); return `${p.pipe} · ${p.fase}`; });
+    return { lista, msg: `"${r.card.title}" foi para ${fa.fase}${outros.length ? `. Card novo em ${outros.join(', ')}` : ''}` };
+  };
+  const pipeOp = useCallback((op: PipeOp) => {
+    const ns = live.current.nodes, es = live.current.edges;
+    const st = useTrama.getState();
+    const por = st.people[st.me]?.name;
+    const agora = Date.now();
+    const caixa = (n: TramaNode) => ({ x: n.position.x, y: n.position.y, w: n.width ?? n.measured?.width ?? CARD_W, h: n.height ?? n.measured?.height ?? CARD_H });
+    if (op.k === 'mover') {
+      const r = calcMover(ns, es, op.card, op.para, op.onde, agora, por);
+      if (!r) return;
+      checkpoint();
+      setNodes(r.lista);
+      say(r.msg);
+      return;
+    }
+    if (op.k === 'processo') {
+      const card = ns.find((n) => n.id === op.card);
+      const fase = card?.parentId ? ns.find((n) => n.id === card.parentId) : undefined;
+      if (!card || !fase) return;
+      const cd = normCard(card.data as Rec0, agora);
+      if (cd.sub) return;
+      const fd = normPipe(fase.data as Rec0);
+      const r = processoDoCard(card.id, cd, { id: fase.id, ...caixa(fase) }, CORES_PIPE.find((c) => c !== (fd.cor ?? 'azul') && c !== 'tinta' && c !== 'cinza')!, agora);
+      const ids = new Map<string, string>();
+      const fases = r.fases.map((f) => { const id = uid(); ids.set(f.id, id); return { ...f, id, dragHandle: '.pipe-hd', ...(fase.parentId ? { parentId: fase.parentId } : {}) } as unknown as TramaNode; });
+      const cards = r.cards.map((c) => ({ ...c, id: uid(), parentId: ids.get(c.parentId)! }) as unknown as TramaNode);
+      const edges = r.edges.map((e, i) => ({ ...e, id: uid(), source: ids.get(e.source) ?? e.source, target: ids.get(e.target) ?? e.target, sourceHandle: i === 0 ? 'b' : 'r', targetHandle: i === 0 ? 't' : 'l' })) as TramaEdge[];
+      checkpoint();
+      setNodes((cur) => [...cur.map((n) => (n.id === card.id ? { ...n, data: { ...cd, sub: r.pipeId } as unknown as TramaNode['data'] } : { ...n, selected: false })), ...fases, ...cards]);
+      setEdges((cur) => [...cur, ...edges]);
+      say(`"${cd.title}" ganhou um fluxo próprio, logo abaixo`);
+      return;
+    }
+    const fase = ns.find((n) => n.id === op.fase);
+    if (!fase || fase.type !== 'pipe') return;
+    const fd = normPipe(fase.data as Rec0);
+    if (op.k === 'novo') {
+      const irmaos = ns.filter((n) => n.type === 'pipecard' && n.parentId === fase.id);
+      const id = uid();
+      const novo: TramaNode = { id, type: 'pipecard', parentId: fase.id, position: lugarLivre(irmaos.map(caixa), fase.width ?? fase.measured?.width ?? 300), width: CARD_W, height: CARD_H, selected: true, data: novoCard(op.titulo ?? 'Novo card', agora) as unknown as TramaNode['data'] };
+      checkpoint();
+      setNodes((cur) => { const lista = [...cur.map((n) => ({ ...n, selected: false })), novo]; return lista.map((n) => (n.id === fase.id ? cabe(n, lista.filter((c) => c.parentId === fase.id)) : n)); });
+      setCardAberto(id);
+      return;
+    }
+    if (op.k === 'fase') {
+      const w = fase.width ?? fase.measured?.width ?? 300, h = fase.height ?? fase.measured?.height ?? 380;
+      const novo: TramaNode = { id: uid(), type: 'pipe', dragHandle: '.pipe-hd', position: { x: fase.position.x + w + 120, y: fase.position.y }, width: w, height: h, data: { pipe: fd.pipe, pipeId: fd.pipeId, fase: 'Nova fase', ...(fd.cor ? { cor: fd.cor } : {}), props: fd.props } as unknown as TramaNode['data'], ...(fase.parentId ? { parentId: fase.parentId } : {}) };
+      addNodes([novo], [{ id: uid(), source: fase.id, target: novo.id, sourceHandle: 'r', targetHandle: 'l' } as TramaEdge]);
+      return;
+    }
+    checkpoint();
+    setNodes((cur) => cur.map((n) => (n.type === 'pipe' && (n.data as PipeData).pipeId === fd.pipeId
+      ? { ...n, data: { ...n.data, ...(op.k === 'pipe' ? { ...(op.nome ? { pipe: op.nome } : {}), ...(op.cor ? { cor: op.cor } : {}) } : { props: op.props }) } }
+      : n)));
+  }, [checkpoint, setNodes, setEdges, addNodes, say]);
+
+  /** Card solto sobre outra fase do mesmo pipe: muda de fase ali mesmo. Solto fora, ou sobre outro pipe:
+   *  volta para dentro da fase dele. Vários cards soltos juntos andam numa passada só (um desfazer só,
+   *  o do começo do arraste). */
+  const pipeSoltou = useCallback((soltos: TramaNode[], segurado?: TramaNode) => {
+    const st = useTrama.getState();
+    const por = st.people[st.me]?.name;
+    const agora = Date.now();
+    let ns = live.current.nodes;
+    const es = live.current.edges;
+    const msgs: string[] = [];
+    let mudou = false, outroPipe = false;
+    // a fase sob o card que a pessoa segura vale para todos os cards arrastados juntos
+    const faseSob = (id: string) => {
+      const it = rf.getInternalNode(id);
+      if (!it) return undefined;
+      const cx = it.internals.positionAbsolute.x + (it.measured.width ?? CARD_W) / 2, cy = it.internals.positionAbsolute.y + (it.measured.height ?? CARD_H) / 2;
+      return ns.filter((f) => f.type === 'pipe').map((f) => ({ f, i: rf.getInternalNode(f.id) })).filter(({ i }) => i && cx >= i.internals.positionAbsolute.x && cx <= i.internals.positionAbsolute.x + (i.measured.width ?? 0) && cy >= i.internals.positionAbsolute.y && cy <= i.internals.positionAbsolute.y + (i.measured.height ?? 0))
+        .sort((a, b) => (a.i!.measured.width ?? 0) * (a.i!.measured.height ?? 0) - (b.i!.measured.width ?? 0) * (b.i!.measured.height ?? 0))[0];
+    };
+    const varios = soltos.filter((x) => x.type === 'pipecard').length > 1;
+    const sobSegurado = varios && segurado?.type === 'pipecard' ? faseSob(segurado.id) : undefined;
+    // o card segurado vai primeiro (no lugar exato); os outros procuram lugar livre em volta dele
+    for (const n0 of [...soltos].sort((a, b) => (b.id === segurado?.id ? 1 : 0) - (a.id === segurado?.id ? 1 : 0))) {
+      if (n0.type !== 'pipecard') continue;
+      const n = ns.find((x) => x.id === n0.id);
+      const it = rf.getInternalNode(n0.id);
+      if (!n || !it) continue;
+      const w = it.measured.width ?? CARD_W, h = it.measured.height ?? CARD_H;
+      const ax = it.internals.positionAbsolute.x, ay = it.internals.positionAbsolute.y;
+      const sob = sobSegurado ?? faseSob(n0.id);
+      const exato = !sobSegurado || n0.id === segurado?.id; // os outros cards do grupo vão para o primeiro lugar livre
+      const pai = n.parentId ? ns.find((x) => x.id === n.parentId && x.type === 'pipe') : undefined;
+      const mesmoPipe = !pai || !sob || (pai.data as PipeData).pipeId === (sob.f.data as PipeData).pipeId;
+      if (sob && sob.f.id !== n.parentId && mesmoPipe) {
+        const pa = sob.i!.internals.positionAbsolute;
+        const r = calcMover(ns, es, n.id, sob.f.id, exato ? { x: Math.max(12, Math.min((sob.i!.measured.width ?? 300) - w - 12, Math.round(ax - pa.x))), y: Math.max(TOPO - 8, Math.round(ay - pa.y)) } : undefined, agora, por);
+        if (r) { ns = r.lista; msgs.push(r.msg); mudou = true; continue; }
+      }
+      if (sob && !mesmoPipe) outroPipe = true;
+      // continua na fase dele: volta para dentro dela (sem ficar meio para fora) e a fase cresce se precisar
+      const pi = pai ? rf.getInternalNode(pai.id) : undefined;
+      if (!pai || !pi) continue;
+      const pw = pi.measured.width ?? 300;
+      const x = Math.max(12, Math.min(pw - w - 12, Math.round(n.position.x))), y = Math.max(TOPO - 8, Math.round(n.position.y));
+      if (x === n.position.x && y === n.position.y && y + h + 72 <= (pi.measured.height ?? 0)) continue;
+      ns = ns.map((c) => (c.id === n.id ? { ...c, position: { x, y } } : c));
+      ns = ns.map((c) => (c.id === pai.id ? cabe(c, ns.filter((k) => k.parentId === c.id)) : c));
+      mudou = true;
+    }
+    if (mudou) setNodes(ns);
+    if (outroPipe) say('Este card é de outro pipe. Para ele seguir para lá, ligue as fases por seta: nasce um card no outro pipe.');
+    else if (msgs.length === 1) say(msgs[0]);
+    else if (msgs.length > 1) say(`${msgs.length} cards mudaram de fase`);
+  }, [rf, setNodes, say]);
 
   /* ---------- Abrir conteúdo (câmera 380ms + expansão 520ms) ---------- */
   /** Tela ao vivo: abre o sistema real; um print do navegador vira tela ao vivo (o print fica de miniatura). */
@@ -789,13 +957,14 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
 
   /* ---------- Seleção: duplicar, excluir, copiar e colar elementos ---------- */
   const duplicate = useCallback((ids?: string[]) => {
-    const pick = new Set(ids ?? live.current.nodes.filter((n) => n.selected && n.type !== 'phase').map((n) => n.id));
+    const pick = comCardsDasFases(live.current.nodes, new Set(ids ?? live.current.nodes.filter((n) => n.selected && n.type !== 'phase').map((n) => n.id)));
     if (!pick.size) return;
     const map = new Map<string, string>();
+    for (const n of live.current.nodes) if (pick.has(n.id)) map.set(n.id, uid());
+    // filho cujo pai também foi copiado vai para o pai novo, no mesmo lugar dentro dele
     const copies = live.current.nodes.filter((n) => pick.has(n.id)).map((n) => {
-      const id = uid();
-      map.set(n.id, id);
-      return { ...stripRuntime(n), id, position: { x: n.position.x + 32, y: n.position.y + 32 }, data: structuredClone(n.data) } as TramaNode;
+      const paiNovo = n.parentId ? map.get(n.parentId) : undefined;
+      return { ...stripRuntime(n), id: map.get(n.id)!, ...(paiNovo ? { parentId: paiNovo } : {}), position: paiNovo ? n.position : { x: n.position.x + 32, y: n.position.y + 32 }, data: structuredClone(n.data) } as TramaNode;
     });
     const es = live.current.edges.filter((e) => map.has(e.source) && map.has(e.target)).map((e) => ({ ...e, id: uid(), source: map.get(e.source)!, target: map.get(e.target)!, selected: false }));
     checkpoint();
@@ -1072,11 +1241,16 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     };
     const onCopy = (e: ClipboardEvent) => {
       if (isTyping(e.target) || focus || view !== 'mapa') return;
-      const sel = live.current.nodes.filter((n) => n.selected && n.type !== 'phase');
-      if (!sel.length || window.getSelection()?.toString()) return;
-      const ids = new Set(sel.map((n) => n.id));
+      const ids = comCardsDasFases(live.current.nodes, new Set(live.current.nodes.filter((n) => n.selected && n.type !== 'phase').map((n) => n.id)));
+      if (!ids.size || window.getSelection()?.toString()) return;
+      // pai copiado junto: o filho guarda o pai e a posição dentro dele; sem o pai: posição no quadro
+      const sel = live.current.nodes.filter((n) => ids.has(n.id)).map((n) => {
+        if (!n.parentId || ids.has(n.parentId)) return stripRuntime(n);
+        const pai = live.current.nodes.find((q) => q.id === n.parentId);
+        return { ...stripRuntime(n), parentId: undefined, position: { x: n.position.x + (pai?.position.x ?? 0), y: n.position.y + (pai?.position.y ?? 0) } } as TramaNode;
+      });
       e.preventDefault();
-      e.clipboardData?.setData('text/plain', CLIP + JSON.stringify({ nodes: sel.map(stripRuntime), edges: live.current.edges.filter((x) => ids.has(x.source) && ids.has(x.target)) }));
+      e.clipboardData?.setData('text/plain', CLIP + JSON.stringify({ nodes: sel, edges: live.current.edges.filter((x) => ids.has(x.source) && ids.has(x.target)) }));
       say(sel.length === 1 ? 'Copiado' : `${sel.length} itens copiados`, false);
     };
     const pasteNodes = (text: string) => {
@@ -1087,9 +1261,14 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         colou.current = { x: mouse.current.x, y: mouse.current.y, n: mesmo ? colou.current.n + 1 : 0 };
         const base = rf.screenToFlowPosition(mouse.current);
         const at = { x: base.x + colou.current.n * 16, y: base.y + colou.current.n * 16 };
-        const x0 = Math.min(...clip.nodes.map((n) => n.position.x)), y0 = Math.min(...clip.nodes.map((n) => n.position.y));
         const map = new Map<string, string>();
-        const ns = clip.nodes.map((n) => { const id = uid(); map.set(n.id, id); return { ...n, id, parentId: undefined, position: { x: at.x + n.position.x - x0, y: at.y + n.position.y - y0 } } as TramaNode; });
+        for (const n of clip.nodes) map.set(n.id, uid());
+        const dentro = (n: TramaNode) => !!n.parentId && map.has(n.parentId);
+        const topo = clip.nodes.filter((n) => !dentro(n));
+        const x0 = Math.min(...topo.map((n) => n.position.x)), y0 = Math.min(...topo.map((n) => n.position.y));
+        const ns = clip.nodes.map((n) => (dentro(n)
+          ? { ...n, id: map.get(n.id)!, parentId: map.get(n.parentId!)! }
+          : { ...n, id: map.get(n.id)!, parentId: undefined, position: { x: at.x + n.position.x - x0, y: at.y + n.position.y - y0 } }) as TramaNode);
         const es = clip.edges.map((x) => ({ ...x, id: uid(), source: map.get(x.source)!, target: map.get(x.target)! }));
         addNodes(ns, es);
         say(ns.length === 1 ? 'Colado' : `${ns.length} itens colados`);
@@ -1255,7 +1434,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   useEffect(() => {
     const keys: Record<string, Tool> = { v: 'v', h: 'h', e: 'e', d: 'd', n: 'n', t: 't', r: 'r', a: 'a', l: 'l', p: 'p', x: 'x', k: 'k', f: 'f', c: 'c' };
     const down = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || useLiveView.getState().open) return;
+      // pop-up do card aberto: nenhuma tecla vale para o quadro
+      if (isTyping(e.target) || useLiveView.getState().open || document.querySelector('.ppm-fundo')) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); return; }
       // Terminal selecionado: o que a pessoa digita vai para o terminal, não vira atalho nem nota (0.27).
@@ -1498,7 +1678,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       }).catch(() => say('Use Ctrl+V para colar', false));
     }
   };
-  const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey, spawn, duplicate: (id: string) => duplicate([id]), remove: removeOne, toggleBranch, convert, insert: (ns: TramaNode[], es: TramaEdge[] = []) => addNodes(ns, es, false) };
+  const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey, spawn, duplicate: (id: string) => duplicate([id]), remove: removeOne, toggleBranch, convert, insert: (ns: TramaNode[], es: TramaEdge[] = []) => addNodes(ns, es, false), pipe: pipeOp };
 
   return (
     <CanvasCtx.Provider value={ctx}>
@@ -1525,6 +1705,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           onConnectEnd={onConnectEnd}
           onBeforeDelete={async ({ nodes: dn, edges: de }) => { checkpoint(); const q = dn.length + de.length; if (q) say(q === 1 ? 'Apagado' : `${q} itens apagados`); return true; }}
           onNodeDragStart={checkpoint}
+          onNodeDragStop={(_, segurado, soltos) => pipeSoltou(soltos, segurado)}
           onNodeMouseEnter={(_, n) => n.type !== 'phase' && setHovered(n.id)}
           onNodeMouseLeave={() => setHovered(null)}
           onPaneClick={onPaneClick}
@@ -1557,7 +1738,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           selectionMode={SelectionMode.Partial}
           nodesDraggable={!pan && !readOnly && tool !== 'c'}
           nodesConnectable={!readOnly}
-          deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
+          deleteKeyCode={readOnly || cardAberto ? null : ['Backspace', 'Delete']}
           multiSelectionKeyCode="Shift"
           connectionLineStyle={{ stroke: 'var(--accent-line)', strokeWidth: 1.5 }}
         >
@@ -1836,6 +2017,13 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           })()}
         </AnimatePresence>
         <AnimatePresence>
+          {cardAberto && (() => {
+            const cn = nodes.find((n) => n.id === cardAberto && n.type === 'pipecard');
+            if (!cn) return null;
+            return <PipeCardModal key={cn.id} id={cn.id} nodes={nodes} edges={edges} onClose={() => setCardAberto(null)} />;
+          })()}
+        </AnimatePresence>
+        <AnimatePresence>
           {cenaId && (() => {
             const cn = nodes.find((n) => n.id === cenaId && n.type === 'cena');
             if (!cn) return null;
@@ -1916,6 +2104,16 @@ function smoothPath(pts: { x: number; y: number }[]) {
 /** Primeiro conteúdo do workspace de uma etapa: título, conteúdo escrito e cópias dos materiais anexados. */
 function seedStepBoard(step: TramaNode, all: TramaNode[]): { nodes: TramaNode[]; edges: TramaEdge[] } {
   const d = step.data as StepData;
+  if (step.type === 'pipecard') {
+    // workspace de um card do pipe: começa com o título e um lugar para trabalhar
+    const fase = all.find((n) => n.id === step.parentId);
+    const pd = fase ? normPipe(fase.data as Rec0) : undefined;
+    return { nodes: [
+      { id: uid(), type: 'text', position: { x: 0, y: 0 }, data: { text: String((step.data as { title?: string }).title ?? 'Card'), size: 'l' } },
+      { id: uid(), type: 'text', position: { x: 0, y: 46 }, data: { text: pd ? `Card do pipe ${pd.pipe} · ${pd.fase}` : 'Card do pipe', size: 's', color: 'cinza' } },
+      { id: uid(), type: 'note', position: { x: 0, y: 100 }, width: 420, height: 220, data: { label: 'WORKSPACE DO CARD', text: 'Tudo o que este card precisa: fluxos, documentos, telas, outro pipe…\n\n- Duplo clique no vazio cria uma nota\n- Esc volta para o quadro', color: 'amarelo' } },
+    ] as TramaNode[], edges: [] };
+  }
   const nodes: TramaNode[] = [
     { id: uid(), type: 'text', position: { x: 0, y: 0 }, data: { text: d.title, size: 'l' } },
     { id: uid(), type: 'text', position: { x: 0, y: 46 }, data: { text: `Etapa ${d.n} · ${d.minutes} min`, size: 's', color: 'cinza' } },

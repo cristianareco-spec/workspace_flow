@@ -10,6 +10,7 @@
  * Funções puras (sem React nem Electron) para poder testar no Node.
  */
 import type { Envelope } from './cofreArquivo';
+import { normCard, normPipe, textoDoCard } from './pipes.ts';
 
 export type ItemQuadro = {
   id: string; tipo: string; rotulo: string; titulo: string; texto: string;
@@ -59,7 +60,7 @@ export function textosDe(d: Record<string, unknown>, titulo = '', fundo = 0, den
 const GRUPOS = new Set(['phase', 'frame', 'section']);
 
 /** Itens clicáveis, ligações e roteiro a partir dos elementos do quadro. */
-export function itensDoQuadro(nodes: NoBase[], edges: ArestaBase[], rotuloDe: (tipo: string, d: Record<string, unknown>) => string) {
+export function itensDoQuadro(nodes: NoBase[], edges: ArestaBase[], rotuloDe: (tipo: string, d: Record<string, unknown>) => string, nomePessoa: (id: string) => string = (x) => x) {
   const porId = new Map(nodes.map((n) => [n.id, n]));
   const abs = (n: NoBase): { x: number; y: number } => {
     const p = n.parentId ? porId.get(n.parentId) : undefined;
@@ -74,8 +75,12 @@ export function itensDoQuadro(nodes: NoBase[], edges: ArestaBase[], rotuloDe: (t
     const { x, y } = abs(n);
     const w = tipo === 'phase' ? Number(d.w) || 1000 : n.measured?.width ?? n.width ?? 240;
     const h = tipo === 'phase' ? Number(d.h) || 880 : n.measured?.height ?? n.height ?? 80;
-    const titulo = textoPuro(d.title ?? d.titulo ?? d.label ?? d.name ?? d.nome ?? (tipo === 'note' || tipo === 'text' || tipo === 'shape' ? d.text : '') ?? '', 140);
-    const corpo = textoPuro(textosDe(d, titulo).join(' · '));
+    const titulo = textoPuro(d.title ?? d.titulo ?? d.label ?? d.name ?? d.nome ?? (tipo === 'note' || tipo === 'text' || tipo === 'shape' ? d.text : tipo === 'pipe' ? d.fase : '') ?? '', 140);
+    // card do pipe: o que se vê no pop-up (propriedades com nome, fórmulas, anotações); ids internos ficam de fora
+    const pai = tipo === 'pipecard' && n.parentId ? porId.get(n.parentId) : undefined;
+    const corpo = tipo === 'pipecard'
+      ? textoPuro(textoDoCard(normCard(d), normPipe((pai?.data ?? {}) as Record<string, unknown>).props ?? [], nomePessoa).split(' · ').filter((x) => x && x !== titulo).join(' · '))
+      : textoPuro(textosDe(d, titulo).join(' · '));
     itens.push({ id: n.id, tipo, rotulo: rotuloDe(tipo, d), titulo: titulo || textoPuro(d.text, 80), texto: corpo, x, y, w, h, ...(GRUPOS.has(tipo) ? { grupo: true } : {}), ...(n.parentId ? { pai: n.parentId } : {}) });
   }
   const tem = new Set(itens.map((i) => i.id));

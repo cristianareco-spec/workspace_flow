@@ -17,7 +17,7 @@ import type { Board, Space, SpaceKind } from '../data/types';
 import { importText, storeFile } from '../platform';
 
 /** Elementos que este trama sabe desenhar. O que vier fora desta lista não entra na importação. */
-export const TIPOS = new Set(['phase', 'step', 'decision', 'milestone', 'note', 'text', 'doc', 'image', 'media', 'link', 'checklist', 'shape', 'draw', 'line', 'web', 'table', 'lanes', 'room', 'opening', 'card', 'hub', 'app', 'group', 'pin', 'widget', 'build', 'embed', 'canteiro', 'cena', 'dev']);
+export const TIPOS = new Set(['phase', 'pipe', 'pipecard', 'step', 'decision', 'milestone', 'note', 'text', 'doc', 'image', 'media', 'link', 'checklist', 'shape', 'draw', 'line', 'web', 'table', 'lanes', 'room', 'opening', 'card', 'hub', 'app', 'group', 'pin', 'widget', 'build', 'embed', 'canteiro', 'cena', 'dev']);
 
 const IMG_MAX = 6_000_000, TOTAL_MAX = 60_000_000;
 const CAMPOS_IMG = ['url', 'thumb', 'photo', 'foto', 'bg', 'image', 'imagem', 'logo'];

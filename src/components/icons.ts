@@ -101,5 +101,13 @@ export const ICONS = {
   'upload': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"></path>',
   'users': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"></path>',
   'x': '<path d="M18 6 6 18M6 6l12 12"></path>',
+  'hash': '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"></path>',
+  'coin': '<circle cx="12" cy="12" r="9"></circle><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.3 0-2.4-.5-3-1.5M12 6v2M12 16v2"></path>',
+  'user': '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>',
+  'tag': '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle>',
+  'expand': '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>',
+  'shrink': '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"></path>',
+  'sigma': '<path d="M18 4H6l6 8-6 8h12"></path>',
+  'select': '<rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="m9 11 3 3 3-3"></path>',
 } as const;
 export type IconName = keyof typeof ICONS;

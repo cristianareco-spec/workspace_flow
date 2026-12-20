@@ -4,6 +4,21 @@ import type { TramaEdge, TramaNode } from '../../data/types';
 
 export type PhaseAction = 'rename' | 'delete-frame' | 'delete-all';
 
+/** Pipes no quadro: mover card, criar a próxima fase, virar fluxo próprio, renomear/colorir o pipe inteiro. */
+export type PipeOp =
+  /** Leva o card para a fase (no próximo lugar livre, ou onde foi solto). */
+  | { k: 'mover'; card: string; para: string; onde?: { x: number; y: number } }
+  /** Card novo na fase (abre o pop-up). */
+  | { k: 'novo'; fase: string; titulo?: string }
+  /** Próxima fase do mesmo pipe, à direita, ligada por seta. */
+  | { k: 'fase'; fase: string }
+  /** O card ganha um pipe só dele, ligado a ele. */
+  | { k: 'processo'; card: string }
+  /** Nome ou cor do pipe inteiro. */
+  | { k: 'pipe'; fase: string; nome?: string; cor?: string }
+  /** Propriedades do pipe (valem para todas as fases). */
+  | { k: 'props'; fase: string; props: import('../../data/pipes').PipeProp[] };
+
 export type CanvasActions = {
   /** Abre o conteúdo de um card no painel de foco (câmera + expansão). */
   open: (id: string) => void;
@@ -32,10 +47,11 @@ export type CanvasActions = {
   convert: (id: string, type: string, data: Record<string, unknown>, size?: { width: number; height: number }) => void;
   /** Põe elementos e ligações novos no quadro sem mudar a seleção (cards ao vivo, GitHub). */
   insert: (nodes: TramaNode[], edges?: TramaEdge[]) => void;
+  pipe: (op: PipeOp) => void;
 };
 
 const noop = () => {};
-export const CanvasCtx = createContext<CanvasActions>({ open: noop, update: noop, checkpoint: noop, resized: noop, openStep: noop, phaseAction: noop, reshape: noop, spawn: noop, duplicate: noop, remove: noop, toggleBranch: noop, convert: noop, insert: noop, spaceId: '', boardKey: '' });
+export const CanvasCtx = createContext<CanvasActions>({ open: noop, update: noop, checkpoint: noop, resized: noop, openStep: noop, phaseAction: noop, reshape: noop, spawn: noop, duplicate: noop, remove: noop, toggleBranch: noop, convert: noop, insert: noop, pipe: noop, spaceId: '', boardKey: '' });
 export const useCanvasActions = () => useContext(CanvasCtx);
 
 /** Chave do quadro interno de uma etapa. */

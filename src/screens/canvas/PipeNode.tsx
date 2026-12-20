@@ -1,0 +1,98 @@
+/**
+ * Fase de um pipe (0.34): uma área solta no quadro onde os cards do processo ficam.
+ * O topo mostra o pipe, a fase, quantos cards e o termômetro (onde trava, onde dá problema).
+ * Os cards são elementos próprios (PipeCardNode), filhos desta fase.
+ */
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useNodesStore } from '@xyflow/react';
+import { Icon } from '../../components/ui';
+import { mediaTxt, normCard, normPipe, termometro, type PipeData } from '../../data/pipes';
+import { Ports, Resizer, useBorn, type P } from './nodes';
+import { useCanvasActions } from './context';
+import { Paleta } from './PipeUI';
+
+/** Texto que só grava ao sair ou com Enter (um ponto de Desfazer por edição, não por tecla). */
+export function Campo({ valor, onSalvar, ph, area, rotulo, tipo, lista, className, autoFocus }: { valor: string; onSalvar: (v: string) => void; ph?: string; area?: boolean; rotulo: string; tipo?: string; lista?: string; className?: string; autoFocus?: boolean }) {
+  const [v, setV] = useState(valor);
+  useEffect(() => setV(valor), [valor]);
+  // Esc desiste: o blur que vem logo depois não grava o que foi digitado
+  const cancelado = useRef(false);
+  const fim = () => { if (cancelado.current) { cancelado.current = false; return; } if (v !== valor) onSalvar(v); };
+  const tecla = (e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Enter' && !area) (e.target as HTMLElement).blur(); if (e.key === 'Escape') { cancelado.current = true; setV(valor); (e.target as HTMLElement).blur(); } };
+  return area
+    ? <textarea className={`nodrag nowheel ${className ?? ''}`} aria-label={rotulo} value={v} placeholder={ph} autoFocus={autoFocus} onChange={(e) => setV(e.target.value)} onBlur={fim} onKeyDown={tecla} rows={4} />
+    : <input className={`nodrag ${className ?? ''}`} aria-label={rotulo} list={lista} type={tipo ?? 'text'} value={v} placeholder={ph} autoFocus={autoFocus} onChange={(e) => setV(e.target.value)} onBlur={fim} onKeyDown={tecla} />;
+}
+
+export const PipeNode = memo(function PipeNode({ id, data, selected }: P<Partial<PipeData>>) {
+  const born = useBorn(id);
+  const { update, pipe } = useCanvasActions();
+  const d = useMemo(() => normPipe(data), [data]);
+  // só o que o termômetro precisa dos cards desta fase (evita redesenhar a cada movimento)
+  const resumo = useNodesStore((s) => JSON.stringify(s.nodes.filter((n) => n.type === 'pipecard' && n.parentId === id).map((n) => { const c = n.data as Record<string, unknown>; return [c.desde, c.estado, (c.vals as Record<string, unknown> | undefined)?.prazo]; })));
+  // um card do pipe sendo arrastado por cima desta fase (vindo de outra)
+  const alvo = useNodesStore((s) => {
+    const me = s.nodeLookup.get(id);
+    if (!me) return false;
+    for (const n of s.nodes) {
+      if (n.type !== 'pipecard' || !n.dragging || n.parentId === id) continue;
+      const it = s.nodeLookup.get(n.id);
+      if (!it) continue;
+      const cx = it.internals.positionAbsolute.x + (it.measured.width ?? 0) / 2, cy = it.internals.positionAbsolute.y + (it.measured.height ?? 0) / 2;
+      const p = me.internals.positionAbsolute;
+      if (cx >= p.x && cx <= p.x + (me.measured.width ?? 0) && cy >= p.y && cy <= p.y + (me.measured.height ?? 0)) return true;
+    }
+    return false;
+  });
+  const cards = useMemo(() => (JSON.parse(resumo) as [number, string, string][]).map(([desde, estado, prazo]) => normCard({ desde, estado, vals: prazo ? { prazo } : {} })), [resumo]);
+  const t = termometro(d, cards);
+  const [menu, setMenu] = useState(false);
+  const [renomear, setRenomear] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const fora = (e: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('.pipe-menu-bt')) setMenu(false); };
+    window.addEventListener('pointerdown', fora, true);
+    return () => window.removeEventListener('pointerdown', fora, true);
+  }, [menu]);
+  const salvar = (patch: Partial<PipeData>) => update(id, patch as Record<string, unknown>);
+  const cor = d.cor ?? 'azul';
+  const dica = `Agora: média de ${mediaTxt(t.mediaAgora)} nesta fase${t.passaram ? ` · já passaram ${t.passaram}, média de ${mediaTxt(t.mediaPassaram)}, ${t.pctProblema}% deu problema` : ''}${d.limite ? ` · limite de ${d.limite} ${d.limite === 1 ? 'dia' : 'dias'}` : ''}`;
+
+  return (
+    <div className={`pipe-el pc-${cor}${born}${selected ? ' sel' : ''}${alvo ? ' alvo' : ''} t-${t.nivel}${d.final ? ' final' : ''}`}>
+      <Resizer selected={selected} minWidth={260} minHeight={220} />
+      <div className="pipe-hd" title="Arraste por aqui para mover a fase com os cards">
+        <div className="pipe-linha1">
+          <span className="pipe-nome"><i />{d.pipe}</span>
+          <button className="nodrag pipe-menu-bt" aria-label="Configurar fase" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><Icon name="more" size={15} /></button>
+        </div>
+        <div className="pipe-fase">
+          {renomear
+            ? <Campo autoFocus rotulo="Nome da fase" valor={d.fase} className="pipe-fase-in" onSalvar={(v) => { setRenomear(false); if (v.trim()) salvar({ fase: v.trim() }); }} />
+            : <b onDoubleClick={() => setRenomear(true)} title="Duplo clique para renomear">{d.final && <Icon name="check" size={14} />}{d.fase}</b>}
+          <span className="pipe-n" aria-label={`${t.n} ${t.n === 1 ? 'card' : 'cards'}`}>{t.n}</span>
+        </div>
+        <div className={`pipe-termo n-${t.nivel}`} title={dica}>
+          <span className="pipe-termo-bar" aria-hidden><i /><i /><i /></span>
+          <span>{t.resumo}</span>
+        </div>
+      </div>
+      {menu && (
+        <div ref={menuRef} className="pipe-opcoes nodrag nowheel" role="dialog" aria-label="Configurar fase" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') setMenu(false); }}>
+          <span className="pp-sec">Fase</span>
+          <label>Nome<Campo rotulo="Nome da fase" valor={d.fase} onSalvar={(v) => v.trim() && salvar({ fase: v.trim() })} /></label>
+          <label>Card parado depois de<span className="pp-com-un"><Campo rotulo="Limite de dias" tipo="number" valor={d.limite ? String(d.limite) : ''} ph="sem limite" onSalvar={(v) => salvar({ limite: Math.max(0, Math.round(Number(v))) || undefined })} /><em>dias</em></span></label>
+          <label className="pp-chave"><input type="checkbox" checked={!!d.final} onChange={(e) => salvar({ final: e.target.checked || undefined })} /><span><b>Fase de conclusão</b><small>O que chega aqui conta como feito.</small></span></label>
+          <span className="pp-sec">Pipe inteiro</span>
+          <label>Nome do pipe<Campo rotulo="Nome do pipe" valor={d.pipe} onSalvar={(v) => v.trim() && pipe({ k: 'pipe', fase: id, nome: v.trim() })} /></label>
+          <Paleta rotulo="Cor do pipe" valor={cor} onEscolher={(c) => pipe({ k: 'pipe', fase: id, cor: c })} />
+          <button className="btn s" onClick={() => { setMenu(false); pipe({ k: 'fase', fase: id }); }}><Icon name="plus" size={13} /> Próxima fase</button>
+        </div>
+      )}
+      {t.n === 0 && <div className="pipe-vazio">{d.final ? 'O que terminar chega aqui.' : 'Arraste cards para cá ou crie um abaixo.'}</div>}
+      <button className="nodrag pipe-novo" onClick={() => pipe({ k: 'novo', fase: id })}><Icon name="plus" size={14} /> Novo card</button>
+      <Ports />
+    </div>
+  );
+});

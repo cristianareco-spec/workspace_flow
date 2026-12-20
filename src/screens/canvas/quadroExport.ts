@@ -1,3 +1,4 @@
+import { useTrama } from '../../data/store';
 /**
  * Espaço inteiro em HTML (0.34): monta a página a partir do quadro que está na tela.
  * Telas ao vivo (webview) não entram numa imagem: viram a foto do momento antes de copiar o quadro.
@@ -9,7 +10,7 @@ import { render, type Unselect } from './extras';
 
 type Webview = HTMLElement & { capturePage?: () => Promise<{ toDataURL: () => string; isEmpty?: () => boolean }> };
 
-const EXTRA: Record<string, string> = { phase: 'Fase', embed: 'Tela ou arquivo', dev: 'Desenvolvimento', build: 'Estrutura', canteiro: 'Canteiro', cena: 'Cena 3D', crm: 'CRM', widget: 'Gráfico', app: 'Aplicativo', group: 'Grupo' };
+const EXTRA: Record<string, string> = { phase: 'Fase', embed: 'Tela ou arquivo', dev: 'Desenvolvimento', build: 'Estrutura', canteiro: 'Canteiro', cena: 'Cena 3D', crm: 'CRM', pipe: 'Fase do pipe', pipecard: 'Card do pipe', widget: 'Gráfico', app: 'Aplicativo', group: 'Grupo' };
 const DEV: Record<string, string> = { terminal: 'Terminal', codigo: 'Código', arquivos: 'Arquivos', agentes: 'Sessões dos agentes', sessoes: 'Sessões na nuvem', tela: 'Tela do app', github: 'GitHub', pr: 'Pull request', notion: 'Notion', clickup: 'ClickUp', raiox: 'Raio-X', qa: 'Relatório de QA', aovivo: 'Projeto ao vivo', ambientes: 'Ambientes', banco: 'Base de dados', n8n: 'Automação n8n', passo: 'Passo de automação', agente: 'Agente de IA', dado: 'Dados' };
 export function rotuloDe(tipo: string, d: Record<string, unknown>) {
   if (tipo === 'dev' && typeof d.kind === 'string') return DEV[d.kind] ?? 'Desenvolvimento';
@@ -50,7 +51,7 @@ export async function montarQuadroHtml(nodes: TramaNode[], edges: TramaEdge[], n
     if (typeof url !== 'string') throw new Error('Não foi possível copiar o quadro.');
     svg = decodeURIComponent(url.slice(url.indexOf(',') + 1));
   } finally { desfazer.forEach((f) => f()); }
-  const { itens, ligacoes, roteiro } = itensDoQuadro(nodes, edges, rotuloDe);
+  const { itens, ligacoes, roteiro } = itensDoQuadro(nodes, edges, rotuloDe, (id) => useTrama.getState().people[id]?.name ?? id);
   const fundo = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim();
   const pacote: QuadroPacote = { nome, exportadoEm: new Date().toISOString(), largura: m.w, altura: m.h, zoom: m.zoom, dx: m.x, dy: m.y, fundo, escuro, svg: limparSvg(svg), itens, ligacoes, roteiro };
   if (opts.senha) { opts.passo?.('Protegendo com a senha'); return paginaQuadro(pacote, await cifrar(JSON.stringify(pacote), opts.senha)); }

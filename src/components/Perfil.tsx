@@ -14,6 +14,7 @@ import { useTrama } from '../data/store';
 import { canManageTeam, roleOf, useEspacosVisiveis, useMyRole } from '../data/account';
 import { COM_SERVICES } from '../data/services';
 import { ROLE_LABEL, type StepData } from '../data/types';
+import { fotoDePerfil, fotoValida } from '../data/foto';
 
 const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
 
@@ -71,7 +72,7 @@ function Cartao({ id, x, y, fechar }: { id: string; x: number; y: number; fechar
   return (
     <div ref={caixa} className="perfil float pop" role="dialog" aria-label={`Perfil de ${p.name}`} style={pos}>
       <button className="btn g i sm perfil-x" aria-label="Fechar perfil" onClick={fechar}><Icon name="x" size={13} /></button>
-      <span className="av perfil-av">{iniciais(p.name) || id.slice(0, 2)}</span>
+      <FotoPerfil id={id} nome={p.name} foto={p.foto} pode={pode} onFoto={(foto) => updatePerson(id, { foto })} />
       <b className="perfil-nome">{p.name}</b>
       <span className="perfil-sub"><span className={`role-chip r-${roleOf(id)}`}><b>{ROLE_LABEL[roleOf(id)]}</b></span>{id === me && <span className="mono t3">VOCÊ</span>}</span>
       {pode
@@ -109,6 +110,28 @@ function Cartao({ id, x, y, fechar }: { id: string; x: number; y: number; fechar
         </select>
         <button className="btn p sm" disabled={!canal} onClick={() => { if (canal) { useConversas.getState().show(canal.id); fechar(); } }} title={canal ? `Abre o ${canal.name} no painel Conversas, com o seu login` : 'Escolha um canal primeiro'}><Icon name="chat" size={13} />Abrir conversa</button>
       </div>
+    </div>
+  );
+}
+
+/** Foto da pessoa: quem pode editar clica para escolher uma imagem (fica só neste computador). */
+function FotoPerfil({ id, nome, foto, pode, onFoto }: { id: string; nome: string; foto?: string; pode: boolean; onFoto: (f: string | undefined) => void }) {
+  const [erro, setErro] = useState('');
+  const conteudo = fotoValida(foto) ? <img src={foto} alt="" draggable={false} /> : iniciais(nome) || id.slice(0, 2);
+  if (!pode) return <span className="av perfil-av">{conteudo}</span>;
+  return (
+    <div className="perfil-foto">
+      <label className="av perfil-av editavel" title="Trocar foto">
+        {conteudo}
+        <span className="perfil-foto-cam" aria-hidden><Icon name="camera" size={16} /></span>
+        <input type="file" accept="image/png,image/jpeg,image/webp" aria-label={`Foto de ${nome}`} onChange={async (e) => {
+          const arq = e.target.files?.[0]; e.target.value = '';
+          if (!arq) return;
+          try { setErro(''); onFoto(await fotoDePerfil(arq)); } catch (x) { setErro((x as Error).message); }
+        }} />
+      </label>
+      {fotoValida(foto) && <button className="btn g sm" onClick={() => onFoto(undefined)}>Tirar foto</button>}
+      {erro && <span className="perfil-foto-erro" role="alert">{erro}</span>}
     </div>
   );
 }

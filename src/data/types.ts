@@ -21,6 +21,8 @@ export type Person = {
   email?: string; sso?: string; ssoId?: string;
   /** Perfil (0.24): cargo, uma linha sobre a pessoa, marcadores e por onde falar com ela (id de um serviço de Conversas). */
   cargo?: string; sobre?: string; tags?: string[]; canal?: string;
+  /** Foto de perfil (0.34): JPEG 128×128 em data URL, só neste computador. */
+  foto?: string;
 };
 
 export type Health = 'No prazo' | 'Atenção' | 'Crítico';
@@ -34,7 +36,7 @@ export const HEALTH: Record<Health, { color: string; bg: string }> = {
 export type PhaseName = string;
 
 /** Tipos de elemento do canvas. A cor vai só no ícone e na tag. */
-export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'embed' | 'canteiro' | 'cena' | 'dev' | 'crm';
+export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'embed' | 'canteiro' | 'cena' | 'dev' | 'crm' | 'pipe' | 'pipecard';
 
 export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconName; color: string }> = {
   step: { label: 'Etapa', icon: 'step', color: 'var(--k-step)' },
@@ -66,6 +68,8 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
   canteiro: { label: 'Canteiro / vaso', icon: 'leaf', color: 'var(--ok, #3F8F4E)' },
   cena: { label: 'Cena 3D', icon: 'cube', color: 'var(--accent)' },
   crm: { label: 'CRM', icon: 'target', color: 'var(--accent)' },
+  pipe: { label: 'Fase do pipe', icon: 'route', color: 'var(--k-step)' },
+  pipecard: { label: 'Card do pipe', icon: 'panel', color: 'var(--k-step)' },
   dev: { label: 'Elemento de dev', icon: 'monitor', color: 'var(--k-link)' },
 };
 

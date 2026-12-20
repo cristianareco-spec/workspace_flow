@@ -18,6 +18,47 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'pipes', title: 'Pipes no quadro: processos com cards que andam de fase', icon: 'route', version: '0.34',
+    what: 'Monte um processo inteiro (vendas, compras, desenvolvimento, atendimento) como fluxograma solto no quadro. Cada fase é uma raia; cada card é um elemento próprio que você arrasta de uma fase para outra. O termômetro de cada fase mostra onde trava e o que deu mais problema. Pipes se ligam por seta: quando um card chega na fase final de um, nasce um card no outro.',
+    img: '/guia/pipes.png', imgAlt: 'Modelo Pipes ligados: o pipe de Vendas em cima (Lead, Contato feito, Proposta, Ganho, Perdido) e o de Implantação embaixo, ligados pela seta cria card',
+    steps: [
+      'Novo espaço → Processos e pipes, ou no quadro: menu + → Pipe (processo com cards que andam de fase).',
+      'Clique em "Novo card" no pé da fase. Arraste o card para outra fase: ele muda de fase ali mesmo, sem ficar grudado nos outros. Estique o card pelas bordas se quiser.',
+      'No ⋯ da fase: renomeie, defina em quantos dias um card conta como parado, marque a fase de conclusão, escolha a cor do pipe na paleta da marca e crie a próxima fase.',
+      'Para ligar dois processos, puxe uma seta da fase final de um pipe até a primeira fase do outro.',
+    ],
+    tips: [
+      'O termômetro tem três níveis (em dia, atenção, quente) e sempre diz o porquê: cards parados, atrasados ou que deram problema.',
+      'Um card pode ter setas para 3, 4 ou mais coisas no quadro: outra fase, um documento, uma tela, outro card.',
+      'A IA monta pipes inteiros: peça "monte o processo de compras com aprovação do gestor".',
+    ],
+    ideas: [
+      'Vendas que viram implantação automaticamente, com os mesmos campos do card.',
+      'Fila de bugs e tarefas do time, com a volta da Revisão para Em andamento visível no fluxo.',
+    ],
+  },
+  {
+    id: 'pipe-card', title: 'Card do pipe: pop-up com propriedades, fórmulas, @menção e workspace próprio', icon: 'panel', version: '0.34',
+    what: 'O card abre em pop-up (médio ou grande, você escolhe). Dentro: como está (tudo certo, atenção, deu problema), propriedades do pipe (responsáveis com foto, prazo, tags, número, moeda, seleção, caixa, link e fórmula), subtarefas, anotações com @menção, conexões, o caminho pelas fases e mover para. Um card importante ganha um workspace inteiro só dele.',
+    img: '/guia/pipe-card.png', imgAlt: 'Pop-up grande do card Mercado Bom Preço: propriedades à esquerda, com a fórmula Comissão dando 980, e à direita mover para, conexões, caminho e a paleta de destaque',
+    steps: [
+      'Duplo clique no card (ou no ícone de expandir) abre o pop-up. O botão ao lado do X alterna entre médio e grande.',
+      '"Adicionar propriedade" cria um campo para o pipe inteiro: dê o nome e escolha o tipo. Clique no nome de uma propriedade para renomear, trocar o tipo ou excluir.',
+      'Fórmulas usam as outras propriedades: prop("Valor") * 0.1, if(prop("Valor") > 10000, "Grande", "Normal"), dias(prop("Prazo")). O resultado aparece na hora; um erro aparece escrito, sem quebrar nada.',
+      'Nas anotações, digite @ e escolha alguém da equipe. "Workspace do card" abre um quadro só dele, para fluxos, documentos, telas ou até outro pipe.',
+    ],
+    tips: [
+      'As cores das opções e do card vêm da paleta da marca, com nome: nada de seletor genérico.',
+      'Com duas ou mais subtarefas, "Virar fluxo próprio" cria um pipe só do card, ligado a ele.',
+      'Foto de perfil: clique no seu avatar → no círculo da foto. A imagem fica só neste computador, reduzida.',
+      'Esc fecha primeiro o menu aberto; um segundo Esc fecha o pop-up.',
+    ],
+    ideas: [
+      'Comissão de cada venda calculada sozinha a partir do valor.',
+      'Prazo que vira alerta: if(dias(prop("Prazo")) < 0, "Atrasado", "No prazo").',
+    ],
+  },
+  {
     id: 'quadro-html', title: 'Exportar o espaço como página (para mandar por e-mail)', icon: 'globe', version: '0.34',
     what: 'O quadro inteiro vira um único arquivo .html, com ícones, gráficos e setas. Quem recebe abre em qualquer navegador, sem instalar nada e sem internet, e pode arrastar, aproximar, clicar em cada elemento para ver os detalhes e as ligações, buscar e apresentar seção por seção. Com senha, o conteúdo vai cifrado.',
     img: '/guia/quadro-html.png', imgAlt: 'Página exportada do modelo Sistema financeiro: estrutura das seções à esquerda, o grupo Quem usa marcado e o painel de detalhes com o que ele leva a',
