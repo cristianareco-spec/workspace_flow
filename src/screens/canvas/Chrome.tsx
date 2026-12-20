@@ -545,7 +545,7 @@ export type QuickKind =
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-rosca' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
   | 'embed' | 'dev-notion' | 'dev-clickup' | 'dev-crm' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
   | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'w-agenda' | 'w-habito' | 'w-operacao' | 'w-mes' | 'w-dia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
-  | 'dev-codigo' | 'dev-arquivos' | 'dev-sessoes' | 'dev-ambientes' | 'dev-banco' | 'dev-raiox' | 'dev-qa'
+  | 'dev-codigo' | 'dev-arquivos' | 'dev-sessoes' | 'dev-agentes' | 'dev-ambientes' | 'dev-banco' | 'dev-raiox' | 'dev-qa'
   | 'au-n8n' | 'au-webhook' | 'au-agenda' | 'au-formulario' | 'au-whatsapp' | 'au-telegram' | 'au-slack' | 'au-discord' | 'au-gmail' | 'au-planilha' | 'au-notion' | 'au-clickup' | 'au-http' | 'au-campos' | 'au-se' | 'au-esperar' | 'au-codigo' | 'au-agente' | 'au-claude' | 'au-memoria';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
@@ -615,6 +615,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'dev-arquivos': { label: 'Arquivos do projeto', kind: 'dev', extra: { kind: 'arquivos' }, w: 300, h: 520, group: 'Dev', icon: 'folder' },
   'dev-codigo': { label: 'Editor de código', kind: 'dev', extra: { kind: 'codigo', tree: true }, w: 820, h: 520, group: 'Dev', icon: 'terminal' },
   'dev-sessoes': { label: 'Sessões na nuvem (Claude, Codex…)', kind: 'dev', extra: { kind: 'sessoes' }, w: 420, h: 520, group: 'Dev', icon: 'globe' },
+  'dev-agentes': { label: 'Sessões dos agentes (neste PC)', kind: 'dev', extra: { kind: 'agentes', intervalo: 20 }, w: 980, h: 600, group: 'Dev', icon: 'history' },
   'dev-ambientes': { label: 'Ambientes (produção, staging, prévias)', kind: 'dev', extra: { kind: 'ambientes' }, w: 460, h: 560, group: 'Dev', icon: 'globe' },
   'dev-banco': { label: 'Base de dados (Supabase)', kind: 'dev', extra: { kind: 'banco' }, w: 720, h: 500, group: 'Dev', icon: 'stack' },
   'dev-raiox': { label: 'Raio-X (como isso funciona?)', kind: 'dev', extra: { kind: 'raiox' }, w: 520, h: 560, group: 'Dev', icon: 'target' },

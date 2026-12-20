@@ -45,6 +45,7 @@ const PRESETS = {
   codex: { name: 'Codex (ChatGPT)', cmd: 'codex', bin: 'codex' },
   gemini: { name: 'Gemini CLI', cmd: 'gemini', bin: 'gemini' },
   cursor: { name: 'Cursor Agent', cmd: 'cursor-agent', bin: 'cursor-agent' },
+  antigravity: { name: 'Antigravity (agy)', cmd: 'agy', bin: 'agy' },
   npm: { name: 'npm run dev', cmd: 'npm run dev', bin: 'npm' },
   gh: { name: 'GitHub CLI (login)', cmd: 'gh auth login', bin: 'gh' },
   // n8n no próprio computador (instalado pela pessoa via npm; o Trama não embute o n8n).
@@ -54,6 +55,29 @@ const PRESETS = {
   // comando descoberto na pasta (electron/rodar.cjs): npm run dev, python manage.py runserver…
   rodar: { name: 'Rodar o projeto', cmd: null, bin: null },
 };
+
+/** Como cada programa recebe o modelo escolhido no card (0.29). */
+const FLAG_MODELO = { claude: '--model', codex: '-m', gemini: '-m', cursor: '--model', antigravity: '--model' };
+const MODELO_OK = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,63}$/;
+/**
+ * Linha do agente: o atalho fixo, ou "retomar sessão" (id validado em electron/sessoes.cjs), mais o modelo.
+ * Texto livre do quadro nunca chega aqui: id e modelo passam por expressões estritas.
+ */
+function linhaAgente(preset, opts) {
+  const sessoes = require('./sessoes.cjs');
+  let cmd = PRESETS[preset]?.cmd || null;
+  if (opts.retomar && typeof opts.retomar === 'object') {
+    const c = sessoes.comando(String(opts.retomar.agente || ''), String(opts.retomar.id || ''));
+    if (!c) throw new Error('Sessão inválida para retomar.');
+    cmd = c;
+  }
+  const m = String(opts.modelo || '');
+  if (cmd && m && FLAG_MODELO[preset]) {
+    if (!MODELO_OK.test(m)) throw new Error('Nome de modelo inválido.');
+    cmd += ` ${FLAG_MODELO[preset]} ${m}`;
+  }
+  return cmd;
+}
 
 function shell() {
   if (WIN) return { file: which('pwsh') || 'powershell.exe', args: ['-NoLogo'] };
@@ -84,7 +108,9 @@ function setup({ getMain, DATA }) {
     const old = sessions.get(key);
     if (old && old.alive) return { buffer: old.buf, running: true, preset: old.preset, cwd: old.cwd };
     if ([...sessions.values()].filter((s) => s.alive).length >= MAX_SESSIONS) throw new Error('Muitos terminais abertos. Feche algum antes.');
-    const preset = PRESETS[opts.preset] ? opts.preset : 'shell';
+    // retomar sessão: o programa é o do agente da sessão
+    const preset = opts.retomar && PRESETS[opts.retomar.agente] ? opts.retomar.agente : PRESETS[opts.preset] ? opts.preset : 'shell';
+    const linhaIa = linhaAgente(preset, opts);
     let cwd = String(opts.cwd || '');
     try { if (!cwd || !fs.statSync(cwd).isDirectory()) cwd = os.homedir(); } catch { cwd = os.homedir(); }
     const sh = shell();
@@ -112,7 +138,7 @@ function setup({ getMain, DATA }) {
     if (aviso) send('term:data', key, aviso);
     s.logQ += `\n===== ${new Date().toISOString()} · ${PRESETS[preset].name} · ${cwd} =====\n`;
     let typed = false;
-    const cmdLine = preset === 'rodar' ? rodar.linha(rodar.detect(cwd, { usar }), /pwsh|powershell/i.test(sh.file)) : PRESETS[preset].cmd;
+    const cmdLine = preset === 'rodar' ? rodar.linha(rodar.detect(cwd, { usar }), /pwsh|powershell/i.test(sh.file)) : linhaIa;
     const typeCmd = () => { if (typed || !cmdLine) return; typed = true; p.write(cmdLine + '\r'); };
     p.onData((d) => {
       s.buf = (s.buf + d).slice(-MAX_BUF);
@@ -178,4 +204,4 @@ function setup({ getMain, DATA }) {
   app.on('before-quit', killAll);
 }
 
-module.exports = { setup, PRESETS };
+module.exports = { setup, PRESETS, linhaAgente };

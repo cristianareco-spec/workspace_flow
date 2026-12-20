@@ -164,6 +164,10 @@ contextBridge.exposeInMainWorld('trama', {
       return () => ipcRenderer.removeListener('term:exit', h);
     },
   },
+  sessoes: {
+    list: (root) => ipcRenderer.invoke('sessoes:list', root),
+    read: (agente, id, root) => ipcRenderer.invoke('sessoes:read', agente, id, root),
+  },
   dados: {
     status: () => ipcRenderer.invoke('dados:status'),
     setKey: (p, v) => ipcRenderer.invoke('dados:setKey', p, v),

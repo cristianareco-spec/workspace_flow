@@ -135,7 +135,7 @@ type Bridge = {
   /** Terminais de verdade nos cards (pty). Só abrem quando a pessoa clica em Iniciar. */
   term: {
     presets: () => Promise<{ id: TermPreset; name: string; installed: boolean }[]>;
-    start: (id: string, opts: { preset?: TermPreset; cwd?: string; cols?: number; rows?: number; usar?: 'npm' | 'instalar' }) => Promise<TermState>;
+    start: (id: string, opts: { preset?: TermPreset; cwd?: string; cols?: number; rows?: number; usar?: 'npm' | 'instalar'; retomar?: { agente: AgenteSessao; id: string }; modelo?: string }) => Promise<TermState>;
     attach: (id: string) => Promise<TermState>;
     write: (id: string, data: string) => void;
     resize: (id: string, cols: number, rows: number) => void;
@@ -147,6 +147,11 @@ type Bridge = {
     onFail?: (cb: (id: string, falhou: boolean) => void) => () => void;
     /** Rodar o projeto: o servidor começou (true) ou parou (false) de responder na porta. */
     onServer?: (cb: (id: string, up: boolean) => void) => () => void;
+  };
+  /** Sessões dos agentes neste computador (Claude Code, Codex, Gemini, Cursor, Antigravity). Só leitura. */
+  sessoes?: {
+    list: (root: string) => Promise<SessaoAgente[]>;
+    read: (agente: AgenteSessao, id: string, root?: string) => Promise<ConversaAgente>;
   };
   /** Dados conectados para os gráficos: Meta Ads, Google Ads, ClickUp e planilha CSV (chaves no cofre). */
   dados: {
@@ -202,7 +207,14 @@ type Bridge = {
 };
 
 export type AgentId = 'claude' | 'codex' | 'gemini';
-export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
+export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
+export type AgenteSessao = 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity';
+/** Uma sessão de agente achada nos arquivos do próprio agente (electron/sessoes.cjs). */
+export type SessaoAgente = { agente: AgenteSessao; id: string; titulo: string; primeira: string; ultima: string; pasta: string; ramo: string; modelo: string; mensagens: number; inicio: number; quando: number; ativa: boolean; cortado: boolean; retomar: string | null };
+export type FerramentaAgente = { nome: string; tipo: 'editou' | 'criou' | 'leu' | 'rodou' | 'buscou' | 'outro'; alvo: string; arquivo?: string; antes?: string; depois?: string; patch?: string };
+export type MensagemAgente = { papel: 'usuario' | 'agente'; texto: string; quando: number; modelo?: string; ferramentas?: FerramentaAgente[] };
+export type ArquivoSessao = { arquivo: string; editou: number; criou: number; leu: number; quando: number };
+export type ConversaAgente = { agente: AgenteSessao; id: string; total: number; cortado: boolean; mensagens: MensagemAgente[]; arquivos: ArquivoSessao[]; quando: number; ativa: boolean; retomar: string | null };
 export type ProjSymbol = { nome: string; tipo: string; linha: number; trecho: string; arquivo: string };
 export type ProjPoint = { id: string; sha: string; quando: string; nome: string };
 export type DbgPause = { tipo: 'pausa'; arquivo: string; linha: number; motivo: 'erro' | 'parada'; pilha: { fn: string; arquivo: string; linha: number }[]; vars: { nome: string; valor: string; onde: string }[] };

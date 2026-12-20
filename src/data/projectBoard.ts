@@ -60,6 +60,9 @@ export function workspaceTemplate(p: ProjectIndex): Template {
     X3 += 670;
   }
   els.push({ tipo: 'raio_x', ref: 'rx', x: X3, y: 0, largura: 520, altura: 890, titulo: 'Raio-X', pasta });
+  // 0.29: o que os agentes (Claude Code, Codex, Gemini, Cursor, Antigravity) fizeram nesta pasta.
+  els.push({ tipo: 'sessoes_agentes', ref: 'ag', x: X3 + 550, y: 0, largura: 980, altura: 600, titulo: 'Sessões dos agentes', pasta });
+  links.push({ de: 'ag', para: 'tm', rotulo: 'RETOMA', etiqueta: 'pilula', cor: 'azul', tracejado: true });
   links.push({ de: 'fx', para: 'ed', cor: 'cinza', tracejado: true });
   links.push({ de: 'ed', para: 'tm', rotulo: 'RODA', etiqueta: 'pilula', cor: 'verde' });
   // 3. Arquitetura: cada parte do projeto é um card na coluna da sua área, ligado a quem ele importa.
