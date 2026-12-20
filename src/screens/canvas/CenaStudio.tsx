@@ -73,7 +73,7 @@ export function CenaStudio({ data, nodes = [], onChange, onClose, onInsertImage 
     return () => { dead = true; viewer.current?.dispose(); viewer.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // a vista (az/el/zoom) vem do próprio estúdio: não reconstrói por ela
-  const sceneKey = JSON.stringify([vista.items, d.plats, d.links, d.style, d.accent, d.persp, d.labels]);
+  const sceneKey = JSON.stringify([vista.items, d.plats, d.links, d.style, d.accent, d.persp, d.labels, d.bg, d.ceu, d.contato, d.particulas]);
   useEffect(() => { if (ready) viewer.current?.set(vref.current); }, [ready, sceneKey]);
   useEffect(() => { viewer.current?.select(sel); }, [sel, ready, sceneKey]);
   useEffect(() => { viewer.current?.setAnimate(anim); }, [anim, ready]);
@@ -140,7 +140,7 @@ export function CenaStudio({ data, nodes = [], onChange, onClose, onInsertImage 
   const filtered = (g: string) => PROP_KINDS.filter((k) => PROPS[k].group === g && (!q || PROPS[k].label.toLowerCase().includes(q.toLowerCase())));
 
   return (
-    <motion.div className={`v3d sc-studio${d.style === 'neon' || d.bg === 'escuro' ? ' dark' : ''}`} role="dialog" aria-label="Estúdio da cena 3D" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
+    <motion.div className={`v3d sc-studio${d.style === 'neon' || d.bg === 'escuro' || d.ceu === 'noite' ? ' dark' : ''}`} role="dialog" aria-label="Estúdio da cena 3D" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
       <div className="v3-top">
         <div className="v3-title">
           <input className="bs-title" value={d.title} aria-label="Nome da cena" onChange={(e) => onChange({ title: e.target.value })} onKeyDown={stop} />
@@ -247,6 +247,15 @@ export function CenaStudio({ data, nodes = [], onChange, onClose, onInsertImage 
             <Field label="Fundo do card">
               <div className="v3-ctl">{(['nenhum', 'claro', 'escuro'] as const).map((m) => <button key={m} className={`sp-chip${(d.bg ?? 'nenhum') === m ? ' on' : ''}`} onClick={() => onChange({ bg: m })}>{m === 'nenhum' ? 'Transparente' : m === 'claro' ? 'Claro' : 'Escuro'}</button>)}</div>
               <div className="v3-ctl"><PhotoPick value={d.bgImg} onChange={(bgImg) => onChange({ bgImg })} /></div>
+            </Field>
+            <Field label="Céu">
+              <div className="v3-ctl">{([undefined, 'dia', 'tarde', 'noite'] as const).map((m) => <button key={m ?? 'sem'} className={`sp-chip${d.ceu === m ? ' on' : ''}`} aria-pressed={d.ceu === m} onClick={() => onChange({ ceu: m })}>{m === undefined ? 'Sem céu' : m === 'dia' ? 'Dia' : m === 'tarde' ? 'Fim de tarde' : 'Noite'}</button>)}</div>
+            </Field>
+            <Field label="Sombra de contato">
+              <div className="v3-ctl"><button className={`sp-chip${d.contato ? ' on' : ''}`} aria-pressed={!!d.contato} onClick={() => onChange({ contato: !d.contato || undefined })} title="Mancha suave sob cada peça: assenta a peça no chão e acompanha os veículos">{d.contato ? 'Ligada' : 'Desligada'}</button></div>
+            </Field>
+            <Field label="Partículas no ar">
+              <div className="v3-ctl">{([undefined, 'poeira', 'chuva', 'neve', 'vagalumes'] as const).map((m) => <button key={m ?? 'sem'} className={`sp-chip${d.particulas === m ? ' on' : ''}`} aria-pressed={d.particulas === m} onClick={() => onChange({ particulas: m })}>{m === undefined ? 'Nenhuma' : m === 'poeira' ? 'Poeira' : m === 'chuva' ? 'Chuva' : m === 'neve' ? 'Neve' : 'Vagalumes'}</button>)}</div>
             </Field>
             <Field label="Legenda (uma por linha: título — detalhe)"><textarea rows={4} defaultValue={lines(d.legend)} onBlur={(e) => onChange({ legend: parse(e.target.value) })} onKeyDown={stop} /></Field>
             <Field label="Etapas do fluxo (uma por linha)"><textarea rows={3} defaultValue={(d.steps ?? []).join('\n')} onBlur={(e) => onChange({ steps: e.target.value.split('\n').map((x) => x.trim()).filter(Boolean) })} onKeyDown={stop} /></Field>

@@ -31,7 +31,7 @@ function pump() {
   if (ric) ric(go, { timeout: 300 }); else setTimeout(go, 30);
 }
 function requestShot(d: SceneData, w: number, h: number): Promise<Shot | null> {
-  const key = JSON.stringify([d.items, d.plats, d.links, d.style, d.accent, d.az, d.el, d.zoom, d.persp, d.bg, !!d.bgImg, Math.round(w), Math.round(h)]);
+  const key = JSON.stringify([d.items, d.plats, d.links, d.style, d.accent, d.az, d.el, d.zoom, d.persp, d.bg, !!d.bgImg, d.ceu, d.contato, d.particulas, Math.round(w), Math.round(h)]);
   const hit = cache.get(key);
   if (hit) return Promise.resolve(hit);
   return new Promise((res) => {
@@ -119,7 +119,7 @@ const CenaCorpo = memo(function CenaCorpo({ id, data, selected, width, height, d
     return () => { alive = false; vivas.delete(id); viewer.current?.dispose(); viewer.current = null; setAoVivo(false); };
   }, [d.vivo, id]);
   useEffect(() => { viewer.current?.set(d); }, [d]);
-  const dark = d.style === 'neon' || d.bg === 'escuro';
+  const dark = d.style === 'neon' || d.bg === 'escuro' || d.ceu === 'noite';
   const numbered = d.labels === 'numeros';
   const anchors = (shot?.anchors ?? []).filter((a) => a.visible);
   const labels = useMemo(() => (d.labels === 'nomes'
