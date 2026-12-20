@@ -14,6 +14,7 @@ import { DEVICE_SIZE, TERM_PRESETS, type DevData, type FeedItem } from '../../da
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
 import { lnVar } from './nodes2';
+import { abrirLink } from '../../components/NavDentro';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const base = (p?: string) => (p ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '';
@@ -284,7 +285,7 @@ export function AoVivoBody({ id, d, w }: { id: string; d: DevData; w: number }) 
 const STATE_L: Record<PullRequest['state'], string> = { open: 'Aberto', closed: 'Fechado', merged: 'Mesclado' };
 const REVIEW_L: Record<NonNullable<PullRequest['review']>, string> = { aprovado: 'Aprovado', mudancas: 'Pede mudanças', comentado: 'Comentado', aguardando: 'Aguardando revisão' };
 const parseRepo = (s?: string) => { const m = /github\.com[/:]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(s ?? '') ?? /^([\w.-]+)\/([\w.-]+)$/.exec((s ?? '').trim()); return m ? { owner: m[1], repo: m[2] } : null; };
-const openUrl = (url: string) => { if (desktop?.browser) desktop.browser.open(url); else window.open(url, '_blank', 'noopener'); };
+const openUrl = (url: string) => { if (desktop?.browser) abrirLink(url); else window.open(url, '_blank', 'noopener'); };
 
 function Chk({ c }: { c: PullRequest['checks'] }) {
   if (!c || !c.total) return null;

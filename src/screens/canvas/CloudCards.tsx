@@ -15,13 +15,14 @@ import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
 import { ExpandBtn } from './CodeCards';
+import { abrirLink } from '../../components/NavDentro';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const ago = (iso: string) => { const t = Date.parse(iso); if (!t) return ''; const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
 const host = (u: string) => { try { return new URL(u).host; } catch { return u; } };
-const open = (u: string) => { if (desktop) void desktop.browser.open(u); else window.open(u, '_blank', 'noopener'); };
+const open = (u: string) => { if (desktop) void abrirLink(u); else window.open(u, '_blank', 'noopener'); };
 
 export const ENV_KIND: Record<CloudEnvKind, { nome: string; cor: string }> = { producao: { nome: 'PRODUÇÃO', cor: '#E5484D' }, staging: { nome: 'STAGING', cor: '#F5A524' }, dev: { nome: 'DEV', cor: '#4C8DF6' }, previa: { nome: 'PRÉVIA', cor: '#8B93A7' } };
 const ESTADO: Record<CloudEnv['estado'], { nome: string; cor: string }> = { ok: { nome: 'no ar', cor: '#3DD68C' }, erro: { nome: 'falhou', cor: '#FF6369' }, construindo: { nome: 'publicando…', cor: '#F5A524' }, fila: { nome: 'na fila', cor: '#8B93A7' }, cancelado: { nome: 'cancelado', cor: '#8B93A7' } };

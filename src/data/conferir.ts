@@ -104,6 +104,20 @@ export function aceitar(n: Hotspot): Hotspot {
 /** "Está certo, fica escondido": não confere mais esta explicação (botão dentro de menu, por exemplo). */
 export function ignorar(n: Hotspot): Hotspot { const { chk: _fora, ...resto } = n; void _fora; return { ...resto, oculto: true }; }
 
+/**
+ * O que o sistema ganhou de novo: nomes clicáveis que não existiam na conferência anterior e ainda não têm explicação.
+ * Na primeira conferência não há com o que comparar, então nada é novidade.
+ */
+export function novidades(vistos: string[] | undefined, nomes: string[], notes: Hotspot[], antigos: string[] = []): string[] {
+  const agora = new Set(nomes.map(semNum));
+  const explicados = new Set(notes.flatMap((n) => [n.target, n.ref]).filter(Boolean).map((x) => semNum(x!)));
+  const antes = new Set((vistos ?? []).map(semNum));
+  const out: string[] = []; const ja = new Set<string>();
+  const entra = (n: string) => { const k = semNum(n); if (!k || ja.has(k) || explicados.has(k) || !agora.has(k)) return; ja.add(k); out.push(n); };
+  antigos.forEach(entra);                                   // novidades de antes que continuam na tela e sem explicação
+  if (vistos) nomes.forEach((n) => { if (!antes.has(semNum(n))) entra(n); });
+  return out.slice(0, 20);
+}
 export const desatualizadas = (t: WebTab) => t.notes.filter((n) => n.chk && !n.oculto).length;
 export const resumoConf = (tabs: WebTab[]) => ({ ruins: tabs.reduce((s, t) => s + desatualizadas(t), 0), em: Math.max(0, ...tabs.map((t) => t.conf?.em ?? 0)) });
 

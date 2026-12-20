@@ -17,6 +17,7 @@ import type { TramaEdge, TramaNode } from '../../data/types';
 import { boardToN8n, flowOf, isTrigger, metaOf, n8nToBoard, plainExpr, stepSummary, typeLabel, type StepData } from '../../data/n8n';
 import { useCanvasActions, useCanvasUI } from './context';
 import { lnVar } from './nodes2';
+import { abrirLink } from '../../components/NavDentro';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const errMsg = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -254,7 +255,7 @@ export function N8nBody({ id, d, w }: { id: string; d: DevData; w: number }) {
     insert(r.nodes, [...r.edges, ...(r.trigger ? [{ id: uid(), source: id, sourceHandle: 'r', target: r.trigger, targetHandle: 'l', type: 'flow', data: { label: 'N8N', tag: 'pill', color: 'rosa', dashed: true } } as TramaEdge] : [])]);
     notify(`${r.nodes.length} passos no quadro. Edite e clique em Atualizar no n8n.`);
   };
-  const open = (u?: string) => { if (!u) return; if (desktop) void desktop.browser.open(u); else window.open(u, '_blank', 'noopener'); };
+  const open = (u?: string) => { if (!u) return; if (desktop) void abrirLink(u); else window.open(u, '_blank', 'noopener'); };
 
   const head = (
     <div className="au-hd">

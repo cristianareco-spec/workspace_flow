@@ -16,6 +16,7 @@ import { desktop, type NotionRow, type NotionTable } from '../../platform';
 import type { DevData } from '../../data/dev';
 import type { ColorName, TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
+import { abrirLink } from '../../components/NavDentro';
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
@@ -128,7 +129,7 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
     if (p.type === 'people') return <span className="nt-people">{v.split(', ').slice(0, 3).map((x) => <i key={x} title={x}>{x.replace(/[^A-Za-zÀ-ÿ ]/g, '').split(' ').map((s) => s[0]).join('').slice(0, 2).toUpperCase()}</i>)}</span>;
     return <span className="ell">{v}</span>;
   };
-  const openPage = (url: string) => { if (desktop) void desktop.browser.open(url); else window.open(url, '_blank', 'noopener'); };
+  const openPage = (url: string) => { if (desktop) void abrirLink(url); else window.open(url, '_blank', 'noopener'); };
 
   const csv = () => {
     const head = [titleP, ...props.filter((p) => p.name !== titleP).map((p) => p.name)];
@@ -192,7 +193,7 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
           ) : !st.token ? (
             <>
               <ol className="nt-steps">
-                <li><u>1</u><span>Crie uma integração no Notion e copie a chave.<button className="btn sm" onClick={() => void desktop!.browser.open('https://www.notion.so/profile/integrations')}><Icon name="open" size={12} />Abrir integrações</button></span></li>
+                <li><u>1</u><span>Crie uma integração no Notion e copie a chave.<button className="btn sm" onClick={() => void abrirLink('https://www.notion.so/profile/integrations')}><Icon name="open" size={12} />Abrir integrações</button></span></li>
                 <li><u>2</u><span>Cole a chave aqui. Ela fica no cofre criptografado do Trama e nunca volta para a tela.</span></li>
                 <li><u>3</u><span>No Notion, abra a base → ••• → <b>Conexões</b> → escolha a integração.</span></li>
               </ol>

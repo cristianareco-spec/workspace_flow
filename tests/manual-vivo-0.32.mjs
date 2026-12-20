@@ -39,6 +39,12 @@ t('parecido: erro de letra e palavra a mais', c.parecido('Relatorio', 'Relatóri
 t('resumo conta as desatualizadas', c.resumoConf([{ id: 't', title: '', url: '', notes: g2, conf: { em: 2000 } }]).ruins === 3);
 t('há quanto tempo', c.haQuanto(0, 1) === 'nunca conferido' && c.haQuanto(1000, 1000 + 5 * 60000) === 'conferido há 5 min' && c.haQuanto(1000, 1000 + 3 * 86400000) === 'conferido há 3 dias');
 
+t('primeira conferência não tem novidade', c.novidades(undefined, ['A', 'B'], []).length === 0);
+t('botão que apareceu depois é novidade', c.novidades(['Sair', 'Ajuda'], ['Sair', 'Ajuda', 'Importar'], []).join() === 'Importar');
+t('botão novo já explicado não é novidade', c.novidades(['Sair'], ['Sair', 'Importar'], [nota('i', 'Importar')]).length === 0);
+t('contador mudando não é novidade', c.novidades(['Pedidos (12)'], ['Pedidos (15)'], []).length === 0);
+t('novidade antiga continua enquanto estiver na tela e some quando sai', c.novidades(['Sair', 'Importar'], ['Sair', 'Importar'], [], ['Importar']).join() === 'Importar' && c.novidades(['Sair'], ['Sair'], [], ['Importar']).length === 0);
+
 // ---- treinamento ----
 t('ação padrão é clicar; sem alvo nem posição é só ler', c.acaoDe(nota('a', 'X')) === 'clicar' && c.acaoDe({ id: 'b', title: 't', text: '' }) === 'ver' && c.acaoDe(nota('c', 'X', { acao: 'apontar' })) === 'apontar');
 const caixa = { x: 100, y: 50, w: 80, h: 30 };

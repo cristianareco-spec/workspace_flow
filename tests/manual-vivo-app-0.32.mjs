@@ -20,7 +20,7 @@ const srv = http.createServer((q, r) => {
   r.setHeader('content-type', 'text/html; charset=utf-8');
   r.end(`<!doctype html><title>Pedidos</title><body style="font:16px sans-serif;margin:40px">
     <h1>Pedidos</h1>
-    <p><button>Novo pedido</button> <button>${versao === 1 ? 'Exportar' : 'Exportar planilha'}</button> ${versao === 1 ? '<button>Excluir</button>' : ''} <button>Ajuda</button> <button>Sair</button></p>
+    <p><button>Novo pedido</button> <button>${versao === 1 ? 'Exportar' : 'Exportar planilha'}</button> ${versao === 1 ? '<button>Excluir</button>' : ''} ${versao === 3 ? '<button>Importar</button>' : ''} <button>Ajuda</button> <button>Sair</button></p>
     <p style="margin-top:60px"><label>Cliente <input id="cli"></label></p>
     <script>document.addEventListener('click', (e) => { const b = e.target.closest('button,input'); if (b) fetch('/hit?b=' + encodeURIComponent(b.innerText || 'campo')); });</script>`);
 });
@@ -66,6 +66,7 @@ try {
   const aviso = await live.locator('.live-banner.conf').innerText();
   ok(/2 de 4 explicações desatualizadas: 1 mudou de nome e 1 sumiu/.test(aviso), 'aviso da conferência errado: ' + aviso);
   ok(await live.locator('.stale-box').count() === 2, 'deviam aparecer 2 avisos nas explicações');
+  ok(await live.locator('.de-para').first().innerText().then((x) => /Exportar/.test(x)), 'faltou o antes e depois do nome');
   ok(/Conferir \(2\)/.test(await conferir.innerText()), 'o botão Conferir devia mostrar (2)');
   await foto('1-desatualizadas');
   const mudou = live.locator('.note-card.stale').filter({ hasText: 'Exportar planilha' });
@@ -75,6 +76,15 @@ try {
   ok(await live.locator('.note-card').filter({ hasText: 'Exportar planilha' }).count() === 1, 'o título devia virar o nome novo');
   ok(/não existe mais/.test(await live.locator('.stale-box').innerText()), 'o Excluir devia aparecer como sumido');
   // o card do quadro guarda o estado (lido depois)
+
+  // 2b. o sistema ganha um botão: aparece como novidade e vira explicação com um clique
+  versao = 3;
+  await live.getByRole('button', { name: 'Recarregar' }).click(); await page.waitForTimeout(1800);
+  await conferir.click(); await page.waitForTimeout(2600);
+  ok(await live.locator('.nov-chip').filter({ hasText: 'Importar' }).count() === 1, 'o botão novo devia aparecer como novidade do sistema');
+  if (pasta) await page.screenshot({ path: `${pasta}/1b-novidade.png` });
+  await live.locator('.nov-box').getByRole('button', { name: 'Dispensar' }).click(); await page.waitForTimeout(300);
+  ok(await live.locator('.nov-box').count() === 0, 'dispensar devia tirar o aviso de novidade');
 
   // 3. treinamento guiado
   await live.locator('.note-card').filter({ hasText: 'Exportar planilha' }).dblclick();

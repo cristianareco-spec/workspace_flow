@@ -8,6 +8,7 @@ import { desktop, type AgentId, type AgentInfo, type McpServer } from '../platfo
 import { ACCOUNTS, SERVICES } from '../data/services';
 import { ServiceGlyph, useAccounts } from './canvas/EmbedNode';
 import { useTrama } from '../data/store';
+import { abrirLink } from '../components/NavDentro';
 
 const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
@@ -205,7 +206,7 @@ export function FontesDados() {
                 {on && <span className="tag mono" style={{ background: 'var(--accent-bg)', color: 'var(--accent)' }}>CONECTADO</span>}
               </div>
               <div className="row" style={{ gap: 8 }}>
-                <button className="btn g" onClick={() => void desktop!.browser.open(f.link)}><Icon name="open" />Onde pegar a chave</button>
+                <button className="btn g" onClick={() => void abrirLink(f.link)}><Icon name="open" />Onde pegar a chave</button>
                 {on && <button className="btn g" onClick={() => void save(f, true)}>Desconectar</button>}
               </div>
             </div>
@@ -268,7 +269,7 @@ export function N8nConexao() {
             <div className="row" style={{ gap: 6 }}>
               <button className="btn" disabled={busy || !url} onClick={() => void save()}>{busy ? 'Testando…' : 'Conectar e testar'}</button>
               {st?.url && <button className="btn g" onClick={() => void save(true)}>Desconectar</button>}
-              <button className="btn g" onClick={() => void desktop!.browser.open('https://docs.n8n.io/api/authentication/')}><Icon name="open" />Onde pegar a chave</button>
+              <button className="btn g" onClick={() => void abrirLink('https://docs.n8n.io/api/authentication/')}><Icon name="open" />Onde pegar a chave</button>
             </div>
             {msg && <p className="t2" style={{ margin: 0, fontSize: 13 }}>{msg}</p>}
           </div>

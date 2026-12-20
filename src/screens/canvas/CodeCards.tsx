@@ -19,6 +19,7 @@ import { AGENT_ICON, iconOf, visivel } from './fileIcons';
 import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
+import { abrirLink } from '../../components/NavDentro';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -503,7 +504,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
           <div>
             {diag.falta && diag.falta !== 'node' && diag.alternativa && <button className="op-btn p" onClick={() => iniciar(diag, 'npm')} title={`${diag.alternativa.instalar ? diag.alternativa.instalar + ' e depois ' : ''}${diag.alternativa.comando}`}>Usar npm</button>}
             {diag.falta && diag.falta !== 'node' && diag.instalarGerenciador && <button className="op-btn" onClick={() => iniciar(diag, 'instalar')} title={diag.instalarGerenciador}>Instalar {diag.falta} e rodar</button>}
-            {diag.falta === 'node' && <button className="op-btn p" onClick={() => void desktop?.browser.open('https://nodejs.org/pt/download')}>Baixar o Node.js</button>}
+            {diag.falta === 'node' && <button className="op-btn p" onClick={() => void abrirLink('https://nodejs.org/pt/download')}>Baixar o Node.js</button>}
             {!diag.falta && <button className="op-btn p" onClick={() => { setDiag(null); void verInterface(diag.porta); }}>Ver a interface nessa porta</button>}
             {!diag.falta && <button className="op-btn" onClick={() => iniciar(diag)}>Rodar mesmo assim</button>}
             <button className="op-btn" onClick={() => setDiag(null)}>Fechar</button>
@@ -765,7 +766,7 @@ export function SessoesBody({ id, d }: { id: string; d: DevData }) {
     void desktop.dev.git(d.root).then((g) => { const r = parseRepo(g?.remote); if (r) { update(id, { repo: `${r.owner}/${r.repo}` }); setRepoIn(`${r.owner}/${r.repo}`); } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.root, d.repo]);
-  const nuvem = () => { if (desktop) void desktop.browser.open('https://claude.ai/code'); else window.open('https://claude.ai/code', '_blank', 'noopener'); };
+  const nuvem = () => { if (desktop) void abrirLink('https://claude.ai/code'); else window.open('https://claude.ai/code', '_blank', 'noopener'); };
   const trazer = () => {
     const me = rf.getNode(id);
     insert([{ id: uid(), type: 'dev', position: { x: (me?.position.x ?? 0) + (me?.width ?? 420) + 70, y: me?.position.y ?? 0 }, width: 600, height: 380, data: { kind: 'terminal', title: 'Trazer sessão da nuvem', preset: 'teleport', ...(d.root ? { root: d.root } : {}) } as DevData } as TramaNode]);
@@ -814,7 +815,7 @@ export function SessoesBody({ id, d }: { id: string; d: DevData }) {
                     ))}
                     {b.arquivos.length > 12 && <div className="fx-empty">e mais {b.arquivos.length - 12} arquivos</div>}
                     <div className="ss-act">
-                      {b.url && desktop && <button className="op-btn" onClick={() => void desktop!.browser.open(b.pr?.url || b.url)}>Ver no GitHub</button>}
+                      {b.url && desktop && <button className="op-btn" onClick={() => void abrirLink(b.pr?.url || b.url)}>Ver no GitHub</button>}
                       {d.repo && desktop?.nuvem && <button className="op-btn" title="Abre os arquivos deste ramo direto do GitHub, sem pasta no computador" onClick={() => { const me = rf.getNode(id), x = (me?.position.x ?? 0) + (me?.width ?? 420) + 80, y = me?.position.y ?? 0, root = `github:${d.repo}@${b.nome}`; insert([{ id: uid(), type: 'dev', position: { x, y }, width: 280, height: 520, data: { kind: 'arquivos', title: b.nome, root } as DevData } as TramaNode, { id: uid(), type: 'dev', position: { x: x + 300, y }, width: 760, height: 520, data: { kind: 'codigo', title: 'Editor de código', root } as DevData } as TramaNode]); }}>Editar este ramo</button>}
                     </div>
                   </motion.div>

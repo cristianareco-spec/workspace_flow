@@ -6,6 +6,7 @@ import { live } from '../ai/live';
 import { Icon } from '../components/ui';
 import { useAccounts } from './canvas/EmbedNode';
 import { useConversas } from '../components/Conversas';
+import { abrirLink } from '../components/NavDentro';
 
 /** Tela "Conecte suas ferramentas": abre sozinha na primeira vez e pela barra lateral depois. */
 const SEEN = 'trama.integrar.visto';
@@ -203,7 +204,7 @@ function Permit({ t, on, close, done, leave }: { t: Tool; on: boolean; close: ()
           <div className="itg-key">
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <span className="t2" style={{ fontSize: 12.5 }}>{t.label}</span>
-              {t.link && <button className="itg-lk" onClick={() => void desktop!.browser.open(t.link!)}>Onde pegar a chave</button>}
+              {t.link && <button className="itg-lk" onClick={() => void abrirLink(t.link!)}>Onde pegar a chave</button>}
             </div>
             <input className="field" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={on ? 'Guardada no cofre (cole outra para trocar)' : t.ph} aria-label={t.label}
               onKeyDown={(e) => { if (e.key === 'Enter' && key.trim()) void go(); }} />

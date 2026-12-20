@@ -17,6 +17,7 @@ import { Icon } from './ui';
 import { desktop, type GhRun } from '../platform';
 import { COM_SERVICES, serviceOf } from '../data/services';
 import { ServiceGlyph } from '../screens/canvas/EmbedNode';
+import { abrirLink } from './NavDentro';
 
 export type Aviso = {
   id: string; svc: string; title: string; body: string; icon?: string; at: number;
@@ -75,7 +76,7 @@ let opener: ((svc: string, ref?: string) => void) | null = null;
 export const setAvisoOpener = (f: typeof opener) => { opener = f; };
 export function openAviso(a: Aviso) {
   useAvisos.getState().dismiss(a.id);
-  if (a.url) { if (desktop) void desktop.browser.open(a.url); else window.open(a.url, '_blank', 'noopener'); return; }
+  if (a.url) { if (desktop) void abrirLink(a.url); else window.open(a.url, '_blank', 'noopener'); return; }
   opener?.(a.svc, a.ref);
 }
 

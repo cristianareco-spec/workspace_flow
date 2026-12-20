@@ -1,0 +1,88 @@
+/**
+ * Navegador dentro do Trama (0.32): links abrem num painel ao lado, sem sair do app.
+ * Dá para expandir para a tela toda, colocar a página no quadro como Tela ao vivo,
+ * ou mandar para a janela separada do navegador (como era antes).
+ */
+import { createElement, useEffect, useRef, useState } from 'react';
+import { create } from 'zustand';
+import { Icon } from './ui';
+import { desktop } from '../platform';
+
+type Modo = 'lado' | 'cheio';
+const LS = 'trama:nav:modo';
+const modoSalvo = (): Modo => { try { return localStorage.getItem(LS) === 'cheio' ? 'cheio' : 'lado'; } catch { return 'lado'; } };
+
+export const useNavDentro = create<{ url: string | null; modo: Modo; temQuadro: boolean; abrir: (url?: string) => void; fechar: () => void; setModo: (m: Modo) => void }>((set) => ({
+  url: null, modo: modoSalvo(), temQuadro: false,
+  abrir: (url) => set({ url: url || 'https://www.google.com' }),
+  fechar: () => set({ url: null }),
+  setModo: (modo) => { try { localStorage.setItem(LS, modo); } catch { /* sem armazenamento */ } set({ modo }); },
+}));
+
+const soWeb = (u: string) => /^https?:\/\//i.test(u);
+/** Abre um link sem sair do Trama (no app de desktop) ou em nova aba (na web). Só http e https. */
+export function abrirLink(url?: string) {
+  if (url && !soWeb(url)) return;
+  if (desktop) useNavDentro.getState().abrir(url);
+  else if (url) window.open(url, '_blank', 'noopener');
+}
+function normUrl(s: string) {
+  const t = s.trim();
+  if (!t) return '';
+  if (soWeb(t)) return t;
+  if (/^(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/.test(t)) return `http://${t}`;
+  if (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/.test(t)) return `https://${t}`;
+  return `https://www.google.com/search?q=${encodeURIComponent(t)}`;
+}
+type Wv = HTMLElement & { loadURL: (u: string) => Promise<void>; getURL: () => string; getTitle: () => string; goBack: () => void; goForward: () => void; reload: () => void; canGoBack: () => boolean; canGoForward: () => boolean };
+
+export function NavDentro() {
+  const { url, modo, temQuadro, fechar, setModo } = useNavDentro();
+  const wv = useRef<Wv | null>(null);
+  const primeira = useRef('');
+  const [end, setEnd] = useState('');
+  const [st, setSt] = useState({ back: false, fwd: false, load: false, titulo: '' });
+  useEffect(() => {
+    if (!url) { primeira.current = ''; return; }
+    setEnd(url);
+    if (!primeira.current) { primeira.current = url; return; }
+    wv.current?.loadURL(url).catch(() => {});
+  }, [url]);
+  useEffect(() => {
+    if (!url) return;
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !/INPUT|TEXTAREA/.test((e.target as HTMLElement)?.tagName ?? '')) { if (modo === 'cheio') setModo('lado'); else fechar(); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [url, modo, setModo, fechar]);
+  if (!url || !desktop) return null;
+  const liga = (el: HTMLElement | null) => {
+    if (!el || wv.current === el) return;
+    const w = el as Wv; wv.current = w;
+    const sync = () => { try { setEnd(w.getURL()); setSt((s) => ({ ...s, back: w.canGoBack(), fwd: w.canGoForward(), titulo: w.getTitle() })); } catch { /* carregando */ } };
+    w.addEventListener('did-navigate', sync); w.addEventListener('did-navigate-in-page', sync); w.addEventListener('dom-ready', sync);
+    w.addEventListener('did-start-loading', () => setSt((s) => ({ ...s, load: true })));
+    w.addEventListener('did-stop-loading', () => { setSt((s) => ({ ...s, load: false })); sync(); });
+  };
+  const atual = () => { try { return wv.current?.getURL() || url; } catch { return url; } };
+  const ir = (raw: string) => { const u = normUrl(raw); if (u) { setEnd(u); wv.current?.loadURL(u).catch(() => {}); } };
+  const noQuadro = () => { window.dispatchEvent(new CustomEvent('trama:link-no-quadro', { detail: { url: atual(), titulo: st.titulo } })); fechar(); };
+  return (
+    <aside className={`navd ${modo}`} role="dialog" aria-label="Navegador dentro do Trama">
+      <div className="navd-bar">
+        <button className="btn i g sm" aria-label="Voltar" disabled={!st.back} onClick={() => wv.current?.goBack()}><Icon name="back" /></button>
+        <button className="btn i g sm" aria-label="Avançar" disabled={!st.fwd} onClick={() => wv.current?.goForward()}><Icon name="fwd" /></button>
+        <button className="btn i g sm" aria-label="Recarregar" onClick={() => wv.current?.reload()}><Icon name="reload" /></button>
+        <form className="navd-end" onSubmit={(e) => { e.preventDefault(); ir(end); }}>
+          <Icon name={end.startsWith('https:') ? 'lock' : 'globe'} />
+          <input value={end} onChange={(e) => setEnd(e.target.value)} onFocus={(e) => e.target.select()} aria-label="Endereço" spellCheck={false} placeholder="Endereço ou pesquisa" />
+          {st.load && <span className="t3">carregando…</span>}
+        </form>
+        {temQuadro && <button className="btn g sm" onClick={noQuadro} title="Vira uma Tela ao vivo no quadro, com explicações e treinamento"><Icon name="monitor" />No quadro</button>}
+        <button className="btn i g sm" aria-label={modo === 'cheio' ? 'Encolher para o lado' : 'Expandir'} title={modo === 'cheio' ? 'Encolher para o lado' : 'Expandir para a tela toda'} onClick={() => setModo(modo === 'cheio' ? 'lado' : 'cheio')}><Icon name={modo === 'cheio' ? 'panel' : 'fit'} /></button>
+        <button className="btn i g sm" aria-label="Abrir em janela separada" title="Abrir em janela separada" onClick={() => { void desktop!.browser.open(atual()); fechar(); }}><Icon name="open" /></button>
+        <button className="btn i g sm" aria-label="Fechar navegador" onClick={fechar}><Icon name="x" /></button>
+      </div>
+      {createElement('webview', { ref: liga, src: primeira.current || url, partition: 'persist:trama-navegador', className: 'navd-web' })}
+    </aside>
+  );
+}

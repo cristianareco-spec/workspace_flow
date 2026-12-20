@@ -206,7 +206,9 @@ export type Hotspot = {
 /** Resultado de um treinamento feito por uma pessoa numa aba da tela ao vivo. Fica no quadro, neste computador. */
 export type Treino = { id: string; quem: string; aba: string; em: number; seg: number; passos: number; certos: number; erros: number; pulados: number; ajuda: number; modo: 'guiado' | 'prova' };
 /** Uma aba da tela ao vivo: endereço, miniatura e explicações. */
-export type WebTab = { id: string; title: string; url: string; thumb?: string; notes: Hotspot[]; /** Última conferência do manual nesta aba. */ conf?: { em: number; inc?: boolean } };
+export type WebTab = { id: string; title: string; url: string; thumb?: string; notes: Hotspot[]; /** Última conferência do manual nesta aba. */ conf?: { em: number; inc?: boolean };
+  /** Nomes de tudo que era clicável na última conferência (para perceber o que o sistema ganhou de novo). */ vistos?: string[];
+  /** Botões que apareceram no sistema depois e ainda não têm explicação. */ novos?: string[] };
 /** Tamanho da página dentro da tela ao vivo (largura x altura em pixels; 0 = ocupa a área toda). */
 export const WEB_SIZES = [[1280, 720], [1366, 768], [1920, 1080], [390, 844], [0, 0]] as const;
 export type WebData = { title: string; tabs: WebTab[]; active: number; vw?: number; vh?: number; treinos?: Treino[] };

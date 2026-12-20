@@ -9,6 +9,7 @@ import { ChatDock, useChatUI } from './components/ChatDock';
 import { Recorder, useRec } from './components/Recorder';
 import { Conversas } from './components/Conversas';
 import { Avisos } from './components/Avisos';
+import { NavDentro } from './components/NavDentro';
 import { useTabKeys } from './components/SpaceTabs';
 import { Notice, notify } from './components/Notice';
 import { insertNode } from './ai/tools';
@@ -81,6 +82,7 @@ export default function App() {
       <Perfil />
       <Conversas />
       <Avisos />
+      <NavDentro />
       <Recorder />
       <Notice />
       <UpdateBanner />

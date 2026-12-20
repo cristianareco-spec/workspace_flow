@@ -64,6 +64,7 @@ import { FocusPanel, type Annotation, type Rect } from './FocusPanel';
 import { LiveScreen } from './LiveScreen';
 import { ConfigPop, CtxMenu, type CtxAction } from './CardMenu';
 import { canGoLive, imageToWeb, newTab, useLiveView } from './web';
+import { abrirLink, useNavDentro } from '../../components/NavDentro';
 
 /** Chaves de estilo copiáveis entre elementos e usadas como padrão do próximo desenho. */
 const STYLE_KEYS = ['ink', 'color', 'fill', 'strokeWidth', 'strokeStyle', 'rough', 'edges', 'opacity', 'font', 'align', 'size', 'start', 'end'] as const;
@@ -419,6 +420,19 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const n = makeNode('web', { x: c.x - 220, y: c.y - 160 }, { title: 'Tela ao vivo', tabs: [newTab('', 'Nova aba')], active: 0 });
     addNodes([{ ...n, width: 440 }]);
     window.setTimeout(() => useLiveView.getState().show(n.id, 0), 30);
+  }, [rf, makeNode, addNodes]);
+  // Navegador dentro do Trama: "No quadro" vira uma Tela ao vivo com a página que estava aberta.
+  useEffect(() => {
+    useNavDentro.setState({ temQuadro: true });
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ url: string; titulo?: string }>).detail;
+      if (!d?.url || !/^https?:\/\//i.test(d.url)) return;
+      const c = rf.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+      const n = makeNode('web', { x: c.x - 220, y: c.y - 160 }, { title: (d.titulo || 'Tela ao vivo').slice(0, 60), tabs: [newTab(d.url, (d.titulo || '').slice(0, 60))], active: 0 });
+      addNodes([{ ...n, width: 440 }]);
+    };
+    window.addEventListener('trama:link-no-quadro', h);
+    return () => { window.removeEventListener('trama:link-no-quadro', h); useNavDentro.setState({ temQuadro: false }); };
   }, [rf, makeNode, addNodes]);
   /** Arquivo conectado (Google, Microsoft, Notion…) no centro da tela, já pedindo o arquivo. */
   const newEmbed = useCallback((service?: string, url?: string) => {
@@ -1618,7 +1632,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
               />
             )}
             {!readOnly && <Toolbar tool={tool} setTool={setTool} shape={shapeKind} setShape={setShapeKind} onUpload={() => fileInput.current?.click()} onClaude={() => openClaude()} aiOn={aiOpen || chatOpen}
-              onBrowse={desktop ? () => desktop!.browser.open() : undefined} onLive={newLive} onConnect={() => newEmbed()} onRecord={desktop ? () => useRec.getState().start() : undefined}
+              onBrowse={desktop ? () => abrirLink() : undefined} onLive={newLive} onConnect={() => newEmbed()} onRecord={desktop ? () => useRec.getState().start() : undefined}
               locked={toolLock} onLock={() => setToolLock((l) => !l)} onLibrary={() => setLibOpen((o) => !o)} libOn={libOpen} onExport={() => setExportOpen(true)} onKeys={() => setKeysOpen(true)} onTemplates={() => setTplOpen(true)} />}
             <AnimatePresence>
               {showStyle && !readOnly && (

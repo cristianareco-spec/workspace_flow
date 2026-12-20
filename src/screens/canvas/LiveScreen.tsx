@@ -5,7 +5,7 @@ import { desktop, type PageBox, type PageItem } from '../../platform';
 import { WEB_SIZES, type Hotspot, type TramaNode, type WebData, type WebTab } from '../../data/types';
 import { newNote, newTab, sameScreen, shortUrl, wid } from './web';
 import { useTrama } from '../../data/store';
-import { ACOES, acaoDe, aceitar, aplicar, avaliar, avancar, comecar, conferiveis, dentroDe, desatualizadas, errou, fechar, guardar, haQuanto, ignorar, mostraOnde, passou, porPessoa, tempo, type Andamento } from '../../data/conferir';
+import { ACOES, acaoDe, aceitar, aplicar, avaliar, avancar, comecar, conferiveis, dentroDe, desatualizadas, errou, fechar, guardar, haQuanto, ignorar, mostraOnde, novidades, passou, porPessoa, tempo, type Andamento } from '../../data/conferir';
 import type { Treino } from '../../data/types';
 
 /** A parte do <webview> que usamos (o elemento do Electron). */
@@ -283,7 +283,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     try {
       let ok = 0, mudou = 0, sumiu = 0, fora = 0, inc = '';
       // os resultados são aplicados no fim, sobre as abas como estiverem (a leitura demora e a pessoa pode editar no meio)
-      const res = new Map<string, { c?: ReturnType<typeof avaliar>; alvoDe?: Map<string, string | undefined>; inc?: boolean }>();
+      const res = new Map<string, { c?: ReturnType<typeof avaliar>; alvoDe?: Map<string, string | undefined>; nomes?: string[]; inc?: boolean }>();
       for (const t of tabsRef.current) {
         const st = lives.current.get(t.id);
         const lista = conferiveis(t.notes);
@@ -303,13 +303,14 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
         ok += c.ok; mudou += c.mudou; sumiu += c.sumiu;
         // só vale para a explicação que continua apontando para o mesmo alvo de quando a leitura começou
         const alvoDe = new Map(t.notes.map((n) => [n.id, n.target]));
-        res.set(t.id, { c, alvoDe });
+        res.set(t.id, { c, alvoDe, nomes: l.nomes });
       }
       const agora = Date.now();
-      if (res.size) setTabs(tabsRef.current.map((t) => { const r = res.get(t.id); return !r ? t : r.c ? { ...t, notes: aplicar(t.notes, { ...r.c, itens: r.c.itens.filter((x) => t.notes.find((n) => n.id === x.id)?.target === r.alvoDe?.get(x.id)) }, agora), conf: { em: agora } } : { ...t, conf: { em: t.conf?.em ?? 0, inc: true } }; }));
+      if (res.size) setTabs(tabsRef.current.map((t) => { const r = res.get(t.id); return !r ? t : r.c ? { ...t, notes: aplicar(t.notes, { ...r.c, itens: r.c.itens.filter((x) => t.notes.find((n) => n.id === x.id)?.target === r.alvoDe?.get(x.id)) }, agora), conf: { em: agora }, vistos: (r.nomes ?? []).slice(0, 400), novos: novidades(t.vistos, r.nomes ?? [], t.notes, t.novos) } : { ...t, conf: { em: t.conf?.em ?? 0, inc: true } }; }));
       const total = ok + mudou + sumiu;
+      const nNovos = tabsRef.current.reduce((n, t) => { const r = res.get(t.id); return n + (r?.c ? novidades(t.vistos, r.nomes ?? [], t.notes, t.novos).length : 0); }, 0);
       const partes = [mudou ? `${mudou} ${mudou === 1 ? 'mudou de nome' : 'mudaram de nome'}` : '', sumiu ? `${sumiu} ${sumiu === 1 ? 'sumiu' : 'sumiram'}` : ''].filter(Boolean).join(' e ');
-      setConfMsg(inc && !total ? `Não deu para conferir. ${inc}` : !total ? (fora ? 'Volte para a tela explicada para conferir.' : 'Nada para conferir: marque as explicações em botões da tela.') : partes ? `${mudou + sumiu} de ${total} ${mudou + sumiu === 1 ? 'explicação desatualizada' : 'explicações desatualizadas'}: ${partes}.` : `Manual em dia: ${total} ${total === 1 ? 'explicação conferida' : 'explicações conferidas'}.`);
+      setConfMsg(inc && !total ? `Não deu para conferir. ${inc}` : !total ? (fora ? 'Volte para a tela explicada para conferir.' : 'Nada para conferir: marque as explicações em botões da tela.') : partes ? `${mudou + sumiu} de ${total} ${mudou + sumiu === 1 ? 'explicação desatualizada' : 'explicações desatualizadas'}: ${partes}.` : `Manual em dia: ${total} ${total === 1 ? 'explicação conferida' : 'explicações conferidas'}.${nNovos ? ` O sistema ganhou ${nNovos} ${nNovos === 1 ? 'botão novo' : 'botões novos'}.` : ''}`);
     } catch { setConfMsg('Não deu para ler a tela agora. Tente de novo.'); } finally { setChecking(false); }
   }, [setTabs]);
   // Confere sozinho uma vez por aba, quando a tela termina de carregar.
@@ -471,7 +472,10 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
             {n.chk && !n.oculto ? (
               <div className="stale-box" onClick={(e) => e.stopPropagation()}>
                 <b><Icon name="alert" />Desatualizada</b>
-                <span>{n.chk.st === 'mudou' && n.chk.sug ? <>O botão “{n.target}” agora parece se chamar “{n.chk.sug}”.</> : <>O botão “{n.target}” não existe mais nesta tela.</>}</span>
+                {n.chk.st === 'mudou' && n.chk.sug
+                  ? <span className="de-para"><s>{n.target}</s><Icon name="arrow" /><b>{n.chk.sug}</b></span>
+                  : <span className="de-para"><s>{n.target}</s><Icon name="arrow" /><em>não existe mais</em></span>}
+                <span>{n.chk.st === 'mudou' && n.chk.sug ? 'O botão parece ter mudado de nome no sistema.' : 'Este botão saiu desta tela.'} Visto em {new Date(n.chk.em).toLocaleDateString('pt-BR')}.</span>
                 <div className="acts">
                   {n.chk.sug && <button className="btn sm" onClick={() => setNotes(notes.map((x) => (x.id === n.id ? aceitar(x) : x)))}><Icon name="check" />Usar “{n.chk.sug.slice(0, 22)}”</button>}
                   <button className="btn g sm" onClick={() => { setRepick(n.id); setPicking(true); }}><Icon name="target" />Marcar de novo</button>
@@ -487,6 +491,18 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
 
   const column = (list: { n: Hotspot; i: number }[], side: 'left' | 'right') => (
     <div className="live-col" onScroll={relayout} aria-label={side === 'left' ? 'Explicações à esquerda' : 'Explicações à direita'}>
+      {side === 'left' && (tab?.novos?.length ?? 0) > 0 && (
+        <div className="nov-box" aria-label="Novidades do sistema">
+          <b><Icon name="spark" />O sistema mudou</b>
+          <span>{tab!.novos!.length === 1 ? 'Apareceu 1 botão novo' : `Apareceram ${tab!.novos!.length} botões novos`} nesta tela desde a última conferência. Ainda sem explicação.</span>
+          <div className="nov-lista">
+            {tab!.novos!.slice(0, 8).map((nome) => (
+              <button key={nome} className="nov-chip" title="Criar uma explicação para este botão" onClick={() => tab && patchTab(tab.id, { notes: [...notes, newNote({ title: nome, target: nome, ref: nome })], novos: (tab.novos ?? []).filter((x) => x !== nome) })}><Icon name="plus" /><span className="ell">{nome}</span></button>
+            ))}
+          </div>
+          <button className="btn g sm" onClick={() => tab && patchTab(tab.id, { novos: [] })}>Dispensar</button>
+        </div>
+      )}
       {side === 'left' && <h4>Explicações</h4>}
       {side === 'right' && items && (
         <>
