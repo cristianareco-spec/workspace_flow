@@ -1395,3 +1395,5 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 .ms-nome input:hover, .ms-nome input:focus { border-color: var(--border); outline: none; }
 
 .ms-mk.larga b { left: -9px; top: -9px; margin-top: 0; }
+.crm-el { align-items: stretch; text-align: left; }
+.crm-el > * { align-self: stretch; }

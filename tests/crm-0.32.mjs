@@ -68,4 +68,18 @@ t('negócio inválido sai; o válido é corrigido', sujo.negocios.length === 1 &
 t('vista, meta e dias parados voltam ao padrão', sujo.vista === 'hoje' && sujo.meta === undefined && sujo.diasParado === 60);
 t('ida e volta mantém', JSON.stringify(c.normCrm(ex)) === JSON.stringify(c.normCrm(c.normCrm(ex))));
 t('valores legíveis', c.brl(12345.6) === 'R$ 12.346' && c.curto(58300) === '58 mil' && c.curto(1500000) === '1,5 mi');
+// o CRM como fonte dos gráficos do quadro
+const bd = await import('../src/data/boardData.ts');
+const nos = [{ id: 'c1', type: 'crm', data: c.exemplo(Date.now()) }, { id: 'n', type: 'note', data: {} }];
+const base = bd.rowsOf(nos, 'c1');
+t('CRM aparece entre as fontes do quadro', bd.boardSources(nos).some((f) => f.id === 'c1' && /CRM · Vendas \(12\)/.test(f.nome)));
+t('uma linha por negócio, na ordem do funil', base.rows.length === 12 && base.rows[0].Etapa === 'Novo contato' && base.rows[11].Etapa === 'Perdido');
+const porEtapa = bd.boardResult(base, { p: 'quadro', conta: 'c1', metrica: 'somar', campo: 'Valor', agrupar: 'Etapa' });
+t('soma do valor por etapa', porEtapa.funil.find((f) => f.nome === 'Proposta enviada').valor === 17400 && porEtapa.funil.find((f) => f.nome === 'Ganho').valor === 25900);
+t('funil segue a ordem das etapas', porEtapa.funil.map((f) => f.nome).join('|') === 'Novo contato|Em conversa|Proposta enviada|Negociação|Ganho|Perdido');
+const cont = bd.boardResult(base, { p: 'quadro', conta: 'c1', metrica: 'contar', agrupar: 'Motivo da perda' });
+t('contagem por motivo de perda', cont.itens.find((i) => i.nome === 'Sem resposta').valor === 2);
+const prev = bd.boardResult(base, { p: 'quadro', conta: 'c1', metrica: 'somar', campo: 'Previsão', agrupar: 'Situação' });
+t('previsão: aberto ponderado, ganho inteiro, perdido zero', prev.itens.find((i) => i.nome === 'Ganho').valor === 25900 && prev.itens.find((i) => i.nome === 'Perdido').valor === 0 && prev.itens.find((i) => i.nome === 'Em aberto').valor === Math.round(c.numeros(nos[0].data, Date.now()).previsao));
+t('CRM vazio ainda é fonte (sem linhas)', bd.rowsOf([{ id: 'v', type: 'crm', data: {} }], 'v').rows.length === 0);
 console.log(`crm-0.32: ${ok} ok, ${falhas} falhas`); process.exit(falhas ? 1 : 0);

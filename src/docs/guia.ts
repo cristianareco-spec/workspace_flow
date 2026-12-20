@@ -60,6 +60,7 @@ export const GUIA: Topic[] = [
       'Em Etapas e meta você muda as etapas, a chance de fechar de cada uma, a mensagem pronta de cada etapa e a meta do mês.',
       'Tabela edita direto na célula, com busca, ordem por coluna e filtro por situação.',
       'Números são calculados dos seus negócios: previsão (valor × chance), meta do mês, funil com conversão, vendas por semana, motivos de perda e origem. Sem negócio, o gráfico diz que não há dados.',
+      'Os gráficos do quadro leem o CRM: crie um gráfico, clique em Conectar dados, escolha Do quadro e o CRM. Dá para somar Valor ou Previsão por Etapa, Origem, Situação ou Motivo da perda. Mexeu no CRM, o gráfico acompanha.',
       'Tudo fica no quadro, neste computador.',
     ],
     ideas: [

@@ -1,10 +1,11 @@
 /**
  * Dados do próprio quadro como fonte de gráfico: uma base do Notion ou lista do ClickUp que está no
- * quadro, um checklist, ou todos os cards do fluxo (por status, etiqueta, responsável…).
+ * quadro, um checklist, um CRM vivo, ou todos os cards do fluxo (por status, etiqueta, responsável…).
  * Tudo é calculado na hora, sem internet: mexeu no fluxo, o gráfico acompanha.
  */
 import type { DataResult, DataSrc } from '../platform';
 import type { TramaNode } from './types';
+import { diasNaEtapa, etapaDe, normCrm, type CrmData } from './crm';
 
 export type BoardRows = { nome: string; cols: string[]; numeric: string[]; group: string[]; rows: Record<string, string>[]; title: string };
 export const ALL_CARDS = '*cards';
@@ -38,6 +39,23 @@ export function rowsOf(nodes: TramaNode[], conta: string): BoardRows | null {
     const numeric = nt.props.filter((p) => p.type === 'number' || p.type === 'formula' || p.type === 'rollup' || (nt.rows.length && nt.rows.every((r) => !r.cells[p.name] || !isNaN(toNum(r.cells[p.name]))) && p.type !== 'title' && p.type !== 'date')).map((p) => p.name);
     return { nome: `${d.kind === 'clickup' ? 'ClickUp' : d.kind === 'crm' ? 'CRM' : 'Notion'} · ${nt.title}`, title, cols: nt.props.map((p) => p.name), numeric, group: nt.props.filter((p) => ['status', 'select', 'multi_select', 'people', 'checkbox'].includes(p.type)).map((p) => p.name), rows: nt.rows.map((r) => r.cells) };
   }
+  if (n.type === 'crm') {
+    // CRM vivo: uma linha por negócio. Fechados aparecem na etapa "Ganho" ou "Perdido"; a ordem das linhas segue o funil.
+    const c = normCrm(d as Partial<CrmData>);
+    const ordem = new Map(c.etapas.map((e, i) => [e.id, i]));
+    const pos = (x: (typeof c.negocios)[number]) => (x.st === 'ganho' ? 100 : x.st === 'perdido' ? 101 : ordem.get(x.etapa) ?? 0);
+    const agora = Date.now();
+    const rows = [...c.negocios].sort((a, b) => pos(a) - pos(b)).map((x) => {
+      const e = etapaDe(c, x);
+      return {
+        Negócio: x.nome, Etapa: x.st === 'ganho' ? 'Ganho' : x.st === 'perdido' ? 'Perdido' : e.nome, Situação: x.st === 'ganho' ? 'Ganho' : x.st === 'perdido' ? 'Perdido' : 'Em aberto',
+        Origem: x.origem || 'Sem origem', Responsável: x.dono || 'Sem responsável', 'Motivo da perda': x.st === 'perdido' ? x.motivo || 'Outro' : '—',
+        'Próximo passo': x.st ? '—' : x.prox ? 'Com próximo passo' : 'Sem próximo passo',
+        Valor: String(x.valor), Previsão: String(x.st === 'ganho' ? x.valor : x.st ? 0 : Math.round(x.valor * (e.prob / 100))), 'Dias na etapa': String(x.st ? 0 : diasNaEtapa(x, agora)),
+      };
+    });
+    return { nome: `CRM · ${c.title}`, title: 'Negócio', cols: ['Negócio', 'Etapa', 'Situação', 'Origem', 'Responsável', 'Motivo da perda', 'Próximo passo', 'Valor', 'Previsão', 'Dias na etapa'], numeric: ['Valor', 'Previsão', 'Dias na etapa'], group: ['Etapa', 'Situação', 'Origem', 'Responsável', 'Motivo da perda', 'Próximo passo'], rows };
+  }
   if (n.type === 'checklist') {
     const items = (d.items as { t: string; done: boolean }[] | undefined) ?? [];
     return { nome: `Checklist · ${String(d.title ?? '')}`, title: 'Item', cols: ['Item', 'Feito'], numeric: [], group: ['Feito'], rows: items.map((i) => ({ Item: i.t, Feito: i.done ? 'Feito' : 'A fazer' })) };
@@ -50,7 +68,7 @@ export function boardSources(nodes: TramaNode[]) {
   const out: { id: string; nome: string }[] = [];
   if (nodes.some((n) => n.type === 'card')) out.push({ id: ALL_CARDS, nome: `Todos os cards do fluxo (${nodes.filter((n) => n.type === 'card').length})` });
   if (nodes.some((n) => n.type === 'step')) out.push({ id: ALL_STEPS, nome: `Etapas do fluxo (${nodes.filter((n) => n.type === 'step').length})` });
-  for (const n of nodes) { const r = n.type === 'dev' || n.type === 'checklist' ? rowsOf(nodes, n.id) : null; if (r) out.push({ id: n.id, nome: `${r.nome} (${r.rows.length})` }); }
+  for (const n of nodes) { const r = n.type === 'dev' || n.type === 'checklist' || n.type === 'crm' ? rowsOf(nodes, n.id) : null; if (r) out.push({ id: n.id, nome: `${r.nome} (${r.rows.length})` }); }
   return out;
 }
 
@@ -82,7 +100,8 @@ export function boardResult(b: BoardRows, src: DataSrc): DataResult {
   const rotulos = perRow ? b.rows.map((r) => r[b.title] ?? '') : itens.map((i) => i.nome);
   return {
     fonte: 'Quadro', total, serie, rotulos, at: Date.now(),
-    itens: perRow ? b.rows.map((r) => ({ nome: r[b.title] ?? '', valor: isNaN(val(r)) ? 0 : val(r) })) : itens.sort((a, c) => c.valor - a.valor),
+    // o funil fica na ordem em que as linhas aparecem (as etapas de um CRM, por exemplo); o ranking vai do maior para o menor
+    itens: perRow ? b.rows.map((r) => ({ nome: r[b.title] ?? '', valor: isNaN(val(r)) ? 0 : val(r) })) : [...itens].sort((a, c) => c.valor - a.valor),
     funil: itens, colunas: b.cols,
   };
 }
