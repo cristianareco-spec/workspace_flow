@@ -1,5 +1,5 @@
 /**
- * Guia de uso do Trama (tela Ajuda). Cada recurso novo ou alterado ganha um tópico aqui:
+ * Guia de uso do trama (tela Ajuda). Cada recurso novo ou alterado ganha um tópico aqui:
  * para que serve, passo a passo, dicas e possibilidades, com print em public/guia/.
  * Os prints são gerados por tests/guia-prints.mjs.
  */
@@ -18,8 +18,30 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
-    id: 'boletim', title: 'Boletim de atualização: o sistema mudou, o Trama mostra o que mudou', icon: 'flag', version: '0.32',
-    what: 'Quando o sistema atualiza, você manda mapear de novo. O Trama compara com o levantamento anterior e monta o boletim: só as telas que mudaram, com a foto de antes e a de agora lado a lado, o que é novo, o que trocou de nome ou de lugar e o que saiu. O arquivo exportado leva uma prova rápida: a pessoa vê a tela nova e clica no lugar certo.',
+    id: 'cores-espaco', title: 'A cara do trama e as cores de cada espaço', icon: 'palette', version: '0.33',
+    what: 'O trama tem identidade própria: logo com o ponto coral, tema claro e tema escuro em preto de verdade. Essas são as cores de fábrica. Em cada espaço você troca o destaque, as setas e a cor de cada tipo de elemento.',
+    img: '/guia/cores-espaco.png', imgAlt: 'Quadro com o painel Fundo e cores aberto: aparência clara ou escura em cima e, embaixo, as cores deste espaço, com as setas em verde e as etapas em roxo',
+    steps: [
+      'Abra um espaço e clique no ícone de paleta, no alto à direita.',
+      'Em cima, escolha a aparência: Claro, Branco, Escuro ou Preto.',
+      'Em "Cores deste espaço", clique no quadradinho de Setas, Etapa ou outro tipo e escolha a cor.',
+      'Para desfazer uma cor, clique no x ao lado dela. "Voltar às cores do trama" desfaz todas.',
+    ],
+    tips: [
+      'As cores valem só para aquele espaço e ficam salvas com ele. A miniatura na tela inicial acompanha.',
+      'Seta que já tem cor própria continua com a cor dela. "Setas" muda as que não têm.',
+      'A miniatura do card mostra o quadro de verdade: cada elemento no lugar e na cor do tipo.',
+      'Para trocar de pessoa, clique no cadeado, embaixo na barra lateral.',
+      'Quem prefere menos movimento: com "reduzir movimento" ligado no computador, o logo não pula.',
+    ],
+    ideas: [
+      'Um espaço por cliente, cada um com a cor da marca do cliente.',
+      'Setas verdes para o caminho feliz e vermelhas (cor própria da seta) para as exceções.',
+    ],
+  },
+  {
+    id: 'boletim', title: 'Boletim de atualização: o sistema mudou, o trama mostra o que mudou', icon: 'flag', version: '0.32',
+    what: 'Quando o sistema atualiza, você manda mapear de novo. O trama compara com o levantamento anterior e monta o boletim: só as telas que mudaram, com a foto de antes e a de agora lado a lado, o que é novo, o que trocou de nome ou de lugar e o que saiu. O arquivo exportado leva uma prova rápida: a pessoa vê a tela nova e clica no lugar certo.',
     img: '/guia/boletim.png', imgAlt: 'Boletim de atualização: números da mudança à esquerda, a tela Clientes antes e agora lado a lado no meio, e a lista do que mudou à direita',
     steps: [
       'Antes da atualização, tenha o sistema mapeado (Tela ao vivo, Mapear sistema, O sistema inteiro).',
@@ -34,7 +56,7 @@ export const GUIA: Topic[] = [
       'Mudança no menu aparece uma vez só, dizendo em quantas telas ela vale.',
       'Lista de registros diferente (outros clientes, outros pedidos) não é mudança do sistema e fica de fora.',
       'Troca de nome é um palpite pelo nome parecido ou pelo mesmo lugar. O texto pede para conferir: confirme antes de mandar.',
-      'Tela que o sistema não abre mais entra como "Saiu do sistema", com a foto de antes. Na dúvida (sessão vencida, registro apagado, várias telas sumindo de uma vez), o Trama não marca e avisa.',
+      'Tela que o sistema não abre mais entra como "Saiu do sistema", com a foto de antes. Na dúvida (sessão vencida, registro apagado, várias telas sumindo de uma vez), o trama não marca e avisa.',
       'Botão repetido em cada linha de uma lista (como "Editar") não conta: a quantidade muda com os registros.',
       'O arquivo é um só, abre sem internet e não acessa a rede. A prova passa quem acerta de primeira 8 em cada 10 e dá para imprimir o comprovante.',
       'A comparação vai somando as mudanças até você clicar em Concluir.',
@@ -47,8 +69,8 @@ export const GUIA: Topic[] = [
     ],
   },
   {
-    id: 'mapa-sistema', title: 'Manual do sistema inteiro: o Trama percorre as telas e monta a central de ajuda', icon: 'book', version: '0.32',
-    what: 'Você entra no seu sistema dentro do Trama e manda mapear. Ele passa tela por tela, fotografa cada uma de cima a baixo e lista tudo o que existe: menus, botões, campos, abas e links, sem resumir. Depois você revisa e exporta em HTML (central de ajuda que abre sem internet), PDF ou Word.',
+    id: 'mapa-sistema', title: 'Manual do sistema inteiro: o trama percorre as telas e monta a central de ajuda', icon: 'book', version: '0.32',
+    what: 'Você entra no seu sistema dentro do trama e manda mapear. Ele passa tela por tela, fotografa cada uma de cima a baixo e lista tudo o que existe: menus, botões, campos, abas e links, sem resumir. Depois você revisa e exporta em HTML (central de ajuda que abre sem internet), PDF ou Word.',
     img: '/guia/mapa-sistema.png', imgAlt: 'Manual do sistema: lista de telas à esquerda, foto da tela com números em cada botão no meio e a explicação de cada elemento à direita',
     steps: [
       'Abra a Tela ao vivo, digite o endereço do sistema e faça o login normalmente.',
@@ -84,7 +106,7 @@ export const GUIA: Topic[] = [
       'Em Funil, arraste o negócio de etapa. Solte em ganhou ou perdeu quando fechar.',
     ],
     tips: [
-      'O WhatsApp abre dentro do Trama, no WhatsApp Web em que você já entrou pelo QR code. A mensagem vai escrita, mas quem envia é você.',
+      'O WhatsApp abre dentro do trama, no WhatsApp Web em que você já entrou pelo QR code. A mensagem vai escrita, mas quem envia é você.',
       'Feito só salva com o próximo passo e a data. É isso que impede o negócio de esfriar.',
       'Em Etapas e meta você muda as etapas, a chance de fechar de cada uma, a mensagem pronta de cada etapa e a meta do mês.',
       'Tabela edita direto na célula, com busca, ordem por coluna e filtro por situação.',
@@ -99,8 +121,8 @@ export const GUIA: Topic[] = [
     ],
   },
   {
-    id: 'nav-dentro', title: 'Links abrem dentro do Trama, ao lado do quadro', icon: 'globe', version: '0.32',
-    what: 'Qualquer link aberto pelo Trama agora aparece em um painel dentro do próprio aplicativo, ao lado do quadro, e não em uma janela separada. Você pode expandir para a tela toda ou levar a página para o quadro.',
+    id: 'nav-dentro', title: 'Links abrem dentro do trama, ao lado do quadro', icon: 'globe', version: '0.32',
+    what: 'Qualquer link aberto pelo trama agora aparece em um painel dentro do próprio aplicativo, ao lado do quadro, e não em uma janela separada. Você pode expandir para a tela toda ou levar a página para o quadro.',
     img: '/guia/nav-dentro.png', imgAlt: 'Página aberta em um painel à direita do quadro, com os botões No quadro, Expandir, Abrir em janela separada e Fechar',
     steps: [
       'Clique em qualquer link ou no botão Navegador.',
@@ -109,7 +131,7 @@ export const GUIA: Topic[] = [
       'Esc encolhe ou fecha o painel.',
     ],
     tips: [
-      'O login fica guardado na sessão do navegador do Trama. O Trama não guarda senha.',
+      'O login fica guardado na sessão do navegador do trama. O trama não guarda senha.',
       'O painel só abre endereços http e https.',
       'Se preferir, Abrir em janela separada continua disponível.',
     ],
@@ -119,21 +141,21 @@ export const GUIA: Topic[] = [
     ],
   },
   {
-    id: 'conferir', title: 'Manual que não fica velho: o Trama avisa quando o sistema muda', icon: 'check', version: '0.32',
-    what: 'Cada explicação da Tela ao vivo aponta para um botão de verdade. O Trama confere se esse botão ainda existe. Se ele mudou de nome ou sumiu, a explicação fica marcada como desatualizada, na tela e no card do quadro.',
+    id: 'conferir', title: 'Manual que não fica velho: o trama avisa quando o sistema muda', icon: 'check', version: '0.32',
+    what: 'Cada explicação da Tela ao vivo aponta para um botão de verdade. O trama confere se esse botão ainda existe. Se ele mudou de nome ou sumiu, a explicação fica marcada como desatualizada, na tela e no card do quadro.',
     img: '/guia/conferir.png', imgAlt: 'Tela ao vivo com duas explicações marcadas como desatualizadas: uma com a sugestão do nome novo do botão e outra avisando que o botão não existe mais',
     steps: [
-      'Abra a Tela ao vivo. Alguns segundos depois de carregar, o Trama confere sozinho.',
+      'Abra a Tela ao vivo. Alguns segundos depois de carregar, o trama confere sozinho.',
       'Para conferir na hora, clique em Conferir, ao lado de Ler tela.',
       'Explicação em amarelo é explicação desatualizada. Leia o motivo no próprio cartão.',
       'Se o botão só mudou de nome, clique em Usar “nome novo”.',
       'Se o botão mudou de lugar, clique em Marcar de novo e clique no botão certo na tela.',
-      'Se o botão existe mas fica dentro de um menu, clique em Fica escondido. O Trama para de conferir aquela explicação.',
+      'Se o botão existe mas fica dentro de um menu, clique em Fica escondido. O trama para de conferir aquela explicação.',
     ],
     tips: [
       'O card no quadro mostra “Manual em dia” ou quantas explicações estão desatualizadas, sem precisar abrir.',
       'Número que muda não conta: “Pedidos (12)” e “Pedidos (15)” são o mesmo botão.',
-      'Se nenhum botão aparece (tela de login, erro, página carregando), o Trama não acusa nada: diz que não deu para conferir.',
+      'Se nenhum botão aparece (tela de login, erro, página carregando), o trama não acusa nada: diz que não deu para conferir.',
       'A conferência olha a tela que está aberta. Botões que só aparecem depois de um clique devem ser marcados como Fica escondido.',
       'Só funciona no app de desktop, porque precisa do sistema de verdade aberto.',
     ],
@@ -144,7 +166,7 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'treinar', title: 'Treinamento guiado: a pessoa aprende clicando no sistema de verdade', icon: 'flag', version: '0.32',
-    what: 'As explicações de uma tela viram um treino, um passo por vez. O Trama só avança quando a pessoa clica no lugar certo, conta os erros e guarda quem já treinou. No modo Prova, a marca some e a pessoa precisa saber onde clicar.',
+    what: 'As explicações de uma tela viram um treino, um passo por vez. O trama só avança quando a pessoa clica no lugar certo, conta os erros e guarda quem já treinou. No modo Prova, a marca some e a pessoa precisa saber onde clicar.',
     img: '/guia/treinar.png', imgAlt: 'Treinamento guiado no passo 1 de 4: o botão certo destacado na tela, o resto escurecido e o aviso Não é aqui depois de um clique errado',
     steps: [
       'Abra a Tela ao vivo e clique em Treinar, no alto.',
@@ -154,7 +176,7 @@ export const GUIA: Topic[] = [
       'No fim, veja passos, erros e tempo. Quem fez o guiado inteiro pode ir para a Prova.',
     ],
     tips: [
-      'O clique certo vale no sistema de verdade. Para botões perigosos (Excluir, Enviar), edite a explicação e troque “No treinamento” para Apontar: a pessoa mostra onde é e o Trama não clica.',
+      'O clique certo vale no sistema de verdade. Para botões perigosos (Excluir, Enviar), edite a explicação e troque “No treinamento” para Apontar: a pessoa mostra onde é e o trama não clica.',
       'Preencher serve para campos: a pessoa clica, digita e aperta Próximo. Só ler serve para avisos.',
       'Na Prova, depois de dois erros no mesmo passo a marca aparece, e o passo conta como “com ajuda”.',
       'Passa na Prova quem faz todos os passos sem pular, com no máximo 1 erro a cada 5 passos.',
@@ -249,7 +271,7 @@ export const GUIA: Topic[] = [
       'No topo do espaço, clique em Rede (ao lado de Mapa, Cronograma e Trilha).',
       'Passe o mouse num ponto para acender as ligações dele. Clique para abrir o painel com o nome, o tipo e a lista de ligações.',
       'Abrir no mapa leva você direto ao card, já centralizado. Dois cliques no ponto fazem o mesmo.',
-      'Troque Este espaço por Todos os espaços para ver tudo o que existe no Trama numa rede só. As pessoas ligam os espaços entre si.',
+      'Troque Este espaço por Todos os espaços para ver tudo o que existe no trama numa rede só. As pessoas ligam os espaços entre si.',
       'Use a busca para acender só os pontos com aquele texto.',
       'Escreva [[Nome do card]] dentro de uma nota para criar um fio até aquele card, mesmo em outro espaço.',
       'Arraste um ponto e solte: ele fica onde você deixou, inclusive ao reabrir. Soltar pontos devolve o arranjo automático.',
@@ -259,7 +281,7 @@ export const GUIA: Topic[] = [
       'O tamanho do ponto mostra quantas ligações ele tem. Ponto grande é assunto central.',
       'Pontos na borda, sem fio, são cards soltos: bons candidatos a ligar ou apagar.',
       'A rede é calculada na hora a partir dos seus quadros, então nunca fica desatualizada. Só a posição dos pontos fica guardada, neste computador.',
-      'O cálculo é do próprio Trama e aguenta milhares de pontos.',
+      'O cálculo é do próprio trama e aguenta milhares de pontos.',
     ],
     ideas: ['Segundo cérebro de anotações', 'Mapa de dependências', 'Quem cuida do quê', 'Achar cards esquecidos'],
   },
@@ -353,14 +375,14 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'manual-html', title: 'Manual em HTML, com senha, e importar de volta', icon: 'doc', version: '0.23',
-    what: 'Transforme um espaço em um arquivo .html que abre em qualquer navegador: capa com o mapa, menu, busca e uma página por etapa, com o que está dentro de cada uma. Com senha, o conteúdo vai cifrado. Quem tem o Trama importa o mesmo arquivo e continua o trabalho.',
+    what: 'Transforme um espaço em um arquivo .html que abre em qualquer navegador: capa com o mapa, menu, busca e uma página por etapa, com o que está dentro de cada uma. Com senha, o conteúdo vai cifrado. Quem tem o trama importa o mesmo arquivo e continua o trabalho.',
     img: '/guia/manual-html.png', imgAlt: 'Manual aberto no navegador: menu lateral com as etapas, a página da etapa Boas-vindas com objetivo, o checklist de dentro da etapa e os botões Anterior e Próxima',
     steps: [
       'No espaço, clique em Compartilhar → Exportar manual em HTML.',
       'Quer proteger? Digite uma senha (8 caracteres ou mais, misturando letras e números). Em branco, o arquivo fica aberto.',
       'Clique em Gerar manual e escolha onde salvar. Envie o arquivo; a senha vai por outro canal (por exemplo, arquivo por e-mail e senha por mensagem).',
       'Quem recebe abre com dois cliques. No manual: menu à esquerda, busca, setas do teclado, tema claro ou escuro e Imprimir (que também salva em PDF).',
-      'Para trazer para o Trama: tela inicial → Importar (ou Compartilhar → Importar espaço), escolha o .html ou o .trama.json e digite a senha se houver.',
+      'Para trazer para o trama: tela inicial → Importar (ou Compartilhar → Importar espaço), escolha o .html ou o .trama.json e digite a senha se houver.',
     ],
     tips: [
       'A senha não fica guardada em lugar nenhum. Se perder, o arquivo protegido não abre mais: gere outro.',
@@ -374,7 +396,7 @@ export const GUIA: Topic[] = [
     what: 'Com a janela estreita, a barra de baixo guarda o que não é ferramenta de desenho num menu de três pontinhos. Nada some: só muda de lugar.',
     img: '/guia/barra-mais.png', imgAlt: 'Barra de ferramentas em janela estreita com o menu Mais ferramentas aberto, listando enviar arquivo, conectar arquivo, tela ao vivo, modelos, biblioteca, exportar e atalhos',
     steps: [
-      'Diminua a janela do Trama (abaixo de uns 1180 px de largura). As ferramentas de desenho continuam na barra.',
+      'Diminua a janela do trama (abaixo de uns 1180 px de largura). As ferramentas de desenho continuam na barra.',
       'Clique nos três pontinhos (Mais ferramentas): ali estão Enviar arquivo, Conectar arquivo, Tela ao vivo, Modelos prontos, Biblioteca, Exportar imagem e Atalhos.',
       'Escolha um item: o menu fecha e a ação acontece. Esc ou um clique fora também fecham.',
       'Aumentou a janela? Os botões voltam sozinhos para a barra.',
@@ -383,12 +405,12 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'dev-pronto', title: 'Espaço de dev pronto: tudo ligado à mesma pasta', icon: 'folder', version: '0.22',
-    what: 'Ao abrir seu projeto de código, o Trama já monta a bancada inteira: Arquivos, Editor, Terminal, Interface e Raio-X, todos apontando para a mesma pasta. Você escolhe a pasta uma vez só.',
+    what: 'Ao abrir seu projeto de código, o trama já monta a bancada inteira: Arquivos, Editor, Terminal, Interface e Raio-X, todos apontando para a mesma pasta. Você escolhe a pasta uma vez só.',
     img: '/guia/dev-pronto.png', imgAlt: 'Bancada com o editor de código, o terminal, as sessões na nuvem, a interface do app rodando e o card Raio-X lado a lado',
     steps: [
       'Novo espaço → Dev e software → Abrir meu projeto de código. Escolha a pasta.',
-      'O Trama lê o projeto e monta: números e tecnologias, Arquivos, Editor no arquivo de entrada, Terminal, Interface e Raio-X. Mais abaixo, a arquitetura e o fluxo de telas.',
-      'Clique em Rodar no editor. O card da Interface mostra "Esperando o servidor…" e carrega sozinho quando o app sobe. Se a porta for outra, o Trama acerta o endereço.',
+      'O trama lê o projeto e monta: números e tecnologias, Arquivos, Editor no arquivo de entrada, Terminal, Interface e Raio-X. Mais abaixo, a arquitetura e o fluxo de telas.',
+      'Clique em Rodar no editor. O card da Interface mostra "Esperando o servidor…" e carrega sozinho quando o app sobe. Se a porta for outra, o trama acerta o endereço.',
       'No Raio-X, escreva uma pergunta ("onde fica o botão de entrar?") e ele procura no código da mesma pasta.',
       'Precisa de mais um terminal, editor ou Raio-X? Clique direito → Criar aqui: o card novo já nasce na pasta do projeto, e a lista Dev aparece primeiro.',
     ],
@@ -438,10 +460,10 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'rodar', title: 'Rodar o projeto: o que o botão confere antes', icon: 'terminal', version: '0.21',
-    what: 'O botão Rodar do card Arquivos do projeto sobe o seu app. Antes de rodar, o Trama confere o que precisa estar instalado e mostra o que falta, com um botão para resolver.',
+    what: 'O botão Rodar do card Arquivos do projeto sobe o seu app. Antes de rodar, o trama confere o que precisa estar instalado e mostra o que falta, com um botão para resolver.',
     steps: [
       'Abra a pasta do projeto no card Arquivos do projeto e clique em Rodar.',
-      'O Trama confere quatro coisas: Node.js instalado, o gerenciador do projeto (pnpm, yarn, bun ou npm, descoberto pelo arquivo de trava), as dependências (pasta node_modules) e se a porta está livre.',
+      'O trama confere quatro coisas: Node.js instalado, o gerenciador do projeto (pnpm, yarn, bun ou npm, descoberto pelo arquivo de trava), as dependências (pasta node_modules) e se a porta está livre.',
       'Faltou o gerenciador? Escolha "Usar npm" ou "Instalar e rodar". Faltou o Node.js? O botão abre a página de download.',
       'Porta ocupada costuma ser o próprio projeto já rodando: use "Ver a interface nessa porta".',
       'O card da interface mostra "Esperando o servidor…" e só carrega a página quando ela responde.',
@@ -461,37 +483,37 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'agente-codigo', title: 'Agente no código: a IA lê, edita e roda o projeto', icon: 'spark', version: '0.20',
-    what: 'A IA do chat, o Claude Desktop ou outro agente conectado trabalha no seu projeto pelo Trama: abre cards, lê e altera o código, sobe o projeto e mostra a tela. Você libera cada tipo de acesso numa janela do sistema.',
+    what: 'A IA do chat, o Claude Desktop ou outro agente conectado trabalha no seu projeto pelo trama: abre cards, lê e altera o código, sobe o projeto e mostra a tela. Você libera cada tipo de acesso numa janela do sistema.',
     img: '/guia/agente-codigo.png', imgAlt: 'Quadro com um card Relatório de QA com dois achados e um card Raio-X com a resposta, uma evidência e uma dúvida, criados pela IA',
     steps: [
       'Deixe um projeto no quadro: clique direito → Criar aqui → Dev → Arquivos do projeto, e escolha a pasta. O agente só trabalha em pastas que estão em cards.',
-      'Peça no chat do Trama (ou no Claude Desktop conectado em Ajustes → Conexões): "leia o projeto e me explique", "troque a cor do botão de entrar", "rode o projeto e abra a tela".',
-      'Na primeira leitura, na primeira edição e na primeira vez que for rodar, o Trama abre uma janela do sistema com a pasta. Sem o seu "Permitir", nada acontece. A permissão vale até fechar o Trama.',
-      'Cada alteração aparece na hora no editor do quadro. Antes da primeira, o Trama cria o ponto de restauração "Antes do agente" (Git → Pontos) para você voltar atrás.',
+      'Peça no chat do trama (ou no Claude Desktop conectado em Ajustes → Conexões): "leia o projeto e me explique", "troque a cor do botão de entrar", "rode o projeto e abra a tela".',
+      'Na primeira leitura, na primeira edição e na primeira vez que for rodar, o trama abre uma janela do sistema com a pasta. Sem o seu "Permitir", nada acontece. A permissão vale até fechar o trama.',
+      'Cada alteração aparece na hora no editor do quadro. Antes da primeira, o trama cria o ponto de restauração "Antes do agente" (Git → Pontos) para você voltar atrás.',
       'Fora do alcance de qualquer agente: arquivos de chaves e senhas (.env, certificados), a pasta .git e os workflows do GitHub.',
       'Agente que controla o computador (Freefall) e investigação de apps sem código (REA): ligue em Ajustes → Conexões → Servidores MCP. O Freefall enxerga a tela e clica: ligue só quando for usar.',
     ],
   },
   {
     id: 'raio-x', title: 'Raio-X: como isso funciona, com provas', icon: 'target', version: '0.20',
-    what: 'Faça uma pergunta sobre o código e receba a resposta com as linhas que provam. O Trama confere cada prova contra o arquivo real e marca a que não bate.',
+    what: 'Faça uma pergunta sobre o código e receba a resposta com as linhas que provam. O trama confere cada prova contra o arquivo real e marca a que não bate.',
     img: '/guia/raio-x.png', imgAlt: 'Card escuro Raio-X com a pergunta, a resposta em texto simples, quatro evidências com arquivo e linha (três verdes e uma vermelha que não confere) e o placar 3/4',
     steps: [
       'Clique direito no quadro → Criar aqui → Dev → Raio-X. Toque na pasta no topo do card e escolha o projeto.',
-      'Escreva a pergunta e toque em Procurar: o Trama acha, sem IA, os trechos do código que têm as palavras da pergunta.',
+      'Escreva a pergunta e toque em Procurar: o trama acha, sem IA, os trechos do código que têm as palavras da pergunta.',
       'Para a resposta completa, toque em Pedir para a IA investigar e cole o pedido no chat. A IA lê o código e grava a conclusão, as evidências e o que não conseguiu confirmar.',
       'Bolinha verde: o trecho está mesmo naquela linha. Vermelha: a IA citou algo que não está no arquivo, então a afirmação ficou sem prova. O placar no topo resume.',
       'Clique numa evidência para abrir o arquivo na linha, no editor ao lado.',
-      'Para apps e sites sem o código-fonte, ligue o conector REA em Ajustes → Conexões. O Raio-X do Trama é para o código que está na sua pasta.',
+      'Para apps e sites sem o código-fonte, ligue o conector REA em Ajustes → Conexões. O Raio-X do trama é para o código que está na sua pasta.',
     ],
   },
   {
     id: 'qa-agente', title: 'Relatório de QA: um agente testa e anota', icon: 'check', version: '0.20',
-    what: 'Um agente usa o sistema como uma pessoa (o Trama, a Roomix ou outro) e grava aqui cada bug, problema de experiência e ideia de melhoria, por gravidade.',
+    what: 'Um agente usa o sistema como uma pessoa (o trama, a Roomix ou outro) e grava aqui cada bug, problema de experiência e ideia de melhoria, por gravidade.',
     img: '/guia/qa-agente.png', imgAlt: 'Card escuro Relatório de QA com filtros Todos, Bug, Experiência e Melhoria; o primeiro achado, de gravidade alta, aberto com passos, esperado, aconteceu e sugestão',
     steps: [
       'Clique direito no quadro → Criar aqui → Dev → Relatório de QA. Ou deixe o agente criar: ele abre o card no primeiro achado.',
-      'O roteiro pronto para o Claude Desktop com o Freefall está em docs/QA-AGENTE.md, no repositório do Trama.',
+      'O roteiro pronto para o Claude Desktop com o Freefall está em docs/QA-AGENTE.md, no repositório do trama.',
       'Cada achado tem gravidade (crítico, alto, médio, baixo), tipo, onde aconteceu, passos para repetir, o esperado, o que aconteceu e a sugestão.',
       'Marque a caixa quando resolver. Os abertos mais graves ficam no topo. O botão de copiar leva o relatório inteiro em texto.',
       'Você também anota à mão, no campo de baixo.',
@@ -499,14 +521,14 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'workspace-codigo', title: 'Workspace de programação', icon: 'terminal', version: '0.19',
-    what: 'Abra a pasta de um projeto e o Trama monta o quadro inteiro: números, linguagens, arquitetura colorida por área (front, back, dados), arquivos, editor, terminal e as telas. Projetos grandes são lidos aos poucos, com uma tela de carregamento.',
+    what: 'Abra a pasta de um projeto e o trama monta o quadro inteiro: números, linguagens, arquitetura colorida por área (front, back, dados), arquivos, editor, terminal e as telas. Projetos grandes são lidos aos poucos, com uma tela de carregamento.',
     img: '/guia/workspace-codigo.png', imgAlt: 'Quadro com explorador de arquivos, métricas, rosca de linguagens, editor escuro, terminal, cards de arquitetura ligados e telas do app',
     steps: [
-      'Novo espaço → Dev e software → Abrir meu projeto de código. Escolha a pasta e confirme a liberação (o Trama só lê e grava dentro dela).',
+      'Novo espaço → Dev e software → Abrir meu projeto de código. Escolha a pasta e confirme a liberação (o trama só lê e grava dentro dela).',
       'No card Arquivos do projeto, clique num arquivo: ele abre como aba no editor. Alt+clique abre num card separado.',
       'Editor com abas: Ctrl+P abre pelo nome (ou cria um arquivo novo), Ctrl+B mostra as pastas, Ctrl+Tab troca de aba, Ctrl+W fecha, Ctrl+F busca, Ctrl+S salva (Ctrl+Shift+S salva todos).',
       'Na aba ativa, a setinha separa o arquivo num card só dele, para ver dois lado a lado. O globo abre a interface (localhost) num card de navegador.',
-      'Rodar (botão de play no editor): o Trama descobre o comando do projeto (npm run dev, pnpm, python manage.py runserver…), instala o que faltar, abre o terminal já rodando e a interface ao lado.',
+      'Rodar (botão de play no editor): o trama descobre o comando do projeto (npm run dev, pnpm, python manage.py runserver…), instala o que faltar, abre o terminal já rodando e a interface ao lado.',
       'Qualquer card de trabalho: arraste o canto para esticar, ou use Expandir para ocupar a tela inteira.',
       'Embaixo do card de arquivos aparece o Git: o que mudou, Gravar (commit) e Enviar (pede confirmação numa janela do sistema).',
       'O ícone de tomada cria o .env a partir do exemplo, abre para você preencher as chaves e já coloca o .env no .gitignore.',
@@ -523,7 +545,7 @@ export const GUIA: Topic[] = [
       'Arraste as bolinhas para mudar largura e altura, ou use o painel: espaço por dentro, espaço por fora, cantos, cores e texto. A tela muda na hora.',
       'Celular, Tablet e Desktop trocam o tamanho da tela. Com Só no celular marcado, a mudança vale apenas para telas pequenas.',
       'Salvar no código grava na regra CSS daquele elemento, dentro da pasta do projeto. Desfazer volta ao que estava antes de salvar.',
-      'Quando o estilo não vem de um arquivo CSS (Tailwind, estilo dentro do componente), o botão vira Pedir para a IA aplicar: o Trama monta o pedido exato com o elemento e os valores.',
+      'Quando o estilo não vem de um arquivo CSS (Tailwind, estilo dentro do componente), o botão vira Pedir para a IA aplicar: o trama monta o pedido exato com o elemento e os valores.',
       'Segurança: só liga em endereços do próprio computador (localhost). Em sites de terceiros o botão nem aparece.',
     ],
   },
@@ -548,13 +570,13 @@ export const GUIA: Topic[] = [
       'Clique direito no quadro → Criar aqui → Dev → Ambientes. Na engrenagem, cole o token da Vercel ou do Cloudflare e escolha o projeto, cole o arquivo da conta de serviço do Google Cloud (Cloud Run), ou informe o repositório do GitHub.',
       'Cada linha é um ambiente: tipo (produção, staging, prévia), se está no ar, publicando ou falhou, o ramo e a última mudança. Atualiza sozinho.',
       'Abrir a tela aqui: o sistema publicado abre num card. Dê duplo clique para usar e entrar com o seu login; a senha fica só entre você e o site.',
-      'Tela por tela: o Trama lê as páginas do repositório e abre um card para cada uma, lado a lado. Páginas com endereço variável (como /reserva/[id]) aparecem no card com um campo: digite um exemplo e abra.',
+      'Tela por tela: o trama lê as páginas do repositório e abre um card para cada uma, lado a lado. Páginas com endereço variável (como /reserva/[id]) aparecem no card com um campo: digite um exemplo e abra.',
       'Reconhece Next, Nuxt, Gatsby, SvelteKit, Astro, Remix, Expo, React Router, Vue Router, Angular, Django, Laravel, Rails, Flask, FastAPI e sites em HTML.',
       'Prévia de um ramo de trabalho: o card da tela ganha Editar visual. Você ajusta na tela publicada e Salvar no código grava no ramo do GitHub; a prévia atualiza sozinha em cerca de um minuto.',
       'Abrir pull request e Juntar no principal ficam na linha do ramo. Os dois pedem confirmação numa janela do sistema; juntar avisa que vai para produção.',
       'Editar o código deste ramo: abre os arquivos direto do GitHub. Cada "salvar" vira um commit naquele ramo, depois de você permitir numa janela do sistema.',
       'Para onde vai o código: você salva no ramo → a hospedagem publica uma prévia (aparece na lista) → você confere → junta no ramo principal → produção.',
-      'Travas: o ramo principal nunca é alterado pelo Trama, arquivos de chaves (.env) não abrem nem sobem, e os tokens ficam no cofre criptografado do computador.',
+      'Travas: o ramo principal nunca é alterado pelo trama, arquivos de chaves (.env) não abrem nem sobem, e os tokens ficam no cofre criptografado do computador.',
     ],
   },
   {
@@ -576,9 +598,9 @@ export const GUIA: Topic[] = [
     steps: [
       '+ → Dev → Sessões na nuvem. Escreva dono/repositorio (o GitHub precisa estar conectado em Integrações).',
       'Clique num ramo para ver commits e arquivos; clique num arquivo para ver o que mudou, linha a linha. Atualiza sozinho a cada minuto.',
-      'Abrir Claude Code na nuvem: abre claude.ai/code no navegador do Trama, com o seu login.',
+      'Abrir Claude Code na nuvem: abre claude.ai/code no navegador do trama, com o seu login.',
       'Trazer para este computador: abre um terminal com claude --teleport para continuar a sessão localmente.',
-      'Limite honesto: uma sessão que roda na nuvem não fica gravada no seu computador, então o Trama mostra o resultado dela (o código no GitHub). Para sessões que rodam neste computador, use o card Sessões dos agentes, que mostra a conversa inteira.',
+      'Limite honesto: uma sessão que roda na nuvem não fica gravada no seu computador, então o trama mostra o resultado dela (o código no GitHub). Para sessões que rodam neste computador, use o card Sessões dos agentes, que mostra a conversa inteira.',
     ],
   },
   {
@@ -590,9 +612,9 @@ export const GUIA: Topic[] = [
       'Clique numa sessão para ver a conversa como chat. Leituras, buscas e comandos aparecem resumidos ("Leu 5 arquivos"); as mudanças em arquivos aparecem destacadas.',
       'À direita ficam os arquivos que o agente criou ou editou. Clique num deles para ver o trecho de antes e depois.',
       'Fluxo no quadro: cada arquivo mexido vira um card de código ligado à sessão por uma seta (CRIOU ou EDITOU). Marque "automático" para os arquivos novos entrarem sozinhos enquanto o agente trabalha.',
-      'Reler a cada 10 s, 20 s, 1 min, 2 min ou 10 min: o Trama só lê os arquivos que os próprios agentes gravam no computador. Não gasta tokens e nada sai do computador.',
+      'Reler a cada 10 s, 20 s, 1 min, 2 min ou 10 min: o trama só lê os arquivos que os próprios agentes gravam no computador. Não gasta tokens e nada sai do computador.',
       'Retomar no terminal: abre um terminal do quadro já continuando a sessão (claude --resume, codex resume, gemini --resume, cursor-agent --resume ou agy --conversation), com o modelo que você escolher. Os ícones no rodapé abrem um agente novo na mesma pasta.',
-      'O agente precisa estar instalado no computador para retomar. O Trama não guarda a conversa no quadro: só qual sessão está aberta.',
+      'O agente precisa estar instalado no computador para retomar. O trama não guarda a conversa no quadro: só qual sessão está aberta.',
     ],
   },
   {
@@ -625,16 +647,16 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'integracoes', title: 'Conecte suas ferramentas', icon: 'plug', version: '0.18',
-    what: 'Uma tela só para ligar o que você já usa: CRM, anúncios, tarefas, conversas e IA. Antes de conectar, o Trama mostra o que vai poder fazer e o que nunca faz.',
+    what: 'Uma tela só para ligar o que você já usa: CRM, anúncios, tarefas, conversas e IA. Antes de conectar, o trama mostra o que vai poder fazer e o que nunca faz.',
     img: '/guia/integracoes.png', imgAlt: 'Tela Conecte suas ferramentas com a parede de ícones à esquerda e a lista de ferramentas com o botão Conectar',
     steps: [
       'Ela abre sozinha na primeira vez que você entra no app. Depois, clique em Integrações na barra lateral.',
-      'Clique numa ferramenta. Leia "O Trama vai poder" e "O Trama nunca vai".',
+      'Clique numa ferramenta. Leia "O trama vai poder" e "O trama nunca vai".',
       'Cole a chave (o link Onde pegar a chave abre a página certa) e clique em Permitir e conectar.',
       'Google, Microsoft e Figma abrem a página oficial de login. WhatsApp, Slack e Discord abrem em Conversas.',
     ],
     tips: [
-      'As chaves ficam só no cofre deste computador. Senhas nunca passam pelo Trama.',
+      'As chaves ficam só no cofre deste computador. Senhas nunca passam pelo trama.',
       'Desconectar apaga a chave do cofre na hora.',
       'Não achou a ferramenta? Dá para ligar por MCP em Ajustes → Servidores MCP extras.',
     ],
@@ -650,7 +672,7 @@ export const GUIA: Topic[] = [
       'Os gráficos ao lado já estão ligados ao card: mudou o funil, mudam os números.',
     ],
     tips: [
-      'A leitura do CRM é só leitura: o Trama não altera seus negócios.',
+      'A leitura do CRM é só leitura: o trama não altera seus negócios.',
       'Salesforce ainda não tem conexão direta. Use uma planilha CSV ou um servidor MCP.',
       'Peça ao Claude: "resuma o funil e diga onde estou perdendo mais negócios".',
     ],
@@ -710,7 +732,7 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'automacoes', title: 'Automações com o n8n', icon: 'conn', version: '0.17',
-    what: 'Desenhe a automação no quadro (gatilho, WhatsApp, planilha, condição, IA…) e envie para o seu n8n, que executa. Liga, desliga, executa e mostra se deu certo, sem sair do Trama.',
+    what: 'Desenhe a automação no quadro (gatilho, WhatsApp, planilha, condição, IA…) e envie para o seu n8n, que executa. Liga, desliga, executa e mostra se deu certo, sem sair do trama.',
     img: '/guia/automacoes-n8n.png', imgAlt: 'Passos de automação ligados no quadro: webhook, condição com Sim e Não, planilha, WhatsApp e Slack, e o card do n8n',
     steps: [
       'Em Ajustes → Automações (n8n), cole o endereço do seu n8n e a chave da API (n8n → Settings → n8n API).',
@@ -720,7 +742,7 @@ export const GUIA: Topic[] = [
     ],
     tips: [
       'Copiou nós no editor do n8n? Aperte Ctrl+V no quadro e eles viram passos ligados. O botão Copiar faz o caminho de volta.',
-      'Senhas do Gmail, WhatsApp e Slack ficam nas Credenciais do n8n, nunca no Trama.',
+      'Senhas do Gmail, WhatsApp e Slack ficam nas Credenciais do n8n, nunca no trama.',
       'Sem n8n? Use o n8n Cloud ou, no card do n8n, Rodar no computador.',
       'Se uma automação falhar, um aviso aparece no canto esquerdo (Ajustes → Avisos).',
       'Peça ao Claude: "automatize: quando chegar lead do site, salve na planilha e mande boas-vindas no WhatsApp".',
@@ -733,13 +755,13 @@ export const GUIA: Topic[] = [
     steps: [
       'Abra Conversas (Ctrl+Shift+M) e entre no serviço uma vez (QR code no WhatsApp, login nos outros).',
       'Pode fechar o painel: a conversa fica carregada e o aviso chega mesmo assim.',
-      'Clique em Responder no cartão: o Trama abre a conversa certa.',
+      'Clique em Responder no cartão: o trama abre a conversa certa.',
       'Para deploys, vá em Ajustes → Avisos e escreva o repositório (dono/repositorio).',
     ],
     tips: [
-      'O aviso é o mesmo que o site daria no Chrome. O Trama não lê suas conversas.',
+      'O aviso é o mesmo que o site daria no Chrome. O trama não lê suas conversas.',
       'Em reunião ou tela compartilhada, desligue Mostrar o começo da mensagem.',
-      'Com o Trama minimizado, o aviso também aparece no Windows ou no macOS.',
+      'Com o trama minimizado, o aviso também aparece no Windows ou no macOS.',
     ],
   },
   {
@@ -763,14 +785,14 @@ export const GUIA: Topic[] = [
     what: 'WhatsApp, Telegram, Slack, Discord, Teams, Meet, Gather, Gmail e outros num painel ao lado do quadro, em uma sessão isolada só deste computador.',
     img: '/guia/conversas.png', imgAlt: 'Painel Conversas com WhatsApp aberto ao lado do quadro',
     steps: ['Clique em Conversas na barra de baixo (ou Ctrl+Shift+M).', 'Escolha o serviço no trilho de ícones e entre (QR code no WhatsApp).', 'Use o botão de quadro para colocar a conversa como card, ou Abrir no Chrome.'],
-    tips: ['O Trama nunca guarda senha: só a sessão do navegador, neste computador.', 'Ajustes → Contas → Sair e apagar sessão desconecta tudo.'],
+    tips: ['O trama nunca guarda senha: só a sessão do navegador, neste computador.', 'Ajustes → Contas → Sair e apagar sessão desconecta tudo.'],
   },
   {
     id: 'notion-base', title: 'Base do Notion e lista do ClickUp como card', icon: 'stack', version: '0.17',
     what: 'Uma base de dados vira um card que você redimensiona, filtra e abre: tabela, quadro por status ou lista, com detalhe de cada linha.',
     img: '/guia/notion-base.png', imgAlt: 'Card da base do Notion em tabela com o detalhe de uma linha aberto',
     steps: ['No +, grupo Conectar, escolha Base do Notion ou Lista do ClickUp.', 'Cole a chave da integração (fica no cofre do app) e escolha a base.', 'Troque entre Tabela, Quadro e Lista, busque e clique numa linha para ver tudo.', 'Trazer para o quadro transforma as linhas em cards ligados.'],
-    tips: ['No ClickUp dá para mudar o status e criar tarefa sem sair do Trama.', 'Copiar como planilha leva a tabela para Excel ou Google Planilhas.'],
+    tips: ['No ClickUp dá para mudar o status e criar tarefa sem sair do trama.', 'Copiar como planilha leva a tabela para Excel ou Google Planilhas.'],
   },
   {
     id: 'gestao', title: 'Gestão de projetos: condomínio, obra, arquitetura e software', icon: 'check', version: '0.17',
@@ -781,7 +803,7 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'marketing', title: 'Marketing: estratégia montada para você', icon: 'target', version: '0.16',
-    what: 'Responda 8 perguntas sobre o seu negócio e o Trama desenha a estratégia inteira: metas do funil, custo por cliente, retorno, verba por canal, time, público, plano de 90 dias, calendário, automações e painel.',
+    what: 'Responda 8 perguntas sobre o seu negócio e o trama desenha a estratégia inteira: metas do funil, custo por cliente, retorno, verba por canal, time, público, plano de 90 dias, calendário, automações e painel.',
     img: '/guia/marketing-assistente.png', imgAlt: 'Assistente de estratégia com tipo de negócio, objetivo, orçamento, canais e a prévia do funil',
     steps: [
       'Clique em Novo espaço e escolha a área Marketing.',
@@ -808,8 +830,8 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'entrar', title: 'Entrar, conta do dono e equipe', icon: 'users', version: '0.15',
-    what: 'O Trama abre com a tela de entrada: cada pessoa escolhe o próprio perfil. Você é o dono, com acesso total. Tudo fica neste computador, sem servidor.',
-    img: '/guia/entrar.png', imgAlt: 'Tela Entrar no Trama com os perfis da equipe e o PIN do dono',
+    what: 'O trama abre com a tela de entrada: cada pessoa escolhe o próprio perfil. Você é o dono, com acesso total. Tudo fica neste computador, sem servidor.',
+    img: '/guia/entrar.png', imgAlt: 'Tela Entrar no trama com os perfis da equipe e o PIN do dono',
     steps: [
       'Na primeira vez, digite seu nome e, se quiser, um PIN de 4 a 8 números. Clique em Criar conta do dono e entrar.',
       'Em Pessoas, adicione a equipe e escolha o papel: Admin (edita e gerencia a equipe), Editor (cria e edita espaços) ou Leitor (só vê).',
@@ -885,13 +907,13 @@ export const GUIA: Topic[] = [
     tips: [
       'Nada começa sozinho: só você inicia o terminal. A IA do chat pode desenhar o card, mas não roda comandos nele.',
       'O Claude, o Codex e o Gemini usam a conta já logada no seu computador.',
-      'O histórico fica só neste computador, na pasta de dados do Trama. A borracha apaga.',
+      'O histórico fica só neste computador, na pasta de dados do trama. A borracha apaga.',
       'O botão de fluxo cria o card Projeto ao vivo da mesma pasta, ligado ao terminal.',
     ],
   },
   {
     id: 'ao-vivo', title: 'Projeto ao vivo: o fluxo se desenha sozinho', icon: 'route', version: '0.14',
-    what: 'Enquanto você (ou a IA no terminal) escreve o código, o Trama acompanha a pasta e desenha no quadro cada tela, API e tabela nova, ligada ao card, com a lista do que mudou e os commits.',
+    what: 'Enquanto você (ou a IA no terminal) escreve o código, o trama acompanha a pasta e desenha no quadro cada tela, API e tabela nova, ligada ao card, com a lista do que mudou e os commits.',
     img: '/guia/ao-vivo.png', imgAlt: 'Card Projeto ao vivo com nova tela, arquivos alterados e commit',
     steps: [
       'Crie o card Projeto ao vivo (grupo Dev) ou clique no botão de fluxo de um terminal.',
@@ -899,7 +921,7 @@ export const GUIA: Topic[] = [
       'Cada tela nova aparece ao lado com a pílula NOVA TELA; APIs e tabelas também. A lista mostra arquivos alterados e commits.',
       'Clique em Pausar para parar de acompanhar.',
     ],
-    tips: ['O Trama só lê a pasta: nada é alterado nem enviado.', 'Funciona com Next.js, React Router, Expo, SvelteKit, Nuxt, Vue, Angular, Express, Prisma e SQL.'],
+    tips: ['O trama só lê a pasta: nada é alterado nem enviado.', 'Funciona com Next.js, React Router, Expo, SvelteKit, Nuxt, Vue, Angular, Express, Prisma e SQL.'],
   },
   {
     id: 'github', title: 'GitHub: pull requests no fluxo', icon: 'conn', version: '0.14',
@@ -911,7 +933,7 @@ export const GUIA: Topic[] = [
       'A lista se atualiza a cada minuto e meio: Aberto, Rascunho, Mesclado; CI passou, falhou ou rodando; aprovado ou pede mudanças.',
       'Clique em Desenhar PRs abertos no fluxo: cada PR vira um card com os arquivos e ligações ALTERA até as telas do mapa.',
     ],
-    tips: ['O token fica no cofre criptografado do Trama e nunca volta para a tela.', 'É só leitura: o Trama não aprova, não comenta nem faz merge.'],
+    tips: ['O token fica no cofre criptografado do trama e nunca volta para a tela.', 'É só leitura: o trama não aprova, não comenta nem faz merge.'],
   },
   {
     id: 'pecas-014', title: 'Torre em corte, selos, baterias e tela de mídia', icon: 'cube', version: '0.14',
@@ -962,11 +984,11 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'modo-dev', title: 'Modo desenvolvedor: mapear o código', icon: 'folder', version: '0.13',
-    what: 'Escolha a pasta de um projeto no seu computador e o Trama desenha cada tela, as rotas, as ligações entre telas, as APIs e as tabelas do banco.',
+    what: 'Escolha a pasta de um projeto no seu computador e o trama desenha cada tela, as rotas, as ligações entre telas, as APIs e as tabelas do banco.',
     img: '/guia/modo-dev.png', imgAlt: 'Mapa de um projeto Next.js com quatro telas, uma API e duas tabelas',
     steps: [
       'Em Modelos → Dev e produto, clique em Mapear projeto de código de uma pasta (ou crie um espaço na área Dev e software).',
-      'Escolha a pasta do projeto. O Trama só lê os arquivos: nada é alterado nem enviado.',
+      'Escolha a pasta do projeto. O trama só lê os arquivos: nada é alterado nem enviado.',
       'Cada tela mostra a rota e o arquivo: clique no arquivo para abri-lo no seu editor.',
       'Peça à IA para explicar ou propor mudanças em cima do mapa.',
     ],
@@ -1072,7 +1094,7 @@ export const GUIA: Topic[] = [
     steps: [
       'Clique em Conectar arquivo (ícone de tomada na barra de baixo) ou aperte G.',
       'Escolha o serviço. O + de cada serviço cria um arquivo novo; o nome abre a sua lista de arquivos.',
-      'Ou cole o link de um arquivo: o Trama reconhece o serviço sozinho.',
+      'Ou cole o link de um arquivo: o trama reconhece o serviço sozinho.',
       'Duplo clique no card para editar. Clique fora (ou Esc) para voltar a mexer no canvas.',
       'O botão de tela cheia abre o arquivo grande; "Voltar ao canvas" retorna.',
     ],
@@ -1089,35 +1111,35 @@ export const GUIA: Topic[] = [
     img: '/guia/contas.png', imgAlt: 'Ajustes, Contas conectadas, com Google e Microsoft',
     steps: [
       'Vá em Ajustes → Contas conectadas.',
-      'Clique em Conectar: abre a página oficial de login do serviço no navegador do Trama.',
+      'Clique em Conectar: abre a página oficial de login do serviço no navegador do trama.',
       'Entre normalmente (vale verificação em duas etapas). Ao voltar, a bolinha fica verde.',
       'Para sair, clique em Desconectar: a sessão e os dados daquele serviço são apagados.',
     ],
     tips: [
-      'O Trama nunca vê nem guarda a sua senha. Só a sessão do serviço fica neste computador.',
+      'O trama nunca vê nem guarda a sua senha. Só a sessão do serviço fica neste computador.',
       'Sites só usam microfone, câmera ou localização se você permitir na hora.',
       'Contas de empresa podem ter regras do administrador que bloqueiam apps de fora.',
     ],
   },
   {
     id: 'navegador-padrao', title: 'Navegador confiável e padrão', icon: 'globe', version: '0.12.1',
-    what: 'O navegador do Trama se apresenta como um navegador comum: o login do Google, do Microsoft 365 e de outros serviços abre normalmente, e você pode deixar o Trama como navegador padrão do Windows.',
-    img: '/guia/navegador.png', imgAlt: 'Ajustes, Contas conectadas, com o cartão Navegador do Trama como padrão',
+    what: 'O navegador do trama se apresenta como um navegador comum: o login do Google, do Microsoft 365 e de outros serviços abre normalmente, e você pode deixar o trama como navegador padrão do Windows.',
+    img: '/guia/navegador.png', imgAlt: 'Ajustes, Contas conectadas, com o cartão Navegador do trama como padrão',
     steps: [
       'Vá em Ajustes → Contas conectadas e clique em Tornar padrão.',
-      'Na tela do Windows que abrir (Aplicativos padrão → Trama), clique em Definir padrão.',
-      'Pronto: links do e-mail, do WhatsApp e de outros programas abrem numa aba do Trama.',
+      'Na tela do Windows que abrir (Aplicativos padrão → trama), clique em Definir padrão.',
+      'Pronto: links do e-mail, do WhatsApp e de outros programas abrem numa aba do trama.',
     ],
     tips: [
       'Janelas de login ("Entrar com Google", "Entrar com Microsoft") abrem numa janela própria, como em qualquer navegador, e fecham sozinhas no fim.',
       'O Windows não deixa nenhum programa se tornar padrão sozinho: o último clique é sempre seu.',
-      'O Trama continua sem ver nem guardar senhas. Só a sessão fica neste computador.',
-      'Se o Google ainda recusar, use Conectar em Contas conectadas e tente de novo depois de atualizar o Trama.',
+      'O trama continua sem ver nem guardar senhas. Só a sessão fica neste computador.',
+      'Se o Google ainda recusar, use Conectar em Contas conectadas e tente de novo depois de atualizar o trama.',
     ],
   },
   {
     id: 'minha-ia', title: 'Usar minha conta de IA', icon: 'spark', version: '0.11',
-    what: 'Use o Claude, o ChatGPT ou o Gemini que você já assina, sem chave de API: o Trama abre o programa oficial de cada IA, já logado.',
+    what: 'Use o Claude, o ChatGPT ou o Gemini que você já assina, sem chave de API: o trama abre o programa oficial de cada IA, já logado.',
     img: '/guia/minha-ia.png', imgAlt: 'Ajustes, Usar minha conta de IA, com Claude, ChatGPT e Gemini',
     steps: [
       'Ajustes → Usar minha conta de IA.',
@@ -1127,8 +1149,8 @@ export const GUIA: Topic[] = [
     ],
     tips: [
       'Cada resposta mostra quanto consumiu do seu plano; o saldo fica no site da IA.',
-      'A IA só pode ler e desenhar no Trama e usar os servidores MCP que você ligar: sem acesso aos seus arquivos ou comandos.',
-      'Os apps de conversa (Gemini, ChatGPT, Claude) não deixam outros programas usarem o login deles; por isso o Trama usa os programas oficiais de linha de comando, com a mesma conta.',
+      'A IA só pode ler e desenhar no trama e usar os servidores MCP que você ligar: sem acesso aos seus arquivos ou comandos.',
+      'Os apps de conversa (Gemini, ChatGPT, Claude) não deixam outros programas usarem o login deles; por isso o trama usa os programas oficiais de linha de comando, com a mesma conta.',
     ],
     ideas: ['"Monte a trilha de implantação deste sistema"', '"Explique este fluxograma para um cliente"', '"Crie as etapas da obra com prazos"'],
   },
@@ -1145,9 +1167,9 @@ export const GUIA: Topic[] = [
     tips: ['As chaves ficam criptografadas e só vão para a IA durante a resposta.', 'Ligue só servidores em que você confia.'],
   },
   {
-    id: 'claude-desktop', title: 'Trama dentro do Claude Desktop', icon: 'conn', version: '0.3',
-    what: 'O caminho inverso: o Claude Desktop (ou outro app com MCP) lê e desenha no Trama.',
-    steps: ['Ajustes → Conectar ao Claude Desktop → Instalar no Claude Desktop.', 'Feche e abra o Claude Desktop.', 'Peça ao Claude: "desenhe no Trama o processo de vendas".'],
+    id: 'claude-desktop', title: 'trama dentro do Claude Desktop', icon: 'conn', version: '0.3',
+    what: 'O caminho inverso: o Claude Desktop (ou outro app com MCP) lê e desenha no trama.',
+    steps: ['Ajustes → Conectar ao Claude Desktop → Instalar no Claude Desktop.', 'Feche e abra o Claude Desktop.', 'Peça ao Claude: "desenhe no trama o processo de vendas".'],
     tips: ['Tudo que vem de fora entra como rascunho para você revisar.'],
   },
 ];

@@ -38,7 +38,7 @@ export type CropInfo = {
 };
 
 export const TRELLIS_LABEL: Record<Trellis, string> = {
-  fio: 'Treliça de fios', arco: 'Arco de tela (painel)', inclinada: 'Treliça inclinada', florida: 'Trama entre estacas',
+  fio: 'Treliça de fios', arco: 'Arco de tela (painel)', inclinada: 'Treliça inclinada', florida: 'trama entre estacas',
 };
 export const TRELLIS_TIP: Record<Trellis, string> = {
   fio: 'Fios verticais presos numa travessa: ervilha, vagem, capuchinha e pepino sobem sozinhos.',

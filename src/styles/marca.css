@@ -1,0 +1,138 @@
+/* ---------- Marca trama: movimento do logo, abertura do app e tipografia ---------- */
+.trama-logo { display: block; flex: none; }
+.trama-letter, .trama-dot { transform-box: fill-box; }
+.trama-letter { transform-origin: 50% 100%; }
+.trama-dot { transform-origin: 50% 100%; }
+/* Símbolo "t.": quadrado tinta no claro, branco no escuro, para destacar do fundo. */
+.trama-symbol .trama-tile { fill: #0A0A0A; }
+.trama-symbol .trama-t { fill: #FFFFFF; }
+[data-theme='dark'] .trama-symbol.tone-auto .trama-tile, .trama-symbol.tone-light .trama-tile { fill: #FFFFFF; }
+[data-theme='dark'] .trama-symbol.tone-auto .trama-t, .trama-symbol.tone-light .trama-t { fill: #0A0A0A; }
+
+/* Intro: as letras sobem em sequência e o ponto cai e quica. Splash, entrada e boas-vindas. */
+.trama-intro .trama-letter { animation: trama-rise 640ms var(--tr-ease-out) both; }
+.trama-intro .trama-letter:nth-child(2) { animation-delay: 60ms; }
+.trama-intro .trama-letter:nth-child(3) { animation-delay: 120ms; }
+.trama-intro .trama-letter:nth-child(4) { animation-delay: 180ms; }
+.trama-intro .trama-letter:nth-child(5) { animation-delay: 240ms; }
+.trama-intro .trama-dot { animation: trama-drop 760ms var(--tr-ease-out) 420ms both; }
+.trama-intro.trama-symbol .trama-dot { animation-delay: 120ms; }
+@keyframes trama-rise { from { transform: translateY(45%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes trama-drop {
+  0% { transform: translateY(-520%) scale(1, 1); opacity: 0; }
+  10% { opacity: 1; }
+  45% { transform: translateY(0) scale(1.18, .78); }
+  62% { transform: translateY(-90%) scale(.94, 1.08); }
+  80% { transform: translateY(0) scale(1.06, .92); }
+  90% { transform: translateY(-14%) scale(1, 1); }
+  100% { transform: translateY(0) scale(1, 1); opacity: 1; }
+}
+/* Loader: o ponto pula sem parar. Carregando página ou dados. */
+.trama-loader .trama-dot { animation: trama-hop 900ms var(--tr-ease-in-out) infinite; }
+@keyframes trama-hop {
+  0%, 100% { transform: translateY(0) scale(1.14, .86); }
+  18% { transform: translateY(-40%) scale(.94, 1.08); }
+  50% { transform: translateY(-150%) scale(1, 1); }
+  82% { transform: translateY(-40%) scale(.94, 1.08); }
+}
+/* Pulso: o ponto respira. Sincronizando, IA pensando. */
+.trama-pulse .trama-dot { animation: trama-pulse 1600ms var(--tr-ease-in-out) infinite; transform-origin: 50% 50%; }
+@keyframes trama-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.72); opacity: .55; } }
+/* Hover: um pulo só, no logo do cabeçalho e da barra lateral. */
+.trama-hover:hover .trama-dot, .trama-hover:focus-visible .trama-dot, .trama-hover-zone:hover .trama-dot { animation: trama-hop-once 520ms var(--tr-ease-spring); }
+@keyframes trama-hop-once {
+  0% { transform: translateY(0); }
+  40% { transform: translateY(-80%) scale(.92, 1.1); }
+  75% { transform: translateY(0) scale(1.12, .88); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+.trama-fade-out { animation: trama-fade-out 400ms var(--tr-ease-in-out) forwards; }
+@keyframes trama-fade-out { to { opacity: 0; transform: scale(.98); visibility: hidden; } }
+@keyframes trama-blink { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) {
+  .trama-intro .trama-letter, .trama-intro .trama-dot, .trama-hover:hover .trama-dot, .trama-hover:focus-visible .trama-dot, .trama-hover-zone:hover .trama-dot { animation: none; }
+  .trama-loader .trama-dot, .trama-pulse .trama-dot { animation: trama-blink 1600ms linear infinite; }
+  .trama-fade-out { animation-duration: 1ms; }
+}
+
+/* Abertura do app: tela cheia na cor do tema, logo grande no meio. Some sozinha e não bloqueia cliques. */
+.abertura { position: fixed; inset: 0; z-index: 9999; background: var(--canvas); color: var(--text); display: grid; place-items: center; pointer-events: none; }
+
+/* Entrada: o logo entra no meio da tela; depois o resto abre embaixo e o conjunto se acomoda. */
+.login.palco { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 32px 24px; background: var(--canvas); color: var(--text); overflow-y: auto; }
+.login-marca { flex: none; }
+.login-abre { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 620ms var(--tr-ease-out), opacity 420ms var(--tr-ease-out) 160ms; width: min(780px, 100%); }
+.login.pronto .login-abre, .login:not(.palco) .login-abre { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.login-corpo { min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; padding: 0 8px; }
+.login.palco .login-corpo > :first-child { margin-top: 44px; }
+.login.palco.pronto .login-corpo { overflow: visible; }
+.login-q { margin: 0; font: 500 15px var(--font); color: var(--text-2); }
+.login-quem { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 14px; }
+.login.palco .login-p { width: 132px; align-items: center; }
+.login.palco .login-p.on { width: 208px; }
+.login.palco.pronto .login-p { animation: login-sobe 520ms var(--tr-ease-out) both; animation-delay: calc(var(--i, 0) * 55ms + 200ms); }
+@keyframes login-sobe { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.login.palco .login-pb { width: 100%; gap: 10px; padding: 16px 8px 14px; border: 1px solid transparent; border-radius: 18px; background: none; transition: background var(--t-click), border-color var(--t-click), transform var(--t-click); }
+.login.palco .login-pb:hover, .login.palco .login-p.on .login-pb { background: var(--surface); border-color: var(--border); }
+.login.palco .login-pb:hover .av { box-shadow: 0 0 0 3px var(--brand); }
+.login.palco .login-pb:active { transform: scale(.98); }
+.login.palco .login-pb .av { transition: box-shadow var(--t-click); }
+.login.palco .login-pb b { font: 600 14px var(--font); }
+.login.palco .login-pb small { display: inline-flex; align-items: center; gap: 4px; font: 500 12px var(--font); color: var(--text-3); }
+.login.palco .login-pb small.login-entrar { color: var(--accent); }
+.login.palco .login-pin { width: 100%; }
+.login-novo { width: min(380px, 100%); display: flex; flex-direction: column; gap: 14px; }
+.login-novo h1 { margin: 0 0 4px; font-size: 22px; }
+.login-ir { height: 42px; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .login-abre { transition: none; } .login.palco.pronto .login-p { animation: none; } }
+
+/* Carregando com o símbolo (o ponto pula) */
+.trama-wait { display: inline-flex; align-items: center; gap: 10px; color: var(--text-2); font: 500 13px var(--font); }
+
+/* Tipografia da marca: Nunito para títulos e números grandes, Inter para trabalhar. */
+h1, h2, h3, .h1, .h2, .h3, .login-card h1, .sb-brand, .guia-titulo, .pg-title, .bo-num b, .kpi b, .display { font-family: var(--display); font-weight: 800; letter-spacing: -.02em; }
+.eyebrow { font: 600 12px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+
+/* Foco e toque: anel coral, botão cede 2% ao clicar. */
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.btn:active { transform: scale(.98); }
+input:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible, textarea:focus-visible, select:focus-visible { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+::selection { background: color-mix(in srgb, var(--brand) 28%, transparent); }
+
+/* Barra lateral: clara no tema claro (tinta 50), preta no escuro. */
+.sb { --sb-bg: #FAFAFA; --sb-fg: #0A0A0A; --sb-dim: #52525B; --sb-line: rgb(10 10 10 / .09); --sb-rgb: 10 10 10; }
+[data-theme='dark'] .sb, [data-theme='dark'][data-tom='puro'] .sb { --sb-bg: #000000; --sb-fg: #FAFAFA; --sb-dim: #A1A1AA; --sb-line: rgb(255 255 255 / .1); --sb-rgb: 255 255 255; }
+.sb-badge { background: var(--accent); color: var(--accent-fg); }
+.sb-marca { flex: 1; min-width: 0; display: flex; align-items: center; height: 30px; padding-left: 2px; color: var(--sb-fg); }
+.sb-item.on .ic { color: var(--accent); }
+.sb-av { color: inherit; text-decoration: none; }
+
+/* Tela inicial: miniatura real do espaço e estado vazio */
+.mini { position: relative; flex: none; border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.mini svg { display: block; }
+.mini-grupo { fill: rgb(var(--fg-rgb) / .035); stroke: rgb(var(--fg-rgb) / .14); }
+.mini-fio { stroke: rgb(var(--fg-rgb) / .34); }
+.mini-el { fill: var(--surface); stroke: rgb(var(--fg-rgb) / .22); }
+.mini-el.nota { fill: var(--note-bg); }
+.mini-vazio { background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.4px); background-size: 12px 12px; }
+.vazio-casa { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 72px 0; color: var(--text-2); }
+.vazio-casa b { font: 800 20px var(--display); color: var(--text); letter-spacing: -.02em; }
+/* Escuro: textos secundários mais claros, para ler sem esforço */
+[data-theme='dark'], [data-theme='dark'][data-tom='puro'] { --text-2: #D4D4D8; --text-3: #B4B4BC; }
+[data-theme='dark'] .sb, [data-theme='dark'][data-tom='puro'] .sb { --sb-dim: #D4D4D8; }
+
+/* Cores do espaço (painel Fundo e cores) */
+.mini-fio { stroke: var(--line); }
+.cores-esp { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; gap: 10px; width: 292px; }
+.cores-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.cores-volta { border: 0; background: none; color: var(--accent); font: 500 12px var(--font); cursor: pointer; padding: 0; }
+.cores-gr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.cores-it { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px; border-radius: 8px; font: 500 12.5px var(--font); color: var(--text-2); cursor: pointer; }
+.cores-it:hover { background: var(--hover); color: var(--text); }
+.cores-it.on { color: var(--text); }
+.cores-it > span:nth-child(2) { flex: 1; min-width: 0; }
+.cores-sw { position: relative; flex: none; width: 20px; height: 20px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgb(var(--fg-rgb) / .2); overflow: hidden; }
+.cores-sw input { position: absolute; inset: -4px; width: 28px; height: 28px; opacity: 0; cursor: pointer; }
+.cores-it button { border: 0; background: none; color: var(--text-3); display: grid; place-items: center; cursor: pointer; padding: 2px; border-radius: 5px; }
+.cores-it button:hover { color: var(--text); background: var(--hover); }
+.cores-it button svg { width: 12px; height: 12px; }

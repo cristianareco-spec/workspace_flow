@@ -1,4 +1,4 @@
-// Leitor de tela do Trama, adaptado do Copiloto (Cristian Areco, uso autorizado pelo autor).
+// Leitor de tela do trama, adaptado do Copiloto (Cristian Areco, uso autorizado pelo autor).
 // Roda dentro da página (executeJavaScript): lê seções, indicadores, botões, campos, menus e abas
 // com o nome acessível e a posição de cada um, e acha na tela os alvos das explicações.
 // Senhas, cartões e campos sensíveis nunca saem com o valor.
@@ -202,9 +202,9 @@ function reader(opts) {
       C.host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483646;';
       const sh = C.host.attachShadow({ mode: 'closed' });
       sh.innerHTML = `<style>
-        .m{position:fixed;border:2px solid #3A5CCC;border-radius:6px;transition:all .18s;box-sizing:border-box}
+        .m{position:fixed;border:2px solid #FF5A36;border-radius:6px;transition:all .18s;box-sizing:border-box}
         .m.on{border-width:3px;box-shadow:0 0 0 4px rgba(58,92,204,.25),0 0 0 9999px rgba(10,14,25,.32)}
-        .n{position:fixed;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#3A5CCC;color:#fff;font:600 11px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.3)}
+        .n{position:fixed;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#D93A17;color:#fff;font:600 11px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.3)}
         .c{position:fixed;max-width:300px;background:#fff;color:#151922;border-radius:12px;padding:12px 14px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.25);border:1px solid #d5d9e1}
         .c b{display:block;font-size:13px;margin-bottom:4px}
         .c i{font-style:normal;color:#8a90a0;font-size:11px;display:block;margin-top:6px}

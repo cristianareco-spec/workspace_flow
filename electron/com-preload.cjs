@@ -1,6 +1,6 @@
 // Ponte de avisos das conversas (WhatsApp, Slack, Discord, Gmail…), carregada só nas páginas da
 // sessão isolada de conversas. O próprio site decide quando avisar (é o mesmo aviso que ele daria no
-// Chrome): aqui ele chega ao Trama, que mostra o cartão no canto da tela. Nada é lido além do que o
+// Chrome): aqui ele chega ao trama, que mostra o cartão no canto da tela. Nada é lido além do que o
 // site já entrega no aviso (título, texto curto e ícone). Senhas e conversas não passam por aqui.
 const { contextBridge, ipcRenderer } = require('electron');
 
@@ -17,12 +17,12 @@ contextBridge.exposeInMainWorld('__tramaAviso', (id, title, body, icon, tag) => 
   ipcRenderer.sendToHost('trama-aviso', { id: clip(id, 40), title: clip(title, 120), body: clip(body, 280), icon: ic, tag: clip(tag, 80) });
 });
 
-// O Trama pediu para abrir a conversa do aviso: repete o clique do aviso dentro do site.
+// O trama pediu para abrir a conversa do aviso: repete o clique do aviso dentro do site.
 ipcRenderer.on('trama-aviso-click', (_e, id) => {
   contextBridge.executeInMainWorld({ func: (i) => { try { window.__tramaAvisos?.get(i)?.__abrir(); } catch { /* aviso já fechado */ } }, args: [String(id)] });
 });
 
-// Troca a Notification do site por uma que entrega o aviso ao Trama.
+// Troca a Notification do site por uma que entrega o aviso ao trama.
 contextBridge.executeInMainWorld({
   func: () => {
     const send = window.__tramaAviso;
@@ -57,7 +57,7 @@ contextBridge.executeInMainWorld({
     if (window.ServiceWorkerRegistration) {
       window.ServiceWorkerRegistration.prototype.showNotification = function (title, opts) { new TramaNotification(title, opts); return Promise.resolve(); };
     }
-    // Quem pergunta pela permissão ouve "concedida" (o Trama controla o que aparece).
+    // Quem pergunta pela permissão ouve "concedida" (o trama controla o que aparece).
     const q = navigator.permissions?.query?.bind(navigator.permissions);
     if (q) navigator.permissions.query = (d) => (d && d.name === 'notifications' ? Promise.resolve({ state: 'granted', status: 'granted', onchange: null, addEventListener() {}, removeEventListener() {} }) : q(d));
   },

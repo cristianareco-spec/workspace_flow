@@ -1,7 +1,7 @@
 /**
  * Automações no quadro (n8n): catálogo dos passos mais usados e a conversão quadro ↔ fluxo do n8n.
  *
- * O Trama desenha e organiza a automação; quem executa é o n8n da própria pessoa (Cloud ou local).
+ * O trama desenha e organiza a automação; quem executa é o n8n da própria pessoa (Cloud ou local).
  * Cada passo do quadro guarda o tipo do nó do n8n e os parâmetros dele, então um fluxo importado do
  * n8n volta para o n8n do mesmo jeito (ida e volta sem perder nada).
  */

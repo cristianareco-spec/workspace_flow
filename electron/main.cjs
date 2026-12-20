@@ -13,7 +13,7 @@ const ai = require('./ai.cjs');
 const { chatTurn, explainPage } = require('./chat.cjs');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
-// O navegador do Trama se apresenta como um navegador comum (logins do Google, bancos etc.).
+// O navegador do trama se apresenta como um navegador comum (logins do Google, bancos etc.).
 require('./identity.cjs').setup('persist:trama-navegador');
 
 protocol.registerSchemesAsPrivileged([
@@ -262,7 +262,7 @@ ipcMain.on('mcp:reply', (_e, id, ok, result) => {
 });
 function askRenderer(tool, args) {
   const win = mainWin;
-  if (!win || win.isDestroyed()) return Promise.reject(new Error('A janela do Trama não está aberta.'));
+  if (!win || win.isDestroyed()) return Promise.reject(new Error('A janela do trama não está aberta.'));
   const id = crypto.randomUUID();
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject });
@@ -316,14 +316,14 @@ ipcMain.handle('mcp:installClaudeDesktop', () => {
 
 /* ---------- Janela ---------- */
 const OVERLAY = {
-  light: { color: '#00000000', symbolColor: '#161B26', height: 48 },
-  dark: { color: '#00000000', symbolColor: '#F5F6F8', height: 48 },
+  light: { color: '#00000000', symbolColor: '#0A0A0A', height: 48 },
+  dark: { color: '#00000000', symbolColor: '#FAFAFA', height: 48 },
 };
 ipcMain.on('win:theme', (e, theme, puro) => {
   const win = BrowserWindow.fromWebContents(e.sender);
   if (!win || process.platform === 'darwin') return;
   try { win.setTitleBarOverlay(OVERLAY[theme === 'dark' ? 'dark' : 'light']); } catch { /* janela sem overlay */ }
-  win.setBackgroundColor(theme === 'dark' ? (puro ? '#000000' : '#0B0E14') : (puro ? '#FFFFFF' : '#F5F6F8'));
+  win.setBackgroundColor(theme === 'dark' ? (puro ? '#000000' : '#0A0A0A') : (puro ? '#FFFFFF' : '#FAFAFA'));
 });
 /* ---------- Navegador interno e gravação de tela ---------- */
 let mainWin = null;
@@ -358,7 +358,7 @@ function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 640,
-    backgroundColor: '#F5F6F8',
+    backgroundColor: '#FAFAFA',
     show: false,
     autoHideMenuBar: true,
     // Sem barra de título do sistema: os botões de janela ficam sobre o app, na cor do tema.
@@ -391,7 +391,7 @@ function createWindow() {
   return win;
 }
 
-/** Links e páginas que o Windows manda abrir quando o Trama é o navegador padrão. */
+/** Links e páginas que o Windows manda abrir quando o trama é o navegador padrão. */
 function linkFromArgs(argv) {
   const args = argv.slice(1);
   for (const a of args) {
@@ -407,7 +407,7 @@ app.on('second-instance', (_e, argv) => {
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
 });
 ipcMain.handle('browser:makeDefault', async () => {
-  // O Windows só deixa a própria pessoa escolher o navegador padrão: abrimos a tela certa já no Trama.
+  // O Windows só deixa a própria pessoa escolher o navegador padrão: abrimos a tela certa já no trama.
   if (process.platform === 'win32') {
     await shell.openExternal('ms-settings:defaultapps?registeredAppUser=Trama').catch(() => shell.openExternal('ms-settings:defaultapps'));
     return 'settings';
@@ -441,7 +441,7 @@ app.whenReady().then(() => {
   const link = linkFromArgs(process.argv);
   if (link) browser.open(link);
 });
-// macOS: links abertos com o Trama como navegador.
+// macOS: links abertos com o trama como navegador.
 app.on('open-url', (e, url) => { e.preventDefault(); app.whenReady().then(() => browser.open(url)); });
 app.on('before-quit', () => {
   flush();

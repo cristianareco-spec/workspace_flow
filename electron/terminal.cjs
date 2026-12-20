@@ -5,11 +5,11 @@
 // abrem o programa oficial de cada IA, que já está logado com a conta da pessoa.
 //
 // Segurança:
-// - Só a janela principal do Trama fala com os terminais (checagem do remetente em cada chamada).
+// - Só a janela principal do trama fala com os terminais (checagem do remetente em cada chamada).
 // - Nada começa sozinho: o terminal só abre quando a pessoa clica em Iniciar no card. A IA do
 //   chat pode desenhar um card de terminal, mas não consegue iniciá-lo nem digitar nele.
 // - O comando inicial vem de uma lista fixa (atalhos); o resto é a pessoa digitando.
-// - O histórico de cada terminal fica só neste computador, na pasta de dados do Trama
+// - O histórico de cada terminal fica só neste computador, na pasta de dados do trama
 //   (terminais/*.log), e o card tem o botão Apagar histórico.
 const fs = require('node:fs');
 const os = require('node:os');
@@ -48,7 +48,7 @@ const PRESETS = {
   antigravity: { name: 'Antigravity (agy)', cmd: 'agy', bin: 'agy' },
   npm: { name: 'npm run dev', cmd: 'npm run dev', bin: 'npm' },
   gh: { name: 'GitHub CLI (login)', cmd: 'gh auth login', bin: 'gh' },
-  // n8n no próprio computador (instalado pela pessoa via npm; o Trama não embute o n8n).
+  // n8n no próprio computador (instalado pela pessoa via npm; o trama não embute o n8n).
   // Traz para este computador uma sessão do Claude Code que está rodando na nuvem (a pessoa escolhe qual na lista).
   teleport: { name: 'Claude Code: trazer sessão da nuvem', cmd: 'claude --teleport', bin: 'claude' },
   n8n: { name: 'n8n neste computador', cmd: 'npx n8n', bin: 'npx' },

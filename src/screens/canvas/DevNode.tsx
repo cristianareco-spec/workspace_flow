@@ -72,7 +72,7 @@ function AgenteBody({ id, d }: { id: string; d: DevData }) {
   useEffect(() => desktop?.agents.onDelta((rid, delta) => { if (rid === runId.current) setLive((s) => s + delta); }), []);
   const run = async () => {
     if (!meta.run) return;
-    if (!desktop) { update(id, { status: 'Só no app de desktop', out: 'Rodar agentes usa o Claude Code, o Codex ou o Gemini CLI instalados no computador. Abra o Trama para desktop.' }); return; }
+    if (!desktop) { update(id, { status: 'Só no app de desktop', out: 'Rodar agentes usa o Claude Code, o Codex ou o Gemini CLI instalados no computador. Abra o trama para desktop.' }); return; }
     runId.current = `ag-${Date.now().toString(36)}`;
     setBusy(true); setLive(''); update(id, { status: 'Rodando' });
     try {

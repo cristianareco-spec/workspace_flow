@@ -41,7 +41,7 @@ type Bridge = {
     open: (url?: string) => Promise<void>;
     /** Abre o link no navegador padrão do computador (Chrome, Edge…). Só https. */
     external: (url: string) => Promise<void>;
-    /** Abre a tela do sistema para escolher o Trama como navegador padrão (Windows) ou registra direto (macOS/Linux). */
+    /** Abre a tela do sistema para escolher o trama como navegador padrão (Windows) ou registra direto (macOS/Linux). */
     makeDefault: () => Promise<'settings' | 'ok' | 'fail'>;
     capture: (req: { url: string; width?: number }) => Promise<{ file: string; title: string; width: number; height: number }>;
     onCaptured: (cb: (shot: { file: string; title: string; url: string; width: number; height: number }) => void) => () => void;
@@ -71,9 +71,9 @@ type Bridge = {
     sources: () => Promise<{ id: string; name: string; thumb: string; screen: boolean }[]>;
     choose: (id: string) => Promise<void>;
   };
-  /** Contas conectadas no navegador do Trama (a senha nunca passa pelo Trama). */
+  /** Contas conectadas no navegador do trama (a senha nunca passa pelo trama). */
   accounts: {
-    /** null = o login é dentro da página (QR code), o Trama não sabe pelos cookies. */
+    /** null = o login é dentro da página (QR code), o trama não sabe pelos cookies. */
     status: () => Promise<Record<string, boolean | null>>;
     connect: (id: string) => Promise<unknown>;
     /** Pedido para abrir o painel Conversas numa conta (vem de Ajustes → Contas). */
@@ -307,7 +307,7 @@ export async function exportText(name: string, content: string, type = 'applicat
 
 /** Abre um arquivo de texto escolhido pela pessoa. */
 export function importText(ext: string[]): Promise<string | null> {
-  if (desktop) return desktop.app.importFile([{ name: 'Trama', extensions: ext }]);
+  if (desktop) return desktop.app.importFile([{ name: 'trama', extensions: ext }]);
   return new Promise((res) => {
     const i = document.createElement('input');
     i.type = 'file';

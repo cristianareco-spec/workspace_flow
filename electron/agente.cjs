@@ -1,6 +1,6 @@
 // Portão dos agentes (0.20): antes de uma IA ler, editar ou rodar um projeto, a pessoa responde
 // numa janela do sistema. A tela do app e a IA não conseguem clicar nessa janela.
-// A permissão vale para aquela pasta, só até fechar o Trama. Nada fica gravado.
+// A permissão vale para aquela pasta, só até fechar o trama. Nada fica gravado.
 const path = require('node:path');
 
 const ACOES = {
@@ -8,7 +8,7 @@ const ACOES = {
   editar: { titulo: 'Deixar a IA editar este projeto?', oque: 'ler e ALTERAR arquivos de código', botao: 'Permitir edição' },
   rodar: { titulo: 'Deixar a IA rodar este projeto?', oque: 'abrir um terminal e rodar o projeto neste computador', botao: 'Permitir rodar' },
 };
-const QUEM = { app: 'A IA do chat do Trama', mcp: 'Uma IA de fora do Trama (Claude Desktop ou outro agente conectado)' };
+const QUEM = { app: 'A IA do chat do trama', mcp: 'Uma IA de fora do trama (Claude Desktop ou outro agente conectado)' };
 
 function valida(root) {
   const r = String(root ?? '');
@@ -37,7 +37,7 @@ function create({ confirm, agora = () => Date.now() }) {
     const ok = await confirm({
       titulo: a.titulo,
       mensagem: `${QUEM[quem] ?? QUEM.mcp} quer ${a.oque} em:`,
-      detalhe: `${r}\n\nVale só para esta pasta, até você fechar o Trama.\nArquivos de chaves e senhas (.env, certificados) ficam sempre de fora.${acao === 'editar' ? '\nAntes da primeira alteração o Trama cria um ponto de restauração.' : ''}`,
+      detalhe: `${r}\n\nVale só para esta pasta, até você fechar o trama.\nArquivos de chaves e senhas (.env, certificados) ficam sempre de fora.${acao === 'editar' ? '\nAntes da primeira alteração o trama cria um ponto de restauração.' : ''}`,
       botao: a.botao,
     });
     if (!ok) { negado.set(k, agora()); return false; }
@@ -56,7 +56,7 @@ function setup({ getMain }) {
   const api = create({
     confirm: async ({ titulo, mensagem, detalhe, botao }) => {
       const win = getMain();
-      const opt = { type: 'warning', title: 'Trama', message: titulo, detail: `${mensagem}\n${detalhe}`, buttons: ['Recusar', botao], defaultId: 0, cancelId: 0, noLink: true };
+      const opt = { type: 'warning', title: 'trama', message: titulo, detail: `${mensagem}\n${detalhe}`, buttons: ['Recusar', botao], defaultId: 0, cancelId: 0, noLink: true };
       const r = win && !win.isDestroyed() ? await dialog.showMessageBox(win, opt) : await dialog.showMessageBox(opt);
       return r.response === 1;
     },

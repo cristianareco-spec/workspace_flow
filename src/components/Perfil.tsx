@@ -3,7 +3,7 @@
  * os espaços em que trabalha (para abrir e acompanhar), o que fez por último e por onde conversar.
  *
  * Nada aqui é de enfeite: espaços, etapas e atividade vêm do que está guardado neste computador.
- * Quando o Trama tiver sincronização de equipe, estes mesmos campos passam a vir da conta da empresa.
+ * Quando o trama tiver sincronização de equipe, estes mesmos campos passam a vir da conta da empresa.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';

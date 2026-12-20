@@ -13,7 +13,7 @@ export const ROLE_HINT: Record<Role, string> = {
   editor: 'Cria e edita espaços; não mexe na equipe.',
   leitor: 'Só vê os espaços, sem editar.',
 };
-/** PIN guardado embaralhado (PBKDF2): o Trama nunca guarda o PIN em texto. */
+/** PIN guardado embaralhado (PBKDF2): o trama nunca guarda o PIN em texto. */
 export type PinHash = { h: string; s: string };
 export type Person = {
   name: string; role?: Role; pin?: PinHash;
@@ -265,6 +265,8 @@ export type Space = {
   arquivado?: string;
   /** Reservado: só o dono do espaço, o Dono e os Admins veem e abrem. É organização neste computador, não criptografia. */
   reservado?: boolean;
+  /** Cores próprias deste espaço (destaque, setas e cada tipo de elemento). Vazio = paleta do trama. */
+  cores?: import('./cores').CoresEspaco;
   /** Veio dos dados de demonstração. */
   exemplo?: boolean;
   /** Proporções da miniatura (contagem de cards por fase ou etapas da trilha) */

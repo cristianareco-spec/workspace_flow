@@ -2,7 +2,7 @@
  * Senha em arquivo exportado (0.23).
  *
  * O conteúdo é cifrado com AES-GCM de 256 bits. A chave sai da senha por PBKDF2-SHA256 com sal
- * aleatório. Nada disso guarda a senha: sem ela o arquivo não abre, nem no Trama nem no navegador.
+ * aleatório. Nada disso guarda a senha: sem ela o arquivo não abre, nem no trama nem no navegador.
  * Usa só a Web Crypto, que existe no app, no navegador e no Node dos testes.
  *
  * O mesmo algoritmo está escrito em JavaScript puro dentro do HTML exportado (ver manualHtml.ts),

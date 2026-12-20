@@ -4,6 +4,7 @@
  *
  * Tudo acontece neste computador: nada é enviado para servidor. A senha nunca é guardada.
  */
+import { limparCores } from '../data/cores';
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { Icon } from './ui';
@@ -15,7 +16,7 @@ import { ARQ, higienizar, lerArquivo, validarPacote, type Pacote, type Quadro } 
 import type { Board, Space, SpaceKind } from '../data/types';
 import { importText, storeFile } from '../platform';
 
-/** Elementos que este Trama sabe desenhar. O que vier fora desta lista não entra na importação. */
+/** Elementos que este trama sabe desenhar. O que vier fora desta lista não entra na importação. */
 export const TIPOS = new Set(['phase', 'step', 'decision', 'milestone', 'note', 'text', 'doc', 'image', 'media', 'link', 'checklist', 'shape', 'draw', 'line', 'web', 'table', 'lanes', 'room', 'opening', 'card', 'hub', 'app', 'group', 'pin', 'widget', 'build', 'embed', 'canteiro', 'cena', 'dev']);
 
 const IMG_MAX = 6_000_000, TOTAL_MAX = 60_000_000;
@@ -67,8 +68,8 @@ export async function montarPacote(space: Space, mapa?: Blob | null): Promise<{ 
   if (mapa && mapa.size < IMG_MAX) { try { arquivos.mapa = await lerData(mapa); } catch { /* sem mapa */ } }
   const pessoas: Record<string, string> = {};
   for (const [id, p] of Object.entries(st.people)) pessoas[id] = p.name;
-  const { id, name, kind, tipo, meta, sub: linha, thumb } = space;
-  return { pacote: { formato: 'trama-espaco', versao: 2, exportadoEm: new Date().toISOString(), space: { id, name, kind, tipo, meta, sub: linha, thumb }, board, sub, pessoas, arquivos }, fora };
+  const { id, name, kind, tipo, meta, sub: linha, thumb, cores } = space;
+  return { pacote: { formato: 'trama-espaco', versao: 2, exportadoEm: new Date().toISOString(), space: { id, name, kind, tipo, meta, sub: linha, thumb, ...(limparCores(cores) ? { cores: limparCores(cores) } : {}) }, board, sub, pessoas, arquivos }, fora };
 }
 
 /* ---------- Pedido de senha ao importar ---------- */
@@ -132,13 +133,13 @@ export async function importarEspaco(say: (t: string, importante: boolean) => vo
     const sp = p.space as Record<string, unknown>;
     const texto2 = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
     const kind: SpaceKind = sp.kind === 'Trilha' ? 'Trilha' : 'Implantação';
-    const space: Space = { id: p.space.id, name: nome, kind, owner: st.me, meta: texto2(sp.meta, 80) || 'IMPORTADO', sub: texto2(sp.sub, 160), thumb: Array.isArray(sp.thumb) ? sp.thumb.filter((x): x is number => typeof x === 'number' && x >= 0 && x < 1e6).slice(0, 12) : [], ...(texto2(sp.tipo, 40) ? { tipo: texto2(sp.tipo, 40) } : {}) };
+    const space: Space = { id: p.space.id, name: nome, kind, owner: st.me, meta: texto2(sp.meta, 80) || 'IMPORTADO', sub: texto2(sp.sub, 160), thumb: Array.isArray(sp.thumb) ? sp.thumb.filter((x): x is number => typeof x === 'number' && x >= 0 && x < 1e6).slice(0, 12) : [], ...(texto2(sp.tipo, 40) ? { tipo: texto2(sp.tipo, 40) } : {}), ...(limparCores(sp.cores) ? { cores: limparCores(sp.cores) } : {}) };
     const id = st.importSpace(space, p.board as unknown as Board, p.sub as unknown as Record<string, Board>);
     const temCodigo = quadros.some((q) => q.nodes.some((n) => n.type === 'dev'));
     say(temCodigo ? `“${nome}” importado. Os cards de código vieram sem pasta: escolha a pasta do projeto neste computador.` : `“${nome}” importado.`, temCodigo);
     return id;
   } catch (e) {
-    say(e instanceof SyntaxError ? 'Este arquivo não é um espaço exportado do Trama.' : String((e as Error)?.message ?? e), true);
+    say(e instanceof SyntaxError ? 'Este arquivo não é um espaço exportado do trama.' : String((e as Error)?.message ?? e), true);
     return null;
   } finally { carga(null); }
 }

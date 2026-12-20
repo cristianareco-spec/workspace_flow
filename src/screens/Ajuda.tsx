@@ -6,7 +6,7 @@ import { Icon } from '../components/ui';
 import { GUIA } from '../docs/guia';
 
 /** Versões cujos tópicos aparecem como novidade no topo da lista. */
-const NOVAS = ['0.29', '0.30', '0.32'];
+const NOVAS = ['0.29', '0.30', '0.32', '0.33'];
 /** Novidades no topo, da versão mais nova para a mais antiga; o resto na ordem do guia (0.29.1). */
 const ORDEM = [
   ...GUIA.filter((x) => NOVAS.includes(x.version)).sort((a, b) => NOVAS.indexOf(b.version) - NOVAS.indexOf(a.version)),

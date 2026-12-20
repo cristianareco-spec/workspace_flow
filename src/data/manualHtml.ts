@@ -1,8 +1,8 @@
 /**
  * Manual em HTML (0.23): transforma um espaço (fases, etapas, conteúdo e as subtelas de cada etapa)
- * em um único arquivo .html que abre em qualquer navegador, sem internet e sem o Trama.
+ * em um único arquivo .html que abre em qualquer navegador, sem internet e sem o trama.
  *
- * O mesmo arquivo leva os dados do espaço, então quem tem o Trama importa e continua de onde parou.
+ * O mesmo arquivo leva os dados do espaço, então quem tem o trama importa e continua de onde parou.
  * Com senha, tudo (o texto que se lê e os dados) vai cifrado: ver cofreArquivo.ts.
  *
  * Regras de segurança deste arquivo:
@@ -100,7 +100,7 @@ function limparDados(v: unknown, fundo = 0): unknown {
  * Deixa um quadro pronto para sair do computador ou para entrar nele.
  * Tira o que é desta máquina (pasta do projeto, comando que roda sozinho, sessão de terminal) e o que
  * não é dado (funções, endereços que não sejam http(s) ou imagem embutida). `tipos`, quando vem,
- * descarta elementos que este Trama não conhece.
+ * descarta elementos que este trama não conhece.
  */
 export function higienizar(q: unknown, tipos?: Set<string>): Quadro {
   const bruto = (q ?? {}) as { nodes?: unknown; edges?: unknown };
@@ -144,10 +144,10 @@ export function higienizar(q: unknown, tipos?: Set<string>): Quadro {
   return { nodes, edges };
 }
 
-/** Confere e limpa um pacote recebido (de um .trama.json ou de um HTML exportado). Lança se não for um espaço do Trama. */
+/** Confere e limpa um pacote recebido (de um .trama.json ou de um HTML exportado). Lança se não for um espaço do trama. */
 export function validarPacote(v: unknown, tipos?: Set<string>): Pacote {
   const p = v as Partial<Pacote> | null;
-  if (!p || p.formato !== 'trama-espaco' || !p.space || typeof p.space !== 'object' || !p.board) throw new Error('Este arquivo não é um espaço exportado do Trama.');
+  if (!p || p.formato !== 'trama-espaco' || !p.space || typeof p.space !== 'object' || !p.board) throw new Error('Este arquivo não é um espaço exportado do trama.');
   const sp = limparDados(p.space) as Rec;
   const nome = s(sp.name).trim().slice(0, 120) || 'Espaço importado';
   const sub: Record<string, Quadro> = {};
@@ -177,8 +177,8 @@ function bloco(n: No, _p: Pacote): string {
       return `<section class="bl"><h4>${esc(t || 'Checklist')}</h4><ul class="chk">${itens.map((i, k) => `<li><label><input type="checkbox" data-chk="${esc(n.id)}:${k}"${i.done ? ' checked' : ''}><span>${emLinha(s(i.t))}</span></label></li>`).join('')}</ul></section>`;
     }
     case 'image': { const u = linkSeguro(d.url); return img(d.url, t || 'Imagem') || (u ? `<p class="lk"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t || 'Imagem')}</a></p>` : `<p class="falta">Imagem “${esc(t)}” não incluída no arquivo.</p>`); }
-    case 'doc': return `<section class="bl"><h4>${esc(t || 'Documento')}</h4>${s(d.body).trim() ? mdHtml(d.body) : `<p class="falta">Arquivo anexado no Trama${d.pages ? ` (${esc(d.pages)} pág.)` : ''}. Não vai dentro deste HTML.</p>`}</section>`;
-    case 'media': return `<p class="falta">Vídeo ou áudio “${esc(t)}”${d.minutes ? ` (${esc(d.minutes)} min)` : ''}: abra no Trama para assistir.</p>`;
+    case 'doc': return `<section class="bl"><h4>${esc(t || 'Documento')}</h4>${s(d.body).trim() ? mdHtml(d.body) : `<p class="falta">Arquivo anexado no trama${d.pages ? ` (${esc(d.pages)} pág.)` : ''}. Não vai dentro deste HTML.</p>`}</section>`;
+    case 'media': return `<p class="falta">Vídeo ou áudio “${esc(t)}”${d.minutes ? ` (${esc(d.minutes)} min)` : ''}: abra no trama para assistir.</p>`;
     case 'link': { const u = linkSeguro(d.url); return u ? `<p class="lk"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t || u)}</a></p>` : ''; }
     case 'table': {
       const f = (Array.isArray(d.fields) ? d.fields : []) as { n?: unknown; t?: unknown; k?: unknown }[];
@@ -261,7 +261,7 @@ export function corpoHtml(p: Pacote): string {
   const grupos: string[] = [];
   for (const g of pgs) if (!grupos.includes(g.grupo)) grupos.push(g.grupo);
   const menu = grupos.map((g) => `${g ? `<p class="gr">${esc(g)}</p>` : ''}${pgs.filter((x) => x.grupo === g).map((x) => `<a href="#${x.id}" data-ir="${x.id}">${esc(x.nome)}</a>`).join('')}`).join('');
-  return `<nav class="menu" aria-label="Conteúdo"><div class="marca"><b>${esc(p.space.name)}</b><small>Manual gerado no Trama</small></div><input type="search" id="busca" placeholder="Buscar no manual" aria-label="Buscar no manual">${menu}</nav>
+  return `<nav class="menu" aria-label="Conteúdo"><div class="marca"><b>${esc(p.space.name)}</b><small>Manual gerado no trama</small></div><input type="search" id="busca" placeholder="Buscar no manual" aria-label="Buscar no manual">${menu}</nav>
 <main id="conteudo">${pgs.map((x) => `<article class="pg" id="${x.id}" data-nome="${esc(x.curto)}">${x.html}</article>`).join('\n')}
 <div class="pe"><button type="button" id="ant">← Anterior</button><span id="onde"></span><button type="button" id="prox">Próxima →</button></div></main>`;
 }
@@ -408,7 +408,7 @@ export function paginaHtml(p: Pacote, cofre?: Envelope): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="generator" content="Trama">
+<meta name="generator" content="trama">
 <title>${nome}</title>
 <style>${CSS}</style>
 </head>
@@ -426,11 +426,11 @@ ${miolo}
 export function lerArquivo(texto: string): { pacote: unknown } | { cofre: unknown } {
   const t = texto.replace(/^\uFEFF/, '').trimStart();
   if (t.length > 120_000_000) throw new Error('Arquivo grande demais para importar (limite de 120 MB).');
-  if (t.startsWith('{')) { try { return { pacote: JSON.parse(t) }; } catch { throw new Error('Este arquivo não é um espaço exportado do Trama.'); } }
+  if (t.startsWith('{')) { try { return { pacote: JSON.parse(t) }; } catch { throw new Error('Este arquivo não é um espaço exportado do trama.'); } }
   const bloco = (id: string) => { const m = new RegExp(`<script type="application/json" id="${id}">([\\s\\S]*?)</script>`).exec(t); if (!m) return null; try { return JSON.parse(m[1]); } catch { return null; } };
   const cofre = bloco('trama-cofre');
   if (cofre) return { cofre };
   const pacote = bloco('trama-dados');
   if (pacote) return { pacote };
-  throw new Error('Este arquivo não é um espaço exportado do Trama.');
+  throw new Error('Este arquivo não é um espaço exportado do trama.');
 }

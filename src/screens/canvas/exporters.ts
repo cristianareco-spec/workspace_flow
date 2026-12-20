@@ -208,7 +208,7 @@ export function toDrawio(all: TramaNode[], edges: TramaEdge[], name: string): st
   edges.filter((e) => known.has(e.source) && known.has(e.target) && !e.data?.attach).forEach((e) => {
     cells.push(`<mxCell id="${x(e.id)}" value="${x(h(String(e.data?.label ?? '')))}" style="${e.data?.shape === 'curve' ? 'curved=1;' : e.data?.shape === 'straight' ? '' : 'edgeStyle=orthogonalEdgeStyle;rounded=1;'}html=1;endArrow=${e.data?.arrows === 'none' ? 'none' : 'classic'};startArrow=${e.data?.arrows === 'both' ? 'classic' : 'none'};${e.data?.dashed || e.data?.dotted ? 'dashed=1;' : ''}${e.data?.color && e.data.color !== 'acento' ? `strokeColor=${STROKE[e.data.color] ?? '#1A1A18'};` : ''}${e.data?.width ? `strokeWidth=${e.data.width};` : ''}" edge="1" parent="1" source="${x(e.source)}" target="${x(e.target)}"><mxGeometry relative="1" as="geometry"/></mxCell>`);
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<mxfile host="Trama" type="device"><diagram id="trama" name="${x(name)}"><mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join('')}</root></mxGraphModel></diagram></mxfile>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<mxfile host="trama" type="device"><diagram id="trama" name="${x(name)}"><mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join('')}</root></mxGraphModel></diagram></mxfile>\n`;
 }
 
 /* ---------- PDF (uma página com a imagem do quadro) ---------- */
@@ -241,7 +241,7 @@ export async function toPdf(png: Blob, scale = 2, title = 'Trama'): Promise<Blob
   const content = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
   obj(4, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
   obj(5, [`<< /Type /XObject /Subtype /Image /Width ${img.w} /Height ${img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.bytes.length} >>\nstream\n`, img.bytes, '\nendstream']);
-  obj(6, `<< /Title (${safe}) /Producer (Trama) >>`);
+  obj(6, `<< /Title (${safe}) /Producer (trama) >>`);
   const xref = len;
   push(`xref\n0 7\n0000000000 65535 f \n${offsets.slice(1).map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`);
   push(`trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);

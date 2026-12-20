@@ -1,4 +1,4 @@
-// Servidor MCP (stdio) do Trama para o Claude Desktop e outros clientes MCP.
+// Servidor MCP (stdio) do trama para o Claude Desktop e outros clientes MCP.
 // Roda com ELECTRON_RUN_AS_NODE=1 e repassa cada ferramenta para o app aberto (que inicia sozinho se estiver fechado).
 const fs = require('node:fs');
 const path = require('node:path');
@@ -10,7 +10,7 @@ const dataIdx = process.argv.indexOf('--data');
 const DATA = dataIdx > 0 ? process.argv[dataIdx + 1] : path.join(process.env.APPDATA || path.join(require('node:os').homedir(), '.config'), 'Trama');
 const INFO = path.join(DATA, 'mcp.json');
 // Aviso do instalador (ou da atualização automática): durante a instalação este servidor se
-// encerra e não reabre o app, senão o Windows não consegue substituir os arquivos do Trama.
+// encerra e não reabre o app, senão o Windows não consegue substituir os arquivos do trama.
 const UPDATING = path.join(DATA, 'atualizando');
 function updating() {
   try { return Date.now() - fs.statSync(UPDATING).mtimeMs < 15 * 60 * 1000; } catch { return false; }
@@ -39,7 +39,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function callApp(tool, args) {
   let info = readInfo();
   try { if (info) return await post(info, { tool, args }); } catch { /* app fechado */ }
-  if (updating()) throw new Error('O Trama está sendo atualizado. Tente de novo em um minuto.');
+  if (updating()) throw new Error('O trama está sendo atualizado. Tente de novo em um minuto.');
   // Abre o app e espera o canal ficar pronto.
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
@@ -52,7 +52,7 @@ async function callApp(tool, args) {
       return post(next, { tool, args });
     }
   }
-  throw new Error('Não consegui abrir o Trama. Abra o app e tente de novo.');
+  throw new Error('Não consegui abrir o trama. Abra o app e tente de novo.');
 }
 
 function send(msg) { process.stdout.write(JSON.stringify(msg) + '\n'); }

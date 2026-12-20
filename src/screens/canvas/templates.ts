@@ -537,10 +537,10 @@ export const TEMPLATES: Template[] = [
       bed('t1', 0, 0, 'ervilha', 'trelica', { titulo: 'Treliça de fio', trelica: 'fio', largura_cm: 60, comprimento_cm: 180 }),
       bed('t2', 320, 0, 'abobora', 'trelica', { titulo: 'Arco de tela', trelica: 'arco', largura_cm: 90, comprimento_cm: 180 }),
       bed('t3', 640, 0, 'pepino', 'trelica', { titulo: 'Treliça inclinada', trelica: 'inclinada', largura_cm: 60, comprimento_cm: 180 }),
-      bed('t4', 960, 0, 'tomate', 'trelica', { titulo: 'Trama entre estacas', trelica: 'florida', largura_cm: 60, comprimento_cm: 240 }),
+      bed('t4', 960, 0, 'tomate', 'trelica', { titulo: 'trama entre estacas', trelica: 'florida', largura_cm: 60, comprimento_cm: 240 }),
       { tipo: 'tabela', x: 0, y: 420, titulo: 'Qual treliça para qual planta', cor: 'verde', largura: 620, campos: [
         { nome: 'Fio', tipo: 'ervilha, vagem, capuchinha' }, { nome: 'Arco de tela', tipo: 'abóbora, melão, cabaça, pepino, bucha' },
-        { nome: 'Inclinada', tipo: 'pepino, melão pequeno, tomate, tomate-cereja' }, { nome: 'Trama entre estacas', tipo: 'tomate' }] },
+        { nome: 'Inclinada', tipo: 'pepino, melão pequeno, tomate, tomate-cereja' }, { nome: 'trama entre estacas', tipo: 'tomate' }] },
     ],
   },
   {

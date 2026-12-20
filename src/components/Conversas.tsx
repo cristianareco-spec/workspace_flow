@@ -3,10 +3,10 @@
  * ao lado do quadro, logados, enquanto a pessoa monta o fluxo.
  *
  * - No app de desktop cada serviço é a página oficial (web.whatsapp.com, app.slack.com…) num
- *   <webview> do Chromium do Trama. O login é o do próprio serviço (QR code no WhatsApp e no
- *   Telegram). O Trama nunca vê senha nem lê as mensagens.
+ *   <webview> do Chromium do trama. O login é o do próprio serviço (QR code no WhatsApp e no
+ *   Telegram). O trama nunca vê senha nem lê as mensagens.
  * - As conversas usam uma sessão SEPARADA do navegador comum (persist:trama-conversas): cookies e
- *   dados do WhatsApp não se misturam com os outros sites abertos no Trama.
+ *   dados do WhatsApp não se misturam com os outros sites abertos no trama.
  * - Cada página aberta continua carregada quando a pessoa troca de serviço ou fecha o painel:
  *   voltar é instantâneo e as notificações não se perdem.
  */
@@ -97,7 +97,7 @@ function Intro({ s }: { s: Service }) {
     ? ['Abra o WhatsApp no celular', 'Toque em ⋮ ou Configurações → Aparelhos conectados', 'Aponte o celular para o QR code que aparece aqui']
     : s.id === 'telegram'
       ? ['Abra o Telegram no celular', 'Configurações → Dispositivos → Conectar dispositivo', 'Aponte para o QR code que aparece aqui']
-      : [`Clique em Entrar na página oficial do ${s.name}`, 'Use sua conta de sempre (o Trama não vê a senha)', 'Pronto: a sessão fica guardada só neste computador'];
+      : [`Clique em Entrar na página oficial do ${s.name}`, 'Use sua conta de sempre (o trama não vê a senha)', 'Pronto: a sessão fica guardada só neste computador'];
   return (
     <div className="cv-com-intro" style={{ ['--svc' as string]: s.color }}>
       <div className="cv-com-hero">
@@ -116,7 +116,7 @@ function Intro({ s }: { s: Service }) {
       </div>
       <b className="cv-com-h">{qr ? `Conecte o ${s.name} com o QR code` : `Entre no ${s.name}`}</b>
       <ol className="cv-com-steps">{steps.map((t, i) => <li key={i}><u>{i + 1}</u>{t}</li>)}</ol>
-      <p className="cv-com-note"><Icon name="lock" size={13} />{desktop ? 'Sessão isolada só para conversas. O Trama não lê suas mensagens.' : 'Disponível no app de desktop do Trama. Aqui no navegador, abra a página em outra aba.'}</p>
+      <p className="cv-com-note"><Icon name="lock" size={13} />{desktop ? 'Sessão isolada só para conversas. O trama não lê suas mensagens.' : 'Disponível no app de desktop do trama. Aqui no navegador, abra a página em outra aba.'}</p>
       {!desktop && s.home && <a className="btn sm" href={s.home} target="_blank" rel="noreferrer"><Icon name="open" size={13} />Abrir {s.name}</a>}
     </div>
   );
@@ -183,7 +183,7 @@ export function Conversas() {
         <section className="cv-com-main">
           <header className="cv-com-hd" style={{ ['--svc' as string]: cur.color }}>
             <span className="cv-com-dot" />
-            <span className="ell"><b>{cur.name}</b><small>{cur.partition ? 'sessão isolada · só neste computador' : 'conta conectada do navegador do Trama'}</small></span>
+            <span className="ell"><b>{cur.name}</b><small>{cur.partition ? 'sessão isolada · só neste computador' : 'conta conectada do navegador do trama'}</small></span>
             {desktop && <button className="btn g i sm" title="Recarregar" aria-label="Recarregar" onClick={() => setKey((k) => ({ ...k, [cur.id]: (k[cur.id] ?? 0) + 1 }))}><Icon name="reload" size={14} /></button>}
             <button className="btn g i sm" title="Colocar no quadro como card" aria-label="Colocar no quadro como card" onClick={toBoard}><Icon name="frame" size={14} /></button>
             {desktop && <button className="btn g i sm" title="Abrir no Chrome (navegador do computador)" aria-label="Abrir no Chrome" onClick={() => void desktop!.browser.external(cur.home).catch(() => undefined)}><Icon name="open" size={14} /></button>}

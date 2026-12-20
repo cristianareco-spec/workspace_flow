@@ -1,4 +1,4 @@
-// Roda antes dos scripts de cada página do navegador do Trama. Só age no login do Google:
+// Roda antes dos scripts de cada página do navegador do trama. Só age no login do Google:
 // deixa navigator.userAgent, vendor e userAgentData iguais aos de um Firefox (o mesmo que o cabeçalho).
 const { contextBridge } = require('electron');
 

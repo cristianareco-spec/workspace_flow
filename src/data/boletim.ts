@@ -1,5 +1,5 @@
 /**
- * Boletim de atualização (0.32): o sistema mudou. O Trama compara o mapa de antes com o de agora e monta
+ * Boletim de atualização (0.32): o sistema mudou. O trama compara o mapa de antes com o de agora e monta
  * "o que mudou": só as telas que mudaram, com o que é novo, o que trocou de nome ou de lugar e o que saiu,
  * mais uma prova curta só com os pontos novos.
  *

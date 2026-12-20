@@ -3,8 +3,8 @@
  * (Google Docs, Planilhas, Word, Excel, Power BI, Notion, Trello…).
  *
  * Como funciona, sem guardar senha nenhuma: a pessoa entra na própria conta pelo navegador do
- * Trama (a página oficial de login do Google, da Microsoft etc.). A sessão fica no navegador local
- * do Trama, e cada arquivo conectado abre a página oficial do serviço dentro do card, já logada.
+ * trama (a página oficial de login do Google, da Microsoft etc.). A sessão fica no navegador local
+ * do trama, e cada arquivo conectado abre a página oficial do serviço dentro do card, já logada.
  */
 export type AccountId = 'google' | 'microsoft' | 'notion' | 'trello' | 'figma' | 'miro' | 'airtable' | 'atlassian'
   | 'whatsapp' | 'telegram' | 'slack' | 'discord' | 'gather' | 'zoom' | 'instagram' | 'messenger' | 'linkedin';
@@ -16,13 +16,13 @@ export type ServiceId =
 
 export type Account = {
   id: AccountId; name: string; color: string;
-  /** Página oficial de login (abre no navegador do Trama). */
+  /** Página oficial de login (abre no navegador do trama). */
   login: string;
   /** Onde procurar a sessão (cookies) para saber se a conta está conectada. */
   domains: string[];
   cookies: string[];
   note?: string;
-  /** O login acontece dentro da própria página (QR code do WhatsApp, Telegram…): o Trama não tem como saber pelos cookies. */
+  /** O login acontece dentro da própria página (QR code do WhatsApp, Telegram…): o trama não tem como saber pelos cookies. */
   inPage?: boolean;
   /** Sessão separada (as conversas ficam isoladas do navegador comum). */
   partition?: string;
@@ -100,7 +100,7 @@ const globe = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7
 
 export const SERVICES: Service[] = [
   { id: 'whatsapp', name: 'WhatsApp', account: 'whatsapp', color: '#25D366', svg: wa, group: 'Comunicação', partition: COM_PARTITION, home: 'https://web.whatsapp.com/', match: /web\.whatsapp\.com/i, hint: 'Escaneie o QR code uma vez e as conversas ficam abertas ao lado do fluxo.' },
-  { id: 'telegram', name: 'Telegram', account: 'telegram', color: '#229ED9', svg: tg, group: 'Comunicação', partition: COM_PARTITION, home: 'https://web.telegram.org/a/', match: /web\.telegram\.org/i, hint: 'Grupos e canais do Telegram dentro do Trama.' },
+  { id: 'telegram', name: 'Telegram', account: 'telegram', color: '#229ED9', svg: tg, group: 'Comunicação', partition: COM_PARTITION, home: 'https://web.telegram.org/a/', match: /web\.telegram\.org/i, hint: 'Grupos e canais do Telegram dentro do trama.' },
   { id: 'slack', name: 'Slack', account: 'slack', color: '#E01E5A', svg: slack, group: 'Comunicação', partition: COM_PARTITION, home: 'https://app.slack.com/client', match: /slack\.com/i, hint: 'Canais e mensagens do Slack da empresa.' },
   { id: 'discord', name: 'Discord', account: 'discord', color: '#5865F2', svg: discord, group: 'Comunicação', partition: COM_PARTITION, home: 'https://discord.com/app', match: /discord\.com/i, hint: 'Servidores e canais da comunidade.' },
   { id: 'gather', name: 'Gather', account: 'gather', color: '#4E57D9', svg: gather, group: 'Comunicação', partition: COM_PARTITION, home: 'https://app.gather.town/', match: /gather\.town/i, hint: 'Escritório virtual: veja quem está por perto e entre na sala.' },
@@ -109,7 +109,7 @@ export const SERVICES: Service[] = [
   { id: 'messenger', name: 'Messenger', account: 'messenger', color: '#0866FF', svg: msgr, group: 'Comunicação', partition: COM_PARTITION, home: 'https://www.messenger.com/', match: /messenger\.com/i, hint: 'Conversas do Facebook e da página.' },
   { id: 'linkedin', name: 'LinkedIn', account: 'linkedin', color: '#0A66C2', svg: lin, group: 'Comunicação', partition: COM_PARTITION, home: 'https://www.linkedin.com/messaging/', match: /linkedin\.com/i, hint: 'Mensagens e contatos do LinkedIn.' },
   { id: 'gchat', name: 'Google Chat', account: 'google', color: '#00AC47', svg: chatb, group: 'Comunicação', home: 'https://chat.google.com/', match: /chat\.google\.com|mail\.google\.com\/chat/i, hint: 'Conversas e espaços do Google Workspace.' },
-  { id: 'gmeet', name: 'Google Meet', account: 'google', color: '#00897B', svg: meet, group: 'Comunicação', home: 'https://meet.google.com/', match: /meet\.google\.com/i, hint: 'Reuniões com câmera e microfone (o Trama pergunta antes de liberar).' },
+  { id: 'gmeet', name: 'Google Meet', account: 'google', color: '#00897B', svg: meet, group: 'Comunicação', home: 'https://meet.google.com/', match: /meet\.google\.com/i, hint: 'Reuniões com câmera e microfone (o trama pergunta antes de liberar).' },
   { id: 'gmail', name: 'Gmail', account: 'google', color: '#EA4335', svg: mail, group: 'Comunicação', home: 'https://mail.google.com/mail/u/0/', match: /mail\.google\.com/i, hint: 'E-mails ao lado do processo.' },
   { id: 'outlook', name: 'Outlook', account: 'microsoft', color: '#0F6CBD', svg: mail, group: 'Comunicação', home: 'https://outlook.office.com/mail/', match: /outlook\.(office|live)\.com/i, hint: 'E-mail e agenda do Microsoft 365.' },
   { id: 'gdocs', name: 'Google Docs', account: 'google', color: '#4285F4', svg: doc, group: 'Google', home: 'https://docs.google.com/document/u/0/', create: 'https://docs.google.com/document/create', match: /docs\.google\.com\/document/i, hint: 'Documentos com edição completa, comentários e histórico.' },
@@ -129,7 +129,7 @@ export const SERVICES: Service[] = [
   { id: 'trello', name: 'Trello', account: 'trello', color: '#0C66E4', svg: board, group: 'Produtividade', home: 'https://trello.com/', match: /trello\.com/i, hint: 'Quadros do Trello para acompanhar tarefas.' },
   { id: 'jira', name: 'Jira', account: 'atlassian', color: '#0052CC', svg: jira, group: 'Produtividade', home: 'https://home.atlassian.com/', match: /atlassian\.net|jira/i, hint: 'Projetos e chamados do Jira.' },
   { id: 'figma', name: 'Figma', account: 'figma', color: '#A259FF', svg: figma, group: 'Produtividade', home: 'https://www.figma.com/files/recents-and-sharing', match: /figma\.com/i, hint: 'Telas e protótipos do Figma.' },
-  { id: 'miro', name: 'Miro', account: 'miro', color: '#E8B400', svg: miro, group: 'Produtividade', home: 'https://miro.com/app/dashboard/', match: /miro\.com/i, hint: 'Quadros do Miro lado a lado com o Trama.' },
+  { id: 'miro', name: 'Miro', account: 'miro', color: '#E8B400', svg: miro, group: 'Produtividade', home: 'https://miro.com/app/dashboard/', match: /miro\.com/i, hint: 'Quadros do Miro lado a lado com o trama.' },
   { id: 'clickupweb', name: 'ClickUp', color: '#7B68EE', svg: cup, group: 'Produtividade', home: 'https://app.clickup.com/', match: /app\.clickup\.com/i, hint: 'O ClickUp completo dentro do card (para tabela e gráficos, use o card Lista do ClickUp).' },
   { id: 'asana', name: 'Asana', color: '#F06A6A', svg: board, group: 'Produtividade', home: 'https://app.asana.com/', match: /asana\.com/i, hint: 'Projetos e tarefas do Asana.' },
   { id: 'monday', name: 'monday.com', color: '#FF3D57', svg: board, group: 'Produtividade', home: 'https://monday.com/', match: /monday\.com/i, hint: 'Quadros do monday.com.' },

@@ -1,10 +1,10 @@
-// Identidade do navegador do Trama: ele é um Chromium completo e se apresenta como um navegador comum.
+// Identidade do navegador do trama: ele é um Chromium completo e se apresenta como um navegador comum.
 //
 // - Tira "Electron/…" e "trama/…" do user agent em todas as abas e cards (o Google, bancos e outros
 //   sites recusam navegadores que se anunciam como "app embutido").
 // - Na página de login do Google, usa a identidade de um Firefox atual (cabeçalho e JavaScript iguais),
 //   o caminho que o Google aceita para navegadores fora da lista dele. A senha continua indo só para
-//   a página oficial do Google; o Trama não lê nem guarda nada (veja accounts.cjs).
+//   a página oficial do Google; o trama não lê nem guarda nada (veja accounts.cjs).
 const { app, session } = require('electron');
 const path = require('node:path');
 

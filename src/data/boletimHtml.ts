@@ -42,7 +42,7 @@ ${lista ? `<ol class="mus">${lista}</ol>` : ''}${t.dados ? '<p class="obs">A lis
 }
 
 const CSS = `
-:root{--bg:#F6F6F4;--sf:#fff;--tx:#1A1B1F;--t2:#555A66;--t3:#8A8F9B;--bd:#E3E4E8;--ac:#3A5BD9;--acb:#EAF0FF;--novo:#177A4C;--novob:#E4F5EC;--mudou:#9A5B00;--mudoub:#FFF1D6;--saiu:#B3261E;--saiub:#FCE8E6}
+:root{--bg:#FAFAFA;--sf:#fff;--tx:#0A0A0A;--t2:#52525B;--t3:#71717A;--bd:#E7E7E9;--ac:#D93A17;--acb:#FFF3F0;--novo:#177A4C;--novob:#E4F5EC;--mudou:#9A5B00;--mudoub:#FFF1D6;--saiu:#B3261E;--saiub:#FCE8E6}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -161,7 +161,7 @@ export function htmlBoletim(b: Boletim, meta: MetaBol, fotos: Fotos): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="generator" content="Trama">
+<meta name="generator" content="trama">
 <title>${esc(meta.nome)} · O que mudou</title>
 <style>${CSS}</style>
 </head>

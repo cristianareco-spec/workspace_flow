@@ -1,29 +1,36 @@
-/* Tokens do design system. A marca entra por duas variáveis, definidas em src/config.ts:
-   --accent (cor de acento) e --ink / --ink-rgb (cor de tinta). Todo o resto deriva delas. */
+/* Tokens do design system, seguindo o guia da marca trama: coral (#FF5A36) e tinta (#0A0A0A),
+   Nunito para a marca e os títulos, Inter para trabalhar. Uma instalação white-label ainda pode
+   trocar --accent e --ink pelo .env (src/config.ts). */
 :root {
-  --accent: #3A5CCC;
-  --ink: #161B26;
-  --ink-rgb: 22 27 38;
+  /* Marca: o coral do ponto. No claro o acento de trabalho é o coral 600 (texto branco por cima);
+     no escuro é o coral 500 (texto tinta por cima). */
+  --brand: #FF5A36;
+  --coral-50: #FFF3F0; --coral-100: #FFE3DC; --coral-200: #FFC6B8; --coral-300: #FFA08A; --coral-400: #FF7A5C;
+  --coral-500: #FF5A36; --coral-600: #D93A17; --coral-700: #B42F12; --coral-800: #8F2913; --coral-900: #6F2414; --coral-950: #3D0F06;
+  --accent: #D93A17;
+  --accent-fg: #FFFFFF;
+  --ink: #0A0A0A;
+  --ink-rgb: 10 10 10;
   /* Cor de primeiro plano em RGB: tinta no claro, quase branco no escuro (bordas, véus, tintas leves). */
   --fg-rgb: var(--ink-rgb);
   --solid-bg: var(--ink);
   --solid-fg: #fff;
 
   /* Superfícies e texto — tema claro */
-  --canvas: color-mix(in oklab, var(--ink) 4%, white);
+  --canvas: #FAFAFA;
   --dot: rgb(var(--ink-rgb) / 0.10);
   --surface: #FFFFFF;
-  --surface-2: color-mix(in oklab, var(--ink) 8%, white);
+  --surface-2: #F4F4F5;
   --border: rgb(var(--ink-rgb) / 0.12);
   --border-strong: rgb(var(--ink-rgb) / 0.20);
   --text: var(--ink);
-  --text-2: color-mix(in oklab, var(--ink) 76%, white);
-  --text-3: color-mix(in oklab, var(--ink) 66%, white);
-  --avatar: color-mix(in oklab, var(--ink) 14%, white);
+  --text-2: #52525B;
+  --text-3: #71717A;
+  --avatar: #E7E7E9;
   --line: rgb(var(--ink-rgb) / 0.36);
   --hover: rgb(var(--ink-rgb) / 0.06);
   --dim: rgb(var(--ink-rgb) / 0.6);
-  --minimap-mask: rgba(245, 246, 248, 0.55);
+  --minimap-mask: rgba(250, 250, 250, 0.55);
 
   /* Acento */
   --accent-hover: color-mix(in oklab, var(--accent) 86%, black);
@@ -32,13 +39,13 @@
 
   /* Cor por tipo de elemento (só ícone e tag) */
   --k-step: var(--accent);
-  --k-decision: #B54708;
-  --k-milestone: #067647;
-  --k-doc: #B42318;
+  --k-decision: #B45309;
+  --k-milestone: #0E8A43;
+  --k-doc: #E11D48;
   --k-image: #0E7490;
   --k-media: #A3366B;
-  --k-link: #475467;
-  --k-checklist: #3E4784;
+  --k-link: #52525B;
+  --k-checklist: #1F6BFF;
   --k-note: #8A6A00;
   --note-bg: #FFF7DB;
   --note-border: rgba(138, 106, 0, 0.18);
@@ -56,23 +63,26 @@
   --c-amarelo-ln: #C99A06; --c-laranja-ln: #E07020; --c-rosa-ln: #D6336C; --c-roxo-ln: #7C5CE0; --c-azul-ln: #3D6FE0; --c-verde-ln: #1F9D57; --c-cinza-ln: #8A8F98; --c-branco-ln: #B5B9C0;
 
   /* Saúde */
-  --ok: #067647;
-  --warn: #B54708;
-  --crit: #B42318;
-  --ok-bg: rgba(6, 118, 71, 0.08);
-  --warn-bg: rgba(181, 71, 8, 0.08);
-  --crit-bg: rgba(180, 35, 24, 0.08);
+  --ok: #0E8A43;
+  --warn: #B45309;
+  --warn-fill: #F5A524;
+  --crit: #E11D48;
+  --info: #1F6BFF;
+  --ok-bg: rgba(14, 138, 67, 0.08);
+  --warn-bg: rgba(245, 165, 36, 0.14);
+  --crit-bg: rgba(225, 29, 72, 0.08);
 
   /* Tipografia */
-  --font: 'Geist Variable', Geist, system-ui, sans-serif;
+  --font: 'Inter Variable', Inter, system-ui, sans-serif;
+  --display: 'Nunito', 'Inter Variable', system-ui, sans-serif;
   --mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
   --serif: 'Instrument Serif', Georgia, serif;
 
   /* Raios */
   --r-tag: 6px;
-  --r-ctl: 8px;
-  --r-card: 12px;
-  --r-panel: 16px;
+  --r-ctl: 10px;
+  --r-card: 16px;
+  --r-panel: 18px;
 
   /* Elevação */
   --e1: 0 1px 2px rgb(var(--ink-rgb) / 0.06);
@@ -82,37 +92,45 @@
 
   /* Movimento */
   --t-fast: 80ms;
-  --t-click: 140ms;
-  --t-panel: 220ms;
-  --t-camera: 380ms;
+  --t-click: 150ms;
+  --t-panel: 240ms;
+  --t-camera: 400ms;
   --t-open: 520ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0, 0, 0.2, 1);
   --ease-out: cubic-bezier(0.4, 0, 1, 1);
+  /* Curvas e tempo da marca (animações do logo) */
+  --tr-brand: 1100ms;
+  --tr-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --tr-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --tr-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 [data-theme='dark'] {
-  --fg-rgb: 245 246 248;
-  --solid-bg: #F5F6F8;
+  --accent: #FF5A36;
+  --accent-fg: #0A0A0A;
+  --fg-rgb: 250 250 250;
+  --solid-bg: #FAFAFA;
   --solid-fg: var(--ink);
   --k-note: #E8C35A;
-  --k-decision: #F0A060;
-  --k-milestone: #4CC38A;
-  --k-doc: #F07B6E;
+  --k-decision: #F5A524;
+  --k-milestone: #22C55E;
+  --k-doc: #FB7185;
   --k-image: #4CC2DD;
   --k-media: #E57AAE;
-  --k-link: #A9B1C7;
-  --k-checklist: #9AA5F0;
-  --ok: #4CC38A;
-  --warn: #F0A060;
-  --crit: #F07B6E;
-  --ok-bg: rgba(76, 195, 138, 0.12);
-  --warn-bg: rgba(240, 160, 96, 0.12);
-  --crit-bg: rgba(240, 123, 110, 0.12);
+  --k-link: #A1A1AA;
+  --k-checklist: #6B9BFF;
+  --ok: #22C55E;
+  --warn: #F5A524;
+  --crit: #FB7185;
+  --info: #6B9BFF;
+  --ok-bg: rgba(34, 197, 94, 0.12);
+  --warn-bg: rgba(245, 165, 36, 0.12);
+  --crit-bg: rgba(251, 113, 133, 0.12);
   --note-bg: #3A3220;
   --note-border: rgba(232, 195, 90, 0.28);
   --dim: rgba(0, 0, 0, 0.6);
-  --minimap-mask: rgba(11, 14, 20, 0.55);
+  --minimap-mask: rgba(10, 10, 10, 0.55);
   --e1: 0 1px 2px rgba(0, 0, 0, 0.3);
   --e2: 0 4px 12px rgba(0, 0, 0, 0.35);
   --e3: 0 12px 32px rgba(0, 0, 0, 0.45);
@@ -124,19 +142,19 @@
   --c-azul-bg: #1F2A45;    --c-azul-bd: #3A4F85;    --c-azul-fg: #AFC4F5;
   --c-verde-bg: #1D3529;   --c-verde-bd: #36664B;   --c-verde-fg: #A6DDBA;
   --c-amarelo-ln: #E8C24A; --c-laranja-ln: #F59A55; --c-rosa-ln: #F075A0; --c-roxo-ln: #A58BF5; --c-azul-ln: #7AA2F5; --c-verde-ln: #5BC98A; --c-cinza-ln: #8E939C; --c-branco-ln: #D5D8DD;
-  --canvas: color-mix(in oklab, var(--ink) 60%, black);
-  --dot: rgba(245, 246, 248, 0.07);
-  --surface: color-mix(in oklab, var(--ink) 92%, white);
-  --surface-2: color-mix(in oklab, var(--ink) 84%, white);
-  --border: rgba(245, 246, 248, 0.10);
-  --border-strong: rgba(245, 246, 248, 0.18);
-  --text: #F5F6F8;
-  --text-2: #A9B1C7;
-  --text-3: #A9B1C7;
-  --avatar: color-mix(in oklab, var(--ink) 72%, white);
-  --line: rgba(245, 246, 248, 0.32);
-  --hover: rgba(245, 246, 248, 0.06);
-  --accent-hover: color-mix(in oklab, var(--accent) 86%, white);
+  --canvas: #0A0A0A;
+  --dot: rgba(250, 250, 250, 0.08);
+  --surface: #18181B;
+  --surface-2: #27272A;
+  --border: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text: #FAFAFA;
+  --text-2: #A1A1AA;
+  --text-3: #A1A1AA;
+  --avatar: #3F3F46;
+  --line: rgba(255, 255, 255, 0.32);
+  --hover: rgba(255, 255, 255, 0.06);
+  --accent-hover: color-mix(in oklab, var(--accent) 80%, white);
   --accent-bg: color-mix(in srgb, var(--accent) 16%, transparent);
-  --accent-line: color-mix(in oklab, var(--accent) 60%, white);
+  --accent-line: color-mix(in oklab, var(--accent) 80%, white);
 }

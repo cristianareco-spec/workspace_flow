@@ -21,10 +21,10 @@ type Via = 'chave' | 'conta' | 'ajustes' | 'conversas';
 type Tool = {
   id: string; name: string; mark: string; color: string; group: 'Vendas e CRM' | 'Marketing' | 'Trabalho' | 'Conversas' | 'IA e automação';
   what: string; via: Via; secao?: string; label?: string; ph?: string; link?: string;
-  /** O que o Trama passa a poder fazer e o que nunca faz. */
+  /** O que o trama passa a poder fazer e o que nunca faz. */
   can: string[]; never: string[];
 };
-const NEVER_KEY = ['Guardar a chave fora do cofre deste computador', 'Enviar seus dados para um servidor do Trama'];
+const NEVER_KEY = ['Guardar a chave fora do cofre deste computador', 'Enviar seus dados para um servidor do trama'];
 const NEVER_LOGIN = ['Ver ou guardar a sua senha', 'Agir sem você pedir'];
 const TOOLS: Tool[] = [
   { id: 'hubspot', name: 'HubSpot', mark: 'Hs', color: '#FF7A59', group: 'Vendas e CRM', via: 'chave', label: 'Token do app privado', ph: 'pat-…', link: 'https://app.hubspot.com/l/private-apps',
@@ -115,7 +115,7 @@ export function Integrar() {
                 ))}
               </div>
               <h2>Conecte suas ferramentas</h2>
-              <p>Traga para o Trama o que você já usa. Cada conexão mostra o que o Trama pode fazer antes de você aceitar.</p>
+              <p>Traga para o trama o que você já usa. Cada conexão mostra o que o trama pode fazer antes de você aceitar.</p>
               <div className="itg-meter"><i style={{ width: `${(on / TOOLS.length) * 100}%` }} /></div>
               <small>{on} de {TOOLS.length} conectadas</small>
             </aside>
@@ -125,7 +125,7 @@ export function Integrar() {
                 <button className="btn g i" onClick={hide} aria-label="Fechar"><Icon name="x" /></button>
               </header>
               <div className="itg-list">
-                {!desktop && <div className="itg-note"><Icon name="lock" size={15} />As conexões funcionam no app de desktop do Trama. Aqui no navegador você pode ver o que cada uma faz.</div>}
+                {!desktop && <div className="itg-note"><Icon name="lock" size={15} />As conexões funcionam no app de desktop do trama. Aqui no navegador você pode ver o que cada uma faz.</div>}
                 {GROUPS.map((g) => {
                   const items = list.filter((t) => t.group === g);
                   if (!items.length) return null;
@@ -160,7 +160,7 @@ export function Integrar() {
   );
 }
 
-/** Janela "Conectar X ao Trama": o que o Trama passa a poder fazer, o que nunca faz e o passo para conectar. */
+/** Janela "Conectar X ao trama": o que o trama passa a poder fazer, o que nunca faz e o passo para conectar. */
 function Permit({ t, on, close, done, leave }: { t: Tool; on: boolean; close: () => void; done: () => void; leave: () => void }) {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
@@ -176,7 +176,7 @@ function Permit({ t, on, close, done, leave }: { t: Tool; on: boolean; close: ()
     setMsg(''); setBusy(true);
     try {
       if (t.via === 'chave') { await setChave(key.trim()); setKey(''); setOk(true); setMsg('Conectado. A chave ficou guardada no cofre deste computador.'); done(); }
-      else if (t.via === 'conta') { await desktop!.accounts.connect(t.id); setMsg('A página oficial abriu no navegador do Trama. Entre por lá; a sessão fica só neste computador.'); done(); }
+      else if (t.via === 'conta') { await desktop!.accounts.connect(t.id); setMsg('A página oficial abriu no navegador do trama. Entre por lá; a sessão fica só neste computador.'); done(); }
       else if (t.via === 'conversas') { leave(); useConversas.getState().toggle(); }
       else { leave(); live.navigate?.(`/ajustes?secao=${t.secao}`); }
     } catch (e) { setMsg(errText(e)); }
@@ -186,14 +186,14 @@ function Permit({ t, on, close, done, leave }: { t: Tool; on: boolean; close: ()
   const action = t.via === 'chave' ? (on ? 'Trocar a chave' : 'Permitir e conectar') : t.via === 'conta' ? 'Entrar pela página oficial' : t.via === 'conversas' ? 'Abrir Conversas' : 'Abrir em Ajustes';
   return (
     <motion.div className="itg-pback" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <motion.div className="itg-permit" role="dialog" aria-label={`Conectar ${t.name} ao Trama`}
+      <motion.div className="itg-permit" role="dialog" aria-label={`Conectar ${t.name} ao trama`}
         initial={{ opacity: 0, y: 24, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.96 }} transition={{ type: 'spring', stiffness: 380, damping: 28 }}>
         <div className="itg-pair">
           <Mark t={t} size={52} />
           <span className="itg-dots"><i /><i /><i /></span>
           <span className="itg-mark trama" style={{ width: 52, height: 52 }}>T</span>
         </div>
-        <h3>Conectar {t.name} ao Trama</h3>
+        <h3>Conectar {t.name} ao trama</h3>
         <div className="itg-perm">
           <div className="itg-ph">O TRAMA VAI PODER</div>
           {t.can.map((c) => <div key={c} className="itg-pl yes"><span>✓</span>{c}</div>)}

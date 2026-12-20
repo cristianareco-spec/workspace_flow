@@ -46,7 +46,7 @@ const descreve = (it: PageItem) => {
 };
 
 /**
- * Tela ao vivo: o sistema real dentro do Trama, com explicações à esquerda e à direita
+ * Tela ao vivo: o sistema real dentro do trama, com explicações à esquerda e à direita
  * ligadas por linhas a cada botão. Lê a página com o leitor do Copiloto (fusão do bot).
  */
 export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose, onAskAI }: {
@@ -301,7 +301,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
       // Sistema inteiro: pede a tela inicial de novo, para levantar o que está no ar agora e não o que ficou aberto.
       if (tudo && inicio && /^https?:/i.test(inicio)) {
         let r: { url: string; mesma: boolean } | null = null;
-        try { r = await desktop.live.ir(id, inicio, { recarregar: true }); } catch { /* endereço que o Trama não recarrega: segue com a tela como está */ }
+        try { r = await desktop.live.ir(id, inicio, { recarregar: true }); } catch { /* endereço que o trama não recarrega: segue com a tela como está */ }
         // Se o sistema devolveu outra tela (quase sempre o login, com a sessão vencida), para aqui: levantar assim estragaria o mapa.
         if (r && (!r.mesma || chaveTela(r.url) !== chaveTela(inicio))) { setConfMsg('Não deu para levantar: ao recarregar, o sistema abriu outra tela (pode ter pedido login de novo). Entre no sistema, volte à tela inicial e mande mapear outra vez. Nada foi alterado.'); return; }
       }
@@ -467,7 +467,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     const pt = { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
     if (!dentroDe(pt, caixaDoPasso(passo))) { setTr(errou(tr)); setTrMsg({ t: trModo === 'prova' && tr.errosNoPasso + 1 >= 2 ? 'Não é aqui. Veja a marca na tela.' : 'Não é aqui. Tente de novo.', ok: false }); return; }
     setTrFeito(true);
-    if (acao === 'apontar') { setTrMsg({ t: 'Certo! Aqui o Trama não clica de verdade.', ok: true }); window.setTimeout(() => seguir('certo'), 900); return; }
+    if (acao === 'apontar') { setTrMsg({ t: 'Certo! Aqui o trama não clica de verdade.', ok: true }); window.setTimeout(() => seguir('certo'), 900); return; }
     try { if (wc != null) await desktop?.live.click?.(wc, pt.x, pt.y); } catch { /* a página pode ter trocado */ }
     if (acao === 'preencher') { cur?.el?.focus(); setTrMsg({ t: 'Certo! Digite no campo e clique em Próximo.', ok: true }); return; }
     setTrMsg({ t: 'Certo!', ok: true });
@@ -635,7 +635,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
           <span className="mono t3">PASSO {tr.i + 1} DE {notes.length}</span>
           <b>{passo.title || 'Sem título'}</b>
           {passo.text && <p>{passo.text}</p>}
-          {acao !== 'ver' && <div className="tr-faca"><Icon name="target" />{INSTR[acao]} <b>“{passo.target || passo.title}”</b>{acao === 'apontar' ? ' (o Trama não clica de verdade)' : ''}</div>}
+          {acao !== 'ver' && <div className="tr-faca"><Icon name="target" />{INSTR[acao]} <b>“{passo.target || passo.title}”</b>{acao === 'apontar' ? ' (o trama não clica de verdade)' : ''}</div>}
           {trSem && <div className="miss">Não achei este botão na tela agora. Ele pode estar em outra tela ou dentro de um menu.</div>}
           <div className="acts">
             {(acao === 'ver' || (acao === 'preencher' && trFeito)) && <button className="btn sm" onClick={() => seguir('certo')}><Icon name="fwd" />Próximo</button>}
@@ -665,10 +665,10 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
             <button className={trModo === 'guiado' ? 'on' : ''} onClick={() => setTrModo('guiado')} title="Mostra onde clicar em cada passo">Guiado</button>
             <button className={trModo === 'prova' ? 'on' : ''} onClick={() => setTrModo('prova')} title="Não mostra onde clicar: a pessoa precisa saber">Prova</button>
           </div>
-          <p>{trModo === 'guiado' ? 'O Trama mostra onde clicar. Só avança quando a pessoa acerta o lugar.' : 'Sem marcas na tela: a pessoa lê o passo e precisa achar o botão sozinha.'}</p>
+          <p>{trModo === 'guiado' ? 'O trama mostra onde clicar. Só avança quando a pessoa acerta o lugar.' : 'Sem marcas na tela: a pessoa lê o passo e precisa achar o botão sozinha.'}</p>
           <div className="tr-aviso"><Icon name="alert" />Os cliques certos valem no sistema de verdade. Passos marcados como Apontar não clicam.</div>
           <div className="acts"><button className="btn sm" disabled={!desktop || wc == null || !notes.length} onClick={comecarTreino}><Icon name="play" />Começar</button></div>
-          {!desktop && <div className="miss">O treinamento funciona no app de desktop do Trama.</div>}
+          {!desktop && <div className="miss">O treinamento funciona no app de desktop do trama.</div>}
         </div>
       )}
       {feitos.length > 0 && (
@@ -759,7 +759,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
                 style: { width: vw, height: vh, transform: `scale(${zoom})`, transformOrigin: '0 0', visibility: on ? 'visible' : 'hidden', zIndex: on ? 1 : 0 },
               });
             }) : tab?.thumb ? <img src={tab.thumb} alt={tab.title} /> : (
-              <div className="web-empty"><Icon name="monitor" className="lg" /><span>A tela ao vivo funciona no app de desktop do Trama.</span></div>
+              <div className="web-empty"><Icon name="monitor" className="lg" /><span>A tela ao vivo funciona no app de desktop do trama.</span></div>
             )}
             {explain && notes.map((n, i) => {
               const m = markOf(n);

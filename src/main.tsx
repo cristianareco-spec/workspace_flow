@@ -1,12 +1,15 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, HashRouter } from 'react-router-dom';
-import '@fontsource-variable/geist';
+import '@fontsource-variable/inter';
+import '@fontsource/nunito/800.css';
+import '@fontsource/nunito/900.css';
 import '@fontsource-variable/geist-mono';
 import '@fontsource/instrument-serif';
 import '@fontsource/virgil';
 import './index.css';
 import './styles/flow18.css';
+import './styles/marca.css';
 import { applyBrand } from './config';
 import App from './App';
 

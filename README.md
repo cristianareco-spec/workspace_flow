@@ -14,7 +14,7 @@ Copie `.env.example` para `.env` e ajuste. Tudo é opcional.
 | `VITE_APP_MARK` | primeira letra do nome | letra ou sigla do quadrado da marca e do favicon |
 | `VITE_BRAND_ACCENT` | `#3A5CCC` | cor de acento (botões, seleção, etapas, conexões) |
 | `VITE_BRAND_INK` | `#161B26` | cor de tinta; texto, bordas, fundos e sombras derivam dela |
-| `VITE_TEAM_NAME` | Minha equipe | rótulo acima de "Espaços" |
+| `VITE_TEAM_NAME` | (vazio) | rótulo acima do título das telas; sem ele, não aparece |
 | `VITE_USER_NAME` | Você | pessoa usando o app até o login entrar |
 | `VITE_PHASES` | Descoberta, …, Hypercare | fases padrão de um espaço novo |
 | `VITE_DEMO` | true | `false` começa vazio, sem o conteúdo de exemplo |
@@ -402,6 +402,17 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Edição visual** (`canvas/VisualEdit.tsx`, `data/cssPatch.ts`): no card da interface em `localhost`, clicar num elemento, arrastar tamanho, mudar espaços, cores e cantos, ver como celular/tablet/desktop e **Salvar no código** (grava na regra CSS do arquivo; "só no celular" grava em `@media (max-width: 480px)`). Sem regra em arquivo CSS (Tailwind, estilo em linha), monta o pedido para a IA. Só liga em endereços do próprio computador. Testes: `node tests/css-patch-0.19.mjs`, `node tests/visual-0.19.mjs`.
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
+
+## Identidade visual do trama e cores por espaço (0.33, em preparo, não publicada)
+
+- **Marca** (guia da marca): coral `#FF5A36` e tinta `#0A0A0A`; Nunito 800/900 nos títulos e Inter no texto, as duas embutidas (o app segue offline). Tokens em `src/styles/tokens.css`; movimento, entrada e miniatura em `src/styles/marca.css`.
+- **Logo** (`src/components/TramaLogo.tsx`, curvas em `tramaPaths.ts`): wordmark e símbolo "t." em SVG, com as animações do guia (`intro`, `loader`, `pulse`, `hover`) e respeito a "reduzir movimento". O nome se escreve sempre **trama**, em minúsculo.
+- **Abertura** (`src/components/Abertura.tsx`) e **entrada** (`src/screens/Entrar.tsx`): o logo entra grande no meio da tela; na entrada, as pessoas aparecem em seguida. Sem rótulos de papel nem texto de enchimento.
+- **Temas**: claro com acento coral 600 e texto branco; escuro em preto, acento coral 500 e texto tinta (`--accent-fg`). Barra lateral clara no claro e preta no escuro.
+- **Cores por espaço** (`src/data/cores.ts`, painel em `src/components/Fundo.tsx`): `Space.cores` troca destaque, setas e a cor de cada tipo de elemento só naquele espaço. Só aceita `#RRGGBB`.
+- **Tela inicial**: miniatura real do quadro (`src/components/MiniBoard.tsx`), sem "Minha equipe" e sem "Limpar exemplos" (apagar exemplos fica em Ajustes). O app instalado começa vazio; a demonstração web traz os exemplos (`VITE_DEMO` força).
+- White-label continua: com `VITE_APP_NAME`, `VITE_BRAND_LOGO`, `VITE_BRAND_ACCENT` ou `VITE_BRAND_INK` vale a marca da instalação.
+- Teste: `tests/marca-0.33.mjs` (com o preview no ar).
 
 ## Manual do sistema inteiro, CRM vivo e navegador dentro (0.32)
 

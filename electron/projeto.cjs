@@ -201,7 +201,7 @@ function setup({ getMain, userData, remoto }) {
     const base = path.resolve(String(root || ''));
     if (!root || !fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
     if (allowed.has(base)) return base;
-    const r = await dialog.showMessageBox(getMain(), { type: 'question', buttons: ['Permitir', 'Cancelar'], defaultId: 0, cancelId: 1, title: 'Abrir pasta no Trama', message: 'Permitir que o Trama leia e edite arquivos desta pasta?', detail: base });
+    const r = await dialog.showMessageBox(getMain(), { type: 'question', buttons: ['Permitir', 'Cancelar'], defaultId: 0, cancelId: 1, title: 'Abrir pasta no trama', message: 'Permitir que o trama leia e edite arquivos desta pasta?', detail: base });
     if (r.response !== 0) throw new Error('Pasta não liberada.');
     allow(base);
     return base;
@@ -215,7 +215,7 @@ function setup({ getMain, userData, remoto }) {
     const realBase = fs.realpathSync(base);
     if (real !== realBase && !real.startsWith(realBase + path.sep)) throw new Error('Arquivo fora do projeto.');
     const segs = path.relative(base, full).split(path.sep);
-    if (write && segs.some((s) => s === '.git' || s === 'node_modules')) throw new Error('O Trama não escreve em .git nem em node_modules.');
+    if (write && segs.some((s) => s === '.git' || s === 'node_modules')) throw new Error('O trama não escreve em .git nem em node_modules.');
     return full;
   }
   const send = (...a) => { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send(...a); };
@@ -339,7 +339,7 @@ function setup({ getMain, userData, remoto }) {
     await git(base, ['push', '-u', 'origin', st.ramo]);
     return status(base);
   });
-  /** Chaves do projeto: cria o .env a partir do exemplo e garante que ele fica fora do Git. O Trama não lê nem guarda os valores. */
+  /** Chaves do projeto: cria o .env a partir do exemplo e garante que ele fica fora do Git. O trama não lê nem guarda os valores. */
   // Botão Rodar: qual comando sobe este projeto e em que porta a interface aparece.
   ipcMain.handle('proj:run', async (e, root) => { trusted(e); const base = await ensure(root); return require('./rodar.cjs').diagnostico(base); });
   ipcMain.handle('proj:env', async (e, root) => {
@@ -356,7 +356,7 @@ function setup({ getMain, userData, remoto }) {
     const gi = path.join(base, '.gitignore');
     const cur = fs.existsSync(gi) ? await fsp.readFile(gi, 'utf8') : '';
     if (cur.split(/\r?\n/).some((l) => /^\/?\.env(\*|\.\*)?$/.test(l.trim()))) ignorado = true;
-    else if (fs.existsSync(path.join(base, '.git')) || cur) { await fsp.writeFile(gi, cur + (cur && !cur.endsWith('\n') ? '\n' : '') + '# chaves locais (adicionado pelo Trama)\n.env\n', 'utf8'); ignorado = true; protegido = true; }
+    else if (fs.existsSync(path.join(base, '.git')) || cur) { await fsp.writeFile(gi, cur + (cur && !cur.endsWith('\n') ? '\n' : '') + '# chaves locais (adicionado pelo trama)\n.env\n', 'utf8'); ignorado = true; protegido = true; }
     return { arquivo: '.env', criado, ignorado, protegido };
   });
   require('./oficina.cjs').setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick });

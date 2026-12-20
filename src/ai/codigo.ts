@@ -10,7 +10,7 @@ const limpa = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error
 
 /** Pede a permissão à pessoa. Sem o "sim" dela, a ferramenta para aqui. */
 export async function liberar(root: string, acao: 'ler' | 'editar' | 'rodar', via: Via) {
-  if (!desktop?.agente) throw new Error('Ler, editar e rodar código só funciona no app de desktop do Trama.');
+  if (!desktop?.agente) throw new Error('Ler, editar e rodar código só funciona no app de desktop do trama.');
   const ok = await desktop.agente.permitir(root, acao, via);
   if (!ok) throw new Error(`A pessoa não liberou ${acao === 'ler' ? 'a leitura' : acao === 'editar' ? 'a edição' : 'a execução'} deste projeto. Não tente de novo agora: diga o que você faria e peça para ela liberar.`);
 }

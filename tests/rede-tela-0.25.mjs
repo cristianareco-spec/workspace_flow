@@ -48,7 +48,7 @@ if (abriu) {
 // 4. Aparência: preto de verdade, branco de verdade, sem pontos
 const entrar = async () => { await page.goto('http://localhost:4173/'); await page.waitForTimeout(500); await page.locator('a.card.sp').first().click(); await page.waitForTimeout(900); };
 await entrar();
-await page.getByRole('button', { name: 'Fundo do quadro' }).click();
+await page.getByRole('button', { name: 'Fundo e cores' }).click();
 await page.getByRole('radio', { name: 'Preto' }).click(); await page.waitForTimeout(300);
 const fundo = () => page.locator('.canvas-root').first().evaluate((e) => { const s = getComputedStyle(e); return { cor: s.backgroundColor, img: s.backgroundImage }; });
 let f = await fundo();
@@ -64,7 +64,7 @@ await page.screenshot({ path: 'shots/fundo-branco.png' });
 await entrar();
 f = await fundo(); ok(f.cor === 'rgb(255, 255, 255)' && f.img === 'none', 'a aparência devia voltar igual depois de reabrir');
 // rede no preto
-await page.getByRole('button', { name: 'Fundo do quadro' }).click();
+await page.getByRole('button', { name: 'Fundo e cores' }).click();
 await page.getByRole('radio', { name: 'Preto' }).click(); await page.keyboard.press('Escape');
 await page.getByRole('button', { name: 'Rede', exact: true }).click(); await page.waitForTimeout(1500);
 await page.getByRole('button', { name: 'Todos os espaços' }).click(); await page.waitForTimeout(1800);

@@ -432,7 +432,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     addNodes([{ ...n, width: 440 }]);
     window.setTimeout(() => useLiveView.getState().show(n.id, 0), 30);
   }, [rf, makeNode, addNodes]);
-  // Navegador dentro do Trama: "No quadro" vira uma Tela ao vivo com a página que estava aberta.
+  // Navegador dentro do trama: "No quadro" vira uma Tela ao vivo com a página que estava aberta.
   useEffect(() => {
     useNavDentro.setState({ temQuadro: true });
     const h = (e: Event) => {

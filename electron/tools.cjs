@@ -1,4 +1,4 @@
-// Ferramentas que uma IA usa para trabalhar dentro do Trama.
+// Ferramentas que uma IA usa para trabalhar dentro do trama.
 // As mesmas definições servem ao chat do app (Claude, ChatGPT, Gemini) e ao servidor MCP (Claude Desktop).
 // Quem executa é a interface do app (src/ai/tools.ts), que lê e grava os quadros.
 
@@ -247,7 +247,7 @@ const LIGACAO = { type: 'object', properties: {
 const TOOLS = [
   {
     name: 'listar_espacos',
-    description: 'Lista os espaços do Trama (implantações, treinamentos, planejamentos) com id, tipo, fase e quantidade de itens. Também diz o que a pessoa está vendo agora na tela.',
+    description: 'Lista os espaços do trama (implantações, treinamentos, planejamentos) com id, tipo, fase e quantidade de itens. Também diz o que a pessoa está vendo agora na tela.',
     input_schema: { type: 'object', properties: {} },
   },
   {
@@ -347,7 +347,7 @@ const TOOLS = [
   },
   {
     name: 'editar_codigo',
-    description: 'Altera um arquivo do projeto trocando trechos exatos (trocas), ou cria um arquivo novo (conteudo). A pessoa confirma a edição numa janela do sistema e o Trama cria um ponto de restauração antes da primeira alteração. O editor no quadro mostra a mudança na hora. Não altera arquivos de chaves nem workflows.',
+    description: 'Altera um arquivo do projeto trocando trechos exatos (trocas), ou cria um arquivo novo (conteudo). A pessoa confirma a edição numa janela do sistema e o trama cria um ponto de restauração antes da primeira alteração. O editor no quadro mostra a mudança na hora. Não altera arquivos de chaves nem workflows.',
     input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string', description: 'Opcional: id do card que tem a pasta do projeto (arquivos, editor_codigo, ao_vivo). Sem ele, usa o projeto do quadro.' }, arquivo: { type: 'string' },
       trocas: { type: 'array', description: 'Para arquivo existente. Cada "de" precisa aparecer uma única vez no arquivo.', items: { type: 'object', properties: { de: { type: 'string', description: 'Trecho exato atual (copie de ler_codigo, sem os números de linha).' }, por: { type: 'string', description: 'Trecho novo.' } }, required: ['de', 'por'] } },
       conteudo: { type: 'string', description: 'Só para criar um arquivo que ainda não existe.' } }, required: ['espaco_id', 'arquivo'] },
@@ -359,7 +359,7 @@ const TOOLS = [
   },
   {
     name: 'registrar_investigacao',
-    description: 'Raio-X: grava no quadro a resposta de "como isso funciona?" com provas. Cada evidência aponta arquivo, linha e trecho; o Trama confere uma a uma contra o arquivo real e marca as que não batem. Liste em duvidas o que você não conseguiu confirmar. Use depois de ler_codigo e buscar_codigo.',
+    description: 'Raio-X: grava no quadro a resposta de "como isso funciona?" com provas. Cada evidência aponta arquivo, linha e trecho; o trama confere uma a uma contra o arquivo real e marca as que não batem. Liste em duvidas o que você não conseguiu confirmar. Use depois de ler_codigo e buscar_codigo.',
     input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string', description: 'Opcional: id de um card raio_x existente para atualizar, ou do card com a pasta do projeto.' }, titulo: { type: 'string' }, pergunta: { type: 'string' }, alvo: { type: 'string', description: 'O que foi investigado (recurso, tela, fluxo).' }, conclusao: { type: 'string', description: 'Resposta em linguagem simples, 2 a 6 frases.' },
       evidencias: { type: 'array', items: { type: 'object', properties: { arquivo: { type: 'string' }, linha: { type: 'number' }, trecho: { type: 'string', description: 'A linha de código, copiada exata.' }, nota: { type: 'string', description: 'O que essa linha prova.' } }, required: ['arquivo', 'linha', 'trecho'] } },
       duvidas: { type: 'array', items: { type: 'string' }, description: 'O que ainda não se sabe ou não deu para confirmar.' } }, required: ['espaco_id', 'pergunta', 'conclusao'] },
@@ -376,12 +376,12 @@ const TOOLS = [
   },
   {
     name: 'capturar_pagina',
-    description: 'Abre um endereço da web no navegador do Trama (com os logins que a pessoa já fez nele), tira uma foto da tela e coloca como imagem no quadro. Bom para telas de sistemas em treinamentos.',
+    description: 'Abre um endereço da web no navegador do trama (com os logins que a pessoa já fez nele), tira uma foto da tela e coloca como imagem no quadro. Bom para telas de sistemas em treinamentos.',
     input_schema: { type: 'object', properties: { ...where, url: { type: 'string' }, titulo: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, largura_janela: { type: 'number', description: 'Largura da janela em pixels (padrão 1280).' } }, required: ['espaco_id', 'url'] },
   },
   {
     name: 'ler_tela',
-    description: 'Abre uma página do sistema (com os logins do navegador do Trama), lê os elementos reais da tela (botões, abas, filtros, campos, indicadores, seções), com posição relativa (x, y de 0 a 1) e um trecho do texto. Use antes de explicar_tela. Passe url, ou o id de uma tela ao vivo (e a aba).',
+    description: 'Abre uma página do sistema (com os logins do navegador do trama), lê os elementos reais da tela (botões, abas, filtros, campos, indicadores, seções), com posição relativa (x, y de 0 a 1) e um trecho do texto. Use antes de explicar_tela. Passe url, ou o id de uma tela ao vivo (e a aba).',
     input_schema: { type: 'object', properties: { ...where, id: { type: 'string', description: 'Id de um elemento do tipo tela.' }, aba: { type: 'number', description: 'Índice da aba (0 = primeira). Padrão: a aba ativa.' }, url: { type: 'string' }, largura_janela: { type: 'number', description: 'Padrão 1366.' }, altura_janela: { type: 'number', description: 'Padrão 768.' } } },
   },
   {
@@ -409,7 +409,7 @@ const TOOLS = [
   },
 ];
 
-const CHAT_SYSTEM = `Você é o Claude trabalhando dentro do Trama, um app de desktop em canvas para montar implantações de sistemas, treinamentos e planejamentos. A pessoa conversa com você num painel ao lado do quadro.
+const CHAT_SYSTEM = `Você é o Claude trabalhando dentro do trama, um app de desktop em canvas para montar implantações de sistemas, treinamentos e planejamentos. A pessoa conversa com você num painel ao lado do quadro.
 
 Como trabalhar:
 - Você tem liberdade para criar, editar, mover e excluir no quadro com as ferramentas. Faça o trabalho, não descreva o que faria. A pessoa pode desfazer qualquer mudança no app.
@@ -421,7 +421,7 @@ Como trabalhar:
 - Conteúdo de etapas deve vir pronto para usar: objetivo, passo a passo, falas sugeridas, exercício e como verificar.
 - Escreva em português do Brasil, direto e concreto, sem jargão. Responda curto no chat: diga o que fez e o que a pessoa pode olhar.
 - Telas ao vivo (tipo tela): o sistema real embutido no quadro, com mini abas e explicações ao lado de cada botão. Para treinar alguém num sistema web: crie a tela (criar_elementos, tipo tela, com url ou abas), use ler_tela para ver os elementos reais e explicar_tela para escrever as explicações, com alvo igual ao rotulo lido. Explique em ordem de uso, de cima para baixo e da esquerda para a direita, e priorize o que a pessoa vai usar no dia a dia.
-- O Trama serve para qualquer diagrama. Use criar_elementos com organizar (cima-baixo, esquerda-direita, radial, linha, grade) em vez de calcular posições:
+- O trama serve para qualquer diagrama. Use criar_elementos com organizar (cima-baixo, esquerda-direita, radial, linha, grade) em vez de calcular posições:
   • Arquitetura de software e sistemas: formas round com icone (usuario, navegador, celular, api, servidor, banco, cache, fila, evento, funcao, container, nuvem, armazenamento, seguranca, balanceador, pagamento, email, monitoramento, ia, integracao) e detalhe com a tecnologia (ex.: PostgreSQL, RabbitMQ, Stripe). Ligações rotuladas com o protocolo ou a ação (HTTPS, publica pedido, consome). Use cima-baixo: clientes no topo, borda (balanceador, gateway), serviços, dados embaixo. Agrupe camadas ou nuvens com fases (fase com titulo da VPC ou do domínio) quando ajudar.
   • Processos (BPMN simples): um elemento raias com as áreas e os passos com raia = nome da área; forma pill para início/fim, round para atividades, diamond para decisões (ligações Sim/Não). O app põe cada passo na raia certa e em colunas pela ordem do fluxo.
   • Banco de dados (entidades): tipo tabela com campos (pk, fk, uk) e ligações da tabela filha para a mãe com rotulo 1:N ou N:N; organizar grade ou cima-baixo.
@@ -439,7 +439,7 @@ Como trabalhar:
   • Workspace de código: tipo arquivos (explorador da pasta; clicar num arquivo abre um editor ao lado), tipo editor_codigo (editor com destaque de sintaxe; campos pasta e arquivo) tipo sessoes_nuvem (ramos de agentes como Claude e Codex no GitHub; campo repositorio dono/nome) e tipo sessoes_agentes (conversas do Claude Code, Codex, Gemini, Cursor e Antigravity feitas nesta pasta, neste computador: chat, arquivos mexidos e retomar no terminal; campo pasta). Só preencha pasta se a pessoa informou.
   • Agente no código: com um projeto no quadro (card arquivos ou editor_codigo), use listar_arquivos, buscar_codigo e ler_codigo para entender, editar_codigo para alterar (trocas com trecho exato; leia antes) e rodar_projeto para subir e testar. A pessoa libera cada tipo de acesso numa janela do sistema: se ela recusar, não insista. Nunca peça nem escreva chaves, senhas ou tokens; arquivos .env ficam fora do seu alcance.
   • Raio-X (como isso funciona?): investigue com buscar_codigo e ler_codigo e grave com registrar_investigacao: conclusão curta, evidências com arquivo, linha e trecho exato, e duvidas com o que não confirmou. Não afirme nada sem evidência. Para apps sem código-fonte (binários, apps instalados), diga que isso pede o conector REA.
-  • QA: ao testar um sistema ou o próprio Trama, grave cada problema com registrar_achado_qa (um por chamada, com passos, esperado e aconteceu).
+  • QA: ao testar um sistema ou o próprio trama, grave cada problema com registrar_achado_qa (um por chamada, com passos, esperado e aconteceu).
   • Sistema já publicado: tipo ambientes_nuvem (produção, staging e prévias; campo repositorio dono/repo) e tipo banco_dados (base do Supabase, só leitura). A pessoa conecta as contas no próprio card; nunca peça tokens no chat.
   • Desenvolver ao vivo: tipo terminal (ferramenta claude/codex/gemini/cursor/shell/npm/gh) abre um terminal de verdade no card quando a pessoa clica em Iniciar; tipo ao_vivo acompanha a pasta do projeto e desenha sozinho as telas, APIs e tabelas novas; tipo github mostra pull requests, CI e revisões (repositorio dono/nome) e desenha os PRs ligados às telas que eles alteram. Monte "estação de desenvolvimento" com terminal → ao_vivo e github ao lado. Você não inicia terminais nem digita neles.
   • CRM: tipo crm é o funil de vendas no quadro (mesmos campos do notion: colunas com Negócio/title, Etapa/status, Valor/number, Responsável/people; visualizacao quadro). A pessoa conecta HubSpot ou Pipedrive em Ajustes; num modelo mande linhas de exemplo. Ligue gráficos a ele com fonte {p: 'quadro', conta: ref do crm, metrica: somar, campo: 'Valor', agrupar: 'Etapa'}.

@@ -139,7 +139,7 @@ export const acaoDe = (n: Hotspot): Acao => (!n.target && (n.x == null || n.y ==
 export const ACOES: { v: Acao; t: string; d: string }[] = [
   { v: 'clicar', t: 'Clicar', d: 'A pessoa clica no lugar certo e o clique vale no sistema.' },
   { v: 'preencher', t: 'Preencher', d: 'A pessoa clica no campo, digita e avança.' },
-  { v: 'apontar', t: 'Apontar (sem clicar)', d: 'A pessoa mostra onde é, mas o Trama não clica no sistema. Use em botões perigosos, como Excluir.' },
+  { v: 'apontar', t: 'Apontar (sem clicar)', d: 'A pessoa mostra onde é, mas o trama não clica no sistema. Use em botões perigosos, como Excluir.' },
   { v: 'ver', t: 'Só ler', d: 'A pessoa lê a explicação e avança.' },
 ];
 /** O ponto clicado (px da página) está dentro do alvo? Folga de 6 px. */

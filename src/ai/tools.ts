@@ -523,7 +523,7 @@ function notesIn(list: unknown): Hotspot[] {
   });
 }
 const notesOut = (ns: Hotspot[]) => ns.map((n) => ({ titulo: n.title, texto: n.text, ...(n.target ? { alvo: n.target } : {}), ...(n.side ? { lado: n.side === 'left' ? 'esquerda' : 'direita' } : {}) }));
-/** Miniaturas das abas sem foto, em segundo plano (com os logins do navegador do Trama). */
+/** Miniaturas das abas sem foto, em segundo plano (com os logins do navegador do trama). */
 function thumbsLater(key: string, id: string) {
   if (!desktop) return;
   void (async () => {
@@ -1042,7 +1042,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       if (p.root.startsWith('github:')) throw new Error('Este código está no GitHub: não roda neste computador. Veja a prévia no card de Ambientes.');
       const cmd = await desktop!.proj.run(p.root);
       if (!cmd) throw new Error('Não reconheci como rodar este projeto. Peça para a pessoa abrir um terminal e dizer o comando.');
-      if (cmd.falta) throw new Error(`Este projeto precisa de ${cmd.falta === 'node' ? 'Node.js' : cmd.falta}, que não está instalado neste computador. Peça para a pessoa clicar em Rodar no editor: o Trama oferece ${cmd.alternativa ? '"Usar npm" ou ' : ''}instalar o que falta.`);
+      if (cmd.falta) throw new Error(`Este projeto precisa de ${cmd.falta === 'node' ? 'Node.js' : cmd.falta}, que não está instalado neste computador. Peça para a pessoa clicar em Rodar no editor: o trama oferece ${cmd.alternativa ? '"Usar npm" ou ' : ''}instalar o que falta.`);
       const ja = t.board.nodes.find((n) => n.type === 'dev' && (n.data as DevData).kind === 'terminal' && (n.data as DevData).preset === 'rodar' && (n.data as DevData).root === p.root);
       let tid = ja?.id;
       if (!ja) {
@@ -1108,7 +1108,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       return { output: { id: node.id, titulo: (node.data as Rec).title }, summary: `Capturou ${String((node.data as Rec).title)}` };
     }
     case 'ler_tela': {
-      if (!desktop) throw new Error('Ler telas de sistemas só funciona no app de desktop do Trama.');
+      if (!desktop) throw new Error('Ler telas de sistemas só funciona no app de desktop do trama.');
       let url = str(args.url);
       let t: ReturnType<typeof target> | null = null;
       let node: TramaNode | undefined, tabIx = 0;

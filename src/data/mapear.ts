@@ -1,8 +1,8 @@
 /**
- * Mapa do sistema (0.32): o Trama percorre as telas de um sistema em que a pessoa já entrou e levanta
+ * Mapa do sistema (0.32): o trama percorre as telas de um sistema em que a pessoa já entrou e levanta
  * TUDO o que existe em cada uma (seções, campos, botões, abas, links), sem resumir.
  *
- * Segurança: o levantamento é só leitura. O Trama muda de tela apenas por endereço (como digitar na barra),
+ * Segurança: o levantamento é só leitura. O trama muda de tela apenas por endereço (como digitar na barra),
  * nunca clica em botão, nunca preenche campo, e pula qualquer endereço que pareça sair, apagar ou baixar.
  * Regras puras, sem tela.
  */

@@ -23,6 +23,8 @@ import Pessoas from './screens/Pessoas';
 import Ajustes from './screens/Ajustes';
 import Ajuda from './screens/Ajuda';
 import Entrar from './screens/Entrar';
+import { Abertura } from './components/Abertura';
+import { marcaPadrao } from './config';
 import { Integrar } from './screens/Integrar';
 import { ProjetoLoader } from './components/ProjetoLoader';
 import { SenhaImportar } from './components/TrocaEspaco';
@@ -64,6 +66,7 @@ export default function App() {
   if (gate) return <><Entrar /><Notice /></>;
   return (
     <>
+      {marcaPadrao && <Abertura />}
       <Routes>
         <Route path="/" element={<Espacos />} />
         <Route path="/espacos/:id" element={<CanvasRoute />} />

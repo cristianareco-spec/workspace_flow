@@ -392,7 +392,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
     openTab(f); setQuick('');
   };
   const cycle = (dir: number) => { const l = tabs.filter((t) => t !== (fp === 1 ? file : file2)); if (l.length > 1) openTab(l[(l.indexOf(active) + dir + l.length) % l.length]); };
-  /** Pede à IA do Trama para explicar o trecho selecionado (ou o arquivo), em linguagem simples. */
+  /** Pede à IA do trama para explicar o trecho selecionado (ou o arquivo), em linguagem simples. */
   const explicar = () => {
     const st = stateOf(active); if (!st) return;
     const m = st.selection.main, sel = m.from !== m.to ? st.sliceDoc(m.from, m.to) : st.doc.toString();
@@ -471,7 +471,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
         {active && <button className="cd-btn" title="Explicar este código com a IA (ou só o trecho selecionado)" aria-label="Explicar com a IA" onClick={explicar}><Icon name="spark" size={14} /></button>}
         {active && <button className={`cd-btn${vivo ? ' on' : ''}`} title="Rodar passo a passo (F5): para nas bolinhas vermelhas (clique no número da linha para marcar)" aria-label="Depurar" onClick={() => void depurar()}><Icon name="route" size={14} /></button>}
         <button className="cd-btn" title="Terminal nesta pasta" aria-label="Terminal nesta pasta" onClick={terminal}><Icon name="terminal" size={14} /></button>
-        <button className="cd-btn cd-run" title="Rodar o projeto: o Trama descobre o comando certo, abre o terminal e a interface" aria-label="Rodar o projeto" onClick={() => void rodar()}><Icon name="play" size={14} /></button>
+        <button className="cd-btn cd-run" title="Rodar o projeto: o trama descobre o comando certo, abre o terminal e a interface" aria-label="Rodar o projeto" onClick={() => void rodar()}><Icon name="play" size={14} /></button>
         <button className="cd-btn" title="Ver a interface ao lado (navegador no localhost)" aria-label="Ver a interface" onClick={() => void verInterface()}><Icon name="globe" size={14} /></button>
         {active && <button className="cd-btn" title="Recarregar este arquivo do disco" aria-label="Recarregar" onClick={() => { if (!buf?.dirty || window.confirm('Descartar as alterações e recarregar do disco?')) void show(shown.current.indexOf(active) === 1 ? 1 : 0, active, true); }}><Icon name="history" size={14} /></button>}
         <button className={`cd-save${dirtyN ? ' on' : ''}`} onClick={() => void save(dirtyN > 1)} disabled={!dirtyN} title={dirtyN > 1 ? 'Salvar todos (Ctrl+Shift+S)' : 'Salvar (Ctrl+S)'}>{dirtyN > 1 ? `Salvar ${dirtyN}` : 'Salvar'}</button>
@@ -498,7 +498,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
           <ul>
             {diag.checks?.node != null && <li className={diag.checks.node ? 'ok' : 'no'}>Node.js {diag.checks.node ? 'instalado' : 'não encontrado'}</li>}
             {diag.checks?.gerenciador != null && <li className={diag.checks.gerenciador ? 'ok' : 'no'}>{diag.gerenciador} {diag.checks.gerenciador ? 'instalado' : 'não encontrado (o projeto usa este gerenciador)'}</li>}
-            {diag.checks?.dependencias != null && <li className={diag.checks.dependencias ? 'ok' : 'av'}>Dependências {diag.checks.dependencias ? 'instaladas' : 'ainda não instaladas (o Trama instala antes de rodar)'}</li>}
+            {diag.checks?.dependencias != null && <li className={diag.checks.dependencias ? 'ok' : 'av'}>Dependências {diag.checks.dependencias ? 'instaladas' : 'ainda não instaladas (o trama instala antes de rodar)'}</li>}
             {diag.checks && <li className={diag.checks.portaLivre ? 'ok' : 'no'}>Porta {diag.porta} {diag.checks.portaLivre ? 'livre' : 'ocupada: talvez o projeto já esteja rodando em outro terminal'}</li>}
           </ul>
           <div>

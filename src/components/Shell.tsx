@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
-import { config } from '../config';
+import { config, marcaPadrao } from '../config';
+import { TramaLogo } from './TramaLogo';
 import { BrandLogo } from './Brand';
 import { useMyRole } from '../data/account';
 import { ROLE_LABEL } from '../data/types';
@@ -62,8 +63,12 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
     <div style={{ display: 'flex', height: '100vh', background: 'var(--canvas)' }} onKeyDown={onKeyDown}>
       <motion.nav aria-label="Principal" className={`sb${wide ? ' wide' : ''}`} initial={false} animate={{ width: wide ? 244 : 68 }} transition={reduce ? { duration: 0 } : SPRING}>
         <div className="sb-top">
-          <BrandLogo size={30} />
-          {wide && <motion.b className="sb-brand ell" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{config.name}</motion.b>}
+          {marcaPadrao && wide
+            ? <motion.span className="sb-marca trama-hover-zone" initial={{ opacity: 0 }} animate={{ opacity: 1 }}><TramaLogo height={22} /></motion.span>
+            : <>
+              <span className="trama-hover-zone" style={{ display: 'flex' }}><BrandLogo size={30} /></span>
+              {wide && <motion.b className="sb-brand ell" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{config.name}</motion.b>}
+            </>}
           <button className="sb-flip" onClick={flip} aria-label={wide ? 'Recolher a barra' : 'Abrir a barra'} title={wide ? 'Recolher' : 'Abrir'}>
             <motion.span animate={{ rotate: wide ? 180 : 0 }} transition={SPRING} style={{ display: 'grid' }}><Icon name="chev-r" size={14} /></motion.span>
           </button>
@@ -123,8 +128,8 @@ export function PageHeader({ title, actions }: { title: string; actions?: ReactN
   return (
     <header className="row page-hd" style={{ height: 72, padding: '0 32px', justifyContent: 'space-between', flex: 'none' }}>
       <div>
-        <div className="mono t3">{config.team.toUpperCase()}</div>
-        <h1 className="h1" style={{ marginTop: 2 }}>{title}</h1>
+        {config.team && <div className="mono t3">{config.team.toUpperCase()}</div>}
+        <h1 className="h1" style={config.team ? { marginTop: 2 } : undefined}>{title}</h1>
       </div>
       <div className="row" style={{ gap: 8 }}>{actions}</div>
     </header>

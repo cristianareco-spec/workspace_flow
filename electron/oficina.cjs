@@ -107,13 +107,13 @@ function setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, wa
   });
   const REF = 'refs/trama/pontos/';
   const pontos = async (base) => (await git(base, ['for-each-ref', '--sort=-creatordate', '--format=%(refname)\t%(objectname:short)\t%(creatordate:iso-strict)\t%(subject)', REF]).catch(() => '')).split('\n').filter(Boolean).slice(0, 30)
-    .map((l) => { const [ref, sha, quando, ...n] = l.split('\t'); return { id: ref.slice(REF.length), sha, quando, nome: n.join('\t').replace(/^Trama: /, '') }; });
+    .map((l) => { const [ref, sha, quando, ...n] = l.split('\t'); return { id: ref.slice(REF.length), sha, quando, nome: n.join('\t').replace(/^[Tt]rama: /, '') }; });
   ipcMain.handle('proj:points', async (e, root) => { trusted(e); const base = await ensure(root); return isRepo(base) ? pontos(base) : []; });
   ipcMain.handle('proj:point', async (e, root, nome) => {
     trusted(e);
     const base = await ensure(root);
     if (!isRepo(base)) throw new Error('Pontos de restauração precisam do Git nesta pasta.');
-    const titulo = 'Trama: ' + (String(nome || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 80) || 'Ponto de restauração');
+    const titulo = 'trama: ' + (String(nome || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 80) || 'Ponto de restauração');
     // Fotografa tudo (inclusive arquivos novos, respeitando o .gitignore) num índice à parte: não mexe nos seus arquivos nem no que está preparado para commit.
     const idx = path.join(base, '.git', 'trama-index-' + Date.now());
     const env = { GIT_INDEX_FILE: idx };
@@ -133,7 +133,7 @@ function setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, wa
     if (!/^[a-z0-9]+$/.test(String(id))) throw new Error('Ponto inválido.');
     const p = (await pontos(base)).find((x) => x.id === id);
     if (!p) throw new Error('Ponto não encontrado.');
-    const q = await dialog.showMessageBox({ type: 'warning', buttons: ['Voltar para este ponto', 'Cancelar'], defaultId: 1, cancelId: 1, title: 'Ponto de restauração', message: `Voltar os arquivos para "${p.nome}"?`, detail: 'Antes de voltar, o Trama guarda um ponto com o estado de agora, para você poder desistir.' });
+    const q = await dialog.showMessageBox({ type: 'warning', buttons: ['Voltar para este ponto', 'Cancelar'], defaultId: 1, cancelId: 1, title: 'Ponto de restauração', message: `Voltar os arquivos para "${p.nome}"?`, detail: 'Antes de voltar, o trama guarda um ponto com o estado de agora, para você poder desistir.' });
     if (q.response !== 0) throw new Error('Cancelado.');
     const agora = (await git(base, ['ls-files', '-co', '--exclude-standard'])).split('\n').filter(Boolean);
     const la = new Set((await git(base, ['ls-tree', '-r', '--name-only', REF + id])).split('\n').filter(Boolean));

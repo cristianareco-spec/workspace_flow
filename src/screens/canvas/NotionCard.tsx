@@ -23,7 +23,7 @@ const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const clean = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const hhmm = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-/** Cores do Notion → cores do Trama (chips e colunas). */
+/** Cores do Notion → cores do trama (chips e colunas). */
 const NC: Record<string, { bg: string; fg: string; c: ColorName }> = {
   default: { bg: '#EEF0F3', fg: '#3F4652', c: 'cinza' }, gray: { bg: '#EEF0F3', fg: '#3F4652', c: 'cinza' },
   brown: { bg: '#F4EAE3', fg: '#7A4E32', c: 'laranja' }, orange: { bg: '#FCEBDD', fg: '#A0521B', c: 'laranja' },
@@ -182,10 +182,10 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
         {head}
         <div className="nt-setup nodrag nowheel">
           {!can ? (
-            <p className="nt-p">No app de desktop do Trama, conecte {crm ? 'o seu CRM (HubSpot ou Pipedrive)' : cu ? 'uma lista do ClickUp' : 'uma base do Notion'} e {crm ? 'os negócios aparecem aqui como funil' : 'ela aparece aqui como tabela ou quadro'}. Atualiza sozinha.</p>
+            <p className="nt-p">No app de desktop do trama, conecte {crm ? 'o seu CRM (HubSpot ou Pipedrive)' : cu ? 'uma lista do ClickUp' : 'uma base do Notion'} e {crm ? 'os negócios aparecem aqui como funil' : 'ela aparece aqui como tabela ou quadro'}. Atualiza sozinha.</p>
           ) : !st ? null : crm && !st.token ? (
             <>
-              <p className="nt-p">Conecte o <b>HubSpot</b> ou o <b>Pipedrive</b> em <b>Ajustes → Dados conectados</b>. Depois os negócios aparecem aqui como funil, com valor por etapa. O Trama só lê: nada é alterado no seu CRM.</p>
+              <p className="nt-p">Conecte o <b>HubSpot</b> ou o <b>Pipedrive</b> em <b>Ajustes → Dados conectados</b>. Depois os negócios aparecem aqui como funil, com valor por etapa. O trama só lê: nada é alterado no seu CRM.</p>
               <p className="nt-p">Seu CRM está no <b>Notion</b>? Use o card “Base do Notion”. Usa <b>Salesforce, RD Station</b> ou outro? Exporte o relatório para uma planilha publicada (CSV) e ligue aos gráficos, ou conecte pelo MCP em Ajustes → Conexões.</p>
             </>
           ) : cu && !st.token ? (
@@ -194,7 +194,7 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
             <>
               <ol className="nt-steps">
                 <li><u>1</u><span>Crie uma integração no Notion e copie a chave.<button className="btn sm" onClick={() => void abrirLink('https://www.notion.so/profile/integrations')}><Icon name="open" size={12} />Abrir integrações</button></span></li>
-                <li><u>2</u><span>Cole a chave aqui. Ela fica no cofre criptografado do Trama e nunca volta para a tela.</span></li>
+                <li><u>2</u><span>Cole a chave aqui. Ela fica no cofre criptografado do trama e nunca volta para a tela.</span></li>
                 <li><u>3</u><span>No Notion, abra a base → ••• → <b>Conexões</b> → escolha a integração.</span></li>
               </ol>
               <form className="nt-key" onSubmit={async (e) => {

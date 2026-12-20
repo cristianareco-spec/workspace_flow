@@ -180,7 +180,7 @@ function DocBody(p: Props) {
                   Itens marcados como Não se aplica exigem observação com no mínimo 10 caracteres. Sem a observação, o app não libera a etapa de medição.
                 </p>
                 <figure style={{ margin: '0 0 14px', position: 'relative' }}>
-                  <div style={{ height: 200, background: '#F5F6F8', border: '1px solid rgb(var(--ink-rgb) / .10)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ height: 200, background: '#F4F4F5', border: '1px solid rgb(var(--ink-rgb) / .10)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <PhoneFigure />
                   </div>
                   <figcaption className="mono t3" style={{ marginTop: 6 }}>FIGURA 12 · ITEM NÃO SE APLICA COM OBSERVAÇÃO</figcaption>
@@ -205,7 +205,7 @@ function DocBody(p: Props) {
                 <div style={{ height: 12, width: '55%', background: '#DDE1EA', borderRadius: 2 }} />
                 <div style={{ height: 6, background: '#ECEEF3' }} /><div style={{ height: 6, background: '#ECEEF3' }} />
                 <div style={{ height: 6, width: '85%', background: '#ECEEF3' }} />
-                <div style={{ height: 160, background: '#F5F6F8', margin: '8px 0' }} />
+                <div style={{ height: 160, background: '#F4F4F5', margin: '8px 0' }} />
                 <div style={{ height: 6, background: '#ECEEF3' }} /><div style={{ height: 6, width: '70%', background: '#ECEEF3' }} />
               </div>
             )}

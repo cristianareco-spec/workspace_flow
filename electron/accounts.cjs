@@ -1,14 +1,14 @@
 // Contas conectadas (Google, Microsoft 365, Notion, Trello…) e regras de segurança da sessão web.
 //
 // Como é seguro: a pessoa entra na conta pela página OFICIAL de login do serviço, aberta no
-// navegador do Trama. O Trama nunca vê nem guarda a senha: o serviço devolve uma sessão (cookies)
-// que fica só na pasta do navegador do Trama neste computador, como num Chrome comum. Para sair,
+// navegador do trama. O trama nunca vê nem guarda a senha: o serviço devolve uma sessão (cookies)
+// que fica só na pasta do navegador do trama neste computador, como num Chrome comum. Para sair,
 // "Desconectar" apaga os cookies e os dados daquele serviço.
 const { app, BrowserWindow, dialog, ipcMain, session } = require('electron');
 
 const PARTITION = 'persist:trama-navegador';
 // Conversas (WhatsApp, Telegram, Slack, Discord, Gather) ficam numa sessão separada: não dividem
-// cookies nem armazenamento com os outros sites abertos no Trama.
+// cookies nem armazenamento com os outros sites abertos no trama.
 const COM_PARTITION = 'persist:trama-conversas';
 
 // Mesma lista de src/data/services.ts (o processo principal não confia em endereços vindos da interface).
@@ -54,7 +54,7 @@ function setup({ getMain, openBrowser }) {
       dialog.showMessageBox(win, {
         type: 'question', buttons: ['Permitir', 'Bloquear'], defaultId: 1, cancelId: 1,
         message: `${origin.replace('https://', '')} quer ${what}.`,
-        detail: 'Só permita se você confia neste site. A escolha vale até fechar o Trama.',
+        detail: 'Só permita se você confia neste site. A escolha vale até fechar o trama.',
       }).then(({ response }) => { const ok = response === 0; remembered.set(key, ok); callback(ok); }).catch(() => callback(false));
     });
     s.setPermissionCheckHandler((_wc, permission) => ALWAYS.has(permission));
@@ -68,7 +68,7 @@ function setup({ getMain, openBrowser }) {
     const jar = { [PARTITION]: await ses().cookies.get({}), [COM_PARTITION]: await ses(COM_PARTITION).cookies.get({}) };
     const now = Date.now() / 1000;
     for (const [id, a] of Object.entries(ACCOUNTS)) {
-      // Login dentro da página (QR code): o Trama não sabe pelos cookies, então não diz "desconectado".
+      // Login dentro da página (QR code): o trama não sabe pelos cookies, então não diz "desconectado".
       if (a.inPage) { out[id] = null; continue; }
       const all = jar[a.partition || PARTITION];
       out[id] = all.some((c) => a.cookies.includes(c.name)

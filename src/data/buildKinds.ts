@@ -184,7 +184,7 @@ function trellis(P: P, kind: Trellis, x0: number, x1: number, z0: number, z1: nu
     box(P, [cx, y, (z0 + z1) / 2], [0.01, 0.01, 0.01], 'madeira', { item: 'trelica', q: len });
     return { a: [xb + 0.1, y, z0 + 0.1], b: [xb + 0.1, y, z1 - 0.1], h };
   }
-  // Trama entre estacas (florida weave): estacas a cada 1,2 m e barbante a cada 20 cm.
+  // trama entre estacas (florida weave): estacas a cada 1,2 m e barbante a cada 20 cm.
   const h = 1.3, n = Math.max(2, Math.round(len / 1.2) + 1);
   for (let i = 0; i < n; i++) box(P, [cx, y + h / 2 - 0.1, z0 + 0.05 + (i * (len - 0.1)) / (n - 1)], [0.04, h + 0.2, 0.04], 'madeira');
   for (let yy = 0.25; yy <= h; yy += 0.2) for (const dx of [-0.07, 0.07]) wire(P, [cx + dx, y + yy, z0 + 0.05], [cx + dx, y + yy, z1 - 0.05], 'palha');

@@ -151,7 +151,7 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
     return (
       <div className="term-box">
         {bar}
-        <div className="term-host off"><span>O terminal roda no app de desktop do Trama, na pasta do seu projeto, com {meta.label}.</span></div>
+        <div className="term-host off"><span>O terminal roda no app de desktop do trama, na pasta do seu projeto, com {meta.label}.</span></div>
       </div>
     );
   }
@@ -272,7 +272,7 @@ export function AoVivoBody({ id, d, w }: { id: string; d: DevData; w: number }) 
       {err && <div className="term-err">{err}</div>}
       <div className="live-feed nowheel">
         {feed.length === 0
-          ? <p className="t3">{!desktop?.dev ? 'Funciona no app de desktop: escolha a pasta do projeto e o Trama desenha aqui cada tela, API e tabela nova enquanto o código é escrito.' : d.watching ? 'Acompanhando. Cada tela, API ou tabela nova aparece aqui e no fluxo ao lado.' : 'Escolha a pasta e clique em Acompanhar.'}</p>
+          ? <p className="t3">{!desktop?.dev ? 'Funciona no app de desktop: escolha a pasta do projeto e o trama desenha aqui cada tela, API e tabela nova enquanto o código é escrito.' : d.watching ? 'Acompanhando. Cada tela, API ou tabela nova aparece aqui e no fluxo ao lado.' : 'Escolha a pasta e clique em Acompanhar.'}</p>
           : feed.map((f, i) => (
             <div key={i} className={`live-it k-${f.k}`}><u>{FEED_ICON[f.k]}</u><span className="ell2">{f.t}</span><time>{hhmm(f.at)}</time></div>
           ))}
@@ -382,10 +382,10 @@ export function GithubBody({ id, d, w }: { id: string; d: DevData; w: number }) 
       )}
       {desktop?.github && st && !connected && (
         <div className="gh-conn nodrag" onDoubleClick={stop}>
-          <p>Conecte de um destes jeitos. O Trama não vê sua senha e só lê (não aprova nem faz merge).</p>
+          <p>Conecte de um destes jeitos. O trama não vê sua senha e só lê (não aprova nem faz merge).</p>
           <ol>
             <li>Abra um card de Terminal, escolha <b>GitHub CLI (login)</b> e clique em Iniciar. Depois clique em <b>Verificar</b>.</li>
-            <li>Ou cole um token de acesso pessoal (só leitura). Ele fica no cofre criptografado do Trama.</li>
+            <li>Ou cole um token de acesso pessoal (só leitura). Ele fica no cofre criptografado do trama.</li>
           </ol>
           <div className="gh-repo">
             <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Token (github_pat_…)" aria-label="Token do GitHub" autoComplete="off" onKeyDown={stop} />
@@ -399,7 +399,7 @@ export function GithubBody({ id, d, w }: { id: string; d: DevData; w: number }) 
         {prs.length === 0 && connected && rp && !busy && <p className="t3">Nenhum pull request neste repositório.</p>}
         {busy && prs.length === 0 && <p className="t3">Lendo os pull requests…</p>}
         {prs.map((p) => (
-          <button key={p.number} className="gh-pr nodrag" onClick={() => openUrl(p.url)} onDoubleClick={stop} title="Abrir no navegador do Trama">
+          <button key={p.number} className="gh-pr nodrag" onClick={() => openUrl(p.url)} onDoubleClick={stop} title="Abrir no navegador do trama">
             <span className="gh-n">#{p.number}</span>
             <span className="gh-main"><b className="ell">{p.title}</b><small className="ell">{p.branch} → {p.base} · {p.author}</small><PrMeta p={p} /></span>
           </button>

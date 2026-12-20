@@ -4,7 +4,7 @@
  *   passos viram as ligações do n8n. Selecionado, mostra "Enviar para o n8n" e "Copiar para o n8n".
  * - N8nBody: o card de um fluxo que já está no n8n: liga/desliga, últimas execuções, executar,
  *   abrir no n8n e trazer os passos para o quadro.
- * Quem executa é o n8n da pessoa (Cloud ou local). O Trama guarda só o desenho e a cópia do status.
+ * Quem executa é o n8n da pessoa (Cloud ou local). O trama guarda só o desenho e a cópia do status.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -48,7 +48,7 @@ export async function sendFlow(rf: ReturnType<typeof useReactFlow>, fromId: stri
   if (!steps.length) return;
   const trig = steps.find((n) => isTrigger((n.data as DevData).step?.type ?? '')) ?? steps[0];
   const td = trig.data as DevData;
-  const name = td.wfName || `${td.title} (Trama)`;
+  const name = td.wfName || `${td.title} (trama)`;
   const wf = boardToN8n(name, steps, edges);
   const copy = async () => {
     await navigator.clipboard.writeText(JSON.stringify(wf, null, 2));
@@ -143,7 +143,7 @@ function StepEditor({ d, onDone }: { d: DevData; onDone: (p: Partial<DevData> | 
         <button className="btn g sm" onClick={() => { if (!adv) setJson(JSON.stringify(st.params, null, 2)); setAdv(!adv); }}>{adv ? 'Campos simples' : 'Avançado (JSON)'}</button>
         <button className="btn sm" onClick={save}>Pronto</button>
       </div>
-      <small className="t3">Senhas e chaves dos serviços ficam no n8n (Credenciais), nunca no Trama.</small>
+      <small className="t3">Senhas e chaves dos serviços ficam no n8n (Credenciais), nunca no trama.</small>
     </div>
   );
 }
@@ -242,7 +242,7 @@ export function N8nBody({ id, d, w }: { id: string; d: DevData; w: number }) {
   }, [wf]);
   const run = async () => {
     setBusy('executar'); setErr('');
-    try { const r = await desktop!.n8n.run(path, { origem: 'Trama', quando: new Date().toISOString() }, !d.wfActive); notify(`Executado (${r.status}). ${r.body ? r.body.slice(0, 80) : ''}`); window.setTimeout(() => void desktop!.n8n.executions(d.wfId!, 8).then((ex) => quiet({ execs: ex })), 1500); } catch (e) { setErr(errMsg(e)); } finally { setBusy(''); }
+    try { const r = await desktop!.n8n.run(path, { origem: 'trama', quando: new Date().toISOString() }, !d.wfActive); notify(`Executado (${r.status}). ${r.body ? r.body.slice(0, 80) : ''}`); window.setTimeout(() => void desktop!.n8n.executions(d.wfId!, 8).then((ex) => quiet({ execs: ex })), 1500); } catch (e) { setErr(errMsg(e)); } finally { setBusy(''); }
   };
   const bring = () => {
     if (!wf) return;
@@ -271,7 +271,7 @@ export function N8nBody({ id, d, w }: { id: string; d: DevData; w: number }) {
   if (!can) {
     body = (
       <div className="au-setup">
-        <p>As automações rodam no <b>n8n</b> (Cloud ou no seu computador). No app de desktop do Trama você conecta, liga, executa e acompanha daqui.</p>
+        <p>As automações rodam no <b>n8n</b> (Cloud ou no seu computador). No app de desktop do trama você conecta, liga, executa e acompanha daqui.</p>
         <p className="t3">Aqui no navegador: desenhe os passos e use <b>Copiar</b> para colar no editor do n8n.</p>
       </div>
     );
@@ -286,7 +286,7 @@ export function N8nBody({ id, d, w }: { id: string; d: DevData; w: number }) {
             </span>
           </span></li>
           <li><u>2</u><span>No n8n: <b>Settings → n8n API → Create API key</b>. Copie a chave.</span></li>
-          <li><u>3</u><span>Cole aqui. A chave fica no cofre do Trama.
+          <li><u>3</u><span>Cole aqui. A chave fica no cofre do trama.
             <input className="sp-input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://suaempresa.app.n8n.cloud" aria-label="Endereço do n8n" onKeyDown={(e) => e.stopPropagation()} />
             <input className="sp-input" type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Chave da API do n8n" aria-label="Chave da API do n8n" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void connect(); }} />
             <button className="btn sm" disabled={!url || busy === 'conectar'} onClick={() => void connect()}>{busy === 'conectar' ? 'Conectando…' : 'Conectar'}</button>

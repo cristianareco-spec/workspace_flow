@@ -17,7 +17,7 @@ export function caminho(file: string): string {
 export function recusa(file: string, gravar = false): string {
   const f = caminho(file);
   if (!f) return 'Caminho inválido: use o caminho do arquivo dentro da pasta do projeto.';
-  if (SEGREDO.test(f)) return 'Arquivo de chaves ou senhas: um agente não lê nem altera esse arquivo. A pessoa preenche as chaves no próprio Trama.';
+  if (SEGREDO.test(f)) return 'Arquivo de chaves ou senhas: um agente não lê nem altera esse arquivo. A pessoa preenche as chaves no próprio trama.';
   if (INTERNO.test(f)) return 'Pasta interna (Git ou credenciais): fora do alcance de agentes.';
   if (gravar && /(^|\/)\.github\/workflows\//i.test(f)) return 'Automações do GitHub (workflows) só a pessoa altera.';
   return '';

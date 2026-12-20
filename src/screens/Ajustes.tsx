@@ -1,4 +1,5 @@
 import { FundoOpcoes } from '../components/Fundo';
+import { SEED_SPACES } from '../demo/seed';
 import { useEffect, useState } from 'react';
 import { useTrama } from '../data/store';
 import { PageHeader, Shell } from '../components/Shell';
@@ -71,11 +72,14 @@ function OnlyDesktop() {
   return <div className="card cfg-card t2">Disponível no app de desktop do Windows. Baixe o instalador na página de versões do projeto.</div>;
 }
 
+const EXEMPLOS = new Set(SEED_SPACES.map((x) => x.id));
 /* ---------- Perfil ---------- */
 function Perfil() {
   const me = useTrama((s) => s.me);
   const person = useTrama((s) => s.people[s.me]);
   const setMyName = useTrama((s) => s.setMyName);
+  const temExemplos = useTrama((s) => s.spaces.some((x) => EXEMPLOS.has(x.id)));
+  const clearDemo = useTrama((s) => s.clearDemo);
   return (
     <section className="cfg-sec">
       <Head title="Perfil e aparência" sub="Seu nome aparece como responsável nas etapas que você cria." />
@@ -89,6 +93,7 @@ function Perfil() {
           </span>
           <span className="t3">Aparência</span>
           <FundoOpcoes />
+          {temExemplos && <><span className="t3">Espaços de exemplo</span><span><button className="btn" onClick={() => { if (window.confirm('Apagar os espaços de exemplo e a atividade de demonstração? Os seus espaços continuam.')) clearDemo(); }}><Icon name="trash" />Apagar exemplos</button></span></>}
         </div>
       </div>
     </section>
@@ -164,8 +169,8 @@ function IA() {
             </div>
             {p.id === 'anthropic' && (
               <div className="t2" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
-                {status?.anthropicLogin ? <><b>Login detectado:</b> sem chave, o Trama usa a conta conectada com <span className="mono">ant auth login</span> neste computador. </> : <>Sem chave? Rode <span className="mono">ant auth login</span> no terminal deste computador e o Claude funciona sem colar nada. </>}
-                A assinatura do Claude Desktop não pode ser usada por outros apps; para usar o Claude Desktop com o Trama, conecte o MCP abaixo.
+                {status?.anthropicLogin ? <><b>Login detectado:</b> sem chave, o trama usa a conta conectada com <span className="mono">ant auth login</span> neste computador. </> : <>Sem chave? Rode <span className="mono">ant auth login</span> no terminal deste computador e o Claude funciona sem colar nada. </>}
+                A assinatura do Claude Desktop não pode ser usada por outros apps; para usar o Claude Desktop com o trama, conecte o MCP abaixo.
               </div>
             )}
             {msg[p.id] && <div className="t2" style={{ fontSize: 13 }}>{msg[p.id]}</div>}
@@ -193,7 +198,7 @@ function Mcp() {
   const json = cfg ? JSON.stringify({ mcpServers: { trama: cfg } }, null, 2) : '';
   return (
     <section className="cfg-sec">
-      <Head title="Conectar ao Claude Desktop" sub="Com o servidor MCP do Trama, o Claude do seu plano lê os espaços e desenha mapas direto aqui, sem chave de API. Tudo entra como rascunho para revisão." />
+      <Head title="Conectar ao Claude Desktop" sub="Com o servidor MCP do trama, o Claude do seu plano lê os espaços e desenha mapas direto aqui, sem chave de API. Tudo entra como rascunho para revisão." />
       {!desktop ? <OnlyDesktop /> : (
         <div className="card cfg-card">
           <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -262,7 +267,7 @@ function Dados() {
             try {
               const parsed = JSON.parse(text);
               const st = parsed.state ?? parsed;
-              if (!Array.isArray(st.spaces) || typeof st.boards !== 'object') throw new Error('Arquivo não é um backup do Trama.');
+              if (!Array.isArray(st.spaces) || typeof st.boards !== 'object') throw new Error('Arquivo não é um backup do trama.');
               if (!window.confirm('Substituir todos os dados deste computador pelo backup?')) return;
               useTrama.setState({ people: st.people, me: st.me, spaces: st.spaces, boards: st.boards, activity: st.activity ?? [], ...(st.settings ? { settings: st.settings } : {}), aiLog: st.aiLog ?? [], chats: st.chats ?? {}, chatHistory: st.chatHistory ?? {} });
               setMsg('Backup restaurado.');

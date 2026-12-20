@@ -1,5 +1,5 @@
 /**
- * Novo espaço (0.13): a pessoa escolhe a área do projeto e o Trama recomenda os modelos que fazem sentido
+ * Novo espaço (0.13): a pessoa escolhe a área do projeto e o trama recomenda os modelos que fazem sentido
  * (dev e software, imóvel e construção, energia solar, logística, dados e TI, horta e sítio, projetos gerais).
  * O modelo escolhido entra no quadro já na abertura (?modelo=id); "Começar em branco" cria vazio.
  */
@@ -79,14 +79,14 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
                 <button className="tpl-card tpl-proj tpl-mk" onClick={() => setWizard(true)} aria-label="Montar minha estratégia de marketing">
                   <span className="tpl-thumb tpl-proj-art"><Icon name="spark" size={26} /><code>assistente</code></span>
                   <b>Montar minha estratégia (assistente)</b>
-                  <span className="t3">Responda 8 perguntas e o Trama desenha metas, time, público, plano, calendário, automações e painel.</span>
+                  <span className="t3">Responda 8 perguntas e o trama desenha metas, time, público, plano, calendário, automações e painel.</span>
                 </button>
               )}
               {a.id === 'dev' && (
                 <button className="tpl-card tpl-proj" onClick={() => go(undefined, true)} aria-label="Começar mapeando meu projeto de código">
                   <span className="tpl-thumb tpl-proj-art"><Icon name="folder" size={26} /><code>minha-pasta/</code></span>
                   <b>Abrir meu projeto de código</b>
-                  <span className="t3">{desktop?.dev ? 'Escolha a pasta uma vez: o Trama monta arquivos, editor, terminal, interface e Raio-X já ligados, mais a arquitetura e as telas.' : 'Veja com um projeto de exemplo. No app de desktop, lê a sua pasta de verdade.'}</span>
+                  <span className="t3">{desktop?.dev ? 'Escolha a pasta uma vez: o trama monta arquivos, editor, terminal, interface e Raio-X já ligados, mais a arquitetura e as telas.' : 'Veja com um projeto de exemplo. No app de desktop, lê a sua pasta de verdade.'}</span>
                 </button>
               )}
               {list.map((t) => (

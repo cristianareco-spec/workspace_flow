@@ -8,7 +8,7 @@
 //   Cada "salvar" vira um commit naquele ramo. Nunca grava no ramo principal.
 //
 // Como é seguro:
-// - Os tokens ficam só no cofre criptografado do Trama (chaves.bin, safeStorage). A tela nunca recebe
+// - Os tokens ficam só no cofre criptografado do trama (chaves.bin, safeStorage). A tela nunca recebe
 //   o valor de volta, só "conectado / não conectado".
 // - Cada token só é enviado ao endereço oficial do próprio serviço (lista HOSTS abaixo).
 // - Tudo que altera algo fora do computador pede confirmação numa janela do sistema, que o quadro
@@ -44,7 +44,7 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
     const token = key(p);
     if (!token) throw new Error(`Conecte ${NOME[p]} primeiro (cole o token no card).`);
     if (!/^\/[A-Za-z0-9_./?=&%:-]*$/.test(pathname)) throw new Error('Caminho inválido.');
-    const r = await fetchFn(HOSTS[p] + pathname, { method: opts.method || 'GET', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'User-Agent': 'Trama', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) }, ...(opts.body ? { body: JSON.stringify(opts.body) } : {}), signal: AbortSignal.timeout(25000) });
+    const r = await fetchFn(HOSTS[p] + pathname, { method: opts.method || 'GET', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'User-Agent': 'trama', ...(opts.body ? { 'Content-Type': 'application/json' } : {}) }, ...(opts.body ? { body: JSON.stringify(opts.body) } : {}), signal: AbortSignal.timeout(25000) });
     const text = await r.text(); let body = null; try { body = JSON.parse(text); } catch { body = text; }
     if (r.status === 401 || (r.status === 403 && opts.auth)) throw new Error(`O token de ${NOME[p]} não vale mais ou não tem permissão. Cole um novo.`);
     if (!r.ok) throw new Error(String(body?.error?.message || body?.message || body?.errors?.[0]?.message || (typeof body === 'string' ? body : '') || `${NOME[p]} respondeu ${r.status}.`).slice(0, 300));
@@ -289,7 +289,7 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
     if (soLeitura(q)) return { ...tabular(await sbQuery(ref, q, true)), alterou: false };
     if (!opts.escrever) throw new Error('Este comando altera a base. Ligue "Permitir alteração" no card se é isso mesmo que você quer.');
     const prod = opts.ambiente === 'producao' || !opts.ambiente;
-    const okk = await confirm({ titulo: prod ? 'Alterar a base de PRODUÇÃO' : 'Alterar a base de dados', mensagem: `${prod ? 'ATENÇÃO: esta é a base de produção (ou não foi marcada como teste). ' : ''}Rodar este comando no projeto "${String(opts.nome || ref).slice(0, 60)}"?`, detalhe: q.slice(0, 900) + (q.length > 900 ? '\n…' : '') + '\n\nIsto não pode ser desfeito pelo Trama.', botao: 'Rodar o comando', perigo: true });
+    const okk = await confirm({ titulo: prod ? 'Alterar a base de PRODUÇÃO' : 'Alterar a base de dados', mensagem: `${prod ? 'ATENÇÃO: esta é a base de produção (ou não foi marcada como teste). ' : ''}Rodar este comando no projeto "${String(opts.nome || ref).slice(0, 60)}"?`, detalhe: q.slice(0, 900) + (q.length > 900 ? '\n…' : '') + '\n\nIsto não pode ser desfeito pelo trama.', botao: 'Rodar o comando', perigo: true });
     if (!okk) throw new Error('Cancelado. Nada foi alterado.');
     return { ...tabular(await sbQuery(ref, q, false)), alterou: true };
   }
@@ -324,7 +324,7 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
       }
       if (nome === 'proj:read') {
         const f = limpo(args[0]);
-        if (SECRET.test(f)) throw new Error('Este arquivo parece guardar chaves. O Trama não abre arquivos de segredo que estão no GitHub.');
+        if (SECRET.test(f)) throw new Error('Este arquivo parece guardar chaves. O trama não abre arquivos de segredo que estão no GitHub.');
         const c = await github.api(`/repos/${o}/${r}/contents/${enc(f)}?ref=${encodeURIComponent(ramo)}`);
         if (Array.isArray(c) || c?.type !== 'file') throw new Error('Não é um arquivo.');
         if (Number(c.size) > MAX_EDIT || c.encoding !== 'base64') throw new Error('Arquivo grande demais para abrir no card.');
@@ -337,17 +337,17 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
       if (nome === 'proj:write') {
         const f = limpo(args[0]), texto = args[1];
         if (!f || typeof texto !== 'string' || texto.length > MAX_EDIT) throw new Error('Texto inválido ou grande demais.');
-        if (SECRET.test(f)) throw new Error('Arquivo de chaves não vai para o GitHub pelo Trama.');
-        if (f.startsWith('.github/workflows/')) throw new Error('O Trama não altera as automações do GitHub (.github/workflows). Edite no próprio GitHub.');
+        if (SECRET.test(f)) throw new Error('Arquivo de chaves não vai para o GitHub pelo trama.');
+        if (f.startsWith('.github/workflows/')) throw new Error('O trama não altera as automações do GitHub (.github/workflows). Edite no próprio GitHub.');
         if (ramo === (await padrao(o, r))) throw new Error(`"${ramo}" é o ramo principal: o que entra nele vai para produção. Crie um ramo de trabalho no card de ambientes e edite por lá.`);
         const k = `${o}/${r}@${ramo}`;
         if (!liberados.has(k)) {
-          const okk = await confirm({ titulo: 'Gravar no GitHub', mensagem: `Permitir que o Trama grave no ramo "${ramo}" de ${o}/${r}?`, detalhe: 'Cada vez que você salvar um arquivo neste editor, vira um commit neste ramo. O ramo principal nunca é alterado. Vale até fechar o Trama.', botao: 'Permitir' });
+          const okk = await confirm({ titulo: 'Gravar no GitHub', mensagem: `Permitir que o trama grave no ramo "${ramo}" de ${o}/${r}?`, detalhe: 'Cada vez que você salvar um arquivo neste editor, vira um commit neste ramo. O ramo principal nunca é alterado. Vale até fechar o trama.', botao: 'Permitir' });
           if (!okk) throw new Error('Cancelado. Nada foi gravado no GitHub.');
           liberados.add(k);
         }
         const known = shas.get(`${root}|${f}`);
-        const body = { message: `Editar ${f} pelo Trama`, content: Buffer.from(texto, 'utf8').toString('base64'), branch: ramo, ...(known ? { sha: known.sha } : {}) };
+        const body = { message: `Editar ${f} pelo trama`, content: Buffer.from(texto, 'utf8').toString('base64'), branch: ramo, ...(known ? { sha: known.sha } : {}) };
         let res;
         try { res = await github.send('PUT', `/repos/${o}/${r}/contents/${enc(f)}`, body); }
         catch (e) { if (/409|422|sha/i.test(String(e.message))) throw new Error('O arquivo mudou no GitHub desde que você abriu. Recarregue antes de salvar.'); throw e; }
@@ -397,7 +397,7 @@ function create({ fetchFn, readSecrets, writeSecrets, github, confirm, helpers }
     const { o, r } = repoDe(repo), base = await padrao(o, r), t = String(titulo || '').trim().slice(0, 200) || `Mudanças de ${ramo}`;
     if (!REF.test(String(ramo)) || ramo === base) throw new Error('Escolha um ramo de trabalho (não o principal).');
     if (!(await confirm({ titulo: 'Abrir pull request', mensagem: `Abrir um pull request de "${ramo}" para "${base}" em ${o}/${r}?`, detalhe: `Título: ${t}\n\nIsto só pede a revisão. Nada entra em produção ainda.`, botao: 'Abrir pull request' }))) throw new Error('Cancelado.');
-    const p = await github.send('POST', `/repos/${o}/${r}/pulls`, { title: t, head: ramo, base, body: 'Aberto pelo Trama.' });
+    const p = await github.send('POST', `/repos/${o}/${r}/pulls`, { title: t, head: ramo, base, body: 'Aberto pelo trama.' });
     return { numero: Number(p.number), titulo: t, url: String(p.html_url || ''), rascunho: false };
   }
   async function juntar(repo, numero) {

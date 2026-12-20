@@ -1,4 +1,4 @@
-// Navegador interno do Trama: abre sistemas (inclusive telas de login), guarda o login entre usos
+// Navegador interno do trama: abre sistemas (inclusive telas de login), guarda o login entre usos
 // e captura a página como imagem para o canvas. A IA usa a mesma sessão para capturar páginas sozinha.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -47,10 +47,10 @@ function setup({ FILES, getMain, overlay, explain }) {
   const paginaParado = (porta) => `<!doctype html><meta charset="utf-8"><title>Servidor parado (:${porta})</title>
 <style>body{margin:0;height:100vh;display:grid;place-items:center;background:#16181d;color:#e6e6e6;font:15px system-ui,sans-serif}
 div{max-width:440px;text-align:center;line-height:1.5}b{display:block;font-size:19px;margin-bottom:8px}small{color:#9aa0aa}
-i{display:inline-block;width:18px;height:18px;border:2px solid #4b7bec;border-top-color:transparent;border-radius:50%;animation:g 1s linear infinite;margin-bottom:14px}
+i{display:inline-block;width:18px;height:18px;border:2px solid #FF5A36;border-top-color:transparent;border-radius:50%;animation:g 1s linear infinite;margin-bottom:14px}
 @keyframes g{to{transform:rotate(360deg)}}</style>
 <div><i></i><b>O servidor do projeto está parado (:${porta})</b>
-Volte ao quadro do Trama e clique em <b style="display:inline;font-size:inherit">Rodar agora</b> (card da Interface) ou em Iniciar no terminal "Rodar o projeto".<br>
+Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit">Rodar agora</b> (card da Interface) ou em Iniciar no terminal "Rodar o projeto".<br>
 <small>Esta página abre sozinha quando o servidor responder.</small></div>`;
 
   /* ---------- Abas (uma WebContentsView por aba, como no Chrome) ---------- */
@@ -381,7 +381,7 @@ Volte ao quadro do Trama e clique em <b style="display:inline;font-size:inherit"
       const ext = await loadExt(dir);
       if (!store.complementos.includes(dir)) store.complementos.push(dir);
       persist();
-      dialog.showMessageBox(win, { message: `Complemento "${ext.name}" ativado.`, detail: 'Ele vale para todas as abas do navegador do Trama.' });
+      dialog.showMessageBox(win, { message: `Complemento "${ext.name}" ativado.`, detail: 'Ele vale para todas as abas do navegador do trama.' });
     } catch (err) {
       dialog.showMessageBox(win, { type: 'warning', message: 'Não deu para ativar este complemento.', detail: String(err?.message || err) });
     }
@@ -402,14 +402,14 @@ Volte ao quadro do Trama e clique em <b style="display:inline;font-size:inherit"
       return;
     }
     const main = getMain();
-    const dark = main ? main.getBackgroundColor?.() === '#0B0E14' : false;
+    const dark = main ? ['#0A0A0A', '#000000'].includes(String(main.getBackgroundColor?.()).toUpperCase()) : false;
     win = new BrowserWindow({
       width: 1280,
       height: 860,
       minWidth: 640,
       minHeight: 420,
       title: 'Navegador',
-      backgroundColor: dark ? '#0B0E14' : '#DFE3EA',
+      backgroundColor: dark ? '#000000' : '#E7E7E9',
       autoHideMenuBar: true,
       titleBarStyle: 'hidden',
       ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 13 } } : { titleBarOverlay: { ...overlay(dark), height: TABS } }),
@@ -570,7 +570,7 @@ Volte ao quadro do Trama e clique em <b style="display:inline;font-size:inherit"
       guests.add(wc.id);
       wc.once('destroyed', () => guests.delete(wc.id));
       // Links que abririam outra janela abrem na mesma tela. Nas conversas (WhatsApp, Slack…),
-      // um link de outro site abre no navegador do Trama, para não tirar a pessoa da conversa.
+      // um link de outro site abre no navegador do trama, para não tirar a pessoa da conversa.
       const isCom = wc.session === session.fromPartition(COM_PARTITION);
       wc.setWindowOpenHandler(({ url }) => {
         if (!/^https?:/i.test(url)) return { action: 'deny' };
@@ -593,7 +593,7 @@ Volte ao quadro do Trama e clique em <b style="display:inline;font-size:inherit"
   ipcMain.handle('live:read', (e, id, opts) => run(guest(id, e), { limite: 120, ...(opts || {}) }));
   ipcMain.handle('live:find', (e, id, alvos) => run(guest(id, e), { alvos: (alvos || []).map(String).slice(0, 60) }));
   ipcMain.handle('live:check', (e, id, alvos) => run(guest(id, e), { conferir: (alvos || []).map(String).slice(0, 80) }));
-  // Treinamento: o clique da pessoa no lugar certo é repassado para a página (o Trama fica no meio para conferir).
+  // Treinamento: o clique da pessoa no lugar certo é repassado para a página (o trama fica no meio para conferir).
   ipcMain.handle('live:click', (e, id, x, y) => {
     const wc = guest(id, e);
     const px = Math.round(Number(x)), py = Math.round(Number(y));
@@ -684,7 +684,7 @@ Volte ao quadro do Trama e clique em <b style="display:inline;font-size:inherit"
     wc.removeListener('did-navigate', ouvir);
     return { url: wc.getURL(), mesma: mesmaOrigem(wc.getURL(), alvo), codigo };
   });
-  // Foto guardada → dados, para entrar no manual exportado. Só arquivos da pasta do próprio Trama.
+  // Foto guardada → dados, para entrar no manual exportado. Só arquivos da pasta do próprio trama.
   ipcMain.handle('live:arquivo', (e, file) => {
     if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.');
     const m = /^trama:\/\/arquivos\/([^/?#]+)$/.exec(String(file || ''));

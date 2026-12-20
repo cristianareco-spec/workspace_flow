@@ -21,7 +21,7 @@ const GRAV_COR: Record<string, string> = { critico: '#FF6B6B', alto: '#FF9F43', 
 /* ---------- Raio-X ---------- */
 const DEMO_RX: Pick<DevData, 'pergunta' | 'conclusao' | 'evid' | 'duvidas'> = {
   pergunta: 'Como o botão Rodar descobre o comando do projeto?',
-  conclusao: 'O Trama lê o package.json da pasta. Se existe o script "dev", ele usa o gerenciador certo (pnpm, yarn ou npm) e tira a porta do próprio script. Sem package.json, procura manage.py (Django) ou main.py (FastAPI).',
+  conclusao: 'O trama lê o package.json da pasta. Se existe o script "dev", ele usa o gerenciador certo (pnpm, yarn ou npm) e tira a porta do próprio script. Sem package.json, procura manage.py (Django) ou main.py (FastAPI).',
   evid: [
     { arquivo: 'electron/rodar.cjs', linha: 12, trecho: "const pm = fs.existsSync(path.join(base, 'pnpm-lock.yaml')) ? 'pnpm' : 'npm';", nota: 'Escolhe o gerenciador pelo arquivo de trava.', ok: true },
     { arquivo: 'electron/rodar.cjs', linha: 21, trecho: "if (scripts.dev) return { comando: `${pm} run dev`, porta };", nota: 'O script dev tem prioridade.', ok: true },
@@ -83,7 +83,7 @@ export function RaioXBody({ id, d }: { id: string; d: DevData }) {
   };
   const pedido = () => {
     const txt = `Investigue no projeto deste quadro: "${q.trim() || 'como este recurso funciona'}". Use buscar_codigo e ler_codigo, depois grave com registrar_investigacao (elemento_id ${id}): conclusão em linguagem simples, evidências com arquivo, linha e trecho exato, e o que ficou sem confirmar em duvidas.`;
-    void navigator.clipboard?.writeText(txt).then(() => notify('Pedido copiado. Cole no chat da IA do Trama (ou no Claude Desktop conectado).'), () => notify(txt));
+    void navigator.clipboard?.writeText(txt).then(() => notify('Pedido copiado. Cole no chat da IA do trama (ou no Claude Desktop conectado).'), () => notify(txt));
   };
   return (
     <div className="ss ag rx" onKeyDown={stop}>
@@ -114,7 +114,7 @@ export function RaioXBody({ id, d }: { id: string; d: DevData }) {
               </span>
             </button>
           ))}
-          {!evid.length && <div className="fx-empty">Escreva a pergunta e toque em Procurar: o Trama acha os trechos do código. Ou peça para a IA investigar e trazer a resposta com provas.</div>}
+          {!evid.length && <div className="fx-empty">Escreva a pergunta e toque em Procurar: o trama acha os trechos do código. Ou peça para a IA investigar e trazer a resposta com provas.</div>}
         </section>
         {(v.duvidas?.length ?? 0) > 0 && <section><h5>O que ainda não se sabe</h5><ul className="ag-unk">{v.duvidas!.map((x, i) => <li key={i}>{x}</li>)}</ul></section>}
       </div>

@@ -1,4 +1,4 @@
-import { FundoBotao } from '../../components/Fundo';
+import { FundoBotao, useCoresDoEspaco } from '../../components/Fundo';
 import { useConversas } from '../../components/Conversas';
 import { atalho } from '../../data/atalho';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -22,6 +22,7 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
   space: Space; step?: { title: string; n: string; onBack: () => void }; onRename: (v: string) => void; people: string[]; online: string[];
   view: View; setView: (v: View) => void; onSearch: () => void; onPresent: () => void; onShare: () => void;
 }) {
+  useCoresDoEspaco(space.id);
   const [editing, setEditing] = useState(false);
   return (
     <header className="cv-header">
@@ -64,7 +65,7 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
           ))}
         </span>
         <button className="btn g i" aria-label={`Buscar ${atalho('K')}`} title={`Buscar (${atalho('K')})`} onClick={onSearch}><Icon name="search" /></button>
-        <FundoBotao />
+        <FundoBotao spaceId={space.id} />
         <button className="btn" onClick={onPresent}><Icon name="play" />Apresentar</button>
         <button className="btn p" onClick={onShare}><Icon name="share" />Compartilhar</button>
       </div>

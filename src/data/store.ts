@@ -50,7 +50,7 @@ type State = {
   updatePerson: (id: string, patch: Partial<Person>) => void;
   removePerson: (id: string) => void;
   setMyName: (name: string) => void;
-  /** Dono do Trama neste computador (acesso total). Sem valor, é quem abriu o app primeiro (me). */
+  /** Dono do trama neste computador (acesso total). Sem valor, é quem abriu o app primeiro (me). */
   owner?: string;
   /** Tela de entrada: saiu da conta, ou ainda não entrou nenhuma vez (desktop). */
   signedOut?: boolean; welcomed?: boolean;

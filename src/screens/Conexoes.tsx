@@ -20,7 +20,7 @@ function Head({ title, sub }: { title: string; sub: string }) {
     </div>
   );
 }
-const OnlyDesktop = () => <div className="card cfg-card t2">Disponível no app de desktop do Trama (Windows). No navegador, os arquivos conectados mostram só a prévia.</div>;
+const OnlyDesktop = () => <div className="card cfg-card t2">Disponível no app de desktop do trama (Windows). No navegador, os arquivos conectados mostram só a prévia.</div>;
 
 /* ---------- Contas da web ---------- */
 export function Contas() {
@@ -34,7 +34,7 @@ export function Contas() {
         <>
           <div className="card cfg-card t2" style={{ fontSize: 13, lineHeight: 1.6 }}>
             <div className="row" style={{ gap: 8 }}><Icon name="lock" /><b style={{ color: 'var(--text)' }}>Como fica seguro</b></div>
-            Você entra pela página oficial de cada serviço, aberta no navegador do Trama. O Trama nunca vê nem guarda a sua senha:
+            Você entra pela página oficial de cada serviço, aberta no navegador do trama. O trama nunca vê nem guarda a sua senha:
             o serviço devolve uma sessão que fica só neste computador, como num navegador comum. Verificação em duas etapas continua
             funcionando. "Desconectar" apaga a sessão e os dados daquele serviço.
           </div>
@@ -43,15 +43,15 @@ export function Contas() {
               <div className="row" style={{ gap: 10 }}>
                 <Icon name="globe" />
                 <div>
-                  <div style={{ fontWeight: 600 }}>Navegador do Trama como padrão</div>
-                  <div className="t3" style={{ fontSize: 12.5 }}>Links de e-mail, WhatsApp e outros programas abrem no Trama, com Copiloto e captura para o canvas.</div>
+                  <div style={{ fontWeight: 600 }}>Navegador do trama como padrão</div>
+                  <div className="t3" style={{ fontSize: 12.5 }}>Links de e-mail, WhatsApp e outros programas abrem no trama, com Copiloto e captura para o canvas.</div>
                 </div>
               </div>
               <button className="btn" onClick={async () => {
                 setMsg('');
                 try {
                   const r = await desktop!.browser.makeDefault();
-                  setMsg(r === 'settings' ? 'Na tela que abriu, escolha "Trama" e clique em "Definir padrão". O Windows só deixa você mesmo fazer essa troca.' : r === 'ok' ? 'Pronto: o Trama agora abre os links.' : 'O sistema não aceitou a troca. Escolha o Trama nas configurações de aplicativos padrão.');
+                  setMsg(r === 'settings' ? 'Na tela que abriu, escolha "Trama" e clique em "Definir padrão". O Windows só deixa você mesmo fazer essa troca.' : r === 'ok' ? 'Pronto: o trama agora abre os links.' : 'O sistema não aceitou a troca. Escolha o trama nas configurações de aplicativos padrão.');
                 } catch (e) { setMsg(errText(e)); }
               }}>Tornar padrão</button>
             </div>
@@ -68,7 +68,7 @@ export function Contas() {
                     {on && <span className="tag mono" style={{ background: 'var(--accent-bg)', color: 'var(--accent)' }}>CONECTADA</span>}
                   </div>
                   <div className="row" style={{ gap: 8 }}>
-                    <button className={`btn${on ? '' : ' p'}`} disabled={busy === a.id} onClick={async () => { setMsg(''); try { await desktop!.accounts.connect(a.id); setMsg(a.partition ? `O painel Conversas abriu no ${a.name.split(' (')[0]}. Entre por lá: a sessão fica isolada do navegador comum.` : 'Entre na conta na janela do navegador do Trama. Quando terminar, volte aqui.'); } catch (e) { setMsg(errText(e)); } }}>
+                    <button className={`btn${on ? '' : ' p'}`} disabled={busy === a.id} onClick={async () => { setMsg(''); try { await desktop!.accounts.connect(a.id); setMsg(a.partition ? `O painel Conversas abriu no ${a.name.split(' (')[0]}. Entre por lá: a sessão fica isolada do navegador comum.` : 'Entre na conta na janela do navegador do trama. Quando terminar, volte aqui.'); } catch (e) { setMsg(errText(e)); } }}>
                       {a.inPage ? 'Abrir em Conversas' : on ? 'Trocar de conta' : 'Conectar'}
                     </button>
                     {(on || a.inPage) && <button className="btn g" disabled={busy === a.id} onClick={async () => { setBusy(a.id); try { await desktop!.accounts.disconnect(a.id); setMsg(`${a.name.split(' (')[0]} desconectada.`); } catch (e) { setMsg(errText(e)); } finally { setBusy(''); } }}>{a.inPage ? 'Sair e apagar sessão' : 'Desconectar'}</button>}
@@ -111,7 +111,7 @@ export function MinhaConta() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="cfg-sec">
-      <Head title="Usar minha conta de IA" sub="Use o Claude, o ChatGPT ou o Gemini que você já assina, sem chave de API. O Trama abre o programa oficial de cada IA neste computador, já logado na sua conta." />
+      <Head title="Usar minha conta de IA" sub="Use o Claude, o ChatGPT ou o Gemini que você já assina, sem chave de API. O trama abre o programa oficial de cada IA neste computador, já logado na sua conta." />
       {!desktop ? <OnlyDesktop /> : (
         <>
           {(list ?? []).map((a) => {
@@ -137,7 +137,7 @@ export function MinhaConta() {
                 <div className="kv">
                   <span className="t3">Plano</span><span className="t2">{h.plan}</span>
                   <span className="t3">Créditos e limites</span><span className="t2">O uso sai do seu plano. Cada resposta mostra o consumo; o saldo fica em <a href={h.site} target="_blank" rel="noreferrer">{h.site.replace('https://', '')}</a>.</span>
-                  <span className="t3">O que a IA pode fazer</span><span className="t2">Ler e desenhar no Trama (servidor MCP do Trama) e usar os servidores MCP que você ligar. Sem acesso a comandos nem aos seus arquivos.</span>
+                  <span className="t3">O que a IA pode fazer</span><span className="t2">Ler e desenhar no trama (servidor MCP do trama) e usar os servidores MCP que você ligar. Sem acesso a comandos nem aos seus arquivos.</span>
                 </div>
               </div>
             );
@@ -147,7 +147,7 @@ export function MinhaConta() {
           <div className="card cfg-card t2" style={{ fontSize: 12.5, lineHeight: 1.6 }}>
             <b style={{ color: 'var(--text)' }}>E os apps de desktop (Gemini, ChatGPT, Claude)?</b>
             Os apps de conversa não deixam outros programas usarem o login deles. O caminho oficial é o programa de linha de comando de cada empresa,
-            que usa a mesma conta: é o que o Trama instala e abre aqui. Para o contrário (o Claude Desktop usando o Trama), veja "Conectar ao Claude Desktop".
+            que usa a mesma conta: é o que o trama instala e abre aqui. Para o contrário (o Claude Desktop usando o trama), veja "Conectar ao Claude Desktop".
           </div>
         </>
       )}
@@ -228,7 +228,7 @@ export function FontesDados() {
         );
       })}
       <div className="t3" style={{ fontSize: 12.5, lineHeight: 1.55 }}>
-        Anúncios: o Trama só lê relatórios, não cria nem pausa campanhas. Para gerenciar campanhas conversando com a IA, ligue os servidores MCP oficiais da Meta e do Google Ads em Servidores MCP extras.
+        Anúncios: o trama só lê relatórios, não cria nem pausa campanhas. Para gerenciar campanhas conversando com a IA, ligue os servidores MCP oficiais da Meta e do Google Ads em Servidores MCP extras.
         Planilhas: qualquer ferramenta que exporte para o Google Planilhas (Looker, RD Station, Hotmart, CRM) vira gráfico ao vivo com Arquivo → Publicar na Web → CSV.
       </div>
     </section>
@@ -277,7 +277,7 @@ export function N8nConexao() {
             <li>Sem n8n ainda? Crie no <b>n8n Cloud</b>, ou no quadro use o card <b>Automação do n8n → Rodar no computador</b> (roda <code>npx n8n</code> e abre em http://localhost:5678).</li>
             <li>No n8n: <b>Settings → n8n API → Create an API key</b>. No n8n Cloud, a API pede um plano pago.</li>
             <li>No quadro: menu <b>+ → Automação</b>. Ligue os passos, selecione um e clique em <b>Enviar para o n8n</b>.</li>
-            <li>Senhas dos serviços (Gmail, WhatsApp, Slack…) ficam nas <b>Credenciais do n8n</b>, nunca no Trama.</li>
+            <li>Senhas dos serviços (Gmail, WhatsApp, Slack…) ficam nas <b>Credenciais do n8n</b>, nunca no trama.</li>
           </ol>
           <p className="t3" style={{ fontSize: 12, margin: 0 }}>A IA também pode usar o MCP oficial do n8n: em Servidores MCP extras, adicione "n8n (oficial, da sua instância)".</p>
         </>
@@ -342,7 +342,7 @@ export function McpExtras() {
             <button className="btn p" onClick={() => save(list)}>Salvar servidores</button>
             {msg && <span className="t2" style={{ fontSize: 13 }}>{msg}</span>}
           </div>
-          <div className="t3" style={{ fontSize: 12.5, lineHeight: 1.55 }}>As chaves ficam no cofre criptografado do Trama e só são entregues à IA durante a resposta. Ligue apenas servidores em que você confia: a IA pode usar todas as ferramentas deles.</div>
+          <div className="t3" style={{ fontSize: 12.5, lineHeight: 1.55 }}>As chaves ficam no cofre criptografado do trama e só são entregues à IA durante a resposta. Ligue apenas servidores em que você confia: a IA pode usar todas as ferramentas deles.</div>
         </>
       )}
     </section>

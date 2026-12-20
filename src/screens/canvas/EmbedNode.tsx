@@ -2,8 +2,8 @@
  * Arquivo conectado: um Google Docs, uma planilha do Excel, um painel do Power BI, uma página do
  * Notion… aberto de verdade dentro do card, com edição completa.
  *
- * - No app de desktop, o card usa um <webview> com a mesma sessão do navegador do Trama: se a pessoa
- *   já entrou na conta (Ajustes → Contas conectadas), o arquivo abre logado. O Trama nunca vê a senha.
+ * - No app de desktop, o card usa um <webview> com a mesma sessão do navegador do trama: se a pessoa
+ *   já entrou na conta (Ajustes → Contas conectadas), o arquivo abre logado. O trama nunca vê a senha.
  * - Parado, o card é só uma "janela" sobre o canvas (dá para arrastar e redimensionar).
  *   Duplo clique entra no arquivo para editar; Esc ou clique fora volta ao canvas.
  * - No navegador comum, mostra a prévia que o serviço permite e o link para abrir.
@@ -30,7 +30,7 @@ export function ServiceGlyph({ s, size = 16 }: { s: Service; size?: number }) {
   );
 }
 
-/** Contas conectadas (atualiza ao voltar para a janela, depois do login no navegador do Trama). */
+/** Contas conectadas (atualiza ao voltar para a janela, depois do login no navegador do trama). */
 export function useAccounts() {
   const [st, setSt] = useState<Record<string, boolean | null>>({});
   useEffect(() => {
@@ -86,7 +86,7 @@ export function ServicePicker({ onPick, compact }: { onPick: (service: string, u
           </div>
         </div>
       ))}
-      {!desktop && <p className="svc-note">A edição completa dentro do card funciona no app de desktop do Trama. Aqui no navegador aparece a prévia que o serviço permite.</p>}
+      {!desktop && <p className="svc-note">A edição completa dentro do card funciona no app de desktop do trama. Aqui no navegador aparece a prévia que o serviço permite.</p>}
     </div>
   );
 }
@@ -225,7 +225,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
               )}
               <button className="btn g i sm" title="Recarregar" aria-label="Recarregar" onClick={() => setKey((k) => k + 1)}><Icon name="reload" size={13} /></button>
               <button className="btn g i sm" title="Abrir em tela cheia" aria-label="Abrir em tela cheia" onClick={() => setBig(true)}><Icon name="open" size={13} /></button>
-              {desktop && !svc.partition && <button className="btn g i sm" title="Abrir no navegador do Trama" aria-label="Abrir no navegador do Trama" onClick={() => abrirLink(url)}><Icon name="globe" size={13} /></button>}
+              {desktop && !svc.partition && <button className="btn g i sm" title="Abrir no navegador do trama" aria-label="Abrir no navegador do trama" onClick={() => abrirLink(url)}><Icon name="globe" size={13} /></button>}
               {desktop && /^https:/i.test(url) && <button className="btn g i sm" title="Abrir no Chrome (navegador do computador)" aria-label="Abrir no Chrome" onClick={() => void desktop!.browser.external(url).catch(() => undefined)}><Icon name="open" size={13} /></button>}
               <button className="btn g i sm" title="Trocar de arquivo" aria-label="Trocar de arquivo" onClick={() => update(id, { url: undefined, title: undefined })}><Icon name="link" size={13} /></button>
             </span>

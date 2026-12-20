@@ -50,7 +50,7 @@ ${notas.length ? `<section class="grp inst"><h3>Explicações do instrutor <smal
 }
 
 const CSS = `
-:root{--bg:#F6F6F4;--sf:#fff;--tx:#1A1B1F;--t2:#555A66;--t3:#8A8F9B;--bd:#E3E4E8;--ac:#3A5BD9;--acb:#EAF0FF}
+:root{--bg:#FAFAFA;--sf:#fff;--tx:#0A0A0A;--t2:#52525B;--t3:#71717A;--bd:#E7E7E9;--ac:#D93A17;--acb:#FFF3F0}
 [data-tema=escuro]{--bg:#111318;--sf:#1A1D24;--tx:#ECEEF2;--t2:#B3B8C4;--t3:#7C8290;--bd:#2A2E38;--ac:#8AA4FF;--acb:#1E2740}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
@@ -79,7 +79,7 @@ main{margin-left:290px;padding:34px 44px 90px;max-width:1180px}
 .foto img{width:100%;height:auto;display:block}
 .foto figcaption{font-size:12.5px;color:var(--t3);margin-top:6px}
 .mk{position:absolute;border:1.5px solid transparent;border-radius:5px;background:transparent;padding:0;min-width:10px;min-height:10px}
-.mk b{position:absolute;left:calc(100% + 2px);top:50%;margin-top:-9.5px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;background:#3A5BD9;color:#fff;font:700 11px/19px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 1.5px #fff}
+.mk b{position:absolute;left:calc(100% + 2px);top:50%;margin-top:-9.5px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;background:#D93A17;color:#fff;font:700 11px/19px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 1.5px #fff}
 .mk.larga b{left:-9px;top:-9px;margin-top:0}
 .mk:hover,.mk.on{border-color:#F26B21;background:rgba(242,107,33,.16);z-index:3}.mk:hover b,.mk.on b{background:#F26B21;transform:scale(1.25)}
 .mk.fora{display:none}
@@ -135,7 +135,7 @@ export function htmlManual(m: ManualSis, fotos: Fotos): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="generator" content="Trama">
+<meta name="generator" content="trama">
 <title>${esc(m.nome)} · Manual</title>
 <style>${CSS}</style>
 </head>

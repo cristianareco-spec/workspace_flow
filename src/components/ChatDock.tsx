@@ -42,7 +42,7 @@ function contextLine() {
   return `[Contexto do app: a pessoa está no espaço "${sp.name}" (espaco_id ${sp.id})${step ? `, dentro do workspace da etapa "${(step.data as StepData).title}" (etapa_id ${step.id})` : ', no mapa principal'}${selected.length ? `, com selecionados: ${selected.join(', ')}` : ''}. Hoje é ${today}.]`;
 }
 
-/** Janela de conversa com a IA: ela lê e mexe no Trama pelas ferramentas. */
+/** Janela de conversa com a IA: ela lê e mexe no trama pelas ferramentas. */
 export function ChatDock() {
   const { open, draft, toggle } = useChatUI();
   const reduce = useReducedMotion();
@@ -135,7 +135,7 @@ export function ChatDock() {
     stopped.current = false;
     try {
       if (via) {
-        // Pela conta da pessoa: o programa da IA conversa e usa as ferramentas do Trama sozinho (MCP).
+        // Pela conta da pessoa: o programa da IA conversa e usa as ferramentas do trama sozinho (MCP).
         turnId.current = Math.random().toString(36).slice(2);
         setStream('');
         const recent = convo.slice(-12).map((m) => (m.role === 'user' ? `Pessoa: ${m.text}` : m.role === 'assistant' && m.text ? `Assistente: ${m.text}` : '')).filter(Boolean).join('\n\n');
@@ -236,7 +236,7 @@ export function ChatDock() {
             ) : msgs.length === 0 && !busy ? (
               <div className="chat-empty">
                 <div className="chat-hello">Do que você precisa?</div>
-                <p>Eu leio e mexo no Trama: crio mapas, fluxogramas, notas, etapas com conteúdo pronto e organizo o workspace de cada etapa. Tudo pode ser desfeito com Ctrl+Z.</p>
+                <p>Eu leio e mexo no trama: crio mapas, fluxogramas, notas, etapas com conteúdo pronto e organizo o workspace de cada etapa. Tudo pode ser desfeito com Ctrl+Z.</p>
                 <div className="chat-sugs">
                   {suggestions.map((s, i) => (
                     <motion.button key={s} className="chat-sug" onClick={() => send(s)} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>{s}</motion.button>

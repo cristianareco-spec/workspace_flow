@@ -5,8 +5,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: http: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Navegador</title>
 <style>
-  :root { --strip: #DFE3EA; --bg: #F7F8FA; --surface: #fff; --text: #0B0E14; --text-2: #4A5160; --text-3: #8A90A0; --border: #D5D9E1; --hover: rgba(11,14,20,.07); --accent: #2E5BFF; --accent-bg: rgba(46,91,255,.12); --ok: #12805C; }
-  [data-theme=dark] { --strip: #07090D; --bg: #151922; --surface: #0F1218; --text: #F5F6F8; --text-2: #B5BBC8; --text-3: #7D8496; --border: #262C38; --hover: rgba(255,255,255,.08); --accent: #6E8BFF; --accent-bg: rgba(110,139,255,.18); --ok: #3CC48E; }
+  :root { --strip: #E7E7E9; --bg: #FAFAFA; --surface: #fff; --text: #0A0A0A; --text-2: #52525B; --text-3: #71717A; --border: #D4D4D8; --hover: rgba(10,10,10,.07); --accent: #D93A17; --accent-fg: #fff; --accent-bg: rgba(255,90,54,.14); --ok: #0E8A43; }
+  [data-theme=dark] { --strip: #000000; --bg: #18181B; --surface: #0A0A0A; --text: #FAFAFA; --text-2: #A1A1AA; --text-3: #8B8B94; --border: #27272A; --hover: rgba(255,255,255,.08); --accent: #FF5A36; --accent-fg: #0A0A0A; --accent-bg: rgba(255,90,54,.18); --ok: #22C55E; }
   * { box-sizing: border-box; }
   html, body { margin: 0; overflow: hidden; background: var(--strip); color: var(--text); font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; }
   svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -14,8 +14,8 @@
   button { height: 32px; min-width: 32px; border: 1px solid transparent; border-radius: 16px; background: transparent; color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; cursor: pointer; transition: background .12s, color .12s; }
   button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
   button:disabled { opacity: .35; cursor: default; }
-  button.p { background: var(--accent); color: #fff; font-weight: 500; padding: 0 12px; }
-  button.p:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); color: #fff; }
+  button.p { background: var(--accent); color: var(--accent-fg); font-weight: 500; padding: 0 12px; }
+  button.p:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); color: var(--accent-fg); }
 
   /* Faixa das abas (arrasta a janela) */
   .strip { height: 40px; display: flex; align-items: flex-end; padding: 0 150px 0 8px; -webkit-app-region: drag; }
@@ -90,14 +90,14 @@
   .card p { margin: 0; color: var(--text-2); line-height: 1.45; }
   .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .row button { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; height: 32px; }
-  .row button.p { border-color: transparent; background: var(--accent); color: #fff; }
+  .row button.p { border-color: transparent; background: var(--accent); color: var(--accent-fg); }
   .sw { display: flex; align-items: center; gap: 10px; padding: 6px 2px; color: var(--text-2); cursor: pointer; }
   .sw input { width: 30px; height: 18px; accent-color: var(--accent); margin: 0; }
   .sw b { color: var(--text); font-weight: 500; display: block; }
   .it { display: flex; gap: 10px; padding: 10px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; }
   .it:hover { background: var(--hover); }
   .it.on { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-bg); }
-  .it .n { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex: none; }
+  .it .n { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex: none; }
   .it b { display: block; font-weight: 600; }
   .it span { color: var(--text-2); line-height: 1.4; }
   .ask { display: flex; gap: 6px; }

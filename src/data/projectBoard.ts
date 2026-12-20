@@ -1,6 +1,6 @@
 /**
  * Workspace de programação: transforma o índice do projeto (linguagens, tecnologias, módulos,
- * quem importa quem, telas, APIs, tabelas) num quadro completo, usando os elementos que o Trama já tem:
+ * quem importa quem, telas, APIs, tabelas) num quadro completo, usando os elementos que o trama já tem:
  * métricas, rosca, ranking, cards de arquitetura ligados, explorador de arquivos, editor, terminal e sessões.
  */
 import type { ProjArea, ProjectIndex } from '../platform';

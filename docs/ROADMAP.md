@@ -225,6 +225,14 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.33 — Identidade visual do trama e cores por espaço (em preparo, não publicada)
+
+- Guia da marca aplicado no app inteiro: logo animado, coral e tinta, Nunito e Inter embutidas, temas claro e escuro (preto de verdade), ícone do app e da aba, HTML exportado do manual e do boletim.
+- Abertura com o logo no meio da tela e entrada redesenhada.
+- Cores por espaço: destaque, setas e cada tipo de elemento.
+- Tela inicial: miniatura real do quadro, sem títulos e botões de enchimento; app instalado começa vazio.
+- Fica para depois: tema de cores salvo como modelo para reaproveitar em outros espaços; cor por elemento individual além de notas, formas e setas (que já têm).
+
 ## 0.32 — Manual vivo: conferência e treinamento guiado (publicada na 0.32.0)
 
 Aposta de produto: o Trama como **manual vivo de sistemas** (a tela real com explicações), para se diferenciar de quadros de desenho.

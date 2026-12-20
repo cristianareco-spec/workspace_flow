@@ -1,17 +1,17 @@
 // "Usar minha conta": as IAs que a pessoa já usa logada no computador, sem chave de API.
 //
-// Mesma ideia de apps como o OpenBot: o Trama abre o programa OFICIAL de cada IA (Claude Code,
-// Codex do ChatGPT, Gemini CLI), que já está logado com a assinatura da pessoa. O Trama não lê nem
+// Mesma ideia de apps como o OpenBot: o trama abre o programa OFICIAL de cada IA (Claude Code,
+// Codex do ChatGPT, Gemini CLI), que já está logado com a assinatura da pessoa. O trama não lê nem
 // copia o login: só chama o programa, entrega o pedido pela entrada padrão e lê a resposta.
-// As ferramentas do Trama (ler e desenhar no quadro) chegam até a IA pelo servidor MCP do próprio
-// Trama, mais os servidores MCP extras que a pessoa cadastrar (Stitch, GitHub…).
+// As ferramentas do trama (ler e desenhar no quadro) chegam até a IA pelo servidor MCP do próprio
+// trama, mais os servidores MCP extras que a pessoa cadastrar (Stitch, GitHub…).
 //
 // Segurança:
 // - Nenhum texto da pessoa entra na linha de comando (vai pela entrada padrão): nada de injeção.
 // - Claude Code só pode usar ferramentas MCP liberadas; Codex roda com sandbox somente leitura;
 //   Gemini não tem shell nem escrita de arquivos (excluídos nas configurações).
-// - Cabeçalhos dos servidores MCP extras (chaves) ficam no cofre criptografado do Trama e só são
-//   gravados em arquivo de configuração durante a resposta, numa pasta do Trama, e apagados depois.
+// - Cabeçalhos dos servidores MCP extras (chaves) ficam no cofre criptografado do trama e só são
+//   gravados em arquivo de configuração durante a resposta, numa pasta do trama, e apagados depois.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -67,7 +67,7 @@ function launch(file, args) {
 }
 /** Abre um terminal visível rodando o comando (instalar ou entrar na conta): a pessoa vê tudo. */
 function terminal(command) {
-  if (WIN) return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'start', '"Trama"', 'cmd.exe', '/k', command], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
+  if (WIN) return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'start', '"trama"', 'cmd.exe', '/k', command], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
   if (process.platform === 'darwin') {
     const esc = command.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
     return spawn('osascript', ['-e', `tell application "Terminal" to do script "${esc}"`, '-e', 'tell application "Terminal" to activate'], { detached: true, stdio: 'ignore' }).unref();
@@ -146,7 +146,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--mcp-config', f, '--strict-mcp-config',
         '--allowedTools', ['mcp__trama', ...extra.map((s) => `mcp__${s.name}`)].join(','), '--permission-mode', 'default'];
     } else if (req.agent === 'codex') {
-      // Perfil só do Trama ($CODEX_HOME/trama.config.toml), sem mexer na configuração da pessoa.
+      // Perfil só do trama ($CODEX_HOME/trama.config.toml), sem mexer na configuração da pessoa.
       const home = process.env.CODEX_HOME || path.join(HOME, '.codex');
       const q = (v) => JSON.stringify(String(v));
       const lines = [`[mcp_servers.trama]`, `command = ${q(trama.command)}`, `args = [${trama.args.map(q).join(', ')}]`, `env = { ELECTRON_RUN_AS_NODE = "1" }`];
@@ -171,7 +171,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       args = ['-p', ' ', '--output-format', 'stream-json', '--allowed-mcp-server-names', 'trama', ...extra.map((s) => s.name)];
       cwd = run;
     }
-    const prompt = `${CHAT_SYSTEM}\n\nVocê está dentro do Trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
+    const prompt = `${CHAT_SYSTEM}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
     const [cmd, argv] = launch(file, args);
     const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     running.set(req.id, child);

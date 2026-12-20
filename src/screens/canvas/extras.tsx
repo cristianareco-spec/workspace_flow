@@ -312,7 +312,7 @@ function ProjectCard({ onInsert }: { onInsert: (t: Template) => void }) {
     <button className="tpl-card tpl-proj" onClick={() => void go()} disabled={busy} aria-label="Mapear projeto de código de uma pasta">
       <span className="tpl-thumb tpl-proj-art"><Icon name="folder" size={26} /><code>src/app/page.tsx</code></span>
       <b>{busy ? 'Lendo o projeto…' : 'Mapear meu projeto de código'}</b>
-      <span className="t3">{err || (desktop?.dev ? 'Escolha a pasta: o Trama lê telas, rotas, links, APIs e tabelas (Next.js, React Router, Expo, SvelteKit, Nuxt, Prisma, SQL) e desenha o fluxo. Só leitura.' : 'Disponível no app de desktop.')}</span>
+      <span className="t3">{err || (desktop?.dev ? 'Escolha a pasta: o trama lê telas, rotas, links, APIs e tabelas (Next.js, React Router, Expo, SvelteKit, Nuxt, Prisma, SQL) e desenha o fluxo. Só leitura.' : 'Disponível no app de desktop.')}</span>
     </button>
   );
 }

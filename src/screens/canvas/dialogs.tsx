@@ -117,7 +117,7 @@ export function ShareDialog({ space, nodes, edges, raiz, onClose, say }: { space
           <button className="btn g i" aria-label="Fechar" onClick={onClose}><Icon name="x" /></button>
         </div>
         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <p className="t2" style={{ margin: 0, fontSize: 13 }}>Os dados ficam neste computador. Para levar o espaço a outra pessoa, exporte o arquivo e ela importa no Trama dela.</p>
+          <p className="t2" style={{ margin: 0, fontSize: 13 }}>Os dados ficam neste computador. Para levar o espaço a outra pessoa, exporte o arquivo e ela importa no trama dela.</p>
           <button className="share-opt" onClick={async () => {
             const tr = acompanhar(`${slug}.trama.json`, 'saida', 2, 'passos');
             try {
@@ -129,14 +129,14 @@ export function ShareDialog({ space, nodes, edges, raiz, onClose, say }: { space
               if (r) { tr.fim(tamanho(new Blob([texto]).size)); setMsg(`Arquivo salvo: ${r}`); } else tr.cancelar();
             } catch (e) { tr.erro(String((e as Error)?.message ?? e)); }
           }}><Icon name="upload" /><span><b>Exportar espaço</b><span className="t2">Arquivo .trama.json com fases, etapas, subtelas, conteúdos e ligações.</span></span></button>
-          <button className={`share-opt${manual ? ' on' : ''}`} aria-expanded={manual} onClick={() => setManual((v) => !v)}><Icon name="doc" /><span><b>Exportar manual em HTML</b><span className="t2">Um arquivo que abre em qualquer navegador, com menu, busca e as subtelas de cada etapa. Quem tem o Trama importa o mesmo arquivo.</span></span></button>
+          <button className={`share-opt${manual ? ' on' : ''}`} aria-expanded={manual} onClick={() => setManual((v) => !v)}><Icon name="doc" /><span><b>Exportar manual em HTML</b><span className="t2">Um arquivo que abre em qualquer navegador, com menu, busca e as subtelas de cada etapa. Quem tem o trama importa o mesmo arquivo.</span></span></button>
           {manual && (
             <div className="share-manual">
               <label className="col" style={{ gap: 4 }}>
                 <span className="t2" style={{ fontSize: 12.5 }}>Senha (opcional)</span>
                 <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Deixe em branco para um arquivo aberto" aria-label="Senha do manual" autoComplete="new-password"
                   onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void gerarManual(); if (e.key === 'Escape') onClose(); }} />
-                <span className={fraca ? 'senha-erro' : 't3'} style={{ fontSize: 12.5 }}>{fraca || (senha ? 'Com senha, o conteúdo vai cifrado (AES-256). Sem a senha ninguém abre, nem o Trama recupera.' : 'Sem senha, qualquer pessoa com o arquivo lê o conteúdo.')}</span>
+                <span className={fraca ? 'senha-erro' : 't3'} style={{ fontSize: 12.5 }}>{fraca || (senha ? 'Com senha, o conteúdo vai cifrado (AES-256). Sem a senha ninguém abre, nem o trama recupera.' : 'Sem senha, qualquer pessoa com o arquivo lê o conteúdo.')}</span>
               </label>
               {raiz && <label className="row" style={{ gap: 8, fontSize: 13 }}><input type="checkbox" checked={comMapa} onChange={(e) => setComMapa(e.target.checked)} />Incluir a imagem do mapa na capa</label>}
               <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={!!fraca || !!fazendo} onClick={() => void gerarManual()}>{fazendo || (senha ? 'Gerar manual protegido' : 'Gerar manual')}</button>

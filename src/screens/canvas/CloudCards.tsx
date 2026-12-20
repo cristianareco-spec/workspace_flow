@@ -37,7 +37,7 @@ const DEMO_ENVS: CloudEnv[] = [
   { id: 'd1', provedor: 'vercel', tipo: 'producao', nome: 'Produção', url: 'https://loja-exemplo.vercel.app', estado: 'ok', ramo: 'main', sha: 'a1b2c3d', msg: 'Checkout com Pix', quando: new Date(Date.now() - 26 * 36e5).toISOString(), autor: 'ana' },
   { id: 'd2', provedor: 'cloudflare', tipo: 'staging', nome: 'Worker loja-staging', url: 'https://loja-staging.exemplo.workers.dev', estado: 'ok', ramo: 'staging', sha: 'f4e5d6c', msg: 'Novo filtro de pedidos', quando: new Date(Date.now() - 3 * 36e5).toISOString(), autor: '' },
   { id: 'd3', provedor: 'vercel', tipo: 'previa', nome: 'Prévia de claude/ajuste-vitrine', url: 'https://loja-git-claude-ajuste-vitrine.vercel.app', estado: 'construindo', ramo: 'claude/ajuste-vitrine', sha: '9c8b7a6', msg: 'Ajusta espaçamento da vitrine', quando: new Date(Date.now() - 4 * 6e4).toISOString(), autor: 'claude' },
-  { id: 'd4', provedor: 'vercel', tipo: 'previa', nome: 'Prévia de trama/botao-entrar', url: 'https://loja-git-trama-botao-entrar.vercel.app', estado: 'erro', ramo: 'trama/botao-entrar', sha: '1d2e3f4', msg: 'Editar src/app.css pelo Trama', quando: new Date(Date.now() - 50 * 6e4).toISOString(), autor: '' },
+  { id: 'd4', provedor: 'vercel', tipo: 'previa', nome: 'Prévia de trama/botao-entrar', url: 'https://loja-git-trama-botao-entrar.vercel.app', estado: 'erro', ramo: 'trama/botao-entrar', sha: '1d2e3f4', msg: 'Editar src/app.css pelo trama', quando: new Date(Date.now() - 50 * 6e4).toISOString(), autor: '' },
 ];
 const DEMO_ROTAS = ['/', '/produtos', '/carrinho', '/entrar', '/pedidos', '/conta'];
 
@@ -47,7 +47,7 @@ function TokenRow({ p, on, onDone }: { p: CloudProvider; on: boolean; onDone: ()
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const save = async (t: string) => {
-    if (!desktop?.nuvem) { notify('Conectar contas funciona no app de desktop do Trama.'); return; }
+    if (!desktop?.nuvem) { notify('Conectar contas funciona no app de desktop do trama.'); return; }
     setBusy(true); setMsg('');
     try { const r = await desktop.nuvem.setKey(p, t); setV(''); setMsg(t ? `Conectado: ${r.quem}` : ''); onDone(); } catch (e) { setMsg(errText(e)); }
     setBusy(false);
@@ -129,13 +129,13 @@ export function AmbientesBody({ id, d }: { id: string; d: DevData }) {
   const abrirTela = (e: CloudEnv) => {
     const t = tela(e);
     insert([t.node], [{ id: uid(), source: id, sourceHandle: 'r', target: t.nid, targetHandle: 'l', type: 'flow', data: { label: ENV_KIND[e.tipo].nome, tag: 'pill', color: e.tipo === 'producao' ? 'vermelho' : 'verde' } } as TramaEdge]);
-    notify(real ? 'Tela aberta. Dê duplo clique no card para usar e entrar com o seu login (o Trama não vê a senha).' : 'No app de desktop, a tela publicada abre aqui dentro com o seu login.');
+    notify(real ? 'Tela aberta. Dê duplo clique no card para usar e entrar com o seu login (o trama não vê a senha).' : 'No app de desktop, a tela publicada abre aqui dentro com o seu login.');
     window.setTimeout(() => void rf.fitView({ nodes: [{ id }, { id: t.nid }], duration: 450, maxZoom: 1, padding: 0.08 }), 90);
   };
   const telaPorTela = async (e: CloudEnv) => {
     let rotas = DEMO_ROTAS, variaveis: string[] = real ? [] : ['/produtos/[id]', '/pedidos/[numero]'];
     if (real) {
-      if (!repo) { notify('Informe o repositório do GitHub nos ajustes do card: é dele que o Trama lê a lista de telas.'); setCfg(true); return; }
+      if (!repo) { notify('Informe o repositório do GitHub nos ajustes do card: é dele que o trama lê a lista de telas.'); setCfg(true); return; }
       setBusy(true);
       try { const r = await desktop!.nuvem!.rotas(repo, e.ramo || undefined); rotas = r.filter((x) => x.fixa).map((x) => x.rota); variaveis = r.filter((x) => !x.fixa).map((x) => x.rota).slice(0, 12); } catch (er) { setErr(errText(er)); setBusy(false); return; }
       setBusy(false);

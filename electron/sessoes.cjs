@@ -1,5 +1,5 @@
 // Sessões dos agentes de programação neste computador (0.29): Claude Code, Codex, Gemini CLI, Cursor Agent
-// e Antigravity. Cada programa já grava o histórico das conversas numa pasta da própria pessoa; o Trama só lê
+// e Antigravity. Cada programa já grava o histórico das conversas numa pasta da própria pessoa; o trama só lê
 // esses arquivos para mostrar, no card "Sessões dos agentes", o que cada agente fez na pasta do projeto, abrir a
 // conversa como chat e retomar a sessão num terminal do quadro.
 //
@@ -12,7 +12,7 @@
 //
 // Segurança e privacidade:
 // - Só leitura. Nada é enviado para fora do computador e nada é guardado no quadro além do título da sessão.
-// - Só a janela principal do Trama chama estas funções (checagem do remetente).
+// - Só a janela principal do trama chama estas funções (checagem do remetente).
 // - O renderer nunca passa caminho de arquivo: passa agente + id, o id é validado por expressão estrita e o
 //   arquivo é procurado só dentro das pastas conhecidas de cada agente.
 // - Saídas de ferramentas (conteúdo de arquivos, resultados de comandos) não entram no chat: só o nome da

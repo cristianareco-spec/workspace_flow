@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 /**
- * Conta local (sem servidor): quem está usando o Trama neste computador, o papel de cada pessoa
+ * Conta local (sem servidor): quem está usando o trama neste computador, o papel de cada pessoa
  * e o PIN opcional. O PIN é embaralhado com PBKDF2 (100 mil rodadas e sal próprio) antes de ser
  * guardado; o texto do PIN nunca é salvo.
  */

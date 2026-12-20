@@ -1,5 +1,5 @@
 /**
- * Assistente de estratégia de marketing (0.16): poucas perguntas e o Trama monta o espaço inteiro,
+ * Assistente de estratégia de marketing (0.16): poucas perguntas e o trama monta o espaço inteiro,
  * com metas calculadas na hora (tudo no computador, sem servidor nem IA obrigatória).
  */
 import { useMemo, useState } from 'react';
@@ -31,7 +31,7 @@ export function MarketingWizard({ initialName, onBack, onDone }: { initialName?:
       <div className="mw-form">
         <div className="row" style={{ gap: 8 }}>
           <button className="btn g i" aria-label="Voltar aos modelos" onClick={onBack}><Icon name="back" /></button>
-          <span><b style={{ fontSize: 14 }}>Montar minha estratégia de marketing</b><span className="t3" style={{ display: 'block', fontSize: 12 }}>Responda e o Trama desenha tudo: metas, time, público, plano, calendário, automações e painel.</span></span>
+          <span><b style={{ fontSize: 14 }}>Montar minha estratégia de marketing</b><span className="t3" style={{ display: 'block', fontSize: 12 }}>Responda e o trama desenha tudo: metas, time, público, plano, calendário, automações e painel.</span></span>
         </div>
         <div className="mw-row3">
           <label className="mw-f"><span className="mw-l">Nome do negócio</span><input className="field" value={b.negocio} onChange={(e) => set('negocio', e.target.value)} placeholder="Studio Fit" autoFocus /></label>

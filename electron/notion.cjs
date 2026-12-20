@@ -2,10 +2,10 @@
 //
 // Como é seguro:
 // - A pessoa cria uma "integração interna" no Notion (notion.so/profile/integrations), copia a chave
-//   e cola no card. A chave fica só no cofre criptografado do Trama (chaves.bin, safeStorage) e
+//   e cola no card. A chave fica só no cofre criptografado do trama (chaves.bin, safeStorage) e
 //   nunca volta para a tela. Só é enviada para api.notion.com.
 // - A integração só enxerga as páginas e bases que a pessoa compartilhar com ela no Notion
-//   (menu ••• da base → Conexões). O Trama só LÊ: não cria, não edita e não apaga nada no Notion.
+//   (menu ••• da base → Conexões). O trama só LÊ: não cria, não edita e não apaga nada no Notion.
 const { ipcMain } = require('electron');
 
 const API = 'https://api.notion.com/v1';

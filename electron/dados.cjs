@@ -2,7 +2,7 @@
 // ou de uma planilha publicada (CSV) quando a conta está conectada.
 //
 // Como é seguro:
-// - As chaves ficam só no cofre criptografado do Trama (chaves.bin, safeStorage). A tela nunca vê o
+// - As chaves ficam só no cofre criptografado do trama (chaves.bin, safeStorage). A tela nunca vê o
 //   valor de volta, só "conectado / não conectado".
 // - Cada chave só é enviada para o endereço oficial do próprio serviço (graph.facebook.com,
 //   googleads.googleapis.com / oauth2.googleapis.com, api.clickup.com).

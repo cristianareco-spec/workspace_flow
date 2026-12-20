@@ -1,5 +1,5 @@
 /**
- * Navegador dentro do Trama (0.32): links abrem num painel ao lado, sem sair do app.
+ * Navegador dentro do trama (0.32): links abrem num painel ao lado, sem sair do app.
  * Dá para expandir para a tela toda, colocar a página no quadro como Tela ao vivo,
  * ou mandar para a janela separada do navegador (como era antes).
  */
@@ -20,7 +20,7 @@ export const useNavDentro = create<{ url: string | null; modo: Modo; temQuadro: 
 }));
 
 const soWeb = (u: string) => /^https?:\/\//i.test(u);
-/** Abre um link sem sair do Trama (no app de desktop) ou em nova aba (na web). Só http e https. */
+/** Abre um link sem sair do trama (no app de desktop) ou em nova aba (na web). Só http e https. */
 export function abrirLink(url?: string) {
   if (url && !soWeb(url)) return;
   if (desktop) useNavDentro.getState().abrir(url);
@@ -67,7 +67,7 @@ export function NavDentro() {
   const ir = (raw: string) => { const u = normUrl(raw); if (u) { setEnd(u); wv.current?.loadURL(u).catch(() => {}); } };
   const noQuadro = () => { window.dispatchEvent(new CustomEvent('trama:link-no-quadro', { detail: { url: atual(), titulo: st.titulo } })); fechar(); };
   return (
-    <aside className={`navd ${modo}`} role="dialog" aria-label="Navegador dentro do Trama">
+    <aside className={`navd ${modo}`} role="dialog" aria-label="Navegador dentro do trama">
       <div className="navd-bar">
         <button className="btn i g sm" aria-label="Voltar" disabled={!st.back} onClick={() => wv.current?.goBack()}><Icon name="back" /></button>
         <button className="btn i g sm" aria-label="Avançar" disabled={!st.fwd} onClick={() => wv.current?.goForward()}><Icon name="fwd" /></button>

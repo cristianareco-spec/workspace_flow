@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SEED_SPACES } from '../demo/seed';
+import { MiniBoard } from '../components/MiniBoard';
 import { atalho } from '../data/atalho';
 import { canEdit, canManageTeam, useEspacosVisiveis, useMyRole } from '../data/account';
 import { Link, useNavigate } from 'react-router-dom';
@@ -17,7 +18,6 @@ export default function Espacos() {
   const activity = useTrama((s) => s.activity);
   const boards = useTrama((s) => s.boards);
   const createSpace = useTrama((s) => s.createSpace);
-  const clearDemo = useTrama((s) => s.clearDemo);
   const navigate = useNavigate();
   const role = useMyRole();
   const [type, setType] = useState<'Todos' | 'Implantação' | 'Trilha'>('Todos');
@@ -66,14 +66,19 @@ export default function Espacos() {
             </button>
           ))}
           {nArq > 0 && <button className={`chip ${arq ? 'on' : ''}`} aria-pressed={arq} onClick={() => setArq((v) => !v)} title="Espaços guardados fora da tela inicial"><Icon name="folder" />Arquivados {nArq}</button>}
-          {spaces.some((x) => EXEMPLOS.has(x.id)) && <button className="chip" style={{ marginLeft: 'auto' }} title="Apaga os espaços e a atividade de demonstração. Os seus espaços ficam." onClick={() => { if (window.confirm('Apagar os espaços de exemplo e a atividade de demonstração? Os seus espaços continuam.')) clearDemo(); }}><Icon name="x" />Limpar exemplos</button>}
-          <span className="mono t3" style={{ marginLeft: spaces.some((x) => EXEMPLOS.has(x.id)) ? 0 : 'auto' }}>{list.length} {list.length === 1 ? 'ESPAÇO' : 'ESPAÇOS'}</span>
+          <span className="mono t3" style={{ marginLeft: 'auto' }}>{list.length} {list.length === 1 ? 'ESPAÇO' : 'ESPAÇOS'}</span>
         </div>
 
         <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 320px', gap: 24, padding: '0 32px 24px' }}>
           <div style={{ overflow: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16, alignContent: 'start', padding: 2 }}>
             {list.map((s) => <SpaceCard key={s.id} s={s} pode={canEdit(role)} />)}
             {arq && list.length === 0 && <p className="t3" style={{ fontSize: 13 }}>Nenhum espaço arquivado com esses filtros.</p>}
+            {!arq && list.length === 0 && (
+              <div className="vazio-casa">
+                <b>{spaces.some((x) => !x.arquivado) ? 'Nada com esses filtros' : 'Nenhum espaço ainda'}</b>
+                {!spaces.some((x) => !x.arquivado) && canEdit(role) && <button className="btn p" onClick={() => setCreating(true)}><Icon name="plus" />Criar o primeiro espaço</button>}
+              </div>
+            )}
           </div>
           <aside className="card" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
@@ -107,6 +112,7 @@ function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
   const deleteSpace = useTrama((st) => st.deleteSpace);
   const updateSpace = useTrama((st) => st.updateSpace);
   const eu = useTrama((st) => st.me);
+  const board = useTrama((st) => st.boards[s.id]);
   const podeReservar = s.owner === eu || canManageTeam(useMyRole());
   const [menu, setMenu] = useState(false);
   const caixa = useRef<HTMLSpanElement>(null);
@@ -121,13 +127,6 @@ function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
   const hc = s.health ? HEALTH[s.health].color : 'var(--text)';
   const isTrail = s.kind === 'Trilha';
   const to = isTrail ? `/espacos/${s.id}?view=trilha` : `/espacos/${s.id}`;
-  const cols = isTrail
-    ? s.thumb.map((_, i) => ({ f: 1, k: i % 3 === 2 ? 2 : 1, bg: 'transparent', bd: 'transparent', dashed: !!s.draft }))
-    : s.thumb.map((n, i) => ({
-      f: i === s.current ? 1.6 : 1, k: n, dashed: false,
-      bg: i < (s.current ?? 0) ? 'rgba(6,118,71,.07)' : i === s.current ? `color-mix(in srgb, ${hc} 12%, transparent)` : 'rgb(var(--fg-rgb) / .03)',
-      bd: i === s.current ? 'rgb(var(--fg-rgb) / .16)' : 'rgb(var(--fg-rgb) / .08)',
-    }));
   return (
     <Link className={`card sp${s.arquivado ? ' arq' : ''}`} to={to}>
       {pode && (
@@ -142,15 +141,7 @@ function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
           )}
         </span>
       )}
-      <div className="grid-bg" style={{ position: 'relative', height: 148, borderBottom: '1px solid var(--border)', padding: 14, display: 'flex', gap: 5, alignItems: 'stretch', backgroundSize: '12px 12px', borderRadius: '11px 11px 0 0' }}>
-        {cols.map((c, i) => (
-          <div key={i} style={{ flex: c.f, borderRadius: 6, background: c.bg, border: `1px solid ${c.bd}`, padding: '5px 4px', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-            {Array.from({ length: c.k }, (_, j) => (
-              <span key={j} style={{ height: 12, borderRadius: 3, background: 'var(--surface)', border: '1px solid var(--border)', borderStyle: c.dashed ? 'dashed' : 'solid' }} />
-            ))}
-          </div>
-        ))}
-      </div>
+      <MiniBoard board={board} cores={s.cores} />
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <span style={{ fontWeight: 600, fontSize: 15, lineHeight: '20px' }}>{s.name}</span>
@@ -159,7 +150,7 @@ function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
           {s.reservado && <span className="tag mono sp-ex sp-res" style={{ flex: 'none' }} title="Só o dono do espaço, o Dono e os Admins veem">RESERVADO</span>}
           {s.draft && <span className="tag mono" style={{ flex: 'none', border: '1px dashed rgb(var(--fg-rgb) / .3)', background: 'transparent' }}>RASCUNHO</span>}
         </div>
-        <div className="row t2" style={{ gap: 8, fontSize: 13 }}><span className="tag mono">{(s.tipo ?? s.kind).toUpperCase()}</span>{EXEMPLOS.has(s.id) && <span className="tag mono sp-ex" title="Espaço de demonstração. Use Limpar exemplos para tirar.">EXEMPLO</span>}<span>{s.sub}</span></div>
+        <div className="row t2" style={{ gap: 8, fontSize: 13 }}><span className="tag mono">{(s.tipo ?? s.kind).toUpperCase()}</span>{EXEMPLOS.has(s.id) && <span className="tag mono sp-ex" title="Espaço de demonstração. Para tirar todos: Ajustes, Espaços de exemplo.">EXEMPLO</span>}<span>{s.sub}</span></div>
         {s.pct != null && (
           <div className="row" style={{ gap: 10 }}>
             <div style={{ flex: 1, height: 4, borderRadius: 999, background: 'var(--surface-2)', overflow: 'hidden' }}>

@@ -23,7 +23,7 @@ async function anotarFoto(src: string, m: MapaTela): Promise<string> {
   g.font = '700 13px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const i of m.itens) {
     const x = i.w > 0.45 ? i.x * c.width : Math.min(c.width - 14, (i.x + i.w) * c.width + 13), y = i.w > 0.45 ? i.y * c.height : (i.y + i.h / 2) * c.height, t = String(num.get(i.id)), r = t.length > 2 ? 14 : 11;
-    g.beginPath(); g.arc(Math.max(r, x), Math.max(r, y), r, 0, Math.PI * 2); g.fillStyle = '#3A5BD9'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
+    g.beginPath(); g.arc(Math.max(r, x), Math.max(r, y), r, 0, Math.PI * 2); g.fillStyle = '#D93A17'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
     g.fillStyle = '#fff'; g.fillText(t, Math.max(r, x), Math.max(r, y) + 0.5);
   }
   return c.toDataURL('image/jpeg', 0.82);

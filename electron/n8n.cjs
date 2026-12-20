@@ -1,9 +1,9 @@
-// n8n no Trama: as automações são desenhadas no quadro e rodam no n8n da própria pessoa
-// (n8n Cloud ou instalado no computador dela). O Trama não embute o n8n: conversa com ele pela
+// n8n no trama: as automações são desenhadas no quadro e rodam no n8n da própria pessoa
+// (n8n Cloud ou instalado no computador dela). O trama não embute o n8n: conversa com ele pela
 // API pública oficial (https://docs.n8n.io/api/).
 //
 // Como é seguro:
-// - Endereço e chave da API (n8n → Settings → n8n API) ficam só no cofre criptografado do Trama
+// - Endereço e chave da API (n8n → Settings → n8n API) ficam só no cofre criptografado do trama
 //   (chaves.bin, safeStorage). A chave nunca volta para a tela e só vai para o endereço do n8n.
 // - Endereço só https, ou http no próprio computador (localhost / 127.0.0.1).
 // - "Executar agora" chama a URL de webhook do próprio fluxo, e só no mesmo endereço do n8n.
@@ -53,7 +53,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
   });
   /** Só o que o n8n aceita ao criar/atualizar um fluxo. */
   const clean = (wf) => ({
-    name: String(wf?.name || 'Automação do Trama').slice(0, 120),
+    name: String(wf?.name || 'Automação do trama').slice(0, 120),
     nodes: Array.isArray(wf?.nodes) ? wf.nodes.slice(0, 200).map((n) => ({
       ...(n.id ? { id: String(n.id) } : {}), name: String(n.name).slice(0, 120), type: String(n.type), typeVersion: Number(n.typeVersion) || 1,
       position: Array.isArray(n.position) ? [Number(n.position[0]) || 0, Number(n.position[1]) || 0] : [0, 0],
@@ -133,7 +133,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     const p = String(path || '').replace(/^\/+/, '');
     if (!/^[A-Za-z0-9/_:.-]{1,200}$/.test(p) || p.split('/').some((x) => x === '..' || x === '.')) throw new Error('Caminho do webhook inválido.');
     const r = await fetch(`${c.url}/${test ? 'webhook-test' : 'webhook'}/${p}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload ?? { origem: 'Trama' }), signal: AbortSignal.timeout(30000),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload ?? { origem: 'trama' }), signal: AbortSignal.timeout(30000),
     });
     const txt = (await r.text()).slice(0, 4000);
     if (r.status === 404) throw new Error(test ? 'No n8n, clique em "Test workflow" (ou "Listen for test event") e tente de novo.' : 'O fluxo está desligado ou o caminho do webhook mudou. Ligue o fluxo no card.');

@@ -8,7 +8,7 @@
  *   electron/com-preload.cjs entrega título, texto e ícone; nada mais da página é lido.
  *   Se o site só muda o contador do título ("(3) WhatsApp"), vira um aviso de "3 novas".
  * - Deploys: execuções do GitHub Actions dos repositórios que a pessoa escolheu (Ajustes → Avisos).
- * Com o Trama minimizado, o aviso também aparece no sistema (Windows/macOS).
+ * Com o trama minimizado, o aviso também aparece no sistema (Windows/macOS).
  */
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
@@ -47,7 +47,7 @@ export const useAvisos = create<St>((set, get) => ({
     // Mesma conversa de novo: troca o cartão em vez de empilhar.
     set((s) => ({ list: [av, ...s.list.filter((x) => !(x.svc === av.svc && x.title === av.title))].slice(0, 6), lastBySvc: { ...s.lastBySvc, [a.svc]: av.at } }));
     if (p.som) ding();
-    // Trama em segundo plano: também avisa pelo sistema.
+    // trama em segundo plano: também avisa pelo sistema.
     if (desktop && !document.hasFocus() && 'Notification' in window) {
       try {
         const sv = serviceOf(a.svc);
