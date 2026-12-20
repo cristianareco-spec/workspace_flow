@@ -310,7 +310,7 @@ async function resumir(f, fazer) {
  */
 const TAG = /<\/?[A-Za-z_][\w.-]*\b[^>]*>/g;
 const semTags = (t) => {
-  const s = String(t || '');
+  const s = String(t || '').slice(0, 6000); // título só precisa do começo; limita o custo das expressões
   const pedido = /<(USER_REQUEST|user_request|USER_QUERY|user_query)\b[^>]*>([\s\S]*?)<\/\1>/.exec(s);
   if (pedido) return pedido[2].replace(TAG, ' ').replace(/\s+/g, ' ').trim();
   const fora = s.replace(/<([A-Za-z_][\w.-]*)\b[^>]*>[\s\S]*?<\/\1>/g, ' ').replace(TAG, ' ').replace(/\s+/g, ' ').trim();

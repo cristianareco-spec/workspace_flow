@@ -101,6 +101,8 @@ function shell() {
 /** Mostra o aviso em amarelo antes do comando, na mesma linha digitada (texto entre aspas simples, escapado). */
 function linhaComAviso(aviso, cmd, ps) {
   if (!aviso || !cmd) return cmd;
+  // defesa extra: sem caracteres de controle nem aspas curvas (o PowerShell trata ‘ ’ como aspas simples)
+  aviso = String(aviso).replace(/[\u0000-\u001f\u007f\u2018-\u201b]/g, '').slice(0, 300);
   if (ps) return `Write-Host '${aviso.replace(/'/g, "''")}' -ForegroundColor Yellow; ${cmd}`;
   return `printf '\\033[33m%s\\033[0m\\n' '${aviso.replace(/'/g, "'\\''")}'; ${cmd}`;
 }

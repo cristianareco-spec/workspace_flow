@@ -225,6 +225,12 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.31 — Reteste da 0.29 (em preparo, não publicada)
+
+- Feito (PR 2 do QA, ramo `claude/reteste-029`): aviso do pnpm visível no terminal e no subtítulo; card Comandos com aviso no título; Novidades do Guia em ordem; títulos das sessões dos agentes.
+- Revisão de segurança: o texto do aviso é montado só com nomes fixos (gerenciador, script e porta numérica), vai entre aspas simples escapadas e, por garantia, perde caracteres de controle e aspas curvas; a limpeza de título lê no máximo 6000 caracteres; a leitura do Antigravity continua só leitura, com id validado.
+- Falta conferir no app do Windows: o aviso amarelo aparecendo de fato no PowerShell.
+
 ## 0.30 — Ambiente da cena (publicada na 0.30.0)
 
 - Feito: céu (dia, fim de tarde, noite) com luz da hora do dia; sombra de contato sob cada peça; partículas (poeira, chuva, neve, vagalumes) que andam com a cena viva; controles no estúdio; campos na IA; tópico no Guia.

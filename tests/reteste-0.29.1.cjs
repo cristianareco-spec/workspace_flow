@@ -6,6 +6,8 @@ const r = {};
 r.avisoPowershell = linhaComAviso("[trama] O pnpm não está", 'npx vite', true) === "Write-Host '[trama] O pnpm não está' -ForegroundColor Yellow; npx vite";
 r.avisoAspasPs = linhaComAviso("it's", 'x', true) === "Write-Host 'it''s' -ForegroundColor Yellow; x";
 r.avisoBash = linhaComAviso("it's", 'x', false) === "printf '\\033[33m%s\\033[0m\\n' 'it'\\''s'; x";
+r.avisoSemAspasCurvas = linhaComAviso('a\u2019; calc; \u2018b\r\nc', 'x', true) === "Write-Host 'a; calc; bc' -ForegroundColor Yellow; x";
+r.tituloGiganteRapido = (() => { const t0 = Date.now(); semTags('<a>'.repeat(200000)); return Date.now() - t0 < 1500; })();
 r.semAvisoIgual = linhaComAviso('', 'npm run dev', true) === 'npm run dev';
 r.tagCodexSome = semTags('<external_codex_apps_open_page>{"page_id":null}</external_codex_apps_open_page>') === '';
 r.contextoSome = semTags('<environment_context><cwd>C:/x</cwd></environment_context>') === '';
