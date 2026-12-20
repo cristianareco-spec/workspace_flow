@@ -238,7 +238,7 @@ export function AoVivoBody({ id, d, w }: { id: string; d: DevData; w: number }) 
       }
       if (ch.files.length) {
         const names = ch.files.slice(0, 3).map((f) => base(f.file)).join(', ');
-        items.push({ at: now, k: 'arquivo', t: ch.files.length === 1 ? `${ch.files[0].kind === 'removido' ? 'Removido' : 'Mudou'} ${ch.files[0].file}` : `${ch.files.length} arquivos mudaram: ${names}${ch.files.length > 3 ? '…' : ''}` });
+        items.push({ at: now, k: 'arquivo', t: ch.files.length === 1 ? `${ch.files[0].kind === 'removido' ? 'Removido' : ch.files[0].kind === 'criou' ? 'Criou' : 'Mudou'} ${ch.files[0].file}` : `${ch.files.length} arquivos mudaram${ch.files.some((f) => f.kind === 'criou') ? ` (${ch.files.filter((f) => f.kind === 'criou').length} novos)` : ''}: ${names}${ch.files.length > 3 ? '…' : ''}` });
       }
       const top = ch.git?.commits[0];
       if (top && prev.git?.commits[0] && top.hash !== prev.git.commits[0].hash) items.push({ at: now, k: 'commit', t: `Commit ${top.hash}: ${top.msg}` });

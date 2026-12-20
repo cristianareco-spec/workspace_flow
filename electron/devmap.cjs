@@ -238,12 +238,14 @@ function setup({ getMain }) {
         let st = null;
         try { st = fs.statSync(path.join(base, name)); } catch { /* removido */ }
         if (st && !st.isFile()) return;
-        cur.files.set(rel, st ? 'mudou' : 'removido');
+        const tipo = tipoMudanca(cur, rel, st);
+        if (!tipo) { cur.files.delete(rel); return; }
+        cur.files.set(rel, tipo);
         clearTimeout(cur.timer);
         cur.timer = setTimeout(() => fire(base), 1200);
       });
     } catch (err) { throw new Error('Não foi possível acompanhar a pasta: ' + String(err?.message || err)); }
-    watchers.set(base, { w, timer: null, files: new Map(), count: 1 });
+    watchers.set(base, { w, timer: null, files: new Map(), count: 1, since: Date.now(), known: new Map() });
     return { scan: scan(base), git: await git(base) };
   });
   ipcMain.handle('dev:unwatch', (e, root) => {
@@ -254,6 +256,22 @@ function setup({ getMain }) {
     return true;
   });
   ipcMain.handle('dev:git', (e, root) => { trusted(e); return git(path.resolve(String(root || ''))); });
+}
+
+/**
+ * O que aconteceu com o arquivo de verdade (0.29). O Windows avisa também quando um programa só LÊ o arquivo
+ * (o Vite ao subir lê index.html e os tsconfig): sem mudança de data/tamanho, não entra no "Projeto ao vivo".
+ * '' = nada mudou; 'criou' = nasceu depois que começou a acompanhar; 'mudou'; 'removido'.
+ */
+function tipoMudanca(cur, rel, st) {
+  const antes = cur.known.get(rel);
+  if (!st) { cur.known.delete(rel); return cur.files.get(rel) === 'criou' ? '' : 'removido'; }
+  const sig = `${st.mtimeMs}:${st.size}`;
+  if (antes === sig) return cur.files.get(rel) || '';
+  cur.known.set(rel, sig);
+  if (cur.files.get(rel) === 'criou') return 'criou';
+  if (antes === undefined && st.mtimeMs < cur.since - 1000) return '';
+  return antes === undefined && st.birthtimeMs >= cur.since - 1000 ? 'criou' : 'mudou';
 }
 
 /** Ramo atual, arquivos alterados e últimos commits (git só leitura). */
@@ -273,4 +291,4 @@ function git(root) {
   }));
 }
 
-module.exports = { scan, setup, git };
+module.exports = { scan, setup, git, tipoMudanca };

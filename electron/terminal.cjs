@@ -133,11 +133,12 @@ function setup({ getMain, DATA }) {
     let usar = opts.usar === 'npm' || opts.usar === 'instalar' ? opts.usar : undefined;
     let aviso = '', porta = 0;
     if (preset === 'rodar') {
-      const d0 = rodar.detect(cwd, { usar });
+      // detecta sem a escolha salva no card, para saber se o gerenciador falta mesmo quando o card já pediu npm (0.29)
+      const d0 = rodar.detect(cwd, {});
       if (!d0) throw new Error('Não reconheci como rodar esta pasta. Confira se a pasta do projeto está certa (botão da pasta) ou digite o comando num terminal comum.');
       porta = Number(d0.porta) || 0;
       if (d0.falta === 'node') throw new Error('Falta o Node.js neste computador. Instale em nodejs.org e clique em Iniciar de novo.');
-      if (d0.falta && !usar) {
+      if (d0.falta && d0.falta !== 'node' && usar !== 'instalar') {
         if (!d0.alternativa) throw new Error(`Falta o ${d0.falta} neste computador${d0.instalarGerenciador ? `. Para instalar, rode: ${d0.instalarGerenciador}` : ''}.`);
         usar = 'npm';
         aviso = `\x1b[33m[trama] O ${d0.falta} não está instalado neste computador. Rodando com npm: ${d0.alternativa.comando}\x1b[0m\r\n`;
