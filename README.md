@@ -403,7 +403,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
-## Sessões dos agentes (0.29, em preparo, não publicada)
+## Sessões dos agentes (0.29)
 
 - Card **Sessões dos agentes**: o que o Claude Code, Codex, Gemini CLI, Cursor Agent e Antigravity fizeram na pasta do projeto, lido do disco (só leitura). Abre a conversa como chat, lista os arquivos mexidos e retoma a sessão num terminal do quadro (`electron/sessoes.cjs`, `canvas/AgentesCard.tsx`).
 - Correções do segundo reteste: rodar de novo no mesmo terminal, Interface e navegador com servidor parado, Projeto ao vivo só com mudança real, aviso de gerenciador ausente.

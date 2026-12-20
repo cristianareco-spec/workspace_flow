@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.29 — Sessões dos agentes e segundo reteste (em preparo, não publicada)
+## 0.29 — Sessões dos agentes e segundo reteste (publicada na 0.29.0)
 
 Veio do ramo `claude/sessoes-locais` (PR 1, feito pela conversa de QA e revisado aqui).
 - Feito: card "Sessões dos agentes" (conversas do Claude Code, Codex, Gemini CLI, Cursor Agent e Antigravity lidas do disco, só leitura; chat, arquivos mexidos, retomar no terminal com modelo e esforço); "Rodar agora" roda de novo no mesmo terminal quando o servidor parou; a Interface volta para a espera quando o servidor cai; navegador do Trama mostra "servidor parado" em vez de página branca; Projeto ao vivo só registra mudança real e distingue Criou / Mudou / Removido; aviso de gerenciador ausente no terminal e no card Comandos.
