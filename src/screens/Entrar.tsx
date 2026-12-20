@@ -10,6 +10,9 @@ import { BrandLogo } from '../components/Brand';
 import { Avatar, Icon } from '../components/ui';
 import { useTrama } from '../data/store';
 import { checkPin, hashPin, pinSupported } from '../data/account';
+import { desktop, type SsoConfig, type SsoProvedor } from '../platform';
+import { pessoaDaEmpresa } from '../data/sso';
+import { BotaoEmpresa } from '../components/BotaoEmpresa';
 
 export default function Entrar() {
   const people = useTrama((s) => s.people);
@@ -26,10 +29,43 @@ export default function Entrar() {
   const [name, setName] = useState(people[ownerId]?.name ?? '');
   const [newPin, setNewPin] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sso, setSso] = useState<SsoConfig | null>(null);
+  // Até saber se o login da empresa é exigido, a lista não aparece (nunca abre por engano).
+  const [cfgPronta, setCfgPronta] = useState(!desktop?.sso);
+  const [soDono, setSoDono] = useState(false);
+  const montado = useRef(true);
+  const emCurso = useRef(false);
+  useEffect(() => {
+    montado.current = true;
+    desktop?.sso?.config().then(setSso)
+      .catch(() => setSso({ provedor: '', clientId: '', dominios: [], papelPadrao: 'leitor', gruposAdmin: [], gruposEditor: [], obrigatorio: true, quebrado: true }))
+      .finally(() => setCfgPronta(true));
+    // Saiu da tela (entrou com o PIN, por exemplo): o login que ficou aberto no navegador é cancelado.
+    return () => { montado.current = false; if (emCurso.current) desktop?.sso?.cancelar().catch(() => {}); };
+  }, []);
+  const entrarEmpresa = async () => {
+    if (emCurso.current) return;
+    emCurso.current = true; setBusy(true); setErr('');
+    try {
+      const r = await desktop!.sso.entrar();
+      if (montado.current) signIn(pessoaDaEmpresa(r));
+    } catch (e) {
+      const m = String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+      if (montado.current && !/Login cancelado/.test(m)) setErr(m);
+    }
+    emCurso.current = false;
+    if (montado.current) setBusy(false);
+  };
+  const cancelarEmpresa = () => { desktop?.sso?.cancelar().catch(() => {}); };
   const ids = Object.keys(people).sort((a, b) => (a === ownerId ? -1 : b === ownerId ? 1 : people[a].name.localeCompare(people[b].name)));
 
   const enter = async (id: string) => {
     const p = people[id];
+    // Quem entrou pela conta da empresa só entra por ela (o dono deste computador pode sempre usar o PIN).
+    if (busy) return;
+    if (sso?.provedor && p?.sso && id !== ownerId) { entrarEmpresa(); return; }
+    if (sso?.obrigatorio && id !== ownerId) return;
+    if (sso?.obrigatorio && id === ownerId && !p?.pin) { setErr('Com o login da empresa exigido, o dono precisa de PIN. Para desligar, apague o arquivo login-empresa.json na pasta de dados do trama.'); return; }
     if (p?.pin && pick !== id) { setPick(id); setPin(''); setErr(''); return; }
     if (p?.pin) {
       setBusy(true);
@@ -78,11 +114,19 @@ export default function Entrar() {
         ) : (
           <>
             {!marcaPadrao && <h1>{`Entrar no ${config.name}`}</h1>}
-            {!um && <p className="login-q">Quem está entrando?</p>}
-            <div className="login-quem">
-              {ids.map((id, i) => (
+            {sso?.provedor && (
+              <div className="login-sso">
+                <BotaoEmpresa p={sso.provedor as SsoProvedor} onClick={entrarEmpresa} busy={busy} />
+                {busy && <small>Entre pela página que abriu no navegador e volte aqui. <button className="login-dono" style={{ margin: 0 }} onClick={cancelarEmpresa}>Cancelar</button></small>}
+              </div>
+            )}
+            {sso?.provedor && !sso.obrigatorio && ids.length > 0 && <div className="login-ou">ou</div>}
+            {!um && !(sso?.obrigatorio && !soDono) && <p className="login-q">Quem está entrando?</p>}
+            {sso?.quebrado && <div className="login-err" role="alert">A configuração do login da empresa está ilegível. Só o dono entra, com o PIN.</div>}
+            {cfgPronta && <div className="login-quem">
+              {ids.filter((id) => !(sso?.obrigatorio) || (soDono && id === ownerId)).map((id, i) => (
                 <div key={id} className={`login-p${pick === id ? ' on' : ''}`} style={{ '--i': i } as React.CSSProperties}>
-                  <button className="login-pb" onClick={() => enter(id)} aria-label={`Entrar como ${people[id].name}`}>
+                  <button className="login-pb" disabled={busy && pick !== id} onClick={() => enter(id)} aria-label={`Entrar como ${people[id].name}`}>
                     <Avatar id={id} style={{ width: um ? 72 : 60, height: um ? 72 : 60, fontSize: um ? 22 : 19 }} />
                     <b className="ell">{people[id].name}</b>
                     {people[id].pin ? <small><Icon name="lock" size={11} />PIN</small> : um ? <small className="login-entrar">Entrar<Icon name="chev-r" size={12} /></small> : null}
@@ -95,7 +139,8 @@ export default function Entrar() {
                   )}
                 </div>
               ))}
-            </div>
+            </div>}
+            {sso?.obrigatorio && !soDono && <button className="login-dono" onClick={() => { setSoDono(true); setPick(null); }}>Sou o dono deste computador</button>}
             {err && <div className="login-err" role="alert">{err}</div>}
           </>
         )}

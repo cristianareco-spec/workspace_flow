@@ -359,6 +359,7 @@ nuvem = require('./nuvem.cjs').setup({ getMain: () => mainWin, readSecrets: () =
 require('./notion.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 require('./n8n.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 require('./rede.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
+  require('./sso.cjs').setup({ app, shell, getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 require('./dados.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 require('./agents.cjs').setup({ getMain: () => mainWin, DATA, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), mcpConfig: () => mcpConfig() });
 let chosenSource = null;

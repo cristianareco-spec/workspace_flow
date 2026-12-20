@@ -403,6 +403,16 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
+## Login da empresa (0.33, em preparo, não publicada)
+
+- **Um login para tudo**: Google Workspace, Microsoft Entra ID (365) ou Keycloak, por OpenID Connect com PKCE no navegador do computador (RFC 8252), sem servidor do trama. Fluxo e conferências em `electron/sso.cjs`; tela em Ajustes → Login da empresa (`src/screens/LoginEmpresa.tsx`); botão na entrada (`src/components/BotaoEmpresa.tsx`); pessoa e papel em `src/data/sso.ts`.
+- **Conferências**: assinatura do id_token com as chaves publicadas pela empresa (RS/PS/ES, nunca `none` ou HS), emissor, destinatário, validade, nonce, state, domínio liberado, e-mail confirmado; Google exige conta do Workspace (`hd`); Microsoft usa o nome de login (UPN) e o locatário da empresa. Nenhum token é guardado; só e-mail, nome e papel.
+- **Papéis**: grupos ou funções da empresa (só do cliente do trama) viram Admin ou Editor; o resto ganha o papel padrão. Vínculo pela identidade fixa da conta (emissor+sub; no Microsoft, locatário+oid), nunca pelo e-mail. O dono deste computador não entra pelo login da empresa e só ele muda a configuração. Convidados do Microsoft são recusados; domínio obrigatório no Google e no Microsoft.
+- **Só pela conta da empresa**: esconde a lista de pessoas; exige PIN do dono antes de ligar, para a saída de emergência.
+- **Logos**: oficiais, em `public/marcas/` (origem em `LEIAME.txt`), só nos botões de login.
+- Testes: `xvfb-run -a npx electron --no-sandbox tests/sso-0.33/main.cjs` (37 checagens contra um provedor simulado com assinatura RSA) e `tests/login-empresa-app-0.33.mjs` (telas).
+- Limites: não testado contra Google, Microsoft ou Keycloak reais; Keycloak precisa de porta fixa no endereço de retorno (padrão 53682).
+
 ## Blindagem do app e rede da empresa (0.33, em preparo, não publicada)
 
 - **App protegido** (instalado): travas do Electron gravadas no executável (`build.electronFuses` no `package.json`): confere a integridade do `app.asar` e só carrega dele (Windows), ignora `NODE_OPTIONS` e `--inspect`. Ao abrir com porta de depuração ou inspetor, avisa e fecha. DevTools desligado no instalado. Política de conteúdo (CSP) injetada no `index.html` do build (`vite.config.ts`). O depurador do editor usa o Node.js do computador.

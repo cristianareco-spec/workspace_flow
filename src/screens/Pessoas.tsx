@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { desktop } from '../platform';
 import { Link } from 'react-router-dom';
 import { usePerfil } from '../data/perfil';
 import { useTrama } from '../data/store';
@@ -14,6 +15,9 @@ import { ROLE_HINT, ROLE_LABEL, type Role, type StepData } from '../data/types';
 export default function Pessoas() {
   const people = useTrama((s) => s.people);
   const me = useTrama((s) => s.me);
+  // Com o login da empresa exigido, o PIN do dono é a saída de emergência: não pode ser tirado.
+  const [exigido, setExigido] = useState(false);
+  useEffect(() => { desktop?.sso?.config().then((c) => setExigido(!!c?.obrigatorio)).catch(() => setExigido(true)); }, []);
   const owner = useTrama((s) => s.owner ?? s.me);
   const boards = useTrama((s) => s.boards);
   const spaces = useEspacosVisiveis();
@@ -79,7 +83,7 @@ export default function Pessoas() {
                     <>
                       <span className="t3" style={{ fontSize: 12 }}>{p.pin ? 'PIN ativo' : 'Sem PIN'}</span>
                       {id === me && pinSupported() && <button className="btn g sm" onClick={() => { setPinFor(id); setPin(''); }}>{p.pin ? 'Trocar' : 'Criar PIN'}</button>}
-                      {p.pin && (id === me || canEditThis) && <button className="btn g sm" onClick={() => updatePerson(id, { pin: undefined })}>Tirar</button>}
+                      {p.pin && (id === me || canEditThis) && !(exigido && isOwner) && <button className="btn g sm" onClick={() => updatePerson(id, { pin: undefined })}>Tirar</button>}
                     </>
                   )}
                 </span>

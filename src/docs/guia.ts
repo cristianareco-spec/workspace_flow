@@ -18,6 +18,27 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'login-empresa', title: 'Login da empresa: a mesma conta de todos os sistemas', icon: 'lock', version: '0.33',
+    what: 'A equipe entra no trama com a conta que já usa na empresa: Google Workspace, Microsoft (Entra ID / 365) ou Keycloak. Criou a pessoa lá, ela entra aqui; tirou o acesso lá, ela não entra mais. O papel no trama vem dos grupos da empresa.',
+    img: '/guia/login-empresa.png', imgAlt: 'Ajustes, Login da empresa: Google Workspace, Microsoft e Keycloak com os logos oficiais, Keycloak escolhido, campos preenchidos e o botão Entrar com Keycloak',
+    steps: [
+      'Peça ao TI para cadastrar o trama no login da empresa (os passos aparecem na tela para cada provedor).',
+      'Em Ajustes → Login da empresa, escolha o provedor e cole o Client ID e o resto que o TI passar.',
+      'Informe os domínios liberados e quais grupos viram Admin e Editor. Clique em Verificar e depois em Salvar.',
+      'Clique no botão de entrar para conferir com uma conta da empresa: o trama mostra com que papel ela entraria.',
+      'Na tela de entrada aparece o botão da empresa. Quem é novo entra e já ganha o papel certo.',
+    ],
+    tips: [
+      'A senha e a verificação em duas etapas acontecem no navegador, na página da empresa. O trama nunca vê a senha e não guarda token.',
+      '"Só pela conta da empresa" esconde a lista de pessoas. O dono deste computador sempre entra com o PIN, mesmo com a empresa fora do ar (e o PIN do dono não pode ser tirado enquanto isso estiver ligado).',
+      'Só o dono deste computador muda o login da empresa. O dono não entra pelo login da empresa: entra pela lista, com o PIN.',
+      'Quem já entrou pela empresa só entra de novo por ela: o papel é atualizado a cada entrada.',
+    ],
+    ideas: [
+      'Dar Admin ao grupo da coordenação e Leitor a todo o resto para treinamentos.',
+    ],
+  },
+  {
     id: 'rede-empresa', title: 'Rede da empresa e app protegido', icon: 'lock', version: '0.33',
     what: 'O trama usa a mesma rede do computador: VPN, proxy e certificados que o TI instalou já valem para Notion, n8n, GitHub, IA e os outros conectores. Para sistemas protegidos pelo Cloudflare Access, cadastre o token de serviço que o TI passar. O app instalado também se protege: não abre em modo de inspeção e recusa arquivos alterados.',
     img: '/guia/rede-empresa.png', imgAlt: 'Ajustes, seção Rede da empresa: teste de um endereço com resultado 200 e caminho direto, um token do Cloudflare Access cadastrado e o que fica com o TI',

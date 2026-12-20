@@ -10,6 +10,7 @@ import { useUpdate } from '../updates';
 import { Contas, FontesDados, N8nConexao, McpExtras, MinhaConta } from './Conexoes';
 import { AvisosPrefs } from '../components/Avisos';
 import { RedeEmpresa } from './RedeEmpresa';
+import { LoginEmpresa } from './LoginEmpresa';
 
 const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; hint: string }[] = [
   { id: 'anthropic', name: 'Claude', company: 'Anthropic', keyUrl: 'https://console.anthropic.com/settings/keys', hint: 'sk-ant-…' },
@@ -17,7 +18,7 @@ const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; 
   { id: 'gemini', name: 'Gemini', company: 'Google', keyUrl: 'https://aistudio.google.com/apikey', hint: 'AIza…' },
 ];
 
-type Sec = 'perfil' | 'ia' | 'conta' | 'contas' | 'fontes' | 'n8n' | 'avisos' | 'mcpx' | 'mcp' | 'dados' | 'rede' | 'atualizacoes';
+type Sec = 'perfil' | 'login' | 'ia' | 'conta' | 'contas' | 'fontes' | 'n8n' | 'avisos' | 'mcpx' | 'mcp' | 'dados' | 'rede' | 'atualizacoes';
 
 export default function Ajustes() {
   const [sec, setSec] = useState<Sec>(() => (new URLSearchParams(location.search || location.hash.split('?')[1] || '').get('secao') as Sec) || 'perfil');
@@ -29,6 +30,7 @@ export default function Ajustes() {
         <nav className="cfg-nav" aria-label="Seções">
           <span className="lbl mono t3">CONFIGURAÇÕES</span>
           {item('perfil', 'Perfil e aparência')}
+          {item('login', 'Login da empresa')}
           <span className="lbl mono t3">INTEGRAÇÕES</span>
           {item('contas', 'Contas conectadas')}
           {item('fontes', 'Dados conectados (anúncios e tarefas)')}
@@ -45,6 +47,7 @@ export default function Ajustes() {
         </nav>
         <div style={{ overflow: 'auto', paddingBottom: 24 }}>
           {sec === 'perfil' && <Perfil />}
+          {sec === 'login' && <LoginEmpresa />}
           {sec === 'ia' && <IA />}
           {sec === 'conta' && <MinhaConta />}
           {sec === 'contas' && <Contas />}

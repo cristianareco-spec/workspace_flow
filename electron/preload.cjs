@@ -185,6 +185,14 @@ contextBridge.exposeInMainWorld('trama', {
     clickupStatus: (task, status) => ipcRenderer.invoke('dados:clickupStatus', task, status),
     clickupCriar: (list, name) => ipcRenderer.invoke('dados:clickupCriar', list, name),
   },
+  sso: {
+    config: () => ipcRenderer.invoke('sso:config'),
+    salvar: (cfg, segredo) => ipcRenderer.invoke('sso:salvar', cfg, segredo),
+    remover: () => ipcRenderer.invoke('sso:remover'),
+    testar: (cfg) => ipcRenderer.invoke('sso:testar', cfg),
+    entrar: () => ipcRenderer.invoke('sso:entrar'),
+    cancelar: () => ipcRenderer.invoke('sso:cancelar'),
+  },
   rede: {
     status: () => ipcRenderer.invoke('rede:status'),
     salvarAcesso: (endereco, id, segredo) => ipcRenderer.invoke('rede:salvarAcesso', endereco, id, segredo),

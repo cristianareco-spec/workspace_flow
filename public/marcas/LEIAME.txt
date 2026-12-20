@@ -1,0 +1,5 @@
+Logos usados só nos botões de login da empresa, para indicar com qual conta a pessoa entra.
+- google.svg: "G" do Google, das diretrizes de marca do botão "Fazer login com o Google".
+- microsoft.svg: logo de quatro quadrados, das diretrizes do botão "Entrar com a Microsoft".
+- keycloak.svg: ícone oficial do Keycloak, do acervo de arte da CNCF (github.com/cncf/artwork, projects/keycloak).
+As marcas pertencem aos seus donos. Não alterar cores nem proporções.

@@ -17,6 +17,8 @@ export const ROLE_HINT: Record<Role, string> = {
 export type PinHash = { h: string; s: string };
 export type Person = {
   name: string; role?: Role; pin?: PinHash;
+  /** Login da empresa (0.33): e-mail conferido pelo provedor da empresa e qual provedor. */
+  email?: string; sso?: string; ssoId?: string;
   /** Perfil (0.24): cargo, uma linha sobre a pessoa, marcadores e por onde falar com ela (id de um serviço de Conversas). */
   cargo?: string; sobre?: string; tags?: string[]; canal?: string;
 };

@@ -136,3 +136,23 @@ input:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visib
 .cores-it button { border: 0; background: none; color: var(--text-3); display: grid; place-items: center; cursor: pointer; padding: 2px; border-radius: 5px; }
 .cores-it button:hover { color: var(--text); background: var(--hover); }
 .cores-it button svg { width: 12px; height: 12px; }
+
+/* ---------- Login da empresa (0.33): botões no padrão de marca de cada provedor ---------- */
+.sso-btn { display: inline-flex; align-items: center; justify-content: center; gap: 12px; height: 40px; min-width: 260px; padding: 0 16px;
+  border-radius: 4px; border: 1px solid #747775; background: #FFFFFF; color: #1F1F1F; font: 500 14px/20px var(--font-sans, Inter, system-ui, sans-serif);
+  cursor: pointer; transition: background var(--t-fast, 150ms), box-shadow var(--t-fast, 150ms); }
+.sso-btn:hover:not(:disabled) { background: #F8F8F8; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.sso-btn:disabled { opacity: .7; cursor: progress; }
+.sso-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.sso-microsoft { border-color: #8C8C8C; color: #5E5E5E; font-weight: 600; }
+[data-theme='dark'] .sso-btn { background: #131314; border-color: #8E918F; color: #E3E3E3; }
+[data-theme='dark'] .sso-btn:hover:not(:disabled) { background: #1E1E20; }
+[data-theme='dark'] .sso-microsoft { background: #2F2F2F; border-color: #2F2F2F; color: #FFFFFF; }
+.login-sso { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 18px; }
+.login-sso small { color: var(--text-3); font-size: 12px; }
+.login-ou { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 12px; margin: 4px 0 14px; width: 260px; }
+.login-ou::before, .login-ou::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.login-dono { background: none; border: 0; color: var(--text-3); font-size: 12.5px; text-decoration: underline; cursor: pointer; margin-top: 14px; }
+.sso-prov { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sso-prov button { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md, 10px); background: var(--surface, transparent); color: var(--text); font-weight: 600; font-size: 13px; text-align: left; cursor: pointer; }
+.sso-prov button.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }

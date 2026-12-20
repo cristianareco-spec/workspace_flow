@@ -178,6 +178,15 @@ type Bridge = {
     clickupStatus: (taskId: string, status: string) => Promise<boolean>;
     clickupCriar: (listId: string, name: string) => Promise<{ id: string; url: string }>;
   };
+  /** Login da empresa (Google Workspace, Microsoft Entra, Keycloak) por OpenID Connect no navegador do computador. */
+  sso: {
+    config: () => Promise<SsoConfig | null>;
+    salvar: (cfg: SsoConfig, segredo?: string) => Promise<SsoConfig>;
+    remover: () => Promise<null>;
+    testar: (cfg: SsoConfig) => Promise<{ emissor: string }>;
+    entrar: () => Promise<{ email: string; nome: string; papel: 'admin' | 'editor' | 'leitor'; provedor: SsoProvedor; chave: string }>;
+    cancelar: () => Promise<boolean>;
+  };
   /** Rede da empresa: proxy/VPN do sistema e tokens de serviço do Cloudflare Access (segredo nunca volta). */
   rede: {
     status: () => Promise<{ acessos: RedeAcesso[] }>;
@@ -228,6 +237,12 @@ type Bridge = {
 };
 
 export type AgentId = 'claude' | 'codex' | 'gemini';
+export type SsoProvedor = 'google' | 'microsoft' | 'keycloak';
+export type SsoConfig = {
+  provedor: SsoProvedor | ''; clientId: string; locatario?: string; emissor?: string; dominios: string[];
+  papelPadrao: 'admin' | 'editor' | 'leitor'; gruposAdmin: string[]; gruposEditor: string[]; obrigatorio: boolean; porta?: number;
+  nomeProvedor?: string; temSegredo?: boolean; quebrado?: boolean;
+};
 export type RedeAcesso = { host: string; id: string };
 export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
 export type AgenteSessao = 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity';
