@@ -134,10 +134,17 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
     if (!desktop?.sessoes || !root) return;
     try { setLista(await desktop.sessoes.list(root)); setErr(''); setLidoEm(Date.now()); } catch (e) { setErr(errText(e)); }
   }, [root]);
+  // a resposta de uma leitura lenta não pode cair na sessão aberta depois; e não empilha leituras
+  const pedido = useRef(0);
+  const lendo = useRef(false);
+  const abertaId = aberta ? `${aberta.agente}:${aberta.id}` : '';
   const carregarConversa = useCallback(async () => {
-    if (!desktop?.sessoes || !aberta) return;
-    try { setConv(await desktop.sessoes.read(aberta.agente, aberta.id, root)); setErr(''); setLidoEm(Date.now()); } catch (e) { setErr(errText(e)); setConv(null); }
-  }, [aberta, root]);
+    if (!desktop?.sessoes || !aberta || lendo.current) return;
+    const meu = ++pedido.current;
+    lendo.current = true;
+    try { const c = await desktop.sessoes.read(aberta.agente, aberta.id, root); if (meu === pedido.current && `${c.agente}:${c.id}` === abertaId) { setConv(c); setErr(''); setLidoEm(Date.now()); } } catch (e) { if (meu === pedido.current) { setErr(errText(e)); setConv(null); } } finally { lendo.current = false; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abertaId, root]);
 
   useEffect(() => { void carregarLista(); }, [carregarLista]);
   useEffect(() => { if (real) void carregarConversa(); }, [carregarConversa, real]);
@@ -179,7 +186,7 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
     const novos: TramaNode[] = [], setas: TramaEdge[] = [];
     let alvo = '';
     for (const a of arquivos) {
-      if (a.arquivo.includes(':') || a.arquivo.startsWith('/')) continue; // fora da pasta do projeto
+      if (a.arquivo.includes(':') || a.arquivo.startsWith('/') || a.arquivo.split('/').includes('..')) continue; // fora da pasta do projeto
       const ja = nodes.find((x) => x.type === 'dev' && (x.data as DevData).kind === 'codigo' && ((x.data as DevData).root ?? '') === root && ((x.data as DevData).file === a.arquivo || ((x.data as DevData).tabs ?? []).length === 1 && (x.data as DevData).tabs![0] === a.arquivo));
       const cor = a.criou > 0 ? 'verde' : 'laranja';
       const rot = a.criou > 0 ? 'CRIOU' : 'EDITOU';
@@ -200,13 +207,16 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
   useEffect(() => {
     if (!d.fluxo || !conv || !real) return;
     const chave = (a: ArquivoSessao) => `${conv.id}:${a.arquivo}`;
-    const novos = mexidos.filter((a) => !vistos.current.has(chave(a)));
+    // 1ª leitura desta sessão (card recém-aberto ou recarregado): o que já existia não é novo
+    const primeira = !vistos.current.has(`${conv.id}:*`);
+    vistos.current.add(`${conv.id}:*`);
+    const novos = primeira ? [] : mexidos.filter((a) => !vistos.current.has(chave(a)));
     for (const a of mexidos) vistos.current.add(chave(a));
     if (novos.length) { const k = noQuadro(novos, false); if (k) notify(`${plural(k, 'arquivo novo entrou', 'arquivos novos entraram')} no quadro.`); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conv, d.fluxo]);
 
-  const abrirSessao = (s: SessaoAgente) => { if (s.agente !== aberta?.agente) { setModelo(''); setEsforco(''); } if (real && (aberta?.agente !== s.agente || aberta?.id !== s.id)) setConv(null); update(id, { aberta: { agente: s.agente, id: s.id, titulo: s.titulo } } as Partial<DevData>); setArq(''); noFim.current = true; vistos.current.clear(); };
+  const abrirSessao = (s: SessaoAgente) => { pedido.current++; lendo.current = false; if (s.agente !== aberta?.agente) { setModelo(''); setEsforco(''); } if (real && (aberta?.agente !== s.agente || aberta?.id !== s.id)) setConv(null); update(id, { aberta: { agente: s.agente, id: s.id, titulo: s.titulo } } as Partial<DevData>); setArq(''); noFim.current = true; vistos.current.clear(); };
   const abrirArquivo = (f: FerramentaAgente) => { if (f.arquivo) setArq(f.arquivo); };
 
   const retomar = () => {
@@ -335,7 +345,7 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
             <button className="op-btn" disabled={!sel || !root} onClick={() => { const a = mexidos.find((x) => x.arquivo === sel); if (a) noQuadro([a], true); }}>Abrir</button>
             <button className="op-btn" disabled={!mexidos.length || !root} title="Cada arquivo vira um card de código ligado a esta sessão" onClick={() => { const k = noQuadro(mexidos, true); notify(k ? `${plural(k, 'card de código', 'cards de código')} no quadro.` : 'Os arquivos já estão no quadro.'); }}>Fluxo no quadro</button>
             <label className="ag-auto" title="A cada leitura, arquivos novos desta sessão entram no quadro sozinhos">
-              <input type="checkbox" checked={!!d.fluxo} onChange={(e) => update(id, { fluxo: e.target.checked } as Partial<DevData>)} /> automático
+              <input type="checkbox" checked={!!d.fluxo} onChange={(e) => { if (e.target.checked && conv) { vistos.current.add(`${conv.id}:*`); for (const a of mexidos) vistos.current.add(`${conv.id}:${a.arquivo}`); } update(id, { fluxo: e.target.checked } as Partial<DevData>); }} /> automático
             </label>
           </div>
         </div>

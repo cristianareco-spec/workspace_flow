@@ -115,7 +115,7 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
       <span className="dv-logo" style={{ background: lnVar(meta.c) }}>{meta.glyph}</span>
       <span className="ell term-t"><b>{d.title || meta.label}</b><small className={falhou || (exit != null && exit !== 0) ? 'term-bad' : ''}>{falhou ? 'falhou: veja a mensagem no terminal' : running ? (preset === 'rodar' ? (servidor === false ? 'servidor parado' : servidor ? 'rodando' : 'subindo') : 'aberto') : exit != null ? `encerrado (${exit})` : 'parado'}{installed[preset] === false ? ' · não instalado' : ''}</small></span>
       {!running && (
-        <select className="nodrag" value={preset} onChange={(e) => update(id, { preset: e.target.value })} aria-label="Programa do terminal" onMouseDown={stop}>
+        <select className="nodrag" value={preset} onChange={(e) => update(id, { preset: e.target.value, retomar: undefined, modelo: undefined, esforco: undefined } as Partial<DevData>)} aria-label="Programa do terminal" onMouseDown={stop}>
           {(Object.keys(TERM_PRESETS) as TermPreset[]).map((k) => <option key={k} value={k}>{TERM_PRESETS[k].label}{installed[k] === false ? ' (não instalado)' : ''}</option>)}
         </select>
       )}

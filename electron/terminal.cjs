@@ -56,6 +56,10 @@ const PRESETS = {
   rodar: { name: 'Rodar o projeto', cmd: null, bin: null },
 };
 
+/** Só chaves próprias da tabela (nada de constructor, __proto__, toString…): o quadro pode vir de fora. */
+const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+/** Agentes cuja sessão dá para retomar (0.29). */
+const RETOMA_AGENTE = { claude: 1, codex: 1, gemini: 1, cursor: 1, antigravity: 1 };
 /** Como cada programa recebe o modelo escolhido no card (0.29). */
 const FLAG_MODELO = { claude: '--model', codex: '-m', gemini: '-m', cursor: '--model', antigravity: '--model' };
 const MODELO_OK = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,63}$/;
@@ -67,21 +71,23 @@ const ESFORCO = { claude: { flag: (v) => `--effort ${v}`, ok: ['low', 'medium', 
  */
 function linhaAgente(preset, opts) {
   const sessoes = require('./sessoes.cjs');
-  let cmd = PRESETS[preset]?.cmd || null;
+  let cmd = own(PRESETS, preset) ? PRESETS[preset].cmd : null;
   if (opts.retomar && typeof opts.retomar === 'object') {
+    if (opts.retomar.agente !== preset || !own(RETOMA_AGENTE, preset)) throw new Error('Sessão inválida para retomar.');
     const c = sessoes.comando(String(opts.retomar.agente || ''), String(opts.retomar.id || ''));
     if (!c) throw new Error('Sessão inválida para retomar.');
     cmd = c;
   }
   const m = String(opts.modelo || '');
-  if (cmd && m && FLAG_MODELO[preset]) {
+  // modelo e esforço só valem para o programa que os aceita (o card pode ter trocado de atalho depois)
+  if (cmd && m && own(FLAG_MODELO, preset)) {
     if (!MODELO_OK.test(m)) throw new Error('Nome de modelo inválido.');
     cmd += ` ${FLAG_MODELO[preset]} ${m}`;
   }
   const ef = String(opts.esforco || '');
-  if (cmd && ef) {
+  if (cmd && ef && own(ESFORCO, preset)) {
     const e = ESFORCO[preset];
-    if (!e || !e.ok.includes(ef)) throw new Error('Nível de esforço inválido.');
+    if (!e.ok.includes(ef)) throw new Error('Nível de esforço inválido.');
     cmd += ' ' + e.flag(ef);
   }
   return cmd;
@@ -117,7 +123,7 @@ function setup({ getMain, DATA }) {
     if (old && old.alive) return { buffer: old.buf, running: true, preset: old.preset, cwd: old.cwd };
     if ([...sessions.values()].filter((s) => s.alive).length >= MAX_SESSIONS) throw new Error('Muitos terminais abertos. Feche algum antes.');
     // retomar sessão: o programa é o do agente da sessão
-    const preset = opts.retomar && PRESETS[opts.retomar.agente] ? opts.retomar.agente : PRESETS[opts.preset] ? opts.preset : 'shell';
+    const preset = opts.retomar && own(RETOMA_AGENTE, opts.retomar.agente) ? opts.retomar.agente : own(PRESETS, opts.preset) ? opts.preset : 'shell';
     const linhaIa = linhaAgente(preset, opts);
     let cwd = String(opts.cwd || '');
     try { if (!cwd || !fs.statSync(cwd).isDirectory()) cwd = os.homedir(); } catch { cwd = os.homedir(); }

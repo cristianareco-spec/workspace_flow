@@ -50,6 +50,13 @@ put(path.join(home, '.codex', 'sessions', '2026', '12', '19', `rollout-2026-12-1
   { timestamp: iso(118), type: 'response_item', payload: { type: 'custom_tool_call', name: 'apply_patch', input: '*** Begin Patch\n*** Add File: src/relatorio.ts\n+export const x = 1;\n*** End Patch' } },
   { timestamp: iso(117), type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Relatório pronto.' }] } },
 ]);
+// Codex numa subpasta do projeto: o patch traz caminho relativo a ela
+const X2 = '019d5b09-0227-7562-a20e-4e778a4d9047';
+put(path.join(home, '.codex', 'sessions', '2026', '12', '19', `rollout-2026-12-19T10-30-00-${X2}.jsonl`), [
+  { timestamp: iso(90), type: 'session_meta', payload: { id: X2, cwd: path.join(proj, 'app') } },
+  { timestamp: iso(90), type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Arrume a home' }] } },
+  { timestamp: iso(89), type: 'response_item', payload: { type: 'custom_tool_call', name: 'apply_patch', input: '*** Begin Patch\n*** Update File: src/home.ts\n-a\n+b\n*** End Patch' } },
+]);
 put(path.join(home, '.codex', 'sessions', '2026', '12', '19', 'rollout-2026-12-19T11-00-00-019d0000-0000-7000-8000-000000000000.jsonl'), [
   { timestamp: iso(60), type: 'session_meta', payload: { id: '019d0000-0000-7000-8000-000000000000', cwd: outro } },
 ]);
@@ -100,15 +107,17 @@ const resumos = [{ id: A1, titulo: 'Página de reservas', pastas: ['file:///' + 
   r.antigravity = by[A1] && by[A1].titulo === 'Página de reservas' && by[A1].retomar === `agy --conversation ${A1}`;
   r.ativaPorMinutos = by[C2].ativa === true && c.ativa === false;
 
-  const conv = await s.ler({ home, agente: 'claude', id: C1 });
+  const conv = await s.ler({ home, root: proj, agente: 'claude', id: C1 });
   const papeis = conv.mensagens.map((m) => m.papel).join(',');
   r.conversaSemLembrete = !conv.mensagens.some((m) => /system-reminder/.test(m.texto));
   r.conversaOrdem = papeis === 'usuario,agente,agente,agente';
   r.ferramentasResumidas = conv.mensagens[1].ferramentas.length === 1 && conv.mensagens[1].ferramentas[0].nome === 'Read' && conv.mensagens[1].ferramentas[0].alvo.endsWith('App.tsx') && conv.mensagens[2].ferramentas.map((f) => f.nome).join() === 'Edit,Bash' && conv.mensagens[2].ferramentas[1].alvo === 'npm run build';
   r.resultadoNaoVaza = !JSON.stringify(conv).includes('conteúdo enorme do arquivo');
-  const cx = await s.ler({ home, agente: 'codex', id: X1 });
+  const cx = await s.ler({ home, root: proj, agente: 'codex', id: X1 });
   r.codexConversa = cx.mensagens.map((m) => m.papel).join() === 'usuario,agente,agente' && cx.mensagens[1].ferramentas[0].alvo === 'npm test';
   r.codexPatchViraArquivo = cx.arquivos.length === 1 && cx.arquivos[0].arquivo === 'src/relatorio.ts' && cx.arquivos[0].criou === 1 && cx.mensagens[1].ferramentas[1].patch.includes('export const x');
+  const cxSub = await s.ler({ home, root: proj, agente: 'codex', id: X2 });
+  r.subpastaRelativaAoProjeto = cxSub.arquivos.length === 1 && cxSub.arquivos[0].arquivo === 'app/src/home.ts';
   const ed = conv.mensagens[2].ferramentas[0];
   r.edicaoMostraAntesDepois = ed.tipo === 'editou' && ed.antes === 'a' && ed.depois === 'b' && ed.arquivo === 'src/App.tsx';
   r.arquivosDaSessao = conv.arquivos.length === 1 && conv.arquivos[0].editou === 1 && conv.arquivos[0].leu === 1;
@@ -123,15 +132,15 @@ const resumos = [{ id: A1, titulo: 'Página de reservas', pastas: ['file:///' + 
   const t0 = Date.now();
   const lg = (await s.listar({ home, root: proj })).find((x) => x.id === G);
   r.grandeRapidoComTitulo = !!lg && lg.titulo === 'Sessão longa' && lg.primeira === 'Pedido inicial do histórico grande' && lg.cortado === true && Date.now() - t0 < 3000;
-  const gm = await s.ler({ home, agente: 'gemini', id: G1 });
+  const gm = await s.ler({ home, root: proj, agente: 'gemini', id: G1 });
   r.geminiConversa = gm.mensagens.length === 2 && gm.mensagens[1].texto === 'É um site em React.';
-  const ku = await s.ler({ home, agente: 'cursor', id: K1 });
+  const ku = await s.ler({ home, root: proj, agente: 'cursor', id: K1 });
   r.cursorConversa = ku.mensagens[0].texto === 'Ajuste o rodapé' && ku.mensagens[1].papel === 'agente';
-  const ag = await s.ler({ home, agente: 'antigravity', id: A1 });
+  const ag = await s.ler({ home, root: proj, agente: 'antigravity', id: A1 });
   r.antigravityConversa = ag.mensagens.length === 2 && ag.mensagens[1].ferramentas[0].nome === 'write_to_file';
 
   // segurança: id esquisito ou agente desconhecido não lê nada
-  r.recusaIdEstranho = await s.ler({ home, agente: 'claude', id: '../../etc/passwd' }).then(() => false, () => true);
+  r.recusaIdEstranho = await s.ler({ home, root: proj, agente: 'claude', id: '../../etc/passwd' }).then(() => false, () => true);
   r.recusaAgenteEstranho = await s.ler({ home, agente: 'bash', id: C1 }).then(() => false, () => true);
   r.comandoSoComIdValido = s.comando('claude', C1) === `claude --resume ${C1}` && s.comando('claude', 'x; rm -rf /') === null && s.comando('nada', C1) === null;
   r.semPastaNaoLista = (await s.listar({ home, root: '' })).length === 0;
@@ -144,6 +153,15 @@ const resumos = [{ id: A1, titulo: 'Página de reservas', pastas: ['file:///' + 
   r.terminalRetomaComModelo = linhaAgente('claude', { retomar: { agente: 'claude', id: C1 }, modelo: 'opus' }) === `claude --resume ${C1} --model opus`;
   r.terminalCodexModelo = linhaAgente('codex', { modelo: 'gpt-5.5' }) === 'codex -m gpt-5.5';
   r.terminalEsforco = linhaAgente('codex', { modelo: 'gpt-6.3-astra', esforco: 'ultra' }) === 'codex -m gpt-6.3-astra -c model_reasoning_effort=ultra' && linhaAgente('claude', { esforco: 'max' }) === 'claude --effort max';
+  // chaves do protótipo não passam (quadro importado poderia pedir { agente: 'constructor', id: 'calc.exe' })
+  for (const ag of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+    if (s.comando(ag, 'calc.exe') !== null) r.prototipoNoComando = false;
+    try { linhaAgente(ag, { retomar: { agente: ag, id: 'calc.exe' } }); r.prototipoNoTerminal = false; } catch { /* recusou */ }
+  }
+  if (r.prototipoNoComando !== false) r.prototipoNoComando = true;
+  if (r.prototipoNoTerminal !== false) r.prototipoNoTerminal = true;
+  // modelo/esforço de outro agente esquecidos no card não impedem o terminal de iniciar
+  r.esforcoIgnoradoNoNpm = linhaAgente('gemini', { modelo: 'gemini-2.5-pro', esforco: 'max' }) === 'gemini -m gemini-2.5-pro' && linhaAgente('npm', { esforco: 'max', modelo: 'opus' }) === 'npm run dev';
   let recusou = 0;
   for (const o of [{ esforco: 'max; calc' },{ retomar: { agente: 'claude', id: 'x; rm -rf /' } }, { modelo: 'opus && calc' }, { retomar: { agente: 'outro', id: C1 } }]) { try { linhaAgente('claude', o); } catch { recusou++; } }
   r.terminalRecusaInjecao = recusou === 4;

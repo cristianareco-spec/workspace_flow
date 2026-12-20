@@ -25,7 +25,7 @@ const path = require('node:path');
 const AGENTES = ['claude', 'codex', 'gemini', 'cursor', 'antigravity'];
 const ID_OK = /^[A-Za-z0-9][A-Za-z0-9_.-]{5,127}$/;
 const ATIVA_MS = 3 * 60_000;
-const MAX_LER = 60 * 1024 * 1024;
+const MAX_LER = 8 * 1024 * 1024;
 const MAX_MSGS = 400;
 const WIN = process.platform === 'win32';
 
@@ -106,12 +106,13 @@ function ferramentasDe(nome, input, cwd) {
   if (typeof i === 'string') { const j = json(i); i = j ?? i; }
   const n = String(nome || 'ferramenta');
   // caminho relativo à pasta do projeto, com "/" (como o card de código abre); fora da pasta fica absoluto
-  const rel = (f) => { try { return cwd && dentro(f, cwd) ? (path.relative(cwd, f) || f).split(path.sep).join('/') : f; } catch { return f; } };
+  // caminho absoluto a partir da pasta da sessão; ler() deixa relativo à pasta do projeto do card
+  const rel = (f) => { try { return cwd && !path.isAbsolute(f) ? path.resolve(cwd, f) : f; } catch { return f; } };
   // patch do Codex (apply_patch): um item por arquivo
   const patch = typeof i === 'string' ? i : i && typeof i === 'object' ? (i.patch ?? i.input ?? (Array.isArray(i.command) && i.command[0] === 'apply_patch' ? i.command[1] : undefined)) : undefined;
   if (typeof patch === 'string' && patch.includes('*** Begin Patch')) {
     const fs2 = arquivosDoPatch(patch);
-    if (fs2.length) return fs2.map((x) => ({ nome: n, tipo: x.tipo, alvo: x.arquivo, arquivo: x.arquivo, patch: pedaco(patch, 2000) }));
+    if (fs2.length) return fs2.map((x) => ({ nome: n, tipo: x.tipo, alvo: x.arquivo, arquivo: rel(x.arquivo), patch: pedaco(patch, 2000) }));
   }
   const f = { nome: n, tipo: tipoDe(n), alvo: alvoDe(i, cwd) };
   const arq = i && typeof i === 'object' ? (i.file_path ?? i.path ?? i.notebook_path ?? i.filePath ?? i.target_file ?? i.TargetFile ?? i.AbsolutePath) : undefined;
@@ -150,14 +151,14 @@ const slugCursor = (p) => String(p).replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|
 function pastaDeUri(u) {
   const s = String(u || '');
   if (!/^file:\/\//i.test(s)) return '';
-  let p = decodeURIComponent(s.replace(/^file:\/\/(localhost)?/i, ''));
+  let p; try { p = decodeURIComponent(s.replace(/^file:\/\/(localhost)?/i, '')); } catch { return ''; }
   if (/^\/[A-Za-z]:/.test(p)) p = p.slice(1);
   return WIN ? p.replace(/\//g, '\\') : p;
 }
 
 /* ---------- comando para retomar ---------- */
 const RETOMAR = { claude: (id) => `claude --resume ${id}`, codex: (id) => `codex resume ${id}`, gemini: (id) => `gemini --resume ${id}`, cursor: (id) => `cursor-agent --resume ${id}`, antigravity: (id) => `agy --conversation ${id}` };
-const comando = (agente, id) => (RETOMAR[agente] && ID_OK.test(String(id || '')) ? RETOMAR[agente](id) : null);
+const comando = (agente, id) => (AGENTES.includes(agente) && ID_OK.test(String(id || '')) ? RETOMAR[agente](id) : null);
 
 /* ---------- leitores (conversa completa) ---------- */
 function claudeMsgs(txt) {
@@ -368,7 +369,6 @@ async function listarGemini(dirs, root) {
     if (!e.isDirectory()) continue;
     let raiz = '';
     try { raiz = (await fsp.readFile(path.join(d, e.name, '.project_root'), 'utf8')).trim(); } catch { continue; }
-    if (!dentro(raiz, root) && !dentro(root, raiz)) continue;
     if (!dentro(raiz, root)) continue;
     for (const f of await filhos(path.join(d, e.name, 'chats'))) {
       if (!f.isFile() || !/\.jsonl?$/.test(f.name)) continue;
@@ -389,7 +389,7 @@ async function listarCursor(dirs, root) {
   for (const d of dirs) for (const e of await filhos(d)) {
     if (!e.isDirectory()) continue;
     const n = e.name.toLowerCase();
-    if (n !== alvo && !n.startsWith(alvo + '-')) continue;
+    if (n !== alvo) continue; // o slug do Cursor não separa subpasta de pasta irmã (proj x proj-old)
     for (const f of await arquivos(path.join(d, e.name, 'agent-transcripts'), (nm) => nm.endsWith('.jsonl'), 3)) {
       const id = path.basename(f, '.jsonl');
       if (!ID_OK.test(id)) continue;
@@ -454,7 +454,7 @@ async function acharArquivo(agente, id, p) {
     for (const d of p.gemini) for (const e of await filhos(d)) for (const f of await filhos(path.join(d, e.name, 'chats'))) {
       if (!f.isFile() || !/\.jsonl?$/.test(f.name)) continue;
       const arq = path.join(d, e.name, 'chats', f.name);
-      try { const cab = (await fsp.readFile(arq, 'utf8')).slice(0, 4000); if (cab.includes(`"sessionId":"${id}"`) || cab.includes(`"sessionId": "${id}"`)) return arq; } catch { /* */ }
+      try { const fd = await fsp.open(arq, 'r'); let cab = ''; try { cab = await trecho(fd, 0, 4000); } finally { await fd.close(); } if (cab.includes(`"sessionId":"${id}"`) || cab.includes(`"sessionId": "${id}"`)) return arq; } catch { /* */ }
     }
   } else if (agente === 'cursor') { for (const d of p.cursor) for (const e of await filhos(d)) { const f = (await arquivos(path.join(d, e.name, 'agent-transcripts'), (n) => n === id + '.jsonl', 3))[0]; if (f) return f; } }
   else if (agente === 'antigravity') { for (const d of p.antigravity) for (const n of ['transcript_full.jsonl', 'transcript.jsonl']) { const f = path.join(d, 'brain', id, '.system_generated', 'logs', n); if (fs.existsSync(f)) return f; } }
@@ -462,17 +462,29 @@ async function acharArquivo(agente, id, p) {
 }
 
 /** Conversa de uma sessão como chat: pedidos da pessoa, respostas e ferramentas usadas (sem o conteúdo das saídas). */
+const cacheLer = new Map();
 async function ler({ home = os.homedir(), agente, id, root = '', env = process.env } = {}) {
   if (!AGENTES.includes(agente)) throw new Error('Agente desconhecido.');
   if (!ID_OK.test(String(id || ''))) throw new Error('Sessão inválida.');
   const f = await acharArquivo(agente, id, pastas(home, env));
   if (!f) throw new Error('Não achei esta sessão neste computador. Ela pode ter sido apagada.');
+  // a cada releitura (10 s a 10 min) o arquivo quase sempre é o mesmo: guarda a conversa já montada
+  const st0 = await fsp.stat(f);
+  const chave = `${f}|${st0.mtimeMs}:${st0.size}|${root}`;
+  const c = cacheLer.get(agente + ':' + id);
+  if (c && c.chave === chave) return { ...c.r, ativa: ativa(c.r.quando) };
   const { txt, st, cortado } = await lerArquivo(f);
   const fn = { claude: claudeMsgs, codex: codexMsgs, gemini: geminiMsgs, cursor: cursorMsgs, antigravity: antigravityMsgs }[agente];
   const { out } = fn(txt);
-  // agentes que gravam caminho absoluto (Gemini, Cursor, Antigravity): relativo à pasta do projeto do card
-  if (root) for (const m of out) for (const x of m.ferramentas || []) if (x.arquivo && path.isAbsolute(x.arquivo) && dentro(x.arquivo, root)) { x.arquivo = path.relative(root, x.arquivo).split(path.sep).join('/'); x.alvo = x.arquivo; }
-  return { agente, id, total: out.length, cortado: cortado || out.length > MAX_MSGS, mensagens: out.slice(-MAX_MSGS), arquivos: arquivosDaSessao(out).slice(0, 200), quando: st.mtimeMs, ativa: ativa(st.mtimeMs), retomar: comando(agente, id) };
+  // caminhos relativos à pasta do projeto do card (a sessão pode ter rodado numa subpasta); fora dela, sem arquivo
+  for (const m of out) for (const x of m.ferramentas || []) {
+    if (!x.arquivo || !path.isAbsolute(x.arquivo)) continue;
+    if (root && dentro(x.arquivo, root)) { x.arquivo = path.relative(root, x.arquivo).split(path.sep).join('/'); x.alvo = x.arquivo; } else if (root) { x.alvo = x.arquivo; delete x.arquivo; }
+  }
+  const r = { agente, id, total: out.length, cortado: cortado || out.length > MAX_MSGS, mensagens: out.slice(-MAX_MSGS), arquivos: arquivosDaSessao(out).slice(0, 200), quando: st.mtimeMs, ativa: ativa(st.mtimeMs), retomar: comando(agente, id) };
+  cacheLer.set(agente + ':' + id, { chave, r });
+  if (cacheLer.size > 40) cacheLer.delete(cacheLer.keys().next().value);
+  return r;
 }
 
 function setup({ getMain }) {
