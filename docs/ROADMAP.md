@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.33 — Identidade visual do trama e cores por espaço (em preparo, não publicada)
+## 0.33 — Identidade visual do trama e cores por espaço (publicada na 0.33.0)
 
 - Guia da marca aplicado no app inteiro: logo animado, coral e tinta, Nunito e Inter embutidas, temas claro e escuro (preto de verdade), ícone do app e da aba, HTML exportado do manual e do boletim.
 - Abertura com o logo no meio da tela e entrada redesenhada.

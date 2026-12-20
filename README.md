@@ -403,7 +403,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
-## Sessões dos agentes: pull request, interface ao vivo e fluxo das telas (0.33, em preparo, não publicada)
+## Sessões dos agentes: pull request, interface ao vivo e fluxo das telas (0.33)
 
 - No card **Sessões dos agentes** (`src/screens/canvas/AgentesCard.tsx`): estado do pull request do ramo da sessão (abrir com confirmação nativa, enviar ramo, ver o PR aberto); botão **Interface** (card ao vivo do projeto, terminal Rodar ao lado); botão **Fluxo das telas** (até 8 telas como cards ao vivo, setas LEVA A pelos links, MUDOU/CRIOU da sessão e CÓDIGO até o arquivo). Funções puras em `src/data/agentesFluxo.ts`.
 - **Recarregar sozinho**: quando a sessão tem edição nova (só mudanças, não leituras), os cards dela recarregam por evento `trama:recarregar` (não grava no quadro nem no desfazer); com edição visual ou a tela em uso, espera terminar.
@@ -411,7 +411,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - Testes: `node tests/agentes-fluxo-0.33.mjs` e `xvfb-run -a node tests/agentes-ui-app-0.33.mjs` (projeto Next de exemplo, sessão e GitHub simulados).
 - Limites: não testado com GitHub real nem com um agente rodando de verdade; recarrega na releitura do card (a cada 10 s a 10 min, ou "Reler agora").
 
-## Login da empresa (0.33, em preparo, não publicada)
+## Login da empresa (0.33)
 
 - **Um login para tudo**: Google Workspace, Microsoft Entra ID (365) ou Keycloak, por OpenID Connect com PKCE no navegador do computador (RFC 8252), sem servidor do trama. Fluxo e conferências em `electron/sso.cjs`; tela em Ajustes → Login da empresa (`src/screens/LoginEmpresa.tsx`); botão na entrada (`src/components/BotaoEmpresa.tsx`); pessoa e papel em `src/data/sso.ts`.
 - **Conferências**: assinatura do id_token com as chaves publicadas pela empresa (RS/PS/ES, nunca `none` ou HS), emissor, destinatário, validade, nonce, state, domínio liberado, e-mail confirmado; Google exige conta do Workspace (`hd`); Microsoft usa o nome de login (UPN) e o locatário da empresa. Nenhum token é guardado; só e-mail, nome e papel.
@@ -421,7 +421,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - Testes: `xvfb-run -a npx electron --no-sandbox tests/sso-0.33/main.cjs` (37 checagens contra um provedor simulado com assinatura RSA) e `tests/login-empresa-app-0.33.mjs` (telas).
 - Limites: não testado contra Google, Microsoft ou Keycloak reais; Keycloak precisa de porta fixa no endereço de retorno (padrão 53682).
 
-## Blindagem do app e rede da empresa (0.33, em preparo, não publicada)
+## Blindagem do app e rede da empresa (0.33)
 
 - **App protegido** (instalado): travas do Electron gravadas no executável (`build.electronFuses` no `package.json`): confere a integridade do `app.asar` e só carrega dele (Windows), ignora `NODE_OPTIONS` e `--inspect`. Ao abrir com porta de depuração ou inspetor, avisa e fecha. DevTools desligado no instalado. Política de conteúdo (CSP) injetada no `index.html` do build (`vite.config.ts`). O depurador do editor usa o Node.js do computador.
 - **Sem falso positivo**: o CI do Windows roda `tests/blindagem-app.mjs` no app empacotado: abre limpo (`--verificar-inicio` tem de dar 0), abre com porta de depuração (tem de recusar) e abre com `app.asar` alterado (tem de recusar). Se falhar, nada é publicado.
@@ -430,7 +430,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - Testes: `xvfb-run -a npx electron --no-sandbox tests/rede-0.33/main.cjs` (19 checagens com servidores locais: token por origem, redirecionamento, cookie, certificado, login do Access, Claude com e sem streaming) e `tests/rede-tela-app-0.33.mjs`.
 - Limites: não existe código "incopiável" em app de computador; a blindagem dificulta e detecta alteração. Não testado atrás de VPN/Access reais.
 
-## Identidade visual do trama e cores por espaço (0.33, em preparo, não publicada)
+## Identidade visual do trama e cores por espaço (0.33)
 
 - **Marca** (guia da marca): coral `#FF5A36` e tinta `#0A0A0A`; Nunito 800/900 nos títulos e Inter no texto, as duas embutidas (o app segue offline). Tokens em `src/styles/tokens.css`; movimento, entrada e miniatura em `src/styles/marca.css`.
 - **Logo** (`src/components/TramaLogo.tsx`, curvas em `tramaPaths.ts`): wordmark e símbolo "t." em SVG, com as animações do guia (`intro`, `loader`, `pulse`, `hover`) e respeito a "reduzir movimento". O nome se escreve sempre **trama**, em minúsculo.
