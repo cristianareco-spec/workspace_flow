@@ -18,6 +18,44 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'quadro-html', title: 'Exportar o espaço como página (para mandar por e-mail)', icon: 'globe', version: '0.34',
+    what: 'O quadro inteiro vira um único arquivo .html, com ícones, gráficos e setas. Quem recebe abre em qualquer navegador, sem instalar nada e sem internet, e pode arrastar, aproximar, clicar em cada elemento para ver os detalhes e as ligações, buscar e apresentar seção por seção. Com senha, o conteúdo vai cifrado.',
+    img: '/guia/quadro-html.png', imgAlt: 'Página exportada do modelo Sistema financeiro: estrutura das seções à esquerda, o grupo Quem usa marcado e o painel de detalhes com o que ele leva a',
+    steps: [
+      'No quadro, clique em Compartilhar e escolha "Exportar espaço como página".',
+      'Se o conteúdo for sensível, escreva uma senha (o trama avisa se ela for fraca). Sem senha, a página abre direto.',
+      'Clique em "Gerar página" e salve o arquivo. Anexe no e-mail como qualquer arquivo.',
+      'Quem recebe abre o arquivo: clique num elemento para ver o texto, o que ele leva a e de onde vem; use a busca (/), Tudo para ver o quadro inteiro e Apresentar para ir seção por seção (setas do teclado).',
+    ],
+    tips: [
+      'Os títulos grandes do quadro viram seções da apresentação, na ordem de cima para baixo.',
+      'Telas ao vivo e páginas embutidas vão como foto do momento em que você exportou.',
+      'A página não busca nada na internet e não roda nada de fora: é só o seu quadro.',
+      'Com senha, nem o conteúdo nem o desenho ficam legíveis sem ela. A senha não fica guardada em lugar nenhum: combine com a pessoa por outro canal.',
+    ],
+    ideas: [
+      'Mandar a arquitetura do sistema financeiro para o cliente aprovar, protegida por senha.',
+      'Enviar toda semana o painel da central de desenvolvimento para a diretoria, sem dar acesso ao app.',
+    ],
+  },
+  {
+    id: 'modelos-software', title: 'Modelos prontos: central de desenvolvimento com IA e sistema financeiro seguro', icon: 'stack', version: '0.34',
+    what: 'Dois modelos novos em Novo espaço → Dev e software. A central acompanha quem desenvolve com IA: o que entrou (bugs, tarefas, pendências, PRs, deploys), o caminho de um pedido até a produção com revisão humana, as sessões dos agentes e os tipos de software (web, celular, desktop, API). O sistema financeiro mostra as camadas até o cofre de chaves, quem pode o quê, o livro-razão de dupla entrada e uma transferência Pix passo a passo.',
+    img: '/guia/modelos-software.png', imgAlt: 'Modelo Central de desenvolvimento com IA: painel com PRs, prazo, código por IA e bugs, a base do Notion separada por tipo, o caminho até a produção e os tipos de software',
+    steps: [
+      'Clique em Novo espaço, escolha a área Dev e software.',
+      'Escolha "Central de desenvolvimento com IA" ou "Sistema financeiro seguro (arquitetura e chaves)".',
+      'Troque os números e nomes de exemplo pelos do seu projeto; peça à IA para completar o que faltar.',
+    ],
+    tips: [
+      'Os números do painel são de exemplo: ligue-os às suas fontes ou edite à mão.',
+      'O modelo financeiro já traz as regras de segurança (LGPD, Resolução CMN 4.893, PCI DSS) como checklist para conferir.',
+    ],
+    ideas: [
+      'Usar a central como reunião semanal com a equipe que programa com Claude Code, Codex e Cursor.',
+    ],
+  },
+  {
     id: 'agentes-fluxo', title: 'Sessões dos agentes: pull request, interface ao vivo e fluxo das telas', icon: 'route', version: '0.33',
     what: 'No card Sessões dos agentes, a conversa do Claude Code, Codex, Gemini, Cursor ou Antigravity vira trabalho no quadro: abra o pull request do ramo da sessão sem sair do trama, veja a interface do projeto rodando (clicável) e desenhe as telas como fluxograma, cada uma ligada ao código que o agente mexeu.',
     img: '/guia/agentes-fluxo.png', imgAlt: 'Três telas do projeto ao vivo no quadro (checkout, início e conta), com a seta LEVA A entre elas e a seta CÓDIGO ligando a tela ao arquivo que o agente editou',

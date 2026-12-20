@@ -4,6 +4,7 @@ import type { TramaEdge, TramaNode } from '../../data/types';
 import { CROP_INFO } from '../../data/crops';
 import { TEMPLATES_3D } from './templates3d';
 import { TEMPLATES_DEV, TEMPLATES_HUD } from './templatesDev';
+import { TEMPLATES_SOFTWARE } from './templatesSoftware';
 import { TEMPLATES_MKT } from './templatesMkt';
 import { TEMPLATES_GESTAO } from './templatesGestao';
 import { TEMPLATES_AUTO } from './templatesAuto';
@@ -576,6 +577,7 @@ export const TEMPLATES: Template[] = [
     ],
   },
   ...TEMPLATES_3D,
+  ...TEMPLATES_SOFTWARE,
   ...TEMPLATES_DEV,
   ...TEMPLATES_HUD,
   ...TEMPLATES_MKT,

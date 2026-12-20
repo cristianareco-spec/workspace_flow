@@ -6,7 +6,8 @@ import { exportText } from '../../platform';
 import { cifrar, senhaFraca } from '../../data/cofreArquivo';
 import { corpoHtml, paginaHtml } from '../../data/manualHtml';
 import { importarEspaco, montarPacote } from '../../components/TrocaEspaco';
-import { mapaPng } from './extras';
+import { mapaPng, type Unselect } from './extras';
+import { montarQuadroHtml } from './quadroExport';
 import { acompanhar, tamanho } from '../../components/Transferencias';
 import { KIND, type ChecklistData, type PhaseData, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { orderedPhases } from './views';
@@ -58,12 +59,32 @@ export function SearchPalette({ nodes, onPick, onClose }: { nodes: TramaNode[]; 
 }
 
 /* ---------- Compartilhar ---------- */
-export function ShareDialog({ space, nodes, edges, raiz, onClose, say }: { space: Space; nodes: TramaNode[]; edges: TramaEdge[]; /** o quadro na tela é o principal (não uma subtela) */ raiz: boolean; onClose: () => void; say: (t: string) => void }) {
+export function ShareDialog({ space, nodes, vivos, unselect, edges, raiz, onClose, say }: { space: Space; nodes: TramaNode[]; /** com as medidas da tela, para a página do espaço */ vivos?: TramaNode[]; unselect?: Unselect; edges: TramaEdge[]; /** o quadro na tela é o principal (não uma subtela) */ raiz: boolean; onClose: () => void; say: (t: string) => void }) {
   const [manual, setManual] = useState(false);
   const [senha, setSenha] = useState('');
   const [comMapa, setComMapa] = useState(true);
   const [fazendo, setFazendo] = useState('');
+  /** Enquanto gera, o diálogo não fecha: a captura do quadro está no meio. */
+  const fechar = () => { if (!fazendo) onClose(); };
   const fraca = senha ? senhaFraca(senha) : '';
+  // 0.34: o espaço inteiro como página interativa
+  const [pagina, setPagina] = useState(false);
+  const [senhaP, setSenhaP] = useState('');
+  const fracaP = senhaP ? senhaFraca(senhaP) : '';
+  const gerarPagina = async () => {
+    if (fracaP || fazendo) return;
+    const arq = senhaP ? 'espaco-protegido.html' : `${slug}.html`;
+    const tr = acompanhar(arq, 'saida', 3, 'passos');
+    try {
+      setFazendo('Copiando o quadro…'); tr.passo(0, 'Copiando o quadro e as telas');
+      const html = await montarQuadroHtml(vivos ?? nodes, edges, space.name, { senha: senhaP || undefined, unselect, passo: (t) => setFazendo(t + '…') });
+      tr.passo(1, 'Montando a página'); tr.passo(2, 'Salvando o arquivo');
+      const r = await exportText(arq, html, 'text/html');
+      if (r) { tr.fim(`${tamanho(new Blob([html]).size)} · ${senhaP ? 'protegido por senha' : 'sem senha'}`); setMsg(`Página salva: ${r}. Abre em qualquer navegador, sem internet${senhaP ? '. Envie a senha por outro canal, separado do arquivo' : ''}.`); }
+      else tr.cancelar();
+      setSenhaP('');
+    } catch (e) { const m = String((e as Error)?.message ?? e); tr.erro(m); setMsg(`Não foi possível gerar a página: ${m}`); } finally { setFazendo(''); }
+  };
   const gerarManual = async () => {
     if (fraca || fazendo) return;
     // Quatro passos reais: juntar, montar (ou proteger), salvar, pronto.
@@ -110,11 +131,11 @@ export function ShareDialog({ space, nodes, edges, raiz, onClose, say }: { space
   };
 
   return (
-    <div className="dialog-back" onMouseDown={onClose}>
-      <div className="dialog float pop" role="dialog" aria-label="Compartilhar" onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+    <div className="dialog-back" onMouseDown={fechar}>
+      <div className="dialog float pop" role="dialog" aria-label="Compartilhar" onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }}>
         <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
           <span style={{ fontWeight: 600 }}>Compartilhar “{space.name}”</span>
-          <button className="btn g i" aria-label="Fechar" onClick={onClose}><Icon name="x" /></button>
+          <button className="btn g i" aria-label="Fechar" disabled={!!fazendo} onClick={fechar}><Icon name="x" /></button>
         </div>
         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <p className="t2" style={{ margin: 0, fontSize: 13 }}>Os dados ficam neste computador. Para levar o espaço a outra pessoa, exporte o arquivo e ela importa no trama dela.</p>
@@ -129,13 +150,25 @@ export function ShareDialog({ space, nodes, edges, raiz, onClose, say }: { space
               if (r) { tr.fim(tamanho(new Blob([texto]).size)); setMsg(`Arquivo salvo: ${r}`); } else tr.cancelar();
             } catch (e) { tr.erro(String((e as Error)?.message ?? e)); }
           }}><Icon name="upload" /><span><b>Exportar espaço</b><span className="t2">Arquivo .trama.json com fases, etapas, subtelas, conteúdos e ligações.</span></span></button>
+          <button className={`share-opt${pagina ? ' on' : ''}`} aria-expanded={pagina} onClick={() => setPagina((v) => !v)}><Icon name="globe" /><span><b>Exportar espaço como página</b><span className="t2">O quadro inteiro num arquivo .html: quem recebe arrasta, aproxima, clica nos elementos, vê as ligações e apresenta. Abre sem internet, por e-mail ou pendrive.</span></span></button>
+          {pagina && (
+            <div className="share-manual">
+              <label className="col" style={{ gap: 4 }}>
+                <span className="t2" style={{ fontSize: 12.5 }}>Senha (opcional)</span>
+                <input type="password" value={senhaP} onChange={(e) => setSenhaP(e.target.value)} placeholder="Deixe em branco para um arquivo aberto" aria-label="Senha da página" autoComplete="new-password"
+                  onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void gerarPagina(); if (e.key === 'Escape') fechar(); }} />
+                <span className={fracaP ? 'senha-erro' : 't3'} style={{ fontSize: 12.5 }}>{fracaP || 'Vai o que se vê no quadro (caminhos de arquivo, prompts e dados ocultos de conexões ficam de fora). Telas ao vivo vão como foto deste momento. ' + (senhaP ? 'Com senha, o conteúdo e o nome do espaço vão cifrados (AES-256).' : 'Sem senha, qualquer pessoa com o arquivo vê o conteúdo.')}</span>
+              </label>
+              <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={!!fracaP || !!fazendo} onClick={() => void gerarPagina()}>{fazendo || (senhaP ? 'Gerar página protegida' : 'Gerar página')}</button>
+            </div>
+          )}
           <button className={`share-opt${manual ? ' on' : ''}`} aria-expanded={manual} onClick={() => setManual((v) => !v)}><Icon name="doc" /><span><b>Exportar manual em HTML</b><span className="t2">Um arquivo que abre em qualquer navegador, com menu, busca e as subtelas de cada etapa. Quem tem o trama importa o mesmo arquivo.</span></span></button>
           {manual && (
             <div className="share-manual">
               <label className="col" style={{ gap: 4 }}>
                 <span className="t2" style={{ fontSize: 12.5 }}>Senha (opcional)</span>
                 <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Deixe em branco para um arquivo aberto" aria-label="Senha do manual" autoComplete="new-password"
-                  onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void gerarManual(); if (e.key === 'Escape') onClose(); }} />
+                  onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') void gerarManual(); if (e.key === 'Escape') fechar(); }} />
                 <span className={fraca ? 'senha-erro' : 't3'} style={{ fontSize: 12.5 }}>{fraca || (senha ? 'Com senha, o conteúdo vai cifrado (AES-256). Sem a senha ninguém abre, nem o trama recupera.' : 'Sem senha, qualquer pessoa com o arquivo lê o conteúdo.')}</span>
               </label>
               {raiz && <label className="row" style={{ gap: 8, fontSize: 13 }}><input type="checkbox" checked={comMapa} onChange={(e) => setComMapa(e.target.checked)} />Incluir a imagem do mapa na capa</label>}

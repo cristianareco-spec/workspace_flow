@@ -225,6 +225,12 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.34 — Exportar o espaço como página + modelos de software (em preparo, não publicada)
+
+- Página `.html` única do quadro inteiro, offline, clicável, com busca, seções, apresentação e versão com senha.
+- Modelos: Central de desenvolvimento com IA; Sistema financeiro seguro.
+- Próximo: trazer a base do Notion classificada por Tipo e Plataforma (a IA sugere, a pessoa confirma, nada muda no Notion sem mandar).
+
 ## 0.33 — Identidade visual do trama e cores por espaço (publicada na 0.33.0)
 
 - Guia da marca aplicado no app inteiro: logo animado, coral e tinta, Nunito e Inter embutidas, temas claro e escuro (preto de verdade), ícone do app e da aba, HTML exportado do manual e do boletim.

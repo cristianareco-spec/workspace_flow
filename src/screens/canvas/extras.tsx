@@ -21,7 +21,16 @@ const SKIP = ['react-flow__resize-control', 'react-flow__handle', 'line-pt', 're
 export type Unselect = () => () => void;
 const frames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 
-async function render(nodes: TramaNode[], edges: TramaEdge[], opts: { scope: Scope; bg: boolean; scale: number; dark: boolean; unselect?: Unselect }, kind: 'png' | 'svg') {
+type RenderOpts = { scope: Scope; bg: boolean; scale: number; dark: boolean; unselect?: Unselect; /** onde o quadro cai na imagem (0.34) */ medida?: (m: { w: number; h: number; x: number; y: number; zoom: number }) => void };
+/** Uma captura por vez: duas ao mesmo tempo trocariam o estilo e a seleção uma da outra. */
+let filaRender: Promise<unknown> = Promise.resolve();
+export function render(nodes: TramaNode[], edges: TramaEdge[], opts: RenderOpts, kind: 'png' | 'svg') {
+  const vez = filaRender.then(() => renderAgora(nodes, edges, opts, kind));
+  filaRender = vez.catch(() => {});
+  return vez;
+}
+
+async function renderAgora(nodes: TramaNode[], edges: TramaEdge[], opts: RenderOpts, kind: 'png' | 'svg') {
   const pick = opts.scope === 'sel' ? nodes.filter((n) => n.selected) : nodes;
   const list = pick.length ? pick : nodes;
   const ids = new Set(list.map((n) => n.id));
@@ -34,6 +43,7 @@ async function render(nodes: TramaNode[], edges: TramaEdge[], opts: { scope: Sco
   const pad = 32;
   const w = Math.ceil(b.width + pad * 2), h = Math.ceil(b.height + pad * 2);
   const vp = getViewportForBounds(b, w, h, 0.05, 4, 0);
+  opts.medida?.({ w, h, x: vp.x, y: vp.y, zoom: vp.zoom });
   const el = document.querySelector('.react-flow__viewport') as HTMLElement;
   const keepEdge = (id: string) => { const e = edges.find((x) => x.id === id); return !e || (ids.has(e.source) && ids.has(e.target)); };
   const filter = (node: HTMLElement) => {
@@ -59,6 +69,12 @@ async function render(nodes: TramaNode[], edges: TramaEdge[], opts: { scope: Sco
       const cs = getComputedStyle(p);
       inlined.push([p, p.getAttribute('style')]);
       p.setAttribute('style', `${p.getAttribute('style') ?? ''};stroke:${cs.stroke};stroke-width:${cs.strokeWidth};fill:${cs.fill};stroke-dasharray:${cs.strokeDasharray};opacity:${cs.opacity}`);
+    });
+    // Gráficos e ícones dentro dos elementos também pintam pelo CSS (classes e variáveis): leva a cor calculada.
+    el.querySelectorAll<SVGElement>('.react-flow__node svg :is(path, circle, rect, line, polyline, polygon, ellipse, text, tspan)').forEach((p) => {
+      const cs = getComputedStyle(p);
+      inlined.push([p, p.getAttribute('style')]);
+      p.setAttribute('style', `${p.getAttribute('style') ?? ''};fill:${cs.fill};fill-opacity:${cs.fillOpacity};stroke:${cs.stroke};stroke-width:${cs.strokeWidth};stroke-dasharray:${cs.strokeDasharray};stroke-dashoffset:${cs.strokeDashoffset};stroke-linecap:${cs.strokeLinecap};opacity:${cs.opacity}`);
     });
     if (kind === 'svg') return await toSvg(el, common);
     return await toBlob(el, common);
