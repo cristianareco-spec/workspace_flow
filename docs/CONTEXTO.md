@@ -224,3 +224,7 @@ Detalhe completo em `docs/ROADMAP.md`.
    (Algumas sessões só podem enviar para um branch próprio, como `claude/busy-gates-4tnh20`; nesse caso,
    pedir ao dono antes de levar ao `main`.)
 4. Toda função nova ou alterada ganha um tópico no Guia de uso (`src/docs/guia.ts`) com print em `public/guia/`.
+
+## Skills do Claude Code neste repositório
+
+- `.claude/skills/antialgorithm/` (terceiros, MIT, origem em `ORIGEM.txt`): método para fugir da primeira ideia, a mais comum, em escolhas criativas (ideias de produto, nomes, textos, visual). Só instruções e scripts locais em Python, sem rede. Não entra no instalador (`build.files` leva só `dist`, `electron` e `package.json`).

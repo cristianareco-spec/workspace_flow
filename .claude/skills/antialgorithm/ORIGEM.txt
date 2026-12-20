@@ -1,0 +1,3 @@
+Skill de terceiros (MIT): https://github.com/mankidev/antialgorithm, versão 1.1.0 (commit c40b602).
+Copiada para as sessões do Claude Code neste repositório usarem. Não entra no instalador do Trama.
+O histórico de sementes e movimentos fica fora do repositório (~/.local/state/antialgorithm).
