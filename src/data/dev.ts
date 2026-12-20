@@ -44,7 +44,7 @@ export type DevData = {
   auto?: boolean; /** Rodar com npm no lugar do gerenciador que falta, ou instalando o gerenciador antes. */ usar?: 'npm' | 'instalar';
   /* Sessões dos agentes (0.29) */
   /** Terminal: retomar esta sessão de agente ao iniciar. */ retomar?: { agente: AgenteSessao; id: string };
-  /** Terminal: modelo escolhido para o agente (vai como --model / -m). */ modelo?: string;
+  /** Terminal: modelo escolhido para o agente (vai como --model / -m). */ modelo?: string; /** Terminal: esforço (--effort / model_reasoning_effort). */ esforco?: string;
   /** Sessões dos agentes: sessão aberta no chat, filtro por agente e de quanto em quanto tempo reler (segundos). */
   aberta?: { agente: AgenteSessao; id: string; titulo?: string }; filtro?: AgenteSessao | ''; intervalo?: number;
   /** Sessões dos agentes: arquivos novos da sessão entram sozinhos no quadro. */ fluxo?: boolean;

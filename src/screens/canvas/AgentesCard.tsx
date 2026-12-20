@@ -19,7 +19,7 @@ import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
 import { ExpandBtn, FileBadge } from './CodeCards';
-import { AGENTES, AgenteLogo, MODELOS } from './agentesInfo';
+import { AGENTES, AgenteLogo, ESFORCOS, MODELOS } from './agentesInfo';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -123,6 +123,7 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
   const [busca, setBusca] = useState('');
   const [arq, setArq] = useState('');
   const [modelo, setModelo] = useState('');
+  const [esforco, setEsforco] = useState('');
   const [lidoEm, setLidoEm] = useState(0);
   const chatRef = useRef<HTMLDivElement>(null);
   const noFim = useRef(true);
@@ -205,7 +206,7 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conv, d.fluxo]);
 
-  const abrirSessao = (s: SessaoAgente) => { if (real && (aberta?.agente !== s.agente || aberta?.id !== s.id)) setConv(null); update(id, { aberta: { agente: s.agente, id: s.id, titulo: s.titulo } } as Partial<DevData>); setArq(''); noFim.current = true; vistos.current.clear(); };
+  const abrirSessao = (s: SessaoAgente) => { if (s.agente !== aberta?.agente) { setModelo(''); setEsforco(''); } if (real && (aberta?.agente !== s.agente || aberta?.id !== s.id)) setConv(null); update(id, { aberta: { agente: s.agente, id: s.id, titulo: s.titulo } } as Partial<DevData>); setArq(''); noFim.current = true; vistos.current.clear(); };
   const abrirArquivo = (f: FerramentaAgente) => { if (f.arquivo) setArq(f.arquivo); };
 
   const retomar = () => {
@@ -213,13 +214,13 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
     if (!real) { notify('No app, abre um terminal já retomando esta sessão.'); return; }
     const me = rf.getNode(id);
     const nid = uid();
-    insert([{ id: nid, type: 'dev', position: { x: me?.position.x ?? 0, y: (me?.position.y ?? 0) + (me?.height ?? 600) + 50 }, width: 760, height: 440, data: { kind: 'terminal', title: `${ag?.nome ?? 'Agente'} · ${sessao?.titulo ?? aberta.titulo ?? 'sessão'}`, preset: aberta.agente, retomar: { agente: aberta.agente, id: aberta.id }, ...(modelo ? { modelo } : {}), auto: true, root } as DevData } as TramaNode],
+    insert([{ id: nid, type: 'dev', position: { x: me?.position.x ?? 0, y: (me?.position.y ?? 0) + (me?.height ?? 600) + 50 }, width: 760, height: 440, data: { kind: 'terminal', title: `${ag?.nome ?? 'Agente'} · ${sessao?.titulo ?? aberta.titulo ?? 'sessão'}`, preset: aberta.agente, retomar: { agente: aberta.agente, id: aberta.id }, ...(modelo ? { modelo } : {}), ...(esforco && ESFORCOS[aberta.agente] ? { esforco } : {}), auto: true, root } as DevData } as TramaNode],
       [{ id: uid(), source: id, sourceHandle: 'b', target: nid, targetHandle: 't', type: 'flow', data: { label: 'RETOMADA', tag: 'pill', color: 'azul' } } as TramaEdge]);
     window.setTimeout(() => void rf.fitView({ nodes: [{ id: nid }], duration: 420, maxZoom: 1, padding: 0.3 }), 80);
   };
   const novoAgente = (a: AgenteSessao) => {
     const me = rf.getNode(id);
-    insert([{ id: uid(), type: 'dev', position: { x: me?.position.x ?? 0, y: (me?.position.y ?? 0) + (me?.height ?? 600) + 50 }, width: 760, height: 440, data: { kind: 'terminal', title: AGENTES[a].nome, preset: a, ...(modelo ? { modelo } : {}), root } as DevData } as TramaNode]);
+    insert([{ id: uid(), type: 'dev', position: { x: me?.position.x ?? 0, y: (me?.position.y ?? 0) + (me?.height ?? 600) + 50 }, width: 760, height: 440, data: { kind: 'terminal', title: AGENTES[a].nome, preset: a, ...(modelo && MODELOS[a].some((x) => x.id === modelo) ? { modelo } : {}), ...(esforco && ESFORCOS[a]?.some((x) => x.id === esforco) ? { esforco } : {}), root } as DevData } as TramaNode]);
   };
   const copiar = () => { const c = conv?.retomar ?? sessao?.retomar; if (c) { void navigator.clipboard.writeText(c); notify('Comando copiado.'); } };
 
@@ -296,8 +297,13 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
               <option value="">Modelo padrão</option>
               {(MODELOS[aberta?.agente ?? 'claude'] ?? []).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
             </select>
-            <button className="op-btn p" disabled={!aberta} onClick={retomar} title={conv?.retomar ?? ''}>Retomar no terminal</button>
-            <button className="op-btn" disabled={!aberta} onClick={copiar}>Copiar comando</button>
+            {ESFORCOS[aberta?.agente ?? 'claude'] && (
+              <select className="nodrag ag-modelo" value={esforco} onChange={(e) => setEsforco(e.target.value)} aria-label="Esforço" title="Quanto o modelo pensa antes de responder">
+                <option value="">Esforço padrão</option>
+                {ESFORCOS[aberta?.agente ?? 'claude']!.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+              </select>
+            )}            <button className="op-btn p" disabled={!aberta} onClick={retomar} title={conv?.retomar ?? ''}>Retomar no terminal</button>
+            <button className="cd-btn" disabled={!aberta} onClick={copiar} title="Copiar o comando de retomar" aria-label="Copiar o comando de retomar"><Icon name="copy" size={14} /></button>
 
           </div>
         </div>

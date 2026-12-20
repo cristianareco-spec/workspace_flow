@@ -143,9 +143,10 @@ const resumos = [{ id: A1, titulo: 'Página de reservas', pastas: ['file:///' + 
   const { linhaAgente } = require('../electron/terminal.cjs');
   r.terminalRetomaComModelo = linhaAgente('claude', { retomar: { agente: 'claude', id: C1 }, modelo: 'opus' }) === `claude --resume ${C1} --model opus`;
   r.terminalCodexModelo = linhaAgente('codex', { modelo: 'gpt-5.5' }) === 'codex -m gpt-5.5';
+  r.terminalEsforco = linhaAgente('codex', { modelo: 'gpt-6.3-astra', esforco: 'ultra' }) === 'codex -m gpt-6.3-astra -c model_reasoning_effort=ultra' && linhaAgente('claude', { esforco: 'max' }) === 'claude --effort max';
   let recusou = 0;
-  for (const o of [{ retomar: { agente: 'claude', id: 'x; rm -rf /' } }, { modelo: 'opus && calc' }, { retomar: { agente: 'outro', id: C1 } }]) { try { linhaAgente('claude', o); } catch { recusou++; } }
-  r.terminalRecusaInjecao = recusou === 3;
+  for (const o of [{ esforco: 'max; calc' },{ retomar: { agente: 'claude', id: 'x; rm -rf /' } }, { modelo: 'opus && calc' }, { retomar: { agente: 'outro', id: C1 } }]) { try { linhaAgente('claude', o); } catch { recusou++; } }
+  r.terminalRecusaInjecao = recusou === 4;
   console.log(JSON.stringify(r, null, 1));
   fs.rmSync(home, { recursive: true, force: true });
   if (falhas.length) { console.error('FALHOU:', falhas.join(', ')); process.exit(1); }

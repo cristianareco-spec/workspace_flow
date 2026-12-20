@@ -135,7 +135,7 @@ type Bridge = {
   /** Terminais de verdade nos cards (pty). Só abrem quando a pessoa clica em Iniciar. */
   term: {
     presets: () => Promise<{ id: TermPreset; name: string; installed: boolean }[]>;
-    start: (id: string, opts: { preset?: TermPreset; cwd?: string; cols?: number; rows?: number; usar?: 'npm' | 'instalar'; retomar?: { agente: AgenteSessao; id: string }; modelo?: string }) => Promise<TermState>;
+    start: (id: string, opts: { preset?: TermPreset; cwd?: string; cols?: number; rows?: number; usar?: 'npm' | 'instalar'; retomar?: { agente: AgenteSessao; id: string }; modelo?: string; esforco?: string }) => Promise<TermState>;
     attach: (id: string) => Promise<TermState>;
     write: (id: string, data: string) => void;
     resize: (id: string, cols: number, rows: number) => void;
