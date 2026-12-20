@@ -87,7 +87,10 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
   useEffect(() => {
     if (!desktop?.term) return;
     // botão Rodar: o terminal já nasce executando o comando do projeto (uma vez só)
-    void desktop.term.attach(id).then((s) => { setRunning(s.running); setFalhou(!!s.failed); setServidor((s as { server?: boolean }).server); if (d.auto) { update(id, { auto: false }); if (!s.running) void desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, retomar: d.retomar, modelo: d.modelo, esforco: d.esforco, ...TAMANHO.get(id) }).then(() => { setRunning(true); setFalhou(false); setServidor(undefined); setExit(null); setErr(''); }).catch((e) => setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))); } });
+    void desktop.term.attach(id).then((s) => { setRunning(s.running); setFalhou(!!s.failed); setServidor((s as { server?: boolean }).server); if (d.auto) { update(id, { auto: false });
+        // já aberto no prompt depois de Ctrl+C (servidor parado): roda de novo no mesmo terminal (0.29)
+        if (s.running && preset === 'rodar') { void desktop!.term.rerun?.(id).then((r) => { if (r === 'ok') { setFalhou(false); setServidor(undefined); } }); return; }
+        if (!s.running) void desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, retomar: d.retomar, modelo: d.modelo, esforco: d.esforco, ...TAMANHO.get(id) }).then(() => { setRunning(true); setFalhou(false); setServidor(undefined); setExit(null); setErr(''); }).catch((e) => setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))); } });
     void desktop.term.presets().then((l) => setInstalled(Object.fromEntries(l.map((p) => [p.id, p.installed]))));
     const offSrv = desktop.term.onServer?.((tid, up) => { if (tid === id) setServidor(up); });
     const offFail = desktop.term.onFail?.((tid, f) => { if (tid === id) setFalhou(f); });

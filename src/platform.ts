@@ -140,6 +140,8 @@ type Bridge = {
     write: (id: string, data: string) => void;
     resize: (id: string, cols: number, rows: number) => void;
     stop: (id: string) => Promise<boolean>;
+    /** Rodar: digita de novo o comando do projeto no terminal já aberto, se o servidor caiu (0.29). */
+    rerun?: (id: string) => Promise<'ok' | 'rodando' | 'subindo' | 'parado' | 'nao'>;
     clear: (id: string) => Promise<boolean>;
     onData: (cb: (id: string, data: string) => void) => () => void;
     onExit: (cb: (id: string, code: number) => void) => () => void;

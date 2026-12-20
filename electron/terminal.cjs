@@ -153,6 +153,7 @@ function setup({ getMain, DATA }) {
     s.logQ += `\n===== ${new Date().toISOString()} · ${PRESETS[preset].name} · ${cwd} =====\n`;
     let typed = false;
     const cmdLine = preset === 'rodar' ? rodar.linha(rodar.detect(cwd, { usar }), /pwsh|powershell/i.test(sh.file)) : linhaIa;
+    s.cmdLine = cmdLine; s.porta = porta;
     const typeCmd = () => { if (typed || !cmdLine) return; typed = true; p.write(cmdLine + '\r'); };
     p.onData((d) => {
       s.buf = (s.buf + d).slice(-MAX_BUF);
@@ -182,6 +183,25 @@ function setup({ getMain, DATA }) {
       }, 3000);
     }
     return { buffer: s.buf, running: true, preset, cwd };
+  });
+
+  /**
+   * "Rodar agora" com o terminal Rodar já aberto (0.29): depois de Ctrl+C o shell fica vivo no prompt e o
+   * term:start não faz nada. Aqui o mesmo comando do projeto é digitado de novo nesse shell, mas só quando o
+   * servidor caiu, falhou ou nunca subiu (nunca por cima de um servidor rodando ou ainda subindo).
+   */
+  ipcMain.handle('term:rerun', async (e, id) => {
+    trusted(e);
+    const s = sessions.get(safeId(id));
+    if (!s || !s.alive) return 'parado';
+    if (s.preset !== 'rodar' || !s.cmdLine) return 'nao';
+    if (s.porta && await require('./rodar.cjs').portaAberta(s.porta).catch(() => false)) return 'rodando';
+    const parado = s.up === false || s.failed || Date.now() - s.started > 30_000;
+    if (!parado) return 'subindo';
+    if (s.failed) { s.failed = false; send('term:fail', safeId(id), false); }
+    s.up = undefined; s.started = Date.now();
+    s.p.write(s.cmdLine + '\r');
+    return 'ok';
   });
 
   ipcMain.handle('term:attach', (e, id) => {
