@@ -18,6 +18,31 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'ambiente', title: 'Ambiente da cena: céu, sombra de contato e partículas', icon: 'sun', version: '0.30',
+    what: 'A Cena 3D ganha clima. Um céu de dia, de fim de tarde ou de noite muda a luz da cena inteira. A sombra de contato assenta cada peça no chão. E o ar pode ter poeira, chuva, neve ou vagalumes, que se mexem quando a cena está viva.',
+    img: '/guia/ambiente.png', imgAlt: 'Estúdio da cena com céu de fim de tarde, sombras suaves sob as peças e os botões de Céu, Sombra de contato e Partículas no painel da direita',
+    steps: [
+      'Abra a cena com dois cliques e clique num espaço vazio, para o painel da direita mostrar as opções da Cena.',
+      'Em Céu, escolha Dia, Fim de tarde ou Noite. A luz e a cor das sombras mudam junto.',
+      'Em Sombra de contato, clique para ligar. Cada peça ganha uma mancha suave embaixo, que anda com os veículos.',
+      'Em Partículas no ar, escolha Poeira, Chuva, Neve ou Vagalumes.',
+      'Ligue Animar (ou Ao vivo no card) para ver a chuva cair e os vagalumes piscarem.',
+    ],
+    tips: [
+      'Tudo vem desligado. Uma cena antiga continua exatamente como era até você ligar alguma coisa.',
+      'Com céu, o card do quadro deixa de ser transparente e mostra o céu como fundo.',
+      'Na foto parada do card as partículas aparecem congeladas. Elas só andam com Ao vivo ligado.',
+      'No estilo Escuro neon, a sombra de contato vira um brilho na cor de destaque.',
+      'Para tirar, escolha Sem céu e Nenhuma, e desligue a sombra.',
+    ],
+    ideas: [
+      'Canteiro de obra em dia de chuva, para explicar por que a concretagem atrasa.',
+      'Operação logística do turno da noite, com o céu escuro.',
+      'Sítio ao entardecer com vagalumes, para uma apresentação mais bonita.',
+      'Peça para a IA: "deixe a cena de noite, com neve e sombra de contato".',
+    ],
+  },
+  {
     id: 'estoque', title: 'Estoque na cena: a pilha de caixas acompanha o número', icon: 'stack', version: '0.26',
     what: 'Palete, caixas e estante da Cena 3D mostram a quantidade de verdade. O número pode ser digitado ou vir de uma tabela ou checklist do próprio quadro. Quando o número muda, a pilha muda junto, no estúdio e no card.',
     img: '/guia/estoque.png', imgAlt: 'Estúdio da cena com um palete de caixas, o painel de estoque ligado a uma checklist, a barra de nível e o aviso Hora de repor',

@@ -225,6 +225,13 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.30 — Ambiente da cena (em preparo, não publicada)
+
+- Feito: céu (dia, fim de tarde, noite) com luz da hora do dia; sombra de contato sob cada peça; partículas (poeira, chuva, neve, vagalumes) que andam com a cena viva; controles no estúdio; campos na IA; tópico no Guia.
+- Correção junto: o estúdio não redesenhava a cena ao trocar o Fundo do card para escuro, e os nomes ficavam escuros sobre fundo escuro.
+- Falta conferir no app do Windows (placa de vídeo de verdade): desempenho com chuva em cena grande e a aparência do céu no card.
+- Fica para depois: nuvens, neblina com distância, reflexo no chão molhado.
+
 ## 0.29 — Sessões dos agentes e segundo reteste (publicada na 0.29.0)
 
 Veio do ramo `claude/sessoes-locais` (PR 1, feito pela conversa de QA e revisado aqui).

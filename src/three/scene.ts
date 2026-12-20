@@ -9,6 +9,7 @@
  *  - createSceneViewer: estúdio interativo (girar, aproximar, escolher e arrastar peças).
  */
 import * as THREE from 'three';
+import { criarAmbiente, T_FOTO, type Ambiente } from './ambiente';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -381,7 +382,7 @@ export function renderSceneImage(d: SceneData, w: number, h: number, dpr = 2): {
   const r = off();
   const W = Math.max(64, Math.round(w * dpr)), H = Math.max(64, Math.round(h * dpr));
   r.setSize(W, H, false);
-  const transparent = d.bgImg ? true : d.bg !== 'escuro' && d.style !== 'neon' ? d.bg !== 'claro' : false;
+  const transparent = d.ceu ? false : d.bgImg ? true : d.bg !== 'escuro' && d.style !== 'neon' ? d.bg !== 'claro' : false;
   r.setClearColor(bgOf(d), transparent ? 0 : 1);
   r.toneMappingExposure = d.style === 'realista' ? 0.95 : d.style === 'neon' ? 1.1 : 1.08;
   const scene = new THREE.Scene(); scene.environment = envTex; scene.environmentIntensity = d.style === 'neon' ? 0.15 : 0.45;
@@ -392,6 +393,7 @@ export function renderSceneImage(d: SceneData, w: number, h: number, dpr = 2): {
   const st = stage(scene, d.style, transparent, d.accent);
   const { c, R } = frame(built.bounds);
   st.fit(c, R);
+  const amb = criarAmbiente(scene, d, built.pick, st, c, R, built.bounds, dpr * Math.min(1, Math.max(0.35, h / 700)));
   const cam = makeCamera(d, W / H, c, R, built.bounds);
   r.render(scene, cam);
   const url = r.domElement.toDataURL('image/png');
@@ -400,7 +402,7 @@ export function renderSceneImage(d: SceneData, w: number, h: number, dpr = 2): {
     a.obj.getWorldPosition(v); v.project(cam);
     return { id: a.id, kind: a.kind, label: a.label, sub: a.sub, hi: a.hi, n: a.n, x: (v.x + 1) / 2, y: (1 - v.y) / 2, visible: v.z < 1 && Math.abs(v.x) <= 1.02 && Math.abs(v.y) <= 1.02 };
   });
-  built.disposables.forEach((x) => x.dispose()); mats.dispose(); st.dispose();
+  built.disposables.forEach((x) => x.dispose()); mats.dispose(); st.dispose(); amb.dispose();
   return { url, anchors };
 }
 function makeCamera(d: SceneData, aspect: number, c: THREE.Vector3, R: number, box?: THREE.Box3) {
@@ -469,6 +471,7 @@ export function createSceneViewer(host: HTMLElement): SceneViewer {
   let center = new THREE.Vector3(), R = 8;
   let pickCb: ((id: string | null) => void) | null = null, moveCb: ((id: string, x: number, z: number, done: boolean) => void) | null = null, viewCb: ((v: { az: number; el: number; zoom: number }) => void) | null = null;
   let selected: string | null = null, animate = true;
+  let amb: Ambiente | null = null;
   const selBox = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#2F6FED')); selBox.visible = false;
   let labels: { el: HTMLElement; a: Built['anchors'][number] }[] = [];
   let lastKey = '';
@@ -498,7 +501,7 @@ export function createSceneViewer(host: HTMLElement): SceneViewer {
   function rebuild(d: SceneData) {
     const prevKey = lastKey;
     if (built) { scene.remove(built.group); built.disposables.forEach((x) => x.dispose()); }
-    mats?.dispose(); st?.dispose();
+    mats?.dispose(); st?.dispose(); amb?.dispose();
     scene = new THREE.Scene(); scene.environment = env; scene.environmentIntensity = d.style === 'neon' ? 0.15 : 0.45;
     scene.background = new THREE.Color(d.bg === 'escuro' ? bgOf(d) : BG[d.style]);
     renderer.toneMappingExposure = d.style === 'realista' ? 0.95 : d.style === 'neon' ? 1.1 : 1.08;
@@ -510,6 +513,7 @@ export function createSceneViewer(host: HTMLElement): SceneViewer {
     const first = !data;
     if (first || prevKey !== camKey(d)) { center = f.c; R = f.R; }
     st.fit(f.c, f.R);
+    amb = criarAmbiente(scene, d, built.pick, st, f.c, f.R, built.bounds, renderer.getPixelRatio());
     data = d;
     if (first || prevKey !== camKey(d)) { lastKey = ''; makeCam(d); }
     lastKey = camKey(d);
@@ -522,7 +526,7 @@ export function createSceneViewer(host: HTMLElement): SceneViewer {
       if (!a.label && !(data.labels === 'numeros' && a.n)) continue;
       if (data.labels === 'numeros' && a.kind === 'item' && !a.n) continue;
       const el = document.createElement('div');
-      el.className = `sc-lab${data.style === 'neon' ? ' dark' : ''}${a.hi ? ' hi' : ''}${data.labels === 'numeros' ? ' num' : ''}`;
+      el.className = `sc-lab${data.style === 'neon' || data.bg === 'escuro' || data.ceu === 'noite' ? ' dark' : ''}${a.hi ? ' hi' : ''}${data.labels === 'numeros' ? ' num' : ''}`;
       el.style.setProperty('--acc', data.accent);
       if (data.labels === 'numeros') el.innerHTML = `<u>${a.n}</u>`;
       else { const b = document.createElement('div'); const t = document.createElement('b'); t.textContent = a.label ?? ''; b.appendChild(t); if (a.sub) { const s = document.createElement('span'); s.textContent = a.sub; b.appendChild(s); } el.append(document.createElement('i'), b); }
@@ -643,6 +647,7 @@ export function createSceneViewer(host: HTMLElement): SceneViewer {
       for (const mv of built.movers) { mv.obj.position.copy(mv.base); mv.obj.rotation.y = mv.ry; }
       parado = true;
     }
+    amb?.tick(animate ? t : T_FOTO);
     controls?.update();
     renderer.render(scene, cam);
     placeLabels();
@@ -679,7 +684,7 @@ export function createSceneViewer(host: HTMLElement): SceneViewer {
       renderer.domElement.removeEventListener('pointermove', move);
       renderer.domElement.removeEventListener('pointerup', up);
       if (built) built.disposables.forEach((x) => x.dispose());
-      mats?.dispose(); st?.dispose(); env.dispose(); renderer.dispose();
+      mats?.dispose(); st?.dispose(); amb?.dispose(); env.dispose(); renderer.dispose();
       renderer.domElement.remove(); overlay.remove();
     },
   };

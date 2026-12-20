@@ -91,6 +91,12 @@ export type SceneData = {
   steps?: string[];
   /** fundo do card: transparente (a cena flutua no quadro), claro ou escuro */
   bg?: 'nenhum' | 'claro' | 'escuro';
+  /** Céu atrás da cena, com a luz da hora do dia. Sem valor: fundo normal. */
+  ceu?: 'dia' | 'tarde' | 'noite';
+  /** Sombra de contato: mancha suave sob cada peça, que assenta a peça no chão. */
+  contato?: boolean;
+  /** Partículas no ar. Andam quando a cena está viva. */
+  particulas?: 'poeira' | 'chuva' | 'neve' | 'vagalumes';
   /** Foto de fundo atrás da cena (a cena é desenhada sem fundo por cima). */
   bgImg?: string;
   /** Ao vivo: o card do quadro mostra a cena em movimento (esteiras e veículos), não uma foto. */
@@ -216,6 +222,8 @@ export function newScene(title = 'Cena 3D'): SceneData {
 }
 
 /** Garante todos os campos (dados vindos da IA, de modelos ou de versões antigas). */
+export const CEUS = ['dia', 'tarde', 'noite'] as const;
+export const PARTICULAS = ['poeira', 'chuva', 'neve', 'vagalumes'] as const;
 export function normScene(d: Partial<SceneData> | Record<string, unknown>): SceneData {
   const s = d as Partial<SceneData>;
   const base = newScene(typeof s.title === 'string' ? s.title : 'Cena 3D');
@@ -229,6 +237,9 @@ export function normScene(d: Partial<SceneData> | Record<string, unknown>): Scen
     accent: typeof s.accent === 'string' && /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : base.accent,
     az: Number.isFinite(s.az) ? s.az : base.az, el: Number.isFinite(s.el) ? Math.max(5, Math.min(89, s.el!)) : base.el,
     zoom: Number.isFinite(s.zoom) ? Math.max(0.3, Math.min(4, s.zoom!)) : 1,
+    ceu: (CEUS as readonly unknown[]).includes(s.ceu) ? s.ceu : undefined,
+    contato: s.contato === true ? true : undefined,
+    particulas: (PARTICULAS as readonly unknown[]).includes(s.particulas) ? s.particulas : undefined,
   };
 }
 
@@ -349,6 +360,9 @@ export function sceneFromSpec(p: Rec, base?: Partial<SceneData>): SceneData {
   const ac = ss(p.destaque ?? p.cor_destaque); if (ac) { const hx = NAMED[ac.toLowerCase()] ?? ac; if (/^#[0-9a-f]{6}$/i.test(hx)) d.accent = hx; }
   const lb = ss(p.rotulos_cena ?? (typeof p.rotulos === 'string' ? p.rotulos : undefined)); if (lb) d.labels = lb === 'numeros' || lb === 'numerados' ? 'numeros' : lb === 'nenhum' ? 'off' : 'nomes';
   const bg = ss(p.fundo); if (bg && ['nenhum', 'claro', 'escuro'].includes(bg)) d.bg = bg as SceneData['bg'];
+  const ceu = ss(p.ceu)?.toLowerCase(); if (ceu !== undefined) d.ceu = (CEUS as readonly string[]).includes(ceu) ? ceu as SceneData['ceu'] : undefined;
+  if (typeof p.sombra_contato === 'boolean') d.contato = p.sombra_contato || undefined;
+  const pa = ss(p.particulas)?.toLowerCase(); if (pa !== undefined) d.particulas = (PARTICULAS as readonly string[]).includes(pa) ? pa as SceneData['particulas'] : undefined;
   if (nn(p.angulo) != null) d.az = ((nn(p.angulo)! % 360) + 360) % 360;
   if (nn(p.inclinacao) != null) d.el = Math.max(5, Math.min(89, nn(p.inclinacao)!));
   if (nn(p.zoom) != null) d.zoom = Math.max(0.3, Math.min(4, nn(p.zoom)!));
@@ -399,7 +413,7 @@ export function sceneToSpec(d: SceneData) {
   d.items.forEach((x, i) => ref.set(x.id, 'p' + (i + 1)));
   const STY: Record<SceneStyle, string> = { clean: 'maquete', realista: 'realista', neon: 'neon', traco: 'traco' };
   return {
-    estilo: STY[d.style], destaque: d.accent, rotulos_cena: d.labels === 'off' ? 'nenhum' : d.labels, angulo: d.az, inclinacao: d.el, perspectiva: !!d.persp, fundo: d.bg,
+    estilo: STY[d.style], destaque: d.accent, rotulos_cena: d.labels === 'off' ? 'nenhum' : d.labels, angulo: d.az, inclinacao: d.el, perspectiva: !!d.persp, fundo: d.bg, ceu: d.ceu ?? 'nenhum', sombra_contato: !!d.contato, particulas: d.particulas ?? 'nenhuma',
     resumo: sceneSummary(d),
     areas: d.plats.map((p) => ({ ref: ref.get(p.id), nome: p.label, detalhe: p.sub, x_m: p.x, z_m: p.z, largura_m: p.w, profundidade_m: p.d, altura_m: p.y ?? 0, tom: p.tone ?? 'claro' })),
     pecas: d.items.map((x) => ({ ref: ref.get(x.id), peca: x.t, rotulo: x.label, detalhe: x.sub, x_m: x.x, z_m: x.z, ...(x.p ? { area: ref.get(x.p) } : {}), ...(x.ry ? { giro: x.ry } : {}), ...(x.s && x.s !== 1 ? { escala: x.s } : {}), ...(x.hi ? { destaque: true } : {}), ...(x.qtd != null ? { quantidade: x.qtd } : {}), ...(x.cap != null ? { capacidade: x.cap } : {}), ...(x.min != null ? { repor_abaixo_de: x.min } : {}), ...(x.w != null ? { largura_m: x.w } : {}), ...(x.h != null ? { altura_m: x.h } : {}), ...(x.d != null ? { profundidade_m: x.d } : {}), ...(x.y ? { elevacao_m: x.y } : {}), ...(x.inc ? { inclinacao: x.inc } : {}), ...(x.mat ? { material: x.mat } : {}), ...(x.n ? { quantidade: x.n } : {}), ...(x.solar ? { placas_teto: x.solar } : {}) })),
