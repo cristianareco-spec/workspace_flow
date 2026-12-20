@@ -87,7 +87,7 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
   useEffect(() => {
     if (!desktop?.term) return;
     // botão Rodar: o terminal já nasce executando o comando do projeto (uma vez só)
-    void desktop.term.attach(id).then((s) => { setRunning(s.running); setFalhou(!!s.failed); setServidor((s as { server?: boolean }).server); if (d.auto) { update(id, { auto: false }); if (!s.running || preset === 'rodar') void desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, denovo: s.running, ...TAMANHO.get(id) }).then(() => { setRunning(true); setFalhou(false); setServidor(undefined); setExit(null); setErr(''); }).catch((e) => setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))); } });
+    void desktop.term.attach(id).then((s) => { setRunning(s.running); setFalhou(!!s.failed); setServidor((s as { server?: boolean }).server); if (d.auto) { update(id, { auto: false }); if (!s.running) void desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, ...TAMANHO.get(id) }).then(() => { setRunning(true); setFalhou(false); setServidor(undefined); setExit(null); setErr(''); }).catch((e) => setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))); } });
     void desktop.term.presets().then((l) => setInstalled(Object.fromEntries(l.map((p) => [p.id, p.installed]))));
     const offSrv = desktop.term.onServer?.((tid, up) => { if (tid === id) setServidor(up); });
     const offFail = desktop.term.onFail?.((tid, f) => { if (tid === id) setFalhou(f); });
@@ -131,7 +131,6 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
       {running
         ? <button className="term-stop" title="Encerrar" onClick={() => void desktop!.term.stop(id)}><Icon name="stop" size={12} /></button>
         : <button className="term-go" onClick={() => void start()} disabled={!desktop?.term}><Icon name="play" size={12} />Iniciar</button>}
-      {running && preset === 'rodar' && (servidor === false || falhou) && <button className="term-go" title="Roda o projeto de novo neste mesmo terminal" onClick={() => { setFalhou(false); setServidor(undefined); void desktop!.term.start(id, { preset, cwd: d.root, usar: d.usar, denovo: true }).catch((e) => setErr(String((e as Error).message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))); }}><Icon name="play" size={12} />Rodar de novo</button>}
     </div>
   );
   const prompt = (
@@ -236,7 +235,7 @@ export function AoVivoBody({ id, d, w }: { id: string; d: DevData; w: number }) 
       }
       if (ch.files.length) {
         const names = ch.files.slice(0, 3).map((f) => base(f.file)).join(', ');
-        items.push({ at: now, k: 'arquivo', t: ch.files.length === 1 ? `${ch.files[0].kind === 'removido' ? 'Removido' : ch.files[0].kind === 'criou' ? 'Criou' : 'Mudou'} ${ch.files[0].file}` : `${ch.files.length} arquivos mudaram: ${names}${ch.files.length > 3 ? '…' : ''}` });
+        items.push({ at: now, k: 'arquivo', t: ch.files.length === 1 ? `${ch.files[0].kind === 'removido' ? 'Removido' : 'Mudou'} ${ch.files[0].file}` : `${ch.files.length} arquivos mudaram: ${names}${ch.files.length > 3 ? '…' : ''}` });
       }
       const top = ch.git?.commits[0];
       if (top && prev.git?.commits[0] && top.hash !== prev.git.commits[0].hash) items.push({ at: now, k: 'commit', t: `Commit ${top.hash}: ${top.msg}` });

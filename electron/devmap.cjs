@@ -188,22 +188,6 @@ function scan(root, pre) {
   };
 }
 
-/**
- * O evento é uma mudança real? Compara data de modificação e tamanho com o que já vimos.
- * Devolve 'criou', 'mudou', 'removido' ou '' (nada mudou: foi só leitura).
- */
-function mudanca(cur, rel, st) {
-  if (!st) { cur.vistos.delete(rel); return 'removido'; }
-  const sig = `${Math.round(st.mtimeMs)}:${st.size}`;
-  const antes = cur.vistos.get(rel);
-  cur.vistos.set(rel, sig);
-  if (antes === sig) return '';
-  if (antes !== undefined) return 'mudou';
-  // primeira vez que vemos este arquivo: se ele não foi tocado desde que começamos a acompanhar, não mudou
-  if (st.mtimeMs < cur.desde - 2000 && st.ctimeMs < cur.desde - 2000) return '';
-  return st.birthtimeMs >= cur.desde - 2000 ? 'criou' : 'mudou';
-}
-
 function setup({ getMain }) {
   const { ipcMain, dialog, shell } = require('electron');
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
@@ -254,15 +238,12 @@ function setup({ getMain }) {
         let st = null;
         try { st = fs.statSync(path.join(base, name)); } catch { /* removido */ }
         if (st && !st.isFile()) return;
-        // Só conta o que mudou de verdade: ler um arquivo (o Vite faz isso ao subir) também dispara evento no Windows.
-        const tipo = mudanca(cur, rel, st);
-        if (!tipo) return;
-        cur.files.set(rel, cur.files.get(rel) === 'criou' && tipo === 'mudou' ? 'criou' : tipo);
+        cur.files.set(rel, st ? 'mudou' : 'removido');
         clearTimeout(cur.timer);
         cur.timer = setTimeout(() => fire(base), 1200);
       });
     } catch (err) { throw new Error('Não foi possível acompanhar a pasta: ' + String(err?.message || err)); }
-    watchers.set(base, { w, timer: null, files: new Map(), count: 1, vistos: new Map(), desde: Date.now() });
+    watchers.set(base, { w, timer: null, files: new Map(), count: 1 });
     return { scan: scan(base), git: await git(base) };
   });
   ipcMain.handle('dev:unwatch', (e, root) => {
@@ -292,4 +273,4 @@ function git(root) {
   }));
 }
 
-module.exports = { scan, setup, git, mudanca };
+module.exports = { scan, setup, git };

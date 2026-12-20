@@ -135,7 +135,7 @@ type Bridge = {
   /** Terminais de verdade nos cards (pty). Só abrem quando a pessoa clica em Iniciar. */
   term: {
     presets: () => Promise<{ id: TermPreset; name: string; installed: boolean }[]>;
-    start: (id: string, opts: { preset?: TermPreset; cwd?: string; cols?: number; rows?: number; usar?: 'npm' | 'instalar'; /** terminal Rodar aberto com o servidor parado: roda de novo no mesmo terminal */ denovo?: boolean }) => Promise<TermState>;
+    start: (id: string, opts: { preset?: TermPreset; cwd?: string; cols?: number; rows?: number; usar?: 'npm' | 'instalar' }) => Promise<TermState>;
     attach: (id: string) => Promise<TermState>;
     write: (id: string, data: string) => void;
     resize: (id: string, cols: number, rows: number) => void;
@@ -229,8 +229,6 @@ export type ProjectIndex = Omit<ProjectScan, 'scripts'> & {
   ligacoes: { de: string; para: string; n: number }[];
   maiores: { arquivo: string; linhas: number }[];
   scripts: ({ nome: string; comando: string } | string)[]; env: string[]; leiame: string; entradas: string[];
-  /** gerenciador que o projeto pede (npm, pnpm, yarn, bun) e se falta neste computador */
-  gerenciador?: string; gerenciadorFalta?: boolean;
 };
 export type ProjectScan = {
   root: string; name: string; framework: string; frameworkLabel: string; mobile: boolean; files: number; scripts: string[];

@@ -100,12 +100,11 @@ function Frame({ url, onNav, live, big, partition, hold, onRodar }: { url: strin
   const local = !!desktop && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url);
   const [up, setUp] = useState(!local);
   useEffect(() => {
-    if (!local) return;
-    let off = false, falhas = 0;
-    // sobe sozinha quando o servidor responde; e volta para a espera se ele cair (duas falhas seguidas)
-    const tick = () => { void fetch(first.current, { mode: 'no-cors', cache: 'no-store' }).then(() => { falhas = 0; if (!off) setUp(true); }, () => { if (++falhas >= 2 && !off) setUp(false); }); };
+    if (!local || up) return;
+    let off = false;
+    const tick = () => { void fetch(first.current, { mode: 'no-cors', cache: 'no-store' }).then(() => { if (!off) setUp(true); }, () => undefined); };
     tick();
-    const t = window.setInterval(tick, up ? 5000 : 2000);
+    const t = window.setInterval(tick, 2000);
     return () => { off = true; window.clearInterval(t); };
   }, [local, up]);
   useEffect(() => {
@@ -152,9 +151,6 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
   const [visual, setVisual] = useState(false);
   const [device, setDevice] = useState<Device>('desktop');
   const hold = useRef<FrameEl | null>(null);
-  /** tentou abrir no navegador com o servidor do projeto parado */
-  const [parado, setParado] = useState(false);
-  useEffect(() => { if (!parado) return; const t = window.setTimeout(() => setParado(false), 6000); return () => window.clearTimeout(t); }, [parado]);
   const rf = useReactFlow();
   /** Interface esperando o servidor: sobe o projeto daqui mesmo, no terminal "Rodar" do quadro (cria um se não houver). */
   const rodarAgora = () => {
@@ -219,7 +215,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
               )}
               <button className="btn g i sm" title="Recarregar" aria-label="Recarregar" onClick={() => setKey((k) => k + 1)}><Icon name="reload" size={13} /></button>
               <button className="btn g i sm" title="Abrir em tela cheia" aria-label="Abrir em tela cheia" onClick={() => setBig(true)}><Icon name="open" size={13} /></button>
-              {desktop && !svc.partition && <button className="btn g i sm" title="Abrir no navegador do Trama" aria-label="Abrir no navegador do Trama" onClick={() => { if (!local) { void desktop!.browser.open(url); return; } void fetch(url, { mode: 'no-cors', cache: 'no-store' }).then(() => desktop!.browser.open(url), () => setParado(true)); }}><Icon name="globe" size={13} /></button>}
+              {desktop && !svc.partition && <button className="btn g i sm" title="Abrir no navegador do Trama" aria-label="Abrir no navegador do Trama" onClick={() => desktop!.browser.open(url)}><Icon name="globe" size={13} /></button>}
               {desktop && /^https:/i.test(url) && <button className="btn g i sm" title="Abrir no Chrome (navegador do computador)" aria-label="Abrir no Chrome" onClick={() => void desktop!.browser.external(url).catch(() => undefined)}><Icon name="open" size={13} /></button>}
               <button className="btn g i sm" title="Trocar de arquivo" aria-label="Trocar de arquivo" onClick={() => update(id, { url: undefined, title: undefined })}><Icon name="link" size={13} /></button>
             </span>
@@ -231,7 +227,6 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
             <button className="btn sm p" onClick={() => desktop!.accounts.connect(acc!.id)}>Entrar</button>
           </div>
         )}
-        {parado && <div className="emb-login nodrag" role="status"><span>O servidor do projeto está parado, então não há página para abrir.</span><button className="btn sm p" onClick={() => { setParado(false); rodarAgora(); }}>Rodar agora</button></div>}
         <div className="emb-body">
           {url ? (
             <>

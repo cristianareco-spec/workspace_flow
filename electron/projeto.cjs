@@ -177,8 +177,6 @@ async function scan(root, progress = () => {}) {
     ligacoes: [...edges.entries()].map(([k, n]) => { const [de, para] = k.split('\u0000'); return { de, para, n }; }).filter((e) => keep.has(e.de) && keep.has(e.para)).sort((a, b) => b.n - a.n).slice(0, 28),
     maiores: files.filter((x) => x.lines).sort((a, b) => b.lines - a.lines).slice(0, 10).map((x) => ({ arquivo: x.f, linhas: x.lines })),
     scripts: scripts.slice(0, 14), env, leiame: readme ? readme.f : '',
-    // gerenciador que o projeto pede (pelo arquivo de trava) e se ele existe neste computador
-    ...(() => { try { const r = require('./rodar.cjs'); const has = (f) => fs.existsSync(path.join(base, f)); const pm = has('pnpm-lock.yaml') ? 'pnpm' : has('yarn.lock') ? 'yarn' : has('bun.lockb') || has('bun.lock') ? 'bun' : 'npm'; return { gerenciador: pm, gerenciadorFalta: pm !== 'npm' && !r.which(pm) }; } catch { return {}; } })(),
     entradas: ['src/main.tsx', 'src/main.ts', 'src/index.tsx', 'src/index.ts', 'src/App.tsx', 'app/page.tsx', 'app/layout.tsx', 'pages/index.tsx', 'main.py', 'app.py', 'manage.py', 'main.go', 'src/main.rs', 'index.js', 'server.js', 'electron/main.cjs'].filter((f) => known.has(f)).slice(0, 4),
     framework: mapa.framework, frameworkLabel: mapa.frameworkLabel, mobile: mapa.mobile, screens: mapa.screens, apis: mapa.apis, tables: mapa.tables, files: files.length,
   };
