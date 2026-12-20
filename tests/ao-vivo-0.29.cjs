@@ -59,9 +59,11 @@ const e = { sender: fakeWin.webContents };
 (async () => {
   if (which('node') && which('npm') && !which('pnpm')) {
     const s = await handlers['term:start'](e, 'pn1', { preset: 'rodar', cwd: proj, usar: 'npm' });
-    r.avisoComNpmSalvo = /pnpm não está instalado/.test(s.buffer);
+    r.avisoComNpmSalvo = /pnpm não está instalado/.test(s.aviso || '');
+    // 0.29.1: o aviso vai na linha digitada (o PowerShell limpa a tela ao abrir e apagaria um aviso escrito antes)
     await new Promise((ok) => setTimeout(ok, 1700));
     r.rodaPeloVite = escritos.some((d) => /npx vite --port 5173/.test(d));
+    r.avisoNaLinhaDigitada = escritos.some((d) => /^(Write-Host '\[trama\] O pnpm|printf )/.test(d) && /npx vite/.test(d));
   } else console.log('(pnpm instalado aqui: pulei o teste do aviso)');
   fs.rmSync(base, { recursive: true, force: true });
   const falhas = Object.entries(r).filter(([, v]) => !v);

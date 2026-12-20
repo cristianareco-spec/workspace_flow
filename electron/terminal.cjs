@@ -98,6 +98,13 @@ function shell() {
   return { file: process.env.SHELL || (fs.existsSync('/bin/zsh') ? '/bin/zsh' : '/bin/bash'), args: ['-l'] };
 }
 
+/** Mostra o aviso em amarelo antes do comando, na mesma linha digitada (texto entre aspas simples, escapado). */
+function linhaComAviso(aviso, cmd, ps) {
+  if (!aviso || !cmd) return cmd;
+  if (ps) return `Write-Host '${aviso.replace(/'/g, "''")}' -ForegroundColor Yellow; ${cmd}`;
+  return `printf '\\033[33m%s\\033[0m\\n' '${aviso.replace(/'/g, "'\\''")}'; ${cmd}`;
+}
+
 function setup({ getMain, DATA }) {
   const LOGS = path.join(DATA, 'terminais');
   const sessions = new Map(); // id -> { p, buf, preset, cwd, alive, logQ, started }
@@ -141,19 +148,20 @@ function setup({ getMain, DATA }) {
       if (d0.falta && d0.falta !== 'node' && usar !== 'instalar') {
         if (!d0.alternativa) throw new Error(`Falta o ${d0.falta} neste computador${d0.instalarGerenciador ? `. Para instalar, rode: ${d0.instalarGerenciador}` : ''}.`);
         usar = 'npm';
-        aviso = `\x1b[33m[trama] O ${d0.falta} não está instalado neste computador. Rodando com npm: ${d0.alternativa.comando}\x1b[0m\r\n`;
+        aviso = `[trama] O ${d0.falta} não está instalado neste computador. Rodando com npm: ${d0.alternativa.comando}`;
       }
     }
     const p = loadPty().spawn(sh.file, sh.args, {
       name: 'xterm-256color', cols: Math.max(20, Math.min(400, Number(opts.cols) || 100)), rows: Math.max(5, Math.min(200, Number(opts.rows) || 28)),
       cwd, env: { ...process.env, TERM_PROGRAM: 'Trama', COLORTERM: 'truecolor' },
     });
-    const s = { p, buf: (old?.buf ? old.buf + '\r\n' : '') + aviso, preset, cwd, alive: true, logQ: '', started: Date.now() };
+    const s = { p, buf: old?.buf ? old.buf + '\r\n' : '', preset, cwd, alive: true, logQ: '', started: Date.now(), aviso };
     sessions.set(key, s);
-    if (aviso) send('term:data', key, aviso);
     s.logQ += `\n===== ${new Date().toISOString()} · ${PRESETS[preset].name} · ${cwd} =====\n`;
     let typed = false;
-    const cmdLine = preset === 'rodar' ? rodar.linha(rodar.detect(cwd, { usar }), /pwsh|powershell/i.test(sh.file)) : linhaIa;
+    const ps = /pwsh|powershell/i.test(sh.file);
+    // O aviso vai junto da linha digitada: escrito antes, some quando o PowerShell limpa a tela ao abrir (0.29.1).
+    const cmdLine = preset === 'rodar' ? linhaComAviso(aviso, rodar.linha(rodar.detect(cwd, { usar }), ps), ps) : linhaIa;
     s.cmdLine = cmdLine; s.porta = porta;
     const typeCmd = () => { if (typed || !cmdLine) return; typed = true; p.write(cmdLine + '\r'); };
     p.onData((d) => {
@@ -183,7 +191,7 @@ function setup({ getMain, DATA }) {
         else if (s.up) { s.up = false; send('term:server', key, false); }
       }, 3000);
     }
-    return { buffer: s.buf, running: true, preset, cwd };
+    return { buffer: s.buf, running: true, preset, cwd, aviso };
   });
 
   /**
@@ -208,7 +216,7 @@ function setup({ getMain, DATA }) {
   ipcMain.handle('term:attach', (e, id) => {
     trusted(e);
     const s = sessions.get(safeId(id));
-    return s ? { buffer: s.buf, running: s.alive, preset: s.preset, cwd: s.cwd, failed: !!s.failed, server: s.up } : { buffer: '', running: false };
+    return s ? { buffer: s.buf, running: s.alive, preset: s.preset, cwd: s.cwd, failed: !!s.failed, server: s.up, aviso: s.aviso || '' } : { buffer: '', running: false };
   });
   ipcMain.on('term:write', (e, id, data) => {
     if (e.sender !== getMain()?.webContents) return;
@@ -239,4 +247,4 @@ function setup({ getMain, DATA }) {
   app.on('before-quit', killAll);
 }
 
-module.exports = { setup, PRESETS, linhaAgente };
+module.exports = { setup, PRESETS, linhaAgente, linhaComAviso };

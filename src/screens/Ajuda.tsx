@@ -7,17 +7,22 @@ import { GUIA } from '../docs/guia';
 
 /** Versões cujos tópicos aparecem como novidade no topo da lista. */
 const NOVAS = ['0.26', '0.29'];
+/** Novidades no topo, da versão mais nova para a mais antiga; o resto na ordem do guia (0.29.1). */
+const ORDEM = [
+  ...GUIA.filter((x) => NOVAS.includes(x.version)).sort((a, b) => NOVAS.indexOf(b.version) - NOVAS.indexOf(a.version)),
+  ...GUIA.filter((x) => !NOVAS.includes(x.version)),
+];
 
 export default function Ajuda() {
-  const [id, setId] = useState(() => location.hash.slice(1) || GUIA[0].id);
+  const [id, setId] = useState(() => location.hash.slice(1) || ORDEM[0].id);
   useEffect(() => { history.replaceState(null, '', `#${id}`); document.getElementById('guia-main')?.scrollTo({ top: 0 }); }, [id]);
-  const t = GUIA.find((x) => x.id === id) ?? GUIA[0];
+  const t = ORDEM.find((x) => x.id === id) ?? ORDEM[0];
   // 0.21: busca nos tópicos (título, resumo, passos e dicas), sem diferenciar acentos.
   const [q, setQ] = useState('');
   const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const termo = norm(q.trim());
-  const pos = GUIA.indexOf(t), ant = GUIA[pos - 1], prox = GUIA[pos + 1];
-  const lista = termo ? GUIA.filter((x) => norm([x.title, x.what, ...x.steps, ...(x.tips ?? []), ...(x.ideas ?? [])].join(' ')).includes(termo)) : GUIA;
+  const pos = ORDEM.indexOf(t), ant = ORDEM[pos - 1], prox = ORDEM[pos + 1];
+  const lista = termo ? ORDEM.filter((x) => norm([x.title, x.what, ...x.steps, ...(x.tips ?? []), ...(x.ideas ?? [])].join(' ')).includes(termo)) : ORDEM;
   return (
     <Shell>
       <PageHeader title="Guia de uso" />

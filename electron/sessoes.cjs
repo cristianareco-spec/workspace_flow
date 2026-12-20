@@ -204,7 +204,12 @@ function codexMsgs(txt) {
     const o = json(l); if (!o || typeof o !== 'object') continue;
     const t = tempo(o.timestamp); const p = o.payload || {};
     if (t) { if (!meta.inicio) meta.inicio = t; meta.fim = Math.max(meta.fim, t); }
-    if (o.type === 'session_meta') { meta.id = String(p.id || meta.id); if (p.cwd) meta.cwd = String(p.cwd); if (p.git && p.git.branch) meta.ramo = String(p.git.branch); }
+    if (o.type === 'session_meta') {
+      meta.id = String(p.id || meta.id); if (p.cwd) meta.cwd = String(p.cwd); if (p.git && p.git.branch) meta.ramo = String(p.git.branch);
+      // subagente do Codex: não tem mensagem da pessoa; o título vem do apelido e da função (0.29.1)
+      const sub = p.source && p.source.subagent && p.source.subagent.thread_spawn;
+      if (sub || p.agent_nickname) { const nome = String(p.agent_nickname || (sub && sub.agent_nickname) || '').slice(0, 40); const fn = String(p.agent_path || (sub && sub.agent_path) || '').split('/').filter(Boolean).pop() || ''; meta.subagente = `Subagente${nome ? ' ' + nome : ''}${fn ? ` · ${fn.replace(/_/g, ' ')}` : ''}`; }
+    }
     else if (o.type === 'turn_context') { if (p.model) meta.modelo = String(p.model); if (p.cwd && !meta.cwd) meta.cwd = String(p.cwd); }
     else if (o.type === 'response_item') {
       if (p.type === 'message' && (p.role === 'user' || p.role === 'assistant')) {
@@ -299,7 +304,30 @@ async function resumir(f, fazer) {
   if (cache.size > 3000) cache.delete(cache.keys().next().value);
   return resumo;
 }
-const primeiraDo = (out) => (out.find((m) => m.papel === 'usuario') || {}).texto || '';
+/**
+ * Texto de verdade da pessoa, sem os blocos que o agente injeta (<environment_context>, <external_codex_apps_open_page…>,
+ * instruções do AGENTS.md). Usado no título: a primeira mensagem que sobra depois da limpeza (0.29.1).
+ */
+const TAG = /<\/?[A-Za-z_][\w.-]*\b[^>]*>/g;
+const semTags = (t) => {
+  const s = String(t || '');
+  const pedido = /<(USER_REQUEST|user_request|USER_QUERY|user_query)\b[^>]*>([\s\S]*?)<\/\1>/.exec(s);
+  if (pedido) return pedido[2].replace(TAG, ' ').replace(/\s+/g, ' ').trim();
+  const fora = s.replace(/<([A-Za-z_][\w.-]*)\b[^>]*>[\s\S]*?<\/\1>/g, ' ').replace(TAG, ' ').replace(/\s+/g, ' ').trim();
+  if (fora) return fora;
+  // tudo dentro de tags: o pedido pode vir embrulhado (<USER_REQUEST>…</USER_REQUEST>); dados soltos ({…}) não servem de título
+  if ((s.match(TAG) || []).length !== 2) return ''; // blocos aninhados (<environment_context><cwd>…) são contexto, não pedido
+  const dentro = s.replace(TAG, ' ').replace(/\s+/g, ' ').trim();
+  return /^[[{]/.test(dentro) ? '' : dentro;
+};
+const primeiraDo = (out) => {
+  for (const m of out) {
+    if (m.papel !== 'usuario') continue;
+    const t = semTags(m.texto).replace(/^#\s*Files pasted by the user:\s*(##\s*)?"?#*\s*/i, 'Arquivo colado: ');
+    if (t && !/^#\s*AGENTS\.md\b/i.test(t)) return t;
+  }
+  return '';
+};
 const ultimaDo = (out) => { for (let i = out.length - 1; i >= 0; i--) if (out[i].papel === 'usuario') return out[i].texto; return ''; };
 const base = (agente, id, extra) => {
   const quando = extra.quando || 0;
@@ -356,7 +384,7 @@ async function listarCodex(dirs, root) {
     const r = await resumir(f, (txt, st, cortado) => {
       const { out: msgs, meta } = codexMsgs(txt);
       if (!meta.id || !ID_OK.test(meta.id) || !msgs.length || !dentro(meta.cwd, root)) return null;
-      return base('codex', meta.id, { titulo: titulos.get(meta.id), primeira: primeiraDo(msgs), ultima: ultimaDo(msgs), pasta: meta.cwd, ramo: meta.ramo, modelo: meta.modelo, mensagens: msgs.length, inicio: meta.inicio, quando: meta.fim || st.mtimeMs, cortado });
+      return base('codex', meta.id, { titulo: titulos.get(meta.id) || (primeiraDo(msgs) ? '' : meta.subagente), primeira: primeiraDo(msgs), ultima: ultimaDo(msgs), pasta: meta.cwd, ramo: meta.ramo, modelo: meta.modelo, mensagens: msgs.length, inicio: meta.inicio, quando: meta.fim || st.mtimeMs, cortado });
     });
     if (r) out.push(r);
   }
@@ -422,6 +450,22 @@ function resumosAntigravity(dirs) {
   }
   return out;
 }
+/** Antigravity sem título no banco: usa a primeira mensagem da pessoa (só o começo do arquivo, 64 KB). */
+function primeiraAntigravity(dirs, id) {
+  for (const d of dirs) for (const n of ['transcript.jsonl', 'transcript_full.jsonl']) {
+    const f = path.join(d, 'brain', id, '.system_generated', 'logs', n);
+    let fd;
+    try {
+      fd = fs.openSync(f, 'r');
+      const buf = Buffer.alloc(64 * 1024); const lidos = fs.readSync(fd, buf, 0, buf.length, 0);
+      const txt = buf.subarray(0, lidos).toString('utf8');
+      const ok = lidos < buf.length ? txt : txt.slice(0, txt.lastIndexOf('\n') + 1);
+      const p = primeiraDo(antigravityMsgs(ok).out);
+      if (p) return p;
+    } catch { /* sem transcrição */ } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* */ } }
+  }
+  return '';
+}
 async function listarAntigravity(dirs, root, fonte) {
   const vistos = new Set(); const out = [];
   for (const r of (fonte ? fonte(dirs) : resumosAntigravity(dirs))) {
@@ -429,7 +473,7 @@ async function listarAntigravity(dirs, root, fonte) {
     const pasta = r.pastas.map(pastaDeUri).find((p) => dentro(p, root));
     if (!pasta) continue;
     vistos.add(r.id);
-    const s = base('antigravity', r.id, { titulo: r.titulo, pasta, mensagens: r.passos, quando: r.quando });
+    const s = base('antigravity', r.id, { titulo: r.titulo || primeiraAntigravity(dirs, r.id), pasta, mensagens: r.passos, quando: r.quando });
     if (r.ativa) s.ativa = true;
     out.push(s);
   }
@@ -494,4 +538,4 @@ function setup({ getMain }) {
   ipcMain.handle('sessoes:read', (e, agente, id, root) => { trusted(e); return ler({ agente: String(agente || ''), id: String(id || ''), root: String(root || '') }); });
 }
 
-module.exports = { setup, listar, ler, comando, pastaDeUri, AGENTES, ID_OK };
+module.exports = { semTags, primeiraDo, setup, listar, ler, comando, pastaDeUri, AGENTES, ID_OK };
