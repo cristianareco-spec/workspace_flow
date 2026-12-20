@@ -192,12 +192,24 @@ export type LinkData = { title: string; url: string };
 export type ChecklistData = { title: string; items: { t: string; done: boolean }[]; /** Mostra todos os itens (não só 2 + 2). */ full?: boolean };
 
 /** Explicação presa a um ponto da tela ao vivo: ao elemento com esse nome (target) ou à posição (x, y de 0 a 1). */
-export type Hotspot = { id: string; title: string; text: string; target?: string; x?: number; y?: number; side?: 'left' | 'right' };
+export type Hotspot = {
+  id: string; title: string; text: string; target?: string; x?: number; y?: number; side?: 'left' | 'right';
+  /** Nome real do elemento na última conferência em que estava certo (para perceber quando o sistema mudar). */
+  ref?: string;
+  /** Aviso da conferência: o botão mudou de nome (sug = nome novo) ou sumiu da tela. Sem isto, está em dia. */
+  chk?: { st: 'mudou' | 'sumiu'; em: number; sug?: string };
+  /** Fica escondido (dentro de um menu, por exemplo): não entra na conferência. */
+  oculto?: boolean;
+  /** No treinamento: clicar (padrão), preencher, apontar sem clicar, ou só ler. */
+  acao?: 'clicar' | 'preencher' | 'apontar' | 'ver';
+};
+/** Resultado de um treinamento feito por uma pessoa numa aba da tela ao vivo. Fica no quadro, neste computador. */
+export type Treino = { id: string; quem: string; aba: string; em: number; seg: number; passos: number; certos: number; erros: number; pulados: number; ajuda: number; modo: 'guiado' | 'prova' };
 /** Uma aba da tela ao vivo: endereço, miniatura e explicações. */
-export type WebTab = { id: string; title: string; url: string; thumb?: string; notes: Hotspot[] };
+export type WebTab = { id: string; title: string; url: string; thumb?: string; notes: Hotspot[]; /** Última conferência do manual nesta aba. */ conf?: { em: number; inc?: boolean } };
 /** Tamanho da página dentro da tela ao vivo (largura x altura em pixels; 0 = ocupa a área toda). */
 export const WEB_SIZES = [[1280, 720], [1366, 768], [1920, 1080], [390, 844], [0, 0]] as const;
-export type WebData = { title: string; tabs: WebTab[]; active: number; vw?: number; vh?: number };
+export type WebData = { title: string; tabs: WebTab[]; active: number; vw?: number; vh?: number; treinos?: Treino[] };
 
 /** Arquivo ou sistema da web conectado ao canvas (Google Docs, Excel, Power BI, Notion…), editável no próprio card. */
 /** Canteiro, vaso, calha, torre ou treliça com uma cultura do catálogo (medidas em cm, plantio em aaaa-mm-dd). */

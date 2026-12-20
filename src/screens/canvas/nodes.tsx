@@ -14,6 +14,7 @@ import { STROKE_PX, Sketch, dashOf, fillVar, hatchVar, headPath, inkVar, linePat
 import { KIND, STEP_STATUS } from '../../data/types';
 import { Markdown } from '../../components/Markdown';
 import { useTrama } from '../../data/store';
+import { desatualizadas, haQuanto, passou, porPessoa, resumoConf } from '../../data/conferir';
 import { stepBoardKey, useCanvasActions, useCanvasUI } from './context';
 
 export type P<D> = NodeProps<TramaNode> & { data: D };
@@ -556,6 +557,9 @@ export const WebNode = memo(function WebNode({ id, data, selected, width, height
   const tab = tabs[active];
   const open = () => useLiveView.getState().show(id, active);
   const notes = tab?.notes ?? [];
+  const conf = resumoConf(tabs);
+  const treinados = porPessoa(data.treinos ?? []).filter(passou);
+  const nomes = [...new Set(treinados.map((t) => t.quem))];
   return (
     <>
       <Resizer selected={selected} minWidth={260} minHeight={180} />
@@ -570,6 +574,7 @@ export const WebNode = memo(function WebNode({ id, data, selected, width, height
                 onDoubleClick={(e) => { e.stopPropagation(); useLiveView.getState().show(id, i); }}>
                 <Icon name="globe" /><span className="ell">{t.title || 'Nova aba'}</span>
                 {t.notes.length > 0 && <span className="web-count">{t.notes.length}</span>}
+                {desatualizadas(t) > 0 && <span className="web-warn" title="Explicações desatualizadas">!{desatualizadas(t)}</span>}
               </button>
             ))}
           </div>
@@ -588,6 +593,13 @@ export const WebNode = memo(function WebNode({ id, data, selected, width, height
           <span className="t3">· {notes.length ? `${notes.length} ${notes.length === 1 ? 'explicação' : 'explicações'}` : 'sem explicações'}{tabs.length > 1 ? ` · ${tabs.length} abas` : ''}</span>
           <button className="btn g sm nodrag" style={{ marginLeft: 'auto' }} onClick={(e) => { e.stopPropagation(); open(); }}><Icon name="open" />Abrir</button>
         </div>
+        {(conf.ruins > 0 || conf.em > 0 || nomes.length > 0) && (
+          <div className="web-saude">
+            {conf.ruins > 0 ? <span className="warn"><Icon name="alert" />{conf.ruins} {conf.ruins === 1 ? 'explicação desatualizada' : 'explicações desatualizadas'}</span>
+              : conf.em > 0 ? <span className="ok"><Icon name="check" />Manual em dia · {haQuanto(conf.em, Date.now())}</span> : null}
+            {nomes.length > 0 && <span className="t3 ell" title={nomes.join(', ')}><Icon name="users" />{nomes.length === 1 ? `${nomes[0]} treinou` : `${nomes.length} pessoas treinaram`}</span>}
+          </div>
+        )}
       </div>
     </>
   );

@@ -403,6 +403,13 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Central de nuvem** (`electron/nuvem.cjs`, `canvas/CloudCards.tsx`): card **Ambientes** (produção, staging e prévias da Vercel, do Cloudflare Pages/Workers e das implantações do GitHub; abrir a tela publicada no quadro, tela por tela pelas rotas do repositório), card **Base de dados** (Supabase: tabelas, linhas e SQL; só leitura por padrão, alteração com modo ligado + confirmação nativa) e **editar direto no GitHub** (a "pasta" `github:dono/repo@ramo` usa o mesmo editor; cada salvar é um commit no ramo, nunca no principal). Também: Google Cloud Run por conta de serviço (só leitura), telas com endereço variável, edição visual em prévias de ramos (grava no ramo do GitHub), abrir pull request e juntar no principal com confirmação nativa. Tokens só no cofre. Testes: `node tests/nuvem-0.19.cjs`, `node tests/nuvem-tela-0.19.mjs`.
 - **Rodar** (`electron/rodar.cjs`): detecta o comando e a porta do projeto (package.json e gerenciador, Django, FastAPI, Flask, Go, Docker Compose…) e abre terminal + interface.
 
+## Manual vivo: conferência e treinamento (0.32, em preparo, não publicada)
+
+- **Conferir o manual**: a Tela ao vivo confere se cada explicação ainda aponta para um botão que existe. Mudou de nome → sugere o nome novo; sumiu → avisa. Aceitar, marcar de novo ou "fica escondido". O card do quadro mostra "Manual em dia" ou quantas estão desatualizadas (`src/data/conferir.ts`, `live:check` em `electron/browser.cjs`, opção `conferir` do leitor).
+- **Treinamento guiado**: modo Treinar, um passo por vez; só avança com o clique no lugar certo. Guiado (mostra onde) ou Prova (não mostra). Ações por passo: clicar, preencher, apontar sem clicar, só ler. Resultado por pessoa guardado no quadro (`WebData.treinos`).
+- Segurança do treino: um escudo cobre a página; clique errado não chega ao sistema. Só o clique certo é repassado (`live:click`), e passos "Apontar" nunca clicam.
+- Testes: `tests/manual-vivo-0.32.mjs` (regras) e `tests/manual-vivo-app-0.32.mjs` (app Electron de verdade com uma página local; rodar com `xvfb-run -a`).
+
 ## Reteste da 0.29 (0.31)
 
 - Veio do PR 2 (conversa de QA), revisado aqui.

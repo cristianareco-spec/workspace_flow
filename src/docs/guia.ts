@@ -18,6 +18,54 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'conferir', title: 'Manual que não fica velho: o Trama avisa quando o sistema muda', icon: 'check', version: '0.32',
+    what: 'Cada explicação da Tela ao vivo aponta para um botão de verdade. O Trama confere se esse botão ainda existe. Se ele mudou de nome ou sumiu, a explicação fica marcada como desatualizada, na tela e no card do quadro.',
+    img: '/guia/conferir.png', imgAlt: 'Tela ao vivo com duas explicações marcadas como desatualizadas: uma com a sugestão do nome novo do botão e outra avisando que o botão não existe mais',
+    steps: [
+      'Abra a Tela ao vivo. Alguns segundos depois de carregar, o Trama confere sozinho.',
+      'Para conferir na hora, clique em Conferir, ao lado de Ler tela.',
+      'Explicação em amarelo é explicação desatualizada. Leia o motivo no próprio cartão.',
+      'Se o botão só mudou de nome, clique em Usar “nome novo”.',
+      'Se o botão mudou de lugar, clique em Marcar de novo e clique no botão certo na tela.',
+      'Se o botão existe mas fica dentro de um menu, clique em Fica escondido. O Trama para de conferir aquela explicação.',
+    ],
+    tips: [
+      'O card no quadro mostra “Manual em dia” ou quantas explicações estão desatualizadas, sem precisar abrir.',
+      'Número que muda não conta: “Pedidos (12)” e “Pedidos (15)” são o mesmo botão.',
+      'Se nenhum botão aparece (tela de login, erro, página carregando), o Trama não acusa nada: diz que não deu para conferir.',
+      'A conferência olha a tela que está aberta. Botões que só aparecem depois de um clique devem ser marcados como Fica escondido.',
+      'Só funciona no app de desktop, porque precisa do sistema de verdade aberto.',
+    ],
+    ideas: [
+      'Depois de cada atualização do seu sistema, abra o manual e veja o que mudou em um minuto.',
+      'Use o aviso amarelo no quadro como lista de tarefas para quem cuida do treinamento.',
+    ],
+  },
+  {
+    id: 'treinar', title: 'Treinamento guiado: a pessoa aprende clicando no sistema de verdade', icon: 'flag', version: '0.32',
+    what: 'As explicações de uma tela viram um treino, um passo por vez. O Trama só avança quando a pessoa clica no lugar certo, conta os erros e guarda quem já treinou. No modo Prova, a marca some e a pessoa precisa saber onde clicar.',
+    img: '/guia/treinar.png', imgAlt: 'Treinamento guiado no passo 1 de 4: o botão certo destacado na tela, o resto escurecido e o aviso Não é aqui depois de um clique errado',
+    steps: [
+      'Abra a Tela ao vivo e clique em Treinar, no alto.',
+      'Confira o nome de quem vai treinar e escolha Guiado ou Prova.',
+      'Clique em Começar. O passo aparece à esquerda e o botão certo fica destacado.',
+      'Clique no botão destacado. Clique fora não chega no sistema e conta como erro.',
+      'No fim, veja passos, erros e tempo. Quem fez o guiado inteiro pode ir para a Prova.',
+    ],
+    tips: [
+      'O clique certo vale no sistema de verdade. Para botões perigosos (Excluir, Enviar), edite a explicação e troque “No treinamento” para Apontar: a pessoa mostra onde é e o Trama não clica.',
+      'Preencher serve para campos: a pessoa clica, digita e aperta Próximo. Só ler serve para avisos.',
+      'Na Prova, depois de dois erros no mesmo passo a marca aparece, e o passo conta como “com ajuda”.',
+      'Passa na Prova quem faz todos os passos sem pular, com no máximo 1 erro a cada 5 passos.',
+      'Os resultados ficam neste quadro, neste computador. Para outra pessoa ver, compartilhe o quadro.',
+    ],
+    ideas: [
+      'Treino de primeiro dia: abrir pedido, consultar cliente, emitir nota.',
+      'Prova rápida depois de uma mudança no sistema, só com os passos que mudaram.',
+      'Deixe o card no quadro da equipe: ele mostra quem já treinou.',
+    ],
+  },
+  {
     id: 'ambiente', title: 'Ambiente da cena: céu, sombra de contato e partículas', icon: 'sun', version: '0.30',
     what: 'A Cena 3D ganha clima. Um céu de dia, de fim de tarde ou de noite muda a luz da cena inteira. A sombra de contato assenta cada peça no chão. E o ar pode ter poeira, chuva, neve ou vagalumes, que se mexem quando a cena está viva.',
     img: '/guia/ambiente.png', imgAlt: 'Estúdio da cena com céu de fim de tarde, sombras suaves sob as peças e os botões de Céu, Sombra de contato e Partículas no painel da direita',

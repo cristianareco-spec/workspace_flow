@@ -592,6 +592,18 @@ Volte ao quadro do Trama e clique em <b style="display:inline;font-size:inherit"
   const run = (wc, opts) => wc.executeJavaScript(readerScript(opts), true);
   ipcMain.handle('live:read', (e, id, opts) => run(guest(id, e), { limite: 120, ...(opts || {}) }));
   ipcMain.handle('live:find', (e, id, alvos) => run(guest(id, e), { alvos: (alvos || []).map(String).slice(0, 60) }));
+  ipcMain.handle('live:check', (e, id, alvos) => run(guest(id, e), { conferir: (alvos || []).map(String).slice(0, 80) }));
+  // Treinamento: o clique da pessoa no lugar certo é repassado para a página (o Trama fica no meio para conferir).
+  ipcMain.handle('live:click', (e, id, x, y) => {
+    const wc = guest(id, e);
+    const px = Math.round(Number(x)), py = Math.round(Number(y));
+    if (!Number.isFinite(px) || !Number.isFinite(py) || px < 0 || py < 0 || px > 20000 || py > 20000) throw new Error('Ponto inválido.');
+    wc.focus();
+    wc.sendInputEvent({ type: 'mouseMove', x: px, y: py });
+    wc.sendInputEvent({ type: 'mouseDown', x: px, y: py, button: 'left', clickCount: 1 });
+    wc.sendInputEvent({ type: 'mouseUp', x: px, y: py, button: 'left', clickCount: 1 });
+    return true;
+  });
   ipcMain.handle('live:at', (e, id, x, y) => run(guest(id, e), { ponto: { x: Number(x), y: Number(y) } }));
   ipcMain.handle('live:scrollTo', (e, id, alvo) => run(guest(id, e), { rolarAte: String(alvo || '') }));
   ipcMain.handle('live:capture', async (e, id) => {

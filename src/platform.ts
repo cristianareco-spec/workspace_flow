@@ -53,6 +53,10 @@ type Bridge = {
     find: (webContentsId: number, alvos: string[]) => Promise<{ largura: number; altura: number; caixas: (PageBox | null)[]; foco: string; url: string }>;
     scrollTo: (webContentsId: number, alvo: string) => Promise<PageBox | null>;
     at: (webContentsId: number, x: number, y: number) => Promise<(PageBox & { rotulo: string }) | null>;
+    /** Conferência do manual: nome real de cada alvo ('' = não existe hoje) e os nomes clicáveis da página. */
+    check: (webContentsId: number, alvos: string[]) => Promise<{ url: string; achados: string[]; nomes: string[] }>;
+    /** Treinamento: repassa o clique certo para a página (x, y em px da página). */
+    click: (webContentsId: number, x: number, y: number) => Promise<boolean>;
     capture: (webContentsId: number) => Promise<{ file: string; title: string; url: string; width: number; height: number }>;
   };
   rec: {

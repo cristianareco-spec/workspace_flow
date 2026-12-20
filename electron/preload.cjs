@@ -49,6 +49,8 @@ contextBridge.exposeInMainWorld('trama', {
     find: (id, alvos) => ipcRenderer.invoke('live:find', id, alvos),
     scrollTo: (id, alvo) => ipcRenderer.invoke('live:scrollTo', id, alvo),
     at: (id, x, y) => ipcRenderer.invoke('live:at', id, x, y),
+    check: (id, alvos) => ipcRenderer.invoke('live:check', id, alvos),
+    click: (id, x, y) => ipcRenderer.invoke('live:click', id, x, y),
     capture: (id) => ipcRenderer.invoke('live:capture', id),
   },
   browser: {

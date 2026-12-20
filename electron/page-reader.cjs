@@ -278,6 +278,19 @@ function reader(opts) {
     const foco = a && a !== document.body && a !== document.documentElement ? (nomeAcessivel(a) || limpo(a.innerText).slice(0, 80)) : '';
     return { largura: innerWidth, altura: innerHeight, caixas: o.alvos.map((t) => achar(t)), foco, url: location.href };
   }
+  if (o.conferir) {
+    // Conferência do manual: o nome real do elemento de cada alvo ('' = não existe hoje) e os nomes de tudo que é clicável.
+    o.elemento = true;
+    const achados = o.conferir.map((t) => { const el = achar(t); return el ? (nomeAcessivel(el) || limpo(el.innerText)).slice(0, 80) : ''; });
+    o.elemento = false;
+    const vistos = new Set(); const nomes = [];
+    for (const el of [...document.querySelectorAll(CONTROLES + ',h1,h2,h3,h4,legend,[role=heading]')].filter(visivel).slice(0, 600)) {
+      const n = nomeAcessivel(el); const k = norm(n);
+      if (!k || n.length > 80 || vistos.has(k)) continue;
+      vistos.add(k); nomes.push(n);
+    }
+    return { url: location.href, achados, nomes: nomes.slice(0, 400) };
+  }
   if (o.rolarAte) {
     const c = achar(o.rolarAte);
     if (c && (c.y < 0 || c.y + c.h > innerHeight)) scrollBy({ top: c.y - innerHeight / 3, behavior: 'smooth' });

@@ -3,7 +3,10 @@ import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { desktop, type PageBox, type PageItem } from '../../platform';
 import { WEB_SIZES, type Hotspot, type TramaNode, type WebData, type WebTab } from '../../data/types';
-import { newNote, newTab, sameScreen, shortUrl } from './web';
+import { newNote, newTab, sameScreen, shortUrl, wid } from './web';
+import { useTrama } from '../../data/store';
+import { ACOES, acaoDe, aceitar, aplicar, avaliar, avancar, comecar, conferiveis, dentroDe, desatualizadas, errou, fechar, guardar, haQuanto, ignorar, mostraOnde, passou, porPessoa, tempo, type Andamento } from '../../data/conferir';
+import type { Treino } from '../../data/types';
 
 /** A parte do <webview> que usamos (o elemento do Electron). */
 type WebviewEl = HTMLElement & {
@@ -48,7 +51,19 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
   const [active, setActive] = useState(() => Math.min(Math.max(0, tab0 ?? data.active ?? 0), tabs.length - 1));
   const tab = tabs[Math.min(active, tabs.length - 1)];
   const notes = useMemo(() => tab?.notes ?? [], [tab]);
-  const [mode, setMode] = useState<'explicar' | 'navegar'>('explicar');
+  const [mode, setMode] = useState<'explicar' | 'navegar' | 'treinar'>('explicar');
+  /* conferência do manual e treinamento guiado (0.32) */
+  const [checking, setChecking] = useState(false);
+  const [confMsg, setConfMsg] = useState('');
+  const [repick, setRepick] = useState<string | null>(null);
+  const meuNome = useTrama((st) => st.people[st.me]?.name ?? '');
+  const [quem, setQuem] = useState(meuNome);
+  const [trModo, setTrModo] = useState<Treino['modo']>('guiado');
+  const [tr, setTr] = useState<Andamento | null>(null);
+  const [trFim, setTrFim] = useState<Treino | null>(null);
+  const [trMsg, setTrMsg] = useState<{ t: string; ok: boolean } | null>(null);
+  const [trFeito, setTrFeito] = useState(false);
+  const [trSem, setTrSem] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -240,7 +255,14 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     const r = frame.current!.getBoundingClientRect();
     const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
     const h = hover;
-    const n = newNote({ title: h?.rotulo || 'Nova explicação', target: h?.rotulo || undefined, x: +(h ? (h.x + h.w / 2) / pw : fx).toFixed(4), y: +(h ? (h.y + h.h / 2) / ph : fy).toFixed(4) });
+    const px = +(h ? (h.x + h.w / 2) / pw : fx).toFixed(4), py = +(h ? (h.y + h.h / 2) / ph : fy).toFixed(4);
+    if (repick) {
+      // marcar de novo: a explicação desatualizada passa a apontar para o elemento clicado
+      setNotes(notes.map((x) => { if (x.id !== repick) return x; const { chk: _c, oculto: _o, ...r0 } = x; void _c; void _o; return { ...r0, target: h?.rotulo || undefined, ref: h?.rotulo || undefined, x: px, y: py }; }));
+      setPicking(false); setHover(null); setSel(repick); setRepick(null);
+      return;
+    }
+    const n = newNote({ title: h?.rotulo || 'Nova explicação', target: h?.rotulo || undefined, ref: h?.rotulo || undefined, x: px, y: py });
     setNotes([...notes, n]);
     setPicking(false);
     setHover(null);
@@ -253,9 +275,111 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     setReading(true);
     try { setItems((await desktop.live.read(wc, { limite: 80 })).itens); } finally { setReading(false); }
   };
+  /* ---------- Conferir o manual: cada explicação ainda aponta para algo que existe na tela? ---------- */
+  const conferidas = useRef(new Set<string>());
+  const conferir = useCallback(async (so?: string) => {
+    if (!desktop?.live.check) return;
+    setChecking(true); setConfMsg('');
+    try {
+      let ok = 0, mudou = 0, sumiu = 0, fora = 0, inc = '';
+      // os resultados são aplicados no fim, sobre as abas como estiverem (a leitura demora e a pessoa pode editar no meio)
+      const res = new Map<string, { c?: ReturnType<typeof avaliar>; alvoDe?: Map<string, string | undefined>; inc?: boolean }>();
+      for (const t of tabsRef.current) {
+        const st = lives.current.get(t.id);
+        const lista = conferiveis(t.notes);
+        if ((so && t.id !== so) || !lista.length || st?.wc == null) continue;
+        if (st.loading || (t.url && st.url && !sameScreen(st.url, t.url))) { fora += 1; continue; }
+        conferidas.current.add(t.id);
+        const alvos = lista.map((n) => n.target!);
+        let l = await desktop.live.check(st.wc, alvos);
+        if (l.achados.some((a) => !a)) {
+          // segunda olhada: telas que montam aos poucos
+          await new Promise((r) => window.setTimeout(r, 1200));
+          const l2 = await desktop.live.check(st.wc, alvos);
+          l = { url: l2.url, achados: l.achados.map((a, i) => a || l2.achados[i] || ''), nomes: l2.nomes.length >= l.nomes.length ? l2.nomes : l.nomes };
+        }
+        const c = avaliar(t.notes, l);
+        if (c.inconclusivo) { inc = c.motivo ?? ''; res.set(t.id, { inc: true }); continue; }
+        ok += c.ok; mudou += c.mudou; sumiu += c.sumiu;
+        // só vale para a explicação que continua apontando para o mesmo alvo de quando a leitura começou
+        const alvoDe = new Map(t.notes.map((n) => [n.id, n.target]));
+        res.set(t.id, { c, alvoDe });
+      }
+      const agora = Date.now();
+      if (res.size) setTabs(tabsRef.current.map((t) => { const r = res.get(t.id); return !r ? t : r.c ? { ...t, notes: aplicar(t.notes, { ...r.c, itens: r.c.itens.filter((x) => t.notes.find((n) => n.id === x.id)?.target === r.alvoDe?.get(x.id)) }, agora), conf: { em: agora } } : { ...t, conf: { em: t.conf?.em ?? 0, inc: true } }; }));
+      const total = ok + mudou + sumiu;
+      const partes = [mudou ? `${mudou} ${mudou === 1 ? 'mudou de nome' : 'mudaram de nome'}` : '', sumiu ? `${sumiu} ${sumiu === 1 ? 'sumiu' : 'sumiram'}` : ''].filter(Boolean).join(' e ');
+      setConfMsg(inc && !total ? `Não deu para conferir. ${inc}` : !total ? (fora ? 'Volte para a tela explicada para conferir.' : 'Nada para conferir: marque as explicações em botões da tela.') : partes ? `${mudou + sumiu} de ${total} ${mudou + sumiu === 1 ? 'explicação desatualizada' : 'explicações desatualizadas'}: ${partes}.` : `Manual em dia: ${total} ${total === 1 ? 'explicação conferida' : 'explicações conferidas'}.`);
+    } catch { setConfMsg('Não deu para ler a tela agora. Tente de novo.'); } finally { setChecking(false); }
+  }, [setTabs]);
+  // Confere sozinho uma vez por aba, quando a tela termina de carregar.
+  const carregando = !!cur?.loading;
+  useEffect(() => {
+    if (!desktop?.live.check || wc == null || carregando || !tab || mode === 'treinar' || conferidas.current.has(tab.id)) return;
+    if (!conferiveis(tab.notes).length || (tab.url && liveUrl && !sameScreen(liveUrl, tab.url))) return;
+    const id = tab.id;
+    const t = window.setTimeout(() => { if (!conferidas.current.has(id)) void conferir(id); }, 2500);
+    return () => window.clearTimeout(t);
+  }, [wc, carregando, tab, liveUrl, mode, conferir]);
+  useEffect(() => { if (!confMsg) return; const t = window.setTimeout(() => setConfMsg(''), 9000); return () => window.clearTimeout(t); }, [confMsg]);
+
+  /* ---------- Treinamento guiado: um passo por vez; só avança quando a pessoa acerta o lugar ---------- */
+  const passo = tr ? notes[tr.i] : undefined;
+  const acao = passo ? acaoDe(passo) : 'ver';
+  const caixaDoPasso = useCallback((n: Hotspot): PageBox | null => {
+    const b = boxes[n.id];
+    if (b && b.w > 0) return b;
+    if (!n.target && n.x != null && n.y != null) return { x: n.x * pw - 18, y: n.y * ph - 18, w: 36, h: 36 };
+    return null;
+  }, [boxes, pw, ph]);
+  const comecarTreino = () => { setTrFim(null); setTrMsg(null); setTrFeito(false); setTr(comecar(Date.now())); };
+  const pararTreino = () => { setTr(null); setTrMsg(null); setTrFeito(false); };
+  const seguir = useCallback((como: 'certo' | 'pulou') => {
+    setTrFeito(false); setTrSem(false);
+    setTr((a) => {
+      if (!a) return a;
+      const b = avancar(a, como, trModo);
+      if (b.i < notes.length) return b;
+      const fim = fechar(b, notes.length, quem.trim() || 'Sem nome', tab?.id ?? '', trModo, Date.now(), wid('tr'));
+      setTrFim(fim);
+      onChange({ treinos: guardar((node.data as unknown as WebData).treinos, fim) });
+      return null;
+    });
+  }, [trModo, notes.length, quem, tab?.id, onChange, node.data]);
+  // ao entrar no passo: rola até o elemento; se ele não aparece em 4 s, oferece pular
+  useEffect(() => {
+    if (!tr || !passo) return;
+    setTrSem(false);
+    if (passo.target && wc != null && desktop) desktop.live.scrollTo(wc, passo.target).catch(() => {});
+  }, [tr?.i, passo?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const temCaixa = !!(passo && caixaDoPasso(passo));
+  useEffect(() => {
+    if (!tr || !passo || acao === 'ver' || temCaixa) { setTrSem(false); return; }
+    const t = window.setTimeout(() => setTrSem(true), 4000);
+    return () => window.clearTimeout(t);
+  }, [tr?.i, passo?.id, acao, temCaixa]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!trMsg) return; const t = window.setTimeout(() => setTrMsg(null), 2200); return () => window.clearTimeout(t); }, [trMsg]);
+  const onShield = async (e: React.MouseEvent) => {
+    if (!tr || !passo || trFeito) return;
+    if (acao === 'ver') { setTrMsg({ t: 'Leia a explicação e clique em Próximo.', ok: true }); return; }
+    const r = frame.current!.getBoundingClientRect();
+    const k = pw / fw;
+    const pt = { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
+    if (!dentroDe(pt, caixaDoPasso(passo))) { setTr(errou(tr)); setTrMsg({ t: trModo === 'prova' && tr.errosNoPasso + 1 >= 2 ? 'Não é aqui. Veja a marca na tela.' : 'Não é aqui. Tente de novo.', ok: false }); return; }
+    setTrFeito(true);
+    if (acao === 'apontar') { setTrMsg({ t: 'Certo! Aqui o Trama não clica de verdade.', ok: true }); window.setTimeout(() => seguir('certo'), 900); return; }
+    try { if (wc != null) await desktop?.live.click?.(wc, pt.x, pt.y); } catch { /* a página pode ter trocado */ }
+    if (acao === 'preencher') { cur?.el?.focus(); setTrMsg({ t: 'Certo! Digite no campo e clique em Próximo.', ok: true }); return; }
+    setTrMsg({ t: 'Certo!', ok: true });
+    window.setTimeout(() => seguir('certo'), 800);
+  };
+  const feitos = useMemo(() => porPessoa(data.treinos ?? [], tab?.id), [data.treinos, tab?.id]);
+  useEffect(() => { if (mode !== 'treinar') { setTr(null); setTrFim(null); setTrFeito(false); } }, [mode]);
+  useEffect(() => { setTr(null); setTrFim(null); }, [tab?.id]);
+
   const addItem = (it: PageItem) => {
     if (notes.some((n) => n.target === it.rotulo)) return;
-    setNotes([...notes, newNote({ title: it.rotulo, target: it.rotulo, text: descreve(it), x: +((it.x + it.w / 2) / (pw || 1)).toFixed(4), y: +((it.y + it.h / 2) / (ph || 1)).toFixed(4) })]);
+    setNotes([...notes, newNote({ title: it.rotulo, target: it.rotulo, ref: it.rotulo, text: descreve(it), x: +((it.x + it.w / 2) / (pw || 1)).toFixed(4), y: +((it.y + it.h / 2) / (ph || 1)).toFixed(4) })]);
   };
 
   /* ---------- Miniatura e posições guardadas (o cartão no canvas mostra os números) ---------- */
@@ -281,15 +405,15 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const typing = /INPUT|TEXTAREA/.test((e.target as HTMLElement)?.tagName ?? '');
-      if (e.key === 'Escape') { if (picking) setPicking(false); else if (editing) setEditing(null); else if (!typing) close(); return; }
-      if (typing) return;
+      if (e.key === 'Escape') { if (picking) { setPicking(false); setRepick(null); } else if (editing) setEditing(null); else if (!typing) close(); return; }
+      if (typing || mode === 'treinar') return;
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); select(notes[Math.min(notes.length - 1, idx + 1)] ?? notes[0]); }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); select(notes[Math.max(0, idx - 1)]); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') { e.preventDefault(); omniRef.current?.select(); }
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [picking, editing, close, select, notes, idx]);
+  }, [picking, editing, close, select, notes, idx, mode]);
 
   const addTab = () => {
     const t = newTab('', 'Nova aba');
@@ -310,6 +434,8 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
 
   const away = !!(tab?.url && liveUrl && !sameScreen(liveUrl, tab.url));
   const explain = mode === 'explicar';
+  const treinar = mode === 'treinar';
+  const ruins = tab ? desatualizadas(tab) : 0;
   const sizeOk = SIZE_OPTS.some((o) => o.value === size) ? size : '0x0';
 
   const card = (n: Hotspot, i: number) => {
@@ -317,13 +443,19 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     const ed = editing === n.id;
     const found = !n.target || !desktop || wc == null || !!boxes[n.id];
     return (
-      <div key={n.id} ref={(el) => { if (el) cards.current.set(n.id, el); else cards.current.delete(n.id); }} className={`note-card${on ? ' on' : ''}`} role="button" tabIndex={0}
+      <div key={n.id} ref={(el) => { if (el) cards.current.set(n.id, el); else cards.current.delete(n.id); }} className={`note-card${on ? ' on' : ''}${n.chk && !n.oculto ? ' stale' : ''}`} role="button" tabIndex={0}
         onClick={() => select(n)} onDoubleClick={() => setEditing(n.id)} aria-label={`Explicação ${i + 1}: ${n.title}`}>
         {ed ? (
           <div onClick={(e) => e.stopPropagation()}>
             <div className="hd"><span className="n">{i + 1}</span><input autoFocus defaultValue={n.title} placeholder="Título" onBlur={(e) => patchNote(n.id, { title: e.target.value })} /></div>
             <textarea defaultValue={n.text} placeholder="O que este botão faz, quando usar…" onBlur={(e) => patchNote(n.id, { text: e.target.value })} />
             <input style={{ marginTop: 6, fontSize: 12 }} defaultValue={n.target ?? ''} placeholder="Texto do botão na tela (para achar ao vivo)" onBlur={(e) => patchNote(n.id, { target: e.target.value.trim() || undefined })} />
+            <label className="note-acao">No treinamento
+              <select value={acaoDe(n)} onChange={(e) => patchNote(n.id, { acao: e.target.value as Hotspot['acao'] })} title={ACOES.find((a) => a.v === acaoDe(n))?.d}>
+                {ACOES.map((a) => <option key={a.v} value={a.v}>{a.t}</option>)}
+              </select>
+            </label>
+            {n.oculto && <button className="btn g sm" style={{ marginTop: 6 }} onClick={() => patchNote(n.id, { oculto: undefined })}>Voltar a conferir esta explicação</button>}
             <div className="acts">
               <button className="btn sm" onClick={() => setEditing(null)}><Icon name="check" />Pronto</button>
               <button className="btn g sm" onClick={() => patchNote(n.id, { side: sideOf(n, i) === 'left' ? 'right' : 'left' })}><Icon name="arrows2" />Lado</button>
@@ -336,7 +468,17 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
               <button className="btn i g sm" style={{ marginLeft: 'auto' }} aria-label="Editar explicação" onClick={(e) => { e.stopPropagation(); setEditing(n.id); }}><Icon name="type" /></button>
             </div>
             {n.text && <p>{n.text}</p>}
-            {!found && <div className="miss">Não está visível agora — clique para procurar na página.</div>}
+            {n.chk && !n.oculto ? (
+              <div className="stale-box" onClick={(e) => e.stopPropagation()}>
+                <b><Icon name="alert" />Desatualizada</b>
+                <span>{n.chk.st === 'mudou' && n.chk.sug ? <>O botão “{n.target}” agora parece se chamar “{n.chk.sug}”.</> : <>O botão “{n.target}” não existe mais nesta tela.</>}</span>
+                <div className="acts">
+                  {n.chk.sug && <button className="btn sm" onClick={() => setNotes(notes.map((x) => (x.id === n.id ? aceitar(x) : x)))}><Icon name="check" />Usar “{n.chk.sug.slice(0, 22)}”</button>}
+                  <button className="btn g sm" onClick={() => { setRepick(n.id); setPicking(true); }}><Icon name="target" />Marcar de novo</button>
+                  <button className="btn g sm" onClick={() => setNotes(notes.map((x) => (x.id === n.id ? ignorar(x) : x)))} title="O botão existe, mas fica escondido (num menu, por exemplo). Não conferir mais.">Fica escondido</button>
+                </div>
+              </div>
+            ) : !found && <div className="miss">Não está visível agora — clique para procurar na página.</div>}
           </>
         )}
       </div>
@@ -368,6 +510,69 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     </div>
   );
 
+  const INSTR = { clicar: 'Clique em', preencher: 'Clique no campo', apontar: 'Mostre onde fica', ver: '' } as const;
+  const painelTreino = () => (
+    <div className="live-col tr-col" aria-label="Treinamento guiado">
+      <h4>Treinamento guiado</h4>
+      {tr && passo ? (
+        <div className="tr-card">
+          <div className="tr-prog" aria-label={`Passo ${tr.i + 1} de ${notes.length}`}><i style={{ width: `${(tr.i / notes.length) * 100}%` }} /></div>
+          <span className="mono t3">PASSO {tr.i + 1} DE {notes.length}</span>
+          <b>{passo.title || 'Sem título'}</b>
+          {passo.text && <p>{passo.text}</p>}
+          {acao !== 'ver' && <div className="tr-faca"><Icon name="target" />{INSTR[acao]} <b>“{passo.target || passo.title}”</b>{acao === 'apontar' ? ' (o Trama não clica de verdade)' : ''}</div>}
+          {trSem && <div className="miss">Não achei este botão na tela agora. Ele pode estar em outra tela ou dentro de um menu.</div>}
+          <div className="acts">
+            {(acao === 'ver' || (acao === 'preencher' && trFeito)) && <button className="btn sm" onClick={() => seguir('certo')}><Icon name="fwd" />Próximo</button>}
+            <button className="btn g sm" onClick={() => seguir('pulou')}>Pular</button>
+            <button className="btn g sm" style={{ marginLeft: 'auto' }} onClick={pararTreino}>Parar</button>
+          </div>
+          <small className="t3">{tr.certos} certos · {tr.erros} {tr.erros === 1 ? 'erro' : 'erros'}{tr.pulados ? ` · ${tr.pulados} pulados` : ''}</small>
+        </div>
+      ) : trFim ? (
+        <div className={`tr-card fim${passou(trFim) ? ' ok' : ''}`}>
+          <span className="mono t3">{trFim.modo === 'prova' ? 'PROVA' : 'TREINO GUIADO'}</span>
+          <b>{passou(trFim) ? (trFim.modo === 'prova' ? 'Aprovado' : 'Treino concluído') : 'Ainda não foi desta vez'}</b>
+          <div className="tr-nums"><span><b>{trFim.certos}/{trFim.passos}</b>passos</span><span><b>{trFim.erros}</b>{trFim.erros === 1 ? 'erro' : 'erros'}</span><span><b>{tempo(trFim.seg)}</b>tempo</span></div>
+          {trFim.pulados > 0 && <p>{trFim.pulados} {trFim.pulados === 1 ? 'passo pulado' : 'passos pulados'}. Para concluir, faça todos.</p>}
+          {trFim.ajuda > 0 && <p>{trFim.ajuda} {trFim.ajuda === 1 ? 'passo precisou' : 'passos precisaram'} da marca na tela.</p>}
+          <div className="acts">
+            <button className="btn sm" onClick={comecarTreino}><Icon name="reload" />De novo</button>
+            {trFim.modo === 'guiado' && passou(trFim) && <button className="btn g sm" onClick={() => { setTrModo('prova'); comecarTreino(); }}>Fazer a prova</button>}
+            <button className="btn g sm" onClick={() => setMode('explicar')}>Voltar</button>
+          </div>
+        </div>
+      ) : (
+        <div className="tr-card">
+          <b>{tab?.title || 'Esta tela'}: {notes.length} {notes.length === 1 ? 'passo' : 'passos'}</b>
+          <label className="tr-campo">Quem vai treinar<input value={quem} onChange={(e) => setQuem(e.target.value)} placeholder="Nome" maxLength={60} /></label>
+          <div className="seg" role="group" aria-label="Tipo de treino">
+            <button className={trModo === 'guiado' ? 'on' : ''} onClick={() => setTrModo('guiado')} title="Mostra onde clicar em cada passo">Guiado</button>
+            <button className={trModo === 'prova' ? 'on' : ''} onClick={() => setTrModo('prova')} title="Não mostra onde clicar: a pessoa precisa saber">Prova</button>
+          </div>
+          <p>{trModo === 'guiado' ? 'O Trama mostra onde clicar. Só avança quando a pessoa acerta o lugar.' : 'Sem marcas na tela: a pessoa lê o passo e precisa achar o botão sozinha.'}</p>
+          <div className="tr-aviso"><Icon name="alert" />Os cliques certos valem no sistema de verdade. Passos marcados como Apontar não clicam.</div>
+          <div className="acts"><button className="btn sm" disabled={!desktop || wc == null || !notes.length} onClick={comecarTreino}><Icon name="play" />Começar</button></div>
+          {!desktop && <div className="miss">O treinamento funciona no app de desktop do Trama.</div>}
+        </div>
+      )}
+      {feitos.length > 0 && (
+        <>
+          <h4>Quem já treinou esta tela</h4>
+          <div className="tr-lista">
+            {feitos.slice(0, 12).map((t) => (
+              <div key={t.id} className={`tr-linha${passou(t) ? ' ok' : ''}`} title={`${t.certos}/${t.passos} passos · ${t.erros} erros · ${tempo(t.seg)}`}>
+                <Icon name={passou(t) ? 'check' : 'clock'} /><span className="ell">{t.quem}</span>
+                <small>{t.modo === 'prova' ? 'prova' : 'guiado'} · {t.certos}/{t.passos} · {new Date(t.em).toLocaleDateString('pt-BR')}</small>
+              </div>
+            ))}
+          </div>
+          <small className="t3">Os resultados ficam neste quadro, neste computador.</small>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div className="live" role="dialog" aria-label={`Tela ao vivo: ${data.title}`}>
       <div className="live-hd">
@@ -382,6 +587,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
                 <input autoFocus defaultValue={t.title} onClick={(e) => e.stopPropagation()} onBlur={(e) => { patchTab(t.id, { title: e.target.value || t.title }); setRenaming(null); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
               ) : <span className="ell">{t.title || 'Nova aba'}</span>}
               {t.notes.length > 0 && <span className="web-count">{t.notes.length}</span>}
+              {desatualizadas(t) > 0 && <span className="web-warn" title={`${desatualizadas(t)} desatualizada(s)`}>!{desatualizadas(t)}</span>}
               <button className="x" aria-label={`Fechar aba ${t.title}`} onClick={(e) => { e.stopPropagation(); closeTab(i); }}><Icon name="x" /></button>
             </div>
           ))}
@@ -389,7 +595,8 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
         </div>
         <div className="seg" role="group" aria-label="Modo">
           <button className={explain ? 'on' : ''} onClick={() => setMode('explicar')}><Icon name="note" />Explicar</button>
-          <button className={!explain ? 'on' : ''} onClick={() => setMode('navegar')}><Icon name="globe" />Navegar</button>
+          <button className={mode === 'navegar' ? 'on' : ''} onClick={() => setMode('navegar')}><Icon name="globe" />Navegar</button>
+          <button className={treinar ? 'on' : ''} disabled={!notes.length} title={notes.length ? 'Treinamento guiado: um passo por vez' : 'Crie explicações primeiro'} onClick={() => setMode('treinar')}><Icon name="flag" />Treinar</button>
         </div>
         <button className="btn" onClick={() => onAskAI(`Explique a tela ao vivo "${data.title || tab?.title || 'Tela'}" (espaco_id "${spaceId}"${stepId ? `, etapa_id "${stepId}"` : ''}, id "${node.id}", aba ${active}${tab?.url ? `, endereço ${tab.url}` : ''}). Use ler_tela para ler os elementos reais e explicar_tela para escrever uma explicação curta, em português, de cada botão, aba, filtro e indicador importante.`)}><Icon name="spark" />Explicar com IA</button>
       </div>
@@ -407,16 +614,17 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
           <>
             <button className={`btn ${picking ? 'on' : 'g'}`} disabled={!desktop || wc == null} onClick={() => setPicking((p) => !p)}><Icon name="target" />+ Explicação</button>
             <button className="btn g" disabled={!desktop || wc == null || reading} onClick={read}><Icon name="list" />{reading ? 'Lendo…' : 'Ler tela'}</button>
+            <button className={`btn ${ruins ? 'warn' : 'g'}`} disabled={!desktop?.live.check || wc == null || checking} onClick={() => conferir()} title={`Confere se cada explicação ainda aponta para um botão que existe. ${haQuanto(tab?.conf?.em ?? 0, Date.now())}.`}><Icon name="check" />{checking ? 'Conferindo…' : ruins ? `Conferir (${ruins})` : 'Conferir'}</button>
           </>
         )}
-        {!explain && <button className="btn g" disabled={!desktop || wc == null} onClick={() => snapshot(true)} title="Esta passa a ser a tela explicada desta aba"><Icon name="flag" />Fixar esta tela</button>}
+        {mode === 'navegar' && <button className="btn g" disabled={!desktop || wc == null} onClick={() => snapshot(true)} title="Esta passa a ser a tela explicada desta aba"><Icon name="flag" />Fixar esta tela</button>}
         <Select label="Tamanho da tela" value={sizeOk} options={SIZE_OPTS} minWidth={150} onChange={(v) => { const [w, h] = v.split('x').map(Number); onChange({ vw: w || undefined, vh: h || undefined }); }} />
       </div>
 
       <div className="live-body" ref={body}>
-        {column(explain ? left : [], 'left')}
+        {treinar ? painelTreino() : column(explain ? left : [], 'left')}
         <div className="live-stage" ref={stage}>
-          <div className="live-frame" ref={frame} style={{ width: fw, height: fh }}>
+          <div className={`live-frame${treinar ? ' treino' : ''}`} ref={frame} style={{ width: fw, height: fh }}>
             {desktop ? tabs.map((t) => {
               if (!srcs.current.has(t.id)) srcs.current.set(t.id, t.url || 'about:blank');
               const on = t.id === tab?.id;
@@ -431,18 +639,28 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
               const m = markOf(n);
               return m ? <div key={n.id} className={`live-mark${sel === n.id ? ' on' : ''}`} style={{ left: m.x - 3, top: m.y - 3, width: m.w + 6, height: m.h + 6, zIndex: 3 }}><b>{i + 1}</b></div> : null;
             })}
+            {treinar && tr && passo && (() => {
+              const m = mostraOnde(trModo, tr) ? markOf(passo) : null;
+              return <>
+                {m && <div className="live-mark on spot" style={{ left: m.x - 3, top: m.y - 3, width: m.w + 6, height: m.h + 6, zIndex: 3 }}><b>{tr.i + 1}</b></div>}
+                {!(trFeito && acao === 'preencher') && <div className="live-shield" onClick={onShield} aria-label="Clique no lugar certo da tela" />}
+              </>;
+            })()}
+            {treinar && !tr && <div className="live-shield off" />}
             {picking && <div className="live-pick" onMouseMove={onPickMove} onClick={onPick} onMouseLeave={() => setHover(null)} aria-label="Clique no elemento que quer explicar" />}
             {picking && hover && hover.w > 0 && <div className="live-hover" style={{ left: (hover.x * fw) / pw, top: (hover.y * fw) / pw, width: (hover.w * fw) / pw, height: (hover.h * fw) / pw }} />}
           </div>
           {!desktop && <div className="float live-banner">Abra no app de desktop para navegar no sistema real.</div>}
           {desktop && away && (
             <div className="float live-banner">
-              {explain ? 'Você saiu da tela explicada.' : 'Navegando fora da tela explicada.'}
+              {treinar ? 'O sistema foi para outra tela.' : explain ? 'Você saiu da tela explicada.' : 'Navegando fora da tela explicada.'}
               <button className="btn sm" onClick={() => go(tab!.url)}><Icon name="back" />Voltar para a tela</button>
               {!explain && <button className="btn g sm" onClick={() => snapshot(true)}>Usar esta</button>}
             </div>
           )}
-          {picking && <div className="float live-banner">Clique no botão, aba ou campo que quer explicar <button className="btn g sm" onClick={() => setPicking(false)}>Cancelar</button></div>}
+          {picking && <div className="float live-banner">{repick ? 'Clique no botão certo para esta explicação' : 'Clique no botão, aba ou campo que quer explicar'} <button className="btn g sm" onClick={() => { setPicking(false); setRepick(null); }}>Cancelar</button></div>}
+          {confMsg && !picking && !treinar && <div className={`float live-banner conf${/desatualizad|Não deu/.test(confMsg) ? ' warn' : ''}`} role="status">{confMsg}<button className="btn i g sm" aria-label="Fechar aviso" onClick={() => setConfMsg('')}><Icon name="x" /></button></div>}
+          {trMsg && <div className={`float live-banner tr-msg ${trMsg.ok ? 'ok' : 'no'}`} role="status">{trMsg.t}</div>}
           {explain && notes.length > 0 && (
             <div className="float live-steps" role="group" aria-label="Passo a passo">
               <button className="btn i g" aria-label="Anterior" onClick={() => select(notes[Math.max(0, idx - 1)])} disabled={idx <= 0}><Icon name="back" /></button>
@@ -451,7 +669,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
             </div>
           )}
         </div>
-        {column(explain ? right : [], 'right')}
+        {treinar ? <div className="live-col" /> : column(explain ? right : [], 'right')}
         {explain && (
           <svg className="live-lines" aria-hidden="true">
             {lines.map((l) => <path key={l.id} d={l.d} className={l.on ? 'on' : ''} />)}
