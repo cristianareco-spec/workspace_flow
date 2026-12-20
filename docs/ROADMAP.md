@@ -238,8 +238,9 @@ Também na 0.32 (em preparo):
 - Mapear sistema: levantamento automático das telas (só leitura) e Manual do sistema com exportação em HTML offline, PDF e Word.
 - CRM vivo: Hoje, Funil, Tabela e Números.
 - Navegador dentro do Trama e aviso "o sistema mudou".
+- Boletim de atualização: compara o mapa de antes com o de agora e mostra só o que mudou, com antes e depois, exportação em HTML offline e PDF, e prova rápida de cliques.
 
-Fica para depois: IA escrevendo os textos do manual a partir do levantamento; percorrer sistemas que trocam de tela por botão; manual com senha; CRM na IA do quadro (hoje o tipo `crm` da IA é o card de HubSpot/Pipedrive); importar contatos de planilha no CRM.
+Fica para depois: boletim em Word; guardar no quadro quem fez a prova do boletim (hoje o comprovante é impresso pelo arquivo); histórico de boletins concluídos; IA escrevendo os textos do manual a partir do levantamento; percorrer sistemas que trocam de tela por botão; manual com senha; CRM na IA do quadro (hoje o tipo `crm` da IA é o card de HubSpot/Pipedrive); importar contatos de planilha no CRM.
 
 ## 0.31 — Reteste da 0.29 (publicada na 0.31.0)
 

@@ -60,7 +60,7 @@ type Bridge = {
     /** Mapa do sistema: lê a página inteira (posições na página toda) e fotografa de cima a baixo. Só leitura. */
     mapa?: (webContentsId: number) => Promise<PageMapa>;
     /** Vai para outra tela do mesmo sistema, só por endereço. Nunca clica. */
-    ir?: (webContentsId: number, url: string) => Promise<{ url: string; mesma: boolean }>;
+    ir?: (webContentsId: number, url: string, opts?: { recarregar?: boolean }) => Promise<{ url: string; mesma: boolean; codigo?: number }>;
     /** Foto guardada → data URL (para o manual exportado). */
     arquivo?: (file: string) => Promise<string>;
     /** Manual em PDF a partir do HTML (sem scripts e sem rede). */

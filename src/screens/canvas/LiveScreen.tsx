@@ -7,8 +7,10 @@ import { newNote, newTab, sameScreen, shortUrl, wid } from './web';
 import { useTrama } from '../../data/store';
 import { ACOES, acaoDe, aceitar, aplicar, avaliar, avancar, comecar, conferiveis, dentroDe, desatualizadas, errou, fechar, guardar, haQuanto, ignorar, mostraOnde, novidades, passou, porPessoa, tempo, type Andamento } from '../../data/conferir';
 import type { Treino } from '../../data/types';
-import { chaveTela, contagem, escolherLinks, guardarTela, ligarTelas, pareceLogin, type Leitura } from '../../data/mapear';
+import { chaveTela, contagem, escolherLinks, guardarTela, ligarTelas, pareceLogin, perigoso, type Leitura } from '../../data/mapear';
 import { ManualSistema } from './ManualSistema';
+import { Boletim } from './Boletim';
+import { compararSistema, concluir, marcarFora, referencia, resumoBoletim, vazio } from '../../data/boletim';
 import type { TelaSis } from '../../data/types';
 
 /** Nome do sistema para o manual: o nome que a pessoa deu ao elemento ou, se não deu, o endereço do sistema. */
@@ -280,6 +282,8 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
   const [mapMenu, setMapMenu] = useState(false);
   const [mapa, setMapa] = useState<{ feitas: number; fila: number; nome: string } | null>(null);
   const [manual, setManual] = useState(false);
+  const [boletim, setBoletim] = useState(false);
+  const bolAtual = useMemo(() => (data.base ? compararSistema(data.base, telas, data.bol) : null), [data.base, data.bol, telas]);
   const pararMapa = useRef(false);
   const LIMITE_TELAS = 40;
   const mapear = async (tudo: boolean) => {
@@ -288,11 +292,14 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     setMapMenu(false); setConfMsg(''); pararMapa.current = false;
     const id = st.wc, inicio = st.url;
     let lista: TelaSis[] = data.telas ?? [];
+    const antes = lista;
     const hrefs = new Map<string, Map<string, string>>();
     const vistas = new Set<string>(); const fila: { nome: string; href: string; chave: string }[] = [];
     let novas = 0, refeitas = 0, puladas = 0, aviso = '';
     setMapa({ feitas: 0, fila: 0, nome: 'esta tela' });
     try {
+      // Sistema inteiro: pede a tela inicial de novo, para levantar o que está no ar agora e não o que ficou aberto.
+      if (tudo && inicio && /^https?:/i.test(inicio)) { try { await desktop.live.ir(id, inicio, { recarregar: true }); } catch { /* segue com a tela como está */ } }
       for (let n = 0; n < (tudo ? LIMITE_TELAS : 1); n += 1) {
         if (pararMapa.current) { aviso = ' Você parou o levantamento.'; break; }
         const l = await desktop.live.mapa(id);
@@ -321,11 +328,33 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
         if (!foi) break;
         if (n === LIMITE_TELAS - 1 && fila.length) aviso = ` Parei em ${LIMITE_TELAS} telas; ainda havia ${fila.length} na fila. Abra uma delas e mapeie de novo para continuar.`;
       }
+      // Telas que já estavam no mapa e o menu não levou até elas: confere uma a uma pelo endereço.
+      // Se o sistema não abre mais (erro ou desvio para outra tela), ela saiu do sistema e entra no boletim.
+      if (tudo && !aviso && !pararMapa.current) {
+        const sumidas = new Set<string>();
+        for (const t of lista) {
+          const ch = chaveTela(t.url);
+          if (vistas.has(ch) || pararMapa.current) continue;
+          if (perigoso(t.title, t.url)) continue;
+          setMapa({ feitas: vistas.size, fila: 0, nome: t.title });
+          try {
+            const r = await desktop.live.ir(id, t.url);
+            if (!r.mesma || (pareceLogin(r.url) && !pareceLogin(t.url))) { aviso = ' O sistema pediu login de novo: entre outra vez e continue o levantamento.'; break; }
+            if ((r.codigo ?? 0) >= 400 || chaveTela(r.url) !== ch) { sumidas.add(t.id); continue; }
+            const l = await desktop.live.mapa(id);
+            if (chaveTela(l.url) !== ch) { sumidas.add(t.id); continue; }
+            vistas.add(ch); lista = guardarTela(lista, l as unknown as Leitura, Date.now(), hrefs).telas; refeitas += 1;
+          } catch { /* endereço recusado por segurança ou fora do ar: fica como estava */ }
+        }
+        if (!aviso && !pararMapa.current) lista = marcarFora(lista, sumidas, Date.now());
+      }
       lista = ligarTelas(lista, hrefs);
-      onChange({ telas: lista });
+      const base = referencia(data.base, antes, lista);
+      onChange(base && base !== data.base ? { telas: lista, base } : { telas: lista });
+      const bol = base ? compararSistema(base, lista, data.bol) : null;
       if (tudo && inicio && lives.current.get(tab!.id)?.url !== inicio) { try { await desktop.live.ir(id, inicio); } catch { /* fica onde parou */ } }
       const c = contagem(lista);
-      setConfMsg(`${novas ? `${novas} ${novas === 1 ? 'tela nova levantada' : 'telas novas levantadas'}` : ''}${novas && refeitas ? ' e ' : ''}${refeitas ? `${refeitas} ${refeitas === 1 ? 'atualizada' : 'atualizadas'}` : ''}${!novas && !refeitas ? 'Nenhuma tela nova' : ''}. O manual tem ${c.telas} ${c.telas === 1 ? 'tela' : 'telas'} e ${c.itens} elementos.${puladas ? ` ${puladas} ${puladas === 1 ? 'endereço foi pulado' : 'endereços foram pulados'} por segurança.` : ''}${tudo && novas + refeitas === 1 && !aviso ? ' Não achei links para outras telas: este sistema troca de tela por botões. Abra cada tela e use “Só esta tela”.' : ''}${aviso}`);
+      setConfMsg(`${novas ? `${novas} ${novas === 1 ? 'tela nova levantada' : 'telas novas levantadas'}` : ''}${novas && refeitas ? ' e ' : ''}${refeitas ? `${refeitas} ${refeitas === 1 ? 'atualizada' : 'atualizadas'}` : ''}${!novas && !refeitas ? 'Nenhuma tela nova' : ''}. O manual tem ${c.telas} ${c.telas === 1 ? 'tela' : 'telas'} e ${c.itens} elementos.${puladas ? ` ${puladas} ${puladas === 1 ? 'endereço foi pulado' : 'endereços foram pulados'} por segurança.` : ''}${tudo && novas + refeitas === 1 && !aviso ? ' Não achei links para outras telas: este sistema troca de tela por botões. Abra cada tela e use “Só esta tela”.' : ''}${aviso}${bol && !vazio(bol) ? ` O sistema mudou desde o último levantamento: ${resumoBoletim(bol)} Abra o Boletim.` : ''}`);
     } catch (e) { setConfMsg(`Não deu para levantar: ${String((e as Error)?.message ?? e)}`); } finally { setMapa(null); }
   };
 
@@ -698,6 +727,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
                 </div>
               )}
             </span>
+            {data.base && bolAtual && <button className="btn g live-bol" onClick={() => setBoletim(true)} title="O que mudou no sistema desde o levantamento anterior: só as telas que mudaram, com antes e depois, e uma prova rápida para a equipe"><Icon name="flag" />Boletim{bolAtual.telas.length ? ` (${bolAtual.telas.length})` : ''}</button>}
             {telas.length > 0 && <button className="btn g" onClick={() => setManual(true)} title="Revisar os textos e exportar em HTML, PDF ou Word"><Icon name="book" />Manual ({telas.length})</button>}
             <button className={`btn ${ruins ? 'warn' : 'g'}`} disabled={!desktop?.live.check || wc == null || checking} onClick={() => conferir()} title={`Confere se cada explicação ainda aponta para um botão que existe. ${haQuanto(tab?.conf?.em ?? 0, Date.now())}.`}><Icon name="check" />{checking ? 'Conferindo…' : ruins ? `Conferir (${ruins})` : 'Conferir'}</button>
           </>
@@ -762,6 +792,8 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
           </svg>
         )}
       </div>
+      {boletim && data.base && <Boletim nome={data.sistema ?? nomeSistema(data.title, telas)} base={data.base} telas={telas} ajustes={data.bol ?? {}} autor={meuNome || undefined}
+        onAjustes={(bol) => onChange({ bol })} onConcluir={() => { onChange({ telas: concluir(telas), base: undefined, bol: undefined }); setBoletim(false); setConfMsg('Boletim concluído. O mapa de agora passa a ser a referência para a próxima atualização.'); }} onClose={() => setBoletim(false)} />}
       {manual && telas.length > 0 && <ManualSistema nome={data.sistema ?? nomeSistema(data.title, telas)} onNome={(n) => onChange({ sistema: n })} telas={telas} tabs={tabs} autor={meuNome || undefined} onChange={(t) => onChange({ telas: t })} onClose={() => setManual(false)} />}
       <span hidden>{shortUrl(liveUrl)}</span>
     </div>

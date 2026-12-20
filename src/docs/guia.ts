@@ -18,6 +18,34 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'boletim', title: 'Boletim de atualização: o sistema mudou, o Trama mostra o que mudou', icon: 'flag', version: '0.32',
+    what: 'Quando o sistema atualiza, você manda mapear de novo. O Trama compara com o levantamento anterior e monta o boletim: só as telas que mudaram, com a foto de antes e a de agora lado a lado, o que é novo, o que trocou de nome ou de lugar e o que saiu. O arquivo exportado leva uma prova rápida: a pessoa vê a tela nova e clica no lugar certo.',
+    img: '/guia/boletim.png', imgAlt: 'Boletim de atualização: números da mudança à esquerda, a tela Clientes antes e agora lado a lado no meio, e a lista do que mudou à direita',
+    steps: [
+      'Antes da atualização, tenha o sistema mapeado (Tela ao vivo, Mapear sistema, O sistema inteiro).',
+      'Depois que o sistema atualizar, entre nele e mande mapear de novo.',
+      'O aviso diz que o sistema mudou. Clique em Boletim.',
+      'Em cada tela, leia os pontos. Reescreva o texto do seu jeito e tire o que não for mudança de verdade.',
+      'Escreva o recado para a equipe e clique em Exportar HTML ou PDF.',
+      'Quando todos já souberem, clique em Concluir: o mapa de agora vira a referência para a próxima atualização.',
+    ],
+    tips: [
+      'Tela que continua igual fica de fora. Número que muda todo dia (como "Pedidos hoje") não conta como mudança.',
+      'Mudança no menu aparece uma vez só, dizendo em quantas telas ela vale.',
+      'Lista de registros diferente (outros clientes, outros pedidos) não é mudança do sistema e fica de fora.',
+      'Troca de nome é um palpite pelo nome parecido ou pelo mesmo lugar. O texto pede para conferir: confirme antes de mandar.',
+      'Tela que o sistema não abre mais entra como "Saiu do sistema", com a foto de antes.',
+      'O arquivo é um só, abre sem internet e não acessa a rede. A prova passa quem acerta de primeira 8 em cada 10 e dá para imprimir o comprovante.',
+      'A comparação vai somando as mudanças até você clicar em Concluir.',
+      'Para saber o que mudou, é preciso ter mapeado antes da atualização. Sem o mapa de antes, não há com o que comparar.',
+    ],
+    ideas: [
+      'Treinar a equipe na semana da atualização mandando só o que mudou, e não o manual inteiro.',
+      'Guardar o PDF de cada atualização como histórico do sistema.',
+      'Usar a prova como confirmação de que cada pessoa viu as mudanças.',
+    ],
+  },
+  {
     id: 'mapa-sistema', title: 'Manual do sistema inteiro: o Trama percorre as telas e monta a central de ajuda', icon: 'book', version: '0.32',
     what: 'Você entra no seu sistema dentro do Trama e manda mapear. Ele passa tela por tela, fotografa cada uma de cima a baixo e lista tudo o que existe: menus, botões, campos, abas e links, sem resumir. Depois você revisa e exporta em HTML (central de ajuda que abre sem internet), PDF ou Word.',
     img: '/guia/mapa-sistema.png', imgAlt: 'Manual do sistema: lista de telas à esquerda, foto da tela com números em cada botão no meio e a explicação de cada elemento à direita',

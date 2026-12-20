@@ -663,21 +663,26 @@ Volte ao quadro do Trama e clique em <b style="display:inline;font-size:inherit"
   const l0h = (l) => l.docHOriginal || 0;
   ipcMain.handle('live:mapa', (e, id) => lerEFotografar(guest(id, e)));
   // Vai para outra tela do MESMO sistema, só por endereço (como digitar na barra). Nunca clica em nada.
-  ipcMain.handle('live:ir', async (e, id, url) => {
+  ipcMain.handle('live:ir', async (e, id, url, opts) => {
     const wc = guest(id, e);
     const alvo = String(url || '');
     if (!/^https?:\/\//i.test(alvo) || !mesmaOrigem(alvo, wc.getURL())) throw new Error('Só telas do mesmo sistema.');
     let u; try { u = new URL(alvo); } catch { throw new Error('Endereço inválido.'); }
     if (PERIGO.test(u.pathname + u.search + u.hash)) throw new Error('Endereço que parece executar uma ação: pulado.');
     const antes = wc.getURL();
-    const soHash = antes.split('#')[0] === alvo.split('#')[0];
+    // `recarregar`: pede a página de novo ao sistema mesmo sendo o mesmo endereço (para comparar com o que está no ar hoje)
+    const soHash = antes.split('#')[0] === alvo.split('#')[0] && !(opts && opts.recarregar);
+    // código de resposta da página (404, 410…): é assim que o boletim sabe que uma tela saiu do sistema
+    let codigo = 0; const ouvir = (_ev, _u, c) => { codigo = c; };
+    wc.once('did-navigate', ouvir);
     await Promise.race([
       soHash ? wc.executeJavaScript(`location.hash = ${JSON.stringify(u.hash)}`, true) : wc.loadURL(alvo).catch(() => null),
       new Promise((r) => setTimeout(r, 20000)),
     ]);
     for (let i = 0; i < 40 && wc.isLoading(); i += 1) await new Promise((r) => setTimeout(r, 250));
     await new Promise((r) => setTimeout(r, 1100));
-    return { url: wc.getURL(), mesma: mesmaOrigem(wc.getURL(), alvo) };
+    wc.removeListener('did-navigate', ouvir);
+    return { url: wc.getURL(), mesma: mesmaOrigem(wc.getURL(), alvo), codigo };
   });
   // Foto guardada → dados, para entrar no manual exportado. Só arquivos da pasta do próprio Trama.
   ipcMain.handle('live:arquivo', (e, file) => {

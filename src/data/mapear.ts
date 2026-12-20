@@ -132,7 +132,7 @@ export function guardarTela(telas: TelaSis[], l: Leitura, agora: number, hrefs?:
   const mapa = montarMapa(l, agora, undefined, hs);
   const id = i >= 0 ? telas[i].id : `tela-${agora.toString(36)}-${telas.length + 1}`;
   hrefs?.set(id, hs);
-  if (i >= 0) return { telas: telas.map((t, k) => (k === i ? { ...t, url: l.url, mapa: juntar(mapa, t.mapa) } : t)), id, nova: false };
+  if (i >= 0) return { telas: telas.map((t, k) => { if (k !== i) return t; const { fora: _f, ...r } = t; void _f; return { ...r, url: l.url, mapa: juntar(mapa, t.mapa) }; }), id, nova: false };
   return { telas: [...telas, { id, title: tituloTela(l), url: l.url, mapa }], id, nova: true };
 }
 /** Sinal de que o sistema pediu login de novo no meio do levantamento. */

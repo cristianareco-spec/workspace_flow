@@ -216,10 +216,12 @@ export type WebTab = { id: string; title: string; url: string; thumb?: string; n
   /** Nomes de tudo que era clicável na última conferência (para perceber o que o sistema ganhou de novo). */ vistos?: string[];
   /** Botões que apareceram no sistema depois e ainda não têm explicação. */ novos?: string[] };
 /** Uma tela do sistema levantada pelo mapa (não é uma aba aberta: é o registro que vira manual). */
-export type TelaSis = { id: string; title: string; url: string; mapa: MapaTela };
+export type TelaSis = { id: string; title: string; url: string; mapa: MapaTela; /** Quando o levantamento completo deixou de encontrar esta tela (ela saiu do sistema). */ fora?: number };
 /** Tamanho da página dentro da tela ao vivo (largura x altura em pixels; 0 = ocupa a área toda). */
 export const WEB_SIZES = [[1280, 720], [1366, 768], [1920, 1080], [390, 844], [0, 0]] as const;
-export type WebData = { title: string; tabs: WebTab[]; active: number; vw?: number; vh?: number; treinos?: Treino[]; /** Telas levantadas pelo mapa do sistema. */ telas?: TelaSis[]; /** Nome do sistema no manual exportado. */ sistema?: string };
+export type WebData = { title: string; tabs: WebTab[]; active: number; vw?: number; vh?: number; treinos?: Treino[]; /** Telas levantadas pelo mapa do sistema. */ telas?: TelaSis[]; /** Nome do sistema no manual exportado. */ sistema?: string;
+  /** Mapa de antes da atualização do sistema: o boletim compara com ele. */ base?: { em: number; telas: TelaSis[] };
+  /** Ajustes do instrutor no boletim: recado, mudanças dispensadas e textos reescritos. */ bol?: { recado?: string; fora?: string[]; notas?: Record<string, string> } };
 
 /** Arquivo ou sistema da web conectado ao canvas (Google Docs, Excel, Power BI, Notion…), editável no próprio card. */
 /** Canteiro, vaso, calha, torre ou treliça com uma cultura do catálogo (medidas em cm, plantio em aaaa-mm-dd). */

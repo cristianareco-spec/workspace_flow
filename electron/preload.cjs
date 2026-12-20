@@ -52,7 +52,7 @@ contextBridge.exposeInMainWorld('trama', {
     check: (id, alvos) => ipcRenderer.invoke('live:check', id, alvos),
     click: (id, x, y) => ipcRenderer.invoke('live:click', id, x, y),
     mapa: (id) => ipcRenderer.invoke('live:mapa', id),
-    ir: (id, url) => ipcRenderer.invoke('live:ir', id, url),
+    ir: (id, url, opts) => ipcRenderer.invoke('live:ir', id, url, opts),
     arquivo: (file) => ipcRenderer.invoke('live:arquivo', file),
     pdf: (html) => ipcRenderer.invoke('manual:pdf', html),
     capture: (id) => ipcRenderer.invoke('live:capture', id),
