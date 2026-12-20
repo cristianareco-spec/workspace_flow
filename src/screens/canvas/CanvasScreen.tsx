@@ -17,11 +17,14 @@ import { SelectionBar } from './SelectionBar';
 import { LINE_PAD, nodeTypes as nodeTypes1 } from './nodes';
 import { nodeTypes2 } from './nodes2';
 import { EmbedNode } from './EmbedNode';
+import { CrmNode } from './CrmNode';
+import { CrmStudio } from './CrmStudio';
+import { novoCrm, type CrmData } from '../../data/crm';
 import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
 
-const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode };
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
-const SPAWNABLE = new Set(['build', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
+const SPAWNABLE = new Set(['crm', 'build', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
 const sameQuick = (n: TramaNode): string => {
   const d = n.data as { app?: string; kind?: string; shape?: string };
   if (n.type === 'app') return `app-${d.app ?? 'documento'}`;
@@ -195,6 +198,12 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     window.addEventListener('trama:build', open);
     return () => window.removeEventListener('trama:build', open);
   }, []);
+  const [crmId, setCrmId] = useState<string | null>(null);
+  useEffect(() => {
+    const open = (e: Event) => { const d = (e as CustomEvent<{ id: string }>).detail; if (d?.id) setCrmId(d.id); };
+    window.addEventListener('trama:crm', open);
+    return () => window.removeEventListener('trama:crm', open);
+  }, []);
   const [cenaId, setCenaId] = useState<string | null>(null);
   useEffect(() => {
     const open = (e: Event) => { const d = (e as CustomEvent<{ id: string }>).detail; if (d?.id) setCenaId(d.id); };
@@ -260,6 +269,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const studioId = studio?.id;
   useEffect(() => { if (studioId) checkpoint(); }, [studioId, checkpoint]);
   useEffect(() => { if (cenaId) checkpoint(); }, [cenaId, checkpoint]);
+  useEffect(() => { if (crmId) checkpoint(); }, [crmId, checkpoint]);
   const undo = useCallback(() => {
     // Pula pontos de restauração iguais ao que já está na tela (ex.: clique sem arrastar).
     const sig = (x: Snapshot) => JSON.stringify([x.nodes.map((n) => [n.id, Math.round(n.position.x), Math.round(n.position.y), n.parentId, n.data, n.width, n.height]), x.edges.map((e) => [e.id, e.source, e.target, e.data])]);
@@ -374,6 +384,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (kind === 'embed') size = { width: 620, height: 440 };
     if (kind === 'canteiro') size = { width: 300, height: 380 };
     if (kind === 'cena') { d = { ...newScene(), ...d }; size = { width: 640, height: 460 }; }
+    if (kind === 'crm') { d = { ...novoCrm(), ...d }; size = { width: 380, height: 320 }; }
     if (kind === 'dev') {
       const dk = (d.kind as DevKind) ?? 'tela';
       if (dk === 'passo' && typeof d.stepKey === 'string') { const sk = d.stepKey; delete d.stepKey; d = { ...newStep(sk), ...d, kind: 'passo' }; }
@@ -1815,6 +1826,14 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
                 say('Imagem da vista 3D inserida no quadro');
               }} />
           )}
+        </AnimatePresence>
+        <AnimatePresence>
+          {crmId && (() => {
+            const cn = nodes.find((n) => n.id === crmId && n.type === 'crm');
+            if (!cn) return null;
+            return <CrmStudio key={cn.id} data={cn.data as Partial<CrmData>} onClose={() => setCrmId(null)}
+              onChange={(nd) => setNodes((ns) => ns.map((n) => (n.id === cn.id ? { ...n, data: { ...nd } } : n)))} />;
+          })()}
         </AnimatePresence>
         <AnimatePresence>
           {cenaId && (() => {

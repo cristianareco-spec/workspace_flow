@@ -544,12 +544,12 @@ export type QuickKind =
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-rosca' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
   | 'embed' | 'dev-notion' | 'dev-clickup' | 'dev-crm' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
-  | 'cena' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'w-agenda' | 'w-habito' | 'w-operacao' | 'w-mes' | 'w-dia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
+  | 'cena' | 'crm-vivo' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'w-agenda' | 'w-habito' | 'w-operacao' | 'w-mes' | 'w-dia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
   | 'dev-codigo' | 'dev-arquivos' | 'dev-sessoes' | 'dev-agentes' | 'dev-ambientes' | 'dev-banco' | 'dev-raiox' | 'dev-qa'
   | 'au-n8n' | 'au-webhook' | 'au-agenda' | 'au-formulario' | 'au-whatsapp' | 'au-telegram' | 'au-slack' | 'au-discord' | 'au-gmail' | 'au-planilha' | 'au-notion' | 'au-clickup' | 'au-http' | 'au-campos' | 'au-se' | 'au-esperar' | 'au-codigo' | 'au-agente' | 'au-claude' | 'au-memoria';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
-export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio' | 'Dev' | 'Marketing' | 'Automação' | 'Dia a dia'; icon?: IconName; key?: string }> = {
+export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Vendas' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio' | 'Dev' | 'Marketing' | 'Automação' | 'Dia a dia'; icon?: IconName; key?: string }> = {
   step: { label: 'Etapa', kind: 'step', w: 280, h: 104, group: 'Fluxo', icon: 'step', key: 'E' },
   decision: { label: 'Decisão', kind: 'decision', w: 240, h: 84, group: 'Fluxo', icon: 'dec', key: 'D' },
   shape: { label: 'Caixa', kind: 'shape', extra: { shape: 'round' }, w: 170, h: 88, group: 'Fluxo' },
@@ -606,6 +606,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'b-tenda': { label: 'Tenda / barraca', kind: 'build', extra: { kind: 'tenda' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
   'b-galpao': { label: 'Galpão', kind: 'build', extra: { kind: 'galpao' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
   'b-solar': { label: 'Usina solar', kind: 'build', extra: { kind: 'solar' }, w: 340, h: 330, group: '3D e orçamento', icon: 'sun' },
+  'crm-vivo': { label: 'CRM vivo (o que fazer hoje para vender)', kind: 'crm', w: 380, h: 320, group: 'Vendas', icon: 'target' },
   cena: { label: 'Cena 3D (peças e fluxo)', kind: 'cena', w: 640, h: 460, group: '3D e orçamento', icon: 'cube' },
   'dev-celular': { label: 'Tela de app (celular)', kind: 'dev', extra: { kind: 'tela', device: 'celular' }, w: 200, h: 400, group: 'Dev', icon: 'monitor' },
   'dev-computador': { label: 'Tela de sistema (computador)', kind: 'dev', extra: { kind: 'tela', device: 'computador' }, w: 460, h: 320, group: 'Dev', icon: 'monitor' },
@@ -656,7 +657,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'au-claude': { label: stepByKey('claude')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'claude' }, w: 230, h: 92, group: 'Automação' },
   'au-memoria': { label: stepByKey('memoria')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'memoria' }, w: 230, h: 92, group: 'Automação' },
 };
-const Q_GROUPS = ['Fluxo', 'Cards', 'Dev', 'Apps', 'Conectar', 'Automação', 'Dia a dia', 'Widgets', 'Marketing', '3D e orçamento', 'Horta e sítio'] as const;
+const Q_GROUPS = ['Fluxo', 'Vendas', 'Cards', 'Dev', 'Apps', 'Conectar', 'Automação', 'Dia a dia', 'Widgets', 'Marketing', '3D e orçamento', 'Horta e sítio'] as const;
 const APP_SVG: Record<string, string> = {
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>',
   planilha: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17"/>',

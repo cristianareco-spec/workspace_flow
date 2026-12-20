@@ -145,7 +145,7 @@ export function ConfigPop({ node, x, y, onUpdate, onAct, onClose }: {
   const service = dk === 'notion' ? 'Notion' : dk === 'clickup' ? 'ClickUp' : dk === 'crm' ? (d.crmP === 'pipedrive' ? 'Pipedrive' : 'HubSpot') : dk === 'n8n' ? 'n8n' : dk === 'github' || dk === 'pr' ? 'GitHub' : '';
   const serviceOn = dk === 'n8n' ? !!d.wfId : dk === 'github' ? !!d.repo : !!(d.nt as { id?: string } | undefined)?.id;
   const tags = (d.tags as CardTag[] | undefined) ?? [];
-  const hasColor = !['image', 'doc', 'media', 'web', 'link', 'draw', 'line', 'phase', 'dev', 'build', 'cena', 'canteiro'].includes(node.type!);
+  const hasColor = !['image', 'doc', 'media', 'web', 'link', 'draw', 'line', 'phase', 'dev', 'build', 'cena', 'canteiro', 'crm'].includes(node.type!);
   const addTag = () => { const t = tag.trim(); if (!t) return; onUpdate({ tags: [...tags, { t, c: TAG_COLORS[tags.length % TAG_COLORS.length] }] }); setTag(''); };
   return (
     <>

@@ -32,7 +32,7 @@ export const HEALTH: Record<Health, { color: string; bg: string }> = {
 export type PhaseName = string;
 
 /** Tipos de elemento do canvas. A cor vai só no ícone e na tag. */
-export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'embed' | 'canteiro' | 'cena' | 'dev';
+export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'embed' | 'canteiro' | 'cena' | 'dev' | 'crm';
 
 export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconName; color: string }> = {
   step: { label: 'Etapa', icon: 'step', color: 'var(--k-step)' },
@@ -63,6 +63,7 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
   build: { label: 'Estrutura 3D', icon: 'cube', color: 'var(--k-checklist)' },
   canteiro: { label: 'Canteiro / vaso', icon: 'leaf', color: 'var(--ok, #3F8F4E)' },
   cena: { label: 'Cena 3D', icon: 'cube', color: 'var(--accent)' },
+  crm: { label: 'CRM', icon: 'target', color: 'var(--accent)' },
   dev: { label: 'Elemento de dev', icon: 'monitor', color: 'var(--k-link)' },
 };
 
