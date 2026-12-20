@@ -6,7 +6,7 @@
  * Regras puras, sem tela. Nada aqui acessa o sistema: trabalha só com os dois levantamentos já guardados.
  */
 import { normNome, parecido } from './conferir';
-import { NOME_REGIAO, chaveTela } from './mapear';
+import { NOME_REGIAO, chaveTela, pareceLogin } from './mapear';
 import type { MapaItem, MapaTela, TelaSis } from './types';
 
 export type TipoMud = 'novo' | 'renomeado' | 'regra' | 'movido' | 'saiu';
@@ -35,14 +35,28 @@ const MOLDURA = new Set(['menu', 'topo', 'rodape']);
 const ehLinha = (i: MapaItem) => i.tipo === 'link' && (i.regiao === 'conteudo' || i.regiao === 'janela');
 
 function casar(antes: MapaTela, depois: MapaTela) {
+  const chave = (i: MapaItem) => `${chaveNome(i.nome)}|${familia(i.tipo)}`;
+  const conta = (m: MapaTela) => { const c = new Map<string, number>(); for (const i of m.itens) c.set(chave(i), (c.get(chave(i)) ?? 0) + 1); return c; };
+  const nA = conta(antes), nD = conta(depois);
   const fila = new Map<string, MapaItem[]>();
-  for (const a of antes.itens) { const k = `${chaveNome(a.nome)}|${a.tipo}`; fila.set(k, [...(fila.get(k) ?? []), a]); }
+  for (const a of antes.itens) fila.set(chave(a), [...(fila.get(chave(a)) ?? []), a]);
   const pares: [MapaItem, MapaItem][] = []; let novos: MapaItem[] = [];
-  for (const d of depois.itens) { const a = fila.get(`${chaveNome(d.nome)}|${d.tipo}`)?.shift(); if (a) pares.push([a, d]); else novos.push(d); }
-  let saidos = [...fila.values()].flat();
-  saidos = antes.itens.filter((a) => saidos.includes(a));
-  const dados = novos.filter(ehLinha).length >= LINHAS || saidos.filter(ehLinha).length >= LINHAS;
-  if (dados) { novos = novos.filter((i) => !ehLinha(i)); saidos = saidos.filter((i) => !ehLinha(i)); }
+  for (const d of depois.itens) { const a = fila.get(chave(d))?.shift(); if (a) pares.push([a, d]); else novos.push(d); }
+  const resto = new Set([...fila.values()].flat());
+  let saidos = antes.itens.filter((a) => resto.has(a));
+  // O que é dado e não mudança do sistema:
+  // 1. controle repetido por linha ("Editar" em cada linha): a quantidade muda com os registros;
+  // 2. linhas de lista: links do conteúdo que levam todos à mesma ficha, ou muitas linhas entrando e saindo de uma vez.
+  const sobra = (l: MapaItem[]) => { const c = new Map<string, number>(); for (const i of l) c.set(chave(i), (c.get(chave(i)) ?? 0) + 1); return c; };
+  const sN = sobra(novos), sS = sobra(saidos);
+  const repetido = (i: MapaItem) => Math.min(nA.get(chave(i)) ?? 0, nD.get(chave(i)) ?? 0) >= 2 || (sN.get(chave(i)) ?? 0) >= LINHAS || (sS.get(chave(i)) ?? 0) >= LINHAS;
+  const fichas = (m: MapaTela) => { const c = new Map<string, number>(); for (const i of m.itens) if (ehLinha(i) && i.leva) c.set(i.leva, (c.get(i.leva) ?? 0) + 1); return new Set([...c].filter(([, n]) => n >= LINHAS).map(([k]) => k)); };
+  const fA = fichas(antes), fD = fichas(depois);
+  const troca = novos.filter(ehLinha).length >= LINHAS && saidos.filter(ehLinha).length >= LINHAS;
+  const dadoN = (i: MapaItem) => repetido(i) || (ehLinha(i) && (troca || (!!i.leva && fD.has(i.leva))));
+  const dadoS = (i: MapaItem) => repetido(i) || (ehLinha(i) && (troca || (!!i.leva && fA.has(i.leva))));
+  const dados = novos.some(dadoN) || saidos.some(dadoS);
+  novos = novos.filter((i) => !dadoN(i)); saidos = saidos.filter((i) => !dadoS(i));
   return { pares, novos, saidos, dados };
 }
 /** Os registros da lista eram outros (clientes, pedidos…): fica de fora do boletim. */
@@ -89,6 +103,7 @@ export function compararSistema(base: Referencia, atual: TelaSis[], aj: AjustesB
     const ch = chaveTela(t.url); const v = velhas.get(ch); const k = `tela|${ch}`;
     if (t.fora) { if (v && !v.fora && !fora.has(k)) sairam.push({ k, id: t.id, title: t.title, url: t.url, estado: 'saiu', antes: v.mapa, mudancas: [] }); continue; }
     if (!v || v.fora) { if (!fora.has(k)) novas.push({ k, id: t.id, title: t.title, url: t.url, estado: 'nova', depois: t.mapa, mudancas: [] }); continue; }
+    if (fora.has(k)) continue; // o instrutor tirou esta tela do boletim
     mudou.push({ k, id: t.id, title: t.title, url: t.url, estado: 'mudou', antes: v.mapa, depois: t.mapa, mudancas: compararTela(v.mapa, t.mapa, `${ch}|`), ...(dadosMudaram(v.mapa, t.mapa) ? { dados: true } : {}) });
   }
   // A mesma mudança no menu, no topo ou no rodapé se repete em todas as telas: fica só na primeira, dizendo em quantas aparece.
@@ -97,7 +112,7 @@ export function compararSistema(base: Referencia, atual: TelaSis[], aj: AjustesB
   for (const t of mudou) for (const a of new Set(t.mudancas.map(assin))) if (a) vezes.set(a, (vezes.get(a) ?? 0) + 1);
   const ja = new Set<string>();
   for (const t of mudou) t.mudancas = t.mudancas.flatMap((m) => { const a = assin(m); const n = a ? vezes.get(a) ?? 1 : 1; if (n < 2) return [m]; if (ja.has(a)) return []; ja.add(a); return [{ ...m, geral: n, texto: `${m.texto} Aparece assim em ${n} telas.` }]; });
-  for (const t of mudou) t.mudancas = t.mudancas.filter((m) => !fora.has(m.k)).map((m) => (notas[m.k] ? { ...m, texto: notas[m.k], rev: true } : m));
+  for (const t of mudou) t.mudancas = t.mudancas.filter((m) => !fora.has(m.k)).map((m) => (m.k in notas ? { ...m, texto: notas[m.k], rev: true } : m));
   iguais += mudou.filter((t) => !t.mudancas.length).length;
   mudou.splice(0, mudou.length, ...mudou.filter((t) => t.mudancas.length));
   const conta = (tp: TipoMud) => mudou.reduce((s, t) => s + t.mudancas.filter((m) => m.tipo === tp).length, 0);
@@ -125,11 +140,37 @@ export function referencia(base: Referencia | undefined, antes: TelaSis[], depoi
   if (base) return base;
   if (!antes.length) return undefined;
   const ref: Referencia = { em: Math.max(...antes.map((t) => t.mapa.em)), telas: antes };
-  return vazio(compararSistema(ref, depois)) ? undefined : ref;
+  // Só tela que já existia e mudou ou saiu prova que o sistema atualizou: tela nova sozinha é o levantamento que cresceu.
+  return compararSistema(ref, depois).telas.some((t) => t.estado !== 'nova') ? ref : undefined;
 }
 /** Marca as telas que o levantamento completo não encontrou mais (e desmarca as que voltaram). */
 export function marcarFora(telas: TelaSis[], ids: Set<string>, agora: number): TelaSis[] {
   return telas.map((t) => { if (ids.has(t.id)) return t.fora ? t : { ...t, fora: agora }; if (!t.fora) return t; const { fora: _f, ...r } = t; void _f; return r; });
+}
+/** Uma tela do mapa que o levantamento foi conferir pelo endereço: o que o sistema respondeu. */
+export type Conferida = { id: string; chave: string; codigo: number; destino: string };
+/**
+ * Quais telas saíram do sistema de verdade. Na dúvida, não marca: marcar errado tira a tela do manual ao concluir.
+ * - 404 ou 410: saiu. Outros erros (401, 403, 500) não dizem nada.
+ * - desvio para outra tela: saiu, se foi uma só. Várias desviadas para o mesmo lugar, ou desvio para o login, é sessão vencida.
+ * - ficha de um registro (endereço com número): o registro pode ter sido apagado, não a tela.
+ * - mais da metade do sistema sumindo de uma vez: endereço errado ou sistema fora do ar.
+ */
+export function quemSaiu(conf: Conferida[], total: number): { fora: Set<string>; duvida: number } {
+  const fora = new Set<string>(); let duvida = 0;
+  const desvios = new Map<string, string[]>();
+  for (const c of conf) {
+    if (c.chave.includes(':id')) { if (c.codigo >= 400 || chaveTela(c.destino) !== c.chave) duvida += 1; continue; }
+    if (c.codigo === 404 || c.codigo === 410) { fora.add(c.id); continue; }
+    if (c.codigo >= 400) { duvida += 1; continue; }
+    const d = chaveTela(c.destino);
+    if (d === c.chave) continue;
+    if (pareceLogin(c.destino)) { duvida += 1; continue; }
+    desvios.set(d, [...(desvios.get(d) ?? []), c.id]);
+  }
+  for (const ids of desvios.values()) { if (ids.length === 1) fora.add(ids[0]); else duvida += ids.length; }
+  if (fora.size >= 3 && fora.size > total / 2) { duvida += fora.size; fora.clear(); }
+  return { fora, duvida };
 }
 /** Boletim entregue: as telas que saíram deixam o manual e a referência é descartada por quem chama. */
 export const concluir = (telas: TelaSis[]) => telas.filter((t) => !t.fora);
@@ -144,6 +185,8 @@ export function perguntas(b: Boletim, max = 10): Pergunta[] {
     const regras = t.mudancas.filter((m) => m.tipo === 'regra').length;
     for (const m of t.mudancas) {
       if (!m.item || !CLICAVEL.has(m.item.tipo) || m.tipo === 'saiu') continue;
+      const igual = (i: MapaItem) => chaveNome(i.nome) === chaveNome(m.item!.nome) && familia(i.tipo) === familia(m.item!.tipo);
+      if ((t.depois?.itens.filter(igual).length ?? 0) > 1) continue; // dois com o mesmo nome: não dá para saber qual clicar
       if (m.tipo === 'regra' && (regras !== 1 || !m.item.obrigatorio)) continue;
       const onde = `Na tela “${t.title}”, `;
       const frase = m.tipo === 'novo' ? `${onde}onde fica ${ARTIGO[m.item.tipo][0] === 'Nova' ? 'a' : 'o'} ${ARTIGO[m.item.tipo][1]} “${m.nome}”? Clique nele.`

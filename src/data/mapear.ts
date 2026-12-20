@@ -136,6 +136,6 @@ export function guardarTela(telas: TelaSis[], l: Leitura, agora: number, hrefs?:
   return { telas: [...telas, { id, title: tituloTela(l), url: l.url, mapa }], id, nova: true };
 }
 /** Sinal de que o sistema pediu login de novo no meio do levantamento. */
-export const pareceLogin = (url: string) => { try { return /(^|\/)(login|signin|sign-in|entrar|auth|sso|acesso)(\/|$|\?)/i.test(new URL(url).pathname); } catch { return false; } };
+export const pareceLogin = (url: string) => { try { return /(^|\/)(log[-_]?in|log[-_]?on|sign[-_]?in|entrar|auth|sso|acesso|sessions?\/new)(\/|$|\?)/i.test(new URL(url).pathname); } catch { return false; } };
 export const tituloTela = (l: { titulo: string; nomeDoc?: string; url: string }) => (l.titulo || l.nomeDoc || (() => { try { return new URL(l.url).pathname; } catch { return 'Tela'; } })()).slice(0, 60);
 export const contagem = (telas: TelaSis[]) => ({ telas: telas.length, itens: telas.reduce((s, t) => s + t.mapa.itens.length, 0) });

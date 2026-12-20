@@ -32,6 +32,8 @@ const srv = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x');
   if (u.pathname === '/acao') { acoes += 1; r.end('ok'); return; }
   if (u.pathname !== '/favicon.ico') visitas.push(u.pathname);
+  if (versao === 0 && u.pathname !== '/entrar') { r.statusCode = 302; r.setHeader('location', '/entrar'); r.end(); return; } // sessão vencida: tudo desvia para o login
+  if (u.pathname === '/entrar') { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end('<!doctype html><title>Entrar</title><h1>Entrar</h1><form><input aria-label="Usuário"><input type="password" aria-label="Senha"><button>Entrar</button></form>'); return; }
   const pg = paginas()[/^\/clientes\/\d+$/.test(u.pathname) ? '/clientes/:id' : u.pathname];
   r.setHeader('content-type', 'text/html; charset=utf-8');
   if (!pg) { r.statusCode = 404; r.end(`<!doctype html><title>Não encontrada</title>${menu()}<h1>Página não encontrada</h1>`); return; }
@@ -74,6 +76,18 @@ try {
   // 2. refazer sem o sistema mudar: continua sem boletim (números e nada mais mudaram)
   const m1b = await levantar();
   ok(!/O sistema mudou/.test(m1b) && await live.locator('.live-bol').count() === 0, 'refazer sem mudança não pode gerar boletim: ' + m1b);
+
+  // 2b. sessão vencida no meio do caminho: o levantamento para e não estraga o mapa
+  versao = 0;
+  await live.getByRole('button', { name: 'Fechar aviso' }).click({ timeout: 800 }).catch(() => {});
+  await live.getByRole('button', { name: 'Mapear sistema' }).click();
+  await live.getByRole('menuitem', { name: /O sistema inteiro/ }).click();
+  await live.locator('.live-banner.conf').waitFor({ timeout: 30000 });
+  const mv = await live.locator('.live-banner.conf').innerText();
+  ok(/pode ter pedido login de novo/.test(mv) && /Nada foi alterado/.test(mv), 'com a sessão vencida devia parar e avisar: ' + mv);
+  ok(await live.getByRole('button', { name: /^Manual \(5\)/ }).count() === 1 && await live.locator('.live-bol').count() === 0, 'sessão vencida não pode mexer no manual nem criar boletim');
+  versao = 1;
+  await live.getByLabel('Endereço').fill(url); await page.keyboard.press('Enter'); await page.waitForTimeout(2000);
 
   // 3. o sistema atualiza
   versao = 2;

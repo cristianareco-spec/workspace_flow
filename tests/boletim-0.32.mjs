@@ -34,7 +34,12 @@ t('deixou de ser obrigatório', /deixou de ser obrigatório/.test(b.compararTela
 const m8 = b.compararTela(mapa([it('A', 'botao', { x: 0.8 }), it('Salvar')]), mapa([it('Salvar'), it('CEP', 'campo', { obrigatorio: true }), it('Filtros', 'botao'), it('B2', 'botao', { regiao: 'topo' })]));
 t('ordem: o que é novo primeiro, o que saiu por último', m8[0].tipo === 'novo' && m8[m8.length - 1].tipo === 'saiu');
 // repetidos: dois botões com o mesmo nome
-t('nomes repetidos casam um a um', tipos(b.compararTela(mapa([it('Editar'), it('Editar')]), mapa([it('Editar'), it('Editar'), it('Editar')]))) === 'novo:Editar');
+t('botão repetido por linha (Editar em cada linha) é dado, não mudança', b.compararTela(mapa([it('Editar'), it('Editar')]), mapa([it('Editar'), it('Editar'), it('Editar')])).length === 0 && b.dadosMudaram(mapa([it('Editar'), it('Editar')]), mapa([it('Editar'), it('Editar'), it('Editar')])));
+t('lista que cresce de 10 para 25 linhas não gera 15 botões novos', b.compararTela(mapa(Array.from({ length: 10 }, () => it('Editar'))), mapa([...Array.from({ length: 25 }, () => it('Editar')), it('Importar')])).map((m) => m.nome).join('|') === 'Importar');
+t('um segundo botão com nome que já existia é novo', tipos(b.compararTela(mapa([it('Salvar')]), mapa([it('Salvar'), it('Salvar')]))) === 'novo:Salvar');
+t('botão que vira link com o mesmo nome não é mudança', b.compararTela(mapa([it('Relatórios', 'botao')]), mapa([it('Relatórios', 'link')])).length === 0);
+t('três atalhos novos no conteúdo são mudança (não são linhas de lista)', tipos(b.compararTela(mapa([it('Salvar')]), mapa([it('Salvar'), it('Fiscal', 'link'), it('Estoque', 'link'), it('Compras', 'link')]))) === 'novo:Fiscal|novo:Estoque|novo:Compras');
+t('lista que só cresceu (linhas levam à mesma ficha) é dado', b.compararTela(mapa([it('Ana', 'link', { leva: 'f' })]), mapa([it('Ana', 'link', { leva: 'f' }), it('Bia', 'link', { leva: 'f' }), it('Caio', 'link', { leva: 'f' }), it('Duda', 'link', { leva: 'f' })])).length === 0);
 // lista de dados: linhas que mudam todo dia não são mudança do sistema
 const linhas = (nomes) => nomes.map((x) => it(x, 'link'));
 const m9 = b.compararTela(mapa([...linhas(['Ana Lima', 'Bruno Sá', 'Carla Reis', 'Davi Luz']), it('Novo')]), mapa([...linhas(['Eva Sol', 'Fábio Rui', 'Gil Paz', 'Hugo Mar']), it('Novo'), it('Importar')]));
@@ -72,9 +77,29 @@ t('mudança repetida no menu aparece uma vez, dizendo em quantas telas', bg.tela
 t('dispensar a mudança geral tira de todas as telas', b.compararSistema({ em: 1, telas: g1 }, g2, { fora: [bg.telas[0].mudancas[0].k] }).telas.map((x) => x.title).join('|') === 'B');
 t('link que troca no mesmo lugar do menu não é troca de nome (leva a outro lugar)', tipos(b.compararTela(mapa([it('Pedidos', 'link', { regiao: 'menu' })]), mapa([it('Estoque', 'link', { regiao: 'menu' })]))) === 'novo:Estoque|saiu:Pedidos');
 
+// tirar a tela inteira do boletim
+t('tirar do boletim uma tela que mudou', b.compararSistema({ em: 1000, telas: v1 }, v2, { fora: [bol.telas[2].k] }).telas.map((x) => x.title).join('|') === 'Estoque|Painel|Antiga');
+t('tirada a primeira tela, a mudança geral do menu passa para a seguinte', b.compararSistema({ em: 1, telas: g1 }, g2, { fora: [bg.telas[0].k] }).telas.map((x) => `${x.title}:${x.mudancas.map((m) => m.nome).join('+')}`).join('|') === 'B:Estoque+Importar');
+t('texto apagado pelo instrutor fica apagado', b.compararSistema({ em: 1000, telas: v1 }, v2, { notas: { [kRen]: '' } }).telas[2].mudancas.find((m) => m.tipo === 'renomeado').texto === '');
+
+// ---------- qual tela saiu de verdade ----------
+const cf = (id, codigo, destino, chave = `${O}/${id}`) => ({ id, chave, codigo, destino: destino ?? chave });
+t('404 é tela que saiu', [...b.quemSaiu([cf('a', 404), cf('b', 200)], 6).fora].join() === 'a');
+t('410 também; 401, 403 e 500 não dizem nada', [...b.quemSaiu([cf('a', 410), cf('b', 403), cf('c', 500), cf('d', 401)], 8).fora].join() === 'a');
+t('um desvio para outra tela: saiu', [...b.quemSaiu([cf('a', 200, O + '/inicio')], 6).fora].join() === 'a');
+const exp = b.quemSaiu([cf('a', 200, O + '/users/sign_in'), cf('b', 200, O + '/users/sign_in'), cf('c', 200, O + '/users/sign_in')], 6);
+t('várias telas desviadas para o mesmo lugar: parece sessão vencida, nenhuma é marcada', exp.fora.size === 0 && exp.duvida === 3);
+t('desvio para tela de login nunca marca', b.quemSaiu([cf('a', 200, O + '/login')], 6).fora.size === 0 && b.quemSaiu([cf('a', 200, O + '/login')], 6).duvida === 1);
+t('ficha de um registro (endereço com número) não é marcada: o registro pode ter sido apagado', b.quemSaiu([cf('a', 404, undefined, O + '/clientes/:id')], 6).fora.size === 0);
+t('mais da metade do sistema sumindo de uma vez: desconfia e não marca', b.quemSaiu([cf('a', 404), cf('b', 404), cf('c', 404), cf('d', 404)], 6).fora.size === 0 && b.quemSaiu([cf('a', 404), cf('b', 404), cf('c', 404), cf('d', 404)], 6).duvida === 4);
+t('tela que abriu normal não entra', b.quemSaiu([cf('a', 200), cf('b', 0)], 6).fora.size === 0 && b.quemSaiu([cf('a', 200)], 6).duvida === 0);
+const mp = await import('../src/data/mapear.ts');
+t('endereços de login conhecidos', ['/users/sign_in', '/Account/LogOn', '/login', '/auth/realms/x', '/entrar', '/session/new', '/log-in'].every((u) => mp.pareceLogin(O + u)) && !mp.pareceLogin(O + '/clientes') && !mp.pareceLogin(O + '/logistica'));
+
 // ---------- quando guardar a referência ----------
 t('primeiro levantamento não cria referência', b.referencia(undefined, [], v1) === undefined);
 t('refazer sem mudança não cria referência', b.referencia(undefined, v1, v1.map((x) => ({ ...x, mapa: { ...x.mapa, em: 5000 } }))) === undefined);
+t('levantar mais telas (sem nada mudar) não é atualização do sistema', b.referencia(undefined, [v1[0]], v1) === undefined);
 const ref = b.referencia(undefined, v1, v2);
 t('sistema mudou: o mapa de antes vira referência', ref && ref.telas === v1 && ref.em === 1000);
 t('referência que já existe não é trocada (as mudanças vão se somando)', b.referencia(ref, v2, [...v2, tela('Nova', '/nova', [it('Z')], 3000)]) === ref);
@@ -90,6 +115,7 @@ t('prova só com o que é novo ou mudou e dá para clicar', pr.length === 3 && p
 t('pergunta de troca de nome não entrega o nome novo', (() => { const p = pr.find((x) => x.tipo === 'renomeado'); return /Novo cliente/.test(p.frase) && !/Cadastrar/.test(p.frase); })());
 t('pergunta de novo cita o nome', /“Importar”/.test(pr.find((x) => x.alvo && x.tipo === 'novo' && /Importar/.test(x.frase))?.frase ?? ''));
 t('prova tem limite', b.perguntas(b.compararSistema({ em: 1, telas: [tela('G', '/g', [])] }, [tela('G', '/g', Array.from({ length: 30 }, (_, i) => it(`Botão ${String.fromCharCode(65 + i)}x`, 'botao', { x: i / 40 })), 2)])).length === 10);
+t('não pergunta por um nome que aparece duas vezes na tela (não dá para saber qual)', b.perguntas(b.compararSistema({ em: 1, telas: [tela('G', '/g', [it('Salvar')])] }, [tela('G', '/g', [it('Salvar'), it('Salvar')], 2)])).length === 0);
 t('seção nova não vira pergunta de clique', b.perguntas(b.compararSistema({ em: 1, telas: [tela('G', '/g', [it('A')])] }, [tela('G', '/g', [it('A'), it('Resumo fiscal', 'secao')], 2)])).length === 0);
 t('avaliação da prova', b.nota(5, 5, 0).passou && b.nota(5, 4, 1).passou === true && !b.nota(5, 2, 6).passou && /5 de 5/.test(b.nota(5, 5, 0).frase));
 

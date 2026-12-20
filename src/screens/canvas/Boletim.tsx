@@ -3,7 +3,7 @@
  * A tela responde a uma pergunta só: "o que eu preciso avisar à equipe?". Por isso mostra apenas as telas
  * que mudaram, com o antes e o agora lado a lado, e deixa o instrutor reescrever ou dispensar cada ponto.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/ui';
 import { desktop, exportText } from '../../platform';
 import { NOME_MUD, compararSistema, perguntas, vazio, type AjustesBol, type BolTela, type Mudanca, type Referencia } from '../../data/boletim';
@@ -26,7 +26,7 @@ function Foto({ lado, t, quando, foco, onFoco }: { lado: 'antes' | 'agora'; t: B
       <div className="bo-foto">
         <img src={m.foto} alt={`${lado === 'antes' ? 'Tela antes' : 'Tela agora'}: ${t.title}`} draggable={false} />
         {t.mudancas.map((x, k) => { const i = lado === 'antes' ? x.antes : x.item; if (!i || (lado === 'antes' && x.tipo === 'regra')) return null;
-          return <button key={x.k} data-mk={x.k} className={`bo-mk ${COR_MUD(x.tipo)}${foco === x.k ? ' on' : ''}${i.w > 0.45 ? ' larga' : ''}`} style={caixa(i)} title={`${NOME_MUD[x.tipo]}: ${x.nome}`} onClick={() => onFoco(x.k)}><b>{k + 1}</b></button>; })}
+          return <button key={x.k} data-mk={x.k} className={`bo-mk ${COR_MUD(x.tipo)}${foco === x.k ? ' on' : ''}${i.w > 0.45 ? ' larga' : ''}`} style={caixa(i)} title={`${NOME_MUD[x.tipo]}: ${x.nome}`} aria-label={`Ponto ${k + 1}, ${NOME_MUD[x.tipo]}: ${x.nome}`} onClick={() => onFoco(x.k)}><b>{k + 1}</b></button>; })}
       </div>
     </figure>
   );
@@ -42,6 +42,9 @@ export function Boletim({ nome, base, telas, ajustes, autor, onAjustes, onConclu
   const tela = bol.telas.find((t) => t.k === sel) ?? bol.telas[0];
   const nProva = useMemo(() => perguntas(bol).length, [bol]);
   const fora = ajustes.fora ?? [];
+  const raiz = useRef<HTMLDivElement>(null); const btConcluir = useRef<HTMLButtonElement>(null);
+  useEffect(() => { raiz.current?.focus(); }, []);
+  useEffect(() => { if (concluindo) btConcluir.current?.focus(); }, [concluindo]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true); }, [onClose]);
   // ao escolher um ponto, as duas fotos rolam até ele
   useEffect(() => { if (!foco) return; document.querySelectorAll<HTMLElement>(`.bo-foto [data-mk="${CSS.escape(foco)}"]`).forEach((mk) => { const c = mk.closest<HTMLElement>('.bo-fig'); if (c) c.scrollTop = Math.max(0, mk.offsetTop - c.clientHeight / 2); }); }, [foco]);
@@ -72,7 +75,7 @@ export function Boletim({ nome, base, telas, ajustes, autor, onAjustes, onConclu
   const t = bol.total;
   const nums: [number, string, string][] = [[t.telasMudaram, t.telasMudaram === 1 ? 'tela mudou' : 'telas mudaram', 'mudou'], [t.telasNovas, t.telasNovas === 1 ? 'tela nova' : 'telas novas', 'novo'], [t.novo, t.novo === 1 ? 'elemento novo' : 'elementos novos', 'novo'], [t.renomeado + t.movido + t.regra, 'nome, lugar ou regra', 'mudou'], [t.saiu + t.telasSairam, t.saiu + t.telasSairam === 1 ? 'saiu' : 'saíram', 'saiu']];
   return (
-    <div className="ms bo" role="dialog" aria-label="Boletim de atualização">
+    <div className="ms bo" role="dialog" aria-modal="true" aria-label="Boletim de atualização" tabIndex={-1} ref={raiz}>
       <div className="ms-top">
         <Icon name="flag" size={18} />
         <div className="ms-nome"><b>O que mudou no {nome || 'sistema'}</b><span>De {dia(bol.de)} para {dia(bol.para)} · {bol.iguais} {bol.iguais === 1 ? 'tela igual ficou' : 'telas iguais ficaram'} de fora</span></div>
@@ -86,7 +89,7 @@ export function Boletim({ nome, base, telas, ajustes, autor, onAjustes, onConclu
       {concluindo && (
         <div className="bo-confirma" role="alertdialog" aria-label="Concluir o boletim">
           <span><b>Concluir o boletim?</b> A comparação com {dia(bol.de)} é descartada{t.telasSairam ? `, ${t.telasSairam === 1 ? 'a tela que saiu deixa' : 'as telas que saíram deixam'} o manual` : ''} e o mapa de agora vira a referência. Exporte antes, se ainda não exportou.</span>
-          <button className="btn p" onClick={onConcluir}>Concluir boletim</button><button className="btn g" onClick={() => setConcluindo(false)}>Voltar</button>
+          <button className="btn p" ref={btConcluir} onClick={onConcluir}>Concluir boletim</button><button className="btn g" onClick={() => setConcluindo(false)}>Voltar</button>
         </div>
       )}
       <div className="bo-body">
@@ -105,7 +108,7 @@ export function Boletim({ nome, base, telas, ajustes, autor, onAjustes, onConclu
           {fora.length > 0 && <button className="bo-volta" onClick={() => onAjustes({ ...ajustes, fora: [] })}>Trazer de volta {fora.length === 1 ? 'o ponto dispensado' : `os ${fora.length} pontos dispensados`}</button>}
         </aside>
         {!tela ? (
-          <div className="bo-vazio"><Icon name="check" size={28} /><b>Nenhuma mudança</b><p>As telas levantadas estão iguais às de {dia(bol.de)}. Quando o sistema atualizar, use “Mapear sistema” de novo: o que mudar aparece aqui.</p></div>
+          <div className="bo-vazio"><Icon name="check" size={28} /><b>{fora.length ? 'Nada no boletim' : 'Nenhuma mudança'}</b><p>{fora.length ? 'Você tirou todos os pontos. Use “Trazer de volta”, à esquerda, se foi sem querer.' : `As telas levantadas estão iguais às de ${dia(bol.de)}. Quando o sistema atualizar, use “Mapear sistema” de novo: o que mudar aparece aqui.`}</p></div>
         ) : (<>
           <div className="bo-meio">
             <header className="bo-hd"><em className={`bo-tg ${ESTADO[tela.estado][1]}`}>{ESTADO[tela.estado][0]}</em><h3>{tela.title}</h3>

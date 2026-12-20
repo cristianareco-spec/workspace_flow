@@ -10,7 +10,7 @@ import type { Treino } from '../../data/types';
 import { chaveTela, contagem, escolherLinks, guardarTela, ligarTelas, pareceLogin, perigoso, type Leitura } from '../../data/mapear';
 import { ManualSistema } from './ManualSistema';
 import { Boletim } from './Boletim';
-import { compararSistema, concluir, marcarFora, referencia, resumoBoletim, vazio } from '../../data/boletim';
+import { compararSistema, concluir, marcarFora, quemSaiu, referencia, resumoBoletim, vazio, type Conferida } from '../../data/boletim';
 import type { TelaSis } from '../../data/types';
 
 /** Nome do sistema para o manual: o nome que a pessoa deu ao elemento ou, se não deu, o endereço do sistema. */
@@ -299,7 +299,12 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     setMapa({ feitas: 0, fila: 0, nome: 'esta tela' });
     try {
       // Sistema inteiro: pede a tela inicial de novo, para levantar o que está no ar agora e não o que ficou aberto.
-      if (tudo && inicio && /^https?:/i.test(inicio)) { try { await desktop.live.ir(id, inicio, { recarregar: true }); } catch { /* segue com a tela como está */ } }
+      if (tudo && inicio && /^https?:/i.test(inicio)) {
+        let r: { url: string; mesma: boolean } | null = null;
+        try { r = await desktop.live.ir(id, inicio, { recarregar: true }); } catch { /* endereço que o Trama não recarrega: segue com a tela como está */ }
+        // Se o sistema devolveu outra tela (quase sempre o login, com a sessão vencida), para aqui: levantar assim estragaria o mapa.
+        if (r && (!r.mesma || chaveTela(r.url) !== chaveTela(inicio))) { setConfMsg('Não deu para levantar: ao recarregar, o sistema abriu outra tela (pode ter pedido login de novo). Entre no sistema, volte à tela inicial e mande mapear outra vez. Nada foi alterado.'); return; }
+      }
       for (let n = 0; n < (tudo ? LIMITE_TELAS : 1); n += 1) {
         if (pararMapa.current) { aviso = ' Você parou o levantamento.'; break; }
         const l = await desktop.live.mapa(id);
@@ -331,7 +336,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
       // Telas que já estavam no mapa e o menu não levou até elas: confere uma a uma pelo endereço.
       // Se o sistema não abre mais (erro ou desvio para outra tela), ela saiu do sistema e entra no boletim.
       if (tudo && !aviso && !pararMapa.current) {
-        const sumidas = new Set<string>();
+        const conf: Conferida[] = [];
         for (const t of lista) {
           const ch = chaveTela(t.url);
           if (vistas.has(ch) || pararMapa.current) continue;
@@ -339,14 +344,20 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
           setMapa({ feitas: vistas.size, fila: 0, nome: t.title });
           try {
             const r = await desktop.live.ir(id, t.url);
-            if (!r.mesma || (pareceLogin(r.url) && !pareceLogin(t.url))) { aviso = ' O sistema pediu login de novo: entre outra vez e continue o levantamento.'; break; }
-            if ((r.codigo ?? 0) >= 400 || chaveTela(r.url) !== ch) { sumidas.add(t.id); continue; }
+            if (!r.mesma) { aviso = ' O sistema pediu login de novo: entre outra vez e continue o levantamento.'; break; }
+            if ((r.codigo ?? 0) >= 400 || chaveTela(r.url) !== ch) { conf.push({ id: t.id, chave: ch, codigo: r.codigo ?? 0, destino: r.url }); continue; }
             const l = await desktop.live.mapa(id);
-            if (chaveTela(l.url) !== ch) { sumidas.add(t.id); continue; }
+            if (chaveTela(l.url) !== ch) { conf.push({ id: t.id, chave: ch, codigo: 0, destino: l.url }); continue; }
             vistas.add(ch); lista = guardarTela(lista, l as unknown as Leitura, Date.now(), hrefs).telas; refeitas += 1;
           } catch { /* endereço recusado por segurança ou fora do ar: fica como estava */ }
         }
-        if (!aviso && !pararMapa.current) lista = marcarFora(lista, sumidas, Date.now());
+        if (!aviso && !pararMapa.current) {
+          // Na dúvida, não marca: tela marcada como saída deixa o manual quando o boletim é concluído.
+          const s = quemSaiu(conf, lista.length);
+          const naoConferidas = new Set(conf.filter((c) => !s.fora.has(c.id)).map((c) => c.id));
+          lista = marcarFora(lista, s.fora, Date.now()).map((t) => (naoConferidas.has(t.id) ? lista.find((x) => x.id === t.id)! : t));
+          if (s.duvida) aviso = ` ${s.duvida} ${s.duvida === 1 ? 'tela do mapa não abriu' : 'telas do mapa não abriram'} como antes (sessão vencida, registro apagado ou sem permissão). Na dúvida, ${s.duvida === 1 ? 'ficou' : 'ficaram'} no manual como ${s.duvida === 1 ? 'estava' : 'estavam'}: se ${s.duvida === 1 ? 'saiu' : 'saíram'} mesmo do sistema, tire pelo Manual.`;
+        }
       }
       lista = ligarTelas(lista, hrefs);
       const base = referencia(data.base, antes, lista);
@@ -727,7 +738,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
                 </div>
               )}
             </span>
-            {data.base && bolAtual && <button className="btn g live-bol" onClick={() => setBoletim(true)} title="O que mudou no sistema desde o levantamento anterior: só as telas que mudaram, com antes e depois, e uma prova rápida para a equipe"><Icon name="flag" />Boletim{bolAtual.telas.length ? ` (${bolAtual.telas.length})` : ''}</button>}
+            {data.base && bolAtual && <button className="btn g live-bol" disabled={!!mapa} onClick={() => setBoletim(true)} title="O que mudou no sistema desde o levantamento anterior: só as telas que mudaram, com antes e depois, e uma prova rápida para a equipe"><Icon name="flag" />Boletim{bolAtual.telas.length ? ` (${bolAtual.telas.length})` : ''}</button>}
             {telas.length > 0 && <button className="btn g" onClick={() => setManual(true)} title="Revisar os textos e exportar em HTML, PDF ou Word"><Icon name="book" />Manual ({telas.length})</button>}
             <button className={`btn ${ruins ? 'warn' : 'g'}`} disabled={!desktop?.live.check || wc == null || checking} onClick={() => conferir()} title={`Confere se cada explicação ainda aponta para um botão que existe. ${haQuanto(tab?.conf?.em ?? 0, Date.now())}.`}><Icon name="check" />{checking ? 'Conferindo…' : ruins ? `Conferir (${ruins})` : 'Conferir'}</button>
           </>

@@ -28,7 +28,7 @@ function figura(lado: 'antes' | 'agora', t: BolTela, fotos: Fotos, quando: numbe
     if (!i || (lado === 'antes' && x.tipo === 'regra')) return '';
     return `<span class="mk mk-${COR_MUD(x.tipo)}${i.w > 0.45 ? ' larga' : ''}" data-m="${k + 1}" style="${caixa(i)}"><b>${k + 1}</b></span>`;
   }).join('');
-  return `<figure class="${lado}"><figcaption><b>${lado === 'antes' ? 'Antes' : 'Agora'}</b> ${dia(quando)}</figcaption><div class="fig-in">${src ? `<img src="${src}" alt="${lado === 'antes' ? 'Tela antes da atualização' : 'Tela depois da atualização'}: ${esc(t.title)}">${marcas}` : '<p class="sem-foto">Foto não disponível.</p>'}</div></figure>`;
+  return `<figure class="${lado}"><figcaption><b>${lado === 'antes' ? 'Antes' : 'Agora'}</b> ${dia(quando)}</figcaption><div class="fig-in">${src ? `<img src="${esc(src)}" alt="${lado === 'antes' ? 'Tela antes da atualização' : 'Tela depois da atualização'}: ${esc(t.title)}">${marcas}` : '<p class="sem-foto">Foto não disponível.</p>'}</div></figure>`;
 }
 function telaHtml(t: BolTela, b: Boletim, fotos: Fotos): string {
   const lista = t.mudancas.map((m, k) => `<li class="mu mu-${COR_MUD(m.tipo)}" data-m="${k + 1}"><span class="n">${k + 1}</span><div><div class="mu-h"><span class="tg tg-${COR_MUD(m.tipo)}">${NOME_MUD[m.tipo]}</span><b>${m.de ? `<s>${esc(m.de)}</s> → ` : ''}${esc(m.nome)}</b></div><p>${texto(m.texto)}</p></div></li>`).join('');
