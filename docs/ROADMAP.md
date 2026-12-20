@@ -225,6 +225,15 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.29 — Sessões dos agentes e segundo reteste (em preparo, não publicada)
+
+Veio do ramo `claude/sessoes-locais` (PR 1, feito pela conversa de QA e revisado aqui).
+- Feito: card "Sessões dos agentes" (conversas do Claude Code, Codex, Gemini CLI, Cursor Agent e Antigravity lidas do disco, só leitura; chat, arquivos mexidos, retomar no terminal com modelo e esforço); "Rodar agora" roda de novo no mesmo terminal quando o servidor parou; a Interface volta para a espera quando o servidor cai; navegador do Trama mostra "servidor parado" em vez de página branca; Projeto ao vivo só registra mudança real e distingue Criou / Mudou / Removido; aviso de gerenciador ausente no terminal e no card Comandos.
+- Revisão de segurança: o card não recebe caminho de arquivo do quadro (só agente + id validado); o id e o modelo passam por expressão estrita antes de virar linha de terminal; saídas de ferramentas não entram no chat; nada sai do computador; o texto é exibido como texto (sem HTML).
+- Atenção: o card mostra trechos de código que os agentes editaram (antes/depois). Fica só na tela, não é gravado no quadro nem exportado.
+- Falta conferir no app do Windows: o que o QA ainda não retestou depois de juntar (ele testou no próprio ramo).
+- As correções equivalentes que estavam neste ramo foram desfeitas (commit de reversão) para ficar com uma versão só.
+
 ## 0.28 — Reteste do QA (publicada na 0.28.0)
 
 Reteste da 0.27.0 no Windows (19/12): D1, D2, D6, D7, D8 e D9 passaram.

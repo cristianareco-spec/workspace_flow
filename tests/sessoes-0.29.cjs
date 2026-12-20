@@ -64,7 +64,7 @@ put(path.join(home, '.codex', 'sessions', '2026', '12', '19', 'rollout-2026-12-1
 /* Gemini CLI: ~/.gemini/tmp/<hash>/.project_root + chats/session-*.jsonl */
 const G1 = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 fs.mkdirSync(path.join(home, '.gemini', 'tmp', 'abc123'), { recursive: true });
-fs.writeFileSync(path.join(home, '.gemini', 'tmp', 'abc123', '.project_root'), proj.toLowerCase());
+fs.writeFileSync(path.join(home, '.gemini', 'tmp', 'abc123', '.project_root'), process.platform === 'win32' ? proj.toLowerCase() : proj);
 put(path.join(home, '.gemini', 'tmp', 'abc123', 'chats', 'session-2026-12-19T09-00-aaaa.jsonl'), [
   { sessionId: G1, projectHash: 'abc123', startTime: iso(300), lastUpdated: iso(290), kind: 'main' },
   { id: 'm1', type: 'user', content: [{ text: 'Explique o projeto' }], timestamp: iso(300) },
