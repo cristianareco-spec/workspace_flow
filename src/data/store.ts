@@ -203,7 +203,16 @@ export const useTrama = create<State>()(
         return { chats: { ...s.chats, [scope]: t.msgs }, chatHistory: { ...s.chatHistory, [scope]: cur.length ? [{ at: Date.now(), title: (first?.shown ?? first?.text ?? 'Conversa').slice(0, 70), msgs: cur }, ...rest] : rest } };
       }),
     }),
-    { name: `${config.name.toLowerCase().replace(/\W+/g, '-')}:v1`, storage: createJSONStorage(() => storage) },
+    {
+      name: `${config.name.toLowerCase().replace(/\W+/g, '-')}:v1`, storage: createJSONStorage(() => storage),
+      // Trabalho de novelo que ficou "rodando" quando o app fechou não volta sozinho: vira revisão (se mudou algo) ou parado.
+      onRehydrateStorage: () => (s) => {
+        for (const t of s?.trabalhos ?? []) if (t.status === 'rodando' || t.status === 'esperando') {
+          const { pergunta: _p, ...resto } = t; void _p;
+          s!.salvarTrabalho({ ...resto, status: Object.keys(t.reg ?? {}).length ? 'revisao' : 'parado', fim: t.fim ?? Date.now(), resposta: t.resposta ?? 'O app foi fechado no meio deste trabalho.' });
+        }
+      },
+    },
   ),
 );
 

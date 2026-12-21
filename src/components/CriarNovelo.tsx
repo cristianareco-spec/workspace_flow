@@ -78,7 +78,7 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                 <div className="nv-formatos" role="group" aria-label="Formato">
                   {FORMATOS.map((f, i) => {
                     const on = n.avatar.bicho === f.bicho && n.avatar.forma === f.forma && n.avatar.textura === f.textura;
-                    return <button key={i} type="button" className={on ? 'on' : ''} aria-pressed={on} aria-label={`Formato ${i + 1}`} onClick={() => set({ avatar: { ...n.avatar, ...f } })}><NoveloAvatar a={{ ...n.avatar, ...f, acessorio: 'nenhum' }} tam={44} /></button>;
+                    return <button key={i} type="button" className={on ? 'on' : ''} aria-pressed={on} aria-label={`Formato ${i + 1}`} onClick={() => set({ avatar: { ...n.avatar, ...f } })}><NoveloAvatar a={{ ...n.avatar, ...f, acessorio: 'nenhum' }} tam={44} quieto /></button>;
                   })}
                 </div>
                 <div className="nv-contrato nv-rapido-campos">
@@ -102,7 +102,7 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                   <small className="t3">Ou comece por uma sugestão</small>
                   <div>{OFICIOS.filter((o) => o.id !== 'proprio' && o.pronto).map((o) => (
                     <button key={o.id} type="button" className="nv-cri-modelo" aria-label={`Sugestão ${o.nome}`} onClick={() => setN({ ...doModelo(o.id, n.id, me), nome: n.nome.trim() || `${MARCA_BOT.Um} ${o.nome}`, funcao: o.faz })}>
-                      <NoveloAvatar a={o.avatar} tam={36} /><span><b>{o.nome}</b></span>
+                      <NoveloAvatar a={o.avatar} tam={36} quieto /><span><b>{o.nome}</b></span>
                     </button>
                   ))}</div>
                 </div>}

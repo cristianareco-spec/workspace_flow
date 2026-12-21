@@ -8,9 +8,9 @@
 import { create } from 'zustand';
 import { desktop, type AgentId, type ChatMsg, type Provider } from '../platform';
 import { useTrama } from '../data/store';
-import { decidir, desfazer, embrulharDeFora, ferramentasDe, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Trabalho } from '../data/novelos';
+import { decidir, desfazer, embrulharDeFora, espacoDe, ferramentasDe, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Trabalho } from '../data/novelos';
 import { live } from './live';
-import { runTool } from './tools';
+import { miniaturas, runTool } from './tools';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const hex32 = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -58,7 +58,7 @@ export async function motorDo(n: Pick<Novelo, 'motor'>): Promise<MotorPronto | {
 }
 
 /* ---------- Estado de um trabalho em andamento ---------- */
-type Ctx = { t: Trabalho; n: Novelo; espaco: string; leuDeFora: boolean; reg: Registro };
+type Ctx = { t: Trabalho; n: Novelo; espaco: string; leuDeFora: boolean; reg: Registro; urlsLivres: string[] };
 const hoje = () => new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 const salvar = (t: Trabalho) => useTrama.getState().salvarTrabalho(t);
 const passo = (t: Trabalho, p: Omit<Passo, 'at'>): Trabalho => ({ ...t, passos: [...t.passos, { ...p, at: Date.now() }].slice(-200) });
@@ -97,7 +97,7 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
     c.t = passo(c.t, { tipo: 'negado', texto: `Cards de ${MARCA_BOT.uns} não podem ser mexidos por ${MARCA_BOT.uns}.`, ferramenta: nome }); salvar(c.t);
     return { ok: false, texto: `Negado: cards de ${MARCA_BOT.uns} só a pessoa mexe.` };
   }
-  const dec = decidir(c.n, { passos: c.t.usados.passos, tokens: c.t.usados.tokens, leuDeFora: c.leuDeFora }, nome, args, c.espaco);
+  const dec = decidir(c.n, { passos: c.t.usados.passos, tokens: c.t.usados.tokens, leuDeFora: c.leuDeFora, urlsLivres: c.urlsLivres }, nome, args, c.espaco);
   if (dec.acao === 'negar') {
     c.t = passo(c.t, { tipo: 'negado', texto: dec.motivo, ferramenta: nome }); salvar(c.t);
     return { ok: false, texto: `Negado pelo contrato: ${dec.motivo}` };
@@ -114,19 +114,24 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
       return { ok: false, texto: 'A pessoa recusou esta ação. Siga sem ela e conte no relatório final.' };
     }
   }
-  const antes = retrato();
+  // Só o espaço alvo entra no registro: o que você mexer em outro espaço enquanto a ferramenta roda continua seu.
+  const alvo = espacoDe(args) || c.espaco;
+  const doAlvo = (bs: ReturnType<typeof retrato>) => Object.fromEntries(Object.entries(bs).filter(([k]) => k === alvo || k.startsWith(alvo + '~')));
+  const antes = doAlvo(retrato());
   let res: { ok: boolean; texto: string };
+  // Telas criadas por um novelo não carregam a página sozinhas (seria abrir um endereço sem a trava).
+  miniaturas.bloqueadas++;
   try {
     const out = await runTool(nome, args, 'app');
     let texto = typeof out.output === 'string' ? out.output : JSON.stringify(out.output);
-    if (dec.risco === 'externo') { c.leuDeFora = true; texto = embrulharDeFora(texto); }
+    if (trazDeFora(nome)) { c.leuDeFora = true; texto = embrulharDeFora(texto); }
     c.t = passo(c.t, { tipo: 'ferramenta', texto: out.summary || nome, ferramenta: nome });
     res = { ok: true, texto: texto.slice(0, 120000) };
   } catch (e) {
     c.t = passo(c.t, { tipo: 'erro', texto: limpo(e), ferramenta: nome });
     res = { ok: false, texto: `Erro: ${limpo(e)}` };
-  }
-  c.reg = registrar(c.reg, antes, retrato());
+  } finally { miniaturas.bloqueadas--; }
+  c.reg = registrar(c.reg, antes, doAlvo(retrato()));
   c.t = { ...c.t, reg: c.reg };
   salvar(c.t);
   return res;
@@ -158,7 +163,7 @@ async function executar(t0: Trabalho, contexto?: string): Promise<Trabalho> {
   const st = useTrama.getState();
   const n = st.novelos.find((x) => x.id === t0.novelo);
   const esp = st.spaces.find((s) => s.id === t0.espaco);
-  const c: Ctx = { t: t0, n: n!, espaco: t0.espaco, leuDeFora: false, reg: {} };
+  const c: Ctx = { t: t0, n: n!, espaco: t0.espaco, leuDeFora: false, reg: {}, urlsLivres: urlsDoTexto(t0.pedido) };
   let token = '';
   const fim = (status: Trabalho['status'], resposta?: string) => {
     const mudou = Object.keys(c.reg).length > 0;

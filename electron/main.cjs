@@ -295,7 +295,9 @@ function startMcpBridge() {
     req.on('end', async () => {
       try {
         const { tool, args, novelo } = JSON.parse(body);
-        const result = await askRenderer(tool, args, typeof novelo === 'string' && /^[a-f0-9]{32}$/.test(novelo) ? novelo : '');
+        // Token de novelo presente mas fora do formato é erro: nunca cai no modo sem trava.
+        if (novelo != null && novelo !== '' && !(typeof novelo === 'string' && /^[a-f0-9]{32}$/.test(novelo))) throw new Error('Token de novelo inválido.');
+        const result = await askRenderer(tool, args, novelo || '');
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, result }));
       } catch (err) {
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: false, error: String(err.message ?? err) }));

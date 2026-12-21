@@ -168,7 +168,7 @@ export function normNovelo(n0: unknown): Novelo | null {
   const p = (n.perm ?? {}) as Record<string, unknown>;
   // Poderes escolhidos: só ferramentas que existem; o Fiscal continua só lendo (é ele quem revisa os outros).
   const poderes = Array.isArray(n.poderes)
-    ? [...new Set([...BASE, ...n.poderes.map(String)])].filter((f) => RISCO[f] && (of.id !== 'fiscal' || RISCO[f] === 'leitura'))
+    ? [...new Set([...BASE, ...n.poderes.map(String)])].filter((f) => Object.hasOwn(RISCO, f) && (of.id !== 'fiscal' || RISCO[f] === 'leitura'))
     : undefined;
   const lista = poderes ?? of.ferramentas;
   return {
@@ -206,7 +206,7 @@ function liberadas(n: Novelo): string[] {
   const o = oficio(n.oficio);
   if (!o) return [];
   return (n.poderes ?? o.ferramentas).filter((f) => {
-    const r = RISCO[f];
+    const r = Object.hasOwn(RISCO, f) ? RISCO[f] : undefined;
     if (!r) return false;
     if (r === 'escrita') return n.perm.escrever;
     if (r === 'apagar') return n.perm.escrever && n.perm.apagar !== 'nunca';
@@ -300,7 +300,11 @@ export function criarDoZero(id: string, agora: number, por?: string): Novelo {
 }
 
 /* ---------- A trava ---------- */
-export type EstadoTrabalho = { passos: number; tokens: number; leuDeFora: boolean };
+export type EstadoTrabalho = { passos: number; tokens: number; leuDeFora: boolean; /** Endereços que a própria pessoa escreveu no pedido (podem ser abertos sem perguntar). */ urlsLivres?: string[] };
+/** A ferramenta traz texto de fora do trama (página, tela de sistema, material enviado)? */
+export const trazDeFora = (f: string) => (Object.hasOwn(RISCO, f) && RISCO[f] === 'externo') || f === 'ler_material';
+/** Endereços http(s) escritos num texto, sem pontuação no fim. */
+export const urlsDoTexto = (t: string) => (String(t).match(/https?:\/\/[^\s<>"')\]]+/gi) ?? []).map((u) => u.replace(/[.,;:!?]+$/, ''));
 export type Decisao = { acao: 'rodar' | 'perguntar' | 'negar'; motivo: string; risco: Risco | 'desconhecido' };
 
 /** Espaço que uma chamada de ferramenta toca (ou '' quando não diz). */
@@ -311,7 +315,7 @@ export const espacoDe = (args: Record<string, unknown>) => String(args?.espaco_i
  * `chamadoEm` é o espaço onde a pessoa chamou o novelo (ele sempre pode trabalhar ali).
  */
 export function decidir(n: Novelo, est: EstadoTrabalho, ferramenta: string, args: Record<string, unknown>, chamadoEm: string): Decisao {
-  const risco = RISCO[ferramenta];
+  const risco = Object.hasOwn(RISCO, ferramenta) ? RISCO[ferramenta] : undefined;
   if (!risco) return { acao: 'negar', motivo: `A ferramenta "${ferramenta}" não existe no trama.`, risco: 'desconhecido' };
   if (!ferramentasDe(n).includes(ferramenta)) return { acao: 'negar', motivo: `O contrato de ${n.nome} não libera "${ferramenta}".`, risco };
   if (est.passos > n.maxPassos) return { acao: 'negar', motivo: `O orçamento de ${n.maxPassos} passos acabou.`, risco };
@@ -320,8 +324,19 @@ export function decidir(n: Novelo, est: EstadoTrabalho, ferramenta: string, args
   const liberados = new Set([chamadoEm, ...n.espacos].filter(Boolean));
   const tudo = n.espacos.includes(TODO_TRAMA);
   if (esp && !tudo && !liberados.has(esp)) return { acao: 'negar', motivo: `O espaço ${esp} está fora do contrato de ${n.nome}.`, risco };
-  if (risco === 'leitura' || risco === 'externo') return { acao: 'rodar', motivo: '', risco };
-  if (risco === 'fora') return { acao: 'perguntar', motivo: `${n.nome} quer criar um espaço novo ("${String(args.nome ?? '')}").`, risco };
+  // Sem espaço dito, desenhar_mapa criaria um espaço novo: isso é poder de "criar espaço", não de desenhar.
+  if (ferramenta === 'desenhar_mapa' && !esp) return { acao: 'negar', motivo: 'Diga em qual espaço desenhar (espaco_id). Criar espaço novo é outro poder.', risco };
+  if (risco === 'externo') {
+    const url = String(args?.url ?? '').trim();
+    if (url && !/^https?:\/\//i.test(url) && /^[a-z][a-z0-9+.-]*:/i.test(url)) return { acao: 'negar', motivo: 'Só endereços http ou https podem ser lidos.', risco };
+    // Depois de ler algo de fora, um endereço que a pessoa não escreveu pode ser um pedido da página, não seu.
+    if (est.leuDeFora && !(url && (est.urlsLivres ?? []).includes(url))) return { acao: 'perguntar', motivo: `${n.nome} já leu conteúdo de fora neste trabalho e quer abrir ${url || 'outra tela'}. Confirme se foi você quem pediu.`, risco };
+    return { acao: 'rodar', motivo: '', risco };
+  }
+  if (risco === 'leitura') return { acao: 'rodar', motivo: '', risco };
+  // Nome, saúde e andamento do espaço não têm prévia nem desfazer: sempre pergunta.
+  if (ferramenta === 'editar_espaco') return { acao: 'perguntar', motivo: `${n.nome} quer mudar os dados do espaço (nome, saúde ou andamento). Isso não tem desfazer.`, risco };
+  if (risco === 'fora') return { acao: 'perguntar', motivo: `${n.nome} quer criar um espaço novo ("${String(args.nome ?? '')}"). O espaço criado não entra no desfazer.`, risco };
   if (risco === 'apagar') return { acao: 'perguntar', motivo: `${n.nome} quer apagar ${quantos(args.ids)}. Apagar sempre pede a sua confirmação.`, risco };
   if (risco === 'codigo') return { acao: 'perguntar', motivo: ferramenta === 'rodar_projeto' ? `${n.nome} quer rodar o projeto.` : `${n.nome} quer editar o arquivo ${String(args.arquivo ?? '')}.`, risco };
   if (est.leuDeFora) return { acao: 'perguntar', motivo: `${n.nome} leu conteúdo de fora do trama neste trabalho. Por segurança, cada mudança depois disso pede a sua confirmação.`, risco };
@@ -420,9 +435,10 @@ export function desfazer(boards: Record<string, Board | undefined>, reg: Registr
         if (m.antes) trocar.set(id, m.antes); else tirar.add(id);
       } else if (m.antes && !agora) voltar.push(m.antes);
     }
-    // Filho de um elemento que vai embora vai junto (não fica card de pipe órfão).
+    // Um elemento criado pelo novelo que ganhou um filho que fica (posto por você, ou que você mexeu) também fica:
+    // desfazer nunca leva junto o que é seu.
     let mudou = true;
-    while (mudou) { mudou = false; for (const n of b.nodes) if (n.parentId && tirar.has(n.parentId) && !tirar.has(n.id)) { tirar.add(n.id); mudou = true; } }
+    while (mudou) { mudou = false; for (const n of b.nodes) if (n.parentId && tirar.has(n.parentId) && !tirar.has(n.id)) { tirar.delete(n.parentId); mantidos.push(n.parentId); mudou = true; } }
     let nodes = b.nodes.filter((n) => !tirar.has(n.id)).map((n) => trocar.get(n.id) ?? n);
     // Pai antes do filho, como o React Flow pede.
     voltar.sort((x, y) => (x.parentId ? 1 : 0) - (y.parentId ? 1 : 0));

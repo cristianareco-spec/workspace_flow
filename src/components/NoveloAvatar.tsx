@@ -94,19 +94,20 @@ export const NoveloAvatarSvg = memo(function NoveloAvatarSvg({ a, tam = 64, humo
   );
 });
 
-type Props = { a: Avatar; tam?: number; humor?: HumorNovelo; titulo?: string };
+/** quieto: miniatura parada (um quadro só), para listas com muitos bichinhos não pesarem. */
+type Props = { a: Avatar; tam?: number; humor?: HumorNovelo; titulo?: string; quieto?: boolean };
 /**
  * O novelo de pelúcia em 3D (pelo de verdade, olhos que seguem o mouse, pisca e muda de humor).
  * Sem WebGL, cai para o desenho em SVG. As classes nv-av e pc-{pelo} ficam iguais nos dois.
  */
-export const NoveloAvatar = memo(function NoveloAvatar({ a, tam = 64, humor = 'parado', titulo }: Props) {
+export const NoveloAvatar = memo(function NoveloAvatar({ a, tam = 64, humor = 'parado', titulo, quieto = false }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const viva = useRef<ReturnType<typeof montarPelucia>>(null);
   const [svg, setSvg] = useState(() => !temPelucia());
   const chave = `${a.pelo}|${a.comprimento}|${a.olhos}|${a.acessorio}|${a.topete}|${a.bochecha}|${a.bicho}|${a.forma}|${a.textura}|${a.sobrancelha}|${a.barriga}|${tam}`;
   useEffect(() => {
     if (svg || !ref.current) return;
-    const v = montarPelucia(ref.current, a, tam, humor);
+    const v = montarPelucia(ref.current, a, tam, humor, quieto);
     if (!v) { setSvg(true); return; }
     viva.current = v;
     return () => { v.soltar(); viva.current = null; };

@@ -403,6 +403,7 @@ export class Pelucia {
     this.pelos.push(m);
     const x = new THREE.InstancedMesh(geo, m, shells);
     x.frustumCulled = false;
+    this.descartar.push(x);
     return x;
   }
 
@@ -576,7 +577,7 @@ export class Pelucia {
       o.mira.rotation.set(-this.olhar.y * 0.42, this.olhar.x * 0.5, 0);
       // Pálpebra de cima: deitada para trás (aberta) até cobrir a frente (fechada).
       o.cima.rotation.x = amort(o.cima.rotation.x, THREE.MathUtils.lerp(1.5, -0.7, Math.min(1.15, ab)), dt || 1, 30);
-      o.baixo.rotation.set(THREE.MathUtils.lerp(1.0, 0.1, this.aperta), 0, Math.PI);
+      o.baixo.rotation.set(THREE.MathUtils.lerp(1.0, 0.6, this.aperta), 0, Math.PI);
       if (o.sobr) {
         o.sobr.position.set(o.lado * 0.03, r * 1.0 + 0.035 + this.sob, r * 0.72);
         o.sobr.rotation.set(-0.3, 0, o.lado * this.sobGiro);
@@ -605,7 +606,7 @@ const bochechaTex = () => degrade('240,120,140');
 const sombraTex = () => degrade('40,34,30');
 
 /* ---------- Palco único: um WebGL para todos os novelos da tela ---------- */
-type Vista = { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; p: Pelucia; px: number; visivel: boolean; perto: boolean; vez: number };
+type Vista = { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; p: Pelucia; px: number; visivel: boolean; perto: boolean; vez: number; quieto: boolean };
 const MAX = 640;
 let renderer: THREE.WebGLRenderer | null | undefined;
 const vistas = new Set<Vista>();
@@ -656,7 +657,7 @@ function quadro(agora: number) {
   const recente = agora - mouse.at < 4000;
   const ini = performance.now();
   for (const v of vistas) {
-    if (!v.visivel) continue;
+    if (!v.visivel || v.quieto) continue;
     // Os pequenos desenham quadro sim, quadro não (o mouse em cima acorda na hora).
     v.vez++;
     if (v.px < 130 && !v.perto && v.vez % 2) continue;
@@ -679,7 +680,7 @@ function quadro(agora: number) {
 function acordar() { if (!raf && vistas.size) raf = requestAnimationFrame(quadro); }
 
 /** Liga um <canvas> a um novelo. Devolve quem troca o humor e quem solta (ou null sem WebGL). */
-export function montarPelucia(cv: HTMLCanvasElement, a: Avatar, tam: number, humor: HumorPelucia) {
+export function montarPelucia(cv: HTMLCanvasElement, a: Avatar, tam: number, humor: HumorPelucia, quieto = false) {
   if (!palco()) return null;
   const dpr = Math.min(2, devicePixelRatio || 1);
   const px = Math.round(tam * dpr);
@@ -688,7 +689,7 @@ export function montarPelucia(cv: HTMLCanvasElement, a: Avatar, tam: number, hum
   if (!g) return null;
   const p = new Pelucia(a, tam >= 150 ? 84 : tam >= 100 ? 56 : tam >= 50 ? 36 : 24);
   p.humor = humor;
-  const v: Vista = { cv, g, p, px, visivel: true, perto: false, vez: 0 };
+  const v: Vista = { cv, g, p, px, visivel: true, perto: false, vez: 0, quieto };
   io ??= new IntersectionObserver((es) => { for (const e of es) for (const x of vistas) if (x.cv === e.target) { x.visivel = e.isIntersecting; if (x.visivel) acordar(); } });
   io.observe(cv);
   vistas.add(v);
@@ -696,9 +697,9 @@ export function montarPelucia(cv: HTMLCanvasElement, a: Avatar, tam: number, hum
   parado();
   acordar();
   return {
-    humor(h: HumorPelucia) { if (p.humor !== h) { if (h === 'feliz') p.oba = 1.2; p.humor = h; if (calmo()) parado(); } },
+    humor(h: HumorPelucia) { if (p.humor !== h) { if (h === 'feliz') p.oba = 1.2; p.humor = h; if (calmo() || quieto) parado(); } },
     /** O mouse chegou: ele nota você, dá um pulinho e acena. */
-    oi() { p.oba = 0.7; p.aceno = 1.5; acordar(); },
+    oi() { if (quieto) return; p.oba = 0.7; p.aceno = 1.5; acordar(); },
     soltar() { vistas.delete(v); io?.unobserve(cv); p.dispose(); },
   };
 }

@@ -104,7 +104,7 @@ export function EditorAvatar({ a, onChange }: { a: Avatar; onChange: (a: Avatar)
         <fieldset><legend>Bicho</legend>
           <div className="nv-acs">{BICHOS.map((o) => (
             <button key={o} type="button" className={`nv-ac-bt${a.bicho === o ? ' on' : ''}`} aria-pressed={a.bicho === o} onClick={() => set({ bicho: o })}>
-              <NoveloAvatar a={{ ...a, bicho: o, acessorio: 'nenhum' }} tam={48} /><span>{NOME_BICHO[o]}</span>
+              <NoveloAvatar a={{ ...a, bicho: o, acessorio: 'nenhum' }} tam={48} quieto /><span>{NOME_BICHO[o]}</span>
             </button>
           ))}</div>
         </fieldset>
@@ -132,7 +132,7 @@ export function EditorAvatar({ a, onChange }: { a: Avatar; onChange: (a: Avatar)
         <fieldset><legend>Acessório</legend>
           <div className="nv-acs">{ACESSORIOS.map((o) => (
             <button key={o} type="button" className={`nv-ac-bt${a.acessorio === o ? ' on' : ''}`} aria-pressed={a.acessorio === o} onClick={() => set({ acessorio: o })}>
-              <NoveloAvatar a={{ ...a, acessorio: o }} tam={40} /><span>{NOME_AC[o]}</span>
+              <NoveloAvatar a={{ ...a, acessorio: o }} tam={40} quieto /><span>{NOME_AC[o]}</span>
             </button>
           ))}</div>
         </fieldset>

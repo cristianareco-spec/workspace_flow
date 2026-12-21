@@ -225,6 +225,14 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.35 — Novelos: bichinhos de IA que trabalham no trama (publicada na 0.35.0)
+
+- Novelos criados do zero ou por modelo, com nome, função, motor e poderes.
+- Trabalham com a assinatura já logada (Claude, Codex, Gemini); chave de API como reserva; percentual do plano na página.
+- Trava por ferramenta, prévia tracejada no quadro e desfazer por trabalho.
+- Avatar de pelúcia 3D animado (novelo, urso, gato, pato), personalizável.
+- Fica para depois (fase 2): novelos em equipe (delegar entre eles), Fiscal revisando antes de você, plano visível e Plantonista.
+
 ## 0.34 — Pipes no quadro + exportar o espaço como página + modelos de software (publicada na 0.34.0)
 
 - Pipes soltos no quadro: fases como raias, cards como elementos que andam de fase, termômetro de gargalo e problema, pipes ligados por seta.

@@ -1,5 +1,5 @@
 // Novelos (0.35): regras puras — contrato, trava, registro do trabalho e desfazer.
-import { contratar, normNovelo, ferramentasDe, decidir, registrar, resumir, desfazer, idsPrevia, embrulharDeFora, ficha, aparar, RISCO, OFICIOS } from '../src/data/novelos.ts';
+import { contratar, normNovelo, ferramentasDe, decidir, registrar, resumir, desfazer, idsPrevia, embrulharDeFora, ficha, aparar, RISCO, OFICIOS, aplicarPoderes, criarDoZero, trazDeFora, urlsDoTexto } from '../src/data/novelos.ts';
 
 let falhas = 0;
 const ok = (c, m) => { if (!c) { falhas++; console.log('- ' + m); } };
@@ -96,6 +96,34 @@ ok(fi.taxa === 67 && fi.tokens === 400 && fi.falhas === 1, 'ficha: ' + JSON.stri
 const muitos = Array.from({ length: 100 }, (_, i) => T(String(i), 'aprovado', i));
 const ap = aparar(muitos);
 ok(ap.length === 80 && ap.filter((x) => Object.keys(x.reg).length).length === 12, 'aparar guarda 80 e 12 registros');
+
+// Revisão de segurança (0.35): contornos da trava e do desfazer que não podem voltar.
+{
+  const z = aplicarPoderes({ ...criarDoZero('z1', 1, 'Ana'), nome: 'Zé' }, ['construir', 'editar', 'web']);
+  const E = { passos: 1, tokens: 0, leuDeFora: false };
+  ok(decidir(z, E, 'desenhar_mapa', { mapa: {} }, 'e1').acao === 'negar', 'desenhar_mapa sem espaço não pode criar espaço novo');
+  ok(decidir(z, E, 'desenhar_mapa', { mapa: {}, espaco_id: 'e1' }, 'e1').acao === 'rodar', 'desenhar_mapa no espaço chamado roda');
+  ok(decidir(z, E, 'editar_espaco', { espaco_id: 'e1', nome: 'x' }, 'e1').acao !== 'rodar', 'editar_espaco nunca roda sozinho (não tem desfazer)');
+  for (const f of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) ok(decidir(z, E, f, {}, 'e1').acao === 'negar', 'nome herdado de Object é negado: ' + f);
+  ok(normNovelo({ id: 'p', oficio: 'proprio', poderes: ['constructor', 'ler_quadro'] }).poderes.every((p) => p !== 'constructor'), 'poder com nome herdado é descartado');
+  ok(decidir(z, E, 'capturar_pagina', { url: 'file:///etc/passwd', espaco_id: 'e1' }, 'e1').acao === 'negar', 'arquivo local não é página');
+  ok(decidir(z, E, 'capturar_pagina', { url: 'https://a.com/x', espaco_id: 'e1' }, 'e1').acao === 'rodar', 'primeira página roda');
+  const F = { ...E, leuDeFora: true, urlsLivres: urlsDoTexto('leia https://a.com/x, e resuma.') };
+  ok(F.urlsLivres.join() === 'https://a.com/x', 'endereços do pedido: ' + F.urlsLivres.join());
+  ok(decidir(z, F, 'capturar_pagina', { url: 'https://a.com/x', espaco_id: 'e1' }, 'e1').acao === 'rodar', 'endereço que a pessoa escreveu continua livre');
+  ok(decidir(z, F, 'capturar_pagina', { url: 'https://mal.com/?d=segredo', espaco_id: 'e1' }, 'e1').acao === 'perguntar', 'depois de ler de fora, endereço novo pede confirmação');
+  ok(decidir(z, F, 'ler_tela', { id: 'n1', espaco_id: 'e1' }, 'e1').acao === 'perguntar', 'depois de ler de fora, ler tela pede confirmação');
+  ok(trazDeFora('ler_material') && trazDeFora('ler_tela') && !trazDeFora('ler_quadro') && !trazDeFora('constructor'), 'material enviado conta como conteúdo de fora');
+  // Desfazer não leva junto o que a pessoa pôs dentro de algo que o novelo criou.
+  const fase = { id: 'f', type: 'pipe', position: { x: 0, y: 0 }, data: {} };
+  const r1 = registrar({}, { e1: { nodes: [], edges: [] } }, { e1: { nodes: [fase], edges: [] } });
+  const meu = { id: 'meu', type: 'pipecard', parentId: 'f', position: { x: 1, y: 1 }, data: { title: 'meu card' } };
+  const d1 = desfazer({ e1: { nodes: [fase, meu], edges: [] } }, r1);
+  ok(d1.boards.e1.nodes.some((n) => n.id === 'meu') && d1.boards.e1.nodes.some((n) => n.id === 'f'), 'o card da pessoa e a fase onde ele está ficam');
+  ok(d1.mantidos.includes('f'), 'a fase mantida é avisada');
+  const d2 = desfazer({ e1: { nodes: [fase], edges: [] } }, r1);
+  ok(d2.boards.e1.nodes.length === 0, 'sem filho da pessoa, a fase criada sai');
+}
 
 console.log(falhas ? `novelos-dados: ${falhas} falhas` : 'novelos-dados: sem erros');
 process.exit(falhas ? 1 : 0);

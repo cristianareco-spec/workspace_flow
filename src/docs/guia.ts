@@ -18,6 +18,44 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'novelos', title: 'Novelos: bichinhos de IA que trabalham no trama por você', icon: 'spark', version: '0.35',
+    what: 'Um novelo é um ajudante de IA com nome, cara de pelúcia e poderes que você escolhe. Ele trabalha no quadro com a assinatura que você já paga (Claude, Codex ou Gemini) e tudo o que muda aparece tracejado até você aprovar.',
+    img: '/guia/novelos.png', imgAlt: 'Página Novelos: os motores de IA com o quanto resta do plano, o card Criar do zero e os modelos prontos, cada um com seu bichinho de pelúcia',
+    steps: [
+      'No menu lateral, abra "Novelos". No topo você vê os motores de IA disponíveis e quanto resta do seu plano.',
+      'Clique em "Criar novelo" (do zero) ou em "Usar modelo" num dos prontos: Despachante, Corretor, Garimpeiro, Mestre de obras ou Fiscal.',
+      'Na sua equipe, clique em "Chamar num espaço" e escolha o espaço (ou, no quadro, menu + → Novelo). Ele vira um card no quadro.',
+      'No card do novelo, diga o que precisa, por exemplo "organize o pipe de vendas e cobre o que falta".',
+      'O que ele criar ou mudar aparece tracejado. Clique em "Aprovar" para ficar, ou em "Desfazer tudo" para voltar o trabalho inteiro.',
+    ],
+    tips: [
+      'O novelo usa primeiro a sua assinatura; a chave de API guardada no cofre do app é só a reserva.',
+      'Se o novelo precisar de algo arriscado (apagar, ler uma página de fora, mexer em código), ele para e pergunta antes.',
+      'A ficha do novelo mostra o que ele já fez e quanto do limite de trabalhos ele usou.',
+    ],
+    ideas: [
+      'Um Despachante por pipe, para mover cards e cobrar campos que faltam.',
+      'Um Garimpeiro para pesquisar concorrentes e trazer tudo em cards com a fonte.',
+    ],
+  },
+  {
+    id: 'novelos-criar', title: 'Criar um novelo do zero: aparência, função e poderes', icon: 'plus', version: '0.35',
+    what: 'Você monta o novelo numa tela só: escolhe a cor, o formato (novelo, urso, gato ou pato), dá um nome e diz em que ele deve ajudar. Os poderes definem o que ele pode fazer sozinho, o que pede confirmação e o que nunca faz.',
+    img: '/guia/novelos-criar.png', imgAlt: 'Tela Criar um novelo: bichinho de pelúcia no topo, bolinhas de cor, fila de formatos, campos Nome, Em que este novelo deve ajudar e Motor, e o botão Criar novelo',
+    steps: [
+      'Em Novelos, clique em "Criar novelo". Escolha uma cor e um formato; o bichinho muda na hora.',
+      'Preencha o nome (obrigatório) e, se quiser, em que ele deve ajudar. O motor "Automático" usa a sua assinatura primeiro.',
+      'Para ir além, abra "Aparência completa" (tipo de pelo, olhos, sobrancelhas, barriga, acessório) ou "Poderes".',
+      'Em Poderes, marque o que ele pode fazer. O guia ao lado mostra o nível (Observador, Construtor, Operador ou Engenheiro) e o que ele faz sozinho, o que pede confirmação e o que nunca faz.',
+      'Clique em "Criar novelo". Ele entra na sua equipe e pode ser editado depois.',
+    ],
+    tips: [
+      'Um novelo novo nasce Construtor: cria e edita no quadro, sempre com prévia e desfazer.',
+      'Passe o mouse no bichinho: ele olha para você, pisca e acena.',
+      'Com "reduzir movimento" ligado no sistema, os novelos ficam parados.',
+    ],
+  },
+  {
     id: 'pipe-regras', title: 'Regras automáticas por fase: o pipe trabalha sozinho', icon: 'spark', version: '0.34',
     what: 'Cada fase pode ter regras que rodam quando um card entra ou sai dela: exigir campos antes de entrar, preencher o prazo, pôr um responsável, mudar o estado, criar subtarefas, avisar alguém ou limpar um campo.',
     img: '/guia/pipe-regras.png', imgAlt: 'Janela de regras da fase Proposta: exigir Valor, prazo de hoje mais 5 dias e criar duas subtarefas, cada uma com seu interruptor',

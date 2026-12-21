@@ -574,8 +574,10 @@ function notesIn(list: unknown): Hotspot[] {
 }
 const notesOut = (ns: Hotspot[]) => ns.map((n) => ({ titulo: n.title, texto: n.text, ...(n.target ? { alvo: n.target } : {}), ...(n.side ? { lado: n.side === 'left' ? 'esquerda' : 'direita' } : {}) }));
 /** Miniaturas das abas sem foto, em segundo plano (com os logins do navegador do trama). */
+/** Enquanto um novelo roda uma ferramenta, as miniaturas ficam bloqueadas (ver src/ai/novelos.ts). */
+export const miniaturas = { bloqueadas: 0 };
 function thumbsLater(key: string, id: string) {
-  if (!desktop) return;
+  if (!desktop || miniaturas.bloqueadas > 0) return;
   void (async () => {
     const node = useTrama.getState().boards[key]?.nodes.find((n) => n.id === id);
     const tabs = (node?.data as WebData | undefined)?.tabs ?? [];
