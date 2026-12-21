@@ -80,6 +80,9 @@ type State = {
   salvarNovelo: (n: Novelo) => void;
   demitirNovelo: (id: string) => void;
   salvarTrabalho: (t: Trabalho) => void;
+  /** Licença do Pro (0.41), como foi colada. Conferida pela assinatura em plano.ts; sozinha, não libera nada. */
+  licenca?: string;
+  setLicenca: (texto?: string) => void;
 };
 export type ChatThread = { at: number; title: string; msgs: ChatMsg[] };
 export type LibItem = { id: string; at: number; name: string; thumb?: string; nodes: TramaNode[]; edges: TramaEdge[] };
@@ -197,6 +200,7 @@ export const useTrama = create<State>()(
       }),
       novelos: [],
       trabalhos: [],
+      setLicenca: (texto) => set(() => ({ licenca: texto?.trim() || undefined })),
       salvarNovelo: (n0) => set((s) => {
         const n = normNovelo(n0);
         if (!n) return {};

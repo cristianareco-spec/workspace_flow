@@ -7,6 +7,10 @@ import { PageHeader, Shell } from '../components/Shell';
 import { Avatar, Icon } from '../components/ui';
 import { canManageTeam, hashPin, pinSupported, roleOf, useEspacosVisiveis, useMyRole } from '../data/account';
 import { ROLE_HINT, ROLE_LABEL, type Role, type StepData } from '../data/types';
+import { usePlano } from '../data/plano';
+import { NoveloAvatar } from '../components/NoveloAvatar';
+import { TextoAnimado } from '../components/MarcaMotion';
+import { OFICIOS, oficio } from '../data/novelos';
 
 /**
  * Pessoas e equipe: quem aparece como responsável nas etapas, o papel de cada uma (Dono, Admin,
@@ -28,6 +32,9 @@ export default function Pessoas() {
   const manage = canManageTeam(myRole);
   const [name, setName] = useState('');
   const [pinFor, setPinFor] = useState<string | null>(null);
+  // 0.41: no Grátis só você entra; as outras pessoas são responsáveis nos cards (sem papel nem PIN).
+  const plano = usePlano();
+  const equipe = plano.semLimite || plano.plano.equipe;
   const [pin, setPin] = useState('');
 
   const load = (id: string) => {
@@ -53,6 +60,7 @@ export default function Pessoas() {
       <div className="pes-pg">
         {manage && <Gestor />}
         <section className="pes-sec" aria-label="Acesso">
+          {!equipe && <div className="pes-plano" role="note"><NoveloAvatar a={(oficio('corretor') ?? OFICIOS[0]).avatar} tam={34} humor="esperando" quieto /><TextoAnimado texto="No Grátis, só você entra no app. As outras pessoas aparecem como responsáveis nos cards. Papéis, PIN e login da empresa para a equipe são do Pro." /><Link className="btn sm" to="/ajustes?secao=plano">Ver os planos</Link></div>}
           <div className="pes-sec-h"><b>Acesso</b><span className="t3">Quem entra neste computador e o que cada pessoa pode fazer.</span></div>
           <div className="card pes-lista" role="table" aria-label="Equipe">
             <div className="pes-row pes-cab" role="row">
@@ -63,6 +71,7 @@ export default function Pessoas() {
               const role = roleOf(id);
               const isOwner = id === owner;
               const canEditThis = manage && !isOwner && !(myRole === 'admin' && role === 'admin' && id !== me);
+              const daEquipe = equipe || id === me || isOwner;
               return (
                 <div key={id} className="pes-row" role="row">
                   <Avatar id={id} />
@@ -73,12 +82,12 @@ export default function Pessoas() {
                     {id === me && <span className="pes-voce">você</span>}
                   </span>
                   <span className="pes-papel" role="cell">
-                    {isOwner || !canEditThis
+                    {!daEquipe ? <span className="role-chip r-resp"><b>Responsável</b></span> : isOwner || !canEditThis
                       ? <span className={`role-chip r-${role}`}><b>{ROLE_LABEL[role]}</b></span>
                       : <select className="field sm" value={role} aria-label={`Papel de ${p.name}`} onChange={(e) => updatePerson(id, { role: e.target.value as Role })}>
                         {(['admin', 'editor', 'leitor'] as Role[]).filter((r) => myRole === 'dono' || r !== 'admin' || role === 'admin').map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                       </select>}
-                    <small className="t3 ell" title={ROLE_HINT[role]}>{ROLE_HINT[role]}</small>
+                    <small className="t3 ell" title={daEquipe ? ROLE_HINT[role] : 'Aparece nos cards. Não entra no app.'}>{daEquipe ? ROLE_HINT[role] : 'Aparece nos cards. Não entra no app.'}</small>
                   </span>
                   <span className="pes-pin" role="cell">
                     {pinFor === id ? (
@@ -88,7 +97,7 @@ export default function Pessoas() {
                       </form>
                     ) : (
                       <>
-                        <span className={`pes-pin-st${p.pin ? ' on' : ''}`}>{p.pin ? 'PIN ativo' : 'Sem PIN'}</span>
+                        <span className={`pes-pin-st${p.pin && daEquipe ? ' on' : ''}`}>{!daEquipe ? 'Não entra' : p.pin ? 'PIN ativo' : 'Sem PIN'}</span>
                         {id === me && pinSupported() && <button className="btn g sm" onClick={() => { setPinFor(id); setPin(''); }}>{p.pin ? 'Trocar' : 'Criar PIN'}</button>}
                         {p.pin && (id === me || canEditThis) && !(exigido && isOwner) && <button className="btn g sm" onClick={() => updatePerson(id, { pin: undefined })}>Tirar</button>}
                       </>
@@ -120,6 +129,9 @@ export default function Pessoas() {
  * Só Dono e Admins veem. Os números são contados dos quadros guardados neste computador.
  */
 function Gestor() {
+  const planoG = usePlano();
+  const equipeG = planoG.semLimite || planoG.plano.equipe;
+  const donoG = useTrama((s) => s.owner ?? s.me);
   const people = useTrama((s) => s.people);
   const boards = useTrama((s) => s.boards);
   const activity = useTrama((s) => s.activity);
@@ -145,7 +157,7 @@ function Gestor() {
           <article key={id} className="card gestor-c">
             <button className="gestor-quem" onClick={(e) => abrir(id, e.currentTarget)} title={`Abrir o perfil de ${p.name}`}>
               <Avatar id={id} />
-              <span className="ell"><b>{p.name}</b><small>{p.cargo || ROLE_LABEL[roleOf(id)]}</small></span>
+              <span className="ell"><b>{p.name}</b><small>{p.cargo || (equipeG || id === donoG ? ROLE_LABEL[roleOf(id)] : 'Responsável')}</small></span>
             </button>
             <div className="gestor-prog" title={total ? `${prontas} de ${total} etapas prontas` : 'Sem etapas'}>
               <i><i style={{ width: total ? `${(prontas / total) * 100}%` : 0 }} /></i>

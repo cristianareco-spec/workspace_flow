@@ -5,6 +5,7 @@
  * Tudo acontece neste computador: nada é enviado para servidor. A senha nunca é guardada.
  */
 import { limparCores } from '../data/cores';
+import { motivoLimite } from '../data/plano';
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { Icon } from './ui';
@@ -134,6 +135,7 @@ export async function importarEspaco(say: (t: string, importante: boolean) => vo
     const texto2 = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
     const kind: SpaceKind = sp.kind === 'Trilha' ? 'Trilha' : 'Implantação';
     const space: Space = { id: p.space.id, name: nome, kind, owner: st.me, meta: texto2(sp.meta, 80) || 'IMPORTADO', sub: texto2(sp.sub, 160), thumb: Array.isArray(sp.thumb) ? sp.thumb.filter((x): x is number => typeof x === 'number' && x >= 0 && x < 1e6).slice(0, 12) : [], ...(texto2(sp.tipo, 40) ? { tipo: texto2(sp.tipo, 40) } : {}), ...(limparCores(sp.cores) ? { cores: limparCores(sp.cores) } : {}) };
+    { const lim = motivoLimite('espaco'); if (lim) throw new Error(lim); }
     const id = st.importSpace(space, p.board as unknown as Board, p.sub as unknown as Record<string, Board>);
     const temCodigo = quadros.some((q) => q.nodes.some((n) => n.type === 'dev'));
     say(temCodigo ? `“${nome}” importado. Os cards de código vieram sem pasta: escolha a pasta do projeto neste computador.` : `“${nome}” importado.`, temCodigo);

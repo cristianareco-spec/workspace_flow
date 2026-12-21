@@ -8,11 +8,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const req = createRequire(import.meta.url);
 const { _electron } = req('playwright');
+import { licencaDeTeste, ativarPro } from './util-licenca.mjs';
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pasta = process.argv[2];
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
+// 0.41: o Plantonista é do Pro; o teste ativa uma licença de teste antes dele
+const lic = licencaDeTeste('Equipe Processos');
 const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-processos-'));
-const app = await _electron.launch({ executablePath: req('electron'), args: [raiz, '--no-sandbox', '--user-data-dir=' + ud], timeout: 40000 });
+const app = await _electron.launch({ executablePath: req('electron'), args: [raiz, '--no-sandbox', '--user-data-dir=' + ud], env: { ...process.env, TRAMA_CHAVE_LICENCA_TESTE: lic.chave }, timeout: 40000 });
 const page = await app.firstWindow();
 await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1600, 950));
 page.setDefaultTimeout(30000);
@@ -50,7 +53,8 @@ try {
   await page.waitForTimeout(800);
   ok(await page.locator('.pipe-el').count() === 8, 'fase nova não entrou');
   ok((await page.locator('.pipe-nome:not(.so-cor)').allTextContents()).some((t) => /Vendas/i.test(t)), 'nome não mudou');
-  // Plantonista
+  // Plantonista (Pro)
+  await ativarPro(page, (pg, r) => pg.evaluate((x) => { history.pushState({}, '', '#' + x); window.dispatchEvent(new PopStateEvent('popstate')); }, r), lic.licenca);
   await page.goto(page.url().replace(/#.*$/, '') + '#/novelos').catch(() => {});
   await page.evaluate(() => { location.hash = '#/novelos'; });
   await page.waitForSelector('.nv-oficios');

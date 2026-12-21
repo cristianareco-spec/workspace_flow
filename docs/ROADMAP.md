@@ -225,6 +225,18 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.41 — Planos Grátis e Pro (em preparo)
+
+Feito:
+- Grátis: 1 espaço ativo, 2 novelos, só você entra. Pro: equipe, espaços sem limite, até 40 novelos, Plantonista.
+- Travas em todos os pontos de criação, sem apagar nem fechar nada que já existe.
+- Ajustes → Plano e licença assinada conferida offline (`scripts/licenca.mjs`).
+
+Falta:
+- Criar as chaves no computador de quem vende e gravar a chave pública no app.
+- Preço e forma de pagamento.
+- Servidor da empresa (sincronização da equipe), que também entra no Pro.
+
 ## 0.40.1 — Arrumação do beta (em preparo)
 
 Feito:

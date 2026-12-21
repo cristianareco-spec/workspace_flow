@@ -4,6 +4,8 @@
  * Os mesmos passos servem para personalizar um novelo que já existe.
  */
 import { useMemo, useState } from 'react';
+import { motivoLimite, pedirVaga } from '../data/plano';
+import { LimitePlano } from './LimitePlano';
 import { motion, useReducedMotion } from 'motion/react';
 import { Icon } from './ui';
 import type { IconName } from './icons';
@@ -58,8 +60,22 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
   const equipe = n.equipe ?? [];
   const marcarEquipe = (id: string, liga: boolean) => set({ equipe: liga ? [...equipe, id].slice(0, 8) : equipe.filter((x) => x !== id) });
   const titulo = editando ? `Personalizar ${n.nome}` : `Criar um ${MARCA_BOT.um}`;
-  const salvar = () => onSave({ ...n, nome: n.nome.trim() || `${MARCA_BOT.Um} sem nome` });
+  // 0.41: contratar novo respeita o plano (quantos novelos; Plantonista só no Pro). Personalizar não trava.
+  const [limite] = useState(() => (editando ? null : motivoLimite('novelo') ?? (n.oficio === 'plantonista' ? motivoLimite('plantonista') : null)));
+  const salvar = () => {
+    if (!editando && (!pedirVaga('novelo') || (n.oficio === 'plantonista' && !pedirVaga('plantonista')))) return;
+    onSave({ ...n, nome: n.nome.trim() || `${MARCA_BOT.Um} sem nome` });
+  };
   const trocar = (id: string, liga: boolean) => setN((x) => aplicarPoderes(x, [...poderesDe(x).filter((p) => p !== id), ...(liga ? [id] : [])]));
+
+  if (limite) return (
+    <motion.div className="nv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+      <motion.div className="nv-jan nv-lim" role="dialog" aria-modal="true" aria-label={titulo} initial={{ scale: 0.97, y: 8 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.98, opacity: 0 }}
+        onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+        <LimitePlano motivo={limite} recurso={n.oficio === 'plantonista' && !/novelos/.test(limite) ? 'plantonista' : 'novelo'} onClose={onClose} />
+      </motion.div>
+    </motion.div>
+  );
 
   return (
     <motion.div className="nv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>

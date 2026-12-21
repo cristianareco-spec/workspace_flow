@@ -18,6 +18,8 @@ type Bridge = {
   win: { theme: (t: 'light' | 'dark', puro?: boolean) => void };
   state: { load: () => string | null; save: (json: string) => void; saveNow?: (json: string) => void };
   memoria?: { onAlta: (cb: (alta: boolean) => void) => () => void };
+  /** 0.41: chave pública de teste das licenças; vazia no app instalado. */
+  licencaChaveTeste?: () => string;
   saveFile: (name: string, bytes: ArrayBuffer) => Promise<string>;
   ai: {
     status: () => Promise<Record<Provider, boolean> & { encrypted: boolean; anthropicLogin?: boolean }>;

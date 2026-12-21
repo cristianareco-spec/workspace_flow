@@ -18,6 +18,22 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'plano', title: 'Plano Grátis e Pro', icon: 'star', version: '0.41',
+    what: 'O quadro é completo nos dois planos. O Grátis é para uma pessoa; o Pro é para a empresa crescer junto, com equipe, mais espaços e mais novelos.',
+    img: '/guia/plano.png', imgAlt: 'Ajustes, Plano: o cartão do Grátis com 1 de 1 espaço ativo e 0 de 2 novelos, e o cartão do Pro com equipe com acesso, espaços sem limite, até 40 novelos e Plantonista.',
+    steps: [
+      'Abra Ajustes e escolha "Plano" para ver o seu plano e quanto já usou.',
+      'No Grátis: 1 espaço ativo e 2 novelos, e só você entra no app. As outras pessoas aparecem como responsáveis nos cards.',
+      'Chegou ao limite? Arquive um espaço que já terminou ou demita um novelo, e a vaga volta na hora.',
+      'Para o Pro, cole a licença que você recebeu no campo do cartão Pro e clique em "Ativar".',
+    ],
+    tips: [
+      'Passar de plano nunca apaga nada. No Grátis, o que já existe continua aberto; só criar coisa nova acima do limite pede o Pro.',
+      'A licença é conferida no próprio computador, sem internet e sem servidor.',
+      'Na demonstração do navegador não há limite.',
+    ],
+  },
+  {
     id: 'processos-montar', title: 'Monte o processo da sua empresa', icon: 'route', version: '0.37',
     what: 'Um espaço de processos não nasce desenhado. Você descreve o processo (ou pede para a IA montar), junta os que precisar (comercial, implantação, CS, diretoria, dev, suporte…), ajusta as fases e liga um processo ao outro. O quadro nasce limpo, sem cards de exemplo.',
     img: '/guia/processos-montar.png', imgAlt: 'Novo espaço, área Processos e pipes: processos Vendas B2B, Implantação e Customer Success com as fases numeradas, o tipo de cada fase (etapa, conclusão, fim alternativo), o limite de dias e a ligação "Card em Ganho cria card em Implantação"; no rodapé, Construir 3 processos',

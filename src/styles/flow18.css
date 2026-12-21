@@ -2085,3 +2085,38 @@ html .bv-lista { left: calc(var(--side-w, 0px) + 16px); }
 html:has(.cv-header) .bv-lista { display: none; }
 /* A ilha do novelo trabalhando desce para baixo da barra do quadro (cobria Trilha, Rede e o avatar). */
 html:has(.cv-header) .ag-ilha-lugar { top: 56px; }
+/* 0.41: Pessoas no plano Grátis */
+.pes-plano { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 10px; border-radius: var(--r-card); background: var(--accent-bg); color: var(--text); font-size: 12.5px; line-height: 1.45; }
+.pes-plano > .nv-av, .pes-plano > canvas { flex: none; }
+.pes-plano > .mt-texto, .pes-plano > span:not(.nv-av) { flex: 1; min-width: 0; }
+.pes-plano .btn { flex: none; }
+.role-chip.r-resp { background: var(--surface-2); color: var(--text-2); }
+/* 0.41: Ajustes → Plano */
+.pln-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 18px; max-width: 860px; }
+.pln-card { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: var(--r-card); }
+.pln-card.atual { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pln-card header { display: flex; align-items: center; gap: 8px; }
+.pln-card header b { font-size: 17px; }
+.pln-seu { padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 650; background: var(--accent-bg); color: var(--accent); }
+.pln-med { display: flex; flex-direction: column; gap: 6px; }
+.pln-med-hd { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.pln-med-hd .t3 { margin-left: auto; font-variant-numeric: tabular-nums; }
+.pln-med i { display: block; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.pln-med em { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .3s ease; }
+.pln-med.cheio .pln-med-hd .t3 { color: var(--accent); font-weight: 650; }
+.pln-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--text-2); }
+.pln-lista li { display: flex; align-items: flex-start; gap: 8px; }
+.pln-lista li > svg { flex: none; margin-top: 2px; color: var(--text-3); }
+.pln-pro li { gap: 10px; }
+.pln-pro .pln-ic { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-bg); color: var(--accent); }
+.pln-pro li > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pln-pro b { color: var(--text); font-size: 13px; }
+.pln-pro small { font-size: 12.5px; line-height: 1.45; }
+.pln-form { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
+.pln-form .field { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12px; }
+.pln-erro { color: var(--crit); font-size: 12px; }
+.pln-ativa { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: auto; font-size: 13px; }
+.pln-ativa > span { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-weight: 600; }
+.pln-nota { max-width: 860px; margin: 14px 0 0; font-size: 12.5px; }
+@media (max-width: 980px) { .pln-cards { grid-template-columns: 1fr; } }
+.pln-uso { margin: 0; font-size: 13px; line-height: 1.5; }

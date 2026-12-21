@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { pedirVaga } from '../data/plano';
 import { SEED_SPACES } from '../demo/seed';
 import { MiniBoard } from '../components/MiniBoard';
 import { atalho } from '../data/atalho';
@@ -49,7 +50,7 @@ export default function Espacos() {
               {q ? <button type="button" className="busca-x" onClick={() => { setQ(''); search.current?.focus(); }} aria-label="Limpar busca"><Icon name="x" size={13} /></button>
                 : <kbd className="busca-tecla" aria-hidden>{atalho('K')}</kbd>}
             </label>
-            <button className="btn" onClick={() => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`)}><Icon name="route" />Nova trilha</button>
+            <button className="btn" onClick={() => { if (pedirVaga('espaco')) navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`); }}><Icon name="route" />Nova trilha</button>
             {canEdit(role) && <button className="btn" title="Abrir um manual .html ou um .trama.json recebido" onClick={async () => { const id = await importarEspaco((m, importante) => { if (importante) window.alert(m); }); if (id) navigate(`/espacos/${id}`); }}><Icon name="folder" />Importar</button>}
             {canEdit(role) && <button className="btn p" onClick={() => setCreating(true)}><Icon name="plus" />Novo espaço</button>}
         </>} />

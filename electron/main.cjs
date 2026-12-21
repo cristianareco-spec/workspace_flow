@@ -135,6 +135,9 @@ ipcMain.on('state:save', (_e, json) => {
   timer = setTimeout(flush, 300);
 });
 // 0.40: ao fechar a janela, a página grava o que estava esperando e só segue depois de gravado.
+// 0.41: licença do Pro. Só rodando do código (testes e desenvolvimento) o app aceita uma chave pública de teste;
+// o app instalado ignora a variável e usa só a chave gravada no app.
+ipcMain.on('licenca:chaveTeste', (e) => { e.returnValue = app.isPackaged ? '' : String(process.env.TRAMA_CHAVE_LICENCA_TESTE || ''); });
 ipcMain.on('state:saveNow', (e, json) => {
   try { if (!restoring && typeof json === 'string') { clearTimeout(timer); pending = json; flush(); } } catch { /* disco cheio: o último arquivo continua */ }
   e.returnValue = true;

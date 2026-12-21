@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('trama', {
     save: (json) => ipcRenderer.send('state:save', json),
     saveNow: (json) => ipcRenderer.sendSync('state:saveNow', json),
   },
+  // 0.41: chave pública de teste (vazia no app instalado)
+  licencaChaveTeste: () => ipcRenderer.sendSync('licenca:chaveTeste'),
   saveFile: (name, bytes) => ipcRenderer.invoke('file:save', name, bytes),
   ai: {
     status: () => ipcRenderer.invoke('ai:status'),

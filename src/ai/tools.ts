@@ -1,4 +1,5 @@
 import { normEstiloCard } from '../data/estilosCard';
+import { motivoLimite } from '../data/plano';
 import { calcMover, darAvisos } from '../screens/canvas/pipesMover';
 import { CORES_PIPE, CARD_H, CARD_W, GAP, TOPO, aplicarRegras, diasNaFase, fraseRegra, lugarLivre, normCard, normPipe, normRegras, novoId, termometro, textoDoCard, type PipeProp, type PropTipo, type Regra, type RegraAviso } from '../data/pipes';
 import { useTrama } from '../data/store';
@@ -1073,6 +1074,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       return { output: out, summary: `Leu ${t.board.nodes.length} elementos de ${t.step ? 'uma etapa' : t.space.name}` };
     }
     case 'criar_espaco': {
+      { const lim = motivoLimite('espaco'); if (lim) throw new Error(lim); }
       const id = st.createSpace(String(args.nome || 'Novo espaço'), args.tipo === 'Trilha' ? 'Trilha' : 'Implantação');
       const sp = useTrama.getState().spaces.find((s) => s.id === id)!;
       logAction(via, 'Criou o espaço', sp);
@@ -1092,6 +1094,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       const map = normalizeMap(args.mapa);
       if (!map.phases.length) throw new Error('O mapa precisa de pelo menos uma fase.');
       let spaceId = str(args.espaco_id);
+      if (!spaceId) { const lim = motivoLimite('espaco'); if (lim) throw new Error(lim); }
       if (!spaceId) spaceId = st.createSpace(map.title, (args.tipo === 'Trilha' ? 'Trilha' : 'Implantação') as SpaceKind);
       const t = target({ espaco_id: spaceId, etapa_id: args.etapa_id });
       const batch = (via === 'mcp' ? 'mcp-' : 'ia-') + Date.now().toString(36);
