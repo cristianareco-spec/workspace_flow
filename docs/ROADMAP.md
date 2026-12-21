@@ -231,6 +231,7 @@ Falta testar em uso real:
 - "Editar processo" no menu da fase: renomear, reordenar, acrescentar e tirar fases (com card, bloqueia), ligar e desligar de outro processo; um Desfazer só.
 - Nome do processo só na primeira fase. Ordem das fases por ordenação topológica (atalho não adianta fase; retrabalho não trava).
 - Plantonista: ronda sem IA e só de leitura (atrasados, com problema, parados, hoje e amanhã), a cada 30 min com o app aberto, aviso só quando há novidade.
+- Estilos do card: 16 estilos só de CSS na cor do card (contorno, dividido, pilha, flutuante, brilho, deslocado, dobra, ingresso, tracejado, chanfrado, vidro, gradiente, embutido, topo, lateral, simples), grade de miniaturas no painel e a IA escolhendo por papel. Também nos cards do pipe: estilo escolhido no menu da fase, para o pipe inteiro. E nas notas, na cor de cada nota. Modelos prontos com estilos por papel; a faixa lateral saiu dos modelos.
 - Fica para depois (ideias do estudo das bases do Notion): relação viva entre pipes ligados com rollup, fórmulas 2 (ifs, let, datas, listas, `diasNaFase`, `passouPor`), regras com condição e agenda, vistas salvas, calendário e linha do tempo do pipe, tipos novos (e-mail, telefone, arquivo, ID único), pipecard nos gráficos.
 
 ## 0.36 — Novelos em equipe, plano visível e Fiscal revisor (publicada na 0.36.0)

@@ -1,3 +1,4 @@
+import { normEstiloCard } from '../data/estilosCard';
 import { calcMover, darAvisos } from '../screens/canvas/pipesMover';
 import { CORES_PIPE, CARD_H, CARD_W, GAP, TOPO, aplicarRegras, diasNaFase, fraseRegra, lugarLivre, normCard, normPipe, normRegras, novoId, termometro, textoDoCard, type PipeProp, type PropTipo, type Regra, type RegraAviso } from '../data/pipes';
 import { useTrama } from '../data/store';
@@ -233,6 +234,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
     if (d.priority) out.prioridade = d.priority; if (d.dark) out.escuro = true; if (d.collapsed) out.recolhido = true;
     if (d.accent) out.acabamento = d.accent;
   }
+  if (n.type === 'note' && d.accent) out.acabamento = d.accent;
   if (n.type === 'hub') { if (d.shape) out.formato_hub = d.shape; if (d.glow === false) out.brilho = false; if (d.collapsed) out.recolhido = true; }
   if (n.type === 'app') { out.app = d.app; out.conteudo = d.content; }
   if (n.type === 'embed') { out.arquivo_conectado = true; if (d.service) out.servico = d.service; if (d.url) out.link = d.url; if (d.title) out.titulo = d.title; }
@@ -253,7 +255,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
     const cards = filhos.map((x) => normCard(x.data as Rec));
     const nomeP = (id: string) => useTrama.getState().people[id]?.name ?? id;
     delete out.cor; delete out.titulo; delete out.itens;
-    Object.assign(out, { tipo: 'fase_pipe', pipe: pd.pipe, titulo: pd.fase, ...(pd.cor ? { cor: pd.cor } : {}), ...(pd.limite ? { limite_dias: pd.limite } : {}), ...(pd.final ? { conclusao: true } : {}),
+    Object.assign(out, { tipo: 'fase_pipe', pipe: pd.pipe, titulo: pd.fase, ...(pd.cor ? { cor: pd.cor } : {}), ...(pd.limite ? { limite_dias: pd.limite } : {}), ...(pd.final ? { conclusao: true } : {}), ...(pd.estilo ? { acabamento: pd.estilo } : {}),
       termometro: termometro(pd, cards).resumo, ...(pd.regras?.length ? { regras: pd.regras.map((r) => `${r.off ? '(desligada) ' : ''}ao ${r.quando}: ${fraseRegra(r, pd.props ?? [], nomeP)}`) } : {}), propriedades: (pd.props ?? []).map((pp) => ({ nome: pp.nome, tipo: pp.tipo, ...(pp.formula ? { formula: pp.formula } : {}) })),
       cards: filhos.map((x, i) => ({ id: x.id, titulo: cards[i].title, resumo: textoDoCard(cards[i], pd.props ?? [], nomeP), dias_na_fase: diasNaFase(cards[i]), ...(cards[i].estado ? { estado: cards[i].estado } : {}) })) });
   }
@@ -346,7 +348,7 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (p.status) d.status = STATUS_IN[String(p.status)] ?? d.status;
   } else if (type === 'decision') set('title', str(p.titulo ?? p.texto));
   else if (type === 'milestone') { set('title', str(p.titulo ?? p.texto)); set('date', str(p.data)); set('body', str(p.conteudo)); }
-  else if (type === 'note') { set('text', str(p.texto ?? p.conteudo ?? p.titulo)); set('label', str(p.rotulo)?.toUpperCase()); }
+  else if (type === 'note') { set('text', str(p.texto ?? p.conteudo ?? p.titulo)); set('label', str(p.rotulo)?.toUpperCase()); if (p.acabamento !== undefined) { const e = normEstiloCard(p.acabamento); d.accent = e === 'lado' ? undefined : e; } }
   else if (type === 'text') set('text', str(p.texto ?? p.titulo));
   else if (type === 'shape') {
     set('text', str(p.texto ?? p.titulo));
@@ -401,7 +403,7 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (p.prioridade !== undefined) d.priority = ['alta', 'media', 'baixa'].includes(String(p.prioridade)) ? p.prioridade : undefined;
     if (p.escuro !== undefined) d.dark = !!p.escuro || undefined;
     if (p.recolhido !== undefined) d.collapsed = !!p.recolhido || undefined;
-    if (p.acabamento !== undefined) d.accent = ['topo', 'lado', 'sombra'].includes(String(p.acabamento)) ? p.acabamento : undefined;
+    if (p.acabamento !== undefined) d.accent = normEstiloCard(p.acabamento);
   } else if (type === 'hub') {
     set('title', str(p.titulo ?? p.texto)); if (p.detalhe !== undefined) d.sub = str(p.detalhe) || undefined;
     const ic = str(p.icone); if (ic !== undefined) d.icon = TECH_ICONS[ic] ? ic : undefined;
@@ -457,6 +459,7 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     const cor = str(p.cor); if (cor && CORES_PIPE.includes(cor)) d.cor = cor;
     if (num(p.limite_dias) != null) d.limite = Math.max(0, Math.round(num(p.limite_dias)!)) || undefined;
     if (p.conclusao !== undefined) d.final = !!p.conclusao || undefined;
+    if (p.acabamento !== undefined) d.estilo = normEstiloCard(p.acabamento);
     Object.assign(d, normPipe(d));
     // campos dos cards e das regras viram propriedades do pipe (o id vem do nome: igual em todas as fases)
     const props = (d.props as PipeProp[]).slice();

@@ -35,8 +35,8 @@ const obra = (est: El, premissas: string, etapas: [string, string, string?][]): 
   const W = Number(est.largura ?? 340), H = Number(est.altura ?? 330);
   return [
   { tipo: 'estrutura', ref: 'E', x: 0, y: 0, ...est },
-  { tipo: 'nota', x: W + 40, y: 0, largura: 300, altura: 330, rotulo: 'PREMISSAS', cor: 'amarelo', texto: premissas },
-  ...etapas.map(([t, txt, sit], i): El => ({ tipo: 'card', ref: 'c' + i, x: i * 330, y: H + 70, titulo: t, texto: txt, icone: 'engrenagem', etiquetas: [{ texto: `Semana ${i + 1}`, cor: 'azul' }], ...(sit ? { situacao: sit, cor_situacao: sit === 'Concluído' ? 'verde' : 'laranja' } : {}) })),
+  { tipo: 'nota', acabamento: 'dobra', x: W + 40, y: 0, largura: 300, altura: 330, rotulo: 'PREMISSAS', cor: 'amarelo', texto: premissas },
+  ...etapas.map(([t, txt, sit], i): El => ({ tipo: 'card', acabamento: 'dividido', ref: 'c' + i, x: i * 330, y: H + 70, titulo: t, texto: txt, icone: 'engrenagem', etiquetas: [{ texto: `Semana ${i + 1}`, cor: 'azul' }], ...(sit ? { situacao: sit, cor_situacao: sit === 'Concluído' ? 'verde' : 'laranja' } : {}) })),
   ];
 };
 /** Canteiro solto no quadro (planta do catálogo, formato e medidas em cm). */
@@ -155,7 +155,7 @@ export const TEMPLATES: Template[] = [
       { ref: 'K', tipo: 'app', app: 'kanban', titulo: 'Quadro do time', x: 1000, y: 0, largura: 420, altura: 250, conteudo: '## A fazer\n- Revisar preço Norte [Vendas]\n- Contratar 2 SDRs [RH]\n## Fazendo\n- Campanha Sul [Marketing]\n## Feito\n- Previsão Q3' },
       { ref: 'C', tipo: 'app', app: 'chat', titulo: '#time-comercial', x: 1040, y: 330, largura: 340, altura: 240, conteudo: 'Marina: Subi a previsão nova\nAgente: Resumi no plano e criei as tarefas no quadro\nBruno: Perfeito, vou revisar o Norte' },
       { ref: 'T', tipo: 'app', app: 'painel', titulo: 'Indicadores', x: 1040, y: 640, largura: 360, altura: 200, conteudo: 'Receita: R$ 5,1 mi (+8%)\nClientes: 3.420 (+4%)\nChurn: 2,1% (-0,3%)' },
-      { tipo: 'nota', rotulo: 'COMO FUNCIONA', x: 520, y: 660, largura: 380, altura: 110, cor: 'roxo', texto: 'O agente lê o **e-mail** e a **planilha**, escreve o **plano**, cria tarefas no **quadro**, avisa o **chat** e atualiza os **indicadores**.' },
+      { tipo: 'nota', acabamento: 'vidro', rotulo: 'COMO FUNCIONA', x: 520, y: 660, largura: 380, altura: 110, cor: 'roxo', texto: 'O agente lê o **e-mail** e a **planilha**, escreve o **plano**, cria tarefas no **quadro**, avisa o **chat** e atualiza os **indicadores**.' },
     ],
     links: [
       L('E', 'H', 'lê', { formato: 'curva', pontos_nas_pontas: true, cor: 'azul' }),
@@ -170,11 +170,11 @@ export const TEMPLATES: Template[] = [
     id: 'd-proj', cat: 'Painéis e IA', name: 'Mapa de projeto (cards)', desc: 'Projeto central com frentes, etiquetas, pessoas e prioridades.',
     els: [
       { ref: 'P', tipo: 'card', titulo: 'Lançamento do app 2.0', texto: 'Nova versão com onboarding guiado, pagamentos e painel.', icone: 'alvo', escuro: true, etiquetas: [{ texto: 'Produto', cor: 'roxo' }, { texto: 'Q3', cor: 'azul' }], pessoas: ['Ana Lima', 'Bruno Reis', 'Carla Dias'], situacao: 'Em andamento', cor_situacao: 'laranja', prioridade: 'alta', comentarios: 12, anexos_qtd: 3, x: 420, y: 0, largura: 320 },
-      { ref: 'A', tipo: 'card', titulo: 'Pesquisa com clientes', texto: '15 entrevistas e mapa de dores.', icone: 'usuarios', etiquetas: [{ texto: 'UX', cor: 'rosa' }], pessoas: ['Ana Lima'], situacao: 'Concluída', cor_situacao: 'verde', prioridade: 'media', comentarios: 5, x: 0, y: 330 },
-      { ref: 'B', tipo: 'card', titulo: 'Pagamentos com Pix', texto: 'Integração com o gateway e conciliação.', icone: 'pagamento', etiquetas: [{ texto: 'Backend', cor: 'azul' }, { texto: 'Risco', cor: 'laranja' }], pessoas: ['Bruno Reis', 'Diego Melo'], situacao: 'Em revisão', cor_situacao: 'amarelo', prioridade: 'alta', comentarios: 8, anexos_qtd: 2, x: 430, y: 330 },
-      { ref: 'C', tipo: 'card', titulo: 'Painel de indicadores', texto: 'Receita, ativação e churn em tempo real.', icone: 'grafico', etiquetas: [{ texto: 'Dados', cor: 'verde' }], pessoas: ['Carla Dias'], situacao: 'A fazer', cor_situacao: 'cinza', prioridade: 'baixa', comentarios: 1, x: 860, y: 330 },
+      { ref: 'A', cor: 'rosa', tipo: 'card', acabamento: 'dividido', titulo: 'Pesquisa com clientes', texto: '15 entrevistas e mapa de dores.', icone: 'usuarios', etiquetas: [{ texto: 'UX', cor: 'rosa' }], pessoas: ['Ana Lima'], situacao: 'Concluída', cor_situacao: 'verde', prioridade: 'media', comentarios: 5, x: 0, y: 330 },
+      { ref: 'B', cor: 'azul', tipo: 'card', acabamento: 'dividido', titulo: 'Pagamentos com Pix', texto: 'Integração com o gateway e conciliação.', icone: 'pagamento', etiquetas: [{ texto: 'Backend', cor: 'azul' }, { texto: 'Risco', cor: 'laranja' }], pessoas: ['Bruno Reis', 'Diego Melo'], situacao: 'Em revisão', cor_situacao: 'amarelo', prioridade: 'alta', comentarios: 8, anexos_qtd: 2, x: 430, y: 330 },
+      { ref: 'C', cor: 'verde', tipo: 'card', acabamento: 'dividido', titulo: 'Painel de indicadores', texto: 'Receita, ativação e churn em tempo real.', icone: 'grafico', etiquetas: [{ texto: 'Dados', cor: 'verde' }], pessoas: ['Carla Dias'], situacao: 'A fazer', cor_situacao: 'cinza', prioridade: 'baixa', comentarios: 1, x: 860, y: 330 },
       { ref: 'B1', tipo: 'card', titulo: 'Webhook de confirmação', icone: 'api', etiquetas: [{ texto: 'API', cor: 'azul' }], pessoas: ['Diego Melo'], situacao: 'Fazendo', cor_situacao: 'laranja', x: 260, y: 640 },
-      { ref: 'B2', tipo: 'card', titulo: 'Testes de fraude', icone: 'seguranca', etiquetas: [{ texto: 'Segurança', cor: 'rosa' }], pessoas: ['Bruno Reis'], situacao: 'A fazer', cor_situacao: 'cinza', x: 600, y: 640 },
+      { ref: 'B2', cor: 'rosa', tipo: 'card', acabamento: 'brilho', titulo: 'Testes de fraude', icone: 'seguranca', etiquetas: [{ texto: 'Segurança', cor: 'rosa' }], pessoas: ['Bruno Reis'], situacao: 'A fazer', cor_situacao: 'cinza', x: 600, y: 640 },
     ],
     links: [
       L('P', 'A', undefined, { formato: 'curva', pontos_nas_pontas: true }), L('P', 'B', undefined, { formato: 'curva', pontos_nas_pontas: true }), L('P', 'C', undefined, { formato: 'curva', pontos_nas_pontas: true }),
@@ -268,10 +268,10 @@ export const TEMPLATES: Template[] = [
   {
     id: 'n-swot', cat: 'Negócios', name: 'Matriz SWOT', desc: 'Forças, fraquezas, oportunidades e ameaças.',
     els: [
-      { tipo: 'nota', rotulo: 'FORÇAS', texto: '- Equipe experiente\n- Produto estável', cor: 'verde', x: 0, y: 0, largura: 300, altura: 200 },
-      { tipo: 'nota', rotulo: 'FRAQUEZAS', texto: '- Pouca divulgação\n- Processos manuais', cor: 'rosa', x: 320, y: 0, largura: 300, altura: 200 },
-      { tipo: 'nota', rotulo: 'OPORTUNIDADES', texto: '- Novo mercado\n- Parcerias', cor: 'azul', x: 0, y: 220, largura: 300, altura: 200 },
-      { tipo: 'nota', rotulo: 'AMEAÇAS', texto: '- Concorrente forte\n- Custo do dólar', cor: 'amarelo', x: 320, y: 220, largura: 300, altura: 200 },
+      { tipo: 'nota', acabamento: 'dividido', rotulo: 'FORÇAS', texto: '- Equipe experiente\n- Produto estável', cor: 'verde', x: 0, y: 0, largura: 300, altura: 200 },
+      { tipo: 'nota', acabamento: 'dividido', rotulo: 'FRAQUEZAS', texto: '- Pouca divulgação\n- Processos manuais', cor: 'rosa', x: 320, y: 0, largura: 300, altura: 200 },
+      { tipo: 'nota', acabamento: 'dividido', rotulo: 'OPORTUNIDADES', texto: '- Novo mercado\n- Parcerias', cor: 'azul', x: 0, y: 220, largura: 300, altura: 200 },
+      { tipo: 'nota', acabamento: 'dividido', rotulo: 'AMEAÇAS', texto: '- Concorrente forte\n- Custo do dólar', cor: 'amarelo', x: 320, y: 220, largura: 300, altura: 200 },
     ],
   },
 
@@ -287,7 +287,7 @@ export const TEMPLATES: Template[] = [
       furn('sofa', 0.4, 0.3, 2.2, 0.9), furn('mesa', 2.6, 2.2, 1.4, 1.2), furn('cama', 5.3, 0.4, 1.6, 2), furn('cama', 6.8, 4.5, 0.9, 1.9),
       furn('geladeira', 0.15, 5.95, 0.7, 0.7), furn('fogao', 0.95, 6.05, 0.6, 0.6), furn('pia', 1.65, 6.05, 0.8, 0.6),
       furn('chuveiro', 9.25, 0.15, 0.8, 0.8), furn('vaso', 8.15, 1.2, 0.6, 0.6), furn('vaso', 9.45, 5.95, 0.6, 0.7), furn('pia', 8.15, 5.95, 0.8, 0.6),
-      { tipo: 'nota', rotulo: 'FICHA DO IMÓVEL', x_m: 11, y_m: 0, largura: 280, altura: 260, cor: 'amarelo', texto: '**Apartamento 2 quartos**\n- Área útil: 69,4 m²\n- 2 quartos (1 suíte)\n- 2 banheiros\n- Cozinha e área de serviço\n- 1 vaga de garagem\n- Andar: 5º · Sol da manhã\n- Condomínio: R$ 650' },
+      { tipo: 'nota', acabamento: 'dividido', rotulo: 'FICHA DO IMÓVEL', x_m: 11, y_m: 0, largura: 280, altura: 260, cor: 'amarelo', texto: '**Apartamento 2 quartos**\n- Área útil: 69,4 m²\n- 2 quartos (1 suíte)\n- 2 banheiros\n- Cozinha e área de serviço\n- 1 vaga de garagem\n- Andar: 5º · Sol da manhã\n- Condomínio: R$ 650' },
     ],
   },
   {
@@ -303,7 +303,7 @@ export const TEMPLATES: Template[] = [
       door(4.4, 9.4, 0.9, 90), door(1, 12.2, 0.8, 180), door(2.8, 12.2, 0.8, 180), door(6.6, 13.4, 0.9, 90), door(2, 14.8, 0.8, 0), door(4.4, 4.2, 0.9, 90),
       { ...door(5.5, 2.4, 3.2, 0, 'correr') }, { ...door(11.5, 2.4, 3.2, 0, 'correr') },
       winV(16, 9.2, 2.4), winV(16, 3.4, 3), winV(0, 9.2, 2), winV(0, 3.6, 1.6), win(7.4, 19, 1.6), win(1.4, 19, 1.4),
-      { tipo: 'nota', rotulo: 'PENTHOUSE · 1:100', x_m: 17, y_m: 0, largura: 300, altura: 250, cor: 'amarelo', texto: '**Penthouse moderno**\n- Área: 304 m²\n- Suíte master com closet e banho\n- Estar com varanda corrida\n- Escritório e quarto 2\n- Clique num cômodo › Estilo › Móveis para ligar ou desligar' },
+      { tipo: 'nota', acabamento: 'dividido', rotulo: 'PENTHOUSE · 1:100', x_m: 17, y_m: 0, largura: 300, altura: 250, cor: 'amarelo', texto: '**Penthouse moderno**\n- Área: 304 m²\n- Suíte master com closet e banho\n- Estar com varanda corrida\n- Escritório e quarto 2\n- Clique num cômodo › Estilo › Móveis para ligar ou desligar' },
     ],
   },
   {
@@ -316,7 +316,7 @@ export const TEMPLATES: Template[] = [
       { ...door(0.2, -0.2, 2.8, 0, 'correr') }, win(5.6, 8.7, 1.5), win(1, 8.7, 1.2), win(9.4, 8.7, 1.5), win(9.4, 0, 1.4),
       furn('carro', 0.6, 1.2, 2, 3.6), furn('sofa', 3.6, 0.6, 2.2, 0.9), furn('mesa', 5.8, 2.4, 1.6, 1.1), furn('cama', 4, 6, 1.6, 2), furn('cama', 9.4, 6, 1.6, 2), furn('cama', 0.4, 6, 0.9, 1.9),
       furn('fogao', 8.4, 0.2, 0.6, 0.6), furn('geladeira', 11.1, 0.2, 0.7, 0.7), furn('chuveiro', 7.5, 7.7, 0.8, 0.8), furn('arvore', 1, 9.6, 1.2, 1.2), furn('arvore', 3.6, 10.2, 1, 1),
-      { tipo: 'nota', rotulo: 'FICHA DO IMÓVEL', x_m: 12.8, y_m: 0, largura: 280, altura: 250, cor: 'amarelo', texto: '**Casa térrea**\n- Terreno: 12 × 12 m (144 m²)\n- Área construída: 104 m²\n- 3 quartos · 1 banheiro\n- Garagem para 1 carro\n- Jardim com piscina\n- Documentação: matrícula em dia' },
+      { tipo: 'nota', acabamento: 'dividido', rotulo: 'FICHA DO IMÓVEL', x_m: 12.8, y_m: 0, largura: 280, altura: 250, cor: 'amarelo', texto: '**Casa térrea**\n- Terreno: 12 × 12 m (144 m²)\n- Área construída: 104 m²\n- 3 quartos · 1 banheiro\n- Garagem para 1 carro\n- Jardim com piscina\n- Documentação: matrícula em dia' },
     ],
   },
   {
@@ -396,7 +396,7 @@ export const TEMPLATES: Template[] = [
       { tipo: 'tabela', ref: 'T', x: 380, y: 0, titulo: 'Colheita por temporada', cor: 'verde', largura: 280, campos: [
         { nome: 'Folhas (canteiro de salada)', tipo: '15+ cabeças' }, { nome: 'Tomate (com manjericão)', tipo: '25+ frutos' }, { nome: 'Pimentão e berinjela (vasos)', tipo: '20+ frutos' },
         { nome: 'Pepino e vagem (treliça)', tipo: '15+ frutos' }, { nome: 'Morango (calhas)', tipo: '3+ litros' }, { nome: 'Ervas (torre)', tipo: 'maços o ano todo' }] },
-      { tipo: 'nota', x: 380, y: 230, largura: 280, altura: 150, cor: 'amarelo', rotulo: 'DICAS', texto: '- Tagetes nas bordas afastam pragas.\n- Treliça no lado sul para não sombrear.\n- Composteira e barril ficam fora da área de plantio.\n- Gotejo economiza água do barril.' },
+      { tipo: 'nota', acabamento: 'dobra', x: 380, y: 230, largura: 280, altura: 150, cor: 'amarelo', rotulo: 'DICAS', texto: '- Tagetes nas bordas afastam pragas.\n- Treliça no lado sul para não sombrear.\n- Composteira e barril ficam fora da área de plantio.\n- Gotejo economiza água do barril.' },
       bed('b1', 0, 400, 'alface', 'canteiro', { largura_cm: 60, comprimento_cm: 180, plantio: diasAtras(20) }),
       bed('b2', 320, 400, 'morango', 'calha', { largura_cm: 100, plantio: diasAtras(40) }),
       bed('b3', 640, 400, 'manjericao', 'torre', { plantio: diasAtras(25) }),
@@ -409,7 +409,7 @@ export const TEMPLATES: Template[] = [
       { tipo: 'estrutura', ref: 'H', x: 0, y: 0, estrutura: 'horta', titulo: 'Horta familiar', largura_m: 7, comprimento_m: 5.5, canteiros: ['alface', 'cenoura', 'tomate', 'abobora', 'beterraba', 'ervilha'], largura_canteiro_m: 1.2, trelica: 'auto', composteira: true, barril_chuva: true, torre_ervas: true, irrigacao: true },
       bed('c1', 380, 0, 'cenoura', 'canteiro', { largura_cm: 120, comprimento_cm: 240, plantio: diasAtras(30) }),
       bed('c2', 700, 0, 'abobora', 'trelica', { largura_cm: 120, comprimento_cm: 240, plantio: diasAtras(45) }),
-      { tipo: 'nota', x: 380, y: 400, largura: 620, altura: 120, cor: 'verde', rotulo: 'ROTAÇÃO', texto: 'Troque as famílias de canteiro a cada ciclo: folhas → frutos → raízes → leguminosas (ervilha, vagem). As leguminosas devolvem nitrogênio ao solo.' },
+      { tipo: 'nota', acabamento: 'contorno', x: 380, y: 400, largura: 620, altura: 120, cor: 'verde', rotulo: 'ROTAÇÃO', texto: 'Troque as famílias de canteiro a cada ciclo: folhas → frutos → raízes → leguminosas (ervilha, vagem). As leguminosas devolvem nitrogênio ao solo.' },
     ],
   },
   {
@@ -426,7 +426,7 @@ export const TEMPLATES: Template[] = [
       ic('adega', 'Adega de raízes', 'armario', 'Fria, escura e úmida', { x: 920, y: 700, cor: 'roxo' }),
       ic('ofi', 'Oficina', 'engrenagem', 'Ferramentas e reparos', { x: 1220, y: 420, cor: 'cinza' }),
       ic('solar', 'Placas solares', 'energia', 'Energia da casa e da bomba', { x: 1220, y: 120, cor: 'amarelo' }),
-      { tipo: 'nota', x: 1220, y: 640, largura: 300, altura: 190, cor: 'amarelo', rotulo: 'COMO LER', texto: 'Cada seta é o que circula entre as estruturas. Abra qualquer uma em 3D pelo menu rápido (Horta e sítio) e veja o orçamento.' },
+      { tipo: 'nota', acabamento: 'vidro', x: 1220, y: 640, largura: 300, altura: 190, cor: 'amarelo', rotulo: 'COMO LER', texto: 'Cada seta é o que circula entre as estruturas. Abra qualquer uma em 3D pelo menu rápido (Horta e sítio) e veja o orçamento.' },
     ],
     links: [
       L('chuva', 'horta', 'irrigação', { cor: 'azul', animada: true, formato: 'curva' }), L('chuva', 'casa', 'água limpa', { cor: 'azul', animada: true, formato: 'curva' }),
@@ -444,10 +444,10 @@ export const TEMPLATES: Template[] = [
       ...obra({ estrutura: 'oficina', titulo: 'Oficina com área coberta', prancha: true, largura: 720, altura: 640, largura_m: 7.3, comprimento_m: 4.3, pe_direito: 2.9, area_coberta_m: 4, luminarias: 3 },
         '- 24 × 14 pés ≈ 7,3 × 4,3 m; altura total ≈ 3,35 m.\n- Postes 15 × 15 cm sobre base de pedra.\n- Telha metálica com beiral nos caibros.\n- Portas duplas 1,93 × 2,18 m com travessa em X.',
         [['Bases de pedra', 'Sapata 30 × 30 cm, pedra e chapa 20 × 20 cm.'], ['Estrutura', 'Postes, vigas, mãos-francesas e caibros.'], ['Fechamento', 'Tábuas, janelas e portas duplas.'], ['Interior', 'Bancada, painel de ferramentas e prateleiras.']]),
-      { tipo: 'card', x: 0, y: 940, titulo: 'Base do pilar', texto: 'Poste 15 × 15 cm · chapa 20 × 20 cm · sapata 30 × 30 cm sobre pedra: a madeira não encosta no chão.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
-      { tipo: 'card', x: 330, y: 940, titulo: 'Ligação viga-pilar', texto: 'Viga apoiada no topo do poste com chapa de aço parafusada dos dois lados e mão-francesa a 45°.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
-      { tipo: 'card', x: 660, y: 940, titulo: 'Beiral dos caibros', texto: 'Caibros passam 30 cm da parede: protegem as tábuas da chuva.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
-      { tipo: 'card', x: 990, y: 940, titulo: 'Porta dupla em X', texto: 'Duas folhas de 0,96 m, moldura e travessas em X; abre para a área coberta.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
+      { tipo: 'card', acabamento: 'chanfro', x: 0, y: 940, titulo: 'Base do pilar', texto: 'Poste 15 × 15 cm · chapa 20 × 20 cm · sapata 30 × 30 cm sobre pedra: a madeira não encosta no chão.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
+      { tipo: 'card', acabamento: 'chanfro', x: 330, y: 940, titulo: 'Ligação viga-pilar', texto: 'Viga apoiada no topo do poste com chapa de aço parafusada dos dois lados e mão-francesa a 45°.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
+      { tipo: 'card', acabamento: 'chanfro', x: 660, y: 940, titulo: 'Beiral dos caibros', texto: 'Caibros passam 30 cm da parede: protegem as tábuas da chuva.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
+      { tipo: 'card', acabamento: 'chanfro', x: 990, y: 940, titulo: 'Porta dupla em X', texto: 'Duas folhas de 0,96 m, moldura e travessas em X; abre para a área coberta.', icone: 'engrenagem', etiquetas: [{ texto: 'Detalhe', cor: 'azul' }] },
     ],
     links: obraLinks(4),
   },
@@ -520,7 +520,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'hs-rebrota', cat: 'Horta e sítio', name: 'Verduras que rebrotam', desc: 'Onze verduras que se colhem sem parar: corte acima de 5 cm, não arranque a raiz, regue e adube.',
     els: [
-      { tipo: 'nota', x: 0, y: 0, largura: 960, altura: 90, cor: 'verde', rotulo: 'COMO COLHER SEM PARAR', texto: '1. Corte acima de 5 cm do solo.   2. Não arranque as raízes.   3. Regue e adube depois de cada corte.' },
+      { tipo: 'nota', acabamento: 'gradiente', x: 0, y: 0, largura: 960, altura: 90, cor: 'verde', rotulo: 'COMO COLHER SEM PARAR', texto: '1. Corte acima de 5 cm do solo.   2. Não arranque as raízes.   3. Regue e adube depois de cada corte.' },
       { tipo: 'widget', widget: 'cultivos', x: 1300, y: 0, largura: 620, altura: 860, titulo: '11 verduras que se colhem sem parar', detalhe: 'Plante uma vez e colha por muito tempo', rotulos: ['alface', 'espinafre', 'couve', 'acelga', 'rucula', 'mostarda', 'coentro', 'cebolinha', 'alhoporo', 'agriao', 'hortela'], unidade: 'rebrota', escuro: false, cor: 'verde' },
       ...['alface', 'rucula', 'espinafre', 'acelga', 'couve', 'mostarda', 'agriao', 'cebolinha', 'salsa', 'coentro', 'manjericao'].map((k, i) => bed('r' + i, (i % 4) * 320, 130 + Math.floor(i / 4) * 410, k, 'canteiro', { largura_cm: 60, comprimento_cm: 100, plantio: diasAtras(10 + i * 4) })),
     ],
@@ -530,7 +530,7 @@ export const TEMPLATES: Template[] = [
     els: [
       ...['alface', 'manjericao', 'morango', 'rabanete', 'cenoura', 'pimenta', 'pimentao', 'tomate'].map((k, i) => bed('v' + i, (i % 4) * 320, Math.floor(i / 4) * 410, k, 'vaso', potL((CROP_INFO as Record<string, { vaso: number }>)[k].vaso))),
       { tipo: 'widget', widget: 'cultivos', x: 1290, y: 240, largura: 560, altura: 560, titulo: 'Vaso certo para cada planta', detalhe: 'Volume mínimo em litros', rotulos: ['alface', 'manjericao', 'rabanete', 'cenoura', 'repolho', 'pimentao', 'tomate', 'pepino', 'batata'], unidade: 'vaso', escuro: true, cor: 'laranja' },
-      { tipo: 'nota', x: 1290, y: 0, largura: 260, altura: 200, cor: 'amarelo', rotulo: 'REGRA', texto: 'Folhas e ervas: 5 L.\nRaízes: 10 L.\nPimenta, pimentão e berinjela: 15 L.\nTomate: 20 L ou mais.\nO card avisa quando o vaso é pequeno.' },
+      { tipo: 'nota', acabamento: 'contorno', x: 1290, y: 0, largura: 260, altura: 200, cor: 'amarelo', rotulo: 'REGRA', texto: 'Folhas e ervas: 5 L.\nRaízes: 10 L.\nPimenta, pimentão e berinjela: 15 L.\nTomate: 20 L ou mais.\nO card avisa quando o vaso é pequeno.' },
     ],
   },
   {
@@ -554,7 +554,7 @@ export const TEMPLATES: Template[] = [
       bed('k1', 0, 260, 'rabanete', 'canteiro', { largura_cm: 60, comprimento_cm: 100, plantio: diasAtras(18) }),
       bed('k2', 320, 260, 'alface', 'canteiro', { largura_cm: 60, comprimento_cm: 100, plantio: diasAtras(12) }),
       bed('k3', 640, 260, 'tomate', 'trelica', { largura_cm: 60, comprimento_cm: 180, plantio: hoje() }),
-      { tipo: 'nota', x: 680, y: 0, largura: 260, altura: 220, cor: 'amarelo', rotulo: 'ETAPAS', texto: 'Muda → crescendo → pronto.\nInforme a data de plantio em cada canteiro e a barra mostra quanto falta.' },
+      { tipo: 'nota', acabamento: 'dobra', x: 680, y: 0, largura: 260, altura: 220, cor: 'amarelo', rotulo: 'ETAPAS', texto: 'Muda → crescendo → pronto.\nInforme a data de plantio em cada canteiro e a barra mostra quanto falta.' },
     ],
   },
   {

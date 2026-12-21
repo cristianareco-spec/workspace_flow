@@ -1,3 +1,4 @@
+import { GradeEstilos } from '../../components/EstilosCard';
 import { motion } from 'motion/react';
 import { ROOM_USE_LABEL } from './furnish';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -189,13 +190,14 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
       {types.includes('widget') && sel.length === 1 && sel[0].type === 'widget' && (
         <Row label="Dados reais"><DataSourceRow id={sel[0].id} d={sel[0].data as unknown as WidgetData} /></Row>
       )}
+      {types.includes('note') && !types.includes('card') && (
+        <Row label="Estilo da nota">
+          <GradeEstilos valor={v.accent as string | undefined} cor={(v.color as string | undefined) ?? 'amarelo'} sem={['lado']} onEscolher={(e) => set({ accent: e })} />
+        </Row>
+      )}
       {types.includes('card') && (
-        <Row label="Acabamento do card">
-          {([['', 'Faixa fina'], ['topo', 'Cor no topo'], ['lado', 'Cor na lateral'], ['sombra', 'Sombra colorida']] as const).map(([k, l]) => (
-            <Opt key={k || 'fina'} label={l} on={((v.accent as string) ?? '') === k} onClick={() => set({ accent: k || undefined, ...(!v.color && k ? { color: 'azul' } : {}) })}>
-              <span className={`sp-acc acc-${k || 'fina'}`} />
-            </Opt>
-          ))}
+        <Row label="Estilo do card">
+          <GradeEstilos valor={v.accent as string | undefined} cor={v.color as string | undefined} onEscolher={(e) => set({ accent: e, ...(!v.color && e ? { color: 'azul' } : {}) })} />
         </Row>
       )}
       {types.includes('lanes') && (

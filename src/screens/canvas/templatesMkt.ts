@@ -31,7 +31,7 @@ export const TEMPLATES_MKT: T[] = [
         ['m', 'Mensagem', '"Fazemos 5 anos e quem ganha presente é você."', 'chat', 'amarelo'],
         ['k', 'Canais', 'Meta Ads, Google, e-mail (3 envios) e WhatsApp para a base.', 'integracao', 'laranja'],
         ['r', 'Criativos', '3 vídeos curtos, 4 imagens, 1 página da oferta.', 'camera', 'rosa'],
-      ] as const).map(([ref, t, txt, ic, cor], i): El => ({ tipo: 'card', ref, x: 260 + (i < 3 ? i : 5 - i) * 330, y: i < 3 ? 0 : 230, largura: 300, altura: 160, titulo: t, texto: txt, icone: ic, cor })),
+      ] as const).map(([ref, t, txt, ic, cor], i): El => ({ tipo: 'card', acabamento: 'gradiente', ref, x: 260 + (i < 3 ? i : 5 - i) * 330, y: i < 3 ? 0 : 230, largura: 300, altura: 160, titulo: t, texto: txt, icone: ic, cor })),
       { tipo: 'widget', ref: 'v', widget: 'barras', x: 1270, y: 0, largura: 340, altura: 210, cor: 'roxo', titulo: 'Verba (R$)', valores: [4000, 2500, 300, 200], rotulos: ['Meta', 'Google', 'E-mail', 'WhatsApp'] },
       { tipo: 'widget', ref: 'n', widget: 'funil', x: 1270, y: 230, largura: 340, altura: 260, cor: 'verde', titulo: 'Meta da campanha', detalhe: '15 dias', linhas: [{ nome: 'Alcance', valor: '80000' }, { nome: 'Cliques', valor: '2400' }, { nome: 'Página da oferta', valor: '1200' }, { nome: 'Vendas', valor: '120' }] },
       { tipo: 'checklist', ref: 'ck', x: 260, y: 440, titulo: 'Antes de ir ao ar', completo: true, itens: ['Página da oferta testada no celular', 'Pixel e UTMs em todos os links', 'Respostas prontas para o WhatsApp', 'Equipe de vendas avisada', 'Data e hora de encerrar a oferta'] },

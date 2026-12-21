@@ -11,6 +11,7 @@ import { Ports, Resizer, useBorn, type P } from './nodes';
 import { useCanvasActions } from './context';
 import { Paleta } from './PipeUI';
 import { abrirJanela } from './PipeJanela';
+import { GradeEstilos } from '../../components/EstilosCard';
 
 /** Texto que só grava ao sair ou com Enter (um ponto de Desfazer por edição, não por tecla). */
 export function Campo({ valor, onSalvar, ph, area, rotulo, tipo, lista, className, autoFocus }: { valor: string; onSalvar: (v: string) => void; ph?: string; area?: boolean; rotulo: string; tipo?: string; lista?: string; className?: string; autoFocus?: boolean }) {
@@ -103,6 +104,8 @@ export const PipeNode = memo(function PipeNode({ id, data, selected }: P<Partial
           <button className="pipe-op-bt" onClick={() => { setMenu(false); abrirJanela({ k: 'importar', id }); }}><Icon name="upload" size={14} /><span><b>Importar cards</b><small>Pipefy, Jira, Notion ou planilha</small></span></button>
           <label>Nome do pipe<Campo rotulo="Nome do pipe" valor={d.pipe} onSalvar={(v) => v.trim() && pipe({ k: 'pipe', fase: id, nome: v.trim() })} /></label>
           <Paleta rotulo="Cor do pipe" valor={cor} onEscolher={(c) => pipe({ k: 'pipe', fase: id, cor: c })} />
+          <span className="pp-rot">Estilo dos cards</span>
+          <GradeEstilos valor={d.estilo} cor={['coral', 'tinta', 'cinza'].includes(cor) ? 'cinza' : cor} sem={['lado']} onEscolher={(e) => pipe({ k: 'pipe', fase: id, estilo: e ?? null })} />
           <button className="btn s" onClick={() => { setMenu(false); pipe({ k: 'fase', fase: id }); }}><Icon name="plus" size={13} /> Próxima fase</button>
         </div>
       )}

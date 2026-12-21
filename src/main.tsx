@@ -12,6 +12,7 @@ import './styles/flow18.css';
 import './styles/novelos.css';
 import './styles/processos.css';
 import './styles/marca.css';
+import './styles/estilos-card.css';
 import './styles/agentes.css';
 import './styles/carregando.css';
 import './styles/af-extras.css';

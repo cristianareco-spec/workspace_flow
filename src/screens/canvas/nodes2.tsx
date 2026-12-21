@@ -129,7 +129,8 @@ export const CardNode = memo(function CardNode({ id, data, selected, width, heig
   const editing = useCanvasUI((s) => s.editing === id);
   const setEditing = useCanvasUI((s) => s.setEditing);
   const [part, setPart] = useState<'title' | 'text'>('title');
-  const color = data.color;
+  // com estilo e sem cor, o card usa azul (o mesmo que o painel faz ao escolher um estilo)
+  const color = data.color ?? (data.accent ? 'azul' : undefined);
   const tags = data.tags ?? [];
   const people = data.people ?? [];
   const tasks = data.tasks ?? [];

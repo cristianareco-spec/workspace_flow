@@ -521,13 +521,13 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     }
     if (op.k === 'fase') {
       const w = fase.width ?? fase.measured?.width ?? 300, h = fase.height ?? fase.measured?.height ?? 380;
-      const novo: TramaNode = { id: uid(), type: 'pipe', dragHandle: '.pipe-hd', position: { x: fase.position.x + w + 120, y: fase.position.y }, width: w, height: h, data: { pipe: fd.pipe, pipeId: fd.pipeId, fase: 'Nova fase', ...(fd.cor ? { cor: fd.cor } : {}), props: fd.props } as unknown as TramaNode['data'], ...(fase.parentId ? { parentId: fase.parentId } : {}) };
+      const novo: TramaNode = { id: uid(), type: 'pipe', dragHandle: '.pipe-hd', position: { x: fase.position.x + w + 120, y: fase.position.y }, width: w, height: h, data: { pipe: fd.pipe, pipeId: fd.pipeId, fase: 'Nova fase', ...(fd.cor ? { cor: fd.cor } : {}), ...(fd.estilo ? { estilo: fd.estilo } : {}), props: fd.props } as unknown as TramaNode['data'], ...(fase.parentId ? { parentId: fase.parentId } : {}) };
       addNodes([novo], [{ id: uid(), source: fase.id, target: novo.id, sourceHandle: 'r', targetHandle: 'l' } as TramaEdge]);
       return;
     }
     checkpoint();
     setNodes((cur) => cur.map((n) => (n.type === 'pipe' && (n.data as PipeData).pipeId === fd.pipeId
-      ? { ...n, data: { ...n.data, ...(op.k === 'pipe' ? { ...(op.nome ? { pipe: op.nome } : {}), ...(op.cor ? { cor: op.cor } : {}) } : { props: op.props }) } }
+      ? { ...n, data: { ...n.data, ...(op.k === 'pipe' ? { ...(op.nome ? { pipe: op.nome } : {}), ...(op.cor ? { cor: op.cor } : {}), ...(op.estilo !== undefined ? { estilo: op.estilo || undefined } : {}) } : { props: op.props }) } }
       : n)));
   }, [checkpoint, setNodes, setEdges, addNodes, say]);
 

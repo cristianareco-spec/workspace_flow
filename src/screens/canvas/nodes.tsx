@@ -209,7 +209,7 @@ export const NoteNode = memo(function NoteNode({ id, data, selected, width, heig
   return (
     <>
       <Resizer selected={selected && !data.locked} minWidth={120} minHeight={72} />
-      <div className={`el note fit c-${data.color ?? 'amarelo'} sel-able${born}${width != null ? ' sized' : ''}${textClass({ ...data, align: data.align ?? 'center' })}`} style={styleOf(data, fixed)} onDoubleClick={() => !data.locked && setEditing(id)}>
+      <div className={`el note fit c-${data.color ?? 'amarelo'}${data.accent && data.accent !== 'lado' ? ` acc-${data.accent}` : ''} sel-able${born}${width != null ? ' sized' : ''}${textClass({ ...data, align: data.align ?? 'center' })}`} style={styleOf(data, fixed)} onDoubleClick={() => !data.locked && setEditing(id)}>
         <Ports />
         {data.label && (
           <div className="row note-hd">

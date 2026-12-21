@@ -8,7 +8,7 @@ type T = { id: string; name: string; cat: string; desc: string; els: El[]; links
 const CAT = 'Gestão de projetos';
 const L = (de: string, para: string, rotulo?: string, more: El = {}): El => ({ de, para, ...(rotulo ? { rotulo } : {}), ...more });
 const C = (ref: string, x: number, y: number, titulo: string, texto: string, icone: string, cor: string, more: El = {}): El =>
-  ({ tipo: 'card', ref, x, y, largura: 300, altura: 170, titulo, texto, icone, cor, acabamento: 'lado', ...more });
+  ({ tipo: 'card', ref, x, y, largura: 300, altura: 170, titulo, texto, icone, cor, acabamento: 'dividido', ...more });
 const N = (ref: string, x: number, y: number, titulo: string, visualizacao: string, colunas: El[], linhas: string[][], more: El = {}): El =>
   ({ tipo: 'notion', ref, x, y, largura: 660, altura: 440, titulo, visualizacao, colunas, linhas, ...more });
 const ST = (...o: string[]) => o;
