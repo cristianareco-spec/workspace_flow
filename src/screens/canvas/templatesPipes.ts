@@ -51,7 +51,7 @@ export const TEMPLATES_PIPES: T[] = [
       fase('v5', 'Vendas', 'Perdido', 'cinza', 2, 680, [
         { titulo: 'Bar do Zé', responsavel: 'Bruno', dias: 6, campos: { Motivo: 'Preço' } },
       ], { conclusao: true, altura: 220 }),
-      { tipo: 'nota', x: 3 * PASSO, y: 680, largura: 300, altura: 210, rotulo: 'COMO OS PIPES SE LIGAM', cor: 'amarelo', texto: 'A seta de Ganho até Kickoff liga os dois processos: quando um card chega em Ganho, nasce um card na Implantação, com os mesmos campos. Arraste o card de uma fase para outra, ou abra e use "Mover para".' },
+      { tipo: 'nota', acabamento: 'dobra', x: 3 * PASSO, y: 680, largura: 300, altura: 210, rotulo: 'COMO OS PIPES SE LIGAM', cor: 'amarelo', texto: 'A seta de Ganho até Kickoff liga os dois processos: quando um card chega em Ganho, nasce um card na Implantação, com os mesmos campos. Arraste o card de uma fase para outra, ou abra e use "Mover para".' },
       tit(0, 1040, 'Implantação'),
       fase('i1', 'Implantação', 'Kickoff', 'verde', 0, 1150, [
         { titulo: 'Restaurante Sabor', responsavel: 'Diego', dias: 1, checklist: ['Reunião de início', 'Coletar acessos'] },
@@ -97,7 +97,7 @@ export const TEMPLATES_PIPES: T[] = [
         { titulo: 'Ícone cortado no Windows', dias: 1, campos: { PR: '#205' } },
         { titulo: 'Modo escuro no painel', dias: 2, campos: { PR: '#201' } },
       ], { conclusao: true }),
-      { tipo: 'nota', x: 2 * PASSO, y: 480, largura: 380, altura: 170, rotulo: 'O QUE O TERMÔMETRO CONTA', cor: 'roxo', texto: 'Verde: em dia. Âmbar: algo pede atenção. Vermelho: cards parados além do limite, atrasados ou com problema. Ao sair de uma fase, o card deixa registrado quanto tempo ficou e se deu problema lá.' },
+      { tipo: 'nota', acabamento: 'vidro', x: 2 * PASSO, y: 480, largura: 380, altura: 170, rotulo: 'O QUE O TERMÔMETRO CONTA', cor: 'roxo', texto: 'Verde: em dia. Âmbar: algo pede atenção. Vermelho: cards parados além do limite, atrasados ou com problema. Ao sair de uma fase, o card deixa registrado quanto tempo ficou e se deu problema lá.' },
     ],
     links: [L('d1', 'd2'), L('d2', 'd3'), L('d3', 'd4'), L('d4', 'd5', 'aprovado'), L('d4', 'd3', 'voltou', { tracejada: true, cor: 'rosa' })],
   },

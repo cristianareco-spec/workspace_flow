@@ -33,7 +33,7 @@ export const TEMPLATES_SOFTWARE: T[] = [
       { tipo: 'grupo', ref: 'pend', titulo: 'Pendências', icone: 'calendario', cor: 'amarelo', x: 1160, y: 380, linhas: [{ nome: 'Chave da API do banco vence', detalhe: 'em 12 dias', cor: 'amarelo' }, { nome: 'Aprovar texto da LGPD', detalhe: 'jurídico' }, { nome: 'Certificado da loja Apple', detalhe: 'em 30 dias' }] },
       { tipo: 'grupo', ref: 'prs', titulo: 'Pull requests', icone: 'codigo', cor: 'roxo', x: 480, y: 600, linhas: [{ nome: '#212 Corrige Pix duplicado', detalhe: 'Claude Code · revisar', cor: 'amarelo' }, { nome: '#209 Biometria', detalhe: 'Codex · testes ok', cor: 'verde' }, { nome: '#205 Extrato PDF', detalhe: 'Cursor · parado há 4 dias', cor: 'rosa' }] },
       { tipo: 'grupo', ref: 'dep', titulo: 'Deploys', icone: 'nuvem', cor: 'verde', x: 820, y: 600, linhas: [{ nome: 'v2.14 produção', detalhe: 'hoje 09:12', cor: 'verde' }, { nome: 'v2.15-rc staging', detalhe: 'falhou: 2 testes', cor: 'rosa' }, { nome: 'App 3.2 nas lojas', detalhe: 'em revisão Apple' }] },
-      { tipo: 'nota', x: 1160, y: 600, largura: 300, altura: 190, rotulo: 'COMO O TRAMA SEPARA', cor: 'roxo', texto: 'Lê a propriedade "Tipo" (Bug, Tarefa, Pendência, PR, Deploy) e "Plataforma" (web, celular, desktop) da base do Notion. Sem essas propriedades, a IA sugere o tipo e você confirma. Nada é alterado no Notion sem você mandar.' },
+      { tipo: 'nota', acabamento: 'vidro', x: 1160, y: 600, largura: 300, altura: 190, rotulo: 'COMO O TRAMA SEPARA', cor: 'roxo', texto: 'Lê a propriedade "Tipo" (Bug, Tarefa, Pendência, PR, Deploy) e "Plataforma" (web, celular, desktop) da base do Notion. Sem essas propriedades, a IA sugere o tipo e você confirma. Nada é alterado no Notion sem você mandar.' },
       // 2. o caminho
       tit(0, 860, '2 · O caminho de um pedido até a produção (com IA)'),
       pill('p0', 'Pedido no Notion', 0, 990, 'azul'),
@@ -44,7 +44,7 @@ export const TEMPLATES_SOFTWARE: T[] = [
       passo('p4', 'Staging + QA', 'Prévia no ar, Raio-X e relatório de QA com prints.', 'monitoramento', 'azul', 1400, 950),
       { tipo: 'decisao', ref: 'd2', texto: 'QA ok?', x: 1700, y: 970 },
       pill('p5', 'Produção', 1940, 990, 'verde'),
-      { tipo: 'card', ref: 'vt', titulo: 'Volta para o agente', texto: 'Com o erro e o print. O card do Notion muda para "Ajustar".', icone: 'alerta', cor: 'rosa', x: 1100, y: 1180, largura: 300, altura: 120 },
+      { tipo: 'card', acabamento: 'brilho', ref: 'vt', titulo: 'Volta para o agente', texto: 'Com o erro e o print. O card do Notion muda para "Ajustar".', icone: 'alerta', cor: 'rosa', x: 1100, y: 1180, largura: 300, altura: 120 },
       // 3. ao vivo
       tit(0, 1380, '3 · Ao vivo: sessões, código e ambientes'),
       { tipo: 'sessoes_agentes', ref: 'ag', titulo: 'Sessões dos agentes', x: 0, y: 1460, largura: 980, altura: 600 },
@@ -52,10 +52,10 @@ export const TEMPLATES_SOFTWARE: T[] = [
       { tipo: 'ambientes', ref: 'amb', titulo: 'Ambientes', x: 1480, y: 1460, largura: 400, altura: 420 },
       // 4. por tipo de software
       tit(0, 2140, '4 · O que muda por tipo de software'),
-      { tipo: 'card', ref: 'tw', titulo: 'Web', texto: 'Prévia por PR, telas ao vivo no quadro, Lighthouse e acessibilidade no QA.', icone: 'navegador', cor: 'azul', x: 0, y: 2220, largura: 300, altura: 140 },
-      { tipo: 'card', ref: 'tm', titulo: 'Celular', texto: 'Build de teste (TestFlight / Play interno), revisão da loja, versão mínima e telas por aparelho.', icone: 'celular', cor: 'roxo', x: 340, y: 2220, largura: 300, altura: 140 },
-      { tipo: 'card', ref: 'td', titulo: 'Desktop', texto: 'Instalador assinado, atualização automática, teste no Windows e no Mac, blindagem do app.', icone: 'desktop', cor: 'laranja', x: 680, y: 2220, largura: 300, altura: 140 },
-      { tipo: 'card', ref: 'ta', titulo: 'API e dados', texto: 'Contrato da API, migração revisada, backup antes do deploy, alerta de erro.', icone: 'api', cor: 'verde', x: 1020, y: 2220, largura: 300, altura: 140 },
+      { tipo: 'card', acabamento: 'pilha', ref: 'tw', titulo: 'Web', texto: 'Prévia por PR, telas ao vivo no quadro, Lighthouse e acessibilidade no QA.', icone: 'navegador', cor: 'azul', x: 0, y: 2220, largura: 300, altura: 140 },
+      { tipo: 'card', acabamento: 'pilha', ref: 'tm', titulo: 'Celular', texto: 'Build de teste (TestFlight / Play interno), revisão da loja, versão mínima e telas por aparelho.', icone: 'celular', cor: 'roxo', x: 340, y: 2220, largura: 300, altura: 140 },
+      { tipo: 'card', acabamento: 'pilha', ref: 'td', titulo: 'Desktop', texto: 'Instalador assinado, atualização automática, teste no Windows e no Mac, blindagem do app.', icone: 'desktop', cor: 'laranja', x: 680, y: 2220, largura: 300, altura: 140 },
+      { tipo: 'card', acabamento: 'pilha', ref: 'ta', titulo: 'API e dados', texto: 'Contrato da API, migração revisada, backup antes do deploy, alerta de erro.', icone: 'api', cor: 'verde', x: 1020, y: 2220, largura: 300, altura: 140 },
     ],
     links: [
       L('nt', 'bugs'), L('nt', 'tar'), L('nt', 'pend'), L('nt', 'prs'), L('nt', 'dep'),
@@ -75,19 +75,19 @@ export const TEMPLATES_SOFTWARE: T[] = [
       { tipo: 'grupo', ref: 'svc', titulo: 'Serviços', icone: 'servidor', cor: 'roxo', x: 720, y: 80, linhas: [{ nome: 'Autenticação', detalhe: 'MFA · sessão curta' }, { nome: 'Contas e saldo', detalhe: 'livro-razão' }, { nome: 'Pagamentos Pix', detalhe: 'idempotente' }, { nome: 'Antifraude', detalhe: 'regras + pontuação' }, { nome: 'Conciliação', detalhe: 'diária, automática' }] },
       { tipo: 'grupo', ref: 'dad', titulo: 'Dados', icone: 'banco', cor: 'verde', x: 1080, y: 80, linhas: [{ nome: 'Postgres', detalhe: 'criptografado em disco' }, { nome: 'Campos sensíveis', detalhe: 'CPF e conta cifrados' }, { nome: 'Log de auditoria', detalhe: 'só acrescenta (WORM)' }, { nome: 'Backup', detalhe: 'cifrado, outra região' }] },
       { tipo: 'grupo', ref: 'kms', titulo: 'Cofre de chaves', icone: 'chave', cor: 'rosa', x: 1440, y: 80, linhas: [{ nome: 'Chave mestra', detalhe: 'no HSM, nunca sai' }, { nome: 'Chaves de dados', detalhe: 'uma por tabela (envelope)' }, { nome: 'Segredos dos serviços', detalhe: 'Vault, token curto' }, { nome: 'Rotação', detalhe: 'a cada 90 dias' }] },
-      { tipo: 'nota', x: 1800, y: 80, largura: 320, altura: 260, rotulo: 'ONDE FICA CADA CHAVE', cor: 'rosa', texto: 'Nunca no código, no repositório, no chat ou em planilha.\n• Desenvolvimento: chaves de teste, falsas.\n• Produção: só no cofre; cada serviço pede a sua ao subir e ela expira em horas.\n• Chave do Pix/banco: no HSM, assinatura feita lá dentro.\n• Vazou? Gira a chave no cofre; nenhum deploy precisa mudar.' },
+      { tipo: 'nota', acabamento: 'deslocado', x: 1800, y: 80, largura: 320, altura: 260, rotulo: 'ONDE FICA CADA CHAVE', cor: 'rosa', texto: 'Nunca no código, no repositório, no chat ou em planilha.\n• Desenvolvimento: chaves de teste, falsas.\n• Produção: só no cofre; cada serviço pede a sua ao subir e ela expira em horas.\n• Chave do Pix/banco: no HSM, assinatura feita lá dentro.\n• Vazou? Gira a chave no cofre; nenhum deploy precisa mudar.' },
       // 2. quem pode o quê
       tit(0, 440, '2 · Quem pode o quê (separação de funções)'),
       { tipo: 'tabela', ref: 'perm', titulo: 'Permissões', x: 0, y: 520, campos: ['Atendimento: vê cliente, não move dinheiro', 'Financeiro: aprova até R$ 50 mil', 'Dupla aprovação: acima de R$ 50 mil', 'Dev: sem acesso à produção', 'Acesso de emergência: com registro e prazo', 'Auditoria: só leitura de tudo'] },
-      { tipo: 'card', ref: 'mfa', titulo: 'Login forte', texto: 'MFA para todo mundo. Painel interno só pelo login da empresa (Keycloak/Microsoft) e na rede da empresa.', icone: 'cadeado', cor: 'azul', x: 420, y: 520, largura: 300, altura: 150 },
-      { tipo: 'card', ref: 'aud', titulo: 'Tudo deixa rastro', texto: 'Quem fez, o quê, quando, de onde e o valor antes/depois. O log não pode ser apagado nem por admin.', icone: 'documento', cor: 'verde', x: 760, y: 520, largura: 300, altura: 150 },
+      { tipo: 'card', acabamento: 'contorno', ref: 'mfa', titulo: 'Login forte', texto: 'MFA para todo mundo. Painel interno só pelo login da empresa (Keycloak/Microsoft) e na rede da empresa.', icone: 'cadeado', cor: 'azul', x: 420, y: 520, largura: 300, altura: 150 },
+      { tipo: 'card', acabamento: 'contorno', ref: 'aud', titulo: 'Tudo deixa rastro', texto: 'Quem fez, o quê, quando, de onde e o valor antes/depois. O log não pode ser apagado nem por admin.', icone: 'documento', cor: 'verde', x: 760, y: 520, largura: 300, altura: 150 },
       { tipo: 'checklist', ref: 'regras', titulo: 'Regras que o sistema precisa seguir', x: 1100, y: 520, completo: true, itens: ['LGPD: só o dado necessário e prazo para apagar', 'Resolução CMN 4.893: política de segurança cibernética', 'PCI DSS se guardar dados de cartão (melhor não guardar)', 'Teste de invasão antes de abrir ao público', 'Plano de resposta a incidente com responsáveis'] },
       // 3. dinheiro nunca some
       tit(0, 820, '3 · Dinheiro nunca some: livro-razão de dupla entrada'),
       { tipo: 'tabela', ref: 'tc', titulo: 'contas', x: 0, y: 900, campos: ['id: uuid pk', 'cliente_id: uuid fk', 'moeda: texto', 'criada_em: data'] },
       { tipo: 'tabela', ref: 'tl', titulo: 'lancamentos', x: 340, y: 900, campos: ['id: uuid pk', 'transacao_id: uuid fk', 'conta_id: uuid fk', 'valor_centavos: inteiro', 'lado: débito|crédito', 'criado_em: data'] },
       { tipo: 'tabela', ref: 'tt', titulo: 'transacoes', x: 680, y: 900, campos: ['id: uuid pk', 'chave_idempotencia: texto uk', 'tipo: pix|ted|tarifa', 'estado: reservada|liquidada|estornada', 'criada_por: uuid'] },
-      { tipo: 'nota', x: 1020, y: 900, largura: 330, altura: 210, rotulo: 'REGRAS DO LIVRO-RAZÃO', cor: 'verde', texto: '• Saldo = soma dos lançamentos (não é um número editável).\n• Toda transação tem débito e crédito que somam zero.\n• Nada é apagado nem alterado: erro se corrige com estorno.\n• Valores em centavos inteiros, nunca com vírgula flutuante.\n• Chave de idempotência: o mesmo pedido duas vezes não paga duas vezes.' },
+      { tipo: 'nota', acabamento: 'embutido', x: 1020, y: 900, largura: 330, altura: 210, rotulo: 'REGRAS DO LIVRO-RAZÃO', cor: 'verde', texto: '• Saldo = soma dos lançamentos (não é um número editável).\n• Toda transação tem débito e crédito que somam zero.\n• Nada é apagado nem alterado: erro se corrige com estorno.\n• Valores em centavos inteiros, nunca com vírgula flutuante.\n• Chave de idempotência: o mesmo pedido duas vezes não paga duas vezes.' },
       // 4. transferência Pix
       tit(0, 1220, '4 · Uma transferência Pix, passo a passo'),
       pill('x0', 'Cliente pede Pix', 0, 1330, 'azul'),

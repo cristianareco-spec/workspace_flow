@@ -75,7 +75,7 @@ export function workspaceTemplate(p: ProjectIndex): Template {
     const a = AREA[m.area] ?? AREA.config;
     const r = 'm' + i; ref.set(m.nome, r);
     els.push({
-      tipo: 'card', ref: r, x: a.col * 420, y: Y3 + count[a.col]++ * 190, largura: 300, altura: 160, titulo: m.nome, icone: a.icone, cor: a.cor, acabamento: 'lado',
+      tipo: 'card', ref: r, x: a.col * 420, y: Y3 + count[a.col]++ * 190, largura: 300, altura: 160, titulo: m.nome, icone: a.icone, cor: a.cor, acabamento: 'dividido',
       texto: `${m.arquivos} arquivos · ${mil(m.linhas)} linhas${m.linguagem ? `\n${m.linguagem}` : ''}`, etiquetas: [{ texto: a.tag, cor: a.cor }],
     });
   });
