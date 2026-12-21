@@ -225,6 +225,13 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.40.1 — Arrumação do beta (em preparo)
+
+Feito:
+- Barra do quadro sem nada sobreposto; comentários abaixo dos botões da janela.
+- "resta 0% · já renovou" corrigido.
+- Novelos e Pessoas e equipe reorganizados.
+
 ## 0.40 — Leve (publicada)
 
 Feito:

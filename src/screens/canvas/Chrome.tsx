@@ -56,10 +56,10 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
         )}
       </div>
       {step ? null : <div className="center seg">
-        <button className={view === 'mapa' ? 'on' : ''} onClick={() => setView('mapa')}><Icon name="grid" />Mapa</button>
-        <button className={view === 'cronograma' ? 'on' : ''} onClick={() => setView('cronograma')}><Icon name="cal" />Cronograma</button>
-        <button className={view === 'trilha' ? 'on' : ''} onClick={() => setView('trilha')}><Icon name="route" />Trilha</button>
-        <button className={view === 'rede' ? 'on' : ''} onClick={() => setView('rede')}><Icon name="share" />Rede</button>
+        <button className={view === 'mapa' ? 'on' : ''} title="Mapa" aria-label="Mapa" onClick={() => setView('mapa')}><Icon name="grid" />Mapa</button>
+        <button className={view === 'cronograma' ? 'on' : ''} title="Cronograma" aria-label="Cronograma" onClick={() => setView('cronograma')}><Icon name="cal" />Cronograma</button>
+        <button className={view === 'trilha' ? 'on' : ''} title="Trilha" aria-label="Trilha" onClick={() => setView('trilha')}><Icon name="route" />Trilha</button>
+        <button className={view === 'rede' ? 'on' : ''} title="Rede" aria-label="Rede" onClick={() => setView('rede')}><Icon name="share" />Rede</button>
       </div>}
       <div className="row" style={{ gap: 8 }}>
         <span className="av-stack">

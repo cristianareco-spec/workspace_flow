@@ -50,50 +50,66 @@ export default function Pessoas() {
           <button className="btn p" disabled={!name.trim()}><Icon name="plus" />Adicionar</button>
         </form>
       )} />
-      <div style={{ padding: '0 32px 24px', overflow: 'auto' }}>
+      <div className="pes-pg">
         {manage && <Gestor />}
-        <div className="team-roles">
-          {(Object.keys(ROLE_LABEL) as Role[]).map((r) => <span key={r} className={`role-chip r-${r}`}><b>{ROLE_LABEL[r]}</b> {ROLE_HINT[r]}</span>)}
-        </div>
-        <div className="card" style={{ overflow: 'hidden' }}>
-          {Object.entries(people).map(([id, p]) => {
-            const l = load(id);
-            const role = roleOf(id);
-            const isOwner = id === owner;
-            const canEditThis = manage && !isOwner && !(myRole === 'admin' && role === 'admin' && id !== me);
-            return (
-              <div key={id} className="person-row team">
-                <Avatar id={id} />
-                <input className="inline-edit" defaultValue={p.name} aria-label={`Nome de ${p.name}`} disabled={!manage && id !== me}
-                  onBlur={(e) => e.currentTarget.value.trim() && updatePerson(id, { name: e.currentTarget.value.trim() })}
-                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-                <span className="mono t3">{id === me ? 'VOCÊ' : ''}</span>
-                {isOwner || !canEditThis
-                  ? <span className={`role-chip r-${role}`} title={ROLE_HINT[role]}><b>{ROLE_LABEL[role]}</b></span>
-                  : <select className="field sm" value={role} aria-label={`Papel de ${p.name}`} onChange={(e) => updatePerson(id, { role: e.target.value as Role })}>
-                    {(['admin', 'editor', 'leitor'] as Role[]).filter((r) => myRole === 'dono' || r !== 'admin' || role === 'admin').map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-                  </select>}
-                <span className="row" style={{ gap: 6 }}>
-                  {pinFor === id ? (
-                    <form className="row" style={{ gap: 4 }} onSubmit={(e) => { e.preventDefault(); savePin(id); }}>
-                      <input className="field sm" type="password" inputMode="numeric" autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="4 a 8 números" aria-label="Novo PIN" style={{ width: 110 }} />
-                      <button className="btn sm" disabled={pin.length < 4}>Salvar</button>
-                    </form>
-                  ) : (
-                    <>
-                      <span className="t3" style={{ fontSize: 12 }}>{p.pin ? 'PIN ativo' : 'Sem PIN'}</span>
-                      {id === me && pinSupported() && <button className="btn g sm" onClick={() => { setPinFor(id); setPin(''); }}>{p.pin ? 'Trocar' : 'Criar PIN'}</button>}
-                      {p.pin && (id === me || canEditThis) && !(exigido && isOwner) && <button className="btn g sm" onClick={() => updatePerson(id, { pin: undefined })}>Tirar</button>}
-                    </>
-                  )}
-                </span>
-                <span className="t2 ell" style={{ fontSize: 13 }}>{l.steps} {l.steps === 1 ? 'etapa' : 'etapas'}{l.owner ? ` · dona de ${l.owner} ${l.owner === 1 ? 'espaço' : 'espaços'}` : ''}{l.where.length ? ` · ${l.where.join(', ')}` : ''}</span>
-                <button className="btn g i" aria-label={`Remover ${p.name}`} disabled={id === me || isOwner || !canEditThis} title={isOwner ? 'O dono não pode ser removido' : id === me ? 'Você não pode se remover' : 'Remover'} onClick={() => removePerson(id)}><Icon name="x" /></button>
-              </div>
-            );
-          })}
-        </div>
-        <p className="t3" style={{ fontSize: 12, marginTop: 12 }}>A equipe e os papéis ficam só neste computador. Para entrar como outra pessoa, use <b>Sair</b> na barra lateral.</p>
+        <section className="pes-sec" aria-label="Acesso">
+          <div className="pes-sec-h"><b>Acesso</b><span className="t3">Quem entra neste computador e o que cada pessoa pode fazer.</span></div>
+          <div className="card pes-lista" role="table" aria-label="Equipe">
+            <div className="pes-row pes-cab" role="row">
+              <span role="columnheader" aria-label="Foto" /><span role="columnheader">Pessoa</span><span role="columnheader">Papel</span><span role="columnheader">Entrada</span><span role="columnheader">No trabalho</span><span role="columnheader" aria-label="Remover" />
+            </div>
+            {Object.entries(people).map(([id, p]) => {
+              const l = load(id);
+              const role = roleOf(id);
+              const isOwner = id === owner;
+              const canEditThis = manage && !isOwner && !(myRole === 'admin' && role === 'admin' && id !== me);
+              return (
+                <div key={id} className="pes-row" role="row">
+                  <Avatar id={id} />
+                  <span className="pes-nome" role="cell">
+                    <input className="inline-edit" defaultValue={p.name} aria-label={`Nome de ${p.name}`} disabled={!manage && id !== me}
+                      onBlur={(e) => e.currentTarget.value.trim() && updatePerson(id, { name: e.currentTarget.value.trim() })}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                    {id === me && <span className="pes-voce">você</span>}
+                  </span>
+                  <span className="pes-papel" role="cell">
+                    {isOwner || !canEditThis
+                      ? <span className={`role-chip r-${role}`}><b>{ROLE_LABEL[role]}</b></span>
+                      : <select className="field sm" value={role} aria-label={`Papel de ${p.name}`} onChange={(e) => updatePerson(id, { role: e.target.value as Role })}>
+                        {(['admin', 'editor', 'leitor'] as Role[]).filter((r) => myRole === 'dono' || r !== 'admin' || role === 'admin').map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                      </select>}
+                    <small className="t3 ell" title={ROLE_HINT[role]}>{ROLE_HINT[role]}</small>
+                  </span>
+                  <span className="pes-pin" role="cell">
+                    {pinFor === id ? (
+                      <form className="row" style={{ gap: 4 }} onSubmit={(e) => { e.preventDefault(); savePin(id); }}>
+                        <input className="field sm" type="password" inputMode="numeric" autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="4 a 8 números" aria-label="Novo PIN" style={{ width: 110 }} />
+                        <button className="btn sm" disabled={pin.length < 4}>Salvar</button>
+                      </form>
+                    ) : (
+                      <>
+                        <span className={`pes-pin-st${p.pin ? ' on' : ''}`}>{p.pin ? 'PIN ativo' : 'Sem PIN'}</span>
+                        {id === me && pinSupported() && <button className="btn g sm" onClick={() => { setPinFor(id); setPin(''); }}>{p.pin ? 'Trocar' : 'Criar PIN'}</button>}
+                        {p.pin && (id === me || canEditThis) && !(exigido && isOwner) && <button className="btn g sm" onClick={() => updatePerson(id, { pin: undefined })}>Tirar</button>}
+                      </>
+                    )}
+                  </span>
+                  <span className="pes-trab t2 ell" role="cell" title={l.where.join(', ')}>{l.steps} {l.steps === 1 ? 'etapa' : 'etapas'}{l.owner ? ` · dona de ${l.owner} ${l.owner === 1 ? 'espaço' : 'espaços'}` : ''}{l.where.length ? ` · ${l.where.join(', ')}` : ''}</span>
+                  <button className="btn g i" aria-label={`Remover ${p.name}`} disabled={id === me || isOwner || !canEditThis} title={isOwner ? 'O dono não pode ser removido' : id === me ? 'Você não pode se remover' : 'Remover'} onClick={() => removePerson(id)}><Icon name="x" /></button>
+                </div>
+              );
+            })}
+          </div>
+          <p className="pes-nota t3">A equipe e os papéis ficam só neste computador. Para entrar como outra pessoa, use <b>Sair</b> na barra lateral.</p>
+        </section>
+        <section className="pes-sec" aria-label="Papéis">
+          <div className="pes-sec-h"><b>Papéis</b><span className="t3">O que cada um pode fazer no trama.</span></div>
+          <div className="pes-papeis">
+            {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
+              <div key={r} className="card pes-papel-c"><span className={`role-chip r-${r}`}><b>{ROLE_LABEL[r]}</b></span><p>{ROLE_HINT[r]}</p></div>
+            ))}
+          </div>
+        </section>
       </div>
     </Shell>
   );

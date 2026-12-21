@@ -54,6 +54,25 @@ export default function Novelos() {
   const recentes = useMemo(() => trabalhos.filter((t) => !t.plantao).slice(0, 12), [trabalhos]);
 
   const novo = (modelo?: OficioId) => setEdit({ id: uid(), modelo });
+  const vazia = novelos.length === 0 && recentes.length === 0;
+  const galeria = (
+        <div className="nv-oficios">
+          <motion.article className="nv-oficio nv-zero" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <NoveloAvatar a={oficio('proprio')!.avatar} tam={88} humor="feliz" titulo={`${MARCA_BOT.Um} do zero`} />
+            <b>Do zero</b>
+            <p>Escolha a aparência, a função e cada poder. O guia mostra o que ele pode fazer no seu workspace.</p>
+            <button className="btn p s" onClick={() => novo()}>Criar do zero</button>
+          </motion.article>
+          {OFICIOS.filter((o) => o.id !== 'proprio' && o.pronto).map((o, i) => (
+            <motion.article key={o.id} className={`nv-oficio${o.pronto ? '' : ' breve'}`} initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>
+              <NoveloAvatar a={o.avatar} tam={88} humor={o.pronto ? 'parado' : 'esperando'} titulo={`${MARCA_BOT.Um} ${o.nome}`} />
+              <b>{MARCA_BOT.Um} {o.nome}</b>
+              <p>{o.faz}</p>
+              {o.pronto ? <button className="btn s" onClick={() => novo(o.id)} aria-label={`Usar o modelo ${o.nome}`}>Usar modelo</button> : <span className="tag mono">EM BREVE</span>}
+            </motion.article>
+          ))}
+        </div>
+  );
 
   return (
     <Shell>
@@ -72,16 +91,17 @@ export default function Novelos() {
           }} />
         </section>}
 
-        <div className="nv-cols">
-        <div className="nv-principal">
-        {novelos.length === 0 && <div className="nv-vazio-eq">
-          <b>Sua equipe ainda está vazia</b>
-          <ol>
-            <li><Icon name="plus" size={16} /><span><b>Crie um {MARCA_BOT.um}</b><small className="t3">Do zero ou a partir de um modelo, ao lado.</small></span></li>
-            <li><Icon name="grid" size={16} /><span><b>Chame num espaço</b><small className="t3">Ele vira um card no quadro, onde você faz o pedido.</small></span></li>
-            <li><Icon name="history" size={16} /><span><b>Acompanhe no próprio card</b><small className="t3">Linha do tempo, navegador, equipe e tempo aparecem em abas quando o trabalho tiver o que mostrar.</small></span></li>
+        {vazia ? <>
+          {/* Equipe vazia: os três passos numa faixa e os modelos na largura toda (sem coluna sobrando). */}
+          <ol className="nv-passos" aria-label="Como funciona">
+            <li><i>1</i><span><b>Crie um {MARCA_BOT.um}</b><small>Do zero ou a partir de um modelo.</small></span></li>
+            <li><i>2</i><span><b>Chame num espaço</b><small>Ele vira um card no quadro, onde você faz o pedido.</small></span></li>
+            <li><i>3</i><span><b>Acompanhe no card</b><small>O que ele muda aparece tracejado. Você aprova ou desfaz.</small></span></li>
           </ol>
-        </div>}
+          <h2 className="nv-h2">Comece por um {MARCA_BOT.um}</h2>
+          {galeria}
+        </> : <div className="nv-cols">
+        <div className="nv-principal">
         {novelos.length > 0 && <>
           <h2 className="nv-h2">Sua equipe</h2>
           <div className="nv-equipe">
@@ -168,25 +188,9 @@ export default function Novelos() {
         </div>
         <aside className="nv-lado">
         <h2 className="nv-h2">Criar</h2>
-        <div className="nv-oficios">
-          <motion.article className="nv-oficio nv-zero" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-            <NoveloAvatar a={oficio('proprio')!.avatar} tam={88} humor="feliz" titulo={`${MARCA_BOT.Um} do zero`} />
-            <b>Do zero</b>
-            <p>Escolha a aparência, a função e cada poder. O guia mostra o que ele pode fazer no seu workspace.</p>
-            <button className="btn p s" onClick={() => novo()}>Criar do zero</button>
-          </motion.article>
-          {OFICIOS.filter((o) => o.id !== 'proprio' && o.pronto).map((o, i) => (
-            <motion.article key={o.id} className={`nv-oficio${o.pronto ? '' : ' breve'}`} initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>
-              <NoveloAvatar a={o.avatar} tam={88} humor={o.pronto ? 'parado' : 'esperando'} titulo={`${MARCA_BOT.Um} ${o.nome}`} />
-              <b>{MARCA_BOT.Um} {o.nome}</b>
-              <p>{o.faz}</p>
-              {o.pronto ? <button className="btn s" onClick={() => novo(o.id)} aria-label={`Usar o modelo ${o.nome}`}>Usar modelo</button> : <span className="tag mono">EM BREVE</span>}
-            </motion.article>
-          ))}
-        </div>
-
+        {galeria}
         </aside>
-        </div>
+        </div>}
       </div>
 
       <AnimatePresence>

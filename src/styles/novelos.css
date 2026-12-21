@@ -354,3 +354,19 @@ canvas.nv-pelucia { display: block; flex: none; }
 .protecao-tec { font-size: 12px; color: var(--text-3); }
 .protecao-tec summary { cursor: pointer; text-align: center; }
 .protecao-tec code { display: block; margin-top: 6px; }
+
+/* 0.40.1: equipe vazia. Três passos numa faixa só, numerados; os modelos ocupam a largura toda. */
+.nv-passos { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--e1), 0 0 0 1px var(--border); overflow: hidden; }
+.nv-passos li { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; }
+.nv-passos li + li { border-left: 1px solid var(--border); }
+.nv-passos i { flex: none; width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; font: 700 12.5px var(--font); font-style: normal; background: var(--accent-bg); color: var(--accent); }
+.nv-passos span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.nv-passos b { font-size: 13.5px; }
+.nv-passos small { font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+@media (max-width: 860px) { .nv-passos { grid-template-columns: 1fr; } .nv-passos li + li { border-left: 0; border-top: 1px solid var(--border); } }
+.nv-pg > .nv-oficios { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.nv-pg > .nv-oficios .nv-oficio { padding: 22px 18px 18px; }
+/* Faixa das IAs: uma linha de texto por cartão, o detalhe vai no título (passar o mouse). */
+.nv-motor-txt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nv-passos, .nv-motores { flex: none; }
+.nv-motores { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }

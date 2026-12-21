@@ -98,7 +98,7 @@ ok(await p.locator('.fundo-sw [role="radio"][aria-label="Preto"]').count() === 1
 await foto('beta-perfil', p.locator('.cfg-sec').first());
 
 // Telas sob demanda
-for (const [rota, sel] of [['/novelos', '.nv-pg'], ['/pessoas', '.team-roles'], ['/ajuda', 'h1'], ['/trilhas', 'h1'], ['/materiais', 'h1']]) {
+for (const [rota, sel] of [['/novelos', '.nv-pg'], ['/pessoas', '.pes-lista'], ['/ajuda', 'h1'], ['/trilhas', 'h1'], ['/materiais', 'h1']]) {
   await ir(rota);
   ok(await p.locator(sel).first().isVisible().catch(() => false), `tela ${rota} não abriu`);
 }

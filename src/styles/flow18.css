@@ -2024,3 +2024,57 @@ html.leve *, html.leve *::before, html.leve *::after{
   animation-duration:1ms !important; animation-iteration-count:1 !important;
   transition-duration:80ms !important;
 }
+
+/* 0.40.1: barra do quadro em três colunas. O meio (Mapa, Cronograma, Trilha, Rede) fica no centro quando
+   cabe e anda para a esquerda quando a direita (pessoas, busca, botões e os botões da janela) precisa;
+   nunca um por cima do outro. */
+.cv-header { display: grid !important; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); column-gap: 12px; }
+.cv-header > :first-child { min-width: 0; overflow: hidden; justify-self: start; }
+.cv-header > .center { position: static !important; transform: none !important; justify-self: center; }
+.cv-header > :last-child { justify-self: end; }
+/* janela estreita: as abas do meio ficam só com o ícone (o nome segue no title/aria) */
+@media (max-width: 1320px) {
+  .cv-header > .center button { font-size: 0; gap: 0; padding-inline: 9px; }
+  .cv-header > .center button svg { width: 15px; height: 15px; }
+}
+/* Comentários numa tela do trama: começa abaixo dos botões da janela (Windows, 48 px). A regra antiga
+   (carregando.css, carregada depois) ganhava desta; agora a especificidade é maior. */
+html .cm-painel.pagina { top: calc(16px + var(--janela-alt)); }
+html.os-win32 .cm-painel.pagina { top: 56px; }
+@media (max-width: 1320px) {
+  /* à direita, Comentários e Apresentar ficam só com o ícone; Compartilhar mantém o nome */
+  .cv-header > :last-child > .btn:not(.p):not(.i) { font-size: 0; gap: 0; padding-inline: 9px; }
+  .cv-header > :last-child > .btn:not(.p):not(.i) svg { width: 16px; height: 16px; }
+}
+
+/* 0.40.1: Pessoas e equipe. Três blocos com o mesmo cabeçalho: visão do gestor, acesso (tabela com
+   colunas alinhadas e a explicação do papel na própria linha) e os papéis em cartões iguais. */
+.pes-pg { padding: 0 32px 32px; overflow: auto; display: flex; flex-direction: column; gap: 28px; }
+.pes-pg .gestor { margin-bottom: 0; }
+.pes-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pes-sec-h, .pes-pg .gestor-h { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 0; }
+.pes-sec-h b, .pes-pg .gestor-h b { font: 650 15px var(--font); }
+.pes-sec-h .t3 { font-size: 12.5px; }
+.pes-lista { overflow: hidden; padding: 0; }
+.pes-row { display: grid; grid-template-columns: 28px minmax(150px, 1.1fr) minmax(190px, 1.3fr) minmax(170px, .9fr) minmax(0, 1fr) 32px; gap: 14px; align-items: center; padding: 12px 16px; min-height: 60px; }
+.pes-row + .pes-row { border-top: 1px solid var(--border); }
+.pes-cab { min-height: 0; padding-block: 9px; background: var(--surface-2); font: 600 11px var(--font); letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
+.pes-nome { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pes-nome .inline-edit { flex: 0 1 auto; field-sizing: content; min-width: 4ch; max-width: 100%; font-weight: 600; }
+.pes-voce { flex: none; font: 600 10.5px var(--font); letter-spacing: .04em; text-transform: uppercase; color: var(--accent); background: var(--accent-bg); padding: 2px 7px; border-radius: 999px; }
+.pes-papel { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.pes-papel small { font-size: 11.5px; max-width: 100%; }
+.pes-pin { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pes-pin-st { font-size: 12px; color: var(--text-3); }
+.pes-pin-st.on { color: var(--ok); font-weight: 600; }
+.pes-trab { font-size: 13px; }
+.pes-nota { margin: 2px 0 0; font-size: 12px; }
+.pes-papeis { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.pes-papel-c { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 16px; }
+.pes-papel-c p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+@media (max-width: 1100px) {
+  .pes-row { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) 32px; row-gap: 8px; }
+  .pes-cab { display: none; }
+  .pes-pin, .pes-trab { grid-column: 2 / 4; }
+}
+@media (max-width: 1100px) { .pes-row > .btn.i { grid-column: 4; grid-row: 1; } }

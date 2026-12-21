@@ -67,12 +67,15 @@ export function FaixaMotores() {
       {lista.map((id) => {
         const a = agentes.find((x) => x.id === id);
         const pronto = !!(a?.installed && a.loggedIn);
-        const l = limites[id];
+        const lido = limites[id];
+        // leitura de antes da renovação do plano não vale mais (mostrava "resta 0% · já renovou")
+        const renovou = !!(lido?.renova && lido.renova <= Date.now());
+        const l = renovou ? undefined : lido;
         return (
-          <div key={id} role="listitem" className={`nv-motor${pronto ? ' on' : ''}`} title={pronto ? (l ? `Lido ${quando(l.at)}${l.janela ? ` · janela de ${l.janela}` : ''}` : 'O uso aparece depois do primeiro trabalho') : 'Não está logado neste computador'}>
+          <div key={id} role="listitem" className={`nv-motor${pronto ? ' on' : ''}`} title={pronto ? (l ? `Lido ${quando(l.at)}${l.janela ? ` · janela de ${l.janela}` : ''}` : renovou ? 'O plano renovou. O uso novo aparece no próximo trabalho.' : 'O uso aparece depois do primeiro trabalho') : 'Não está logado neste computador'}>
             <span className="nv-motor-logo"><MotorLogo a={id} size={18} /></span>
-            <span className="nv-motor-txt"><b>{AGENTES[id].nome}</b><small>{!desktop ? 'só no app' : !a?.installed ? 'não instalado' : !a.loggedIn ? 'entre na conta' : l?.usado != null ? `resta ${Math.round(100 - l.usado)}%${l.renova ? ` · ${renova(l.renova)}` : ''}` : id === 'gemini' ? 'assinatura ligada' : 'assinatura ligada · uso aparece no 1º trabalho'}</small></span>
-            {pronto && id !== 'gemini' && <AnelPlano l={l} />}
+            <span className="nv-motor-txt"><b>{AGENTES[id].nome}</b><small>{!desktop ? 'só no app' : !a?.installed ? 'não instalado' : !a.loggedIn ? 'entre na conta' : l?.usado != null ? `resta ${Math.round(100 - l.usado)}%${l.renova ? ` · ${renova(l.renova)}` : ''}` : renovou ? 'plano renovado' : 'assinatura ligada'}</small></span>
+            {pronto && l?.usado != null && <AnelPlano l={l} />}
           </div>
         );
       })}

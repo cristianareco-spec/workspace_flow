@@ -616,6 +616,15 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Arrumação do beta: barra do quadro, comentários, Novelos e Pessoas (0.40.1, em preparo)
+
+- **Barra do quadro em três colunas**: Mapa, Cronograma, Trilha e Rede ficam no centro quando cabem e andam para a esquerda quando a direita precisa. Nada fica por cima de outra coisa. Em janela estreita, as abas e os botões Comentários e Apresentar ficam só com o ícone.
+- **Comentários de uma tela** começam abaixo dos botões da janela do Windows (uma regra antiga ganhava da correção da 0.39).
+- **Uso do plano vencido**: depois que o plano renova, a leitura antiga não vale. Sai o "resta 0% · já renovou"; fica "plano renovado".
+- **Novelos com a equipe vazia**: os três passos numa faixa e os modelos na largura toda, sem coluna sobrando.
+- **Pessoas e equipe**: visão do gestor, acesso numa tabela com colunas alinhadas (o papel explicado na linha) e os quatro papéis em cartões.
+- Teste: `xvfb-run -a node tests/beta-tela-app-0.40.mjs [pasta]`.
+
 ## Leve: quadro grande fluido e pouca memória (0.40, publicada)
 
 Medido com um espaço de 400 notas e um pipe "Comercial" de 5 fases com 400 cards cada (`node tests/desempenho-0.40.mjs [pasta]`):
