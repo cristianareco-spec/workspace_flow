@@ -131,7 +131,7 @@ function mostra(){var p=P[i];noPasso=0;trava=false;prog.textContent=(i+1)+' de '
 var src=d.querySelector('#t-'+p.tela+' .agora img');corpo.textContent='';var f=d.createElement('div');f.className='q-foto';var im=d.createElement('img');im.alt='';im.draggable=false;if(src)im.src=src.src;f.appendChild(im);
 var a=alvo(p),bx=d.createElement('div');bx.className='q-alvo';if(a){bx.style.left=a.x*100+'%';bx.style.top=a.y*100+'%';bx.style.width=a.w*100+'%';bx.style.height=a.h*100+'%'}f.appendChild(bx);corpo.appendChild(f);corpo.scrollTop=0;
 f.addEventListener('click',function(e){if(trava||!a)return;var r=f.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,fx=8/r.width,fy=8/r.height;
-if(x>=a.x-fx&&x<=a.x+a.w+fx&&y>=a.y-fy&&y<=a.y+a.h+fy){trava=true;if(!noPasso)primeira++;bx.className='q-alvo on';msg.textContent='Isso!';msg.className='q-msg bom';setTimeout(prox,800)}
+if(x>=a.x-fx&&x<=a.x+a.w+fx&&y>=a.y-fy&&y<=a.y+a.h+fy){trava=true;if(!noPasso)primeira++;bx.className='q-alvo on';msg.textContent='Isso.';msg.className='q-msg bom';setTimeout(prox,800)}
 else{erros++;noPasso++;var xx=d.createElement('span');xx.className='q-x';xx.textContent='×';xx.style.left=x*100+'%';xx.style.top=y*100+'%';f.appendChild(xx);setTimeout(function(){xx.remove()},900);
 if(noPasso>=2){bx.className='q-alvo on dica';msg.textContent='Fica aqui. Clique nele.';bx.scrollIntoView({block:'center'})}else msg.textContent='Não é aí. Tente de novo.';msg.className='q-msg ruim'}})}
 function prox(){i++;if(i<P.length)mostra();else fim()}

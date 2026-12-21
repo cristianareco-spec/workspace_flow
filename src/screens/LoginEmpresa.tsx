@@ -4,8 +4,10 @@ import { useTrama } from '../data/store';
 import { rebaixarSemPin } from '../data/sso';
 import { BotaoEmpresa, LogoProvedor, PROVEDOR_SSO } from '../components/BotaoEmpresa';
 import { ROLE_LABEL } from '../data/types';
+import { fraseDoErro } from '../data/voz';
 
-const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+/** Erro na voz do trama (src/data/voz.ts): o que aconteceu e o próximo passo. */
+const errText = (e: unknown) => fraseDoErro(e);
 const VAZIO: SsoConfig = { provedor: '', clientId: '', locatario: '', emissor: '', dominios: [], papelPadrao: 'leitor', gruposAdmin: [], gruposEditor: [], obrigatorio: false, porta: 0 };
 
 /** O que o TI precisa cadastrar em cada provedor. */

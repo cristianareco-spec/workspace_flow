@@ -3,12 +3,15 @@ import { create } from 'zustand';
 import { desktop, type ProjProgress } from '../platform';
 import { DEMO_INDEX, workspaceTemplate } from '../data/projectBoard';
 import type { Template } from '../screens/canvas/templates';
+import { fraseDoErro } from '../data/voz';
+import { Ponto, TextoAnimado } from './MarcaMotion';
 
 /** Tela de carregamento ao trazer uma pasta de projeto: mostra a fase, o arquivo atual e cards se ligando. */
 type St = { nome: string; p: ProjProgress } | null;
 export const useProjLoad = create<{ st: St; set: (st: St) => void }>((set) => ({ st: null, set: (st) => set({ st }) }));
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+/** Erro na voz do trama (src/data/voz.ts): o que aconteceu e o próximo passo. */
+const errText = (e: unknown) => fraseDoErro(e);
 
 /** Escolhe a pasta, lê em pedaços mostrando o progresso e entrega o quadro montado. No navegador, usa um projeto de exemplo. */
 export async function importarProjeto(onInsert: (t: Template) => void, say: (m: string) => void) {
@@ -49,9 +52,13 @@ export function ProjetoLoader() {
               </svg>
               <i className="pl-card c1" /><i className="pl-card c2" /><i className="pl-card c3" /><i className="pl-card c4" />
             </div>
-            <b className="pl-t">Trazendo {st.nome}</b>
-            <span className="pl-f">{st.p.fase}{st.p.feito ? ` · ${st.p.feito.toLocaleString('pt-BR')}${st.p.total ? ` de ${st.p.total.toLocaleString('pt-BR')}` : ''} arquivos` : ''}</span>
-            <div className={`pl-bar${st.p.total ? '' : ' wait'}`}><i style={{ width: `${pct * 100}%` }} /></div>
+            <TextoAnimado as="b" className="pl-t" texto={`Trazendo ${st.nome}`} />
+            <span className="pl-f"><TextoAnimado key={st.p.fase} texto={st.p.fase} />{st.p.feito ? ` · ${st.p.feito.toLocaleString('pt-BR')}${st.p.total ? ` de ${st.p.total.toLocaleString('pt-BR')}` : ''} arquivos` : ''}</span>
+            {/* A linha de progresso de sempre, com o ponto da marca quicando na ponta. */}
+            <div className="pl-bar-w">
+              <div className={`pl-bar${st.p.total ? '' : ' wait'}`}><i style={{ width: `${pct * 100}%` }} /></div>
+              {st.p.total > 0 && <span className="pl-ponta" style={{ left: `${pct * 100}%` }} aria-hidden><Ponto jeito="pula" tam={8} /></span>}
+            </div>
             <code className="pl-cur ell">{st.p.atual || '\u00a0'}</code>
           </motion.div>
         </motion.div>

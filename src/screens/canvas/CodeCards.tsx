@@ -21,6 +21,7 @@ import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
 import { abrirLink } from '../../components/NavDentro';
 import { EsqueletoSessoes } from '../../components/agentes/Esqueleto';
+import { fraseDoErro } from '../../data/voz';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -47,7 +48,8 @@ export function ExpandBtn({ id }: { id: string }) {
   };
   return <button className={`cd-btn${on ? ' on' : ''}`} title={on ? 'Voltar ao tamanho de antes' : 'Expandir na tela inteira'} aria-label={on ? 'Reduzir' : 'Expandir'} aria-pressed={on} onClick={toggle}><Icon name={on ? 'minus' : 'fit'} size={14} /></button>;
 }
-const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+/** Erro na voz do trama (src/data/voz.ts). */
+const errText = (e: unknown) => fraseDoErro(e);
 export const AREA_META: Record<string, { tag: string; nome: string; cor: string }> = {
   front: { tag: 'FRONT', nome: 'Interface', cor: '#3B82F6' }, back: { tag: 'BACK', nome: 'Servidor', cor: '#10B981' }, dados: { tag: 'DADOS', nome: 'Banco e dados', cor: '#F59E0B' },
   infra: { tag: 'INFRA', nome: 'Infra e deploy', cor: '#8B5CF6' }, testes: { tag: 'TESTES', nome: 'Testes', cor: '#EC4899' }, docs: { tag: 'DOCS', nome: 'Documentação', cor: '#64748B' }, config: { tag: 'CONFIG', nome: 'Configuração', cor: '#94A3B8' },

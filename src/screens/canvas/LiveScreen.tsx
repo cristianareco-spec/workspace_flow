@@ -471,7 +471,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
     if (acao === 'apontar') { setTrMsg({ t: 'Certo! Aqui o trama não clica de verdade.', ok: true }); window.setTimeout(() => seguir('certo'), 900); return; }
     try { if (wc != null) await desktop?.live.click?.(wc, pt.x, pt.y); } catch { /* a página pode ter trocado */ }
     if (acao === 'preencher') { cur?.el?.focus(); setTrMsg({ t: 'Certo! Digite no campo e clique em Próximo.', ok: true }); return; }
-    setTrMsg({ t: 'Certo!', ok: true });
+    setTrMsg({ t: 'Certo.', ok: true });
     window.setTimeout(() => seguir('certo'), 800);
   };
   const feitos = useMemo(() => porPessoa(data.treinos ?? [], tab?.id), [data.treinos, tab?.id]);

@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/ui';
+import { Estado } from '../../components/MarcaMotion';
 import { desktop, exportText } from '../../platform';
 import { NOME_MUD, compararSistema, perguntas, vazio, type AjustesBol, type BolTela, type Mudanca, type Referencia } from '../../data/boletim';
 import { COR_MUD, htmlBoletim } from '../../data/boletimHtml';
@@ -108,7 +109,7 @@ export function Boletim({ nome, base, telas, ajustes, autor, onAjustes, onConclu
           {fora.length > 0 && <button className="bo-volta" onClick={() => onAjustes({ ...ajustes, fora: [] })}>Trazer de volta {fora.length === 1 ? 'o ponto dispensado' : `os ${fora.length} pontos dispensados`}</button>}
         </aside>
         {!tela ? (
-          <div className="bo-vazio"><Icon name="check" size={28} /><b>{fora.length ? 'Nada no boletim' : 'Nenhuma mudança'}</b><p>{fora.length ? 'Você tirou todos os pontos. Use “Trazer de volta”, à esquerda, se foi sem querer.' : `As telas levantadas estão iguais às de ${dia(bol.de)}. Quando o sistema atualizar, use “Mapear sistema” de novo: o que mudar aparece aqui.`}</p></div>
+          <Estado tipo={fora.length ? 'vazio' : 'feito'} titulo={fora.length ? 'Nada no boletim.' : 'Nenhuma mudança.'} texto={fora.length ? 'Você tirou todos os pontos. Use “Trazer de volta”, à esquerda, se foi sem querer.' : `As telas levantadas estão iguais às de ${dia(bol.de)}. Quando o sistema atualizar, use “Mapear sistema” de novo: o que mudar aparece aqui.`} />
         ) : (<>
           <div className="bo-meio">
             <header className="bo-hd"><em className={`bo-tg ${ESTADO[tela.estado][1]}`}>{ESTADO[tela.estado][0]}</em><h3>{tela.title}</h3>

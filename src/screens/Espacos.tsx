@@ -9,6 +9,7 @@ import { useTrama } from '../data/store';
 import { config } from '../config';
 import { HEALTH, type Health, type Space } from '../data/types';
 import { Avatar, HealthTag, Icon, PersonName } from '../components/ui';
+import { Estado } from '../components/MarcaMotion';
 import { Select } from '../components/Select';
 import { NewSpaceDialog } from './NewSpace';
 import { importarEspaco } from '../components/TrocaEspaco';
@@ -78,8 +79,10 @@ export default function Espacos() {
             {arq && list.length === 0 && <p className="t3" style={{ fontSize: 13 }}>Nenhum espaço arquivado com esses filtros.</p>}
             {pronto && !arq && list.length === 0 && (
               <div className="vazio-casa">
-                <b>{spaces.some((x) => !x.arquivado) ? 'Nada com esses filtros' : 'Nenhum espaço ainda'}</b>
-                {!spaces.some((x) => !x.arquivado) && canEdit(role) && <button className="btn p" onClick={() => setCreating(true)}><Icon name="plus" />Criar o primeiro espaço</button>}
+                {spaces.some((x) => !x.arquivado)
+                  ? <Estado compacto tipo="vazio" titulo="Nada com esses filtros." texto="Troque ou limpe os filtros para ver os outros espaços." />
+                  : <Estado tipo="vazio" titulo="Nenhum espaço ainda." texto="Comece pelo primeiro espaço. O resto se arruma."
+                      acao={canEdit(role) ? <button className="btn p" onClick={() => setCreating(true)}><Icon name="plus" />Criar o primeiro espaço</button> : undefined} />}
               </div>
             )}
           </div>

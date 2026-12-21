@@ -11,6 +11,8 @@ import { Icon } from './ui';
 import { Markdown } from './Markdown';
 import { Select } from './Select';
 import { EsqueletoConversa } from './agentes/Esqueleto';
+import { fraseDoErro, VOZ } from '../data/voz';
+import { Carregando } from './MarcaMotion';
 
 const NAMES: Record<Provider, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
 const AGENT_NAMES: Record<AgentId, string> = { claude: 'Claude (minha conta)', codex: 'ChatGPT (minha conta)', gemini: 'Gemini (minha conta)' };
@@ -162,7 +164,7 @@ export function ChatDock() {
             const r = await runTool(c.name, c.input, 'app');
             results.push({ id: c.id, name: c.name, ok: true, output: typeof r.output === 'string' ? r.output : JSON.stringify(r.output), summary: r.summary });
           } catch (e) {
-            results.push({ id: c.id, name: c.name, ok: false, output: `Erro: ${clean(e)}`, summary: clean(e) });
+            results.push({ id: c.id, name: c.name, ok: false, output: `Erro: ${clean(e)}`, summary: fraseDoErro(e) });
           }
           setRunning((r) => r.filter((x) => x.id !== c.id));
         }
@@ -249,7 +251,7 @@ export function ChatDock() {
             )}
             {busy && (
               <div className="chat-msg ai">
-                {stream ? <div className="chat-text"><Markdown text={stream} /><span className="caret" /></div> : !running.length && <EsqueletoConversa ia />}
+                {stream ? <div className="chat-text"><Markdown text={stream} /><span className="caret" /></div> : !running.length && <><Carregando tam="p" texto={`${VOZ.pensando} a resposta…`} /><EsqueletoConversa ia /></>}
                 {running.map((c) => <div key={c.id} className="chat-tool run"><span className="spin" />{TOOL_LABEL[c.name] ?? c.name}…</div>)}
               </div>
             )}

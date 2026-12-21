@@ -19,9 +19,11 @@ import { useCanvasActions, useCanvasUI } from './context';
 import { lnVar } from './nodes2';
 import { abrirLink } from '../../components/NavDentro';
 import { EsqueletoLista } from '../../components/agentes/Esqueleto';
+import { fraseDoErro } from '../../data/voz';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
-const errMsg = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+/** Erro na voz do trama (src/data/voz.ts). */
+const errMsg = (e: unknown) => fraseDoErro(e);
 const ago = (iso: string) => {
   if (!iso) return '';
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));

@@ -224,7 +224,7 @@ async function toJpeg(png: Blob): Promise<{ bytes: Uint8Array; w: number; h: num
 }
 
 /** PDF de uma página do tamanho da imagem (escala: a imagem é gerada em 2×). */
-export async function toPdf(png: Blob, scale = 2, title = 'Trama'): Promise<Blob> {
+export async function toPdf(png: Blob, scale = 2, title = 'trama'): Promise<Blob> {
   const img = await toJpeg(png);
   const pw = +(img.w / scale * 0.75).toFixed(2), ph = +(img.h / scale * 0.75).toFixed(2);
   const enc = new TextEncoder();

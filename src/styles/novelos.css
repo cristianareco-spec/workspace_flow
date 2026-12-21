@@ -351,3 +351,6 @@ canvas.nv-pelucia { display: block; flex: none; }
 
 /* 0.38: o nome do modelo não quebra no meio ("Sonnet 5.5" fica junto). */
 .nv-modelo-nome { font-style: normal; white-space: nowrap; }
+.protecao-tec { font-size: 12px; color: var(--text-3); }
+.protecao-tec summary { cursor: pointer; text-align: center; }
+.protecao-tec code { display: block; margin-top: 6px; }

@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Icon } from '../ui';
+import { Estado } from '../MarcaMotion';
 import { useTrama } from '../../data/store';
 import { useChatUI } from '../ChatDock';
 import { useComentarios, useComentariosUI } from '../../data/comentariosStore';
@@ -88,11 +89,9 @@ export function PainelComentarios({ espaco, nomeAlvo, onIr, pagina }: {
             onRodar={(p, rid) => rodar(c, p, rid)} />
         ))}
         {!lista.length && (
-          <div className="cm-vazio">
-            <Icon name="comment" size={22} />
-            <b>{filtro === 'todos' ? (foco ? 'Nenhum comentário aqui ainda' : `Nenhum comentário ${ondeVazio}`) : filtro === 'abertos' ? 'Tudo resolvido' : filtro === 'meus' ? 'Você ainda não comentou' : 'Ninguém citou você'}</b>
-            <span>{filtro === 'todos' ? 'Escreva abaixo. Use @nome para chamar alguém e /editar para pedir uma mudança à IA.' : 'Troque o filtro para ver os outros.'}</span>
-          </div>
+          <Estado compacto tipo={filtro === 'abertos' ? 'feito' : 'vazio'}
+            titulo={filtro === 'todos' ? (foco ? 'Nenhum comentário aqui ainda.' : `Nenhum comentário ${ondeVazio}.`) : filtro === 'abertos' ? 'Tudo resolvido.' : filtro === 'meus' ? 'Você ainda não comentou.' : 'Ninguém citou você.'}
+            texto={filtro === 'todos' ? 'Escreva abaixo. Use @nome para chamar alguém e /editar para pedir uma mudança à IA.' : 'Troque o filtro para ver os outros.'} />
         )}
       </div>
       <footer className="cm-painel-pe">

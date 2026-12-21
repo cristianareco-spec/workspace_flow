@@ -3,28 +3,29 @@
  * em vez de ficar todo em branco. O resto do app (menu, conversas, dados) continua funcionando.
  */
 import { Component, type ReactNode } from 'react';
+import { Estado } from './MarcaMotion';
+import { VOZ } from '../data/voz';
 
 type Props = { children: ReactNode; chave?: string; aoInicio?: () => void };
-type Estado = { erro: Error | null; chave?: string };
+type EstadoP = { erro: Error | null; chave?: string };
 
-export class Protecao extends Component<Props, Estado> {
-  state: Estado = { erro: null, chave: this.props.chave };
+export class Protecao extends Component<Props, EstadoP> {
+  state: EstadoP = { erro: null, chave: this.props.chave };
   static getDerivedStateFromError(erro: Error) { return { erro }; }
   // Trocar de tela limpa o erro: a outra tela abre normalmente.
-  static getDerivedStateFromProps(p: Props, s: Estado) { return p.chave !== s.chave ? { erro: null, chave: p.chave } : null; }
+  static getDerivedStateFromProps(p: Props, s: EstadoP) { return p.chave !== s.chave ? { erro: null, chave: p.chave } : null; }
   componentDidCatch(erro: Error) { console.error('Tela quebrou:', erro); }
   render() {
     const e = this.state.erro;
     if (!e) return this.props.children;
     return (
-      <div className="protecao" role="alert">
-        <b>Esta tela encontrou um problema.</b>
-        <p className="t3">Seus dados estão salvos. Tente de novo; se continuar, mande um print desta mensagem.</p>
-        <code>{String(e.message || e).slice(0, 300)}</code>
-        <div className="row">
-          <button className="btn p s" onClick={() => this.setState({ erro: null })}>Tentar de novo</button>
-          <button className="btn s" onClick={() => { this.setState({ erro: null }); this.props.aoInicio?.(); }}>Ir para Espaços</button>
-        </div>
+      <div className="protecao">
+        <Estado tipo="erro" titulo={VOZ.erro.titulo} texto="Seus dados estão salvos. Tente de novo. Se continuar, mande um print desta tela."
+          acao={<>
+            <button className="btn p s" onClick={() => this.setState({ erro: null })}>{VOZ.erro.acao}</button>
+            <button className="btn s" onClick={() => { this.setState({ erro: null }); this.props.aoInicio?.(); }}>Ir para Espaços</button>
+          </>} />
+        <details className="protecao-tec"><summary>Detalhe técnico</summary><code>{String(e.message || e).slice(0, 300)}</code></details>
       </div>
     );
   }

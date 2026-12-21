@@ -7,6 +7,8 @@ import { memo, useMemo, useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui';
+import { Ponto } from '../../components/MarcaMotion';
+import { VOZ } from '../../data/voz';
 import { NoveloAvatar, type HumorNovelo } from '../../components/NoveloAvatar';
 import { MotorLogo } from '../../components/NoveloUI';
 import { notify } from '../../components/Notice';
@@ -148,7 +150,7 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
           )}
           <ol className="nv-passos">
             {atual.passos.filter((p) => p.tipo !== 'pensou').slice(-6).map((p, i) => <li key={i} className={`p-${p.tipo}`}><Icon name={ICONE[p.tipo] ?? 'check'} size={12} /><span>{p.texto}</span></li>)}
-            {ocupado && atual.status === 'rodando' && <li className="p-agora"><i className="nv-pontos"><b /><b /><b /></i><span>{fala ? fala.slice(-160) : 'Pensando…'}</span></li>}
+            {ocupado && atual.status === 'rodando' && <li className="p-agora"><Ponto jeito="pulsa" tam={8} /><span>{fala ? fala.slice(-160) : `${VOZ.pensando}…`}</span></li>}
           </ol>
           {atual.status === 'esperando' && atual.pergunta && (
             <div className="nv-pergunta" role="alertdialog" aria-label="O novelo precisa da sua decisão">

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar, HealthTag, Icon, PersonName } from '../../components/ui';
+import { Estado } from '../../components/MarcaMotion';
 import { useTrama } from '../../data/store';
 import { HEALTH, KIND, STEP_STATUS, type ChecklistData, type MilestoneData, type NoteData, type PhaseData, type PhaseState, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { Select } from '../../components/Select';
@@ -153,12 +154,12 @@ export function Cronograma({ space, nodes, onUpdate, onPick, onNewNote }: {
       <>{milestones.map(({ m, p }) => { const md = m.data as MilestoneData; const ok = (p.data as PhaseData).state === 'done'; return (
         <button key={m.id} className="cg-line" onClick={() => onPick(m.id)}><span className="cg-dia" style={{ background: ok ? 'var(--ok)' : 'var(--accent)' }} /><span className="ell" style={{ fontWeight: 500 }}>{md.title}</span><span className="mono t3">{md.date}</span></button>
       ); })}</>
-    ) : <div className="cg-vazio">Nenhum marco. Crie marcos no mapa para ver as datas importantes aqui.</div>;
+    ) : <Estado compacto tipo="vazio" titulo="Nenhum marco." texto="Crie marcos no mapa para ver as datas importantes aqui." />;
     if (b === 'pessoas') return pessoas.length ? (
       <>{pessoas.map(([id, v]) => (
         <div key={id || 'x'} className="cg-line st"><span className="row" style={{ gap: 8, minWidth: 0 }}>{id ? <><Avatar id={id} sm /><span className="ell"><PersonName id={id} /></span></> : <span className="t2">Sem responsável</span>}</span><span className="cg-prog"><i style={{ width: `${(v.feito / v.n) * 100}%` }} /></span><span className="mono t3">{v.feito}/{v.n} · {v.min} MIN</span></div>
       ))}</>
-    ) : <div className="cg-vazio">Nenhuma etapa com responsável ainda.</div>;
+    ) : <Estado compacto tipo="vazio" titulo="Nenhuma etapa com responsável ainda." />;
     return tipos.length ? (
       <>{tipos.map(([t, list]) => (
         <details key={t} className="cg-tipo" open={list.length <= 6}>
@@ -166,7 +167,7 @@ export function Cronograma({ space, nodes, onUpdate, onPick, onNewNote }: {
           {list.slice(0, 40).map((n) => <button key={n.id} className="cg-line sub" onClick={() => onPick(n.id)}><span className="ell">{nome(n)}</span></button>)}
         </details>
       ))}</>
-    ) : <div className="cg-vazio">O quadro está vazio.</div>;
+    ) : <Estado compacto tipo="vazio" titulo="O quadro está vazio." texto="Comece pelo primeiro card. O resto se arruma." />;
   };
   const bloco = (b: Bloco, onde: 'main' | 'side') => (
     <section key={b} className={`card cg-bloco cg-${b}`}>

@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { create } from 'zustand';
 import { Icon } from '../ui';
+import { Estado } from '../MarcaMotion';
 import type { IconName } from '../icons';
 import { useTrama } from '../../data/store';
 import { nomeDoServico, openAviso, useAvisos } from '../Avisos';
@@ -155,7 +156,7 @@ export function CentralNotificacoes() {
             <button className="btn g i sm" onClick={() => alternar(false)} aria-label="Fechar notificações" title="Fechar (Esc)"><Icon name="x" size={14} /></button>
           </header>
           {n === 0 ? (
-            <div className="ct-vazio"><Icon name="bell" size={22} /><b>Nada esperando por você</b><span>Mensagens, deploys, automações e os novelos que precisam de você aparecem aqui.</span></div>
+            <Estado tipo="feito" titulo="Tudo em dia." texto="Aproveite o respiro. Mensagens, deploys, automações e novelos que precisam de você aparecem aqui." />
           ) : (
             <>
               <div className="ct-pilha" style={{ ['--atras' as string]: atras.length }}>

@@ -623,7 +623,8 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 - **Modelo da IA por novelo** (`src/data/modelosIA.ts`, `components/EscolhaModelo.tsx`, `Novelo.modelo`): Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2 ou outro nome digitado. Vai para o Claude Code como `--model`, para o Codex e o Gemini CLI como `-m`, e para a chave de API no lugar do modelo de Ajustes. O nome é filtrado antes de ir para a linha de comando.
 - **Avisos do WhatsApp sem repetição** (`src/data/avisosConversa.ts`): 60 s de carência enquanto a página sincroniza com o celular, memória de avisos já mostrados (só uma impressão curta, nunca o texto) e cartões que somem quando o contador cai (lido no celular).
 - **Sem pedido de chave de acesso ao abrir** (`electron/identity-preload.cjs`): páginas como Instagram e Messenger não abrem mais a janela "Insira a chave de segurança" sozinhas; a chave só é pedida depois de um clique da pessoa.
-- Testes: `node tests/avisos-conversa-dados-0.38.mjs`, `node tests/modelos-ia-dados-0.38.mjs`, `node tests/novelos-largo-tela-0.38.mjs [pasta]`, `xvfb-run -a node tests/chave-sem-clique-app-0.38.mjs`.
+- Kit da marca: avisos com texto animado (erro em rosa), estados vazio/feito/erro com o desenho de linhas e o ponto coral, carregar projeto com o ponto quicando na linha e o agente "Tramando…". Regras de voz em `docs/VOZ.md`.
+- Testes: `node tests/voz-0.38.mjs`, `node tests/kit-marca-tela-0.38.mjs [pasta]`, `node tests/avisos-conversa-dados-0.38.mjs`, `node tests/modelos-ia-dados-0.38.mjs`, `node tests/novelos-largo-tela-0.38.mjs [pasta]`, `xvfb-run -a node tests/chave-sem-clique-app-0.38.mjs`.
 
 ## Processos do jeito da empresa e Plantonista (0.37, publicada)
 

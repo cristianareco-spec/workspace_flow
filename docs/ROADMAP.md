@@ -233,6 +233,7 @@ Feito (no ramo de desenvolvimento):
 - Escolha do modelo da IA por novelo (Opus, Sonnet, Haiku, Fable ou outro).
 - WhatsApp sem avisos de mensagens já lidas no celular.
 - Sem a janela de chave de acesso da Meta a cada abertura.
+- Kit da marca no app: voz única (`docs/VOZ.md`), avisos com texto animado (erro em rosa), estados com desenho de linhas e ponto coral, carregar projeto com o ponto na linha, agente "Tramando…".
 
 ## 0.37 — Processos montados do jeito da empresa + Plantonista (publicada)
 

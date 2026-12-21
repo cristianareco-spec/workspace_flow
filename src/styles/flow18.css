@@ -1917,3 +1917,8 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 /* tabela grande: desenha aos poucos */
 .ppt-mais { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 12px 18px; color: var(--text-2); font: 500 12.5px var(--font); }
 .ppt-mais span { margin-right: 4px; }
+/* Kit da marca: o ponto coral quica na ponta da linha de progresso. */
+.pl-bar-w { position: relative; width: 100%; margin-top: 10px; padding-top: 12px; }
+.pl-bar-w .pl-bar { margin-top: 0; }
+.pl-ponta { position: absolute; top: 0; transform: translateX(-50%); display: flex; align-items: flex-end; height: 12px; transition: left .25s ease-out; pointer-events: none; }
+.pl-ponta .mt-ponto { background: var(--brand, #FF5A36); }

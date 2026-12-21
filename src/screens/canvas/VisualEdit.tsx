@@ -11,6 +11,7 @@ import { notify } from '../../components/Notice';
 import { useChatUI } from '../../components/ChatDock';
 import { desktop } from '../../platform';
 import { ESTADO_PT, coresDoDegrade, escolherRegra, estadosCom, patchCss, trocarCorDoDegrade, type Estado } from '../../data/cssPatch';
+import { fraseDoErro } from '../../data/voz';
 
 export const isLocalUrl = (u: string) => { try { const x = new URL(u); return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(x.hostname) || x.origin === window.location.origin; } catch { return false; } };
 export const DEVICES = { celular: { nome: 'Celular', w: 390 }, tablet: { nome: 'Tablet', w: 820 }, desktop: { nome: 'Desktop', w: 0 } } as const;
@@ -170,7 +171,7 @@ export function VisualPanel({ frame, root, device, onClose, host }: { frame: () 
       window.dispatchEvent(new CustomEvent('trama:arquivo-gravado', { detail: { root, file, line: at < 0 ? 1 : next.slice(0, at).split('\n').length } }));
       setChg({});
       if (!nuvem) window.setTimeout(() => void run('window.__trama && window.__trama.clear()'), 700);
-    } catch (e) { notify(String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
+    } catch (e) { notify(fraseDoErro(e), 'erro'); }
     setBusy(false);
   };
   const desfazerNoCodigo = async () => {
@@ -182,7 +183,7 @@ export function VisualPanel({ frame, root, device, onClose, host }: { frame: () 
       window.dispatchEvent(new CustomEvent('trama:arquivo-gravado', { detail: { root, file: ultimo.file, line: 1 } }));
       notify(`Desfeito: ${ultimo.file} voltou a ser como era antes de salvar.`);
       setUltimo(null);
-    } catch (e) { notify(String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
+    } catch (e) { notify(fraseDoErro(e), 'erro'); }
     setBusy(false);
   };
   const grad = coresDoDegrade(val('background-image'));

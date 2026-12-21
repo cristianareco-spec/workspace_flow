@@ -9,11 +9,14 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../ui';
+import { Carregando } from '../MarcaMotion';
 import { desktop, type CommitsProjeto } from '../../platform';
 import { AgenteLogo } from '../../screens/canvas/agentesInfo';
 import { autoria, caminhoAresta, grafo, haQuanto, lerLog, NOME_AGENTE_COMMIT, TIPOS, tipoDoCommit, trilha, type Commit, type LinhaTrilha } from '../../data/commits';
+import { fraseDoErro } from '../../data/voz';
 
-const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+/** Erro na voz do trama (src/data/voz.ts): o que aconteceu e o próximo passo. */
+const errText = (e: unknown) => fraseDoErro(e);
 const COR_FAIXA = ['var(--cd-mu, var(--text-3))', 'var(--c-azul-ln)', 'var(--c-verde-ln)', 'var(--c-roxo-ln)', 'var(--c-laranja-ln)', 'var(--c-rosa-ln)', 'var(--c-amarelo-ln)'];
 const corFaixa = (f: number) => COR_FAIXA[f === 0 ? 0 : 1 + ((f - 1) % (COR_FAIXA.length - 1))];
 
@@ -161,7 +164,7 @@ export function CommitsSessao({ root, ramo, ativa, intervalo = 30 }: { root: str
         {dados?.ramo && <small className="cm-ramo ell" title={`Ramo: ${dados.ramo}`}>{dados.ramo}</small>}
       </div>
       {err && <div className="cd-err">{err}</div>}
-      {dados === undefined && <div className="cm-vazio" role="status">Lendo os commits…</div>}
+      {dados === undefined && <div className="cm-vazio"><Carregando tam="p" texto="Lendo os commits…" /></div>}
       {dados === null && <div className="cm-vazio">Esta pasta não é um repositório git.</div>}
       {dados && vista === 'trilha' && (
         <ol className="cm-trilha" aria-label="Commits do ramo, do mais novo ao mais antigo">

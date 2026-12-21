@@ -7,6 +7,7 @@ import { Icon } from '../components/ui';
 import { useAccounts } from './canvas/EmbedNode';
 import { useConversas } from '../components/Conversas';
 import { abrirLink } from '../components/NavDentro';
+import { fraseDoErro } from '../data/voz';
 
 /** Tela "Conecte suas ferramentas": abre sozinha na primeira vez e pela barra lateral depois. */
 const SEEN = 'trama.integrar.visto';
@@ -59,7 +60,8 @@ const TOOLS: Tool[] = [
     what: 'Automações que rodam no seu n8n.', can: ['Listar, criar e ativar automações', 'Mostrar as últimas execuções'], never: ['Rodar automações fora do seu n8n', ...NEVER_KEY] },
 ];
 const GROUPS = ['Vendas e CRM', 'Marketing', 'Trabalho', 'Conversas', 'IA e automação'] as const;
-const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+/** Erro na voz do trama (src/data/voz.ts): o que aconteceu e o próximo passo. */
+const errText = (e: unknown) => fraseDoErro(e);
 
 function useStatus(open: boolean) {
   const acc = useAccounts();

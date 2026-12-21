@@ -1,0 +1,64 @@
+/* Movimento da marca fora do logo (kit complementar): texto que sobe, o ponto, carregando e estados.
+   Usa as mesmas animações do logo (marca.css): trama-drop, trama-hop, trama-pulse. Erro é rosa (--crit), nunca coral. */
+
+/* Texto que sobe palavra por palavra */
+.mt-texto { display: inline; }
+.mt-palavra { display: inline-block; will-change: transform; }
+
+/* O ponto */
+.mt-ponto { display: inline-block; flex: none; border-radius: 50%; background: var(--brand); transform-origin: 50% 100%; }
+.mt-ponto.mt-t-erro { background: var(--crit); }
+.mt-ponto.mt-t-neutro { background: var(--text-3); }
+.mt-ponto.mt-t-ok { background: var(--brand); }
+.mt-ponto.mt-cai { animation: trama-drop 760ms var(--tr-ease-out) 120ms both; }
+.mt-ponto.mt-pula { animation: trama-hop 900ms var(--tr-ease-in-out) infinite; }
+.mt-ponto.mt-pulsa { animation: trama-pulse 1600ms var(--tr-ease-in-out) infinite; transform-origin: 50% 50%; }
+
+/* Carregando: o ponto pula (sozinho) ou quica na ponta da linha que corre (projetos, pastas) */
+.mt-carregando { display: inline-flex; align-items: center; gap: 10px; color: var(--text-2); font: 500 13px var(--font); }
+.mt-carregando.mt-g { gap: 14px; font-size: 15px; }
+.mt-carregando.mt-p { gap: 7px; font-size: 12px; }
+.mt-chao { display: inline-flex; align-items: flex-end; height: 22px; padding-bottom: 2px; }
+.mt-carregando.mt-g .mt-chao { height: 30px; }
+.mt-trilho { position: relative; display: inline-block; flex: none; width: 64px; height: 4px; border-radius: 999px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.mt-carregando.mt-g .mt-trilho { width: 120px; }
+.mt-corre { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.mt-corre::after { content: ''; position: absolute; inset: 0; width: 40%; border-radius: inherit; background: var(--brand); animation: mt-vai 1.1s var(--tr-ease-in-out) infinite; }
+.mt-trilho .mt-ponto { position: absolute; right: -12px; bottom: 0; width: 8px; height: 8px; }
+@keyframes mt-vai { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+
+/* Estados: vazio, feito, pensando, erro */
+.mt-estado { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 28px 20px; color: var(--text); }
+.mt-estado.compacto { padding: 14px 12px; gap: 4px; }
+.mt-ilu { width: 120px; height: 84px; margin-bottom: 6px; overflow: visible; }
+.mt-estado.compacto .mt-ilu { width: 84px; height: 59px; margin-bottom: 2px; }
+.mt-traco { fill: none; stroke: var(--border-strong, var(--text-3)); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.mt-traco.fino { stroke-width: 2; opacity: .7; }
+.mt-ponto-svg { fill: var(--brand); transform-box: fill-box; transform-origin: 50% 100%; }
+.mt-ponto-svg.erro { fill: var(--crit); }
+.mt-cai-svg { animation: trama-drop 760ms var(--tr-ease-out) 260ms both; }
+.mt-pulsa-svg { animation: trama-pulse 1600ms var(--tr-ease-in-out) infinite; transform-origin: 50% 50%; }
+.mt-risca { stroke-dasharray: 80; stroke-dashoffset: 80; animation: mt-risca .6s var(--tr-ease-out) .1s forwards; }
+.mt-fio { stroke-dasharray: 6 8; animation: mt-fio 1.6s linear infinite; }
+@keyframes mt-risca { to { stroke-dashoffset: 0; } }
+@keyframes mt-fio { to { stroke-dashoffset: -28; } }
+.mt-estado-tit { font: 700 15px var(--display, var(--font)); letter-spacing: -.01em; }
+.mt-estado.compacto .mt-estado-tit { font-size: 13.5px; }
+.mt-estado-txt { max-width: 360px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.mt-e-erro .mt-estado-tit { color: var(--crit); }
+.mt-estado-acao { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+
+/* Aviso rápido (toast) com tom */
+.toast.notice { gap: 10px; height: auto; min-height: 40px; max-width: min(640px, 90vw); padding: 10px 16px 10px 14px; white-space: normal; line-height: 1.4; }
+.toast.notice .mt-ponto { width: 8px; height: 8px; }
+.toast.notice.t-erro { background: color-mix(in srgb, var(--crit) 92%, #000); }
+.toast.notice.t-erro .mt-ponto { background: #fff; }
+.toast.notice .toast-txt { white-space: normal; }
+.toast.notice .mt-ponto { align-self: center; }
+.toast.notice .toast-sub { color: rgb(255 255 255 / .72); font-weight: 400; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mt-ponto.mt-cai, .mt-cai-svg, .mt-risca { animation: none; stroke-dashoffset: 0; }
+  .mt-ponto.mt-pula, .mt-ponto.mt-pulsa, .mt-pulsa-svg { animation: trama-blink 1600ms linear infinite; }
+  .mt-corre::after, .mt-fio { animation: none; }
+}

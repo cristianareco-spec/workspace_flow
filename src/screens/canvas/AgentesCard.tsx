@@ -24,6 +24,7 @@ import { AGENTES, AgenteLogo, ESFORCOS, MODELOS } from './agentesInfo';
 import { ramoDeTrabalho, repoDoRemoto, telasDaSessao, ultimaMudanca, type TelaProjeto } from '../../data/agentesFluxo';
 import { abrirLink } from '../../components/NavDentro';
 import { CommitsSessao } from '../../components/agentes/CommitsSessao';
+import { fraseDoErro } from '../../data/voz';
 
 /** Pull request da sessão: em que pé está o ramo em que o agente trabalhou. */
 type EstadoPr =
@@ -40,7 +41,8 @@ const DEMO_TELAS: TelaProjeto[] = [
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
-const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+/** Erro na voz do trama (src/data/voz.ts). */
+const errText = (e: unknown) => fraseDoErro(e);
 const ago = (t: number) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
 const hora = (t: number) => (t ? new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
 const INTERVALOS = [10, 20, 60, 120, 600] as const;
