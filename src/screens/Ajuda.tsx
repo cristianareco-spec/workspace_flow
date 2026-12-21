@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { PageHeader, Shell } from '../components/Shell';
 import { Icon } from '../components/ui';
 import { GUIA } from '../docs/guia';
+import { abrirBoasvindas } from './boasvindasLoja';
 
 /** Versões cujos tópicos aparecem como novidade no topo da lista. */
 const NOVAS = ['0.29', '0.30', '0.32', '0.33', '0.34'];
@@ -28,6 +29,7 @@ export default function Ajuda() {
       <PageHeader title="Guia de uso" />
       <div className="guia">
         <nav className="cfg-nav" aria-label="Tópicos">
+          <button className="guia-bv" onClick={() => abrirBoasvindas()} title="Reabre o passo a passo da primeira abertura"><Icon name="spark" /><span className="guia-nav-t">Primeiros passos</span></button>
           <label className="guia-busca"><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar na ajuda" aria-label="Buscar na ajuda" onKeyDown={(e) => { if (e.key === 'Enter' && lista[0]) setId(lista[0].id); }} /></label>
           <span className="lbl mono t3">{termo ? `${lista.length} ${lista.length === 1 ? 'TÓPICO' : 'TÓPICOS'}` : NOVAS.includes(lista[0]?.version) ? 'NOVIDADES' : 'RECURSOS'}</span>
           {termo && !lista.length && <span className="t3" style={{ padding: '4px 10px', fontSize: 13 }}>Nada encontrado. Tente outra palavra.</span>}

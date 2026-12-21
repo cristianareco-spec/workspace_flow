@@ -11,6 +11,7 @@ import { useAvisos } from '../../components/Avisos';
 import { notify } from '../../components/Notice';
 import type { TramaEdge, TramaNode, WidgetData } from '../../data/types';
 import { useCanvasActions } from './context';
+import { GraficoArea } from '../../components/agentes/Graficos';
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 const num = (v?: string) => { const n = Number(String(v ?? '').replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, '')); return isFinite(n) ? n : 0; };
@@ -42,8 +43,6 @@ export function OperacaoBody({ id, data, width }: { id: string; data: WidgetData
   const okN = placas.length - bads.length;
   const pct = placas.length ? okN / placas.length : 0;
   const serie = data.values?.length ? data.values : placas.map((p) => p.v);
-  const mx = Math.max(1, ...serie);
-  const pts = serie.map((v, i) => `${(i / Math.max(1, serie.length - 1)) * 100},${34 - (v / mx) * 30}`).join(' ');
   const criar = (p: Placa) => {
     const me = rf.getNode(id);
     const nid = uid();
@@ -121,10 +120,7 @@ export function OperacaoBody({ id, data, width }: { id: string; data: WidgetData
         </div>
         <div className="op-box grow">
           <small>{data.values?.length ? 'TENDÊNCIA' : 'PERFIL DOS ITENS'}{bads.length > 0 && <em>Atenção</em>}</small>
-          <svg className="op-trend" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true">
-            <defs><linearGradient id={`opg-${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2DD4BF" stopOpacity=".5" /><stop offset="1" stopColor="#2DD4BF" stopOpacity="0" /></linearGradient></defs>
-            {serie.length > 1 && <><polygon points={`0,36 ${pts} 100,36`} fill={`url(#opg-${id})`} /><polyline points={pts} fill="none" stroke="#2DD4BF" strokeWidth="1.4" vectorEffect="non-scaling-stroke" /></>}
-          </svg>
+          <div className="op-trend">{serie.length > 1 && <GraficoArea compacto series={[{ nome: 'Tendência', valores: serie, cor: 'var(--c-verde-ln)' }]} altura={36} unidade={unit} />}</div>
         </div>
       </div>
     </div>

@@ -174,6 +174,7 @@ contextBridge.exposeInMainWorld('trama', {
   sessoes: {
     list: (root) => ipcRenderer.invoke('sessoes:list', root),
     read: (agente, id, root) => ipcRenderer.invoke('sessoes:read', agente, id, root),
+    commits: (root, ramo) => ipcRenderer.invoke('sessoes:commits', root, ramo),
   },
   dados: {
     status: () => ipcRenderer.invoke('dados:status'),

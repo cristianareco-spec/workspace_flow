@@ -531,11 +531,43 @@ async function ler({ home = os.homedir(), agente, id, root = '', env = process.e
   return r;
 }
 
+/* ---------- commits do projeto (0.37, trilha de commits e ramos dos agentes) ---------- */
+// Só leitura: roda o git com execFile (sem shell), na pasta do projeto validada, com refs conferidas por
+// expressão estrita. Devolve a saída crua do log; o parse e a classificação ficam em src/data/commits.ts.
+const REF_OK = /^(?!-)(?!.*\.\.)(?!.*\/\/)[A-Za-z0-9._/-]{1,200}$/;
+const FORMATO_LOG = '%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%s%x1f%b%x1e';
+function gitLer(base, args) {
+  const { execFile } = require('node:child_process');
+  return new Promise((res) => execFile('git', args, { cwd: base, timeout: 8000, windowsHide: true, maxBuffer: 8 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' } }, (err, out) => res(err ? null : String(out))));
+}
+async function commits({ root, ramo, max = 60 } = {}) {
+  if (!root || !String(root).trim() || String(root).startsWith('github:')) return null;
+  const base = path.resolve(String(root));
+  try { if (!(await fsp.stat(base)).isDirectory()) return null; } catch { return null; }
+  if ((await gitLer(base, ['rev-parse', '--is-inside-work-tree']))?.trim() !== 'true') return null;
+  const existe = async (r) => !!r && REF_OK.test(r) && (await gitLer(base, ['rev-parse', '--verify', '--quiet', `refs/heads/${r}`])) != null;
+  const atual = ((await gitLer(base, ['rev-parse', '--abbrev-ref', 'HEAD'])) || '').trim();
+  const remotoPadrao = ((await gitLer(base, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])) || '').trim().replace(/^origin\//, '');
+  let principal = '';
+  for (const r of [remotoPadrao, 'main', 'master', 'trunk', 'develop']) if (await existe(r)) { principal = r; break; }
+  const r = (await existe(String(ramo || ''))) ? String(ramo) : (await existe(atual)) ? atual : '';
+  const refs = [...new Set([r ? `refs/heads/${r}` : 'HEAD', principal ? `refs/heads/${principal}` : ''].filter(Boolean))];
+  const n = Math.min(Math.max(Number(max) || 60, 5), 120);
+  const log = await gitLer(base, ['log', '--topo-order', '--no-color', '-n', String(n), `--format=${FORMATO_LOG}`, ...refs, '--']);
+  const pontas = ((await gitLer(base, ['rev-parse', ...refs])) || '').split(/\r?\n/).map((x) => x.trim());
+  const pontaPrincipal = principal ? pontas[refs.length - 1] || '' : '';
+  // ramo muito à frente: o principal ficou fora da janela; traz o comecinho dele para o desenho ter as duas pontas
+  let extra = '';
+  if (pontaPrincipal && log && !log.split('\x1e').some((x) => x.trim().startsWith(pontaPrincipal))) extra = (await gitLer(base, ['log', '--topo-order', '--no-color', '-n', '12', `--format=${FORMATO_LOG}`, `refs/heads/${principal}`, '--'])) || '';
+  return { atual, principal, ramo: r || atual, pontaRamo: pontas[0] || '', pontaPrincipal, log: (log || '') + extra };
+}
+
 function setup({ getMain }) {
   const { ipcMain } = require('electron');
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
   ipcMain.handle('sessoes:list', (e, root) => { trusted(e); return listar({ root: String(root || '') }); });
   ipcMain.handle('sessoes:read', (e, agente, id, root) => { trusted(e); return ler({ agente: String(agente || ''), id: String(id || ''), root: String(root || '') }); });
+  ipcMain.handle('sessoes:commits', (e, root, ramo) => { trusted(e); return commits({ root: String(root || ''), ramo: String(ramo || '') }); });
 }
 
-module.exports = { semTags, primeiraDo, setup, listar, ler, comando, pastaDeUri, AGENTES, ID_OK };
+module.exports = { semTags, primeiraDo, setup, listar, ler, commits, comando, pastaDeUri, AGENTES, ID_OK };

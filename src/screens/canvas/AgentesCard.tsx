@@ -10,6 +10,7 @@
  * Nada da conversa é salvo no quadro: só qual sessão está aberta.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EsqueletoSessoes } from '../../components/agentes/Esqueleto';
 import { useReactFlow } from '@xyflow/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../../components/ui';
@@ -22,6 +23,7 @@ import { ExpandBtn, FileBadge } from './CodeCards';
 import { AGENTES, AgenteLogo, ESFORCOS, MODELOS } from './agentesInfo';
 import { ramoDeTrabalho, repoDoRemoto, telasDaSessao, ultimaMudanca, type TelaProjeto } from '../../data/agentesFluxo';
 import { abrirLink } from '../../components/NavDentro';
+import { CommitsSessao } from '../../components/agentes/CommitsSessao';
 
 /** Pull request da sessão: em que pé está o ramo em que o agente trabalhou. */
 type EstadoPr =
@@ -140,6 +142,8 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
   const [modelo, setModelo] = useState('');
   const [esforco, setEsforco] = useState('');
   const [lidoEm, setLidoEm] = useState(0);
+  /** Coluna da direita: arquivos mexidos ou commits do ramo (trilha e ramos). */
+  const [lado, setLado] = useState<'arquivos' | 'commits'>('arquivos');
   const chatRef = useRef<HTMLDivElement>(null);
   const noFim = useRef(true);
   // no exemplo (navegador), já abre a primeira sessão
@@ -425,7 +429,7 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
           </div>
           <input className="field ag-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar sessões" aria-label="Buscar sessões" />
           <div className="ag-itens">
-            {real && root && !lista && <div className="cd-load in" role="status"><span /><span /><span /><small className="ss-lendo">Procurando sessões nesta pasta…</small></div>}
+            {real && root && !lista && <EsqueletoSessoes rotulo="Procurando sessões nesta pasta" />}
             {filtradas.map((s) => {
               const on = aberta?.agente === s.agente && aberta.id === s.id;
               return (
@@ -493,9 +497,13 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
         {/* arquivos ao lado */}
         <div className="ag-arqs">
           <div className="ag-arqs-hd">
-            <b>Arquivos mexidos</b>
+            <span className="ag-lado" role="tablist" aria-label="Coluna da direita">
+              <button role="tab" aria-selected={lado === 'arquivos'} className={lado === 'arquivos' ? 'on' : ''} onClick={() => setLado('arquivos')}>Arquivos mexidos</button>
+              <button role="tab" aria-selected={lado === 'commits'} className={lado === 'commits' ? 'on' : ''} onClick={() => setLado('commits')}>Commits</button>
+            </span>
             <small>{lidoEm ? `lido ${hora(lidoEm)}` : ''}</small>
           </div>
+          {lado === 'commits' ? (real && !root ? <div className="fx-empty">Abra uma pasta de projeto para ver os commits.</div> : <CommitsSessao root={root} ramo={sessao?.ramo} ativa={!!(sessao?.ativa || conv?.ativa)} intervalo={intervalo} />) : <>
           <div className="ag-arqs-list">
             {mexidos.map((a) => (
               <button key={a.arquivo} className={`ag-arq${sel === a.arquivo ? ' on' : ''}`} onClick={() => setArq(a.arquivo)} title={a.arquivo}>
@@ -521,6 +529,7 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
               <input type="checkbox" checked={!!d.fluxo} onChange={(e) => { if (e.target.checked && conv) { vistos.current.add(`${conv.id}:*`); for (const a of mexidos) vistos.current.add(`${conv.id}:${a.arquivo}`); } update(id, { fluxo: e.target.checked } as Partial<DevData>); }} /> automático
             </label>
           </div>
+          </>}
         </div>
       </div>
     </div>

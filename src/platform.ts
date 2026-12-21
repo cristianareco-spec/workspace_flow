@@ -168,6 +168,8 @@ type Bridge = {
   sessoes?: {
     list: (root: string) => Promise<SessaoAgente[]>;
     read: (agente: AgenteSessao, id: string, root?: string) => Promise<ConversaAgente>;
+    /** Últimos commits do ramo da sessão e do principal (git log só leitura; parse em src/data/commits.ts). null fora de um repositório. */
+    commits?: (root: string, ramo?: string) => Promise<CommitsProjeto | null>;
   };
   /** Dados conectados para os gráficos: Meta Ads, Google Ads, ClickUp e planilha CSV (chaves no cofre). */
   dados: {
@@ -250,6 +252,8 @@ export type SsoConfig = {
 export type RedeAcesso = { host: string; id: string };
 export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
 export type AgenteSessao = 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity';
+/** Saída crua do git log da sessão (electron/sessoes.cjs → commits). */
+export type CommitsProjeto = { atual: string; principal: string; ramo: string; pontaRamo: string; pontaPrincipal: string; log: string };
 /** Uma sessão de agente achada nos arquivos do próprio agente (electron/sessoes.cjs). */
 export type SessaoAgente = { agente: AgenteSessao; id: string; titulo: string; primeira: string; ultima: string; pasta: string; ramo: string; modelo: string; mensagens: number; inicio: number; quando: number; ativa: boolean; cortado: boolean; retomar: string | null };
 export type FerramentaAgente = { nome: string; tipo: 'editou' | 'criou' | 'leu' | 'rodou' | 'buscou' | 'outro'; alvo: string; arquivo?: string; antes?: string; depois?: string; patch?: string };
