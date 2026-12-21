@@ -5,6 +5,7 @@
  * - Chave de API (cofre do app): o laço roda aqui, e cada ferramenta passa pela mesma trava.
  * Em qualquer motor, o que muda no quadro entra no registro, aparece tracejado e pode ser desfeito.
  */
+import { modeloPara } from '../data/modelosIA';
 import { create } from 'zustand';
 import { desktop, type AgentId, type ChatMsg, type Provider } from '../platform';
 import { useTrama } from '../data/store';
@@ -60,21 +61,22 @@ function pararUm(trabalhoId: string) {
 /* ---------- Motor ---------- */
 export const NOME_AGENTE: Record<AgentId, string> = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' };
 export const NOME_API: Record<Provider, string> = { anthropic: 'Claude (chave)', openai: 'ChatGPT (chave)', gemini: 'Gemini (chave)' };
-export type MotorPronto = { via: 'agente'; agente: AgentId; nome: string } | { via: 'api'; provider: Provider; model: string; nome: string };
+export type MotorPronto = { via: 'agente'; agente: AgentId; nome: string; modelo: string } | { via: 'api'; provider: Provider; model: string; nome: string };
 
 /** Escolhe a IA do novelo. Automático: a assinatura já logada no computador primeiro, depois a chave de API. */
-export async function motorDo(n: Pick<Novelo, 'motor'>): Promise<MotorPronto | { erro: string }> {
+export async function motorDo(n: Pick<Novelo, 'motor' | 'modelo'>): Promise<MotorPronto | { erro: string }> {
   if (!desktop) return { erro: `Os ${MARCA_BOT.uns} trabalham no app do computador, onde ficam a sua assinatura de IA e o cofre de chaves.` };
   const prontos = ((await desktop.agents?.status().catch(() => [])) ?? []).filter((a) => a.installed && a.loggedIn).map((a) => a.id);
   const pedir: AgentId[] = n.motor === 'auto' ? (['claude', 'codex', 'gemini'] as AgentId[]) : n.motor === 'api' ? [] : [n.motor];
-  for (const a of pedir) if (prontos.includes(a)) return { via: 'agente', agente: a, nome: NOME_AGENTE[a] };
+  for (const a of pedir) if (prontos.includes(a)) return { via: 'agente', agente: a, nome: NOME_AGENTE[a], modelo: modeloPara(n.modelo, n.motor, a) };
   if (n.motor !== 'auto' && n.motor !== 'api') return { erro: `${NOME_AGENTE[n.motor]} não está instalado ou logado neste computador. Entre na conta em Ajustes → Inteligência artificial → Usar minha conta, ou troque o motor do ${MARCA_BOT.um}.` };
   const st = await desktop.ai.status().catch(() => null);
   const settings = useTrama.getState().settings;
   const com = (['anthropic', 'openai', 'gemini'] as Provider[]).filter((p) => st?.[p]);
   if (!com.length) return { erro: 'Nenhuma IA conectada. Entre na sua assinatura (Claude Code, Codex ou Gemini) ou cole uma chave em Ajustes → Inteligência artificial.' };
   const provider = com.includes(settings.provider) ? settings.provider : com[0];
-  const model = settings.models[provider] || (provider === 'anthropic' ? 'claude-opus-5-5' : '');
+  // O modelo escolhido no novelo vale quando serve para esta IA; senão, o de Ajustes.
+  const model = modeloPara(n.modelo, n.motor, provider === 'gemini' ? 'gemini-api' : provider) || settings.models[provider] || (provider === 'anthropic' ? 'claude-opus-5-5' : '');
   if (!model) return { erro: 'Escolha o modelo da IA em Ajustes.' };
   return { via: 'api', provider, model, nome: NOME_API[provider] };
 }
@@ -273,7 +275,7 @@ async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {}): Promi
   if (!esp) return fim('falhou', 'O espaço deste trabalho não existe mais.');
   const motor = await motorDo(n);
   if ('erro' in motor) return fim('falhou', motor.erro);
-  c.t = { ...c.t, motor: motor.via === 'agente' ? motor.agente : motor.provider };
+  c.t = { ...c.t, motor: motor.via === 'agente' ? motor.agente : motor.provider, ...((motor.via === 'agente' ? motor.modelo : motor.model) ? { modelo: motor.via === 'agente' ? motor.modelo : motor.model } : {}) };
   salvar(c.t);
 
   const ferramentas = ferramentasDe(n);
@@ -289,7 +291,7 @@ async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {}): Promi
       let fala = '';
       const solta = desktop!.agents.onDelta((id, d) => { if (id === turno) { fala += d; useFalaNovelo.getState().set(c.t.id, fala.slice(-1200)); } });
       try {
-        const r = await desktop!.agents.run({ id: turno, agent: motor.agente, prompt: pedido, novelo: { token, ferramentas }, sistema: sistemaExtra });
+        const r = await desktop!.agents.run({ id: turno, agent: motor.agente, prompt: pedido, novelo: { token, ferramentas }, sistema: sistemaExtra, ...(motor.modelo ? { modelo: motor.modelo } : {}) });
         c.t = { ...c.t, usados: { ...c.t.usados, tokens: c.t.usados.tokens + (r.tokens ?? 0) } };
         if (r.text.trim()) c.t = passo(c.t, { tipo: 'pensou', texto: r.text.trim().slice(0, 1500) });
         return fim(parar.has(c.t.id) ? 'parado' : 'concluido', r.text.trim());

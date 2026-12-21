@@ -9,6 +9,8 @@ import { Icon } from './ui';
 import type { IconName } from './icons';
 import { NoveloAvatar } from './NoveloAvatar';
 import { EditorAvatar, MOTOR_TXT, MotorLogo } from './NoveloUI';
+import { EscolhaModelo } from './EscolhaModelo';
+import { ajustarAoMotor, nomeDoModelo } from '../data/modelosIA';
 import { useTrama } from '../data/store';
 import {
   BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, soLeitura, contratar, criarDoZero, guiaDe, MARCA_BOT, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA, TOPETES,
@@ -94,8 +96,11 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                   </label>
                   <label className="nv-campo nv-linha"><span>Motor</span>
                     <span className="nv-motor-sel"><MotorLogo a={n.motor === 'auto' ? 'claude' : n.motor} size={14} />
-                      <select value={n.motor} aria-label="Motor" onChange={(e) => set({ motor: e.target.value as Novelo['motor'] })}>{MOTORES.map((m) => <option key={m} value={m}>{MOTOR_TXT[m]}</option>)}</select>
+                      <select value={n.motor} aria-label="Motor" onChange={(e) => { const motor = e.target.value as Novelo['motor']; set({ motor, modelo: ajustarAoMotor(n.modelo, motor) }); }}>{MOTORES.map((m) => <option key={m} value={m}>{MOTOR_TXT[m]}</option>)}</select>
                     </span>
+                  </label>
+                  <label className="nv-campo nv-linha"><span>Modelo</span>
+                    <EscolhaModelo key={n.motor} compacto motor={n.motor} valor={n.modelo} onChange={(m) => set({ modelo: m })} />
                   </label>
                   <button type="button" className="btn p nv-criar" disabled={!nomeOk} onClick={salvar}>{editando ? 'Salvar' : `Criar ${MARCA_BOT.um}`}</button>
                   <div className="nv-rapido-mais">
@@ -171,10 +176,13 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                 </fieldset>
                 <fieldset className="nv-campo"><legend>Qual IA move ele</legend>
                   <div className="nv-motor-esc" role="radiogroup">
-                    {MOTORES.map((m) => <button key={m} type="button" role="radio" aria-checked={n.motor === m} className={n.motor === m ? 'on' : ''} onClick={() => set({ motor: m })}>
+                    {MOTORES.map((m) => <button key={m} type="button" role="radio" aria-checked={n.motor === m} className={n.motor === m ? 'on' : ''} onClick={() => set({ motor: m, modelo: ajustarAoMotor(n.modelo, m) })}>
                       {m === 'auto' ? <Icon name="spark" size={14} /> : <MotorLogo a={m} size={14} />}<span>{MOTOR_TXT[m]}</span></button>)}
                   </div>
                   <small className="t3">No automático, ele usa a assinatura que já está logada no computador (Claude Code, Codex ou Gemini CLI) e só cai para a chave de API se nenhuma estiver.</small>
+                </fieldset>
+                <fieldset className="nv-campo"><legend>Modelo</legend>
+                  <EscolhaModelo key={n.motor} motor={n.motor} valor={n.modelo} onChange={(m) => set({ modelo: m })} />
                 </fieldset>
                 {!soLeitura(n.oficio) && <fieldset className="nv-campo"><legend>Equipe (pode passar partes do trabalho)</legend>
                   {ajudantes.length ? <div className="nv-esps nv-equipe-esc">{ajudantes.map((o) => {
@@ -204,7 +212,7 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                   <NoveloAvatar a={n.avatar} tam={150} humor="feliz" titulo={n.nome} />
                   <b>{n.nome.trim() || `${MARCA_BOT.Um} sem nome`}</b>
                   <span className="t3">{n.funcao || 'Sem função escrita: ele faz o que você pedir no card.'}</span>
-                  <span className="nv-motor-mini"><MotorLogo a={n.motor === 'auto' ? 'claude' : n.motor} size={13} />{MOTOR_TXT[n.motor]}</span>
+                  <span className="nv-motor-mini"><MotorLogo a={n.motor === 'auto' ? 'claude' : n.motor} size={13} />{MOTOR_TXT[n.motor]} · {nomeDoModelo(n.modelo)}</span>
                   <span className="t3">{alcance === 'tudo' ? 'Todo o trama' : alcance === 'escolhidos' ? `${n.espacos.length} espaços liberados` : 'Trabalha onde for chamado'} · até {n.maxPassos} passos</span>
                   {(equipe.length > 0 || n.revisor) && <span className="t3">{equipe.length ? `Equipe: ${equipe.map((id) => outros.find((x) => x.id === id)?.nome).filter(Boolean).join(', ')}` : ''}{equipe.length && n.revisor ? ' · ' : ''}{n.revisor ? `Revisor: ${fiscais.find((x) => x.id === n.revisor)?.nome ?? '–'}` : ''}</span>}
                 </div>

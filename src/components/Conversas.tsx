@@ -21,10 +21,13 @@ import { useChatUI } from './ChatDock';
 import { insertNode } from '../ai/tools';
 import { notify } from './Notice';
 import { setAvisoOpener, useAvisos } from './Avisos';
+import { avaliarAvisoDoSite, avaliarContador, estadoInicial, gravarVistos, lerVistos, paginaCarregou, type EstadoFiltro } from '../data/avisosConversa';
 
 type WebviewEl = HTMLElement & { reload: () => void; getURL: () => string; loadURL: (u: string) => Promise<void>; send: (ch: string, ...a: unknown[]) => void };
 /** Páginas montadas, para repetir o clique do aviso dentro do site certo. */
 const views = new Map<string, WebviewEl>();
+/** Filtro dos avisos (src/data/avisosConversa.ts): carência na sincronização, sem repetição, lido no celular some. */
+let filtro: EstadoFiltro = estadoInicial(lerVistos());
 
 const saved = (() => { try { return JSON.parse(localStorage.getItem('trama.conversas') || '{}') as { active?: string; width?: number; opened?: string[] }; } catch { return {}; } })();
 const keep = (s: { active: string; width: number; opened: string[] }) => { try { localStorage.setItem('trama.conversas', JSON.stringify(s)); } catch { /* sem espaço */ } };
@@ -59,13 +62,21 @@ function Page({ s, visible }: { s: Service; visible: boolean }) {
     if (!el) return;
     views.set(s.id, el);
     let prev = 0;
+    let espera = 0;
+    // A página (re)começou a carregar: o serviço vai sincronizar com o celular. Nada vira aviso até a carência passar.
+    const carregou = () => { filtro = paginaCarregou(filtro, s.id, Date.now()); };
     const t = (e: Event) => {
       const n = countOf(String((e as Event & { title?: string }).title ?? ''));
       setUnread(s.id, n);
-      // O site não avisou, mas o contador subiu: mostra um aviso simples ("3 novas").
-      if (n > prev) {
+      const { tipo, avisar } = avaliarContador(filtro, s.id, prev, n, Date.now());
+      // Contador caiu: a pessoa leu em outro lugar (no celular). Os cartões desse serviço saem da tela.
+      if (tipo === 'caiu') { window.clearTimeout(espera); useAvisos.getState().lidosNoServico(s.id); }
+      // O site não avisou, mas o contador subiu: mostra um aviso simples ("3 novas"), se ainda estiver sem ler.
+      if (avisar) {
         const was = prev;
-        window.setTimeout(() => {
+        window.clearTimeout(espera);
+        espera = window.setTimeout(() => {
+          if (useConversas.getState().unread[s.id] !== n) return;
           const last = useAvisos.getState().lastBySvc[s.id] ?? 0;
           if (Date.now() - last > 6000) useAvisos.getState().push({ svc: s.id, title: s.name, body: n - was === 1 ? 'Nova mensagem' : `${n} mensagens não lidas` });
         }, 2500);
@@ -76,13 +87,18 @@ function Page({ s, visible }: { s: Service; visible: boolean }) {
     const m = (e: Event) => {
       const ev = e as Event & { channel?: string; args?: unknown[] };
       if (ev.channel !== 'trama-aviso') return;
-      const a = (ev.args?.[0] ?? {}) as { id?: string; title?: string; body?: string; icon?: string };
+      const a = (ev.args?.[0] ?? {}) as { id?: string; title?: string; body?: string; icon?: string; tag?: string };
       if (!a.title && !a.body) return;
+      const r = avaliarAvisoDoSite(filtro, { svc: s.id, title: a.title ?? '', body: a.body ?? '', tag: a.tag || undefined }, Date.now());
+      filtro = r.estado;
+      gravarVistos(filtro.vistos);
+      if (!r.mostrar) return;
       useAvisos.getState().push({ svc: s.id, title: a.title || s.name, body: a.body ?? '', icon: a.icon || undefined, ref: a.id });
     };
+    el.addEventListener('did-start-loading', carregou);
     el.addEventListener('page-title-updated', t);
     el.addEventListener('ipc-message', m);
-    return () => { el.removeEventListener('page-title-updated', t); el.removeEventListener('ipc-message', m); if (views.get(s.id) === el) views.delete(s.id); };
+    return () => { window.clearTimeout(espera); el.removeEventListener('did-start-loading', carregou); el.removeEventListener('page-title-updated', t); el.removeEventListener('ipc-message', m); if (views.get(s.id) === el) views.delete(s.id); };
   }, [s.id, setUnread]);
   return createElement('webview', {
     ref, src: s.home, partition: partitionOf(s), className: 'cv-com-view', 'data-svc': s.id,

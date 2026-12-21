@@ -4,6 +4,7 @@
  * no fim, aprova ou desfaz tudo o que ele fez. O card só guarda qual novelo é; o resto fica no store.
  */
 import { memo, useMemo, useState } from 'react';
+import { useReactFlow } from '@xyflow/react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui';
 import { NoveloAvatar, type HumorNovelo } from '../../components/NoveloAvatar';
@@ -15,6 +16,12 @@ import { aprovar, comecar, avisoDesfazer, desfazerTrabalho, NOME_AGENTE, pararTr
 import type { AgentId } from '../../platform';
 import { useCanvasActions } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
+import { abasDoTrabalho, abaValida, NOME_ABA, TAMANHO_ABA, trabalhoDoNavegador, type AbaNovelo } from '../../data/abasNovelo';
+import { LinhaDoTempo } from '../../components/agentes/LinhaDoTempo';
+import { NavegadorDoTrabalho } from '../../components/agentes/AgenteNavegador';
+import { ArvoreTrabalho, Repasses } from '../../components/agentes/Equipe';
+import { Cascata, TabelaDecisao } from '../../components/agentes/Tempo';
+import '../../styles/agentes-painel.css';
 
 const HUMOR: Record<Trabalho['status'], HumorNovelo> = { rodando: 'trabalhando', esperando: 'esperando', revisao: 'feliz', aprovado: 'feliz', concluido: 'feliz', desfeito: 'parado', falhou: 'triste', parado: 'parado' };
 const ROTULO: Record<Trabalho['status'], string> = { rodando: 'Trabalhando…', esperando: 'Precisa de você', revisao: 'Pronto para revisar', aprovado: 'Aprovado', concluido: 'Pronto', desfeito: 'Desfeito', falhou: 'Não deu certo', parado: 'Parado' };
@@ -22,7 +29,9 @@ const ICONE: Record<string, 'check' | 'alert' | 'x' | 'spark' | 'lock'> = { ferr
 
 export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ novelo?: string }>) {
   const born = useBorn(id);
-  const { spaceId, boardKey, update } = useCanvasActions();
+  const { spaceId, boardKey, update, checkpoint } = useCanvasActions();
+  const rf = useReactFlow();
+  const [aba0, setAba] = useState<AbaNovelo>('trabalho');
   const novelos = useTrama((s) => s.novelos);
   const n = novelos.find((x) => x.id === data.novelo);
   const trabalhos = useTrama((s) => s.trabalhos);
@@ -37,6 +46,18 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
     ir(atual.id, 0);
     return out.sort((a, b) => a.inicio - b.inicio);
   }, [trabalhos, atual]);
+  // Abas: cada vista só aparece quando o trabalho tem o que mostrar (src/data/abasNovelo.ts).
+  const abas = useMemo(() => abasDoTrabalho(trabalhos, atual), [trabalhos, atual]);
+  const aba = abaValida(abas, aba0);
+  const abrirAba = (a: AbaNovelo) => {
+    setAba(a);
+    // Vista larga: o card cresce ali mesmo no quadro (nunca encolhe o que a pessoa aumentou).
+    const t = TAMANHO_ABA[a];
+    const nd = rf.getNode(id);
+    if (!t || !nd) return;
+    const w = Number(nd.width ?? nd.measured?.width ?? 0), h = Number(nd.height ?? nd.measured?.height ?? 0);
+    if (w < t.w || h < t.h) { checkpoint(); rf.updateNode(id, { width: Math.max(w, t.w), height: Math.max(h, t.h) }); }
+  };
   const fala = useFalaNovelo((s) => (atual ? s.fala[atual.id] : ''));
   const [pedido, setPedido] = useState('');
   const step = boardKey.includes('~') ? boardKey.split('~')[1] : '';
@@ -83,7 +104,21 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
         {motor && (motor === 'claude' || motor === 'codex' || motor === 'gemini') && <span className="nv-el-motor" title={`Rodando com ${NOME_AGENTE[motor]} (sua assinatura)`}><MotorLogo a={motor} size={16} /></span>}
       </header>
 
-      <div className="nv-el-corpo nowheel">
+      {abas.length > 1 && (
+        <div className="nv-el-abas nodrag" role="tablist" aria-label={`Vistas do trabalho de ${n.nome}`}>
+          {abas.map((a) => <button key={a} role="tab" aria-selected={aba === a} className={aba === a ? 'on' : ''} onClick={() => abrirAba(a)}>{NOME_ABA[a]}</button>)}
+        </div>
+      )}
+
+      {atual && aba !== 'trabalho' && <div className="nv-el-corpo nv-el-vista nowheel nodrag" role="tabpanel" aria-label={NOME_ABA[aba]}>
+        {aba === 'linha' && <LinhaDoTempo trabalhos={trabalhos} novelos={novelos} raiz={atual.id} onResponder={responder} />}
+        {aba === 'navegador' && <NavegadorDoTrabalho trabalhoId={trabalhoDoNavegador(trabalhos, atual).id} />}
+        {aba === 'equipe' && <div className="ag-col"><ArvoreTrabalho trabalhos={trabalhos} novelos={novelos} raiz={atual.id} onAbrir={() => {}} /><Repasses trabalhos={trabalhos} novelos={novelos} raiz={atual.id} /></div>}
+        {aba === 'tempo' && <Cascata trabalhos={trabalhos} novelos={novelos} raiz={atual.id} />}
+        {aba === 'trava' && <TabelaDecisao n={n} espaco={spaceId} />}
+      </div>}
+
+      <div className="nv-el-corpo nowheel" hidden={!!atual && aba !== 'trabalho'}>
         {!atual && <div className="nv-el-dica">
           <p>Peça um trabalho completo. Eu leio o quadro, faço em passos e deixo tudo tracejado para você aprovar.</p>
           {(o.exemplos.length ? o.exemplos : poderesDe(n).map((id) => poder(id)!.exemplos[0]).filter((e, i) => i > 0 && e).slice(0, 2).concat(poderesDe(n).length <= 1 ? [poder('ler')!.exemplos[0]] : [])).map((e) => <button key={e} className="nv-ex nodrag" onClick={() => setPedido(e)}>{e}</button>)}

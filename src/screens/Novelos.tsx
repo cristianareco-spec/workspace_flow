@@ -15,10 +15,11 @@ import { notify } from '../components/Notice';
 import { useTrama } from '../data/store';
 import { ficha, guiaDe, MARCA_BOT, oficio, OFICIOS, resumir, TODO_TRAMA, type Novelo, type OficioId } from '../data/novelos';
 import { aprovar, avisoDesfazer, desfazerTrabalho, responder } from '../ai/novelos';
-import { PainelNovelos } from '../components/agentes/PainelNovelos';
-import { reordenarPlano } from '../data/painelNovelos';
+import { PilhaAprovacoes, pendentes } from '../components/agentes/Aprovacoes';
+import '../styles/agentes-painel.css';
 import { fazerRonda } from '../ai/plantao';
 import { NOME_ACHADO } from '../data/plantao';
+import { nomeDoModelo } from '../data/modelosIA';
 import type { TramaNode } from '../data/types';
 
 const uid = () => 'nv-' + Math.random().toString(36).slice(2, 9);
@@ -48,8 +49,6 @@ export default function Novelos() {
   const [edit, setEdit] = useState<Novelo | { modelo?: OficioId; id: string } | null>(null);
   const [levar, setLevar] = useState<string | null>(null);
   const navigate = useNavigate();
-  const eu = useTrama((s) => s.people[s.me]?.name ?? 'Você');
-  const salvarTrabalho = useTrama((s) => s.salvarTrabalho);
   const reduce = useReducedMotion();
   // as rondas do plantão têm lugar próprio, no cartão do Plantonista
   const recentes = useMemo(() => trabalhos.filter((t) => !t.plantao).slice(0, 12), [trabalhos]);
@@ -63,6 +62,26 @@ export default function Novelos() {
         <p className="nv-intro">Bichinhos de IA que você cria do zero e que trabalham no trama com a sua assinatura do Claude, do Codex ou do Gemini. Tudo o que um {MARCA_BOT.um} muda aparece tracejado no quadro, e você aprova ou desfaz o trabalho inteiro.</p>
         <FaixaMotores />
 
+        {/* Só o que é de verdade: pedidos que esperam você. O acompanhamento de cada trabalho fica no card do novelo, no quadro. */}
+        {pendentes(trabalhos).length > 0 && <section className="nv-sec-pend">
+          <PilhaAprovacoes trabalhos={trabalhos} novelos={novelos} acoes={{
+            responder: (id, sim) => responder(id, sim),
+            aprovar: (id) => { aprovar(id); notify('Trabalho aprovado.'); },
+            desfazer: (id) => { const x = desfazerTrabalho(id); notify(avisoDesfazer(x)); },
+            abrir: (id) => { const t = trabalhos.find((x) => x.id === id); if (t) navigate(`/espacos/${t.espaco}`); },
+          }} />
+        </section>}
+
+        <div className="nv-cols">
+        <div className="nv-principal">
+        {novelos.length === 0 && <div className="nv-vazio-eq">
+          <b>Sua equipe ainda está vazia</b>
+          <ol>
+            <li><Icon name="plus" size={16} /><span><b>Crie um {MARCA_BOT.um}</b><small className="t3">Do zero ou a partir de um modelo, ao lado.</small></span></li>
+            <li><Icon name="grid" size={16} /><span><b>Chame num espaço</b><small className="t3">Ele vira um card no quadro, onde você faz o pedido.</small></span></li>
+            <li><Icon name="history" size={16} /><span><b>Acompanhe no próprio card</b><small className="t3">Linha do tempo, navegador, equipe e tempo aparecem em abas quando o trabalho tiver o que mostrar.</small></span></li>
+          </ol>
+        </div>}
         {novelos.length > 0 && <>
           <h2 className="nv-h2">Sua equipe</h2>
           <div className="nv-equipe">
@@ -76,7 +95,7 @@ export default function Novelos() {
                   <div className="nv-membro-txt">
                     <b>{n.nome}</b>
                     <span className="t3">{n.funcao ? n.funcao : o.nome} · {guiaDe(n).nomeNivel} · {n.espacos.includes(TODO_TRAMA) || (n.oficio === 'plantonista' && !n.espacos.length) ? (n.oficio === 'plantonista' ? 'vigia todo o trama' : 'todo o trama') : n.espacos.length ? `${n.espacos.length} ${n.oficio === 'plantonista' ? 'espaços vigiados' : 'espaços liberados'}` : 'onde for chamado'}</span>
-                    <span className="nv-motor-mini"><MotorLogo a={n.motor === 'auto' ? 'claude' : n.motor} size={13} />{MOTOR_TXT[n.motor]}</span>
+                    <span className="nv-motor-mini"><MotorLogo a={n.motor === 'auto' ? 'claude' : n.motor} size={13} />{MOTOR_TXT[n.motor]} · {nomeDoModelo(n.modelo)}</span>
                     <dl className="nv-ficha">
                       <div><dt>Trabalhos</dt><dd>{f.trabalhos}</dd></div>
                       <div><dt>Aprovados</dt><dd>{f.taxa == null ? '–' : `${f.taxa}%`}</dd></div>
@@ -125,35 +144,6 @@ export default function Novelos() {
           </div>
         </>}
 
-        <h2 className="nv-h2">Acompanhar</h2>
-        <PainelNovelos novelos={novelos} trabalhos={trabalhos} espacos={spaces} pessoa={eu}
-          acoes={{
-            responder: (id, sim) => responder(id, sim),
-            aprovar: (id) => { aprovar(id); notify('Trabalho aprovado.'); },
-            desfazer: (id) => { const x = desfazerTrabalho(id); notify(avisoDesfazer(x)); },
-            abrir: (id) => { const t = trabalhos.find((x) => x.id === id); if (t) navigate(`/espacos/${t.espaco}`); },
-          }}
-          onReordenar={(id, de, para) => { const t = trabalhos.find((x) => x.id === id); if (t) salvarTrabalho(reordenarPlano(t, de, para)); }}
-          onAbrirEspaco={(e) => navigate(`/espacos/${e}`)} />
-
-        <h2 className="nv-h2">Criar</h2>
-        <div className="nv-oficios">
-          <motion.article className="nv-oficio nv-zero" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-            <NoveloAvatar a={oficio('proprio')!.avatar} tam={88} humor="feliz" titulo={`${MARCA_BOT.Um} do zero`} />
-            <b>Do zero</b>
-            <p>Escolha a aparência, a função e cada poder. O guia mostra o que ele pode fazer no seu workspace.</p>
-            <button className="btn p s" onClick={() => novo()}>Criar do zero</button>
-          </motion.article>
-          {OFICIOS.filter((o) => o.id !== 'proprio').map((o, i) => (
-            <motion.article key={o.id} className={`nv-oficio${o.pronto ? '' : ' breve'}`} initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>
-              <NoveloAvatar a={o.avatar} tam={88} humor={o.pronto ? 'parado' : 'esperando'} titulo={`${MARCA_BOT.Um} ${o.nome}`} />
-              <b>{MARCA_BOT.Um} {o.nome}</b>
-              <p>{o.faz}</p>
-              {o.pronto ? <button className="btn s" onClick={() => novo(o.id)} aria-label={`Usar o modelo ${o.nome}`}>Usar modelo</button> : <span className="tag mono">EM BREVE</span>}
-            </motion.article>
-          ))}
-        </div>
-
         {recentes.length > 0 && <>
           <h2 className="nv-h2">Últimos trabalhos</h2>
           <div className="card nv-trabs">
@@ -174,6 +164,28 @@ export default function Novelos() {
             })}
           </div>
         </>}
+        </div>
+        <aside className="nv-lado">
+        <h2 className="nv-h2">Criar</h2>
+        <div className="nv-oficios">
+          <motion.article className="nv-oficio nv-zero" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <NoveloAvatar a={oficio('proprio')!.avatar} tam={88} humor="feliz" titulo={`${MARCA_BOT.Um} do zero`} />
+            <b>Do zero</b>
+            <p>Escolha a aparência, a função e cada poder. O guia mostra o que ele pode fazer no seu workspace.</p>
+            <button className="btn p s" onClick={() => novo()}>Criar do zero</button>
+          </motion.article>
+          {OFICIOS.filter((o) => o.id !== 'proprio' && o.pronto).map((o, i) => (
+            <motion.article key={o.id} className={`nv-oficio${o.pronto ? '' : ' breve'}`} initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>
+              <NoveloAvatar a={o.avatar} tam={88} humor={o.pronto ? 'parado' : 'esperando'} titulo={`${MARCA_BOT.Um} ${o.nome}`} />
+              <b>{MARCA_BOT.Um} {o.nome}</b>
+              <p>{o.faz}</p>
+              {o.pronto ? <button className="btn s" onClick={() => novo(o.id)} aria-label={`Usar o modelo ${o.nome}`}>Usar modelo</button> : <span className="tag mono">EM BREVE</span>}
+            </motion.article>
+          ))}
+        </div>
+
+        </aside>
+        </div>
       </div>
 
       <AnimatePresence>

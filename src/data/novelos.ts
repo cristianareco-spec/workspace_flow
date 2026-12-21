@@ -6,6 +6,7 @@
  * - o registro do trabalho: o que o novelo criou, mudou e apagou, para a prévia e para o desfazer;
  * - o desfazer por trabalho, que nunca passa por cima do que a pessoa mexeu depois.
  */
+import { normModelo } from './modelosIA.ts';
 import type { Board, TramaEdge, TramaNode } from './types';
 
 /** Nome do produto num lugar só (white-label: trocar aqui troca em todo o app). */
@@ -134,6 +135,8 @@ export type Novelo = {
   espacos: string[];
   /** Qual IA move o novelo: automático (assinatura logada primeiro, depois chave), uma assinatura, ou a chave de API. */
   motor: Motor;
+  /** Modelo da IA (0.38): "claude-opus-5-5", "claude-sonnet-5-5"… ou outro nome digitado. Sem isso, o padrão da assinatura. */
+  modelo?: string;
   perm: Permissoes;
   /** Orçamento por trabalho: passos (rodadas com a IA) e tokens. */
   maxPassos: number; maxTokens: number;
@@ -187,6 +190,7 @@ export function normNovelo(n0: unknown): Novelo | null {
     id, oficio: of.id, nome: txt(n.nome, 40) || `${MARCA_BOT.Um} ${of.nome}`, avatar: normAvatar(n.avatar, of.avatar),
     espacos: (Array.isArray(n.espacos) ? n.espacos : []).map((x) => txt(x, 60)).filter(Boolean).slice(0, 50),
     motor: de(MOTORES, n.motor, 'auto'),
+    ...(normModelo(n.modelo) ? { modelo: normModelo(n.modelo) } : {}),
     perm: {
       escrever: p.escrever !== false,
       apagar: p.apagar === 'perguntar' ? 'perguntar' : 'nunca',
@@ -500,6 +504,8 @@ export type Trabalho = {
   fiscal?: boolean;
   /** Qual IA rodou: claude, codex, gemini (assinatura) ou anthropic, openai (chave). */
   motor?: string;
+  /** Modelo usado de fato (0.38); vazio = o padrão da assinatura. */
+  modelo?: string;
   /** Ronda do Plantonista (0.37): o que ele achou e a marca para só avisar o que é novo. */
   plantao?: import('./plantao').Achado[]; marca?: string;
   /** Pergunta à espera da pessoa (apagar, código, mudança depois de ler conteúdo de fora). */

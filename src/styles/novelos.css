@@ -57,8 +57,24 @@
 .nv-anel text { font: 600 10px var(--mono); fill: var(--text); }
 
 /* Tela Novelos */
-.nv-pg { padding: 0 32px 40px; overflow: auto; display: flex; flex-direction: column; gap: 16px; max-width: 1180px; }
-.nv-intro { margin: 0; max-width: 680px; color: var(--text-2); font-size: 14px; line-height: 1.55; }
+.nv-pg { padding: 0 32px 40px; overflow: auto; display: flex; flex-direction: column; gap: 16px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.nv-pg:hover { scrollbar-color: var(--border-strong) transparent; }
+/* 0.38: a página usa a largura do monitor. Em telas largas, criar fica numa coluna ao lado. */
+.nv-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 28px; align-items: start; }
+.nv-principal, .nv-lado { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.nv-lado .nv-oficios { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+@media (min-width: 1400px) {
+  .nv-cols { grid-template-columns: minmax(0, 1fr) clamp(360px, 27vw, 560px); }
+  .nv-lado { position: sticky; top: 0; }
+}
+.nv-vazio-eq { display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--e1), 0 0 0 1px var(--border); }
+.nv-vazio-eq > b { font: 650 16px var(--font); }
+.nv-vazio-eq ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.nv-vazio-eq li { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.nv-vazio-eq li > svg { flex: none; margin-top: 2px; color: var(--accent); }
+.nv-vazio-eq li span { display: flex; flex-direction: column; gap: 3px; }
+.nv-vazio-eq li b { font-size: 13.5px; } .nv-vazio-eq li small { font-size: 12px; line-height: 1.45; }
+.nv-intro { margin: 0; max-width: 860px; color: var(--text-2); font-size: 14px; line-height: 1.55; }
 .nv-h2 { margin: 16px 0 0; font: 600 13px var(--font); letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); }
 .nv-motores { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .nv-motor { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--e1), 0 0 0 1px var(--border); opacity: .7; }
@@ -149,6 +165,16 @@
 .nv-el-nome .t3 { font-size: 12px; }
 .nv-el-motor { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); color: var(--text); }
 .nv-el-corpo { flex: 1; overflow: auto; padding: 4px 16px 8px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.nv-el-corpo[hidden] { display: none; }
+/* Abas do card do novelo (0.38): cada vista só aparece quando o trabalho tem o que mostrar. */
+.nv-el-abas { display: flex; gap: 2px; margin: 0 16px 6px; padding: 3px; border-radius: 10px; background: var(--surface-2); overflow-x: auto; scrollbar-width: none; flex: none; }
+.nv-el-abas::-webkit-scrollbar { display: none; }
+.nv-el-abas button { flex: none; height: 26px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: 500 12px var(--font); cursor: pointer; transition: background var(--t-click), color var(--t-click); }
+.nv-el-abas button:hover { color: var(--text); }
+.nv-el-abas button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(var(--fg-rgb) / .1); }
+.nv-el-vista { padding-top: 6px; animation: nv-vista-entra .22s var(--ease-out, ease-out); }
+@keyframes nv-vista-entra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nv-el-vista { animation: none; } }
 .nv-el-dica p { margin: 0 0 8px; font-size: 12.5px; color: var(--text-2); line-height: 1.5; }
 .nv-ex { display: block; width: 100%; text-align: left; margin-bottom: 4px; padding: 8px 10px; border-radius: var(--r-ctl); border: 0; background: var(--surface-2); color: var(--text); font: 12.5px var(--font); cursor: pointer; }
 .nv-ex:hover { background: color-mix(in srgb, var(--accent) 10%, var(--surface-2)); }

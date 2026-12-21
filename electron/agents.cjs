@@ -201,6 +201,8 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     const trama = nv ? { ...trama0, env: { ...trama0.env, TRAMA_NOVELO: nv.token, TRAMA_FERRAMENTAS: nv.ferramentas } } : trama0;
     const extra = nv ? [] : servers();
     const cleanup = [];
+    // Modelo escolhido no novelo (0.38): só nomes seguros, porque vai para a linha de comando.
+    const modelo = /^[A-Za-z0-9][A-Za-z0-9._:\-[\]]{1,63}$/.test(String(req.modelo || '')) ? String(req.modelo) : '';
     let args = [];
     let cwd = run;
     const env = { ...process.env };
@@ -211,7 +213,8 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       fs.writeFileSync(f, JSON.stringify(cfg), { mode: 0o600 });
       args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--mcp-config', f, '--strict-mcp-config',
         '--allowedTools', ['mcp__trama', ...extra.map((s) => `mcp__${s.name}`)].join(','), '--permission-mode', 'default',
-        ...(nv ? ['--disallowedTools', 'Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Task,Read,Glob,Grep'] : [])];
+        ...(nv ? ['--disallowedTools', 'Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Task,Read,Glob,Grep'] : []),
+        ...(modelo ? ['--model', modelo] : [])];
       if (nv) env.MCP_TOOL_TIMEOUT = String(30 * 60000);
     } else if (req.agent === 'codex') {
       // Perfil só do trama ($CODEX_HOME/trama.config.toml), sem mexer na configuração da pessoa.
@@ -231,7 +234,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       fs.mkdirSync(home, { recursive: true });
       fs.writeFileSync(f, lines.join('\n') + '\n', { mode: 0o600 });
       cleanup.push(f);
-      args = ['exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-p', perfil, '-'];
+      args = ['exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-p', perfil, ...(modelo ? ['-m', modelo] : []), '-'];
     } else {
       const settings = {
         mcpServers: { trama: { command: trama.command, args: trama.args, env: trama.env, trust: true, ...(nv ? { timeout: 30 * 60000 } : {}) } },
@@ -240,7 +243,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       for (const s of extra) settings.mcpServers[s.name] = s.url ? { httpUrl: s.url, headers: s.headers, trust: true } : { command: s.command, args: s.args, trust: true };
       fs.mkdirSync(path.join(run, '.gemini'), { recursive: true });
       fs.writeFileSync(path.join(run, '.gemini', 'settings.json'), JSON.stringify(settings), { mode: 0o600 });
-      args = ['-p', ' ', '--output-format', 'stream-json', '--allowed-mcp-server-names', 'trama', ...extra.map((s) => s.name)];
+      args = ['-p', ' ', '--output-format', 'stream-json', ...(modelo ? ['-m', modelo] : []), '--allowed-mcp-server-names', 'trama', ...extra.map((s) => s.name)];
       cwd = run;
     }
     const prompt = `${CHAT_SYSTEM}${nv && req.sistema ? `\n\n${String(req.sistema).slice(0, 20000)}` : ''}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;

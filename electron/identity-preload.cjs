@@ -19,3 +19,27 @@ if (HOSTS.includes(location.hostname)) {
     if (typeof contextBridge.executeInMainWorld === 'function') contextBridge.executeInMainWorld({ func: run, args: [ua] });
   } catch { /* página sem acesso: o cabeçalho já basta na maioria dos casos */ }
 }
+
+// Chave de acesso (passkey) sem clique: sites como Instagram e Messenger pedem a chave sozinhos ao
+// carregar (até em segundo plano, nas Conversas), e o Windows abre a janela "Insira a chave de
+// segurança" toda vez que o trama abre. Aqui o pedido só passa quando a pessoa acabou de clicar ou
+// teclar na página (o mesmo gesto que o site exige num navegador comum). O pedido "condicional"
+// (sugestão silenciosa no campo de login) nunca passa, porque o Electron o mostra como janela.
+function travarChaveSemClique() {
+  const c = navigator.credentials;
+  if (!c || typeof c.get !== 'function') return;
+  const negar = () => Promise.reject(new DOMException('Pedido de chave sem clique da pessoa.', 'NotAllowedError'));
+  const gesto = () => !!(navigator.userActivation && navigator.userActivation.isActive);
+  const get = c.get.bind(c);
+  const create = typeof c.create === 'function' ? c.create.bind(c) : null;
+  c.get = (o) => {
+    if (o && o.publicKey && (o.mediation === 'conditional' || !gesto())) return negar();
+    return get(o);
+  };
+  if (create) c.create = (o) => (o && o.publicKey && !gesto() ? negar() : create(o));
+  // Quem pergunta se dá para usar a sugestão silenciosa ouve "não".
+  try { if (window.PublicKeyCredential) window.PublicKeyCredential.isConditionalMediationAvailable = () => Promise.resolve(false); } catch { /* */ }
+}
+try {
+  if (typeof contextBridge.executeInMainWorld === 'function') contextBridge.executeInMainWorld({ func: travarChaveSemClique });
+} catch { /* sem acesso ao mundo da página */ }

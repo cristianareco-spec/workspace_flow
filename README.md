@@ -616,6 +616,15 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Uso de verdade: novelos no quadro, modelo da IA e avisos limpos (0.38, em preparo)
+
+- **Acompanhamento no card do novelo** (`src/data/abasNovelo.ts`, `canvas/NoveloNode.tsx`): as vistas Linha do tempo, Navegador, Equipe, Tempo e Trava moram no card do quadro, em abas. Cada aba só aparece quando o trabalho tem o que mostrar; ao abrir uma vista larga, o card cresce ali mesmo. O painel "Acompanhar" da página Novelos e o exemplo falso (`src/demo/novelosExemplo.ts`) saíram.
+- **Página Novelos larga**: usa a largura do monitor; em telas de 1400 px ou mais, "Criar" fica numa coluna ao lado. Mostra só o que é real (pedidos esperando você, equipe, últimos trabalhos); modelos "em breve" ficam escondidos.
+- **Modelo da IA por novelo** (`src/data/modelosIA.ts`, `components/EscolhaModelo.tsx`, `Novelo.modelo`): Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2 ou outro nome digitado. Vai para o Claude Code como `--model`, para o Codex e o Gemini CLI como `-m`, e para a chave de API no lugar do modelo de Ajustes. O nome é filtrado antes de ir para a linha de comando.
+- **Avisos do WhatsApp sem repetição** (`src/data/avisosConversa.ts`): 60 s de carência enquanto a página sincroniza com o celular, memória de avisos já mostrados (só uma impressão curta, nunca o texto) e cartões que somem quando o contador cai (lido no celular).
+- **Sem pedido de chave de acesso ao abrir** (`electron/identity-preload.cjs`): páginas como Instagram e Messenger não abrem mais a janela "Insira a chave de segurança" sozinhas; a chave só é pedida depois de um clique da pessoa.
+- Testes: `node tests/avisos-conversa-dados-0.38.mjs`, `node tests/modelos-ia-dados-0.38.mjs`, `node tests/novelos-largo-tela-0.38.mjs [pasta]`, `xvfb-run -a node tests/chave-sem-clique-app-0.38.mjs`.
+
 ## Processos do jeito da empresa e Plantonista (0.37, publicada)
 
 - **Montador de processos** (`src/data/processos.ts`, `src/components/MontarProcessos.tsx`): no Novo espaço → Processos e pipes, nada nasce desenhado. `rascunhoDoTexto` lê "comercial com 5 fases, implantação e CS" ou uma linha por processo; `PADROES` traz comercial, implantação, CS, diretoria, desenvolvimento, suporte, compras, RH, financeiro e marketing; `ligarSugeridas` liga comercial → implantação → CS; `normRascunho` limita (8 processos, 12 fases, nomes limpos); `montarRascunho` desenha um título por processo, fases sem cards, fim alternativo abaixo e "cria card" entre processos. Com IA (`src/ai/processos.ts`): a IA recebe o pedido sem nenhuma ferramenta (assinatura em modo fechado ou chave com lista vazia) e só devolve JSON, que passa por `normRascunho` antes de a pessoa revisar.

@@ -37,6 +37,8 @@ type St = {
   list: Aviso[]; prefs: AvisoPrefs; lastBySvc: Record<string, number>;
   push: (a: Omit<Aviso, 'id' | 'at'>) => void; dismiss: (id: string) => void; clear: () => void;
   setPrefs: (p: Partial<AvisoPrefs>) => void;
+  /** A pessoa leu as mensagens do serviço em outro lugar (o contador caiu): os cartões dele saem da tela. */
+  lidosNoServico: (svc: string) => void;
   /** Central de notificações: os últimos 50 avisos (mesmo os já dispensados da tela) e quando a central foi vista. */
   historico: Aviso[]; vistoEm: number; marcarVisto: () => void; esquecer: (id: string) => void; limparHistorico: () => void;
 };
@@ -69,6 +71,7 @@ export const useAvisos = create<St>((set, get) => ({
   },
   dismiss: (id) => set((s) => ({ list: s.list.filter((x) => x.id !== id) })),
   clear: () => set({ list: [] }),
+  lidosNoServico: (svc) => set((s) => (s.list.some((x) => x.svc === svc) ? { list: s.list.filter((x) => x.svc !== svc) } : s)),
   setPrefs: (p) => { const prefs = { ...get().prefs, ...p }; set({ prefs }); try { localStorage.setItem('trama.avisos', JSON.stringify(prefs)); } catch { /* sem espaço */ } },
 }));
 
