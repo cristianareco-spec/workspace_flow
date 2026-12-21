@@ -8,7 +8,8 @@
  * Inspirado no comment-thread do affectUI (MIT). Ver THIRD_PARTY_NOTICES.md.
  */
 
-export type AlvoTipo = 'elemento' | 'espaco' | 'pipecard' | 'tela';
+/** 'tela' = a tela ao vivo de um card; 'pagina' = uma tela do próprio trama (Novelos, Pessoas, Ajustes…). */
+export type AlvoTipo = 'elemento' | 'espaco' | 'pipecard' | 'tela' | 'pagina';
 export type Alvo = { tipo: AlvoTipo; id: string; espaco?: string };
 /** Pedido para a IA que nasceu de um "/editar". */
 export type PedidoIA = { texto: string; rodadoEm?: number };
@@ -24,7 +25,14 @@ export type Eu = { id: string; nome?: string };
 export const FILTROS: { id: Filtro; rotulo: string }[] = [
   { id: 'todos', rotulo: 'Todos' }, { id: 'abertos', rotulo: 'Abertos' }, { id: 'meus', rotulo: 'Meus' }, { id: 'mencoes', rotulo: 'Menções' },
 ];
-const TIPOS: AlvoTipo[] = ['elemento', 'espaco', 'pipecard', 'tela'];
+const TIPOS: AlvoTipo[] = ['elemento', 'espaco', 'pipecard', 'tela', 'pagina'];
+
+/** Telas do trama fora do quadro: comentários ficam no escopo "pagina:/rota". */
+const NOMES_PAGINA: Record<string, string> = { '/': 'Espaços', '/trilhas': 'Trilhas', '/materiais': 'Materiais', '/novelos': 'Novelos', '/pessoas': 'Pessoas', '/ajuda': 'Ajuda', '/ajustes': 'Ajustes' };
+const rotaLimpa = (rota: string) => (rota.replace(/\/+$/, '') || '/');
+export const chavePagina = (rota: string) => `pagina:${rotaLimpa(rota)}`;
+export const alvoDaPagina = (rota: string): Alvo => ({ tipo: 'pagina', id: rotaLimpa(rota), espaco: chavePagina(rota) });
+export const nomeDaPagina = (rota: string) => NOMES_PAGINA[rotaLimpa(rota)] ?? 'esta tela';
 const MAX_TEXTO = 4000;
 
 const novoId = (base: string, agora: number) => `${base}-${agora.toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -126,8 +134,9 @@ export function promptDoPedido(pedido: string, alvo: Alvo, nomeAlvo?: string): s
   const onde = alvo.tipo === 'elemento' ? `no elemento ${nomeAlvo ? `"${nomeAlvo}" ` : ''}(id ${alvo.id})`
     : alvo.tipo === 'pipecard' ? `no card de pipe ${nomeAlvo ? `"${nomeAlvo}" ` : ''}(id ${alvo.id})`
       : alvo.tipo === 'tela' ? `na tela ao vivo ${nomeAlvo ? `"${nomeAlvo}" ` : ''}(id ${alvo.id})`
-        : 'no espaço inteiro';
-  const esp = alvo.espaco ?? (alvo.tipo === 'espaco' ? alvo.id : undefined);
+        : alvo.tipo === 'pagina' ? `na tela ${nomeAlvo ?? nomeDaPagina(alvo.id)} do trama (rota ${alvo.id})`
+          : 'no espaço inteiro';
+  const esp = alvo.tipo === 'pagina' ? undefined : alvo.espaco ?? (alvo.tipo === 'espaco' ? alvo.id : undefined);
   return `Pedido vindo de um comentário ${onde}${esp ? `, espaço ${esp}` : ''}: ${pedido || 'revise e melhore este conteúdo.'}`;
 }
 

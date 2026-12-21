@@ -61,7 +61,7 @@ export function CompositorComentario({ onEnviar, onCancelar, placeholder = 'Come
   );
 }
 
-const ROTULO_ALVO = { elemento: 'Elemento', espaco: 'Espaço', pipecard: 'Card do pipe', tela: 'Tela ao vivo' } as const;
+const ROTULO_ALVO = { elemento: 'Elemento', espaco: 'Espaço', pipecard: 'Card do pipe', tela: 'Tela ao vivo', pagina: 'Tela' } as const;
 
 function Texto({ texto }: { texto: string }) {
   return (

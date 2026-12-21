@@ -1,5 +1,5 @@
 // Comentários: regras puras — criar, responder, resolver, menções, filtros, contagem e /editar.
-import { criar, responder, resolver, reabrir, apagar, marcarRodado, extrairMencoes, comandoEditar, pedacos, filtrar, doAlvo, doEspaco, contarAbertos, abertosPorAlvo, ordenar, normComentario, promptDoPedido, apelido, citaMe, haQuanto, chaveAlvo } from '../src/data/comentarios.ts';
+import { criar, responder, resolver, reabrir, apagar, marcarRodado, extrairMencoes, comandoEditar, pedacos, filtrar, doAlvo, doEspaco, contarAbertos, abertosPorAlvo, ordenar, normComentario, promptDoPedido, apelido, citaMe, haQuanto, chaveAlvo, alvoDaPagina, chavePagina, nomeDaPagina } from '../src/data/comentarios.ts';
 
 let falhas = 0;
 const ok = (c, m) => { if (!c) { falhas++; console.log('- ' + m); } };
@@ -69,6 +69,18 @@ ok(normComentario({ id: 'x', alvo: { tipo: 'tela', id: 'a' }, texto: '' }) === n
 const n = normComentario({ id: 'x', alvo: { tipo: 'pipecard', id: 'p1', espaco: 9 }, texto: 'oi @Zé', respostas: [{ id: 'r', texto: 'ok' }, { texto: 'sem id' }], resolvidoPor: 'AN' });
 ok(n && n.alvo.espaco === undefined && n.respostas.length === 1 && n.mencoes.join() === 'ze' && n.resolvidoPor === undefined, 'normaliza: ' + JSON.stringify(n));
 ok(apagar(l, 'c3').length === 2, 'apagar');
+
+// 7b) Comentários em qualquer tela do trama (fora do quadro): alvo 'pagina', escopo "pagina:/rota".
+const ap = alvoDaPagina('/novelos');
+ok(ap.tipo === 'pagina' && ap.id === '/novelos' && ap.espaco === chavePagina('/novelos') && chavePagina('/novelos') === 'pagina:/novelos', 'alvo e chave da tela');
+ok(chavePagina('/novelos/') === 'pagina:/novelos' && chavePagina('') === 'pagina:/', 'rota normalizada');
+ok(nomeDaPagina('/') === 'Espaços' && nomeDaPagina('/novelos') === 'Novelos' && nomeDaPagina('/ajustes') === 'Ajustes' && nomeDaPagina('/xyz') === 'esta tela', 'nome da tela');
+const cp = criar({ alvo: ap, autor: 'ana', texto: 'Falta o filtro por status aqui', agora: 1, id: 'cp' });
+const lp = [cp, ...l];
+ok(doEspaco(lp, chavePagina('/novelos')).map((c) => c.id).join() === 'cp', 'escopo da tela só pega os comentários dela');
+ok(doEspaco(lp, 'e1').every((c) => c.id !== 'cp'), 'tela não mistura com espaço');
+ok(normComentario(JSON.parse(JSON.stringify(cp)))?.alvo.tipo === 'pagina', 'pagina sobrevive ao salvar e ler');
+ok(/na tela Novelos do trama/.test(promptDoPedido('ponha um atalho', ap, 'Novelos')), 'prompt da tela: ' + promptDoPedido('ponha um atalho', ap, 'Novelos'));
 
 // 8) Tempo.
 ok(haQuanto(0, 10_000) === 'agora' && haQuanto(0, 5 * 60_000) === 'há 5 min' && haQuanto(0, 3 * 3600_000) === 'há 3 h' && haQuanto(0, 86400_000) === 'ontem', 'há quanto');

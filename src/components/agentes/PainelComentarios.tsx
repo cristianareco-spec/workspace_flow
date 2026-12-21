@@ -14,8 +14,13 @@ import { useComentarios, useComentariosUI } from '../../data/comentariosStore';
 import { FILTROS, contarAbertos, doAlvo, doEspaco, filtrar, mesmoAlvo, ordenar, promptDoPedido, type Alvo, type Comentario, type Filtro } from '../../data/comentarios';
 import { ComentarioThread, CompositorComentario } from './ComentarioThread';
 
-export function PainelComentarios({ espaco, nomeAlvo, onIr }: {
+/**
+ * `espaco`: o escopo (id do espaço no quadro, ou "pagina:/rota" numa tela do trama).
+ * `pagina`: numa tela fora do quadro, o alvo e o nome dela; o painel flutua à direita da tela.
+ */
+export function PainelComentarios({ espaco, nomeAlvo, onIr, pagina }: {
   espaco: string; nomeAlvo?: (a: Alvo) => string | undefined; onIr?: (a: Alvo) => void;
+  pagina?: { alvo: Alvo; nome: string };
 }) {
   const reduce = useReducedMotion();
   const foco = useComentariosUI((s) => s.foco);
@@ -41,16 +46,17 @@ export function PainelComentarios({ espaco, nomeAlvo, onIr }: {
   const contagem = useMemo(() => Object.fromEntries(FILTROS.map((f) => [f.id, f.id === 'todos' ? base.length : filtrar(base, f.id, eu).length])) as Record<Filtro, number>,
     [base, eu]);
   const lista = useMemo(() => ordenar(filtrar(base, filtro, eu)), [base, filtro, eu]);
-  const alvoNovo: Alvo = foco ?? { tipo: 'espaco', id: espaco, espaco };
+  const alvoNovo: Alvo = foco ?? pagina?.alvo ?? { tipo: 'espaco', id: espaco, espaco };
+  const ondeVazio = pagina ? 'nesta tela' : 'neste espaço';
   const nomeFoco = foco ? nomeAlvo?.(foco) : undefined;
 
   const rodar = (c: Comentario, pedido: string, respostaId?: string) => {
-    useChatUI.getState().ask(promptDoPedido(pedido, c.alvo, nomeAlvo?.(c.alvo)), true);
+    useChatUI.getState().ask(promptDoPedido(pedido, c.alvo, c.alvo.tipo === 'pagina' ? pagina?.nome : nomeAlvo?.(c.alvo)), true);
     rodado(c.id, respostaId);
   };
 
   return (
-    <motion.aside className="cm-painel float" role="complementary" aria-label="Comentários"
+    <motion.aside className={`cm-painel float${pagina ? ' pagina' : ''}`} role="complementary" aria-label="Comentários"
       initial={reduce ? { opacity: 0 } : { opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 36 }}
       onKeyDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
       <header className="cm-painel-hd">
@@ -65,7 +71,8 @@ export function PainelComentarios({ espaco, nomeAlvo, onIr }: {
           <span className="grow ell">Só: <b>{nomeFoco || (foco.tipo === 'espaco' ? nomeEspaco : 'este elemento')}</b></span>
           <button className="cm-foco-x" onClick={() => focar(null)} title="Ver todos os comentários do espaço">Ver todos</button>
         </div>
-      ) : nomeEspaco && <div className="cm-foco"><Icon name="grid" size={12} /><span className="grow ell">Espaço <b>{nomeEspaco}</b></span></div>}
+      ) : pagina ? <div className="cm-foco"><Icon name="panel" size={12} /><span className="grow ell">Tela <b>{pagina.nome}</b></span></div>
+        : nomeEspaco && <div className="cm-foco"><Icon name="grid" size={12} /><span className="grow ell">Espaço <b>{nomeEspaco}</b></span></div>}
       <div className="cm-filtros seg" role="tablist" aria-label="Filtrar comentários">
         {FILTROS.map((f) => (
           <button key={f.id} role="tab" aria-selected={filtro === f.id} className={filtro === f.id ? 'on' : ''} onClick={() => setFiltro(f.id)}>
@@ -76,20 +83,20 @@ export function PainelComentarios({ espaco, nomeAlvo, onIr }: {
       <div className="cm-lista" aria-live="polite">
         {lista.map((c) => (
           <ComentarioThread key={c.id} c={c} destacar={c.id === novo} aberto={!!foco}
-            nomeAlvo={c.alvo.tipo === 'espaco' ? nomeEspaco : nomeAlvo?.(c.alvo)}
+            nomeAlvo={c.alvo.tipo === 'espaco' ? nomeEspaco : c.alvo.tipo === 'pagina' ? pagina?.nome : nomeAlvo?.(c.alvo)}
             onIr={foco && mesmoAlvo(c.alvo, foco) ? undefined : onIr ? () => onIr(c.alvo) : undefined}
             onRodar={(p, rid) => rodar(c, p, rid)} />
         ))}
         {!lista.length && (
           <div className="cm-vazio">
             <Icon name="comment" size={22} />
-            <b>{filtro === 'todos' ? (foco ? 'Nenhum comentário aqui ainda' : 'Nenhum comentário neste espaço') : filtro === 'abertos' ? 'Tudo resolvido' : filtro === 'meus' ? 'Você ainda não comentou' : 'Ninguém citou você'}</b>
+            <b>{filtro === 'todos' ? (foco ? 'Nenhum comentário aqui ainda' : `Nenhum comentário ${ondeVazio}`) : filtro === 'abertos' ? 'Tudo resolvido' : filtro === 'meus' ? 'Você ainda não comentou' : 'Ninguém citou você'}</b>
             <span>{filtro === 'todos' ? 'Escreva abaixo. Use @nome para chamar alguém e /editar para pedir uma mudança à IA.' : 'Troque o filtro para ver os outros.'}</span>
           </div>
         )}
       </div>
       <footer className="cm-painel-pe">
-        <CompositorComentario autoFocus={!!foco} placeholder={foco ? `Comentar em ${nomeFoco || 'este elemento'}…` : 'Comentar no espaço…'}
+        <CompositorComentario autoFocus={!!foco} placeholder={foco ? `Comentar em ${nomeFoco || 'este elemento'}…` : pagina ? `Comentar na tela ${pagina.nome}…` : 'Comentar no espaço…'}
           onEnviar={(t) => { const c = comentar(alvoNovo, t); if (c) { setNovo(c.id); if (filtro !== 'todos' && filtro !== 'abertos' && filtro !== 'meus') setFiltro('todos'); } }} />
       </footer>
     </motion.aside>

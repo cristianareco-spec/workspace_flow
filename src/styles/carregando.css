@@ -106,6 +106,8 @@
   position: absolute; right: 12px; top: 60px; bottom: 76px; z-index: 30; width: 340px; max-width: calc(100% - 24px);
   display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; font-size: 13px;
 }
+/* Numa tela do trama (fora do quadro): flutua à direita da janela, por cima do conteúdo. */
+.cm-painel.pagina { position: fixed; top: 16px; bottom: 16px; right: 16px; z-index: 900; max-width: calc(100vw - var(--side-w, 68px) - 32px); }
 .cm-painel-hd { display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px 14px; border-bottom: 1px solid var(--border); }
 .cm-painel-hd b { font-size: 14px; }
 .cm-conta { font: 500 11px var(--mono); color: var(--text-3); white-space: nowrap; }

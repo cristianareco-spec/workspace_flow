@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { config, marcaPadrao } from '../config';
 import { TramaLogo } from './TramaLogo';
@@ -14,6 +14,9 @@ import { useChatUI } from './ChatDock';
 import { useConversas } from './Conversas';
 import { useIntegrar } from '../screens/Integrar';
 import { useCentral, useContagemCentral } from './agentes/CentralNotificacoes';
+import { PainelComentarios } from './agentes/PainelComentarios';
+import { useComentarios, useComentariosUI } from '../data/comentariosStore';
+import { alvoDaPagina, chavePagina, contarAbertos, doEspaco, nomeDaPagina } from '../data/comentarios';
 
 const NAV: [string, IconName, string][] = [
   ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Novelos', 'spark', '/novelos'], ['Pessoas', 'users', '/pessoas'],
@@ -56,6 +59,11 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
   const centralAberta = useCentral((s) => s.aberta);
   const centralAncora = useCentral((s) => s.ancora);
   const novidades = useContagemCentral();
+  // Comentários desta tela (qualquer tela fora do quadro): escopo "pagina:/rota".
+  const rota = useLocation().pathname;
+  const chaveCm = chavePagina(rota);
+  const cmAbertos = useComentarios((s) => contarAbertos(doEspaco(s.lista, chaveCm)));
+  const cmAberto = useComentariosUI((s) => s.aberto && s.espaco === chaveCm);
   const [wide, setWide] = useState(() => localStorage.getItem('trama.barra') !== '0');
   const [openSub, setOpenSub] = useState(true);
   const flip = () => setWide((w) => { localStorage.setItem('trama.barra', w ? '0' : '1'); return !w; });
@@ -105,6 +113,7 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
           <Item icon="chat" label="Conversas (WhatsApp, Slack…)" wide={wide} on={comOpen} badge={unread || undefined} onClick={() => useConversas.getState().toggle()} />
           <Item icon="plug" label="Integrações" wide={wide} onClick={() => useIntegrar.getState().show()} />
           <span data-central-sino style={{ display: 'contents' }}><Item icon="bell" label="Notificações" wide={wide} on={centralAberta && centralAncora === 'menu'} badge={novidades || undefined} onClick={() => useCentral.getState().alternar(undefined, 'menu')} /></span>
+          <Item icon="comment" label="Comentários desta tela" wide={wide} on={cmAberto} badge={cmAbertos || undefined} onClick={() => useComentariosUI.getState().alternar(chaveCm)} />
           <div className="sb-sec" style={{ marginTop: 'auto' }}>{wide ? 'OUTROS' : '·'}</div>
           {OTHER.map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} />)}
         </LayoutGroup>
@@ -125,6 +134,7 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
         initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: [0.2, 0, 0, 1] }}>
         {children}
       </motion.main>
+      {cmAberto && <PainelComentarios espaco={chaveCm} pagina={{ alvo: alvoDaPagina(rota), nome: nomeDaPagina(rota) }} />}
     </div>
   );
 }
