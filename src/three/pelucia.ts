@@ -45,7 +45,7 @@ void main(){
   // Topete (só no corpo)
   if (uTop > -0.5 && uChapeu < 0.5) {
     float tk = 1.0 - 0.55 * uLongo;
-    if (uTop < 0.5) { float up = smoothstep(0.78, 0.97, d.y); m += up * 0.7 * tk; desvio += vec3(0.25, 0.0, 0.9) * up * h * h * 1.2 * tk; }
+    if (uTop < 0.5) { float up = smoothstep(0.78, 0.97, d.y); m += up * 0.4 * tk; desvio += vec3(0.2, 0.0, 0.8) * up * h * h * 0.7 * tk; }
     else if (uTop < 1.5) { float up = smoothstep(0.6, 0.9, d.y); float esp = step(0.5, vnoise(d * 9.0)); m += up * (0.7 + 2.2 * esp) * tk; semPeso = up; }
     else if (uTop < 2.5) { float up = smoothstep(0.66, 0.92, d.y); m += up * 1.3 * tk; desvio += vec3(sin(h * 9.0 + d.x * 14.0), 0.3, cos(h * 9.0 + d.z * 14.0)) * up * h * 0.9 * tk; }
     else { float f = smoothstep(0.42, 0.7, d.y) * smoothstep(0.05, 0.5, d.z) * (1.0 - smoothstep(0.92, 1.0, d.y)); m += f * 1.3 * tk; desvio += vec3(0.0, -1.0, 0.35) * f * h * h * 1.8; }
@@ -68,7 +68,7 @@ void main(){
   vec3 cacho = (t1 * sin(h * 8.0 + fase) + t2 * cos(h * 8.0 + fase)) * uCacho * 0.5;
   vec3 p = position + n * (gomo + len * h);
   p += (fofo * (1.0 - uCacho * 0.6) + desvio + cacho) * len * h;
-  p += (vec3(0.0, -0.36 - 0.34 * uLongo, 0.0) * (1.0 - semPeso) * (1.0 - uCacho * 0.75) + uVento) * len * h * h;
+  p += (vec3(0.0, -0.36 - 0.22 * uLongo, 0.0) * (1.0 - semPeso) * (1.0 - uCacho * 0.75) + uVento) * len * h * h;
   p.y = max(p.y, uPiso);
   vH = h; vDir = d; vTopo = n.y;
   vNormal = normalize(normalMatrix * normalize(n + (fofo + cacho * 0.6) * 0.6 * h));
@@ -94,7 +94,7 @@ void main(){
   float d = length(d3);
   float rnd = hash3(c + 1.7);
   // A maioria dos fios para um pouco antes; uns poucos vão até o fim e quebram o contorno.
-  float alto = hash3(c + 5.9) > 0.975 ? 0.86 : 0.55 + 0.4 * rnd;
+  float alto = hash3(c + 5.9) > 0.99 ? 0.8 : 0.6 + 0.3 * rnd;
   float a = 1.0;
   if (vH > 0.22) {
     if (vH > alto) discard;
@@ -263,6 +263,8 @@ export class Pelucia {
     this.corpo.add(new THREE.Mesh(geo, mat(new THREE.MeshLambertMaterial({ color: base.clone().multiplyScalar(0.5) }))));
     this.corpo.add(this.peludo(geo, base, comp, shells, { rosto: 1, top: ['liso', 'arrepiado', 'cacho', 'franja'].indexOf(a.topete), cacho: a.textura === 'cacheado' ? 1 : 0, dens: a.textura === 'longo' ? 1.2 : a.textura === 'cacheado' ? 0.8 : 1.25 }));
 
+    this.fiapos(geo, base, comp);
+
     // Pezinhos
     const pe = mat(new THREE.MeshStandardMaterial({ color: a.bicho === 'pato' ? corPelo('laranja') : base.clone().multiplyScalar(0.6), roughness: 0.95 }));
     const chao = this.sup(new THREE.Vector3(0, -1, 0)).y;
@@ -274,7 +276,7 @@ export class Pelucia {
     const irisCor = mat(new THREE.MeshPhysicalMaterial({ color: 0x9c5a1e, roughness: 0.25, clearcoat: 1 }));
     const luz = mat(new THREE.MeshBasicMaterial({ color: 0xffffff }));
     const linha = mat(new THREE.MeshStandardMaterial({ color: ESCURO, roughness: 0.5 }));
-    const palp = mat(new THREE.MeshStandardMaterial({ color: base.clone().multiplyScalar(0.82), roughness: 1 }));
+    const palp = mat(new THREE.MeshLambertMaterial({ color: base.clone().multiplyScalar(0.8) }));
     // Sobrancelha no tom escuro do próprio pelo (não um risco preto solto).
     const sobCor = a.pelo === 'tinta' ? new THREE.Color(0x8d8a93) : base.clone().multiplyScalar(0.34);
     const sobMat = mat(new THREE.MeshStandardMaterial({ color: sobCor, roughness: 1 }));
@@ -340,6 +342,49 @@ export class Pelucia {
 
   /** Ponto na superfície do corpo, na direção dada. */
   sup(dir: THREE.Vector3) { return moldar(this.a.forma, dir.clone().normalize(), new THREE.Vector3(), this.a.bicho); }
+
+  /** Fiapos soltos: fios finos de verdade que passam do contorno e dão o ar macio de pelúcia. */
+  private fiapos(geo: THREE.BufferGeometry, cor: THREE.Color, comp: number) {
+    const a = this.a;
+    if (this.shells < 50 || a.textura === 'cacheado') return;
+    const pos = geo.attributes.position as THREE.BufferAttribute, nor = geo.attributes.normal as THREE.BufferAttribute, dir = geo.attributes.dir as THREE.BufferAttribute;
+    const longo = a.textura === 'longo' ? 1 : 0;
+    const N = longo ? 520 : 300, SEG = 4;
+    const P = new Float32Array(N * SEG * 6), C = new Float32Array(N * SEG * 8);
+    // Sorteio com semente fixa: o mesmo novelo tem sempre os mesmos fiapos.
+    let sem = 1234567;
+    const rnd = () => { sem |= 0; sem = (sem + 0x6d2b79f5) | 0; let t = Math.imul(sem ^ (sem >>> 15), 1 | sem); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const p = new THREE.Vector3(), n = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3();
+    const ponta = cor.clone().lerp(new THREE.Color(0xffffff), 0.3), creme = new THREE.Color(CREME).lerp(new THREE.Color(0xffffff), 0.4);
+    const BAR = new THREE.Vector3(0, -0.3497, 0.9369), queda = 0.36 + 0.22 * longo;
+    let k = 0;
+    for (let tent = 0; k < N && tent < N * 12; tent++) {
+      const i = Math.floor(rnd() * pos.count);
+      d.fromBufferAttribute(dir, i);
+      if (rnd() > Math.sqrt(Math.max(0, 1 - d.y * d.y)) + 0.08) continue;
+      if (d.y < -0.4 || d.dot(OLHO_E) > 0.93 || d.dot(OLHO_D) > 0.93 || (d.z > 0.8 && d.y > 0.05 && d.y < 0.6 && Math.abs(d.x) < 0.45)) continue;
+      p.fromBufferAttribute(pos, i); n.fromBufferAttribute(nor, i);
+      n.x += (rnd() - 0.5) * 0.25; n.y += (rnd() - 0.5) * 0.25; n.z += (rnd() - 0.5) * 0.25; n.normalize();
+      const len = comp * (0.8 + 0.3 * rnd());
+      const c = a.barriga && d.dot(BAR) > 0.72 ? creme : ponta;
+      const forca = 0.22 + 0.2 * rnd();
+      for (let j = 0; j < SEG; j++) for (let e = 0; e < 2; e++) {
+        const u = (j + e) / SEG, t = 0.45 + 0.55 * u;
+        q.copy(p).addScaledVector(n, len * t); q.y -= queda * len * t * t; if (q.y < this.piso) q.y = this.piso;
+        const o = (k * SEG + j) * 2 + e;
+        P.set([q.x, q.y, q.z], o * 3);
+        C.set([c.r, c.g, c.b, forca * Math.pow(1 - u, 1.3)], o * 4);
+      }
+      k++;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 4));
+    g.setDrawRange(0, k * SEG * 2);
+    this.descartar.push(g);
+    const m = this.mat(new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }));
+    const l = new THREE.LineSegments(g, m); l.renderOrder = 3; l.frustumCulled = false;
+    this.corpo.add(l);
+  }
 
   /** Malha coberta de pelo (as cascas). */
   private peludo(geo: THREE.BufferGeometry, cor: THREE.Color, comp: number, shells: number, o: { rosto?: number; top?: number; cacho?: number; dens?: number } = {}) {
