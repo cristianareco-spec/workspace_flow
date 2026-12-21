@@ -44,14 +44,16 @@ for (const e of ESTILOS_CARD) if (e.id) ok(await p.locator(`.xcard.acc-${e.id}`)
 const lateral = await p.evaluate(() => [...document.querySelectorAll('.xcard')].filter((el) => !el.classList.contains('acc-lado')).filter((el) => { const st = el.querySelector('.xcard-stripe'); if (!st || getComputedStyle(st).display === 'none') return false; const r = st.getBoundingClientRect(); return r.height > r.width; }).length);
 ok(lateral === 0, 'faixa lateral num estilo novo');
 await foto(p, '1-estilos-no-quadro');
+// de perto, para ver o acabamento
+{ const c = await p.locator('.xcard', { hasText: 'Dobra' }).boundingBox(); await p.mouse.move(c.x + c.width + 10, c.y + 10); await p.keyboard.down('Control'); for (let i = 0; i < 5; i++) { await p.mouse.wheel(0, -120); await p.waitForTimeout(60); } await p.keyboard.up('Control'); await p.waitForTimeout(500); await foto(p, '1b-estilos-de-perto'); }
 // painel: grade com as 16 miniaturas; troca para Vidro
 await p.locator('.react-flow__node', { hasText: 'Limpo, com um fio' }).locator('.xcard-ft').click({ force: true });
 await p.waitForTimeout(400);
-const grade = p.locator('.sp-estilos .sp-opt');
+const grade = p.locator('.estilos-grade .sp-opt');
 ok(await grade.count() === 16, 'painel sem as 16 miniaturas: ' + await grade.count());
-await p.locator('.sp-estilos').scrollIntoViewIfNeeded().catch(() => {});
+await p.locator('.estilos-grade').scrollIntoViewIfNeeded().catch(() => {});
 await foto(p, '2-painel-estilos');
-await p.getByRole('button', { name: /^Vidro:/ }).click();
+await p.getByRole('radio', { name: /^Vidro:/ }).click();
 await p.waitForTimeout(400);
 const card = p.locator('.react-flow__node', { hasText: 'Limpo, com um fio' }).locator('.xcard');
 ok(await card.evaluate((el) => el.classList.contains('acc-vidro')), 'não virou vidro');

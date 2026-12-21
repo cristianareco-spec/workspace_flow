@@ -254,7 +254,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
     const cards = filhos.map((x) => normCard(x.data as Rec));
     const nomeP = (id: string) => useTrama.getState().people[id]?.name ?? id;
     delete out.cor; delete out.titulo; delete out.itens;
-    Object.assign(out, { tipo: 'fase_pipe', pipe: pd.pipe, titulo: pd.fase, ...(pd.cor ? { cor: pd.cor } : {}), ...(pd.limite ? { limite_dias: pd.limite } : {}), ...(pd.final ? { conclusao: true } : {}),
+    Object.assign(out, { tipo: 'fase_pipe', pipe: pd.pipe, titulo: pd.fase, ...(pd.cor ? { cor: pd.cor } : {}), ...(pd.limite ? { limite_dias: pd.limite } : {}), ...(pd.final ? { conclusao: true } : {}), ...(pd.estilo ? { acabamento: pd.estilo } : {}),
       termometro: termometro(pd, cards).resumo, ...(pd.regras?.length ? { regras: pd.regras.map((r) => `${r.off ? '(desligada) ' : ''}ao ${r.quando}: ${fraseRegra(r, pd.props ?? [], nomeP)}`) } : {}), propriedades: (pd.props ?? []).map((pp) => ({ nome: pp.nome, tipo: pp.tipo, ...(pp.formula ? { formula: pp.formula } : {}) })),
       cards: filhos.map((x, i) => ({ id: x.id, titulo: cards[i].title, resumo: textoDoCard(cards[i], pd.props ?? [], nomeP), dias_na_fase: diasNaFase(cards[i]), ...(cards[i].estado ? { estado: cards[i].estado } : {}) })) });
   }
@@ -458,6 +458,7 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     const cor = str(p.cor); if (cor && CORES_PIPE.includes(cor)) d.cor = cor;
     if (num(p.limite_dias) != null) d.limite = Math.max(0, Math.round(num(p.limite_dias)!)) || undefined;
     if (p.conclusao !== undefined) d.final = !!p.conclusao || undefined;
+    if (p.acabamento !== undefined) d.estilo = normEstiloCard(p.acabamento);
     Object.assign(d, normPipe(d));
     // campos dos cards e das regras viram propriedades do pipe (o id vem do nome: igual em todas as fases)
     const props = (d.props as PipeProp[]).slice();

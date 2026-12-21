@@ -1,3 +1,4 @@
+import { normEstiloCard, type EstiloCard } from './estilosCard.ts';
 /**
  * Pipes no quadro (0.34): um processo de trabalho montado como fluxograma.
  * - A FASE é um elemento (tipo `pipe`) que funciona como uma área: os cards ficam dentro dela.
@@ -28,6 +29,8 @@ export type PipeData = {
   props?: PipeProp[];
   /** Regras automáticas desta fase (só desta fase). */
   regras?: Regra[];
+  /** Estilo dos cards desta fase (0.37; o menu aplica no pipe inteiro). */
+  estilo?: EstiloCard;
 };
 
 /** Dados do card. Valores das propriedades em `vals` (pessoa e tags são listas). */
@@ -106,6 +109,8 @@ export function normPipe(d: Partial<PipeData> | Record<string, unknown> | undefi
     ...(st ? { stats: { passaram: num(st.passaram) ?? 0, dias: num(st.dias) ?? 0, problemas: num(st.problemas) ?? 0 } } : {}),
     props: normProps(x.props),
     ...(normRegras(x.regras)?.length ? { regras: normRegras(x.regras) } : {}),
+    // card do pipe não tem faixa lateral: o estilo "lado" vira o simples
+    ...(normEstiloCard(x.estilo) && normEstiloCard(x.estilo) !== 'lado' ? { estilo: normEstiloCard(x.estilo) } : {}),
   };
 }
 

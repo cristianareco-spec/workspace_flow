@@ -12,6 +12,7 @@ import './styles/flow18.css';
 import './styles/novelos.css';
 import './styles/processos.css';
 import './styles/marca.css';
+import './styles/estilos-card.css';
 import { applyBrand } from './config';
 import App from './App';
 

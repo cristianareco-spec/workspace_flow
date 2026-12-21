@@ -35,7 +35,7 @@ export const PipeCardNode = memo(function PipeCardNode({ id, data, selected, par
   const mostra = (p: PipeProp, v: unknown) => (p.tipo === 'moeda' && typeof v === 'number' ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : v === true ? 'Sim' : typeof v === 'number' ? fmtNum(v) : String(v));
 
   return (
-    <div className={`ppc${born}${selected ? ' sel' : ''}${c.cor ? ` pc-${c.cor} tingido` : ''}`} onDoubleClick={() => abrirCard(id)}>
+    <div className={`ppc${born}${selected ? ' sel' : ''}${c.cor ? ` pc-${c.cor} tingido` : f?.cor ? ` pc-${f.cor}` : ' pc-azul'}${f?.estilo ? ` acc-${f.estilo}` : ''}`} onDoubleClick={() => abrirCard(id)}>
       <Resizer selected={selected} minWidth={200} minHeight={88} />
       <div className="ppc-top">
         {c.estado === 'problema' && <span className="ppc-est problema" title="Deu problema"><Icon name="alert" size={12} /> Problema</span>}

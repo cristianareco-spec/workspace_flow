@@ -1,0 +1,114 @@
+/* ---------- Estilos do card (0.37) ----------
+   Valem para o card de projeto (.xcard) e para o card do pipe (.ppc). Só CSS: a cor vem de --cln (linha da paleta),
+   o fundo do card de --xb e o que está atrás dele (quadro ou raia da fase) de --xatras. Todos com sombra;
+   nenhum estilo novo com faixa na esquerda ou na direita. Carregado por último, depois de canvas.css e flow18.css. */
+
+.xcard { --xb: var(--surface); --xatras: var(--canvas); }
+.xcard.dark { --xb: #17171C; }
+.ppc { --xb: var(--surface); --xatras: color-mix(in srgb, var(--surface-2) 72%, var(--surface)); --cln: var(--text-3); }
+.ppc.tingido { --xb: color-mix(in srgb, var(--pc-bg) 55%, var(--surface)); }
+.ppc.pc-coral { --cln: var(--accent); } .ppc.pc-tinta { --cln: var(--text); } .ppc.pc-cinza { --cln: var(--text-3); }
+.ppc.pc-azul { --cln: var(--c-azul-ln); } .ppc.pc-verde { --cln: var(--c-verde-ln); } .ppc.pc-amarelo { --cln: var(--c-amarelo-ln); }
+.ppc.pc-roxo { --cln: var(--c-roxo-ln); } .ppc.pc-rosa { --cln: var(--c-rosa-ln); } .ppc.pc-laranja { --cln: var(--c-laranja-ln); }
+
+/* base comum: transição suave e um leve levantar ao passar o mouse */
+.xcard[class*=' acc-'], .ppc[class*=' acc-'] { transition: box-shadow .2s, transform .2s cubic-bezier(.2,.8,.2,1), border-color .2s, filter .2s; }
+.xcard[class*=' acc-']:hover { transform: translateY(-1px); }
+.xcard[class*=' acc-'] > .xcard-stripe { display: none; }
+.xcard.acc-topo > .xcard-stripe, .xcard.acc-lado > .xcard-stripe { display: block; }
+.selected > .xcard[class*=' acc-'], .ppc.sel[class*=' acc-'] { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Cor no topo (no card do pipe, sem elemento de faixa: vai no fundo) */
+.ppc.acc-topo { background: linear-gradient(var(--cln) 0 4px, color-mix(in srgb, var(--cln) 9%, var(--xb)) 4px, var(--xb) 56px); box-shadow: 0 1px 2px rgb(var(--ink-rgb) / .05), 0 10px 24px -14px rgb(var(--ink-rgb) / .22); }
+
+/* Flutuante: sombra colorida embaixo */
+.ppc.acc-sombra { border-color: color-mix(in srgb, var(--cln) 28%, var(--border)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--xb) 60%, transparent), 0 2px 4px -2px color-mix(in srgb, var(--cln) 30%, transparent), 0 18px 34px -18px color-mix(in srgb, var(--cln) 75%, transparent); }
+:is(.xcard, .ppc).acc-sombra:hover { box-shadow: 0 2px 4px -2px color-mix(in srgb, var(--cln) 34%, transparent), 0 24px 40px -18px color-mix(in srgb, var(--cln) 85%, transparent); transform: translateY(-2px); }
+
+/* Contorno: borda firme na cor, por dentro um respiro */
+:is(.xcard, .ppc).acc-contorno { border: 2px solid var(--cln); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--cln) 7%, transparent), 0 1px 2px rgb(var(--ink-rgb) / .05), 0 10px 22px -16px color-mix(in srgb, var(--cln) 60%, transparent); }
+
+/* Dividido: cabeçalho tingido até a linha do título */
+.xcard.acc-dividido { overflow: hidden; padding-top: 0; box-shadow: var(--e1), 0 12px 24px -18px rgb(var(--ink-rgb) / .3); }
+.xcard.acc-dividido > .xcard-hd { margin: 0 -14px; padding: 12px 14px; background: color-mix(in srgb, var(--cln) 16%, var(--xb)); border-bottom: 1px solid color-mix(in srgb, var(--cln) 30%, var(--border)); }
+.ppc.acc-dividido { background: linear-gradient(color-mix(in srgb, var(--cln) 16%, var(--xb)) 0 42px, color-mix(in srgb, var(--cln) 30%, var(--border)) 42px 43px, var(--xb) 43px); box-shadow: var(--e1), 0 12px 24px -18px rgb(var(--ink-rgb) / .3); }
+
+/* Pilha: duas folhas por baixo, a de trás levemente na cor */
+:is(.xcard, .ppc).acc-pilha { box-shadow: 0 1px 2px rgb(var(--ink-rgb) / .06),
+  0 7px 0 -3px var(--xb), 0 7px 0 -2px color-mix(in srgb, var(--cln) 22%, var(--border)),
+  0 14px 0 -7px color-mix(in srgb, var(--cln) 6%, var(--xb)), 0 14px 0 -6px color-mix(in srgb, var(--cln) 35%, var(--border)),
+  0 22px 26px -18px rgb(var(--ink-rgb) / .35); }
+:is(.xcard, .ppc).acc-pilha:hover { transform: translateY(-2px); }
+
+/* Brilho: contorno que acende em volta */
+:is(.xcard, .ppc).acc-brilho { border-color: color-mix(in srgb, var(--cln) 70%, var(--border)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--cln) 55%, transparent), 0 0 20px 3px color-mix(in srgb, var(--cln) 34%, transparent), 0 10px 22px -14px rgb(var(--ink-rgb) / .25); }
+:is(.xcard, .ppc).acc-brilho:hover { box-shadow: 0 0 0 1px var(--cln), 0 0 28px 5px color-mix(in srgb, var(--cln) 42%, transparent), 0 12px 24px -14px rgb(var(--ink-rgb) / .25); }
+
+/* Deslocado: sombra sólida na cor, que "afunda" ao passar o mouse */
+:is(.xcard, .ppc).acc-deslocado { border: 1.5px solid var(--text); box-shadow: 7px 7px 0 0 var(--cln); }
+:is(.xcard, .ppc).acc-deslocado:hover { transform: translate(2px, 2px); box-shadow: 5px 5px 0 0 var(--cln); }
+
+/* Dobra: canto de cima à direita dobrado, com a sombra da dobra */
+:is(.xcard, .ppc).acc-dobra { border-color: transparent; background: linear-gradient(225deg, transparent 21px, var(--xb) 21.5px); box-shadow: none;
+  filter: drop-shadow(0 0 .7px rgb(var(--ink-rgb) / .4)) drop-shadow(0 8px 12px rgb(var(--ink-rgb) / .12)); }
+:is(.xcard, .ppc).acc-dobra::after { content: ''; position: absolute; top: 0; right: 0; width: 30px; height: 30px; border-bottom-left-radius: 7px; pointer-events: none;
+  background: linear-gradient(225deg, transparent 50%, color-mix(in srgb, var(--cln) 55%, var(--xb)) 50%, color-mix(in srgb, var(--cln) 28%, var(--xb)) 100%); box-shadow: -2px 3px 5px rgb(var(--ink-rgb) / .16); }
+.xcard.acc-dobra > .xcard-hd { padding-right: 16px; }
+.ppc.acc-dobra .ppc-abrir { right: 30px; }
+
+/* Ingresso: picote entre o cabeçalho e o corpo, com os dois recortes */
+:is(.xcard, .ppc).acc-ingresso { box-shadow: 0 1px 2px rgb(var(--ink-rgb) / .06), 0 12px 24px -16px color-mix(in srgb, var(--cln) 55%, rgb(var(--ink-rgb) / .3)); }
+.xcard.acc-ingresso > .xcard-hd { position: relative; padding-bottom: 12px; border-bottom: 2px dashed color-mix(in srgb, var(--cln) 45%, var(--border)); }
+.xcard.acc-ingresso::before, .xcard.acc-ingresso::after { content: ''; position: absolute; top: 47px; width: 18px; height: 18px; border-radius: 50%; background: var(--xatras); border: 1px solid var(--border); pointer-events: none; }
+.xcard.acc-ingresso::before { left: -10px; clip-path: inset(0 0 0 50%); }
+.xcard.acc-ingresso::after { right: -10px; clip-path: inset(0 50% 0 0); }
+/* no card do pipe (que corta o que passa da borda) o picote fica acima do rodapé (prazo, tempo), que está sempre embaixo */
+.ppc.acc-ingresso { background: radial-gradient(circle at 0 calc(100% - 39px), var(--xatras) 8px, color-mix(in srgb, var(--border) 90%, transparent) 8.5px, transparent 9.5px),
+  radial-gradient(circle at 100% calc(100% - 39px), var(--xatras) 8px, color-mix(in srgb, var(--border) 90%, transparent) 8.5px, transparent 9.5px),
+  repeating-linear-gradient(90deg, color-mix(in srgb, var(--cln) 50%, var(--border)) 0 6px, transparent 6px 10px) 14px calc(100% - 38px) / calc(100% - 28px) 2px no-repeat,
+  linear-gradient(color-mix(in srgb, var(--cln) 7%, var(--xb)), color-mix(in srgb, var(--cln) 7%, var(--xb))) 0 100% / 100% 38px no-repeat, var(--xb); }
+.ppc.acc-ingresso > .ppc-pe { padding-top: 10px; }
+
+/* Tracejado: em aberto, rascunho */
+:is(.xcard, .ppc).acc-tracejado { border: 2px dashed color-mix(in srgb, var(--cln) 80%, transparent); background: color-mix(in srgb, var(--cln) 4%, var(--xb)); box-shadow: 0 8px 18px -14px rgb(var(--ink-rgb) / .3); }
+
+/* Chanfrado: cantos cortados; a linha segue o recorte (drop-shadow) */
+:is(.xcard, .ppc).acc-chanfro { border-color: transparent; border-radius: 0; box-shadow: none;
+  background: linear-gradient(135deg, transparent 15px, var(--xb) 15.5px) top left / 51% 51% no-repeat, linear-gradient(225deg, transparent 15px, var(--xb) 15.5px) top right / 51% 51% no-repeat,
+    linear-gradient(315deg, transparent 15px, var(--xb) 15.5px) bottom right / 51% 51% no-repeat, linear-gradient(45deg, transparent 15px, var(--xb) 15.5px) bottom left / 51% 51% no-repeat;
+  filter: drop-shadow(0 0 .8px var(--cln)) drop-shadow(0 0 .8px var(--cln)) drop-shadow(0 0 .4px var(--cln)) drop-shadow(0 10px 14px rgb(var(--ink-rgb) / .14)); }
+
+/* Vidro: fosco, com duas manchas de cor e um brilho na borda de cima */
+:is(.xcard, .ppc).acc-vidro {
+  background: radial-gradient(90% 80% at 12% 105%, color-mix(in srgb, var(--cln) 42%, transparent), transparent 62%),
+    radial-gradient(60% 60% at 100% 0, color-mix(in srgb, var(--cln) 16%, transparent), transparent 70%),
+    color-mix(in srgb, var(--xb) 58%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--xb) 75%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--xb) 95%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--cln) 10%, transparent), 0 14px 30px -18px rgb(var(--ink-rgb) / .4); }
+
+/* Gradiente: cunha de cor no alto, do forte ao claro */
+:is(.xcard, .ppc).acc-gradiente { overflow: hidden;
+  background: linear-gradient(197deg, var(--cln) 0, color-mix(in srgb, var(--cln) 55%, var(--xb)) 21%, transparent 21.3%), var(--xb);
+  box-shadow: var(--e1), 0 14px 26px -18px color-mix(in srgb, var(--cln) 70%, transparent); }
+.xcard.acc-gradiente .cm-btn, .ppc.acc-gradiente .ppc-abrir { color: var(--surface); }
+
+/* Embutido: afundado, com moldura */
+:is(.xcard, .ppc).acc-embutido { background: color-mix(in srgb, var(--surface-2) 85%, var(--cln) 4%); border: 5px solid var(--xb); outline: 1px solid var(--border); box-shadow: inset 0 2px 7px rgb(var(--ink-rgb) / .12), 0 8px 18px -14px rgb(var(--ink-rgb) / .3); }
+.ppc.acc-embutido { padding: 8px 8px 6px; }
+
+@media (prefers-reduced-motion: reduce) { .xcard[class*=' acc-'], .ppc[class*=' acc-'], :is(.xcard, .ppc)[class*=' acc-']:hover { transition: none; transform: none; } }
+
+/* ---------- Grade de escolha (painel do card e menu da fase) ---------- */
+.estilos-grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
+.estilos-grade .tt, .estilos-grade .sp-opt { width: 100%; }
+.estilos-grade .sp-opt { height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; }
+.estilos-mini { display: block; width: 44px; height: 30px; position: relative; pointer-events: none; }
+.estilos-mini > .xcard { position: absolute; left: 0; top: 0; width: 176px; height: 120px; transform: scale(.25); transform-origin: 0 0; gap: 12px; padding: 16px; animation: none; transition: none; }
+.estilos-mini > .xcard:hover { transform: scale(.25); }
+.estilos-mini .mini-l { display: block; height: 12px; width: 70%; border-radius: 6px; background: var(--border-strong); }
+.estilos-mini .mini-l.curta { width: 45%; background: var(--border); }
+.estilos-mini > .xcard.acc-ingresso::before, .estilos-mini > .xcard.acc-ingresso::after { top: 40px; }
+.estilos-nome { margin-top: 4px; font-size: 11.5px; color: var(--text-3); }
+.pipe-opcoes .pp-rot { display: block; margin-top: 2px; font: 500 12px var(--font); color: var(--text-2); }
+.pipe-opcoes .estilos-grade { grid-template-columns: repeat(5, 1fr); }

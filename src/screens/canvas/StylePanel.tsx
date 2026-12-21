@@ -1,4 +1,4 @@
-import { ESTILOS_CARD } from '../../data/estilosCard';
+import { GradeEstilos } from '../../components/EstilosCard';
 import { motion } from 'motion/react';
 import { ROOM_USE_LABEL } from './furnish';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -192,14 +192,7 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
       )}
       {types.includes('card') && (
         <Row label="Estilo do card">
-          <div className="sp-estilos">
-            {ESTILOS_CARD.map((e) => (
-              <Opt key={e.id || 'simples'} label={`${e.nome}: ${e.dica}`} on={((v.accent as string) ?? '') === e.id} onClick={() => set({ accent: e.id || undefined, ...(!v.color && e.id ? { color: 'azul' } : {}) })}>
-                {/* miniatura feita com o próprio card, na cor dele: o que se vê aqui é o que vai para o quadro */}
-                <span className="sp-mini" aria-hidden><span className={`xcard c-${(v.color as string) || 'azul'}${e.id ? ` acc-${e.id}` : ''}`}>{!e.id && <span className="xcard-stripe" />}<span className="xcard-hd"><span className="mini-l" /></span><span className="mini-l curta" /></span></span>
-              </Opt>
-            ))}
-          </div>
+          <GradeEstilos valor={v.accent as string | undefined} cor={v.color as string | undefined} onEscolher={(e) => set({ accent: e, ...(!v.color && e ? { color: 'azul' } : {}) })} />
         </Row>
       )}
       {types.includes('lanes') && (

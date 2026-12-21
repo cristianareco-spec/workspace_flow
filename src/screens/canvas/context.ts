@@ -15,7 +15,7 @@ export type PipeOp =
   /** O card ganha um pipe só dele, ligado a ele. */
   | { k: 'processo'; card: string }
   /** Nome ou cor do pipe inteiro. */
-  | { k: 'pipe'; fase: string; nome?: string; cor?: string }
+  | { k: 'pipe'; fase: string; nome?: string; cor?: string; estilo?: string | null }
   /** Propriedades do pipe (valem para todas as fases). */
   | { k: 'props'; fase: string; props: import('../../data/pipes').PipeProp[] }
   /** Cards vindos de uma planilha (Pipefy, Jira, Notion…): num pipe novo ou juntando no pipe da fase `em`. */
