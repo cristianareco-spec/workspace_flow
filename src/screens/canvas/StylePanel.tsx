@@ -1,3 +1,4 @@
+import { ESTILOS_CARD } from '../../data/estilosCard';
 import { motion } from 'motion/react';
 import { ROOM_USE_LABEL } from './furnish';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -190,12 +191,15 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
         <Row label="Dados reais"><DataSourceRow id={sel[0].id} d={sel[0].data as unknown as WidgetData} /></Row>
       )}
       {types.includes('card') && (
-        <Row label="Acabamento do card">
-          {([['', 'Faixa fina'], ['topo', 'Cor no topo'], ['lado', 'Cor na lateral'], ['sombra', 'Sombra colorida']] as const).map(([k, l]) => (
-            <Opt key={k || 'fina'} label={l} on={((v.accent as string) ?? '') === k} onClick={() => set({ accent: k || undefined, ...(!v.color && k ? { color: 'azul' } : {}) })}>
-              <span className={`sp-acc acc-${k || 'fina'}`} />
-            </Opt>
-          ))}
+        <Row label="Estilo do card">
+          <div className="sp-estilos">
+            {ESTILOS_CARD.map((e) => (
+              <Opt key={e.id || 'simples'} label={`${e.nome}: ${e.dica}`} on={((v.accent as string) ?? '') === e.id} onClick={() => set({ accent: e.id || undefined, ...(!v.color && e.id ? { color: 'azul' } : {}) })}>
+                {/* miniatura feita com o próprio card, na cor dele: o que se vê aqui é o que vai para o quadro */}
+                <span className="sp-mini" aria-hidden><span className={`xcard c-${(v.color as string) || 'azul'}${e.id ? ` acc-${e.id}` : ''}`}>{!e.id && <span className="xcard-stripe" />}<span className="xcard-hd"><span className="mini-l" /></span><span className="mini-l curta" /></span></span>
+              </Opt>
+            ))}
+          </div>
         </Row>
       )}
       {types.includes('lanes') && (

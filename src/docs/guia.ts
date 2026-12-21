@@ -51,6 +51,17 @@ export const GUIA: Topic[] = [
     ],
   },
   {
+    id: 'estilos-card', title: 'Estilos do card: 16 jeitos de destacar', icon: 'palette', version: '0.37',
+    what: 'O card de projeto tem 16 estilos: simples, contorno, cor no topo, dividido, pilha, flutuante, brilho, deslocado, dobra, ingresso, tracejado, chanfrado, vidro, gradiente, embutido e cor na lateral. Trocar o estilo muda só o visual: título, tarefas, etiquetas e ligações ficam.',
+    img: '/guia/estilos-card.png', imgAlt: 'Quadro com 16 cards, um de cada estilo, em cores diferentes',
+    steps: [
+      'Clique num card e abra as propriedades.',
+      'Em "Estilo do card", escolha uma miniatura. Ela já aparece na cor do card.',
+      'Dica: use um estilo por papel. Tracejado para ideias em aberto, ingresso para eventos e ofertas, pilha para grupos, brilho para o que precisa de atenção.',
+      'A IA também conhece os estilos: peça "use cards de vidro nas metas" ou "destaque os riscos com brilho".',
+    ],
+  },
+  {
     id: 'plantonista', title: 'Plantonista: a ronda que vigia prazos e cards parados', icon: 'clock', version: '0.37',
     what: 'O Plantonista é um novelo que faz ronda nos seus pipes: cards atrasados, com problema, parados além do limite da fase e prazos de hoje e amanhã. Ele só lê, nunca muda nada, e não gasta IA.',
     img: '/guia/plantonista.png', imgAlt: 'Página Novelos: o Plantonista Vigia com a última ronda — dois cards com problema, um parado há 5 dias e um que vence amanhã — e o botão Fazer ronda agora',

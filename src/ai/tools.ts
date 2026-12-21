@@ -1,3 +1,4 @@
+import { normEstiloCard } from '../data/estilosCard';
 import { calcMover, darAvisos } from '../screens/canvas/pipesMover';
 import { CORES_PIPE, CARD_H, CARD_W, GAP, TOPO, aplicarRegras, diasNaFase, fraseRegra, lugarLivre, normCard, normPipe, normRegras, novoId, termometro, textoDoCard, type PipeProp, type PropTipo, type Regra, type RegraAviso } from '../data/pipes';
 import { useTrama } from '../data/store';
@@ -401,7 +402,7 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (p.prioridade !== undefined) d.priority = ['alta', 'media', 'baixa'].includes(String(p.prioridade)) ? p.prioridade : undefined;
     if (p.escuro !== undefined) d.dark = !!p.escuro || undefined;
     if (p.recolhido !== undefined) d.collapsed = !!p.recolhido || undefined;
-    if (p.acabamento !== undefined) d.accent = ['topo', 'lado', 'sombra'].includes(String(p.acabamento)) ? p.acabamento : undefined;
+    if (p.acabamento !== undefined) d.accent = normEstiloCard(p.acabamento);
   } else if (type === 'hub') {
     set('title', str(p.titulo ?? p.texto)); if (p.detalhe !== undefined) d.sub = str(p.detalhe) || undefined;
     const ic = str(p.icone); if (ic !== undefined) d.icon = TECH_ICONS[ic] ? ic : undefined;

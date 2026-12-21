@@ -1,3 +1,4 @@
+import type { EstiloCard } from './estilosCard';
 import type { DataSrc } from '../platform';
 import type { Edge, Node, Viewport } from '@xyflow/react';
 import type { IconName } from '../components/icons';
@@ -162,8 +163,8 @@ export type CardData = {
   /** Subtarefas marcáveis dentro do card (0.24). */
   tasks?: { t: string; done?: boolean }[];
   people?: string[]; comments?: number; files?: number; priority?: 'alta' | 'media' | 'baixa'; color?: ColorName; dark?: boolean; collapsed?: boolean;
-  /** Acabamento: cor no topo, na lateral ou sombra colorida (sem: faixa fina). */
-  accent?: 'topo' | 'lado' | 'sombra';
+  /** Estilo do card (0.37): contorno, pilha, ingresso, vidro… (sem: simples, com um fio de cor). Ver data/estilosCard. */
+  accent?: EstiloCard;
 } & ElStyle;
 /** Hub: a fonte de onde nascem as ligações (agente, serviço central, gateway). */
 export type HubData = { title: string; sub?: string; icon?: string; color?: ColorName | 'acento'; shape?: 'circulo' | 'hexagono' | 'quadrado'; glow?: boolean; collapsed?: boolean } & ElStyle;
