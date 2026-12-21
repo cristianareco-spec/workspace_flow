@@ -36,7 +36,7 @@ export const HEALTH: Record<Health, { color: string; bg: string }> = {
 export type PhaseName = string;
 
 /** Tipos de elemento do canvas. A cor vai só no ícone e na tag. */
-export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'embed' | 'canteiro' | 'cena' | 'dev' | 'crm' | 'pipe' | 'pipecard';
+export type ElKind = 'phase' | 'step' | 'decision' | 'milestone' | 'note' | 'text' | 'doc' | 'image' | 'media' | 'link' | 'checklist' | 'shape' | 'draw' | 'line' | 'web' | 'table' | 'lanes' | 'room' | 'opening' | 'card' | 'hub' | 'app' | 'group' | 'pin' | 'widget' | 'build' | 'embed' | 'canteiro' | 'cena' | 'dev' | 'crm' | 'pipe' | 'pipecard' | 'novelo';
 
 export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconName; color: string }> = {
   step: { label: 'Etapa', icon: 'step', color: 'var(--k-step)' },
@@ -70,6 +70,7 @@ export const KIND: Record<Exclude<ElKind, 'phase'>, { label: string; icon: IconN
   crm: { label: 'CRM', icon: 'target', color: 'var(--accent)' },
   pipe: { label: 'Fase do pipe', icon: 'route', color: 'var(--k-step)' },
   pipecard: { label: 'Card do pipe', icon: 'panel', color: 'var(--k-step)' },
+  novelo: { label: 'Novelo', icon: 'spark', color: 'var(--accent)' },
   dev: { label: 'Elemento de dev', icon: 'monitor', color: 'var(--k-link)' },
 };
 

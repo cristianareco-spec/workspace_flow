@@ -228,6 +228,7 @@ contextBridge.exposeInMainWorld('trama', {
     install: (id) => ipcRenderer.invoke('agents:install', id),
     login: (id) => ipcRenderer.invoke('agents:login', id),
     run: (req) => ipcRenderer.invoke('agents:run', req),
+    limites: () => ipcRenderer.invoke('agents:limites'),
     abort: (id) => ipcRenderer.send('agents:abort', id),
     onDelta: (cb) => {
       const h = (_e, id, d) => cb(id, d);
@@ -240,8 +241,8 @@ contextBridge.exposeInMainWorld('trama', {
   mcp: {
     installClaudeDesktop: () => ipcRenderer.invoke('mcp:installClaudeDesktop'),
     onCall: (cb) => {
-      const h = async (_e, id, tool, args) => {
-        try { ipcRenderer.send('mcp:reply', id, true, await cb(tool, args)); } catch (err) { ipcRenderer.send('mcp:reply', id, false, String(err?.message ?? err)); }
+      const h = async (_e, id, tool, args, novelo) => {
+        try { ipcRenderer.send('mcp:reply', id, true, await cb(tool, args, novelo || '')); } catch (err) { ipcRenderer.send('mcp:reply', id, false, String(err?.message ?? err)); }
       };
       ipcRenderer.on('mcp:call', h);
       return () => ipcRenderer.removeListener('mcp:call', h);

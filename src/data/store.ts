@@ -4,6 +4,7 @@ import type { Activity, AiLog, Arrowhead, Board, ColorName, ElStyle, LineShape, 
 import { config, initials } from '../config';
 import { SEED_ACTIVITY, SEED_BOARDS, SEED_ME, SEED_PEOPLE, SEED_SPACES } from '../demo/seed';
 import { type AgentId, desktop, type ChatMsg, type Provider } from '../platform';
+import { aparar, normNovelo, type Novelo, type Trabalho } from './novelos';
 
 /**
  * Dados do app. No desktop ficam num arquivo na pasta do usuário (dados.json, com backup diário);
@@ -70,6 +71,12 @@ type State = {
   setChat: (scope: string, msgs: ChatMsg[]) => void;
   newChat: (scope: string) => void;
   openChat: (scope: string, at: number) => void;
+  /** Novelos contratados (bots de IA) e os trabalhos deles (0.35). */
+  novelos: Novelo[];
+  trabalhos: Trabalho[];
+  salvarNovelo: (n: Novelo) => void;
+  demitirNovelo: (id: string) => void;
+  salvarTrabalho: (t: Trabalho) => void;
 };
 export type ChatThread = { at: number; title: string; msgs: ChatMsg[] };
 export type LibItem = { id: string; at: number; name: string; thumb?: string; nodes: TramaNode[]; edges: TramaEdge[] };
@@ -176,6 +183,16 @@ export const useTrama = create<State>()(
         const title = (first?.shown ?? first?.text ?? 'Conversa').slice(0, 70);
         return { chats: { ...s.chats, [scope]: [] }, chatHistory: { ...s.chatHistory, [scope]: [{ at: Date.now(), title, msgs: cur }, ...(s.chatHistory[scope] ?? [])].slice(0, 15) } };
       }),
+      novelos: [],
+      trabalhos: [],
+      salvarNovelo: (n0) => set((s) => {
+        const n = normNovelo(n0);
+        if (!n) return {};
+        const tem = s.novelos.some((x) => x.id === n.id);
+        return { novelos: tem ? s.novelos.map((x) => (x.id === n.id ? n : x)) : [...s.novelos, n].slice(0, 40) };
+      }),
+      demitirNovelo: (id) => set((s) => ({ novelos: s.novelos.filter((x) => x.id !== id).map((x) => (x.equipe?.includes(id) ? { ...x, equipe: x.equipe.filter((e) => e !== id) } : x)) })),
+      salvarTrabalho: (t) => set((s) => ({ trabalhos: aparar(s.trabalhos.some((x) => x.id === t.id) ? s.trabalhos.map((x) => (x.id === t.id ? t : x)) : [t, ...s.trabalhos]) })),
       openChat: (scope, at) => set((s) => {
         const hist = s.chatHistory[scope] ?? [];
         const t = hist.find((h) => h.at === at);

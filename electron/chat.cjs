@@ -8,7 +8,15 @@
 //   { role: 'tool', results: [{ id, name, ok, output }] }
 
 const { fetchRede } = require('./rede.cjs');
-const { TOOLS, CHAT_SYSTEM } = require('./tools.cjs');
+const { TOOLS: TODAS, CHAT_SYSTEM } = require('./tools.cjs');
+/** Ferramentas de um pedido: um novelo só enxerga as que o contrato libera (lista só estreita, nunca amplia). */
+function ferramentasDo(req) {
+  if (!Array.isArray(req.ferramentas)) return TODAS;
+  const ok = new Set(req.ferramentas.map(String));
+  return TODAS.filter((t) => ok.has(t.name));
+}
+/** Instruções do pedido: as do trama, mais as do novelo (nunca no lugar delas). */
+const sistemaDo = (req) => (req.system || CHAT_SYSTEM) + (req.sistemaExtra ? `\n\n${String(req.sistemaExtra).slice(0, 20000)}` : '');
 
 async function httpJson(url, init) {
   const r = await fetchRede(url, init);
@@ -41,11 +49,11 @@ function toClaude(messages) {
   return out;
 }
 
-async function claude({ key, model, messages, signal, onText = () => {}, system, noTools, effort }) {
+async function claude({ key, model, messages, signal, onText = () => {}, system, noTools, effort, _tools = TODAS }) {
   const Anthropic = require('@anthropic-ai/sdk');
   // Sem chave salva, o SDK usa o login feito com `ant auth login` neste computador.
   const client = key ? new Anthropic({ apiKey: key, fetch: fetchRede }) : new Anthropic({ fetch: fetchRede });
-  const tools = TOOLS.map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema, eager_input_streaming: true }));
+  const tools = _tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema, eager_input_streaming: true }));
   const stream = client.beta.messages.stream({
     model: model || 'claude-opus-5-5',
     max_tokens: 32000,
@@ -97,12 +105,12 @@ function toOpenAI(messages, system) {
   return out;
 }
 
-async function openai({ key, model, messages, signal, system, noTools }) {
+async function openai({ key, model, messages, signal, system, noTools, _tools = TODAS }) {
   if (!model) throw new Error('Escolha um modelo do ChatGPT em Ajustes.');
   const body = await httpJson('https://api.openai.com/v1/chat/completions', {
     method: 'POST', signal,
     headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-    body: JSON.stringify({ model, messages: toOpenAI(messages, system), ...(noTools ? {} : { tools: TOOLS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })) }) }),
+    body: JSON.stringify({ model, messages: toOpenAI(messages, system), ...(noTools ? {} : { tools: _tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })) }) }),
   });
   const choice = body.choices?.[0];
   const m = choice?.message ?? {};
@@ -134,7 +142,7 @@ function toGemini(messages) {
   return out;
 }
 
-async function gemini({ key, model, messages, signal, system, noTools }) {
+async function gemini({ key, model, messages, signal, system, noTools, _tools = TODAS }) {
   if (!model) throw new Error('Escolha um modelo do Gemini em Ajustes.');
   const body = await httpJson(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST', signal,
@@ -142,7 +150,7 @@ async function gemini({ key, model, messages, signal, system, noTools }) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system || CHAT_SYSTEM }] },
       contents: toGemini(messages),
-      ...(noTools ? {} : { tools: [{ functionDeclarations: TOOLS.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.input_schema })) }] }),
+      ...(noTools ? {} : { tools: [{ functionDeclarations: _tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.input_schema })) }] }),
     }),
   });
   const cand = body.candidates?.[0];
@@ -160,7 +168,8 @@ async function gemini({ key, model, messages, signal, system, noTools }) {
 async function chatTurn(req) {
   const fn = { anthropic: claude, openai, gemini }[req.provider];
   if (!fn) throw new Error('Provedor desconhecido.');
-  return fn(req);
+  const lista = ferramentasDo(req);
+  return fn({ ...req, system: sistemaDo(req), noTools: req.noTools || !lista.length, _tools: lista });
 }
 
 const EXPLAIN_SYSTEM = `Você é o Copiloto do trama: explica telas de sistemas web para quem está aprendendo a usar (treinamento e implantação).
@@ -186,4 +195,4 @@ async function explainPage({ provider, key, model, page, pergunta, signal }) {
   }
 }
 
-module.exports = { chatTurn, explainPage, TOOLS };
+module.exports = { chatTurn, explainPage, TOOLS: TODAS, ferramentasDo };

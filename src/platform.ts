@@ -8,6 +8,8 @@ export type ChatMsg =
   | { role: 'assistant'; text: string; calls?: ToolCall[]; raw?: unknown; model?: string; note?: string; at: number }
   | { role: 'tool'; results: { id: string; name: string; ok: boolean; output: string; summary?: string }[]; at: number };
 export type ChatTurn = { text: string; calls: ToolCall[]; note: string; raw: unknown; model: string; usage: { input?: number; output?: number; cached?: number } };
+/** Uso do plano por assinatura: percentual usado na janela, quando renova e quando foi lido. */
+export type LimiteIa = { usado: number | null; janela?: string; renova?: number | null; semana?: number; estado?: string; at: number };
 export type McpConfig = { command: string; args: string[]; env: Record<string, string> };
 
 type Bridge = {
@@ -21,7 +23,7 @@ type Bridge = {
     setKey: (p: Provider, key: string) => Promise<boolean>;
     models: (p: Provider) => Promise<string[]>;
     generate: (req: { provider: Provider; model: string; prompt: string; context: string }) => Promise<{ map: unknown; model: string; usage: { input?: number; output?: number } }>;
-    chat: (req: { id: string; provider: Provider; model: string; messages: ChatMsg[] }) => Promise<ChatTurn>;
+    chat: (req: { id: string; provider: Provider; model: string; messages: ChatMsg[]; /** Só estas ferramentas (novelos). */ ferramentas?: string[]; /** Instruções somadas às do trama. */ sistemaExtra?: string }) => Promise<ChatTurn>;
     abort: (id: string) => void;
     onDelta: (cb: (id: string, delta: string) => void) => () => void;
   };
@@ -227,13 +229,15 @@ type Bridge = {
     status: () => Promise<AgentInfo[]>;
     install: (id: AgentId) => Promise<void>;
     login: (id: AgentId) => Promise<void>;
-    run: (req: { id: string; agent: AgentId; prompt: string }) => Promise<{ text: string; usage?: string }>;
+    run: (req: { id: string; agent: AgentId; prompt: string; /** Trabalho de novelo: só o servidor do trama, pela trava. */ novelo?: { token: string; ferramentas: string[] }; sistema?: string }) => Promise<{ text: string; usage?: string; tokens?: number; limite?: LimiteIa }>;
+    /** Quanto do plano de cada IA já foi usado (última leitura). */
+    limites?: () => Promise<Partial<Record<AgentId, LimiteIa>>>;
     abort: (id: string) => void;
     onDelta: (cb: (id: string, delta: string) => void) => () => void;
     mcpList: () => Promise<McpServer[]>;
     mcpSave: (list: McpServer[]) => Promise<boolean>;
   };
-  mcp: { installClaudeDesktop: () => Promise<string>; onCall: (cb: (tool: string, args: Record<string, unknown>) => Promise<unknown>) => () => void };
+  mcp: { installClaudeDesktop: () => Promise<string>; onCall: (cb: (tool: string, args: Record<string, unknown>, novelo: string) => Promise<unknown>) => () => void };
 };
 
 export type AgentId = 'claude' | 'codex' | 'gemini';

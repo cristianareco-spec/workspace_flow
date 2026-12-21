@@ -18,12 +18,17 @@ function updating() {
 if (updating()) process.exit(0);
 setInterval(() => { if (updating()) process.exit(0); }, 1500).unref();
 
-const TOOLS = DEFS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema }));
+// Trabalho de um novelo (0.35): o app passa um token do trabalho e as ferramentas do contrato.
+// Só elas aparecem para a IA, e cada chamada leva o token: o app passa tudo pela trava do novelo.
+const NOVELO = /^[a-f0-9]{32}$/.test(process.env.TRAMA_NOVELO || '') ? process.env.TRAMA_NOVELO : '';
+const LIBERADAS = NOVELO ? new Set(String(process.env.TRAMA_FERRAMENTAS || '').split(',').filter(Boolean)) : null;
+const TOOLS = DEFS.filter((t) => !LIBERADAS || LIBERADAS.has(t.name)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema }));
 
 function readInfo() {
   try { return JSON.parse(fs.readFileSync(INFO, 'utf8')); } catch { return null; }
 }
-function post(info, payload) {
+function post(info, payload0) {
+  const payload = NOVELO ? { ...payload0, novelo: NOVELO } : payload0;
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(payload);
     const req = http.request({ host: '127.0.0.1', port: info.port, method: 'POST', path: '/', headers: { 'content-type': 'application/json', 'x-trama-token': info.token, 'content-length': Buffer.byteLength(body) } }, (res) => {
@@ -72,6 +77,7 @@ async function handle(msg) {
     if (method === 'ping') return send({ jsonrpc: '2.0', id, result: {} });
     if (method === 'tools/list') return send({ jsonrpc: '2.0', id, result: { tools: TOOLS } });
     if (method === 'tools/call') {
+      if (LIBERADAS && !LIBERADAS.has(params.name)) return send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'Negado pelo contrato do novelo.' }], isError: true } });
       const r = await callApp(params.name, params.arguments ?? {});
       const text = r.ok ? (typeof r.result === 'string' ? r.result : JSON.stringify(r.result, null, 2)) : r.error;
       return send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], isError: !r.ok } });

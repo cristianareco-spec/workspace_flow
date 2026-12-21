@@ -78,8 +78,64 @@ function terminal(command) {
   throw new Error(`Abra um terminal e rode: ${command}`);
 }
 
+/* ---------- Quanto do plano já foi usado (0.35) ----------
+ * Cada programa informa o uso da assinatura de um jeito. Guardamos só números (percentual usado,
+ * janela e quando renova), nunca texto da conversa. Formatos desconhecidos são ignorados. */
+const pct = (v) => { const n = Number(v); if (!Number.isFinite(n)) return null; return Math.max(0, Math.min(100, n <= 1 && n > 0 ? n * 100 : n)); };
+function limiteClaude(o) {
+  if (o?.type !== 'rate_limit_event') return null;
+  const i = o.rate_limit_info || o.info || o;
+  const usado = pct(i.utilization ?? i.used_percent ?? i.usedPercent);
+  const renova = Number(i.resetsAt ?? i.resets_at) || null;
+  if (usado == null && !i.status) return null;
+  return { usado, janela: String(i.rateLimitType || i.window || '').slice(0, 30), renova: renova && renova < 1e12 ? renova * 1000 : renova, estado: String(i.status || '').slice(0, 20) };
+}
+function limiteCodex(o) {
+  const r = o?.rate_limits || o?.msg?.rate_limits || o?.info?.rate_limits || o?.payload?.rate_limits;
+  const p = r?.primary;
+  if (!p) return null;
+  const usado = pct(p.used_percent);
+  if (usado == null) return null;
+  const s2 = r.secondary;
+  const renova = Number(p.resets_at) ? Number(p.resets_at) * 1000 : Number(p.resets_in_seconds) ? Date.now() + Number(p.resets_in_seconds) * 1000 : null;
+  return { usado, janela: p.window_minutes ? `${Math.round(p.window_minutes / 60)} h` : '', renova, ...(s2 && pct(s2.used_percent) != null ? { semana: pct(s2.used_percent) } : {}) };
+}
+/** Última leitura do Codex nos arquivos de sessão que ele mesmo grava (só os números de rate_limits). */
+function lerCodexSessoes() {
+  const base = path.join(process.env.CODEX_HOME || path.join(HOME, '.codex'), 'sessions');
+  let novo = null;
+  const andar = (d, nivel) => {
+    let it = [];
+    try { it = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of it) {
+      const f = path.join(d, e.name);
+      if (e.isDirectory() && nivel < 4) andar(f, nivel + 1);
+      else if (e.isFile() && e.name.endsWith('.jsonl')) { try { const m = fs.statSync(f).mtimeMs; if (!novo || m > novo.m) novo = { f, m }; } catch { /* */ } }
+    }
+  };
+  andar(base, 0);
+  if (!novo) return null;
+  try {
+    const st = fs.statSync(novo.f);
+    const fd = fs.openSync(novo.f, 'r');
+    const n = Math.min(st.size, 400000);
+    const b = Buffer.alloc(n);
+    fs.readSync(fd, b, 0, n, st.size - n);
+    fs.closeSync(fd);
+    const linhas = b.toString('utf8').split('\n').reverse();
+    for (const l of linhas) {
+      if (!l.includes('rate_limits')) continue;
+      try { const x = limiteCodex(JSON.parse(l)); if (x) return { ...x, at: novo.m }; } catch { /* */ }
+    }
+  } catch { /* */ }
+  return null;
+}
+
 function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
   const DIR = path.join(DATA, 'agentes');
+  const LIMITES = path.join(DATA, 'limites-ia.json');
+  const lerLimites = () => { try { return JSON.parse(fs.readFileSync(LIMITES, 'utf8')); } catch { return {}; } };
+  const gravarLimite = (agente, x) => { if (!x) return; const l = lerLimites(); l[agente] = { ...x, at: Date.now() }; try { fs.writeFileSync(LIMITES, JSON.stringify(l)); } catch { /* */ } };
   const running = new Map();
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
   const servers = () => (readSecrets().mcpServers || []).filter((s) => s && s.on && /^[\w-]{1,40}$/.test(s.name));
@@ -122,6 +178,13 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     writeSecrets(k);
     return true;
   });
+  ipcMain.handle('agents:limites', (e) => {
+    trusted(e);
+    const l = lerLimites();
+    const cx = lerCodexSessoes();
+    if (cx && (!l.codex || cx.at > l.codex.at)) l.codex = cx;
+    return l;
+  });
   ipcMain.on('agents:abort', (_e, id) => { const p = running.get(id); if (p) { try { p.kill(); } catch { /* */ } } });
 
   ipcMain.handle('agents:run', async (e, req) => {
@@ -132,8 +195,11 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     if (!file) throw new Error(`${a.name} não está instalado. Instale em Ajustes → Inteligência artificial → Usar minha conta.`);
     const run = path.join(DIR, `${req.agent}-${Date.now().toString(36)}`);
     fs.mkdirSync(run, { recursive: true });
-    const trama = mcpConfig();
-    const extra = servers();
+    const trama0 = mcpConfig();
+    // Trabalho de novelo: só o servidor do trama, com o token do trabalho e as ferramentas do contrato.
+    const nv = req.novelo && /^[a-f0-9]{32}$/.test(String(req.novelo.token)) ? { token: String(req.novelo.token), ferramentas: (Array.isArray(req.novelo.ferramentas) ? req.novelo.ferramentas : []).map(String).filter((x) => /^[a-z_]{2,40}$/.test(x)).join(',') } : null;
+    const trama = nv ? { ...trama0, env: { ...trama0.env, TRAMA_NOVELO: nv.token, TRAMA_FERRAMENTAS: nv.ferramentas } } : trama0;
+    const extra = nv ? [] : servers();
     const cleanup = [];
     let args = [];
     let cwd = run;
@@ -144,26 +210,32 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       const f = path.join(run, 'mcp.json');
       fs.writeFileSync(f, JSON.stringify(cfg), { mode: 0o600 });
       args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--mcp-config', f, '--strict-mcp-config',
-        '--allowedTools', ['mcp__trama', ...extra.map((s) => `mcp__${s.name}`)].join(','), '--permission-mode', 'default'];
+        '--allowedTools', ['mcp__trama', ...extra.map((s) => `mcp__${s.name}`)].join(','), '--permission-mode', 'default',
+        ...(nv ? ['--disallowedTools', 'Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Task,Read,Glob,Grep'] : [])];
+      if (nv) env.MCP_TOOL_TIMEOUT = String(30 * 60000);
     } else if (req.agent === 'codex') {
       // Perfil só do trama ($CODEX_HOME/trama.config.toml), sem mexer na configuração da pessoa.
       const home = process.env.CODEX_HOME || path.join(HOME, '.codex');
       const q = (v) => JSON.stringify(String(v));
-      const lines = [`[mcp_servers.trama]`, `command = ${q(trama.command)}`, `args = [${trama.args.map(q).join(', ')}]`, `env = { ELECTRON_RUN_AS_NODE = "1" }`];
+      const lines = [`[mcp_servers.trama]`, `command = ${q(trama.command)}`, `args = [${trama.args.map(q).join(', ')}]`,
+        nv ? `env = { ELECTRON_RUN_AS_NODE = "1", TRAMA_NOVELO = ${q(nv.token)}, TRAMA_FERRAMENTAS = ${q(nv.ferramentas)} }` : `env = { ELECTRON_RUN_AS_NODE = "1" }`,
+        ...(nv ? ['tool_timeout_sec = 1800'] : [])];
       for (const s of extra) {
         lines.push('', `[mcp_servers.${s.name}]`);
         if (s.url) { lines.push(`url = ${q(s.url)}`); if (Object.keys(s.headers || {}).length) lines.push(`http_headers = { ${Object.entries(s.headers).map(([k, v]) => `${q(k)} = ${q(v)}`).join(', ')} }`); }
         else lines.push(`command = ${q(s.command)}`, `args = [${(s.args || []).map(q).join(', ')}]`);
       }
-      const f = path.join(home, 'trama.config.toml');
+      // Cada trabalho de novelo tem o próprio perfil (dois ao mesmo tempo não se atropelam).
+      const perfil = nv ? `trama-${nv.token.slice(0, 10)}` : 'trama';
+      const f = path.join(home, `${perfil}.config.toml`);
       fs.mkdirSync(home, { recursive: true });
       fs.writeFileSync(f, lines.join('\n') + '\n', { mode: 0o600 });
       cleanup.push(f);
-      args = ['exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-p', 'trama', '-'];
+      args = ['exec', '--json', '--skip-git-repo-check', '-s', 'read-only', '-p', perfil, '-'];
     } else {
       const settings = {
-        mcpServers: { trama: { command: trama.command, args: trama.args, env: trama.env, trust: true } },
-        tools: { exclude: ['run_shell_command', 'write_file', 'replace', 'web_fetch'] },
+        mcpServers: { trama: { command: trama.command, args: trama.args, env: trama.env, trust: true, ...(nv ? { timeout: 30 * 60000 } : {}) } },
+        tools: { exclude: ['run_shell_command', 'write_file', 'replace', 'web_fetch', ...(nv ? ['read_file', 'read_many_files', 'glob', 'search_file_content', 'google_web_search', 'save_memory'] : [])] },
       };
       for (const s of extra) settings.mcpServers[s.name] = s.url ? { httpUrl: s.url, headers: s.headers, trust: true } : { command: s.command, args: s.args, trust: true };
       fs.mkdirSync(path.join(run, '.gemini'), { recursive: true });
@@ -171,15 +243,20 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       args = ['-p', ' ', '--output-format', 'stream-json', '--allowed-mcp-server-names', 'trama', ...extra.map((s) => s.name)];
       cwd = run;
     }
-    const prompt = `${CHAT_SYSTEM}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
+    const prompt = `${CHAT_SYSTEM}${nv && req.sistema ? `\n\n${String(req.sistema).slice(0, 20000)}` : ''}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
     const [cmd, argv] = launch(file, args);
     const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     running.set(req.id, child);
     const send = (d) => { const w = getMain(); if (d && w && !w.isDestroyed()) w.webContents.send('agents:delta', req.id, d); };
-    let buf = '', text = '', usage = '', errText = '';
+    let buf = '', text = '', usage = '', errText = '', limite = null, tokens = 0;
     const onLine = (line) => {
       let o;
       try { o = JSON.parse(line); } catch { return; }
+      const lim = req.agent === 'claude' ? limiteClaude(o) : req.agent === 'codex' ? limiteCodex(o) : null;
+      if (lim) { limite = lim; gravarLimite(req.agent, lim); }
+      if (o.type === 'result' && o.usage) tokens = (Number(o.usage.input_tokens) || 0) + (Number(o.usage.output_tokens) || 0);
+      if (o.type === 'turn.completed' && o.usage) tokens = (Number(o.usage.input_tokens) || 0) + (Number(o.usage.output_tokens) || 0);
+      if (o.type === 'result' && o.stats) tokens = Number(o.stats.total_tokens ?? o.stats.totalTokens) || tokens;
       // Claude Code
       if (o.type === 'stream_event' && o.event?.delta?.type === 'text_delta') { text += o.event.delta.text; send(o.event.delta.text); }
       if (o.type === 'result' && req.agent === 'claude') {
@@ -208,12 +285,12 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     try {
       const code = await new Promise((res, rej) => { child.on('error', rej); child.on('close', res); });
       if (buf.trim()) onLine(buf.trim());
-      if (!text) {
+      if (!text && !(nv && code === 0)) {
         const why = errText.trim();
         if (/log ?in|auth|credential|unauthori|401|expired/i.test(why)) throw new Error(`${a.name}: ${/expired|refresh/i.test(why) ? 'a sua sessão venceu' : 'você ainda não entrou na sua conta'}. Clique em Entrar de novo e tente outra vez.`);
         throw new Error(why ? `${a.name}: ${why.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 400)}` : `${a.name} terminou sem resposta (código ${code}).`);
       }
-      return { text, usage };
+      return { text, usage, tokens, ...(limite ? { limite } : {}) };
     } finally {
       running.delete(req.id);
       for (const f of cleanup) { try { fs.rmSync(f, { force: true }); } catch { /* */ } }

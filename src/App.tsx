@@ -17,6 +17,7 @@ import { Icon } from './components/ui';
 import { hostOf, newNote, newTab, useLiveView } from './screens/canvas/web';
 import Espacos from './screens/Espacos';
 import CanvasRoute from './screens/canvas/CanvasScreen';
+import Novelos from './screens/Novelos';
 import Trilhas from './screens/Trilhas';
 import Materiais from './screens/Materiais';
 import Pessoas from './screens/Pessoas';
@@ -74,6 +75,7 @@ export default function App() {
         <Route path="/trilhas" element={<Trilhas />} />
         <Route path="/materiais" element={<Materiais />} />
         <Route path="/pessoas" element={<Pessoas />} />
+        <Route path="/novelos" element={<Novelos />} />
         <Route path="/ajustes" element={<Ajustes />} />
         <Route path="/ajuda" element={<Ajuda />} />
       </Routes>

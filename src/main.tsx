@@ -9,6 +9,7 @@ import '@fontsource/instrument-serif';
 import '@fontsource/virgil';
 import './index.css';
 import './styles/flow18.css';
+import './styles/novelos.css';
 import './styles/marca.css';
 import { applyBrand } from './config';
 import App from './App';

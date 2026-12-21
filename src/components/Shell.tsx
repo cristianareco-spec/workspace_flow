@@ -15,7 +15,7 @@ import { useConversas } from './Conversas';
 import { useIntegrar } from '../screens/Integrar';
 
 const NAV: [string, IconName, string][] = [
-  ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Pessoas', 'users', '/pessoas'],
+  ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Novelos', 'spark', '/novelos'], ['Pessoas', 'users', '/pessoas'],
 ];
 const OTHER: [string, IconName, string][] = [['Ajuda', 'book', '/ajuda'], ['Ajustes', 'cog', '/ajustes']];
 const SPRING = { type: 'spring', stiffness: 380, damping: 34 } as const;

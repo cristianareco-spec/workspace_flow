@@ -34,13 +34,15 @@ import { LINE_PAD, nodeTypes as nodeTypes1 } from './nodes';
 import { nodeTypes2 } from './nodes2';
 import { EmbedNode } from './EmbedNode';
 import { CrmNode } from './CrmNode';
+import { NoveloNode } from './NoveloNode';
+import { PreviaNovelos } from './PreviaNovelos';
 import { CrmStudio } from './CrmStudio';
 import { novoCrm, type CrmData } from '../../data/crm';
 import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
 
-const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode };
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode, novelo: NoveloNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
-const SPAWNABLE = new Set(['crm', 'build', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
+const SPAWNABLE = new Set(['novelo', 'crm', 'build', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
 const sameQuick = (n: TramaNode): string => {
   const d = n.data as { app?: string; kind?: string; shape?: string };
   if (n.type === 'app') return `app-${d.app ?? 'documento'}`;
@@ -403,6 +405,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (kind === 'canteiro') size = { width: 300, height: 380 };
     if (kind === 'cena') { d = { ...newScene(), ...d }; size = { width: 640, height: 460 }; }
     if (kind === 'crm') { d = { ...novoCrm(), ...d }; size = { width: 380, height: 320 }; }
+    if (kind === 'novelo') { d = { novelo: useTrama.getState().novelos[0]?.id, ...d }; size = { width: 360, height: 460 }; }
     if (kind === 'pipe') { d = { ...normPipe({ pipe: 'Novo processo', fase: 'Entrada', ...d, pipeId: (d.pipeId as string) || uid() }) }; return { id, type: 'pipe', position: pos, data: d, width: 300, height: 420, dragHandle: '.pipe-hd', ...(parent ? { parentId: parent.id } : {}) }; }
     if (kind === 'dev') {
       const dk = (d.kind as DevKind) ?? 'tela';
@@ -1743,6 +1746,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         onDrop={(e) => { e.preventDefault(); if (view === 'mapa') ingest(Array.from(e.dataTransfer.files), [], { x: e.clientX, y: e.clientY }); }}
       >
         <EdgeMarkers />
+        <PreviaNovelos chave={boardKey} />
         {readOnly && <div className="ro-banner">Somente leitura · seu papel é Leitor</div>}
         <ReactFlow<TramaNode, TramaEdge>
           nodes={shownNodes}
