@@ -82,6 +82,15 @@ ok(await p.getByRole('heading', { name: 'Acompanhar' }).count() === 0, 'o painel
 ok(await p.getByText('EM BREVE').count() === 0, 'modelos que não funcionam ficam escondidos');
 r.modelo = await p.locator('.nv-membro').first().locator('.nv-motor-mini').innerText();
 ok(/Sonnet 5\.5/.test(r.modelo), 'o cartão mostra o modelo escolhido');
+// Nenhum texto do cartão da equipe passa da borda (ficha de números, rótulos).
+const vaza = await p.evaluate(() => [...document.querySelectorAll('.nv-membro')].flatMap((card) => {
+  const c = card.getBoundingClientRect();
+  return [...card.querySelectorAll('dt, dd, b, span')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > c.right - 4 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible'); }).map((e) => e.textContent.trim().slice(0, 20));
+}));
+ok(!vaza.length, `texto vazando do cartão: ${vaza.join(' | ')}`);
+const linhasDt = await p.evaluate(() => [...document.querySelectorAll('.nv-membro .nv-ficha dt')].filter((e) => e.getBoundingClientRect().height > 18).map((e) => e.textContent));
+ok(!linhasDt.length, `rótulo quebrando em duas linhas: ${linhasDt.join(', ')}`);
+await p.locator('.nv-membro').first().screenshot({ path: out ? `${out}/novelo-membro.png` : '/tmp/claude-0/s/649855785298/scratchpad/m.png' });
 await foto('novelos-largo');
 
 // 2) No quadro: abas só com o que existe; abrir uma vista larga faz o card crescer.

@@ -95,20 +95,7 @@ export default function Novelos() {
                   <div className="nv-membro-txt">
                     <b>{n.nome}</b>
                     <span className="t3">{n.funcao ? n.funcao : o.nome} · {guiaDe(n).nomeNivel} · {n.espacos.includes(TODO_TRAMA) || (n.oficio === 'plantonista' && !n.espacos.length) ? (n.oficio === 'plantonista' ? 'vigia todo o trama' : 'todo o trama') : n.espacos.length ? `${n.espacos.length} ${n.oficio === 'plantonista' ? 'espaços vigiados' : 'espaços liberados'}` : 'onde for chamado'}</span>
-                    <span className="nv-motor-mini"><MotorLogo a={n.motor === 'auto' ? 'claude' : n.motor} size={13} />{MOTOR_TXT[n.motor]} · {nomeDoModelo(n.modelo)}</span>
-                    <dl className="nv-ficha">
-                      <div><dt>Trabalhos</dt><dd>{f.trabalhos}</dd></div>
-                      <div><dt>Aprovados</dt><dd>{f.taxa == null ? '–' : `${f.taxa}%`}</dd></div>
-                      <div><dt>Mudanças</dt><dd>{f.mudancas}</dd></div>
-                      <div><dt>Tokens</dt><dd>{f.tokens ? `${Math.round(f.tokens / 1000)} mil` : '–'}</dd></div>
-                    </dl>
-                    {(f.passou + f.recebeu + f.conferiu + f.pareceres.ok + f.pareceres.ajustar) > 0 && <dl className="nv-ficha nv-ficha2">
-                      {n.oficio === 'fiscal' ? <div><dt>Conferiu</dt><dd>{f.conferiu}</dd></div> : <>
-                        <div><dt>Passou</dt><dd>{f.passou}</dd></div>
-                        <div><dt>Recebeu</dt><dd>{f.recebeu}</dd></div>
-                        <div><dt>Fiscal ok</dt><dd>{f.pareceres.ok}</dd></div>
-                        <div><dt>Ajustes</dt><dd>{f.pareceres.ajustar}</dd></div></>}
-                    </dl>}
+                    <span className="nv-motor-mini"><MotorLogo a={n.motor === 'auto' ? 'claude' : n.motor} size={13} />{MOTOR_TXT[n.motor]} · <i className="nv-modelo-nome">{nomeDoModelo(n.modelo)}</i></span>
                     {n.oficio !== 'fiscal' && ((n.equipe?.length ?? 0) > 0 || n.revisor) && <span className="nv-membro-eq t3">
                       {(n.equipe ?? []).map((id) => novelos.find((x) => x.id === id)).filter(Boolean).map((x) => <NoveloAvatar key={x!.id} a={x!.avatar} tam={20} quieto titulo={x!.nome} />)}
                       {(n.equipe?.length ?? 0) > 0 && <span>equipe de {n.equipe!.length}</span>}
@@ -131,6 +118,20 @@ export default function Novelos() {
                       );
                     })()}
                   </div>
+                  {/* Números na largura toda do card (na coluna do texto eles vazavam). */}
+                  <dl className="nv-ficha">
+                    <div><dt>Trabalhos</dt><dd>{f.trabalhos}</dd></div>
+                    <div><dt>Aprovados</dt><dd>{f.taxa == null ? '–' : `${f.taxa}%`}</dd></div>
+                    <div><dt>Mudanças</dt><dd>{f.mudancas}</dd></div>
+                    <div><dt>Tokens</dt><dd>{f.tokens ? `${Math.round(f.tokens / 1000)} mil` : '–'}</dd></div>
+                  </dl>
+                  {(f.passou + f.recebeu + f.conferiu + f.pareceres.ok + f.pareceres.ajustar) > 0 && <dl className="nv-ficha nv-ficha2">
+                    {n.oficio === 'fiscal' ? <div><dt>Conferiu</dt><dd>{f.conferiu}</dd></div> : <>
+                      <div><dt>Passou</dt><dd>{f.passou}</dd></div>
+                      <div><dt>Recebeu</dt><dd>{f.recebeu}</dd></div>
+                      <div><dt>Fiscal ok</dt><dd>{f.pareceres.ok}</dd></div>
+                      <div><dt>Ajustes</dt><dd>{f.pareceres.ajustar}</dd></div></>}
+                  </dl>}
                   <div className="nv-membro-acoes">
                     {n.oficio === 'plantonista'
                       ? <button className="btn p s" onClick={() => { const t = fazerRonda(n.id); if (t) notify(`Ronda feita: ${t.passos[0]?.texto ?? ''}`); }}><Icon name="reload" size={13} />Fazer ronda agora</button>

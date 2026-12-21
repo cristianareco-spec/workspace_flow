@@ -91,10 +91,12 @@
 .nv-membro-txt > b { font-size: 15px; }
 .nv-membro-txt > span { font-size: 12.5px; }
 .nv-motor-mini { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
-.nv-ficha { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 0; }
-.nv-ficha div { display: flex; flex-direction: column; gap: 2px; }
-.nv-ficha dt { font: 500 10.5px var(--font); color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
-.nv-ficha dd { margin: 0; font: 600 14px var(--mono); }
+.nv-ficha { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0 0; }
+.nv-membro > .nv-ficha { grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid var(--border); }
+.nv-membro > .nv-ficha2 { padding-top: 0; border-top: 0; margin-top: 0; }
+.nv-ficha div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nv-ficha dt { font: 500 10.5px var(--font); color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nv-ficha dd { margin: 0; font: 600 14px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nv-ativo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ok); font-weight: 500; }
 .nv-ativo i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .nv-membro-acoes { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
@@ -346,3 +348,6 @@ canvas.nv-pelucia { display: block; flex: none; }
 .nv-achado.a-hoje i { background: var(--c-amarelo-bg); color: var(--c-amarelo-fg); }
 .nv-achado b { font-size: 12.5px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nv-achado .t3 { grid-column: 2; font-size: 11px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 0.38: o nome do modelo não quebra no meio ("Sonnet 5.5" fica junto). */
+.nv-modelo-nome { font-style: normal; white-space: nowrap; }
