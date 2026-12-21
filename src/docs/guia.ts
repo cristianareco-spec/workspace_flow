@@ -59,6 +59,7 @@ export const GUIA: Topic[] = [
       'Em "Estilo do card", escolha uma miniatura. Ela já aparece na cor do card.',
       'Dica: use um estilo por papel. Tracejado para ideias em aberto, ingresso para eventos e ofertas, pilha para grupos, brilho para o que precisa de atenção.',
       'Nos pipes: no menu da fase (…), em "Estilo dos cards", o estilo vale para todos os cards do pipe, inclusive os que forem criados depois.',
+      'Nas notas: selecione a nota e escolha em "Estilo da nota". Ficam na cor da nota.',
       'A IA também conhece os estilos: peça "use cards de vidro nas metas" ou "destaque os riscos com brilho".',
     ],
   },

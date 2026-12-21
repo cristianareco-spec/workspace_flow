@@ -190,6 +190,11 @@ export function StylePanel({ sel, tool, defaults, onStyle, onAct, hasStyleClip }
       {types.includes('widget') && sel.length === 1 && sel[0].type === 'widget' && (
         <Row label="Dados reais"><DataSourceRow id={sel[0].id} d={sel[0].data as unknown as WidgetData} /></Row>
       )}
+      {types.includes('note') && !types.includes('card') && (
+        <Row label="Estilo da nota">
+          <GradeEstilos valor={v.accent as string | undefined} cor={(v.color as string | undefined) ?? 'amarelo'} sem={['lado']} onEscolher={(e) => set({ accent: e })} />
+        </Row>
+      )}
       {types.includes('card') && (
         <Row label="Estilo do card">
           <GradeEstilos valor={v.accent as string | undefined} cor={v.color as string | undefined} onEscolher={(e) => set({ accent: e, ...(!v.color && e ? { color: 'azul' } : {}) })} />

@@ -234,6 +234,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
     if (d.priority) out.prioridade = d.priority; if (d.dark) out.escuro = true; if (d.collapsed) out.recolhido = true;
     if (d.accent) out.acabamento = d.accent;
   }
+  if (n.type === 'note' && d.accent) out.acabamento = d.accent;
   if (n.type === 'hub') { if (d.shape) out.formato_hub = d.shape; if (d.glow === false) out.brilho = false; if (d.collapsed) out.recolhido = true; }
   if (n.type === 'app') { out.app = d.app; out.conteudo = d.content; }
   if (n.type === 'embed') { out.arquivo_conectado = true; if (d.service) out.servico = d.service; if (d.url) out.link = d.url; if (d.title) out.titulo = d.title; }
@@ -347,7 +348,7 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (p.status) d.status = STATUS_IN[String(p.status)] ?? d.status;
   } else if (type === 'decision') set('title', str(p.titulo ?? p.texto));
   else if (type === 'milestone') { set('title', str(p.titulo ?? p.texto)); set('date', str(p.data)); set('body', str(p.conteudo)); }
-  else if (type === 'note') { set('text', str(p.texto ?? p.conteudo ?? p.titulo)); set('label', str(p.rotulo)?.toUpperCase()); }
+  else if (type === 'note') { set('text', str(p.texto ?? p.conteudo ?? p.titulo)); set('label', str(p.rotulo)?.toUpperCase()); if (p.acabamento !== undefined) { const e = normEstiloCard(p.acabamento); d.accent = e === 'lado' ? undefined : e; } }
   else if (type === 'text') set('text', str(p.texto ?? p.titulo));
   else if (type === 'shape') {
     set('text', str(p.texto ?? p.titulo));

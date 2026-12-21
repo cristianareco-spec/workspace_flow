@@ -131,7 +131,7 @@ export type StepData = {
 };
 export type DecisionData = { title: string; draft?: boolean };
 export type MilestoneData = { title: string; date: string; body?: string };
-export type NoteData = { label?: string; text: string; color?: ColorName; size?: TextSize | 'auto' } & ElStyle;
+export type NoteData = { label?: string; text: string; color?: ColorName; size?: TextSize | 'auto'; /** Estilo (0.37), o mesmo do card; sem a faixa lateral. */ accent?: EstiloCard } & ElStyle;
 export type TextData = { text: string; size?: TextSize; color?: ColorName } & ElStyle;
 export type ShapeData = { shape: ShapeKind; text: string; color?: ColorName; sketch?: boolean; size?: TextSize; outline?: boolean; icon?: string; sub?: string } & ElStyle;
 /** Tabela de banco / entidade / classe: título e campos (nome, tipo, chave). */
