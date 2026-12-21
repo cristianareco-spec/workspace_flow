@@ -2,6 +2,7 @@
  * Cards ricos do canvas: card de projeto, hub (fonte das ligações), janela de app,
  * grupo de serviços (com portas por linha), pin de dispositivo e widgets de painel.
  */
+import { GraficoDoWidget } from '../../components/agentes/Graficos';
 import { LiveBadge, useLiveData } from '../../data/liveData';
 import { PhotoPick } from './PhotoPick';
 import { CropArt } from './cropArt';
@@ -739,6 +740,7 @@ function isEmptyChart(k: string, d: WidgetData) {
   return !d.value && !d.title;
 }
 
+const GRAFICOS_NOVOS = new Set(['metrica', 'barras', 'linha', 'rosca', 'anel']);
 export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, height }: P<WidgetData>) {
   const born = useBorn(id);
   const { update, checkpoint } = useCanvasActions();
@@ -761,7 +763,10 @@ export const WidgetNode = memo(function WidgetNode({ id, data, selected, width, 
     return Math.round(min + clamp((clientX - r.left) / r.width, 0, 1) * (max - min));
   };
   let body: ReactNode = null;
-  if (k === 'metrica') {
+  // Gráficos no estilo EvilCharts (src/components/agentes/Graficos.tsx): mesmos dados e opções; os outros tipos seguem abaixo.
+  if (GRAFICOS_NOVOS.has(k)) {
+    body = <GraficoDoWidget data={data} w={w} h={h} />;
+  } else if (k === 'metrica') {
     const up = data.trend ? !/^-/.test(data.trend.trim()) : true;
     body = (
       <>

@@ -5,7 +5,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Icon } from '../ui';
 import type { Novelo, Trabalho } from '../../data/novelos';
-import { raizDe, STATUS_TXT } from '../../data/painelNovelos';
+import { familia, raizDe, STATUS_TXT } from '../../data/painelNovelos';
 import { exemploNovelos } from '../../demo/novelosExemplo';
 import { ArvoreDecisao, EsperandoVoce, PilhaAprovacoes, type AcoesNovelo } from './Aprovacoes';
 import { ArvoreTrabalho, Bancada, Frota, Organograma, QuadroAgentes, Repasses } from './Equipe';
@@ -46,6 +46,9 @@ export function PainelNovelos({ novelos: n0, trabalhos: t0, espacos: e0, acoes, 
   const dono = t ? novelos.find((n) => n.id === t.novelo) : novelos[0];
   const abrirNo = (id: string) => { const r = raizDe(trabalhos, id); if (r) setSel(r.id); setAba('tempo'); };
   const espacoAtual = t?.espaco ?? espacos[0]?.id ?? '';
+  // Navegador: o trabalho da família que de fato abriu páginas (às vezes é o ajudante, não o chefe).
+  const navT = aba === 'navegador' && raiz ? familia(trabalhos, raiz).find((x) => passosDoTrabalho(x).length > 0) ?? t : t;
+  const navN = navT ? novelos.find((n) => n.id === navT.novelo) : undefined;
 
   return (
     <section className="ag-painel" aria-label="Acompanhar os novelos">
@@ -98,7 +101,7 @@ export function PainelNovelos({ novelos: n0, trabalhos: t0, espacos: e0, acoes, 
           {dono && <Bloco titulo="Tabela da trava" dica="Por que o novelo pode, precisa perguntar ou não pode fazer algo."><TabelaDecisao n={dono} espaco={espacoAtual} /></Bloco>}
         </div>}
         {aba === 'quadro' && <Bloco titulo="Quem trabalhou onde"><QuadroAgentes novelos={novelos} trabalhos={trabalhos} espacos={espacos} onRevisar={ex ? undefined : onAbrirEspaco} /></Bloco>}
-        {aba === 'navegador' && t && <Bloco titulo="O que o novelo vê na web">{ex ? <AgenteNavegador passos={passosDoTrabalho(t)} agente={dono?.nome ?? 'Novelo'} rodando={t.status === 'rodando'} /> : <NavegadorDoTrabalho trabalhoId={t.id} />}</Bloco>}
+        {aba === 'navegador' && navT && <Bloco titulo={`O que ${navN?.nome ?? 'o novelo'} vê na web`}>{ex ? <AgenteNavegador passos={passosDoTrabalho(navT)} agente={navN?.nome ?? 'Novelo'} rodando={navT.status === 'rodando'} /> : <NavegadorDoTrabalho trabalhoId={navT.id} />}</Bloco>}
         {!raiz && aba !== 'quadro' && aba !== 'equipe' && <p className="t3 ag-vazio-txt">Chame um novelo num espaço para ver o trabalho aqui.</p>}
       </div>
       {ex && <p className="ag-exemplo-pe t3">Novelos do exemplo: {ex.novelos.map((n) => <span key={n.id} className="ag-ex-n"><Mini n={n} tam={16} />{n.nome}</span>)}</p>}
