@@ -20,6 +20,7 @@ import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
 import { abrirLink } from '../../components/NavDentro';
+import { EsqueletoSessoes } from '../../components/agentes/Esqueleto';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -788,7 +789,7 @@ export function SessoesBody({ id, d }: { id: string; d: DevData }) {
       )}
       {err && <div className="cd-err">{err}</div>}
       <div className="ss-list nodrag nowheel">
-        {busy && !data && <div className="cd-load in" role="status"><span /><span /><span /><small className="ss-lendo">Lendo os ramos no GitHub. Pode levar alguns segundos.</small></div>}
+        {busy && !data && <EsqueletoSessoes n={3} rotulo="Lendo os ramos no GitHub. Pode levar alguns segundos." />}
         {data?.ramos.map((b) => {
           const a = AGENTE[b.agente] ?? AGENTE[''];
           const on = openB === b.nome;

@@ -11,6 +11,7 @@ import { Contas, FontesDados, N8nConexao, McpExtras, MinhaConta } from './Conexo
 import { AvisosPrefs } from '../components/Avisos';
 import { RedeEmpresa } from './RedeEmpresa';
 import { LoginEmpresa } from './LoginEmpresa';
+import { EsqueletoLista } from '../components/agentes/Esqueleto';
 
 const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; hint: string }[] = [
   { id: 'anthropic', name: 'Claude', company: 'Anthropic', keyUrl: 'https://console.anthropic.com/settings/keys', hint: 'sk-ant-…' },
@@ -305,7 +306,7 @@ function Copias() {
         <button className="btn" onClick={async () => { await desktop!.backup.now(); load(); }}><Icon name="plus" />Fazer cópia agora</button>
       </div>
       <div className="bk-list">
-        {list == null && <div className="t3" style={{ padding: 8 }}>Carregando…</div>}
+        {list == null && <EsqueletoLista n={4} rotulo="Lendo as cópias de segurança" />}
         {list?.length === 0 && <div className="t3" style={{ padding: 8 }}>Nenhuma cópia ainda. A primeira é feita ao abrir o app amanhã, ou agora pelo botão acima.</div>}
         {shown?.map((b) => {
           const kind = Object.keys(KIND_LABEL).find((k) => b.file.startsWith(k + '-')) ?? 'dados';

@@ -12,6 +12,7 @@ import { comEstoque, fontesDaCena, valorDaFonte } from '../../data/estoque';
 import type { TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
+import { Esqueleto3D } from '../../components/agentes/Esqueleto';
 
 export const openCena = (id: string) => window.dispatchEvent(new CustomEvent('trama:cena', { detail: { id } }));
 
@@ -151,7 +152,7 @@ const CenaCorpo = memo(function CenaCorpo({ id, data, selected, width, height, d
           <div className="cena-img" style={{ width: imgW, height: imgH }}>
             {d.vivo && <div ref={palco} className="cena-vivo" aria-hidden />}
             {aoVivo && <span className="cena-vivo-tag"><i />AO VIVO</span>}
-            {aoVivo ? null : shot ? <img src={shot.url} alt={d.title} draggable={false} /> : <div className="cena-wait">{err ? 'Não foi possível desenhar o 3D neste computador.' : <><Icon name="cube" size={18} />Montando a cena…</>}</div>}
+            {aoVivo ? null : shot ? <img src={shot.url} alt={d.title} draggable={false} /> : (err ? <div className="cena-wait">Não foi possível desenhar o 3D neste computador.</div> : <Esqueleto3D texto="Montando a cena…" />)}
             {shot && !aoVivo && numbered && anchors.filter((a) => a.n && a.label).map((a) => (
               <u key={a.id} className={`cena-num${a.hi ? ' hi' : ''}`} style={{ left: a.x * imgW, top: a.y * imgH }}>{a.n}</u>
             ))}

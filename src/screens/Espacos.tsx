@@ -12,6 +12,7 @@ import { Avatar, HealthTag, Icon, PersonName } from '../components/ui';
 import { Select } from '../components/Select';
 import { NewSpaceDialog } from './NewSpace';
 import { importarEspaco } from '../components/TrocaEspaco';
+import { EsqueletoEspacos, useDadosProntos } from '../components/agentes/Esqueleto';
 
 export default function Espacos() {
   const spaces = useEspacosVisiveis();
@@ -27,6 +28,7 @@ export default function Espacos() {
   const search = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState(false);
   const [arq, setArq] = useState(false);
+  const pronto = useDadosProntos();
   const nArq = spaces.filter((s) => s.arquivado).length;
   useEffect(() => { if (!nArq) setArq(false); }, [nArq]);
 
@@ -71,9 +73,10 @@ export default function Espacos() {
 
         <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 320px', gap: 24, padding: '0 32px 24px' }}>
           <div style={{ overflow: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16, alignContent: 'start', padding: 2 }}>
-            {list.map((s) => <SpaceCard key={s.id} s={s} pode={canEdit(role)} />)}
+            {!pronto && <EsqueletoEspacos />}
+            {pronto && list.map((s) => <SpaceCard key={s.id} s={s} pode={canEdit(role)} />)}
             {arq && list.length === 0 && <p className="t3" style={{ fontSize: 13 }}>Nenhum espaço arquivado com esses filtros.</p>}
-            {!arq && list.length === 0 && (
+            {pronto && !arq && list.length === 0 && (
               <div className="vazio-casa">
                 <b>{spaces.some((x) => !x.arquivado) ? 'Nada com esses filtros' : 'Nenhum espaço ainda'}</b>
                 {!spaces.some((x) => !x.arquivado) && canEdit(role) && <button className="btn p" onClick={() => setCreating(true)}><Icon name="plus" />Criar o primeiro espaço</button>}

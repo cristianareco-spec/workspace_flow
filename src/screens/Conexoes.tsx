@@ -9,6 +9,7 @@ import { ACCOUNTS, SERVICES } from '../data/services';
 import { ServiceGlyph, useAccounts } from './canvas/EmbedNode';
 import { useTrama } from '../data/store';
 import { abrirLink } from '../components/NavDentro';
+import { EsqueletoLista } from '../components/agentes/Esqueleto';
 
 const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
@@ -142,7 +143,7 @@ export function MinhaConta() {
               </div>
             );
           })}
-          {list === null && <div className="t3">Procurando as IAs instaladas…</div>}
+          {list === null && <EsqueletoLista n={3} rotulo="Procurando as IAs instaladas" />}
           {msg && <div className="t2" style={{ fontSize: 13 }}>{msg}</div>}
           <div className="card cfg-card t2" style={{ fontSize: 12.5, lineHeight: 1.6 }}>
             <b style={{ color: 'var(--text)' }}>E os apps de desktop (Gemini, ChatGPT, Claude)?</b>

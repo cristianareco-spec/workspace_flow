@@ -7,6 +7,7 @@ import { createElement, useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { Icon } from './ui';
 import { desktop } from '../platform';
+import { EsqueletoNavegador } from './agentes/Esqueleto';
 
 type Modo = 'lado' | 'cheio';
 const LS = 'trama:nav:modo';
@@ -42,8 +43,10 @@ export function NavDentro() {
   const primeira = useRef('');
   const [end, setEnd] = useState('');
   const [st, setSt] = useState({ back: false, fwd: false, load: false, titulo: '' });
+  // A primeira página já apareceu? Até lá, o esqueleto da página cobre o espaço em branco.
+  const [abriu, setAbriu] = useState(false);
   useEffect(() => {
-    if (!url) { primeira.current = ''; return; }
+    if (!url) { primeira.current = ''; setAbriu(false); return; }
     setEnd(url);
     if (!primeira.current) { primeira.current = url; return; }
     wv.current?.loadURL(url).catch(() => {});
@@ -61,7 +64,7 @@ export function NavDentro() {
     const sync = () => { try { setEnd(w.getURL()); setSt((s) => ({ ...s, back: w.canGoBack(), fwd: w.canGoForward(), titulo: w.getTitle() })); } catch { /* carregando */ } };
     w.addEventListener('did-navigate', sync); w.addEventListener('did-navigate-in-page', sync); w.addEventListener('dom-ready', sync);
     w.addEventListener('did-start-loading', () => setSt((s) => ({ ...s, load: true })));
-    w.addEventListener('did-stop-loading', () => { setSt((s) => ({ ...s, load: false })); sync(); });
+    w.addEventListener('did-stop-loading', () => { setSt((s) => ({ ...s, load: false })); setAbriu(true); sync(); });
   };
   const atual = () => { try { return wv.current?.getURL() || url; } catch { return url; } };
   const ir = (raw: string) => { const u = normUrl(raw); if (u) { setEnd(u); wv.current?.loadURL(u).catch(() => {}); } };
@@ -75,7 +78,7 @@ export function NavDentro() {
         <form className="navd-end" onSubmit={(e) => { e.preventDefault(); ir(end); }}>
           <Icon name={end.startsWith('https:') ? 'lock' : 'globe'} />
           <input value={end} onChange={(e) => setEnd(e.target.value)} onFocus={(e) => e.target.select()} aria-label="Endereço" spellCheck={false} placeholder="Endereço ou pesquisa" />
-          {st.load && <span className="t3">carregando…</span>}
+          {st.load && <span className="esq-carga" role="status" aria-label="Carregando a página" />}
         </form>
         {temQuadro && <button className="btn g sm" onClick={noQuadro} title="Vira uma Tela ao vivo no quadro, com explicações e treinamento"><Icon name="monitor" />No quadro</button>}
         <button className="btn i g sm" aria-label={modo === 'cheio' ? 'Encolher para o lado' : 'Expandir'} title={modo === 'cheio' ? 'Encolher para o lado' : 'Expandir para a tela toda'} onClick={() => setModo(modo === 'cheio' ? 'lado' : 'cheio')}><Icon name={modo === 'cheio' ? 'panel' : 'fit'} /></button>
@@ -83,6 +86,7 @@ export function NavDentro() {
         <button className="btn i g sm" aria-label="Fechar navegador" onClick={fechar}><Icon name="x" /></button>
       </div>
       {createElement('webview', { ref: liga, src: primeira.current || url, partition: 'persist:trama-navegador', className: 'navd-web' })}
+      {st.load && !abriu && <EsqueletoNavegador sobre style={{ top: 'var(--navd-bar-h, 47px)' }} />}
     </aside>
   );
 }

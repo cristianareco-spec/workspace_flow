@@ -43,7 +43,7 @@ function usePlace(x: number, y: number) {
 }
 
 export type CtxAction =
-  | 'config' | 'edit' | 'open' | 'ai' | 'duplicate' | 'copy' | 'front' | 'back' | 'lock' | 'unlock' | 'library' | 'delete'
+  | 'config' | 'edit' | 'open' | 'ai' | 'comment' | 'duplicate' | 'copy' | 'front' | 'back' | 'lock' | 'unlock' | 'library' | 'delete'
   | 'create' | 'note' | 'paste' | 'templates' | 'all' | 'fit';
 type Item = { a: CtxAction; label: string; icon: IconName; kbd?: string; danger?: boolean } | 'sep';
 
@@ -67,6 +67,7 @@ export function CtxMenu({ x, y, node, count, readOnly, onAct, onColor, onClose }
         ...(!many ? [{ a: 'config', label: 'Configurar card…', icon: 'cog' } as Item, { a: 'edit', label: 'Editar conteúdo', icon: 'type', kbd: 'Enter' } as Item] : []),
         ...(!many && ['step', 'doc', 'image', 'media', 'web'].includes(node.type!) ? [{ a: 'open', label: node.type === 'step' ? 'Abrir o workspace da etapa' : 'Abrir', icon: 'open' } as Item] : []),
         { a: 'ai', label: many ? `Pedir à IA sobre os ${count} itens` : 'Pedir à IA sobre este card', icon: 'spark', kbd: 'Ctrl J' },
+        ...(!many ? [{ a: 'comment', label: 'Comentar', icon: 'comment' } as Item] : []),
         'sep',
         { a: 'duplicate', label: many ? `Duplicar ${count} itens` : 'Duplicar', icon: 'copy', kbd: 'Ctrl D' },
         { a: 'copy', label: 'Copiar', icon: 'stack', kbd: 'Ctrl C' },

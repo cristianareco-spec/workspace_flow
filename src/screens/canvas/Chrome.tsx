@@ -15,6 +15,7 @@ import { KIND, SHAPES, SHAPE_LABEL, STEP_STATUS, type ShapeKind, type Attachment
 import { Select } from '../../components/Select';
 import { SpaceTabs } from '../../components/SpaceTabs';
 import { abrirJanela } from './PipeJanela';
+import { BotaoComentarios } from '../../components/agentes/PainelComentarios';
 
 /* ---------- Barra superior (48px) ---------- */
 export type View = 'mapa' | 'cronograma' | 'trilha' | 'rede';
@@ -66,6 +67,7 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
           ))}
         </span>
         <button className="btn g i" aria-label={`Buscar ${atalho('K')}`} title={`Buscar (${atalho('K')})`} onClick={onSearch}><Icon name="search" /></button>
+        <BotaoComentarios espaco={space.id} />
         <FundoBotao spaceId={space.id} />
         <button className="btn" onClick={onPresent}><Icon name="play" />Apresentar</button>
         <button className="btn p" onClick={onShare}><Icon name="share" />Compartilhar</button>

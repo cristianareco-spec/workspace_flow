@@ -15,6 +15,7 @@ import type { SceneViewer } from '../../three/scene';
 import { comEstoque, fmtQtd, valorDaFonte } from '../../data/estoque';
 import { boardSources, rowsOf } from '../../data/boardData';
 import type { TramaNode } from '../../data/types';
+import { Esqueleto3D } from '../../components/agentes/Esqueleto';
 
 const BUILDINGS = new Set<PropKind>(['predio', 'hospital', 'casa', 'casa_moderna', 'fabrica', 'armazem', 'loja']);
 const TONES: { v: NonNullable<ScenePlat['tone']>; t: string }[] = [
@@ -167,6 +168,7 @@ export function CenaStudio({ data, nodes = [], onChange, onClose, onInsertImage 
       </div>
       <div className="v3-stage">
         <div ref={host} className="bs-gl" />
+        {!ready && !err && <Esqueleto3D texto="Montando a cena 3D…" />}
         {err && <div className="bs-err" role="alert">{err}</div>}
         {!d.items.length && !d.plats.length && <div className="sc-empty">Comece pelas Peças de construção (piso, paredes, telhado) e monte parte por parte. Ou peça à IA: “monte um data center com suporte, processamento, armazenamento e distribuição”.</div>}
 

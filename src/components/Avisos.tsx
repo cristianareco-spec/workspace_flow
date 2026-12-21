@@ -18,6 +18,7 @@ import { desktop, type GhRun } from '../platform';
 import { COM_SERVICES, serviceOf } from '../data/services';
 import { ServiceGlyph } from '../screens/canvas/EmbedNode';
 import { abrirLink } from './NavDentro';
+import { guardarHistorico } from '../data/central';
 
 export type Aviso = {
   id: string; svc: string; title: string; body: string; icon?: string; at: number;
@@ -36,18 +37,26 @@ type St = {
   list: Aviso[]; prefs: AvisoPrefs; lastBySvc: Record<string, number>;
   push: (a: Omit<Aviso, 'id' | 'at'>) => void; dismiss: (id: string) => void; clear: () => void;
   setPrefs: (p: Partial<AvisoPrefs>) => void;
+  /** Central de notificações: os últimos 50 avisos (mesmo os já dispensados da tela) e quando a central foi vista. */
+  historico: Aviso[]; vistoEm: number; marcarVisto: () => void; esquecer: (id: string) => void; limparHistorico: () => void;
 };
 let seq = 0;
+const loadVisto = () => { try { return Number(localStorage.getItem('trama.central.visto')) || 0; } catch { return 0; } };
 export const useAvisos = create<St>((set, get) => ({
   list: [],
   prefs: loadPrefs(),
   lastBySvc: {},
+  historico: [],
+  vistoEm: loadVisto(),
+  marcarVisto: () => { const t = Date.now(); set({ vistoEm: t }); try { localStorage.setItem('trama.central.visto', String(t)); } catch { /* sem espaço */ } },
+  esquecer: (id) => set((s) => ({ historico: s.historico.filter((x) => x.id !== id), list: s.list.filter((x) => x.id !== id) })),
+  limparHistorico: () => set({ historico: [] }),
   push: (a) => {
     const p = get().prefs;
     if (!p.on || p.silencio.includes(a.svc)) return;
     const av: Aviso = { ...a, id: `av${Date.now().toString(36)}${seq++}`, at: Date.now() };
     // Mesma conversa de novo: troca o cartão em vez de empilhar.
-    set((s) => ({ list: [av, ...s.list.filter((x) => !(x.svc === av.svc && x.title === av.title))].slice(0, 6), lastBySvc: { ...s.lastBySvc, [a.svc]: av.at } }));
+    set((s) => ({ list: [av, ...s.list.filter((x) => !(x.svc === av.svc && x.title === av.title))].slice(0, 6), lastBySvc: { ...s.lastBySvc, [a.svc]: av.at }, historico: guardarHistorico(s.historico, av, 50) }));
     if (p.som) ding();
     // trama em segundo plano: também avisa pelo sistema.
     if (desktop && !document.hasFocus() && 'Notification' in window) {
@@ -94,6 +103,8 @@ const N8N = { id: 'n8n', name: 'n8n', color: '#EA4B71', svg: '<circle cx="4.5" c
 const TRAMA = { id: 'trama', name: 'Lembrete', color: '#5B6CF0', svg: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9 2.5h6"/>' };
 const CRM = { id: 'crm', name: 'CRM', color: '#F0603C', svg: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>' };
 const svcOf = (id: string) => (id === 'github' ? GH : id === 'n8n' ? N8N : id === 'trama' ? TRAMA : id === 'crm' ? CRM : serviceOf(id));
+/** Nome do serviço do aviso (para a central de notificações). */
+export const nomeDoServico = (id: string) => svcOf(id)?.name;
 const isSys = (id: string) => id === 'github' || id === 'n8n' || id === 'trama' || id === 'crm';
 const SYS_ICON: Record<string, 'cpu' | 'clock' | 'flag'> = { trama: 'clock', crm: 'flag' };
 

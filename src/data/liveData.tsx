@@ -8,6 +8,7 @@ import { useNodesStore, useReactFlow, type NodesStore } from '@xyflow/react';
 import { BOARD_METRICS, boardResult, rowsOf } from './boardData';
 import { desktop, type DataProvider, type DataResult, type DataSrc } from '../platform';
 import type { TramaNode, WidgetData, WidgetKind } from './types';
+import { EsqueletoGrafico } from '../components/agentes/Esqueleto';
 
 export const PROVIDERS: { id: DataProvider; label: string; color: string }[] = [
   { id: 'quadro', label: 'Do quadro', color: '#0F766E' },
@@ -134,9 +135,14 @@ export function LiveBadge({ d, st }: { d: WidgetData; st: ReturnType<typeof useL
   if (d.src.p === 'quadro') return <span className={`wg-live ${live ? 'live' : st.state}`} title={st.msg} style={{ ['--src' as string]: p?.color }}><i />{live ? 'Do quadro' : 'Sem base'}</span>;
   const title0 = live ? `Dados reais de ${p?.label}${d.src.contaNome ? ` · ${d.src.contaNome}` : ''}` : st.msg || (d.live ? `Última cópia de ${hhmm(d.live.at)}` : 'Ainda sem dados reais');
   const title = title0;
+  // Primeira busca (ainda sem nenhuma cópia real): o formato do gráfico cobre os números de exemplo.
+  const primeira = st.state === 'carregando' && !d.live;
   return (
-    <span className={`wg-live ${st.state}`} title={title} style={{ ['--src' as string]: p?.color }}>
-      <i />{live ? `AO VIVO · ${p?.label}` : st.state === 'carregando' ? 'Buscando…' : st.state === 'erro' ? `${p?.label}: sem acesso` : d.live ? `Cópia ${hhmm(d.live.at)}` : `${p?.label} · exemplo`}
-    </span>
+    <>
+      {primeira && <EsqueletoGrafico sobre tipo={d.kind === 'linha' ? 'linha' : 'barras'} />}
+      <span className={`wg-live ${st.state}`} title={title} style={{ ['--src' as string]: p?.color }}>
+        <i />{live ? `AO VIVO · ${p?.label}` : st.state === 'carregando' ? 'Buscando…' : st.state === 'erro' ? `${p?.label}: sem acesso` : d.live ? `Cópia ${hhmm(d.live.at)}` : `${p?.label} · exemplo`}
+      </span>
+    </>
   );
 }

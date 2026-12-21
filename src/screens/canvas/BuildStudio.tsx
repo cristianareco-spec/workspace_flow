@@ -22,6 +22,7 @@ const cropOptions = (withNone = true) => [
   ...(withNone ? [{ value: 'nenhuma' as Crop, label: CROPS.nenhuma }] : []),
 ];
 import type { Viewer } from '../../three/engine';
+import { Esqueleto3D } from '../../components/agentes/Esqueleto';
 
 type Tab = 'projeto' | 'orcamento';
 const FRAME_COLOR_LABEL: Record<FrameColor, string> = { galvanizado: 'Galvanizado', preto: 'Preto', branco: 'Branco', grafite: 'Grafite', verde: 'Verde', madeira: 'Madeira' };
@@ -181,6 +182,7 @@ export function BuildStudio({ data, startTab = 'projeto', dark, onChange, onClos
 
       <div className="v3-stage bs-stage">
         <div ref={host} className="bs-gl" />
+        {!ready && !err && <Esqueleto3D texto="Montando a estrutura 3D…" />}
         {err && <div className="bs-err" role="alert">{err}</div>}
 
         <aside className="v3-panel left bs-params" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>

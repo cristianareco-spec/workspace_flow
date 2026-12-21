@@ -18,6 +18,7 @@ import { boardToN8n, flowOf, isTrigger, metaOf, n8nToBoard, plainExpr, stepSumma
 import { useCanvasActions, useCanvasUI } from './context';
 import { lnVar } from './nodes2';
 import { abrirLink } from '../../components/NavDentro';
+import { EsqueletoLista } from '../../components/agentes/Esqueleto';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const errMsg = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -300,7 +301,7 @@ export function N8nBody({ id, d, w }: { id: string; d: DevData; w: number }) {
       <div className="au-pick nodrag nowheel" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
         <input className="sp-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar automação" aria-label="Buscar automação" onKeyDown={(e) => e.stopPropagation()} />
         <div className="au-list">
-          {!list && <span className="t3">Lendo as automações…</span>}
+          {!list && <EsqueletoLista n={4} compacto rotulo="Lendo as automações" />}
           {list && !shown.length && <span className="t3">Nenhuma automação. Desenhe os passos no quadro e clique em Enviar para o n8n.</span>}
           {shown.map((x) => (
             <button key={x.id} className="au-row" onClick={() => quiet({ wfId: x.id, wfName: x.name, title: x.name, wfActive: x.active })}>

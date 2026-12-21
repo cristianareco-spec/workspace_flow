@@ -109,5 +109,14 @@ export const ICONS = {
   'shrink': '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"></path>',
   'sigma': '<path d="M18 4H6l6 8-6 8h12"></path>',
   'select': '<rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="m9 11 3 3 3-3"></path>',
+  'git-commit': '<circle cx="12" cy="12" r="3"></circle><line x1="3" x2="9" y1="12" y2="12"></line><line x1="15" x2="21" y1="12" y2="12"></line>',
+  'git-branch': '<line x1="6" x2="6" y1="3" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path>',
+  'git-merge': '<circle cx="18" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><path d="M6 21V9a9 9 0 0 0 9 9"></path>',
+  'chevron-down': '<path d="m6 9 6 6 6-6"></path>',
+  'chevron-right': '<path d="m9 18 6-6-6-6"></path>',
+  'bell': '<path d="M10.268 21a2 2 0 0 0 3.464 0"></path><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"></path>',
+  'comment': '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path><path d="M7 11h10"></path><path d="M7 15h6"></path><path d="M7 7h8"></path>',
+  'chev-l': '<path d="m15 18-6-6 6-6"></path>',
+  'reply': '<path d="M20 18v-2a4 4 0 0 0-4-4H4"></path><path d="m9 17-5-5 5-5"></path>',
 } as const;
 export type IconName = keyof typeof ICONS;

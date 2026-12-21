@@ -14,6 +14,7 @@ import { PIN_COLOR, PIN_ICON, PIN_LABEL } from './nodes2';
 import type { LabelMode, Viewer } from '../../three/engine';
 import type { HouseSpec, UtilKind } from '../../three/house';
 import { HOUSE3D_DEFAULT, HouseSide, ROOF_KINDS, ROOF_MATS, STYLES_3D, isOutdoor, zoneColor, type House3D, type SideRoom } from './HouseSide';
+import { Esqueleto3D } from '../../components/agentes/Esqueleto';
 
 /* ---------- Cores fixas (a imagem exportada não conhece as variáveis CSS) ---------- */
 const LN: Record<ColorName, string> = { amarelo: '#C99A06', laranja: '#E07020', rosa: '#D6336C', roxo: '#7C5CE0', azul: '#3D6FE0', verde: '#1F9D57', cinza: '#8A8F98', branco: '#B5B9C0' };
@@ -435,7 +436,7 @@ export function View3D({ nodes, onClose, onUpdate, onInsert }: {
           </div>
         ) : real ? (
           <div className="v3-real" ref={realHost}>
-            {!realReady && !realErr && <div className="v3-empty"><span>Preparando a cena realista…</span></div>}
+            {!realReady && !realErr && <Esqueleto3D icone="cube" texto="Preparando a cena realista…" />}
             {realErr && <div className="v3-empty"><b>3D realista indisponível</b><span>{realErr}</span></div>}
             {realReady && (
               <div className="v3-util" role="tablist" aria-label="Instalações" onPointerDown={(e) => e.stopPropagation()}>

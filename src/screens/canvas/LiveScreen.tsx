@@ -12,6 +12,7 @@ import { ManualSistema } from './ManualSistema';
 import { Boletim } from './Boletim';
 import { compararSistema, concluir, marcarFora, quemSaiu, referencia, resumoBoletim, vazio, type Conferida } from '../../data/boletim';
 import type { TelaSis } from '../../data/types';
+import { EsqueletoNavegador } from '../../components/agentes/Esqueleto';
 
 /** Nome do sistema para o manual: o nome que a pessoa deu ao elemento ou, se não deu, o endereço do sistema. */
 const nomeSistema = (titulo: string, telas: TelaSis[]) => { if (titulo && titulo !== 'Tela ao vivo') return titulo; try { return new URL(telas[0]?.url ?? '').hostname.replace(/^www\./, ''); } catch { return 'Sistema'; } };
@@ -723,7 +724,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
         <form className="live-omni" onSubmit={(e) => { e.preventDefault(); go(omni); omniRef.current?.blur(); }}>
           <Icon name={liveUrl.startsWith('https:') ? 'lock' : 'globe'} />
           <input ref={omniRef} value={omni} onChange={(e) => setOmni(e.target.value)} onFocus={(e) => e.target.select()} placeholder="Digite o endereço do sistema ou pesquise" aria-label="Endereço" spellCheck={false} />
-          {cur?.loading && <span className="t3" style={{ fontSize: 11 }}>carregando…</span>}
+          {cur?.loading && <span className="esq-carga" role="status" aria-label="Carregando a página" />}
         </form>
         {explain && (
           <>
@@ -761,6 +762,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
             }) : tab?.thumb ? <img src={tab.thumb} alt={tab.title} /> : (
               <div className="web-empty"><Icon name="monitor" className="lg" /><span>A tela ao vivo funciona no app de desktop do trama.</span></div>
             )}
+            {desktop && cur?.loading && cur.wc == null && <EsqueletoNavegador sobre style={{ zIndex: 2 }} />}
             {explain && notes.map((n, i) => {
               const m = markOf(n);
               return m ? <div key={n.id} className={`live-mark${sel === n.id ? ' on' : ''}`} style={{ left: m.x - 3, top: m.y - 3, width: m.w + 6, height: m.h + 6, zIndex: 3 }}><b>{i + 1}</b></div> : null;

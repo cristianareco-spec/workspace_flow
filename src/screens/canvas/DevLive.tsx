@@ -15,6 +15,7 @@ import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
 import { lnVar } from './nodes2';
 import { abrirLink } from '../../components/NavDentro';
+import { EsqueletoLista, EsqueletoTerminal } from '../../components/agentes/Esqueleto';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const base = (p?: string) => (p ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '';
@@ -40,8 +41,10 @@ const THEME = {
 function XTerm({ id, fontSize }: { id: string; fontSize: number }) {
   const host = useRef<HTMLDivElement>(null);
   const termRef = useRef<{ t: Terminal; fit: FitAddon } | null>(null);
+  const [pronto, setPronto] = useState(false);
   useEffect(() => {
     if (!host.current || !desktop?.term) return;
+    setPronto(false);
     const t = new Terminal({ fontSize, fontFamily: '"Geist Mono Variable", Consolas, "Courier New", monospace', theme: THEME, cursorBlink: true, scrollback: 8000, convertEol: false });
     const fit = new FitAddon();
     t.loadAddon(fit);
@@ -51,7 +54,7 @@ function XTerm({ id, fontSize }: { id: string; fontSize: number }) {
     const off = desktop.term.onData((tid, d) => { if (tid !== id) return; if (ready) t.write(d); else queue.push(d); });
     const fitNow = () => { try { fit.fit(); TAMANHO.set(id, { cols: t.cols, rows: t.rows }); desktop!.term.resize(id, t.cols, t.rows); } catch { /* ainda sem tamanho */ } };
     fitNow();
-    void desktop.term.attach(id).then((s) => { if (s.buffer) t.write(s.buffer); else queue.forEach((d) => t.write(d)); ready = true; fitNow(); });
+    void desktop.term.attach(id).then((s) => { if (s.buffer) t.write(s.buffer); else queue.forEach((d) => t.write(d)); ready = true; setPronto(true); fitNow(); }, () => setPronto(true));
     const sub = t.onData((d) => desktop!.term.write(id, d));
     const ro = new ResizeObserver(() => fitNow());
     ro.observe(host.current);
@@ -64,7 +67,7 @@ function XTerm({ id, fontSize }: { id: string; fontSize: number }) {
     r.t.options.fontSize = fontSize;
     try { r.fit.fit(); desktop?.term.resize(id, r.t.cols, r.t.rows); } catch { /* */ }
   }, [fontSize, id]);
-  return <div ref={host} className="term-host nodrag nowheel nopan" onMouseDown={stop} onDoubleClick={stop} onWheel={stop} />;
+  return <div ref={host} className="term-host nodrag nowheel nopan" style={{ position: 'relative' }} onMouseDown={stop} onDoubleClick={stop} onWheel={stop}>{!pronto && <EsqueletoTerminal sobre />}</div>;
 }
 
 /** Tamanho atual de cada terminal na tela, para o programa já nascer na medida certa (sem primeira pintura embaralhada). */
@@ -397,7 +400,7 @@ export function GithubBody({ id, d, w }: { id: string; d: DevData; w: number }) 
       {err && <div className="term-err">{err}</div>}
       <div className="gh-list nowheel">
         {prs.length === 0 && connected && rp && !busy && <p className="t3">Nenhum pull request neste repositório.</p>}
-        {busy && prs.length === 0 && <p className="t3">Lendo os pull requests…</p>}
+        {busy && prs.length === 0 && <EsqueletoLista n={3} avatar rotulo="Lendo os pull requests" />}
         {prs.map((p) => (
           <button key={p.number} className="gh-pr nodrag" onClick={() => openUrl(p.url)} onDoubleClick={stop} title="Abrir no navegador do trama">
             <span className="gh-n">#{p.number}</span>

@@ -16,6 +16,7 @@ import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
 import { ExpandBtn } from './CodeCards';
 import { abrirLink } from '../../components/NavDentro';
+import { EsqueletoLista, EsqueletoSessoes, EsqueletoTabela } from '../../components/agentes/Esqueleto';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -199,7 +200,7 @@ export function AmbientesBody({ id, d }: { id: string; d: DevData }) {
       {err && <div className="cd-err">{err}</div>}
       {data?.erros.map((e) => <div key={e} className="cd-err">{e}</div>)}
       <div className="ss-list nodrag nowheel">
-        {busy && !data && <div className="cd-load in"><span /><span /><span /></div>}
+        {busy && !data && <EsqueletoSessoes n={3} rotulo="Lendo os ambientes" />}
         {data?.ambientes.map((e) => {
           const k = ENV_KIND[e.tipo], s = ESTADO[e.estado], on = openE === e.id;
           return (
@@ -313,14 +314,14 @@ export function BancoBody({ id, d }: { id: string; d: DevData }) {
               <Icon name="grid" size={12} /><span className="ell">{t.esquema === 'public' ? t.tabela : key}</span>{!t.rls && <i className="db-warn" title="RLS desligado: qualquer pessoa com a chave pública pode ler esta tabela">!</i>}<small>{t.linhas > 999 ? `${Math.round(t.linhas / 100) / 10} mil` : t.linhas}</small>
             </button>
           ); })}
-          {!tabs.length && <div className="fx-empty">{real && d.sbRef ? 'Lendo as tabelas…' : 'Escolha um projeto.'}</div>}
+          {!tabs.length && (real && d.sbRef ? <EsqueletoLista n={5} compacto rotulo="Lendo as tabelas" /> : <div className="fx-empty">Escolha um projeto.</div>)}
         </div>
         <div className="db-data">
           <div className="db-grid">
             {rows && rows.colunas.length ? (
               <table><thead><tr>{rows.colunas.map((c) => <th key={c}>{c}</th>)}</tr></thead>
                 <tbody>{rows.linhas.map((l, i) => <tr key={i}>{l.map((v, j) => <td key={j} className={v == null ? 'nul' : ''} title={v ?? 'vazio'}>{v ?? 'vazio'}</td>)}</tr>)}</tbody></table>
-            ) : <div className="fx-empty">{busy ? 'Buscando…' : rows ? 'Sem linhas.' : 'Clique numa tabela para ver as linhas.'}</div>}
+            ) : busy ? <EsqueletoTabela linhas={6} colunas={4} /> : <div className="fx-empty">{rows ? 'Sem linhas.' : 'Clique numa tabela para ver as linhas.'}</div>}
           </div>
           {info && <div className="db-info">{info}</div>}
           <div className="db-sql">
