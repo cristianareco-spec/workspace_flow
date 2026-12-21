@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.39 — Beta de verdade (beta, em preparo)
+## 0.39 — Beta de verdade (beta, publicada)
 
 Feito:
 - Conta nova por computador: dados de teste antigos vão para backups e o app começa limpo; a conta nova segue nas atualizações.

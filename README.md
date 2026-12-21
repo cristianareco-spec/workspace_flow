@@ -616,7 +616,7 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
-## Beta de verdade: conta nova, programas achados e nada de exemplo (0.39, beta, em preparo)
+## Beta de verdade: conta nova, programas achados e nada de exemplo (0.39, beta, publicada)
 
 - **Conta nova por computador** (`electron/main.cjs`, `electron/preload.cjs`, `src/data/store.ts`): dados no formato antigo (antes da versão 2) eram de teste. Na primeira abertura da 0.39 eles vão inteiros para `backups/antes-da-conta-nova-<data>.json` e o app começa do zero. A conta ganha um código (`conta.id`, em Ajustes → Perfil) e continua de uma atualização para outra. Instalação nova também começa limpa.
 - **Nada de exemplo no app instalado** (`COM_EXEMPLOS = config.demo && !desktop`): espaços, pessoas e atividade de demonstração, "Ver um aviso de exemplo", "Ver com dados de exemplo" do CRM e os arquivos de exemplo dos cards de código só existem na versão web de demonstração. Modelos prontos chegam com a estrutura e sem dados inventados (`src/screens/canvas/semExemplos.ts`: fases sem cards, CRM e Notion sem linhas, gráficos sem números). Widgets que a IA cria nascem vazios (`WIDGET_EMPTY`).
