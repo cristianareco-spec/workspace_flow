@@ -137,3 +137,7 @@ Itens **parciais**, com o motivo na tabela:
 - boas-vindas (GitHub e Conversas não são marcados sozinhos).
 
 Nenhum item ficou **não feito**.
+
+## PR
+
+https://github.com/cristianareco-spec/workspace_flow/pull/3 (ramo `claude/affectui-integracao`).
