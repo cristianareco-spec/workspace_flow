@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.36 — Novelos em equipe, plano visível e Fiscal revisor (em preparo, não publicada)
+## 0.36 — Novelos em equipe, plano visível e Fiscal revisor (publicada na 0.36.0)
 
 - Equipe: um novelo passa parte do trabalho para outro, com contrato menor (só o que os dois podem) e o mesmo orçamento.
 - Plano visível no card, com passos marcados.
