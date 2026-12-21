@@ -225,9 +225,9 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.38 — Uso de verdade (em preparo, não publicada)
+## 0.38 — Uso de verdade (publicada)
 
-Feito (no ramo de desenvolvimento):
+Feito:
 - Acompanhamento dos novelos nas abas do card do quadro (só com dados reais); painel "Acompanhar" e exemplo falso removidos.
 - Página Novelos usa a largura do monitor, com coluna "Criar" ao lado em telas grandes.
 - Escolha do modelo da IA por novelo (Opus, Sonnet, Haiku, Fable ou outro).

@@ -616,7 +616,7 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
-## Uso de verdade: novelos no quadro, modelo da IA e avisos limpos (0.38, em preparo)
+## Uso de verdade: novelos no quadro, modelo da IA e avisos limpos (0.38, publicada)
 
 - **Acompanhamento no card do novelo** (`src/data/abasNovelo.ts`, `canvas/NoveloNode.tsx`): as vistas Linha do tempo, Navegador, Equipe, Tempo e Trava moram no card do quadro, em abas. Cada aba só aparece quando o trabalho tem o que mostrar; ao abrir uma vista larga, o card cresce ali mesmo. O painel "Acompanhar" da página Novelos e o exemplo falso (`src/demo/novelosExemplo.ts`) saíram.
 - **Página Novelos larga**: usa a largura do monitor; em telas de 1400 px ou mais, "Criar" fica numa coluna ao lado. Mostra só o que é real (pedidos esperando você, equipe, últimos trabalhos); modelos "em breve" ficam escondidos.
