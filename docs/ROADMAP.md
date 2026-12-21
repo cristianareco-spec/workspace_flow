@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.34 — Pipes no quadro + exportar o espaço como página + modelos de software (em preparo, não publicada)
+## 0.34 — Pipes no quadro + exportar o espaço como página + modelos de software (publicada na 0.34.0)
 
 - Pipes soltos no quadro: fases como raias, cards como elementos que andam de fase, termômetro de gargalo e problema, pipes ligados por seta.
 - Card em pop-up (médio ou grande): propriedades do pipe com fórmulas, @menção com foto, subtarefas, caminho, conexões e workspace próprio.
