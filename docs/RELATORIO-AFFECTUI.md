@@ -47,7 +47,7 @@ O exemplo do painel dos Novelos é a equipe fictícia Bolota, Pena, Faro, Lupa e
 | agent-board | Acompanhar → aba **Quadro**: quem trabalhou em qual espaço, com o caminho para revisar. | `Equipe.tsx` (`QuadroAgentes`), `quadroAgentes` | `affectui/agent-board.png` | feito |
 | agent-island | Topo central do app, em qualquer tela, quando um novelo trabalha ou espera: a pílula abre os últimos passos com Deixar / Não deixar / **Parar** / Ver no quadro / Acompanhar. | `components/agentes/IlhaNovelo.tsx`, `App.tsx` | `affectui/agent-island.png` | **parcial**: não tem "Pausar" porque o motor dos novelos não pausa. Parar existe. |
 | agent-cursors (acompanhar a IA construindo) | Espaços → abrir um espaço → vista **Mapa**, com um novelo trabalhando: o cursor na cor do novelo vai até o último card que ele mexeu, com o nome e a frase do passo sendo digitada. | `components/agentes/CursoresNovelos.tsx`, `alvosDosCursores`, `CanvasScreen.tsx` | `affectui/agent-cursors.png` | feito |
-| agent-issue-stack (notificações) | Menu → **Notificações** (sino com contador): avisos e novelos que esperam você numa pilha que vira de cartão em cartão, com prioridade e ação ("Ver execução"…). | `CentralNotificacoes.tsx`, `data/central.ts`, `Avisos.tsx` (histórico), `Shell.tsx` | `affectui/agent-issue-stack.png` | **parcial**: o sino fica no menu lateral; dentro do quadro (tela cheia) não há sino próprio. |
+| agent-issue-stack (notificações) | Sino em dois lugares, com contador: Menu → **Notificações**, e no quadro, o **sino na barra do topo** (ao lado de Comentários), que abre o painel logo embaixo. Avisos e novelos que esperam você numa pilha que vira de cartão em cartão, com prioridade e ação ("Ver execução"…). Esc ou clique fora fecham. | `CentralNotificacoes.tsx` (`BotaoNotificacoes`), `data/central.ts`, `Avisos.tsx` (histórico), `Shell.tsx`, `Chrome.tsx`, `App.tsx` | `affectui/agent-issue-stack.png`, `affectui/agent-issue-stack-quadro.png` | feito |
 | comment-thread | No quadro: botão direito em um card → **Comentar**, ou o ponto de comentário no card. Responder, @menção, resolver e "/editar" (pede à IA). | `ComentarioThread.tsx`, `data/comentarios.ts`, `comentariosStore.ts` (adaptado do MIT) | `affectui/comment-thread.png` | feito |
 | comments-panel ("comentários em qualquer lugar") | No quadro: botão **Comentários** no topo (com contador). Filtros Todos / Abertos / Meus / Menções e foco no card. | `PainelComentarios.tsx`, `MarcasComentarios.tsx`, `Chrome.tsx`, `CardMenu.tsx` | `affectui/comments-panel.jpg` | **parcial**: vale para os elementos do quadro (e o espaço inteiro). As telas fora do quadro (Pessoas, Ajustes…) ainda não aceitam comentário. O tipo `tela` já existe nos dados. |
 | commit-trail | Card **Sessões dos agentes** → coluna da direita → aba **Commits** → **Trilha**: tipo da mudança, autor e agente (pela linha Co-Authored-By); cada merge guarda dentro os commits do ramo. Lê o git só para leitura (`sessoes:commits`, `execFile` sem shell). | `CommitsSessao.tsx`, `data/commits.ts`, `electron/sessoes.cjs`, `preload.cjs`, `platform.ts` | `affectui/commit-trail.png` | feito |
@@ -126,12 +126,11 @@ Itens **feitos**:
 - linha do tempo, repasses, árvore, tripulação, frota, organograma;
 - voltas, ramos (nos dois lugares), estados, bancada, fila, divisão do tempo, cascata, esperando você, aprovações;
 - árvore, tabela e caminho da decisão;
-- quadro dos agentes, cursores, trilha de commits;
+- quadro dos agentes, cursores, trilha de commits, notificações (menu e quadro);
 - gráficos, chão de gradiente com a correção da abertura, esqueletos.
 
 Itens **parciais**, com o motivo na tabela:
 - ilha (sem pausar);
-- notificações (sino fora do quadro);
 - comentários (só no quadro);
 - navegador do agente (cursor estimado);
 - boas-vindas (GitHub e Conversas não são marcados sozinhos).

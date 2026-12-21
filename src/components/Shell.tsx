@@ -13,7 +13,7 @@ import { spaceDot, useOpenTabs } from './SpaceTabs';
 import { useChatUI } from './ChatDock';
 import { useConversas } from './Conversas';
 import { useIntegrar } from '../screens/Integrar';
-import { CentralNotificacoes, useCentral, useContagemCentral } from './agentes/CentralNotificacoes';
+import { useCentral, useContagemCentral } from './agentes/CentralNotificacoes';
 
 const NAV: [string, IconName, string][] = [
   ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Novelos', 'spark', '/novelos'], ['Pessoas', 'users', '/pessoas'],
@@ -54,6 +54,7 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
   const comOpen = useConversas((s) => s.open);
   const unread = useConversas((s) => Object.values(s.unread).reduce((a, b) => a + b, 0));
   const centralAberta = useCentral((s) => s.aberta);
+  const centralAncora = useCentral((s) => s.ancora);
   const novidades = useContagemCentral();
   const [wide, setWide] = useState(() => localStorage.getItem('trama.barra') !== '0');
   const [openSub, setOpenSub] = useState(true);
@@ -103,7 +104,7 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
           <Item icon="spark" label="Conversar com a IA" wide={wide} on={chatOpen} onClick={() => useChatUI.getState().toggle()} />
           <Item icon="chat" label="Conversas (WhatsApp, Slack…)" wide={wide} on={comOpen} badge={unread || undefined} onClick={() => useConversas.getState().toggle()} />
           <Item icon="plug" label="Integrações" wide={wide} onClick={() => useIntegrar.getState().show()} />
-          <span data-central-sino style={{ display: 'contents' }}><Item icon="bell" label="Notificações" wide={wide} on={centralAberta} badge={novidades || undefined} onClick={() => useCentral.getState().alternar()} /></span>
+          <span data-central-sino style={{ display: 'contents' }}><Item icon="bell" label="Notificações" wide={wide} on={centralAberta && centralAncora === 'menu'} badge={novidades || undefined} onClick={() => useCentral.getState().alternar(undefined, 'menu')} /></span>
           <div className="sb-sec" style={{ marginTop: 'auto' }}>{wide ? 'OUTROS' : '·'}</div>
           {OTHER.map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} />)}
         </LayoutGroup>
@@ -120,7 +121,6 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
           {wide && <button className="sb-out" onClick={signOut} title="Sair e trocar de pessoa" aria-label="Sair"><Icon name="lock" size={15} /></button>}
         </div>
       </motion.nav>
-      <CentralNotificacoes />
       <motion.main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}
         initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: [0.2, 0, 0, 1] }}>
         {children}

@@ -1,5 +1,5 @@
 /**
- * Central de notificações: o sino da barra lateral abre uma pilha de cartões (um em cima, os
+ * Central de notificações: o sino da barra lateral (ou o da barra do quadro) abre uma pilha de cartões (um em cima, os
  * outros empilhados atrás), com setas e passagem automática que para ao passar o mouse, ao focar
  * e com "reduzir movimento". Junta o histórico de avisos (últimos 50) e os trabalhos de Novelos
  * que esperam a pessoa (só leitura). Regras de tipo, prioridade e ordem em src/data/central.ts.
@@ -15,10 +15,25 @@ import { useTrama } from '../../data/store';
 import { nomeDoServico, openAviso, useAvisos } from '../Avisos';
 import { ROTULO_PRIORIDADE, ROTULO_TIPO, anterior, haQuanto, montarCentral, proximo, type ItemCentral, type TipoItem } from '../../data/central';
 
-export const useCentral = create<{ aberta: boolean; alternar: (v?: boolean) => void }>((set) => ({
+/** ancora: de onde o painel abre. 'menu' = ao lado da barra lateral; 'topo' = embaixo do sino da barra do quadro. */
+type Ancora = 'menu' | 'topo';
+export const useCentral = create<{ aberta: boolean; ancora: Ancora; alternar: (v?: boolean, ancora?: Ancora) => void }>((set) => ({
   aberta: false,
-  alternar: (v) => set((s) => ({ aberta: v ?? !s.aberta })),
+  ancora: 'menu',
+  alternar: (v, ancora) => set((s) => ({ aberta: v ?? !s.aberta, ...(ancora ? { ancora } : {}) })),
 }));
+
+/** Sino com o número de novidades, para barras que não têm o menu lateral (ex.: o quadro). */
+export function BotaoNotificacoes() {
+  const n = useContagemCentral();
+  const on = useCentral((s) => s.aberta && s.ancora === 'topo');
+  return (
+    <button data-central-sino className={`btn g i cm-botao ct-sino${on ? ' on' : ''}`} aria-pressed={on} aria-label={`Notificações${n ? `, ${n} novas` : ''}`}
+      title={n ? `Notificações: ${n} ${n === 1 ? 'nova' : 'novas'}` : 'Notificações'} onClick={() => useCentral.getState().alternar(undefined, 'topo')}>
+      <Icon name="bell" />{n > 0 && <span className="cm-botao-n ct-sino-n">{n > 99 ? '99+' : n}</span>}
+    </button>
+  );
+}
 
 const ICONE: Record<TipoItem, IconName> = { mensagem: 'chat', deploy: 'cpu', automacao: 'conn', lembrete: 'clock', crm: 'flag', pergunta: 'alert', revisao: 'ok' };
 const PASSO_MS = 6000;
@@ -66,6 +81,7 @@ function Cartao({ it, agora, onAgir, onDispensar }: { it: ItemCentral; agora: nu
 /** Painel da central (pilha de cartões). Renderize uma vez; abre pelo sino (useCentral). */
 export function CentralNotificacoes() {
   const aberta = useCentral((s) => s.aberta);
+  const ancora = useCentral((s) => s.ancora);
   const alternar = useCentral((s) => s.alternar);
   const itens = useItensCentral();
   const historico = useAvisos((s) => s.historico);
@@ -102,8 +118,11 @@ export function CentralNotificacoes() {
       const t = e.target as HTMLElement;
       if (!caixa.current?.contains(t) && !t.closest?.('[data-central-sino]')) alternar(false);
     };
+    // Esc fecha mesmo com o foco fora do painel (no quadro o foco fica no canvas).
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !caixa.current?.contains(e.target as Node)) alternar(false); };
     window.addEventListener('pointerdown', fora, true);
-    return () => window.removeEventListener('pointerdown', fora, true);
+    window.addEventListener('keydown', esc);
+    return () => { window.removeEventListener('pointerdown', fora, true); window.removeEventListener('keydown', esc); };
   }, [aberta, alternar]);
 
   const vai = (d: 1 | -1) => { setDir(d); setI((x) => (d === 1 ? proximo(Math.min(x, n - 1), n) : anterior(Math.min(x, n - 1), n))); };
@@ -119,8 +138,8 @@ export function CentralNotificacoes() {
   return (
     <AnimatePresence>
       {aberta && (
-        <motion.div ref={caixa} className="ct-painel float" role="dialog" aria-label="Central de notificações" tabIndex={-1}
-          initial={reduce ? { opacity: 0 } : { opacity: 0, x: -12, scale: 0.98 }} animate={{ opacity: 1, x: 0, scale: 1 }} exit={reduce ? { opacity: 0 } : { opacity: 0, x: -12, scale: 0.98 }}
+        <motion.div ref={caixa} className={`ct-painel float${ancora === 'topo' ? ' topo' : ''}`} role="dialog" aria-label="Central de notificações" tabIndex={-1}
+          initial={reduce ? { opacity: 0 } : { opacity: 0, ...(ancora === 'topo' ? { y: -8 } : { x: -12 }), scale: 0.98 }} animate={{ opacity: 1, x: 0, y: 0, scale: 1 }} exit={reduce ? { opacity: 0 } : { opacity: 0, ...(ancora === 'topo' ? { y: -8 } : { x: -12 }), scale: 0.98 }}
           transition={{ type: 'spring', stiffness: 460, damping: 36 }}
           onMouseEnter={() => setPausa(true)} onMouseLeave={() => setPausa(false)}
           onFocus={(e) => { if (e.target !== caixa.current) setPausa(true); }} onBlur={() => setPausa(false)}

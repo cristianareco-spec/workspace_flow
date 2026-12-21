@@ -179,6 +179,9 @@
   position: fixed; left: calc(var(--side-w, 68px) + 12px); top: clamp(80px, 28vh, 320px); z-index: 950; width: 360px; max-width: calc(100vw - var(--side-w, 68px) - 24px);
   padding: 12px 12px 10px; border-radius: 16px; display: flex; flex-direction: column; gap: 10px; outline: none;
 }
+.ct-painel.topo { left: auto; right: 12px; top: 58px; max-width: calc(100vw - 24px); }
+/* Sino da barra do quadro: só o ícone, com o número no canto. */
+.ct-sino .ct-sino-n { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 9.5px; line-height: 16px; box-shadow: 0 0 0 2px var(--surface); }
 .ct-hd { display: flex; align-items: center; gap: 8px; padding: 0 0 0 4px; }
 .ct-hd b { font-size: 14px; }
 .ct-pos { font: 500 11px var(--mono); color: var(--text-3); }
