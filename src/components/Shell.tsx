@@ -29,7 +29,9 @@ const SPRING = { type: 'spring', stiffness: 380, damping: 34 } as const;
 function Item({ icon, label, to, wide, on, badge, onClick, end }: { icon: IconName; label: string; to?: string; wide: boolean; on?: boolean; badge?: number; onClick?: () => void; end?: boolean }) {
   const body = (active: boolean) => (
     <>
-      {active && <motion.i className="sb-on" layoutId="sb-on" transition={SPRING} />}
+      {/* só as telas trocam o marcador animado; um painel aberto (Comentários, Conversas) tem o seu, sem layoutId
+          (dividir o layoutId deixava o marcador preso no painel depois de fechar) */}
+      {active && (to ? <motion.i className="sb-on" layoutId="sb-on" transition={SPRING} /> : <i className="sb-on" />)}
       <Icon name={icon} className="lg" />
       <AnimatePresence initial={false}>
         {wide && <motion.span className="sb-label" initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }} transition={{ duration: 0.16 }}>{label}</motion.span>}

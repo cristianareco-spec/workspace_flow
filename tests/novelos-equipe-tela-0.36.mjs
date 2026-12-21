@@ -65,6 +65,7 @@ await p.addInitScript(() => {
     state: {
       load: () => { const s = chave && (dispatchEvent(new Event('trama:gravar')), localStorage).getItem(chave); if (!s) return null; const o = JSON.parse(s); o.state.welcomed = true; return JSON.stringify(o); },
       save: (j) => { if (chave) localStorage.setItem(chave, j); },
+      saveNow: (j) => { if (chave) localStorage.setItem(chave, j); }, // 0.40: gravação na hora ao sair, como no app
     },
     ai: {
       status: async () => ({ anthropic: true, openai: false, gemini: false, encrypted: true }),
@@ -122,11 +123,11 @@ ok(pingo && !pingo.ferramentas.includes('passar_para_novelo') && pingo.ferrament
 ok(lupa && !lupa.ferramentas.includes('criar_elementos') && /Do Pingo/.test(lupa.pedido) && /Do Zé/.test(lupa.pedido), 'Fiscal só lê e vê as mudanças dos dois');
 r.nos1 = await p.locator('.react-flow__node').count();
 ok(r.nos1 === nos0 + 2, `duas notas criadas: ${nos0} → ${r.nos1}`);
-r.plano = await card.locator('.nv-plano').innerText();
+r.plano = await card.locator('.nv-plano').textContent(); // com zoom afastado (0.40) os detalhes pequenos somem da tela, mas continuam no card
 ok(/3\/3/.test(r.plano) && /Pedir a nota ao Pingo/.test(r.plano), 'plano completo: ' + r.plano.replace(/\s+/g, ' '));
 r.ajudante = await card.locator('.nv-ajud').innerText();
 ok(/Pingo/.test(r.ajudante), 'ajudante no card: ' + r.ajudante.replace(/\s+/g, ' '));
-r.parecer = await card.locator('.nv-parecer').innerText();
+r.parecer = await card.locator('.nv-parecer').textContent();
 ok(/lupa/i.test(r.parecer) && /cumprem/.test(r.parecer), 'parecer no card: ' + r.parecer.replace(/\s+/g, ' '));
 const ts = await p.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); return JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state.trabalhos; });
 const pingoTb = ts.find((t) => t.pai && !t.fiscal && t.passos.some((x) => x.ferramenta === 'passar_para_novelo'));

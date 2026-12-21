@@ -15,7 +15,7 @@ import { notify } from '../../components/Notice';
 import { useTrama } from '../../data/store';
 import { CONFERINDO, MARCA_BOT, oficio, resumir, type Novelo, type Trabalho, poderesDe, poder, guiaDe } from '../../data/novelos';
 import { aprovar, comecar, avisoDesfazer, desfazerTrabalho, NOME_AGENTE, pararTrabalho, responder, useFalaNovelo } from '../../ai/novelos';
-import type { AgentId } from '../../platform';
+import { desktop, type AgentId } from '../../platform';
 import { useCanvasActions } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
 import { abasDoTrabalho, abaValida, NOME_ABA, TAMANHO_ABA, trabalhoDoNavegador, type AbaNovelo } from '../../data/abasNovelo';
@@ -162,7 +162,11 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
               </div>
             </div>
           )}
-          {!ocupado && atual.resposta && <div className="nv-relatorio">{atual.resposta}</div>}
+          {!ocupado && atual.resposta && !(atual.status === 'falhou' && atual.passos.some((p) => p.texto === atual.resposta)) && <div className="nv-relatorio">{atual.resposta}</div>}
+          {/* 0.40.1: a sessão do Claude, Codex ou Gemini venceu: o botão que o aviso pede fica aqui mesmo. */}
+          {!ocupado && atual.status === 'falhou' && (motor === 'claude' || motor === 'codex' || motor === 'gemini') && desktop?.agents && [atual.resposta ?? '', ...atual.passos.map((p) => p.texto)].some((x) => /Entrar de novo/.test(x)) && (
+            <button className="btn s nodrag nv-entrar" onClick={() => { void desktop!.agents.login(motor); notify(`Abrimos a entrada do ${NOME_AGENTE[motor]} num terminal. Depois de entrar, mande o pedido de novo.`); }}><Icon name="user" size={13} />Entrar de novo</button>
+          )}
           {r && mudou > 0 && <p className="nv-resumo t3">{r.criados} criados · {r.mudados} mudados · {r.apagados} apagados{r.setas ? ` · ${r.setas} ligações` : ''}</p>}
         </>}
       </div>

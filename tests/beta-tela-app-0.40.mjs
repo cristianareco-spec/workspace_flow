@@ -43,13 +43,15 @@ try {
   await page.getByPlaceholder('Como você quer ser chamado').fill('Beta Teste');
   await page.getByRole('button', { name: 'Criar conta do dono e entrar' }).click(); await page.waitForTimeout(900);
   await page.waitForSelector('.bv-fundo', { timeout: 2500 }).then(async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.bv-fundo', { state: 'detached', timeout: 5000 }); }).catch(() => {});
+  // 0.40.1: "Conecte suas ferramentas" só abre depois das boas-vindas; fecha também.
+  await page.waitForSelector('.itg-back', { timeout: 3000 }).then(async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.itg-back', { state: 'detached', timeout: 5000 }); }).catch(() => {});
 
   // Novelos com a equipe vazia
-  await ir(page, '/novelos'); await page.waitForSelector('.nv-passos');
+  await ir(page, '/novelos'); await page.waitForSelector('.nv-comece');
   const nv = await page.evaluate(() => {
     const g = document.querySelector('.nv-pg > .nv-oficios')?.getBoundingClientRect();
     const pg = document.querySelector('.nv-pg')?.getBoundingClientRect();
-    const passos = [...document.querySelectorAll('.nv-passos li')].map((l) => Math.round(l.getBoundingClientRect().top));
+    const passos = [...document.querySelectorAll('.nv-comece li')].map((l) => Math.round(l.getBoundingClientRect().top));
     const txt = [...document.querySelectorAll('.nv-motor-txt small')].map((s) => s.textContent);
     return { larguraGaleria: g && pg ? g.width / pg.width : 0, passos, lado: !!document.querySelector('.nv-lado'), txt };
   });

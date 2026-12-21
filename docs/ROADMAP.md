@@ -231,6 +231,10 @@ Feito:
 - Barra do quadro sem nada sobreposto; comentários abaixo dos botões da janela.
 - "resta 0% · já renovou" corrigido.
 - Novelos e Pessoas e equipe reorganizados.
+- Correções do teste no Windows: login do Claude conferido de verdade, Codex pelo `cmd` em UTF-8, nada cobrindo a barra do quadro, janelas de boas-vindas uma de cada vez.
+- Card do agente: texto na largura toda, chip inteiro e botão "Entrar de novo" quando a sessão vence.
+
+Falta testar no Windows: agentes de verdade (Claude e Codex), aprovar e desfazer.
 
 ## 0.40 — Leve (publicada)
 

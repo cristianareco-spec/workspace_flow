@@ -13,7 +13,7 @@ import { EscolhaModelo } from './EscolhaModelo';
 import { ajustarAoMotor, nomeDoModelo } from '../data/modelosIA';
 import { useTrama } from '../data/store';
 import {
-  BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, soLeitura, contratar, criarDoZero, guiaDe, MARCA_BOT, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA, TOPETES,
+  BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, oficio, soLeitura, contratar, criarDoZero, guiaDe, MARCA_BOT, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA, TOPETES,
   type Avatar, type Novelo, type OficioId,
 } from '../data/novelos';
 
@@ -33,7 +33,8 @@ export const avatarSorteado = (): Avatar => normAvatar({ pelo: sorteio(PELOS), c
 /** Modelo pronto: o contrato do ofício com os poderes dele (sem criar espaços até a pessoa ligar). */
 function doModelo(of: OficioId, id: string, por?: string): Novelo {
   const n = contratar(of, id, Date.now(), por);
-  return aplicarPoderes(n, poderesDe(n).filter((p) => p !== 'espacos'));
+  // 0.40.1 (QA): o novelo do modelo nasce com a descrição do modelo como função (antes ficava vazia)
+  return aplicarPoderes({ ...n, funcao: n.funcao || oficio(of)?.faz }, poderesDe(n).filter((p) => p !== 'espacos'));
 }
 
 export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { modelo?: OficioId; id: string }; onClose: () => void; onSave: (n: Novelo) => void }) {

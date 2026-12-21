@@ -41,6 +41,7 @@ await p.addInitScript(() => {
     state: {
       load: () => { const s = chave && (dispatchEvent(new Event('trama:gravar')), localStorage).getItem(chave); if (!s) return null; const o = JSON.parse(s); o.state.welcomed = true; return JSON.stringify(o); },
       save: (j) => { if (chave) localStorage.setItem(chave, j); },
+      saveNow: (j) => { if (chave) localStorage.setItem(chave, j); }, // 0.40: gravação na hora ao sair, como no app
     },
     ai: {
       status: async () => ({ anthropic: true, openai: false, gemini: false, encrypted: true }),
@@ -217,6 +218,15 @@ ok(chats.length === 3, 'três rodadas com a IA: ' + chats.length);
 ok(chats[0].ferramentas.includes('criar_elementos') && !chats[0].ferramentas.includes('rodar_projeto'), 'API: só as ferramentas do contrato');
 r.passos = await p.locator('.nv-passos li').allInnerTexts();
 ok(r.passos.some((x) => /não libera "rodar_projeto"/.test(x)), 'rodar projeto negado: ' + r.passos.join(' | '));
+// 0.40.1: o texto dos passos usa a largura do card (nada de uma palavra por linha) e o chip tem altura de texto.
+const medida = await p.evaluate(() => {
+  const card = document.querySelector('.nv-el').offsetWidth;
+  const passos = [...document.querySelectorAll('.nv-el .nv-passos li > span')].map((s) => s.offsetWidth);
+  const chip = document.querySelector('.nv-el .nv-st').offsetHeight;
+  return { card, menor: Math.min(...passos), chip };
+});
+ok(medida.menor > medida.card * 0.6, 'passos estreitos demais: ' + JSON.stringify(medida));
+ok(medida.chip >= 16, 'chip de status achatado: ' + JSON.stringify(medida));
 await foto(p, 'novelos-07-chave');
 
 // Ficha
@@ -224,6 +234,30 @@ await p.goto('http://localhost:4173/novelos');
 r.ficha = await p.locator('.nv-ficha').innerText();
 ok(/Trabalhos\s*3/i.test(r.ficha) && /50%/.test(r.ficha), 'ficha: ' + r.ficha.replace(/\s+/g, ' '));
 await foto(p, 'novelos-08-ficha');
+
+// 0.40.1: sessão vencida no Claude Code. O erro cabe no card e o botão "Entrar de novo" fica ali mesmo.
+await p.evaluate(() => {
+  dispatchEvent(new Event('trama:gravar'));
+  const k = Object.keys(localStorage).find((x) => x.endsWith(':v1'));
+  const o = JSON.parse(localStorage.getItem(k));
+  const t = o.state.trabalhos[0];
+  const msg = 'Claude (Claude Code): a sua sessão venceu. Clique em Entrar de novo e tente outra vez.';
+  o.state.trabalhos[0] = { ...t, status: 'falhou', motor: 'claude', resposta: msg, passos: [...(t.passos || []), { tipo: 'erro', texto: msg, em: Date.now() }] };
+  window.__login = [];
+  localStorage.setItem(k, JSON.stringify(o));
+});
+await p.goto('http://localhost:4173/');
+await p.getByRole('button', { name: 'Abrir' }).first().click();
+await p.waitForSelector('.nv-el .nv-st.st-falhou', { timeout: 8000 });
+const venceu = await p.evaluate(() => {
+  const el = document.querySelector('.nv-el');
+  const erro = [...el.querySelectorAll('.nv-passos li.p-erro > span')].at(-1);
+  const bt = el.querySelector('.nv-entrar');
+  return { card: el.offsetWidth, erro: erro?.offsetWidth ?? 0, linhas: erro ? Math.round(erro.offsetHeight / parseFloat(getComputedStyle(erro).lineHeight)) : 99, botao: bt?.textContent ?? '' };
+});
+ok(venceu.erro > venceu.card * 0.6 && venceu.linhas <= 4, 'erro de login espremido no card: ' + JSON.stringify(venceu));
+ok(/Entrar de novo/.test(venceu.botao), 'sem o botão Entrar de novo no card: ' + JSON.stringify(venceu));
+await foto(p, 'novelos-09-sessao-venceu');
 
 console.log(JSON.stringify(r));
 await b.close();

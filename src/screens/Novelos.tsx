@@ -5,6 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PageHeader, Shell } from '../components/Shell';
 import { Icon } from '../components/ui';
@@ -93,7 +94,7 @@ export default function Novelos() {
 
         {vazia ? <>
           {/* Equipe vazia: os três passos numa faixa e os modelos na largura toda (sem coluna sobrando). */}
-          <ol className="nv-passos" aria-label="Como funciona">
+          <ol className="nv-comece" aria-label="Como funciona">
             <li><i>1</i><span><b>Crie um {MARCA_BOT.um}</b><small>Do zero ou a partir de um modelo.</small></span></li>
             <li><i>2</i><span><b>Chame num espaço</b><small>Ele vira um card no quadro, onde você faz o pedido.</small></span></li>
             <li><i>3</i><span><b>Acompanhe no card</b><small>O que ele muda aparece tracejado. Você aprova ou desfaz.</small></span></li>
@@ -193,7 +194,8 @@ export default function Novelos() {
         </div>}
       </div>
 
-      <AnimatePresence>
+      {/* no body: a janela escurece também o menu lateral (dentro da tela, o fundo parava no conteúdo) */}
+      {createPortal(<AnimatePresence>
         {edit && <CriarNovelo key={edit.id} inicial={edit} onClose={() => setEdit(null)} onSave={(n) => { const novoMesmo = !novelos.some((x) => x.id === n.id); salvar(n); setEdit(null); notify(novoMesmo ? `${n.nome} nasceu e está na equipe.` : `${n.nome} foi atualizado.`); }} />}
         {levar && (
           <motion.div className="nv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setLevar(null)}>
@@ -207,7 +209,7 @@ export default function Novelos() {
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
     </Shell>
   );
 }

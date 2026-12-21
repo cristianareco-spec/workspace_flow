@@ -32,11 +32,31 @@ function claudeLogado() {
   }
   return false;
 }
-/** Pergunta ao programa se está logado (só argumentos fixos; código 0 = logado). */
-const perguntaLogin = (file, args) => new Promise((res) => {
-  const [cmd, a] = launch(file, args);
-  execFile(cmd, a, { timeout: 8000, windowsHide: true, env: envComPath() }, (err, out) => res(!err && !/not logged/i.test(String(out))));
-});
+/**
+ * Pergunta ao programa se está logado (só argumentos fixos). Devolve true, false ou null (não deu para saber:
+ * versão sem o comando, tempo esgotado). Se a resposta é JSON com loggedIn (claude auth status), vale ela.
+ * 0.40.1: o arquivo de configuração do Claude guarda a conta mesmo com a sessão vencida; por isso a pergunta
+ * vem antes do arquivo. A resposta fica guardada por 5 minutos (não abre o programa a cada minuto).
+ */
+const respostasLogin = new Map();
+const lerLogin = (err, out) => {
+  const t = String(out || '');
+  try { const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (typeof j.loggedIn === 'boolean') return j.loggedIn; } catch { /* não é JSON */ }
+  if (/not logged|n[ãa]o est[áa] logad|logged out|sign in|log in/i.test(t)) return false;
+  if (err) return /unknown|unrecognized|não reconhecido|invalid/i.test(t + String(err.message || '')) || err.killed ? null : false;
+  return /logged in|logado/i.test(t) ? true : null;
+};
+const perguntaLogin = (file, args) => {
+  const chave = file + '|' + args.join(' ');
+  const g = respostasLogin.get(chave);
+  if (g && Date.now() - g.em < 5 * 60000) return g.p;
+  const p = new Promise((res) => {
+    const [cmd, a, extra] = launch(file, args);
+    execFile(cmd, a, { timeout: 10000, windowsHide: true, env: envComPath(), ...extra }, (err, out, errOut) => res(lerLogin(err, `${out || ''}\n${errOut || ''}`)));
+  });
+  respostasLogin.set(chave, { em: Date.now(), p });
+  return p;
+};
 
 const AGENTS = {
   claude: {
@@ -44,6 +64,8 @@ const AGENTS = {
     install: WIN ? 'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"' : 'curl -fsSL https://claude.ai/install.sh | bash',
     login: 'claude',
     logged: () => claudeLogado(),
+    // pergunta antes do arquivo: o arquivo guarda a conta mesmo com a sessão vencida
+    status: ['auth', 'status'], perguntarAntes: true,
     extraPaths: [path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local')],
   },
   codex: {
@@ -75,13 +97,21 @@ const version = (file) => {
   return versoes.get(chave);
 };
 const versao0 = (file) => new Promise((res) => {
-  const [cmd, args] = launch(file, ['--version']);
-  execFile(cmd, args, { timeout: 8000, windowsHide: true, env: envComPath() }, (err, out) => res(err ? undefined : String(out).trim().split('\n')[0].slice(0, 60)));
+  const [cmd, args, extra] = launch(file, ['--version']);
+  execFile(cmd, args, { timeout: 8000, windowsHide: true, env: envComPath(), ...extra }, (err, out) => res(err ? undefined : String(out).trim().split('\n')[0].slice(0, 60)));
 });
-/** .cmd/.bat do Windows precisa passar pelo cmd.exe; os argumentos são sempre nossos (fixos). */
+/**
+ * .cmd/.bat do Windows precisa passar pelo cmd.exe; os argumentos são sempre nossos (fixos).
+ * 0.40.1: o texto vai para o cmd exatamente como montado (windowsVerbatimArguments). Sem isso o Node
+ * escapava as aspas como \" e o cmd dizia que '"...codex.cmd"' não é reconhecido. O comando inteiro fica
+ * entre aspas por causa do /s, e o chcp 65001 faz a saída vir em UTF-8 (antes vinha em cp850: "n�o").
+ */
 function launch(file, args) {
-  if (WIN && /\.(cmd|bat)$/i.test(file)) return [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', [`"${file}"`, ...args.map((a) => (/[\s"&|<>^]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a))].join(' ')]];
-  return [file, args];
+  if (WIN && /\.(cmd|bat)$/i.test(file)) {
+    const linha = [`"${file}"`, ...args.map((a) => (/[\s"&|<>^%]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a))].join(' ');
+    return [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"chcp 65001 >nul & ${linha}"`], { windowsVerbatimArguments: true }];
+  }
+  return [file, args, {}];
 }
 /** Abre um terminal visível rodando o comando (instalar ou entrar na conta): a pessoa vê tudo. */
 function terminal(command) {
@@ -160,10 +190,14 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
 
   ipcMain.handle('agents:status', async (e, forcar) => {
     trusted(e);
+    if (forcar) respostasLogin.clear(); // "Procurar de novo" pergunta de novo
     return Promise.all(Object.entries(AGENTS).map(async ([id, a]) => {
       const file = which(a.bin, a.extraPaths, !!forcar);
-      let loggedIn = !!file && a.logged();
-      if (file && !loggedIn && a.status) loggedIn = await perguntaLogin(file, a.status);
+      let loggedIn = false;
+      if (file) {
+        if (a.status && a.perguntarAntes) { const r = await perguntaLogin(file, a.status); loggedIn = r ?? a.logged(); }
+        else { loggedIn = a.logged(); if (!loggedIn && a.status) loggedIn = (await perguntaLogin(file, a.status)) === true; }
+      }
       return { id, name: a.name, installed: !!file, loggedIn, version: file ? await version(file) : undefined, path: file || undefined };
     }));
   });
@@ -289,8 +323,8 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       cwd = run;
     }
     const prompt = `${CHAT_SYSTEM}${nv && req.sistema ? `\n\n${String(req.sistema).slice(0, 20000)}` : ''}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
-    const [cmd, argv] = launch(file, args);
-    const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const [cmd, argv, opLaunch] = launch(file, args);
+    const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...opLaunch });
     running.set(req.id, child);
     const send = (d) => { const w = getMain(); if (d && w && !w.isDestroyed()) w.webContents.send('agents:delta', req.id, d); };
     let buf = '', text = '', usage = '', errText = '', limite = null, tokens = 0;
@@ -332,6 +366,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       if (buf.trim()) onLine(buf.trim());
       if (!text && !(nv && code === 0)) {
         const why = errText.trim();
+        if (/log ?in|auth|credential|unauthori|401|expired/i.test(why)) respostasLogin.clear(); // a próxima leitura pergunta de novo
         if (/log ?in|auth|credential|unauthori|401|expired/i.test(why)) throw new Error(`${a.name}: ${/expired|refresh/i.test(why) ? 'a sua sessão venceu' : 'você ainda não entrou na sua conta'}. Clique em Entrar de novo e tente outra vez.`);
         throw new Error(why ? `${a.name}: ${why.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 400)}` : `${a.name} terminou sem resposta (código ${code}).`);
       }

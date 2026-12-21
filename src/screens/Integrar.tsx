@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useBoasvindas } from './boasvindasLoja';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { create } from 'zustand';
 import { desktop } from '../platform';
@@ -97,14 +98,16 @@ export function Integrar() {
   const on = TOOLS.filter((t) => st[t.id]).length;
   useEffect(() => {
     if (!open) return;
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (pick) setPick(null); else hide(); } };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !useBoasvindas.getState().aberto) { if (pick) setPick(null); else hide(); } };
     window.addEventListener('keydown', k, true);
     return () => window.removeEventListener('keydown', k, true);
   }, [open, pick, hide]);
+  // 0.40.1 (QA): com as boas-vindas abertas, espera elas fecharem (antes abria uma por cima da outra)
+  const bvAberto = useBoasvindas((st) => st.aberto);
   const list = TOOLS.filter((t) => !q.trim() || `${t.name} ${t.what} ${t.group}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <AnimatePresence>
-      {open && (
+      {open && !bvAberto && (
         <motion.div className="itg-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onMouseDown={(e) => { if (e.target === e.currentTarget) hide(); }}>
           <motion.div className="itg" role="dialog" aria-modal="true" aria-label="Conecte suas ferramentas"
             initial={reduce ? false : { opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.98 }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>

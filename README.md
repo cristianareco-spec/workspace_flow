@@ -623,7 +623,17 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 - **Uso do plano vencido**: depois que o plano renova, a leitura antiga não vale. Sai o "resta 0% · já renovou"; fica "plano renovado".
 - **Novelos com a equipe vazia**: os três passos numa faixa e os modelos na largura toda, sem coluna sobrando.
 - **Pessoas e equipe**: visão do gestor, acesso numa tabela com colunas alinhadas (o papel explicado na linha) e os quatro papéis em cartões.
-- Teste: `xvfb-run -a node tests/beta-tela-app-0.40.mjs [pasta]`.
+- **Teste no Windows (sessão do computador)**:
+  - o Claude só aparece como "assinatura ligada" depois que `claude auth status` confirma a entrada (antes valia só o arquivo de login, e a tarefa falhava com "sessão venceu");
+  - o Codex abre pelo `cmd` do Windows com os argumentos certos, e a resposta chega em UTF-8 (antes vinha "não é reconhecido" e acentos trocados);
+  - "Primeiros passos" e a ilha do agente não cobrem mais a barra do quadro;
+  - "Conecte suas ferramentas" espera as boas-vindas fechar;
+  - novelo do modelo Despachante já vem com a descrição;
+  - Estrutura mostra o nome de cada fase e só abre sozinha em tela larga;
+  - o modal "Criar um novelo" escurece o menu lateral também;
+  - a roda do mouse rola a fase um passo por clique e só passa para o quadro num gesto novo.
+- **Card do agente**: o texto dos passos e do erro usa a largura toda (um nome de classe repetido espremia o texto numa coluna estreita, uma palavra por linha), o chip "Não deu certo" fica inteiro e, quando a sessão vence, o botão **Entrar de novo** fica no próprio card. O erro não aparece mais duas vezes.
+- Testes: `xvfb-run -a node tests/beta-tela-app-0.40.mjs [pasta]`, `node tests/agentes-windows-dados-0.40.mjs` e a medida do texto do card em `tests/novelos-tela-0.35.mjs`.
 
 ## Leve: quadro grande fluido e pouca memória (0.40, publicada)
 

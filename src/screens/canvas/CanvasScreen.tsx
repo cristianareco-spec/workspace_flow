@@ -283,6 +283,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const rolagemRef = useRef<Record<string, number>>({});
   const infoRolagemRef = useRef<Record<string, InfoRolagem>>({});
   const rodaAcum = useRef(0);
+  const rodaUltima = useRef(0);
   /** Roda do mouse sobre uma fase com rolagem (ou sobre um card dela): rola a coluna, não o quadro. */
   const rodaNaFase = useCallback((e: React.WheelEvent) => {
     if (e.ctrlKey || e.metaKey) return; // Ctrl + roda continua sendo zoom
@@ -294,13 +295,21 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (!fase || !info) return;
     if ((e.target as Element).closest('.nowheel, textarea, .pipe-opcoes')) return;
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // de lado: move o quadro
-    if ((e.deltaY < 0 && info.desloc <= 0) || (e.deltaY > 0 && info.desloc >= info.max)) return; // no fim: o quadro segue
+    // no fim, o quadro só segue num gesto novo: o mesmo giro que rolou a fase não empurra o quadro (QA 0.40.1)
+    const agoraRoda = performance.now(), seguido = agoraRoda - rodaUltima.current < 450;
+    if ((e.deltaY < 0 && info.desloc <= 0) || (e.deltaY > 0 && info.desloc >= info.max)) { if (seguido) { rodaUltima.current = agoraRoda; e.stopPropagation(); } return; }
+    rodaUltima.current = agoraRoda;
     if (live.current.nodes.some((n) => n.dragging)) { e.stopPropagation(); return; } // arrastando: não rola
     e.stopPropagation();
-    rodaAcum.current += e.deltaY;
-    if (Math.abs(rodaAcum.current) < 40) return;
-    const passos = Math.trunc(rodaAcum.current / 40);
-    rodaAcum.current -= passos * 40;
+    // roda de mouse: cada "clique" da roda rola um card (até um toque curto); trackpad soma de 40 em 40 px
+    let passos: number;
+    if (e.deltaMode !== 0 || Math.abs(e.deltaY) >= 50) { passos = Math.sign(e.deltaY); rodaAcum.current = 0; }
+    else {
+      rodaAcum.current += e.deltaY;
+      if (Math.abs(rodaAcum.current) < 40) return;
+      passos = Math.trunc(rodaAcum.current / 40);
+      rodaAcum.current -= passos * 40;
+    }
     useRolagemFases.getState().ir(fase, prender(info.desloc + passos * PASSO, info.max));
   }, []);
   // O zoom vai para uma variável CSS sem re-renderizar a tela (usada pela visão geral das fases).

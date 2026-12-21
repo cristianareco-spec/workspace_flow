@@ -84,7 +84,7 @@ const MATERIAL_KINDS = new Set(['doc', 'image', 'media', 'link', 'checklist', 'n
 export function StructurePanel({ nodes, edges, selectedId, onPick, onOpen }: {
   nodes: TramaNode[]; edges: TramaEdge[]; selectedId: string | null; onPick: (id: string) => void; onOpen: (id: string) => void;
 }) {
-  const [open, setOpen] = useState(() => window.innerWidth >= 1200);
+  const [open, setOpen] = useState(() => window.innerWidth >= 1600); // 0.40.1 (QA): em tela menor cobria a primeira fase
   const [tab, setTab] = useState<'e' | 'm'>('e');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -165,7 +165,8 @@ export function StructurePanel({ nodes, edges, selectedId, onPick, onOpen }: {
                   const kd = k.data as Record<string, unknown>;
                   const kind = KIND[k.type as keyof typeof KIND];
                   const sel = selectedId === k.id;
-                  const nome = String(kd.title ?? kd.text ?? kd.name ?? kd.label ?? '').trim() || kind.label;
+                  // fase do pipe: o nome da fase (e do pipe), não o tipo do elemento
+                  const nome = (k.type === 'pipe' && kd.fase ? `${kd.fase}${kd.pipe ? ` · ${kd.pipe}` : ''}` : String(kd.title ?? kd.text ?? kd.name ?? kd.label ?? '').trim()) || kind.label;
                   return (
                     <button key={k.id} className="trow" onClick={() => onPick(k.id)} title={nome}
                       style={{ background: sel ? 'var(--accent-bg)' : undefined, color: sel ? 'var(--accent)' : undefined }}>
