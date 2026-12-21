@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { atalho } from '../../data/atalho';
 import { pegarEstrategia } from '../../data/marketing';
+import { editarPipe, pegarMontado, type LigPipe, type ProcRasc } from '../../data/processos';
+import { EditarProcesso } from './EditarProcesso';
 import { canEdit, podeVer, useMyRole } from '../../data/account';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -519,6 +521,17 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       ? { ...n, data: { ...n.data, ...(op.k === 'pipe' ? { ...(op.nome ? { pipe: op.nome } : {}), ...(op.cor ? { cor: op.cor } : {}) } : { props: op.props }) } }
       : n)));
   }, [checkpoint, setNodes, setEdges, addNodes, say]);
+
+  /** Editar processo: nome, fases, ordem e ligações, de uma vez (um ponto de Desfazer). */
+  const editarProcesso = (pipeId: string, proc: ProcRasc, ligs: LigPipe[]): string | null => {
+    const r = editarPipe(live.current.nodes as never, live.current.edges as never, pipeId, proc, ligs, uid);
+    if ('erro' in r) return r.erro;
+    checkpoint();
+    setNodes(r.nodes as unknown as TramaNode[]);
+    setEdges(r.edges as unknown as TramaEdge[]);
+    say(`Processo "${proc.nome}" atualizado`);
+    return null;
+  };
 
   /** Importação: fases lado a lado ligadas por setas e os cards em coluna; ou juntando num pipe que já está no quadro
    *  (fases de mesmo nome recebem os cards, as que faltam entram depois da última). Um desfazer só. */
@@ -1117,6 +1130,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       const tp = TEMPLATES.find((x) => x.id === modelo);
       if (tp) insertTemplate(tp);
       else if (modelo.startsWith('mk-gerada-')) { const g = pegarEstrategia(modelo); if (g) insertTemplate({ id: modelo, cat: 'Marketing', ...g }); }
+      else if (modelo.startsWith('pp-montado-')) { const g = pegarMontado(modelo); if (g) insertTemplate({ id: modelo, cat: 'Processos', ...g }); }
     }, 250);
     return () => window.clearTimeout(t);
   }, [modelo]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2084,6 +2098,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         <AnimatePresence>
           {janela?.k === 'tabela' && nodes.some((n) => n.id === janela.id && n.type === 'pipe') && <PipeTabela key={'t' + janela.id} faseId={janela.id} nodes={nodes} edges={edges} onClose={() => setJanela(null)} />}
           {janela?.k === 'importar' && <PipeImportar key="imp" faseId={janela.id || undefined} nodes={nodes} onClose={() => setJanela(null)} />}
+          {janela?.k === 'processo' && nodes.some((n) => n.id === janela.id && n.type === 'pipe') && <EditarProcesso key={'p' + janela.id} faseId={janela.id} nodes={nodes} edges={edges} onClose={() => setJanela(null)} aplicar={editarProcesso} />}
           {janela?.k === 'regras' && nodes.some((n) => n.id === janela.id && n.type === 'pipe') && <PipeRegras key={'r' + janela.id} faseId={janela.id} nodes={nodes} onClose={() => setJanela(null)} />}
           {cardAberto && (() => {
             const cn = nodes.find((n) => n.id === cardAberto && n.type === 'pipecard');

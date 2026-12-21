@@ -23,6 +23,8 @@ export type Aviso = {
   id: string; svc: string; title: string; body: string; icon?: string; at: number;
   /** Id do aviso dentro do site (para abrir a conversa certa). */
   ref?: string; url?: string; tone?: 'ok' | 'erro' | 'andamento';
+  /** Tela do trama que o aviso abre (ex.: /novelos). */
+  rota?: string;
 };
 export type AvisoPrefs = {
   on: boolean; previa: boolean; som: boolean; silencio: string[]; repos: string[]; n8n: boolean;
@@ -71,11 +73,15 @@ function ding() {
   } catch { /* sem áudio */ }
 }
 
+/** Quem troca de tela no trama (registrado pelo App). */
+let irPara: ((rota: string) => void) | null = null;
+export const setAvisoRota = (f: typeof irPara) => { irPara = f; };
 /** Quem abre a conversa do aviso (registrado pelo painel Conversas). */
 let opener: ((svc: string, ref?: string) => void) | null = null;
 export const setAvisoOpener = (f: typeof opener) => { opener = f; };
 export function openAviso(a: Aviso) {
   useAvisos.getState().dismiss(a.id);
+  if (a.rota) { irPara?.(a.rota); return; }
   if (a.url) { if (desktop) void abrirLink(a.url); else window.open(a.url, '_blank', 'noopener'); return; }
   opener?.(a.svc, a.ref);
 }
@@ -119,8 +125,8 @@ function Card({ a, now, idx }: { a: Aviso; now: number; idx: number }) {
       <button className="av-main" onClick={() => openAviso(a)} aria-label={`Abrir: ${a.title}`}>
         <span className="av-top"><b className="ell">{a.title}</b><small>{s?.name} · {ago(a.at, now)}</small></span>
         <span className="av-body">{previa || isSys(a.svc) ? a.body || 'Nova mensagem' : 'Nova mensagem'}</span>
-        {a.svc !== 'trama' && a.svc !== 'crm' && <span className="av-acts">
-          <span className="av-go">{isSys(a.svc) ? 'Ver execução' : 'Responder'}<Icon name="arrow" size={12} /></span>
+        {(a.rota || (a.svc !== 'trama' && a.svc !== 'crm')) && <span className="av-acts">
+          <span className="av-go">{a.rota ? 'Ver' : isSys(a.svc) ? 'Ver execução' : 'Responder'}<Icon name="arrow" size={12} /></span>
         </span>}
       </button>
       <button className="av-x" aria-label="Dispensar aviso" title="Dispensar" onClick={() => dismiss(a.id)}><Icon name="x" size={12} /></button>

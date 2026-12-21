@@ -11,7 +11,7 @@ import { NoveloAvatar } from './NoveloAvatar';
 import { EditorAvatar, MOTOR_TXT, MotorLogo } from './NoveloUI';
 import { useTrama } from '../data/store';
 import {
-  BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, contratar, criarDoZero, guiaDe, MARCA_BOT, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA, TOPETES,
+  BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, soLeitura, contratar, criarDoZero, guiaDe, MARCA_BOT, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA, TOPETES,
   type Avatar, type Novelo, type OficioId,
 } from '../data/novelos';
 
@@ -50,7 +50,7 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
   const alcance = n.espacos.includes(TODO_TRAMA) ? 'tudo' : n.espacos.length ? 'escolhidos' : 'chamado';
   const nomeOk = n.nome.trim().length > 0;
   const outros = todos.filter((x) => x.id !== n.id);
-  const ajudantes = outros.filter((x) => x.oficio !== 'fiscal');
+  const ajudantes = outros.filter((x) => !soLeitura(x.oficio));
   const fiscais = outros.filter((x) => x.oficio === 'fiscal');
   const equipe = n.equipe ?? [];
   const marcarEquipe = (id: string, liga: boolean) => set({ equipe: liga ? [...equipe, id].slice(0, 8) : equipe.filter((x) => x !== id) });
@@ -141,7 +141,7 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                     const ligado = on.has(p.id);
                     return (
                       <label key={p.id} className={`nv-poder n${p.nivel}${ligado ? ' on' : ''}${p.fixo ? ' fixo' : ''}`}>
-                        <input type="checkbox" checked={ligado} disabled={p.fixo || (n.oficio === 'fiscal' && p.nivel > 0)} onChange={(e) => trocar(p.id, e.target.checked)} />
+                        <input type="checkbox" checked={ligado} disabled={p.fixo || (soLeitura(n.oficio) && p.nivel > 0)} onChange={(e) => trocar(p.id, e.target.checked)} />
                         <span className="nv-poder-ic"><Icon name={p.icone as IconName} size={16} /></span>
                         <span className="nv-poder-txt">
                           <b>{p.nome}{p.fixo && <small> · sempre</small>}</b>
@@ -176,7 +176,7 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                   </div>
                   <small className="t3">No automático, ele usa a assinatura que já está logada no computador (Claude Code, Codex ou Gemini CLI) e só cai para a chave de API se nenhuma estiver.</small>
                 </fieldset>
-                {n.oficio !== 'fiscal' && <fieldset className="nv-campo"><legend>Equipe (pode passar partes do trabalho)</legend>
+                {!soLeitura(n.oficio) && <fieldset className="nv-campo"><legend>Equipe (pode passar partes do trabalho)</legend>
                   {ajudantes.length ? <div className="nv-esps nv-equipe-esc">{ajudantes.map((o) => {
                     const on = equipe.includes(o.id);
                     return <label key={o.id} className="pp-chave"><input type="checkbox" checked={on} disabled={!on && equipe.length >= 8} onChange={(e) => marcarEquipe(o.id, e.target.checked)} />
@@ -184,7 +184,7 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                   })}</div> : <small className="t3">Crie outros {MARCA_BOT.uns} (que não sejam Fiscal) para montar uma equipe.</small>}
                   <small className="t3">O ajudante só faz o que os dois podem, no mesmo espaço, com o orçamento que sobrar. Tudo cai na mesma revisão.</small>
                 </fieldset>}
-                {n.oficio !== 'fiscal' && <label className="nv-campo"><span>Revisor (Fiscal confere antes de você)</span>
+                {!soLeitura(n.oficio) && <label className="nv-campo"><span>Revisor (Fiscal confere antes de você)</span>
                   <select value={n.revisor ?? ''} onChange={(e) => set({ revisor: e.target.value || undefined })} aria-label="Revisor">
                     <option value="">Sem revisor</option>
                     {fiscais.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}

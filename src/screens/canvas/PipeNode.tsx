@@ -4,9 +4,9 @@
  * Os cards são elementos próprios (PipeCardNode), filhos desta fase.
  */
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useNodesStore } from '@xyflow/react';
+import { useEdgesStore, useNodesStore } from '@xyflow/react';
 import { Icon } from '../../components/ui';
-import { mediaTxt, normCard, normPipe, termometro, type PipeData } from '../../data/pipes';
+import { fasesDoPipe, mediaTxt, normCard, normPipe, termometro, type PipeData } from '../../data/pipes';
 import { Ports, Resizer, useBorn, type P } from './nodes';
 import { useCanvasActions } from './context';
 import { Paleta } from './PipeUI';
@@ -47,6 +47,15 @@ export const PipeNode = memo(function PipeNode({ id, data, selected }: P<Partial
   });
   const cards = useMemo(() => (JSON.parse(resumo) as [number, string, string][]).map(([desde, estado, prazo]) => normCard({ desde, estado, vals: prazo ? { prazo } : {} })), [resumo]);
   const t = termometro(d, cards);
+  // o nome do processo aparece só na primeira fase (a que não recebe seta de outra fase do mesmo processo)
+  // o nome do processo aparece só na primeira fase, pela ordem do processo (seta de volta não engana)
+  const irmas = useNodesStore((s) => s.nodes.filter((n) => n.type === 'pipe' && (n.data as Partial<PipeData>).pipeId === d.pipeId).map((n) => n.id).join(','));
+  const setas = useEdgesStore((s) => { const ids = new Set(irmas.split(',')); return s.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => `${e.source}>${e.target}`).join(','); });
+  const primeira = useMemo(() => {
+    const ns = irmas.split(',').filter(Boolean).map((i) => ({ id: i, type: 'pipe', data: { pipeId: d.pipeId } }));
+    const es = setas.split(',').filter(Boolean).map((x) => { const [source, target] = x.split('>'); return { id: x, source, target }; });
+    return (fasesDoPipe(ns as never, es as never, String(d.pipeId)) as unknown as { id: string }[])[0]?.id === id;
+  }, [irmas, setas, d.pipeId, id]);
   const [menu, setMenu] = useState(false);
   const [renomear, setRenomear] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -66,7 +75,7 @@ export const PipeNode = memo(function PipeNode({ id, data, selected }: P<Partial
       <Resizer selected={selected} minWidth={260} minHeight={220} />
       <div className="pipe-hd" title="Arraste por aqui para mover a fase com os cards">
         <div className="pipe-linha1">
-          <span className="pipe-nome"><i />{d.pipe}</span>
+          {primeira ? <span className="pipe-nome"><i />{d.pipe}</span> : <span className="pipe-nome so-cor" title={d.pipe} aria-label={`Processo ${d.pipe}`}><i /></span>}
           <button className="nodrag pipe-menu-bt" aria-label="Configurar fase" aria-expanded={menu} onClick={() => setMenu((v) => !v)}><Icon name="more" size={15} /></button>
         </div>
         <div className="pipe-fase">
@@ -89,6 +98,7 @@ export const PipeNode = memo(function PipeNode({ id, data, selected }: P<Partial
           <label className="pp-chave"><input type="checkbox" checked={!!d.final} onChange={(e) => salvar({ final: e.target.checked || undefined })} /><span><b>Fase de conclusão</b><small>O que chega aqui conta como feito.</small></span></label>
           <button className="pipe-op-bt" onClick={() => { setMenu(false); abrirJanela({ k: 'regras', id }); }}><Icon name="spark" size={14} /><span><b>Regras automáticas</b><small>{nRegras ? `${nRegras} ${nRegras === 1 ? 'regra ligada' : 'regras ligadas'}` : 'Ao entrar ou sair: prazo, responsável, avisos…'}</small></span></button>
           <span className="pp-sec">Pipe inteiro</span>
+          <button className="pipe-op-bt" onClick={() => { setMenu(false); abrirJanela({ k: 'processo', id }); }}><Icon name="route" size={14} /><span><b>Editar processo</b><small>Fases, ordem e ligação com outros processos</small></span></button>
           <button className="pipe-op-bt" onClick={() => { setMenu(false); abrirJanela({ k: 'tabela', id }); }}><Icon name="grid" size={14} /><span><b>Ver em tabela</b><small>Todos os cards, busca, filtros e CSV</small></span></button>
           <button className="pipe-op-bt" onClick={() => { setMenu(false); abrirJanela({ k: 'importar', id }); }}><Icon name="upload" size={14} /><span><b>Importar cards</b><small>Pipefy, Jira, Notion ou planilha</small></span></button>
           <label>Nome do pipe<Campo rotulo="Nome do pipe" valor={d.pipe} onSalvar={(v) => v.trim() && pipe({ k: 'pipe', fase: id, nome: v.trim() })} /></label>

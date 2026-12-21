@@ -18,6 +18,54 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'processos-montar', title: 'Monte o processo da sua empresa', icon: 'route', version: '0.37',
+    what: 'Um espaço de processos não nasce desenhado. Você descreve o processo (ou pede para a IA montar), junta os que precisar (comercial, implantação, CS, diretoria, dev, suporte…), ajusta as fases e liga um processo ao outro. O quadro nasce limpo, sem cards de exemplo.',
+    img: '/guia/processos-montar.png', imgAlt: 'Novo espaço, área Processos e pipes: processos Vendas B2B, Implantação e Customer Success com as fases numeradas, o tipo de cada fase (etapa, conclusão, fim alternativo), o limite de dias e a ligação "Card em Ganho cria card em Implantação"; no rodapé, Construir 3 processos',
+    steps: [
+      'Clique em "Novo espaço" e escolha "Processos e pipes".',
+      'Escreva como é o seu processo, por exemplo "comercial com 5 fases, implantação e CS", e clique em "Montar com IA" (no app do computador) ou "Montar pelo texto". Ou clique nos botões de "Juntar" para trazer um processo pronto para ajustar.',
+      'Em cada processo: renomeie, mude a ordem com as setas, acrescente ou tire fases, marque a conclusão e o fim alternativo (como Perdido) e o limite de dias para o card contar como parado.',
+      'Em "Passar card para outro processo", diga em que fase o card passa adiante, por exemplo "Card em Ganho cria card em Implantação".',
+      'Clique em "Construir". Cada processo ganha um título em cima, as fases em fila e as ligações entre eles.',
+    ],
+    tips: [
+      'A IA só lê o seu pedido e devolve o desenho das fases: ela não mexe no quadro. Você revisa tudo antes de construir.',
+      'Também dá para escrever uma linha por processo: "Comercial: Lead, Reunião, Proposta, Ganho".',
+      'Os exemplos prontos (com cards de demonstração) continuam lá embaixo, em "Ver exemplos prontos".',
+      'O espaço aceita qualquer outro elemento: dá para ter pipes, telas de dev, notas e gráficos no mesmo quadro.',
+    ],
+  },
+  {
+    id: 'processos-editar', title: 'Editar um processo que já está no quadro', icon: 'route', version: '0.37',
+    what: 'No menu de qualquer fase, "Editar processo" abre o processo inteiro: nome, fases, ordem, conclusão, limite de dias e ligações com outros processos do mesmo quadro. Tudo entra de uma vez, com um Desfazer só.',
+    img: '/guia/processos-editar.png', imgAlt: 'Janela Editar processo da Implantação: as fases Kickoff, Configuração, Validação, Treinamento e No ar, com tipo, limite de dias e setas para subir e descer; botão Salvar processo',
+    steps: [
+      'No quadro, clique nos três pontinhos de uma fase e escolha "Editar processo".',
+      'Ajuste as fases: renomeie, suba ou desça, acrescente ("+ Fase") ou tire as vazias.',
+      'Ligue ou desligue de outro processo em "Passar card para outro processo".',
+      'Clique em "Salvar processo". Ctrl+Z volta tudo de uma vez.',
+    ],
+    tips: [
+      'Fase com card não sai: mova os cards antes. As setas que você desenhou à mão continuam.',
+      'O nome do processo aparece só na primeira fase; as outras mostram só a cor.',
+    ],
+  },
+  {
+    id: 'plantonista', title: 'Plantonista: a ronda que vigia prazos e cards parados', icon: 'clock', version: '0.37',
+    what: 'O Plantonista é um novelo que faz ronda nos seus pipes: cards atrasados, com problema, parados além do limite da fase e prazos de hoje e amanhã. Ele só lê, nunca muda nada, e não gasta IA.',
+    img: '/guia/plantonista.png', imgAlt: 'Página Novelos: o Plantonista Vigia com a última ronda — dois cards com problema, um parado há 5 dias e um que vence amanhã — e o botão Fazer ronda agora',
+    steps: [
+      'Em Novelos, clique em "Usar modelo" no Plantonista e crie.',
+      'A primeira ronda sai em instantes. Depois, com o trama aberto, ele passa a cada 30 minutos.',
+      'Quando aparece algo novo (atrasado, com problema, parado), chega um aviso no canto da tela. "Ver" abre a página Novelos.',
+      'No cartão dele, clique num item para abrir o espaço, ou em "Fazer ronda agora".',
+    ],
+    tips: [
+      'Em "Personalizar" → "Onde e quanto", escolha os espaços que ele vigia. Sem escolha, ele vigia todo o trama.',
+      'Ele só avisa de novo quando a lista muda: nada de aviso repetido a cada meia hora.',
+    ],
+  },
+  {
     id: 'novelos', title: 'Novelos: bichinhos de IA que trabalham no trama por você', icon: 'spark', version: '0.35',
     what: 'Um novelo é um ajudante de IA com nome, cara de pelúcia e poderes que você escolhe. Ele trabalha no quadro com a assinatura que você já paga (Claude, Codex ou Gemini) e tudo o que muda aparece tracejado até você aprovar.',
     img: '/guia/novelos.png', imgAlt: 'Página Novelos: os motores de IA com o quanto resta do plano, o card Criar do zero e os modelos prontos, cada um com seu bichinho de pelúcia',

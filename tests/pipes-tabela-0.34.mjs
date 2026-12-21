@@ -18,6 +18,7 @@ await p.waitForSelector('.abertura', { state: 'detached', timeout: 6000 }).catch
 await p.getByRole('button', { name: 'Novo espaço', exact: true }).click();
 const dlg = p.getByRole('dialog', { name: 'Novo espaço' });
 await dlg.getByRole('button', { name: /Processos e pipes/ }).first().click();
+await dlg.getByText('Ver exemplos prontos').click(); // 0.37: os exemplos ficam atrás do montador
 await dlg.getByRole('button', { name: 'Começar com Pipes ligados: vendas → implantação' }).click();
 await p.waitForTimeout(2500);
 const lead = p.locator('.pipe-el', { has: p.locator('.pipe-fase b', { hasText: /^Lead$/ }) });

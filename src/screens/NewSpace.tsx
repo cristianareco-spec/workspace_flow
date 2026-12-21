@@ -14,11 +14,13 @@ import { Thumb } from './canvas/extras';
 import { MarketingWizard } from './MarketingWizard';
 import { guardarEstrategia } from '../data/marketing';
 import type { TramaNode } from '../data/types';
+import { MontarProcessos } from '../components/MontarProcessos';
+import { guardarMontado } from '../data/processos';
 
 type Area = { id: string; t: string; s: string; icon: IconName; color: string; tpl: string[] };
 export const AREAS: Area[] = [
   { id: 'dev', t: 'Dev e software', s: 'Telas, fluxos, agentes de IA e o código real', icon: 'monitor', color: '#7C4DFF', tpl: ['sw-central-ia', 'sw-financeiro', 'dv-estacao', 'dv-app', 'dv-cadastro', 'dv-pipeline', 'dv-player', 'a-web'] },
-  { id: 'processos', t: 'Processos e pipes', s: 'Pipes no quadro: cards que andam de fase, regras, fórmulas e pipes ligados', icon: 'route', color: '#F0603C', tpl: ['pp-vendas-implantacao', 'pp-desenvolvimento', 'pp-compras'] },
+  { id: 'processos', t: 'Processos e pipes', s: 'Monte o processo da empresa: comercial, implantação, CS, diretoria, dev…', icon: 'route', color: '#F0603C', tpl: ['pp-vendas-implantacao', 'pp-desenvolvimento', 'pp-compras'] },
   { id: 'automacoes', t: 'Automações', s: 'Fluxos do n8n: leads, atendimento com IA, chamados, deploys e relatórios', icon: 'conn', color: '#EA4B71', tpl: ['au-lead', 'au-atendimento-ia', 'au-chamado', 'au-deploy', 'au-relatorio'] },
   { id: 'vendas', t: 'Vendas e criação', s: 'CRM com funil e valores, direção de arte e painel do dia', icon: 'flag', color: '#F0603C', tpl: ['vd-crm', 'op-painel', 'cr-direcao', 'dd-meudia', 'mk-funil'] },
   { id: 'gestao', t: 'Gestão de projetos', s: 'Condomínio, obra, escritório de arquitetura e software', icon: 'check', color: '#0F766E', tpl: ['gp-condominio', 'gp-obra', 'gp-arquitetura', 'gp-software', 'd-proj', 'n-time'] },
@@ -70,6 +72,29 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
               navigate(`/espacos/${id}?modelo=${guardarEstrategia(b)}`);
               onClose();
             }} />
+          ) : a.id === 'processos' ? (
+            <div className="ns-main">
+              <MontarProcessos
+                onConstruir={(r) => {
+                  const id = createSpace(name.trim() || r.processos.map((p) => p.nome).slice(0, 3).join(' · ') || 'Processos', undefined, a.t);
+                  navigate(`/espacos/${id}?modelo=${guardarMontado(r)}`);
+                  onClose();
+                }}
+                exemplos={(
+                  <details className="pm-exemplos">
+                    <summary>Ver exemplos prontos (com cards de demonstração)</summary>
+                    <div className="ns-grid">
+                      {list.map((t) => (
+                        <button key={t.id} className="tpl-card" onClick={() => go(t.id)} aria-label={`Começar com ${t.name}`}>
+                          <span className="tpl-thumb"><Thumb nodes={thumbs.get(t.id) ?? []} /></span>
+                          <b>{t.name}</b>
+                          <span className="t3">{t.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                )} />
+            </div>
           ) : <div className="ns-main">
             <div className="row" style={{ justifyContent: 'space-between', gap: 10 }}>
               <span><b style={{ fontSize: 14 }}>Recomendados para {a.t.toLowerCase()}</b><span className="t3" style={{ display: 'block', fontSize: 12 }}>Comece por um modelo pronto e troque o que quiser. A IA também monta a partir deles.</span></span>

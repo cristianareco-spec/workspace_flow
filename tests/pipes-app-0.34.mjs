@@ -28,6 +28,7 @@ await p.getByRole('button', { name: /Pular por agora|Continuar/ }).click({ timeo
 await p.getByRole('button', { name: 'Novo espaço', exact: true }).click();
 const dlg = p.getByRole('dialog', { name: 'Novo espaço' });
 await dlg.getByRole('button', { name: /Processos e pipes/ }).first().click();
+await dlg.getByText('Ver exemplos prontos').click(); // 0.37: os exemplos ficam atrás do montador
 await dlg.getByRole('button', { name: 'Começar com Pipe de compras e aprovações' }).click();
 await p.waitForTimeout(2500);
 r.fases = await p.locator('.pipe-el').count();
