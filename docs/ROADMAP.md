@@ -225,6 +225,14 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.37 — Processos montados do jeito da empresa + Plantonista (em preparo, não publicada)
+
+- Novo espaço de processos sem desenho pronto: descrever (texto ou IA sem ferramentas), juntar padrões (comercial, implantação, CS, diretoria, dev, suporte, compras, RH, financeiro, marketing ou em branco), ajustar fases e ligar processos. O quadro nasce sem cards; título uma vez por processo.
+- "Editar processo" no menu da fase: renomear, reordenar, acrescentar e tirar fases (com card, bloqueia), ligar e desligar de outro processo; um Desfazer só.
+- Nome do processo só na primeira fase. Ordem das fases por ordenação topológica (atalho não adianta fase; retrabalho não trava).
+- Plantonista: ronda sem IA e só de leitura (atrasados, com problema, parados, hoje e amanhã), a cada 30 min com o app aberto, aviso só quando há novidade.
+- Fica para depois (ideias do estudo das bases do Notion): relação viva entre pipes ligados com rollup, fórmulas 2 (ifs, let, datas, listas, `diasNaFase`, `passouPor`), regras com condição e agenda, vistas salvas, calendário e linha do tempo do pipe, tipos novos (e-mail, telefone, arquivo, ID único), pipecard nos gráficos.
+
 ## 0.36 — Novelos em equipe, plano visível e Fiscal revisor (publicada na 0.36.0)
 
 - Equipe: um novelo passa parte do trabalho para outro, com contrato menor (só o que os dois podem) e o mesmo orçamento.

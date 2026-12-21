@@ -104,10 +104,12 @@ export const OFICIOS: Oficio[] = [
     exemplos: [],
   },
   {
-    id: 'plantonista', nome: 'Plantonista', faz: 'Vigia o quadro quando ninguém está olhando: prazos de amanhã e cards parados.', pronto: false,
-    ferramentas: [...BASE, 'editar_elementos'],
+    id: 'plantonista', nome: 'Plantonista', faz: 'Vigia o quadro quando ninguém está olhando: atrasados, parados e prazos de hoje e amanhã. Só lê, nunca muda nada.', pronto: true,
+    // Só leitura: a ronda roda sem IA; chamado num espaço, ele só responde (não mexe no quadro).
+    ferramentas: [...BASE],
     avatar: av({ pelo: 'roxo', comprimento: 3, olhos: 'sono', acessorio: 'fone', topete: 'arrepiado', bochecha: true, textura: 'cacheado', forma: 'pera' }),
-    sistema: '', exemplos: [],
+    sistema: 'Você é o plantonista: vigia os pipes e prazos. Leia o quadro e responda o que está atrasado, parado ou vencendo, com o nome do card, a fase e o motivo. Você só lê: nunca mude nada no quadro.',
+    exemplos: ['O que vence amanhã neste espaço?', 'Quais cards estão parados há mais tempo?'],
   },
 ];
 export const oficio = (id: string) => OFICIOS.find((o) => o.id === id);
@@ -166,6 +168,9 @@ export function normAvatar(a0: unknown, base?: Avatar): Avatar {
   };
 }
 
+/** Ofícios que só leem, nunca mudam o quadro: o Fiscal (confere) e o Plantonista (faz a ronda). */
+export const soLeitura = (of: string) => of === 'fiscal' || of === 'plantonista';
+
 /** Contrato limpo: tudo o que vem de fora (arquivo, IA, tela) passa por aqui antes de valer. */
 export function normNovelo(n0: unknown): Novelo | null {
   const n = (n0 ?? {}) as Record<string, unknown>;
@@ -173,9 +178,9 @@ export function normNovelo(n0: unknown): Novelo | null {
   const id = txt(n.id, 40);
   if (!of || !id) return null;
   const p = (n.perm ?? {}) as Record<string, unknown>;
-  // Poderes escolhidos: só ferramentas que existem; o Fiscal continua só lendo (é ele quem revisa os outros).
+  // Poderes escolhidos: só ferramentas que existem; Fiscal e Plantonista continuam só lendo.
   const poderes = Array.isArray(n.poderes)
-    ? [...new Set([...BASE, ...n.poderes.map(String)])].filter((f) => Object.hasOwn(RISCO, f) && (of.id !== 'fiscal' || RISCO[f] === 'leitura'))
+    ? [...new Set([...BASE, ...n.poderes.map(String)])].filter((f) => Object.hasOwn(RISCO, f) && (!soLeitura(of.id) || RISCO[f] === 'leitura'))
     : undefined;
   const lista = poderes ?? of.ferramentas;
   return {
@@ -495,13 +500,16 @@ export type Trabalho = {
   fiscal?: boolean;
   /** Qual IA rodou: claude, codex, gemini (assinatura) ou anthropic, openai (chave). */
   motor?: string;
+  /** Ronda do Plantonista (0.37): o que ele achou e a marca para só avisar o que é novo. */
+  plantao?: import('./plantao').Achado[]; marca?: string;
   /** Pergunta à espera da pessoa (apagar, código, mudança depois de ler conteúdo de fora). */
   pergunta?: { texto: string; ferramenta: string; detalhe?: string };
 };
 
 /** Ficha do novelo: o currículo que aparece na hora de contratar de novo ou de chamar. */
 export function ficha(trabalhos: Trabalho[], noveloId: string) {
-  const t = trabalhos.filter((x) => x.novelo === noveloId);
+  // Ronda do plantão não é trabalho de IA: fica fora da ficha (ela tem o cartão próprio).
+  const t = trabalhos.filter((x) => x.novelo === noveloId && !x.plantao);
   const fechados = t.filter((x) => x.status === 'aprovado' || x.status === 'desfeito');
   const aprovados = t.filter((x) => x.status === 'aprovado').length;
   return {
@@ -520,7 +528,9 @@ export function ficha(trabalhos: Trabalho[], noveloId: string) {
 
 /** Guarda só o necessário: os últimos 80 trabalhos e o registro dos 12 mais novos (o desfazer pesa). */
 export function aparar(trabalhos: Trabalho[]): Trabalho[] {
-  const t = [...trabalhos].sort((a, b) => b.inicio - a.inicio).slice(0, 80);
+  // Rondas do plantão: só as 5 últimas de cada plantonista (não empurram os trabalhos de verdade para fora).
+  const rondas = new Map<string, number>();
+  const t = [...trabalhos].sort((a, b) => b.inicio - a.inicio).filter((x) => { if (!x.plantao) return true; const k = (rondas.get(x.novelo) ?? 0) + 1; rondas.set(x.novelo, k); return k <= 5; }).slice(0, 80);
   return t.map((x, i) => (i < 12 || x.status === 'revisao' || x.status === 'rodando' || x.status === 'esperando' ? x : { ...x, reg: {} }));
 }
 
@@ -563,10 +573,12 @@ export const MAX_CADEIA = 3;
 export function podeDelegar(chefe: Novelo, ajudanteId: string, cadeia: string[], todos: Novelo[], ocupados: string[] = []): { ok: true; ajudante: Novelo } | { ok: false; motivo: string } {
   const id = String(ajudanteId ?? '').trim();
   if (chefe.oficio === 'fiscal') return { ok: false, motivo: 'O Fiscal só confere; ele não passa trabalho.' };
+  if (chefe.oficio === 'plantonista') return { ok: false, motivo: 'O Plantonista só faz a ronda; ele não passa trabalho.' };
   if (!chefe.equipe?.includes(id)) return { ok: false, motivo: `Esse ${MARCA_BOT.um} não está na equipe de ${chefe.nome}.` };
   const a = todos.find((x) => x.id === id);
   if (!a || !oficio(a.oficio)?.pronto) return { ok: false, motivo: `Esse ${MARCA_BOT.um} não existe mais ou ainda não está disponível.` };
   if (a.oficio === 'fiscal') return { ok: false, motivo: `${a.nome} é Fiscal: ele só confere a entrega, não recebe trabalho.` };
+  if (a.oficio === 'plantonista') return { ok: false, motivo: `${a.nome} é Plantonista: ele só faz a ronda, não recebe trabalho.` };
   if (cadeia.includes(id) || id === chefe.id) return { ok: false, motivo: `${a.nome} já está neste trabalho: passar de volta faria uma volta sem fim.` };
   if (cadeia.length >= MAX_CADEIA) return { ok: false, motivo: `O trabalho já passou por ${cadeia.length} ${MARCA_BOT.uns}; não dá para passar mais adiante.` };
   if (ocupados.includes(id)) return { ok: false, motivo: `${a.nome} está ocupado em outro trabalho agora. Faça você ou tente depois.` };
@@ -668,8 +680,8 @@ export function lerParecer(texto: string, por: string): { ok: boolean; texto: st
 
 /** Linhas da equipe para a IA saber a quem pode passar trabalho. */
 export function equipeParaIA(n: Novelo, todos: Novelo[]): string {
-  const membros = (n.equipe ?? []).map((id) => todos.find((x) => x.id === id)).filter((x): x is Novelo => !!x && x.oficio !== 'fiscal' && !!oficio(x.oficio)?.pronto);
-  if (!membros.length || n.oficio === 'fiscal') return '';
+  const membros = (n.equipe ?? []).map((id) => todos.find((x) => x.id === id)).filter((x): x is Novelo => !!x && !soLeitura(x.oficio) && !!oficio(x.oficio)?.pronto);
+  if (!membros.length || soLeitura(n.oficio)) return '';
   return [
     `\n## Sua equipe`,
     `Você pode passar uma parte do trabalho para um ${MARCA_BOT.um} da equipe com passar_para_novelo (novelo_id e o pedido, bem claro). Ele trabalha no mesmo espaço, só com os poderes que vocês dois têm, e devolve o relatório.`,

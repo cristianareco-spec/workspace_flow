@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { usePlantao } from './ai/plantao';
 import { useTrama } from './data/store';
 import { desktop } from './platform';
 import { useUpdate } from './updates';
@@ -8,7 +9,7 @@ import { live } from './ai/live';
 import { ChatDock, useChatUI } from './components/ChatDock';
 import { Recorder, useRec } from './components/Recorder';
 import { Conversas } from './components/Conversas';
-import { Avisos } from './components/Avisos';
+import { Avisos, setAvisoRota } from './components/Avisos';
 import { NavDentro } from './components/NavDentro';
 import { useTabKeys } from './components/SpaceTabs';
 import { Notice, notify } from './components/Notice';
@@ -46,7 +47,8 @@ export default function App() {
   useEffect(() => { if (desktop) document.documentElement.classList.add('desktop', `os-${desktop.platform}`); }, []);
   useEffect(() => desktop?.mcp.onCall(handleMcp), []);
   const navigate = useNavigate();
-  useEffect(() => { live.navigate = navigate; }, [navigate]);
+  useEffect(() => { live.navigate = navigate; setAvisoRota((r) => navigate(r)); }, [navigate]);
+  usePlantao();
   useTabKeys();
   // Capturas do navegador interno entram no quadro aberto.
   useEffect(() => desktop?.browser.onCaptured((shot) => {

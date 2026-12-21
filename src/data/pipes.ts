@@ -206,11 +206,22 @@ export function fasesDoPipe(nodes: No[], edges: Seta[], pipeId: string): No[] {
   const entra = new Map<string, number>(fases.map((f) => [f.id, 0]));
   const sai = new Map<string, string[]>();
   for (const e of edges) if (ids.has(e.source) && ids.has(e.target) && e.source !== e.target) { entra.set(e.target, (entra.get(e.target) ?? 0) + 1); sai.set(e.source, [...(sai.get(e.source) ?? []), e.target]); }
+  // Ordem topológica: uma fase só entra depois de todas as que levam até ela (um atalho não a adianta).
+  // Seta de volta (retrabalho) faz laço: aí entra a fase já alcançada pelo caminho, e o laço se desfaz.
   const ordem: string[] = [];
-  const fila = fases.filter((f) => !entra.get(f.id)).map((f) => f.id);
   const visto = new Set<string>();
-  while (fila.length) { const id = fila.shift()!; if (visto.has(id)) continue; visto.add(id); ordem.push(id); for (const t of sai.get(id) ?? []) if (!visto.has(t)) fila.push(t); }
-  for (const f of fases) if (!visto.has(f.id)) ordem.push(f.id);
+  const falta = new Map(entra);
+  const fila = fases.filter((f) => !entra.get(f.id)).map((f) => f.id);
+  while (ordem.length < fases.length) {
+    if (!fila.length) {
+      const alcancada = fases.find((f) => !visto.has(f.id) && [...visto].some((v) => (sai.get(v) ?? []).includes(f.id)));
+      fila.push((alcancada ?? fases.find((f) => !visto.has(f.id))!).id);
+    }
+    const id = fila.shift()!;
+    if (visto.has(id)) continue;
+    visto.add(id); ordem.push(id);
+    for (const t of sai.get(id) ?? []) { if (visto.has(t)) continue; falta.set(t, (falta.get(t) ?? 1) - 1); if (falta.get(t)! <= 0) fila.push(t); }
+  }
   return ordem.map((id) => fases.find((f) => f.id === id)!);
 }
 

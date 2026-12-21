@@ -53,5 +53,5 @@ export function PipeJanela({ rotulo, cor, largura, onClose, cabeca, children, cl
 }
 
 /** Abre uma janela do pipe pelo quadro (regras da fase, tabela do pipe, importar). */
-export type JanelaPipe = { k: 'regras' | 'tabela' | 'importar'; id: string };
+export type JanelaPipe = { k: 'regras' | 'tabela' | 'importar' | 'processo'; id: string };
 export const abrirJanela = (j: JanelaPipe) => window.dispatchEvent(new CustomEvent('trama:pipejanela', { detail: j }));

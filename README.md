@@ -615,3 +615,11 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 ⌘D duplicar · ⌘C/⌘V copiar e colar elementos · ⌘A selecionar tudo · ⌘J conversa com a IA
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
+
+## Processos do jeito da empresa e Plantonista (0.37, em preparo)
+
+- **Montador de processos** (`src/data/processos.ts`, `src/components/MontarProcessos.tsx`): no Novo espaço → Processos e pipes, nada nasce desenhado. `rascunhoDoTexto` lê "comercial com 5 fases, implantação e CS" ou uma linha por processo; `PADROES` traz comercial, implantação, CS, diretoria, desenvolvimento, suporte, compras, RH, financeiro e marketing; `ligarSugeridas` liga comercial → implantação → CS; `normRascunho` limita (8 processos, 12 fases, nomes limpos); `montarRascunho` desenha um título por processo, fases sem cards, fim alternativo abaixo e "cria card" entre processos. Com IA (`src/ai/processos.ts`): a IA recebe o pedido sem nenhuma ferramenta (assinatura em modo fechado ou chave com lista vazia) e só devolve JSON, que passa por `normRascunho` antes de a pessoa revisar.
+- **Editar processo** (`canvas/EditarProcesso.tsx`, `rascunhoDoPipe`, `editarPipe`): pelo menu da fase. Fase com card não sai; setas desenhadas à mão ficam; um checkpoint só.
+- `fasesDoPipe` agora ordena por ordenação topológica (antes, uma seta de atalho adiantava a fase).
+- **Plantonista** (`src/data/plantao.ts`, `src/ai/plantao.ts`): ronda pura e só de leitura, sem IA; a cada 30 min com o app aberto e logo depois de contratar; aviso só quando a lista muda; guarda as 5 últimas rondas por plantonista.
+- Testes: `node tests/processos-dados-0.37.mjs`, `node tests/plantao-dados-0.37.mjs`, `node tests/processos-tela-0.37.mjs [pasta]`, `node tests/plantao-tela-0.37.mjs [pasta]`.

@@ -31,6 +31,7 @@ await page.goto(base + '/'); await page.waitForSelector('.abertura', { state: 'd
 await page.getByRole('button', { name: 'Novo espaço', exact: true }).click();
 const dlg = page.getByRole('dialog', { name: 'Novo espaço' });
 await dlg.getByRole('button', { name: /Processos e pipes/ }).first().click();
+await dlg.getByText('Ver exemplos prontos').click(); // 0.37: os exemplos ficam atrás do montador
 await dlg.getByRole('button', { name: 'Começar com Pipes ligados: vendas → implantação' }).click();
 await page.waitForTimeout(2500);
 const m = await page.evaluate(async () => {

@@ -15,6 +15,8 @@ import { notify } from '../components/Notice';
 import { useTrama } from '../data/store';
 import { ficha, guiaDe, MARCA_BOT, oficio, OFICIOS, resumir, TODO_TRAMA, type Novelo, type OficioId } from '../data/novelos';
 import { avisoDesfazer, desfazerTrabalho } from '../ai/novelos';
+import { fazerRonda } from '../ai/plantao';
+import { NOME_ACHADO } from '../data/plantao';
 import type { TramaNode } from '../data/types';
 
 const uid = () => 'nv-' + Math.random().toString(36).slice(2, 9);
@@ -45,7 +47,8 @@ export default function Novelos() {
   const [levar, setLevar] = useState<string | null>(null);
   const navigate = useNavigate();
   const reduce = useReducedMotion();
-  const recentes = useMemo(() => trabalhos.slice(0, 12), [trabalhos]);
+  // as rondas do plantão têm lugar próprio, no cartão do Plantonista
+  const recentes = useMemo(() => trabalhos.filter((t) => !t.plantao).slice(0, 12), [trabalhos]);
 
   const novo = (modelo?: OficioId) => setEdit({ id: uid(), modelo });
 
@@ -68,7 +71,7 @@ export default function Novelos() {
                   <NoveloAvatar a={n.avatar} tam={76} humor={ativo ? 'trabalhando' : 'parado'} titulo={n.nome} />
                   <div className="nv-membro-txt">
                     <b>{n.nome}</b>
-                    <span className="t3">{n.funcao ? n.funcao : o.nome} · {guiaDe(n).nomeNivel} · {n.espacos.includes(TODO_TRAMA) ? 'todo o trama' : n.espacos.length ? `${n.espacos.length} espaços liberados` : 'onde for chamado'}</span>
+                    <span className="t3">{n.funcao ? n.funcao : o.nome} · {guiaDe(n).nomeNivel} · {n.espacos.includes(TODO_TRAMA) || (n.oficio === 'plantonista' && !n.espacos.length) ? (n.oficio === 'plantonista' ? 'vigia todo o trama' : 'todo o trama') : n.espacos.length ? `${n.espacos.length} ${n.oficio === 'plantonista' ? 'espaços vigiados' : 'espaços liberados'}` : 'onde for chamado'}</span>
                     <span className="nv-motor-mini"><MotorLogo a={n.motor === 'auto' ? 'claude' : n.motor} size={13} />{MOTOR_TXT[n.motor]}</span>
                     <dl className="nv-ficha">
                       <div><dt>Trabalhos</dt><dd>{f.trabalhos}</dd></div>
@@ -89,9 +92,26 @@ export default function Novelos() {
                       {n.revisor && novelos.find((x) => x.id === n.revisor) && <span>· revisor: {novelos.find((x) => x.id === n.revisor)!.nome}</span>}
                     </span>}
                     {ativo && <span className="nv-ativo"><i />{STATUS[ativo.status]}</span>}
+                    {n.oficio === 'plantonista' && (() => {
+                      const r = trabalhos.filter((t) => t.novelo === n.id && t.plantao).sort((a, b) => b.inicio - a.inicio)[0];
+                      if (!r) return <span className="nv-plantao t3">Primeira ronda em instantes. Depois, a cada 30 minutos com o trama aberto.</span>;
+                      return (
+                        <div className="nv-plantao" aria-label={`Última ronda de ${n.nome}`}>
+                          <span className="nv-plantao-hd"><b>Última ronda</b><span className="t3">{new Date(r.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · {r.passos[0]?.texto}</span></span>
+                          {(r.plantao ?? []).slice(0, 5).map((x) => (
+                            <button key={x.card} className={`nv-achado a-${x.tipo}`} onClick={() => navigate(`/espacos/${x.espaco}`)} title={`Abrir ${x.espacoNome}`}>
+                              <i>{NOME_ACHADO[x.tipo]}</i><b>{x.titulo}</b><span className="t3">{x.pipe} › {x.fase} · {x.detalhe}</span>
+                            </button>
+                          ))}
+                          {(r.plantao?.length ?? 0) > 5 && <span className="t3" style={{ fontSize: 11.5 }}>e mais {r.plantao!.length - 5}</span>}
+                        </div>
+                      );
+                    })()}
                   </div>
                   <div className="nv-membro-acoes">
-                    <button className="btn p s" onClick={() => setLevar(n.id)}><Icon name="plus" size={13} />Chamar num espaço</button>
+                    {n.oficio === 'plantonista'
+                      ? <button className="btn p s" onClick={() => { const t = fazerRonda(n.id); if (t) notify(`Ronda feita: ${t.passos[0]?.texto ?? ''}`); }}><Icon name="reload" size={13} />Fazer ronda agora</button>
+                      : <button className="btn p s" onClick={() => setLevar(n.id)}><Icon name="plus" size={13} />Chamar num espaço</button>}
                     <button className="btn s" onClick={() => setEdit(n)}><Icon name="palette" size={13} />Personalizar</button>
                     <button className="btn s ghost" onClick={() => { if (window.confirm(`Dispensar ${n.nome}? O histórico dos trabalhos fica guardado.`)) demitir(n.id); }}>Dispensar</button>
                   </div>
