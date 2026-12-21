@@ -26,7 +26,7 @@ import Pessoas from './screens/Pessoas';
 import Ajustes from './screens/Ajustes';
 import Ajuda from './screens/Ajuda';
 import Entrar from './screens/Entrar';
-import { Abertura } from './components/Abertura';
+import { Abertura, tirarCarga } from './components/Abertura';
 import { marcaPadrao } from './config';
 import { Integrar } from './screens/Integrar';
 import { ProjetoLoader } from './components/ProjetoLoader';
@@ -43,7 +43,11 @@ export default function App() {
     document.documentElement.dataset.tom = puro ? 'puro' : 'suave';
     document.documentElement.dataset.pontos = pontos ? 'sim' : 'nao';
     desktop?.win.theme(theme, puro);
+    // A tela de carga do index.html lê o tema daqui na próxima abertura.
+    try { localStorage.setItem('trama-tema', theme); } catch { /* sem armazenamento */ }
   }, [theme, puro, pontos]);
+  // Sem a marca do trama não há abertura animada: a tela de carga sai assim que o app desenha.
+  useEffect(() => { if (!marcaPadrao) tirarCarga(); }, []);
   useEffect(() => { if (desktop) document.documentElement.classList.add('desktop', `os-${desktop.platform}`); }, []);
   useEffect(() => desktop?.mcp.onCall(handleMcp), []);
   const navigate = useNavigate();

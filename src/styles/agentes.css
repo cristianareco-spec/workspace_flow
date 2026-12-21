@@ -1,1 +1,21 @@
 /* Integração AffectUI (agentes). Ver THIRD_PARTY_NOTICES.md. */
+
+/* ---------- Chão de gradiente (abertura, primeira abertura, estados vazios) ---------- */
+.gf { position: relative; overflow: hidden; isolation: isolate; --gf-vel: 7s; --gf-atraso: 0s; }
+.gf-camada { position: absolute; left: -20%; right: -20%; bottom: -30%; height: 96%; border-radius: 50% 50% 0 0 / 60% 60% 0 0; filter: blur(56px); z-index: -1; pointer-events: none; will-change: transform; }
+.gf-1 { background: radial-gradient(60% 80% at 50% 100%, var(--gf-c) 0%, color-mix(in srgb, var(--gf-b) 80%, transparent) 45%, transparent 78%); opacity: .95; animation: gf-deriva-1 calc(var(--gf-vel) * 2) var(--gf-atraso) ease-in-out infinite alternate; }
+.gf-2 { background: radial-gradient(48% 70% at 40% 100%, var(--gf-a) 0%, color-mix(in srgb, var(--gf-a) 50%, transparent) 40%, transparent 75%); opacity: .8; mix-blend-mode: normal; animation: gf-deriva-2 calc(var(--gf-vel) * 1.6) var(--gf-atraso) ease-in-out infinite alternate; }
+[data-theme='dark'] .gf-1 { opacity: .55; }
+[data-theme='dark'] .gf-2 { opacity: .45; }
+@keyframes gf-deriva-1 { 0% { transform: translateX(-6%) scale(1, .92); border-radius: 46% 54% 0 0 / 62% 58% 0 0; } 100% { transform: translateX(6%) scale(1.08, 1.06); border-radius: 56% 44% 0 0 / 54% 66% 0 0; } }
+@keyframes gf-deriva-2 { 0% { transform: translateX(10%) scale(.94, 1.04); } 100% { transform: translateX(-12%) scale(1.1, .9); } }
+.gf-parado .gf-camada { animation: none; }
+.gf-conteudo { position: relative; z-index: 1; height: 100%; }
+@media (prefers-reduced-motion: reduce) { .gf-camada { animation: none; } }
+
+/* Abertura: o chão embaixo e o logo no meio. */
+.abertura-chao { position: absolute; inset: 0; }
+.abertura-logo { position: relative; z-index: 1; }
+/* Entrada: o mesmo chão da abertura, preso embaixo da tela; o formulário fica por cima. */
+.login.palco { position: relative; isolation: isolate; }
+.login-chao { position: fixed; left: 0; right: 0; bottom: 0; height: 46vh; z-index: -1; opacity: .55; pointer-events: none; }

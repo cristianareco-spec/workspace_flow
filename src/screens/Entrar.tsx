@@ -5,8 +5,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { config, marcaPadrao } from '../config';
 import { TramaLogo } from '../components/TramaLogo';
-import { palco } from '../components/Abertura';
+import { palco, tirarCarga, useVisivel } from '../components/Abertura';
 import { BrandLogo } from '../components/Brand';
+import { GradienteChao } from '../components/agentes/GradienteChao';
 import { Avatar, Icon } from '../components/ui';
 import { useTrama } from '../data/store';
 import { checkPin, hashPin, pinSupported } from '../data/account';
@@ -87,21 +88,25 @@ export default function Entrar() {
   // Com a marca do trama, a entrada é o próprio palco da abertura: o logo entra no meio da tela
   // e só depois abre espaço para o resto. Quem sai e volta não espera a animação de novo.
   const calmo = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const [pronto, setPronto] = useState(() => !marcaPadrao || calmo || performance.now() - CARGA > 1300);
+  // A entrada começa quando a janela já está visível (no app instalado ela aparece só depois da primeira pintura).
+  const visivel = useVisivel();
+  const [pronto, setPronto] = useState(() => !marcaPadrao || calmo || palco.visto);
   const nomeRef = useRef<HTMLInputElement>(null);
   useEffect(() => { palco.visto = true; }, []);
+  useEffect(() => { if (visivel) tirarCarga(); }, [visivel]);
   // O campo só recebe o foco quando já está na tela.
   useEffect(() => { if (pronto) nomeRef.current?.focus({ preventScroll: true }); }, [pronto]);
   useEffect(() => {
-    if (pronto) return;
-    const t = window.setTimeout(() => setPronto(true), Math.max(0, 1300 - (performance.now() - CARGA)));
+    if (pronto || !visivel) return;
+    const t = window.setTimeout(() => setPronto(true), 1300);
     return () => window.clearTimeout(t);
-  }, [pronto]);
+  }, [pronto, visivel]);
   const um = ids.length === 1 ? ids[0] : null;
 
   return (
     <div className={`login${marcaPadrao ? ' palco' : ''}${pronto ? ' pronto' : ''}`}>
-      {marcaPadrao && <div className="login-marca"><TramaLogo anim="intro" height={76} /></div>}
+      {marcaPadrao && <GradienteChao className="login-chao" />}
+      {marcaPadrao && <div className="login-marca">{visivel || pronto ? <TramaLogo anim="intro" height={76} /> : <span style={{ display: 'block', height: 76 }} />}</div>}
       <div className="login-abre"><div className="login-corpo">
         {!marcaPadrao && <BrandLogo size={64} />}
         {first ? (
@@ -149,5 +154,3 @@ export default function Entrar() {
   );
 }
 
-/** Momento em que o app carregou: a animação de abertura só conta a partir daqui. */
-const CARGA = performance.now();
