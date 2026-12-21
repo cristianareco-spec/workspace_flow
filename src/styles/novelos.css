@@ -256,3 +256,24 @@ canvas.nv-pelucia { display: block; flex: none; }
 @media (max-width: 860px) { .nv-cri-inicio, .nv-cri-quem, .nv-cri-poderes, .nv-cri-pronto { grid-template-columns: 1fr; } }
 :root { --nv-creme: var(--text-3); }
 .nv-cor.pc-creme i { background: #f4efe6; box-shadow: inset 0 0 0 1px var(--border-strong); }
+
+:root { --nv-vermelho: #E5263C; --nv-coral: #FF5536; --nv-laranja: #FF8A14; --nv-amarelo: #E0A800; --nv-verde: #35C257; --nv-turquesa: #12B5AD; --nv-azul: #2A76FF; --nv-roxo: #8747FF; --nv-rosa: #FF4F9E; --nv-marrom: #8C5A30; --nv-cinza: #9AA0A8; --nv-tinta: var(--text); }
+
+/* ---------- Criar numa tela só ---------- */
+.nv-rapido { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.nv-cores.centro { justify-content: center; max-width: 380px; flex-wrap: wrap; }
+.nv-formatos { display: grid; grid-template-columns: repeat(6, auto); justify-content: center; gap: 4px; }
+.nv-formatos button { border: 0; background: transparent; padding: 3px; border-radius: 12px; cursor: pointer; }
+.nv-formatos button:hover { background: var(--surface-2); }
+.nv-formatos button.on { box-shadow: 0 0 0 2px var(--accent); background: var(--surface-2); }
+.nv-rapido-campos { width: min(440px, 100%); }
+.nv-obrig { color: var(--accent); }
+.nv-campo.nv-linha { flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); }
+.nv-motor-sel { display: flex; align-items: center; gap: 6px; }
+.nv-motor-sel select { border: 0; background: transparent; color: var(--text); font: 600 13px var(--font); cursor: pointer; }
+.nv-criar { align-self: center; padding-inline: 28px; }
+.nv-rapido-mais { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.nv-rapido-mais .nv-sug { display: flex; align-items: center; gap: 6px; }
+.nv-modelos-fila { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+.nv-modelos-fila > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.nv-modelos-fila .nv-cri-modelo { padding: 4px 12px 4px 6px; border-radius: 999px; }

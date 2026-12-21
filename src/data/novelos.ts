@@ -12,7 +12,13 @@ import type { Board, TramaEdge, TramaNode } from './types';
 export const MARCA_BOT = { um: 'novelo', uns: 'novelos', Um: 'Novelo', Uns: 'Novelos' } as const;
 
 /* ---------- Avatar ---------- */
-export const PELOS = ['coral', 'creme', 'tinta', 'azul', 'verde', 'amarelo', 'roxo', 'rosa', 'laranja', 'cinza'] as const;
+export const PELOS = ['vermelho', 'coral', 'laranja', 'amarelo', 'verde', 'turquesa', 'azul', 'roxo', 'rosa', 'marrom', 'creme', 'cinza', 'tinta'] as const;
+/** Cores de pelúcia de verdade (vivas). São as cores do bichinho; o resto do app segue a paleta do trama. */
+export const PELO_COR: Record<(typeof PELOS)[number], { nome: string; hex: string }> = {
+  vermelho: { nome: 'Vermelho', hex: '#E5263C' }, coral: { nome: 'Coral', hex: '#FF5536' }, laranja: { nome: 'Laranja', hex: '#FF8A14' }, amarelo: { nome: 'Amarelo', hex: '#FFC619' },
+  verde: { nome: 'Verde', hex: '#35C257' }, turquesa: { nome: 'Turquesa', hex: '#12B5AD' }, azul: { nome: 'Azul', hex: '#2A76FF' }, roxo: { nome: 'Roxo', hex: '#8747FF' },
+  rosa: { nome: 'Rosa', hex: '#FF4F9E' }, marrom: { nome: 'Marrom', hex: '#8C5A30' }, creme: { nome: 'Creme', hex: '#F4EFE6' }, cinza: { nome: 'Cinza', hex: '#9AA0A8' }, tinta: { nome: 'Grafite', hex: '#2E2D36' },
+};
 export type Pelo = (typeof PELOS)[number];
 export const OLHOS = ['redondos', 'sono', 'brilho', 'piscando'] as const;
 export const ACESSORIOS = ['nenhum', 'oculos', 'bone', 'gravata', 'fone', 'capacete', 'lupa', 'cracha'] as const;
@@ -24,8 +30,10 @@ export const SOBRANCELHAS = ['nenhuma', 'doce', 'brava', 'grossa'] as const;
 export type Avatar = {
   pelo: Pelo; comprimento: 1 | 2 | 3; olhos: (typeof OLHOS)[number]; acessorio: (typeof ACESSORIOS)[number]; topete: (typeof TOPETES)[number]; bochecha: boolean;
   bicho: (typeof BICHOS)[number]; forma: (typeof FORMAS)[number]; textura: (typeof TEXTURAS)[number]; sobrancelha: (typeof SOBRANCELHAS)[number];
+  /** Barriga de outra cor (creme). */
+  barriga: boolean;
 };
-const AV0: Avatar = { pelo: 'coral', comprimento: 2, olhos: 'redondos', acessorio: 'nenhum', topete: 'liso', bochecha: false, bicho: 'novelo', forma: 'bola', textura: 'pelucia', sobrancelha: 'nenhuma' };
+const AV0: Avatar = { pelo: 'coral', comprimento: 2, olhos: 'redondos', acessorio: 'nenhum', topete: 'liso', bochecha: false, bicho: 'novelo', forma: 'bola', textura: 'pelucia', sobrancelha: 'nenhuma', barriga: false };
 const av = (a: Partial<Avatar>): Avatar => ({ ...AV0, ...a });
 
 /* ---------- Ferramentas por risco ---------- */
@@ -147,7 +155,7 @@ export function normAvatar(a0: unknown, base?: Avatar): Avatar {
     pelo: de(PELOS, a.pelo, b.pelo), comprimento: clamp(a.comprimento, 1, 3, b.comprimento) as 1 | 2 | 3,
     olhos: de(OLHOS, a.olhos, b.olhos), acessorio: de(ACESSORIOS, a.acessorio, b.acessorio), topete: de(TOPETES, a.topete, b.topete),
     bochecha: typeof a.bochecha === 'boolean' ? a.bochecha : b.bochecha,
-    bicho: de(BICHOS, a.bicho, b.bicho), forma: de(FORMAS, a.forma, b.forma), textura: de(TEXTURAS, a.textura, b.textura), sobrancelha: de(SOBRANCELHAS, a.sobrancelha, b.sobrancelha),
+    bicho: de(BICHOS, a.bicho, b.bicho), forma: de(FORMAS, a.forma, b.forma), textura: de(TEXTURAS, a.textura, b.textura), sobrancelha: de(SOBRANCELHAS, a.sobrancelha, b.sobrancelha), barriga: typeof a.barriga === 'boolean' ? a.barriga : b.barriga,
   };
 }
 
@@ -261,11 +269,13 @@ export function poderesDe(n: Novelo): PoderId[] {
 export function aplicarPoderes(n: Novelo, ids: string[]): Novelo {
   const sel = PODERES.filter((p) => p.fixo || ids.includes(p.id));
   const tem = (id: PoderId) => sel.some((p) => p.id === id);
-  return normNovelo({
+  const out = normNovelo({
     ...n,
     poderes: sel.flatMap((p) => p.ferramentas),
     perm: { escrever: sel.some((p) => p.ferramentas.some((f) => ['escrita', 'apagar', 'fora'].includes(RISCO[f]))), apagar: tem('apagar') ? 'perguntar' : 'nunca', web: tem('web'), codigo: tem('codigo') ? 'perguntar' : 'nunca' },
-  }) ?? n;
+  });
+  // O nome é de quem cria: vazio continua vazio (a tela é que exige um nome).
+  return out ? { ...out, nome: n.nome } : n;
 }
 
 export const NIVEIS = ['Observador', 'Construtor', 'Operador', 'Engenheiro'] as const;

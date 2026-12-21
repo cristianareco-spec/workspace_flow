@@ -5,8 +5,7 @@ import { useEffect, useState } from 'react';
 import { desktop, type AgentId, type AgentInfo, type LimiteIa } from '../platform';
 import { AGENTES } from '../screens/canvas/agentesInfo';
 import { asset } from '../config';
-import { ACESSORIOS, BICHOS, FORMAS, OLHOS, PELOS, SOBRANCELHAS, TEXTURAS, TOPETES, type Avatar, type Motor } from '../data/novelos';
-import { PALETA } from '../data/pipes';
+import { ACESSORIOS, BICHOS, FORMAS, OLHOS, PELO_COR, PELOS, SOBRANCELHAS, TEXTURAS, TOPETES, type Avatar, type Motor } from '../data/novelos';
 import { NoveloAvatar } from './NoveloAvatar';
 
 /** Logo real da IA. O do Codex é branco na marca: aqui segue a cor do texto para aparecer no claro e no escuro. */
@@ -98,8 +97,7 @@ const NOME_TOP: Record<string, string> = { liso: 'Liso', arrepiado: 'Arrepiado',
 /** Editor do avatar: só a paleta da marca, sem editor genérico de cor. */
 export function EditorAvatar({ a, onChange }: { a: Avatar; onChange: (a: Avatar) => void }) {
   const set = (p: Partial<Avatar>) => onChange({ ...a, ...p });
-  const nomeCor = (id: string) => (id === 'creme' ? 'Creme' : PALETA.find((p) => p.id === id)?.nome ?? id);
-  return (
+    return (
     <div className="nv-editor">
       <div className="nv-editor-palco"><NoveloAvatar a={a} tam={220} humor="parado" /></div>
       <div className="nv-editor-campos">
@@ -114,7 +112,7 @@ export function EditorAvatar({ a, onChange }: { a: Avatar; onChange: (a: Avatar)
           <div className="nv-seg" role="radiogroup">{FORMAS.map((o) => <button key={o} type="button" role="radio" aria-checked={a.forma === o} className={a.forma === o ? 'on' : ''} onClick={() => set({ forma: o })}>{NOME_FORMA[o]}</button>)}</div>
         </fieldset>
         <fieldset><legend>Cor do pelo</legend>
-          <div className="nv-cores">{PELOS.map((p) => <button key={p} type="button" className={`nv-cor pc-${p}${a.pelo === p ? ' on' : ''}`} aria-pressed={a.pelo === p} aria-label={nomeCor(p)} title={nomeCor(p)} onClick={() => set({ pelo: p })}><i /></button>)}</div>
+          <div className="nv-cores">{PELOS.map((p) => <button key={p} type="button" className={`nv-cor pc-${p}${a.pelo === p ? ' on' : ''}`} aria-pressed={a.pelo === p} aria-label={PELO_COR[p].nome} title={PELO_COR[p].nome} onClick={() => set({ pelo: p })}><i style={{ background: PELO_COR[p].hex }} /></button>)}</div>
         </fieldset>
         <fieldset><legend>Tipo de pelo</legend>
           <div className="nv-seg" role="radiogroup">{TEXTURAS.map((o) => <button key={o} type="button" role="radio" aria-checked={a.textura === o} className={a.textura === o ? 'on' : ''} onClick={() => set({ textura: o })}>{NOME_TEX[o]}</button>)}</div>
@@ -139,6 +137,7 @@ export function EditorAvatar({ a, onChange }: { a: Avatar; onChange: (a: Avatar)
           ))}</div>
         </fieldset>
         <label className="pp-chave"><input type="checkbox" checked={a.bochecha} onChange={(e) => set({ bochecha: e.target.checked })} /><span>Bochecha rosada</span></label>
+        <label className="pp-chave"><input type="checkbox" checked={a.barriga} onChange={(e) => set({ barriga: e.target.checked })} /><span>Barriga clarinha</span></label>
       </div>
     </div>
   );

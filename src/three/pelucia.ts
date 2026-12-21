@@ -15,7 +15,7 @@
  * com "menos movimento" ligado desenha um quadro só, parado.
  */
 import * as THREE from 'three';
-import type { Avatar } from '../data/novelos';
+import { PELO_COR, type Avatar } from '../data/novelos';
 
 export type HumorPelucia = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste';
 
@@ -30,7 +30,7 @@ float vnoise(vec3 x){
 
 const VERT = /* glsl */ `
 attribute vec3 dir;
-uniform float uN, uComp, uTop, uCacho, uRosto, uChapeu, uLongo;
+uniform float uN, uComp, uTop, uCacho, uRosto, uChapeu, uLongo, uOrelhas;
 uniform vec3 uVento, uOlhoE, uOlhoD, uBoca;
 varying vec3 vDir, vNormal, vVista;
 varying float vH, vTopo;
@@ -51,9 +51,11 @@ void main(){
     else { float f = smoothstep(0.42, 0.7, d.y) * smoothstep(0.05, 0.5, d.z) * (1.0 - smoothstep(0.92, 1.0, d.y)); m += f * 1.3 * tk; desvio += vec3(0.0, -1.0, 0.35) * f * h * h * 1.8; }
   }
   // Rosto: o pelo baixa em volta dos olhos e da boca, como numa pelúcia costurada.
-  m *= mix(1.0, 0.1, uRosto * smoothstep(0.925, 0.972, dot(d, uOlhoE)));
-  m *= mix(1.0, 0.1, uRosto * smoothstep(0.925, 0.972, dot(d, uOlhoD)));
-  m *= mix(1.0, 0.25, uRosto * smoothstep(0.95, 0.988, dot(d, uBoca)));
+  m *= mix(1.0, 0.1, uRosto * smoothstep(0.95, 0.985, dot(d, uOlhoE)));
+  m *= mix(1.0, 0.1, uRosto * smoothstep(0.95, 0.985, dot(d, uOlhoD)));
+  m *= mix(1.0, 0.25, uRosto * smoothstep(0.975, 0.995, dot(d, uBoca)));
+  // Nas orelhas o pelo é mais curto, para a ponta aparecer.
+  m *= mix(1.0, 0.32, uOrelhas * smoothstep(0.9, 0.98, max(dot(d, vec3(-0.5247, 0.8476, 0.0605)), dot(d, vec3(0.5247, 0.8476, 0.0605)))));
   // Debaixo do chapéu o pelo fica baixinho.
   m *= mix(1.0, 0.04, uChapeu * smoothstep(0.36, 0.5, d.y));
   float len = uComp * m;
@@ -75,8 +77,8 @@ void main(){
 }`;
 
 const FRAG = /* glsl */ `
-uniform vec3 uCor, uPonta, uLuz;
-uniform float uDens, uCacho;
+uniform vec3 uCor, uCor2, uPonta, uLuz;
+uniform float uDens, uCacho, uBarriga, uFino;
 varying vec3 vDir, vNormal, vVista;
 varying float vH, vTopo;
 ${RUIDO}
@@ -95,64 +97,54 @@ void main(){
   float a = 1.0;
   if (vH > 0.22) {
     if (vH > alto) discard;
-    float raio = 0.74 * (1.0 - pow(vH / alto, 1.7)) + 0.1;
-    a = 1.0 - smoothstep(raio * 0.7, raio, d);
+    float raio = (0.74 * (1.0 - pow(vH / alto, 1.7)) + 0.1) * uFino;
+    a = (1.0 - smoothstep(raio * 0.45, raio, d)) * (1.0 - 0.5 * vH * vH);
     if (a < 0.02) discard;
   }
   vec3 N = normalize(vNormal), V = normalize(vVista), L = normalize(uLuz);
   float dif = clamp((dot(N, L) + 0.7) / 1.7, 0.0, 1.0);
-  float ao = 0.5 + 0.5 * pow(vH, 0.65);
-  float chao = 0.78 + 0.22 * smoothstep(-0.9, 0.5, vTopo);
+  float ao = 0.5 + 0.5 * pow(vH, 0.7);
+  float chao = 0.66 + 0.34 * smoothstep(-0.9, 0.6, vTopo);
   float borda = pow(1.0 - max(dot(N, V), 0.0), 2.4) * 0.34 * vH;
   float brilho = pow(max(dot(reflect(-L, N), V), 0.0), 9.0) * 0.14 * vH;
-  vec3 cor = mix(uCor * 0.6, uPonta, smoothstep(0.1, 1.0, vH)) * (0.9 + 0.2 * rnd) * (0.9 + 0.2 * vnoise(b * 7.0));
-  vec3 col = cor * (0.5 + 0.72 * dif) * ao * chao + (borda + brilho) * mix(cor, vec3(1.0), 0.4);
+  float bz = dot(b, vec3(0.0, -0.6247, 0.7809)) + (vnoise(b * 7.0) - 0.5) * 0.06;
+  float mk = uBarriga * smoothstep(0.8, 0.88, bz);
+  vec3 base = mix(uCor, uCor2, mk);
+  vec3 ponta = mix(uPonta, mix(uCor2, vec3(1.0), 0.3), mk);
+  vec3 cor = mix(base * 0.72, ponta, smoothstep(0.1, 1.0, vH)) * (0.9 + 0.2 * rnd) * (0.9 + 0.2 * vnoise(b * 7.0));
+  vec3 col = cor * (0.6 + 0.62 * dif) * ao * chao + (borda + brilho) * mix(cor, vec3(1.0), 0.25);
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = max(mix(vec3(lum), col, 1.4), 0.0);
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
 }`;
 
-/* ---------- Cores da marca (lidas do tema, nunca escritas aqui) ---------- */
-const sonda = (() => {
-  let cv: HTMLCanvasElement | null = null;
-  return (css: string, classe = '') => {
-    const el = document.createElement('span');
-    el.className = classe;
-    el.style.cssText = `position:absolute;visibility:hidden;color:${css}`;
-    document.body.appendChild(el);
-    const cor = getComputedStyle(el).color;
-    el.remove();
-    cv ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
-    const g = cv.getContext('2d', { willReadFrequently: true })!;
-    g.clearRect(0, 0, 1, 1); g.fillStyle = '#888'; g.fillStyle = cor; g.fillRect(0, 0, 1, 1);
-    const [r, gg, b] = g.getImageData(0, 0, 1, 1).data;
-    return new THREE.Color(`rgb(${r},${gg},${b})`);
-  };
-})();
+/* ---------- Cores ---------- */
 const CREME = 0xf4efe6, ESCURO = 0x1b1920;
-const corPelo = (pelo: Avatar['pelo']) =>
-  pelo === 'creme' ? new THREE.Color(CREME)
-  : pelo === 'tinta' ? sonda('color-mix(in srgb, var(--text) 85%, var(--surface))') : pelo === 'coral' ? sonda('var(--accent)')
-  // Amarelo e laranja da paleta escurecem para texto; para o pelo, o meio-termo com a borda fica vivo sem virar mostarda.
-  : pelo === 'amarelo' || pelo === 'laranja' ? sonda('color-mix(in srgb, var(--pc) 45%, var(--pc-bd))', `pc-${pelo}`)
-  : sonda('var(--pc)', `pc-${pelo}`);
+const corPelo = (pelo: Avatar['pelo']) => new THREE.Color(PELO_COR[pelo].hex);
 
 /* ---------- Formas do corpo ---------- */
 type Forma = Avatar['forma'];
 /** Leva um ponto da esfera para a forma do corpo (gordinho, com a base assentada no chão). */
-function moldar(forma: Forma, d: THREE.Vector3, out = new THREE.Vector3()) {
+const ORELHA = [new THREE.Vector3(-0.52, 0.84, 0.06).normalize(), new THREE.Vector3(0.52, 0.84, 0.06).normalize()];
+function moldar(forma: Forma, d: THREE.Vector3, out = new THREE.Vector3(), bicho: Avatar['bicho'] = 'novelo') {
   let x = d.x, y = d.y, z = d.z;
   if (forma === 'almofada') { const k = 0.9 / Math.pow(x ** 4 + y ** 4 + z ** 4, 0.25); x *= k; y *= k; z *= k; }
   else if (forma === 'pera') { const w = 1.1 - 0.36 * THREE.MathUtils.smoothstep(y, -0.5, 1); x *= w; z *= w; y *= 1.1; }
-  else if (forma === 'ovo') { const w = 0.92 - 0.1 * THREE.MathUtils.smoothstep(y, 0, 1); x *= w; z *= w; y *= 1.2; }
-  else { x *= 1.03; z *= 1.03; y *= 0.95; }
-  if (y < -0.5) y = -0.5 + (y + 0.5) * 0.62;
+  else if (forma === 'ovo') { const w = 1.1 - 0.26 * THREE.MathUtils.smoothstep(y, -0.3, 1); x *= w; z *= w; y *= 1.16; }
+  else { x *= 1.08; z *= 1.08; y *= 1.02; }
+  if (y < -0.62) y = -0.62 + (y + 0.62) * 0.7;
+  // Orelhas nascem do próprio corpo (o pelo continua por cima): pontudas no gato, redondas no urso.
+  if (bicho === 'gato' || bicho === 'urso') for (const e of ORELHA) {
+    const k = d.dot(e);
+    const b = bicho === 'gato' ? 0.5 * Math.pow(THREE.MathUtils.smoothstep(k, 0.94, 1), 2.2) : 0.2 * THREE.MathUtils.smoothstep(k, 0.9, 0.99);
+    x += e.x * b; y += e.y * b; z += e.z * b;
+  }
   return out.set(x, y, z);
 }
-const corpos = new Map<Forma, THREE.BufferGeometry>();
-function corpoDe(forma: Forma) {
-  let g = corpos.get(forma);
+const corpos = new Map<string, THREE.BufferGeometry>();
+function corpoDe(forma: Forma, bicho: Avatar['bicho']) {
+  let g = corpos.get(forma + bicho);
   if (g) return g;
   g = new THREE.SphereGeometry(1, 80, 60);
   const pos = g.attributes.position as THREE.BufferAttribute;
@@ -161,17 +153,17 @@ function corpoDe(forma: Forma) {
   const d = new THREE.Vector3(), p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     d.fromBufferAttribute(pos, i).normalize();
-    moldar(forma, d, p);
+    moldar(forma, d, p, bicho);
     // Normal pela inclinação da própria forma (sem emenda na costura da esfera).
     t1.set(d.z, 0, -d.x); if (t1.lengthSq() < 1e-6) t1.set(1, 0, 0); t1.normalize();
     t2.crossVectors(d, t1).normalize();
-    moldar(forma, a.copy(d).addScaledVector(t1, 0.01).normalize(), a).sub(p);
-    moldar(forma, b.copy(d).addScaledVector(t2, 0.01).normalize(), b).sub(p);
+    moldar(forma, a.copy(d).addScaledVector(t1, 0.01).normalize(), a, bicho).sub(p);
+    moldar(forma, b.copy(d).addScaledVector(t2, 0.01).normalize(), b, bicho).sub(p);
     a.cross(b).normalize(); if (a.dot(d) < 0) a.negate();
     pos.setXYZ(i, p.x, p.y, p.z); nor.setXYZ(i, a.x, a.y, a.z);
   }
   g.setAttribute('dir', new THREE.BufferAttribute(dir, 3));
-  corpos.set(forma, g);
+  corpos.set(forma + bicho, g);
   return g;
 }
 
@@ -205,12 +197,12 @@ function geos() {
   return G;
 }
 
-const OLHO_E = new THREE.Vector3(-0.3, 0.2, 0.93).normalize();
-const OLHO_D = new THREE.Vector3(0.3, 0.2, 0.93).normalize();
-const BOCA = new THREE.Vector3(0, -0.22, 0.975).normalize();
+const OLHO_E = new THREE.Vector3(-0.235, 0.42, 0.88).normalize();
+const OLHO_D = new THREE.Vector3(0.235, 0.42, 0.88).normalize();
+const BOCA = new THREE.Vector3(0, 0.2, 0.98).normalize();
 const LONGE = new THREE.Vector3(0, -9, 0);
-const COMP = { pelucia: [0.1, 0.15, 0.21], longo: [0.24, 0.34, 0.46], cacheado: [0.09, 0.12, 0.16] } as const;
-const R_OLHO = 0.27;
+const COMP = { pelucia: [0.13, 0.19, 0.26], longo: [0.3, 0.42, 0.56], cacheado: [0.1, 0.14, 0.18] } as const;
+const R_OLHO = 0.215;
 
 type Olho = { raiz: THREE.Group; mira: THREE.Group; cima: THREE.Mesh; baixo: THREE.Mesh; sobr?: THREE.Object3D; lado: number; fechado: boolean };
 const amort = (atual: number, alvo: number, dt: number, vel = 12) => atual + (alvo - atual) * (1 - Math.exp(-vel * dt));
@@ -245,7 +237,7 @@ export class Pelucia {
     const g = geos();
     const base = corPelo(a.pelo);
     const comp = this.comp = COMP[a.textura][a.comprimento - 1];
-    this.cam.position.set(0, 0.42, 7.6);
+    this.cam.position.set(0, 0.42, 7.9);
     this.cam.lookAt(0, 0.16, 0);
     this.cena.add(new THREE.HemisphereLight(0xffffff, 0x8a7f78, 1.6));
     const sol = new THREE.DirectionalLight(0xffffff, 2.4); sol.position.set(-2.4, 3.2, 4); this.cena.add(sol);
@@ -255,19 +247,19 @@ export class Pelucia {
 
     // Sombra de contato no chão
     const st = sombraTex(); this.descartar.push(st);
-    this.sombra = new THREE.Mesh(g.circ, mat(new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false })));
+    this.sombra = new THREE.Mesh(g.circ, mat(new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor })));
     this.sombra.rotation.x = -Math.PI / 2; this.sombra.position.y = this.sup(new THREE.Vector3(0, -1, 0)).y - 0.06; this.sombra.scale.setScalar(1.45);
     this.cena.add(this.sombra);
 
     // Corpo: miolo na cor da raiz + cascas de pelo
-    const geo = corpoDe(a.forma);
+    const geo = corpoDe(a.forma, a.bicho);
     this.corpo.add(new THREE.Mesh(geo, mat(new THREE.MeshLambertMaterial({ color: base.clone().multiplyScalar(0.5) }))));
     this.corpo.add(this.peludo(geo, base, comp, shells, { rosto: 1, top: ['liso', 'arrepiado', 'cacho', 'franja'].indexOf(a.topete), cacho: a.textura === 'cacheado' ? 1 : 0, dens: a.textura === 'longo' ? 1 : a.textura === 'cacheado' ? 0.8 : 1.25 }));
 
     // Pezinhos
-    const pe = mat(new THREE.MeshStandardMaterial({ color: a.bicho === 'pato' ? sonda('var(--pc)', 'pc-laranja') : base.clone().multiplyScalar(0.6), roughness: 0.95 }));
+    const pe = mat(new THREE.MeshStandardMaterial({ color: a.bicho === 'pato' ? corPelo('laranja') : base.clone().multiplyScalar(0.6), roughness: 0.95 }));
     const chao = this.sup(new THREE.Vector3(0, -1, 0)).y;
-    for (const x of [-0.4, 0.4]) { const m = new THREE.Mesh(g.bola, pe); m.scale.set(0.27, 0.13, 0.32); m.position.set(x, chao + 0.02, 0.42); this.corpo.add(m); }
+    for (const x of [-0.4, 0.4]) { const m = new THREE.Mesh(g.bola, pe); m.scale.set(0.15, 0.07, 0.2); m.position.set(x * 0.7, chao + 0.01, 0.62); this.corpo.add(m); }
 
     // Olhos: globo branco brilhante, pupila que gira lá dentro, brilho fixo e pálpebras na cor do pelo.
     const branco = mat(new THREE.MeshPhysicalMaterial({ color: 0xfdfcfa, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 }));
@@ -279,7 +271,7 @@ export class Pelucia {
     const r = R_OLHO * grande;
     for (const [i, dir] of [OLHO_E, OLHO_D].entries()) {
       const raiz = new THREE.Group();
-      raiz.position.copy(this.sup(dir)).multiplyScalar(0.94);
+      raiz.position.copy(this.sup(dir)).multiplyScalar(1.0);
       raiz.lookAt(raiz.position.clone().add(new THREE.Vector3(dir.x * 0.3, dir.y * 0.25, 1)));
       const globo = new THREE.Mesh(g.bola, branco); globo.scale.setScalar(r); raiz.add(globo);
       const mira = new THREE.Group(); raiz.add(mira);
@@ -302,8 +294,9 @@ export class Pelucia {
     }
 
     // Boca (sorriso, "o" de espera e tristinha)
-    const frente = a.bicho === 'urso' ? 0.24 : 0.03 + comp * 0.3;
+    const frente = a.bicho === 'urso' ? 0.17 : 0.03 + comp * 0.3;
     const bocaRaiz = new THREE.Group(); bocaRaiz.position.copy(this.sup(BOCA)).addScaledVector(BOCA, frente); bocaRaiz.lookAt(bocaRaiz.position.clone().add(BOCA)); this.corpo.add(bocaRaiz);
+    bocaRaiz.scale.setScalar(0.5);
     this.boca = new THREE.Mesh(g.sorriso, linha); this.boca.rotation.z = Math.PI + Math.PI * 0.125; bocaRaiz.add(this.boca);
     this.bocaTriste = new THREE.Mesh(g.sorriso, linha); this.bocaTriste.rotation.z = Math.PI * 0.125; this.bocaTriste.position.y = -0.12; this.bocaTriste.scale.setScalar(0.7); bocaRaiz.add(this.bocaTriste);
     this.bocaO = new THREE.Mesh(g.anel, linha); this.bocaO.scale.setScalar(0.055); bocaRaiz.add(this.bocaO);
@@ -314,8 +307,8 @@ export class Pelucia {
       const tex = bochechaTex(); this.descartar.push(tex);
       const bm = mat(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
       for (const x of [-1, 1]) {
-        const dir = new THREE.Vector3(0.62 * x, -0.14, 0.77).normalize();
-        const m = new THREE.Mesh(g.circ, bm); m.scale.setScalar(0.18); m.position.copy(this.sup(dir)).addScaledVector(dir, comp * 0.6 + 0.02);
+        const dir = new THREE.Vector3(0.42 * x, 0.24, 0.87).normalize();
+        const m = new THREE.Mesh(g.circ, bm); m.scale.setScalar(0.11); m.position.copy(this.sup(dir)).addScaledVector(dir, comp * 0.6 + 0.02);
         m.lookAt(m.position.clone().add(dir)); this.corpo.add(m);
       }
     }
@@ -334,17 +327,19 @@ export class Pelucia {
   }
 
   /** Ponto na superfície do corpo, na direção dada. */
-  sup(dir: THREE.Vector3) { return moldar(this.a.forma, dir.clone().normalize()); }
+  sup(dir: THREE.Vector3) { return moldar(this.a.forma, dir.clone().normalize(), new THREE.Vector3(), this.a.bicho); }
 
   /** Malha coberta de pelo (as cascas). */
   private peludo(geo: THREE.BufferGeometry, cor: THREE.Color, comp: number, shells: number, o: { rosto?: number; top?: number; cacho?: number; dens?: number } = {}) {
     const m = this.mat(new THREE.ShaderMaterial({
-      vertexShader: VERT, fragmentShader: FRAG, alphaToCoverage: true,
+      vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
       uniforms: {
-        uN: { value: shells }, uComp: { value: comp }, uTop: { value: o.top ?? -1 }, uChapeu: { value: o.rosto && (this.a.acessorio === 'bone' || this.a.acessorio === 'capacete') ? 1 : 0 }, uLongo: { value: this.a.textura === 'longo' ? 1 : 0 }, uCacho: { value: o.cacho ?? 0 }, uRosto: { value: o.rosto ?? 0 },
+        uN: { value: shells }, uComp: { value: comp }, uTop: { value: o.top ?? -1 }, uChapeu: { value: o.rosto && (this.a.acessorio === 'bone' || this.a.acessorio === 'capacete') ? 1 : 0 }, uLongo: { value: this.a.textura === 'longo' ? 1 : 0 }, uOrelhas: { value: o.rosto && (this.a.bicho === 'gato' || this.a.bicho === 'urso') ? 1 : 0 }, uCacho: { value: o.cacho ?? 0 }, uRosto: { value: o.rosto ?? 0 },
         uVento: { value: new THREE.Vector3() }, uOlhoE: { value: o.rosto ? OLHO_E : LONGE }, uOlhoD: { value: o.rosto ? OLHO_D : LONGE }, uBoca: { value: o.rosto && this.a.bicho === 'novelo' ? BOCA : LONGE },
-        uCor: { value: cor }, uPonta: { value: cor.clone().lerp(new THREE.Color(0xffffff), 0.08) }, uLuz: { value: new THREE.Vector3(-0.45, 0.62, 0.72) },
-        uDens: { value: (this.shells >= 48 ? 66 : this.shells >= 30 ? 50 : 38) * (o.dens ?? 1) },
+        uCor: { value: cor }, uCor2: { value: new THREE.Color(CREME) }, uBarriga: { value: o.rosto && this.a.barriga ? 1 : 0 }, uFino: { value: this.a.textura === 'longo' ? 0.7 : 1 },
+        uPonta: { value: cor.clone().lerp(new THREE.Color(0xffffff), this.a.textura === 'longo' ? 0.16 : 0.08) }, uLuz: { value: new THREE.Vector3(-0.45, 0.62, 0.72) },
+        uDens: { value: (this.shells >= 72 ? 84 : this.shells >= 48 ? 68 : this.shells >= 30 ? 50 : 38) * (o.dens ?? 1) },
       },
     }));
     this.pelos.push(m);
@@ -361,37 +356,26 @@ export class Pelucia {
     const escuro = mat(new THREE.MeshStandardMaterial({ color: ESCURO, roughness: 0.35 }));
     const miolo = (cor: THREE.Color) => mat(new THREE.MeshLambertMaterial({ color: cor.clone().multiplyScalar(0.6) }));
     const cacho = a.textura === 'cacheado' ? 1 : 0;
-    const orelha = (x: number, geo: THREE.BufferGeometry, esc: [number, number, number], giro: number, dentro: THREE.Material | null) => {
-      const dir = new THREE.Vector3(x * 0.62, 0.76, 0.02).normalize();
-      const o = new THREE.Group(); o.position.copy(this.sup(dir)).multiplyScalar(0.97); o.rotation.z = -x * giro;
-      const fur = this.peludo(geo, base, this.comp * 1.6, 16, { dens: 0.6, cacho }); fur.scale.set(...esc);
-      const m = new THREE.Mesh(geo, miolo(base)); m.scale.set(...esc);
-      o.add(m, fur);
-      if (dentro) { const d = new THREE.Mesh(g.bola, dentro); d.scale.set(esc[0] * 0.55, esc[1] * 0.6, 0.06); d.position.set(0, esc[1] * 0.12, esc[2] + this.comp * 0.5); o.add(d); }
-      this.corpo.add(o);
-    };
     if (a.bicho === 'urso') {
-      for (const x of [-1, 1]) orelha(x, g.tufo, [0.3, 0.3, 0.2], 0.2, mat(new THREE.MeshStandardMaterial({ color: claro, roughness: 1 })));
-      const f = new THREE.Group(); const dir = new THREE.Vector3(0, -0.2, 0.98).normalize();
+      const f = new THREE.Group(); const dir = new THREE.Vector3(0, 0.25, 0.97).normalize();
       f.position.copy(this.sup(dir)).multiplyScalar(0.96); this.corpo.add(f);
-      const fur = this.peludo(g.tufo, claro, 0.24, 16, { dens: 0.6, cacho }); fur.scale.set(0.42, 0.3, 0.26);
+      const fur = this.peludo(g.tufo, claro, 0.3, 16, { dens: 0.6, cacho }); fur.scale.set(0.24, 0.17, 0.15);
       const m = new THREE.Mesh(g.bola, miolo(claro)); m.scale.copy(fur.scale);
-      const nariz = new THREE.Mesh(g.bola, escuro); nariz.scale.set(0.13, 0.09, 0.08); nariz.position.set(0, 0.13, 0.3);
+      const nariz = new THREE.Mesh(g.bola, escuro); nariz.scale.set(0.08, 0.055, 0.05); nariz.position.set(0, 0.08, 0.18);
       f.add(m, fur, nariz);
     } else if (a.bicho === 'gato') {
-      for (const x of [-1, 1]) orelha(x, g.gota, [0.3, 0.3, 0.3], 0.32, rosa);
-      const dir = new THREE.Vector3(0, -0.06, 1).normalize();
+      const dir = new THREE.Vector3(0, 0.33, 0.94).normalize();
       const p = this.sup(dir).addScaledVector(dir, this.comp * 0.55 + 0.02);
-      const nariz = new THREE.Mesh(g.bola, rosa); nariz.scale.set(0.075, 0.05, 0.05); nariz.position.copy(p); this.corpo.add(nariz);
+      const nariz = new THREE.Mesh(g.bola, rosa); nariz.scale.set(0.055, 0.038, 0.04); nariz.position.copy(p); this.corpo.add(nariz);
       const fio = mat(new THREE.MeshBasicMaterial({ color: 0xffffff }));
       for (const x of [-1, 1]) for (const k of [-1, 0, 1]) {
-        const w = new THREE.Mesh(g.disco, fio); w.scale.set(0.007, 0.5, 0.007);
-        w.position.set(x * 0.52, p.y - 0.06 + k * 0.03, p.z - 0.1); w.rotation.set(0, 0, Math.PI / 2 + x * k * 0.2); w.rotation.y = -x * 0.35; this.corpo.add(w);
+        const w = new THREE.Mesh(g.disco, fio); w.scale.set(0.005, 0.34, 0.005);
+        w.position.set(x * 0.36, p.y - 0.05 + k * 0.025, p.z - 0.06); w.rotation.set(0, 0, Math.PI / 2 + x * k * 0.2); w.rotation.y = -x * 0.35; this.corpo.add(w);
       }
     } else if (a.bicho === 'pato') {
-      const lar = mat(new THREE.MeshStandardMaterial({ color: sonda('var(--pc)', 'pc-laranja'), roughness: 0.45 }));
-      const dir = new THREE.Vector3(0, -0.12, 0.99).normalize();
-      const b = new THREE.Group(); b.position.copy(this.sup(dir)).multiplyScalar(0.98); this.corpo.add(b);
+      const lar = mat(new THREE.MeshStandardMaterial({ color: corPelo('laranja'), roughness: 0.45 }));
+      const dir = new THREE.Vector3(0, 0.27, 0.96).normalize();
+      const b = new THREE.Group(); b.scale.setScalar(0.62); b.position.copy(this.sup(dir)).multiplyScalar(0.99); this.corpo.add(b);
       const cima = new THREE.Mesh(g.bola, lar); cima.scale.set(0.27, 0.085, 0.3); cima.position.set(0, 0.03, 0.14);
       const baixo = new THREE.Group(); const bm = new THREE.Mesh(g.bola, lar); bm.scale.set(0.21, 0.06, 0.23); bm.position.set(0, -0.045, 0.12); baixo.add(bm);
       b.add(cima, baixo); this.bicoBaixo = baixo;
@@ -410,14 +394,14 @@ export class Pelucia {
       case 'oculos': {
         const vidro = mat(new THREE.MeshPhysicalMaterial({ color: 0xdfeefa, transparent: true, opacity: 0.18, roughness: 0.05 }));
         for (const o of this.olhos) {
-          peca(g.anel, escuro, [0, 0, R_OLHO * 0.75], [0.32, 0.32, 0.32], [0, 0, 0], o.raiz);
-          peca(g.circ, vidro, [0, 0, R_OLHO * 0.76], [0.31, 0.31, 1], [0, 0, 0], o.raiz);
+          peca(g.anel, escuro, [0, 0, R_OLHO * 0.75], [R_OLHO * 1.25, R_OLHO * 1.25, R_OLHO * 1.25], [0, 0, 0], o.raiz);
+          peca(g.circ, vidro, [0, 0, R_OLHO * 0.76], [R_OLHO * 1.2, R_OLHO * 1.2, 1], [0, 0, 0], o.raiz);
         }
         break;
       }
       case 'bone': case 'capacete': {
         const bone = a.acessorio === 'bone';
-        const m = mat(new THREE.MeshStandardMaterial({ color: bone ? sonda('var(--accent)') : corPelo('amarelo'), roughness: bone ? 0.85 : 0.3 }));
+        const m = mat(new THREE.MeshStandardMaterial({ color: bone ? corPelo('coral') : corPelo('amarelo'), roughness: bone ? 0.85 : 0.3 }));
         const t = new THREE.Group(); t.position.set(0, topo * 0.56, 0); t.rotation.set(-0.16, 0, 0.05); this.corpo.add(t);
         const larg = this.sup(new THREE.Vector3(1, 0.75, 0)).x + this.comp * 0.7 + 0.12;
         peca(g.meia, m, [0, 0, 0], [larg, topo * 0.56 + this.comp * 0.6, larg], [0, 0, 0], t);
@@ -426,14 +410,14 @@ export class Pelucia {
         break;
       }
       case 'gravata': {
-        const m = mat(new THREE.MeshStandardMaterial({ color: sonda('var(--pc)', 'pc-azul'), roughness: 0.6 }));
+        const m = mat(new THREE.MeshStandardMaterial({ color: corPelo('azul'), roughness: 0.6 }));
         const p = this.sup(new THREE.Vector3(0, -0.62, 0.78));
         peca(g.caixa, m, [0, p.y + 0.14, p.z + this.comp * 0.8 + 0.06], [0.17, 0.13, 0.08], [0.4, 0, 0]);
         peca(g.cone, m, [0, p.y - 0.16, p.z + this.comp * 0.8], [0.16, 0.48, 0.04], [Math.PI + 0.5, 0, 0]);
         break;
       }
       case 'fone': {
-        const almofada = mat(new THREE.MeshStandardMaterial({ color: sonda('var(--accent)'), roughness: 0.7 }));
+        const almofada = mat(new THREE.MeshStandardMaterial({ color: corPelo('coral'), roughness: 0.7 }));
         const lado = this.sup(new THREE.Vector3(1, 0.1, 0)).x + this.comp * 0.6;
         const arco = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 10, 40, Math.PI), escuro); this.descartar.push(arco.geometry);
         arco.scale.set(lado, topo + this.comp * 0.7 - 0.1, 1); arco.position.y = 0.1; this.corpo.add(arco);
@@ -451,7 +435,7 @@ export class Pelucia {
       }
       case 'cracha': {
         const papel = mat(new THREE.MeshStandardMaterial({ color: 0xfbfaf7, roughness: 0.8 }));
-        const faixa = mat(new THREE.MeshStandardMaterial({ color: sonda('var(--accent)'), roughness: 0.7 }));
+        const faixa = mat(new THREE.MeshStandardMaterial({ color: corPelo('coral'), roughness: 0.7 }));
         const p = this.sup(new THREE.Vector3(0.36, -0.6, 0.72));
         const c = new THREE.Group(); c.position.set(p.x, p.y, p.z + this.comp * 0.9 + 0.06); c.rotation.set(-0.3, 0.3, 0.06); this.corpo.add(c);
         peca(g.caixa, papel, [0, 0, 0], [0.4, 0.5, 0.03], [0, 0, 0], c);
@@ -495,7 +479,7 @@ export class Pelucia {
     this.corpo.position.y = y;
     this.corpo.scale.set(sxz, sy, sxz);
     this.corpo.rotation.set(-this.cabeca.y * 0.14, this.cabeca.x * 0.3, rz + Math.sin(t * 0.9) * 0.02 + (this.aceno > 0 ? -0.08 : 0));
-    this.sombra.scale.setScalar(1.45 - y * 1.2);
+    this.sombra.scale.setScalar(1.7 - y * 1.2);
     (this.sombra.material as THREE.MeshBasicMaterial).opacity = 1 - y * 1.5;
     // O pelo atrasa em relação ao corpo (balança).
     for (const m of this.pelos) (m.uniforms.uVento.value as THREE.Vector3).set(-(this.alvo.x - this.cabeca.x) * 0.5 + Math.sin(t * 1.7) * 0.05, -vel * 0.4, 0);
@@ -515,11 +499,11 @@ export class Pelucia {
     }
     const piscando = t0 < this.piscaAte;
     const sono = this.a.olhos === 'sono' ? 0.3 : 0;
-    const base = { parado: 0.95, trabalhando: 0.72, feliz: 0.9, esperando: 1.05, triste: 0.5 }[h];
+    const base = { parado: 0.96, trabalhando: 0.68, feliz: 0.9, esperando: 1.05, triste: 0.5 }[h];
     const alvoAbre = piscando ? 0 : (feliz ? 0.9 : perto ? 1.12 : base) - sono;
     this.abre = amort(this.abre, alvoAbre, dt, piscando ? 45 : 22);
     this.aperta = amort(this.aperta, feliz ? 1 : 0, dt, 12);
-    const brava = this.a.sobrancelha === 'brava' ? 0.42 : this.a.sobrancelha === 'doce' ? -0.24 : 0;
+    const brava = this.a.sobrancelha === 'brava' ? 0.42 : this.a.sobrancelha === 'doce' ? -0.12 : 0;
     this.sob = amort(this.sob, feliz || perto ? 0.07 : h === 'triste' ? 0.03 : h === 'trabalhando' ? -0.035 : 0, dt, 10);
     this.sobGiro = amort(this.sobGiro, h === 'triste' ? -0.45 : h === 'trabalhando' ? 0.25 + brava * 0.4 : feliz ? brava * 0.3 - 0.1 : brava, dt, 10);
     const r = R_OLHO * (this.a.olhos === 'brilho' ? 1.14 : 1);
@@ -572,7 +556,7 @@ function palco(): THREE.WebGLRenderer | null {
   if (renderer !== undefined) return renderer;
   try {
     const cv = document.createElement('canvas');
-    const r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, premultipliedAlpha: false });
+    const r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
     r.setPixelRatio(1); r.setSize(MAX, MAX, false); r.setClearColor(0x000000, 0);
     r.outputColorSpace = THREE.SRGBColorSpace;
     renderer = r;
@@ -600,7 +584,9 @@ function desenhar(v: Vista) {
 const t0 = performance.now();
 const ZERO = new THREE.Vector2();
 function quadro(agora: number) {
-  raf = vistas.size && !calmo() && !document.hidden ? requestAnimationFrame(quadro) : 0;
+  // Movimento reduzido: o quadro parado já foi desenhado; nada de animar (nem pegar uma piscadela no meio).
+  if (calmo()) { raf = 0; return; }
+  raf = vistas.size && !document.hidden ? requestAnimationFrame(quadro) : 0;
   if (raf && agora - ultimo < 30 + folga) return;
   const dt = Math.min(0.1, (agora - ultimo) / 1000);
   ultimo = agora;
@@ -638,7 +624,7 @@ export function montarPelucia(cv: HTMLCanvasElement, a: Avatar, tam: number, hum
   cv.width = px; cv.height = px;
   const g = cv.getContext('2d');
   if (!g) return null;
-  const p = new Pelucia(a, tam >= 100 ? 56 : tam >= 50 ? 36 : 24);
+  const p = new Pelucia(a, tam >= 150 ? 84 : tam >= 100 ? 56 : tam >= 50 ? 36 : 24);
   p.humor = humor;
   const v: Vista = { cv, g, p, px, visivel: true, perto: false, vez: 0 };
   io ??= new IntersectionObserver((es) => { for (const e of es) for (const x of vistas) if (x.cv === e.target) { x.visivel = e.isIntersecting; if (x.visivel) acordar(); } });

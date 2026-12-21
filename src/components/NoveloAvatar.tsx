@@ -103,7 +103,7 @@ export const NoveloAvatar = memo(function NoveloAvatar({ a, tam = 64, humor = 'p
   const ref = useRef<HTMLCanvasElement>(null);
   const viva = useRef<ReturnType<typeof montarPelucia>>(null);
   const [svg, setSvg] = useState(() => !temPelucia());
-  const chave = `${a.pelo}|${a.comprimento}|${a.olhos}|${a.acessorio}|${a.topete}|${a.bochecha}|${a.bicho}|${a.forma}|${a.textura}|${a.sobrancelha}|${tam}`;
+  const chave = `${a.pelo}|${a.comprimento}|${a.olhos}|${a.acessorio}|${a.topete}|${a.bochecha}|${a.bicho}|${a.forma}|${a.textura}|${a.sobrancelha}|${a.barriga}|${tam}`;
   useEffect(() => {
     if (svg || !ref.current) return;
     const v = montarPelucia(ref.current, a, tam, humor);
