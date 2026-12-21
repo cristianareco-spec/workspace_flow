@@ -48,7 +48,7 @@ export function PipeRegras({ faseId, nodes, onClose }: { faseId: string; nodes: 
       <div className="ppm-corpo ppr">
         <div className="ppm-main">
           <h2 className="ppr-tit"><Icon name="spark" size={18} /> Regras automáticas</h2>
-          <p className="ppr-intro">Rodam sozinhas quando um card entra ou sai de <b>{f.fase}</b>, arrastando, pelo pop-up ou pela tabela. Valem só para esta fase.</p>
+          <p className="ppr-intro">Rodam sozinhas quando um card entra ou sai de <b>{f.fase}</b>, arrastando, pelo pop-up, pela tabela ou pela IA. Valem só para esta fase.</p>
           {(['entrar', 'sair'] as const).map((q) => {
             const lista = regras.filter((r) => r.quando === q);
             return (

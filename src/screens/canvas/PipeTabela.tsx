@@ -3,12 +3,12 @@
  * Busca, filtros (fase, estado, "meus cards"), ordenação por coluna, edição na linha com os mesmos
  * editores do pop-up, mudança de fase (passa pelas regras), soma das colunas de valor e CSV.
  */
-import { useMemo, useState } from 'react';
+import { memo, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/ui';
 import { useTrama } from '../../data/store';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { TIPOS_PROP, diasNaFase, diasTxt, normPipe, parado, atrasado, type PipeProp } from '../../data/pipes';
-import { csvDoPipe, filtrar, linhasDoPipe, ordenar, somas, type Coluna, type Filtro } from '../../data/pipesTabela';
+import { csvDoPipe, filtrar, linhasDoPipe, ordenar, somas, type Coluna, type Filtro, type Linha } from '../../data/pipesTabela';
 import { fmtNum } from '../../data/formula';
 import { exportText } from '../../platform';
 import { useCanvasActions } from './context';
@@ -19,6 +19,7 @@ import { abrirCard, useNomePessoa } from './PipeUI';
 const ESTADOS: { k: NonNullable<Filtro['estado']>; t: string }[] = [
   { k: 'todos', t: 'Todos' }, { k: 'ok', t: 'Tudo certo' }, { k: 'atencao', t: 'Atenção' }, { k: 'problema', t: 'Deu problema' }, { k: 'parados', t: 'Parados' }, { k: 'atrasados', t: 'Atrasados' },
 ];
+const PASSO = 100;
 const SELO: Record<string, string> = { ok: 'Tudo certo', atencao: 'Atenção', problema: 'Deu problema' };
 const nomeArquivo = (s: string) => (s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') || 'pipe').toLowerCase();
 
@@ -32,9 +33,19 @@ export function PipeTabela({ faseId, nodes, edges, onClose }: { faseId: string; 
   const [col, setCol] = useState<Coluna | undefined>();
   const [dir, setDir] = useState<1 | -1>(1);
   const agora = Date.now();
-  const vis = useMemo(() => ordenar(filtrar(linhas, fl, props, nome, agora), col, dir, props, nome, agora), [linhas, fl, props, col, dir]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a busca filtra "no fundo": a letra aparece na hora e a tabela acompanha logo depois
+  const buscaAdiada = useDeferredValue(fl.busca); // só a digitação espera; cliques nos filtros valem na hora
+  const flAdiado = useMemo(() => ({ ...fl, busca: buscaAdiada }), [fl, buscaAdiada]);
+  const vis = useMemo(() => ordenar(filtrar(linhas, flAdiado, props, nome, agora), col, dir, props, nome, agora), [linhas, flAdiado, props, col, dir]); // eslint-disable-line react-hooks/exhaustive-deps
+  // desenha aos poucos: 100 linhas e "Mostrar mais" (soma e CSV contam todas)
+  const [limite, setLimite] = useState(PASSO);
+  const mostradas = vis.length > limite ? vis.slice(0, limite) : vis;
+  // ações mais novas para as linhas (que só redesenham quando o próprio card muda)
+  const acoes = useRef({ update, pipe, setProps: (ps: PipeProp[]) => pipe({ k: 'props', fase: faseId, props: ps }) });
+  acoes.current = { update, pipe, setProps: (ps: PipeProp[]) => pipe({ k: 'props', fase: faseId, props: ps }) };
+  const chave = useMemo(() => JSON.stringify([fases, props, f0.cor]), [fases, props, f0.cor]);
+  const dia = new Date(agora).toDateString();
   const soma = useMemo(() => somas(vis, props, agora), [vis, props]); // eslint-disable-line react-hooks/exhaustive-deps
-  const setProps = (ps: PipeProp[]) => pipe({ k: 'props', fase: faseId, props: ps });
   const ordem = (c: Coluna) => { if (col === c) { if (dir === 1) setDir(-1); else { setCol(undefined); setDir(1); } } else { setCol(c); setDir(1); } };
   const th = (c: Coluna, rotulo: string, extra?: string) => (
     <th scope="col" className={extra} aria-sort={col === c ? (dir === 1 ? 'ascending' : 'descending') : 'none'}>
@@ -80,35 +91,7 @@ export function PipeTabela({ faseId, nodes, edges, onClose }: { faseId: string; 
               </tr>
             </thead>
             <tbody>
-              {vis.map((l) => {
-                const c = l.card;
-                const ruim = parado(l.f, c, agora);
-                return (
-                  <tr key={l.id}>
-                    <th scope="row" className="ppt-c-card"><button className="ppt-tit" onClick={() => abrirCard(l.id)} title="Abrir o card">{c.title}</button>{c.check?.length ? <span className="ppt-sub">{c.check.filter((k) => k.done).length}/{c.check.length}</span> : null}</th>
-                    <td>
-                      <span className={`ppt-fase pc-${fases.find((x) => x.id === l.faseId)?.cor ?? f0.cor ?? 'azul'}`}><i />
-                        <select aria-label={`Fase de ${c.title}`} value={l.faseId} onChange={(e) => pipe({ k: 'mover', card: l.id, para: e.target.value })}>
-                          {fases.map((x) => <option key={x.id} value={x.id}>{x.fase}</option>)}
-                        </select>
-                      </span>
-                    </td>
-                    <td>
-                      <select className={`ppt-est e-${c.estado ?? 'ok'}`} aria-label={`Estado de ${c.title}`} value={c.estado ?? 'ok'} onChange={(e) => update(l.id, { estado: e.target.value === 'ok' ? undefined : e.target.value })}>
-                        {Object.entries(SELO).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
-                      </select>
-                    </td>
-                    <td className={`ppt-dias${ruim ? ' ruim' : ''}`}>{diasTxt(diasNaFase(c, agora))}</td>
-                    {props.map((p) => (
-                      <td key={p.id} className={`ppt-v t-${p.tipo}`}>
-                        <Editor p={p} v={c.vals?.[p.id]} c={c} props={props} nome={nome} atrasado={atrasado(c, agora) && !l.final}
-                          setVal={(v) => update(l.id, { vals: { ...(c.vals ?? {}), [p.id]: v } })}
-                          onProp={(patch) => setProps(props.map((x) => (x.id === p.id ? { ...x, ...patch } : x)))} />
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
+              {mostradas.map((l) => <LinhaTab key={l.id} l={l} fases={fases} props={props} cor={f0.cor} nome={nome} agora={agora} acoes={acoes} chave={chave} dia={dia} />)}
               {!vis.length && <tr><td className="ppt-vazio" colSpan={4 + props.length}>{linhas.length ? 'Nenhum card com esses filtros.' : 'Este pipe ainda não tem cards. Crie pelo "Novo card" da fase ou importe de uma planilha.'}</td></tr>}
             </tbody>
             {Object.keys(soma).length > 0 && (
@@ -120,8 +103,49 @@ export function PipeTabela({ faseId, nodes, edges, onClose }: { faseId: string; 
               </tfoot>
             )}
           </table>
+          {vis.length > mostradas.length && (
+            <div className="ppt-mais">
+              <span>Mostrando {mostradas.length} de {vis.length}</span>
+              <button className="btn s" onClick={() => setLimite((n) => n + PASSO)}>Mostrar mais {Math.min(PASSO, vis.length - mostradas.length)}</button>
+              <button className="btn s g" onClick={() => setLimite(vis.length)}>Mostrar todos</button>
+            </div>
+          )}
         </div>
       </div>
     </PipeJanela>
   );
 }
+
+type Acoes = { update: ReturnType<typeof useCanvasActions>['update']; pipe: ReturnType<typeof useCanvasActions>['pipe']; setProps: (ps: PipeProp[]) => void };
+type PropsLinha = { l: Linha; fases: { id: string; fase: string; cor?: string; final: boolean }[]; props: PipeProp[]; cor?: string; nome: (id: string) => string; agora: number; acoes: { current: Acoes }; chave: string; dia: string };
+
+/** Uma linha da tabela: só redesenha quando o card dela, a fase, as colunas ou o dia mudam. */
+const LinhaTab = memo(function LinhaTab({ l, fases, props, cor, nome, agora, acoes }: PropsLinha) {
+  const c = l.card;
+  const ruim = parado(l.f, c, agora);
+  return (
+    <tr>
+      <th scope="row" className="ppt-c-card"><button className="ppt-tit" onClick={() => abrirCard(l.id)} title="Abrir o card">{c.title}</button>{c.check?.length ? <span className="ppt-sub">{c.check.filter((k) => k.done).length}/{c.check.length}</span> : null}</th>
+      <td>
+        <span className={`ppt-fase pc-${fases.find((x) => x.id === l.faseId)?.cor ?? cor ?? 'azul'}`}><i />
+          <select aria-label={`Fase de ${c.title}`} value={l.faseId} onChange={(e) => acoes.current.pipe({ k: 'mover', card: l.id, para: e.target.value })}>
+            {fases.map((x) => <option key={x.id} value={x.id}>{x.fase}</option>)}
+          </select>
+        </span>
+      </td>
+      <td>
+        <select className={`ppt-est e-${c.estado ?? 'ok'}`} aria-label={`Estado de ${c.title}`} value={c.estado ?? 'ok'} onChange={(e) => acoes.current.update(l.id, { estado: e.target.value === 'ok' ? undefined : e.target.value })}>
+          {Object.entries(SELO).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+        </select>
+      </td>
+      <td className={`ppt-dias${ruim ? ' ruim' : ''}`}>{diasTxt(diasNaFase(c, agora))}</td>
+      {props.map((p) => (
+        <td key={p.id} className={`ppt-v t-${p.tipo}`}>
+          <Editor p={p} v={c.vals?.[p.id]} c={c} props={props} nome={nome} atrasado={atrasado(c, agora) && !l.final}
+            setVal={(v) => acoes.current.update(l.id, { vals: { ...(c.vals ?? {}), [p.id]: v } })}
+            onProp={(patch) => acoes.current.setProps(props.map((x) => (x.id === p.id ? { ...x, ...patch } : x)))} />
+        </td>
+      ))}
+    </tr>
+  );
+}, (a, b) => a.l.dado === b.l.dado && a.l.faseId === b.l.faseId && a.l.final === b.l.final && a.chave === b.chave && a.dia === b.dia && a.nome === b.nome);

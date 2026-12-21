@@ -29,7 +29,7 @@ export const GUIA: Topic[] = [
     ],
     tips: [
       '"Exigir campos" segura o card na fase de onde ele veio e abre o card para você preencher o que falta.',
-      'As regras valem do mesmo jeito arrastando, pelo pop-up do card ou pela tabela. Cards criados pela IA ou importados entram sem rodar as regras.',
+      'As regras valem do mesmo jeito arrastando, pelo pop-up do card, pela tabela ou pela IA (que também não passa um card sem os campos exigidos). Só a importação entra sem rodar as regras, para não disparar avisos em massa.',
       'Quem é avisado recebe um aviso no trama, e tudo fica no registro de atividade.',
     ],
     ideas: [

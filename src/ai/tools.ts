@@ -1,4 +1,5 @@
-import { CORES_PIPE, CARD_H, CARD_W, GAP, TOPO, diasNaFase, fraseRegra, lugarLivre, normCard, normPipe, normRegras, novoId, termometro, textoDoCard, type PipeProp, type PropTipo, type Regra } from '../data/pipes';
+import { calcMover, darAvisos } from '../screens/canvas/pipesMover';
+import { CORES_PIPE, CARD_H, CARD_W, GAP, TOPO, aplicarRegras, diasNaFase, fraseRegra, lugarLivre, normCard, normPipe, normRegras, novoId, termometro, textoDoCard, type PipeProp, type PropTipo, type Regra, type RegraAviso } from '../data/pipes';
 import { useTrama } from '../data/store';
 import { CANAIS, EQUIPES, OBJETIVOS, SEGMENTOS, estrategia, metas, type Brief, type Canal, type Equipe, type Objetivo, type Segmento } from '../data/marketing';
 import { COLORS, SHAPES, type Board, type PhaseData, type SpaceKind, type StepData, type TramaEdge, type TramaNode } from '../data/types';
@@ -802,6 +803,7 @@ function regrasDaIA(lista: unknown[], props: PipeProp[], propDe: (nome: string, 
 
 export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, opt: { mode?: LayoutMode; relative?: boolean; gap?: { x: number; y: number }; origin?: { x: number; y: number }; pipesPorNome?: boolean } = {}) {
   const cardsSoltos: { id: string; fase: string; card: ReturnType<typeof normCard> }[] = [];
+  const regrasRodadas: { titulo: string; onde: string; feitos: string[]; avisos: RegraAviso[] }[] = [];
   const ids = new Map<string, string>();
   const placed = new Map<string, { x: number; y: number; w: number; h: number }[]>();
   const created: TramaNode[] = [];
@@ -824,8 +826,12 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
       const fase = [...nodes, ...created].find((n) => n.type === 'pipe' && n.id === (ids.get(ref) ?? ref));
       if (!fase) throw new Error(`card_pipe precisa de fase_pipe com o id ou a ref de uma fase do pipe ("${ref}" não encontrada).`);
       const props = normPipe(fase.data as Rec).props ?? [];
-      const card = cardDaIA(e, props, (nome) => props.find((x) => x.nome.toLowerCase() === nome.toLowerCase())?.id);
-      cardsSoltos.push({ id, fase: fase.id, card });
+      const card0 = cardDaIA(e, props, (nome) => props.find((x) => x.nome.toLowerCase() === nome.toLowerCase())?.id);
+      // o card entra na fase: as regras de entrada rodam como na tela (o "exigir" só vale para mover)
+      const pf = normPipe(fase.data as Rec);
+      const rr = aplicarRegras(pf, 'entrar', card0);
+      if (rr.feitos.length || rr.avisos.length) regrasRodadas.push({ titulo: card0.title, onde: `${pf.pipe} · ${pf.fase}`, feitos: rr.feitos, avisos: rr.avisos });
+      cardsSoltos.push({ id, fase: fase.id, card: rr.card });
       continue;
     }
     const all = [...nodes, ...created];
@@ -1021,7 +1027,7 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
     const precisa = pos.y + CARD_H + 72;
     if (precisa > (fase.height ?? 0)) { if (created.includes(fase)) fase.height = precisa; else crescer.set(fase.id, Math.max(crescer.get(fase.id) ?? 0, precisa)); }
   }
-  return { created, edges, ids, crescer };
+  return { created, edges, ids, crescer, regrasRodadas };
 }
 
 /** Projeto de código de um quadro: o card indicado, ou o primeiro que tem pasta. O agente não escolhe pastas soltas. */
@@ -1097,9 +1103,11 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       save(t.key, { nodes: [...t.board.nodes.map((n) => (r.crescer.has(n.id) ? { ...n, height: r.crescer.get(n.id) } : n)), ...r.created], edges: [...t.board.edges, ...r.edges] });
       r.created.filter((c) => c.type === 'web').forEach((c) => thumbsLater(t.key, c.id));
       logAction(via, `Criou ${r.created.length} elementos`, t.space);
+      darAvisos(r.regrasRodadas.flatMap((x) => x.avisos.map((a) => ({ a, titulo: x.titulo, onde: x.onde }))));
       const refOf = new Map([...r.ids].map(([ref, id]) => [id, ref]));
       return {
-        output: { criados: r.created.map((c) => ({ id: c.id, tipo: KIND_OUT[c.type!], ...(refOf.has(c.id) ? { ref: refOf.get(c.id) } : {}) })), ligacoes: r.edges.length },
+        output: { criados: r.created.map((c) => ({ id: c.id, tipo: KIND_OUT[c.type!], ...(refOf.has(c.id) ? { ref: refOf.get(c.id) } : {}) })), ligacoes: r.edges.length,
+          ...(r.regrasRodadas.length ? { regras_rodaram: r.regrasRodadas.map((x) => ({ card: x.titulo, fase: x.onde, fez: x.feitos })) } : {}) },
         summary: `Criou ${r.created.length} ${r.created.length === 1 ? 'elemento' : 'elementos'}${r.edges.length ? ` e ${r.edges.length} ${r.edges.length === 1 ? 'ligação' : 'ligações'}` : ''}`,
       };
     }
@@ -1146,10 +1154,31 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       const list = Array.isArray(args.mudancas) ? (args.mudancas as Rec[]) : [];
       let nodes = t.board.nodes;
       const missing: string[] = [];
+      const movidos: string[] = [], naoMovidos: { id: string; motivo: string }[] = [], avisosMover: Parameters<typeof darAvisos>[0] = [];
       for (const m of list) {
         const id = String(m.id);
         const cur = nodes.find((n) => n.id === id);
         if (!cur) { missing.push(id); continue; }
+        if (cur.type === 'pipecard') {
+          // card de pipe: muda os campos dados e, com fase_pipe, muda de fase pelo mesmo caminho da tela
+          // (exigir campos, regras de saída e de entrada, cards ligados em outros pipes)
+          const fase = nodes.find((n) => n.id === cur.parentId);
+          const props = fase ? normPipe(fase.data as Rec).props ?? [] : [];
+          const cd = normCard(cur.data as Rec);
+          const nv = cardDaIA({ ...m, titulo: m.titulo ?? m.texto ?? cd.title }, props, (nome) => props.find((x) => x.nome.toLowerCase() === nome.toLowerCase())?.id);
+          const data = { ...cd, title: nv.title, vals: { ...(cd.vals ?? {}), ...(nv.vals ?? {}) },
+            ...(m.estado !== undefined ? { estado: nv.estado } : {}), ...(Array.isArray(m.checklist) ? { check: nv.check } : {}), ...(m.notas !== undefined ? { notas: nv.notas } : {}) };
+          nodes = nodes.map((n) => (n.id === id ? { ...cur, data: data as unknown as TramaNode['data'] } : n));
+          const para = m.fase_pipe != null ? String(m.fase_pipe) : undefined;
+          if (para && para !== cur.parentId) {
+            const st = useTrama.getState();
+            const r = calcMover(nodes, t.board.edges, id, para, undefined, Date.now(), st.people[st.me]?.name);
+            if (!r) naoMovidos.push({ id, motivo: 'fase_pipe não é uma fase de pipe deste quadro' });
+            else if (r.bloqueio) naoMovidos.push({ id, motivo: `para entrar em ${r.bloqueio.fase} faltam: ${r.bloqueio.faltam.join(', ')} (preencha em campos e mova de novo)` });
+            else { nodes = r.lista.map((n) => (n.selected ? { ...n, selected: false } : n)); avisosMover.push(...r.avisos); movidos.push(r.msg); }
+          }
+          continue;
+        }
         let next: TramaNode = { ...cur, data: dataFrom(cur.type!, m, cur.data as Rec) };
         delete (next.data as Rec).__cards; // cards de uma fase existente se criam como card_pipe (fase_pipe = id da fase)
         if ((next.data as Rec).__renomear) {
@@ -1199,9 +1228,11 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
         nodes = nodes.map((n) => (n.id === id ? next : n));
       }
       save(t.key, { nodes, edges: t.board.edges });
+      darAvisos(avisosMover);
       const ok = list.length - missing.length;
       logAction(via, `Editou ${ok} elementos`, t.space);
-      return { output: { editados: ok, ...(missing.length ? { nao_encontrados: missing } : {}) }, summary: `Editou ${ok} ${ok === 1 ? 'elemento' : 'elementos'}` };
+      return { output: { editados: ok, ...(missing.length ? { nao_encontrados: missing } : {}), ...(movidos.length ? { movidos } : {}), ...(naoMovidos.length ? { nao_movidos: naoMovidos } : {}) },
+        summary: `Editou ${ok} ${ok === 1 ? 'elemento' : 'elementos'}${movidos.length ? `; ${movidos.join('; ')}` : ''}` };
     }
     case 'excluir_elementos': {
       const t = target(args);

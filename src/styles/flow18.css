@@ -1914,3 +1914,6 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 .tcal-pe .tcal-limpar { margin-left: auto; border-color: transparent; color: var(--crit); }
 @media (prefers-reduced-motion: reduce) { .tcal-pop { animation: none; } }
 .tcal-pe button { white-space: nowrap; padding: 0 9px; }
+/* tabela grande: desenha aos poucos */
+.ppt-mais { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 12px 18px; color: var(--text-2); font: 500 12.5px var(--font); }
+.ppt-mais span { margin-right: 4px; }

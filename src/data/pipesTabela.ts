@@ -7,7 +7,8 @@ import type { Valor } from './formula.ts';
 
 type No = { id: string; type?: string; data: unknown; parentId?: string };
 type Seta = { source: string; target: string; data?: unknown };
-export type Linha = { id: string; faseId: string; fase: string; ordem: number; final: boolean; card: PipeCardData; f: PipeData };
+/** `dado`: o objeto original do nó (muda só quando o card muda; a tabela redesenha só essa linha). */
+export type Linha = { id: string; faseId: string; fase: string; ordem: number; final: boolean; card: PipeCardData; f: PipeData; dado?: unknown };
 export type Filtro = { busca?: string; fases?: string[]; estado?: 'todos' | 'ok' | 'atencao' | 'problema' | 'parados' | 'atrasados'; pessoa?: string };
 export type Coluna = 'card' | 'fase' | 'estado' | 'dias' | string;
 
@@ -18,7 +19,7 @@ export function linhasDoPipe(nodes: (No & { position?: { y: number } })[], edges
   fases.forEach((fn, ordem) => {
     const f = normPipe(fn.data as Record<string, unknown>);
     const cards = nodes.filter((n) => n.type === 'pipecard' && n.parentId === fn.id).sort((a, b) => (a.position?.y ?? 0) - (b.position?.y ?? 0));
-    for (const c of cards) linhas.push({ id: c.id, faseId: fn.id, fase: f.fase, ordem, final: !!f.final, card: normCard(c.data as Record<string, unknown>), f });
+    for (const c of cards) linhas.push({ id: c.id, faseId: fn.id, fase: f.fase, ordem, final: !!f.final, card: normCard(c.data as Record<string, unknown>), f, dado: c.data });
   });
   const f0 = fases[0] ? normPipe(fases[0].data as Record<string, unknown>) : undefined;
   return { linhas, fases: fases.map((fn) => { const f = normPipe(fn.data as Record<string, unknown>); return { id: fn.id, fase: f.fase, cor: f.cor, final: !!f.final }; }), props: f0?.props ?? [] };
