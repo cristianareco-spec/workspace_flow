@@ -4,7 +4,7 @@ import type { Activity, AiLog, Arrowhead, Board, ColorName, ElStyle, LineShape, 
 import { config, initials } from '../config';
 import { SEED_ACTIVITY, SEED_BOARDS, SEED_ME, SEED_PEOPLE, SEED_SPACES } from '../demo/seed';
 import { type AgentId, desktop, type ChatMsg, type Provider } from '../platform';
-import { aparar, normNovelo, type Novelo, type Trabalho } from './novelos';
+import { aparar, CONFERINDO, normNovelo, type Novelo, type Trabalho } from './novelos';
 
 /**
  * Dados do app. No desktop ficam num arquivo na pasta do usuário (dados.json, com backup diário);
@@ -191,7 +191,7 @@ export const useTrama = create<State>()(
         const tem = s.novelos.some((x) => x.id === n.id);
         return { novelos: tem ? s.novelos.map((x) => (x.id === n.id ? n : x)) : [...s.novelos, n].slice(0, 40) };
       }),
-      demitirNovelo: (id) => set((s) => ({ novelos: s.novelos.filter((x) => x.id !== id).map((x) => (x.equipe?.includes(id) ? { ...x, equipe: x.equipe.filter((e) => e !== id) } : x)) })),
+      demitirNovelo: (id) => set((s) => ({ novelos: s.novelos.filter((x) => x.id !== id).map((x) => (x.equipe?.includes(id) || x.revisor === id ? { ...x, equipe: x.equipe?.filter((e) => e !== id), revisor: x.revisor === id ? undefined : x.revisor } : x)) })),
       salvarTrabalho: (t) => set((s) => ({ trabalhos: aparar(s.trabalhos.some((x) => x.id === t.id) ? s.trabalhos.map((x) => (x.id === t.id ? t : x)) : [t, ...s.trabalhos]) })),
       openChat: (scope, at) => set((s) => {
         const hist = s.chatHistory[scope] ?? [];
@@ -207,10 +207,16 @@ export const useTrama = create<State>()(
       name: `${config.name.toLowerCase().replace(/\W+/g, '-')}:v1`, storage: createJSONStorage(() => storage),
       // Trabalho de novelo que ficou "rodando" quando o app fechou não volta sozinho: vira revisão (se mudou algo) ou parado.
       onRehydrateStorage: () => (s) => {
-        for (const t of s?.trabalhos ?? []) if (t.status === 'rodando' || t.status === 'esperando') {
+        // Um trabalho mudou o quadro se ele ou alguém da equipe dele (em qualquer nível) mudou.
+        const todos = s?.trabalhos ?? [];
+        const mudouAlgo = (id: string, fundo = 0): boolean => fundo < 8 && todos.some((x) => x.pai === id && !x.fiscal && (Object.keys(x.reg ?? {}).length > 0 || mudouAlgo(x.id, fundo + 1)));
+        for (const t of todos) if (t.status === 'rodando' || t.status === 'esperando') {
           const { pergunta: _p, ...resto } = t; void _p;
-          s!.salvarTrabalho({ ...resto, status: Object.keys(t.reg ?? {}).length ? 'revisao' : 'parado', fim: t.fim ?? Date.now(), resposta: t.resposta ?? 'O app foi fechado no meio deste trabalho.' });
+          const mudou = !t.fiscal && (Object.keys(t.reg ?? {}).length > 0 || mudouAlgo(t.id));
+          s!.salvarTrabalho({ ...resto, status: mudou ? 'revisao' : 'parado', fim: t.fim ?? Date.now(), resposta: t.resposta ?? 'O app foi fechado no meio deste trabalho.' });
         }
+        // Parecer que ficou "conferindo" quando o app fechou: o Fiscal não terminou.
+        for (const t of s?.trabalhos ?? []) if (t.parecer?.texto === CONFERINDO) s!.salvarTrabalho({ ...t, parecer: { ...t.parecer, ok: false, texto: 'O app foi fechado antes do Fiscal terminar. Confira você.' } });
       },
     },
   ),

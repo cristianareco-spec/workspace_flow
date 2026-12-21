@@ -39,6 +39,24 @@ export const GUIA: Topic[] = [
     ],
   },
   {
+    id: 'novelos-equipe', title: 'Equipe de novelos, plano e Fiscal revisor', icon: 'spark', version: '0.36',
+    what: 'Um novelo pode passar parte do trabalho para outro da equipe dele, mostra o plano antes de mexer no quadro e, se tiver um Fiscal como revisor, chega até você já conferido. Quem aprova é sempre você.',
+    img: '/guia/novelos-equipe.png', imgAlt: 'Card do novelo Zé no quadro: parecer verde "Lupa aprovou", botões Desfazer tudo e Aprovar, plano com 3 passos feitos e a equipe com o ajudante Pingo; no topo, uma barra só para a entrega inteira',
+    steps: [
+      'Em Novelos, crie um novelo com o modelo Fiscal (ele vai ser o revisor) e os ajudantes que quiser.',
+      'Em "Personalizar" → "Onde e quanto", marque a Equipe (até 8 novelos) e escolha o Revisor.',
+      'Chame o novelo num espaço e peça o trabalho. Ele mostra o plano e marca cada passo feito.',
+      'Quando ele passa uma parte para um ajudante, o ajudante aparece no card com o status e o que fez.',
+      'No fim, o Fiscal confere as mudanças e deixa o parecer: "aprovou" ou "pede ajuste". Você decide: "Aprovar" ou "Desfazer tudo" vale para a entrega inteira, ajudantes incluídos.',
+    ],
+    tips: [
+      'O ajudante só faz o que os dois podem, no mesmo espaço, e o que ele gasta sai do orçamento de quem passou.',
+      'O ajudante só lê páginas de fora se vocês dois puderem; se ler, o resto do trabalho pede a sua confirmação. A cadeia para em 3 novelos e nunca volta para quem passou.',
+      'O Fiscal só lê. Se a resposta dele não começar com um APROVADO claro, o parecer vira "pede ajuste".',
+      'A ficha de cada novelo, na página Novelos, mostra quanto ele passou, recebeu, conferiu e os pareceres.',
+    ],
+  },
+  {
     id: 'novelos-criar', title: 'Criar um novelo do zero: aparência, função e poderes', icon: 'plus', version: '0.35',
     what: 'Você monta o novelo numa tela só: escolhe a cor, o formato (novelo, urso, gato ou pato), dá um nome e diz em que ele deve ajudar. Os poderes definem o que ele pode fazer sozinho, o que pede confirmação e o que nunca faz.',
     img: '/guia/novelos-criar.png', imgAlt: 'Tela Criar um novelo: bichinho de pelúcia no topo, bolinhas de cor, fila de formatos, campos Nome, Em que este novelo deve ajudar e Motor, e o botão Criar novelo',

@@ -132,7 +132,7 @@
 .nv-ac-bt.on { background: var(--surface); color: var(--text); box-shadow: 0 0 0 2px var(--text); }
 .nv-contrato { display: flex; flex-direction: column; gap: 16px; }
 .nv-campo { display: flex; flex-direction: column; gap: 4px; }
-.nv-campo input:not([type]), .nv-campo input[type="text"], .nv-campo textarea { font: 14px var(--font); color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-ctl); padding: 8px 12px; resize: vertical; }
+.nv-campo input:not([type]), .nv-campo input[type="text"], .nv-campo textarea, .nv-campo select { font: 14px var(--font); color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-ctl); padding: 8px 12px; resize: vertical; }
 .nv-campo input[type="range"] { accent-color: var(--accent); }
 .nv-motor-esc { display: flex; flex-direction: column; gap: 4px; }
 .nv-motor-esc button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 12px; border-radius: var(--r-ctl); border: 0; background: var(--surface-2); color: var(--text-2); font: 500 13px var(--font); cursor: pointer; }
@@ -277,3 +277,29 @@ canvas.nv-pelucia { display: block; flex: none; }
 .nv-modelos-fila { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
 .nv-modelos-fila > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .nv-modelos-fila .nv-cri-modelo { padding: 4px 12px 4px 6px; border-radius: 999px; }
+
+/* Fase 2 (0.36): plano, equipe e parecer do Fiscal dentro do card do novelo. */
+.nv-sec { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin-bottom: 6px; }
+.nv-sec small { font-weight: 500; letter-spacing: 0; text-transform: none; }
+.nv-plano, .nv-equipe-trab, .nv-parecer { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.nv-plano ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.nv-plano li { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; }
+.nv-plano li i { flex: none; width: 18px; height: 18px; border-radius: 99px; display: grid; place-items: center; font-style: normal; font-size: 10.5px; font-weight: 600; background: var(--surface); color: var(--text-3); box-shadow: inset 0 0 0 1px var(--border); }
+.nv-plano li.feito i { background: var(--c-verde-bg); color: var(--c-verde-fg); box-shadow: none; }
+.nv-plano li.feito span { color: var(--text-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--text-3) 50%, transparent); }
+.nv-equipe-trab { display: grid; gap: 8px; }
+.nv-ajud { background: var(--surface); border-radius: 8px; padding: 8px 10px; box-shadow: 0 1px 2px rgb(0 0 0 / .06); display: grid; gap: 4px; }
+.nv-ajud-hd { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.nv-ajud-hd b { flex: 1; font-size: 12.5px; min-width: 0; }
+.nv-parecer p { margin: 0; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; }
+.nv-parecer.ok { background: var(--c-verde-bg); }
+.nv-parecer.ok .nv-sec { color: var(--c-verde-fg); }
+.nv-parecer.ajustar { background: var(--warn-bg); }
+.nv-parecer.ajustar .nv-sec { color: var(--warn); }
+.nv-parecer.conf .nv-sec { margin: 0; }
+
+/* 0.36: equipe na página e no criador */
+.nv-ficha2 { margin-top: 2px; }
+.nv-membro-eq { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; }
+.nv-equipe-esc .pp-chave { display: inline-flex; align-items: center; gap: 6px; }
+.nv-parte { margin: 6px 0 0; font-size: 12px; }

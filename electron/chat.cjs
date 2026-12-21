@@ -8,12 +8,13 @@
 //   { role: 'tool', results: [{ id, name, ok, output }] }
 
 const { fetchRede } = require('./rede.cjs');
-const { TOOLS: TODAS, CHAT_SYSTEM } = require('./tools.cjs');
+const { TOOLS: TODAS, TOOLS_NOVELO, CHAT_SYSTEM } = require('./tools.cjs');
 /** Ferramentas de um pedido: um novelo só enxerga as que o contrato libera (lista só estreita, nunca amplia). */
 function ferramentasDo(req) {
   if (!Array.isArray(req.ferramentas)) return TODAS;
   const ok = new Set(req.ferramentas.map(String));
-  return TODAS.filter((t) => ok.has(t.name));
+  // Com lista (trabalho de novelo), as ferramentas do próprio novelo também podem entrar.
+  return [...TODAS, ...TOOLS_NOVELO].filter((t) => ok.has(t.name));
 }
 /** Instruções do pedido: as do trama, mais as do novelo (nunca no lugar delas). */
 const sistemaDo = (req) => (req.system || CHAT_SYSTEM) + (req.sistemaExtra ? `\n\n${String(req.sistemaExtra).slice(0, 20000)}` : '');

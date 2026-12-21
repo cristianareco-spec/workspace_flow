@@ -8,8 +8,9 @@
 import { create } from 'zustand';
 import { desktop, type AgentId, type ChatMsg, type Provider } from '../platform';
 import { useTrama } from '../data/store';
-import { decidir, desfazer, embrulharDeFora, espacoDe, ferramentasDe, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Trabalho } from '../data/novelos';
+import { CONFERINDO, contratoDelegado, decidir, desfazer, embrulharDeFora, equipeParaIA, espacoDe, ferramentasDe, itensDoRegistro, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Trabalho } from '../data/novelos';
 import { live } from './live';
+import type { Board } from '../data/types';
 import { miniaturas, runTool } from './tools';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -27,7 +28,27 @@ export const useFalaNovelo = create<{ fala: Record<string, string>; set: (id: st
 }));
 
 export function responder(trabalhoId: string, sim: boolean) { esperas.get(trabalhoId)?.(sim); }
+/** Trabalhos que nasceram deste (ajudantes e Fiscal), dos mais fundos para cima. */
+function familia(trabalhoId: string): Trabalho[] {
+  const todos = useTrama.getState().trabalhos;
+  const out: Trabalho[] = [];
+  const ir = (id: string, fundo: number) => { if (fundo > 6) return; for (const t of todos) if (t.pai === id) { ir(t.id, fundo + 1); out.push(t); } };
+  ir(trabalhoId, 0);
+  return out;
+}
 export function pararTrabalho(trabalhoId: string) {
+  // Parar o chefe para também quem está trabalhando para ele.
+  for (const f of familia(trabalhoId)) if (f.status === 'rodando' || f.status === 'esperando') pararUm(f.id);
+  pararUm(trabalhoId);
+}
+/** O Fiscal que ainda confere uma entrega para quando a pessoa já decidiu. */
+function pararFiscal(trabalhoId: string) {
+  for (const f of familia(trabalhoId)) if (f.fiscal && (f.status === 'rodando' || f.status === 'esperando')) { pararUm(f.id); salvar({ ...f, status: 'parado', fim: Date.now() }); }
+  const a = useTrama.getState().trabalhos.find((x) => x.id === trabalhoId);
+  // Você decidiu antes: sem parecer (não conta como aprovado nem como ajuste na ficha).
+  if (a?.parecer?.texto === CONFERINDO) { const { parecer: _p, ...resto } = a; void _p; salvar(resto); }
+}
+function pararUm(trabalhoId: string) {
   parar.add(trabalhoId);
   esperas.get(trabalhoId)?.(false);
   const t = turnoAtual.get(trabalhoId);
@@ -58,7 +79,7 @@ export async function motorDo(n: Pick<Novelo, 'motor'>): Promise<MotorPronto | {
 }
 
 /* ---------- Estado de um trabalho em andamento ---------- */
-type Ctx = { t: Trabalho; n: Novelo; espaco: string; leuDeFora: boolean; reg: Registro; urlsLivres: string[] };
+type Ctx = { t: Trabalho; n: Novelo; espaco: string; leuDeFora: boolean; reg: Registro; urlsLivres: string[]; /** Novelos do trabalho, do primeiro a este. */ cadeia: string[]; /** Trabalhos passados a ajudantes. */ filhos: string[] };
 const hoje = () => new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 const salvar = (t: Trabalho) => useTrama.getState().salvarTrabalho(t);
 const passo = (t: Trabalho, p: Omit<Passo, 'at'>): Trabalho => ({ ...t, passos: [...t.passos, { ...p, at: Date.now() }].slice(-200) });
@@ -114,6 +135,14 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
       return { ok: false, texto: 'A pessoa recusou esta ação. Siga sem ela e conte no relatório final.' };
     }
   }
+  // Ferramentas do próprio novelo: não mexem no quadro, não entram no registro.
+  if (nome === 'mostrar_plano' || nome === 'marcar_passo') {
+    c.t = nome === 'mostrar_plano' ? { ...c.t, plano: normPlano(args.passos) } : { ...c.t, plano: marcarPlano(c.t.plano, args.numero, args.feito !== false) };
+    if (nome === 'mostrar_plano') c.t = passo(c.t, { tipo: 'ferramenta', texto: `Mostrou o plano (${c.t.plano?.length ?? 0} passos)`, ferramenta: nome });
+    salvar(c.t);
+    return { ok: true, texto: nome === 'mostrar_plano' ? `Plano mostrado para a pessoa (${c.t.plano?.length ?? 0} passos).` : 'Passo marcado.' };
+  }
+  if (nome === 'passar_para_novelo') return delegar(c, args);
   // Só o espaço alvo entra no registro: o que você mexer em outro espaço enquanto a ferramenta roda continua seu.
   const alvo = espacoDe(args) || c.espaco;
   const doAlvo = (bs: ReturnType<typeof retrato>) => Object.fromEntries(Object.entries(bs).filter(([k]) => k === alvo || k.startsWith(alvo + '~')));
@@ -135,6 +164,58 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
   c.t = { ...c.t, reg: c.reg };
   salvar(c.t);
   return res;
+}
+
+/** Passa uma parte do trabalho para um novelo da equipe e espera o relatório dele. */
+async function delegar(c: Ctx, args: Record<string, unknown>): Promise<{ ok: boolean; texto: string }> {
+  const st = useTrama.getState();
+  const ocupados = st.trabalhos.filter((x) => x.status === 'rodando' || x.status === 'esperando').map((x) => x.novelo);
+  const d = podeDelegar(c.n, String(args.novelo_id ?? ''), c.cadeia, st.novelos, ocupados);
+  const negar = (m: string) => { c.t = passo(c.t, { tipo: 'negado', texto: m, ferramenta: 'passar_para_novelo' }); salvar(c.t); return { ok: false, texto: `Negado: ${m}` }; };
+  if (!d.ok) return negar(d.motivo);
+  const pedido = String(args.pedido ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 4000);
+  if (!pedido) return negar('Diga o que o ajudante deve fazer (pedido).');
+  const contrato = contratoDelegado(c.n, d.ajudante, c.t.usados);
+  if (contrato.maxPassos < 1 || contrato.maxTokens < 1) return negar('O orçamento deste trabalho acabou; não sobra nada para passar adiante.');
+  const filho: Trabalho = { id: 'tb-' + uid(), novelo: d.ajudante.id, espaco: c.espaco, pedido, status: 'rodando', inicio: Date.now(), passos: [], usados: { passos: 0, tokens: 0 }, reg: {}, pai: c.t.id };
+  salvar(filho);
+  c.filhos.push(filho.id);
+  c.t = passo(c.t, { tipo: 'ferramenta', texto: `Passou para ${d.ajudante.nome}: ${pedido.slice(0, 120)}`, ferramenta: 'passar_para_novelo' });
+  salvar(c.t);
+  const saida = { leuDeFora: false };
+  const fimFilho = await executar(filho, undefined, { contrato, cadeia: [...c.cadeia, d.ajudante.id], leuDeFora: c.leuDeFora, saida });
+  // Se quem passou já terminou (o tempo da chamada acabou e ele seguiu), não regrava uma cópia velha por cima.
+  const agora = useTrama.getState().trabalhos.find((x) => x.id === c.t.id);
+  if (!agora || (agora.status !== 'rodando' && agora.status !== 'esperando')) return { ok: false, texto: 'Este trabalho já terminou.' };
+  // O que o ajudante gastou sai do orçamento de quem passou (ninguém dribla o limite dividindo o trabalho).
+  c.t = { ...c.t, usados: { passos: c.t.usados.passos + fimFilho.usados.passos, tokens: c.t.usados.tokens + fimFilho.usados.tokens } };
+  // Se o ajudante leu conteúdo de fora, o relatório dele conta como de fora para quem passou.
+  if (saida.leuDeFora) c.leuDeFora = true;
+  const r = resumir(fimFilho.reg);
+  c.t = passo(c.t, { tipo: 'ferramenta', texto: `${d.ajudante.nome} terminou: ${r.criados + r.mudados + r.apagados} mudanças`, ferramenta: 'passar_para_novelo' });
+  salvar(c.t);
+  const relatorio = `Status: ${fimFilho.status}. ${r.criados} criados, ${r.mudados} mudados, ${r.apagados} apagados.\n${fimFilho.resposta ?? ''}`;
+  return { ok: fimFilho.status !== 'falhou', texto: embrulharDeFora(`Relatório de ${d.ajudante.nome}:\n${relatorio}`.slice(0, 20000)) };
+}
+
+/** O Fiscal confere a entrega de um trabalho terminado e deixa o parecer nele. Nunca aprova sozinho. */
+async function revisar(t: Trabalho) {
+  const st = useTrama.getState();
+  const autor = st.novelos.find((x) => x.id === t.novelo);
+  const fiscal = autor?.revisor ? st.novelos.find((x) => x.id === autor.revisor && x.oficio === 'fiscal') : undefined;
+  if (!autor || !fiscal) return;
+  const regs = [t, ...familia(t.id).filter((x) => !x.fiscal)].map((x) => x.reg);
+  const itens = regs.flatMap((r) => itensDoRegistro(r));
+  if (!itens.length) return;
+  const ft: Trabalho = { id: 'tb-' + uid(), novelo: fiscal.id, espaco: t.espaco, pedido: pedidoDoFiscal(t, autor, itens).slice(0, 8000), status: 'rodando', inicio: Date.now(), passos: [], usados: { passos: 0, tokens: 0 }, reg: {}, pai: t.id, fiscal: true };
+  salvar(ft);
+  const pend = (texto: string) => { const a = useTrama.getState().trabalhos.find((x) => x.id === t.id); if (a) salvar({ ...a, parecer: { ok: false, texto, por: fiscal.nome } }); };
+  pend(CONFERINDO);
+  const espacos = [...new Set(regs.flatMap((r) => Object.keys(r).map((k) => k.split('~')[0])))].filter((k) => k !== t.espaco);
+  const fim = await executar(ft, undefined, { contrato: { ...fiscal, espacos }, cadeia: [autor.id, fiscal.id], leuDeFora: true });
+  const p = fim.status === 'concluido' || fim.status === 'revisao' ? lerParecer(fim.resposta ?? '', fiscal.nome) : { ok: false, texto: `O Fiscal não conseguiu conferir (${fim.resposta ?? fim.status}). Confira você.`, por: fiscal.nome };
+  const a = useTrama.getState().trabalhos.find((x) => x.id === t.id);
+  if (a && a.status === 'revisao') salvar({ ...a, parecer: p });
 }
 
 /** Chamada que chega pelo servidor MCP do trama, vinda de um programa logado trabalhando como novelo. */
@@ -159,14 +240,18 @@ export function comecar(p: Pedido): string {
   return id;
 }
 
-async function executar(t0: Trabalho, contexto?: string): Promise<Trabalho> {
+type Opcoes = { contrato?: Novelo; cadeia?: string[]; leuDeFora?: boolean; saida?: { leuDeFora: boolean } };
+async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {}): Promise<Trabalho> {
   const st = useTrama.getState();
-  const n = st.novelos.find((x) => x.id === t0.novelo);
+  // Ajudante e Fiscal trabalham com o contrato deste trabalho, não com o deles inteiro.
+  const n = op.contrato ?? st.novelos.find((x) => x.id === t0.novelo);
   const esp = st.spaces.find((s) => s.id === t0.espaco);
-  const c: Ctx = { t: t0, n: n!, espaco: t0.espaco, leuDeFora: false, reg: {}, urlsLivres: urlsDoTexto(t0.pedido) };
+  const c: Ctx = { t: t0, n: n!, espaco: t0.espaco, leuDeFora: op.leuDeFora ?? false, reg: {}, urlsLivres: op.contrato ? [] : urlsDoTexto(t0.pedido), cadeia: op.cadeia ?? [t0.novelo], filhos: [] };
   let token = '';
   const fim = (status: Trabalho['status'], resposta?: string) => {
-    const mudou = Object.keys(c.reg).length > 0;
+    // Ajudante que ainda está vivo (a chamada dele estourou o tempo) para junto.
+    for (const f of familia(c.t.id)) if (f.status === 'rodando' || f.status === 'esperando') pararUm(f.id);
+    const mudou = Object.keys(c.reg).length > 0 || familia(c.t.id).some((x) => !x.fiscal && Object.keys(x.reg).length > 0);
     const s2 = status === 'concluido' && mudou ? 'revisao' : status === 'parado' && mudou ? 'revisao' : status === 'falhou' && mudou ? 'revisao' : status;
     c.t = { ...c.t, reg: c.reg, status: s2, fim: Date.now(), ...(resposta != null ? { resposta } : {}) };
     delete c.t.pergunta;
@@ -174,6 +259,10 @@ async function executar(t0: Trabalho, contexto?: string): Promise<Trabalho> {
     parar.delete(c.t.id); esperas.delete(c.t.id); turnoAtual.delete(c.t.id);
     if (token) porToken.delete(token);
     useFalaNovelo.getState().set(c.t.id, '');
+    if (op.saida) op.saida.leuDeFora = c.leuDeFora;
+    // Só a entrega inteira (o primeiro trabalho) passa pelo Fiscal.
+    // Parado pela pessoa ou com falha: ela revisa direto, sem gastar o Fiscal.
+    if (s2 === 'revisao' && status === 'concluido' && !c.t.pai) void revisar(c.t);
     return c.t;
   };
   if (!n || !oficio(n.oficio)?.pronto) return fim('falhou', `${MARCA_BOT.Um} não encontrado ou ofício ainda não disponível.`);
@@ -184,7 +273,7 @@ async function executar(t0: Trabalho, contexto?: string): Promise<Trabalho> {
   salvar(c.t);
 
   const ferramentas = ferramentasDe(n);
-  const sistemaExtra = sistemaDe(n, '', { id: esp.id, nome: esp.name }, hoje());
+  const sistemaExtra = sistemaDe(n, '', { id: esp.id, nome: esp.name }, hoje(), c.cadeia.length < 3 ? equipeParaIA(n, st.novelos) : '');
   const pedido = `${contexto ? `${contexto}\n\n` : ''}Trabalho: ${c.t.pedido}`;
 
   try {
@@ -252,17 +341,41 @@ function detalhe(nome: string, args: Record<string, unknown>): string {
 /** Aprova o trabalho: o tracejado some e tudo fica valendo (o desfazer continua guardado). */
 export function aprovar(trabalhoId: string) {
   const t = useTrama.getState().trabalhos.find((x) => x.id === trabalhoId);
-  if (t && t.status === 'revisao') salvar({ ...t, status: 'aprovado' });
+  if (!t || t.status !== 'revisao' || t.pai) return;
+  pararFiscal(t.id);
+  for (const f of familia(t.id)) if (f.status === 'revisao') salvar({ ...f, status: 'aprovado' });
+  salvar({ ...useTrama.getState().trabalhos.find((x) => x.id === trabalhoId)!, status: 'aprovado' });
+}
+
+/** O aviso para a pessoa depois de "Desfazer tudo", inclusive quando nada pôde ser desfeito. */
+export function avisoDesfazer(x: { ok: boolean; mantidos: number }): string {
+  if (!x.ok) return 'Não deu para desfazer agora: o trabalho ainda está rodando ou não deixou nada para voltar.';
+  return x.mantidos ? `Desfeito. ${x.mantidos} itens que você mexeu depois ficaram como estão.` : 'Trabalho desfeito.';
 }
 
 /** Desfaz o trabalho inteiro. Devolve quantos itens voltaram e quantos ficaram como a pessoa deixou. */
 export function desfazerTrabalho(trabalhoId: string): { ok: boolean; mantidos: number; voltou: number } {
   const st = useTrama.getState();
   const t = st.trabalhos.find((x) => x.id === trabalhoId);
-  if (!t || !Object.keys(t.reg).length || t.status === 'desfeito' || t.status === 'rodando' || t.status === 'esperando') return { ok: false, mantidos: 0, voltou: 0 };
-  const r = desfazer(retrato(), t.reg);
-  for (const [k, b] of Object.entries(r.boards)) st.replaceBoard(k, b);
-  const s = resumir(t.reg);
-  salvar({ ...t, status: 'desfeito', fim: t.fim ?? Date.now() });
-  return { ok: true, mantidos: r.mantidos.length, voltou: s.criados + s.mudados + s.apagados - r.mantidos.length };
+  // Ajudante não se desfaz sozinho: a entrega é uma só, e quem passou o trabalho decide por ela.
+  if (!t || t.pai || t.status === 'desfeito' || t.status === 'rodando' || t.status === 'esperando') return { ok: false, mantidos: 0, voltou: 0 };
+  pararFiscal(t.id);
+  // O trabalho e o dos ajudantes: desfaz do mais novo para o mais velho (cada um só volta o que ainda está como deixou).
+  const fam = [t, ...familia(t.id).filter((x) => !x.fiscal)];
+  if (fam.some((x) => x.status === 'rodando' || x.status === 'esperando')) return { ok: false, mantidos: 0, voltou: 0 };
+  const comReg = fam.filter((x) => x.status !== 'desfeito' && Object.keys(x.reg).length).sort((a, b) => b.inicio - a.inicio);
+  if (!comReg.length) return { ok: false, mantidos: 0, voltou: 0 };
+  let mantidos = 0, voltou = 0;
+  // Um retrato só: a tela aberta ainda não viu a primeira volta, e um segundo retrato traria de volta o que já saiu.
+  const quadros: Record<string, Board | undefined> = { ...retrato() };
+  const mexidos = new Set<string>();
+  for (const x of comReg) {
+    const r = desfazer(quadros, x.reg);
+    for (const [k, q] of Object.entries(r.boards)) { quadros[k] = { ...(quadros[k] as Board), ...q }; mexidos.add(k); }
+    const s = resumir(x.reg);
+    mantidos += r.mantidos.length; voltou += s.criados + s.mudados + s.apagados - r.mantidos.length;
+  }
+  for (const k of mexidos) st.replaceBoard(k, { nodes: quadros[k]!.nodes, edges: quadros[k]!.edges });
+  for (const x of fam) if (x.status !== 'desfeito') salvar({ ...useTrama.getState().trabalhos.find((y) => y.id === x.id)!, status: 'desfeito', fim: x.fim ?? Date.now() });
+  return { ok: true, mantidos, voltou };
 }

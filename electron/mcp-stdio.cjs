@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
-const { TOOLS: DEFS, CHAT_SYSTEM } = require('./tools.cjs');
+const { TOOLS: TODAS, TOOLS_NOVELO, CHAT_SYSTEM } = require('./tools.cjs');
 
 const dataIdx = process.argv.indexOf('--data');
 const DATA = dataIdx > 0 ? process.argv[dataIdx + 1] : path.join(process.env.APPDATA || path.join(require('node:os').homedir(), '.config'), 'Trama');
@@ -22,6 +22,8 @@ setInterval(() => { if (updating()) process.exit(0); }, 1500).unref();
 // Só elas aparecem para a IA, e cada chamada leva o token: o app passa tudo pela trava do novelo.
 const NOVELO = /^[a-f0-9]{32}$/.test(process.env.TRAMA_NOVELO || '') ? process.env.TRAMA_NOVELO : '';
 const LIBERADAS = NOVELO ? new Set(String(process.env.TRAMA_FERRAMENTAS || '').split(',').filter(Boolean)) : null;
+// As ferramentas do próprio novelo (plano, equipe) só existem num trabalho de novelo.
+const DEFS = NOVELO ? [...TODAS, ...TOOLS_NOVELO] : TODAS;
 const TOOLS = DEFS.filter((t) => !LIBERADAS || LIBERADAS.has(t.name)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema }));
 
 function readInfo() {

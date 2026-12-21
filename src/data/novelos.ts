@@ -37,7 +37,7 @@ const AV0: Avatar = { pelo: 'coral', comprimento: 2, olhos: 'redondos', acessori
 const av = (a: Partial<Avatar>): Avatar => ({ ...AV0, ...a });
 
 /* ---------- Ferramentas por risco ---------- */
-export type Risco = 'leitura' | 'externo' | 'escrita' | 'apagar' | 'codigo' | 'fora';
+export type Risco = 'leitura' | 'externo' | 'escrita' | 'apagar' | 'codigo' | 'fora' | 'equipe';
 /** Toda ferramenta do trama tem um risco. A que não está aqui é negada (falha fechada). */
 export const RISCO: Record<string, Risco> = {
   listar_espacos: 'leitura', ler_quadro: 'leitura', ler_material: 'leitura', listar_arquivos: 'leitura', ler_codigo: 'leitura', buscar_codigo: 'leitura',
@@ -47,7 +47,12 @@ export const RISCO: Record<string, Risco> = {
   excluir_elementos: 'apagar',
   editar_codigo: 'codigo', rodar_projeto: 'codigo',
   criar_espaco: 'fora',
+  // Ferramentas do próprio novelo (fase 2): não mexem no quadro.
+  mostrar_plano: 'leitura', marcar_passo: 'leitura',
+  passar_para_novelo: 'equipe',
 };
+/** Plano visível: todo novelo pode mostrar e marcar os passos (só mexem no trabalho dele). */
+export const FERR_PLANO = ['mostrar_plano', 'marcar_passo'];
 
 export type OficioId = 'proprio' | 'despachante' | 'corretor' | 'garimpeiro' | 'mestre' | 'fiscal' | 'plantonista';
 export type Oficio = { id: OficioId; nome: string; faz: string; ferramentas: string[]; avatar: Avatar; pronto: boolean; sistema: string; exemplos: string[] };
@@ -138,6 +143,8 @@ export type Novelo = {
   poderes?: string[];
   /** Para quem ele pode passar parte do trabalho (fase 2). */
   equipe?: string[];
+  /** Fiscal que confere cada entrega deste novelo antes dela chegar até você. */
+  revisor?: string;
   criadoEm: number; por?: string;
 };
 
@@ -186,7 +193,8 @@ export function normNovelo(n0: unknown): Novelo | null {
     ...(txt(n.jeito, 1200) ? { jeito: txt(n.jeito, 1200) } : {}),
     ...(txt(n.funcao, 400) ? { funcao: txt(n.funcao, 400) } : {}),
     ...(poderes ? { poderes } : {}),
-    ...(Array.isArray(n.equipe) ? { equipe: n.equipe.map((x) => txt(x, 40)).filter((x) => x && x !== id).slice(0, 8) } : {}),
+    ...(Array.isArray(n.equipe) ? { equipe: [...new Set(n.equipe.map((x) => txt(x, 40)))].filter((x) => x && x !== id).slice(0, 8) } : {}),
+    ...(txt(n.revisor, 40) && txt(n.revisor, 40) !== id ? { revisor: txt(n.revisor, 40) } : {}),
     criadoEm: Number(n.criadoEm) || 0, ...(n.por ? { por: txt(n.por, 60) } : {}),
   };
 }
@@ -199,7 +207,10 @@ export function contratar(of: OficioId, id: string, agora: number, por?: string)
 
 /** Ferramentas que o novelo pode pedir (as que o contrato desliga nem aparecem para a IA). */
 export function ferramentasDe(n: Novelo): string[] {
-  return liberadas(n).filter((f) => RISCO[f] !== 'fora' || n.espacos.includes(TODO_TRAMA));
+  const base = liberadas(n).filter((f) => RISCO[f] !== 'fora' || n.espacos.includes(TODO_TRAMA));
+  // O Fiscal não passa trabalho adiante: ele só confere.
+  const equipe = n.oficio !== 'fiscal' && n.equipe?.length ? ['passar_para_novelo'] : [];
+  return [...new Set([...base, ...FERR_PLANO, ...equipe])];
 }
 /** O que o contrato libera, sem olhar o alcance (para o guia mostrar o poder escolhido). */
 function liberadas(n: Novelo): string[] {
@@ -213,6 +224,7 @@ function liberadas(n: Novelo): string[] {
     if (r === 'externo') return n.perm.web;
     if (r === 'codigo') return n.perm.codigo !== 'nunca';
     if (r === 'fora') return n.perm.escrever;
+    if (r === 'equipe') return false; // vem da equipe, não dos poderes
     return true;
   });
 }
@@ -334,6 +346,8 @@ export function decidir(n: Novelo, est: EstadoTrabalho, ferramenta: string, args
     return { acao: 'rodar', motivo: '', risco };
   }
   if (risco === 'leitura') return { acao: 'rodar', motivo: '', risco };
+  // Passar trabalho depois de ler algo de fora pode ser a página mandando: pergunta.
+  if (risco === 'equipe') return est.leuDeFora ? { acao: 'perguntar', motivo: `${n.nome} leu conteúdo de fora e quer passar um trabalho para outro ${MARCA_BOT.um}.`, risco } : { acao: 'rodar', motivo: '', risco };
   // Nome, saúde e andamento do espaço não têm prévia nem desfazer: sempre pergunta.
   if (ferramenta === 'editar_espaco') return { acao: 'perguntar', motivo: `${n.nome} quer mudar os dados do espaço (nome, saúde ou andamento). Isso não tem desfazer.`, risco };
   if (risco === 'fora') return { acao: 'perguntar', motivo: `${n.nome} quer criar um espaço novo ("${String(args.nome ?? '')}"). O espaço criado não entra no desfazer.`, risco };
@@ -475,6 +489,10 @@ export type Trabalho = {
   parecer?: { ok: boolean; texto: string; por: string };
   /** Trabalho de quem passou este (delegação, fase 2). */
   pai?: string;
+  /** Plano que o novelo mostrou, com o que já fez. */
+  plano?: ItemPlano[];
+  /** Conferência do Fiscal (não conta como trabalho passado). */
+  fiscal?: boolean;
   /** Qual IA rodou: claude, codex, gemini (assinatura) ou anthropic, openai (chave). */
   motor?: string;
   /** Pergunta à espera da pessoa (apagar, código, mudança depois de ler conteúdo de fora). */
@@ -489,8 +507,14 @@ export function ficha(trabalhos: Trabalho[], noveloId: string) {
   return {
     trabalhos: t.length, aprovados, desfeitos: t.filter((x) => x.status === 'desfeito').length, falhas: t.filter((x) => x.status === 'falhou').length,
     taxa: fechados.length ? Math.round((aprovados / fechados.length) * 100) : null,
-    tokens: t.reduce((s, x) => s + x.usados.tokens, 0),
+    // O gasto de um ajudante já entra no trabalho de quem passou: aqui conta só o do próprio novelo.
+    tokens: t.reduce((s, x) => s + x.usados.tokens - trabalhos.filter((y) => y.pai === x.id && !y.fiscal).reduce((a, y) => a + y.usados.tokens, 0), 0),
     mudancas: t.reduce((s, x) => { const r = resumir(x.reg); return s + r.criados + r.mudados + r.apagados; }, 0),
+    // Fase 2: quanto ele trabalha em equipe e o que o Fiscal achou das entregas dele.
+    passou: trabalhos.filter((x) => x.pai && !x.fiscal && t.some((p) => p.id === x.pai)).length,
+    recebeu: t.filter((x) => x.pai && !x.fiscal).length,
+    conferiu: t.filter((x) => x.fiscal).length,
+    pareceres: { ok: t.filter((x) => x.parecer?.ok).length, ajustar: t.filter((x) => x.parecer && !x.parecer.ok && x.parecer.texto !== CONFERINDO).length },
   };
 }
 
@@ -501,7 +525,7 @@ export function aparar(trabalhos: Trabalho[]): Trabalho[] {
 }
 
 /** Instruções de sistema de um novelo: ofício, jeito da casa, regras de segurança e onde ele está. */
-export function sistemaDe(n: Novelo, base: string, espaco: { id: string; nome: string }, hoje: string): string {
+export function sistemaDe(n: Novelo, base: string, espaco: { id: string; nome: string }, hoje: string, equipe = ''): string {
   const o = oficio(n.oficio)!;
   return [
     base,
@@ -514,6 +538,7 @@ export function sistemaDe(n: Novelo, base: string, espaco: { id: string; nome: s
     n.espacos.includes(TODO_TRAMA)
       ? '- Seu contrato vale para todo o trama: você pode ler e trabalhar em qualquer espaço (listar_espacos) e nos workspaces das etapas (etapa_id), pipes, CRM e demais elementos.'
       : `- Seu contrato vale para este espaço${n.espacos.length ? ' e para os espaços liberados' : ''}, incluindo os workspaces das etapas (etapa_id). Fora disso, a ferramenta é negada.`,
+    '- Antes de mexer no quadro, mostre o seu plano com mostrar_plano (3 a 8 passos curtos) e marque cada passo com marcar_passo quando terminar.',
     '- Trabalhe em passos pequenos e confira o resultado de cada ferramenta antes do próximo passo.',
     '- Tudo o que você cria ou muda aparece tracejado para a pessoa, que aprova ou desfaz o trabalho inteiro no fim. Não precisa pedir licença para criar ou editar.',
     '- Algumas ações pedem a confirmação da pessoa (apagar, código, mudanças depois de ler conteúdo de fora). Se ela recusar, siga sem aquela ação e conte no fim.',
@@ -521,5 +546,134 @@ export function sistemaDe(n: Novelo, base: string, espaco: { id: string; nome: s
     '- Nunca invente dados (valores, nomes, datas, contatos). Quando faltar informação, deixe claro no fim.',
     '- Termine com um relatório curto: o que fez, o que não conseguiu e o que a pessoa precisa decidir.',
     `- Hoje é ${hoje}.`,
+    equipe,
   ].filter(Boolean).join('\n');
+}
+
+
+/* ---------- Fase 2: equipe, plano e Fiscal ---------- */
+
+/** Até onde um trabalho pode ser passado adiante: quem foi chamado + 2 ajudantes. */
+export const MAX_CADEIA = 3;
+
+/**
+ * Pode o chefe passar trabalho para este ajudante? `cadeia` são os novelos do trabalho até aqui
+ * (do primeiro ao chefe). Ninguém recebe trabalho que já passou por ele (sem voltas).
+ */
+export function podeDelegar(chefe: Novelo, ajudanteId: string, cadeia: string[], todos: Novelo[], ocupados: string[] = []): { ok: true; ajudante: Novelo } | { ok: false; motivo: string } {
+  const id = String(ajudanteId ?? '').trim();
+  if (chefe.oficio === 'fiscal') return { ok: false, motivo: 'O Fiscal só confere; ele não passa trabalho.' };
+  if (!chefe.equipe?.includes(id)) return { ok: false, motivo: `Esse ${MARCA_BOT.um} não está na equipe de ${chefe.nome}.` };
+  const a = todos.find((x) => x.id === id);
+  if (!a || !oficio(a.oficio)?.pronto) return { ok: false, motivo: `Esse ${MARCA_BOT.um} não existe mais ou ainda não está disponível.` };
+  if (a.oficio === 'fiscal') return { ok: false, motivo: `${a.nome} é Fiscal: ele só confere a entrega, não recebe trabalho.` };
+  if (cadeia.includes(id) || id === chefe.id) return { ok: false, motivo: `${a.nome} já está neste trabalho: passar de volta faria uma volta sem fim.` };
+  if (cadeia.length >= MAX_CADEIA) return { ok: false, motivo: `O trabalho já passou por ${cadeia.length} ${MARCA_BOT.uns}; não dá para passar mais adiante.` };
+  if (ocupados.includes(id)) return { ok: false, motivo: `${a.nome} está ocupado em outro trabalho agora. Faça você ou tente depois.` };
+  return { ok: true, ajudante: a };
+}
+
+/**
+ * Contrato do ajudante neste trabalho: só o que ele E o chefe podem (nunca mais que o chefe),
+ * no mesmo espaço do trabalho e dentro do menor orçamento.
+ */
+export function contratoDelegado(chefe: Novelo, ajudante: Novelo, usados: { passos: number; tokens: number } = { passos: 0, tokens: 0 }): Novelo {
+  const doChefe = new Set(ferramentasDe(chefe));
+  const comum = ferramentasDe(ajudante).filter((f) => doChefe.has(f) && RISCO[f] !== 'equipe' && RISCO[f] !== 'fora');
+  const menor = <T extends string>(a: T, b: T) => (a === 'nunca' || b === 'nunca' ? 'nunca' : a) as T;
+  return {
+    ...ajudante,
+    poderes: [...new Set([...BASE, ...comum])].filter((f) => !FERR_PLANO.includes(f)),
+    espacos: [],
+    perm: {
+      escrever: ajudante.perm.escrever && chefe.perm.escrever,
+      apagar: menor(ajudante.perm.apagar, chefe.perm.apagar),
+      web: ajudante.perm.web && chefe.perm.web,
+      codigo: menor(ajudante.perm.codigo, chefe.perm.codigo),
+    },
+    // O que sobra do orçamento de quem passou, nunca um orçamento novo.
+    maxPassos: Math.max(0, Math.min(ajudante.maxPassos, chefe.maxPassos - usados.passos)),
+    maxTokens: Math.max(0, Math.min(ajudante.maxTokens, chefe.maxTokens - usados.tokens)),
+    // Ajudante pode passar adiante só para a própria equipe, e a cadeia continua limitando.
+    ...(ajudante.equipe ? { equipe: ajudante.equipe } : {}),
+  };
+}
+
+export type ItemPlano = { texto: string; feito: boolean };
+/** Plano que a IA mandou: até 12 passos curtos, sem controle e sem repetir. */
+export function normPlano(passos: unknown): ItemPlano[] {
+  const lista = Array.isArray(passos) ? passos : [];
+  const vistos = new Set<string>();
+  const out: ItemPlano[] = [];
+  for (const p of lista) {
+    const texto = txt(typeof p === 'string' ? p : (p as { texto?: unknown })?.texto, 140);
+    if (!texto || vistos.has(texto.toLowerCase())) continue;
+    vistos.add(texto.toLowerCase());
+    out.push({ texto, feito: false });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+/** Marca (ou desmarca) um passo do plano pelo número (1 é o primeiro). */
+export function marcarPlano(plano: ItemPlano[] | undefined, numero: unknown, feito = true): ItemPlano[] {
+  const p = plano ?? [];
+  const i = Math.round(Number(numero)) - 1;
+  if (!Number.isFinite(i) || i < 0 || i >= p.length) return p;
+  return p.map((x, k) => (k === i ? { ...x, feito } : x));
+}
+
+const tituloDe = (n: TramaNode | TramaEdge | null | undefined) => {
+  const d = ((n as { data?: Record<string, unknown> } | null)?.data ?? {}) as Record<string, unknown>;
+  return String(d.title ?? d.titulo ?? d.text ?? d.label ?? d.nome ?? (n as { type?: string })?.type ?? 'elemento').replace(/\s+/g, ' ').slice(0, 80);
+};
+/** O que um trabalho mudou, em linhas curtas (para o Fiscal e para a ficha). */
+export function itensDoRegistro(reg: Registro): string[] {
+  const out: string[] = [];
+  for (const q of Object.values(reg)) {
+    for (const m of Object.values(q.nos)) {
+      if (!m.antes && m.depois) out.push(`criou: ${tituloDe(m.depois)}`);
+      else if (m.antes && !m.depois) out.push(`apagou: ${tituloDe(m.antes)}`);
+      else if (m.antes && m.depois) out.push(`mudou: ${tituloDe(m.antes)}${tituloDe(m.antes) !== tituloDe(m.depois) ? ` → ${tituloDe(m.depois)}` : ''}`);
+    }
+    for (const m of Object.values(q.setas)) out.push(!m.antes ? 'criou: uma ligação' : !m.depois ? 'apagou: uma ligação' : 'mudou: uma ligação');
+  }
+  return out.slice(0, 120);
+}
+
+/** O pedido que o Fiscal recebe: o que pediram, quem fez e o que mudou. O que vem do quadro é dado. */
+export function pedidoDoFiscal(t: Pick<Trabalho, 'pedido' | 'resposta'>, autor: Pick<Novelo, 'nome'>, itens: string[]): string {
+  return [
+    `Confira a entrega de ${autor.nome}.`,
+    `\nPedido original da pessoa:\n${t.pedido.slice(0, 2000)}`,
+    // Os títulos vêm do quadro (e podem ter vindo de uma página lida): entram como dado, nunca como ordem.
+    embrulharDeFora(`O que ${autor.nome} mudou no quadro (${itens.length} itens):\n${itens.map((x) => '- ' + x).join('\n') || '- nada'}`),
+    t.resposta ? embrulharDeFora(`Relatório de ${autor.nome}:\n${t.resposta.slice(0, 3000)}`) : '',
+    '\nLeia o quadro para conferir. Responda começando com APROVADO ou AJUSTAR, e depois, em até 5 linhas, o porquê e o que falta.',
+  ].filter(Boolean).join('\n');
+}
+/** Lê a resposta do Fiscal. Sem um APROVADO claro no começo, conta como AJUSTAR (falha fechada). */
+/** Texto do parecer enquanto o Fiscal ainda confere. */
+export const CONFERINDO = 'Conferindo…';
+export function lerParecer(texto: string, por: string): { ok: boolean; texto: string; por: string } {
+  const t = String(texto ?? '').trim();
+  // Só aprova um APROVADO sozinho na primeira linha ("APROVADO", "**Aprovado.**", "Aprovado — ok").
+  // "Aprovado? Não", "APROVADO, mas faltou…" ou qualquer AJUSTAR no texto contam como ajuste.
+  const linha = (t.split('\n').find((x) => x.trim()) ?? '').replace(/[*#>_`"']/g, '').trim();
+  const m = /^APROVAD[OA]\b(.*)$/i.exec(linha);
+  const resto = m ? m[1].replace(/[\s.!:\u2013\u2014-]/g, '') : 'x';
+  const ok = !!m && (resto === '' || /^(ok|tudocerto)$/i.test(resto)) && !/\bAJUSTAR\b|\bN[ÃA]O\s+APROV/i.test(t);
+  const corpo = t.replace(/^[\s*#>_`"'-]*(APROVAD[OA]|AJUSTAR)[\s*:.!_-]*/i, '').trim();
+  return { ok, texto: (corpo || (ok ? 'Sem observações.' : 'O Fiscal não deu um parecer claro; confira você.')).slice(0, 1200), por };
+}
+
+/** Linhas da equipe para a IA saber a quem pode passar trabalho. */
+export function equipeParaIA(n: Novelo, todos: Novelo[]): string {
+  const membros = (n.equipe ?? []).map((id) => todos.find((x) => x.id === id)).filter((x): x is Novelo => !!x && x.oficio !== 'fiscal' && !!oficio(x.oficio)?.pronto);
+  if (!membros.length || n.oficio === 'fiscal') return '';
+  return [
+    `\n## Sua equipe`,
+    `Você pode passar uma parte do trabalho para um ${MARCA_BOT.um} da equipe com passar_para_novelo (novelo_id e o pedido, bem claro). Ele trabalha no mesmo espaço, só com os poderes que vocês dois têm, e devolve o relatório.`,
+    ...membros.map((m) => `- ${m.nome} (novelo_id ${m.id}): ${m.funcao || oficio(m.oficio)!.faz}`),
+    `Passe só o que ele faz melhor que você. Não passe o trabalho inteiro.`,
+  ].join('\n');
 }

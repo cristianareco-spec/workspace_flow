@@ -10,8 +10,8 @@ import { NoveloAvatar, type HumorNovelo } from '../../components/NoveloAvatar';
 import { MotorLogo } from '../../components/NoveloUI';
 import { notify } from '../../components/Notice';
 import { useTrama } from '../../data/store';
-import { MARCA_BOT, oficio, resumir, type Trabalho , poderesDe, poder, guiaDe } from '../../data/novelos';
-import { aprovar, comecar, desfazerTrabalho, NOME_AGENTE, pararTrabalho, responder, useFalaNovelo } from '../../ai/novelos';
+import { CONFERINDO, MARCA_BOT, oficio, resumir, type Novelo, type Trabalho, poderesDe, poder, guiaDe } from '../../data/novelos';
+import { aprovar, comecar, avisoDesfazer, desfazerTrabalho, NOME_AGENTE, pararTrabalho, responder, useFalaNovelo } from '../../ai/novelos';
 import type { AgentId } from '../../platform';
 import { useCanvasActions } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
@@ -26,8 +26,17 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
   const novelos = useTrama((s) => s.novelos);
   const n = novelos.find((x) => x.id === data.novelo);
   const trabalhos = useTrama((s) => s.trabalhos);
-  const meus = useMemo(() => trabalhos.filter((t) => t.novelo === n?.id), [trabalhos, n?.id]);
+  // A conferência do Fiscal aparece no trabalho que ele confere, não como trabalho do card do Fiscal.
+  const meus = useMemo(() => trabalhos.filter((t) => t.novelo === n?.id && !t.fiscal), [trabalhos, n?.id]);
   const atual = meus[0];
+  // Quem está trabalhando para este trabalho (ajudantes da equipe, em qualquer nível).
+  const equipe = useMemo(() => {
+    if (!atual) return [] as Trabalho[];
+    const out: Trabalho[] = [];
+    const ir = (id: string, k: number) => { if (k > 6) return; for (const t of trabalhos) if (t.pai === id && !t.fiscal) { out.push(t); ir(t.id, k + 1); } };
+    ir(atual.id, 0);
+    return out.sort((a, b) => a.inicio - b.inicio);
+  }, [trabalhos, atual]);
   const fala = useFalaNovelo((s) => (atual ? s.fala[atual.id] : ''));
   const [pedido, setPedido] = useState('');
   const step = boardKey.includes('~') ? boardKey.split('~')[1] : '';
@@ -48,7 +57,8 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
   }
   const o = oficio(n.oficio)!;
   const ocupado = atual && (atual.status === 'rodando' || atual.status === 'esperando');
-  const r = atual ? resumir(atual.reg) : null;
+  // O resumo conta a entrega inteira: o que ele fez e o que a equipe fez para ele.
+  const r = atual ? [atual, ...equipe].map((x) => resumir(x.reg)).reduce((a, x) => ({ criados: a.criados + x.criados, mudados: a.mudados + x.mudados, apagados: a.apagados + x.apagados, setas: a.setas + x.setas })) : null;
   const mudou = r ? r.criados + r.mudados + r.apagados : 0;
   const humor: HumorNovelo = atual ? HUMOR[atual.status] : 'parado';
   const motor = atual?.motor as AgentId | undefined;
@@ -80,6 +90,27 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
         </div>}
         {atual && <>
           <p className="nv-el-pedido">“{atual.pedido}”</p>
+          {/* Na revisão, o que você precisa decidir vem primeiro; o plano e a equipe ficam logo abaixo. */}
+          {atual.parecer && <Parecer p={atual.parecer} />}
+          {atual.pai && !ocupado && <p className="t3 nv-parte">Parte de um trabalho maior: aprove ou desfaça no card de quem passou.</p>}
+          {atual.status === 'revisao' && !atual.pai && (
+            <div className="row nv-revisar">
+              <button className="btn s nodrag" onClick={() => { const x = desfazerTrabalho(atual.id); notify(avisoDesfazer(x)); }}><Icon name="undo" size={13} />Desfazer tudo</button>
+              <button className="btn p s nodrag" onClick={() => aprovar(atual.id)}><Icon name="check" size={13} />Aprovar</button>
+            </div>
+          )}
+          {!!atual.plano?.length && (
+            <div className="nv-plano" aria-label="Plano do trabalho">
+              <span className="nv-sec">Plano <small>{atual.plano.filter((x) => x.feito).length}/{atual.plano.length}</small></span>
+              <ol>{atual.plano.map((p, i) => <li key={i} className={p.feito ? 'feito' : ''}><i aria-hidden>{p.feito ? <Icon name="check" size={11} /> : i + 1}</i><span>{p.texto}</span></li>)}</ol>
+            </div>
+          )}
+          {equipe.length > 0 && (
+            <div className="nv-equipe-trab" aria-label="Equipe neste trabalho">
+              <span className="nv-sec">Equipe</span>
+              {equipe.map((t) => <Ajudante key={t.id} t={t} n={novelos.find((x) => x.id === t.novelo)} />)}
+            </div>
+          )}
           <ol className="nv-passos">
             {atual.passos.filter((p) => p.tipo !== 'pensou').slice(-6).map((p, i) => <li key={i} className={`p-${p.tipo}`}><Icon name={ICONE[p.tipo] ?? 'check'} size={12} /><span>{p.texto}</span></li>)}
             {ocupado && atual.status === 'rodando' && <li className="p-agora"><i className="nv-pontos"><b /><b /><b /></i><span>{fala ? fala.slice(-160) : 'Pensando…'}</span></li>}
@@ -96,12 +127,6 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
           )}
           {!ocupado && atual.resposta && <div className="nv-relatorio">{atual.resposta}</div>}
           {r && mudou > 0 && <p className="nv-resumo t3">{r.criados} criados · {r.mudados} mudados · {r.apagados} apagados{r.setas ? ` · ${r.setas} ligações` : ''}</p>}
-          {atual.status === 'revisao' && (
-            <div className="row nv-revisar">
-              <button className="btn s nodrag" onClick={() => { const x = desfazerTrabalho(atual.id); notify(x.mantidos ? `Desfeito. ${x.mantidos} itens que você mexeu depois ficaram como estão.` : 'Trabalho desfeito.'); }}><Icon name="undo" size={13} />Desfazer tudo</button>
-              <button className="btn p s nodrag" onClick={() => aprovar(atual.id)}><Icon name="check" size={13} />Aprovar</button>
-            </div>
-          )}
         </>}
       </div>
 
@@ -118,3 +143,40 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
     </div>
   );
 });
+
+/** Um ajudante da equipe trabalhando neste trabalho: o que faz agora e, se ele perguntar, os botões. */
+function Ajudante({ t, n }: { t: Trabalho; n?: Novelo }) {
+  const ult = t.passos.filter((p) => p.tipo !== 'pensou').slice(-1)[0];
+  const r = resumir(t.reg);
+  return (
+    <div className={`nv-ajud st-${t.status}`}>
+      <div className="nv-ajud-hd">
+        {n && <NoveloAvatar a={n.avatar} tam={28} humor={HUMOR[t.status]} titulo={n.nome} quieto />}
+        <b className="ell">{n?.nome ?? MARCA_BOT.Um}</b>
+        <span className={`nv-st st-${t.status}`}>{ROTULO[t.status]}</span>
+      </div>
+      <small className="t3 ell">{t.status === 'rodando' ? (ult?.texto ?? 'Começando…') : `${r.criados} criados · ${r.mudados} mudados · ${r.apagados} apagados`}</small>
+      {t.status === 'esperando' && t.pergunta && (
+        <div className="nv-pergunta" role="alertdialog" aria-label={`${n?.nome ?? MARCA_BOT.Um} precisa da sua decisão`}>
+          <b>{t.pergunta.texto}</b>
+          {t.pergunta.detalhe && <small>{t.pergunta.detalhe}</small>}
+          <div className="row nv-pergunta-bt">
+            <button className="btn s nodrag" onClick={() => responder(t.id, false)}>Recusar</button>
+            <button className="btn p s nodrag" onClick={() => responder(t.id, true)}>Permitir</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Parecer do Fiscal: só informa. Quem aprova ou desfaz continua sendo você. */
+function Parecer({ p }: { p: NonNullable<Trabalho['parecer']> }) {
+  const conferindo = p.texto === CONFERINDO;
+  return (
+    <div className={`nv-parecer ${conferindo ? 'conf' : p.ok ? 'ok' : 'ajustar'}`} role="status">
+      <span className="nv-sec"><Icon name={conferindo ? 'search' : p.ok ? 'check' : 'alert'} size={12} />{conferindo ? `${p.por} está conferindo…` : p.ok ? `${p.por} aprovou` : `${p.por} pede ajuste`}</span>
+      {!conferindo && <p>{p.texto}</p>}
+    </div>
+  );
+}

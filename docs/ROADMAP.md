@@ -225,6 +225,14 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.36 — Novelos em equipe, plano visível e Fiscal revisor (em preparo, não publicada)
+
+- Equipe: um novelo passa parte do trabalho para outro, com contrato menor (só o que os dois podem) e o mesmo orçamento.
+- Plano visível no card, com passos marcados.
+- Fiscal revisor confere a entrega antes de você e deixa o parecer; quem aprova é sempre você.
+- Uma revisão por entrega (aprovar, desfazer e parar em cascata) e ficha com passou, recebeu, conferiu e pareceres.
+- Fica para depois: Plantonista; setas no quadro mostrando quem passou para quem.
+
 ## 0.35 — Novelos: bichinhos de IA que trabalham no trama (publicada na 0.35.0)
 
 - Novelos criados do zero ou por modelo, com nome, função, motor e poderes.

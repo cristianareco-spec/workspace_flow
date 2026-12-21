@@ -14,7 +14,7 @@ import { CriarNovelo } from '../components/CriarNovelo';
 import { notify } from '../components/Notice';
 import { useTrama } from '../data/store';
 import { ficha, guiaDe, MARCA_BOT, oficio, OFICIOS, resumir, TODO_TRAMA, type Novelo, type OficioId } from '../data/novelos';
-import { desfazerTrabalho } from '../ai/novelos';
+import { avisoDesfazer, desfazerTrabalho } from '../ai/novelos';
 import type { TramaNode } from '../data/types';
 
 const uid = () => 'nv-' + Math.random().toString(36).slice(2, 9);
@@ -76,6 +76,18 @@ export default function Novelos() {
                       <div><dt>Mudanças</dt><dd>{f.mudancas}</dd></div>
                       <div><dt>Tokens</dt><dd>{f.tokens ? `${Math.round(f.tokens / 1000)} mil` : '–'}</dd></div>
                     </dl>
+                    {(f.passou + f.recebeu + f.conferiu + f.pareceres.ok + f.pareceres.ajustar) > 0 && <dl className="nv-ficha nv-ficha2">
+                      {n.oficio === 'fiscal' ? <div><dt>Conferiu</dt><dd>{f.conferiu}</dd></div> : <>
+                        <div><dt>Passou</dt><dd>{f.passou}</dd></div>
+                        <div><dt>Recebeu</dt><dd>{f.recebeu}</dd></div>
+                        <div><dt>Fiscal ok</dt><dd>{f.pareceres.ok}</dd></div>
+                        <div><dt>Ajustes</dt><dd>{f.pareceres.ajustar}</dd></div></>}
+                    </dl>}
+                    {n.oficio !== 'fiscal' && ((n.equipe?.length ?? 0) > 0 || n.revisor) && <span className="nv-membro-eq t3">
+                      {(n.equipe ?? []).map((id) => novelos.find((x) => x.id === id)).filter(Boolean).map((x) => <NoveloAvatar key={x!.id} a={x!.avatar} tam={20} quieto titulo={x!.nome} />)}
+                      {(n.equipe?.length ?? 0) > 0 && <span>equipe de {n.equipe!.length}</span>}
+                      {n.revisor && novelos.find((x) => x.id === n.revisor) && <span>· revisor: {novelos.find((x) => x.id === n.revisor)!.nome}</span>}
+                    </span>}
                     {ativo && <span className="nv-ativo"><i />{STATUS[ativo.status]}</span>}
                   </div>
                   <div className="nv-membro-acoes">
@@ -114,14 +126,14 @@ export default function Novelos() {
               const n = novelos.find((x) => x.id === t.novelo);
               const r = resumir(t.reg);
               const sp = spaces.find((s) => s.id === t.espaco);
-              const podeDesfazer = (t.status === 'revisao' || t.status === 'aprovado') && r.criados + r.mudados + r.apagados > 0;
+              const podeDesfazer = !t.pai && !t.fiscal && (t.status === 'revisao' || t.status === 'aprovado') && r.criados + r.mudados + r.apagados > 0;
               return (
                 <div key={t.id} className="nv-trab">
                   {n ? <NoveloAvatar a={n.avatar} tam={30} /> : <span style={{ width: 30 }} />}
                   <span className="nv-trab-txt"><b className="ell">{t.pedido}</b><small className="t3">{n?.nome ?? 'Dispensado'} · {sp?.name ?? 'espaço removido'} · {r.criados} criados, {r.mudados} mudados, {r.apagados} apagados</small></span>
                   <span className={`nv-st st-${t.status}`}>{STATUS[t.status]}</span>
                   {sp && <button className="btn s ghost" onClick={() => navigate(`/espacos/${sp.id}`)}>Abrir</button>}
-                  {podeDesfazer && <button className="btn s" onClick={() => { const x = desfazerTrabalho(t.id); notify(x.mantidos ? `Desfeito. ${x.mantidos} itens que você mexeu depois ficaram como estão.` : 'Trabalho desfeito.'); }}><Icon name="undo" size={13} />Desfazer</button>}
+                  {podeDesfazer && <button className="btn s" onClick={() => { const x = desfazerTrabalho(t.id); notify(avisoDesfazer(x)); }}><Icon name="undo" size={13} />Desfazer</button>}
                 </div>
               );
             })}

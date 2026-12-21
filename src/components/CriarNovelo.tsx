@@ -38,6 +38,7 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
   const editando = 'avatar' in inicial;
   const me = useTrama((s) => s.people[s.me]?.name ?? s.me);
   const spaces = useTrama((s) => s.spaces);
+  const todos = useTrama((s) => s.novelos);
   const reduce = useReducedMotion();
   const [n, setN] = useState<Novelo>(() => (editando ? (inicial as Novelo) : (inicial as { modelo?: OficioId }).modelo ? doModelo((inicial as { modelo: OficioId }).modelo, inicial.id, me) : aplicarPoderes({ ...criarDoZero(inicial.id, Date.now(), me), avatar: avatarSorteado(), nome: '' }, ['construir', 'editar'])));
   const [etapa, setEtapa] = useState(0);
@@ -48,6 +49,11 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
   const guia = useMemo(() => guiaDe(n), [n]);
   const alcance = n.espacos.includes(TODO_TRAMA) ? 'tudo' : n.espacos.length ? 'escolhidos' : 'chamado';
   const nomeOk = n.nome.trim().length > 0;
+  const outros = todos.filter((x) => x.id !== n.id);
+  const ajudantes = outros.filter((x) => x.oficio !== 'fiscal');
+  const fiscais = outros.filter((x) => x.oficio === 'fiscal');
+  const equipe = n.equipe ?? [];
+  const marcarEquipe = (id: string, liga: boolean) => set({ equipe: liga ? [...equipe, id].slice(0, 8) : equipe.filter((x) => x !== id) });
   const titulo = editando ? `Personalizar ${n.nome}` : `Criar um ${MARCA_BOT.um}`;
   const salvar = () => onSave({ ...n, nome: n.nome.trim() || `${MARCA_BOT.Um} sem nome` });
   const trocar = (id: string, liga: boolean) => setN((x) => aplicarPoderes(x, [...poderesDe(x).filter((p) => p !== id), ...(liga ? [id] : [])]));
@@ -170,6 +176,21 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                   </div>
                   <small className="t3">No automático, ele usa a assinatura que já está logada no computador (Claude Code, Codex ou Gemini CLI) e só cai para a chave de API se nenhuma estiver.</small>
                 </fieldset>
+                {n.oficio !== 'fiscal' && <fieldset className="nv-campo"><legend>Equipe (pode passar partes do trabalho)</legend>
+                  {ajudantes.length ? <div className="nv-esps nv-equipe-esc">{ajudantes.map((o) => {
+                    const on = equipe.includes(o.id);
+                    return <label key={o.id} className="pp-chave"><input type="checkbox" checked={on} disabled={!on && equipe.length >= 8} onChange={(e) => marcarEquipe(o.id, e.target.checked)} />
+                      <NoveloAvatar a={o.avatar} tam={24} quieto /><span>{o.nome}</span></label>;
+                  })}</div> : <small className="t3">Crie outros {MARCA_BOT.uns} (que não sejam Fiscal) para montar uma equipe.</small>}
+                  <small className="t3">O ajudante só faz o que os dois podem, no mesmo espaço, com o orçamento que sobrar. Tudo cai na mesma revisão.</small>
+                </fieldset>}
+                {n.oficio !== 'fiscal' && <label className="nv-campo"><span>Revisor (Fiscal confere antes de você)</span>
+                  <select value={n.revisor ?? ''} onChange={(e) => set({ revisor: e.target.value || undefined })} aria-label="Revisor">
+                    <option value="">Sem revisor</option>
+                    {fiscais.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+                  </select>
+                  <small className="t3">{fiscais.length ? 'O parecer do Fiscal aparece no card. Quem aprova é sempre você.' : `Crie um ${MARCA_BOT.um} Fiscal para ter revisor.`}</small>
+                </label>}
                 <label className="nv-campo"><span>Orçamento por trabalho: <b>{n.maxPassos} passos</b></span>
                   <input type="range" min={PASSOS.min} max={PASSOS.max} value={n.maxPassos} onChange={(e) => set({ maxPassos: Number(e.target.value) })} aria-label="Passos por trabalho" />
                   <small className="t3">Quando o orçamento acaba, ele para e conta o que fez.</small>
@@ -185,6 +206,7 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                   <span className="t3">{n.funcao || 'Sem função escrita: ele faz o que você pedir no card.'}</span>
                   <span className="nv-motor-mini"><MotorLogo a={n.motor === 'auto' ? 'claude' : n.motor} size={13} />{MOTOR_TXT[n.motor]}</span>
                   <span className="t3">{alcance === 'tudo' ? 'Todo o trama' : alcance === 'escolhidos' ? `${n.espacos.length} espaços liberados` : 'Trabalha onde for chamado'} · até {n.maxPassos} passos</span>
+                  {(equipe.length > 0 || n.revisor) && <span className="t3">{equipe.length ? `Equipe: ${equipe.map((id) => outros.find((x) => x.id === id)?.nome).filter(Boolean).join(', ')}` : ''}{equipe.length && n.revisor ? ' · ' : ''}{n.revisor ? `Revisor: ${fiscais.find((x) => x.id === n.revisor)?.nome ?? '–'}` : ''}</span>}
                 </div>
                 <GuiaNovelo n={n} guia={guia} />
               </div>

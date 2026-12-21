@@ -459,4 +459,23 @@ Como trabalhar:
 - Ligações têm estilo: cor, formato (suave, cotovelo, curva, reta), espessura 1–3, tracejada ou pontilhada, ponta, setas (fim, ambas, nenhuma), pontos_nas_pontas, animada (fluxo em movimento) e etiqueta (pilula ou numero). Use cores para distinguir tipos de tráfego e animada para fluxos ativos.
 - O contexto da tela (espaço aberto, etapa, seleção) vem no começo de cada mensagem da pessoa.`;
 
-module.exports = { TOOLS, CHAT_SYSTEM, COLORS, SHAPES, KINDS, APP_KINDS, PIN_CATS, WIDGET_KINDS };
+/** Ferramentas que só os novelos recebem (0.36): plano visível e passar trabalho para a equipe. */
+const TOOLS_NOVELO = [
+  {
+    name: 'mostrar_plano',
+    description: 'Mostra para a pessoa o seu plano para este trabalho: de 3 a 8 passos curtos, na ordem. Chame antes de mexer no quadro; chamar de novo troca o plano.',
+    input_schema: { type: 'object', properties: { passos: { type: 'array', items: { type: 'string' }, description: 'Passos curtos, na ordem.' } }, required: ['passos'] },
+  },
+  {
+    name: 'marcar_passo',
+    description: 'Marca um passo do seu plano como feito (numero 1 é o primeiro).',
+    input_schema: { type: 'object', properties: { numero: { type: 'number' }, feito: { type: 'boolean', description: 'false desmarca. Padrão: true.' } }, required: ['numero'] },
+  },
+  {
+    name: 'passar_para_novelo',
+    description: 'Passa uma parte do trabalho para um novelo da sua equipe e espera o relatório dele. Ele trabalha no mesmo espaço, só com os poderes que vocês dois têm.',
+    input_schema: { type: 'object', properties: { novelo_id: { type: 'string' }, pedido: { type: 'string', description: 'O que ele deve fazer, bem claro e completo.' } }, required: ['novelo_id', 'pedido'] },
+  },
+];
+
+module.exports = { TOOLS, TOOLS_NOVELO, CHAT_SYSTEM, COLORS, SHAPES, KINDS, APP_KINDS, PIN_CATS, WIDGET_KINDS };
