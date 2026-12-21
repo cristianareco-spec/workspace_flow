@@ -18,12 +18,12 @@ export function GradienteChao({ cores = CORES_CHAO, velocidade = 7, className = 
 }) {
   // A fase das camadas segue o relógio da página: a troca da tela de carga para esta não dá pulo.
   const atraso = -((performance.now() / 1000) % Math.max(1, velocidade * 2));
-  const estilo = { '--gf-a': cores[0], '--gf-b': cores[1], '--gf-c': cores[2], '--gf-vel': `${velocidade || 1}s`, '--gf-atraso': `${atraso}s` } as CSSProperties;
+  const estilo = { '--gch-a': cores[0], '--gch-b': cores[1], '--gch-c': cores[2], '--gch-vel': `${velocidade || 1}s`, '--gch-atraso': `${atraso}s` } as CSSProperties;
   return (
-    <div className={`gf${velocidade === 0 ? ' gf-parado' : ''} ${className}`} style={estilo}>
-      <div className="gf-camada gf-1" aria-hidden="true" />
-      <div className="gf-camada gf-2" aria-hidden="true" />
-      {children != null && <div className="gf-conteudo">{children}</div>}
+    <div className={`gch${velocidade === 0 ? ' gch-parado' : ''} ${className}`} style={estilo}>
+      <div className="gch-camada gch-1" aria-hidden="true" />
+      <div className="gch-camada gch-2" aria-hidden="true" />
+      {children != null && <div className="gch-conteudo">{children}</div>}
     </div>
   );
 }

@@ -24,7 +24,7 @@ try {
   await page.waitForSelector('.login');
   const logo = await page.waitForSelector('.login-marca .trama-intro', { timeout: 8000 }).then(() => 1, () => 0);
   ok(logo === 1, 'a entrada deveria mostrar o logo animado');
-  ok(await page.locator('.login-chao .gf-camada').count() === 2, 'a entrada deveria ter o chão de gradiente');
+  ok(await page.locator('.login-chao .gch-camada').count() === 2, 'a entrada deveria ter o chão de gradiente');
   await page.waitForTimeout(1700);
   if (pasta) await page.screenshot({ path: path.join(pasta, 'abertura-entrada.png') });
   ok(await page.locator('#carga').count() === 0, 'a tela de carga deveria sair na entrada');
@@ -44,7 +44,7 @@ try {
   const vis = await page.evaluate(() => document.visibilityState);
   ok(vis === 'visible', 'documento não estava visível quando a animação começou: ' + vis);
   ok(await page.locator('.abertura .trama-intro').count() === 1, 'logo animado ausente na abertura');
-  ok(await page.locator('.abertura .gf-camada').count() === 2, 'chão de gradiente ausente na abertura');
+  ok(await page.locator('.abertura .gch-camada').count() === 2, 'chão de gradiente ausente na abertura');
   await page.waitForTimeout(700);
   if (pasta) await page.screenshot({ path: path.join(pasta, 'abertura-logo.png') });
   await page.waitForSelector('.abertura', { state: 'detached', timeout: 5000 });

@@ -10,13 +10,13 @@
     <style>
       #carga { position: fixed; inset: 0; z-index: 9998; overflow: hidden; background: #FAFAFA; pointer-events: none; }
       html[data-theme='dark'] #carga { background: #0A0A0A; }
-      #carga i { position: absolute; left: -20%; right: -20%; bottom: -30%; height: 96%; border-radius: 50% 50% 0 0 / 60% 60% 0 0; filter: blur(56px); }
-      #carga .c1 { background: radial-gradient(60% 80% at 50% 100%, #FF4F9E 0%, rgba(255, 90, 54, .8) 45%, transparent 78%); opacity: .95; animation: gf-deriva-1 14s ease-in-out infinite alternate; }
-      #carga .c2 { background: radial-gradient(48% 70% at 40% 100%, #FF8A14 0%, rgba(255, 138, 20, .5) 40%, transparent 75%); opacity: .8; animation: gf-deriva-2 11.2s ease-in-out infinite alternate; }
+      #carga i { position: absolute; left: -20%; right: -20%; bottom: -30%; height: 110%; will-change: transform; }
+      #carga .c1 { background: radial-gradient(60% 80% at 50% 100%, #FF4F9E 0%, rgba(255, 90, 54, .8) 38%, rgba(255, 90, 54, .3) 62%, transparent 82%); opacity: .95; animation: gch-deriva-1 14s ease-in-out infinite alternate; }
+      #carga .c2 { background: radial-gradient(48% 70% at 40% 100%, #FF8A14 0%, rgba(255, 138, 20, .5) 36%, rgba(255, 138, 20, .18) 58%, transparent 80%); opacity: .8; animation: gch-deriva-2 11.2s ease-in-out infinite alternate; }
       html[data-theme='dark'] #carga .c1 { opacity: .55; }
       html[data-theme='dark'] #carga .c2 { opacity: .45; }
-      @keyframes gf-deriva-1 { 0% { transform: translateX(-6%) scale(1, .92); } 100% { transform: translateX(6%) scale(1.08, 1.06); } }
-      @keyframes gf-deriva-2 { 0% { transform: translateX(10%) scale(.94, 1.04); } 100% { transform: translateX(-12%) scale(1.1, .9); } }
+      @keyframes gch-deriva-1 { 0% { transform: translateX(-6%) scale(1, .92); } 100% { transform: translateX(6%) scale(1.08, 1.06); } }
+      @keyframes gch-deriva-2 { 0% { transform: translateX(10%) scale(.94, 1.04); } 100% { transform: translateX(-12%) scale(1.1, .9); } }
       @media (prefers-reduced-motion: reduce) { #carga i { animation: none; } }
     </style>
     <!-- Tema da última vez (gravado pelo app), para a tela de carga não piscar clara no tema escuro. Arquivo à parte: a política de conteúdo não deixa script embutido. -->
