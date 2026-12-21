@@ -20,6 +20,7 @@ writeFileSync(pipefy, '\uFEFFTítulo;Fase atual;Responsáveis;Vencimento;Etiquet
 const b = await chromium.launch();
 const foto = async (p, n) => { if (out) await p.screenshot({ path: `${out}/${n}.png` }); };
 const p = await (await b.newContext({ viewport: { width: 1600, height: 950 } })).newPage();
+await p.addInitScript(() => localStorage.setItem('trama-sem-corte', '1')); // conta também o que está fora da tela
 p.on('pageerror', (e) => erros.push('app: ' + e.message));
 p.on('console', (m) => { if (m.type() === 'error') erros.push('console: ' + m.text().slice(0, 200)); });
 await p.goto('http://localhost:4173/');

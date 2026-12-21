@@ -1,10 +1,13 @@
 import { FundoOpcoes } from '../components/Fundo';
+import { gravarPendentes } from '../data/gravacao';
 import { SEED_SPACES } from '../demo/seed';
 import { useEffect, useState } from 'react';
 import { useTrama } from '../data/store';
 import { PageHeader, Shell } from '../components/Shell';
 import { Avatar, Icon } from '../components/ui';
 import { notify } from '../components/Notice';
+import { memoriaGB, useModoLeve } from '../data/modoLeve';
+import type { EscolhaLeve } from '../data/leveza';
 import { useMyRole } from '../data/account';
 import { ROLE_LABEL } from '../data/types';
 import { Combobox } from '../components/Select';
@@ -22,7 +25,7 @@ const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; 
   { id: 'gemini', name: 'Gemini', company: 'Google', keyUrl: 'https://aistudio.google.com/apikey', hint: 'AIza…' },
 ];
 
-type Sec = 'perfil' | 'login' | 'ia' | 'conta' | 'contas' | 'fontes' | 'n8n' | 'avisos' | 'mcpx' | 'mcp' | 'dados' | 'rede' | 'atualizacoes';
+type Sec = 'perfil' | 'login' | 'ia' | 'conta' | 'contas' | 'fontes' | 'n8n' | 'avisos' | 'mcpx' | 'mcp' | 'dados' | 'rede' | 'atualizacoes' | 'desempenho';
 
 export default function Ajustes() {
   const [sec, setSec] = useState<Sec>(() => (new URLSearchParams(location.search || location.hash.split('?')[1] || '').get('secao') as Sec) || 'perfil');
@@ -45,12 +48,14 @@ export default function Ajustes() {
           {item('mcpx', 'Servidores MCP extras')}
           {item('mcp', 'Conectar ao Claude Desktop')}
           <span className="lbl mono t3">ESTE COMPUTADOR</span>
+          {item('desempenho', 'Desempenho')}
           {item('dados', 'Armazenamento')}
           {item('rede', 'Rede da empresa')}
           {item('atualizacoes', 'Atualizações')}
         </nav>
         <div style={{ overflow: 'auto', paddingBottom: 24 }}>
           {sec === 'perfil' && <Perfil />}
+          {sec === 'desempenho' && <Desempenho />}
           {sec === 'login' && <LoginEmpresa />}
           {sec === 'ia' && <IA />}
           {sec === 'conta' && <MinhaConta />}
@@ -318,7 +323,7 @@ function Copias() {
           <div style={{ fontWeight: 600 }}>Cópias de segurança automáticas</div>
           <div className="t3" style={{ fontSize: 12.5 }}>Uma por dia, uma a cada abertura e uma por hora de uso. Restaurar guarda antes uma cópia do estado atual.</div>
         </div>
-        <button className="btn" onClick={async () => { await desktop!.backup.now(); load(); }}><Icon name="plus" />Fazer cópia agora</button>
+        <button className="btn" onClick={async () => { gravarPendentes(); await desktop!.backup.now(); load(); }}><Icon name="plus" />Fazer cópia agora</button>
       </div>
       <div className="bk-list">
         {list == null && <EsqueletoLista n={4} rotulo="Lendo as cópias de segurança" />}
@@ -373,6 +378,29 @@ function Atualizacoes() {
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+/** 0.40: modo leve. Liga sozinho em computador com 4 GB ou menos; a pessoa também pode escolher. */
+function Desempenho() {
+  const { escolha, leve, memoriaAlta, escolher } = useModoLeve();
+  const gb = memoriaGB();
+  const opcoes: { v: EscolhaLeve; t: string }[] = [{ v: 'auto', t: 'Automático' }, { v: 'sempre', t: 'Sempre leve' }, { v: 'nunca', t: 'Completo' }];
+  return (
+    <section className="cfg-sec">
+      <Head title="Desempenho" sub="O trama desenha só o que está na tela, guarda as mudanças juntas e põe para dormir as conversas paradas. O modo leve economiza mais." />
+      <div className="card cfg-card">
+        <div className="kv">
+          <span className="t3">Modo leve</span>
+          <span className="seg" role="group" aria-label="Modo leve">
+            {opcoes.map((o) => <button key={o.v} className={escolha === o.v ? 'on' : ''} aria-pressed={escolha === o.v} onClick={() => { escolher(o.v); notify(o.v === 'nunca' ? 'Modo completo.' : o.v === 'sempre' ? 'Modo leve ligado.' : 'O trama decide pelo computador.'); }}>{o.t}</button>)}
+          </span>
+          <span className="t3">Agora</span>
+          <span>{leve ? 'Leve: menos animação, novelos em desenho simples e até 2 conversas paradas acordadas.' : 'Completo: até 4 conversas paradas acordadas.'}{escolha === 'auto' && gb ? ` Este computador tem ${gb >= 8 ? '8 GB ou mais' : `${gb} GB`} de memória.` : ''}</span>
+          {memoriaAlta && <><span className="t3">Memória</span><span>O trama está usando muita memória. As conversas sem aviso dormem até baixar.</span></>}
+        </div>
+      </div>
     </section>
   );
 }

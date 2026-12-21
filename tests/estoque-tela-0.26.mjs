@@ -16,7 +16,7 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const page = await (await b.newContext({ viewport: { width: 1600, height: 950 } })).newPage();
 page.on('pageerror', (e) => erros.push('erro na página: ' + e));
 page.on('dialog', (d) => d.accept());
-const st = () => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); return JSON.parse(localStorage.getItem(k)).state; });
+const st = () => page.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); return JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state; });
 await page.goto('http://localhost:4173/');
 const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Importar', exact: true }).click()]); await fc.setFiles(fixture);
 await page.waitForURL(/\/espacos\//, { timeout: 15000 }).catch(() => erros.push('a importação não abriu o espaço'));

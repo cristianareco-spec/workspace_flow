@@ -6,7 +6,7 @@ const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await b.newPage({ viewport: { width: 1600, height: 950 } });
 page.on('pageerror', (e) => erros.push('erro na página: ' + e));
-const st = () => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); return JSON.parse(localStorage.getItem(k)).state; });
+const st = () => page.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); return JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state; });
 await page.goto('http://localhost:4173/');
 await page.getByRole('button', { name: 'Novo espaço', exact: true }).click();
 await page.getByRole('button', { name: 'Começar em branco' }).click(); await page.waitForTimeout(700);

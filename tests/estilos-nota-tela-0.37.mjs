@@ -27,7 +27,7 @@ await p.goto('http://localhost:4173/'); await p.waitForTimeout(800);
 const cores = ['amarelo', 'rosa', 'verde', 'azul', 'roxo', 'laranja'];
 const estilos = ESTILOS_CARD.map((e) => ({ id: e.id, nome: e.nome, dica: e.dica }));
 await p.evaluate(({ espaco, estilos, cores }) => {
-  const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); const raw = JSON.parse(localStorage.getItem(k));
+  const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); const raw = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k));
   const bd = raw.state.boards[espaco];
   bd.nodes = estilos.map((e, i) => ({ id: 'n' + i, type: 'note', position: { x: (i % 4) * 310, y: Math.floor(i / 4) * 220 }, width: 270, height: 170,
     data: { label: e.nome.toUpperCase(), text: e.dica + '. Revisar com o time na sexta.', color: cores[i % cores.length], accent: e.id || undefined } }));

@@ -29,7 +29,7 @@ const p = await ctx.newPage();
 p.on('pageerror', (e) => erros.push('app: ' + e.message));
 p.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) erros.push('console: ' + m.text().slice(0, 200)); });
 await p.addInitScript(() => {
-  const chave = Object.keys(localStorage).find((k) => k.endsWith(':v1'));
+  const chave = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1'));
   const w = window;
   localStorage.setItem('trama.integrar.visto', '1'); // a apresentação das integrações não cobre a tela
   w.__reqs = []; w.__chats = []; w.__mcp = null; w.__roteiro = null;
@@ -39,7 +39,7 @@ await p.addInitScript(() => {
     platform: 'linux',
     win: { theme: () => {} },
     state: {
-      load: () => { const s = chave && localStorage.getItem(chave); if (!s) return null; const o = JSON.parse(s); o.state.welcomed = true; return JSON.stringify(o); },
+      load: () => { const s = chave && (dispatchEvent(new Event('trama:gravar')), localStorage).getItem(chave); if (!s) return null; const o = JSON.parse(s); o.state.welcomed = true; return JSON.stringify(o); },
       save: (j) => { if (chave) localStorage.setItem(chave, j); },
     },
     ai: {
@@ -54,7 +54,7 @@ await p.addInitScript(() => {
       // Claude Code simulado: chama as ferramentas pelo canal MCP, com o token do trabalho.
       run: async (req) => {
         w.__reqs.push(JSON.parse(JSON.stringify(req)));
-        const esp = JSON.parse(localStorage.getItem(chave)).state.spaces[0].id;
+        const esp = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(chave)).state.spaces[0].id;
         const call = async (tool, args, tok = req.novelo.token) => { try { return { ok: true, v: await w.__mcp(tool, args, tok) }; } catch (e) { return { ok: false, v: String(e.message || e) }; } };
         w.__res = [];
         w.__res.push(await call('ler_quadro', { espaco_id: esp }));
@@ -198,7 +198,7 @@ await jan3.getByRole('button', { name: /Onde e quanto/ }).first().click();
 await jan3.getByRole('radio', { name: /Chave de API/ }).click();
 await jan3.getByRole('button', { name: 'Salvar' }).click();
 await p.evaluate(() => {
-  const esp = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(':v1')))).state.spaces[0].id;
+  const esp = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1')))).state.spaces[0].id;
   let i = 0;
   window.__roteiro = () => {
     i++;

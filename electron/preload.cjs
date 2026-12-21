@@ -11,9 +11,14 @@ contextBridge.exposeInMainWorld('trama', {
   desktop: true,
   platform: process.platform,
   win: { theme: (t, puro) => ipcRenderer.send('win:theme', t, !!puro) },
+  // 0.40: o app avisa quando passa do limite de memória (a página põe conversas para dormir)
+  memoria: {
+    onAlta: (cb) => { const f = (_e, v) => cb(!!v); ipcRenderer.on('memoria:alta', f); return () => ipcRenderer.removeListener('memoria:alta', f); },
+  },
   state: {
     load: () => ipcRenderer.sendSync('state:load'),
     save: (json) => ipcRenderer.send('state:save', json),
+    saveNow: (json) => ipcRenderer.sendSync('state:saveNow', json),
   },
   saveFile: (name, bytes) => ipcRenderer.invoke('file:save', name, bytes),
   ai: {

@@ -7,6 +7,7 @@ const out = process.argv[2] || 'shots';
 const base = process.env.BASE || 'http://localhost:4173';
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: Number(process.env.DSF || 1) });
+await page.addInitScript(() => localStorage.setItem('trama-sem-corte', '1')); // conta também o que está fora da tela
 const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
 await page.goto(base + '/');
 await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.waitForTimeout(300);

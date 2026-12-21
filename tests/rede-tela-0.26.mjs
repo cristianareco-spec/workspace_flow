@@ -9,7 +9,7 @@ await page.goto('http://localhost:4173/'); await page.waitForTimeout(500);
 await page.locator('a.card.sp').first().click(); await page.waitForTimeout(900);
 await page.getByRole('button', { name: 'Rede', exact: true }).click(); await page.waitForTimeout(1800);
 const cv = page.locator('canvas.rede-cv'); const cx = await cv.boundingBox();
-const guardado = () => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.startsWith('trama:rede:')); return k ? JSON.parse(localStorage.getItem(k)) : null; });
+const guardado = () => page.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.startsWith('trama:rede:')); return k ? JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)) : null; });
 // procura um ponto: onde o cursor vira "pointer"
 let alvo = null;
 for (let y = cx.y + 140; y < cx.y + cx.height - 160 && !alvo; y += 14) for (let x = cx.x + 120; x < cx.x + cx.width - 420; x += 14) {

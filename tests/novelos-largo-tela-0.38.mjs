@@ -29,8 +29,8 @@ await ir('/');
 
 // Estado real gravado: um novelo com Sonnet, um trabalho que abriu páginas, passou parte a um ajudante e teve algo negado.
 await p.evaluate(() => {
-  const chave = Object.keys(localStorage).find((k) => k.endsWith(':v1'));
-  const o = JSON.parse(localStorage.getItem(chave));
+  const chave = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1'));
+  const o = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(chave));
   const st = o.state;
   const esp = st.spaces[0].id;
   const av = { pelo: 'laranja', comprimento: 2, olhos: 'redondos', acessorio: 'oculos', topete: 'liso', bochecha: true, bicho: 'novelo', forma: 'bola', textura: 'pelucia', sobrancelha: 'doce', barriga: false };
@@ -94,7 +94,7 @@ await p.locator('.nv-membro').first().screenshot({ path: out ? `${out}/novelo-me
 await foto('novelos-largo');
 
 // 2) No quadro: abas só com o que existe; abrir uma vista larga faz o card crescer.
-const espId = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(':v1')))).state.spaces)[0].id);
+const espId = await p.evaluate(() => Object.values(JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1')))).state.spaces)[0].id);
 await ir(`/espacos/${espId}`);
 await p.waitForSelector('.nv-el', { timeout: 12000 }).catch(async () => {
   console.log('DEBUG', await p.evaluate(() => ({ url: location.pathname, nos: [...document.querySelectorAll('.react-flow__node')].map((n) => n.className.slice(0, 60)), txt: document.body.innerText.slice(0, 300) })));
@@ -122,14 +122,14 @@ ok(await p.locator('.nv-el-pedido').isVisible(), 'a aba Trabalho volta ao pedido
 // 3) Novelo sem trabalho: nenhuma aba (nada inventado). Sai do quadro antes de gravar (senão o app grava por cima).
 await ir('/');
 await p.evaluate(() => {
-  const chave = Object.keys(localStorage).find((k) => k.endsWith(':v1'));
-  const o = JSON.parse(localStorage.getItem(chave));
+  const chave = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1'));
+  const o = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(chave));
   o.state.trabalhos = [];
   localStorage.setItem(chave, JSON.stringify(o));
 });
 await p.reload();
 await p.waitForSelector('.abertura', { state: 'detached', timeout: 8000 }).catch(() => {});
-await ir(`/espacos/${await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(':v1')))).state.spaces)[0].id)}`);
+await ir(`/espacos/${await p.evaluate(() => Object.values(JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1')))).state.spaces)[0].id)}`);
 await p.waitForSelector('.nv-el');
 ok(await p.locator('.nv-el-abas').count() === 0, 'sem trabalho, sem abas');
 

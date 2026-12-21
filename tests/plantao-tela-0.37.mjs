@@ -21,7 +21,7 @@ await dlg.getByText('Ver exemplos prontos').click();
 await dlg.getByRole('button', { name: 'Começar com Pipes ligados: vendas → implantação' }).click();
 await p.clock.runFor(2500);
 await p.waitForSelector('.ppc');
-const quadro = async () => p.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); const s = JSON.parse(localStorage.getItem(k)).state; return JSON.stringify(Object.fromEntries(Object.entries(s.boards).map(([id, bd]) => [id, { n: bd.nodes.map((n) => [n.id, n.parentId, JSON.stringify(n.data)]), e: bd.edges.length }]))); });
+const quadro = async () => p.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); const s = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state; return JSON.stringify(Object.fromEntries(Object.entries(s.boards).map(([id, bd]) => [id, { n: bd.nodes.map((n) => [n.id, n.parentId, JSON.stringify(n.data)]), e: bd.edges.length }]))); });
 await p.clock.runFor(1500);
 const antes = await quadro();
 
@@ -49,11 +49,11 @@ const r1 = await membro.locator('.nv-plantao').innerText();
 ok(/Última ronda/i.test(r1) && /atrasad|parad/i.test(r1), 'cartão sem a ronda: ' + r1);
 await foto(p, '1-plantao-aviso');
 // mais 30 min sem mudança: não grava de novo nem avisa outra vez
-const n1 = await p.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); return JSON.parse(localStorage.getItem(k)).state.trabalhos.filter((t) => t.plantao).length; });
+const n1 = await p.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); return JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state.trabalhos.filter((t) => t.plantao).length; });
 await p.locator('.av-close, [aria-label^="Dispensar"], [aria-label="Fechar aviso"]').first().click().catch(() => {});
 await p.clock.fastForward(30 * 60000 + 1000);
 await p.waitForTimeout(300);
-const n2 = await p.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); return JSON.parse(localStorage.getItem(k)).state.trabalhos.filter((t) => t.plantao).length; });
+const n2 = await p.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); return JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state.trabalhos.filter((t) => t.plantao).length; });
 ok(n1 === 1 && n2 === 1, `rondas gravadas: ${n1} → ${n2}`);
 
 // ronda pedida

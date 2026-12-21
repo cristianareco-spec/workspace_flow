@@ -7,6 +7,7 @@ const out = process.argv[2] || 'shots';
 const base = process.env.BASE || 'http://localhost:4173';
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+await page.addInitScript(() => localStorage.setItem('trama-sem-corte', '1')); // conta também o que está fora da tela
 const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|net::/.test(m.text())) errors.push(m.text()); });
 await page.route(/vercel\.app|workers\.dev/, (r) => r.fulfill({ contentType: 'text/html', body: '<body style="margin:0;font:600 18px system-ui;display:grid;place-items:center;height:100vh;background:#f4f5f7;color:#171a21">Tela publicada (exemplo)</body>' }));
 await page.goto(base + '/');

@@ -225,6 +225,18 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.40 — Leve (em preparo)
+
+Feito:
+- Quadro desenha só o que aparece e simplifica no zoom afastado (zoom de 6 para mais de 50 quadros por segundo num espaço com 2400 elementos).
+- Fase do pipe com altura fixa e rolagem própria: só os cards visíveis são desenhados.
+- Gravação adiada, com gravação na hora ao fechar.
+- Conversas paradas dormem, com limite pela memória do computador.
+- Modo leve automático (4 GB ou menos) e em Ajustes → Desempenho.
+
+Falta testar em uso real:
+- Num computador de 4 GB: abrir um pipe grande e algumas conversas, e ver o modo leve ligado.
+
 ## 0.39 — Beta de verdade (beta, publicada)
 
 Feito:

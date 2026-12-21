@@ -85,7 +85,7 @@ await foto('beta-avaliar', av);
 await av.getByRole('button', { name: 'Avaliar' }).click();
 await p.waitForTimeout(400);
 ok(/Obrigado/.test(await av.innerText()), 'sem o agradecimento');
-const guardada = await p.evaluate(() => JSON.parse(localStorage.getItem('trama.avaliacoes') || '{}')?.state?.lista?.[0]);
+const guardada = await p.evaluate(() => JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem('trama.avaliacoes') || '{}')?.state?.lista?.[0]);
 ok(guardada?.nota === 4 && guardada?.texto === 'Teste de avaliação.', 'avaliação não ficou guardada: ' + JSON.stringify(guardada));
 await p.keyboard.press('Escape'); await p.waitForTimeout(300);
 

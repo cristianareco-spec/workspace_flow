@@ -616,6 +616,30 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Leve: quadro grande fluido e pouca memória (0.40, em preparo)
+
+Medido com um espaço de 400 notas e um pipe "Comercial" de 5 fases com 400 cards cada (`node tests/desempenho-0.40.mjs [pasta]`):
+
+| | Antes (0.39) | Depois (0.40) |
+|---|---|---|
+| Abrir o espaço | 5,2 s | 3,4 s |
+| Elementos desenhados | 2405 | 35 |
+| Cards do pipe desenhados | 2000 | 30 |
+| Rolar o quadro | 35 quadros/s | 53 a 61 quadros/s |
+| Zoom | 6 quadros/s | 50 a 56 quadros/s |
+| Memória da página | 82 MB | 22 MB |
+| Partes da tela (DOM) | 41 051 | cerca de 1 200 |
+
+- **Só o que aparece** (`onlyRenderVisibleElements`): elementos fora da tela não são desenhados. Terminal e telas ao vivo voltam como estavam (o terminal com o histórico, a tela já logada).
+- **Zoom afastado simples** (`.z-longe`, zoom abaixo de 0,4): sem sombra, desfoque e textos pequenos.
+- **Fase do pipe com rolagem própria** (`src/data/rolagemFase.ts`): fase com muitos cards fica com altura fixa (6 cards) e rola com a roda do mouse ou pelos botões do rodapé, que mostram quantos há acima e abaixo. Só os cards da janela são desenhados. A posição guardada não muda: a rolagem é só de exibição.
+- **Gravação adiada** (`src/data/gravacao.ts`): as mudanças são juntadas e gravadas meio segundo depois, quando o computador está livre. Ao fechar ou esconder a janela, grava na hora (`state:saveNow`, síncrono).
+- **Conversas dormem** (`src/data/leveza.ts`, `Conversas.tsx`): conversas paradas há 10 minutos e acima do limite (4, 2 no modo leve, 1 com memória alta) dormem. A aberta e as que têm aviso ligado nunca dormem. Um clique acorda.
+- **Vigia de memória** (`electron/main.cjs`): a cada minuto soma a memória do app; acima do limite, avisa a tela (`memoria:alta`) e as conversas dormem mais cedo.
+- **Modo leve** (`src/data/modoLeve.ts`, Ajustes → Desempenho): automático em computador com 4 GB ou menos, ou escolhido (Sempre leve, Completo). Sem desfoque, animações curtas e novelo em desenho simples no lugar da pelúcia 3D.
+- **Dados de outros sistemas**: muitos registros ficam na tabela do pipe ou numa base, não como cards desenhados.
+- Testes: `node tests/rolagem-fase-dados-0.40.mjs`, `node tests/gravacao-adiada-dados-0.40.mjs`, `node tests/leveza-dados-0.40.mjs`, `node tests/desempenho-0.40.mjs [pasta]` (`--base` mede sem metas), `xvfb-run -a node tests/leve-app-0.40.mjs [pasta]`.
+
 ## Beta de verdade: conta nova, programas achados e nada de exemplo (0.39, beta, publicada)
 
 - **Conta nova por computador** (`electron/main.cjs`, `electron/preload.cjs`, `src/data/store.ts`): dados no formato antigo (antes da versão 2) eram de teste. Na primeira abertura da 0.39 eles vão inteiros para `backups/antes-da-conta-nova-<data>.json` e o app começa do zero. A conta ganha um código (`conta.id`, em Ajustes → Perfil) e continua de uma atualização para outra. Instalação nova também começa limpa.

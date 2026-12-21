@@ -1997,3 +1997,30 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 .perfil-nome .field { width: 100%; }
 /* Caixas de marcar na cor da marca, não no azul do sistema. */
 input[type='checkbox'], input[type='radio'] { accent-color: var(--brand, var(--accent)); }
+
+/* 0.40: fase do pipe com rolagem própria. Só os cards da janela são desenhados; a roda do mouse rola a coluna. */
+.pipe-el.rola .pipe-novo { right: auto; }
+.pipe-rol { position: absolute; bottom: 14px; height: 32px; min-width: 32px; justify-content: center; display: inline-flex; align-items: center; gap: 3px; padding: 0 8px; font-variant-numeric: tabular-nums; border: 0; border-radius: 9px; background: var(--surface); box-shadow: var(--e1); color: var(--text-2); font: 600 12px var(--font); cursor: pointer; transition: color .15s, background .15s; }
+.pipe-rol.cima { right: 76px; }
+.pipe-rol.baixo { right: 12px; }
+.pipe-rol.cima svg { transform: rotate(-90deg); }
+.pipe-rol.baixo svg { transform: rotate(90deg); }
+.pipe-rol:hover:not(:disabled) { color: var(--text); }
+.pipe-rol:disabled { opacity: .45; cursor: default; box-shadow: none; background: transparent; }
+.pipe-rol-trilho { position: absolute; right: 5px; top: 104px; bottom: 64px; width: 3px; border-radius: 3px; background: var(--border); pointer-events: none; }
+.pipe-rol-trilho i { position: absolute; left: 0; width: 3px; height: 28px; margin-top: -14px; border-radius: 3px; background: var(--brand, var(--accent)); transition: top .12s ease-out; }
+@media (prefers-reduced-motion: reduce) { .pipe-rol-trilho i { transition: none; } }
+
+/* 0.40: zoom bem afastado. O texto já fica ilegível: tira sombra, vidro, filtros e animação, que custam caro. */
+.z-longe .react-flow__node, .z-longe .react-flow__node * { box-shadow: none !important; backdrop-filter: none !important; filter: none !important; transition: none !important; animation: none !important; }
+.z-longe .react-flow__node :is(p, small, .t3, .ppc-campos, .ppc-meta) { visibility: hidden; }
+
+/* 0.40 · modo leve: computador com pouca memória (ou escolhido em Ajustes) */
+html.leve *, html.leve *::before, html.leve *::after{
+  backdrop-filter:none !important;
+}
+html.leve .react-flow__node, html.leve .react-flow__node *{ filter:none !important; }
+html.leve *, html.leve *::before, html.leve *::after{
+  animation-duration:1ms !important; animation-iteration-count:1 !important;
+  transition-duration:80ms !important;
+}

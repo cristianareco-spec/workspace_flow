@@ -26,7 +26,7 @@ const url = p.url(); const espaco = url.split('/').pop();
 await p.goto('http://localhost:4173/'); await p.waitForTimeout(800); // fora do quadro: nada regrava por cima
 const cores = ['azul', 'roxo', 'verde', 'rosa', 'laranja', 'amarelo'];
 await p.evaluate(({ espaco, estilos, cores }) => {
-  const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); const raw = JSON.parse(localStorage.getItem(k));
+  const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); const raw = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k));
   const bd = raw.state.boards[espaco];
   bd.nodes = estilos.map((e, i) => ({ id: 'k' + i, type: 'card', position: { x: (i % 4) * 330, y: Math.floor(i / 4) * 250 }, width: 290, height: 200,
     data: { title: e.nome, text: e.dica, icon: 'ideia', color: cores[i % cores.length], accent: e.id || undefined, status: 'Em andamento', statusColor: 'verde', tags: [{ t: 'Q1', c: 'cinza' }], tasks: [{ t: 'Revisar', done: true }, { t: 'Publicar' }], people: ['Ana', 'Bruno'], comments: 3 } }));

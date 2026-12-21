@@ -27,13 +27,13 @@ const p = await ctx.newPage();
 p.on('pageerror', (e) => erros.push('app: ' + e.message));
 p.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) erros.push('console: ' + m.text().slice(0, 200)); });
 await p.addInitScript(() => {
-  const chave = Object.keys(localStorage).find((k) => k.endsWith(':v1'));
+  const chave = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1'));
   const w = window;
   localStorage.setItem('trama.integrar.visto', '1');
   w.__chats = []; w.__turnos = {};
   const nada = () => () => {};
   const async0 = async () => undefined;
-  const esp = () => JSON.parse(localStorage.getItem(chave)).state.spaces[0].id;
+  const esp = () => JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(chave)).state.spaces[0].id;
   const resp = (text, calls = []) => ({ text, calls, note: '', raw: null, model: 'x', usage: { input: 300, output: 30 } });
   // Roteiro por novelo: quem fala é lido das instruções ("Você agora é X").
   const roteiro = (req) => {
@@ -63,7 +63,7 @@ await p.addInitScript(() => {
     platform: 'linux',
     win: { theme: () => {} },
     state: {
-      load: () => { const s = chave && localStorage.getItem(chave); if (!s) return null; const o = JSON.parse(s); o.state.welcomed = true; return JSON.stringify(o); },
+      load: () => { const s = chave && (dispatchEvent(new Event('trama:gravar')), localStorage).getItem(chave); if (!s) return null; const o = JSON.parse(s); o.state.welcomed = true; return JSON.stringify(o); },
       save: (j) => { if (chave) localStorage.setItem(chave, j); },
     },
     ai: {
@@ -113,7 +113,7 @@ const card = p.locator('.nv-el');
 await card.getByLabel(/Pedido para/).fill('Resuma o pipe em notas');
 await card.getByLabel(/Pedido para/).press('Enter');
 
-await p.waitForSelector('.nv-el .nv-parecer.ok', { timeout: 15000 }).catch(async () => { console.log(JSON.stringify(await p.evaluate(() => ({ c: window.__chats.map((x) => x.quem), t: JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(':v1')))).state.trabalhos.map((t) => ({ n: t.novelo, s: t.status, f: t.fiscal, pai: !!t.pai, par: t.parecer, r: t.resposta, ps: t.passos.map((x) => x.tipo + ':' + x.texto.slice(0, 80)) })) })))); });
+await p.waitForSelector('.nv-el .nv-parecer.ok', { timeout: 15000 }).catch(async () => { console.log(JSON.stringify(await p.evaluate(() => ({ c: window.__chats.map((x) => x.quem), t: JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1')))).state.trabalhos.map((t) => ({ n: t.novelo, s: t.status, f: t.fiscal, pai: !!t.pai, par: t.parecer, r: t.resposta, ps: t.passos.map((x) => x.tipo + ':' + x.texto.slice(0, 80)) })) })))); });
 const chats = await p.evaluate(() => window.__chats);
 r.quem = chats.map((c) => c.quem).join(',');
 const ze = chats.find((c) => c.quem === 'Zé'), pingo = chats.find((c) => c.quem === 'Pingo'), lupa = chats.find((c) => c.quem === 'Lupa');
@@ -128,17 +128,17 @@ r.ajudante = await card.locator('.nv-ajud').innerText();
 ok(/Pingo/.test(r.ajudante), 'ajudante no card: ' + r.ajudante.replace(/\s+/g, ' '));
 r.parecer = await card.locator('.nv-parecer').innerText();
 ok(/lupa/i.test(r.parecer) && /cumprem/.test(r.parecer), 'parecer no card: ' + r.parecer.replace(/\s+/g, ' '));
-const ts = await p.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); return JSON.parse(localStorage.getItem(k)).state.trabalhos; });
+const ts = await p.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); return JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state.trabalhos; });
 const pingoTb = ts.find((t) => t.pai && !t.fiscal && t.passos.some((x) => x.ferramenta === 'passar_para_novelo'));
 ok(pingoTb && pingoTb.passos.some((x) => x.tipo === 'negado'), 'ajudante sem equipe não passa adiante');
 r.barra = await p.locator('.nv-barra-it').allInnerTexts();
 ok(r.barra.length === 1 && /Zé deixou 2 mudanças/.test(r.barra[0]) && /1 ajudante/.test(r.barra[0]), 'uma barra por entrega: ' + r.barra.join(' | '));
 await foto(p, 'equipe-03-card');
-if (process.env.DBG) console.log(JSON.stringify(await p.evaluate(() => { const st = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(':v1')))).state; const tb = st.trabalhos.find((t) => t.pai && !t.fiscal); const [k, q] = Object.entries(tb.reg)[0]; const [id, m] = Object.entries(q.nos)[0]; const agora = st.boards[k].nodes.find((n) => n.id === id); return { k, depois: m.depois, agora }; })));
+if (process.env.DBG) console.log(JSON.stringify(await p.evaluate(() => { const st = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1')))).state; const tb = st.trabalhos.find((t) => t.pai && !t.fiscal); const [k, q] = Object.entries(tb.reg)[0]; const [id, m] = Object.entries(q.nos)[0]; const agora = st.boards[k].nodes.find((n) => n.id === id); return { k, depois: m.depois, agora }; })));
 await card.getByRole('button', { name: 'Desfazer tudo' }).click();
 await p.waitForTimeout(600);
 r.nos2 = await p.locator('.react-flow__node').count();
-if (process.env.DBG) console.log('APOS', JSON.stringify(await p.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(':v1')))).state.trabalhos.map((t) => ({ id: t.id, pai: t.pai, ini: t.inicio, s: t.status, f: t.fiscal, reg: Object.values(t.reg).map((q) => Object.keys(q.nos)) }))))); r.notas = await p.locator('.react-flow__node', { hasText: /Do (Zé|Pingo)/ }).allInnerTexts(); r.toast = await p.locator('body').innerText().then((t) => (t.match(/Desfeito[^\n]*|Trabalho desfeito/) || [''])[0]);
+if (process.env.DBG) console.log('APOS', JSON.stringify(await p.evaluate(() => JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1')))).state.trabalhos.map((t) => ({ id: t.id, pai: t.pai, ini: t.inicio, s: t.status, f: t.fiscal, reg: Object.values(t.reg).map((q) => Object.keys(q.nos)) }))))); r.notas = await p.locator('.react-flow__node', { hasText: /Do (Zé|Pingo)/ }).allInnerTexts(); r.toast = await p.locator('body').innerText().then((t) => (t.match(/Desfeito[^\n]*|Trabalho desfeito/) || [''])[0]);
 ok(r.nos2 === nos0, `desfazer tirou as duas notas: ${r.nos2}`);
 
 // Segundo trabalho: o Fiscal não abre com APROVADO claro, então pede ajuste; quem aprova é você.

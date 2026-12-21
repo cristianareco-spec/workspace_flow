@@ -7,6 +7,7 @@ import { useTrama, type LibItem } from '../../data/store';
 import { desktop, type ProjectScan } from '../../platform';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { sizeOf, absOf } from './arrange';
+import { useDesenharTudo } from './context';
 import { mermaidFile, toDrawio, toPdf } from './exporters';
 import { TEMPLATES, TEMPLATE_CATS, buildTemplate, type Template } from './templates';
 import { projectTemplate } from '../../data/devProject';
@@ -60,6 +61,9 @@ async function renderAgora(nodes: TramaNode[], edges: TramaEdge[], opts: RenderO
     style: { width: `${w}px`, height: `${h}px`, transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` },
   };
   const restore = opts.unselect?.();
+  // 0.40: o quadro só desenha o que aparece; para a foto, desenha tudo por um instante
+  useDesenharTudo.setState({ on: true });
+  await frames(); await frames();
   document.documentElement.classList.add('exporting');
   // Traços das ligações vêm do CSS (variáveis do tema); a cópia da imagem só leva o que está no próprio elemento.
   const inlined: [SVGElement, string | null][] = [];
@@ -79,6 +83,7 @@ async function renderAgora(nodes: TramaNode[], edges: TramaEdge[], opts: RenderO
     if (kind === 'svg') return await toSvg(el, common);
     return await toBlob(el, common);
   } finally {
+    useDesenharTudo.setState({ on: false });
     inlined.forEach(([p, st]) => (st == null ? p.removeAttribute('style') : p.setAttribute('style', st)));
     document.documentElement.classList.remove('exporting');
     restore?.();

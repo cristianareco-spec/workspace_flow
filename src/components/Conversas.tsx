@@ -21,6 +21,8 @@ import { useChatUI } from './ChatDock';
 import { insertNode } from '../ai/tools';
 import { notify } from './Notice';
 import { setAvisoOpener, useAvisos } from './Avisos';
+import { useModoLeve } from '../data/modoLeve';
+import { limiteAcordadas, quemFicaAcordada } from '../data/leveza';
 import { avaliarAvisoDoSite, avaliarContador, estadoInicial, gravarVistos, lerVistos, paginaCarregou, type EstadoFiltro } from '../data/avisosConversa';
 
 type WebviewEl = HTMLElement & { reload: () => void; getURL: () => string; loadURL: (u: string) => Promise<void>; send: (ch: string, ...a: unknown[]) => void };
@@ -34,18 +36,30 @@ const keep = (s: { active: string; width: number; opened: string[] }) => { try {
 
 export const useConversas = create<{
   open: boolean; active: string; width: number; opened: string[]; unread: Record<string, number>;
+  /** 0.40: quando cada conversa foi vista pela última vez (as paradas dormem). */
+  usadoEm: Record<string, number>;
   toggle: (v?: boolean) => void; show: (id: string) => void; setWidth: (w: number) => void; setUnread: (id: string, n: number) => void;
+  /** Deixa acordadas só estas (as outras saem da memória; o login fica guardado). */
+  acordar: (ids: string[]) => void;
 }>((set, get) => ({
   open: false,
   active: saved.active ?? 'whatsapp',
   width: saved.width ?? 440,
   opened: saved.opened ?? [],
   unread: {},
-  toggle: (v) => set((s) => ({ open: v ?? !s.open })),
+  usadoEm: Object.fromEntries((saved.opened ?? []).map((id) => [id, Date.now()])),
+  toggle: (v) => set((s) => ({ open: v ?? !s.open, usadoEm: { ...s.usadoEm, [s.active]: Date.now() } })),
   show: (id) => {
     const opened = get().opened.includes(id) ? get().opened : [...get().opened, id];
-    set({ open: true, active: id, opened });
+    // a anterior também conta como usada agora (foi deixada agora, não quando foi aberta)
+    const agora = Date.now();
+    set({ open: true, active: id, opened, usadoEm: { ...get().usadoEm, ...(get().open && get().active ? { [get().active]: agora } : {}), [id]: agora } });
     keep({ active: id, width: get().width, opened });
+  },
+  acordar: (ids) => {
+    if (ids.length === get().opened.length && ids.every((x, i) => x === get().opened[i])) return;
+    set({ opened: ids });
+    keep({ active: get().active, width: get().width, opened: ids });
   },
   setWidth: (w) => { set({ width: w }); keep({ active: get().active, width: w, opened: get().opened }); },
   setUnread: (id, n) => set((s) => (s.unread[id] === n ? s : { unread: { ...s.unread, [id]: n } })),
@@ -160,6 +174,23 @@ export function Conversas() {
     setAvisoOpener((svc, ref) => { show(svc); if (ref) window.setTimeout(() => { try { views.get(svc)?.send('trama-aviso-click', ref); } catch { /* página recarregando */ } }, 250); });
     return () => setAvisoOpener(null);
   }, [show]);
+  // 0.40: conversas paradas dormem. A cada minuto (e ao abrir outra), fica acordada a que está na tela,
+  // as que dão aviso e as usadas há pouco, até o limite (4; 2 no modo leve; 1 com memória alta).
+  const leve = useModoLeve((s) => s.leve);
+  const memAlta = useModoLeve((s) => s.memoriaAlta);
+  const prefsAviso = useAvisos((s) => s.prefs);
+  const idsServicos = list.map((x) => x.id).join();
+  useEffect(() => {
+    if (!desktop) return;
+    const rever = () => {
+      const st = useConversas.getState();
+      const comAviso = new Set(prefsAviso.on ? list.map((x) => x.id).filter((x) => !prefsAviso.silencio.includes(x)) : []);
+      st.acordar(quemFicaAcordada({ abertas: st.opened, usadoEm: st.usadoEm, comAviso, ativa: st.open ? st.active : null, agora: Date.now(), limite: limiteAcordadas(leve, memAlta) }));
+    };
+    rever();
+    const t = window.setInterval(rever, 60_000);
+    return () => window.clearInterval(t);
+  }, [leve, memAlta, prefsAviso, idsServicos, opened.length, active, open]); // eslint-disable-line react-hooks/exhaustive-deps
   // Primeira abertura: já carrega o serviço ativo.
   useEffect(() => { if (open && !opened.includes(active)) show(active); }, [open, active, opened, show]);
 
@@ -192,7 +223,7 @@ export function Conversas() {
         <nav className="cv-com-rail" aria-label="Serviços de conversa">
           {list.map((s) => (
             <button key={s.id} className={`cv-com-ic${s.id === active ? ' on' : ''}${opened.includes(s.id) ? ' live' : ''}`} style={{ ['--svc' as string]: s.color }}
-              title={s.name} aria-label={s.name} aria-pressed={s.id === active} onClick={() => show(s.id)}>
+              title={opened.includes(s.id) || !desktop ? s.name : `${s.name} · dormindo para poupar memória. Clique para acordar.`} aria-label={s.name} aria-pressed={s.id === active} onClick={() => show(s.id)}>
               <ServiceGlyph s={s} size={19} />
               {!!unread[s.id] && <i className="cv-com-badge">{unread[s.id] > 99 ? '99+' : unread[s.id]}</i>}
             </button>

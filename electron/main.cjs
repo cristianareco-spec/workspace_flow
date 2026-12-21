@@ -6,6 +6,7 @@ const { app, BrowserWindow, shell, Menu, ipcMain, protocol, net, dialog, safeSto
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
@@ -132,6 +133,11 @@ ipcMain.on('state:save', (_e, json) => {
   pending = json;
   clearTimeout(timer);
   timer = setTimeout(flush, 300);
+});
+// 0.40: ao fechar a janela, a página grava o que estava esperando e só segue depois de gravado.
+ipcMain.on('state:saveNow', (e, json) => {
+  try { if (!restoring && typeof json === 'string') { clearTimeout(timer); pending = json; flush(); } } catch { /* disco cheio: o último arquivo continua */ }
+  e.returnValue = true;
 });
 
 /* ---------- Arquivos enviados (PDF, imagens, vídeos) ---------- */
@@ -439,6 +445,8 @@ function createWindow() {
   else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   setupUpdater(win);
   mainWin = win;
+  // página recarregada (restaurar cópia, por exemplo) volta a saber se a memória está alta
+  win.webContents.on('did-finish-load', () => { if (memoriaAltaAntes) win.webContents.send('memoria:alta', true); });
   win.on('closed', () => {
     if (mainWin === win) mainWin = null;
     // Fechar o app fecha também o navegador interno.
@@ -498,6 +506,17 @@ app.whenReady().then(() => {
 });
 // macOS: links abertos com o trama como navegador.
 app.on('open-url', (e, url) => { e.preventDefault(); app.whenReady().then(() => browser.open(url)); });
+// 0.40: vigia de memória. A cada minuto soma a memória de todos os processos do app (janela, conversas,
+// telas ao vivo). Passou do limite: avisa a página, que põe as conversas paradas para dormir.
+const totalMB = Math.round(os.totalmem() / 1048576);
+let memoriaAltaAntes = false;
+setInterval(() => {
+  try {
+    const usadoMB = Math.round(app.getAppMetrics().reduce((t, m) => t + (m.memory?.workingSetSize ?? 0), 0) / 1024);
+    const alta = usadoMB > Math.max(900, totalMB * (totalMB <= 4096 ? 0.35 : 0.25));
+    if (alta !== memoriaAltaAntes) { memoriaAltaAntes = alta; mainWin?.webContents.send('memoria:alta', alta); }
+  } catch { /* sem métricas: segue */ }
+}, 60_000).unref();
 app.on('before-quit', () => {
   flush();
   try { fs.rmSync(MCP_INFO); } catch { /* já removido */ }

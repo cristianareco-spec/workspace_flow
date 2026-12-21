@@ -12,6 +12,7 @@ let pelucia: Pelucia | null = null;
 let carregando: Promise<Pelucia | null> | null = null;
 const carregarPelucia = () => (carregando ??= import('../three/pelucia').then((m) => (pelucia = m)).catch(() => null));
 import type { Avatar } from '../data/novelos';
+import { useModoLeve } from '../data/modoLeve';
 
 export type HumorNovelo = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste';
 
@@ -110,13 +111,17 @@ export const NoveloAvatar = memo(function NoveloAvatar({ a, tam = 64, humor = 'p
   const ref = useRef<HTMLCanvasElement>(null);
   const viva = useRef<ReturnType<typeof MontarPelucia>>(null);
   // Enquanto o 3D carrega, mostra o desenho (o mesmo novelo, em SVG). Sem WebGL, fica no desenho.
-  const [svg, setSvg] = useState(() => !pelucia || !pelucia.temPelucia());
+  const [svg0, setSvg] = useState(() => !pelucia || !pelucia.temPelucia());
+  // 0.40: no modo leve o novelo fica no desenho simples (o 3D nem carrega)
+  const leve = useModoLeve((s) => s.leve);
+  const svg = svg0 || leve;
   useEffect(() => {
-    if (pelucia) return;
+    if (leve) return;
+    if (pelucia) { if (pelucia.temPelucia()) setSvg(false); return; }
     let vivo = true;
     void carregarPelucia().then((m) => { if (vivo && m?.temPelucia()) setSvg(false); });
     return () => { vivo = false; };
-  }, []);
+  }, [leve]);
   const chave = `${a.pelo}|${a.comprimento}|${a.olhos}|${a.acessorio}|${a.topete}|${a.bochecha}|${a.bicho}|${a.forma}|${a.textura}|${a.sobrancelha}|${a.barriga}|${tam}`;
   // Se o 3D desligar (falha da placa de vídeo), troca para o desenho simples sem derrubar a tela.
   useEffect(() => (svg || !pelucia ? undefined : pelucia.aoDesligar(() => { viva.current = null; setSvg(true); })), [svg]);

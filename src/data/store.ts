@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { gravacaoAdiada } from './gravacao';
 import type { Activity, AiLog, Arrowhead, Board, ColorName, ElStyle, LineShape, Person, Space, SpaceKind, TextSize, TramaEdge, TramaNode } from './types';
 import { config, initials } from '../config';
 import { SEED_ACTIVITY, SEED_BOARDS, SEED_ME, SEED_PEOPLE, SEED_SPACES } from '../demo/seed';
@@ -215,7 +216,7 @@ export const useTrama = create<State>()(
       }),
     }),
     {
-      name: `${config.name.toLowerCase().replace(/\W+/g, '-')}:v1`, storage: createJSONStorage(() => storage),
+      name: `${config.name.toLowerCase().replace(/\W+/g, '-')}:v1`, storage: gravacaoAdiada(createJSONStorage(() => storage)!, bridge?.state.saveNow),
       version: VERSAO_DADOS,
       // Beta 0.39: os dados de antes eram de teste. No app instalado, o formato antigo vira uma conta nova
       // (a cópia de segurança da abertura, em backups/, guarda o que havia). Na demonstração do navegador, segue igual.

@@ -71,3 +71,13 @@ export const useCanvasUI = create<{
   setHovered: (hovered) => set({ hovered }),
   setEditing: (editing) => set({ editing }),
 }));
+
+/** 0.40: na hora de exportar a imagem, o quadro desenha tudo (sem rolagem nas fases e sem cortar o fora da tela). */
+export const useDesenharTudo = create<{ on: boolean }>(() => ({ on: false }));
+
+/** 0.40: rolagem dentro das fases do pipe (só da tela, não é salva): fase → deslocamento em px. */
+export const useRolagemFases = create<{ desloc: Record<string, number>; rolar: (fase: string, px: number) => void; ir: (fase: string, px: number) => void }>((set) => ({
+  desloc: {},
+  rolar: (fase, px) => set((s) => ({ desloc: { ...s.desloc, [fase]: Math.max(0, (s.desloc[fase] ?? 0) + px) } })),
+  ir: (fase, px) => set((s) => ({ desloc: { ...s.desloc, [fase]: Math.max(0, px) } })),
+}));

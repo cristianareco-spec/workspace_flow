@@ -35,7 +35,7 @@ ok(/Trazendo Treinamento de vendas/.test(await page.locator('.pl').innerText().c
 await page.waitForURL(/\/espacos\//, { timeout: 8000 });
 await page.waitForTimeout(900);
 ok(await page.getByText('Boas-vindas').count() >= 1, 'o espaço importado não mostrou a etapa');
-const st = () => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); return JSON.parse(localStorage.getItem(k)).state; });
+const st = () => page.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); return JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state; });
 let s = await st();
 const id = s.spaces[0].id; const antes = s.spaces.length;
 ok(s.boards[`${id}~s1`]?.nodes.length === 2, 'a subtela da etapa não foi importada');

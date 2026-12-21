@@ -8,7 +8,8 @@ import { useEdgesStore, useNodesStore } from '@xyflow/react';
 import { Icon } from '../../components/ui';
 import { fasesDoPipe, mediaTxt, normCard, normPipe, termometro, type PipeData } from '../../data/pipes';
 import { Ports, Resizer, useBorn, type P } from './nodes';
-import { useCanvasActions } from './context';
+import { useCanvasActions, useRolagemFases } from './context';
+import { PASSO, prender, type InfoRolagem } from '../../data/rolagemFase';
 import { Paleta } from './PipeUI';
 import { abrirJanela } from './PipeJanela';
 import { GradeEstilos } from '../../components/EstilosCard';
@@ -67,12 +68,16 @@ export const PipeNode = memo(function PipeNode({ id, data, selected }: P<Partial
     return () => window.removeEventListener('pointerdown', fora, true);
   }, [menu]);
   const salvar = (patch: Partial<PipeData>) => update(id, patch as Record<string, unknown>);
+  // 0.40: fase com muitos cards rola por dentro (o quadro só desenha os da janela)
+  const rol = (data as { __rolagem?: InfoRolagem }).__rolagem;
+  // a roda do mouse sobre a fase ou sobre um card dela é tratada no quadro (CanvasScreen)
+  const irPara = (px: number) => { if (rol) useRolagemFases.getState().ir(id, prender(px, rol.max)); };
   const cor = d.cor ?? 'azul';
   const nRegras = (d.regras ?? []).filter((r) => !r.off).length;
   const dica = `Agora: média de ${mediaTxt(t.mediaAgora)} nesta fase${t.passaram ? ` · já passaram ${t.passaram}, média de ${mediaTxt(t.mediaPassaram)}, ${t.pctProblema}% deu problema` : ''}${d.limite ? ` · limite de ${d.limite} ${d.limite === 1 ? 'dia' : 'dias'}` : ''}`;
 
   return (
-    <div className={`pipe-el pc-${cor}${born}${selected ? ' sel' : ''}${alvo ? ' alvo' : ''} t-${t.nivel}${d.final ? ' final' : ''}`}>
+    <div className={`pipe-el pc-${cor}${born}${selected ? ' sel' : ''}${alvo ? ' alvo' : ''} t-${t.nivel}${d.final ? ' final' : ''}${rol ? ' rola' : ''}`}>
       <Resizer selected={selected} minWidth={260} minHeight={220} />
       <div className="pipe-hd" title="Arraste por aqui para mover a fase com os cards">
         <div className="pipe-linha1">
@@ -108,6 +113,13 @@ export const PipeNode = memo(function PipeNode({ id, data, selected }: P<Partial
           <GradeEstilos valor={d.estilo} cor={['coral', 'tinta', 'cinza'].includes(cor) ? 'cinza' : cor} sem={['lado']} onEscolher={(e) => pipe({ k: 'pipe', fase: id, estilo: e ?? null })} />
           <button className="btn s" onClick={() => { setMenu(false); pipe({ k: 'fase', fase: id }); }}><Icon name="plus" size={13} /> Próxima fase</button>
         </div>
+      )}
+      {rol && (
+        <>
+          <button className="nodrag pipe-rol cima" disabled={!rol.acima} onClick={() => irPara(rol.desloc - 6 * PASSO)} aria-label={`Ver os cards de cima (${rol.acima})`} title={rol.acima ? `${rol.acima} acima` : 'Início da fase'}><Icon name="chev-r" size={12} />{rol.acima || ''}</button>
+          <span className="pipe-rol-trilho" aria-hidden><i style={{ top: `${(rol.desloc / Math.max(1, rol.max)) * 100}%` }} /></span>
+          <button className="nodrag pipe-rol baixo" disabled={!rol.abaixo} onClick={() => irPara(rol.desloc + 6 * PASSO)} aria-label={`Ver os cards de baixo (${rol.abaixo})`} title={rol.abaixo ? `${rol.abaixo} abaixo` : 'Fim da fase'}><Icon name="chev-r" size={12} />{rol.abaixo || ''}</button>
+        </>
       )}
       {t.n === 0 && <div className="pipe-vazio">{d.final ? 'O que terminar chega aqui.' : 'Arraste cards para cá ou crie um abaixo.'}</div>}
       <button className="nodrag pipe-novo" onClick={() => pipe({ k: 'novo', fase: id })}><Icon name="plus" size={14} /> Novo card</button>

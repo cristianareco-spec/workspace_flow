@@ -14,7 +14,7 @@ import { useTrama, type DrawDefaults } from '../../data/store';
 import { config } from '../../config';
 import { KIND, type Attachment, type Ink, type PhaseData, type ShapeKind, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { Icon, PersonName, Toast } from '../../components/ui';
-import { CanvasCtx, stepBoardKey, useCanvasUI, type PhaseAction, type PipeOp } from './context';
+import { CanvasCtx, stepBoardKey, useCanvasUI, useDesenharTudo, useRolagemFases, type PhaseAction, type PipeOp } from './context';
 import { PipeNode } from './PipeNode';
 import { GAP, fasesDoPipe, CARD_H, CARD_W, CORES_PIPE, TOPO, aplicarRegras, lugarLivre, normCard, normPipe, novoCard, processoDoCard, type PipeData, type RegraAviso } from '../../data/pipes';
 import { PipeRegras } from './PipeRegras';
@@ -41,6 +41,7 @@ import { PreviaNovelos } from './PreviaNovelos';
 import { CrmStudio } from './CrmStudio';
 import { novoCrm, type CrmData } from '../../data/crm';
 import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
+import { aplicarRolagem, deslocMax, deslocParaVer, prender, PASSO, type InfoRolagem } from '../../data/rolagemFase';
 
 const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode, novelo: NoveloNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
@@ -94,6 +95,8 @@ import { EsqueletoQuadro, useDadosProntos } from '../../components/agentes/Esque
 import { useComentariosUI } from '../../data/comentariosStore';
 import { canGoLive, imageToWeb, newTab, useLiveView } from './web';
 import { abrirLink, useNavDentro } from '../../components/NavDentro';
+/** Testes que contam elementos fora da tela ligam isto (localStorage trama-sem-corte = 1). */
+const SEM_CORTE = typeof localStorage !== 'undefined' && localStorage.getItem('trama-sem-corte') === '1';
 
 /** Chaves de estilo copiáveis entre elementos e usadas como padrão do próximo desenho. */
 const STYLE_KEYS = ['ink', 'color', 'fill', 'strokeWidth', 'strokeStyle', 'rough', 'edges', 'opacity', 'font', 'align', 'size', 'start', 'end'] as const;
@@ -276,6 +279,30 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const hasPhases = useMemo(() => nodes.some((n) => n.type === 'phase'), [nodes]);
   const far = zoomedOut && hasPhases;
   const rootRef = useRef<HTMLDivElement>(null);
+  /** Deslocamento de cada fase com rolagem (da tela): converte a posição mostrada na real ao arrastar. */
+  const rolagemRef = useRef<Record<string, number>>({});
+  const infoRolagemRef = useRef<Record<string, InfoRolagem>>({});
+  const rodaAcum = useRef(0);
+  /** Roda do mouse sobre uma fase com rolagem (ou sobre um card dela): rola a coluna, não o quadro. */
+  const rodaNaFase = useCallback((e: React.WheelEvent) => {
+    if (e.ctrlKey || e.metaKey) return; // Ctrl + roda continua sendo zoom
+    const el = (e.target as Element).closest?.('.react-flow__node-pipecard, .react-flow__node-pipe');
+    if (!el) return;
+    const nid = el.getAttribute('data-id') ?? '';
+    const fase = el.classList.contains('react-flow__node-pipe') ? nid : live.current.nodes.find((n) => n.id === nid)?.parentId;
+    const info = fase ? infoRolagemRef.current[fase] : undefined;
+    if (!fase || !info) return;
+    if ((e.target as Element).closest('.nowheel, textarea, .pipe-opcoes')) return;
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // de lado: move o quadro
+    if ((e.deltaY < 0 && info.desloc <= 0) || (e.deltaY > 0 && info.desloc >= info.max)) return; // no fim: o quadro segue
+    if (live.current.nodes.some((n) => n.dragging)) { e.stopPropagation(); return; } // arrastando: não rola
+    e.stopPropagation();
+    rodaAcum.current += e.deltaY;
+    if (Math.abs(rodaAcum.current) < 40) return;
+    const passos = Math.trunc(rodaAcum.current / 40);
+    rodaAcum.current -= passos * 40;
+    useRolagemFases.getState().ir(fase, prender(info.desloc + passos * PASSO, info.max));
+  }, []);
   // O zoom vai para uma variável CSS sem re-renderizar a tela (usada pela visão geral das fases).
   useOnViewportChange({ onChange: (v) => rootRef.current?.style.setProperty('--z', String(v.zoom)) });
   useEffect(() => { rootRef.current?.style.setProperty('--z', String(rf.getZoom())); }, [rf]);
@@ -517,6 +544,10 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       checkpoint();
       setNodes((cur) => { const lista = [...cur.map((n) => ({ ...n, selected: false })), novo]; return lista.map((n) => (n.id === fase.id ? cabe(n, lista.filter((c) => c.parentId === fase.id)) : n)); });
       setCardAberto(id);
+      // fase com rolagem: mostra o card novo
+      const { position: pos } = novo;
+      const filhos = [...irmaos, novo];
+      useRolagemFases.getState().ir(fase.id, deslocParaVer(pos.y, useRolagemFases.getState().desloc[fase.id] ?? 0, deslocMax(filhos)));
       return;
     }
     if (op.k === 'fase') {
@@ -634,7 +665,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       const mesmoPipe = !pai || !sob || (pai.data as PipeData).pipeId === (sob.f.data as PipeData).pipeId;
       if (sob && sob.f.id !== n.parentId && mesmoPipe) {
         const pa = sob.i!.internals.positionAbsolute;
-        const r = calcMover(ns, es, n.id, sob.f.id, exato ? { x: Math.max(12, Math.min((sob.i!.measured.width ?? 300) - w - 12, Math.round(ax - pa.x))), y: Math.max(TOPO - 8, Math.round(ay - pa.y)) } : undefined, agora, por);
+        const r = calcMover(ns, es, n.id, sob.f.id, exato ? { x: Math.max(12, Math.min((sob.i!.measured.width ?? 300) - w - 12, Math.round(ax - pa.x))), y: Math.max(TOPO - 8, Math.round(ay - pa.y)) + (rolagemRef.current[sob.f.id] ?? 0) } : undefined, agora, por);
         if (r?.bloqueio) bloqueio = r.bloqueio;
         else if (r) { ns = r.lista; msgs.push(r.msg); avisos.push(...r.avisos); mudou = true; continue; }
       }
@@ -644,7 +675,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       if (!pai || !pi) continue;
       const pw = pi.measured.width ?? 300;
       const x = Math.max(12, Math.min(pw - w - 12, Math.round(n.position.x))), y = Math.max(TOPO - 8, Math.round(n.position.y));
-      if (x === n.position.x && y === n.position.y && y + h + 72 <= (pi.measured.height ?? 0)) continue;
+      if (x === n.position.x && y === n.position.y && y + h + 72 <= (pai.height ?? pi.measured.height ?? 0)) continue;
       ns = ns.map((c) => (c.id === n.id ? { ...c, position: { x, y } } : c));
       ns = ns.map((c) => (c.id === pai.id ? cabe(c, ns.filter((k) => k.parentId === c.id)) : c));
       mudou = true;
@@ -907,7 +938,19 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const same = Object.keys(cur).length === Object.keys(branch).length && Object.keys(branch).every((k) => cur[k] === branch[k]);
     if (!same) useCanvasUI.setState({ branch });
   }, [branch]);
-  const shownNodes = useMemo(() => (hiddenIds.size ? nodes.map((n) => (hiddenIds.has(n.id) ? { ...n, hidden: true, selected: false } : n)) : nodes), [nodes, hiddenIds]);
+  // 0.40: fases com muitos cards rolam por dentro e só desenham os cards da janela visível.
+  const pedidosRolagem = useRolagemFases((s) => s.desloc);
+  const desenharTudo = useDesenharTudo((s) => s.on);
+  const rolagem = useMemo(() => (desenharTudo ? { lista: nodes, info: {} as Record<string, InfoRolagem>, desloc: {} as Record<string, number> } : aplicarRolagem(nodes, pedidosRolagem)), [nodes, pedidosRolagem, desenharTudo]);
+  // card escondido pela rolagem não fica selecionado de verdade (senão Delete apagaria o que não se vê)
+  useEffect(() => {
+    const esc = new Set(rolagem.lista.filter((n) => n.hidden && n.type === 'pipecard').map((n) => n.id));
+    if (!esc.size || !nodes.some((n) => n.selected && esc.has(n.id))) return;
+    setNodes((ns) => ns.map((n) => (n.selected && esc.has(n.id) ? { ...n, selected: false } : n)));
+  }, [rolagem, nodes, setNodes]);
+  rolagemRef.current = rolagem.desloc;
+  infoRolagemRef.current = rolagem.info;
+  const shownNodes = useMemo(() => (hiddenIds.size ? rolagem.lista.map((n) => (hiddenIds.has(n.id) ? { ...n, hidden: true, selected: false } : n)) : rolagem.lista), [rolagem, hiddenIds]);
 
   /* ---------- Clique no vazio com ferramenta de criação ---------- */
   const onPaneClick = useCallback((e: React.MouseEvent) => {
@@ -1189,12 +1232,28 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       if (drags.length === 1 && !grid) {
         const c = drags[0] as { id: string; position: { x: number; y: number } };
         const n = live.current.nodes.find((x) => x.id === c.id);
-        if (n && n.type !== 'phase') {
+        if (n && n.type !== 'phase' && !(n.parentId && rolagemRef.current[n.parentId] !== undefined)) {
           const r = snapToObjects(n, c.position, live.current.nodes, rf.getZoom());
           c.position = { x: r.x, y: r.y };
           setGuides(r.guides.v.length || r.guides.h.length ? r.guides : null);
         }
       } else if (list.some((c) => c.type === 'position' && c.dragging === false)) setGuides(null);
+    }
+    // card de fase com rolagem: o quadro mostra a posição deslocada; guarda a real
+    const desl = rolagemRef.current;
+    if (Object.keys(desl).length) {
+      // fase rolada: puxar a borda muda a largura, a altura real (de todos os cards) fica
+      for (const c of changes.toArray() as unknown as { type: string; id?: string; dimensions?: { width: number; height: number }; setAttributes?: unknown }[]) {
+        if (c.type !== 'dimensions' || !c.id || desl[c.id] === undefined || !c.dimensions || !c.setAttributes) continue;
+        const real = live.current.nodes.find((n) => n.id === c.id);
+        const h = real?.height ?? real?.measured?.height;
+        if (h) c.dimensions = { width: c.dimensions.width, height: h };
+      }
+      const pais = new Map(live.current.nodes.filter((n) => n.type === 'pipecard' && n.parentId && desl[n.parentId]).map((n) => [n.id, desl[n.parentId!]]));
+      for (const c of changes.toArray() as unknown as { type: string; id?: string; position?: { x: number; y: number } }[]) {
+        const d = c.type === 'position' && c.id ? pais.get(c.id) : undefined;
+        if (d && c.position) c.position = { x: c.position.x, y: c.position.y + d };
+      }
     }
     onNodesChange(changes);
   }, [objSnap, grid, onNodesChange, rf]);
@@ -1764,9 +1823,10 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     <CanvasCtx.Provider value={ctx}>
       <div
         ref={rootRef}
-        className={`canvas-root grid-bg ui ${stepId ? 'enter-zoom' : ''} ${leaving ? 'leaving' : ''} ${far ? 'z-far' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus ? 'dim-others' : ''} ${present != null ? 'presenting' : ''} ${zen ? 'zen' : ''} ${readOnly ? 'read-only' : ''} ${grid ? 'snap-grid' : ''} tool-${tool}`}
+        className={`canvas-root grid-bg ui ${stepId ? 'enter-zoom' : ''} ${leaving ? 'leaving' : ''} ${far ? 'z-far' : ''} ${zoomedOut ? 'z-longe' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus ? 'dim-others' : ''} ${present != null ? 'presenting' : ''} ${zen ? 'zen' : ''} ${readOnly ? 'read-only' : ''} ${grid ? 'snap-grid' : ''} tool-${tool}`}
         onMouseMove={(e) => { mouse.current = { x: e.clientX, y: e.clientY }; }}
         onPointerDownCapture={fioDown}
+        onWheelCapture={rodaNaFase}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); if (view === 'mapa') ingest(Array.from(e.dataTransfer.files), [], { x: e.clientX, y: e.clientY }); }}
       >
@@ -1819,6 +1879,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           defaultViewport={board.viewport ?? { x: 300, y: 76, zoom: 0.86 }}
           minZoom={0.1}
           proOptions={{ hideAttribution: true }}
+          // 0.40: só desenha o que está na tela (espaço grande custa quase o mesmo que um pequeno)
+          onlyRenderVisibleElements={!desenharTudo && !SEM_CORTE}
           maxZoom={3}
           panOnScroll
           zoomOnScroll={false}

@@ -49,6 +49,7 @@ const app = await _electron.launch({ executablePath: req('electron'), args: [rai
 const page = await app.firstWindow();
 await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1600, 950));
 page.on('pageerror', (e) => erros.push('erro na página: ' + e));
+await page.evaluate(() => localStorage.setItem('trama-sem-corte', '1')); await page.reload(); await page.waitForLoadState('domcontentloaded'); // conta também o que está fora da tela
 const foto = async (n) => { if (pasta) await page.screenshot({ path: `${pasta}/${n}.png` }); };
 const agora = Date.now();
 // sessão simulada do Claude Code e GitHub simulado

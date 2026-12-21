@@ -6,7 +6,7 @@ const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const b = await chromium.launch();
 const page = await (await b.newContext({ viewport: { width: 1500, height: 900 } })).newPage();
 page.on('pageerror', (e) => erros.push('erro na página: ' + e));
-const st = () => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); return k ? JSON.parse(localStorage.getItem(k)).state : null; });
+const st = () => page.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); return k ? JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state : null; });
 await page.goto('http://localhost:4173/'); await page.waitForTimeout(500);
 await page.locator('a.card.sp').first().click(); await page.waitForTimeout(900);
 

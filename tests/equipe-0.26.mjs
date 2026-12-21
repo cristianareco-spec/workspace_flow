@@ -7,8 +7,8 @@ const b = await chromium.launch();
 const page = await (await b.newContext({ viewport: { width: 1500, height: 900 } })).newPage();
 page.on('pageerror', (e) => erros.push('erro na página: ' + e));
 page.on('dialog', (d) => d.accept());
-const chave = () => page.evaluate(() => Object.keys(localStorage).find((x) => x.endsWith(':v1')));
-const st = async () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)).state, await chave());
+const chave = () => page.evaluate(() => Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')));
+const st = async () => page.evaluate((k) => JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state, await chave());
 await page.goto('http://localhost:4173/'); await page.waitForTimeout(500);
 
 // 1. Reservar um espaço pelo menu
@@ -55,7 +55,7 @@ await page.screenshot({ path: 'shots/editado.png' });
 // 5. Outra pessoa (editora) não vê nem abre o reservado
 const outra = Object.entries(s1.people).find(([id, p]) => id !== s1.me && id !== (s1.owner ?? s1.me) && id !== esp.owner);
 ok(!!outra, 'o exemplo devia ter outra pessoa');
-await page.evaluate(([k, id]) => { const v = JSON.parse(localStorage.getItem(k)); v.state.owner = v.state.owner ?? v.state.me; v.state.me = id; v.state.people[id].role = 'editor'; localStorage.setItem(k, JSON.stringify(v)); }, [await chave(), outra[0]]);
+await page.evaluate(([k, id]) => { const v = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)); v.state.owner = v.state.owner ?? v.state.me; v.state.me = id; v.state.people[id].role = 'editor'; localStorage.setItem(k, JSON.stringify(v)); }, [await chave(), outra[0]]);
 await page.goto('http://localhost:4173/'); await page.waitForTimeout(700);
 const nomes = await page.locator('a.card.sp').allInnerTexts();
 ok(!nomes.some((t) => t.includes(nome)), 'a editora não devia ver o espaço reservado na lista');

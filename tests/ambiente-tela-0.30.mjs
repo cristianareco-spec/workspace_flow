@@ -73,7 +73,7 @@ await page.waitForFunction((a) => { const i = document.querySelector('.cena-img 
 if (pasta) await page.locator('.cena-el').first().screenshot({ path: `${pasta}/4-card.png` });
 // recarrega: o que foi escolhido fica salvo
 await page.waitForTimeout(900); await page.reload(); await page.waitForTimeout(1500);
-const salvo = await page.evaluate(() => { for (const k of Object.keys(localStorage)) { const v = localStorage.getItem(k) ?? ''; if (v.includes('"ceu":"tarde"') && v.includes('"contato":true') && v.includes('"particulas":"chuva"')) return true; } return false; });
+const salvo = await page.evaluate(() => { for (const k of Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage))) { const v = (dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k) ?? ''; if (v.includes('"ceu":"tarde"') && v.includes('"contato":true') && v.includes('"particulas":"chuva"')) return true; } return false; });
 ok(salvo, 'céu, sombra de contato e partículas deviam ficar salvos');
 await b.close();
 if (erros.length) { console.log('FALHAS:\n- ' + erros.join('\n- ')); process.exit(1); }

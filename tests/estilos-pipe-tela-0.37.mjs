@@ -46,7 +46,7 @@ await p.locator('.pipe-novo').first().click(); await p.waitForTimeout(600);
 await p.keyboard.press('Escape'); await p.waitForTimeout(300);
 ok(await p.locator('.ppc.acc-deslocado').count() === antes + 1, 'card novo não nasceu no estilo');
 // gravou no quadro
-const salvo = await p.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); const s = JSON.parse(localStorage.getItem(k)).state; return Object.values(s.boards).flatMap((bd) => bd.nodes).filter((n) => n.type === 'pipe' && n.data.estilo === 'deslocado').length; });
+const salvo = await p.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); const s = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state; return Object.values(s.boards).flatMap((bd) => bd.nodes).filter((n) => n.type === 'pipe' && n.data.estilo === 'deslocado').length; });
 ok(salvo >= 2, 'estilo não ficou gravado nas fases: ' + salvo);
 // Simples volta ao normal
 m = await menu();

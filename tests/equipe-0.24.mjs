@@ -9,7 +9,7 @@ const ctx = await b.newContext({ viewport: { width: 1500, height: 900 }, acceptD
 const page = await ctx.newPage();
 page.on('pageerror', (e) => erros.push('erro na página: ' + e));
 page.on('dialog', (d) => d.accept());
-const st = () => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); return JSON.parse(localStorage.getItem(k)).state; });
+const st = () => page.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); return JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state; });
 await page.goto('http://localhost:4173/'); await page.waitForTimeout(500);
 
 // 1. Arquivar e desarquivar pela tela inicial

@@ -133,7 +133,7 @@ const foto = async (p, nome) => { if (out) await p.screenshot({ path: `${out}/${
 {
   const c = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: out ? 2 : 1, colorScheme: 'dark' });
   const p = await c.newPage();
-  await p.addInitScript(() => { try { const k = Object.keys(localStorage).find((x) => /trama/i.test(x) && localStorage[x].includes('"signedOut"')); if (k) { const d = JSON.parse(localStorage[k]); d.state.signedOut = true; localStorage[k] = JSON.stringify(d); } } catch {} });
+  await p.addInitScript(() => { try { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => /trama/i.test(x) && localStorage[x].includes('"signedOut"')); if (k) { const d = JSON.parse(localStorage[k]); d.state.signedOut = true; localStorage[k] = JSON.stringify(d); } } catch {} });
   await p.goto('http://localhost:4173/'); await p.waitForTimeout(2600);
   await p.getByRole('button', { name: 'Sair', exact: true }).click(); await p.waitForTimeout(600);
   await p.reload(); await p.waitForSelector('.login-marca');
