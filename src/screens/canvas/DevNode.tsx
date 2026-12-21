@@ -51,7 +51,7 @@ function TelaBody({ d }: { d: DevData }) {
   const desk = device === 'computador';
   return (
     <div className={`dw-screen ${device}`}>
-      {desk && <div className="dw-chrome"><i /><i /><i /><span className="ell">{d.route || 'app.exemplo.com'}</span></div>}
+      {desk && <div className="dw-chrome"><i /><i /><i /><span className="ell">{d.route || '/'}</span></div>}
       {device === 'celular' && <div className="dw-status"><b>9:41</b><span>▂▄▆ ◔</span></div>}
       <div className="dw-main">
         {side && <aside className="dw-side">{side.items.map((x, i) => <span key={i} className={i === 0 ? 'on' : ''}><u />{x}</span>)}</aside>}

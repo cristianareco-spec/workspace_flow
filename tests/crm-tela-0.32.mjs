@@ -36,7 +36,9 @@ ok(/Sem próximo passo/.test(await crm.locator('.crm-tarefa').first().innerText(
 
 // WhatsApp abre com a mensagem pronta (na web abre uma aba; no app abre dentro do Trama)
 const [pop] = await Promise.all([page.waitForEvent('popup', { timeout: 5000 }).catch(() => null), crm.getByRole('button', { name: 'WhatsApp' }).first().click()]);
-ok(pop && /web\.whatsapp\.com\/send\?phone=5511912345678&text=Oi%20J%C3%BAlia/.test(pop.url()), 'link do WhatsApp errado: ' + (pop ? pop.url() : 'não abriu'));
+// o site do WhatsApp pode redirecionar para o login: o telefone e a mensagem seguem no endereço
+const urlWa = pop ? decodeURIComponent(pop.url()).replace(/\+/g, ' ') : '';
+ok(pop && /web\.whatsapp\.com/.test(urlWa) && /phone=5511912345678/.test(urlWa) && /text=Oi Júlia/.test(urlWa), 'link do WhatsApp errado: ' + (pop ? pop.url() : 'não abriu'));
 await pop?.close();
 
 // Feito exige o próximo passo

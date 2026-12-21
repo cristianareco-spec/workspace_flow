@@ -184,8 +184,10 @@ export function Conversas() {
       <motion.aside className={`cv-com${open ? ' on' : ''}${drag ? ' drag' : ''}`} aria-label="Conversas" aria-hidden={!open}
         style={{ width, right: chatOpen ? 444 : 12 }}
         initial={false}
-        animate={open ? { x: 0, opacity: 1 } : { x: width + 40, opacity: 0 }}
-        transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 38 }}>
+        // No app, as páginas (webview) não acompanham bem um painel que desliza: piscam e chegam atrasadas.
+        // Então o painel só esmaece no lugar e uma capa na cor do trama sai suave por cima da página.
+        animate={open ? { x: 0, opacity: 1 } : desktop ? { x: 0, opacity: 0 } : { x: width + 40, opacity: 0 }}
+        transition={reduce ? { duration: 0 } : desktop ? { duration: 0.16, ease: [0.22, 1, 0.36, 1] } : { type: 'spring', stiffness: 420, damping: 38 }}>
         <div className="cv-com-grip" onPointerDown={startResize} title="Arraste para mudar a largura" />
         <nav className="cv-com-rail" aria-label="Serviços de conversa">
           {list.map((s) => (
@@ -206,6 +208,9 @@ export function Conversas() {
             <button className="btn g i sm" title="Fechar (Ctrl+Shift+M)" aria-label="Fechar conversas" onClick={() => toggle(false)}><Icon name="x" size={14} /></button>
           </header>
           <div className="cv-com-body">
+            {desktop && <AnimatePresence>{open && !reduce && (
+              <motion.div key={`capa-${active}`} className="cv-com-capa" aria-hidden initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ delay: 0.12, duration: 0.32, ease: [0.22, 1, 0.36, 1] }} />
+            )}</AnimatePresence>}
             {desktop
               ? list.filter((s) => opened.includes(s.id)).map((s) => <Page key={`${s.id}-${key[s.id] ?? 0}`} s={s} visible={s.id === active} />)
               : null}

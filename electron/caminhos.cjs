@@ -1,0 +1,212 @@
+// Onde os programas estão de verdade neste computador.
+//
+// O app aberto pelo atalho do Windows herda um PATH curto e antigo: quem instalou o Claude Code
+// ou o Codex depois de abrir o app, ou com Node via nvm, Volta, Scoop ou pnpm, ficava com
+// "não instalado" mesmo tendo o programa. Aqui o PATH é refeito a partir do registro do Windows
+// (o mesmo que um terminal novo usaria) e das pastas onde os instaladores costumam colocar os programas.
+// No Mac e no Linux, o PATH vem do shell de login da pessoa (o app aberto pelo Finder não tem).
+//
+// Nada aqui executa o programa procurado: só confere se o arquivo existe. Os únicos comandos
+// rodados são do sistema (reg.exe, where.exe, o shell de login), com argumentos fixos e tempo-limite.
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+const WIN = process.platform === 'win32';
+const HOME = os.homedir();
+const EXTS = WIN ? ['.exe', '.cmd', '.bat', ''] : [''];
+
+/** Chave do PATH em process.env (no Windows costuma ser "Path"). */
+const chavePath = (env = process.env) => Object.keys(env).find((k) => k.toUpperCase() === 'PATH') || 'PATH';
+
+/** Lê os valores de uma chave do registro: { NOME: valor }. Sem registro ou com erro, {}. */
+function lerRegistro(chave) {
+  if (!WIN) return {};
+  try {
+    return lerSaidaReg(execFileSync('reg.exe', ['query', chave], { encoding: 'utf8', timeout: 4000, windowsHide: true }));
+  } catch { return {}; }
+}
+/** Lê a saída do "reg query": linhas "    Nome    REG_SZ    valor". */
+function lerSaidaReg(out) {
+  const v = {};
+  for (const l of String(out || '').split(/\r?\n/)) {
+    const m = /^\s+(\S.*?)\s{2,}REG_(?:EXPAND_)?SZ\s{2,}(.*)$/.exec(l) || /^\s+(\S.*?)\s+REG_(?:EXPAND_)?SZ\s+(.*)$/.exec(l);
+    if (m) v[m[1].toUpperCase()] = m[2].trim();
+  }
+  return v;
+}
+
+/** Troca %VAR% pelo valor (do registro do usuário, do sistema ou do processo). */
+function expandir(s, vars) {
+  let r = String(s || '');
+  // até 4 passadas: uma variável pode trazer outra (PNPM_HOME=%LOCALAPPDATA%\pnpm)
+  for (let i = 0; i < 4 && /%[^%]+%/.test(r); i++) {
+    const antes = r;
+    r = r.replace(/%([^%]+)%/g, (t, n) => {
+      const k = String(n).toUpperCase();
+      const env = Object.entries(process.env).find(([x]) => x.toUpperCase() === k)?.[1];
+      return vars[k] ?? env ?? t;
+    });
+    if (r === antes) break;
+  }
+  return r;
+}
+
+/**
+ * PATH do sistema e do usuário já expandidos, lidos pelo .NET (texto em UTF-8, então "C:\Users\João" chega certo;
+ * o reg.exe escreve na página de código do console e estraga os acentos). Sem PowerShell, null.
+ */
+function pathPeloPowerShell() {
+  if (!WIN) return null;
+  try {
+    const cmd = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $m=[Environment]::GetEnvironmentVariable('Path','Machine'); $u=[Environment]::GetEnvironmentVariable('Path','User'); Write-Output ('__M__' + $m + '__U__' + $u + '__F__')";
+    const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8', timeout: 6000, windowsHide: true });
+    const m = /__M__(.*?)__U__(.*?)__F__/s.exec(out);
+    return m ? { sis: m[1], usu: m[2] } : null;
+  } catch { return null; }
+}
+
+/** PATH do shell de login (Mac/Linux): o app aberto pelo Finder ou pelo menu não tem o da pessoa. */
+function pathDoShell() {
+  if (WIN) return [];
+  const sh = process.env.SHELL || (fs.existsSync('/bin/zsh') ? '/bin/zsh' : '/bin/bash');
+  try {
+    const out = execFileSync(sh, ['-ilc', 'printf "__TRAMA__%s__TRAMA__" "$PATH"'], { encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'ignore'] });
+    const m = /__TRAMA__(.*?)__TRAMA__/s.exec(out);
+    return m ? m[1].split(':') : [];
+  } catch { return []; }
+}
+
+/** Pastas onde os instaladores oficiais e os gerenciadores de Node costumam deixar os programas. */
+function pastasConhecidas(vars = {}) {
+  const pegar = (n) => process.env[n] || vars[n] || '';
+  if (WIN) {
+    const app = pegar('APPDATA') || path.join(HOME, 'AppData', 'Roaming');
+    const local = pegar('LOCALAPPDATA') || path.join(HOME, 'AppData', 'Local');
+    const pf = pegar('ProgramFiles') || pegar('PROGRAMFILES') || 'C:\\Program Files';
+    return [
+      path.join(HOME, '.local', 'bin'), // instalador oficial do Claude Code
+      path.join(HOME, '.claude', 'local'),
+      path.join(app, 'npm'), // npm install -g
+      path.join(local, 'pnpm'),
+      path.join(local, 'Volta', 'bin'),
+      path.join(local, 'Microsoft', 'WinGet', 'Links'),
+      path.join(local, 'Microsoft', 'WindowsApps'),
+      path.join(local, 'Programs', 'cursor', 'resources', 'app', 'bin'),
+      path.join(HOME, 'scoop', 'shims'),
+      path.join(HOME, '.bun', 'bin'),
+      path.join(pf, 'nodejs'),
+      pegar('NVM_SYMLINK'),
+      pegar('PNPM_HOME'),
+    ].filter(Boolean);
+  }
+  return [
+    path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local'), path.join(HOME, '.npm-global', 'bin'),
+    path.join(HOME, '.volta', 'bin'), path.join(HOME, '.bun', 'bin'), path.join(HOME, 'bin'),
+    '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin', '/bin',
+  ];
+}
+
+let cache = { em: 0, dirs: [] };
+/** Programas que não estão aqui: lembrados junto com as pastas (5 min), para não repetir where.exe e a busca a cada tela. */
+const naoAchou = new Set();
+/** Todas as pastas para procurar programas, sem repetir. Refeito no máximo a cada 5 min (ou quando a pessoa pede "Procurar de novo"). */
+function pastas(forcar = false) {
+  if (!forcar && cache.dirs.length && Date.now() - cache.em < 5 * 60_000) return cache.dirs;
+  const vistos = new Set();
+  const dirs = [];
+  const por = (d) => { const x = String(d || '').trim().replace(/^"|"$/g, ''); if (!x) return; const k = WIN ? x.toLowerCase() : x; if (vistos.has(k)) return; vistos.add(k); dirs.push(x); };
+  let vars = {};
+  if (WIN) {
+    const sis = lerRegistro('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment');
+    const usu = lerRegistro('HKCU\\Environment');
+    vars = { ...sis, ...usu };
+    // Ordem do Windows: PATH do sistema, depois o do usuário. O do processo vem antes (o que já funcionava).
+    String(process.env[chavePath()] || '').split(path.delimiter).forEach(por);
+    const ps = pathPeloPowerShell();
+    expandir(ps ? ps.sis : sis.PATH, vars).split(';').forEach(por);
+    expandir(ps ? ps.usu : usu.PATH, vars).split(';').forEach(por);
+  } else {
+    String(process.env.PATH || '').split(path.delimiter).forEach(por);
+    pathDoShell().forEach(por);
+  }
+  pastasConhecidas(vars).forEach(por);
+  cache = { em: Date.now(), dirs };
+  naoAchou.clear();
+  return dirs;
+}
+
+/** PATH completo, pronto para passar a um programa filho. */
+const pathCompleto = (forcar) => pastas(forcar).join(path.delimiter);
+
+/** process.env com o PATH completo (mantém o nome da chave que o sistema usa). */
+function envComPath(base = process.env) {
+  const env = { ...base };
+  const k = chavePath(env);
+  env[k] = pathCompleto();
+  return env;
+}
+
+/** Pastas dos apps de desktop que trazem o programa junto (Claude, Codex): busca rasa, até 4 níveis. */
+function pastasDeApps() {
+  if (!WIN) return [path.join(HOME, 'Library', 'Application Support', 'Claude', 'claude-code'), '/Applications/Codex.app/Contents/Resources'];
+  const app = process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming');
+  const local = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');
+  return [path.join(app, 'Claude', 'claude-code'), path.join(local, 'AnthropicClaude'), path.join(local, 'Programs', 'claude'),
+    path.join(local, 'Programs', 'Codex'), path.join(local, 'Programs', 'codex'), path.join(local, 'OpenAI'), path.join(app, 'Codex')];
+}
+function buscaRasa(raiz, nomes, fundo = 0, aceita = () => true) {
+  if (fundo > 4) return null;
+  let itens;
+  try { itens = fs.readdirSync(raiz, { withFileTypes: true }); } catch { return null; }
+  for (const it of itens) if (it.isFile() && nomes.includes(it.name.toLowerCase()) && aceita(path.join(raiz, it.name), fundo)) return path.join(raiz, it.name);
+  // versões mais novas primeiro (pastas com número no nome)
+  const subs = itens.filter((it) => it.isDirectory() && !/^(node_modules|locales|cache|logs?)$/i.test(it.name)).map((it) => it.name).sort().reverse().slice(0, 30);
+  for (const d of subs) { const f = buscaRasa(path.join(raiz, d), nomes, fundo + 1, aceita); if (f) return f; }
+  return null;
+}
+
+/** Programas que a pessoa apontou na mão (Ajustes, "Escolher o programa"): { claude: "C:\\...\\claude.exe" }. */
+let escolhidos = {};
+const definirEscolhidos = (m) => { escolhidos = m && typeof m === 'object' ? { ...m } : {}; };
+
+/** Acha o programa (sem executá-lo). `extras`: pastas a mais deste programa. */
+/**
+ * O app de desktop tem um executável com o mesmo nome (Claude.exe, Codex.exe) que abre a janela, não o terminal.
+ * Do Claude, só vale o que está numa pasta claude-code; do Codex, só o que está dentro de resources ou bin, nunca na raiz.
+ */
+const doCli = (bin) => (f, fundo) => {
+  const baixo = f.toLowerCase().split(/[\\/]/);
+  if (bin === 'claude') return baixo.includes('claude-code');
+  return (baixo.includes('resources') || baixo.includes('bin')) && !(WIN && fundo === 0);
+};
+
+function acharPrograma(bin, extras = [], forcar = false) {
+  const meu = escolhidos[bin];
+  if (meu) { try { if (fs.statSync(meu).isFile()) return meu; } catch { /* apagado: procura de novo */ } }
+  const dirs = [...extras, ...pastas(forcar)];
+  const chave = bin + '|' + extras.join('|');
+  for (const d of dirs) for (const e of EXTS) {
+    const f = path.join(d, bin + e);
+    try { if (fs.statSync(f).isFile()) return f; } catch { /* não está aqui */ }
+  }
+  if (naoAchou.has(chave)) return null;
+  // Último recurso no Windows: o where.exe com o PATH completo (acha atalhos que o stat não vê).
+  if (WIN && /^[\w.-]{1,40}$/.test(bin)) {
+    try {
+      const out = execFileSync('where.exe', [bin], { encoding: 'utf8', timeout: 4000, windowsHide: true, env: envComPath() });
+      const f = out.split(/\r?\n/).map((s) => s.trim()).find((s) => s && /\.(exe|cmd|bat)$/i.test(s) && fs.existsSync(s));
+      if (f) return f;
+    } catch { /* não achou */ }
+  }
+  // Por fim, o programa que vem dentro dos apps de desktop (Claude Code no app Claude, Codex no app Codex).
+  if (/^(claude|codex)$/.test(bin)) {
+    const nomes = WIN ? [bin + '.exe'] : [bin];
+    for (const r of pastasDeApps()) if (r.toLowerCase().includes(bin) || (bin === 'codex' && /openai/i.test(r))) { const f = buscaRasa(r, nomes, 0, doCli(bin)); if (f) return f; }
+  }
+  naoAchou.add(chave);
+  return null;
+}
+
+module.exports = { definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };

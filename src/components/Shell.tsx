@@ -15,6 +15,7 @@ import { useConversas } from './Conversas';
 import { useIntegrar } from '../screens/Integrar';
 import { useCentral, useContagemCentral } from './agentes/CentralNotificacoes';
 import { PainelComentarios } from './agentes/PainelComentarios';
+import { LINK_DOWNLOAD, useCompartilhar } from './Compartilhar';
 import { useComentarios, useComentariosUI } from '../data/comentariosStore';
 import { alvoDaPagina, chavePagina, contarAbertos, doEspaco, nomeDaPagina } from '../data/comentarios';
 
@@ -113,9 +114,10 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
           <Item icon="chat" label="Conversas (WhatsApp, Slack…)" wide={wide} on={comOpen} badge={unread || undefined} onClick={() => useConversas.getState().toggle()} />
           <Item icon="plug" label="Integrações" wide={wide} onClick={() => useIntegrar.getState().show()} />
           <span data-central-sino style={{ display: 'contents' }}><Item icon="bell" label="Notificações" wide={wide} on={centralAberta && centralAncora === 'menu'} badge={novidades || undefined} onClick={() => useCentral.getState().alternar(undefined, 'menu')} /></span>
-          <Item icon="comment" label="Comentários desta tela" wide={wide} on={cmAberto} badge={cmAbertos || undefined} onClick={() => useComentariosUI.getState().alternar(chaveCm)} />
+          <span data-cm-gatilho style={{ display: 'contents' }}><Item icon="comment" label="Comentários desta tela" wide={wide} on={cmAberto} badge={cmAbertos || undefined} onClick={() => useComentariosUI.getState().alternar(chaveCm)} /></span>
           <div className="sb-sec" style={{ marginTop: 'auto' }}>{wide ? 'OUTROS' : '·'}</div>
           {OTHER.map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} />)}
+          {LINK_DOWNLOAD && <Item icon="share" label="Compartilhar o trama" wide={wide} onClick={() => useCompartilhar.getState().abrir()} />}
         </LayoutGroup>
         <div className="sb-me">
           <NavLink to="/pessoas" title={`${name} · ${ROLE_LABEL[role]}`} className="sb-av"><Avatar id={me} style={{ width: 30, height: 30 }} /></NavLink>

@@ -16,6 +16,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from './ui';
 import { desktop, type GhRun } from '../platform';
 import { COM_SERVICES, serviceOf } from '../data/services';
+import { COM_EXEMPLOS } from '../data/store';
 import { ServiceGlyph } from '../screens/canvas/EmbedNode';
 import { abrirLink } from './NavDentro';
 import { guardarHistorico } from '../data/central';
@@ -281,7 +282,8 @@ export function AvisosPrefs() {
         <div key={r} className="av-repo"><Icon name="cpu" size={13} /><span className="ell">{r}</span><button className="btn g sm" onClick={() => setPrefs({ repos: prefs.repos.filter((x) => x !== r) })}>Parar</button></div>
       ))}
       <p className="t3" style={{ fontSize: 11.5, margin: '6px 0 0' }}>Usa o GitHub já conectado (GitHub CLI ou token do card do GitHub). Avisa quando uma execução começa, dá certo ou falha.</p>
-      <button className="btn sm" style={{ marginTop: 10, alignSelf: 'flex-start' }} onClick={() => push({ svc: 'whatsapp', title: 'Marina (obra)', body: 'Chegou o concreto, pode liberar a equipe do 2º andar?' })}>Ver um aviso de exemplo</button>
+      {/* Só na demonstração web: no app instalado nada de exemplo. */}
+      {COM_EXEMPLOS && <button className="btn sm" style={{ marginTop: 10, alignSelf: 'flex-start' }} onClick={() => push({ svc: 'whatsapp', title: 'Marina (obra)', body: 'Chegou o concreto, pode liberar a equipe do 2º andar?' })}>Ver um aviso de exemplo</button>}
     </div>
   );
 }

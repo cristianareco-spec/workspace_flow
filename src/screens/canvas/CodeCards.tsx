@@ -95,14 +95,16 @@ type Buf = { state: EditorState; mtime: number; dirty: boolean; meta: Meta };
 const BUFS = new Map<string, Map<string, Buf>>();
 const HOOKS = new Map<string, { change: (file: string) => void; save: () => void; pos: (l: number, c: number, sel: number) => void; goto: (word: string) => void; focus: (file: string) => void; bps: () => void }>();
 const bufsOf = (id: string) => { let m = BUFS.get(id); if (!m) { m = new Map(); BUFS.set(id, m); } return m; };
-const DEMO_FILES: Record<string, string> = {
+/** Arquivos de exemplo só na versão web. No app instalado, sem pasta escolhida, o card fica vazio e pede a pasta. */
+const SO_EXEMPLO = !desktop?.proj;
+const DEMO_FILES: Record<string, string> = !SO_EXEMPLO ? {} : {
   'app/page.tsx': "import { Vitrine } from '../src/components/Vitrine';\nimport { buscarProdutos } from '../src/lib/produtos';\n\n// Exemplo: no app de desktop, este editor abre e salva os arquivos da sua pasta.\nexport default async function Inicio() {\n  const produtos = await buscarProdutos({ destaque: true });\n  return (\n    <main className=\"pagina\">\n      <h1>Loja</h1>\n      <Vitrine itens={produtos} />\n    </main>\n  );\n}\n",
   'src/components/Vitrine.tsx': "type Produto = { id: string; nome: string; preco: number };\n\nexport function Vitrine({ itens }: { itens: Produto[] }) {\n  return (\n    <ul className=\"vitrine\">\n      {itens.map((p) => (\n        <li key={p.id}>\n          <strong>{p.nome}</strong>\n          <span>{p.preco.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>\n        </li>\n      ))}\n    </ul>\n  );\n}\n",
   'server/pedidos.py': "from fastapi import APIRouter\n\nrota = APIRouter(prefix=\"/pedidos\")\n\n\n@rota.get(\"/\")\ndef listar(cliente_id: str):\n    \"\"\"Pedidos de um cliente, do mais novo para o mais antigo.\"\"\"\n    return banco.pedidos.where(cliente=cliente_id).order_by(\"-criado_em\")\n",
   'prisma/schema.sql': "create table pedido (\n  id uuid primary key,\n  cliente_id uuid not null references cliente (id),\n  total numeric(12, 2) not null,\n  criado_em timestamptz default now()\n);\n",
   'src/styles/loja.css': ".vitrine {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));\n  gap: 16px;\n}\n",
 };
-const demoText = (f: string) => DEMO_FILES[f] ?? `// ${f}\n// Exemplo: no app de desktop, este editor abre e salva os arquivos da sua pasta.\n`;
+const demoText = (f: string) => DEMO_FILES[f] ?? (SO_EXEMPLO ? `// ${f}\n// Exemplo: no app de desktop, este editor abre e salva os arquivos da sua pasta.\n` : '');
 const demoArea = (f: string) => (/\.(py)$/.test(f) || f.startsWith('server') ? 'back' : /\.sql$/.test(f) ? 'dados' : 'front');
 
 async function makeState(c: CM, id: string, root: string, file: string, text: string) {
@@ -241,6 +243,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
   };
   const rodar = async () => {
     if (nuvemRoot) { notify('Este código está no GitHub: não roda neste computador. Salve e veja a prévia no card de Ambientes.'); return; }
+    if (!real && !SO_EXEMPLO) { notify('Escolha a pasta do projeto primeiro.'); return; }
     let cmd: RunCmd | null = { comando: 'npm run dev', instalar: '', porta: 5173, motivo: 'exemplo' };
     if (real) { try { cmd = await desktop!.proj.run(root); } catch (e) { setErr(errText(e)); return; } }
     if (!cmd) { notify('Não reconheci como rodar este projeto. Abri um terminal para você digitar o comando.'); terminal(); return; }
@@ -421,6 +424,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
   });
   const depurar = async () => {
     if (real && !/\.(m?js|cjs|m?ts)$/.test(active)) { notify('O depurador roda arquivos JavaScript e TypeScript (.js, .mjs, .cjs, .ts). Para o resto, use o terminal.'); return; }
+    if (!real && !SO_EXEMPLO) { notify('Escolha a pasta do projeto primeiro.'); return; }
     if (!real || !desktop?.dbg) {   // exemplo no navegador
       const st = stateOf(active), ln = (st && bpLines(st)[0]) || 3;
       setDbg({ id: 'demo', file: active, rodando: false, fim: undefined, out: [{ texto: 'Exemplo: no app de desktop, o programa roda de verdade e para nas bolinhas vermelhas.\n' }], pausa: { tipo: 'pausa', arquivo: active, linha: ln, motivo: 'parada', pilha: [{ fn: 'calcularTotal', arquivo: active, linha: ln }, { fn: '(início)', arquivo: active, linha: 1 }], vars: [{ nome: 'itens', valor: 'Array(3)', onde: 'aqui' }, { nome: 'desconto', valor: '0.1', onde: 'aqui' }, { nome: 'total', valor: '269.1', onde: 'aqui' }] } });
@@ -637,10 +641,11 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
   };
   const [dif, setDif] = useState<{ file: string; patch: string } | null>(null);
   const [pts, setPts] = useState<ProjPoint[]>([]);
-  const loadPts = useCallback(() => { if (real) void desktop!.proj.points(root).then(setPts).catch(() => setPts([])); else setPts(root ? [] : [{ id: 'demo', sha: 'a1b2c3d', quando: new Date(Date.now() - 25 * 60000).toISOString(), nome: 'Antes de pedir o checkout para a IA' }]); }, [real, root]);
+  const loadPts = useCallback(() => { if (real) void desktop!.proj.points(root).then(setPts).catch(() => setPts([])); else setPts(root || !SO_EXEMPLO ? [] : [{ id: 'demo', sha: 'a1b2c3d', quando: new Date(Date.now() - 25 * 60000).toISOString(), nome: 'Antes de pedir o checkout para a IA' }]); }, [real, root]);
   useEffect(() => { if (gitOpen) loadPts(); }, [gitOpen, loadPts]);
   const verDif = async (f: string) => {
     if (dif?.file === f) { setDif(null); return; }
+    if (!real && !SO_EXEMPLO) return;
     if (!real) { setDif({ file: f, patch: '@@ -3,4 +3,5 @@\n export function App() {\n-  return <Loja />;\n+  const tema = useTema();\n+  return <Loja tema={tema} />;\n }' }); return; }
     try { const r = await desktop!.proj.diff(root, f); setDif({ file: f, patch: r.patch }); } catch (e) { setErr(errText(e)); }
   };

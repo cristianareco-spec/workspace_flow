@@ -11,7 +11,7 @@ export type PassoBV = 'espaco' | 'ferramentas' | 'pessoas' | 'novelo';
 export const PASSOS_BV: { id: PassoBV; titulo: string; resumo: string; icone: 'grid' | 'plug' | 'users' | 'spark' }[] = [
   { id: 'espaco', titulo: 'Seu espaço', resumo: 'Dê um nome ao espaço onde o trabalho acontece.', icone: 'grid' },
   { id: 'ferramentas', titulo: 'Conectar ferramentas', resumo: 'IA ou assinatura, GitHub e conversas.', icone: 'plug' },
-  { id: 'pessoas', titulo: 'Convidar pessoas', resumo: 'Quem trabalha com você no trama.', icone: 'users' },
+  { id: 'pessoas', titulo: 'Sua equipe', resumo: 'Quem trabalha com você no trama.', icone: 'users' },
   { id: 'novelo', titulo: 'Primeiro Novelo', resumo: 'Escolha um ofício e ganhe um ajudante de IA.', icone: 'spark' },
 ];
 const IDS = PASSOS_BV.map((p) => p.id);

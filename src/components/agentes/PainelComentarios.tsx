@@ -5,7 +5,7 @@
  * "/editar <texto>" vira um pedido; Rodar manda para a IA pelo chat do trama (useChatUI.ask).
  * Comportamento inspirado no comments-panel do affectUI; código próprio.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Icon } from '../ui';
 import { Estado } from '../MarcaMotion';
@@ -43,6 +43,23 @@ export function PainelComentarios({ espaco, nomeAlvo, onIr, pagina }: {
     return () => window.removeEventListener('keydown', k, true);
   }, [fechar]);
 
+  // Clicar fora fecha o painel (menos no botão que o abre, que já alterna, e em janelas e menus por cima).
+  const painel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const fora = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t || !t.isConnected || painel.current?.contains(t)) return;
+      if (t.closest('[data-cm-gatilho], [role="dialog"], [role="menu"], [role="listbox"], .toast, .ctx-menu')) return;
+      // Com um comentário ou resposta pela metade, fica aberto: clicar fora não apaga o que a pessoa escreveu.
+      const escrevendo = [...(painel.current?.querySelectorAll('textarea, input[type="text"]') ?? [])].some((x) => (x as HTMLTextAreaElement).value.trim());
+      if (escrevendo) return;
+      fechar();
+    };
+    // Espera o clique que abriu o painel terminar, para não fechar na mesma hora.
+    const id = window.setTimeout(() => document.addEventListener('pointerdown', fora, true), 0);
+    return () => { window.clearTimeout(id); document.removeEventListener('pointerdown', fora, true); };
+  }, [fechar]);
+
   const base = useMemo(() => (foco ? doAlvo(todos, foco) : doEspaco(todos, espaco)), [todos, foco, espaco]);
   const contagem = useMemo(() => Object.fromEntries(FILTROS.map((f) => [f.id, f.id === 'todos' ? base.length : filtrar(base, f.id, eu).length])) as Record<Filtro, number>,
     [base, eu]);
@@ -57,7 +74,7 @@ export function PainelComentarios({ espaco, nomeAlvo, onIr, pagina }: {
   };
 
   return (
-    <motion.aside className={`cm-painel float${pagina ? ' pagina' : ''}`} role="complementary" aria-label="Comentários"
+    <motion.aside ref={painel} className={`cm-painel float${pagina ? ' pagina' : ''}`} role="complementary" aria-label="Comentários"
       initial={reduce ? { opacity: 0 } : { opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 36 }}
       onKeyDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
       <header className="cm-painel-hd">
@@ -107,7 +124,7 @@ export function BotaoComentarios({ espaco }: { espaco: string }) {
   const abertos = useComentarios((s) => contarAbertos(doEspaco(s.lista, espaco)));
   const on = useComentariosUI((s) => s.aberto && s.espaco === espaco);
   return (
-    <button className={`btn g cm-botao${on ? ' on' : ''}`} aria-pressed={on} onClick={() => useComentariosUI.getState().alternar(espaco)}
+    <button data-cm-gatilho className={`btn g cm-botao${on ? ' on' : ''}`} aria-pressed={on} onClick={() => useComentariosUI.getState().alternar(espaco)}
       title={abertos ? `Comentários: ${abertos} ${abertos === 1 ? 'aberto' : 'abertos'}` : 'Comentários do espaço'} aria-label={`Comentários${abertos ? `, ${abertos} abertos` : ''}`}>
       <Icon name="comment" />Comentários{abertos > 0 && <span className="cm-botao-n">{abertos > 99 ? '99+' : abertos}</span>}
     </button>

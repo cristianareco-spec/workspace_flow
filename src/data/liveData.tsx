@@ -141,7 +141,7 @@ export function LiveBadge({ d, st }: { d: WidgetData; st: ReturnType<typeof useL
     <>
       {primeira && <EsqueletoGrafico sobre tipo={d.kind === 'linha' ? 'linha' : 'barras'} />}
       <span className={`wg-live ${st.state}`} title={title} style={{ ['--src' as string]: p?.color }}>
-        <i />{live ? `AO VIVO · ${p?.label}` : st.state === 'carregando' ? 'Buscando…' : st.state === 'erro' ? `${p?.label}: sem acesso` : d.live ? `Cópia ${hhmm(d.live.at)}` : `${p?.label} · exemplo`}
+        <i />{live ? `AO VIVO · ${p?.label}` : st.state === 'carregando' ? 'Buscando…' : st.state === 'erro' ? `${p?.label}: sem acesso` : d.live ? `Cópia ${hhmm(d.live.at)}` : `${p?.label} · sem dados`}
       </span>
     </>
   );

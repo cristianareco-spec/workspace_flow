@@ -228,7 +228,10 @@ type Bridge = {
   };
   /** IAs que a pessoa já usa no computador (Claude Code, Codex, Gemini CLI) e servidores MCP extras. */
   agents: {
-    status: () => Promise<AgentInfo[]>;
+    /** `forcar`: relê o PATH do sistema (depois de instalar uma IA com o app aberto). */
+    status: (forcar?: boolean) => Promise<AgentInfo[]>;
+    /** Abre a janela para apontar o programa (claude, codex, gemini) quando a busca não acha. */
+    escolher: (id: AgentId) => Promise<string | null>;
     install: (id: AgentId) => Promise<void>;
     login: (id: AgentId) => Promise<void>;
     run: (req: { id: string; agent: AgentId; prompt: string; /** Trabalho de novelo: só o servidor do trama, pela trava. */ novelo?: { token: string; ferramentas: string[] }; sistema?: string; /** Modelo (0.38): vai como --model / -m; vazio = padrão da assinatura. */ modelo?: string }) => Promise<{ text: string; usage?: string; tokens?: number; limite?: LimiteIa }>;

@@ -38,7 +38,7 @@ export function MarcasComentarios({ espaco, onAbrir }: { espaco: string; onAbrir
         const [id, x, y] = t.split('|');
         const n = por[id] ?? 0;
         return (
-          <button key={id} className="cm-marca nodrag nopan" style={{ transform: `translate(${Number(x)}px, ${Number(y)}px) translate(-55%, -45%) scale(${k})` }}
+          <button key={id} data-cm-gatilho className="cm-marca nodrag nopan" style={{ transform: `translate(${Number(x)}px, ${Number(y)}px) translate(-55%, -45%) scale(${k})` }}
             onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
             onClick={(e) => { e.stopPropagation(); onAbrir(id); }}
             aria-label={`${n} ${n === 1 ? 'comentário aberto' : 'comentários abertos'}: abrir`} title={`${n} ${n === 1 ? 'comentário aberto' : 'comentários abertos'}`}>

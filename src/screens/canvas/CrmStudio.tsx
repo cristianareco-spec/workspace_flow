@@ -11,6 +11,7 @@ import { motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import { abrirLink } from '../../components/NavDentro';
 import { CampoData } from '../../components/CampoData';
+import { COM_EXEMPLOS } from '../../data/store';
 import {
   MOTIVOS, VISTAS, abertos, adiar, apagar, brl, criar, curto, diasNaEtapa, editar, etapaDe, exemplo, feito, ganhar, gargalo, hoje, hojeISO, linkWhats,
   maisDias, mensagem, mover, normCrm, numeros, perder, rotuloMotivo, type CrmData, type Negocio, type Vista,
@@ -56,7 +57,7 @@ export function CrmStudio({ data, onChange, onClose }: { data: Partial<CrmData>;
             <h2>Seu CRM começa com o primeiro negócio</h2>
             <p>Cada negócio tem sempre um próximo passo com data. A tela Hoje mostra, em ordem, o que fazer para vender.</p>
             <div><button className="crm-btn pri" onClick={() => setNovo(true)}><Icon name="plus" size={14} /> Cadastrar o primeiro</button>
-              <button className="crm-btn" onClick={() => set({ ...exemplo(Date.now()), title: d.title })}>Ver com dados de exemplo</button></div>
+              {COM_EXEMPLOS && <button className="crm-btn" onClick={() => set({ ...exemplo(Date.now()), title: d.title })}>Ver com dados de exemplo</button>}</div>
           </div>
         ) : vista === 'hoje' ? <Hoje d={d} agora={agora} onAbrir={setAberto} onFeito={setFazendo} onWhats={whats} onAdiar={(id, n) => set(adiar(d, id, n, Date.now()))} />
           : vista === 'funil' ? <Funil d={d} agora={agora} onAbrir={setAberto} onMover={(id, e) => set(mover(d, id, e, Date.now()))} onGanhar={(id) => set(ganhar(d, id, Date.now()))} onPerder={setPerdendo} />

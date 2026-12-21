@@ -225,6 +225,19 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.39 — Beta de verdade (beta, em preparo)
+
+Feito:
+- Conta nova por computador: dados de teste antigos vão para backups e o app começa limpo; a conta nova segue nas atualizações.
+- App instalado sem nenhum exemplo: demonstração só na versão web. Modelos prontos sem dados inventados.
+- Claude Code, Codex e Gemini achados no Windows (PATH do registro, pastas de instalação, apps), com "Procurar de novo" e "Escolher o programa".
+- Comentários, busca, filtro de saúde, atividade, perfil, aparência e Conversas corrigidos.
+- Compartilhar o trama e avaliar.
+- Telas carregadas sob demanda (pacote principal 60% menor).
+
+Falta testar em uso real:
+- No Windows da empresa: ver Claude Code e Codex como instalados e logados; botões da janela livres; conta zerada depois de atualizar.
+
 ## 0.38 — Uso de verdade (publicada)
 
 Feito:

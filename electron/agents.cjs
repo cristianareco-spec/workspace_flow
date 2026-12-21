@@ -16,18 +16,34 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
-const { ipcMain } = require('electron');
+const { ipcMain, dialog } = require('electron');
 const { CHAT_SYSTEM } = require('./tools.cjs');
+const { acharPrograma, envComPath, definirEscolhidos } = require('./caminhos.cjs');
 
 const WIN = process.platform === 'win32';
 const HOME = os.homedir();
+
+/** Claude Code logado: credenciais no arquivo (Windows/Linux) ou conta registrada na configuração (Mac guarda no Keychain). */
+function claudeLogado() {
+  const dir = process.env.CLAUDE_CONFIG_DIR || path.join(HOME, '.claude');
+  if (fs.existsSync(path.join(dir, '.credentials.json'))) return true;
+  for (const f of [path.join(HOME, '.claude.json'), path.join(dir, '.claude.json'), path.join(dir, 'config.json')]) {
+    try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (j && (j.oauthAccount || j.primaryApiKey)) return true; } catch { /* sem arquivo */ }
+  }
+  return false;
+}
+/** Pergunta ao programa se está logado (só argumentos fixos; código 0 = logado). */
+const perguntaLogin = (file, args) => new Promise((res) => {
+  const [cmd, a] = launch(file, args);
+  execFile(cmd, a, { timeout: 8000, windowsHide: true, env: envComPath() }, (err, out) => res(!err && !/not logged/i.test(String(out))));
+});
 
 const AGENTS = {
   claude: {
     name: 'Claude (Claude Code)', bin: 'claude',
     install: WIN ? 'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"' : 'curl -fsSL https://claude.ai/install.sh | bash',
     login: 'claude',
-    logged: () => [path.join(HOME, '.claude', '.credentials.json'), path.join(HOME, '.claude.json')].some((f) => fs.existsSync(f)),
+    logged: () => claudeLogado(),
     extraPaths: [path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local')],
   },
   codex: {
@@ -35,6 +51,8 @@ const AGENTS = {
     install: 'npm install -g @openai/codex',
     login: 'codex login',
     logged: () => fs.existsSync(path.join(process.env.CODEX_HOME || path.join(HOME, '.codex'), 'auth.json')),
+    // O Codex pode guardar o login no cofre do sistema (sem auth.json): aí perguntamos ao próprio programa.
+    status: ['login', 'status'],
     extraPaths: [],
   },
   gemini: {
@@ -46,19 +64,19 @@ const AGENTS = {
   },
 };
 
-/** Procura o programa no PATH (e nas pastas onde os instaladores oficiais costumam colocar). */
-function which(bin, extra) {
-  const dirs = [...String(process.env.PATH || '').split(path.delimiter), ...extra, ...(WIN ? [path.join(process.env.APPDATA || '', 'npm')] : ['/usr/local/bin', '/opt/homebrew/bin'])];
-  const exts = WIN ? ['.exe', '.cmd', '.bat', ''] : [''];
-  for (const d of dirs) for (const e of exts) {
-    const f = path.join(d, bin + e);
-    try { if (fs.statSync(f).isFile()) return f; } catch { /* */ }
-  }
-  return null;
-}
-const version = (file) => new Promise((res) => {
+/** Procura o programa no PATH real do computador e nas pastas dos instaladores (electron/caminhos.cjs). */
+const which = (bin, extra, forcar) => acharPrograma(bin, extra, forcar);
+// A versão só muda quando o programa é trocado: guarda por caminho + data do arquivo (evita abrir 3 programas por minuto).
+const versoes = new Map();
+const version = (file) => {
+  let chave = file;
+  try { chave = file + '|' + fs.statSync(file).mtimeMs; } catch { /* */ }
+  if (!versoes.has(chave)) versoes.set(chave, versao0(file));
+  return versoes.get(chave);
+};
+const versao0 = (file) => new Promise((res) => {
   const [cmd, args] = launch(file, ['--version']);
-  execFile(cmd, args, { timeout: 8000, windowsHide: true }, (err, out) => res(err ? undefined : String(out).trim().split('\n')[0].slice(0, 60)));
+  execFile(cmd, args, { timeout: 8000, windowsHide: true, env: envComPath() }, (err, out) => res(err ? undefined : String(out).trim().split('\n')[0].slice(0, 60)));
 });
 /** .cmd/.bat do Windows precisa passar pelo cmd.exe; os argumentos são sempre nossos (fixos). */
 function launch(file, args) {
@@ -140,12 +158,36 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
   const servers = () => (readSecrets().mcpServers || []).filter((s) => s && s.on && /^[\w-]{1,40}$/.test(s.name));
 
-  ipcMain.handle('agents:status', async (e) => {
+  ipcMain.handle('agents:status', async (e, forcar) => {
     trusted(e);
     return Promise.all(Object.entries(AGENTS).map(async ([id, a]) => {
-      const file = which(a.bin, a.extraPaths);
-      return { id, name: a.name, installed: !!file, loggedIn: !!file && a.logged(), version: file ? await version(file) : undefined, path: file || undefined };
+      const file = which(a.bin, a.extraPaths, !!forcar);
+      let loggedIn = !!file && a.logged();
+      if (file && !loggedIn && a.status) loggedIn = await perguntaLogin(file, a.status);
+      return { id, name: a.name, installed: !!file, loggedIn, version: file ? await version(file) : undefined, path: file || undefined };
     }));
+  });
+  // Programas apontados na mão (último recurso quando a busca não acha). Fica só neste computador.
+  const ESCOLHIDOS = path.join(DATA, 'programas.json');
+  const lerEscolhidos = () => { try { return JSON.parse(fs.readFileSync(ESCOLHIDOS, 'utf8')) || {}; } catch { return {}; } };
+  definirEscolhidos(lerEscolhidos());
+  ipcMain.handle('agents:escolher', async (e, id) => {
+    trusted(e);
+    const a = Object.prototype.hasOwnProperty.call(AGENTS, id) ? AGENTS[id] : null;
+    if (!a) throw new Error('IA desconhecida.');
+    const r = await dialog.showOpenDialog(getMain(), {
+      title: `Onde está o ${a.name}?`, properties: ['openFile'],
+      filters: WIN ? [{ name: 'Programa', extensions: ['exe', 'cmd', 'bat'] }] : [],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const f = r.filePaths[0];
+    // Só aceita o programa certo (claude, codex ou gemini), nada de outro arquivo qualquer.
+    const nome = path.basename(f).toLowerCase().replace(/\.(exe|cmd|bat)$/, '');
+    if (nome !== a.bin) throw new Error(`Esse arquivo não é o ${a.bin}. Escolha o programa ${a.bin}${WIN ? '.exe ou .cmd' : ''}.`);
+    const m = { ...lerEscolhidos(), [a.bin]: f };
+    fs.writeFileSync(ESCOLHIDOS, JSON.stringify(m, null, 2));
+    definirEscolhidos(m);
+    return f;
   });
   ipcMain.handle('agents:install', (e, id) => { trusted(e); const a = AGENTS[id]; if (!a) throw new Error('IA desconhecida.'); terminal(a.install); });
   ipcMain.handle('agents:login', (e, id) => {
@@ -205,7 +247,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     const modelo = /^[A-Za-z0-9][A-Za-z0-9._:\-[\]]{1,63}$/.test(String(req.modelo || '')) ? String(req.modelo) : '';
     let args = [];
     let cwd = run;
-    const env = { ...process.env };
+    const env = envComPath();
     if (req.agent === 'claude') {
       const cfg = { mcpServers: { trama: { command: trama.command, args: trama.args, env: trama.env } } };
       for (const s of extra) cfg.mcpServers[s.name] = s.url ? { type: 'http', url: s.url, headers: s.headers } : { command: s.command, args: s.args };

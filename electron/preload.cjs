@@ -1,5 +1,11 @@
 // Ponte segura entre a interface e o processo principal (window.trama).
 const { contextBridge, ipcRenderer } = require('electron');
+// Conta nova (beta 0.39): o que a página guardou no navegador interno também começa do zero.
+try {
+  if (ipcRenderer.sendSync('state:zerado')) {
+    for (const k of Object.keys(window.localStorage)) if (/^trama[.:-]/.test(k) && k !== 'trama-tema') window.localStorage.removeItem(k);
+  }
+} catch { /* página sem armazenamento */ }
 
 contextBridge.exposeInMainWorld('trama', {
   desktop: true,
@@ -225,7 +231,8 @@ contextBridge.exposeInMainWorld('trama', {
     branches: (owner, repo) => ipcRenderer.invoke('github:branches', owner, repo),
   },
   agents: {
-    status: () => ipcRenderer.invoke('agents:status'),
+    status: (forcar) => ipcRenderer.invoke('agents:status', !!forcar),
+    escolher: (id) => ipcRenderer.invoke('agents:escolher', id),
     install: (id) => ipcRenderer.invoke('agents:install', id),
     login: (id) => ipcRenderer.invoke('agents:login', id),
     run: (req) => ipcRenderer.invoke('agents:run', req),

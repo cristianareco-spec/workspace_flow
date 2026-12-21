@@ -2,19 +2,13 @@
 // Só lê arquivos de configuração da pasta; não executa nada.
 const fs = require('node:fs');
 const path = require('node:path');
+const { acharPrograma } = require('./caminhos.cjs');
 
 const has = (base, f) => { try { return fs.existsSync(path.join(base, f)); } catch { return false; } };
 const read = (base, f) => { try { return fs.readFileSync(path.join(base, f), 'utf8').slice(0, 400000); } catch { return ''; } };
 
 /** Procura um programa no PATH, sem executar nada (no Windows, também .cmd/.exe/.bat). */
-function which(bin) {
-  const exts = process.platform === 'win32' ? ['.cmd', '.exe', '.bat', '.ps1', ''] : [''];
-  for (const dir of String(process.env.PATH || '').split(path.delimiter)) {
-    if (!dir) continue;
-    for (const x of exts) { try { if (fs.statSync(path.join(dir, bin + x)).isFile()) return path.join(dir, bin + x); } catch { /* não está aqui */ } }
-  }
-  return '';
-}
+function which(bin) { return acharPrograma(bin) || ''; }
 const INSTALAR_PM = { pnpm: 'npm install -g pnpm', yarn: 'npm install -g yarn', bun: 'npm install -g bun' };
 
 /**

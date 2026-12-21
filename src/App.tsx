@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { usePlantao } from './ai/plantao';
 import { useTrama } from './data/store';
@@ -18,13 +18,13 @@ import { insertNode } from './ai/tools';
 import { Icon } from './components/ui';
 import { hostOf, newNote, newTab, useLiveView } from './screens/canvas/web';
 import Espacos from './screens/Espacos';
-import CanvasRoute from './screens/canvas/CanvasScreen';
-import Novelos from './screens/Novelos';
-import Trilhas from './screens/Trilhas';
-import Materiais from './screens/Materiais';
-import Pessoas from './screens/Pessoas';
-import Ajustes from './screens/Ajustes';
-import Ajuda from './screens/Ajuda';
+const CanvasRoute = lazy(() => import('./screens/canvas/CanvasScreen'));
+const Novelos = lazy(() => import('./screens/Novelos'));
+const Trilhas = lazy(() => import('./screens/Trilhas'));
+const Materiais = lazy(() => import('./screens/Materiais'));
+const Pessoas = lazy(() => import('./screens/Pessoas'));
+const Ajustes = lazy(() => import('./screens/Ajustes'));
+const Ajuda = lazy(() => import('./screens/Ajuda'));
 import Entrar from './screens/Entrar';
 import { Abertura, tirarCarga } from './components/Abertura';
 import { marcaPadrao } from './config';
@@ -36,6 +36,8 @@ import { Perfil } from './components/Perfil';
 import { Boasvindas } from './screens/Boasvindas';
 import { CentralNotificacoes } from './components/agentes/CentralNotificacoes';
 import { IlhaNovelo } from './components/agentes/IlhaNovelo';
+import { Carregando } from './components/MarcaMotion';
+import { Compartilhar } from './components/Compartilhar';
 
 export default function App() {
   const theme = useTrama((s) => s.settings.theme);
@@ -80,6 +82,8 @@ export default function App() {
     <>
       {marcaPadrao && <Abertura />}
       <Protecao chave={rota} aoInicio={() => navigate('/')}>
+      {/* Cada tela só carrega quando é aberta: a abertura do app fica mais leve. */}
+      <Suspense fallback={<div className="tela-carregando"><Carregando tam="m" /></div>}>
       <Routes>
         <Route path="/" element={<Espacos />} />
         <Route path="/espacos/:id" element={<CanvasRoute />} />
@@ -91,6 +95,7 @@ export default function App() {
         <Route path="/ajustes" element={<Ajustes />} />
         <Route path="/ajuda" element={<Ajuda />} />
       </Routes>
+      </Suspense>
       </Protecao>
       <IlhaNovelo />
       <ChatDock />
@@ -103,6 +108,7 @@ export default function App() {
       <Conversas />
       <Avisos />
       <CentralNotificacoes />
+      <Compartilhar />
       <NavDentro />
       <Recorder />
       <Notice />

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { SEED_SPACES } from '../demo/seed';
 import { MiniBoard } from '../components/MiniBoard';
 import { atalho } from '../data/atalho';
 import { canEdit, canManageTeam, useEspacosVisiveis, useMyRole } from '../data/account';
 import { Link, useNavigate } from 'react-router-dom';
 import { Shell, PageHeader } from '../components/Shell';
-import { useTrama } from '../data/store';
+import { COM_EXEMPLOS, useTrama } from '../data/store';
 import { config } from '../config';
 import { HEALTH, type Health, type Space } from '../data/types';
 import { Avatar, HealthTag, Icon, PersonName } from '../components/ui';
@@ -43,11 +43,11 @@ export default function Espacos() {
   return (
     <Shell onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); search.current?.focus(); } }}>
         <PageHeader title="Espaços" actions={<>
-            <label className="row t3" style={{ width: 280, height: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', gap: 8 }}>
+            <label className="busca">
               <Icon name="search" />
-              <input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar espaços" placeholder="Buscar espaços e materiais"
-                style={{ flex: 1, border: 0, outline: 0, font: '400 14px var(--font)', background: 'transparent', minWidth: 0, color: 'var(--text)' }} />
-              <span className="mono">{atalho('K')}</span>
+              <input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar espaços" placeholder="Buscar espaços e materiais" />
+              {q ? <button type="button" className="busca-x" onClick={() => { setQ(''); search.current?.focus(); }} aria-label="Limpar busca"><Icon name="x" size={13} /></button>
+                : <kbd className="busca-tecla" aria-hidden>{atalho('K')}</kbd>}
             </label>
             <button className="btn" onClick={() => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`)}><Icon name="route" />Nova trilha</button>
             {canEdit(role) && <button className="btn" title="Abrir um manual .html ou um .trama.json recebido" onClick={async () => { const id = await importarEspaco((m, importante) => { if (importante) window.alert(m); }); if (id) navigate(`/espacos/${id}`); }}><Icon name="folder" />Importar</button>}
@@ -63,16 +63,17 @@ export default function Espacos() {
           <Select value={phase} label="Fase" onChange={setPhase} style={{ width: 180, fontSize: 13 }}
             options={[{ value: '', label: 'Todas as fases' }, ...config.phases.map((p) => ({ value: p, label: p }))]} />
           <span className="divider-v" style={{ margin: '0 4px' }} />
-          {(Object.keys(HEALTH) as Health[]).map((h) => (
-            <button key={h} className={`chip ${health === h ? 'on' : ''}`} onClick={() => setHealth(health === h ? null : h)} aria-pressed={health === h}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: HEALTH[h].color }} />{h}
-            </button>
-          ))}
+          <div className="seg" role="group" aria-label="Filtrar pela saúde">
+            <button className={health === null ? 'on' : ''} onClick={() => setHealth(null)} aria-pressed={health === null}>Qualquer saúde</button>
+            {(Object.keys(HEALTH) as Health[]).map((h) => (
+              <button key={h} className={`seg-saude${health === h ? ' on' : ''}`} style={{ '--saude': HEALTH[h].color } as CSSProperties} onClick={() => setHealth(health === h ? null : h)} aria-pressed={health === h}>{h}</button>
+            ))}
+          </div>
           {nArq > 0 && <button className={`chip ${arq ? 'on' : ''}`} aria-pressed={arq} onClick={() => setArq((v) => !v)} title="Espaços guardados fora da tela inicial"><Icon name="folder" />Arquivados {nArq}</button>}
           <span className="mono t3" style={{ marginLeft: 'auto' }}>{list.length} {list.length === 1 ? 'ESPAÇO' : 'ESPAÇOS'}</span>
         </div>
 
-        <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 320px', gap: 24, padding: '0 32px 24px' }}>
+        <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: activity.length ? 'minmax(0,1fr) 320px' : 'minmax(0,1fr)', gap: 24, padding: '0 32px 24px' }}>
           <div style={{ overflow: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16, alignContent: 'start', padding: 2 }}>
             {!pronto && <EsqueletoEspacos />}
             {pronto && list.map((s) => <SpaceCard key={s.id} s={s} pode={canEdit(role)} />)}
@@ -86,13 +87,13 @@ export default function Espacos() {
               </div>
             )}
           </div>
-          <aside className="card" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          {/* Atividade recente só quando existe atividade de verdade nesta conta. */}
+          {activity.length > 0 && <aside className="card" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
               <h2 style={{ margin: 0, fontSize: 14, lineHeight: '20px', fontWeight: 600 }}>Atividade recente</h2>
               <span className="mono t3">HOJE</span>
             </div>
             <ol style={{ listStyle: 'none', margin: 0, padding: '6px 8px', overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
-              {activity.length === 0 && <li className="t3" style={{ padding: '10px 8px', fontSize: 13 }}>Sem atividade ainda.</li>}
               {activity.map((a, i) => (
                 <li key={i} style={{ display: 'flex', gap: 10, padding: '10px 8px', borderRadius: 8, fontSize: 13, lineHeight: '18px' }}>
                   <Avatar id={a.who} />
@@ -103,14 +104,14 @@ export default function Espacos() {
                 </li>
               ))}
             </ol>
-          </aside>
+          </aside>}
         </div>
     {creating && <NewSpaceDialog onClose={() => setCreating(false)} />}
     </Shell>
   );
 }
 
-const EXEMPLOS = new Set(SEED_SPACES.map((x) => x.id));
+const EXEMPLOS = new Set(COM_EXEMPLOS ? SEED_SPACES.map((x) => x.id) : []);
 const matches = (t: string, q: string) => t.toLowerCase().includes(q.toLowerCase());
 
 function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {

@@ -616,6 +616,16 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Beta de verdade: conta nova, programas achados e nada de exemplo (0.39, beta, em preparo)
+
+- **Conta nova por computador** (`electron/main.cjs`, `electron/preload.cjs`, `src/data/store.ts`): dados no formato antigo (antes da versão 2) eram de teste. Na primeira abertura da 0.39 eles vão inteiros para `backups/antes-da-conta-nova-<data>.json` e o app começa do zero. A conta ganha um código (`conta.id`, em Ajustes → Perfil) e continua de uma atualização para outra. Instalação nova também começa limpa.
+- **Nada de exemplo no app instalado** (`COM_EXEMPLOS = config.demo && !desktop`): espaços, pessoas e atividade de demonstração, "Ver um aviso de exemplo", "Ver com dados de exemplo" do CRM e os arquivos de exemplo dos cards de código só existem na versão web de demonstração. Modelos prontos chegam com a estrutura e sem dados inventados (`src/screens/canvas/semExemplos.ts`: fases sem cards, CRM e Notion sem linhas, gráficos sem números). Widgets que a IA cria nascem vazios (`WIDGET_EMPTY`).
+- **Claude Code, Codex e Gemini achados de verdade** (`electron/caminhos.cjs`): o app lê o PATH do registro do Windows, procura nas pastas de instalação conhecidas (npm, pnpm, Volta, WinGet, Scoop, Bun, `~/.local/bin`, `~/.claude/local`) e nos apps Claude e Codex; confere se a conta está logada. Em Integrações: "Procurar de novo" e "Escolher o programa" (guardado em `programas.json`).
+- **Visual do beta**: comentários longe dos botões da janela e fechando ao clicar fora; busca sem o quadro dentro; filtro de saúde no padrão do trama (sem bolinha); "Atividade recente" só com atividade; Perfil com avatar, nome, papel e código da conta; aparência com prévia, sem o nome escrito; Conversas abrindo sem o painel deslizar.
+- **Compartilhar e avaliar** (`src/components/Compartilhar.tsx`): link da última versão, mensagem pronta, WhatsApp e LinkedIn; nota de 1 a 5 com comentário, guardada no computador, e "Enviar ao time" opcional (abre uma issue no GitHub).
+- **Mais leve**: telas carregadas sob demanda, pelúcia 3D e leitor de PDF só quando usados (pacote principal de 4,06 MB para 1,65 MB).
+- Testes: `node tests/caminhos-dados-0.39.mjs`, `node tests/modelos-sem-exemplo-0.39.mjs`, `node tests/beta-tela-0.39.mjs [pasta]`, `xvfb-run -a node tests/conta-nova-app-0.39.mjs [pasta]`.
+
 ## Uso de verdade: novelos no quadro, modelo da IA e avisos limpos (0.38, publicada)
 
 - **Acompanhamento no card do novelo** (`src/data/abasNovelo.ts`, `canvas/NoveloNode.tsx`): as vistas Linha do tempo, Navegador, Equipe, Tempo e Trava moram no card do quadro, em abas. Cada aba só aparece quando o trabalho tem o que mostrar; ao abrir uma vista larga, o card cresce ali mesmo. O painel "Acompanhar" da página Novelos e o exemplo falso (`src/demo/novelosExemplo.ts`) saíram.

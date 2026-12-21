@@ -14,6 +14,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { acharPrograma, envComPath } = require('./caminhos.cjs');
 const { ipcMain, app } = require('electron');
 
 const WIN = process.platform === 'win32';
@@ -27,16 +28,8 @@ function loadPty() {
   return pty;
 }
 
-function which(bin) {
-  const home = os.homedir();
-  const extra = [path.join(home, '.local', 'bin'), path.join(home, '.claude', 'local'), ...(WIN ? [path.join(process.env.APPDATA || '', 'npm'), path.join(process.env.LOCALAPPDATA || '', 'Programs', 'cursor', 'resources', 'app', 'bin')] : ['/usr/local/bin', '/opt/homebrew/bin'])];
-  const dirs = [...String(process.env.PATH || '').split(path.delimiter), ...extra];
-  const exts = WIN ? ['.exe', '.cmd', '.bat', ''] : [''];
-  for (const d of dirs) for (const e of exts) {
-    try { if (d && fs.statSync(path.join(d, bin + e)).isFile()) return path.join(d, bin + e); } catch { /* */ }
-  }
-  return null;
-}
+/** Mesmo achador das IAs (PATH real do computador + pastas dos instaladores). */
+const which = (bin) => acharPrograma(bin);
 
 /** Atalhos: o que o card digita ao abrir. Nunca vem texto livre do quadro aqui. */
 const PRESETS = {
@@ -77,6 +70,14 @@ function linhaAgente(preset, opts) {
     const c = sessoes.comando(String(opts.retomar.agente || ''), String(opts.retomar.id || ''));
     if (!c) throw new Error('Sessão inválida para retomar.');
     cmd = c;
+  }
+  // Windows: o PowerShell daria preferência a um .ps1 (barrado pela política de scripts) ou não acharia o programa.
+  // Digita o caminho que o trama achou, com o operador de chamada.
+  const bin = own(PRESETS, preset) ? PRESETS[preset].bin : null;
+  if (WIN && cmd && bin && (cmd === bin || cmd.startsWith(bin + ' '))) {
+    const f = which(bin);
+    // aspas simples: o PowerShell não expande $ nem acento grave dentro delas (só '' vira ')
+    if (f && /\.(cmd|exe|bat)$/i.test(f)) cmd = `& '${f.replace(/'/g, "''")}'` + cmd.slice(bin.length);
   }
   const m = String(opts.modelo || '');
   // modelo e esforço só valem para o programa que os aceita (o card pode ter trocado de atalho depois)
@@ -155,7 +156,7 @@ function setup({ getMain, DATA }) {
     }
     const p = loadPty().spawn(sh.file, sh.args, {
       name: 'xterm-256color', cols: Math.max(20, Math.min(400, Number(opts.cols) || 100)), rows: Math.max(5, Math.min(200, Number(opts.rows) || 28)),
-      cwd, env: { ...process.env, TERM_PROGRAM: 'Trama', COLORTERM: 'truecolor' },
+      cwd, env: { ...envComPath(), TERM_PROGRAM: 'Trama', COLORTERM: 'truecolor' },
     });
     const s = { p, buf: old?.buf ? old.buf + '\r\n' : '', preset, cwd, alive: true, logQ: '', started: Date.now(), aviso };
     sessions.set(key, s);

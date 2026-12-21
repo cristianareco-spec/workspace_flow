@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../components/ui';
 import type { IconName } from '../components/icons';
-import { useTrama } from '../data/store';
+import { COM_EXEMPLOS, useTrama } from '../data/store';
 import { desktop } from '../platform';
 import { TEMPLATES, buildTemplate } from './canvas/templates';
 import { Thumb } from './canvas/extras';
@@ -82,7 +82,7 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
                 }}
                 exemplos={(
                   <details className="pm-exemplos">
-                    <summary>Ver exemplos prontos (com cards de demonstração)</summary>
+                    <summary>{COM_EXEMPLOS ? 'Ver exemplos prontos (com cards de demonstração)' : 'Ver modelos prontos'}</summary>
                     <div className="ns-grid">
                       {list.map((t) => (
                         <button key={t.id} className="tpl-card" onClick={() => go(t.id)} aria-label={`Começar com ${t.name}`}>

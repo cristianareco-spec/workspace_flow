@@ -25,15 +25,27 @@ let { app, p } = await abrir();
 await p.getByPlaceholder('Como você quer ser chamado').fill('Ana');
 await p.getByRole('button', { name: 'Criar conta do dono e entrar' }).click(); await p.waitForTimeout(900);
 await p.getByRole('button', { name: /Pular por agora|Continuar/ }).click({ timeout: 2500 }).catch(() => {});
+// 0.37: a boas-vindas da primeira abertura fica na frente; Esc pula
+await p.waitForSelector('.bv-fundo', { timeout: 2500 }).then(async () => { await p.keyboard.press('Escape'); await p.waitForSelector('.bv-fundo', { state: 'detached', timeout: 5000 }); }).catch(() => {});
 await p.getByRole('button', { name: 'Novo espaço', exact: true }).click();
 const dlg = p.getByRole('dialog', { name: 'Novo espaço' });
 await dlg.getByRole('button', { name: /Processos e pipes/ }).first().click();
-await dlg.getByText('Ver exemplos prontos').click(); // 0.37: os exemplos ficam atrás do montador
+await dlg.getByText('Ver modelos prontos').click(); // 0.37: os modelos ficam atrás do montador
 await dlg.getByRole('button', { name: 'Começar com Pipe de compras e aprovações' }).click();
 await p.waitForTimeout(2500);
 r.fases = await p.locator('.pipe-el').count();
+// 0.39: no app instalado o modelo chega só com as fases, sem cards inventados
+ok(r.fases >= 5 && await p.locator('.ppc').count() === 0, 'modelo de compras: ' + r.fases + ' fases, ' + await p.locator('.ppc').count() + ' cards');
+await p.locator('.pipe-novo').first().click();
+const novo = p.getByRole('dialog', { name: /Card Novo card/ });
+await novo.waitFor({ timeout: 5000 });
+await novo.getByLabel('Título do card').fill('Notebook para o time');
+await novo.getByLabel('Título do card').press('Enter'); await p.waitForTimeout(150);
+await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+if (await novo.count()) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
 r.cards = await p.locator('.ppc').count();
-ok(r.fases >= 5 && r.cards >= 4, 'modelo de compras incompleto');
+ok(r.cards === 1, 'card criado na mão: ' + r.cards);
+ok(await p.locator('.ppc', { hasText: 'Notebook para o time' }).count() === 1, 'título do card não gravou');
 const primeiro = (await p.locator('.ppc .ppc-t').first().innerText()).trim();
 r.card = primeiro;
 await p.locator('.ppc', { hasText: primeiro }).first().dblclick();
@@ -62,6 +74,8 @@ await app.close();
 await p.getByRole('button', { name: /Ana/ }).first().click({ timeout: 4000 }).catch(() => {});
 await p.waitForTimeout(800);
 await p.getByRole('button', { name: /Pular por agora|Continuar/ }).click({ timeout: 2000 }).catch(() => {});
+// 0.37: a boas-vindas da primeira abertura fica na frente; Esc pula
+await p.waitForSelector('.bv-fundo', { timeout: 2500 }).then(async () => { await p.keyboard.press('Escape'); await p.waitForSelector('.bv-fundo', { state: 'detached', timeout: 5000 }); }).catch(() => {});
 if (!(await p.locator('.ppc').count())) await p.getByText('Pipe de compras e aprovações').first().click({ timeout: 6000 }).catch(() => {});
 if (out) await p.screenshot({ path: `${out}/app-reabrindo.png` });
 await p.waitForTimeout(2500);

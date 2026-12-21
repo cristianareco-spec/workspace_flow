@@ -4,7 +4,13 @@
  * e o pelo balança), feliz (dá um pulinho), esperando (olha para o lado). Sem animação quando a pessoa pede menos movimento.
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { aoDesligar, montarPelucia, temPelucia } from '../three/pelucia';
+import type { montarPelucia as MontarPelucia } from '../three/pelucia';
+
+// O 3D (three.js) só carrega quando o primeiro novelo aparece na tela: a abertura do app fica leve.
+type Pelucia = typeof import('../three/pelucia');
+let pelucia: Pelucia | null = null;
+let carregando: Promise<Pelucia | null> | null = null;
+const carregarPelucia = () => (carregando ??= import('../three/pelucia').then((m) => (pelucia = m)).catch(() => null));
 import type { Avatar } from '../data/novelos';
 
 export type HumorNovelo = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste';
@@ -102,15 +108,22 @@ type Props = { a: Avatar; tam?: number; humor?: HumorNovelo; titulo?: string; qu
  */
 export const NoveloAvatar = memo(function NoveloAvatar({ a, tam = 64, humor = 'parado', titulo, quieto = false }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const viva = useRef<ReturnType<typeof montarPelucia>>(null);
-  const [svg, setSvg] = useState(() => !temPelucia());
+  const viva = useRef<ReturnType<typeof MontarPelucia>>(null);
+  // Enquanto o 3D carrega, mostra o desenho (o mesmo novelo, em SVG). Sem WebGL, fica no desenho.
+  const [svg, setSvg] = useState(() => !pelucia || !pelucia.temPelucia());
+  useEffect(() => {
+    if (pelucia) return;
+    let vivo = true;
+    void carregarPelucia().then((m) => { if (vivo && m?.temPelucia()) setSvg(false); });
+    return () => { vivo = false; };
+  }, []);
   const chave = `${a.pelo}|${a.comprimento}|${a.olhos}|${a.acessorio}|${a.topete}|${a.bochecha}|${a.bicho}|${a.forma}|${a.textura}|${a.sobrancelha}|${a.barriga}|${tam}`;
   // Se o 3D desligar (falha da placa de vídeo), troca para o desenho simples sem derrubar a tela.
-  useEffect(() => (svg ? undefined : aoDesligar(() => { viva.current = null; setSvg(true); })), [svg]);
+  useEffect(() => (svg || !pelucia ? undefined : pelucia.aoDesligar(() => { viva.current = null; setSvg(true); })), [svg]);
   useEffect(() => {
-    if (svg || !ref.current) return;
-    let v: ReturnType<typeof montarPelucia> = null;
-    try { v = montarPelucia(ref.current, a, tam, humor, quieto); } catch { v = null; }
+    if (svg || !ref.current || !pelucia) return;
+    let v: ReturnType<typeof MontarPelucia> = null;
+    try { v = pelucia.montarPelucia(ref.current, a, tam, humor, quieto); } catch { v = null; }
     if (!v) { setSvg(true); return; }
     viva.current = v;
     return () => { v.soltar(); viva.current = null; };

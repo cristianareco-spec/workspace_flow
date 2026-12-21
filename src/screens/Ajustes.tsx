@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import { useTrama } from '../data/store';
 import { PageHeader, Shell } from '../components/Shell';
 import { Avatar, Icon } from '../components/ui';
+import { notify } from '../components/Notice';
+import { useMyRole } from '../data/account';
+import { ROLE_LABEL } from '../data/types';
 import { Combobox } from '../components/Select';
 import { desktop, exportText, importText, type McpConfig, type Provider } from '../platform';
 import { useUpdate } from '../updates';
@@ -87,17 +90,29 @@ function Perfil() {
   const setMyName = useTrama((s) => s.setMyName);
   const temExemplos = useTrama((s) => s.spaces.some((x) => EXEMPLOS.has(x.id)));
   const clearDemo = useTrama((s) => s.clearDemo);
+  const conta = useTrama((s) => s.conta);
+  const role = useMyRole();
   return (
     <section className="cfg-sec">
       <Head title="Perfil e aparência" sub="Seu nome aparece como responsável nas etapas que você cria." />
+      <div className="card cfg-card perfil-eu">
+        <span className="perfil-av"><Avatar id={me} /></span>
+        <div className="perfil-dados">
+          <label className="perfil-nome">
+            <span className="t3">Seu nome</span>
+            <input className="field" defaultValue={person?.name} aria-label="Seu nome"
+              onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v && v !== person?.name) { setMyName(v); notify('Nome salvo.'); } }}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+          </label>
+          <div className="perfil-meta">
+            <span className="tag mono">{ROLE_LABEL[role].toUpperCase()}</span>
+            {conta && <span className="t3">Conta criada em {new Date(conta.criadaEm).toLocaleDateString('pt-BR')}</span>}
+            {conta && <button className="btn g sm" title="Copia o código desta conta, para o suporte achar você" onClick={() => { void navigator.clipboard?.writeText(conta.id).then(() => notify('Código da conta copiado.'), () => notify('Não deu para copiar agora. Tente de novo.', 'erro')); }}><Icon name="copy" size={13} />Código da conta</button>}
+          </div>
+        </div>
+      </div>
       <div className="card cfg-card">
         <div className="kv">
-          <span className="t3">Você</span>
-          <span className="row" style={{ gap: 8 }}><Avatar id={me} />
-            <input className="field" defaultValue={person?.name} style={{ width: 260 }} aria-label="Seu nome"
-              onBlur={(e) => e.currentTarget.value.trim() && setMyName(e.currentTarget.value.trim())}
-              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-          </span>
           <span className="t3">Aparência</span>
           <FundoOpcoes />
           {temExemplos && <><span className="t3">Espaços de exemplo</span><span><button className="btn" onClick={() => { if (window.confirm('Apagar os espaços de exemplo e a atividade de demonstração? Os seus espaços continuam.')) clearDemo(); }}><Icon name="trash" />Apagar exemplos</button></span></>}

@@ -10,3 +10,4 @@ interface ImportMetaEnv {
   readonly VITE_PHASES?: string;
   readonly VITE_DEMO?: string;
 }
+declare const __APP_VERSION__: string;

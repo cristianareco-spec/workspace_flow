@@ -6,14 +6,15 @@ import { CANAIS, EQUIPES, OBJETIVOS, SEGMENTOS, estrategia, metas, type Brief, t
 import { COLORS, SHAPES, type Board, type PhaseData, type SpaceKind, type StepData, type TramaEdge, type TramaNode } from '../data/types';
 import { desktop } from '../platform';
 import { stepBoardKey } from '../screens/canvas/context';
-import { pdfText } from '../screens/canvas/pdf';
+// O leitor de PDF só carrega quando a IA lê um PDF.
+const pdfText = (url: string, pages?: string) => import('../screens/canvas/pdf').then((m) => m.pdfText(url, pages));
 import { handles, layoutMap, normalizeMap } from './map';
 import { live } from './live';
 import { newNote, newTab, useLiveView } from '../screens/canvas/web';
 import { ROOM_SCALE, type Hotspot, type LanesData, type TableField, type WebData, type WebTab } from '../data/types';
 import { TECH_ICONS } from '../data/techIcons';
 import { APP_KINDS, FLOORS, PIN_CATS, WIDGET_KINDS } from '../data/types';
-import { APP_TITLE, WIDGET_DEFAULT, WIDGET_SIZE } from '../screens/canvas/defaults';
+import { APP_TITLE, WIDGET_EMPTY, WIDGET_SIZE } from '../screens/canvas/defaults';
 import { autoLayout, LAYOUTS, type LayoutMode } from './autolayout';
 import { CROP_INFO, findCrop, harvestWindow, isCropKey, yieldText, fmtDate } from '../data/crops';
 import { bedDims, bedPlants, BED_FORMS } from '../screens/canvas/CanteiroNode';
@@ -493,9 +494,9 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     const k = str(p.widget);
     if (k && (WIDGET_KINDS as readonly string[]).includes(k) && k !== d.kind) {
       // Troca de tipo: tira os valores padrão do tipo anterior (os que a pessoa não mudou) e põe os do novo.
-      const old = WIDGET_DEFAULT[String(d.kind)] ?? {};
+      const old = WIDGET_EMPTY[String(d.kind)] ?? {};
       for (const [kk, v] of Object.entries(old)) if (JSON.stringify(d[kk]) === JSON.stringify(v)) delete d[kk];
-      Object.assign(d, WIDGET_DEFAULT[k], { kind: k });
+      Object.assign(d, WIDGET_EMPTY[k], { kind: k });
     }
     set('title', str(p.titulo)); if (p.detalhe !== undefined) d.sub = str(p.detalhe) || undefined;
     const ic = str(p.icone); if (ic !== undefined) d.icon = TECH_ICONS[ic] ? ic : undefined;
@@ -621,7 +622,7 @@ function defaults(type: string, n: string): Rec {
     case 'app': return { app: 'documento', title: APP_TITLE.documento, content: '' };
     case 'group': return { title: 'Grupo', icon: 'servidor', color: 'azul', rows: [] };
     case 'pin': return { cat: 'geral', on: true };
-    case 'widget': return { kind: 'metrica', ...WIDGET_DEFAULT.metrica };
+    case 'widget': return { kind: 'metrica', ...WIDGET_EMPTY.metrica };
     case 'build': return { ...newBuild('estufa') };
     case 'canteiro': return {};
     case 'pipe': return { pipe: 'Processo', pipeId: PIPE_NOVO, fase: 'Fase', cards: [] };

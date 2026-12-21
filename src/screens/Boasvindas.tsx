@@ -77,7 +77,7 @@ function PassoPessoas({ feito, ir }: { feito: () => void; ir: (rota: string) => 
   return (
     <div className="bv-corpo">
       <h2 id="bv-titulo">Quem trabalha com você?</h2>
-      <p className="bv-lead">As pessoas daqui aparecem nos espaços, nas tarefas e nas conversas. Perfis completos ficam em Pessoas.</p>
+      <p className="bv-lead">As pessoas daqui aparecem nos espaços, nas tarefas e nas conversas. Por enquanto ninguém recebe convite: o trama só registra a equipe neste computador.</p>
       <ul className="bv-pessoas">
         {lista.slice(0, 8).map(([id, p]) => (
           <li key={id}>

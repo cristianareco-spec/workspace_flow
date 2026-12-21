@@ -1922,3 +1922,78 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 .pl-bar-w .pl-bar { margin-top: 0; }
 .pl-ponta { position: absolute; top: 0; transform: translateX(-50%); display: flex; align-items: flex-end; height: 12px; transition: left .25s ease-out; pointer-events: none; }
 .pl-ponta .mt-ponto { background: var(--brand, #FF5A36); }
+/* Janela do Windows: os botões minimizar/maximizar/fechar ficam por cima do canto de cima, à direita
+   (titleBarOverlay, 48 px). Nada clicável pode ficar embaixo deles. Fora do Windows as medidas dão 0. */
+:root {
+  --janela-dir: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+  --janela-alt: env(titlebar-area-height, 0px);
+}
+.page-hd { padding-right: calc(32px + var(--janela-dir)) !important; }
+.cv-header { padding-right: calc(12px + var(--janela-dir)); }
+.cm-painel.pagina { top: calc(16px + var(--janela-alt)); }
+
+/* Busca das telas: uma caixa só. O foco acende a borda da caixa, nunca um quadro dentro dela. */
+.busca { display: inline-flex; align-items: center; gap: 8px; width: 280px; height: 32px; padding: 0 6px 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text-3); cursor: text; transition: border-color var(--t-fast, .15s), box-shadow var(--t-fast, .15s); }
+.busca:hover { border-color: var(--border-strong, var(--border)); }
+.busca:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); color: var(--text-2); }
+.busca input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; box-shadow: none; padding: 0; background: transparent; color: var(--text); font: 400 13.5px var(--font); }
+.busca input:focus, .busca input:focus-visible { outline: 0; box-shadow: none; }
+.busca input::placeholder { color: var(--text-3); }
+.busca-tecla { flex: none; font: 500 10.5px var(--font); letter-spacing: .02em; color: var(--text-3); padding: 2px 6px; border-radius: 5px; background: var(--surface-2); }
+.busca:focus-within .busca-tecla { opacity: 0; }
+.busca-x { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); cursor: pointer; }
+.busca-x:hover { background: var(--surface-2); color: var(--text); }
+
+/* Filtro de saúde no mesmo controle segmentado do tipo; a cor da saúde só no texto escolhido. */
+.seg button.seg-saude.on { color: var(--saude); font-weight: 600; }
+
+/* Aparência: cada opção é uma prévia do trama naquele fundo. Sem nome embaixo: a cor fala por si. */
+.fundo-sw { gap: 10px; flex-wrap: wrap; }
+.fundo-sw button { padding: 3px; border: 0; border-radius: 14px; background: none; box-shadow: 0 0 0 1px transparent; transition: box-shadow var(--t-fast, .15s), transform var(--t-fast, .15s); }
+.fundo-sw button:hover { background: none; transform: translateY(-1px); }
+.fundo-sw button.on { background: none; box-shadow: 0 0 0 2px var(--brand, var(--accent)); }
+.fundo-sw button:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px var(--accent-bg); }
+.fundo-sw i.fundo-prev { position: relative; width: 92px; height: 60px; border-radius: 11px; overflow: hidden; border: 1px solid rgb(0 0 0 / .12); --fp-tinta: rgb(0 0 0 / .1); --fp-card: #fff; }
+.fundo-sw i.fundo-prev[data-escuro] { border-color: rgb(255 255 255 / .14); --fp-tinta: rgb(255 255 255 / .12); --fp-card: #161618; }
+.fundo-sw i.fundo-prev b { position: absolute; display: block; }
+.fp-menu { left: 0; top: 0; bottom: 0; width: 18px; background: var(--fp-tinta); }
+.fp-card { left: 28px; top: 14px; width: 50px; height: 30px; border-radius: 6px; background: var(--fp-card); box-shadow: 0 1px 3px rgb(0 0 0 / .14); }
+.fp-linha { left: 6px; top: 8px; width: 30px; height: 4px; border-radius: 2px; background: var(--fp-tinta); }
+.fp-linha.curta { top: 16px; width: 20px; }
+.fp-ponto { right: 8px; bottom: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--brand, #FF5A36); }
+.fundo-sw button.on .fp-ponto { animation: trama-hop-once 520ms var(--tr-ease-spring, cubic-bezier(.34, 1.56, .64, 1)); }
+@media (prefers-reduced-motion: reduce) { .fundo-sw button.on .fp-ponto { animation: none; } }
+
+/* Ajustes, "Você": avatar grande, nome e o papel, com o código da conta para o suporte. */
+.perfil-eu { display: flex; align-items: center; gap: 18px; }
+.perfil-av .av { width: 56px; height: 56px; font: 800 19px var(--display, var(--font)); }
+.perfil-dados { display: grid; gap: 10px; flex: 1; min-width: 0; }
+.perfil-nome { display: grid; gap: 4px; font-size: 12px; }
+.perfil-nome .field { max-width: 360px; font-size: 15px; font-weight: 600; }
+.perfil-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; }
+.tela-carregando { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+
+/* Compartilhar e avaliar (Compartilhar.tsx): janela curta, título animado do kit, ponto da marca como nota. */
+.cp-dlg { width: min(520px, calc(100vw - 40px)); padding: 0; border-radius: 18px; overflow: hidden; }
+.cp-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 12px 0 16px; }
+.cp-corpo { display: grid; gap: 12px; padding: 18px 22px 22px; }
+.cp-tit { font: 800 20px/1.2 var(--display, var(--font)); letter-spacing: -.01em; color: var(--text); }
+.cp-txt { margin: 0; color: var(--text-2); font-size: 13.5px; line-height: 1.5; }
+.cp-link { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--surface-2); }
+.cp-link code { flex: 1; min-width: 0; font: 12px var(--mono); color: var(--text-2); }
+.cp-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.cp-notas { display: flex; align-items: center; gap: 6px; }
+.cp-nota { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
+.cp-nota:hover, .cp-nota:focus-visible { background: var(--surface-2); outline: 0; }
+.cp-nota i { width: 14px; height: 14px; border-radius: 50%; background: color-mix(in srgb, var(--text) 14%, transparent); transition: background var(--t-fast, .15s), transform 260ms var(--tr-ease-spring, cubic-bezier(.34, 1.56, .64, 1)); }
+.cp-nota.on i { background: var(--brand, #FF5A36); transform: scale(1.18); }
+.cp-nota-txt { margin-left: 6px; font-size: 13px; color: var(--text-2); }
+.cp-coment { width: 100%; resize: vertical; min-height: 72px; font: 13.5px/1.45 var(--font); }
+.cp-feita { justify-items: start; }
+@media (prefers-reduced-motion: reduce) { .cp-nota i { transition: none; } }
+.cfg-card.perfil-eu { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; }
+.perfil-dados { justify-items: start; }
+.perfil-nome { width: 100%; max-width: 360px; justify-items: start; text-align: left; }
+.perfil-nome .field { width: 100%; }
+/* Caixas de marcar na cor da marca, não no azul do sistema. */
+input[type='checkbox'], input[type='radio'] { accent-color: var(--brand, var(--accent)); }

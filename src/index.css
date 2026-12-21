@@ -526,3 +526,6 @@ button.nav { border: 0; background: none; cursor: pointer; font-family: inherit;
 .av-repo { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 12.5px; }
 .av-repo .ell { flex: 1; }
 @media (prefers-reduced-motion: reduce) { .av-life { display: none; } }
+/* Capa que sai por cima da página de conversa ao abrir (o painel no app não desliza: ver Conversas.tsx). */
+.cv-com-body { position: relative; }
+.cv-com-capa { position: absolute; inset: 0; z-index: 2; background: var(--surface); pointer-events: none; }

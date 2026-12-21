@@ -96,7 +96,9 @@ h1, h2, h3, .h1, .h2, .h3, .login-card h1, .sb-brand, .guia-titulo, .pg-title, .
 /* Foco e toque: anel coral, botão cede 2% ao clicar. */
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .btn:active { transform: scale(.98); }
-input:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible, textarea:focus-visible, select:focus-visible { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+/* Anel de foco dos campos soltos. Força baixa (:where) para os componentes ajustarem; campo que mora dentro de uma
+   caixa que acende inteira (busca, chat, comentários) não ganha anel próprio: seria um quadro dentro da caixa. */
+:where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select):not(:where(.busca, .chat-in, .cm-comp-campo, .ppt-busca, [data-caixa-foco]) *):focus-visible { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
 ::selection { background: color-mix(in srgb, var(--brand) 28%, transparent); }
 
 /* Barra lateral: clara no tema claro (tinta 50), preta no escuro. */

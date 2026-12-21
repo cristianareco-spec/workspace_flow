@@ -24,9 +24,11 @@ export function FundoOpcoes() {
         {APARENCIAS.map((a) => {
           const on = a.theme === theme && a.puro === puro;
           return (
-            <button key={a.id} role="radio" aria-checked={on} className={on ? 'on' : ''} onClick={() => setSettings({ theme: a.theme, puro: a.puro })}>
-              <i style={{ background: a.cor }} data-escuro={a.theme === 'dark' || undefined} data-pontos={pontos || undefined} />
-              <span>{a.nome}</span>
+            <button key={a.id} role="radio" aria-checked={on} aria-label={a.nome} title={a.nome} className={on ? 'on' : ''} onClick={() => setSettings({ theme: a.theme, puro: a.puro })}>
+              {/* Prévia do próprio trama nesse fundo: menu, um card e o ponto da marca. */}
+              <i className="fundo-prev" style={{ background: a.cor }} data-escuro={a.theme === 'dark' || undefined} data-pontos={pontos || undefined}>
+                <b className="fp-menu" /><b className="fp-card"><b className="fp-linha" /><b className="fp-linha curta" /></b><b className="fp-ponto" />
+              </i>
             </button>
           );
         })}

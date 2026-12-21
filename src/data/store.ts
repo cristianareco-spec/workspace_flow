@@ -53,6 +53,8 @@ type State = {
   setMyName: (name: string) => void;
   /** Dono do trama neste computador (acesso total). Sem valor, é quem abriu o app primeiro (me). */
   owner?: string;
+  /** Conta deste computador: id único (para suporte e, no futuro, para a sincronização da empresa) e quando foi criada. */
+  conta?: { id: string; criadaEm: number };
   /** Tela de entrada: saiu da conta, ou ainda não entrou nenhuma vez (desktop). */
   signedOut?: boolean; welcomed?: boolean;
   signIn: (id: string) => void;
@@ -82,7 +84,11 @@ export type ChatThread = { at: number; title: string; msgs: ChatMsg[] };
 export type LibItem = { id: string; at: number; name: string; thumb?: string; nodes: TramaNode[]; edges: TramaEdge[] };
 
 const me = initials(config.user.name) || 'EU';
-const initial = config.demo
+/** Exemplos só na demonstração do navegador. No app instalado (beta e oficial) nunca há dado de exemplo. */
+export const COM_EXEMPLOS = config.demo && !desktop;
+/** Versão do formato salvo. A 2 (beta 0.39) começa cada computador numa conta nova, com id próprio. */
+const VERSAO_DADOS = 2;
+const initial = COM_EXEMPLOS
   ? { people: SEED_PEOPLE, me: SEED_ME, spaces: SEED_SPACES, boards: SEED_BOARDS, activity: SEED_ACTIVITY }
   : { people: { [me]: { name: config.user.name } }, me, spaces: [] as Space[], boards: {} as Record<string, Board>, activity: [] as Activity[] };
 
@@ -96,6 +102,11 @@ const storage: StateStorage = bridge
   }
   : localStorage;
 
+/** Id da conta: aleatório, sem nada da pessoa nem do computador. */
+export function novaConta() {
+  const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  return { id, criadaEm: Date.now() };
+}
 const now = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const newId = (base: string) => base + '-' + Math.random().toString(36).slice(2, 8);
 
@@ -163,7 +174,7 @@ export const useTrama = create<State>()(
         delete people[id];
         return { people };
       }),
-      signIn: (id) => set((s) => ({ owner: s.owner ?? s.me, me: s.people[id] ? id : s.me, signedOut: false, welcomed: true })),
+      signIn: (id) => set((s) => ({ owner: s.owner ?? s.me, me: s.people[id] ? id : s.me, signedOut: false, welcomed: true, conta: s.conta ?? novaConta() })),
       signOut: () => set((s) => ({ owner: s.owner ?? s.me, signedOut: true })),
       setMyName: (name) => set((s) => ({ people: { ...s.people, [s.me]: { ...s.people[s.me], name } } })),
       setSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
@@ -205,6 +216,13 @@ export const useTrama = create<State>()(
     }),
     {
       name: `${config.name.toLowerCase().replace(/\W+/g, '-')}:v1`, storage: createJSONStorage(() => storage),
+      version: VERSAO_DADOS,
+      // Beta 0.39: os dados de antes eram de teste. No app instalado, o formato antigo vira uma conta nova
+      // (a cópia de segurança da abertura, em backups/, guarda o que havia). Na demonstração do navegador, segue igual.
+      migrate: (antigo, versao) => {
+        if (versao < 2 && desktop) return {} as State; // os dados soltos do navegador interno, só o preload limpa (e só na conta nova)
+        return antigo as State;
+      },
       // Trabalho de novelo que ficou "rodando" quando o app fechou não volta sozinho: vira revisão (se mudou algo) ou parado.
       onRehydrateStorage: () => (s) => {
         // Um trabalho mudou o quadro se ele ou alguém da equipe dele (em qualquer nível) mudou.

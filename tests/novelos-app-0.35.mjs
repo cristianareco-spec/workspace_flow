@@ -28,6 +28,8 @@ try {
   await page.waitForSelector('.nv-oficios');
   r.motores = await page.locator('.nv-motores, .nv-faixa').first().innerText().catch(() => '');
   ok(/Claude/.test(r.motores) && /Codex/.test(r.motores) && /Gemini/.test(r.motores), 'faixa de motores incompleta: ' + r.motores);
+  // 0.39: a pelúcia 3D carrega sob demanda; espera ela chegar antes de contar
+  await page.waitForFunction(() => document.querySelectorAll('canvas.nv-pelucia').length >= 5, null, { timeout: 15000 }).catch(() => {});
   r.pelucias = await page.locator('canvas.nv-pelucia').count();
   ok(r.pelucias >= 5, 'bichinhos de pelúcia não foram desenhados: ' + r.pelucias);
   // o canvas tem desenho de verdade (não está vazio)

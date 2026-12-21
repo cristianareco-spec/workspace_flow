@@ -48,10 +48,29 @@ const MCP_INFO = path.join(DATA, 'mcp.json');
 const UPDATING = path.join(DATA, 'atualizando');
 try { fs.rmSync(UPDATING, { force: true }); } catch { /* sem marca */ }
 for (const d of [FILES, BACKUPS]) fs.mkdirSync(d, { recursive: true });
+// Beta 0.39: conta nova por computador. Dados no formato antigo (antes da versão 2) eram de teste:
+// vão inteiros para backups/ e o app começa do zero. A página limpa também o que guardou no navegador interno.
+let contaZerada = false;
+try {
+  if (fs.existsSync(STATE)) {
+    // Só zera se o arquivo for lido e estiver no formato antigo. Arquivo vazio ou corrompido (queda de energia) não zera nada.
+    let v = -1;
+    try { v = Number(JSON.parse(fs.readFileSync(STATE, 'utf8'))?.version) || 0; } catch { v = -1; }
+    if (v >= 0 && v < 2) {
+      fs.copyFileSync(STATE, path.join(BACKUPS, `antes-da-conta-nova-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.json`));
+      fs.rmSync(STATE, { force: true });
+      contaZerada = true;
+    }
+  } else if (!fs.existsSync(path.join(DATA, 'conta-nova'))) contaZerada = true; // instalação nova: o navegador interno também começa limpo
+  if (contaZerada) fs.writeFileSync(path.join(DATA, 'conta-nova'), new Date().toISOString());
+} catch { /* sem permissão no disco: segue com o que houver */ }
+ipcMain.on('state:zerado', (e) => { e.returnValue = contaZerada; contaZerada = false; });
 
 function writeAtomic(file, data) {
   const tmp = file + '.tmp';
-  fs.writeFileSync(tmp, data);
+  // grava, força a ida ao disco e só então troca: queda de energia não deixa dados.json vazio
+  const fd = fs.openSync(tmp, 'w');
+  try { fs.writeFileSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   fs.renameSync(tmp, file);
 }
 
@@ -79,17 +98,20 @@ function backupDaily() {
 }
 setInterval(() => { try { flush(); snapshot('hora', 24); } catch { /* ignora */ } }, 60 * 60 * 1000).unref();
 let restoring = false;
-ipcMain.handle('backup:list', () => fs.readdirSync(BACKUPS).filter((f) => f.endsWith('.json')).map((f) => {
+// Cópias do formato antigo (antes da conta nova da 0.39) ficam guardadas, mas não aparecem para restaurar:
+// o app zeraria a conta atual ao abrir uma delas.
+const versaoDe = (json) => { try { return Number(JSON.parse(json)?.version) || 0; } catch { return -1; } };
+ipcMain.handle('backup:list', () => fs.readdirSync(BACKUPS).filter((f) => f.endsWith('.json')).flatMap((f) => {
   const st = fs.statSync(path.join(BACKUPS, f));
-  let spaces = null;
-  try { spaces = JSON.parse(fs.readFileSync(path.join(BACKUPS, f), 'utf8'))?.state?.spaces?.length ?? null; } catch { /* arquivo inválido */ }
-  return { file: f, at: st.mtimeMs, size: st.size, spaces };
+  let spaces = null, v = -1;
+  try { const j = JSON.parse(fs.readFileSync(path.join(BACKUPS, f), 'utf8')); v = Number(j?.version) || 0; spaces = j?.state?.spaces?.length ?? null; } catch { /* arquivo inválido */ }
+  return v >= 2 ? [{ file: f, at: st.mtimeMs, size: st.size, spaces }] : [];
 }).sort((a, b) => b.at - a.at));
 ipcMain.handle('backup:now', () => { flush(); snapshot('manual', 20); return true; });
 ipcMain.handle('backup:restore', (e, file) => {
   const src = path.join(BACKUPS, path.basename(file));
   const json = fs.readFileSync(src, 'utf8');
-  JSON.parse(json); // não restaura arquivo corrompido
+  if (versaoDe(json) < 2) throw new Error('Esta cópia é de antes da conta nova e não pode ser restaurada.'); // também barra arquivo corrompido
   flush();
   snapshot('antes-de-restaurar', 10);
   restoring = true;

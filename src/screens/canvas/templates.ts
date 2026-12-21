@@ -10,6 +10,9 @@ import { TEMPLATES_GESTAO } from './templatesGestao';
 import { TEMPLATES_AUTO } from './templatesAuto';
 import { TEMPLATES_VENDAS } from './templatesVendas';
 import { TEMPLATES_PIPES } from './templatesPipes';
+import { config } from '../../config';
+import { desktop } from '../../platform';
+import { semDadosDeExemplo } from './semExemplos';
 
 /**
  * Modelos prontos: escritos no mesmo formato das ferramentas da IA (tipo, ref, raia, x_m...),
@@ -589,7 +592,9 @@ export const TEMPLATES: Template[] = [
 ];
 
 /** Monta o modelo na origem (0, 0): nós em coordenadas do quadro e ligações. */
+/** Só a demonstração web traz os modelos com dados de exemplo. */
+const COM_DADOS_DE_EXEMPLO = config.demo && !desktop;
 export function buildTemplate(tp: Template): { nodes: TramaNode[]; edges: TramaEdge[] } {
-  const r = buildElements([], tp.els, tp.links, { mode: tp.mode, gap: tp.gap, origin: { x: 0, y: 0 } });
+  const r = buildElements([], COM_DADOS_DE_EXEMPLO ? tp.els : semDadosDeExemplo(tp.els), tp.links, { mode: tp.mode, gap: tp.gap, origin: { x: 0, y: 0 } });
   return { nodes: r.created, edges: r.edges };
 }

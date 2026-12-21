@@ -104,11 +104,14 @@ export function MinhaConta() {
   const [msg, setMsg] = useState('');
   const settings = useTrama((s) => s.settings);
   const setSettings = useTrama((s) => s.setSettings);
-  const refresh = () => desktop?.agents.status().then(setList).catch((e) => setMsg(errText(e)));
+  const [procurando, setProcurando] = useState(false);
+  const refresh = (forcar?: boolean) => desktop?.agents.status(forcar).then(setList).catch((e) => setMsg(errText(e)));
+  const procurar = async () => { setProcurando(true); setMsg(''); try { await refresh(true); } finally { setProcurando(false); } };
   useEffect(() => {
     refresh();
-    window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
+    const f = () => refresh();
+    window.addEventListener('focus', f);
+    return () => window.removeEventListener('focus', f);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="cfg-sec">
@@ -133,9 +136,13 @@ export function MinhaConta() {
                     {ready && settings.chatVia !== a.id && <button className="btn" onClick={() => setSettings({ chatVia: a.id })}>Usar no chat</button>}
                     {ready && settings.chatVia === a.id && <button className="btn g" onClick={() => setSettings({ chatVia: undefined })}>Voltar à chave de API</button>}
                     {a.installed && <button className="btn g" onClick={() => { desktop!.agents.login(a.id).catch((e) => setMsg(errText(e))); }}>Trocar de conta</button>}
+                    {!a.installed && <button className="btn g" onClick={() => { desktop!.agents.escolher(a.id).then((f) => { if (f) { setMsg('Programa guardado. O trama vai usar este.'); void refresh(true); } }).catch((e) => setMsg(errText(e))); }} title="Se você sabe onde o programa está, aponte o arquivo">Escolher o programa</button>}
+                    {!ready && <button className="btn g" disabled={procurando} onClick={() => void procurar()} title="Já instalou ou entrou? Procura de novo neste computador">{procurando ? 'Procurando…' : 'Procurar de novo'}</button>}
                   </div>
                 </div>
                 <div className="kv">
+                  <span className="t3">Neste computador</span>
+                  <span className={a.installed ? 'mono t3 ell' : 't2'} title={a.path}>{a.installed ? a.path : 'Não achamos o programa. Se você já instalou, use "Procurar de novo".'}{a.installed && !a.loggedIn ? ' · falta entrar na conta' : ''}</span>
                   <span className="t3">Plano</span><span className="t2">{h.plan}</span>
                   <span className="t3">Créditos e limites</span><span className="t2">O uso sai do seu plano. Cada resposta mostra o consumo; o saldo fica em <a href={h.site} target="_blank" rel="noreferrer">{h.site.replace('https://', '')}</a>.</span>
                   <span className="t3">O que a IA pode fazer</span><span className="t2">Ler e desenhar no trama (servidor MCP do trama) e usar os servidores MCP que você ligar. Sem acesso a comandos nem aos seus arquivos.</span>

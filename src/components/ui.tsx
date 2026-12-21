@@ -40,7 +40,6 @@ export function HealthTag({ health, children }: { health: Health; children?: Rea
   const h = HEALTH[health];
   return (
     <span className="health" style={{ color: h.color, background: h.bg }}>
-      <span className="dot" />
       {health}
       {children}
     </span>
