@@ -8,7 +8,8 @@ const out = process.argv[2];
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const r = {};
 const b = await chromium.launch();
-const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: out ? 2 : 1 });
+const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: out ? 2 : 1, reducedMotion: 'reduce' });
+ctx.setDefaultTimeout(15000);
 const foto = async (p, n) => { if (!out) return; await p.waitForSelector('.abertura', { state: 'detached', timeout: 8000 }).catch(() => {}); await p.waitForTimeout(400); await p.screenshot({ path: `${out}/${n}.png` }); };
 
 // A) Sem o app do computador: cria um espaço com pipes (fica no localStorage).
@@ -73,18 +74,48 @@ await p.waitForSelector('.nv-oficios', { timeout: 8000 });
 r.faixa = await p.locator('.nv-motor').first().innerText();
 ok(/Claude Code/.test(r.faixa) && /resta 58%/.test(r.faixa), 'faixa do Claude com percentual: ' + r.faixa);
 ok(/58/.test(await p.locator('.nv-anel').first().textContent()), 'anel com 58');
-await foto(p, 'novelos-01-contratar');
+await foto(p, 'novelos-01-pagina');
 
-// Contratar e personalizar
-await p.locator('.nv-oficio', { hasText: 'Despachante' }).getByRole('button', { name: 'Contratar' }).click();
-const jan = p.getByRole('dialog', { name: /Contratar/ });
+// Criar do zero: os poderes mudam o guia e o nível (e fechar não salva nada)
+await p.getByRole('button', { name: 'Criar novelo' }).first().click();
+const z = p.getByRole('dialog', { name: 'Criar um novelo' });
+await z.getByRole('button', { name: /Do zero/ }).click();
+await z.getByRole('button', { name: 'Continuar' }).click();
+ok(await z.getByRole('button', { name: 'Continuar' }).isDisabled(), 'sem nome não continua');
+await z.getByLabel('Nome').fill('Bolota');
+await z.getByRole('button', { name: /Organizar o quadro/ }).click();
+await z.getByRole('button', { name: 'Continuar' }).click();
+r.nivel0 = await z.locator('.nv-guia header b').innerText();
+await z.getByRole('checkbox', { name: /^Criar no quadro/ }).check();
+r.nivel1 = await z.locator('.nv-guia header b').innerText();
+await z.getByRole('checkbox', { name: /^Ler páginas e telas/ }).check();
+r.nivel2 = await z.locator('.nv-guia header b').innerText();
+r.guiaPede = await z.locator('.nv-guia .pede').innerText();
+ok(r.nivel0 === 'Observador' && r.nivel1 === 'Construtor' && r.nivel2 === 'Operador', `níveis ${r.nivel0}/${r.nivel1}/${r.nivel2}`);
+ok(/Ler páginas e telas/.test(r.guiaPede), 'guia diz que web pede confirmação');
+ok(await z.getByRole('checkbox', { name: /^Ler o trama/ }).isDisabled(), 'ler é fixo');
+await foto(p, 'novelos-02-poderes');
+await z.getByRole('button', { name: 'Fechar' }).click();
+await p.waitForTimeout(300);
+ok(!(await p.locator('.nv-membro').count()), 'fechar não cria');
+
+// Criar a partir do modelo Despachante e personalizar
+await p.getByRole('button', { name: 'Usar o modelo Despachante' }).click();
+const jan = p.getByRole('dialog', { name: 'Criar um novelo' });
 await jan.getByRole('button', { name: 'Verde' }).click();
 await jan.getByRole('button', { name: /Óculos/ }).click();
 await jan.getByRole('radio', { name: 'Peludão' }).click();
+await foto(p, 'novelos-03-aparencia');
+await jan.getByRole('button', { name: 'Continuar' }).click();
 await jan.getByLabel('Nome').fill('Zé do Pipe');
-r.permApagar = await jan.getByText('Apagar, perguntando item por item').count();
-await foto(p, 'novelos-02-personalizar');
-await jan.getByRole('button', { name: 'Contratar', exact: true }).click();
+await jan.getByRole('button', { name: 'Continuar' }).click();
+r.permApagar = await jan.getByRole('checkbox', { name: /^Apagar/ }).isChecked();
+ok(!r.permApagar, 'modelo começa sem apagar');
+ok(/Apagar/.test(await jan.locator('.nv-guia .nunca').innerText()), 'guia lista apagar em Nunca faz');
+await jan.getByRole('button', { name: 'Continuar' }).click();
+await jan.getByRole('button', { name: 'Continuar' }).click();
+await foto(p, 'novelos-04-pronto');
+await jan.getByRole('button', { name: 'Criar novelo', exact: true }).click();
 await p.waitForTimeout(300);
 r.membro = await p.locator('.nv-membro b').first().innerText();
 ok(r.membro === 'Zé do Pipe', 'membro na equipe: ' + r.membro);
@@ -121,7 +152,7 @@ r.tracejado = await p.evaluate(() => { const st = document.querySelector('style[
 ok(r.tracejado === 'dashed', 'nó tracejado de verdade: ' + r.tracejado);
 ok(await p.locator('.nv-barra-it').count() === 1, 'barra de revisão no quadro');
 ok(/Relatório/.test(await card.locator('.nv-relatorio').innerText()), 'relatório no card');
-await foto(p, 'novelos-03-revisar');
+await foto(p, 'novelos-05-revisar');
 await card.getByRole('button', { name: 'Desfazer tudo' }).click();
 await p.waitForTimeout(500);
 r.nos2 = await p.locator('.react-flow__node').count();
@@ -133,7 +164,8 @@ ok(!(await p.locator('style[data-novelos]').count()), 'prévia some depois de de
 await p.goto('http://localhost:4173/novelos');
 await p.getByRole('button', { name: 'Personalizar' }).click();
 const jan2 = p.getByRole('dialog', { name: /Personalizar/ });
-await jan2.getByText('Apagar, perguntando item por item').click();
+await jan2.getByRole('button', { name: /Poderes/ }).click();
+await jan2.getByRole('checkbox', { name: /^Apagar/ }).check();
 await jan2.getByRole('button', { name: 'Salvar' }).click();
 await p.getByRole('button', { name: 'Abrir' }).first().click();
 await p.waitForSelector('.nv-el', { timeout: 8000 });
@@ -145,7 +177,7 @@ await p.locator('.nv-el').getByLabel(/Pedido para/).press('Enter');
 await p.waitForSelector('.nv-pergunta', { timeout: 10000 });
 r.pergunta = await p.locator('.nv-pergunta').innerText();
 ok(/apagar 1 elemento/.test(r.pergunta), 'pergunta antes de apagar: ' + r.pergunta);
-await foto(p, 'novelos-04-pergunta');
+await foto(p, 'novelos-06-pergunta');
 await p.locator('.nv-pergunta').getByRole('button', { name: 'Permitir' }).click();
 await p.waitForSelector('.nv-el .nv-st.st-revisao', { timeout: 10000 });
 const reqB = await p.evaluate(() => window.__reqs.at(-1));
@@ -161,6 +193,7 @@ ok(!(await p.locator('style[data-novelos]').count()), 'tracejado some ao aprovar
 await p.goto('http://localhost:4173/novelos');
 await p.getByRole('button', { name: 'Personalizar' }).click();
 const jan3 = p.getByRole('dialog', { name: /Personalizar/ });
+await jan3.getByRole('button', { name: /Onde e quanto/ }).click();
 await jan3.getByRole('radio', { name: /Chave de API/ }).click();
 await jan3.getByRole('button', { name: 'Salvar' }).click();
 await p.evaluate(() => {
@@ -183,13 +216,13 @@ ok(chats.length === 3, 'três rodadas com a IA: ' + chats.length);
 ok(chats[0].ferramentas.includes('criar_elementos') && !chats[0].ferramentas.includes('rodar_projeto'), 'API: só as ferramentas do contrato');
 r.passos = await p.locator('.nv-passos li').allInnerTexts();
 ok(r.passos.some((x) => /não libera "rodar_projeto"/.test(x)), 'rodar projeto negado: ' + r.passos.join(' | '));
-await foto(p, 'novelos-05-chave');
+await foto(p, 'novelos-07-chave');
 
 // Ficha
 await p.goto('http://localhost:4173/novelos');
 r.ficha = await p.locator('.nv-ficha').innerText();
 ok(/Trabalhos\s*3/i.test(r.ficha) && /50%/.test(r.ficha), 'ficha: ' + r.ficha.replace(/\s+/g, ' '));
-await foto(p, 'novelos-06-ficha');
+await foto(p, 'novelos-08-ficha');
 
 console.log(JSON.stringify(r));
 await b.close();

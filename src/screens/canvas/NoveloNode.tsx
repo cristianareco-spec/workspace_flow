@@ -10,7 +10,7 @@ import { NoveloAvatar, type HumorNovelo } from '../../components/NoveloAvatar';
 import { MotorLogo } from '../../components/NoveloUI';
 import { notify } from '../../components/Notice';
 import { useTrama } from '../../data/store';
-import { MARCA_BOT, oficio, resumir, type Trabalho } from '../../data/novelos';
+import { MARCA_BOT, oficio, resumir, type Trabalho , poderesDe, poder, guiaDe } from '../../data/novelos';
 import { aprovar, comecar, desfazerTrabalho, NOME_AGENTE, pararTrabalho, responder, useFalaNovelo } from '../../ai/novelos';
 import type { AgentId } from '../../platform';
 import { useCanvasActions } from './context';
@@ -67,7 +67,7 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
         <NoveloAvatar a={n.avatar} tam={58} humor={humor} titulo={n.nome} />
         <div className="nv-el-nome">
           <b className="ell">{n.nome}</b>
-          <span className="t3">{o.nome}</span>
+          <span className="t3">{o.id === 'proprio' ? guiaDe(n).nomeNivel : o.nome}</span>
           {atual && <span className={`nv-st st-${atual.status}`}>{ROTULO[atual.status]}</span>}
         </div>
         {motor && (motor === 'claude' || motor === 'codex' || motor === 'gemini') && <span className="nv-el-motor" title={`Rodando com ${NOME_AGENTE[motor]} (sua assinatura)`}><MotorLogo a={motor} size={16} /></span>}
@@ -76,7 +76,7 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
       <div className="nv-el-corpo nowheel">
         {!atual && <div className="nv-el-dica">
           <p>Peça um trabalho completo. Eu leio o quadro, faço em passos e deixo tudo tracejado para você aprovar.</p>
-          {o.exemplos.map((e) => <button key={e} className="nv-ex nodrag" onClick={() => setPedido(e)}>{e}</button>)}
+          {(o.exemplos.length ? o.exemplos : poderesDe(n).map((id) => poder(id)!.exemplos[0]).filter((e, i) => i > 0 && e).slice(0, 2).concat(poderesDe(n).length <= 1 ? [poder('ler')!.exemplos[0]] : [])).map((e) => <button key={e} className="nv-ex nodrag" onClick={() => setPedido(e)}>{e}</button>)}
         </div>}
         {atual && <>
           <p className="nv-el-pedido">“{atual.pedido}”</p>

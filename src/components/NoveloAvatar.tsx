@@ -3,7 +3,8 @@
  * Cor só da paleta da marca (classes pc-*). Estados: parado (respira e pisca), trabalhando (pula de leve
  * e o pelo balança), feliz (dá um pulinho), esperando (olha para o lado). Sem animação quando a pessoa pede menos movimento.
  */
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { montarPelucia, temPelucia } from '../three/pelucia';
 import type { Avatar } from '../data/novelos';
 
 export type HumorNovelo = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste';
@@ -70,7 +71,8 @@ function Acessorio({ a }: { a: Avatar['acessorio'] }) {
   }
 }
 
-export const NoveloAvatar = memo(function NoveloAvatar({ a, tam = 64, humor = 'parado', titulo }: { a: Avatar; tam?: number; humor?: HumorNovelo; titulo?: string }) {
+/** Desenho em SVG: usado quando não há WebGL (e nas miniaturas de impressão). */
+export const NoveloAvatarSvg = memo(function NoveloAvatarSvg({ a, tam = 64, humor = 'parado', titulo }: { a: Avatar; tam?: number; humor?: HumorNovelo; titulo?: string }) {
   const comp = [6, 9, 13][a.comprimento - 1];
   const pelo = useMemo(() => ({ fundo: fios(54, 26, comp + 3, 1.4), frente: fios(46, 22, comp, 1.8, 0.5), brilho: fios(14, 14, comp * 0.6, 1.2, 0.25) }), [comp]);
   return (
@@ -89,5 +91,31 @@ export const NoveloAvatar = memo(function NoveloAvatar({ a, tam = 64, humor = 'p
         <Acessorio a={a.acessorio} />
       </g>
     </svg>
+  );
+});
+
+type Props = { a: Avatar; tam?: number; humor?: HumorNovelo; titulo?: string };
+/**
+ * O novelo de pelúcia em 3D (pelo de verdade, olhos que seguem o mouse, pisca e muda de humor).
+ * Sem WebGL, cai para o desenho em SVG. As classes nv-av e pc-{pelo} ficam iguais nos dois.
+ */
+export const NoveloAvatar = memo(function NoveloAvatar({ a, tam = 64, humor = 'parado', titulo }: Props) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const viva = useRef<ReturnType<typeof montarPelucia>>(null);
+  const [svg, setSvg] = useState(() => !temPelucia());
+  const chave = `${a.pelo}|${a.comprimento}|${a.olhos}|${a.acessorio}|${a.topete}|${a.bochecha}|${tam}`;
+  useEffect(() => {
+    if (svg || !ref.current) return;
+    const v = montarPelucia(ref.current, a, tam, humor);
+    if (!v) { setSvg(true); return; }
+    viva.current = v;
+    return () => { v.soltar(); viva.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave, svg]);
+  useEffect(() => { viva.current?.humor(humor); }, [humor]);
+  if (svg) return <NoveloAvatarSvg a={a} tam={tam} humor={humor} titulo={titulo} />;
+  return (
+    <canvas ref={ref} className={`nv-av nv-pelucia pc-${a.pelo} h-${humor}`} style={{ width: tam, height: tam }}
+      role="img" aria-label={titulo ?? 'Novelo'} onPointerEnter={() => viva.current?.oba()} />
   );
 });

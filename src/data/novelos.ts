@@ -32,13 +32,20 @@ export const RISCO: Record<string, Risco> = {
   criar_espaco: 'fora',
 };
 
-export type OficioId = 'despachante' | 'corretor' | 'garimpeiro' | 'mestre' | 'fiscal' | 'plantonista';
+export type OficioId = 'proprio' | 'despachante' | 'corretor' | 'garimpeiro' | 'mestre' | 'fiscal' | 'plantonista';
 export type Oficio = { id: OficioId; nome: string; faz: string; ferramentas: string[]; avatar: Avatar; pronto: boolean; sistema: string; exemplos: string[] };
 
 const BASE = ['listar_espacos', 'ler_quadro'];
 /** Só aparecem com o contrato "todo o trama" (e pedem confirmação). */
 const FORA = ['criar_espaco'];
 export const OFICIOS: Oficio[] = [
+  {
+    id: 'proprio', nome: 'Sob medida', faz: 'Criado do zero por você: você escolhe a função, o jeito e cada poder.', pronto: true,
+    ferramentas: [...BASE, 'ler_material'],
+    avatar: { pelo: 'rosa', comprimento: 2, olhos: 'brilho', acessorio: 'nenhum', topete: 'cacho', bochecha: true },
+    sistema: 'Você foi criado sob medida pela pessoa. A sua função está descrita abaixo: siga-a, use só as ferramentas liberadas e explique o que fez.',
+    exemplos: [],
+  },
   {
     id: 'despachante', nome: 'Despachante', faz: 'Cuida dos pipes: move cards, cobra campos que faltam e destrava o processo.', pronto: true,
     ferramentas: [...BASE, 'ler_material', 'criar_elementos', 'editar_elementos', 'ligar_elementos', 'organizar', 'excluir_elementos', 'editar_espaco', 'desenhar_mapa', ...FORA],
@@ -108,6 +115,10 @@ export type Novelo = {
   maxPassos: number; maxTokens: number;
   /** Instrução extra escrita pela pessoa (o jeito da casa). */
   jeito?: string;
+  /** Para que ele serve, nas palavras de quem criou. */
+  funcao?: string;
+  /** Ferramentas escolhidas na criação (poderes). Sem isso, valem as do ofício. */
+  poderes?: string[];
   /** Para quem ele pode passar parte do trabalho (fase 2). */
   equipe?: string[];
   criadoEm: number; por?: string;
@@ -137,6 +148,11 @@ export function normNovelo(n0: unknown): Novelo | null {
   const id = txt(n.id, 40);
   if (!of || !id) return null;
   const p = (n.perm ?? {}) as Record<string, unknown>;
+  // Poderes escolhidos: só ferramentas que existem; o Fiscal continua só lendo (é ele quem revisa os outros).
+  const poderes = Array.isArray(n.poderes)
+    ? [...new Set([...BASE, ...n.poderes.map(String)])].filter((f) => RISCO[f] && (of.id !== 'fiscal' || RISCO[f] === 'leitura'))
+    : undefined;
+  const lista = poderes ?? of.ferramentas;
   return {
     id, oficio: of.id, nome: txt(n.nome, 40) || `${MARCA_BOT.Um} ${of.nome}`, avatar: normAvatar(n.avatar, of.avatar),
     espacos: (Array.isArray(n.espacos) ? n.espacos : []).map((x) => txt(x, 60)).filter(Boolean).slice(0, 50),
@@ -144,12 +160,14 @@ export function normNovelo(n0: unknown): Novelo | null {
     perm: {
       escrever: p.escrever !== false,
       apagar: p.apagar === 'perguntar' ? 'perguntar' : 'nunca',
-      web: p.web === true && of.ferramentas.includes('capturar_pagina'),
-      codigo: p.codigo === 'perguntar' && of.ferramentas.includes('editar_codigo') ? 'perguntar' : 'nunca',
+      web: p.web === true && lista.some((f) => RISCO[f] === 'externo'),
+      codigo: p.codigo === 'perguntar' && lista.some((f) => RISCO[f] === 'codigo') ? 'perguntar' : 'nunca',
     },
     maxPassos: clamp(n.maxPassos, PASSOS.min, PASSOS.max, PASSOS.padrao),
     maxTokens: clamp(n.maxTokens, TOKENS.min, TOKENS.max, TOKENS.padrao),
     ...(txt(n.jeito, 1200) ? { jeito: txt(n.jeito, 1200) } : {}),
+    ...(txt(n.funcao, 400) ? { funcao: txt(n.funcao, 400) } : {}),
+    ...(poderes ? { poderes } : {}),
     ...(Array.isArray(n.equipe) ? { equipe: n.equipe.map((x) => txt(x, 40)).filter((x) => x && x !== id).slice(0, 8) } : {}),
     criadoEm: Number(n.criadoEm) || 0, ...(n.por ? { por: txt(n.por, 60) } : {}),
   };
@@ -163,18 +181,102 @@ export function contratar(of: OficioId, id: string, agora: number, por?: string)
 
 /** Ferramentas que o novelo pode pedir (as que o contrato desliga nem aparecem para a IA). */
 export function ferramentasDe(n: Novelo): string[] {
+  return liberadas(n).filter((f) => RISCO[f] !== 'fora' || n.espacos.includes(TODO_TRAMA));
+}
+/** O que o contrato libera, sem olhar o alcance (para o guia mostrar o poder escolhido). */
+function liberadas(n: Novelo): string[] {
   const o = oficio(n.oficio);
   if (!o) return [];
-  return o.ferramentas.filter((f) => {
+  return (n.poderes ?? o.ferramentas).filter((f) => {
     const r = RISCO[f];
     if (!r) return false;
     if (r === 'escrita') return n.perm.escrever;
     if (r === 'apagar') return n.perm.escrever && n.perm.apagar !== 'nunca';
     if (r === 'externo') return n.perm.web;
     if (r === 'codigo') return n.perm.codigo !== 'nunca';
-    if (r === 'fora') return n.perm.escrever && n.espacos.includes(TODO_TRAMA);
+    if (r === 'fora') return n.perm.escrever;
     return true;
   });
+}
+
+/* ---------- Poderes: o que um novelo criado do zero pode fazer ---------- */
+export type PoderId = 'ler' | 'construir' | 'editar' | 'planos' | 'apagar' | 'web' | 'lercodigo' | 'codigo' | 'espacos';
+export type Poder = {
+  id: PoderId; nome: string; icone: string; ferramentas: string[];
+  /** O que ele passa a fazer no workspace. */
+  faz: string; exemplos: string[];
+  /** Como o trama protege você neste poder. */
+  seguranca: string;
+  /** 0 só lê · 1 muda com prévia e desfazer · 2 pede a sua confirmação a cada vez. */
+  nivel: 0 | 1 | 2; fixo?: boolean;
+};
+export const PODERES: Poder[] = [
+  { id: 'ler', nome: 'Ler o trama', icone: 'search', fixo: true, nivel: 0, ferramentas: ['listar_espacos', 'ler_quadro', 'ler_material'],
+    faz: 'Lê espaços, quadros, etapas, pipes, CRM e os materiais anexados.', exemplos: ['Resuma o que está parado neste quadro', 'Liste os leads sem próximo passo'],
+    seguranca: 'Só lê. Senhas e chaves do cofre nunca passam por ele.' },
+  { id: 'construir', nome: 'Criar no quadro', icone: 'plus', nivel: 1, ferramentas: ['criar_elementos', 'ligar_elementos', 'desenhar_mapa', 'mostrar_na_tela'],
+    faz: 'Cria notas, cards, tabelas, documentos, diagramas e setas.', exemplos: ['Desenhe o fluxo de onboarding', 'Monte um checklist da entrega'],
+    seguranca: 'Tudo aparece tracejado. Você aprova ou desfaz o trabalho inteiro.' },
+  { id: 'editar', nome: 'Editar e mover', icone: 'pen', nivel: 1, ferramentas: ['editar_elementos', 'organizar', 'editar_espaco'],
+    faz: 'Muda textos e campos, move cards entre fases dos pipes (passando pelas regras) e organiza o layout.', exemplos: ['Mova para Proposta os leads com valor', 'Arrume o quadro em colunas'],
+    seguranca: 'Cada mudança fica tracejada e volta com Desfazer, sem passar por cima do que você mexeu depois.' },
+  { id: 'planos', nome: 'Planos e relatórios', icone: 'target', nivel: 1, ferramentas: ['montar_estrategia_marketing', 'registrar_investigacao', 'registrar_achado_qa'],
+    faz: 'Monta estratégia de marketing, registra investigações e achados de QA no quadro.', exemplos: ['Monte a estratégia de lançamento', 'Registre o bug que achamos hoje'],
+    seguranca: 'Escreve só dentro do trama, com prévia e desfazer.' },
+  { id: 'apagar', nome: 'Apagar', icone: 'trash', nivel: 2, ferramentas: ['excluir_elementos'],
+    faz: 'Remove elementos que não servem mais.', exemplos: ['Apague as notas de teste'],
+    seguranca: 'Pede a sua confirmação toda vez, dizendo quantos itens.' },
+  { id: 'web', nome: 'Ler páginas e telas', icone: 'globe', nivel: 2, ferramentas: ['capturar_pagina', 'ler_tela', 'explicar_tela'],
+    faz: 'Lê páginas da internet e as telas dos seus sistemas que você abriu no trama.', exemplos: ['Leia a página de preços do concorrente e compare'],
+    seguranca: 'O que vem de fora é tratado só como dado. Depois de ler, cada mudança no quadro pede a sua confirmação.' },
+  { id: 'lercodigo', nome: 'Ler código', icone: 'doc', nivel: 0, ferramentas: ['listar_arquivos', 'ler_codigo', 'buscar_codigo'],
+    faz: 'Lê e busca nos projetos de código ligados aos espaços.', exemplos: ['Explique como funciona o login deste projeto'],
+    seguranca: 'Só lê.' },
+  { id: 'codigo', nome: 'Editar código e rodar', icone: 'terminal', nivel: 2, ferramentas: ['editar_codigo', 'rodar_projeto'],
+    faz: 'Edita arquivos do projeto e roda os comandos do projeto.', exemplos: ['Corrija o texto do botão de entrar'],
+    seguranca: 'Pergunta antes de cada arquivo e de cada vez que for rodar.' },
+  { id: 'espacos', nome: 'Criar espaços', icone: 'grid', nivel: 2, ferramentas: ['criar_espaco'],
+    faz: 'Propõe espaços novos quando o trabalho pede.', exemplos: ['Crie um espaço para o projeto do cliente novo'],
+    seguranca: 'Só com o alcance "Todo o trama", e sempre com a sua confirmação.' },
+];
+export const poder = (id: string) => PODERES.find((p) => p.id === id);
+
+/** Poderes ligados de um novelo (o que o contrato libera, sem olhar o alcance). */
+export function poderesDe(n: Novelo): PoderId[] {
+  const l = new Set(liberadas(n));
+  return PODERES.filter((p) => p.fixo || p.ferramentas.some((f) => l.has(f))).map((p) => p.id);
+}
+
+/** Liga exatamente estes poderes: ferramentas e permissões andam juntas (uma não fica sem a outra). */
+export function aplicarPoderes(n: Novelo, ids: string[]): Novelo {
+  const sel = PODERES.filter((p) => p.fixo || ids.includes(p.id));
+  const tem = (id: PoderId) => sel.some((p) => p.id === id);
+  return normNovelo({
+    ...n,
+    poderes: sel.flatMap((p) => p.ferramentas),
+    perm: { escrever: sel.some((p) => p.ferramentas.some((f) => ['escrita', 'apagar', 'fora'].includes(RISCO[f]))), apagar: tem('apagar') ? 'perguntar' : 'nunca', web: tem('web'), codigo: tem('codigo') ? 'perguntar' : 'nunca' },
+  }) ?? n;
+}
+
+export const NIVEIS = ['Observador', 'Construtor', 'Operador', 'Engenheiro'] as const;
+/** O guia do novelo: o que ele faz sozinho, o que pede antes e o que nunca faz. */
+export function guiaDe(n: Novelo) {
+  const on = new Set(poderesDe(n));
+  const todo = n.espacos.includes(TODO_TRAMA);
+  const pode: string[] = [], pede: string[] = [], nunca: string[] = [];
+  for (const p of PODERES) {
+    if (!on.has(p.id)) { nunca.push(p.nome); continue; }
+    if (p.nivel < 2) pode.push(p.faz);
+    else pede.push(p.id === 'espacos' && !todo ? `${p.nome} (só vale com o alcance Todo o trama)` : `${p.nome}: ${p.seguranca}`);
+  }
+  nunca.push('Mexer no card de outro ' + MARCA_BOT.um, 'Ver senhas e chaves do cofre', 'Trabalhar fora do alcance que você deu');
+  const nivel = on.has('codigo') ? 3 : on.has('apagar') || on.has('web') || on.has('espacos') ? 2 : on.has('construir') || on.has('editar') || on.has('planos') ? 1 : 0;
+  return { pode, pede, nunca, nivel, nomeNivel: NIVEIS[nivel] };
+}
+
+/** Novelo novo criado do zero: só lê até você ligar os poderes. */
+export function criarDoZero(id: string, agora: number, por?: string): Novelo {
+  return aplicarPoderes({ ...contratar('proprio', id, agora, por), nome: '' }, []);
 }
 
 /* ---------- A trava ---------- */
@@ -369,6 +471,7 @@ export function sistemaDe(n: Novelo, base: string, espaco: { id: string; nome: s
     base,
     `\n\n# Você agora é ${n.nome}, um ${MARCA_BOT.um} do trama (ofício: ${o.nome}).`,
     o.sistema,
+    n.funcao ? `\nSua função (nas palavras de quem criou você):\n${n.funcao}` : '',
     n.jeito ? `\nJeito da casa (escrito pela pessoa que contratou você):\n${n.jeito}` : '',
     `\n## Como você trabalha`,
     `- Você recebe um trabalho e o executa sozinho, do começo ao fim, usando as ferramentas. Comece lendo o quadro (ler_quadro) do espaço "${espaco.nome}" (espaco_id ${espaco.id}).`,

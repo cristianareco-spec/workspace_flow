@@ -9,10 +9,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PageHeader, Shell } from '../components/Shell';
 import { Icon } from '../components/ui';
 import { NoveloAvatar } from '../components/NoveloAvatar';
-import { EditorAvatar, FaixaMotores, MOTOR_TXT, MotorLogo } from '../components/NoveloUI';
+import { FaixaMotores, MOTOR_TXT, MotorLogo } from '../components/NoveloUI';
+import { CriarNovelo } from '../components/CriarNovelo';
 import { notify } from '../components/Notice';
 import { useTrama } from '../data/store';
-import { contratar, ficha, MARCA_BOT, MOTORES, oficio, OFICIOS, PASSOS, resumir, TODO_TRAMA, type Novelo } from '../data/novelos';
+import { ficha, guiaDe, MARCA_BOT, oficio, OFICIOS, resumir, TODO_TRAMA, type Novelo, type OficioId } from '../data/novelos';
 import { desfazerTrabalho } from '../ai/novelos';
 import type { TramaNode } from '../data/types';
 
@@ -38,27 +39,21 @@ export default function Novelos() {
   const novelos = useTrama((s) => s.novelos);
   const trabalhos = useTrama((s) => s.trabalhos);
   const spaces = useTrama((s) => s.spaces);
-  const me = useTrama((s) => s.me);
-  const nome = useTrama((s) => s.people[s.me]?.name);
   const salvar = useTrama((s) => s.salvarNovelo);
   const demitir = useTrama((s) => s.demitirNovelo);
-  const [edit, setEdit] = useState<Novelo | null>(null);
+  const [edit, setEdit] = useState<Novelo | { modelo?: OficioId; id: string } | null>(null);
   const [levar, setLevar] = useState<string | null>(null);
   const navigate = useNavigate();
   const reduce = useReducedMotion();
   const recentes = useMemo(() => trabalhos.slice(0, 12), [trabalhos]);
 
-  const novo = (of: (typeof OFICIOS)[number]['id']) => {
-    const n = contratar(of, uid(), Date.now(), nome ?? me);
-    const iguais = novelos.filter((x) => x.oficio === of).length;
-    setEdit(iguais ? { ...n, nome: `${n.nome} ${iguais + 1}` } : n);
-  };
+  const novo = (modelo?: OficioId) => setEdit({ id: uid(), modelo });
 
   return (
     <Shell>
-      <PageHeader title={MARCA_BOT.Uns} />
+      <PageHeader title={MARCA_BOT.Uns} actions={<button className="btn p" onClick={() => novo()}><Icon name="plus" size={14} />Criar {MARCA_BOT.um}</button>} />
       <div className="nv-pg">
-        <p className="nv-intro">Bots de IA que trabalham no trama com a sua assinatura do Claude, do Codex ou do Gemini. Tudo o que um {MARCA_BOT.um} muda aparece tracejado no quadro, e você aprova ou desfaz o trabalho inteiro.</p>
+        <p className="nv-intro">Bichinhos de IA que você cria do zero e que trabalham no trama com a sua assinatura do Claude, do Codex ou do Gemini. Tudo o que um {MARCA_BOT.um} muda aparece tracejado no quadro, e você aprova ou desfaz o trabalho inteiro.</p>
         <FaixaMotores />
 
         {novelos.length > 0 && <>
@@ -73,7 +68,7 @@ export default function Novelos() {
                   <NoveloAvatar a={n.avatar} tam={76} humor={ativo ? 'trabalhando' : 'parado'} titulo={n.nome} />
                   <div className="nv-membro-txt">
                     <b>{n.nome}</b>
-                    <span className="t3">{o.nome} · {n.espacos.includes(TODO_TRAMA) ? 'todo o trama' : n.espacos.length ? `${n.espacos.length} espaços liberados` : 'onde for chamado'}</span>
+                    <span className="t3">{n.funcao ? n.funcao : o.nome} · {guiaDe(n).nomeNivel} · {n.espacos.includes(TODO_TRAMA) ? 'todo o trama' : n.espacos.length ? `${n.espacos.length} espaços liberados` : 'onde for chamado'}</span>
                     <span className="nv-motor-mini"><MotorLogo a={n.motor === 'auto' ? 'claude' : n.motor} size={13} />{MOTOR_TXT[n.motor]}</span>
                     <dl className="nv-ficha">
                       <div><dt>Trabalhos</dt><dd>{f.trabalhos}</dd></div>
@@ -94,14 +89,20 @@ export default function Novelos() {
           </div>
         </>}
 
-        <h2 className="nv-h2">Contratar</h2>
+        <h2 className="nv-h2">Criar</h2>
         <div className="nv-oficios">
-          {OFICIOS.map((o, i) => (
+          <motion.article className="nv-oficio nv-zero" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <NoveloAvatar a={oficio('proprio')!.avatar} tam={88} humor="feliz" titulo={`${MARCA_BOT.Um} do zero`} />
+            <b>Do zero</b>
+            <p>Escolha a aparência, a função e cada poder. O guia mostra o que ele pode fazer no seu workspace.</p>
+            <button className="btn p s" onClick={() => novo()}>Criar do zero</button>
+          </motion.article>
+          {OFICIOS.filter((o) => o.id !== 'proprio').map((o, i) => (
             <motion.article key={o.id} className={`nv-oficio${o.pronto ? '' : ' breve'}`} initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>
               <NoveloAvatar a={o.avatar} tam={88} humor={o.pronto ? 'parado' : 'esperando'} titulo={`${MARCA_BOT.Um} ${o.nome}`} />
               <b>{MARCA_BOT.Um} {o.nome}</b>
               <p>{o.faz}</p>
-              {o.pronto ? <button className="btn p s" onClick={() => novo(o.id)}>Contratar</button> : <span className="tag mono">EM BREVE</span>}
+              {o.pronto ? <button className="btn s" onClick={() => novo(o.id)} aria-label={`Usar o modelo ${o.nome}`}>Usar modelo</button> : <span className="tag mono">EM BREVE</span>}
             </motion.article>
           ))}
         </div>
@@ -129,7 +130,7 @@ export default function Novelos() {
       </div>
 
       <AnimatePresence>
-        {edit && <EditarNovelo key={edit.id} n={edit} novo={!novelos.some((x) => x.id === edit.id)} onClose={() => setEdit(null)} onSave={(n) => { salvar(n); setEdit(null); notify(`${n.nome} está na equipe.`); }} />}
+        {edit && <CriarNovelo key={edit.id} inicial={edit} onClose={() => setEdit(null)} onSave={(n) => { const novoMesmo = !novelos.some((x) => x.id === n.id); salvar(n); setEdit(null); notify(novoMesmo ? `${n.nome} nasceu e está na equipe.` : `${n.nome} foi atualizado.`); }} />}
         {levar && (
           <motion.div className="nv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setLevar(null)}>
             <motion.div className="nv-jan pequena" role="dialog" aria-modal="true" aria-label="Escolher o espaço" initial={{ scale: 0.96 }} animate={{ scale: 1 }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') setLevar(null); }}>
@@ -144,57 +145,5 @@ export default function Novelos() {
         )}
       </AnimatePresence>
     </Shell>
-  );
-}
-
-function EditarNovelo({ n: n0, novo, onClose, onSave }: { n: Novelo; novo: boolean; onClose: () => void; onSave: (n: Novelo) => void }) {
-  const [n, setN] = useState(n0);
-  const spaces = useTrama((s) => s.spaces);
-  const o = oficio(n.oficio)!;
-  const set = (p: Partial<Novelo>) => setN((x) => ({ ...x, ...p }));
-  const perm = (p: Partial<Novelo['perm']>) => setN((x) => ({ ...x, perm: { ...x.perm, ...p } }));
-  const alcance = n.espacos.includes(TODO_TRAMA) ? 'tudo' : n.espacos.length ? 'escolhidos' : 'chamado';
-  const temWeb = o.ferramentas.includes('capturar_pagina');
-  const temCodigo = o.ferramentas.includes('editar_codigo');
-  return (
-    <motion.div className="nv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div className="nv-jan" role="dialog" aria-modal="true" aria-label={novo ? `Contratar ${n.nome}` : `Personalizar ${n.nome}`} initial={{ scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.97, opacity: 0 }}
-        onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-        <header className="nv-jan-hd"><h3>{novo ? `Contratar ${MARCA_BOT.um} ${o.nome}` : `Personalizar ${n.nome}`}</h3><button className="btn s ghost" onClick={onClose} aria-label="Fechar"><Icon name="x" size={14} /></button></header>
-        <div className="nv-jan-corpo">
-          <EditorAvatar a={n.avatar} onChange={(avatar) => set({ avatar })} />
-          <div className="nv-contrato">
-            <label className="nv-campo"><span>Nome</span><input value={n.nome} maxLength={40} onChange={(e) => set({ nome: e.target.value })} /></label>
-            <fieldset className="nv-campo"><legend>Motor</legend>
-              <div className="nv-motor-esc" role="radiogroup">
-                {MOTORES.map((m) => <button key={m} type="button" role="radio" aria-checked={n.motor === m} className={n.motor === m ? 'on' : ''} onClick={() => set({ motor: m })}>
-                  {m === 'auto' ? <Icon name="spark" size={14} /> : <MotorLogo a={m} size={14} />}<span>{MOTOR_TXT[m]}</span></button>)}
-              </div>
-            </fieldset>
-            <fieldset className="nv-campo"><legend>Onde pode trabalhar</legend>
-              <div className="nv-seg" role="radiogroup">
-                <button type="button" role="radio" aria-checked={alcance === 'chamado'} className={alcance === 'chamado' ? 'on' : ''} onClick={() => set({ espacos: [] })}>Onde eu chamar</button>
-                <button type="button" role="radio" aria-checked={alcance === 'escolhidos'} className={alcance === 'escolhidos' ? 'on' : ''} onClick={() => set({ espacos: spaces.slice(0, 1).map((s) => s.id) })}>Espaços escolhidos</button>
-                <button type="button" role="radio" aria-checked={alcance === 'tudo'} className={alcance === 'tudo' ? 'on' : ''} onClick={() => set({ espacos: [TODO_TRAMA] })}>Todo o trama</button>
-              </div>
-              {alcance === 'escolhidos' && <div className="nv-esps">{spaces.map((s) => <label key={s.id} className="pp-chave"><input type="checkbox" checked={n.espacos.includes(s.id)} onChange={(e) => set({ espacos: e.target.checked ? [...n.espacos, s.id] : n.espacos.filter((x) => x !== s.id) })} /><span>{s.name}</span></label>)}</div>}
-              <small className="t3">Vale também para os workspaces das etapas, pipes e CRM desses espaços.{alcance === 'tudo' ? ' Com todo o trama, ele pode propor espaços novos, sempre com a sua confirmação.' : ''}</small>
-            </fieldset>
-            <fieldset className="nv-campo"><legend>O que ele pode fazer</legend>
-              <label className="pp-chave"><input type="checkbox" checked readOnly disabled /><span>Ler o quadro (sempre)</span></label>
-              <label className="pp-chave"><input type="checkbox" checked={n.perm.escrever} onChange={(e) => perm({ escrever: e.target.checked })} /><span>Criar e editar, com prévia tracejada e desfazer</span></label>
-              {o.ferramentas.includes('excluir_elementos') && <label className="pp-chave"><input type="checkbox" checked={n.perm.apagar === 'perguntar'} onChange={(e) => perm({ apagar: e.target.checked ? 'perguntar' : 'nunca' })} /><span>Apagar, perguntando item por item</span></label>}
-              {temWeb && <label className="pp-chave"><input type="checkbox" checked={n.perm.web} onChange={(e) => perm({ web: e.target.checked })} /><span>Ler páginas da internet (depois disso, cada mudança pede confirmação)</span></label>}
-              {temCodigo && <label className="pp-chave"><input type="checkbox" checked={n.perm.codigo === 'perguntar'} onChange={(e) => perm({ codigo: e.target.checked ? 'perguntar' : 'nunca' })} /><span>Editar código e rodar o projeto, perguntando sempre</span></label>}
-            </fieldset>
-            <label className="nv-campo"><span>Orçamento por trabalho: <b>{n.maxPassos} passos</b></span>
-              <input type="range" min={PASSOS.min} max={PASSOS.max} value={n.maxPassos} onChange={(e) => set({ maxPassos: Number(e.target.value) })} aria-label="Passos por trabalho" />
-            </label>
-            <label className="nv-campo"><span>Jeito da casa (opcional)</span><textarea rows={3} maxLength={1200} placeholder="Ex.: Sempre escreva valores em reais. Nunca mova card sem responsável." value={n.jeito ?? ''} onChange={(e) => set({ jeito: e.target.value })} /></label>
-          </div>
-        </div>
-        <footer className="nv-jan-pe"><button className="btn s" onClick={onClose}>Cancelar</button><button className="btn p s" onClick={() => onSave({ ...n, nome: n.nome.trim() || `${MARCA_BOT.Um} ${o.nome}` })}>{novo ? 'Contratar' : 'Salvar'}</button></footer>
-      </motion.div>
-    </motion.div>
   );
 }
