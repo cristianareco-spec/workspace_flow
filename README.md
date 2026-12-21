@@ -616,7 +616,7 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
-## Leve: quadro grande fluido e pouca memória (0.40, em preparo)
+## Leve: quadro grande fluido e pouca memória (0.40, publicada)
 
 Medido com um espaço de 400 notas e um pipe "Comercial" de 5 fases com 400 cards cada (`node tests/desempenho-0.40.mjs [pasta]`):
 

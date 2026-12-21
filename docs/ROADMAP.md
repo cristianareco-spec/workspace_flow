@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.40 — Leve (em preparo)
+## 0.40 — Leve (publicada)
 
 Feito:
 - Quadro desenha só o que aparece e simplifica no zoom afastado (zoom de 6 para mais de 50 quadros por segundo num espaço com 2400 elementos).
