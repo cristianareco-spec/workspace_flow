@@ -33,6 +33,8 @@ import { ProjetoLoader } from './components/ProjetoLoader';
 import { SenhaImportar } from './components/TrocaEspaco';
 import { Transferencias } from './components/Transferencias';
 import { Perfil } from './components/Perfil';
+import { Boasvindas } from './screens/Boasvindas';
+import { IlhaNovelo } from './components/agentes/IlhaNovelo';
 
 export default function App() {
   const theme = useTrama((s) => s.settings.theme);
@@ -89,12 +91,14 @@ export default function App() {
         <Route path="/ajuda" element={<Ajuda />} />
       </Routes>
       </Protecao>
+      <IlhaNovelo />
       <ChatDock />
       <Integrar />
       <ProjetoLoader />
       <SenhaImportar />
       <Transferencias />
       <Perfil />
+      <Boasvindas />
       <Conversas />
       <Avisos />
       <NavDentro />

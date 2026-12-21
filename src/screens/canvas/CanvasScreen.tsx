@@ -86,7 +86,12 @@ import { live as aiLive } from '../../ai/live';
 import { useChatUI } from '../../components/ChatDock';
 import { FocusPanel, type Annotation, type Rect } from './FocusPanel';
 import { LiveScreen } from './LiveScreen';
-import { ConfigPop, CtxMenu, type CtxAction } from './CardMenu';
+import { ConfigPop, CtxMenu, kindLabel, nodeTitle, type CtxAction } from './CardMenu';
+import { PainelComentarios } from '../../components/agentes/PainelComentarios';
+import { MarcasComentarios } from '../../components/agentes/MarcasComentarios';
+import { CursoresNovelos } from '../../components/agentes/CursoresNovelos';
+import { EsqueletoQuadro, useDadosProntos } from '../../components/agentes/Esqueleto';
+import { useComentariosUI } from '../../data/comentariosStore';
 import { canGoLive, imageToWeb, newTab, useLiveView } from './web';
 import { abrirLink, useNavDentro } from '../../components/NavDentro';
 
@@ -127,6 +132,9 @@ export default function CanvasRoute() {
   const sp = useTrama((s) => s.spaces.find((x) => x.id === id));
   const eu = useTrama((s) => s.me);
   const papel = useMyRole();
+  const pronto = useDadosProntos();
+  // Dados ainda chegando do disco: o formato do quadro no lugar de "Espaço não encontrado".
+  if (!pronto) return <div className="grid-bg canvas-root"><EsqueletoQuadro /></div>;
   if (sp && !podeVer(sp, eu, papel)) return (
     <div className="grid-bg canvas-root reservado-tela">
       <Icon name="lock" className="lg" />
@@ -178,6 +186,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const setView = useCallback((v: View) => setParams((p) => { const n = new URLSearchParams(p); if (v === 'mapa') n.delete('view'); else n.set('view', v); n.delete('node'); return n; }, { replace: true }), [setParams]);
   const [aiOpen, setAiOpen] = useState(false);
   const chatOpen = useChatUI((s) => s.open);
+  const comentariosUI = useComentariosUI();
   const legacy = useChatUI((s) => s.legacy);
   const legacySeen = useRef(legacy);
   useEffect(() => { if (legacy !== legacySeen.current) { legacySeen.current = legacy; setAiOpen(true); } }, [legacy]);
@@ -1722,6 +1731,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       setCtxMenu({ x: e.clientX, y: e.clientY, id: n.id });
     } else setCtxMenu({ x: e.clientX, y: e.clientY, id: null });
   };
+  const comentariosAqui = comentariosUI.aberto && comentariosUI.espaco === spaceId;
   const ctxAct = (a: CtxAction) => {
     const at = ctxMenu ?? cfg;
     const id = ctxMenu?.id ?? cfg?.id ?? null;
@@ -1729,6 +1739,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     else if (a === 'edit' && id) setEditing(id);
     else if (a === 'open' && id) { const n = nodes.find((x) => x.id === id); if (n?.type === 'step') void openStep(id); else void open(id); }
     else if (a === 'ai') useChatUI.getState().toggle(true);
+    else if (a === 'comment' && id) useComentariosUI.getState().abrir(spaceId, { tipo: 'elemento', id, espaco: spaceId });
     else if (a === 'duplicate') duplicate();
     else if (a === 'copy') document.execCommand('copy');
     else if (a === 'library' || a === 'front' || a === 'back' || a === 'lock' || a === 'unlock' || a === 'delete') arrange(a);
@@ -1836,6 +1847,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             </ViewportPortal>
           )}
           {!empty && !zen && <MapAndZoom phases={nodes.filter((n) => n.type === 'phase').length} />}
+          {view === 'mapa' && present == null && <CursoresNovelos chave={boardKey} />}
+          {view === 'mapa' && present == null && !focus && <MarcasComentarios espaco={spaceId} onAbrir={(id) => useComentariosUI.getState().abrir(spaceId, { tipo: 'elemento', id, espaco: spaceId })} />}
           {view === 'mapa' && present == null && !focus && selected.length > 0 && !selected.some((n) => n.dragging) && (
             <NodeToolbar nodeId={selected.map((n) => n.id)} position={Position.Top} offset={14} isVisible>
               <SelectionBar nodes={selected} onPatch={patchSelected} onDuplicate={() => duplicate()} onDelete={removeSelected}
@@ -1879,6 +1892,12 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             people={[...new Set([me, space.owner, ...(board.presence ?? []).map((c) => c.who)])]}
             online={(board.presence ?? []).map((c) => c.who)}
             view={view} setView={setView} onSearch={() => setSearch(true)} onPresent={() => { setView('mapa'); startPresent(); }} onShare={() => setShare(true)} />
+        )}
+
+        {comentariosAqui && present == null && (
+          <PainelComentarios espaco={spaceId}
+            nomeAlvo={(a) => { if (a.tipo !== 'elemento') return undefined; const n = nodes.find((x) => x.id === a.id); return n ? nodeTitle(n) || kindLabel(n) : 'Elemento apagado'; }}
+            onIr={(a) => { if (a.tipo === 'elemento' && nodes.some((x) => x.id === a.id)) { setView('mapa'); pick(a.id); } }} />
         )}
 
         {view === 'mapa' && (

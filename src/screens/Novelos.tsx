@@ -14,7 +14,9 @@ import { CriarNovelo } from '../components/CriarNovelo';
 import { notify } from '../components/Notice';
 import { useTrama } from '../data/store';
 import { ficha, guiaDe, MARCA_BOT, oficio, OFICIOS, resumir, TODO_TRAMA, type Novelo, type OficioId } from '../data/novelos';
-import { avisoDesfazer, desfazerTrabalho } from '../ai/novelos';
+import { aprovar, avisoDesfazer, desfazerTrabalho, responder } from '../ai/novelos';
+import { PainelNovelos } from '../components/agentes/PainelNovelos';
+import { reordenarPlano } from '../data/painelNovelos';
 import { fazerRonda } from '../ai/plantao';
 import { NOME_ACHADO } from '../data/plantao';
 import type { TramaNode } from '../data/types';
@@ -46,6 +48,8 @@ export default function Novelos() {
   const [edit, setEdit] = useState<Novelo | { modelo?: OficioId; id: string } | null>(null);
   const [levar, setLevar] = useState<string | null>(null);
   const navigate = useNavigate();
+  const eu = useTrama((s) => s.people[s.me]?.name ?? 'Você');
+  const salvarTrabalho = useTrama((s) => s.salvarTrabalho);
   const reduce = useReducedMotion();
   // as rondas do plantão têm lugar próprio, no cartão do Plantonista
   const recentes = useMemo(() => trabalhos.filter((t) => !t.plantao).slice(0, 12), [trabalhos]);
@@ -120,6 +124,17 @@ export default function Novelos() {
             })}
           </div>
         </>}
+
+        <h2 className="nv-h2">Acompanhar</h2>
+        <PainelNovelos novelos={novelos} trabalhos={trabalhos} espacos={spaces} pessoa={eu}
+          acoes={{
+            responder: (id, sim) => responder(id, sim),
+            aprovar: (id) => { aprovar(id); notify('Trabalho aprovado.'); },
+            desfazer: (id) => { const x = desfazerTrabalho(id); notify(avisoDesfazer(x)); },
+            abrir: (id) => { const t = trabalhos.find((x) => x.id === id); if (t) navigate(`/espacos/${t.espaco}`); },
+          }}
+          onReordenar={(id, de, para) => { const t = trabalhos.find((x) => x.id === id); if (t) salvarTrabalho(reordenarPlano(t, de, para)); }}
+          onAbrirEspaco={(e) => navigate(`/espacos/${e}`)} />
 
         <h2 className="nv-h2">Criar</h2>
         <div className="nv-oficios">

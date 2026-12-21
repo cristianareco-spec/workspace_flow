@@ -8,6 +8,7 @@
 import { create } from 'zustand';
 import { desktop, type AgentId, type ChatMsg, type Provider } from '../platform';
 import { useTrama } from '../data/store';
+import { aguardarDevolver } from './assumir';
 import { CONFERINDO, contratoDelegado, decidir, desfazer, embrulharDeFora, equipeParaIA, espacoDe, ferramentasDe, itensDoRegistro, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Trabalho } from '../data/novelos';
 import { live } from './live';
 import type { Board } from '../data/types';
@@ -113,6 +114,9 @@ function tocaNovelo(args: Record<string, unknown>): boolean {
 }
 
 async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Promise<{ ok: boolean; texto: string }> {
+  if (parar.has(c.t.id)) return { ok: false, texto: 'A pessoa parou o trabalho.' };
+  // A pessoa assumiu a tela no navegador do agente: espera ela devolver antes do próximo passo.
+  await aguardarDevolver(c.t.id, () => parar.has(c.t.id));
   if (parar.has(c.t.id)) return { ok: false, texto: 'A pessoa parou o trabalho.' };
   if (nome !== 'ler_quadro' && nome !== 'listar_espacos' && tocaNovelo(args)) {
     c.t = passo(c.t, { tipo: 'negado', texto: `Cards de ${MARCA_BOT.uns} não podem ser mexidos por ${MARCA_BOT.uns}.`, ferramenta: nome }); salvar(c.t);
