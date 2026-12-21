@@ -22,6 +22,8 @@ try {
   await page.getByPlaceholder('Como você quer ser chamado').fill('Ana');
   await page.getByRole('button', { name: 'Criar conta do dono e entrar' }).click(); await page.waitForTimeout(900);
   await page.getByRole('button', { name: /Pular por agora|Continuar/ }).click({ timeout: 2500 }).catch(() => {});
+  // 0.37: a boas-vindas da primeira abertura (app novo) fica na frente; Esc pula e deixa a lista de primeiros passos
+  await page.waitForSelector('.bv-fundo', { timeout: 2500 }).then(async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.bv-fundo', { state: 'detached', timeout: 5000 }); }).catch(() => {});
   await page.getByRole('button', { name: 'Novo espaço', exact: true }).click();
   const dlg = page.getByRole('dialog', { name: 'Novo espaço' });
   await dlg.getByRole('button', { name: /Processos e pipes/ }).first().click();
@@ -60,7 +62,8 @@ try {
   await z.getByRole('button', { name: 'Criar novelo', exact: true }).dispatchEvent('click');
   await page.waitForTimeout(4500);
   const m = page.locator('.nv-membro', { hasText: 'Vigia' });
-  ok(/Última ronda/i.test(await m.innerText()), 'primeira ronda não saiu');
+  await m.getByText(/Última ronda/i).first().waitFor({ timeout: 12000 }).catch(() => {});
+  ok(/Última ronda/i.test(await m.innerText()), 'primeira ronda não saiu: ' + (await m.innerText()).slice(0, 300));
   ok(/Tudo em dia/.test(await m.innerText()), 'quadro sem cards deveria estar em dia: ' + await m.innerText());
   await foto('app-3-plantonista');
 } catch (e) { erros.push('falhou: ' + String(e).slice(0, 1500)); await foto('app-erro'); }
