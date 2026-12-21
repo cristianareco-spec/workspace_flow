@@ -615,6 +615,23 @@ const mouse = { x: 0, y: 0, at: -1e9 };
 const calmo = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 let io: IntersectionObserver | null = null;
 
+/**
+ * Se a placa de vídeo falhar (erro ao desenhar ou contexto perdido, comum em alguns Windows), o 3D desliga
+ * para o app inteiro e cada avatar troca para o desenho em SVG. Nunca deixa a tela em branco.
+ */
+const desligados = new Set<() => void>();
+export function aoDesligar(f: () => void) { desligados.add(f); return () => { desligados.delete(f); }; }
+function desligar(e?: unknown) {
+  if (renderer === null) return;
+  if (e) console.warn('Pelúcia 3D desligada, usando o desenho simples:', e);
+  try { renderer?.dispose(); } catch { /* */ }
+  renderer = null;
+  if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  for (const v of vistas) { try { v.p.dispose(); } catch { /* */ } }
+  vistas.clear();
+  for (const f of [...desligados]) { try { f(); } catch { /* */ } }
+}
+
 function palco(): THREE.WebGLRenderer | null {
   if (renderer !== undefined) return renderer;
   try {
@@ -622,6 +639,9 @@ function palco(): THREE.WebGLRenderer | null {
     const r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
     r.setPixelRatio(1); r.setSize(MAX, MAX, false); r.setClearColor(0x000000, 0);
     r.outputColorSpace = THREE.SRGBColorSpace;
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); desligar('contexto do WebGL perdido'); });
+    // Primeiro desenho de teste: placa que aceita criar o contexto mas falha ao desenhar cai aqui.
+    r.render(new THREE.Scene(), new THREE.PerspectiveCamera());
     renderer = r;
     addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.at = performance.now(); }, { passive: true });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) acordar(); });
@@ -670,8 +690,7 @@ function quadro(agora: number) {
       alvo = new THREE.Vector2(Math.max(-1, Math.min(1, (mouse.x - cx) / esc)), Math.max(-1, Math.min(1, (cy - mouse.y) / esc)));
     }
     v.perto = recente && Math.abs(mouse.x - cx) < b.width / 2 && Math.abs(mouse.y - cy) < b.height / 2;
-    v.p.passo(t, Math.min(0.1, passo), alvo, v.perto);
-    desenhar(v);
+    try { v.p.passo(t, Math.min(0.1, passo), alvo, v.perto); desenhar(v); } catch (e) { desligar(e); return; }
   }
   // Computador lento: desenha menos vezes em vez de travar o app.
   const custo = performance.now() - ini;
@@ -687,17 +706,19 @@ export function montarPelucia(cv: HTMLCanvasElement, a: Avatar, tam: number, hum
   cv.width = px; cv.height = px;
   const g = cv.getContext('2d');
   if (!g) return null;
-  const p = new Pelucia(a, tam >= 150 ? 84 : tam >= 100 ? 56 : tam >= 50 ? 36 : 24);
+  let p: Pelucia;
+  try { p = new Pelucia(a, tam >= 150 ? 84 : tam >= 100 ? 56 : tam >= 50 ? 36 : 24); } catch (e) { desligar(e); return null; }
   p.humor = humor;
   const v: Vista = { cv, g, p, px, visivel: true, perto: false, vez: 0, quieto };
   io ??= new IntersectionObserver((es) => { for (const e of es) for (const x of vistas) if (x.cv === e.target) { x.visivel = e.isIntersecting; if (x.visivel) acordar(); } });
   io.observe(cv);
   vistas.add(v);
-  const parado = () => { p.proxPisca = 9; p.passo(0, 0.5, ZERO, false); p.passo(0, 0.5, ZERO, false); desenhar(v); };
+  const parado = () => { try { p.proxPisca = 9; p.passo(0, 0.5, ZERO, false); p.passo(0, 0.5, ZERO, false); desenhar(v); } catch (e) { desligar(e); } };
   parado();
+  if (renderer === null) return null;
   acordar();
   return {
-    humor(h: HumorPelucia) { if (p.humor !== h) { if (h === 'feliz') p.oba = 1.2; p.humor = h; if (calmo() || quieto) parado(); } },
+    humor(h: HumorPelucia) { if (renderer && p.humor !== h) { if (h === 'feliz') p.oba = 1.2; p.humor = h; if (calmo() || quieto) parado(); } },
     /** O mouse chegou: ele nota você, dá um pulinho e acena. */
     oi() { if (quieto) return; p.oba = 0.7; p.aceno = 1.5; acordar(); },
     soltar() { vistas.delete(v); io?.unobserve(cv); p.dispose(); },

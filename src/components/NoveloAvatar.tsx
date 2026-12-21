@@ -4,7 +4,7 @@
  * e o pelo balança), feliz (dá um pulinho), esperando (olha para o lado). Sem animação quando a pessoa pede menos movimento.
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { montarPelucia, temPelucia } from '../three/pelucia';
+import { aoDesligar, montarPelucia, temPelucia } from '../three/pelucia';
 import type { Avatar } from '../data/novelos';
 
 export type HumorNovelo = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste';
@@ -105,9 +105,12 @@ export const NoveloAvatar = memo(function NoveloAvatar({ a, tam = 64, humor = 'p
   const viva = useRef<ReturnType<typeof montarPelucia>>(null);
   const [svg, setSvg] = useState(() => !temPelucia());
   const chave = `${a.pelo}|${a.comprimento}|${a.olhos}|${a.acessorio}|${a.topete}|${a.bochecha}|${a.bicho}|${a.forma}|${a.textura}|${a.sobrancelha}|${a.barriga}|${tam}`;
+  // Se o 3D desligar (falha da placa de vídeo), troca para o desenho simples sem derrubar a tela.
+  useEffect(() => (svg ? undefined : aoDesligar(() => { viva.current = null; setSvg(true); })), [svg]);
   useEffect(() => {
     if (svg || !ref.current) return;
-    const v = montarPelucia(ref.current, a, tam, humor, quieto);
+    let v: ReturnType<typeof montarPelucia> = null;
+    try { v = montarPelucia(ref.current, a, tam, humor, quieto); } catch { v = null; }
     if (!v) { setSvg(true); return; }
     viva.current = v;
     return () => { v.soltar(); viva.current = null; };

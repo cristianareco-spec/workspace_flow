@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Route, Routes, useNavigate } from 'react-router-dom';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useTrama } from './data/store';
 import { desktop } from './platform';
 import { useUpdate } from './updates';
@@ -12,6 +12,7 @@ import { Avisos } from './components/Avisos';
 import { NavDentro } from './components/NavDentro';
 import { useTabKeys } from './components/SpaceTabs';
 import { Notice, notify } from './components/Notice';
+import { Protecao } from './components/Protecao';
 import { insertNode } from './ai/tools';
 import { Icon } from './components/ui';
 import { hostOf, newNote, newTab, useLiveView } from './screens/canvas/web';
@@ -63,11 +64,13 @@ export default function App() {
     notify(list.length > 1 ? `Tela ao vivo criada com ${list.length} abas.` : 'Tela ao vivo criada no canvas.');
     window.setTimeout(() => useLiveView.getState().show(id, 0), 400);
   }), []);
+  const rota = useLocation().pathname;
   const gate = useTrama((s) => !!s.signedOut || (!!desktop && !s.welcomed && !s.owner));
   if (gate) return <><Entrar /><Notice /></>;
   return (
     <>
       {marcaPadrao && <Abertura />}
+      <Protecao chave={rota} aoInicio={() => navigate('/')}>
       <Routes>
         <Route path="/" element={<Espacos />} />
         <Route path="/espacos/:id" element={<CanvasRoute />} />
@@ -79,6 +82,7 @@ export default function App() {
         <Route path="/ajustes" element={<Ajustes />} />
         <Route path="/ajuda" element={<Ajuda />} />
       </Routes>
+      </Protecao>
       <ChatDock />
       <Integrar />
       <ProjetoLoader />

@@ -412,6 +412,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Ficha**: passou, recebeu, conferiu e pareceres.
 - As ferramentas novas só aparecem para os novelos (`TOOLS_NOVELO` em `electron/tools.cjs`); a conversa normal não as vê.
 - Testes: `node tests/novelos-equipe-0.36.mjs` e `node tests/novelos-equipe-tela-0.36.mjs [pasta]`.
+- **Correção (0.36.1, em preparo):** se a placa de vídeo falhar ao desenhar a pelúcia 3D (alguns Windows, de vez em quando), o 3D desliga e os bichinhos viram desenho simples; antes a tela inteira ficava em branco. Rede de proteção nas telas (`src/components/Protecao.tsx`): uma tela que quebra mostra o erro e "Tentar de novo". Teste: `node tests/pelucia-falha-0.36.mjs`.
 
 ## Novelos: bichinhos de IA que trabalham no trama (0.35)
 

@@ -303,3 +303,7 @@ canvas.nv-pelucia { display: block; flex: none; }
 .nv-membro-eq { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; }
 .nv-equipe-esc .pp-chave { display: inline-flex; align-items: center; gap: 6px; }
 .nv-parte { margin: 6px 0 0; font-size: 12px; }
+
+/* Rede de proteção das telas (0.36.1) */
+.protecao { margin: 80px auto; max-width: 520px; padding: 24px; display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card, 14px); box-shadow: var(--shadow-2, 0 8px 24px rgb(0 0 0 / .08)); }
+.protecao code { font-size: 12px; padding: 8px 10px; border-radius: 8px; background: rgb(var(--fg-rgb) / .05); color: var(--text-2); white-space: pre-wrap; word-break: break-word; }
