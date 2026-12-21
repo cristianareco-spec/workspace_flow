@@ -225,7 +225,7 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.37 — Processos montados do jeito da empresa + Plantonista (em preparo, não publicada)
+## 0.37 — Processos montados do jeito da empresa + Plantonista (publicada)
 
 - Novo espaço de processos sem desenho pronto: descrever (texto ou IA sem ferramentas), juntar padrões (comercial, implantação, CS, diretoria, dev, suporte, compras, RH, financeiro, marketing ou em branco), ajustar fases e ligar processos. O quadro nasce sem cards; título uma vez por processo.
 - "Editar processo" no menu da fase: renomear, reordenar, acrescentar e tirar fases (com card, bloqueia), ligar e desligar de outro processo; um Desfazer só.
