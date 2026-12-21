@@ -103,7 +103,7 @@ export const NoveloAvatar = memo(function NoveloAvatar({ a, tam = 64, humor = 'p
   const ref = useRef<HTMLCanvasElement>(null);
   const viva = useRef<ReturnType<typeof montarPelucia>>(null);
   const [svg, setSvg] = useState(() => !temPelucia());
-  const chave = `${a.pelo}|${a.comprimento}|${a.olhos}|${a.acessorio}|${a.topete}|${a.bochecha}|${tam}`;
+  const chave = `${a.pelo}|${a.comprimento}|${a.olhos}|${a.acessorio}|${a.topete}|${a.bochecha}|${a.bicho}|${a.forma}|${a.textura}|${a.sobrancelha}|${tam}`;
   useEffect(() => {
     if (svg || !ref.current) return;
     const v = montarPelucia(ref.current, a, tam, humor);
@@ -116,6 +116,6 @@ export const NoveloAvatar = memo(function NoveloAvatar({ a, tam = 64, humor = 'p
   if (svg) return <NoveloAvatarSvg a={a} tam={tam} humor={humor} titulo={titulo} />;
   return (
     <canvas ref={ref} className={`nv-av nv-pelucia pc-${a.pelo} h-${humor}`} style={{ width: tam, height: tam }}
-      role="img" aria-label={titulo ?? 'Novelo'} onPointerEnter={() => viva.current?.oba()} />
+      role="img" aria-label={titulo ?? 'Novelo'} onPointerEnter={() => viva.current?.oi()} />
   );
 });

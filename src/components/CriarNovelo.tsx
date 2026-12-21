@@ -11,7 +11,7 @@ import { NoveloAvatar } from './NoveloAvatar';
 import { EditorAvatar, MOTOR_TXT, MotorLogo } from './NoveloUI';
 import { useTrama } from '../data/store';
 import {
-  ACESSORIOS, aplicarPoderes, contratar, criarDoZero, guiaDe, MARCA_BOT, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA, TOPETES,
+  ACESSORIOS, BICHOS, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, contratar, criarDoZero, guiaDe, MARCA_BOT, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA, TOPETES,
   type Avatar, type Novelo, type OficioId,
 } from '../data/novelos';
 
@@ -20,7 +20,7 @@ const NIVEL_TXT = ['só lê', 'muda com prévia e desfazer', 'pede a sua confirm
 const FUNCOES = ['Cuidar do meu pipe de vendas e cobrar o que falta', 'Organizar o quadro e resumir o que mudou na semana', 'Pesquisar concorrentes e trazer em cards com a fonte', 'Planejar as tarefas do projeto de código'];
 
 const sorteio = <T,>(l: readonly T[]) => l[Math.floor(Math.random() * l.length)];
-export const avatarSorteado = (): Avatar => normAvatar({ pelo: sorteio(PELOS), comprimento: sorteio([1, 2, 3]), olhos: sorteio(OLHOS), acessorio: sorteio(ACESSORIOS), topete: sorteio(TOPETES), bochecha: Math.random() > 0.4 });
+export const avatarSorteado = (): Avatar => normAvatar({ pelo: sorteio(PELOS), comprimento: sorteio([1, 2, 3]), olhos: sorteio(OLHOS), acessorio: sorteio(ACESSORIOS), topete: sorteio(TOPETES), bochecha: Math.random() > 0.4, bicho: sorteio(BICHOS), forma: sorteio(FORMAS), textura: sorteio(TEXTURAS), sobrancelha: sorteio(SOBRANCELHAS) });
 
 /** Modelo pronto: o contrato do ofício com os poderes dele (sem criar espaços até a pessoa ligar). */
 function doModelo(of: OficioId, id: string, por?: string): Novelo {

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { desktop, type AgentId, type AgentInfo, type LimiteIa } from '../platform';
 import { AGENTES } from '../screens/canvas/agentesInfo';
 import { asset } from '../config';
-import { ACESSORIOS, OLHOS, PELOS, TOPETES, type Avatar, type Motor } from '../data/novelos';
+import { ACESSORIOS, BICHOS, FORMAS, OLHOS, PELOS, SOBRANCELHAS, TEXTURAS, TOPETES, type Avatar, type Motor } from '../data/novelos';
 import { PALETA } from '../data/pipes';
 import { NoveloAvatar } from './NoveloAvatar';
 
@@ -89,24 +89,44 @@ export const MOTOR_TXT: Record<Motor, string> = { auto: 'Automático (assinatura
 
 const NOME_OLHO: Record<string, string> = { redondos: 'Redondos', sono: 'Com sono', brilho: 'Brilhando', piscando: 'Piscadinha' };
 const NOME_AC: Record<string, string> = { nenhum: 'Nenhum', oculos: 'Óculos', bone: 'Boné', gravata: 'Gravata', fone: 'Fone', capacete: 'Capacete', lupa: 'Lupa', cracha: 'Crachá' };
+const NOME_BICHO: Record<string, string> = { novelo: 'Novelo', urso: 'Urso', gato: 'Gato', pato: 'Pato' };
+const NOME_FORMA: Record<string, string> = { bola: 'Bola', pera: 'Pera', ovo: 'Ovo', almofada: 'Almofada' };
+const NOME_TEX: Record<string, string> = { pelucia: 'Pelúcia', longo: 'Longo', cacheado: 'Cacheado' };
+const NOME_SOB: Record<string, string> = { nenhuma: 'Sem', doce: 'Doces', brava: 'Bravas', grossa: 'Grossas' };
 const NOME_TOP: Record<string, string> = { liso: 'Liso', arrepiado: 'Arrepiado', cacho: 'Cacheado', franja: 'Franja' };
 
 /** Editor do avatar: só a paleta da marca, sem editor genérico de cor. */
 export function EditorAvatar({ a, onChange }: { a: Avatar; onChange: (a: Avatar) => void }) {
   const set = (p: Partial<Avatar>) => onChange({ ...a, ...p });
-  const nomeCor = (id: string) => PALETA.find((p) => p.id === id)?.nome ?? id;
+  const nomeCor = (id: string) => (id === 'creme' ? 'Creme' : PALETA.find((p) => p.id === id)?.nome ?? id);
   return (
     <div className="nv-editor">
-      <div className="nv-editor-palco"><NoveloAvatar a={a} tam={132} humor="feliz" /></div>
+      <div className="nv-editor-palco"><NoveloAvatar a={a} tam={220} humor="parado" /></div>
       <div className="nv-editor-campos">
-        <fieldset><legend>Pelo</legend>
+        <fieldset><legend>Bicho</legend>
+          <div className="nv-acs">{BICHOS.map((o) => (
+            <button key={o} type="button" className={`nv-ac-bt${a.bicho === o ? ' on' : ''}`} aria-pressed={a.bicho === o} onClick={() => set({ bicho: o })}>
+              <NoveloAvatar a={{ ...a, bicho: o, acessorio: 'nenhum' }} tam={48} /><span>{NOME_BICHO[o]}</span>
+            </button>
+          ))}</div>
+        </fieldset>
+        <fieldset><legend>Formato do corpo</legend>
+          <div className="nv-seg" role="radiogroup">{FORMAS.map((o) => <button key={o} type="button" role="radio" aria-checked={a.forma === o} className={a.forma === o ? 'on' : ''} onClick={() => set({ forma: o })}>{NOME_FORMA[o]}</button>)}</div>
+        </fieldset>
+        <fieldset><legend>Cor do pelo</legend>
           <div className="nv-cores">{PELOS.map((p) => <button key={p} type="button" className={`nv-cor pc-${p}${a.pelo === p ? ' on' : ''}`} aria-pressed={a.pelo === p} aria-label={nomeCor(p)} title={nomeCor(p)} onClick={() => set({ pelo: p })}><i /></button>)}</div>
+        </fieldset>
+        <fieldset><legend>Tipo de pelo</legend>
+          <div className="nv-seg" role="radiogroup">{TEXTURAS.map((o) => <button key={o} type="button" role="radio" aria-checked={a.textura === o} className={a.textura === o ? 'on' : ''} onClick={() => set({ textura: o })}>{NOME_TEX[o]}</button>)}</div>
         </fieldset>
         <fieldset><legend>Comprimento do pelo</legend>
           <div className="nv-seg" role="radiogroup">{([1, 2, 3] as const).map((c) => <button key={c} type="button" role="radio" aria-checked={a.comprimento === c} className={a.comprimento === c ? 'on' : ''} onClick={() => set({ comprimento: c })}>{['Curto', 'Médio', 'Peludão'][c - 1]}</button>)}</div>
         </fieldset>
         <fieldset><legend>Olhos</legend>
           <div className="nv-seg" role="radiogroup">{OLHOS.map((o) => <button key={o} type="button" role="radio" aria-checked={a.olhos === o} className={a.olhos === o ? 'on' : ''} onClick={() => set({ olhos: o })}>{NOME_OLHO[o]}</button>)}</div>
+        </fieldset>
+        <fieldset><legend>Sobrancelhas</legend>
+          <div className="nv-seg" role="radiogroup">{SOBRANCELHAS.map((o) => <button key={o} type="button" role="radio" aria-checked={a.sobrancelha === o} className={a.sobrancelha === o ? 'on' : ''} onClick={() => set({ sobrancelha: o })}>{NOME_SOB[o]}</button>)}</div>
         </fieldset>
         <fieldset><legend>Topete</legend>
           <div className="nv-seg" role="radiogroup">{TOPETES.map((o) => <button key={o} type="button" role="radio" aria-checked={a.topete === o} className={a.topete === o ? 'on' : ''} onClick={() => set({ topete: o })}>{NOME_TOP[o]}</button>)}</div>

@@ -254,3 +254,5 @@ canvas.nv-pelucia { display: block; flex: none; }
 .nv-cri-retrato b { font-size: 20px; }
 .nv-zero { box-shadow: var(--e2), 0 0 0 2px var(--accent); }
 @media (max-width: 860px) { .nv-cri-inicio, .nv-cri-quem, .nv-cri-poderes, .nv-cri-pronto { grid-template-columns: 1fr; } }
+:root { --nv-creme: var(--text-3); }
+.nv-cor.pc-creme i { background: #f4efe6; box-shadow: inset 0 0 0 1px var(--border-strong); }
