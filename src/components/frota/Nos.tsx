@@ -1,5 +1,5 @@
 /** Os cartões dos três workspaces da Frota: a teia das tarefas, uma tarefa por dentro e um projeto por dentro. */
-import { createContext, lazy, memo, Suspense, useContext, useEffect, useState } from 'react';
+import { createContext, lazy, memo, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { desktop, type ProjEntry, type TarefaFrota } from '../../platform';
 import { ABERTO, type NoTeia } from '../../data/frotaTeia';
@@ -27,6 +27,17 @@ export const CenaCtx = createContext<Cena>({ agora: 0, lista: [], nova: () => {}
 type P<N extends { type: string; data: unknown }, K extends N['type']> = NodeProps & { data: Extract<N, { type: K }>['data'] };
 const Pontas = () => <>{([['e', Position.Left], ['d', Position.Right], ['c', Position.Top], ['b', Position.Bottom]] as const).map(([id, p]) => <Handle key={id} id={id} type="source" position={p} isConnectable={false} className="tt-ponta" />)}</>;
 const mil = (n: number) => n.toLocaleString('pt-BR');
+/** Um cartão aberto no quadro. Recebe o foco, Esc recolhe e o foco volta ao cartão pequeno de onde a pessoa abriu. */
+function Aberto({ id, nome, w, h, children }: { id: string; nome: string; w: number; h: number; children: React.ReactNode }) {
+  const caixa = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = caixa.current!, no = el.closest('.react-flow__node'), a = document.activeElement;
+    // quem está escrevendo em outro lugar não perde o foco
+    if (!a || a === document.body || no?.contains(a)) el.focus({ preventScroll: true });
+    return () => { if (el.contains(document.activeElement)) requestAnimationFrame(() => no?.querySelector<HTMLElement>('.fr-titulo, .tt-arq > button, .dt-pasta > button')?.focus({ preventScroll: true })); };
+  }, []);
+  return <section ref={caixa} tabIndex={-1} className="tt-aberto" style={{ width: w, height: h }} aria-label={nome} onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host,.cm-editor')) { e.stopPropagation(); useAbertos.getState().abrirAqui(id, false); } }}><Pontas />{children}</section>;
+}
 
 /* ---------- a teia ---------- */
 const NoProjeto = memo(function NoProjeto({ data: d }: P<NoTeia, 'projeto'>) {
@@ -51,8 +62,8 @@ const NoProjeto = memo(function NoProjeto({ data: d }: P<NoTeia, 'projeto'>) {
 const NoTarefa = memo(function NoTarefa({ id, data: { t, aberto } }: P<NoTeia, 'tarefa'>) {
   const { agora } = useContext(CenaCtx), ir = useContext(IrCtx), c = { k: 'tarefa', id: t.id } as const, dentro = () => ir.dentroTarefa(t.id);
   const barra = <Barrinha id={id} c={c} dentro={dentro} aberto={aberto} />;
-  if (aberto) return <section className="tt-aberto" style={{ width: ABERTO.tarefa.w, height: ABERTO.tarefa.h }} aria-label={`Tarefa: ${t.titulo}`}><Pontas /><TarefaAberta t={t} agora={agora} ferramentas={barra} /></section>;
-  return <div className="tt-tarefa tem-barra" onDoubleClick={dentro}><Pontas />{barra}<CartaoTarefa t={t} agora={agora} projeto={false} ligado={false} onAbrir={() => useAbertos.getState().abrirAqui(id)} /></div>;
+  if (aberto) return <Aberto id={id} nome={`Tarefa: ${t.titulo}`} {...ABERTO.tarefa}><TarefaAberta t={t} agora={agora} ferramentas={barra} /></Aberto>;
+  return <div className="tt-tarefa tem-barra" onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button, .fr-perm')) dentro(); }}><Pontas />{barra}<CartaoTarefa t={t} agora={agora} projeto={false} ligado={false} onAbrir={() => useAbertos.getState().abrirAqui(id)} /></div>;
 });
 const NoProposta = memo(function NoProposta({ data: { p } }: P<NoTeia, 'proposta'>) {
   const { nova } = useContext(CenaCtx);
@@ -60,9 +71,9 @@ const NoProposta = memo(function NoProposta({ data: { p } }: P<NoTeia, 'proposta
 });
 const NoArquivo = memo(function NoArquivo({ id, data: d }: P<NoTeia, 'arquivo'>) {
   const { abrirAqui, janela } = useAbertos.getState();
-  if (d.resto) return <div className="tt-arq tt-resto"><Pontas /><button className="nodrag" onClick={() => janela({ k: 'tarefa', id: d.donas[0].id, arquivo: '*' })}>e mais {d.resto} {d.resto === 1 ? 'arquivo' : 'arquivos'}</button></div>;
+  if (d.resto) return <div className="tt-arq tt-resto"><Pontas /><button className="nodrag" onClick={() => janela({ k: 'tarefa', id: d.donas[0].id, arquivo: '*' })}>e mais {d.resto} {d.resto === 1 ? 'arquivo' : 'arquivos'}{!!d.brigas && <b>{d.brigas} em disputa</b>}</button></div>;
   const i = d.arquivo.lastIndexOf('/') + 1, briga = d.donas.length > 1, barra = <Barrinha id={id} c={{ k: 'arquivo', id: d.donas[0].id, arquivo: d.arquivo }} aberto={d.aberto} />;
-  if (d.aberto) return <section className="tt-aberto" style={{ width: ABERTO.arquivo.w, height: ABERTO.arquivo.h }} aria-label={d.arquivo}><Pontas /><ArquivoAberto donas={d.donas} id={d.donas[0].id} arquivo={d.arquivo} ferramentas={barra} /></section>;
+  if (d.aberto) return <Aberto id={id} nome={d.arquivo} {...ABERTO.arquivo}><ArquivoAberto donas={d.donas} id={d.donas[0].id} arquivo={d.arquivo} ferramentas={barra} /></Aberto>;
   return (
     <div className={`tt-arq tem-barra${briga ? ' briga' : ''}${d.agora.length ? ' vivo' : ''}`} title={d.arquivo}>
       <Pontas />{barra}
@@ -112,11 +123,11 @@ const NoAntes = memo(function NoAntes({ data: { n } }: P<NoDentro, 'antes'>) {
   return <button className="dt-passo antes" onClick={tudo}><Pontas /><span className="dt-tx"><b>Mais {n} {n === 1 ? 'passo' : 'passos'} antes</b><small>Mostrar todos</small></span></button>;
 });
 const NoMudou = memo(function NoMudou({ data: { t } }: P<NoDentro, 'mudou'>) {
-  const l = t.arquivos ?? [], { janela } = useAbertos.getState();
+  const l = t.arquivos ?? [], { janela } = useAbertos.getState(), mais = Math.max(l.length, t.mudou.arquivos) - Math.min(l.length, 60);
   return (
     <section className="dt-card" aria-label="O que mudou">
       <Pontas /><Titulo tom="codigo" icone="git-commit" lado={l.length > 0 && <Linhas mais={t.mudou.mais} menos={t.mudou.menos} />}>O que mudou</Titulo>
-      {!l.length ? <p className="fr-dica">Nenhum arquivo mudou até agora.</p> : <ul className="dt-arqs nowheel nodrag">{l.slice(0, 60).map((a) => { const i = a.arquivo.lastIndexOf('/') + 1; return <li key={a.arquivo}><button onClick={() => janela({ k: 'arquivo', id: t.id, arquivo: a.arquivo })} title={a.arquivo}><code className="ell"><small>{a.arquivo.slice(0, i)}</small>{a.arquivo.slice(i)}</code><Linhas mais={a.mais} menos={a.menos} /></button></li>; })}</ul>}
+      {!l.length ? <p className="fr-dica">Nenhum arquivo mudou até agora.</p> : <ul className="dt-arqs nowheel nodrag">{l.slice(0, 60).map((a) => { const i = a.arquivo.lastIndexOf('/') + 1; return <li key={a.arquivo}><button onClick={() => janela({ k: 'arquivo', id: t.id, arquivo: a.arquivo })} title={a.arquivo}><code className="ell"><small>{a.arquivo.slice(0, i)}</small>{a.arquivo.slice(i)}</code><Linhas mais={a.mais} menos={a.menos} /></button></li>; })}{mais > 0 && <li><button className="dt-mais" onClick={() => janela({ k: 'tarefa', id: t.id, arquivo: '*' })}>E mais {mais} {mais === 1 ? 'arquivo' : 'arquivos'}</button></li>}</ul>}
     </section>
   );
 });
@@ -155,7 +166,7 @@ const NoNumeros = memo(function NoNumeros({ data: { ix, root } }: P<NoDentro, 'n
 const NoPasta = memo(function NoPasta({ id, data: d }: P<NoDentro, 'pasta'>) {
   const { abrirAqui } = useAbertos.getState();
   const quem = d.donas.length > 0 && <span className="dt-quem">{d.donas.slice(0, 4).map((t) => <span key={t.id} title={t.titulo}><MotorLogo a={t.agente} size={13} /></span>)}</span>;
-  if (d.aberto) return <section className="tt-aberto" style={{ width: PASTA_ABERTA.w, height: PASTA_ABERTA.h }} aria-label={`Pasta ${d.nome}`}><Pontas /><header className="fr-ph"><div className="fr-ph-t"><Titulo n={2} grande tom="codigo" icone="folder">{d.nome === NA_RAIZ ? 'Arquivos soltos' : d.nome}</Titulo><Barrinha id={id} aberto /></div><div className="fr-ph-i"><span>{mil(d.linhas)} linhas em {mil(d.arquivos)} {d.arquivos === 1 ? 'arquivo' : 'arquivos'}</span>{quem}</div></header><Dentro root={d.root} pasta={d.nome === NA_RAIZ ? '' : d.nome} /></section>;
+  if (d.aberto) return <Aberto id={id} nome={`Pasta ${d.nome}`} {...PASTA_ABERTA}><header className="fr-ph"><div className="fr-ph-t"><Titulo n={2} grande tom="codigo" icone="folder">{d.nome === NA_RAIZ ? 'Arquivos soltos' : d.nome}</Titulo><Barrinha id={id} aberto /></div><div className="fr-ph-i"><span>{mil(d.linhas)} linhas em {mil(d.arquivos)} {d.arquivos === 1 ? 'arquivo' : 'arquivos'}</span>{quem}</div></header><Dentro root={d.root} pasta={d.nome === NA_RAIZ ? '' : d.nome} /></Aberto>;
   return (
     <div className={`dt-pasta tem-barra${d.agora.length ? ' vivo' : ''}`} title={d.nome}>
       <Pontas /><Barrinha id={id} />

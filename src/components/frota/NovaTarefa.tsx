@@ -6,9 +6,12 @@ import { AGENTES, ESFORCOS, MODELOS } from '../../screens/canvas/agentesInfo';
 import { fraseDoErro } from '../../data/voz';
 import { nomesDeProjeto } from '../../data/frota';
 import { useFrota } from '../../data/frotaStore';
+import { largarRascunho, useRascunho } from '../../data/rascunhos';
 import { Icon } from '../ui';
 import { Rotulo, Titulo } from '../Titulo';
 import { MotorLogo } from '../NoveloUI';
+import { useTecladoPreso, voltaDoTab } from '../teclado';
+import { useQuieto } from '../useQuieto';
 import type { Rascunho } from './acoes';
 
 const CHAVE = 'trama.frota.projeto';
@@ -19,21 +22,25 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
   const lista = useFrota((s) => s.lista);
   const [root, setRoot] = useState(inicial.root || (inicial.escolher ? '' : lista[0]?.raiz || ultimo()));
   const [proj, setProj] = useState<ProjetoFrota | null>(null);
-  const [pedido, setPedido] = useState(inicial.pedido);
+  // Esc e o X guardam o que foi escrito para a próxima vez; Cancelar joga fora
+  const chave = inicial.proposta ? `proposta:${inicial.proposta}` : inicial.chave ?? 'nova', [pedido, setPedido] = useRascunho(chave, inicial.pedido), quieto = useQuieto();
   const [agente, setAgente] = useState<Agente>(inicial.agente);
   const [modelo, setModelo] = useState('');
   const [esforco, setEsforco] = useState('');
   const [status, setStatus] = useState<Partial<Record<Agente, { instalado: boolean; logado: boolean }>>>({});
   const [indo, setIndo] = useState('');
   const [erro, setErro] = useState('');
-  const campo = useRef<HTMLTextAreaElement>(null);
+  const campo = useRef<HTMLTextAreaElement>(null), janela = useRef<HTMLFormElement>(null), vez = useRef(0);
   const conhecidos = nomesDeProjeto([...new Map(lista.map((t) => [t.raiz, t.projeto])).entries()]);
 
   const ler = useCallback(async (r: string) => {
     if (!r) return;
-    setErro(''); setProj(null);
-    try { const p = await desktop!.frota!.projeto(r); setProj(p); setRoot(p.root); try { localStorage.setItem(CHAVE, p.root); } catch { /* sem armazenamento */ } } catch (e) { setErro(fraseDoErro(e, 'abrir o projeto')); setRoot(''); }
+    // projeto grande demora a abrir: se a pessoa já escolheu outro, a resposta atrasada não vale mais
+    const esta = ++vez.current, vale = () => esta === vez.current;
+    setErro(''); setProj(null); setRoot(r);
+    try { const p = await desktop!.frota!.projeto(r); if (!vale()) return; setProj(p); setRoot(p.root); try { localStorage.setItem(CHAVE, p.root); } catch { /* sem armazenamento */ } } catch (e) { if (!vale()) return; setErro(fraseDoErro(e, 'abrir o projeto')); setRoot(''); }
   }, []);
+  useTecladoPreso(janela, onFechar);
   // só na abertura; depois quem troca de projeto é a pessoa
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void ler(root); campo.current?.focus(); }, []);
@@ -45,19 +52,21 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
     }, () => {});
   }, []);
   const escolher = async () => { const r = await desktop!.proj.pick(); if (r) await ler(r); };
-  const preparar = async () => { setIndo('preparar'); setErro(''); try { const p = await desktop!.frota!.preparar(root); if (p) setProj(p); } catch (e) { setErro(fraseDoErro(e, 'criar o histórico')); } finally { setIndo(''); } };
+  const preparar = async () => { const esta = vez.current; setIndo('preparar'); setErro(''); try { const p = await desktop!.frota!.preparar(root); if (p && esta === vez.current) setProj(p); } catch (e) { setErro(fraseDoErro(e, 'criar o histórico')); } finally { setIndo(''); } };
   const falta = status[agente] && !status[agente]!.instalado;
   const pode = !!proj?.pronto && !!pedido.trim() && !falta && !indo;
   const criar = async () => {
     if (!pode) return;
     setIndo('criar'); setErro('');
-    try { const t = await desktop!.frota!.criar({ root, pedido, agente, modelo, esforco }); onCriada(t.id); } catch (e) { setErro(fraseDoErro(e, 'começar a tarefa')); setIndo(''); }
+    try { const t = await desktop!.frota!.criar({ root, pedido, agente, modelo, esforco }); largarRascunho(chave); onCriada(t.id); } catch (e) { setErro(fraseDoErro(e, 'começar a tarefa')); setIndo(''); }
   };
 
+  const cancelar = () => { if (chave !== 'barra') largarRascunho(chave); onFechar(); };
+
   return (
-    <motion.div className="nv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (e.target === e.currentTarget && !pedido.trim()) onFechar(); }}>
-      <motion.form className="nv-jan fr-nova" role="dialog" aria-modal="true" aria-label="Nova tarefa" initial={{ scale: 0.97, y: 8 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.98, opacity: 0 }}
-        onSubmit={(e) => { e.preventDefault(); void criar(); }} onKeyDown={(e) => { if (e.key === 'Escape') onFechar(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void criar(); } }}>
+    <motion.div className="nv-fundo" initial={quieto ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (e.target === e.currentTarget && !pedido.trim()) onFechar(); }}>
+      <motion.form ref={janela} tabIndex={-1} className="nv-jan fr-nova nokey" role="dialog" aria-modal="true" aria-label="Nova tarefa" initial={quieto ? false : { scale: 0.97, y: 8 }} animate={{ scale: 1, y: 0 }} exit={quieto ? { opacity: 0 } : { scale: 0.98, opacity: 0 }}
+        onSubmit={(e) => { e.preventDefault(); void criar(); }} onKeyDown={(e) => { e.stopPropagation(); voltaDoTab(e, e.currentTarget); if (e.key === 'Escape') onFechar(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void criar(); } }}>
         <header className="nv-jan-hd"><Titulo tom="ia" icone="plus">Nova tarefa</Titulo><button type="button" className="btn g i" onClick={onFechar} aria-label="Fechar"><Icon name="x" size={14} /></button></header>
         <div className="fr-form">
           <div className="fr-campo">
@@ -97,7 +106,7 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
           </details>
           {erro && <p className="fr-erro" role="alert">{erro}</p>}
         </div>
-        <footer className="nv-jan-pe fr-pe"><small>O agente edita livre na cópia dele. Comandos arriscados pedem a sua permissão.</small><button type="button" className="btn" onClick={onFechar}>Cancelar</button><button className="btn p" disabled={!pode}>{indo === 'criar' ? 'Preparando a cópia…' : 'Começar'}</button></footer>
+        <footer className="nv-jan-pe fr-pe"><small>O agente edita livre na cópia dele. Comandos arriscados pedem a sua permissão.</small><button type="button" className="btn" onClick={cancelar}>Cancelar</button><button className="btn p" disabled={!pode}>{indo === 'criar' ? 'Preparando a cópia…' : 'Começar'}</button></footer>
       </motion.form>
     </motion.div>
   );

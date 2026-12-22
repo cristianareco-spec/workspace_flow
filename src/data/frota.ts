@@ -81,6 +81,16 @@ export function linhasDoDiff(texto: string, max = 1500): { tipo: 'h' | 'a' | 'd'
   return fora.length > max ? [...fora.slice(0, max), { tipo: 'h', texto: `Mais ${fora.length - max} linhas. Abra o arquivo para ver tudo.` }] : fora;
 }
 
+/** O que dizer de um arquivo que mudou e não tem nenhuma linha para mostrar. */
+export function semLinhas(texto: string) {
+  if (!texto.trim() || /^(Binary files |GIT binary patch)/m.test(texto)) return 'Este arquivo não é de texto.';
+  if (/^too large/.test(texto)) return 'O arquivo é grande demais para mostrar aqui. Abra no editor.';
+  if (/^new file mode/m.test(texto)) return 'O arquivo é novo e está vazio.';
+  if (/^deleted file mode/m.test(texto)) return 'O arquivo foi apagado. Ele já estava vazio.';
+  if (/^(old|new) mode/m.test(texto)) return 'Só a permissão do arquivo mudou. O texto é o mesmo.';
+  return 'O texto do arquivo ficou igual.';
+}
+
 /** Aviso quando a tarefa passa a depender da pessoa (null = nada a avisar). */
 export function avisoDe(t: TarefaFrota, antes: SituacaoId | undefined, agora = Date.now()): { title: string; body: string; tone: 'ok' | 'erro' | 'andamento' } | null {
   const s = situacao(t, agora);

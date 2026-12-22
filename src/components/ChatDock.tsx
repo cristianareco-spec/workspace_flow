@@ -25,14 +25,14 @@ const TOOL_LABEL: Record<string, string> = {
 };
 
 /** Estado da janela do chat (não fica salvo). */
-export const useChatUI = create<{ open: boolean; draft: string; go: boolean; legacy: number; busy: boolean; toggle: (v?: boolean) => void; ask: (text: string, go?: boolean) => void }>((set) => ({
+export const useChatUI = create<{ open: boolean; draft: string; go: boolean; legacy: number; busy: boolean; toggle: (v?: boolean) => void; ask: (text: string, go?: boolean, foi?: () => void) => void; /** Avisa quem pediu quando a mensagem sai de verdade (sem IA ligada, ela não sai). */ foi?: () => void }>((set) => ({
   open: false,
   draft: '',
   legacy: 0,
   busy: false,
   toggle: (v) => set((s) => ({ open: v ?? !s.open })),
   go: false,
-  ask: (text, go = false) => set({ open: true, draft: text, go }),
+  ask: (text, go = false, foi) => set({ open: true, draft: text, go, foi }),
 }));
 
 const clean = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -123,7 +123,7 @@ export function ChatDock() {
     if (!pending.current || !keys || busy) return;
     const t = pending.current;
     pending.current = '';
-    if (provider || via) void sendRef.current?.(t);
+    if (provider || via) { void sendRef.current?.(t); useChatUI.getState().foi?.(); useChatUI.setState({ foi: undefined }); }
   }, [keys, provider, via, busy]);
   const sendRef = useRef<((raw: string) => Promise<void>) | null>(null);
 

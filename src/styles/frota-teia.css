@@ -37,6 +37,7 @@
 .tt-donas button:hover { background: var(--hover); }
 .tt-resto { border-color: transparent; background: none; }
 .tt-resto > button { min-height: 28px; color: var(--text-3); }
+.tt-resto b { margin-left: auto; font-weight: 600; color: var(--warn); }
 
 /* Fios: o desenho diz em que pé está. Frouxo = ligado e parado; uma luz por ação do agente; parado no meio = espera
    você; arrebentado = erro; costurado = já no projeto. A cor só reforça. */
@@ -96,7 +97,7 @@
 .tt-aberto .fr-rodape { padding: 10px 16px; }
 .tt-aberto .fr-ph .tit.g { --m: 30px; gap: 10px; } .tt-aberto .fr-ph .tit.g h2 { font-size: 16px; line-height: 22px; }
 
-.fr-area { grid-column: 1 / -1; align-self: stretch; position: relative; min-width: 0; min-height: 0; border-top: 1px solid var(--border); background: var(--canvas); overflow: hidden; }
+.fr-area { grid-column: 1 / -1; align-self: stretch; position: relative; min-width: 0; min-height: 0; border-top: 1px solid var(--border); background: var(--canvas); overflow: hidden; isolation: isolate; /* as janelas soltas nunca passam por cima da conversa */ }
 .fr-cena { position: absolute; inset: 0; }
 .fr-cena > .fr-ws { position: absolute; inset: 0; border-top: 0; }
 .fr-ws.fr-vazio { display: grid; place-items: center; }
@@ -128,7 +129,7 @@ body:has(.fr-comando) .toast.notice { bottom: 122px; }
 @media (max-width: 640px) { .fr-comando-pe .seg span { display: none; } }
 /* Sem movimento (sistema ou modo leve): nada anda, mas o desenho do fio continua dizendo em que pé está. */
 @media (prefers-reduced-motion: reduce) { .fr-area *, .fr-area *::after { animation: none !important; } .tem-barra > .tt-barra { transition: none; } }
-@media (max-width: 1100px) { .fr-pg.teia { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); } .fr-pg.teia .fr-topo { padding-right: 32px; } .fr-pg.teia .fr-exemplo { justify-self: stretch; margin-left: 32px; white-space: normal; } }
+@media (max-width: 1100px) { .fr-pg.teia { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); } .fr-pg.teia > :last-child { grid-row: 3; } .fr-pg.teia .fr-topo { padding-right: 32px; } .fr-pg.teia .fr-exemplo { justify-self: stretch; margin-left: 32px; white-space: normal; } }
 /* Celular: o cabeçalho fica só com os ícones e o aviso quebra em linhas. */
 @media (max-width: 640px) {
   .page-hd:has([aria-label="Jeito de ver"]) { padding: 0 16px !important; }

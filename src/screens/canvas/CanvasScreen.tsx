@@ -68,6 +68,7 @@ import { BuildStudio } from './BuildStudio';
 import { CenaStudio } from './CenaStudio';
 import { CenaNode } from './CenaNode';
 import { DevNode } from './DevNode';
+import { PulsosDaFrota } from './FrotaCard';
 import { DEV_SIZE, DEVICE_SIZE, newDev, type DevKind } from '../../data/dev';
 import { isN8nJson, n8nToBoard, newStep } from '../../data/n8n';
 import { newScene, type SceneData } from '../../data/scene';
@@ -248,7 +249,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      if (document.querySelector('.ppm-fundo')) return;
+      if (document.querySelector('.ppm-fundo, .nv-fundo')) return;
       if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Digit3') { e.preventDefault(); setView3d(true); }
     };
     window.addEventListener('trama:view3d', open3d);
@@ -1572,7 +1573,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const keys: Record<string, Tool> = { v: 'v', h: 'h', e: 'e', d: 'd', n: 'n', t: 't', r: 'r', a: 'a', l: 'l', p: 'p', x: 'x', k: 'k', f: 'f', c: 'c' };
     const down = (e: KeyboardEvent) => {
       // pop-up do card aberto: nenhuma tecla vale para o quadro
-      if (isTyping(e.target) || useLiveView.getState().open || document.querySelector('.ppm-fundo')) return;
+      if (isTyping(e.target) || useLiveView.getState().open || document.querySelector('.ppm-fundo, .nv-fundo')) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); return; }
       // Terminal selecionado: o que a pessoa digita vai para o terminal, não vira atalho nem nota (0.27).
@@ -1767,6 +1768,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   }
 
   const empty = nodes.length === 0;
+  const daFrota = nodes.filter((n) => n.type === 'dev' && (n.data as { kind?: string }).kind === 'frota'), cardsFrota = daFrota.length ? JSON.stringify(daFrota.map((n) => [n.id, (n.data as { root?: string }).root ?? ''])) : '';
   const create = tool !== 'v' && tool !== 'h' && tool !== 'c' && tool !== 'x' && tool !== 'k';
   const styleTypes = panelTypes(selected, tool);
   const showStyle = view === 'mapa' && !empty && !zen && present == null && !focus && !aiOpen && !libOpen && styleTypes.length > 0 && !(selStep && selected.length === 1);
@@ -1909,6 +1911,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             </ViewportPortal>
           )}
           {!empty && !zen && <MapAndZoom phases={nodes.filter((n) => n.type === 'phase').length} />}
+          {cardsFrota && <PulsosDaFrota cards={cardsFrota} />}
           {view === 'mapa' && present == null && <CursoresNovelos chave={boardKey} />}
           {view === 'mapa' && present == null && !focus && <MarcasComentarios espaco={spaceId} onAbrir={(id) => useComentariosUI.getState().abrir(spaceId, { tipo: 'elemento', id, espaco: spaceId })} />}
           {view === 'mapa' && present == null && !focus && selected.length > 0 && !selected.some((n) => n.dragging) && (

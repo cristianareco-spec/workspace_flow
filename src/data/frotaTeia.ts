@@ -16,13 +16,13 @@ export type NoTeia =
   | { id: string; type: 'projeto'; position: XY; data: Base & { root: string; nome: string; ramo: string; prontas: number; trabalhando: number; esperando: number } }
   | { id: string; type: 'tarefa'; position: XY; data: Base & { t: TarefaFrota } }
   | { id: string; type: 'proposta'; position: XY; data: Base & { p: PropostaFrota } }
-  | { id: string; type: 'arquivo'; position: XY; data: Base & { arquivo: string; mais: number; menos: number; novo: boolean; donas: TarefaFrota[]; agora: string[]; /** Quantos ficaram de fora (nó "e mais N"). */ resto?: number } };
+  | { id: string; type: 'arquivo'; position: XY; data: Base & { arquivo: string; mais: number; menos: number; novo: boolean; donas: TarefaFrota[]; agora: string[]; /** Quantos ficaram de fora (nó "e mais N"). */ resto?: number; /** Destes, quantos outra tarefa também mudou. */ brigas?: number } };
 export type XY = { x: number; y: number };
 
 export const LARG = { projeto: 216, tarefa: 288, proposta: 288, arquivo: 232 } as const;
 /** Medida de um cartão aberto no lugar. Os vizinhos abrem espaço para ele. */
 export const ABERTO = { tarefa: { w: 460, h: 440 }, arquivo: { w: 560, h: 400 } } as const;
-const VAO_X = 92, VAO_Y = 22, VAO_ARQ = 10, VAO_GRUPO = 72, POR_TAREFA = 4, PRONTAS = 4;
+const VAO_X = 92, VAO_Y = 22, VAO_ARQ = 10, VAO_GRUPO = 72, POR_TAREFA = 4, PRONTAS = 4, POR_GRUPO = 4, DISPUTAS = 12;
 /** O projeto fica no meio; as tarefas e os arquivos abrem para os dois lados. */
 type Lado = 'd' | 'e';
 const X = {
@@ -72,7 +72,7 @@ function juntas(l: TarefaFrota[], brigas: Map<string, TarefaFrota[]>) {
 
 type Item = { id: string; h: number; t?: TarefaFrota; p?: PropostaFrota };
 /** donas: todas as que mexem no arquivo; daqui: as deste lado da teia. */
-type Arq = { id: string; a: ArquivoFrota; donas: TarefaFrota[]; daqui: TarefaFrota[]; agora: string[]; resto?: number; alvo: number; h: number };
+type Arq = { id: string; a: ArquivoFrota; donas: TarefaFrota[]; daqui: TarefaFrota[]; agora: string[]; resto?: number; brigas?: number; alvo: number; h: number };
 const pilha = (l: { h: number }[], vao: number) => l.reduce((s, x) => s + x.h + vao, l.length ? -vao : 0);
 
 /**
@@ -139,7 +139,7 @@ export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movido
       for (const g of agrupar(arqs)) {
         let yy = Math.max(livre, g.alvo - g.h / 2);
         for (const x of g.itens) {
-          por({ id: x.id, type: 'arquivo', position: { x: X[lado].arquivo + (lado === 'd' ? largo : -largo - (abertos.has(x.id) ? ABERTO.arquivo.w - LARG.arquivo : 0)), y: yy }, data: { altura: x.h, ...(abertos.has(x.id) ? { aberto: true } : {}), arquivo: x.a.arquivo, mais: x.a.mais, menos: x.a.menos, novo: x.a.novo, donas: x.donas, agora: x.agora, ...(x.resto ? { resto: x.resto } : {}) } });
+          por({ id: x.id, type: 'arquivo', position: { x: X[lado].arquivo + (lado === 'd' ? largo : -largo - (abertos.has(x.id) ? ABERTO.arquivo.w - LARG.arquivo : 0)), y: yy }, data: { altura: x.h, ...(abertos.has(x.id) ? { aberto: true } : {}), arquivo: x.a.arquivo, mais: x.a.mais, menos: x.a.menos, novo: x.a.novo, donas: x.donas, agora: x.agora, ...(x.resto ? { resto: x.resto } : {}), ...(x.brigas ? { brigas: x.brigas } : {}) } });
           for (const t of x.daqui) { const vivo = x.agora.includes(t.id); ligar(`t:${t.id}`, x.id, lado, { jeito: x.donas.length > 1 ? 'disputa' : 'toque', vivo, ...(vivo ? { pulso: t.ultimoSinal } : {}) }); }
           yy += x.h + VAO_ARQ;
         }
@@ -153,21 +153,36 @@ export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movido
   return { nos, fios, lugares: novos };
 }
 
-/** Os arquivos de um lado da teia: os disputados e o que está sendo editado sempre; dos outros, os que mais mudaram. */
+/**
+ * Os arquivos disputados que aparecem na teia. Dois agentes que mexeram nos mesmos 60 arquivos encheriam a tela: cada
+ * grupo de tarefas mostra os que mais mudaram, um grupo por vez até o limite, e o resto entra na conta de "e mais N".
+ */
+function disputasEmVista(tarefas: TarefaFrota[], brigas: Map<string, TarefaFrota[]>) {
+  const peso = new Map<string, number>(), grupos = new Map<string, string[]>(), sai = new Set<string>();
+  for (const t of tarefas) for (const a of t.arquivos ?? []) {
+    const k = `${t.root}|${a.arquivo}`, donas = brigas.get(k); if (!donas) continue;
+    if (!peso.has(k)) { const g = donas.map((x) => x.id).join(), l = grupos.get(g); if (l) l.push(k); else grupos.set(g, [k]); }
+    peso.set(k, (peso.get(k) ?? 0) + a.mais + a.menos);
+  }
+  for (const l of grupos.values()) l.sort((a, b) => peso.get(b)! - peso.get(a)! || a.localeCompare(b));
+  for (let i = 0; i < POR_GRUPO; i++) for (const l of grupos.values()) if (l[i] && sai.size < DISPUTAS) sai.add(l[i]);
+  return sai;
+}
+/** Os arquivos de um lado da teia: a disputa e o que está sendo editado primeiro; dos outros, os que mais mudaram. */
 function arquivosDe(tarefas: TarefaFrota[], root: string, brigas: Map<string, TarefaFrota[]>, centro: Map<string, number>, alt: (id: string, p: number) => number): Arq[] {
-  const arqs = new Map<string, Arq>();
+  const arqs = new Map<string, Arq>(), vista = disputasEmVista(tarefas, brigas);
   for (const t of tarefas) {
     const editando = mexendoEm(t), lista = [...(t.arquivos ?? [])].sort((a, b) => b.mais + b.menos - a.mais - a.menos), cy = centro.get(`t:${t.id}`)!;
-    const fixos = lista.filter((a) => brigas.has(`${t.root}|${a.arquivo}`) || mesmo(a.arquivo, editando));
-    const mostra = [...fixos, ...lista.filter((a) => !fixos.includes(a)).slice(0, Math.max(0, POR_TAREFA - fixos.length))];
+    const disputado = (a: ArquivoFrota) => brigas.has(`${t.root}|${a.arquivo}`), fixos = lista.filter((a) => vista.has(`${t.root}|${a.arquivo}`) || mesmo(a.arquivo, editando));
+    const mostra = [...fixos, ...lista.filter((a) => !fixos.includes(a) && !disputado(a)).slice(0, Math.max(0, POR_TAREFA - fixos.length))];
     for (const a of mostra) {
       const id = `a:${root}|${a.arquivo}`, x = arqs.get(id) ?? { id, a, donas: [], daqui: [], agora: [], alvo: 0, h: 0 };
       x.donas = brigas.get(`${t.root}|${a.arquivo}`) ?? [t];
       x.daqui.push(t); x.alvo += cy; if (mesmo(a.arquivo, editando)) x.agora.push(t.id);
       arqs.set(id, x);
     }
-    const resto = Math.max(lista.length, t.mudou.arquivos) - mostra.length;
-    if (resto > 0) arqs.set(`m:${t.id}`, { id: `m:${t.id}`, a: { arquivo: '', mais: 0, menos: 0, novo: false }, donas: [t], daqui: [t], agora: [], resto, alvo: cy, h: 0 });
+    const resto = Math.max(lista.length, t.mudou.arquivos) - mostra.length, brigam = lista.filter(disputado).length - mostra.filter(disputado).length;
+    if (resto > 0) arqs.set(`m:${t.id}`, { id: `m:${t.id}`, a: { arquivo: '', mais: 0, menos: 0, novo: false }, donas: [t], daqui: [t], agora: [], resto, ...(brigam ? { brigas: brigam } : {}), alvo: cy, h: 0 });
   }
   return [...arqs.values()].map((x) => ({ ...x, alvo: x.alvo / x.daqui.length, h: alt(x.id, x.resto ? 30 : x.donas.length > 1 ? 74 : 44) })).sort((a, b) => a.alvo - b.alvo || Number(!!a.resto) - Number(!!b.resto));
 }

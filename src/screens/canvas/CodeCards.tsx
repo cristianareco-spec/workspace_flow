@@ -18,6 +18,7 @@ import { desktop, type RunCmd, type DbgPause, type GhBranch, type ProjEntry, typ
 import { AGENT_ICON, iconOf, visivel } from './fileIcons';
 import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
+import { EDITORES, podeFechar } from '../../data/porSalvar';
 import { useCanvasActions } from './context';
 import { abrirLink } from '../../components/NavDentro';
 import { EsqueletoSessoes } from '../../components/agentes/Esqueleto';
@@ -467,6 +468,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
   const am = AREA_META[buf?.meta.area ?? ''];
   const lang = buf?.meta.linguagem || (active ? iconOf(active)?.title : '') || 'Texto';
   const vivo = dbg && dbg.fim === undefined;
+  useEffect(() => { EDITORES.set(id, { root, porSalvar: () => [...bufsOf(id)].filter(([, b]) => b.dirty).map(([f]) => f), largar: () => { if (vivo) cmd('parar'); BUFS.delete(id); } }); });
   return (
     <div className="cd" onKeyDown={onKey} onKeyUp={stop} onPaste={stop} onCopy={stop} onCut={stop} onContextMenu={stop}>
       <div className="cd-hd">
@@ -483,7 +485,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
         {active && <button className="cd-btn" title="Recarregar este arquivo do disco" aria-label="Recarregar" onClick={() => { if (!buf?.dirty || window.confirm('Descartar as alterações e recarregar do disco?')) void show(shown.current.indexOf(active) === 1 ? 1 : 0, active, true); }}><Icon name="history" size={14} /></button>}
         <button className={`cd-save${dirtyN ? ' on' : ''}`} onClick={() => void save(dirtyN > 1)} disabled={!dirtyN} title={dirtyN > 1 ? 'Salvar todos (Ctrl+Shift+S)' : 'Salvar (Ctrl+S)'}>{dirtyN > 1 ? `Salvar ${dirtyN}` : 'Salvar'}</button>
         <ExpandBtn id={id} />
-        <button className="cd-btn" title="Fechar o card" aria-label="Fechar" onClick={() => { if (!dirtyN || window.confirm('Fechar sem salvar as alterações?')) { if (vivo) cmd('parar'); BUFS.delete(id); remove(id); } }}><Icon name="x" size={14} /></button>
+        <button className="cd-btn" title="Fechar o card" aria-label="Fechar" onClick={() => { if (podeFechar([id])) remove(id); }}><Icon name="x" size={14} /></button>
       </div>
       <div className="cd-tabs nodrag nowheel" role="tablist" aria-label="Arquivos abertos" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY + e.deltaX; }}>
         {tabs.map((t) => {

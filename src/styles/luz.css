@@ -5,3 +5,5 @@
 .tt-luz.para { animation-name: tt-luz-para; animation-duration: .7s; }
 @keyframes tt-luz { 0% { stroke-dasharray: 0 1; stroke-dashoffset: 0; opacity: 0; } 10% { opacity: 1; } 45% { stroke-dasharray: .16 1; } 90% { opacity: 1; } 100% { stroke-dasharray: .02 1; stroke-dashoffset: -.98; opacity: 0; } }
 @keyframes tt-luz-para { 0% { stroke-dasharray: 0 1; stroke-dashoffset: 0; opacity: 0; } 15% { opacity: 1; } 80% { stroke-dasharray: .1 1; stroke-dashoffset: -.36; opacity: 1; } 100% { stroke-dasharray: .02 1; stroke-dashoffset: -.47; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tt-luz { animation: none; } }
+html.leve .tt-luz { animation: none !important; }

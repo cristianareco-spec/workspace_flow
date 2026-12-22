@@ -227,8 +227,10 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     if (t.juntada) return (await git(t.root, ['diff', ...DIFF, '--no-renames', `${t.juntada.commit}^1`, t.juntada.commit, '--', `:(top,literal)${a.arquivo}`])).out.slice(0, 400_000);
     const d = (await git(t.copia, ['diff', ...DIFF, '--no-renames', novo ? r.ref : await referencia(t), '--', `:(top,literal)${a.arquivo}`])).out;
     if (d) return d.slice(0, 400_000);
-    const s = lerTexto(path.join(t.copia, a.arquivo));
-    return s == null ? '' : `@@ -0,0 +1,${a.mais} @@\n` + s.replace(/\n$/, '').split('\n').map((l) => '+' + l).join('\n');
+    const f = path.join(t.copia, a.arquivo), s = lerTexto(f);
+    // arquivo novo e vazio: o cabeçalho do Git, que a tela traduz (src/data/frota.ts semLinhas)
+    if (s == null) { try { return fs.lstatSync(f).size > 400_000 ? 'too large\n' : ''; } catch { return ''; } }
+    return !s ? 'new file mode 100644\n' : `@@ -0,0 +1,${a.mais} @@\n` + s.replace(/\n$/, '').split('\n').map((l) => '+' + l).join('\n');
   }
   const conta = new Map(); // id -> timer
   function anotar(id, l) {

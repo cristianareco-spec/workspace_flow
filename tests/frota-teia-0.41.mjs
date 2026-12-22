@@ -25,6 +25,17 @@ const lado = (x, id) => Math.sign(centroX(x.nos.find((n) => n.id === id)) - cent
 ok(lado(t, 't:a') === lado(t, 't:b') && lado(t, 't:a') === lado(t, 'a:/p/loja|comum.css') && [no('i:p1'), no('t:c')].some((n) => lado(t, n.id) === -lado(t, 't:a')), 'dois lados, disputa junta');
 ok(t.fios.every((f) => (f.sourceHandle === 'd' ? f.targetHandle === 'e' : f.sourceHandle === 'e' && f.targetHandle === 'd')) && t.fios.some((f) => f.sourceHandle === 'd') && t.fios.some((f) => f.sourceHandle === 'e'), 'pontas dos fios');
 ok(montarTeia([a, b], { ...op, propostas: [] }).nos.filter((n) => n.type === 'tarefa').every((n) => n.position.x > 0), 'com até duas, um lado só');
+{
+// muitos arquivos em comum: a teia mostra os que mais mudaram, os mesmos para todas as donas, e conta os outros
+const comuns = Array.from({ length: 60 }, (_, i) => A(`src/c${String(i).padStart(2, '0')}.ts`, i)), so = A('so-meu.ts', 999);
+const cheia = montarTeia([T('m1', { arquivos: [...comuns, so], fazendo: 'Editando src/c03.ts', mudou: { arquivos: 61, mais: 0, menos: 0 } }), T('m2', { arquivos: comuns, mudou: { arquivos: 60, mais: 0, menos: 0 } })], { ...op, propostas: [] }), arqs = cheia.nos.filter((n) => n.type === 'arquivo' && !n.data.resto).map((n) => n.data.arquivo);
+ok(arqs.length === 5 && ['src/c59.ts', 'src/c58.ts', 'src/c57.ts', 'src/c56.ts', 'src/c03.ts'].every((x) => arqs.includes(x)), 'disputa cheia: ' + arqs.join());
+const sobra = (id) => { const d = cheia.nos.find((n) => n.id === `m:${id}`)?.data; return `${d?.resto}/${d?.brigas}`; }; ok(sobra('m1') === '56/55' && sobra('m2') === '56/56', `o resto conta os que ficaram de fora e quantos estão em disputa: ${sobra('m1')} ${sobra('m2')}`);
+ok(cheia.nos.filter((n) => n.type === 'arquivo' && n.data.donas.length === 2).length === 5 && cheia.fios.filter((f) => f.data.jeito === 'disputa').length >= 8, 'cada disputa ligada às duas tarefas');
+// vários grupos disputando: todos aparecem, com um limite para o conjunto
+const grupos = montarTeia(Array.from({ length: 8 }, (_, i) => T('g' + i, { criada: i, arquivos: Array.from({ length: 30 }, (_, k) => A(`par${i >> 1}/f${k}.ts`, k)) })), { ...op, propostas: [] }), pares = new Set(grupos.nos.filter((n) => n.type === 'arquivo' && !n.data.resto).map((n) => n.data.arquivo.split('/')[0]));
+ok(pares.size === 4 && grupos.nos.length < 60, `quatro pares disputando: ${[...pares]} em ${grupos.nos.length} cartões`);
+}
 // duas pastas do mesmo repositório: dois projetos na teia, e a disputa aparece nos dois
 const mono = montarTeia([T('s1', { raiz: '/p/loja/site', projeto: 'site', arquivos: [A('comum.css')] }), T('s2', { raiz: '/p/loja/api', projeto: 'api', arquivos: [A('comum.css')] })], { ...op, propostas: [] });
 ok(mono.nos.filter((n) => n.type === 'projeto').length === 2 && mono.nos.filter((n) => n.type === 'arquivo').every((n) => n.data.donas.length === 2) && new Set(mono.fios.map((f) => f.id)).size === mono.fios.length, 'pastas do mesmo repositório');

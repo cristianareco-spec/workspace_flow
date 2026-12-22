@@ -31,6 +31,9 @@ const PARTES = {
     await m.f.mandar(b.id, 'escrever outra2.txt oi');
     await m.ate(b.id, (t) => parado(t) && t.mudou.arquivos === 2, 'ajuste reabre a conversa');
     const re = m.linhas().filter((x) => x.args?.[0] === 'resume'); ok(re.length === 1 && re[0].args.includes('01a29e00-136c-79c0-9707-a608a2e225a8'), 'codex retomado pela sessão');
+    // arquivo novo sem texto para mostrar: a tela recebe com que explicar (semLinhas, em src/data/frota.ts)
+    const cb = m.copia(b.id); fs.writeFileSync(path.join(cb, 'vazio.txt'), ''); fs.writeFileSync(path.join(cb, 'grande.txt'), 'linha\n'.repeat(80_000)); fs.writeFileSync(path.join(cb, 'foto.png'), Buffer.from([137, 80, 78, 71, 0, 1, 2]));
+    await m.f.arquivos(b.id); const so = await Promise.all(['vazio.txt', 'grande.txt', 'foto.png'].map((x) => m.f.diff(b.id, x))); ok(/^new file mode/.test(so[0]) && /^too large/.test(so[1]) && so[2] === '', 'arquivo vazio, grande e que não é texto ' + JSON.stringify(so.map((x) => x.slice(0, 20))));
     m.f.fechar();
   },
   async permissao() {

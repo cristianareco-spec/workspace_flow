@@ -35,6 +35,8 @@ export const useAbertos = create<Abertos>((set, get) => ({
   janela: (c, sai) => {
     const id = idDe(c), l = get().janelas, z = Math.max(0, ...l.map((j) => j.z)) + 1;
     const aqui = new Set(get().aqui); aqui.delete(id); if (sai) aqui.delete(sai);
+    // o mesmo arquivo em dois lugares seriam dois editores no mesmo texto: o cartão da teia (a:pasta|arquivo) recolhe
+    if (c.k === 'arquivo') for (const x of aqui) if (x.startsWith('a:') && x.endsWith(`|${c.arquivo}`)) aqui.delete(x);
     if (l.some((j) => j.id === id)) { set({ aqui, janelas: l.map((j) => (j.id === id ? { ...j, c, z } : j)) }); return id; }
     set({ aqui, janelas: [...l, { id, c, z, ...lugarDaJanela(l, c, get().tela) }] });
     return id;

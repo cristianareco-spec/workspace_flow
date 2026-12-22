@@ -1,4 +1,6 @@
 /* Frota (0.41): quadro ao vivo dos agentes. Cor só reforça: o estado está sempre escrito. */
+/* no claro, o cinza dos textos pequenos também fica legível em cima do cinza dos cartões (contraste 4,8) */
+[data-theme='light'] :is(.fr-pg, .fr-painel, .fr-nova, .fc) { --text-3: #6B6B74; }
 .fr-pg { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 0 32px 24px; overflow: hidden; }
 .fr-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
 .fr-topo p { margin: 0; max-width: 640px; color: var(--text-2); font-size: 14px; line-height: 1.5; }

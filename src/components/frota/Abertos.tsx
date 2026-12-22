@@ -12,7 +12,7 @@ import type { TramaNode } from '../../data/types';
 import { tempoCurto } from '../../data/frota';
 import { dizPasso, recadoDoErro } from '../../data/frotaDentro';
 import { useAbertos, type Conteudo, type DadoCard, type Janela } from '../../data/frotaAbertos';
-import { fraseDoErro } from '../../data/voz';
+import { podeFechar } from '../../data/porSalvar';
 import { CanvasCtx, useCanvasActions, type CanvasActions } from '../../screens/canvas/context';
 import { Carregando } from '../MarcaMotion';
 import { MotorLogo } from '../NoveloUI';
@@ -20,8 +20,8 @@ import { Icon } from '../ui';
 import { Rotulo, Titulo } from '../Titulo';
 import type { IconName } from '../icons';
 import { mandar } from './acoes';
-import { Diff, TarefaAberta } from './PainelTarefa';
-import { useQuieto } from './Palco';
+import { Diff, TarefaAberta, useDiff } from './PainelTarefa';
+import { useQuieto } from '../useQuieto';
 
 const Codigo = lazy(() => import('../../screens/canvas/CodeCards').then((m) => ({ default: m.CodigoBody })));
 const Pastas = lazy(() => import('../../screens/canvas/CodeCards').then((m) => ({ default: m.ArquivosBody })));
@@ -78,18 +78,14 @@ export const abrirPastas = (root: string, de: string) => abrirCard({ id: '', typ
 export const abrirTerminal = (root: string, de: string) => abrirCard({ id: '', type: 'dev', position: { x: 0, y: 0 }, data: { kind: 'terminal', title: 'Terminal', preset: 'shell', root, auto: true } } as unknown as TramaNode, de);
 
 /* ---------- um arquivo que o agente mudou ---------- */
+const idEditor = (tarefa: string, arquivo: string) => `ed-${tarefa}-${arquivo.replace(/[^\w]/g, '_')}`;
+/** As tarefas que mexeram neste arquivo: a pedida e as outras do projeto ainda abertas. */
+const donasDe = (lista: TarefaFrota[], t: TarefaFrota, arquivo: string) => lista.filter((x) => x.root === t.root && (x.id === t.id || (!x.juntada && x.arquivos?.some((a) => a.arquivo === arquivo))));
 export function ArquivoAberto({ donas, id, arquivo, ferramentas, semTitulo }: { donas: TarefaFrota[]; id: string; arquivo: string; ferramentas?: React.ReactNode; semTitulo?: boolean }) {
   const [quem, setQuem] = useState(id), t = donas.find((x) => x.id === quem) ?? donas[0];
-  const [editar, setEditar] = useState(false), [texto, setTexto] = useState<string | null>(null);
+  const [editar, setEditar] = useState(false), lido = useDiff(t, arquivo, editar);
   const [d, setD] = useState<DadoCard>(() => ({ kind: 'codigo', title: arquivo.split('/').pop() ?? arquivo, file: arquivo, tabs: [arquivo] }));
   useEffect(() => { setQuem(id); }, [id, arquivo]);
-  const marca = `${t?.retrato ?? ''}-${t?.juntada?.commit ?? ''}`;
-  useEffect(() => {
-    if (!t || t.exemplo || editar) return;
-    let vale = true;
-    desktop?.frota?.diff(t.id, arquivo).then((x) => { if (vale) setTexto(x); }, (e) => { if (vale) setTexto(fraseDoErro(e)); });
-    return () => { vale = false; };
-  }, [t?.id, t?.exemplo, arquivo, marca, editar]); // eslint-disable-line react-hooks/exhaustive-deps
   const mudar = useMemo(() => (x: Partial<DadoCard>) => setD((y) => ({ ...y, ...x })), []), fechar = useMemo(() => () => setEditar(false), []);
   if (!t) return null;
   const i = arquivo.lastIndexOf('/') + 1, dado = { ...d, root: copiaDe(t.id) };
@@ -99,12 +95,12 @@ export function ArquivoAberto({ donas, id, arquivo, ferramentas, semTitulo }: { 
         {!semTitulo && <div className="fr-ph-t"><Titulo n={2} grande tom="codigo" icone="doc" title={arquivo} dica={arquivo.slice(0, i)}>{arquivo.slice(i)}</Titulo>{ferramentas}</div>}
         <div className="ar-ops">
           {!t.juntada && <div className="seg" role="tablist" aria-label="Jeito de ver">{([['Mudanças', false], ['Editar', true]] as const).map(([n, v]) => <button key={n} role="tab" aria-selected={editar === v} className={editar === v ? 'on' : ''} disabled={v && !!t.exemplo} onClick={() => setEditar(v)}>{n}</button>)}</div>}
-          {donas.length > 1 && <div className="seg" role="tablist" aria-label="De qual agente">{donas.map((x) => <button key={x.id} role="tab" aria-selected={x.id === t.id} className={x.id === t.id ? 'on' : ''} title={x.titulo} onClick={() => { setQuem(x.id); setTexto(null); }}><MotorLogo a={x.agente} size={14} /><span className="ell">{x.titulo}</span></button>)}</div>}
+          {donas.length > 1 && <div className="seg" role="tablist" aria-label="De qual agente">{donas.map((x) => <button key={x.id} role="tab" aria-selected={x.id === t.id} className={x.id === t.id ? 'on' : ''} title={x.titulo} onClick={() => setQuem(x.id)}><MotorLogo a={x.agente} size={14} /><span className="ell">{x.titulo}</span></button>)}</div>}
           {editar && <span className="ar-nota">{t.viva && t.atividade !== 'parado' ? 'O agente trabalha nesta mesma cópia. Seu texto só vale depois de salvar.' : 'Você edita a cópia do agente. O projeto não muda.'}</span>}
         </div>
       </header>
-      {editar ? <CardTrama key={t.id} id={`ed-${t.id}-${arquivo.replace(/[^\w]/g, '_')}`} d={dado} de={t.titulo} mudar={mudar} fechar={fechar} />
-        : <pre className="fr-diff so nowheel nodrag nopan" tabIndex={0}><Diff exemplo={t.exemplo ? arquivo : ''} texto={texto} /></pre>}
+      {editar ? <CardTrama key={t.id} id={idEditor(t.id, arquivo)} d={dado} de={t.titulo} mudar={mudar} fechar={fechar} />
+        : <pre className="fr-diff so nowheel nodrag nopan" tabIndex={0}><Diff exemplo={t.exemplo ? arquivo : ''} {...lido} /></pre>}
     </>
   );
 }
@@ -147,7 +143,13 @@ function UmaJanela({ j, lista, agora, frente }: { j: Janela; lista: TarefaFrota[
   const titulo = c.k === 'card' ? `${NOME_CARD[c.d.kind] ?? c.d.title}` : c.k === 'arquivo' ? c.arquivo : c.k === 'passo' ? (p ? dizPasso(p) : 'Passo') : t?.titulo ?? 'Tarefa';
   const de = c.k === 'card' ? c.de : c.k === 'tarefa' ? '' : t?.titulo ?? '';
   const mudar = useMemo(() => (x: Partial<DadoCard>) => useAbertos.getState().mudarCard(j.id, x), [j.id]);
-  const fechar = useMemo(() => () => { if (c.k === 'card' && c.d.kind === 'terminal') void desktop?.term?.stop(j.id); useAbertos.getState().fechar(j.id); }, [j.id, c]);
+  const donas = c.k === 'arquivo' && t ? donasDe(lista, t, c.arquivo) : [], editores = useRef<string[]>([]);
+  useEffect(() => { editores.current = c.k === 'arquivo' ? donas.map((x) => idEditor(x.id, c.arquivo)) : [j.id]; });
+  const fechar = useMemo(() => () => {
+    if (!podeFechar(editores.current)) return;
+    if (c.k === 'card' && c.d.kind === 'terminal') void desktop?.term?.stop(j.id);
+    useAbertos.getState().fechar(j.id);
+  }, [j.id, c]);
   /** Arrastar pela barra ou esticar pelo canto. */
   const pegar = (jeito: 'mover' | 'medir') => (e: React.PointerEvent) => {
     if (e.button || (e.target as HTMLElement).closest('button')) return;
@@ -175,7 +177,7 @@ function UmaJanela({ j, lista, agora, frente }: { j: Janela; lista: TarefaFrota[
         {c.k === 'card' ? <CardTrama id={j.id} d={c.d} de={c.de} mudar={mudar} fechar={fechar} />
           : !t ? <p className="fr-dica">Esta tarefa saiu da frota.</p>
             : c.k === 'tarefa' ? <TarefaAberta t={t} agora={agora} arquivo={c.arquivo} semTitulo />
-              : c.k === 'arquivo' ? <ArquivoAberto donas={lista.filter((x) => x.root === t.root && (x.id === t.id || (!x.juntada && x.arquivos?.some((a) => a.arquivo === c.arquivo))))} id={c.id} arquivo={c.arquivo} semTitulo />
+              : c.k === 'arquivo' ? <ArquivoAberto donas={donas} id={c.id} arquivo={c.arquivo} semTitulo />
                 : <PassoAberto t={t} n={c.n} />}
       </div>
       <i className="jn-canto" onPointerDown={pegar('medir')} aria-hidden />

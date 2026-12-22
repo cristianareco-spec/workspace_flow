@@ -16,7 +16,8 @@ A().frente(f); assert.equal(topo(), f); const antes = A().janelas; A().frente(f)
 A().abrirAqui(t); assert.deepEqual([ids(), [...A().aqui]], [[f], [t]]);
 A().janela({ k: 'tarefa', id: 'a' }); assert.deepEqual([...A().aqui], []);
 A().abrirAqui('i:src/x.ts'); A().janela({ k: 'arquivo', id: 'a', arquivo: 'src/x.ts' }, 'i:src/x.ts'); assert.deepEqual([...A().aqui], [], 'o cartão do quadro que virou janela fecha no quadro');
-A().fechar(f); assert.deepEqual(ids(), [t]);
+A().abrirAqui('a:/p/loja|src/x.ts'); A().abrirAqui('a:/p/loja|src/xx.ts'); A().janela({ k: 'arquivo', id: 'b', arquivo: 'src/x.ts' }); assert.deepEqual([...A().aqui], ['a:/p/loja|src/xx.ts'], 'o mesmo arquivo pedido por outro caminho também recolhe na teia');
+A().abrirAqui('a:/p/loja|src/xx.ts', false); A().fechar('f:b|src/x.ts'); A().fechar(f); assert.deepEqual(ids(), [t]);
 
 // cards de código podem repetir (dois terminais), e mudar um não mexe no outro
 zera(); const card = (root) => ({ k: 'card', de: 'Tela', d: { kind: 'term', root } }); const c1 = A().janela(card('frota:a')), c2 = A().janela(card('frota:a')); assert.notEqual(c1, c2);

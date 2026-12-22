@@ -2,7 +2,7 @@
 // situação e coluna do quadro (src/data/frota.ts). Nada de Electron nem de rede aqui.
 // Uso: node tests/frota-dados-0.41.mjs
 import { createRequire } from 'node:module';
-import { COLUNAS, contar, avisoDe, emAndamento, exemplosFrota, linhasDoDiff, porColuna, situacao, tempoCurto } from '../src/data/frota.ts';
+import { COLUNAS, contar, avisoDe, emAndamento, exemplosFrota, linhasDoDiff, porColuna, semLinhas, situacao, tempoCurto } from '../src/data/frota.ts';
 const R = createRequire(import.meta.url)('../electron/frota-regras.cjs');
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
@@ -147,6 +147,9 @@ ok(emAndamento(lista[0]) && emAndamento(lista[1]) && !emAndamento(lista[2]) && !
 ok(tempoCurto(30_000) === 'agora' && tempoCurto(5 * 60_000) === '5 min' && tempoCurto(3 * 3600_000) === '3 h' && tempoCurto(50 * 3600_000) === '2 dias', 'tempo curto');
 igual(linhasDoDiff('diff --git a/x b/x\nindex 1..2\n--- a/x\n+++ b/x\n@@ -3,2 +4,2 @@ function x\n um\n--- dois\n+++ tres\n\\ No newline at end of file\n').map((l) => l.tipo + l.texto), ['hLinha 4', ' um', 'd--- dois', 'a+++ tres'], 'diff sem cabeçalho; linha que começa com -- continua');
 ok(linhasDoDiff('').length === 0 && linhasDoDiff('@@ -0,0 +1,9 @@\n' + '+x\n'.repeat(9), 5).length === 6, 'diff vazio e diff cortado');
+// arquivo que mudou sem nenhuma linha para mostrar diz por quê, em vez de ficar em branco
+for (const [d, re] of [['', /não é de texto/], ['diff --git a/l.png b/l.png\nBinary files a/l.png and b/l.png differ\n', /não é de texto/], ['new file mode 100644\n', /novo e está vazio/], ['diff --git a/v b/v\nnew file mode 100644\nindex 0000000..e69de29\n', /novo e está vazio/],
+  ['diff --git a/v b/v\ndeleted file mode 100644\nindex e69de29..0000000\n', /apagado/], ['diff --git a/s.sh b/s.sh\nold mode 100644\nnew mode 100755\n', /permissão/], ['too large\n', /grande demais/], ['diff --git a/x b/x\n', /ficou igual/]]) ok(re.test(semLinhas(d)) && !linhasDoDiff(d).length, `sem linhas: ${JSON.stringify(d)} virou "${semLinhas(d)}"`);
 const pede = T({ atividade: 'permissao', permissao: { oque: 'rodar um comando', texto: 'npm test' } });
 ok(avisoDe(pede, 'trabalhando', 1000)?.body === 'Pede para rodar um comando: npm test' && avisoDe(pede, 'permissao', 1000) === null && avisoDe(T({}), 'abrindo', 1000) === null, 'avisa só na virada e só se depende da pessoa');
 ok(avisoDe(T({ atividade: 'falhou', falha: 'Sem limite.' }), 'trabalhando', 1000)?.tone === 'erro' && avisoDe(T({ atividade: 'parado', turnos: 1, mudou: cheio }), 'trabalhando', 1000)?.tone === 'ok', 'tom do aviso');

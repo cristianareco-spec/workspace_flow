@@ -6,6 +6,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../../components/ui';
+import { voltaDoTab } from '../../components/teclado';
 
 export function PipeJanela({ rotulo, cor, largura, onClose, cabeca, children, className }: {
   rotulo: string; cor?: string; largura?: 'media' | 'larga'; onClose: () => void; cabeca: ReactNode; children: ReactNode; className?: string;
@@ -31,13 +32,7 @@ export function PipeJanela({ rotulo, cor, largura, onClose, cabeca, children, cl
         onKeyDownCapture={(e) => {
           // Tab fica dentro da janela: do último volta ao primeiro (e Shift+Tab ao contrário).
           // Na captura, porque editores dentro da janela param a tecla antes de ela subir.
-          if (e.key === 'Tab' && caixa.current) {
-            const f = [...caixa.current.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter((x) => !(x as HTMLButtonElement).disabled && x.offsetParent !== null);
-            if (!f.length) return;
-            const i = f.indexOf(document.activeElement as HTMLElement);
-            if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); }
-            else if (!e.shiftKey && (i === -1 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
-          }
+          if (caixa.current) voltaDoTab(e, caixa.current);
         }}
         initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.98 }} transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}>
         <header className="ppm-hd">

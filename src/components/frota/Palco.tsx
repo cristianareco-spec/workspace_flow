@@ -4,10 +4,10 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Background, BackgroundVariant, ConnectionMode, ReactFlow, ReactFlowProvider, useReactFlow, useViewportStore, type Edge, type Node, type NodeChange, type NodeTypes } from '@xyflow/react';
-import { useReducedMotion } from 'motion/react';
 import { entrada } from '../../data/frotaFios';
 import type { DadosFio, XY } from '../../data/frotaTeia';
 import { Icon } from '../ui';
+import { useQuieto } from '../useQuieto';
 import { FioTeia, type DadosFioTela } from './Fio';
 
 export type NoPalco = { id: string; type: string; position: XY; data: Record<string, unknown> & { altura: number }; width?: number; height?: number; dragHandle?: string; zIndex?: number };
@@ -19,23 +19,21 @@ type Props = {
   /** Acende só os fios deste cartão. */ foco?: string;
   onArrastar?: (id: string, p: XY, fim: boolean) => void; movidos?: boolean; onArrumar?: () => void;
   tocarFio?: (alvo: string, tarefa: string, jeito: 'erro' | 'espera') => void;
+  /** Alguém espera a decisão da pessoa: a câmera não sai do lugar sozinha, para o botão não fugir do cursor. */ parada?: boolean;
   children?: React.ReactNode;
 };
 const FIOS = { fio: FioTeia };
 const suaviza = (x: number) => 1 - (1 - x) ** 3;
 
-/** Movimento desligado no sistema ou no modo leve. */
-export const useQuieto = () => { const r = useReducedMotion(); return !!r || document.documentElement.classList.contains('leve'); };
-
 export function Palco(p: Props) { return <ReactFlowProvider><Cena {...p} /></ReactFlowProvider>; }
 
-function Cena({ montar, tipos, larguras, mostrar, foco: aceso = '', onArrastar, movidos, onArrumar, tocarFio, children }: Props) {
+function Cena({ montar, tipos, larguras, mostrar, foco: aceso = '', onArrastar, movidos, onArrumar, tocarFio, parada = false, children }: Props) {
   const rf = useReactFlow(), zoom = useViewportStore((s) => s.transform[2]), quieto = useQuieto();
   const caixa = useRef<HTMLDivElement>(null);
   const [medidas, setMedidas] = useState<Map<string, { width: number; height: number }>>(() => new Map());
   const [passou, setPassou] = useState('');
   const { nos, fios } = useMemo(() => montar(new Map([...medidas].map(([id, m]) => [id, m.height]))), [montar, medidas]);
-  const ids = nos.map((n) => n.id).join('\n');
+  const ids = nos.map((n) => n.id).sort().join('\n'); // em ordem fixa: só muda quando entra ou sai cartão
   const medido = nos.length > 0 && nos.every((n) => medidas.has(n.id));
 
   /* ---------- a entrada: a teia se abre do centro para fora; quem chega depois faz o mesmo ---------- */
@@ -45,7 +43,7 @@ function Cena({ montar, tipos, larguras, mostrar, foco: aceso = '', onArrastar, 
   useEffect(() => { const r = relogios.current; return () => { for (const h of r) window.clearTimeout(h); r.clear(); vistos.current = null; }; }, []);
   useLayoutEffect(() => {
     if (!medido) return;
-    const antes = vistos.current, agora = ids.split('\n');
+    const antes = vistos.current, agora = nos.map((n) => n.id);
     vistos.current = new Set(agora); setPronto(true);
     if (quieto) return;
     const novos = antes ? Object.fromEntries(agora.filter((x) => !antes.has(x)).map((x, i) => [x, 260 + i * 60])) : entrada(agora, fios);
@@ -85,16 +83,19 @@ function Cena({ montar, tipos, larguras, mostrar, foco: aceso = '', onArrastar, 
   /* ---------- câmera ---------- */
   const mexeu = useRef(false); // a pessoa já moveu a câmera: não tiramos ela do lugar
   const enquadrar = useCallback((ms = 420, quais?: string[]) => { void rf.fitView({ duration: ms, padding: { top: '64px', bottom: '140px', left: '28px', right: '28px' }, maxZoom: 1, minZoom: quais ? 0.7 : 0.4, ...(quais ? { nodes: quais.map((id) => ({ id })) } : {}) }); }, [rf]);
-  const primeira = useRef(true);
+  const primeira = useRef(true), enquadrado = useRef('');
   useEffect(() => {
-    if (!pronto || mexeu.current) return;
+    if (!pronto || mexeu.current || enquadrado.current === ids || (parada && !primeira.current)) return;
     const raizes = nos.filter((n) => !fios.some((f) => f.target === n.id)).map((n) => n.id), abre = primeira.current && !quieto;
     // chega perto do centro e se afasta enquanto a teia se abre
     if (abre) enquadrar(0, raizes.slice(0, 1));
-    const h = window.setTimeout(() => { enquadrar(primeira.current ? (quieto ? 0 : 1300) : 420); primeira.current = false; }, abre ? 60 : 30);
+    const h = window.setTimeout(() => {
+      if (mexeu.current) return; // nesse meio tempo a câmera foi até o cartão que a pessoa abriu
+      enquadrar(quieto ? 0 : primeira.current ? 1300 : 420); primeira.current = false; enquadrado.current = ids;
+    }, abre ? 60 : 30);
     return () => window.clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids, pronto, enquadrar, quieto]);
+  }, [ids, pronto, enquadrar, quieto, parada]);
   const nosRef = useRef(nos); nosRef.current = nos;
   const levar = useCallback((id: string) => {
     const n = nosRef.current.find((x) => x.id === id), c = caixa.current?.getBoundingClientRect(); if (!n || !c) return;

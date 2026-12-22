@@ -3,14 +3,16 @@
  * quadro, no cartão aberto dentro do Workspace e na janela solta.
  */
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { desktop, type ArquivoFrota, type TarefaFrota } from '../../platform';
-import { diffExemplo, linhasDoDiff, situacao, tempoCurto } from '../../data/frota';
+import { diffExemplo, linhasDoDiff, semLinhas, situacao, tempoCurto } from '../../data/frota';
+import { enviado, useRascunho } from '../../data/rascunhos';
 import { fraseDoErro } from '../../data/voz';
 import { AGENTES } from '../../screens/canvas/agentesInfo';
 import { Icon } from '../ui';
 import { Rotulo, Titulo } from '../Titulo';
 import { MotorLogo } from '../NoveloUI';
+import { useQuieto } from '../useQuieto';
 import { Linhas, Mudou, Permissao, Sinal } from './CartaoTarefa';
 import { conferir, Parecer, useLendo } from './Parecer';
 import { abrirPasta, acertar, continuar, descartar, juntar, mandar, parar } from './acoes';
@@ -23,7 +25,7 @@ export const AbrirArquivo = createContext<((t: TarefaFrota, arquivo: string) => 
 
 /** Painel lateral do quadro. */
 export function PainelTarefa({ t, agora, arquivo = '', onFechar }: { t: TarefaFrota; agora: number; arquivo?: string; onFechar: () => void }) {
-  const reduce = useReducedMotion(), caixa = useRef<HTMLElement>(null);
+  const reduce = useQuieto(), caixa = useRef<HTMLElement>(null);
   useEffect(() => { caixa.current?.focus(); }, []);
   return (
     <motion.aside ref={caixa} tabIndex={-1} className="fr-painel" role="dialog" aria-label={`Tarefa: ${t.titulo}`} initial={reduce ? false : { x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={reduce ? { opacity: 0 } : { x: 40, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 40 }}
@@ -52,7 +54,7 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
         <div className="fr-ph-i"><Sinal s={s} /><Mudou t={t} /></div>
         <div className="seg" role="tablist" aria-label="Partes da tarefa">{abas.map(([a, n]) => <button key={a} role="tab" aria-selected={vista === a} className={vista === a ? 'on' : ''} onClick={() => setAba(a)}>{n}</button>)}</div>
       </header>
-      {vista === 'resumo' && <div className="fr-corpo nowheel">
+      {vista === 'resumo' && <div className="fr-corpo nowheel nodrag">
         {s.id === 'permissao' && <section className="fr-decide"><Titulo tom="atencao" icone="lock">{AGENTES[t.agente].nome} pede para {t.permissao?.oque}</Titulo><Permissao t={t} /></section>}
         {s.id === 'conflito' && <section className="fr-decide"><Titulo tom="atencao" icone="git-merge">Bateu com outra mudança</Titulo><p>O projeto mudou nos mesmos lugares enquanto o agente trabalhava. Ele pode juntar as duas versões na cópia, e você revisa de novo.</p><ul className="fr-arqs-min">{t.conflito?.map((a) => <li key={a}><code>{a}</code></li>)}</ul><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(acertar)}>Pedir para o agente acertar</button></div></section>}
         {(s.id === 'parou' || s.id === 'falhou' || s.id === 'interrompida') && <section className="fr-decide"><Titulo tom={s.id === 'falhou' ? 'erro' : 'atencao'} icone={s.id === 'falhou' ? 'alert' : 'pause'}>{s.texto}</Titulo><p>{s.nota ?? `${s.id === 'interrompida' ? 'O agente parou no meio e espera uma nova ordem' : 'O agente fechou antes de terminar'}. O que ele já fez está guardado na cópia.`}</p><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(continuar)}><Icon name="play" size={13} />Continuar de onde parou</button></div></section>}
@@ -71,7 +73,7 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
         {!t.juntada && !t.exemplo && <button className="btn sm g fr-abrir" onClick={() => void abrirPasta(t)}><Icon name="folder" size={13} />Abrir a cópia no computador</button>}
       </div>}
       {vista === 'mudancas' && <Mudancas t={t} inicial={arquivo === '*' ? '' : arquivo} />}
-      {vista === 'terminal' && <div className="fr-term">
+      {vista === 'terminal' && <div className="fr-term nodrag">
         {s.id === 'confianca' && <p className="fr-aviso">Responda aqui se você confia nesta pasta: setas para escolher, Enter para confirmar. {t.agente === 'codex' ? 'O Codex pergunta também sobre os avisos que ele manda ao trama (“hooks”). ' : ''}É só na primeira vez deste projeto.</p>}
         {s.id === 'pergunta' && <p className="fr-aviso">{t.pergunta || 'O agente fez uma pergunta.'} Responda aqui no terminal.</p>}
         <div className="term-box fr-xterm"><Suspense fallback={null}><XTerm id={`frota-${t.id}`} fontSize={12.5} /></Suspense></div>
@@ -83,11 +85,11 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
 
 /** `meio`: o agente parou no meio. Dá para juntar o que há, mas o caminho em destaque é continuar. */
 function Rodape({ t, trabalhando, revisar, meio, fala, indo, fazer }: { t: TarefaFrota; trabalhando: boolean; revisar: boolean; meio: boolean; fala: boolean; indo: boolean; fazer: (fn: (t: TarefaFrota) => Promise<unknown>) => Promise<void> }) {
-  const [texto, setTexto] = useState('');
+  const chave = `ajuste:${t.id}`, [texto, setTexto] = useRascunho(chave);
   const lendo = useLendo(t);
-  const enviar = () => { const x = texto.trim(); if (x) void fazer(async (y) => { if (await mandar(y, x)) setTexto(''); }); };
+  const enviar = () => { const x = texto.trim(); if (x) void fazer(async (y) => { if (await mandar(y, x)) enviado(chave, x); }); };
   return (
-    <footer className="fr-rodape">
+    <footer className="fr-rodape nodrag">
       {fala && <div className="fr-ajuste">
         <textarea className="field" rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Quer algum ajuste? Escreva aqui." aria-label="Pedir ajuste ao agente" onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar(); } }} />
         <button className="btn" disabled={indo || !texto.trim()} onClick={enviar}><Icon name="send" size={13} />Pedir ajuste</button>
@@ -104,19 +106,35 @@ function Rodape({ t, trabalhando, revisar, meio, fala, indo, fazer }: { t: Taref
   );
 }
 
+/**
+ * O que mudou num arquivo, relido a cada mudança do agente. A leitura nova troca a antiga no lugar: a tela só volta a
+ * "Abrindo…" quando muda o arquivo ou a tarefa, senão quem está lendo perderia a linha a cada passo do agente.
+ */
+export function useDiff(t: TarefaFrota | undefined, arquivo: string, parado = false): { texto: string | null; erro: string } {
+  const de = `${t?.id}|${arquivo}`, marca = `${t?.retrato ?? ''}-${t?.juntada?.commit ?? ''}`, id = t?.id, exemplo = t?.exemplo;
+  const [x, setX] = useState<{ de: string; texto: string | null; erro: string }>({ de: '', texto: null, erro: '' });
+  useEffect(() => {
+    if (!id || exemplo || !arquivo || parado) return;
+    let vale = true;
+    desktop?.frota?.diff(id, arquivo).then((texto) => { if (vale) setX({ de, texto, erro: '' }); }, (e) => { if (vale) setX({ de, texto: null, erro: fraseDoErro(e, 'ler este arquivo') }); });
+    return () => { vale = false; };
+  }, [id, exemplo, arquivo, de, marca, parado]);
+  return x.de === de ? x : { texto: null, erro: '' };
+}
 /** As linhas que mudaram. `exemplo`: o arquivo da demonstração, que não existe de verdade. */
-export function Diff({ texto, exemplo }: { texto: string | null; exemplo?: string }) {
+export function Diff({ texto, erro, exemplo }: { texto: string | null; erro?: string; exemplo?: string }) {
   const x = exemplo ? diffExemplo(exemplo) : texto;
+  if (erro) return <span className="d" role="alert">{erro}</span>;
   if (x == null) return <span>Abrindo…</span>;
-  return x ? <>{linhasDoDiff(x).map((l, i) => <span key={i} className={l.tipo}>{l.texto || ' '}</span>)}</> : <span>Este arquivo não é de texto.</span>;
+  const l = linhasDoDiff(x);
+  return l.length ? <>{l.map((y, i) => <span key={i} className={y.tipo}>{y.texto || ' '}</span>)}</> : <span>{semLinhas(x)}</span>;
 }
 
 function Mudancas({ t, inicial }: { t: TarefaFrota; inicial: string }) {
   const [l, setL] = useState<ArquivoFrota[] | null>(null);
   const [aberto, setAberto] = useState(inicial);
   useEffect(() => { if (inicial) setAberto(inicial); }, [inicial]);
-  const [texto, setTexto] = useState<string | null>(null);
-  const [erro, setErro] = useState('');
+  const [erro, setErro] = useState(''), lido = useDiff(t, aberto);
   const abrirSo = useContext(AbrirArquivo);
   const chave = `${t.retrato ?? ''}-${t.juntada?.commit ?? ''}`;
   useEffect(() => {
@@ -125,14 +143,8 @@ function Mudancas({ t, inicial }: { t: TarefaFrota; inicial: string }) {
     desktop.frota.arquivos(t.id).then((x) => { if (vale) { setL(x); setErro(''); } }, (e) => { if (vale) { setL([]); setErro(fraseDoErro(e, 'ler as mudanças')); } });
     return () => { vale = false; };
   }, [t.id, t.exemplo, t.arquivos, chave]);
-  useEffect(() => {
-    if (!aberto || t.exemplo) return;
-    let vale = true; setTexto(null);
-    desktop?.frota?.diff(t.id, aberto).then((x) => { if (vale) setTexto(x); }, (e) => { if (vale) setTexto(fraseDoErro(e)); });
-    return () => { vale = false; };
-  }, [t.id, t.exemplo, aberto, chave]);
   return (
-    <div className="fr-corpo nowheel">
+    <div className="fr-corpo nowheel nodrag">
       {erro && <p className="fr-erro" role="alert">{erro}</p>}
       {t.exemplo ? <p className="fr-dica">No app para computador, tocar no arquivo mostra cada linha que mudou.</p> : l && !l.length && !erro ? <p className="fr-dica">Nenhum arquivo mudou até agora.</p> : null}
       <ul className="fr-arqs">
@@ -140,7 +152,7 @@ function Mudancas({ t, inicial }: { t: TarefaFrota; inicial: string }) {
           <li key={a.arquivo}>
             <button aria-expanded={aberto === a.arquivo} onClick={() => setAberto(aberto === a.arquivo ? '' : a.arquivo)}><Icon name={aberto === a.arquivo ? 'chev-d' : 'chev-r'} size={13} /><code className="ell" title={a.arquivo}>{a.arquivo}</code>{a.novo && <span className="tag">novo</span>}<Linhas mais={a.mais} menos={a.menos} /></button>
             {abrirSo && <button className="btn g i fr-so" onClick={() => abrirSo(t, a.arquivo)} aria-label={`Abrir ${a.arquivo} numa janela`} title="Abrir numa janela"><Icon name="open" size={13} /></button>}
-            {aberto === a.arquivo && <pre className="fr-diff nowheel" tabIndex={0}><Diff exemplo={t.exemplo ? a.arquivo : ''} texto={texto} /></pre>}
+            {aberto === a.arquivo && <pre className="fr-diff nowheel" tabIndex={0}><Diff exemplo={t.exemplo ? a.arquivo : ''} {...lido} /></pre>}
           </li>
         ))}
       </ul>

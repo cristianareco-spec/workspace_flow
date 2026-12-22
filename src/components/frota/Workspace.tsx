@@ -15,13 +15,16 @@ import { useFrotaIA } from '../../data/frotaIA';
 import { projetosDaFrota } from '../../data/frotaStore';
 import { DEMO_INDEX } from '../../data/projectBoard';
 import { fraseDoErro } from '../../data/voz';
+import { enviado, useRascunho } from '../../data/rascunhos';
 import { Estado } from '../MarcaMotion';
 import { Tramando } from '../Tramando';
 import { Icon } from '../ui';
 import { AbrirArquivo } from './PainelTarefa';
 import { IrCtx, Janelas, type Ir } from './Abertos';
 import { CenaCtx, TIPOS_DENTRO, TIPOS_TEIA, type Cena } from './Nos';
-import { Palco, useQuieto, type FioPalco, type NoPalco } from './Palco';
+import { Palco, type FioPalco, type NoPalco } from './Palco';
+import { useQuieto } from '../useQuieto';
+import { esquecerCopias } from '../../data/porSalvar';
 import { Comando } from './Comando';
 import { mandar, type Rascunho } from './acoes';
 import '../../styles/frota-teia.css';
@@ -39,7 +42,7 @@ export function Workspace({ lista, agora, aberta, arquivo, dentro, irPara, esque
   const ir = useMemo<Ir>(() => ({ naTeia: !dentro, dentroTarefa: (id) => { useAbertos.getState().fechar(idDe({ k: 'tarefa', id })); irPara(`t:${id}`); }, dentroProjeto: (r) => irPara(`p:${r}`) }), [irPara, dentro]);
   const cena = useMemo<Cena>(() => ({ agora, lista, nova, tudo: () => setTudo(true) }), [agora, lista, nova]);
   const abrirArquivo = useCallback((t: TarefaFrota, a: string) => { useAbertos.getState().janela({ k: 'arquivo', id: t.id, arquivo: a }); }, []);
-  useEffect(() => { useAbertos.getState().limpar(new Set(lista.map((t) => t.id)), new Set(lista.filter((t) => !t.juntada).map((t) => t.id))); }, [lista]);
+  useEffect(() => { const copias = new Set(lista.filter((t) => !t.juntada).map((t) => t.id)); useAbertos.getState().limpar(new Set(lista.map((t) => t.id)), copias); esquecerCopias(copias); }, [lista]);
   useEffect(() => { setTudo(false); }, [dentro]);
   const t = dentro.startsWith('t:') ? lista.find((x) => x.id === dentro.slice(2)) : undefined, root = dentro.startsWith('p:') ? dentro.slice(2) : '';
   const nomeProj = root ? lista.find((x) => x.raiz === root)?.projeto ?? (root === 'exemplo' ? LOJA.name : root.split(/[\\/]/).filter(Boolean).pop() ?? root) : t?.projeto ?? '';
@@ -98,7 +101,7 @@ function Teia({ lista, agora, aberta, arquivo, esquecer, nova, irPara }: Pick<Pr
   const tocar = useCallback((alvo: string) => { useAbertos.getState().abrirAqui(alvo); levar(alvo); }, [levar]);
   if (!lista.length && !propostas.length) return <div className="fr-ws fr-vazio"><Estado tipo="vazio" titulo="A teia começa com um projeto." texto="Abra um projeto para ver as pastas ligadas, ou descreva a primeira tarefa e veja o agente trabalhar." acao={<div className="fr-botoes"><button className="btn p" disabled={!desktop?.frota} onClick={() => nova()}><Icon name="plus" size={14} />Nova tarefa</button><AbrirProjeto lista={lista} irPara={irPara} /></div>} /></div>;
   return (
-    <Palco montar={montar} tipos={TIPOS_TEIA as never} larguras={largTeia} mostrar={mostrar} onArrastar={arrastar} movidos={Object.keys(movidos).length > 0} onArrumar={() => { lugares.current = SEM_LUGARES; setMovidos({}); guardarMovidos({}); }} tocarFio={tocar}>
+    <Palco montar={montar} tipos={TIPOS_TEIA as never} larguras={largTeia} mostrar={mostrar} onArrastar={arrastar} movidos={Object.keys(movidos).length > 0} onArrumar={() => { lugares.current = SEM_LUGARES; setMovidos({}); guardarMovidos({}); }} tocarFio={tocar} parada={lista.some((t) => t.permissao && !t.juntada)}>
       {precisam.length > 0 && <button className="float cv-float tt-ir" onClick={() => levar(`t:${precisam[vez.current % precisam.length].id}`)}><i />{precisam.length === 1 ? 'Ver quem espera você' : `Ver quem espera você (${precisam.length})`}<Icon name="arrow" size={13} /></button>}
       <Comando lista={lista} projeto="" onAjustar={nova} onCriada={(id) => window.setTimeout(() => levar(`t:${id}`), 700)} />
     </Palco>
@@ -115,9 +118,9 @@ function Tarefa({ t, agora, tudo }: { t: TarefaFrota; agora: number; tudo: boole
 }
 /** Falar com o agente sem sair do quadro. */
 function Recado({ t, agora }: { t: TarefaFrota; agora: number }) {
-  const [texto, setTexto] = useState(''), [indo, setIndo] = useState(false), s = situacao(t, agora), livre = s.coluna === 'revisao' && !t.exemplo;
+  const chave = `ajuste:${t.id}`, [texto, setTexto] = useRascunho(chave), [indo, setIndo] = useState(false), s = situacao(t, agora), livre = s.coluna === 'revisao' && !t.exemplo;
   if (t.juntada) return null;
-  const x = texto.trim(), enviar = async () => { if (!x || !livre || indo) return; setIndo(true); if (await mandar(t, x)) setTexto((y) => (y.trim() === x ? '' : y)); setIndo(false); };
+  const x = texto.trim(), enviar = async () => { if (!x || !livre || indo) return; setIndo(true); if (await mandar(t, x)) enviado(chave, x); setIndo(false); };
   return (
     <form className="float cv-float fr-comando" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
       <textarea rows={1} value={texto} maxLength={40000} onChange={(e) => setTexto(e.target.value)} placeholder={livre ? 'Quer algum ajuste? Escreva aqui.' : 'Escreva o próximo ajuste enquanto o agente termina.'} aria-label="Pedir ajuste ao agente" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void enviar(); } }} />

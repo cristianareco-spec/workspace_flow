@@ -2,14 +2,14 @@
  * Card da Frota em qualquer espaço (0.41): os agentes de um projeto ao vivo, com as decisões ali mesmo. As ligações
  * que chegam nele acendem a cada ação de verdade de um agente (src/data/frotaPulso.ts e edges.tsx).
  */
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { desktop } from '../../platform';
 import type { DevData } from '../../data/dev';
 import { nomesDeProjeto } from '../../data/frota';
 import { frotaReal, projetosDaFrota, useAgora, useFrota } from '../../data/frotaStore';
-import { pulsoDe, tarefasDoCard, usePulsos } from '../../data/frotaPulso';
+import { pulsoDe, tarefasDoCard, usePulsos, type Pulso } from '../../data/frotaPulso';
 import { CartaoTarefa } from '../../components/frota/CartaoTarefa';
 import { Icon } from '../../components/ui';
 import { useCanvasActions } from './context';
@@ -17,11 +17,25 @@ import '../../styles/frota.css';
 
 const NovaTarefa = lazy(() => import('../../components/frota/NovaTarefa').then((m) => ({ default: m.NovaTarefa })));
 
+/**
+ * O que passa agora em cada card da Frota do espaço. Fica no quadro e não no card: longe da tela o card nem é
+ * desenhado, e o fio que sai dele continua dizendo se alguém espera a pessoa. `cards`: [id, pasta] em texto, para só
+ * refazer a conta quando um card entra, sai ou troca de projeto.
+ */
+export const PulsosDaFrota = memo(function PulsosDaFrota({ cards }: { cards: string }) {
+  const lista = useFrota((s) => s.lista), agora = useAgora();
+  useEffect(() => {
+    const antes = usePulsos.getState(), novo: Record<string, Pulso> = {};
+    for (const [id, root] of JSON.parse(cards) as [string, string][]) { const p = pulsoDe(tarefasDoCard(lista, frotaReal && root ? root : undefined, agora).abertas, agora), a = antes[id]; novo[id] = a?.em === p.em && a.jeito === p.jeito ? a : p; }
+    if (Object.keys(antes).length !== Object.keys(novo).length || Object.keys(novo).some((k) => antes[k] !== novo[k])) usePulsos.setState(novo, true);
+  }, [cards, lista, agora]);
+  useEffect(() => () => usePulsos.setState({}, true), []);
+  return null;
+});
+
 export function FrotaBody({ id, d }: { id: string; d: DevData }) {
   const lista = useFrota((s) => s.lista), agora = useAgora(), { update } = useCanvasActions(), ir = useNavigate(), [nova, setNova] = useState(false);
-  const { abertas, prontas } = tarefasDoCard(lista, frotaReal ? d.root : undefined, agora), p = pulsoDe(abertas, agora);
-  useEffect(() => { usePulsos.setState({ [id]: { em: p.em, jeito: p.jeito } }); }, [id, p.em, p.jeito]);
-  useEffect(() => () => usePulsos.setState((s) => { const n = { ...s }; delete n[id]; return n; }, true), [id]);
+  const { abertas, prontas } = tarefasDoCard(lista, frotaReal ? d.root : undefined, agora);
   const projetos = nomesDeProjeto(projetosDaFrota()), tem = !d.root || projetos.some(([r]) => r === d.root);
   const abrir = (dentro: string) => { try { localStorage.setItem('trama.frota.modo', 'workspace'); } catch { /* sem armazenamento */ } void ir(`/frota${dentro ? `?dentro=${encodeURIComponent(dentro)}` : ''}`); };
   const escolher = async (v: string) => { if (v !== '+') { update(id, { root: v || undefined }); return; } const r = await desktop?.proj?.pick(); if (r) update(id, { root: r }); };

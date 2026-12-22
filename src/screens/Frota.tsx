@@ -6,13 +6,14 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { PageHeader, Shell } from '../components/Shell';
 import { Icon } from '../components/ui';
 import type { IconName } from '../components/icons';
 import { Titulo, type TomTitulo } from '../components/Titulo';
 import { Carregando, Estado } from '../components/MarcaMotion';
 import { Tramando } from '../components/Tramando';
+import { useQuieto } from '../components/useQuieto';
 import { LINK_DOWNLOAD } from '../components/Compartilhar';
 import { contar, porColuna, type ColunaId } from '../data/frota';
 import { useFrotaIA } from '../data/frotaIA';
@@ -36,7 +37,7 @@ const SPRING = { type: 'spring', stiffness: 380, damping: 36 } as const;
 export default function Frota() {
   const { lista, lida } = useFrota();
   const agora = useAgora();
-  const reduce = useReducedMotion();
+  const reduce = useQuieto();
   const [params, setParams] = useSearchParams();
   const projeto = params.get('projeto') ?? '';
   const [nova, setNova] = useState<Rascunho | null>(projeto && frotaReal ? { root: projeto, pedido: '', agente: 'claude' } : null);
