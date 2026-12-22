@@ -14,7 +14,11 @@ export const descartar = (t: TarefaFrota) => tentar('descartar', () => f().desca
 export const abrirPasta = (t: TarefaFrota) => tentar('abrir a pasta', async () => { const e = await f().pasta(t.id); if (e) throw new Error('Não achei a pasta desta tarefa.'); });
 export const juntar = (t: TarefaFrota) => tentar('juntar', async () => {
   const r = await f().juntar(t.id);
-  if (r.ok) notify(r.sobrou ? `“${t.titulo}” está no projeto. A cópia ainda está aberta em outro programa e ficou no computador.` : `“${t.titulo}” está no projeto.`);
+  if (r.ok) {
+    const presos = r.presos ?? [];
+    notify([`“${t.titulo}” está no projeto.`, presos.length > 0 && `Um programa aberto não deixou apagar ${presos.length === 1 ? presos[0] : `${presos.length} arquivos que deviam sair`}. Feche o programa e apague no projeto.`,
+      r.guardados?.length ? 'A cópia ficou no computador: ela tem arquivos que não entraram.' : r.sobrou && `A cópia ficou no computador. ${r.sobrou}`].filter(Boolean).join(' '));
+  }
   else if (r.conflito) notify('Outra mudança mexeu nos mesmos lugares. O projeto não foi alterado.', 'info');
   return r.ok;
 });

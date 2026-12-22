@@ -49,7 +49,7 @@ function jeitoDe(t: TarefaFrota, agora: number): DadosFio {
   const s = situacao(t, agora), pulso = t.ultimoSinal, tarefa = t.id;
   if (s.id === 'pronta') return { jeito: 'feito' };
   if (s.tom === 'erro' || s.id === 'conflito') return { jeito: 'erro', tarefa };
-  if (s.id === 'parou') return { jeito: 'parado', tarefa };
+  if (s.id === 'parou' || s.id === 'interrompida') return { jeito: 'parado', tarefa };
   if (s.id === 'revisar' || s.id === 'respondeu') return { jeito: 'revisar', pulso, volta: true };
   if (s.precisa) return { jeito: 'espera', pulso, tarefa };
   return { jeito: 'corre', vivo: true, pulso };

@@ -187,8 +187,8 @@ async function scan(root, progress = () => {}) {
 }
 
 /** O que dá para fazer, pelos cards do trama, na cópia de um agente. Gravar, enviar e voltar versões é da Frota. */
-const NA_COPIA = ['scan', 'list', 'read', 'write', 'search', 'symbols', 'diff', 'git', 'run', 'rename', 'remove'].map((x) => `proj:${x}`);
-const MUDA = ['proj:write', 'proj:rename', 'proj:remove', 'proj:undo'];
+const NA_COPIA = ['scan', 'list', 'read', 'write', 'search', 'symbols', 'diff', 'git', 'run', 'rename', 'delete'].map((x) => `proj:${x}`);
+const MUDA = ['proj:write', 'proj:rename', 'proj:delete', 'proj:undo'];
 
 function setup({ getMain, userData, remoto, copias }) {
   const { ipcMain: ipcReal, dialog } = require('electron');
@@ -204,6 +204,7 @@ function setup({ getMain, userData, remoto, copias }) {
     return r;
   }
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
+  const deAgente = new Set(); // cópias de agentes já abertas pelos cards
   const store = path.join(userData, 'pastas.json');
   let allowed = new Set();
   try { allowed = new Set(JSON.parse(fs.readFileSync(store, 'utf8'))); } catch { /* primeira vez */ }
@@ -212,7 +213,7 @@ function setup({ getMain, userData, remoto, copias }) {
   /** Pasta liberada? Se não, pergunta numa janela do sistema (o quadro não consegue responder por você). */
   async function ensure(root) {
     const id = copiaDe(root);
-    if (id) { const f = copias?.(); if (!f) throw new Error('A Frota ainda está abrindo.'); return path.resolve(f.pasta(id)); }
+    if (id) { const f = copias?.(); if (!f) throw new Error('A Frota ainda está abrindo.'); const p = path.resolve(f.pasta(id)); deAgente.add(p); return p; }
     const base = path.resolve(String(root || ''));
     if (!root || !fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
     if (allowed.has(base)) return base;
@@ -317,7 +318,10 @@ function setup({ getMain, userData, remoto, copias }) {
   });
   /* ---------- Git local: ver o que mudou, gravar um commit e enviar (só com confirmação numa janela do sistema) ---------- */
   const { execFile } = require('node:child_process');
-  const git = (base, args, env) => new Promise((res, rej) => execFile('git', args, { cwd: base, maxBuffer: 8 * 1024 * 1024, timeout: 60000, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(env || {}) } },
+  // Dentro da cópia de um agente pode haver outro repositório, com uma configuração que manda rodar programas: o Git
+  // não entra nele para olhar.
+  const semEntrar = (args) => ['-c', 'core.fsmonitor=false', args[0], ...(/^(?:status|diff)$/.test(args[0]) ? ['--ignore-submodules=dirty'] : []), ...args.slice(1)];
+  const git = (base, args, env) => new Promise((res, rej) => execFile('git', deAgente.has(base) ? semEntrar(args) : args, { cwd: base, maxBuffer: 8 * 1024 * 1024, timeout: 60000, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(env || {}) } },
     (err, out, se) => (err ? rej(new Error(err.code === 'ENOENT' ? 'O Git não está instalado neste computador.' : String(se || err.message).trim().split('\n').slice(-2).join(' ').slice(0, 300))) : res(String(out)))));
   const SECRET = /(^|\/)(\.env(\.(?!example$|sample$|template$)[\w.-]+)?|[^/]*\.pem|[^/]*\.key|id_rsa|id_ed25519|credentials\.json|[^/]*\.p12|[^/]*\.pfx)$/i;
   async function status(base) {

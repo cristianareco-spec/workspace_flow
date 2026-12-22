@@ -55,7 +55,10 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
       {vista === 'resumo' && <div className="fr-corpo nowheel">
         {s.id === 'permissao' && <section className="fr-decide"><Titulo tom="atencao" icone="lock">{AGENTES[t.agente].nome} pede para {t.permissao?.oque}</Titulo><Permissao t={t} /></section>}
         {s.id === 'conflito' && <section className="fr-decide"><Titulo tom="atencao" icone="git-merge">Bateu com outra mudança</Titulo><p>O projeto mudou nos mesmos lugares enquanto o agente trabalhava. Ele pode juntar as duas versões na cópia, e você revisa de novo.</p><ul className="fr-arqs-min">{t.conflito?.map((a) => <li key={a}><code>{a}</code></li>)}</ul><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(acertar)}>Pedir para o agente acertar</button></div></section>}
-        {(s.id === 'parou' || s.id === 'falhou') && <section className="fr-decide"><Titulo tom={s.id === 'falhou' ? 'erro' : 'atencao'} icone={s.id === 'falhou' ? 'alert' : 'pause'}>{s.texto}</Titulo><p>{s.nota ?? 'O agente fechou antes de terminar. O que ele já fez está guardado na cópia.'}</p><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(continuar)}><Icon name="play" size={13} />Continuar de onde parou</button></div></section>}
+        {(s.id === 'parou' || s.id === 'falhou' || s.id === 'interrompida') && <section className="fr-decide"><Titulo tom={s.id === 'falhou' ? 'erro' : 'atencao'} icone={s.id === 'falhou' ? 'alert' : 'pause'}>{s.texto}</Titulo><p>{s.nota ?? `${s.id === 'interrompida' ? 'O agente parou no meio e espera uma nova ordem' : 'O agente fechou antes de terminar'}. O que ele já fez está guardado na cópia.`}</p><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(continuar)}><Icon name="play" size={13} />Continuar de onde parou</button></div></section>}
+        {t.sobrou && <section className="fr-decide"><Titulo tom="atencao" icone="folder">A cópia ficou no computador</Titulo>
+          {t.sobrou.guardados.length ? <><p>O trabalho já está no projeto. Estes arquivos não entraram e existem só na cópia. Guarde o que precisar antes de tirar a tarefa do quadro.</p><ul className="fr-arqs-min">{t.sobrou.guardados.map((a) => <li key={a}><code>{a}</code></li>)}</ul></> : <p>O trabalho já está no projeto. {t.sobrou.motivo}</p>}
+          <div className="fr-botoes"><button className="btn" onClick={() => void abrirPasta(t)}><Icon name="folder" size={13} />Abrir a cópia</button></div></section>}
         <Parecer t={t} />
         {t.resposta && <section><Titulo tom="agente" marca={<MotorLogo a={t.agente} size={14} />}>O que o agente respondeu</Titulo><div className="fr-resposta">{t.resposta}</div></section>}
         <section><Titulo tom="voce" icone="user">O pedido</Titulo><div className="fr-pedido">{t.pedido}</div></section>
@@ -73,12 +76,13 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
         {s.id === 'pergunta' && <p className="fr-aviso">{t.pergunta || 'O agente fez uma pergunta.'} Responda aqui no terminal.</p>}
         <div className="term-box fr-xterm"><Suspense fallback={null}><XTerm id={`frota-${t.id}`} fontSize={12.5} /></Suspense></div>
       </div>}
-      {!t.exemplo && <Rodape t={t} trabalhando={trabalhando} revisar={s.id === 'revisar'} fala={!t.juntada && s.coluna === 'revisao'} indo={indo} fazer={fazer} />}
+      {!t.exemplo && <Rodape t={t} trabalhando={trabalhando} revisar={s.id === 'revisar' || (s.id === 'interrompida' && t.mudou.arquivos > 0)} meio={s.id === 'interrompida'} fala={!t.juntada && s.coluna === 'revisao'} indo={indo} fazer={fazer} />}
     </>
   );
 }
 
-function Rodape({ t, trabalhando, revisar, fala, indo, fazer }: { t: TarefaFrota; trabalhando: boolean; revisar: boolean; fala: boolean; indo: boolean; fazer: (fn: (t: TarefaFrota) => Promise<unknown>) => Promise<void> }) {
+/** `meio`: o agente parou no meio. Dá para juntar o que há, mas o caminho em destaque é continuar. */
+function Rodape({ t, trabalhando, revisar, meio, fala, indo, fazer }: { t: TarefaFrota; trabalhando: boolean; revisar: boolean; meio: boolean; fala: boolean; indo: boolean; fazer: (fn: (t: TarefaFrota) => Promise<unknown>) => Promise<void> }) {
   const [texto, setTexto] = useState('');
   const lendo = useLendo(t);
   const enviar = () => { const x = texto.trim(); if (x) void fazer(async (y) => { if (await mandar(y, x)) setTexto(''); }); };
@@ -93,7 +97,7 @@ function Rodape({ t, trabalhando, revisar, fala, indo, fazer }: { t: TarefaFrota
           <button className="btn g perigo" disabled={indo} onClick={() => void fazer(descartar)}><Icon name="trash" size={13} />Descartar</button>
           {t.viva && <button className="btn" disabled={indo} onClick={() => void fazer(parar)}><Icon name="stop" size={12} />{trabalhando ? 'Parar' : 'Fechar agente'}</button>}
           {revisar && <button className="btn" disabled={indo || lendo} onClick={() => conferir(t)}><Icon name="spark" size={13} />{lendo ? 'IA conferindo…' : 'Conferir com a IA'}</button>}
-          {revisar && <button className="btn p" disabled={indo} onClick={() => void fazer(juntar)}><Icon name="git-merge" size={14} />{indo ? 'Um instante…' : 'Juntar ao projeto'}</button>}
+          {revisar && <button className={`btn${meio ? '' : ' p'}`} disabled={indo} onClick={() => void fazer(juntar)}><Icon name="git-merge" size={14} />{indo ? 'Um instante…' : 'Juntar ao projeto'}</button>}
         </>}
       </div>
     </footer>

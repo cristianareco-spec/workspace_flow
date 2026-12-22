@@ -34,7 +34,8 @@ function promptInicial(titulo, arquivo) {
 function ganchosCodex(win) {
   const cmd = win ? '& $env:TRAMA_SINAL' : '"$TRAMA_SINAL"';
   const evs = [['SessionStart', 10], ['UserPromptSubmit', 10], ['PreToolUse', 10], ['PermissionRequest', ESPERA_PERMISSAO], ['Stop', 10]];
-  return evs.flatMap(([ev, seg]) => ['-c', `hooks.${ev}=[{hooks=[{type='command',command='${cmd}',timeout=${seg}}]}]`]);
+  // enquanto a pessoa decide, o terminal do Codex só mostra esta frase: sem ela, ninguém saberia onde responder
+  return evs.flatMap(([ev, seg]) => ['-c', `hooks.${ev}=[{hooks=[{type='command',command='${cmd}',timeout=${seg}${ev === 'PermissionRequest' ? ",statusMessage='Esperando a sua resposta na Frota do trama'" : ''}}]}]`]);
 }
 /** Argumentos de cada programa. Edita livre na cópia; o resto continua perguntando. */
 function argumentos({ agente, sessaoId = '', config = '', prompt = '', retomar = false, win = false }) {
@@ -48,7 +49,12 @@ function argumentos({ agente, sessaoId = '', config = '', prompt = '', retomar =
   const comuns = ['-c', 'check_for_update_on_startup=false', '-s', 'workspace-write', '-a', 'on-request', ...ganchosCodex(win), ...(win ? ['--no-alt-screen'] : [])];
   return [...(retomar ? ['resume'] : []), ...comuns, ...(retomar ? [sessaoId] : []), ...(prompt ? [prompt] : [])];
 }
-const PERGUNTA_SEMPRE = ['git push', 'git push *', 'gh *', 'git reset --hard *', 'git clean *', 'git worktree *', 'git config *', 'npm publish *', 'curl *', 'wget *', 'ssh *', 'scp *'];
+/** A cópia divide com o projeto o histórico inteiro: ramos, versões guardadas (stash) e configuração do Git. Só olhar não pergunta. */
+const GIT_FORA = ['push', 'reset --hard', 'clean', 'worktree', 'config', 'update-ref', 'symbolic-ref', 'gc', 'prune',
+  ...['drop', 'pop', 'clear', 'push', 'save'].map((x) => `stash ${x}`), ...['add', 'remove', 'rm', 'rename', 'set-url'].map((x) => `remote ${x}`), ...['expire', 'delete'].map((x) => `reflog ${x}`),
+  ...['-D', '-d', '-f', '-m', '-M', '--delete', '--force', '--move'].map((x) => `branch ${x}`), 'tag -d', 'tag -f'];
+// "git -C pasta push" e "git -c x=y push" fazem o mesmo, com uma opção no meio
+const PERGUNTA_SEMPRE = [...GIT_FORA.flatMap((c) => [`git ${c}`, `git ${c} *`, `git -* ${c}`, `git -* ${c} *`]), 'git stash', 'git -* stash', 'gh *', 'npm publish *', 'curl *', 'wget *', 'ssh *', 'scp *'];
 /** Configuração só desta sessão do Claude Code (arquivo do trama, passado por --settings; a da pessoa não muda). */
 function configClaude(url, token) {
   const g = (timeout) => [{ hooks: [{ type: 'http', url, headers: { 'x-trama-frota': token }, timeout }] }];
@@ -72,22 +78,31 @@ const OUTROS = /^(?:go\s+(?:test|vet|build)|cargo\s+(?:test|check|clippy|build)|
 /** O comando confere o trabalho (testes, build, checagem)? Vale em qualquer parte de uma linha com && ou ;. */
 const ehConferencia = (cmd) => String(cmd ?? '').split(/&&|\|\||;|\n/).map((x) => x.trim().replace(/^(?:[A-Z_][A-Z0-9_]*=\S*\s+)+/, '')).some((x) => RODAR.test(x) || DIRETO.test(x) || OUTROS.test(x));
 
+/** Pedido maior que isto não dá para conferir na tela: só dá para negar. */
+const MAX_TEXTO = 20_000;
 const PERIGOS = [
   [/(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^\n]*\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b|(?:iwr|irm|invoke-webrequest|invoke-restmethod)\b[^\n]*\|\s*(?:iex|invoke-expression)/i, 'Baixa algo da internet e executa na hora.'],
   [/\bsudo\b|\brunas\b|\bchown\b|\bchmod\s+(?:-R|777)/i, 'Pede poder de administrador ou muda permissões do computador.'],
   [/\brm\s+(?:-[a-z-]*\s+)*-[a-z]*[rf]|\bremove-item\b|\bdel\s+(?:\/\w\s+)*\/[sq]|\brmdir\s+\/s|\brd\s+\/s|\bgit\s+(?:clean|reset\s+--hard|checkout\s+--)|\bmkfs|\bdd\s+if=|\bshred\b|\bformat\s+[a-z]:/i, 'Apaga arquivos ou desfaz mudanças.'],
   [/\bdrop\s+(?:table|database|schema)\b|\btruncate\s+(?:table\s+)?\w|\bmigrate\s+reset\b|\bdb\s+(?:reset|push)\b|\bdelete\s+from\b/i, 'Pode apagar dados do banco.'],
-  [/\bgit\s+(?:-\S+\s+)*push\b|\bgh\s+\w|\b(?:npm|pnpm|yarn)\s+publish\b|\bvercel\b|\bnetlify\s+deploy\b|\bwrangler\s+(?:deploy|publish)\b|\bfirebase\s+deploy\b|\bfly\s+deploy\b|\b(?:ssh|scp|rsync)\s/i, 'Envia ou publica algo fora deste computador.'],
+  [/\bgit\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*push\b|\bgh\s+\w|\b(?:npm|pnpm|yarn)\s+publish\b|\bvercel\b|\bnetlify\s+deploy\b|\bwrangler\s+(?:deploy|publish)\b|\bfirebase\s+deploy\b|\bfly\s+deploy\b|\b(?:ssh|scp|rsync)\s/i, 'Envia ou publica algo fora deste computador.'],
   [/(?:^|[\s/\\'"=])\.env(?!\.(?:example|sample|template)\b)(?:\.[\w-]+)?(?=$|[\s'"|;&)])|\bid_(?:rsa|ed25519)\b|\bcredentials\b|\.pem\b|\bprintenv\b/i, 'Mexe com chaves ou senhas do projeto.'],
+  [/\bgit\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*(?:stash\s+(?:drop|clear|pop)|update-ref|symbolic-ref|branch\s+(?:-[dDfmM]\b|--(?:delete|force|move))|tag\s+-[df]\b|reflog\s+(?:expire|delete)|gc\b|prune\b|remote\s+(?:add|remove|rm|set-url))/i, 'Mexe no histórico guardado do projeto, que esta cópia divide com ele.'],
+  [/\bmklink\b|\bnew-item\b[^\n]*\b(?:junction|symboliclink)\b|\bln\s+-[a-z]*s/i, 'Liga esta cópia a outra pasta do computador.'],
   [/\bkillall\b|\btaskkill\b|\bpkill\b|\bshutdown\b|\breg\s+(?:add|delete)\b/i, 'Fecha programas ou mexe no sistema.'],
 ];
 /** Em palavras simples, o risco do comando. Vazio = nada fora do comum foi reconhecido (não é garantia). */
-const perigoDe = (cmd) => (PERIGOS.find(([re]) => re.test(String(cmd ?? ''))) || [, ''])[1];
+const perigoDe = (cmd) => { const s = String(cmd ?? '').slice(0, MAX_TEXTO); return (PERIGOS.find(([re]) => re.test(s)) || [, ''])[1]; };
 /** "Permitir sempre nesta tarefa" só para conferências (testes, build), num comando simples e sem perigo conhecido. */
 const podeSempre = (ferramenta, input) => TERMINAL.test(ferramenta) && ehConferencia(input?.command) && typeof input?.command === 'string' && input.command.length <= 200 && !/[;&|<>`$(){}\n\\]/.test(input.command) && !perigoDe(input.command);
 
 /** Arquivos que guardam chaves ou senhas: nunca entram num commit feito pelo trama (mesma lista do Workspace). */
 const SEGREDO = /(^|\/)(\.env(\.(?!example$|sample$|template$)[\w.-]+)?|[^/]*\.pem|[^/]*\.key|id_rsa|id_ed25519|credentials\.json|[^/]*\.p12|[^/]*\.pfx)$/i;
+
+/** O que instalar, montar ou testar cria de novo. Uma cópia com só isto pode sair sem perguntar nada. */
+const REFAZ_PASTA = /(?:^|\/)(?:node_modules|bower_components|vendor|Pods|\.trama(?:-[a-f0-9]{8})?|dist|build|out|target|coverage|test-results|playwright-report|storybook-static|\.(?:next|nuxt|output|svelte-kit|astro|angular|turbo|cache|parcel-cache|vite|vercel|netlify|wrangler|expo|nyc_output|gradle|dart_tool|idea|vscode|pytest_cache|mypy_cache|ruff_cache|tox|venv)|venv|__pycache__|[^/]+\.egg-info)(?:\/|$)/i;
+const REFAZ_ARQUIVO = /(?:^|\/)(?:[^/]+\.(?:log|tsbuildinfo|pyc)|\.eslintcache|\.stylelintcache|\.coverage|\.DS_Store|Thumbs\.db|desktop\.ini|next-env\.d\.ts)$/i;
+const seRefaz = (f) => REFAZ_PASTA.test(f) || REFAZ_ARQUIVO.test(f);
 
 const TERMINAL = /^(?:Bash|PowerShell)$/;
 const EDITA = /^(?:Edit|MultiEdit|Write|NotebookEdit|apply_patch)$/;
@@ -109,8 +124,6 @@ function fazendoDe(ferramenta, input = {}, copia = '') {
   if (/^(?:Task|Agent)$/.test(ferramenta)) return 'Dividindo o trabalho com ajudantes';
   return `Usando ${curto(String(ferramenta ?? '').replace(/^mcp__/, '').replace(/__/g, ' '), 60)}`;
 }
-/** Pedido maior que isto não dá para conferir na tela: só dá para negar. */
-const MAX_TEXTO = 20_000;
 /** O que o pedido de permissão mostra para a pessoa: inteiro, para ninguém aprovar o que não viu. */
 function permissaoDe(ferramenta, input = {}) {
   const cmd = TERMINAL.test(ferramenta) ? String(input?.command ?? '') : '';
@@ -162,7 +175,8 @@ function passosDe(t, evento, d, agora) {
     case 'PreToolUse': return novoPasso(t, { tipo: tipoPasso(d.tool_name, d.tool_input), alvo: alvoPasso(d.tool_name, d.tool_input, t.copia), em: agora, ...(typeof d.tool_use_id === 'string' ? { id: d.tool_use_id.slice(0, 64) } : {}) });
     case 'PermissionRequest': return mudarPasso(t, combinaCom({ ...d, tool_use_id: '' }, t.copia), { pediu: true });
     case 'PostToolUse': return mudarPasso(t, combinaCom(d, t.copia), { ok: true, fim: agora });
-    case 'PostToolUseFailure': return mudarPasso(t, combinaCom(d, t.copia), { ok: false, fim: agora, erro: String(d.error ?? '').trim().slice(0, 1200) });
+    case 'PostToolUseFailure': return mudarPasso(t, combinaCom(d, t.copia), { ok: false, fim: agora, erro: d.is_interrupt === true ? 'Você interrompeu.' : String(d.error ?? '').trim().slice(0, 1200) });
+    case 'Interrompido': return t.passos?.at(-1)?.tipo === 'interrompeu' ? t : novoPasso(t, { tipo: 'interrompeu', alvo: '', em: agora });
     case 'Stop': return novoPasso(t, { tipo: 'terminou', alvo: '', em: agora });
     case 'StopFailure': return novoPasso(t, { tipo: 'falhou', alvo: FALHAS[d.error] || 'A IA parou por um erro.', em: agora });
     default: return t;
@@ -180,10 +194,11 @@ function permissaoRespondida(t, agora) {
 /** Aplica um sinal do agente. Devolve um objeto novo; sinal desconhecido não muda nada. */
 function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
   const d = dados && typeof dados === 'object' ? dados : {};
-  const CONHECIDOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'SessionEnd'];
+  const CONHECIDOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'SessionEnd', 'Interrompido'];
   if (!CONHECIDOS.includes(evento)) return t0;
   let t = { ...passosDe(t0, evento, d, agora), ultimoSinal: agora };
   delete t.confianca;
+  if (/^(?:UserPromptSubmit|PreToolUse|PermissionRequest|Stop)$/.test(evento)) delete t.interrompida; // voltou a trabalhar
   if (typeof d.session_id === 'string' && ID_SESSAO.test(d.session_id)) t.sessaoId = d.session_id;
   switch (evento) {
     case 'UserPromptSubmit': {
@@ -201,6 +216,7 @@ function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
       return t;
     }
     case 'PostToolUse': case 'PostToolUseFailure': {
+      if (d.is_interrupt === true) return aplicarSinal(t, 'Interrompido', {}, agora);
       if (t.atividade === 'permissao' && t.permissao?.ferramenta === d.tool_name && permissaoDe(d.tool_name, d.tool_input).texto === t.permissao.texto) return permissaoRespondida(t, agora);
       if (t.atividade === 'pergunta' && PERGUNTA.test(d.tool_name)) { const { pergunta: _q, ...r } = t; return mudar(r, 'trabalhando', agora); }
       return t;
@@ -223,6 +239,10 @@ function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
       if (evento === 'StopFailure') return { ...r, atividade: 'falhou', desde: agora, falha: FALHAS[d.error] || 'A IA parou por um erro. Tente continuar daqui.' };
       return { ...r, atividade: 'parado', desde: agora, turnos: (t.turnos || 0) + 1, resposta: String(d.last_assistant_message ?? '').trim().slice(0, 6000) };
     }
+    case 'Interrompido': { // a pessoa apertou Esc no terminal: o agente espera uma nova ordem
+      const { permissao: _p, antes: _a, fazendo: _z, pergunta: _q, ...r } = t;
+      return { ...r, atividade: 'parado', desde: agora, interrompida: true };
+    }
     case 'SessionEnd':
       return d.reason === 'clear' || d.reason === 'resume' ? t : fechou(t, null, agora);
     default: return t;
@@ -235,6 +255,20 @@ function fechou(t, codigo, agora = Date.now()) {
   return t.atividade === 'parado' || t.atividade === 'falhou' ? fim : mudar(novoPasso(fim, { tipo: 'caiu', alvo: '', em: agora }), 'saiu', agora);
 }
 
+/**
+ * A pessoa interrompeu pelo terminal (Esc, ou "não" num pedido)? Os ganchos não contam isso. Fica escrito só no fim da
+ * conversa que o próprio programa guarda, uma linha JSON por acontecimento. `fim` = o fim desse arquivo.
+ */
+function foiInterrompido(fim) {
+  for (const l of String(fim ?? '').split('\n').reverse()) {
+    let j; try { j = JSON.parse(l); } catch { continue; }
+    if (j?.type === 'event_msg' && /^(?:turn_aborted|(?:task|turn)_(?:started|complete))$/.test(j.payload?.type)) return j.payload.type === 'turn_aborted'; // Codex
+    if ((j?.type !== 'user' && j?.type !== 'assistant') || j.isMeta || j.isSidechain) continue;
+    const c = j.message?.content, t = typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => x?.text ?? '').join('') : '';
+    return j.type === 'user' && t.startsWith('[Request interrupted by user'); // Claude Code
+  }
+  return false;
+}
 /** Texto da tela sem cores nem espaços: os programas posicionam as palavras com códigos de cursor. */
 const telaSemEspaco = (b) => String(b ?? '').replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '').replace(/\x1b\[[0-9;?<>=]*[ -/]*[@-~]/g, '').replace(/\x1b./g, '').replace(/\s+/g, '');
 /**
@@ -262,4 +296,4 @@ function programaDireto(agente, file, { win, existe, node }) {
   return js && node ? { file: node, antes: [js] } : null;
 }
 
-module.exports = { MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, perguntaConfianca, promptRecado, programaDireto, SEGREDO, curto };
+module.exports = { MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, perguntaConfianca, promptRecado, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };

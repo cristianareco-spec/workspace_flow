@@ -120,7 +120,8 @@ function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
   const updateSpace = useTrama((st) => st.updateSpace);
   const eu = useTrama((st) => st.me);
   const board = useTrama((st) => st.boards[s.id]);
-  const podeReservar = s.owner === eu || canManageTeam(useMyRole());
+  const papel = useMyRole();
+  const podeReservar = s.owner === eu || canManageTeam(papel);
   const [menu, setMenu] = useState(false);
   const caixa = useRef<HTMLSpanElement>(null);
   useEffect(() => {

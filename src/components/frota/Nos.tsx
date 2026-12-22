@@ -90,7 +90,7 @@ const NoPedido = memo(function NoPedido({ data: { t } }: P<NoDentro, 'pedido'>) 
     </section>
   );
 });
-const ICONE = { voce: 'user', leu: 'doc', procurou: 'search', editou: 'pen', rodou: 'terminal', conferiu: 'check', web: 'globe', ajudante: 'users', usou: 'plug', terminou: 'flag', falhou: 'alert', caiu: 'alert' } as const;
+const ICONE = { voce: 'user', leu: 'doc', procurou: 'search', editou: 'pen', rodou: 'terminal', conferiu: 'check', web: 'globe', ajudante: 'users', usou: 'plug', terminou: 'flag', falhou: 'alert', caiu: 'alert', interrompeu: 'pause' } as const;
 const NoPasso = memo(function NoPasso({ data: { t, p, vivo, remendo } }: P<NoDentro, 'passo'>) {
   const ruim = (p.ok === false && !remendo) || p.tipo === 'falhou' || p.tipo === 'caiu', arquivo = p.tipo === 'editou' || p.tipo === 'leu', i = arquivo ? p.alvo.lastIndexOf('/') + 1 : 0;
   const abrir = () => {

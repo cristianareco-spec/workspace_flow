@@ -189,7 +189,7 @@ type Bridge = {
     retrato: (id: string) => Promise<string>;
     diff: (id: string, arquivo: string) => Promise<string>;
     /** Junta ao projeto (pergunta antes). ok=false sem conflito = a pessoa cancelou. */
-    juntar: (id: string) => Promise<{ ok: boolean; conflito?: string[]; sobrou?: string }>;
+    juntar: (id: string) => Promise<{ ok: boolean; conflito?: string[]; /** Por que a cópia ficou no computador. */ sobrou?: string; /** O que existe só nela. */ guardados?: string[]; /** Deviam sair do projeto, mas um programa aberto não deixou. */ presos?: string[] }>;
     acertar: (id: string) => Promise<TarefaFrota>;
     descartar: (id: string) => Promise<boolean>;
     pasta: (id: string) => Promise<string>;
@@ -300,6 +300,10 @@ export interface TarefaFrota {
   /** Arquivos mudados, contados a cada sinal do agente. */
   arquivos?: ArquivoFrota[];
   conflito?: string[]; juntada?: { em: number; commit: string };
+  /** A pessoa apertou Esc no terminal: o agente parou no meio e espera uma nova ordem. */
+  interrompida?: boolean;
+  /** A tarefa já está no projeto, mas a cópia ficou no computador: por que, e o que existe só nela. */
+  sobrou?: { motivo: string; guardados: string[] };
   /** O que o agente fez de verdade, na ordem (os últimos 80). */
   passos?: PassoFrota[];
   /** Impressão dos arquivos mudados: troca quando qualquer um deles muda. */
@@ -307,7 +311,7 @@ export interface TarefaFrota {
   /** Só na demonstração da versão web. */
   exemplo?: boolean;
 }
-export type TipoPasso = 'voce' | 'leu' | 'procurou' | 'editou' | 'rodou' | 'conferiu' | 'web' | 'ajudante' | 'usou' | 'terminou' | 'falhou' | 'caiu';
+export type TipoPasso = 'voce' | 'leu' | 'procurou' | 'editou' | 'rodou' | 'conferiu' | 'web' | 'ajudante' | 'usou' | 'terminou' | 'falhou' | 'caiu' | 'interrompeu';
 export interface PassoFrota {
   n: number; tipo: TipoPasso; alvo: string; em: number; fim?: number; vezes?: number;
   /** true deu certo, false falhou; sem valor = ainda rodando, ou o programa não contou. */

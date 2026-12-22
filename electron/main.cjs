@@ -260,7 +260,7 @@ let saindo = false;
 function podeSair() {
   const n = frota?.emAndamento() ?? 0;
   if (saindo || !n || VERIFICAR) return true;
-  const p = { type: 'question', buttons: ['Fechar mesmo assim', 'Voltar'], defaultId: 1, cancelId: 1, title: 'Frota do trama', message: n === 1 ? 'Um agente ainda está trabalhando.' : `${n} agentes ainda estão trabalhando.`, detail: 'Fechar o trama interrompe o trabalho. O que já foi feito fica guardado, e você continua depois na Frota.' };
+  const p = { type: 'question', buttons: ['Fechar mesmo assim', 'Voltar'], defaultId: 1, cancelId: 1, title: 'Frota do trama', message: n === 1 ? 'A Frota ainda está trabalhando numa tarefa.' : `A Frota ainda está trabalhando em ${n} tarefas.`, detail: 'Fechar o trama interrompe o trabalho. O que já foi feito fica guardado, e você continua depois na Frota.' };
   saindo = (mainWin && !mainWin.isDestroyed() ? dialog.showMessageBoxSync(mainWin, p) : dialog.showMessageBoxSync(p)) === 0;
   return saindo;
 }

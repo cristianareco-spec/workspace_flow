@@ -49,7 +49,7 @@ export function CartaoTarefa({ t, agora, projeto, ligado, onAbrir }: { t: Tarefa
   const fazer = (fn: (t: TarefaFrota) => Promise<unknown>) => async (e: React.MouseEvent) => { e.stopPropagation(); setIndo(true); await fn(t); setIndo(false); };
   const acao = s.id === 'revisar' ? <button className="btn sm" onClick={onAbrir}>Revisar</button>
     : s.id === 'conflito' ? <button className="btn sm p" disabled={indo} onClick={fazer(acertar)}>Pedir para acertar</button>
-      : s.id === 'parou' || s.id === 'falhou' ? <button className="btn sm" disabled={indo} onClick={fazer(continuar)}><Icon name="play" size={12} />Continuar</button>
+      : s.id === 'parou' || s.id === 'falhou' || s.id === 'interrompida' ? <button className="btn sm" disabled={indo} onClick={fazer(continuar)}><Icon name="play" size={12} />Continuar</button>
         : s.id === 'pergunta' || s.id === 'confianca' || s.id === 'sem_sinal' ? <button className="btn sm" onClick={onAbrir}><Icon name="terminal" size={13} />Responder</button> : null;
   return (
     <article className={`fr-cartao t-${s.tom}${s.precisa ? ' precisa' : ''}${ligado ? ' ligado' : ''}`} onClick={onAbrir}>

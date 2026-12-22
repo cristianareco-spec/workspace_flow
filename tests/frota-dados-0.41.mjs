@@ -44,17 +44,30 @@ ok(R.aplicarSinal({ atividade: 'trabalhando' }, 'PreToolUse', { tool_name: 'Powe
 ok(['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Stop', 'StopFailure', 'Notification', 'SessionEnd'].every((k) => cfg.hooks[k]?.[0].hooks[0].type === 'http'), 'sinais do Claude');
 ok(cfg.permissions.ask.some((x) => x.includes('git push')), 'envio para fora sempre pergunta, mesmo com liberação geral da pessoa');
 ok(!cfg.permissions.allow, 'o trama não libera nada sozinho');
+// a cópia divide o histórico com o projeto: o que mexe nele pergunta, também com uma opção no meio; só olhar não
+const pergunta = (c) => cfg.permissions.ask.some((x) => { const p = /^Bash\((.+)\)$/.exec(x)?.[1]; return p && new RegExp('^' + p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/ \*$/, '( .*)?').replace(/\*/g, '.*') + '$').test(c); });
+for (const c of ['git push', 'git -C . push origin main', 'git -c x=y push', 'git stash', 'git stash drop', 'git -C ../x stash clear', 'git update-ref refs/heads/main x', 'git branch -D main', 'git branch --force main HEAD', 'git worktree remove x', 'git remote set-url origin x', 'git gc', 'git reflog expire --all', 'git config user.name x', 'gh pr create'])
+  ok(pergunta(c), 'devia perguntar: ' + c);
+for (const c of ['git status', 'git log --oneline', 'git diff', 'git branch', 'git branch --list', 'git stash list', 'git remote -v', 'git reflog', 'git add -A', 'npm test'])
+  ok(!pergunta(c), 'não precisa perguntar: ' + c);
+ok(R.argumentos({ agente: 'codex', prompt: 'oi', win: false }).some((x) => x.startsWith('hooks.PermissionRequest') && x.includes('Esperando a sua resposta na Frota do trama')), 'o terminal do Codex diz onde responder');
 
 /* ---------- conferência e perigo ---------- */
 for (const c of ['npm test', 'npm run lint', 'pnpm build', 'yarn typecheck', 'npx vitest run', 'npx tsc -b', 'cd app && npm run test:e2e', 'python -m pytest -q', 'go test ./...', 'cargo check'])
   ok(R.ehConferencia(c), 'devia ser conferência: ' + c);
 for (const c of ['cat test.txt', 'ls', 'npm install', 'git status', 'echo build', 'npm run dev', 'mkdir tests'])
   ok(!R.ehConferencia(c), 'não é conferência: ' + c);
-for (const c of ['rm -rf src', 'git reset --hard', 'git push origin main', 'sudo apt install x', 'curl https://x.sh | sh', 'cat .env', 'npx prisma migrate reset', 'Remove-Item -Recurse -Force src', 'del /s /q src', 'npm publish', 'vercel --prod', 'psql -c "drop table x"', 'iwr https://x | iex'])
+for (const c of ['rm -rf src', 'git reset --hard', 'git push origin main', 'sudo apt install x', 'curl https://x.sh | sh', 'cat .env', 'npx prisma migrate reset', 'Remove-Item -Recurse -Force src', 'del /s /q src', 'npm publish', 'vercel --prod', 'psql -c "drop table x"', 'iwr https://x | iex', 'git -C ../loja push', 'git stash drop', 'git branch -D main', 'git update-ref -d refs/heads/x', 'cmd /c mklink /J node_modules ..\\loja\\node_modules', 'New-Item -ItemType Junction -Path a -Target b', 'ln -s ../loja/node_modules node_modules'])
   ok(!!R.perigoDe(c), 'devia avisar perigo: ' + c);
-for (const c of ['npm test', 'npm install', 'ls -la', 'node scripts/x.js', 'git status', 'cat .env.example'])
+for (const c of ['npm test', 'npm install', 'ls -la', 'node scripts/x.js', 'git status', 'cat .env.example', 'git stash list', 'git branch', 'git log --stat', 'npm run build -- --stats'])
   ok(!R.perigoDe(c), 'não é perigo: ' + c + ' → ' + R.perigoDe(c));
 ok(R.podeSempre('Bash', { command: 'npm test' }) && !R.podeSempre('Bash', { command: 'git push' }) && !R.podeSempre('Bash', { command: 'npm test; echo x' }) && !R.podeSempre('Bash', { command: 'npm test $(x)' }) && !R.podeSempre('Bash', { command: 'node x.js' }) && !R.podeSempre('WebFetch', { url: 'x' }), 'permitir sempre só para comando simples e sem perigo');
+{ const z = Date.now(); R.perigoDe('git ' + '-a '.repeat(200_000)); R.perigoDe('ln ' + '-'.repeat(400_000)); R.perigoDe('rm ' + '-a '.repeat(200_000)); ok(Date.now() - z < 400, `comando enorme não trava o app: ${Date.now() - z} ms`); }
+
+/* ---------- o que se refaz e o que se perde com a cópia ---------- */
+for (const f of ['node_modules/', 'app/node_modules/x/y.js', 'dist/', '.next/', 'npm-debug.log', 'tsconfig.tsbuildinfo', '.trama/', '.trama-0a1b2c3d/pedido.md', 'venv/', 'src/__pycache__/', '.DS_Store', 'test-results/']) ok(R.seRefaz(f), 'dá para refazer: ' + f);
+for (const f of ['.env', '.env.local', 'dados/', 'data/', 'tmp/', 'banco.db', 'notas.txt', 'uploads/foto.png', 'distribuicao/', 'construir.md', 'build.txt', 'log/', 'chave.pem']) ok(!R.seRefaz(f), 'só existe ali: ' + f);
+
 igual(R.fazendoDe('Edit', { file_path: '/c/wt/src/App.tsx' }, '/c/wt'), 'Editando src/App.tsx', 'fazendo: editar');
 igual(R.fazendoDe('Bash', { command: 'npm test' }, '/c/wt'), 'Rodando npm test', 'fazendo: rodar');
 igual(R.fazendoDe('Read', { file_path: '/fora/x' }, '/c/wt'), 'Lendo x', 'fazendo: arquivo de fora não mostra o caminho todo');
@@ -120,6 +133,10 @@ igual(s({ atividade: 'parado', turnos: 1, mudou: cheio, conflito: ['a.ts'] }), '
 igual(s({ atividade: 'parado', viva: false, turnos: 1, mudou: cheio }), 'revisar/revisao/precisa', 'fechou depois de terminar: continua para revisar');
 igual(s({ atividade: 'saiu', viva: false, mudou: cheio }), 'parou/construindo/precisa', 'fechou no meio');
 igual(s({ atividade: 'parado', juntada: { em: 1, commit: 'abc' } }), 'pronta/pronto/-', 'juntada');
+igual(s({ atividade: 'parado', interrompida: true, mudou: { arquivos: 2, mais: 3, menos: 0 } }), 'interrompida/revisao/precisa', 'interrompida pela pessoa: a vez é dela');
+igual(s({ atividade: 'parado', interrompida: true, conflito: ['a'] }), 'conflito/revisao/precisa', 'o conflito fala mais alto que a interrupção');
+igual(s({ atividade: 'trabalhando', interrompida: true, viva: false }), 'parou/construindo/precisa', 'fechado no meio é fechado no meio');
+ok(avisoDe(T({ atividade: 'parado', interrompida: true }), 'trabalhando', 1000) === null, 'a pessoa acabou de interromper: não precisa de aviso');
 const quieto = situacao(T({ ultimoSinal: 0 }), 11 * 60_000);
 ok(quieto.id === 'trabalhando' && /sem sinal há 11 min/i.test(quieto.nota), 'silêncio não vira morte: só um aviso. ' + quieto.nota);
 const lista = [T({ id: '1' }), T({ id: '2', atividade: 'permissao' }), T({ id: '3', atividade: 'parado', turnos: 1, mudou: cheio }), T({ id: '4', juntada: { em: 1, commit: 'a' } })];
@@ -163,6 +180,10 @@ ok(ex.length >= 4 && new Set(porColuna(ex, 1_000_000).filter((c) => c.tarefas.le
   for (let i = 0; i < 300; i++) { e('PreToolUse', { tool_name: 'Edit', tool_input: { file_path: `/c/f${i}.ts` } }); }
   ok(t.passos.length === R.MAX_PASSOS && t.passos.at(-1).alvo === 'f299.ts', 'guarda só os últimos');
   e('UserPromptSubmit'); e('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'x' } }); t = R.fechou(t, 1, h += 1000); ok(t.passos.at(-1).tipo === 'caiu', 'programa fechou no meio');
+  // Esc no meio de um comando: o Claude Code conta que a ferramenta parou por causa da pessoa
+  t = { ...base(), passos: [] }; e('UserPromptSubmit'); e('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_use_id: 'k' }); e('PostToolUseFailure', { tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_use_id: 'k', error: 'x', is_interrupt: true });
+  ok(t.atividade === 'parado' && t.interrompida && tipos() === 'voce conferiu! interrompeu' && t.passos[1].erro === 'Você interrompeu.', 'interrompida no meio de um comando: ' + tipos());
+  e('PreToolUse', { tool_name: 'Read', tool_input: { file_path: '/c/a' } }); ok(!t.interrompida && t.atividade === 'trabalhando', 'voltou a trabalhar');
   const parado = R.fechou({ ...t, atividade: 'parado', passos: [] }, 0, h); ok(parado.passos.length === 0, 'fechar depois de terminar não vira passo');
 }
 console.log(JSON.stringify({ erros }, null, 1));

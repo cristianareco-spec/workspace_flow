@@ -13,7 +13,7 @@ export const COLUNAS: { id: ColunaId; nome: string; dica: string; vazio: string 
   { id: 'pronto', nome: 'Pronto', dica: 'Já está no projeto', vazio: 'O que você aprovar fica aqui.' },
 ];
 
-export type SituacaoId = 'abrindo' | 'sem_sinal' | 'confianca' | 'trabalhando' | 'conferindo' | 'permissao' | 'pergunta' | 'falhou' | 'parou' | 'revisar' | 'respondeu' | 'conflito' | 'pronta';
+export type SituacaoId = 'abrindo' | 'sem_sinal' | 'confianca' | 'trabalhando' | 'conferindo' | 'permissao' | 'pergunta' | 'falhou' | 'parou' | 'interrompida' | 'revisar' | 'respondeu' | 'conflito' | 'pronta';
 export type Situacao = {
   id: SituacaoId; coluna: ColunaId; texto: string;
   /** A tarefa só anda com uma ação da pessoa. */
@@ -33,6 +33,7 @@ export function situacao(t: TarefaFrota, agora = Date.now()): Situacao {
   if (t.atividade === 'pergunta') return { id: 'pergunta', coluna: 'construindo', texto: 'Tem uma pergunta', precisa: true, tom: 'atencao', nota: t.pergunta };
   if (t.atividade === 'parado') {
     if (t.conflito?.length) return { id: 'conflito', coluna: 'revisao', texto: 'Bateu com outra mudança', precisa: true, tom: 'atencao' };
+    if (t.interrompida) return { id: 'interrompida', coluna: 'revisao', texto: 'Você interrompeu', precisa: true, tom: 'atencao' };
     return mudou ? { id: 'revisar', coluna: 'revisao', texto: 'Pronto para você revisar', precisa: true, tom: 'vivo' }
       : { id: 'respondeu', coluna: 'revisao', texto: 'Respondeu sem mudar arquivos', precisa: true, tom: 'neutro' };
   }
@@ -83,7 +84,7 @@ export function linhasDoDiff(texto: string, max = 1500): { tipo: 'h' | 'a' | 'd'
 /** Aviso quando a tarefa passa a depender da pessoa (null = nada a avisar). */
 export function avisoDe(t: TarefaFrota, antes: SituacaoId | undefined, agora = Date.now()): { title: string; body: string; tone: 'ok' | 'erro' | 'andamento' } | null {
   const s = situacao(t, agora);
-  if (!s.precisa || s.id === antes || s.id === 'conflito') return null;
+  if (!s.precisa || s.id === antes || s.id === 'conflito' || s.id === 'interrompida') return null; // foi a própria pessoa, agora mesmo
   return { title: t.titulo, body: s.id === 'permissao' && t.permissao ? `${s.texto}: ${t.permissao.texto.slice(0, 120)}` : s.nota ?? s.texto, tone: s.tom === 'erro' ? 'erro' : s.id === 'revisar' || s.id === 'respondeu' ? 'ok' : 'andamento' };
 }
 
