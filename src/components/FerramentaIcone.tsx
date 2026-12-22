@@ -4,6 +4,8 @@
  * De onde vem cada um:
  * - Notion, Meta, Google Ads, ClickUp, GitHub, Google, Figma, Slack, Discord, Claude e a letra do Pipedrive:
  *   gilbarbara/logos (CC0). HubSpot, WhatsApp e n8n: Simple Icons (CC0). Microsoft: o logo de quatro quadrados.
+ * - Só logo, sem ligação própria: Gmail, Telegram e Supabase (gilbarbara/logos), Vercel, Cloudflare e JavaScript
+ *   (Simple Icons) e Google Planilhas, refeito aqui com formas simples.
  * - As cores foram conferidas em dezembro de 2026 com o ícone do site de cada empresa.
  * Os avisos completos ficam em THIRD_PARTY_NOTICES.md. As marcas são das respectivas empresas e aparecem só para
  * dizer com qual ferramenta a pessoa se conecta. Paradas, elas nunca mudam de cor nem de proporção.
@@ -14,6 +16,11 @@
 import { useId } from 'react';
 import { ferramenta, temFerramenta, type FerramentaId } from '../data/ferramentas';
 import '../styles/ferramentas.css';
+
+/** Marcas que aparecem no app sem ser uma ligação da tela Conectar ferramentas: passos de automação, base de dados, ambientes. */
+const SO_LOGO = { telegram: 'Telegram', gmail: 'Gmail', planilhas: 'Google Planilhas', supabase: 'Supabase', vercel: 'Vercel', cloudflare: 'Cloudflare', javascript: 'JavaScript' } as const;
+export type LogoId = FerramentaId | keyof typeof SO_LOGO;
+const nomeDoLogo = (f: LogoId): string | undefined => (temFerramenta(f) ? ferramenta(f).nome : Object.prototype.hasOwnProperty.call(SO_LOGO, f) ? SO_LOGO[f] : undefined);
 
 const HUBSPOT = 'M18.164 7.93V5.084a2.2 2.2 0 0 0 1.267-1.978v-.067A2.2 2.2 0 0 0 17.238.845h-.067a2.2 2.2 0 0 0-2.193 2.193v.067a2.2 2.2 0 0 0 1.252 1.973l.013.006v2.852a6.2 6.2 0 0 0-2.969 1.31l.012-.01l-7.828-6.095A2.497 2.497 0 1 0 4.3 4.656l-.012.006l7.697 5.991a6.2 6.2 0 0 0-1.038 3.446a6.2 6.2 0 0 0 1.147 3.607l-.013-.02l-2.342 2.343a2 2 0 0 0-.58-.095h-.002a2.033 2.033 0 1 0 2.033 2.033a2 2 0 0 0-.1-.595l.005.014l2.317-2.317a6.247 6.247 0 1 0 4.782-11.134l-.036-.005zm-.964 9.378a3.206 3.206 0 1 1 3.215-3.207v.002a3.206 3.206 0 0 1-3.207 3.207z';
 const PIPEDRIVE = 'M44.138 23.65c-10.288 0-16.238 4.616-19.108 7.805c-.341-2.748-2.154-6.313-9.227-6.313H.443V41.22h6.295c1.065 0 1.408.34 1.408 1.403v73.412h18.31V88.482c0-.744-.015-1.439-.034-2.061c2.86 2.627 8.322 6.243 16.854 6.243c17.896 0 30.408-14.186 30.408-34.504c0-20.64-11.88-34.51-29.546-34.51m-3.72 53.066c-9.857 0-14.335-9.438-14.335-18.182c0-13.773 7.532-18.682 14.58-18.682c8.643 0 14.456 7.452 14.456 18.553c0 12.659-7.39 18.311-14.7 18.311';
@@ -30,11 +37,16 @@ const SLACK: [string, string][] = [['#36C5F0', 'M94.07 53.638c-14.832 0-26.82-11
 const DISCORD = 'M216.856 16.597A208.5 208.5 0 0 0 164.042 0c-2.275 4.113-4.933 9.645-6.766 14.046q-29.538-4.442-58.533 0c-1.832-4.4-4.55-9.933-6.846-14.046a207.8 207.8 0 0 0-52.855 16.638C5.618 67.147-3.443 116.4 1.087 164.956c22.169 16.555 43.653 26.612 64.775 33.193A161 161 0 0 0 79.735 175.3a136.4 136.4 0 0 1-21.846-10.632a109 109 0 0 0 5.356-4.237c42.122 19.702 87.89 19.702 129.51 0a132 132 0 0 0 5.355 4.237a136 136 0 0 1-21.886 10.653c4.006 8.02 8.638 15.67 13.873 22.848c21.142-6.58 42.646-16.637 64.815-33.213c5.316-56.288-9.08-105.09-38.056-148.36';
 const CLAUDE = 'm50.228 170.321l50.357-28.257l.843-2.463l-.843-1.361h-2.462l-8.426-.518l-28.775-.778l-24.952-1.037l-24.175-1.296l-6.092-1.297L0 125.796l.583-3.759l5.12-3.434l7.324.648l16.202 1.101l24.304 1.685l17.629 1.037l26.118 2.722h4.148l.583-1.685l-1.426-1.037l-1.101-1.037l-25.147-17.045l-27.22-18.017l-14.258-10.37l-7.713-5.25l-3.888-4.925l-1.685-10.758l7-7.713l9.397.649l2.398.648l9.527 7.323l20.35 15.75L94.817 91.9l3.889 3.24l1.555-1.102l.195-.777l-1.75-2.917l-14.453-26.118l-15.425-26.572l-6.87-11.018l-1.814-6.61c-.648-2.723-1.102-4.991-1.102-7.778l7.972-10.823L71.42 0l10.63 1.426l4.472 3.888l6.61 15.101l10.694 23.786l16.591 32.34l4.861 9.592l2.592 8.879l.973 2.722h1.685v-1.556l1.36-18.211l2.528-22.36l2.463-28.776l.843-8.1l4.018-9.722l7.971-5.25l6.222 2.981l5.12 7.324l-.713 4.73l-3.046 19.768l-5.962 30.98l-3.889 20.739h2.268l2.593-2.593l10.499-13.934l17.628-22.036l7.778-8.749l9.073-9.657l5.833-4.601h11.018l8.1 12.055l-3.628 12.443l-11.342 14.388l-9.398 12.184l-13.48 18.147l-8.426 14.518l.778 1.166l2.01-.194l30.46-6.481l16.462-2.982l19.637-3.37l8.88 4.148l.971 4.213l-3.5 8.62l-20.998 5.184l-24.628 4.926l-36.682 8.685l-.454.324l.519.648l16.526 1.555l7.065.389h17.304l32.21 2.398l8.426 5.574l5.055 6.805l-.843 5.184l-12.962 6.611l-17.498-4.148l-40.83-9.721l-14-3.5h-1.944v1.167l11.666 11.406l21.387 19.314l26.767 24.887l1.36 6.157l-3.434 4.86l-3.63-.518l-23.526-17.693l-9.073-7.972l-20.545-17.304h-1.36v1.814l4.73 6.935l25.017 37.59l1.296 11.536l-1.814 3.76l-6.481 2.268l-7.13-1.297l-14.647-20.544l-15.1-23.138l-12.185-20.739l-1.49.843l-7.194 77.448l-3.37 3.953l-7.778 2.981l-6.48-4.925l-3.436-7.972l3.435-15.749l4.148-20.544l3.37-16.333l3.046-20.285l1.815-6.74l-.13-.454l-1.49.194l-15.295 20.999l-23.267 31.433l-18.406 19.702l-4.407 1.75l-7.648-3.954l.713-7.064l4.277-6.286l25.47-32.405l15.36-20.092l9.917-11.6l-.065-1.686h-.583L44.07 198.125l-12.055 1.555l-5.185-4.86l.648-7.972l2.463-2.593l20.35-13.999z';
 const N8N = 'M4.8 16.8c.45 0 .6-.15.6-.6V15c0-1.8.6-2.4 2.4-2.4H9c1.8 0 2.4.6 2.4 2.4v1.2c0 .45.15.6.6.6s.6-.15.6-.6V15c0-1.8.6-2.4 2.4-2.4h1.2c1.8 0 2.4.6 2.4 2.4v1.2c0 .45.15.6.6.6s.6-.15.6-.6V15c0-1.8.6-2.4 2.4-2.4h1.2c.45 0 .6-.15.6-.6s-.15-.6-.6-.6h-1.2c-1.8 0-2.4-.6-2.4-2.4V7.8c0-.45-.15-.6-.6-.6s-.6.15-.6.6V9c0 1.8-.6 2.4-2.4 2.4H15c-1.8 0-2.4-.6-2.4-2.4V7.8c0-.45-.15-.6-.6-.6s-.6.15-.6.6V9c0 1.8-.6 2.4-2.4 2.4H7.8c-1.8 0-2.4-.6-2.4-2.4V7.8c0-.45-.15-.6-.6-.6s-.6.15-.6.6V9c0 1.8-.6 2.4-2.4 2.4H.6c-.45 0-.6.15-.6.6s.15.6.6.6h1.2c1.8 0 2.4.6 2.4 2.4v1.2c0 .45.15.6.6.6';
+const GMAIL = { direita: 'M146 44h38v110c0 6.627-5.373 12-12 12h-20a6 6 0 0 1-6-6z', esquerda: 'M46 44H8v110c0 6.627 5.373 12 12 12h20a6 6 0 0 0 6-6z', dobra: 'M39.226 30.456c-8.033-6.752-20.018-5.714-26.77 2.319-6.752 8.032-5.714 20.017 2.319 26.77l76.078 63.949a8 8 0 0 0 10.295 0l76.078-63.95c8.032-6.752 9.07-18.737 2.318-26.77-6.752-8.032-18.737-9.07-26.769-2.318L96 78.18z' };
+const TELEGRAM = 'M57.94,126.65 C95.26,110.39 120.14,99.67 132.58,94.5 C168.14,79.71 175.52,77.14 180.34,77.05 C181.4,77.04 183.76,77.3 185.3,78.55 C186.58,79.6 186.94,81.02 187.12,82.01 C187.28,83.01 187.5,85.28 187.32,87.05 C185.4,107.29 177.06,156.41 172.82,179.08 C171.04,188.67 167.5,191.88 164.08,192.2 C156.64,192.88 151,187.29 143.8,182.57 C132.54,175.18 126.18,170.59 115.24,163.38 C102.6,155.05 110.8,150.47 118,142.99 C119.88,141.04 152.64,111.25 153.26,108.54 C153.34,108.21 153.42,106.95 152.66,106.28 C151.92,105.62 150.82,105.84 150.02,106.02 C148.88,106.28 130.9,118.18 96.02,141.71 C90.92,145.22 86.3,146.93 82.14,146.84 C77.58,146.74 68.78,144.25 62.24,142.13 C54.24,139.52 47.86,138.15 48.42,133.72 C48.7,131.42 51.88,129.06 57.94,126.65 L57.94,126.65 Z';
+const SUPABASE = ['M149.6,258.58 C142.88,267.04 129.26,262.4 129.1,251.6 L126.74,93.62 L232.96,93.62 C252.2,93.62 262.94,115.84 250.97,130.91 L149.6,258.58 Z', 'M106.4,4.37 C113.12,-4.09 126.74,0.54 126.9,11.35 L127.94,169.33 L23.04,169.33 C3.8,169.33 -6.94,147.11 5.03,132.04 L106.4,4.37 Z'];
+const CLOUDFLARE = 'M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727';
+const JAVASCRIPT = 'M0 0h24v24H0V0zm22.034 18.276c-.175-1.095-.888-2.015-3.003-2.873-.736-.345-1.554-.585-1.797-1.14-.091-.33-.105-.51-.046-.705.15-.646.915-.84 1.515-.66.39.12.75.42.976.9 1.034-.676 1.034-.676 1.755-1.125-.27-.42-.404-.601-.586-.78-.63-.705-1.469-1.065-2.834-1.034l-.705.089c-.676.165-1.32.525-1.71 1.005-1.14 1.291-.811 3.541.569 4.471 1.365 1.02 3.361 1.244 3.616 2.205.24 1.17-.87 1.545-1.966 1.41-.811-.18-1.26-.586-1.755-1.336l-1.83 1.051c.21.48.45.689.81 1.109 1.74 1.756 6.09 1.666 6.871-1.004.029-.09.24-.705.074-1.65l.046.067zm-8.983-7.245h-2.248c0 1.938-.009 3.864-.009 5.805 0 1.232.063 2.363-.138 2.711-.33.689-1.18.601-1.566.48-.396-.196-.597-.466-.83-.855-.063-.105-.11-.196-.127-.196l-1.825 1.125c.305.63.75 1.172 1.324 1.517.855.51 2.004.675 3.207.405.783-.226 1.458-.691 1.811-1.411.51-.93.402-2.07.397-3.346.012-2.054 0-4.109 0-6.179l.004-.056z';
 
-function Desenho({ f, g }: { f: FerramentaId; g: string }) {
+function Desenho({ f, g }: { f: LogoId; g: string }) {
   switch (f) {
     case 'hubspot': return <path className="fi-a" d={HUBSPOT} fill="#FF4800" />;
-    case 'pipedrive': return <><circle cx="64" cy="64" r="64" fill="#017737" /><path className="fi-a" d={PIPEDRIVE} fill="#fff" transform="translate(33 2.6) scale(.895)" /></>;
+    case 'pipedrive': return <><circle cx="64" cy="64" r="64" fill="#017737" /><g transform="translate(33 2.6) scale(.895)"><path className="fi-a" d={PIPEDRIVE} fill="#fff" /></g></>;
     case 'notion': return <g className="fi-a"><path d={NOTION[0]} fill="#fff" /><path d={NOTION[1]} fill="#000" /></g>;
     case 'meta': return (
       <>
@@ -67,19 +79,41 @@ function Desenho({ f, g }: { f: FerramentaId; g: string }) {
     case 'claude': return <path d={CLAUDE} fill="#D97757" />;
     // um caminho só, visto por três janelas: o sinal passa de um nó para o outro
     case 'n8n': return <g className="fi-n8n">{[0, 1, 2].map((i) => <g key={i} className={`fi-p p${i}`} clipPath={`url(#${g}${i})`}><path d={N8N} fill="currentColor" /></g>)}<defs>{[0, 8.4, 15.6].map((x, i) => <clipPath key={x} id={`${g}${i}`}><rect x={x} y="0" width={i === 1 ? 7.2 : 8.4} height="24" /></clipPath>)}</defs></g>;
+    case 'gmail': return (
+      <g transform="matrix(1.454542 0 0 1.454542 -11.636063 -37.817696)">
+        <path d={GMAIL.direita} fill={`url(#${g}a)`} /><path d={GMAIL.esquerda} fill="#FC413D" /><path className="fi-a" d={GMAIL.dobra} fill={`url(#${g}b)`} />
+        <defs>
+          <linearGradient id={`${g}a`} x1="165" x2="165" y1="44" y2="166" gradientUnits="userSpaceOnUse"><stop stopColor="#60D673" /><stop offset=".17" stopColor="#42C868" /><stop offset=".39" stopColor="#0EBC5F" /><stop offset=".62" stopColor="#00A9BB" /><stop offset=".86" stopColor="#3C90FF" /><stop offset="1" stopColor="#3186FF" /></linearGradient>
+          <linearGradient id={`${g}b`} x1="8" x2="184" y1="46.13" y2="46.13" gradientUnits="userSpaceOnUse"><stop offset=".08" stopColor="#FF63A0" /><stop offset=".3" stopColor="#FC413D" /><stop offset=".65" stopColor="#FC413D" /><stop offset=".72" stopColor="#FC5C30" /><stop offset=".86" stopColor="#FEB10C" /><stop offset=".91" stopColor="#FEC700" /><stop offset=".96" stopColor="#FFDB0F" /></linearGradient>
+        </defs>
+      </g>
+    );
+    case 'telegram': return <><circle cx="128" cy="128" r="128" fill={`url(#${g}a)`} /><path className="fi-a" d={TELEGRAM} fill="#fff" /><defs><linearGradient id={`${g}a`} x1="0" x2="0" y1="0" y2="1"><stop stopColor="#2AABEE" /><stop offset="1" stopColor="#229ED9" /></linearGradient></defs></>;
+    // o ícone que o Google usa desde 2026, refeito com formas simples: a folha de trás, a da frente e a cruz das células
+    case 'planilhas': return (
+      <>
+        <rect x="62" y="45" width="122" height="102" rx="21" fill="#009954" /><rect x="8" y="32" width="160" height="128" rx="21" fill="#0EBC5F" /><rect x="8" y="32" width="160" height="128" rx="21" fill={`url(#${g}a)`} />
+        <path className="fi-a" d="M48 58v58M34 71h72" fill="none" stroke="#fff" strokeWidth="12" strokeLinecap="round" />
+        <defs><linearGradient id={`${g}a`}><stop offset=".34" stopColor="#78C9FF" stopOpacity="0" /><stop offset=".95" stopColor="#78C9FF" stopOpacity=".92" /></linearGradient></defs>
+      </>
+    );
+    case 'supabase': return <><path className="fi-b" d={SUPABASE[0]} fill={`url(#${g}a)`} /><path className="fi-a" d={SUPABASE[1]} fill="#3ECF8E" /><defs><linearGradient id={`${g}a`} x1=".209" x2=".634" y1=".207" y2=".44"><stop stopColor="#249361" /><stop offset="1" stopColor="#3ECF8E" /></linearGradient></defs></>;
+    case 'vercel': return <path className="fi-a" d="M12 1.608 24 22.392H0z" fill="currentColor" />;
+    case 'cloudflare': return <path className="fi-a" d={CLOUDFLARE} fill="#F38020" />;
+    case 'javascript': return <><path d="M0 0h24v24H0z" fill="#000" /><path d={JAVASCRIPT} fill="#F7DF1E" /></>;
     default: return null;
   }
 }
-const CAIXA: Record<FerramentaId, string> = { hubspot: '0 0 24 24', pipedrive: '0 0 128 128', notion: '-6 0 268 268', meta: '0 -42.5 256 256', gads: '0 -13 256 256', clickup: '-27.5 0 311 311', github: '0 -3 256 256', google: '-3 0 262 262', microsoft: '0 0 256 256', figma: '-64 0 384 384', whatsapp: '0 0 24 24', slack: '0 0 256 256', discord: '0 -28.5 256 256', claude: '0 0 256 257', n8n: '0 0 24 24' };
+const CAIXA: Record<LogoId, string> = { gmail: '0 -26 256 256', telegram: '0 0 256 256', planilhas: '0 0 192 192', supabase: '-3.5 0 263 263', vercel: '0 0 24 24', cloudflare: '0 0 24 24', javascript: '-1 -1 26 26', hubspot: '0 0 24 24', pipedrive: '0 0 128 128', notion: '-6 0 268 268', meta: '0 -42.5 256 256', gads: '0 -13 256 256', clickup: '-27.5 0 311 311', github: '0 -3 256 256', google: '-3 0 262 262', microsoft: '0 0 256 256', figma: '-64 0 384 384', whatsapp: '0 0 24 24', slack: '0 0 256 256', discord: '0 -28.5 256 256', claude: '0 0 256 257', n8n: '0 0 24 24' };
 
 /**
  * O ícone da ferramenta. `mudo` tira o nome da leitura de tela quando ele já está escrito ao lado.
  * `anda`: cada valor novo toca o movimento uma vez (acabou de conectar, é a vez dela na parede).
  */
-export function FerramentaIcone({ f, size = 24, mudo, anda }: { f: FerramentaId; size?: number; mudo?: boolean; anda?: number }) {
+export function FerramentaIcone({ f, size = 24, mudo, anda }: { f: LogoId; size?: number; mudo?: boolean; anda?: number }) {
   // duas cópias do mesmo degradê na página não podem ter o mesmo id
   const g = `fi${String(f)}${useId().replace(/[^A-Za-z0-9]/g, '')}`;
-  if (!temFerramenta(f)) return null;
-  const voz = mudo ? { 'aria-hidden': true } : { role: 'img', 'aria-label': ferramenta(f).nome };
+  const nome = nomeDoLogo(f); if (!nome) return null;
+  const voz = mudo ? { 'aria-hidden': true } : { role: 'img', 'aria-label': nome };
   return <svg key={anda} className={`fi fi-${f}${anda ? ' anda' : ''}`} data-ferramenta={f} viewBox={CAIXA[f]} width={size} height={size} {...voz}><Desenho f={f} g={g} /></svg>;
 }

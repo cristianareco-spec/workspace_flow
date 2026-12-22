@@ -569,11 +569,8 @@
 .spawn-btn { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: var(--e2); transition: transform var(--t-fast) var(--ease), background var(--t-fast), color var(--t-fast); }
 .spawn-btn:hover { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); transform: scale(1.12); }
 
-/* Menu rápido com grupos */
-.qmenu-cols { columns: 4 180px; column-gap: 6px; }
-.qmenu-g { display: flex; flex-direction: column; break-inside: avoid; }
+/* Título de grupo numa lista (Estrutura). O menu Criar aqui está em menu-criar.css. */
 .qmenu-h { font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); padding: 8px 8px 3px; }
-.qmenu .trow { height: 30px; font-size: 13px; }
 
 /* Hub */
 .hub-el { display: flex; flex-direction: column; align-items: center; gap: 8px; }
@@ -1678,5 +1675,4 @@ textarea.sp-input { height: auto; }
 @keyframes au-pulse { 50% { opacity: .35; } }
 .au-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .au-err { margin: 0 12px 10px; padding: 7px 10px; border-radius: 9px; font-size: 11.5px; color: #B42318; background: rgb(229 72 77 / .1); }
-.q-au { width: 16px; height: 16px; display: inline-grid; place-items: center; font: 700 11px var(--font); }
 

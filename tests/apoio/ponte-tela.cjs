@@ -106,4 +106,15 @@ async function visivel(p, alvo, minimo = 2.6) {
     return bons / (d.length / 4);
   }, [foto, minimo]);
 }
-module.exports = { chromium, espera, abrirTela, visivel };
+/**
+ * Logos fora do lugar: o ponto de apoio das animações (transform-origin) também desloca quem tem `transform` no desenho.
+ * Compara cada traço com e sem esse apoio; parado, tem de dar no mesmo. Devolve os que andam mais de 2% do tamanho.
+ */
+const tortos = (p, sel = '[data-ferramenta], [data-agente]') => p.evaluate((sel) => {
+  const l = [...document.querySelectorAll(sel)].filter((s) => s.getBoundingClientRect().width > 4), larg = l.map((s) => s.getBoundingClientRect().width); // na página, e não na moldura: dentro de outro svg ela anda junto com o desenho
+  const mede = () => l.map((s) => [...s.querySelectorAll('path,rect,circle,ellipse,polygon')].filter((e) => !e.closest('defs')).map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top]; }));
+  const com = mede(), t = document.createElement('style'); t.textContent = '[data-ferramenta] *, [data-agente] * { transform-box: view-box !important; transform-origin: 0 0 !important; animation: none !important; }'; document.head.append(t); const sem = mede(); t.remove();
+  return [...new Set(l.filter((_, i) => com[i].some((a, k) => Math.hypot(a[0] - sem[i][k][0], a[1] - sem[i][k][1]) > larg[i] * 0.02)).map((s) => s.getAttribute('data-ferramenta') ?? s.getAttribute('data-agente')))];
+}, sel);
+
+module.exports = { tortos, chromium, espera, abrirTela, visivel };

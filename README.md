@@ -568,7 +568,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 
 ## Menu "Mais ferramentas" em janela estreita (0.23, publicado na 0.24.0)
 
-- **Barra de ferramentas** (`Toolbar` em `canvas/Chrome.tsx`): abaixo de 1180 px, enviar, conectar, tela ao vivo, modelos, biblioteca, exportar e atalhos vão para um menu de três pontinhos. As ferramentas de desenho, Conversas e Claude continuam na barra. O minimapa sai em janela estreita.
+- **Barra de ferramentas** (`Toolbar` em `canvas/Chrome.tsx`): abaixo de 1340 px, enviar, conectar, tela ao vivo, modelos, biblioteca, exportar e atalhos vão para um menu de três pontinhos. As ferramentas de desenho, Conversas e Claude continuam na barra. O minimapa sai em janela estreita.
 - Teste: `tests/barra-0.23.mjs`.
 
 ## Espaço de dev pronto (0.22)

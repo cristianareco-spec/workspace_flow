@@ -124,11 +124,11 @@ b.kp-carregando-tit { display: block; margin-top: 12px; font: 900 20px/1.2 var(-
 .kp-plano h3 { margin: 0; font: 900 28px/1 var(--display); letter-spacing: -.035em; }
 .kp-plano h3 i { font-style: normal; color: var(--brand); }
 .kp-plano header p { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--text-2); }
-.kp-plano h4 { margin: 0 0 12px; font: 600 13px/18px var(--font); color: var(--text-2); }
-.kp-plano .kp-lista + h4 { margin-top: 20px; }
+.kp-plano .tit { margin-bottom: 12px; } .kp-plano h4 { font: 600 13px/18px var(--font); color: var(--text); }
+.kp-plano .kp-lista + .tit { margin-top: 20px; }
 .kp-plano > .kp-cta { margin-top: auto; }
 .kp-plano > .kp-lista { margin-bottom: 24px; }
-.kp-plano > .kp-lista:has(+ h4) { margin-bottom: 0; }
+.kp-plano > .kp-lista:has(+ .tit) { margin-bottom: 0; }
 
 .kp-plano.principal { padding: 32px; border-color: transparent; background: #0A0A0A; }
 :root[data-theme='dark'] .kp-plano.principal { background: #18181B; border-color: var(--border); }
@@ -209,8 +209,6 @@ b.kp-carregando-tit { display: block; margin-top: 12px; font: 900 20px/1.2 var(-
   .kp-c-aberto .kp-c-voo { transform: translateX(58px); }
   .kp-c-aberto .kp-c-ponto { transform: translateY(21px); }
 }
-/* Selo no título de um grupo do menu do quadro: a marca continua em minúsculas. */
-.qmenu-h .kp-selo { text-transform: none; letter-spacing: 0; vertical-align: middle; margin-left: 4px; height: 18px; font-size: 11px; }
 /* Troca de tela: só aparece se a espera passar de um piscar. */
 .tela-carregando .kp-carregando { animation: kp-espera 180ms ease-out 260ms both; }
 @keyframes kp-espera { from { opacity: 0; } }

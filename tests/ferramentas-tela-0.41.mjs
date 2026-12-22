@@ -5,7 +5,7 @@
  *   npm run build && npx vite preview &   →   node tests/ferramentas-tela-0.41.mjs
  */
 import { createRequire } from 'node:module';
-const { chromium, espera, abrirTela, visivel } = createRequire(import.meta.url)('./apoio/ponte-tela.cjs');
+const { chromium, espera, abrirTela, visivel, tortos } = createRequire(import.meta.url)('./apoio/ponte-tela.cjs');
 const erros = [], ok = (v, o) => { if (!v) erros.push(o); };
 const nav = await chromium.launch(), TODAS = 'claude,clickup,discord,figma,gads,github,google,hubspot,meta,microsoft,n8n,notion,pipedrive,slack,whatsapp';
 const quais = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map((e) => e.getAttribute('data-ferramenta')).sort().join(), sel);
@@ -24,6 +24,7 @@ const casos = {
     ok(await p.locator('.itg-wall').getByText('Exemplo', { exact: true }).isVisible(), 'no site, a parede avisa que é um exemplo');
     // todo quadrinho tem desenho dentro, e não uma letra
     ok(await p.evaluate(() => [...document.querySelectorAll('.itg-ic, .tr-pino')].every((x) => x.querySelector('svg path, svg rect') && !x.textContent.trim())), 'nenhuma letra no lugar do logo');
+    const fora = await tortos(p); ok(!fora.length, 'logo fora do centro: ' + fora);
     for (const tema of ['light', 'dark']) {
       // o verde do WhatsApp e o amarelo do Slack são claros por natureza: contraste menor, o desenho inteiro à vista
       await p.evaluate((t) => { document.documentElement.dataset.theme = t; }, tema); await espera(900);

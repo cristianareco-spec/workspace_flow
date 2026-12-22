@@ -9,7 +9,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
 const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|net::/.test(m.text())) errors.push(m.text()); });
 const novo = async () => { await page.goto(base + '/'); await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click(); await page.waitForTimeout(900); };
-const add = async (x, y, label) => { await page.mouse.click(x, y, { button: 'right' }); await page.waitForTimeout(300); await page.getByText('Criar aqui…').first().click(); await page.waitForTimeout(350); await page.locator('.qmenu .trow', { hasText: label }).first().click(); await page.waitForTimeout(600); };
+const add = async (x, y, label) => { await page.mouse.click(x, y, { button: 'right' }); await page.waitForTimeout(300); await page.getByText('Criar aqui…').first().click(); await page.waitForTimeout(350); await page.locator('.qmenu .qm-i', { hasText: label }).first().click(); await page.waitForTimeout(600); };
 const r = {};
 
 await novo();

@@ -110,7 +110,10 @@ SOFTWARE.
 
 - **Notion, Meta, Google Ads, ClickUp, GitHub, Google, Figma, Slack, Discord, Claude e a letra do Pipedrive:** SVG Logos,
   https://github.com/gilbarbara/logos (CC0 1.0, domínio público).
-- **HubSpot, WhatsApp e n8n:** Simple Icons, https://github.com/simple-icons/simple-icons (CC0 1.0, domínio público).
+- **Gmail, Telegram e Supabase:** SVG Logos, no mesmo endereço (CC0 1.0).
+- **HubSpot, WhatsApp, n8n, Cloudflare e JavaScript:** Simple Icons, https://github.com/simple-icons/simple-icons (CC0 1.0, domínio público).
+- **Google Planilhas:** refeito aqui com formas simples (duas folhas e uma cruz), nas cores do ícone que o Google usa desde 2026.
+- **Vercel:** um triângulo desenhado aqui.
 - **Microsoft:** quatro quadrados desenhados aqui, nas cores do site da empresa.
 
 As licenças acima são dos desenhos. Os nomes e os logos são marcas das respectivas empresas e aparecem só para dizer com

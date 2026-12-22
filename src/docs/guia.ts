@@ -70,6 +70,21 @@ export const GUIA: Topic[] = [
     ideas: ['Um espaço por cliente, cada um com a Frota do projeto dele', 'Trilha de lançamento com os agentes ligados a cada etapa'],
   },
   {
+    id: 'criar-aqui', title: 'Criar aqui: tudo o que dá para colocar no quadro', icon: 'plus', version: '0.41',
+    what: 'Um menu só com tudo o que o trama cria, cada opção com o retrato do card. Você procura do seu jeito e vê no quadro onde ele vai nascer.',
+    img: '/guia/menu-criar.png', imgAlt: 'Menu Criar ligado a Receber o pedido, com os grupos à esquerda, os retratos dos cards à direita e, no quadro, o contorno pontilhado do card novo com o fio que vai ligar os dois',
+    steps: [
+      'Clique em Criar, na barra de baixo, ou aperte /. O botão direito no quadro também abre, em Criar aqui.',
+      'Procure com as suas palavras: "zap", "gráfico de linha", "mandar e-mail". Ou escolha um grupo na lista da esquerda.',
+      'Olhe o contorno pontilhado no quadro: é o tamanho e o lugar do card novo.',
+      'Clique para criar ali. Quer em outro lugar? Arraste o retrato até o ponto do quadro e solte.',
+      'Para nascer ligado, clique no + ao lado de um card, ou puxe uma linha e solte no vazio. O menu começa por Continua daqui.',
+    ],
+    keys: [['/', 'Abrir o menu'], ['Setas', 'Andar pelas opções'], ['Page Down', 'Próximo grupo'], ['Enter', 'Criar a escolhida'], ['Esc', 'Fechar']],
+    tips: ['O que você criou por último fica em Recentes.', 'Não achou? O próprio menu oferece passar o pedido para a IA do trama.', 'Desistiu no meio do arraste? Esc cancela e o menu volta.'],
+    ideas: ['Montar um processo inteiro só com o teclado: /, Enter, escrever, repetir', 'Puxar uma linha de uma base do Notion e já criar o gráfico dela'],
+  },
+  {
     id: 'processos-montar', title: 'Monte o processo da sua empresa', icon: 'route', version: '0.37',
     what: 'Um espaço de processos não nasce desenhado. Você descreve o processo (ou pede para a IA montar), junta os que precisar (comercial, implantação, CS, diretoria, dev, suporte…), ajusta as fases e liga um processo ao outro. O quadro nasce limpo, sem cards de exemplo.',
     img: '/guia/processos-montar.png', imgAlt: 'Novo espaço, área Processos e pipes: processos Vendas B2B, Implantação e Customer Success com as fases numeradas, o tipo de cada fase (etapa, conclusão, fim alternativo), o limite de dias e a ligação "Card em Ganho cria card em Implantação"; no rodapé, Construir 3 processos',
@@ -769,7 +784,7 @@ export const GUIA: Topic[] = [
     what: 'Com a janela estreita, a barra de baixo guarda o que não é ferramenta de desenho num menu de três pontinhos. Nada some: só muda de lugar.',
     img: '/guia/barra-mais.png', imgAlt: 'Barra de ferramentas em janela estreita com o menu Mais ferramentas aberto, listando enviar arquivo, conectar arquivo, tela ao vivo, modelos, biblioteca, exportar e atalhos',
     steps: [
-      'Diminua a janela do trama (abaixo de uns 1180 px de largura). As ferramentas de desenho continuam na barra.',
+      'Diminua a janela do trama (abaixo de uns 1340 px de largura). As ferramentas de desenho continuam na barra.',
       'Clique nos três pontinhos (Mais ferramentas): ali estão Enviar arquivo, Conectar arquivo, Tela ao vivo, Modelos prontos, Biblioteca, Exportar imagem e Atalhos.',
       'Escolha um item: o menu fecha e a ação acontece. Esc ou um clique fora também fecham.',
       'Aumentou a janela? Os botões voltam sozinhos para a barra.',
@@ -797,7 +812,7 @@ export const GUIA: Topic[] = [
     steps: [
       'Passe o mouse num card: aparecem bolinhas nas quatro bordas. Arraste uma delas até outro card e solte em qualquer parte dele.',
       'Prefere não mirar na bolinha? Aperte C (Conector) e arraste do meio de um card até o outro. Com o Conector ligado, os cards não saem do lugar.',
-      'Soltou a seta no vazio? Abre o menu Criar aqui: o elemento escolhido já nasce ligado.',
+      'Soltou a seta no vazio? Abre o menu Criar aqui, começando pelo que costuma vir depois: o card escolhido já nasce ligado.',
       'Clique duplo na seta para escrever o rótulo. Um clique abre a barra dela: cor, traço, pontas, curva e apagar.',
       'Mova os cards à vontade: a seta acompanha. Apagar um card apaga as setas dele (Ctrl Z traz tudo de volta).',
     ],
@@ -823,13 +838,13 @@ export const GUIA: Topic[] = [
     img: '/guia/atalhos.png', imgAlt: 'Janela com a lista de atalhos do teclado do quadro',
     steps: [
       'Aperte ? no quadro para ver a lista completa de atalhos a qualquer momento.',
-      'Criar: E etapa, D decisão, N nota, T texto, I checklist, F fase, R formas, C conector.',
+      'Criar: / abre o menu com tudo. Direto na tecla: E etapa, D decisão, N nota, T texto, I checklist, F fase, R formas, C conector.',
       'Errou? Ctrl Z desfaz e Ctrl Shift Z (ou Ctrl Y) refaz. Vale para criar, mover, apagar, colar e ligar. Os avisos na parte de baixo também trazem o botão Desfazer.',
       'Ctrl C e Ctrl V copiam e colam cards (com as setas entre eles). Colar várias vezes seguidas desloca cada cópia. Ctrl D duplica.',
       'Ctrl K busca no espaço, Ctrl J abre o Claude, Ctrl U envia um arquivo.',
     ],
-    keys: [['Ctrl Z', 'Desfazer'], ['Ctrl Shift Z', 'Refazer'], ['Ctrl K', 'Buscar'], ['Ctrl D', 'Duplicar'], ['Delete', 'Apagar'], ['?', 'Todos os atalhos'], ['V', 'Selecionar'], ['H', 'Mover o quadro']],
-    tips: ['Clique direito no vazio → Criar aqui tem busca: digite o nome do elemento e aperte Enter.'],
+    keys: [['/', 'Criar aqui'], ['Ctrl Z', 'Desfazer'], ['Ctrl Shift Z', 'Refazer'], ['Ctrl K', 'Buscar'], ['Ctrl D', 'Duplicar'], ['Delete', 'Apagar'], ['?', 'Todos os atalhos'], ['V', 'Selecionar'], ['H', 'Mover o quadro']],
+    tips: ['Aperte / e escreva o que você quer, do seu jeito: "zap", "lista de tarefas". Enter cria o primeiro resultado.'],
   },
   {
     id: 'rodar', title: 'Rodar o projeto: o que o botão confere antes', icon: 'terminal', version: '0.21',

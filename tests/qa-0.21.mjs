@@ -9,7 +9,7 @@ const ok = (c, m) => { if (!c) erros.push(m); };
 const criar = async (x, y, nome) => {
   await page.mouse.click(x, y, { button: 'right' }); await page.waitForTimeout(300);
   await page.getByText('Criar aqui…').first().click(); await page.waitForTimeout(350);
-  await page.locator('.qmenu .trow', { hasText: nome }).first().click(); await page.waitForTimeout(700);
+  await page.locator('.qmenu .qm-i', { hasText: nome }).first().click(); await page.waitForTimeout(700);
 };
 await page.goto('http://localhost:4173/');
 await page.getByRole('button', { name: 'Novo espaço', exact: true }).click();
@@ -55,7 +55,7 @@ await page.mouse.click(300, 520, { button: 'right' }); await page.waitForTimeout
 await page.getByText('Criar aqui…').first().click(); await page.waitForTimeout(400);
 ok(await page.evaluate(() => document.activeElement?.classList.contains('qmenu-busca')), 'A11: a busca do menu não recebeu o foco');
 await page.keyboard.type('checkl'); await page.waitForTimeout(250);
-ok(await page.locator('.qmenu .trow').count() === 1, 'A11: a busca não filtrou o menu');
+ok(await page.locator('.qmenu .qm-i').count() === 1, 'A11: a busca não filtrou o menu');
 await page.keyboard.press('Enter'); await page.waitForTimeout(500);
 const chk = page.locator('.chkl').first();
 ok(await chk.count() === 1, 'A10: o checklist não foi criado pelo menu');
@@ -66,7 +66,7 @@ ok(/1 DE 2/.test(await chk.innerText()), 'A10: marcar item não atualizou o cont
 await page.mouse.click(1450, 880); await page.waitForTimeout(200);
 await page.mouse.click(300, 760, { button: 'right' }); await page.waitForTimeout(300);
 await page.getByText('Criar aqui…').first().click(); await page.waitForTimeout(400);
-ok(await page.locator('.qmenu-rec .trow', { hasText: 'Checklist' }).count() === 1, 'A11: o checklist não entrou nos recentes');
+ok(await page.locator('.qmenu-rec .qm-i', { hasText: 'Checklist' }).count() === 1, 'A11: o checklist não entrou nos recentes');
 await page.keyboard.press('Escape'); await page.waitForTimeout(250);
 ok(await page.locator('.qmenu').count() === 0, 'A11: Esc na busca não fechou o menu');
 

@@ -75,6 +75,7 @@ export const ICONS = {
   'doc': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M8 13h8M8 17h5"></path>',
   'fit': '<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"></path>',
   'flag': '<path d="M5 22V4M5 4h12l-2.5 4L17 12H5"></path>',
+  'chart': '<path d="M4 20h16"></path><path d="M7 16v-5M12 16V5M17 16V9"></path>',
   'terminal': '<rect x="3" y="4" width="18" height="16" rx="2.5"></rect><path d="m7 9 3 3-3 3M12.5 15H17"></path>',
   'folder': '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"></path>',
   'frame': '<path d="M22 6H2M22 18H2M6 2v20M18 2v20"></path>',
