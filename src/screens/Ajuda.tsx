@@ -5,6 +5,7 @@ import { PageHeader, Shell } from '../components/Shell';
 import { Icon } from '../components/ui';
 import { GUIA } from '../docs/guia';
 import { abrirBoasvindas } from './boasvindasLoja';
+import { abrirPreparo } from '../data/preparoStore';
 
 /** Versões cujos tópicos aparecem como novidade no topo da lista. */
 const NOVAS = ['0.37', '0.38', '0.39', '0.40', '0.41'];
@@ -30,6 +31,7 @@ export default function Ajuda() {
       <div className="guia">
         <nav className="cfg-nav" aria-label="Tópicos">
           <button className="guia-bv" onClick={() => abrirBoasvindas()} title="Reabre o passo a passo da primeira abertura"><Icon name="spark" /><span className="guia-nav-t">Primeiros passos</span></button>
+          <button className="guia-bv" onClick={() => abrirPreparo()} title="Acha, instala e abre a conta dos agentes deste computador"><Icon name="terminal" /><span className="guia-nav-t">Preparar os agentes</span></button>
           <label className="guia-busca"><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar na ajuda" aria-label="Buscar na ajuda" onKeyDown={(e) => { if (e.key === 'Enter' && lista[0]) setId(lista[0].id); }} /></label>
           <span className="lbl mono t3">{termo ? `${lista.length} ${lista.length === 1 ? 'TÓPICO' : 'TÓPICOS'}` : NOVAS.includes(lista[0]?.version) ? 'NOVIDADES' : 'RECURSOS'}</span>
           {termo && !lista.length && <span className="t3" style={{ padding: '4px 10px', fontSize: 13 }}>Nada encontrado. Tente outra palavra.</span>}

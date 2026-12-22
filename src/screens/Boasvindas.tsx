@@ -1,24 +1,33 @@
 /**
- * Boas-vindas (primeira abertura): fluxo de 4 passos (seu espaço, conectar ferramentas, convidar pessoas,
- * primeiro Novelo) e a lista "Primeiros passos", que dá para pular e retomar depois.
+ * Boas-vindas (primeira abertura): uma pergunta (organizar o trabalho ou criar software com agentes) e o caminho dela.
+ * Organizar segue por 4 passos (seu espaço, conectar ferramentas, convidar pessoas, primeiro Novelo); criar software abre
+ * a preparação dos agentes (Preparo.tsx). O que faltar fica na lista "Primeiros passos", para pular e retomar depois.
  * Autossuficiente: <Boasvindas /> decide sozinho se aparece (depois do login, na primeira vez ou sem espaços).
  * Reabrir: abrirBoasvindas() de ./boasvindasLoja (botão "Primeiros passos" na Ajuda). Regras em src/data/boasvindas.ts.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from '../components/ui';
 import { useTrama } from '../data/store';
 import { desktop } from '../platform';
-import { useConversas } from '../components/Conversas';
+import { AgenteIcone, COR_AGENTE, NOME_ICONE, type IconeAgenteId } from '../components/AgenteIcone';
+import { FerramentaIcone } from '../components/FerramentaIcone';
+import { LigarFerramenta } from '../components/LigarFerramenta';
+import { Tear, type FioTear } from '../components/Tear';
+import { Titulo } from '../components/Titulo';
 import { NoveloAvatarSvg } from '../components/NoveloAvatar';
 import { CriarNovelo } from '../components/CriarNovelo';
 import { notify } from '../components/Notice';
 import { VeuPlano } from '../components/plano';
 import { comEspaco } from '../data/travas';
+import { FERRAMENTAS, ferramenta, type FerramentaId } from '../data/ferramentas';
+import { ligacaoReal, useConferirFerramentas, useFerramentas } from '../data/ferramentasStore';
+import { abrirPreparo } from '../data/preparoStore';
 import { OFICIOS, type OficioId } from '../data/novelos';
-import { PASSOS_BV, concluir, deveAbrir, esconderLista, mostraLista, progresso, pular, pularTudo, retomar, sincronizar, type EstadoBV } from '../data/boasvindas';
+import { PASSOS_BV, concluir, deveAbrir, escolherCaminho, esconderLista, mostraLista, perguntaCaminho, progresso, pular, pularTudo, retomar, sincronizar, type CaminhoBV, type EstadoBV } from '../data/boasvindas';
 import { abrirBoasvindas, gravar, useBoasvindas } from './boasvindasLoja';
+import { LinhaFerramenta } from './Integrar';
 
 const uid = () => 'nv-' + Math.random().toString(36).slice(2, 10);
 
@@ -43,28 +52,46 @@ function PassoEspaco({ feito }: { feito: () => void }) {
   );
 }
 
-function PassoFerramentas({ feito, ir }: { feito: () => void; ir: (rota: string) => void }) {
-  const [ia, setIa] = useState<boolean | null>(null);
-  useEffect(() => { let vivo = true; void desktop?.ai?.status?.().then((s) => { if (vivo) setIa(!!s && Object.values(s).some(Boolean)); }).catch(() => {}); return () => { vivo = false; }; }, []);
-  const atalhos: { id: string; icone: 'cpu' | 'conn' | 'chat'; titulo: string; texto: string; feito?: boolean; abrir: () => void }[] = [
-    { id: 'ia', icone: 'cpu', titulo: 'IA ou assinatura', texto: 'Use sua conta do Claude, Codex ou Gemini, ou cole uma chave de API.', feito: !!ia, abrir: () => ir('/ajustes?secao=ia') },
-    { id: 'github', icone: 'conn', titulo: 'GitHub', texto: 'Para ver ramos, commits e abrir pull requests dos agentes.', abrir: () => ir('/ajustes?secao=contas') },
-    { id: 'conversas', icone: 'chat', titulo: 'Conversas', texto: 'WhatsApp, Slack e outras conversas ao lado do quadro.', abrir: () => { useConversas.getState().toggle(true); useBoasvindas.getState().fechar(); } },
-  ];
+/** As ferramentas de verdade, com o logo de cada uma. Conectar acontece aqui mesmo. */
+function PassoFerramentas({ feito }: { feito: () => void }) {
+  const { ligadas } = useFerramentas(), [qual, setQual] = useState<FerramentaId | null>(null), n = FERRAMENTAS.filter((f) => ligadas[f.id]).length;
+  useConferirFerramentas(true);
+  useEffect(() => { if (!qual) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setQual(null); } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true); }, [qual]);
   return (
     <div className="bv-corpo">
       <h2 id="bv-titulo">Conecte o que você já usa</h2>
-      <p className="bv-lead">Cada atalho abre a tela certa do trama. Nada é ligado sem você confirmar lá.</p>
-      <div className="bv-cards">
-        {atalhos.map((a) => (
-          <button key={a.id} type="button" className={`bv-card${a.feito ? ' ok' : ''}`} onClick={a.abrir}>
-            <span className="bv-card-ic"><Icon name={a.icone} size={16} /></span>
-            <span className="bv-card-t"><b>{a.titulo}{a.feito && <em>ligado</em>}</b><small>{a.texto}</small></span>
-            <Icon name="chevron-right" size={14} />
-          </button>
-        ))}
-      </div>
-      <div className="bv-linha"><button type="button" className="btn p" onClick={feito}><Icon name="ok" size={14} />Pronto, continuar</button></div>
+      <p className="bv-lead">{ligacaoReal ? 'Antes de conectar, você vê o que o trama pode e o que nunca faz.' : 'Isto é uma demonstração. As conexões funcionam no app para computador.'}</p>
+      <div className="bv-ferr">{FERRAMENTAS.map((f, i) => <LinhaFerramenta key={f.id} f={f} i={i} ligada={!!ligadas[f.id]} abrir={() => setQual(f.id)} />)}</div>
+      <div className="bv-linha"><button type="button" className="btn p" onClick={feito}><Icon name="ok" size={14} />{n ? `Continuar com ${n} ${n === 1 ? 'conectada' : 'conectadas'}` : 'Pronto, continuar'}</button></div>
+      <AnimatePresence>{qual && <LigarFerramenta key={qual} f={ferramenta(qual)} ligada={!!ligadas[qual]} fechar={() => setQual(null)} sair={() => useBoasvindas.getState().fechar()} />}</AnimatePresence>
+    </div>
+  );
+}
+
+/** Um pedaço de tear para cada caminho: o que a pessoa vai juntar ali. */
+const AGENTES_BV: IconeAgenteId[] = ['claude', 'codex', 'cursor', 'antigravity'], FERR_BV: FerramentaId[] = ['notion', 'google', 'whatsapp', 'slack'];
+function Amostra({ que, n }: { que: CaminhoBV; n: number }) {
+  const fios = useMemo<FioTear[]>(() => (que === 'software' ? AGENTES_BV : FERR_BV).map((id, i) => ({
+    id, x: 52 + i * 65, y: 30 + (i % 2) * 14, jeito: 'firme', toque: n, nome: que === 'software' ? NOME_ICONE[id as IconeAgenteId] : ferramenta(id as FerramentaId).nome, cor: que === 'software' ? COR_AGENTE[id as IconeAgenteId] : ferramenta(id as FerramentaId).fio,
+    icone: que === 'software' ? <AgenteIcone a={id as IconeAgenteId} size={24} mudo /> : <FerramentaIcone f={id as FerramentaId} size={24} mudo />,
+  })), [que, n]);
+  return <Tear larg={300} alt={166} pente={104} tam={42} fios={fios} faixas={[{ id: 'trama', y: 126, vezes: 4, vao: 9, jeito: 'firme' }]} />;
+}
+function Caminho({ escolher, depois }: { escolher: (c: CaminhoBV) => void; depois: () => void }) {
+  const [toque, setToque] = useState({ trabalho: 0, software: 0 });
+  const op: { id: CaminhoBV; nome: string; texto: string }[] = [
+    { id: 'trabalho', nome: 'Organizar o trabalho', texto: 'Quadros, tarefas e conversas no mesmo lugar, com as suas ferramentas ligadas.' },
+    { id: 'software', nome: 'Criar software com agentes', texto: 'Claude Code, Codex, Cursor e outros, trabalhando juntos no seu projeto.' },
+  ];
+  return (
+    <div className="bv-caminho">
+      <Titulo n={2} grande tom="ia" icone="route" dica="O trama faz os dois. Você escolhe por onde começa."><span id="bv-titulo">O que você quer fazer primeiro?</span></Titulo>
+      <div className="bv-dois">{op.map((o) => (
+        <button key={o.id} type="button" data-caminho={o.id} onClick={() => escolher(o.id)} onPointerEnter={() => setToque((t) => ({ ...t, [o.id]: t[o.id] + 1 }))}>
+          <Amostra que={o.id} n={toque[o.id]} /><b>{o.nome}</b><small>{o.texto}</small>
+        </button>
+      ))}</div>
+      <button type="button" className="btn g" onClick={depois}>Continuar depois</button>
     </div>
   );
 }
@@ -176,11 +203,12 @@ export function Boasvindas() {
     if (deveAbrir(estado, { logado, espacos })) { const e = sincronizar(retomar(estado), { espacos, pessoas, novelos }); gravar(e); useBoasvindas.setState({ estado: e, aberto: !e.terminado }); }
   }, [logado]); // eslint-disable-line react-hooks/exhaustive-deps
   // o que a pessoa fez fora do fluxo conta como feito
-  useEffect(() => { if (estado) { const n = sincronizar(estado, { espacos, pessoas, novelos }); if (n !== estado) mudar(() => n); } }, [espacos, pessoas, novelos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ferramentas = useFerramentas((s) => ligacaoReal && s.lidas && Object.values(s.ligadas).some(Boolean));
+  useEffect(() => { if (estado) { const n = sincronizar(estado, { espacos, pessoas, novelos, ferramentas: ferramentas && !aberto }); if (n !== estado) mudar(() => n); } }, [espacos, pessoas, novelos, ferramentas, aberto]); // eslint-disable-line react-hooks/exhaustive-deps
   // Esc: sai do fluxo e deixa a lista
   useEffect(() => {
     if (!aberto) return;
-    const k = (ev: KeyboardEvent) => { if (ev.key === 'Escape' && !document.querySelector('.nv-fundo')) { ev.stopPropagation(); mudar(pularTudo); } };
+    const k = (ev: KeyboardEvent) => { if (ev.key === 'Escape' && !document.querySelector('.nv-fundo, .itg-pback')) { ev.stopPropagation(); mudar(pularTudo); } };
     window.addEventListener('keydown', k, true);
     return () => window.removeEventListener('keydown', k, true);
   }, [aberto, mudar]);
@@ -189,14 +217,15 @@ export function Boasvindas() {
   const ir = (rota: string) => { fechar(); navigate(rota); };
   const passo = e?.atual ?? 'espaco';
   const idx = PASSOS_BV.findIndex((p) => p.id === passo);
-  const feito = () => mudar((x) => concluir(x, passo));
+  const feito = () => mudar((x) => concluir(x, passo)), pergunta = !!e && perguntaCaminho(e);
   return (
     <>
       <AnimatePresence>
         {aberto && e && (
           <motion.div className="bv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduzir ? 0 : 0.2 }}>
-            <motion.div className="bv" role="dialog" aria-modal="true" aria-labelledby="bv-titulo"
+            <motion.div className={`bv${pergunta ? ' pergunta' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bv-titulo"
               initial={reduzir ? false : { opacity: 0, y: 14, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduzir ? { opacity: 0 } : { opacity: 0, y: 8 }} transition={{ duration: reduzir ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}>
+              {pergunta ? <Caminho depois={() => mudar(pularTudo)} escolher={(c) => { mudar((x) => escolherCaminho(x, c)); if (c === 'software') abrirPreparo(); }} /> : <>
               <aside className="bv-lado">
                 <span className="bv-marca">Boas-vindas ao trama</span>
                 <ol className="bv-passos">
@@ -219,7 +248,7 @@ export function Boasvindas() {
                   <motion.div key={passo} className="bv-anim" initial={reduzir ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={reduzir ? { opacity: 0 } : { opacity: 0, x: -12 }} transition={{ duration: reduzir ? 0 : 0.2 }}>
                     <span className="bv-etapa mono">PASSO {idx + 1} DE {PASSOS_BV.length}</span>
                     {passo === 'espaco' && <PassoEspaco feito={feito} />}
-                    {passo === 'ferramentas' && <PassoFerramentas feito={feito} ir={ir} />}
+                    {passo === 'ferramentas' && <PassoFerramentas feito={feito} />}
                     {passo === 'pessoas' && <PassoPessoas feito={feito} ir={ir} />}
                     {passo === 'novelo' && <PassoNovelo feito={feito} />}
                   </motion.div>
@@ -230,7 +259,7 @@ export function Boasvindas() {
                   {idx > 0 && <button type="button" className="btn g" onClick={() => mudar((x) => ({ ...x, atual: PASSOS_BV[idx - 1].id }))}>Voltar</button>}
                   <button type="button" className="btn" onClick={() => mudar((x) => pular(x, passo))}>{idx === PASSOS_BV.length - 1 ? 'Pular e terminar' : 'Pular este passo'}</button>
                 </div>
-              </div>
+              </div></>}
             </motion.div>
           </motion.div>
         )}

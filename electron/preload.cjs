@@ -217,6 +217,7 @@ contextBridge.exposeInMainWorld('trama', {
     cancelar: () => ipcRenderer.invoke('comecar:cancelar'),
     estado: () => ipcRenderer.invoke('comecar:estado'),
     novo: (nome) => ipcRenderer.invoke('comecar:novo', nome),
+    solto: () => ipcRenderer.invoke('comecar:solto'),
     varios: () => ipcRenderer.invoke('comecar:varios'),
     trazer: (roots) => ipcRenderer.invoke('comecar:trazer', roots),
     conhecidos: () => ipcRenderer.invoke('comecar:conhecidos'),

@@ -38,3 +38,25 @@ export function nomeDePasta(txt: string): string {
   const n = txt.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
   return /^(con|prn|aux|nul|com\d|lpt\d)$/.test(n) ? `${n}-projeto` : n;
 }
+
+/* ---------- os projetos da Frota ---------- */
+/** A lista que a pessoa montou (0.41). Antes havia só o último projeto usado, em `trama.frota.projeto`: ele continua valendo. */
+export const CHAVE_PROJETOS = 'trama.frota.projetos', CHAVE_ULTIMO = 'trama.frota.projeto';
+const LIMITE = 40;
+const igualar = (r: string) => { const x = r.replace(/\\/g, '/').replace(/\/+$/, ''); return /^[a-z]:/i.test(x) ? x.toLowerCase() : x; };
+/** No Windows a mesma pasta pode vir com outra barra e outra maiúscula. */
+export const mesmaPasta = (a: string, b: string) => igualar(a) === igualar(b);
+export const nomeDaRaiz = (r: string) => r.split(/[\\/]/).filter(Boolean).pop() ?? r;
+export function comProjetos(l: string[], novos: string[]): string[] {
+  const sai = [...l]; for (const n of novos) if (n && !sai.some((x) => mesmaPasta(x, n))) sai.push(n);
+  return sai.slice(-LIMITE);
+}
+export const semProjeto = (l: string[], root: string) => l.filter((x) => !mesmaPasta(x, root));
+export function lerProjetos(lista: string | null | undefined, ultimo: string | null | undefined): string[] {
+  let l: unknown = []; try { l = JSON.parse(lista ?? '[]'); } catch { /* guardado estragado */ }
+  return comProjetos([], [...(Array.isArray(l) ? l : []).filter((x): x is string => typeof x === 'string' && !!x), ultimo ?? '']);
+}
+export function dizerConhecido(p: ProjetoConhecido, agora: number): string {
+  const d = Math.floor((new Date(agora).setHours(0, 0, 0, 0) - new Date(p.ultima).setHours(0, 0, 0, 0)) / 86_400_000 + 0.5);
+  return `${p.conversas === 1 ? '1 conversa' : `${p.conversas} conversas`}. A última ${d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`}`;
+}

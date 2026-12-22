@@ -1,8 +1,8 @@
 /** Barra de comando do Workspace: escreve o que quer e começa ali mesmo, ou pede para a IA dividir em tarefas. */
 import { useEffect, useRef, useState } from 'react';
-import type { TarefaFrota } from '../../platform';
 import { nomesDeProjeto } from '../../data/frota';
-import { frotaReal } from '../../data/frotaStore';
+import { mesmaPasta, nomeDaRaiz } from '../../data/comecar';
+import { frotaReal, ultimoProjeto, useProjetosFrota } from '../../data/frotaStore';
 import { enviado, useRascunho } from '../../data/rascunhos';
 import { AGENTES } from '../../screens/canvas/agentesInfo';
 import { useChatUI } from '../ChatDock';
@@ -10,16 +10,15 @@ import { Icon } from '../ui';
 import { MotorLogo } from '../NoveloUI';
 import { comecar, type Rascunho } from './acoes';
 
-const CHAVE = 'trama.frota.projeto';
-const ultimo = () => { try { return localStorage.getItem(CHAVE) ?? ''; } catch { return ''; } };
 
-export function Comando({ lista, projeto, onAjustar, onCriada }: { lista: TarefaFrota[]; projeto: string; onAjustar: (r: Rascunho) => void; onCriada: (id: string) => void }) {
+export function Comando({ projeto, onAjustar, onCriada }: { projeto: string; onAjustar: (r: Rascunho) => void; onCriada: (id: string) => void }) {
   const [texto, setTexto] = useRascunho('barra');
   const [agente, setAgente] = useState<'claude' | 'codex'>('claude');
-  const [root, setRoot] = useState(projeto || ultimo());
+  const [root, setRoot] = useState(projeto || ultimoProjeto());
   const [indo, setIndo] = useState(false);
   const campo = useRef<HTMLTextAreaElement>(null);
-  const projetos = nomesDeProjeto([...new Map([...lista.map((t) => [t.raiz, t.projeto] as [string, string]), ...(projeto ? [[projeto, projeto.split(/[\\/]/).filter(Boolean).pop() ?? projeto] as [string, string]] : [])].reverse()).entries()].reverse());
+  // dentro de um projeto, só ele; na teia, todos os que a pessoa trouxe
+  const todos = useProjetosFrota(), projetos = nomesDeProjeto(!projeto ? todos : [todos.find(([r]) => mesmaPasta(r, projeto)) ?? [projeto, nomeDaRaiz(projeto)]]);
   const certo = projetos.some(([r]) => r === root) ? root : projetos[0]?.[0] ?? '';
   useEffect(() => { if (projeto) setRoot(projeto); }, [projeto]);
   useEffect(() => { const c = campo.current; if (c) { c.style.height = 'auto'; c.style.height = `${Math.min(c.scrollHeight, 132)}px`; } }, [texto]);

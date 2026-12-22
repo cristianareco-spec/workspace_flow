@@ -157,6 +157,16 @@
 /* ---------- Boas-vindas (primeira abertura) e lista Primeiros passos ---------- */
 .bv-fundo { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 24px; background: rgb(var(--ink-rgb) / .38); backdrop-filter: blur(6px); }
 .bv { width: min(920px, 100%); max-height: min(640px, calc(100vh - 48px)); display: grid; grid-template-columns: 260px 1fr; border-radius: var(--r-panel); overflow: hidden; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--e4); color: var(--text); }
+.bv { position: relative; grid-template-rows: minmax(0, 1fr); } .bv-main { min-height: 0; }
+.bv.pergunta { grid-template-columns: 1fr; width: min(760px, 100%); overflow: auto; }
+.bv-caminho { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; padding: 28px; } .bv-caminho > .btn { margin-left: -8px; }
+.bv-dois { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
+.bv-dois > button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 14px 18px 18px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; overflow: hidden; transition: border-color var(--t-click) var(--ease), box-shadow var(--t-click) var(--ease), transform var(--t-click) var(--ease); }
+.bv-dois > button:hover { border-color: var(--accent); box-shadow: var(--e3); transform: translateY(-2px); }
+.bv-dois .tr { align-self: center; margin-bottom: 10px; pointer-events: none; } .bv-dois .tr-ok { display: none; } .bv-dois b { font: 700 16px/22px var(--font); } .bv-dois small { font: 400 13px/19px var(--font); color: var(--text-2); }
+/* aqui o logo e o nome bastam: o que cada uma faz aparece ao conectar */
+.bv-ferr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin: 0 -8px; } .bv-ferr .itg-rt small { display: none; } .bv-ferr .itg-row { padding: 4px 8px; }
+@media (max-width: 720px) { .bv-dois, .bv-ferr { grid-template-columns: 1fr; } .bv-dois .tr { zoom: .8; } }
 .bv-lado { display: flex; flex-direction: column; gap: 14px; padding: 22px 16px; background: var(--surface-2); border-right: 1px solid var(--border); }
 .bv-marca { font: 800 16px/1.2 var(--display); padding: 0 8px; }
 .bv-passos { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }

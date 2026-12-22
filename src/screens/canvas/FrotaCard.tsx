@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router';
 import { desktop } from '../../platform';
 import type { DevData } from '../../data/dev';
 import { nomesDeProjeto } from '../../data/frota';
-import { frotaReal, projetosDaFrota, useAgora, useFrota } from '../../data/frotaStore';
+import { frotaReal, projetosDaFrota, useAgora, useFrota, verFrota } from '../../data/frotaStore';
 import { pulsoDe, tarefasDoCard, usePulsos, type Pulso } from '../../data/frotaPulso';
 import { CartaoTarefa } from '../../components/frota/CartaoTarefa';
 import { Icon } from '../../components/ui';
@@ -37,7 +37,7 @@ export function FrotaBody({ id, d }: { id: string; d: DevData }) {
   const lista = useFrota((s) => s.lista), agora = useAgora(), { update } = useCanvasActions(), ir = useNavigate(), [nova, setNova] = useState(false);
   const { abertas, prontas } = tarefasDoCard(lista, frotaReal ? d.root : undefined, agora);
   const projetos = nomesDeProjeto(projetosDaFrota()), tem = !d.root || projetos.some(([r]) => r === d.root);
-  const abrir = (dentro: string) => { try { localStorage.setItem('trama.frota.modo', 'workspace'); } catch { /* sem armazenamento */ } void ir(`/frota${dentro ? `?dentro=${encodeURIComponent(dentro)}` : ''}`); };
+  const abrir = (dentro: string) => { verFrota('workspace'); void ir(`/frota${dentro ? `?dentro=${encodeURIComponent(dentro)}` : ''}`); };
   const escolher = async (v: string) => { if (v !== '+') { update(id, { root: v || undefined }); return; } const r = await desktop?.proj?.pick(); if (r) update(id, { root: r }); };
   return (
     <div className="fc" onDoubleClick={(e) => e.stopPropagation()}>

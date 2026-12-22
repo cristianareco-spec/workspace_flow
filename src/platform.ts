@@ -193,6 +193,8 @@ type Bridge = {
     cancelar: () => Promise<boolean>;
     estado: () => Promise<Clone | null>;
     novo: (nome: string) => Promise<string>;
+    /** Sem projeto: a pasta de rascunhos, com histórico. */
+    solto: () => Promise<string>;
     /** Pergunta a pasta e devolve os repositórios que estão dentro dela. */
     varios: () => Promise<{ pasta: string; unico?: string; repos: RepoAchado[] } | null>;
     trazer: (roots: string[]) => Promise<string[]>;

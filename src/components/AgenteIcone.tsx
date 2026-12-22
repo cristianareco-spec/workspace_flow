@@ -14,6 +14,8 @@ import { useId } from 'react';
 import { asset } from '../config';
 
 export type IconeAgenteId = 'claude' | 'codex' | 'gemini' | 'cursor' | 'opencode' | 'aider' | 'antigravity' | 'copilot' | 'devin';
+/** A cor do fio de cada agente no tear. Sem cor, o fio segue o texto (marcas de uma cor só). */
+export const COR_AGENTE: Partial<Record<IconeAgenteId, string>> = { claude: '#D97757', codex: '#8B80F5', gemini: '#3186FF', antigravity: '#3F8CFF', aider: '#14B014' };
 export const NOME_ICONE: Record<IconeAgenteId, string> = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI', cursor: 'Cursor', opencode: 'opencode', aider: 'Aider', antigravity: 'Antigravity', copilot: 'Copilot', devin: 'Devin' };
 export const temIcone = (a: unknown): a is IconeAgenteId => typeof a === 'string' && Object.prototype.hasOwnProperty.call(NOME_ICONE, a);
 

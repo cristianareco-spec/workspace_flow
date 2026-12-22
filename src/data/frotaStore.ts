@@ -1,8 +1,9 @@
 /** Frota (0.41): a lista de tarefas ao vivo, compartilhada entre a tela, a barra lateral e os avisos. */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 import { desktop, type TarefaFrota } from '../platform';
 import { useAvisos } from '../components/Avisos';
+import { CHAVE_PROJETOS, CHAVE_ULTIMO, comProjetos, lerProjetos, mesmaPasta, nomeDaRaiz, semProjeto } from './comecar';
 import { avisoDe, contar, emAndamento, exemploAnda, exemplosFrota, situacao, type SituacaoId } from './frota';
 import { exemplosIA, useFrotaIA } from './frotaIA';
 import { usePulsos } from './frotaPulso';
@@ -24,13 +25,30 @@ export function useAgora(ms = 10_000) {
 }
 
 const vistos = new Map<string, SituacaoId>();
+/** Os projetos que a pessoa trouxe, mesmo os que ainda não têm tarefa. */
+const guardado = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const guardar = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
+const useTrazidos = create<{ roots: string[] }>(() => ({ roots: lerProjetos(guardado(CHAVE_PROJETOS), guardado(CHAVE_ULTIMO)) }));
+const porTrazidos = (roots: string[]) => { guardar(CHAVE_PROJETOS, JSON.stringify(roots)); useTrazidos.setState({ roots }); };
+export const ultimoProjeto = () => guardado(CHAVE_ULTIMO) ?? '';
+/** Entra na Frota e vira o projeto da próxima tarefa. */
+export function lembrarProjetos(novos: string[]) { if (!novos.length) return; guardar(CHAVE_ULTIMO, novos[0]); porTrazidos(comProjetos(useTrazidos.getState().roots, novos)); }
+/** Sai da Frota. A pasta e as tarefas ficam como estão. */
+export function esquecerProjeto(root: string) { if (mesmaPasta(ultimoProjeto(), root)) guardar(CHAVE_ULTIMO, null); porTrazidos(semProjeto(useTrazidos.getState().roots, root)); }
 /** Projetos que a pessoa já usou na Frota: [pasta, nome]. */
 export function projetosDaFrota(): [string, string][] {
   const m = new Map(useFrota.getState().lista.map((t) => [t.raiz, t.projeto]));
-  let u = ''; try { u = localStorage.getItem('trama.frota.projeto') ?? ''; } catch { /* sem armazenamento */ }
-  if (u && !m.has(u)) m.set(u, u.split(/[\\/]/).filter(Boolean).pop() ?? u);
+  if (frotaReal) for (const r of useTrazidos.getState().roots) if (![...m.keys()].some((x) => mesmaPasta(x, r))) m.set(r, nomeDaRaiz(r));
   return [...m];
 }
+/** O mesmo, para telas: muda quando uma tarefa nasce ou um projeto chega. */
+export function useProjetosFrota() { const l = useFrota((s) => s.lista), { roots } = useTrazidos(); return useMemo(() => (void l, void roots, projetosDaFrota()), [l, roots]); }
+
+/** O jeito de ver a Frota, lembrado entre as visitas. */
+export type ModoFrota = 'quadro' | 'workspace';
+const MODO = 'trama.frota.modo';
+export const useModoFrota = create<{ modo: ModoFrota }>(() => ({ modo: guardado(MODO) === 'workspace' ? 'workspace' : 'quadro' }));
+export const verFrota = (modo: ModoFrota) => { guardar(MODO, modo); useModoFrota.setState({ modo }); };
 export const naFrota = () => /(^|#)\/frota/.test(window.location.protocol === 'file:' ? window.location.hash : window.location.pathname);
 function receber(lista: TarefaFrota[]) {
   const primeira = !useFrota.getState().lida;

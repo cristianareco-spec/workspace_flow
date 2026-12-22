@@ -6,7 +6,8 @@ import { ABERTO, type NoTeia } from '../../data/frotaTeia';
 import { dizPasso, NA_RAIZ, PASTA_ABERTA, type NoDentro } from '../../data/frotaDentro';
 import { useAbertos } from '../../data/frotaAbertos';
 import { situacao, tempoCurto } from '../../data/frota';
-import { frotaReal } from '../../data/frotaStore';
+import { esquecerProjeto, frotaReal } from '../../data/frotaStore';
+import { fioSolto } from '../../data/tear';
 import { fraseDoErro } from '../../data/voz';
 import { AGENTES } from '../../screens/canvas/agentesInfo';
 import { Icon } from '../ui';
@@ -44,8 +45,9 @@ const NoProjeto = memo(function NoProjeto({ data: d }: P<NoTeia, 'projeto'>) {
   const { nova } = useContext(CenaCtx), ir = useContext(IrCtx);
   return (
     <section className="tt-projeto" aria-label={`Projeto ${d.nome}`}>
-      <Titulo n={2} tom="voce" icone="folder" title={d.nome}>{d.nome}</Titulo>
+      <Titulo n={2} tom="voce" icone="folder" title={d.nome} lado={d.vazio && <button className="btn g i sm nodrag" onClick={() => esquecerProjeto(d.root)} title="Tirar da Frota. A pasta não é tocada." aria-label={`Tirar ${d.nome} da Frota`}><Icon name="x" size={12} /></button>}>{d.nome}</Titulo>
       {d.ramo && <span className="tt-ramo ell"><Icon name="git-branch" size={12} />{d.ramo}</span>}
+      {d.vazio && <p className="tt-sem">Nenhuma tarefa ainda.</p>}
       <ul>
         {d.trabalhando > 0 && <li className="k-vivo"><i /><b>{d.trabalhando}</b> trabalhando</li>}
         {d.esperando > 0 && <li className="k-atencao"><i /><b>{d.esperando}</b> {d.esperando === 1 ? 'espera você' : 'esperam você'}</li>}
@@ -55,6 +57,8 @@ const NoProjeto = memo(function NoProjeto({ data: d }: P<NoTeia, 'projeto'>) {
         <button className="btn sm" onClick={() => ir.dentroProjeto(d.root)}><Icon name="route" size={13} />Ver por dentro</button>
         <button className="btn sm" disabled={!frotaReal} onClick={() => nova({ root: d.root, pedido: '', agente: 'claude' })}><Icon name="plus" size={13} />Nova tarefa</button>
       </div>}
+      {/* sem tarefa, o fio do projeto está solto: a primeira estica ele */}
+      {d.vazio && <svg className="tt-solto" width="40" height="64" viewBox="-20 0 40 64" aria-hidden><path d={fioSolto(0, 0, 46)} /></svg>}
       <Pontas />
     </section>
   );

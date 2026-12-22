@@ -9,7 +9,7 @@ export async function abrirFrota(pasta) {
   const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-frota-app-')); const bin = path.join(T, 'bin'), proj = path.join(T, 'loja'), ud = path.join(T, 'dados');
   fs.mkdirSync(bin); fs.mkdirSync(proj);
-  for (const p of ['claude', 'codex']) fs.writeFileSync(path.join(bin, p), `#!/bin/sh\ncase "$1" in --version) echo 9.9; exit;; login) exit 0;; esac\nexec "${process.execPath}" "${raiz}/tests/apoio/agente-falso.cjs" "$@"\n`, { mode: 0o755 });
+  for (const p of ['claude', 'codex']) fs.writeFileSync(path.join(bin, p), `#!/bin/sh\ncase "$1" in --version) echo 9.9; exit;; login) exit 0;; auth) echo '{"loggedIn": true}'; exit 0;; esac\nexec "${process.execPath}" "${raiz}/tests/apoio/agente-falso.cjs" "$@"\n`, { mode: 0o755 });
   const g = (...a) => execFileSync('git', ['-c', 'user.name=Ana', '-c', 'user.email=ana@exemplo.com', ...a], { cwd: proj, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   fs.writeFileSync(path.join(proj, 'package.json'), '{"scripts":{"test":"true"}}\n'); fs.writeFileSync(path.join(proj, 'preco.txt'), 'um\ndois\ntres\n');
   g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-qm', 'inicio');
@@ -26,6 +26,8 @@ export async function abrirFrota(pasta) {
   }, proj);
   const foto = async (n) => { if (pasta) { await page.waitForTimeout(450); await page.screenshot({ path: `${pasta}/${n}.png` }); } };
   await page.getByPlaceholder('Como você quer ser chamado').fill('Ana'); await page.getByRole('button', { name: 'Criar conta do dono e entrar' }).click();
+  // a primeira abertura tem teste próprio (preparo-app): aqui a Frota já foi preparada
+  await page.evaluate(() => localStorage.setItem('trama-preparo', '{"v":1,"visto":true}'));
   await page.waitForTimeout(900); if (await page.locator('.bv-fundo').count()) await page.keyboard.press('Escape');
   const fechar = async () => {
     await Promise.race([app.close().catch(() => {}), new Promise((r) => setTimeout(r, 6000)).then(() => app.process().kill('SIGKILL'))]);

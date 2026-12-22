@@ -5,7 +5,7 @@ import { desktop, type ProjetoFrota } from '../../platform';
 import { AGENTES, ESFORCOS, MODELOS } from '../../screens/canvas/agentesInfo';
 import { fraseDoErro } from '../../data/voz';
 import { nomesDeProjeto } from '../../data/frota';
-import { useFrota } from '../../data/frotaStore';
+import { lembrarProjetos, ultimoProjeto, useFrota, useProjetosFrota } from '../../data/frotaStore';
 import { largarRascunho, useRascunho } from '../../data/rascunhos';
 import { Icon } from '../ui';
 import { Rotulo, Titulo } from '../Titulo';
@@ -14,13 +14,11 @@ import { useTecladoPreso, voltaDoTab } from '../teclado';
 import { useQuieto } from '../useQuieto';
 import type { Rascunho } from './acoes';
 
-const CHAVE = 'trama.frota.projeto';
-const ultimo = () => { try { return localStorage.getItem(CHAVE) ?? ''; } catch { return ''; } };
 type Agente = 'claude' | 'codex';
 
 export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho; onFechar: () => void; onCriada: (id: string) => void }) {
   const lista = useFrota((s) => s.lista);
-  const [root, setRoot] = useState(inicial.root || (inicial.escolher ? '' : lista[0]?.raiz || ultimo()));
+  const [root, setRoot] = useState(inicial.root || (inicial.escolher ? '' : lista[0]?.raiz || ultimoProjeto()));
   const [proj, setProj] = useState<ProjetoFrota | null>(null);
   // Esc e o X guardam o que foi escrito para a próxima vez; Cancelar joga fora
   const chave = inicial.proposta ? `proposta:${inicial.proposta}` : inicial.chave ?? 'nova', [pedido, setPedido] = useRascunho(chave, inicial.pedido), quieto = useQuieto();
@@ -31,14 +29,14 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
   const [indo, setIndo] = useState('');
   const [erro, setErro] = useState('');
   const campo = useRef<HTMLTextAreaElement>(null), janela = useRef<HTMLFormElement>(null), vez = useRef(0);
-  const conhecidos = nomesDeProjeto([...new Map(lista.map((t) => [t.raiz, t.projeto])).entries()]);
+  const conhecidos = nomesDeProjeto(useProjetosFrota());
 
   const ler = useCallback(async (r: string) => {
     if (!r) return;
     // projeto grande demora a abrir: se a pessoa já escolheu outro, a resposta atrasada não vale mais
     const esta = ++vez.current, vale = () => esta === vez.current;
     setErro(''); setProj(null); setRoot(r);
-    try { const p = await desktop!.frota!.projeto(r); if (!vale()) return; setProj(p); setRoot(p.root); try { localStorage.setItem(CHAVE, p.root); } catch { /* sem armazenamento */ } } catch (e) { if (!vale()) return; setErro(fraseDoErro(e, 'abrir o projeto')); setRoot(''); }
+    try { const p = await desktop!.frota!.projeto(r); if (!vale()) return; setProj(p); setRoot(p.root); lembrarProjetos([p.root]); } catch (e) { if (!vale()) return; setErro(fraseDoErro(e, 'abrir o projeto')); setRoot(''); }
   }, []);
   useTecladoPreso(janela, onFechar);
   // só na abertura; depois quem troca de projeto é a pessoa

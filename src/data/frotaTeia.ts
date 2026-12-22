@@ -5,6 +5,7 @@
  */
 import type { ArquivoFrota, TarefaFrota } from '../platform';
 import type { PropostaFrota } from './frotaIA';
+import { mesmaPasta } from './comecar.ts';
 import { situacao } from './frota.ts';
 
 export type Jeito = 'corre' | 'espera' | 'revisar' | 'erro' | 'parado' | 'feito' | 'proposta' | 'toque' | 'disputa' | 'passou' | 'remendo' | 'usa';
@@ -13,7 +14,7 @@ export type DadosFio = { jeito: Jeito; /** Fio em movimento: alguém trabalha ne
 export type Fio = { id: string; source: string; target: string; sourceHandle: 'd' | 'e'; targetHandle: 'd' | 'e'; type: 'fio'; data: DadosFio };
 type Base = { altura: number; /** Aberto ali mesmo, com o conteúdo inteiro. */ aberto?: boolean };
 export type NoTeia =
-  | { id: string; type: 'projeto'; position: XY; data: Base & { root: string; nome: string; ramo: string; prontas: number; trabalhando: number; esperando: number } }
+  | { id: string; type: 'projeto'; position: XY; data: Base & { root: string; nome: string; ramo: string; prontas: number; trabalhando: number; esperando: number; /** Escolhido pela pessoa e ainda sem tarefa: o fio dele está solto. */ vazio?: boolean } }
   | { id: string; type: 'tarefa'; position: XY; data: Base & { t: TarefaFrota } }
   | { id: string; type: 'proposta'; position: XY; data: Base & { p: PropostaFrota } }
   | { id: string; type: 'arquivo'; position: XY; data: Base & { arquivo: string; mais: number; menos: number; novo: boolean; donas: TarefaFrota[]; agora: string[]; /** Quantos ficaram de fora (nó "e mais N"). */ resto?: number; /** Destes, quantos outra tarefa também mudou. */ brigas?: number } };
@@ -83,11 +84,12 @@ export type Lugares = { itens: Record<string, { lado: Lado; n: number; vaga: num
 export const SEM_LUGARES: Lugares = { itens: {}, comeco: {} };
 const NENHUM: ReadonlySet<string> = new Set();
 
-export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movidos, abertos = NENHUM, lugares = SEM_LUGARES }: { propostas: PropostaFrota[]; agora: number; alturas: Map<string, number>; movidos: Record<string, XY>; abertos?: ReadonlySet<string>; lugares?: Lugares }): { nos: NoTeia[]; fios: Fio[]; lugares: Lugares } {
+export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movidos, abertos = NENHUM, lugares = SEM_LUGARES, projetos = [] }: { propostas: PropostaFrota[]; agora: number; alturas: Map<string, number>; movidos: Record<string, XY>; abertos?: ReadonlySet<string>; lugares?: Lugares; /** Projetos que a pessoa trouxe, com ou sem tarefa: [pasta, nome]. */ projetos?: [string, string][] }): { nos: NoTeia[]; fios: Fio[]; lugares: Lugares } {
   const novos: Lugares = { itens: {}, comeco: {} };
   let ultimo = Math.max(0, ...Object.values(lugares.itens).map((x) => x.n));
   const nos: NoTeia[] = [], fios: Fio[] = [], brigas = disputas(l);
   const roots = [...new Set([...[...l].sort((a, b) => a.criada - b.criada).map((t) => t.raiz), ...propostas.map((p) => p.root)])];
+  for (const [r] of projetos) if (!roots.some((x) => mesmaPasta(x, r))) roots.push(r);
   const alt = (id: string, p: number) => (abertos.has(id) ? (id.startsWith('t:') ? ABERTO.tarefa.h : ABERTO.arquivo.h) : alturas.get(id) ?? p);
   const por = (n: NoTeia) => { const m = movidos[n.id]; if (m) n.position = m; nos.push(n); };
   const ligar = (source: string, target: string, lado: Lado, data: DadosFio) => fios.push({ id: `${source}>${target}`, source, target, sourceHandle: lado, targetHandle: lado === 'd' ? 'e' : 'd', type: 'fio', data });
@@ -147,7 +149,7 @@ export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movido
       }
     }
     const sit = abertas.map((t) => situacao(t, agora));
-    por({ id: idR, type: 'projeto', position: { x: 0, y: topo + (alto - altura) / 2 }, data: { altura, root, nome: todas[0]?.projeto ?? (props[0]?.projeto || 'Projeto a escolher'), ramo: todas[0]?.base ?? '', prontas: prontas.length, trabalhando: sit.filter((s) => !s.precisa).length, esperando: sit.filter((s) => s.precisa).length } });
+    por({ id: idR, type: 'projeto', position: { x: 0, y: topo + (alto - altura) / 2 }, data: { altura, root, nome: todas[0]?.projeto ?? (props[0]?.projeto || projetos.find(([r]) => r === root)?.[1] || 'Projeto a escolher'), ramo: todas[0]?.base ?? '', prontas: prontas.length, trabalhando: sit.filter((s) => !s.precisa).length, esperando: sit.filter((s) => s.precisa).length, ...(todas.length || props.length ? {} : { vazio: true }) } });
     topo = fim + VAO_GRUPO;
   }
   return { nos, fios, lugares: novos };

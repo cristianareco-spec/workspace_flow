@@ -17,7 +17,10 @@ import { useQuieto } from '../components/useQuieto';
 import { LINK_DOWNLOAD } from '../components/Compartilhar';
 import { contar, porColuna, type ColunaId } from '../data/frota';
 import { useFrotaIA } from '../data/frotaIA';
-import { frotaReal, useAgora, useFrota } from '../data/frotaStore';
+import { frotaReal, useAgora, useFrota, useModoFrota, useProjetosFrota, verFrota } from '../data/frotaStore';
+import { deveAbrirPreparo } from '../data/preparo';
+import { abrirPreparo, lerMarca, preparoReal } from '../data/preparoStore';
+import { useBoasvindas } from './boasvindasLoja';
 import { CartaoTarefa } from '../components/frota/CartaoTarefa';
 import { NovaTarefa } from '../components/frota/NovaTarefa';
 import { PainelTarefa } from '../components/frota/PainelTarefa';
@@ -29,9 +32,6 @@ import '../styles/frota.css';
 const MARCA_COLUNA: Record<ColunaId, { tom: TomTitulo; icone: IconName }> = { construindo: { tom: 'ia', icone: 'pen' }, validando: { tom: 'codigo', icone: 'check' }, revisao: { tom: 'atencao', icone: 'user' }, pronto: { tom: 'ok', icone: 'ok' } };
 
 const Workspace = lazy(() => import('../components/frota/Workspace').then((m) => ({ default: m.Workspace })));
-const MODO = 'trama.frota.modo';
-type Modo = 'quadro' | 'workspace';
-const lerModo = (): Modo => { try { return localStorage.getItem(MODO) === 'workspace' ? 'workspace' : 'quadro'; } catch { return 'quadro'; } };
 const SPRING = { type: 'spring', stiffness: 380, damping: 36 } as const;
 
 export default function Frota() {
@@ -41,7 +41,7 @@ export default function Frota() {
   const [params, setParams] = useSearchParams();
   const projeto = params.get('projeto') ?? '';
   const [nova, setNova] = useState<Rascunho | null>(projeto && frotaReal ? { root: projeto, pedido: '', agente: 'claude' } : null);
-  const [modo, setModo] = useState(lerModo);
+  const modo = useModoFrota((s) => s.modo), projetos = useProjetosFrota();
   const propostas = useFrotaIA((s) => s.propostas), { limpar, dispensar } = useFrotaIA.getState();
   const aberta = lista.find((t) => t.id === params.get('tarefa'));
   const abrir = useCallback((id: string | null, arquivo?: string) => setParams(id ? { tarefa: id, ...(arquivo ? { arquivo } : {}) } : {}, { replace: true }), [setParams]);
@@ -49,7 +49,10 @@ export default function Frota() {
   const irPara = useCallback((dentro: string) => setParams(dentro ? { dentro } : {}), [setParams]);
   const esquecer = useCallback(() => setParams((p) => { p.delete('tarefa'); p.delete('arquivo'); return p; }, { replace: true }), [setParams]);
   const criar = useCallback((r?: Rascunho) => setNova(r ?? { root: '', pedido: '', agente: 'claude' }), []);
-  const trocar = (m: Modo) => { setModo(m); try { localStorage.setItem(MODO, m); } catch { /* sem armazenamento */ } };
+  // "Agente solto" e outros atalhos chegam pelo endereço, com a tela já aberta ou não
+  useEffect(() => { if (projeto && frotaReal) setNova({ root: projeto, pedido: '', agente: 'claude' }); }, [projeto]);
+  // primeira vez aqui, sem nenhuma tarefa: a tela que prepara os agentes vem antes
+  useEffect(() => { if (!projeto && !useBoasvindas.getState().aberto && deveAbrirPreparo(lerMarca(), { real: preparoReal && frotaReal, lida, tarefas: lista.length })) abrirPreparo(); }, [lida]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (lida && frotaReal) limpar(lista.map((t) => t.id)); }, [lista, lida, limpar]);
   const teia = modo === 'workspace' && lida;
   const c = contar(lista, agora);
@@ -64,7 +67,8 @@ export default function Frota() {
   return (
     <Shell>
       <PageHeader title="Frota" icon="terminal" actions={<>
-        <div className="seg" role="tablist" aria-label="Jeito de ver">{([['quadro', 'Quadro', 'grid'], ['workspace', 'Workspace', 'share']] as const).map(([m, n, i]) => <button key={m} role="tab" aria-selected={modo === m} className={modo === m ? 'on' : ''} onClick={() => trocar(m)}><Icon name={i} size={13} />{n}</button>)}</div>
+        <div className="seg" role="tablist" aria-label="Jeito de ver">{([['quadro', 'Quadro', 'grid'], ['workspace', 'Workspace', 'share']] as const).map(([m, n, i]) => <button key={m} role="tab" aria-selected={modo === m} className={modo === m ? 'on' : ''} onClick={() => verFrota(m)}><Icon name={i} size={13} />{n}</button>)}</div>
+        <button className="btn" onClick={() => abrirPreparo('comecar')}><Icon name="folder" size={14} />Novo projeto</button>
         <button className="btn p" disabled={!frotaReal} onClick={() => criar()}><Icon name="plus" size={14} />Nova tarefa</button>
       </>} />
       <div className={`fr-pg${teia ? ' teia' : ''}`}>
@@ -80,7 +84,7 @@ export default function Frota() {
         {!lida ? <Carregando texto="Abrindo a frota" /> : teia ? (
           <Suspense fallback={<div className="fr-vazio"><CarregandoTrama /></div>}><Workspace lista={lista} agora={agora} aberta={aberta?.id ?? ''} arquivo={params.get('arquivo') ?? ''} dentro={params.get('dentro') ?? ''} irPara={irPara} esquecer={esquecer} nova={criar} /></Suspense>
         ) : lista.length === 0 && propostas.length === 0 ? (
-          <div className="fr-vazio"><Estado tipo="vazio" titulo="Nenhuma tarefa ainda." texto="Descreva o que você quer no projeto. Dá para ter vários agentes trabalhando ao mesmo tempo, sem um atrapalhar o outro." acao={<button className="btn p" onClick={() => criar()}><Icon name="plus" size={14} />Criar a primeira tarefa</button>} /></div>
+          <div className="fr-vazio"><Estado tipo="vazio" titulo={projetos.length === 1 ? `${projetos[0][1]} está pronto.` : projetos.length ? `${projetos.length} projetos prontos.` : 'Nenhuma tarefa ainda.'} texto="Descreva o que você quer no projeto. Dá para ter vários agentes trabalhando ao mesmo tempo, sem um atrapalhar o outro." acao={<div className="fr-botoes">{projetos.length > 0 && <button className="btn" onClick={() => verFrota('workspace')}><Icon name="share" size={14} />Ver no Workspace</button>}{!projetos.length && <button className="btn" onClick={() => abrirPreparo('comecar')}><Icon name="folder" size={14} />Trazer um projeto</button>}<button className="btn p" onClick={() => criar()}><Icon name="plus" size={14} />Criar a primeira tarefa</button></div>} /></div>
         ) : (<>
           {propostas.length > 0 && <section className="fr-propostas" aria-label={`Propostas da IA: ${propostas.length}`}>{propostas.map((p) => <CartaoProposta key={p.id} p={p} onAjustar={criar} />)}</section>}
           <LayoutGroup id="frota">

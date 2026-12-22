@@ -179,6 +179,17 @@ function criarComecar({ casa, lembrado, guardar, env, plat = process.platform, p
     try { await fsp.writeFile(path.join(d, 'README.md'), `# ${titulo}\n`); await iniciar(d); return d; } catch (e) { await apagar(d); throw e; }
   }
 
+  /** Agente solto: uma pasta de rascunhos com histórico, sempre a mesma. O que já existir com o nome dela não é tocado. */
+  async function solto() {
+    const antes = lembrado().solto; if (antes && fs.existsSync(path.join(antes, '.git'))) return antes;
+    for (let i = 1; i < 30; i++) {
+      const nome = i > 1 ? `Rascunhos ${i}` : 'Rascunhos';
+      if (fs.existsSync(path.join(onde(), nomeDePasta(nome)))) continue;
+      const d = await novo(nome); guardar({ solto: d }); return d;
+    }
+    throw new Error('Não achei um nome livre para a pasta de rascunhos. Escolha outro lugar para os projetos.');
+  }
+
   /** Os repositórios que estão dentro de uma pasta, até dois níveis. */
   async function achar(dir) {
     const tem = (p) => fs.existsSync(path.join(p, '.git')), fim = Date.now() + 4000, out = [];
@@ -198,7 +209,7 @@ function criarComecar({ casa, lembrado, guardar, env, plat = process.platform, p
     return { repos: out };
   }
 
-  return { onde, clonar, cancelar, novo, achar, fechar, estado: () => atual };
+  return { onde, clonar, cancelar, novo, solto, achar, fechar, estado: () => atual };
 }
 
 /** Liga à janela do trama. */
@@ -215,7 +226,7 @@ function setup({ getMain, DATA, pastas, iniciar, gh }) {
   const h = (nome, fn) => ipcMain.handle(`comecar:${nome}`, (e, ...a) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); return fn(...a); });
   const escolher = async (title, inicio) => { const r = await dialog.showOpenDialog(getMain(), { title, properties: ['openDirectory', 'createDirectory'], ...(inicio && fs.existsSync(inicio) ? { defaultPath: inicio } : {}) }); return r.canceled ? '' : path.resolve(r.filePaths[0] || ''); };
   const mostra = (p) => (p === HOME || p.startsWith(HOME + path.sep) ? `~${p.slice(HOME.length)}` : p);
-  let achados = new Set();
+  let achados = new Set(), conhecidos = new Set();
   h('onde', () => ({ pasta: c.onde(), curta: mostra(c.onde()) }));
   h('trocar', async () => { const p = await escolher('Onde guardar os projetos', c.onde()); if (p) guardar({ onde: p }); return { pasta: c.onde(), curta: mostra(c.onde()) }; });
   // a pasta nasceu aqui, com o endereço ou o nome que a pessoa deu: já fica liberada
@@ -230,9 +241,17 @@ function setup({ getMain, DATA, pastas, iniciar, gh }) {
     if (r.unico) pastas.allow(r.unico);
     return { ...r, pasta: mostra(p) };
   });
-  // só o que foi achado na pasta que a pessoa acabou de escolher
-  h('trazer', (l) => { const bons = (Array.isArray(l) ? l : []).filter((x) => achados.has(x)); bons.forEach((x) => pastas.allow(x)); return bons; });
-  h('conhecidos', () => require('./sessoes.cjs').projetos({ fora: [DATA] }));
+  // o que foi achado na pasta que a pessoa acabou de escolher já está liberado; o projeto conhecido pede uma vez, todos juntos
+  h('trazer', async (l) => {
+    const bons = (Array.isArray(l) ? l : []).filter((x) => achados.has(x) || conhecidos.has(x)), pede = bons.filter((x) => !achados.has(x) && !pastas.liberada(x));
+    if (pede.length) {
+      const um = pede.length === 1, r = await dialog.showMessageBox(getMain(), { type: 'question', buttons: ['Permitir', 'Cancelar'], defaultId: 0, cancelId: 1, title: 'Abrir projetos no trama', message: `Permitir que o trama leia e edite arquivos ${um ? 'deste projeto' : `destes ${pede.length} projetos`}?`, detail: pede.slice(0, 20).join('\n') + (pede.length > 20 ? `\ne mais ${pede.length - 20}` : '') });
+      if (r.response !== 0) return [];
+    }
+    bons.forEach((x) => pastas.allow(x)); return bons;
+  });
+  h('conhecidos', async () => { const l = await require('./sessoes.cjs').projetos({ fora: [DATA] }); conhecidos = new Set(l.map((x) => x.root)); return l; });
+  h('solto', async () => { const p = await c.solto(); pastas.allow(p); return p; });
   app.on('will-quit', () => c.fechar());
 }
 

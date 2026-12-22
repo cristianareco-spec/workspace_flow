@@ -38,6 +38,7 @@ import { SenhaImportar } from './components/TrocaEspaco';
 import { Transferencias } from './components/Transferencias';
 import { Perfil } from './components/Perfil';
 import { Boasvindas } from './screens/Boasvindas';
+import { Preparo } from './screens/Preparo';
 import { CentralNotificacoes } from './components/agentes/CentralNotificacoes';
 import { IlhaNovelo } from './components/agentes/IlhaNovelo';
 import { Compartilhar } from './components/Compartilhar';
@@ -110,6 +111,7 @@ export default function App() {
       <Transferencias />
       <Perfil />
       <Boasvindas />
+      <Preparo />
       <Conversas />
       <Avisos />
       <CentralNotificacoes />

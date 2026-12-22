@@ -380,7 +380,7 @@ function setup({ getMain, userData, remoto, copias }) {
   });
   require('./oficina.cjs').setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick });
   // para o resto do app só valem pastas de verdade: a cópia de um agente não vira projeto de outra tarefa
-  return { allow, ensure: async (root) => { if (copiaDe(root)) throw new Error('Escolha a pasta do projeto.'); return ensure(root); } };
+  return { allow, liberada: (root) => allowed.has(path.resolve(root)), ensure: async (root) => { if (copiaDe(root)) throw new Error('Escolha a pasta do projeto.'); return ensure(root); } };
 }
 
 module.exports = { setup, scan, areaOf, moduleOf, extOf, LANG };

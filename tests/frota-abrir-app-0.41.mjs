@@ -14,9 +14,10 @@ const fechaTudo = async () => { while (await janela.count()) { const n = await j
 try {
   fs.mkdirSync(path.join(proj, 'src')); fs.writeFileSync(path.join(proj, 'src/total.ts'), 'export const soma = (l: number[]) =>\n  l.reduce((a, b) => a + b, 0);\n\nexport const vazio = 0;\n'); g('add', '-A'); g('commit', '-qm', 'codigo');
   // 1. um projeto que já existe, sem nenhuma tarefa: abre, lê e mostra o total de linhas
-  await page.evaluate(() => { localStorage.setItem('trama.frota.modo', 'workspace'); location.hash = '#/frota'; });
+  await page.evaluate(() => { location.hash = '#/frota'; }); await page.getByRole('tab', { name: 'Workspace' }).click();
   await page.getByText('A teia começa com um projeto.').waitFor(); await foto('ab-vazio');
-  await page.getByRole('button', { name: 'Abrir um projeto' }).click(); if (await page.getByRole('menuitem', { name: 'Escolher uma pasta' }).count()) await page.getByRole('menuitem', { name: 'Escolher uma pasta' }).click();
+  await page.getByRole('button', { name: 'Trazer um projeto' }).click(); const trazer = page.locator('.pr');
+  await trazer.locator('.pr-jeitos [data-jeito="pasta"]').click(); await trazer.locator('[data-escolhido]').waitFor(); await trazer.getByRole('button', { name: 'Abrir na Frota' }).click();
   await page.locator('.dt-linhas b').waitFor(); ok(Number((await page.locator('.dt-linhas b').innerText()).replace(/\D/g, '')) >= 4, 'total de linhas do projeto'); await page.waitForTimeout(1500); await foto('ab-projeto');
   await page.locator('.dt-pasta', { hasText: 'Arquivos soltos' }).locator('> button').click(); await aberto.getByRole('button', { name: /package\.json/ }).click(); await janela.locator('.cm-content', { hasText: 'scripts' }).waitFor(); await foto('ab-editor-projeto'); await fechaTudo();
   // 2. dali mesmo começa a tarefa neste projeto

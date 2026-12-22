@@ -2,6 +2,7 @@
  * Primeira abertura (0.41): o que falta neste computador para os agentes trabalharem e como a tela conta isso.
  * Só regras. Quem procura, instala e abre a conta é electron/preparo.cjs. Testado em tests/preparo-dados-0.41.mjs.
  */
+import type { JeitoTear } from './tear.ts';
 export type ProgramaId = 'git' | 'gh' | 'claude' | 'codex' | 'cursor' | 'opencode' | 'antigravity' | 'copilot' | 'aider' | 'gemini';
 /** falta: não está no computador · velho: está, mas não serve · entrar: sem conta · instalado: não dá para saber da conta. */
 export type EstadoPrograma = 'procurando' | 'falta' | 'velho' | 'entrar' | 'instalado' | 'pronto';
@@ -52,7 +53,8 @@ export function dizer(p: Programa): { texto: string; tom: Tom } {
   if (p.estado === 'velho') return { texto: `Versão ${p.versao || 'antiga'}. A Frota precisa de uma mais nova`, tom: 'atencao' };
   if (p.estado === 'entrar') return { texto: 'Falta entrar na conta', tom: 'atencao' };
   if (p.estado === 'instalado') return { texto: i.sem ?? 'Instalado', tom: 'neutro' };
-  if (p.estado === 'pronto') return { texto: p.versao ? `Pronto. Versão ${p.versao}` : 'Pronto', tom: 'ok' };
+  // "Pronto" quem diz é a etiqueta verde ao lado
+  if (p.estado === 'pronto') return { texto: p.versao ? `Versão ${p.versao}` : i.faz, tom: 'neutro' };
   if (p.precisa) return { texto: p.precisa === 'node' ? 'Precisa do Node.js antes' : 'Instale pela página oficial', tom: 'neutro' };
   return { texto: i.nota ?? i.faz, tom: 'neutro' };
 }
@@ -72,26 +74,24 @@ export const vistos = (l: Programa[], todos: boolean) => IDS.flatMap((id) => {
 /* ---------- o tear da esquerda ----------
  * Cada agente é um fio do urdume, pendurado. O Git, o GitHub e o projeto são a trama: passam deitados e prendem os
  * agentes que estão prontos. O desenho é o estado do computador, e não um enfeite. */
-export type JeitoTear = 'procurando' | 'solto' | 'puxando' | 'meio' | 'firme';
 export function jeitoFio(p: Programa): JeitoTear {
   if (rodando(p)) return 'puxando';
   if (p.estado === 'procurando') return 'procurando';
   if (p.estado === 'entrar') return 'meio';
   return serve(p) ? 'firme' : 'solto';
 }
-/** Quantas vezes cada linha da trama vai e volta. */
-export const LINHAS_TEAR = 4;
-export type PontoTear = { coluna: ProgramaId; linha: LinhaTear; passada: number; /** O fio do agente passa por cima. */ cima: boolean };
-type LinhaTear = 'git' | 'gh' | 'projeto';
-export function tear(l: Programa[], projeto: string, larg: number) {
-  const ag = IDS.flatMap((id) => l.filter((p) => p.id === id && INFO[id].papel === 'agente')), ESQ = 84, DIR = 22;
-  const colunas = ag.map((p, i) => ({ id: p.id, x: Math.round(ESQ + (i * (larg - ESQ - DIR)) / Math.max(1, ag.length - 1)), jeito: jeitoFio(p) }));
+export type FaixaPreparo = { id: 'git' | 'gh' | 'projeto'; nome: string; jeito: JeitoTear; /** Quanto do repositório já chegou, de 0 a 1. */ parte?: number };
+/** Onde fica o logo de cada agente, em duas alturas (o fio de cima passa entre os de baixo), e as três faixas da trama. */
+export function tearAgentes(l: Programa[], o: { larg: number; esq: number; topo: number; degrau: number; projetos: string[]; /** Escolhido, mas ainda sem histórico: a Frota não consegue separar cópias dele. */ pendente?: string; clone?: { nome: string; parte: number } }) {
+  const ag = IDS.flatMap((id) => l.filter((p) => p.id === id && INFO[id].papel === 'agente')), a = o.esq + 40, vao = (o.larg - 40 - a) / Math.max(1, ag.length - 1);
+  const fios = ag.map((p, i) => ({ id: p.id, x: Math.round(a + i * vao), y: o.topo + (i % 2) * o.degrau, jeito: jeitoFio(p) }));
   const de = (id: 'git' | 'gh') => { const p = l.find((x) => x.id === id); return p ? jeitoFio(p) : ('procurando' as const); };
-  const linhas: { id: LinhaTear; nome: string; jeito: JeitoTear }[] = [
-    { id: 'git', nome: 'Git', jeito: de('git') }, { id: 'gh', nome: 'GitHub', jeito: de('gh') }, { id: 'projeto', nome: projeto || 'Projeto', jeito: projeto ? 'firme' : 'solto' },
+  const faixas: FaixaPreparo[] = [
+    { id: 'git', nome: 'Git', jeito: de('git') }, { id: 'gh', nome: 'GitHub', jeito: de('gh') },
+    o.clone ? { id: 'projeto', nome: o.clone.nome, jeito: 'puxando', parte: o.clone.parte }
+      : { id: 'projeto', nome: o.projetos.length > 1 ? `${o.projetos.length} projetos` : o.projetos[0] || o.pendente || 'Projeto', jeito: o.projetos.length ? 'firme' : o.pendente ? 'meio' : 'solto' },
   ];
-  const pontos: PontoTear[] = linhas.flatMap((li, k) => (li.jeito !== 'firme' ? [] : colunas.flatMap((c, i) => (c.jeito !== 'firme' ? [] : Array.from({ length: LINHAS_TEAR }, (_, n) => ({ coluna: c.id, linha: li.id, passada: n, cima: (i + n + k * LINHAS_TEAR) % 2 === 0 }))))));
-  return { colunas, linhas, pontos };
+  return { fios, faixas };
 }
 
 /* ---------- quando abre ---------- */
@@ -103,6 +103,6 @@ export function lerPreparo(txt: string | null | undefined): EstadoPreparo {
 /** Abre sozinha na primeira vez na Frota. Quem já tem tarefas não é interrompido, e na web ela só abre a pedido. */
 export const deveAbrirPreparo = (e: EstadoPreparo, f: { real: boolean; lida: boolean; tarefas: number }) => f.real && f.lida && !e.visto && f.tarefas === 0;
 
-export type PassoPreparo = 'preparar' | 'comecar';
-const PASSOS: { id: PassoPreparo; nome: string }[] = [{ id: 'preparar', nome: 'Os agentes' }, { id: 'comecar', nome: 'O projeto' }];
+export type PassoPreparo = 'preparar' | 'ferramentas' | 'comecar';
+export const PASSOS: { id: PassoPreparo; nome: string }[] = [{ id: 'preparar', nome: 'Os agentes' }, { id: 'ferramentas', nome: 'As ferramentas' }, { id: 'comecar', nome: 'O projeto' }];
 export const fases = (p: PassoPreparo) => ({ lista: PASSOS, atual: PASSOS.findIndex((x) => x.id === p) });

@@ -9,7 +9,7 @@ function ponte(cfg) {
   const off = () => {}, sai = (ms) => new Promise((r) => setTimeout(r, ms)), agora = Date.now();
   // o que o teste não usa responde vazio, sem quebrar a tela
   const parte = (alvo = {}) => new Proxy(alvo, { get: (o, k) => (k in o ? o[k] : typeof k !== 'string' || k === 'then' || k === 'toJSON' ? undefined : /^on[A-Z]/.test(k) ? () => off : () => Promise.resolve(undefined)), has: () => true });
-  const F = { lista: [], chamadas: [], cbs: new Set(), atrasoProjeto: {}, diffs: {}, projetos: {}, textos: {} };
+  const F = { lista: [], chamadas: [], cbs: new Set(), atrasoProjeto: {}, diffs: {}, projetos: {}, textos: {}, programas: null, conhecidos: [], repos: [], negar: false };
   window.__f = F;
   F.emitir = () => { const l = JSON.parse(JSON.stringify(F.lista)); for (const cb of F.cbs) cb(l); };
   F.reg = (nome, ...a) => F.chamadas.push({ nome, a });
@@ -18,6 +18,10 @@ function ponte(cfg) {
   F.arqs = (n, pre = 'src/') => Array.from({ length: n }, (_, i) => ({ arquivo: `${pre}pasta${i % 7}/Arquivo${i}.tsx`, mais: 3 + (i % 9), menos: i % 4, novo: i % 5 === 0 }));
   F.com = (l) => ({ arquivos: l, mudou: { arquivos: l.length, mais: 20, menos: 3 } });
   const de = (id) => F.lista.find((t) => t.id === id);
+  // primeira abertura: o teste diz o que existe no computador (F.programas) e o que muda (F.programa); o clone anda por F.clonar
+  const progs = new Set(), clones = new Set(), copia = (x) => JSON.parse(JSON.stringify(x));
+  F.programa = (id, x) => { const p = F.programas.find((y) => y.id === id); Object.assign(p, x); if (x.rodando === null) delete p.rodando; for (const cb of progs) cb(copia(p)); return copia(p); };
+  F.clonar = (x) => { F.clone = { ...F.clone, ...x }; for (const cb of clones) cb(copia(F.clone)); if (x.estado && x.estado !== 'indo') F.fimClone?.(copia(F.clone)); };
   let salvo = JSON.stringify({ state: { people: { EU: { name: 'Ana' } }, me: 'EU', owner: 'EU', welcomed: true, spaces: cfg.spaces || [], boards: cfg.boards || {}, activity: [], settings: { provider: 'anthropic', models: { anthropic: 'x', openai: '', gemini: '' }, theme: cfg.tema || 'light' }, aiLog: [], chats: {}, chatHistory: {}, library: [], novelos: [], trabalhos: [], conta: { id: 'c1', criadaEm: agora } }, version: 2 });
   const guarda = (v) => { salvo = v; };
   window.trama = {
@@ -36,10 +40,19 @@ function ponte(cfg) {
     term: parte({ presets: () => Promise.resolve([{ id: 'shell', name: 'Terminal', installed: true }]), start: (id) => { F.reg('term.start', id); return Promise.resolve({ id, running: true, buffer: '', cwd: '/', preset: 'shell' }); }, attach: (id) => Promise.resolve({ id, running: true, buffer: Array.from({ length: 200 }, (_, i) => `linha ${i} do terminal`).join('\r\n'), cwd: '/', preset: 'claude' }), write: (id, d) => F.reg('term.write', id, d), resize: () => {}, stop: (id) => { F.reg('term.stop', id); return Promise.resolve(true); }, clear: () => Promise.resolve(true) }),
     sessoes: parte({ list: () => Promise.resolve([]), commits: () => Promise.resolve(null) }), dados: parte({ status: () => Promise.resolve({ meta: false, gads: false, clickup: false, csv: true }) }), sso: parte({ config: () => Promise.resolve(null) }), rede: parte({ status: () => Promise.resolve({ acessos: [] }) }), n8n: parte({ status: () => Promise.resolve({ connected: false, url: '' }) }), notion: parte({ status: () => Promise.resolve({ token: false, user: '', workspace: '' }) }), github: parte({ status: () => Promise.resolve({ cli: false, token: false, user: '' }) }),
     agents: parte({ status: () => Promise.resolve([{ id: 'claude', name: 'Claude Code', installed: true, loggedIn: !cfg.semIA }, { id: 'codex', name: 'Codex', installed: true, loggedIn: !cfg.semIA }]), mcpList: () => Promise.resolve([]), limites: () => Promise.resolve({}) }), mcp: parte(),
+    ...(cfg.programas ? { preparo: {
+      lista: async (f) => { F.reg('preparo.lista', !!f); await sai(20); return copia(F.programas); }, onMudou: (cb) => { progs.add(cb); return () => progs.delete(cb); },
+      rodar: async (id, acao) => { F.reg('preparo.rodar', id, acao); await sai(20); return F.programa(id, { rodando: { acao, terminal: `preparo-${id}-1` } }); }, parar: async (id) => { F.reg('preparo.parar', id); F.programa(id, { rodando: null }); }, site: async (id) => { F.reg('preparo.site', id); },
+    }, comecar: {
+      onde: () => Promise.resolve({ pasta: '/casa/Projetos', curta: '~/Projetos' }), trocar: () => Promise.resolve({ pasta: '/casa/Obras', curta: '~/Obras' }),
+      clonar: (u) => { F.reg('comecar.clonar', u); return new Promise((r) => { F.fimClone = r; F.clone = { nome: u.split('/').pop().replace('.git', ''), estado: 'indo', fase: 'ligando', pct: 0, comecou: Date.now() }; F.clonar({}); }); }, cancelar: async () => { F.reg('comecar.cancelar'); F.clonar({ estado: 'cancelado' }); return true; }, estado: () => Promise.resolve(F.clone ?? null),
+      novo: async (n) => { F.reg('comecar.novo', n); await sai(60); if (F.negar) throw new Error('Já existe uma pasta com esse nome.'); return '/casa/Projetos/loja-da-ana'; }, solto: async () => { F.reg('comecar.solto'); return '/casa/Projetos/rascunhos'; },
+      varios: () => Promise.resolve({ pasta: '~/Obras', repos: F.repos }), trazer: async (l) => { F.reg('comecar.trazer', l); await sai(40); return F.negar ? [] : l; }, conhecidos: async () => { await sai(F.atrasoConhecidos ?? 60); return F.conhecidos; }, onClone: (cb) => { clones.add(cb); return () => clones.delete(cb); },
+    } } : {}),
     frota: {
       lista: () => sai(5).then(() => JSON.parse(JSON.stringify(F.lista))), onMudou: (cb) => { F.cbs.add(cb); return () => F.cbs.delete(cb); },
       projeto: async (r) => { await sai(F.atrasoProjeto[r] ?? 40); if (F.projetos[r] === null) throw new Error('Esta pasta não existe mais.'); return { root: r, nome: r.split('/').pop(), ramo: 'main', semGravar: 0, pronto: true, ...(F.projetos[r] || {}) }; },
-      preparar: () => Promise.resolve(null),
+      preparar: async (r) => { F.reg('preparar', r); F.projetos[r] = { pronto: true }; return { root: r, nome: r.split('/').pop(), ramo: 'main', semGravar: 0, pronto: true }; },
       criar: async (p) => { F.reg('criar', p); await sai(80); const t = F.tarefa('n' + F.lista.length, { titulo: p.pedido.split('\n')[0], pedido: p.pedido, root: p.root, raiz: p.root, projeto: p.root.split('/').pop(), criada: Date.now(), atividade: 'abrindo', desde: Date.now() }); F.lista.push(t); setTimeout(F.emitir, 60); return t; },
       mandar: async (id, texto) => { F.reg('mandar', id, texto); await sai(80); return de(id); }, continuar: async (id) => { F.reg('continuar', id); await sai(80); return de(id); }, parar: async (id) => { F.reg('parar', id); await sai(80); return de(id); },
       responder: async (id, pedido, r) => { const t = de(id); F.reg('responder', id, pedido, r); await sai(30); if (!t || t.permissao?.id !== pedido) throw new Error('Este pedido já foi respondido.'); delete t.permissao; t.atividade = 'trabalhando'; t.ultimoSinal = Date.now(); t.desde = Date.now(); setTimeout(F.emitir, F.emitirMs ?? 60); },
@@ -49,6 +62,7 @@ function ponte(cfg) {
       acertar: async (id) => { F.reg('acertar', id); return de(id); }, descartar: async (id) => { F.reg('descartar', id); F.lista = F.lista.filter((t) => t.id !== id); setTimeout(F.emitir, 60); return true; }, pasta: () => Promise.resolve(''),
     },
   };
+  if (cfg.programas) F.programas = cfg.programas;
   (0, eval)('(' + cfg.montar + ')')(F, cfg);
 }
 
@@ -69,7 +83,7 @@ const espaco = () => ({
 async function abrirTela(nav, { montar, onde = 'quadro', w = 1440, h = 900, cfg = {}, ls = {}, ...ctx } = {}) {
   const base = process.env.BASE || 'http://localhost:4173', c = await nav.newContext({ viewport: { width: w, height: h }, locale: 'pt-BR', ...ctx }), p = await c.newPage(), erros = [];
   p.setDefaultTimeout(8000); p.on('pageerror', (e) => erros.push('erro na página: ' + e));
-  await p.addInitScript((x) => { for (const [k, v] of Object.entries(x)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); }, { 'trama.frota.modo': onde === 'workspace' || /dentro=/.test(onde) ? 'workspace' : 'quadro', ...ls });
+  await p.addInitScript((x) => { for (const [k, v] of Object.entries(x)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); }, { 'trama.frota.modo': onde === 'workspace' || /dentro=/.test(onde) ? 'workspace' : 'quadro', 'trama-preparo': '{"v":1,"visto":true}', ...ls });
   if (montar) await p.addInitScript(ponte, { montar: String(montar), ...(onde === 'espaco' ? espaco() : {}), ...cfg });
   await p.goto(base + '/'); await p.locator('.sb-item').first().waitFor(); await espera(500); await p.keyboard.press('Escape');
   if (onde === 'espaco') { await p.getByText('Loja nova').first().click(); await p.locator('.fc').waitFor(); await espera(900); }

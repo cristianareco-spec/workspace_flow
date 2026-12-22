@@ -4,10 +4,12 @@ import { SEED_SPACES } from '../demo/seed';
 import { useEffect, useState } from 'react';
 import { useTrama } from '../data/store';
 import { PageHeader, Shell } from '../components/Shell';
+import { Titulo } from '../components/Titulo';
 import { Avatar, Icon } from '../components/ui';
 import { notify } from '../components/Notice';
 import { memoriaGB, useModoLeve } from '../data/modoLeve';
 import type { EscolhaLeve } from '../data/leveza';
+import { abrirPreparo } from '../data/preparoStore';
 import { useMyRole } from '../data/account';
 import { ROLE_LABEL } from '../data/types';
 import { Combobox } from '../components/Select';
@@ -157,6 +159,12 @@ function IA() {
   return (
     <section className="cfg-sec">
       <Head title="Inteligência artificial" sub="Converse com a IA pelo botão Claude (Ctrl+J): ela lê, cria e edita mapas, fluxogramas, notas e o workspace de cada etapa. Tudo pode ser desfeito." />
+      <div className="card cfg-card">
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <Titulo n={3} tom="agente" icone="terminal" dica="Claude Code, Codex, Cursor e outros. Cada um usa a sua própria assinatura.">Agentes de programação</Titulo>
+          <button className="btn" onClick={() => abrirPreparo()}>Preparar os agentes</button>
+        </div>
+      </div>
       {PROVIDERS.map((p) => {
         const on = !!status?.[p.id];
         const list = models[p.id] ?? [];

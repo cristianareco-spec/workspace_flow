@@ -19,6 +19,10 @@
 .tt-projeto li i, .tt-ir i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--k, var(--text-3)); }
 .tt-projeto b { color: var(--text); font-variant-numeric: tabular-nums; }
 .tt-projeto .fr-botoes { flex-direction: column; align-items: stretch; gap: 6px; } .tt-projeto .btn { justify-content: flex-start; }
+.tt-projeto { position: relative; } .tt-sem { margin: -4px 0 0; font-size: 12.5px; color: var(--text-3); }
+.tt-projeto .tit-l .btn { justify-content: center; }
+.tt-solto { position: absolute; left: 50%; top: 100%; margin-left: -20px; overflow: visible; transform-origin: 50% 0; animation: tr-balanca 3.6s ease-in-out infinite alternate; } .tt-solto path { fill: none; stroke: var(--text-3); stroke-width: 1.8; stroke-linecap: round; }
+@keyframes tr-balanca { from { transform: rotate(-3.4deg); } to { transform: rotate(3.4deg); } }
 .tt-tarefa { width: 288px; }
 .tt-tarefa .fr-cartao { box-shadow: var(--e1); }
 

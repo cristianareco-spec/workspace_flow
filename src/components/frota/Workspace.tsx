@@ -12,7 +12,8 @@ import { MEDIDA, montarProjeto, montarTarefa, PASTA_ABERTA, type NoDentro } from
 import { idDe, useAbertos } from '../../data/frotaAbertos';
 import { nomesDeProjeto, situacao } from '../../data/frota';
 import { useFrotaIA } from '../../data/frotaIA';
-import { projetosDaFrota } from '../../data/frotaStore';
+import { lembrarProjetos, useProjetosFrota } from '../../data/frotaStore';
+import { abrirPreparo } from '../../data/preparoStore';
 import { DEMO_INDEX } from '../../data/projectBoard';
 import { fraseDoErro } from '../../data/voz';
 import { enviado, useRascunho } from '../../data/rascunhos';
@@ -46,7 +47,7 @@ export function Workspace({ lista, agora, aberta, arquivo, dentro, irPara, esque
   useEffect(() => { setTudo(false); }, [dentro]);
   const t = dentro.startsWith('t:') ? lista.find((x) => x.id === dentro.slice(2)) : undefined, root = dentro.startsWith('p:') ? dentro.slice(2) : '';
   const nomeProj = root ? lista.find((x) => x.raiz === root)?.projeto ?? (root === 'exemplo' ? LOJA.name : root.split(/[\\/]/).filter(Boolean).pop() ?? root) : t?.projeto ?? '';
-  const vazia = useFrotaIA((s) => s.propostas.length === 0) && !lista.length;
+  const trazidos = useProjetosFrota(), vazia = useFrotaIA((s) => s.propostas.length === 0) && !lista.length && !trazidos.length;
   const onde = t ? dentro : root ? dentro : 'teia';
   return (
     <IrCtx.Provider value={ir}><CenaCtx.Provider value={cena}><AbrirArquivo.Provider value={abrirArquivo}>
@@ -72,14 +73,14 @@ export function Workspace({ lista, agora, aberta, arquivo, dentro, irPara, esque
 /** Projetos que a pessoa já usou aqui, ou uma pasta nova do computador. */
 export function AbrirProjeto({ lista, irPara }: { lista: TarefaFrota[]; irPara: (d: string) => void }) {
   const [abre, setAbre] = useState(false), caixa = useRef<HTMLDivElement>(null);
-  const l = nomesDeProjeto(desktop?.frota ? projetosDaFrota() : lista.length ? [[lista[0].raiz, lista[0].projeto]] : [['exemplo', LOJA.name]]);
+  const trazidos = useProjetosFrota(), l = nomesDeProjeto(desktop?.frota ? trazidos : lista.length ? [[lista[0].raiz, lista[0].projeto]] : [['exemplo', LOJA.name]]);
   useEffect(() => { if (!abre) return; const f = (e: PointerEvent) => { if (!caixa.current?.contains(e.target as Node)) setAbre(false); }; window.addEventListener('pointerdown', f, true); return () => window.removeEventListener('pointerdown', f, true); }, [abre]);
-  const pasta = async () => { setAbre(false); const r = await desktop?.proj?.pick(); if (r) irPara(`p:${r}`); };
-  if (!l.length) return <button className="btn" onClick={() => void pasta()}><Icon name="folder" size={14} />Abrir um projeto</button>;
+  const pasta = async () => { setAbre(false); const r = await desktop?.proj?.pick(); if (r) { if (desktop?.frota) lembrarProjetos([r]); irPara(`p:${r}`); } };
+  if (!l.length) return <button className="btn" onClick={() => abrirPreparo('comecar')}><Icon name="folder" size={14} />Trazer um projeto</button>;
   return (
     <div className="tt-proj" ref={caixa} onKeyDown={(e) => { if (e.key === 'Escape') setAbre(false); }}>
       <button className="btn g sm" aria-expanded={abre} aria-haspopup="menu" onClick={() => setAbre(!abre)}><Icon name="folder" size={13} />Abrir um projeto<Icon name="chev-d" size={12} /></button>
-      {abre && <div className="tt-menu" role="menu">{l.map(([r, n]) => <button key={r} role="menuitem" title={r} onClick={() => { setAbre(false); irPara(`p:${r}`); }}><Icon name="folder" size={13} /><span className="ell">{n}</span></button>)}<button role="menuitem" disabled={!desktop?.proj} onClick={() => void pasta()}><Icon name="plus" size={13} />Escolher uma pasta</button></div>}
+      {abre && <div className="tt-menu" role="menu">{l.map(([r, n]) => <button key={r} role="menuitem" title={r} onClick={() => { setAbre(false); irPara(`p:${r}`); }}><Icon name="folder" size={13} /><span className="ell">{n}</span></button>)}<button role="menuitem" disabled={!desktop?.proj} onClick={() => void pasta()}><Icon name="open" size={13} />Escolher uma pasta</button><button role="menuitem" onClick={() => { setAbre(false); abrirPreparo('comecar'); }}><Icon name="plus" size={13} />Novo projeto</button></div>}
     </div>
   );
 }
@@ -87,23 +88,23 @@ export function AbrirProjeto({ lista, irPara }: { lista: TarefaFrota[]; irPara: 
 /* ---------- a teia das tarefas ---------- */
 const largTeia = (n: NoPalco) => (n.data.aberto ? ABERTO[n.type as 'tarefa' | 'arquivo'].w : LARG[n.type as NoTeia['type']]);
 function Teia({ lista, agora, aberta, arquivo, esquecer, nova, irPara }: Pick<Props, 'lista' | 'agora' | 'aberta' | 'arquivo' | 'esquecer' | 'nova' | 'irPara'>) {
-  const propostas = useFrotaIA((s) => s.propostas), aqui = useAbertos((s) => s.aqui);
+  const propostas = useFrotaIA((s) => s.propostas), aqui = useAbertos((s) => s.aqui), projetos = useProjetosFrota();
   const [movidos, setMovidos] = useState(lerMovidos), [mostrar, setMostrar] = useState<{ id: string; vez: number } | null>(null);
   const lugares = useRef(SEM_LUGARES), vez = useRef(0); // onde cada cartão está: ninguém troca de lugar porque outro mudou
-  const montar = useCallback((alturas: Map<string, number>) => { const x = montarTeia(lista, { propostas, agora, alturas, movidos, abertos: aqui, lugares: lugares.current }); lugares.current = x.lugares; return x as unknown as { nos: NoPalco[]; fios: FioPalco[] }; }, [lista, propostas, agora, movidos, aqui]);
+  const montar = useCallback((alturas: Map<string, number>) => { const x = montarTeia(lista, { propostas, agora, alturas, movidos, abertos: aqui, lugares: lugares.current, projetos }); lugares.current = x.lugares; return x as unknown as { nos: NoPalco[]; fios: FioPalco[] }; }, [lista, propostas, agora, movidos, aqui, projetos]);
   const levar = useCallback((id: string) => setMostrar({ id, vez: ++vez.current }), []);
   // veio de um aviso ou do chat: abre a tarefa pedida, uma vez
   useEffect(() => { if (!aberta) return; if (arquivo) useAbertos.getState().janela({ k: 'tarefa', id: aberta, arquivo }); else useAbertos.getState().abrirAqui(`t:${aberta}`); levar(`t:${aberta}`); esquecer(); }, [aberta, arquivo, esquecer, levar]);
   // posição guardada de cartão que não existe mais vai embora
-  useEffect(() => { if (!lista.length) return; setMovidos((m) => { const v = new Set(montarTeia(lista, { propostas, agora, alturas: new Map(), movidos: {} }).nos.map((n) => n.id)), n = Object.fromEntries(Object.entries(m).filter(([id]) => v.has(id))); if (Object.keys(n).length === Object.keys(m).length) return m; guardarMovidos(n); return n; }); }, [lista.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!lista.length) return; setMovidos((m) => { const v = new Set(montarTeia(lista, { propostas, agora, alturas: new Map(), movidos: {}, projetos }).nos.map((n) => n.id)), n = Object.fromEntries(Object.entries(m).filter(([id]) => v.has(id))); if (Object.keys(n).length === Object.keys(m).length) return m; guardarMovidos(n); return n; }); }, [lista.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const arrastar = useCallback((id: string, p: XY, fim: boolean) => setMovidos((m) => { const n = { ...m, [id]: p }; if (fim) guardarMovidos(n); return n; }), []);
   const precisam = lista.filter((t) => { const s = situacao(t, agora); return s.precisa && !t.juntada; });
   const tocar = useCallback((alvo: string) => { useAbertos.getState().abrirAqui(alvo); levar(alvo); }, [levar]);
-  if (!lista.length && !propostas.length) return <div className="fr-ws fr-vazio"><Estado tipo="vazio" titulo="A teia começa com um projeto." texto="Abra um projeto para ver as pastas ligadas, ou descreva a primeira tarefa e veja o agente trabalhar." acao={<div className="fr-botoes"><button className="btn p" disabled={!desktop?.frota} onClick={() => nova()}><Icon name="plus" size={14} />Nova tarefa</button><AbrirProjeto lista={lista} irPara={irPara} /></div>} /></div>;
+  if (!lista.length && !propostas.length && !projetos.length) return <div className="fr-ws fr-vazio"><Estado tipo="vazio" titulo="A teia começa com um projeto." texto="Traga um projeto para ver as pastas ligadas, ou descreva a primeira tarefa e veja o agente trabalhar." acao={<div className="fr-botoes"><button className="btn p" disabled={!desktop?.frota} onClick={() => nova()}><Icon name="plus" size={14} />Nova tarefa</button><AbrirProjeto lista={lista} irPara={irPara} /></div>} /></div>;
   return (
     <Palco montar={montar} tipos={TIPOS_TEIA as never} larguras={largTeia} mostrar={mostrar} onArrastar={arrastar} movidos={Object.keys(movidos).length > 0} onArrumar={() => { lugares.current = SEM_LUGARES; setMovidos({}); guardarMovidos({}); }} tocarFio={tocar} parada={lista.some((t) => t.permissao && !t.juntada)}>
       {precisam.length > 0 && <button className="float cv-float tt-ir" onClick={() => levar(`t:${precisam[vez.current % precisam.length].id}`)}><i />{precisam.length === 1 ? 'Ver quem espera você' : `Ver quem espera você (${precisam.length})`}<Icon name="arrow" size={13} /></button>}
-      <Comando lista={lista} projeto="" onAjustar={nova} onCriada={(id) => window.setTimeout(() => levar(`t:${id}`), 700)} />
+      <Comando projeto="" onAjustar={nova} onCriada={(id) => window.setTimeout(() => levar(`t:${id}`), 700)} />
     </Palco>
   );
 }
@@ -152,5 +153,5 @@ function Projeto({ root, lista, nova }: { root: string; lista: TarefaFrota[]; no
   const montar = useCallback((alturas: Map<string, number>) => montarProjeto(ix!, root, tarefas, { alturas, abertos: aqui }) as unknown as { nos: NoPalco[]; fios: FioPalco[] }, [ix, root, tarefas, aqui]);
   if (erro) return <div className="fr-ws fr-vazio"><Estado tipo="erro" titulo="Não abri este projeto." texto={erro} acao={<button className="btn" onClick={() => setVez(vez + 1)}>Tentar de novo</button>} /></div>;
   if (!ix) return <div className="fr-ws fr-vazio"><CarregandoTrama texto="Tramando o projeto" progresso={p?.total ? p.feito / p.total : undefined} detalhe={p?.total ? `${p.feito.toLocaleString('pt-BR')} de ${p.total.toLocaleString('pt-BR')} arquivos` : p?.fase ?? 'Lendo as pastas'} /></div>;
-  return <Palco montar={montar} tipos={TIPOS_DENTRO as never} larguras={largDentro}><Comando lista={tarefas} projeto={root} onAjustar={nova} onCriada={() => {}} /></Palco>;
+  return <Palco montar={montar} tipos={TIPOS_DENTRO as never} larguras={largDentro}><Comando projeto={root} onAjustar={nova} onCriada={() => {}} /></Palco>;
 }

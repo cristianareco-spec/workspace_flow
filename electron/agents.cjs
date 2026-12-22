@@ -19,7 +19,7 @@ const { spawn, execFile } = require('node:child_process');
 const { ipcMain, dialog } = require('electron');
 const { CHAT_SYSTEM } = require('./tools.cjs');
 const { acharPrograma, envComPath, definirEscolhidos, lancar: launch } = require('./caminhos.cjs');
-const { comoInstalar } = require('./programas.cjs');
+const { comoInstalar, POR_ID } = require('./programas.cjs');
 
 const WIN = process.platform === 'win32';
 const HOME = os.homedir();
@@ -33,11 +33,15 @@ function claudeLogado() {
   }
   return false;
 }
-/** Pergunta ao programa se está logado (só argumentos fixos; código 0 = logado). */
-const perguntaLogin = (file, args) => new Promise((res) => {
+/**
+ * Sem arquivo de login à vista (Mac e Codex podem usar o cofre do sistema), quem responde é o próprio programa: a mesma
+ * pergunta da primeira abertura (electron/programas.cjs), para as duas telas nunca discordarem.
+ */
+const perguntaLogin = async (id, file) => (await POR_ID.get(id).conta((args) => new Promise((res) => {
   const [cmd, a] = launch(file, args);
-  execFile(cmd, a, { timeout: 8000, windowsHide: true, env: envComPath() }, (err, out) => res(!err && !/not logged/i.test(String(out))));
-});
+  const p = execFile(cmd, a, { timeout: 8000, windowsHide: true, env: { ...envComPath(), NO_OPEN_BROWSER: '1' } }, (err, out, se) => res({ cod: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: `${out}\n${se}` }));
+  p.stdin?.end();
+}), { arquivo: () => false })) === 'pronto';
 
 const AGENTS = {
   claude: {
@@ -50,8 +54,6 @@ const AGENTS = {
     name: 'ChatGPT (Codex)', bin: 'codex',
     login: 'codex login',
     logged: () => fs.existsSync(path.join(process.env.CODEX_HOME || path.join(HOME, '.codex'), 'auth.json')),
-    // O Codex pode guardar o login no cofre do sistema (sem auth.json): aí perguntamos ao próprio programa.
-    status: ['login', 'status'],
     extraPaths: [],
   },
   gemini: {
@@ -156,7 +158,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     return Promise.all(Object.entries(AGENTS).map(async ([id, a]) => {
       const file = which(a.bin, a.extraPaths, !!forcar);
       let loggedIn = !!file && a.logged();
-      if (file && !loggedIn && a.status) loggedIn = await perguntaLogin(file, a.status);
+      if (file && !loggedIn) loggedIn = await perguntaLogin(id, file).catch(() => false);
       return { id, name: a.name, installed: !!file, loggedIn, version: file ? await version(file) : undefined, path: file || undefined };
     }));
   });

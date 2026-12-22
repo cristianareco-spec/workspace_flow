@@ -125,6 +125,11 @@ function atender(req, res, { devagar = 0 } = {}) {
   ok('do zero: nome repetido', /Já existe uma pasta loja-da-ana/.test(await erroDe(z.novo('Loja da Ana'))) && fs.existsSync(path.join(nasceu, 'README.md')));
   ok('do zero: sem nome', /Dê um nome/.test(await erroDe(z.novo('  !!! '))));
   ok('do zero: se o Git falhar, não sobra pasta', /quebrou/.test(await erroDe(nova({ iniciar: async () => { throw new Error('quebrou'); } }).novo('Outra'))) && !fs.existsSync(path.join(lugar, 'outra')));
+  // ---- agente solto: a mesma pasta de rascunhos toda vez, sem tocar na que já existia com esse nome
+  fs.mkdirSync(path.join(lugar, 'rascunhos')); fs.writeFileSync(path.join(lugar, 'rascunhos', 'da-pessoa.txt'), 'x');
+  const so = await z.solto(); ok(`solto: pasta com histórico, sem usar a da pessoa: ${so}`, so === path.join(lugar, 'rascunhos-2') && (await frota.projeto(so)).pronto === true && fs.readdirSync(path.join(lugar, 'rascunhos')).join() === 'da-pessoa.txt');
+  ok('solto: a mesma da outra vez', await z.solto() === so && lembra.solto === so);
+  fs.rmSync(so, { recursive: true, force: true }); ok('solto: apagada pela pessoa, nasce de novo', await z.solto() === so && fs.existsSync(path.join(so, '.git')));
   // ---- vários de uma pasta
   const v = path.join(casa, 'tudo'); for (const x of ['a', 'grupo/b', 'node_modules/c', 'grupo/fundo/demais/d']) { fs.mkdirSync(path.join(v, x), { recursive: true }); g(path.join(v, x), 'init', '-q'); } fs.mkdirSync(path.join(v, 'solta'));
   const va = await z.achar(v); ok(`vários: acha até dois níveis: ${va.repos.map((x) => x.nome)}`, va.repos.map((x) => `${x.nome}@${x.ramo}`).join() === 'a@main,grupo/b@main' && !va.unico);

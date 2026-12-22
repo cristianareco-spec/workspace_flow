@@ -1294,8 +1294,9 @@ textarea.sp-input { height: auto; }
 .term-bar .term-dir { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 .term-bar .term-go { background: #2F6BFF; border-color: #2F6BFF; color: #fff; }
 .term-bar .term-stop { color: #FF8A8A; }
-.term-host { flex: 1; min-height: 0; padding: 6px 4px 2px 10px; cursor: text; }
-.term-host .xterm { height: 100%; }
+.term-host { flex: 1; min-height: 0; cursor: text; }
+/* a folga fica no .xterm: é a única que o ajuste de linhas desconta, e sem isso a última linha saía cortada */
+.term-host .xterm { height: 100%; padding: 6px 4px 2px 10px; }
 .term-host .xterm-viewport { background: transparent !important; }
 .term-host.off { display: grid; place-items: center; text-align: center; color: #929295; font-size: 12.5px; padding: 18px; font-family: var(--mono); }
 .term-prompt { display: flex; gap: 6px; padding: 6px 8px 8px; border-top: 1px solid #232326; }
