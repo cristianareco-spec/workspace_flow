@@ -38,7 +38,7 @@ export const config = {
 };
 
 /** Símbolo "t." da marca, usado como ícone da aba. */
-const SIMBOLO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="#0A0A0A"/><g transform="translate(110.83 394.99) scale(1.6890)"><path fill="#fff" d="${T_SIMBOLO}"/><circle cx="146.76" cy="-28" r="28" fill="#FF5A36"/></g></svg>`;
+const SIMBOLO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="#FF5A36"/><g transform="translate(110.83 394.99) scale(1.6890)"><path fill="#fff" d="${T_SIMBOLO}"/><circle cx="146.76" cy="-28" r="28" fill="#0A0A0A"/></g></svg>`;
 
 /** Aplica a marca. Sem .env valem os tokens do tema (src/styles/tokens.css), que trocam o acento entre claro e escuro;
  *  uma instalação white-label fixa a própria cor de acento e de tinta. */
