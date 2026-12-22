@@ -12,7 +12,7 @@ import { useTrama } from '../data/store';
 import { aguardarDevolver } from './assumir';
 import { ATALHOS, FERR_CAMPOS, traduzir } from '../data/atalhos';
 import { anotarLeitura, somarGasto, tokensDe, type Uso } from '../data/gasto';
-import { avisoAjudante, CONFERINDO, contratoDelegado, decidir, desfazer, embrulharDeFora, equipeParaIA, ferramentasDe, itensDoRegistro, RISCO, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, relatorioCurto, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Trabalho } from '../data/novelos';
+import { avisoAjudante, CONFERINDO, contratoDelegado, daCasa, decidir, desfazer, embrulharDeFora, equipeParaIA, ferramentasDe, itensDoRegistro, RISCO, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, relatorioCurto, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Decisao, type Trabalho } from '../data/novelos';
 import { live } from './live';
 import type { Board } from '../data/types';
 import { miniaturas, runTool } from './tools';
@@ -23,6 +23,8 @@ const limpo = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error
 
 /** Letras que cabem numa leitura do quadro; acima disso o novelo recebe o índice e pede o pedaço (0.41). */
 const CABE_LEITURA = 24000;
+/** O limite que acabou: passos ou tokens do contrato, ou o novelo andando em círculos. */
+export type Porque = 'passos' | 'tokens' | 'repetiu';
 /** A mesma chamada com a mesma resposta: na terceira avisa, na sexta encerra (0.42). */
 const REPETE = { avisa: 3, encerra: 6 };
 
@@ -113,8 +115,10 @@ type Ctx = {
   aoEntregar?: (args: Record<string, unknown>) => { ok: boolean; texto: string };
   /** A mesma chamada com a mesma resposta, sem nada mudar no meio. */
   repetidas: Map<string, number>;
-  /** Por que o trabalho foi encerrado antes da hora (limite do novelo, repetição). */
-  encerrou?: string; avisouLimite?: boolean;
+  /** Por que o trabalho foi encerrado antes da hora (limite do novelo, repetição) e qual dos limites foi. */
+  encerrou?: string; porque?: Porque; avisouLimite?: boolean;
+  /** Fila das perguntas: a IA pode pedir duas coisas juntas, e a pessoa responde uma de cada vez. */
+  perguntas?: Promise<unknown>; acabou?: boolean;
   t: Trabalho; n: Novelo; espaco: string; leuDeFora: boolean; reg: Registro; urlsLivres: string[]; /** Novelos do trabalho, do primeiro a este. */ cadeia: string[]; /** Trabalhos passados a ajudantes. */ filhos: string[] };
 const hoje = () => new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 const atual = (id: string) => useTrama.getState().trabalhos.find((x) => x.id === id);
@@ -152,6 +156,25 @@ function tocaNovelo(args: Record<string, unknown>): boolean {
   return Object.values(useTrama.getState().boards).some((b) => b?.nodes.some((n) => n.type === 'novelo' && ids.has(n.id)));
 }
 
+/** Encerra o trabalho antes da hora. O primeiro motivo é o que vale. */
+function encerrar(c: Ctx, texto: string, porque: Porque) { if (!c.encerrou) { c.encerrou = texto; c.porque = porque; } }
+
+/** Pergunta para a pessoa e espera. Só chega aqui quando a pergunta anterior deste trabalho já foi respondida. */
+async function perguntar(c: Ctx, motivo: string, ferramenta: string, det: string, risco: Decisao['risco']): Promise<boolean> {
+  if (c.acabou || parar.has(c.t.id)) return false;
+  // "Permitir o resto" pode ter sido dito na pergunta anterior, enquanto esta esperava.
+  if (risco === 'escrita' && ferramenta !== 'editar_espaco' && liberados.has(c.t.id)) return true;
+  c.t = { ...passo(c.t, { tipo: 'perguntou', texto: motivo, ferramenta }), status: 'esperando', pergunta: { texto: motivo, ferramenta, detalhe: det } };
+  salvar(c.t);
+  const sim = await new Promise<boolean>((res) => esperas.set(c.t.id, res));
+  if (c.acabou) return false; // o trabalho terminou com a pergunta aberta: não volta a andar
+  esperas.delete(c.t.id);
+  c.t = { ...c.t, status: 'rodando' };
+  delete c.t.pergunta;
+  salvar(c.t);
+  return sim;
+}
+
 async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Promise<{ ok: boolean; texto: string }> {
   if (parar.has(c.t.id)) return { ok: false, texto: 'A pessoa parou o trabalho.' };
   // A pessoa assumiu a tela no navegador do agente: espera ela devolver antes do próximo passo.
@@ -167,7 +190,7 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
   }
   const dec = decidir(c.n, { passos: c.t.usados.passos, tokens: c.t.usados.tokens, leuDeFora: c.leuDeFora, urlsLivres: c.urlsLivres }, nome, args, c.espaco);
   if (dec.acao === 'negar') {
-    if (c.t.usados.passos > c.n.maxPassos || c.t.usados.tokens > c.n.maxTokens) c.encerrou ??= dec.motivo;
+    if (c.t.usados.tokens > c.n.maxTokens) encerrar(c, dec.motivo, 'tokens'); else if (c.t.usados.passos > c.n.maxPassos) encerrar(c, dec.motivo, 'passos');
     c.t = passo(c.t, { tipo: 'negado', texto: dec.motivo, ferramenta: nome }); salvar(c.t);
     return { ok: false, texto: `Negado pelo contrato: ${dec.motivo}` };
   }
@@ -177,13 +200,10 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
     return { ok: false, texto: `Negado: ${uso} Siga com o resto e, se ainda precisar, tente de novo no fim.` };
   }
   if (dec.acao === 'perguntar' && !(dec.risco === 'escrita' && nome !== 'editar_espaco' && liberados.has(c.t.id))) {
-    c.t = { ...passo(c.t, { tipo: 'perguntou', texto: dec.motivo, ferramenta: nome }), status: 'esperando', pergunta: { texto: dec.motivo, ferramenta: nome, detalhe: detalhe(nome, args) } };
-    salvar(c.t);
-    const sim = await new Promise<boolean>((res) => esperas.set(c.t.id, res));
-    esperas.delete(c.t.id);
-    c.t = { ...c.t, status: 'rodando' };
-    delete c.t.pergunta;
-    if (!sim) {
+    const vez = (c.perguntas ?? Promise.resolve()).then(() => perguntar(c, dec.motivo, nome, detalhe(nome, args), dec.risco));
+    c.perguntas = vez;
+    if (!(await vez)) {
+      if (c.acabou || parar.has(c.t.id)) return { ok: false, texto: 'A pessoa parou o trabalho.' };
       c.t = passo(c.t, { tipo: 'recusado', texto: 'Você recusou.', ferramenta: nome }); salvar(c.t);
       return { ok: false, texto: 'A pessoa recusou esta ação. Siga sem ela e conte no relatório final.' };
     }
@@ -193,7 +213,7 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
     c.t = nome === 'mostrar_plano' ? { ...c.t, plano: normPlano(args.passos) } : { ...c.t, plano: marcarPlano(c.t.plano, args.numero, args.feito !== false) };
     if (nome === 'mostrar_plano') c.t = passo(c.t, { tipo: 'ferramenta', texto: `Mostrou o plano (${c.t.plano?.length ?? 0} passos)`, ferramenta: nome });
     salvar(c.t);
-    return { ok: true, texto: nome === 'mostrar_plano' ? `Plano mostrado para a pessoa (${c.t.plano?.length ?? 0} passos).` : 'Passo marcado.' };
+    return semRodeio(c, pedida, args, { ok: true, texto: nome === 'mostrar_plano' ? `Plano mostrado para a pessoa (${c.t.plano?.length ?? 0} passos).` : 'Passo marcado.' }, false);
   }
   if (nome === FERR_CAMPOS) {
     const ficha = await desktop?.ai.campos?.(args.tipos).catch(() => null);
@@ -201,13 +221,13 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
     const texto = JSON.stringify(ficha);
     c.t = passo({ ...c.t, gasto: anotarLeitura(c.t.gasto, pedida, texto.length) }, { tipo: 'ferramenta', texto: `Viu os campos de ${(Array.isArray(args.tipos) ? args.tipos : [args.tipos]).map(String).join(', ').slice(0, 80)}`, ferramenta: nome });
     salvar(c.t);
-    return { ok: true, texto };
+    return semRodeio(c, pedida, args, { ok: true, texto }, false);
   }
   if (nome === 'entregar_plano' || nome === 'dar_parecer') {
     const r = c.aoEntregar?.(args) ?? { ok: false, texto: 'Esta entrega não é deste trabalho.' };
     c.t = passo(c.t, { tipo: r.ok ? 'ferramenta' : 'erro', texto: r.ok ? (nome === 'entregar_plano' ? 'Entregou o plano' : 'Deu o parecer') : r.texto.slice(0, 400), ferramenta: nome });
     salvar(c.t);
-    return r;
+    return semRodeio(c, pedida, args, r, false);
   }
   if (nome === 'passar_para_novelo') return delegar(c, args);
   retrato(); // o que está aberto na tela vai para o quadro antes de o novelo ler e mudar
@@ -266,11 +286,11 @@ function semRodeio(c: Ctx, nome: string, args: Record<string, unknown>, res: { o
     const chave = `${nome}|${JSON.stringify(args)}|${res.texto.length}|${res.texto.slice(0, 400)}`, k = (c.repetidas.get(chave) ?? 0) + 1;
     c.repetidas.set(chave, k);
     if (k >= REPETE.encerra) {
-      c.encerrou = 'Parei: a mesma ação se repetiu sem sair do lugar.';
-      c.t = passo(c.t, { tipo: 'erro', texto: c.encerrou, ferramenta: nome });
+      encerrar(c, 'Parei: a mesma ação se repetiu sem sair do lugar.', 'repetiu');
+      c.t = passo(c.t, { tipo: 'erro', texto: c.encerrou!, ferramenta: nome });
       const t = turnoAtual.get(c.t.id);
       if (t?.via === 'agente') desktop?.agents.abort(t.id);
-      return { ok: false, texto: c.encerrou };
+      return { ok: false, texto: c.encerrou! };
     }
     if (k >= REPETE.avisa) return { ok: res.ok, texto: `Você já fez esta mesma chamada ${k} vezes e a resposta não muda. Faça outra coisa ou termine com o relatório.\n${res.texto}` };
   }
@@ -345,7 +365,7 @@ export async function chamadaDeNovelo(token: string, nome: string, args: Record<
   const c = porToken.get(token);
   // Token desconhecido nunca cai no modo sem trava.
   if (!c) throw new Error('Este trabalho de novelo já terminou ou não existe.');
-  c.t = { ...c.t, usados: { ...c.t.usados, passos: c.t.usados.passos + 1 } };
+  if (!daCasa(nome)) c.t = { ...c.t, usados: { ...c.t.usados, passos: c.t.usados.passos + 1 } };
   const r = await chamar(c, nome, args ?? {});
   if (!r.ok) throw new Error(r.texto);
   return r.texto;
@@ -366,7 +386,7 @@ export type Opcoes = {
   contrato?: Novelo; cadeia?: string[]; leuDeFora?: boolean;
   /** Instruções próprias (planejar um mutirão não é executar um trabalho). */
   sistema?: string; aoEntregar?: Ctx['aoEntregar'];
-  saida?: { leuDeFora: boolean; /** Como terminou de verdade (o status vira "revisao" quando há mudanças). */ fim?: Trabalho['status']; /** Encerrado antes da hora pelo limite do novelo ou por repetição. */ encerrou?: string; /** Quando a assinatura volta, se o erro foi o limite dela. */ volta?: number };
+  saida?: { leuDeFora: boolean; /** Como terminou de verdade (o status vira "revisao" quando há mudanças). */ fim?: Trabalho['status']; /** Encerrado antes da hora pelo limite do novelo ou por repetição, e qual dos dois. */ encerrou?: string; porque?: Porque; /** Quando a assinatura volta, se o erro foi o limite dela. */ volta?: number };
 };
 export async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {}): Promise<Trabalho> {
   const st = useTrama.getState();
@@ -383,10 +403,12 @@ export async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {})
     c.t = { ...c.t, reg: c.reg, status: s2, fim: Date.now(), ...(resposta != null ? { resposta } : {}) };
     delete c.t.pergunta;
     salvar(c.t);
+    c.acabou = true;
+    esperas.get(c.t.id)?.(false); // uma pergunta que ficou aberta não tem mais a quem servir
     parar.delete(c.t.id); esperas.delete(c.t.id); turnoAtual.delete(c.t.id); liberados.delete(c.t.id);
     if (token) porToken.delete(token);
     useFalaNovelo.getState().set(c.t.id, '');
-    if (op.saida) { op.saida.leuDeFora = c.leuDeFora; op.saida.fim = status; if (c.encerrou) op.saida.encerrou = c.encerrou; }
+    if (op.saida) { op.saida.leuDeFora = c.leuDeFora; op.saida.fim = status; if (c.encerrou) { op.saida.encerrou = c.encerrou; op.saida.porque = c.porque; } }
     // Só a entrega inteira (o primeiro trabalho) passa pelo Fiscal.
     // Parado pela pessoa ou com falha: ela revisa direto, sem gastar o Fiscal.
     if (s2 === 'revisao' && status === 'concluido' && !c.t.pai) void revisar(c.t);
@@ -411,21 +433,36 @@ export async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {})
       turnoAtual.set(c.t.id, { id: turno, via: 'agente' });
       let fala = '';
       const solta = desktop!.agents.onDelta((id, d) => { if (id === turno) { fala += d; useFalaNovelo.getState().set(c.t.id, fala.slice(-1200)); } });
+      // O programa diz o total gasto até agora: soma só o que ainda não entrou na conta (a de um ajudante entra à parte).
+      let contado = 0;
+      const contar = (u: Uso | undefined) => { const k = tokensDe(u); c.t = { ...c.t, usados: { ...c.t.usados, tokens: Math.max(0, c.t.usados.tokens + k - contado) } }; contado = k; };
+      const soltaGasto = desktop!.agents.onGasto?.((id, u, segue) => {
+        if (id !== turno || c.acabou) return;
+        contar(u);
+        // Mesma regra da chave de API: com o orçamento gasto, não começa outra volta. A última resposta termina de chegar.
+        if (segue && c.t.usados.tokens >= n.maxTokens && !c.encerrou) {
+          encerrar(c, 'O limite de tokens acabou antes do fim.', 'tokens');
+          c.t = passo(c.t, { tipo: 'negado', texto: 'O orçamento de tokens acabou.' });
+          desktop!.agents.abort(turno);
+        }
+        salvar(c.t);
+      });
       try {
         const r = await desktop!.agents.run({ id: turno, agent: motor.agente, prompt: pedido, novelo: { token, ferramentas }, sistema: sistemaExtra, ...(motor.modelo ? { modelo: motor.modelo } : {}) });
-        c.t = { ...c.t, usados: { ...c.t.usados, tokens: c.t.usados.tokens + tokensDe(r.gasto) }, gasto: { ...somarGasto(c.t.gasto, r.gasto), ...(r.fixo ? { fixo: r.fixo } : {}) } };
+        if (r.gasto) contar(r.gasto); // o total do fim é o que vale
+        c.t = { ...c.t, gasto: { ...somarGasto(c.t.gasto, r.gasto), ...(r.fixo ? { fixo: r.fixo } : {}) } };
         if (r.text.trim()) c.t = passo(c.t, { tipo: 'pensou', texto: r.text.trim().slice(0, 1500) });
         if (r.erro) throw new Error(r.erro); // o gasto já está somado: falhar também custa
         return fim(parar.has(c.t.id) ? 'parado' : 'concluido', [r.text.trim(), c.encerrou].filter(Boolean).join('\n\n'));
-      } finally { solta(); }
+      } finally { solta(); soltaGasto?.(); }
     }
 
     let convo: ChatMsg[] = [{ role: 'user', text: pedido, shown: c.t.pedido, at: Date.now() }];
     for (;;) {
       if (parar.has(c.t.id)) return fim('parado', 'Parado pela pessoa.');
       if (c.encerrou) break;
-      if (c.t.usados.passos >= n.maxPassos) { c.encerrou = `O limite de ${n.maxPassos} passos acabou antes do fim.`; c.t = passo(c.t, { tipo: 'negado', texto: `O orçamento de ${n.maxPassos} passos acabou.` }); break; }
-      if (c.t.usados.tokens >= n.maxTokens) { c.encerrou = 'O limite de tokens acabou antes do fim.'; c.t = passo(c.t, { tipo: 'negado', texto: 'O orçamento de tokens acabou.' }); break; }
+      if (c.t.usados.passos >= n.maxPassos) { encerrar(c, `O limite de ${n.maxPassos} passos acabou antes do fim.`, 'passos'); c.t = passo(c.t, { tipo: 'negado', texto: `O orçamento de ${n.maxPassos} passos acabou.` }); break; }
+      if (c.t.usados.tokens >= n.maxTokens) { encerrar(c, 'O limite de tokens acabou antes do fim.', 'tokens'); c.t = passo(c.t, { tipo: 'negado', texto: 'O orçamento de tokens acabou.' }); break; }
       const turno = 'nv-' + uid();
       turnoAtual.set(c.t.id, { id: turno, via: 'api' });
       let fala = '';

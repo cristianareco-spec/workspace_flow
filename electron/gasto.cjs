@@ -22,4 +22,44 @@ function gastoDoAgente(agente, o) {
   return null;
 }
 
-module.exports = { gastoDoAgente };
+/**
+ * Conta o gasto enquanto o programa trabalha (0.42): é o que deixa o orçamento segurar no meio de uma tarefa. O Claude
+ * Code avisa o começo e o andamento de cada volta; o Codex e o Gemini só dizem no fim. No fim, vale o total deles.
+ */
+function medidor(agente) {
+  const voltas = new Map(); // mensagem → o que ela gastou
+  const aberta = new Map(); // conversa (a principal ou a de um ajudante do próprio programa) → mensagem em andamento
+  let final = null, sem = 0, segue = false;
+  return {
+    /** Lê uma linha. Devolve true quando o total mudou. */
+    linha(o) {
+      const f = gastoDoAgente(agente, o);
+      if (f) { final = f; segue = false; return true; }
+      if (agente !== 'claude' || !o || o.type !== 'stream_event' || !o.event) return false;
+      const ev = o.event, conversa = String(o.parent_tool_use_id || '');
+      if (ev.type === 'message_start' && ev.message?.usage) {
+        const u = ev.message.usage, id = String(ev.message.id || `volta-${++sem}`);
+        aberta.set(conversa, id); segue = false;
+        voltas.set(id, { entrada: n(u.input_tokens), gravado: n(u.cache_creation_input_tokens), lido: n(u.cache_read_input_tokens), saida: n(u.output_tokens) });
+        return true;
+      }
+      const v = ev.type === 'message_delta' && ev.usage ? voltas.get(aberta.get(conversa)) : undefined;
+      if (!v) return false;
+      v.saida = Math.max(v.saida, n(ev.usage.output_tokens)); // o aviso traz a saída somada da volta, não a diferença
+      // Parou para usar uma ferramenta: vem outra volta. A volta que fecha a resposta é a última.
+      segue = ev.delta?.stop_reason === 'tool_use' || ev.delta?.stop_reason === 'pause_turn' || !!conversa;
+      return true;
+    },
+    /** A volta que acabou de ser contada pede outra? Só então faz sentido parar por orçamento. */
+    segue: () => segue,
+    /** O que gastou até agora, ou null quando o programa ainda não disse nada. */
+    total() {
+      if (final || !voltas.size) return final;
+      const t = { entrada: 0, gravado: 0, lido: 0, saida: 0, voltas: voltas.size };
+      for (const v of voltas.values()) for (const k of ['entrada', 'gravado', 'lido', 'saida']) t[k] += v[k];
+      return t;
+    },
+  };
+}
+
+module.exports = { gastoDoAgente, medidor };

@@ -4,7 +4,7 @@
  * esperas, quadro de agentes, organograma, tabela e árvore de decisão, cadeia de decisão).
  * Nada aqui muda dados: entra a lista de trabalhos e de novelos, sai o que cada vista desenha.
  */
-import { CONFERINDO, decidir, espacoDe, lerParecer, ferramentasDe, normNovelo, resumir, RISCO, TODO_TRAMA, type EstadoTrabalho, type Novelo, type Passo, type Risco, type StatusTrabalho, type Trabalho } from './novelos.ts';
+import { CONFERINDO, daCasa, decidir, espacoDe, lerParecer, ferramentasDe, normNovelo, resumir, RISCO, TODO_TRAMA, type EstadoTrabalho, type Novelo, type Passo, type Risco, type StatusTrabalho, type Trabalho } from './novelos.ts';
 
 // ---------- comuns ----------
 
@@ -362,8 +362,10 @@ export function regraAplicada(n: Novelo, est: EstadoTrabalho, ferramenta: string
   const risco = Object.hasOwn(RISCO, ferramenta) ? RISCO[ferramenta] : undefined;
   if (!risco) return 'inexistente';
   if (!ferramentasDe(n).includes(ferramenta)) return 'contrato';
-  if (est.passos > n.maxPassos) return 'passos';
-  if (est.tokens > n.maxTokens) return 'tokens';
+  // Mostrar o plano, entregar e consultar campos não gastam passo: o limite não vale para eles.
+  const livre = daCasa(ferramenta);
+  if (!livre && est.passos > n.maxPassos) return 'passos';
+  if (!livre && est.tokens > n.maxTokens) return 'tokens';
   const esp = espacoDe(args);
   if (esp && !n.espacos.includes(TODO_TRAMA) && !new Set([chamadoEm, ...n.espacos].filter(Boolean)).has(esp)) return 'espaco';
   if (ferramenta === 'desenhar_mapa' && !esp) return 'mapaSemEspaco';

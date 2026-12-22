@@ -82,5 +82,25 @@ for (let k = 0; k < 600; k++) {
 }
 ok(erros === 0, `${erros} de 600 histórias não voltaram como deviam`);
 
+// Um card seu que estava numa fase criada pelo novelo: a fase fica, e o card volta para ela. Nunca sobra card sem fase.
+{
+  const fase = (id) => ({ id, type: 'pipe', position: { x: 0, y: 0 }, data: { fase: id } }), cd = (pai) => no('meu', 'card', { type: 'pipecard', parentId: pai });
+  const passo = (reg, a, b) => registrar(reg, a, b);
+  const q0 = quadro(fase('Q')), q1 = quadro(fase('Q'), fase('P')), q2 = quadro(fase('Q'), fase('P'), cd('P'));
+  for (const [nome, q3] of [['moveu', quadro(fase('Q'), fase('P'), cd('Q'))], ['apagou', quadro(fase('Q'), fase('P'))]]) {
+    let reg = passo({}, q0, q1); reg = passo(reg, q2, q3);
+    const d = desfazer(q3, reg), nos = d.boards.q.nodes, meu = nos.find((x) => x.id === 'meu');
+    ok(meu?.parentId === 'P' && nos.some((x) => x.id === 'P') && d.mantidos.includes('P'), `o novelo ${nome} um card seu que estava na fase dele: ` + JSON.stringify(nos.map((x) => [x.id, x.parentId])));
+    ok(nos.findIndex((x) => x.id === 'P') < nos.findIndex((x) => x.id === 'meu'), 'a fase vem antes do card');
+  }
+}
+
+// O espaço foi apagado depois: não há onde desfazer, e recriar o quadro deixaria um espaço fantasma.
+{
+  const reg = registrar(registrar({}, quadro(), quadro(no('a', '1'))), { z: { nodes: [no('b', '1')], edges: [] } }, { z: { nodes: [], edges: [] } });
+  const d = desfazer({ q: quadro(no('a', '1')).q }, reg);
+  ok(Object.keys(d.boards).join() === 'q' && !d.boards.q.nodes.length, 'só mexe no quadro que ainda existe: ' + Object.keys(d.boards));
+}
+
 console.log(ruim ? `\n${ruim} de ${n} falharam` : `\n${n} verificações ok`);
 process.exit(ruim ? 1 : 0);

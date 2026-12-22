@@ -259,14 +259,19 @@ export const useTrama = create<State>()(
         if (versao < 2 && desktop) return {} as State; // os dados soltos do navegador interno, só o preload limpa (e só na conta nova)
         return antigo as State;
       },
-      // Trabalho de novelo que estava no meio quando o app fechou (as regras estão em reabrir.ts).
-      onRehydrateStorage: () => (s) => {
-        if (!s) return;
-        const antes = s.trabalhos ?? [], depois = aoReabrir(antes, Date.now());
-        for (const t of depois) if (!antes.includes(t)) s.salvarTrabalho(t);
-        // Receita ou ritual que veio estragado do arquivo sai da lista em vez de quebrar a tela.
-        const receitas = (s.receitas ?? []).map(normReceita).filter((r): r is Receita => !!r), rituais = (s.rituais ?? []).map(normRitual).filter((r): r is Ritual => !!r);
-        if (JSON.stringify([receitas, rituais]) !== JSON.stringify([s.receitas, s.rituais])) useTrama.setState({ receitas, rituais });
+      // O que veio do arquivo é conferido aqui, antes de virar o estado do app: nada é regravado durante a abertura, e
+      // nenhuma tela chega a ver um dado estragado.
+      merge: (guardado, atual) => {
+        const g = (guardado ?? {}) as Partial<State>;
+        const lista = <T,>(v: unknown, senao: T[]): T[] => (Array.isArray(v) ? (v as T[]).filter((x) => x && typeof x === 'object') : senao);
+        return {
+          ...atual, ...g,
+          // Trabalho de novelo que estava no meio quando o app fechou (as regras estão em reabrir.ts).
+          trabalhos: aoReabrir(lista(g.trabalhos, atual.trabalhos), Date.now()),
+          // Receita ou ritual que veio estragado sai da lista em vez de quebrar a tela.
+          receitas: lista<Receita>(g.receitas, atual.receitas).map(normReceita).filter((r): r is Receita => !!r),
+          rituais: lista<Ritual>(g.rituais, atual.rituais).map(normRitual).filter((r): r is Ritual => !!r),
+        };
       },
     },
   ),

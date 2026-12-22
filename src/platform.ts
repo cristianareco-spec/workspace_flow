@@ -244,6 +244,8 @@ type Bridge = {
     limites?: () => Promise<Partial<Record<AgentId, LimiteIa>>>;
     abort: (id: string) => void;
     onDelta: (cb: (id: string, delta: string) => void) => () => void;
+    /** O total que o trabalho de novelo já gastou, enquanto ele anda (0.42). Hoje só o Claude Code avisa no meio. */
+    onGasto?: (cb: (id: string, uso: import('./data/gasto').Uso, /** Vai continuar trabalhando depois desta volta. */ segue: boolean) => void) => () => void;
     mcpList: () => Promise<McpServer[]>;
     mcpSave: (list: McpServer[]) => Promise<boolean>;
   };

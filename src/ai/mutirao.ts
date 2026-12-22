@@ -68,11 +68,11 @@ async function conversar<T>(filho: Trabalho, contexto: string | undefined, op: O
   const t = await executar(filho, contexto, { ...op, saida });
   const base = { tokens: t.usados.tokens, passos: t.usados.passos }, v = valor();
   // O que já foi entregue e aceito vale, mesmo que a conversa tenha caído logo depois.
-  if (v !== undefined && saida.fim !== 'parado') return { ...base, valor: v };
+  if (v !== undefined && saida.fim !== 'parado') return { ...base, valor: v, leuDeFora: saida.leuDeFora };
   if (saida.fim === 'parado') return { ...base, erro: 'Parado por você.', parado: true };
   if (saida.fim === 'falhou') return { ...base, erro: t.resposta ?? 'Falhou sem dizer o motivo.', volta: await voltaDoLimite(t) };
   const x = semValor(t);
-  return typeof x === 'string' ? { ...base, erro: x } : { ...base, valor: x };
+  return typeof x === 'string' ? { ...base, erro: x } : { ...base, valor: x, leuDeFora: saida.leuDeFora };
 }
 const filhoDe = (raiz: Trabalho, id: string, quem: string, pedido: string, x: Partial<Trabalho> = {}): Trabalho => ({ id, novelo: quem, espaco: raiz.espaco, pedido, status: 'rodando', inicio: Date.now(), passos: [], usados: { passos: 0, tokens: 0 }, reg: {}, pai: raiz.id, ...x });
 
@@ -113,7 +113,7 @@ export const mutiroes = criarMotor({
     const fim = saida.encerrou ? 'limite' as const : saida.fim === 'falhou' ? 'falhou' as const : saida.fim === 'parado' ? 'parado' as const : 'concluido' as const;
     return {
       fim, tokens: t.usados.tokens, passos: t.usados.passos, problemas: [], resumo: t.resposta, ids, leuDeFora: saida.leuDeFora,
-      ...(fim === 'limite' ? { erro: saida.encerrou } : fim === 'falhou' ? { erro: t.resposta, volta: await voltaDoLimite(t) } : {}),
+      ...(fim === 'limite' ? { erro: saida.encerrou, porque: saida.porque } : fim === 'falhou' ? { erro: t.resposta, volta: await voltaDoLimite(t) } : {}),
     };
   },
   conferir: (raiz, tar) => conferirTarefa(tar, entregueDe(raiz, tar)),

@@ -128,9 +128,12 @@ Um mutirão é um **trabalho comum** com um plano dentro. Cada tarefa é um trab
 | Limite da assinatura | pausa e volta sozinho quando o limite renova |
 | Conta desconectada ou chave recusada | pausa e pede para você resolver |
 | A conferência achou erro | a mesma tarefa volta para conserto, até 2 vezes. Se ainda faltar algo, a entrega diz o que falta |
+| O conserto não deu certo | a tarefa entra na entrega com a ressalva do que falta. Quem já dependia dela segue |
 | O novelo repete a mesma ação | avisa na 3ª vez e encerra na 6ª |
 | A tarefa falhou de vez | quem dependia dela é pulado; o resto segue |
+| O orçamento acabou no meio | pausa. Com mais orçamento, a tarefa **termina o que falta**, sem refazer |
 | Você fechou o app | pausa; ao abrir, pergunta se continua |
+| O arquivo salvo tem algo estragado | só o que estragou sai; o resto da conta abre inteiro |
 
 ## Quantos ao mesmo tempo
 
@@ -149,7 +152,9 @@ Um mutirão é um **trabalho comum** com um plano dentro. Cada tarefa é um trab
 - Cada tarefa usa a trava do próprio novelo, e nunca mais poder do que o líder tem.
 - Apagar, código e sair para a internet continuam pedindo permissão. As perguntas de todos caem **numa caixa só**.
 - Texto lido de fora (site, documento) é tratado como dado, nunca como ordem, inclusive quando passa de um novelo para outro.
-- Orçamento do mutirão inteiro, mostrado antes de começar.
+- Se quem planejou leu algo de fora, a aprovação avisa, mostra o pedido inteiro de cada tarefa, e toda tarefa pergunta antes de mudar o quadro.
+- Perguntas ao mesmo tempo entram em fila: você responde uma de cada vez e nenhuma se perde.
+- Orçamento do mutirão inteiro, mostrado antes de começar. No Claude Code e na chave de API ele corta no meio da tarefa. O Codex e o Gemini só dizem o gasto no fim: neles, o corte vale entre uma tarefa e outra.
 - Um botão **Parar tudo**, sempre à vista.
 - Tudo local: sem servidor. Com o app fechado, nada roda; ao abrir, ele pergunta se continua.
 

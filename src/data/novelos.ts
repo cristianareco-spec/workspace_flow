@@ -64,6 +64,11 @@ export const RISCO: Record<string, Risco> = {
 export const FERR_PLANO = ['mostrar_plano', 'marcar_passo'];
 /** Entrega de um mutirão: quem planeja devolve o plano, quem confere devolve o parecer. */
 export const FERR_ENTREGA = ['entregar_plano', 'dar_parecer'] as const;
+/**
+ * Ferramentas da casa: mostrar e marcar o plano, ver a ficha dos campos e entregar. Não são trabalho no quadro, então
+ * não gastam passo nem esbarram no limite: senão marcar o plano direitinho faria uma tarefa pronta parecer que falhou.
+ */
+export const daCasa = (f: string) => FERR_PLANO.includes(f) || (FERR_ENTREGA as readonly string[]).includes(f) || f === 'ver_campos';
 
 export type OficioId = 'proprio' | 'despachante' | 'corretor' | 'garimpeiro' | 'mestre' | 'fiscal' | 'plantonista';
 export type Oficio = { id: OficioId; nome: string; faz: string; ferramentas: string[]; avatar: Avatar; pronto: boolean; sistema: string; exemplos: string[] };
@@ -353,8 +358,9 @@ export function decidir(n: Novelo, est: EstadoTrabalho, ferramenta: string, args
   const risco = Object.hasOwn(RISCO, ferramenta) ? RISCO[ferramenta] : undefined;
   if (!risco) return { acao: 'negar', motivo: `A ferramenta "${ferramenta}" não existe no trama.`, risco: 'desconhecido' };
   if (!ferramentasDe(n).includes(ferramenta)) return { acao: 'negar', motivo: `O contrato de ${n.nome} não libera "${ferramenta}".`, risco };
-  if (est.passos > n.maxPassos) return { acao: 'negar', motivo: `O orçamento de ${n.maxPassos} passos acabou.`, risco };
-  if (est.tokens > n.maxTokens) return { acao: 'negar', motivo: `O orçamento de ${n.maxTokens.toLocaleString('pt-BR')} tokens acabou.`, risco };
+  const livre = daCasa(ferramenta);
+  if (!livre && est.passos > n.maxPassos) return { acao: 'negar', motivo: `O orçamento de ${n.maxPassos} passos acabou.`, risco };
+  if (!livre && est.tokens > n.maxTokens) return { acao: 'negar', motivo: `O orçamento de ${n.maxTokens.toLocaleString('pt-BR')} tokens acabou.`, risco };
   const esp = espacoDe(args);
   const liberados = new Set([chamadoEm, ...n.espacos].filter(Boolean));
   const tudo = n.espacos.includes(TODO_TRAMA);
@@ -463,7 +469,8 @@ export function desfazer(boards: Record<string, Board | undefined>, reg: Registr
   const out: Record<string, Pick<Board, 'nodes' | 'edges'>> = {};
   const mantidos: string[] = [];
   for (const [k, q] of Object.entries(reg)) {
-    const b = boards[k] ?? { nodes: [], edges: [] };
+    const b = boards[k];
+    if (!b) continue; // o espaço foi apagado: não há onde desfazer, e recriar o quadro deixaria um espaço fantasma
     const porId = new Map(b.nodes.map((n) => [n.id, n]));
     const tirar = new Set<string>();
     const trocar = new Map<string, TramaNode>();
@@ -479,6 +486,10 @@ export function desfazer(boards: Record<string, Board | undefined>, reg: Registr
     }
     // Um elemento criado pelo novelo que ganhou um filho que fica (posto por você, ou que você mexeu) também fica:
     // desfazer nunca leva junto o que é seu.
+    // O mesmo vale para o que volta a ser filho dele: o seu card estava ali quando o novelo o moveu ou apagou.
+    const guardar = (id?: string) => { if (id && tirar.delete(id)) mantidos.push(id); };
+    for (const n of trocar.values()) guardar(n.parentId);
+    for (const n of voltar) guardar(n.parentId);
     let mudou = true;
     while (mudou) { mudou = false; for (const n of b.nodes) if (n.parentId && tirar.has(n.parentId) && !tirar.has(n.id)) { tirar.delete(n.parentId); mantidos.push(n.parentId); mudou = true; } }
     let nodes = b.nodes.filter((n) => !tirar.has(n.id)).map((n) => trocar.get(n.id) ?? n);
@@ -575,16 +586,18 @@ export function aparar(trabalhos: Trabalho[]): Trabalho[] {
   const raizDe = (x: Trabalho) => { let r = x; for (let i = 0; i < 8 && r.pai && porId.has(r.pai); i++) r = porId.get(r.pai)!; return r; };
   const entregas = new Map<Trabalho, Trabalho[]>();
   for (const x of t) { const r = raizDe(x), l = entregas.get(r); if (l) l.push(x); else entregas.set(r, [x]); }
-  // A entrega vale a idade da raiz e fica (ou sai) inteira. A que ainda trabalha nunca sai.
+  // A entrega vale a idade da raiz e fica (ou sai) inteira. A que ainda trabalha ou espera a sua revisão nunca sai:
+  // sem ela na lista, não haveria como aprovar nem desfazer o que está no quadro.
+  const presa = (s: StatusTrabalho) => andando(s) || s === 'revisao';
   const lista = [...entregas].sort(([a], [b]) => b.inicio - a.inicio);
-  let k = lista.reduce((s, [r, l]) => s + (andando(r.status) ? l.length : 0), 0), cheio = false;
+  let k = lista.reduce((s, [r, l]) => s + (presa(r.status) ? l.length : 0), 0);
   const out: Trabalho[] = [];
   lista.forEach(([r, l], i) => {
-    if (!andando(r.status)) {
-      if (cheio || (k > 0 && k + l.length > 80)) { cheio = true; return; }
+    if (!presa(r.status)) {
+      if (k > 0 && k + l.length > 80) return;
       k += l.length;
     }
-    const comReg = i < 12 || andando(r.status) || r.status === 'revisao';
+    const comReg = i < 12 || presa(r.status);
     for (const x of l) {
       if (comReg || andando(x.status) || x.status === 'revisao') { out.push(x); continue; }
       const { regTudo: _r, ...resto } = x; void _r;

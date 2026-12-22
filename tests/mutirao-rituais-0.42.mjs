@@ -54,7 +54,7 @@ ok(olharRituais([R()], { ...com(mundo(), ca), trabalhos: [tb('raiz', 'aprovado',
 const meu = (s) => tb('m' + Math.random(), s, { mutirao: { ritual: 'ri', fase: s === 'revisao' ? 'fim' : 'rodando', tarefas: [] } });
 ok(/ainda não terminou/.test(olharRituais([R()], { ...w1, trabalhos: [meu('esperando')] }).esperando.ri), 'um de cada vez por ritual');
 ok(olharRituais([R()], { ...w1, trabalhos: [meu('revisao')] }).comecar.length === 1 && /esperam a sua revisão/.test(olharRituais([R()], { ...w1, trabalhos: Array.from({ length: MAX_ESPERANDO }, () => meu('revisao')) }).esperando.ri), 'não empilha entregas sem revisão');
-const cheio = { ...R({ porDia: 2 }), historico: [1, 2].map(() => ({ em: T0, o: 'começou', texto: '' })) };
+const cheio = [1, 2].reduce((r, k) => anotarRitual(r, { k: 'z' + k, em: T0, agora: T0, o: 'começou', texto: '' }), R({ porDia: 2 }));
 ok(/limite/.test(olharRituais([cheio], w1).esperando.ri) && olharRituais([cheio], { ...w1, agora: T0 + 86400000 }).comecar.length === 1, 'limite por dia, e amanhã volta');
 
 /* Dia e hora */
@@ -93,6 +93,23 @@ ok(muito.feitos.length === 500 && muito.historico.length === 40 && muito.desde =
 ok(!acontecimentos(muito, com(mundo(), card('k5', 'f1', T0 + 15))).length, 'e o que saiu dela não dispara de novo');
 const l = ligarRitual({ ...feito, ligado: false }, true, T0 + 500);
 ok(l.ligado && l.desde === T0 + 500 && !olharRituais([l], w1).comecar.length, 'ligar de novo não puxa o que já estava lá');
+
+/* O limite por dia conta de verdade, mesmo com muita coisa no histórico. */
+{
+  let t = new Date(2026, 11, 22, 1).getTime(), rit = R({ porDia: 50, desde: t }), k = 0;
+  for (let i = 0; i < 120; i++) {
+    t += 60000;
+    // A cada vez, um card de verdade e outro que um ritual moveu (este só entra no histórico como "pulou").
+    const c = card('d' + i, 'f1', t), q = card('q' + i, 'f1', t);
+    const p = olharRituais([rit], { ...com(mundo(), c, q), agora: t, trabalhos: [tb('x', 'aprovado', { mutirao: { ritual: 'ri', fase: 'fim', tarefas: [] }, reg: moveu(q) })] });
+    for (const x of p.pular) rit = anotarRitual(rit, { ...x, agora: t });
+    for (const x of p.comecar) { k++; rit = anotarRitual(rit, { ...x, agora: t, o: 'começou' }); }
+    if (i === 60) rit = normRitual(JSON.parse(JSON.stringify(mudarRitual(rit, { ...rit, gatilho: { ...rit.gatilho, fase: 'f2' } }, t)))), rit = mudarRitual(rit, { ...rit, gatilho: { ...rit.gatilho, fase: 'f1' } }, t);
+  }
+  ok(k === 50, 'limite de 50 por dia, nem fechando nem mexendo no gatilho: rodou ' + k);
+  t += 86400000;
+  ok(olharRituais([rit], { ...com(mundo(), card('novo', 'f1', t)), agora: t, trabalhos: [] }).comecar.length === 1, 'no dia seguinte volta');
+}
 
 /* Sorteio: cards andando, app fechando, trabalhos acabando. Nunca duas vezes, nunca por ritual, nunca além do limite. */
 let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);

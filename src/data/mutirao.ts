@@ -44,6 +44,8 @@ export type Tarefa = {
   trabalhos: string[];
   /** O que a conferência ou o Fiscal pediu para arrumar: a próxima vez continua de onde está. */
   consertar?: string[]; consertos?: number;
+  /** O orçamento acabou no meio dela: a próxima vez termina o que falta, sem refazer. */
+  continuar?: true;
   /** A próxima vez começa limpa: o que a tentativa interrompida deixou é desfeito antes. */
   recomecar?: true;
   /** Ficou pronta, mas com isto por arrumar (a pessoa decide). */
@@ -65,10 +67,12 @@ export type Mutirao = {
   receita?: { id: string; versao: number }; ritual?: string;
   /** O que aconteceu para este trabalho começar (o card que chegou, por exemplo). Vai junto de cada tarefa. */
   contexto?: string;
+  /** Quem montou o plano leu conteúdo de fora: um pedido do plano pode ter vindo de lá, então toda tarefa começa com a trava ligada. */
+  leuDeFora?: true;
 };
 
-const txt = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, n);
-const linha = (v: unknown, n: number) => txt(v, n * 2).replace(/\s+/g, ' ').slice(0, n);
+const txt = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, n).trimEnd();
+const linha = (v: unknown, n: number) => txt(v, n * 2).replace(/\s+/g, ' ').slice(0, n).trimEnd();
 const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const num = (v: unknown, a: number, b: number, d: number) => { const x = Math.round(Number(v)); return v != null && v !== '' && Number.isFinite(x) ? Math.max(a, Math.min(b, x)) : d; };
 /** Compara nomes escritos por gente: sem acento, sem maiúscula, sem espaço sobrando. */
@@ -216,7 +220,8 @@ const trocar = (m: Mutirao, id: string, f: (t: Tarefa) => Tarefa): Mutirao => ({
 
 export function comecou(m: Mutirao, id: string, trabalho: string, _agora: number): Mutirao {
   void _agora;
-  return trocar(m, id, (t) => ({ ...t, estado: 'fazendo', trabalho, trabalhos: [...t.trabalhos, trabalho], depoisDe: undefined, recomecar: undefined, motivo: undefined }));
+  // Recomeçar limpo: o que a tentativa anterior deixou já saiu do quadro, então não se fala mais dele.
+  return trocar(m, id, (t) => ({ ...t, ...(t.recomecar ? { ids: undefined, resumo: undefined } : {}), estado: 'fazendo', trabalho, trabalhos: [...t.trabalhos, trabalho], depoisDe: undefined, recomecar: undefined, motivo: undefined }));
 }
 
 export type TipoErro = 'passageiro' | 'limite' | 'conta' | 'definitivo';
@@ -233,8 +238,8 @@ export function classificarErro(erro: string): TipoErro {
 }
 
 export type FimDeTarefa = {
-  /** `limite` = acabou o limite de passos ou de tokens do novelo antes do fim. */
-  fim: 'concluido' | 'falhou' | 'parado' | 'limite';
+  /** `limite` = acabou o limite do novelo antes do fim. `orcamento` = o que acabou foi a sobra do mutirão: a tarefa não tem culpa. */
+  fim: 'concluido' | 'falhou' | 'parado' | 'limite' | 'orcamento';
   tokens: number;
   /** O que a conferência sem IA achou de errado. */
   problemas: string[];
@@ -249,26 +254,36 @@ export function terminou(m: Mutirao, id: string, f: FimDeTarefa, agora: number):
   let out: Mutirao = { ...m, usados: m.usados + Math.max(0, Math.round(f.tokens) || 0) };
   const contou = { resumo: txt(f.resumo, 2000) || t.resumo, ids: f.ids?.length ? [...new Set([...(t.ids ?? []), ...f.ids])].slice(0, 60) : t.ids, leuDeFora: f.leuDeFora || t.leuDeFora ? (true as const) : undefined };
   const muda = (x: Partial<Tarefa>) => { out = trocar(out, id, (y) => ({ ...y, trabalho: undefined, ...contou, ...x })); };
-  const falha = (motivo: string) => { muda({ estado: 'falhou', motivo: linha(motivo, 300), consertar: undefined }); out = pular(out, id); };
+  /** A próxima vez aproveita o que já está no quadro (conserto ou continuação) ou começa limpa. */
+  const recomecar = t.consertar || t.continuar ? undefined : (true as const);
+  const falha = (motivo: string) => {
+    // Um conserto que não deu certo não apaga a tarefa, que já estava feita: entrega dizendo o que falta. Quem decide é a pessoa.
+    if (t.consertar?.length) { muda({ estado: 'pronta', tentativas: 0, consertar: undefined, consertos: undefined, ressalvas: t.consertar, motivo: linha(`O conserto não terminou: ${motivo}`, 300) }); return; }
+    muda({ estado: 'falhou', motivo: linha(motivo, 300), consertar: undefined, continuar: undefined }); out = pular(out, id);
+  };
 
   if (f.fim === 'concluido') {
     const problemas = f.problemas.map((p) => linha(p, 240)).filter(Boolean).slice(0, 8);
-    if (!problemas.length) muda({ estado: 'pronta', tentativas: 0, consertar: undefined, consertos: undefined, ressalvas: undefined, motivo: undefined });
-    else if ((t.consertos ?? 0) < MAX_CONSERTOS) muda({ estado: 'esperando', tentativas: 0, consertar: problemas, consertos: (t.consertos ?? 0) + 1 });
+    if (!problemas.length) muda({ estado: 'pronta', tentativas: 0, consertar: undefined, consertos: undefined, continuar: undefined, ressalvas: undefined, motivo: undefined });
+    else if ((t.consertos ?? 0) < MAX_CONSERTOS) muda({ estado: 'esperando', tentativas: 0, consertar: problemas, continuar: undefined, consertos: (t.consertos ?? 0) + 1 });
     // Não consertou: entrega mesmo assim, dizendo o que falta. Quem decide é a pessoa.
-    else muda({ estado: 'pronta', tentativas: 0, consertar: undefined, consertos: undefined, ressalvas: problemas });
+    else muda({ estado: 'pronta', tentativas: 0, consertar: undefined, consertos: undefined, continuar: undefined, ressalvas: problemas });
   } else if (f.fim === 'parado') falha('Parada por você.');
-  else if (f.fim === 'limite') falha(f.erro || 'O limite do novelo acabou antes do fim.');
+  else if (f.fim === 'orcamento') {
+    // O que já está no quadro custou caro: com mais orçamento, continua dali em vez de refazer.
+    muda({ estado: 'esperando', tentativas: 0, ...(t.consertar ? {} : contou.ids?.length ? { continuar: true as const } : { recomecar: true as const }) });
+    if (!out.pausa || out.pausa.motivo === 'voce') out = { ...out, pausa: { motivo: 'orcamento' } };
+  } else if (f.fim === 'limite') falha(f.erro || 'O limite do novelo acabou antes do fim.');
   else {
     const tipo = classificarErro(f.erro ?? '');
     if (tipo === 'definitivo') falha(f.erro || 'Falhou sem dizer o motivo.');
     else if (tipo === 'passageiro') {
       const k = t.tentativas + 1;
       if (k >= MAX_TENTATIVAS) { muda({ tentativas: k }); falha(`Tentei ${k} vezes: ${f.erro}`); }
-      else muda({ estado: 'esperando', tentativas: k, depoisDe: agora + ESPERAS_MS[Math.min(k - 1, ESPERAS_MS.length - 1)], recomecar: t.consertar ? undefined : true, motivo: linha(f.erro, 300) });
+      else muda({ estado: 'esperando', tentativas: k, depoisDe: agora + ESPERAS_MS[Math.min(k - 1, ESPERAS_MS.length - 1)], recomecar, motivo: linha(f.erro, 300) });
     } else {
       // Assinatura no limite ou IA desconectada: não é culpa da tarefa. Tudo para e espera, sem gastar tentativa.
-      muda({ estado: 'esperando', recomecar: t.consertar ? undefined : true });
+      muda({ estado: 'esperando', recomecar });
       if (!out.pausa) out = { ...out, pausa: semVazio({ motivo: tipo, volta: f.volta, detalhe: linha(f.erro, 300) || undefined }) };
     }
   }
@@ -276,7 +291,7 @@ export function terminou(m: Mutirao, id: string, f: FimDeTarefa, agora: number):
 }
 
 /** Orçamento gasto e ainda há o que fazer: pausa para a pessoa decidir (nunca passa do combinado em silêncio). */
-function semOrcamento(m: Mutirao): Mutirao {
+export function semOrcamento(m: Mutirao): Mutirao {
   if (m.pausa || m.fase !== 'rodando' || situacao(m) === 'acabou') return m;
   return faltaPara(m) < MIN_POR_TAREFA ? { ...m, pausa: { motivo: 'orcamento' } } : m;
 }
@@ -287,17 +302,24 @@ function pular(m: Mutirao, id: string): Mutirao {
   return { ...m, tarefas: m.tarefas.map((t) => (deps.has(t.id) && t.estado === 'esperando' ? semVazio({ ...t, estado: 'pulada' as const, motivo: `Dependia de "${nome}", que não deu certo.`, consertar: undefined, depoisDe: undefined }) : t)) };
 }
 
-/** A pessoa mandou tentar de novo uma tarefa que falhou: ela e as que foram puladas por causa dela voltam. */
+/**
+ * A pessoa mandou tentar de novo: a que falhou recomeça limpa, e as que foram puladas por causa dela voltam. A que
+ * ficou pronta com algo por arrumar volta só para o conserto.
+ */
 export function repetir(m: Mutirao, id: string): Mutirao {
   const t = m.tarefas.find((x) => x.id === id);
+  if (t?.estado === 'pronta' && t.ressalvas?.length) return { ...m, fase: 'rodando', tarefas: m.tarefas.map((x) => (x.id === id ? semVazio({ ...x, estado: 'esperando' as const, consertar: x.ressalvas, consertos: undefined, ressalvas: undefined, motivo: undefined }) : x)) };
   if (!t || (t.estado !== 'falhou' && t.estado !== 'pulada')) return m;
-  // Repetir uma pulada só faz sentido repetindo a que travou ela.
-  const travou = t.estado === 'pulada' ? m.tarefas.filter((x) => x.estado === 'falhou' && dependentes(m.tarefas, x.id).has(id)).map((x) => x.id) : [id];
-  const volta = new Set(travou);
-  for (const x of travou) for (const d of dependentes(m.tarefas, x)) volta.add(d);
-  const limpa = (x: Tarefa) => semVazio({ ...x, estado: 'esperando' as const, tentativas: 0, motivo: undefined, depoisDe: undefined, consertos: undefined, ...(x.estado === 'falhou' ? { recomecar: true as const } : {}) });
-  const semVoltar = (x: Tarefa) => x.depende.some((d) => { const y = m.tarefas.find((z) => z.id === d); return y?.estado === 'falhou' && !volta.has(d); });
-  return { ...m, fase: 'rodando', tarefas: m.tarefas.map((x) => (volta.has(x.id) && (x.estado === 'falhou' || (x.estado === 'pulada' && !semVoltar(x))) ? limpa(x) : x)) };
+  const de = new Map(m.tarefas.map((x) => [x.id, x])), naoFoi = (x?: Tarefa) => x?.estado === 'falhou' || x?.estado === 'pulada';
+  // Voltam: ela, o que ela precisa e não ficou pronto, e o que foi pulado por causa delas.
+  const precisa = new Set<string>(), subir = (x: string) => { if (precisa.has(x) || !naoFoi(de.get(x))) return; precisa.add(x); de.get(x)!.depende.forEach(subir); };
+  subir(id);
+  const volta = new Set(precisa);
+  for (const x of precisa) for (const d of dependentes(m.tarefas, x)) if (de.get(d)?.estado === 'pulada') volta.add(d);
+  // Quem ainda depende de outra que não foi (e não volta agora) continua fora: senão esperaria para sempre.
+  for (let mudou = true; mudou;) { mudou = false; for (const x of volta) if (de.get(x)!.depende.some((d) => naoFoi(de.get(d)) && !volta.has(d))) { volta.delete(x); mudou = true; } }
+  const limpa = (x: Tarefa) => semVazio({ ...x, estado: 'esperando' as const, tentativas: 0, motivo: undefined, depoisDe: undefined, consertos: undefined, continuar: undefined, ...(x.estado === 'falhou' ? { recomecar: true as const } : {}) });
+  return { ...m, fase: 'rodando', tarefas: m.tarefas.map((x) => (volta.has(x.id) ? limpa(x) : x)) };
 }
 
 /** Parar tudo: o que está na fila sai dela; o que está rodando termina parado (quem manda parar é o motor). */
@@ -307,7 +329,8 @@ export function pararTudo(m: Mutirao): Mutirao {
   return { ...resto, parado: true, tarefas: m.tarefas.map((t) => (t.estado === 'esperando' ? semVazio({ ...t, estado: 'pulada' as const, motivo: 'Você parou antes de começar.', consertar: undefined, depoisDe: undefined, recomecar: undefined }) : t)) };
 }
 
-export function pausar(m: Mutirao, p: Pausa): Mutirao { return m.pausa ? m : { ...m, pausa: semVazio({ ...p }) }; }
+/** A pausa da pessoa vale mais que a espera da assinatura (que voltaria sozinha). As outras já esperam por ela. */
+export function pausar(m: Mutirao, p: Pausa): Mutirao { return m.pausa && !(p.motivo === 'voce' && m.pausa.motivo === 'limite') ? m : { ...m, pausa: semVazio({ ...p }) }; }
 /** Continua. Com mais orçamento, se a pessoa deu. */
 export function continuar(m: Mutirao, orcamento?: number): Mutirao {
   const o = orcamento == null ? m.orcamento : num(orcamento, ORCAMENTO.min, ORCAMENTO.max, m.orcamento);
@@ -324,7 +347,7 @@ export function interromper(m: Mutirao, gastos: Record<string, number>): Mutirao
   if (!vivas.length && (m.pausa || m.fase === 'fim' || m.fase === 'aprovar')) return m;
   return {
     ...m, usados: m.usados + vivas.reduce((s, t) => s + (gastos[t.trabalho ?? ''] ?? 0), 0),
-    tarefas: m.tarefas.map((t) => (t.estado === 'fazendo' ? semVazio({ ...t, estado: 'esperando' as const, trabalho: undefined, recomecar: t.consertar ? undefined : (true as const) }) : t)),
+    tarefas: m.tarefas.map((t) => (t.estado === 'fazendo' ? semVazio({ ...t, estado: 'esperando' as const, trabalho: undefined, recomecar: t.consertar || t.continuar ? undefined : (true as const) }) : t)),
     pausa: m.pausa ?? { motivo: 'fechou' },
   };
 }
@@ -334,7 +357,7 @@ export function corrigir(m: Mutirao, ajustes: { tarefa: string; motivo: string }
   const por = new Map<string, string[]>();
   for (const a of ajustes) if (m.tarefas.some((t) => t.id === a.tarefa && t.estado === 'pronta') && linha(a.motivo, 300)) por.set(a.tarefa, [...(por.get(a.tarefa) ?? []), linha(a.motivo, 300)]);
   if (!por.size) return m;
-  return { ...m, fase: 'rodando', rodada: m.rodada + 1, tarefas: m.tarefas.map((t) => (por.has(t.id) ? semVazio({ ...t, estado: 'esperando' as const, consertar: por.get(t.id), consertos: undefined, ressalvas: undefined }) : t)) };
+  return { ...m, fase: 'rodando', rodada: m.rodada + 1, tarefas: m.tarefas.map((t) => (por.has(t.id) ? semVazio({ ...t, estado: 'esperando' as const, consertar: por.get(t.id), consertos: undefined, ressalvas: undefined, motivo: undefined }) : t)) };
 }
 
 /* ---------- O que cada tarefa recebe ---------- */
@@ -368,6 +391,7 @@ export function contextoDaTarefa(m: Mutirao, t: Tarefa, onde: string, jaFeito = 
     resultadosPara(m, t).texto,
     jaFeito,
     t.pronto ? `Está pronto quando: ${t.pronto}` : '',
+    t.continuar && !t.consertar ? `Você já começou esta tarefa e o orçamento acabou no meio. Veja o que já está no quadro e termine só o que falta, sem refazer.${t.ids?.length ? `\nO que já foi feito está nestes elementos: ${t.ids.slice(0, 40).join(', ')}` : ''}` : '',
     t.consertar?.length ? `Esta tarefa já foi feita, mas a conferência achou o que arrumar. Leia o que está no quadro e conserte só isto, sem refazer o resto:\n${t.consertar.map((x) => `- ${x}`).join('\n')}${t.ids?.length ? `\nO que já foi feito está nestes elementos: ${t.ids.slice(0, 40).join(', ')}` : ''}` : '',
     'Termine com um relatório de até 5 linhas: o que fez, o que achou e o que faltou. O que for longo, deixe no quadro.',
   ].filter(Boolean).join('\n\n');
@@ -489,8 +513,9 @@ export function perguntaDo(m: Mutirao, novelos: Pick<Novelo, 'id' | 'nome'>[]): 
   if (m.fase === 'aprovar') {
     const nome = (id: string) => novelos.find((n) => n.id === id)?.nome ?? '?', num1 = (id: string) => m.tarefas.findIndex((t) => t.id === id) + 1;
     return {
-      texto: `O plano ficou com ${plural(m.tarefas.length, 'tarefa', 'tarefas')}. Posso começar?`, ferramenta: 'aprovar_plano',
-      detalhe: m.tarefas.map((t, i) => `${i + 1}. ${t.titulo} (${nome(t.novelo)})${t.depende.length ? `, depois de ${t.depende.map(num1).join(' e ')}` : ''}`).join('\n'),
+      texto: `O plano ficou com ${plural(m.tarefas.length, 'tarefa', 'tarefas')}. ${m.leuDeFora ? 'Quem montou leu conteúdo de fora: confira os pedidos. ' : ''}Posso começar?`, ferramenta: 'aprovar_plano',
+      // O pedido vai inteiro: é ele que o novelo cumpre, e só aprova de verdade quem pode ler.
+      detalhe: m.tarefas.map((t, i) => `${i + 1}. ${t.titulo} (${nome(t.novelo)})${t.depende.length ? `, depois de ${t.depende.map(num1).join(' e ')}` : ''}\n${t.pedido}`).join('\n\n'),
     };
   }
   if (!m.pausa || m.fase === 'fim') return undefined;
@@ -504,7 +529,7 @@ const DIZ: Record<EstadoTarefa, string> = { esperando: 'ainda na fila', fazendo:
 export function relatorioDoMutirao(m: Mutirao, novelos: Pick<Novelo, 'id' | 'nome'>[]): string {
   const k = m.tarefas.filter((t) => t.estado === 'pronta').length;
   const nome = (id: string) => novelos.find((n) => n.id === id)?.nome ?? 'novelo dispensado';
-  const linhas = m.tarefas.map((t) => `- ${t.titulo} (${nome(t.novelo)}): ${DIZ[t.estado]}.${t.estado === 'pronta' ? (t.ressalvas?.length ? ` Falta arrumar: ${t.ressalvas.join(' ')}` : '') : t.motivo ? ` ${t.motivo}` : ''}`);
+  const linhas = m.tarefas.map((t) => `- ${t.titulo} (${nome(t.novelo)}): ${DIZ[t.estado]}.${t.estado === 'pronta' ? (t.ressalvas?.length ? ` Falta arrumar: ${t.ressalvas.join(' ')}${t.motivo ? ` ${t.motivo}` : ''}` : '') : t.motivo ? ` ${t.motivo}` : ''}`);
   return [`${k} de ${m.tarefas.length} ${m.tarefas.length === 1 ? 'tarefa pronta' : 'tarefas prontas'}.`, ...linhas].join('\n');
 }
 
@@ -544,7 +569,7 @@ export function normTarefa(t0: unknown): Tarefa | null {
     pronto: txt(t.pronto, 400) || undefined, conferir: lista(t.conferir).map(normChecagem).filter((x): x is Checagem => !!x).slice(0, 6),
     estado: ESTADOS.find((e) => e === t.estado) ?? 'esperando', tentativas: num(t.tentativas, 0, 99, 0), depoisDe: hora(t.depoisDe), trabalho: linha(t.trabalho, 60) || undefined,
     trabalhos: lista(t.trabalhos).map((x) => linha(x, 60)).filter(Boolean).slice(-20), consertar: textos(t.consertar, 300, 8), consertos: num(t.consertos, 0, 99, 0) || undefined,
-    recomecar: t.recomecar === true || undefined, ressalvas: textos(t.ressalvas, 300, 8), motivo: linha(t.motivo, 300) || undefined,
+    continuar: t.continuar === true || undefined, recomecar: t.recomecar === true || undefined, ressalvas: textos(t.ressalvas, 300, 8), motivo: linha(t.motivo, 300) || undefined,
     resumo: txt(t.resumo, 2000) || undefined, ids: textos(t.ids, 60, 60), leuDeFora: t.leuDeFora === true || undefined,
   } as Tarefa);
 }
@@ -560,6 +585,6 @@ export function normMutirao(m0: unknown): Mutirao | null {
   return semVazio({
     fase: FASES.find((f) => f === m.fase) ?? 'fim', objetivo: txt(m.objetivo, 4000), lider: linha(m.lider, 60), participantes: lista(m.participantes).map((x) => linha(x, 60)).filter(Boolean).slice(0, 12), fiscal: linha(m.fiscal, 60) || undefined,
     orcamento: num(m.orcamento, ORCAMENTO.min, ORCAMENTO.max, ORCAMENTO.padrao), usados: num(m.usados, 0, Number.MAX_SAFE_INTEGER, 0), tarefas, rodada: num(m.rodada, 0, 9, 0),
-    parado: m.parado === true || undefined, pausa: motivo ? semVazio({ motivo, volta: hora(p!.volta), detalhe: linha(p!.detalhe, 300) || undefined }) : undefined, receita: rec && linha(rec.id, 60) ? { id: linha(rec.id, 60), versao: num(rec.versao, 0, 1e9, 0) } : undefined, contexto: txt(m.contexto, 1000) || undefined, ritual: linha(m.ritual, 60) || undefined,
+    parado: m.parado === true || undefined, pausa: motivo ? semVazio({ motivo, volta: hora(p!.volta), detalhe: linha(p!.detalhe, 300) || undefined }) : undefined, receita: rec && linha(rec.id, 60) ? { id: linha(rec.id, 60), versao: num(rec.versao, 0, 1e9, 0) } : undefined, contexto: txt(m.contexto, 1000) || undefined, leuDeFora: m.leuDeFora === true || undefined, ritual: linha(m.ritual, 60) || undefined,
   } as Mutirao);
 }

@@ -24,8 +24,8 @@ export type Receita = {
   gastos: number[];
 };
 
-const txt = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, n);
-const linha = (v: unknown, n: number) => txt(v, n * 2).replace(/\s+/g, ' ').slice(0, n);
+const txt = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, n).trimEnd();
+const linha = (v: unknown, n: number) => txt(v, n * 2).replace(/\s+/g, ' ').slice(0, n).trimEnd();
 const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 function semVazio<T extends object>(o: T): T { for (const k of Object.keys(o) as (keyof T)[]) if (o[k] === undefined) delete o[k]; return o; }
 

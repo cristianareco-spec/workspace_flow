@@ -19,7 +19,8 @@ const { spawn, execFile } = require('node:child_process');
 const { ipcMain, dialog } = require('electron');
 const { CHAT_SYSTEM } = require('./tools.cjs');
 const { ferramentasDoNovelo, sistemaNovelo } = require('./tools-novelo.cjs');
-const { gastoDoAgente } = require('./gasto.cjs');
+const { medidor } = require('./gasto.cjs');
+const { leitor } = require('./leitura.cjs');
 const { acharPrograma, envComPath, definirEscolhidos } = require('./caminhos.cjs');
 
 const WIN = process.platform === 'win32';
@@ -333,19 +334,21 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...opLaunch });
     running.set(req.id, child);
     const send = (d) => { const w = getMain(); if (d && w && !w.isDestroyed()) w.webContents.send('agents:delta', req.id, d); };
-    let buf = '', text = '', usage = '', errText = '', limite = null, gasto = null, deuErro = false;
+    let buf = '', text = '', usage = '', limite = null;
+    const leu = leitor(req.agent, a.name), conta = medidor(req.agent);
     const onLine = (line) => {
       let o;
       try { o = JSON.parse(line); } catch { return; }
       const lim = req.agent === 'claude' ? limiteClaude(o) : req.agent === 'codex' ? limiteCodex(o) : null;
       if (lim) { limite = lim; gravarLimite(req.agent, lim); }
-      gasto = gastoDoAgente(req.agent, o) ?? gasto;
+      leu.linha(o);
+      // O gasto anda junto com o trabalho: quem coordena para o novelo assim que o orçamento acaba (0.42).
+      if (conta.linha(o) && nv) { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send('agents:gasto', req.id, conta.total(), conta.segue()); }
       // Claude Code
       if (o.type === 'stream_event' && o.event?.delta?.type === 'text_delta') { text += o.event.delta.text; send(o.event.delta.text); }
       if (o.type === 'result' && req.agent === 'claude') {
         // resultado com erro (sessão vencida, limite, etc.) não é resposta: vira aviso, sem custo
-        if (o.is_error) { deuErro = true; if (!text || nv) errText = String(o.result || 'Erro do Claude Code.'); }
-        else {
+        if (!o.is_error) {
           if (!text && o.result) { text = String(o.result); send(text); }
           if (o.total_cost_usd != null) usage = `custo estimado US$ ${Number(o.total_cost_usd).toFixed(4)} (descontado do seu plano)`;
         }
@@ -357,23 +360,19 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
         if (t) { text += (text ? '\n\n' : '') + t; send((text.length > t.length ? '\n\n' : '') + t); }
       }
       if (o.type === 'turn.completed' && o.usage) usage = `${o.usage.input_tokens ?? '?'} tokens de entrada · ${o.usage.output_tokens ?? '?'} de saída`;
-      if (o.type === 'error' || o.type === 'turn.failed') { deuErro = o.type === 'turn.failed' || deuErro; errText = String(o.message || o.error?.message || 'Erro do Codex.'); }
       // Gemini
       if (o.type === 'message' && o.role === 'assistant' && o.content) { text += o.content; send(o.content); }
       if (o.type === 'result' && req.agent === 'gemini' && o.stats) usage = `${o.stats.total_tokens ?? o.stats.totalTokens ?? '?'} tokens`;
     };
     child.stdout.on('data', (c) => { buf += c; let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); } });
-    child.stderr.on('data', (c) => { errText = (errText + c).slice(-2000); });
+    child.stderr.on('data', (c) => leu.stderr(c));
     child.stdin.end(prompt);
     try {
       const code = await new Promise((res, rej) => { child.on('error', rej); child.on('close', res); });
       if (buf.trim()) onLine(buf.trim());
-      // Trabalho de novelo que parou no meio (limite, erro ou queda do programa) não é entrega, mesmo com texto na tela (0.42).
-      if (nv ? deuErro || code !== 0 : !text) {
-        const why = errText.trim();
-        if (/log ?in|auth|credential|unauthori|401|expired/i.test(why)) respostasLogin.clear(); // a próxima leitura pergunta de novo
-        const erro = /log ?in|auth|credential|unauthori|401|expired/i.test(why) ? `${a.name}: ${/expired|refresh/i.test(why) ? 'a sua sessão venceu' : 'você ainda não entrou na sua conta'}. Clique em Entrar de novo e tente outra vez.`
-          : why ? `${a.name}: ${why.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 400)}` : `${a.name} terminou sem resposta (código ${code}).`;
+      const gasto = conta.total(), erro = leu.erro({ novelo: !!nv, codigo: code, texto: text });
+      if (erro) {
+        if (leu.faltaEntrar()) respostasLogin.clear(); // a próxima leitura pergunta de novo
         // Trabalho de novelo que falhou depois de gastar: o gasto volta junto com o erro (0.41).
         if (nv && gasto) return { text, usage, erro, gasto, ...(limite ? { limite } : {}) };
         throw new Error(erro);

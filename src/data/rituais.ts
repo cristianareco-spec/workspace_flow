@@ -38,6 +38,8 @@ export type Ritual = {
   /** Acontecimentos já tratados. */
   feitos: { k: string; em: number }[];
   historico: { em: number; o: FimDoRitual; texto: string; trabalho?: string }[];
+  /** Quantas vezes começou no dia. É contado à parte: o histórico é curto e guarda também o que foi pulado. */
+  rodou?: { dia: string; vezes: number };
 };
 
 /** Um acontecimento que pode disparar um ritual. */
@@ -47,8 +49,8 @@ export type Mundo = {
   agora: number; boards: Record<string, { nodes: No[] } | undefined>; espacos: string[]; trabalhos: Trabalho[]; novelos: Novelo[]; receitas: Receita[]; pessoa?: (id: string) => string;
 };
 
-const txt = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, n);
-const linha = (v: unknown, n: number) => txt(v, n * 2).replace(/\s+/g, ' ').slice(0, n);
+const txt = (v: unknown, n: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, n).trimEnd();
+const linha = (v: unknown, n: number) => txt(v, n * 2).replace(/\s+/g, ' ').slice(0, n).trimEnd();
 const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const dois = (n: number) => String(n).padStart(2, '0');
 const diaDe = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`; };
@@ -158,7 +160,7 @@ export function olharRituais(rituais: Ritual[], w: Mundo): Passada {
     const meus = w.trabalhos.filter((t) => t.mutirao?.ritual === r.id);
     if (meus.some((t) => t.status === 'rodando' || t.status === 'esperando')) { out.esperando[r.id] = 'O último ainda não terminou.'; continue; }
     if (meus.filter((t) => t.status === 'revisao').length >= MAX_ESPERANDO) { out.esperando[r.id] = `${MAX_ESPERANDO} entregas deste ritual esperam a sua revisão.`; continue; }
-    if (r.historico.filter((h) => h.o === 'começou' && diaDe(h.em) === diaDe(w.agora)).length >= r.porDia) { out.esperando[r.id] = `Já rodou ${r.porDia} ${r.porDia === 1 ? 'vez' : 'vezes'} hoje, que é o limite.`; continue; }
+    if (r.rodou?.dia === diaDe(w.agora) && r.rodou.vezes >= r.porDia) { out.esperando[r.id] = `Já rodou ${r.porDia} ${r.porDia === 1 ? 'vez' : 'vezes'} hoje, que é o limite.`; continue; }
     const a = vivos.find((x) => !x.espera);
     if (!a) { out.esperando[r.id] = vivos[0].espera!; continue; }
     const base = { ritual: r.id, k: a.k, em: a.em, texto: a.texto, veio: a.valores };
@@ -189,15 +191,18 @@ export function anotarRitual(r: Ritual, x: { k: string; em: number; agora: numbe
   // A lista não cresce para sempre: o que sai dela fica coberto pela data ("só vale depois de").
   let desde = r.desde;
   while (feitos.length > MAX_FEITOS) desde = Math.max(desde, feitos.shift()!.em);
-  return { ...r, desde, feitos, historico: [...r.historico, { em: x.agora, o: x.o, texto: linha(x.texto, 300), ...(x.trabalho ? { trabalho: x.trabalho } : {}) }].slice(-MAX_HISTORICO) };
+  const dia = diaDe(x.agora), rodou = x.o === 'começou' ? { dia, vezes: (r.rodou?.dia === dia ? r.rodou.vezes : 0) + 1 } : r.rodou;
+  return { ...r, desde, feitos, ...(rodou ? { rodou } : {}), historico: [...r.historico, { em: x.agora, o: x.o, texto: linha(x.texto, 300), ...(x.trabalho ? { trabalho: x.trabalho } : {}) }].slice(-MAX_HISTORICO) };
 }
 /** Liga ou desliga. Ao ligar, o que já estava lá não conta: só o que acontecer daqui em diante. */
 export const ligarRitual = (r: Ritual, ligado: boolean, agora: number): Ritual => (ligado === r.ligado ? r : ligado ? { ...r, ligado, desde: agora, feitos: [] } : { ...r, ligado });
 
 /** Salvar uma mudança: se o gatilho mudou, recomeça a contar daqui (mudar das 14h para as 13h, às 13h30, não dispara na hora). */
 export function mudarRitual(antes: Ritual | undefined, r: Ritual, agora: number): Ritual {
-  if (!antes || JSON.stringify([antes.gatilho, antes.espaco]) !== JSON.stringify([r.gatilho, r.espaco]) || (r.ligado && !antes.ligado)) return { ...r, desde: agora, feitos: [] };
-  return { ...r, desde: antes.desde, feitos: antes.feitos, historico: antes.historico };
+  const { rodou: _r, ...resto } = r, conta = antes?.rodou ? { rodou: antes.rodou } : {}; // o que já rodou hoje continua contando
+  void _r;
+  if (!antes || JSON.stringify([antes.gatilho, antes.espaco]) !== JSON.stringify([r.gatilho, r.espaco]) || (r.ligado && !antes.ligado)) return { ...resto, ...conta, desde: agora, feitos: [] };
+  return { ...resto, ...conta, desde: antes.desde, feitos: antes.feitos, historico: antes.historico };
 }
 
 /* ---------- Guardar no arquivo ---------- */
@@ -222,7 +227,9 @@ export function normRitual(r0: unknown): Ritual | null {
   // O gatilho do card e o trabalho acontecem no mesmo espaço.
   if (!id || !nome || !espaco || !gatilho || !faz || (gatilho.tipo === 'card' && gatilho.quadro.split('~')[0] !== espaco)) return null;
   const obj = (x: unknown) => (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  const rodou = obj(r.rodou);
   return {
+    ...(/^\d{4}-\d\d-\d\d$/.test(String(rodou.dia)) ? { rodou: { dia: String(rodou.dia), vezes: num(rodou.vezes, 0, 1e6, 0) } } : {}),
     id, nome, ligado: r.ligado === true, espaco, gatilho, faz, porDia: num(r.porDia, POR_DIA.min, POR_DIA.max, POR_DIA.padrao), desde: num(r.desde, 0, Number.MAX_SAFE_INTEGER, 0),
     feitos: lista(r.feitos).map(obj).map((x) => ({ k: linha(x.k, 160), em: num(x.em, 0, Number.MAX_SAFE_INTEGER, 0) })).filter((x) => x.k).slice(-MAX_FEITOS),
     historico: lista(r.historico).map(obj).map((x) => ({ em: num(x.em, 0, Number.MAX_SAFE_INTEGER, 0), o: (['começou', 'pulou', 'não deu'] as const).find((o) => o === x.o) ?? 'pulou', texto: linha(x.texto, 300), ...(linha(x.trabalho, 60) ? { trabalho: linha(x.trabalho, 60) } : {}) })).slice(-MAX_HISTORICO),

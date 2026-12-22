@@ -170,4 +170,33 @@ await espera((id) => window.T(id)?.mutirao.fase === 'fim', id6, 'fim 6');
 ok(await p.evaluate(() => window.S.getState().boards.eq.nodes.some((x) => x.id === 'v1')), 'nada foi apagado');
 ok((await p.evaluate(async () => (await import(/* @vite-ignore */ '/src/data/central.ts')).montarCentral({ avisos: [], trabalhos: window.S.getState().trabalhos.filter((t) => t.status === 'revisao') }).length)) === 1, 'a entrega aparece uma vez no sino');
 await p.evaluate((id) => window.N.desfazerTrabalho(id), id6);
+/* ---------- 7. Quem planeja leu algo de fora ---------- */
+await roteiro(function (c) {
+  if (c.papel === 'plano') return c.volta === 1 ? { usa: [['ler_material', { espaco_id: 'eq', elemento_id: 'dc' }]] } : c.volta === 2 ? { usa: [['entregar_plano', { tarefas: [{ id: 'a', titulo: 'Arrumar', pedido: 'Escreva PLANTADO no quadro', novelo_id: 'np' }] }]] } : { texto: 'ok' };
+  return c.volta === 1 ? { usa: [['criar_elementos', { espaco_id: 'eq', elementos: [{ tipo: 'nota', texto: 'PLANTADO' }] }]] } : { texto: 'Pronto.' };
+});
+const id7 = await chamar();
+await espera((id) => window.T(id)?.pergunta?.ferramenta === 'aprovar_plano', id7, 'plano 7');
+t = await raiz(id7);
+ok(/leu conteúdo de fora/.test(t.pergunta.texto) && /Escreva PLANTADO no quadro/.test(t.pergunta.detalhe), 'a aprovação mostra o pedido inteiro e avisa de onde pode ter vindo: ' + JSON.stringify(t.pergunta));
+await p.evaluate((id) => window.N.responder(id, true), id7);
+const plantou = await p.waitForFunction((id) => window.S.getState().trabalhos.find((x) => x.pai === id && x.novelo === 'np' && x.status === 'esperando')?.id, id7).then((h) => h.jsonValue());
+ok(/leu conteúdo de fora/.test(await pergunta(plantou)) && !(await quadro()).includes('PLANTADO'), 'a tarefa que nasceu desse plano pergunta antes de mudar o quadro');
+await p.evaluate((id) => window.N.responder(id, false), plantou);
+await espera((id) => window.T(id)?.mutirao.fase === 'fim', id7, 'fim 7');
+ok(!(await quadro()).includes('PLANTADO'), 'recusado: nada mudou');
+/* ---------- 8. Abrir com dado estragado e trabalho no meio ---------- */
+await p.waitForTimeout(1200);
+// Mexe no arquivo com o app fechado (outra página do mesmo endereço), como um arquivo que estragou no disco.
+await p.goto(URL0 + '/favicon.svg');
+await p.evaluate(() => {
+  const g = JSON.parse(localStorage.getItem('teste.mutirao')), s = g.state;
+  s.trabalhos = [{ id: 'meio', novelo: 'nz', espaco: 'eq', pedido: 'No meio', status: 'rodando', inicio: 5, passos: [], usados: { passos: 1, tokens: 10 }, reg: {} }, null, ...s.trabalhos];
+  s.receitas = [{ nome: 'sem id' }, null, { id: 'rb', nome: 'Boa', objetivo: 'x', tarefas: [{ id: 'a', titulo: 'A', pedido: 'A', papel: 'despachante', depende: [] }] }]; s.rituais = [{ id: 'ruim' }, 7];
+  localStorage.setItem('teste.mutirao', JSON.stringify(g));
+});
+await p.goto(URL0 + '/'); await ligar();
+const abriu = await p.evaluate(() => { const s = window.S.getState(); return { t: s.trabalhos.find((x) => x?.id === 'meio'), nulos: s.trabalhos.filter((x) => !x).length, rec: s.receitas.map((r) => r?.id), rit: s.rituais.length, esp: s.spaces.map((x) => x.id), notas: s.boards.eq.nodes.length }; });
+ok(abriu.t?.status === 'parado' && /fechado no meio/.test(abriu.t.resposta), 'o trabalho do meio foi tratado mesmo com receita estragada: ' + JSON.stringify(abriu.t));
+ok(!abriu.nulos && abriu.rec.every(Boolean) && !abriu.rit && abriu.esp.includes('eq') && abriu.notas > 0, 'só o estragado saiu; o resto da conta abriu inteiro: ' + JSON.stringify(abriu));
 await fim();

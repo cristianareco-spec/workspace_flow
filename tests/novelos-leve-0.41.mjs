@@ -276,5 +276,11 @@ ok(gastoDoAgente('claude', { type: 'assistant', usage: { input_tokens: 5 } }) ==
   ok(/quadro/.test(avisoAjudante('Zé', true)) && !/quadro/.test(avisoAjudante('Zé', false)), 'quem não escreve não ouve "deixe no quadro"');
 }
 
+// (0.42) O que é da casa (plano, entrega, consultar campos) não esbarra no limite; o resto esbarra.
+{
+  const { decidir: dec, contratar: con } = await import('../src/data/novelos.ts');
+  const z = con('despachante', 'z', 1), cheio = { passos: 999, tokens: 9e9, leuDeFora: false };
+  ok(dec(z, cheio, 'marcar_passo', {}, 'e').acao === 'rodar' && dec(z, cheio, 'ver_campos', {}, 'e').acao === 'rodar' && /passos acabou/.test(dec(z, cheio, 'criar_elementos', { espaco_id: 'e' }, 'e').motivo), 'limite cheio: marcar o plano ainda pode, mexer no quadro não');
+}
 console.log(ruim ? `\n${ruim} de ${n} falharam` : `\n${n} verificações ok`);
 process.exit(ruim ? 1 : 0);

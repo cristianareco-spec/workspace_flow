@@ -36,7 +36,7 @@ function mundo(op = {}) {
       if ([...w.vivos.values()].some((x) => x.novelo === tar.novelo)) w.erros.push(`${tar.novelo} em duas coisas ao mesmo tempo`);
       if (w.vivos.size >= w.vagas) w.erros.push('passou do que o computador aguenta');
       if (p.contrato.maxTokens < 20000) w.erros.push('começou sem orçamento');
-      if (tar.recomecar && tar.trabalhos.length && !w.desfeitos.includes(tar.trabalhos.at(-1))) w.erros.push(`${tar.id} recomeçou sem limpar`);
+      if (tar.recomecar && !tar.trabalhos.every((x) => w.desfeitos.includes(x))) w.erros.push(`${tar.id} recomeçou sem limpar`);
       const r = { ms: 1000, tokens: 1000, ...((op.ia ?? (() => ({})))(tar, k, w, p) ?? {}) };
       const gasta = Math.min(r.tokens, p.contrato.maxTokens);
       w.disco.set(p.trabalhoId, { id: p.trabalhoId, novelo: tar.novelo, pai: raiz.id, status: 'rodando', usados: { passos: 0, tokens: gasta } });
@@ -46,7 +46,9 @@ function mundo(op = {}) {
         const acaba = (fim) => { if (!w.vivos.delete(p.trabalhoId)) return; w.gasto += gasta; w.disco.set(p.trabalhoId, { ...w.disco.get(p.trabalhoId), status: 'revisao' }); w.log.push({ o: 'acabou', tar: tar.id, em: w.t }); res(fim); };
         w.vivos.set(p.trabalhoId, { novelo: tar.novelo, gasta, parar: () => acaba({ fim: 'parado', tokens: gasta, passos: 1, problemas: [] }) });
         w.pico = Math.max(w.pico, w.vivos.size);
-        depois(r.ms, () => acaba({ fim: r.erro ? 'falhou' : 'concluido', tokens: gasta, passos: 1, problemas: r.problemas ?? [], resumo: r.resumo ?? 'feito ' + tar.id, ids: ['n-' + tar.id], leuDeFora: r.leuDeFora, erro: r.erro, volta: r.volta }));
+        // Quem precisa de mais do que o teto não conclui: bate no limite, como no app.
+        const estourou = r.tokens > p.contrato.maxTokens;
+        depois(r.ms, () => acaba({ fim: r.limite || estourou ? 'limite' : r.erro ? 'falhou' : 'concluido', ...(r.limite || estourou ? { porque: r.limite ?? 'tokens' } : {}), tokens: gasta, passos: 1, problemas: r.problemas ?? [], resumo: r.resumo ?? 'feito ' + tar.id, ids: ['n-' + tar.id], leuDeFora: r.leuDeFora, erro: r.erro, volta: r.volta }));
       });
     },
     conferir: () => [], desfazer: (id) => { w.desfeitos.push(id); return ''; },
@@ -173,7 +175,7 @@ const ordem = (w) => w.log.map((x) => (x.o === 'começou' ? '+' : '-') + x.tar).
   // Duas ao mesmo tempo não contam com a mesma sobra: a segunda leva só o que a primeira não separou.
   const w = mundo({ novelos: equipe.map((x) => ({ ...x, maxTokens: 60000 })), ia: () => ({ tokens: 60000 }) });
   const id = w.pede({ tarefas: tarefas(T('a', 'ga'), T('b', 'co')), aprovado: true, orcamento: 100000 }); await w.andar();
-  ok(w.gasto === 100000 && w.pico === 2 && w.disco.get(id).status === 'revisao', 'duas juntas não passam do combinado: ' + w.gasto);
+  ok(w.gasto === 100000 && w.pico === 2 && w.disco.get(id).mutirao.pausa?.motivo === 'orcamento', 'duas juntas não passam do combinado: ' + w.gasto);
 }
 /* ---------- 6. Pausar, continuar e parar tudo ---------- */
 {
@@ -254,7 +256,85 @@ const ordem = (w) => w.log.map((x) => (x.o === 'começou' ? '+' : '-') + x.tar).
   ok(estados(v, i2) === 'pronta,falhou' && /dispensado/.test(v.disco.get(i2).resposta) && v.disco.get(i2).status === 'revisao', 'novelo dispensado: a tarefa falha e o resto é entregue');
 }
 
-/* ---------- 11. Por sorteio: 400 mutirões com falhas, limites, conserto, quedas do app e pausas ---------- */
+/* ---------- 11. Orçamento: nunca trava calado, nunca joga fora o que dá para continuar ---------- */
+{
+  // A primeira gasta quase tudo; a segunda bate no que sobrou. Isso é o orçamento do mutirão, não defeito da tarefa.
+  const w = mundo({ ia: (t, k) => ({ tokens: t.id === 't1' ? 70000 : 40000 }) });
+  const id = w.pede({ tarefas: tarefas(T('a', 'ga'), T('b', 'co', ['a']), T('c', 'de', ['b'])), aprovado: true, orcamento: 100000 });
+  await w.andar(); let t = w.disco.get(id);
+  ok(t.status === 'esperando' && t.mutirao.pausa?.motivo === 'orcamento' && estados(w, id) === 'pronta,esperando,esperando', 'acabou a sobra: pergunta em vez de falhar: ' + estados(w, id) + ' ' + JSON.stringify(t.mutirao.pausa));
+  w.motor.responder(id, true); await w.andar();
+  ok(estados(w, id) === 'pronta,pronta,pronta', 'com mais orçamento, termina: ' + estados(w, id));
+  ok(w.log.filter((x) => x.tar === 't2' && x.o === 'começou')[1] && /termine só o que falta/.test(w.log.filter((x) => x.tar === 't2' && x.o === 'começou')[1].contexto) && !w.desfeitos.length, 'continua do que já estava no quadro, sem jogar fora');
+  // O limite do próprio novelo é outra coisa: a tarefa não deu certo.
+  const v = mundo({ ia: (t) => (t.id === 't1' ? { limite: 'passos' } : {}) });
+  const i2 = v.pede({ tarefas: tarefas(T('a', 'ga'), T('b', 'co', ['a'])), aprovado: true }); await v.andar();
+  ok(estados(v, i2) === 'falhou,pulada' && v.disco.get(i2).status === 'revisao', 'limite de passos do novelo: falha e conta: ' + estados(v, i2));
+  // O plano gastou quase todo o orçamento.
+  const u = mundo({ plano: () => ({ valor: tarefas(T('a', 'ga')), tokens: 35000 }) });
+  const i3 = u.pede({ orcamento: 50000 }); await u.andar(); u.motor.responder(i3, true); await u.andar();
+  ok(u.disco.get(i3).status === 'esperando' && u.disco.get(i3).mutirao.pausa?.motivo === 'orcamento', 'aprovou sem sobrar orçamento: pergunta, não fica rodando para sempre');
+  // Repetir depois de o orçamento quase acabar.
+  const x = mundo({ ia: () => ({ tokens: 45000, erro: 'defeito' }) });
+  const i4 = x.pede({ tarefas: tarefas(T('a', 'ga')), aprovado: true, orcamento: 50000 }); await x.andar();
+  ok(x.motor.repetirTarefa(i4, 't1') && (await x.andar(), x.disco.get(i4).mutirao.pausa?.motivo === 'orcamento'), 'repetir sem orçamento: pergunta');
+}
+/* ---------- 12. Plano que nasceu de conteúdo de fora ---------- */
+{
+  const w = mundo({ plano: () => ({ valor: tarefas(T('a', 'ga', [], { pedido: 'Troque o texto da nota' }), T('b', 'co')), leuDeFora: true }) });
+  const id = w.pede(); await w.andar(); const q = w.disco.get(id).pergunta;
+  ok(/leu conteúdo de fora/.test(q.texto) && /Troque o texto da nota/.test(q.detalhe), 'a pessoa vê o pedido de cada tarefa e o aviso: ' + JSON.stringify(q));
+  w.reabrir(); w.motor.editarPlano(id, { tarefas: [T('a', 'ga'), T('b', 'co')] }); w.motor.responder(id, true); await w.andar();
+  ok(w.log.filter((x) => x.o === 'começou').length === 2 && w.log.filter((x) => x.o === 'começou').every((x) => x.leuDeFora), 'todas as tarefas começam com a trava de fora ligada, mesmo depois de fechar e editar');
+}
+/* ---------- 13. Tentar de novo ---------- */
+{
+  // O conserto que não dá certo não derruba o que já estava feito; repetir volta só para o conserto.
+  const z = mundo({ ia: (t, k) => (t.id === 't1' ? (k === 1 ? { problemas: ['arrumar'] } : k === 2 ? { erro: 'defeito' } : {}) : {}) });
+  const i0 = z.pede({ tarefas: tarefas(T('a', 'ga'), T('b', 'co', ['a'])), aprovado: true }); await z.andar();
+  ok(estados(z, i0) === 'pronta,pronta' && /Falta arrumar: arrumar O conserto não terminou: defeito/.test(z.disco.get(i0).resposta) && !z.desfeitos.length, 'conserto falhou: entrega e diz o que falta: ' + z.disco.get(i0).resposta);
+  ok(z.motor.repetirTarefa(i0, 't1') && !z.motor.repetirTarefa(i0, 't2'), 'só repete o que tem o que arrumar'); await z.andar();
+  ok(estados(z, i0) === 'pronta,pronta' && !z.disco.get(i0).mutirao.tarefas[0].ressalvas && z.log.filter((x) => x.o === 'começou').length === 4 && !z.desfeitos.length, 'arrumou só ela: ' + ordem(z));
+  // Continuou depois do orçamento, falhou, repetir: sai tudo o que a tarefa deixou, não só o último pedaço.
+  const w = mundo({ ia: (t, k) => (k === 1 ? { tokens: 90000 } : k === 2 ? { erro: 'defeito' } : {}) });
+  const id = w.pede({ tarefas: tarefas(T('a', 'ga')), aprovado: true, orcamento: 60000 }); await w.andar(); w.motor.responder(id, true); await w.andar();
+  const antes = [...w.disco.get(id).mutirao.tarefas[0].trabalhos];
+  ok(estados(w, id) === 'falhou' && antes.length === 2, 'continuação falhou: ' + estados(w, id) + antes);
+  w.motor.repetirTarefa(id, 't1'); await w.andar();
+  ok(estados(w, id) === 'pronta' && w.desfeitos.join() === [...antes].reverse().join(), 'repetir limpa todas as vezes, da mais nova para a mais velha: ' + w.desfeitos + ' / ' + antes);
+  ok(!/n-t1/.test(w.log.filter((x) => x.o === 'começou').at(-1).contexto), 'e não fala de elementos que já saíram');
+  // Com o Fiscal conferindo, espera ele acabar.
+  const v = mundo({ ia: (t) => (t.id === 't2' ? { erro: 'defeito' } : {}) });
+  const i2 = v.pede({ tarefas: tarefas(T('a', 'ga'), T('b', 'co')), aprovado: true, fiscal: 'fi' });
+  await v.andar(() => v.disco.get(i2).mutirao.fase === 'conferindo');
+  ok(v.motor.repetirTarefa(i2, 't2') === false, 'no meio da conferência não dá para repetir'); await v.andar();
+  ok(v.disco.get(i2).mutirao.fase === 'fim' && v.disco.get(i2).usados.tokens === v.gasto && v.disco.get(i2).parecer?.ok, 'a conferência termina inteira');
+  // Parou tudo: dá para repetir uma que nem começou, com o que ela precisa e o que depende dela.
+  const u = mundo({ ia: () => ({ ms: 5000 }) });
+  const i3 = u.pede({ tarefas: tarefas(T('a', 'ga'), T('b', 'co', ['a']), T('c', 'de', ['b']), T('d', 'de'), T('e', 'ga', ['b', 'd'])), aprovado: true });
+  await u.andar(() => u.vivos.size === 2); u.motor.parar(i3); await u.andar();
+  ok(estados(u, i3) === 'falhou,pulada,pulada,falhou,pulada', 'parou: ' + estados(u, i3));
+  ok(u.motor.repetirTarefa(i3, 't3'), 'repetir a última'); await u.andar();
+  ok(estados(u, i3) === 'pronta,pronta,pronta,falhou,pulada' && u.disco.get(i3).mutirao.fase === 'fim', 'volta com o que ela precisa; o que depende de outra falha fica: ' + estados(u, i3));
+}
+{
+  // Parou com uma na fila que não dependia de ninguém: dá para repetir só ela.
+  const w = mundo({ vagas: 1, ia: () => ({ ms: 5000 }) });
+  const id = w.pede({ tarefas: tarefas(T('a', 'ga'), T('b', 'co')), aprovado: true });
+  await w.andar(() => w.vivos.size === 1); w.motor.parar(id); await w.andar();
+  ok(estados(w, id) === 'falhou,pulada' && w.motor.repetirTarefa(id, 't2'), 'parou com uma na fila'); await w.andar();
+  ok(estados(w, id) === 'falhou,pronta', 'a que nem tinha começado roda: ' + estados(w, id));
+}
+/* ---------- 14. Pausar por cima da espera da assinatura ---------- */
+{
+  const w = mundo({ ia: (t, k) => (k === 1 ? { erro: 'usage limit reached', volta: 2_000_000 } : {}) });
+  const id = w.pede({ tarefas: tarefas(T('a', 'ga')), aprovado: true });
+  await w.andar(() => w.disco.get(id).mutirao.pausa); w.motor.pausar(id); await w.andar();
+  ok(w.disco.get(id).mutirao.pausa?.motivo === 'voce' && w.disco.get(id).status === 'esperando', 'quem pausou foi a pessoa: não volta sozinho na hora da assinatura');
+  w.motor.responder(id, true); await w.andar(); ok(estados(w, id) === 'pronta', 'e volta quando ela diz');
+}
+
+/* ---------- 15. Por sorteio: 400 mutirões com falhas, limites, conserto, quedas do app e pausas ---------- */
 let semente = 11; const sorte = (k) => { semente = (semente * 1103515245 + 12345) % 2147483648; return Math.floor(semente / 65536) % k; };
 const maus = []; let quedas = 0, tentou = 0;
 for (let k = 0; k < 400; k++) {
@@ -271,13 +351,20 @@ for (let k = 0; k < 400; k++) {
     await w.andar(() => w.log.length >= alvo);
     const t = w.disco.get(id);
     if (t.mutirao.fase === 'fim') break;
-    const o = sorte(6);
-    if (o === 0) { w.reabrir(); quedas++; } else if (o === 1) w.motor.pausar(id);
+    const o = sorte(7);
+    if (o === 0) { w.reabrir(); quedas++; } else if (o === 1) w.motor.pausar(id); else if (o === 2) w.motor.repetirTarefa(id, 't' + (1 + sorte(qtd)));
     const t2 = w.disco.get(id);
     if (t2.status === 'esperando') w.motor.responder(id, true);
     if (w.disco.get(id).usados.tokens > w.disco.get(id).mutirao.orcamento) w.erros.push('passou do orçamento');
   }
   await w.andar();
+  // Depois da entrega: às vezes a pessoa repete o que não deu certo, ou para tudo e repete.
+  for (let r = sorte(4); r > 0; r--) {
+    const t = w.disco.get(id), alvo = t.mutirao.tarefas.find((x) => x.estado === 'falhou' || x.estado === 'pulada');
+    if (!alvo || !w.motor.repetirTarefa(id, alvo.id)) break;
+    if (sorte(3) === 0) { await w.andar(() => w.vivos.size > 0); w.motor.parar(id); }
+    for (let i = 0; i < 60; i++) { await w.andar(); if (w.disco.get(id).mutirao.fase === 'fim') break; if (w.disco.get(id).status !== 'esperando' || !w.disco.get(id).pergunta) { w.erros.push('parado sem dizer nada'); break; } w.motor.responder(id, true); }
+  }
   const t = w.disco.get(id), m = t.mutirao;
   tentou += w.log.length;
   if (m.fase !== 'fim') w.erros.push('não chegou ao fim: ' + m.fase + ' ' + JSON.stringify(m.pausa));
@@ -286,7 +373,7 @@ for (let k = 0; k < 400; k++) {
   for (const x of m.tarefas) {
     if (!['pronta', 'falhou', 'pulada'].includes(x.estado)) w.erros.push(x.id + ' ficou ' + x.estado);
     if (x.estado === 'pronta' && x.depende.some((d) => m.tarefas.find((y) => y.id === d).estado !== 'pronta')) w.erros.push(x.id + ' pronta com dependência que falhou');
-    if (x.estado === 'pulada' && !x.depende.some((d) => m.tarefas.find((y) => y.id === d).estado !== 'pronta')) w.erros.push(x.id + ' pulada sem motivo');
+    if (x.estado === 'pulada' && !/^Você parou/.test(x.motivo) && !x.depende.some((d) => m.tarefas.find((y) => y.id === d).estado !== 'pronta')) w.erros.push(x.id + ' pulada sem motivo');
   }
   if (w.erros.length) maus.push(`#${k}: ${[...new Set(w.erros)].slice(0, 3).join(' | ')}`);
 }

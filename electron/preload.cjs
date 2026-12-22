@@ -251,6 +251,11 @@ contextBridge.exposeInMainWorld('trama', {
       ipcRenderer.on('agents:delta', h);
       return () => ipcRenderer.removeListener('agents:delta', h);
     },
+    onGasto: (cb) => {
+      const h = (_e, id, uso, segue) => cb(id, uso, !!segue);
+      ipcRenderer.on('agents:gasto', h);
+      return () => ipcRenderer.removeListener('agents:gasto', h);
+    },
     mcpList: () => ipcRenderer.invoke('agents:mcpList'),
     mcpSave: (list) => ipcRenderer.invoke('agents:mcpSave', list),
   },

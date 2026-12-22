@@ -1,7 +1,8 @@
 // Mutirão no app de verdade (0.42): Electron, servidor MCP real e um Claude Code simulado (não gasta IA).
 // Confere o que só aparece com vários programas ao mesmo tempo: cada novelo com a sua pasta e a sua permissão,
 // dois mexendo no mesmo quadro, limite da assinatura no meio da resposta (pausa, não "concluído"), queda do programa
-// (tenta de novo limpando a metade) e parar tudo matando os programas.
+// (tenta de novo limpando a metade) e parar tudo matando os programas. Também: programa que termina bem e sai com erro,
+// passos do plano que não gastam o limite, e o orçamento que segura no meio da tarefa.
 // Uso: npx vite --port 5174 &  VITE_URL=http://localhost:5174 xvfb-run -a node tests/mutirao-electron-0.42.mjs
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -38,7 +39,7 @@ let pedido = ''; process.stdin.on('data', (c) => { pedido += c; }).on('end', asy
   const ferramentas = (await rpc('tools/list', {})).tools.map((t) => t.name);
   const quem = (/(?:Você é|Você agora é) ([^,. ]+)/.exec(pedido) || [])[1];
   const nomeArq = path.join(LOG, Date.now() + '-' + process.pid + '.json');
-  const reg = { pid: process.pid, pasta: path.dirname(arq), token: cfg.env.TRAMA_NOVELO, quem, ferramentas, trabalho, de: Date.now(), usos: [] };
+  const reg = { pid: process.pid, pasta: path.dirname(arq), token: cfg.env.TRAMA_NOVELO, quem, ferramentas, trabalho, pedido, de: Date.now(), usos: [] };
   const grava = () => fs.writeFileSync(nomeArq, JSON.stringify(reg)); grava();
   const faz = async (name, args) => { const r = await usa(name, args); reg.usos.push({ name, ...r }); grava(); return r; };
   const nota = (texto) => faz('criar_elementos', { espaco_id: 'eq', elementos: [{ tipo: 'nota', texto }] });
@@ -48,7 +49,7 @@ let pedido = ''; process.stdin.on('data', (c) => { pedido += c; }).on('end', asy
   if (ferramentas.includes('entregar_plano')) {
     const ids = [...pedido.matchAll(/novelo_id ([\\w-]+)/g)].map((m) => m[1]);
     const T = (id, i, x) => ({ id, titulo: id, pedido: x.pedido ?? id, novelo_id: ids[i], ...x });
-    const plano = /LIMITE/.test(trabalho) ? [T('limite', 0, {})] : /CAIR/.test(trabalho) ? [T('cair', 0, {})] : /PARAR/.test(trabalho) ? [T('parar1', 0, {}), T('parar2', 1, {})] : [T('um', 0, { conferir: [{ o_que: 'criou', minimo: 2 }] }), T('dois', 1, {}), T('tres', 0, { depende: ['um', 'dois'] })];
+    const plano = /LIMITE/.test(trabalho) ? [T('limite', 0, {})] : /CAIR/.test(trabalho) ? [T('cair', 0, {})] : /PARAR/.test(trabalho) ? [T('parar1', 0, {}), T('parar2', 1, {})] : /SAIR/.test(trabalho) ? [T('sair', 0, {})] : /MARCAR/.test(trabalho) ? [T('marcar', 0, {})] : /ESTOURA/.test(trabalho) ? [T('estoura', 0, {})] : /DUAS/.test(trabalho) ? [T('duas', 0, {})] : [T('um', 0, { conferir: [{ o_que: 'criou', minimo: 2 }] }), T('dois', 1, {}), T('tres', 0, { depende: ['um', 'dois'] })];
     await faz('entregar_plano', { tarefas: plano }); fala('Plano entregue.'); return fim();
   }
   const o = trabalho.trim();
@@ -59,6 +60,22 @@ let pedido = ''; process.stdin.on('data', (c) => { pedido += c; }).on('end', asy
     await nota('depois do limite'); fala('Terminei.'); return fim();
   }
   if (o === 'cair') { if (vez('cair') === 1) { await nota('metade'); fala('Estou no meio'); reg.ate = Date.now(); grava(); s.kill(); setTimeout(() => process.exit(137), 50); return; } await nota('inteira'); fala('Agora sim.'); return fim(); }
+  // Terminou bem, mas o programa saiu com código de erro (acontece ao fechar no Windows).
+  if (o === 'sair') { await nota('sair'); fala('Fiz tudo.'); fim(); setTimeout(() => process.exit(1), 50); return; }
+  // Leu algo de fora e pediu duas mudanças ao mesmo tempo: duas perguntas, uma de cada vez.
+  if (o === 'duas') { await faz('ler_material', { espaco_id: 'eq', elemento_id: 'dc' }); await Promise.all([nota('d1'), nota('d2')]); fala('Fiz as duas.'); return fim(); }
+  // Três passos de limite: três ações de verdade e um plano de cinco itens marcados um a um.
+  if (o === 'marcar') {
+    await faz('mostrar_plano', { passos: ['a', 'b', 'c', 'd', 'e'] });
+    for (let i = 1; i <= 5; i++) { if (i < 4) await nota('m' + i); await faz('marcar_passo', { numero: i }); }
+    fala('Marquei tudo.'); return fim();
+  }
+  if (o === 'estoura') {
+    const volta = (id, entrada, stop_reason = 'tool_use') => { diz({ type: 'stream_event', event: { type: 'message_start', message: { id, usage: { input_tokens: entrada, output_tokens: 1 } } } }); diz({ type: 'stream_event', event: { type: 'message_delta', delta: { stop_reason }, usage: { output_tokens: 1000 } } }); };
+    if (vez('estoura') === 1) { volta('m1', 5000); await nota('antes'); volta('m2', 60000); await espera(60000); return; }
+    // A última resposta passa do orçamento, mas já é o fim: não é cortada.
+    await nota('resto'); volta('m3', 60000, 'end_turn'); await espera(400); fala('Terminei.'); return fim();
+  }
   await nota(o); await espera(60000);
 });
 `, { mode: 0o755 });
@@ -70,8 +87,8 @@ page.setDefaultTimeout(30000);
 page.on('pageerror', (e) => erros.push('página: ' + e));
 const espera = async (f, a, o, ms = 25000) => { try { await page.waitForFunction(f, a, { timeout: ms, polling: 80 }); return true; } catch { ok(false, 'não chegou lá: ' + o + ' ' + JSON.stringify(await page.evaluate((id) => { const t = window.T(id); return { st: t?.status, m: t?.mutirao, r: t?.resposta, filhos: window.S.getState().trabalhos.filter((x) => x.pai === id).map((x) => [x.novelo, x.status, x.resposta, x.passos.map((y) => y.texto).slice(-4)]) }; }, a)).slice(0, 2500)); return false; } };
 const notas = () => page.evaluate(() => window.S.getState().boards.eq.nodes.map((x) => x.data.text).sort());
-const chamar = (objetivo) => page.evaluate((objetivo) => { const r = window.M.chamarMutirao({ objetivo, espaco: 'eq', lider: 'nz', participantes: ['nz', 'np'] }); return r.ok ? r.id : 'ERRO ' + r.motivo; }, objetivo);
-const comeca = async (objetivo) => { const id = await chamar(objetivo); await espera((id) => window.T(id)?.pergunta?.ferramenta === 'aprovar_plano', id, 'plano de ' + objetivo); await page.evaluate((id) => window.N.responder(id, true), id); return id; };
+const chamar = (objetivo, x = {}) => page.evaluate(([objetivo, x]) => { const r = window.M.chamarMutirao({ objetivo, espaco: 'eq', lider: 'nz', participantes: ['nz', 'np'], ...x }); return r.ok ? r.id : 'ERRO ' + r.motivo; }, [objetivo, x]);
+const comeca = async (objetivo, x) => { const id = await chamar(objetivo, x); await espera((id) => window.T(id)?.pergunta?.ferramenta === 'aprovar_plano', id, 'plano de ' + objetivo); await page.evaluate((id) => window.N.responder(id, true), id); return id; };
 try {
   await page.waitForFunction(() => !!document.querySelector('#root')?.children.length);
   await page.evaluate(async () => {
@@ -116,7 +133,44 @@ try {
   ok((await notas()).join() === 'inteira', 'a metade saiu do quadro: ' + (await notas()));
   await page.evaluate((id) => window.N.desfazerTrabalho(id), c);
 
-  // 4) Parar tudo mata os programas
+  // 4) Terminou bem e saiu com código de erro: é entrega
+  const e = await comeca('SAIR');
+  await espera((id) => window.T(id)?.mutirao.fase === 'fim', e, 'terminou e saiu com erro');
+  t = await page.evaluate((id) => window.T(id), e);
+  ok(t.mutirao.tarefas[0].estado === 'pronta' && !t.mutirao.tarefas[0].tentativas && t.mutirao.tarefas[0].trabalhos.length === 1, 'trabalho bom não vira falha: ' + JSON.stringify(t.mutirao.tarefas[0]));
+  await page.evaluate((id) => window.N.desfazerTrabalho(id), e);
+
+  // 5) Marcar o plano não gasta passo
+  await page.evaluate(() => window.S.setState({ novelos: window.S.getState().novelos.map((x) => ({ ...x, maxPassos: 3 })) }));
+  const g = await comeca('MARCAR');
+  await espera((id) => window.T(id)?.mutirao.fase === 'fim', g, 'marcou o plano');
+  t = await page.evaluate((id) => ({ r: window.T(id), f: window.S.getState().trabalhos.find((x) => x.pai === id && x.pedido === 'marcar') }), g);
+  ok(t.r.mutirao.tarefas[0].estado === 'pronta' && t.f.usados.passos === 3 && t.f.plano.every((x) => x.feito) && (await notas()).join() === 'm1,m2,m3', 'três ações em três passos, plano marcado: ' + JSON.stringify([t.r.mutirao.tarefas[0].estado, t.r.mutirao.tarefas[0].motivo, t.f.usados, t.f.plano]));
+  await page.evaluate((id) => { window.N.desfazerTrabalho(id); window.S.setState({ novelos: window.S.getState().novelos.map((x) => ({ ...x, maxPassos: 20 })) }); }, g);
+
+  // 6) O orçamento segura no meio da tarefa
+  const h = await comeca('ESTOURA', { orcamento: 50000 });
+  await espera((id) => window.T(id)?.mutirao.pausa, h, 'pausa pelo orçamento', 12000);
+  t = await page.evaluate((id) => window.T(id), h);
+  ok(t.mutirao.pausa?.motivo === 'orcamento' && t.mutirao.tarefas[0].estado === 'esperando' && t.usados.tokens === 1200 + 67000, 'parou o programa no meio e contou o que gastou: ' + JSON.stringify([t.mutirao.pausa, t.mutirao.tarefas[0].estado, t.usados.tokens]));
+  await page.evaluate((id) => window.N.responder(id, true), h);
+  await espera((id) => window.T(id)?.mutirao.fase === 'fim', h, 'continuou com mais orçamento');
+  ok((await notas()).join() === 'antes,resto' && /termine só o que falta/.test(logs().at(-1).pedido ?? ''), 'aproveitou o que já estava no quadro: ' + (await notas()));
+  await page.evaluate((id) => window.N.desfazerTrabalho(id), h);
+
+  // 7) Duas perguntas juntas: a pessoa responde uma de cada vez e nenhuma fica sem resposta
+  await page.evaluate(() => { const s = window.S.getState(), b = s.boards.eq; s.replaceBoard('eq', { nodes: [...b.nodes, { id: 'dc', type: 'doc', position: { x: 900, y: 40 }, width: 220, height: 120, data: { title: 'Proposta', body: 'Texto de fora.' } }], edges: b.edges }); });
+  const j = await comeca('DUAS');
+  const pede = (q) => page.waitForFunction(([id, q]) => window.S.getState().trabalhos.find((x) => x.pai === id && x.pedido === 'duas' && x.status === 'esperando' && x.pergunta?.detalhe?.includes(q))?.id ?? false, [j, q], { timeout: 12000 }).then((h) => h.jsonValue());
+  const p1 = await pede('d1');
+  await page.evaluate((id) => window.N.responder(id, false), p1);
+  const p2 = await pede('d2');
+  await page.evaluate((id) => window.N.responder(id, true), p2);
+  await espera((id) => window.T(id)?.mutirao.fase === 'fim', j, 'fim das duas');
+  ok((await notas()).filter(Boolean).join() === 'd2', 'recusou a primeira e deixou a segunda: ' + (await notas()));
+  await page.evaluate((id) => { window.N.desfazerTrabalho(id); const s = window.S.getState(); s.replaceBoard('eq', { nodes: [], edges: [] }); }, j);
+
+  // 8) Parar tudo mata os programas
   const d = await comeca('PARAR');
   await espera(() => window.S.getState().boards.eq.nodes.length === 2, d, 'dois no meio');
   const pids = logs().filter((x) => /^parar/.test(x.trabalho.trim())).map((x) => x.pid);

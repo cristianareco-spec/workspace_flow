@@ -10,13 +10,15 @@
  */
 import {
   comecou, contextoDaTarefa, contratoDaTarefa, continuar as continuarM, corrigir, classificarErro, criarMutirao, ESPERAS_MS, faltaPara, interromper, MAX_RODADAS, MAX_TENTATIVAS, MIN_POR_TAREFA, NOME_MUTIRAO,
-  ORCAMENTO, pararTudo, pausar as pausarM, perguntaDo, planoDe, prontas, proximaHora, relatorioDoMutirao, repetir, situacao, terminou, textoDaPausa,
+  ORCAMENTO, pararTudo, pausar as pausarM, perguntaDo, planoDe, prontas, proximaHora, relatorioDoMutirao, repetir, semOrcamento, situacao, terminou, textoDaPausa,
   type FimDeTarefa, type Mutirao, type Parecer, type Tarefa,
 } from '../data/mutirao.ts';
 import type { Novelo, Passo, Trabalho } from '../data/novelos.ts';
 
 /** Como acabou uma conversa com a IA para planejar ou conferir. */
-export type FimDeEntrega<T> = { tokens: number; passos: number; volta?: number } & ({ valor: T } | { erro: string; parado?: boolean });
+export type FimDeEntrega<T> = { tokens: number; passos: number; volta?: number } & ({ valor: T; /** Leu conteúdo de fora para chegar nisto. */ leuDeFora?: boolean } | { erro: string; parado?: boolean });
+/** `porque` = qual limite acabou, quando `fim` é `limite`. */
+type FimRodada = FimDeTarefa & { passos: number; porque?: 'passos' | 'tokens' | 'repetiu' };
 export type Portas = {
   agora: () => number;
   novoId: () => string;
@@ -32,7 +34,7 @@ export type Portas = {
   /** Onde o trabalho acontece, em uma frase, para o novelo. */
   onde: (raiz: Trabalho) => string;
   planejar: (raiz: Trabalho, trabalhoId: string) => Promise<FimDeEntrega<Tarefa[]>>;
-  rodar: (raiz: Trabalho, tarefa: Tarefa, p: { trabalhoId: string; contrato: Novelo; contexto: string; leuDeFora: boolean }) => Promise<FimDeTarefa & { passos: number }>;
+  rodar: (raiz: Trabalho, tarefa: Tarefa, p: { trabalhoId: string; contrato: Novelo; contexto: string; leuDeFora: boolean }) => Promise<FimRodada>;
   /** O que a conferência sem IA achou de errado no que esta tarefa deixou (todas as tentativas dela). */
   conferir: (raiz: Trabalho, tarefa: Tarefa) => string[];
   fiscalizar: (raiz: Trabalho, trabalhoId: string) => Promise<FimDeEntrega<Parecer>>;
@@ -99,7 +101,7 @@ export function criarMotor(p: Portas) {
     const soma = (m: Mutirao): Mutirao => ({ ...m, usados: m.usados + Math.max(0, r.tokens || 0) });
     if ('valor' in r && !agora.mutirao.parado) {
       tentativas.delete(id);
-      mudar(id, (m) => ({ ...soma(m), tarefas: r.valor, fase: 'aprovar' }), [{ tipo: 'pensou', texto: `Plano pronto: ${r.valor.length} ${r.valor.length === 1 ? 'tarefa' : 'tarefas'}.` }], maisPassos(agora, r.passos));
+      mudar(id, (m) => ({ ...soma(m), tarefas: r.valor, fase: 'aprovar', ...(r.leuDeFora ? { leuDeFora: true as const } : {}) }), [{ tipo: 'pensou', texto: `Plano pronto: ${r.valor.length} ${r.valor.length === 1 ? 'tarefa' : 'tarefas'}.` }], maisPassos(agora, r.passos));
       return;
     }
     mudar(id, soma, [], maisPassos(agora, r.passos));
@@ -129,20 +131,25 @@ export function criarMotor(p: Portas) {
       mudar(id, (x) => terminou(comecou(x, tar.id, trab, p.agora()), tar.id, { fim: 'falhou', tokens: 0, problemas: [], erro: 'O novelo desta tarefa foi dispensado.' }, p.agora()), [{ tipo: 'erro', texto: `"${tar.titulo}" ficou sem dono: o novelo foi dispensado.` }]);
       return;
     }
-    const naoVolta = tar.recomecar && tar.trabalhos.length ? p.desfazer(tar.trabalhos[tar.trabalhos.length - 1]) : '';
+    // Recomeçar é do zero: sai tudo o que a tarefa já deixou (a primeira vez e os consertos), do mais novo para o mais velho.
+    const naoVolta = tar.recomecar ? [...new Set([...tar.trabalhos].reverse().map((x) => p.desfazer(x)).filter(Boolean))].join('\n') : '';
     const contrato = contratoDaTarefa(n, m, reservado(m));
-    const contexto = contextoDaTarefa(m, tar, p.onde(raiz), naoVolta);
-    const leuDeFora = !!tar.leuDeFora || tar.depende.some((d) => m.tarefas.find((x) => x.id === d)?.leuDeFora);
+    const contexto = contextoDaTarefa(m, tar.recomecar ? { ...tar, ids: undefined, resumo: undefined } : tar, p.onde(raiz), naoVolta);
+    const leuDeFora = !!m.leuDeFora || !!tar.leuDeFora || tar.depende.some((d) => m.tarefas.find((x) => x.id === d)?.leuDeFora);
     reservas.set(trab, contrato.maxTokens);
-    const pai = mudar(id, (x) => comecou(x, tar.id, trab, p.agora()), [{ tipo: 'ferramenta', texto: `${n.nome} ${tar.consertar?.length ? 'voltou para arrumar' : 'começou'}: ${tar.titulo}`, ferramenta: 'passar_para_novelo' }])!;
+    const pai = mudar(id, (x) => comecou(x, tar.id, trab, p.agora()), [{ tipo: 'ferramenta', texto: `${n.nome} ${tar.consertar?.length ? 'voltou para arrumar' : tar.continuar ? 'continuou' : 'começou'}: ${tar.titulo}`, ferramenta: 'passar_para_novelo' }])!;
     p.rodar(pai, tar, { trabalhoId: trab, contrato, contexto, leuDeFora })
-      .catch((e): FimDeTarefa & { passos: number } => ({ fim: 'falhou', tokens: 0, passos: 0, problemas: [], erro: String((e as Error)?.message ?? e) }))
+      .catch((e): FimRodada => ({ fim: 'falhou', tokens: 0, passos: 0, problemas: [], erro: String((e as Error)?.message ?? e) }))
       .then((f) => acabou(id, tar.id, trab, f));
   }
 
-  function acabou(id: string, tarefaId: string, trab: string, f: FimDeTarefa & { passos: number }) {
+  function acabou(id: string, tarefaId: string, trab: string, f0: FimRodada) {
+    const teto = reservas.get(trab) ?? 0;
     reservas.delete(trab);
     const t = p.ler(id), tar = t?.mutirao?.tarefas.find((x) => x.id === tarefaId);
+    // Bateu num teto menor que o do próprio novelo: o que acabou foi a sobra do mutirão.
+    const dele = p.novelos().find((n) => n.id === tar?.novelo)?.maxTokens ?? 0;
+    const f: FimRodada = f0.fim === 'limite' && f0.porque === 'tokens' && teto < dele ? { ...f0, fim: 'orcamento' } : f0;
     // O mutirão foi apagado, ou esta tarefa já não é deste trabalho: nada a contar.
     if (t?.mutirao && tar?.trabalho === trab) {
       const problemas = f.fim === 'concluido' ? [...f.problemas, ...p.conferir(t, tar)] : f.problemas;
@@ -169,6 +176,8 @@ export function criarMotor(p: Portas) {
     if (!t || !m || m.fase === 'fim') return;
     if (m.fase !== 'rodando') return;
     if (situacao(m) === 'acabou') { entregar(id); return; }
+    // Sem orçamento para mais nada, pergunta: ficar rodando sem rodar nada seria travar calado.
+    if (!m.pausa && semOrcamento(m) !== m) { mudar(id, semOrcamento, [{ tipo: 'pensou', texto: textoDaPausa({ motivo: 'orcamento' }) }]); return; }
     if (m.pausa) { armar(id); return; }
     const fila = prontas(m, { ocupados: p.ocupados(), vagas: p.vagas(), agora: p.agora() });
     for (const tar of fila) {
@@ -283,7 +292,8 @@ export function criarMotor(p: Portas) {
   }
   function pausar(id: string) {
     const m = p.ler(id)?.mutirao;
-    if (!m || m.fase === 'fim' || m.fase === 'aprovar' || m.pausa) return;
+    if (!m || m.fase === 'fim' || m.fase === 'aprovar' || (m.pausa && m.pausa.motivo !== 'limite')) return;
+    despertador.get(id)?.(); despertador.delete(id);
     // O que já está rodando termina (parar no meio jogaria fora o que foi gasto); nada novo começa.
     mudar(id, (x) => pausarM(x, { motivo: 'voce' }), [{ tipo: 'pensou', texto: 'Pausado por você.' }]);
   }
@@ -310,7 +320,8 @@ export function criarMotor(p: Portas) {
   /** Tentar de novo uma tarefa que não deu certo, inclusive depois da entrega (antes de aprovar ou desfazer). */
   function repetirTarefa(id: string, tarefaId: string): boolean {
     const t = p.ler(id), m = t?.mutirao;
-    if (!t || !m || (m.fase === 'fim' && t.status !== 'revisao' && t.status !== 'falhou' && t.status !== 'parado')) return false;
+    // No meio de uma conversa (planejar ou conferir), espera ela acabar: senão a entrega fecharia com alguém trabalhando.
+    if (!t || !m || conversa.has(id) || (m.fase === 'fim' && t.status !== 'revisao' && t.status !== 'falhou' && t.status !== 'parado')) return false;
     const { parado: _x, ...semParar } = m;
     void _x;
     const r = repetir(semParar, tarefaId);

@@ -6,6 +6,7 @@ import { mudarReceita, normReceita, RECEITAS_PRONTAS, receitaAprovada, todasAsRe
 import { criarMutirao, normMutirao } from '../src/data/mutirao.ts';
 import { aoReabrir } from '../src/data/reabrir.ts';
 import { aparar, CONFERINDO } from '../src/data/novelos.ts';
+import { normRitual } from '../src/data/rituais.ts';
 import { limiteNovelos } from '../src/data/leveza.ts';
 let n = 0, ruim = 0;
 const ok = (c, m) => { n++; if (!c) { ruim++; console.log('  ✗', m); } };
@@ -31,6 +32,15 @@ ok(nov.aprovadas === 1, 'trocar quem faz não muda o plano');
 const mu = { ...criarMutirao({ objetivo: 'Loja', lider: 'nz', participantes: ['nz'], receita: { id: 'r1', versao: 3 }, ritual: 'ri', contexto: 'O card c1' }) };
 ok(igual(normMutirao(JSON.parse(JSON.stringify(mu))).receita, { id: 'r1', versao: 3 }) && normMutirao(mu).contexto === 'O card c1' && normMutirao(mu).ritual === 'ri', 'receita, ritual e contexto voltam do arquivo');
 ok(normMutirao({ ...mu, receita: 'r1' }).receita === undefined, 'receita ilegível some, sem derrubar o mutirão');
+
+// Conferir de novo o que já foi conferido não muda nada (senão o arquivo muda a cada abertura).
+const comEspaco = 'a'.repeat(299) + ' bcd';
+const rt = normRitual({ id: 'ri', nome: 'R', espaco: 'eq', gatilho: { tipo: 'hora', dias: [1], hora: '09:00' }, faz: { objetivo: 'x', lider: 'nz' }, historico: [{ em: 1, o: 'pulou', texto: comEspaco }] });
+ok(igual(normRitual(rt), rt) && !/ $/.test(rt.historico[0].texto), 'ritual: conferir duas vezes dá no mesmo');
+const rr = normReceita({ ...pr, id: 'x', nome: 'a'.repeat(79) + ' bcd' });
+ok(igual(JSON.stringify(normReceita(rr)), JSON.stringify(rr)) && !/ $/.test(rr.nome), 'receita: conferir duas vezes dá no mesmo');
+const mm = normMutirao({ ...mu, objetivo: 'b'.repeat(3999) + ' cde', contexto: 'c'.repeat(999) + ' d', leuDeFora: true });
+ok(igual(normMutirao(mm), mm) && mm.leuDeFora === true, 'mutirão: conferir duas vezes dá no mesmo');
 
 /* ---------- Abrir com trabalho no meio ---------- */
 const reg = { eq: { nos: { a: { antes: null, depois: {} } }, ars: {} } };
@@ -62,6 +72,10 @@ a = aparar([...muitas, ...entrega('velha', 1, 5, { status: 'esperando' })]);
 ok(a.filter((t) => t.id.startsWith('velha')).length === 6 && a.find((t) => t.id === 'velha').regTudo, 'a que ainda trabalha nunca sai, por mais antiga que seja');
 a = aparar([...muitas, ...entrega('rev', 1550, 1, { status: 'revisao' })]);
 ok(a.find((t) => t.id === 'rev')?.regTudo && Object.keys(a.find((t) => t.id === 'rev-0').reg).length, 'a que espera revisão guarda o registro inteiro');
+// Três mutirões grandes não apagam o que ainda espera a pessoa, nem o que é pequeno e cabe.
+a = aparar([...entrega('g1', 900, 27), ...entrega('g2', 800, 27), ...entrega('g3', 700, 27), ...entrega('rv', 600, 1, { status: 'revisao' }), ...entrega('pq', 500, 1)]);
+ok(a.filter((t) => t.id.startsWith('rv')).length === 2 && a.find((t) => t.id === 'rv').regTudo, 'a entrega em revisão nunca some da lista');
+ok(a.filter((t) => t.id.startsWith('pq')).length === 2 && !a.some((t) => t.id.startsWith('g3')), 'só sai a que não cabe: ' + JSON.stringify(inteiras(a)));
 ok(aparar(entrega('grande', 5, 120)).length === 121, 'uma entrega maior que o limite fica inteira');
 
 /* ---------- Quantos cabem ---------- */

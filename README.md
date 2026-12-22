@@ -644,7 +644,7 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
   - O app coordena, sem gastar IA: ordem das tarefas, até 3 novelos juntos, orçamento, conferência e nova tentativa só do que falhou.
   - Fechou o app? Pausa e continua de onde parou. Desfazer devolve o quadro ao começo, mesmo com vários novelos no mesmo quadro.
   - **Receitas**: um mutirão aprovado vira receita, com campos para preencher. Seis já vêm prontas. **Rituais**: a receita começa sozinha quando um card entra na fase, no dia e hora marcados ou na ronda do Plantonista. Ainda sem tela para criar.
-  - Testes: `node tests/mutirao-{registro,dados,motor,receitas,rituais,guardar}-0.42.mjs`, `VITE_URL=http://localhost:5174 node tests/mutirao-app-0.42.mjs [pasta]`, `... tests/mutirao-rituais-app-0.42.mjs` e `... xvfb-run -a node tests/mutirao-electron-0.42.mjs`. A IA é simulada: nenhum gasta a sua.
+  - Testes: `node tests/mutirao-{registro,dados,motor,receitas,rituais,guardar,assinatura}-0.42.mjs`, `VITE_URL=http://localhost:5174 node tests/mutirao-app-0.42.mjs [pasta]`, `... tests/mutirao-rituais-app-0.42.mjs` e `... xvfb-run -a node tests/mutirao-electron-0.42.mjs`. A IA é simulada: nenhum gasta a sua.
 - Testes: `node tests/planos-dados-0.41.mjs`, `node tests/pelucia-0.41.mjs`, `node tests/cobranca-0.41.mjs`, `node tests/janela-estreita-0.41.mjs`, `node tests/plano-tela-0.41.mjs [pasta]` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.
 
 ## Arrumação do beta: barra do quadro, comentários, Novelos e Pessoas (0.40.1, em preparo)
