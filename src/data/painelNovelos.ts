@@ -347,6 +347,7 @@ export const REGRAS_TRAVA: Regra[] = [
   { id: 'enderecoEstranho', quando: 'Ler endereço que não é http ou https', entao: 'negar', porque: 'só páginas da web' },
   { id: 'enderecoNovo', quando: 'Abrir outro endereço depois de ler conteúdo de fora', entao: 'perguntar', porque: 'a página pode ter mandado' },
   { id: 'lerFora', quando: 'Ler uma página da web', entao: 'rodar', porque: 'leitura, com o conteúdo embrulhado' },
+  { id: 'frota', quando: 'Ver a Frota sem ter o trama todo no contrato', entao: 'perguntar', porque: 'ela mostra as tarefas de todos os seus projetos' },
   { id: 'ler', quando: 'Só ler o quadro ou os arquivos', entao: 'rodar', porque: 'ler é seguro' },
   { id: 'passarDepoisDeFora', quando: 'Passar trabalho depois de ler conteúdo de fora', entao: 'perguntar', porque: 'a página pode ter mandado' },
   { id: 'passar', quando: 'Passar parte do trabalho a outro novelo', entao: 'rodar', porque: 'a equipe trabalha dentro do mesmo contrato' },
@@ -373,6 +374,7 @@ export function regraAplicada(n: Novelo, est: EstadoTrabalho, ferramenta: string
     if (est.leuDeFora && !(url && (est.urlsLivres ?? []).includes(url))) return 'enderecoNovo';
     return 'lerFora';
   }
+  if (!n.espacos.includes(TODO_TRAMA) && /_frota$/.test(ferramenta)) return 'frota';
   if (risco === 'leitura') return 'ler';
   if (risco === 'equipe') return est.leuDeFora ? 'passarDepoisDeFora' : 'passar';
   if (ferramenta === 'editar_espaco') return 'dadosEspaco';
