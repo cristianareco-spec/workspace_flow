@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { desktop, type AgentId, type AgentInfo, type LimiteIa } from '../platform';
 import { AGENTES } from '../screens/canvas/agentesInfo';
 import { asset } from '../config';
-import { ACESSORIOS, BICHOS, FORMAS, OLHOS, PELO_COR, PELOS, SOBRANCELHAS, TEXTURAS, TOPETES, type Avatar, type Motor } from '../data/novelos';
+import { ACESSORIOS, BICHOS, FORMAS, OLHOS, PELO_COR, PELOS, SOBRANCELHAS, TEXTURAS, type Avatar, type Motor } from '../data/novelos';
 import { NoveloAvatar } from './NoveloAvatar';
 
 /** Logo real da IA. O do Codex é branco na marca: aqui segue a cor do texto para aparecer no claro e no escuro. */
@@ -95,7 +95,6 @@ const NOME_BICHO: Record<string, string> = { novelo: 'Novelo', urso: 'Urso', gat
 const NOME_FORMA: Record<string, string> = { bola: 'Bola', pera: 'Pera', ovo: 'Ovo', almofada: 'Almofada' };
 const NOME_TEX: Record<string, string> = { pelucia: 'Pelúcia', longo: 'Longo', cacheado: 'Cacheado' };
 const NOME_SOB: Record<string, string> = { nenhuma: 'Sem', doce: 'Doces', brava: 'Bravas', grossa: 'Grossas' };
-const NOME_TOP: Record<string, string> = { liso: 'Liso', arrepiado: 'Arrepiado', cacho: 'Cacheado', franja: 'Franja' };
 
 /** Editor do avatar: só a paleta da marca, sem editor genérico de cor. */
 export function EditorAvatar({ a, onChange }: { a: Avatar; onChange: (a: Avatar) => void }) {
@@ -128,9 +127,6 @@ export function EditorAvatar({ a, onChange }: { a: Avatar; onChange: (a: Avatar)
         </fieldset>
         <fieldset><legend>Sobrancelhas</legend>
           <div className="nv-seg" role="radiogroup">{SOBRANCELHAS.map((o) => <button key={o} type="button" role="radio" aria-checked={a.sobrancelha === o} className={a.sobrancelha === o ? 'on' : ''} onClick={() => set({ sobrancelha: o })}>{NOME_SOB[o]}</button>)}</div>
-        </fieldset>
-        <fieldset><legend>Topete</legend>
-          <div className="nv-seg" role="radiogroup">{TOPETES.map((o) => <button key={o} type="button" role="radio" aria-checked={a.topete === o} className={a.topete === o ? 'on' : ''} onClick={() => set({ topete: o })}>{NOME_TOP[o]}</button>)}</div>
         </fieldset>
         <fieldset><legend>Acessório</legend>
           <div className="nv-acs">{ACESSORIOS.map((o) => (

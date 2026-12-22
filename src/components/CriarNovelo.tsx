@@ -15,7 +15,7 @@ import { EscolhaModelo } from './EscolhaModelo';
 import { ajustarAoMotor, nomeDoModelo } from '../data/modelosIA';
 import { useTrama } from '../data/store';
 import {
-  BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, oficio, soLeitura, contratar, criarDoZero, guiaDe, MARCA_BOT, MAX_NOVELOS, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA, TOPETES,
+  BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, oficio, soLeitura, contratar, criarDoZero, guiaDe, MARCA_BOT, MAX_NOVELOS, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA,
   type Avatar, type Novelo, type OficioId,
 } from '../data/novelos';
 
@@ -30,7 +30,7 @@ const FORMATOS: Pick<Avatar, 'bicho' | 'forma' | 'textura'>[] = [
   { bicho: 'pato', forma: 'ovo', textura: 'pelucia' }, { bicho: 'pato', forma: 'bola', textura: 'longo' },
 ];
 const sorteio = <T,>(l: readonly T[]) => l[Math.floor(Math.random() * l.length)];
-export const avatarSorteado = (): Avatar => normAvatar({ pelo: sorteio(PELOS), comprimento: sorteio([1, 2, 3]), olhos: sorteio(OLHOS), acessorio: 'nenhum', topete: sorteio(TOPETES), bochecha: Math.random() > 0.4, bicho: sorteio(BICHOS), forma: sorteio(FORMAS), textura: sorteio(TEXTURAS), sobrancelha: sorteio(SOBRANCELHAS), barriga: Math.random() > 0.5 });
+export const avatarSorteado = (): Avatar => normAvatar({ pelo: sorteio(PELOS), comprimento: sorteio([1, 2, 3]), olhos: sorteio(OLHOS), acessorio: 'nenhum', bochecha: Math.random() > 0.4, bicho: sorteio(BICHOS), forma: sorteio(FORMAS), textura: sorteio(TEXTURAS), sobrancelha: sorteio(SOBRANCELHAS), barriga: Math.random() > 0.5 });
 
 /** Modelo pronto: o contrato do ofício com os poderes dele (sem criar espaços até a pessoa ligar). */
 function doModelo(of: OficioId, id: string, por?: string): Novelo {
@@ -111,7 +111,6 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                   <label className="nv-campo nv-linha"><span>Modelo</span>
                     <EscolhaModelo key={n.motor} compacto motor={n.motor} valor={n.modelo} onChange={(m) => set({ modelo: m })} />
                   </label>
-                  <button type="button" className="btn p nv-criar" disabled={!nomeOk} onClick={salvar}>{editando ? 'Salvar' : `Criar ${MARCA_BOT.um}`}</button>
                   <div className="nv-rapido-mais">
                     <button type="button" className="nv-sug" onClick={() => ir(1)}><Icon name="palette" size={12} />Aparência completa</button>
                     <button type="button" className="nv-sug" onClick={() => ir(3)}><Icon name="lock" size={12} />Poderes: {guia.nomeNivel}</button>
@@ -237,7 +236,8 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
           {etapa === 2 && !nomeOk && <small className="t3">Dê um nome para continuar.</small>}
           {etapa > 0 && etapa < ETAPAS.length - 1 && <button className="btn s" disabled={!nomeOk} onClick={salvar}>{editando ? 'Salvar' : `Criar ${MARCA_BOT.um}`}</button>}
           {etapa > 0 && etapa < ETAPAS.length - 1 && <button className="btn p s" disabled={etapa === 2 && !nomeOk} onClick={() => ir(etapa + 1)}>Continuar</button>}
-          {etapa === ETAPAS.length - 1 && <button className="btn p s" disabled={!nomeOk} onClick={salvar}>{editando ? 'Salvar' : `Criar ${MARCA_BOT.um}`}</button>}
+          {/* Na primeira e na última etapa, criar é a ação principal: fica sempre à vista */}
+          {(etapa === 0 || etapa === ETAPAS.length - 1) && <button className="btn p s" disabled={!nomeOk} onClick={salvar}>{editando ? 'Salvar' : `Criar ${MARCA_BOT.um}`}</button>}
         </footer>
       </motion.div>
     </motion.div>

@@ -48,8 +48,8 @@ try {
   await page.waitForTimeout(600);
   r.equipe = await page.getByText('Bolota').count();
   ok(r.equipe >= 1, 'o novelo criado não entrou na equipe');
-  // passar o mouse acorda o bichinho sem erro
-  await page.locator('canvas.nv-pelucia').first().hover(); await page.waitForTimeout(800);
+  // passar o mouse acorda o bichinho sem erro (sem placa de vídeo, a esta altura ele já virou o desenho simples: 0.41)
+  await page.locator('.nv-av').first().hover(); await page.waitForTimeout(800);
   if (pasta) await page.screenshot({ path: path.join(pasta, 'novelos-app-03-equipe.png') });
 } catch (e) { erros.push('exceção: ' + String(e).slice(0, 300)); }
 await app.close();

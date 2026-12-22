@@ -24,7 +24,7 @@ try {
   app = await _electron.launch({ executablePath: req('electron'), args: [raiz, '--no-sandbox', '--user-data-dir=' + ud], env: { ...process.env, TRAMA_CHAVE_LICENCA_TESTE: lic.chave }, timeout: 40000 });
   const page = await app.firstWindow();
   page.setDefaultTimeout(20000);
-  // Modo leve: aqui não há placa de vídeo, o guarda aparece como foto (o 3D é conferido em guarda-0.41).
+  // Modo leve: aqui não há placa de vídeo, o guarda aparece como foto (o 3D é conferido em pelucia-0.41).
   await page.evaluate(() => localStorage.setItem('trama-leve', 'sempre')); await page.reload();
   page.on('pageerror', (e) => erros.push('erro na página: ' + e));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1500, 900));

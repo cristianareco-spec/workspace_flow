@@ -8,26 +8,32 @@
 
 /* Avatar */
 .nv-av { display: block; flex: none; overflow: visible; }
-.nv-av .nv-bola { fill: var(--pc-bd); }
-.nv-av .nv-fio { fill: none; stroke: var(--pc-bd); stroke-width: 3.2; stroke-linecap: round; }
-.nv-av .nv-fio-fundo { stroke: color-mix(in srgb, var(--pc) 55%, var(--pc-bd)); stroke-width: 3.6; }
-.nv-av .nv-fio-frente { stroke: var(--pc-bd); }
-.nv-av .nv-fio-brilho { stroke: color-mix(in srgb, var(--pc-bg) 70%, white); stroke-width: 2.2; opacity: .75; }
-.nv-av .nv-pe { fill: color-mix(in srgb, var(--pc) 60%, var(--pc-bd)); }
+/* Desenho simples: contorno fechado e macio, com o volume dado por uma luz e uma sombra por dentro */
+/* A cor é a mesma da pelúcia em 3D (PELO_COR), para o bichinho não mudar de cor quando o 3D carrega */
+.nv-av { --nv-tom: color-mix(in srgb, var(--nv-cor, var(--pc-bd)) 90%, white); --nv-fundo: color-mix(in srgb, var(--nv-cor, var(--pc)) 74%, black); }
+.nv-av .nv-pelo { fill: var(--nv-tom); stroke: color-mix(in srgb, var(--nv-tom) 55%, var(--nv-fundo)); stroke-width: 1.4; stroke-linejoin: round; }
+.nv-av .nv-pelo.nv-c2 { stroke-width: 2.6; }
+.nv-av .nv-pelo.nv-c3 { stroke-width: 4; }
+.nv-av .nv-brilho { fill: none; stroke: color-mix(in srgb, var(--nv-tom) 62%, white); stroke-width: 6; stroke-linecap: round; opacity: .45; }
+.nv-av .nv-mecha { fill: none; stroke: color-mix(in srgb, var(--nv-tom) 35%, var(--nv-fundo)); stroke-width: 1.8; stroke-linecap: round; opacity: .8; }
+.nv-av .nv-braco { fill: none; stroke: color-mix(in srgb, var(--nv-tom) 55%, var(--nv-fundo)); stroke-width: 7; stroke-linecap: round; }
+.nv-av .nv-pe { fill: color-mix(in srgb, var(--nv-tom) 78%, var(--nv-fundo)); }
+.nv-av .nv-pe-pato .nv-pe, .nv-av .nv-bico { fill: #FF8A14; stroke: #C76305; stroke-width: .8; stroke-linejoin: round; }
+.nv-av .nv-claro { fill: color-mix(in srgb, var(--nv-tom) 34%, white); }
+.nv-av .nv-barriga { fill: color-mix(in srgb, #F4EFE6 30%, #FBF6EC); }
+.nv-av .nv-miolo { fill: var(--c-rosa-bd); }
+.nv-av .nv-nariz { fill: #17181C; }
+.nv-av .nv-sobr { fill: none; stroke: color-mix(in srgb, var(--nv-tom) 35%, #17181C); stroke-width: 2.6; stroke-linecap: round; }
+.nv-av .nv-sobr.g { stroke-width: 4; }
 .nv-av .nv-sombra { fill: rgb(var(--ink-rgb) / .12); }
 .nv-av .nv-branco { fill: #fff; stroke: rgb(var(--ink-rgb) / .18); stroke-width: .8; }
 .nv-av .nv-pupila { fill: #17181C; }
 .nv-av .nv-luz { fill: #fff; }
-.nv-av .nv-palpebra { fill: var(--pc-bd); }
+.nv-av .nv-palpebra { fill: color-mix(in srgb, var(--nv-tom) 78%, var(--nv-fundo)); }
 .nv-av .nv-tampa { fill: none; stroke: #17181C; stroke-width: 2.4; stroke-linecap: round; }
 .nv-av .nv-boca { fill: #17181C; stroke: #17181C; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.nv-av .nv-bochecha { fill: var(--c-rosa-bd); opacity: .85; }
-.nv-av .nv-ac { fill: var(--surface); stroke: rgb(var(--ink-rgb) / .35); stroke-width: 1.2; }
-.nv-av .nv-ac-escuro { fill: var(--text); stroke: var(--text); }
-.nv-av .nv-ac-linha { stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
-.nv-av .nv-ac-amarelo { fill: var(--warn-fill); stroke: color-mix(in srgb, var(--warn-fill) 70%, black); stroke-width: 1.2; }
-.nv-av .nv-cracha { fill: #fff; stroke: rgb(var(--ink-rgb) / .3); stroke-width: 1; }
-.nv-av .nv-vidro { fill: color-mix(in srgb, var(--c-azul-bg) 60%, transparent); stroke: var(--text); stroke-width: 3; }
+.nv-av .nv-bochecha { fill: #FF9A9A; opacity: .75; }
+.nv-av .nv-vidro { fill: rgb(223 238 250 / .45); }
 .nv-av .nv-corpo { transform-origin: 0 44px; transform-box: view-box; }
 .nv-av .nv-olhos { transform-origin: 0 -3px; transform-box: view-box; }
 
@@ -35,14 +41,12 @@
   .nv-av.h-parado .nv-corpo, .nv-av.h-esperando .nv-corpo { animation: nv-respira 3.6s ease-in-out infinite; }
   .nv-av.h-parado .nv-olhos { animation: nv-pisca 5s infinite; }
   .nv-av.h-trabalhando .nv-corpo { animation: nv-pula .7s ease-in-out infinite; }
-  .nv-av.h-trabalhando .nv-fio-frente { animation: nv-balanca .7s ease-in-out infinite; transform-origin: 0 0; transform-box: view-box; }
   .nv-av.h-feliz .nv-corpo { animation: nv-oba 1.6s cubic-bezier(.3, 1.6, .5, 1) 1; }
   .nv-av.h-esperando .nv-olhos { animation: nv-olha 2.4s ease-in-out infinite; }
 }
 @keyframes nv-respira { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, .97); } }
 @keyframes nv-pisca { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 @keyframes nv-pula { 0%, 100% { transform: translateY(0) scale(1, 1); } 40% { transform: translateY(-5px) scale(.97, 1.03); } 80% { transform: translateY(0) scale(1.04, .96); } }
-@keyframes nv-balanca { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
 @keyframes nv-oba { 0% { transform: translateY(0); } 30% { transform: translateY(-12px) scale(.96, 1.05); } 60% { transform: translateY(0) scale(1.06, .94); } 100% { transform: none; } }
 @keyframes nv-olha { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
 
@@ -214,10 +218,11 @@
 @media (max-width: 860px) { .nv-jan-corpo { grid-template-columns: 1fr; } }
 
 /* Tinta: o pelo escuro da marca (sem isso fica igual ao Cinza) */
-.nv-av.pc-tinta .nv-bola, .nv-cor.pc-tinta i { fill: color-mix(in srgb, var(--text) 62%, var(--surface)); background: color-mix(in srgb, var(--text) 62%, var(--surface)); }
-.nv-av.pc-tinta .nv-fio-frente { stroke: color-mix(in srgb, var(--text) 62%, var(--surface)); }
-.nv-av.pc-tinta .nv-fio-fundo { stroke: var(--text); }
-.nv-av.pc-tinta .nv-palpebra { fill: color-mix(in srgb, var(--text) 62%, var(--surface)); }
+.nv-av.pc-tinta { --nv-tom: #4a4856; --nv-fundo: #2b2a33; }
+[data-theme="dark"] .nv-av.pc-tinta { --nv-tom: #64626f; --nv-fundo: #3f3d49; }
+.nv-cor.pc-tinta i { background: color-mix(in srgb, var(--text) 62%, var(--surface)); }
+.nv-av.pc-tinta .nv-boca { stroke: #d6d2dd; fill: #d6d2dd; }
+.nv-av.pc-tinta .nv-sobr { stroke: #b7b3bf; }
 
 /* ---------- Pelúcia 3D ---------- */
 canvas.nv-pelucia { display: block; flex: none; }
@@ -300,7 +305,6 @@ canvas.nv-pelucia { display: block; flex: none; }
 .nv-campo.nv-linha { flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); }
 .nv-motor-sel { display: flex; align-items: center; gap: 6px; }
 .nv-motor-sel select { border: 0; background: transparent; color: var(--text); font: 600 13px var(--font); cursor: pointer; }
-.nv-criar { align-self: center; padding-inline: 28px; }
 .nv-rapido-mais { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .nv-rapido-mais .nv-sug { display: flex; align-items: center; gap: 6px; }
 .nv-modelos-fila { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }

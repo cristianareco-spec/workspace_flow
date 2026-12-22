@@ -232,6 +232,14 @@ Feito:
 - Travas só na criação; o que já existe continua abrindo, editando e exportando. A IA também respeita o plano.
 - Licença assinada conferida offline (`scripts/licenca.mjs`).
 
+- A pelúcia do guarda em todos os novelos (`src/three/pelo.ts`), com objeto, jeito e humor por ofício, e o desenho simples refeito.
+- Sem placa de vídeo, o 3D sai de cena sozinho em vez de travar.
+- Janela estreita: em Espaços nada fica cortado (filtros, botões e atividade); no quadro, o minimapa sobe para cima da barra. "Criar novelo" fica sempre à vista.
+- Plano da orquestração de agentes: `docs/PLANO-ORQUESTRACAO.md` (proposta).
+
+Falta medir:
+- A tela Novelos com 12 personagens num computador com placa de vídeo (aqui só há desenho por software).
+
 Falta (decisões do dono):
 - Ligar a cobrança, mostrar ou não o plano grátis e escolher o meio de pagamento.
 - Criar as chaves da licença no computador de quem vende e gravar a chave pública no app.

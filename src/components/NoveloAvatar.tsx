@@ -1,9 +1,10 @@
 /**
- * Avatar do novelo (0.35): um novelo de pelo com olhos, desenhado em SVG (nada de imagem de fora).
+ * Avatar do novelo: a pelúcia em 3D (three/pelucia.ts) e o mesmo bichinho em desenho simples (SVG),
+ * para o modo leve, o carregamento, a falta de WebGL e as listas longas. Nada de imagem de fora.
  * Cor só da paleta da marca (classes pc-*). Estados: parado (respira e pisca), trabalhando (pula de leve
  * e o pelo balança), feliz (dá um pulinho), esperando (olha para o lado). Sem animação quando a pessoa pede menos movimento.
  */
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { montarPelucia as MontarPelucia } from '../three/pelucia';
 
 // O 3D (three.js) só carrega quando o primeiro novelo aparece na tela: a abertura do app fica leve.
@@ -11,32 +12,29 @@ type Pelucia = typeof import('../three/pelucia');
 let pelucia: Pelucia | null = null;
 let carregando: Promise<Pelucia | null> | null = null;
 const carregarPelucia = () => (carregando ??= import('../three/pelucia').then((m) => (pelucia = m)).catch(() => null));
-import type { Avatar } from '../data/novelos';
+import { PELO_COR, type Avatar } from '../data/novelos';
 import { useModoLeve } from '../data/modoLeve';
 
 export type HumorNovelo = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste';
 
-/** Fios do pelo: posições fixas (o mesmo novelo desenha sempre igual). */
-function fios(qtd: number, r0: number, comp: number, torcao: number, fase = 0) {
-  const out: string[] = [];
-  for (let i = 0; i < qtd; i++) {
-    const a = ((i + fase) / qtd) * Math.PI * 2;
-    const jit = ((i * 37) % 11) / 11; // variação estável
-    const L = comp * (0.7 + jit * 0.6);
-    const x0 = Math.cos(a) * r0, y0 = Math.sin(a) * r0;
-    const x1 = Math.cos(a) * (r0 + L), y1 = Math.sin(a) * (r0 + L);
-    const ca = a + torcao * (jit - 0.5);
-    const cx = Math.cos(ca) * (r0 + L * 0.6), cy = Math.sin(ca) * (r0 + L * 0.6);
-    out.push(`M${x0.toFixed(1)} ${y0.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`);
-  }
-  return out.join('');
-}
-
-function Topete({ t }: { t: Avatar['topete'] }) {
-  if (t === 'arrepiado') return <path className="nv-fio" d="M-10 -34L-14 -50M-4 -36L-5 -54M3 -36L5 -55M9 -34L14 -50M-16 -30L-24 -44M15 -30L23 -43" />;
-  if (t === 'cacho') return <g className="nv-fio" fill="none"><circle cx="-8" cy="-42" r="6" /><circle cx="4" cy="-45" r="7" /><circle cx="14" cy="-39" r="5" /></g>;
-  if (t === 'franja') return <path className="nv-fio" d="M-20 -26Q-14 -14 -16 -8M-12 -30Q-6 -16 -8 -10M-4 -32Q2 -18 0 -11M4 -32Q9 -18 7 -11M12 -30Q16 -16 14 -9M19 -26Q22 -16 20 -10" />;
-  return <path className="nv-fio" d="M-6 -34Q-2 -48 12 -50M0 -35Q6 -46 18 -45" />;
+/** Contorno do corpo por forma: fechado e macio, com a base assentada. Nada de fio para fora. */
+const CORPO: Record<Avatar['forma'], string> = {
+  bola: 'M0 -36C21 -36 36 -20 36 4C36 27 24 45 0 45C-24 45 -36 27 -36 4C-36 -20 -21 -36 0 -36Z',
+  pera: 'M0 -42C14 -42 21 -30 25 -14C28 -2 37 8 37 23C37 39 24 45 0 45C-24 45 -37 39 -37 23C-37 8 -28 -2 -25 -14C-21 -30 -14 -42 0 -42Z',
+  ovo: 'M0 -45C17 -45 28 -24 32 -4C38 26 26 45 0 45C-26 45 -38 26 -32 -4C-28 -24 -17 -45 0 -45Z',
+  almofada: 'M-20 -36C-8 -39 8 -39 20 -36C31 -34 34 -28 35 -16C37 -2 37 12 36 28C35 41 30 44 20 45C8 46 -8 46 -20 45C-30 44 -35 41 -36 28C-37 12 -37 -2 -35 -16C-34 -28 -31 -34 -20 -36Z',
+};
+/** Mechas por dentro do pelo: dão textura sem quebrar o contorno. */
+const MECHAS: Record<Avatar['textura'], string> = {
+  pelucia: 'M-24 20Q-22 25 -18 26M-8 28Q-4 32 1 31M14 27Q19 28 22 23M-27 4Q-27 9 -24 12M27 3Q28 8 25 12M-14 -24Q-10 -28 -5 -28M8 -29Q13 -28 16 -24',
+  longo: 'M-25 14Q-26 24 -22 32M-13 24Q-13 32 -9 38M0 26Q-1 34 2 40M13 24Q14 32 10 38M25 14Q26 24 22 32M-16 -20Q-21 -14 -23 -6M16 -20Q21 -14 23 -6',
+  cacheado: 'M-25 18a4 4 0 1 1 5 4M-10 28a4 4 0 1 1 5 4M8 28a4 4 0 1 1 5 4M22 16a4 4 0 1 1 5 4M-14 -22a4 4 0 1 1 5 -3M8 -26a4 4 0 1 1 5 3M-28 0a3 3 0 1 1 4 3',
+};
+/** Orelhas do urso e do gato, atrás do corpo. */
+function Orelhas({ b }: { b: Avatar['bicho'] }) {
+  if (b === 'urso') return <><circle className="nv-pelo" cx="-23" cy="-31" r="11" /><circle className="nv-pelo" cx="23" cy="-31" r="11" /><circle className="nv-claro" cx="-23" cy="-31" r="6" /><circle className="nv-claro" cx="23" cy="-31" r="6" /></>;
+  if (b === 'gato') return <><path className="nv-pelo" d="M-31 -14Q-34 -42 -27 -47Q-22 -48 -8 -31Z M31 -14Q34 -42 27 -47Q22 -48 8 -31Z" /><path className="nv-miolo" d="M-26 -23Q-28 -37 -25 -40Q-22 -40 -15 -31Z M26 -23Q28 -37 25 -40Q22 -40 15 -31Z" /></>;
+  return null;
 }
 
 function Olhos({ o, humor }: { o: Avatar['olhos']; humor: HumorNovelo }) {
@@ -65,37 +63,48 @@ function Olhos({ o, humor }: { o: Avatar['olhos']; humor: HumorNovelo }) {
   );
 }
 
-function Acessorio({ a }: { a: Avatar['acessorio'] }) {
+/** Os mesmos objetos da pelúcia, com as cores deles: não mudam com o tema do app. */
+const TINTA = '#17171B', CORAL = '#FF5A36', AZUL = '#2A56D8', OURO = '#F2B632';
+function Acessorio({ a, escuro }: { a: Avatar['acessorio']; escuro: boolean }) {
+  const linha = { fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   switch (a) {
-    case 'oculos': return <g className="nv-ac-linha" fill="none"><circle cx="-12" cy="-3" r="9" /><circle cx="12" cy="-3" r="9" /><path d="M-3 -4Q0 -6 3 -4M-21 -4L-30 -7M21 -4L30 -7" /></g>;
-    case 'bone': return <g><path className="nv-ac" d="M-24 -26Q-22 -48 0 -48Q22 -48 24 -26Z" /><path className="nv-ac-escuro" d="M8 -27Q30 -30 40 -24Q30 -21 8 -24Z" /><circle className="nv-ac-escuro" cx="0" cy="-48" r="2.5" /></g>;
-    case 'gravata': return <g><path className="nv-ac" d="M-4 26L4 26L6 30L2 33L7 46L0 52L-7 46L-2 33L-6 30Z" /></g>;
-    case 'fone': return <g><path className="nv-ac-linha" fill="none" strokeWidth="4" d="M-30 -6Q-32 -46 0 -46Q32 -46 30 -6" /><rect className="nv-ac" x="-38" y="-12" width="10" height="16" rx="4" /><rect className="nv-ac" x="28" y="-12" width="10" height="16" rx="4" /><path className="nv-ac-linha" fill="none" d="M-33 4Q-30 18 -12 20" /><circle className="nv-ac-escuro" cx="-11" cy="20" r="2.4" /></g>;
-    case 'capacete': return <g><path className="nv-ac-amarelo" d="M-27 -24Q-26 -50 0 -50Q26 -50 27 -24Z" /><rect className="nv-ac-amarelo" x="-32" y="-26" width="64" height="6" rx="3" /><path className="nv-ac-escuro" d="M-2 -50L-2 -26M2 -50L2 -26" opacity=".25" /></g>;
-    case 'lupa': return <g className="nv-lupa"><path className="nv-ac-escuro" strokeWidth="5" d="M46 30L56 42" stroke="currentColor" /><circle className="nv-vidro" cx="40" cy="22" r="10" /></g>;
-    case 'cracha': return <g><path className="nv-ac-linha" fill="none" d="M-10 22L0 30L10 22" /><rect className="nv-cracha" x="-9" y="29" width="18" height="22" rx="3" /><rect className="nv-ac" x="-5" y="33" width="10" height="7" rx="2" /><path className="nv-ac-linha" d="M-5 44H5M-5 47H2" /></g>;
+    case 'oculos': return <g {...linha} stroke={escuro ? '#F1E7D8' : TINTA} strokeWidth="2.2"><circle cx="-12" cy="-3" r="9.4" /><circle cx="12" cy="-3" r="9.4" /><path d="M-3 -4.4Q0 -6.4 3 -4.4M-21.2 -4L-30 -6M21.2 -4L30 -6" /></g>;
+    case 'bone': return <g strokeWidth="1.2" stroke="#C93A1C" strokeLinejoin="round"><path fill={CORAL} d="M-25 -24Q-24 -49 0 -49Q24 -49 25 -24Q0 -29 -25 -24Z" /><path fill="#C93A1C" d="M2 -27.5Q26 -31 42 -22Q30 -18.5 4 -22.5Z" /><circle fill={CORAL} cx="0" cy="-49" r="2.6" /></g>;
+    case 'gravata': return <g><path {...linha} stroke={AZUL} strokeWidth="3" d="M-30 8Q-16 20 0 20.500Q16 20 30 8" /><path fill={AZUL} stroke="#1F42AA" strokeWidth="1" strokeLinejoin="round" d="M-4.5 18H4.500L3.5 23.500L7 39L0 45.500L-7 39L-3.5 23.500Z" /></g>;
+    case 'fone': return <g><path {...linha} stroke="#33323C" strokeWidth="4.2" d="M-31 -4Q-33 -49 0 -49Q33 -49 31 -4" /><rect fill="#33323C" x="-38" y="-13" width="11" height="19" rx="5" /><rect fill="#33323C" x="27" y="-13" width="11" height="19" rx="5" /><rect fill={CORAL} x="-40" y="-9" width="4.5" height="11" rx="2.2" /><rect fill={CORAL} x="35.5" y="-9" width="4.5" height="11" rx="2.2" /></g>;
+    case 'capacete': return <g stroke="#C98A00" strokeWidth="1.2" strokeLinejoin="round"><path fill="#FFC21A" d="M-27 -23Q-26 -51 0 -51Q26 -51 27 -23Z" /><rect fill="#FFC21A" x="-33" y="-26" width="66" height="6.5" rx="3.2" /><path fill="none" strokeLinecap="round" d="M-9 -47Q-10.5 -37 -10 -28M0 -49V-28M9 -47Q10.5 -37 10 -28" opacity=".55" /></g>;
+    case 'lupa': return <g className="nv-lupa"><path {...linha} stroke={TINTA} strokeWidth="5.5" d="M33 33L38.5 25.5" /><circle className="nv-vidro" cx="45" cy="15" r="10.5" /><circle fill="none" stroke={OURO} strokeWidth="3.6" cx="45" cy="15" r="10.5" /><path {...linha} stroke="#fff" strokeWidth="1.8" opacity=".8" d="M39.5 13Q40.5 9.5 44 8.8" /></g>;
+    case 'cracha': return <g><path {...linha} stroke={CORAL} strokeWidth="2.2" d="M-30 6Q-16 20 0 22Q16 20 30 6" /><rect fill="#FDFBF7" stroke="rgb(23 23 27 / .25)" strokeWidth=".8" x="-9" y="21" width="18" height="22" rx="3" /><path fill={CORAL} d="M-9 27V24A3 3 0 0 1 -6 21H6A3 3 0 0 1 9 24V27Z" /><circle fill={TINTA} cx="0" cy="31.5" r="2.5" /><path {...linha} stroke={TINTA} strokeWidth="1.5" d="M-4.5 37H4.500M-3 40H3" /></g>;
     default: return null;
   }
 }
 
 /** Desenho em SVG: usado quando não há WebGL (e nas miniaturas de impressão). */
 export const NoveloAvatarSvg = memo(function NoveloAvatarSvg({ a, tam = 64, humor = 'parado', titulo }: { a: Avatar; tam?: number; humor?: HumorNovelo; titulo?: string }) {
-  const comp = [6, 9, 13][a.comprimento - 1];
-  const pelo = useMemo(() => ({ fundo: fios(54, 26, comp + 3, 1.4), frente: fios(46, 22, comp, 1.8, 0.5), brilho: fios(14, 14, comp * 0.6, 1.2, 0.25) }), [comp]);
+  const boca = a.bicho === 'urso' ? 13 : 9;
   return (
-    <svg className={`nv-av pc-${a.pelo} h-${humor}`} width={tam} height={tam} viewBox="-60 -62 120 124" role="img" aria-label={titulo ?? 'Novelo'}>
-      <ellipse className="nv-sombra" cx="0" cy="54" rx="26" ry="4" />
+    <svg className={`nv-av pc-${a.pelo} h-${humor}`} width={tam} height={tam} viewBox="-60 -62 120 124" role="img" aria-label={titulo ?? 'Novelo'} style={{ '--nv-cor': PELO_COR[a.pelo].hex } as CSSProperties}>
+      <ellipse className="nv-sombra" cx="0" cy="54" rx="36" ry="4.5" />
       <g className="nv-corpo">
-        <ellipse className="nv-pe" cx="-12" cy="43" rx="8" ry="5" /><ellipse className="nv-pe" cx="12" cy="43" rx="8" ry="5" />
-        <path className="nv-fio nv-fio-fundo" d={pelo.fundo} />
-        <circle className="nv-bola" r="31" />
-        <path className="nv-fio nv-fio-frente" d={pelo.frente} />
-        <path className="nv-fio nv-fio-brilho" d={pelo.brilho} transform="translate(-8 -10)" />
-        <Topete t={a.topete} />
-        {a.bochecha && <><ellipse className="nv-bochecha" cx="-20" cy="8" rx="5" ry="3" /><ellipse className="nv-bochecha" cx="20" cy="8" rx="5" ry="3" /></>}
+        <Orelhas b={a.bicho} />
+        <path className={`nv-pelo nv-c${a.comprimento}`} d={CORPO[a.forma]} />
+        <path className="nv-brilho" d="M-22 -4C-22 -20 -12 -29 2 -30" />
+        {a.barriga && <ellipse className="nv-barriga" cx="0" cy="26" rx="19" ry="16" />}
+        <path className="nv-mecha" d={MECHAS[a.textura]} />
+        <path className="nv-braco" d="M-31 6C-37 14 -36 27 -29 33M31 6C37 14 36 27 29 33" />
+        <g className={a.bicho === 'pato' ? 'nv-pe-pato' : undefined}>
+          <ellipse className="nv-pe" cx="-23" cy="43" rx="10.5" ry="11.5" transform="rotate(14 -23 43)" /><ellipse className="nv-pe" cx="23" cy="43" rx="10.5" ry="11.5" transform="rotate(-14 23 43)" />
+          <ellipse className="nv-claro" cx="-23" cy="44.5" rx="5.6" ry="6.6" transform="rotate(14 -23 44.5)" /><ellipse className="nv-claro" cx="23" cy="44.5" rx="5.6" ry="6.6" transform="rotate(-14 23 44.5)" />
+        </g>
+        {a.bochecha && <><ellipse className="nv-bochecha" cx="-23" cy="8" rx="5.5" ry="3.4" /><ellipse className="nv-bochecha" cx="23" cy="8" rx="5.5" ry="3.4" /></>}
+        {a.bicho === 'urso' && <><ellipse className="nv-claro" cx="0" cy="10.5" rx="11" ry="8" /><ellipse className="nv-nariz" cx="0" cy="6.4" rx="3.8" ry="2.7" /></>}
+        {a.bicho === 'gato' && <ellipse className="nv-miolo" cx="0" cy="5.4" rx="2.8" ry="1.9" />}
         <Olhos o={a.olhos} humor={humor} />
-        <path className="nv-boca" d={humor === 'triste' ? 'M-5 13Q0 9 5 13' : humor === 'feliz' ? 'M-7 9Q0 18 7 9Z' : 'M-5 10Q0 14 5 10'} />
-        <Acessorio a={a.acessorio} />
+        {a.sobrancelha !== 'nenhuma' && <path className={`nv-sobr ${a.sobrancelha === 'grossa' ? 'g' : ''}`} d={a.sobrancelha === 'brava' ? 'M-19 -16L-8 -12.5M19 -16L8 -12.5' : a.sobrancelha === 'doce' ? 'M-19 -13.5Q-14 -17 -8 -16.5M19 -13.5Q14 -17 8 -16.5' : 'M-19 -14.5Q-13 -18 -7.5 -14.5M19 -14.5Q13 -18 7.5 -14.5'} />}
+        {a.bicho === 'pato'
+          ? <path className="nv-bico" d={humor === 'feliz' ? 'M-11 7Q0 2 11 7Q9 11 0 11.4Q-9 11 -11 7ZM-7 11Q0 20 7 11Q0 13 -7 11Z' : 'M-11 8Q0 2 11 8Q9 13 0 13.4Q-9 13 -11 8Z'} />
+          : <path className="nv-boca" transform={`translate(0 ${boca - 9})`} d={humor === 'triste' ? 'M-5 13Q0 9 5 13' : humor === 'feliz' ? 'M-6 9.5Q0 18 6 9.5Z' : 'M-5 10Q0 14 5 10'} />}
+        <Acessorio a={a.acessorio} escuro={a.pelo === 'tinta'} />
       </g>
     </svg>
   );
@@ -122,7 +131,7 @@ export const NoveloAvatar = memo(function NoveloAvatar({ a, tam = 64, humor = 'p
     void carregarPelucia().then((m) => { if (vivo && m?.temPelucia()) setSvg(false); });
     return () => { vivo = false; };
   }, [leve]);
-  const chave = `${a.pelo}|${a.comprimento}|${a.olhos}|${a.acessorio}|${a.topete}|${a.bochecha}|${a.bicho}|${a.forma}|${a.textura}|${a.sobrancelha}|${a.barriga}|${tam}`;
+  const chave = `${a.pelo}|${a.comprimento}|${a.olhos}|${a.acessorio}|${a.bochecha}|${a.bicho}|${a.forma}|${a.textura}|${a.sobrancelha}|${a.barriga}|${tam}`;
   // Se o 3D desligar (falha da placa de vídeo), troca para o desenho simples sem derrubar a tela.
   useEffect(() => (svg || !pelucia ? undefined : pelucia.aoDesligar(() => { viva.current = null; setSvg(true); })), [svg]);
   useEffect(() => {

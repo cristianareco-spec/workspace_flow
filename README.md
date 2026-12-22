@@ -435,6 +435,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Calendário do trama**: toda data abre o mesmo calendário (`src/components/CampoData.tsx`), com digitação, grade com teclado, mês e ano, Hoje, Amanhã e +1 semana. Nenhum `input type=date` sobrou. Teste: `node tests/calendario-0.34.mjs [pasta]`.
 - **Nada some debaixo de outro card**: ao soltar um elemento em cima de outro, o menor fica sempre por cima e continua pegável; selecionar um card grande não cobre mais os pequenos; o que está na mão vem para a frente enquanto anda; o editor de código expandido devolve a camada ao reduzir. Código: `empilharAoSoltar`, `paraFrenteAoPegar` em `src/screens/canvas/arrange.ts`. Testes: `node tests/camadas-0.34.mjs`, `node tests/camadas-app-0.34.mjs`.
 - **Plano da equipe** (proposta, nada construído): `docs/PLANO-EQUIPE.md`.
+- **Plano da orquestração de agentes** (proposta, esperando o design): `docs/PLANO-ORQUESTRACAO.md`.
 - **Foto de perfil**: no perfil da pessoa, clique no círculo da foto; a imagem vira JPEG 128×128 guardado só neste computador (`src/data/foto.ts`) e aparece em todo avatar.
 
 ## Sessões dos agentes: pull request, interface ao vivo e fluxo das telas (0.33)
@@ -625,7 +626,10 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 - **Licença offline**: texto assinado (Ed25519) que o app confere sozinho, sem internet. O app só tem a chave pública (`src/data/licencaPublica.ts`).
   - Criar as chaves, uma vez, no computador de quem vende: `node scripts/licenca.mjs chaves`. A chave secreta fica em `~/.trama-licencas/privada.pem`, nunca no repositório.
   - Emitir: `node scripts/licenca.mjs emitir --para "Nome da empresa" [--dias 365]`.
-- Testes: `node tests/planos-dados-0.41.mjs`, `node tests/plano-tela-0.41.mjs [pasta]` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.
+- **Todos os novelos têm a pelúcia do guarda** (`src/three/pelo.ts`): pelo denso e assentado, sem ponta solta, olhos de vidro, braços e pés. O objeto é do ofício e o jeito vem dele: o Garimpeiro espia pela lupa, o Mestre de obras bate no capacete, o Fiscal ajeita os óculos.
+- **Novelos já criados abrem iguais** (cor, bicho, forma e objeto). O topete saiu do editor e do desenho; o valor antigo continua salvo.
+- **Computador sem placa de vídeo**: em poucos quadros o guarda vira foto e os novelos viram desenho simples, da mesma cor. O app não trava.
+- Testes: `node tests/planos-dados-0.41.mjs`, `node tests/pelucia-0.41.mjs`, `node tests/plano-tela-0.41.mjs [pasta]` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.
 
 ## Arrumação do beta: barra do quadro, comentários, Novelos e Pessoas (0.40.1, em preparo)
 

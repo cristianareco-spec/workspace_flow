@@ -38,6 +38,8 @@ Como o plano funciona no trama e onde cada peça do kit entra. A fonte única do
 | `PlanoAtivado` | `JanelaPlano` | espera o servidor confirmar o pagamento |
 | `EsqueletoPlanos` | sem lugar hoje | espera: os planos são locais |
 | Ícones `cartao`, `recibo`, `pix`, `teste`, `suporte` | sem lugar hoje | espera a cobrança |
+| Pelúcia do guarda em todos os novelos | `src/three/pelo.ts` (base comum), `src/three/pelucia.ts`, `NoveloAvatar.tsx` | colocada |
+| Opção "Topete" | `NoveloUI.tsx`, `CriarNovelo.tsx` | removida da tela; o valor antigo continua salvo |
 | Login e Rede da empresa | `LoginEmpresa.tsx`, `RedeEmpresa.tsx` | sem trava, até o dono decidir |
 
 ## Lugares que parecem faltar (não colocados, para o dono decidir)

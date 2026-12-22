@@ -2091,3 +2091,30 @@ html:has(.cv-header) .ag-ilha-lugar { top: 56px; }
 .pes-plano > .mt-texto, .pes-plano > span:not(.nv-av) { flex: 1; min-width: 0; }
 .pes-plano .btn { flex: none; }
 .role-chip.r-resp { background: var(--surface-2); color: var(--text-2); }
+
+/* 0.41: tela de Espaços em janela estreita. Nada cortado nem espremido: os filtros quebram a linha,
+   a atividade desce para baixo dos cards e os botões secundários viram ícone. */
+.esp-filtros { padding: 4px 32px 16px; gap: 8px; flex: none; flex-wrap: wrap; }
+.esp-filtros > * { flex: none; }
+.esp-filtros .seg button { white-space: nowrap; }
+.esp-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 0 32px 24px; }
+.esp-corpo.com-lado { grid-template-columns: minmax(0, 1fr) 320px; }
+.esp-cards { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; align-content: start; padding: 2px; }
+.esp-lado { display: flex; flex-direction: column; min-height: 0; }
+.page-hd > .row { min-width: 0; }
+.page-hd .btn { flex: none; white-space: nowrap; }
+@media (max-width: 1280px) {
+  .esp-corpo, .esp-corpo.com-lado { display: block; overflow: auto; }
+  .esp-cards { overflow: visible; }
+  .esp-lado { margin: 24px 2px 0; }
+  .esp-rot { display: none; }
+  .esp-busca { flex: 0 1 280px; width: auto; min-width: 120px; }
+}
+@media (max-width: 1140px) { .esp-busca .busca-tecla, .esp-filtros > .divider-v { display: none; } }
+
+/* 0.41: quando a barra de baixo e o minimapa não cabem lado a lado, o minimapa e o zoom sobem para cima dela. */
+@media (min-width: 1181px) and (max-width: 1640px) {
+  .react-flow__minimap.float { margin-bottom: 70px !important; }
+  .mm-tag { bottom: 78px; }
+  .zoom-bar { bottom: 200px !important; }
+}

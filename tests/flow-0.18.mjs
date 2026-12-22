@@ -20,7 +20,7 @@ const fromModel = async (name) => {
   const btn = page.locator('.ns-dlg').getByRole('button', { name: /Criar|Usar|Começar com/ }).last();
   if (await btn.count()) await btn.click().catch(() => {});
   await page.waitForTimeout(1500);
-  await page.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {});
+  await page.getByRole('button', { name: 'Recolher painel' }).click({ timeout: 1000 }).catch(() => {});
   await page.keyboard.press('Escape');
   await page.mouse.click(1380, 140); await page.keyboard.press('Shift+1'); await page.waitForTimeout(1300);
 };
@@ -82,7 +82,7 @@ await page.locator('.ns-dlg').getByText('Funil, metas e orçamento', { exact: fa
 const b2 = page.locator('.ns-dlg').getByRole('button', { name: /Criar|Usar|Começar com/ }).last();
 if (await b2.count()) await b2.click().catch(() => {});
 await page.waitForTimeout(1500);
-await page.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {});
+await page.getByRole('button', { name: 'Recolher painel' }).click({ timeout: 1000 }).catch(() => {});
 await page.keyboard.press('Escape'); await page.mouse.click(1380, 140); await page.keyboard.press('Shift+1'); await page.waitForTimeout(1300);
 r.funilFundo = await page.locator('.wg-funil').first().evaluate((el) => getComputedStyle(el).backgroundColor);
 await shot('f10-funil');
