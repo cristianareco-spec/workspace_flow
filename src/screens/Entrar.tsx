@@ -14,7 +14,7 @@ import { checkPin, hashPin, pinSupported } from '../data/account';
 import { desktop, type SsoConfig, type SsoProvedor } from '../platform';
 import { pessoaDaEmpresa } from '../data/sso';
 import { BotaoEmpresa } from '../components/BotaoEmpresa';
-import { usePlano } from '../data/plano';
+import { useTemAcesso } from '../data/planos';
 
 export default function Entrar() {
   const people = useTrama((s) => s.people);
@@ -32,9 +32,8 @@ export default function Entrar() {
   const [newPin, setNewPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [ssoCru, setSso] = useState<SsoConfig | null>(null);
-  // 0.41: no Grátis só o dono entra; a equipe (PIN de outras pessoas e login da empresa) é do Pro.
-  const plano = usePlano();
-  const equipe = plano.semLimite || plano.plano.equipe;
+  // 0.41: sem o plano trama, só o dono entra. A equipe (PIN de outras pessoas e login da empresa) vem com ele.
+  const equipe = useTemAcesso('equipe');
   const sso = equipe ? ssoCru : null;
   // Até saber se o login da empresa é exigido, a lista não aparece (nunca abre por engano).
   const [cfgPronta, setCfgPronta] = useState(!desktop?.sso);

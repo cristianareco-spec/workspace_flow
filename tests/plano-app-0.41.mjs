@@ -1,16 +1,15 @@
-// 0.41, no app instalado (Electron, sem a demonstração): plano Grátis.
-// - 1 espaço ativo; o 2º mostra o limite no lugar das áreas (arquivados não contam: tests/planos-dados-0.41.mjs);
-// - 2 novelos; o 3º mostra o limite; o Plantonista leva o selo Pro;
-// - Pessoas: só você entra, as outras pessoas ficam como responsáveis; a entrada mostra só o dono;
-// - Ajustes → Plano: uso em barras e o que o Pro acrescenta; licença errada recusada, certa ativa o Pro;
-// - no Pro: o 2º espaço abre, a pessoa ganha papel, a entrada mostra a equipe; tirar a licença volta ao Grátis sem apagar.
+// 0.41, no app (Electron, sem a demonstração), com a cobrança valendo pela chave de teste.
+// - sem licença: nada novo nasce (Espaços, Novelos), o aviso é o do kit e o que existe continua aberto;
+// - assinar sem servidor de cobrança explica o erro e nunca libera;
+// - Pessoas: só o dono entra, as outras são responsáveis; o login da empresa em Ajustes segue sem trava;
+// - licença adulterada recusada, certa ativa o plano trama; tirar a licença não apaga nada.
 // Uso: npm run build && xvfb-run -a node tests/plano-app-0.41.mjs [pasta para fotos]
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { licencaDeTeste, ativarPro } from './util-licenca.mjs';
+import { licencaDeTeste, ativarPlano } from './util-licenca.mjs';
 const req = createRequire(import.meta.url);
 const { _electron } = req('playwright');
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -25,6 +24,8 @@ try {
   app = await _electron.launch({ executablePath: req('electron'), args: [raiz, '--no-sandbox', '--user-data-dir=' + ud], env: { ...process.env, TRAMA_CHAVE_LICENCA_TESTE: lic.chave }, timeout: 40000 });
   const page = await app.firstWindow();
   page.setDefaultTimeout(20000);
+  // Modo leve: aqui não há placa de vídeo, o guarda aparece como foto (o 3D é conferido em guarda-0.41).
+  await page.evaluate(() => localStorage.setItem('trama-leve', 'sempre')); await page.reload();
   page.on('pageerror', (e) => erros.push('erro na página: ' + e));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1500, 900));
   await page.getByPlaceholder('Como você quer ser chamado').fill('Dona Teste');
@@ -32,71 +33,47 @@ try {
   await page.waitForSelector('.bv-fundo', { timeout: 2500 }).then(async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.bv-fundo', { state: 'detached', timeout: 5000 }); }).catch(() => {});
   await page.waitForSelector('.itg-back', { timeout: 3000 }).then(async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.itg-back', { state: 'detached', timeout: 5000 }); }).catch(() => {});
 
-  // Espaços: 1 cabe
-  const novoEspaco = async () => { await ir(page, '/'); await page.getByRole('button', { name: 'Novo espaço', exact: true }).first().click(); return page.getByRole('dialog', { name: 'Novo espaço' }); };
-  for (let i = 1; i <= 1; i++) {
-    const d = await novoEspaco();
-    await d.getByLabel('Nome do espaço').fill('Espaço ' + i);
-    await d.getByRole('button', { name: 'Começar em branco' }).click();
-    await page.waitForSelector('.cv-header', { timeout: 10000 });
-  }
-  let d = await novoEspaco();
-  const limite = await d.locator('.lim-plano').innerText().catch(() => '');
-  ok(/limite do plano/i.test(limite) && /1 espaço ativo/.test(limite) && /Arquive/.test(limite), '2º espaço devia mostrar o limite: ' + limite);
-  ok(!(await d.getByRole('button', { name: 'Começar em branco' }).count()), 'no limite, não oferece começar em branco');
-  await foto(page, 'plano-limite-espaco');
-  await d.getByRole('button', { name: 'Fechar' }).first().click();
-  const estado = () => page.evaluate(() => { dispatchEvent(new Event('trama:gravar')); return null; });
-  await estado();
+  // Com a cobrança valendo (chave de teste) e sem licença: sem plano. Nada novo nasce; o aviso é o do kit.
+  const janela = () => page.locator('dialog.kp-janela[open] .kp-titulo').textContent({ timeout: 6000 }).catch(() => '');
+  const fecharJanela = async () => { await page.keyboard.press('Escape'); await page.waitForSelector('dialog.kp-janela[open]', { state: 'detached', timeout: 5000 }).catch(() => {}); };
+  const novoEspaco = async () => { await ir(page, '/'); await page.getByRole('button', { name: 'Novo espaço', exact: true }).first().click(); };
+  await ir(page, '/'); await page.waitForTimeout(500);
+  ok(await page.locator('.kp-card').count() === 1, 'sem plano, o card trancado aparece na grade de Espaços');
+  await novoEspaco();
+  ok(/quantos espaços quiser/.test(await janela()), 'Novo espaço sem plano devia abrir o bloqueio');
+  ok(!(await page.getByRole('dialog', { name: 'Novo espaço' }).count()), 'o diálogo de Novo espaço não abre');
+  await foto(page, 'plano-bloqueio-espaco');
+  await fecharJanela();
 
-  // Ajustes → Plano
-  await ir(page, '/ajustes?secao=plano');
-  await page.waitForSelector('.pln-cards');
-  const pl = await page.evaluate(() => ({
-    gratis: document.querySelector('.pln-card[aria-label="Plano Grátis"]')?.textContent ?? '',
-    pro: document.querySelector('.pln-card.pro')?.textContent ?? '',
-    seu: document.querySelector('.pln-card.atual')?.getAttribute('aria-label'),
-    campo: !!document.querySelector('#pln-lic'),
-    barras: [...document.querySelectorAll('.pln-med em')].map((e) => e.style.width),
-  }));
-  ok(pl.seu === 'Plano Grátis', 'o plano atual devia ser o Grátis: ' + pl.seu);
-  ok(/Espaços ativos\s*1 de 1/.test(pl.gratis) && /Novelos\s*0 de 2/.test(pl.gratis), 'uso errado: ' + pl.gratis);
-  ok(pl.barras[0] === '100%', 'barra de espaços cheia: ' + pl.barras);
-  ok(/Equipe com acesso/.test(pl.pro) && /Plantonista/.test(pl.pro) && !/em breve/i.test(pl.pro), 'o Pro devia listar o que acrescenta: ' + pl.pro);
-  ok(pl.campo, 'com a chave (de teste) no app, oferece ativar a licença');
-  await foto(page, 'plano-ajustes');
-
-  // Login da empresa: Pro
-  await page.locator('.cfg-nav').getByRole('button', { name: 'Login da empresa' }).click();
-  await page.waitForTimeout(400);
-  ok(/É do plano Pro/.test(await page.locator('.cfg-sec').first().innerText()), 'login da empresa devia pedir o Pro');
-
-  // Novelos: 2 cabem; o Plantonista tem selo Pro
+  // Novelos: a tela inteira pede o plano, com o guarda
   await ir(page, '/novelos');
-  await page.waitForSelector('.nv-oficios');
-  ok(/Plantonista\s*Pro/.test(await page.locator('.nv-oficio', { hasText: 'Plantonista' }).first().innerText()), 'o Plantonista devia ter o selo Pro');
-  for (const nome of ['Bolota', 'Pingo']) {
-    await page.getByRole('button', { name: 'Criar novelo' }).first().click();
-    const z = page.getByRole('dialog');
-    await z.getByPlaceholder('Novo novelo').fill(nome);
-    await z.getByRole('button', { name: 'Criar novelo' }).evaluate((b) => b.click()); // o botão fica no fim da janela, abaixo da dobra em 900 px
-    await page.waitForTimeout(700);
-  }
-  await page.getByRole('button', { name: 'Criar novelo' }).first().click();
-  const lim2 = await page.getByRole('dialog').locator('.lim-plano').innerText().catch(() => '');
-  ok(/até 2 novelos/.test(lim2) && /Demita/.test(lim2), '3º novelo devia mostrar o limite: ' + lim2);
-  await foto(page, 'plano-limite-novelo');
-  await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click();
-  await page.waitForTimeout(300);
+  await page.waitForSelector('.kp-tela .kp-guarda');
+  ok(!(await page.locator('.nv-pg').count()), 'Novelos trancada por inteiro');
+  await foto(page, 'plano-novelos');
+  await page.getByRole('button', { name: 'Ver o plano trama' }).click();
+  await page.waitForSelector('.kp-plano.principal');
+  // A cobrança ainda não existe: assinar explica, sem liberar nada
+  await page.getByRole('button', { name: 'Assinar o plano trama' }).click(); await page.waitForTimeout(900);
+  ok(/não passou/.test(await page.locator('dialog.kp-janela[open]').innerText()), 'assinar sem servidor explica o erro');
+  await fecharJanela();
+  ok(await page.locator('.kp-tela').count() === 1, 'abrir o pagamento nunca libera o plano');
+
+  // Ajustes → Meu plano e Login da empresa (sem trava, como o kit manda)
+  await ir(page, '/ajustes?secao=plano');
+  await page.waitForSelector('.kp-meu');
+  ok(/Sem plano/.test(await page.locator('.kp-meu').innerText()) && await page.locator('#kp-lic').count() === 1, 'Meu plano: sem plano e com o campo da licença');
+  await foto(page, 'plano-ajustes');
+  await page.locator('.cfg-nav').getByRole('button', { name: 'Login da empresa' }).click(); await page.waitForTimeout(400);
+  ok(await page.getByRole('radiogroup', { name: 'Provedor de login' }).count() === 1, 'o login da empresa continua sem trava em Ajustes');
 
   // Pessoas: só você entra; a pessoa nova é responsável
   await ir(page, '/pessoas');
   await page.waitForSelector('.pes-lista');
-  ok(/só você entra no app/.test(await page.locator('.pes-plano').innerText().catch(() => '')), 'Pessoas devia explicar o Grátis');
+  ok(/só você entra no app/.test(await page.locator('.pes-plano').innerText().catch(() => '')), 'Pessoas devia explicar quem entra');
   await page.getByLabel('Nome da pessoa').fill('Ana Teste'); await page.getByRole('button', { name: 'Adicionar' }).click(); await page.waitForTimeout(400);
   const ana = await page.locator('.pes-row', { hasText: '' }).filter({ has: page.locator('input[aria-label="Nome de Ana Teste"]') }).innerText();
   ok(/Responsável/.test(ana) && /Não entra/.test(ana), 'Ana devia ser responsável, sem entrada: ' + ana.replace(/\s+/g, ' '));
-  ok(!(await page.getByLabel('Papel de Ana Teste').count()), 'no Grátis, sem escolher papel para outra pessoa');
+  ok(!(await page.getByLabel('Papel de Ana Teste').count()), 'sem o plano, sem escolher papel para outra pessoa');
   const gestor = await page.locator('.pes-pg').first().innerText();
   ok(/Ana Teste\s*Responsável/.test(gestor) && !/Ana Teste\s*Editor/.test(gestor), 'a visão do gestor devia mostrar Ana como responsável');
   await foto(page, 'plano-pessoas');
@@ -106,36 +83,50 @@ try {
   await page.waitForSelector('.login', { timeout: 8000 });
   await page.waitForTimeout(600);
   const quem = await page.locator('.login-pb').allInnerTexts();
-  ok(quem.length === 1 && /Dona Teste/.test(quem[0]), 'no Grátis, a entrada devia mostrar só a dona: ' + quem.join(' | '));
+  ok(quem.length === 1 && /Dona Teste/.test(quem[0]), 'sem o plano, a entrada devia mostrar só a dona: ' + quem.join(' | '));
   await page.getByRole('button', { name: 'Entrar como Dona Teste' }).click();
   await page.waitForTimeout(800);
 
   // Licença adulterada: recusada
   await ir(page, '/ajustes?secao=plano');
-  await page.waitForSelector('#pln-lic');
+  await page.waitForSelector('#kp-lic');
   const [a0, a1, a2] = lic.licenca.split('.');
-  await page.fill('#pln-lic', `${a0}.${a1}x.${a2}`);
+  await page.fill('#kp-lic', `${a0}.${a1}x.${a2}`);
   await page.getByRole('button', { name: 'Ativar' }).click();
   await page.waitForTimeout(500);
-  ok(!(await page.locator('.pln-card.pro.atual').count()), 'licença adulterada não pode ativar o Pro');
-  // Licença certa: Pro
-  await ativarPro(page, ir, lic.licenca);
-  ok(/Ativo para Padaria Sol/.test(await page.locator('.pln-ativa').innerText()), 'o Pro devia dizer para quem está ativo');
-  await foto(page, 'plano-pro');
-  d = await novoEspaco();
-  ok(await d.getByRole('button', { name: 'Começar em branco' }).count() === 1, 'no Pro, o 2º espaço abre');
-  await d.getByRole('button', { name: 'Fechar' }).first().click();
+  ok(/Sem plano/.test(await page.locator('.kp-meu').innerText()), 'licença adulterada não pode ativar');
+  // Licença certa: plano trama
+  await ativarPlano(page, ir, lic.licenca);
+  ok(/Plano trama/.test(await page.locator('.kp-meu').innerText()) && /Padaria Sol/.test(await page.locator('.kp-licenca').innerText()), 'Meu plano diz o plano e de quem é a licença');
+  await foto(page, 'plano-ativo');
+  for (const nome of ['Espaço 1', 'Espaço 2']) {
+    await novoEspaco();
+    const d = page.getByRole('dialog', { name: 'Novo espaço' });
+    await d.getByLabel('Nome do espaço').fill(nome);
+    await d.getByRole('button', { name: 'Começar em branco' }).click();
+    await page.waitForSelector('.cv-header', { timeout: 10000 });
+  }
+  await ir(page, '/novelos'); await page.waitForSelector('.nv-oficios');
+  ok(!(await page.locator('.kp-tela, .kp-selo, .kp-guarda, .kp-veu, .kp-card').count()), 'com o plano, nenhuma peça de bloqueio');
+  await page.getByRole('button', { name: 'Criar novelo' }).first().click();
+  const z = page.getByRole('dialog');
+  await z.getByPlaceholder('Novo novelo').fill('Bolota');
+  await z.getByRole('button', { name: 'Criar novelo' }).evaluate((x) => x.click());
+  await page.waitForTimeout(700);
+  ok(/Bolota/.test(await page.locator('.nv-pg').innerText()), 'com o plano, o novelo nasce');
   await ir(page, '/pessoas');
   await page.waitForSelector('.pes-lista');
-  ok(await page.getByLabel('Papel de Ana Teste').count() === 1 && !(await page.locator('.pes-plano').count()), 'no Pro, Ana ganha papel');
-  // Tirar a licença: volta ao Grátis e nada some
+  ok(await page.getByLabel('Papel de Ana Teste').count() === 1 && !(await page.locator('.pes-plano').count()), 'com o plano, Ana ganha papel');
+  // Tirar a licença: nada some, só criar volta a pedir o plano
   await ir(page, '/ajustes?secao=plano');
   await page.getByRole('button', { name: 'Tirar a licença' }).click();
   await page.waitForTimeout(400);
-  ok(await page.locator('.pln-card.atual').getAttribute('aria-label') === 'Plano Grátis', 'tirar a licença volta ao Grátis');
+  ok(/Sem plano/.test(await page.locator('.kp-meu').innerText()), 'tirar a licença volta para sem plano');
   await ir(page, '/');
   await page.waitForTimeout(400);
-  ok(await page.locator('text=Espaço 1').count() > 0, 'os espaços continuam lá');
+  ok(await page.locator('text=Espaço 1').count() > 0 && await page.locator('text=Espaço 2').count() > 0, 'os espaços continuam lá');
+  await page.locator('a', { hasText: 'Espaço 2' }).first().click();
+  ok(await page.waitForSelector('.cv-header', { timeout: 8000 }).then(() => true, () => false), 'um espaço que já existe abre sem plano');
 } catch (e) {
   erros.push(String(e).slice(0, 600));
 } finally {

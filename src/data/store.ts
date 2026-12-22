@@ -5,7 +5,7 @@ import type { Activity, AiLog, Arrowhead, Board, ColorName, ElStyle, LineShape, 
 import { config, initials } from '../config';
 import { SEED_ACTIVITY, SEED_BOARDS, SEED_ME, SEED_PEOPLE, SEED_SPACES } from '../demo/seed';
 import { type AgentId, desktop, type ChatMsg, type Provider } from '../platform';
-import { aparar, CONFERINDO, normNovelo, type Novelo, type Trabalho } from './novelos';
+import { aparar, CONFERINDO, MAX_NOVELOS, normNovelo, type Novelo, type Trabalho } from './novelos';
 
 /**
  * Dados do app. No desktop ficam num arquivo na pasta do usuário (dados.json, com backup diário);
@@ -80,7 +80,7 @@ type State = {
   salvarNovelo: (n: Novelo) => void;
   demitirNovelo: (id: string) => void;
   salvarTrabalho: (t: Trabalho) => void;
-  /** Licença do Pro (0.41), como foi colada. Conferida pela assinatura em plano.ts; sozinha, não libera nada. */
+  /** Licença do plano trama (0.41), como foi colada. Conferida pela assinatura em plano.ts; sozinha, não libera nada. */
   licenca?: string;
   setLicenca: (texto?: string) => void;
 };
@@ -205,7 +205,7 @@ export const useTrama = create<State>()(
         const n = normNovelo(n0);
         if (!n) return {};
         const tem = s.novelos.some((x) => x.id === n.id);
-        return { novelos: tem ? s.novelos.map((x) => (x.id === n.id ? n : x)) : [...s.novelos, n].slice(0, 40) };
+        return { novelos: tem ? s.novelos.map((x) => (x.id === n.id ? n : x)) : [...s.novelos, n].slice(0, MAX_NOVELOS) };
       }),
       demitirNovelo: (id) => set((s) => ({ novelos: s.novelos.filter((x) => x.id !== id).map((x) => (x.equipe?.includes(id) || x.revisor === id ? { ...x, equipe: x.equipe?.filter((e) => e !== id), revisor: x.revisor === id ? undefined : x.revisor } : x)) })),
       salvarTrabalho: (t) => set((s) => ({ trabalhos: aparar(s.trabalhos.some((x) => x.id === t.id) ? s.trabalhos.map((x) => (x.id === t.id ? t : x)) : [t, ...s.trabalhos]) })),

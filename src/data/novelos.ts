@@ -11,6 +11,8 @@ import type { Board, TramaEdge, TramaNode } from './types';
 
 /** Nome do produto num lugar só (white-label: trocar aqui troca em todo o app). */
 export const MARCA_BOT = { um: 'novelo', uns: 'novelos', Um: 'Novelo', Uns: 'Novelos' } as const;
+/** Quantos novelos o app guarda. */
+export const MAX_NOVELOS = 40;
 
 /* ---------- Avatar ---------- */
 export const PELOS = ['vermelho', 'coral', 'laranja', 'amarelo', 'verde', 'turquesa', 'azul', 'roxo', 'rosa', 'marrom', 'creme', 'cinza', 'tinta'] as const;

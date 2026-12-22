@@ -1,5 +1,6 @@
 import { normEstiloCard } from '../data/estilosCard';
-import { motivoLimite } from '../data/plano';
+import { recusaDoPlano } from '../data/plano';
+import { recursoDoCard } from '../data/travas';
 import { calcMover, darAvisos } from '../screens/canvas/pipesMover';
 import { CORES_PIPE, CARD_H, CARD_W, GAP, TOPO, aplicarRegras, diasNaFase, fraseRegra, lugarLivre, normCard, normPipe, normRegras, novoId, termometro, textoDoCard, type PipeProp, type PropTipo, type Regra, type RegraAviso } from '../data/pipes';
 import { useTrama } from '../data/store';
@@ -1046,8 +1047,18 @@ function projeto(nodes: TramaNode[], args: Rec): { root: string; node?: TramaNod
   return { root: String((node.data as DevData).root), node };
 }
 
+/**
+ * A IA não cria o que o plano da pessoa não cobre: recebe o motivo em texto e segue com o resto.
+ * Nenhuma janela abre no meio da conversa. O que já existe no quadro continua podendo ser lido e editado.
+ */
+function exigirPlano(nos: { type?: string; data: unknown }[]) {
+  for (const n of nos) { const nao = recusaDoPlano(recursoDoCard(n.type, (n.data as { kind?: unknown } | undefined)?.kind)); if (nao) throw new Error(nao); }
+}
+function exigirEspaco() { const nao = recusaDoPlano('espacos'); if (nao) throw new Error(nao); }
+
 /** Põe um card de dev num lugar livre do quadro (sem cair em cima dos outros). */
 function plantar(t: { key: string; board: Board }, kind: DevKind, data: DevData): string {
+  exigirPlano([{ type: 'dev', data }]);
   const { w, h } = DEV_SIZE[kind];
   const id = uid();
   save(t.key, { nodes: [...t.board.nodes, { id, type: 'dev', position: freeSpot(t.board.nodes, undefined, w, h, []), width: w, height: h, data } as TramaNode], edges: t.board.edges });
@@ -1074,7 +1085,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       return { output: out, summary: `Leu ${t.board.nodes.length} elementos de ${t.step ? 'uma etapa' : t.space.name}` };
     }
     case 'criar_espaco': {
-      { const lim = motivoLimite('espaco'); if (lim) throw new Error(lim); }
+      exigirEspaco();
       const id = st.createSpace(String(args.nome || 'Novo espaço'), args.tipo === 'Trilha' ? 'Trilha' : 'Implantação');
       const sp = useTrama.getState().spaces.find((s) => s.id === id)!;
       logAction(via, 'Criou o espaço', sp);
@@ -1094,7 +1105,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       const map = normalizeMap(args.mapa);
       if (!map.phases.length) throw new Error('O mapa precisa de pelo menos uma fase.');
       let spaceId = str(args.espaco_id);
-      if (!spaceId) { const lim = motivoLimite('espaco'); if (lim) throw new Error(lim); }
+      if (!spaceId) exigirEspaco();
       if (!spaceId) spaceId = st.createSpace(map.title, (args.tipo === 'Trilha' ? 'Trilha' : 'Implantação') as SpaceKind);
       const t = target({ espaco_id: spaceId, etapa_id: args.etapa_id });
       const batch = (via === 'mcp' ? 'mcp-' : 'ia-') + Date.now().toString(36);
@@ -1109,6 +1120,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       const list = Array.isArray(args.elementos) ? (args.elementos as Rec[]) : [];
       if (!list.length) throw new Error('Mande pelo menos um elemento.');
       const r = buildElements(t.board.nodes, list, args.ligacoes, { mode: str(args.organizar) as LayoutMode | undefined, relative: !!args.relativo, pipesPorNome: true });
+      exigirPlano(r.created);
       save(t.key, { nodes: [...t.board.nodes.map((n) => (r.crescer.has(n.id) ? { ...n, height: r.crescer.get(n.id) } : n)), ...r.created], edges: [...t.board.edges, ...r.edges] });
       r.created.filter((c) => c.type === 'web').forEach((c) => thumbsLater(t.key, c.id));
       logAction(via, `Criou ${r.created.length} elementos`, t.space);
@@ -1133,6 +1145,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       if (!b.canais.length) b.canais = ['instagram', 'meta', 'whatsapp'];
       const e = estrategia(b);
       const r = buildElements(t.board.nodes, e.els, e.links, { relative: true });
+      exigirPlano(r.created);
       save(t.key, { nodes: [...t.board.nodes, ...r.created], edges: [...t.board.edges, ...r.edges] });
       logAction(via, `Montou a estratégia de marketing de ${b.negocio}`, t.space);
       const m = metas(b);
@@ -1282,6 +1295,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       const ja = t.board.nodes.find((n) => n.type === 'dev' && (n.data as DevData).kind === 'terminal' && (n.data as DevData).preset === 'rodar' && (n.data as DevData).root === p.root);
       let tid = ja?.id;
       if (!ja) {
+        exigirPlano([{ type: 'dev', data: { kind: 'terminal' } }]);
         tid = uid();
         const w = 560, h = 300;
         const pos = p.node ? { x: p.node.position.x, y: p.node.position.y + (p.node.height ?? 480) + 40 } : freeSpot(t.board.nodes, undefined, w, h, []);

@@ -4,8 +4,8 @@
  * Os mesmos passos servem para personalizar um novelo que já existe.
  */
 import { useMemo, useState } from 'react';
-import { motivoLimite, pedirVaga } from '../data/plano';
-import { LimitePlano } from './LimitePlano';
+import { liberado } from '../data/travas';
+import { notify } from './Notice';
 import { motion, useReducedMotion } from 'motion/react';
 import { Icon } from './ui';
 import type { IconName } from './icons';
@@ -15,7 +15,7 @@ import { EscolhaModelo } from './EscolhaModelo';
 import { ajustarAoMotor, nomeDoModelo } from '../data/modelosIA';
 import { useTrama } from '../data/store';
 import {
-  BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, oficio, soLeitura, contratar, criarDoZero, guiaDe, MARCA_BOT, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA, TOPETES,
+  BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, oficio, soLeitura, contratar, criarDoZero, guiaDe, MARCA_BOT, MAX_NOVELOS, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA, TOPETES,
   type Avatar, type Novelo, type OficioId,
 } from '../data/novelos';
 
@@ -60,22 +60,14 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
   const equipe = n.equipe ?? [];
   const marcarEquipe = (id: string, liga: boolean) => set({ equipe: liga ? [...equipe, id].slice(0, 8) : equipe.filter((x) => x !== id) });
   const titulo = editando ? `Personalizar ${n.nome}` : `Criar um ${MARCA_BOT.um}`;
-  // 0.41: contratar novo respeita o plano (quantos novelos; Plantonista só no Pro). Personalizar não trava.
-  const [limite] = useState(() => (editando ? null : motivoLimite('novelo') ?? (n.oficio === 'plantonista' ? motivoLimite('plantonista') : null)));
   const salvar = () => {
-    if (!editando && (!pedirVaga('novelo') || (n.oficio === 'plantonista' && !pedirVaga('plantonista')))) return;
+    // Criar pede o plano; personalizar quem já existe, nunca. O teto é de quantos o app guarda.
+    if (!editando && !liberado('novelos')) return;
+    if (!editando && todos.length >= MAX_NOVELOS) { notify(`Até ${MAX_NOVELOS} ${MARCA_BOT.uns}. Demita um para criar outro.`, 'info'); return; }
     onSave({ ...n, nome: n.nome.trim() || `${MARCA_BOT.Um} sem nome` });
   };
   const trocar = (id: string, liga: boolean) => setN((x) => aplicarPoderes(x, [...poderesDe(x).filter((p) => p !== id), ...(liga ? [id] : [])]));
 
-  if (limite) return (
-    <motion.div className="nv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div className="nv-jan nv-lim" role="dialog" aria-modal="true" aria-label={titulo} initial={{ scale: 0.97, y: 8 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.98, opacity: 0 }}
-        onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-        <LimitePlano motivo={limite} recurso={n.oficio === 'plantonista' && !/novelos/.test(limite) ? 'plantonista' : 'novelo'} onClose={onClose} />
-      </motion.div>
-    </motion.div>
-  );
 
   return (
     <motion.div className="nv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>

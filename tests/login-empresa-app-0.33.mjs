@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { licencaDeTeste, ativarPro } from './util-licenca.mjs';
+import { licencaDeTeste, ativarPlano } from './util-licenca.mjs';
 const req = createRequire(import.meta.url);
 const { _electron } = req('playwright');
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,7 +36,7 @@ try {
   // 0.37: a boas-vindas da primeira abertura (app novo) fica na frente; Esc pula e deixa a lista de primeiros passos
   await page.waitForSelector('.bv-fundo', { timeout: 2500 }).then(async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.bv-fundo', { state: 'detached', timeout: 5000 }); }).catch(() => {});
   await page.waitForSelector('.itg-back', { timeout: 3000 }).then(async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.itg-back', { state: 'detached', timeout: 5000 }); }).catch(() => {});
-  await ativarPro(page, ir, lic.licenca);
+  await ativarPlano(page, ir, lic.licenca);
   await page.getByRole('link', { name: 'Ajustes' }).first().click(); await page.waitForTimeout(400);
   await page.getByRole('button', { name: 'Login da empresa' }).click(); await page.waitForTimeout(300);
   ok(await page.locator('.sso-prov img').count() === 3, 'faltam os logos dos provedores');

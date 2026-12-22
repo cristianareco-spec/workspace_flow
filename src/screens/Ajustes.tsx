@@ -16,7 +16,9 @@ import { useUpdate } from '../updates';
 import { Contas, FontesDados, N8nConexao, McpExtras, MinhaConta } from './Conexoes';
 import { AvisosPrefs } from '../components/Avisos';
 import { RedeEmpresa } from './RedeEmpresa';
-import { LoginEmpresaPlano, PlanoAjustes } from './PlanoAjustes';
+import { LoginEmpresa } from './LoginEmpresa';
+import { PlanoAjustes } from './PlanoAjustes';
+import { COBRANCA_ATIVA } from '../data/plano';
 import { EsqueletoLista } from '../components/agentes/Esqueleto';
 
 const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; hint: string }[] = [
@@ -28,7 +30,10 @@ const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; 
 type Sec = 'perfil' | 'login' | 'ia' | 'conta' | 'contas' | 'fontes' | 'n8n' | 'avisos' | 'mcpx' | 'mcp' | 'dados' | 'rede' | 'atualizacoes' | 'desempenho' | 'plano';
 
 export default function Ajustes() {
-  const [sec, setSec] = useState<Sec>(() => (new URLSearchParams(location.search || location.hash.split('?')[1] || '').get('secao') as Sec) || 'perfil');
+  const [sec, setSec] = useState<Sec>(() => {
+    const s = new URLSearchParams(location.search || location.hash.split('?')[1] || '').get('secao') as Sec | null;
+    return !s || (s === 'plano' && !COBRANCA_ATIVA) ? 'perfil' : s;
+  });
   const item = (k: Sec, label: string) => <button className={sec === k ? 'on' : ''} onClick={() => setSec(k)}>{label}</button>;
   return (
     <Shell>
@@ -37,7 +42,7 @@ export default function Ajustes() {
         <nav className="cfg-nav" aria-label="Seções">
           <span className="lbl mono t3">CONFIGURAÇÕES</span>
           {item('perfil', 'Perfil e aparência')}
-          {item('plano', 'Plano')}
+          {COBRANCA_ATIVA && item('plano', 'Meu plano')}
           {item('login', 'Login da empresa')}
           <span className="lbl mono t3">INTEGRAÇÕES</span>
           {item('contas', 'Contas conectadas')}
@@ -57,8 +62,8 @@ export default function Ajustes() {
         <div style={{ overflow: 'auto', paddingBottom: 24 }}>
           {sec === 'perfil' && <Perfil />}
           {sec === 'desempenho' && <Desempenho />}
-          {sec === 'login' && <LoginEmpresaPlano />}
-          {sec === 'plano' && <PlanoAjustes />}
+          {sec === 'login' && <LoginEmpresa />}
+          {COBRANCA_ATIVA && sec === 'plano' && <PlanoAjustes />}
           {sec === 'ia' && <IA />}
           {sec === 'conta' && <MinhaConta />}
           {sec === 'contas' && <Contas />}

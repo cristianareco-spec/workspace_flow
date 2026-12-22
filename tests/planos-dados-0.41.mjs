@@ -1,4 +1,4 @@
-// 0.41: planos Grátis e Pro e a licença assinada (regras puras + o script de emitir).
+// 0.41: planos do kit (semente, trama, teia) e a licença assinada (regras puras + o script de emitir).
 // Uso: node tests/planos-dados-0.41.mjs
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -6,29 +6,34 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { checar, planoAtual, usoDe, PLANOS, NO_PRO } from '../src/data/planos.ts';
-import { lerLicenca } from '../src/data/licenca.ts';
+import { cobre, OFERTA, PLANOS, precoPorMes, RECURSOS, useAssinatura } from '../src/data/planos.ts';
+import { COBRANCA_LIGADA } from '../src/data/pagamento.ts';
+import { assinaturaDaLicenca, lerLicenca } from '../src/data/licenca.ts';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let falhas = 0;
 const ok = (c, m) => { if (!c) { falhas++; console.log('- ' + m); } };
 
-// Limites do Grátis
-const u = (espacos, novelos) => ({ espacos, novelos });
-ok(checar('espaco', 'gratis', u(0, 0)) === null, 'Grátis: 1º espaço pode');
-ok(/1 espaço ativo/.test(checar('espaco', 'gratis', u(1, 0)) ?? ''), 'Grátis: 2º espaço não');
-ok(/Arquive/.test(checar('espaco', 'gratis', u(1, 0)) ?? ''), 'o limite diz como resolver sem pagar');
-ok(checar('novelo', 'gratis', u(0, 1)) === null && checar('novelo', 'gratis', u(0, 2)) !== null, 'Grátis: até 2 novelos');
-ok(checar('equipe', 'gratis', u(0, 0)) !== null && checar('plantonista', 'gratis', u(0, 0)) !== null, 'Grátis: sem equipe e sem Plantonista');
-ok(checar('espaco', 'pro', u(500, 0)) === null && checar('equipe', 'pro', u(0, 0)) === null && checar('plantonista', 'pro', u(0, 0)) === null, 'Pro: libera');
-ok(checar('novelo', 'pro', u(0, 40)) !== null, 'Pro: até 40 novelos (o que o app guarda)');
-ok(checar('espaco', 'gratis', u(99, 99), true) === null, 'demonstração: sem limite');
-ok(usoDe({ spaces: [{}, { arquivado: '2026-01-01' }, {}], novelos: [{}] }).espacos === 2, 'arquivados não contam');
-ok(PLANOS.gratis.espacos === 1 && PLANOS.gratis.novelos === 2, 'números do Grátis');
-ok(NO_PRO.length === 4 && NO_PRO.every((x) => x.titulo && x.texto && !/em breve/i.test(x.texto)), 'o Pro lista só o que existe');
-ok(planoAtual(null) === 'gratis' && planoAtual({ ok: false }) === 'gratis', 'sem licença conferida: Grátis');
-ok(planoAtual({ ok: true, dados: {} }) === 'pro', 'licença conferida: Pro');
-ok(planoAtual({ ok: true, dados: { ate: 1000 } }, 2000) === 'gratis', 'licença vencida volta para o Grátis');
+// O que o dono decidiu e só ele muda: preço, oferta e o padrão liberado
+ok(precoPorMes('trama') === 'R$\u00a039,90 por mês' && PLANOS.teia.centavos === null, 'preços do kit: ' + precoPorMes('trama'));
+ok(COBRANCA_LIGADA === false && OFERTA.mostrarGratis === false && OFERTA.diasDeTeste === 0, 'cobrança e oferta desligadas');
+ok(useAssinatura.getState().plano === 'trama' && useAssinatura.getState().situacao === 'ativa', 'quem abre o app hoje está liberado');
+
+// O que cada plano cobre
+const pagos = Object.keys(RECURSOS).filter((r) => RECURSOS[r].exige === 'trama');
+ok(['espacos', 'novelos', 'pipes', 'cena3d', 'automacoes', 'dev', 'equipe'].every((r) => pagos.includes(r)), 'recursos do plano trama: ' + pagos.join(', '));
+ok(pagos.every((r) => cobre('trama', r) && cobre('teia', r) && !cobre('semente', r) && !cobre(null, r)), 'trama e teia cobrem; semente e sem plano, não');
+ok(!cobre('trama', 'sso') && !cobre('trama', 'auditoria') && cobre('teia', 'sso'), 'login da empresa e auditoria ficam para a teia');
+ok(Object.values(RECURSOS).every((r) => /\.$/.test(r.titulo) && /\.$/.test(r.texto) && !/!/.test(r.titulo + r.texto)), 'textos na voz da marca');
+
+// Quem confirma o plano é a licença conferida
+const boa = { ok: true, dados: { plano: 'trama', para: 'X', id: '1' } };
+ok(assinaturaDaLicenca(null, false).plano === null && assinaturaDaLicenca({ ok: false, motivo: 'x' }, false).plano === null, 'sem licença boa: sem plano');
+ok(assinaturaDaLicenca(null, true).plano === 'semente', 'com o grátis à mostra: semente');
+ok(assinaturaDaLicenca(boa, false).plano === 'trama' && !assinaturaDaLicenca(boa, false).ate, 'licença boa: trama');
+const comFim = { ok: true, dados: { ...boa.dados, ate: new Date(2030, 4, 9, 12).getTime() } };
+ok(assinaturaDaLicenca(comFim, false, 0).ate === '2030-05-09', 'a data vai para Meu plano: ' + assinaturaDaLicenca(comFim, false, 0).ate);
+ok(assinaturaDaLicenca(comFim, false, new Date(2031, 0, 1).getTime()).plano === null, 'vencida: sem plano');
 
 // Licença: emitida pelo script com uma chave de teste, conferida pelo app
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-lic-'));
@@ -40,7 +45,7 @@ const emitir = (...a) => execFileSync(process.execPath, [path.join(raiz, 'script
 const lic = emitir('--para', 'Padaria Sol');
 ok(/^trama1\.[\w-]+\.[\w-]+$/.test(lic), 'formato da licença: ' + lic.slice(0, 30));
 let r = await lerLicenca(lic, pub);
-ok(r.ok && r.dados.para === 'Padaria Sol' && r.dados.plano === 'pro' && !r.dados.ate, 'licença válida: ' + JSON.stringify(r));
+ok(r.ok && r.dados.para === 'Padaria Sol' && r.dados.plano === 'trama' && !r.dados.ate, 'licença válida: ' + JSON.stringify(r));
 // trocar uma letra dos dados (tentar virar outra empresa) quebra a assinatura
 const [p0, p1, p2] = lic.split('.');
 const outra = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(p1, 'base64url').toString()), para: 'Outra' })).toString('base64url');

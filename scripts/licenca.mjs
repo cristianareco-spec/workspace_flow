@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Licenças do Pro do trama (0.41), sem servidor.
+// Licenças do plano trama (0.41), sem servidor.
 //
 //   node scripts/licenca.mjs chaves
 //     Cria o par de chaves uma vez. A chave SECRETA fica só neste computador, em
@@ -42,7 +42,7 @@ if (cmd === 'chaves') {
   if (!para) sair('Diga para quem é a licença: --para "Nome da empresa"');
   const dias = arg('--dias') ? Number(arg('--dias')) : undefined;
   if (dias !== undefined && !(dias > 0)) sair('--dias precisa ser um número maior que zero.');
-  const dados = { plano: 'pro', para: para.slice(0, 80), id: crypto.randomUUID().slice(0, 18), ...(dias ? { ate: Date.now() + dias * 86400000 } : {}) };
+  const dados = { plano: 'trama', para: para.slice(0, 80), id: crypto.randomUUID().slice(0, 18), ...(dias ? { ate: Date.now() + dias * 86400000 } : {}) };
   const corpo = `trama1.${b64u(JSON.stringify(dados))}`;
   const chave = crypto.createPrivateKey(fs.readFileSync(privada));
   const assinatura = crypto.sign(null, Buffer.from(corpo), chave);

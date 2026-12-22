@@ -12,12 +12,11 @@ import { desktop } from '../platform';
 import { TEMPLATES, buildTemplate } from './canvas/templates';
 import { Thumb } from './canvas/extras';
 import { MarketingWizard } from './MarketingWizard';
-import { guardarEstrategia } from '../data/marketing';
+import { estrategia, guardarEstrategia } from '../data/marketing';
 import type { TramaNode } from '../data/types';
 import { MontarProcessos } from '../components/MontarProcessos';
 import { guardarMontado } from '../data/processos';
-import { motivoLimite, pedirVaga } from '../data/plano';
-import { LimitePlano } from '../components/LimitePlano';
+import { cardsLiberados, comEspaco, liberado } from '../data/travas';
 
 type Area = { id: string; t: string; s: string; icon: IconName; color: string; tpl: string[] };
 export const AREAS: Area[] = [
@@ -37,6 +36,7 @@ export const AREAS: Area[] = [
 
 export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
   const createSpace = useTrama((s) => s.createSpace);
+  const ativos = useTrama((s) => s.spaces.filter((x) => !x.arquivado).length);
   const navigate = useNavigate();
   const [area, setArea] = useState(AREAS[0].id);
   const [name, setName] = useState('');
@@ -44,24 +44,23 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
   const a = AREAS.find((x) => x.id === area)!;
   const list = useMemo(() => a.tpl.map((id) => TEMPLATES.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t), [a]);
   const thumbs = useMemo(() => new Map(list.map((t) => { try { return [t.id, buildTemplate(t).nodes] as const; } catch { return [t.id, [] as TramaNode[]] as const; } })), [list]);
-  // 0.41: no limite do plano, o diálogo mostra o limite no lugar das áreas.
-  const [limite] = useState(() => motivoLimite('espaco'));
-  const go = (tpl?: string, dev?: boolean) => {
-    if (!pedirVaga('espaco')) return;
+  const go = (tpl?: string, dev?: boolean) => comEspaco(ativos, () => {
+    // O modelo pode ter cards de um recurso pago: confere antes, para não gastar o espaço com um quadro vazio.
+    if (tpl ? !cardsLiberados(thumbs.get(tpl) ?? []) : dev && !liberado('dev')) return;
     const id = createSpace(name.trim() || (tpl ? TEMPLATES.find((t) => t.id === tpl)?.name : undefined) || 'Novo espaço', undefined, a.t);
     navigate(`/espacos/${id}${tpl ? `?modelo=${tpl}` : dev ? '?modelo=projeto' : ''}`);
     onClose();
-  };
+  });
   return (
     <div className="dialog-back" onMouseDown={onClose}>
-      <div className={`dialog float pop ns-dlg${limite ? ' ns-lim' : ''}`} role="dialog" aria-label="Novo espaço" onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+      <div className="dialog float pop ns-dlg" role="dialog" aria-label="Novo espaço" onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
         <div className="row" style={{ padding: '16px 18px 12px', gap: 12, borderBottom: '1px solid var(--border)' }}>
           <span className="row" style={{ fontWeight: 650, gap: 8, fontSize: 15 }}><Icon name="plus" />Novo espaço</span>
-          {!limite && <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome do projeto (opcional)" aria-label="Nome do espaço" style={{ marginLeft: 'auto', width: 260 }}
-            onKeyDown={(e) => { if (e.key === 'Enter') go(); }} />}
-          <button className="btn g i" aria-label="Fechar" onClick={onClose} style={limite ? { marginLeft: 'auto' } : undefined}><Icon name="x" /></button>
+          <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome do projeto (opcional)" aria-label="Nome do espaço" style={{ marginLeft: 'auto', width: 260 }}
+            onKeyDown={(e) => { if (e.key === 'Enter') go(); }} />
+          <button className="btn g i" aria-label="Fechar" onClick={onClose}><Icon name="x" /></button>
         </div>
-        {limite ? <LimitePlano motivo={limite} onClose={onClose} /> : <div className="ns-body">
+        <div className="ns-body">
           <nav className="ns-areas" aria-label="Área do projeto">
             <div className="mono t3" style={{ padding: '2px 8px 6px' }}>QUAL É O PROJETO?</div>
             {AREAS.map((x) => (
@@ -72,21 +71,21 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
             ))}
           </nav>
           {wizard ? (
-            <MarketingWizard initialName={name} onBack={() => setWizard(false)} onDone={(b) => {
-              if (!pedirVaga('espaco')) return;
+            <MarketingWizard initialName={name} onBack={() => setWizard(false)} onDone={(b) => comEspaco(ativos, () => {
+              if (!cardsLiberados(buildTemplate({ id: 'mk', cat: 'Marketing', ...estrategia(b) }).nodes)) return;
               const id = createSpace(name.trim() || `Marketing · ${b.negocio}`, undefined, a.t);
               navigate(`/espacos/${id}?modelo=${guardarEstrategia(b)}`);
               onClose();
-            }} />
+            })} />
           ) : a.id === 'processos' ? (
             <div className="ns-main">
               <MontarProcessos
-                onConstruir={(r) => {
-                  if (!pedirVaga('espaco')) return;
+                onConstruir={(r) => comEspaco(ativos, () => {
+                  if (!liberado('pipes')) return;
                   const id = createSpace(name.trim() || r.processos.map((p) => p.nome).slice(0, 3).join(' · ') || 'Processos', undefined, a.t);
                   navigate(`/espacos/${id}?modelo=${guardarMontado(r)}`);
                   onClose();
-                }}
+                })}
                 exemplos={(
                   <details className="pm-exemplos">
                     <summary>{COM_EXEMPLOS ? 'Ver exemplos prontos (com cards de demonstração)' : 'Ver modelos prontos'}</summary>
@@ -131,7 +130,7 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           </div>}
-        </div>}
+        </div>
       </div>
     </div>
   );

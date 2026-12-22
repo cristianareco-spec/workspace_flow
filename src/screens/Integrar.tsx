@@ -9,6 +9,8 @@ import { useAccounts } from './canvas/EmbedNode';
 import { useConversas } from '../components/Conversas';
 import { abrirLink } from '../components/NavDentro';
 import { fraseDoErro } from '../data/voz';
+import { BotaoCarregando, SeloPlano } from '../components/plano';
+import { useTemAcesso } from '../data/planos';
 
 /** Tela "Conecte suas ferramentas": abre sozinha na primeira vez e pela barra lateral depois. */
 const SEEN = 'trama.integrar.visto';
@@ -92,6 +94,7 @@ export function Integrar() {
   const open = useIntegrar((s) => s.open);
   const hide = useIntegrar((s) => s.hide);
   const reduce = useReducedMotion();
+  const automacoes = useTemAcesso('automacoes');
   const [st, reload] = useStatus(open);
   const [pick, setPick] = useState<Tool | null>(null);
   const [q, setQ] = useState('');
@@ -142,7 +145,7 @@ export function Integrar() {
                           initial={reduce ? false : { opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 + i * 0.03 }} whileTap={{ scale: 0.985 }}>
                           <Mark t={t} size={38} />
                           <span className="itg-rt"><b>{t.name}</b><small>{t.what}</small></span>
-                          {st[t.id] ? <span className="itg-chip on"><i />Conectado</span> : <span className="itg-chip">Conectar</span>}
+                          {st[t.id] ? <span className="itg-chip on"><i />Conectado</span> : t.id === 'n8n' && !automacoes ? <SeloPlano recurso="automacoes" /> : <span className="itg-chip">Conectar</span>}
                         </motion.button>
                       ))}
                     </div>
@@ -220,7 +223,7 @@ function Permit({ t, on, close, done, leave }: { t: Tool; on: boolean; close: ()
           {on && t.via === 'chave' && <button className="btn g" disabled={busy} onClick={() => void off()}>Desconectar</button>}
           <span style={{ flex: 1 }} />
           <button className="btn" onClick={close}>{ok ? 'Fechar' : 'Cancelar'}</button>
-          <button className="btn p" disabled={busy || !desktop || (t.via === 'chave' && !key.trim())} onClick={() => void go()}>{action}</button>
+          <BotaoCarregando carregando={busy} disabled={!desktop || (t.via === 'chave' && !key.trim())} onClick={() => void go()}>{action}</BotaoCarregando>
         </div>
       </motion.div>
     </motion.div>

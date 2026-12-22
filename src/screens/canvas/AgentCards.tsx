@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
+import { BotaoCarregando } from '../../components/plano';
 import { desktop } from '../../platform';
 import type { DevData } from '../../data/dev';
 import { GRAV_LABEL, GRAVIDADES, TIPO_LABEL, ACHADO_TIPOS, achado, frases, ordenar, recusa, ruido, termos, type Achado, type AchadoTipo, type Evidencia } from '../../data/agente';
@@ -97,7 +98,7 @@ export function RaioXBody({ id, d }: { id: string; d: DevData }) {
       {err && <div className="cd-err">{err}</div>}
       <form className="ag-q nodrag" onSubmit={(e) => { e.preventDefault(); void procurar(); }}>
         <input className="field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Como isso funciona? Ex.: como o login guarda a sessão" aria-label="Pergunta" />
-        <button className="op-btn p" disabled={busy || !q.trim()}>{busy ? 'Procurando…' : 'Procurar'}</button>
+        <BotaoCarregando className="op-btn p" carregando={busy} disabled={!q.trim()}>Procurar</BotaoCarregando>
       </form>
       <div className="ag-body nodrag nowheel">
         {v.conclusao && <section><h5>Resposta</h5><p className="ag-concl">{v.conclusao}</p></section>}

@@ -225,17 +225,18 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.41 — Planos Grátis e Pro (em preparo)
+## 0.41 — Planos com o guarda e pelúcia nova (em preparo)
 
 Feito:
-- Grátis: 1 espaço ativo, 2 novelos, só você entra. Pro: equipe, espaços sem limite, até 40 novelos, Plantonista.
-- Travas em todos os pontos de criação, sem apagar nem fechar nada que já existe.
-- Ajustes → Plano e licença assinada conferida offline (`scripts/licenca.mjs`).
+- Kit de planos aplicado nos lugares do mapa, com a cobrança desligada (`docs/PLANOS.md`).
+- Travas só na criação; o que já existe continua abrindo, editando e exportando. A IA também respeita o plano.
+- Licença assinada conferida offline (`scripts/licenca.mjs`).
 
-Falta:
-- Criar as chaves no computador de quem vende e gravar a chave pública no app.
-- Preço e forma de pagamento.
-- Servidor da empresa (sincronização da equipe), que também entra no Pro.
+Falta (decisões do dono):
+- Ligar a cobrança, mostrar ou não o plano grátis e escolher o meio de pagamento.
+- Criar as chaves da licença no computador de quem vende e gravar a chave pública no app.
+- Login e Rede da empresa: com ou sem trava.
+- Servidor da empresa (sincronização da equipe).
 
 ## 0.40.1 — Arrumação do beta (em preparo)
 

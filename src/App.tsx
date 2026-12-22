@@ -13,6 +13,8 @@ import { Avisos, setAvisoRota } from './components/Avisos';
 import { NavDentro } from './components/NavDentro';
 import { useTabKeys } from './components/SpaceTabs';
 import { Notice, notify } from './components/Notice';
+import { CarregandoTrama, JanelaPlano, TelaBloqueada } from './components/plano';
+import { assinarPlano } from './data/pagamento';
 import { Protecao } from './components/Protecao';
 import { insertNode } from './ai/tools';
 import { Icon } from './components/ui';
@@ -36,7 +38,6 @@ import { Perfil } from './components/Perfil';
 import { Boasvindas } from './screens/Boasvindas';
 import { CentralNotificacoes } from './components/agentes/CentralNotificacoes';
 import { IlhaNovelo } from './components/agentes/IlhaNovelo';
-import { Carregando } from './components/MarcaMotion';
 import { Compartilhar } from './components/Compartilhar';
 
 export default function App() {
@@ -83,7 +84,7 @@ export default function App() {
       {marcaPadrao && <Abertura />}
       <Protecao chave={rota} aoInicio={() => navigate('/')}>
       {/* Cada tela só carrega quando é aberta: a abertura do app fica mais leve. */}
-      <Suspense fallback={<div className="tela-carregando"><Carregando tam="m" /></div>}>
+      <Suspense fallback={<div className="tela-carregando"><CarregandoTrama texto="Abrindo" /></div>}>
       <Routes>
         <Route path="/" element={<Espacos />} />
         <Route path="/espacos/:id" element={<CanvasRoute />} />
@@ -91,7 +92,7 @@ export default function App() {
         <Route path="/trilhas" element={<Trilhas />} />
         <Route path="/materiais" element={<Materiais />} />
         <Route path="/pessoas" element={<Pessoas />} />
-        <Route path="/novelos" element={<Novelos />} />
+        <Route path="/novelos" element={<TelaBloqueada recurso="novelos" voltar={() => navigate('/')}><Novelos /></TelaBloqueada>} />
         <Route path="/ajustes" element={<Ajustes />} />
         <Route path="/ajuda" element={<Ajuda />} />
       </Routes>
@@ -109,6 +110,7 @@ export default function App() {
       <Avisos />
       <CentralNotificacoes />
       <Compartilhar />
+      <JanelaPlano assinar={assinarPlano} />
       <NavDentro />
       <Recorder />
       <Notice />

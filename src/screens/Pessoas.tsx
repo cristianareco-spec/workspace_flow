@@ -7,7 +7,7 @@ import { PageHeader, Shell } from '../components/Shell';
 import { Avatar, Icon } from '../components/ui';
 import { canManageTeam, hashPin, pinSupported, roleOf, useEspacosVisiveis, useMyRole } from '../data/account';
 import { ROLE_HINT, ROLE_LABEL, type Role, type StepData } from '../data/types';
-import { usePlano } from '../data/plano';
+import { abrirBloqueio, useTemAcesso } from '../data/planos';
 import { NoveloAvatar } from '../components/NoveloAvatar';
 import { TextoAnimado } from '../components/MarcaMotion';
 import { OFICIOS, oficio } from '../data/novelos';
@@ -32,9 +32,8 @@ export default function Pessoas() {
   const manage = canManageTeam(myRole);
   const [name, setName] = useState('');
   const [pinFor, setPinFor] = useState<string | null>(null);
-  // 0.41: no Grátis só você entra; as outras pessoas são responsáveis nos cards (sem papel nem PIN).
-  const plano = usePlano();
-  const equipe = plano.semLimite || plano.plano.equipe;
+  // 0.41: sem o plano trama só você entra; as outras pessoas são responsáveis nos cards (sem papel nem PIN).
+  const equipe = useTemAcesso('equipe');
   const [pin, setPin] = useState('');
 
   const load = (id: string) => {
@@ -60,7 +59,7 @@ export default function Pessoas() {
       <div className="pes-pg">
         {manage && <Gestor />}
         <section className="pes-sec" aria-label="Acesso">
-          {!equipe && <div className="pes-plano" role="note"><NoveloAvatar a={(oficio('corretor') ?? OFICIOS[0]).avatar} tam={34} humor="esperando" quieto /><TextoAnimado texto="No Grátis, só você entra no app. As outras pessoas aparecem como responsáveis nos cards. Papéis, PIN e login da empresa para a equipe são do Pro." /><Link className="btn sm" to="/ajustes?secao=plano">Ver os planos</Link></div>}
+          {!equipe && <div className="pes-plano" role="note"><NoveloAvatar a={(oficio('corretor') ?? OFICIOS[0]).avatar} tam={34} humor="esperando" quieto /><TextoAnimado texto="Por enquanto, só você entra no app. As outras pessoas aparecem como responsáveis nos cards." /><button className="btn sm" onClick={() => abrirBloqueio('equipe')}>Trazer o time</button></div>}
           <div className="pes-sec-h"><b>Acesso</b><span className="t3">Quem entra neste computador e o que cada pessoa pode fazer.</span></div>
           <div className="card pes-lista" role="table" aria-label="Equipe">
             <div className="pes-row pes-cab" role="row">
@@ -129,8 +128,7 @@ export default function Pessoas() {
  * Só Dono e Admins veem. Os números são contados dos quadros guardados neste computador.
  */
 function Gestor() {
-  const planoG = usePlano();
-  const equipeG = planoG.semLimite || planoG.plano.equipe;
+  const equipeG = useTemAcesso('equipe');
   const donoG = useTrama((s) => s.owner ?? s.me);
   const people = useTrama((s) => s.people);
   const boards = useTrama((s) => s.boards);

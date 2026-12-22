@@ -8,6 +8,8 @@ import { desktop, type AgentId, type AgentInfo, type McpServer } from '../platfo
 import { ACCOUNTS, SERVICES } from '../data/services';
 import { ServiceGlyph, useAccounts } from './canvas/EmbedNode';
 import { useTrama } from '../data/store';
+import { BotaoCarregando } from '../components/plano';
+import { comPlano } from '../data/planos';
 import { abrirLink } from '../components/NavDentro';
 import { EsqueletoLista } from '../components/agentes/Esqueleto';
 
@@ -275,7 +277,7 @@ export function N8nConexao() {
             <input className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://suaempresa.app.n8n.cloud ou http://localhost:5678" aria-label="Endereço do n8n" />
             <input className="field" type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={st?.connected ? 'Chave guardada (cole outra para trocar)' : 'Chave da API do n8n'} autoComplete="off" aria-label="Chave da API do n8n" />
             <div className="row" style={{ gap: 6 }}>
-              <button className="btn" disabled={busy || !url} onClick={() => void save()}>{busy ? 'Testando…' : 'Conectar e testar'}</button>
+              <BotaoCarregando className="btn" carregando={busy} disabled={!url} onClick={() => comPlano('automacoes', () => void save())}>Conectar e testar</BotaoCarregando>
               {st?.url && <button className="btn g" onClick={() => void save(true)}>Desconectar</button>}
               <button className="btn g" onClick={() => void abrirLink('https://docs.n8n.io/api/authentication/')}><Icon name="open" />Onde pegar a chave</button>
             </div>

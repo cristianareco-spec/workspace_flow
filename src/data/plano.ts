@@ -1,54 +1,46 @@
 import { create } from 'zustand';
 import { config } from '../config';
-import { lerLicenca, type LeituraLicenca } from './licenca';
+import { assinaturaDaLicenca, lerLicenca, type LeituraLicenca } from './licenca';
 import { CHAVE_PUBLICA_LICENCA } from './licencaPublica';
-import { checar, PLANOS, planoAtual, usoDe, type PlanoId, type Recurso } from './planos';
+import { COBRANCA_LIGADA } from './pagamento';
+import { cobre, definirAssinatura, OFERTA, RECURSOS, useAssinatura, type Recurso } from './planos';
+import { ESPACOS_GRATIS } from './travas';
 import { useTrama } from './store';
 import { desktop } from '../platform';
-import { notify } from '../components/Notice';
 
 /**
- * Plano em uso (0.41). A licença guardada só vale depois de conferida pela assinatura; até lá, é o Grátis.
- * A demonstração do navegador não tem limite.
+ * Quem confirma o plano enquanto não há servidor (0.41): a licença assinada, conferida no próprio
+ * computador. Os planos, preços e textos ficam em planos.ts; aqui só se decide qual está valendo.
+ *
+ * Com a cobrança desligada nada disto entra em jogo: todo mundo segue no plano padrão, liberado.
  */
-export const SEM_LIMITE = config.demo;
-
+const chaveTeste = (() => { try { const v = desktop?.licencaChaveTeste?.(); return typeof v === 'string' ? v : ''; } catch { return ''; } })();
 /** A chave que confere as licenças: a do app; rodando do código, a de teste quando houver. */
-export const CHAVE_LICENCA = CHAVE_PUBLICA_LICENCA || (() => { try { const v = desktop?.licencaChaveTeste?.(); return typeof v === 'string' ? v : ''; } catch { return ''; } })();
+export const CHAVE_LICENCA = CHAVE_PUBLICA_LICENCA || chaveTeste;
+/** A trava vale? Só com a cobrança ligada (ou no teste rodando do código). Na demonstração do navegador, nunca. */
+export const COBRANCA_ATIVA = !config.demo && (COBRANCA_LIGADA || !!chaveTeste);
 
-const useLeitura = create<{ texto?: string; leitura: LeituraLicenca | null }>(() => ({ leitura: null }));
+export const useLicenca = create<{ leitura: LeituraLicenca | null }>(() => ({ leitura: null }));
 
 let ultima = '';
 async function conferir(texto?: string) {
   ultima = texto ?? '';
-  if (!texto) { useLeitura.setState({ texto, leitura: null }); return; }
-  const r = await lerLicenca(texto, CHAVE_LICENCA);
-  if (ultima === texto) useLeitura.setState({ texto, leitura: r });
+  const leitura = texto ? await lerLicenca(texto, CHAVE_LICENCA) : null;
+  if (ultima !== (texto ?? '')) return;
+  useLicenca.setState({ leitura });
+  definirAssinatura(assinaturaDaLicenca(leitura, OFERTA.mostrarGratis));
 }
-void conferir(useTrama.getState().licenca);
-useTrama.subscribe((s, antes) => { if (s.licenca !== antes.licenca) void conferir(s.licenca); });
-// Uma licença com data passa a valer como Grátis quando vence, mesmo com o app aberto.
-if (typeof window !== 'undefined') window.setInterval(() => { const l = useLeitura.getState(); if (l.leitura?.ok) useLeitura.setState({ ...l }); }, 60 * 60 * 1000);
-
-export const planoAgora = (): PlanoId => planoAtual(useLeitura.getState().leitura);
-export const ativacaoDisponivel = !!CHAVE_LICENCA;
-
-/** Plano, uso e a licença conferida, para as telas. */
-export function usePlano() {
-  const leitura = useLeitura((s) => s.leitura);
-  const espacos = useTrama((s) => s.spaces.filter((x) => !x.arquivado).length);
-  const novelos = useTrama((s) => s.novelos.length);
-  const uso = { espacos, novelos };
-  const id = planoAtual(leitura);
-  return { id, plano: PLANOS[id], uso, leitura, semLimite: SEM_LIMITE };
+if (COBRANCA_ATIVA) {
+  void conferir(useTrama.getState().licenca);
+  useTrama.subscribe((s, antes) => { if (s.licenca !== antes.licenca) void conferir(s.licenca); });
+  // Licença com data para de valer quando vence, mesmo com o app aberto.
+  window.setInterval(() => void conferir(useTrama.getState().licenca), 60 * 60 * 1000);
 }
 
-/** Pode criar? Sem vaga, avisa na tela (com o caminho para resolver) e devolve false. */
-export function pedirVaga(recurso: Recurso, avisar = true): boolean {
-  const motivo = checar(recurso, planoAgora(), usoDe(useTrama.getState()), SEM_LIMITE);
-  if (motivo && avisar) notify(motivo, 'info');
-  return !motivo;
+/** Para a IA: o texto que explica por que não dá para criar, ou null quando dá. Nunca abre janela no meio da conversa. */
+export function recusaDoPlano(r: Recurso | null): string | null {
+  const { plano } = useAssinatura.getState();
+  if (!r || cobre(plano, r)) return null;
+  if (r === 'espacos' && plano === 'semente' && useTrama.getState().spaces.filter((s) => !s.arquivado).length < ESPACOS_GRATIS) return null;
+  return `${RECURSOS[r].nome}: isso faz parte do plano ${RECURSOS[r].exige}, e a pessoa ainda não tem esse plano. Nada foi criado. Avise com calma e siga com o que não depende disso.`;
 }
-
-/** O texto do limite, sem avisar (para desenhar o botão travado). */
-export const motivoLimite = (recurso: Recurso) => checar(recurso, planoAgora(), usoDe(useTrama.getState()), SEM_LIMITE);

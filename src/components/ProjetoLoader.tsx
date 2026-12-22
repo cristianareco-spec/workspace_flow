@@ -5,6 +5,7 @@ import { DEMO_INDEX, workspaceTemplate } from '../data/projectBoard';
 import type { Template } from '../screens/canvas/templates';
 import { fraseDoErro } from '../data/voz';
 import { Ponto, TextoAnimado } from './MarcaMotion';
+import { Tecendo } from './plano';
 
 /** Tela de carregamento ao trazer uma pasta de projeto: mostra a fase, o arquivo atual e cards se ligando. */
 type St = { nome: string; p: ProjProgress } | null;
@@ -46,12 +47,7 @@ export function ProjetoLoader() {
       {st && (
         <motion.div className="pl-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="status" aria-live="polite">
           <motion.div className="pl" initial={reduce ? false : { opacity: 0, y: 20, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}>
-            <div className="pl-stage" aria-hidden="true">
-              <svg viewBox="0 0 360 150">
-                <path className="pl-wire" d="M70 42 C120 42 120 96 170 96" /><path className="pl-wire d2" d="M70 42 C130 42 150 32 196 32" /><path className="pl-wire d3" d="M230 96 C262 96 262 60 294 60" /><path className="pl-wire d4" d="M256 32 C276 32 276 60 294 60" />
-              </svg>
-              <i className="pl-card c1" /><i className="pl-card c2" /><i className="pl-card c3" /><i className="pl-card c4" />
-            </div>
+            <div className="pl-stage tece" aria-hidden="true"><Tecendo progresso={st.p.total ? pct : undefined} tam={150} /></div>
             <TextoAnimado as="b" className="pl-t" texto={`Trazendo ${st.nome}`} />
             <span className="pl-f"><TextoAnimado key={st.p.fase} texto={st.p.fase} />{st.p.feito ? ` · ${st.p.feito.toLocaleString('pt-BR')}${st.p.total ? ` de ${st.p.total.toLocaleString('pt-BR')}` : ''} arquivos` : ''}</span>
             {/* A linha de progresso de sempre, com o ponto da marca quicando na ponta. */}

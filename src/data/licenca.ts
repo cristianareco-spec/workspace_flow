@@ -1,14 +1,16 @@
 /**
- * Licença do Pro (0.41), sem servidor: um texto assinado que o app confere sozinho, offline.
+ * Licença do plano trama (0.41), sem servidor: um texto assinado que o app confere sozinho, offline.
  *
  * Formato: `trama1.<dados em base64url>.<assinatura em base64url>`. A assinatura é Ed25519 sobre
  * `trama1.<dados>`. Só quem tem a chave secreta (guardada fora do repositório, no computador do dono
  * do trama) gera licenças; o app só tem a chave pública, que não abre nada sozinha.
  * Gerar as chaves e emitir licenças: `node scripts/licenca.mjs`.
  */
+import type { Assinatura } from './planos';
+
 export type DadosLicenca = {
   /** Plano liberado. */
-  plano: 'pro';
+  plano: 'trama';
   /** Para quem (empresa ou pessoa), mostrado em Ajustes. */
   para: string;
   /** Até quando vale (ms). Sem data, não vence. */
@@ -48,10 +50,24 @@ export async function lerLicenca(texto: string, chavePublica: string, agora = Da
     const valida = await subtle.verify({ name: 'Ed25519' }, chave, deBase64url(partes[2]) as BufferSource, assinado);
     if (!valida) return { ok: false, motivo: 'A licença não confere. Copie de novo, inteira.' };
     const dados = JSON.parse(new TextDecoder().decode(deBase64url(partes[1]))) as DadosLicenca;
-    if (dados?.plano !== 'pro' || typeof dados.id !== 'string') return { ok: false, motivo: 'A licença não confere. Copie de novo, inteira.' };
+    if (dados?.plano !== 'trama' || typeof dados.id !== 'string') return { ok: false, motivo: 'A licença não confere. Copie de novo, inteira.' };
     if (dados.ate && dados.ate < agora) return { ok: false, motivo: `A licença venceu em ${new Date(dados.ate).toLocaleDateString('pt-BR')}.` };
-    return { ok: true, dados: { plano: 'pro', para: String(dados.para || '').slice(0, 80), id: dados.id.slice(0, 40), ...(dados.ate ? { ate: dados.ate } : {}) } };
+    return { ok: true, dados: { plano: 'trama', para: String(dados.para || '').slice(0, 80), id: dados.id.slice(0, 40), ...(dados.ate ? { ate: dados.ate } : {}) } };
   } catch {
     return { ok: false, motivo: 'A licença não confere. Copie de novo, inteira.' };
   }
+}
+
+/**
+ * O que a licença conferida libera. Só entra em jogo com a cobrança ligada (src/data/plano.ts).
+ * Sem licença boa: o grátis, se ele for oferecido, ou nenhum plano. Nada do que existe some.
+ */
+export function assinaturaDaLicenca(leitura: LeituraLicenca | null | undefined, temGratis: boolean, agora = Date.now()): Assinatura {
+  if (leitura?.ok && !(leitura.dados.ate && leitura.dados.ate < agora)) {
+    const { ate } = leitura.dados;
+    if (!ate) return { plano: 'trama', situacao: 'ativa' };
+    const d = new Date(ate);
+    return { plano: 'trama', situacao: 'ativa', ate: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` };
+  }
+  return { plano: temGratis ? 'semente' : null, situacao: 'ativa' };
 }

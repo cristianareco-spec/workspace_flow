@@ -374,15 +374,3 @@ canvas.nv-pelucia { display: block; flex: none; }
 /* 0.40.1 (QA): o relatório no card do novelo usa a largura toda (quebrava uma palavra por linha) */
 .nv-relatorio { align-self: stretch; width: 100%; min-width: 0; box-sizing: border-box; overflow-wrap: break-word; word-break: normal; }
 .nv-entrar { margin-top: 8px; }
-
-/* 0.41: aviso de limite do plano */
-.lim-plano { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 36px 28px; max-width: 440px; margin: 0 auto; }
-.lim-bicho { position: relative; width: 104px; height: 100px; display: grid; place-items: center; margin-bottom: 2px; }
-.lim-cadeado { position: absolute; right: 2px; bottom: 6px; width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; background: var(--surface); color: var(--accent); box-shadow: 0 2px 8px rgb(var(--ink-rgb) / .16); }
-.lim-tit { display: inline-flex; align-items: baseline; gap: 3px; }
-.lim-tit b { font-size: 15px; }
-.lim-plano p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-2); }
-.lim-plano .lim-bt { gap: 8px; margin-top: 8px; }
-.nv-jan.nv-lim { width: min(480px, calc(100vw - 40px)); height: auto; }
-.nv-pro { margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 700; vertical-align: 2px; background: var(--accent-bg); color: var(--accent); }
-.dialog.ns-dlg.ns-lim { height: auto; width: min(560px, calc(100vw - 40px)); }

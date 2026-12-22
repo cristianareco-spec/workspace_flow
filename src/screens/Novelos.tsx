@@ -4,7 +4,6 @@
  * alcance (onde pode trabalhar), permissões e orçamento. O trabalho em si acontece no card do quadro.
  */
 import { useMemo, useState } from 'react';
-import { usePlano } from '../data/plano';
 import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -57,7 +56,6 @@ export default function Novelos() {
 
   const novo = (modelo?: OficioId) => setEdit({ id: uid(), modelo });
   const vazia = novelos.length === 0 && recentes.length === 0;
-  const plano = usePlano();
   const galeria = (
         <div className="nv-oficios">
           <motion.article className="nv-oficio nv-zero" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
@@ -69,7 +67,7 @@ export default function Novelos() {
           {OFICIOS.filter((o) => o.id !== 'proprio' && o.pronto).map((o, i) => (
             <motion.article key={o.id} className={`nv-oficio${o.pronto ? '' : ' breve'}`} initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>
               <NoveloAvatar a={o.avatar} tam={88} humor={o.pronto ? 'parado' : 'esperando'} titulo={`${MARCA_BOT.Um} ${o.nome}`} />
-              <b>{MARCA_BOT.Um} {o.nome}{o.id === 'plantonista' && !plano.plano.plantonista && !plano.semLimite && <span className="nv-pro" title="Do plano Pro">Pro</span>}</b>
+              <b>{MARCA_BOT.Um} {o.nome}</b>
               <p>{o.faz}</p>
               {o.pronto ? <button className="btn s" onClick={() => novo(o.id)} aria-label={`Usar o modelo ${o.nome}`}>Usar modelo</button> : <span className="tag mono">EM BREVE</span>}
             </motion.article>

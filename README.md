@@ -616,25 +616,16 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
-## Planos Grátis e Pro, sem servidor (0.41, em preparo)
+## Planos com o guarda e a mesma pelúcia em todos os novelos (0.41, em preparo)
 
-| | Grátis | Pro |
-|---|---|---|
-| Quadro, pipes, cronograma e IA | completos | completos |
-| Quem entra no app | só você | equipe (PIN, papéis, login da empresa) |
-| Espaços ativos | 1 (arquivados não contam) | sem limite |
-| Novelos | 2 | até 40 |
-| Plantonista | não | sim |
-
-- **Nada some nem trava**: o limite só vale para criar coisa nova. Na demonstração do navegador não há limite.
-- **Onde trava**: Novo espaço (o diálogo mostra o limite no lugar das áreas), Nova trilha, importar espaço, a IA criando espaço, contratar novelo, Plantonista, entrada de outras pessoas, papel e PIN de outras pessoas e login da empresa.
-- **O aviso de limite usa o kit da marca**: novelo triste do ofício do recurso, cadeado que cai e quica, título com texto animado e ponto, e o botão "Ver os planos". Com movimento reduzido, fica parado. Em Pessoas, o aviso tem o novelo corretor; com o Pro ativo, o cartão mostra o novelo feliz.
-- **Ajustes → Plano**: o uso em barras e o que o Pro acrescenta.
+- **Os planos já existem no código, com a cobrança desligada**: hoje todo mundo usa o plano trama e nenhuma trava aparece. Para ligar, veja `docs/PLANOS.md`.
+- **O bloqueio é o guarda do kit**: um novelo de pelúcia abraçado num cadeado. Ele aparece só em plano e cobrança, um por tela.
+- **Nada some nem trava**: a trava só vale para criar coisa nova. O que já existe abre, edita e exporta.
+- **A IA respeita o plano**: se o recurso não está no plano, ela explica em vez de criar.
 - **Licença offline**: texto assinado (Ed25519) que o app confere sozinho, sem internet. O app só tem a chave pública (`src/data/licencaPublica.ts`).
   - Criar as chaves, uma vez, no computador de quem vende: `node scripts/licenca.mjs chaves`. A chave secreta fica em `~/.trama-licencas/privada.pem`, nunca no repositório.
   - Emitir: `node scripts/licenca.mjs emitir --para "Nome da empresa" [--dias 365]`.
-  - Enquanto a chave pública estiver vazia, o app não oferece o campo de licença.
-- Testes: `node tests/planos-dados-0.41.mjs` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.
+- Testes: `node tests/planos-dados-0.41.mjs`, `node tests/plano-tela-0.41.mjs [pasta]` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.
 
 ## Arrumação do beta: barra do quadro, comentários, Novelos e Pessoas (0.40.1, em preparo)
 

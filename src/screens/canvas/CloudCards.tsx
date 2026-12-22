@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
+import { BotaoCarregando } from '../../components/plano';
 import { desktop, type CloudPr, type CloudEnv, type CloudEnvKind, type CloudProjects, type CloudProvider, type DbRows, type DbTable } from '../../platform';
 import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
@@ -329,7 +330,7 @@ export function BancoBody({ id, d }: { id: string; d: DevData }) {
               onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); rodar(); } }} />
             <div className="db-act">
               <label className={`db-wr${escrever ? ' on' : ''}`} title="Desligado: só comandos de leitura. Ligado: cada alteração pede confirmação numa janela do sistema."><input type="checkbox" checked={escrever} onChange={(e) => setEscrever(e.target.checked)} />Permitir alteração</label>
-              <button className="op-btn p" onClick={rodar} disabled={busy || !sql.trim()}>{busy ? 'Rodando…' : 'Rodar'}</button>
+              <BotaoCarregando className="op-btn p" onClick={rodar} carregando={busy} disabled={!sql.trim()}>Rodar</BotaoCarregando>
             </div>
           </div>
         </div>

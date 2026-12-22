@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const req = createRequire(import.meta.url);
 const { _electron } = req('playwright');
-import { licencaDeTeste, ativarPro } from './util-licenca.mjs';
+import { licencaDeTeste, ativarPlano } from './util-licenca.mjs';
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pasta = process.argv[2];
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
@@ -27,7 +27,10 @@ try {
   await page.getByRole('button', { name: /Pular por agora|Continuar/ }).click({ timeout: 2500 }).catch(() => {});
   // 0.37: a boas-vindas da primeira abertura (app novo) fica na frente; Esc pula e deixa a lista de primeiros passos
   await page.waitForSelector('.bv-fundo', { timeout: 2500 }).then(async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.bv-fundo', { state: 'detached', timeout: 5000 }); }).catch(() => {});
-  await page.getByRole('button', { name: 'Novo espaço', exact: true }).click();
+  // Com a chave de teste a cobrança vale desde o começo: a licença entra antes de criar o primeiro espaço
+  const ir = (pg, r) => pg.evaluate((x) => { history.pushState({}, '', '#' + x); window.dispatchEvent(new PopStateEvent('popstate')); }, r);
+  await ativarPlano(page, ir, lic.licenca); await ir(page, '/');
+  await page.getByRole('button', { name: 'Novo espaço', exact: true }).first().click();
   const dlg = page.getByRole('dialog', { name: 'Novo espaço' });
   await dlg.getByRole('button', { name: /Processos e pipes/ }).first().click();
   // no app, sem assinatura logada: o botão de IA explica por que não dá, o texto funciona
@@ -53,8 +56,7 @@ try {
   await page.waitForTimeout(800);
   ok(await page.locator('.pipe-el').count() === 8, 'fase nova não entrou');
   ok((await page.locator('.pipe-nome:not(.so-cor)').allTextContents()).some((t) => /Vendas/i.test(t)), 'nome não mudou');
-  // Plantonista (Pro)
-  await ativarPro(page, (pg, r) => pg.evaluate((x) => { history.pushState({}, '', '#' + x); window.dispatchEvent(new PopStateEvent('popstate')); }, r), lic.licenca);
+  // Plantonista
   await page.goto(page.url().replace(/#.*$/, '') + '#/novelos').catch(() => {});
   await page.evaluate(() => { location.hash = '#/novelos'; });
   await page.waitForSelector('.nv-oficios');
