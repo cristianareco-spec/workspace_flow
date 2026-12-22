@@ -225,9 +225,9 @@ igual([rotaNormal('/'), rotaNormal('/A/b/'), rotaNormal('/docs/[...slug]')], ['/
   const antes = analisar(M(base));
   const depois = analisar(M({ ...base, 'app/api/pedidos/route.ts': `${base['app/api/pedidos/route.ts']}\nexport async function DELETE() {\n  await db.pedido.deleteMany();\n  return new Response('');\n}`, 'app/page.tsx': "export default function P() { fetch('/api/pedidos'); return null; }" }));
   const d = comparar(antes, depois);
-  igual(d.pecas, { entrou: ['tela:/', 'api:DELETE /api/pedidos'], saiu: [] }, 'o que entrou e o que saiu do sistema');
+  igual(d.pecas, { entrou: ['tela:/', 'api:DELETE /api/pedidos'], saiu: [], mudou: [] }, 'o que entrou e o que saiu do sistema');
   igual(d.fios.entrou.map((f) => `${f.de} -${f.tipo}-> ${f.para}`).sort(), ['api:DELETE /api/pedidos -grava-> tabela:Pedido', 'tela:/ -chama-> api:GET /api/pedidos'], 'ligações novas');
-  igual(comparar(antes, antes), { pecas: { entrou: [], saiu: [] }, fios: { entrou: [], saiu: [] } }, 'nada mudou: nada para mostrar');
+  igual(comparar(antes, antes), { pecas: { entrou: [], saiu: [], mudou: [] }, fios: { entrou: [], saiu: [] } }, 'nada mudou: nada para mostrar');
   const mexeuLinha = analisar(M({ ...base, 'app/api/pedidos/route.ts': `// uma linha a mais\n${base['app/api/pedidos/route.ts']}` }));
   igual(comparar(antes, mexeuLinha).fios, { entrou: [], saiu: [] }, 'mudar de linha não é mudança no sistema');
 }
@@ -436,6 +436,23 @@ igual([rotaNormal('/'), rotaNormal('/A/b/'), rotaNormal('/docs/[...slug]')], ['/
     'app/api/p/route.ts': "import { db } from '@/lib/db';\nexport async function GET() { return Response.json(await db.pedido.findMany()); }",
   }));
   igual(fios(p), ['api:GET /api/p -le-> tabela:Pedido'], 'Prisma gerado numa pasta do projeto');
+}
+
+/* ---------- 21. o que mudou dentro de uma peça: conferência de login, colunas, regras da tabela ---------- */
+{
+  const base = {
+    'package.json': JSON.stringify({ dependencies: { next: '15', '@supabase/supabase-js': '2', '@clerk/nextjs': '6' } }),
+    'lib/db.ts': "import { createClient } from '@supabase/supabase-js';\nexport const db = createClient('a', 'b');",
+    'supabase/migrations/1.sql': 'create table pedidos (id uuid primary key, total numeric, velho text);\ncreate table abertos (id int);',
+    'app/api/p/route.ts': "import { auth } from '@clerk/nextjs/server';\nimport { db } from '@/lib/db';\nexport async function POST() { const { userId } = await auth(); if (!userId) return new Response('', { status: 401 }); await db.from('pedidos').insert({}); return new Response(); }\nexport async function GET() { return Response.json(await db.from('pedidos').select()); }",
+  };
+  const depois = { ...base,
+    'supabase/migrations/1.sql': 'create table pedidos (id uuid primary key, total numeric, desconto numeric);\ncreate table abertos (id int);\nalter table abertos enable row level security;',
+    'app/api/p/route.ts': "import { auth } from '@clerk/nextjs/server';\nimport { db } from '@/lib/db';\n\nexport async function POST() { await db.from('pedidos').insert({}); return new Response(); }\nexport async function GET() { const { userId } = await auth(); if (!userId) return new Response('', { status: 401 }); return Response.json(await db.from('pedidos').select()); }" };
+  const a = analisar(M(base)), b = analisar(M(depois)), d = comparar(a, b);
+  igual([d.pecas.entrou, d.pecas.saiu, d.fios], [[], [], { entrou: [], saiu: [] }], 'nenhuma peça nem ligação mudou');
+  igual(d.pecas.mudou, [{ id: 'api:POST /api/p', guarda: 'saiu' }, { id: 'api:GET /api/p', guarda: 'entrou' }, { id: 'tabela:pedidos', campos: { entrou: ['desconto'], saiu: ['velho'] } }, { id: 'tabela:abertos', rls: 'entrou' }], 'o que mudou dentro de cada peça');
+  igual(comparar(a, a).pecas.mudou, [], 'igual a si mesmo');
 }
 
 for (const e of erros) console.log(e);

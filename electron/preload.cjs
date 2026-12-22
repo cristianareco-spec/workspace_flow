@@ -123,6 +123,10 @@ contextBridge.exposeInMainWorld('trama', {
     points: (root) => ipcRenderer.invoke('proj:points', root),
     point: (root, nome) => ipcRenderer.invoke('proj:point', root, nome),
     restore: (root, id) => ipcRenderer.invoke('proj:restore', root, id),
+    /** Por dentro: como o sistema funciona e, com um commit, o que mudou desde ele (só leitura). */
+    sistema: (root, antes) => ipcRenderer.invoke('proj:sistema', root, antes),
+    pararSistema: (root) => ipcRenderer.invoke('proj:sistema-parar', root),
+    onSistema: (cb) => { const h = (_e, root, p) => cb(root, p); ipcRenderer.on('proj:sistema-andou', h); return () => ipcRenderer.removeListener('proj:sistema-andou', h); },
     onProgress: (cb) => { const h = (_e, root, p) => cb(root, p); ipcRenderer.on('proj:progress', h); return () => ipcRenderer.removeListener('proj:progress', h); },
   },
   agente: {

@@ -359,6 +359,7 @@ function setup({ getMain, userData, remoto }) {
     else if (fs.existsSync(path.join(base, '.git')) || cur) { await fsp.writeFile(gi, cur + (cur && !cur.endsWith('\n') ? '\n' : '') + '# chaves locais (adicionado pelo trama)\n.env\n', 'utf8'); ignorado = true; protegido = true; }
     return { arquivo: '.env', criado, ignorado, protegido };
   });
+  require('./pordentro.cjs').setup({ ipcMain, trusted, ensure, send });
   require('./oficina.cjs').setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick });
   return { allow };
 }

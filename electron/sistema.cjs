@@ -155,7 +155,7 @@ function* montar(S) {
     const e = resto[i];
     if (e.tipo === 'moldura') { const antes = fios.size; yield* caminha(e); if (fios.size > antes && [...fios.values()].some((f) => f.de === e.id)) poe(e); } else yield* caminha(e);
     if (e.chama) { const c = casaRota(S.rotasApi, e.chama.caminho, 'GET', false), pr = prova(e.chama.arq, e.chama.em); if (c.alvos) fio(e.id, 'chama', c.alvos[0], pr, c.selo); else lacuna('sem-destino', pr, { endereco: e.chama.caminho }); }
-    yield;
+    yield { feito: i + 1, total: resto.length };
   }
   noBanco(S, pecas, poe, fio);
   semTelas(S, poe, fio, pecas);
@@ -209,15 +209,23 @@ function semTelas(S, poe, fio, pecas) {
 /** Tudo de uma vez (testes e projetos pequenos). */
 function analisar(textos) { const g = passos(textos); for (;;) { const r = g.next(); if (r.done) return r.value; } }
 /** Aos poucos, sem travar o app: devolve a vez a cada `fatia` milissegundos. */
-async function analisarAosPoucos(textos, { fatia = 10, parou } = {}) {
+async function analisarAosPoucos(textos, { fatia = 10, parou, avisa } = {}) {
   const g = passos(textos);
-  for (let t = Date.now(); ;) { const r = g.next(); if (r.done) return r.value; if (Date.now() - t > fatia) { await new Promise((f) => setImmediate(f)); if (parou?.()) return undefined; t = Date.now(); } }
+  for (let t = Date.now(); ;) { const r = g.next(); if (r.done) return r.value; if (r.value) avisa?.(r.value); if (Date.now() - t > fatia) { await new Promise((f) => setImmediate(f)); if (parou?.()) return undefined; t = Date.now(); } }
 }
 
-/** O que mudou entre duas leituras. Mudar de linha não é mudança no sistema. */
+/** O que mudou entre duas leituras. Mudar de linha não é mudança no sistema; perder a conferência de login é. */
 function comparar(antes, depois) {
-  const k = (f) => `${f.de}|${f.tipo}|${f.para}`, dif = (a, b, id) => { const s = new Set(b.map(id)); return a.filter((x) => !s.has(id(x))); }, eu = (p) => p.id;
-  return { pecas: { entrou: dif(depois.pecas, antes.pecas, eu).map(eu), saiu: dif(antes.pecas, depois.pecas, eu).map(eu) }, fios: { entrou: dif(depois.fios, antes.fios, k), saiu: dif(antes.fios, depois.fios, k) } };
+  const k = (f) => `${f.de}|${f.tipo}|${f.para}`, dif = (a, b, id) => { const s = new Set(b.map(id)); return a.filter((x) => !s.has(id(x))); }, eu = (p) => p.id, era = new Map(antes.pecas.map((p) => [p.id, p]));
+  const mudou = depois.pecas.flatMap((p) => {
+    const a = era.get(p.id), m = {};
+    if (!a) return [];
+    for (const c of ['guarda', 'rls']) if (!!a[c] !== !!p[c]) m[c] = p[c] ? 'entrou' : 'saiu';
+    const n = (x) => (x.campos ?? []).map((c) => c.nome), x = new Set(n(a)), y = new Set(n(p)), campos = { entrou: n(p).filter((c) => !x.has(c)), saiu: n(a).filter((c) => !y.has(c)) };
+    if (x.size && y.size && (campos.entrou.length || campos.saiu.length)) m.campos = campos;
+    return Object.keys(m).length ? [{ id: p.id, ...m }] : [];
+  });
+  return { pecas: { entrou: dif(depois.pecas, antes.pecas, eu).map(eu), saiu: dif(antes.pecas, depois.pecas, eu).map(eu), mudou }, fios: { entrou: dif(depois.fios, antes.fios, k), saiu: dif(antes.fios, depois.fios, k) } };
 }
 
 module.exports = { analisar, analisarAosPoucos, comparar, mascara, rotaNormal };

@@ -1,0 +1,93 @@
+// Por dentro (0.43): o leitor de pastas. Projeto e repositório git de verdade, numa pasta temporária.
+// Confere: o que é lido e o que nunca é aberto (.env, node_modules), progresso com conta de verdade, e a comparação com um
+// commit (arquivo novo, apagado, mudado, fora do git, projeto dentro de uma subpasta, pasta sem git).
+// Uso: node tests/por-dentro-leitor-0.43.cjs
+const fs = require('fs'), os = require('os'), path = require('path');
+const { execFileSync } = require('child_process');
+const { ler, interessa } = require('../electron/sistema/leitor.cjs');
+
+let n = 0; const erros = [];
+const certo = (c, nome, veio) => { n++; if (!c) erros.push(`FALHOU: ${nome}${veio === undefined ? '' : `\n   veio: ${JSON.stringify(veio)}`}`); };
+const igual = (a, b, nome) => certo(JSON.stringify(a) === JSON.stringify(b), nome, a);
+const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-leitor-'));
+const poe = (base, l) => { for (const [f, t] of Object.entries(l)) { const p = path.join(base, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t); } };
+const git = (base, ...a) => execFileSync('git', ['-c', 'user.name=Teste', '-c', 'user.email=teste@exemplo.com', '-c', 'commit.gpgsign=false', ...a], { cwd: base, encoding: 'utf8' }).trim();
+const fios = (s) => s.fios.map((f) => `${f.de} -${f.tipo}-> ${f.para}`).sort();
+
+const LOJA = {
+  'package.json': JSON.stringify({ name: 'loja', dependencies: { next: '15', '@supabase/supabase-js': '2' } }),
+  'lib/db.ts': "import { createClient } from '@supabase/supabase-js';\nexport const db = createClient(process.env.URL!, process.env.CHAVE!);",
+  'app/pedidos/page.tsx': "export default function P() { return <button onClick={() => fetch('/api/pedidos', { method: 'POST' })}>Salvar</button>; }",
+  'app/api/pedidos/route.ts': "import { db } from '@/lib/db';\nexport async function POST() { await db.from('pedidos').insert({}); return new Response(); }",
+  'app/api/velha/route.ts': "import { db } from '@/lib/db';\nexport async function GET() { return Response.json(await db.from('antigos').select()); }",
+  '.env': 'SENHA=abacaxi-secreto', '.env.local': 'SENHA=abacaxi-secreto', '.env.example': 'NEXT_PUBLIC_API_URL=https://api.loja.com',
+  'node_modules/x/index.js': "fetch('/api/pedidos')", '.next/server/a.js': "fetch('/api/pedidos')", 'dados/grande.json': '{"a":1}', 'README.md': '# Loja',
+};
+
+(async () => {
+  /* ---------- o que interessa ---------- */
+  igual(['a.ts', 'a.tsx', 'b/c.vue', 'x.py', 'm.sql', 's.prisma', 'package.json', 'web/tsconfig.app.json', 'vercel.json', '.env.example'].filter((f) => !interessa(f)), [], 'arquivos que o leitor abre');
+  igual(['.env', '.env.local', '.env.production', 'a.png', 'dados.json', 'README.md', 'a.lock', 'web/.env'].filter(interessa), [], 'arquivos que o leitor nunca abre');
+
+  /* ---------- pasta sem git ---------- */
+  const a = path.join(raiz, 'a'); poe(a, LOJA);
+  const passos = [];
+  const r = await ler(a, { avisa: (p) => passos.push(p) });
+  igual(fios(r.sistema), ['api:GET /api/velha -le-> tabela:antigos', 'api:POST /api/pedidos -grava-> tabela:pedidos', 'tela:/pedidos -chama-> api:POST /api/pedidos'], 'pasta inteira');
+  certo(!JSON.stringify(r).includes('abacaxi'), 'o .env de verdade não aparece em lugar nenhum');
+  igual([r.arquivos, r.cortado, r.git, r.mudou], [6, false, null, null], 'quantos arquivos, sem corte e sem git');
+  certo(r.ms > 0 && r.quando > 1e12, 'tempo e hora da leitura', [r.ms, r.quando]);
+  certo(passos.length > 1 && passos.every((p) => p.feito <= p.total && p.total > 0 && ['lendo', 'ligando'].includes(p.fase)), 'progresso com conta de verdade', passos.slice(0, 4));
+  igual([passos.at(-1).fase, passos.at(-1).feito === passos.at(-1).total], ['ligando', true], 'o progresso termina no fim');
+  await ler(a, { antes: 'HEAD' }).then(() => certo(false, 'comparar sem git avisa'), (e) => certo(/git/i.test(e.message), 'comparar sem git avisa', e.message));
+  await ler(path.join(raiz, 'nada'), {}).then(() => certo(false, 'pasta que não existe'), (e) => certo(/Pasta não encontrada/.test(e.message), 'pasta que não existe', e.message));
+
+  /* ---------- o que mudou desde o commit ---------- */
+  const b = path.join(raiz, 'b'); poe(b, { ...LOJA, '.gitignore': 'node_modules\n.next\n.env\n.env.local\ngerado\n', 'gerado/g.ts': 'export const g = 1;' });
+  git(b, 'init', '-q', '-b', 'main'); git(b, 'add', '-A'); git(b, 'commit', '-q', '-m', 'Primeira versão: loja no ar');
+  const limpo = await ler(b, { antes: 'HEAD' });
+  igual([limpo.mudou.arquivos, limpo.mudou.pecas, limpo.mudou.fios], [0, { entrou: [], saiu: [], mudou: [] }, { entrou: [], saiu: [] }], 'nada mudou');
+  igual([limpo.git.ramo, limpo.git.commits.map((c) => c.titulo), limpo.git.base], ['main', ['Primeira versão: loja no ar'], null], 'ramo e commits para escolher');
+  certo(/^[0-9a-f]{40}$/.test(limpo.git.commits[0].sha) && limpo.git.commits[0].quando > 1e12, 'commit com hora', limpo.git.commits[0]);
+
+  fs.rmSync(path.join(b, 'app/api/velha'), { recursive: true });
+  poe(b, {
+    'app/api/pedidos/route.ts': "import { db } from '@/lib/db';\n\n\nexport async function POST() { await db.from('pedidos').insert({}); await db.from('avisos').insert({}); return new Response(); }",
+    'app/clientes/page.tsx': "import { db } from '@/lib/db';\nexport default async function C() { const { data } = await db.from('clientes').select(); return <p>{data?.length}</p>; }",
+  });
+  const m = await ler(b, { antes: 'HEAD' });
+  igual(m.mudou.arquivos, 3, 'três arquivos mudaram');
+  igual([m.mudou.pecas.entrou.sort(), m.mudou.pecas.saiu], [['tabela:avisos', 'tabela:clientes', 'tela:/clientes'], ['api:GET /api/velha', 'tabela:antigos']], 'peças que entraram e saíram');
+  igual([m.mudou.fios.entrou, m.mudou.fios.saiu].map((l) => l.map((f) => `${f.de} -${f.tipo}-> ${f.para}`).sort()), [['api:POST /api/pedidos -grava-> tabela:avisos', 'tela:/clientes -le-> tabela:clientes'], ['api:GET /api/velha -le-> tabela:antigos']], 'ligações que entraram e saíram');
+  igual(m.mudou.antigas.map((p) => `${p.id} ${p.arquivo ?? ''}`), ['api:GET /api/velha app/api/velha/route.ts', 'tabela:antigos '], 'o que saiu continua com nome (tabela que só aparece no uso não tem arquivo)');
+  certo(!m.sistema.pecas.some((p) => p.id === 'tabela:antigos'), 'o mapa mostra só o que existe agora');
+
+  // preparado com git add, e depois um commit em cima: compara com o anterior pelo código do commit
+  git(b, 'add', '-A'); igual((await ler(b, { antes: 'HEAD' })).mudou.pecas.entrou.length, 3, 'mudança já preparada (git add) também conta');
+  git(b, 'commit', '-q', '-m', 'Tela de clientes'); const [novo, velho] = (await ler(b, {})).git.commits;
+  igual([(await ler(b, { antes: 'HEAD' })).mudou.arquivos, (await ler(b, { antes: velho.sha })).mudou.arquivos, novo.titulo], [0, 3, 'Tela de clientes'], 'compara com um commit escolhido');
+  git(b, 'checkout', '-q', '-b', 'novo-fluxo'); poe(b, { 'app/api/x/route.ts': 'export async function GET() { return new Response(); }' }); git(b, 'add', '-A'); git(b, 'commit', '-q', '-m', 'Mais uma API');
+  const ramo = await ler(b, {}); igual([ramo.git.ramo, ramo.git.base], ['novo-fluxo', novo.sha], 'onde este ramo começou');
+  for (const ruim of ['--output=/tmp/x', 'HEAD; rm -rf /', '../x', 'main']) await ler(b, { antes: ruim }).then(() => certo(false, `recusa "${ruim}"`), (e) => certo(/commit/i.test(e.message), `recusa "${ruim}"`, e.message));
+  await ler(b, { antes: '0123456789abcdef0123456789abcdef01234567' }).then(() => certo(false, 'commit que não existe'), (e) => certo(/commit/i.test(e.message), 'commit que não existe', e.message));
+
+  /* ---------- projeto dentro de uma subpasta do repositório, com acento e espaço ---------- */
+  const c = path.join(raiz, 'c'), web = path.join(c, 'apps', 'minha loja');
+  poe(web, LOJA); poe(c, { 'outro/a.ts': 'export const a = 1;', '.gitignore': '.env*\n!.env.example\nnode_modules\n.next\n' });
+  git(c, 'init', '-q', '-b', 'main'); git(c, 'add', '-A'); git(c, 'commit', '-q', '-m', 'um');
+  poe(web, { 'app/relatório do mês/page.tsx': 'export default function R() { return <p>oi</p>; }' }); fs.rmSync(path.join(web, 'app/api/velha'), { recursive: true }); poe(c, { 'outro/a.ts': 'export const a = 2;' });
+  const s = await ler(web, { antes: 'HEAD' });
+  igual([s.mudou.arquivos, s.mudou.pecas.entrou, s.mudou.pecas.saiu], [2, ['tela:/relatório do mês'], ['api:GET /api/velha', 'tabela:antigos']], 'subpasta: só o que é dela conta');
+
+  /* ---------- atalho para fora da pasta e pasta enorme ---------- */
+  const d = path.join(raiz, 'd'); poe(d, { 'package.json': '{"dependencies":{"next":"15"}}', 'app/page.tsx': 'export default function P() { return null; }' });
+  poe(path.join(raiz, 'segredo'), { 'app/fora/page.tsx': 'export default function F() { return null; }' });
+  try { fs.symlinkSync(path.join(raiz, 'segredo', 'app', 'fora'), path.join(d, 'app', 'fora')); } catch { /* sem permissão para atalho */ }
+  igual((await ler(d, {})).sistema.pecas.map((p) => p.id), ['tela:/'], 'atalho para fora da pasta não é seguido');
+  const cort = await ler(b, { maxArquivos: 3 }); igual([cort.cortado, cort.arquivos <= 3], [true, true], 'pasta grande demais: lê até o limite e avisa');
+})().catch((e) => { erros.push(`ERRO: ${e.stack}`); }).finally(() => {
+  fs.rmSync(raiz, { recursive: true, force: true });
+  for (const e of erros) console.log(e);
+  console.log(`por-dentro-leitor: ${n} ok, ${erros.length} falha(s)`.replace(/^(\S+ )(\d+)/, (_x, a, t) => `${a}${+t - erros.length}`));
+  process.exit(erros.length ? 1 : 0);
+});
