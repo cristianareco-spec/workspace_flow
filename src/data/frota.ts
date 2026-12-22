@@ -7,8 +7,8 @@ import type { PassoFrota, TarefaFrota } from '../platform';
 
 export type ColunaId = 'construindo' | 'validando' | 'revisao' | 'pronto';
 export const COLUNAS: { id: ColunaId; nome: string; dica: string; vazio: string }[] = [
-  { id: 'construindo', nome: 'Construindo', dica: 'O agente está escrevendo', vazio: 'Nenhum agente escrevendo agora.' },
-  { id: 'validando', nome: 'Validando', dica: 'O agente confere o próprio trabalho', vazio: 'Os testes que o agente roda aparecem aqui.' },
+  { id: 'construindo', nome: 'Construindo', dica: 'O agente escreve', vazio: 'Nenhum agente escrevendo agora.' },
+  { id: 'validando', nome: 'Validando', dica: 'O agente confere', vazio: 'Os testes que o agente roda aparecem aqui.' },
   { id: 'revisao', nome: 'Em revisão', dica: 'A vez é sua', vazio: 'Nada esperando a sua revisão.' },
   { id: 'pronto', nome: 'Pronto', dica: 'Já está no projeto', vazio: 'O que você aprovar fica aqui.' },
 ];

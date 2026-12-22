@@ -9,10 +9,12 @@ import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { PageHeader, Shell } from '../components/Shell';
 import { Icon } from '../components/ui';
+import type { IconName } from '../components/icons';
+import { Titulo, type TomTitulo } from '../components/Titulo';
 import { Carregando, Estado } from '../components/MarcaMotion';
 import { Tramando } from '../components/Tramando';
 import { LINK_DOWNLOAD } from '../components/Compartilhar';
-import { contar, porColuna } from '../data/frota';
+import { contar, porColuna, type ColunaId } from '../data/frota';
 import { useFrotaIA } from '../data/frotaIA';
 import { frotaReal, useAgora, useFrota } from '../data/frotaStore';
 import { CartaoTarefa } from '../components/frota/CartaoTarefa';
@@ -21,6 +23,9 @@ import { PainelTarefa } from '../components/frota/PainelTarefa';
 import { CartaoProposta } from '../components/frota/Proposta';
 import type { Rascunho } from '../components/frota/acoes';
 import '../styles/frota.css';
+
+/** A cor de cada coluna diz de quem é a vez: âmbar é a pessoa, verde já entrou no projeto. */
+const MARCA_COLUNA: Record<ColunaId, { tom: TomTitulo; icone: IconName }> = { construindo: { tom: 'ia', icone: 'pen' }, validando: { tom: 'codigo', icone: 'check' }, revisao: { tom: 'atencao', icone: 'user' }, pronto: { tom: 'ok', icone: 'ok' } };
 
 const Workspace = lazy(() => import('../components/frota/Workspace').then((m) => ({ default: m.Workspace })));
 const MODO = 'trama.frota.modo';
@@ -57,7 +62,7 @@ export default function Frota() {
 
   return (
     <Shell>
-      <PageHeader title="Frota" actions={<>
+      <PageHeader title="Frota" icon="terminal" actions={<>
         <div className="seg" role="tablist" aria-label="Jeito de ver">{([['quadro', 'Quadro', 'grid'], ['workspace', 'Workspace', 'share']] as const).map(([m, n, i]) => <button key={m} role="tab" aria-selected={modo === m} className={modo === m ? 'on' : ''} onClick={() => trocar(m)}><Icon name={i} size={13} />{n}</button>)}</div>
         <button className="btn p" disabled={!frotaReal} onClick={() => criar()}><Icon name="plus" size={14} />Nova tarefa</button>
       </>} />
@@ -68,7 +73,7 @@ export default function Frota() {
         </div>
         {!frotaReal && <div className="fr-exemplo" role="note">
           <span className="tag">Exemplo</span>
-          <span>Tarefas de demonstração. Os agentes rodam no app para computador.</span>
+          <span><span className="fr-ex-mais">Tarefas de demonstração. </span>Os agentes rodam no app para computador.</span>
           {LINK_DOWNLOAD && <a className="btn sm" href={LINK_DOWNLOAD} target="_blank" rel="noreferrer"><Icon name="download" size={13} />Baixar o app</a>}
         </div>}
         {!lida ? <Carregando texto="Abrindo a frota" /> : teia ? (
@@ -81,7 +86,7 @@ export default function Frota() {
             <div className="fr-quadro">
               {porColuna(lista, agora).map((col) => (
                 <section key={col.id} className={`fr-col c-${col.id}`} aria-label={`${col.nome}: ${col.tarefas.length}`}>
-                  <header><h2>{col.nome}</h2><span className="fr-n">{col.tarefas.length}</span><small>{col.dica}</small></header>
+                  <header><Titulo n={2} {...MARCA_COLUNA[col.id]} dica={col.dica} lado={<span className="fr-n">{col.tarefas.length}</span>}>{col.nome}</Titulo></header>
                   <div className="fr-lista">
                     <AnimatePresence initial={false} mode="popLayout">
                       {col.tarefas.map((t) => (

@@ -7,6 +7,7 @@ import { fraseDoErro } from '../../data/voz';
 import { nomesDeProjeto } from '../../data/frota';
 import { useFrota } from '../../data/frotaStore';
 import { Icon } from '../ui';
+import { Rotulo, Titulo } from '../Titulo';
 import { MotorLogo } from '../NoveloUI';
 import type { Rascunho } from './acoes';
 
@@ -57,10 +58,10 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
     <motion.div className="nv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(e) => { if (e.target === e.currentTarget && !pedido.trim()) onFechar(); }}>
       <motion.form className="nv-jan fr-nova" role="dialog" aria-modal="true" aria-label="Nova tarefa" initial={{ scale: 0.97, y: 8 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.98, opacity: 0 }}
         onSubmit={(e) => { e.preventDefault(); void criar(); }} onKeyDown={(e) => { if (e.key === 'Escape') onFechar(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void criar(); } }}>
-        <header className="nv-jan-hd"><h3>Nova tarefa</h3><button type="button" className="btn g i" onClick={onFechar} aria-label="Fechar"><Icon name="x" size={14} /></button></header>
+        <header className="nv-jan-hd"><Titulo tom="ia" icone="plus">Nova tarefa</Titulo><button type="button" className="btn g i" onClick={onFechar} aria-label="Fechar"><Icon name="x" size={14} /></button></header>
         <div className="fr-form">
           <div className="fr-campo">
-            <span className="fr-rot">Projeto</span>
+            <Rotulo icone="folder">Projeto</Rotulo>
             <div className="fr-linha">
               {conhecidos.length > 1 ? (
                 <select className="field" aria-label="Projeto" value={root} onChange={(e) => void ler(e.target.value)}>
@@ -74,10 +75,10 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
             {proj && !proj.pronto && <div className="fr-aviso"><p>Este projeto ainda não tem histórico de versões. A frota precisa dele para fazer cópias e juntar o trabalho com segurança.</p><button type="button" className="btn sm" disabled={!!indo} onClick={() => void preparar()}>{indo === 'preparar' ? 'Criando…' : 'Criar histórico'}</button></div>}
             {!!proj?.semGravar && <p className="fr-dica">Há {proj.semGravar === 1 ? '1 arquivo' : `${proj.semGravar} arquivos`} com mudança ainda não gravada. O agente parte da última versão gravada e não vê essas mudanças.</p>}
           </div>
-          <label className="fr-campo"><span className="fr-rot">O que você quer?</span>
+          <label className="fr-campo"><Rotulo icone="pen">O que você quer?</Rotulo>
             <textarea ref={campo} className="field" rows={6} value={pedido} maxLength={40000} onChange={(e) => setPedido(e.target.value)} placeholder={'Coloque um campo de busca na lista de clientes.\nEle filtra pelo nome enquanto a pessoa digita.'} />
           </label>
-          <fieldset className="fr-campo"><legend className="fr-rot">Quem faz</legend>
+          <fieldset className="fr-campo"><Rotulo como="legend" icone="terminal">Quem faz</Rotulo>
             <div className="fr-agentes">
               {(['claude', 'codex'] as Agente[]).map((a) => (
                 <label key={a} className={agente === a ? 'on' : ''}>
@@ -90,8 +91,8 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
           </fieldset>
           <details className="fr-mais"><summary>Mais opções</summary>
             <div className="fr-linha">
-              <label className="fr-campo"><span className="fr-rot">Modelo</span><select className="field" value={modelo} onChange={(e) => setModelo(e.target.value)}><option value="">Padrão</option>{MODELOS[agente].map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>
-              <label className="fr-campo"><span className="fr-rot">Quanto pensar</span><select className="field" value={esforco} onChange={(e) => setEsforco(e.target.value)}><option value="">Padrão</option>{(ESFORCOS[agente] ?? []).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>
+              <label className="fr-campo"><Rotulo icone="cpu">Modelo</Rotulo><select className="field" value={modelo} onChange={(e) => setModelo(e.target.value)}><option value="">Padrão</option>{MODELOS[agente].map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>
+              <label className="fr-campo"><Rotulo icone="target">Quanto pensar</Rotulo><select className="field" value={esforco} onChange={(e) => setEsforco(e.target.value)}><option value="">Padrão</option>{(ESFORCOS[agente] ?? []).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>
             </div>
           </details>
           {erro && <p className="fr-erro" role="alert">{erro}</p>}

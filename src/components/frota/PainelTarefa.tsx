@@ -9,6 +9,7 @@ import { diffExemplo, linhasDoDiff, situacao, tempoCurto } from '../../data/frot
 import { fraseDoErro } from '../../data/voz';
 import { AGENTES } from '../../screens/canvas/agentesInfo';
 import { Icon } from '../ui';
+import { Rotulo, Titulo } from '../Titulo';
 import { MotorLogo } from '../NoveloUI';
 import { Linhas, Mudou, Permissao, Sinal } from './CartaoTarefa';
 import { conferir, Parecer, useLendo } from './Parecer';
@@ -47,22 +48,22 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
   return (
     <>
       <header className="fr-ph">
-        {!semTitulo && <div className="fr-ph-t"><h2>{t.titulo}</h2>{ferramentas}</div>}
+        {!semTitulo && <div className="fr-ph-t"><Titulo n={2} grande tom="agente" marca={<MotorLogo a={t.agente} size={19} />}>{t.titulo}</Titulo>{ferramentas}</div>}
         <div className="fr-ph-i"><Sinal s={s} /><Mudou t={t} /></div>
         <div className="seg" role="tablist" aria-label="Partes da tarefa">{abas.map(([a, n]) => <button key={a} role="tab" aria-selected={vista === a} className={vista === a ? 'on' : ''} onClick={() => setAba(a)}>{n}</button>)}</div>
       </header>
       {vista === 'resumo' && <div className="fr-corpo nowheel">
-        {s.id === 'permissao' && <section className="fr-decide"><h3>{AGENTES[t.agente].nome} pede para {t.permissao?.oque}</h3><Permissao t={t} /></section>}
-        {s.id === 'conflito' && <section className="fr-decide"><h3>Bateu com outra mudança</h3><p>O projeto mudou nos mesmos lugares enquanto o agente trabalhava. Ele pode juntar as duas versões na cópia, e você revisa de novo.</p><ul className="fr-arqs-min">{t.conflito?.map((a) => <li key={a}><code>{a}</code></li>)}</ul><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(acertar)}>Pedir para o agente acertar</button></div></section>}
-        {(s.id === 'parou' || s.id === 'falhou') && <section className="fr-decide"><h3>{s.texto}</h3><p>{s.nota ?? 'O agente fechou antes de terminar. O que ele já fez está guardado na cópia.'}</p><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(continuar)}><Icon name="play" size={13} />Continuar de onde parou</button></div></section>}
+        {s.id === 'permissao' && <section className="fr-decide"><Titulo tom="atencao" icone="lock">{AGENTES[t.agente].nome} pede para {t.permissao?.oque}</Titulo><Permissao t={t} /></section>}
+        {s.id === 'conflito' && <section className="fr-decide"><Titulo tom="atencao" icone="git-merge">Bateu com outra mudança</Titulo><p>O projeto mudou nos mesmos lugares enquanto o agente trabalhava. Ele pode juntar as duas versões na cópia, e você revisa de novo.</p><ul className="fr-arqs-min">{t.conflito?.map((a) => <li key={a}><code>{a}</code></li>)}</ul><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(acertar)}>Pedir para o agente acertar</button></div></section>}
+        {(s.id === 'parou' || s.id === 'falhou') && <section className="fr-decide"><Titulo tom={s.id === 'falhou' ? 'erro' : 'atencao'} icone={s.id === 'falhou' ? 'alert' : 'pause'}>{s.texto}</Titulo><p>{s.nota ?? 'O agente fechou antes de terminar. O que ele já fez está guardado na cópia.'}</p><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(continuar)}><Icon name="play" size={13} />Continuar de onde parou</button></div></section>}
         <Parecer t={t} />
-        {t.resposta && <section><h3>O que o agente respondeu</h3><div className="fr-resposta">{t.resposta}</div></section>}
-        <section><h3>O pedido</h3><div className="fr-pedido">{t.pedido}</div></section>
+        {t.resposta && <section><Titulo tom="agente" marca={<MotorLogo a={t.agente} size={14} />}>O que o agente respondeu</Titulo><div className="fr-resposta">{t.resposta}</div></section>}
+        <section><Titulo tom="voce" icone="user">O pedido</Titulo><div className="fr-pedido">{t.pedido}</div></section>
         <dl className="fr-ficha">
-          <div><dt>Agente</dt><dd><MotorLogo a={t.agente} size={14} />{AGENTES[t.agente].nome}</dd></div>
-          <div><dt>Projeto</dt><dd>{t.projeto}</dd></div>
-          <div><dt>{t.juntada ? 'Juntada em' : 'Vai para'}</dt><dd>{t.base}</dd></div>
-          <div><dt>Criada</dt><dd>{tempoCurto(agora - t.criada) === 'agora' ? 'agora' : `há ${tempoCurto(agora - t.criada)}`}</dd></div>
+          <div><Rotulo como="dt" icone="terminal">Agente</Rotulo><dd><MotorLogo a={t.agente} size={14} />{AGENTES[t.agente].nome}</dd></div>
+          <div><Rotulo como="dt" icone="folder">Projeto</Rotulo><dd>{t.projeto}</dd></div>
+          <div><Rotulo como="dt" icone="git-branch">{t.juntada ? 'Juntada em' : 'Vai para'}</Rotulo><dd>{t.base}</dd></div>
+          <div><Rotulo como="dt" icone="clock">Criada</Rotulo><dd>{tempoCurto(agora - t.criada) === 'agora' ? 'agora' : `há ${tempoCurto(agora - t.criada)}`}</dd></div>
         </dl>
         {!t.juntada && !t.exemplo && <button className="btn sm g fr-abrir" onClick={() => void abrirPasta(t)}><Icon name="folder" size={13} />Abrir a cópia no computador</button>}
       </div>}

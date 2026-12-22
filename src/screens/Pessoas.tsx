@@ -44,7 +44,7 @@ export default function Pessoas() {
 
   return (
     <Shell>
-      <PageHeader title="Pessoas e equipe" actions={manage && (
+      <PageHeader title="Pessoas e equipe" icon="users" actions={manage && (
         <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (name.trim()) { const id = addPerson(name.trim()); updatePerson(id, { role: 'editor' }); setName(''); } }}>
           <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome da pessoa" aria-label="Nome da pessoa" style={{ width: 220 }} />
           <button className="btn p" disabled={!name.trim()}><Icon name="plus" />Adicionar</button>

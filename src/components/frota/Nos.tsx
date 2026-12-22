@@ -10,6 +10,7 @@ import { frotaReal } from '../../data/frotaStore';
 import { fraseDoErro } from '../../data/voz';
 import { AGENTES } from '../../screens/canvas/agentesInfo';
 import { Icon } from '../ui';
+import { Rotulo, Titulo } from '../Titulo';
 import { Carregando } from '../MarcaMotion';
 import { MotorLogo } from '../NoveloUI';
 import { abrirEditor, abrirPastas, abrirTerminal, ArquivoAberto, Barrinha, copiaDe, IrCtx } from './Abertos';
@@ -32,7 +33,7 @@ const NoProjeto = memo(function NoProjeto({ data: d }: P<NoTeia, 'projeto'>) {
   const { nova } = useContext(CenaCtx), ir = useContext(IrCtx);
   return (
     <section className="tt-projeto" aria-label={`Projeto ${d.nome}`}>
-      <header><Icon name="folder" size={16} /><h2 className="ell" title={d.nome}>{d.nome}</h2></header>
+      <Titulo n={2} tom="voce" icone="folder" title={d.nome}>{d.nome}</Titulo>
       {d.ramo && <span className="tt-ramo ell"><Icon name="git-branch" size={12} />{d.ramo}</span>}
       <ul>
         {d.trabalhando > 0 && <li className="k-vivo"><i /><b>{d.trabalhando}</b> trabalhando</li>}
@@ -80,7 +81,7 @@ const NoPedido = memo(function NoPedido({ data: { t } }: P<NoDentro, 'pedido'>) 
   const fora = t.juntada || t.exemplo;
   return (
     <section className="dt-card" aria-label="O pedido">
-      <Pontas /><h3><MotorLogo a={t.agente} size={15} />O pedido</h3>
+      <Pontas /><Titulo tom="voce" icone="user">O pedido</Titulo>
       <div className="dt-pedido nowheel">{t.pedido}</div>
       {!fora && <div className="fr-botoes nodrag">
         <button className="btn sm" onClick={() => abrirPastas(copiaDe(t.id), t.titulo)}><Icon name="folder" size={13} />Arquivos</button>
@@ -114,7 +115,7 @@ const NoMudou = memo(function NoMudou({ data: { t } }: P<NoDentro, 'mudou'>) {
   const l = t.arquivos ?? [], { janela } = useAbertos.getState();
   return (
     <section className="dt-card" aria-label="O que mudou">
-      <Pontas /><h3><Icon name="git-commit" size={14} />O que mudou{l.length > 0 && <Linhas mais={t.mudou.mais} menos={t.mudou.menos} />}</h3>
+      <Pontas /><Titulo tom="codigo" icone="git-commit" lado={l.length > 0 && <Linhas mais={t.mudou.mais} menos={t.mudou.menos} />}>O que mudou</Titulo>
       {!l.length ? <p className="fr-dica">Nenhum arquivo mudou até agora.</p> : <ul className="dt-arqs nowheel nodrag">{l.slice(0, 60).map((a) => { const i = a.arquivo.lastIndexOf('/') + 1; return <li key={a.arquivo}><button onClick={() => janela({ k: 'arquivo', id: t.id, arquivo: a.arquivo })} title={a.arquivo}><code className="ell"><small>{a.arquivo.slice(0, i)}</small>{a.arquivo.slice(i)}</code><Linhas mais={a.mais} menos={a.menos} /></button></li>; })}</ul>}
     </section>
   );
@@ -126,7 +127,7 @@ const NoEntrega = memo(function NoEntrega({ data: { t } }: P<NoDentro, 'entrega'
 const NoTerminal = memo(function NoTerminal({ data: { t } }: P<NoDentro, 'terminal'>) {
   return (
     <section className="dt-term" aria-label="Terminal do agente">
-      <Pontas /><h3><Icon name="terminal" size={13} />Terminal do {AGENTES[t.agente].nome}</h3>
+      <Pontas /><Titulo tom="agente" marca={<MotorLogo a={t.agente} size={14} />}>Terminal do {AGENTES[t.agente].nome}</Titulo>
       <div className="term-box fr-xterm nodrag nowheel nopan">{t.exemplo ? <p className="dt-demo">No app para computador, o terminal do agente aparece aqui, ao vivo, e você escreve nele.</p> : <Suspense fallback={<Carregando texto="Abrindo o terminal" />}><XTerm id={`frota-${t.id}`} fontSize={12} /></Suspense>}</div>
     </section>
   );
@@ -137,11 +138,11 @@ const NoNumeros = memo(function NoNumeros({ data: { ix, root } }: P<NoDentro, 'n
   const { nova } = useContext(CenaCtx), lings = ix.linguagens.filter((l) => l.linhas > 0), total = Math.max(1, lings.reduce((s, l) => s + l.linhas, 0)), demo = !desktop?.proj;
   return (
     <section className="dt-card dt-num" aria-label={`Projeto ${ix.name}`}>
-      <Pontas /><h3><Icon name="folder" size={14} /><span className="ell">{ix.name}</span></h3>
+      <Pontas /><Titulo tom="voce" icone="folder" title={ix.name}>{ix.name}</Titulo>
       <p className="dt-linhas"><b>{mil(ix.linhas)}</b> linhas de código</p>
       <div className="dt-lings" aria-hidden>{lings.slice(0, 6).map((l) => <i key={l.nome} style={{ flexGrow: l.linhas / total, background: l.cor }} />)}</div>
       <ul className="dt-legenda">{lings.slice(0, 4).map((l) => <li key={l.nome}><i style={{ background: l.cor }} /><span className="ell">{l.nome}</span><b>{Math.max(1, Math.round((l.linhas / total) * 100))}%</b></li>)}</ul>
-      <dl className="dt-dados"><div><dt>Arquivos</dt><dd>{mil(ix.arquivos)}</dd></div><div><dt>Testes</dt><dd>{mil(ix.testes)}</dd></div><div><dt>Pendências</dt><dd>{mil(ix.todos)}</dd></div></dl>
+      <dl className="dt-dados"><div><Rotulo como="dt" icone="doc">Arquivos</Rotulo><dd>{mil(ix.arquivos)}</dd></div><div><Rotulo como="dt" icone="check">Testes</Rotulo><dd>{mil(ix.testes)}</dd></div><div><Rotulo como="dt" icone="flag">Pendências</Rotulo><dd>{mil(ix.todos)}</dd></div></dl>
       {ix.cortado && <p className="fr-dica">Projeto muito grande: o trama leu uma parte.</p>}
       <div className="fr-botoes nodrag">
         <button className="btn sm" disabled={demo} onClick={() => abrirPastas(root, ix.name)}><Icon name="folder" size={13} />Arquivos</button>
@@ -154,11 +155,11 @@ const NoNumeros = memo(function NoNumeros({ data: { ix, root } }: P<NoDentro, 'n
 const NoPasta = memo(function NoPasta({ id, data: d }: P<NoDentro, 'pasta'>) {
   const { abrirAqui } = useAbertos.getState();
   const quem = d.donas.length > 0 && <span className="dt-quem">{d.donas.slice(0, 4).map((t) => <span key={t.id} title={t.titulo}><MotorLogo a={t.agente} size={13} /></span>)}</span>;
-  if (d.aberto) return <section className="tt-aberto" style={{ width: PASTA_ABERTA.w, height: PASTA_ABERTA.h }} aria-label={`Pasta ${d.nome}`}><Pontas /><header className="fr-ph"><div className="fr-ph-t"><h2>{d.nome === NA_RAIZ ? 'Arquivos soltos' : d.nome}</h2><Barrinha id={id} aberto /></div><div className="fr-ph-i"><span>{mil(d.linhas)} linhas em {mil(d.arquivos)} {d.arquivos === 1 ? 'arquivo' : 'arquivos'}</span>{quem}</div></header><Dentro root={d.root} pasta={d.nome === NA_RAIZ ? '' : d.nome} /></section>;
+  if (d.aberto) return <section className="tt-aberto" style={{ width: PASTA_ABERTA.w, height: PASTA_ABERTA.h }} aria-label={`Pasta ${d.nome}`}><Pontas /><header className="fr-ph"><div className="fr-ph-t"><Titulo n={2} grande tom="codigo" icone="folder">{d.nome === NA_RAIZ ? 'Arquivos soltos' : d.nome}</Titulo><Barrinha id={id} aberto /></div><div className="fr-ph-i"><span>{mil(d.linhas)} linhas em {mil(d.arquivos)} {d.arquivos === 1 ? 'arquivo' : 'arquivos'}</span>{quem}</div></header><Dentro root={d.root} pasta={d.nome === NA_RAIZ ? '' : d.nome} /></section>;
   return (
     <div className={`dt-pasta tem-barra${d.agora.length ? ' vivo' : ''}`} title={d.nome}>
       <Pontas /><Barrinha id={id} />
-      <button onClick={() => abrirAqui(id)} aria-label={`Abrir a pasta ${d.nome}`}><b className="ell">{d.nome === NA_RAIZ ? 'Arquivos soltos' : d.nome}</b><span>{mil(d.linhas)} linhas{quem}</span><i style={{ width: `${Math.max(3, d.parte * 100)}%` }} /></button>
+      <button onClick={() => abrirAqui(id)} aria-label={`Abrir a pasta ${d.nome}`}><b><Icon name="folder" size={14} /><span className="ell">{d.nome === NA_RAIZ ? 'Arquivos soltos' : d.nome}</span></b><span>{mil(d.linhas)} linhas{quem}</span><i style={{ width: `${Math.max(3, d.parte * 100)}%` }} /></button>
     </div>
   );
 });

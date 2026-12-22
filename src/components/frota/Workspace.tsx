@@ -9,7 +9,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { desktop, type ProjectIndex, type ProjProgress, type TarefaFrota } from '../../platform';
 import { ABERTO, LARG, montarTeia, SEM_LUGARES, type NoTeia, type XY } from '../../data/frotaTeia';
 import { MEDIDA, montarProjeto, montarTarefa, PASTA_ABERTA, type NoDentro } from '../../data/frotaDentro';
-import { useAbertos } from '../../data/frotaAbertos';
+import { idDe, useAbertos } from '../../data/frotaAbertos';
 import { nomesDeProjeto, situacao } from '../../data/frota';
 import { useFrotaIA } from '../../data/frotaIA';
 import { projetosDaFrota } from '../../data/frotaStore';
@@ -36,7 +36,7 @@ const GOTA = { inicio: { opacity: 0, scale: 0.96 }, fica: { opacity: 1, scale: 1
 
 export function Workspace({ lista, agora, aberta, arquivo, dentro, irPara, esquecer, nova }: Props) {
   const [area, setArea] = useState<HTMLElement | null>(null), [tudo, setTudo] = useState(false), quieto = useQuieto();
-  const ir = useMemo<Ir>(() => ({ naTeia: !dentro, dentroTarefa: (id) => irPara(`t:${id}`), dentroProjeto: (r) => irPara(`p:${r}`) }), [irPara, dentro]);
+  const ir = useMemo<Ir>(() => ({ naTeia: !dentro, dentroTarefa: (id) => { useAbertos.getState().fechar(idDe({ k: 'tarefa', id })); irPara(`t:${id}`); }, dentroProjeto: (r) => irPara(`p:${r}`) }), [irPara, dentro]);
   const cena = useMemo<Cena>(() => ({ agora, lista, nova, tudo: () => setTudo(true) }), [agora, lista, nova]);
   const abrirArquivo = useCallback((t: TarefaFrota, a: string) => { useAbertos.getState().janela({ k: 'arquivo', id: t.id, arquivo: a }); }, []);
   useEffect(() => { useAbertos.getState().limpar(new Set(lista.map((t) => t.id)), new Set(lista.filter((t) => !t.juntada).map((t) => t.id))); }, [lista]);

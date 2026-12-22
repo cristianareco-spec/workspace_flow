@@ -32,7 +32,7 @@ export default function Ajustes() {
   const item = (k: Sec, label: string) => <button className={sec === k ? 'on' : ''} onClick={() => setSec(k)}>{label}</button>;
   return (
     <Shell>
-      <PageHeader title="Ajustes" />
+      <PageHeader title="Ajustes" icon="cog" />
       <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '220px minmax(0,1fr)', gap: 32, padding: '0 32px 24px' }}>
         <nav className="cfg-nav" aria-label="Seções">
           <span className="lbl mono t3">CONFIGURAÇÕES</span>

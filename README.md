@@ -627,9 +627,10 @@ Uma tarefa vai para um agente (Claude Code ou Codex), que trabalha numa cópia d
 - **Card da Frota** (`src/screens/canvas/FrotaCard.tsx`, `src/data/frotaPulso.ts`): vai em qualquer espaço, e as ligações dele acendem. O quadro de "Abrir meu projeto de código" já nasce com ele.
 - **IA do Trama na Frota** (`src/data/frotaIA.ts`): `ver_frota`, `ler_mudancas_frota`, `dar_parecer_frota` e `propor_tarefa_frota`. Ela olha, dá parecer e propõe; nunca começa, permite, junta ou descarta.
 - **Tramando** (`src/components/Tramando.tsx`): carregamento da marca. O tecido cresce na medida da leitura.
+- **Títulos com marca** (`src/components/Titulo.tsx`, `src/styles/titulo.css`): todo título com conteúdo embaixo traz um ícone, e a cor diz de quem é o conteúdo. Vale na Frota e no topo de todas as páginas; `node tests/titulos-0.41.mjs` cobra a regra nas telas novas, e `tests/titulos-tela-0.41.mjs` mede na tela, no claro e no escuro.
 - **Limites**: a cópia não é um cofre; os agentes param quando o app fecha; `node_modules` e `.env` não vão para a cópia; "Sempre nesta tarefa" num comando de teste deixa rodar o código que o agente escreveu.
 - Ideia e fluxo inspirados no [Agent Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator) (Apache 2.0). Nenhum código dele foi copiado.
-- Testes: `node tests/frota-dados-0.41.mjs`, `frota-teia-0.41.mjs`, `frota-dentro-0.41.mjs`, `frota-pulso-dados-0.41.mjs`, `node tests/frota-motor-0.41.cjs [parte]` e, no app de verdade com agentes de mentira, `xvfb-run -a node tests/frota-app-0.41.mjs`, `frota-workspace-app-0.41.mjs`, `frota-abrir-app-0.41.mjs` e `frota-card-app-0.41.mjs`.
+- Testes: `node tests/frota-dados-0.41.mjs`, `frota-teia-0.41.mjs`, `frota-dentro-0.41.mjs`, `frota-abertos-0.41.mjs`, `frota-pulso-dados-0.41.mjs`, `node tests/frota-motor-0.41.cjs [parte]` e, no app de verdade com agentes de mentira, `xvfb-run -a node tests/frota-app-0.41.mjs`, `frota-workspace-app-0.41.mjs`, `frota-abrir-app-0.41.mjs`, `frota-card-app-0.41.mjs` e `frota-cliques-app-0.41.mjs`. No navegador: `frota-larguras-0.41.mjs` e `titulos-tela-0.41.mjs`.
 
 ## Leve: quadro grande fluido e pouca memória (0.40, publicada)
 

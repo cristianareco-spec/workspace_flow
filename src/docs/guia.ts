@@ -50,6 +50,7 @@ export const GUIA: Topic[] = [
       'Em "Abrir um projeto", escolha uma pasta que já existe: o trama lê tudo e mostra as partes, o total de linhas e quem está mexendo onde.',
     ],
     tips: [
+      'A marca de cada título diz de quem é o conteúdo: preta é o que você pediu, o logo é o que o agente respondeu, azul são arquivos, âmbar espera você, rosa é erro e verde já está pronto.',
       'Escreva na barra de baixo para começar uma tarefa, ou use "Dividir com a IA" para transformar um pedido grande em várias.',
       'A IA do trama pode olhar, dar parecer e propor. Começar, permitir, juntar e descartar são sempre com você.',
       'O botão voltar do mouse volta para a teia.',

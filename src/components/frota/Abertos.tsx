@@ -17,6 +17,8 @@ import { CanvasCtx, useCanvasActions, type CanvasActions } from '../../screens/c
 import { Carregando } from '../MarcaMotion';
 import { MotorLogo } from '../NoveloUI';
 import { Icon } from '../ui';
+import { Rotulo, Titulo } from '../Titulo';
+import type { IconName } from '../icons';
 import { mandar } from './acoes';
 import { Diff, TarefaAberta } from './PainelTarefa';
 import { useQuieto } from './Palco';
@@ -94,7 +96,7 @@ export function ArquivoAberto({ donas, id, arquivo, ferramentas, semTitulo }: { 
   return (
     <>
       <header className="fr-ph ar-hd">
-        {!semTitulo && <div className="fr-ph-t"><h2 title={arquivo}><small>{arquivo.slice(0, i)}</small>{arquivo.slice(i)}</h2>{ferramentas}</div>}
+        {!semTitulo && <div className="fr-ph-t"><Titulo n={2} grande tom="codigo" icone="doc" title={arquivo} dica={arquivo.slice(0, i)}>{arquivo.slice(i)}</Titulo>{ferramentas}</div>}
         <div className="ar-ops">
           {!t.juntada && <div className="seg" role="tablist" aria-label="Jeito de ver">{([['Mudanças', false], ['Editar', true]] as const).map(([n, v]) => <button key={n} role="tab" aria-selected={editar === v} className={editar === v ? 'on' : ''} disabled={v && !!t.exemplo} onClick={() => setEditar(v)}>{n}</button>)}</div>}
           {donas.length > 1 && <div className="seg" role="tablist" aria-label="De qual agente">{donas.map((x) => <button key={x.id} role="tab" aria-selected={x.id === t.id} className={x.id === t.id ? 'on' : ''} title={x.titulo} onClick={() => { setQuem(x.id); setTexto(null); }}><MotorLogo a={x.agente} size={14} /><span className="ell">{x.titulo}</span></button>)}</div>}
@@ -115,17 +117,18 @@ function PassoAberto({ t, n }: { t: TarefaFrota; n: number }) {
   return (
     <div className="fr-corpo nowheel">
       <dl className="fr-ficha">
-        <div><dt>Quando</dt><dd>{new Date(p.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</dd></div>
-        <div><dt>Durou</dt><dd>{p.fim ? (p.fim - p.em < 1000 ? 'menos de 1 s' : p.fim - p.em < 60_000 ? `${Math.round((p.fim - p.em) / 1000)} s` : tempoCurto(p.fim - p.em)) : 'não informado'}</dd></div>
+        <div><Rotulo como="dt" icone="clock">Quando</Rotulo><dd>{new Date(p.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</dd></div>
+        <div><Rotulo como="dt" icone="history">Durou</Rotulo><dd>{p.fim ? (p.fim - p.em < 1000 ? 'menos de 1 s' : p.fim - p.em < 60_000 ? `${Math.round((p.fim - p.em) / 1000)} s` : tempoCurto(p.fim - p.em)) : 'não informado'}</dd></div>
       </dl>
-      {p.alvo && <section><h3>{p.tipo === 'rodou' || p.tipo === 'conferiu' ? 'O comando' : 'Onde'}</h3><pre className="ps-txt">{p.alvo}</pre></section>}
-      {falhou && <section><h3>O que deu errado</h3><pre className="ps-txt erro" tabIndex={0}>{p.erro || 'O agente não informou a mensagem.'}</pre></section>}
+      {p.alvo && <section><Titulo tom="codigo" icone={p.tipo === 'rodou' || p.tipo === 'conferiu' ? 'terminal' : 'doc'}>{p.tipo === 'rodou' || p.tipo === 'conferiu' ? 'O comando' : 'Onde'}</Titulo><pre className="ps-txt">{p.alvo}</pre></section>}
+      {falhou && <section><Titulo tom="erro" icone="alert">O que deu errado</Titulo><pre className="ps-txt erro" tabIndex={0}>{p.erro || 'O agente não informou a mensagem.'}</pre></section>}
       {falhou && !t.juntada && <div className="fr-botoes"><button className="btn p" disabled={!livre || indo} onClick={() => { setIndo(true); void mandar(t, recadoDoErro(p)).then(() => setIndo(false)); }}><Icon name="send" size={13} />Pedir o conserto</button>{!livre && <span className="fr-dica">{t.exemplo ? 'Exemplo: funciona no app para computador.' : 'O agente ainda está trabalhando. Ele costuma consertar sozinho.'}</span>}</div>}
     </div>
   );
 }
 
 /* ---------- janelas ---------- */
+const ICONE_CARD: Record<string, IconName> = { codigo: 'doc', arquivos: 'folder', terminal: 'terminal', interface: 'monitor' };
 const NOME_CARD: Record<string, string> = { codigo: 'Editor', arquivos: 'Pastas', terminal: 'Terminal', interface: 'Interface' };
 export function Janelas({ lista, agora, area }: { lista: TarefaFrota[]; agora: number; area: HTMLElement | null }) {
   const janelas = useAbertos((s) => s.janelas), topo = Math.max(0, ...janelas.map((j) => j.z));
@@ -161,7 +164,7 @@ function UmaJanela({ j, lista, agora, frente }: { j: Janela; lista: TarefaFrota[
       initial={quieto ? false : { opacity: 0, scale: 0.94, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: quieto ? 1 : 0.96 }} transition={{ type: 'spring', stiffness: 420, damping: 36 }}
       onPointerDownCapture={() => st.frente(j.id)} onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host,.cm-editor,input,textarea')) fechar(); }}>
       <header className="jn-barra" onPointerDown={pegar('mover')} onDoubleClick={encher}>
-        {t && <MotorLogo a={t.agente} size={14} />}<b className="ell" title={titulo}>{titulo}</b>{de && <span className="ell" title={de}>{de}</span>}
+        {t ? <MotorLogo a={t.agente} size={14} /> : c.k === 'card' && <Icon name={ICONE_CARD[c.d.kind] ?? 'doc'} size={14} />}<b className="ell" title={titulo}>{titulo}</b>{de && <span className="ell" title={de}>{de}</span>}
         <span className="grow" />
         {c.k === 'tarefa' && <button onClick={() => ir.dentroTarefa(c.id)} aria-label="Ver por dentro" title="Ver por dentro, passo a passo"><Icon name="route" size={13} /></button>}
         {c.k === 'tarefa' && ir.naTeia && <button onClick={() => st.abrirAqui(j.id)} aria-label="Prender no quadro" title="Prender no quadro"><Icon name="back" size={13} /></button>}

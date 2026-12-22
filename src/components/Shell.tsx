@@ -8,6 +8,7 @@ import { useMyRole } from '../data/account';
 import { ROLE_LABEL } from '../data/types';
 import { useTrama } from '../data/store';
 import { Avatar, Icon } from './ui';
+import '../styles/titulo.css';
 import type { IconName } from './icons';
 import { spaceDot, useOpenTabs } from './SpaceTabs';
 import { useChatUI } from './ChatDock';
@@ -143,12 +144,16 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
   );
 }
 
-export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
+/** `icon`: o mesmo do menu, para a pessoa saber onde está (regra dos títulos, ver Titulo.tsx). */
+export function PageHeader({ title, icon, actions }: { title: string; icon: IconName; actions?: ReactNode }) {
   return (
     <header className="row page-hd" style={{ height: 72, padding: '0 32px', justifyContent: 'space-between', flex: 'none' }}>
-      <div>
-        {config.team && <div className="mono t3">{config.team.toUpperCase()}</div>}
-        <h1 className="h1" style={config.team ? { marginTop: 2 } : undefined}>{title}</h1>
+      <div className="pg-tit">
+        <span className="tit-m" aria-hidden><Icon name={icon} /></span>
+        <div>
+          {config.team && <div className="mono t3">{config.team.toUpperCase()}</div>}
+          <h1 className="h1" style={config.team ? { marginTop: 2 } : undefined}>{title}</h1>
+        </div>
       </div>
       <div className="row" style={{ gap: 8 }}>{actions}</div>
     </header>

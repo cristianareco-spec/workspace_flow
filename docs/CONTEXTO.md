@@ -40,6 +40,12 @@ Regras de base pedidas pelo dono:
 
 - **Responder em português.**
 - **"Sempre traga o link":** toda resposta final traz o link da página da versão e do instalador.
+- **Título com conteúdo embaixo sempre tem uma marca** (22/12/2026): "sempre que existe um título e um conteúdo
+  abaixo, o título precisa ter alguma tag, destaque, cores, algo para uma melhor interpretação". Use `Titulo` e
+  `Rotulo` (`src/components/Titulo.tsx`); a página usa `PageHeader` com o ícone do menu. A cor tem sentido fixo:
+  tinta = o que a pessoa pediu, logo = o agente, coral = IA do trama, azul = arquivos e código, âmbar = espera a
+  pessoa, rosa = erro, verde = pronto. `tests/titulos-0.41.mjs` barra título cru em tela nova; as telas antigas estão
+  contadas ali e o número só pode cair.
 - Commits em português; o autor e as linhas de coautoria estão na seção 6.
 - Não abrir pull request a menos que ele peça. Trabalhar no branch `claude/trama-pro` e levar ao `main`.
 - O bot dele (https://github.com/cristianareco-spec/bot) é dele, com licença dele, e foi fundido

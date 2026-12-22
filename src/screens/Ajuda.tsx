@@ -26,7 +26,7 @@ export default function Ajuda() {
   const lista = termo ? ORDEM.filter((x) => norm([x.title, x.what, ...x.steps, ...(x.tips ?? []), ...(x.ideas ?? [])].join(' ')).includes(termo)) : ORDEM;
   return (
     <Shell>
-      <PageHeader title="Guia de uso" />
+      <PageHeader title="Guia de uso" icon="book" />
       <div className="guia">
         <nav className="cfg-nav" aria-label="Tópicos">
           <button className="guia-bv" onClick={() => abrirBoasvindas()} title="Reabre o passo a passo da primeira abertura"><Icon name="spark" /><span className="guia-nav-t">Primeiros passos</span></button>

@@ -1,6 +1,8 @@
 /* Frota, modo Workspace (0.41): a teia viva. Linguagem do kit do trama: linhas em tinta, um ponto coral em cada
    coisa que se move, erro em rosa. O ponto percorre o fio, sem pular: o pulo é só do logo. */
-.fr-pg.teia { display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); align-items: center; gap: 0 24px; padding: 0; }
+/* O resumo encolhe e quebra a linha antes de encostar no aviso; em telas de notebook o aviso fala menos. */
+.fr-pg.teia { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; align-items: center; gap: 0 24px; padding: 0; }
+@media (max-width: 1440px) { .fr-pg.teia .fr-ex-mais { display: none; } }
 .fr-pg.teia .fr-topo { padding: 0 0 12px 32px; }
 .fr-pg.teia .fr-exemplo { justify-self: end; margin: 0 32px 12px 0; padding: 4px 6px 4px 12px; font-size: 12.5px; flex-wrap: nowrap; white-space: nowrap; }
 .fr-ws { position: relative; min-width: 0; min-height: 0; background: var(--canvas); overflow: hidden; }
@@ -10,9 +12,7 @@
 .react-flow__node .tt-ponta { width: 1px; height: 1px; min-width: 0; min-height: 0; border: 0; background: none; opacity: 0; pointer-events: none; }
 
 .tt-projeto { width: 216px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--e2); }
-.tt-projeto header { display: flex; align-items: center; gap: 8px; }
-.tt-projeto header svg { flex: none; color: var(--text-2); }
-.tt-projeto h2 { margin: 0; font: 800 18px/1.25 var(--display); letter-spacing: -.01em; }
+.tt-projeto .tit { --m: 32px; } .tt-projeto .tit h2 { font: 800 18px/1.25 var(--display); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tt-ramo { display: flex; align-items: center; gap: 5px; margin-top: -6px; font: 12px/16px var(--mono); color: var(--text-3); }
 .tt-projeto ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--text-2); }
 .tt-projeto li { display: flex; align-items: center; gap: 7px; }
@@ -94,7 +94,7 @@
 .os-win32 .tt-aberto .fr-ph, .os-linux .tt-aberto .fr-ph, .tt-aberto .fr-ph { padding: 14px 16px 10px; cursor: grab; }
 .tt-aberto .fr-corpo { padding: 14px 16px; gap: 16px; cursor: auto; user-select: text; }
 .tt-aberto .fr-rodape { padding: 10px 16px; }
-.tt-aberto .fr-ph h2 { font-size: 16px; line-height: 22px; }
+.tt-aberto .fr-ph .tit.g { --m: 30px; gap: 10px; } .tt-aberto .fr-ph .tit.g h2 { font-size: 16px; line-height: 22px; }
 
 .fr-area { grid-column: 1 / -1; align-self: stretch; position: relative; min-width: 0; min-height: 0; border-top: 1px solid var(--border); background: var(--canvas); overflow: hidden; }
 .fr-cena { position: absolute; inset: 0; }

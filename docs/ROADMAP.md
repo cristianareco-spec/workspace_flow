@@ -234,10 +234,14 @@ Feito:
 - Card da Frota em qualquer espaço e no quadro do projeto de código.
 - IA do Trama olha, dá parecer e propõe tarefas.
 - Carregamento "tramando".
+- Todo título com conteúdo embaixo ganha uma marca (Frota e topo das páginas).
 
 Falta testar em uso real:
 - No Windows, com Claude Code e Codex logados: começar, permitir, ajustar, juntar e continuar depois de fechar o app.
 - Um projeto grande (mais de mil arquivos) com três agentes ou mais.
+
+Regra dos títulos, telas que faltam (contadas em `tests/titulos-0.41.mjs`):
+- [ ] Novelos e criação de novelo, CRM, Pipes, Guia de uso, Boas-vindas, Boletim, Ao vivo, Avisos.
 
 Próximas fases da Frota:
 - [ ] Fase 2, conserto automático: quando o teste ou a conferência no GitHub falha, o agente recebe o erro e tenta de novo, com limite.

@@ -57,7 +57,7 @@ export default function Novelos() {
 
   return (
     <Shell>
-      <PageHeader title={MARCA_BOT.Uns} actions={<button className="btn p" onClick={() => novo()}><Icon name="plus" size={14} />Criar {MARCA_BOT.um}</button>} />
+      <PageHeader title={MARCA_BOT.Uns} icon="spark" actions={<button className="btn p" onClick={() => novo()}><Icon name="plus" size={14} />Criar {MARCA_BOT.um}</button>} />
       <div className="nv-pg">
         <p className="nv-intro">Bichinhos de IA que você cria do zero e que trabalham no trama com a sua assinatura do Claude, do Codex ou do Gemini. Tudo o que um {MARCA_BOT.um} muda aparece tracejado no quadro, e você aprova ou desfaz o trabalho inteiro.</p>
         <FaixaMotores />

@@ -23,8 +23,9 @@ function Pedido({ t, p }: { t: TarefaFrota; p: NonNullable<TarefaFrota['permissa
   useEffect(() => { const h = window.setTimeout(() => setIndo(false), 500); return () => window.clearTimeout(h); }, []);
   // comando maior que a caixa: "Permitir" só libera depois de a pessoa chegar ao fim dele
   const caixa = useRef<HTMLElement>(null), [lido, setLido] = useState(false);
-  const visto = () => { const c = caixa.current; if (c && c.scrollTop + c.clientHeight >= c.scrollHeight - 6) setLido(true); };
-  useLayoutEffect(visto, []);
+  // altura zero é caixa escondida: ninguém leu nada; quando ela aparece ou muda de tamanho, confere de novo
+  const visto = () => { const c = caixa.current; if (c?.clientHeight && c.scrollTop + c.clientHeight >= c.scrollHeight - 6) setLido(true); };
+  useLayoutEffect(() => { visto(); const o = new ResizeObserver(visto); if (caixa.current) o.observe(caixa.current); return () => o.disconnect(); }, []);
   const ir = async (r: 'sim' | 'nao' | 'sempre') => { setIndo(true); await responder(t, r); setIndo(false); };
   return (
     <div className={`fr-perm${p.perigo ? ' perigo' : ''}`} onClick={(e) => e.stopPropagation()}>

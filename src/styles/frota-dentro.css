@@ -1,7 +1,7 @@
 /* Frota (0.41): a tarefa e o projeto por dentro, e as janelas soltas. */
 .dt-card { width: 288px; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--e1); }
-.dt-card h3, .dt-term h3 { display: flex; align-items: center; gap: 7px; margin: 0; font: 600 13px/18px var(--font); color: var(--text-2); }
-.dt-card h3 .mais, .dt-card h3 .menos { font-size: 12px; } .dt-card h3 .mais { margin-left: auto; }
+.dt-card .tit-l { font-size: 12px; }
+.dt-num .tit h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dt-card .fr-dica { margin: 0; }
 .dt-pedido { max-height: 168px; overflow: auto; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .dt-arqs { max-height: 230px; margin: 0 -8px; padding: 0; overflow: auto; list-style: none; }
@@ -32,13 +32,13 @@
 .dt-lings { display: flex; gap: 2px; height: 8px; border-radius: 99px; overflow: hidden; } .dt-lings i { min-width: 4px; }
 .dt-legenda { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-2); }
 .dt-legenda li { display: flex; align-items: center; gap: 6px; min-width: 0; } .dt-legenda i { flex: none; width: 8px; height: 8px; border-radius: 50%; } .dt-legenda b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text); }
-.dt-dados { display: flex; justify-content: space-between; margin: 0; } .dt-dados dt { font-size: 11.5px; color: var(--text-3); } .dt-dados dd { margin: 0; font: 600 15px/20px var(--font); font-variant-numeric: tabular-nums; }
+.dt-dados { display: flex; justify-content: space-between; margin: 0; } .dt-dados .rot { font-size: 11.5px; gap: 5px; } .dt-dados dd { margin: 3px 0 0; font: 600 15px/20px var(--font); font-variant-numeric: tabular-nums; }
 .dt-num .fr-botoes { gap: 6px; }
 
 .dt-pasta { width: 224px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); box-shadow: var(--e1); }
 .dt-pasta > button { position: relative; display: flex; flex-direction: column; gap: 3px; width: 100%; min-height: 86px; justify-content: center; padding: 10px 14px 16px; border: 0; border-radius: inherit; background: none; color: var(--text); text-align: left; cursor: pointer; }
 .dt-pasta > button:hover { background: var(--hover); }
-.dt-pasta b { max-width: 100%; font: 500 13px/18px var(--mono); } .dt-pasta > button > span { display: flex; align-items: center; width: 100%; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.dt-pasta b { display: flex; align-items: center; gap: 7px; max-width: 100%; font: 500 13px/18px var(--mono); } .dt-pasta b svg { flex: none; color: var(--info); } .dt-pasta > button > span { display: flex; align-items: center; width: 100%; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .dt-pasta > button > i { position: absolute; left: 14px; bottom: 9px; height: 3px; max-width: calc(100% - 28px); border-radius: 99px; background: var(--text-3); }
 .dt-pasta.vivo { border-color: var(--text-2); } .dt-pasta.vivo > button > i { background: var(--brand); }
 .dt-quem { display: inline-flex; gap: 4px; margin-left: auto; } .dt-quem > span { display: grid; place-items: center; }
@@ -49,7 +49,7 @@
 .dt-agente:hover { border-color: var(--text-3); } .dt-agente > span:first-of-type { display: flex; align-items: center; gap: 7px; } .dt-agente b { font: 600 13px/18px var(--font); } .dt-agente small { font-size: 11.5px; color: var(--text-3); }
 
 /* Arquivo aberto */
-.ar-hd h2 { display: flex; flex-direction: column; font: 600 14px/19px var(--mono) !important; } .ar-hd h2 small { font-size: 11.5px; line-height: 16px; font-weight: 400; color: var(--text-3); }
+.ar-hd .tit h2, .ar-hd .tit small { font-family: var(--mono); } .ar-hd .tit h2 { font-size: 14.5px; line-height: 20px; }
 .ar-ops { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .ar-ops .seg button { gap: 6px; } .ar-ops .seg .ell { max-width: 120px; }
 .ar-nota { font-size: 12px; color: var(--text-2); }
 .fr-diff.so { flex: 1; min-height: 0; max-height: none; border-top: 0; cursor: text; user-select: text; }

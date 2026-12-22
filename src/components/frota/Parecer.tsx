@@ -4,6 +4,7 @@ import type { TarefaFrota } from '../../platform';
 import { parecerVale, useFrotaIA, type ParecerFrota } from '../../data/frotaIA';
 import { useChatUI } from '../ChatDock';
 import { Icon } from '../ui';
+import { Titulo } from '../Titulo';
 import { mandar } from './acoes';
 
 export const useParecer = (t: TarefaFrota) => useFrotaIA((s) => { const p = s.pareceres[t.id]; return parecerVale(p, t) ? p : undefined; });
@@ -23,10 +24,10 @@ export function SeloParecer({ t }: { t: TarefaFrota }) {
 /** O parecer inteiro, no detalhe da tarefa. */
 export function Parecer({ t }: { t: TarefaFrota }) {
   const p = useParecer(t), lendo = useLendo(t);
-  if (!p) return lendo ? <section className="fr-parecer"><h3><Icon name="spark" size={14} />A IA está conferindo</h3><p>O parecer aparece aqui.</p></section> : null;
+  if (!p) return lendo ? <section className="fr-parecer"><Titulo tom="ia" icone="spark">A IA está conferindo</Titulo><p>O parecer aparece aqui.</p></section> : null;
   return (
     <section className={`fr-parecer ${p.veredito}`}>
-      <h3><Icon name="spark" size={14} />{p.veredito === 'aprovado' ? (parcial(p) ? 'A IA conferiu uma parte' : 'A IA conferiu: tudo certo') : 'A IA pede ajuste'}</h3>
+      <Titulo tom={p.veredito === 'aprovado' ? 'ok' : 'atencao'} icone="spark">{p.veredito === 'aprovado' ? (parcial(p) ? 'A IA conferiu uma parte' : 'A IA conferiu: tudo certo') : 'A IA pede ajuste'}</Titulo>
       {parcial(p) && <p className="fr-dica">Leu {p.leu![0]} de {p.leu![1]} arquivos. O resto é com você.</p>}
       <p>{p.resumo}</p>
       {p.pontos.length > 0 && <ul>{p.pontos.map((x, i) => <li key={i}>{x}</li>)}</ul>}
