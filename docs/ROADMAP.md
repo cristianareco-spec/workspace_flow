@@ -235,9 +235,11 @@ Feito:
 - A pelúcia do guarda em todos os novelos (`src/three/pelo.ts`), com objeto, jeito e humor por ofício, e o desenho simples refeito.
 - Sem placa de vídeo, o 3D sai de cena sozinho em vez de travar.
 - Janela estreita: em Espaços nada fica cortado (filtros, botões e atividade); no quadro, o minimapa sobe para cima da barra. "Criar novelo" fica sempre à vista.
-- Plano da orquestração de agentes: `docs/PLANO-ORQUESTRACAO.md` (proposta).
+- Ícone novo do app ("t." no coral), gerado por `scripts/icone.mjs`.
+- Plano da orquestração de agentes: `docs/PLANO-ORQUESTRACAO.md`. A fase 0 (novelos mais leves) está pronta; as fases 1 a 5 esperam o design.
 
 Falta medir:
+- O gasto real de um trabalho de novelo, em tokens, com a assinatura ou a chave do dono (aqui a medida foi em letras).
 - A tela Novelos com 12 personagens num computador com placa de vídeo (aqui só há desenho por software).
 
 Falta (decisões do dono):

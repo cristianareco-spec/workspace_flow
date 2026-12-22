@@ -254,6 +254,8 @@ electron/
   ai.cjs                   geração de mapas (Claude, ChatGPT, Gemini)
   chat.cjs                 turnos de conversa com ferramentas nos três provedores
   tools.cjs                definição das ferramentas da IA (chat e MCP)
+  tools-novelo.cjs         a versão curta das ferramentas, para os novelos
+  gasto.cjs                quanto cada assinatura diz que gastou
   browser.cjs              navegador interno e captura de páginas
   map-schema.json          instruções e formato do mapa gerado pela IA
   mcp-stdio.cjs            servidor MCP usado pelo Claude Desktop
@@ -629,6 +631,14 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 - **Todos os novelos têm a pelúcia do guarda** (`src/three/pelo.ts`): pelo denso e assentado, sem ponta solta, olhos de vidro, braços e pés. O objeto é do ofício e o jeito vem dele: o Garimpeiro espia pela lupa, o Mestre de obras bate no capacete, o Fiscal ajeita os óculos.
 - **Novelos já criados abrem iguais** (cor, bicho, forma e objeto). O topete saiu do editor e do desenho; o valor antigo continua salvo.
 - **Computador sem placa de vídeo**: em poucos quadros o guarda vira foto e os novelos viram desenho simples, da mesma cor. O app não trava.
+- **Ícone novo do app**: o "t." branco no coral, com o ponto preto. Aparece no instalador, na barra de tarefas, na aba e dentro do app. Para refazer: `node scripts/icone.mjs` (gera `build/icon.png`, `build/icon.ico` e `public/favicon.svg` a partir de `public/brand/simbolo-coral.svg`).
+- **Novelos mais leves** (fase 0 de `docs/PLANO-ORQUESTRACAO.md`), sem mudar nenhuma tela:
+  - Recebem ferramentas curtas (`electron/tools-novelo.cjs`): de 87 a 90 mil letras para no máximo 15 mil. O detalhe de cada tipo de elemento vem por `ver_campos`, só quando precisa.
+  - Atalhos `mover_card`, `criar_card` e `anotar` (`src/data/atalhos.ts`). Viram a ferramenta de sempre antes da trava: valem as mesmas permissões, regras de fase, prévia e desfazer.
+  - Leem só o pedaço do quadro (`src/data/recorte.ts`): fase, tipo, busca ou ids. Quadro grande vem como índice, não como texto cortado.
+  - Um ajudante devolve um relatório de até 1.500 letras. A resposta inteira continua salva no trabalho dele.
+  - Medidor de gasto em cada trabalho (`src/data/gasto.ts`, `electron/gasto.cjs`). Ainda não aparece na tela.
+  - Testes: `node tests/novelos-leve-0.41.mjs`, `VITE_URL=http://localhost:5174 node tests/novelos-leve-tela-0.41.mjs` e `xvfb-run -a node tests/novelos-leve-app-0.41.mjs [pasta]`. Nenhum gasta IA.
 - Testes: `node tests/planos-dados-0.41.mjs`, `node tests/pelucia-0.41.mjs`, `node tests/cobranca-0.41.mjs`, `node tests/janela-estreita-0.41.mjs`, `node tests/plano-tela-0.41.mjs [pasta]` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.
 
 ## Arrumação do beta: barra do quadro, comentários, Novelos e Pessoas (0.40.1, em preparo)

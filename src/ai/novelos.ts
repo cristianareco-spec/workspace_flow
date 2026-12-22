@@ -10,7 +10,9 @@ import { create } from 'zustand';
 import { desktop, type AgentId, type ChatMsg, type Provider } from '../platform';
 import { useTrama } from '../data/store';
 import { aguardarDevolver } from './assumir';
-import { CONFERINDO, contratoDelegado, decidir, desfazer, embrulharDeFora, equipeParaIA, espacoDe, ferramentasDe, itensDoRegistro, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Trabalho } from '../data/novelos';
+import { ATALHOS, FERR_CAMPOS, traduzir } from '../data/atalhos';
+import { anotarLeitura, somarGasto, tokensDe, type Uso } from '../data/gasto';
+import { avisoAjudante, CONFERINDO, contratoDelegado, decidir, desfazer, embrulharDeFora, equipeParaIA, espacoDe, ferramentasDe, itensDoRegistro, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, relatorioCurto, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Trabalho } from '../data/novelos';
 import { live } from './live';
 import type { Board } from '../data/types';
 import { miniaturas, runTool } from './tools';
@@ -18,6 +20,9 @@ import { miniaturas, runTool } from './tools';
 const uid = () => Math.random().toString(36).slice(2, 10);
 const hex32 = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 const limpo = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+
+/** Letras que cabem numa leitura do quadro; acima disso o novelo recebe o índice e pede o pedaço (0.41). */
+const CABE_LEITURA = 24000;
 
 /** Respostas que a pessoa ainda vai dar (Permitir / Recusar), por trabalho. */
 const esperas = new Map<string, (sim: boolean) => void>();
@@ -120,6 +125,10 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
   // A pessoa assumiu a tela no navegador do agente: espera ela devolver antes do próximo passo.
   await aguardarDevolver(c.t.id, () => parar.has(c.t.id));
   if (parar.has(c.t.id)) return { ok: false, texto: 'A pessoa parou o trabalho.' };
+  // Atalho vira a ferramenta de verdade antes de qualquer conferência: a trava só conhece um caminho (0.41).
+  const pedida = nome;
+  try { ({ nome, args } = traduzir(nome, args)); }
+  catch (e) { c.t = passo(c.t, { tipo: 'erro', texto: limpo(e), ferramenta: ATALHOS[pedida] ?? pedida }); salvar(c.t); return { ok: false, texto: `Erro: ${limpo(e)}` }; }
   if (nome !== 'ler_quadro' && nome !== 'listar_espacos' && tocaNovelo(args)) {
     c.t = passo(c.t, { tipo: 'negado', texto: `Cards de ${MARCA_BOT.uns} não podem ser mexidos por ${MARCA_BOT.uns}.`, ferramenta: nome }); salvar(c.t);
     return { ok: false, texto: `Negado: cards de ${MARCA_BOT.uns} só a pessoa mexe.` };
@@ -148,6 +157,14 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
     salvar(c.t);
     return { ok: true, texto: nome === 'mostrar_plano' ? `Plano mostrado para a pessoa (${c.t.plano?.length ?? 0} passos).` : 'Passo marcado.' };
   }
+  if (nome === FERR_CAMPOS) {
+    const ficha = await desktop?.ai.campos?.(args.tipos).catch(() => null);
+    if (!ficha) return { ok: false, texto: 'A ficha dos campos não está disponível agora. Use os campos do dia a dia.' };
+    const texto = JSON.stringify(ficha);
+    c.t = passo({ ...c.t, gasto: anotarLeitura(c.t.gasto, pedida, texto.length) }, { tipo: 'ferramenta', texto: `Viu os campos de ${(Array.isArray(args.tipos) ? args.tipos : [args.tipos]).map(String).join(', ').slice(0, 80)}`, ferramenta: nome });
+    salvar(c.t);
+    return { ok: true, texto };
+  }
   if (nome === 'passar_para_novelo') return delegar(c, args);
   // Só o espaço alvo entra no registro: o que você mexer em outro espaço enquanto a ferramenta roda continua seu.
   const alvo = espacoDe(args) || c.espaco;
@@ -157,7 +174,7 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
   // Telas criadas por um novelo não carregam a página sozinhas (seria abrir um endereço sem a trava).
   miniaturas.bloqueadas++;
   try {
-    const out = await runTool(nome, args, 'app');
+    const out = await runTool(nome, args, 'app', { cabe: CABE_LEITURA });
     let texto = typeof out.output === 'string' ? out.output : JSON.stringify(out.output);
     if (trazDeFora(nome)) { c.leuDeFora = true; texto = embrulharDeFora(texto); }
     c.t = passo(c.t, { tipo: 'ferramenta', texto: out.summary || nome, ferramenta: nome });
@@ -167,7 +184,7 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
     res = { ok: false, texto: `Erro: ${limpo(e)}` };
   } finally { miniaturas.bloqueadas--; }
   c.reg = registrar(c.reg, antes, doAlvo(retrato()));
-  c.t = { ...c.t, reg: c.reg };
+  c.t = { ...c.t, reg: c.reg, gasto: anotarLeitura(c.t.gasto, pedida, res.texto.length) };
   salvar(c.t);
   return res;
 }
@@ -188,8 +205,8 @@ async function delegar(c: Ctx, args: Record<string, unknown>): Promise<{ ok: boo
   c.filhos.push(filho.id);
   c.t = passo(c.t, { tipo: 'ferramenta', texto: `Passou para ${d.ajudante.nome}: ${pedido.slice(0, 120)}`, ferramenta: 'passar_para_novelo' });
   salvar(c.t);
-  const saida = { leuDeFora: false };
-  const fimFilho = await executar(filho, undefined, { contrato, cadeia: [...c.cadeia, d.ajudante.id], leuDeFora: c.leuDeFora, saida });
+  const saida: NonNullable<Opcoes['saida']> = { leuDeFora: false };
+  const fimFilho = await executar(filho, avisoAjudante(c.n.nome), { contrato, cadeia: [...c.cadeia, d.ajudante.id], leuDeFora: c.leuDeFora, saida });
   // Se quem passou já terminou (o tempo da chamada acabou e ele seguiu), não regrava uma cópia velha por cima.
   const agora = useTrama.getState().trabalhos.find((x) => x.id === c.t.id);
   if (!agora || (agora.status !== 'rodando' && agora.status !== 'esperando')) return { ok: false, texto: 'Este trabalho já terminou.' };
@@ -200,8 +217,12 @@ async function delegar(c: Ctx, args: Record<string, unknown>): Promise<{ ok: boo
   const r = resumir(fimFilho.reg);
   c.t = passo(c.t, { tipo: 'ferramenta', texto: `${d.ajudante.nome} terminou: ${r.criados + r.mudados + r.apagados} mudanças`, ferramenta: 'passar_para_novelo' });
   salvar(c.t);
-  const relatorio = `Status: ${fimFilho.status}. ${r.criados} criados, ${r.mudados} mudados, ${r.apagados} apagados.\n${fimFilho.resposta ?? ''}`;
-  return { ok: fimFilho.status !== 'falhou', texto: embrulharDeFora(`Relatório de ${d.ajudante.nome}:\n${relatorio}`.slice(0, 20000)) };
+  // Relatório curto (0.41): o que é longo está no quadro. Vale como ele terminou de verdade (falhou com mudanças feitas também é falha).
+  const como = saida.fim ?? fimFilho.status;
+  const relatorio = relatorioCurto(d.ajudante.nome, fimFilho, como);
+  c.t = { ...c.t, gasto: anotarLeitura(c.t.gasto, 'passar_para_novelo', relatorio.length) };
+  salvar(c.t);
+  return { ok: como !== 'falhou', texto: embrulharDeFora(relatorio) };
 }
 
 /** O Fiscal confere a entrega de um trabalho terminado e deixa o parecer nele. Nunca aprova sozinho. */
@@ -246,7 +267,7 @@ export function comecar(p: Pedido): string {
   return id;
 }
 
-type Opcoes = { contrato?: Novelo; cadeia?: string[]; leuDeFora?: boolean; saida?: { leuDeFora: boolean } };
+type Opcoes = { contrato?: Novelo; cadeia?: string[]; leuDeFora?: boolean; saida?: { leuDeFora: boolean; /** Como terminou de verdade (o status vira "revisao" quando há mudanças). */ fim?: Trabalho['status'] } };
 async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {}): Promise<Trabalho> {
   const st = useTrama.getState();
   // Ajudante e Fiscal trabalham com o contrato deste trabalho, não com o deles inteiro.
@@ -265,7 +286,7 @@ async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {}): Promi
     parar.delete(c.t.id); esperas.delete(c.t.id); turnoAtual.delete(c.t.id);
     if (token) porToken.delete(token);
     useFalaNovelo.getState().set(c.t.id, '');
-    if (op.saida) op.saida.leuDeFora = c.leuDeFora;
+    if (op.saida) { op.saida.leuDeFora = c.leuDeFora; op.saida.fim = status; }
     // Só a entrega inteira (o primeiro trabalho) passa pelo Fiscal.
     // Parado pela pessoa ou com falha: ela revisa direto, sem gastar o Fiscal.
     if (s2 === 'revisao' && status === 'concluido' && !c.t.pai) void revisar(c.t);
@@ -292,7 +313,7 @@ async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {}): Promi
       const solta = desktop!.agents.onDelta((id, d) => { if (id === turno) { fala += d; useFalaNovelo.getState().set(c.t.id, fala.slice(-1200)); } });
       try {
         const r = await desktop!.agents.run({ id: turno, agent: motor.agente, prompt: pedido, novelo: { token, ferramentas }, sistema: sistemaExtra, ...(motor.modelo ? { modelo: motor.modelo } : {}) });
-        c.t = { ...c.t, usados: { ...c.t.usados, tokens: c.t.usados.tokens + (r.tokens ?? 0) } };
+        c.t = { ...c.t, usados: { ...c.t.usados, tokens: c.t.usados.tokens + tokensDe(r.gasto) }, gasto: { ...somarGasto(c.t.gasto, r.gasto), ...(r.fixo ? { fixo: r.fixo } : {}) } };
         if (r.text.trim()) c.t = passo(c.t, { tipo: 'pensou', texto: r.text.trim().slice(0, 1500) });
         return fim(parar.has(c.t.id) ? 'parado' : 'concluido', r.text.trim());
       } finally { solta(); }
@@ -309,7 +330,8 @@ async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {}): Promi
       const solta = desktop!.ai.onDelta((id, d) => { if (id === turno) { fala += d; useFalaNovelo.getState().set(c.t.id, fala.slice(-1200)); } });
       let r;
       try { r = await desktop!.ai.chat({ id: turno, provider: motor.provider, model: motor.model, messages: convo, ferramentas, sistemaExtra }); } finally { solta(); }
-      c.t = { ...c.t, usados: { passos: c.t.usados.passos + 1, tokens: c.t.usados.tokens + (r.usage.input ?? 0) + (r.usage.output ?? 0) } };
+      const uso: Uso = { entrada: r.usage.input, gravado: r.usage.written, lido: r.usage.cached, saida: r.usage.output };
+      c.t = { ...c.t, usados: { passos: c.t.usados.passos + 1, tokens: c.t.usados.tokens + tokensDe(uso) }, gasto: { ...somarGasto(c.t.gasto, uso), ...(r.usage.fixo ? { fixo: r.usage.fixo } : {}) } };
       convo = [...convo, { role: 'assistant', text: r.text, calls: r.calls, raw: r.raw, model: r.model, note: r.note, at: Date.now() }];
       if (r.text.trim()) c.t = passo(c.t, { tipo: 'pensou', texto: r.text.trim().slice(0, 1500) });
       salvar(c.t);

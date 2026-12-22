@@ -6,6 +6,8 @@
  * - o registro do trabalho: o que o novelo criou, mudou e apagou, para a prévia e para o desfazer;
  * - o desfazer por trabalho, que nunca passa por cima do que a pessoa mexeu depois.
  */
+import { comAtalhos } from './atalhos.ts';
+import type { Gasto } from './gasto';
 import { normModelo } from './modelosIA.ts';
 import type { Board, TramaEdge, TramaNode } from './types';
 
@@ -50,6 +52,8 @@ export const RISCO: Record<string, Risco> = {
   excluir_elementos: 'apagar',
   editar_codigo: 'codigo', rodar_projeto: 'codigo',
   criar_espaco: 'fora',
+  // Atalhos (0.41): viram criar_elementos ou editar_elementos antes da trava (atalhos.ts). Mesmo risco.
+  mover_card: 'escrita', criar_card: 'escrita', anotar: 'escrita', ver_campos: 'leitura',
   // Ferramentas do próprio novelo (fase 2): não mexem no quadro.
   mostrar_plano: 'leitura', marcar_passo: 'leitura',
   passar_para_novelo: 'equipe',
@@ -75,7 +79,7 @@ export const OFICIOS: Oficio[] = [
     id: 'despachante', nome: 'Despachante', faz: 'Cuida dos pipes: move cards, cobra campos que faltam e destrava o processo.', pronto: true,
     ferramentas: [...BASE, 'ler_material', 'criar_elementos', 'editar_elementos', 'ligar_elementos', 'organizar', 'excluir_elementos', 'editar_espaco', 'desenhar_mapa', ...FORA],
     avatar: av({ pelo: 'azul', comprimento: 2, olhos: 'redondos', acessorio: 'cracha', topete: 'liso', bochecha: true, bicho: 'urso', sobrancelha: 'doce' }),
-    sistema: 'Você é especialista em processos (pipes). Leia as fases e os cards, respeite as regras de cada fase (campos exigidos, regras ao entrar e ao sair) e mova cards com editar_elementos e fase_pipe. Quando um card não puder andar, diga exatamente o que falta. Não invente valores de campos que a pessoa não deu.',
+    sistema: 'Você é especialista em processos (pipes). Leia as fases e os cards, respeite as regras de cada fase (campos exigidos, regras ao entrar e ao sair) e mova cards com mover_card. Quando um card não puder andar, diga exatamente o que falta. Não invente valores de campos que a pessoa não deu.',
     exemplos: ['Revise o pipe de Vendas e mova para a próxima fase os cards que já têm tudo', 'Liste os cards parados há mais de 7 dias e o que falta em cada um'],
   },
   {
@@ -218,7 +222,7 @@ export function contratar(of: OficioId, id: string, agora: number, por?: string)
 
 /** Ferramentas que o novelo pode pedir (as que o contrato desliga nem aparecem para a IA). */
 export function ferramentasDe(n: Novelo): string[] {
-  const base = liberadas(n).filter((f) => RISCO[f] !== 'fora' || n.espacos.includes(TODO_TRAMA));
+  const base = comAtalhos(liberadas(n)).filter((f) => RISCO[f] !== 'fora' || n.espacos.includes(TODO_TRAMA));
   // O Fiscal não passa trabalho adiante: ele só confere.
   const equipe = n.oficio !== 'fiscal' && n.equipe?.length ? ['passar_para_novelo'] : [];
   return [...new Set([...base, ...FERR_PLANO, ...equipe])];
@@ -495,6 +499,8 @@ export type Trabalho = {
   id: string; novelo: string; espaco: string; pedido: string; status: StatusTrabalho;
   inicio: number; fim?: number; passos: Passo[]; resposta?: string;
   usados: { passos: number; tokens: number };
+  /** Medidor de gasto (0.41): o que foi e voltou da IA, separado pelo que custa diferente. */
+  gasto?: Gasto;
   reg: Registro;
   /** Parecer do Fiscal (fase 2). */
   parecer?: { ok: boolean; texto: string; por: string };
@@ -552,7 +558,7 @@ export function sistemaDe(n: Novelo, base: string, espaco: { id: string; nome: s
     n.funcao ? `\nSua função (nas palavras de quem criou você):\n${n.funcao}` : '',
     n.jeito ? `\nJeito da casa (escrito pela pessoa que contratou você):\n${n.jeito}` : '',
     `\n## Como você trabalha`,
-    `- Você recebe um trabalho e o executa sozinho, do começo ao fim, usando as ferramentas. Comece lendo o quadro (ler_quadro) do espaço "${espaco.nome}" (espaco_id ${espaco.id}).`,
+    `- Você recebe um trabalho e o executa sozinho, do começo ao fim, usando as ferramentas. Comece lendo (ler_quadro) o que o trabalho pede no espaço "${espaco.nome}" (espaco_id ${espaco.id}).`,
     n.espacos.includes(TODO_TRAMA)
       ? '- Seu contrato vale para todo o trama: você pode ler e trabalhar em qualquer espaço (listar_espacos) e nos workspaces das etapas (etapa_id), pipes, CRM e demais elementos.'
       : `- Seu contrato vale para este espaço${n.espacos.length ? ' e para os espaços liberados' : ''}, incluindo os workspaces das etapas (etapa_id). Fora disso, a ferramenta é negada.`,
@@ -562,7 +568,7 @@ export function sistemaDe(n: Novelo, base: string, espaco: { id: string; nome: s
     '- Algumas ações pedem a confirmação da pessoa (apagar, código, mudanças depois de ler conteúdo de fora). Se ela recusar, siga sem aquela ação e conte no fim.',
     '- Se uma ferramenta for negada pelo contrato, não tente contornar: diga o que faltou liberar.',
     '- Nunca invente dados (valores, nomes, datas, contatos). Quando faltar informação, deixe claro no fim.',
-    '- Termine com um relatório curto: o que fez, o que não conseguiu e o que a pessoa precisa decidir.',
+    '- Termine com um relatório de até 5 linhas: o que fez, o que não conseguiu e o que a pessoa precisa decidir. O que for longo fica no quadro.',
     `- Hoje é ${hoje}.`,
     equipe,
   ].filter(Boolean).join('\n');
@@ -640,6 +646,25 @@ export function marcarPlano(plano: ItemPlano[] | undefined, numero: unknown, fei
   const i = Math.round(Number(numero)) - 1;
   if (!Number.isFinite(i) || i < 0 || i >= p.length) return p;
   return p.map((x, k) => (k === i ? { ...x, feito } : x));
+}
+
+/** Tamanho máximo do relatório que um ajudante devolve para quem passou o trabalho. */
+export const MAX_RELATORIO = 1500;
+/** O que o ajudante recebe junto do pedido: o que é longo fica no quadro, não na conversa de quem passou. */
+export const avisoAjudante = (chefe: string) => `Você está ajudando ${chefe}. Termine com um relatório de até 5 linhas: o que fez, o que achou e o que faltou. O que for longo, deixe no quadro.`;
+/** Relatório curto entre novelos: como terminou, quanto mudou, o que ele disse e os ids para olhar no quadro. */
+export function relatorioCurto(nome: string, t: Pick<Trabalho, 'resposta' | 'reg'>, fim: StatusTrabalho): string {
+  const r = resumir(t.reg);
+  const como = fim === 'falhou' ? 'falhou' : fim === 'parado' ? 'parado antes do fim' : 'feito';
+  const cab = `${nome.slice(0, 40)}: ${como}. ${r.criados} criados, ${r.mudados} mudados, ${r.apagados} apagados.`;
+  const mexidos = Object.values(t.reg).flatMap((q) => Object.entries(q.nos).filter(([, m]) => m.depois).map(([id, m]) => `${id} (${tituloDe(m.depois).slice(0, 30)})`));
+  let ids = '', k = 0;
+  while (k < mexidos.length && ids.length + mexidos[k].length < 380) { ids += (k ? ', ' : '') + mexidos[k]; k++; }
+  const rodape = mexidos.length ? `\nNo quadro: ${ids}${k < mexidos.length ? ` e mais ${mexidos.length - k}` : ''}.` : '';
+  const CORTE = '\n(texto cortado: veja no quadro o que ele fez)';
+  const cabe = MAX_RELATORIO - cab.length - rodape.length - 1;
+  const disse = String(t.resposta ?? '').replace(/\n{2,}/g, '\n').trim();
+  return `${cab}\n${disse.length <= cabe ? disse : disse.slice(0, cabe - CORTE.length) + CORTE}${rodape}`;
 }
 
 const tituloDe = (n: TramaNode | TramaEdge | null | undefined) => {

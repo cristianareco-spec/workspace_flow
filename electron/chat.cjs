@@ -8,16 +8,15 @@
 //   { role: 'tool', results: [{ id, name, ok, output }] }
 
 const { fetchRede } = require('./rede.cjs');
-const { TOOLS: TODAS, TOOLS_NOVELO, CHAT_SYSTEM } = require('./tools.cjs');
+const { TOOLS: TODAS, CHAT_SYSTEM } = require('./tools.cjs');
+const { ferramentasDoNovelo, sistemaNovelo } = require('./tools-novelo.cjs');
 /** Ferramentas de um pedido: um novelo só enxerga as que o contrato libera (lista só estreita, nunca amplia). */
 function ferramentasDo(req) {
-  if (!Array.isArray(req.ferramentas)) return TODAS;
-  const ok = new Set(req.ferramentas.map(String));
-  // Com lista (trabalho de novelo), as ferramentas do próprio novelo também podem entrar.
-  return [...TODAS, ...TOOLS_NOVELO].filter((t) => ok.has(t.name));
+  // Com lista (trabalho de novelo), vão as definições enxutas e as ferramentas do próprio novelo (0.41).
+  return Array.isArray(req.ferramentas) ? ferramentasDoNovelo(req.ferramentas) : TODAS;
 }
-/** Instruções do pedido: as do trama, mais as do novelo (nunca no lugar delas). */
-const sistemaDo = (req) => (req.system || CHAT_SYSTEM) + (req.sistemaExtra ? `\n\n${String(req.sistemaExtra).slice(0, 20000)}` : '');
+/** Instruções do pedido: as do trama. Num trabalho de novelo, as de base (curtas) e depois as dele; o detalhe de cada tipo vem por ver_campos. */
+const sistemaDo = (req) => (req.sistemaExtra ? `${sistemaNovelo(req.ferramentas)}\n\n${String(req.sistemaExtra).slice(0, 20000)}` : req.system || CHAT_SYSTEM);
 
 async function httpJson(url, init) {
   const r = await fetchRede(url, init);
@@ -91,9 +90,12 @@ async function claude({ key, model, messages, signal, onText = () => {}, system,
     // Um pedido de ferramenta cortado no meio não volta para a conversa (ficaria sem resultado).
     raw: { provider: 'anthropic', content: msg.stop_reason === 'tool_use' ? msg.content : msg.content.filter((b) => b.type !== 'tool_use') },
     model: msg.model,
-    usage: { input: msg.usage.input_tokens, output: msg.usage.output_tokens, cached: msg.usage.cache_read_input_tokens ?? 0 },
+    usage: { input: msg.usage.input_tokens, output: msg.usage.output_tokens, cached: msg.usage.cache_read_input_tokens ?? 0, written: msg.usage.cache_creation_input_tokens ?? 0 },
   };
 }
+
+/** ChatGPT e Gemini contam o que veio do cache dentro da entrada; aqui ele sai de lá, como no Claude. */
+const semCache = (entrada, cache, saida) => ({ input: Math.max(0, (entrada ?? 0) - (cache ?? 0)), output: saida ?? 0, cached: cache ?? 0 });
 
 /* ---------- ChatGPT ---------- */
 function toOpenAI(messages, system) {
@@ -123,7 +125,7 @@ async function openai({ key, model, messages, signal, system, noTools, _tools = 
   return {
     text: m.content ?? '', calls,
     note: m.refusal ? `ChatGPT recusou: ${m.refusal}` : choice?.finish_reason === 'length' ? 'A resposta ficou grande demais e foi cortada.' : '',
-    raw: null, model: body.model, usage: { input: body.usage?.prompt_tokens, output: body.usage?.completion_tokens },
+    raw: null, model: body.model, usage: semCache(body.usage?.prompt_tokens, body.usage?.prompt_tokens_details?.cached_tokens, body.usage?.completion_tokens),
   };
 }
 
@@ -162,7 +164,8 @@ async function gemini({ key, model, messages, signal, system, noTools, _tools = 
     text: parts.filter((p) => p.text && !p.thought).map((p) => p.text).join(''), calls,
     note: cand.finishReason === 'MAX_TOKENS' ? 'A resposta ficou grande demais e foi cortada.' : '',
     raw: { provider: 'gemini', content: parts }, model,
-    usage: { input: body.usageMetadata?.promptTokenCount, output: body.usageMetadata?.candidatesTokenCount },
+    // O pensamento é cobrado como saída e vem contado à parte.
+    usage: semCache(body.usageMetadata?.promptTokenCount, body.usageMetadata?.cachedContentTokenCount, (body.usageMetadata?.candidatesTokenCount ?? 0) + (body.usageMetadata?.thoughtsTokenCount ?? 0)),
   };
 }
 
@@ -170,7 +173,10 @@ async function chatTurn(req) {
   const fn = { anthropic: claude, openai, gemini }[req.provider];
   if (!fn) throw new Error('Provedor desconhecido.');
   const lista = ferramentasDo(req);
-  return fn({ ...req, system: sistemaDo(req), noTools: req.noTools || !lista.length, _tools: lista });
+  const system = sistemaDo(req);
+  const r = await fn({ ...req, system, noTools: req.noTools || !lista.length, _tools: lista });
+  // Medidor (0.41): letras que vão em toda volta, antes da conversa.
+  return { ...r, usage: { ...r.usage, fixo: system.length + (lista.length ? JSON.stringify(lista).length : 0) } };
 }
 
 const EXPLAIN_SYSTEM = `Você é o Copiloto do trama: explica telas de sistemas web para quem está aprendendo a usar (treinamento e implantação).

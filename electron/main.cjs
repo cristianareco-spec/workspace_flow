@@ -12,6 +12,7 @@ const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const ai = require('./ai.cjs');
 const { chatTurn, explainPage } = require('./chat.cjs');
+const { verCampos } = require('./tools-novelo.cjs');
 
 /* ---------- Blindagem ----------
  * No app instalado, o trama não abre em modo de inspeção: sem depurador no processo principal e sem porta de
@@ -223,6 +224,8 @@ ipcMain.handle('ai:chat', async (e, req) => {
     return await chatTurn({ ...req, key, signal: ctrl.signal, onText: (d) => { if (!e.sender.isDestroyed()) e.sender.send('ai:chatDelta', req.id, d); } });
   } finally { chats.delete(req.id); }
 });
+// Ficha dos campos de um tipo de elemento, para o novelo que pediu (0.41). Só texto que já vem no app.
+ipcMain.handle('ai:campos', (_e, tipos) => verCampos(tipos));
 ipcMain.on('ai:chatAbort', (_e, id) => chats.get(id)?.abort());
 
 /* ---------- Pastas, backup e informações ---------- */

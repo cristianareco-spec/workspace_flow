@@ -1,6 +1,6 @@
 # Plano: orquestração de agentes no trama
 
-Status: **proposta, esperando o design e o "ok" do dono**. Nada daqui foi construído ainda.
+Status: **fase 0 pronta** (22/12/2026). As fases 1 a 5 são proposta e esperam o design do dono.
 
 ## A ideia em uma frase
 
@@ -40,8 +40,8 @@ Você: "Prepare o lançamento da loja"
 2. **O líder fica parado esperando.** A conversa dele continua aberta enquanto o ajudante trabalha.
 3. **Não há mapa.** O plano é uma lista de textos, sem dono e sem "depende de".
 4. **Fechou o app, perdeu.** Um trabalho interrompido não continua de onde parou.
-5. **Ferramentas pesadas.** Medido em 22/12/2026: o Despachante carrega **87 mil letras** só de instruções de ferramentas, e duas delas (criar e editar elementos) somam 79 mil. É o maior desperdício.
-6. **Leitura inteira.** `ler_quadro` sempre devolve o quadro todo, mesmo para olhar uma fase.
+5. ~~**Ferramentas pesadas.**~~ Resolvido na fase 0. Era assim em 22/12/2026: o Despachante carrega **87 mil letras** só de instruções de ferramentas, e duas delas (criar e editar elementos) somam 79 mil. É o maior desperdício.
+6. ~~**Leitura inteira.**~~ Resolvido na fase 0. `ler_quadro` sempre devolvia o quadro todo, mesmo para olhar uma fase.
 
 ## A regra que economiza mais
 
@@ -60,7 +60,22 @@ Você: "Prepare o lançamento da loja"
 | 7 | **Modelo pelo tamanho da tarefa** (tabela abaixo) | um modelo por novelo | sugestão por tarefa |
 | 8 | **Parar cedo**: mesma ação repetida 3 vezes, ou orçamento em 80%, avisa e pausa | só no fim do orçamento | aviso antes |
 
-Os ganhos 1 e 2 valem **já para os novelos de hoje**, mesmo sem mutirão. Por isso vêm primeiro.
+Os ganhos 1 e 2 valem **já para os novelos de hoje**, mesmo sem mutirão. Por isso vieram primeiro.
+
+### Fase 0: antes e depois
+
+Medido em **letras** de texto enviado, sem gastar IA. Não é a conta em dinheiro: o cache da IA já barateava parte disso. O gasto real em tokens passa a ficar anotado em cada trabalho.
+
+| O que vai para a IA | Antes | Agora |
+|---|---|---|
+| Ferramentas do Despachante, em toda volta | 88.861 | 13.493 |
+| Ferramentas do Mestre de obras, em toda volta | 90.267 | 14.975 |
+| Instruções do trama pela assinatura | 31.394 (iam duas vezes) | 1.221 |
+| Ler um quadro com 200 cards | 179.265 (cortado em 120.000) | 21.006 (índice) |
+| Achar um card nesse quadro | o quadro inteiro | 1.022 |
+| Relatório de um ajudante | até 20.000 | até 1.500 |
+
+O que não mudou: permissões, perguntas, regras de fase, prévia, desfazer e telas.
 
 ### Qual modelo para qual tarefa
 
@@ -123,7 +138,7 @@ Os ganhos 1 e 2 valem **já para os novelos de hoje**, mesmo sem mutirão. Por i
 
 | Fase | Entrega | Você já sente |
 |---|---|---|
-| **0. Mais leve** | ferramentas curtas, leitura por pedaço, relatório curto, medidor de gasto | novelos de hoje mais rápidos e baratos |
+| **0. Mais leve** (pronta) | ferramentas curtas, leitura por pedaço, relatório curto, medidor de gasto | novelos de hoje mais rápidos e baratos |
 | **1. Plano com dono** | tarefas com dependência, aprovar antes, pausar, continuar depois de fechar | dá para ver e corrigir antes de gastar |
 | **2. Ao mesmo tempo** | execução em paralelo, fila de escrita, caixa única de perguntas, Parar tudo | trabalho grande em menos tempo |
 | **3. Conferência** | checagem sem IA, Fiscal no fim, refazer só a tarefa que falhou | menos retrabalho |
@@ -166,5 +181,5 @@ Para o design conversar com o que já existe:
 |---|---|
 | O nome é mutirão? | Sim: é brasileiro, curto e explica sozinho |
 | Aprovar o plano é obrigatório? | Sim no começo; depois, opcional para receitas que você já aprovou |
-| Começar pela fase 0 antes do design? | Sim: não muda nenhuma tela e melhora os novelos de hoje |
+| Começar pela fase 0 antes do design? | Decidido: sim. Feita |
 | Entra em qual plano? | No plano trama, junto com os novelos |

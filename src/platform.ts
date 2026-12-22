@@ -7,7 +7,7 @@ export type ChatMsg =
   | { role: 'user'; text: string; shown?: string; at: number }
   | { role: 'assistant'; text: string; calls?: ToolCall[]; raw?: unknown; model?: string; note?: string; at: number }
   | { role: 'tool'; results: { id: string; name: string; ok: boolean; output: string; summary?: string }[]; at: number };
-export type ChatTurn = { text: string; calls: ToolCall[]; note: string; raw: unknown; model: string; usage: { input?: number; output?: number; cached?: number } };
+export type ChatTurn = { text: string; calls: ToolCall[]; note: string; raw: unknown; model: string; usage: { /** Entrada nova (sem o que veio do cache). */ input?: number; output?: number; /** Lido do cache e gravado nele. */ cached?: number; written?: number; /** Letras de instruções e ferramentas, que vão em toda volta. */ fixo?: number } };
 /** Uso do plano por assinatura: percentual usado na janela, quando renova e quando foi lido. */
 export type LimiteIa = { usado: number | null; janela?: string; renova?: number | null; semana?: number; estado?: string; at: number };
 export type McpConfig = { command: string; args: string[]; env: Record<string, string> };
@@ -27,6 +27,8 @@ type Bridge = {
     models: (p: Provider) => Promise<string[]>;
     generate: (req: { provider: Provider; model: string; prompt: string; context: string }) => Promise<{ map: unknown; model: string; usage: { input?: number; output?: number } }>;
     chat: (req: { id: string; provider: Provider; model: string; messages: ChatMsg[]; /** Só estas ferramentas (novelos). */ ferramentas?: string[]; /** Instruções somadas às do trama. */ sistemaExtra?: string }) => Promise<ChatTurn>;
+    /** Ficha dos campos próprios de um ou mais tipos de elemento (0.41). */
+    campos?: (tipos: unknown) => Promise<unknown>;
     abort: (id: string) => void;
     onDelta: (cb: (id: string, delta: string) => void) => () => void;
   };
@@ -237,7 +239,7 @@ type Bridge = {
     escolher: (id: AgentId) => Promise<string | null>;
     install: (id: AgentId) => Promise<void>;
     login: (id: AgentId) => Promise<void>;
-    run: (req: { id: string; agent: AgentId; prompt: string; /** Trabalho de novelo: só o servidor do trama, pela trava. */ novelo?: { token: string; ferramentas: string[] }; sistema?: string; /** Modelo (0.38): vai como --model / -m; vazio = padrão da assinatura. */ modelo?: string }) => Promise<{ text: string; usage?: string; tokens?: number; limite?: LimiteIa }>;
+    run: (req: { id: string; agent: AgentId; prompt: string; /** Trabalho de novelo: só o servidor do trama, pela trava. */ novelo?: { token: string; ferramentas: string[] }; sistema?: string; /** Modelo (0.38): vai como --model / -m; vazio = padrão da assinatura. */ modelo?: string }) => Promise<{ text: string; usage?: string; /** O que a conversa inteira gastou (0.41). */ gasto?: import('./data/gasto').Uso; fixo?: number; limite?: LimiteIa }>;
     /** Quanto do plano de cada IA já foi usado (última leitura). */
     limites?: () => Promise<Partial<Record<AgentId, LimiteIa>>>;
     abort: (id: string) => void;

@@ -21,6 +21,7 @@ import { autoLayout, LAYOUTS, type LayoutMode } from './autolayout';
 import { CROP_INFO, findCrop, harvestWindow, isCropKey, yieldText, fmtDate } from '../data/crops';
 import { bedDims, bedPlants, BED_FORMS } from '../screens/canvas/CanteiroNode';
 import { kindSummary } from '../data/buildKinds';
+import { filtroDe, recortar } from '../data/recorte';
 import { newScene, normScene, sceneFromSpec, sceneToSpec, type SceneData } from '../data/scene';
 import { achado, evidencias, type Troca } from '../data/agente';
 import * as codigo from './codigo';
@@ -1066,7 +1067,7 @@ function plantar(t: { key: string; board: Board }, kind: DevKind, data: DevData)
 }
 
 /* ---------- Ferramentas ---------- */
-export async function runTool(name: string, args: Rec, via: Via = 'app'): Promise<ToolResult> {
+export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /** Leitura do quadro: acima disto (em letras) vai o índice. 0 = sempre inteiro. */ cabe?: number } = {}): Promise<ToolResult> {
   const st = useTrama.getState();
   switch (name) {
     case 'listar_espacos': {
@@ -1077,12 +1078,13 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
     }
     case 'ler_quadro': {
       const t = target(args);
+      const r = recortar(t.board.nodes.map((n) => describe(n, t.board.nodes)), t.board.edges.filter((e) => !e.data?.attach).map((e) => ({ id: e.id, de: e.source, para: e.target, ...edgeStyleOut(e) })), filtroDe(args), op.cabe);
       const out = {
         espaco: { id: t.space.id, nome: t.space.name, tipo: t.space.kind }, ...(t.step ? { etapa: { id: t.step.id, titulo: (t.step.data as StepData).title } } : {}),
-        elementos: t.board.nodes.map((n) => describe(n, t.board.nodes)),
-        ligacoes: t.board.edges.filter((e) => !e.data?.attach).map((e) => ({ id: e.id, de: e.source, para: e.target, ...edgeStyleOut(e) })),
+        ...r,
       };
-      return { output: out, summary: `Leu ${t.board.nodes.length} elementos de ${t.step ? 'uma etapa' : t.space.name}` };
+      const de = t.step ? 'uma etapa' : t.space.name, todos = t.board.nodes.length;
+      return { output: out, summary: r.elementos.length < todos ? `Leu ${r.elementos.length} de ${todos} elementos de ${de}` : `Leu ${todos} elementos de ${de}` };
     }
     case 'criar_espaco': {
       exigirEspaco();

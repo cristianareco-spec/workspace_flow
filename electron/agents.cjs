@@ -18,6 +18,8 @@ const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
 const { ipcMain, dialog } = require('electron');
 const { CHAT_SYSTEM } = require('./tools.cjs');
+const { ferramentasDoNovelo, sistemaNovelo } = require('./tools-novelo.cjs');
+const { gastoDoAgente } = require('./gasto.cjs');
 const { acharPrograma, envComPath, definirEscolhidos } = require('./caminhos.cjs');
 
 const WIN = process.platform === 'win32';
@@ -322,20 +324,20 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       args = ['-p', ' ', '--output-format', 'stream-json', ...(modelo ? ['-m', modelo] : []), '--allowed-mcp-server-names', 'trama', ...extra.map((s) => s.name)];
       cwd = run;
     }
-    const prompt = `${CHAT_SYSTEM}${nv && req.sistema ? `\n\n${String(req.sistema).slice(0, 20000)}` : ''}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
+    const doNovelo = nv ? nv.ferramentas.split(',').filter(Boolean) : [];
+    const instrucoes = nv && req.sistema ? `${sistemaNovelo(doNovelo)}\n\n${String(req.sistema).slice(0, 20000)}` : CHAT_SYSTEM;
+    const prompt = `${instrucoes}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
     const [cmd, argv, opLaunch] = launch(file, args);
     const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...opLaunch });
     running.set(req.id, child);
     const send = (d) => { const w = getMain(); if (d && w && !w.isDestroyed()) w.webContents.send('agents:delta', req.id, d); };
-    let buf = '', text = '', usage = '', errText = '', limite = null, tokens = 0;
+    let buf = '', text = '', usage = '', errText = '', limite = null, gasto = null;
     const onLine = (line) => {
       let o;
       try { o = JSON.parse(line); } catch { return; }
       const lim = req.agent === 'claude' ? limiteClaude(o) : req.agent === 'codex' ? limiteCodex(o) : null;
       if (lim) { limite = lim; gravarLimite(req.agent, lim); }
-      if (o.type === 'result' && o.usage) tokens = (Number(o.usage.input_tokens) || 0) + (Number(o.usage.output_tokens) || 0);
-      if (o.type === 'turn.completed' && o.usage) tokens = (Number(o.usage.input_tokens) || 0) + (Number(o.usage.output_tokens) || 0);
-      if (o.type === 'result' && o.stats) tokens = Number(o.stats.total_tokens ?? o.stats.totalTokens) || tokens;
+      gasto = gastoDoAgente(req.agent, o) ?? gasto;
       // Claude Code
       if (o.type === 'stream_event' && o.event?.delta?.type === 'text_delta') { text += o.event.delta.text; send(o.event.delta.text); }
       if (o.type === 'result' && req.agent === 'claude') {
@@ -370,7 +372,8 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
         if (/log ?in|auth|credential|unauthori|401|expired/i.test(why)) throw new Error(`${a.name}: ${/expired|refresh/i.test(why) ? 'a sua sessão venceu' : 'você ainda não entrou na sua conta'}. Clique em Entrar de novo e tente outra vez.`);
         throw new Error(why ? `${a.name}: ${why.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 400)}` : `${a.name} terminou sem resposta (código ${code}).`);
       }
-      return { text, usage, tokens, ...(limite ? { limite } : {}) };
+      // Medidor (0.41): o que gastou e as letras que vão em toda volta, antes da conversa.
+      return { text, usage, ...(gasto ? { gasto } : {}), ...(nv ? { fixo: instrucoes.length + JSON.stringify(ferramentasDoNovelo(doNovelo)).length } : {}), ...(limite ? { limite } : {}) };
     } finally {
       running.delete(req.id);
       for (const f of cleanup) { try { fs.rmSync(f, { force: true }); } catch { /* */ } }

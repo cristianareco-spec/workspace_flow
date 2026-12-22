@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('trama', {
     models: (provider) => ipcRenderer.invoke('ai:models', provider),
     generate: (req) => ipcRenderer.invoke('ai:generate', req),
     chat: (req) => ipcRenderer.invoke('ai:chat', req),
+    campos: (tipos) => ipcRenderer.invoke('ai:campos', tipos),
     abort: (id) => ipcRenderer.send('ai:chatAbort', id),
     onDelta: (cb) => {
       const h = (_e, id, d) => cb(id, d);

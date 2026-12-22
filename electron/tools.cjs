@@ -258,8 +258,19 @@ const TOOLS = [
   },
   {
     name: 'ler_quadro',
-    description: 'Lê o quadro de um espaço (ou o workspace de uma etapa): cada elemento com id, tipo, textos, posição, tamanho e fase; e as ligações. Leia antes de editar.',
-    input_schema: { type: 'object', properties: { ...where }, required: ['espaco_id'] },
+    description: 'Lê o quadro de um espaço (ou o workspace de uma etapa): cada elemento com id, tipo, textos, posição, tamanho e fase; e as ligações. Leia antes de editar. Em quadro grande, leia só o pedaço: fase, tipo, busca ou ids (os filtros se somam).',
+    input_schema: {
+      type: 'object',
+      properties: {
+        ...where,
+        fase: { type: 'string', description: 'Id ou nome de uma fase, ou nome do pipe: ela e o que está dentro.' },
+        tipo: { type: 'array', items: { type: 'string' }, description: 'Só estes tipos, ex.: ["card_pipe"].' },
+        busca: { type: 'string', description: 'Só o que tem estas palavras.' },
+        ids: { type: 'array', items: { type: 'string' } },
+        resumo: { type: 'boolean', description: 'Só a lista: id, tipo, título, fase e dias parado.' },
+      },
+      required: ['espaco_id'],
+    },
   },
   {
     name: 'criar_espaco',
