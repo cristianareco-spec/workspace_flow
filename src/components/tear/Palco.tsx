@@ -10,6 +10,7 @@ import { Ponto } from '../MarcaMotion';
 import { guiaDe, oficio, type Novelo, type Trabalho } from '../../data/novelos';
 import { foiParada, type Tarefa } from '../../data/mutirao';
 import { caminhoDo, desenharTear, linhaDaTarefa, linhasDoPano, lugarDoNovelo, TEAR, torcao, type Desenho, type Ponto as P2, type SituacaoDoTear } from '../../data/tear';
+import { useVago } from '../passeio/loja';
 import { corDoFio, Malha, No, type ComoNo } from './desenhos';
 
 const ROLA = { duration: 1.1, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
@@ -25,10 +26,10 @@ function NoveloNoFio({ n, x, onde, y, humor, vivo, entra }: { n?: Novelo; x: num
   // Só rola quando muda de lugar no trabalho. Mudou só a largura do card: vai direto, sem girar.
   const [r, setR] = useState({ x, onde, giro: 0, rola: false });
   if (r.x !== x || r.onde !== onde) setR({ x, onde, giro: r.giro + (r.onde === onde ? 0 : voltas(x - r.x)), rola: r.onde !== onde });
-  const t = calmo || !r.rola ? { duration: 0 } : ROLA;
+  const t = calmo || !r.rola ? { duration: 0 } : ROLA, vago = useVago(n?.id);
   if (!n) return null;
   return (
-    <motion.div className="te-novelo" style={{ top: y - PISA }} initial={entra == null || calmo ? false : { x: x - 220, opacity: 0 }} animate={{ x: x - PELUCIA / 2, opacity: 1 }} transition={entra == null ? t : { ...ROLA, delay: entra }}>
+    <motion.div className={`te-novelo${vago ? ' ps-vago' : ''}`} data-casa={n.id} style={{ top: y - PISA, '--cor': corDoFio(n) } as CSSProperties} initial={entra == null || calmo ? false : { x: x - 220, opacity: 0 }} animate={{ x: x - PELUCIA / 2, opacity: 1 }} transition={entra == null ? t : { ...ROLA, delay: entra }}>
       <motion.div initial={entra == null || calmo ? false : { rotate: -360 }} animate={{ rotate: r.giro }} transition={entra == null ? t : { ...ROLA, delay: entra }}>
         <NoveloAvatar key={vivo ? 'v' : 'q'} a={n.avatar} tam={PELUCIA} humor={humor} titulo={n.nome} quieto={!vivo} />
       </motion.div>
@@ -165,7 +166,7 @@ export function Palco({ raiz, trabalhos, novelos, sit, agora, aberta, abrir, est
   const largura = Math.min(d.passo - 22, TEAR.nome);
   const fim = sit.momento === 'aprovado' ? 'aprovado' : sit.momento === 'desfeito' ? 'desfeito' : undefined;
   const desfeito = fim === 'desfeito';
-  const caminhoDoFiscal = m.fase === 'conferindo' && !m.pausa && m.fiscal ? por.get(m.fiscal) : undefined;
+  const caminhoDoFiscal = m.fase === 'conferindo' && !m.pausa && m.fiscal ? por.get(m.fiscal) : undefined, fiscalVago = useVago(caminhoDoFiscal?.id);
 
   return (
     <div className="te-meio" ref={palco}>
@@ -210,7 +211,7 @@ export function Palco({ raiz, trabalhos, novelos, sit, agora, aberta, abrir, est
         initial={false} animate={fim === 'aprovado' && !calmo ? { rotate: [0, -2.4, 1.8, -1, 0.5, 0] } : { rotate: 0 }} transition={{ duration: 1.6, delay: 0.25 }} style={{ transformOrigin: '50% 20%' }}>
         <Malha linhas={linhas} cor={cor} cabe={Math.max(120, (alt || 400) - 124)} fim={fim} noAr={noAr} aceso={aceso} abrir={abrir} emCima={caminhoDoFiscal && (
           // O Fiscal anda na agulha de uma ponta à outra e para um pouco em cada lado para olhar.
-          <motion.div className="te-novelo te-fiscal" initial={calmo ? false : { x: 58, y: -46, opacity: 0 }} animate={calmo ? { x: 58 } : { x: [58, 122, 122, -6, -6, 58], y: 0, opacity: 1 }} transition={calmo ? { duration: 0 } : { x: { duration: 7.5, times: [0, 0.18, 0.34, 0.68, 0.84, 1], repeat: Infinity, ease: 'easeInOut' }, default: { type: 'spring', stiffness: 240, damping: 14 } }}>
+          <motion.div className={`te-novelo te-fiscal${fiscalVago ? ' ps-vago' : ''}`} data-casa={caminhoDoFiscal.id} style={{ '--cor': corDoFio(caminhoDoFiscal) } as CSSProperties} initial={calmo ? false : { x: 58, y: -46, opacity: 0 }} animate={calmo ? { x: 58 } : { x: [58, 122, 122, -6, -6, 58], y: 0, opacity: 1 }} transition={calmo ? { duration: 0 } : { x: { duration: 7.5, times: [0, 0.18, 0.34, 0.68, 0.84, 1], repeat: Infinity, ease: 'easeInOut' }, default: { type: 'spring', stiffness: 240, damping: 14 } }}>
             <motion.div style={{ transformOrigin: '50% 92%' }} initial={false} animate={calmo ? { rotate: 0 } : { rotate: [0, 7, 0, -7, 0] }} transition={calmo ? { duration: 0 } : { duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}>
               <NoveloAvatar a={caminhoDoFiscal.avatar} tam={PELUCIA} humor="trabalhando" titulo={caminhoDoFiscal.nome} />
             </motion.div>

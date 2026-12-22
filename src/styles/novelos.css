@@ -166,6 +166,7 @@
 /* Card do novelo no quadro */
 .nv-el { width: 100%; height: 100%; display: flex; flex-direction: column; border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--e2), 0 0 0 1px var(--border); font-family: var(--font); color: var(--text); overflow: hidden; text-align: left; }
 .nv-el.sel { box-shadow: var(--e2), 0 0 0 2px var(--accent); }
+.nv-el-casa { position: relative; flex: none; display: block; width: 58px; height: 58px; }
 .nv-el-hd { display: flex; align-items: center; gap: 12px; padding: 12px 16px 8px; }
 .nv-el-nome { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .nv-el-nome b { font-size: 15px; }

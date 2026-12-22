@@ -1089,6 +1089,9 @@ function plantar(t: { key: string; board: Board }, kind: DevKind, data: DevData,
 }
 
 /* ---------- Ferramentas ---------- */
+/** "1 elemento", "3 elementos": a frase aparece na linha do tempo e na fala do novelo. */
+const conta = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const elementos = (n: number) => conta(n, 'elemento', 'elementos');
 export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /** Leitura do quadro: acima disto (em letras) vai o índice. 0 = sempre inteiro. */ cabe?: number; /** Chamado em cada gravação do quadro, na hora: só o que esta ferramenta mudou. */ aoGravar?: AoGravar } = {}): Promise<ToolResult> {
   const st = useTrama.getState();
   switch (name) {
@@ -1096,7 +1099,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const spaces = st.spaces.map((s) => ({ id: s.id, nome: s.name, tipo: s.kind, fase: s.phase ?? null, saude: s.health ?? null, andamento: s.pct ?? null, itens: st.boards[s.id]?.nodes.length ?? 0 }));
       const ui = live.ui;
       const tela = ui.spaceId ? { espaco_id: ui.spaceId, etapa_id: ui.stepId, selecionados: ui.selected } : 'fora de um espaço';
-      return { output: { espacos: spaces, tela_atual: tela }, summary: `Viu ${spaces.length} espaços` };
+      return { output: { espacos: spaces, tela_atual: tela }, summary: `Viu ${conta(spaces.length, 'espaço', 'espaços')}` };
     }
     case 'ler_quadro': {
       const t = target(args);
@@ -1106,7 +1109,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
         ...r,
       };
       const de = t.step ? 'uma etapa' : t.space.name, todos = t.board.nodes.length;
-      return { output: out, summary: r.elementos.length < todos ? `Leu ${r.elementos.length} de ${todos} elementos de ${de}` : `Leu ${todos} elementos de ${de}`, alvo: alvoDaLeitura(t.key, r.elementos.map((e) => String(e.id))) };
+      return { output: out, summary: r.elementos.length < todos ? `Leu ${r.elementos.length} de ${elementos(todos)} de ${de}` : `Leu ${elementos(todos)} de ${de}`, alvo: alvoDaLeitura(t.key, r.elementos.map((e) => String(e.id))) };
     }
     case 'chamar_mutirao': {
       if (!servicos.chamarMutirao) throw new Error('Os novelos ainda estão carregando. Tente de novo em instantes.');
@@ -1141,7 +1144,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       save(t.key, { nodes: [...t.board.nodes, ...out.nodes], edges: [...t.board.edges, ...out.edges] }, op.aoGravar);
       st.log({ who: 'claude', label: 'Claude', what: `desenhou ${out.count} rascunhos em`, obj: t.space.name, where: via === 'mcp' ? 'MCP' : 'Chat' });
       st.logAi({ at: Date.now(), provider: via === 'mcp' ? 'mcp' : st.settings.provider, model: via === 'mcp' ? 'Claude Desktop' : st.settings.models[st.settings.provider], via, action: `Desenhou ${out.count} rascunhos`, space: t.space.name, spaceId: t.space.id, result: 'Aguardando revisão' });
-      return { output: `Pronto: ${out.count} itens criados como rascunho no espaço "${t.space.name}" (id ${t.space.id}). A pessoa aplica ou revisa na barra do topo do canvas.`, summary: `Desenhou ${out.count} itens como rascunho em ${t.space.name}` };
+      return { output: `Pronto: ${out.count} itens criados como rascunho no espaço "${t.space.name}" (id ${t.space.id}). A pessoa aplica ou revisa na barra do topo do canvas.`, summary: `Desenhou ${conta(out.count, 'item', 'itens')} como rascunho em ${t.space.name}` };
     }
     case 'criar_elementos': {
       const t = target(args);
@@ -1179,7 +1182,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const m = metas(b);
       return {
         output: { criados: r.created.length, metas: { contatos_mes: Math.round(m.funil[1]), vendas_mes: Math.round(m.vendas), valor_dos_clientes: Math.round(m.receita), cac: Math.round(m.cac), retorno: Math.round(m.roas * 10) / 10 } },
-        summary: `Montou a estratégia de marketing (${r.created.length} elementos)`,
+        summary: `Montou a estratégia de marketing (${elementos(r.created.length)})`,
       };
     }
     case 'organizar': {
@@ -1197,7 +1200,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const nodes = t.board.nodes.map((n) => (pos[n.id] ? { ...n, position: { x: Math.round(pos[n.id].x - minX + x0), y: Math.round(pos[n.id].y - minY + y0) } } : n));
       save(t.key, { nodes, edges: rehandle(t.board.edges, nodes, ids) }, op.aoGravar);
       logAction(via, `Organizou ${pick.length} elementos`, t.space);
-      return { output: { organizados: pick.length, modo: mode }, summary: `Organizou ${pick.length} elementos (${mode})` };
+      return { output: { organizados: pick.length, modo: mode }, summary: `Organizou ${elementos(pick.length)} (${mode})` };
     }
     case 'editar_elementos': {
       const t = target(args);
@@ -1307,7 +1310,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
     case 'listar_arquivos': case 'ler_codigo': case 'buscar_codigo': case 'editar_codigo': case 'rodar_projeto': {
       let t = target(args);
       const p = projeto(t.board.nodes, args), alvo = alvoDaLeitura(t.key, p.node ? [p.node.id] : []); // o card do projeto é o lugar do código no quadro
-      if (name === 'listar_arquivos') { const itens = await codigo.listar(p.root, str(args.pasta) ?? '', via); return { output: { pasta_do_projeto: p.root, itens }, summary: `Listou ${itens.length} itens do projeto`, alvo }; }
+      if (name === 'listar_arquivos') { const itens = await codigo.listar(p.root, str(args.pasta) ?? '', via); return { output: { pasta_do_projeto: p.root, itens }, summary: `Listou ${conta(itens.length, 'item', 'itens')} do projeto`, alvo }; }
       if (name === 'ler_codigo') { const r = await codigo.ler(p.root, String(args.arquivo ?? ''), num(args.de_linha), num(args.ate_linha), via); return { output: r, summary: `Leu ${r.arquivo}`, alvo }; }
       if (name === 'buscar_codigo') { const r = await codigo.buscar(p.root, String(args.termo ?? ''), via); return { output: { resultados: r }, summary: `Buscou "${String(args.termo)}" (${r.length})`, alvo }; }
       if (name === 'editar_codigo') {
@@ -1413,7 +1416,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
         if (tab && !tab.thumb) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node!.id ? { ...n, data: { ...d, tabs: d.tabs.map((x, i) => (i === tabIx ? { ...x, thumb: r.file } : x)) } } : n)), edges: t.board.edges }, op.aoGravar);
       }
       const itens = r.itens.map((it) => ({ rotulo: it.rotulo, tipo: it.tipo, regiao: it.regiao, x: +((it.x + it.w / 2) / W).toFixed(3), y: +((it.y + it.h / 2) / H).toFixed(3), ...(it.valor ? { valor: it.valor } : {}), ...(it.desativado ? { desativado: true } : {}) }));
-      return { output: { titulo: r.titulo, url: r.url, itens, texto: r.texto ?? '' }, summary: `Leu ${itens.length} elementos de ${r.titulo || url}`, ...(t && node ? { alvo: alvoDaLeitura(t.key, [node.id]) } : {}) };
+      return { output: { titulo: r.titulo, url: r.url, itens, texto: r.texto ?? '' }, summary: `Leu ${elementos(itens.length)} de ${r.titulo || url}`, ...(t && node ? { alvo: alvoDaLeitura(t.key, [node.id]) } : {}) };
     }
     case 'explicar_tela': {
       const t = target(args);

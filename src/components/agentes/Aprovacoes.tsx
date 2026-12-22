@@ -36,7 +36,7 @@ export function PilhaAprovacoes({ trabalhos, novelos, acoes }: { trabalhos: Trab
   const reduce = useReducedMotion();
   const [aberto, setAberto] = useState(true);
   const topo = fila[0];
-  // Com a pilha à vista, o aviso grande não repete nenhum destes pedidos.
+  // Com a pilha à vista, o aviso da tela não repete nenhum destes pedidos.
   const pilha = useMostra(fila.flatMap((t) => [chavePede(t.id), chaveFaz(t.id)]));
   const n = (id: string) => novelos.find((x) => x.id === id);
   return (

@@ -93,7 +93,6 @@ import { LiveScreen } from './LiveScreen';
 import { ConfigPop, CtxMenu, kindLabel, nodeTitle, type CtxAction } from './CardMenu';
 import { PainelComentarios } from '../../components/agentes/PainelComentarios';
 import { MarcasComentarios } from '../../components/agentes/MarcasComentarios';
-import { CursoresNovelos } from '../../components/agentes/CursoresNovelos';
 import { EsqueletoQuadro, useDadosProntos } from '../../components/agentes/Esqueleto';
 import { useComentariosUI } from '../../data/comentariosStore';
 import { canGoLive, imageToWeb, newTab, useLiveView } from './web';
@@ -1951,7 +1950,6 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             </ViewportPortal>
           )}
           {!empty && !zen && <MapAndZoom phases={nodes.filter((n) => n.type === 'phase').length} />}
-          {view === 'mapa' && present == null && <CursoresNovelos chave={boardKey} />}
           {view === 'mapa' && present == null && !focus && <MarcasComentarios espaco={spaceId} onAbrir={(id) => useComentariosUI.getState().abrir(spaceId, { tipo: 'elemento', id, espaco: spaceId })} />}
           {view === 'mapa' && present == null && !focus && selected.length > 0 && !selected.some((n) => n.dragging) && (
             <NodeToolbar nodeId={selected.map((n) => n.id)} position={Position.Top} offset={14} isVisible>

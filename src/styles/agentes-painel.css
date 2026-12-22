@@ -359,6 +359,7 @@ html:has(.presenting) .ag-ilha-lugar { display: none; }
 .ag-ilha { overflow: hidden; border-radius: 22px; background: var(--solid-bg); color: var(--solid-fg); box-shadow: 0 10px 30px -6px rgb(0 0 0 / .34); }
 .ag-ilha.aberta { width: min(440px, calc(100vw - 24px)); }
 .ag-ilha-pilula { position: relative; display: flex; align-items: center; gap: 9px; max-width: min(460px, calc(100vw - 24px)); height: 42px; padding: 0 17px 0 8px; border: 0; background: none; color: inherit; font: 600 13.5px/18px var(--font); cursor: pointer; }
+.ag-ilha-mini { position: relative; flex: none; display: block; }
 .ag-ilha-txt { max-width: 340px; }
 .ag-ilha-mais { padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--solid-fg) 16%, transparent); font-size: 12px; }
 .ag-ilha-luz { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); animation: ag-pulsa 1.4s ease-in-out infinite; flex: none; }
@@ -409,12 +410,3 @@ html:has(.presenting) .ag-ilha-lugar { display: none; }
   .ag-faixa-linha > .ag-faixa-bt { order: 1; width: 100%; padding-left: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .ag-ilha-luz { animation: none; } .ag-ilha-lugar { transition: none; } }
-
-/* Cursores dos novelos no quadro (agent cursors) */
-.ag-cur { position: absolute; left: 0; top: 0; z-index: 1001; pointer-events: none; transform-origin: 0 0; transition: transform .45s var(--tr-ease-out); }
-.ag-cur-seta { display: block; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .25)); }
-.ag-cur-seta path { fill: var(--cor); stroke: #fff; stroke-width: 1.4; stroke-linejoin: round; }
-.ag-cur-nome { position: absolute; left: 14px; top: 16px; padding: 2px 8px; border-radius: 6px 99px 99px 99px; background: var(--cor); color: #fff; font: 600 11px var(--font); white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / .18); }
-.ag-cur-fala { position: absolute; left: 14px; top: 40px; width: max-content; max-width: 240px; padding: 6px 9px; border: 1.5px solid var(--cor); border-radius: 4px 12px 12px 12px; background: var(--surface); color: var(--text); font: 500 12px var(--font); box-shadow: 0 4px 14px rgb(0 0 0 / .1); }
-.ag-cur-caret { display: inline-block; width: 1.5px; height: 1em; margin-left: 1px; vertical-align: -2px; background: var(--cor); animation: ag-pulsa .9s steps(1) infinite; }
-@media (prefers-reduced-motion: reduce) { .ag-cur { transition: none; } .ag-cur-caret { animation: none; } }

@@ -5,12 +5,13 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 export const URL0 = process.env.VITE_URL ?? 'http://localhost:5174';
 
-export async function abrir(out) {
+/** `movimento: 'no-preference'` liga as animações; por padrão a tela abre com "reduzir movimento". */
+export async function abrir(out, { movimento = 'reduce', video } = {}) {
 const c = { n: 0, erros: [] };
 const { erros } = c;
 const ok = (x, m) => { c.n++; if (!x) { erros.push(m); console.log('  ✗', m); } };
 const b = await chromium.launch();
-const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: out ? 2 : 1, reducedMotion: 'reduce' });
+const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: out ? 2 : 1, reducedMotion: movimento, ...(video ? { recordVideo: { dir: video, size: { width: 1600, height: 950 } } } : {}) });
 ctx.setDefaultTimeout(40000);
 const p = await ctx.newPage();
 p.on('pageerror', (e) => erros.push('página: ' + e.message));

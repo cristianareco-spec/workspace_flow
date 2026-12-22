@@ -34,7 +34,7 @@ import '../../styles/tear.css';
 /** Topo, rodapé e respiro, fora das faixas; e a coluna da malha, fora do tear. */
 const FORA = 246, MALHA = 236;
 
-/** Abaixo deste zoom a pergunta fica pequena demais para ler, e o aviso grande assume. */
+/** Abaixo deste zoom a pergunta fica pequena demais para ler, e o aviso da tela assume. */
 const daParaLer = (s: ViewportStore) => s.transform[2] >= 0.6;
 
 export const MutiraoNode = memo(function MutiraoNode({ id, data, selected }: P<{ trabalho?: string; /** Para qual plano o card já cresceu. */ coube?: string }>) {

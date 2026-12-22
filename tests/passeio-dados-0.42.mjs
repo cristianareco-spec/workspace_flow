@@ -2,7 +2,7 @@
 import { contratar } from '../src/data/novelos.ts';
 import { criarMutirao } from '../src/data/mutirao.ts';
 import {
-  alvoDaGravacao, alvoDaLeitura, assento, curva, destino, duracao, espalhar, FICA, juntarAlvo, MAX_NOS, PARADA, ponto, quemAnda, solta, trecho, voltasDaBola,
+  alvoDaGravacao, alvoDaLeitura, arrumaFalas, assento, curva, destino, duracao, espalhar, FICA, juntarAlvo, MAX_NOS, PARADA, ponto, quemAnda, solta, trecho, voltasDaBola,
 } from '../src/data/passeio.ts';
 
 let n = 0, ruim = 0;
@@ -52,6 +52,10 @@ const fez = (at, alvo, texto = 'Fez algo') => ({ at, tipo: 'ferramenta', texto, 
   ok(q.length === 1 && q[0].novelo === 'z' && q[0].trabalho === '1', 'só quem tem trabalho aberto');
   igual(q[0].passo, { at: T0 + 5, texto: 'Leu a', alvo: { quadro: 'eq', nos: ['a'], fez: 'leu' } }, 'o último passo que aconteceu em algum lugar; pensar não tem lugar');
   igual(q[0].quadro, 'eq', 'o quadro do passo');
+  // Depois do lugar, fez outra coisa em lugar nenhum: aquela leitura já passou.
+  const outra = (tipo) => quemAnda([trab('1', 'z', { passos: [fez(T0 + 5, { quadro: 'eq', nos: ['a'], fez: 'leu' }), { at: T0 + 6, tipo: 'pensou', texto: 'hum' }, { at: T0 + 9, tipo, texto: 'x' }, { at: T0 + 12, tipo: 'ferramenta', texto: 'y' }] })])[0].passo;
+  ok(['perguntou', 'ferramenta', 'erro', 'negado', 'recusado'].every((x) => outra(x).ate === T0 + 9), 'sabe quando ele passou a fazer outra coisa: a primeira depois do lugar');
+  ok(q[0].passo.ate === undefined, 'só pensar não encerra o que ele estava fazendo');
   const m = criarMutirao({ objetivo: 'x', lider: 'z', participantes: ['z', 'p'] });
   igual(quemAnda([trab('r', 'z', { mutirao: m })]).length, 0, 'quem lidera e só espera a turma não anda');
   const r = quemAnda([trab('r', 'z', { mutirao: m, status: 'esperando', pergunta: { texto: 'Aprova?', ferramenta: 'aprovar_plano', em: T0 + 7 } })]);
@@ -75,12 +79,25 @@ const fez = (at, alvo, texto = 'Fez algo') => ({ at, tipo: 'ferramenta', texto, 
   const a = (alvo, x = {}) => ({ novelo: 'z', trabalho: '1', quadro: alvo?.quadro ?? 'eq', ...(alvo ? { passo: { at: T0, texto: 'x', alvo } } : {}), ...x });
   const leu3 = a({ quadro: 'eq', nos: ['a', 'b', 'c'], fez: 'leu' });
   const em = (d) => (d.em === 'no' ? d.no : d.em);
-  igual([0, PARADA, PARADA * 2, PARADA * 3 - 1].map((t) => em(destino(leu3, cena(), T0 + t))), ['a', 'b', 'c', 'c'], 'passa por cada elemento que leu, na ordem');
+  const rota = (x, c = cena()) => [0, PARADA, PARADA * 2, PARADA * 3 - 1].map((t) => em(destino(x, c, T0 + t)));
+  const r0 = rota(leu3), roda = ['a', 'b', 'c', 'a', 'b'].slice('abc'.indexOf(r0[0])).slice(0, 3);
+  igual(r0, [...roda, roda[2]], 'passa por cada elemento que leu, na ordem, uma vez');
+  ok(new Set(['z', 'p', 'nz', 'np', 'nl', 'x1'].map((novelo) => rota({ ...leu3, novelo })[0])).size > 1, 'dois que leram o mesmo não andam colados: cada um começa por um lado');
+  igual(rota(a({ quadro: 'eq', nos: ['a', 'b', 'c'], fez: 'ligou' })), ['a', 'b', 'c', 'c'], 'quem ligou vai de ponta a ponta, sempre na ordem');
+  igual(rota(a({ quadro: 'eq', nos: ['a', 'b', 'c'], fez: 'criou' })), ['a', 'b', 'c', 'c'], 'e quem criou também');
   igual(em(destino(leu3, cena(), T0 + PARADA * 3 + FICA.leu + 1)), 'casa', 'leu tudo: volta para casa pensar');
-  igual(em(destino(leu3, cena({ casa: false }), T0 + 1e6)), 'c', 'sem casa à vista: fica onde parou');
+  igual(em(destino(leu3, cena({ casa: false }), T0 + 1e6)), roda[2], 'sem casa à vista: fica onde parou');
   const criou = a({ quadro: 'eq', nos: ['a'], fez: 'criou' });
   ok(FICA.fez > FICA.leu && em(destino(criou, cena(), T0 + PARADA + FICA.leu + 1)) === 'a', 'quem mudou algo fica mais tempo ao lado do que fez');
   igual(em(destino(criou, cena(), T0 + PARADA + FICA.fez + 1)), 'casa', 'e depois volta');
+  // Leu, pediu licença para apagar, apagou: não volta a passear pelo que tinha lido antes.
+  const foi = (ate) => { const x = structuredClone(leu3); x.passo.ate = ate; return x; };
+  igual(em(destino(foi(T0 + PARADA + 200), cena(), T0 + PARADA + 100)), roda[1], 'até lá, segue o passeio');
+  igual(em(destino(foi(T0 + PARADA + 200), cena(), T0 + PARADA + 201)), 'casa', 'passou a fazer outra coisa: larga o passeio e volta');
+  igual(em(destino(foi(T0 + PARADA + 200), cena({ casa: false }), T0 + PARADA + 201)), 'pilula', 'sem casa à vista: pílula');
+  igual(em(destino(foi(T0 + 30), cena(), T0 + 40)), roda[0], 'duas ferramentas coladas: a encostada ainda aparece inteira');
+  igual(em(destino(foi(T0 + 30), cena(), T0 + PARADA + 1)), 'casa', 'e só uma');
+  igual(destino(foi(T0 + 30), cena({ tela: 'espacos', quadro: undefined, casa: false }), T0 + 1e6), { em: 'espaco', id: 'eq' }, 'em Espaços, continua no espaço em que trabalha');
   // Só anda para o que a pessoa está vendo.
   igual(em(destino(leu3, cena({ ve: (x) => (x === 'b' ? 'dentro' : 'fora') }), T0)), 'b', 'vai direto ao que está à vista');
   igual(em(destino(leu3, cena({ ve: () => 'fora' }), T0)), 'casa', 'nada à vista e a casa à vista: não sai de casa');
@@ -109,7 +126,7 @@ const fez = (at, alvo, texto = 'Fez algo') => ({ at, tipo: 'ferramenta', texto, 
   igual(em(destino(a(undefined), cena(), T0)), 'casa', 'ainda não fez nada: em casa');
   igual(em(destino(a({ quadro: 'eq', fez: 'leu' }), cena({ casa: false }), T0)), 'pilula', 'leu um quadro vazio: pílula');
   // O relógio do computador voltou, ou o passo veio "do futuro": não quebra.
-  igual(em(destino(leu3, cena(), T0 - 5000)), 'a', 'hora para trás: primeira parada');
+  igual(em(destino(leu3, cena(), T0 - 5000)), roda[0], 'hora para trás: primeira parada');
 }
 
 /* ---------- O caminho ---------- */
@@ -143,8 +160,8 @@ const fez = (at, alvo, texto = 'Fez algo') => ({ at, tipo: 'ferramenta', texto, 
   const el = { x: 400, y: 300, w: 300, h: 160 };
   const s = assento(el, area, 0, tam);
   ok(s.p[0] > 600 && s.p[0] < 700 && s.p[1] >= 300 && s.p[1] <= 312 && s.fora == null, 'na borda de cima, à direita, com os pés no elemento');
-  const s2 = assento(el, area, 1, tam), s3 = assento(el, area, 2, tam);
-  ok(s.p[0] - s2.p[0] > 30 && s2.p[0] - s3.p[0] > 30 && s2.p[1] === s.p[1], 'dois no mesmo lugar ficam lado a lado');
+  const [s1, s2, s3] = [0, 1, 2].map((i) => assento(el, area, i, tam, 3));
+  ok(s1.p[0] === s.p[0] && s1.p[0] - s2.p[0] > 30 && s2.p[0] - s3.p[0] > 30 && s2.p[1] === s.p[1], 'três no mesmo lugar ficam lado a lado, e quem já estava ali não sai do lugar');
   const alto = assento({ x: 400, y: -200, w: 300, h: 600 }, area, 0, tam);
   ok(alto.p[1] >= area.y + tam * 0.86, 'elemento que passa do topo: ele fica inteiro na tela');
   const largo = assento({ x: -500, y: 300, w: 3000, h: 400 }, area, 0, tam);
@@ -155,9 +172,43 @@ const fez = (at, alvo, texto = 'Fez algo') => ({ at, tipo: 'ferramenta', texto, 
   ok(fora.p[0] <= area.x + area.w && fora.p[0] > 1500 && fora.fora != null && Math.abs(fora.fora) < 25, 'elemento à direita da tela: na beira direita, apontando para lá');
   const acima = assento({ x: 700, y: -900, w: 300, h: 160 }, area, 0, tam);
   ok(acima.p[1] < 140 && acima.fora < -60 && acima.fora > -120, 'elemento acima: na beira de cima, apontando para cima');
-  ok(assento(el, area, 0, tam).lado === 'd' && assento({ ...el, x: 1250 }, area, 0, tam).lado === 'e', 'a fala vai para o lado em que cabe');
-  const cheio = Array.from({ length: 6 }, (_, i) => assento({ x: 400, y: 300, w: 120, h: 80 }, area, i, tam).p[0]);
-  ok(cheio.every((x) => x >= area.x + tam / 2) && new Set(cheio).size === 6, 'muitos num elemento estreito: nenhum em cima do outro, nenhum fora da tela');
+  const fila = (e, n) => Array.from({ length: n }, (_, i) => assento(e, area, i, tam, n).p[0]), separados = (l) => l.every((x, i) => x >= area.x + tam / 2 && x <= area.x + area.w - tam / 2 && (!i || l[i - 1] - x > tam * 0.6));
+  const estreito = fila({ x: 400, y: 300, w: 120, h: 80 }, 4);
+  ok(separados(estreito), 'quatro num elemento estreito: nenhum em cima do outro, nenhum fora da tela');
+  perto((estreito[0] + estreito[3]) / 2, 460, 'e a fila fica no meio dele', 1);
+  ok(separados(fila({ x: -200, y: 300, w: 240, h: 80 }, 4)), 'elemento na beira esquerda: a fila inteira anda para dentro da tela');
+  ok(separados(fila({ x: 1590, y: 300, w: 240, h: 80 }, 4)), 'na beira direita também');
+}
+
+/* ---------- Para que lado cada um fala ---------- */
+{
+  const area = { x: 0, y: 0, w: 1200, h: 800 }, tam = 62, q = (x, y = 300, mais = {}) => ({ p: [x, y], tam, limite: area, ...mais }), falas = (...l) => arrumaFalas(l), so = (l) => l.map((f) => f.lado + (f.larg ? '' : '0')).join(' ');
+  const um = falas(q(300))[0];
+  ok(um.lado === 'd' && um.larg === 230, 'sozinho: fala para a direita, com a largura toda');
+  const beira = falas(q(1100))[0];
+  ok(beira.lado === 'e' && beira.larg === 230, 'perto da beira direita: fala para a esquerda');
+  igual(so(falas(q(300), q(254))), 'd e', 'dois lado a lado: cada um fala para fora, sem cobrir o rosto do outro');
+  igual(so(falas(q(254), q(300))), 'e d', 'tanto faz quem chegou primeiro');
+  igual(so(falas(q(346), q(300), q(254))), 'd d0 e', 'três: quem ficou no meio não fala');
+  igual(so(falas(q(1160), q(1114))), 'd0 e', 'dois na beira direita: quem não tem lado livre fica quieto, o outro fala');
+  igual(so(falas(q(300, 300), q(254, 420))), 'd d', 'um bem acima do outro: não se atrapalham');
+  const viz = falas(q(400), q(560));
+  ok(viz[0].lado === 'e' && viz[1].lado === 'd', 'vizinho perto, à direita: a fala vai para o lado livre');
+  const face = falas(q(300), q(700));
+  ok(face[0].lado === 'd' && face[1].lado === 'd', 'com espaço para os dois, cada um fala para a direita');
+  const meio = falas(q(300, 300), q(500, 300), q(300, 330));
+  ok(meio.every((f) => f.larg >= 0), 'nunca devolve largura negativa');
+  // Duas falas também não se cobrem: a de um vai para a direita e a do outro, à direita dele, não pode voltar por cima.
+  const caixa = (a, f) => { const x = f.lado === 'd' ? a.p[0] + 33 : a.p[0] - 33 - f.larg; return [x, x + f.larg]; };
+  for (const [a, b] of [[300, 560], [300, 600], [200, 640], [900, 1150], [40, 90]]) {
+    const [f, g] = falas(q(a), q(b)), [m, n2] = [caixa(q(a), f), caixa(q(b), g)];
+    ok(!f.larg || !g.larg || m[1] <= n2[0] + 1 || n2[1] <= m[0] + 1, `as falas de ${a} e ${b} não se cobrem (${m} e ${n2})`);
+    ok(!f.larg || m[1] <= b - tam / 2 + 1 || m[0] >= b + tam / 2 - 1, `a fala de ${a} não cobre o rosto de ${b} (${m})`);
+  }
+  // Na lista de espaços o limite é o card: a fala nunca passa para o card do lado.
+  const card = falas(q(255, 200, { limite: { x: 0, y: 0, w: 300, h: 240 } }))[0];
+  ok(card.lado === 'e' && card.larg <= 255 - 33 && card.larg > 180, `dentro de um card estreito, usa só o espaço do card (${card.larg})`);
+  igual(falas(q(40, 200, { limite: { x: 0, y: 0, w: 90, h: 240 } }))[0].larg, 0, 'sem espaço nem para o nome: não fala');
 }
 
 console.log(ruim ? `${ruim} de ${n} falharam` : `passeio-dados: ${n} verificações ok`);

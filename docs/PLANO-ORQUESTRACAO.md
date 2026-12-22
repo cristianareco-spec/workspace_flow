@@ -214,7 +214,7 @@ Nada anda na tela sem ter acontecido: os bichos, os nós e a malha seguem o regi
 
 ### Avisos que pedem a sua resposta
 
-- Ficam **embaixo e no meio**, grandes, longe do botão de fechar. Nunca cobrem a barra de ferramentas, nem as opções dela, nem o "Desfazer".
+- Ficam **embaixo e no meio**, longe do botão de fechar. São uma faixa fina (58 px): quem pergunta, o que quer e os botões. O resto do pedido só aparece se você abrir. Nunca cobrem a barra de ferramentas, nem as opções dela, nem o "Desfazer".
 - **Uma pergunta por vez**, na ordem em que chegaram, com "1 de 2" quando há mais. Duas perguntas do mesmo trabalho são duas.
 - Se o card já mostra a pergunta, o aviso não repete. Se o card sai da tela, fica pequeno demais para ler ou some atrás de outra tela (Cronograma, 3D, um card aberto), o aviso volta.
 - "Deixar para depois" recolhe o aviso numa pílula com a contagem. Uma pergunta nova do mesmo novelo abre de novo.
@@ -222,6 +222,27 @@ Nada anda na tela sem ter acontecido: os bichos, os nós e a malha seguem o regi
 - A entrega conta **como terminou de verdade**: deu certo, ficou pela metade ou falhou, com o motivo.
 - A entrega que mudou o quadro aberto ganha a barra "Entrega para revisar", no mesmo lugar.
 - Somem enquanto você apresenta e voltam depois.
+
+### Os novelos andando
+
+Quem trabalha sai do próprio card, vira uma bola de lã, rola até o que está lendo ou mudando, senta na borda e conta o que fez. Quando precisa de você, corre até o aviso. Quando acaba, volta para casa.
+
+- **Nada é encenado.** O destino vem do passo gravado pelo motor (`Passo.alvo`: o que a ferramenta leu, criou, mudou ou ligou), da pergunta aberta ou do fim do trabalho. Sem isso, ele fica em casa.
+- **Um corpo só.** Enquanto anda, o lugar dele no card, na pílula e no aviso fica vago.
+- **Não atrapalha.** Não recebe clique, fica quase transparente perto do ponteiro, some atrás de janelas e menus e não aparece enquanto você apresenta. Nenhum card muda de tamanho nem de desenho.
+- **Não vira confusão.** No máximo quatro andam ao mesmo tempo; no modo leve, dois, em desenho simples. Leu muita coisa de uma vez: passa por três. Dois no mesmo elemento sentam lado a lado, e cada um fala para fora, sem cobrir o outro.
+- **Menos movimento** (ajuste do sistema): ele não rola, só some de um lugar e aparece no outro.
+- Na lista de Espaços, senta no card do espaço em que trabalha. Na tela Novelos ninguém passeia: todos já estão lá.
+
+| Peça | O que faz |
+|---|---|
+| `src/data/passeio.ts` | para onde ir, por qual caminho, onde sentar e para que lado falar (só regras, com teste) |
+| `src/components/passeio/cena.ts` | lê a tela: onde está cada elemento, a casa, o aviso e a pílula |
+| `src/components/passeio/ator.ts` | o laço que move todos: pensa, mede e só depois desenha |
+| `src/components/passeio/Passeio.tsx`, `Porteiro.tsx` | os desenhos; só carregam quando alguém começa a trabalhar |
+| `src/components/passeio/loja.ts` | quem saiu de casa, para o lugar no card ficar vago |
+
+Um elemento que mostra o novelo parado usa `data-casa`, `data-mini-de` ou `data-aviso-de` com o id dele, mais a classe `ps-vago` quando `useVago(id)`.
 
 ### Clique que não decide sem você ver
 

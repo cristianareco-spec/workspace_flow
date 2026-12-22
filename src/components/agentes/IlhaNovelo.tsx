@@ -20,6 +20,7 @@ import { comoTerminou, familia, perguntasAbertas, resumoDoFecho, tipoDoPasso, ty
 import { botoesDaPergunta, idsPrevia, liberaAteOFim, resumir, RISCO, type Novelo, type Trabalho } from '../../data/novelos';
 import { faixaDaEntrega, faixaDaPergunta } from '../../data/faixa';
 import { notify } from '../Notice';
+import { usePasseio, useVago } from '../passeio/loja';
 import { enderecoDoNo, irAoTrabalho } from '../tear/lugar';
 import { chaveFaz, chavePede, estaAVista, useAVista, useQuadroAberto, useQuadroNaFrente } from './aVista';
 import { corDe, hora, HUMOR_DO_FECHO, ICONE_EVENTO, Mini } from './comum';
@@ -103,7 +104,7 @@ export function IlhaNovelo() {
         {modo === 'depois' && (
           <motion.div key="depois" className="ag-ilha espera" initial={calmo ? false : { opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}>
             <button className="ag-ilha-pilula" onClick={() => setDepois([])} aria-label={`${chamado}. Abrir.`}>
-              <Mini n={nome(fila[0].t.novelo)} tam={28} />
+              <NaPilula n={nome(fila[0].t.novelo)} tam={28} />
               <span className="ag-ilha-txt">{chamado}</span>
               <Ponto jeito="pulsa" tam={9} />
             </button>
@@ -117,7 +118,7 @@ export function IlhaNovelo() {
 /** O clique só vale no aviso que a pessoa está vendo: nem enquanto ele sobe, quase invisível, nem depois que ela decidiu. */
 function useClique() {
   const { presa, segura } = useTrava(''), fica = useIsPresent();
-  return { onClickCapture: segura, pointerEvents: presa || !fica ? 'none' as const : 'auto' as const };
+  return { onClickCapture: segura, pointerEvents: presa || !fica ? 'none' as const : 'auto' as const, fica };
 }
 
 /**
@@ -130,7 +131,9 @@ type PropsFaixa = {
   fechar: () => void; /** Até dois, o principal por último. */ children: ReactNode;
 };
 function Faixa({ jeito, n, humor, diz, titulo, sub, mais, fila, fechar, children }: PropsFaixa) {
-  const calmo = useReducedMotion(), pilha = !!fila && fila[1] > 1, { onClickCapture, pointerEvents } = useClique();
+  const calmo = useReducedMotion(), pilha = !!fila && fila[1] > 1, { onClickCapture, pointerEvents, fica } = useClique();
+  // Ele pode estar vindo pela tela até aqui: a pelúcia do aviso espera ele chegar, senão seriam dois.
+  const vem = usePasseio((s) => !!n && !!s.vem[n.id]), vago = useVago(n?.id);
   const [aberta, setAberta] = useState(false), eu = useId();
   return (
     // Entra um instante depois: se o card dela já estiver à vista, este aviso nem chega a aparecer.
@@ -147,7 +150,7 @@ function Faixa({ jeito, n, humor, diz, titulo, sub, mais, fila, fechar, children
       </AnimatePresence>
       <div className="ag-faixa-linha">
         {n && (
-          <motion.span className="ag-faixa-bicho" data-aviso-de={n.id} initial={calmo ? false : { y: 46, rotate: -18 }} animate={{ y: 0, rotate: 0 }} transition={calmo ? { duration: 0 } : { type: 'spring', stiffness: 240, damping: 12, delay: 0.38 }}>
+          <motion.span className={`ag-faixa-bicho${vem ? ' ps-espera' : vago ? ' ps-vago' : ''}`} data-aviso-de={n.id} data-indo={fica ? undefined : ''} initial={calmo ? false : { y: 46, rotate: -18 }} animate={{ y: 0, rotate: 0 }} transition={calmo ? { duration: 0 } : { type: 'spring', stiffness: 240, damping: 12, delay: 0.38 }}>
             <NoveloAvatar a={n.avatar} tam={BICHO} humor={humor} titulo={n.nome} />
           </motion.span>
         )}
@@ -238,6 +241,12 @@ function Revisar({ t, fam, novelos, de, passou, ir, fechar }: PropsRevisar) {
   );
 }
 
+/** A miniatura dele na pílula. Se ele saiu andando pela tela, fica só o lugar. */
+function NaPilula({ n, tam }: { n?: Novelo; tam: number }) {
+  const vago = useVago(n?.id);
+  return <span className={`ag-ilha-mini${vago ? ' ps-vago' : ''}`} data-mini-de={n?.id} style={{ width: tam, height: tam, '--cor': corDe(n) } as CSSProperties}><Mini n={n} tam={tam} /></span>;
+}
+
 type PropsAndando = { t: Trabalho; n?: Novelo; trabalhos: Trabalho[]; mais: number; aberta: boolean; setAberta: (f: (v: boolean) => boolean) => void; ver: () => void; acompanhar: () => void };
 function Andando({ t, n, trabalhos, mais, aberta, setAberta, ver, acompanhar }: PropsAndando) {
   const calmo = useReducedMotion();
@@ -260,7 +269,7 @@ function Andando({ t, n, trabalhos, mais, aberta, setAberta, ver, acompanhar }: 
         </motion.div>
       )}
       <motion.button layout="position" className="ag-ilha-pilula" onClick={() => setAberta((v) => !v)} aria-expanded={aberta} aria-label={`${n?.nome ?? 'Novelo'}: ${frase}`}>
-        <Mini n={n} tam={26} />
+        <NaPilula n={n} tam={26} />
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span key={ultimo?.at ?? t.status} className="ag-ilha-txt ell" initial={calmo ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={calmo ? undefined : { opacity: 0, y: -8 }}>{frase}</motion.span>
         </AnimatePresence>

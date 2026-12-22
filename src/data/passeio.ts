@@ -47,8 +47,8 @@ export function juntarAlvo(a: Alvo | undefined, b: Alvo | undefined): Alvo | und
 /* ---------- Quem anda ---------- */
 export type Andante = {
   novelo: string; trabalho: string; quadro: string;
-  /** O último passo que aconteceu em algum lugar. */
-  passo?: { at: number; texto: string; alvo: Alvo };
+  /** O último passo que aconteceu em algum lugar. `ate`: quando ele passou a fazer outra coisa, em lugar nenhum (pediu licença, apagou, pesquisou). */
+  passo?: { at: number; texto: string; alvo: Alvo; ate?: number };
   /** Precisa da pessoa: quando a pergunta nasceu. */
   pede?: number;
 };
@@ -64,8 +64,12 @@ export function quemAnda(todos: Trabalho[], max = 4): Andante[] {
     if (t.status !== 'rodando' && t.status !== 'esperando') continue;
     const pede = t.status === 'esperando' && t.pergunta ? t.pergunta.em ?? t.inicio : undefined;
     if (t.mutirao && pede == null) continue;
-    let passo: Andante['passo'];
-    for (let i = t.passos.length - 1; i >= 0 && !passo; i--) { const p = t.passos[i]; if (alvoBom(p.alvo)) passo = { at: p.at, texto: p.texto, alvo: p.alvo }; }
+    let passo: Andante['passo'], ate: number | undefined;
+    for (let i = t.passos.length - 1; i >= 0 && !passo; i--) {
+      const p = t.passos[i];
+      if (alvoBom(p.alvo)) passo = { at: p.at, texto: p.texto, alvo: p.alvo, ...(ate != null ? { ate } : {}) };
+      else if (p.tipo !== 'pensou') ate = p.at;
+    }
     const novo = { novelo: t.novelo, trabalho: t.id, quadro: passo?.alvo.quadro ?? t.espaco, ...(passo ? { passo } : {}), ...(pede != null ? { pede } : {}), em: passo?.at ?? t.inicio };
     const ja = por.get(t.novelo);
     if (!ja || (novo.pede != null && ja.pede == null) || ((novo.pede == null) === (ja.pede == null) && novo.em > ja.em)) por.set(t.novelo, novo);
@@ -74,12 +78,15 @@ export function quemAnda(todos: Trabalho[], max = 4): Andante[] {
 }
 
 /* ---------- Para onde vai ---------- */
-/** Cada parada: dá tempo de rolar até ali e encostar. */
-export const PARADA = 1250;
+/** Cada parada: dá tempo de rolar até ali, abrir e olhar um pouco. */
+export const PARADA = 1700;
 /** Depois da última parada: quem leu volta para casa pensar, quem mudou fica mais um pouco ao lado do que fez. */
 export const FICA = { leu: 2600, fez: 5200 } as const;
 /** Leu muita coisa de uma vez: passa por três delas, não por tudo. */
 const MAX_PARADAS = 3;
+/** Dois que leram as mesmas coisas começam por lados diferentes, em vez de andar em fila colados. */
+const comeca = (id: string, n: number) => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return n ? h % n : 0; };
+const gira = <T>(l: T[], k: number) => [...l.slice(k), ...l.slice(0, k)];
 
 export type Destino =
   | { em: 'aviso' | 'casa' | 'pilula' | 'nada' }
@@ -105,10 +112,14 @@ export function destino(a: Andante, c: Cena, agora: number): Destino {
   if (c.tela === 'espacos') { const id = a.quadro.split('~')[0]; return c.espaco(id) ? { em: 'espaco', id } : perto; }
   const p = a.passo;
   if (c.tela !== 'quadro' || !p || p.alvo.quadro !== c.quadro) return perto;
-  const nos = p.alvo.nos ?? [], dentro = espalhar(nos.filter((id) => c.ve(id) === 'dentro'), p.alvo.fez === 'ligou' ? MAX_NOS : MAX_PARADAS);
+  // Já está fazendo outra coisa: não volta a passear pelo que leu ou mudou antes. A encostada que começou aparece inteira.
+  if (p.ate != null && agora >= Math.max(p.ate, p.at + PARADA)) return perto;
+  const nos = p.alvo.nos ?? [], leu = p.alvo.fez === 'leu';
+  let dentro = espalhar(nos.filter((id) => c.ve(id) === 'dentro'), p.alvo.fez === 'ligou' ? MAX_NOS : MAX_PARADAS);
+  if (leu) dentro = gira(dentro, comeca(a.novelo, dentro.length));
   if (dentro.length) {
     const passou = Math.max(0, agora - p.at), i = Math.min(dentro.length - 1, Math.floor(passou / PARADA));
-    if (c.casa && passou > dentro.length * PARADA + (p.alvo.fez === 'leu' ? FICA.leu : FICA.fez)) return { em: 'casa' };
+    if (c.casa && passou > dentro.length * PARADA + (leu ? FICA.leu : FICA.fez)) return { em: 'casa' };
     return { em: 'no', no: dentro[i], fez: p.alvo.fez, vez: `${p.at}:${i}` };
   }
   // Mexe no que está fora da vista: em casa, se der para ver a casa; senão na beira da tela, virado para lá.
@@ -139,16 +150,39 @@ export const voltasDaBola = (dx: number, raio: number, dist = Math.abs(dx)) => (
 
 /* ---------- Onde senta ---------- */
 export type Caixa = { x: number; y: number; w: number; h: number };
-export type Assento = { /** Onde ficam os pés. */ p: P; /** Elemento fora da tela: para que lado ele está, em graus (0 = direita, 90 = baixo). */ fora?: number; /** De que lado cabe a fala. */ lado: 'd' | 'e' };
-/** Na borda de cima do elemento, à direita, com os pés um pouco para dentro. `i`: quantos já estão sentados ali. */
-export function assento(el: Caixa, area: Caixa, i: number, tam: number): Assento {
+export type Assento = { /** Onde ficam os pés. */ p: P; /** Elemento fora da tela: para que lado ele está, em graus (0 = direita, 90 = baixo). */ fora?: number };
+/** Na borda de cima do elemento, à direita, com os pés um pouco para dentro. Quem divide o lugar senta em fila: `i` é a vez dele, da direita para a esquerda, e `n` quantos são. */
+export function assento(el: Caixa, area: Caixa, i: number, tam: number, n = i + 1): Assento {
   const x0 = Math.max(el.x, area.x), x1 = Math.min(el.x + el.w, area.x + area.w), y0 = Math.max(el.y, area.y), y1 = Math.min(el.y + el.h, area.y + area.h);
-  const dentro = x1 > x0 && y1 > y0, passo = tam * 0.74;
-  let x = dentro ? (x1 - x0 < tam * 1.7 ? (x0 + x1) / 2 : x1 - 12 - tam / 2) : el.x + el.w / 2;
-  x = entre(x, area.x + tam / 2 + 4, area.x + area.w - tam / 2 - 4) - i * passo;
-  // Não cabe mais nenhum à esquerda: a fila continua para o outro lado.
-  if (x < area.x + tam / 2) x = area.x + tam / 2 + 4 + i * passo * 0.5;
+  const dentro = x1 > x0 && y1 > y0, passo = tam * 0.74, fila = (n - 1) * passo;
+  // Elemento estreito para a fila: ela fica no meio dele. Na beira da tela, a fila inteira anda para dentro.
+  let x = dentro ? (x1 - x0 < Math.max(tam * 1.7, fila + tam + 24) ? (x0 + x1 + fila) / 2 : x1 - 12 - tam / 2) : el.x + el.w / 2;
+  x = entre(x, area.x + tam / 2 + 4 + fila, area.x + area.w - tam / 2 - 4) - i * passo;
   const y = entre(dentro ? el.y + 8 : el.y + el.h / 2, area.y + tam * 0.9 + 4, area.y + area.h - 8);
-  const lado = x + tam / 2 + 236 > area.x + area.w ? 'e' : 'd';
-  return dentro ? { p: [x, y], lado } : { p: [x, y], lado, fora: (Math.atan2(el.y + el.h / 2 - (y - tam / 2), el.x + el.w / 2 - x) * 180) / Math.PI };
+  return dentro ? { p: [x, y] } : { p: [x, y], fora: (Math.atan2(el.y + el.h / 2 - (y - tam / 2), el.x + el.w / 2 - x) * 180) / Math.PI };
+}
+
+/* ---------- Para que lado fala ---------- */
+/** Largura da etiqueta, em px: a maior, a menor em que uma frase se lê bem e a menor em que cabe um nome. */
+export const ETIQUETA = { toda: 230, frase: 140, nome: 60 } as const;
+/** Do meio dele até onde a etiqueta começa, a altura dela (com duas linhas) e quanto ela fica acima dos pés. */
+const AFASTA = 33, ALTURA = 62, SOBE = 14;
+export type Falante = { p: P; tam: number; /** A etiqueta não passa daqui: a parte livre da tela ou, na lista, o card do espaço. */ limite: Caixa; sobe?: number };
+export type Fala = { lado: 'd' | 'e'; /** 0: não há lugar, ele fica quieto. */ larg: number };
+/** Para que lado cada um fala, e com que largura, sem cobrir o rosto nem a fala de ninguém. */
+export function arrumaFalas(l: Falante[]): Fala[] {
+  const rostos = l.map(({ p, tam }): Caixa => ({ x: p[0] - tam / 2, y: p[1] - tam * 0.88, w: tam, h: tam })), falas: Caixa[] = [];
+  return l.map(({ p, limite, sobe = SOBE }, eu) => {
+    const y = p[1] - sobe - ALTURA, perto = [...rostos.filter((_, i) => i !== eu), ...falas].filter((o) => o.y < y + ALTURA && o.y + o.h > y);
+    const cabe = (dir: boolean) => {
+      const x = p[0] + (dir ? AFASTA : -AFASTA);
+      let v = dir ? limite.x + limite.w - x : x - limite.x;
+      for (const o of perto) if (dir ? o.x + o.w > x : o.x < x) v = Math.min(v, dir ? o.x - x : x - o.x - o.w);
+      // De 8 em 8: a frase não fica se arrumando de novo a cada pixel que o vizinho anda.
+      return v >= ETIQUETA.toda ? ETIQUETA.toda : v >= ETIQUETA.nome ? Math.floor(v / 8) * 8 : 0;
+    };
+    const d = cabe(true), e = cabe(false), larg = Math.max(d, e), lado = d >= e ? 'd' : 'e';
+    if (larg) falas.push({ x: lado === 'd' ? p[0] + AFASTA : p[0] - AFASTA - larg, y, w: larg, h: ALTURA });
+    return { lado, larg };
+  });
 }

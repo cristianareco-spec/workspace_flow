@@ -142,7 +142,7 @@ function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
   const isTrail = s.kind === 'Trilha';
   const to = isTrail ? `/espacos/${s.id}?view=trilha` : `/espacos/${s.id}`;
   return (
-    <Link className={`card sp${s.arquivado ? ' arq' : ''}`} to={to}>
+    <Link className={`card sp${s.arquivado ? ' arq' : ''}`} to={to} data-espaco={s.id}>
       {pode && (
         <span className="sp-acoes" ref={caixa}>
           <button className="btn g i sm" aria-label={`Ações de ${s.name}`} aria-haspopup="menu" aria-expanded={menu} title="Arquivar ou excluir" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMenu((v) => !v); }}><Icon name="more" /></button>

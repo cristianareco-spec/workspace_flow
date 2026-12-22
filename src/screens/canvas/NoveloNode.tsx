@@ -3,7 +3,7 @@
  * responde quando ele pergunta (apagar, código, mudança depois de ler conteúdo de fora) e,
  * no fim, aprova ou desfaz tudo o que ele fez. O card só guarda qual novelo é; o resto fica no store.
  */
-import { memo, useMemo, useState, type HTMLAttributes } from 'react';
+import { memo, useMemo, useState, type CSSProperties, type HTMLAttributes } from 'react';
 import { useReactFlow, useViewportStore, type ViewportStore } from '@xyflow/react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui';
@@ -21,6 +21,8 @@ import { Ports, Resizer, useBorn, type P } from './nodes';
 import { abasDoTrabalho, abaValida, NOME_ABA, TAMANHO_ABA, trabalhoDoNavegador, type AbaNovelo } from '../../data/abasNovelo';
 import { chaveFaz, chavePede, useMostra } from '../../components/agentes/aVista';
 import { Trava } from '../../components/agentes/Trava';
+import { corDe } from '../../components/agentes/comum';
+import { useVago } from '../../components/passeio/loja';
 import { LinhaDoTempo } from '../../components/agentes/LinhaDoTempo';
 import { NavegadorDoTrabalho } from '../../components/agentes/AgenteNavegador';
 import { ArvoreTrabalho, Repasses } from '../../components/agentes/Equipe';
@@ -66,6 +68,8 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
   const [pedido, setPedido] = useState('');
   // Enquanto o card está à vista, a ilha não repete o andamento dele.
   const leio = useViewportStore((s: ViewportStore) => s.transform[2] >= 0.6), cartao = useMostra(atual && atual.status !== 'revisao' ? chaveFaz(atual.id) : undefined, leio);
+  // Enquanto ele anda pela tela, o lugar dele no card fica vago.
+  const vago = useVago(n?.id);
   const step = boardKey.includes('~') ? boardKey.split('~')[1] : '';
   const stepTitle = useTrama((s) => (step ? String((s.boards[spaceId]?.nodes.find((x) => x.id === step)?.data as { title?: string })?.title ?? '') : ''));
 
@@ -101,7 +105,7 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
     <div className={`nv-el${born}${selected ? ' sel' : ''}${ocupado ? ' ocupado' : ''}`}>
       <Resizer selected={selected} minWidth={300} minHeight={300} />
       <header className="nv-el-hd" ref={cartao}>
-        <NoveloAvatar a={n.avatar} tam={58} humor={humor} titulo={n.nome} />
+        <span className={`nv-el-casa${vago ? ' ps-vago' : ''}`} data-casa={n.id} style={{ '--cor': corDe(n) } as CSSProperties}><NoveloAvatar a={n.avatar} tam={58} humor={humor} titulo={n.nome} /></span>
         <div className="nv-el-nome">
           <b className="ell">{n.nome}</b>
           <span className="t3">{o.id === 'proprio' ? guiaDe(n).nomeNivel : o.nome}</span>
@@ -180,7 +184,7 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
   );
 });
 
-/** A pergunta aberta (ou a entrega para aprovar) no card. À vista e legível, o aviso grande da tela não repete a mesma coisa. */
+/** A pergunta aberta (ou a entrega para aprovar) no card. À vista e legível, o aviso da tela não repete a mesma coisa. */
 function AVistaAqui({ chave, ...resto }: { chave: string } & HTMLAttributes<HTMLDivElement>) {
   const leio = useViewportStore((s: ViewportStore) => s.transform[2] >= 0.6), ref = useMostra(chave, leio);
   return <div ref={ref} {...resto} />;
