@@ -10,8 +10,8 @@
  */
 import { conv } from './build';
 import {
-  ambientes, analisar, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, compDe, contornos, ESP_LAJE, escadaMedidas, espDe, forroDe, JANELAS, ladosDaAbertura, MOVEIS, noTrecho, PAREDES, PISOS, pontasLivres, PORTAS, semTeto, TELHAS,
-  type Abertura, type Casa, type Nivel, type Padrao, type Parede, type Pt, type Regiao, type Telhado,
+  ambientes, analisar, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, compDe, contornos, ESP_LAJE, escadaMedidas, espDe, forroDe, inserirParede, JANELAS, ladosDaAbertura, MOVEIS, nivelDeComodos, noTrecho, novaAbertura, PAREDES, PISOS, pontasLivres, PORTAS, semTeto, TELHAS,
+  type Abertura, type Casa, type ModeloPorta, type Nivel, type Padrao, type Parede, type Pt, type Regiao, type Telhado, type TipoMovel,
 } from './casa';
 
 /** Custo médio por m² do SINAPI (IBGE), por região. */
@@ -254,6 +254,30 @@ export function orcar(casa: Casa): Orcamento {
   return o;
 }
 export const custoDaPeca = (o: Orcamento, id: string): CustoPeca => o.porPeca.get(id) ?? NADA;
+
+/* ================= catálogo ================= */
+
+export type GrupoPeca = 'parede' | 'porta' | 'janela' | 'movel' | 'escada' | 'telhado' | 'pilar';
+const cacheCat = new WeakMap<Casa, Map<string, { v: number; un: string }>>();
+/** Quanto custa uma peça do catálogo com os preços desta casa: monta uma casa de prova com ela e lê o custo. */
+export function precoPeca(casa: Casa, grupo: GrupoPeca, modelo: string): { v: number; un: string } {
+  let m = cacheCat.get(casa);
+  if (!m) { m = new Map(); cacheCat.set(casa, m); }
+  const k = `${grupo}:${modelo}`, pronto = m.get(k);
+  if (pronto) return pronto;
+  const n = nivelDeComodos([{ nome: 'Prova', x: 0, y: 0, w: 8, d: 6 }]), mede = (x: Nivel, id: string) => custoDaPeca(orcar({ ...casa, extras: [], incl: { ...casa.incl, moveis: true }, niveis: [{ ...x, h: 2.7 }] }), id).total;
+  const r = (() => {
+    if (grupo === 'parede') { const x = inserirParede(n, [4, 0], [4, 6], modelo as Parede['tipo']), p = x.paredes.find((q) => !n.paredes.some((w) => w.id === q.id)); return { v: p ? mede(x, p.id) / (6 * 2.7) : 0, un: 'm²' }; }
+    if (grupo === 'porta' || grupo === 'janela') { const o = novaAbertura(n.paredes[0].id, 4, modelo as ModeloPorta); return { v: mede({ ...n, aberturas: [o] }, o.id), un: 'un.' }; }
+    if (grupo === 'movel') { const t = modelo as TipoMovel; return { v: mede({ ...n, moveis: [{ id: 'x', tipo: t, p: [4, 3], w: MOVEIS[t].w, d: MOVEIS[t].d, rot: 0 }] }, 'x'), un: 'un.' }; }
+    if (grupo === 'escada') return { v: mede({ ...n, escadas: [{ id: 'x', p: [4, 3], w: 0.9, tipo: modelo === 'U' ? 'U' : 'reta', rot: 0 }] }, 'x'), un: 'un.' };
+    if (grupo === 'pilar') return { v: mede({ ...n, pilares: [{ id: 'x', p: [4, 3], w: 0.14, d: 0.26 }] }, 'x'), un: 'un.' };
+    const laje = modelo === 'laje', telha = (laje ? 'ceramica' : modelo) as Telhado['telha'];
+    return { v: mede({ ...n, telhados: [{ id: 'x', x: 0, y: 0, w: 8, d: 6, tipo: laje ? 'laje' : 'duas', eixo: 'x', incl: laje ? 2 : Math.max(TELHAS[telha].min, 10), beiral: 0, telha }] }, 'x') / 48, un: 'm²' };
+  })();
+  m.set(k, r);
+  return r;
+}
 
 /* ================= conferência ================= */
 

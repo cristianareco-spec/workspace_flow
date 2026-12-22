@@ -2,8 +2,9 @@
 // Uso: node tests/casa-custo-dados-0.41.mjs
 import { registerHooks } from 'node:module';
 registerHooks({ resolve(s, c, n) { try { return n(s, c); } catch (e) { if (s.startsWith('.') && !/\.\w+$/.test(s)) return n(s + '.ts', c); throw e; } } });
+const C = await import('../src/data/casa.ts');
 const { casaDeComodos, abrirAutomatico, telhadoAutomatico, sugerirEstrutura, novaCasa, sincronizar, apagarPeca, mudarPeca, casaPronta, novoPavimento, areasDaCasa } = await import('../src/data/casa.ts');
-const { orcar, levantar, INSUMOS, SINAPI, CUB, ETAPAS, orcamentoCSV, precosCSV, lerPrecosCSV, custoDaPeca, avisosDaCasa } = await import('../src/data/casaCusto.ts');
+const { orcar, levantar, INSUMOS, SINAPI, CUB, ETAPAS, orcamentoCSV, precosCSV, lerPrecosCSV, custoDaPeca, avisosDaCasa, precoPeca } = await import('../src/data/casaCusto.ts');
 
 let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
@@ -121,5 +122,23 @@ const cheia = () => { const c = abrirAutomatico(casaDeComodos(AMB)); return casa
   t('casa completa não reclama', avisosDaCasa(cheia()).length === 0, avisosDaCasa(cheia()));
   t('casa vazia não reclama', avisosDaCasa(casaPronta(novaCasa())).length === 0);
 }
+/* Catálogo: preço de cada peça antes de pôr, e o valor da obra reage a cada mudança */
+{
+  const base = casaDeComodos([{ nome: 'Sala', x: 0, y: 0, w: 5, d: 4 }]), T = (c) => orcar(c).total, so = (m) => ({ ...base, niveis: [m] }), n = base.niveis[0], w0 = n.paredes[0];
+  t('porta de correr custa mais que a interna', precoPeca(base, 'porta', 'correr').v > precoPeca(base, 'porta', 'interna').v && precoPeca(base, 'porta', 'interna').v > 100, [precoPeca(base, 'porta', 'correr'), precoPeca(base, 'porta', 'interna')]);
+  t('parede tem preço por m²', precoPeca(base, 'parede', 'bloco14').un === 'm²' && precoPeca(base, 'parede', 'bloco14').v > 50 && precoPeca(base, 'parede', 'aberto').v === 0, precoPeca(base, 'parede', 'bloco14'));
+  t('móvel tem preço mesmo fora do orçamento', precoPeca(base, 'movel', 'sofa').v > 0);
+  t('telhado e escada têm preço', precoPeca(base, 'telhado', 'ceramica').v > 50 && precoPeca(base, 'escada', 'reta').v > 500 && precoPeca(base, 'pilar', '').v > 50, [precoPeca(base, 'telhado', 'ceramica'), precoPeca(base, 'escada', 'reta'), precoPeca(base, 'pilar', '')]);
+  t('preço próprio muda o catálogo', precoPeca({ ...base, padrao: 'alto' }, 'porta', 'interna').v > precoPeca(base, 'porta', 'interna').v);
+  const esticada = C.moverParede(n, n.paredes.find((p) => p.a[0] === p.b[0] && p.a[0] > 4).id, [2, 0]);
+  t('esticar a casa aumenta o valor', T(so(esticada)) > T(base) * 1.15, [T(base), T(so(esticada))]);
+  const porta = C.novaAbertura(w0.id, 2.5, 'interna'), comPorta = so({ ...n, aberturas: [porta] });
+  t('pôr uma porta muda o valor', Math.abs(T(comPorta) - T(base)) > 50);
+  t('trocar o modelo muda o valor', T(so(C.mudarPeca(comPorta.niveis[0], porta.id, { modelo: 'correr', w: 2 }))) > T(comPorta));
+  t('apagar volta ao valor de antes', Math.abs(T(so(C.apagarPeca(comPorta.niveis[0], porta.id))) - T(base)) < 0.01);
+  t('trocar o material da parede muda o valor', T(so(C.mudarPeca(n, w0.id, { tipo: 'vidro' }))) !== T(base));
+  t('subir o pé-direito aumenta o valor', T(so({ ...n, h: 3.5 })) > T(base));
+}
+
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-custo: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

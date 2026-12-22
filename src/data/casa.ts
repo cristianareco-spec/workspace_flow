@@ -45,16 +45,16 @@ export const JANELAS = {
 export type ModeloJanela = keyof typeof JANELAS;
 
 export const USOS = {
-  sala: { label: 'Sala', piso: 'porcelanato', cor: '#E0A33A' },
-  quarto: { label: 'Quarto', piso: 'laminado', cor: '#6C8AE4' },
-  cozinha: { label: 'Cozinha', piso: 'porcelanato', cor: '#E0703A' },
-  banheiro: { label: 'Banheiro', piso: 'ceramica', cor: '#3FA7B8' },
+  sala: { label: 'Sala', piso: 'porcelanato', cor: '#C99A06' },
+  quarto: { label: 'Quarto', piso: 'laminado', cor: '#3D6FE0' },
+  cozinha: { label: 'Cozinha', piso: 'porcelanato', cor: '#E07020' },
+  banheiro: { label: 'Banheiro', piso: 'ceramica', cor: '#0E7490' },
   servico: { label: 'Área de serviço', piso: 'ceramica', cor: '#7E8FA3' },
-  circulacao: { label: 'Circulação', piso: 'porcelanato', cor: '#A9A294' },
-  escritorio: { label: 'Escritório', piso: 'laminado', cor: '#9A72D6' },
-  garagem: { label: 'Garagem', piso: 'cimento', cor: '#8D949C' },
-  varanda: { label: 'Varanda', piso: 'ceramica', cor: '#5DA66B' },
-  outro: { label: 'Outro', piso: 'ceramica', cor: '#A0A6AF' },
+  circulacao: { label: 'Circulação', piso: 'porcelanato', cor: '#A1A1AA' },
+  escritorio: { label: 'Escritório', piso: 'laminado', cor: '#7C5CE0' },
+  garagem: { label: 'Garagem', piso: 'cimento', cor: '#8A8F98' },
+  varanda: { label: 'Varanda', piso: 'ceramica', cor: '#1F9D57' },
+  outro: { label: 'Outro', piso: 'ceramica', cor: '#A1A1AA' },
 } as const;
 export type Uso = keyof typeof USOS;
 
@@ -788,6 +788,21 @@ export function caixaDaEscada(e: Escada, altura: number): Pt[] {
 export function caixaGirada(p: Pt, w: number, d: number, rot: number): Pt[] {
   const a = (rot * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
   return ([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]] as Pt[]).map(([x, y]) => [p[0] + x * c - y * s, p[1] + x * s + y * c]);
+}
+
+/** Encosta as costas de um móvel na parede mais perto; null quando não há parede por perto. */
+export function encostar(n: Pick<Nivel, 'paredes'>, p: Pt, w: number, d: number): { p: Pt; rot: number } | null {
+  let m: { q: Parede; s: number; d: number } | null = null;
+  for (const q of n.paredes) {
+    if (q.tipo === 'aberto') continue;
+    const k = noTrecho(p, q.a, q.b), L = compDe(q);
+    if (k.d > espDe(q) / 2 + d / 2 + 0.45 || L < w * 0.6) continue;
+    if (!m || k.d < m.d) m = { q, s: k.t * L, d: k.d };
+  }
+  if (!m) return null;
+  const { q } = m, u = uni(q.a, q.b), lado = cruz(u, [p[0] - q.a[0], p[1] - q.a[1]]) >= 0 ? 1 : -1, nn: Pt = [-u[1] * lado, u[0] * lado], L = compDe(q), f = w / 2 + espDe(q) / 2 + 0.02;
+  const s = L > f * 2 ? Math.max(f, Math.min(L - f, m.s)) : L / 2, c = mais(mais(q.a, u, s), nn, espDe(q) / 2 + d / 2 + 0.02);
+  return { p: [r2(c[0]), r2(c[1])], rot: Math.round((Math.atan2(-nn[0], nn[1]) * 180) / Math.PI) };
 }
 
 /* ================= telhado ================= */

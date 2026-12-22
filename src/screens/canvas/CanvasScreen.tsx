@@ -43,9 +43,9 @@ import { novoCrm, type CrmData } from '../../data/crm';
 import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
 import { aplicarRolagem, deslocMax, deslocParaVer, prender, PASSO, type InfoRolagem } from '../../data/rolagemFase';
 
-const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode, novelo: NoveloNode };
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, casa: CasaNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode, novelo: NoveloNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
-const SPAWNABLE = new Set(['novelo', 'crm', 'build', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
+const SPAWNABLE = new Set(['novelo', 'crm', 'build', 'casa', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
 const sameQuick = (n: TramaNode): string => {
   const d = n.data as { app?: string; kind?: string; shape?: string };
   if (n.type === 'app') return `app-${d.app ?? 'documento'}`;
@@ -65,6 +65,10 @@ import { View3D } from './View3D';
 import { BuildNode } from './BuildNode';
 import { CanteiroNode } from './CanteiroNode';
 import { BuildStudio } from './BuildStudio';
+import { CasaNode, CASA_SIZE } from './CasaNode';
+import { CasaStudio, type AbaCasa } from './CasaStudio';
+import { casaDoQuadro } from './casaDoQuadro';
+import { novaCasa, type Casa } from '../../data/casa';
 import { CenaStudio } from './CenaStudio';
 import { CenaNode } from './CenaNode';
 import { DevNode } from './DevNode';
@@ -231,6 +235,12 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     window.addEventListener('trama:build', open);
     return () => window.removeEventListener('trama:build', open);
   }, []);
+  const [casaAberta, setCasaAberta] = useState<{ id: string; aba: AbaCasa } | null>(null);
+  useEffect(() => {
+    const open = (e: Event) => { const d = (e as CustomEvent<{ id: string; aba?: AbaCasa }>).detail; if (d?.id) { setCasaAberta({ id: d.id, aba: d.aba ?? 'planta' }); setToast(null); } };
+    window.addEventListener('trama:casa', open);
+    return () => window.removeEventListener('trama:casa', open);
+  }, []);
   const [crmId, setCrmId] = useState<string | null>(null);
   useEffect(() => {
     const open = (e: Event) => { const d = (e as CustomEvent<{ id: string }>).detail; if (d?.id) setCrmId(d.id); };
@@ -324,7 +334,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     future.current = [];
   }, []);
   // Abrir o estúdio 3D cria um ponto de desfazer (as mudanças dentro dele voltam de uma vez).
-  const studioId = studio?.id;
+  const studioId = studio?.id ?? casaAberta?.id;
   useEffect(() => { if (studioId) checkpoint(); }, [studioId, checkpoint]);
   useEffect(() => { if (cenaId) checkpoint(); }, [cenaId, checkpoint]);
   useEffect(() => { if (crmId) checkpoint(); }, [crmId, checkpoint]);
@@ -452,6 +462,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       const sz = dk === 'tela' ? DEVICE_SIZE[(d.device as keyof typeof DEVICE_SIZE) ?? 'celular'] : DEV_SIZE[dk];
       size = { width: sz.w, height: sz.h };
     }
+    if (kind === 'casa') { d = { ...novaCasa(), ...d }; size = { ...CASA_SIZE }; }
     if (kind === 'build') { d = { ...newBuild((d.kind as BuildKind) ?? 'estufa'), ...d }; size = { width: 340, height: 330 }; }
     if (kind === 'lanes') {
       d = { title: '', lanes: ['', '', ''], color: 'cinza', ...d };
@@ -2201,6 +2212,33 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
                   const n = makeNode('image', { x: a.x + (cn.measured?.width ?? 640) + 80, y: a.y }, { title: `${(cn.data as SceneData).title} · 3D`, url });
                   addNodes([{ ...n, width: 640, height: 400 }]);
                   say('Imagem da cena 3D inserida ao lado');
+                }} />
+            );
+          })()}
+        </AnimatePresence>
+        <AnimatePresence>
+          {casaAberta && (() => {
+            const cn = nodes.find((n) => n.id === casaAberta.id && n.type === 'casa');
+            if (!cn) return null;
+            const quiet = (patch: Partial<Casa>) => setNodes((ns) => ns.map((n) => (n.id === cn.id ? { ...n, data: { ...n.data, ...patch } } : n)));
+            const aoLado = () => { const a = rf.getInternalNode(cn.id)?.internals.positionAbsolute ?? cn.position; return { x: a.x + (cn.measured?.width ?? cn.width ?? CASA_SIZE.width) + 80, y: a.y }; };
+            return (
+              <CasaStudio key={cn.id} data={cn.data as Partial<Casa>} abaInicial={casaAberta.aba} escuro={document.documentElement.dataset.theme === 'dark'} doQuadro={() => casaDoQuadro(nodes, (cn.data as Casa).title)} say={(t) => say(t, false)}
+                onChange={quiet}
+                onClose={async (foto) => {
+                  setCasaAberta(null);
+                  if (foto) { const url = await storeFile(await (await fetch(foto)).blob(), 'casa-3d.png'); quiet({ preview: url }); }
+                }}
+                onImagem={async (png, title) => {
+                  const url = await storeFile(await (await fetch(png)).blob(), 'casa.png'), n = makeNode('image', aoLado(), { title, url });
+                  addNodes([{ ...n, width: 640, height: 400 }]);
+                  say('Imagem do projeto posta ao lado');
+                }}
+                onPlanilha={(content, title) => {
+                  const at = aoLado(), n = makeNode('app', { x: at.x, y: at.y + 420 }, { app: 'planilha', title, content });
+                  addNodes([{ ...n, width: 640, height: Math.min(900, 80 + content.split('\n').length * 26) }], [{ id: uid(), source: cn.id, target: n.id, type: 'flow', data: { label: 'ORÇAMENTO', shape: 'curve', dots: true } } as TramaEdge]);
+                  setCasaAberta(null);
+                  say('Planilha do orçamento posta e ligada ao projeto');
                 }} />
             );
           })()}

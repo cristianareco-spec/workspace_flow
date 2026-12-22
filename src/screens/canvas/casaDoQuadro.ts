@@ -1,0 +1,18 @@
+/** Lê a planta desenhada no quadro (cômodos, portas, janelas e móveis) e monta o projeto de casa. */
+import type { TramaNode } from '../../data/types';
+import type { Casa, Piso } from '../../data/casa';
+import { casaDaPlanta, type PlantaQuadro } from '../../data/casaModelos';
+import { buildScene } from './View3D';
+
+const PISO: Record<string, Piso> = { piso: 'ceramica', porcelanato: 'porcelanato', madeira: 'laminado', marmore: 'porcelanato', cimento: 'cimento', concreto: 'cimento' };
+export const temPlanta = (nodes: TramaNode[]) => nodes.some((n) => n.type === 'room');
+export function casaDoQuadro(nodes: TramaNode[], title?: string): Casa | null {
+  if (!temPlanta(nodes)) return null;
+  const s = buildScene(nodes), rot = new Map(nodes.map((n) => [n.id, Number((n.data as { rot?: number }).rot) || 0]));
+  const pl: PlantaQuadro = {
+    comodos: s.rooms.map((r) => ({ nome: r.name, x: r.x, y: r.y, w: r.w, d: r.h, ...(r.wall === 'sem' ? { aberto: true } : {}), ...(Object.hasOwn(PISO, r.floor) ? { piso: PISO[r.floor] } : {}) })),
+    aberturas: s.openings.map((o) => ({ tipo: o.kind === 'janela' ? 'janela' : o.kind === 'correr' ? 'correr' : o.kind === 'porta-dupla' ? 'dupla' : 'porta', x: o.x + o.w / 2, y: o.y + o.h / 2, w: o.horiz ? o.w : o.h })),
+    moveis: s.items.map((i) => { const g = rot.get(i.id) ?? 0, deitado = Math.round(g / 90) % 2 !== 0, w = i.x1 - i.x0, d = i.y1 - i.y0; return { tipo: i.icon, x: (i.x0 + i.x1) / 2, y: (i.y0 + i.y1) / 2, w: deitado ? d : w, d: deitado ? w : d, rot: g }; }),
+  };
+  return casaDaPlanta(pl, title);
+}

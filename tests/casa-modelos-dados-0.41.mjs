@@ -2,7 +2,7 @@
 import { registerHooks } from 'node:module';
 registerHooks({ resolve(s, c, n) { try { return n(s, c); } catch (e) { if (s.startsWith('.') && !/\.\w+$/.test(s)) return n(s + '.ts', c); throw e; } } });
 const C = await import('../src/data/casa.ts');
-const { MODELOS_CASA, casaDeSpec, specDaCasa, modeloDe } = await import('../src/data/casaModelos.ts');
+const { casaDaPlanta, MODELOS_CASA, casaDeSpec, specDaCasa, modeloDe } = await import('../src/data/casaModelos.ts');
 const { orcar, avisosDaCasa, CUB, SINAPI } = await import('../src/data/casaCusto.ts');
 // Régua: o SINAPI (média do país, todos os padrões) é o piso do padrão médio; o CUB médio, o piso do alto. O teto é o maior CUB.
 const PISO = { economico: SINAPI.m2.brasil * 0.85, medio: SINAPI.m2.brasil, alto: CUB.medio[0] };
@@ -46,5 +46,20 @@ for (const m of MODELOS_CASA) {
   t('lixo não quebra', casaDeSpec({ comodos: [{ nome: 'x' }, null, 3], telhado: 'marte', precos: { bloco14: 'abc' } }).niveis.length === 1);
   t('nomes de abertura', modeloDe('Porta de entrada') === 'externa' && modeloDe('janela grande') === 'correr4' && modeloDe('portão') === 'portao' && modeloDe('maxim-ar') === 'maximar');
 }
+/* Planta do quadro vira casa: paredes que quase se tocam viram uma, portas e móveis vão junto */
+{
+  const c = casaDaPlanta({ comodos: [{ nome: 'Sala', x: 0, y: 0, w: 5, d: 4 }, { nome: 'Quarto', x: 5.08, y: 0, w: 3, d: 4 }, { nome: 'Varanda', x: 0, y: 4, w: 5, d: 2, aberto: true }],
+    aberturas: [{ tipo: 'porta', x: 5.02, y: 2, w: 0.9 }, { tipo: 'janela', x: 6.5, y: 0.02, w: 1.4 }, { tipo: 'porta', x: 40, y: 40, w: 0.8 }], moveis: [{ tipo: 'cama', x: 6.5, y: 2.9, w: 1.6, d: 2, rot: 180 }, { tipo: 'inventado', x: 1, y: 1, w: 1, d: 1, rot: 0 }] });
+  const n = c.niveis[0], amb = C.ambientes(n);
+  t('planta: 3 cômodos com nome', amb.length === 3 && ['Sala', 'Quarto', 'Varanda'].every((q) => amb.some((a) => a.c.nome === q)), amb.map((a) => a.c.nome));
+  t('planta: uma parede só entre sala e quarto', n.paredes.filter((p) => p.tipo !== 'aberto' && Math.abs(p.a[0] - p.b[0]) < 0.01 && p.a[0] > 4 && p.a[0] < 6).length === 1);
+  const po = n.aberturas.filter((o) => o.tipo === 'porta'), ja = n.aberturas.filter((o) => o.tipo === 'janela');
+  t('planta: a porta liga sala e quarto', po.length === 1 && C.ladosDaAbertura(n, po[0]).every((x) => x !== 'fora'), po);
+  t('planta: a janela dá para fora', ja.length === 1 && ja[0].w === 1.4 && C.ladosDaAbertura(n, ja[0]).includes('fora'), ja);
+  t('planta: varanda sem parede na rua', n.paredes.some((p) => p.tipo === 'aberto'));
+  t('planta: só móvel conhecido', n.moveis.length === 1 && n.moveis[0].tipo === 'cama' && n.moveis[0].rot === 180, n.moveis);
+  t('planta vazia não quebra', casaDaPlanta({ comodos: [], aberturas: [], moveis: [] }).niveis[0].paredes.length === 0);
+}
+
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-modelos: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

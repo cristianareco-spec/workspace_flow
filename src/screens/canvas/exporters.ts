@@ -1,3 +1,5 @@
+import { ambientes, normCasa } from '../../data/casa';
+import { orcar } from '../../data/casaCusto';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { BUILD_LABEL, COVERS, budget, money, normBuild, type BuildData } from '../../data/build';
 import { ROOM_SCALE } from '../../data/types';
@@ -195,6 +197,12 @@ export function toDrawio(all: TramaNode[], edges: TramaEdge[], name: string): st
         const val = k === 'status' ? ((d.items as { t: string; s?: string; v?: string }[]) ?? []).map((i) => `${h(i.t)} — ${h(i.s ?? '')} ${h(i.v ?? '')}`).join('<br>')
           : k === 'barras' || k === 'linha' ? ((d.values as number[]) ?? []).join(' · ') : k === 'interruptor' ? (d.on ? 'Ligado' : 'Desligado') : `<font style="font-size:20px"><b>${h(String(d.value ?? ''))}${h(String(d.unit ?? ''))}</b></font>`;
         vertex(n.id, `${label}<br>${val}`, `rounded=1;arcSize=8;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D9D9D5;fontColor=#1A1A18;`, b); break;
+      }
+      case 'casa': {
+        const c = normCasa(d), o = orcar(c);
+        vertex(n.id, `<b>${h(c.title)}</b><br><font color="#6B6B66">${h(o.area.toLocaleString('pt-BR', { maximumFractionDigits: 1 }))} m² · ${c.niveis.reduce((s, x) => s + ambientes(x).length, 0)} cômodos</font><hr>${o.etapas.map((e) => `${h(e.etapa)}: ${h(money(c, e.total, 0))}`).join('<br>')}<br><b>Total ${h(money(c, o.total, 0))}</b>`,
+          `rounded=1;arcSize=4;align=left;verticalAlign=top;spacingLeft=10;spacingTop=6;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D9D9D5;fontColor=#1A1A18;`, b);
+        break;
       }
       case 'build': {
         const bd = normBuild(d as Partial<BuildData>), r = budget(bd);

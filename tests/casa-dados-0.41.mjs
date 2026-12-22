@@ -3,7 +3,7 @@
 import { registerHooks } from 'node:module';
 registerHooks({ resolve(s, c, n) { try { return n(s, c); } catch (e) { if (s.startsWith('.') && !/\.\w+$/.test(s)) return n(s + '.ts', c); throw e; } } });
 const C = await import('../src/data/casa.ts');
-const { contornos, comodosDe, areaDe, novaCasa, casaDeComodos, sincronizar, moverParede, moverPonto, inserirRetangulo, grudar, telhadoAutomatico, areaTelhado, areasDaCasa, escadaMedidas, sugerirEstrutura, normCasa, apagarPeca, abrirAutomatico, novoPavimento, inserirParede, posicaoLivre } = C;
+const { contornos, comodosDe, areaDe, novaCasa, casaDeComodos, sincronizar, moverParede, moverPonto, inserirRetangulo, grudar, telhadoAutomatico, areaTelhado, areasDaCasa, escadaMedidas, encostar, sugerirEstrutura, normCasa, apagarPeca, abrirAutomatico, novoPavimento, inserirParede, posicaoLivre } = C;
 
 let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
@@ -188,6 +188,16 @@ const AMB = [
   const v = normCasa({ niveis: [{ paredes: [P('x', [0, 0], [0, 0]), P('y', [0, 0], [NaN, 2]), P('z', [0, 0], [3, 0], 'inventado')], aberturas: [{ id: 'k', parede: 'sumiu', pos: 1, w: 1, h: 1 }] }] });
   t('normaliza lixo', v.niveis[0].paredes.length === 1 && v.niveis[0].paredes[0].tipo === 'bloco14' && v.niveis[0].aberturas.length === 0, v.niveis[0]);
   t('vazio vira casa nova', normCasa({}).niveis.length === 1 && normCasa(undefined).title.length > 0);
+}
+
+/* 17. Móvel encosta as costas na parede mais perto */
+{
+  const n = casaDeComodos([{ nome: 'Quarto', x: 0, y: 0, w: 4, d: 3 }]).niveis[0];
+  const cima = encostar(n, [2, 0.8], 1.6, 2), baixo = encostar(n, [2, 2.4], 1.6, 0.6), esq = encostar(n, [0.5, 1.5], 1.8, 0.6), meio = encostar(n, [2, 1.5], 0.4, 0.4);
+  t('encosta em cima, sem girar', cima && cima.rot === 0 && perto(cima.p[1], 0.075 + 1 + 0.02, 0.011), cima);
+  t('encosta embaixo, virado', baixo && Math.abs(baixo.rot) === 180 && perto(baixo.p[1], 3 - 0.075 - 0.3 - 0.02, 0.011), baixo);
+  t('encosta na esquerda', esq && ((esq.rot % 360) + 360) % 360 === 270 && perto(esq.p[0], 0.075 + 0.3 + 0.02, 0.011), esq);
+  t('longe de tudo não encosta', meio === null, meio);
 }
 
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-dados: sem erros', `(${ok} ok)`);

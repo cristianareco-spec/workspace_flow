@@ -284,6 +284,8 @@ export function Thumb({ nodes }: { nodes: TramaNode[] }) {
           {[0.35, 0.5, 0.65].map((f) => <rect key={f} x={x + w * 0.08} y={y + h * f} width={w * 0.7} height={Math.max(4, h / 28)} rx={2} fill="var(--text-3)" opacity={0.6} />)}</g>;
         if (n.type === 'build') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={12} {...st} fill="var(--surface)" />
           <path d={`M${x + w * 0.18} ${y + h * 0.55}L${x + w * 0.5} ${y + h * 0.22}L${x + w * 0.82} ${y + h * 0.55}V${y + h * 0.7}H${x + w * 0.18}Z`} fill="var(--c-verde-bg)" stroke="var(--text-3)" strokeWidth={sw} /></g>;
+        if (n.type === 'casa') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={12} {...st} fill="var(--surface)" />
+          <path d={`M${x + w * 0.2} ${y + h * 0.18}H${x + w * 0.8}V${y + h * 0.68}H${x + w * 0.2}ZM${x + w * 0.52} ${y + h * 0.18}V${y + h * 0.68}M${x + w * 0.52} ${y + h * 0.42}H${x + w * 0.8}`} fill="var(--c-laranja-bg)" stroke="var(--text-3)" strokeWidth={sw} /></g>;
         if (n.type === 'cena') {
           const sc = n.data as { accent?: string; style?: string; bg?: string };
           const ac = sc.accent ?? 'var(--accent)', dk = sc.style === 'neon' || sc.bg === 'escuro';

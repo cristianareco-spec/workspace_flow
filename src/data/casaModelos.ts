@@ -3,9 +3,9 @@
  * Todas nascem do mesmo jeito: retângulos dos cômodos → paredes → portas e janelas → estrutura → telhado → móveis.
  */
 import {
-  abrirAutomatico, ambientes, caixaGirada, caixaDaEscada, alturaDaEscada, casaDeComodos, casaPronta, dentroDe, JANELAS, ladosDaAbertura, MOVEIS, nivelDeComodos, novaAbertura, novoId, noTrecho, posicaoLivre, PORTAS, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe,
+  abrirAutomatico, ambientes, caixaGirada, caixaDaEscada, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, dentroDe, JANELAS, ladosDaAbertura, MOVEIS, nivelDeComodos, novaAbertura, novoId, noTrecho, posicaoLivre, PORTAS, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe,
   ACABAMENTOS, FUNDACOES, PADROES, PISOS, REGIOES, TELHADOS, TELHAS, USOS,
-  type AmbienteSpec, type Casa, type LadoCom, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type OpTelhado, type Pt, type TipoMovel, type Uso,
+  type AmbienteSpec, type Casa, type LadoCom, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type OpTelhado, type Piso, type Pt, type TipoMovel, type Uso,
 } from './casa';
 
 /* ================= mobília automática ================= */
@@ -227,6 +227,36 @@ export function casaDeSpec(p: Rec, atual?: Casa): Casa {
   delete out.preview;
   return casaPronta({ ...out, niveis: out.niveis.map((n) => sincronizar(n)) });
 }
+/** Planta desenhada no quadro (em metros): retângulos de cômodos, aberturas pelo centro e móveis pelo centro. */
+export type PlantaQuadro = {
+  comodos: { nome: string; x: number; y: number; w: number; d: number; aberto?: boolean; piso?: Piso }[];
+  aberturas: { tipo: 'porta' | 'janela' | 'correr' | 'dupla'; x: number; y: number; w: number }[];
+  moveis: { tipo: string; x: number; y: number; w: number; d: number; rot: number }[];
+};
+export function casaDaPlanta(pl: PlantaQuadro, title?: string): Casa {
+  if (!pl.comodos.length) return novaCasa(title);
+  const x0 = Math.min(...pl.comodos.map((c) => c.x)), y0 = Math.min(...pl.comodos.map((c) => c.y));
+  const c = casaDeComodos(pl.comodos.map((r) => ({ nome: r.nome, x: r.x - x0, y: r.y - y0, w: r.w, d: r.d, ...(r.piso ? { piso: r.piso } : {}), ...(r.aberto ? { aberto: ['n', 's', 'l', 'o'] as LadoCom[] } : {}) })), { title });
+  let n = c.niveis[0];
+  // Varanda aberta: do lado da casa continua parede; só o lado da rua fica aberto.
+  const amb = ambientes(n), nomesAbertos = new Set(pl.comodos.filter((r) => r.aberto).map((r) => r.nome));
+  n = { ...n, paredes: n.paredes.map((p) => { const donos = amb.filter((a) => a.f.lados.some((l) => l.parede === p.id)); return p.tipo === 'aberto' && donos.length === 2 && donos.some((a) => !nomesAbertos.has(a.c.nome)) ? { ...p, tipo: 'bloco14' as const } : p; }) };
+  for (const o of pl.aberturas) {
+    const q: Pt = [o.x - x0, o.y - y0];
+    const perto = n.paredes.filter((p) => p.tipo !== 'aberto').map((p) => ({ p, k: noTrecho(q, p.a, p.b) })).sort((a, b) => a.k.d - b.k.d)[0];
+    if (!perto || perto.k.d > 0.6) continue;
+    const nova = novaAbertura(perto.p.id, 0, o.tipo === 'janela' ? (o.w > 1.6 ? 'correr4' : 'correr2') : o.tipo === 'correr' ? 'correr' : 'interna');
+    const w = Math.max(0.5, Math.min(6, o.w)), pos = posicaoLivre(n, perto.p.id, perto.k.t * compDe(perto.p), w);
+    if (pos == null) continue;
+    const posta = { ...nova, w, pos };
+    // Porta que dá para a rua é a de entrada.
+    const rua = posta.tipo === 'porta' && posta.modelo === 'interna' && ladosDaAbertura({ ...n, aberturas: [...n.aberturas, posta] }, posta).includes('fora');
+    n = { ...n, aberturas: [...n.aberturas, rua ? { ...posta, modelo: 'externa' } : posta] };
+  }
+  n = { ...n, moveis: pl.moveis.filter((m) => Object.hasOwn(MOVEIS, m.tipo)).map((m) => ({ id: novoId('m'), tipo: m.tipo as TipoMovel, p: [Math.round((m.x - x0) * 100) / 100, Math.round((m.y - y0) * 100) / 100] as Pt, w: m.w, d: m.d, rot: m.rot })) };
+  return { ...c, niveis: [n] };
+}
+
 /** Escada na circulação (ou no maior cômodo de passagem) do pavimento. */
 export function porEscada(casa: Casa, ni: number): Nivel {
   const n = casa.niveis[ni];

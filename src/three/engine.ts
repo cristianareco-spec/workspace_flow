@@ -209,7 +209,7 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     center.set(c.x, size.y * 0.35, c.z);
     radius = Math.max(4, Math.hypot(size.x, size.z) / 2, size.y * 0.9);
     controls.maxDistance = radius * 10; controls.minDistance = 1;
-    if (!camera.userData.grupo) { controls.target.copy(center); view('iso'); camera.userData.grupo = true; camera.userData.placed = true; }
+    if (!camera.userData.grupo) { controls.target.copy(center); camera.userData.grupo = true; view('iso'); camera.userData.placed = true; }
     applyLight(); contornar();
   }
   let desceu: { x: number; y: number } | null = null;
@@ -225,7 +225,8 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
   renderer.domElement.addEventListener('pointerup', aoSubir);
 
   function view(preset: 'iso' | 'top' | 'front' | 'side' | 'planta') {
-    const d = radius * (preset === 'top' || preset === 'planta' ? 2.5 : 2.3);
+    // Tela mais alta que larga (celular, lado a lado): afasta para a construção caber na largura.
+    const d = radius * (preset === 'top' || preset === 'planta' ? 2.5 : 2.3) * (camera.userData.grupo ? Math.max(1, 1.25 / camera.aspect) : 1);
     // 'planta' olha de cima com o norte para cima, igual ao desenho 2D.
     const dir = preset === 'planta' ? new THREE.Vector3(0, 1, 0.001) : preset === 'top' ? new THREE.Vector3(0.001, 1, 0.001) : preset === 'front' ? new THREE.Vector3(0, 0.35, 1) : preset === 'side' ? new THREE.Vector3(1, 0.35, 0) : new THREE.Vector3(1, 0.75, 1.1);
     camera.position.copy(center).add(dir.normalize().multiplyScalar(d));
