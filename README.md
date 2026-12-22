@@ -616,6 +616,21 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Frota: agentes em paralelo, com a teia ao vivo (0.41, em preparo)
+
+Uma tarefa vai para um agente (Claude Code ou Codex), que trabalha numa cópia do projeto. O projeto só muda quando a pessoa junta.
+
+- **Cópia por tarefa** (`electron/frota.cjs`): ramo `trama/<nome>-<4 letras>` numa pasta própria do app (`git worktree`), até 8 agentes ao mesmo tempo. Editar na cópia é livre; comando arriscado pede permissão com o texto inteiro na tela. Juntar confere a versão que a pessoa viu, pede confirmação do sistema e nunca força um conflito.
+- **Sinais de verdade**: os ganchos do Claude Code (HTTP) e do Codex (comando, `electron/frota-sinal.cjs`) avisam o app por `127.0.0.1`, com um código por tarefa. É deles que vêm os estados, os passos e as luzes.
+- **Quadro**: Construindo, Validando, Em revisão e Pronto (`src/data/frota.ts`, `src/components/frota/`).
+- **Workspace** (`Workspace.tsx`, `Palco.tsx`, `Fio.tsx`, `Nos.tsx`, `Abertos.tsx`): a teia do projeto. O fio diz em que pé está, com ou sem cor: luz correndo (uma ação do agente), parado no meio (espera a pessoa), arrebentado (erro), remendo (deu erro e foi arrumado), costurado (no projeto). Cada cartão abre no lugar, numa janela ou por dentro, como outro workspace: passos do agente, arquivos com editor, terminal na cópia. Um projeto que já existe abre com partes, linguagens e total de linhas.
+- **Card da Frota** (`src/screens/canvas/FrotaCard.tsx`, `src/data/frotaPulso.ts`): vai em qualquer espaço, e as ligações dele acendem. O quadro de "Abrir meu projeto de código" já nasce com ele.
+- **IA do Trama na Frota** (`src/data/frotaIA.ts`): `ver_frota`, `ler_mudancas_frota`, `dar_parecer_frota` e `propor_tarefa_frota`. Ela olha, dá parecer e propõe; nunca começa, permite, junta ou descarta.
+- **Tramando** (`src/components/Tramando.tsx`): carregamento da marca. O tecido cresce na medida da leitura.
+- **Limites**: a cópia não é um cofre; os agentes param quando o app fecha; `node_modules` e `.env` não vão para a cópia; "Sempre nesta tarefa" num comando de teste deixa rodar o código que o agente escreveu.
+- Ideia e fluxo inspirados no [Agent Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator) (Apache 2.0). Nenhum código dele foi copiado.
+- Testes: `node tests/frota-dados-0.41.mjs`, `frota-teia-0.41.mjs`, `frota-dentro-0.41.mjs`, `frota-pulso-dados-0.41.mjs`, `node tests/frota-motor-0.41.cjs [parte]` e, no app de verdade com agentes de mentira, `xvfb-run -a node tests/frota-app-0.41.mjs`, `frota-workspace-app-0.41.mjs`, `frota-abrir-app-0.41.mjs` e `frota-card-app-0.41.mjs`.
+
 ## Leve: quadro grande fluido e pouca memória (0.40, publicada)
 
 Medido com um espaço de 400 notas e um pipe "Comercial" de 5 fases com 400 cards cada (`node tests/desempenho-0.40.mjs [pasta]`):

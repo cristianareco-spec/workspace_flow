@@ -225,6 +225,26 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.41 — Frota (em preparo)
+
+Feito:
+- Agentes em paralelo (Claude Code e Codex), cada um numa cópia do projeto, com quadro ao vivo, permissão por comando e junção só com a aprovação da pessoa.
+- Workspace da Frota: teia ao vivo, fios que mostram o estado, cartões que abrem no lugar, em janela ou por dentro, edição e terminal na cópia do agente.
+- Projeto que já existe abre com partes, linguagens e total de linhas.
+- Card da Frota em qualquer espaço e no quadro do projeto de código.
+- IA do Trama olha, dá parecer e propõe tarefas.
+- Carregamento "tramando".
+
+Falta testar em uso real:
+- No Windows, com Claude Code e Codex logados: começar, permitir, ajustar, juntar e continuar depois de fechar o app.
+- Um projeto grande (mais de mil arquivos) com três agentes ou mais.
+
+Próximas fases da Frota:
+- [ ] Fase 2, conserto automático: quando o teste ou a conferência no GitHub falha, o agente recebe o erro e tenta de novo, com limite.
+- [ ] Fase 3, chefe: o Mestre de obras divide o pedido e o Fiscal revisa antes de chegar em você.
+- [ ] Fase 4, o nosso a mais: aprovar vendo a tela antes e depois.
+- [ ] Depois: acompanhar pelo celular e rodar na nuvem.
+
 ## 0.40 — Leve (publicada)
 
 Feito:

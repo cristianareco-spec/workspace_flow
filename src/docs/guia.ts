@@ -18,6 +18,57 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'frota', title: 'Frota: vários agentes programando para você', icon: 'terminal', version: '0.41',
+    what: 'Você descreve uma tarefa e um agente (Claude Code ou Codex) faz. Cada agente trabalha numa cópia do seu projeto, então dá para ter até 8 ao mesmo tempo sem um atrapalhar o outro. Nada entra no seu projeto sem você aprovar.',
+    img: '/guia/frota.png', imgAlt: 'Tela Frota no modo Quadro: colunas Construindo, Validando, Em revisão e Pronto; um cartão pede permissão para rodar npm install e outro espera revisão',
+    steps: [
+      'Abra "Frota" no menu e clique em "Nova tarefa".',
+      'Escolha a pasta do projeto. Se ela ainda não tem histórico de versões (Git), o trama pergunta se pode criar.',
+      'Escreva o que você quer, escolha Claude Code ou Codex e clique em "Começar".',
+      'Acompanhe pelo quadro. Quando um agente quiser rodar um comando arriscado, o cartão fica amarelo e mostra o comando inteiro: clique em "Permitir" ou "Negar".',
+      'Em "Em revisão", clique em "Revisar", veja o que mudou em cada arquivo e escolha: "Juntar" leva para o projeto, "Pedir ajuste" devolve com um recado, "Descartar" apaga a cópia.',
+    ],
+    tips: [
+      'O agente edita livre na cópia dele, e você aprova só na hora de juntar. A cópia evita misturar os trabalhos, mas não é um cofre: por isso comandos perigosos continuam pedindo a sua permissão.',
+      'Se dois agentes mexerem no mesmo lugar, o trama não junta à força: ele avisa e o agente acerta as duas versões.',
+      'Os agentes param quando o trama fecha. Ao abrir de novo, clique em "Continuar".',
+      'A cópia não traz a pasta node_modules nem o arquivo .env. Se o agente precisar instalar algo, ele pede a sua permissão.',
+      'Precisa do Claude Code ou do Codex instalado e logado (Integrações).',
+    ],
+    ideas: ['Um agente na tela de login, outro no relatório e outro nos testes', 'Pedir a mesma tarefa ao Claude Code e ao Codex e ficar com a melhor'],
+  },
+  {
+    id: 'frota-workspace', title: 'Frota em Workspace: a teia ao vivo', icon: 'route', version: '0.41',
+    what: 'O mesmo trabalho visto como uma teia: o projeto no centro, os agentes em volta e os arquivos em que cada um mexe. Os fios mostram o que acontece de verdade, sem precisar ler nada.',
+    img: '/guia/frota-workspace.png', imgAlt: 'Frota em Workspace: o projeto loja no centro, ligado a cinco tarefas e aos arquivos de cada uma; um fio amarelo para no meio e um fio verde está costurado',
+    steps: [
+      'Na Frota, clique em "Workspace". A teia se abre a partir do projeto.',
+      'Leia os fios: uma luz correndo é uma ação do agente naquele instante; fio parado no meio espera você; fio arrebentado deu erro; fio costurado e verde já está no projeto.',
+      'Clique num cartão para abrir ali mesmo. Nos botões do cartão, escolha "Abrir numa janela" (arraste, aumente, deixe várias abertas) ou "Ver por dentro".',
+      'Por dentro da tarefa, cada passo do agente é um cartão: o que leu, o que escreveu, o que testou. No passo que falhou, clique em "Pedir o conserto".',
+      'Para mexer você mesmo, abra um arquivo e vá em "Editar", ou abra um "Terminal". Os dois trabalham na cópia do agente.',
+      'Em "Abrir um projeto", escolha uma pasta que já existe: o trama lê tudo e mostra as partes, o total de linhas e quem está mexendo onde.',
+    ],
+    tips: [
+      'Escreva na barra de baixo para começar uma tarefa, ou use "Dividir com a IA" para transformar um pedido grande em várias.',
+      'A IA do trama pode olhar, dar parecer e propor. Começar, permitir, juntar e descartar são sempre com você.',
+      'O botão voltar do mouse volta para a teia.',
+    ],
+  },
+  {
+    id: 'frota-card', title: 'Card da Frota em qualquer espaço', icon: 'link', version: '0.41',
+    what: 'Coloque os agentes dentro do seu próprio fluxo. O card mostra as tarefas de um projeto e as ligações dele acendem quando um agente faz alguma coisa.',
+    img: '/guia/frota-card.png', imgAlt: 'Quadro de um projeto de código com o card Frota entre o Projeto ao vivo e a Interface; a ligação entre eles está amarela porque um agente espera permissão',
+    steps: [
+      'No quadro, clique com o botão direito, escolha "Criar aqui" e procure "Frota".',
+      'No alto do card, escolha o projeto (ou deixe "Todos os projetos").',
+      'Ligue o card ao que quiser: a etapa do lançamento, a tela que está sendo feita, uma nota.',
+      'Clique em "Nova tarefa" no próprio card. Os pedidos dos agentes aparecem ali, com "Permitir" e "Negar".',
+    ],
+    tips: ['Em Novo espaço → Dev e software → "Abrir meu projeto de código", o quadro já nasce com a Frota ligada ao Projeto ao vivo.'],
+    ideas: ['Um espaço por cliente, cada um com a Frota do projeto dele', 'Trilha de lançamento com os agentes ligados a cada etapa'],
+  },
+  {
     id: 'processos-montar', title: 'Monte o processo da sua empresa', icon: 'route', version: '0.37',
     what: 'Um espaço de processos não nasce desenhado. Você descreve o processo (ou pede para a IA montar), junta os que precisar (comercial, implantação, CS, diretoria, dev, suporte…), ajusta as fases e liga um processo ao outro. O quadro nasce limpo, sem cards de exemplo.',
     img: '/guia/processos-montar.png', imgAlt: 'Novo espaço, área Processos e pipes: processos Vendas B2B, Implantação e Customer Success com as fases numeradas, o tipo de cada fase (etapa, conclusão, fim alternativo), o limite de dias e a ligação "Card em Ganho cria card em Implantação"; no rodapé, Construir 3 processos',
