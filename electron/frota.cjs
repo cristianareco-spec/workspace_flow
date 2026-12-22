@@ -129,12 +129,16 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const st = (await git(dir, ['status', '--porcelain=v1', '-z', '--untracked-files=normal'])).out.split('\0').filter(Boolean);
     return { root: dir, nome, ramo: await ramoDe(dir), semGravar: st.length, pronto: true };
   }
-  /** Projeto sem histórico: cria o Git e grava a primeira versão, sem levar chaves nem node_modules. */
-  async function preparar(root) {
+  /**
+   * Projeto sem histórico: cria o Git e grava a primeira versão, sem levar chaves nem node_modules.
+   * `novo`: a pasta acabou de nascer pelo trama (electron/comecar.cjs), a pedido da pessoa. Não pergunta de novo e
+   * nunca usa um Git que esteja numa pasta de cima.
+   */
+  async function preparar(root, novo = false) {
     const dir = path.resolve(String(root || ''));
-    if ((await projeto(dir)).pronto) return projeto(dir);
-    if (!(await confirmar({ titulo: 'Criar o histórico deste projeto?', detalhe: `${dir}\n\nO trama cria o histórico de versões (Git) e grava a primeira versão. Fica tudo neste computador.`, botao: 'Criar histórico' }))) return null;
-    const topo = (await git(dir, ['rev-parse', '--show-toplevel'], { aceita: [0, 128] })).out.trim();
+    if (!novo && (await projeto(dir)).pronto) return projeto(dir);
+    if (!novo && !(await confirmar({ titulo: 'Criar o histórico deste projeto?', detalhe: `${dir}\n\nO trama cria o histórico de versões (Git) e grava a primeira versão. Fica tudo neste computador.`, botao: 'Criar histórico' }))) return null;
+    const topo = novo ? '' : (await git(dir, ['rev-parse', '--show-toplevel'], { aceita: [0, 128] })).out.trim();
     if (!topo) await git(dir, ['init', '-b', 'main']);
     const gi = path.join(dir, '.gitignore');
     const atual = fs.existsSync(gi) ? fs.readFileSync(gi, 'utf8') : '';
@@ -671,7 +675,7 @@ function setup({ getMain, DATA, terminal, ensure }) {
   h('diff', (id, f) => frota.diff(String(id), String(f)));
   h('pasta', (id) => shell.openPath(frota.pastaDe(String(id))));
   app.on('will-quit', () => frota.fechar()); // só quando vai fechar mesmo: a pessoa ainda pode escolher Voltar
-  return { emAndamento: frota.emAndamento, pasta: frota.copiaAberta, tocou: frota.tocou };
+  return { emAndamento: frota.emAndamento, pasta: frota.copiaAberta, tocou: frota.tocou, iniciar: (dir) => frota.preparar(dir, true) };
 }
 
 module.exports = { criarFrota, setup };

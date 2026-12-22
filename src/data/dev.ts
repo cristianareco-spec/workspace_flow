@@ -59,6 +59,9 @@ export const TERM_PRESETS: Record<TermPreset, { label: string; glyph: string; c:
   gemini: { label: 'Gemini CLI', glyph: '✦', c: 'azul' },
   cursor: { label: 'Cursor Agent', glyph: '▲', c: 'cinza' },
   antigravity: { label: 'Antigravity (agy)', glyph: 'A', c: 'azul' },
+  opencode: { label: 'opencode', glyph: 'o', c: 'cinza' },
+  copilot: { label: 'Copilot CLI', glyph: 'C', c: 'cinza' },
+  aider: { label: 'Aider', glyph: 'A', c: 'verde' },
   npm: { label: 'npm run dev', glyph: '▶', c: 'verde' },
   gh: { label: 'GitHub CLI (login)', glyph: '⑂', c: 'cinza' },
   n8n: { label: 'n8n neste computador', glyph: '∞', c: 'rosa' },
@@ -187,7 +190,7 @@ export function devFromSpec(kind: DevKind, p: Rec, base: Partial<DevData> = {}):
     const f = str(p.arquivo); if (f && kind === 'codigo') d.file = f;
     const rt = str(p.pasta); if (rt) d.root = rt;
     if (kind === 'aovivo' && rt && p.acompanhando === true) d.watching = true;
-    const pr = pick(p.ferramenta, Object.keys(TERM_PRESETS) as TermPreset[], { 'claude code': 'claude', chatgpt: 'codex', openai: 'codex', 'cursor-agent': 'cursor', agy: 'antigravity', bash: 'shell', powershell: 'shell', terminal: 'shell' });
+    const pr = pick(p.ferramenta, Object.keys(TERM_PRESETS) as TermPreset[], { 'claude code': 'claude', chatgpt: 'codex', openai: 'codex', 'cursor-agent': 'cursor', agy: 'antigravity', 'github copilot': 'copilot', bash: 'shell', powershell: 'shell', terminal: 'shell' });
     if (pr && kind === 'terminal') d.preset = pr;
     const repo = str(p.repositorio); if (repo && /^[\w.-]+\/[\w.-]+$/.test(repo)) d.repo = repo;
   } else if (kind === 'notion' || kind === 'clickup' || kind === 'crm') {

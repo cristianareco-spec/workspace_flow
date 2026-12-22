@@ -394,6 +394,9 @@ const pastas = projeto.setup({ getMain: () => mainWin, userData: DATA, remoto: (
 const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA, copia: (id) => frota.pasta(id), mexeu: (id) => frota.tocou(id) });
 // Frota: vários agentes ao mesmo tempo, cada um na sua cópia do projeto (0.41).
 frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, ensure: pastas.ensure });
+// Primeira abertura: prepara os agentes deste computador e traz o primeiro projeto (0.41).
+const preparo = require('./preparo.cjs').setup({ getMain: () => mainWin, terminal });
+require('./comecar.cjs').setup({ getMain: () => mainWin, DATA, pastas, iniciar: frota.iniciar, gh: preparo.gh });
 // Sessões do Claude Code, Codex, Gemini, Cursor e Antigravity neste computador (só leitura, 0.29).
 require('./sessoes.cjs').setup({ getMain: () => mainWin });
 const github = require('./github.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });

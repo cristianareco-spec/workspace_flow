@@ -201,6 +201,27 @@ contextBridge.exposeInMainWorld('trama', {
     pasta: (id) => ipcRenderer.invoke('frota:pasta', id),
     onMudou: (cb) => { const h = (_e, l) => cb(l); ipcRenderer.on('frota:mudou', h); return () => ipcRenderer.removeListener('frota:mudou', h); },
   },
+  /** Primeira abertura (0.41): os programas dos agentes neste computador. Vai só o nome do programa, nunca um comando. */
+  preparo: {
+    lista: (forcar) => ipcRenderer.invoke('preparo:lista', forcar),
+    rodar: (id, acao) => ipcRenderer.invoke('preparo:rodar', id, acao),
+    parar: (id) => ipcRenderer.invoke('preparo:parar', id),
+    site: (id) => ipcRenderer.invoke('preparo:site', id),
+    onMudou: (cb) => { const h = (_e, x) => cb(x); ipcRenderer.on('preparo:mudou', h); return () => ipcRenderer.removeListener('preparo:mudou', h); },
+  },
+  /** Começar um projeto (0.41): clonar, criar do zero ou trazer vários de uma pasta. */
+  comecar: {
+    onde: () => ipcRenderer.invoke('comecar:onde'),
+    trocar: () => ipcRenderer.invoke('comecar:trocar'),
+    clonar: (endereco) => ipcRenderer.invoke('comecar:clonar', endereco),
+    cancelar: () => ipcRenderer.invoke('comecar:cancelar'),
+    estado: () => ipcRenderer.invoke('comecar:estado'),
+    novo: (nome) => ipcRenderer.invoke('comecar:novo', nome),
+    varios: () => ipcRenderer.invoke('comecar:varios'),
+    trazer: (roots) => ipcRenderer.invoke('comecar:trazer', roots),
+    conhecidos: () => ipcRenderer.invoke('comecar:conhecidos'),
+    onClone: (cb) => { const h = (_e, x) => cb(x); ipcRenderer.on('comecar:clone', h); return () => ipcRenderer.removeListener('comecar:clone', h); },
+  },
   sessoes: {
     list: (root) => ipcRenderer.invoke('sessoes:list', root),
     read: (agente, id, root) => ipcRenderer.invoke('sessoes:read', agente, id, root),

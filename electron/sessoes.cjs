@@ -490,6 +490,56 @@ async function listar({ home = os.homedir(), root, env = process.env, antigravit
   return partes.flat().sort((a, b) => b.quando - a.quando).slice(0, 300);
 }
 
+/**
+ * Projetos deste computador em que a pessoa já conversou com um agente (0.41): a pasta, quantas conversas e quando foi
+ * a última. Só conta arquivos e lê a pasta de cada conversa: nenhum texto dela sai daqui. O Cursor fica de fora porque
+ * grava a pasta de um jeito que não dá para desfazer. `fora`: pastas do próprio trama (as cópias dos agentes).
+ */
+async function projetos({ home = os.homedir(), env = process.env, fora = [], temp = os.tmpdir(), antigravity } = {}) {
+  const p = pastas(home, env), m = new Map(), raizes = new Map();
+  const raizDe = (cwd) => {
+    if (raizes.has(cwd)) return raizes.get(cwd);
+    let r = ''; const casa = norm(home);
+    try {
+      if (cwd && path.isAbsolute(cwd) && fs.statSync(cwd).isDirectory()) {
+        r = cwd;
+        for (let d = path.resolve(cwd); norm(d) !== casa && d !== path.dirname(d); d = path.dirname(d)) if (fs.existsSync(path.join(d, '.git'))) { r = d; break; }
+        // a pasta da pessoa inteira, a raiz do disco, as temporárias e as cópias do trama não são projetos
+        if (norm(r) === casa || r === path.dirname(r) || [temp, ...fora].some((x) => dentro(r, x))) r = '';
+      }
+    } catch { /* a pasta não existe mais */ }
+    raizes.set(cwd, r); return r;
+  };
+  const soma = (cwd, agente, n, quando) => {
+    const root = raizDe(cwd); if (!root || !n) return;
+    const k = norm(root), x = m.get(k) || { root, nome: path.basename(root), conversas: 0, ultima: 0, agentes: [], git: fs.existsSync(path.join(root, '.git')) };
+    x.conversas += n; x.ultima = Math.max(x.ultima, Math.round(quando)); if (!x.agentes.includes(agente)) x.agentes.push(agente);
+    m.set(k, x);
+  };
+  const quando = async (f) => { try { return (await fsp.stat(f)).mtimeMs; } catch { return 0; } };
+  const cwdClaude = async (f) => {
+    let fd; try { fd = await fsp.open(f, 'r'); const x = /"cwd":("(?:[^"\\]|\\.)*")/.exec(await trecho(fd, 0, 256 * 1024)); return x ? json(x[1]) || '' : ''; } catch { return ''; } finally { await fd?.close(); }
+  };
+  for (const d of p.claude) for (const e of await filhos(d)) {
+    if (!e.isDirectory()) continue;
+    const l = (await filhos(path.join(d, e.name))).filter((f) => f.isFile() && f.name.endsWith('.jsonl') && !f.name.startsWith('agent-')).map((f) => path.join(d, e.name, f.name));
+    if (!l.length) continue;
+    // todas as conversas desta pasta são do mesmo projeto: basta uma dizer qual é
+    const t = (await Promise.all(l.map(async (f) => ({ f, q: await quando(f) })))).sort((a, b) => b.q - a.q);
+    let cwd = ''; for (const x of t.slice(0, 4)) if ((cwd = await cwdClaude(x.f))) break;
+    soma(cwd, 'claude', t.length, t[0].q);
+  }
+  for (const d of p.codex) for (const f of (await arquivos(d, (n) => n.endsWith('.jsonl'), 4)).sort().reverse().slice(0, 600)) soma(await pastaCodex(f).catch(() => ''), 'codex', 1, await quando(f));
+  for (const d of p.gemini) for (const e of await filhos(d)) {
+    if (!e.isDirectory()) continue;
+    let cwd = ''; try { cwd = (await fsp.readFile(path.join(d, e.name, '.project_root'), 'utf8')).trim(); } catch { continue; }
+    const l = (await filhos(path.join(d, e.name, 'chats'))).filter((f) => f.isFile() && /^session-.*\.jsonl?$/.test(f.name)).map((f) => path.join(d, e.name, 'chats', f.name));
+    if (l.length) soma(cwd, 'gemini', l.length, Math.max(...await Promise.all(l.map(quando))));
+  }
+  try { for (const r of (antigravity ?? resumosAntigravity)(p.antigravity) || []) { const cwd = (r.pastas || []).map(pastaDeUri).find(Boolean); if (cwd) soma(cwd, 'antigravity', 1, r.quando || r.fim || 0); } } catch { /* sem banco, ou formato novo */ }
+  return [...m.values()].sort((a, b) => b.ultima - a.ultima).slice(0, 80);
+}
+
 /** Acha o arquivo de uma sessão só dentro das pastas do agente. */
 async function acharArquivo(agente, id, p) {
   if (agente === 'claude') { for (const d of p.claude) for (const e of await filhos(d)) { const f = path.join(d, e.name, id + '.jsonl'); if (e.isDirectory() && fs.existsSync(f)) return f; } }
@@ -570,4 +620,4 @@ function setup({ getMain }) {
   ipcMain.handle('sessoes:commits', (e, root, ramo) => { trusted(e); return commits({ root: String(root || ''), ramo: String(ramo || '') }); });
 }
 
-module.exports = { semTags, primeiraDo, setup, listar, ler, commits, comando, pastaDeUri, AGENTES, ID_OK };
+module.exports = { semTags, primeiraDo, setup, listar, projetos, ler, commits, comando, pastaDeUri, AGENTES, ID_OK };

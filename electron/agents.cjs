@@ -18,7 +18,8 @@ const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
 const { ipcMain, dialog } = require('electron');
 const { CHAT_SYSTEM } = require('./tools.cjs');
-const { acharPrograma, envComPath, definirEscolhidos } = require('./caminhos.cjs');
+const { acharPrograma, envComPath, definirEscolhidos, lancar: launch } = require('./caminhos.cjs');
+const { comoInstalar } = require('./programas.cjs');
 
 const WIN = process.platform === 'win32';
 const HOME = os.homedir();
@@ -41,14 +42,12 @@ const perguntaLogin = (file, args) => new Promise((res) => {
 const AGENTS = {
   claude: {
     name: 'Claude (Claude Code)', bin: 'claude',
-    install: WIN ? 'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"' : 'curl -fsSL https://claude.ai/install.sh | bash',
     login: 'claude',
     logged: () => claudeLogado(),
     extraPaths: [path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local')],
   },
   codex: {
     name: 'ChatGPT (Codex)', bin: 'codex',
-    install: 'npm install -g @openai/codex',
     login: 'codex login',
     logged: () => fs.existsSync(path.join(process.env.CODEX_HOME || path.join(HOME, '.codex'), 'auth.json')),
     // O Codex pode guardar o login no cofre do sistema (sem auth.json): aí perguntamos ao próprio programa.
@@ -57,7 +56,6 @@ const AGENTS = {
   },
   gemini: {
     name: 'Gemini (Gemini CLI)', bin: 'gemini',
-    install: 'npm install -g @google/gemini-cli',
     login: 'gemini',
     logged: () => ['oauth_creds.json', 'google_accounts.json'].some((f) => fs.existsSync(path.join(HOME, '.gemini', f))),
     extraPaths: [],
@@ -78,11 +76,6 @@ const versao0 = (file) => new Promise((res) => {
   const [cmd, args] = launch(file, ['--version']);
   execFile(cmd, args, { timeout: 8000, windowsHide: true, env: envComPath() }, (err, out) => res(err ? undefined : String(out).trim().split('\n')[0].slice(0, 60)));
 });
-/** .cmd/.bat do Windows precisa passar pelo cmd.exe; os argumentos são sempre nossos (fixos). */
-function launch(file, args) {
-  if (WIN && /\.(cmd|bat)$/i.test(file)) return [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', [`"${file}"`, ...args.map((a) => (/[\s"&|<>^]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a))].join(' ')]];
-  return [file, args];
-}
 /** Abre um terminal visível rodando o comando (instalar ou entrar na conta): a pessoa vê tudo. */
 function terminal(command) {
   if (WIN) return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'start', '"trama"', 'cmd.exe', '/k', command], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
@@ -189,7 +182,11 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     definirEscolhidos(m);
     return f;
   });
-  ipcMain.handle('agents:install', (e, id) => { trusted(e); const a = AGENTS[id]; if (!a) throw new Error('IA desconhecida.'); terminal(a.install); });
+  ipcMain.handle('agents:install', (e, id) => { trusted(e); const a = AGENTS[id]; if (!a) throw new Error('IA desconhecida.');
+    const { linha, precisa } = comoInstalar(id, process.platform, (b) => !!acharPrograma(b));
+    if (!linha) throw new Error(precisa === 'node' ? 'Este agente precisa do Node.js. Instale em nodejs.org e tente de novo.' : 'Instale pela página oficial do programa.');
+    terminal(WIN && / \| iex$/.test(linha) ? `powershell -NoProfile -ExecutionPolicy Bypass -Command "${linha}"` : linha);
+  });
   ipcMain.handle('agents:login', (e, id) => {
     trusted(e);
     const a = AGENTS[id];

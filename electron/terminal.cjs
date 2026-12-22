@@ -39,6 +39,9 @@ const PRESETS = {
   gemini: { name: 'Gemini CLI', cmd: 'gemini', bin: 'gemini' },
   cursor: { name: 'Cursor Agent', cmd: 'cursor-agent', bin: 'cursor-agent' },
   antigravity: { name: 'Antigravity (agy)', cmd: 'agy', bin: 'agy' },
+  opencode: { name: 'opencode', cmd: 'opencode', bin: 'opencode' },
+  copilot: { name: 'Copilot CLI', cmd: 'copilot', bin: 'copilot' },
+  aider: { name: 'Aider', cmd: 'aider', bin: 'aider' },
   npm: { name: 'npm run dev', cmd: 'npm run dev', bin: 'npm' },
   gh: { name: 'GitHub CLI (login)', cmd: 'gh auth login', bin: 'gh' },
   // n8n no próprio computador (instalado pela pessoa via npm; o trama não embute o n8n).
@@ -253,13 +256,14 @@ function setup({ getMain, DATA, copia, mexeu = () => {} }) {
    * Terminal de um agente da frota (electron/frota.cjs, 0.41): abre o programa direto, sem shell no meio, e aparece
    * para a tela como qualquer outro terminal (attach, write, resize). Só o processo principal chama isto.
    */
-  function abrir(id, { file, args, cwd, env, nome, aoTexto, aoSair }) {
+  function abrir(id, { file, args, cwd, env, nome, aoTexto, aoSair, preset = 'frota' }) {
     const key = safeId(id), old = sessions.get(key);
-    if (old?.alive) throw new Error('Este agente já está aberto.');
+    if (old?.alive) throw new Error('Este terminal já está aberto.');
+    const guarda = preset !== 'preparo'; // entrar na conta mostra códigos: isso não vai para o histórico em disco
     const p = loadPty().spawn(file, args, { name: 'xterm-256color', cols: 110, rows: 32, cwd, env: { ...env, TERM_PROGRAM: 'Trama', COLORTERM: 'truecolor' } });
-    const s = { p, buf: old?.buf ? old.buf + '\r\n' : '', preset: 'frota', cwd, alive: true, logQ: `\n===== ${new Date().toISOString()} · ${nome} · ${cwd} =====\n`, started: Date.now(), aviso: '' };
+    const s = { p, buf: old?.buf && preset === 'frota' ? old.buf + '\r\n' : '', preset, cwd, alive: true, logQ: guarda ? `\n===== ${new Date().toISOString()} · ${nome} · ${cwd} =====\n` : '', started: Date.now(), aviso: '' };
     sessions.set(key, s);
-    p.onData((d) => { s.buf = (s.buf + d).slice(-MAX_BUF); s.logQ += d; if (s.logQ.length > 8000) flushLog(key, s); send('term:data', key, d); aoTexto(d); });
+    p.onData((d) => { s.buf = (s.buf + d).slice(-MAX_BUF); if (guarda) s.logQ += d; if (s.logQ.length > 8000) flushLog(key, s); send('term:data', key, d); aoTexto(d); });
     p.onExit(({ exitCode }) => { s.alive = false; clearInterval(s.timer); flushLog(key, s); send('term:exit', key, exitCode); aoSair(exitCode); });
     s.timer = setInterval(() => flushLog(key, s), 3000);
     return { write: (d) => { if (s.alive) p.write(d); }, kill: () => { if (s.alive) p.kill(); } };

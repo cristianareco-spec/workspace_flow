@@ -1,4 +1,7 @@
 /** Recursos do app de desktop (Electron). No navegador, `desktop` é undefined e o app usa o armazenamento do navegador. */
+import type { Clone, ProjetoConhecido, RepoAchado } from './data/comecar';
+import type { Programa, ProgramaId } from './data/preparo';
+
 export type Provider = 'anthropic' | 'openai' | 'gemini';
 export type UpdateStatus = { status: 'checking' | 'downloading' | 'latest' | 'ready' | 'error' | 'dev'; version?: string; percent?: number; message?: string };
 /** Conversa num formato comum aos três provedores (o processo principal converte). */
@@ -172,6 +175,30 @@ type Bridge = {
     /** Últimos commits do ramo da sessão e do principal (git log só leitura; parse em src/data/commits.ts). null fora de um repositório. */
     commits?: (root: string, ramo?: string) => Promise<CommitsProjeto | null>;
   };
+  /** Primeira abertura (0.41): os programas dos agentes neste computador (electron/preparo.cjs). */
+  preparo?: {
+    /** A situação de todos agora. As novidades chegam por onMudou, uma de cada vez. `forcar`: procura de novo em tudo. */
+    lista: (forcar?: boolean) => Promise<Programa[]>;
+    /** Abre um terminal do trama com o instalador ou o login do programa. */
+    rodar: (id: ProgramaId, acao: 'instalar' | 'entrar') => Promise<Programa>;
+    parar: (id: ProgramaId) => Promise<void>;
+    site: (id: ProgramaId | 'node') => Promise<void>;
+    onMudou: (cb: (p: Programa) => void) => () => void;
+  };
+  /** Começar um projeto (0.41): electron/comecar.cjs. */
+  comecar?: {
+    onde: () => Promise<{ pasta: string; curta: string }>;
+    trocar: () => Promise<{ pasta: string; curta: string }>;
+    clonar: (endereco: string) => Promise<Clone>;
+    cancelar: () => Promise<boolean>;
+    estado: () => Promise<Clone | null>;
+    novo: (nome: string) => Promise<string>;
+    /** Pergunta a pasta e devolve os repositórios que estão dentro dela. */
+    varios: () => Promise<{ pasta: string; unico?: string; repos: RepoAchado[] } | null>;
+    trazer: (roots: string[]) => Promise<string[]>;
+    conhecidos: () => Promise<ProjetoConhecido[]>;
+    onClone: (cb: (c: Clone) => void) => () => void;
+  };
   /** Frota (0.41): vários agentes ao mesmo tempo, cada um na sua cópia do projeto (electron/frota.cjs). */
   frota?: {
     lista: () => Promise<TarefaFrota[]>;
@@ -277,7 +304,7 @@ export type SsoConfig = {
   nomeProvedor?: string; temSegredo?: boolean; quebrado?: boolean;
 };
 export type RedeAcesso = { host: string; id: string };
-export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
+export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity' | 'opencode' | 'copilot' | 'aider' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
 export type AgenteSessao = 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity';
 /** Uma tarefa da frota (0.41): só fatos, vindos de electron/frota.cjs. A situação é calculada em src/data/frota.ts. */
 export interface TarefaFrota {
