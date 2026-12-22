@@ -85,10 +85,10 @@ function ladosLivres(t: Telhado, ts: Telhado[]) {
   const { x, y, w, d } = t, e = 0.05;
   return { n: mede([x, y], [x + w, y], [0, -e]), s: mede([x, y + d], [x + w, y + d], [0, e]), o: mede([x, y], [x, y + d], [-e, 0]), l: mede([x + w, y], [x + w, y + d], [e, 0]) };
 }
-/** Pontos elétricos de um cômodo: uma tomada a cada 5 m de parede (3,5 m em cozinha e serviço), luz e interruptor. */
-export function pontosEletricos(uso: string, per: number, area: number) {
+/** Pontos elétricos de um cômodo: uma tomada a cada 5 m de parede (3,5 m em cozinha e serviço), luz e interruptor. O padrão alto leva metade a mais de tomadas. */
+export function pontosEletricos(uso: string, per: number, area: number, padrao: Padrao = 'medio') {
   const tom = uso === 'banheiro' ? 2 : uso === 'cozinha' || uso === 'servico' ? Math.max(2, Math.ceil(per / 3.5 - 1e-6)) : uso === 'varanda' || uso === 'garagem' || uso === 'circulacao' ? Math.max(1, Math.floor(per / 10)) : Math.max(2, Math.ceil(per / 5 - 1e-6));
-  return { tomadas: tom, luz: Math.max(1, Math.ceil(area / 12 - 1e-6)), interruptor: 1 };
+  return { tomadas: padrao === 'alto' ? Math.ceil(tom * 1.5) : tom, luz: Math.max(1, Math.ceil(area / 12 - 1e-6)), interruptor: 1 };
 }
 const HIDRA: Record<string, { agua: number; esgoto: number; kit: string }> = { banheiro: { agua: 3, esgoto: 4, kit: 'kit_banheiro' }, cozinha: { agua: 1, esgoto: 1, kit: 'kit_cozinha' }, servico: { agua: 2, esgoto: 2, kit: 'kit_tanque' } };
 
@@ -129,7 +129,7 @@ export function levantar(casa: Casa): UsoInsumo[] {
       if (c.piso !== 'nenhum') poe(c.id, `piso_${c.piso}`, f.area);
       if (c.parede === 'pintura' && !externo) poe(c.id, 'rodape', Math.max(0, rod));
       if (forro !== 'nenhum') { poe(c.id, `forro_${forro}`, f.area); if (casa.incl.pintura && (forro === 'laje' || forro === 'gesso')) poe(c.id, 'pintura_teto', f.area); }
-      if (casa.incl.eletrica) { const e = pontosEletricos(c.uso, f.per, f.area); poe(c.id, 'ponto_eletrico', e.tomadas + e.luz + e.interruptor); luz++; }
+      if (casa.incl.eletrica) { const e = pontosEletricos(c.uso, f.per, f.area, casa.padrao); poe(c.id, 'ponto_eletrico', e.tomadas + e.luz + e.interruptor); luz++; }
       const h = HIDRA[c.uso];
       if (casa.incl.hidraulica && h) { poe(c.id, 'ponto_agua', h.agua); poe(c.id, 'ponto_esgoto', h.esgoto); poe(c.id, h.kit, 1); molhado++; }
     }

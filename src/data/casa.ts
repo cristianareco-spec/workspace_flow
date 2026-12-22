@@ -574,7 +574,7 @@ function divisas(n: Nivel) {
 /** Quem distribui a casa: menor passa primeiro. Quarto e banheiro só servem de passagem se não houver outro jeito. */
 const PASSAGEM: Record<Uso, number> = { circulacao: 0, sala: 1, varanda: 3, cozinha: 3, escritorio: 7, servico: 6, garagem: 6, outro: 4, quarto: 9, banheiro: 20 };
 const ENTRADA: Uso[] = ['sala', 'circulacao', 'cozinha', 'outro', 'escritorio', 'servico', 'garagem', 'varanda', 'quarto', 'banheiro'];
-const JANELA_DO_USO: Partial<Record<Uso, ModeloJanela>> = { sala: 'correr4', quarto: 'correr2', cozinha: 'correr2', banheiro: 'maximar', servico: 'correr2', escritorio: 'correr2', outro: 'correr2' };
+const JANELA_DO_USO: Partial<Record<Uso, ModeloJanela>> = { sala: 'correr4', quarto: 'correr2', cozinha: 'correr2', banheiro: 'maximar', servico: 'correr2', escritorio: 'correr2', outro: 'correr2', circulacao: 'fixo' };
 
 /** Põe as portas e janelas que faltam: uma entrada, um caminho até cada cômodo e luz em quem tem fachada. */
 export function abrirAutomatico(casa: Casa): Casa {
@@ -634,7 +634,7 @@ export function abrirAutomatico(casa: Casa): Casa {
     }
     for (const a of amb) {
       const m = JANELA_DO_USO[a.c.uso];
-      if (!m || n.aberturas.some((o) => (o.tipo === 'janela' || o.modelo === 'correr') && ladosDaAbertura(n, o).includes(a.c.id))) continue;
+      if (!m || (a.c.uso === 'circulacao' && a.f.area < 9) || n.aberturas.some((o) => (o.tipo === 'janela' || o.modelo === 'correr') && ladosDaAbertura(n, o).includes(a.c.id))) continue;
       // Rua primeiro; depois, varanda ou garagem.
       const arEm = (q: string) => q === 'fora' || uso.get(q) === 'varanda' || uso.get(q) === 'garagem';
       const op = div.filter((d) => d.w.tipo !== 'aberto' && ((d.x === a.c.id && arEm(d.y)) || (d.y === a.c.id && arEm(d.x)))).sort((p, q) => Number(q.x === 'fora' || q.y === 'fora') - Number(p.x === 'fora' || p.y === 'fora') || q.ate - q.de - (p.ate - p.de));
@@ -856,9 +856,13 @@ export function areaTelhado(ts: Telhado[]): { planta: number; inclinada: number;
 export const alturaTelhado = (t: Telhado) => { const vao = t.eixo === 'x' ? t.d : t.w; return t.tipo === 'laje' ? 0.5 : ((t.tipo === 'uma' ? vao : vao / 2) * t.incl) / 100; };
 /** Ponta da cumeeira que entra em outra peça do telhado não tem oitão nem beiral à vista. */
 export function pontasLivres(t: Telhado, ts: Telhado[]): [boolean, boolean] {
-  const m: [Pt, Pt] = t.eixo === 'x' ? [[t.x, t.y + t.d / 2], [t.x + t.w, t.y + t.d / 2]] : [[t.x + t.w / 2, t.y], [t.x + t.w / 2, t.y + t.d]];
-  const cob = (p: Pt) => ts.some((o) => o.id !== t.id && p[0] > o.x + 0.02 && p[0] < o.x + o.w - 0.02 && p[1] > o.y + 0.02 && p[1] < o.y + o.d - 0.02);
-  return [!cob(m[0]), !cob(m[1])];
+  // Só conta como escondida a ponta que cabe inteira dentro da outra peça.
+  const cob = (s: number) => ts.some((o) => {
+    if (o.id === t.id) return false;
+    const [s0, s1, c0, c1, m0, m1] = t.eixo === 'x' ? [o.x, o.x + o.w, o.y, o.y + o.d, t.y, t.y + t.d] : [o.y, o.y + o.d, o.x, o.x + o.w, t.x, t.x + t.w];
+    return s > s0 + 0.02 && s < s1 - 0.02 && m0 >= c0 - 0.02 && m1 <= c1 + 0.02;
+  });
+  return t.eixo === 'x' ? [!cob(t.x), !cob(t.x + t.w)] : [!cob(t.y), !cob(t.y + t.d)];
 }
 
 /* ================= estrutura ================= */
@@ -866,11 +870,11 @@ export function pontasLivres(t: Telhado, ts: Telhado[]): [boolean, boolean] {
 /** Vão máximo entre pilares na sugestão (m). */
 export const VAO_MAX = 4;
 /**
- * Sugere pilares nos cantos, nos encontros e no máximo a cada 4 m, e uma viga em cima de cada parede de alvenaria.
+ * Sugere pilares nos cantos, nos encontros e no máximo a cada 4 m, e uma viga em cima de cada parede e de cada limite aberto.
  * Serve para medir custo; não substitui o cálculo de um engenheiro. Refaz só o que ela mesma sugeriu antes.
  */
 export function sugerirEstrutura(n: Nivel): Nivel {
-  const base = n.paredes.filter((p) => ['bloco14', 'bloco9', 'macico', 'vidro'].includes(p.tipo) && compDe(p) > 0.3);
+  const base = n.paredes.filter((p) => ['bloco14', 'bloco9', 'macico', 'vidro', 'aberto'].includes(p.tipo) && compDe(p) > 0.3);
   const pilares: Pilar[] = n.pilares.filter((p) => !p.auto), vigas: Viga[] = n.vigas.filter((v) => !v.auto);
   const por = (p: Pt, min: number) => { if (!pilares.some((x) => dist(x.p, p) < min)) pilares.push({ id: novoId('i'), p: [r2(p[0]), r2(p[1])], w: 0.14, d: 0.26, auto: true }); };
   const an = analisar(n.paredes);
@@ -878,7 +882,7 @@ export function sugerirEstrutura(n: Nivel): Nivel {
   // Encontros de paredes que não estão em linha reta.
   const viz = an.nos.map(() => [] as Pt[]);
   const ids = n.paredes.filter((p) => p.tipo !== 'muro' && compDe(p) > 1e-6);
-  an.arestas.forEach((e) => { if (ids[e.par].tipo === 'aberto' || ids[e.par].tipo === 'drywall') return; viz[e.u].push(uni(an.nos[e.u], an.nos[e.v])); viz[e.v].push(uni(an.nos[e.v], an.nos[e.u])); });
+  an.arestas.forEach((e) => { if (ids[e.par].tipo === 'drywall') return; viz[e.u].push(uni(an.nos[e.u], an.nos[e.v])); viz[e.v].push(uni(an.nos[e.v], an.nos[e.u])); });
   an.nos.forEach((p, i) => { if (viz[i].length >= 2 && viz[i].some((u) => Math.abs(cruz(u, viz[i][0])) > 0.1)) por(p, 2.2); });
   for (const w of base) {
     const u = uni(w.a, w.b), L = compDe(w);

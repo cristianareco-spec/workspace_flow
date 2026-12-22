@@ -18,7 +18,7 @@ export type Viewer = {
   setXray(on: boolean): void;
   setLamps(level: number): void;
   setLampOn(index: number, on: boolean): void;
-  view(preset: 'iso' | 'top' | 'front' | 'side'): void;
+  view(preset: 'iso' | 'top' | 'front' | 'side' | 'planta'): void;
   setAutoRotate(on: boolean): void;
   snapshot(maxW?: number): string;
   dispose(): void;
@@ -31,7 +31,14 @@ export type Viewer = {
   setLabels(mode: LabelMode): void;
   focus(x: number, z: number, r?: number): void;
   onPick(cb: ((id: string) => void) | null): void;
+  /** Cena pronta, montada fora (projeto de casa). Não mexe na câmera depois do primeiro enquadramento. */
+  setGrupo(g: GrupoPronto): void;
+  /** Clique numa peça da cena pronta: o id vem de `userData.peca`; null quando o clique cai fora. */
+  onPeca(cb: ((id: string | null) => void) | null): void;
+  /** Contorna a peça escolhida. */
+  destacar(id: string | null): void;
 };
+export type GrupoPronto = { group: THREE.Group; lamps: { pos: THREE.Vector3; mesh: THREE.Mesh; color: string; on: boolean }[] };
 
 export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): Viewer {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
@@ -166,9 +173,61 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     if (firstFrame || !camera.userData.placed) { view('iso'); camera.userData.placed = true; }
   }
 
-  function view(preset: 'iso' | 'top' | 'front' | 'side') {
-    const d = radius * (preset === 'top' ? 2.5 : 2.3);
-    const dir = preset === 'top' ? new THREE.Vector3(0.001, 1, 0.001) : preset === 'front' ? new THREE.Vector3(0, 0.35, 1) : preset === 'side' ? new THREE.Vector3(1, 0.35, 0) : new THREE.Vector3(1, 0.75, 1.1);
+  /* ---------- cena pronta (projeto de casa): clique na peça e contorno ---------- */
+  let pecaCb: ((id: string | null) => void) | null = null, destaque: string | null = null;
+  const contorno = new THREE.LineBasicMaterial({ color: '#3B82F6', depthTest: false, transparent: true, opacity: 0.95 });
+  const pecaDe = (o: THREE.Object3D | null): string | null => { for (let x = o; x; x = x.parent) if (x.userData.peca) return x.userData.peca as string; return null; };
+  function contornar() {
+    const velhos: THREE.Object3D[] = [];
+    content?.traverse((o) => { if (o.userData.contorno) velhos.push(o); });
+    velhos.forEach((o) => { o.removeFromParent(); (o as THREE.LineSegments).geometry.dispose(); });
+    if (!destaque || !content) return;
+    const alvos: THREE.Object3D[] = [];
+    content.traverse((o) => { if (o.userData.peca === destaque) alvos.push(o); });
+    for (const o of alvos) {
+      const ms: THREE.Mesh[] = [];
+      o.traverse((x) => { if ((x as THREE.Mesh).isMesh && !x.userData.semContorno) ms.push(x as THREE.Mesh); });
+      // Peça de uma malha só: arestas de verdade. Móvel com muitas partes: a caixa dele.
+      if (ms.length === 1) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(ms[0].geometry, 30), contorno); l.userData.contorno = true; l.renderOrder = 20; l.raycast = () => {}; ms[0].add(l); }
+      else if (ms.length) {
+        const inv = o.matrixWorld.clone().invert(), box = new THREE.Box3(), b1 = new THREE.Box3();
+        ms.forEach((m) => { m.geometry.computeBoundingBox(); b1.copy(m.geometry.boundingBox!).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); box.union(b1); });
+        const s = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), l = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s.x, s.y, s.z)), contorno);
+        l.position.copy(c); l.userData.contorno = true; l.renderOrder = 20; l.raycast = () => {}; o.add(l);
+      }
+    }
+  }
+  function setGrupo(g: GrupoPronto) {
+    if (content) { scene.remove(content); disposeObj(content); }
+    leaveHouse(); style = 'realista';
+    content = g.group; covers = []; lamps = g.lamps;
+    scene.add(content); content.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    content.children.forEach((ch) => { if (!ch.userData.decor) box.expandByObject(ch); });
+    if (box.isEmpty()) box.set(new THREE.Vector3(-4, 0, -4), new THREE.Vector3(4, 2, 4));
+    const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    center.set(c.x, size.y * 0.35, c.z);
+    radius = Math.max(4, Math.hypot(size.x, size.z) / 2, size.y * 0.9);
+    controls.maxDistance = radius * 10; controls.minDistance = 1;
+    if (!camera.userData.grupo) { controls.target.copy(center); view('iso'); camera.userData.grupo = true; camera.userData.placed = true; }
+    applyLight(); contornar();
+  }
+  let desceu: { x: number; y: number } | null = null;
+  const aoDescer = (e: PointerEvent) => { desceu = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; };
+  const aoSubir = (e: PointerEvent) => {
+    if (!pecaCb || !desceu || !content || Math.hypot(e.clientX - desceu.x, e.clientY - desceu.y) > 5) return;
+    const r = renderer.domElement.getBoundingClientRect(), raio = new THREE.Raycaster();
+    raio.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+    const hit = raio.intersectObject(content, true).find((h) => { for (let o: THREE.Object3D | null = h.object; o; o = o.parent) if (!o.visible) return false; return true; });
+    pecaCb(hit ? pecaDe(hit.object) : null);
+  };
+  renderer.domElement.addEventListener('pointerdown', aoDescer);
+  renderer.domElement.addEventListener('pointerup', aoSubir);
+
+  function view(preset: 'iso' | 'top' | 'front' | 'side' | 'planta') {
+    const d = radius * (preset === 'top' || preset === 'planta' ? 2.5 : 2.3);
+    // 'planta' olha de cima com o norte para cima, igual ao desenho 2D.
+    const dir = preset === 'planta' ? new THREE.Vector3(0, 1, 0.001) : preset === 'top' ? new THREE.Vector3(0.001, 1, 0.001) : preset === 'front' ? new THREE.Vector3(0, 0.35, 1) : preset === 'side' ? new THREE.Vector3(1, 0.35, 0) : new THREE.Vector3(1, 0.75, 1.1);
     camera.position.copy(center).add(dir.normalize().multiplyScalar(d));
     controls.target.copy(center);
     controls.update();
@@ -433,6 +492,9 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
       tween = { t0: controls.target.clone(), t1: to, p0: camera.position.clone(), p1: to.clone().add(dir.multiplyScalar(Math.max(4, r * 2.6))), k: 0 };
     },
     onPick(cb) { pickCb = cb; },
+    setGrupo,
+    onPeca(cb) { pecaCb = cb; },
+    destacar(id) { if (id !== destaque) { destaque = id; contornar(); } },
     dispose() {
       alive = false; overlay.remove(); cancelAnimationFrame(raf); ro.disconnect(); controls.dispose();
       if (content) disposeObj(content);
