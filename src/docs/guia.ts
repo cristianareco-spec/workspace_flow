@@ -93,7 +93,7 @@ export const GUIA: Topic[] = [
     tips: [
       'O novelo usa primeiro a sua assinatura; a chave de API guardada no cofre do app é só a reserva.',
       'Enquanto trabalha, ele sai do card e anda pelo quadro: rola até o que está lendo ou mudando, conta o que fez e volta. Não atrapalha o clique.',
-      'Se o novelo precisar de algo arriscado (apagar, ler uma página de fora, mexer em código), ele para, corre até o aviso embaixo da tela e pergunta antes.',
+      'Se o novelo precisar de algo arriscado (apagar, abrir outra página depois de já ter lido uma de fora, mexer em código), ele para, corre até o aviso embaixo da tela e pergunta antes.',
       'A ficha do novelo mostra o que ele já fez e quanto do limite de trabalhos ele usou.',
     ],
     ideas: [

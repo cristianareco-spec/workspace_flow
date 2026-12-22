@@ -237,7 +237,8 @@ Feito:
 - Janela estreita: em Espaços nada fica cortado (filtros, botões e atividade); no quadro, o minimapa sobe para cima da barra. "Criar novelo" fica sempre à vista.
 - Ícone novo do app ("t." no coral), gerado por `scripts/icone.mjs`.
 - Orquestração de agentes (`docs/PLANO-ORQUESTRACAO.md`): motor e telas prontos (mutirão, receitas e rituais), com um fio por ajudante e a malha da entrega.
-- Avisos de aprovação numa faixa fina, embaixo e no meio da tela, longe do botão de fechar.
+- Avisos de aprovação numa faixa fina, embaixo e no meio da tela, longe do botão de fechar. Dizem tudo o que vai ser gravado antes do seu "Permitir", e não tapam o campo em que você escreve para a IA.
+- O campo da conversa com a IA cresce com o texto (antes só a última linha aparecia).
 - Novelos andando pelo sistema: saem do card, rolam até o que estão lendo ou mudando de verdade, correm até o aviso quando precisam de você e voltam. Substitui o cursor de novelo da 0.37.
 
 Falta medir:

@@ -73,6 +73,20 @@ export function ChatDock() {
   const stopped = useRef(false);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const campo = useRef<HTMLFormElement | null>(null);
+  // Os avisos moram embaixo, no meio da tela. Se o campo de escrever estiver no caminho deles, eles sobem (`--chat-topo`) e não tapam o que a pessoa escreve.
+  const abreCaminho = useCallback(() => {
+    const r = campo.current?.getBoundingClientRect(), meio = innerWidth / 2, raiz = document.documentElement.style;
+    if (r && r.right > meio - 310 && r.left < meio + 310 && innerHeight - r.bottom < 160) raiz.setProperty('--chat-topo', `${Math.round(innerHeight - r.top)}px`);
+    else raiz.removeProperty('--chat-topo');
+  }, []);
+  const medeCampo = useCallback((el: HTMLFormElement | null) => {
+    campo.current = el;
+    if (!el) return;
+    const o = new ResizeObserver(abreCaminho);
+    o.observe(el); window.addEventListener('resize', abreCaminho);
+    return () => { o.disconnect(); window.removeEventListener('resize', abreCaminho); campo.current = null; abreCaminho(); };
+  }, [abreCaminho]);
 
   // Ao abrir, a conversa acompanha o espaço em que a pessoa está.
   useEffect(() => {
@@ -204,6 +218,7 @@ export function ChatDock() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.94 }}
           transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+          onAnimationComplete={abreCaminho} onLayoutAnimationComplete={abreCaminho} onDragEnd={abreCaminho}
         >
           <header className="chat-hd" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button, [role="combobox"], .sel')) drag.start(e); }}>
             <span className="chat-mark"><Icon name="spark" /></span>
@@ -263,7 +278,7 @@ export function ChatDock() {
           </div>
 
           {desktop && (provider || via) && (
-            <form className="chat-in" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+            <form ref={medeCampo} className="chat-in" onSubmit={(e) => { e.preventDefault(); send(text); }}>
               <textarea
                 ref={input}
                 rows={1}

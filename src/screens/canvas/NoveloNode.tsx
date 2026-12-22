@@ -195,7 +195,7 @@ function PerguntaAqui({ t, diz }: { t: Trabalho; diz: string }) {
   return (
     <AVistaAqui key={chave} chave={chavePede(t.id)} className="nv-pergunta" role="alertdialog" aria-label={diz}>
       <b>{q.texto}</b>
-      {q.detalhe && <small>{q.detalhe}</small>}
+      {q.detalhe && <small className="nowheel">{q.detalhe}</small>}
       <Trava chave={chave}><div className="row nv-pergunta-bt">
         {b.nao && <button className="btn s nodrag" onClick={() => responder(t.id, false, false, q.em)}>{b.nao}</button>}
         <button className="btn p s nodrag" onClick={() => responder(t.id, true, false, q.em)}>{b.sim}</button>

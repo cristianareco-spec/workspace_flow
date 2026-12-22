@@ -89,7 +89,8 @@ button.cfg-chip:hover { transform: translateY(-1px); filter: brightness(.96); }
 .chat-dock.big .chat-list { padding-inline: max(14px, calc((100% - 680px) / 2)); }
 .chat-dock .chat-in { flex-direction: column; align-items: stretch; gap: 4px; margin: 8px 12px 12px; padding: 10px 10px 8px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--e1); transition: border-color var(--t-click), box-shadow var(--t-panel) var(--ease); }
 .chat-dock .chat-in:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-bg); }
-.chat-dock .chat-in textarea { border: 0; outline: 0; background: transparent; box-shadow: none; padding: 2px 0; min-height: 24px; }
+/* O campo é uma coluna: sem `flex: none`, a altura que cresce com o texto (ChatDock.tsx) não vale. */
+.chat-dock .chat-in textarea { flex: none; border: 0; outline: 0; background: transparent; box-shadow: none; padding: 2px 0; min-height: 24px; }
 .chat-in-bar { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .chat-ctx { display: inline-flex; align-items: center; gap: 5px; height: 26px; max-width: 150px; padding: 0 9px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); font: 500 11.5px var(--font); white-space: nowrap; overflow: hidden; }
 .chat-model { max-width: 190px; }

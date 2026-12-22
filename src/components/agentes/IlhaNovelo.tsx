@@ -17,8 +17,9 @@ import { NoveloAvatar, type HumorNovelo } from '../NoveloAvatar';
 import { useTrama } from '../../data/store';
 import { aprovar, avisoDesfazer, desfazerTrabalho, pararTrabalho, responder } from '../../ai/novelos';
 import { comoTerminou, familia, perguntasAbertas, resumoDoFecho, tipoDoPasso, type PerguntaAberta } from '../../data/painelNovelos';
-import { botoesDaPergunta, idsPrevia, liberaAteOFim, resumir, RISCO, type Novelo, type Trabalho } from '../../data/novelos';
-import { faixaDaEntrega, faixaDaPergunta } from '../../data/faixa';
+import { botoesDaPergunta, idsPrevia, liberaAteOFim, resumir, type Novelo, type Trabalho } from '../../data/novelos';
+import { faixaDaEntrega, faixaDaPergunta, type Mais } from '../../data/faixa';
+import { juntar } from '../../data/tear';
 import { notify } from '../Notice';
 import { usePasseio, useVago } from '../passeio/loja';
 import { enderecoDoNo, irAoTrabalho } from '../tear/lugar';
@@ -127,10 +128,10 @@ function useClique() {
  */
 type PropsFaixa = {
   jeito: 'ag-chama' | 'ag-revisa'; n?: Novelo; humor: HumorNovelo; /** O nome do aviso para quem usa leitor de tela. */ diz: string;
-  titulo: string; sub?: string; /** Só aparece para quem abrir. */ mais: ReactNode; /** Posição na fila de perguntas. */ fila?: [number, number];
+  titulo: string; sub?: string; /** Só aparece para quem abrir: o que falta ler vem antes do pedido. */ mais: Mais[]; pedido: string; /** Botões que só fazem sentido depois de ler. */ acoes?: ReactNode; /** Posição na fila de perguntas. */ fila?: [number, number];
   fechar: () => void; /** Até dois, o principal por último. */ children: ReactNode;
 };
-function Faixa({ jeito, n, humor, diz, titulo, sub, mais, fila, fechar, children }: PropsFaixa) {
+function Faixa({ jeito, n, humor, diz, titulo, sub, mais, pedido, acoes, fila, fechar, children }: PropsFaixa) {
   const calmo = useReducedMotion(), pilha = !!fila && fila[1] > 1, { onClickCapture, pointerEvents, fica } = useClique();
   // Ele pode estar vindo pela tela até aqui: a pelúcia do aviso espera ele chegar, senão seriam dois.
   const vem = usePasseio((s) => !!n && !!s.vem[n.id]), vago = useVago(n?.id);
@@ -144,7 +145,11 @@ function Faixa({ jeito, n, humor, diz, titulo, sub, mais, fila, fechar, children
       <AnimatePresence initial={false}>
         {aberta && (
           <motion.div id={eu} className="ag-faixa-mais" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={calmo ? { duration: 0 } : { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}>
-            <div>{mais}</div>
+            <div>
+              {mais.map((x, i) => (x.jeito === 'texto' ? <p key={i}>{x.texto}</p> : <pre key={i} className={x.jeito === 'codigo' ? 'cod' : undefined}>{x.texto}</pre>))}
+              <p className="ag-faixa-pedido"><b>O pedido</b>{pedido}</p>
+              {acoes && <span className="ag-faixa-bt">{acoes}</span>}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -154,7 +159,7 @@ function Faixa({ jeito, n, humor, diz, titulo, sub, mais, fila, fechar, children
             <NoveloAvatar a={n.avatar} tam={BICHO} humor={humor} titulo={n.nome} />
           </motion.span>
         )}
-        <button type="button" className="ag-faixa-diz" aria-expanded={aberta} aria-controls={aberta ? eu : undefined} title={aberta ? 'Mostrar menos' : 'Mostrar mais'} onClick={() => setAberta((v) => !v)}>
+        <button type="button" className="ag-faixa-diz" aria-expanded={aberta} aria-controls={aberta ? eu : undefined} title={aberta ? 'Mostrar menos' : 'Mostrar mais'} onClick={(e) => { if (e.detail < 2) setAberta((v) => !v); }}>
           <span className="ag-faixa-tit"><TextoAnimado as="b" texto={titulo} atraso={0.25} /><Icon name="chev-d" size={14} /></span>
           {(sub || pilha) && <small>{sub && <span>{sub}</span>}{pilha && <i>{fila![0]} de {fila![1]}</i>}</small>}
         </button>
@@ -169,25 +174,16 @@ const BICHO = 82;
 
 function Chama({ p: { t, raiz, em }, n, lugar, de, ver, paraDepois }: { p: PerguntaAberta; n?: Novelo; lugar: number; de: number; ver: () => void; paraDepois: () => void }) {
   const q = t.pergunta!, quem = n?.nome ?? 'O novelo', b = botoesDaPergunta(q.ferramenta), plano = q.ferramenta === 'aprovar_plano', f = faixaDaPergunta({ t, raiz });
-  const inteiro = f.cortou || q.ferramenta !== 'excluir_elementos' ? q.detalhe : undefined, ateOFim = liberaAteOFim(q.ferramenta);
+  const ateOFim = liberaAteOFim(q.ferramenta);
   const sim = <button className={`btn${plano ? '' : ' p'}`} onClick={() => responder(t.id, true, false, em)}>{b.sim}</button>, nao = b.nao && <button className="btn" onClick={() => responder(t.id, false, false, em)}>{b.nao}</button>;
   const olhar = <button className={`btn${plano ? ' p' : ''}`} onClick={ver}>{b.ver}</button>;
   return (
-    <Faixa jeito="ag-chama" n={n} humor="esperando" diz={`${quem} precisa da sua decisão`} titulo={f.titulo} sub={f.sub} fila={[lugar, de]} fechar={paraDepois} mais={<>
-      {f.cortou && q.texto.length > f.titulo.length && <p>{q.texto}</p>}
-      {!f.cortou && f.resto && <p>{f.resto}</p>}
-      <p className="ag-faixa-pedido"><b>O pedido</b>{raiz.pedido}</p>
-      {inteiro && !plano && <pre className={RISCO[q.ferramenta] === 'codigo' ? 'cod' : undefined}>{inteiro}</pre>}
-      {(plano || ateOFim || nao) && (
-        <span className="ag-faixa-bt">
-          {/* Aprovar um plano sem ler é escolha da pessoa, não o caminho pronto: por isso fica aqui dentro. */}
-          {plano ? <>{nao}{sim}</> : <>
-            {ateOFim && <button className="btn" onClick={() => responder(t.id, true, true, em)} title="Vale só para mudanças no quadro desta tarefa. Apagar e mexer em código continuam perguntando.">Permitir até o fim</button>}
-            {nao && olhar}
-          </>}
-        </span>
-      )}
-    </>}>
+    <Faixa jeito="ag-chama" n={n} humor="esperando" diz={`${quem} precisa da sua decisão`} titulo={f.titulo} sub={f.sub} fila={[lugar, de]} fechar={paraDepois} mais={f.mais} pedido={raiz.pedido}
+      // Aprovar um plano sem ler é escolha da pessoa, não o caminho pronto: por isso fica aqui dentro.
+      acoes={plano ? <>{nao}{sim}</> : (ateOFim || nao) && <>
+        {ateOFim && <button className="btn" onClick={() => responder(t.id, true, true, em)} title="Vale só para mudanças no quadro desta tarefa. Apagar e mexer em código continuam perguntando.">Permitir até o fim</button>}
+        {nao && olhar}
+      </>}>
       {plano ? olhar : <>{nao || olhar}{sim}</>}
     </Faixa>
   );
@@ -195,13 +191,9 @@ function Chama({ p: { t, raiz, em }, n, lugar, de, ver, paraDepois }: { p: Pergu
 
 /** Acabou e espera o seu sim. Conta como terminou de verdade; ver vem primeiro, aprovar sem olhar é escolha da pessoa. */
 function Entrega({ t, familia: f, novelos, ver, fechar }: { t: Trabalho; familia: Trabalho[]; novelos: Novelo[]; ver: () => void; fechar: () => void }) {
-  const x = faixaDaEntrega(t, f, novelos), nota = comoTerminou(t, novelos).nota;
+  const x = faixaDaEntrega(t, f, novelos);
   return (
-    <Faixa jeito="ag-chama" n={novelos.find((y) => y.id === t.novelo)} humor={HUMOR_DO_FECHO[x.tom]} diz={x.titulo} titulo={x.titulo} sub={x.sub} fechar={fechar} mais={<>
-      {x.cortou && nota && <p>{nota}</p>}
-      {x.resto && <p>{x.resto}</p>}
-      <p className="ag-faixa-pedido"><b>O pedido</b>{t.pedido}</p>
-    </>}>
+    <Faixa jeito="ag-chama" n={novelos.find((y) => y.id === t.novelo)} humor={HUMOR_DO_FECHO[x.tom]} diz={x.titulo} titulo={x.titulo} sub={x.sub} fechar={fechar} mais={x.mais} pedido={t.pedido}>
       <button className="btn" onClick={() => aprovar(t.id)}>Aprovar</button>
       <button className="btn p" onClick={ver}>Ver a entrega</button>
     </Faixa>
@@ -214,13 +206,14 @@ type PropsRevisar = { t: Trabalho; fam: Trabalho[]; novelos: Novelo[]; de: numbe
 function Revisar({ t, fam, novelos, de, passou, ir, fechar }: PropsRevisar) {
   const n = novelos.find((x) => x.id === t.novelo), fim = comoTerminou(t, novelos), avisa = resumoDoFecho(fim);
   const quem = t.mutirao ? 'A turma' : n?.nome ?? 'O novelo', ajud = t.mutirao ? 0 : fam.length - 1;
-  const r = fam.map((x) => resumir(x.reg)), soma = (q: 'criados' | 'mudados' | 'apagados' | 'setas') => r.reduce((s, x) => s + x[q], 0), k = soma('criados') + soma('mudados') + soma('apagados');
+  const r = fam.map((x) => resumir(x.reg)), soma = (q: 'criados' | 'mudados' | 'apagados' | 'setas') => r.reduce((s, x) => s + x[q], 0);
   const mudancas = () => {
     const b = useTrama.getState().boards, onde = new Map<string, string>();
     for (const x of fam) for (const q of Object.keys(x.reg)) for (const id of idsPrevia(x.reg, q)) if (b[q]?.nodes.some((no) => no.id === id)) onde.set(id, q);
     return [...onde];
   };
-  const l = mudancas(), fez = l.length ? `deixou ${conta(k, 'mudança tracejada', 'mudanças tracejadas')}` : k ? `apagou ${conta(soma('apagados'), 'elemento', 'elementos')}` : `mudou ${conta(soma('setas'), 'ligação', 'ligações')}`;
+  // Conta o que ainda está tracejado no quadro: o que ele apagou não dá para ver, e o que você já apagou não espera mais nada.
+  const l = mudancas(), foi = soma('apagados'), fez = juntar([...(l.length ? [`deixou ${conta(l.length, 'mudança tracejada', 'mudanças tracejadas')}`] : []), ...(foi ? [`apagou ${conta(foi, 'elemento', 'elementos')}`] : [])]) || (soma('setas') ? `mudou ${conta(soma('setas'), 'ligação', 'ligações')}` : 'terminou, e nada do que fez continua no quadro');
   const ver = () => {
     const agora = mudancas(), i = (passou[t.id] ?? -1) + 1;
     if (!agora.length) return;
@@ -230,11 +223,7 @@ function Revisar({ t, fam, novelos, de, passou, ir, fechar }: PropsRevisar) {
   };
   const espera = de > 1 ? `Mais ${conta(de - 1, 'entrega espera', 'entregas esperam')} você neste quadro.` : undefined, desfazer = <button className="btn" onClick={() => notify(avisoDesfazer(desfazerTrabalho(t.id)))}>Desfazer tudo</button>;
   return (
-    <Faixa jeito="ag-revisa" n={n} humor={HUMOR_DO_FECHO[fim.tom]} diz="Entrega para revisar" titulo={`${quem} ${fez}${ajud > 0 ? ` (com ${conta(ajud, 'ajudante', 'ajudantes')})` : ''}.`} sub={avisa ?? espera} fechar={fechar} mais={<>
-      {avisa && espera && <p>{espera}</p>}
-      <p className="ag-faixa-pedido"><b>O pedido</b>{t.pedido}</p>
-      {l.length > 0 && <span className="ag-faixa-bt">{desfazer}</span>}
-    </>}>
+    <Faixa jeito="ag-revisa" n={n} humor={HUMOR_DO_FECHO[fim.tom]} diz="Entrega para revisar" titulo={`${quem} ${fez}${ajud > 0 ? ` (com ${conta(ajud, 'ajudante', 'ajudantes')})` : ''}.`} sub={avisa ?? espera} fechar={fechar} mais={avisa && espera ? [{ jeito: 'texto', texto: espera }] : []} pedido={t.pedido} acoes={l.length > 0 && desfazer}>
       {l.length > 0 ? <button className="btn" onClick={ver} title={l.length > 1 ? 'Vai até cada mudança, uma por vez' : 'Vai até a mudança'}>Ver</button> : desfazer}
       <button className="btn p" onClick={() => aprovar(t.id)}>Aprovar</button>
     </Faixa>

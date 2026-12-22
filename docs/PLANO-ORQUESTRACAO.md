@@ -150,7 +150,7 @@ Um mutirão é um **trabalho comum** com um plano dentro. Cada tarefa é um trab
 ## Segurança (nada afrouxa)
 
 - Cada tarefa usa a trava do próprio novelo, e nunca mais poder do que o líder tem.
-- Apagar, código e sair para a internet continuam pedindo permissão. As perguntas de todos caem **numa caixa só**.
+- Apagar e mexer em código sempre pedem permissão. Abrir uma página pede a partir da segunda: quando o novelo já leu algo de fora, um texto lido poderia mandá-lo para outro lugar. As perguntas de todos caem **numa caixa só**.
 - Texto lido de fora (site, documento) é tratado como dado, nunca como ordem, inclusive quando passa de um novelo para outro.
 - Se quem planejou leu algo de fora, a aprovação avisa, mostra o pedido inteiro de cada tarefa, e toda tarefa pergunta antes de mudar o quadro.
 - Perguntas ao mesmo tempo entram em fila: você responde uma de cada vez e nenhuma se perde.
@@ -214,7 +214,8 @@ Nada anda na tela sem ter acontecido: os bichos, os nós e a malha seguem o regi
 
 ### Avisos que pedem a sua resposta
 
-- Ficam **embaixo e no meio**, longe do botão de fechar. São uma faixa fina (58 px): quem pergunta, o que quer e os botões. O resto do pedido só aparece se você abrir. Nunca cobrem a barra de ferramentas, nem as opções dela, nem o "Desfazer".
+- Ficam **embaixo e no meio**, longe do botão de fechar. São uma faixa fina (58 px): quem pergunta, o que quer e os botões. O resto do pedido só aparece se você abrir. Nunca cobrem a barra de ferramentas, nem as opções dela, nem o "Desfazer", nem o campo em que você escreve para a IA.
+- **Nada some calado.** A faixa fechada diz a primeira mudança e quantas faltam; o que mexe com dinheiro, conta, endereço ou gente vem primeiro. Aberta, mostra tudo o que vai ser gravado, campo por campo. O que não couber é contado. Apagar uma fase conta os cards que vão junto. Um endereço aparece pelo site de verdade, mesmo disfarçado.
 - **Uma pergunta por vez**, na ordem em que chegaram, com "1 de 2" quando há mais. Duas perguntas do mesmo trabalho são duas.
 - Se o card já mostra a pergunta, o aviso não repete. Se o card sai da tela, fica pequeno demais para ler ou some atrás de outra tela (Cronograma, 3D, um card aberto), o aviso volta.
 - "Deixar para depois" recolhe o aviso numa pílula com a contagem. Uma pergunta nova do mesmo novelo abre de novo.
@@ -246,6 +247,7 @@ Um elemento que mostra o novelo parado usa `data-casa`, `data-mini-de` ou `data-
 
 ### Clique que não decide sem você ver
 
+- O texto de uma permissão nasce em `src/data/pedido.ts` (`emPalavras`), igual na faixa, no card e em Novelos. Ferramenta nova que grava algo entra ali, com teste em `pedido-dados`.
 - Uma pergunta nova só aceita clique 0,6 s depois de aparecer (`Trava.tsx`). Um clique duplo responde uma, nunca duas.
 - O segundo clique de um clique duplo também não cai no quadro que estava atrás do aviso.
 - Cada pergunta tem identidade (`pergunta.em`). Resposta dada numa tela desatualizada não vale para a pergunta seguinte.

@@ -9,6 +9,7 @@
 import { comAtalhos } from './atalhos.ts';
 import type { Gasto } from './gasto';
 import { normModelo } from './modelosIA.ts';
+import { arquivoCurto, encurta, nomeDoElemento, siteDe } from './pedido.ts';
 import type { Board, TramaEdge, TramaNode } from './types';
 
 /** Nome do produto num lugar só (white-label: trocar aqui troca em todo o app). */
@@ -382,21 +383,25 @@ export function decidir(n: Novelo, est: EstadoTrabalho, ferramenta: string, args
     const url = String(args?.url ?? '').trim();
     if (url && !/^https?:\/\//i.test(url) && /^[a-z][a-z0-9+.-]*:/i.test(url)) return { acao: 'negar', motivo: 'Só endereços http ou https podem ser lidos.', risco };
     // Depois de ler algo de fora, um endereço que a pessoa não escreveu pode ser um pedido da página, não seu.
-    if (est.leuDeFora && !(url && (est.urlsLivres ?? []).includes(url))) return { acao: 'perguntar', motivo: `${n.nome} já leu conteúdo de fora neste trabalho e quer abrir ${url || 'outra tela'}. Confirme se foi você quem pediu.`, risco };
+    if (est.leuDeFora && !(url && (est.urlsLivres ?? []).includes(url))) return { acao: 'perguntar', motivo: `${n.nome} leu conteúdo de fora e quer abrir ${url ? siteDe(url) || encurta(url, 40) : 'outra tela'}. Confirme se foi você quem pediu.`, risco };
     return { acao: 'rodar', motivo: '', risco };
   }
   if (risco === 'leitura') return { acao: 'rodar', motivo: '', risco };
   // Passar trabalho depois de ler algo de fora pode ser a página mandando: pergunta.
   if (risco === 'equipe') return est.leuDeFora ? { acao: 'perguntar', motivo: `${n.nome} leu conteúdo de fora e quer passar um trabalho para outro ${MARCA_BOT.um}.`, risco } : { acao: 'rodar', motivo: '', risco };
   // Nome, saúde e andamento do espaço não têm prévia nem desfazer: sempre pergunta.
-  if (ferramenta === 'editar_espaco') return { acao: 'perguntar', motivo: `${n.nome} quer mudar os dados do espaço (nome, saúde ou andamento). Isso não tem desfazer.`, risco };
+  if (ferramenta === 'editar_espaco') return { acao: 'perguntar', motivo: `${n.nome} quer mudar os dados do espaço, e isso não tem desfazer.`, risco };
   if (risco === 'fora') return { acao: 'perguntar', motivo: `${n.nome} quer criar um espaço novo ("${String(args.nome ?? '')}"). O espaço criado não entra no desfazer.`, risco };
-  if (risco === 'apagar') return { acao: 'perguntar', motivo: `${n.nome} quer apagar ${quantos(args.ids)}. Apagar sempre pede a sua confirmação.`, risco };
-  if (risco === 'codigo') return { acao: 'perguntar', motivo: ferramenta === 'rodar_projeto' ? `${n.nome} quer rodar o projeto.` : `${n.nome} quer editar o arquivo ${String(args.arquivo ?? '')}.`, risco };
-  if (est.leuDeFora) return { acao: 'perguntar', motivo: `${n.nome} quer ${ferramenta === 'mostrar_na_tela' ? 'mostrar algo na tela' : 'mudar o quadro'}, mas leu conteúdo de fora neste trabalho. Por segurança, cada mudança depois disso pede a sua confirmação.`, risco };
+  if (risco === 'apagar') return { acao: 'perguntar', motivo: `${n.nome} quer apagar ${quantos(args)}. Apagar sempre pede a sua confirmação.`, risco };
+  if (risco === 'codigo') return { acao: 'perguntar', motivo: ferramenta === 'rodar_projeto' ? `${n.nome} quer rodar o projeto.` : `${n.nome} quer editar o arquivo ${arquivoCurto(String(args.arquivo ?? ''))}.`, risco };
+  if (est.leuDeFora) return { acao: 'perguntar', motivo: `${n.nome} leu conteúdo de fora e quer ${ferramenta === 'mostrar_na_tela' ? 'mostrar algo na tela' : 'mudar o quadro'}. Por segurança, cada mudança depois disso pede a sua confirmação.`, risco };
   return { acao: 'rodar', motivo: '', risco };
 }
-const quantos = (ids: unknown) => { const k = Array.isArray(ids) ? ids.length : 0; return k === 1 ? '1 elemento' : `${k} elementos`; };
+/** Quem chama já junta aos ids o que está dentro deles (`comOsDeDentro`): o número é o do que some de verdade. */
+const quantos = (args: Record<string, unknown>) => {
+  const k = (q: string, um: string, varios: string) => { const t = Array.isArray(args[q]) ? args[q].length : 0; return t ? `${t} ${t === 1 ? um : varios}` : ''; };
+  return [k('ids', 'elemento', 'elementos'), k('ligacoes', 'ligação', 'ligações')].filter(Boolean).join(' e ') || '0 elementos';
+};
 
 /** Texto lido de fora vai embrulhado como dado, com um aviso que a IA lê antes. */
 export function embrulharDeFora(saida: string): string {
@@ -744,10 +749,7 @@ export function relatorioCurto(nome: string, t: Pick<Trabalho, 'resposta' | 'reg
   return `${cab}\n${disse.length <= cabe ? disse : disse.slice(0, cabe - CORTE.length) + CORTE}${rodape}`;
 }
 
-const tituloDe = (n: TramaNode | TramaEdge | null | undefined) => {
-  const d = ((n as { data?: Record<string, unknown> } | null)?.data ?? {}) as Record<string, unknown>;
-  return String(d.title ?? d.titulo ?? d.text ?? d.label ?? d.nome ?? (n as { type?: string })?.type ?? 'elemento').replace(/\s+/g, ' ').slice(0, 80);
-};
+const tituloDe = (n: TramaNode | TramaEdge | null | undefined) => (nomeDoElemento(n) || n?.type || 'elemento').slice(0, 80);
 /** O que um trabalho mudou, em linhas curtas (para o Fiscal e para a ficha). */
 export function itensDoRegistro(reg: Registro): string[] {
   const out: string[] = [];

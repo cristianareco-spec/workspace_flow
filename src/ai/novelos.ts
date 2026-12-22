@@ -12,11 +12,12 @@ import { useTrama } from '../data/store';
 import { aguardarDevolver } from './assumir';
 import { ATALHOS, FERR_CAMPOS, traduzir } from '../data/atalhos';
 import { anotarLeitura, somarGasto, tokensDe, type Uso } from '../data/gasto';
-import { oQueMuda } from '../data/faixa';
-import { avisoAjudante, CONFERINDO, contratoDelegado, daCasa, decidir, desfazer, embrulharDeFora, equipeParaIA, ferramentasDe, itensDoRegistro, RISCO, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, relatorioCurto, relogioDePerguntas, respondeA, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Alvo, type Novelo, type Passo, type Registro, type Decisao, type Trabalho } from '../data/novelos';
+import { comOsDeDentro, emPalavras, nomeDoElemento } from '../data/pedido';
+import { avisoAjudante, CONFERINDO, contratoDelegado, daCasa, decidir, desfazer, embrulharDeFora, equipeParaIA, espacoDe, ferramentasDe, itensDoRegistro, RISCO, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, relatorioCurto, relogioDePerguntas, respondeA, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Alvo, type Novelo, type Passo, type Registro, type Decisao, type Trabalho } from '../data/novelos';
 import { alvoDaGravacao, juntarAlvo } from '../data/passeio';
 import { gravarAbertos } from './live';
 import type { Board } from '../data/types';
+import { stepBoardKey } from '../screens/canvas/context';
 import { miniaturas, runTool } from './tools';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -189,6 +190,8 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
   const pedida = nome;
   try { ({ nome, args } = traduzir(nome, args)); }
   catch (e) { c.t = passo(c.t, { tipo: 'erro', texto: limpo(e), ferramenta: ATALHOS[pedida] ?? pedida }); salvar(c.t); return { ok: false, texto: `Erro: ${limpo(e)}` }; }
+  // Apagar uma fase leva os cards dela: a trava, a conta e a pergunta já olham tudo o que vai sumir.
+  if (nome === 'excluir_elementos' && Array.isArray(args.ids)) args = { ...args, ids: comOsDeDentro(args.ids.map(String), retrato()[quadroDe(args)]?.nodes ?? []) };
   if (nome !== 'ler_quadro' && nome !== 'listar_espacos' && tocaNovelo(args)) {
     c.t = passo(c.t, { tipo: 'negado', texto: `Cards de ${MARCA_BOT.uns} não podem ser mexidos por ${MARCA_BOT.uns}.`, ferramenta: nome }); salvar(c.t);
     return { ok: false, texto: `Negado: cards de ${MARCA_BOT.uns} só a pessoa mexe.` };
@@ -283,7 +286,7 @@ function emUso(c: Ctx, nome: string, args: Record<string, unknown>): string {
   }
   return '';
 }
-export const nomeCurto = (n: { data?: unknown } | null) => { const d = (n?.data ?? {}) as Record<string, unknown>; return String(d.title ?? d.titulo ?? d.text ?? d.label ?? 'este elemento').replace(/\s+/g, ' ').slice(0, 50); };
+export const nomeCurto = (n: { data?: unknown } | null) => nomeDoElemento(n).slice(0, 50) || 'este elemento';
 
 /** Avisa quem está andando em círculos ou perto do limite, e encerra quem insiste: cada volta à toa custa. */
 function semRodeio(c: Ctx, nome: string, args: Record<string, unknown>, res: { ok: boolean; texto: string }, gravou: boolean): { ok: boolean; texto: string } {
@@ -502,19 +505,15 @@ export async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {})
   }
 }
 
-/** Uma linha do que a ferramenta vai fazer, para a pessoa decidir. */
+/** O quadro que a chamada toca: o do espaço ou, com etapa_id, o que fica dentro da etapa. */
+const quadroDe = (args: Record<string, unknown>) => { const e = espacoDe(args), dentro = String(args.etapa_id ?? '').trim(); return dentro ? stepBoardKey(e, dentro) : e; };
+/** O que a ferramenta vai gravar, em palavras e com os nomes que estão na tela, para a pessoa decidir. */
 function detalhe(nome: string, args: Record<string, unknown>): string {
-  if (nome === 'excluir_elementos') {
-    const st = useTrama.getState();
-    const b = st.boards[String(args.espaco_id ?? '')];
-    const ids = (Array.isArray(args.ids) ? args.ids : []).map(String);
-    return ids.map((id) => { const x = b?.nodes.find((n) => n.id === id); const d = (x?.data ?? {}) as Record<string, unknown>; return String(d.title ?? d.titulo ?? d.text ?? d.label ?? id).slice(0, 60); }).join(', ');
-  }
-  if (nome === 'editar_codigo') return String(args.arquivo ?? '');
-  if (nome === 'criar_espaco') return String(args.nome ?? '');
-  const em = useTrama.getState().boards[String(args.espaco_id ?? '')]?.nodes, diz = oQueMuda(nome, args, (id) => { const d = (em?.find((n) => n.id === id)?.data ?? {}) as Record<string, unknown>; return String(d.title ?? d.titulo ?? d.text ?? d.label ?? d.fase ?? ''); });
-  if (diz) return diz;
-  try { return JSON.stringify(args).slice(0, 300); } catch { return ''; }
+  const boards = retrato(), st = useTrama.getState(), e = espacoDe(args), b = boards[quadroDe(args)];
+  return emPalavras(nome, args, {
+    nos: b?.nodes ?? [], setas: b?.edges, espaco: st.spaces.find((s) => s.id === e)?.name,
+    dentro: (etapa) => (args.etapa_id ? 0 : boards[stepBoardKey(e, etapa)]?.nodes.length ?? 0), novelo: (id) => st.novelos.find((n) => n.id === id)?.nome,
+  });
 }
 
 /** Aprova o trabalho: o tracejado some e tudo fica valendo (o desfazer continua guardado). */
