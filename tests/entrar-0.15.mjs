@@ -20,10 +20,14 @@ await page.screenshot({ path: `${out}/e01-primeiro-uso.png` });
 await page.getByPlaceholder('Como você quer ser chamado').fill('Cristian');
 await page.getByRole('button', { name: 'Criar conta do dono e entrar' }).click();
 await page.waitForTimeout(900);
-const integrar = await page.locator('.itg').count(); // 0.18: integrações abrem sozinhas no primeiro acesso do app
-await page.getByRole('button', { name: /Pular por agora|Continuar/ }).click().catch(() => {});
-await page.waitForTimeout(800);
-await page.goto(base + '/#/pessoas').catch(() => {});
+// Primeiro acesso: as boas-vindas abrem sozinhas; quando fecham, vêm as integrações (nunca as duas juntas).
+await page.getByRole('button', { name: 'Continuar depois' }).click();
+await page.locator('.itg').waitFor({ timeout: 4000 }).catch(() => {});
+const integrar = await page.locator('.itg').count();
+for (let i = 0; i < 2 && await page.locator('.itg-back').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(500); }
+// conta nova nasce vazia: o dono cria um espaço para o Leitor ter o que abrir
+await page.getByRole('button', { name: 'Novo espaço', exact: true }).first().click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
+await page.locator('.react-flow__pane').waitFor(); await page.waitForTimeout(700);
 await page.evaluate(() => { history.pushState({}, '', '/pessoas'); dispatchEvent(new PopStateEvent('popstate')); });
 await page.waitForTimeout(600);
 for (const n of ['Ana', 'Bruno']) { await page.getByPlaceholder('Nome da pessoa').fill(n); await page.getByRole('button', { name: 'Adicionar' }).click(); await page.waitForTimeout(200); }
@@ -45,5 +49,7 @@ await page.locator('a[href*="/espacos/"]').first().click();
 await page.waitForTimeout(1500);
 const ro = await page.locator('.ro-banner').count();
 await page.screenshot({ path: `${out}/e04-leitor.png` });
-console.log(JSON.stringify({ errors, errMsg, name, ro, novo }));
+console.log(JSON.stringify({ errors, integrar, errMsg, name, ro, novo }));
 await browser.close();
+// PIN errado recusa; o Leitor entra, vê o aviso de só leitura e não tem o botão de criar espaço
+process.exit(errors.length || !errMsg || ro !== 1 || novo !== 0 ? 1 : 0);

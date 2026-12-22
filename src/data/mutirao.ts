@@ -53,6 +53,9 @@ export type Tarefa = {
   motivo?: string;
   resumo?: string; ids?: string[]; leuDeFora?: true;
 };
+/** O motivo de quem a própria pessoa mandou parar. Para o plano conta como não feita; na tela, não é erro de ninguém. */
+export const PARADA_POR_VOCE = 'Parada por você.';
+export const foiParada = (t: Pick<Tarefa, 'estado' | 'motivo'>) => t.estado === 'falhou' && t.motivo === PARADA_POR_VOCE;
 export type MotivoPausa = 'voce' | 'limite' | 'conta' | 'orcamento' | 'fechou';
 export type Pausa = { motivo: MotivoPausa; /** Quando a assinatura volta, se ela disse. */ volta?: number; detalhe?: string };
 export type FaseMutirao = 'planejando' | 'aprovar' | 'rodando' | 'conferindo' | 'fim';
@@ -268,7 +271,7 @@ export function terminou(m: Mutirao, id: string, f: FimDeTarefa, agora: number):
     else if ((t.consertos ?? 0) < MAX_CONSERTOS) muda({ estado: 'esperando', tentativas: 0, consertar: problemas, continuar: undefined, consertos: (t.consertos ?? 0) + 1 });
     // Não consertou: entrega mesmo assim, dizendo o que falta. Quem decide é a pessoa.
     else muda({ estado: 'pronta', tentativas: 0, consertar: undefined, consertos: undefined, continuar: undefined, ressalvas: problemas });
-  } else if (f.fim === 'parado') falha('Parada por você.');
+  } else if (f.fim === 'parado') falha(PARADA_POR_VOCE);
   else if (f.fim === 'orcamento') {
     // O que já está no quadro custou caro: com mais orçamento, continua dali em vez de refazer.
     muda({ estado: 'esperando', tentativas: 0, ...(t.consertar ? {} : contou.ids?.length ? { continuar: true as const } : { recomecar: true as const }) });
@@ -343,7 +346,7 @@ export function continuar(m: Mutirao, orcamento?: number): Mutirao {
 /** O app fechou no meio: o que rodava volta para a fila e recomeça limpo. O que foi gasto continua contado. */
 export function interromper(m: Mutirao, gastos: Record<string, number>): Mutirao {
   const vivas = m.tarefas.filter((t) => t.estado === 'fazendo');
-  if (m.parado) return { ...m, usados: m.usados + vivas.reduce((s, t) => s + (gastos[t.trabalho ?? ''] ?? 0), 0), tarefas: m.tarefas.map((t) => (t.estado === 'fazendo' ? semVazio({ ...t, estado: 'falhou' as const, trabalho: undefined, motivo: 'Parada por você.' }) : t)) };
+  if (m.parado) return { ...m, usados: m.usados + vivas.reduce((s, t) => s + (gastos[t.trabalho ?? ''] ?? 0), 0), tarefas: m.tarefas.map((t) => (t.estado === 'fazendo' ? semVazio({ ...t, estado: 'falhou' as const, trabalho: undefined, motivo: PARADA_POR_VOCE }) : t)) };
   if (!vivas.length && (m.pausa || m.fase === 'fim' || m.fase === 'aprovar')) return m;
   return {
     ...m, usados: m.usados + vivas.reduce((s, t) => s + (gastos[t.trabalho ?? ''] ?? 0), 0),

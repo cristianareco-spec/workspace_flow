@@ -1,4 +1,4 @@
-// Foto de fundo no cartaz (0.15). Uso: node tests/foto-0.15.mjs imagem.jpg [pasta]
+// Foto de fundo no cartaz (0.15). Sem imagem, usa uma foto da própria tela. Uso: node tests/foto-0.15.mjs [imagem.jpg] [pasta]
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const img = process.argv[2]; const out = process.argv[3] || 'shots';
@@ -6,7 +6,8 @@ const base = process.env.BASE || 'http://localhost:4173';
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.DSF || 1) });
 const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
-await page.goto(base + '/');
+await page.goto(base + '/'); await page.waitForTimeout(600);
+const foto = img ?? { name: 'foto.png', mimeType: 'image/png', buffer: await page.screenshot() };
 await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
 await page.waitForTimeout(700);
 await page.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {});
@@ -17,7 +18,7 @@ await page.waitForTimeout(900); await page.keyboard.press('Escape');
 const poster = page.locator('.wg-poster').first();
 await poster.dblclick(); await page.waitForTimeout(500);
 const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Foto de fundo…' }).click()]);
-await fc.setFiles(img);
+await fc.setFiles(foto);
 await page.waitForTimeout(1200);
 await page.getByRole('button', { name: 'Pronto', exact: true }).last().click(); await page.waitForTimeout(600);
 const photo = await page.locator('.wg-poster.photo').count();
@@ -27,3 +28,4 @@ const box = await page.locator('.wg-poster').first().boundingBox();
 await page.screenshot({ path: `${out}/foto.png`, clip: { x: box.x - 12, y: box.y - 12, width: box.width + 24, height: box.height + 24 } });
 console.log(JSON.stringify({ errors, photo }));
 await browser.close();
+process.exit(errors.length || photo !== 1 ? 1 : 0);

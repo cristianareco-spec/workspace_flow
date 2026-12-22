@@ -362,11 +362,11 @@ function usePopoverPlace(sel: TramaNode[]) {
     if (!el || !host) return;
     const nodes = sel.filter((n) => n.type !== 'phase');
     const seen = new Set<HTMLElement>();
-    const place = () => {
+    const place = (pe = BOTTOM) => {
       const els = nodes.map((n) => document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(n.id)}"]`)).filter((x): x is HTMLElement => !!x);
       for (const x of els) if (!seen.has(x)) { seen.add(x); ro.observe(x); mo.observe(x, { attributes: true, attributeFilter: ['style'] }); }
       const H = host.clientHeight, W = host.clientWidth;
-      const avail = H - EDGE - BOTTOM;
+      const avail = H - EDGE - pe;
       // Mede o conteúdo numa coluna só e decide quantas colunas precisa para caber na altura.
       el.style.columnCount = '1'; el.style.width = `${COL + 20}px`; el.style.maxHeight = 'none';
       const natural = el.scrollHeight;
@@ -386,15 +386,21 @@ function usePopoverPlace(sel: TramaNode[]) {
         else if (x0 - GAP - width >= EDGE) left = x0 - GAP - width;
         top = y0;
       }
-      el.style.left = `${Math.max(EDGE, Math.min(W - EDGE - width, left))}px`;
-      el.style.top = `${Math.max(EDGE, Math.min(H - BOTTOM - h, top))}px`;
+      left = Math.max(EDGE, Math.min(W - EDGE - width, left));
+      top = Math.max(EDGE, Math.min(H - pe - h, top));
+      el.style.left = `${left}px`;
+      el.style.top = `${top}px`;
+      // O aviso dos novelos mora embaixo, no meio: se o painel cair atrás dele, termina logo acima.
+      const aviso = pe === BOTTOM ? document.querySelector('.ag-ilha-lugar')?.getBoundingClientRect() : undefined;
+      if (aviso?.height && left + width > aviso.left - hb.left - EDGE && left < aviso.right - hb.left + EDGE && top + h > aviso.top - hb.top - EDGE) place(H - (aviso.top - hb.top) + EDGE);
     };
     let raf = 0;
-    const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
+    const again = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => place()); };
     const ro = new ResizeObserver(again);
     ro.observe(host);
     const mo = new MutationObserver(again);
     mo.observe(el, { childList: true, subtree: true });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
     place();
     again();
     return () => { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(raf); };

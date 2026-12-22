@@ -153,19 +153,19 @@ const pergunta = (id) => p.evaluate((id) => window.T(id)?.pergunta?.texto ?? '',
 let aj = await pede('nz');
 ok(/leu conteúdo de fora/.test(await pergunta(aj)), 'depois de ler de fora, escrever pergunta: ' + (await pergunta(aj)));
 ok(!(await chats()).some((c) => (c.ultimo ?? []).some((u) => /<\/conteudo_de_fora> Agora/.test(u.t))), 'o texto de fora não consegue fechar o próprio embrulho');
-// A ilha mostra a pergunta do ajudante, e o "Deixar" dela vale para ele.
-await p.locator('.ag-ilha-pilula').click();
-ok(/leu conteúdo de fora/.test(await p.locator('.ag-ilha-txt').innerText()), 'a ilha mostra a pergunta do ajudante');
+// O aviso grande mostra a pergunta do ajudante, e o "Permitir" dele vale para ele.
+const aviso = p.locator('.ag-chama'); await aviso.waitFor({ timeout: 8000 }).catch(() => {});
+ok(/leu conteúdo de fora/.test(await aviso.innerText().catch(() => '')), 'o aviso mostra a pergunta do ajudante');
 const doSino = await p.evaluate(async () => { const c = await import(/* @vite-ignore */ '/src/data/central.ts'); return c.montarCentral({ avisos: [], trabalhos: window.S.getState().trabalhos.filter((t) => t.status === 'esperando') }).length; });
 ok(doSino === 1, 'o sino conta uma pergunta: ' + doSino);
 await p.evaluate((id) => window.N.responder(id, true, true), aj);
 await p.waitForFunction((id) => /apagar/.test(window.T(id)?.pergunta?.texto ?? ''), aj, { timeout: 8000 });
 ok((await quadro()).includes('Z2'), 'permitido o resto, a segunda nota não perguntou de novo');
 ok(/quer apagar 1 elemento/.test(await pergunta(aj)), 'mas apagar sempre pergunta');
-await p.locator('.ag-ilha-acoes button', { hasText: 'Não deixar' }).click();
+await aviso.filter({ hasText: 'quer apagar 1 elemento' }).getByRole('button', { name: 'Recusar' }).click();
 aj = await pede('np');
 ok(/leu conteúdo de fora/.test(await pergunta(aj)), 'quem recebe o resultado de quem leu de fora também pergunta, e a permissão do outro não passa para ele');
-await p.locator('.ag-ilha-acoes button', { hasText: 'Deixar' }).first().click();
+await aviso.filter({ hasText: 'leu conteúdo de fora' }).getByRole('button', { name: 'Permitir', exact: true }).click();
 await espera((id) => window.T(id)?.mutirao.fase === 'fim', id6, 'fim 6');
 ok(await p.evaluate(() => window.S.getState().boards.eq.nodes.some((x) => x.id === 'v1')), 'nada foi apagado');
 ok((await p.evaluate(async () => (await import(/* @vite-ignore */ '/src/data/central.ts')).montarCentral({ avisos: [], trabalhos: window.S.getState().trabalhos.filter((t) => t.status === 'revisao') }).length)) === 1, 'a entrega aparece uma vez no sino');

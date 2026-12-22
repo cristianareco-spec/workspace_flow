@@ -13,7 +13,7 @@ import { aguardarDevolver } from './assumir';
 import { ATALHOS, FERR_CAMPOS, traduzir } from '../data/atalhos';
 import { anotarLeitura, somarGasto, tokensDe, type Uso } from '../data/gasto';
 import { avisoAjudante, CONFERINDO, contratoDelegado, daCasa, decidir, desfazer, embrulharDeFora, equipeParaIA, ferramentasDe, itensDoRegistro, RISCO, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, relatorioCurto, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Decisao, type Trabalho } from '../data/novelos';
-import { live } from './live';
+import { gravarAbertos } from './live';
 import type { Board } from '../data/types';
 import { miniaturas, runTool } from './tools';
 
@@ -132,7 +132,7 @@ const porToken = new Map<string, Ctx>();
 
 /** Retrato dos quadros agora, com o que está aberto na tela já gravado. */
 function retrato() {
-  live.flush.forEach((f) => { try { f(); } catch { /* */ } });
+  gravarAbertos();
   return useTrama.getState().boards;
 }
 
@@ -149,11 +149,11 @@ function idsTocados(args: Record<string, unknown>): string[] {
   }
   return out;
 }
-/** Um novelo nunca mexe no card de um novelo (o dele ou o de outro): é por ali que a pessoa para e desfaz. */
+/** Um novelo nunca mexe no card de um novelo nem no do mutirão: é por ali que a pessoa para, aprova e desfaz. */
 function tocaNovelo(args: Record<string, unknown>): boolean {
   const ids = new Set(idsTocados(args));
   if (!ids.size) return false;
-  return Object.values(useTrama.getState().boards).some((b) => b?.nodes.some((n) => n.type === 'novelo' && ids.has(n.id)));
+  return Object.values(useTrama.getState().boards).some((b) => b?.nodes.some((n) => (n.type === 'novelo' || n.type === 'mutirao') && ids.has(n.id)));
 }
 
 /** Encerra o trabalho antes da hora. O primeiro motivo é o que vale. */

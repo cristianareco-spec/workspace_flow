@@ -1,11 +1,11 @@
 /**
  * Linha do tempo de um trabalho de novelo (ref. affectUI "Agent Activity Log", recriada): tudo o que ele e a
  * equipe fizeram, em frases, com a ferramenta como etiqueta. Os ajudantes ganham uma faixa própria ao lado
- * da principal e voltam para ela quando devolvem o trabalho. A pergunta à espera tem Deixar / Não deixar ali mesmo.
+ * da principal e voltam para ela quando devolvem o trabalho. A pergunta à espera tem Permitir / Recusar ali mesmo.
  */
 import { useMemo, type CSSProperties } from 'react';
 import { Icon } from '../ui';
-import type { Novelo, Trabalho } from '../../data/novelos';
+import { botoesDaPergunta, type Novelo, type Trabalho } from '../../data/novelos';
 import { emGrupos, linhaDoTempo, type Evento } from '../../data/painelNovelos';
 import { corDe, hora, ICONE_EVENTO, Mini, VERBO_EVENTO } from './comum';
 
@@ -59,8 +59,8 @@ function Linha({ e, n, faixa, faixas, ev, onResponder }: { e: Evento; n?: Novelo
         </p>
         {pergunta && onResponder && (
           <div className="ag-ev-pergunta">
-            <button className="btn p s" onClick={() => onResponder(e.trabalho, true)}><Icon name="check" size={13} />Deixar</button>
-            <button className="btn s" onClick={() => onResponder(e.trabalho, false)}>Agora não</button>
+            <button className="btn p s" onClick={() => onResponder(e.trabalho, true)}><Icon name="check" size={13} />{botoesDaPergunta(e.ferramenta).sim}</button>
+            <button className="btn s" onClick={() => onResponder(e.trabalho, false)}>{botoesDaPergunta(e.ferramenta).nao}</button>
           </div>
         )}
       </div>

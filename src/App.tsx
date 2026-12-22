@@ -102,7 +102,7 @@ export default function App() {
       </Routes>
       </Suspense>
       </Protecao>
-      <IlhaNovelo />
+      <Protecao calada chave={rota}><IlhaNovelo /></Protecao>
       <ChatDock />
       <Integrar />
       <ProjetoLoader />

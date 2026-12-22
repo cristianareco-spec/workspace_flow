@@ -4,7 +4,7 @@ import { pegarEstrategia } from '../../data/marketing';
 import { editarPipe, pegarMontado, type LigPipe, type ProcRasc } from '../../data/processos';
 import { EditarProcesso } from './EditarProcesso';
 import { canEdit, podeVer, useMyRole } from '../../data/account';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import {
   ConnectionMode, NodeToolbar, Position, ReactFlow, ReactFlowProvider, SelectionMode, ViewportPortal, useEdgesState, useNodesState, useOnSelectionChange, useOnViewportChange, useReactFlow, useViewportStore,
   type Connection, type FinalConnectionState, type OnConnectEnd, type Viewport,
@@ -37,15 +37,17 @@ import { nodeTypes2 } from './nodes2';
 import { EmbedNode } from './EmbedNode';
 import { CrmNode } from './CrmNode';
 import { NoveloNode } from './NoveloNode';
+import { MutiraoNode } from './MutiraoNode';
+import { TAM_MUTIRAO } from '../../components/tear/lugar';
 import { PreviaNovelos } from './PreviaNovelos';
 import { CrmStudio } from './CrmStudio';
 import { novoCrm, type CrmData } from '../../data/crm';
 import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
 import { aplicarRolagem, deslocMax, deslocParaVer, prender, PASSO, type InfoRolagem } from '../../data/rolagemFase';
 
-const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode, novelo: NoveloNode };
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode, novelo: NoveloNode, mutirao: MutiraoNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
-const SPAWNABLE = new Set(['novelo', 'crm', 'build', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
+const SPAWNABLE = new Set(['novelo', 'mutirao', 'crm', 'build', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
 const sameQuick = (n: TramaNode): string => {
   const d = n.data as { app?: string; kind?: string; shape?: string };
   if (n.type === 'app') return `app-${d.app ?? 'documento'}`;
@@ -454,6 +456,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (kind === 'cena') { d = { ...newScene(), ...d }; size = { width: 640, height: 460 }; }
     if (kind === 'crm') { d = { ...novoCrm(), ...d }; size = { width: 380, height: 320 }; }
     if (kind === 'novelo') { d = { novelo: useTrama.getState().novelos[0]?.id, ...d }; size = { width: 360, height: 460 }; }
+    if (kind === 'mutirao') size = { width: TAM_MUTIRAO.w, height: TAM_MUTIRAO.h };
     if (kind === 'pipe') { d = { ...normPipe({ pipe: 'Novo processo', fase: 'Entrada', ...d, pipeId: (d.pipeId as string) || uid() }) }; return { id, type: 'pipe', position: pos, data: d, width: 300, height: 420, dragHandle: '.pipe-hd', ...(parent ? { parentId: parent.id } : {}) }; }
     if (kind === 'dev') {
       const dk = (d.kind as DevKind) ?? 'tela';
@@ -1748,25 +1751,40 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     update(focusNode.id, { notes: [...(((focusNode.data as { notes?: Annotation[] }).notes) ?? []), a] });
   };
 
-  const pick = (id: string) => {
+  const pick = (id: string, marcar = true) => {
     const internal = rf.getInternalNode(id);
-    setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })));
+    if (marcar) setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })));
     if (internal) {
-      const { x, y } = internal.internals.positionAbsolute;
-      rf.setCenter(x + (internal.measured.width ?? 280) / 2, y + (internal.measured.height ?? 100) / 2, { zoom: Math.max(rf.getZoom(), 0.86), duration: reduce ? 0 : 380 });
+      const { x, y } = internal.internals.positionAbsolute, w = internal.measured.width ?? (Number(internal.width) || 280), h = internal.measured.height ?? (Number(internal.height) || 100);
+      if (internal.type === 'mutirao') {
+        // A decisão fica no pé do mutirão: ele entra inteiro no espaço livre, sem o minimapa nem os painéis por cima.
+        const direita = (sel: string) => { const el = document.querySelector<HTMLElement>(sel); return el?.offsetParent ? el.getBoundingClientRect().right : 0; };
+        const esq = Math.max(24, direita('.structure-panel') + 12, direita('.react-flow__minimap') + 12), dir = window.innerWidth - 24;
+        const zoom = Math.max(0.6, Math.min(1, Math.max(rf.getZoom(), 0.86), (dir - esq) / w, (window.innerHeight - 142) / h));
+        const meio = w * zoom <= dir - esq + 1 ? (esq + dir - window.innerWidth) / 2 : 0;
+        rf.setCenter(x + w / 2 - meio / zoom, y + h / 2 + 7 / zoom, { zoom, duration: reduce ? 0 : 380 });
+      } else rf.setCenter(x + w / 2, y + h / 2, { zoom: Math.max(rf.getZoom(), 0.86), duration: reduce ? 0 : 380 });
     }
   };
 
-  // Links de outras telas: ?node=<id> abre o material ou centraliza o item.
+  // Links de outras telas: ?node=<id> abre o material ou centraliza o item. Com &ver, só leva até ele: nada é marcado nem
+  // aberto, e o tracejado respira para mostrar qual é.
   const deepLink = useRef(params.get('node'));
+  // O mesmo vale para quem já está neste quadro (o aviso de um novelo, a busca). Trocar só um filtro da tela não conta.
+  const { key: ida } = useLocation(), jeito = useNavigationType();
+  useEffect(() => { const n = params.get('node'); if (n && jeito === 'PUSH') deepLink.current = n; /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [ida]);
   useEffect(() => {
     const id = deepLink.current;
     if (!id) return;
-    deepLink.current = null;
+    // Só esquece o pedido quando ele acontece: um redesenho neste meio tempo refaz a espera em vez de cancelar a ida.
     const t = window.setTimeout(() => {
+      deepLink.current = null;
       const n = live.current.nodes.find((x) => x.id === id);
       if (!n) return;
-      if (['doc', 'image', 'media'].includes(n.type!)) open(id);
+      if (params.has('ver')) {
+        pick(id, false);
+        if (!reduce) window.setTimeout(() => document.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.animate([{ outlineOffset: '4px' }, { outlineOffset: '16px' }, { outlineOffset: '4px' }], { duration: 620, iterations: 2, easing: 'ease-in-out' }), 420);
+      } else if (['doc', 'image', 'media'].includes(n.type!)) open(id);
       else pick(id);
     }, 250);
     return () => window.clearTimeout(t);

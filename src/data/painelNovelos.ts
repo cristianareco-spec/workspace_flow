@@ -398,8 +398,8 @@ export function arvoreDecisao(t: Trabalho): Ramo3[] {
   const muda = resumir(t.reg);
   const ja = muda.criados + muda.mudados + muda.apagados;
   return [
-    { id: 'sim', titulo: 'Deixar seguir', consequencias: [r === 'apagar' ? 'os elementos somem do quadro (dá para desfazer o trabalho inteiro depois)' : r === 'codigo' ? 'o arquivo de código é alterado' : 'o novelo usa a ferramenta e continua', 'o trabalho volta a rodar'], arriscado: r === 'apagar' || r === 'codigo', escolhaDoNovelo: true },
-    { id: 'nao', titulo: 'Não deixar', consequencias: ['o novelo segue sem esse passo', 'nada é apagado nem alterado por ele'], arriscado: false, escolhaDoNovelo: false },
+    { id: 'sim', titulo: 'Permitir', consequencias: [r === 'apagar' ? 'os elementos somem do quadro (dá para desfazer o trabalho inteiro depois)' : r === 'codigo' ? 'o arquivo de código é alterado' : 'o novelo usa a ferramenta e continua', 'o trabalho volta a rodar'], arriscado: r === 'apagar' || r === 'codigo', escolhaDoNovelo: true },
+    { id: 'nao', titulo: 'Recusar', consequencias: ['o novelo segue sem esse passo', 'nada é apagado nem alterado por ele'], arriscado: false, escolhaDoNovelo: false },
     { id: 'desfazer', titulo: 'Parar e desfazer tudo', consequencias: [ja ? `${ja} mudanças voltam ao que eram` : 'não há mudanças para voltar', 'o trabalho termina'], arriscado: ja > 0, escolhaDoNovelo: false },
   ];
 }

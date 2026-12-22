@@ -236,7 +236,8 @@ Feito:
 - Sem placa de vídeo, o 3D sai de cena sozinho em vez de travar.
 - Janela estreita: em Espaços nada fica cortado (filtros, botões e atividade); no quadro, o minimapa sobe para cima da barra. "Criar novelo" fica sempre à vista.
 - Ícone novo do app ("t." no coral), gerado por `scripts/icone.mjs`.
-- Orquestração de agentes (`docs/PLANO-ORQUESTRACAO.md`): o motor das fases 0 a 5 está pronto (mutirão, receitas e rituais). As telas esperam o design do dono.
+- Orquestração de agentes (`docs/PLANO-ORQUESTRACAO.md`): motor e telas prontos (mutirão, receitas e rituais), com um fio por ajudante e a malha da entrega.
+- Avisos de aprovação maiores, embaixo e no meio da tela, longe do botão de fechar.
 
 Falta medir:
 - Um mutirão com IA de verdade (os testes usam IA simulada) e a memória no Windows com 2 e 3 novelos pela assinatura.

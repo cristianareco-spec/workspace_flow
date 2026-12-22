@@ -2,7 +2,8 @@
  * Avatar do novelo: a pelúcia em 3D (three/pelucia.ts) e o mesmo bichinho em desenho simples (SVG),
  * para o modo leve, o carregamento, a falta de WebGL e as listas longas. Nada de imagem de fora.
  * Cor só da paleta da marca (classes pc-*). Estados: parado (respira e pisca), trabalhando (pula de leve
- * e o pelo balança), feliz (dá um pulinho), esperando (olha para o lado). Sem animação quando a pessoa pede menos movimento.
+ * e o pelo balança), feliz (dá um pulinho), esperando (olha para o lado), triste e dormindo (olhos fechados, respira fundo).
+ * Sem animação quando a pessoa pede menos movimento.
  */
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { montarPelucia as MontarPelucia } from '../three/pelucia';
@@ -15,7 +16,7 @@ const carregarPelucia = () => (carregando ??= import('../three/pelucia').then((m
 import { PELO_COR, type Avatar } from '../data/novelos';
 import { useModoLeve } from '../data/modoLeve';
 
-export type HumorNovelo = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste';
+export type HumorNovelo = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste' | 'dormindo';
 
 /** Contorno do corpo por forma: fechado e macio, com a base assentada. Nada de fio para fora. */
 const CORPO: Record<Avatar['forma'], string> = {
@@ -40,6 +41,7 @@ function Orelhas({ b }: { b: Avatar['bicho'] }) {
 function Olhos({ o, humor }: { o: Avatar['olhos']; humor: HumorNovelo }) {
   const lado = humor === 'esperando' ? 3 : 0;
   if (humor === 'feliz') return <g className="nv-olhos"><path className="nv-tampa" d="M-17 -4Q-12 -10 -7 -4M7 -4Q12 -10 17 -4" /></g>;
+  if (humor === 'dormindo') return <g className="nv-olhos"><path className="nv-tampa" d="M-17 -4Q-12 1 -7 -4M7 -4Q12 1 17 -4" /></g>;
   if (o === 'sono') return (
     <g className="nv-olhos">
       <ellipse className="nv-branco" cx="-12" cy="-3" rx="6.5" ry="5" /><ellipse className="nv-branco" cx="12" cy="-3" rx="6.5" ry="5" />

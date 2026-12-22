@@ -1,8 +1,8 @@
 # Plano: orquestração de agentes no trama
 
-Status (22/12/2026): **o motor das fases 0 a 5 está pronto e testado. Faltam as telas**, que esperam o design do dono.
+Status (22/12/2026): **o motor das fases 0 a 5 e as telas estão prontos e testados com IA simulada.** Falta provar com IA de verdade.
 
-Até lá, o caminho de uso é este: peça no chat "chame um mutirão para…". O plano aparece em Novelos para você aprovar.
+Como usar: no quadro, clique com o botão direito num espaço vazio, **Criar aqui…**, **Mutirão**. Também dá para pedir no chat: "chame um mutirão para…".
 
 ## A ideia em uma frase
 
@@ -163,11 +163,11 @@ Um mutirão é um **trabalho comum** com um plano dentro. Cada tarefa é um trab
 | Fase | O que o motor já faz | Tela |
 |---|---|---|
 | **0. Mais leve** | ferramentas curtas, leitura por pedaço, relatório curto, medidor de gasto | não precisa |
-| **1. Plano com dono** | tarefas com dependência, aprovar antes, pausar, continuar depois de fechar | falta |
-| **2. Ao mesmo tempo** | até 3 juntos, registro sem conflito, Parar tudo | falta |
-| **3. Conferência** | checagem sem IA, Fiscal no fim, refazer só a tarefa que falhou | falta |
-| **4. Rituais** | card entrou na fase, dia e hora, ronda do Plantonista | falta |
-| **5. Receitas** | guardar, usar com outros dados, 6 prontas | falta |
+| **1. Plano com dono** | tarefas com dependência, aprovar antes, pausar, continuar depois de fechar | pronta: aba Novo e o plano nos fios |
+| **2. Ao mesmo tempo** | até 3 juntos, registro sem conflito, Parar tudo | pronta: cada novelo anda no seu fio |
+| **3. Conferência** | checagem sem IA, Fiscal no fim, refazer só a tarefa que falhou | pronta: o Fiscal sobe na malha |
+| **4. Rituais** | card entrou na fase, dia e hora, ronda do Plantonista | pronta: aba Rituais |
+| **5. Receitas** | guardar, usar com outros dados, 6 prontas | pronta: aba Receitas |
 
 ### O que ainda não foi medido
 
@@ -185,22 +185,46 @@ Um mutirão é um **trabalho comum** com um plano dentro. Cada tarefa é um trab
 
 Se uma mudança gasta menos mas acerta menos, ela sai.
 
-## Telas que precisam do seu design
+## As telas
 
-| Tela | O que mostrar | Estados |
-|---|---|---|
-| **1. Pedir** | campo do objetivo, novelos que vão participar, orçamento | vazio, digitando, sem IA conectada, plano sem acesso |
-| **2. Plano** | tarefas, dono (carinha do novelo), setas de dependência, gasto previsto | montando, pronto, editando, erro |
-| **3. Mutirão no quadro** | card grande com a trilha das tarefas e os novelos trabalhando | esperando, fazendo, perguntando, conferindo, pausado, parado, pronto, falhou |
-| **4. Caixa de perguntas** | todas as permissões juntas, quem pede e o quê | uma, várias, nenhuma |
-| **5. Entrega** | o que mudou por tarefa, parecer do Fiscal, aprovar ou desfazer | tudo certo, com ressalva, em parte |
-| **6. Histórico e receitas** | mutirões passados, gasto, "usar de novo" | vazio, lista |
+A tela responde a uma pergunta: **quem está fazendo o quê agora, e o que precisa de mim?**
 
-Para o design conversar com o que já existe:
-- os novelos têm 5 humores prontos: parado, trabalhando, esperando, feliz e triste;
-- cada novelo tem um objeto e um gesto do ofício;
-- cards sem faixa colorida do lado, com sombra; cores só da paleta;
-- claro, escuro, janela estreita e "reduzir movimento".
+| Na tela | O que quer dizer |
+|---|---|
+| Cada linha (fio) | um ajudante |
+| Cada ponto tracejado no fio | uma tarefa que ainda vai acontecer |
+| Bicho parado num ponto | a tarefa que ele faz agora |
+| Nó no fio | tarefa pronta |
+| Fio que desce ou sobe para outro | uma tarefa esperou a outra |
+| Malha à direita | a entrega crescendo: uma faixa por tarefa pronta |
+| Faixa preta no pé | a decisão é sua |
+| Novelo no alto, com um número | quanto já gastou do limite que você escolheu |
+
+Nada anda na tela sem ter acontecido: os bichos, os nós e a malha seguem o registro do trabalho.
+
+| Peça | O que faz |
+|---|---|
+| `src/data/tear.ts` | transforma o trabalho em linhas, pontos e malha (só regras, com teste) |
+| `src/screens/canvas/MutiraoNode.tsx` | o card no quadro |
+| `src/components/tear/Chamar.tsx`, `Receitas.tsx`, `Rituais.tsx` | as abas do card |
+| `src/components/tear/Montando.tsx`, `Palco.tsx` | montando o plano; os fios e os bichos |
+| `src/components/tear/Decisao.tsx`, `Ficha.tsx` | a decisão no pé; o pedido inteiro de uma tarefa |
+| `src/components/tear/FiosNoQuadro.tsx` | o fio que sai do card até o elemento que acabou de mudar |
+| `src/components/tear/lugar.ts` | põe o card num lugar vazio do quadro e leva até ele |
+
+### Avisos que pedem a sua resposta
+
+- Ficam **embaixo e no meio**, grandes, longe do botão de fechar. Nunca cobrem a barra de ferramentas.
+- Se o card já mostra a pergunta, o aviso não repete. Se o card sai da tela, ou fica pequeno demais para ler, o aviso volta.
+- "Deixar para depois" recolhe o aviso numa pílula com a contagem. Uma pergunta nova do mesmo novelo abre de novo.
+- A entrega que mudou o quadro aberto ganha a barra "Entrega para revisar", no mesmo lugar.
+- Somem enquanto você apresenta e voltam depois.
+
+### Regras das telas
+
+- Modo leve (até 4 GB): os bichos viram desenho simples, sem 3D. "Reduzir movimento" para tudo que anda sozinho.
+- Tarefa que **você** parou aparece como "Parada", sem vermelho. Vermelho é só para erro.
+- O modo dev **não** usa os bichos nem os fios: ele é sóbrio, a pedido do dono.
 
 ## O que decidir
 
@@ -208,5 +232,4 @@ Para o design conversar com o que já existe:
 |---|---|
 | O nome é mutirão? | Sim: é brasileiro, curto e explica sozinho |
 | Aprovar o plano é obrigatório? | Feito assim: sempre, menos em ritual com receita que você já aprovou |
-| Começar pela fase 0 antes do design? | Decidido: sim. Feita |
 | Entra em qual plano? | No plano trama, junto com os novelos |

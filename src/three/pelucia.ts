@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { PELO_COR, type Avatar } from '../data/novelos';
 import { MISTURA, V, afinar, amort, cair, elipse, estudio, fioBoca, lerp, luzes, malha, olhoDeVidro, pecasDoOlho, peludo, perto, semTapa, ss, texBochecha, texSombra, type Cores, type Pelagem, type Pente } from './pelo';
 
-export type HumorPelucia = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste';
+export type HumorPelucia = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste' | 'dormindo';
 
 /* ---------- Cores ---------- */
 const CREME: Cores = [0xd6c3aa, 0xfbf3e6, 0xfffcf6];
@@ -366,7 +366,7 @@ export class Pelucia {
     const t = t0 + this.semente, h = this.humor, a = this.a, dm = Math.min(dt, 0.04);
     this.festaT += dt; this.acenoT += dt; this.gestoT += dt;
     const pula = this.festaT < 1.5;
-    this.festa = amort(this.festa, pula ? 1 : 0, dt, 11); this.aceno = amort(this.aceno, this.acenoT < 1.5 && !pula ? 1 : 0, dt, 12); this.baixa = amort(this.baixa, h === 'triste' ? 1 : 0, dt, 5);
+    this.festa = amort(this.festa, pula ? 1 : 0, dt, 11); this.aceno = amort(this.aceno, this.acenoT < 1.5 && !pula ? 1 : 0, dt, 12); this.baixa = amort(this.baixa, h === 'triste' ? 1 : h === 'dormindo' ? 0.7 : 0, dt, 5);
 
     /* gesto do objeto: um novelo por vez, no ritmo de cada um */
     if (!quieto && this.gestos) {
@@ -386,13 +386,14 @@ export class Pelucia {
     if (h === 'trabalhando' && !emCima) this.alvo.set(quieto ? 0 : Math.sin(t * 1.7) * 0.35, -0.85);
     if (h === 'esperando' && !mouse) this.alvo.set(0, 0.06);
     if (h === 'triste') this.alvo.set(this.alvo.x * 0.25, -0.75);
+    if (h === 'dormindo') this.alvo.set(0, -0.6);
     if (G > 0.2) { if (a.acessorio === 'cracha' || a.acessorio === 'gravata') this.alvo.set(0.05, -1); else if (a.acessorio === 'lupa' && mouse === null) this.alvo.set(0.35, 0); else if (a.acessorio === 'capacete' || a.acessorio === 'bone') this.alvo.set(0.5, 0.75); }
     this.olhar.set(amort(this.olhar.x, this.alvo.x, dt, 16), amort(this.olhar.y, this.alvo.y, dt, 16));
     this.cabeca.set(amort(this.cabeca.x, this.alvo.x, dt, 4.5), amort(this.cabeca.y, this.alvo.y, dt, 4.5));
 
     /* corpo: respira, amassa como espuma e volta */
     this.amassaV += (-this.amassa * 170 - this.amassaV * 9) * dm; this.amassa += this.amassaV * dm;
-    const resp = quieto ? 0 : Math.sin(t * (h === 'triste' ? 1.1 : 1.9)), salto = pula && !quieto ? Math.abs(Math.sin(this.festaT * Math.PI * 1.34)) * this.festa * (this.festaT < 0.75 ? 1 : 0.35) : 0;
+    const resp = quieto ? 0 : h === 'dormindo' ? Math.sin(t * 1.25) * 2.4 : Math.sin(t * (h === 'triste' ? 1.1 : 1.9)), salto = pula && !quieto ? Math.abs(Math.sin(this.festaT * Math.PI * 1.34)) * this.festa * (this.festaT < 0.75 ? 1 : 0.35) : 0;
     const digita = h === 'trabalhando' && !quieto ? Math.sin(t * 9) : 0;
     const danca = a.acessorio === 'fone' ? G * Math.sin(gt * 5.7) : 0;
     const y = salto * 0.22, sy = 1 + resp * 0.014 + this.amassa * 0.5 + (salto - 0.35) * 0.09 * this.festa - this.baixa * 0.055 + Math.abs(digita) * 0.006, sx = 1 + (1 - sy) * 0.6;
@@ -408,7 +409,7 @@ export class Pelucia {
     if (this.proxPisca <= 0) { this.piscaT = 0; this.proxPisca = Math.random() < 0.2 ? 0.3 : 2 + Math.random() * 3.6; }
     if (this.piscadela < -0.5) this.piscadela = 6 + Math.random() * 7;
     const sono = a.olhos === 'sono' ? 0.24 : 0, riso = Math.max(this.festa, h === 'feliz' ? 0.75 : 0);
-    const alvoAbre = !quieto && this.piscaT < 0.12 ? 0 : (h === 'trabalhando' ? 0.7 : h === 'triste' ? 0.7 : emCima ? 1 : 0.9) - sono * (this.festa > 0.4 || emCima ? 0.3 : 1);
+    const alvoAbre = h === 'dormindo' || (!quieto && this.piscaT < 0.12) ? 0 : (h === 'trabalhando' ? 0.7 : h === 'triste' ? 0.7 : emCima ? 1 : 0.9) - sono * (this.festa > 0.4 || emCima ? 0.3 : 1);
     this.abre = amort(this.abre, alvoAbre, dt, alvoAbre === 0 ? 44 : 20);
     const pupila = 1 + 0.16 * this.festa + (emCima ? 0.08 : 0) + (a.olhos === 'brilho' ? 0.2 : 0), sob = { nenhuma: 0, fina: -0.1, grossa: 0.05, doce: -0.22, brava: 0.42 }[a.sobrancelha];
     for (const o of this.olhos) {
@@ -424,7 +425,7 @@ export class Pelucia {
       // Pela lupa, o olho fica maior.
       if (a.acessorio === 'lupa' && o.lado > 0) o.raiz.scale.setScalar(R_OLHO * (a.olhos === 'brilho' ? 1.08 : 1) * (1 + 0.24 * G));
     }
-    const alvoRiso = h === 'triste' ? -0.75 : h === 'feliz' ? 1.25 : h === 'trabalhando' ? 0.4 : h === 'esperando' ? 0.55 : 0.8, ant = this.sorriso;
+    const alvoRiso = h === 'triste' ? -0.75 : h === 'dormindo' ? 0.35 : h === 'feliz' ? 1.25 : h === 'trabalhando' ? 0.4 : h === 'esperando' ? 0.55 : 0.8, ant = this.sorriso;
     this.sorriso = amort(this.sorriso, alvoRiso, dt, 12);
     if (Math.abs(ant - this.sorriso) > 0.002) { this.boca.geometry.dispose(); this.boca.geometry = fioBoca(this.sorriso); }
     const aberta = Math.max(this.festa, this.aceno * 0.8); this.bocaAberta.scale.setScalar(Math.max(0.001, ss(aberta, 0.2, 0.9))); this.bocaAberta.visible = aberta > 0.2; this.boca.visible = !this.bocaAberta.visible;

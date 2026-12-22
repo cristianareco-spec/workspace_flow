@@ -347,25 +347,68 @@ code.ag-chip.on { border-color: var(--accent); color: var(--accent); background:
 .ag-ev-corpo p > b { font: 600 13px var(--font); }
 .ag-ev-corpo p > code.ag-chip { margin-left: 2px; }
 
-/* Ilha do novelo (agent island): pílula no topo do app */
-.ag-ilha-lugar { position: fixed; top: 6px; left: 50%; translate: -50% 0; z-index: 9000; -webkit-app-region: no-drag; app-region: no-drag; }
-.ag-ilha { overflow: hidden; border-radius: 20px; background: var(--solid-bg); color: var(--solid-fg); box-shadow: 0 8px 28px rgb(0 0 0 / .22); }
-.ag-ilha.aberta { border-radius: 18px; width: min(420px, 90vw); }
-.ag-ilha-pilula { position: relative; display: flex; align-items: center; gap: 8px; max-width: min(420px, 90vw); height: 32px; padding: 0 14px 0 6px; border: 0; background: none; color: inherit; font: 500 12.5px var(--font); cursor: pointer; }
-.ag-ilha-txt { max-width: 300px; }
-.ag-ilha-mais { padding: 0 6px; border-radius: 99px; background: rgb(255 255 255 / .16); font-size: 11px; }
-.ag-ilha-luz { width: 7px; height: 7px; border-radius: 50%; background: var(--cor); box-shadow: 0 0 8px var(--cor); animation: ag-pulsa 1.4s ease-in-out infinite; flex: none; }
-.ag-ilha.espera .ag-ilha-luz { background: #FF4F9E; box-shadow: 0 0 8px #FF4F9E; }
-.ag-ilha-painel { padding: 4px 14px 12px; font-size: 12px; }
-.ag-ilha-pedido { margin: 0 0 8px; color: rgb(255 255 255 / .75); }
-[data-theme='dark'] .ag-ilha-pedido { color: rgb(0 0 0 / .7); }
-.ag-ilha-passos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.ag-ilha-passos li { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 6px; }
-.ag-ilha-passos time { font: 500 10.5px var(--mono); opacity: .6; }
-.ag-ilha-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.ag-ilha-acoes .btn { background: rgb(255 255 255 / .1); color: inherit; border-color: rgb(255 255 255 / .16); }
-[data-theme='dark'] .ag-ilha-acoes .btn { background: rgb(0 0 0 / .06); border-color: rgb(0 0 0 / .14); }
-.ag-ilha-acoes .btn.p { background: var(--brand); color: #fff; border-color: transparent; }
+/* Ilha do novelo: embaixo e no meio, perto da mão e longe dos botões da janela. No quadro, fica acima das ferramentas. */
+.ag-ilha-lugar { position: fixed; bottom: 24px; left: 50%; translate: -50% 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); }
+html:has(.cv-tools) .ag-ilha-lugar { bottom: 74px; }
+/* Apresentando para outras pessoas, os avisos esperam. */
+html:has(.presenting) .ag-ilha-lugar { display: none; }
+.ag-ilha-lugar:empty { display: none; }
+.ag-ilha { overflow: hidden; border-radius: 22px; background: var(--solid-bg); color: var(--solid-fg); box-shadow: 0 10px 30px -6px rgb(0 0 0 / .34); }
+.ag-ilha.aberta { width: min(440px, calc(100vw - 24px)); }
+.ag-ilha-pilula { position: relative; display: flex; align-items: center; gap: 9px; max-width: min(460px, calc(100vw - 24px)); height: 42px; padding: 0 17px 0 8px; border: 0; background: none; color: inherit; font: 600 13.5px/18px var(--font); cursor: pointer; }
+.ag-ilha-txt { max-width: 340px; }
+.ag-ilha-mais { padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--solid-fg) 16%, transparent); font-size: 12px; }
+.ag-ilha-luz { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); animation: ag-pulsa 1.4s ease-in-out infinite; flex: none; }
+.ag-ilha-painel { padding: 14px 16px 4px; font-size: 13px; line-height: 18px; }
+.ag-ilha-pedido { margin: 0 0 10px; color: color-mix(in srgb, var(--solid-fg) 76%, transparent); }
+.ag-ilha-pedido b { color: var(--solid-fg); }
+.ag-ilha-passos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.ag-ilha-passos li { display: grid; grid-template-columns: 15px 1fr auto; align-items: center; gap: 7px; }
+.ag-ilha-passos time { font: 500 11.5px var(--mono); opacity: .64; }
+.ag-ilha-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.ag-ilha-acoes .btn { background: color-mix(in srgb, var(--solid-fg) 12%, transparent); color: inherit; border-color: transparent; }
+.ag-ilha-acoes .btn:hover { background: color-mix(in srgb, var(--solid-fg) 20%, transparent); }
+
+/* Alguém precisa de você: grande, com a pelúcia ao lado, a pergunta inteira e os botões à vista. */
+.ag-chama { position: relative; width: min(660px, calc(100vw - 24px)); padding: 20px 22px 18px 160px; border-radius: 24px; background: var(--solid-bg); color: var(--solid-fg); box-shadow: 0 34px 80px -20px rgb(0 0 0 / .55), 0 8px 22px -4px rgb(0 0 0 / .3); }
+/* Mais de uma pergunta: a borda da próxima aparece por trás. */
+.ag-chama.mais::before { content: ''; position: absolute; z-index: -1; left: 26px; right: 26px; top: -9px; height: 40px; border-radius: 20px; background: color-mix(in srgb, var(--solid-bg) 72%, var(--surface)); }
+.ag-chama-bicho { position: absolute; left: 6px; bottom: -4px; width: 148px; height: 148px; pointer-events: none; }
+.ag-chama-txt { padding-right: 34px; }
+.ag-chama.mais .ag-chama-txt { padding-right: 84px; }
+.ag-chama-tit { display: block; font: 800 19px/25px var(--display); letter-spacing: -.01em; text-wrap: pretty; overflow-wrap: anywhere; }
+.ag-chama-txt p { margin: 4px 0 0; font-size: 14px; line-height: 20px; color: color-mix(in srgb, var(--solid-fg) 74%, transparent); text-wrap: pretty; overflow-wrap: anywhere; }
+.ag-chama-txt pre { margin: 10px 0 0; max-height: 88px; overflow: auto; padding: 8px 12px; border-radius: 11px; background: color-mix(in srgb, var(--solid-fg) 10%, transparent); font: 13px/19px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ag-chama-bt { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.ag-chama-bt .btn { height: 42px; padding: 0 16px; border-radius: 13px; border-color: transparent; background: color-mix(in srgb, var(--solid-fg) 12%, transparent); color: var(--solid-fg); font: 650 14.5px/20px var(--font); }
+.ag-chama-bt .btn:hover { background: color-mix(in srgb, var(--solid-fg) 20%, transparent); }
+.ag-chama-bt .btn.p { padding: 0 18px; background: var(--brand); color: #0A0A0A; }
+.ag-chama-bt .btn.p:hover { background: color-mix(in srgb, var(--brand) 86%, #fff); }
+.ag-chama-bt .btn.ag-chama-ver { background: none; text-decoration: underline; text-underline-offset: 4px; padding: 0 6px; }
+.ag-chama-n { position: absolute; right: 54px; top: 23px; font: 700 13px/18px var(--display); color: color-mix(in srgb, var(--solid-fg) 74%, transparent); }
+.ag-chama-x { position: absolute; right: 12px; top: 14px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 12px; background: none; color: color-mix(in srgb, var(--solid-fg) 74%, transparent); cursor: pointer; }
+.ag-chama-x:hover { background: color-mix(in srgb, var(--solid-fg) 14%, transparent); color: var(--solid-fg); }
+.ag-chama .btn:focus-visible, .ag-chama-x:focus-visible, .ag-ilha-pilula:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+/* O que está tracejado no quadro, à espera do seu sim. */
+.ag-revisa { display: flex; align-items: center; gap: 10px 14px; max-width: min(760px, calc(100vw - 24px)); padding: 8px 10px 8px 14px; border-radius: 22px; background: var(--solid-bg); color: var(--solid-fg); box-shadow: 0 22px 50px -14px rgb(0 0 0 / .5), 0 6px 16px -4px rgb(0 0 0 / .3); }
+.ag-revisa .nv-av { flex: none; margin: -12px -4px -4px -8px; }
+.ag-revisa p { margin: 0; min-width: 0; font-size: 14.5px; line-height: 20px; text-wrap: pretty; }
+.ag-revisa p b { font-weight: 700; }
+.ag-revisa p small { display: block; font-size: 13px; line-height: 18px; color: color-mix(in srgb, var(--solid-fg) 74%, transparent); }
+.ag-revisa-bt { display: flex; flex: none; gap: 6px; }
+.ag-revisa .btn { height: 40px; padding: 0 15px; border-radius: 13px; border-color: transparent; background: color-mix(in srgb, var(--solid-fg) 12%, transparent); color: var(--solid-fg); font: 650 14px/20px var(--font); }
+.ag-revisa .btn:hover { background: color-mix(in srgb, var(--solid-fg) 20%, transparent); }
+.ag-revisa .btn.p { padding: 0 17px; background: var(--brand); color: #0A0A0A; }
+.ag-revisa .btn.p:hover { background: color-mix(in srgb, var(--brand) 86%, #fff); }
+.ag-revisa .ag-chama-x { position: static; flex: none; margin-left: -4px; }
+.ag-revisa .btn:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .ag-chama { padding: 78px 18px 18px; }
+  .ag-chama-bicho { left: 10px; bottom: auto; top: -40px; }
+  .ag-revisa { flex-wrap: wrap; }
+  .ag-revisa p { flex: 1; }
+  .ag-revisa-bt { order: 1; width: 100%; }
+}
 @media (prefers-reduced-motion: reduce) { .ag-ilha-luz { animation: none; } }
 
 /* Cursores dos novelos no quadro (agent cursors) */

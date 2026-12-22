@@ -60,6 +60,11 @@ export const RISCO: Record<string, Risco> = {
   // Entregas de um mutirão (0.42): só aparecem no contrato daquele trabalho (campo `entrega`), nunca por escolha.
   entregar_plano: 'leitura', dar_parecer: 'leitura',
 };
+/** Os botões de cada tipo de pergunta: os mesmos nomes no aviso, na pilha de pedidos e nos cards. */
+export const botoesDaPergunta = (ferramenta?: string): { sim: string; nao: string; ver: string } => (ferramenta === 'aprovar_plano' ? { sim: 'Aprovar e começar', nao: 'Jogar fora', ver: 'Ver o plano' }
+  : ferramenta === 'continuar' ? { sim: 'Continuar', nao: 'Encerrar', ver: 'Ver no quadro' } : { sim: 'Permitir', nao: 'Recusar', ver: 'Ver no quadro' });
+/** "Permitir até o fim" só existe para mudança no quadro, que tem prévia e desfazer (a mesma regra de `perguntar`, em ai/novelos.ts). */
+export const liberaAteOFim = (ferramenta: string) => Object.hasOwn(RISCO, ferramenta) && RISCO[ferramenta] === 'escrita' && ferramenta !== 'editar_espaco';
 /** Plano visível: todo novelo pode mostrar e marcar os passos (só mexem no trabalho dele). */
 export const FERR_PLANO = ['mostrar_plano', 'marcar_passo'];
 /** Entrega de um mutirão: quem planeja devolve o plano, quem confere devolve o parecer. */

@@ -2083,8 +2083,6 @@ html.os-win32 .cm-painel.pagina { top: 56px; }
    e some no quadro (cobria a ferramenta de seleção e o minimapa). Continua em Ajuda → Primeiros passos. */
 html .bv-lista { left: calc(var(--side-w, 0px) + 16px); }
 html:has(.cv-header) .bv-lista { display: none; }
-/* A ilha do novelo trabalhando desce para baixo da barra do quadro (cobria Trilha, Rede e o avatar). */
-html:has(.cv-header) .ag-ilha-lugar { top: 56px; }
 /* 0.41: Pessoas sem o plano de equipe */
 .pes-plano { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 10px; border-radius: var(--r-card); background: var(--accent-bg); color: var(--text); font-size: 12.5px; line-height: 1.45; }
 .pes-plano > .nv-av, .pes-plano > canvas { flex: none; }

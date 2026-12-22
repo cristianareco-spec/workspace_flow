@@ -437,7 +437,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Calendário do trama**: toda data abre o mesmo calendário (`src/components/CampoData.tsx`), com digitação, grade com teclado, mês e ano, Hoje, Amanhã e +1 semana. Nenhum `input type=date` sobrou. Teste: `node tests/calendario-0.34.mjs [pasta]`.
 - **Nada some debaixo de outro card**: ao soltar um elemento em cima de outro, o menor fica sempre por cima e continua pegável; selecionar um card grande não cobre mais os pequenos; o que está na mão vem para a frente enquanto anda; o editor de código expandido devolve a camada ao reduzir. Código: `empilharAoSoltar`, `paraFrenteAoPegar` em `src/screens/canvas/arrange.ts`. Testes: `node tests/camadas-0.34.mjs`, `node tests/camadas-app-0.34.mjs`.
 - **Plano da equipe** (proposta, nada construído): `docs/PLANO-EQUIPE.md`.
-- **Orquestração de agentes** (motor pronto, telas esperando o design): `docs/PLANO-ORQUESTRACAO.md`.
+- **Orquestração de agentes** (mutirão): `docs/PLANO-ORQUESTRACAO.md`.
 - **Foto de perfil**: no perfil da pessoa, clique no círculo da foto; a imagem vira JPEG 128×128 guardado só neste computador (`src/data/foto.ts`) e aparece em todo avatar.
 
 ## Sessões dos agentes: pull request, interface ao vivo e fluxo das telas (0.33)
@@ -639,12 +639,14 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
   - Um ajudante devolve um relatório de até 1.500 letras (6.000 se ele só pesquisou). A resposta inteira continua salva no trabalho dele.
   - Medidor de gasto em cada trabalho (`src/data/gasto.ts`, `electron/gasto.cjs`). Ainda não aparece na tela.
   - Testes: `node tests/novelos-leve-0.41.mjs`, `VITE_URL=http://localhost:5174 node tests/novelos-leve-tela-0.41.mjs` e `xvfb-run -a node tests/novelos-leve-app-0.41.mjs [pasta]`. Nenhum gasta IA.
-- **Mutirão: vários novelos num trabalho só** (motor das fases 1 a 5 de `docs/PLANO-ORQUESTRACAO.md`; as telas esperam o design):
-  - Como usar hoje: peça no chat "chame um mutirão para…". O plano aparece em Novelos e nada anda antes de você aprovar.
+- **Mutirão: vários novelos num trabalho só** (`docs/PLANO-ORQUESTRACAO.md`):
+  - Como usar: no quadro, botão direito no vazio, **Criar aqui…**, **Mutirão**. Diga o que quer pronto, toque em quem ajuda e aprove o plano. Também dá para pedir no chat: "chame um mutirão para…".
+  - O card mostra um fio por ajudante, um ponto por tarefa e a malha da entrega crescendo. O que eles criam aparece tracejado no quadro até você aprovar ou desfazer.
+  - **Avisos de aprovação** grandes, embaixo e no meio da tela (`src/components/agentes/IlhaNovelo.tsx`). Eles não repetem o que o card já mostra (`aVista.ts`).
   - O app coordena, sem gastar IA: ordem das tarefas, até 3 novelos juntos, orçamento, conferência e nova tentativa só do que falhou.
   - Fechou o app? Pausa e continua de onde parou. Desfazer devolve o quadro ao começo, mesmo com vários novelos no mesmo quadro.
-  - **Receitas**: um mutirão aprovado vira receita, com campos para preencher. Seis já vêm prontas. **Rituais**: a receita começa sozinha quando um card entra na fase, no dia e hora marcados ou na ronda do Plantonista. Ainda sem tela para criar.
-  - Testes: `node tests/mutirao-{registro,dados,motor,receitas,rituais,guardar,assinatura}-0.42.mjs`, `VITE_URL=http://localhost:5174 node tests/mutirao-app-0.42.mjs [pasta]`, `... tests/mutirao-rituais-app-0.42.mjs` e `... xvfb-run -a node tests/mutirao-electron-0.42.mjs`. A IA é simulada: nenhum gasta a sua.
+  - **Receitas**: um mutirão aprovado vira receita, com campos para preencher. Seis já vêm prontas. **Rituais**: a receita começa sozinha quando um card entra na fase, no dia e hora marcados ou na ronda do Plantonista. As duas ficam nas abas do card.
+  - Testes: `node tests/mutirao-{registro,dados,motor,receitas,rituais,guardar,assinatura}-0.42.mjs`, `VITE_URL=http://localhost:5174 node tests/mutirao-app-0.42.mjs [pasta]`, `... tests/mutirao-rituais-app-0.42.mjs`, `... tests/mutirao-tela-0.42.mjs [pasta de fotos]` e `... xvfb-run -a node tests/mutirao-electron-0.42.mjs`; as regras da tela em `node tests/tear-dados-0.42.mjs`. A IA é simulada: nenhum gasta a sua.
 - Testes: `node tests/planos-dados-0.41.mjs`, `node tests/pelucia-0.41.mjs`, `node tests/cobranca-0.41.mjs`, `node tests/janela-estreita-0.41.mjs`, `node tests/plano-tela-0.41.mjs [pasta]` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.
 
 ## Arrumação do beta: barra do quadro, comentários, Novelos e Pessoas (0.40.1, em preparo)

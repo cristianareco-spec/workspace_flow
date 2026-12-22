@@ -40,6 +40,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .nv-av.h-parado .nv-corpo, .nv-av.h-esperando .nv-corpo { animation: nv-respira 3.6s ease-in-out infinite; }
   .nv-av.h-parado .nv-olhos { animation: nv-pisca 5s infinite; }
+  .nv-av.h-dormindo .nv-corpo { animation: nv-respira 5s ease-in-out infinite; }
   .nv-av.h-trabalhando .nv-corpo { animation: nv-pula .7s ease-in-out infinite; }
   .nv-av.h-feliz .nv-corpo { animation: nv-oba 1.6s cubic-bezier(.3, 1.6, .5, 1) 1; }
   .nv-av.h-esperando .nv-olhos { animation: nv-olha 2.4s ease-in-out infinite; }
@@ -209,11 +210,6 @@
 .nv-el-vazio { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; padding: 20px; }
 .nv-el-vazio b { font-size: 14px; text-align: center; margin-bottom: 4px; }
 .nv-escolher { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--r-ctl); border: 0; background: var(--surface-2); color: var(--text); font: 500 13px var(--font); cursor: pointer; }
-
-/* Barra de revisão no quadro */
-.nv-barra { position: absolute; right: 16px; top: 16px; z-index: 30; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-.nv-barra-it { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 14px; background: var(--surface); box-shadow: 0 8px 24px rgb(var(--ink-rgb) / .16), 0 0 0 1px var(--border); font-size: 12.5px; }
-.nv-barra-it > span { max-width: 300px; }
 
 @media (max-width: 860px) { .nv-jan-corpo { grid-template-columns: 1fr; } }
 

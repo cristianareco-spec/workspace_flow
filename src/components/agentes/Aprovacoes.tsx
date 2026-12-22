@@ -1,19 +1,20 @@
 /**
  * Aprovações dos novelos.
  * - PilhaAprovacoes (ref. affectUI "Approval Gates", recriada): os pedidos de licença e as entregas para
- *   revisar numa pilha de cartões; o de cima é o da vez, com o detalhe, Deixar/Não deixar ou Aprovar/Desfazer;
+ *   revisar numa pilha de cartões; o de cima é o da vez, com o detalhe, Permitir/Recusar ou Aprovar/Desfazer;
  *   embaixo, o histórico do que já foi decidido.
  * - ArvoreDecisao (ref. "Decision Tree"): quando o novelo para numa pergunta, os caminhos e o que cada um muda;
  *   o caminho que o novelo prefere vem marcado, os arriscados em vermelho.
  * - EsperandoVoce (ref. "Blocked on You"): faixas do dia de cada novelo, com cada espera pela sua resposta
  *   como um trecho rosa que cresce até você responder.
  */
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from '../ui';
-import { resumir, type Novelo, type Trabalho } from '../../data/novelos';
+import { botoesDaPergunta, resumir, type Novelo, type Trabalho } from '../../data/novelos';
 import { arvoreDecisao, duracao, esperas, STATUS_TXT } from '../../data/painelNovelos';
 import { corDe, haQuanto, hora, Mini, useAgora } from './comum';
+import { chaveFaz, chavePede, useMostra } from './aVista';
 
 export type AcoesNovelo = {
   responder: (trabalho: string, sim: boolean) => void;
@@ -31,6 +32,9 @@ export function PilhaAprovacoes({ trabalhos, novelos, acoes }: { trabalhos: Trab
   const reduce = useReducedMotion();
   const [aberto, setAberto] = useState(true);
   const topo = fila[0];
+  // Com a pilha à vista, o aviso grande não repete nenhum destes pedidos.
+  const pilha = useRef<HTMLDivElement>(null);
+  useMostra(pilha, fila.flatMap((t) => [chavePede(t.id), chaveFaz(t.id)]));
   const n = (id: string) => novelos.find((x) => x.id === id);
   return (
     <section className="ag-gates" aria-label="Pedidos e entregas esperando você">
@@ -39,7 +43,7 @@ export function PilhaAprovacoes({ trabalhos, novelos, acoes }: { trabalhos: Trab
         <b>{fila.length ? `${fila.length} ${fila.length === 1 ? 'pedido' : 'pedidos'}` : 'Nada agora'}</b>
       </header>
       {!topo && <p className="t3 ag-vazio-txt">Quando um novelo pedir licença ou terminar uma entrega, ela aparece aqui.</p>}
-      <div className="ag-gates-pilha" style={{ '--n': Math.min(3, fila.length) } as CSSProperties}>
+      <div className="ag-gates-pilha" ref={pilha} style={{ '--n': Math.min(3, fila.length) } as CSSProperties}>
         <AnimatePresence initial={false}>
           {fila.slice(0, 3).map((t, i) => (
             <motion.article key={t.id} className={`ag-gate${i ? ' atras' : ''}`} style={{ zIndex: 10 - i, '--i': i } as CSSProperties}
@@ -62,7 +66,7 @@ export function PilhaAprovacoes({ trabalhos, novelos, acoes }: { trabalhos: Trab
 function Cartao({ t, n, acoes, ativo, todos }: { t: Trabalho; n?: Novelo; acoes: AcoesNovelo; ativo: boolean; todos: Trabalho[] }) {
   const fam = todos.filter((x) => x.id === t.id || x.pai === t.id);
   const r = fam.reduce((s, x) => { const q = resumir(x.reg); return { c: s.c + q.criados, m: s.m + q.mudados, a: s.a + q.apagados }; }, { c: 0, m: 0, a: 0 });
-  const pergunta = t.status === 'esperando' && t.pergunta;
+  const pergunta = t.status === 'esperando' && t.pergunta, bt = botoesDaPergunta(t.pergunta?.ferramenta);
   return (
     <>
       <div className="ag-gate-cab" style={{ '--cor': corDe(n) } as CSSProperties}>
@@ -81,13 +85,13 @@ function Cartao({ t, n, acoes, ativo, todos }: { t: Trabalho; n?: Novelo; acoes:
       {ativo && (
         <div className="ag-gate-acoes">
           {pergunta ? <>
-            <button className="btn p s" onClick={() => acoes.responder(t.id, true)}><Icon name="check" size={13} />Deixar</button>
-            <button className="btn s" onClick={() => acoes.responder(t.id, false)}>Não deixar</button>
+            <button className="btn p s" onClick={() => acoes.responder(t.id, true)}><Icon name="check" size={13} />{bt.sim}</button>
+            <button className="btn s" onClick={() => acoes.responder(t.id, false)}>{bt.nao}</button>
           </> : <>
             <button className="btn p s" onClick={() => acoes.aprovar(t.id)}><Icon name="check" size={13} />Aprovar</button>
             <button className="btn s" onClick={() => acoes.desfazer(t.id)}><Icon name="undo" size={13} />Desfazer tudo</button>
           </>}
-          {acoes.abrir && <button className="btn s ghost" onClick={() => acoes.abrir!(t.id)}>Ver no quadro</button>}
+          {acoes.abrir && <button className="btn s ghost" onClick={() => acoes.abrir!(t.id)}>{pergunta ? bt.ver : 'Ver no quadro'}</button>}
         </div>
       )}
     </>

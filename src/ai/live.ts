@@ -9,3 +9,6 @@ export const live = {
   /** Centro da área visível do canvas aberto (coordenadas do quadro). */
   center: null as (() => { x: number; y: number }) | null,
 };
+
+/** Grava na hora o que está aberto na tela. Quem lê ou muda um quadro por fora dela chama isto antes: a tela só grava sozinha depois de uma pausa curta. */
+export function gravarAbertos() { live.flush.forEach((f) => { try { f(); } catch { /* um quadro que não gravou não trava os outros */ } }); }

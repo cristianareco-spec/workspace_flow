@@ -3,6 +3,7 @@
 // trava (apagar negado e perguntado), prévia tracejada, aprovar e desfazer tudo.
 // Uso: npm run build && npx vite preview --port 4173 &  node tests/novelos-tela-0.35.mjs [pasta para fotos]
 import { createRequire } from 'node:module';
+import { ateABarra } from './util-quadro.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const out = process.argv[2];
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
@@ -152,7 +153,12 @@ r.css = await p.locator('style[data-novelos]').textContent();
 ok(/dashed/.test(r.css), 'prévia tracejada');
 r.tracejado = await p.evaluate(() => { const st = document.querySelector('style[data-novelos]').textContent; const id = st.match(/data-id="([^"]+)"/)[1]; return getComputedStyle(document.querySelector(`.react-flow__node[data-id="${id}"]`)).outlineStyle; });
 ok(r.tracejado === 'dashed', 'nó tracejado de verdade: ' + r.tracejado);
-ok(await p.locator('.nv-barra-it').count() === 1, 'barra de revisão no quadro');
+ok(await card.getByRole('button', { name: 'Aprovar' }).isVisible() && !(await p.locator('.ag-revisa').count()), 'com o card à vista, a decisão fica só nele');
+// Longe do card, a barra assume: embaixo e no meio, com os mesmos botões.
+let barra = await ateABarra(p);
+ok(/deixou 1 mudança tracejada/.test(barra.texto), 'longe do card, a barra de revisão aparece: ' + barra.texto.replace(/\s+/g, ' '));
+await foto(p, 'novelos-05b-barra');
+await barra.voltar();
 ok(/Relatório/.test(await card.locator('.nv-relatorio').innerText()), 'relatório no card');
 await foto(p, 'novelos-05-revisar');
 await card.getByRole('button', { name: 'Desfazer tudo' }).click();
@@ -169,7 +175,7 @@ const jan2 = p.getByRole('dialog', { name: /Personalizar/ });
 await jan2.getByRole('button', { name: /Poderes/ }).first().click();
 await jan2.getByRole('checkbox', { name: /^Apagar/ }).check();
 await jan2.getByRole('button', { name: 'Salvar' }).click();
-await p.getByRole('button', { name: 'Abrir' }).first().click();
+await p.getByRole('button', { name: 'Abrir', exact: true }).first().click();
 await p.waitForSelector('.nv-el', { timeout: 8000 });
 await p.waitForTimeout(800);
 await p.evaluate(() => { window.__alvo = document.querySelector('.react-flow__node-pipecard')?.getAttribute('data-id'); });
@@ -186,8 +192,11 @@ const reqB = await p.evaluate(() => window.__reqs.at(-1));
 ok(reqB.novelo.ferramentas.includes('excluir_elementos'), 'com permissão, apagar aparece');
 r.nosB = await p.locator('.react-flow__node').count();
 ok(r.nosB === nosA, `criou 1 e apagou 1: ${nosA} → ${r.nosB}`);
-await p.locator('.nv-barra-it').getByRole('button', { name: 'Aprovar' }).click();
+barra = await ateABarra(p);
+await p.locator('.ag-revisa').getByRole('button', { name: 'Aprovar' }).click();
 await p.waitForTimeout(400);
+ok(!(await p.locator('.ag-revisa').count()), 'aprovou pela barra e ela saiu');
+await barra.voltar();
 ok(await p.locator('.nv-el .nv-st.st-aprovado').count() === 1, 'aprovado');
 ok(!(await p.locator('style[data-novelos]').count()), 'tracejado some ao aprovar');
 
@@ -208,7 +217,7 @@ await p.evaluate(() => {
     return { text: 'Pronto: 1 nota criada.', calls: [], note: '', raw: null, model: 'x', usage: { input: 500, output: 50 } };
   };
 });
-await p.getByRole('button', { name: 'Abrir' }).first().click();
+await p.getByRole('button', { name: 'Abrir', exact: true }).first().click();
 await p.waitForSelector('.nv-el', { timeout: 8000 });
 await p.locator('.nv-el').getByLabel(/Pedido para/).fill('Crie uma nota pela chave');
 await p.locator('.nv-el').getByLabel(/Pedido para/).press('Enter');
@@ -246,8 +255,8 @@ await p.evaluate(() => {
   window.__login = [];
   localStorage.setItem(k, JSON.stringify(o));
 });
-await p.goto('http://localhost:4173/');
-await p.getByRole('button', { name: 'Abrir' }).first().click();
+await p.goto('http://localhost:4173/novelos');
+await p.getByRole('button', { name: 'Abrir', exact: true }).first().click();
 await p.waitForSelector('.nv-el .nv-st.st-falhou', { timeout: 8000 });
 const venceu = await p.evaluate(() => {
   const el = document.querySelector('.nv-el');
