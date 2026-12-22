@@ -208,7 +208,7 @@ function verCampos(tipos) {
 }
 
 /** Ferramentas que não mudam nada (o teste confere com o RISCO de src/data/novelos.ts). */
-const SO_LE = new Set(['listar_espacos', 'ler_quadro', 'ler_material', 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ver_campos', 'mostrar_plano', 'marcar_passo', 'passar_para_novelo', 'capturar_pagina', 'ler_tela', 'explicar_tela']);
+const SO_LE = new Set(['listar_espacos', 'ler_quadro', 'ler_material', 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ver_campos', 'mostrar_plano', 'marcar_passo', 'passar_para_novelo', 'entregar_plano', 'dar_parecer', 'capturar_pagina', 'ler_tela', 'explicar_tela']);
 const DO_PROJETO = ['listar_arquivos', 'ler_codigo', 'buscar_codigo', 'editar_codigo', 'rodar_projeto'];
 
 /** Instruções de base de um trabalho de novelo. O detalhe de cada tipo de elemento vem por ver_campos. */

@@ -2,7 +2,7 @@ import { normEstiloCard } from '../data/estilosCard';
 import { recusaDoPlano } from '../data/plano';
 import { recursoDoCard } from '../data/travas';
 import { calcMover, darAvisos } from '../screens/canvas/pipesMover';
-import { CORES_PIPE, CARD_H, CARD_W, GAP, TOPO, aplicarRegras, diasNaFase, fraseRegra, lugarLivre, normCard, normPipe, normRegras, novoId, termometro, textoDoCard, type PipeProp, type PropTipo, type Regra, type RegraAviso } from '../data/pipes';
+import { CORES_PIPE, CARD_H, CARD_W, GAP, TOPO, aplicarRegras, diasNaFase, fraseRegra, lugarLivre, normCard, normPipe, normRegras, novoId, termometro, textoDoCard, valorDe, type PipeProp, type PropTipo, type Regra, type RegraAviso } from '../data/pipes';
 import { useTrama } from '../data/store';
 import { CANAIS, EQUIPES, OBJETIVOS, SEGMENTOS, estrategia, metas, type Brief, type Canal, type Equipe, type Objetivo, type Segmento } from '../data/marketing';
 import { COLORS, SHAPES, type Board, type PhaseData, type SpaceKind, type StepData, type TramaEdge, type TramaNode } from '../data/types';
@@ -148,8 +148,13 @@ function target(args: Rec) {
   return { space, key, step, board: { nodes: [...board.nodes], edges: [...board.edges] } };
 }
 
-function save(key: string, board: { nodes: TramaNode[]; edges: TramaEdge[] }) {
+type Quadro = { nodes: TramaNode[]; edges: TramaEdge[] };
+/** Quem quer saber, na hora exata, o que esta ferramenta gravou (o registro dos novelos). */
+export type AoGravar = (key: string, antes: Quadro, depois: Quadro) => void;
+function save(key: string, board: Quadro, aoGravar?: AoGravar) {
+  const antes = useTrama.getState().boards[key];
   useTrama.getState().replaceBoard(key, board);
+  aoGravar?.(key, { nodes: antes?.nodes ?? [], edges: antes?.edges ?? [] }, board);
 }
 
 function logAction(via: Via, action: string, space: { id: string; name: string }) {
@@ -171,6 +176,20 @@ const sizeOf = (n: TramaNode) => {
   return { w: n.width ?? n.measured?.width ?? def.w, h: n.height ?? n.measured?.height ?? def.h };
 };
 
+/** Ferramentas que moram em outro arquivo e se registram aqui ao carregar (este não pode importar quem o importa). */
+export const servicos: { chamarMutirao?: (args: Rec) => { output: unknown; summary: string } } = {};
+
+/** Um elemento do jeito que a IA lê; o card de pipe vem também com os campos pelo nome (para a conferência sem IA). */
+export function descreverElemento(n: TramaNode, all: TramaNode[]): Rec {
+  const out = describe(n, all) as Rec;
+  if (n.type === 'pipecard') {
+    const fase = all.find((x) => x.id === n.parentId), c = normCard(n.data as Rec);
+    const props = fase ? normPipe(fase.data as Rec).props ?? [] : [], pessoa = (id: string) => useTrama.getState().people[id]?.name ?? id;
+    out.titulo = String((n.data as Rec).title ?? '');
+    out.campos = Object.fromEntries(props.map((p) => [p.nome, valorDe(p, c, props, pessoa) ?? '']));
+  }
+  return out;
+}
 function describe(n: TramaNode, all: TramaNode[]) {
   const d = n.data as Rec;
   const a = absOf(n, all);
@@ -1058,16 +1077,16 @@ function exigirPlano(nos: { type?: string; data: unknown }[]) {
 function exigirEspaco() { const nao = recusaDoPlano('espacos'); if (nao) throw new Error(nao); }
 
 /** Põe um card de dev num lugar livre do quadro (sem cair em cima dos outros). */
-function plantar(t: { key: string; board: Board }, kind: DevKind, data: DevData): string {
+function plantar(t: { key: string; board: Board }, kind: DevKind, data: DevData, aoGravar?: AoGravar): string {
   exigirPlano([{ type: 'dev', data }]);
   const { w, h } = DEV_SIZE[kind];
   const id = uid();
-  save(t.key, { nodes: [...t.board.nodes, { id, type: 'dev', position: freeSpot(t.board.nodes, undefined, w, h, []), width: w, height: h, data } as TramaNode], edges: t.board.edges });
+  save(t.key, { nodes: [...t.board.nodes, { id, type: 'dev', position: freeSpot(t.board.nodes, undefined, w, h, []), width: w, height: h, data } as TramaNode], edges: t.board.edges }, aoGravar);
   return id;
 }
 
 /* ---------- Ferramentas ---------- */
-export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /** Leitura do quadro: acima disto (em letras) vai o índice. 0 = sempre inteiro. */ cabe?: number } = {}): Promise<ToolResult> {
+export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /** Leitura do quadro: acima disto (em letras) vai o índice. 0 = sempre inteiro. */ cabe?: number; /** Chamado em cada gravação do quadro, na hora: só o que esta ferramenta mudou. */ aoGravar?: AoGravar } = {}): Promise<ToolResult> {
   const st = useTrama.getState();
   switch (name) {
     case 'listar_espacos': {
@@ -1085,6 +1104,10 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       };
       const de = t.step ? 'uma etapa' : t.space.name, todos = t.board.nodes.length;
       return { output: out, summary: r.elementos.length < todos ? `Leu ${r.elementos.length} de ${todos} elementos de ${de}` : `Leu ${todos} elementos de ${de}` };
+    }
+    case 'chamar_mutirao': {
+      if (!servicos.chamarMutirao) throw new Error('Os novelos ainda estão carregando. Tente de novo em instantes.');
+      return servicos.chamarMutirao(args);
     }
     case 'criar_espaco': {
       exigirEspaco();
@@ -1112,7 +1135,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const t = target({ espaco_id: spaceId, etapa_id: args.etapa_id });
       const batch = (via === 'mcp' ? 'mcp-' : 'ia-') + Date.now().toString(36);
       const out = layoutMap(map, t.board.nodes, st.me, { batch, activeFirst: !t.board.nodes.some((n) => n.type === 'phase') });
-      save(t.key, { nodes: [...t.board.nodes, ...out.nodes], edges: [...t.board.edges, ...out.edges] });
+      save(t.key, { nodes: [...t.board.nodes, ...out.nodes], edges: [...t.board.edges, ...out.edges] }, op.aoGravar);
       st.log({ who: 'claude', label: 'Claude', what: `desenhou ${out.count} rascunhos em`, obj: t.space.name, where: via === 'mcp' ? 'MCP' : 'Chat' });
       st.logAi({ at: Date.now(), provider: via === 'mcp' ? 'mcp' : st.settings.provider, model: via === 'mcp' ? 'Claude Desktop' : st.settings.models[st.settings.provider], via, action: `Desenhou ${out.count} rascunhos`, space: t.space.name, spaceId: t.space.id, result: 'Aguardando revisão' });
       return { output: `Pronto: ${out.count} itens criados como rascunho no espaço "${t.space.name}" (id ${t.space.id}). A pessoa aplica ou revisa na barra do topo do canvas.`, summary: `Desenhou ${out.count} itens como rascunho em ${t.space.name}` };
@@ -1123,7 +1146,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       if (!list.length) throw new Error('Mande pelo menos um elemento.');
       const r = buildElements(t.board.nodes, list, args.ligacoes, { mode: str(args.organizar) as LayoutMode | undefined, relative: !!args.relativo, pipesPorNome: true });
       exigirPlano(r.created);
-      save(t.key, { nodes: [...t.board.nodes.map((n) => (r.crescer.has(n.id) ? { ...n, height: r.crescer.get(n.id) } : n)), ...r.created], edges: [...t.board.edges, ...r.edges] });
+      save(t.key, { nodes: [...t.board.nodes.map((n) => (r.crescer.has(n.id) ? { ...n, height: r.crescer.get(n.id) } : n)), ...r.created], edges: [...t.board.edges, ...r.edges] }, op.aoGravar);
       r.created.filter((c) => c.type === 'web').forEach((c) => thumbsLater(t.key, c.id));
       logAction(via, `Criou ${r.created.length} elementos`, t.space);
       darAvisos(r.regrasRodadas.flatMap((x) => x.avisos.map((a) => ({ a, titulo: x.titulo, onde: x.onde }))));
@@ -1148,7 +1171,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const e = estrategia(b);
       const r = buildElements(t.board.nodes, e.els, e.links, { relative: true });
       exigirPlano(r.created);
-      save(t.key, { nodes: [...t.board.nodes, ...r.created], edges: [...t.board.edges, ...r.edges] });
+      save(t.key, { nodes: [...t.board.nodes, ...r.created], edges: [...t.board.edges, ...r.edges] }, op.aoGravar);
       logAction(via, `Montou a estratégia de marketing de ${b.negocio}`, t.space);
       const m = metas(b);
       return {
@@ -1169,7 +1192,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const pos = autoLayout(pick.map((n) => ({ id: n.id, ...sizeOf(n) })), t.board.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => [e.source, e.target]), mode, gapOf(args));
       const minX = Math.min(...Object.values(pos).map((p) => p.x)), minY = Math.min(...Object.values(pos).map((p) => p.y));
       const nodes = t.board.nodes.map((n) => (pos[n.id] ? { ...n, position: { x: Math.round(pos[n.id].x - minX + x0), y: Math.round(pos[n.id].y - minY + y0) } } : n));
-      save(t.key, { nodes, edges: rehandle(t.board.edges, nodes, ids) });
+      save(t.key, { nodes, edges: rehandle(t.board.edges, nodes, ids) }, op.aoGravar);
       logAction(via, `Organizou ${pick.length} elementos`, t.space);
       return { output: { organizados: pick.length, modo: mode }, summary: `Organizou ${pick.length} elementos (${mode})` };
     }
@@ -1251,7 +1274,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
         }
         nodes = nodes.map((n) => (n.id === id ? next : n));
       }
-      save(t.key, { nodes, edges: t.board.edges });
+      save(t.key, { nodes, edges: t.board.edges }, op.aoGravar);
       darAvisos(avisosMover);
       const ok = list.length - missing.length;
       logAction(via, `Editou ${ok} elementos`, t.space);
@@ -1266,7 +1289,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const edgeGone = new Set((Array.isArray(args.ligacoes) ? args.ligacoes : []).map(String));
       const nodes = t.board.nodes.filter((n) => !gone.has(n.id));
       const edges = t.board.edges.filter((e) => !edgeGone.has(e.id) && !gone.has(e.source) && !gone.has(e.target));
-      save(t.key, { nodes, edges });
+      save(t.key, { nodes, edges }, op.aoGravar);
       const count = t.board.nodes.length - nodes.length;
       logAction(via, `Excluiu ${count} elementos`, t.space);
       return { output: { excluidos: count, ligacoes_excluidas: t.board.edges.length - edges.length }, summary: `Excluiu ${count} ${count === 1 ? 'elemento' : 'elementos'}` };
@@ -1274,12 +1297,12 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
     case 'ligar_elementos': {
       const t = target(args);
       const edges = linkEdges(args.ligacoes, new Map(), t.board.nodes);
-      save(t.key, { nodes: t.board.nodes, edges: [...t.board.edges, ...edges] });
+      save(t.key, { nodes: t.board.nodes, edges: [...t.board.edges, ...edges] }, op.aoGravar);
       logAction(via, `Ligou ${edges.length} elementos`, t.space);
       return { output: { criadas: edges.map((e) => e.id) }, summary: `Criou ${edges.length} ${edges.length === 1 ? 'ligação' : 'ligações'}` };
     }
     case 'listar_arquivos': case 'ler_codigo': case 'buscar_codigo': case 'editar_codigo': case 'rodar_projeto': {
-      const t = target(args);
+      let t = target(args);
       const p = projeto(t.board.nodes, args);
       if (name === 'listar_arquivos') { const itens = await codigo.listar(p.root, str(args.pasta) ?? '', via); return { output: { pasta_do_projeto: p.root, itens }, summary: `Listou ${itens.length} itens do projeto` }; }
       if (name === 'ler_codigo') { const r = await codigo.ler(p.root, String(args.arquivo ?? ''), num(args.de_linha), num(args.ate_linha), via); return { output: r, summary: `Leu ${r.arquivo}` }; }
@@ -1294,6 +1317,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const cmd = await desktop!.proj.run(p.root);
       if (!cmd) throw new Error('Não reconheci como rodar este projeto. Peça para a pessoa abrir um terminal e dizer o comando.');
       if (cmd.falta) throw new Error(`Este projeto precisa de ${cmd.falta === 'node' ? 'Node.js' : cmd.falta}, que não está instalado neste computador. Peça para a pessoa clicar em Rodar no editor: o trama oferece ${cmd.alternativa ? '"Usar npm" ou ' : ''}instalar o que falta.`);
+      t = target(args); // o quadro pode ter mudado enquanto a pessoa confirmava
       const ja = t.board.nodes.find((n) => n.type === 'dev' && (n.data as DevData).kind === 'terminal' && (n.data as DevData).preset === 'rodar' && (n.data as DevData).root === p.root);
       let tid = ja?.id;
       if (!ja) {
@@ -1302,25 +1326,27 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
         const w = 560, h = 300;
         const pos = p.node ? { x: p.node.position.x, y: p.node.position.y + (p.node.height ?? 480) + 40 } : freeSpot(t.board.nodes, undefined, w, h, []);
         const term = { id: tid, type: 'dev', position: pos, width: w, height: h, data: { kind: 'terminal', title: cmd.comando, preset: 'rodar', root: p.root, auto: true } as DevData } as TramaNode;
-        save(t.key, { nodes: [...t.board.nodes, term], edges: t.board.edges });
+        save(t.key, { nodes: [...t.board.nodes, term], edges: t.board.edges }, op.aoGravar);
         logAction(via, `Rodou o projeto (${cmd.comando})`, t.space);
       }
       return { output: { terminal_id: tid, comando: cmd.comando, instalar: cmd.instalar || null, ja_estava_rodando: !!ja, ...(cmd.porta ? { endereco: `http://localhost:${cmd.porta}`, dica: 'Para ver a interface, crie um elemento tipo interface com esse endereço em url e a mesma pasta.' } : {}) }, summary: `Rodou ${cmd.comando}` };
     }
     case 'registrar_investigacao': {
-      const t = target(args);
+      let t = target(args);
       const pergunta = str(args.pergunta);
       if (!pergunta) throw new Error('Informe a pergunta investigada.');
       const alvoId = str(args.elemento_id);
-      const ja = t.board.nodes.find((n) => n.type === 'dev' && (n.data as DevData).kind === 'raiox' && (alvoId ? n.id === alvoId : (n.data as DevData).pergunta === pergunta));
+      const achar = () => t.board.nodes.find((n) => n.type === 'dev' && (n.data as DevData).kind === 'raiox' && (alvoId ? n.id === alvoId : (n.data as DevData).pergunta === pergunta));
+      let ja = achar();
       let root = (ja?.data as DevData | undefined)?.root;
       if (!root) { try { root = projeto(t.board.nodes, { elemento_id: alvoId && !ja ? alvoId : undefined }).root; } catch { root = undefined; } }
       if (root && desktop?.agente) await codigo.liberar(root, 'ler', via);
       const evid = await codigo.conferirNoProjeto(root, evidencias(args.evidencias));
+      t = target(args); ja = achar(); // o quadro pode ter mudado enquanto conferia os arquivos
       const patch: Partial<DevData> = { pergunta, ...(root ? { root } : {}), conclusao: (str(args.conclusao) ?? '').slice(0, 2000), evid, duvidas: (Array.isArray(args.duvidas) ? args.duvidas : []).slice(0, 12).map((x) => String(x).slice(0, 240)).filter(Boolean), ...(str(args.alvo) ? { alvo: str(args.alvo) } : {}) };
       let id = ja?.id;
-      if (ja) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === ja.id ? ({ ...n, data: { ...n.data, ...patch } } as TramaNode) : n)), edges: t.board.edges });
-      else id = plantar(t, 'raiox', { kind: 'raiox', title: (str(args.titulo) ?? 'Raio-X').slice(0, 60), ...patch } as DevData);
+      if (ja) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === ja.id ? ({ ...n, data: { ...n.data, ...patch } } as TramaNode) : n)), edges: t.board.edges }, op.aoGravar);
+      else id = plantar(t, 'raiox', { kind: 'raiox', title: (str(args.titulo) ?? 'Raio-X').slice(0, 60), ...patch } as DevData, op.aoGravar);
       const boas = evid.filter((e) => e.ok === true).length, ruins = evid.filter((e) => e.ok === false);
       logAction(via, `Registrou a investigação "${pergunta.slice(0, 50)}"`, t.space);
       return { output: { elemento_id: id, evidencias_conferidas: boas, nao_conferem: ruins.map((e) => `${e.arquivo}:${e.linha}`), ...(ruins.length ? { aviso: 'Algumas evidências não estão no arquivo. Leia o arquivo de novo e registre com o trecho exato, ou tire a afirmação.' } : {}), ...(root ? {} : { aviso_pasta: 'Sem pasta de projeto no quadro: as evidências ficaram sem conferência.' }) }, summary: `Registrou a investigação (${boas}/${evid.length} evidências conferidas)` };
@@ -1331,8 +1357,8 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const ja = t.board.nodes.find((n) => n.type === 'dev' && (n.data as DevData).kind === 'qa' && (!alvoId || n.id === alvoId));
       const novo = achado(args, uid(), Date.now());
       let id = ja?.id;
-      if (ja) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === ja.id ? ({ ...n, data: { ...n.data, achados: [...((n.data as DevData).achados ?? []), novo].slice(-200) } } as TramaNode) : n)), edges: t.board.edges });
-      else id = plantar(t, 'qa', { kind: 'qa', title: 'Relatório de QA', achados: [novo] } as DevData);
+      if (ja) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === ja.id ? ({ ...n, data: { ...n.data, achados: [...((n.data as DevData).achados ?? []), novo].slice(-200) } } as TramaNode) : n)), edges: t.board.edges }, op.aoGravar);
+      else id = plantar(t, 'qa', { kind: 'qa', title: 'Relatório de QA', achados: [novo] } as DevData, op.aoGravar);
       logAction(via, `QA: ${novo.titulo.slice(0, 60)}`, t.space);
       return { output: { elemento_id: id, achado_id: novo.id, gravidade: novo.gravidade, tipo: novo.tipo }, summary: `Registrou achado de QA (${novo.gravidade})` };
     }
@@ -1350,12 +1376,13 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
     }
     case 'capturar_pagina': {
       if (!desktop) throw new Error('A captura de páginas só funciona no app de desktop.');
-      const t = target(args);
+      target(args); // espaço errado erra antes de abrir a página
       const shot = await desktop.browser.capture({ url: String(args.url), width: num(args.largura_janela) ?? 1280 });
+      const t = target(args); // lê de novo: a pessoa (ou outro novelo) pode ter mexido enquanto a página abria
       const w = 480, h = Math.round((shot.height / shot.width) * w) + 44;
       const pos = num(args.x) != null && num(args.y) != null ? { x: num(args.x)!, y: num(args.y)! } : freeSpot(t.board.nodes, undefined, w, h, []);
       const node: TramaNode = { id: uid(), type: 'image', position: pos, width: w, height: h, data: { title: String(args.titulo || shot.title || args.url), url: shot.file, source: String(args.url) } };
-      save(t.key, { nodes: [...t.board.nodes, node], edges: t.board.edges });
+      save(t.key, { nodes: [...t.board.nodes, node], edges: t.board.edges }, op.aoGravar);
       logAction(via, 'Capturou uma página', t.space);
       return { output: { id: node.id, titulo: (node.data as Rec).title }, summary: `Capturou ${String((node.data as Rec).title)}` };
     }
@@ -1376,10 +1403,11 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const r = await desktop.browser.read({ url: normUrl(url), width: num(args.largura_janela) ?? 1366, height: num(args.altura_janela) ?? 768, texto: 3000 });
       const W = r.largura || 1, H = r.altura || 1;
       // Guarda a foto como miniatura da aba, se ela ainda não tem.
+      if (args.id) { t = target(args); node = t.board.nodes.find((n) => n.id === String(args.id) && n.type === 'web'); } // o quadro pode ter mudado enquanto lia
       if (t && node) {
         const d = node.data as WebData;
         const tab = d.tabs[tabIx];
-        if (tab && !tab.thumb) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node!.id ? { ...n, data: { ...d, tabs: d.tabs.map((x, i) => (i === tabIx ? { ...x, thumb: r.file } : x)) } } : n)), edges: t.board.edges });
+        if (tab && !tab.thumb) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node!.id ? { ...n, data: { ...d, tabs: d.tabs.map((x, i) => (i === tabIx ? { ...x, thumb: r.file } : x)) } } : n)), edges: t.board.edges }, op.aoGravar);
       }
       const itens = r.itens.map((it) => ({ rotulo: it.rotulo, tipo: it.tipo, regiao: it.regiao, x: +((it.x + it.w / 2) / W).toFixed(3), y: +((it.y + it.h / 2) / H).toFixed(3), ...(it.valor ? { valor: it.valor } : {}), ...(it.desativado ? { desativado: true } : {}) }));
       return { output: { titulo: r.titulo, url: r.url, itens, texto: r.texto ?? '' }, summary: `Leu ${itens.length} elementos de ${r.titulo || url}` };
@@ -1407,7 +1435,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       }
       tab.notes = notes;
       tabs = tabs.map((x, i) => (i === ix ? tab : x));
-      save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node.id ? { ...n, data: { ...d, tabs, active: ix } } : n)), edges: t.board.edges });
+      save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node.id ? { ...n, data: { ...d, tabs, active: ix } } : n)), edges: t.board.edges }, op.aoGravar);
       thumbsLater(t.key, node.id);
       logAction(via, `Explicou a tela ${tab.title}`, t.space);
       if (via === 'app' ? args.abrir !== false : args.abrir === true) {

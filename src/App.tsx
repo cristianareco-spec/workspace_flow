@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { usePlantao } from './ai/plantao';
+import { useMutiroes } from './ai/mutirao';
+import { useRituaisLigados } from './ai/rituais';
 import { useTrama } from './data/store';
 import { desktop } from './platform';
 import { useUpdate } from './updates';
@@ -59,6 +61,8 @@ export default function App() {
   const navigate = useNavigate();
   useEffect(() => { live.navigate = navigate; setAvisoRota((r) => navigate(r)); }, [navigate]);
   usePlantao();
+  useMutiroes();
+  useRituaisLigados();
   useTabKeys();
   // Capturas do navegador interno entram no quadro aberto.
   useEffect(() => desktop?.browser.onCaptured((shot) => {

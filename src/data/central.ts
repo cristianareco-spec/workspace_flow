@@ -16,7 +16,7 @@ export type ItemCentral = {
 /** O que a central precisa de um aviso (o tipo Aviso de components/Avisos.tsx serve). */
 export type AvisoLike = { id: string; svc: string; title: string; body: string; at: number; url?: string; ref?: string; rota?: string; tone?: 'ok' | 'erro' | 'andamento' };
 /** O que a central precisa de um trabalho de Novelos (o tipo Trabalho serve). */
-export type TrabalhoLike = { id: string; novelo: string; espaco: string; pedido: string; status: string; inicio: number; fim?: number; pergunta?: { texto: string } };
+export type TrabalhoLike = { id: string; pai?: string; novelo: string; espaco: string; pedido: string; status: string; inicio: number; fim?: number; pergunta?: { texto: string } };
 
 export const ROTULO_TIPO: Record<TipoItem, string> = {
   mensagem: 'Mensagem', deploy: 'Deploy', automacao: 'Automação', lembrete: 'Lembrete', crm: 'CRM', pergunta: 'Pergunta', revisao: 'Revisão',
@@ -54,6 +54,8 @@ export function avisoParaItem(a: AvisoLike, nomeServico?: string): ItemCentral {
 /** Só o que espera a pessoa: pergunta (esperando) é alta, revisão é média. O resto não entra. */
 export function trabalhoParaItem(t: TrabalhoLike, nomeNovelo?: string): ItemCentral | null {
   if (t.status !== 'esperando' && t.status !== 'revisao') return null;
+  // Quem se aprova é a entrega inteira: a parte de cada ajudante só aparece quando ele pergunta algo (0.42).
+  if (t.pai && t.status === 'revisao') return null;
   const quem = nomeNovelo || 'Novelo';
   const pede = t.pedido.length > 90 ? `${t.pedido.slice(0, 89)}…` : t.pedido;
   return t.status === 'esperando'

@@ -57,9 +57,13 @@ export const RISCO: Record<string, Risco> = {
   // Ferramentas do próprio novelo (fase 2): não mexem no quadro.
   mostrar_plano: 'leitura', marcar_passo: 'leitura',
   passar_para_novelo: 'equipe',
+  // Entregas de um mutirão (0.42): só aparecem no contrato daquele trabalho (campo `entrega`), nunca por escolha.
+  entregar_plano: 'leitura', dar_parecer: 'leitura',
 };
 /** Plano visível: todo novelo pode mostrar e marcar os passos (só mexem no trabalho dele). */
 export const FERR_PLANO = ['mostrar_plano', 'marcar_passo'];
+/** Entrega de um mutirão: quem planeja devolve o plano, quem confere devolve o parecer. */
+export const FERR_ENTREGA = ['entregar_plano', 'dar_parecer'] as const;
 
 export type OficioId = 'proprio' | 'despachante' | 'corretor' | 'garimpeiro' | 'mestre' | 'fiscal' | 'plantonista';
 export type Oficio = { id: OficioId; nome: string; faz: string; ferramentas: string[]; avatar: Avatar; pronto: boolean; sistema: string; exemplos: string[] };
@@ -157,6 +161,8 @@ export type Novelo = {
   /** Fiscal que confere cada entrega deste novelo antes dela chegar até você. */
   revisor?: string;
   criadoEm: number; por?: string;
+  /** Só no contrato de um trabalho (0.42), nunca salvo: a entrega que ele tem de fazer por ferramenta. */
+  entrega?: (typeof FERR_ENTREGA)[number];
 };
 
 export const PASSOS = { min: 3, max: 60, padrao: 20 };
@@ -223,6 +229,8 @@ export function contratar(of: OficioId, id: string, agora: number, por?: string)
 /** Ferramentas que o novelo pode pedir (as que o contrato desliga nem aparecem para a IA). */
 export function ferramentasDe(n: Novelo): string[] {
   const base = comAtalhos(liberadas(n)).filter((f) => RISCO[f] !== 'fora' || n.espacos.includes(TODO_TRAMA));
+  // Quem só planeja ou só confere um mutirão não precisa mostrar passo: ele entrega e acaba.
+  if (n.entrega) return [...new Set([...base, n.entrega])];
   // O Fiscal não passa trabalho adiante: ele só confere.
   const equipe = n.oficio !== 'fiscal' && n.equipe?.length ? ['passar_para_novelo'] : [];
   return [...new Set([...base, ...FERR_PLANO, ...equipe])];
@@ -239,7 +247,7 @@ function liberadas(n: Novelo): string[] {
     if (r === 'externo') return n.perm.web;
     if (r === 'codigo') return n.perm.codigo !== 'nunca';
     if (r === 'fora') return n.perm.escrever;
-    if (r === 'equipe') return false; // vem da equipe, não dos poderes
+    if (r === 'equipe' || (FERR_ENTREGA as readonly string[]).includes(f)) return false; // vêm da equipe e do mutirão, não dos poderes
     return true;
   });
 }
@@ -380,8 +388,9 @@ export function embrulharDeFora(saida: string): string {
 }
 
 /* ---------- Registro do trabalho (prévia e desfazer) ---------- */
-type Marca = { antes: TramaNode | null; depois: TramaNode | null };
-type MarcaE = { antes: TramaEdge | null; depois: TramaEdge | null };
+/** `parcial`: outra mão mexeu no meio do caminho, então desfazer volta só até a versão dela (0.42). */
+type Marca = { antes: TramaNode | null; depois: TramaNode | null; parcial?: true };
+type MarcaE = { antes: TramaEdge | null; depois: TramaEdge | null; parcial?: true };
 /** Por quadro (chave do board): o estado de cada elemento antes do primeiro toque do novelo e depois do último. */
 export type Registro = Record<string, { nos: Record<string, Marca>; setas: Record<string, MarcaE> }>;
 
@@ -393,21 +402,24 @@ function semTela<T extends object>(x: T): Record<string, unknown> {
 }
 export const igual = (a: object | null | undefined, b: object | null | undefined) => (!a || !b ? a === b : JSON.stringify(semTela(a)) === JSON.stringify(semTela(b)));
 
-function anotar<T extends { id: string }>(mapa: Record<string, { antes: T | null; depois: T | null }>, antes: T[], depois: T[]) {
+function anotar<T extends { id: string }>(mapa: Record<string, { antes: T | null; depois: T | null; parcial?: true }>, antes: T[], depois: T[]) {
+  // Se o elemento não está como este registro deixou, outra mão (a pessoa ou outro novelo) mexeu no meio:
+  // a marca recomeça dali. Assim desfazer nunca leva junto a mudança de outro.
+  const marcar = (id: string, velho: T | null, novo: T | null) => {
+    const m = mapa[id];
+    if (!m) { mapa[id] = { antes: velho, depois: novo }; return; }
+    if (!igual(velho, m.depois)) { m.antes = velho; m.parcial = true; }
+    m.depois = novo;
+  };
   const a = new Map(antes.map((x) => [x.id, x]));
   const d = new Map(depois.map((x) => [x.id, x]));
   for (const [id, novo] of d) {
     const velho = a.get(id);
     if (velho === novo || (velho && igual(velho, novo))) continue;
-    const m = mapa[id];
-    if (m) m.depois = novo;
-    else mapa[id] = { antes: velho ?? null, depois: novo };
+    marcar(id, velho ?? null, novo);
   }
   for (const [id, velho] of a) {
-    if (d.has(id)) continue;
-    const m = mapa[id];
-    if (m) m.depois = null;
-    else mapa[id] = { antes: velho, depois: null };
+    if (!d.has(id)) marcar(id, velho, null);
   }
   // Criou e apagou no mesmo trabalho, ou mudou e voltou ao que era: não sobra nada para desfazer.
   for (const id of Object.keys(mapa)) { const m = mapa[id]; if ((!m.antes && !m.depois) || (m.antes && m.depois && igual(m.antes, m.depois))) delete mapa[id]; }
@@ -461,8 +473,9 @@ export function desfazer(boards: Record<string, Board | undefined>, reg: Registr
       if (m.depois) {
         if (!agora) continue; // a pessoa já apagou
         if (!igual(agora, m.depois)) { mantidos.push(id); continue; }
+        if (m.parcial) mantidos.push(id);
         if (m.antes) trocar.set(id, m.antes); else tirar.add(id);
-      } else if (m.antes && !agora) voltar.push(m.antes);
+      } else if (m.antes && !agora) { if (m.parcial) mantidos.push(id); voltar.push(m.antes); }
     }
     // Um elemento criado pelo novelo que ganhou um filho que fica (posto por você, ou que você mexeu) também fica:
     // desfazer nunca leva junto o que é seu.
@@ -482,6 +495,7 @@ export function desfazer(boards: Record<string, Board | undefined>, reg: Registr
       if (m.depois) {
         if (!agora) continue;
         if (!igual(agora, m.depois)) { mantidos.push(id); continue; }
+        if (m.parcial) mantidos.push(id);
         if (m.antes) eTrocar.set(id, m.antes); else eTirar.add(id);
       } else if (m.antes && !agora) eVoltar.push(m.antes);
     }
@@ -510,6 +524,13 @@ export type Trabalho = {
   plano?: ItemPlano[];
   /** Conferência do Fiscal (não conta como trabalho passado). */
   fiscal?: boolean;
+  /** Mutirão (0.42): este trabalho é a raiz, e as tarefas rodam como filhos dele. */
+  mutirao?: import('./mutirao').Mutirao;
+  /** Conversa que só montou o plano de um mutirão (não conta na ficha). */
+  planeja?: boolean;
+  /** Registro da entrega inteira, na ordem em que as mudanças aconteceram: o desta raiz e o de todos que trabalharam para ela.
+   *  É por ele que se desfaz tudo, mesmo quando dois mexeram no mesmo elemento. O `reg` continua só com o que é de cada um. */
+  regTudo?: Registro;
   /** Qual IA rodou: claude, codex, gemini (assinatura) ou anthropic, openai (chave). */
   motor?: string;
   /** Modelo usado de fato (0.38); vazio = o padrão da assinatura. */
@@ -523,29 +544,54 @@ export type Trabalho = {
 /** Ficha do novelo: o currículo que aparece na hora de contratar de novo ou de chamar. */
 export function ficha(trabalhos: Trabalho[], noveloId: string) {
   // Ronda do plantão não é trabalho de IA: fica fora da ficha (ela tem o cartão próprio).
-  const t = trabalhos.filter((x) => x.novelo === noveloId && !x.plantao);
+  const t = trabalhos.filter((x) => x.novelo === noveloId && !x.plantao && !x.planeja);
   const fechados = t.filter((x) => x.status === 'aprovado' || x.status === 'desfeito');
   const aprovados = t.filter((x) => x.status === 'aprovado').length;
   return {
     trabalhos: t.length, aprovados, desfeitos: t.filter((x) => x.status === 'desfeito').length, falhas: t.filter((x) => x.status === 'falhou').length,
     taxa: fechados.length ? Math.round((aprovados / fechados.length) * 100) : null,
     // O gasto de um ajudante já entra no trabalho de quem passou: aqui conta só o do próprio novelo.
-    tokens: t.reduce((s, x) => s + x.usados.tokens - trabalhos.filter((y) => y.pai === x.id && !y.fiscal).reduce((a, y) => a + y.usados.tokens, 0), 0),
+    tokens: t.reduce((s, x) => s + x.usados.tokens - trabalhos.filter((y) => y.pai === x.id && (!y.fiscal || !!x.mutirao)).reduce((a, y) => a + y.usados.tokens, 0), 0),
     mudancas: t.reduce((s, x) => { const r = resumir(x.reg); return s + r.criados + r.mudados + r.apagados; }, 0),
     // Fase 2: quanto ele trabalha em equipe e o que o Fiscal achou das entregas dele.
-    passou: trabalhos.filter((x) => x.pai && !x.fiscal && t.some((p) => p.id === x.pai)).length,
+    passou: trabalhos.filter((x) => x.pai && !x.fiscal && !x.planeja && t.some((p) => p.id === x.pai)).length,
     recebeu: t.filter((x) => x.pai && !x.fiscal).length,
     conferiu: t.filter((x) => x.fiscal).length,
     pareceres: { ok: t.filter((x) => x.parecer?.ok).length, ajustar: t.filter((x) => x.parecer && !x.parecer.ok && x.parecer.texto !== CONFERINDO).length },
   };
 }
 
-/** Guarda só o necessário: os últimos 80 trabalhos e o registro dos 12 mais novos (o desfazer pesa). */
+const andando = (s: StatusTrabalho) => s === 'rodando' || s === 'esperando';
+/**
+ * Guarda só o necessário: os últimos 80 trabalhos e o registro das 12 entregas mais novas (o desfazer pesa).
+ * Conta por entrega (a raiz e quem trabalhou para ela): um mutirão grande não empurra os outros para fora, e uma
+ * entrega aberta nunca perde pedaço, porque sem ele não daria para continuar nem para desfazer.
+ */
 export function aparar(trabalhos: Trabalho[]): Trabalho[] {
   // Rondas do plantão: só as 5 últimas de cada plantonista (não empurram os trabalhos de verdade para fora).
   const rondas = new Map<string, number>();
-  const t = [...trabalhos].sort((a, b) => b.inicio - a.inicio).filter((x) => { if (!x.plantao) return true; const k = (rondas.get(x.novelo) ?? 0) + 1; rondas.set(x.novelo, k); return k <= 5; }).slice(0, 80);
-  return t.map((x, i) => (i < 12 || x.status === 'revisao' || x.status === 'rodando' || x.status === 'esperando' ? x : { ...x, reg: {} }));
+  const t = [...trabalhos].sort((a, b) => b.inicio - a.inicio).filter((x) => { if (!x.plantao) return true; const k = (rondas.get(x.novelo) ?? 0) + 1; rondas.set(x.novelo, k); return k <= 5; });
+  const porId = new Map(t.map((x) => [x.id, x]));
+  const raizDe = (x: Trabalho) => { let r = x; for (let i = 0; i < 8 && r.pai && porId.has(r.pai); i++) r = porId.get(r.pai)!; return r; };
+  const entregas = new Map<Trabalho, Trabalho[]>();
+  for (const x of t) { const r = raizDe(x), l = entregas.get(r); if (l) l.push(x); else entregas.set(r, [x]); }
+  // A entrega vale a idade da raiz e fica (ou sai) inteira. A que ainda trabalha nunca sai.
+  const lista = [...entregas].sort(([a], [b]) => b.inicio - a.inicio);
+  let k = lista.reduce((s, [r, l]) => s + (andando(r.status) ? l.length : 0), 0), cheio = false;
+  const out: Trabalho[] = [];
+  lista.forEach(([r, l], i) => {
+    if (!andando(r.status)) {
+      if (cheio || (k > 0 && k + l.length > 80)) { cheio = true; return; }
+      k += l.length;
+    }
+    const comReg = i < 12 || andando(r.status) || r.status === 'revisao';
+    for (const x of l) {
+      if (comReg || andando(x.status) || x.status === 'revisao') { out.push(x); continue; }
+      const { regTudo: _r, ...resto } = x; void _r;
+      out.push({ ...resto, reg: {} });
+    }
+  });
+  return out.sort((a, b) => b.inicio - a.inicio);
 }
 
 /** Instruções de sistema de um novelo: ofício, jeito da casa, regras de segurança e onde ele está. */

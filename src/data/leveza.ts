@@ -14,6 +14,11 @@ export function modoLeveLigado(escolha: EscolhaLeve, memoriaGB = memoriaDoComput
 }
 /** Quantas conversas ficam acordadas ao mesmo tempo. */
 export const limiteAcordadas = (leve: boolean, memoriaAlta = false) => (memoriaAlta ? 1 : leve ? 2 : 4);
+/**
+ * Quantos novelos trabalham ao mesmo tempo (0.42). Cada um pela assinatura abre um programa à parte, de 200 a 400 MB:
+ * modo leve ou memória apertada, um; computador comum, dois; forte (8 GB ou mais e 8 núcleos ou mais), três.
+ */
+export const limiteNovelos = (p: { leve: boolean; memoriaAlta?: boolean; memoriaGB?: number; nucleos?: number }) => (p.leve || p.memoriaAlta ? 1 : (p.memoriaGB ?? 0) >= 8 && (p.nucleos ?? 0) >= 8 ? 3 : 2);
 /** Conversa sem aviso ligado e sem uso por este tempo dorme. */
 export const OCIOSA_MS = 10 * 60_000;
 

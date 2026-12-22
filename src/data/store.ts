@@ -5,7 +5,10 @@ import type { Activity, AiLog, Arrowhead, Board, ColorName, ElStyle, LineShape, 
 import { config, initials } from '../config';
 import { SEED_ACTIVITY, SEED_BOARDS, SEED_ME, SEED_PEOPLE, SEED_SPACES } from '../demo/seed';
 import { type AgentId, desktop, type ChatMsg, type Provider } from '../platform';
-import { aparar, CONFERINDO, MAX_NOVELOS, normNovelo, type Novelo, type Trabalho } from './novelos';
+import { aparar, MAX_NOVELOS, normNovelo, type Novelo, type Trabalho } from './novelos';
+import { aoReabrir } from './reabrir';
+import { MAX_RECEITAS, mudarReceita, normReceita, type Receita } from './receitas';
+import { MAX_RITUAIS, mudarRitual, normRitual, type Ritual } from './rituais';
 
 /**
  * Dados do app. No desktop ficam num arquivo na pasta do usuário (dados.json, com backup diário);
@@ -80,6 +83,17 @@ type State = {
   salvarNovelo: (n: Novelo) => void;
   demitirNovelo: (id: string) => void;
   salvarTrabalho: (t: Trabalho) => void;
+  /** Receitas guardadas e rituais ligados (0.42). As receitas prontas do trama só entram aqui quando já foram usadas. */
+  receitas: Receita[];
+  rituais: Ritual[];
+  salvarReceita: (r: Receita) => void;
+  /** A conta de aprovações e gasto da receita, que a pessoa não edita. */
+  contarReceita: (r: Receita) => void;
+  apagarReceita: (id: string) => void;
+  salvarRitual: (r: Ritual) => void;
+  /** O que o ritual já fez, que a pessoa não edita. */
+  contarRitual: (r: Ritual) => void;
+  apagarRitual: (id: string) => void;
   /** Licença do plano trama (0.41), como foi colada. Conferida pela assinatura em plano.ts; sozinha, não libera nada. */
   licenca?: string;
   setLicenca: (texto?: string) => void;
@@ -113,6 +127,9 @@ export function novaConta() {
 }
 const now = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const newId = (base: string) => base + '-' + Math.random().toString(36).slice(2, 8);
+
+/** Troca o item de mesmo id, ou põe no começo. */
+const comItem = <T extends { id: string }>(l: T[], x: T): T[] => (l.some((y) => y.id === x.id) ? l.map((y) => (y.id === x.id ? x : y)) : [x, ...l]);
 
 export const useTrama = create<State>()(
   persist(
@@ -200,6 +217,8 @@ export const useTrama = create<State>()(
       }),
       novelos: [],
       trabalhos: [],
+      receitas: [],
+      rituais: [],
       setLicenca: (texto) => set(() => ({ licenca: texto?.trim() || undefined })),
       salvarNovelo: (n0) => set((s) => {
         const n = normNovelo(n0);
@@ -209,6 +228,18 @@ export const useTrama = create<State>()(
       }),
       demitirNovelo: (id) => set((s) => ({ novelos: s.novelos.filter((x) => x.id !== id).map((x) => (x.equipe?.includes(id) || x.revisor === id ? { ...x, equipe: x.equipe?.filter((e) => e !== id), revisor: x.revisor === id ? undefined : x.revisor } : x)) })),
       salvarTrabalho: (t) => set((s) => ({ trabalhos: aparar(s.trabalhos.some((x) => x.id === t.id) ? s.trabalhos.map((x) => (x.id === t.id ? t : x)) : [t, ...s.trabalhos]) })),
+      salvarReceita: (r0) => set((s) => {
+        const r = normReceita(r0), antes = r && s.receitas.find((x) => x.id === r.id);
+        return !r || (!antes && s.receitas.length >= MAX_RECEITAS) ? {} : { receitas: comItem(s.receitas, mudarReceita(antes || undefined, r)) };
+      }),
+      contarReceita: (r) => set((s) => ({ receitas: comItem(s.receitas, r) })),
+      apagarReceita: (id) => set((s) => ({ receitas: s.receitas.filter((x) => x.id !== id) })),
+      salvarRitual: (r0) => set((s) => {
+        const r = normRitual(r0), antes = r && s.rituais.find((x) => x.id === r.id);
+        return !r || (!antes && s.rituais.length >= MAX_RITUAIS) ? {} : { rituais: comItem(s.rituais, mudarRitual(antes || undefined, r, Date.now())) };
+      }),
+      contarRitual: (r) => set((s) => (s.rituais.some((x) => x.id === r.id) ? { rituais: comItem(s.rituais, r) } : {})),
+      apagarRitual: (id) => set((s) => ({ rituais: s.rituais.filter((x) => x.id !== id) })),
       openChat: (scope, at) => set((s) => {
         const hist = s.chatHistory[scope] ?? [];
         const t = hist.find((h) => h.at === at);
@@ -228,18 +259,14 @@ export const useTrama = create<State>()(
         if (versao < 2 && desktop) return {} as State; // os dados soltos do navegador interno, só o preload limpa (e só na conta nova)
         return antigo as State;
       },
-      // Trabalho de novelo que ficou "rodando" quando o app fechou não volta sozinho: vira revisão (se mudou algo) ou parado.
+      // Trabalho de novelo que estava no meio quando o app fechou (as regras estão em reabrir.ts).
       onRehydrateStorage: () => (s) => {
-        // Um trabalho mudou o quadro se ele ou alguém da equipe dele (em qualquer nível) mudou.
-        const todos = s?.trabalhos ?? [];
-        const mudouAlgo = (id: string, fundo = 0): boolean => fundo < 8 && todos.some((x) => x.pai === id && !x.fiscal && (Object.keys(x.reg ?? {}).length > 0 || mudouAlgo(x.id, fundo + 1)));
-        for (const t of todos) if (t.status === 'rodando' || t.status === 'esperando') {
-          const { pergunta: _p, ...resto } = t; void _p;
-          const mudou = !t.fiscal && (Object.keys(t.reg ?? {}).length > 0 || mudouAlgo(t.id));
-          s!.salvarTrabalho({ ...resto, status: mudou ? 'revisao' : 'parado', fim: t.fim ?? Date.now(), resposta: t.resposta ?? 'O app foi fechado no meio deste trabalho.' });
-        }
-        // Parecer que ficou "conferindo" quando o app fechou: o Fiscal não terminou.
-        for (const t of s?.trabalhos ?? []) if (t.parecer?.texto === CONFERINDO) s!.salvarTrabalho({ ...t, parecer: { ...t.parecer, ok: false, texto: 'O app foi fechado antes do Fiscal terminar. Confira você.' } });
+        if (!s) return;
+        const antes = s.trabalhos ?? [], depois = aoReabrir(antes, Date.now());
+        for (const t of depois) if (!antes.includes(t)) s.salvarTrabalho(t);
+        // Receita ou ritual que veio estragado do arquivo sai da lista em vez de quebrar a tela.
+        const receitas = (s.receitas ?? []).map(normReceita).filter((r): r is Receita => !!r), rituais = (s.rituais ?? []).map(normRitual).filter((r): r is Ritual => !!r);
+        if (JSON.stringify([receitas, rituais]) !== JSON.stringify([s.receitas, s.rituais])) useTrama.setState({ receitas, rituais });
       },
     },
   ),
