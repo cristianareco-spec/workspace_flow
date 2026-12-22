@@ -8,6 +8,7 @@
 // Tudo é só leitura: o trama não aprova, não comenta nem faz merge.
 const { fetchRede } = require('./rede.cjs');
 const { execFile } = require('node:child_process');
+const { conferirChave } = require('./conferir-chave.cjs');
 const { ipcMain } = require('electron');
 const { acharPrograma, envComPath } = require('./caminhos.cjs');
 
@@ -73,13 +74,15 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     if (token && !user) try { user = (await api('/user')).login || ''; } catch { /* token inválido */ }
     return { cli, token, user };
   });
-  ipcMain.handle('github:setToken', (e, token) => {
+  ipcMain.handle('github:setToken', async (e, token, conferir) => {
     trusted(e);
-    const k = readSecrets();
+    const k = readSecrets(), antes = k.github;
     const t = String(token || '').trim();
     if (t) k.github = t; else delete k.github;
     writeSecrets(k);
-    return true;
+    if (!t || !conferir) return true;
+    return conferirChave('GitHub', async () => { const eu = await api('/user'); return eu.login ? `Conta ${eu.login}` : true; },
+      () => { const s = readSecrets(); if (antes) s.github = antes; else delete s.github; writeSecrets(s); });
   });
 
   // Execuções recentes do GitHub Actions (deploys, testes): base dos avisos de deploy.

@@ -10,6 +10,7 @@
 // - Anúncios: só LEITURA (relatórios). ClickUp: leitura e, quando a pessoa pede no card, mudar o
 //   status de uma tarefa ou criar uma tarefa.
 const { fetchRede } = require('./rede.cjs');
+const { conferirChave, quantos } = require('./conferir-chave.cjs');
 const { ipcMain } = require('electron');
 
 const META = 'https://graph.facebook.com/v23.0';
@@ -376,10 +377,10 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     const k = keys();
     return { meta: !!k.meta?.token, gads: !!(k.gads?.devToken && k.gads?.refreshToken), clickup: !!k.clickup?.token, hubspot: !!k.hubspot?.token, pipedrive: !!k.pipedrive?.token, csv: true };
   });
-  ipcMain.handle('dados:setKey', (e, provider, value) => {
+  ipcMain.handle('dados:setKey', async (e, provider, value, conferir) => {
     trusted(e);
     const all = readSecrets();
-    const d = all.dados || {};
+    const d = all.dados || {}, antes = d[provider];
     const v = value && typeof value === 'object' ? value : null;
     const s = (x) => String(x || '').trim();
     if (provider === 'meta') { if (v && s(v.token)) d.meta = { token: s(v.token) }; else delete d.meta; }
@@ -397,7 +398,12 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     } else throw new Error('Fonte desconhecida.');
     all.dados = d;
     writeSecrets(all);
-    return true;
+    const NOME = { meta: 'Meta', clickup: 'ClickUp', hubspot: 'HubSpot', pipedrive: 'Pipedrive' }[provider];
+    if (!d[provider] || !conferir || !NOME) return true;
+    return conferirChave(NOME, async () => (provider === 'meta' ? quantos((await metaContas()).length, 'conta de anúncios encontrada', 'contas de anúncios encontradas')
+      : provider === 'clickup' ? quantos((await clickupListas()).length, 'lista encontrada', 'listas encontradas')
+        : quantos((await (provider === 'hubspot' ? hubspotTabela() : pipedriveTabela())).rows.length, 'negócio encontrado', 'negócios encontrados')),
+    () => { const s = readSecrets(), x = s.dados || {}; if (antes) x[provider] = antes; else delete x[provider]; s.dados = x; writeSecrets(s); });
   });
   ipcMain.handle('dados:contas', async (e, provider) => {
     trusted(e);

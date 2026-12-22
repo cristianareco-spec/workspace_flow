@@ -8,6 +8,7 @@
 // - Endereço só https, ou http no próprio computador (localhost / 127.0.0.1).
 // - "Executar agora" chama a URL de webhook do próprio fluxo, e só no mesmo endereço do n8n.
 const { fetchRede } = require('./rede.cjs');
+const { conferirChave, quantos } = require('./conferir-chave.cjs');
 const { ipcMain } = require('electron');
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -25,8 +26,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
   const conf = () => readSecrets().n8n || null;
 
-  async function api(path, { method = 'GET', body, query } = {}) {
-    const c = conf();
+  async function api(path, { method = 'GET', body, query, c = conf() } = {}) {
     if (!c?.url || !c?.key) throw new Error('Conecte o n8n em Ajustes → Automações (n8n).');
     const qs = query ? '?' + new URLSearchParams(Object.entries(query).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)])) : '';
     const r = await fetchRede(`${c.url}/api/v1${path}${qs}`, {
@@ -73,16 +73,19 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     if (!c?.url) return { connected: false, url: '' };
     try { const r = await api('/workflows', { query: { limit: 1 } }); return { connected: true, url: c.url, total: r?.data?.length ?? 0 }; } catch (err) { return { connected: false, url: c.url, error: err.message }; }
   });
-  ipcMain.handle('n8n:setKey', async (e, url, key) => {
+  ipcMain.handle('n8n:setKey', async (e, url, key, conferir) => {
     trusted(e);
     const k = readSecrets();
     if (!url && !key) { delete k.n8n; writeSecrets(k); return true; }
     const base = normBase(url);
     const kk = String(key || '').trim() || (k.n8n?.url === base ? k.n8n.key : '');
     if (!kk) throw new Error('Cole a chave da API do n8n.');
-    k.n8n = { url: base, key: kk };
-    writeSecrets(k);
-    return true;
+    const novo = { url: base, key: kk };
+    const achou = conferir ? await conferirChave('n8n', async () => { const r = await api('/workflows', { query: { limit: 100 }, c: novo }); return quantos(r?.data?.length ?? 0, 'automação encontrada', 'automações encontradas'); }, () => {}) : true;
+    const s = readSecrets();
+    s.n8n = novo;
+    writeSecrets(s);
+    return achou;
   });
   ipcMain.handle('n8n:workflows', async (e) => {
     trusted(e);

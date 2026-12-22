@@ -13,7 +13,7 @@ import type { IconName } from './icons';
 import { spaceDot, useOpenTabs } from './SpaceTabs';
 import { useChatUI } from './ChatDock';
 import { useConversas } from './Conversas';
-import { useIntegrar } from '../screens/Integrar';
+import { useIntegrar } from '../data/ferramentasStore';
 import { useCentral, useContagemCentral } from './agentes/CentralNotificacoes';
 import { PainelComentarios } from './agentes/PainelComentarios';
 import { LINK_DOWNLOAD, useCompartilhar } from './Compartilhar';

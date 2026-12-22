@@ -229,7 +229,7 @@ contextBridge.exposeInMainWorld('trama', {
   },
   dados: {
     status: () => ipcRenderer.invoke('dados:status'),
-    setKey: (p, v) => ipcRenderer.invoke('dados:setKey', p, v),
+    setKey: (p, v, conferir) => ipcRenderer.invoke('dados:setKey', p, v, conferir),
     contas: (p) => ipcRenderer.invoke('dados:contas', p),
     serie: (src) => ipcRenderer.invoke('dados:serie', src),
     clickupTabela: (id) => ipcRenderer.invoke('dados:clickupTabela', id),
@@ -253,7 +253,7 @@ contextBridge.exposeInMainWorld('trama', {
   },
   n8n: {
     status: () => ipcRenderer.invoke('n8n:status'),
-    setKey: (url, key) => ipcRenderer.invoke('n8n:setKey', url, key),
+    setKey: (url, key, conferir) => ipcRenderer.invoke('n8n:setKey', url, key, conferir),
     workflows: () => ipcRenderer.invoke('n8n:workflows'),
     workflow: (id) => ipcRenderer.invoke('n8n:workflow', id),
     save: (wf, id) => ipcRenderer.invoke('n8n:save', wf, id),
@@ -263,13 +263,13 @@ contextBridge.exposeInMainWorld('trama', {
   },
   notion: {
     status: () => ipcRenderer.invoke('notion:status'),
-    setToken: (t) => ipcRenderer.invoke('notion:setToken', t),
+    setToken: (t, conferir) => ipcRenderer.invoke('notion:setToken', t, conferir),
     databases: () => ipcRenderer.invoke('notion:databases'),
     query: (id) => ipcRenderer.invoke('notion:query', id),
   },
   github: {
     status: () => ipcRenderer.invoke('github:status'),
-    setToken: (t) => ipcRenderer.invoke('github:setToken', t),
+    setToken: (t, conferir) => ipcRenderer.invoke('github:setToken', t, conferir),
     prs: (owner, repo) => ipcRenderer.invoke('github:prs', owner, repo),
     files: (owner, repo, n) => ipcRenderer.invoke('github:files', owner, repo, n),
     runs: (owner, repo) => ipcRenderer.invoke('github:runs', owner, repo),

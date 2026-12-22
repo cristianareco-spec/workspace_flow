@@ -105,3 +105,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Logos das ferramentas (`src/components/FerramentaIcone.tsx`)
+
+- **Notion, Meta, Google Ads, ClickUp, GitHub, Google, Figma, Slack, Discord, Claude e a letra do Pipedrive:** SVG Logos,
+  https://github.com/gilbarbara/logos (CC0 1.0, domínio público).
+- **HubSpot, WhatsApp e n8n:** Simple Icons, https://github.com/simple-icons/simple-icons (CC0 1.0, domínio público).
+- **Microsoft:** quatro quadrados desenhados aqui, nas cores do site da empresa.
+
+As licenças acima são dos desenhos. Os nomes e os logos são marcas das respectivas empresas e aparecem só para dizer com
+qual ferramenta a pessoa se conecta. O Trama não é feito nem apoiado por elas. As cores foram conferidas com o ícone do
+site de cada empresa em dezembro de 2026. O movimento é do Trama e acaba sempre com o logo como ele é.

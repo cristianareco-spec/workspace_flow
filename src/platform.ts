@@ -225,7 +225,8 @@ type Bridge = {
   /** Dados conectados para os gráficos: Meta Ads, Google Ads, ClickUp e planilha CSV (chaves no cofre). */
   dados: {
     status: () => Promise<{ meta: boolean; gads: boolean; clickup: boolean; hubspot?: boolean; pipedrive?: boolean; csv: boolean }>;
-    setKey: (provider: 'meta' | 'gads' | 'clickup' | 'hubspot' | 'pipedrive', value: Record<string, string> | null) => Promise<boolean>;
+    /** `conferir`: só guarda se a ferramenta aceitar a chave, e devolve o que achou ("12 negócios encontrados"). */
+    setKey: (provider: 'meta' | 'gads' | 'clickup' | 'hubspot' | 'pipedrive', value: Record<string, string> | null, conferir?: boolean) => Promise<boolean | string>;
     contas: (provider: DataProvider) => Promise<{ id: string; nome: string }[]>;
     serie: (src: DataSrc) => Promise<DataResult>;
     clickupTabela: (listId: string) => Promise<NotionTable>;
@@ -252,7 +253,7 @@ type Bridge = {
   /** n8n da própria pessoa (Cloud ou local) pela API pública: as automações rodam lá. */
   n8n: {
     status: () => Promise<{ connected: boolean; url: string; total?: number; error?: string }>;
-    setKey: (url: string, key: string) => Promise<boolean>;
+    setKey: (url: string, key: string, conferir?: boolean) => Promise<boolean | string>;
     workflows: () => Promise<N8nWorkflowInfo[]>;
     workflow: (id: string) => Promise<N8nWorkflow & { id: string; active: boolean; url: string }>;
     save: (wf: N8nWorkflow, id?: string) => Promise<{ id: string; url: string; active: boolean }>;
@@ -263,14 +264,14 @@ type Bridge = {
   /** Notion por integração (chave no cofre do app): bases de dados como card, só leitura. */
   notion: {
     status: () => Promise<{ token: boolean; user: string; workspace: string }>;
-    setToken: (token: string) => Promise<boolean>;
+    setToken: (token: string, conferir?: boolean) => Promise<boolean | string>;
     databases: () => Promise<{ id: string; title: string; url: string; icon?: string }[]>;
     query: (id: string) => Promise<NotionTable>;
   };
   /** GitHub só leitura: via GitHub CLI logado ou token no cofre do app. */
   github: {
     status: () => Promise<{ cli: boolean; token: boolean; user: string }>;
-    setToken: (token: string) => Promise<boolean>;
+    setToken: (token: string, conferir?: boolean) => Promise<boolean | string>;
     prs: (owner: string, repo: string) => Promise<{ repo: string; prs: PullRequest[]; at: number }>;
     files: (owner: string, repo: string, n: number) => Promise<{ file: string; status: string; add: number; del: number }[]>;
     runs: (owner: string, repo: string) => Promise<GhRun[]>;

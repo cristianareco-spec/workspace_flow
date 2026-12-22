@@ -77,4 +77,19 @@ async function abrirTela(nav, { montar, onde = 'quadro', w = 1440, h = 900, cfg 
   else { await p.locator('.sb-item', { hasText: 'Frota' }).click(); await p.locator(onde === 'workspace' ? '.react-flow__node' : '.fr-quadro, .fr-vazio').first().waitFor(); await espera(onde === 'workspace' ? 2200 : 500); }
   return { p, erros, fecha: () => c.close(), chamadas: (nome) => p.evaluate((n) => window.__f.chamadas.filter((x) => x.nome === n).map((x) => x.a), nome), muda: (f, x) => p.evaluate(([t, y]) => { (0, eval)('(' + t + ')')(window.__f, y); window.__f.emitir(); }, [String(f), x]) };
 }
-module.exports = { chromium, espera, abrirTela };
+/** Quanto do quadrinho do ícone se destaca do fundo (contraste de `minimo` para 1 ou mais: a cor da marca sobre o fundo neutro), medido na foto da tela. */
+async function visivel(p, alvo, minimo = 2.6) {
+  const foto = (await alvo.screenshot({ animations: 'disabled' })).toString('base64');
+  return p.evaluate(async ([b64, minimo]) => {
+    const im = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob()), c = new OffscreenCanvas(im.width, im.height), x = c.getContext('2d');
+    x.drawImage(im, 0, 0); const { data: d } = x.getImageData(0, 0, im.width, im.height);
+    const lum = (i) => { const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(d[i]) + 0.7152 * f(d[i + 1]) + 0.0722 * f(d[i + 2]); };
+    // o fundo é o tom mais comum da borda da foto
+    const conta = {}, borda = []; for (let i = 0; i < im.width; i++) borda.push(i * 4, ((im.height - 1) * im.width + i) * 4);
+    for (const i of borda) { const k = `${d[i]},${d[i + 1]},${d[i + 2]}`; conta[k] = conta[k] || { n: 0, i }; conta[k].n++; }
+    const fundo = lum(Object.values(conta).sort((a, b) => b.n - a.n)[0].i); let bons = 0;
+    for (let i = 0; i < d.length; i += 4) { const l = lum(i), r = (Math.max(l, fundo) + 0.05) / (Math.min(l, fundo) + 0.05); if (r >= minimo) bons++; }
+    return bons / (d.length / 4);
+  }, [foto, minimo]);
+}
+module.exports = { chromium, espera, abrirTela, visivel };

@@ -1,0 +1,37 @@
+/* O tear (0.41): ver src/components/Tear.tsx. */
+.tr { position: relative; flex: none; }
+.tr > svg { position: absolute; inset: 0; overflow: visible; }
+/* só o desenho do tear: os logos também são svg e têm as cores deles */
+.tr > svg path { fill: none; stroke-linecap: round; }
+.tr-pente path { stroke: var(--border-strong); stroke-width: 2; } .tr-pente .dentes { stroke-width: 1; }
+
+.tr-fio { --c: var(--text); }
+.tr-linha { stroke: var(--c, var(--text)); stroke-width: 2.4; }
+.tr-fio.j-solto .tr-linha { stroke-width: 2; stroke: color-mix(in srgb, var(--c, var(--text)) 55%, var(--surface-2)); }
+.tr-fio.j-solto { animation: tr-balanca 3.6s ease-in-out var(--k) infinite alternate; }
+.tr-fio.j-procurando .tr-linha { stroke: var(--text-3); stroke-width: 1.6; stroke-dasharray: 1 7; opacity: .7 !important; }
+.tr-fio.j-puxando .tr-linha { stroke: color-mix(in srgb, var(--c, var(--text)) 45%, var(--surface-2)); }
+.tr-fio .resto { stroke: color-mix(in srgb, var(--c, var(--text)) 35%, var(--surface-2)); }
+.tr-vao { fill: var(--warn-fill); stroke: var(--surface-2); stroke-width: 2; animation: tr-espera 1.8s ease-in-out infinite; }
+.tr-luz { stroke: color-mix(in srgb, var(--c, var(--text)) 45%, white); stroke-width: 4; stroke-dasharray: .12 1.2; stroke-dashoffset: .12; opacity: 0; filter: drop-shadow(0 0 4px var(--c, var(--text))); animation: tr-luz 1.5s cubic-bezier(.5, 0, .4, 1) infinite; }
+.tr-luz.uma { animation-iteration-count: 1; animation-delay: .9s; animation-duration: 1.1s; }
+[data-theme='light'] .tr-luz { stroke: color-mix(in srgb, var(--c, var(--text)) 80%, white); }
+@keyframes tr-balanca { from { transform: rotate(-3.4deg); } to { transform: rotate(3.4deg); } }
+@keyframes tr-espera { 50% { opacity: .45; } }
+@keyframes tr-luz { 0% { stroke-dashoffset: .12; opacity: 0; } 12%, 88% { opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
+
+.tr-faixa { --c: var(--brand); }
+.tr-guia { stroke: var(--border); stroke-width: 1; stroke-dasharray: 1 6; }
+.tr > svg .tr-trama { stroke: var(--c, var(--brand)); stroke-width: 3.4; stroke-linecap: butt; }
+.tr-ponta { stroke: color-mix(in srgb, var(--c, var(--brand)) 60%, var(--surface-2)); stroke-width: 2.6; }
+.tr > svg .tr-cima { stroke: var(--c, var(--text)); stroke-width: 3; stroke-linecap: butt; }
+.tr-nome { position: absolute; left: 0; display: flex; align-items: center; gap: 6px; padding-left: 14px; transform: translateY(-50%); font: 600 12px/16px var(--font); color: var(--text); }
+.tr-nome:is(.j-solto, .j-procurando) { color: var(--text-3); } .tr-nome b { font-weight: inherit; min-width: 0; }
+
+.tr-pino { position: absolute; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--e2); }
+button.tr-pino { cursor: pointer; } button.tr-pino:hover { border-color: var(--border-strong); box-shadow: var(--e3); }
+.tr-pino:is(.j-solto, .j-procurando) { box-shadow: var(--e1); }
+.tr-ok { position: absolute; right: -4px; bottom: -4px; width: 13px; height: 13px; border-radius: 50%; background: var(--ok); border: 2.5px solid var(--surface-2); }
+.tr-ok.espera { background: var(--warn-fill); }
+@media (prefers-reduced-motion: reduce) { .tr-fio, .tr-vao { animation: none !important; } .tr-luz { display: none; } }
+html.leve :is(.tr-fio, .tr-vao) { animation: none !important; } html.leve .tr-luz { display: none; }
