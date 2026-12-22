@@ -1017,7 +1017,6 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 .ag-viva { width: 7px; height: 7px; border-radius: 50%; background: #56D364; box-shadow: 0 0 0 3px rgb(86 211 100 / .18); animation: ag-pulso 1.6s ease-in-out infinite; }
 @keyframes ag-pulso { 50% { box-shadow: 0 0 0 5px rgb(86 211 100 / .05); } }
 @media (prefers-reduced-motion: reduce) { .ag-viva { animation: none; } }
-.ag-logo { flex: none; display: inline-block; object-fit: contain; }
 .ag-chat-hd { flex: none; display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--cd-ln); font-size: 12.5px; }
 .ag-chat-hd b { flex: 1; min-width: 0; }
 .ag-tag { flex: none; height: 19px; padding: 0 7px; border-radius: 99px; background: rgb(255 255 255 / .07); color: var(--cd-mu); font: 600 10px/19px var(--mono, ui-monospace, monospace); }

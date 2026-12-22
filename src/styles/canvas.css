@@ -1279,6 +1279,10 @@ textarea.sp-input { height: auto; }
 .term-box { display: flex; flex-direction: column; height: 100%; min-height: 0; background: #0B0D12; border-radius: inherit; }
 .term-bar { display: flex; align-items: center; gap: 6px; padding: 7px 8px 7px 10px; border-bottom: 1px solid #232326; font-size: 12px; }
 .term-bar .dv-logo { width: 22px; height: 22px; font-size: 12px; }
+/* o ícone do próprio programa (0.41): fundo neutro, para a cor da marca aparecer igual em todo lugar */
+.dv-logo.real, .ss-ag.real { background: var(--surface-2); color: var(--text); box-shadow: none; }
+.ic-agente { flex: none; display: block; object-fit: contain; }
+.ag-chip { flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--surface-2); color: var(--text); }
 .term-t { display: flex; flex-direction: column; min-width: 60px; max-width: 34%; flex: 0 1 auto; }
 .term-t b { font-size: 12.5px; color: #F2F3F7; }
 .term-t small { font-size: 10.5px; color: #929295; }

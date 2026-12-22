@@ -10,6 +10,7 @@ import { ServiceGlyph, useAccounts } from './canvas/EmbedNode';
 import { useTrama } from '../data/store';
 import { abrirLink } from '../components/NavDentro';
 import { EsqueletoLista } from '../components/agentes/Esqueleto';
+import { AgenteIcone } from '../components/AgenteIcone';
 
 const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
@@ -125,6 +126,7 @@ export function MinhaConta() {
               <div key={a.id} className="card cfg-card">
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <div className="row" style={{ gap: 10 }}>
+                    <span className="ag-chip"><AgenteIcone a={a.id} size={19} mudo /></span>
                     <span className={ready ? 'ok-dot' : 'off-dot'} />
                     <span style={{ fontWeight: 600 }}>{a.name}</span>
                     {a.version && <span className="mono t3">{a.version}</span>}

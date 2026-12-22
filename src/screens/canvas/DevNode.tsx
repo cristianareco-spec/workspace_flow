@@ -13,6 +13,7 @@ import { DEFAULT_BLOCKS, DEVICE_SIZE, DEV_SIZE, SOURCE_META, TOOL_META, parseBlo
 import { useCanvasActions, useCanvasUI } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
 import { lnVar, sparkPath } from './nodes2';
+import { LogoDoPrograma } from '../../components/AgenteIcone';
 import { ArquivosBody, CodigoBody, SessoesBody } from './CodeCards';
 import { AgentesBody } from './AgentesCard';
 import { FrotaBody } from './FrotaCard';
@@ -186,7 +187,7 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
     );
   } else if (k === 'agente') {
     const m = TOOL_META[d.tool ?? 'claude'];
-    head = <div className="dv-hd"><span className="dv-logo" style={{ background: lnVar(d.color ?? m.c) }}>{m.glyph}</span><span className="ell"><b>{d.title}</b><small>{m.label}{d.sub ? ` · ${d.sub}` : ''}</small></span>{d.n != null && <u className="dv-n">{d.n}</u>}</div>;
+    head = <div className="dv-hd"><LogoDoPrograma a={d.tool ?? 'claude'} cor={lnVar(d.color ?? m.c)} letra={m.glyph} size={20} /><span className="ell"><b>{d.title}</b><small>{m.label}{d.sub ? ` · ${d.sub}` : ''}</small></span>{d.n != null && <u className="dv-n">{d.n}</u>}</div>;
   } else {
     const m = SOURCE_META[d.source ?? 'arquivo'];
     head = <div className="dv-hd"><span className="dv-logo" style={{ background: lnVar(d.color ?? m.c) }}>{m.glyph}</span><span className="ell"><b className="dv-code">{d.title}</b><small>{m.label}{d.sub ? ` · ${d.sub}` : ''}</small></span>{d.status && <span className={`dv-st ${toneOf(d.status)}`}><i />{d.status}</span>}</div>;

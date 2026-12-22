@@ -47,7 +47,6 @@
 @keyframes nv-olha { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
 
 /* Logos e anel do plano */
-.nv-logo { display: block; flex: none; }
 .nv-anel { flex: none; }
 .nv-anel circle { fill: none; stroke-width: 3.2; }
 .nv-anel .nv-anel-fundo { stroke: var(--surface-2); }

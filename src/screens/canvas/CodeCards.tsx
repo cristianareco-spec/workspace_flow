@@ -15,7 +15,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
 import { desktop, type RunCmd, type DbgPause, type GhBranch, type ProjEntry, type ProjGit, type ProjPoint, type ProjSymbol } from '../../platform';
-import { AGENT_ICON, iconOf, visivel } from './fileIcons';
+import { iconOf, visivel } from './fileIcons';
+import { AgenteIcone, temIcone } from '../../components/AgenteIcone';
 import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { EDITORES, podeFechar } from '../../data/porSalvar';
@@ -805,7 +806,7 @@ export function SessoesBody({ id, d }: { id: string; d: DevData }) {
           return (
             <div key={b.nome} className={`ss-item${on ? ' on' : ''}`}>
               <button className="ss-row" onClick={() => setOpenB(on ? '' : b.nome)}>
-                <span className="ss-ag" style={{ background: a.cor }}>{AGENT_ICON[b.agente] ? <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d={AGENT_ICON[b.agente].path} fill="#fff" /></svg> : a.glyph}</span>
+                {temIcone(b.agente) ? <span className="ss-ag real"><AgenteIcone a={b.agente} size={17} mudo /></span> : <span className="ss-ag" style={{ background: a.cor }}>{a.glyph}</span>}
                 <span className="ss-t"><b className="ell">{b.msg || b.nome}</b><small className="ell">{a.nome} · {b.nome}{b.pr ? ` · PR #${b.pr.number} ${b.pr.state === 'merged' ? 'mesclado' : b.pr.state === 'closed' ? 'fechado' : b.pr.draft ? 'rascunho' : 'aberto'}` : ''}</small></span>
                 <span className="ss-meta" title={b.aFrente > 0 ? `${b.aFrente} commit${b.aFrente > 1 ? 's' : ''} neste ramo que ainda não ${b.aFrente > 1 ? 'estão' : 'está'} em ${data.padrao}` : `Nada novo em relação a ${data.padrao}`}><em className={b.aFrente > 0 ? '' : 'zero'}>{b.aFrente > 0 ? `+${b.aFrente} ${b.aFrente > 1 ? 'commits' : 'commit'}` : 'nada novo'}</em><small>{ago(b.quando)}</small></span>
               </button>

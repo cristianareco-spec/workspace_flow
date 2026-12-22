@@ -14,6 +14,7 @@ import { DEVICE_SIZE, TERM_PRESETS, type DevData, type FeedItem } from '../../da
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
 import { lnVar } from './nodes2';
+import { LogoDoPrograma } from '../../components/AgenteIcone';
 import { abrirLink } from '../../components/NavDentro';
 import { EsqueletoLista, EsqueletoTerminal } from '../../components/agentes/Esqueleto';
 
@@ -121,7 +122,7 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
   };
   const bar = (
     <div className="term-bar" onDoubleClick={stop} title="Arraste por aqui para mover o terminal">
-      <span className="dv-logo" style={{ background: lnVar(meta.c) }}>{meta.glyph}</span>
+      <LogoDoPrograma a={preset === 'teleport' ? 'claude' : preset} cor={lnVar(meta.c)} letra={meta.glyph} size={17} />
       <span className="ell term-t"><b>{d.title || meta.label}</b><small className={falhou || (exit != null && exit !== 0) ? 'term-bad' : ''}>{falhou ? 'falhou: veja a mensagem no terminal' : running ? (preset === 'rodar' ? (servidor === false ? 'servidor parado' : servidor ? 'rodando' : 'subindo') : 'aberto') : exit != null ? `encerrado (${exit})` : 'parado'}{installed[preset] === false ? ' · não instalado' : ''}{running && aviso ? <span className="term-aviso" title={aviso}> · ⚠ sem {/O (\S+) não/.exec(aviso)?.[1] ?? 'gerenciador'}, rodando com npm</span> : null}</small></span>
       {!running && (
         <select className="nodrag" value={preset} onChange={(e) => update(id, { preset: e.target.value, retomar: undefined, modelo: undefined, esforco: undefined } as Partial<DevData>)} aria-label="Programa do terminal" onMouseDown={stop}>
