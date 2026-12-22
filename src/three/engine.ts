@@ -40,6 +40,18 @@ export type Viewer = {
 };
 export type GrupoPronto = { group: THREE.Group; lamps: { pos: THREE.Vector3; mesh: THREE.Mesh; color: string; on: boolean }[] };
 
+/** Materiais e texturas que um pedaço da cena usa, contando os que o estilo trocou por outros. */
+function usadosEm(o: THREE.Object3D | null) {
+  const s = new Set<THREE.Material | THREE.Texture>();
+  o?.traverse((x) => {
+    for (const m of [(x as THREE.Mesh).material, (x.userData.orig as { mat?: THREE.Material } | undefined)?.mat].flat()) {
+      if (!m || s.has(m)) continue;
+      s.add(m); for (const v of Object.values(m)) if (v instanceof THREE.Texture) s.add(v);
+    }
+  });
+  return s;
+}
+
 export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): Viewer {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -88,11 +100,25 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
   let style: Style3D = 'realista';
   const center = new THREE.Vector3();
 
-  function disposeObj(o: THREE.Object3D) {
-    o.traverse((x) => {
-      const m = x as THREE.Mesh;
-      if (m.geometry) m.geometry.dispose();
-    });
+  const sobras = new Set<THREE.Material | THREE.Texture>();
+  /** Tira da cena o conteúdo de agora e põe o novo. */
+  function trocar<G extends THREE.Group | null>(novo: G): G {
+    usadosEm(content).forEach((m) => sobras.add(m));
+    content?.traverse((x) => (x as THREE.Mesh).geometry?.dispose());
+    content?.removeFromParent();
+    if (novo) scene.add(novo);
+    return novo;
+  }
+  /**
+   * Material e textura são de uso comum (ficam guardados de uma vista para outra) e cada renderizador deixa um ouvinte neles:
+   * sem soltar tudo no fim, a vista fechada nunca sai da memória. Enquanto está aberta, o que saiu de cena fica de reserva,
+   * porque costuma voltar (telhado, móveis, pavimento) e compilar de novo trava a tela. Outra vista aberta que use o mesmo
+   * material sobe a cópia dela de novo.
+   */
+  function limpar(reserva = 0) {
+    if (sobras.size <= reserva) return;
+    const fica = usadosEm(content);
+    sobras.forEach((m) => { if (!fica.has(m)) m.dispose(); }); sobras.clear();
   }
 
   function applyLight() {
@@ -113,7 +139,9 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     hemi.intensity = night ? 0.12 : 0.25 + elev * 0.4;
     hemi.color.set(night ? '#2A3A66' : '#DCEBFF');
     renderer.toneMappingExposure = night ? 1.25 : 0.92;
-    scene.background = style === 'realista' ? skyTex(night, !!opts.dark && !night) : new THREE.Color(BG[style]);
+    const ceu = style === 'realista' ? skyTex(night, !!opts.dark && !night) : null;
+    if (ceu) sobras.add(ceu);
+    scene.background = ceu ?? new THREE.Color(BG[style]);
     scene.environmentIntensity = night ? 0.15 : 0.3 + elev * 0.25;
     (ground.material as THREE.MeshStandardMaterial).color.set(night ? '#5A6A58' : '#C9D8BE');
     if (style === 'traco') { hemi.intensity = 1.1; scene.environmentIntensity = 0.6; sun.intensity = 1.2; renderer.toneMappingExposure = 1; }
@@ -147,11 +175,9 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
   for (let i = 0; i < 10; i++) { const p = new THREE.PointLight('#FFD9A0', 0, 10, 1.6); p.visible = false; pointLights.push(p); scene.add(p); }
 
   function setScene(spec: SceneSpec) {
-    if (content) { scene.remove(content); disposeObj(content); }
     leaveHouse(); style = 'realista';
     const built = buildGroup(spec);
-    content = built.group; covers = built.covers; lamps = built.lamps;
-    scene.add(content);
+    content = trocar(built.group); covers = built.covers; lamps = built.lamps;
     // Enquadra a estrutura, não a paisagem ao redor.
     const box = new THREE.Box3();
     content.children.forEach((ch) => { if (!ch.userData.decor) box.expandByObject(ch); });
@@ -198,10 +224,9 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     }
   }
   function setGrupo(g: GrupoPronto) {
-    if (content) { scene.remove(content); disposeObj(content); }
     leaveHouse(); style = 'realista';
-    content = g.group; covers = []; lamps = g.lamps;
-    scene.add(content); content.updateMatrixWorld(true);
+    content = trocar(g.group); covers = []; lamps = g.lamps;
+    content.updateMatrixWorld(true);
     const box = new THREE.Box3();
     content.children.forEach((ch) => { if (!ch.userData.decor) box.expandByObject(ch); });
     if (box.isEmpty()) box.set(new THREE.Vector3(-4, 0, -4), new THREE.Vector3(4, 2, 4));
@@ -385,12 +410,10 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     edgesBuilt = false; edgeCache.forEach((g) => g.dispose()); edgeCache.clear();
   }
   function setHouse(h: HouseSpec) {
-    if (content) { scene.remove(content); disposeObj(content); }
     leaveHouse();
     const built = buildHouse(h);
     house = built; houseSpec = h;
-    content = built.group; covers = []; lamps = built.lamps;
-    scene.add(content);
+    content = trocar(built.group); covers = []; lamps = built.lamps;
     content.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) o.userData.orig = { mat: m.material, sy: m.scale.y, py: m.position.y } as Orig; });
     // folha de desenho sob a casa
     const b = built.bounds, W = b.x1 - b.x0, D = b.z1 - b.z0, margin = 3;
@@ -450,7 +473,7 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     if (document.hidden) return;
     stepHouse();
     controls.update();
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); limpar(400);
     if (labelMode !== 'off' && house) placeLabels();
   };
   loop();
@@ -498,9 +521,11 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     destacar(id) { if (id !== destaque) { destaque = id; contornar(); } },
     dispose() {
       alive = false; overlay.remove(); cancelAnimationFrame(raf); ro.disconnect(); controls.dispose();
-      if (content) disposeObj(content);
+      renderer.domElement.removeEventListener('pointerdown', aoDescer); renderer.domElement.removeEventListener('pointerup', aoSubir);
+      leaveHouse(); content = trocar(null); limpar();
       envTex.dispose(); pmrem.dispose(); renderer.dispose();
-      renderer.domElement.remove();
+      // O navegador só aguenta uns 16 contextos e mata o mais antigo, que pode ser o de outra tela 3D: devolve este já.
+      renderer.forceContextLoss(); renderer.domElement.remove();
     },
   };
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   ambientes, analisar, basesDe, caixaDaEscada, alturaDaEscada, centroAbertura, compDe, contornos, dentroDe, escadaMedidas, espDe, ESP_LAJE, forroDe, ladosDaAbertura, noTrecho, PISOS, pontasLivres,
+  voltas,
   type Abertura, type Casa, type Escada, type Nivel, type Pt, type Telhado,
 } from '../data/casa';
 import { MAT, furniture } from './furniture';
@@ -181,6 +182,22 @@ function escada3D(e: Escada, H: number) {
   return g;
 }
 
+/** Buracos da escada no piso de cima: só a parte que cai dentro do contorno, com 2 mm de folga da borda. */
+export function furosEm(poly: Pt[], buracos: Pt[][]): Pt[][] {
+  const sinal = (r: Pt[]) => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+  return buracos.flatMap((b) => {
+    if (b.every((q) => dentroDe(q, poly))) return [b];
+    const s = Math.sign(sinal(b));
+    const r = b.reduce<Pt[]>((R, a, i) => {
+      const c = b[(i + 1) % b.length], lado = (p: Pt) => s * ((c[0] - a[0]) * (p[1] - a[1]) - (c[1] - a[1]) * (p[0] - a[0]));
+      return R.flatMap((p, k) => { const q = R[(k + 1) % R.length], x = lado(p), y = lado(q), t = x / (x - y), m: Pt = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; return x >= 0 ? (y >= 0 ? [q] : [m]) : y >= 0 ? [m, q] : []; });
+    }, poly);
+    if (r.length < 3 || Math.abs(sinal(r)) < 0.02) return [];
+    const x = r.reduce((v, p) => v + p[0], 0) / r.length, y = r.reduce((v, p) => v + p[1], 0) / r.length;
+    return [r.map((p): Pt => { const d = Math.hypot(p[0] - x, p[1] - y) || 1, k = Math.max(0, 1 - 0.003 / d); return [x + (p[0] - x) * k, y + (p[1] - y) * k]; })];
+  });
+}
+
 export function montarCasa(casa: Casa, v: Vista) {
   const group = new THREE.Group(), lamps: { pos: THREE.Vector3; mesh: THREE.Mesh; color: string; on: boolean }[] = [], bases = basesDe(casa), topo = casa.niveis.length - 1;
   const marca = <T extends THREE.Object3D>(o: T, id: string) => { o.userData.peca = id; return o; };
@@ -192,13 +209,12 @@ export function montarCasa(casa: Casa, v: Vista) {
     G.position.y = v.modo === 'separado' ? ni * 2.6 : 0;
     // Buracos das escadas que chegam neste piso.
     const buracos = ni > 0 ? casa.niveis[ni - 1].escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni - 1))) : [];
-    const furosEm = (poly: Pt[], bs: Pt[][]) => bs.filter((b) => b.every((q) => dentroDe(q, poly)));
     if (ni === 0 || v.modo === 'so') for (const f of an.fora) { const m = new Malha(); m.prisma(f.poly, 0, y0 - 0.005); G.add(marca(m.mesh(concreto), 'radier')); }
 
     /* pisos, azulejo e luz */
     for (const { c, f } of amb) {
       const m = new Malha();
-      m.prisma(f.poly, y0 - 0.004, y0 + 0.012, { furos: [...f.furos, ...furosEm(f.poly, buracos)] });
+      for (const r of voltas(f.poly, f.furos)) m.prisma(r.poly, y0 - 0.004, y0 + 0.012, { furos: [...r.furos, ...furosEm(r.poly, buracos)] });
       G.add(marca(m.mesh(piso(PISOS[c.piso].tex), false), c.id));
       if (c.parede !== 'pintura' && !v.estrutura) {
         const z = new Malha();

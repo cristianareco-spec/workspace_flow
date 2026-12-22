@@ -229,6 +229,8 @@ Falta testar em uso real:
 
 Feito:
 - Desenho livre da casa: esticar paredes e cantos, cômodos com medida digitada, portas, janelas, escadas, pilares, telhados e móveis arrastados do catálogo com preço.
+- Cômodo como peça: dez prontos no catálogo, com o preço real nesta casa; levar, girar, copiar, medir e apagar o cômodo inteiro.
+- Regras de projeto nas portas e na escada: por onde se entra em cada cômodo, para que lado a porta abre, espaço para começar e chegar. O que foge disso aparece em "Falta conferir".
 - Custo ao vivo por peça, por etapa e por cômodo, com material e mão de obra; preços trocáveis na tela ou por planilha; comparação com CUB e SINAPI.
 - Telhado, pilares e vigas acompanham as paredes.
 - 3D da casa em camadas, lado a lado com a planta. Card no quadro, 2 modelos na galeria, planta do quadro vira projeto, IA cria e muda a casa.
@@ -238,6 +240,9 @@ Falta testar em uso real:
 - Conferir os preços com uma cotação da sua região.
 
 Depois:
+- [ ] Foto da planta no fundo, com escala, para desenhar por cima.
+- [ ] Escolher várias peças de uma vez para mover ou apagar.
+- [ ] Terreno com desnível e corte de terra no custo.
 - [ ] Exportar para outros programas de projeto (DXF e IFC).
 - [ ] Arrastar as peças direto no 3D.
 - [ ] IA mexendo numa parede ou porta de cada vez, sem reenviar os cômodos.

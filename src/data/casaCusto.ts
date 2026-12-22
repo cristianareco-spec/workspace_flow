@@ -10,8 +10,8 @@
  */
 import { conv } from './build';
 import {
-  ambientes, analisar, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, compDe, contornos, ESP_LAJE, escadaMedidas, espDe, forroDe, inserirParede, JANELAS, ladosDaAbertura, MOVEIS, nivelDeComodos, noTrecho, novaAbertura, PAREDES, PISOS, pontasLivres, PORTAS, semTeto, TELHAS,
-  type Abertura, type Casa, type ModeloPorta, type Nivel, type Padrao, type Parede, type Pt, type Regiao, type Telhado, type TipoMovel,
+  acessoDosComodos, ambientes, analisar, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, caixaDaEscada, centroAbertura, comBeiral, compDe, contornos, dentroDe, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, forroDe, inserirParede, JANELAS, ladosDaAbertura, MOVEIS, nivelDeComodos, novaAbertura, patamaresDaEscada, PAREDES, PISOS, pontasLivres, PORTAS, semTeto, TELHAS, vagoEm,
+  type Abertura, type Casa, type Face, type Lado, type ModeloPorta, type Nivel, type Padrao, type Parede, type Pt, type Regiao, type Telhado, type TipoMovel,
 } from './casa';
 
 /** Custo médio por m² do SINAPI (IBGE), por região. */
@@ -71,25 +71,98 @@ const BLOCO: Partial<Record<Parede['tipo'], { id: string; m2: number; arg: numbe
   macico: { id: 'macico', m2: 79.4, arg: 0.025, mo: 'assentar_macico' }, muro: { id: 'bloco_conc', m2: 12.5, arg: 0.0135, mo: 'assentar' },
 };
 const uni = (a: Pt, b: Pt): Pt => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+type Reta = { a: Pt; b: Pt };
+/** Um ponto visto da reta: quanto andou ao longo dela, a partir de `a`, e quanto se afastou. */
+const visto = ({ a, b }: Reta) => { const u = uni(a, b); return (p: Pt): Pt => { const x = p[0] - a[0], y = p[1] - a[1]; return [x * u[0] + y * u[1], u[0] * y - u[1] * x]; }; };
+/** Está na mesma linha, com folga de 10 cm? */
+const naLinha = (r: Reta) => { const ver = visto(r); return (q: Reta) => Math.abs(ver(q.a)[1]) < 0.1 && Math.abs(ver(q.b)[1]) < 0.1; };
+/** Trecho de uma reta, em metros a partir de `a`. */
+type Faixa = [number, number];
+const trecho = (r: Reta, q: Reta): Faixa => { const [[a], [b]] = [q.a, q.b].map(visto(r)); return a < b ? [a, b] : [b, a]; };
+const soma = (fs: Faixa[]) => fs.reduce((s, [a, b]) => s + b - a, 0);
+const tira = (fs: Faixa[], menos: Faixa[]): Faixa[] => menos.reduce((s, [x, y]) => s.flatMap(([a, b]): Faixa[] => [[a, Math.min(b, x)], [Math.max(a, y), b]]).filter(([a, b]) => b - a > 1e-6), fs);
+/** Onde a reta, afastada `k` metros, passa por dentro de um contorno. */
+function passaPor(r: Reta, k: number, poly: Pt[]): Faixa[] {
+  const q = poly.map(visto(r)), ts = q.flatMap(([t, d], i) => { const [t2, d2] = q[(i + 1) % q.length]; return d > k !== d2 > k ? [t + ((t2 - t) * (k - d)) / (d2 - d)] : []; }).sort((x, y) => x - y);
+  return ts.flatMap((t, i): Faixa[] => (i % 2 ? [] : [[t, ts[i + 1]]]));
+}
+/** Área dos vãos da parede num trecho, do chão até `alto`. Vão em cima de vão conta uma vez só. */
+function vazio(vs: Abertura[], [x0, x1]: Faixa, alto: number) {
+  const r = vs.map((o) => ({ a: Math.max(x0, o.pos - o.w / 2), b: Math.min(x1, o.pos + o.w / 2), y: [Math.max(0, o.peit), Math.min(alto, o.peit + o.h)] as Faixa })).filter((v) => v.b > v.a && v.y[1] > v.y[0]);
+  const xs = [...new Set(r.flatMap((v) => [v.a, v.b]))].sort((a, b) => a - b);
+  return xs.slice(1).reduce((s, x, i) => s + (x - xs[i]) * (alto - soma(tira([[0, alto]], r.filter((v) => v.a <= xs[i] && v.b >= x).map((v) => v.y)))), 0);
+}
 
-/** Altura de alvenaria: até a viga quando há uma em cima; senão, até o teto. */
+/** Altura média de alvenaria: até a viga onde há uma em cima; no resto, até o teto. */
 export function alturaAlvenaria(n: Nivel, p: Parede) {
   if (p.h != null) return p.h;
   if (p.tipo === 'muro') return 2;
-  const v = n.vigas.find((x) => noTrecho(x.a, p.a, p.b).d < 0.1 && noTrecho(x.b, p.a, p.b).d < 0.1 && Math.hypot(x.a[0] - x.b[0], x.a[1] - x.b[1]) > compDe(p) * 0.6) ?? n.vigas.find((x) => noTrecho(p.a, x.a, x.b).d < 0.1 && noTrecho(p.b, x.a, x.b).d < 0.1);
-  return n.h - (v ? Math.max(0, v.h - ESP_LAJE[n.laje]) : 0);
+  const L = compDe(p); let resto: Faixa[] = [[0, L]], falta = 0;
+  for (const v of n.vigas.filter(naLinha(p)).sort((a, b) => b.h - a.h)) { const r = tira(resto, [trecho(p, v)]); falta += (soma(resto) - soma(r)) * Math.max(0, v.h - ESP_LAJE[n.laje]); resto = r; }
+  return n.h - falta / L;
 }
-/** Contorno do telhado que não encosta em outra peça, por lado (n, s, o, l), em metros. */
-function ladosLivres(t: Telhado, ts: Telhado[]) {
-  const mede = (a: Pt, b: Pt, f: Pt) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(2, Math.ceil(L / 0.1)); let q = 0; for (let i = 0; i < k; i++) { const s = (i + 0.5) / k, p: Pt = [a[0] + (b[0] - a[0]) * s + f[0], a[1] + (b[1] - a[1]) * s + f[1]]; if (!ts.some((o) => o.id !== t.id && p[0] > o.x && p[0] < o.x + o.w && p[1] > o.y && p[1] < o.y + o.d)) q++; } return (L * q) / k; };
-  const { x, y, w, d } = t, e = 0.05;
-  return { n: mede([x, y], [x + w, y], [0, -e]), s: mede([x, y + d], [x + w, y + d], [0, e]), o: mede([x, y], [x, y + d], [-e, 0]), l: mede([x + w, y], [x + w, y + d], [e, 0]) };
+/** Duas peças do telhado se cruzam: esta cede para a outra? Cede a que entra na outra; se nenhuma entra, a que vem depois. */
+function cede(t: Telhado, x: Telhado, ts: Telhado[]) { const [a, b] = [pontasLivres(t, [x]), pontasLivres(x, [t])].map((p) => p.includes(false)); return a === b ? ts.indexOf(x) < ts.indexOf(t) : a; }
+/** Borda do telhado, já com o beiral, que não entra em outra peça nem encosta no pavimento de cima: por lado (n, s, o, l), em metros. */
+function ladosLivres(t: Telhado, ts: Telhado[], acima: Pt[][] = []) {
+  const borda = (x: Telhado): Pt[] => { const r = comBeiral(x); return [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.d], [r.x, r.y + r.d]]; }, q = borda(t), e = 0.05;
+  const [n, l, s, o] = q.map((a, i) => {
+    const lado = { a, b: q[(i + 1) % 4] };
+    // Some onde há outra peça do lado de fora. Peças rentes têm a mesma borda: ela fica na que não cede.
+    const some = ts.flatMap((x) => (x === t ? [] : [...passaPor(lado, -e, borda(x)), ...(cede(t, x, ts) ? passaPor(lado, e, borda(x)) : [])]));
+    return soma(tira([[0, compDe(lado)]], [...some, ...acima.flatMap((c) => passaPor(lado, -e, c))]));
+  });
+  return { n, s, o, l };
+}
+/** Lado de uma peça do telhado: eixo do ponto (0 é x, 1 é y), linha do beiral, sentido em que a água sobe e quanto sobe por metro. */
+type Agua = [number, number, number, number];
+/** Linha do telhado: as duas pontas e a altura de cada uma. */
+type Quina = { a: Pt; b: Pt; za: number; zb: number };
+/** Subida de um lado sem água: oitão ou ponta que entra em outra peça. */
+const PRUMO = 1e6;
+/** A peça como o 3D a desenha: altura do beiral e da cumeeira, os quatro lados e as quinas (cumeeira e espigões). */
+function desenhoDe(t: Telhado, ts: Telhado[]) {
+  const i = t.eixo === 'x' ? 0 : 1, em = [[t.x, t.x + t.w], [t.y, t.y + t.d]], b = t.beiral, k = Math.max(t.incl, 0.1) / 100, livre = pontasLivres(t, ts).map(Number), P = (x: number, y: number): Pt => (i ? [y, x] : [x, y]);
+  const s = [em[i][0] - livre[0] * b, em[i][1] + livre[1] * b], v = [em[1 - i][0] - b, em[1 - i][1] + b], q = (v[1] - v[0]) / 2, base = -b * k, topo = base + q * k;
+  // Quatro águas: em cada ponta livre a cumeeira recua e dela descem dois espigões até os cantos.
+  const recuo = livre.map((l) => (t.tipo === 'quatro' ? l * Math.min(q, (s[1] - s[0]) / 2) : 0)), cume = [P(s[0] + recuo[0], v[0] + q), P(s[1] - recuo[1], v[0] + q)];
+  const lados = [0, 1].flatMap((j): Agua[] => { const d = 1 - 2 * j; return [[i, s[j], d, recuo[j] ? (q * k) / recuo[j] : PRUMO], [1 - i, v[j], d, k]]; });
+  const quinas: Quina[] = [{ a: cume[0], b: cume[1], za: topo, zb: topo }, ...[0, 1].flatMap((j) => (recuo[j] ? v.map((w) => ({ a: P(s[j], w), b: cume[j], za: base, zb: topo })) : []))];
+  return { t, base, topo, lados, quinas };
+}
+type Desenho = ReturnType<typeof desenhoDe>;
+/** Quanto a linha está para dentro de cada lado da peça, na altura dela: em metros na planta, nas duas pontas. */
+const folgas = ({ base, lados }: Desenho, { a, b, za, zb }: Quina) => lados.map(([e, l, d, k]) => [d * (a[e] - l) - (za - base) / k, d * (b[e] - l) - (zb - base) / k]);
+const empates = (fs: number[][]) => fs.filter((f) => f.every((m) => Math.abs(m) < 0.01)).length;
+/** Trecho da linha, de 0 a 1, em que todas as folgas passam de `min`. */
+function acimaDe(fs: number[][], min: number): Faixa {
+  let de = 0, ate = 1;
+  for (const [f, g] of fs) { const q = (min - f) / (g - f); if (f <= min) de = g <= min ? 1 : Math.max(de, q); else if (g <= min) ate = Math.min(ate, q); }
+  return de < ate ? [de, ate] : [0, 0];
+}
+/** O que se vê das linhas do telhado, em metros: cumeeira com espigões, e rincão, que é a calha onde as águas de duas peças se encontram. */
+function linhasDe(t: Telhado, ts: Telhado[]) {
+  const so = (x: Telhado) => x.tipo === 'uma' || x.tipo === 'laje', ds = (so(t) ? [t] : ts.filter((x) => !so(x))).map((x) => desenhoDe(x, ts)), eu = ds.find((d) => d.t === t)!, onde = (d: Desenho, [, l, s, k]: Agua, z: number) => l + (s * (z - d.base)) / k;
+  // A linha some onde a água de outra peça está mais alta ou rente a ela. A mesma linha em duas peças (`iguais` lados empatados) conta na primeira da lista.
+  const aVista = (l: Quina, em: Faixa, iguais: number, ...suas: Desenho[]) => Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1], l.zb - l.za) * soma(tira([em], ds.flatMap((x, i) => { if (suas.includes(x)) return []; const fs = folgas(x, l), e = empates(fs); return [acimaDe(fs, e > iguais || (e === iguais && suas.some((d) => i > ds.indexOf(d))) ? 0.01 : -0.01)]; })));
+  let rincao = 0;
+  for (const x of ds) if (x !== eu && cede(t, x.t, ts)) for (const p of eu.lados) for (const q of x.lados) {
+    const lado = p[0] === q[0], abre = p[2] / p[3] - q[2] / q[3], z = (onde(x, q, 0) - onde(eu, p, 0)) / abre, min = Math.max(eu.base, x.base), max = Math.min(eu.topo, x.topo), [za, zb] = lado ? [z, z] : [min, max];
+    // Beirais a até 5 cm um do outro dividem a mesma calha. Duas águas que nascem juntas e sobem para o mesmo lado não se encontram mais.
+    if (p[3] === PRUMO || q[3] === PRUMO || (lado && Math.abs(abre) < 0.01) || za < min + (lado && p[2] === q[2] ? 0.01 : -0.026 * p[3]) || za > max) continue;
+    // No mesmo eixo o encontro é uma linha deitada, na largura da peça; atravessadas, uma que sobe do canto dos beirais.
+    const [a, b] = [za, zb].map((h, j): Pt => { const c = lado ? eu.lados.filter((l) => l[0] !== p[0])[j][1] : onde(x, q, h); return p[0] ? [c, onde(eu, p, h)] : [onde(eu, p, h), c]; }), l = { a, b, za, zb }, fs = [...folgas(eu, l), ...folgas(x, l)];
+    if (empates(fs) < 3) rincao += aVista(l, acimaDe(fs, -0.01), 1, eu, x);
+  }
+  return { cumeeira: eu.quinas.reduce((s, l) => s + aVista(l, [0, 1], 2, eu), 0), rincao };
 }
 /** Pontos elétricos de um cômodo: uma tomada a cada 5 m de parede (3,5 m em cozinha e serviço), luz e interruptor. O padrão alto leva metade a mais de tomadas. */
 export function pontosEletricos(uso: string, per: number, area: number, padrao: Padrao = 'medio') {
   const tom = uso === 'banheiro' ? 2 : uso === 'cozinha' || uso === 'servico' ? Math.max(2, Math.ceil(per / 3.5 - 1e-6)) : uso === 'varanda' || uso === 'garagem' || uso === 'circulacao' ? Math.max(1, Math.floor(per / 10)) : Math.max(2, Math.ceil(per / 5 - 1e-6));
   return { tomadas: padrao === 'alto' ? Math.ceil(tom * 1.5) : tom, luz: Math.max(1, Math.ceil(area / 12 - 1e-6)), interruptor: 1 };
 }
+/** Altura do rodapé (m): todo vão que começa abaixo dela o interrompe. */
+const RODAPE = 0.07;
 const HIDRA: Record<string, { agua: number; esgoto: number; kit: string }> = { banheiro: { agua: 3, esgoto: 4, kit: 'kit_banheiro' }, cozinha: { agua: 1, esgoto: 1, kit: 'kit_cozinha' }, servico: { agua: 2, esgoto: 2, kit: 'kit_tanque' } };
 
 export function levantar(casa: Casa): UsoInsumo[] {
@@ -100,66 +173,73 @@ export function levantar(casa: Casa): UsoInsumo[] {
   const conc = (peca: string, vol: number, kgM3: number, forma: number) => { poe(peca, 'concreto', vol); poe(peca, 'aco', vol * kgM3); poe(peca, 'forma', forma); };
   let molhado = 0, luz = 0;
   casa.niveis.forEach((n, ni) => {
-    const terreo = ni === 0, cont = contornos(n.paredes), amb = ambientes(n), an = analisar(n.paredes);
-    const lados = new Map(n.aberturas.map((o) => [o.id, ladosDaAbertura(n, o)])), daParede = (id: string) => n.aberturas.filter((o) => o.parede === id);
-    const alt = new Map(n.paredes.map((p) => [p.id, alturaAlvenaria(n, p)]));
-    const coberta = new Map<string, number>(); // metros de lado já atribuídos a um cômodo ou à rua
+    const terreo = ni === 0, cont = contornos(n.paredes), amb = ambientes(n), an = analisar(n.paredes), por = new Map(n.paredes.map((p) => [p.id, p]));
+    // Vãos que cortam cada parede: os dela e os de outra na mesma linha, emendada ou desenhada em cima.
+    const vaos = new Map(n.paredes.map((p): [string, Abertura[]] => { const ver = visto(p), junto = naLinha(p); return [p.id, n.aberturas.flatMap((o) => { const q = por.get(o.parede); return q === p ? [o] : q && junto(q) ? [{ ...o, pos: ver(centroAbertura(q, o))[0] }] : []; })]; }));
     const pinta = (peca: string, dentro: boolean, m2: number) => { if (casa.incl.pintura) poe(peca, dentro ? 'pintura' : 'pintura_ext', m2); };
     const seco = (p: Parede) => p.tipo === 'drywall' || p.tipo === 'vidro' || p.tipo === 'aberto';
-    const por = new Map(n.paredes.map((p) => [p.id, p]));
+    // Trechos já atribuídos a um cômodo ou à rua, nos dois lados de cada parede.
+    const coberto = new Map(n.paredes.map((p): [string, [Faixa[], Faixa[]]] => [p.id, [[], []]]));
+    const cobre = (p: Parede, l: Lado) => { const f = trecho(p, l); coberto.get(p.id)![visto(p)(l.a)[0] === f[0] ? 0 : 1].push(f); return f; };
+    /** Buraco que as escadas do pavimento `k` abrem no teto ou no piso de um cômodo. */
+    const furo = (k: number, f: Face) => (casa.niveis[k]?.escadas ?? []).filter((e) => dentroDe(e.p, f.poly) && !f.furos.some((q) => dentroDe(e.p, q))).reduce((s, e) => { const m = escadaMedidas(e, alturaDaEscada(casa, k)); return s + m.comp * m.larg; }, 0);
 
     /* acabamento: lado de dentro, cômodo por cômodo */
     for (const { c, f } of amb) {
       let rod = 0;
       for (const l of f.lados) {
-        const p = por.get(l.parede)!;
-        coberta.set(p.id, (coberta.get(p.id) ?? 0) + l.len);
+        const p = por.get(l.parede)!, x = cobre(p, l), vs = vaos.get(p.id)!;
         if (p.tipo === 'aberto' || p.tipo === 'vidro') continue;
-        const H = p.tipo === 'muro' ? 0 : Math.min(n.h, p.h ?? n.h), vaos = daParede(p.id).filter((o) => lados.get(o.id)!.includes(c.id) && noLado(p, o, l));
-        const bruta = Math.max(0, l.len * H - vaos.reduce((s, o) => s + o.w * o.h, 0));
-        const ate = c.parede === 'azulejo' ? H : c.parede === 'meia' ? Math.min(1.5, H) : 0;
-        const az = ate ? Math.max(0, l.len * ate - vaos.reduce((s, o) => s + o.w * Math.max(0, Math.min(ate, o.peit + o.h) - Math.min(ate, o.peit)), 0)) : 0;
-        if (!seco(p)) poe(p.id, 'reboco', bruta);
+        const H = Math.min(n.h, p.h ?? n.h), ate = c.parede === 'azulejo' ? H : c.parede === 'meia' ? Math.min(1.5, H) : 0, m2 = l.len * H - vazio(vs, x, H), az = l.len * ate - vazio(vs, x, ate);
+        if (!seco(p)) poe(p.id, 'reboco', m2);
         poe(c.id, 'azulejo', az);
-        pinta(p.id, true, bruta - az);
-        rod += l.len - vaos.filter((o) => o.tipo === 'porta').reduce((s, o) => s + o.w, 0);
+        pinta(p.id, true, m2 - az);
+        rod += l.len - vazio(vs, x, RODAPE) / RODAPE;
       }
       const forro = forroDe(n, c), externo = c.uso === 'garagem' || c.uso === 'varanda';
-      if (terreo && casa.fundacao !== 'radier') poe(c.id, 'lastro', f.area); else poe(c.id, 'contrapiso', f.area);
-      if (c.piso !== 'nenhum') poe(c.id, `piso_${c.piso}`, f.area);
-      if (c.parede === 'pintura' && !externo) poe(c.id, 'rodape', Math.max(0, rod));
-      if (forro !== 'nenhum') { poe(c.id, `forro_${forro}`, f.area); if (casa.incl.pintura && (forro === 'laje' || forro === 'gesso')) poe(c.id, 'pintura_teto', f.area); }
+      const chao = f.area - furo(ni - 1, f), teto = f.area - furo(ni, f);
+      poe(c.id, terreo && casa.fundacao !== 'radier' ? 'lastro' : 'contrapiso', chao);
+      if (c.piso !== 'nenhum') { poe(c.id, `piso_${c.piso}`, chao); if (c.parede === 'pintura' && !externo) poe(c.id, 'rodape', rod); }
+      if (forro !== 'nenhum') { poe(c.id, `forro_${forro}`, teto); if (casa.incl.pintura && (forro === 'laje' || forro === 'gesso')) poe(c.id, 'pintura_teto', teto); }
       if (casa.incl.eletrica) { const e = pontosEletricos(c.uso, f.per, f.area, casa.padrao); poe(c.id, 'ponto_eletrico', e.tomadas + e.luz + e.interruptor); luz++; }
       const h = HIDRA[c.uso];
       if (casa.incl.hidraulica && h) { poe(c.id, 'ponto_agua', h.agua); poe(c.id, 'ponto_esgoto', h.esgoto); poe(c.id, h.kit, 1); molhado++; }
     }
     /* acabamento: lado da rua */
     for (const f of an.fora) for (const l of f.lados) {
-      const p = por.get(l.parede)!;
-      coberta.set(p.id, (coberta.get(p.id) ?? 0) + l.len);
+      const p = por.get(l.parede)!, x = cobre(p, l);
       if (seco(p) && p.tipo !== 'drywall') continue;
-      const H = p.h ?? n.h + ESP_LAJE[n.laje], vaos = daParede(p.id).filter((o) => lados.get(o.id)!.includes('fora') && noLado(p, o, l));
-      const m2 = Math.max(0, l.len * H - vaos.reduce((s, o) => s + o.w * o.h, 0));
+      const H = p.h ?? n.h + ESP_LAJE[n.laje], m2 = l.len * H - vazio(vaos.get(p.id)!, x, H);
       if (p.tipo !== 'drywall') poe(p.id, 'reboco_ext', m2);
       pinta(p.id, false, m2);
     }
-    /* o corpo de cada parede */
-    for (const p of n.paredes) {
-      const poly = cont.get(p.id);
-      if (!poly) continue;
-      const comp = areaDe(poly) / espDe(p), H = alt.get(p.id)!, vaos = daParede(p.id).reduce((s, o) => s + o.w * o.h, 0), m2 = Math.max(0, comp * H - vaos), b = BLOCO[p.tipo];
+    /* o corpo de cada parede: muro por último, porque em cima de uma parede da casa vale a parede */
+    const firmes = n.paredes.filter((p) => cont.has(p.id)).sort((p, q) => Number(p.tipo === 'muro') - Number(q.tipo === 'muro'));
+    firmes.forEach((p, i) => {
+      const poly = cont.get(p.id)!, e = espDe(p), H = alturaAlvenaria(n, p), vs = vaos.get(p.id)!, b = BLOCO[p.tipo], junto = naLinha(p), onde = (q: Parede, k: number) => passaPor(p, k * e, cont.get(q.id)!);
+      const cheia = (fs: Faixa[]) => fs.reduce((s, f) => s + (f[1] - f[0]) * H - vazio(vs, f, H), 0);
+      // Parede desenhada em cima de outra: o trecho repetido já está na primeira.
+      const eixo = onde(p, 0), rep = firmes.slice(0, i).filter(junto).flatMap((q) => onde(q, 0)), corpo = tira(eixo, rep);
+      const comp = areaDe(poly) / e - soma(eixo) + soma(corpo), m2 = cheia(corpo) + (comp - soma(corpo)) * H;
       if (b) { poe(p.id, b.id, m2 * b.m2); poe(p.id, 'argamassa', m2 * b.arg); poe(p.id, b.mo, m2); }
       else if (p.tipo === 'drywall') poe(p.id, 'drywall', m2);
       else if (p.tipo === 'vidro') poe(p.id, 'pano_vidro', m2);
-      // Parede solta ou muro: os dois lados ainda não foram contados.
-      if ((coberta.get(p.id) ?? 0) < comp * 0.5 && p.tipo !== 'vidro') { const dentro = p.tipo !== 'muro'; if (p.tipo !== 'drywall') poe(p.id, dentro ? 'reboco' : 'reboco_ext', m2 * 2); pinta(p.id, dentro, m2 * 2); }
+      // Lado que não é de cômodo nem da rua: muro, parede solta e a ponta que passa do cômodo. Sobra de até 8 cm é só a quina.
+      if (p.tipo !== 'vidro') {
+        const sobra = ([a, b]: Faixa) => b - a > 0.08, dentro = p.tipo !== 'muro', solto = cheia([0.5, -0.5].flatMap((k, lado) => {
+          const f = tira(onde(p, k * 0.98), [...coberto.get(p.id)![lado], ...rep]).filter(sobra);
+          return f.length ? tira(f, firmes.filter((q) => !junto(q)).flatMap((q) => onde(q, k * 1.1))).filter(sobra) : f;
+        }));
+        if (p.tipo !== 'drywall') poe(p.id, dentro ? 'reboco' : 'reboco_ext', solto);
+        pinta(p.id, dentro, solto);
+      }
       if (terreo && p.tipo !== 'drywall' && (casa.fundacao === 'baldrame' || casa.fundacao === 'estacas' || (p.tipo === 'muro' && casa.fundacao !== 'nenhuma'))) poe(p.id, 'baldrame', comp);
-      for (const o of daParede(p.id)) {
+      for (const o of n.aberturas) if (o.parede === p.id) {
         const m = o.tipo === 'janela' ? JANELAS[o.modelo as keyof typeof JANELAS] : PORTAS[o.modelo as keyof typeof PORTAS];
         poe(o.id, `${o.tipo}_${o.modelo}`, o.modelo === 'vao' ? 1 : (o.w * o.h) / (m.w * m.h));
         if (b) poe(o.id, 'verga', (o.w + 0.3) * (o.tipo === 'janela' ? 2 : 1));
       }
-    }
+    });
     /* estrutura */
     for (const p of n.pilares) {
       const H = n.h + ESP_LAJE[n.laje];
@@ -170,32 +250,29 @@ export function levantar(casa: Casa): UsoInsumo[] {
     for (const v of n.vigas) { const L = Math.hypot(v.a[0] - v.b[0], v.a[1] - v.b[1]); conc(v.id, 0.14 * v.h * L, 85, (2 * v.h + 0.14) * L); }
     const area = areasDoNivel(n).construida;
     if (terreo && casa.fundacao === 'radier') poe('radier', 'radier', area);
-    if (n.laje !== 'nenhuma') {
-      const furo = n.escadas.reduce((s, e) => { const m = escadaMedidas(e, alturaDaEscada(casa, ni)); return s + m.comp * m.larg; }, 0);
-      poe(`laje:${n.id}`, `laje_${n.laje}`, Math.max(0, area - furo));
-    }
+    if (n.laje !== 'nenhuma') poe(`laje:${n.id}`, `laje_${n.laje}`, area - amb.reduce((s, { f }) => s + furo(ni, f), 0));
     for (const e of n.escadas) {
-      const A = alturaDaEscada(casa, ni), m = escadaMedidas(e, A), inc = Math.hypot(A, (m.degraus - 1) * m.piso);
-      conc(e.id, inc * 0.12 * e.w + (m.degraus * m.espelho * m.piso * e.w) / 2 + (e.tipo === 'U' ? e.w * m.larg * 0.12 : 0), 80, inc * (e.w + 0.36) + m.degraus * m.espelho * e.w);
+      // O último espelho é a borda da laje de cima; na escada em U, o patamar faz a vez de um degrau.
+      const m = escadaMedidas(e, alturaDaEscada(casa, ni)), U = e.tipo === 'U', passos = m.degraus - (U ? 2 : 1), inc = passos * Math.hypot(m.piso, m.espelho), patamar = U ? e.w * m.larg : 0;
+      conc(e.id, (inc * 0.12 + (passos * m.espelho * m.piso) / 2) * e.w + patamar * 0.12, 80, inc * (e.w + 0.36) + (m.degraus - 1) * m.espelho * e.w + patamar);
       poe(e.id, 'degrau', m.degraus * e.w); poe(e.id, 'corrimao', inc);
     }
     /* cobertura */
     if (n.telhados.length) {
-      const at = areaTelhado(n.telhados);
+      const at = areaTelhado(n.telhados), cima = casa.niveis[ni + 1], acima = cima ? analisar(cima.paredes).fora.map((f) => f.poly) : [];
       for (const t of n.telhados) {
-        const a = at.porPeca.get(t.id)!, lv = ladosLivres(t, n.telhados), vao = t.eixo === 'x' ? t.d : t.w, comp = t.eixo === 'x' ? t.w : t.d, f = Math.hypot(1, t.incl / 100), livres = pontasLivres(t, n.telhados);
-        if (t.tipo === 'laje') { poe(t.id, 'imperm', a.planta); poe(t.id, 'platibanda', lv.n + lv.s + lv.o + lv.l); continue; }
+        const a = at.porPeca.get(t.id)!, lv = ladosLivres(t, n.telhados, t.tipo === 'laje' ? acima : []), volta = lv.n + lv.s + lv.o + lv.l, [vao, comp] = t.eixo === 'x' ? [t.d, t.w] : [t.w, t.d], pontas = pontasLivres(t, n.telhados).filter(Boolean).length;
+        if (t.tipo === 'laje') { if (n.laje === 'nenhuma') poe(t.id, 'laje_trelicada', a.planta); poe(t.id, 'imperm', a.planta); poe(t.id, 'platibanda', volta); continue; }
         const pesada = t.telha === 'ceramica' || t.telha === 'concreto';
         poe(t.id, pesada ? 'estrut_pesada' : 'estrut_leve', a.inclinada);
         poe(t.id, `telha_${t.telha}`, a.inclinada * (t.telha === 'ceramica' ? 16 : t.telha === 'concreto' ? 10.4 : 1));
         poe(t.id, 'telhar', a.inclinada);
-        const [b1, b2] = t.eixo === 'x' ? [lv.n, lv.s] : [lv.o, lv.l], [p1, p2] = t.eixo === 'x' ? [lv.o, lv.l] : [lv.n, lv.s];
-        if (t.tipo === 'quatro') { const q = Math.min(vao, comp) + 2 * t.beiral; poe(t.id, 'cumeeira', Math.max(0, comp - vao) + (livres[0] ? 2 : 0) * (q / 2) * Math.hypot(1, f) + (livres[1] ? 2 : 0) * (q / 2) * Math.hypot(1, f)); poe(t.id, 'calha', b1 + b2 + p1 + p2); }
-        else {
-          poe(t.id, 'cumeeira', comp + (livres[0] ? t.beiral : 0) + (livres[1] ? t.beiral : 0));
-          poe(t.id, 'calha', t.tipo === 'uma' ? b2 : b1 + b2);
+        const [alta, baixa] = t.eixo === 'x' ? [lv.n, lv.s] : [lv.o, lv.l], ls = linhasDe(t, n.telhados);
+        poe(t.id, 'cumeeira', ls.cumeeira);
+        poe(t.id, 'calha', ls.rincao + (t.tipo === 'quatro' ? volta : t.tipo === 'uma' ? baixa : alta + baixa));
+        if (t.tipo !== 'quatro') {
           // Oitões: o triângulo de alvenaria que fecha as pontas.
-          const h = (t.tipo === 'uma' ? vao : vao / 2) * (t.incl / 100), tri = ((vao * h) / 2) * (Number(livres[0]) + Number(livres[1])) + (t.tipo === 'uma' ? comp * h : 0);
+          const h = (t.tipo === 'uma' ? vao : vao / 2) * (t.incl / 100), tri = ((vao * h) / 2) * pontas + (t.tipo === 'uma' ? comp * h : 0);
           poe(t.id, 'bloco14', tri * 12.5); poe(t.id, 'argamassa', tri * 0.0135); poe(t.id, 'assentar', tri); poe(t.id, 'reboco_ext', tri); pinta(t.id, false, tri);
         }
       }
@@ -211,11 +288,6 @@ export function levantar(casa: Casa): UsoInsumo[] {
   cacheLev.set(casa, out);
   return out;
 }
-/** A abertura cai neste trecho do lado da parede? (uma parede pode dividir vários cômodos) */
-function noLado(p: Parede, o: Abertura, l: { a: Pt; b: Pt }) {
-  const u = uni(p.a, p.b), t = (q: Pt) => (q[0] - p.a[0]) * u[0] + (q[1] - p.a[1]) * u[1], x = [t(l.a), t(l.b)].sort((a, b) => a - b);
-  return o.pos > x[0] - 0.01 && o.pos < x[1] + 0.01;
-}
 
 /* ================= preço ================= */
 
@@ -225,6 +297,8 @@ export function precoDe(casa: Pick<Casa, 'prices' | 'regiao' | 'padrao' | 'labor
   const pm = casa.prices?.[id], po = casa.prices?.[`${id}:mo`];
   return { mat: pm ?? r(i.mat * k * f), mo: casa.labor ? po ?? r(i.mo * k * (i.fino ? 1 + (FINO[casa.padrao] - 1) * 0.3 : BASE[casa.padrao])) : 0, manual: pm != null || (casa.labor && po != null) };
 }
+/** Quantidade para ler: o que se compra por peça aparece inteiro, para cima. A conta e a planilha baixada seguem com o valor exato. */
+export const qtdTexto = (l: Pick<Linha, 'id' | 'qtd' | 'un'>) => (l.un === 'un' && !l.id.startsWith('extra:') ? Math.ceil(l.qtd - 1e-4) : l.qtd).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 export type Linha = { id: string; etapa: Etapa; t: string; nota?: string; qtd: number; un: string; mat: number; mo: number; total: number; manual: boolean; perda?: number };
 export type CustoPeca = { mat: number; mo: number; total: number; linhas: Linha[] };
 export type Orcamento = {
@@ -265,15 +339,17 @@ export function precoPeca(casa: Casa, grupo: GrupoPeca, modelo: string): { v: nu
   if (!m) { m = new Map(); cacheCat.set(casa, m); }
   const k = `${grupo}:${modelo}`, pronto = m.get(k);
   if (pronto) return pronto;
-  const n = nivelDeComodos([{ nome: 'Prova', x: 0, y: 0, w: 8, d: 6 }]), mede = (x: Nivel, id: string) => custoDaPeca(orcar({ ...casa, extras: [], incl: { ...casa.incl, moveis: true }, niveis: [{ ...x, h: 2.7 }] }), id).total;
+  // A casa de prova tem o pé-direito, a laje e o número de pavimentos desta.
+  const n = nivelDeComodos([{ nome: 'Prova', x: 0, y: 0, w: 8, d: 6 }]), { h, laje } = casa.niveis[grupo === 'telhado' ? casa.niveis.length - 1 : 0];
+  const mede = (x: Nivel, id: string) => custoDaPeca(orcar({ ...casa, extras: [], incl: { ...casa.incl, moveis: true }, niveis: [{ ...x, h, laje }, ...casa.niveis.slice(1).map(() => nivelDeComodos([]))] }), id).total;
   const r = (() => {
-    if (grupo === 'parede') { const x = inserirParede(n, [4, 0], [4, 6], modelo as Parede['tipo']), p = x.paredes.find((q) => !n.paredes.some((w) => w.id === q.id)); return { v: p ? mede(x, p.id) / (6 * 2.7) : 0, un: 'm²' }; }
+    if (grupo === 'parede') { const x = inserirParede(n, [4, 0], [4, 6], modelo as Parede['tipo']), p = x.paredes.find((q) => !n.paredes.some((w) => w.id === q.id)); return { v: p ? mede(x, p.id) / (6 * h) : 0, un: 'm²' }; }
     if (grupo === 'porta' || grupo === 'janela') { const o = novaAbertura(n.paredes[0].id, 4, modelo as ModeloPorta); return { v: mede({ ...n, aberturas: [o] }, o.id), un: 'un.' }; }
     if (grupo === 'movel') { const t = modelo as TipoMovel; return { v: mede({ ...n, moveis: [{ id: 'x', tipo: t, p: [4, 3], w: MOVEIS[t].w, d: MOVEIS[t].d, rot: 0 }] }, 'x'), un: 'un.' }; }
     if (grupo === 'escada') return { v: mede({ ...n, escadas: [{ id: 'x', p: [4, 3], w: 0.9, tipo: modelo === 'U' ? 'U' : 'reta', rot: 0 }] }, 'x'), un: 'un.' };
     if (grupo === 'pilar') return { v: mede({ ...n, pilares: [{ id: 'x', p: [4, 3], w: 0.14, d: 0.26 }] }, 'x'), un: 'un.' };
-    const laje = modelo === 'laje', telha = (laje ? 'ceramica' : modelo) as Telhado['telha'];
-    return { v: mede({ ...n, telhados: [{ id: 'x', x: 0, y: 0, w: 8, d: 6, tipo: laje ? 'laje' : 'duas', eixo: 'x', incl: laje ? 2 : Math.max(TELHAS[telha].min, 10), beiral: 0, telha }] }, 'x') / 48, un: 'm²' };
+    const plano = modelo === 'laje', telha = (plano ? 'ceramica' : modelo) as Telhado['telha'];
+    return { v: mede({ ...n, telhados: [{ id: 'x', x: 0, y: 0, w: 8, d: 6, tipo: plano ? 'laje' : 'duas', eixo: 'x', incl: plano ? 2 : Math.max(TELHAS[telha].min, 10), beiral: 0, telha }] }, 'x') / 48, un: 'm²' };
   })();
   m.set(k, r);
   return r;
@@ -281,16 +357,27 @@ export function precoPeca(casa: Casa, grupo: GrupoPeca, modelo: string): { v: nu
 
 /* ================= conferência ================= */
 
-export type AvisoCasa = { id: string; t: string; ni: number; acao?: 'abrir' | 'telhado' | 'estrutura' | 'telha' };
+export type AvisoCasa = { id: string; t: string; ni: number; acao?: 'abrir' | 'telhado' | 'estrutura' | 'telha' | 'ver'; /** a peça de que o aviso fala */ peca?: string };
 /** O que está faltando e deixaria o custo menor do que a obra real. */
 export function avisosDaCasa(casa: Casa): AvisoCasa[] {
   const out: AvisoCasa[] = [];
   casa.niveis.forEach((n, ni) => {
     const amb = ambientes(n), topo = ni === casa.niveis.length - 1;
     if (!amb.length) { if (n.paredes.some((p) => p.tipo !== 'muro' && p.tipo !== 'aberto')) out.push({ id: 'sem-comodo', ni, t: `${n.nome}: as paredes ainda não fecham nenhum cômodo.` }); return; }
-    const abertos = new Set(n.paredes.filter((p) => p.tipo === 'aberto').map((p) => p.id)), comPorta = new Set(n.aberturas.filter((o) => o.tipo === 'porta').flatMap((o) => ladosDaAbertura(n, o)));
-    const presos = amb.filter((a) => !comPorta.has(a.c.id) && !a.f.lados.some((l) => abertos.has(l.parede)) && !n.escadas.length);
-    if (presos.length) out.push({ id: 'sem-porta', ni, acao: 'abrir', t: presos.length === 1 ? `${presos[0].c.nome} está sem porta.` : `${presos.length} cômodos estão sem porta.` });
+    const { entrada, presos, atras } = acessoDosComodos(casa, ni);
+    if (presos.length) out.push({ id: 'sem-porta', ni, acao: 'abrir', t: presos.length === 1 ? `${presos[0].nome} está sem porta.` : `${presos.length} cômodos estão sem porta.` });
+    else if (!entrada) out.push({ id: 'sem-entrada', ni, acao: 'abrir', t: 'A casa está sem porta para a rua.' });
+    if (atras.length) out.push({ id: 'passagem', ni, acao: 'ver', peca: atras[0].c.id, t: atras.length === 1 ? `${atras[0].c.nome} só tem entrada por dentro de ${atras[0].por.nome}.` : `${atras.length} cômodos só têm entrada por dentro de um quarto.` });
+    // Um cômodo entrou na frente da janela do outro: ela fica, porque foi posta de propósito, mas a pessoa precisa saber.
+    const dentro = n.aberturas.filter((o) => o.tipo === 'janela' && ladosDaAbertura(n, o).every((q) => q !== 'fora' && !['varanda', 'garagem'].includes(amb.find((a) => a.c.id === q)?.c.uso ?? '')));
+    if (dentro.length) out.push({ id: 'janela-interna', ni, acao: 'ver', peca: dentro[0].id, t: dentro.length === 1 ? '1 janela dá para dentro de outro cômodo.' : `${dentro.length} janelas dão para dentro de outro cômodo.` });
+    const cima = casa.niveis[ni + 1];
+    for (const e of n.escadas) {
+      const H = alturaDaEscada(casa, ni), { pe, chega } = patamaresDaEscada(e, H, 0.6), semPe = !vagoEm(n, pe);
+      if (semPe || (cima && ambientes(cima).length > 0 && (!vagoEm(cima, caixaDaEscada(e, H)) || !vagoEm(cima, chega)))) { out.push({ id: 'escada-presa', ni, acao: 'ver', peca: e.id, t: semPe ? 'A escada começa colada numa parede.' : `A escada não tem onde chegar no ${cima!.nome.toLowerCase()}.` }); break; }
+      const emCima = !!cima && ambientes(cima).length > 0 && fechaCaminho(cima, caixaDaEscada(e, H), chega);
+      if (emCima || fechaCaminho(n, caixaDaEscada(e, H), pe)) { out.push({ id: 'escada-fecha', ni, acao: 'ver', peca: e.id, t: emCima ? `O vão da escada fecha o caminho até uma porta no ${cima!.nome.toLowerCase()}.` : 'A escada fecha o caminho até uma porta.' }); break; }
+    }
     if (!n.telhados.length && semTeto(n, casa.niveis[ni + 1]).some((r) => r.w > 1 && r.d > 1)) out.push({ id: 'sem-telhado', ni, acao: 'telhado', t: topo ? 'A casa está sem telhado.' : `Parte do ${n.nome.toLowerCase()} está sem cobertura.` });
     if (!n.pilares.length && n.paredes.some((p) => PAREDES[p.tipo].esp > 0.1 && p.tipo !== 'muro')) out.push({ id: 'sem-estrutura', ni, acao: 'estrutura', t: `${n.nome} está sem pilares e vigas.` });
     if (!topo && !n.escadas.length) out.push({ id: 'sem-escada', ni, t: `Falta a escada para subir do ${n.nome.toLowerCase()}.` });
@@ -301,7 +388,8 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
 
 /* ================= planilhas ================= */
 
-const cel = (c: string) => (/[;"\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
+/** Texto que o Excel leria como fórmula ganha um apóstrofo; número fica como está. */
+const cel = (c: string) => { const x = /^[=+\-@\t\r]/.test(c) && !/^-\d+(,\d+)?$/.test(c) ? `'${c}` : c; return /[;"\n\r\t]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
 const csv = (rows: string[][]) => rows.map((r) => r.map(cel).join(';')).join('\n');
 const dec = (n: number, d = 2) => n.toFixed(d).replace('.', ',');
 export function orcamentoCSV(casa: Casa): string {
@@ -315,16 +403,24 @@ export function orcamentoCSV(casa: Casa): string {
 export function precosCSV(casa: Casa): string {
   return csv([['codigo', 'item', 'unidade', 'material', 'mao_de_obra'], ...Object.entries(INSUMOS).map(([id, i]) => { const p = precoDe({ ...casa, labor: true }, id); return [id, i.t, i.un, dec(p.mat), dec(p.mo)]; })]);
 }
-const numero = (s: string | undefined) => { let t = (s ?? '').replace(/[R$\s]/g, ''); if (!t) return null; if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : null; };
-/** Lê a tabela de volta: só vira preço próprio o que ficou diferente do que já valia. */
+/** Número escrito à brasileira. Só com ponto, um grupo de três algarismos é milhar (1.500) e o resto é decimal (15.5). */
+const numero = (s = '') => { const x = s.replace(/R\$|\s/gi, ''); return /^([1-9]\d{0,2}(\.\d{3})+|\d+)(,\d+)?$/.test(x) ? Number(x.replace(/\./g, '').replace(',', '.')) : /^\d+\.\d+$/.test(x) ? Number(x) : null; };
+/** As células de uma planilha em texto. Aspas protegem o separador e a quebra de linha. */
+function celulas(texto: string, sep: string) {
+  const rows: string[][] = [[]];
+  for (const [, c, fim] of texto.matchAll(new RegExp(`("(?:[^"]|"")*"|[^${sep}\\n]*)(${sep}|\\n|$)`, 'g'))) { rows[rows.length - 1].push(c.trim().replace(/^"([^]*)"$/, '$1').replace(/""/g, '"').trim()); if (fim === '\n') rows.push([]); }
+  return rows;
+}
+/** Lê a tabela de volta, separada por ponto e vírgula, tabulação ou vírgula: só vira preço próprio o que ficou diferente do que já valia. */
 export function lerPrecosCSV(texto: string, casa: Casa): { prices: Record<string, number>; mudou: number } {
-  const prices = { ...(casa.prices ?? {}) };
+  const prices = { ...(casa.prices ?? {}) }, limpo = texto.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), titulo = (r: string[]) => r.some((c) => /^c[oó]digo$/i.test(c));
+  const rows = [';', '\t', ','].map((s) => celulas(limpo, s)).find((x) => x.some((r) => titulo(r) || Object.hasOwn(INSUMOS, r[0]))) ?? [], cab = rows.find(titulo);
+  const [ci, cm, co] = ([[/^c[oó]digo$/i, 0], [/^material/i, 3], [/^m[aã]o/i, 4]] as const).map(([re, sem]) => (cab ? cab.findIndex((c) => re.test(c)) : sem));
   let mudou = 0;
-  for (const linha of texto.split(/\r?\n/)) {
-    const c = linha.match(/("([^"]|"")*"|[^;\t]*)(;|\t|$)/g)?.map((x) => x.replace(/[;\t]$/, '').replace(/^"|"$/g, '').trim()) ?? [];
-    const id = c[0]?.replace(/^\uFEFF/, '');
-    if (!id || !Object.hasOwn(INSUMOS, id)) continue;
-    const p = precoDe({ ...casa, labor: true }, id), m = numero(c[3]), o = numero(c[4]);
+  for (const c of rows) {
+    const id = c[ci];
+    if (!Object.hasOwn(INSUMOS, id ?? '')) continue;
+    const p = precoDe({ ...casa, labor: true }, id), m = numero(c[cm]), o = numero(c[co]);
     if (m != null && Math.abs(m - p.mat) > 0.004) { prices[id] = m; mudou++; }
     if (o != null && Math.abs(o - p.mo) > 0.004) { prices[`${id}:mo`] = o; mudou++; }
   }

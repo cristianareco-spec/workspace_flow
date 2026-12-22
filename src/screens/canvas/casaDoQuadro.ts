@@ -4,7 +4,8 @@ import type { Casa, Piso } from '../../data/casa';
 import { casaDaPlanta, type PlantaQuadro } from '../../data/casaModelos';
 import { buildScene } from './View3D';
 
-const PISO: Record<string, Piso> = { piso: 'ceramica', porcelanato: 'porcelanato', madeira: 'laminado', marmore: 'porcelanato', cimento: 'cimento', concreto: 'cimento' };
+/** Carpete não existe na obra: vira o piso seco mais parecido. Cômodo liso fica com o piso comum do uso dele. */
+const PISO: Record<string, Piso> = { piso: 'ceramica', porcelanato: 'porcelanato', madeira: 'laminado', marmore: 'marmore', carpete: 'laminado', cimento: 'cimento', concreto: 'cimento' };
 /** Grama é jardim e água é piscina: ficam no terreno, fora da obra. */
 const FORA: Record<string, 'jardim' | 'piscina'> = { grama: 'jardim', agua: 'piscina' };
 export const temPlanta = (nodes: TramaNode[]) => nodes.some((n) => n.type === 'room');

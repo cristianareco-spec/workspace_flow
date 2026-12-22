@@ -1,9 +1,9 @@
 // Projeto de casa na tela (0.41): cada gesto do desenho livre, com o valor da obra mudando junto; 3D, orçamento, celular e tema escuro.
-// Uso: npm run build && npx vite preview --port 4173 & node tests/casa-0.41.mjs [pasta] [livre|catalogo|3d|quadro|celular]
+// Uso: npm run build && npx vite preview --port 4173 & node tests/casa-0.41.mjs [pasta] [livre|gestos|catalogo|3d|quadro|celular|toque|leitor]
 import { createRequire } from 'node:module';
 import fs, { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'livre,catalogo,3d,quadro,celular').split(','), base = process.env.BASE || 'http://localhost:4173', DSF = Number(process.env.DSF || 1);
+const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'livre,gestos,catalogo,3d,quadro,celular,toque,leitor').split(','), base = process.env.BASE || 'http://localhost:4173', DSF = Number(process.env.DSF || 1);
 mkdirSync(out, { recursive: true });
 let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
@@ -37,6 +37,12 @@ const clica = async (p, x, y) => { const q = await px(p, x, y); await p.mouse.mo
 const arrasta = async (p, a, b, meio) => { const q = await px(p, ...a), r = await px(p, ...b); await p.mouse.move(q.x, q.y); await p.mouse.down(); await p.mouse.move((q.x + r.x) / 2, (q.y + r.y) / 2, { steps: 4 }); await p.mouse.move(r.x, r.y, { steps: 4 }); const m = meio ? await meio() : null; await p.mouse.up(); await p.waitForTimeout(150); return m; };
 const ferr = (p, n) => p.locator('.cs-ferr button', { hasText: n }).first().click();
 const conta = (p, s) => p.locator('.cs-svg ' + s).count();
+/** áreas escritas nos cômodos, em ordem */
+const areas = (p) => p.locator('.cs-svg .cp-nome .a').allTextContents().then((x) => x.sort());
+/** paredes que não estão deitadas nem em pé */
+const tortas = (p) => p.locator('.cs-svg .cp-par .cp-pega').evaluateAll((es) => es.filter((e) => { const [a, b] = e.points; return Math.abs(a.x - b.x) > 0.01 && Math.abs(a.y - b.y) > 0.01; }).length);
+/** dedos na tela: cada ponto da lista é um dedo; o que sai da lista levantou */
+const dedosDe = async (p) => { const c = await p.context().newCDPSession(p); return (type, ...pts) => c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, id) => ({ x: q.x, y: q.y, id })) }); };
 
 const PARTE = {
   async livre() {
@@ -97,6 +103,81 @@ const PARTE = {
     await p.getByRole('button', { name: 'Abrir projeto' }).click(); await p.locator('.cs-svg').waitFor(); await p.waitForTimeout(400); await p.screenshot({ path: `${out}/casa-reabre.png` }); t('reabre com tudo', (await valor(p)) === vf && nome === await p.locator('.cs-svg .cp-nome', { hasText: 'Suíte' }).count());
     await p.close();
   },
+  // o que a mão faz de verdade: digita e já clica em outra peça, puxa o canto, desiste no meio, devolve ao lugar
+  async gestos() {
+    const p = await abrir(), comp = p.getByLabel('Comprimento (m)'), medida = async (c = comp) => ((await c.count()) ? c.inputValue() : null), larg = p.getByLabel('Largura (m)');
+    const desfaz = async () => { await p.keyboard.press('Control+z'); await p.waitForTimeout(100); }, vai = async (...pts) => { for (const [x, y] of pts) { const q = await px(p, x, y); await p.mouse.move(q.x, q.y, { steps: 4 }); } await p.waitForTimeout(60); };
+    /** começa cada caso de uma casa de um cômodo só, de 4 × 4 m, sem nada no desfazer antes dele */
+    const quarto = async () => { await p.keyboard.press('Escape'); for (let i = 0; i < 40 && await p.getByRole('button', { name: 'Desfazer' }).isEnabled(); i++) await p.keyboard.press('Control+z'); await ferr(p, 'Cômodo'); await arrasta(p, [1, 1], [5, 5]); await ferr(p, 'Selecionar'); };
+    await p.locator('.cs-card.novo').click();
+    // medida digitada de todo jeito: vírgula, ponto, espaço e a vírgula do teclado numérico
+    for (const [txt, a] of [['4x3', '11 m²'], ['4,5x3', '12,4 m²'], ['4.5 x 3', '12,4 m²'], ['4,5', '18,9 m²'], ['4#5x3', '12,4 m²']]) {
+      await clica(p, 1, 1); await vai([2, 2]);
+      for (const c of txt) { if (c === '#') await p.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ',', code: 'NumpadDecimal', bubbles: true, cancelable: true }))); else await p.keyboard.press(c === ' ' ? 'Space' : c); }
+      await p.keyboard.press('Enter'); await p.waitForTimeout(120); const v = await areas(p); t(`digitar ${txt} faz o cômodo certo`, v.length === 1 && v[0] === a, v); await desfaz();
+    }
+    // digitou sem clicar antes, ou com a unidade no meio: a letra não troca de ferramenta
+    const digita = async (txt) => { for (const c of txt) await p.keyboard.press(c); await p.keyboard.press('Enter'); await p.waitForTimeout(120); return [await areas(p), await p.locator('.cs-svg').getAttribute('class')]; };
+    let r; for (const como of ['clique', 'teclado']) {
+      await ferr(p, 'Selecionar'); if (como === 'clique') await ferr(p, 'Cômodo'); else { await p.locator('.cs-ferr button', { hasText: 'Cômodo' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(60); }
+      r = await digita('4x3'); t(`escolher Cômodo (${como}) e digitar 4x3 já desenha`, r[0].join() === '11 m²' && /f-comodo/.test(r[1]), r); await desfaz();
+    }
+    await clica(p, 1, 1); await vai([2, 2]); r = await digita('4m'); t('digitar 4m não troca de ferramenta', r[0].join() === '14,8 m²' && /f-comodo/.test(r[1]), r); await desfaz();
+    await ferr(p, 'Cômodo'); await clica(p, 1, 1); await vai([2, 2]); r = await digita('0x3'); t('medida zerada não vira outra medida', r[0].length === 0, r); await p.keyboard.press('Escape');
+    // duas paredes do mesmo tamanho: o valor digitado numa não pode cair na outra
+    await quarto(); await clica(p, 3, 1); await comp.fill('6'); await clica(p, 1, 3); await p.waitForTimeout(150); const daOutra = await medida(); await clica(p, 3, 1);
+    t('o valor digitado fica na parede em que foi escrito', daOutra === '4' && (await medida()) === '6', [daOutra, await medida()]);
+    await quarto(); await clica(p, 3, 1); await comp.fill('6,5'); await ferr(p, 'Porta'); await ferr(p, 'Selecionar'); await clica(p, 3, 1); t('digitar e trocar de ferramenta guarda o valor', (await medida()) === '6,5', await medida());
+    await comp.fill('7'); await p.getByRole('tab', { name: 'Orçamento' }).click(); await p.getByRole('tab', { name: 'Planta' }).click(); await p.locator('.cs-svg').waitFor(); await p.waitForTimeout(200); t('digitar e trocar de aba guarda o valor', (await medida()) === '7', await medida());
+    await quarto(); await clica(p, 3, 3.4); await p.getByLabel('Nome', { exact: true }).fill('Ateliê'); await clica(p, 1, 3); await p.waitForTimeout(120); t('digitar o nome e clicar numa parede guarda o nome', (await p.locator('.cs-svg .cp-nome', { hasText: 'Ateliê' }).count()) === 1 && await comp.count() === 1);
+    await quarto(); await ferr(p, 'Porta'); await clica(p, 2, 1); await larg.fill('1,2'); await clica(p, 4, 1); await p.waitForTimeout(120); const l2 = await medida(larg); await ferr(p, 'Selecionar'); await clica(p, 2, 1);
+    t('a largura digitada fica na primeira porta e a segunda nasce normal', l2 === '0,8' && (await medida(larg)) === '1,2' && (await conta(p, '.cp-abg')) === 2, [l2, await medida(larg), await conta(p, '.cp-abg')]);
+    // canto: continua no esquadro; com Shift, vai para onde a pessoa quiser
+    await quarto(); await clica(p, 3, 1); await arrasta(p, [5, 1], [4, 2]); t('puxar o canto mantém o esquadro', (await tortas(p)) === 0 && (await areas(p))[0] === '8,1 m²', [await tortas(p), await areas(p)]); await desfaz(); t('desfazer devolve o canto', (await areas(p))[0] === '14,8 m²', await areas(p));
+    await clica(p, 3, 1); await p.keyboard.down('Shift'); await arrasta(p, [5, 1], [4.5, 1.4]); await p.keyboard.up('Shift'); t('com Shift o canto entorta', (await tortas(p)) === 2, await tortas(p));
+    // ponta que não é canto (no meio de outra parede, ou emendada em linha reta): nada entorta e nenhum cômodo se abre
+    const puxa = async (nome, monta, em, de, ate, quer) => { await quarto(); await monta(); await ferr(p, 'Selecionar'); await clica(p, ...em); await arrasta(p, de, ate); const m = await areas(p); t(nome, (await tortas(p)) === 0 && m.join() === quer, [await tortas(p), m]); };
+    const traca = async (f, ...pts) => { await ferr(p, f); for (const q of pts) await clica(p, ...q); await p.keyboard.press('Escape'); };
+    await puxa('puxar a ponta da divisória leva junto a parede em que ela encosta', () => traca('Parede', [3, 1], [3, 5]), [3, 3], [3, 1], [3.6, 0.4], '10,9 m²,5,6 m²');
+    await puxa('a ponta de uma divisória comprida obedece a um puxão curto', async () => { await arrasta(p, [5, 3], [9, 3]); await traca('Parede', [1, 3], [9, 3]); }, [6, 3], [1, 3], [1, 3.4], '11,4 m²,17,7 m²');
+    await puxa('puxar o encontro de três paredes mantém os dois cômodos', () => traca('Cômodo', [5, 1], [9, 5]), [7, 1], [5, 1], [5.5, 0.4], '14,9 m²,19,4 m²');
+    await puxa('puxar uma emenda em linha reta não entorta', async () => { await traca('Cômodo', [5, 1], [9, 5]); await ferr(p, 'Apagar'); await clica(p, 5, 3); }, [3, 1], [5, 1], [5, 0.4], '32,5 m²');
+    // empurrar e devolver não conta como mudança: o desfazer pula direto para a mudança de verdade
+    await quarto(); await arrasta(p, [5, 3], [6, 3]); const a5 = await areas(p); await vai([6, 3]); await p.mouse.down(); await vai([7, 3], [6, 3]); await p.mouse.up(); await p.waitForTimeout(120); const a6 = await areas(p); await desfaz();
+    t('empurrar a parede e devolver não ocupa o desfazer', a5[0] === '18,7 m²' && a6[0] === a5[0] && (await areas(p))[0] === '14,8 m²', [a5, a6, await areas(p)]);
+    // desistir no meio: Esc, troca de aba do navegador e outro botão do mouse
+    await quarto(); const v0 = await valor(p);
+    for (const como of ['Esc', 'visibilitychange', 'blur']) {
+      await vai([5, 3]); await p.mouse.down(); await vai([6, 3]); const viu = await valor(p);
+      if (como === 'Esc') await p.keyboard.press('Escape'); else await p.evaluate((e) => { if (e === 'blur') window.dispatchEvent(new Event('blur')); else { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.visibilityState; } }, como);
+      await p.waitForTimeout(80); const volta = await valor(p); await vai([7, 3]); const segue = await valor(p); await p.mouse.up(); await p.waitForTimeout(120);
+      t(`desistir no meio do arrasto (${como}) devolve o valor`, viu > v0 && volta === v0 && segue === v0 && (await valor(p)) === v0, [v0, viu, volta, segue, await valor(p)]);
+    }
+    // a área muda de tamanho com a mão na peça (o teclado do celular fecha, o celular gira): a planta espera soltar para se enquadrar
+    await quarto(); const q6 = await px(p, 6, 3); await vai([5, 3]); await p.mouse.down(); await vai([6, 3]); await p.setViewportSize({ width: 1440, height: 560 }); await p.waitForTimeout(250); await p.mouse.move(q6.x + 1, q6.y); await p.mouse.up(); await p.waitForTimeout(200); const q7 = await px(p, 6, 3);
+    t('a área que muda de tamanho no meio do arrasto não empurra a parede', (await areas(p))[0] === '18,7 m²' && q7.y < q6.y - 50, [await areas(p), q6, q7]); await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(250);
+    await quarto(); const q9 = await px(p, 5.5, 3); await vai([5, 3]); await p.mouse.down(); await vai([5.5, 3]); await p.keyboard.press('-'); await p.waitForTimeout(80); await p.mouse.move(q9.x + 1, q9.y); await p.mouse.up(); await p.waitForTimeout(120); t('tecla de zoom com a mão na parede não empurra a parede', (await areas(p))[0] === '16,7 m²', await areas(p));
+    const zoom = async () => (await px(p, 1, 0)).x - (await px(p, 0, 0)).x, k0 = await zoom(), q8 = await px(p, 5.6, 3); await p.mouse.move(q8.x, q8.y); await p.mouse.down(); await p.mouse.move(q8.x + 20, q8.y); await p.mouse.wheel(0, -240); await p.waitForTimeout(80); const k1 = await zoom(); await p.mouse.move(q8.x + 40, q8.y); await p.mouse.up(); await p.waitForTimeout(80);
+    t('o zoom da roda continua quando a mão segue andando pela planta', k1 > k0 * 1.1 && Math.abs((await zoom()) - k1) < 0.01, [k0, k1, await zoom()]); await p.keyboard.press('0');
+    await quarto(); await vai([5, 3]); await p.mouse.down(); await vai([5.5, 3]); await p.mouse.down({ button: 'right' }); await vai([6, 3]); await p.mouse.up(); await vai([7, 3]); await p.mouse.up({ button: 'right' }); await p.waitForTimeout(120); await clica(p, 3, 1);
+    t('soltar o botão esquerdo acaba o arrasto, mesmo com o direito preso', (await medida()) === '5', await medida());
+    // a casa muda no meio do arrasto (desfazer, IA, outra pessoa): o movimento vale sobre a casa de agora
+    await quarto(); await ferr(p, 'Cômodo'); await arrasta(p, [6.5, 1], [9, 4]); await ferr(p, 'Selecionar'); let n2 = await conta(p, '.cp-amb'); await vai([1, 3]); await p.mouse.down(); await vai([0.5, 3]); await desfaz(); await vai([0, 3]); await p.mouse.up(); await p.waitForTimeout(150); await clica(p, 3, 1);
+    t('o que mudou durante o arrasto não volta', n2 === 2 && (await conta(p, '.cp-amb')) === 1 && (await medida()) === '5', [n2, await conta(p, '.cp-amb'), await medida()]);
+    await quarto(); await ferr(p, 'Cômodo'); await arrasta(p, [6.5, 1], [9, 4]); await ferr(p, 'Selecionar'); n2 = await conta(p, '.cp-amb'); await vai([9, 2.5]); await p.mouse.down(); await vai([9.5, 2.5]); await desfaz(); await vai([9.8, 2.5]); await p.mouse.up(); await p.waitForTimeout(150);
+    t('peça que sumiu durante o arrasto não reaparece', n2 === 2 && (await conta(p, '.cp-amb')) === 1 && (await valor(p)) === v0, [n2, await conta(p, '.cp-amb'), v0, await valor(p)]);
+    // entrar e sair de um campo sem digitar não mexe em nada, nem quando a medida aparece arredondada
+    await quarto(); await ferr(p, 'Parede'); await clica(p, 6, 2); await clica(p, 7, 3); await p.keyboard.press('Escape'); await ferr(p, 'Selecionar'); await clica(p, 6.5, 2.5); const m1 = await medida(), np = await conta(p, '.cp-par'); await comp.click(); await clica(p, 3, 1); await desfaz();
+    t('sair do campo sem digitar não cria mudança', m1 === '1,41' && np === 5 && (await conta(p, '.cp-par')) === 4, [m1, np, await conta(p, '.cp-par')]);
+    // orçamento: "1.500" é mil e quinhentos, Esc desiste e o preço digitado vale mesmo indo direto para outra aba
+    await quarto(); await p.getByRole('tab', { name: 'Orçamento' }).click(); const pr = p.locator('.cs-preco input').first(), p0 = await pr.inputValue(); await pr.fill('9'); await p.keyboard.press('Escape'); const p1 = await pr.inputValue(); await pr.fill('1.500'); await p.keyboard.press('Enter'); const p2 = await pr.inputValue(); await pr.fill('77,5'); await p.getByRole('tab', { name: 'Planta' }).click(); await p.getByRole('tab', { name: 'Orçamento' }).click();
+    t('preço digitado: Esc, milhar e troca de aba', p1 === p0 && p2 === '1500,00' && (await pr.inputValue()) === '77,50', [p0, p1, p2, await pr.inputValue()]);
+    await p.screenshot({ path: `${out}/casa-gestos.png` }); await p.close();
+    // casas prontas: a medida digitada estica a casa sem perder cômodo, e o canto não nasce embaixo de um botão
+    const pronta = async (nome) => { const c = await abrir(); await c.locator('.cs-card', { hasText: nome }).first().click(); await c.locator('.cs-svg').waitFor(); await c.waitForTimeout(300); return c; };
+    let c = await pronta('2 quartos'); const v2 = await valor(c), a2 = await conta(c, '.cp-amb'); await clica(c, 3.6, 0); await c.getByLabel('Comprimento (m)').fill('8,7'); await c.keyboard.press('Enter'); await c.waitForTimeout(200); t('8,7 m na parede do fundo mantém os cômodos e aumenta o valor', a2 === 8 && (await conta(c, '.cp-amb')) === 8 && (await valor(c)) > v2 * 1.05 && (await tortas(c)) === 0, [a2, await conta(c, '.cp-amb'), v2, await valor(c)]); await c.close();
+    c = await pronta('Kitnet'); const v3 = await valor(c), a3 = await conta(c, '.cp-amb'); await clica(c, 2, 4.4); await arrasta(c, [0, 4.4], [-0.5, 4.9]); t('o canto perto do menu de pavimentos também se puxa', (await valor(c)) > v3 * 1.05 && (await conta(c, '.cp-amb')) === a3 && (await tortas(c)) === 0, [v3, await valor(c), a3, await conta(c, '.cp-amb'), await tortas(c)]); await c.close();
+  },
   async catalogo() {
     const p = await abrir();
     await p.locator('.cs-card.novo').click();
@@ -135,6 +216,9 @@ const PARTE = {
     t('esticar a casa pronta soma parede, piso, telhado e estrutura', v1 - v0 > 20000 && meio.v > v0 && meio.a > a0 + 10 && Math.abs((await area()) - meio.a) < 0.2, [v0, v1, a0, meio]);
     await p.screenshot({ path: `${out}/casa-esticada.png` }); await p.keyboard.press('Control+z'); await p.waitForTimeout(200); t('desfazer volta telhado e valor', (await valor(p)) === v0, [v0, await valor(p)]); await p.keyboard.press('Escape');
     await p.getByRole('tab', { name: 'Lado a lado' }).click(); await p.locator('.cs-3d canvas').waitFor({ timeout: 60000 }); await p.waitForTimeout(2500); await p.screenshot({ path: `${out}/casa-lado.png` });
+    // altura digitada e, sem Enter, o dedo vai para o 3D: o valor fica na parede em que foi escrito
+    await clica(p, 11.8, 11); await p.getByLabel('Altura (m)').fill('3,3'); const cv = await p.locator('.cs-3d canvas').boundingBox(), dedos = await dedosDe(p); await dedos('touchStart', { x: cv.x + cv.width * 0.45, y: cv.y + cv.height / 2 }); await dedos('touchEnd'); await p.waitForTimeout(500);
+    const nova = await p.locator('.cs-peca h2').allInnerTexts(); await clica(p, 11.8, 11); await p.waitForTimeout(150); t('o valor digitado não segue para a peça tocada no 3D', (await p.getByLabel('Altura (m)').inputValue()) === '3,3', [nova, await p.getByLabel('Altura (m)').inputValue()]); await p.keyboard.press('Escape'); await p.keyboard.press('Control+z'); await p.waitForTimeout(150);
     await p.getByRole('tab', { name: '3D', exact: true }).click(); await p.waitForTimeout(1500);
     const b = await p.locator('.cs-3d canvas').boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(700); t('clicar no 3D escolhe a peça', await p.locator('.cs-peca').count() === 1, await p.locator('.cs-peca h2').allInnerTexts()); await p.screenshot({ path: `${out}/casa-3d.png` });
     await p.getByRole('switch', { name: 'Telhado' }).first().click(); await p.getByRole('button', { name: 'De cima' }).click(); await p.waitForTimeout(1200); await p.screenshot({ path: `${out}/casa-3d-cima.png` });
@@ -186,6 +270,51 @@ const PARTE = {
     await p.locator('.cs-puxa').tap(); await p.waitForTimeout(250); await p.screenshot({ path: `${out}/casa-cel-painel.png` });
     const larg = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); t('celular: nada sai para o lado', larg[0] <= larg[1], larg);
     await p.close();
+  },
+  // dedos: um coloca, desenha e arrasta; dois só mexem no zoom, com qualquer ferramenta
+  async toque() {
+    const p = await abrir({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), dedos = await dedosDe(p), custo = async () => Number((await p.locator('.cs-puxa b').innerText()).replace(/[^\d]/g, ''));
+    await p.locator('.cs-card.novo').tap(); await p.waitForTimeout(300);
+    const toca = async (x, y) => { const q = await px(p, x, y); await p.touchscreen.tap(q.x, q.y); await p.waitForTimeout(80); };
+    const leva = async (de, ate, meio, fim = 'touchEnd') => { const a = await px(p, ...de), b = await px(p, ...ate); await dedos('touchStart', a); for (let i = 1; i <= 6; i++) { await dedos('touchMove', { x: a.x + ((b.x - a.x) * i) / 6, y: a.y + ((b.y - a.y) * i) / 6 }); await p.waitForTimeout(20); } const m = meio ? await meio() : null; await dedos(fim); await p.waitForTimeout(150); return m; };
+    const k = () => p.evaluate(() => Number([...document.querySelector('.cs-svg').children].find((e) => e.hasAttribute('transform')).getAttribute('transform').match(/-?[\d.]+/g)[2]));
+    /** o segundo dedo chega um pouco depois do primeiro, como na vida real */
+    const pinca = async (x, y, junto) => { const m = await px(p, x, y), a = { ...m }, b = { x: m.x + (m.x > 200 ? -110 : 110), y: m.y + 14 }, k0 = await k(), s = Math.sign(a.x - b.x); if (junto) await dedos('touchStart', a, b); else { await dedos('touchStart', a); await p.waitForTimeout(50); await dedos('touchStart', a, b); } for (let i = 0; i < 6; i++) { a.x -= s * 3; b.x += s * 3; await dedos('touchMove', a, b); await p.waitForTimeout(20); } const mostra = await p.locator('.cs-svg .cs-ret, .cs-svg .cs-fant').count(); await dedos('touchMove', a); await dedos('touchEnd'); await p.waitForTimeout(150); return { zoom: (await k()) / k0, mostra }; };
+    const tudo = async () => [await conta(p, '.cp-par'), await conta(p, '.cp-amb'), await conta(p, '.cp-abg'), await conta(p, '.cp-mov'), await custo()].join();
+    await toca(2, 2); await toca(8, 6); await p.waitForTimeout(200); t('toque: o cômodo sai com dois toques', (await conta(p, '.cp-amb')) === 1);
+    for (const f of ['Porta', 'Janela', 'Móvel', 'Pilar', 'Apagar', 'Cômodo', 'Parede', 'Selecionar']) for (const junto of [false, true]) {
+      await ferr(p, f); await p.waitForTimeout(60); const antes = await tudo(), r = await pinca(5, 6, junto), depois = await tudo();
+      t(`toque: dois dedos com ${f}${junto ? ' (juntos)' : ''} só mexem no zoom`, antes === depois && r.zoom < 0.95 && !r.mostra, [antes, depois, r]); await p.locator('.cs-zoom button').last().tap(); await p.waitForTimeout(80);
+    }
+    t('toque: dois dedos não escolhem peça', (await conta(p, '.on')) === 0, await conta(p, '.on'));
+    // canto que nasceu na pinça some; canto que já estava posto continua valendo
+    await ferr(p, 'Cômodo'); await pinca(3, 0.8); await toca(6, -1); t('toque: a pinça não deixa canto preso', (await conta(p, '.cp-amb')) === 1, await conta(p, '.cp-amb')); await pinca(4, 0.5); await toca(2.5, 1.2); await p.waitForTimeout(150); t('toque: o canto posto antes da pinça continua', (await conta(p, '.cp-amb')) === 2, await conta(p, '.cp-amb'));
+    // um dedo leva a peça até o lugar e solta
+    await ferr(p, 'Móvel'); let m = await leva([4, 3], [6, 4], () => conta(p, '.cs-ret')); t('toque: o móvel aparece embaixo do dedo e fica onde soltar', m === 1 && (await conta(p, '.cp-mov')) === 1 && (await conta(p, '.cs-ret')) === 0, [m, await conta(p, '.cp-mov'), await conta(p, '.cs-ret')]);
+    await ferr(p, 'Porta'); m = await leva([5, 4], [8, 4], () => conta(p, '.cs-fant')); const giro = await p.locator('.cs-svg .cp-abg').first().getAttribute('transform').catch(() => ''); t('toque: a porta vai para a parede embaixo do dedo', m === 1 && (await conta(p, '.cp-abg')) === 1 && /rotate\(-?90/.test(giro), [m, await conta(p, '.cp-abg'), giro]);
+    await ferr(p, 'Apagar'); const np = await conta(p, '.cp-par'); await leva([2, 4], [4, 4]); t('toque: passar o dedo com Apagar não apaga', (await conta(p, '.cp-par')) === np, [np, await conta(p, '.cp-par')]); await toca(2, 4); t('toque: um toque com Apagar apaga', (await conta(p, '.cp-par')) === np - 1, [np, await conta(p, '.cp-par')]);
+    // Selecionar: o dedo que treme não empurra a parede, e gesto cancelado devolve tudo
+    await ferr(p, 'Selecionar'); const c0 = await custo(), q = await px(p, 8, 5); await dedos('touchStart', q); await dedos('touchMove', { x: q.x + 7, y: q.y }); await dedos('touchEnd'); await p.waitForTimeout(120); t('toque: tremer o dedo só escolhe a parede', (await custo()) === c0 && (await conta(p, '.cp-par.on')) === 1, [c0, await custo(), await conta(p, '.cp-par.on')]);
+    m = await leva([8, 5], [9, 5], custo, 'touchCancel'); t('toque: gesto cancelado devolve o valor', m > c0 && (await custo()) === c0, [c0, m, await custo()]);
+    await ferr(p, 'Pilar'); await toca(6, 5); t('toque: depois de cancelar, um dedo vale por um', (await conta(p, '.cp-pilar')) === 1, await conta(p, '.cp-pilar'));
+    await p.screenshot({ path: `${out}/casa-toque.png` }); await p.close();
+  },
+  // quem só lê escolhe peça, dá zoom e anda pela planta; nada sai do lugar
+  async leitor() {
+    const p = await abrir({ hasTouch: true }), dedos = await dedosDe(p); await p.locator('.cs-card', { hasText: '2 quartos' }).first().click(); await p.locator('.cs-svg').waitFor(); await p.waitForTimeout(300); await p.getByRole('button', { name: 'Fechar o projeto' }).click(); await p.waitForTimeout(900);
+    await p.evaluate(() => { dispatchEvent(new Event('trama:gravar')); const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')), v = JSON.parse(localStorage[k]), s = v.state, eu = s.people[s.me]; s.owner = 'dona'; s.people = { ...s.people, dona: { ...eu, id: 'dona', name: 'Dona', role: 'dono' }, [s.me]: { ...eu, role: 'leitor' } }; localStorage[k] = JSON.stringify(v); });
+    await p.reload(); await p.locator('.ro-banner').waitFor(); await p.locator('.cs-el').getByRole('button', { name: 'Abrir projeto', exact: true }).click(); await p.locator('.cs-svg').waitFor(); await p.waitForTimeout(400);
+    const vista = () => p.evaluate(() => [...document.querySelector('.cs-svg').children].find((e) => e.hasAttribute('transform')).getAttribute('transform')), escala = (v) => Number(v.match(/-?[\d.]+/g)[2]);
+    const planta = async () => JSON.stringify([await valor(p), await p.locator('.cs-svg [data-peca]').evaluateAll((es) => es.map((e) => [e.getAttribute('data-peca'), e.getAttribute('transform'), e.querySelector('.cp-pega')?.getAttribute('points')]))]);
+    const p0 = await planta(); await clica(p, 3.6, 0); await p.waitForTimeout(100); t('leitor: clicar escolhe a parede, sem bolinha de puxar', (await conta(p, '.cp-par.on')) === 1 && (await conta(p, '.cs-ponta')) === 0, [await conta(p, '.cp-par.on'), await conta(p, '.cs-ponta')]);
+    for (const [nome, de, tecla] of [['a parede', [3.6, 0]], ['o canto', [0, 0]], ['o canto com Shift', [0, 0], 'Shift'], ['o móvel', [2, 2]], ['a porta', [0.6, 3.2]]]) {
+      if (tecla) await p.keyboard.down(tecla); const v0 = await vista(), meio = await arrasta(p, de, [de[0] + 0.8, de[1] + 0.8], planta); if (tecla) await p.keyboard.up(tecla);
+      t(`leitor: arrastar ${nome} anda pela planta e não mexe em nada`, meio === p0 && (await planta()) === p0 && (await vista()) !== v0, [meio === p0, (await planta()) === p0, v0, await vista()]);
+    }
+    const e0 = escala(await vista()), q = await px(p, 3, 3); await p.mouse.move(q.x, q.y); await p.mouse.wheel(0, -120); await p.waitForTimeout(120); const e1 = escala(await vista()); t('leitor: a roda do mouse dá zoom', e1 > e0, [e0, e1]);
+    const a = await px(p, 2, 2), b = { x: a.x + 160, y: a.y + 20 }; await dedos('touchStart', a); await dedos('touchStart', a, b); for (let i = 1; i < 6; i++) await dedos('touchMove', { x: a.x - i * 6, y: a.y }, { x: b.x + i * 6, y: b.y }); await dedos('touchEnd'); await p.waitForTimeout(120); t('leitor: a pinça dá zoom e não mexe em nada', escala(await vista()) > e1 && (await planta()) === p0, [e1, escala(await vista())]);
+    await p.getByRole('button', { name: 'Enquadrar a casa' }).click(); await p.keyboard.press('Escape'); await p.waitForTimeout(80); const c = await px(p, 7.7, 3.5); await p.touchscreen.tap(c.x, c.y); await p.waitForTimeout(120); t('leitor: o toque do dedo escolhe a parede', (await conta(p, '.cp-par.on')) === 1 && (await planta()) === p0, await conta(p, '.cp-par.on'));
+    await p.screenshot({ path: `${out}/casa-leitor.png` }); await p.close();
   },
 };
 for (const k of partes) { try { await PARTE[k](); } catch (e) { erros.push(`${k}: ${String(e).slice(0, 500)}`); } }

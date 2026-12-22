@@ -69,5 +69,19 @@ for (const m of MODELOS_CASA) {
   const p = c.niveis[0].moveis[0]; t('a piscina entra no lugar e no tamanho', p?.tipo === 'piscina' && p.p[0] === 7.5 && p.p[1] === 3 && p.w === 3 && p.d === 6, p);
 }
 
+/* Varanda aberta do quadro: só o lado da rua fica sem parede, com quantos cômodos ela encoste e qualquer que seja o nome deles. */
+{
+  const em = (c, x, y) => c.niveis[0].paredes.filter((p) => C.noTrecho([x, y], p.a, p.b).d < 0.02).map((p) => p.tipo).join(), de = (comodos) => casaDaPlanta({ comodos, aberturas: [], moveis: [] });
+  const v = de([{ nome: 'Sala', x: 0, y: 0, w: 4, d: 4 }, { nome: 'Quarto', x: 4, y: 0, w: 3, d: 4 }, { nome: 'Varanda', x: 0, y: 4, w: 7, d: 2, aberto: true }]);
+  t('varanda encostada em dois cômodos não tira a parede deles', em(v, 2, 4) === 'bloco14' && em(v, 5.5, 4) === 'bloco14', [em(v, 2, 4), em(v, 5.5, 4)]);
+  t('e continua aberta para a rua', em(v, 3, 6) === 'aberto' && em(v, 0, 5) === 'aberto' && em(v, 7, 5) === 'aberto', [em(v, 3, 6), em(v, 0, 5), em(v, 7, 5)]);
+  const q = de([{ nome: 'Quarto', x: 0, y: 0, w: 4, d: 4, piso: 'marmore' }, { nome: 'Quarto', x: 4, y: 0, w: 3, d: 4, piso: 'cimento', aberto: true }]), amb = C.ambientes(q.niveis[0]);
+  t('nome repetido: o fechado continua fechado', em(q, 4, 2) === 'bloco14' && em(q, 0, 2) === 'bloco14' && em(q, 2, 0) === 'bloco14', [em(q, 4, 2), em(q, 0, 2), em(q, 2, 0)]);
+  t('nome repetido: o aberto fica sem parede na rua', em(q, 7, 2) === 'aberto' && em(q, 5.5, 0) === 'aberto' && em(q, 5.5, 4) === 'aberto', [em(q, 7, 2), em(q, 5.5, 0), em(q, 5.5, 4)]);
+  t('nome repetido: cada um com o seu piso', amb.length === 2 && amb.every((a) => a.c.nome === 'Quarto' && a.c.piso === (a.f.c[0] < 4 ? 'marmore' : 'cimento')), amb.map((a) => [a.c.nome, a.c.piso]));
+  const d = de([{ nome: 'Varanda', x: 0, y: 0, w: 3, d: 3, aberto: true }, { nome: 'Garagem', x: 3, y: 0, w: 3, d: 3, aberto: true }, { nome: 'Varanda', x: 0, y: 3, w: 6, d: 4 }]);
+  t('duas áreas abertas lado a lado não ganham parede entre elas', em(d, 3, 1.5) === 'aberto' && em(d, 1.5, 3) === 'bloco14' && em(d, 4.5, 3) === 'bloco14' && em(d, 3, 7) === 'bloco14', [em(d, 3, 1.5), em(d, 1.5, 3), em(d, 4.5, 3), em(d, 3, 7)]);
+}
+
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-modelos: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

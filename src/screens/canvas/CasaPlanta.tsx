@@ -91,13 +91,16 @@ export const DesenhoPlanta = memo(function DesenhoPlanta({ casa, ni, k, mostra, 
       {mostra.nomes && amb.map(({ c, f }) => {
         const xs = f.poly.map((p) => p[0]), larg = (Math.max(...xs) - Math.min(...xs)) * k, fs = Math.max(8, Math.min(13, larg / Math.max(6, c.nome.length) / 0.6));
         if (larg < 34) return null;
-        const q = mostra.moveis ? lugarDoNome(f.poly, f.c, (Math.max(c.nome.length * 0.56, 4.5) * fs) / k, (fs * 2.3) / k, ocupado) : f.c;
+        const q = mostra.moveis ? lugarDoNome(f.poly, f.c, (Math.max(c.nome.length * 0.56, 4.5) * fs) / k, (fs * 2.3) / k, sel === c.id ? [...ocupado, alca(f.poly, k)] : ocupado) : f.c;
         return <g key={'t' + c.id} className="cp-nome" transform={`translate(${q[0]} ${q[1]})`}><text fontSize={fs / k} y={-1 / k} textAnchor="middle">{c.nome}</text><text className="a" fontSize={Math.max(8, fs - 2) / k} y={(fs + 1) / k} textAnchor="middle">{m2(f.area)} m²</text></g>;
       })}
       {cotas}
     </g>
   );
 });
+/** Canto do cômodo onde mora a alça de levar: o de cima, à esquerda. */
+export const cantoDaAlca = (poly: Pt[]) => poly.reduce((m, p) => (p[0] + p[1] < m[0] + m[1] ? p : m));
+const alca = (poly: Pt[], k: number) => { const [x, y] = cantoDaAlca(poly); return [x, y, x + 38 / k, y + 38 / k] as const; };
 /** Onde escrever o nome do cômodo: o ponto livre de móveis mais perto do meio. Sem lugar livre, o que cobre menos. */
 function lugarDoNome(poly: Pt[], meio: Pt, w: number, h: number, ocupado: (readonly [number, number, number, number])[]): Pt {
   const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), N = 12;

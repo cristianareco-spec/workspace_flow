@@ -2,21 +2,22 @@
  * Estúdio do projeto de casa. Planta, 3D e orçamento olham para a mesma casa: mexer numa peça muda os três.
  * Edita uma cópia local com desfazer e refazer próprios, e devolve ao quadro a cada mudança.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { Esqueleto3D } from '../../components/agentes/Esqueleto';
 import { fetchRates, money } from '../../data/build';
 import {
-  acompanhar, acharPeca, apagarPeca, areasDaCasa, JANELAS, MOVEIS, mudarPeca, normCasa, novaCasa, novoId, novoPavimento, PAREDES, PORTAS, sugerirEstrutura, telhadoAutomatico, TELHADOS, TELHAS, abrirAutomatico,
-  type Casa, type ModeloJanela, type ModeloPorta, type Movel, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado,
+  acompanhar, acharPeca, apagarPeca, areasDaCasa, compDe, JANELAS, MOVEIS, moverParede, mudarPeca, normCasa, novaCasa, novoId, novoPavimento, PAREDES, PORTAS, posicaoLivre, removerPavimento, sugerirEstrutura, telhadoAutomatico, TELHADOS, TELHAS, abrirAutomatico,
+  type Abertura, type Casa, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Parede, type Pt, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado,
 } from '../../data/casa';
-import { lerPrecosCSV, orcamentoCSV, orcar, precosCSV, type AvisoCasa, type Etapa } from '../../data/casaCusto';
+import { apagarComodo, copiarComodo, empurrarComodo, girarComodo, porPronto, type Pronto } from '../../data/casaComodo';
+import { lerPrecosCSV, orcamentoCSV, orcar, precosCSV, qtdTexto, type AvisoCasa, type Etapa } from '../../data/casaCusto';
 import { MODELOS_CASA, mobiliar } from '../../data/casaModelos';
 import type { Viewer } from '../../three/engine';
 import type { Vista } from '../../three/casa3d';
-import { dicaDe, FERRAMENTAS, Prancheta, type ControlePrancheta, type Ferramenta, type Opcoes } from './CasaPrancheta';
+import { dicaDe, FERRAMENTAS, OCUPADO, Prancheta, type ControlePrancheta, type Ferramenta, type Opcoes } from './CasaPrancheta';
 import { Catalogo, Orcamento, PainelPeca, PainelResumo, temCatalogo } from './CasaPainel';
 import { EmblemaCasa, m2, PlantaMini, type Mostra } from './CasaPlanta';
 
@@ -25,6 +26,16 @@ const ops = <K extends string>(o: Record<K, { label: string } | string>) => (Obj
 const hora = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 const baixar = (texto: string, nome: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + texto], { type: 'text/csv;charset=utf-8' })); a.download = nome; a.click(); window.setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 const comPlantaAba = (a: AbaCasa) => a === 'planta' || a === 'lado';
+/** Toda gravação leva todas as chaves: o quadro soma o que chega ao que já tinha, e a que sumiu aqui (preço desfeito, terreno tirado) continuaria valendo lá. */
+const LIMPA: Record<keyof Casa, undefined> = { title: undefined, niveis: undefined, fundacao: undefined, padrao: undefined, regiao: undefined, lote: undefined, incl: undefined, labor: undefined, margin: undefined, currency: undefined, rates: undefined, ratesAt: undefined, prices: undefined, extras: undefined, preview: undefined };
+const CHAVES = (Object.keys(LIMPA) as (keyof Casa)[]).filter((k) => k !== 'preview');
+/** A mesma versão, sem olhar por dentro: as partes são os mesmos objetos. */
+const mesma = (a: Partial<Casa>, b: Partial<Casa>) => CHAVES.every((k) => a[k] === b[k]);
+/** O que pesa no desfazer, escrito por extenso. O nome fica de fora, porque desfazer não mexe nele. */
+const conteudo = (c: Casa) => { const x = normCasa({ ...c }); return JSON.stringify(CHAVES.map((k) => (k === 'title' ? '' : x[k]))); };
+/** O que aparece no 3D: enquanto não muda, a foto do card vale. */
+const mesmoDesenho = (a: Casa, b: Casa) => a.niveis === b.niveis && a.lote === b.lote && a.padrao === b.padrao;
+const emBranco = (c: Casa) => !c.lote && c.niveis.every((n) => !n.paredes.length);
 const arquivo = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'casa';
 
 /** Desenho da planta em PNG: copia os estilos calculados para dentro do SVG e passa por um canvas. */
@@ -74,42 +85,81 @@ function Comeco({ doQuadro, onEscolha }: { doQuadro: Casa | null; onEscolha: (c:
   );
 }
 
-export function CasaStudio({ data, abaInicial = 'planta', escuro, doQuadro, onChange, onClose, onImagem, onPlanilha, say }: {
-  data: Partial<Casa>; abaInicial?: AbaCasa; escuro: boolean; /** planta desenhada no quadro, se houver */ doQuadro: () => Casa | null;
+export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false, doQuadro, onChange, onClose, onImagem, onPlanilha, say }: {
+  data: Partial<Casa>; abaInicial?: AbaCasa; escuro: boolean; /** quem só lê: olha a planta, o 3D e o custo, e nada muda */ soVer?: boolean; /** planta desenhada no quadro, se houver */ doQuadro: () => Casa | null;
   onChange: (c: Partial<Casa>) => void; onClose: (foto?: string) => void; onImagem: (png: string, titulo: string) => void; onPlanilha: (conteudo: string, titulo: string) => void; say: (t: string) => void;
 }) {
   const [casa, setCasa] = useState<Casa>(() => normCasa(data));
-  const passado = useRef<Casa[]>([]), futuro = useRef<Casa[]>([]), enviados = useRef(new WeakSet<object>(data.niveis ? [data.niveis] : [])), [, bate] = useState(0);
-  const [aba, setAba] = useState<AbaCasa>(abaInicial), [ni0, setNi] = useState(0), [ferr, setFerr] = useState<Ferramenta>('sel'), [sel, setSel] = useState<string | null>(null), [foco, setFoco] = useState<Etapa | null>(null);
+  const passado = useRef<Casa[]>([]), futuro = useRef<Casa[]>([]), atual = useRef(casa), enviados = useRef<Partial<Casa>[]>([data]), [, bate] = useState(0);
+  const [aba, setAba] = useState<AbaCasa>(abaInicial), [ni0, setNi] = useState(0), [ferr0, setFerr] = useState<Ferramenta>('sel'), ferr = soVer ? 'sel' : ferr0, [sel, setSel] = useState<string | null>(null), [foco, setFoco] = useState<Etapa | null>(null);
   const [op, setOp] = useState<Opcoes>({ parede: 'bloco14', porta: 'interna', janela: 'correr2', movel: 'cama', escada: 'reta', telhado: 'duas', telha: 'ceramica' });
   const [mostra, setMostra] = useState<Mostra>({ moveis: true, nomes: true, cotas: true, abaixo: true }), [mapa, setMapa] = useState(false), [cam, setCam] = useState(false);
   const [modo, setModo] = useState<Vista['modo']>('pilha'), [telhado, setTelhado] = useState(true), [estrutura, setEstrutura] = useState(false), [horaDia, setHora] = useState(14);
   const [dica, setDica] = useState(''), [painel, setPainel] = useState(false), [estreito, setEstreito] = useState(() => window.innerWidth < 860);
-  const vazia = !casa.lote && casa.niveis.every((n) => !n.paredes.length), [comeco, setComeco] = useState(vazia);
+  const vazia = emBranco(casa), [comeco0, setComeco] = useState(vazia), comeco = comeco0 && !soVer;
   const prancheta = useRef<ControlePrancheta | null>(null), visor = useRef<Viewer | null>(null), foto = useRef<string | undefined>(undefined), raiz = useRef<HTMLDivElement>(null);
   const ni = Math.min(ni0, casa.niveis.length - 1), n = casa.niveis[ni], o = orcar(casa), [rasc, setRasc] = useState<Casa | null>(null), [troco, setTroco] = useState<{ v: number; k: number } | null>(null), quadro = useMemo(() => (comeco ? doQuadro() : null), [comeco]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { const r = () => setEstreito(window.innerWidth < 860); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r); }, []);
   useEffect(() => { if (estreito && aba === 'lado') setAba('planta'); }, [estreito, aba]);
   useEffect(() => { if (!dica) return; const t = window.setTimeout(() => setDica(''), 3200); return () => window.clearTimeout(t); }, [dica]);
-  // O quadro mudou por fora (a IA, por exemplo): entra a versão de lá. O que saiu daqui volta com atraso em máquina lenta
-  // e pode chegar depois de outra mudança: por isso guarda tudo o que já enviou, não só o último.
-  useEffect(() => { if (data.niveis && !enviados.current.has(data.niveis)) { enviados.current.add(data.niveis); passado.current.push(casa); setCasa(normCasa(data)); setComeco(false); } }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const guardar = (c: Casa) => { passado.current.push(c); if (passado.current.length > 120) passado.current.shift(); futuro.current = []; };
+  // O quadro mudou por fora (a IA, outra pessoa): entra a versão de lá, e a daqui fica no desfazer. O que saiu daqui também volta,
+  // às vezes atrasado, de um retrato velho do quadro: esse não entra, e a casa de agora é mandada de novo.
+  useEffect(() => {
+    const aqui = atual.current;
+    if (mesma(data, aqui)) return;
+    if (enviados.current.some((c) => mesma(data, c))) { if (enviados.current.includes(aqui) && !soVer) onChange({ ...LIMPA, ...aqui }); return; }
+    const vem = normCasa(data), igual = conteudo(vem) === conteudo(aqui);
+    if (igual && vem.title === aqui.title) { enviados.current.push(data); return; }
+    if (!igual) guardar(aqui);
+    enviados.current = [data]; foto.current = undefined; atual.current = vem;
+    setCasa(vem); setComeco((c) => c && emBranco(vem));
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const envia = useCallback((c: Casa) => { foto.current = undefined; enviados.current.add(c.niveis); setCasa(c); onChange({ ...c, preview: undefined }); bate((x) => x + 1); }, [onChange]);
+  const envia = (c: Casa) => {
+    if (!mesmoDesenho(c, atual.current)) foto.current = undefined;
+    enviados.current.push(c); if (enviados.current.length > 120) enviados.current.shift();
+    atual.current = c; setCasa(c); onChange({ ...LIMPA, ...c }); bate((x) => x + 1);
+  };
   /** Mostra por uns segundos quanto a última mudança somou ou tirou do custo. */
   const contar = (de: Casa, para: Casa) => { const d = orcar(para).total - orcar(de).total; setTroco(Math.abs(d) >= 0.5 ? { v: d, k: Date.now() } : null); };
   useEffect(() => { if (!troco) return; const t = window.setTimeout(() => setTroco(null), 4000); return () => window.clearTimeout(t); }, [troco]);
   const sinal = (v: number) => `${v < 0 ? '−' : '+'} ${money(casa, Math.abs(v), 0)}`;
-  const aplicar = (nova: Casa) => { if (nova === casa) return; const c = acompanhar(casa, nova); contar(casa, c); passado.current.push(casa); if (passado.current.length > 120) passado.current.shift(); futuro.current = []; envia(c); };
-  const voltar = () => { const c = passado.current.pop(); if (!c) return; futuro.current.push(casa); contar(casa, c); envia(c); };
-  const refazer = () => { const c = futuro.current.pop(); if (!c) return; passado.current.push(casa); contar(casa, c); envia(c); };
+  const aplicar = (nova: Casa) => { if (soVer || nova === casa) return; const c = acompanhar(casa, nova); contar(casa, c); guardar(casa); envia(mesmoDesenho(c, casa) ? c : { ...c, preview: undefined }); };
+  /** Desfazer e refazer trocam a casa, nunca o nome do projeto. */
+  const trocar = (de: Casa[], para: Casa[]) => { const c = de.pop(); if (!c) return; para.push(casa); contar(casa, c); envia({ ...c, title: casa.title }); };
+  const voltar = () => trocar(passado.current, futuro.current), refazer = () => trocar(futuro.current, passado.current);
   // Peça que sumiu (apagada ou desfeita) deixa de estar escolhida.
   useEffect(() => { if (sel && !acharPeca(casa, sel) && !o.porPeca.has(sel)) setSel(null); }, [casa, sel, o]);
   const escolher = (id: string | null) => { setSel(id); const a = acharPeca(casa, id); if (a && a.ni !== ni) setNi(a.ni); };
   const usar = (f: Ferramenta) => { setFerr(f); if (f !== 'sel') setSel(null); if (aba === '3d' || aba === 'orcamento') setAba('planta'); if (f === 'telhado') setMostra((m) => ({ ...m, telhado: true })); };
-  const apagar = () => { const a = acharPeca(casa, sel); if (!a || !sel) return; if (a.lista === 'comodos') { setDica('Para tirar o cômodo, apague uma parede dele.'); return; } aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? apagarPeca(x, sel) : x)) }); setSel(null); };
-  const duplicar = () => { const a = acharPeca(casa, sel); if (a?.lista !== 'moveis') return; const m = a.peca as Movel, novo: Movel = { ...m, id: novoId('m'), p: [m.p[0] + 0.3, m.p[1] + 0.3] }; aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? { ...x, moveis: [...x.moveis, novo] } : x)) }); setSel(novo.id); };
+  const noNivel = (k: number, m: Nivel): Casa => ({ ...casa, niveis: casa.niveis.map((x, i) => (i === k ? m : x)) });
+  const apagar = () => { const a = acharPeca(casa, sel); if (!a || !sel) return; const x = casa.niveis[a.ni]; aplicar(noNivel(a.ni, a.lista === 'comodos' ? apagarComodo(x, sel) : apagarPeca(x, sel))); setSel(null); };
+  const duplicar = () => {
+    const a = acharPeca(casa, sel); if (!a || !sel) return; const x = casa.niveis[a.ni];
+    if (a.lista === 'comodos') { const r = copiarComodo(x, sel); if (r) { aplicar(noNivel(a.ni, r.n)); setSel(r.id); } return; }
+    if (a.lista === 'aberturas') { const q = a.peca as Abertura, pos = posicaoLivre(x, q.parede, q.pos + q.w + 0.3, q.w); if (pos == null) { setDica('Não cabe outra nesta parede.'); return; } const novo = { ...q, id: novoId(q.tipo === 'janela' ? 'j' : 'o'), pos }; aplicar(noNivel(a.ni, { ...x, aberturas: [...x.aberturas, novo] })); setSel(novo.id); return; }
+    if (a.lista !== 'moveis' && a.lista !== 'pilares' && a.lista !== 'escadas') return;
+    const m = a.peca as Movel, d = a.lista === 'escadas' ? 1.2 : 0.3, novo = { ...m, id: novoId(a.lista[0]), p: [m.p[0] + d, m.p[1] + d] as Pt, auto: undefined }; aplicar(noNivel(a.ni, { ...x, [a.lista]: [...x[a.lista], novo] })); setSel(novo.id);
+  };
+  const girar = () => {
+    const a = acharPeca(casa, sel); if (!a || !sel) return; const x = casa.niveis[a.ni];
+    if (a.lista === 'comodos') { const m = girarComodo(x, sel); if (m) aplicar(noNivel(a.ni, m)); else setDica('Girado, este cômodo não cabe aqui. Leve para um lugar livre antes.'); }
+    else if (a.lista === 'moveis' || a.lista === 'escadas') aplicar(noNivel(a.ni, mudarPeca(x, sel, { rot: ((a.peca as Movel).rot + 90) % 360 })));
+  };
+  /** Setas do teclado: qualquer peça anda 5 cm; com Shift, 50 cm. */
+  const empurrar = (d: Pt) => {
+    const a = acharPeca(casa, sel); if (!a || !sel) return; const x = casa.niveis[a.ni], r = (v: number) => Math.round(v * 1000) / 1000; let m: Nivel | null = null;
+    if (a.lista === 'comodos') { m = empurrarComodo(x, sel, d); if (!m) { setDica(OCUPADO); return; } }
+    else if (a.lista === 'paredes') m = moverParede(x, sel, d);
+    else if (a.lista === 'aberturas') { const q = a.peca as Abertura, w = x.paredes.find((p) => p.id === q.parede) as Parede, L = compDe(w), t = ((w.b[0] - w.a[0]) * d[0] + (w.b[1] - w.a[1]) * d[1]) / L, pos = Math.abs(t) > 1e-6 ? posicaoLivre(x, w.id, q.pos + t, q.w, q.id) : null; if (pos != null) m = mudarPeca(x, sel, { pos }); }
+    else if (a.lista === 'telhados') { const t = a.peca as Telhado; m = mudarPeca(x, sel, { x: r(t.x + d[0]), y: r(t.y + d[1]) }); }
+    else if (a.lista !== 'vigas') { const p = (a.peca as Movel).p; m = mudarPeca(x, sel, { p: [r(p[0] + d[0]), r(p[1] + d[1])], ...(a.lista === 'pilares' ? { auto: undefined } : {}) }); }
+    if (m && m !== x) aplicar(noNivel(a.ni, m));
+  };
+  /** Cômodo pronto: encosta na casa e fica escolhido, para a pessoa levar ou medir. */
+  const comPronto = (t: Pronto) => { const r = porPronto(casa, ni, t, { parede: op.parede }); if (!r) return; aplicar(noNivel(ni, r.n)); setFerr('sel'); setSel(r.id); setPainel(false); if (aba === '3d' || aba === 'orcamento') setAba('planta'); };
   const telhadoTodo = (t: Pick<Telhado, 'tipo'> & Partial<Telhado>, k = ni) => {
     const antes = casa.niveis[k].telhados[0], laje = t.tipo === 'laje', telha = t.telha ?? (antes && antes.tipo !== 'laje' ? antes.telha : op.telha);
     aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === k ? telhadoAutomatico({ ...x, telhados: [] }, { tipo: t.tipo, ...(laje ? {} : { telha, ...(t.incl ? { incl: t.incl } : {}), ...(t.beiral != null ? { beiral: t.beiral } : {}) }) }, casa.niveis[k + 1]) : x)) });
@@ -117,48 +167,97 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, doQuadro, onCh
   };
   const resolver = (a: AvisoCasa) => {
     setNi(a.ni);
-    if (a.acao === 'abrir') aplicar(abrirAutomatico(casa));
+    if (a.acao === 'ver') escolher(a.peca ?? null);
+    else if (a.acao === 'abrir') aplicar(abrirAutomatico(casa));
     else if (a.acao === 'telhado') telhadoTodo({ tipo: op.telhado }, a.ni);
     else if (a.acao === 'estrutura') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? sugerirEstrutura(x) : x)) });
     else if (a.acao === 'telha') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? { ...x, telhados: x.telhados.map((t) => (t.tipo === 'laje' ? t : { ...t, incl: Math.max(t.incl, TELHAS[t.telha].min) })) } : x)) });
   };
   const comecar = (c: Casa | null) => { const base = c ?? novaCasa(casa.title); aplicar({ ...base, title: casa.title && casa.title !== novaCasa().title ? casa.title : c?.title ?? casa.title }); setTroco(null); setComeco(false); setNi(0); setFerr(c ? 'sel' : 'comodo'); };
-  const fechar = () => { const v = visor.current; let f = foto.current; if (v && !vazia) { v.destacar(null); f = v.snapshot(760); } onClose(f); };
-  const mudaAba = (a: AbaCasa) => { if (visor.current && (a === 'planta' || a === 'orcamento') && !vazia) { visor.current.destacar(null); foto.current = visor.current.snapshot(760); } setAba(a); if (a !== 'orcamento') setFoco(null); };
+  /** Ao sair do 3D, guarda a vista para ser a foto do card. */
+  const fotografar = () => { const v = visor.current; if (v && !vazia && !soVer) { v.destacar(null); foto.current = v.snapshot(760); } };
+  const fechar = () => { fotografar(); onClose(foto.current); };
+  const mudaAba = (a: AbaCasa) => { if (a === 'planta' || a === 'orcamento') fotografar(); setAba(a); if (a !== 'orcamento') setFoco(null); };
 
-  const teclas = useRef<(e: KeyboardEvent) => void>(() => {});
+  const teclas = useRef<(e: KeyboardEvent) => void>(() => {}), focado = useRef<HTMLElement | null>(null);
   teclas.current = (e) => {
-    const alvo = e.target as HTMLElement | null;
-    if (alvo && /^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName)) return;
-    if (alvo && !raiz.current?.contains(alvo) && alvo !== document.body) return;
-    const come = () => { e.preventDefault(); e.stopImmediatePropagation(); }, k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+    const r = raiz.current, alvo = (e.target instanceof Element ? e.target : document.body) as HTMLElement; if (!r) return;
     if (e.type === 'keyup') { prancheta.current?.tecla(e); return; }
-    if (comeco) { if (e.key === 'Escape') { come(); if (vazia) fechar(); else setComeco(false); } return; }
-    if (ctrl && k === 'z') { come(); if (e.shiftKey) refazer(); else voltar(); return; }
-    if (ctrl && k === 'y') { come(); refazer(); return; }
-    if (ctrl && k === 'd') { come(); duplicar(); return; }
-    if (ctrl || e.altKey) { e.stopImmediatePropagation(); return; }
-    if ((e.key === ' ' || e.key === 'Enter') && alvo?.closest('button')) return;
-    if (prancheta.current?.tecla(e)) { come(); return; }
-    if (e.key === 'Escape') { come(); if (cam) setCam(false); else if (ferr !== 'sel') setFerr('sel'); else if (sel) setSel(null); /* sem fechar: no desenho, Esc é tecla de cancelar e se aperta várias vezes */ return; }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { come(); apagar(); return; }
-    const a = acharPeca(casa, sel);
-    if (k === 'r' && a && (a.lista === 'moveis' || a.lista === 'escadas')) { come(); aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? mudarPeca(x, sel!, { rot: ((a.peca as Movel).rot + 90) % 360 }) : x)) }); return; }
-    if (e.key.startsWith('Arrow') && a && ['moveis', 'escadas', 'pilares'].includes(a.lista)) { come(); const p = (a.peca as Movel).p, d = e.shiftKey ? 0.5 : 0.05, q = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key] ?? [0, 0]; aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? mudarPeca(x, sel!, { p: [Math.round((p[0] + q[0]) * 100) / 100, Math.round((p[1] + q[1]) * 100) / 100] }) : x)) }); return; }
-    const f = FERRAMENTAS.find((x) => x.tecla.toLowerCase() === k);
-    if (f) { come(); usar(f.id); return; }
-    if (e.key.length === 1) e.stopImmediatePropagation();
+    const aqui = r.contains(alvo), k = e.key?.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, aperta = e.key === 'Enter' || e.key === ' ';
+    // O que está fora do quadro (o chat ao lado) cuida das próprias teclas. Ctrl+J abre e fecha o chat.
+    if ((alvo !== document.body && !r.parentElement?.contains(alvo)) || (ctrl && k === 'j')) return;
+    const menu = r.querySelector('.sel[aria-expanded="true"]');
+    if (menu) { if (alvo !== menu) e.stopImmediatePropagation(); return; }
+    if (e.key === 'Tab') {
+      // Dá a volta no que está à vista aqui: o foco não cai no quadro escondido atrás. Segue do último campo ou botão,
+      // mesmo que ele já tenha soltado o foco (gravou no Enter, foi clicado com o mouse).
+      const fs = [...r.querySelectorAll<HTMLElement>('button:enabled, input:enabled, [tabindex="0"]')].filter((x) => x.offsetParent && !(comeco && x.matches('.cs-palco > :not(.cs-comeco) *')));
+      const i = fs.indexOf((alvo === document.body || alvo === r ? focado.current : null) ?? alvo), d = e.shiftKey ? -1 : 1;
+      e.stopImmediatePropagation(); e.preventDefault(); fs.at(i < 0 ? Math.min(0, d) : (i + d) % fs.length)?.focus();
+      return;
+    }
+    if (aqui && (alvo.matches('input:not([type="range"]), textarea, select') || (alvo.matches('.sel') && (aperta || e.key === 'ArrowUp' || e.key === 'ArrowDown')))) return;
+    // Daqui para baixo nada chega ao quadro, venha de onde vier o foco (o botão do card continua lá atrás).
+    e.stopImmediatePropagation();
+    if (alvo.matches('input') && /^(Arrow|Page|Home|End)/.test(e.key)) return;
+    const usa = () => e.preventDefault();
+    if (aperta && alvo.closest('button')) { if (!aqui) usa(); return; }
+    if (comeco) { if (e.key === 'Escape') { usa(); if (vazia) fechar(); else setComeco(false); } return; }
+    if (ctrl && !soVer && (k === 'z' || k === 'y')) { usa(); if (k === 'y' || e.shiftKey) refazer(); else voltar(); return; }
+    // No orçamento a peça escolhida não está à vista: tecla nenhuma mexe nela.
+    const s = aba === 'orcamento' || soVer ? null : sel, a = acharPeca(casa, s);
+    if (ctrl && (k === 'd' || k === 'a')) { usa(); if (s && k === 'd') duplicar(); return; }
+    if (ctrl || e.altKey) return;
+    if (prancheta.current?.tecla(e)) { usa(); return; }
+    if (e.key === 'Escape') { usa(); if (cam) setCam(false); else if (ferr !== 'sel') setFerr('sel'); else if (sel) setSel(null); /* sem fechar: no desenho, Esc é tecla de cancelar e se aperta várias vezes */ return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { usa(); if (s) apagar(); return; }
+    if (k === 'r' && a && ['moveis', 'escadas', 'comodos'].includes(a.lista)) { usa(); girar(); return; }
+    if (e.key.startsWith('Arrow') && a) { const d = e.shiftKey ? 0.5 : 0.05, q = ({ ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] } as Record<string, Pt>)[e.key]; if (q) { usa(); empurrar(q); return; } }
+    const f = !soVer && FERRAMENTAS.find((x) => x.tecla.toLowerCase() === k);
+    if (f) { usa(); usar(f.id); }
   };
   useEffect(() => { const h = (e: KeyboardEvent) => teclas.current(e); window.addEventListener('keydown', h, true); window.addEventListener('keyup', h, true); return () => { window.removeEventListener('keydown', h, true); window.removeEventListener('keyup', h, true); }; }, []);
+  // Ao abrir, o foco vem para cá. Ao fechar, volta para onde estava, a não ser que a pessoa já esteja em outro lugar (no chat).
+  const [antes] = useState(() => document.activeElement as HTMLElement | null);
+  useEffect(() => { raiz.current?.focus({ preventScroll: true }); return () => { if (!document.activeElement || document.activeElement === document.body) antes?.focus({ preventScroll: true }); }; }, [antes]);
+
+  /** Clicou num botão ou numa opção de menu com o mouse: o teclado volta a ser do desenho, e espaço ou Enter não apertam o botão de novo. */
+  const soltaBotao = (e: React.MouseEvent) => { if (e.detail && (e.target as Element).closest('button:not(.sel), .sel-menu')) raiz.current?.focus({ preventScroll: true }); };
 
   /** Pega uma peça do catálogo e leva até a planta; solta onde o dedo ou o mouse soltar. */
+  // Outra peça ou outro catálogo: o painel volta ao começo.
+  const rolagem = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { rolagem.current?.scrollTo(0, 0); }, [sel, ferr, aba, painel]);
+  const levou = useRef(false), pego = useRef(false); // o clique que vem depois de um arrasto não conta
+  /** Leva um cartão do catálogo até a planta. No dedo, passar por cima rola a lista: pega quem segura um instante ou puxa de lado. */
   const pegar = (e: React.PointerEvent) => {
-    const x = e.clientX, y = e.clientY, id = e.pointerId, alvo = e.currentTarget as HTMLElement; let saiu = false;
-    const move = (ev: PointerEvent) => { if (ev.pointerId !== id) return; if (!saiu && Math.hypot(ev.clientX - x, ev.clientY - y) < 8) return; saiu = true; document.body.classList.add('cs-levando'); prancheta.current?.passar(ev); };
-    const fim = (ev: PointerEvent) => { if (ev.pointerId !== id) return; window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', fim); window.removeEventListener('pointercancel', fim); document.body.classList.remove('cs-levando'); if (saiu && ev.type === 'pointerup') prancheta.current?.soltar(ev); };
+    const x = e.clientX, y = e.clientY, id = e.pointerId, alvo = e.currentTarget as HTMLElement, dedo = e.pointerType !== 'mouse'; let saiu = false;
+    const pega = () => { pego.current = true; if (dedo) alvo.classList.add('pego'); };
+    pego.current = levou.current = false; if (!dedo) pega();
+    const espera = dedo ? window.setTimeout(pega, 240) : 0;
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      const dx = Math.abs(ev.clientX - x), dy = Math.abs(ev.clientY - y);
+      if (!pego.current && Math.max(dx, dy) > 8) { window.clearTimeout(espera); if (dx > dy) pega(); }
+      if (!pego.current || (!saiu && Math.hypot(dx, dy) < 8)) return;
+      saiu = levou.current = true; document.body.classList.add('cs-levando'); prancheta.current?.passar(ev);
+    };
+    const fim = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      window.clearTimeout(espera); pego.current = false; alvo.classList.remove('pego'); document.body.classList.remove('cs-levando');
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', fim); window.removeEventListener('pointercancel', fim);
+      if (saiu && ev.type === 'pointerup' && prancheta.current?.soltar(ev)) { setFerr('sel'); setPainel(false); }
+    };
     try { alvo.releasePointerCapture(id); } catch { /* sem captura para soltar */ }
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', fim); window.addEventListener('pointercancel', fim);
   };
+  // Com o cartão na mão, a lista não rola junto. Precisa estar de pé antes do toque: o navegador decide a rolagem no começo dele.
+  useEffect(() => {
+    const e = rolagem.current; if (!e) return;
+    const f = (ev: TouchEvent) => { if (pego.current && ev.cancelable) ev.preventDefault(); };
+    e.addEventListener('touchmove', f, { passive: false });
+    return () => e.removeEventListener('touchmove', f);
+  }, [comeco, aba]);
   const viva = rasc ?? casa, oV = orcar(viva), catalogo = comPlantaAba(aba) && !sel && temCatalogo(ferr);
   const muda = rasc ? oV.total - o.total : troco?.v ?? 0, diferenca = (rasc || troco) && <em key={rasc ? 'r' : troco!.k} className={muda < 0 ? 'desce' : 'sobe'}>{sinal(muda)}</em>;
   const custo = useMemo(() => {
@@ -173,29 +272,31 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, doQuadro, onCh
       else { visor.current?.destacar(null); const f = visor.current?.snapshot(1600); visor.current?.destacar(sel); if (f) onImagem(f, `${casa.title} · 3D`); }
     } catch (e) { setDica((e as Error).message); }
   };
-  const planilha = () => { const f = (v: number) => money(casa, v).replace(/[^\d.,-]/g, ''), cel = (t: string) => t.replace(/;/g, ','); onPlanilha(['Etapa;Item;Qtd;Unid.;Total', ...o.linhas.map((l) => `${l.etapa};${cel(l.t)};${m2(l.qtd, 2)};${l.un};${f(l.total)}`), ...(o.margem > 0 ? [`;Margem ${m2(casa.margin)}%;;;${f(o.margem)}`] : []), `*Total (${casa.currency});;;;*${f(o.total)}`].join('\n'), `Orçamento · ${casa.title}`); };
+  const planilha = () => { const f = (v: number) => money(casa, v).replace(/[^\d.,-]/g, ''), cel = (t: string) => t.replace(/;/g, ','); onPlanilha(['Etapa;Item;Qtd;Unid.;Total', ...o.linhas.map((l) => `${l.etapa};${cel(l.t)};${qtdTexto(l)};${l.un};${f(l.total)}`), ...(o.margem > 0 ? [`;Margem ${m2(casa.margin)}%;;;${f(o.margem)}`] : []), `*Total (${casa.currency});;;;*${f(o.total)}`].join('\n'), `Orçamento · ${casa.title}`); };
   const lerPrecos = async (f: File) => { const r = lerPrecosCSV(await f.text(), casa); if (r.mudou) aplicar({ ...casa, prices: r.prices }); setDica(r.mudou ? `${r.mudou} ${r.mudou === 1 ? 'preço trocado' : 'preços trocados'}.` : 'Nenhum preço diferente nesse arquivo.'); };
   const cotacao = async () => { try { const r = await fetchRates(); aplicar({ ...casa, rates: { ...casa.rates, ...r }, ratesAt: Date.now() }); setDica('Cotação do dia aplicada.'); } catch (e) { setDica(`${(e as Error).message} Digite a cotação à mão.`); } };
 
   const F = FERRAMENTAS.find((f) => f.id === ferr)!, comPlanta = aba === 'planta' || aba === 'lado', com3d = aba === '3d' || aba === 'lado', ar = areasDaCasa(viva);
   const abas: [AbaCasa, string, 'comodo' | 'cube' | 'camadas' | 'list'][] = [['planta', 'Planta', 'comodo'], ['3d', '3D', 'cube'], ...(estreito ? [] : [['lado', 'Lado a lado', 'camadas'] as [AbaCasa, string, 'camadas']]), ['orcamento', 'Orçamento', 'list']];
   return (
-    <motion.div ref={raiz} className={`v3d cs aba-${aba}${estreito ? ' estreito' : ''}${painel ? ' painel' : ''}`} role="dialog" aria-label="Projeto de casa" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
+    <motion.div ref={raiz} tabIndex={-1} className={`v3d cs aba-${aba}${estreito ? ' estreito' : ''}${painel ? ' painel' : ''}${soVer ? ' so-ver' : ''}`} role="dialog" aria-label="Projeto de casa" onClick={soltaBotao} onFocus={(e) => { if (e.target !== raiz.current) focado.current = e.target; }}
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
       <div className="v3-top cs-top">
-        <div className="v3-title"><input className="bs-title" value={casa.title} aria-label="Nome do projeto" onChange={(e) => envia({ ...casa, title: e.target.value })} onKeyDown={(e) => e.stopPropagation()} /><span>{ar.construida > 0 ? `${m2(ar.construida)} m² · ${money(casa, oV.total, 0)}` : 'Projeto em branco'}</span></div>
+        <div className="v3-title">{soVer ? <b className="ell">{casa.title}</b> : <input className="bs-title" value={casa.title} aria-label="Nome do projeto" onChange={(e) => envia({ ...casa, title: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />}<span>{ar.construida > 0 ? `${m2(ar.construida)} m² · ${money(casa, oV.total, 0)}` : 'Projeto em branco'}</span></div>
         <div className="v3-tabs" role="tablist">{abas.map(([id, t, i]) => <button key={id} role="tab" aria-selected={aba === id} aria-label={t} className={aba === id ? 'on' : ''} onClick={() => mudaAba(id)}><Icon name={i} size={14} /><span>{t}</span></button>)}</div>
         <div className="v3-acts">
-          <button className="btn g i" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" disabled={!passado.current.length} onClick={voltar}><Icon name="undo" size={15} /></button>
-          <button className="btn g i" aria-label="Refazer" title="Refazer (Ctrl+Y)" disabled={!futuro.current.length} onClick={refazer}><Icon name="redo" size={15} /></button>
-          {aba !== 'orcamento' && !vazia && <button className="btn cs-img" aria-label="Pôr imagem no quadro" title={aba === 'planta' ? 'Põe a planta no quadro como imagem' : 'Põe o 3D no quadro como imagem'} onClick={imagem}><Icon name="img" size={14} /><span className="lbl">Pôr no quadro</span></button>}
-          <button className="btn g i" aria-label="Fechar o projeto" title="Fechar (Esc)" onClick={fechar}><Icon name="x" /></button>
+          {soVer ? <span className="cs-leitor"><Icon name="lock" size={13} />Só leitura</span> : <>
+            <button className="btn g i" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" disabled={!passado.current.length} onClick={voltar}><Icon name="undo" size={15} /></button>
+            <button className="btn g i" aria-label="Refazer" title="Refazer (Ctrl+Y)" disabled={!futuro.current.length} onClick={refazer}><Icon name="redo" size={15} /></button></>}
+          {!soVer && aba !== 'orcamento' && !vazia && <button className="btn cs-img" aria-label="Pôr imagem no quadro" title={aba === 'planta' ? 'Põe a planta no quadro como imagem' : 'Põe o 3D no quadro como imagem'} onClick={imagem}><Icon name="img" size={14} /><span className="lbl">Pôr no quadro</span></button>}
+          <button className="btn g i" aria-label="Fechar o projeto" title="Fechar" onClick={fechar}><Icon name="x" /></button>
         </div>
       </div>
       <div className="cs-corpo">
-        {comPlanta && <nav className="cs-ferr" aria-label="Ferramentas">{FERRAMENTAS.map((f) => <button key={f.id} className={ferr === f.id ? 'on' : ''} aria-pressed={ferr === f.id} title={`${f.t} (${f.tecla})`} onClick={() => usar(f.id)}><Icon name={f.icon} size={18} /><span>{f.t}</span></button>)}</nav>}
+        {comPlanta && !soVer && <nav className="cs-ferr" aria-label="Ferramentas">{FERRAMENTAS.map((f) => <button key={f.id} className={ferr === f.id ? 'on' : ''} aria-pressed={ferr === f.id} title={`${f.t} (${f.tecla})`} onClick={() => usar(f.id)}><Icon name={f.icon} size={18} /><span>{f.t}</span></button>)}</nav>}
         <main className="cs-palco">
           {comPlanta && <div className="cs-meia">
-            <Prancheta casa={casa} ni={ni} ferr={ferr} op={op} sel={sel} mostra={{ ...mostra, estrutura: mostra.estrutura || ferr === 'pilar', telhado: mostra.telhado || ferr === 'telhado' }} custo={custo} controle={prancheta} delta={rasc ? sinal(oV.total - o.total) : undefined} onRascunho={setRasc} onSel={escolher} onCasa={aplicar} onDica={setDica} />
+            <Prancheta casa={casa} ni={ni} ferr={ferr} op={op} sel={sel} soVer={soVer} mostra={{ ...mostra, estrutura: mostra.estrutura || ferr === 'pilar', telhado: mostra.telhado || ferr === 'telhado' }} custo={custo} controle={prancheta} delta={rasc ? sinal(oV.total - o.total) : undefined} onRascunho={setRasc} onSel={escolher} onCasa={aplicar} onDica={setDica} />
             <div className="cs-opbar">
               {(ferr === 'parede' || ferr === 'comodo') && <Select label="Tipo de parede" value={op.parede} options={ops<TipoParede>(PAREDES)} onChange={(parede) => setOp({ ...op, parede })} minWidth={230} />}
               {ferr === 'porta' && <Select label="Modelo de porta" value={op.porta} options={ops<ModeloPorta>(PORTAS)} onChange={(porta) => setOp({ ...op, porta })} minWidth={230} />}
@@ -206,7 +307,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, doQuadro, onCh
               {ferr === 'pilar' && <button className="btn sm" onClick={() => aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? sugerirEstrutura(x) : x)) })}>Sugerir pilares e vigas</button>}
               {(ferr === 'porta' || ferr === 'janela') && <button className="btn sm" onClick={() => aplicar(abrirAutomatico(casa))}>Pôr as que faltam</button>}
               {ferr === 'movel' && <button className="btn sm" onClick={() => aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? mobiliar(casa, ni) : x)) })}>Mobiliar tudo</button>}
-              <span className="cs-dica" role="status">{dicaDe(dica || F.dica)}</span>
+              <span className="cs-dica" role="status">{dicaDe(dica || (!soVer ? (acharPeca(casa, sel)?.lista === 'comodos' ? 'Arraste para levar o cômodo inteiro. R gira.' : F.dica) : vazia ? 'Nada desenhado ainda.' : 'Clique numa peça para ver o custo.'))}</span>
             </div>
             {!estreito && mapa && <div className="cs-leg"><span>Custa menos</span><i /><span>Custa mais</span></div>}
           </div>}
@@ -220,11 +321,11 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, doQuadro, onCh
               <label className="bs-time" title="Hora do dia"><Icon name="sun" size={14} /><input type="range" min={6} max={20} step={0.5} value={horaDia} onChange={(e) => setHora(Number(e.target.value))} aria-label="Hora do dia" /><span className="mono">{hora(horaDia)}</span></label>
             </div>
           </div>}
-          {aba === 'orcamento' && <Orcamento casa={casa} foco={foco} onCasa={aplicar} onSel={(id) => { escolher(id); mudaAba('planta'); setPainel(true); }} onInserir={planilha} onCsv={() => baixar(orcamentoCSV(casa), `orcamento-${arquivo(casa.title)}.csv`)} onPrecosBaixar={() => baixar(precosCSV(casa), 'tabela-de-precos.csv')} onPrecosLer={lerPrecos} onCotacao={cotacao} />}
+          {aba === 'orcamento' && <fieldset className="cs-trava" disabled={soVer}><Orcamento casa={casa} foco={foco} onCasa={aplicar} onSel={(id) => { escolher(id); mudaAba('planta'); setPainel(true); }} onInserir={planilha} onCsv={() => baixar(orcamentoCSV(casa), `orcamento-${arquivo(casa.title)}.csv`)} onPrecosBaixar={() => baixar(precosCSV(casa), 'tabela-de-precos.csv')} onPrecosLer={lerPrecos} onCotacao={cotacao} /></fieldset>}
           {aba !== 'orcamento' && <div className="cs-niveis" role="group" aria-label="Pavimentos">
             {[...casa.niveis].map((x, i) => ({ x, i })).reverse().map(({ x, i }) => <button key={x.id} className={i === ni ? 'on' : ''} aria-pressed={i === ni} onClick={() => { setNi(i); setSel(null); }}>{x.nome}</button>)}
-            {!vazia && casa.niveis.length < 6 && <button className="mais" title="Novo pavimento em cima" onClick={() => { const k = casa.niveis.length; aplicar(novoPavimento(casa)); setNi(k); setSel(null); }}><Icon name="plus" size={13} />Pavimento</button>}
-            {casa.niveis.length > 1 && ni === casa.niveis.length - 1 && <button className="mais" title={`Tirar ${n.nome}`} aria-label={`Tirar ${n.nome}`} onClick={() => { aplicar({ ...casa, niveis: casa.niveis.slice(0, -1) }); setNi(ni - 1); setSel(null); say(`${n.nome} saiu. Ctrl+Z traz de volta.`); }}><Icon name="trash" size={13} />Tirar</button>}
+            {!soVer && !vazia && casa.niveis.length < 6 && <button className="mais" title="Novo pavimento em cima" onClick={() => { const k = casa.niveis.length; aplicar(novoPavimento(casa)); setNi(k); setSel(null); }}><Icon name="plus" size={13} />Pavimento</button>}
+            {!soVer && casa.niveis.length > 1 && ni === casa.niveis.length - 1 && <button className="mais" title={`Tirar ${n.nome}`} aria-label={`Tirar ${n.nome}`} onClick={() => { aplicar(removerPavimento(casa)); setNi(ni - 1); setSel(null); say(`${n.nome} saiu. Ctrl+Z traz de volta.`); }}><Icon name="trash" size={13} />Tirar</button>}
             {comPlanta && <button className={`mais${cam ? ' on' : ''}`} aria-expanded={cam} onClick={() => setCam((v) => !v)}><Icon name="camadas" size={13} />Mostrar</button>}
             {comPlanta && cam && <div className="cs-camadas">{([['moveis', 'Móveis'], ['nomes', 'Nomes'], ['cotas', 'Cotas'], ['estrutura', 'Pilares e vigas'], ['telhado', 'Telhado'], ['abaixo', 'Pavimento de baixo']] as const).map(([k, t]) => <button key={k} className={`sp-tg${mostra[k] ? ' on' : ''}`} role="switch" aria-checked={!!mostra[k]} onClick={() => setMostra((m) => ({ ...m, [k]: !m[k] }))}><i />{t}</button>)}<button className={`sp-tg${mapa ? ' on' : ''}`} role="switch" aria-checked={mapa} onClick={() => setMapa((v) => !v)}><i />Mapa de custo</button></div>}
           </div>}
@@ -232,11 +333,12 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, doQuadro, onCh
         </main>
         {!comeco && aba !== 'orcamento' && <aside className="cs-painel" aria-label="Custo e medidas">
           <button className="cs-puxa" aria-expanded={painel} onClick={() => setPainel((v) => !v)}><span>Total da obra</span><b>{money(casa, oV.total, 0)}</b>{diferenca}<Icon name="chev-d" size={15} /></button>
-          <div className="cs-obra" aria-live="polite"><span>Total da obra</span><b>{money(casa, oV.total, 0)}</b>{diferenca}</div>
-          <div className="cs-painel-c">
-            {catalogo ? <Catalogo casa={casa} ferr={ferr} op={op} onOp={setOp} onPegar={pegar} /> : sel ? <PainelPeca casa={viva} id={sel} onCasa={aplicar} onApagar={apagar} onSel={escolher} onDuplicar={duplicar} onTelhadoTodo={(t) => { const a = acharPeca(casa, t.id); telhadoTodo(t, a?.ni); }} />
-              : <PainelResumo casa={viva} ni={ni} onCasa={aplicar} onAviso={resolver} onEtapa={(e) => { setFoco(e); mudaAba('orcamento'); }} onOrcamento={() => mudaAba('orcamento')} onTelhadoTodo={(tipo) => telhadoTodo({ tipo })} />}
-            {!sel && !catalogo && !vazia && <button className="btn sm cs-trocar" onClick={() => setComeco(true)}>Começar de outro modelo</button>}
+          <div className={`cs-obra${!sel && !catalogo ? ' repete' : ''}`} aria-live="polite"><span>Total da obra</span><b>{money(casa, oV.total, 0)}</b>{diferenca}</div>
+          <div className="cs-painel-c" ref={rolagem}>
+            {soVer && sel && <button className="btn g sm cs-volta" onClick={() => setSel(null)}><Icon name="chev-l" size={14} />Voltar ao resumo</button>}
+            <fieldset className="cs-trava" disabled={soVer}>{catalogo ? <Catalogo casa={casa} ni={ni} ferr={ferr} op={op} onOp={setOp} onPegar={pegar} onPronto={(t) => { if (!levou.current) comPronto(t); }} /> : sel ? <PainelPeca casa={viva} id={sel} onCasa={aplicar} onApagar={apagar} onSel={escolher} onDuplicar={duplicar} onGirar={girar} onTelhadoTodo={(t) => { const a = acharPeca(casa, t.id); telhadoTodo(t, a?.ni); }} />
+              : <PainelResumo casa={viva} ni={ni} diferenca={diferenca} onCasa={aplicar} onAviso={resolver} onEtapa={(e) => { setFoco(e); mudaAba('orcamento'); }} onOrcamento={() => mudaAba('orcamento')} onTelhadoTodo={(tipo) => telhadoTodo({ tipo })} />}</fieldset>
+            {!soVer && !sel && !catalogo && !vazia && <button className="btn sm cs-trocar" onClick={() => setComeco(true)}>Começar de outro modelo</button>}
           </div>
         </aside>}
       </div>

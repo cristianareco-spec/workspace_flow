@@ -164,6 +164,8 @@ const MATERIAL = new Set(['doc', 'image', 'media', 'link', 'checklist', 'note'])
 const EDIT_ON_CREATE = new Set<string>(['note', 'text', 'shape', 'step', 'decision', 'card', 'hub', 'group', 'table', 'pin', 'app', 'widget', 'room']);
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+/** Janelas que tampam o quadro inteiro (card do pipe, projeto de casa): com uma aberta, tecla nenhuma é do quadro. */
+const POR_CIMA = '.ppm-fundo, .v3d.cs';
 
 function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | null }) {
   const space = useTrama((s) => s.spaces.find((x) => x.id === spaceId));
@@ -258,7 +260,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      if (document.querySelector('.ppm-fundo')) return;
+      if (document.querySelector(POR_CIMA)) return;
       if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Digit3') { e.preventDefault(); setView3d(true); }
     };
     window.addEventListener('trama:view3d', open3d);
@@ -499,8 +501,11 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     return () => window.removeEventListener('trama:pipejanela', on);
   }, []);
   useEffect(() => { if (janela && janela.k !== 'importar' && !nodes.some((n) => n.id === janela.id)) setJanela(null); }, [janela, nodes]);
-  // card apagado ou desfeito com o pop-up aberto: o pop-up fecha de vez (não volta sozinho num refazer)
-  useEffect(() => { if (cardAberto && !nodes.some((n) => n.id === cardAberto)) setCardAberto(null); }, [cardAberto, nodes]);
+  // card apagado ou desfeito com o pop-up (ou o projeto de casa) aberto: fecha de vez, não volta sozinho num refazer
+  useEffect(() => {
+    if (cardAberto && !nodes.some((n) => n.id === cardAberto)) setCardAberto(null);
+    if (casaAberta && !nodes.some((n) => n.id === casaAberta.id)) setCasaAberta(null);
+  }, [cardAberto, casaAberta, nodes]);
   /** A fase cresce para caber os cards (nunca encolhe sozinha). */
   /** Faltam campos para entrar: avisa o que falta e abre o card para preencher. */
   const bloqueado = (b: { card: string; titulo: string; fase: string; faltam: string[] }) => {
@@ -1369,7 +1374,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      if (isTyping(e.target) || focus || view !== 'mapa') return;
+      if (isTyping(e.target) || focus || view !== 'mapa' || document.querySelector('.v3d.cs')) return;
       const files = Array.from(e.clipboardData?.files ?? []);
       const text = e.clipboardData?.getData('text/plain') ?? '';
       if (!files.length && !text) return;
@@ -1388,7 +1393,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       ingest(files, files.length ? [] : [text]);
     };
     const onCopy = (e: ClipboardEvent) => {
-      if (isTyping(e.target) || focus || view !== 'mapa') return;
+      if (isTyping(e.target) || focus || view !== 'mapa' || document.querySelector('.v3d.cs')) return;
       const ids = comCardsDasFases(live.current.nodes, new Set(live.current.nodes.filter((n) => n.selected && n.type !== 'phase').map((n) => n.id)));
       if (!ids.size || window.getSelection()?.toString()) return;
       // pai copiado junto: o filho guarda o pai e a posição dentro dele; sem o pai: posição no quadro
@@ -1582,8 +1587,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   useEffect(() => {
     const keys: Record<string, Tool> = { v: 'v', h: 'h', e: 'e', d: 'd', n: 'n', t: 't', r: 'r', a: 'a', l: 'l', p: 'p', x: 'x', k: 'k', f: 'f', c: 'c' };
     const down = (e: KeyboardEvent) => {
-      // pop-up do card aberto: nenhuma tecla vale para o quadro
-      if (isTyping(e.target) || useLiveView.getState().open || document.querySelector('.ppm-fundo')) return;
+      // pop-up do card ou projeto de casa aberto: nenhuma tecla vale para o quadro
+      if (isTyping(e.target) || useLiveView.getState().open || document.querySelector(POR_CIMA)) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); return; }
       // Terminal selecionado: o que a pessoa digita vai para o terminal, não vira atalho nem nota (0.27).
@@ -1901,7 +1906,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           selectionMode={SelectionMode.Partial}
           nodesDraggable={!pan && !readOnly && tool !== 'c'}
           nodesConnectable={!readOnly}
-          deleteKeyCode={readOnly || cardAberto || janela ? null : ['Backspace', 'Delete']}
+          deleteKeyCode={readOnly || cardAberto || janela || casaAberta ? null : ['Backspace', 'Delete']}
           multiSelectionKeyCode="Shift"
           connectionLineStyle={{ stroke: 'var(--accent-line)', strokeWidth: 1.5 }}
         >
@@ -2168,6 +2173,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           {view3d && (
             <View3D nodes={nodes} onClose={() => setView3d(false)} onUpdate={update}
               onCasa={() => {
+                if (readOnly) { say('Quem só lê não cria projeto no quadro', false); return; }
                 const c = casaDoQuadro(nodes, nodes.find((n) => n.type === 'room') ? 'Projeto da planta' : undefined); if (!c) return;
                 const all = live.current.nodes.map((n) => { const a = rf.getInternalNode(n.id)?.internals.positionAbsolute ?? n.position; return { x: a.x + (n.measured?.width ?? n.width ?? 200), y: a.y }; });
                 const n = makeNode('casa', { x: Math.max(...all.map((p) => p.x)) + 120, y: Math.min(...all.map((p) => p.y)) }, { ...c });
@@ -2229,11 +2235,14 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             const quiet = (patch: Partial<Casa>) => setNodes((ns) => ns.map((n) => (n.id === cn.id ? { ...n, data: { ...n.data, ...patch } } : n)));
             const aoLado = () => { const a = rf.getInternalNode(cn.id)?.internals.positionAbsolute ?? cn.position; return { x: a.x + (cn.measured?.width ?? cn.width ?? CASA_SIZE.width) + 80, y: a.y }; };
             return (
-              <CasaStudio key={cn.id} data={cn.data as Partial<Casa>} abaInicial={casaAberta.aba} escuro={document.documentElement.dataset.theme === 'dark'} doQuadro={() => casaDoQuadro(nodes, (cn.data as Casa).title)} say={(t) => say(t, false)}
+              <CasaStudio key={cn.id} data={cn.data as Partial<Casa>} abaInicial={casaAberta.aba} escuro={document.documentElement.dataset.theme === 'dark'} soVer={readOnly} doQuadro={() => casaDoQuadro(nodes, (cn.data as Casa).title)} say={(t) => say(t, false)}
                 onChange={quiet}
                 onClose={async (foto) => {
                   setCasaAberta(null);
-                  if (foto) { const url = await storeFile(await (await fetch(foto)).blob(), 'casa-3d.png'); quiet({ preview: url }); }
+                  if (!foto) return;
+                  // Guardar demora: se a casa mudou nesse meio tempo, a foto já não é dela.
+                  const url = await storeFile(await (await fetch(foto)).blob(), 'casa-3d.png');
+                  setNodes((ns) => ns.map((n) => (n.id === cn.id && n.data === cn.data ? { ...n, data: { ...n.data, preview: url } } : n)));
                 }}
                 onImagem={async (png, title) => {
                   const url = await storeFile(await (await fetch(png)).blob(), 'casa.png'), n = makeNode('image', aoLado(), { title, url });

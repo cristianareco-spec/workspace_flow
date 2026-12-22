@@ -202,7 +202,7 @@ const AMB = [
 
 /* Telhado, pilares e vigas acompanham a parede que se mexe */
 {
-  const { MODELOS_CASA } = await import('../src/data/casaModelos.ts'), { acompanhar, noTrecho } = C;
+  const { MODELOS_CASA } = await import('../src/data/casaModelos.ts'), { acompanhar, dist, noTrecho } = C;
   const tres = MODELOS_CASA.find((m) => m.id === 'tres').faz(), n = tres.niveis[0], X = Math.max(...n.paredes.map((p) => p.a[0])), dir = n.paredes.find((p) => p.a[0] === X && p.b[0] === X);
   const muda = (c, ni, m) => acompanhar(c, { ...c, niveis: c.niveis.map((x, i) => (i === ni ? m : x)) }), borda = (ts) => Math.max(...ts.map((t) => t.x + t.w));
   const larga = muda(tres, 0, moverParede(n, dir.id, [1.2, 0])), m = larga.niveis[0];
@@ -210,7 +210,7 @@ const AMB = [
   t('telhado que acompanha mantém formato, telha e identidade', m.telhados.every((x) => x.tipo === n.telhados[0].tipo && x.telha === n.telhados[0].telha && x.beiral === n.telhados[0].beiral) && m.telhados.some((x) => n.telhados.some((y) => y.id === x.id)));
   t('nenhum pilar fica para trás', !m.pilares.some((p) => Math.abs(p.p[0] - X) < 0.05 && !m.paredes.some((w) => noTrecho(p.p, w.a, w.b).d < 0.1)) && m.pilares.filter((p) => perto(p.p[0], X + 1.2, 0.02)).length === n.pilares.filter((p) => perto(p.p[0], X, 0.02)).length, m.pilares.map((p) => p.p));
   t('a viga estica junto', m.vigas.every((v) => [v.a, v.b].every((p) => m.paredes.some((w) => noTrecho(p, w.a, w.b).d < 0.1))));
-  const sem = { ...tres, niveis: [{ ...n, pilares: n.pilares.slice(1) }] }; t('pilar apagado não volta', muda(sem, 0, moverParede(n, dir.id, [1.2, 0])).niveis[0].pilares.length <= n.pilares.length && acompanhar(sem, { ...sem, niveis: [{ ...moverParede(sem.niveis[0], dir.id, [1.2, 0]) }] }).niveis[0].pilares.length === n.pilares.length - 1);
+  const sem = { ...tres, niveis: [{ ...n, pilares: n.pilares.slice(1) }] }, sumiu = muda(sem, 0, moverParede(sem.niveis[0], dir.id, [1.2, 0])).niveis[0].pilares; t('pilar apagado não volta', muda(sem, 0, moverParede(n, dir.id, [1.2, 0])).niveis[0].pilares.length <= n.pilares.length && sumiu.length === m.pilares.length - 1 && !sumiu.some((p) => dist(p.p, n.pilares[0].p) < 0.3), [sumiu.length, m.pilares.length]);
   // telhado mexido à mão: não é refeito, só a borda que está em cima da parede anda
   const t0 = n.telhados.find((x) => perto(x.x + x.w, borda(n.telhados))), mao = { ...tres, niveis: [{ ...n, telhados: n.telhados.map((x) => (x === t0 ? { ...x, x: x.x + 0.5, w: x.w - 0.5 } : x)) }] };
   const m2 = muda(mao, 0, moverParede(mao.niveis[0], dir.id, [1, 0])).niveis[0], t2 = m2.telhados.find((x) => x.id === t0.id); t('telhado ajustado à mão só anda na borda', t2 && perto(t2.x, t0.x + 0.5) && perto(t2.x + t2.w, borda(n.telhados) + 1, 0.02), t2);
@@ -220,6 +220,211 @@ const AMB = [
   const s1 = muda(sob, 0, moverParede(s0, d0.id, [2, 0])); t('no sobrado, o pedaço que saiu de baixo ganha cobertura e o de cima não muda', s1.niveis[0].telhados.length > s0.telhados.length && s1.niveis[1] === sob.niveis[1], [s0.telhados.length, s1.niveis[0].telhados.length]);
   t('mudança que não mexe em parede devolve a mesma casa', acompanhar(tres, tres) === tres);
 }
+
+/* ===== Editar sem desmontar a casa ===== */
+const K = await import('../src/data/casaCusto.ts'), { MODELOS_CASA } = await import('../src/data/casaModelos.ts');
+const { acompanhar, ambientes, analisar, compDe, dentroDe, dist, medirParede, moverCanto, mudarPeca, novoId, removerPavimento, TELHADOS } = C;
+const bloco = (nome, f) => { try { f(); } catch (e) { erros.push(`${nome}: ${e.message}`); } };
+const copia = (o) => JSON.parse(JSON.stringify(o)), igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const pronta = (id) => normCasa(MODELOS_CASA.find((m) => m.id === id).faz()), comUm = (n) => ({ ...novaCasa(), niveis: [n] }), total = (h) => K.orcar(h).total, etapa = (h, e) => K.orcar(h).etapas.find((x) => x.etapa === e)?.total ?? 0;
+const troca = (h, m, ni = 0) => acompanhar(h, { ...h, niveis: h.niveis.map((x, i) => (i === ni ? m : x)) });
+const entre = (n, a, b) => n.paredes.find((p) => (dist(p.a, a) < 0.01 && dist(p.b, b) < 0.01) || (dist(p.a, b) < 0.01 && dist(p.b, a) < 0.01));
+const noEsquadro = (p) => perto(p.a[0], p.b[0], 0.0015) || perto(p.a[1], p.b[1], 0.0015), pontas = (n) => n.paredes.map((p) => [p.a, p.b]), nomes = (n) => ambientes(n).map((a) => a.c.nome);
+/** Todos os cômodos de antes continuam lá, e nenhum novo apareceu. */
+const mesmos = (n, m) => { const a = new Set(ambientes(n).map((x) => x.c.id)), b = ambientes(m); return b.length === a.size && b.every((x) => a.has(x.c.id)); };
+const separadas = (n) => n.aberturas.every((a, i) => n.aberturas.every((b, k) => k <= i || a.parede !== b.parede || Math.abs(a.pos - b.pos) >= (a.w + b.w) / 2 - 0.0121));
+
+/* 18. Digitar o comprimento estica a parede e leva o que está preso na ponta, reto */
+bloco('comprimento', () => {
+  const dois = pronta('dois'), n = dois.niveis[0], fundo = entre(n, [0, 0], [7.7, 0]).id, lado = entre(n, [7.7, 0], [7.7, 8.1]).id, m = medirParede(n, fundo, 8.7), digitado = troca(dois, m), puxado = troca(dois, moverParede(n, lado, [1, 0]));
+  t('digitar 8,70 no fundo mantém os 8 cômodos', nomes(n).length === 8 && mesmos(n, m), nomes(m));
+  t('a parede fica com a medida pedida', perto(compDe(m.paredes.find((p) => p.id === fundo)), 8.7, 0.001));
+  t('digitar 8,70 custa o mesmo que puxar a lateral 1 m', perto(total(digitado), total(puxado), total(puxado) * 0.005) && total(digitado) > total(dois) * 1.05, [dois, digitado, puxado].map(total));
+  t('digitar o comprimento não entorta nada', m.paredes.every(noEsquadro), m.paredes.filter((p) => !noEsquadro(p)));
+  t('digitar uma medida menor também mantém os cômodos', mesmos(n, medirParede(n, fundo, 7.2)) && medirParede(n, fundo, 7.2).paredes.every(noEsquadro));
+  const r = medirParede(sincronizar(nivel(ret(4, 3))), 'n', 5);
+  t('retângulo 4×3 com 5 no comprimento vira 5×3', igual(pontas(r), [[[0, 0], [5, 0]], [[5, 0], [5, 3]], [[5, 3], [0, 3]], [[0, 3], [0, 0]]]), pontas(r));
+  const partida = sincronizar(nivel([P('n', [0, 0], [4, 0]), P('l1', [4, 0], [4, 3]), P('l2', [4, 3], [4, 6]), P('s', [4, 6], [0, 6]), P('o', [0, 6], [0, 0]), P('m', [0, 3], [4, 3], 'bloco9')])), q = medirParede(partida, 'n', 5);
+  t('fachada em dois pedaços anda inteira, sem degrau', mesmos(partida, q) && q.paredes.length === 6 && ['l1', 'l2'].every((id) => { const p = q.paredes.find((x) => x.id === id); return perto(p.a[0], 5) && perto(p.b[0], 5); }), pontas(q));
+  const so = medirParede(nivel([P('a', [0, 0], [3, 0])]), 'a', 4), linha = medirParede(sincronizar(nivel([P('a', [0, 0], [3, 0]), P('b', [3, 0], [6, 0]), P('c', [6, 0], [6, 4]), P('d', [6, 4], [0, 4]), P('e', [0, 4], [0, 0])])), 'a', 4);
+  t('ponta livre: só ela anda', igual(pontas(so), [[[0, 0], [4, 0]]]), pontas(so));
+  t('emendada em linha reta: a vizinha cede o lugar', igual(pontas(linha).slice(0, 2), [[[0, 0], [4, 0]], [[4, 0], [6, 0]]]) && comodosDe(linha.paredes).length === 1, pontas(linha));
+});
+/* 19. Entortar um canto (com Shift): quem encostava nas paredes que giraram continua encostado */
+bloco('entortar', () => {
+  const n = pronta('dois').niveis[0], m = moverPonto(n, [0, 0], [-0.3, -0.3]);
+  t('canto entortado não abre os outros cômodos', mesmos(n, m), nomes(m));
+  const te = sincronizar(nivel([...ret(6, 4), P('m', [3, 0], [3, 4], 'bloco9')])), g = moverPonto(te, [6, 0], [6, -1]), x = g.paredes.find((p) => p.id === 'm');
+  t('quem encosta no meio corre na própria direção até a parede girada', perto(x.a[0], 3, 0.001) && perto(x.a[1], -0.5, 0.001) && mesmos(te, g), x);
+  t('a ponta puxada pode se soltar', comodosDe(moverPonto(te, [3, 4], [3, 2]).paredes).length === 1);
+});
+/* 20. Puxar o canto sem Shift: as paredes continuam retas */
+bloco('canto', () => {
+  const r = moverCanto(sincronizar(nivel(ret(4, 3))), [4, 3], [5, 3.5]);
+  t('canto de 4×3 puxado por 1 e 0,5 vira 5×3,5', igual(pontas(r), [[[0, 0], [5, 0]], [[5, 0], [5, 3.5]], [[5, 3.5], [0, 3.5]], [[0, 3.5], [0, 0]]]), pontas(r));
+  const ruins = [];
+  for (const mod of MODELOS_CASA) for (const n of pronta(mod.id).niveis) for (const e of n.paredes.flatMap((p) => [p.a, p.b])) {
+    const aqui = n.paredes.filter((p) => dist(p.a, e) < 0.08 || dist(p.b, e) < 0.08); if (!aqui.some((p) => perto(p.a[0], p.b[0], 0.002)) || !aqui.some((p) => perto(p.a[1], p.b[1], 0.002))) continue;
+    for (const [x, y] of [[0.3, 0.3], [0.3, -0.3], [-0.3, 0.3], [-0.3, -0.3]]) { const m = moverCanto(n, e, [e[0] + x, e[1] + y]); if (!mesmos(n, m) || !m.paredes.every(noEsquadro)) ruins.push([mod.id, e, x, y]); }
+  }
+  t('nas casas prontas nenhum canto puxado abre nem entorta cômodo', !ruins.length, ruins.slice(0, 4));
+  const te = sincronizar(nivel([...ret(6, 4), P('m', [3, 0], [3, 4], 'bloco9')])), tri = sincronizar(nivel([P('a', [0, 0], [4, 0]), P('b', [4, 0], [2, 3]), P('c', [2, 3], [0, 0])]));
+  t('ponta única ou fora do esquadro: igual a entortar', [[te, [3, 4], [3, 2]], [tri, [4, 0], [5, 1]]].every(([n, a, b]) => igual(moverCanto(n, a, b).paredes, moverPonto(n, a, b).paredes)));
+});
+/* 21. Mover parede não deixa buraco, nem de uma vez nem aos poucos */
+bloco('vãos', () => {
+  const dois = pronta('dois'), n = dois.niveis[0], f = troca(dois, moverParede(n, entre(n, [0, 0], [0, 8.1]).id, [-0.5, 0])), v = entre(f.niveis[0], [0, 8.1], [0, 9.7]) ?? entre(f.niveis[0], [-0.5, 8.1], [0, 9.7]), g = troca(f, moverParede(f.niveis[0], v.id, [-0.8, 0]));
+  t('fachada e depois a varanda para fora: a varanda fica', mesmos(n, g.niveis[0]), nomes(g.niveis[0]));
+  t('e o custo só sobe', total(dois) < total(f) && total(f) < total(g), [dois, f, g].map(total));
+  const ele = pronta('ele'), w = entre(ele.niveis[0], [5.2, 0], [5.2, 8.8]).id, vai = (h, d) => troca(h, moverParede(h.niveis[0], w, [d, 0])), a = vai(vai(ele, 0.05), 0.4), b = vai(ele, 0.45);
+  t('5 cm e depois 40 cm é o mesmo que 45 cm', mesmos(ele.niveis[0], a.niveis[0]) && mesmos(ele.niveis[0], b.niveis[0]) && perto(total(a), total(b), total(b) * 0.001), [ele, a, b].map(total));
+  const ruins = [];
+  for (const mod of MODELOS_CASA) for (const n of pronta(mod.id).niveis) for (const w of n.paredes) for (const s of [0.01, -0.01]) {
+    const L = compDe(w), d = [(-(w.b[1] - w.a[1]) / L) * s, ((w.b[0] - w.a[0]) / L) * s]; let m = n;
+    for (let i = 0; i < 12; i++) m = moverParede(m, w.id, d); const la = m; for (let i = 0; i < 12; i++) m = moverParede(m, w.id, [-d[0], -d[1]]);
+    if (!mesmos(n, la) || !mesmos(n, m) || m.paredes.length !== n.paredes.length || !igual(pontas(m), pontas(n))) ruins.push([mod.id, w.a, w.b, s, nomes(la).length, m.paredes.length - n.paredes.length]);
+  }
+  t('12 passos de 1 cm e a volta: mesmos cômodos, mesmas paredes', !ruins.length, ruins.slice(0, 4));
+});
+/* 22. A estrutura sugerida acompanha parede nova e parede apagada */
+bloco('estrutura', () => {
+  let h = pronta('kitnet'); for (const p of h.niveis[0].paredes) h = troca(h, apagarPeca(h.niveis[0], p.id));
+  t('sem parede não sobra pilar, viga nem custo', total(h) === 0 && !h.niveis[0].pilares.length && !h.niveis[0].vigas.length, [total(h), h.niveis[0].pilares.length, h.niveis[0].vigas.length]);
+  const dois = pronta('dois'), n = dois.niveis[0], com = troca(dois, inserirRetangulo(n, [7.7, 0], [11.7, 3.2])), m = com.niveis[0], sug = sugerirEstrutura({ ...m, pilares: [], vigas: [] }), onde = (x) => x.pilares.map((p) => p.p.join()).sort().join('|');
+  t('quarto novo entra na estrutura sugerida', onde(m) === onde(sug) && m.vigas.length === sug.vigas.length && etapa(com, 'Estrutura') > etapa(dois, 'Estrutura'), [n, m, sug].map((x) => [x.pilares.length, x.vigas.length]));
+  t('as peças que já estavam lá são as mesmas', n.pilares.filter((p) => m.pilares.some((q) => q.id === p.id)).length >= n.pilares.length - 1);
+  let sem = com; for (const p of m.paredes.filter((x) => !n.paredes.some((y) => y.id === x.id))) sem = troca(sem, apagarPeca(sem.niveis[0], p.id));
+  t('tirar o quarto devolve o total', perto(total(sem), total(dois), 1), [dois, sem].map(total));
+  t('acompanhar duas vezes dá o mesmo', acompanhar(dois, com) === com || igual(acompanhar(dois, com), com));
+  // o que a pessoa apagou ou fez à mão
+  const canto = n.pilares.find((p) => dist(p.p, [0, 0]) < 0.3), viga = n.vigas[0], base = { ...dois, niveis: [{ ...n, pilares: [...n.pilares.filter((p) => p !== canto), { id: 'mao', p: [2, 6.8], w: 0.2, d: 0.2 }], vigas: n.vigas.slice(1) }] }, r = troca(base, inserirRetangulo(base.niveis[0], [7.7, 0], [11.7, 3.2])).niveis[0];
+  t('pilar e viga apagados não voltam, e o feito à mão fica', r.pilares.length === m.pilares.length && !r.pilares.some((p) => dist(p.p, canto.p) < 0.3) && r.vigas.length === m.vigas.length - 1 && !r.vigas.some((v) => dist(v.a, viga.a) + dist(v.b, viga.b) < 0.3) && r.pilares.some((p) => p.id === 'mao'), [r.pilares.length, m.pilares.length, r.vigas.length, m.vigas.length]);
+  const nua = { ...dois, niveis: [{ ...n, pilares: [], vigas: [] }] }; t('sem estrutura sugerida nada aparece sozinho', !troca(nua, inserirRetangulo(nua.niveis[0], [7.7, 0], [11.7, 3.2])).niveis[0].pilares.length);
+  t('redesenho que já trouxe os pilares é respeitado', troca(dois, { ...m, pilares: [], vigas: [] }).niveis[0].pilares.length === 0);
+});
+/* 23. Pôr e tirar pavimento */
+bloco('pavimento', () => {
+  for (const mod of MODELOS_CASA) { const h = pronta(mod.id), v = removerPavimento(novoPavimento(h)), v2 = removerPavimento(removerPavimento(novoPavimento(novoPavimento(h)))); t(`${mod.nome}: pôr e tirar pavimento devolve o total`, v.niveis.length === h.niveis.length && perto(total(v), total(h), 1) && perto(total(v2), total(h), 1), [h, v, v2].map(total)); }
+  const dois = pronta('dois'), alta = novoPavimento(dois), [baixo, cima] = alta.niveis;
+  t('a laje de cima sobe e a de baixo vira piso', dois.niveis[0].laje === 'nenhuma' && baixo.laje === 'trelicada' && cima.laje === 'nenhuma' && novoPavimento({ ...dois, niveis: [{ ...dois.niveis[0], laje: 'macica' }] }).niveis.every((n) => n.laje === 'macica'), [baixo.laje, cima.laje]);
+  t('o pavimento novo já nasce com estrutura', cima.pilares.length > 3 && cima.pilares.every((p) => p.auto) && cima.vigas.length > 3);
+  const sob = pronta('sobrado'), t0 = removerPavimento(sob).niveis[0], fora = analisar(t0.paredes).fora; let livre = 0, dentro = 0;
+  for (let x = -1; x < 15; x += 0.2) for (let y = -1; y < 15; y += 0.2) if (fora.some((f) => dentroDe([x, y], f.poly))) { dentro++; if (!t0.telhados.some((r) => x > r.x - 0.03 && x < r.x + r.w + 0.03 && y > r.y - 0.03 && y < r.y + r.d + 0.03)) livre++; }
+  t('sobrado sem o Superior fica todo coberto', dentro > 1000 && !livre, [dentro, livre]);
+  const mao = { ...sob, niveis: [sob.niveis[0], { ...sob.niveis[1], telhados: sob.niveis[1].telhados.map((x, i) => (i ? x : { ...x, w: x.w + 0.7, incl: 12 })) }] }, d = removerPavimento(mao).niveis[0].telhados;
+  t('telhado feito à mão desce como está', mao.niveis[1].telhados.every((x) => d.some((y) => ['x', 'y', 'w', 'd', 'incl', 'tipo', 'telha', 'beiral'].every((k) => x[k] === y[k]))), d);
+  t('um pavimento só: a mesma casa', removerPavimento(dois) === dois);
+});
+/* 24. Cômodo estreito, em anel ou em L, tem nome, área e custo */
+bloco('anel', () => {
+  const casa = inserirRetangulo(nivel([]), [1, 1], [16, 13]), anel = inserirRetangulo(casa, [0, 0], [17, 14], 'aberto'), v = ambientes(anel).find((a) => a.f.furos.length);
+  t('varanda em volta da casa é um cômodo', ambientes(anel).length === 2 && comodosDe(anel.paredes).length === 2 && v && perto(v.f.area, 17 * 14 - 15.15 * 12.15, 0.01), ambientes(anel).map((a) => a.f.area));
+  const h = comUm(mudarPeca(anel, v?.c.id, { nome: 'Varanda', uso: 'varanda' })); t('e entra na conta', total(h) > total(comUm(casa)) * 1.1, [total(comUm(casa)), total(h)]);
+  let z = h; for (let i = 0; i < 4; i++) z = normCasa(copia(z)); t('abrir e fechar o projeto não cria cômodo', z.niveis[0].comodos.length === 2 && perto(total(z), total(h), 0.01), z.niveis[0].comodos.map((c) => c.nome));
+  const feitio = (ps, tipo) => sincronizar(nivel(ps.map((a, i) => P('w' + i, a, ps[(i + 1) % ps.length], tipo))));
+  for (const [nome, ps] of [['L de 1 m', [[0, 0], [12, 0], [12, 1], [1, 1], [1, 12], [0, 12]]], ['L de 40 cm', [[0, 0], [9, 0], [9, 0.4], [0.4, 0.4], [0.4, 9], [0, 9]]], ['U', [[0, 0], [10, 0], [10, 9], [9.4, 9], [9.4, 0.6], [0.6, 0.6], [0.6, 9], [0, 9]]], ['faixa inclinada', [[0, 0], [9, 6], [8.7, 6.45], [-0.3, 0.45]]]])
+    for (const tipo of ['bloco9', 'aberto']) { const n = feitio(ps, tipo), [f] = comodosDe(n.paredes); t(`${nome} (${tipo}): o ponto do cômodo cai dentro dele`, f && dentroDe(f.c, f.poly) && ambientes(n).length === 1 && sincronizar(n) === n, f?.c); }
+  const cola = comodosDe([...ret(6, 3), P('x', [6, 2.35], [6.1, 1], 'aberto'), P('y', [6, 2.4], [6.05, 1.4], 'vidro')]); t('paredes quase uma em cima da outra não criam cômodo fora da casa', cola.length === 1 && perto(cola[0].area, 16.7, 0.2), cola.map((f) => [f.area, f.c]));
+});
+/* 25. Duas paredes no mesmo lugar viram uma */
+bloco('sobrepostas', () => {
+  const n = inserirRetangulo(inserirRetangulo(nivel([]), [0, 0], [4, 3]), [4, 0], [8, 3]), m = moverParede(n, entre(n, [4, 0], [4, 3]).id, [4, 0]), limpo = inserirRetangulo(nivel([]), [0, 0], [8, 3]);
+  t('divisória levada até a fachada é cobrada uma vez', m.paredes.filter((p) => perto(p.a[0], 8) && perto(p.b[0], 8)).length === 1 && perto(total(comUm(m)), total(comUm(limpo)), 1), [m, limpo].map((x) => total(comUm(x))));
+  const jan = (id, parede, pos, w = 1) => ({ id, parede, pos, tipo: 'janela', modelo: 'correr2', w, h: 1, peit: 1.1 }), sobre = (x, y, aberturas = []) => moverParede({ ...nivel([P('x', [0, 0], [6, 0], x), P('y', [2, 1], [4, 1], y)]), aberturas }, 'y', [0, -1]), quem = (k) => k.paredes.map((p) => [p.tipo, Math.min(p.a[0], p.b[0]), Math.max(p.a[0], p.b[0])]).sort((a, b) => a[1] - b[1]);
+  const cx = (k, id) => { const o = k.aberturas.find((a) => a.id === id), p = o && k.paredes.find((q) => q.id === o.parede); return p && p.a[0] + ((p.b[0] - p.a[0]) / compDe(p)) * o.pos; };
+  const grossa = sobre('bloco9', 'bloco14', [jan('j', 'x', 5), jan('k', 'x', 3)]); t('vence a mais grossa e a outra fica com o que sobra', igual(quem(grossa), [['bloco9', 0, 2], ['bloco14', 2, 4], ['bloco9', 4, 6]]), quem(grossa));
+  t('as janelas continuam no mesmo lugar do mundo', perto(cx(grossa, 'j'), 5) && perto(cx(grossa, 'k'), 3), grossa.aberturas);
+  const comprida = sobre('bloco9', 'bloco9', [jan('j', 'y', 1)]); t('no empate vence a mais comprida, e a janela passa para ela', igual(quem(comprida), [['bloco9', 0, 6]]) && perto(cx(comprida, 'j'), 3), [quem(comprida), comprida.aberturas]);
+  t('parede de verdade vence o limite aberto', igual(quem(sobre('aberto', 'drywall')), [['aberto', 0, 2], ['drywall', 2, 4], ['aberto', 4, 6]]) && igual(quem(sobre('drywall', 'aberto')), [['drywall', 0, 6]]));
+});
+/* 26. Portas e janelas não ficam uma em cima da outra */
+bloco('aberturas', () => {
+  const o = (id, tipo, pos, w) => ({ id, parede: 'n', pos, tipo, modelo: tipo === 'porta' ? 'externa' : 'correr2', w, h: tipo === 'porta' ? 2.1 : 1, peit: tipo === 'porta' ? 0 : 1.1 }), n = sincronizar({ ...nivel(ret(6, 3)), aberturas: [o('p', 'porta', 2.2, 0.9), o('j', 'janela', 3.4, 1.2)] });
+  const g = mudarPeca(n, 'p', { w: 2.4 }), de = (m, id) => m.aberturas.find((a) => a.id === id);
+  t('porta alargada fica onde está e a janela dá lugar', separadas(g) && de(g, 'p').w === 2.4 && de(g, 'p').pos === 2.2 && de(g, 'j')?.w === 1.2, g.aberturas);
+  const curta = moverParede(n, 'l', [-2.7, 0]), menor = moverParede(n, 'l', [-4.2, 0]), minima = moverParede(n, 'l', [-5, 0]);
+  t('parede encurtada: as duas cabem lado a lado', separadas(curta) && curta.aberturas.length === 2 && de(curta, 'j').w === 1.2, curta.aberturas);
+  t('sem espaço, a outra encolhe', separadas(menor) && menor.aberturas.length === 2 && menor.aberturas.every((a) => a.w >= 0.4) && menor.aberturas.some((a) => a.w < (a.id === 'p' ? 0.9 : 1.2)), menor.aberturas);
+  t('e se nem assim couber, sai', separadas(minima) && minima.aberturas.length === 1, minima.aberturas);
+  t('casa pronta já está certa: nada muda', MODELOS_CASA.every((m) => { const h = m.faz(); return igual(copia(normCasa(copia(h)).niveis), copia(h.niveis)); }));
+});
+/* 27. Campo vazio não é número */
+bloco('números', () => {
+  const abre = (x) => normCasa({ niveis: [{ paredes: ret(4, 3), h: x }], prices: { bloco14: x, porta: 900 } });
+  for (const x of [null, undefined, '', ' ', true, false, [], {}]) { const h = abre(x); t(`altura ${JSON.stringify(x)} usa o padrão, e o preço é ignorado`, h.niveis[0].h === 2.7 && igual(h.prices, { porta: 900 }), [h.niveis[0].h, h.prices]); }
+  t('número de verdade continua valendo', abre(3.1).niveis[0].h === 3.1 && abre('3.1').niveis[0].h === 3.1 && abre(12).prices.bloco14 === 12);
+});
+/* 28. Móvel encostado anda com a parede */
+bloco('móveis', () => {
+  const n = sincronizar(nivel(ret(6, 5))), mv = (id, tipo, p, w, d, rot = 0) => ({ id, tipo, p, w, d, rot }), topo = (d) => 0.095 + d / 2;
+  const h = comUm({ ...n, moveis: [mv('cama', 'cama', [1.5, topo(2)], 1.6, 2), mv('pia', 'pia', [6 - topo(0.6), 3], 1.6, 0.6, 90), mv('mesa', 'mesa', [3, topo(0.8)], 1.2, 0.8), mv('arvore', 'arvore', [4, topo(1)], 1, 1), mv('longe', 'sofa', [4.5, 2.5], 1.8, 0.9)] });
+  const andou = (id, d) => { const g = troca(h, moverParede(h.niveis[0], id, d)), v = acompanhar(h, g); return { r: g.niveis[0].moveis.flatMap((x, i) => { const p = h.niveis[0].moveis[i].p; return dist(x.p, p) > 1e-6 ? [[x.id, +(x.p[0] - p[0]).toFixed(3), +(x.p[1] - p[1]).toFixed(3)]] : []; }), duas: igual(v, g) }; };
+  const cima = andou('n', [0, -0.6]), dir = andou('l', [1, 0]);
+  t('a cama vai com a parede de trás; mesa, árvore e móvel longe ficam', igual(cima.r, [['cama', 0, -0.6]]), cima.r);
+  t('a pia vai com a parede da direita', igual(dir.r, [['pia', 1, 0]]), dir.r);
+  t('acompanhar duas vezes não anda o dobro', cima.duas && dir.duas);
+});
+/* 29. O telhado não dá salto quando a parede sai do alinhamento */
+bloco('telhado', () => {
+  const planta = (h) => areaTelhado(h.niveis[0].telhados).planta, ele = pronta('ele'), n = ele.niveis[0], w = entre(n, [5.2, 0], [5.2, 8.8]).id, cinco = troca(ele, moverParede(n, w, [0.05, 0]));
+  t('5 cm na parede mudam pouco o telhado', Math.abs(planta(cinco) - planta(ele)) < 1.5, [planta(ele), planta(cinco)]);
+  const dois = pronta('dois'), torta = troca(dois, moverPonto(dois.niveis[0], [7.7, 0], [7.7, -0.05]));
+  t('contorno um pouco torto não vira uma caixa só', torta.niveis[0].telhados.length === dois.niveis[0].telhados.length && Math.abs(planta(torta) - planta(dois)) < 3, [dois, torta].map((h) => [h.niveis[0].telhados.length, planta(h)]));
+});
+/* 30. Sorteio de semente fixa: sequências de edições e, em cada estado, o que nenhuma edição pode quebrar */
+bloco('sorteio', () => {
+  let s = 0; const rnd = () => { s = (s + 0x6D2B79F5) | 0; let x = Math.imul(s ^ (s >>> 15), 1 | s); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  const r05 = (v) => Math.round(v * 20) / 20, um = (xs) => xs[Math.floor(rnd() * xs.length)], falhas = new Map(), conta = {}, nota = (k, ...x) => falhas.set(k, [...(falhas.get(k) ?? []), x]), fez = (k) => { conta[k] = (conta[k] ?? 0) + 1; };
+  const ao = (a, b) => { const L = dist(a, b) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; }, esc = (u, v) => u[0] * v[0] + u[1] * v[1], menos = (a, b) => [a[0] - b[0], a[1] - b[1]], toca = (e, w) => C.noTrecho(e, w.a, w.b).d <= 0.081;
+  /** Pedaço da parede `q` dentro da faixa por onde `w` passa ao andar `d` (com folga de 10 cm). */
+  const varre = (w, d, q) => { const u = ao(w.a, w.b), k = [-u[1], u[0]], K1 = esc(d, k), p = [q.a, q.b].map((e) => menos(e, w.a)).map((e) => [esc(e, u), esc(e, k)]); let t0 = 0, t1 = 1; for (const [i, lo, hi] of [[0, -0.1, compDe(w) + 0.1], [1, Math.min(0, K1) - 0.1, Math.max(0, K1) + 0.1]]) { const a = p[0][i], v = p[1][i] - a; if (Math.abs(v) < 1e-9) { if (a < lo || a > hi) return 0; continue; } const x = (lo - a) / v, y = (hi - a) / v; t0 = Math.max(t0, Math.min(x, y)); t1 = Math.min(t1, Math.max(x, y)); } return Math.max(0, t1 - t0) * compDe(q); };
+  /** As paredes `ws` andam `d` sem passar por cima de outra, sem consumir vizinha e sem espremer cômodo. */
+  const livre = (n, ws, d) => !ws.length || (n.paredes.every((q) => ws.includes(q) || q.tipo === 'muro' || ws.every((w) => { const x = varre(w, d, q), u = ao(w.a, w.b), v = ao(q.a, q.b); return !x || (toca(q.a, w) || toca(q.b, w) ? x < compDe(q) - 0.3 && (x < 0.2 || Math.abs(u[0] * v[1] - u[1] * v[0]) > 0.5) : toca(w.a, q) || toca(w.b, q)); })) && ambientes(n).every(({ f }) => f.area - f.lados.reduce((a, l) => a + (ws.some((w) => w.id === l.parede) ? l.len * Math.hypot(...d) : 0), 0) > 0.4));
+  /** Paredes que o gesto levou inteiras, por deslocamento. */
+  const levou = (n, m) => { const g = new Map(); for (const p of n.paredes) { const q = m.paredes.find((x) => x.id === p.id), u = ao(p.a, p.b), d = q && menos(q.a, p.a), k = q && esc(d, [-u[1], u[0]]); if (q && Math.abs(k) > 0.004 && perto(k, esc(menos(q.b, p.b), [-u[1], u[0]]), 0.002)) { const v = [-u[1] * k, u[0] * k].map((x) => +x.toFixed(2)); g.set(v.join(), [...(g.get(v.join()) ?? []), p]); } } return [...g].map(([v, ws]) => [ws, v.split(',').map(Number)]); };
+  const perdeu = (n, m) => ambientes(n).some((a) => !ambientes(m).some((b) => b.c.id === a.c.id)), retas = (n, m) => m.paredes.every((p) => { const q = n.paredes.find((x) => x.id === p.id); return !q || !noEsquadro(q) || noEsquadro(p); }), tam = (m, id) => compDe(m.paredes.find((p) => p.id === id) ?? { a: [0, 0], b: [0, 0] });
+  const confere = (h, op) => {
+    const o = K.orcar(h), soma = [...o.porPeca.values()].reduce((a, x) => a + x.total, 0), ids = h.niveis.flatMap((n) => ['paredes', 'aberturas', 'comodos', 'pilares', 'vigas', 'moveis', 'telhados'].flatMap((k) => n[k].map((x) => x.id)));
+    if (JSON.stringify([h, o.total]).includes('null')) nota('número inválido', op); if (new Set(ids).size !== ids.length) nota('id repetido', op); if (Math.abs(soma - o.total) > 0.5) nota('soma das peças diferente do total', op, soma, o.total);
+    for (const n of h.niveis) {
+      if (!separadas(n) || n.aberturas.some((a) => { const p = n.paredes.find((x) => x.id === a.parede); return !p || a.pos - a.w / 2 < -0.002 || a.pos + a.w / 2 > compDe(p) + 0.002; })) nota('abertura fora da parede ou sobre outra', op);
+      n.paredes.forEach((p, i) => n.paredes.slice(i + 1).forEach((q) => { const u = ao(p.a, p.b), [x, y] = [q.a, q.b].map((e) => menos(e, p.a)).map((e) => [esc(e, u), Math.abs(e[0] * u[1] - e[1] * u[0])]); if (x[1] < 0.03 && y[1] < 0.03 && Math.min(compDe(p), Math.max(x[0], y[0])) - Math.max(0, Math.min(x[0], y[0])) > 0.1 && !igual([p.tipo, q.tipo].sort(), ['aberto', 'muro'])) nota('parede sobre parede', op, p, q); }));
+      if (ambientes(n).length !== comodosDe(n.paredes).length || sincronizar(n) !== n) nota('cômodo sem nome', op);
+    }
+    let v = h; for (let i = 0; i < 3; i++) v = normCasa(copia(v)); if (!igual(copia(v), copia(h))) nota('abrir o projeto de novo muda alguma coisa', op);
+  };
+  const provas = (h) => {
+    const n = h.niveis[0], w = um(n.paredes), u = ao(w.a, w.b), k = r05(rnd() * 2.4 - 1.2) || 0.05, k1 = r05(k * rnd()), v = (x) => [-u[1] * x, u[0] * x], m = moverParede(n, w.id, v(k)), solta = compDe(w) > 0.3 && livre(n, [w], v(k));
+    if (!retas(n, m)) nota('mover entortou', w, k);
+    if (solta && w.tipo !== 'muro') {
+      fez('mover'); if (perdeu(n, m)) nota('mover perdeu cômodo', w, k, n.paredes);
+      const a = troca(h, m), z = troca(a, moverParede(a.niveis[0], w.id, v(-k))), d2 = troca(h, moverParede(n, w.id, v(k1))), b = troca(d2, moverParede(d2.niveis[0], w.id, v(k - k1))), vaos = (x) => x.niveis[0].aberturas.map((o) => o.w).join();
+      if (vaos(a) === vaos(h)) { fez('volta'); if (!perto(total(z), total(h), total(h) * 0.005) || z.niveis[0].paredes.length !== n.paredes.length) nota('ir e voltar não devolve a casa', w, k, total(h), total(z), h, z, n.paredes); }
+      if (vaos(a) === vaos(b)) { fez('dois passos'); if (!perto(total(a), total(b), total(a) * 0.01)) nota('dois passos diferentes de um', w, k1, k, total(a), total(b), a, b, n.paredes); }
+    }
+    const q = um(n.paredes), L = Math.max(0.5, +(compDe(q) + rnd() * 2 - 0.9).toFixed(2)), r = medirParede(n, q.id, L), g = levou(n, r);
+    if (!retas(n, r)) nota('medir entortou', q, L); if (q.tipo !== 'muro' && compDe(q) > 0.3) { fez('medir'); if (!perto(tam(r, q.id), L, 0.0011)) nota('comprimento diferente do digitado', q, L, tam(r, q.id), n.paredes); }
+    if (g.length && g.every(([ws, d]) => livre(n, ws, d)) && q.tipo !== 'muro') { fez('medir com cômodos'); if (perdeu(n, r)) nota('medir perdeu cômodo', q, L, n.paredes); }
+    const e = um(n.paredes).a, aqui = n.paredes.filter((p) => dist(p.a, e) < 0.081 || dist(p.b, e) < 0.081);
+    if (aqui.every(noEsquadro) && aqui.some((p) => perto(p.a[0], p.b[0], 0.002)) && aqui.some((p) => perto(p.a[1], p.b[1], 0.002))) {
+      const c = moverCanto(n, e, [r05(e[0] + rnd() * 1.6 - 0.8), r05(e[1] + rnd() * 1.6 - 0.8)]), g = levou(n, c); fez('canto'); if (!retas(n, c)) nota('canto entortou', e, n.paredes);
+      if (aqui.every((p) => c.paredes.some((x) => x.id === p.id)) && g.every(([ws, d], i) => livre(n, ws, d) && (!i || g[0][0].every((x) => ws.every((y) => toca(x.a, y) || toca(x.b, y)))))) { fez('canto com cômodos'); if (perdeu(n, c)) nota('canto perdeu cômodo', e, pontas(c), n.paredes); }
+    }
+  };
+  const desenhada = () => { let n = nivel([]); for (let i = 0, x = 0, y = 0; i < 3 + rnd() * 3; i++) { const w = r05(1.5 + rnd() * 4), d = r05(1.5 + rnd() * 4); n = inserirRetangulo(n, [x, y], [r05(x + w), r05(y + d)], um(['bloco14', 'bloco14', 'bloco9', 'drywall', 'aberto'])); if (rnd() < 0.5) x = r05(x + w); else y = r05(y + d); } const h = abrirAutomatico(comUm(n)); return { ...h, niveis: [telhadoAutomatico(sugerirEstrutura(h.niveis[0]), { tipo: um(Object.keys(TELHADOS)) })] }; };
+  let edicoes = 0;
+  for (let i = 0; i < 18; i++) {
+    s = 41000 + i * 97; let h = i < 5 ? pronta(MODELOS_CASA[i].id) : i < 7 ? abrirAutomatico(casaDeComodos(AMB)) : desenhada();
+    for (let j = 0; j < 20 && h.niveis[0].paredes.length; j++) {
+      const n = h.niveis[0], x = rnd(), w = um(n.paredes), u = ao(w.a, w.b), k = r05(rnd() * 2 - 1) || 0.1, e = um([w.a, w.b]), p = [r05(e[0] + rnd() * 1.4 - 0.7), r05(e[1] + rnd() * 1.4 - 0.7)];
+      const [op, m] = x < 0.4 ? ['mover', moverParede(n, w.id, [-u[1] * k, u[0] * k])] : x < 0.55 ? ['medir', medirParede(n, w.id, Math.max(0.3, compDe(w) + k))] : x < 0.7 ? ['canto', moverCanto(n, e, p)] : x < 0.75 ? ['entortar', moverPonto(n, e, p)] : x < 0.83 ? ['cômodo', inserirRetangulo(n, p, [r05(p[0] + 1 + rnd() * 3), r05(p[1] + 1 + rnd() * 3)], um(['bloco14', 'bloco9', 'aberto']))]
+        : x < 0.88 ? ['apagar', apagarPeca(n, w.id)] : x < 0.92 ? ['tipo', mudarPeca(n, w.id, { tipo: um(['bloco14', 'bloco9', 'drywall', 'aberto']) })] : n.aberturas.length ? ['alargar', mudarPeca(n, um(n.aberturas).id, { w: 0.5 + rnd() * 2.5 })] : ['estrutura', sugerirEstrutura(n)];
+      const b = troca(h, m); if (!igual(acompanhar(h, b), b)) nota('acompanhar duas vezes muda', op); h = b; edicoes++; confere(h, op); if (h.niveis[0].paredes.length) provas(h);
+    }
+  }
+  t(`sorteio de ${edicoes} edições sem nenhuma regra quebrada`, !falhas.size, [...falhas].map(([k, x]) => [k, x.length, JSON.stringify(x[0]).slice(0, 1200)]));
+  t('o sorteio provou de verdade', edicoes > 300 && ['mover', 'volta', 'dois passos', 'medir com cômodos', 'canto com cômodos'].every((k) => conta[k] >= 40), [edicoes, conta]);
+});
 
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-dados: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

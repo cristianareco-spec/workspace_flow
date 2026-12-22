@@ -436,10 +436,13 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     if (p.recolhido !== undefined) d.collapsed = !!p.recolhido || undefined;
   } else if (type === 'casa') {
     delete d.color;
-    const q = { ...(p.casa && typeof p.casa === 'object' ? p.casa as Rec : {}), ...(p.titulo ?? p.texto ? { titulo: p.titulo ?? p.texto } : {}) };
-    const nova = casaDeSpec(q, Array.isArray(d.niveis) ? normCasa(d as Partial<Casa>) : undefined);
-    for (const k of Object.keys(d)) if (k === 'preview' || k in nova) delete d[k]; // o desenho mudou: a foto é refeita
-    Object.assign(d, nova);
+    const q = { ...(p.casa && typeof p.casa === 'object' ? p.casa as Rec : {}), ...(p.titulo ?? p.texto ? { titulo: p.titulo ?? p.texto } : {}) }, antes = Array.isArray(d.niveis) ? normCasa(d as Partial<Casa>) : undefined;
+    // Card que só mudou de lugar ou de tamanho: a casa fica como está.
+    if (!antes || Object.keys(q).length) {
+      const nova = casaDeSpec(q, antes), desenho = (c?: Casa) => JSON.stringify([c?.niveis, c?.lote, c?.padrao]);
+      if (desenho(nova) !== desenho(antes)) delete d.preview; // o desenho mudou: a foto é refeita
+      Object.assign(d, nova);
+    }
   } else if (type === 'build') {
     delete d.color;
     const k = str(p.estrutura);

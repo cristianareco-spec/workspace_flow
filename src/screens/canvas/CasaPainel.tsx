@@ -2,40 +2,57 @@
  * Painéis do projeto de casa: a peça escolhida (medidas e custo), o resumo da obra (total, etapas, régua de
  * referência, avisos) e a tabela de orçamento com preços editáveis.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent as KE, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { money, CURRENCIES, type BudgetExtra, type Currency } from '../../data/build';
 import {
-  ACABAMENTOS, acharPeca, alturaDaEscada, alturaTelhado, ambientes, areaTelhado, areasDaCasa, compDe, escadaMedidas, FORROS, FUNDACOES, JANELAS, LAJES, medirParede, MOVEIS, mudarPeca, PADROES, PAREDES, PISOS, PORTAS, REGIOES, TELHADOS, TELHAS, USOS,
+  ACABAMENTOS, acompanhar, acharPeca, alturaDaEscada, alturaTelhado, ambientes, areaTelhado, areasDaCasa, compDe, escadaMedidas, FORROS, FUNDACOES, JANELAS, LAJES, medirParede, MOVEIS, mudarPeca, PADROES, PAREDES, PISOS, PORTAS, REGIOES, TELHADOS, TELHAS, USOS, usoDe,
   type Abertura, type Acabamento, type Casa, type Comodo, type Escada, type Forro, type Fundacao, type Laje, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pilar, type Piso, type Regiao, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado, type Uso, type Viga,
 } from '../../data/casa';
-import { avisosDaCasa, CUB, custoDaPeca, ETAPAS, nomeDerivado, orcar, precoPeca, SINAPI, type AvisoCasa, type Etapa, type GrupoPeca } from '../../data/casaCusto';
+import { apagarComodo, medidaLivre, medirComodo, porPronto, PRONTOS, type Pronto } from '../../data/casaComodo';
+import { avisosDaCasa, CUB, custoDaPeca, ETAPAS, nomeDerivado, orcar, precoPeca, qtdTexto, SINAPI, type AvisoCasa, type Etapa, type GrupoPeca } from '../../data/casaCusto';
 import { m2, metros, SimboloAbertura } from './CasaPlanta';
 import { MovelPlanta } from './furnish';
-import type { Ferramenta, Opcoes } from './CasaPrancheta';
+import { dicaDe, type Ferramenta, type Opcoes } from './CasaPrancheta';
 
 const ops = <K extends string>(o: Record<K, { label: string } | string>) => (Object.keys(o) as K[]).map((v) => { const x = o[v] as { label: string } | string; return { value: v, label: typeof x === 'string' ? x : x.label }; });
-const ler = (t: string) => { let s = t.replace(/[^\d.,-]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = Number(s); return s && Number.isFinite(n) ? n : null; };
+/** "R$ 3,50" → 3.5. "4x3" e "8m70" não são um número só: melhor não gravar nada do que gravar 43 ou 870. */
+const ler = (t: string) => { if (/\d\s*[^\d.,\s]+\s*\d/.test(t)) return null; let s = t.replace(/[^\d.,-]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = Number(s); return s && Number.isFinite(n) ? n : null; };
 
-/** Campo numérico: aceita vírgula, grava ao sair ou no Enter, setas mudam de passo em passo. */
+/** Campo que grava ao sair ou no Enter, e só se a pessoa escreveu outra coisa. Esc desiste. */
+function useCampo(atual: string, gravar: (t: string) => void) {
+  const ref = useRef<HTMLInputElement>(null), [t, setT] = useState<string | null>(null), aberto = t != null;
+  // A planta e o 3D agem ao encostar, antes de o campo perder o foco: sem isto o valor cairia na próxima peça escolhida.
+  useEffect(() => {
+    if (!aberto) return;
+    const f = (e: PointerEvent) => { if ((e.target as Element).closest('.cs-svg, canvas')) flushSync(() => ref.current?.blur()); };
+    window.addEventListener('pointerdown', f, true);
+    return () => window.removeEventListener('pointerdown', f, true);
+  }, [aberto]);
+  return [{
+    ref, value: t ?? atual, onChange: (e: ChangeEvent<HTMLInputElement>) => setT(e.target.value), onBlur: () => { if (t != null && t !== atual) gravar(t); setT(null); },
+    onKeyDown: (e: KE<HTMLInputElement>) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') setT(null); },
+  }, setT] as const;
+}
+/** Campo numérico: aceita vírgula, setas mudam de passo em passo. */
 export function Numero({ label, valor, un, min = 0, max = 999, passo = 0.05, casas = 2, onChange, dica }: { label: string; valor: number; un?: string; min?: number; max?: number; passo?: number; casas?: number; onChange: (v: number) => void; dica?: string }) {
-  const f = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas, useGrouping: false });
-  const [txt, setTxt] = useState(f(valor));
-  useEffect(() => setTxt(f(valor)), [valor]); // eslint-disable-line react-hooks/exhaustive-deps
-  const poe = (v: number | null) => { if (v == null) { setTxt(f(valor)); return; } const n = Math.round(Math.max(min, Math.min(max, v)) * 1000) / 1000; setTxt(f(n)); if (Math.abs(n - valor) > 1e-6) onChange(n); };
+  const poe = (v: number | null) => { if (v == null) return; const n = Math.round(Math.max(min, Math.min(max, v)) * 1000) / 1000; if (Math.abs(n - valor) > 1e-6) onChange(n); };
+  const [c, setT] = useCampo(valor.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: casas, useGrouping: false }), (t) => poe(ler(t)));
   return (
     <label className="cs-num" title={dica}>
       <span>{label}</span>
-      <span className="cs-inp"><input inputMode="decimal" value={txt} aria-label={un ? `${label} (${un})` : label} onFocus={(e) => e.target.select()} onChange={(e) => setTxt(e.target.value)} onBlur={() => poe(ler(txt))}
-        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { setTxt(f(valor)); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); poe((ler(txt) ?? valor) + (e.key === 'ArrowUp' ? passo : -passo)); } }} />{un && <small>{un}</small>}</span>
+      <span className="cs-inp"><input {...c} inputMode="decimal" aria-label={un ? `${label} (${un})` : label} onFocus={(e) => e.target.select()}
+        onKeyDown={(e) => { c.onKeyDown(e); if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); poe((ler(c.value) ?? valor) + (e.key === 'ArrowUp' ? passo : -passo)); setT(null); } }} />{un && <small>{un}</small>}</span>
     </label>
   );
 }
-export function Texto({ label, valor, onChange }: { label: string; valor: string; onChange: (v: string) => void }) {
-  const [t, setT] = useState(valor); useEffect(() => setT(valor), [valor]);
-  return <label className="cs-num"><span>{label}</span><span className="cs-inp"><input className="tx" value={t} aria-label={label} onChange={(e) => setT(e.target.value)} onBlur={() => { const v = t.trim(); if (v && v !== valor) onChange(v); else setT(valor); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }} /></span></label>;
+function Nome({ label, valor, onChange }: { label: string; valor: string; onChange: (v: string) => void }) {
+  const [c] = useCampo(valor, (t) => { const v = t.trim(); if (v && v !== valor) onChange(v); });
+  return <input {...c} className="tx" aria-label={label} />;
 }
+export const Texto = (p: { label: string; valor: string; onChange: (v: string) => void }) => <label className="cs-num"><span>{p.label}</span><span className="cs-inp"><Nome {...p} /></span></label>;
 function Lista<K extends string>({ label, valor, opcoes, onChange }: { label: string; valor: K; opcoes: { value: K; label: string }[]; onChange: (v: K) => void }) {
   return <div className="cs-num"><span>{label}</span><Select label={label} value={valor} options={opcoes} onChange={onChange} minWidth={210} className="cs-sel" /></div>;
 }
@@ -59,8 +76,16 @@ export function nomeDaPeca(casa: Casa, id: string): { t: string; s: string } {
 
 const CORES = ['', '#F0ECE4', '#D8CFC0', '#C9D3C4', '#BFCCD6', '#D9A98C', '#A9614A', '#5C636B'];
 
-export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onTelhadoTodo }: {
-  casa: Casa; id: string; onCasa: (c: Casa) => void; onApagar: () => void; onSel: (id: string | null) => void; onDuplicar: () => void; onTelhadoTodo: (t: Telhado) => void;
+/** Acabamento que cada uso costuma levar. */
+const doUso = (uso: Uso) => ({ uso, piso: USOS[uso].piso, parede: uso === 'banheiro' ? 'azulejo' : uso === 'cozinha' || uso === 'servico' ? 'meia' : 'pintura' });
+/** Quanto a obra muda sem este cômodo: as paredes só dele, o piso, o teto, a luz e o que mais vai junto. */
+function SemEle({ casa, id }: { casa: Casa; id: string }) {
+  const adiada = useDeferredValue(casa), v = useMemo(() => { const a = acharPeca(adiada, id); return a?.lista === 'comodos' ? orcar(adiada).total - orcar(acompanhar(adiada, { ...adiada, niveis: adiada.niveis.map((x, i) => (i === a.ni ? apagarComodo(x, id) : x)) })).total : 0; }, [adiada, id]);
+  return v > 1 ? <p className="cs-dado">Piso, teto, luz e acabamento. Sem o cômodo inteiro, com as paredes, a obra cai <b>{money(casa, v, 0)}</b>.</p> : null;
+}
+
+export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onGirar, onTelhadoTodo }: {
+  casa: Casa; id: string; onCasa: (c: Casa) => void; onApagar: () => void; onSel: (id: string | null) => void; onDuplicar: () => void; onGirar: () => void; onTelhadoTodo: (t: Telhado) => void;
 }) {
   const a = acharPeca(casa, id), o = orcar(casa), custo = custoDaPeca(o, id), nome = nomeDaPeca(casa, id), $ = (v: number) => money(casa, v, v < 100 ? 2 : 0);
   const nivel = (m: Nivel, ni: number) => { if (m !== casa.niveis[ni]) onCasa({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? m : x)) }); };
@@ -87,13 +112,15 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onTe
         {!jan && !['correr', 'portao', 'vao'].includes(q.modelo) && <div className="cs-linha"><button className="btn sm" onClick={() => muda({ lado: !q.lado })}>Abrir para o outro lado</button><button className="btn sm" onClick={() => muda({ inv: !q.inv })}>Trocar a dobradiça</button></div>}
       </>;
     } else if (a.lista === 'comodos') {
-      const c = a.peca as Comodo, f = ambientes(n).find((x) => x.c.id === id)?.f;
+      const c = a.peca as Comodo, f = ambientes(n).find((x) => x.c.id === id)?.f, L = f && medidaLivre(f);
       campos = <>
-        <Texto label="Nome" valor={c.nome} onChange={(v) => muda({ nome: v })} />
-        <Lista label="Uso" valor={c.uso} opcoes={ops<Uso>(USOS)} onChange={(uso) => muda({ uso, piso: USOS[uso].piso, parede: uso === 'banheiro' ? 'azulejo' : uso === 'cozinha' || uso === 'servico' ? 'meia' : 'pintura' })} />
+        <Texto label="Nome" valor={c.nome} onChange={(v) => { const u = usoDe(v); muda({ nome: v, ...(c.uso === 'outro' && u !== 'outro' ? doUso(u) : {}) }); }} />
+        {L && <><Numero label="Largura por dentro" un="m" valor={L.w} min={0.6} max={40} onChange={(w) => nivel(medirComodo(n, id, { w }), a.ni)} /><Numero label="Fundo por dentro" un="m" valor={L.d} min={0.6} max={40} onChange={(d) => nivel(medirComodo(n, id, { d }), a.ni)} /></>}
+        <Lista label="Uso" valor={c.uso} opcoes={ops<Uso>(USOS)} onChange={(uso) => muda(doUso(uso))} />
         <Lista label="Piso" valor={c.piso} opcoes={ops<Piso>(PISOS)} onChange={(v) => muda({ piso: v })} />
         <Lista label="Paredes" valor={c.parede} opcoes={ops<Acabamento>(ACABAMENTOS)} onChange={(v) => muda({ parede: v })} />
         <Lista label="Teto" valor={c.forro} opcoes={ops<Forro>(FORROS)} onChange={(v) => muda({ forro: v })} />
+        <div className="cs-linha"><button className="btn sm" onClick={onGirar}><Icon name="girar" size={13} />Girar</button><button className="btn sm" onClick={onDuplicar}><Icon name="copy" size={13} />Duplicar</button></div>
       </>;
       if (f) dados = [`${m2(f.area, 2)} m² de piso, ${m2(f.per, 2)} m em volta.`];
     } else if (a.lista === 'pilares') { const p = a.peca as Pilar; campos = <><Numero label="Largura" un="m" valor={p.w} min={0.1} max={1.5} onChange={(w) => muda({ w, auto: undefined })} /><Numero label="Fundo" un="m" valor={p.d} min={0.1} max={1.5} onChange={(d) => muda({ d, auto: undefined })} /></>; dados = ['Medida de estudo. O engenheiro define a seção e a armação.']; }
@@ -116,14 +143,14 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onTe
     }
   } else if (id.startsWith('laje:')) { const ni = casa.niveis.findIndex((n) => 'laje:' + n.id === id); if (ni >= 0) campos = <Lista label="Tipo" valor={casa.niveis[ni].laje} opcoes={ops<Laje>(LAJES)} onChange={(laje) => nivel({ ...casa.niveis[ni], laje }, ni)} />; }
   else if (id === 'radier') campos = <Lista label="Fundação" valor={casa.fundacao} opcoes={ops<Fundacao>(FUNDACOES)} onChange={(fundacao) => onCasa({ ...casa, fundacao })} />;
-  const pode = a && a.lista !== 'comodos', pct = o.total > 0 ? (custo.total / o.total) * 100 : 0;
+  const eComodo = a?.lista === 'comodos', pct = o.total > 0 ? (custo.total / o.total) * 100 : 0;
   return (
-    <div className="cs-peca">
-      <header className="cs-peca-hd"><button className="btn g i sm" aria-label="Voltar ao resumo" title="Voltar ao resumo (Esc)" onClick={() => onSel(null)}><Icon name="chev-l" size={15} /></button><div><h2>{nome.t}</h2>{nome.s && <p>{nome.s}</p>}</div>{pode && <button className="btn g i sm" aria-label="Apagar peça" title="Apagar (Delete)" onClick={onApagar}><Icon name="trash" size={14} /></button>}</header>
-      <div className="cs-valor"><small>Esta peça custa</small><b className="cs-gr">{$(custo.total)}</b><span>{pct >= 0.05 ? `${m2(pct)}% da obra` : 'Quase nada no total'}{custo.mo > 0 && custo.mat > 0 ? ` · material ${$(custo.mat)} · mão de obra ${$(custo.mo)}` : ''}</span></div>
-      {dados.map((d) => <p key={d} className="cs-dado">{d}</p>)}
+    <div className="cs-peca" key={id}>
+      <header className="cs-peca-hd"><button className="btn g i sm" aria-label="Voltar ao resumo" title="Voltar ao resumo (Esc)" onClick={() => onSel(null)}><Icon name="chev-l" size={15} /></button><div><h2>{nome.t}</h2>{nome.s && <p>{nome.s}</p>}</div>{a && <button className="btn g i sm" aria-label={eComodo ? 'Apagar cômodo' : 'Apagar peça'} title="Apagar (Delete)" onClick={onApagar}><Icon name="trash" size={14} /></button>}</header>
+      <div className="cs-valor"><small>{eComodo ? 'Por dentro, este cômodo custa' : 'Esta peça custa'}</small><b className="cs-gr">{$(custo.total)}</b><span>{pct >= 0.05 ? `${m2(pct)}% da obra` : 'Quase nada no total'}{custo.mo > 0 && custo.mat > 0 ? ` · material ${$(custo.mat)} · mão de obra ${$(custo.mo)}` : ''}</span></div>
+      {eComodo && <SemEle casa={casa} id={id} />}{dados.map((d) => <p key={d} className="cs-dado">{d}</p>)}
       {campos && <Grupo t="Medidas e material">{campos}</Grupo>}
-      {custo.linhas.length > 0 && <Grupo t="De onde vem o custo"><ul className="cs-linhas">{[...custo.linhas].sort((x, y) => y.total - x.total).map((l) => <li key={l.id}><span>{l.t}<small>{m2(l.qtd, 2)} {l.un} · {l.etapa}</small></span><b>{$(l.total)}</b></li>)}</ul></Grupo>}
+      {custo.linhas.length > 0 && <Grupo t="De onde vem o custo"><ul className="cs-linhas">{[...custo.linhas].sort((x, y) => y.total - x.total).map((l) => <li key={l.id}><span>{l.t}<small>{qtdTexto(l)} {l.un} · {l.etapa}</small></span><b>{$(l.total)}</b></li>)}</ul></Grupo>}
     </div>
   );
 }
@@ -137,7 +164,7 @@ const CATALOGO: Partial<Record<Ferramenta, { t: string; s: string; grupo: GrupoP
     porta: [{ t: 'Portas', s: 'Arraste até uma parede, ou escolha e clique na planta.', grupo: 'porta', op: 'porta', itens: de(PORTAS), solta: true }],
     janela: [{ t: 'Janelas', s: 'Arraste até uma parede, ou escolha e clique na planta.', grupo: 'janela', op: 'janela', itens: de(JANELAS), solta: true }],
     movel: [{ t: 'Móveis', s: 'Arraste até o cômodo, ou escolha e clique na planta.', grupo: 'movel', op: 'movel', itens: de(MOVEIS), solta: true }],
-    escada: [{ t: 'Escadas', s: 'Arraste até a planta.', grupo: 'escada', op: 'escada', itens: () => [{ v: 'reta', t: 'Escada reta' }, { v: 'U', t: 'Escada em U' }], solta: true }],
+    escada: [{ t: 'Escadas', s: 'Arraste até o lugar, ou escolha e clique na planta.', grupo: 'escada', op: 'escada', itens: () => [{ v: 'reta', t: 'Escada reta' }, { v: 'U', t: 'Escada em U' }], solta: true }],
     telhado: [{ t: 'Formato', s: 'Escolha e marque a área na planta.', grupo: 'telhado', op: 'telhado', itens: de(TELHADOS) }, { t: 'Telha', s: '', grupo: 'telhado', op: 'telha', itens: de(TELHAS) }],
   };
 })();
@@ -151,11 +178,36 @@ function Figura({ grupo, v }: { grupo: GrupoPeca; v: string }) {
   if (grupo === 'parede') { const e = Math.max(3, PAREDES[v as TipoParede].esp * 90); return <svg className={`cp cs-fig cp-par ${v}`} width={76} height={24} viewBox="-38 -12 76 24" aria-hidden>{v === 'aberto' ? <path className="c" d="M-32 0H32" /> : <rect className="c" x={-32} y={-e / 2} width={64} height={e} />}</svg>; }
   return null;
 }
-export function Catalogo({ casa, ferr, op, onOp, onPegar }: { casa: Casa; ferr: Ferramenta; op: Opcoes; onOp: (o: Opcoes) => void; onPegar: (e: React.PointerEvent) => void }) {
+/** Cômodos prontos: o preço é o que ele soma nesta casa, encostado onde o clique o colocaria. */
+function Prontos({ casa, ni, op, onOp, onPegar, onPronto }: { casa: Casa; ni: number; op: Opcoes; onOp: (o: Opcoes) => void; onPegar: (e: React.PointerEvent) => void; onPronto: (t: Pronto) => void }) {
+  const [v, setV] = useState<Partial<Record<Pronto, number>>>({});
+  // Um preço de cada vez, nos intervalos: numa casa grande, os dez juntos travariam o desenho.
+  useEffect(() => {
+    if (!casa.niveis[ni]) return;
+    const antes = orcar(casa).total, fila = Object.keys(PRONTOS) as Pronto[]; let h = 0;
+    const um = () => {
+      const t = fila.shift(); if (!t) return;
+      const r = porPronto(casa, ni, t, { parede: op.parede }), x = r ? orcar(acompanhar(casa, { ...casa, niveis: casa.niveis.map((y, i) => (i === ni ? r.n : y)) })).total - antes : 0;
+      setV((a) => (a[t] === x ? a : { ...a, [t]: x })); h = window.setTimeout(um, 0);
+    };
+    h = window.setTimeout(um, 20);
+    return () => window.clearTimeout(h);
+  }, [casa, ni, op.parede]);
+  return (
+    <section><h2>Cômodos prontos</h2><p className="cs-dado">{dicaDe('Clique para encostar na casa, ou arraste até a planta.')}</p>
+      <div className="cs-cat-g">{(Object.keys(PRONTOS) as Pronto[]).map((t) => { const x = PRONTOS[t], e = 44 / 5.5, custo = v[t]; return (
+        <button key={t} className="cs-pc solta" onClick={() => onPronto(t)} onPointerDown={(ev) => { if (ev.button === 0) { onOp({ ...op, pronto: t }); onPegar(ev); } }}>
+          <svg className="cs-fig cs-fig-c" width={76} height={48} viewBox="-38 -24 76 48" aria-hidden><rect className={t === 'varanda' ? 'ab' : ''} x={(-x.w * e) / 2} y={(-x.d * e) / 2} width={x.w * e} height={x.d * e} style={{ '--cor': USOS[x.uso].cor } as React.CSSProperties} /></svg>
+          <span>{x.label}<small>{metros(x.w)} × {metros(x.d)} m</small></span><b>{custo == null ? '…' : `+ ${money(casa, custo, 0)}`}</b>
+        </button>); })}</div></section>
+  );
+}
+export function Catalogo({ casa, ni, ferr, op, onOp, onPegar, onPronto }: { casa: Casa; ni: number; ferr: Ferramenta; op: Opcoes; onOp: (o: Opcoes) => void; onPegar: (e: React.PointerEvent) => void; onPronto: (t: Pronto) => void }) {
   return (
     <div className="cs-cat">
+      {ferr === 'comodo' && <Prontos casa={casa} ni={ni} op={op} onOp={onOp} onPegar={onPegar} onPronto={onPronto} />}
       {(CATALOGO[ferr] ?? []).map((g) => (
-        <section key={g.op}><h2>{g.t}</h2>{g.s && <p className="cs-dado">{g.s}</p>}
+        <section key={g.op}><h2>{g.t}</h2>{g.s && <p className="cs-dado">{dicaDe(g.s)}</p>}
           <div className="cs-cat-g" role="radiogroup" aria-label={g.t}>
             {g.itens().map((i) => { const p = g.op === 'telhado' && i.v !== 'laje' ? null : precoPeca(casa, g.grupo, i.v), on = op[g.op] === i.v; return (
               <button key={i.v} role="radio" aria-checked={on} className={`cs-pc${on ? ' on' : ''}${g.solta ? ' solta' : ''}`} title={i.s} onClick={() => onOp({ ...op, [g.op]: i.v })} onPointerDown={(e) => { if (g.solta && e.button === 0) { onOp({ ...op, [g.op]: i.v }); onPegar(e); } }}>
@@ -189,20 +241,20 @@ export function ReguaM2({ casa }: { casa: Casa }) {
         <i className="ref" style={{ left: `${x(s)}%` }} title={`SINAPI ${REGIOES[casa.regiao]} (${SINAPI.mes}): ${$(s)} por m²`} />
         <i className="eu" style={{ left: `${x(v)}%` }} title={`Esta casa: ${$(v)} por m²`} />
       </div>
-      <ul><li className="eu"><i />Esta casa<b>{$(v)}/m²</b></li><li className="ref"><i />SINAPI, {REGIOES[casa.regiao].toLowerCase()}<b>{$(s)}/m²</b></li><li className="faixa"><i />CUB, padrão {PADROES[casa.padrao].toLowerCase()}<b>{$(c0)} a {$(c1)}</b></li></ul>
+      <ul><li className="eu"><i />Esta casa<b>{$(v)}/m²</b></li><li className="ref"><i />SINAPI, {casa.regiao === 'brasil' ? 'média do Brasil' : REGIOES[casa.regiao]}<b>{$(s)}/m²</b></li><li className="faixa"><i />CUB, padrão {PADROES[casa.padrao].toLowerCase()}<b>{$(c0)} a {$(c1)}</b></li></ul>
       <p>{onde} Varanda e garagem contam pela metade, como no CUB.</p>
     </div>
   );
 }
 
-export function PainelResumo({ casa, ni, onCasa, onAviso, onEtapa, onOrcamento, onTelhadoTodo }: { casa: Casa; ni: number; onCasa: (c: Casa) => void; onAviso: (a: AvisoCasa) => void; onEtapa: (e: Etapa) => void; onOrcamento: () => void; onTelhadoTodo: (tipo: TipoTelhado) => void }) {
+export function PainelResumo({ casa, ni, diferenca, onCasa, onAviso, onEtapa, onOrcamento, onTelhadoTodo }: { casa: Casa; ni: number; /** quanto a última mudança somou ou tirou */ diferenca?: ReactNode; onCasa: (c: Casa) => void; onAviso: (a: AvisoCasa) => void; onEtapa: (e: Etapa) => void; onOrcamento: () => void; onTelhadoTodo: (tipo: TipoTelhado) => void }) {
   const o = orcar(casa), ar = areasDaCasa(casa), avisos = useMemo(() => avisosDaCasa(casa), [casa]), n = casa.niveis[ni], $ = (v: number) => money(casa, v, 0);
   const set = (p: Partial<Casa>) => onCasa({ ...casa, ...p }), setN = (p: Partial<Nivel>) => set({ niveis: casa.niveis.map((x, i) => (i === ni ? { ...x, ...p } : x)) });
   return (
     <div className="cs-resumo">
-      <div className="cs-total"><small>Custo estimado da obra</small><b className="cs-gr">{$(o.total)}</b><span>{ar.construida > 0 ? `${$(o.m2)} por m² · ${m2(ar.construida)} m² construídos` : 'Desenhe um cômodo para começar a conta'}</span>
+      <div className="cs-total" aria-live="polite"><small>Custo estimado da obra{diferenca}</small><b className="cs-gr">{$(o.total)}</b><span>{ar.construida > 0 ? `${$(o.m2)} por m² · ${m2(ar.construida)} m² construídos` : 'Desenhe um cômodo para começar a conta'}</span>
         {o.total > 0 && <dl><div><dt>Material</dt><dd>{$(o.mat)}</dd></div><div><dt>Mão de obra</dt><dd>{$(o.mo)}</dd></div>{o.margem > 0 && <div><dt>Margem</dt><dd>{$(o.margem)}</dd></div>}</dl>}</div>
-      {avisos.length > 0 && <Grupo t="Falta conferir"><ul className="cs-avisos">{avisos.map((a) => <li key={a.id + a.ni}><Icon name="alert" size={14} /><span>{a.t}</span>{a.acao && <button className="btn sm" onClick={() => onAviso(a)}>{a.acao === 'telha' ? 'Corrigir' : 'Resolver'}</button>}</li>)}</ul></Grupo>}
+      {avisos.length > 0 && <Grupo t="Falta conferir"><ul className="cs-avisos">{avisos.map((a) => <li key={a.id + a.ni}><Icon name="alert" size={14} /><span>{a.t}</span>{a.acao && <button className="btn sm" onClick={() => onAviso(a)}>{a.acao === 'telha' ? 'Corrigir' : a.acao === 'ver' ? 'Ver' : 'Resolver'}</button>}</li>)}</ul></Grupo>}
       {o.total > 0 && <Grupo t="Para onde vai o dinheiro" acao={<button className="btn g sm" onClick={onOrcamento}>Ver itens</button>}><BarrasEtapas casa={casa} onEtapa={onEtapa} /></Grupo>}
       {ar.construida > 5 && casa.labor && <Grupo t="Preço por m²"><ReguaM2 casa={casa} /></Grupo>}
       <Grupo t="Obra">
@@ -236,8 +288,9 @@ function Recuos({ casa, onCasa }: { casa: Casa; onCasa: (c: Casa) => void }) {
 /* ================= orçamento ================= */
 
 function Preco({ valor, mudou, label, onChange, onVolta }: { valor: number; mudou: boolean; label: string; onChange: (v: number) => void; onVolta: () => void }) {
-  const f = (v: number) => v.toFixed(2).replace('.', ','), [t, setT] = useState(f(valor)); useEffect(() => setT(f(valor)), [valor]);
-  return <span className="cs-preco"><input className={mudou ? 'mudou' : ''} inputMode="decimal" value={t} aria-label={label} onFocus={(e) => e.target.select()} onChange={(e) => setT(e.target.value)} onBlur={() => { const v = ler(t); if (v == null || v < 0) setT(f(valor)); else if (Math.abs(v - valor) > 0.004) onChange(v); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }} />{mudou && <button aria-label="Voltar ao preço de referência" title="Voltar ao preço de referência" onClick={onVolta}><Icon name="undo" size={12} /></button>}</span>;
+  // Em preço, "1.500" é mil e quinhentos.
+  const [c] = useCampo(valor.toFixed(2).replace('.', ','), (t) => { const v = ler(/^\D*[1-9]\d{0,2}(\.\d{3})+\D*$/.test(t) ? t.replace(/\./g, '') : t); if (v != null && v >= 0 && Math.abs(v - valor) > 0.004) onChange(v); });
+  return <span className="cs-preco"><input {...c} className={mudou ? 'mudou' : ''} inputMode="decimal" aria-label={label} onFocus={(e) => e.target.select()} />{mudou && <button aria-label="Voltar ao preço de referência" title="Voltar ao preço de referência" onClick={onVolta}><Icon name="undo" size={12} /></button>}</span>;
 }
 export function Orcamento({ casa, foco, onCasa, onSel, onInserir, onCsv, onPrecosBaixar, onPrecosLer, onCotacao }: {
   casa: Casa; foco: Etapa | null; onCasa: (c: Casa) => void; onSel: (id: string) => void; onInserir: () => void; onCsv: () => void; onPrecosBaixar: () => void; onPrecosLer: (f: File) => void; onCotacao: () => void;
@@ -262,10 +315,10 @@ export function Orcamento({ casa, foco, onCasa, onSel, onInserir, onCsv, onPreco
             <thead><tr><th>Item</th><th className="n">Quantidade</th><th className="n">Material (R$)</th><th className="n">Mão de obra (R$)</th><th className="n">Total</th></tr></thead>
             {ETAPAS.map((e) => { const ls = o.linhas.filter((l) => l.etapa === e && !l.id.startsWith('extra:')); if (!ls.length) return null; const tot = ls.reduce((s, l) => s + l.total, 0); return (
               <tbody key={e} data-etapa={e}><tr className="et"><th colSpan={4} scope="rowgroup">{e}</th><td className="n">{$(tot)}</td></tr>
-                {ls.map((l) => <tr key={l.id}><td>{l.t}{(l.nota || l.perda) && <small>{[l.nota, l.perda ? `perda de ${m2(l.perda * 100, 0)}% já somada` : ''].filter(Boolean).join(' · ')}</small>}</td><td className="n">{m2(l.qtd, 2)} <small className="un">{l.un}</small></td>
+                {ls.map((l) => <tr key={l.id}><td>{l.t}{(l.nota || l.perda) && <small>{[l.nota, l.perda ? `perda de ${m2(l.perda * 100, 0)}% já somada` : ''].filter(Boolean).join(' · ')}</small>}</td><td className="n">{qtdTexto(l)} <small className="un">{l.un}</small></td>
                   <td className="n"><Preco label={`Material de ${l.t}`} valor={l.mat} mudou={l.id in prices} onChange={(v) => preco(l.id, v)} onVolta={() => preco(l.id, null)} /></td><td className="n">{casa.labor ? <Preco label={`Mão de obra de ${l.t}`} valor={l.mo} mudou={l.id + ':mo' in prices} onChange={(v) => preco(l.id + ':mo', v)} onVolta={() => preco(l.id + ':mo', null)} /> : '—'}</td><td className="n t">{$(l.total, l.total < 100 ? 2 : 0)}</td></tr>)}</tbody>); })}
             <tbody><tr className="et"><th colSpan={5} scope="rowgroup">Seus itens</th></tr>
-              {extras.map((x, i) => <tr key={i}><td><span className="cs-extra"><input value={x.t} aria-label="Nome do item" onChange={(e) => extra(i, { t: e.target.value })} onKeyDown={(e) => e.stopPropagation()} /><button className="btn g i sm" aria-label={`Tirar ${x.t}`} title="Tirar item" onClick={() => onCasa({ ...casa, extras: extras.filter((_, j) => j !== i) })}><Icon name="trash" size={13} /></button></span></td><td className="n"><Preco label="Quantidade" valor={x.qty} mudou={false} onChange={(qty) => extra(i, { qty })} onVolta={() => {}} /></td><td className="n"><Preco label="Preço" valor={x.price} mudou={false} onChange={(price) => extra(i, { price })} onVolta={() => {}} /></td><td className="n">—</td><td className="n t">{$(x.qty * x.price)}</td></tr>)}
+              {extras.map((x, i) => <tr key={i}><td><span className="cs-extra"><Nome label="Nome do item" valor={x.t} onChange={(t) => extra(i, { t })} /><button className="btn g i sm" aria-label={`Tirar ${x.t}`} title="Tirar item" onClick={() => onCasa({ ...casa, extras: extras.filter((_, j) => j !== i) })}><Icon name="trash" size={13} /></button></span></td><td className="n"><Preco label="Quantidade" valor={x.qty} mudou={false} onChange={(qty) => extra(i, { qty })} onVolta={() => {}} /></td><td className="n"><Preco label="Preço" valor={x.price} mudou={false} onChange={(price) => extra(i, { price })} onVolta={() => {}} /></td><td className="n">—</td><td className="n t">{$(x.qty * x.price)}</td></tr>)}
               <tr><td colSpan={5}><button className="btn sm" onClick={() => onCasa({ ...casa, extras: [...extras, { t: 'Projeto e aprovação', qty: 1, unit: 'vb', price: 0 }] })}><Icon name="plus" size={13} />Adicionar item</button></td></tr></tbody>
           </table>
         </>}

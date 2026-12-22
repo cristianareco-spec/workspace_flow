@@ -4,7 +4,8 @@ import { registerHooks } from 'node:module';
 registerHooks({ resolve(s, c, n) { try { return n(s, c); } catch (e) { if (s.startsWith('.') && !/\.\w+$/.test(s)) return n(s + '.ts', c); throw e; } } });
 const C = await import('../src/data/casa.ts');
 const { casaDeComodos, abrirAutomatico, telhadoAutomatico, sugerirEstrutura, novaCasa, sincronizar, apagarPeca, mudarPeca, casaPronta, novoPavimento, areasDaCasa } = await import('../src/data/casa.ts');
-const { orcar, levantar, INSUMOS, SINAPI, CUB, ETAPAS, orcamentoCSV, precosCSV, lerPrecosCSV, custoDaPeca, avisosDaCasa, precoPeca } = await import('../src/data/casaCusto.ts');
+const { MODELOS_CASA } = await import('../src/data/casaModelos.ts'), modelo = (id) => MODELOS_CASA.find((m) => m.id === id).faz();
+const { orcar, levantar, INSUMOS, SINAPI, CUB, ETAPAS, orcamentoCSV, precosCSV, lerPrecosCSV, custoDaPeca, avisosDaCasa, precoPeca, qtdTexto } = await import('../src/data/casaCusto.ts');
 
 let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
@@ -140,5 +141,184 @@ const cheia = () => { const c = abrirAutomatico(casaDeComodos(AMB)); return casa
   t('subir o pé-direito aumenta o valor', T(so({ ...n, h: 3.5 })) > T(base));
 }
 
+/* Parede que passa do cômodo: o pedaço solto ganha os dois lados, na proporção, e o valor sobe sem salto */
+{
+  const passa = (L, x = {}) => com({ paredes: [P('n', [0, 0], [L, 0]), P('l', [4, 0], [4, 3]), P('s', [4, 3], [0, 3]), P('o', [0, 3], [0, 0])], ...x }), T = (L) => orcar(passa(L)).total;
+  t('16,0 e 16,2 m custam quase o mesmo', T(16.2) - T(16) > 0 && T(16.2) - T(16) < 250, [T(16), T(16.2)]);
+  // 10 m de parede têm 20 m de lado: 3,85 são do cômodo, 4,15 da rua e 0,15 é onde a outra parede encosta; os 11,85 que sobram estão soltos.
+  t('o pedaço solto ganha reboco e pintura dos dois lados', perto(qtd(passa(10), 'reboco', 'n'), (3.85 + 11.85) * 2.7) && perto(qtd(passa(10), 'pintura', 'n'), (3.85 + 11.85) * 2.7), [qtd(passa(10), 'reboco', 'n'), (3.85 + 11.85) * 2.7]);
+  t('o lado da rua não muda', perto(qtd(passa(10), 'reboco_ext', 'n'), 4.15 * 2.7), qtd(passa(10), 'reboco_ext', 'n'));
+  t('até a ponta do cômodo não sobra nada', perto(qtd(passa(4), 'reboco'), 2 * (3.85 + 2.85) * 2.7) && perto(qtd(passa(4.2), 'reboco'), 2 * (3.85 + 2.85) * 2.7, 0.7), [qtd(passa(4), 'reboco'), qtd(passa(4.2), 'reboco')]);
+  // porta de 0,80 × 2,10 no pedaço solto: 1,68 m² de cada lado
+  const porta = passa(10, { aberturas: [{ id: 'd', parede: 'n', pos: 7, tipo: 'porta', modelo: 'interna', w: 0.8, h: 2.1, peit: 0 }] });
+  t('porta no pedaço solto desconta os dois lados dele', perto(qtd(passa(10), 'reboco') - qtd(porta, 'reboco'), 2 * 1.68) && perto(qtd(passa(10), 'reboco_ext'), qtd(porta, 'reboco_ext')), qtd(passa(10), 'reboco') - qtd(porta, 'reboco'));
+  // o que não pode mudar: parede toda solta, muro e parede com os dois lados ocupados
+  const so = (tipo, L = 4) => com({ paredes: [P('p', [0, 0], [L, 0], tipo)] });
+  t('parede toda solta: dois lados de 4,00 × 2,70', perto(qtd(so('bloco14'), 'reboco'), 21.6) && perto(qtd(so('bloco14'), 'pintura'), 21.6) && perto(qtd(so('bloco14'), 'assentar'), 10.8) && perto(qtd(so('bloco14', 0.2), 'reboco'), 1.08), qtd(so('bloco14'), 'reboco'));
+  t('muro: dois lados de 6,00 × 2,00, por fora', perto(qtd(so('muro', 6), 'reboco_ext'), 24) && perto(qtd(so('muro', 6), 'pintura_ext'), 24) && qtd(so('muro', 6), 'reboco') === 0);
+  t('drywall solto pinta e não reboca', perto(qtd(so('drywall'), 'pintura'), 21.6) && qtd(so('drywall'), 'reboco') === 0);
+  const dois = com({ paredes: [P('n', [0, 0], [8, 0]), P('l', [8, 0], [8, 3]), P('s', [8, 3], [0, 3]), P('o', [0, 3], [0, 0]), P('m', [4, 0], [4, 3])] });
+  t('divisória encostada no meio não vira lado solto', perto(qtd(dois, 'reboco', 'n'), 2 * 3.85 * 2.7) && perto(qtd(dois, 'reboco', 'm'), 2 * 2.85 * 2.7) && perto(qtd(dois, 'reboco_ext', 'n'), 8.15 * 2.7), [qtd(dois, 'reboco', 'n'), qtd(dois, 'reboco', 'm')]);
+}
+/* Parede desenhada em cima de outra: conta uma vez */
+{
+  const T = (...ps) => orcar({ ...novaCasa(), niveis: [{ ...novaCasa().niveis[0], paredes: ps }] }).total, uma = T(P('a', [0, 0], [10, 0]));
+  t('duas paredes no mesmo lugar custam uma', perto(T(P('a', [0, 0], [10, 0]), P('b', [10, 0], [0, 0])), uma, uma * 0.01), [uma, T(P('a', [0, 0], [10, 0]), P('b', [10, 0], [0, 0]))]);
+  t('pedaço repetido conta uma vez', perto(T(P('a', [0, 0], [6, 0]), P('b', [4, 0], [10, 0])), uma, uma * 0.01), [uma, T(P('a', [0, 0], [6, 0]), P('b', [4, 0], [10, 0]))]);
+  t('na casa também', perto(T(...caixa, P('x', [4, 3], [4, 0])), T(...caixa), T(...caixa) * 0.01), [T(...caixa), T(...caixa, P('x', [4, 3], [4, 0]))]);
+  const muro = P('m', [-3, 0], [4, 0], 'muro'), so = T(P('m', [-3, 0], [0, 0], 'muro')); t('muro em cima da parede da casa: só conta o que passa dela', [T(...caixa, muro), T(muro, ...caixa)].every((v) => perto(v, T(...caixa) + so, so * 0.05)), [T(...caixa) + so, T(...caixa, muro), T(muro, ...caixa)]);
+  // a mesma janela, de 4,40 a 5,60: na parede única, na que foi desenhada em cima e na que começa em 4,60
+  const jan = (parede, pos, ...ps) => orcar({ ...novaCasa(), niveis: [{ ...novaCasa().niveis[0], paredes: ps, aberturas: [{ id: 'j', parede, pos, tipo: 'janela', modelo: 'correr2', w: 1.2, h: 1, peit: 1.1 }] }] }).total, a = P('a', [0, 0], [10, 0]), certo = jan('a', 5, a);
+  t('janela na parede de cima desconta da de baixo', perto(jan('b', 5, a, P('b', [10, 0], [0, 0])), certo, 1), [certo, jan('b', 5, a, P('b', [10, 0], [0, 0]))]);
+  t('janela que passa da emenda desconta das duas', perto(jan('b', 0.4, P('a', [0, 0], [4.6, 0]), P('b', [4.6, 0], [10, 0])), certo, 1), [certo, jan('b', 0.4, P('a', [0, 0], [4.6, 0]), P('b', [4.6, 0], [10, 0]))]);
+}
+/* Viga em parte da parede: a alvenaria só fica mais baixa onde a viga está */
+{
+  const casa = com({ paredes: [P('p', [0, 0], [10, 0])], vigas: [{ id: 'v', a: [0, 0], b: [6, 0], h: 0.3 }] });
+  t('6 m com viga e 4 m sem', perto(qtd(casa, 'assentar'), 6 * 2.4 + 4 * 2.7), qtd(casa, 'assentar'));
+}
+/* Vãos: desconta o que existe de parede, e uma vez só */
+{
+  const J = (id, pos, w, h, peit, tipo = 'janela') => ({ id, parede: 'n', pos, tipo, modelo: tipo === 'janela' ? 'correr2' : 'interna', w, h, peit }), casa = (...ab) => com({ paredes: caixa, aberturas: ab });
+  const menos = (c, i) => qtd(casa(), i) - qtd(c, i), tres = (c) => ['assentar', 'reboco', 'reboco_ext'].map((i) => menos(c, i)), todos = (c, ...v) => tres(c).every((x, i) => perto(x, v[i] ?? v[0]));
+  // de 0,90 a 2,10 e de 1,50 a 2,70: juntas, 1,80 m de largura
+  const lado = casa(J('a', 1.5, 1.2, 1, 1.1), J('b', 2.1, 1.2, 1, 1.1)); t('janelas que se sobrepõem descontam a união', todos(lado, 1.8), tres(lado));
+  const igual = casa(J('a', 1.5, 1.2, 1, 1.1), J('b', 1.5, 1.2, 1, 1.1)); t('janela em cima da outra desconta uma vez', todos(igual, 1.2), tres(igual));
+  const cruz = casa(J('a', 1.5, 1.2, 1, 1.1), J('d', 1.5, 0.8, 2.1, 0, 'porta')); t('porta e janela cruzadas: 1,20 + 1,68 − 0,80', todos(cruz, 2.08), tres(cruz));
+  const alta = casa(J('a', 2, 1, 3, 1.1)); t('janela mais alta que a parede desconta até o teto', todos(alta, 1.6), tres(alta));
+  // porta de 3,30 a 4,30 numa parede de 4 m: a parede acaba em 4,00, o cômodo em 3,925 e a rua em 4,075
+  const ponta = casa(J('d', 3.8, 1, 2.1, 0, 'porta')); t('porta que passa da ponta desconta até a ponta', todos(ponta, 0.7 * 2.1, 0.625 * 2.1, 0.775 * 2.1), tres(ponta));
+  t('nada fica negativo', [casa(J('a', 2, 12, 6, 0)), casa(J('a', 2, 9, 9, 0), J('b', 2, 9, 9, 0))].every((c) => levantar(c).every((u) => u.qtd >= 0)));
+  const azul = (c) => casaPronta({ ...c, niveis: [mudarPeca(c.niveis[0], c.niveis[0].comodos[0].id, { parede: 'meia' })] });
+  t('azulejo até 1,50 também', perto(qtd(azul(casa()), 'azulejo') - qtd(azul(lado), 'azulejo'), 1.8 * 0.4 * 1.1), qtd(azul(casa()), 'azulejo') - qtd(azul(lado), 'azulejo'));
+}
+/* Contas à mão: rodapé, verga e pontos elétricos */
+{
+  const J = (x) => ({ id: 'a', parede: 'n', pos: 2, tipo: 'janela', modelo: 'correr2', w: 1.2, h: 1, peit: 1.1, ...x }), porta = (id, pos) => J({ id, pos, tipo: 'porta', modelo: 'interna', w: 0.8, h: 2.1, peit: 0 }), casa = (...ab) => com({ paredes: caixa, aberturas: ab });
+  t('rodapé: 13,40 m em volta', perto(qtd(casa(), 'rodape'), 13.4), qtd(casa(), 'rodape'));
+  t('rodapé para na porta', perto(qtd(casa(porta('d', 2)), 'rodape'), 12.6) && perto(qtd(casa(porta('d', 2), porta('e', 2.4)), 'rodape'), 12.2), qtd(casa(porta('d', 2), porta('e', 2.4)), 'rodape'));
+  t('rodapé passa embaixo da janela e para na que vai até o chão', perto(qtd(casa(J({})), 'rodape'), 13.4) && perto(qtd(casa(J({ peit: 0 })), 'rodape'), 12.2), qtd(casa(J({ peit: 0 })), 'rodape'));
+  const cru = casa(); t('só contrapiso não leva rodapé', qtd(casaPronta({ ...cru, niveis: [mudarPeca(cru.niveis[0], cru.niveis[0].comodos[0].id, { piso: 'nenhum' })] }), 'rodape') === 0);
+  t('verga e contraverga: 2 × (1,20 + 0,30)', perto(qtd(casa(J({})), 'verga'), 3), qtd(casa(J({})), 'verga'));
+  const pt = (nome, w, d) => qtd(casaDeComodos([{ nome, x: 0, y: 0, w, d }]), 'ponto_eletrico');
+  // quarto de 3 × 3 m por dentro: 12 m em volta → 3 tomadas; banheiro: 2; garagem de 3 × 5: 1 e duas luzes (15 m²)
+  t('pontos: quarto 3+1+1, banheiro 2+1+1, garagem 1+2+1', pt('Quarto', 3.15, 3.15) === 5 && pt('Banheiro', 1.65, 2.15) === 4 && pt('Garagem', 3.15, 5.15) === 4, [pt('Quarto', 3.15, 3.15), pt('Banheiro', 1.65, 2.15), pt('Garagem', 3.15, 5.15)]);
+}
+/* Contas à mão: telhado de 8 × 6 m com beiral de 0,60 */
+{
+  const cobre = (tel, x = {}) => com({ telhados: tel.map((t, i) => ({ id: 't' + i, x: 0, y: 0, w: 8, d: 6, tipo: 'duas', eixo: 'x', incl: 30, beiral: 0.6, telha: 'ceramica', ...t })), ...x });
+  const f = Math.hypot(1, 0.3), duas = cobre([{}]), quatro = cobre([{ tipo: 'quatro' }]), uma = cobre([{ tipo: 'uma', telha: 'fibrocimento', incl: 10 }]);
+  t('telhas: 9,20 × 7,20 na inclinação', perto(qtd(duas, 'telhar'), 9.2 * 7.2 * f) && perto(qtd(duas, 'telha_ceramica'), 9.2 * 7.2 * f * 16 * 1.05), qtd(duas, 'telhar'));
+  t('duas águas: cumeeira de 9,20 e calha nos dois beirais', perto(qtd(duas, 'cumeeira'), 9.2) && perto(qtd(duas, 'calha'), 18.4), [qtd(duas, 'cumeeira'), qtd(duas, 'calha')]);
+  t('duas águas: dois oitões de 6,00 × 0,90 ÷ 2', perto(qtd(duas, 'assentar'), 5.4), qtd(duas, 'assentar'));
+  t('uma água: calha embaixo, parede alta e dois triângulos', perto(qtd(uma, 'calha'), 9.2) && perto(qtd(uma, 'assentar'), 8 * 0.6 + 2 * (6 * 0.6) / 2), [qtd(uma, 'calha'), qtd(uma, 'assentar')]);
+  t('quatro águas: cumeeira de 2,00 e quatro espigões', perto(qtd(quatro, 'cumeeira'), 2 + 4 * Math.hypot(3.6, 3.6, 3.6 * 0.3)) && qtd(quatro, 'assentar') === 0, qtd(quatro, 'cumeeira'));
+  t('quatro águas: calha na volta toda', perto(qtd(quatro, 'calha'), 2 * (9.2 + 7.2)), qtd(quatro, 'calha'));
+  // cumeeira virada para o lado curto: vira pirâmide, os espigões vão do canto ao centro
+  const vira = cobre([{ tipo: 'quatro', eixo: 'y' }]); t('quatro águas com a cumeeira virada', perto(qtd(vira, 'cumeeira'), 4 * Math.hypot(3.6, 4.6, 4.6 * 0.3)), qtd(vira, 'cumeeira'));
+  // Braço de 4 m que sai 4 m do corpo, rente à lateral. A calha segue a borda de fora do L e sobe pelos dois rincões, do canto dos beirais à cumeeira do braço.
+  const ele = [{}, { y: 3, w: 4, d: 7, eixo: 'y' }], sobe = (m) => Math.hypot(m, m, m * 0.3), hip = (ts) => cobre(ts.map((x) => ({ ...x, tipo: 'quatro' }))), linhas = (c, cum, cal) => perto(qtd(c, 'cumeeira'), cum, 0.03) && perto(qtd(c, 'calha'), cal, 0.03), viu = (c) => [qtd(c, 'cumeeira'), qtd(c, 'calha')];
+  // A cumeeira do braço fica a 0,60 m: só aparece onde a água do corpo está mais baixa, de y = 4,00 à ponta do beiral, em 10,60.
+  t('casa em L: cumeeira do braço à vista, borda de fora e dois rincões', linhas(cobre(ele), 9.2 + 6.6, 9.2 + 4 + 4 + 4 + 2 * sobe(2.6)), viu(cobre(ele)));
+  t('casa em L: a ordem das peças não muda a conta', linhas(cobre([...ele].reverse()), 15.8, 21.2 + 2 * sobe(2.6)), viu(cobre([...ele].reverse())));
+  // Rente à ponta do corpo as duas águas são uma só: some um rincão, e do espigão daquele canto sobra 1 m acima da cumeeira do braço.
+  t('quatro águas em L: um rincão e espigão cortado', linhas(hip(ele), 2 + 3 * sobe(3.6) + sobe(1) + 4 + 2 * sobe(2.6), 2 * (9.2 + 11.2) + sobe(2.6)), viu(hip(ele)));
+  const ponta = [{}, { x: 4, y: 1, w: 8, d: 4 }]; t('quatro águas com braço na ponta: dois rincões na água da ponta', linhas(hip(ponta), 2 + 4 * sobe(3.6) + 4 + 2 * sobe(2.6), 2 * (13.2 + 7.2) + 2 * sobe(2.6)), viu(hip(ponta)));
+  const par = [{ d: 4 }, { y: 4, d: 4 }]; t('dois telhados lado a lado: duas cumeeiras e uma calha no meio', linhas(cobre(par), 2 * 9.2, 3 * 9.2), viu(cobre(par)));
+  t('duas peças iguais no mesmo lugar contam uma vez', linhas(cobre([{}, {}]), 9.2, 18.4) && linhas(hip([{}, {}]), 2 + 4 * sobe(3.6), 32.8), [viu(cobre([{}, {}])), viu(hip([{}, {}]))]);
+  const lajes = ele.map((x) => ({ ...x, tipo: 'laje', incl: 2, beiral: 0 })); t('laje em L: platibanda na volta de fora, 36 m', perto(qtd(cobre(lajes), 'platibanda'), 36), qtd(cobre(lajes), 'platibanda'));
+  // garagem de laje encostada no pavimento de cima: ali já existe parede
+  const ret = (y) => [P('n' + y, [0, 0], [8, 0]), P('l' + y, [8, 0], [8, y]), P('s' + y, [8, y], [0, y]), P('o' + y, [0, y], [0, 0])], b = novaCasa().niveis[0], gar = { ...cobre([{ x: -0.075, y: 6.075, w: 8.15, d: 3, tipo: 'laje', incl: 2, beiral: 0 }], { paredes: ret(9) }).niveis[0], laje: 'trelicada' };
+  t('platibanda não encosta no andar de cima', perto(qtd({ ...novaCasa(), niveis: [gar, { ...b, id: 'cima', paredes: ret(6) }] }, 'platibanda'), 8.15 + 3 + 3), qtd({ ...novaCasa(), niveis: [gar, { ...b, id: 'cima', paredes: ret(6) }] }, 'platibanda'));
+  // laje com platibanda numa casa sem laje: a laje entra na conta; com laje no pavimento, não repete
+  const plana = (laje) => cobre([{ tipo: 'laje', incl: 2, beiral: 0 }], { laje }); t('telhado de laje traz a laje quando não há', perto(qtd(plana('nenhuma'), 'laje_trelicada'), 48) && qtd(plana('trelicada'), 'laje_trelicada') === 0, qtd(plana('nenhuma'), 'laje_trelicada'));
+}
+/* Contas à mão: escada de 2,82 m com 16 espelhos de 17,6 cm e piso de 27,8 cm */
+{
+  const e = (tipo) => com({ laje: 'trelicada', escadas: [{ id: 'e', p: [2, 2], w: 0.9, tipo, rot: 0 }] }), passo = Math.hypot(0.2775, 0.17625), tri = (0.2775 * 0.17625) / 2, reta = 15 * (passo * 0.12 + tri) * 0.9, u = 14 * (passo * 0.12 + tri) * 0.9 + 0.9 * 1.9 * 0.12;
+  t('escada reta: 15 degraus de concreto sobre a laje inclinada', perto(qtd(e('reta'), 'concreto'), reta * 1.05, 0.001), [qtd(e('reta'), 'concreto') / 1.05, reta]);
+  t('escada em U: 14 degraus e o patamar', perto(qtd(e('U'), 'concreto'), u * 1.05, 0.001), [qtd(e('U'), 'concreto') / 1.05, u]);
+  t('guarda-corpo acompanha os degraus', perto(qtd(e('reta'), 'corrimao'), 15 * passo) && perto(qtd(e('U'), 'corrimao'), 14 * passo), [qtd(e('reta'), 'corrimao'), 15 * passo]);
+  t('forma: fundo, laterais, espelhos e patamar', perto(qtd(e('reta'), 'forma'), 15 * passo * 1.26 + 15 * 0.17625 * 0.9) && perto(qtd(e('U'), 'forma'), 14 * passo * 1.26 + 15 * 0.17625 * 0.9 + 0.9 * 1.9), [qtd(e('reta'), 'forma'), qtd(e('U'), 'forma')]);
+  // o buraco: 4,1625 × 0,90 m sai do teto de baixo e do piso de cima, como já saía da laje
+  const cx = caixa.map((p) => ({ ...p, a: [p.a[0] * 2, p.a[1] * 2], b: [p.b[0] * 2, p.b[1] * 2] })), nv = (id, x) => sincronizar({ ...novaCasa().niveis[0], id, laje: 'trelicada', paredes: cx.map((p) => ({ ...p, id: id + p.id })), ...x }), sob = (es) => ({ ...novaCasa(), niveis: [nv('a', { escadas: es }), nv('b')] }), com1 = sob([{ id: 'e', p: [4, 3], w: 0.9, tipo: 'reta', rot: 0 }]), furo = 4.1625 * 0.9;
+  t('o buraco da escada sai do piso de cima e do teto de baixo', ['contrapiso', 'forro_laje', 'laje_trelicada'].every((i) => perto(qtd(sob([]), i) - qtd(com1, i), furo)) && perto(qtd(sob([]), 'lastro'), qtd(com1, 'lastro')), ['contrapiso', 'forro_laje', 'laje_trelicada'].map((i) => qtd(sob([]), i) - qtd(com1, i)));
+  t('escada do lado de fora não fura a laje', perto(qtd(sob([{ id: 'e', p: [12, 3], w: 0.9, tipo: 'reta', rot: 0 }]), 'laje_trelicada'), qtd(sob([]), 'laje_trelicada')));
+}
+/* Planilha que sai: texto não vira fórmula, número continua número */
+{
+  const extras = ['=1+1', '+55 11', '-desconto', '@SUM(A1)', '\tcom tabulação', '\rcom retorno', 'fim; com "aspas"', '-12,5'].map((x) => ({ t: x, qty: 1, unit: 'un', price: 10 })), csv = orcamentoCSV({ ...cheia(), extras, margin: -10 }), Geral = csv.split('\n').filter((l) => l.startsWith('Geral'));
+  t('texto com cara de fórmula ganha apóstrofo', ["'=1+1", "'+55 11", "'-desconto", "'@SUM(A1)", '"\'\tcom tabulação"', '"\'\rcom retorno"'].every((x) => csv.includes(`;${x};`)), Geral);
+  t('número negativo continua número', csv.includes(';-12,5;') && /;Margem \(-10%\);;;;;-\d+,\d\d$/m.test(csv), Geral);
+  t('separador e aspas dentro do texto', csv.includes(';"fim; com ""aspas""";'), Geral);
+}
+/* Planilha que volta: como o Excel e o Google Planilhas salvam */
+{
+  const casa = cheia(), cab = ['codigo', 'item', 'unidade', 'material', 'mao_de_obra'], lin = ['bloco14', 'Bloco de 14, "comum"', 'un.', '1.500,00', '2,50'];
+  const salva = (s, ...rs) => rs.map((r) => r.map((c) => (/["\n]/.test(c) || c.includes(s) ? `"${c.replace(/"/g, '""')}"` : c)).join(s)).join('\n'), le = (x) => { const r = lerPrecosCSV(x, casa); return [r.mudou, r.prices.bloco14, r.prices['bloco14:mo']]; };
+  const veio = (nome, x, quer = [2, 1500, 2.5]) => t('volta da planilha: ' + nome, le(x).every((v, i) => v === quer[i]), le(x));
+  veio('vírgula e aspas', salva(',', cab, lin)); veio('tabulação', salva('\t', cab, lin)); veio('ponto e vírgula', salva(';', cab, lin));
+  veio('BOM e fim de linha do Windows', '\uFEFF' + salva(',', cab, lin).replace(/\n/g, '\r\n'));
+  veio('quebra de linha dentro das aspas', salva(',', cab, ['bloco9', 'Bloco\nde 9', 'un.', '', ''], ['bloco14', 'Bloco\nde 14; comum', 'un.', '1.500,00', '2,50']));
+  veio('colunas trocadas e sem a do nome', salva(',', ['mao_de_obra', 'codigo', 'material'], ['2,50', 'bloco14', '1.500,00']));
+  veio('cabeçalho reescrito e uma linha em cima', salva(';', ['Preços da obra', '', ''], ['Código', 'Mão de obra', 'Material (R$)'], ['bloco14', '2,50', '1.500,00']));
+  veio('só a coluna do material', salva(';', ['codigo', 'material'], ['bloco14', '3,75']), [1, 3.75, undefined]);
+  veio('sem cabeçalho vale a posição', salva(',', lin));
+  const tabela = [cab, ...Object.entries(INSUMOS).map(([id, i]) => { const l = precosCSV(casa).split('\n').find((x) => x.startsWith(id + ';')).split(';'); return [id, i.t, i.un, ...l.slice(-2)]; })];
+  t('vai e volta sem mudar nada', [';', ',', '\t'].every((s) => lerPrecosCSV(salva(s, ...tabela), casa).mudou === 0) && lerPrecosCSV(precosCSV(casa), casa).mudou === 0);
+  const n = (x) => lerPrecosCSV(`${cab.join(';')}\nbloco14;Bloco;un.;${x};`, casa), certos = [['1.500', 1500], ['12.500', 12500], ['1.234.567', 1234567], ['1.500,50', 1500.5], ['1500,5', 1500.5], ['1500', 1500], ['15.5', 15.5], ['1.25', 1.25], ['0.125', 0.125], ['R$ 1.500,00', 1500], ['R$\u00a01.500', 1500], ['2 500,00', 2500], ['0', 0]];
+  t('número escrito à brasileira', certos.every(([x, v]) => n(x).prices.bloco14 === v), certos.map(([x]) => [x, n(x).prices.bloco14]));
+  const nada = ['', 'abc', '12 reais', '5%', '1e5', '1.2.3', '1,234.50', ',', 'R$', '-5', '-1.500,00', '=1+1', "'=1+1", 'Infinity', '0x10'];
+  t('texto, vazio e negativo não mexem no preço', nada.every((x) => n(x).mudou === 0 && n(x).prices.bloco14 === undefined), nada.filter((x) => n(x).mudou));
+}
+/* Casas prontas, peça por peça: a soma é o total e o que se vê tem preço */
+for (const m of MODELOS_CASA) for (const moveis of [false, true]) {
+  const h = m.faz(), casa = { ...h, incl: { ...h.incl, moveis } }, o = orcar(casa), soma = [...o.porPeca.values()].reduce((s, c) => s + c.total, 0);
+  // Sem preço de propósito: limite aberto não é parede, vaso e pia vêm no kit do cômodo, carro não é da obra.
+  const pecas = casa.niveis.flatMap((n) => [...n.paredes.filter((p) => p.tipo !== 'aberto'), ...n.aberturas, ...n.comodos, ...n.pilares, ...n.vigas, ...n.escadas, ...n.telhados, ...n.moveis.filter((q) => moveis && !['vaso', 'pia', 'carro'].includes(q.tipo))]), zero = pecas.filter((p) => !(custoDaPeca(o, p.id).total > 0)).map((p) => p.tipo ?? p.nome);
+  t(`${m.nome}${moveis ? ' com móveis' : ''}: soma das peças é o total e nenhuma sai de graça`, perto(soma, o.total) && !zero.length, [soma, o.total, zero]);
+}
+/* Catálogo: o preço de cada item é o que o total sobe quando ele entra na casa de dois quartos */
+{
+  const casa = modelo('dois'), n = casa.niveis[0], poe = (x, h = casa) => ({ ...h, niveis: h.niveis.map((q, i) => (i ? q : { ...q, ...x })) }), T = (h) => orcar(h).total;
+  const igual = (nome, preco, sobe, folga = 0.1) => t(`catálogo: ${nome}`, Math.abs(sobe - preco) <= Math.abs(preco) * folga, [preco, sobe]);
+  for (const tipo of Object.keys(C.PAREDES).filter((k) => k !== 'aberto')) igual('parede ' + tipo, precoPeca(casa, 'parede', tipo).v, (T(poe(C.inserirParede(n, [2, 4.3], [2, 8.1], tipo))) - T(casa)) / (3.8 * n.h));
+  const mob = { ...casa, incl: { ...casa.incl, moveis: true } }; for (const [k, m] of Object.entries(C.MOVEIS)) igual('móvel ' + k, precoPeca(casa, 'movel', k).v, T(poe({ moveis: [...n.moveis, { id: 'x', tipo: k, p: [2, 6], w: m.w, d: m.d, rot: 0 }] }, mob)) - T(mob), 0.001);
+  // Porta e janela: o preço é o da peça. O total sobe menos porque a parede deixa de gastar bloco, reboco, pintura e rodapé no vão.
+  const na = n.paredes.find((p) => p.tipo === 'bloco14' && C.compDe(p) > 4 && Math.abs(p.a[1]) < 0.01).id, sem = poe({ aberturas: [] });
+  for (const [g, ms] of [['porta', C.PORTAS], ['janela', C.JANELAS]]) for (const k of Object.keys(ms)) { const o = { ...C.novaAbertura(na, 2, k), id: 'x' }, h = poe({ aberturas: [o] }); igual(`${g} ${k}`, precoPeca(casa, g, k).v, custoDaPeca(orcar(h), 'x').total, 0.001); t(`catálogo: ${g} ${k} poupa parede`, T(h) - T(sem) < precoPeca(casa, g, k).v); }
+  const nu = poe({ telhados: [], laje: 'nenhuma' }), cob = (h, op) => { const x = telhadoAutomatico(h.niveis[0], op); return (T(poe(x, h)) - T(h)) / C.areaTelhado(x.telhados).planta; };
+  for (const k of Object.keys(C.TELHAS)) for (const tipo of ['duas', 'quatro']) igual(`telha ${k}, ${tipo} águas`, precoPeca(casa, 'telhado', k).v, cob(nu, { tipo, telha: k }));
+  const comLaje = { ...nu, niveis: [{ ...nu.niveis[0], laje: 'trelicada' }] }; igual('laje com platibanda, com a laje junto', precoPeca(nu, 'telhado', 'laje').v, cob(nu, { tipo: 'laje' })); igual('laje com platibanda, sobre laje pronta', precoPeca(comLaje, 'telhado', 'laje').v, cob(comLaje, { tipo: 'laje' }));
+  // No sobrado o pilar leva a sapata maior, e a escada é a do pé-direito e da laje de lá.
+  const sob = modelo('sobrado'), s0 = sob.niveis[0], semEsc = poe({ escadas: [] }, sob); igual('pilar no sobrado', precoPeca(sob, 'pilar', '').v, T(poe({ pilares: [...s0.pilares, { id: 'x', p: [2, 6], w: 0.14, d: 0.26 }] }, sob)) - T(sob), 0.001); igual('pilar na casa térrea', precoPeca(casa, 'pilar', '').v, T(poe({ pilares: [...n.pilares, { id: 'x', p: [2, 6], w: 0.14, d: 0.26 }] })) - T(casa), 0.001);
+  for (const tipo of ['reta', 'U']) igual('escada ' + tipo, precoPeca(sob, 'escada', tipo).v, custoDaPeca(orcar(poe({ escadas: [{ id: 'x', p: [2, 6], w: 0.9, tipo, rot: 0 }] }, semEsc)), 'x').total, 0.001);
+  const alta = (h) => ({ ...casa, niveis: [{ ...n, h }] }), par = (h) => (T(poe(C.inserirParede({ ...n, h }, [2, 4.3], [2, 8.1], 'bloco9'), alta(h))) - T(alta(h))) / (3.8 * h); igual('parede com pé-direito de 4 m', precoPeca(alta(4), 'parede', 'bloco9').v, par(4), 0.04);
+}
+/* Esticar de 5 em 5 cm, de 1 a 20 m: o valor nunca pula mais que um pilar */
+{
+  let s = 20260727; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), um = (v) => v[Math.floor(r() * v.length)], pior = { v: 0 };
+  const limite = precoPeca(novaCasa(), 'pilar', '').v, estica = (nome, de, faz) => { let antes = null; for (let k = Math.round(de * 20); k <= 400; k++) { const L = k / 20, v = orcar({ ...novaCasa(), niveis: [{ ...novaCasa().niveis[0], ...faz(L) }] }).total, d = antes == null ? 0 : Math.abs(v - antes); if (d > pior.v) Object.assign(pior, { v: d, nome, L }); antes = v; } };
+  for (let i = 0; i < 3; i++) {
+    const g = r() * Math.PI, gira = ([x, y]) => [x * Math.cos(g) - y * Math.sin(g), x * Math.sin(g) + y * Math.cos(g)], tipo = um(['bloco14', 'bloco9', 'macico', 'drywall']), a = 2 + r() * 5, b = 2 + r() * 3, viga = 1 + r() * 9, solta = um(['bloco14', 'muro', 'drywall', 'vidro', 'macico']);
+    const reta = (L, x = {}) => ({ vigas: [{ id: 'v', a: gira([0, 0]), b: gira([viga, 0]), h: 0.35 }], aberturas: [{ id: 'j', parede: 'p', pos: a / 2, tipo: 'janela', modelo: 'correr2', w: 1.2, h: 1, peit: 1.1 }], ...x, paredes: [P('p', gira([0, 0]), gira([L, 0]), tipo), ...(x.paredes ?? [])] });
+    estica(`${solta} solta`, 1, (L) => ({ paredes: [P('p', gira([0, 0]), gira([L, 0]), solta)] }));
+    // A parede passa do cômodo; e o cômodo inteiro cresce com ela.
+    const em = (L) => [P('l', gira([L, 0]), gira([L, b])), P('s', gira([L, b]), gira([0, b])), P('o', gira([0, b]), gira([0, 0]))];
+    estica(`${tipo} que passa do cômodo de ${a.toFixed(2)} m`, a + 0.1, (L) => reta(L, { paredes: em(a) }));
+    estica(`cômodo de ${tipo} que cresce`, 1, (L) => sincronizar({ ...novaCasa().niveis[0], ...reta(L, { paredes: em(L), aberturas: [] }) }));
+  }
+  t('esticar não dá salto', pior.v < limite, { pior, limite });
+}
+
+/* Quantidade na tela: o que se compra por peça aparece inteiro, para cima; a conta segue exata. */
+{
+  const h = modelo('tres'), o = orcar(h), b = o.linhas.find((l) => l.id === 'bloco14'), pt = (v) => v.toLocaleString('pt-BR');
+  t('bloco aparece inteiro, para cima', !Number.isInteger(b.qtd) && qtdTexto(b) === pt(Math.ceil(b.qtd)), [b.qtd, qtdTexto(b)]);
+  t('a conta e a planilha baixada usam o valor exato', perto(b.total, b.qtd * (b.mat + b.mo), 0.01) && orcamentoCSV(h).includes(`;${b.qtd.toFixed(2).replace('.', ',')};un;`));
+  t('metro continua com casas', qtdTexto({ id: 'reboco', qtd: 1234.567, un: 'm²' }) === '1.234,57' && qtdTexto({ id: 'reboco', qtd: 12, un: 'm²' }) === '12');
+  t('peça certa não ganha uma a mais', qtdTexto({ id: 'porta', qtd: 7.0000001, un: 'un' }) === '7' && qtdTexto({ id: 'porta', qtd: 7, un: 'un' }) === '7');
+  t('item da pessoa fica como ela escreveu', qtdTexto({ id: 'extra:0', qtd: 1.5, un: 'un' }) === '1,5');
+}
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-custo: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);
