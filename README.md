@@ -624,7 +624,7 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 - **Como começar**: do zero, de um modelo (kitnet, 2 e 3 quartos, sobrado, casa em L), da planta do quadro (Vista 3D → "Fazer projeto"), da galeria de modelos ou pedindo para a IA (tipo `casa`).
 - **Preços**: de referência (SINAPI/IBGE nov/2026 e CUB out/2026), com ajuste por região e padrão. Não substitui o orçamento do fornecedor nem o projeto de um engenheiro ou arquiteto.
 - **Visual**: segue o guia da marca. Traço em tinta, estrutura em azul, telhado em cinza; coral só para o que está escolhido e para ações.
-- Testes: `node tests/casa-dados-0.41.mjs`, `casa-modelos-dados`, `casa-custo-dados` e `casa-ia`; na tela, com o servidor no ar, `BASE=http://localhost:5199 node tests/casa-0.41.mjs [pasta] [livre|catalogo|3d|quadro|celular]` e `node tests/casa-ia-tela-0.41.mjs`.
+- Testes: `node tests/casa-dados-0.41.mjs`, `casa-modelos-dados`, `casa-custo-dados` e `casa-ia`; na tela, com o servidor no ar, `BASE=http://localhost:5199 node tests/casa-0.41.mjs [pasta] [livre|catalogo|3d|quadro|celular]` e `node tests/casa-ia-tela-0.41.mjs`; no app instalado, `xvfb-run -a node tests/casa-app-0.41.mjs [pasta]`.
 
 ## Leve: quadro grande fluido e pouca memória (0.40, publicada)
 
