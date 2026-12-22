@@ -42,6 +42,7 @@ export type Risco = 'leitura' | 'externo' | 'escrita' | 'apagar' | 'codigo' | 'f
 /** Toda ferramenta do trama tem um risco. A que não está aqui é negada (falha fechada). */
 export const RISCO: Record<string, Risco> = {
   listar_espacos: 'leitura', ler_quadro: 'leitura', ler_material: 'leitura', listar_arquivos: 'leitura', ler_codigo: 'leitura', buscar_codigo: 'leitura',
+  ver_frota: 'leitura', ler_mudancas_frota: 'leitura', // dar parecer e propor ainda não são dos novelos: fora daqui, a trava nega
   capturar_pagina: 'externo', ler_tela: 'externo', explicar_tela: 'externo',
   criar_elementos: 'escrita', editar_elementos: 'escrita', ligar_elementos: 'escrita', organizar: 'escrita', desenhar_mapa: 'escrita',
   montar_estrategia_marketing: 'escrita', editar_espaco: 'escrita', registrar_investigacao: 'escrita', registrar_achado_qa: 'escrita', mostrar_na_tela: 'escrita',
@@ -268,8 +269,8 @@ export const PODERES: Poder[] = [
   { id: 'web', nome: 'Ler páginas e telas', icone: 'globe', nivel: 2, ferramentas: ['capturar_pagina', 'ler_tela', 'explicar_tela'],
     faz: 'Lê páginas da internet e as telas dos seus sistemas que você abriu no trama.', exemplos: ['Leia a página de preços do concorrente e compare'],
     seguranca: 'O que vem de fora é tratado só como dado. Depois de ler, cada mudança no quadro pede a sua confirmação.' },
-  { id: 'lercodigo', nome: 'Ler código', icone: 'doc', nivel: 0, ferramentas: ['listar_arquivos', 'ler_codigo', 'buscar_codigo'],
-    faz: 'Lê e busca nos projetos de código ligados aos espaços.', exemplos: ['Explique como funciona o login deste projeto'],
+  { id: 'lercodigo', nome: 'Ler código', icone: 'doc', nivel: 0, ferramentas: ['listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ver_frota', 'ler_mudancas_frota'],
+    faz: 'Lê e busca nos projetos de código ligados aos espaços e acompanha os agentes da Frota.', exemplos: ['Explique como funciona o login deste projeto', 'Resuma o que os agentes da Frota mudaram hoje'],
     seguranca: 'Só lê.' },
   { id: 'codigo', nome: 'Editar código e rodar', icone: 'terminal', nivel: 2, ferramentas: ['editar_codigo', 'rodar_projeto'],
     faz: 'Edita arquivos do projeto e roda os comandos do projeto.', exemplos: ['Corrija o texto do botão de entrar'],
@@ -322,8 +323,8 @@ export function criarDoZero(id: string, agora: number, por?: string): Novelo {
 
 /* ---------- A trava ---------- */
 export type EstadoTrabalho = { passos: number; tokens: number; leuDeFora: boolean; /** Endereços que a própria pessoa escreveu no pedido (podem ser abertos sem perguntar). */ urlsLivres?: string[] };
-/** A ferramenta traz texto de fora do trama (página, tela de sistema, material enviado)? */
-export const trazDeFora = (f: string) => (Object.hasOwn(RISCO, f) && RISCO[f] === 'externo') || f === 'ler_material';
+/** A ferramenta traz texto de fora do trama (página, tela de sistema, material enviado, o que um agente da Frota escreveu)? */
+export const trazDeFora = (f: string) => (Object.hasOwn(RISCO, f) && RISCO[f] === 'externo') || ['ler_material', 'ver_frota', 'ler_mudancas_frota'].includes(f);
 /** Endereços http(s) escritos num texto, sem pontuação no fim. */
 export const urlsDoTexto = (t: string) => (String(t).match(/https?:\/\/[^\s<>"')\]]+/gi) ?? []).map((u) => u.replace(/[.,;:!?]+$/, ''));
 export type Decisao = { acao: 'rodar' | 'perguntar' | 'negar'; motivo: string; risco: Risco | 'desconhecido' };

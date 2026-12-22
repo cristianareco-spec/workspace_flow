@@ -246,8 +246,32 @@ function setup({ getMain, DATA }) {
     return true;
   });
 
+  /**
+   * Terminal de um agente da frota (electron/frota.cjs, 0.41): abre o programa direto, sem shell no meio, e aparece
+   * para a tela como qualquer outro terminal (attach, write, resize). Só o processo principal chama isto.
+   */
+  function abrir(id, { file, args, cwd, env, nome, aoTexto, aoSair }) {
+    const key = safeId(id), old = sessions.get(key);
+    if (old?.alive) throw new Error('Este agente já está aberto.');
+    const p = loadPty().spawn(file, args, { name: 'xterm-256color', cols: 110, rows: 32, cwd, env: { ...env, TERM_PROGRAM: 'Trama', COLORTERM: 'truecolor' } });
+    const s = { p, buf: old?.buf ? old.buf + '\r\n' : '', preset: 'frota', cwd, alive: true, logQ: `\n===== ${new Date().toISOString()} · ${nome} · ${cwd} =====\n`, started: Date.now(), aviso: '' };
+    sessions.set(key, s);
+    p.onData((d) => { s.buf = (s.buf + d).slice(-MAX_BUF); s.logQ += d; if (s.logQ.length > 8000) flushLog(key, s); send('term:data', key, d); aoTexto(d); });
+    p.onExit(({ exitCode }) => { s.alive = false; clearInterval(s.timer); flushLog(key, s); send('term:exit', key, exitCode); aoSair(exitCode); });
+    s.timer = setInterval(() => flushLog(key, s), 3000);
+    return { write: (d) => { if (s.alive) p.write(d); }, kill: () => { if (s.alive) p.kill(); } };
+  }
+  /** A tarefa acabou: esquece o terminal e apaga o histórico dele. */
+  function esquecer(id) {
+    const key = safeId(id), s = sessions.get(key);
+    if (s?.alive) return;
+    sessions.delete(key);
+    fs.rm(path.join(LOGS, key + '.log'), { force: true }, () => {});
+  }
+
   const killAll = () => { for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); if (s.alive) try { s.p.kill(); } catch { /* */ } } };
-  app.on('before-quit', killAll);
+  app.on('will-quit', killAll); // e não "before-quit": ali a pessoa ainda pode escolher Voltar
+  return { abrir, esquecer };
 }
 
 module.exports = { setup, PRESETS, linhaAgente, linhaComAviso };

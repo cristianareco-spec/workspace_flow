@@ -16,11 +16,12 @@ import { useIntegrar } from '../screens/Integrar';
 import { useCentral, useContagemCentral } from './agentes/CentralNotificacoes';
 import { PainelComentarios } from './agentes/PainelComentarios';
 import { LINK_DOWNLOAD, useCompartilhar } from './Compartilhar';
+import { useFrotaEspera } from '../data/frotaStore';
 import { useComentarios, useComentariosUI } from '../data/comentariosStore';
 import { alvoDaPagina, chavePagina, contarAbertos, doEspaco, nomeDaPagina } from '../data/comentarios';
 
 const NAV: [string, IconName, string][] = [
-  ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Novelos', 'spark', '/novelos'], ['Pessoas', 'users', '/pessoas'],
+  ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Novelos', 'spark', '/novelos'], ['Frota', 'terminal', '/frota'], ['Pessoas', 'users', '/pessoas'],
 ];
 const OTHER: [string, IconName, string][] = [['Ajuda', 'book', '/ajuda'], ['Ajustes', 'cog', '/ajustes']];
 const SPRING = { type: 'spring', stiffness: 380, damping: 34 } as const;
@@ -60,6 +61,7 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
   const centralAberta = useCentral((s) => s.aberta);
   const centralAncora = useCentral((s) => s.ancora);
   const novidades = useContagemCentral();
+  const frotaEspera = useFrotaEspera();
   // Comentários desta tela (qualquer tela fora do quadro): escopo "pagina:/rota".
   const rota = useLocation().pathname;
   const chaveCm = chavePagina(rota);
@@ -108,7 +110,7 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
               </motion.div>
             )}
           </AnimatePresence>
-          {NAV.slice(1).map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} badge={to === '/pessoas' && peopleCount > 1 ? peopleCount : undefined} />)}
+          {NAV.slice(1).map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} badge={to === '/frota' ? frotaEspera || undefined : to === '/pessoas' && peopleCount > 1 ? peopleCount : undefined} />)}
           <div className="sb-sec">{wide ? 'ATALHOS' : '·'}</div>
           <Item icon="spark" label="Conversar com a IA" wide={wide} on={chatOpen} onClick={() => useChatUI.getState().toggle()} />
           <Item icon="chat" label="Conversas (WhatsApp, Slack…)" wide={wide} on={comOpen} badge={unread || undefined} onClick={() => useConversas.getState().toggle()} />

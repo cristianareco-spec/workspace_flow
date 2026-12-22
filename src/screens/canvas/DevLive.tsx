@@ -38,7 +38,7 @@ const THEME = {
   brightBlack: '#5C6370', brightRed: '#FF8787', brightGreen: '#7EE2A8', brightYellow: '#FFD866', brightBlue: '#8DB9FF', brightMagenta: '#D7A8F5', brightCyan: '#7FE0F0', brightWhite: '#FFFFFF',
 };
 
-function XTerm({ id, fontSize }: { id: string; fontSize: number }) {
+export function XTerm({ id, fontSize }: { id: string; fontSize: number }) {
   const host = useRef<HTMLDivElement>(null);
   const termRef = useRef<{ t: Terminal; fit: FitAddon } | null>(null);
   const [pronto, setPronto] = useState(false);

@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EsqueletoSessoes } from '../../components/agentes/Esqueleto';
+import { useNavigate } from 'react-router-dom';
 import { useReactFlow } from '@xyflow/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../../components/ui';
@@ -133,6 +134,7 @@ function Mudanca({ f }: { f: FerramentaAgente }) {
 export function AgentesBody({ id, d }: { id: string; d: DevData }) {
   const { update, insert } = useCanvasActions();
   const rf = useReactFlow();
+  const navigate = useNavigate();
   const root = d.root && !d.root.startsWith('github:') ? d.root : '';
   const real = !!desktop?.sessoes;
   const intervalo = (INTERVALOS as readonly number[]).includes(d.intervalo ?? 0) ? d.intervalo! : 20;
@@ -447,6 +449,7 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
           </div>
           <div className="ag-novo" title="Abrir um agente novo nesta pasta, num terminal do quadro">
             <small>Novo</small>
+            {real && root && <button className="ag-novo-f" title="Vários agentes ao mesmo tempo, cada um numa cópia deste projeto" onClick={() => navigate(`/frota?projeto=${encodeURIComponent(root)}`)}>Na Frota</button>}
             {(Object.keys(AGENTES) as AgenteSessao[]).map((a) => <button key={a} className="ag-novo-b" title={`Novo ${AGENTES[a].nome}`} aria-label={`Novo ${AGENTES[a].nome}`} onClick={() => novoAgente(a)}><AgenteLogo a={a} size={14} /></button>)}
           </div>
         </div>

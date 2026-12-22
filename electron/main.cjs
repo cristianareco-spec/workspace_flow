@@ -253,9 +253,19 @@ let updater = null;
 // com o computador parado há 10 min, instala direto. Fechar o app também instala.
 let updateReady = null;
 let rendererBusy = false;
+let frota = null; // agentes trabalhando seguram a atualização: reiniciar o app pararia todos
 let lastCheck = 0;
+/** Fechar (ou atualizar) com agentes da frota no meio do trabalho: pergunta antes, uma vez só. */
+let saindo = false;
+function podeSair() {
+  const n = frota?.emAndamento() ?? 0;
+  if (saindo || !n || VERIFICAR) return true;
+  const p = { type: 'question', buttons: ['Fechar mesmo assim', 'Voltar'], defaultId: 1, cancelId: 1, title: 'Frota do trama', message: n === 1 ? 'Um agente ainda está trabalhando.' : `${n} agentes ainda estão trabalhando.`, detail: 'Fechar o trama interrompe o trabalho. O que já foi feito fica guardado, e você continua depois na Frota.' };
+  saindo = (mainWin && !mainWin.isDestroyed() ? dialog.showMessageBoxSync(mainWin, p) : dialog.showMessageBoxSync(p)) === 0;
+  return saindo;
+}
 function installUpdate() {
-  if (!updater || !updateReady) return;
+  if (!updater || !updateReady || !podeSair()) return;
   flush();
   try { fs.writeFileSync(UPDATING, 'app'); } catch { /* segue sem a marca */ }
   // Silencioso e abre o app de novo depois de instalar.
@@ -283,7 +293,7 @@ function setupUpdater(win) {
   win.on('focus', () => { if (Date.now() - lastCheck > 20 * 60 * 1000) check(); });
   powerMonitor.on('resume', () => setTimeout(check, 10000));
   setInterval(() => {
-    if (updateReady && !rendererBusy && powerMonitor.getSystemIdleTime() >= 600) installUpdate();
+    if (updateReady && !rendererBusy && !frota?.emAndamento() && powerMonitor.getSystemIdleTime() >= 600) installUpdate();
   }, 60 * 1000);
 }
 ipcMain.handle('update:check', async () => {
@@ -380,8 +390,10 @@ require('./accounts.cjs').setup({ getMain: () => mainWin, openBrowser: (url) => 
 require('./devmap.cjs').setup({ getMain: () => mainWin });
 let nuvem = null;
 const projeto = require('./projeto.cjs');
-projeto.setup({ getMain: () => mainWin, userData: DATA, remoto: () => nuvem?.remoto });
-require('./terminal.cjs').setup({ getMain: () => mainWin, DATA });
+const pastas = projeto.setup({ getMain: () => mainWin, userData: DATA, remoto: () => nuvem?.remoto });
+const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA });
+// Frota: vários agentes ao mesmo tempo, cada um na sua cópia do projeto (0.41).
+frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, ensure: pastas.ensure });
 // Sessões do Claude Code, Codex, Gemini, Cursor e Antigravity neste computador (só leitura, 0.29).
 require('./sessoes.cjs').setup({ getMain: () => mainWin });
 const github = require('./github.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
@@ -447,6 +459,8 @@ function createWindow() {
   mainWin = win;
   // página recarregada (restaurar cópia, por exemplo) volta a saber se a memória está alta
   win.webContents.on('did-finish-load', () => { if (memoriaAltaAntes) win.webContents.send('memoria:alta', true); });
+  saindo = false;
+  win.on('close', (e) => { if (!podeSair()) e.preventDefault(); });
   win.on('closed', () => {
     if (mainWin === win) mainWin = null;
     // Fechar o app fecha também o navegador interno.
@@ -517,7 +531,9 @@ setInterval(() => {
     if (alta !== memoriaAltaAntes) { memoriaAltaAntes = alta; mainWin?.webContents.send('memoria:alta', alta); }
   } catch { /* sem métricas: segue */ }
 }, 60_000).unref();
-app.on('before-quit', () => {
+app.on('before-quit', (e) => {
+  // a pessoa ainda pode voltar: nada é desligado antes da resposta (quem desliga usa "will-quit")
+  if (!podeSair()) { e.preventDefault(); return; }
   flush();
   try { fs.rmSync(MCP_INFO); } catch { /* já removido */ }
   // Atualização pronta instala ao fechar: avisa o servidor MCP para não segurar os arquivos.

@@ -1,0 +1,121 @@
+/** Detalhe de uma tarefa da frota: resumo com as decisões, o que mudou e o terminal do agente. */
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { desktop, type ArquivoFrota, type TarefaFrota } from '../../platform';
+import { linhasDoDiff, situacao, tempoCurto } from '../../data/frota';
+import { fraseDoErro } from '../../data/voz';
+import { AGENTES } from '../../screens/canvas/agentesInfo';
+import { Icon } from '../ui';
+import { MotorLogo } from '../NoveloUI';
+import { Linhas, Mudou, Permissao, Sinal } from './CartaoTarefa';
+import { conferir, Parecer, useLendo } from './Parecer';
+import { abrirPasta, acertar, continuar, descartar, juntar, mandar, parar } from './acoes';
+
+const XTerm = lazy(() => import('../../screens/canvas/DevLive').then((m) => ({ default: m.XTerm })));
+type Aba = 'resumo' | 'mudancas' | 'terminal';
+
+/** `arquivo`: já abre nas mudanças dele ('*' = na lista). */
+export function PainelTarefa({ t, agora, arquivo = '', onFechar }: { t: TarefaFrota; agora: number; arquivo?: string; onFechar: () => void }) {
+  const s = situacao(t, agora);
+  const reduce = useReducedMotion();
+  const precisaTerminal = s.id === 'pergunta' || s.id === 'confianca' || s.id === 'sem_sinal';
+  const [aba, setAba] = useState<Aba>(arquivo ? 'mudancas' : precisaTerminal ? 'terminal' : 'resumo');
+  const [indo, setIndo] = useState(false);
+  const caixa = useRef<HTMLElement>(null);
+  useEffect(() => { if (arquivo) setAba('mudancas'); else if (precisaTerminal) setAba('terminal'); }, [precisaTerminal, arquivo]);
+  useEffect(() => { caixa.current?.focus(); }, []);
+  const fazer = async (fn: (t: TarefaFrota) => Promise<unknown>) => { setIndo(true); await fn(t); setIndo(false); };
+  const trava = indo || !!t.exemplo;
+  const abas: [Aba, string][] = [['resumo', 'Resumo'], ['mudancas', t.mudou.arquivos ? `Mudanças (${t.mudou.arquivos})` : 'Mudanças'], ...(t.juntada || t.exemplo ? [] : [['terminal', 'Terminal'] as [Aba, string]])];
+  const vista = abas.some(([a]) => a === aba) ? aba : 'resumo';
+  const trabalhando = t.viva && !s.precisa;
+  return (
+    <motion.aside ref={caixa} tabIndex={-1} className={`fr-painel${vista === 'terminal' ? ' largo' : ''}`} role="dialog" aria-label={`Tarefa: ${t.titulo}`} initial={reduce ? false : { x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={reduce ? { opacity: 0 } : { x: 40, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 40 }}
+      onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host')) onFechar(); }}>
+      <header className="fr-ph">
+        <div className="fr-ph-t"><h2>{t.titulo}</h2><button className="btn g i" onClick={onFechar} aria-label="Fechar"><Icon name="x" size={15} /></button></div>
+        <div className="fr-ph-i"><Sinal s={s} /><Mudou t={t} /></div>
+        <div className="seg" role="tablist" aria-label="Partes da tarefa">{abas.map(([a, n]) => <button key={a} role="tab" aria-selected={vista === a} className={vista === a ? 'on' : ''} onClick={() => setAba(a)}>{n}</button>)}</div>
+      </header>
+      {vista === 'resumo' && <div className="fr-corpo">
+        {s.id === 'permissao' && <section className="fr-decide"><h3>{AGENTES[t.agente].nome} pede para {t.permissao?.oque}</h3><Permissao t={t} /></section>}
+        {s.id === 'conflito' && <section className="fr-decide"><h3>Bateu com outra mudança</h3><p>O projeto mudou nos mesmos lugares enquanto o agente trabalhava. Ele pode juntar as duas versões na cópia, e você revisa de novo.</p><ul className="fr-arqs-min">{t.conflito?.map((a) => <li key={a}><code>{a}</code></li>)}</ul><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(acertar)}>Pedir para o agente acertar</button></div></section>}
+        {(s.id === 'parou' || s.id === 'falhou') && <section className="fr-decide"><h3>{s.texto}</h3><p>{s.nota ?? 'O agente fechou antes de terminar. O que ele já fez está guardado na cópia.'}</p><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(continuar)}><Icon name="play" size={13} />Continuar de onde parou</button></div></section>}
+        <Parecer t={t} />
+        {t.resposta && <section><h3>O que o agente respondeu</h3><div className="fr-resposta">{t.resposta}</div></section>}
+        <section><h3>O pedido</h3><div className="fr-pedido">{t.pedido}</div></section>
+        <dl className="fr-ficha">
+          <div><dt>Agente</dt><dd><MotorLogo a={t.agente} size={14} />{AGENTES[t.agente].nome}</dd></div>
+          <div><dt>Projeto</dt><dd>{t.projeto}</dd></div>
+          <div><dt>{t.juntada ? 'Juntada em' : 'Vai para'}</dt><dd>{t.base}</dd></div>
+          <div><dt>Criada</dt><dd>{tempoCurto(agora - t.criada) === 'agora' ? 'agora' : `há ${tempoCurto(agora - t.criada)}`}</dd></div>
+        </dl>
+        {!t.juntada && !t.exemplo && <button className="btn sm g fr-abrir" onClick={() => void abrirPasta(t)}><Icon name="folder" size={13} />Abrir a cópia no computador</button>}
+      </div>}
+      {vista === 'mudancas' && <Mudancas t={t} inicial={arquivo === '*' ? '' : arquivo} />}
+      {vista === 'terminal' && <div className="fr-term">
+        {s.id === 'confianca' && <p className="fr-aviso">Responda aqui se você confia nesta pasta: setas para escolher, Enter para confirmar. {t.agente === 'codex' ? 'O Codex pergunta também sobre os avisos que ele manda ao trama (“hooks”). ' : ''}É só na primeira vez deste projeto.</p>}
+        {s.id === 'pergunta' && <p className="fr-aviso">{t.pergunta || 'O agente fez uma pergunta.'} Responda aqui no terminal.</p>}
+        <div className="term-box fr-xterm"><Suspense fallback={null}><XTerm id={`frota-${t.id}`} fontSize={12.5} /></Suspense></div>
+      </div>}
+      {!t.exemplo && <Rodape t={t} trabalhando={trabalhando} revisar={s.id === 'revisar'} fala={!t.juntada && s.coluna === 'revisao'} indo={indo} fazer={fazer} />}
+    </motion.aside>
+  );
+}
+
+function Rodape({ t, trabalhando, revisar, fala, indo, fazer }: { t: TarefaFrota; trabalhando: boolean; revisar: boolean; fala: boolean; indo: boolean; fazer: (fn: (t: TarefaFrota) => Promise<unknown>) => Promise<void> }) {
+  const [texto, setTexto] = useState('');
+  const lendo = useLendo(t);
+  const enviar = () => { const x = texto.trim(); if (x) void fazer(async (y) => { if (await mandar(y, x)) setTexto(''); }); };
+  return (
+    <footer className="fr-rodape">
+      {fala && <div className="fr-ajuste">
+        <textarea className="field" rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Quer algum ajuste? Escreva aqui." aria-label="Pedir ajuste ao agente" onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar(); } }} />
+        <button className="btn" disabled={indo || !texto.trim()} onClick={enviar}><Icon name="send" size={13} />Pedir ajuste</button>
+      </div>}
+      <div className="fr-botoes">
+        {t.juntada ? <button className="btn g" disabled={indo} onClick={() => void fazer(descartar)}>Tirar do quadro</button> : <>
+          <button className="btn g perigo" disabled={indo} onClick={() => void fazer(descartar)}><Icon name="trash" size={13} />Descartar</button>
+          {t.viva && <button className="btn" disabled={indo} onClick={() => void fazer(parar)}><Icon name="stop" size={12} />{trabalhando ? 'Parar' : 'Fechar agente'}</button>}
+          {revisar && <button className="btn" disabled={indo || lendo} onClick={() => conferir(t)}><Icon name="spark" size={13} />{lendo ? 'IA conferindo…' : 'Conferir com a IA'}</button>}
+          {revisar && <button className="btn p" disabled={indo} onClick={() => void fazer(juntar)}><Icon name="git-merge" size={14} />{indo ? 'Um instante…' : 'Juntar ao projeto'}</button>}
+        </>}
+      </div>
+    </footer>
+  );
+}
+
+function Mudancas({ t, inicial }: { t: TarefaFrota; inicial: string }) {
+  const [l, setL] = useState<ArquivoFrota[] | null>(null);
+  const [aberto, setAberto] = useState(inicial);
+  useEffect(() => { if (inicial) setAberto(inicial); }, [inicial]);
+  const [texto, setTexto] = useState<string | null>(null);
+  const [erro, setErro] = useState('');
+  const chave = `${t.mudou.arquivos}-${t.mudou.mais}-${t.mudou.menos}-${t.juntada?.commit ?? ''}`;
+  useEffect(() => {
+    if (t.exemplo || !desktop?.frota) { setL(t.arquivos ?? []); return; }
+    let vale = true;
+    desktop.frota.arquivos(t.id).then((x) => { if (vale) { setL(x); setErro(''); } }, (e) => { if (vale) { setL([]); setErro(fraseDoErro(e, 'ler as mudanças')); } });
+    return () => { vale = false; };
+  }, [t.id, t.exemplo, t.arquivos, chave]);
+  useEffect(() => {
+    if (!aberto || t.exemplo) return;
+    let vale = true; setTexto(null);
+    desktop?.frota?.diff(t.id, aberto).then((x) => { if (vale) setTexto(x); }, (e) => { if (vale) setTexto(fraseDoErro(e)); });
+    return () => { vale = false; };
+  }, [t.id, t.exemplo, aberto, chave]);
+  return (
+    <div className="fr-corpo">
+      {erro && <p className="fr-erro" role="alert">{erro}</p>}
+      {t.exemplo ? <p className="fr-dica">No app para computador, tocar no arquivo mostra cada linha que mudou.</p> : l && !l.length && !erro ? <p className="fr-dica">Nenhum arquivo mudou até agora.</p> : null}
+      <ul className="fr-arqs">
+        {l?.map((a) => (
+          <li key={a.arquivo}>
+            <button aria-expanded={aberto === a.arquivo} onClick={() => setAberto(aberto === a.arquivo ? '' : a.arquivo)}><Icon name={aberto === a.arquivo ? 'chev-d' : 'chev-r'} size={13} /><code className="ell" title={a.arquivo}>{a.arquivo}</code>{a.novo && <span className="tag">novo</span>}<Linhas mais={a.mais} menos={a.menos} /></button>
+            {aberto === a.arquivo && <pre className="fr-diff" tabIndex={0}>{t.exemplo ? 'Exemplo: as linhas aparecem no app para computador.' : texto == null ? 'Abrindo…' : texto ? linhasDoDiff(texto).map((l, i) => <span key={i} className={l.tipo}>{l.texto || ' '}</span>) : 'Este arquivo não é de texto.'}</pre>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

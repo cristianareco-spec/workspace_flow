@@ -172,6 +172,27 @@ type Bridge = {
     /** Últimos commits do ramo da sessão e do principal (git log só leitura; parse em src/data/commits.ts). null fora de um repositório. */
     commits?: (root: string, ramo?: string) => Promise<CommitsProjeto | null>;
   };
+  /** Frota (0.41): vários agentes ao mesmo tempo, cada um na sua cópia do projeto (electron/frota.cjs). */
+  frota?: {
+    lista: () => Promise<TarefaFrota[]>;
+    /** Ramo e mudanças não gravadas do projeto. pronto = tem histórico (Git) para fazer cópias. */
+    projeto: (root: string) => Promise<ProjetoFrota>;
+    /** Cria o histórico de um projeto que não tem (pergunta antes). null = a pessoa cancelou. */
+    preparar: (root: string) => Promise<ProjetoFrota | null>;
+    criar: (p: { root: string; pedido: string; agente: 'claude' | 'codex'; modelo?: string; esforco?: string }) => Promise<TarefaFrota>;
+    mandar: (id: string, texto: string) => Promise<TarefaFrota>;
+    continuar: (id: string) => Promise<TarefaFrota>;
+    parar: (id: string) => Promise<TarefaFrota>;
+    responder: (id: string, pedido: string, r: 'sim' | 'nao' | 'sempre') => Promise<void>;
+    arquivos: (id: string) => Promise<ArquivoFrota[]>;
+    diff: (id: string, arquivo: string) => Promise<string>;
+    /** Junta ao projeto (pergunta antes). ok=false sem conflito = a pessoa cancelou. */
+    juntar: (id: string) => Promise<{ ok: boolean; conflito?: string[]; sobrou?: string }>;
+    acertar: (id: string) => Promise<TarefaFrota>;
+    descartar: (id: string) => Promise<boolean>;
+    pasta: (id: string) => Promise<string>;
+    onMudou: (cb: (l: TarefaFrota[]) => void) => () => void;
+  };
   /** Dados conectados para os gráficos: Meta Ads, Google Ads, ClickUp e planilha CSV (chaves no cofre). */
   dados: {
     status: () => Promise<{ meta: boolean; gads: boolean; clickup: boolean; hubspot?: boolean; pipedrive?: boolean; csv: boolean }>;
@@ -256,6 +277,32 @@ export type SsoConfig = {
 export type RedeAcesso = { host: string; id: string };
 export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
 export type AgenteSessao = 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity';
+/** Uma tarefa da frota (0.41): só fatos, vindos de electron/frota.cjs. A situação é calculada em src/data/frota.ts. */
+export interface TarefaFrota {
+  id: string;
+  /** Pasta principal do repositório. */
+  root: string;
+  /** Pasta de onde a tarefa saiu: a mesma, ou uma subpasta dela. */
+  raiz: string;
+  projeto: string; titulo: string; pedido: string; agente: 'claude' | 'codex';
+  ramo: string; base: string; criada: number;
+  /** O programa do agente está aberto agora. */
+  viva: boolean;
+  atividade: 'abrindo' | 'trabalhando' | 'conferindo' | 'permissao' | 'pergunta' | 'parado' | 'falhou' | 'saiu';
+  /** Onde estava antes do pedido de permissão. */
+  antes?: 'trabalhando' | 'conferindo';
+  desde: number; ultimoSinal?: number; fazendo?: string; turnos: number;
+  permissao?: { id: string; ferramenta: string; oque: string; texto: string; motivo: string; perigo: string; sempre: boolean; em: number; /** Grande demais para mostrar inteiro: só dá para negar. */ cortado?: boolean };
+  pergunta?: string; confianca?: boolean; falha?: string; resposta?: string;
+  mudou: { arquivos: number; mais: number; menos: number };
+  /** Arquivos mudados, contados a cada sinal do agente. */
+  arquivos?: ArquivoFrota[];
+  conflito?: string[]; juntada?: { em: number; commit: string };
+  /** Só na demonstração da versão web. */
+  exemplo?: boolean;
+}
+export interface ArquivoFrota { arquivo: string; mais: number; menos: number; novo: boolean }
+export interface ProjetoFrota { root: string; nome: string; ramo: string; semGravar: number; pronto: boolean }
 /** Saída crua do git log da sessão (electron/sessoes.cjs → commits). */
 export type CommitsProjeto = { atual: string; principal: string; ramo: string; pontaRamo: string; pontaPrincipal: string; log: string };
 /** Uma sessão de agente achada nos arquivos do próprio agente (electron/sessoes.cjs). */

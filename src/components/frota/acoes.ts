@@ -1,0 +1,24 @@
+/** Ações da frota com o aviso certo na voz do trama. Cada uma devolve true quando deu certo. */
+import { desktop, type TarefaFrota } from '../../platform';
+import { notify, notifyErro } from '../Notice';
+
+const f = () => { const x = desktop?.frota; if (!x) throw new Error('Os agentes rodam no app para computador.'); return x; };
+async function tentar(acao: string, fn: () => Promise<unknown>) { try { return (await fn()) !== false; } catch (e) { notifyErro(e, acao); return false; } }
+
+export const responder = (t: TarefaFrota, r: 'sim' | 'nao' | 'sempre') => tentar('responder', () => f().responder(t.id, t.permissao?.id ?? '', r));
+export const mandar = (t: TarefaFrota, texto: string) => tentar('mandar o recado', async () => { await f().mandar(t.id, texto); notify('Recado entregue ao agente.'); });
+export const continuar = (t: TarefaFrota) => tentar('continuar', () => f().continuar(t.id));
+export const parar = (t: TarefaFrota) => tentar('parar o agente', async () => { await f().parar(t.id); notify('Agente parado. O que ele já fez continua guardado.'); });
+export const acertar = (t: TarefaFrota) => tentar('pedir o acerto', async () => { await f().acertar(t.id); notify('O agente está juntando as duas versões.'); });
+export const descartar = (t: TarefaFrota) => tentar('descartar', () => f().descartar(t.id));
+export const abrirPasta = (t: TarefaFrota) => tentar('abrir a pasta', async () => { const e = await f().pasta(t.id); if (e) throw new Error('Não achei a pasta desta tarefa.'); });
+export const juntar = (t: TarefaFrota) => tentar('juntar', async () => {
+  const r = await f().juntar(t.id);
+  if (r.ok) notify(r.sobrou ? `“${t.titulo}” está no projeto. A cópia ainda está aberta em outro programa e ficou no computador.` : `“${t.titulo}” está no projeto.`);
+  else if (r.conflito) notify('Outra mudança mexeu nos mesmos lugares. O projeto não foi alterado.', 'info');
+  return r.ok;
+});
+/** O que já se sabe de uma tarefa antes de ela começar (barra de comando, proposta da IA, botão do projeto). */
+export type Rascunho = { root: string; pedido: string; agente: 'claude' | 'codex'; /** Veio desta proposta: some quando a tarefa começa. */ proposta?: string };
+/** Começa a tarefa. Devolve o id, ou '' se não deu. */
+export async function comecar({ root, pedido, agente }: Rascunho) { let id = ''; await tentar('começar a tarefa', async () => { id = (await f().criar({ root, pedido, agente })).id; }); return id; }

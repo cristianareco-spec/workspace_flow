@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { usePlantao } from './ai/plantao';
+import { useFrotaEscuta, useFrotaTrabalhando } from './data/frotaStore';
 import { useTrama } from './data/store';
 import { desktop } from './platform';
 import { useUpdate } from './updates';
@@ -20,6 +21,7 @@ import { hostOf, newNote, newTab, useLiveView } from './screens/canvas/web';
 import Espacos from './screens/Espacos';
 const CanvasRoute = lazy(() => import('./screens/canvas/CanvasScreen'));
 const Novelos = lazy(() => import('./screens/Novelos'));
+const Frota = lazy(() => import('./screens/Frota'));
 const Trilhas = lazy(() => import('./screens/Trilhas'));
 const Materiais = lazy(() => import('./screens/Materiais'));
 const Pessoas = lazy(() => import('./screens/Pessoas'));
@@ -58,6 +60,7 @@ export default function App() {
   const navigate = useNavigate();
   useEffect(() => { live.navigate = navigate; setAvisoRota((r) => navigate(r)); }, [navigate]);
   usePlantao();
+  useFrotaEscuta();
   useTabKeys();
   // Capturas do navegador interno entram no quadro aberto.
   useEffect(() => desktop?.browser.onCaptured((shot) => {
@@ -92,6 +95,7 @@ export default function App() {
         <Route path="/materiais" element={<Materiais />} />
         <Route path="/pessoas" element={<Pessoas />} />
         <Route path="/novelos" element={<Novelos />} />
+        <Route path="/frota" element={<Frota />} />
         <Route path="/ajustes" element={<Ajustes />} />
         <Route path="/ajuda" element={<Ajuda />} />
       </Routes>
@@ -126,7 +130,9 @@ function UpdateBanner() {
   const u = useUpdate();
   const recording = useRec((s) => s.phase !== 'idle');
   const chatting = useChatUI((s) => s.busy);
-  const busy = recording || chatting;
+  // reiniciar para atualizar pararia os agentes da frota no meio do trabalho
+  const frota = useFrotaTrabalhando();
+  const busy = recording || chatting || frota;
   const [left, setLeft] = useState(60);
   const [later, setLater] = useState(false);
   useEffect(() => { desktop?.update.busy(busy); }, [busy]);

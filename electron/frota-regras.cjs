@@ -1,0 +1,227 @@
+// Regras puras da frota (0.41): nomes, argumentos dos programas e como cada sinal do agente vira um fato.
+// Sem Electron, sem rede e sem disco: tudo aqui é testado em tests/frota-dados-0.41.mjs.
+//
+// O funcionamento (uma tarefa = um agente + um ramo + uma cópia; guardar só fatos e derivar a situação na
+// hora de mostrar; estados que vêm dos ganchos dos próprios programas) foi aprendido com o Agent Orchestrator
+// (https://github.com/OrchestratorInc/agent-orchestrator, licença Apache 2.0). O código daqui é do trama.
+const path = require('node:path');
+
+const AGENTES = ['claude', 'codex'];
+const ID_SESSAO = /^[A-Za-z0-9][A-Za-z0-9_.-]{5,127}$/;
+/** Esperar a resposta da pessoa num pedido de permissão: até 12 h. Depois disso ela responde no terminal. */
+const ESPERA_PERMISSAO = 43_200;
+
+/* ---------- nomes ---------- */
+const curto = (t, n) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
+/** Nome da tarefa: a primeira linha do pedido. */
+const tituloDe = (pedido) => curto(String(pedido ?? '').trim().split(/\r?\n/)[0], 80) || 'Tarefa sem nome';
+/** Ramo da tarefa: só letras, números e traço (nada do pedido passa cru para o Git). */
+function nomeRamo(titulo, id) {
+  const s = String(titulo ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+  return `trama/${s || 'tarefa'}-${String(id).replace(/[^a-z0-9]/gi, '').slice(0, 4).toLowerCase()}`;
+}
+
+/* ---------- linha de comando ---------- */
+/**
+ * O pedido da pessoa vai num arquivo dentro da cópia; na linha de comando só entra esta frase fixa e o nome da
+ * tarefa limpo (letras, números e pontuação simples). Assim nenhum texto vira comando, nem no cmd.exe.
+ */
+function promptInicial(titulo, arquivo) {
+  const limpo = String(titulo ?? '').replace(/[^\p{L}\p{N} .,:?-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return `Tarefa: ${limpo || 'sem nome'}. O pedido completo está no arquivo ${arquivo}. Leia e faça o que ele pede.`;
+}
+/** Ganchos do Codex pela linha de comando. O comando é sempre o mesmo, para a pessoa confirmar uma vez só. */
+function ganchosCodex(win) {
+  const cmd = win ? '& $env:TRAMA_SINAL' : '"$TRAMA_SINAL"';
+  const evs = [['SessionStart', 10], ['UserPromptSubmit', 10], ['PreToolUse', 10], ['PermissionRequest', ESPERA_PERMISSAO], ['Stop', 10]];
+  return evs.flatMap(([ev, seg]) => ['-c', `hooks.${ev}=[{hooks=[{type='command',command='${cmd}',timeout=${seg}}]}]`]);
+}
+/** Argumentos de cada programa. Edita livre na cópia; o resto continua perguntando. */
+function argumentos({ agente, sessaoId = '', config = '', prompt = '', retomar = false, win = false }) {
+  if (!AGENTES.includes(agente)) throw new Error('Agente desconhecido.');
+  if ((retomar || (agente === 'claude' && sessaoId)) && !ID_SESSAO.test(sessaoId)) throw new Error('Sessão inválida.');
+  if (agente === 'claude') {
+    return ['--permission-mode', 'acceptEdits', '--settings', config,
+      ...(retomar ? ['--resume', sessaoId] : sessaoId ? ['--session-id', sessaoId] : []),
+      ...(prompt ? ['--', prompt] : [])];
+  }
+  const comuns = ['-c', 'check_for_update_on_startup=false', '-s', 'workspace-write', '-a', 'on-request', ...ganchosCodex(win), ...(win ? ['--no-alt-screen'] : [])];
+  return [...(retomar ? ['resume'] : []), ...comuns, ...(retomar ? [sessaoId] : []), ...(prompt ? [prompt] : [])];
+}
+const PERGUNTA_SEMPRE = ['git push', 'git push *', 'gh *', 'git reset --hard *', 'git clean *', 'git worktree *', 'git config *', 'npm publish *', 'curl *', 'wget *', 'ssh *', 'scp *'];
+/** Configuração só desta sessão do Claude Code (arquivo do trama, passado por --settings; a da pessoa não muda). */
+function configClaude(url, token) {
+  const g = (timeout) => [{ hooks: [{ type: 'http', url, headers: { 'x-trama-frota': token }, timeout }] }];
+  return {
+    hooks: {
+      UserPromptSubmit: g(10), PreToolUse: g(10), PostToolUse: g(10), PostToolUseFailure: g(10), PermissionRequest: g(ESPERA_PERMISSAO),
+      Notification: g(10), Stop: g(10), StopFailure: g(10), SessionEnd: g(10),
+    },
+    // mesmo que a pessoa tenha liberado comandos no Claude dela, estes sempre perguntam na frota
+    permissions: { ask: [
+      ...[...PERGUNTA_SEMPRE, 'sudo *', 'rm -rf *', 'rm -r *', 'rm -fr *', 'rm -R *'].map((c) => `Bash(${c})`),
+      ...[...PERGUNTA_SEMPRE, 'Remove-Item *', 'Invoke-WebRequest *', 'Invoke-RestMethod *', 'iwr *', 'irm *'].map((c) => `PowerShell(${c})`),
+    ] },
+  };
+}
+
+/* ---------- o que o agente está fazendo ---------- */
+const RODAR = /^(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:t|test|tests|lint|build|check|typecheck|type-check|tsc|e2e|verify|validate|format:check|ci:check)(?:[:\w-]*)?(?:\s|$)/i;
+const DIRETO = /^(?:npx\s+(?:--?\S+\s+)*|pnpm\s+(?:exec|dlx)\s+|yarn\s+|bunx\s+)?(?:vitest|jest|mocha|ava|playwright\s+test|cypress\s+run|tsc|eslint|oxlint|biome\s+(?:check|lint)|prettier\s+--check|pytest|ruff\s+check|mypy|phpunit|rspec)(?:\s|$)/i;
+const OUTROS = /^(?:go\s+(?:test|vet|build)|cargo\s+(?:test|check|clippy|build)|python3?\s+-m\s+(?:pytest|unittest|mypy)|dotnet\s+(?:test|build)|mvn\s+(?:test|verify)|(?:\.\/)?gradlew?\s+(?:test|check|build)|flutter\s+(?:test|analyze)|make\s+(?:test|lint|check|build)|node\s+--test)(?:\s|$)/i;
+/** O comando confere o trabalho (testes, build, checagem)? Vale em qualquer parte de uma linha com && ou ;. */
+const ehConferencia = (cmd) => String(cmd ?? '').split(/&&|\|\||;|\n/).map((x) => x.trim().replace(/^(?:[A-Z_][A-Z0-9_]*=\S*\s+)+/, '')).some((x) => RODAR.test(x) || DIRETO.test(x) || OUTROS.test(x));
+
+const PERIGOS = [
+  [/(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^\n]*\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b|(?:iwr|irm|invoke-webrequest|invoke-restmethod)\b[^\n]*\|\s*(?:iex|invoke-expression)/i, 'Baixa algo da internet e executa na hora.'],
+  [/\bsudo\b|\brunas\b|\bchown\b|\bchmod\s+(?:-R|777)/i, 'Pede poder de administrador ou muda permissões do computador.'],
+  [/\brm\s+(?:-[a-z-]*\s+)*-[a-z]*[rf]|\bremove-item\b|\bdel\s+(?:\/\w\s+)*\/[sq]|\brmdir\s+\/s|\brd\s+\/s|\bgit\s+(?:clean|reset\s+--hard|checkout\s+--)|\bmkfs|\bdd\s+if=|\bshred\b|\bformat\s+[a-z]:/i, 'Apaga arquivos ou desfaz mudanças.'],
+  [/\bdrop\s+(?:table|database|schema)\b|\btruncate\s+(?:table\s+)?\w|\bmigrate\s+reset\b|\bdb\s+(?:reset|push)\b|\bdelete\s+from\b/i, 'Pode apagar dados do banco.'],
+  [/\bgit\s+(?:-\S+\s+)*push\b|\bgh\s+\w|\b(?:npm|pnpm|yarn)\s+publish\b|\bvercel\b|\bnetlify\s+deploy\b|\bwrangler\s+(?:deploy|publish)\b|\bfirebase\s+deploy\b|\bfly\s+deploy\b|\b(?:ssh|scp|rsync)\s/i, 'Envia ou publica algo fora deste computador.'],
+  [/(?:^|[\s/\\'"=])\.env(?!\.(?:example|sample|template)\b)(?:\.[\w-]+)?(?=$|[\s'"|;&)])|\bid_(?:rsa|ed25519)\b|\bcredentials\b|\.pem\b|\bprintenv\b/i, 'Mexe com chaves ou senhas do projeto.'],
+  [/\bkillall\b|\btaskkill\b|\bpkill\b|\bshutdown\b|\breg\s+(?:add|delete)\b/i, 'Fecha programas ou mexe no sistema.'],
+];
+/** Em palavras simples, o risco do comando. Vazio = nada fora do comum foi reconhecido (não é garantia). */
+const perigoDe = (cmd) => (PERIGOS.find(([re]) => re.test(String(cmd ?? ''))) || [, ''])[1];
+/** "Permitir sempre nesta tarefa" só para conferências (testes, build), num comando simples e sem perigo conhecido. */
+const podeSempre = (ferramenta, input) => TERMINAL.test(ferramenta) && ehConferencia(input?.command) && typeof input?.command === 'string' && input.command.length <= 200 && !/[;&|<>`$(){}\n\\]/.test(input.command) && !perigoDe(input.command);
+
+/** Arquivos que guardam chaves ou senhas: nunca entram num commit feito pelo trama (mesma lista do Workspace). */
+const SEGREDO = /(^|\/)(\.env(\.(?!example$|sample$|template$)[\w.-]+)?|[^/]*\.pem|[^/]*\.key|id_rsa|id_ed25519|credentials\.json|[^/]*\.p12|[^/]*\.pfx)$/i;
+
+const TERMINAL = /^(?:Bash|PowerShell)$/;
+const EDITA = /^(?:Edit|MultiEdit|Write|NotebookEdit|apply_patch)$/;
+const PERGUNTA = /^(?:AskUserQuestion|ExitPlanMode|request_user_input)$/;
+/** Caminho curto: dentro da cópia, a partir dela; fora, só o nome do arquivo. */
+function arquivoCurto(f, copia) {
+  const s = String(f ?? '').replace(/\\/g, '/'); const c = String(copia ?? '').replace(/\\/g, '/').replace(/\/+$/, '');
+  if (c && s.toLowerCase().startsWith(c.toLowerCase() + '/')) return curto(s.slice(c.length + 1), 80);
+  return curto(path.posix.basename(s), 80);
+}
+/** Uma linha do que o agente está fazendo agora. */
+function fazendoDe(ferramenta, input = {}, copia = '') {
+  const arq = input?.file_path ?? input?.notebook_path ?? input?.path;
+  if (TERMINAL.test(ferramenta)) return `Rodando ${curto(input?.command, 80)}`;
+  if (EDITA.test(ferramenta)) return arq ? `Editando ${arquivoCurto(arq, copia)}` : 'Editando arquivos';
+  if (ferramenta === 'Read') return `Lendo ${arquivoCurto(arq, copia)}`;
+  if (/^(?:Grep|Glob|LS)$/.test(ferramenta)) return 'Procurando no projeto';
+  if (/^Web(?:Search|Fetch)$/.test(ferramenta)) return 'Pesquisando na internet';
+  if (/^(?:Task|Agent)$/.test(ferramenta)) return 'Dividindo o trabalho com ajudantes';
+  return `Usando ${curto(String(ferramenta ?? '').replace(/^mcp__/, '').replace(/__/g, ' '), 60)}`;
+}
+/** Pedido maior que isto não dá para conferir na tela: só dá para negar. */
+const MAX_TEXTO = 20_000;
+/** O que o pedido de permissão mostra para a pessoa: inteiro, para ninguém aprovar o que não viu. */
+function permissaoDe(ferramenta, input = {}) {
+  const cmd = TERMINAL.test(ferramenta) ? String(input?.command ?? '') : '';
+  // edição mostra o arquivo e o que entra nele; leitura e internet, o endereço; qualquer outra, tudo o que foi pedido
+  const onde = String(input?.file_path ?? input?.notebook_path ?? input?.url ?? input?.path ?? input?.query ?? '');
+  const entra = EDITA.test(ferramenta) ? [input?.content, input?.new_string, input?.new_source, input?.patch, input?.input, input?.command, ...(Array.isArray(input?.edits) ? input.edits.map((e) => e?.new_string) : [])].filter((x) => typeof x === 'string' && x).join('\n…\n') : '';
+  const alvo = cmd || (EDITA.test(ferramenta) && [onde, entra].filter(Boolean).join('\n\n')) || (/^(?:Read|WebFetch|WebSearch)$/.test(ferramenta) && onde) || JSON.stringify(input ?? {}, null, 1);
+  const oque = cmd ? 'rodar um comando' : EDITA.test(ferramenta) ? 'mudar um arquivo' : ferramenta === 'Read' ? 'ler um arquivo' : /^Web/.test(ferramenta) ? 'acessar a internet' : `usar ${curto(String(ferramenta).replace(/^mcp__/, '').replace(/__/g, ' '), 60)}`;
+  return { ferramenta: String(ferramenta ?? ''), oque, texto: alvo.slice(0, MAX_TEXTO), ...(alvo.length > MAX_TEXTO ? { cortado: true } : {}), motivo: curto(input?.description, 200), perigo: perigoDe(cmd || (EDITA.test(ferramenta) && onde) || alvo), sempre: podeSempre(ferramenta, input) };
+}
+
+const FALHAS = {
+  rate_limit: 'O limite do seu plano da IA foi atingido. Espere renovar e continue daqui.',
+  billing_error: 'A conta da IA recusou o uso. Confira a assinatura.',
+  authentication_failed: 'A IA pediu para entrar na conta de novo.',
+  max_output_tokens: 'A resposta ficou grande demais e foi cortada.',
+  invalid_request: 'A IA recusou o pedido.',
+  server_error: 'O serviço da IA está instável.',
+};
+
+/* ---------- sinais viram fatos ---------- */
+const mudar = (t, atividade, agora) => (t.atividade === atividade ? t : { ...t, atividade, desde: agora });
+/** A pessoa respondeu (aqui ou no terminal): volta para onde estava. */
+function permissaoRespondida(t, agora) {
+  if (t.atividade !== 'permissao') return t;
+  const { permissao: _p, antes, ...r } = t;
+  return { ...r, atividade: antes || 'trabalhando', desde: agora };
+}
+/** Aplica um sinal do agente. Devolve um objeto novo; sinal desconhecido não muda nada. */
+function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
+  const d = dados && typeof dados === 'object' ? dados : {};
+  const CONHECIDOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'SessionEnd'];
+  if (!CONHECIDOS.includes(evento)) return t0;
+  let t = { ...t0, ultimoSinal: agora };
+  delete t.confianca;
+  if (typeof d.session_id === 'string' && ID_SESSAO.test(d.session_id)) t.sessaoId = d.session_id;
+  switch (evento) {
+    case 'UserPromptSubmit': {
+      const { falha: _f, pergunta: _q, permissao: _p, antes: _a, fazendo: _z, conflito: _c, ...r } = t;
+      return { ...r, conversou: true, atividade: 'trabalhando', desde: agora };
+    }
+    case 'PreToolUse': {
+      if (t.atividade === 'permissao') return t; // outra ferramenta em paralelo: o pedido continua na tela
+      const cmd = TERMINAL.test(d.tool_name) ? d.tool_input?.command : '';
+      t = { ...t, fazendo: fazendoDe(d.tool_name, d.tool_input, t.copia) };
+      if (PERGUNTA.test(d.tool_name)) return t;
+      delete t.pergunta;
+      if (cmd && ehConferencia(cmd)) return mudar(t, 'conferindo', agora);
+      if (EDITA.test(d.tool_name) || t.atividade !== 'conferindo') return mudar(t, 'trabalhando', agora);
+      return t;
+    }
+    case 'PostToolUse': case 'PostToolUseFailure': {
+      if (t.atividade === 'permissao' && t.permissao?.ferramenta === d.tool_name && permissaoDe(d.tool_name, d.tool_input).texto === t.permissao.texto) return permissaoRespondida(t, agora);
+      if (t.atividade === 'pergunta' && PERGUNTA.test(d.tool_name)) { const { pergunta: _q, ...r } = t; return mudar(r, 'trabalhando', agora); }
+      return t;
+    }
+    case 'PermissionRequest': {
+      if (PERGUNTA.test(d.tool_name)) {
+        const q = d.tool_input?.questions?.[0]?.question ?? (d.tool_name === 'ExitPlanMode' ? 'O plano está pronto. Pode seguir?' : '');
+        return mudar({ ...t, pergunta: curto(q, 300) }, 'pergunta', agora);
+      }
+      const antes = t.atividade === 'permissao' ? t.antes : t.atividade === 'conferindo' ? 'conferindo' : 'trabalhando';
+      return { ...t, atividade: 'permissao', desde: agora, antes, permissao: { ...permissaoDe(d.tool_name, d.tool_input), em: agora } };
+    }
+    case 'Notification': {
+      if (d.notification_type === 'idle_prompt' || d.notification_type === 'agent_completed') return t.atividade === 'trabalhando' || t.atividade === 'conferindo' ? mudar(t, 'parado', agora) : t;
+      if (d.notification_type === 'agent_needs_input' || d.notification_type === 'elicitation_dialog') return t.atividade === 'permissao' ? t : mudar(t, 'pergunta', agora);
+      return t;
+    }
+    case 'Stop': case 'StopFailure': {
+      const { permissao: _p, antes: _a, fazendo: _z, pergunta: _q, ...r } = t;
+      if (evento === 'StopFailure') return { ...r, atividade: 'falhou', desde: agora, falha: FALHAS[d.error] || 'A IA parou por um erro. Tente continuar daqui.' };
+      return { ...r, atividade: 'parado', desde: agora, turnos: (t.turnos || 0) + 1, resposta: String(d.last_assistant_message ?? '').trim().slice(0, 6000) };
+    }
+    case 'SessionEnd':
+      return d.reason === 'clear' || d.reason === 'resume' ? t : fechou(t, null, agora);
+    default: return t;
+  }
+}
+/** O programa do agente fechou. Quem já tinha terminado a vez continua "parado" (dá para revisar). */
+function fechou(t, codigo, agora = Date.now()) {
+  const { permissao: _p, antes: _a, fazendo: _z, pergunta: _q, confianca: _c, ...r } = t;
+  const fim = { ...r, viva: false, ...(codigo == null ? {} : { codigo }) };
+  return t.atividade === 'parado' || t.atividade === 'falhou' ? fim : mudar(fim, 'saiu', agora);
+}
+
+/** Texto da tela sem cores nem espaços: os programas posicionam as palavras com códigos de cursor. */
+const telaSemEspaco = (b) => String(b ?? '').replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '').replace(/\x1b\[[0-9;?<>=]*[ -/]*[@-~]/g, '').replace(/\x1b./g, '').replace(/\s+/g, '');
+/**
+ * O programa está perguntando se a pessoa confia na pasta (Claude Code e Codex) ou nos ganchos (Codex)?
+ * Várias frases de cada tela: eles redesenham só as letras que mudaram, e uma palavra pode chegar incompleta.
+ */
+const perguntaConfianca = (b) => /Trustth(?:is|e)(?:repository|folder|workspace|directory)\?|trustthefilesinthisfolder|Doyoutrust|Hooksneedreview|hooksareneworchanged|Hookscanrunoutside|Trustallandcontinue/i.test(telaSemEspaco(b));
+/** Frase fixa que avisa o agente de um recado novo. O texto da pessoa fica no arquivo, nunca no terminal. */
+const promptRecado = (arquivo) => `Tem um recado novo no arquivo ${arquivo}. Leia e faça o que ele pede.`;
+
+/**
+ * No Windows, o programa instalado pelo npm é um atalho .cmd, que passa pelo cmd.exe e estraga os argumentos
+ * dos ganchos (o Agent Orchestrator documenta o mesmo problema). Aqui o atalho vira o programa de verdade, ou o
+ * arquivo .js aberto pelo Node. Sem nenhum dos dois, devolve null e a tela explica.
+ */
+function programaDireto(agente, file, { win, existe, node }) {
+  if (!win || !/\.(cmd|bat)$/i.test(file)) return { file, antes: [] };
+  const j = path.win32.join, nm = j(path.win32.dirname(file), 'node_modules');
+  const exes = agente === 'claude' ? [j(nm, '@anthropic-ai', 'claude-code', 'bin', 'claude.exe')]
+    : [['x64', 'x86_64'], ['arm64', 'aarch64']].flatMap(([a, t]) => [j(nm, '@openai', 'codex', 'node_modules', '@openai', `codex-win32-${a}`), j(nm, '@openai', `codex-win32-${a}`), j(nm, '@openai', 'codex')]
+      .flatMap((b) => [j(b, 'vendor', `${t}-pc-windows-msvc`, 'bin', 'codex.exe'), j(b, 'vendor', `${t}-pc-windows-msvc`, 'codex', 'codex.exe')]));
+  const exe = exes.find(existe);
+  if (exe) return { file: exe, antes: [] };
+  const js = (agente === 'claude' ? [j(nm, '@anthropic-ai', 'claude-code', 'cli.js')] : [j(nm, '@openai', 'codex', 'bin', 'codex.js')]).find(existe);
+  return js && node ? { file: node, antes: [js] } : null;
+}
+
+module.exports = { AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, perguntaConfianca, promptRecado, programaDireto, SEGREDO, curto };

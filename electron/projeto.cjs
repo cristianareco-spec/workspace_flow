@@ -360,7 +360,7 @@ function setup({ getMain, userData, remoto }) {
     return { arquivo: '.env', criado, ignorado, protegido };
   });
   require('./oficina.cjs').setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick });
-  return { allow };
+  return { allow, ensure };
 }
 
 module.exports = { setup, scan, areaOf, moduleOf, extOf, LANG };

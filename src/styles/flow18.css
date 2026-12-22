@@ -1063,6 +1063,8 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 .ag-modelo { height: 27px; max-width: 170px; padding: 0 8px; border: 1px solid var(--cd-ln); border-radius: 99px; background: var(--cd-bg); color: var(--cd-tx); font: 500 11px var(--font); cursor: pointer; } .ag-modelo option { background: #19191C; }
 .ag-novo { flex: none; display: flex; align-items: center; gap: 2px; padding: 6px 8px; border-top: 1px solid var(--cd-ln); background: var(--cd-bg2); } .ag-novo small { margin-right: auto; font-size: 11px; color: var(--cd-mu); }
 .ag-novo-b { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: background .15s, transform .15s; }
+.ag-novo-f { height: 24px; padding: 0 9px; margin-right: 4px; border: 1px solid var(--cd-ln); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 11px; cursor: pointer; transition: background .15s; }
+.ag-novo-f:hover { background: rgb(255 255 255 / .12); }
 .ag-novo-b:hover { background: rgb(255 255 255 / .12); transform: translateY(-1px); }
 .ag-arqs-hd { flex: none; display: flex; align-items: baseline; justify-content: space-between; height: 38px; padding: 12px 12px 0; font-size: 12px; } .ag-arqs-hd small { font-size: 10px; color: var(--cd-mu); }
 .ag-arqs-list { flex: none; max-height: 40%; overflow: auto; padding: 0 6px 6px; scrollbar-width: thin; scrollbar-color: #333336 transparent; }

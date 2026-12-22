@@ -182,6 +182,24 @@ contextBridge.exposeInMainWorld('trama', {
       return () => ipcRenderer.removeListener('term:exit', h);
     },
   },
+  /** Frota (0.41): vários agentes ao mesmo tempo, cada um na sua cópia do projeto. */
+  frota: {
+    lista: () => ipcRenderer.invoke('frota:lista'),
+    projeto: (root) => ipcRenderer.invoke('frota:projeto', root),
+    preparar: (root) => ipcRenderer.invoke('frota:preparar', root),
+    criar: (p) => ipcRenderer.invoke('frota:criar', p),
+    mandar: (id, texto) => ipcRenderer.invoke('frota:mandar', id, texto),
+    continuar: (id) => ipcRenderer.invoke('frota:continuar', id),
+    parar: (id) => ipcRenderer.invoke('frota:parar', id),
+    responder: (id, pedido, r) => ipcRenderer.invoke('frota:responder', id, pedido, r),
+    arquivos: (id) => ipcRenderer.invoke('frota:arquivos', id),
+    diff: (id, arquivo) => ipcRenderer.invoke('frota:diff', id, arquivo),
+    juntar: (id) => ipcRenderer.invoke('frota:juntar', id),
+    acertar: (id) => ipcRenderer.invoke('frota:acertar', id),
+    descartar: (id) => ipcRenderer.invoke('frota:descartar', id),
+    pasta: (id) => ipcRenderer.invoke('frota:pasta', id),
+    onMudou: (cb) => { const h = (_e, l) => cb(l); ipcRenderer.on('frota:mudou', h); return () => ipcRenderer.removeListener('frota:mudou', h); },
+  },
   sessoes: {
     list: (root) => ipcRenderer.invoke('sessoes:list', root),
     read: (agente, id, root) => ipcRenderer.invoke('sessoes:read', agente, id, root),
