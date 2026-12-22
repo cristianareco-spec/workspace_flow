@@ -280,7 +280,7 @@ export const MovelPlanta = memo(function MovelPlanta({ tipo, w, d }: { tipo: str
     case 'pia': return w > 1 ? <Counter x={x} y={y} w={w} d={d} sink={w / 2 - 0.38} /> : <g>{r(x, y, w, d, STONE, 0.02)}<ellipse cx={0} cy={y + d * 0.52} rx={Math.min(0.24, w / 3)} ry={Math.min(0.16, d / 3)} fill={WHITE} stroke={LN} strokeWidth={SW} /></g>;
     case 'vaso': return <g>{r(x, y, w, d * 0.28, WHITE, 0.04)}<ellipse cx={0} cy={y + d * 0.64} rx={w * 0.45} ry={d * 0.36} fill={WHITE} stroke={LN} strokeWidth={SW} /></g>;
     case 'chuveiro': return <g transform={`scale(${w / 0.9} ${d / 0.9})`}><Shower x={-0.45} y={-0.45} /></g>;
-    case 'carro': return <g transform={`scale(${w / 1.8} ${d / 4.4})`}><Car x={-0.9} y={-2.2} /></g>;
+    case 'carro': return <g transform={`scale(${w / 1.8} ${d / 4.4})`}><Car x={-0.9} y={-2.2} rot={180} /></g>;
     case 'piscina': return <g>{r(x, y, w, d, '#E9E4D8', 0.1)}{r(x + 0.2, y + 0.2, w - 0.4, d - 0.4, '#8CCDE0', 0.08)}</g>;
     case 'arvore': return <Tree x={0} y={0} s={Math.min(w, d)} />;
     default: return r(x, y, w, d, FAB);

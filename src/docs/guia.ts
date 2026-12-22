@@ -34,6 +34,7 @@ export const GUIA: Topic[] = [
       '"Falta conferir" aponta o que falta e o que ficou estranho: cômodo sem porta, quarto com entrada só por outro quarto, escada sem chegada ou que fecha a passagem. "Resolver" faz por você e "Ver" mostra a peça.',
       'Porta nova abre para dentro do cômodo. Para mudar, clique nela e use "Abrir para o outro lado" ou "Trocar a dobradiça".',
       'Telhado que você ajustou à mão não é refeito. Só acompanha a parede em que está apoiado.',
+      'Sala aberta para a cozinha e entrada da garagem ficam sem pilar no meio até 6 metros. A viga fica mais alta, e o custo acompanha.',
       'Já tem a planta no quadro? Na Vista 3D (Shift + 3), use "Fazer projeto".',
       'A IA também mexe na casa. Peça "deixe o Quarto 2 com 4 metros de largura" ou "ponha mais um banheiro". A medida é por dentro, a mesma do painel.',
       'O projeto serve para planejar e comparar custos. Para construir, a obra precisa de um engenheiro ou arquiteto responsável.',

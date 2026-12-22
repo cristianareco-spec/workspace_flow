@@ -1361,6 +1361,8 @@ function casar(xs: number[][], ys: number[][], ate: number): number[] {
   for (const [i, j] of ks.sort((p, q) => p[2] - q[2])) if (out[i] < 0 && !usado.has(j)) { out[i] = j; usado.add(j); }
   return out;
 }
+/** O uso dos cômodos muda onde um pilar atrapalha: garagem e varanda não são iguais. */
+export const usos = (n: Pick<Nivel, 'comodos'>) => n.comodos.map((c) => c.uso).join();
 const cacheSug = new WeakMap<Nivel, Nivel>();
 const sugestao = (n: Nivel) => { let s = cacheSug.get(n); if (!s) cacheSug.set(n, (s = sugerirEstrutura(n))); return s; };
 /**
@@ -1389,7 +1391,7 @@ function estrutura(a: Nivel, m: Nivel, por: Map<string, Parede>): Nivel {
   const vao = (v: Viga) => [v.a, v.b].sort((p, q) => p[0] - q[0] || p[1] - q[1]).flat(), dela = casar(v0.map(vao), va.map(vao), 0.1), parede = (ps: Parede[], v: Viga) => ps.find((w) => w.a === v.a && w.b === v.b)!.id;
   const daParede = new Map(v0.map((v, i) => [parede(a.paredes, v), va[dela[i]] ?? null]));
   const pilares = [...mao.pilares, ...p1.flatMap((x, i) => { const v = pa[era[i]]; return fora.has(i) ? [] : v ? [dist(v.p, x.p) < 1e-6 ? v : { ...v, p: x.p }] : [x]; })];
-  const vigas = [...mao.vigas, ...auto(s1.vigas).flatMap((x) => { const v = daParede.get(parede(m.paredes, x)); return v === null ? [] : v ? [dist(v.a, x.a) + dist(v.b, x.b) < 1e-6 ? v : { ...v, a: x.a, b: x.b }] : [x]; })];
+  const vigas = [...mao.vigas, ...auto(s1.vigas).flatMap((x) => { const v = daParede.get(parede(m.paredes, x)); return v === null ? [] : v ? [dist(v.a, x.a) + dist(v.b, x.b) < 1e-6 && v.h === x.h ? v : { ...v, a: x.a, b: x.b, h: x.h }] : [x]; })];
   // Mesma ordem de antes; as novas no fim.
   const ordem = <T extends { id: string }>(xs: T[], antes: T[]) => { const o = new Map(antes.map((x, i) => [x.id, i])); xs.sort((x, y) => (o.get(x.id) ?? 1e9) - (o.get(y.id) ?? 1e9)); return xs.length === antes.length && xs.every((x, i) => x === antes[i]); };
   const mesmos = ordem(pilares, a.pilares), mesmas = ordem(vigas, a.vigas);
@@ -1435,10 +1437,11 @@ export function acompanhar(antes: Casa, depois: Casa): Casa {
   let igual = true;
   const niveis = depois.niveis.map((m, i) => {
     const a = antes.niveis[i], acA = antes.niveis[i + 1], acD = depois.niveis[i + 1];
-    if (m.paredes === a.paredes && m.aberturas === a.aberturas && acA?.paredes === acD?.paredes) return m;
+    const apoio = m.paredes !== a.paredes || m.aberturas !== a.aberturas || m.h !== a.h || usos(m) !== usos(a);
+    if (!apoio && acA?.paredes === acD?.paredes) return m;
     let r = m;
     const por = new Map(m.paredes.map((p) => [p.id, p]));
-    if (m.paredes !== a.paredes || m.aberturas !== a.aberturas) r = estrutura(a, r, por);
+    if (apoio) r = estrutura(a, r, por);
     if (m.paredes !== a.paredes && m.moveis === a.moveis) { const ms = moveisJunto(a, por); if (ms !== a.moveis) r = { ...r, moveis: ms }; }
     if (m.paredes === a.paredes && acA?.paredes === acD?.paredes) { if (r !== m) igual = false; return r; }
     if (m.telhados === a.telhados) {
@@ -1480,10 +1483,13 @@ export function pontasLivres(t: Telhado, ts: Telhado[]): [boolean, boolean] {
 
 /* ================= estrutura ================= */
 
-/** Vão máximo entre pilares na sugestão (m). */
-export const VAO_MAX = 4;
+/** Vão máximo entre pilares na sugestão (m). O segundo é o do lugar em que um pilar no meio atrapalha: a sala aberta para a cozinha e a entrada do carro. */
+export const VAO_MAX = 4, VAO_LIVRE = 6;
+/** Altura da viga pelo vão que ela vence: 30 cm até 4 m; daí em diante, um décimo do vão, de 5 em 5 cm. */
+const alturaDaViga = (vao: number) => (vao <= VAO_MAX + 0.005 ? 0.3 : Math.ceil(vao * 2 - 0.01) / 20);
 /**
  * Sugere pilares nos cantos, nos encontros e no máximo a cada 4 m, e uma viga em cima de cada parede e de cada limite aberto.
+ * No limite aberto entre dois cômodos e na entrada da garagem o vão vai até 6 m, com viga mais alta, se ela deixar 2,10 m livres embaixo.
  * Serve para medir custo; não substitui o cálculo de um engenheiro. Refaz só o que ela mesma sugeriu antes.
  */
 export function sugerirEstrutura(n: Nivel): Nivel {
@@ -1498,15 +1504,19 @@ export function sugerirEstrutura(n: Nivel): Nivel {
   const ids = n.paredes.filter((p) => p.tipo !== 'muro' && compDe(p) > 1e-6);
   an.arestas.forEach((e) => { if (ids[e.par].tipo === 'drywall') return; viz[e.u].push(uni(an.nos[e.u], an.nos[e.v])); viz[e.v].push(uni(an.nos[e.v], an.nos[e.u])); });
   an.nos.forEach((p, i) => { if (viz[i].length >= 2 && viz[i].some((u) => Math.abs(cruz(u, viz[i][0])) > 0.1)) por(p, 2.2); });
+  const livre = Math.max(VAO_MAX, Math.min(VAO_LIVRE, (n.h - 2.1) * 10)), uso = (q: Pt) => ambientes(n).find((a) => naFace(q, a.f))?.c.uso;
+  const vence = (w: Parede, u: Pt, t: number) => { if (w.tipo !== 'aberto') return VAO_MAX; const c = mais(w.a, u, t), x = uso(mais(c, [-u[1], u[0]], 0.1)), y = uso(mais(c, [-u[1], u[0]], -0.1)); return (x && y) || x === 'garagem' || y === 'garagem' ? livre : VAO_MAX; };
   for (const w of base) {
     const u = uni(w.a, w.b), L = compDe(w);
-    const nela = pilares.map((p) => ({ t: esc([p.p[0] - w.a[0], p.p[1] - w.a[1]], u), d: noTrecho(p.p, w.a, w.b).d })).filter((x) => x.d < 0.2).map((x) => Math.max(0, Math.min(L, x.t))).sort((a, b) => a - b);
-    const marcos = [...new Set([0, ...nela, L])];
+    const marcar = () => [...new Set([0, ...pilares.filter((p) => noTrecho(p.p, w.a, w.b).d < 0.2).map((p) => Math.max(0, Math.min(L, esc(menos(p.p, w.a), u)))).sort((a, b) => a - b), L])], marcos = marcar();
     for (let i = 0; i + 1 < marcos.length; i++) {
-      const vao = marcos[i + 1] - marcos[i], k = Math.ceil((vao - 0.005) / VAO_MAX);
-      for (let j = 1; j < k; j++) { const t = marcos[i] + (vao * j) / k; por(mais(w.a, u, posicaoLivre(n, w.id, t, 0.2) ?? t), 0.8); }
+      const vao = marcos[i + 1] - marcos[i], k = Math.ceil((vao - 0.005) / vence(w, u, (marcos[i] + marcos[i + 1]) / 2));
+      // Portão que toma a parede inteira não deixa lugar para pilar.
+      for (let j = 1; j < k; j++) { const t = marcos[i] + (vao * j) / k, q = w.tipo === 'aberto' ? t : posicaoLivre(n, w.id, t, 0.2); if (q != null) por(mais(w.a, u, q), 0.8); }
     }
-    if (!vigas.some((v) => (dist(v.a, w.a) < TOL && dist(v.b, w.b) < TOL) || (dist(v.a, w.b) < TOL && dist(v.b, w.a) < TOL))) vigas.push({ id: novoId('v'), a: w.a, b: w.b, h: 0.3, auto: true });
+    // A viga vence o maior vão sem apoio: entre pilares no limite aberto, ou em cima da maior abertura da parede.
+    const vaos = w.tipo === 'aberto' ? marcar().flatMap((x, i, ms) => (i ? [x - ms[i - 1]] : [])) : n.aberturas.filter((o) => o.parede === w.id).map((o) => o.w);
+    if (!vigas.some((v) => (dist(v.a, w.a) < TOL && dist(v.b, w.b) < TOL) || (dist(v.a, w.b) < TOL && dist(v.b, w.a) < TOL))) vigas.push({ id: novoId('v'), a: w.a, b: w.b, h: alturaDaViga(Math.max(0, ...vaos)), auto: true });
   }
   return { ...n, pilares, vigas };
 }

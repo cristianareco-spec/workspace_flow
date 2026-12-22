@@ -3,7 +3,7 @@
  * Todas nascem do mesmo jeito: retângulos dos cômodos → paredes → portas e janelas → estrutura → telhado → móveis.
  */
 import {
-  abrirAutomatico, acompanhar, ambientes, analisar, caixaGirada, caixaDaEscada, centroAbertura, comodosDe, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, daParaAndar, dentroDe, dist, fechaCaminho, integrados, escadaMedidas, inserirParede, JANELAS, ladosDaAbertura, medidaLivre, MOVEIS, moverParede, nivelDeComodos, novaAbertura, novoComodo, novoId, noTrecho, posicaoLivre, PORTAS, semTeto, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe, comGiro, patamaresDaEscada, vagoEm,
+  abrirAutomatico, acompanhar, ambientes, analisar, caixaGirada, caixaDaEscada, centroAbertura, comodosDe, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, daParaAndar, dentroDe, dist, divisas, fechaCaminho, integrados, escadaMedidas, inserirParede, JANELAS, ladosDaAbertura, medidaLivre, MOVEIS, moverParede, nivelDeComodos, novaAbertura, novoComodo, novoId, noTrecho, posicaoLivre, PORTAS, semTeto, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe, comGiro, patamaresDaEscada, usos, vagoEm,
   ACABAMENTOS, FORROS, FUNDACOES, PADROES, PISOS, REGIOES, TELHADOS, TELHAS, USOS,
   type Abertura, type Acabamento, type Ambiente, type Casa, type Comodo, type Escada, type Face, type Forro, type LadoCom, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type OpTelhado, type Parede, type Piso, type Pt, type Telhado, type TipoMovel, type TipoParede, type Uso,
 } from './casa';
@@ -31,9 +31,31 @@ function vagas(casa: Casa, ni: number, moveis: Movel[]) {
   const ocup: Caixa[] = [...moveis.map((m) => caixa(caixaGirada(m.p, m.w, m.d, m.rot))), ...dasEscadas(casa, ni).map((o) => o.cx)];
   const passagem = n.aberturas.filter((o) => o.tipo === 'porta').map((o) => ({ id: o.id, cx: passo(por.get(o.parede)!, o) }));
   const livre = (cx: Caixa) => !ocup.some((o) => bate(cx, o)) && !passagem.some((o) => bate(cx, o.cx));
+  /** Por onde o carro entra num cômodo: os portões e, da frente aberta mais larga para a mais estreita, os vãos entre pilares. Cada um com o rumo para dentro. */
+  const entradas = ({ c, f }: Ambiente) => {
+    const portoes = n.aberturas.filter((o) => o.modelo === 'portao' && ladosDaAbertura(n, o).includes(c.id)).map((o) => ({ w: por.get(o.parede)!, de: o.pos - o.w / 2, ate: o.pos + o.w / 2, id: o.id }));
+    const abertas = divisas(n, 1).filter((q) => q.w.tipo === 'aberto' && [q.x, q.y].includes(c.id) && [q.x, q.y].includes('fora')).sort((p, q) => q.ate - q.de - (p.ate - p.de)).flatMap(({ w, de, ate }) => {
+      const u = rumo(w), ms = [de, ...n.pilares.filter((p) => noTrecho(p.p, w.a, w.b).d < 0.25).map((p) => (p.p[0] - w.a[0]) * u[0] + (p.p[1] - w.a[1]) * u[1]).filter((x) => x > de + 0.3 && x < ate - 0.3).sort((a, b) => a - b), ate];
+      return ms.slice(1).map((b, i) => ({ w, de: ms[i], ate: b, id: '' }));
+    });
+    return [...portoes, ...abertas].map((e) => { const u = rumo(e.w), m = (e.de + e.ate) / 2, k = naFace([e.w.a[0] + u[0] * m - u[1] * 0.2, e.w.a[1] + u[1] * m + u[0] * 0.2], f) ? 1 : -1; return { ...e, u, nn: [-u[1] * k, u[0] * k] as Pt }; });
+  };
+  /** O carro na vaga: de frente para a rua, no meio do vão por onde entra. Vão de 5 m ou mais são duas vagas. */
+  const naVaga = (a: Ambiente, w: number, d: number, pesa?: (cs: Pt[]) => number) => {
+    for (const { w: p, de, ate, id, u, nn } of entradas(a)) for (let L = ate - de, q = Math.max(1, Math.floor((L - 0.1) / 2.45)), i = 0; i < q && L >= w + 0.2; i++) {
+      const s = de + (L * (i + 0.5)) / q, rot = Math.round((Math.atan2(nn[0], -nn[1]) * 180) / Math.PI), cabe: { p: Pt; cx: Caixa }[] = [];
+      for (let k = d / 2; k < d / 2 + 8; k += 0.05) {
+        const c: Pt = [Math.round((p.a[0] + u[0] * s + nn[0] * k) * 1000) / 1000, Math.round((p.a[1] + u[1] * s + nn[1] * k) * 1000) / 1000], cs = caixaGirada(c, w, d, rot), cx = caixa(cs);
+        if (cabeEm(cs, a.f) && !ocup.some((o) => bate(cx, o)) && !passagem.some((o) => o.id !== id && bate(cx, o.cx)) && pesa?.(cs) !== Infinity) cabe.push({ p: c, cx });
+      }
+      if (cabe.length) return { ...cabe[cabe.length >> 1], rot };
+    }
+    return null;
+  };
   /** Melhor lugar no cômodo: encostado na parede, sem tapar porta nem subir em outro móvel. `outro` é o móvel posto antes dele; `pesa`, quanto tirar da nota do lugar (Infinity: não serve). */
   const procura = ({ c, f }: Ambiente, t: TipoMovel, w: number, d: number, outro?: Movel, pesa?: (cs: Pt[]) => number) => {
     let melhor: { p: Pt; rot: number; s: number; cx: Caixa } | null = null;
+    if (t === 'carro') { const v = naVaga({ c, f }, w, d, pesa); if (v) return v; }
     // A mesa ocupa também o lugar das cadeiras, meio metro de cada lado.
     const cad = t === 'mesa' ? [w >= 1.5 ? 1.12 : 0, 1.12] : [0, 0];
     const tenta = (p: Pt, rot: number, s: number) => {
@@ -582,7 +604,7 @@ function redesenhar(casa: Casa, pedidos0: Pedido[], op: { telhado: Partial<OpTel
   const traco = (n: Nivel) => trechos(n).map((t) => [...t.a, ...t.b].join()).sort().join(' ');
   c = { ...c, niveis: c.niveis.map((n, i): Nivel => {
     const { ni, ambs } = pedidos[i], v = ni == null ? undefined : casa.niveis[ni], laje = i < ult && n.laje === 'nenhuma' ? 'trelicada' : n.laje;
-    return !ambs.length ? { ...postos[i], laje, escadas: n.escadas, moveis: n.moveis } : v && traco(v) === traco(n) ? { ...n, laje, pilares: v.pilares, vigas: v.vigas } : sugerirEstrutura({ ...n, laje });
+    return !ambs.length ? { ...postos[i], laje, escadas: n.escadas, moveis: n.moveis } : v && traco(v) === traco(n) && usos(v) === usos(n) ? { ...n, laje, pilares: v.pilares, vigas: v.vigas } : sugerirEstrutura({ ...n, laje });
   }) };
   if (mobilia) c = { ...c, niveis: c.niveis.map((n, i) => (pedidos[i].ambs.length ? mobiliar(c, i, op.moveis ? undefined : vazios) : n)) };
   return recobrir(casa, c, pedidos.map((q) => q.ni), op.telhado);

@@ -286,6 +286,32 @@ bloco('vãos', () => {
   }
   t('12 passos de 1 cm e a volta: mesmos cômodos, mesmas paredes', !ruins.length, ruins.slice(0, 4));
 });
+/* 21b. Pilar sugerido não atrapalha: nem no meio da entrada do carro, nem no meio da sala aberta, nem dentro de um portão largo */
+bloco('pilar no meio', () => {
+  const noMeio = (n, w) => { const L = C.compDe(w); return n.pilares.filter((p) => { const k = C.noTrecho(p.p, w.a, w.b); return k.d < 0.2 && k.t * L > 0.5 && k.t * L < L - 0.5; }).map((p) => p.p); };
+  const lados = (n, w, q) => { const L = C.compDe(w), v = [-(w.b[1] - w.a[1]) / L, (w.b[0] - w.a[0]) / L]; return [0.2, -0.2].map((k) => C.ambientes(n).find((a) => C.dentroDe([q[0] + v[0] * k, q[1] + v[1] * k], a.f.poly))?.c.uso ?? 'fora'); };
+  const viga = (n, w) => n.vigas.find((v) => (dist(v.a, w.a) < 0.02 && dist(v.b, w.b) < 0.02) || (dist(v.a, w.b) < 0.02 && dist(v.b, w.a) < 0.02));
+  const emPe = MODELOS_CASA.flatMap((mod) => pronta(mod.id).niveis.flatMap((n) => n.paredes.filter((w) => w.tipo === 'aberto').flatMap((w) => noMeio(n, w).filter((q) => !lados(n, w, q).includes('fora') && !n.paredes.some((o) => o !== w && C.noTrecho(q, o.a, o.b).d < 0.2)).map((q) => [mod.id, q]))));
+  t('casa pronta não tem pilar solto no meio de dois cômodos', !emPe.length, emPe);
+  // Garagem esticada: a entrada passa de 4 m e continua livre, com viga mais alta. De volta, tudo como era.
+  const tres = pronta('tres'), n = tres.niveis[0], X = Math.max(...n.paredes.map((w) => w.a[0])), dir = n.paredes.find((w) => w.a[0] === X && w.b[0] === X), frente = (m) => m.paredes.find((w) => w.tipo === 'aberto' && Math.abs(w.a[1] - w.b[1]) < 0.01 && Math.max(w.a[0], w.b[0]) > X - 0.5);
+  const larga = troca(tres, moverParede(n, dir.id, [1.25, 0])), m = larga.niveis[0], w = frente(m);
+  t('entrada da garagem larga fica sem pilar no meio', C.compDe(w) > 4 && !noMeio(m, w).length, [C.compDe(w), noMeio(m, w)]);
+  t('e a viga dela fica mais alta', viga(m, w).h > 0.4 && viga(m, w).auto && viga(n, frente(n)).h === 0.3, [viga(m, w), viga(n, frente(n))]);
+  const volta = troca(larga, moverParede(m, dir.id, [-1.25, 0])); t('de volta à medida, viga e total de antes', viga(volta.niveis[0], frente(volta.niveis[0])).h === 0.3 && perto(total(volta), total(tres), 0.5), [total(volta), total(tres)]);
+  // Quem faz a varanda da frente virar garagem vê o pilar sair na hora, e o contrário também.
+  const caixa = (uso, w, h = 2.7, x = {}) => { const c = casaDeComodos([{ nome: 'Sala', x: 0, y: 0, w, d: 4 }, { nome: uso, x: 0, y: 4, w, d: 5 }]), a = c.niveis[0]; return comUm(sugerirEstrutura({ ...a, h, paredes: a.paredes.map((p) => (perto(p.a[1], 9) && perto(p.b[1], 9) ? { ...p, tipo: 'aberto', ...x } : p)) })); }, da = (h) => h.niveis[0].paredes.find((p) => p.tipo === 'aberto');
+  const muda = (h, de, uso) => troca(h, { ...h.niveis[0], comodos: h.niveis[0].comodos.map((c) => (c.uso === de ? { ...c, uso } : c)) });
+  const var5 = caixa('Varanda', 5), gar5 = muda(var5, 'varanda', 'garagem'), var5b = muda(gar5, 'garagem', 'varanda');
+  t('varanda de 5 m tem pilar no meio; garagem não', noMeio(var5.niveis[0], da(var5)).length === 1 && !noMeio(gar5.niveis[0], da(gar5)).length && noMeio(var5b.niveis[0], da(var5b)).length === 1, [var5, gar5, var5b].map((h) => noMeio(h.niveis[0], da(h))));
+  t('garagem de 8 m tem um pilar só', noMeio(caixa('Garagem', 8).niveis[0], da(caixa('Garagem', 8))).length === 1);
+  t('com teto baixo a viga alta não passa: volta o pilar', noMeio(caixa('Garagem', 5, 2.4).niveis[0], da(caixa('Garagem', 5, 2.4))).length === 1);
+  t('mudar o pé-direito refaz a viga', (() => { const g = caixa('Garagem', 5), b = troca(g, { ...g.niveis[0], h: 2.4 }); return noMeio(b.niveis[0], da(b)).length === 1 && viga(b.niveis[0], da(b)).h === 0.3; })());
+  // Portão que toma a parede inteira: não cabe pilar, e a viga cresce.
+  const g = casaDeComodos([{ nome: 'Garagem', x: 0, y: 0, w: 5, d: 5.5 }]).niveis[0], p = g.paredes.find((q) => perto(q.a[1], 0) && perto(q.b[1], 0)), por = (w) => sugerirEstrutura({ ...g, aberturas: [{ id: 'pt', parede: p.id, pos: 2.5, tipo: 'porta', modelo: 'portao', w, h: 2.2, peit: 0 }] });
+  t('pilar nunca fica dentro do portão', [3, 4, 4.4, 4.6, 4.7].every((q) => !noMeio(por(q), p).some((x) => Math.abs(x[0] - 2.5) < q / 2 + 0.05)), [3, 4, 4.4, 4.6, 4.7].map((q) => noMeio(por(q), p)));
+  t('portão de 4,6 m pede viga mais alta', viga(por(4.6), p).h > 0.4 && viga(por(3), p).h === 0.3, [viga(por(4.6), p).h, viga(por(3), p).h]);
+});
 /* 22. A estrutura sugerida acompanha parede nova e parede apagada */
 bloco('estrutura', () => {
   let h = pronta('kitnet'); for (const p of h.niveis[0].paredes) h = troca(h, apagarPeca(h.niveis[0], p.id));

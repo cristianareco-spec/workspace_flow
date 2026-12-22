@@ -28,6 +28,31 @@ for (const m of MODELOS_CASA) {
     for (const e of n.escadas) { const q = C.caixaDaEscada(e, C.alturaDaEscada(c, ni)); t(`${m.nome}: escada cabe`, q.every(([x, y]) => amb.some((z) => C.dentroDe([x + (e.p[0] - x) * 0.02, y + (e.p[1] - y) * 0.02], z.f.poly))), q); t(`${m.nome}: escada chega em cima sem furar parede`, C.ambientes(c.niveis[ni + 1]).some((z) => q.every(([x, y]) => C.dentroDe([x + (e.p[0] - x) * 0.02, y + (e.p[1] - y) * 0.02], z.f.poly)))); }
   }
 }
+/* O carro nasce na vaga: de frente para a rua, sem pilar, parede nem folha de portão no caminho */
+{
+  const { mobiliar } = await import('../src/data/casaModelos.ts');
+  // Do lado do carro que dá para a rua, a faixa da largura dele sai pela frente aberta ou pelo portão sem bater em nada.
+  const presa = (n, m) => {
+    const g = (m.rot * Math.PI) / 180, v = [-Math.sin(g), Math.cos(g)], u = [v[1], -v[0]], f = C.ambientes(n).find((a) => C.dentroDe(m.p, a.f.poly)), em = (a, b) => [m.p[0] + u[0] * a + v[0] * b, m.p[1] + u[1] * a + v[1] * b];
+    if (!f) return 'fora do cômodo';
+    let k = m.d / 2; while (k < 12 && C.dentroDe(em(0, k), f.f.poly)) k += 0.02;
+    const faixa = [-1, -0.5, 0, 0.5, 1].map((q) => em((q * m.w) / 2, k)), w = n.paredes.find((p) => C.noTrecho(faixa[2], p.a, p.b).d < 0.12);
+    if (!w) return 'não chega na rua';
+    if (n.pilares.some((p) => { const d = [p.p[0] - m.p[0], p.p[1] - m.p[1]], a = d[0] * u[0] + d[1] * u[1], b = d[0] * v[0] + d[1] * v[1]; return b > 0 && b < k + 0.3 && Math.abs(a) < m.w / 2 + 0.12; })) return 'pilar na frente';
+    const L = C.compDe(w), r = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], o = n.aberturas.find((x) => x.parede === w.id && x.modelo === 'portao'), pos = faixa.map((q) => (q[0] - w.a[0]) * r[0] + (q[1] - w.a[1]) * r[1]);
+    return w.tipo === 'aberto' ? (pos.every((x) => x > 0 && x < L) ? '' : 'passa da ponta') : o && pos.every((x) => Math.abs(x - o.pos) < o.w / 2) ? '' : 'parede na frente';
+  };
+  for (const m of MODELOS_CASA) for (const n of m.faz().niveis) for (const q of n.moveis.filter((x) => x.tipo === 'carro')) t(`${m.nome}: o carro sai da garagem`, !presa(n, q), presa(n, q));
+  const ruins = [], semCarro = [];
+  for (const giro of [0, 1]) for (const espelho of [0, 1]) for (const aberta of [true, false]) for (let L = 2.8; L <= 12; L += 0.4) for (const F of [5.2, 6]) {
+    // Garagem no fim da casa, na frente ou ao lado, para cima ou para baixo.
+    const y = espelho ? -F : 4, lados = giro ? [{ nome: 'Sala', x: 0, y: 0, w: 4, d: L }, { nome: 'Garagem', x: y, y: 0, w: F, d: L }] : [{ nome: 'Sala', x: 0, y: 0, w: L, d: 4 }, { nome: 'Garagem', x: 0, y, w: L, d: F }], c = C.casaDeComodos(lados), rua = espelho ? -F : 4 + F, k = giro ? 0 : 1;
+    if (aberta) c.niveis[0].paredes = c.niveis[0].paredes.map((p) => (Math.abs(p.a[k] - rua) < 0.01 && Math.abs(p.b[k] - rua) < 0.01 ? { ...p, tipo: 'aberto' } : p));
+    const h = C.abrirAutomatico(c), n = mobiliar({ ...h, niveis: [C.sugerirEstrutura(h.niveis[0])] }, 0), q = n.moveis.find((x) => x.tipo === 'carro'), nome = [giro, espelho, aberta ? 'aberta' : 'portão', L.toFixed(1), F].join(' ');
+    if (!q) semCarro.push(nome); else if (presa(n, q)) ruins.push([nome, presa(n, q), q.p, q.rot]);
+  }
+  t('garagem de qualquer largura: o carro entra e sai reto', !ruins.length, [ruins.length, ruins.slice(0, 6)]); t('e sempre cabe um', !semCarro.length, [semCarro.length, semCarro.slice(0, 6)]);
+}
 /* Casa descrita */
 {
   const c = casaDeSpec({ titulo: 'Casa da praia', padrao: 'Alto', regiao: 'Nordeste', telhado: 'quatro águas', telha: 'ceramica', comodos: [

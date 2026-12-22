@@ -21,7 +21,7 @@ async function emBranco(op = {}) {
 }
 async function abrir(op = {}) {
   const { page, final } = await emBranco(op);
-  if (op.escuro) await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  if (op.escuro ?? process.env.ESCURO === '1') await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await page.locator('.react-flow__pane').click({ button: 'right', position: { x: 500, y: 300 } }); await page.getByText('Criar aqui…').first().click();
   await page.getByRole('menuitem', { name: /Projeto de casa/ }).first().click(); await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'Abrir projeto' }).click();
@@ -210,7 +210,7 @@ const PARTE = {
     await p.close();
   },
   async '3d'() {
-    const p = await abrir({ escuro: process.env.ESCURO === '1' });
+    const p = await abrir();
     await p.waitForTimeout(300); await p.screenshot({ path: `${out}/casa-comeco.png` });
     t('mostra as casas prontas com preço', (await p.locator('.cs-card').count()) >= 6);
     await p.locator('.cs-card', { hasText: '3 quartos' }).first().click(); await p.waitForTimeout(400); await p.screenshot({ path: `${out}/casa-planta.png` });
@@ -256,7 +256,7 @@ const PARTE = {
     await p.close();
   },
   async celular() {
-    const p = await abrir({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, escuro: process.env.ESCURO === '1' });
+    const p = await abrir({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await p.screenshot({ path: `${out}/casa-cel-comeco.png` });
     await p.locator('.cs-card.novo').tap(); await p.waitForTimeout(300);
     const toca = async (x, y) => { const q = await px(p, x, y); await p.touchscreen.tap(q.x, q.y); await p.waitForTimeout(80); };
