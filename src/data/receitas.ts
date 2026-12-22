@@ -122,7 +122,10 @@ export function gastoDaReceita(r: Receita): number | null {
 export function mudarReceita(antes: Receita | undefined, r: Receita): Receita {
   if (!antes) return r;
   const plano = (x: Receita) => JSON.stringify([x.objetivo, x.tarefas.map(({ novelo: _n, ...t }) => t)]);
-  return plano(antes) === plano(r) ? { ...r, origem: antes.origem, versao: antes.versao, aprovadas: antes.aprovadas, gastos: antes.gastos } : { ...r, origem: 'sua', versao: antes.versao + 1, aprovadas: 0, gastos: [] };
+  if (plano(antes) !== plano(r)) return { ...r, origem: 'sua', versao: antes.versao + 1, aprovadas: 0, gastos: [] };
+  const igual: Receita = { ...r, origem: antes.origem, versao: antes.versao, aprovadas: antes.aprovadas, gastos: antes.gastos };
+  // Qualquer edição numa pronta (até só o nome) faz dela a versão da pessoa: senão a edição seria coberta pela do app.
+  return JSON.stringify(normReceita(igual)) === JSON.stringify(normReceita(antes)) ? antes : { ...igual, origem: 'sua' };
 }
 /** Uma entrega feita com a receita foi aprovada. */
 export const receitaAprovada = (r: Receita, tokens: number): Receita => ({ ...r, aprovadas: r.aprovadas + 1, gastos: tokens > 0 ? [...r.gastos, Math.round(tokens)].slice(-20) : r.gastos });
@@ -208,5 +211,6 @@ export const RECEITAS_PRONTAS: Receita[] = [
 /** As da pessoa e as prontas do trama, com o que já se mediu de cada uma. O texto das prontas é sempre o desta versão do app. */
 export function todasAsReceitas(guardadas: Receita[]): Receita[] {
   const prontas = RECEITAS_PRONTAS.map((r) => { const g = guardadas.find((x) => x.id === r.id); return g && g.origem === 'trama' && g.versao === r.versao ? { ...r, aprovadas: g.aprovadas, gastos: g.gastos } : r; });
-  return [...guardadas.filter((r) => !prontas.some((x) => x.id === r.id)), ...prontas];
+  const suas = guardadas.filter((r) => r.origem === 'sua');
+  return [...suas, ...prontas.filter((r) => !suas.some((x) => x.id === r.id))];
 }

@@ -414,8 +414,8 @@ export async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {})
       try {
         const r = await desktop!.agents.run({ id: turno, agent: motor.agente, prompt: pedido, novelo: { token, ferramentas }, sistema: sistemaExtra, ...(motor.modelo ? { modelo: motor.modelo } : {}) });
         c.t = { ...c.t, usados: { ...c.t.usados, tokens: c.t.usados.tokens + tokensDe(r.gasto) }, gasto: { ...somarGasto(c.t.gasto, r.gasto), ...(r.fixo ? { fixo: r.fixo } : {}) } };
-        if (r.erro) throw new Error(r.erro); // o gasto já está somado: falhar também custa
         if (r.text.trim()) c.t = passo(c.t, { tipo: 'pensou', texto: r.text.trim().slice(0, 1500) });
+        if (r.erro) throw new Error(r.erro); // o gasto já está somado: falhar também custa
         return fim(parar.has(c.t.id) ? 'parado' : 'concluido', [r.text.trim(), c.encerrou].filter(Boolean).join('\n\n'));
       } finally { solta(); }
     }

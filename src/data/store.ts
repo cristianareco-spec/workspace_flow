@@ -7,7 +7,7 @@ import { SEED_ACTIVITY, SEED_BOARDS, SEED_ME, SEED_PEOPLE, SEED_SPACES } from '.
 import { type AgentId, desktop, type ChatMsg, type Provider } from '../platform';
 import { aparar, MAX_NOVELOS, normNovelo, type Novelo, type Trabalho } from './novelos';
 import { aoReabrir } from './reabrir';
-import { MAX_RECEITAS, mudarReceita, normReceita, type Receita } from './receitas';
+import { MAX_RECEITAS, mudarReceita, normReceita, todasAsReceitas, type Receita } from './receitas';
 import { MAX_RITUAIS, mudarRitual, normRitual, type Ritual } from './rituais';
 
 /**
@@ -229,8 +229,8 @@ export const useTrama = create<State>()(
       demitirNovelo: (id) => set((s) => ({ novelos: s.novelos.filter((x) => x.id !== id).map((x) => (x.equipe?.includes(id) || x.revisor === id ? { ...x, equipe: x.equipe?.filter((e) => e !== id), revisor: x.revisor === id ? undefined : x.revisor } : x)) })),
       salvarTrabalho: (t) => set((s) => ({ trabalhos: aparar(s.trabalhos.some((x) => x.id === t.id) ? s.trabalhos.map((x) => (x.id === t.id ? t : x)) : [t, ...s.trabalhos]) })),
       salvarReceita: (r0) => set((s) => {
-        const r = normReceita(r0), antes = r && s.receitas.find((x) => x.id === r.id);
-        return !r || (!antes && s.receitas.length >= MAX_RECEITAS) ? {} : { receitas: comItem(s.receitas, mudarReceita(antes || undefined, r)) };
+        const r = normReceita(r0), antes = r && todasAsReceitas(s.receitas).find((x) => x.id === r.id);
+        return !r || (antes?.origem !== 'sua' && s.receitas.filter((x) => x.origem === 'sua').length >= MAX_RECEITAS) ? {} : { receitas: comItem(s.receitas, mudarReceita(antes || undefined, r)) };
       }),
       contarReceita: (r) => set((s) => ({ receitas: comItem(s.receitas, r) })),
       apagarReceita: (id) => set((s) => ({ receitas: s.receitas.filter((x) => x.id !== id) })),

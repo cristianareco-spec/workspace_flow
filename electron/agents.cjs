@@ -271,8 +271,10 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     if (!a) throw new Error('IA desconhecida.');
     const file = which(a.bin, a.extraPaths);
     if (!file) throw new Error(`${a.name} não está instalado. Instale em Ajustes → Inteligência artificial → Usar minha conta.`);
-    const run = path.join(DIR, `${req.agent}-${Date.now().toString(36)}`);
-    fs.mkdirSync(run, { recursive: true });
+    // Pasta só deste turno, com nome sorteado pelo sistema: pelo horário, dois novelos que começassem no mesmo
+    // milésimo dividiam a pasta, e um trabalhava com a permissão do outro (0.42).
+    fs.mkdirSync(DIR, { recursive: true });
+    const run = fs.mkdtempSync(path.join(DIR, `${req.agent}-`));
     const trama0 = mcpConfig();
     // Trabalho de novelo: só o servidor do trama, com o token do trabalho e as ferramentas do contrato.
     const nv = req.novelo && /^[a-f0-9]{32}$/.test(String(req.novelo.token)) ? { token: String(req.novelo.token), ferramentas: (Array.isArray(req.novelo.ferramentas) ? req.novelo.ferramentas : []).map(String).filter((x) => /^[a-z_]{2,40}$/.test(x)).join(',') } : null;
@@ -331,7 +333,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...opLaunch });
     running.set(req.id, child);
     const send = (d) => { const w = getMain(); if (d && w && !w.isDestroyed()) w.webContents.send('agents:delta', req.id, d); };
-    let buf = '', text = '', usage = '', errText = '', limite = null, gasto = null;
+    let buf = '', text = '', usage = '', errText = '', limite = null, gasto = null, deuErro = false;
     const onLine = (line) => {
       let o;
       try { o = JSON.parse(line); } catch { return; }
@@ -342,7 +344,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       if (o.type === 'stream_event' && o.event?.delta?.type === 'text_delta') { text += o.event.delta.text; send(o.event.delta.text); }
       if (o.type === 'result' && req.agent === 'claude') {
         // resultado com erro (sessão vencida, limite, etc.) não é resposta: vira aviso, sem custo
-        if (o.is_error) { if (!text) errText = String(o.result || 'Erro do Claude Code.'); }
+        if (o.is_error) { deuErro = true; if (!text || nv) errText = String(o.result || 'Erro do Claude Code.'); }
         else {
           if (!text && o.result) { text = String(o.result); send(text); }
           if (o.total_cost_usd != null) usage = `custo estimado US$ ${Number(o.total_cost_usd).toFixed(4)} (descontado do seu plano)`;
@@ -355,7 +357,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
         if (t) { text += (text ? '\n\n' : '') + t; send((text.length > t.length ? '\n\n' : '') + t); }
       }
       if (o.type === 'turn.completed' && o.usage) usage = `${o.usage.input_tokens ?? '?'} tokens de entrada · ${o.usage.output_tokens ?? '?'} de saída`;
-      if (o.type === 'error' || o.type === 'turn.failed') errText = String(o.message || o.error?.message || 'Erro do Codex.');
+      if (o.type === 'error' || o.type === 'turn.failed') { deuErro = o.type === 'turn.failed' || deuErro; errText = String(o.message || o.error?.message || 'Erro do Codex.'); }
       // Gemini
       if (o.type === 'message' && o.role === 'assistant' && o.content) { text += o.content; send(o.content); }
       if (o.type === 'result' && req.agent === 'gemini' && o.stats) usage = `${o.stats.total_tokens ?? o.stats.totalTokens ?? '?'} tokens`;
@@ -366,13 +368,14 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     try {
       const code = await new Promise((res, rej) => { child.on('error', rej); child.on('close', res); });
       if (buf.trim()) onLine(buf.trim());
-      if (!text && !(nv && code === 0)) {
+      // Trabalho de novelo que parou no meio (limite, erro ou queda do programa) não é entrega, mesmo com texto na tela (0.42).
+      if (nv ? deuErro || code !== 0 : !text) {
         const why = errText.trim();
         if (/log ?in|auth|credential|unauthori|401|expired/i.test(why)) respostasLogin.clear(); // a próxima leitura pergunta de novo
         const erro = /log ?in|auth|credential|unauthori|401|expired/i.test(why) ? `${a.name}: ${/expired|refresh/i.test(why) ? 'a sua sessão venceu' : 'você ainda não entrou na sua conta'}. Clique em Entrar de novo e tente outra vez.`
           : why ? `${a.name}: ${why.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 400)}` : `${a.name} terminou sem resposta (código ${code}).`;
         // Trabalho de novelo que falhou depois de gastar: o gasto volta junto com o erro (0.41).
-        if (nv && gasto) return { text: '', usage, erro, gasto, ...(limite ? { limite } : {}) };
+        if (nv && gasto) return { text, usage, erro, gasto, ...(limite ? { limite } : {}) };
         throw new Error(erro);
       }
       // Medidor (0.41): o que gastou e as letras que vão em toda volta, antes da conversa.

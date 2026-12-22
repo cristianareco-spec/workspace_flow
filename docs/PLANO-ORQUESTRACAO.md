@@ -1,6 +1,8 @@
 # Plano: orquestração de agentes no trama
 
-Status: **fase 0 pronta** (22/12/2026). As fases 1 a 5 são proposta e esperam o design do dono.
+Status (22/12/2026): **o motor das fases 0 a 5 está pronto e testado. Faltam as telas**, que esperam o design do dono.
+
+Até lá, o caminho de uso é este: peça no chat "chame um mutirão para…". O plano aparece em Novelos para você aprovar.
 
 ## A ideia em uma frase
 
@@ -34,14 +36,16 @@ Você: "Prepare o lançamento da loja"
 | Plantonista, que faz ronda sem gastar IA | `src/ai/plantao.ts` |
 | Limites da assinatura lidos do Claude Code e do Codex | `electron/agents.cjs` |
 
-## O que falta hoje
+## O que faltava e como ficou
 
-1. **Um por vez.** Se o líder passa duas tarefas, a segunda espera a primeira acabar.
-2. **O líder fica parado esperando.** A conversa dele continua aberta enquanto o ajudante trabalha.
-3. **Não há mapa.** O plano é uma lista de textos, sem dono e sem "depende de".
-4. **Fechou o app, perdeu.** Um trabalho interrompido não continua de onde parou.
-5. ~~**Ferramentas pesadas.**~~ Resolvido na fase 0. Era assim em 22/12/2026: o Despachante carrega **87 mil letras** só de instruções de ferramentas, e duas delas (criar e editar elementos) somam 79 mil. É o maior desperdício.
-6. ~~**Leitura inteira.**~~ Resolvido na fase 0. `ler_quadro` sempre devolvia o quadro todo, mesmo para olhar uma fase.
+| Faltava | Agora |
+|---|---|
+| Um novelo por vez | 1, 2 ou 3 juntos, conforme o computador |
+| O líder ficava parado, gastando | Quem espera é o app. O líder só planeja e sai |
+| O plano era uma lista sem dono | Tarefas com dono, ordem e "pronto quando" |
+| Fechou o app, perdeu | Pausa, e continua de onde parou |
+| Ferramentas pesadas | Resolvido na fase 0 |
+| Leitura do quadro inteiro | Resolvido na fase 0 |
 
 ## A regra que economiza mais
 
@@ -91,30 +95,42 @@ O orçamento de tokens de cada trabalho agora conta também o cache (o gravado i
 - É sempre **sugestão**: vale o modelo que você escolheu no novelo.
 - Antes de misturar modelos, medir a opção simples: o mesmo modelo com menos esforço. Trocar de modelo no meio perde o cache.
 
-## Como fica por dentro
+## Como ficou por dentro
 
-**Tarefa** (o que muda em relação ao plano de hoje):
-
-| Campo | Para quê |
-|---|---|
-| título e pedido | o que fazer, em uma frase e em detalhe |
-| novelo | quem faz |
-| depende de | quais tarefas precisam acabar antes |
-| área | fase ou seção onde pode mexer |
-| pronto quando | como saber que acabou (o Fiscal usa isto) |
-| estado | esperando, fazendo, perguntando, conferindo, pronta, falhou, pulada |
-| resultado | resumo curto e ids |
-
-**Peças novas**
+Um mutirão é um **trabalho comum** com um plano dentro. Cada tarefa é um trabalho filho. Por isso ele já aparece nas telas de hoje, e aprovar e desfazer funcionam igual.
 
 | Peça | O que faz | Usa IA? |
 |---|---|---|
-| `src/data/mutirao.ts` | regras puras: ordem, dependências, próxima tarefa, orçamento, ciclo proibido | não |
-| `src/ai/mutirao.ts` | começa, pausa, continua, repete uma vez, junta a entrega | não |
-| Planejador | devolve as tarefas num formato fixo, conferido antes de valer | sim, uma vez |
-| Fila de escrita | um novelo por vez **escreve** no mesmo espaço; **ler** é livre | não |
+| `src/data/mutirao.ts` | regras: confere o plano, ordem, próxima tarefa, orçamento, nova tentativa | não |
+| `src/ai/mutiraoMotor.ts` | o coordenador: começa, pausa, continua, para, junta a entrega | não |
+| `src/ai/mutirao.ts` | liga o coordenador ao app | não |
+| `src/data/receitas.ts` | guardar um mutirão aprovado e usar de novo; 6 receitas prontas | não |
+| `src/data/rituais.ts`, `src/ai/rituais.ts` | o que faz um mutirão começar sozinho | não |
+| `src/data/reabrir.ts` | o que acontece com cada trabalho ao abrir o app | não |
 
-**Por que a fila de escrita é obrigatória:** hoje o app descobre o que o novelo mudou comparando o quadro antes e depois de cada ação. Com dois escrevendo juntos, a mudança de um seria registrada no nome do outro, e o "desfazer" devolveria a coisa errada. A fila resolve isso; o tempo gasto pensando continua ao mesmo tempo.
+### Decisões
+
+| Decisão | Por quê |
+|---|---|
+| **Sem fila de escrita** (estava no plano) | O registro agora é feito na hora exata de gravar. Cada novelo registra só o que ele mudou, então dois podem escrever no mesmo quadro sem fila |
+| **Elemento em uso é negado** | Se um novelo está mexendo num elemento, o outro recebe "está em uso" e segue com outra coisa |
+| **Sem o campo "área"** (estava no plano) | A regra acima já evita o conflito, sem a pessoa ter de configurar nada |
+| **Sem estado novo de trabalho** | Plano pronto e pausa usam a pergunta que já existe: Deixar continua, Não deixar para |
+| **Cada tarefa usa a permissão do próprio novelo** | Ninguém ganha poder por estar num mutirão |
+| **Card movido por ritual nunca dispara ritual** | É o que impede um laço sem fim |
+| **Só a pessoa cria ritual** | A IA não pode se programar para rodar sozinha |
+
+### Quando algo dá errado
+
+| O que houve | O que o app faz |
+|---|---|
+| Internet ou IA fora do ar | limpa a metade feita e tenta de novo, até 3 vezes |
+| Limite da assinatura | pausa e volta sozinho quando o limite renova |
+| Conta desconectada ou chave recusada | pausa e pede para você resolver |
+| A conferência achou erro | a mesma tarefa volta para conserto, até 2 vezes. Se ainda faltar algo, a entrega diz o que falta |
+| O novelo repete a mesma ação | avisa na 3ª vez e encerra na 6ª |
+| A tarefa falhou de vez | quem dependia dela é pulado; o resto segue |
+| Você fechou o app | pausa; ao abrir, pergunta se continua |
 
 ## Quantos ao mesmo tempo
 
@@ -124,7 +140,8 @@ O orçamento de tokens de cada trabalho agora conta também o cache (o gravado i
 | Comum | 2 |
 | Forte | 3 |
 
-- Números de partida. Cada novelo pela assinatura abre um programa à parte, então a memória precisa ser medida no Windows antes de fechar.
+- Se a memória do computador ficar alta, cai para 1 sozinho.
+- Números de partida. Cada novelo pela assinatura abre um programa à parte: falta medir a memória no Windows.
 - Perto do limite da assinatura, o mutirão **pausa** e diz quando volta. Não troca para a chave paga sem perguntar.
 
 ## Segurança (nada afrouxa)
@@ -138,16 +155,19 @@ O orçamento de tokens de cada trabalho agora conta também o cache (o gravado i
 
 ## Fases
 
-| Fase | Entrega | Você já sente |
+| Fase | O que o motor já faz | Tela |
 |---|---|---|
-| **0. Mais leve** (pronta) | ferramentas curtas, leitura por pedaço, relatório curto, medidor de gasto | novelos de hoje mais rápidos e baratos |
-| **1. Plano com dono** | tarefas com dependência, aprovar antes, pausar, continuar depois de fechar | dá para ver e corrigir antes de gastar |
-| **2. Ao mesmo tempo** | execução em paralelo, fila de escrita, caixa única de perguntas, Parar tudo | trabalho grande em menos tempo |
-| **3. Conferência** | checagem sem IA, Fiscal no fim, refazer só a tarefa que falhou | menos retrabalho |
-| **4. Rituais** | mutirão que começa sozinho: card entrou na fase, dia e hora, ronda do Plantonista | o trama trabalha sem você pedir |
-| **5. Receitas** | salvar um mutirão que deu certo e usar de novo; prontas por área | um clique para repetir |
+| **0. Mais leve** | ferramentas curtas, leitura por pedaço, relatório curto, medidor de gasto | não precisa |
+| **1. Plano com dono** | tarefas com dependência, aprovar antes, pausar, continuar depois de fechar | falta |
+| **2. Ao mesmo tempo** | até 3 juntos, registro sem conflito, Parar tudo | falta |
+| **3. Conferência** | checagem sem IA, Fiscal no fim, refazer só a tarefa que falhou | falta |
+| **4. Rituais** | card entrou na fase, dia e hora, ronda do Plantonista | falta |
+| **5. Receitas** | guardar, usar com outros dados, 6 prontas | falta |
 
-Cada fase só é entregue com teste no app real e com a medida de antes e depois.
+### O que ainda não foi medido
+
+- **IA de verdade.** Os testes usam uma IA simulada, para não gastar a sua. Falta rodar um mutirão real e comparar o gasto.
+- **Memória no Windows** com 2 e 3 novelos pela assinatura.
 
 ### Como saber se funcionou
 
@@ -182,6 +202,6 @@ Para o design conversar com o que já existe:
 | Pergunta | Recomendação |
 |---|---|
 | O nome é mutirão? | Sim: é brasileiro, curto e explica sozinho |
-| Aprovar o plano é obrigatório? | Sim no começo; depois, opcional para receitas que você já aprovou |
+| Aprovar o plano é obrigatório? | Feito assim: sempre, menos em ritual com receita que você já aprovou |
 | Começar pela fase 0 antes do design? | Decidido: sim. Feita |
 | Entra em qual plano? | No plano trama, junto com os novelos |
