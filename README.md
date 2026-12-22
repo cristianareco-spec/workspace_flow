@@ -629,7 +629,7 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 - **Todos os novelos têm a pelúcia do guarda** (`src/three/pelo.ts`): pelo denso e assentado, sem ponta solta, olhos de vidro, braços e pés. O objeto é do ofício e o jeito vem dele: o Garimpeiro espia pela lupa, o Mestre de obras bate no capacete, o Fiscal ajeita os óculos.
 - **Novelos já criados abrem iguais** (cor, bicho, forma e objeto). O topete saiu do editor e do desenho; o valor antigo continua salvo.
 - **Computador sem placa de vídeo**: em poucos quadros o guarda vira foto e os novelos viram desenho simples, da mesma cor. O app não trava.
-- Testes: `node tests/planos-dados-0.41.mjs`, `node tests/pelucia-0.41.mjs`, `node tests/plano-tela-0.41.mjs [pasta]` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.
+- Testes: `node tests/planos-dados-0.41.mjs`, `node tests/pelucia-0.41.mjs`, `node tests/cobranca-0.41.mjs`, `node tests/janela-estreita-0.41.mjs`, `node tests/plano-tela-0.41.mjs [pasta]` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.
 
 ## Arrumação do beta: barra do quadro, comentários, Novelos e Pessoas (0.40.1, em preparo)
 

@@ -356,6 +356,8 @@ export class Pelucia {
   festaDeNovo() { this.festaT = 0; }
   /** Faz o gesto do objeto agora (testes e prints). */
   gesticula() { this.gestoT = 0; }
+  /** Saiu da tela no meio do gesto: passa a vez, senão ninguém mais faz gesto. */
+  passaVez() { if (vezDe === this) { vezDe = null; this.gestoT = 9; } }
   /** Pose final do humor, para miniatura e para quem pede menos movimento. */
   pousa() { this.festaT = this.acenoT = this.gestoT = 9; this.proxPisca = 9; for (let i = 0; i < 24; i++) this.passo(0.4, 0.06, V2ZERO, false, true); }
 
@@ -481,7 +483,7 @@ let luz: THREE.Texture;
 const MAX = 640;
 let renderer: THREE.WebGLRenderer | null | undefined;
 const vistas = new Set<Vista>();
-let raf = 0, ultimo = 0, folga = 0, pesado = 0, qual = 1, lentos = 0;
+let raf = 0, ultimo = 0, folga = 0, pesado = 0, qual = 1, lentos = 0, travou = 0;
 const mouse = { x: 0, y: 0, at: -1e9 };
 const calmo = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 let io: IntersectionObserver | null = null;
@@ -541,7 +543,8 @@ const t0 = performance.now();
 function quadro(agora: number) {
   // Movimento reduzido: o quadro parado já foi desenhado; nada de animar (nem pegar uma piscadela no meio).
   if (calmo()) { raf = 0; return; }
-  raf = vistas.size && !document.hidden ? requestAnimationFrame(quadro) : 0;
+  // Ninguém à vista (ou só retratos parados): não roda à toa. Quem aparece acorda a animação.
+  raf = !document.hidden && [...vistas].some((v) => v.visivel && !v.quieto) ? requestAnimationFrame(quadro) : 0;
   if (raf && agora - ultimo < 30 + folga) return;
   const dt = Math.min(0.1, (agora - ultimo) / 1000);
   ultimo = agora;
@@ -566,8 +569,10 @@ function quadro(agora: number) {
   }
   // Computador lento: primeiro tira camadas de pelo, depois desenha menos vezes. Nunca trava o app.
   const custo = performance.now() - ini;
-  pesado = custo > 14 ? pesado + (custo > 200 ? 13 : 1) : Math.max(0, pesado - 1);
-  if (pesado > 12 && qual > 0.45) { pesado = 0; qual = custo > 200 ? 0.45 : Math.max(0.45, qual - 0.2); for (const v of vistas) v.p.qualidade(qual); }
+  // Três quadros seguidos acima de 200 ms: vai direto ao mínimo. Um engasgo solto (outro programa abrindo) não conta.
+  travou = custo > 200 ? travou + 1 : 0;
+  pesado = custo > 14 ? pesado + 1 : Math.max(0, pesado - 1);
+  if ((pesado > 12 || travou >= 3) && qual > 0.45) { pesado = 0; qual = travou >= 3 ? 0.45 : Math.max(0.45, qual - 0.2); for (const v of vistas) v.p.qualidade(qual); }
   folga = custo > 24 ? Math.min(170, custo * 2) : Math.max(0, folga - 4);
   // Cinco quadros seguidos acima de 350 ms já com poucas camadas: não há placa de vídeo. Fica o desenho simples.
   lentos = custo > 350 && qual <= 0.45 ? lentos + 1 : 0;
@@ -587,7 +592,7 @@ export function montarPelucia(cv: HTMLCanvasElement, a: Avatar, tam: number, hum
   try { p = new Pelucia(a, tam, luz); p.qualidade(qual); } catch (e) { desligar(e); return null; }
   p.mudaHumor(humor);
   const v: Vista = { cv, g, p, px, visivel: true, perto: false, vez: 0, quieto };
-  io ??= new IntersectionObserver((es) => { for (const e of es) for (const x of vistas) if (x.cv === e.target) { x.visivel = e.isIntersecting; if (x.visivel) acordar(); } });
+  io ??= new IntersectionObserver((es) => { for (const e of es) for (const x of vistas) if (x.cv === e.target) { x.visivel = e.isIntersecting; if (x.visivel) acordar(); else x.p.passaVez(); } });
   io.observe(cv);
   vistas.add(v);
   const parado = () => { try { p.pousa(); desenhar(v); } catch (e) { desligar(e); } };

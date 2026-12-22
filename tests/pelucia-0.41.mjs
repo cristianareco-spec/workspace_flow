@@ -82,7 +82,34 @@ const lento = async () => {
   ok(r.foto === 1 && r.qG <= 8, 'guarda: sem placa de vídeo, vira foto em poucos quadros: ' + JSON.stringify(r));
   await p.close();
 };
-await Promise.all([contorno(), avatares(), lento()].map((x) => x.catch((e) => erros.push('falhou: ' + String(e).slice(0, 500)))));
+/** Um engasgo não estraga o pelo; o gesto não fica preso com quem saiu da tela; sem ninguém à vista, nada roda. */
+const ritmo = async () => {
+  const p = await abrir();
+  const r = await p.evaluate(async () => {
+    let avisa; window.IntersectionObserver = class { constructor(f) { avisa = (cv, v) => f([{ target: cv, isIntersecting: v }]); } observe() {} unobserve() {} disconnect() {} };
+    const m = await import('/src/three/pelucia.ts'), g = await import('/src/three/guarda.ts'), n = await import('/src/data/novelos.ts');
+    let agora = performance.now(), custo = 0, dentro = false; const real = performance.now.bind(performance); performance.now = () => (dentro ? (agora += custo) : agora);
+    let t = agora; const roda = (k, c = 0) => { let i = 0; for (; i < k; i++) { const fs = window.quadros.splice(0); if (!fs.length) break; t += 250; custo = c; dentro = true; for (const f of fs) f(t); dentro = false; agora = t; } return i; };
+    const vivos = [], quali = [], P = m.Pelucia.prototype, passo = P.passo, qualidade = P.qualidade;
+    P.passo = function (...a) { if (!vivos.includes(this)) vivos.push(this); return passo.apply(this, a); }; P.qualidade = function (q) { quali.push(q); return qualidade.call(this, q); };
+    const monta = () => { const cv = document.createElement('canvas'); document.body.append(cv); return [cv, m.montarPelucia(cv, n.OFICIOS[1].avatar, 100, 'parado')]; };
+    const [c1] = monta(), [c2] = monta(); roda(2); const [a, z] = vivos;
+    roda(2, 260); roda(6); const engasgo = Math.min(1, ...quali); // um engasgo curto: dois quadros acima de 200 ms
+    a.gestoEm = 0; z.gestoEm = 99; roda(2); const comecou = a.gestoT < 1;
+    avisa(c1, false); z.gestoEm = 0; roda(3); const passou = z.gestoT < 1;
+    avisa(c2, false); const sobra = roda(20); avisa(c2, true); const volta = roda(5);
+    // O guarda que falha logo no primeiro desenho avisa e devolve nada: fica a foto.
+    window.quadros.length = 0; let falhou = 0; const c3 = document.createElement('canvas'); c3.getContext('2d').drawImage = () => { throw new Error('placa falhou'); };
+    const nulo = g.montarGuarda(c3, 60, 'fechado', false, () => falhou++) === null;
+    performance.now = real; return { engasgo, comecou, passou, sobra, volta, nulo, falhou };
+  });
+  ok(r.engasgo === 1, 'um engasgo curto não tira o pelo: qualidade ' + r.engasgo);
+  ok(r.comecou && r.passou, 'quem sai da tela passa a vez do gesto: ' + JSON.stringify(r));
+  ok(r.sobra <= 2 && r.volta === 5, 'sem novelo à vista a animação para, e volta quando ele aparece: ' + JSON.stringify(r));
+  ok(r.nulo && r.falhou === 1, 'guarda que falha no primeiro desenho devolve nada: ' + JSON.stringify(r));
+  await p.close();
+};
+await Promise.all([contorno(), avatares(), lento(), ritmo()].map((x) => x.catch((e) => erros.push('falhou: ' + String(e).slice(0, 500)))));
 const { readFileSync } = await import('node:fs');
 ok(!/Topete/.test(readFileSync('src/components/NoveloUI.tsx', 'utf8') + readFileSync('src/components/NoveloAvatar.tsx', 'utf8')), 'o editor não oferece topete e o desenho simples não tem topete');
 ok(!/fiapos|uTop\b/.test(readFileSync('src/three/pelucia.ts', 'utf8')), 'sem fios soltos na pelúcia');

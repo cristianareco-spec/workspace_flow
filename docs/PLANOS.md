@@ -14,7 +14,7 @@ Como o plano funciona no trama e onde cada peça do kit entra. A fonte única do
 1. Criar as chaves no computador de quem vende: `node scripts/licenca.mjs chaves`. Colar a pública em `src/data/licencaPublica.ts`.
 2. Decidir `OFERTA.mostrarGratis` e conferir preços e textos em `src/data/planos.ts`.
 3. Mudar `COBRANCA_LIGADA` para `true`. "Meu plano" aparece em Ajustes.
-4. Com meio de pagamento: preencher `src/data/pagamento.ts` (o segredo do pagamento nunca entra no app).
+4. Com meio de pagamento: preencher `src/data/pagamento.ts` (o segredo do pagamento nunca entra no app). O servidor também precisa dizer, a cada abertura do app, qual plano está valendo: hoje só a licença fica guardada, e o plano confirmado no pagamento vale até fechar o app.
 
 ## Onde cada peça está
 
@@ -44,6 +44,8 @@ Como o plano funciona no trama e onde cada peça do kit entra. A fonte única do
 
 ## Lugares que parecem faltar (não colocados, para o dono decidir)
 
+- A tela Novelos inteira fica trancada sem o plano, como o kit pede, até para quem já criou novelos. O resto do app só tranca a criação. Alternativa: trancar só para quem ainda não tem novelo.
+- Duplicar, colar, inserir da biblioteca e "processo do card" criam cards de recursos pagos sem passar pela trava.
 - Colar passos do n8n no quadro e inserir um modelo pela IA de fora (MCP) não passam por `cardsLiberados` do quadro.
 - O card do plano semente não diz que só uma pessoa usa.
 - O medidor mostra "6 de 1" para quem já tem mais espaços que o limite.

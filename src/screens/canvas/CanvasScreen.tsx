@@ -586,11 +586,12 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   /** Importação: fases lado a lado ligadas por setas e os cards em coluna; ou juntando num pipe que já está no quadro
    *  (fases de mesmo nome recebem os cards, as que faltam entram depois da última). Um desfazer só. */
   const importarPipe = (nome: string, imp0: PipeImportado, em?: string) => {
-    if (!liberado('pipes')) return;
     const ns = live.current.nodes, es = live.current.edges;
     const W = 300, PASSO = 420;
     const altura = (n: number) => Math.max(400, TOPO + n * (CARD_H + GAP) + 64);
     const base = em ? ns.find((n) => n.id === em && n.type === 'pipe') : undefined;
+    // A trava é para pipe novo. Num pipe que já existe, importar é editar.
+    if (!base && !liberado('pipes')) return;
     const fb = base ? normPipe(base.data as Rec0) : undefined;
     const { props, cards } = fb ? juntarNoPipe(fb.props ?? [], imp0) : { props: imp0.props, cards: imp0.cards };
     const pipeId = fb?.pipeId ?? uid();

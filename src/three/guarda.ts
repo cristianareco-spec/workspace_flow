@@ -311,7 +311,10 @@ export function montarGuarda(cv: HTMLCanvasElement, tam: number, estado: EstadoG
   const v: Vista = { cv, g, c, px, visivel: true };
   const mostrar = () => { if (!palco) return; try { if (calmo()) c.pousa(); desenhar(v); } catch { falhar(); } };
   aoFalhar.add(falhou); vistas.add(v); io?.observe(cv);
-  c.muda(estado); mostrar(); acordar();
+  c.muda(estado); mostrar();
+  // Falhou logo no primeiro desenho: quem chamou fica com a foto.
+  if (!palco) { aoFalhar.delete(falhou); io?.unobserve(cv); c.dispose(); return null; }
+  acordar();
   let relogio = 0;
   return {
     estado(e: EstadoGuarda) { c.muda(e); if (calmo()) mostrar(); else acordar(); },

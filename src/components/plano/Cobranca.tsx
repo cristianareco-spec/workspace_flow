@@ -62,6 +62,8 @@ export function JanelaPlano({ assinar, avisar }: { assinar: (p: PlanoId) => Prom
     if (!aberta && d.open) d.close();
   }, [aberta]);
   const fechar = () => { if (passo.em === 'pagando') return; setPasso({ em: 'inicio' }); fecharPlano(); };
+  // No segundo Esc o navegador fecha a janela mesmo sem deixar. Pagando, ela volta; senão, fecha de verdade.
+  const aoFechar = () => { if (!useJanelaPlano.getState().janela) return; if (passo.em === 'pagando') ref.current?.showModal(); else fechar(); };
   const pagar = async (p: PlanoId) => {
     // O plano grátis não passa por pagamento.
     if (PLANOS[p].centavos === 0) { definirAssinatura({ plano: p, situacao: 'ativa' }); fecharPlano(); return; }
@@ -70,7 +72,7 @@ export function JanelaPlano({ assinar, avisar }: { assinar: (p: PlanoId) => Prom
   };
   const larga = passo.em === 'inicio' && janela?.tela === 'planos';
   return (
-    <dialog ref={ref} className={`kp-janela${larga ? ' larga' : ''}`} aria-label="Planos do trama" onCancel={(e) => { e.preventDefault(); fechar(); }} onClick={(e) => { if (e.target === e.currentTarget) fechar(); }}>
+    <dialog ref={ref} className={`kp-janela${larga ? ' larga' : ''}`} aria-label="Planos do trama" onCancel={(e) => { e.preventDefault(); fechar(); }} onClose={aoFechar} onClick={(e) => { if (e.target === e.currentTarget) fechar(); }}>
       {janela && (
         <div className="kp-janela-corpo">
           {passo.em !== 'pagando' && <button className="btn g i kp-fechar" onClick={fechar} aria-label="Fechar"><Icon name="x" /></button>}

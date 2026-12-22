@@ -33,8 +33,9 @@ async function conferir(texto?: string) {
 if (COBRANCA_ATIVA) {
   void conferir(useTrama.getState().licenca);
   useTrama.subscribe((s, antes) => { if (s.licenca !== antes.licenca) void conferir(s.licenca); });
-  // Licença com data para de valer quando vence, mesmo com o app aberto.
-  window.setInterval(() => void conferir(useTrama.getState().licenca), 60 * 60 * 1000);
+  // Licença com data para de valer quando vence, mesmo com o app aberto. Sem licença não há o que conferir:
+  // o plano pode ter vindo do servidor de cobrança, e esta conferência não pode apagar.
+  window.setInterval(() => { const l = useTrama.getState().licenca; if (l) void conferir(l); }, 60 * 60 * 1000);
 }
 
 /** Para a IA: o texto que explica por que não dá para criar, ou null quando dá. Nunca abre janela no meio da conversa. */
