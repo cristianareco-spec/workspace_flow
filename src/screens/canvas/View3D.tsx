@@ -238,10 +238,11 @@ const TAB_CATS: { k: 'todos' | PinCat; label: string }[] = [
   { k: 'energia', label: 'Energia' }, { k: 'camera', label: 'Câmeras' }, { k: 'som', label: 'Som' }, { k: 'agua', label: 'Água' }, { k: 'limpeza', label: 'Limpeza' }, { k: 'rede', label: 'Rede' }, { k: 'geral', label: 'Outros' },
 ];
 
-export function View3D({ nodes, onClose, onUpdate, onInsert }: {
+export function View3D({ nodes, onClose, onUpdate, onInsert, onCasa }: {
   nodes: TramaNode[]; onClose: () => void;
   onUpdate: (id: string, patch: Record<string, unknown>) => void;
   onInsert: (png: Blob, w: number, h: number) => void;
+  /** leva a planta para o projeto de casa, com custo */ onCasa: () => void;
 }) {
   const scene = useMemo(() => buildScene(nodes), [nodes]);
   const { rooms, openings, furniture, items, pins } = scene;
@@ -414,6 +415,7 @@ export function View3D({ nodes, onClose, onUpdate, onInsert }: {
           <button className={`btn g ${spin ? 'on' : ''}`} aria-label="Girar sozinho" title="Girar sozinho" aria-pressed={spin} onClick={() => setSpin((v) => !v)}><Icon name="reload" /><span className="lbl">Girar sozinho</span></button>
           <button className="btn g" onClick={() => real ? viewer.current?.view('top') : setCam({ th: 0, ph: Math.PI / 2 - 0.001, s: fitS(0, Math.PI / 2 - 0.001) })}>Vista de cima</button>
           <button className="btn g" onClick={() => real ? viewer.current?.view('iso') : setCam({ ...START, s: fitS(START.th, START.ph) })}>Isométrica</button>
+          <button className="btn" aria-label="Fazer projeto de casa" title="Fazer projeto de casa: edite peça por peça e veja o custo" onClick={onCasa} disabled={!rooms.length}><Icon name="casa" /><span className="lbl">Fazer projeto</span></button>
           <button className="btn" aria-label="Inserir no quadro" title="Inserir no quadro" onClick={snapshot} disabled={!rooms.length}><Icon name="img" /><span className="lbl">Inserir no quadro</span></button>
           <button className="btn g i" aria-label="Fechar vista 3D" onClick={onClose}><Icon name="x" /></button>
         </div>

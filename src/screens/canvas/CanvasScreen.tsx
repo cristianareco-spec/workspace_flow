@@ -2167,6 +2167,12 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         <AnimatePresence>
           {view3d && (
             <View3D nodes={nodes} onClose={() => setView3d(false)} onUpdate={update}
+              onCasa={() => {
+                const c = casaDoQuadro(nodes, nodes.find((n) => n.type === 'room') ? 'Projeto da planta' : undefined); if (!c) return;
+                const all = live.current.nodes.map((n) => { const a = rf.getInternalNode(n.id)?.internals.positionAbsolute ?? n.position; return { x: a.x + (n.measured?.width ?? n.width ?? 200), y: a.y }; });
+                const n = makeNode('casa', { x: Math.max(...all.map((p) => p.x)) + 120, y: Math.min(...all.map((p) => p.y)) }, { ...c });
+                addNodes([n]); setView3d(false); setCasaAberta({ id: n.id, aba: 'planta' }); setToast(null);
+              }}
               onInsert={async (png, w, h) => {
                 const url = await storeFile(png, 'vista-3d.png');
                 const all = live.current.nodes.filter((n) => n.type !== 'phase');

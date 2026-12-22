@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as PE, type RefObject } from 'react';
 import {
-  acharPeca, alturaDaEscada, apagarPeca, caixaDaEscada, centroAbertura, compDe, dist, encostar, escadaMedidas, espDe, grudar, inserirParede, inserirRetangulo, JANELAS, limites, MOVEIS, moverParede, moverPonto, mudarPeca, novaAbertura, novoId, noTrecho, PAREDES, PORTAS, posicaoLivre, TELHAS,
+  acompanhar, acharPeca, alturaDaEscada, apagarPeca, caixaDaEscada, centroAbertura, compDe, dist, encostar, escadaMedidas, espDe, grudar, inserirParede, inserirRetangulo, JANELAS, limites, MOVEIS, moverParede, moverPonto, mudarPeca, novaAbertura, novoId, noTrecho, PAREDES, PORTAS, posicaoLivre, TELHAS,
   type Abertura, type Casa, type Encaixe, type Escada, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Parede, type Pilar, type Pt, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado,
 } from '../../data/casa';
 import { Icon } from '../../components/ui';
@@ -74,7 +74,7 @@ export function Prancheta({ casa, ni, ferr, op, sel, mostra, custo, controle, de
   const [txt, setTxt] = useState(''), [medida, setMedida] = useState<[Pt, Pt] | null>(null), [giro, setGiro] = useState(0), [espaco, setEspaco] = useState(false);
   const c = rasc ?? casa, n = c.niveis[ni], raio = 12 / v.k;
   const poe = (m: Nivel) => { if (m !== casa.niveis[ni]) onCasa({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? m : x)) }); };
-  const troca = (base: Casa, m: Nivel): Casa => ({ ...base, niveis: base.niveis.map((x, i) => (i === ni ? m : x)) });
+  const troca = (base: Casa, m: Nivel): Casa => acompanhar(base, { ...base, niveis: base.niveis.map((x, i) => (i === ni ? m : x)) });
 
   useLayoutEffect(() => {
     const e = box.current; if (!e) return;

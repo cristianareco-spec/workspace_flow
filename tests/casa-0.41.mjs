@@ -1,15 +1,15 @@
 // Projeto de casa na tela (0.41): cada gesto do desenho livre, com o valor da obra mudando junto; 3D, orçamento, celular e tema escuro.
-// Uso: npm run build && npx vite preview --port 4173 & node tests/casa-0.41.mjs [pasta] [livre|catalogo|3d|celular]
+// Uso: npm run build && npx vite preview --port 4173 & node tests/casa-0.41.mjs [pasta] [livre|catalogo|3d|quadro|celular]
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import fs, { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'livre,catalogo,3d,celular').split(','), base = process.env.BASE || 'http://localhost:4173', DSF = Number(process.env.DSF || 1);
+const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'livre,catalogo,3d,quadro,celular').split(','), base = process.env.BASE || 'http://localhost:4173', DSF = Number(process.env.DSF || 1);
 mkdirSync(out, { recursive: true });
 let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
-async function abrir(op = {}) {
+async function emBranco(op = {}) {
   const { viewport: final, ...resto } = op, page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: DSF, ...resto });
   page.setDefaultTimeout(9000);
   page.on('pageerror', (e) => erros.push('erro na página: ' + e)); page.on('console', (m) => { if (m.type() === 'error' && !/ERR_|Failed to load resource|containing a "key" prop/.test(m.text())) erros.push('console: ' + m.text().slice(0, 300)); });
@@ -17,6 +17,10 @@ async function abrir(op = {}) {
   await page.goto(base + '/');
   await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
   await page.waitForTimeout(700);
+  return { page, final };
+}
+async function abrir(op = {}) {
+  const { page, final } = await emBranco(op);
   if (op.escuro) await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await page.locator('.react-flow__pane').click({ button: 'right', position: { x: 500, y: 300 } }); await page.getByText('Criar aqui…').first().click();
   await page.getByRole('menuitem', { name: /Projeto de casa/ }).first().click(); await page.waitForTimeout(500);
@@ -125,6 +129,11 @@ const PARTE = {
     await p.waitForTimeout(300); await p.screenshot({ path: `${out}/casa-comeco.png` });
     t('mostra as casas prontas com preço', (await p.locator('.cs-card').count()) >= 6);
     await p.locator('.cs-card', { hasText: '3 quartos' }).first().click(); await p.waitForTimeout(400); await p.screenshot({ path: `${out}/casa-planta.png` });
+    // esticar a casa inteira: o telhado e a estrutura vão junto, e a área do cabeçalho também
+    const v0 = await valor(p), area = async () => Number((await p.locator('.v3-title').innerText()).match(/([\d.,]+) m²/)[1].replace(',', '.')), a0 = await area();
+    const meio = await arrasta(p, [11.8, 11], [13.3, 11], async () => ({ v: await valor(p), a: await area() })); const v1 = await valor(p);
+    t('esticar a casa pronta soma parede, piso, telhado e estrutura', v1 - v0 > 20000 && meio.v > v0 && meio.a > a0 + 10 && Math.abs((await area()) - meio.a) < 0.2, [v0, v1, a0, meio]);
+    await p.screenshot({ path: `${out}/casa-esticada.png` }); await p.keyboard.press('Control+z'); await p.waitForTimeout(200); t('desfazer volta telhado e valor', (await valor(p)) === v0, [v0, await valor(p)]); await p.keyboard.press('Escape');
     await p.getByRole('tab', { name: 'Lado a lado' }).click(); await p.locator('.cs-3d canvas').waitFor({ timeout: 60000 }); await p.waitForTimeout(2500); await p.screenshot({ path: `${out}/casa-lado.png` });
     await p.getByRole('tab', { name: '3D', exact: true }).click(); await p.waitForTimeout(1500);
     const b = await p.locator('.cs-3d canvas').boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(700); t('clicar no 3D escolhe a peça', await p.locator('.cs-peca').count() === 1, await p.locator('.cs-peca h2').allInnerTexts()); await p.screenshot({ path: `${out}/casa-3d.png` });
@@ -135,6 +144,27 @@ const PARTE = {
     await p.getByRole('button', { name: 'Voltar ao preço de referência' }).first().click(); await p.waitForTimeout(150); t('voltar ao preço de referência', (await tot()) === v);
     await p.getByRole('button', { name: 'Por peça' }).click(); t('lista por peça', (await p.locator('.cs-pecas li').count()) > 20); await p.locator('.cs-pecas button').first().click(); await p.waitForTimeout(300); t('a peça da lista abre na planta', await p.locator('.cs-peca').count() === 1);
     await p.getByRole('tab', { name: 'Orçamento' }).click(); await p.getByRole('button', { name: 'Pôr no quadro' }).click(); await p.waitForTimeout(900); t('a planilha vai para o quadro', await p.locator('.react-flow__node-app').count() === 1); await p.screenshot({ path: `${out}/casa-quadro.png` });
+    await p.close();
+  },
+  async quadro() {
+    const { page: p } = await emBranco(), modelo = async (cat, nome) => { await p.mouse.click(700, 250); await p.keyboard.press('m'); await p.waitForTimeout(400); const c = p.locator('.tpl-cats button', { hasText: cat }).first(); if (await c.count()) { await c.click(); await p.waitForTimeout(250); } await p.getByRole('button', { name: `Inserir modelo ${nome}` }).first().click(); await p.waitForTimeout(700); };
+    // planta desenhada no quadro vira projeto com custo
+    await modelo('Imóveis', 'Casa térrea com quintal'); const nq = await p.locator('.react-flow__node-room').count();
+    await p.keyboard.press('Shift+3'); await p.getByRole('button', { name: 'Fazer projeto de casa' }).click(); await p.locator('.cs-svg').waitFor(); await p.waitForTimeout(400);
+    t('a planta do quadro vira projeto com os cômodos e o custo', (await conta(p, '.cp-amb')) >= Math.min(6, nq - 3) && (await valor(p)) > 80000 && await p.locator('.cs-svg .cp-lote').count() === 1, [nq, await conta(p, '.cp-amb'), await valor(p)]);
+    // a tabela de preços sai, volta editada e muda o total
+    await p.getByRole('tab', { name: 'Orçamento' }).click(); const antes = await p.locator('.cs-orc').innerText().then((x) => x.match(/Total\s*R\$\s*([\d.]+)/)[1]);
+    const [baixado] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Tabela de preços' }).click()]); await baixado.saveAs(`${out}/precos.csv`);
+    const csv = fs.readFileSync(`${out}/precos.csv`, 'utf8'), linha = csv.split(/\r?\n/).find((l) => l.startsWith('bloco14;')); fs.writeFileSync(`${out}/precos.csv`, csv.replace(linha, linha.replace(/^((?:[^;]*;){3})[^;]*/, '$1' + '99,00')));
+    await p.locator('.cs-orc input[type=file]').setInputFiles(`${out}/precos.csv`); await p.waitForTimeout(400); const depois = await p.locator('.cs-orc').innerText().then((x) => x.match(/Total\s*R\$\s*([\d.]+)/)[1]);
+    t('a tabela de preços editada muda o total', Number(depois.replace(/\./g, '')) > Number(antes.replace(/\./g, '')) + 1000, [antes, depois, linha]);
+    await p.getByRole('tab', { name: 'Planta' }).click(); await p.locator('.cs-svg').waitFor(); await p.waitForTimeout(300);
+    await p.getByRole('button', { name: 'Pôr imagem no quadro' }).click(); await p.waitForTimeout(900);
+    await p.screenshot({ path: `${out}/casa-da-planta.png` }); await p.getByRole('button', { name: 'Fechar o projeto' }).click(); await p.waitForTimeout(400); await p.getByRole('button', { name: 'Ajustar à tela' }).click(); await p.waitForTimeout(700); /* fora da tela o quadro não desenha */ t('o card fica no quadro', await p.locator('.react-flow__node-casa').count() === 1);
+    const im = await p.locator('.react-flow__node').evaluateAll((ns) => ns.flatMap((n) => (n.classList.contains('react-flow__node-casa') ? [] : [...n.querySelectorAll('img')].filter((i) => i.naturalWidth > 600).map((i) => [i.naturalWidth, i.naturalHeight])))); t('a planta vai para o quadro como imagem', im.length === 1, im);
+    // modelo pronto da galeria
+    await modelo('3D e orçamento', 'Projeto de sobrado'); await p.getByRole('button', { name: 'Ajustar à tela' }).click(); await p.waitForTimeout(700); t('o modelo entra com card, premissas e etapas', await p.locator('.react-flow__node-casa').count() === 2 && await p.locator('.cs-el', { hasText: 'Sobrado de 3 quartos' }).count() === 1);
+    await p.getByRole('button', { name: 'Ajustar à tela' }).click(); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/casa-modelo.png` });
     await p.close();
   },
   async celular() {

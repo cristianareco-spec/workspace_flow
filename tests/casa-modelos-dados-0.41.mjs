@@ -61,5 +61,13 @@ for (const m of MODELOS_CASA) {
   t('planta vazia não quebra', casaDaPlanta({ comodos: [], aberturas: [], moveis: [] }).niveis[0].paredes.length === 0);
 }
 
+/* Jardim e piscina da planta do quadro não são obra: viram terreno e piscina, sem parede nem custo de área. */
+{
+  const c = casaDaPlanta({ comodos: [{ nome: 'Sala', x: 10, y: 10, w: 5, d: 4 }], aberturas: [], moveis: [], fora: [{ tipo: 'jardim', x: 10, y: 14, w: 5, d: 3 }, { tipo: 'piscina', x: 16, y: 10, w: 3, d: 6 }] });
+  t('jardim não vira cômodo', c.niveis[0].comodos.length === 1, c.niveis[0].comodos.map((x) => x.nome));
+  t('o terreno abraça casa, jardim e piscina', c.lote && c.lote.x === 0 && c.lote.y === 0 && c.lote.w === 9 && c.lote.d === 7, c.lote);
+  const p = c.niveis[0].moveis[0]; t('a piscina entra no lugar e no tamanho', p?.tipo === 'piscina' && p.p[0] === 7.5 && p.p[1] === 3 && p.w === 3 && p.d === 6, p);
+}
+
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-modelos: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

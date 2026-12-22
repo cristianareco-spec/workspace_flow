@@ -18,6 +18,46 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'projeto-casa', title: 'Projeto de casa peça por peça', icon: 'casa', version: '0.41',
+    what: 'Desenhe a casa livre, como numa prancheta: estique paredes, arraste portas, janelas e móveis, mude o material de cada peça. O custo da obra muda na hora, junto com o desenho.',
+    img: '/guia/projeto-casa.png', imgAlt: 'Projeto de casa aberto na planta: a parede da direita está sendo esticada, em coral, com a etiqueta do valor que ela soma; ao lado, o total da obra e o custo da peça escolhida',
+    steps: [
+      'No quadro, abra o menu + e escolha "Projeto de casa". No card que aparece, clique em "Abrir projeto".',
+      'Escolha como começar: do zero, de um modelo pronto ou da planta que já está no quadro.',
+      'Desenhe um cômodo (tecla C) clicando em dois cantos. Dá para digitar a medida: 4x3 e Enter.',
+      'Para esticar, arraste a parede. O cômodo, o telhado, os pilares e as vigas vão junto, e a etiqueta mostra quanto a mudança soma ou tira.',
+      'Clique em "Porta", "Janela", "Móvel" ou outra peça. O catálogo abre com o preço de cada uma. Arraste até a planta.',
+      'Clique em qualquer peça para trocar o material e a medida e ver de onde vem o custo dela.',
+      'Em "3D" ou "Lado a lado", veja a casa pronta, sem telhado ou só a estrutura.',
+    ],
+    tips: [
+      '"Falta conferir" mostra o que o projeto ainda não tem, como cômodo sem porta. "Resolver" faz por você e dá para desfazer.',
+      'Telhado que você ajustou à mão não é refeito. Só acompanha a parede em que está apoiado.',
+      'Já tem a planta no quadro? Na Vista 3D (Shift + 3), use "Fazer projeto".',
+      'O projeto serve para planejar e comparar custos. Para construir, a obra precisa de um engenheiro ou arquiteto responsável.',
+    ],
+    ideas: ['Comparar a mesma casa em bloco e em drywall', 'Mostrar ao cliente quanto custa um quarto a mais', 'Simular um segundo pavimento antes de comprar o terreno'],
+    keys: [['V', 'selecionar'], ['C', 'cômodo'], ['P', 'parede'], ['O / J', 'porta / janela'], ['M', 'móvel'], ['R', 'girar'], ['Setas', 'mover 5 cm'], ['Del', 'apagar'], ['0', 'ver tudo'], ['Ctrl + Z', 'desfazer']],
+  },
+  {
+    id: 'casa-custo', title: 'Custo da casa e seus preços', icon: 'list', version: '0.41',
+    what: 'O orçamento sai do desenho: cada parede, porta, metro de piso e quilo de aço vira uma linha, com material e mão de obra separados. Troque os preços pelos do seu fornecedor e o total acompanha.',
+    img: '/guia/casa-custo.png', imgAlt: 'Orçamento do projeto de casa: linhas por etapa da obra, com quantidade, preço de material e de mão de obra editáveis, e o total no rodapé',
+    steps: [
+      'Abra o projeto de casa e clique em "Orçamento".',
+      'Em "Por material" você vê a lista de compras por etapa. Em "Por peça", quanto custa cada parede, porta ou móvel.',
+      'Clique num preço e digite o seu. O total muda na hora.',
+      'Para mudar muitos de uma vez, use "Tabela de preços", edite no Excel e traga de volta em "Trazer preços".',
+      'Use "CSV" para enviar a lista ou "Pôr no quadro" para virar uma planilha ao lado do card.',
+    ],
+    tips: [
+      'Os preços que já vêm são de referência. Mudam por região, por loja e por mês. Troque pelos da sua cotação antes de fechar negócio.',
+      'A régua "Preço por m²" compara a sua casa com o custo médio de construção (CUB e SINAPI).',
+      'Projeto, taxas da prefeitura e terreno não entram no custo. Móveis e piscina só entram se você ligar "Móveis" no painel, e o muro entra se você desenhar.',
+    ],
+    ideas: ['Pedir cotação para três lojas com a mesma lista', 'Escolher onde economizar pela etapa mais cara'],
+  },
+  {
     id: 'processos-montar', title: 'Monte o processo da sua empresa', icon: 'route', version: '0.37',
     what: 'Um espaço de processos não nasce desenhado. Você descreve o processo (ou pede para a IA montar), junta os que precisar (comercial, implantação, CS, diretoria, dev, suporte…), ajusta as fases e liga um processo ao outro. O quadro nasce limpo, sem cards de exemplo.',
     img: '/guia/processos-montar.png', imgAlt: 'Novo espaço, área Processos e pipes: processos Vendas B2B, Implantação e Customer Success com as fases numeradas, o tipo de cada fase (etapa, conclusão, fim alternativo), o limite de dias e a ligação "Card em Ganho cria card em Implantação"; no rodapé, Construir 3 processos',

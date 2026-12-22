@@ -225,6 +225,25 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.41 — Projeto de casa peça por peça (em preparo)
+
+Feito:
+- Desenho livre da casa: esticar paredes e cantos, cômodos com medida digitada, portas, janelas, escadas, pilares, telhados e móveis arrastados do catálogo com preço.
+- Custo ao vivo por peça, por etapa e por cômodo, com material e mão de obra; preços trocáveis na tela ou por planilha; comparação com CUB e SINAPI.
+- Telhado, pilares e vigas acompanham as paredes.
+- 3D da casa em camadas, lado a lado com a planta. Card no quadro, 2 modelos na galeria, planta do quadro vira projeto, IA cria e muda a casa.
+
+Falta testar em uso real:
+- No app instalado (Windows) e num celular de verdade.
+- Conferir os preços com uma cotação da sua região.
+
+Depois:
+- [ ] Exportar para outros programas de projeto (DXF e IFC).
+- [ ] Arrastar as peças direto no 3D.
+- [ ] IA mexendo numa parede ou porta de cada vez, sem reenviar os cômodos.
+- [ ] Mais de um cenário da mesma casa, lado a lado, para comparar custo.
+- [ ] Preços por fornecedor e por cidade.
+
 ## 0.40 — Leve (publicada)
 
 Feito:

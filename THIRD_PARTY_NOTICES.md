@@ -1,7 +1,7 @@
 # Avisos de terceiros
 
 O Trama usa ideias, comportamentos e, em poucos casos, trechos adaptados dos projetos abaixo.
-Os dois têm licença MIT, que permite adaptar o código desde que este aviso acompanhe o projeto.
+Todos têm licença MIT, que permite adaptar o código desde que este aviso acompanhe o projeto.
 
 ## affectUI — https://github.com/flohoeller/affectui
 
@@ -50,6 +50,38 @@ SOFTWARE.
 MIT License
 
 Copyright (c) 2026 Gurbinder
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Pascal Editor — https://github.com/pascalorg/editor
+
+- **Algoritmos adaptados (MIT), reescritos para o trama:** encontro de paredes em ângulo, achar os cômodos
+  pelo contorno das paredes, ordem de encaixe do cursor (canto, meio, eixo, grade), pavimentos empilhados,
+  separados ou só um, divisão do telhado em peças e medida da escada. Em `src/data/casa.ts` e no 3D da casa.
+- **Não usado:** modelos 3D, texturas, ícones, sons e a cena de exemplo do Pascal têm outra licença e não
+  estão no trama. O cálculo de custo é próprio (o Pascal não tem).
+
+```
+MIT License
+
+Copyright (c) 2026 Pascal Group Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

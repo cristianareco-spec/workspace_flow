@@ -616,6 +616,16 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Projeto de casa peça por peça (0.41, em preparo)
+
+- **Desenho livre** (`CasaStudio.tsx`, `CasaPrancheta.tsx`): estique paredes e cantos, desenhe cômodos (com medida digitada, como `4x3`), arraste portas, janelas, móveis, escadas e pilares do catálogo com preço, meça e apague. Telhado, pilares e vigas acompanham a parede que se mexe (`acompanhar` em `src/data/casa.ts`); o que foi ajustado à mão não é refeito.
+- **Custo ao vivo** (`src/data/casaCusto.ts`): cada peça vira quantidade de material e mão de obra. O total muda durante o arraste, com a diferença na tela. Dá para ver o custo por peça, por etapa e por cômodo, comparar o preço por m² com CUB e SINAPI, trocar preços um a um ou pela tabela (CSV) e pôr a planilha no quadro.
+- **Vistas**: planta, 3D (com telhado, sem telhado ou só a estrutura; pavimentos separados), lado a lado e orçamento. "Falta conferir" aponta o que falta e "Resolver" faz.
+- **Como começar**: do zero, de um modelo (kitnet, 2 e 3 quartos, sobrado, casa em L), da planta do quadro (Vista 3D → "Fazer projeto"), da galeria de modelos ou pedindo para a IA (tipo `casa`).
+- **Preços**: de referência (SINAPI/IBGE nov/2026 e CUB out/2026), com ajuste por região e padrão. Não substitui o orçamento do fornecedor nem o projeto de um engenheiro ou arquiteto.
+- **Visual**: segue o guia da marca. Traço em tinta, estrutura em azul, telhado em cinza; coral só para o que está escolhido e para ações.
+- Testes: `node tests/casa-dados-0.41.mjs`, `casa-modelos-dados`, `casa-custo-dados` e `casa-ia`; na tela, com o servidor no ar, `BASE=http://localhost:5199 node tests/casa-0.41.mjs [pasta] [livre|catalogo|3d|quadro|celular]` e `node tests/casa-ia-tela-0.41.mjs`.
+
 ## Leve: quadro grande fluido e pouca memória (0.40, publicada)
 
 Medido com um espaço de 400 notas e um pipe "Comercial" de 5 fases com 400 cards cada (`node tests/desempenho-0.40.mjs [pasta]`):

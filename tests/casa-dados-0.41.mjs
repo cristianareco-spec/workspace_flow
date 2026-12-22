@@ -200,5 +200,26 @@ const AMB = [
   t('longe de tudo não encosta', meio === null, meio);
 }
 
+/* Telhado, pilares e vigas acompanham a parede que se mexe */
+{
+  const { MODELOS_CASA } = await import('../src/data/casaModelos.ts'), { acompanhar, noTrecho } = C;
+  const tres = MODELOS_CASA.find((m) => m.id === 'tres').faz(), n = tres.niveis[0], X = Math.max(...n.paredes.map((p) => p.a[0])), dir = n.paredes.find((p) => p.a[0] === X && p.b[0] === X);
+  const muda = (c, ni, m) => acompanhar(c, { ...c, niveis: c.niveis.map((x, i) => (i === ni ? m : x)) }), borda = (ts) => Math.max(...ts.map((t) => t.x + t.w));
+  const larga = muda(tres, 0, moverParede(n, dir.id, [1.2, 0])), m = larga.niveis[0];
+  t('o telhado cresce com a parede de fora', perto(borda(m.telhados), borda(n.telhados) + 1.2, 0.02), [borda(n.telhados), borda(m.telhados)]);
+  t('telhado que acompanha mantém formato, telha e identidade', m.telhados.every((x) => x.tipo === n.telhados[0].tipo && x.telha === n.telhados[0].telha && x.beiral === n.telhados[0].beiral) && m.telhados.some((x) => n.telhados.some((y) => y.id === x.id)));
+  t('nenhum pilar fica para trás', !m.pilares.some((p) => Math.abs(p.p[0] - X) < 0.05 && !m.paredes.some((w) => noTrecho(p.p, w.a, w.b).d < 0.1)) && m.pilares.filter((p) => perto(p.p[0], X + 1.2, 0.02)).length === n.pilares.filter((p) => perto(p.p[0], X, 0.02)).length, m.pilares.map((p) => p.p));
+  t('a viga estica junto', m.vigas.every((v) => [v.a, v.b].every((p) => m.paredes.some((w) => noTrecho(p, w.a, w.b).d < 0.1))));
+  const sem = { ...tres, niveis: [{ ...n, pilares: n.pilares.slice(1) }] }; t('pilar apagado não volta', muda(sem, 0, moverParede(n, dir.id, [1.2, 0])).niveis[0].pilares.length <= n.pilares.length && acompanhar(sem, { ...sem, niveis: [{ ...moverParede(sem.niveis[0], dir.id, [1.2, 0]) }] }).niveis[0].pilares.length === n.pilares.length - 1);
+  // telhado mexido à mão: não é refeito, só a borda que está em cima da parede anda
+  const t0 = n.telhados.find((x) => perto(x.x + x.w, borda(n.telhados))), mao = { ...tres, niveis: [{ ...n, telhados: n.telhados.map((x) => (x === t0 ? { ...x, x: x.x + 0.5, w: x.w - 0.5 } : x)) }] };
+  const m2 = muda(mao, 0, moverParede(mao.niveis[0], dir.id, [1, 0])).niveis[0], t2 = m2.telhados.find((x) => x.id === t0.id); t('telhado ajustado à mão só anda na borda', t2 && perto(t2.x, t0.x + 0.5) && perto(t2.x + t2.w, borda(n.telhados) + 1, 0.02), t2);
+  const comMais = muda(tres, 0, inserirRetangulo(n, [X, 0], [X + 3, 3])).niveis[0]; t('cômodo novo colado na casa ganha telhado', borda(comMais.telhados) > X + 2.9, borda(comMais.telhados));
+  const vazio = novaCasa(); t('primeiro cômodo não ganha telhado sozinho', muda(vazio, 0, inserirRetangulo(vazio.niveis[0], [0, 0], [4, 3])).niveis[0].telhados.length === 0);
+  const sob = MODELOS_CASA.find((x) => x.id === 'sobrado').faz(), s0 = sob.niveis[0], X0 = Math.max(...s0.paredes.flatMap((p) => [p.a[0], p.b[0]])), d0 = s0.paredes.filter((p) => p.a[0] === X0 && p.b[0] === X0).sort((a, b) => Math.abs(b.a[1] - b.b[1]) - Math.abs(a.a[1] - a.b[1]))[0];
+  const s1 = muda(sob, 0, moverParede(s0, d0.id, [2, 0])); t('no sobrado, o pedaço que saiu de baixo ganha cobertura e o de cima não muda', s1.niveis[0].telhados.length > s0.telhados.length && s1.niveis[1] === sob.niveis[1], [s0.telhados.length, s1.niveis[0].telhados.length]);
+  t('mudança que não mexe em parede devolve a mesma casa', acompanhar(tres, tres) === tres);
+}
+
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-dados: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

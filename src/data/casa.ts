@@ -853,6 +853,80 @@ export function telhadoAutomatico(n: Nivel, op: OpTelhado, acima?: Nivel): Nivel
   });
   return { ...n, telhados: ts };
 }
+/* Telhado como o automático faria? Então ninguém o ajustou à mão e ele pode ser refeito quando as paredes mudam. */
+const cacheAuto = new WeakMap<Nivel, { acima?: Nivel; op: OpTelhado | null }>();
+function telhadoDaCasa(n: Nivel, acima: Nivel | undefined, coberta: boolean): OpTelhado | null {
+  const g = cacheAuto.get(n);
+  if (g && g.acima === acima) return g.op;
+  const [t0, ...mais] = n.telhados;
+  let op: OpTelhado | null = null;
+  // Pavimento de baixo sem nada para cobrir: se sair um pedaço para fora, ele ganha laje, como numa casa nova.
+  if (!t0) op = acima && coberta && n.paredes.length && !semTeto(n, acima).length ? { tipo: 'laje' } : null;
+  else if (mais.every((t) => t.tipo === t0.tipo && t.telha === t0.telha && t.incl === t0.incl && t.beiral === t0.beiral)) {
+    const o: OpTelhado = { tipo: t0.tipo, incl: t0.incl, beiral: t0.beiral, telha: t0.telha }, x = telhadoAutomatico(n, o, acima).telhados, ig = (a: number, b: number) => Math.abs(a - b) < 0.03;
+    if (x.length === n.telhados.length && x.every((q, i) => { const t = n.telhados[i]; return ig(q.x, t.x) && ig(q.y, t.y) && ig(q.w, t.w) && ig(q.d, t.d) && q.eixo === t.eixo; })) op = o;
+  }
+  cacheAuto.set(n, { acima, op });
+  return op;
+}
+/** Onde foi parar um ponto que estava numa parede. Se alguma parede dele ficou no lugar, ele fica. */
+function levado(p: Pt, antes: Parede[], depois: Map<string, Parede>): Pt {
+  let vai: Pt | null = null;
+  for (const w of antes) {
+    const k = noTrecho(p, w.a, w.b); if (k.d > 0.1) continue;
+    const q = depois.get(w.id); if (!q) continue;
+    const na = dist(p, w.a) < 0.1, nb = dist(p, w.b) < 0.1, L = compDe(w), L2 = compDe(q), s = k.t * L;
+    const novo: Pt = na ? q.a : nb ? q.b : L2 < 1e-6 ? q.a : dist(q.a, w.a) < TOL ? mais(q.a, uni(q.a, q.b), s) : dist(q.b, w.b) < TOL ? mais(q.b, uni(q.b, q.a), L - s) : [q.a[0] + (q.b[0] - q.a[0]) * k.t, q.a[1] + (q.b[1] - q.a[1]) * k.t];
+    const base: Pt = na ? w.a : nb ? w.b : p;
+    if (dist(novo, base) < TOL) return p;
+    vai ??= [r2(p[0] + novo[0] - base[0]), r2(p[1] + novo[1] - base[1])];
+  }
+  return vai ?? p;
+}
+/** Borda de telhado em cima de uma parede que andou: anda junto. */
+function bordas(t: Telhado, antes: Parede[], depois: Map<string, Parede>): Telhado {
+  const anda = (eixo: 0 | 1, em: number, de: number, ate: number) => {
+    const o = (1 - eixo) as 0 | 1; let soma = 0, d = 0;
+    for (const w of antes) {
+      const q = depois.get(w.id);
+      // A borda fica na face de fora da parede, meia espessura além do eixo.
+      if (!q || Math.abs(w.a[eixo] - em) > 0.16 || Math.abs(w.b[eixo] - em) > 0.16 || Math.abs(q.a[eixo] - q.b[eixo]) > 0.01) continue;
+      const k = q.a[eixo] - w.a[eixo], c = Math.min(ate, Math.max(w.a[o], w.b[o])) - Math.max(de, Math.min(w.a[o], w.b[o]));
+      if (Math.abs(k) > TOL && c > 0) { soma += c; d = k; }
+    }
+    return soma >= (ate - de) * 0.5 ? em + d : em;
+  };
+  const x0 = anda(0, t.x, t.y, t.y + t.d), x1 = anda(0, t.x + t.w, t.y, t.y + t.d), y0 = anda(1, t.y, t.x, t.x + t.w), y1 = anda(1, t.y + t.d, t.x, t.x + t.w);
+  if (x0 === t.x && x1 === t.x + t.w && y0 === t.y && y1 === t.y + t.d) return t;
+  return x1 - x0 < 0.5 || y1 - y0 < 0.5 ? t : { ...t, x: r2(x0), y: r2(y0), w: r2(x1 - x0), d: r2(y1 - y0) };
+}
+/**
+ * As paredes mudaram: o telhado, os pilares e as vigas vão atrás, e o custo deles também.
+ * O que a pessoa ajustou à mão não é refeito, só acompanha a parede em que está apoiado.
+ */
+export function acompanhar(antes: Casa, depois: Casa): Casa {
+  if (antes === depois || antes.niveis.length !== depois.niveis.length) return depois;
+  const coberta = antes.niveis[antes.niveis.length - 1].telhados.length > 0;
+  let igual = true;
+  const niveis = depois.niveis.map((m, i) => {
+    const a = antes.niveis[i], acA = antes.niveis[i + 1], acD = depois.niveis[i + 1];
+    if (m.paredes === a.paredes && acA?.paredes === acD?.paredes) return m;
+    let r = m;
+    const por = new Map(m.paredes.map((p) => [p.id, p]));
+    if (m.paredes !== a.paredes) {
+      if (m.pilares === a.pilares && m.pilares.length) r = { ...r, pilares: m.pilares.map((p) => { const q = levado(p.p, a.paredes, por); return q === p.p ? p : { ...p, p: q }; }) };
+      if (m.vigas === a.vigas && m.vigas.length) r = { ...r, vigas: m.vigas.map((v) => { const p = levado(v.a, a.paredes, por), q = levado(v.b, a.paredes, por); return p === v.a && q === v.b ? v : { ...v, a: p, b: q }; }).filter((v) => dist(v.a, v.b) > 0.05) };
+    }
+    if (m.telhados === a.telhados) {
+      const op = telhadoDaCasa(a, acA, coberta);
+      if (op) r = { ...r, telhados: telhadoAutomatico({ ...r, telhados: [] }, op, acD).telhados.map((t, k) => (a.telhados[k] ? { ...t, id: a.telhados[k].id } : t)) };
+      else if (m.telhados.length) { const ts = m.telhados.map((t) => bordas(t, a.paredes, por)); if (ts.some((t, k) => t !== m.telhados[k])) r = { ...r, telhados: ts }; }
+    }
+    if (r !== m) igual = false;
+    return r;
+  });
+  return igual ? depois : { ...depois, niveis };
+}
 export const comBeiral = (t: Telhado): Ret => ({ x: t.x - t.beiral, y: t.y - t.beiral, w: t.w + 2 * t.beiral, d: t.d + 2 * t.beiral });
 /** Área em planta e inclinada. Onde duas peças se cruzam, conta uma vez só. */
 export function areaTelhado(ts: Telhado[]): { planta: number; inclinada: number; porPeca: Map<string, { planta: number; inclinada: number }> } {

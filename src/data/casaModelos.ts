@@ -232,6 +232,7 @@ export type PlantaQuadro = {
   comodos: { nome: string; x: number; y: number; w: number; d: number; aberto?: boolean; piso?: Piso }[];
   aberturas: { tipo: 'porta' | 'janela' | 'correr' | 'dupla'; x: number; y: number; w: number }[];
   moveis: { tipo: string; x: number; y: number; w: number; d: number; rot: number }[];
+  /** jardim e piscina: ficam no terreno, não entram na obra */ fora?: { tipo: 'jardim' | 'piscina'; x: number; y: number; w: number; d: number }[];
 };
 export function casaDaPlanta(pl: PlantaQuadro, title?: string): Casa {
   if (!pl.comodos.length) return novaCasa(title);
@@ -254,7 +255,11 @@ export function casaDaPlanta(pl: PlantaQuadro, title?: string): Casa {
     n = { ...n, aberturas: [...n.aberturas, rua ? { ...posta, modelo: 'externa' } : posta] };
   }
   n = { ...n, moveis: pl.moveis.filter((m) => Object.hasOwn(MOVEIS, m.tipo)).map((m) => ({ id: novoId('m'), tipo: m.tipo as TipoMovel, p: [Math.round((m.x - x0) * 100) / 100, Math.round((m.y - y0) * 100) / 100] as Pt, w: m.w, d: m.d, rot: m.rot })) };
-  return { ...c, niveis: [n] };
+  const fora = pl.fora ?? [], r2 = (v: number) => Math.round(v * 100) / 100;
+  if (!fora.length) return { ...c, niveis: [n] };
+  n = { ...n, moveis: [...n.moveis, ...fora.filter((f) => f.tipo === 'piscina').map((f) => ({ id: novoId('m'), tipo: 'piscina' as TipoMovel, p: [r2(f.x + f.w / 2 - x0), r2(f.y + f.d / 2 - y0)] as Pt, w: r2(f.w), d: r2(f.d), rot: 0 }))] };
+  const tudo = [...pl.comodos, ...fora], lx = Math.min(...tudo.map((f) => f.x)), ly = Math.min(...tudo.map((f) => f.y));
+  return { ...c, niveis: [n], lote: { x: r2(lx - x0), y: r2(ly - y0), w: r2(Math.max(...tudo.map((f) => f.x + f.w)) - lx), d: r2(Math.max(...tudo.map((f) => f.y + f.d)) - ly) } };
 }
 
 /** Escada na circulação (ou no maior cômodo de passagem) do pavimento. */
