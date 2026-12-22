@@ -199,7 +199,7 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
               </ol>
               <form className="nt-key" onSubmit={async (e) => {
                 e.preventDefault(); setErr('');
-                try { await desktop!.notion.setToken(token); setToken(''); setSt(await desktop!.notion.status()); } catch (x) { setErr(clean(x)); }
+                try { await desktop!.notion.setToken(token, true); setToken(''); setSt(await desktop!.notion.status()); } catch (x) { setErr(clean(x)); }
               }}>
                 <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="ntn_…" aria-label="Chave da integração do Notion" onKeyDown={stop} autoComplete="off" />
                 <button className="btn sm p" type="submit" disabled={!token.trim()}>Conectar</button>

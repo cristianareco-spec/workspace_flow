@@ -10,6 +10,8 @@ const PARTITION = 'persist:trama-navegador';
 const COM_PARTITION = 'persist:trama-conversas';
 const TABS = 40; // faixa das abas (também a altura dos botões da janela no Windows)
 const BAR = 84; // abas + barra de endereço
+/** O Google recusou a entrada por este navegador ("pode não ser seguro"). O trama não tenta contornar: mostra o caminho. */
+const recusouEntrada = (u) => { try { const { hostname: h, pathname: c } = new URL(u); return h === 'accounts.google.com' && /\/(signin\/)?(rejected|deniedsigninrejected)\b/.test(c); } catch { return false; } };
 
 function setup({ FILES, getMain, overlay, explain }) {
   let win = null;
@@ -76,6 +78,7 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
       back: !!wc && wc.navigationHistory.canGoBack(), forward: !!wc && wc.navigationHistory.canGoForward(), loading: !!wc && wc.isLoading(),
       zoom: wc ? Math.round(wc.getZoomFactor() * 100) : 100,
       starred: !!wc && store.favoritos.some((f) => f.url === wc.getURL()),
+      recusou: !!wc && recusouEntrada(wc.getURL()),
       favoritos: store.favoritos,
     });
     if (wc) win.setTitle(wc.getTitle() || 'Navegador');
@@ -442,7 +445,11 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   ipcMain.on('nav:back', (e) => { if (fromBar(e)) active()?.navigationHistory.goBack(); });
   ipcMain.on('nav:forward', (e) => { if (fromBar(e)) active()?.navigationHistory.goForward(); });
   ipcMain.on('nav:reload', (e) => { if (fromBar(e)) { const wc = active(); if (wc?.isLoading()) wc.stop(); else wc?.reload(); } });
-  ipcMain.on('nav:external', (e) => { if (!fromBar(e)) return; const u = active()?.getURL(); if (u && /^https?:/.test(u)) shell.openExternal(u); });
+  ipcMain.on('nav:external', (e) => {
+    if (!fromBar(e)) return; const u = active()?.getURL();
+    // da página de recusa não se leva o endereço dela: lá fora a pessoa começa pela entrada de verdade
+    if (u && /^https?:/.test(u)) shell.openExternal(recusouEntrada(u) ? 'https://drive.google.com/' : u);
+  });
   ipcMain.on('nav:new', (e, url) => { if (fromBar(e)) newTab(url ? normalize(url) : 'https://www.google.com'); });
   ipcMain.on('nav:close', (e, id) => { if (fromBar(e)) closeTab(Number(id)); });
   ipcMain.on('nav:activate', (e, id) => { if (fromBar(e)) activate(Number(id)); });
@@ -741,4 +748,4 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   return { open, guardWebviews, clear: () => session.fromPartition(PARTITION).clearStorageData() };
 }
 
-module.exports = { setup };
+module.exports = { recusouEntrada, setup };

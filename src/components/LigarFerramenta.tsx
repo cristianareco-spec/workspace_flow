@@ -39,7 +39,7 @@ export function LigarFerramenta({ f, ligada, fechar, sair }: { f: Ferramenta; li
     try {
       if (f.via === 'chave') { const achou = await gravar(chave.trim()); setChave(''); await conferirFerramentas(); setAviso({ texto: `Conectado. ${typeof achou === 'string' ? `${achou}. ` : ''}A chave ficou no cofre deste computador.`, tom: 'ok' }); }
       else if (f.via === 'conta') { await desktop.accounts.connect(f.id); setAviso({ texto: 'A página oficial abriu no navegador do trama. Entre por lá. Esta janela muda sozinha quando a conta entrar.' }); }
-      else if (f.via === 'conversas') { sair(); useConversas.getState().toggle(true); }
+      else if (f.via === 'conversas') { sair(); useConversas.getState().show(f.id); }
       else { sair(); live.navigate?.(`/ajustes?secao=${f.secao}`); }
     } catch (e) { setAviso({ texto: fraseDoErro(e), tom: 'erro' }); }
     setIndo(false);

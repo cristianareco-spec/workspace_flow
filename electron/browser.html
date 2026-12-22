@@ -74,6 +74,12 @@
   /* Localizar na página */
   .find { display: none; height: 40px; align-items: center; gap: 6px; padding: 0 12px; background: var(--bg); border-top: 1px solid var(--border); }
   .find.on { display: flex; }
+  /* o serviço recusou a entrada por aqui: diz o que fazer, em vez de deixar a pessoa parada na recusa */
+  .recusa { display: none; min-height: 44px; align-items: center; gap: 10px; padding: 6px 12px; background: var(--bg); border-top: 1px solid var(--border); color: var(--text-2); }
+  .recusa.on { display: flex; }
+  .recusa svg { color: var(--accent); }
+  .recusa b { color: var(--text); font-weight: 600; }
+  .recusa span { flex: 1; min-width: 0; line-height: 1.35; }
   .find input { width: 280px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 0 10px; outline: none; user-select: text; }
   .find input:focus { border-color: var(--accent); }
   .find .n { color: var(--text-3); min-width: 64px; font-size: 12px; }
@@ -144,6 +150,11 @@
   </div>
   <div class="sugs" id="sugs" role="listbox"></div>
   <div class="favs" id="favs"></div>
+  <div class="recusa" id="recusa" role="status">
+    <svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+    <span><b>O Google não aceitou entrar por aqui.</b> Use o navegador do computador. Arquivo do Google com link aberto continua aparecendo no quadro.</span>
+    <button class="p" id="recusabt">Abrir no navegador do computador</button>
+  </div>
   <div class="find" id="find">
     <input id="findq" placeholder="Localizar na página" aria-label="Localizar na página">
     <span class="n" id="findn"></span>
@@ -247,6 +258,7 @@
     $('form').classList.toggle('loading', s.loading);
     $('zoom').textContent = s.zoom + '%';
     $('zoom').classList.toggle('on', s.zoom !== 100);
+    $('recusa').classList.toggle('on', !!s.recusou);
     $('star').classList.toggle('on', !!s.starred);
     $('star').title = s.starred ? 'Remover dos favoritos' : 'Adicionar aos favoritos (Ctrl+D)';
     const favs = $('favs');
@@ -318,6 +330,7 @@
   $('findup').onclick = () => nav.find(fq.value, { next: true, back: true });
   $('finddown').onclick = () => nav.find(fq.value, { next: true });
   $('findx').onclick = closeFind;
+  $('recusabt').onclick = () => nav.external();
   nav.onFound((r) => { $('findn').textContent = fq.value ? (r.total ? `${r.n} de ${r.total}` : 'Nenhum resultado') : ''; });
 
   addEventListener('resize', () => state && renderTabs(state));

@@ -62,3 +62,19 @@ contextBridge.executeInMainWorld({
     if (q) navigator.permissions.query = (d) => (d && d.name === 'notifications' ? Promise.resolve({ state: 'granted', status: 'granted', onchange: null, addEventListener() {}, removeEventListener() {} }) : q(d));
   },
 });
+
+// A tela de conectar (o código que o celular lê) às vezes é mais larga que o painel e corta o código. Aqui vão só medidas:
+// existe um código na tela? Quantos pixels de largura a página pede para mostrá-lo inteiro? Nenhum texto é lido.
+let pediu = 0;
+const medir = () => {
+  let precisa = 0;
+  // depois de entrar, há sempre um campo de escrever ou uma lista: ali uma figura quadrada é foto ou figurinha
+  if (!document.querySelector('[contenteditable="true"], [role="grid"], [role="listbox"]')) {
+    const quadro = [...document.querySelectorAll('canvas, svg, img')].map((e) => [e, e.getBoundingClientRect()]).find(([, b]) => b.width >= 140 && b.width <= 420 && Math.abs(b.width - b.height) < 3);
+    if (quadro) for (let e = quadro[0].parentElement; e && e !== document.documentElement; e = e.parentElement) { const m = parseFloat(getComputedStyle(e).minWidth); if (m > precisa) precisa = Math.ceil(m); }
+    // sem largura mínima declarada: vale a beirada do código, se ela passa da tela
+    if (quadro && !precisa && quadro[1].right > innerWidth) precisa = Math.ceil(quadro[1].right + 24);
+  }
+  if (precisa !== pediu) { pediu = precisa; ipcRenderer.sendToHost('trama-largura', precisa); }
+};
+if (window.top === window) setInterval(() => { try { medir(); } catch { /* página trocando */ } }, 900);
