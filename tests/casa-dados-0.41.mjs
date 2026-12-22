@@ -426,5 +426,39 @@ bloco('sorteio', () => {
   t('o sorteio provou de verdade', edicoes > 300 && ['mover', 'volta', 'dois passos', 'medir com cômodos', 'canto com cômodos'].every((k) => conta[k] >= 40), [edicoes, conta]);
 });
 
+/* ===== Parede que anda não deixa a casa aberta: o limite aberto entre dois cômodos não estica para a rua ===== */
+{
+  const { divisas, ambientes } = C, foraDe = (z) => { const uso = new Map(ambientes(z).map((a) => [a.c.id, a.c])), rua = (q) => q === 'fora' || ['varanda', 'garagem'].includes(uso.get(q).uso); return divisas(z, 0.02).filter((d) => d.w.tipo === 'aberto' && rua(d.x) !== rua(d.y)).map((d) => uso.get(rua(d.x) ? d.y : d.x).nome + ' ' + (d.ate - d.de).toFixed(2)); };
+  const abriu = [], voltou = []; let casos = 0;
+  for (const m of MODELOS_CASA) for (const n of m.faz().niveis) for (const p of n.paredes) for (const k of [0.7, -0.7, 0.2, -0.2]) {
+    const L = C.compDe(p), d = [(-(p.b[1] - p.a[1]) / L) * k, ((p.b[0] - p.a[0]) / L) * k], z = moverParede(n, p.id, d), antes = new Set(foraDe(n).map((x) => x.split(' ')[0])), r = foraDe(z).filter((x) => !antes.has(x.split(' ')[0])); casos++;
+    if (r.length) abriu.push([m.id, p.a, p.b, k, r]);
+    if (z.paredes.some((w) => w.id === p.id)) { const v = moverParede(z, p.id, [-d[0], -d[1]]), soma = (q) => q.paredes.filter((w) => w.tipo !== 'aberto').reduce((s, w) => s + C.compDe(w), 0); if (Math.abs(soma(v) - soma(n)) > 0.02 || v.paredes.length !== n.paredes.length) voltou.push([m.id, p.a, p.b, k, n.paredes.length, v.paredes.length, +(soma(v) - soma(n)).toFixed(2)]); }
+  }
+  // O mesmo pelo canto e pela medida digitada: são três jeitos de levar a mesma parede. Ponta puxada para longe junta dois cômodos porque a pessoa quis: não conta.
+  for (const m of MODELOS_CASA) for (const n of m.faz().niveis) { const antes = new Set(foraDe(n).map((x) => x.split(' ')[0])), prova = (z, ...quem) => { casos++; const r = foraDe(z).filter((x) => !antes.has(x.split(' ')[0])); if (r.length && ambientes(z).length === ambientes(n).length) abriu.push([m.id, ...quem, r]); };
+    for (const p of n.paredes) { for (const e of [p.a, p.b]) for (const d of [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) prova(C.moverCanto(n, e, [e[0] + d[0], e[1] + d[1]]), 'canto', e, d); for (const k of [0.6, -0.6]) { prova(C.medirParede(n, p.id, C.compDe(p) + k), 'medida', p.a, p.b, k); const v = { ...n, paredes: n.paredes.map((q) => (q.id === p.id ? { ...q, a: q.b, b: q.a } : q)), aberturas: [] }; prova(C.medirParede(v, p.id, C.compDe(p) + k), 'medida pela outra ponta', p.a, p.b, k); } } }
+  t(`${casos} paredes levadas: nenhum cômodo de dentro abre para fora`, !abriu.length, abriu.slice(0, 6)); t('levar e trazer de volta não deixa parede a mais', !voltou.length, voltou.slice(0, 6));
+}
+
+/* ===== Telhado automático em L, T, Z e U: cobre a casa, não o jardim, e nenhuma cumeeira fica aberta acima da outra ===== */
+{
+  let s = 7; const rnd = () => { s = (s + 0x6D2B79F5) | 0; let x = Math.imul(s ^ (s >>> 15), 1 | s); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }, e = (a, b) => Math.round((a + rnd() * (b - a)) * 2) / 2;
+  const plantas = {
+    L: () => { const A = [0, 0, e(6, 13), e(3, 8)], w = e(2.5, A[2] - 1); return [A, [rnd() < 0.5 ? 0 : A[2] - w, A[3], w, e(2, 8)]]; }, T: () => { const A = [0, 0, e(6, 13), e(3, 8)], w = e(2.5, A[2] - 2); return [A, [e(0.5, A[2] - w - 0.5), A[3], w, e(2, 8)]]; },
+    Z: () => { const A = [0, 0, e(4, 9), e(3, 6)], k = e(1.5, A[2] - 1); return [A, [k, A[3], Math.max(e(4, 9), A[2] - k + 1), e(3, 6)]]; }, U: () => { const A = [0, 0, e(8, 14), e(3, 6)], a = e(2.5, A[2] / 2 - 0.5), b = e(2.5, A[2] / 2 - 0.5); return [A, [0, A[3], a, e(2, 8)], [A[2] - b, A[3], b, e(2, 8)]]; },
+  };
+  const alt = (q, [x, y]) => { if (x < q.x - 1e-6 || x > q.x + q.w + 1e-6 || y < q.y - 1e-6 || y > q.y + q.d + 1e-6) return -1; const [v, m, vao] = q.eixo === 'x' ? [y, q.y + q.d / 2, q.d] : [x, q.x + q.w / 2, q.w]; return ((vao / 2 - Math.abs(v - m)) * q.incl) / 100; };
+  for (const [k, f] of Object.entries(plantas)) {
+    const fora = [], aberta = [];
+    for (let i = 0; i < 150; i++) {
+      const rs = f(), n = C.nivelDeComodos(rs.map(([x, y, w, d], j) => ({ nome: 'Sala ' + j, x, y, w, d }))), ts = telhadoAutomatico(n, { tipo: 'duas', incl: 30, beiral: 0 }).telhados, chao = C.analisar(n.paredes).fora.reduce((a, c) => a + areaDe(c.poly), 0), cobre = C.areaTelhado(ts).planta;
+      if (Math.abs(cobre - chao) > 0.5) fora.push([rs, +(cobre - chao).toFixed(1)]);
+      for (const q of ts) C.pontasLivres(q, ts).forEach((livre, j) => { if (livre) return; const p = q.eixo === 'x' ? [q.x + (j ? q.w : 0), q.y + q.d / 2] : [q.x + q.w / 2, q.y + (j ? q.d : 0)], h = alt(q, p) - Math.max(...ts.filter((o) => o !== q).map((o) => alt(o, p))); if (h > 0.03) aberta.push([rs, +h.toFixed(2)]); });
+    }
+    t(`telhado em ${k}: só em cima da casa`, !fora.length, [fora.length, fora[0]]); t(`telhado em ${k}: nenhuma cumeeira aberta`, !aberta.length, [aberta.length, aberta[0]]);
+  }
+}
+
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-dados: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

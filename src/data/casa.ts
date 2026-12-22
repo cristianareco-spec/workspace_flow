@@ -532,7 +532,7 @@ export function inserirParede(n: Nivel, a: Pt, b: Pt, tipo: TipoParede = 'bloco1
   if (casa) base = base.flatMap((p) => {
     if (p.tipo !== 'aberto') return [p];
     const s = sobra(p.a, p.b, [{ a, b }]);
-    return s.length === 1 && Math.abs(dist(...s[0]) - compDe(p)) < 1e-6 ? [p] : s.map(([x, y], i) => ({ ...p, id: i ? novoId('p') : p.id, a: x, b: y }));
+    return s.length === 1 && Math.abs(dist(...s[0]) - compDe(p)) < 1e-6 ? [p] : s.map(([x, y], i) => ({ ...p, id: i ? novoId('p') : p.id, a: ponto1(x), b: ponto1(y) }));
   });
   const novas = sobra(a, b, base.filter((p) => p.tipo !== (tipo === 'muro' ? 'aberto' : 'muro'))).map(([x, y]) => ({ id: novoId('p'), a: ponto1(x), b: ponto1(y), tipo }));
   if (!novas.length && base === n.paredes) return n;
@@ -694,9 +694,44 @@ function emLinha(ps: Parede[], w: Parede): string[] {
 }
 const comIds = (ids: string[], d: Pt) => new Map(ids.map((id) => [id, d]));
 
+/**
+ * O limite aberto entre dois cômodos estica junto com a parede que anda, e o pedaço novo pode dar para a rua ou para a varanda.
+ * Cômodo de dentro que não abria para fora continua fechado: ali entra parede, da mais grossa que encosta no pedaço.
+ */
+function semVaoNovo(n: Nivel, antes: Nivel): Nivel {
+  const vaos = (z: Nivel) => { const uso = new Map(ambientes(z).map((a) => [a.c.id, a.c.uso])), rua = (q: string) => q === 'fora' || uso.get(q) === 'varanda' || uso.get(q) === 'garagem'; return divisas(z, 0.02).filter((d) => d.w.tipo === 'aberto' && rua(d.x) !== rua(d.y)).map((d) => ({ ...d, q: rua(d.x) ? d.y : d.x })); };
+  const abria = new Set(vaos(antes).map((d) => d.q));
+  return vaos(n).filter((d) => !abria.has(d.q)).reduce((z, { w, de, ate }) => {
+    // A divisa vai de face a face; a parede, de encontro a encontro.
+    const u = rumo(w), L = compDe(w), nos = [0, L, ...z.paredes.flatMap((p) => (p.id === w.id ? [] : [p.a, p.b])).flatMap((e) => { const c = noTrecho(e, w.a, w.b); return c.d <= TOL_NO ? [c.t * L] : []; })], no = (t: number) => nos.reduce((m, x) => (Math.abs(x - t) < Math.abs(m - t) ? x : m), Infinity);
+    const a = mais(w.a, u, no(de)), b = mais(w.a, u, no(ate)), vizinhas = z.paredes.filter((p) => p.tipo !== 'aberto' && p.tipo !== 'muro' && (naPonta(p, a) || naPonta(p, b))).sort((p, q) => PAREDES[q.tipo].esp - PAREDES[p.tipo].esp);
+    return inserirParede(z, a, b, vizinhas[0]?.tipo ?? 'bloco14');
+  }, n);
+}
+/** Dois limites abertos em linha reta que voltaram a se encontrar, porque a parede entre eles sumiu, são um só de novo. */
+function emendaAbertos(n: Nivel, antes: Nivel): Nivel {
+  const ab = n.paredes.filter((p) => p.tipo === 'aberto'), era = new Map(antes.paredes.map((p) => [p.id, p]));
+  for (const p of ab) for (const q of ab) {
+    if (p === q || Math.abs(cruz(rumo(p), rumo(q))) >= RETA) continue;
+    const f = FINS.find((x) => naPonta(q, p[x])), g = f && naPonta(q, p[f]), p0 = era.get(p.id), q0 = era.get(q.id);
+    if (!f || !g || !p0 || !q0 || esc(menos(p[outro(f)], p[f]), menos(q[outro(g)], q[g])) >= 0 || FINS.some((x) => naPonta(q0, p0[x]))) continue;
+    return emendaAbertos({ ...n, paredes: n.paredes.flatMap((x) => (x === p ? comPonta(p, f, q[outro(g)]) : x === q ? [] : x)) }, antes);
+  }
+  return n;
+}
+const daObra = (p: Parede) => p.tipo !== 'aberto' && p.tipo !== 'muro';
+/** Acabamento de quem leva parede de verdade: nenhum cômodo passa a abrir para fora, e o limite aberto que ficou em dois volta a ser um. */
+function semBuraco(m: Nivel, n: Nivel): Nivel {
+  if (!n.paredes.some((p) => p.tipo === 'aberto')) return m;
+  const v = semVaoNovo(m, n), z = emendaAbertos(v, n);
+  return z === v ? v : fechar(z, v);
+}
 /** Anda com a parede. As vizinhas esticam junto; vizinha em linha reta fica onde está e ganha uma ligação. */
 export function moverParede(n: Nivel, id: string, d: Pt): Nivel {
-  return n.paredes.some((p) => p.id === id) && (d[0] || d[1]) ? fechar({ ...n, paredes: andar(n.paredes, [id], d) }, n, comIds([id], d)) : n;
+  const w = n.paredes.find((p) => p.id === id);
+  if (!w || !(d[0] || d[1])) return n;
+  const m = fechar({ ...n, paredes: andar(n.paredes, [id], d) }, n, comIds([id], d));
+  return daObra(w) ? semBuraco(m, n) : m;
 }
 /** Leva um encontro para outro lugar, entortando: todas as paredes que terminam ali vão junto, e quem encosta no meio delas corre na própria direção até encostar de novo. */
 export function moverPonto(n: Nivel, de: Pt, para: Pt): Nivel {
@@ -741,7 +776,8 @@ export function moverCanto(n: Nivel, de: Pt, para: Pt): Nivel {
     if (!vs.length || ws.some((p) => !us.includes(p) && !vs.includes(p))) continue;
     let ps = n.paredes; const junto = new Map<string, Pt>();
     for (const g of [us, vs]) { const v = rumo(g[0]), k = cruz(v, d), dg: Pt = [-v[1] * k, v[0] * k], ids = g.map((p) => p.id); if (Math.abs(k) > 5e-4) { ps = andar(ps, ids, dg, ws.map((p) => p.id)); ids.forEach((id) => junto.set(id, dg)); } }
-    return fechar({ ...n, paredes: ps }, n, junto);
+    const m = fechar({ ...n, paredes: ps }, n, junto);
+    return ws.some(daObra) ? semBuraco(m, n) : m;
   }
   return moverPonto(n, de, para);
 }
@@ -763,7 +799,8 @@ export function medirParede(n: Nivel, id: string, len: number): Nivel {
     return fim1([...ps, ...(preso > len + 0.06 ? sobra(fim, mais(p.a, v, preso), ps, TOL_NO) : []).map(([a, b]) => ({ ...p, id: novoId('p'), a: ponto1(a), b: ponto1(b) }))]);
   }
   const u = rumo(w), k = cruz(u, menos(fim, w.a)), d: Pt = [-u[1] * k, u[0] * k], ids = [...new Set(presas.filter((q) => Math.abs(cruz(u, rumo(q))) < RETA).flatMap((q) => emLinha(n.paredes, q)))];
-  return fim1(andar(n.paredes, ids, d, [id, ...nesta.filter((q) => naPonta(q, p.b)).map((q) => q.id)], fim), comIds(ids, d));
+  const m = fim1(andar(n.paredes, ids, d, [id, ...nesta.filter((q) => naPonta(q, p.b)).map((q) => q.id)], fim), comIds(ids, d));
+  return daObra(w) ? semBuraco(m, n) : m;
 }
 
 const LISTAS = ['paredes', 'aberturas', 'pilares', 'vigas', 'escadas', 'moveis', 'telhados'] as const;
@@ -842,7 +879,7 @@ export function ladosDaAbertura(n: Nivel, o: Abertura): [string, string] {
 }
 
 /** Trechos de parede que dois lados dividem: cômodo com cômodo, ou cômodo com a rua. */
-export function divisas(n: Nivel) {
+export function divisas(n: Nivel, minimo = 0.3) {
   const amb = ambientes(n), por = new Map(n.paredes.map((p) => [p.id, p]));
   const faixa = (l: Lado) => { const p = por.get(l.parede)!, u = uni(p.a, p.b); return [esc([l.a[0] - p.a[0], l.a[1] - p.a[1]], u), esc([l.b[0] - p.a[0], l.b[1] - p.a[1]], u)].sort((a, b) => a - b) as [number, number]; };
   const todos = [...amb.flatMap((a) => a.f.lados.map((l) => ({ q: a.c.id, w: l.parede, s: lado(l), i: faixa(l) }))), ...analisar(n.paredes).fora.flatMap((f) => f.lados.map((l) => ({ q: 'fora', w: l.parede, s: lado(l), i: faixa(l) })))];
@@ -852,7 +889,7 @@ export function divisas(n: Nivel) {
     const a = todos[i], b = todos[k];
     if (a.w !== b.w || a.s === b.s || a.q === b.q) continue;
     const de = Math.max(a.i[0], b.i[0]), ate = Math.min(a.i[1], b.i[1]);
-    if (ate - de > 0.3) out.push({ x: a.q, y: b.q, w: por.get(a.w)!, de, ate });
+    if (ate - de > minimo) out.push({ x: a.q, y: b.q, w: por.get(a.w)!, de, ate });
   }
   return out;
 }
@@ -950,7 +987,9 @@ export function abrirAutomatico(casa: Casa): Casa {
     }
     // No térreo a pessoa entra pela rua; em cima, pela escada (o cômodo maior de passagem serve de chegada).
     if (ni === 0) {
-      const temEntrada = [...(liga.get('fora') ?? [])].some((q) => !['varanda', 'garagem', 'banheiro'].includes(uso.get(q) ?? ''));
+      // Varanda e garagem sem parede na frente são caminho: a porta delas para a sala já é a entrada. Portão fechado não.
+      const abertos = new Set(div.filter((d) => d.w.tipo === 'aberto' && (d.x === 'fora' || d.y === 'fora')).flatMap((d) => [d.x, d.y]).filter((q) => ['varanda', 'garagem'].includes(uso.get(q) ?? '')));
+      const temEntrada = [...(liga.get('fora') ?? [])].some((q) => !['varanda', 'garagem', 'banheiro'].includes(uso.get(q) ?? '')) || [...abertos].some((v) => [...(liga.get(v) ?? [])].some((q) => ['sala', 'circulacao', 'cozinha'].includes(uso.get(q) ?? '')));
       if (!temEntrada) {
         // Entra pela varanda quando a sala dá para ela; senão, direto da rua.
         const varandas = new Set(chega('fora'));
@@ -1237,9 +1276,10 @@ function retangulosDoContorno(polys: Pt[][], menos: Pt[][] = []): Ret[] {
   // Parede torta corta o quadro no meio: ele entra inteiro, para o telhado cobrir até a ponta dela.
   const reto = [...polys, ...menos].every((p) => p.every((a, i) => { const b = p[(i + 1) % p.length]; return Math.abs(a[0] - b[0]) < 0.01 || Math.abs(a[1] - b[1]) < 0.01; })), onde = reto ? [0.5] : [0.1, 0.5, 0.9];
   const livre = ys.slice(1).map((_, j) => xs.slice(1).map((_x, i) => onde.flatMap((s) => onde.map((t): Pt => [xs[i] + (xs[i + 1] - xs[i]) * s, ys[j] + (ys[j + 1] - ys[j]) * t])).filter((c) => polys.some((p) => dentroDe(c, p)) && !menos.some((p) => dentroDe(c, p))).length > (reto || !menos.length ? 0 : 2)));
-  const out: Ret[] = [];
+  type Bloco = { i0: number; i1: number; j0: number; j1: number };
+  const casa = livre.map((l) => [...l]), out: Bloco[] = [], finas: Bloco[] = [];
   for (;;) {
-    let m: { i0: number; i1: number; j0: number; j1: number; a: number } | null = null;
+    let m: (Bloco & { a: number }) | null = null;
     for (let j0 = 0; j0 < livre.length; j0++) for (let i0 = 0; i0 < livre[0].length; i0++) {
       let lim = livre[0].length;
       for (let j1 = j0; j1 < livre.length && livre[j1][i0]; j1++) {
@@ -1251,15 +1291,20 @@ function retangulosDoContorno(polys: Pt[][], menos: Pt[][] = []): Ret[] {
     }
     if (!m) break;
     for (let j = m.j0; j <= m.j1; j++) for (let i = m.i0; i <= m.i1; i++) livre[j][i] = false;
-    const r = { x: xs[m.i0], y: ys[m.j0], w: xs[m.i1 + 1] - xs[m.i0], d: ys[m.j1 + 1] - ys[m.j0] };
-    if (r.w > 0.4 && r.d > 0.4) out.push(r);
+    (xs[m.i1 + 1] - xs[m.i0] > 0.4 && ys[m.j1 + 1] - ys[m.j0] > 0.4 ? out : finas).push(m);
   }
-  return out;
+  // Faixa fina que sobra (a espessura da parede que passa da outra parte da casa): quem encosta nela cresce até lá, sem sair da casa.
+  const cheio = (i0: number, i1: number, j0: number, j1: number) => { for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (!casa[j][i]) return false; return true; };
+  for (const f of finas) for (const r of out) {
+    if (f.i0 >= r.i0 && f.i1 <= r.i1 && (f.j0 === r.j1 + 1 || f.j1 === r.j0 - 1) && cheio(r.i0, r.i1, f.j0, f.j1)) { r.j0 = Math.min(r.j0, f.j0); r.j1 = Math.max(r.j1, f.j1); break; }
+    if (f.j0 >= r.j0 && f.j1 <= r.j1 && (f.i0 === r.i1 + 1 || f.i1 === r.i0 - 1) && cheio(f.i0, f.i1, r.j0, r.j1)) { r.i0 = Math.min(r.i0, f.i0); r.i1 = Math.max(r.i1, f.i1); break; }
+  }
+  return out.map((r) => ({ x: xs[r.i0], y: ys[r.j0], w: xs[r.i1 + 1] - xs[r.i0], d: ys[r.j1 + 1] - ys[r.j0] }));
 }
 /** Partes do pavimento sem nada em cima: tudo no último; nos outros, o que passa do de cima (garagem, varanda). */
 export const semTeto = (n: Pick<Nivel, 'paredes'>, acima?: Pick<Nivel, 'paredes'>) => retangulosDoContorno(analisar(n.paredes).fora.map((f) => f.poly), acima ? analisar(acima.paredes).fora.map((f) => f.poly) : []);
 export type OpTelhado = { tipo: TipoTelhado; incl?: number; beiral?: number; telha?: Telha };
-/** Cobre a casa inteira. Em casas em L ou T, os braços entram no corpo principal até a cumeeira. */
+/** Cobre a casa inteira. Em casas em L ou T, os braços entram no corpo principal até a cumeeira. O braço mais largo que o corpo é mais alto que ele: atravessa até a outra fachada, para a ponta não ficar aberta. */
 export function telhadoAutomatico(n: Nivel, op: OpTelhado, acima?: Nivel): Nivel {
   const rs = semTeto(n, acima);
   if (!rs.length) return acima ? { ...n, telhados: [] } : n;
@@ -1268,9 +1313,12 @@ export function telhadoAutomatico(n: Nivel, op: OpTelhado, acima?: Nivel): Nivel
   const ts = rs.map((r, i): Telhado => {
     let q = { ...r }, eixo: 'x' | 'y' = r.w >= r.d ? 'x' : 'y';
     if (i && op.tipo !== 'laje' && op.tipo !== 'uma') {
-      const cx = M.x + M.w / 2, cy = M.y + M.d / 2;
-      if (perto(r.y, M.y + M.d)) { q = { ...r, y: cy, d: r.y + r.d - cy }; eixo = 'y'; } else if (perto(r.y + r.d, M.y)) { q = { ...r, d: cy - r.y }; eixo = 'y'; }
-      else if (perto(r.x, M.x + M.w)) { q = { ...r, x: cx, w: r.x + r.w - cx }; eixo = 'x'; } else if (perto(r.x + r.w, M.x)) { q = { ...r, w: cx - r.x }; eixo = 'x'; }
+      // k: a direção em que o braço entra no corpo; j: a outra, onde o lado dele precisa caber no lado do corpo. Encostado só em parte, cobriria o jardim: fica com o próprio telhado.
+      const o = [M.x, M.y], T = [M.w, M.d], p = [r.x, r.y], t = [r.w, r.d], k = [1, 0].find((e) => perto(p[e], o[e] + T[e]) || perto(p[e] + t[e], o[e])), j = 1 - (k ?? 0);
+      if (k != null && p[j] > o[j] - 0.05 && p[j] + t[j] < o[j] + T[j] + 0.05) {
+        const antes = perto(p[k] + t[k], o[k]), passa = T[j] >= T[k] && t[j] > T[k] + 0.05, ate = passa ? (antes ? o[k] + T[k] : o[k]) : o[k] + T[k] / 2, de = antes ? p[k] : p[k] + t[k], ini = Math.min(de, ate), tam = Math.abs(de - ate);
+        q = k ? { ...r, y: ini, d: tam } : { ...r, x: ini, w: tam }; eixo = k ? 'y' : 'x';
+      }
     }
     return { id: novoId('t'), x: r2(q.x), y: r2(q.y), w: r2(q.w), d: r2(q.d), tipo: op.tipo, eixo, incl, beiral, telha };
   });

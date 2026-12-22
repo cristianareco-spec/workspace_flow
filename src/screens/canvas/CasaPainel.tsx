@@ -129,7 +129,7 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onGi
       const e = a.peca as Escada, m = escadaMedidas(e, alturaDaEscada(casa, a.ni));
       campos = <><Lista label="Formato" valor={e.tipo} opcoes={[{ value: 'reta', label: 'Reta' }, { value: 'U', label: 'Em U, com patamar' }]} onChange={(tipo) => muda({ tipo })} /><Numero label="Largura" un="m" valor={e.w} min={0.6} max={3} onChange={(w) => muda({ w })} /><div className="cs-linha"><button className="btn sm" onClick={() => muda({ rot: (e.rot + 90) % 360 })}><Icon name="girar" size={13} />Girar</button></div></>;
       dados = [`${m.degraus} degraus de ${m2(m.espelho * 100)} cm, piso de ${m2(m.piso * 100)} cm. Ocupa ${metros(m.larg)} × ${metros(m.comp)} m.`];
-    } else if (a.lista === 'moveis') { const m = a.peca as Movel; campos = <><Lista label="Móvel" valor={m.tipo} opcoes={ops<TipoMovel>(MOVEIS)} onChange={(tipo) => muda({ tipo, w: MOVEIS[tipo].w, d: MOVEIS[tipo].d })} /><Numero label="Largura" un="m" valor={m.w} min={0.2} max={20} onChange={(w) => muda({ w })} /><Numero label="Fundo" un="m" valor={m.d} min={0.2} max={30} onChange={(d) => muda({ d })} /><div className="cs-linha"><button className="btn sm" onClick={() => muda({ rot: (m.rot + 90) % 360 })}><Icon name="girar" size={13} />Girar</button><button className="btn sm" onClick={onDuplicar}><Icon name="copy" size={13} />Duplicar</button></div></>; if (!casa.incl.moveis && custo.total === 0) dados = ['Os móveis estão fora do orçamento. Ligue em Obra, no resumo.']; }
+    } else if (a.lista === 'moveis') { const m = a.peca as Movel; campos = <><Lista label="Móvel" valor={m.tipo} opcoes={ops<TipoMovel>(MOVEIS)} onChange={(tipo) => muda({ tipo, w: MOVEIS[tipo].w, d: MOVEIS[tipo].d })} /><Numero label="Largura" un="m" valor={m.w} min={0.2} max={20} onChange={(w) => muda({ w })} /><Numero label="Fundo" un="m" valor={m.d} min={0.2} max={30} onChange={(d) => muda({ d })} /><div className="cs-linha"><button className="btn sm" onClick={() => muda({ rot: (m.rot + 90) % 360 })}><Icon name="girar" size={13} />Girar</button><button className="btn sm" onClick={onDuplicar}><Icon name="copy" size={13} />Duplicar</button></div></>; if (custo.total === 0) dados = [naHidraulica(m.tipo) ? 'O custo já está na hidráulica do cômodo.' : m.tipo === 'carro' ? 'Serve para conferir a vaga. Não entra no orçamento.' : 'Os móveis estão fora do orçamento. Ligue em Obra, no resumo.']; }
     else if (a.lista === 'telhados') {
       const t = a.peca as Telhado, ar = areaTelhado(n.telhados).porPeca.get(id);
       campos = <>
@@ -156,13 +156,15 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onGi
 }
 
 /** Catálogo da ferramenta em uso: cada peça com desenho e preço. Clique escolhe; arrastar leva a peça até a planta. */
+/** Pia e vaso não têm preço próprio: vêm com as louças e os metais do cômodo. */
+const naHidraulica = (t: string) => t === 'pia' || t === 'vaso';
 const CATALOGO: Partial<Record<Ferramenta, { t: string; s: string; grupo: GrupoPeca; op: keyof Opcoes; itens: () => { v: string; t: string; s?: string }[]; solta?: boolean }[]>> = (() => {
   const de = (o: Record<string, { label: string; uso?: string } | string>) => () => Object.entries(o).map(([v, x]) => (typeof x === 'string' ? { v, t: x } : { v, t: x.label, s: x.uso }));
   const paredes = { t: 'Paredes', s: 'Escolha o material e desenhe na planta.', grupo: 'parede' as const, op: 'parede' as const, itens: de(PAREDES) };
   return {
     parede: [paredes], comodo: [paredes],
-    porta: [{ t: 'Portas', s: 'Arraste até uma parede, ou escolha e clique na planta.', grupo: 'porta', op: 'porta', itens: de(PORTAS), solta: true }],
-    janela: [{ t: 'Janelas', s: 'Arraste até uma parede, ou escolha e clique na planta.', grupo: 'janela', op: 'janela', itens: de(JANELAS), solta: true }],
+    porta: [{ t: 'Portas', s: 'Arraste até uma parede, ou escolha e clique na planta. O total sobe menos que o preço, porque o vão tira parede.', grupo: 'porta', op: 'porta', itens: de(PORTAS), solta: true }],
+    janela: [{ t: 'Janelas', s: 'Arraste até uma parede, ou escolha e clique na planta. O total sobe menos que o preço, porque o vão tira parede.', grupo: 'janela', op: 'janela', itens: de(JANELAS), solta: true }],
     movel: [{ t: 'Móveis', s: 'Arraste até o cômodo, ou escolha e clique na planta.', grupo: 'movel', op: 'movel', itens: de(MOVEIS), solta: true }],
     escada: [{ t: 'Escadas', s: 'Arraste até o lugar, ou escolha e clique na planta.', grupo: 'escada', op: 'escada', itens: () => [{ v: 'reta', t: 'Escada reta' }, { v: 'U', t: 'Escada em U' }], solta: true }],
     telhado: [{ t: 'Formato', s: 'Escolha e marque a área na planta.', grupo: 'telhado', op: 'telhado', itens: de(TELHADOS) }, { t: 'Telha', s: '', grupo: 'telhado', op: 'telha', itens: de(TELHAS) }],
@@ -211,7 +213,7 @@ export function Catalogo({ casa, ni, ferr, op, onOp, onPegar, onPronto }: { casa
           <div className="cs-cat-g" role="radiogroup" aria-label={g.t}>
             {g.itens().map((i) => { const p = g.op === 'telhado' && i.v !== 'laje' ? null : precoPeca(casa, g.grupo, i.v), on = op[g.op] === i.v; return (
               <button key={i.v} role="radio" aria-checked={on} className={`cs-pc${on ? ' on' : ''}${g.solta ? ' solta' : ''}`} title={i.s} onClick={() => onOp({ ...op, [g.op]: i.v })} onPointerDown={(e) => { if (g.solta && e.button === 0) { onOp({ ...op, [g.op]: i.v }); onPegar(e); } }}>
-                <Figura grupo={g.grupo} v={i.v} /><span>{i.t}</span>{p && <b>{p.v > 0 ? `${money(casa, p.v, 0)}` : 'Sem custo'}{p.v > 0 && <small> {p.un === 'm²' ? 'por m²' : 'cada'}</small>}</b>}
+                <Figura grupo={g.grupo} v={i.v} /><span>{i.t}</span>{p && <b>{p.v > 0 ? `${money(casa, p.v, 0)}` : naHidraulica(i.v) ? 'Já na hidráulica' : 'Sem custo'}{p.v > 0 && <small> {p.un === 'm²' ? 'por m²' : 'cada'}</small>}</b>}
               </button>); })}
           </div></section>
       ))}
@@ -247,12 +249,12 @@ export function ReguaM2({ casa }: { casa: Casa }) {
   );
 }
 
-export function PainelResumo({ casa, ni, diferenca, onCasa, onAviso, onEtapa, onOrcamento, onTelhadoTodo }: { casa: Casa; ni: number; /** quanto a última mudança somou ou tirou */ diferenca?: ReactNode; onCasa: (c: Casa) => void; onAviso: (a: AvisoCasa) => void; onEtapa: (e: Etapa) => void; onOrcamento: () => void; onTelhadoTodo: (tipo: TipoTelhado) => void }) {
+export function PainelResumo({ casa, ni, diferenca, soVer, onCasa, onAviso, onEtapa, onOrcamento, onTelhadoTodo }: { casa: Casa; ni: number; /** quanto a última mudança somou ou tirou */ diferenca?: ReactNode; soVer?: boolean; onCasa: (c: Casa) => void; onAviso: (a: AvisoCasa) => void; onEtapa: (e: Etapa) => void; onOrcamento: () => void; onTelhadoTodo: (tipo: TipoTelhado) => void }) {
   const o = orcar(casa), ar = areasDaCasa(casa), avisos = useMemo(() => avisosDaCasa(casa), [casa]), n = casa.niveis[ni], $ = (v: number) => money(casa, v, 0);
   const set = (p: Partial<Casa>) => onCasa({ ...casa, ...p }), setN = (p: Partial<Nivel>) => set({ niveis: casa.niveis.map((x, i) => (i === ni ? { ...x, ...p } : x)) });
   return (
     <div className="cs-resumo">
-      <div className="cs-total" aria-live="polite"><small>Custo estimado da obra{diferenca}</small><b className="cs-gr">{$(o.total)}</b><span>{ar.construida > 0 ? `${$(o.m2)} por m² · ${m2(ar.construida)} m² construídos` : 'Desenhe um cômodo para começar a conta'}</span>
+      <div className="cs-total" aria-live="polite"><small>Custo estimado da obra{diferenca}</small><b className="cs-gr">{$(o.total)}</b><span>{ar.construida > 0 ? `${$(o.m2)} por m² · ${m2(ar.construida)} m² construídos` : soVer ? 'Nada desenhado ainda' : 'Desenhe um cômodo para começar a conta'}</span>
         {o.total > 0 && <dl><div><dt>Material</dt><dd>{$(o.mat)}</dd></div><div><dt>Mão de obra</dt><dd>{$(o.mo)}</dd></div>{o.margem > 0 && <div><dt>Margem</dt><dd>{$(o.margem)}</dd></div>}</dl>}</div>
       {avisos.length > 0 && <Grupo t="Falta conferir"><ul className="cs-avisos">{avisos.map((a) => <li key={a.id + a.ni}><Icon name="alert" size={14} /><span>{a.t}</span>{a.acao && <button className="btn sm" onClick={() => onAviso(a)}>{a.acao === 'telha' ? 'Corrigir' : a.acao === 'ver' ? 'Ver' : 'Resolver'}</button>}</li>)}</ul></Grupo>}
       {o.total > 0 && <Grupo t="Para onde vai o dinheiro" acao={<button className="btn g sm" onClick={onOrcamento}>Ver itens</button>}><BarrasEtapas casa={casa} onEtapa={onEtapa} /></Grupo>}
@@ -292,8 +294,8 @@ function Preco({ valor, mudou, label, onChange, onVolta }: { valor: number; mudo
   const [c] = useCampo(valor.toFixed(2).replace('.', ','), (t) => { const v = ler(/^\D*[1-9]\d{0,2}(\.\d{3})+\D*$/.test(t) ? t.replace(/\./g, '') : t); if (v != null && v >= 0 && Math.abs(v - valor) > 0.004) onChange(v); });
   return <span className="cs-preco"><input {...c} className={mudou ? 'mudou' : ''} inputMode="decimal" aria-label={label} onFocus={(e) => e.target.select()} />{mudou && <button aria-label="Voltar ao preço de referência" title="Voltar ao preço de referência" onClick={onVolta}><Icon name="undo" size={12} /></button>}</span>;
 }
-export function Orcamento({ casa, foco, onCasa, onSel, onInserir, onCsv, onPrecosBaixar, onPrecosLer, onCotacao }: {
-  casa: Casa; foco: Etapa | null; onCasa: (c: Casa) => void; onSel: (id: string) => void; onInserir: () => void; onCsv: () => void; onPrecosBaixar: () => void; onPrecosLer: (f: File) => void; onCotacao: () => void;
+export function Orcamento({ casa, foco, soVer = false, onCasa, onSel, onInserir, onCsv, onPrecosBaixar, onPrecosLer, onCotacao }: {
+  casa: Casa; foco: Etapa | null; /** quem só lê troca a vista e baixa a planilha */ soVer?: boolean; onCasa: (c: Casa) => void; onSel: (id: string) => void; onInserir: () => void; onCsv: () => void; onPrecosBaixar: () => void; onPrecosLer: (f: File) => void; onCotacao: () => void;
 }) {
   const o = orcar(casa), [ver, setVer] = useState<'itens' | 'pecas'>('itens'), alvo = useRef<HTMLDivElement>(null), arq = useRef<HTMLInputElement>(null), $ = (v: number, d = 0) => money(casa, v, d), extras = casa.extras ?? [], prices = casa.prices ?? {};
   useEffect(() => { if (foco) alvo.current?.querySelector(`[data-etapa="${foco}"]`)?.scrollIntoView({ block: 'start' }); }, [foco]);
@@ -304,13 +306,13 @@ export function Orcamento({ casa, foco, onCasa, onSel, onInserir, onCsv, onPreco
     <div className="cs-orc">
       <header className="cs-orc-hd">
         <div className="v3-mode" role="group" aria-label="Como ver"><button className={ver === 'itens' ? 'on' : ''} aria-pressed={ver === 'itens'} onClick={() => setVer('itens')}>Por material</button><button className={ver === 'pecas' ? 'on' : ''} aria-pressed={ver === 'pecas'} onClick={() => setVer('pecas')}>Por peça</button></div>
-        <div className="v3-mode" role="group" aria-label="Moeda">{(Object.keys(CURRENCIES) as Currency[]).map((c) => <button key={c} className={casa.currency === c ? 'on' : ''} aria-pressed={casa.currency === c} onClick={() => onCasa({ ...casa, currency: c })}>{c}</button>)}</div>
-        {casa.currency !== 'BRL' && <span className="cs-cambio"><Numero label={`1 ${casa.currency} em reais`} valor={casa.rates[casa.currency]} min={0.01} passo={0.01} casas={4} onChange={(v) => onCasa({ ...casa, rates: { ...casa.rates, [casa.currency]: v } })} /><button className="btn sm" onClick={onCotacao}>Buscar cotação</button></span>}
-        <span className="cs-orc-ac"><button className="btn sm" onClick={onPrecosBaixar} title="Baixa a tabela para editar no Excel"><Icon name="download" size={13} />Tabela de preços</button><button className="btn sm" onClick={() => arq.current?.click()} title="Traz de volta a tabela com os seus preços"><Icon name="upload" size={13} />Trazer preços</button><button className="btn sm" onClick={onCsv}><Icon name="download" size={13} />CSV</button><button className="btn sm p" onClick={onInserir} disabled={!o.linhas.length}>Pôr no quadro</button></span>
+        {!soVer && <><div className="v3-mode" role="group" aria-label="Moeda">{(Object.keys(CURRENCIES) as Currency[]).map((c) => <button key={c} className={casa.currency === c ? 'on' : ''} aria-pressed={casa.currency === c} onClick={() => onCasa({ ...casa, currency: c })}>{c}</button>)}</div>
+        {casa.currency !== 'BRL' && <span className="cs-cambio"><Numero label={`1 ${casa.currency} em reais`} valor={casa.rates[casa.currency]} min={0.01} passo={0.01} casas={4} onChange={(v) => onCasa({ ...casa, rates: { ...casa.rates, [casa.currency]: v } })} /><button className="btn sm" onClick={onCotacao}>Buscar cotação</button></span>}</>}
+        <span className="cs-orc-ac">{!soVer && <><button className="btn sm" onClick={onPrecosBaixar} title="Baixa a tabela para editar no Excel"><Icon name="download" size={13} />Tabela de preços</button><button className="btn sm" onClick={() => arq.current?.click()} title="Traz de volta a tabela com os seus preços"><Icon name="upload" size={13} />Trazer preços</button></>}<button className="btn sm" onClick={onCsv}><Icon name="download" size={13} />CSV</button>{!soVer && <button className="btn sm p" onClick={onInserir} disabled={!o.linhas.length}>Pôr no quadro</button>}</span>
         <input ref={arq} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onPrecosLer(f); e.target.value = ''; }} />
       </header>
       <div className="cs-tab" ref={alvo} tabIndex={0} role="region" aria-label="Itens do orçamento">
-        {ver === 'pecas' ? (pecas.length ? <ul className="cs-pecas">{pecas.map(([id, c]) => { const n = nomeDaPeca(casa, id); return <li key={id}><button onClick={() => onSel(id)}><span>{n.t}<small>{n.s}</small></span><i><em style={{ width: `${Math.max(1, (c.total / maxP) * 100)}%` }} /></i><b>{$(c.total)}</b></button></li>; })}</ul> : <p className="cs-vazio">Nenhuma peça com custo ainda.</p>) : <>
+        {ver === 'pecas' ? (pecas.length ? <ul className="cs-pecas">{pecas.map(([id, c]) => { const n = nomeDaPeca(casa, id); return <li key={id}><button onClick={() => onSel(id)}><span>{n.t}<small>{n.s}</small></span><i><em style={{ width: `${Math.max(1, (c.total / maxP) * 100)}%` }} /></i><b>{$(c.total)}</b></button></li>; })}</ul> : <p className="cs-vazio">Nenhuma peça com custo ainda.</p>) : <fieldset className="cs-trava" disabled={soVer}>
           <table>
             <thead><tr><th>Item</th><th className="n">Quantidade</th><th className="n">Material (R$)</th><th className="n">Mão de obra (R$)</th><th className="n">Total</th></tr></thead>
             {ETAPAS.map((e) => { const ls = o.linhas.filter((l) => l.etapa === e && !l.id.startsWith('extra:')); if (!ls.length) return null; const tot = ls.reduce((s, l) => s + l.total, 0); return (
@@ -321,7 +323,7 @@ export function Orcamento({ casa, foco, onCasa, onSel, onInserir, onCsv, onPreco
               {extras.map((x, i) => <tr key={i}><td><span className="cs-extra"><Nome label="Nome do item" valor={x.t} onChange={(t) => extra(i, { t })} /><button className="btn g i sm" aria-label={`Tirar ${x.t}`} title="Tirar item" onClick={() => onCasa({ ...casa, extras: extras.filter((_, j) => j !== i) })}><Icon name="trash" size={13} /></button></span></td><td className="n"><Preco label="Quantidade" valor={x.qty} mudou={false} onChange={(qty) => extra(i, { qty })} onVolta={() => {}} /></td><td className="n"><Preco label="Preço" valor={x.price} mudou={false} onChange={(price) => extra(i, { price })} onVolta={() => {}} /></td><td className="n">—</td><td className="n t">{$(x.qty * x.price)}</td></tr>)}
               <tr><td colSpan={5}><button className="btn sm" onClick={() => onCasa({ ...casa, extras: [...extras, { t: 'Projeto e aprovação', qty: 1, unit: 'vb', price: 0 }] })}><Icon name="plus" size={13} />Adicionar item</button></td></tr></tbody>
           </table>
-        </>}
+        </fieldset>}
       </div>
       <footer className="cs-orc-ft"><span>Material <b>{$(o.mat)}</b></span><span>Mão de obra <b>{$(o.mo)}</b></span>{o.margem > 0 && <span>Margem de {m2(casa.margin)}% <b>{$(o.margem)}</b></span>}<span className="tot">Total <b className="cs-gr">{$(o.total)}</b></span></footer>
       {casa.currency !== 'BRL' && <p className="cs-dado">Os preços unitários ficam em reais. Os totais usam 1 {casa.currency} = R$ {m2(casa.rates[casa.currency], 4)}.</p>}

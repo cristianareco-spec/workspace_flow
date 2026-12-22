@@ -451,7 +451,8 @@ function opTelhado(t0: Telhado | undefined, q: Partial<OpTelhado>): OpTelhado {
   const tipo = q.tipo ?? t0?.tipo ?? 'duas', de = t0 && (t0.tipo === 'laje') === (tipo === 'laje') ? t0 : undefined, telha = q.telha ?? de?.telha;
   return { tipo, telha, incl: q.incl ?? (de && q.telha && tipo !== 'laje' ? Math.max(de.incl, TELHAS[q.telha].min) : de?.incl), beiral: de?.beiral };
 }
-const cobrir = (n: Nivel, op: OpTelhado, acima?: Nivel) => telhadoAutomatico({ ...n, telhados: [], ...(op.tipo === 'laje' && n.laje === 'nenhuma' ? { laje: 'trelicada' as const } : {}) }, op, acima);
+/** Refaz o telhado do pavimento. A platibanda pede a laje: sem ela, o forro de gesso continuaria na conta embaixo de uma laje. */
+export const cobrir = (n: Nivel, op: OpTelhado, acima?: Nivel) => telhadoAutomatico({ ...n, telhados: [], ...(op.tipo === 'laje' && n.laje === 'nenhuma' ? { laje: 'trelicada' as const } : {}) }, op, acima);
 /** Muda o telhado do último pavimento (nulo tira). Trocar só a telha ou a inclinação não refaz as peças que a pessoa ajustou. */
 function trocarTelhado(c: Casa, q: Partial<OpTelhado> | null): Casa {
   const i = c.niveis.length - 1, n = c.niveis[i], ts = n.telhados, mesmo = q && ts.length && ts.every((t) => t.tipo === (q.tipo ?? t.tipo));

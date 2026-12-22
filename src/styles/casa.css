@@ -143,7 +143,7 @@
 .cs-trava { display: contents; }
 .cs-leitor { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 500; }
 .so-ver .cs-trava :is(input, .sel, .sp-tg, .cs-barras button) { opacity: 1; color: var(--text); cursor: default; } .so-ver .cs-trava :is(.cs-inp, .sel, .cs-preco input, .cs-extra input, .sp-tg) { border-color: transparent; background: transparent; padding-right: 0; } .so-ver .cs-extra input { padding-left: 0; }
-.so-ver .cs-trava :is(.sel-chev, .cs-cores button:not(.on), .cs-num:has(.cs-cores .on > *), .cs-linha, .cs-avisos button, .cs-grupo > header .btn, .cs-peca-hd .btn, .cs-orc-hd, .cs-preco button, .cs-tab .btn, .cs-tab tr:has(> td > .btn), .cs-tab tbody:not([data-etapa], :has(.cs-extra))) { display: none; }
+.so-ver .cs-trava :is(.sel-chev, .cs-cores button:not(.on), .cs-num:has(.cs-cores .on > *), .cs-linha, .cs-avisos button, .cs-grupo > header .btn, .cs-peca-hd .btn, .cs-preco button), .so-ver .cs-tab :is(.btn, tr:has(> td > .btn), tbody:not([data-etapa], :has(.cs-extra))) { display: none; }
 .so-ver .cs-svg.f-sel [data-peca] { cursor: pointer; } .so-ver .cs-peca-hd { margin-inline: 0; } .so-ver .cs-cores .on { outline: 0; } .cs-volta { margin: -4px 0 12px -10px; }
 
 /* ---------- o que o app deixa fixo na tela não cobre botão daqui ---------- */

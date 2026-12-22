@@ -9,12 +9,12 @@ import { Select } from '../../components/Select';
 import { Esqueleto3D } from '../../components/agentes/Esqueleto';
 import { fetchRates, money } from '../../data/build';
 import {
-  acompanhar, acharPeca, apagarPeca, areasDaCasa, compDe, JANELAS, MOVEIS, moverParede, mudarPeca, normCasa, novaCasa, novoId, novoPavimento, PAREDES, PORTAS, posicaoLivre, removerPavimento, sugerirEstrutura, telhadoAutomatico, TELHADOS, TELHAS, abrirAutomatico,
+  acompanhar, acharPeca, apagarPeca, areasDaCasa, compDe, JANELAS, MOVEIS, moverParede, mudarPeca, normCasa, novaCasa, novoId, novoPavimento, PAREDES, PORTAS, posicaoLivre, removerPavimento, sugerirEstrutura, TELHADOS, TELHAS, abrirAutomatico,
   type Abertura, type Casa, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Parede, type Pt, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado,
 } from '../../data/casa';
 import { apagarComodo, copiarComodo, empurrarComodo, girarComodo, porPronto, type Pronto } from '../../data/casaComodo';
 import { lerPrecosCSV, orcamentoCSV, orcar, precosCSV, qtdTexto, type AvisoCasa, type Etapa } from '../../data/casaCusto';
-import { MODELOS_CASA, mobiliar } from '../../data/casaModelos';
+import { cobrir, MODELOS_CASA, mobiliar } from '../../data/casaModelos';
 import type { Viewer } from '../../three/engine';
 import type { Vista } from '../../three/casa3d';
 import { dicaDe, FERRAMENTAS, OCUPADO, Prancheta, type ControlePrancheta, type Ferramenta, type Opcoes } from './CasaPrancheta';
@@ -160,9 +160,13 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   };
   /** Cômodo pronto: encosta na casa e fica escolhido, para a pessoa levar ou medir. */
   const comPronto = (t: Pronto) => { const r = porPronto(casa, ni, t, { parede: op.parede }); if (!r) return; aplicar(noNivel(ni, r.n)); setFerr('sel'); setSel(r.id); setPainel(false); if (aba === '3d' || aba === 'orcamento') setAba('planta'); };
+  /** Pavimentos em que a laje veio junto com a platibanda: quem volta para a telha volta para o valor de antes. */
+  const lajeVeio = useRef(new Set<string>());
   const telhadoTodo = (t: Pick<Telhado, 'tipo'> & Partial<Telhado>, k = ni) => {
-    const antes = casa.niveis[k].telhados[0], laje = t.tipo === 'laje', telha = t.telha ?? (antes && antes.tipo !== 'laje' ? antes.telha : op.telha);
-    aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === k ? telhadoAutomatico({ ...x, telhados: [] }, { tipo: t.tipo, ...(laje ? {} : { telha, ...(t.incl ? { incl: t.incl } : {}), ...(t.beiral != null ? { beiral: t.beiral } : {}) }) }, casa.niveis[k + 1]) : x)) });
+    const n = casa.niveis[k], antes = n.telhados[0], laje = t.tipo === 'laje', telha = t.telha ?? (antes && antes.tipo !== 'laje' ? antes.telha : op.telha);
+    if (laje && n.laje === 'nenhuma') lajeVeio.current.add(n.id);
+    const sai = !laje && antes?.tipo === 'laje' && n.laje === 'trelicada' && lajeVeio.current.has(n.id);
+    aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === k ? cobrir(sai ? { ...x, laje: 'nenhuma' } : x, { tipo: t.tipo, ...(laje ? {} : { telha, ...(t.incl ? { incl: t.incl } : {}), ...(t.beiral != null ? { beiral: t.beiral } : {}) }) }, casa.niveis[k + 1]) : x)) });
     setMostra((m) => ({ ...m, telhado: true }));
   };
   const resolver = (a: AvisoCasa) => {
@@ -321,7 +325,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
               <label className="bs-time" title="Hora do dia"><Icon name="sun" size={14} /><input type="range" min={6} max={20} step={0.5} value={horaDia} onChange={(e) => setHora(Number(e.target.value))} aria-label="Hora do dia" /><span className="mono">{hora(horaDia)}</span></label>
             </div>
           </div>}
-          {aba === 'orcamento' && <fieldset className="cs-trava" disabled={soVer}><Orcamento casa={casa} foco={foco} onCasa={aplicar} onSel={(id) => { escolher(id); mudaAba('planta'); setPainel(true); }} onInserir={planilha} onCsv={() => baixar(orcamentoCSV(casa), `orcamento-${arquivo(casa.title)}.csv`)} onPrecosBaixar={() => baixar(precosCSV(casa), 'tabela-de-precos.csv')} onPrecosLer={lerPrecos} onCotacao={cotacao} /></fieldset>}
+          {aba === 'orcamento' && <Orcamento casa={casa} foco={foco} soVer={soVer} onCasa={aplicar} onSel={(id) => { escolher(id); mudaAba('planta'); setPainel(true); }} onInserir={planilha} onCsv={() => baixar(orcamentoCSV(casa), `orcamento-${arquivo(casa.title)}.csv`)} onPrecosBaixar={() => baixar(precosCSV(casa), 'tabela-de-precos.csv')} onPrecosLer={lerPrecos} onCotacao={cotacao} />}
           {aba !== 'orcamento' && <div className="cs-niveis" role="group" aria-label="Pavimentos">
             {[...casa.niveis].map((x, i) => ({ x, i })).reverse().map(({ x, i }) => <button key={x.id} className={i === ni ? 'on' : ''} aria-pressed={i === ni} onClick={() => { setNi(i); setSel(null); }}>{x.nome}</button>)}
             {!soVer && !vazia && casa.niveis.length < 6 && <button className="mais" title="Novo pavimento em cima" onClick={() => { const k = casa.niveis.length; aplicar(novoPavimento(casa)); setNi(k); setSel(null); }}><Icon name="plus" size={13} />Pavimento</button>}
@@ -337,7 +341,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
           <div className="cs-painel-c" ref={rolagem}>
             {soVer && sel && <button className="btn g sm cs-volta" onClick={() => setSel(null)}><Icon name="chev-l" size={14} />Voltar ao resumo</button>}
             <fieldset className="cs-trava" disabled={soVer}>{catalogo ? <Catalogo casa={casa} ni={ni} ferr={ferr} op={op} onOp={setOp} onPegar={pegar} onPronto={(t) => { if (!levou.current) comPronto(t); }} /> : sel ? <PainelPeca casa={viva} id={sel} onCasa={aplicar} onApagar={apagar} onSel={escolher} onDuplicar={duplicar} onGirar={girar} onTelhadoTodo={(t) => { const a = acharPeca(casa, t.id); telhadoTodo(t, a?.ni); }} />
-              : <PainelResumo casa={viva} ni={ni} diferenca={diferenca} onCasa={aplicar} onAviso={resolver} onEtapa={(e) => { setFoco(e); mudaAba('orcamento'); }} onOrcamento={() => mudaAba('orcamento')} onTelhadoTodo={(tipo) => telhadoTodo({ tipo })} />}</fieldset>
+              : <PainelResumo casa={viva} ni={ni} diferenca={diferenca} soVer={soVer} onCasa={aplicar} onAviso={resolver} onEtapa={(e) => { setFoco(e); mudaAba('orcamento'); }} onOrcamento={() => mudaAba('orcamento')} onTelhadoTodo={(tipo) => telhadoTodo({ tipo })} />}</fieldset>
             {!soVer && !sel && !catalogo && !vazia && <button className="btn sm cs-trocar" onClick={() => setComeco(true)}>Começar de outro modelo</button>}
           </div>
         </aside>}

@@ -31,7 +31,7 @@ export const GUIA: Topic[] = [
       'Em "3D" ou "Lado a lado", veja a casa pronta, sem telhado ou só a estrutura.',
     ],
     tips: [
-      '"Falta conferir" aponta o que falta e o que ficou estranho: cômodo sem porta, quarto com entrada só por outro quarto, escada sem chegada. "Resolver" faz por você e "Ver" mostra a peça.',
+      '"Falta conferir" aponta o que falta e o que ficou estranho: cômodo sem porta, quarto com entrada só por outro quarto, escada sem chegada ou que fecha a passagem. "Resolver" faz por você e "Ver" mostra a peça.',
       'Porta nova abre para dentro do cômodo. Para mudar, clique nela e use "Abrir para o outro lado" ou "Trocar a dobradiça".',
       'Telhado que você ajustou à mão não é refeito. Só acompanha a parede em que está apoiado.',
       'Já tem a planta no quadro? Na Vista 3D (Shift + 3), use "Fazer projeto".',

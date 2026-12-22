@@ -4,6 +4,7 @@ import {
   voltas,
   type Abertura, type Casa, type Escada, type Nivel, type Pt, type Telhado,
 } from '../data/casa';
+import { bordasLivres } from '../data/casaCusto';
 import { MAT, furniture } from './furniture';
 import { floorTex, ribTex, shingleTex, tileTex } from './textures';
 
@@ -118,12 +119,16 @@ function abertura3D(o: Abertura, esp: number, corEsq: string) {
   return g;
 }
 
-function telhado3D(t: Telhado, todos: Telhado[], y0: number, corParede: THREE.Material) {
+function telhado3D(t: Telhado, todos: Telhado[], y0: number, corParede: THREE.Material, acima: Pt[][]) {
   const g = new THREE.Group(), V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), k = t.incl / 100;
   if (t.tipo === 'laje') {
-    const cob = (p: Pt) => todos.some((o) => o.id !== t.id && p[0] > o.x && p[0] < o.x + o.w && p[1] > o.y && p[1] < o.y + o.d), e = 0.15, h = 0.5, m = new Malha(), x1 = t.x + t.w, z1 = t.y + t.d, rufo = new Malha();
-    const muro = (a: Pt, b: Pt, meio: Pt) => { if (cob(meio)) return; m.prisma([[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]], y0, y0 + h); rufo.prisma([[a[0] - 0.03, a[1] - 0.03], [b[0] + 0.03, a[1] - 0.03], [b[0] + 0.03, b[1] + 0.03], [a[0] - 0.03, b[1] + 0.03]], y0 + h, y0 + h + 0.035); };
-    muro([t.x, t.y], [x1, t.y + e], [t.x + t.w / 2, t.y - 0.05]); muro([t.x, z1 - e], [x1, z1], [t.x + t.w / 2, z1 + 0.05]); muro([t.x, t.y], [t.x + e, z1], [t.x - 0.05, t.y + t.d / 2]); muro([x1 - e, t.y], [x1, z1], [x1 + 0.05, t.y + t.d / 2]);
+    // A mureta sobe só na borda livre, a mesma que a conta cobra: some onde encosta em outra laje ou na parede do andar de cima.
+    const e = 0.15, h = 0.5, m = new Malha(), x1 = t.x + t.w, z1 = t.y + t.d, rufo = new Malha(), PARA_DENTRO: Pt[] = [[0, e], [-e, 0], [0, -e], [e, 0]];
+    bordasLivres(t, todos, acima).forEach((ts, i) => ts.forEach(([a, b]) => {
+      const [dx, dz] = PARA_DENTRO[i], xs = [a[0], b[0], a[0] + dx, b[0] + dx], zs = [a[1], b[1], a[1] + dz, b[1] + dz], [xa, xb, za, zb] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+      const bloco = (q: Malha, s: number, de: number, ate: number) => q.prisma([[xa - s, za - s], [xb + s, za - s], [xb + s, zb + s], [xa - s, zb + s]], de, ate);
+      bloco(m, 0, y0, y0 + h); bloco(rufo, 0.03, y0 + h, y0 + h + 0.035);
+    }));
     if (m.p.length) { g.add(m.mesh(corParede)); g.add(rufo.mesh(liso('#4A4F57', 0.5, 0.4))); }
     const p = new Malha(); p.prisma([[t.x, t.y], [x1, t.y], [x1, z1], [t.x, z1]], y0, y0 + 0.03); g.add(p.mesh(liso('#B9BBB9', 0.95)));
     return g;
@@ -288,7 +293,7 @@ export function montarCasa(casa: Casa, v: Vista) {
     T.position.y = v.modo === 'separado' ? 1.3 : 0;
     const mostraLaje = v.modo !== 'so' && (ni < topo || v.telhado) && !(v.estrutura && ni === topo && !v.telhado);
     if (esp > 0 && mostraLaje) for (const f of an.fora) { const m = new Malha(); m.prisma(f.poly, y0 + n.h, y0 + n.h + esp, { furos: furosEm(f.poly, n.escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni)))) }); T.add(marca(m.mesh(v.estrutura ? mat('laje-x', () => new THREE.MeshStandardMaterial({ color: '#7F858C', transparent: true, opacity: 0.4, depthWrite: false })) : liso('#E9E5DD', 0.9)), `laje:${n.id}`)); }
-    if (v.telhado && v.modo !== 'so') for (const t of n.telhados) T.add(marca(telhado3D(t, n.telhados, y0 + n.h + esp, v.estrutura ? fantasma() : fora), t.id));
+    if (v.telhado && v.modo !== 'so') { const acima = casa.niveis[ni + 1] ? analisar(casa.niveis[ni + 1].paredes).fora.map((f) => f.poly) : []; for (const t of n.telhados) T.add(marca(telhado3D(t, n.telhados, y0 + n.h + esp, v.estrutura ? fantasma() : fora, acima), t.id)); }
     G.add(T);
     group.add(G);
   });

@@ -103,17 +103,17 @@ export function alturaAlvenaria(n: Nivel, p: Parede) {
 }
 /** Duas peças do telhado se cruzam: esta cede para a outra? Cede a que entra na outra; se nenhuma entra, a que vem depois. */
 function cede(t: Telhado, x: Telhado, ts: Telhado[]) { const [a, b] = [pontasLivres(t, [x]), pontasLivres(x, [t])].map((p) => p.includes(false)); return a === b ? ts.indexOf(x) < ts.indexOf(t) : a; }
-/** Borda do telhado, já com o beiral, que não entra em outra peça nem encosta no pavimento de cima: por lado (n, s, o, l), em metros. */
-function ladosLivres(t: Telhado, ts: Telhado[], acima: Pt[][] = []) {
+/** Borda do telhado, já com o beiral, que não entra em outra peça nem encosta no pavimento de cima: os trechos de cada lado (n, l, s, o), na volta. O 3D levanta a mureta da laje nos mesmos trechos. */
+export function bordasLivres(t: Telhado, ts: Telhado[], acima: Pt[][] = []): [Pt, Pt][][] {
   const borda = (x: Telhado): Pt[] => { const r = comBeiral(x); return [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.d], [r.x, r.y + r.d]]; }, q = borda(t), e = 0.05;
-  const [n, l, s, o] = q.map((a, i) => {
+  return q.map((a, i) => {
     const lado = { a, b: q[(i + 1) % 4] };
     // Some onde há outra peça do lado de fora. Peças rentes têm a mesma borda: ela fica na que não cede.
     const some = ts.flatMap((x) => (x === t ? [] : [...passaPor(lado, -e, borda(x)), ...(cede(t, x, ts) ? passaPor(lado, e, borda(x)) : [])]));
-    return soma(tira([[0, compDe(lado)]], [...some, ...acima.flatMap((c) => passaPor(lado, -e, c))]));
+    return tira([[0, compDe(lado)]], [...some, ...acima.flatMap((c) => passaPor(lado, -e, c))]).map((f) => f.map((k): Pt => { const u = uni(lado.a, lado.b); return [lado.a[0] + u[0] * k, lado.a[1] + u[1] * k]; }) as [Pt, Pt]);
   });
-  return { n, s, o, l };
 }
+const ladosLivres = (...x: Parameters<typeof bordasLivres>) => { const [n, l, s, o] = bordasLivres(...x).map((ts) => ts.reduce((m, [a, b]) => m + Math.hypot(b[0] - a[0], b[1] - a[1]), 0)); return { n, s, o, l }; };
 /** Lado de uma peça do telhado: eixo do ponto (0 é x, 1 é y), linha do beiral, sentido em que a água sobe e quanto sobe por metro. */
 type Agua = [number, number, number, number];
 /** Linha do telhado: as duas pontas e a altura de cada uma. */

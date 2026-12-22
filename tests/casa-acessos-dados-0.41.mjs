@@ -120,5 +120,12 @@ t('o sobrado tem escada', M.MODELOS_CASA.find((m) => m.id === 'sobrado').faz().n
   t('escada encostada num corredor largo: sem aviso', !fecha(casaCorredor(2.4)).length, fecha(casaCorredor(2.4)));
   for (const m of M.MODELOS_CASA) t(m.nome + ': a escada não fecha caminho nenhum', !fecha(m.faz()).length, fecha(m.faz()));
 }
+/* 9. "Pôr as que faltam" não põe onde já tem: quem entra pela varanda ou pela garagem aberta já tem entrada */
+{
+  for (const m of M.MODELOS_CASA) { const a = m.faz(), b = C.abrirAutomatico(a), novas = b.niveis.flatMap((n, i) => n.aberturas.filter((o) => !a.niveis[i].aberturas.some((x) => x.id === o.id)).map((o) => [o.modelo, C.ladosDaAbertura(n, o).map((q) => nome(n, q))])); t(m.nome + ': nada a pôr', !novas.length, novas); }
+  const sem = (c, modelo) => ({ ...c, niveis: c.niveis.map((n) => ({ ...n, aberturas: n.aberturas.filter((o) => o.modelo !== modelo) })) }), d = C.abrirAutomatico(sem(M.MODELOS_CASA.find((m) => m.id === 'dois').faz(), 'correr')); t('sem a porta da varanda, a entrada volta', d.niveis[0].aberturas.some((o) => o.tipo === 'porta' && C.ladosDaAbertura(d.niveis[0], o).map((q) => uso(d.niveis[0], q)).sort().join() === 'sala,varanda'), d.niveis[0].aberturas.length);
+  // Portão fechado não é a entrada da casa: a sala ganha a porta dela.
+  const g = C.abrirAutomatico({ ...C.novaCasa(), niveis: [C.nivelDeComodos([{ nome: 'Sala', x: 0, y: 0, w: 5, d: 5 }, { nome: 'Garagem', x: 5, y: 0, w: 3, d: 5 }])] }), portas = g.niveis[0].aberturas.filter((o) => o.tipo === 'porta').map((o) => C.ladosDaAbertura(g.niveis[0], o).map((q) => uso(g.niveis[0], q)).sort().join()); t('garagem de portão: a sala tem porta para a rua', portas.includes('fora,sala') && portas.includes('fora,garagem'), portas);
+}
 console.log(`casa-acessos: ${erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'sem erros'} (${ok} ok)`);
 process.exit(erros.length ? 1 : 0);
