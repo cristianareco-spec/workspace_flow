@@ -6,6 +6,7 @@
  * fica em casa: o card em que ele mora no quadro.
  */
 import { registrar, type Alvo, type Trabalho } from './novelos.ts';
+import { raizDe } from './painelNovelos.ts';
 import type { Board } from './types';
 
 /* ---------- O que uma ferramenta tocou ---------- */
@@ -47,6 +48,8 @@ export function juntarAlvo(a: Alvo | undefined, b: Alvo | undefined): Alvo | und
 /* ---------- Quem anda ---------- */
 export type Andante = {
   novelo: string; trabalho: string; quadro: string;
+  /** O trabalho que a pessoa pediu: é dele que falam os avisos. Numa turma, `trabalho` é só a parte deste novelo. */
+  raiz: string;
   /** O último passo que aconteceu em algum lugar. `ate`: quando ele passou a fazer outra coisa, em lugar nenhum (pediu licença, apagou, pesquisou). */
   passo?: { at: number; texto: string; alvo: Alvo; ate?: number };
   /** Precisa da pessoa: quando a pergunta nasceu. */
@@ -57,8 +60,12 @@ const alvoBom = (a: unknown): a is Alvo => {
   const x = a as Alvo | undefined;
   return !!x && typeof x === 'object' && typeof x.quadro === 'string' && (x.nos === undefined || Array.isArray(x.nos));
 };
-/** Quem tem trabalho aberto, um corpo por novelo. Quem lidera um mutirão só espera os outros: aparece quando precisa da pessoa. */
-export function quemAnda(todos: Trabalho[], max = 4): Andante[] {
+/**
+ * Quem tem trabalho aberto, um corpo por novelo. Quem lidera um mutirão só espera os outros: aparece quando precisa da pessoa.
+ * `fora`: quem está andando agora. Eles guardam a vaga, senão cada passo de um mandaria outro para casa no meio do caminho;
+ * e quem acabou só libera a dele quando sai da tela.
+ */
+export function quemAnda(todos: Trabalho[], max = 4, fora: Record<string, unknown> = {}): Andante[] {
   const por = new Map<string, Andante & { em: number }>();
   for (const t of todos) {
     if (t.status !== 'rodando' && t.status !== 'esperando') continue;
@@ -70,11 +77,12 @@ export function quemAnda(todos: Trabalho[], max = 4): Andante[] {
       if (alvoBom(p.alvo)) passo = { at: p.at, texto: p.texto, alvo: p.alvo, ...(ate != null ? { ate } : {}) };
       else if (p.tipo !== 'pensou') ate = p.at;
     }
-    const novo = { novelo: t.novelo, trabalho: t.id, quadro: passo?.alvo.quadro ?? t.espaco, ...(passo ? { passo } : {}), ...(pede != null ? { pede } : {}), em: passo?.at ?? t.inicio };
+    const novo = { novelo: t.novelo, trabalho: t.id, raiz: raizDe(todos, t.id)?.id ?? t.id, quadro: passo?.alvo.quadro ?? t.espaco, ...(passo ? { passo } : {}), ...(pede != null ? { pede } : {}), em: passo?.at ?? t.inicio };
     const ja = por.get(t.novelo);
     if (!ja || (novo.pede != null && ja.pede == null) || ((novo.pede == null) === (ja.pede == null) && novo.em > ja.em)) por.set(t.novelo, novo);
   }
-  return [...por.values()].sort((a, b) => Number(b.pede != null) - Number(a.pede != null) || b.em - a.em).slice(0, max).map(({ em: _em, ...a }) => a);
+  const saindo = Object.keys(fora).filter((id) => !por.has(id)).length, vem = (a: Andante) => (a.pede != null ? 2 : 0) + (fora[a.novelo] ? 1 : 0);
+  return [...por.values()].sort((a, b) => vem(b) - vem(a) || b.em - a.em).slice(0, Math.max(1, max - saindo)).map(({ em: _em, ...a }) => a);
 }
 
 /* ---------- Para onde vai ---------- */
@@ -102,6 +110,8 @@ export type Cena = {
   casa: boolean;
   /** O elemento está na parte do quadro que se vê, fora dela, ou não existe mais. */
   ve: (no: string) => 'dentro' | 'fora' | undefined;
+  /** Em que elemento ele senta para chegar neste: nele mesmo ou na fase que o guarda, se a rolagem o escondeu. */
+  onde?: (no: string) => string;
   espaco: (id: string) => boolean;
 };
 export function destino(a: Andante, c: Cena, agora: number): Destino {
@@ -114,7 +124,8 @@ export function destino(a: Andante, c: Cena, agora: number): Destino {
   if (c.tela !== 'quadro' || !p || p.alvo.quadro !== c.quadro) return perto;
   // Já está fazendo outra coisa: não volta a passear pelo que leu ou mudou antes. A encostada que começou aparece inteira.
   if (p.ate != null && agora >= Math.max(p.ate, p.at + PARADA)) return perto;
-  const nos = p.alvo.nos ?? [], leu = p.alvo.fez === 'leu';
+  // Três cards escondidos na mesma fase são um lugar só.
+  const nos = semRepetir((p.alvo.nos ?? []).map(c.onde ?? ((x) => x))), leu = p.alvo.fez === 'leu';
   let dentro = espalhar(nos.filter((id) => c.ve(id) === 'dentro'), p.alvo.fez === 'ligou' ? MAX_NOS : MAX_PARADAS);
   if (leu) dentro = gira(dentro, comeca(a.novelo, dentro.length));
   if (dentro.length) {
@@ -150,6 +161,9 @@ export const voltasDaBola = (dx: number, raio: number, dist = Math.abs(dx)) => (
 
 /* ---------- Onde senta ---------- */
 export type Caixa = { x: number; y: number; w: number; h: number };
+/** Do meio dele até onde a etiqueta começa, a altura dela (com duas linhas) e quanto ela fica acima dos pés: sentado, e na beira da tela. */
+const AFASTA = 33, ALTURA = 62, SOBE = 14;
+export const SOBE_NA_BEIRA = 40;
 export type Assento = { /** Onde ficam os pés. */ p: P; /** Elemento fora da tela: para que lado ele está, em graus (0 = direita, 90 = baixo). */ fora?: number };
 /** Na borda de cima do elemento, à direita, com os pés um pouco para dentro. Quem divide o lugar senta em fila: `i` é a vez dele, da direita para a esquerda, e `n` quantos são. */
 export function assento(el: Caixa, area: Caixa, i: number, tam: number, n = i + 1): Assento {
@@ -158,15 +172,25 @@ export function assento(el: Caixa, area: Caixa, i: number, tam: number, n = i + 
   // Elemento estreito para a fila: ela fica no meio dele. Na beira da tela, a fila inteira anda para dentro.
   let x = dentro ? (x1 - x0 < Math.max(tam * 1.7, fila + tam + 24) ? (x0 + x1 + fila) / 2 : x1 - 12 - tam / 2) : el.x + el.w / 2;
   x = entre(x, area.x + tam / 2 + 4 + fila, area.x + area.w - tam / 2 - 4) - i * passo;
-  const y = entre(dentro ? el.y + 8 : el.y + el.h / 2, area.y + tam * 0.9 + 4, area.y + area.h - 8);
+  // Perto do topo ele desce o bastante para a fala caber inteira abaixo da barra.
+  const y = entre(dentro ? el.y + 8 : el.y + el.h / 2, area.y + Math.max(tam * 0.9 + 4, ALTURA + (dentro ? SOBE : SOBE_NA_BEIRA)), area.y + area.h - 8);
   return dentro ? { p: [x, y] } : { p: [x, y], fora: (Math.atan2(el.y + el.h / 2 - (y - tam / 2), el.x + el.w / 2 - x) * 180) / Math.PI };
 }
 
-/* ---------- Para que lado fala ---------- */
+/** O elemento responde só no pedaço que a pessoa vê: o recorte, em px a partir do canto dele. `canto`: o minimapa e o zoom, embaixo à esquerda. */
+export function recorte(b: Caixa, area: Caixa, canto?: Caixa, folga = 24): string {
+  const x0 = Math.max(-folga, area.x - b.x), y0 = Math.max(-folga, area.y - b.y), x1 = Math.min(b.w + folga, area.x + area.w - b.x), y1 = Math.min(b.h + folga, area.y + area.h - b.y);
+  const cx = canto ? Math.min(x1, canto.x + canto.w - b.x) : x0, cy = canto ? Math.max(y0, canto.y - b.y) : y1, tapa = cx > x0 && cy < y1;
+  if (!tapa && x0 === -folga && y0 === -folga && x1 === b.w + folga && y1 === b.h + folga) return 'none';
+  const l = tapa ? [[x0, y0], [x1, y0], [x1, y1], [cx, y1], [cx, cy], [x0, cy]] : [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  return `polygon(${l.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(', ')})`;
+}
+
+/* ---------- O que fala, e para que lado ---------- */
+/** O passo dito em pouco: a lista inteira continua no card. */
+export const falaCurta = (s: string, n = 90) => { const t = s.trim(); return t.length <= n ? t : `${t.slice(0, n - 1).replace(/[\s,;:.]+\S*$/, '')}…`; };
 /** Largura da etiqueta, em px: a maior, a menor em que uma frase se lê bem e a menor em que cabe um nome. */
 export const ETIQUETA = { toda: 230, frase: 140, nome: 60 } as const;
-/** Do meio dele até onde a etiqueta começa, a altura dela (com duas linhas) e quanto ela fica acima dos pés. */
-const AFASTA = 33, ALTURA = 62, SOBE = 14;
 export type Falante = { p: P; tam: number; /** A etiqueta não passa daqui: a parte livre da tela ou, na lista, o card do espaço. */ limite: Caixa; sobe?: number };
 export type Fala = { lado: 'd' | 'e'; /** 0: não há lugar, ele fica quieto. */ larg: number };
 /** Para que lado cada um fala, e com que largura, sem cobrir o rosto nem a fala de ninguém. */

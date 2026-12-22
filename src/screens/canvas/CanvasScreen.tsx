@@ -87,6 +87,7 @@ import { useRec } from '../../components/Recorder';
 import { applyDraft, handles, isDraft, layoutMap, type AiMap } from '../../ai/map';
 import { pdfPageCount } from './pdf';
 import { live as aiLive } from '../../ai/live';
+import { ramos, temasDe } from '../../data/ramos';
 import { useChatUI } from '../../components/ChatDock';
 import { FocusPanel, type Annotation, type Rect } from './FocusPanel';
 import { LiveScreen } from './LiveScreen';
@@ -183,8 +184,9 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     seenRev.current = board.rev ?? 0;
     // A mudança veio de fora (IA, MCP): guarda o estado atual para poder desfazer.
     history.current.push(structuredClone({ nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges }));
-    setNodes(board.nodes);
-    setEdges(board.edges);
+    // O que a pessoa escolheu continua escolhido: o painel aberto, com o que ela está escrevendo, não fecha porque outra coisa mudou.
+    setNodes((l) => manterEscolha(l, board.nodes));
+    setEdges((l) => manterEscolha(l, board.edges));
   }, [board, setNodes, setEdges]);
   const [params, setParams] = useSearchParams();
   const view = (params.get('view') as View | null) ?? 'mapa';
@@ -929,25 +931,10 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   }, [update, say]);
 
   /* ---------- Ramos: contagem de descendentes e elementos ocultos por ramos recolhidos ---------- */
-  const branchRoots = nodes.filter((n) => n.type === 'card' || n.type === 'hub').map((n) => `${n.id}${(n.data as { collapsed?: boolean }).collapsed ? '*' : ''}`).join(',');
-  const { branch, hiddenIds } = useMemo(() => {
-    const out = new Map<string, string[]>();
-    for (const e of edges) { if (e.source !== e.target) out.set(e.source, [...(out.get(e.source) ?? []), e.target]); }
-    const below = (id: string) => {
-      const seen = new Set<string>([id]); const q = [id];
-      while (q.length) { for (const t of out.get(q.shift()!) ?? []) if (!seen.has(t)) { seen.add(t); q.push(t); } }
-      seen.delete(id);
-      return seen;
-    };
-    const branch: Record<string, number> = {};
-    const hiddenIds = new Set<string>();
-    for (const tok of branchRoots ? branchRoots.split(',') : []) {
-      const closed = tok.endsWith('*'); const id = closed ? tok.slice(0, -1) : tok;
-      const d = below(id);
-      if (d.size) branch[id] = d.size;
-      if (closed) d.forEach((x) => hiddenIds.add(x));
-    }
-    return { branch, hiddenIds };
+  const branchRoots = temasDe(nodes).map((t) => `${t.id}${t.fechado ? '*' : ''}`).join(',');
+  const { abaixo: branch, escondidos: hiddenIds } = useMemo(() => {
+    const temas = branchRoots ? branchRoots.split(',').map((x) => ({ id: x.replace(/\*$/, ''), fechado: x.endsWith('*') })) : [];
+    return ramos(edges, temas);
   }, [edges, branchRoots]);
   useEffect(() => {
     const cur = useCanvasUI.getState().branch;
@@ -2329,6 +2316,11 @@ function seedStepBoard(step: TramaNode, all: TramaNode[]): { nodes: TramaNode[];
   return { nodes, edges: [] };
 }
 
+/** A lista nova, com o que já estava escolhido ainda escolhido. */
+function manterEscolha<T extends { id: string; selected?: boolean }>(antes: T[], agora: T[]): T[] {
+  const s = new Set(antes.filter((x) => x.selected).map((x) => x.id));
+  return s.size ? agora.map((x) => (s.has(x.id) ? { ...x, selected: true } : x)) : agora;
+}
 function stripRuntime(n: TramaNode): TramaNode {
   const { selected, dragging, measured, ...rest } = n as TramaNode & { measured?: unknown };
   void selected; void dragging; void measured;

@@ -230,20 +230,25 @@ Quem trabalha sai do próprio card, vira uma bola de lã, rola até o que está 
 
 - **Nada é encenado.** O destino vem do passo gravado pelo motor (`Passo.alvo`: o que a ferramenta leu, criou, mudou ou ligou), da pergunta aberta ou do fim do trabalho. Sem isso, ele fica em casa.
 - **Um corpo só.** Enquanto anda, o lugar dele no card, na pílula e no aviso fica vago.
-- **Não atrapalha.** Não recebe clique, fica quase transparente perto do ponteiro, some atrás de janelas e menus e não aparece enquanto você apresenta. Nenhum card muda de tamanho nem de desenho.
-- **Não vira confusão.** No máximo quatro andam ao mesmo tempo; no modo leve, dois, em desenho simples. Leu muita coisa de uma vez: passa por três. Dois no mesmo elemento sentam lado a lado, e cada um fala para fora, sem cobrir o outro.
+- **O aviso certo.** Ele só corre até o aviso do trabalho que está fazendo, e só se o aviso ficar na tela. A entrega de ontem esperando "Aprovar" não chama ninguém.
+- **Senta no que dá para ver.** Card escondido pela rolagem da fase: senta na fase. Elemento dentro de um ramo fechado: não passa por lá. Fora da vista ou embaixo de um painel: espera na beira, acima da pílula, virado para lá.
+- **Não atrapalha.** Não recebe clique, fica quase transparente perto do ponteiro e em cima do elemento que você escolheu, e some atrás de janelas e menus. O fio e a luz do elemento somem junto: nada dele aparece sozinho. A fala tem no máximo duas linhas. Nenhum card muda de tamanho nem de desenho.
+- **Card na tela inteira, Cronograma, Trilha e Rede** contam como outra tela: quem mostra ele é a pílula.
+- **Apresentar e exportar** mostram o card inteiro, com ele dentro, e ninguém passeando.
+- **Não vira confusão.** No máximo quatro na tela, contando quem está voltando para casa. Quem já saiu tem a vez; no modo leve, dois, em desenho simples. Leu muita coisa de uma vez: passa por três. Dois no mesmo elemento sentam lado a lado, e cada um fala para fora, sem cobrir o outro.
 - **Menos movimento** (ajuste do sistema): ele não rola, só some de um lugar e aparece no outro.
 - Na lista de Espaços, senta no card do espaço em que trabalha. Na tela Novelos ninguém passeia: todos já estão lá.
 
 | Peça | O que faz |
 |---|---|
 | `src/data/passeio.ts` | para onde ir, por qual caminho, onde sentar e para que lado falar (só regras, com teste) |
+| `src/data/ramos.ts` | o que um tema recolhido esconde (o quadro e o passeio usam a mesma conta) |
 | `src/components/passeio/cena.ts` | lê a tela: onde está cada elemento, a casa, o aviso e a pílula |
 | `src/components/passeio/ator.ts` | o laço que move todos: pensa, mede e só depois desenha |
 | `src/components/passeio/Passeio.tsx`, `Porteiro.tsx` | os desenhos; só carregam quando alguém começa a trabalhar |
 | `src/components/passeio/loja.ts` | quem saiu de casa, para o lugar no card ficar vago |
 
-Um elemento que mostra o novelo parado usa `data-casa`, `data-mini-de` ou `data-aviso-de` com o id dele, mais a classe `ps-vago` quando `useVago(id)`.
+Um elemento que mostra o novelo parado usa `data-casa`, `data-mini-de` ou `data-aviso-de` com o id dele, mais a classe `ps-vago` quando `useVago(id)`. O aviso leva também `data-aviso-do`, com o id do trabalho de que ele fala. Painel novo que cobre um lado do quadro entra em `PAINEIS` (`cena.ts`).
 
 ### Clique que não decide sem você ver
 

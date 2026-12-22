@@ -36,3 +36,65 @@ export function sempre(ok, l, onde) {
   const alta = Math.max(0, ...l.filter((x) => x.aparece).map((x) => x.falaAlt)), espremida = l.filter((x) => x.aparece && x.falaAlt > 34 && x.falaLarg < 60);
   ok(alta <= 96 && !espremida.length, `${onde}: a etiqueta nunca estica nem espreme a frase (altura máxima ${alta}, espremida em ${espremida.length})`);
 }
+
+/* ---------- Cenas prontas ---------- */
+export const nota = (id, x, y, text, w = 220, h = 130) => ({ id, type: 'note', position: { x, y }, data: { text }, width: w, height: h });
+export const cardDe = (novelo, x, y) => ({ id: 'c-' + novelo, type: 'novelo', position: { x, y }, data: { novelo }, width: 360, height: 460 });
+/** Uma fase do pipe com `quantos` cards: `Cliente <fase>-<n>`. Com mais de seis, ela rola por dentro. */
+export function fase(i, nome, quantos, x) {
+  const W = 300, CW = 264, CH = 136, TOPO = 104, GAP = 16, agora = 1766400000000;
+  return [
+    { id: 'ph-' + i, type: 'pipe', position: { x, y: 0 }, width: W, height: Math.max(400, TOPO + quantos * (CH + GAP) + 64), data: { pipe: 'Comercial', pipeId: 'pp', fase: nome, cor: 'azul' } },
+    ...Array.from({ length: quantos }, (_, j) => ({ id: `pc-${i}-${j}`, type: 'pipecard', parentId: 'ph-' + i, position: { x: (W - CW) / 2, y: TOPO + j * (CH + GAP) }, width: CW, height: CH, data: { title: `Cliente ${i}-${j}`, vals: {}, desde: agora, criado: agora } })),
+  ];
+}
+/** O que a IA de mentira faz em cada volta. */
+export const muda = (id, texto, mais = {}) => ({ usa: [['editar_elementos', { espaco_id: 'eq', mudancas: [{ id, texto }] }]], ...mais });
+export const apaga = (...ids) => ({ usa: [['excluir_elementos', { espaco_id: 'eq', ids }]] });
+export const le = () => ({ usa: [['ler_quadro', { espaco_id: 'eq' }]] });
+/**
+ * Conduz uma cena sem depender do relógio: cada volta da IA só acontece quando o teste solta.
+ * `cena(nós, voltas)` troca o quadro e começa um trabalho com a primeira volta solta; `solta(k)` libera até a volta k; `limpa()` para tudo.
+ */
+export function diretor({ p, roteiro }) {
+  const solta = (k) => p.evaluate((k) => { window.__ate = k; }, k);
+  const quadro = (nodes, edges = []) => p.evaluate(([nodes, edges]) => window.S.getState().replaceBoard('eq', { nodes, edges }), [nodes, edges]);
+  const voltas = async (l, ate = 1) => {
+    await solta(ate);
+    await roteiro({ toString: () => `async function (c) { const l = ${JSON.stringify(l)}, x = (Array.isArray(l) ? l : l[c.quem] ?? [])[c.volta - 1]; if (!x) return 'preso'; while (!(window.__ate >= c.volta)) await new Promise((r) => setTimeout(r, 25)); return x; }` });
+  };
+  const comeca = (novelo = 'nz', pedido = 'Organize o lançamento da loja') => p.evaluate(([novelo, pedido]) => window.N.comecar({ novelo, espaco: 'eq', pedido }), [novelo, pedido]);
+  const limpa = async () => {
+    // Parar demora um instante e deixa a entrega esperando: só depois disso dá para esvaziar a lista.
+    const vivo = () => window.S.getState().trabalhos.some((t) => t.status === 'rodando' || t.status === 'esperando');
+    await p.evaluate(() => { for (const t of window.S.getState().trabalhos) if (t.status === 'rodando' || t.status === 'esperando') window.N.pararTrabalho(t.id); });
+    await p.waitForFunction(`!(${vivo})()`, null, { timeout: 6000 }).catch(() => {}); await p.waitForTimeout(120);
+    await p.evaluate(() => window.S.setState({ trabalhos: [] }));
+    await p.waitForFunction(() => !document.querySelector('.ps-corpo, .ag-ilha-lugar [data-aviso-de]'), null, { timeout: 9000 }).catch(() => {});
+  };
+  /** De fábrica, apagar é proibido: aqui ele pode, perguntando antes. */
+  const podeApagar = (...ids) => p.evaluate((ids) => window.S.setState({ novelos: window.S.getState().novelos.map((n) => (ids.includes(n.id) ? { ...n, perm: { ...n.perm, apagar: 'perguntar' } } : n)) }), ids);
+  const cena = async (nodes, l, { edges, novelo, ate } = {}) => { await limpa(); await quadro(nodes, edges); await p.waitForTimeout(450); await voltas(l, ate); return comeca(novelo); };
+  return { solta, quadro, voltas, comeca, limpa, cena, podeApagar };
+}
+/** Sentado em algum elemento do quadro (ou neste). */
+export const sentou = (p, no, id = 'nz', ms = 9000) => p.waitForFunction(([no, id]) => { const c = window.corpo(id); return c?.fase === 'sentado' && c.em === 'no' && (!no || c.no === no); }, [no, id], { timeout: ms, polling: 40 }).then(() => true, () => false);
+/** Os retângulos na tela: do elemento, da fala dele e do anel (nada: não está aparecendo). */
+export const caixas = (p, sel = '.x', id = 'nz') => p.evaluate(([sel, id]) => {
+  const r = (e) => { if (!e || getComputedStyle(e).display === 'none') return null; const b = e.getBoundingClientRect(); return b.width || b.height ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; };
+  const c = document.querySelector(`.ps-corpo[data-novelo="${id}"]`), i = [...document.querySelectorAll('.ps-corpo')].indexOf(c), anel = document.querySelectorAll('.ps-alvo')[i];
+  return { el: r(document.querySelector(sel)), fala: c && r(c.querySelector('.ps-fala')), anel: r(anel), recorte: anel?.style.clipPath, ilha: r(document.querySelector('.ag-ilha-lugar')) };
+}, [sel, id]);
+/** Grava, a cada quadro desenhado, o que se vê: ele andando (`ele`) ou já desenhado no card, no aviso ou na pílula (`la`), o fio e a luz do elemento. `vistas(p)` devolve e esvazia. */
+export async function filmar(p) {
+  await p.evaluate(() => {
+    window.vistas = [];
+    const olha = () => {
+      const c = window.corpo('nz'), f = document.querySelector('.ps-fio'), d = f && f.style.display !== 'none' && f.querySelector('path')?.getBoundingClientRect(), a = document.querySelector('.ps-alvo'), t = a?.querySelector('.ps-toque'), an = t?.getAnimations()[0];
+      window.vistas.push({ t: performance.now(), ele: !!c?.aparece && c.op > 0.25, la: c?.fase === 'guardado' && c.casa + c.mini + c.aviso > 0, fase: c?.fase, em: c?.em, fio: d ? Math.round(Math.hypot(d.width, d.height)) : 0, luz: !!a && a.style.display !== 'none' && an?.playState === 'running', bola: !!c?.bola && c.op > 0.25 });
+      requestAnimationFrame(olha);
+    };
+    olha();
+  });
+}
+export const vistas = (p) => p.evaluate(() => window.vistas.splice(0));

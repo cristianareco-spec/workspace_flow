@@ -32,7 +32,8 @@
 /* Abre e fecha recortando: a frase guarda a largura dela e nunca se espreme no meio do caminho. */
 .ps-frase { display: grid; grid-template: 0fr / 0fr; opacity: 0; transition: grid-template-rows .24s var(--tr-ease-out), grid-template-columns .24s var(--tr-ease-out), opacity .16s; }
 .ps-frase > span { min-width: 0; min-height: 0; overflow: hidden; }
-.ps-frase > span > span { display: block; width: max-content; max-width: calc(var(--larg, 230px) - 22px); overflow-wrap: anywhere; }
+/* No máximo duas linhas: é o espaço que data/passeio.ts reserva para ela. */
+.ps-frase > span > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; width: max-content; max-width: calc(var(--larg, 230px) - 22px); overflow-wrap: anywhere; }
 .ps-corpo[data-fala='toda'] .ps-frase { grid-template: 1fr / 1fr; opacity: 1; }
 
 /* O elemento está fora da vista: ele espera na beira e aponta para onde fica. */
@@ -59,8 +60,10 @@
 .ps-vago > :is(.te-balao, .te-zzz), [data-indo].ps-vago::before { display: none; }
 .ps-espera .nv-av { visibility: hidden; }
 
-/* Apresentando para outras pessoas, ninguém passeia. */
-html:has(.presenting) :is(.ps-corpo, .ps-fio, .ps-alvo) { display: none !important; }
+/* Apresentando para outras pessoas, ou virando imagem, PDF e HTML, ninguém passeia: cada um aparece em casa. */
+html:is(.exporting, :has(.presenting)) :is(.ps-corpo, .ps-fio, .ps-alvo) { display: none !important; }
+html:is(.exporting, :has(.presenting)) :is(.ps-vago, .ps-espera) .nv-av { display: block; visibility: visible; }
+html:is(.exporting, :has(.presenting)) .ps-vago::before { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .ps-corpo > *, .ps-frase { transition: none; }
   .ps-toque:is(.leu, .mudou) { animation: ps-pisca 1s linear both; box-shadow: 0 0 0 2px var(--cor); }

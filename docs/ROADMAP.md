@@ -240,6 +240,7 @@ Feito:
 - Avisos de aprovação numa faixa fina, embaixo e no meio da tela, longe do botão de fechar. Dizem tudo o que vai ser gravado antes do seu "Permitir", e não tapam o campo em que você escreve para a IA.
 - O campo da conversa com a IA cresce com o texto (antes só a última linha aparecia).
 - Novelos andando pelo sistema: saem do card, rolam até o que estão lendo ou mudando de verdade, correm até o aviso quando precisam de você e voltam. Substitui o cursor de novelo da 0.37.
+- O painel da etapa continua aberto, com o que você digitava, quando um novelo muda outro elemento do quadro (antes fechava e perdia o texto).
 
 Falta medir:
 - Um mutirão com IA de verdade (os testes usam IA simulada) e a memória no Windows com 2 e 3 novelos pela assinatura.

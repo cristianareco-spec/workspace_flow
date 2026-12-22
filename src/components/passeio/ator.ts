@@ -6,9 +6,9 @@
  */
 import type { HumorNovelo } from '../NoveloAvatar';
 import type { Alvo, Trabalho } from '../../data/novelos';
-import { arrumaFalas, curva, destino, duracao, ETIQUETA, ponto, solta, trecho, voltasDaBola, type Andante, type Caixa, type Cena, type Destino, type Fala, type P } from '../../data/passeio';
+import { arrumaFalas, curva, destino, duracao, ETIQUETA, falaCurta, ponto, recorte, SOBE_NA_BEIRA, solta, trecho, voltasDaBola, type Andante, type Caixa, type Cena, type Destino, type Fala, type P } from '../../data/passeio';
 import { useQuadroAberto } from '../agentes/aVista';
-import { areaLivre, avisoDe, casaDe, leva, lugarDe, quadroNaFrente, TAM, tapado, textoDaVista, veEspaco, veNo, vistaDe, type Lugar, type Vista } from './cena';
+import { areaLivre, avisoDe, cantoDe, casaDe, jaSeVe, leva, lugarDe, ondeSenta, quadroNaFrente, TAM, tapado, telaCheia, textoDaVista, veEspaco, veNo, vistaDe, type Lugar, type Vista } from './cena';
 import { esquece, saiDeCasa, vaiAoAviso } from './loja';
 
 /** O que o desenho (Passeio.tsx) mostra. Posição, tamanho e giro o laço escreve direto no elemento. */
@@ -20,6 +20,10 @@ const TIQUE = 120, ENCOLHE = 120, ABRE = 230, RECOLHE = 560, POUSA = 420;
 /** O lugar sumiu: espera a tela nova aparecer antes de sair de cena. */
 const PERDIDO = 1100, APAGA = 180, FESTA = 900;
 const RAIO = 17, PERTO = 160;
+/** Entregou ou falhou, e o aviso ainda não apareceu: espera por ele um pouco antes de ir embora sozinho. */
+const ESPERA_AVISO = 1200;
+/** Com a casa dele à vista, um aviso pode sumir logo, porque a pergunta já está lá: ele só corre se o aviso ficar. */
+const FICOU = 420;
 /** O passo acabou de acontecer: dá para ver ele chegar. Mais velho que isto, ele já está lá. */
 const AGORINHA = 2600;
 const tempoDeLer = (s: string) => Math.min(6000, 1500 + s.length * 45);
@@ -44,6 +48,8 @@ type Corpo = Fala & {
   /** Até quando ele fica montado e invisível, só para a pelúcia desenhar a primeira imagem. */
   aquece: number;
   vez: string; toqueEm: number; passo: number; lido: number;
+  /** Desde quando dá para ver o aviso dele; 0: não há, ou ainda não apareceu. */
+  avisoEm: number;
   fim?: { at: number; humor?: HumorNovelo };
 };
 
@@ -62,7 +68,8 @@ const linha = ([a, c, b]: [P, P, P]) => `M${px(a[0])} ${px(a[1])}Q${px(c[0])} ${
 export type Palco = ReturnType<typeof criarPalco>;
 export function criarPalco(avisa: (ids: string[]) => void) {
   const corpos = new Map<string, Corpo>(), mouse: P = [-1e4, -1e4];
-  let area: Caixa = { x: 0, y: 0, w: 0, h: 0 }, tela: Cena['tela'] = 'outra', tique = 0, antes = 0, raf = 0, relogio = 0, vivo = false, texto = '', vista: Vista | undefined;
+  /** `atras`: há uma janela, ou um card na tela inteira, na frente do quadro. */
+  let area: Caixa = { x: 0, y: 0, w: 0, h: 0 }, canto: Caixa | undefined, atras = false, tela: Cena['tela'] = 'outra', tique = 0, antes = 0, raf = 0, relogio = 0, vivo = false, texto = '', vista: Vista | undefined;
   const quadro = () => (tela === 'quadro' ? useQuadroAberto.getState().chave : undefined);
 
   function mostra(c: Corpo, x: Partial<Cara>) {
@@ -83,15 +90,15 @@ export function criarPalco(avisa: (ids: string[]) => void) {
   function saida(c: Corpo): { p: P; esc: number; quadro: boolean } | undefined {
     if (c.fase !== 'guardado') return { p: c.p!, esc: c.esc, quadro: doQuadro(c.d) && !c.v };
     if (c.d.em === 'aviso' && c.p) return { p: c.p, esc: c.esc, quadro: false };
-    const q = quadro(), l = lugarDe({ em: 'aviso' }, c.id, q, area), casa = l ?? (q ? lugarDe({ em: 'casa' }, c.id, q, area) : undefined), r = casa ?? lugarDe({ em: 'pilula' }, c.id, q, area);
+    const q = quadro(), l = lugarDe({ em: 'aviso' }, c.a, q, area), casa = l ?? (q ? lugarDe({ em: 'casa' }, c.a, q, area) : undefined), r = casa ?? lugarDe({ em: 'pilula' }, c.a, q, area);
     return r && { p: r.p, esc: r.esc, quadro: !l && !!casa };
   }
   /** Vai para `d`. Falso: esse lugar ainda não está na tela. */
   function vai(c: Corpo, d: Destino, t: number): boolean {
     const visivel = c.fase !== 'guardado', embaixo: Lugar = { p: [c.p?.[0] ?? 0, window.innerHeight + 46], esc: 1 };
-    const l = d.em === 'nada' ? embaixo : lugarDe(d, c.id, quadro(), area, c.i, c.n);
+    const l = d.em === 'nada' ? embaixo : lugarDe(d, c.a, quadro(), area, c.i, c.n);
     if (!l) return false;
-    const de = saida(c), mesmo = chaveDe(d) === chaveDe(c.d), fica = () => { c.d = d; c.l = l; c.p = l.p; c.esc = l.esc; return true; };
+    const de = saida(c), mesmo = chaveDe(d) === chaveDe(c.d), fica = () => { c.d = d; c.l = l; c.p = l.p; c.esc = l.esc; if (d.em === 'aviso') vaiAoAviso(c.id, false); return true; };
     if (!visivel) {
       // Entre o card e a pílula não há viagem: a pessoa só andou com o quadro. Até o aviso, só se ele sai de longe.
       if (d.em === 'casa' || d.em === 'pilula' || d.em === 'nada') return fica();
@@ -106,6 +113,8 @@ export function criarPalco(avisa: (ids: string[]) => void) {
     };
     c.d = d; c.l = l; c.fase = 'rolando'; c.fila = c.i; c.turma = c.n; c.apaga = 0; c.perdido = 0; c.fio = undefined;
     if (guarda(d)) { c.lado = 'd'; c.larg = ETIQUETA.toda; }
+    // Sai de trás de uma janela sem passar por cima dela; quem estava atrás de outra tela volta a aparecer já rolando.
+    c.pecas?.corpo.toggleAttribute('data-tapado', atras);
     saiDeCasa(c.id, true);
     if (d.em === 'aviso') vaiAoAviso(c.id, true);
     return true;
@@ -120,7 +129,7 @@ export function criarPalco(avisa: (ids: string[]) => void) {
   /** Chegou, ou fez outra coisa no mesmo lugar: conta o que fez e o elemento responde, uma vez por encostada. */
   function encosta(c: Corpo, t: number) {
     const p = c.a.passo;
-    if (p && p.at !== c.passo) { c.passo = p.at; c.lido = 0; mostra(c, { fala: p.texto }); }
+    if (p && p.at !== c.passo) { c.passo = p.at; c.lido = 0; mostra(c, { fala: falaCurta(p.texto) }); }
     if (c.d.em !== 'no' || c.d.vez === c.vez) return;
     c.vez = c.d.vez;
     if (c.l?.fora == null) { c.toqueEm = t; mostra(c, { toque: { vez: c.d.vez, fez: c.d.fez } }); }
@@ -134,23 +143,31 @@ export function criarPalco(avisa: (ids: string[]) => void) {
 
   /* ---------- Decidir ---------- */
   function pensa(t: number) {
-    const agora = Date.now(), q = quadro(), frente = !!q && quadroNaFrente(), viu = new Map<string, ReturnType<typeof veNo>>(), vao: { c: Corpo; d: Destino; ja: boolean }[] = [], filas = new Map<string, Corpo[]>();
-    area = areaLivre();
-    const ve = (no: string) => { if (!viu.has(no)) viu.set(no, veNo(q!, no, area)); return viu.get(no); };
+    const agora = Date.now(), q = quadro(), frente = !!q && quadroNaFrente(), cheia = telaCheia(), viu = new Map<string, ReturnType<typeof veNo>>(), vao: { c: Corpo; d: Destino; ja: boolean }[] = [], filas = new Map<string, Corpo[]>();
+    area = areaLivre(); canto = q ? cantoDe(area) : undefined; atras = !!q && !frente;
+    const senta = (no: string) => (q && ondeSenta(q, no)) ?? no;
+    const ve = (no: string) => { if (!viu.has(no)) viu.set(no, ondeSenta(q!, no) ? veNo(q!, no, area) : undefined); return viu.get(no); };
     // Primeiro, aonde cada um vai.
     for (const c of [...corpos.values()]) {
       if (!c.pecas) continue;
-      const casa = !!q && !!casaDe(c.id, area), aviso = !!avisoDe(c.id);
+      const casa = !!q && !!casaDe(c.id, area), chama = avisoDe(c.a);
+      c.avisoEm = !chama ? 0 : c.avisoEm || (jaSeVe(chama) ? t : 0);
+      const aviso = !!c.avisoEm && (!casa || t - c.avisoEm > FICOU), espera = !!chama && !aviso && (!!c.fim || c.a.pede != null);
       let d: Destino;
       if (c.fim) {
         if (c.fase === 'guardado') { tira(c.id); continue; }
         // A entrega dele já está no aviso: a pelúcia de lá espera ele chegar.
-        if (aviso) vaiAoAviso(c.id, true);
+        if (chama) vaiAoAviso(c.id, true);
         const festa = t - c.fim.at < (c.fim.humor ? (aviso ? FESTA / 2 : FESTA) : 0);
-        d = festa ? c.d : { em: aviso ? 'aviso' : casa ? 'casa' : lugarDe({ em: 'pilula' }, c.id, q, area) ? 'pilula' : 'nada' };
+        const para = aviso ? 'aviso' : casa ? 'casa' : lugarDe({ em: 'pilula' }, c.a, q, area) ? 'pilula' : 'nada';
+        d = festa || espera || (para === 'nada' && c.fim.humor && t - c.fim.at < FESTA + ESPERA_AVISO) ? c.d : { em: para };
+      } else if (espera) {
+        // O aviso acabou de nascer: ele só corre se o aviso ficar.
+        d = c.d;
+        if (c.fase !== 'guardado') vaiAoAviso(c.id, true);
       } else {
-        // Com uma janela na frente do quadro, ninguém sai andando atrás dela: quem já estava num elemento fica.
-        d = destino(c.a, { tela: tela === 'quadro' && !q ? 'outra' : tela, quadro: q, aviso, casa, ve: frente ? ve : (no) => (c.d.em === 'no' && c.d.no === no ? 'dentro' : undefined), espaco: (id) => veEspaco(id, area) }, agora);
+        // Com uma janela na frente do quadro, ninguém sai andando atrás dela: quem já estava num elemento fica. Com um card na tela inteira é outra tela: quem mostra ele é a pílula.
+        d = destino(c.a, { tela: tela === 'quadro' && (!q || cheia) ? 'outra' : tela, quadro: q, aviso, casa, onde: senta, ve: frente ? ve : (no) => (c.d.em === 'no' && c.d.no === no ? 'dentro' : undefined), espaco: (id) => veEspaco(id, area) }, agora);
       }
       const igual = chaveDe(d) === chaveDe(c.d), ja = !igual && (c.fase === 'guardado' || d.em === 'aviso' || (!c.v && t - c.chegou >= POUSA)), onde = igual || ja ? d : c.d;
       if (ja) c.desde = t;
@@ -169,14 +186,14 @@ export function criarPalco(avisa: (ids: string[]) => void) {
         // O mesmo lugar: pode ser outra encostada, ou o desenho do card que andou.
         if (d.em === 'no') c.d = d;
         if (c.fase === 'sentado') encosta(c, t);
-        else if (c.fase === 'guardado') { const l = lugarDe(d, c.id, q, area); if (l) { c.p = l.p; c.esc = l.esc; } }
+        else if (c.fase === 'guardado') { const l = lugarDe(d, c.a, q, area); if (l) { c.p = l.p; c.esc = l.esc; } }
       }
       mostra(c, { humor: humor(c, t), ...(c.cara.toque && t - c.toqueEm > 1500 ? { toque: undefined } : {}) });
-      if (c.fase === 'sentado' && c.l) c.pecas!.corpo.toggleAttribute('data-tapado', tapado(c.l, c.d));
+      if (c.fase !== 'guardado' && c.l) c.pecas!.corpo.toggleAttribute('data-tapado', c.fase === 'sentado' ? tapado(c.l, c.d) : atras);
     }
     // Por fim, para que lado cada um fala, olhando para todos de uma vez.
     const falam = [...corpos.values()].filter((c) => c.pecas && c.l && c.fase !== 'guardado' && !guarda(c.d) && !c.pecas.corpo.hasAttribute('data-tapado'));
-    arrumaFalas(falam.map(({ d, l }) => ({ p: l!.p, tam: TAM * l!.esc, limite: (d.em === 'espaco' && l!.caixa) || area, sobe: l!.fora == null ? undefined : 40 }))).forEach((f, i) => Object.assign(falam[i], f));
+    arrumaFalas(falam.map(({ d, l }) => ({ p: l!.p, tam: TAM * l!.esc, limite: (d.em === 'espaco' && l!.caixa) || area, sobe: l!.fora == null ? undefined : SOBE_NA_BEIRA }))).forEach((f, i) => Object.assign(falam[i], f));
   }
 
   /* ---------- Ler a tela ---------- */
@@ -189,17 +206,20 @@ export function criarPalco(avisa: (ids: string[]) => void) {
       c.fila = desliza(c.fila, c.i); c.turma = desliza(c.turma, c.n);
       // O elemento só é medido se ele, o quadro ou a fila mexeram; parado, basta conferir de vez em quando.
       const estilo = c.l?.el?.style.cssText ?? '';
-      if (!c.v && !andou && estilo === c.estilo && c.fila === c.i && c.turma === c.n && t - c.medido < TIQUE) continue;
-      const l = lugarDe(c.d, c.id, quadro(), area, c.fila, c.turma);
+      // Na lista de espaços é a página que rola: lá ele mede sempre.
+      if (!c.v && !andou && c.d.em !== 'espaco' && estilo === c.estilo && c.fila === c.i && c.turma === c.n && t - c.medido < TIQUE) continue;
+      const l = lugarDe(c.d, c.a, quadro(), area, c.fila, c.turma);
       c.medido = t;
       if (l) { c.l = l; c.estilo = l.el?.style.cssText ?? ''; c.perdido = 0; } else { c.perdido ||= t; if (!c.v && t - c.perdido > PERDIDO) c.apaga ||= t; }
     }
   }
 
   /* ---------- Escrever ---------- */
-  const poe = (e: HTMLElement, k: 'transform' | 'display' | 'visibility' | 'opacity' | 'zIndex' | 'width' | 'height', v: string) => { if (e.style[k] !== v) e.style[k] = v; };
+  const poe = (e: HTMLElement, k: 'transform' | 'display' | 'visibility' | 'opacity' | 'zIndex' | 'width' | 'height' | 'clipPath', v: string) => { if (e.style[k] !== v) e.style[k] = v; };
   const marca = (e: HTMLElement, k: string, v?: string) => { if (v == null) { if (k in e.dataset) delete e.dataset[k]; } else if (e.dataset[k] !== v) e.dataset[k] = v; };
   function desenhaFio(q: Pecas, v: Viagem, de: number, ate: number) {
+    // Sem o novelo à vista não há fio: ele nunca se desenha sozinho.
+    if ('tapado' in q.corpo.dataset) { q.fio.style.display = 'none'; return; }
     const d = linha(trecho(v.de, curva(v.de, v.ate), v.ate, de, ate));
     for (const x of q.fio.children) x.setAttribute('d', d);
     if (q.fio.style.display) q.fio.style.display = '';
@@ -272,11 +292,12 @@ export function criarPalco(avisa: (ids: string[]) => void) {
     marca(q.corpo, 'fora', fora == null ? undefined : ''); if (fora != null) poe(q.seta, 'transform', `rotate(${px(fora)}deg)`);
     // Dá licença: perto do ponteiro ele fica quase transparente, para nunca tapar o que a pessoa vai usar.
     const w = lendo ? c.larg + 6 : diz === 'nome' ? 96 : 0, dx = mouse[0] - x, dy = mouse[1] - y, lado = c.lado === 'd' ? dx : -dx;
-    q.corpo.toggleAttribute('data-licenca', !v && lado > -TAM * 0.7 && lado < TAM / 2 + w && dy > -TAM - 6 && dy < 16);
+    // Escolheu o elemento dele: a barra de ações abre bem ali.
+    q.corpo.toggleAttribute('data-licenca', !v && (!!l.el?.classList.contains('selected') || (lado > -TAM * 0.7 && lado < TAM / 2 + w && dy > -TAM - 6 && dy < 16)));
     // O elemento responde por cima dele, no lugar dele: se a pessoa anda com o quadro, a resposta anda junto.
-    const toca = !!c.cara.toque && !v && l.fora == null && !!l.caixa;
+    const toca = !!c.cara.toque && !v && l.fora == null && !!l.caixa && !('tapado' in q.corpo.dataset);
     poe(q.alvo, 'display', toca ? '' : 'none');
-    if (toca) { const b = l.caixa!; poe(q.alvo, 'transform', `translate(${px(b.x)}px, ${px(b.y)}px)`); poe(q.alvo, 'width', `${px(b.w)}px`); poe(q.alvo, 'height', `${px(b.h)}px`); }
+    if (toca) { const b = l.caixa!; poe(q.alvo, 'transform', `translate(${px(b.x)}px, ${px(b.y)}px)`); poe(q.alvo, 'width', `${px(b.w)}px`); poe(q.alvo, 'height', `${px(b.h)}px`); poe(q.alvo, 'clipPath', recorte(b, area, canto)); }
   }
 
   /* ---------- O laço ---------- */
@@ -319,9 +340,9 @@ export function criarPalco(avisa: (ids: string[]) => void) {
       let novo = false;
       for (const a of l) {
         const c = corpos.get(a.novelo);
-        if (c) { c.a = a; c.fim = undefined; continue; }
+        if (c) { if (c.a.raiz !== a.raiz) c.avisoEm = 0; c.a = a; c.fim = undefined; continue; }
         novo = true;
-        corpos.set(a.novelo, { id: a.novelo, a, cara: { humor: 'trabalhando', fala: '' }, fase: 'guardado', d: { em: 'nada' }, lado: 'd', larg: ETIQUETA.toda, esc: 1, i: 0, n: 1, desde: 0, fila: 0, turma: 1, chegou: 0, medido: 0, estilo: '', perdido: 0, apaga: 0, aquece: 0, vez: '', toqueEm: -1e9, passo: 0, lido: 0 });
+        corpos.set(a.novelo, { id: a.novelo, a, cara: { humor: 'trabalhando', fala: '' }, fase: 'guardado', d: { em: 'nada' }, lado: 'd', larg: ETIQUETA.toda, esc: 1, i: 0, n: 1, desde: 0, fila: 0, turma: 1, chegou: 0, medido: 0, estilo: '', perdido: 0, apaga: 0, aquece: 0, vez: '', toqueEm: -1e9, passo: 0, lido: 0, avisoEm: 0 });
       }
       for (const [id, c] of [...corpos]) {
         if (c.fim || l.some((a) => a.novelo === id)) continue;

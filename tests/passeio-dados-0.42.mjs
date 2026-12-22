@@ -2,8 +2,9 @@
 import { contratar } from '../src/data/novelos.ts';
 import { criarMutirao } from '../src/data/mutirao.ts';
 import {
-  alvoDaGravacao, alvoDaLeitura, arrumaFalas, assento, curva, destino, duracao, espalhar, FICA, juntarAlvo, MAX_NOS, PARADA, ponto, quemAnda, solta, trecho, voltasDaBola,
+  alvoDaGravacao, alvoDaLeitura, arrumaFalas, assento, curva, destino, duracao, espalhar, falaCurta, FICA, juntarAlvo, MAX_NOS, PARADA, ponto, quemAnda, recorte, solta, trecho, voltasDaBola,
 } from '../src/data/passeio.ts';
+import { ramos, temasDe } from '../src/data/ramos.ts';
 
 let n = 0, ruim = 0;
 const ok = (c, m) => { n++; if (!c) { ruim++; console.log('  ✗', m); } };
@@ -66,6 +67,16 @@ const fez = (at, alvo, texto = 'Fez algo') => ({ at, tipo: 'ferramenta', texto, 
   ok(pede.length === 1 && pede[0].pede === T0 + 2, 'e a pergunta para você vem antes de qualquer passo');
   const cinco = quemAnda(['a', 'b', 'c', 'd', 'e', 'f'].map((x, i) => trab(x, x, { inicio: T0 + i, passos: [fez(T0 + 10 + i, { quadro: 'eq', nos: ['a'], fez: 'leu' })] })), 4);
   igual(cinco.map((x) => x.novelo).sort(), ['c', 'd', 'e', 'f'], 'no máximo quatro: os que mexeram por último');
+  // Seis trabalham, cabem quatro: quem está andando guarda a vaga, senão um passo de fora mandaria alguém para casa no meio do caminho.
+  const seis = ['a', 'b', 'c', 'd', 'e', 'f'].map((x, i) => trab(x, x, { passos: [fez(T0 + 10 + i, { quadro: 'eq', nos: ['a'], fez: 'leu' })] })), nomes = (l) => l.map((x) => x.novelo).sort().join('');
+  ok(nomes(quemAnda(seis, 4, { a: true, b: true })) === 'abef', 'quem já está fora fica; as outras vagas são de quem mexeu por último');
+  ok(nomes(quemAnda(seis, 4, { a: true, b: true, c: true, d: true })) === 'abcd', 'com as quatro ocupadas, ninguém mais entra');
+  ok(nomes(quemAnda(seis, 4, { a: true, b: true, c: true, x: true })) === 'abc', 'quem acabou ainda está voltando para casa: a vaga dele só abre depois');
+  ok(nomes(quemAnda([...seis, trab('p', 'p', { status: 'esperando', pergunta: { texto: 'Posso?', ferramenta: 'x', em: T0 } })], 4, { a: true, b: true, c: true, d: true })) === 'bcdp', 'quem precisa de você passa na frente');
+  // O aviso fala da entrega inteira: numa turma, cada um sabe de que entrega faz parte.
+  const turma = [trab('r', 'l', { mutirao: m }), trab('t', 'z', { pai: 'r' }), trab('s', 'p', { pai: 't' })];
+  igual(quemAnda(turma).map((x) => [x.novelo, x.trabalho, x.raiz]).sort(), [['p', 's', 'r'], ['z', 't', 'r']], 'cada andante conhece o trabalho que a pessoa pediu');
+  igual(quemAnda([trab('1', 'z')])[0].raiz, '1', 'trabalho avulso: a raiz é ele mesmo');
   const novo = quemAnda([trab('1', 'z')]);
   ok(novo.length === 1 && !novo[0].passo && novo[0].quadro === 'eq', 'acabou de começar: anda, ainda sem lugar');
   // Trabalho salvo por uma versão antiga ou estragado: nunca derruba a tela.
@@ -87,6 +98,10 @@ const fez = (at, alvo, texto = 'Fez algo') => ({ at, tipo: 'ferramenta', texto, 
   igual(rota(a({ quadro: 'eq', nos: ['a', 'b', 'c'], fez: 'criou' })), ['a', 'b', 'c', 'c'], 'e quem criou também');
   igual(em(destino(leu3, cena(), T0 + PARADA * 3 + FICA.leu + 1)), 'casa', 'leu tudo: volta para casa pensar');
   igual(em(destino(leu3, cena({ casa: false }), T0 + 1e6)), roda[2], 'sem casa à vista: fica onde parou');
+  // Cards que a rolagem da fase escondeu: ele senta na fase, uma vez só, e diz que está nela.
+  const naFase = cena({ onde: (x) => (x === 'fora' ? x : 'fase') });
+  igual(rota(a({ quadro: 'eq', nos: ['a', 'b', 'c'], fez: 'mudou' }), naFase), ['fase', 'fase', 'fase', 'fase'], 'três cards escondidos na mesma fase são uma parada só');
+  igual(new Set([0, PARADA, PARADA * 2].map((t) => destino(a({ quadro: 'eq', nos: ['a', 'b', 'c'], fez: 'mudou' }), naFase, T0 + t).vez)).size, 1, 'e a fase responde uma vez, não três');
   const criou = a({ quadro: 'eq', nos: ['a'], fez: 'criou' });
   ok(FICA.fez > FICA.leu && em(destino(criou, cena(), T0 + PARADA + FICA.leu + 1)) === 'a', 'quem mudou algo fica mais tempo ao lado do que fez');
   igual(em(destino(criou, cena(), T0 + PARADA + FICA.fez + 1)), 'casa', 'e depois volta');
@@ -171,13 +186,43 @@ const fez = (at, alvo, texto = 'Fez algo') => ({ at, tipo: 'ferramenta', texto, 
   const fora = assento({ x: 2400, y: 300, w: 300, h: 160 }, area, 0, tam);
   ok(fora.p[0] <= area.x + area.w && fora.p[0] > 1500 && fora.fora != null && Math.abs(fora.fora) < 25, 'elemento à direita da tela: na beira direita, apontando para lá');
   const acima = assento({ x: 700, y: -900, w: 300, h: 160 }, area, 0, tam);
-  ok(acima.p[1] < 140 && acima.fora < -60 && acima.fora > -120, 'elemento acima: na beira de cima, apontando para cima');
+  ok(acima.p[1] <= area.y + 104 && acima.fora < -60 && acima.fora > -120, 'elemento acima: na beira de cima, apontando para cima');
+  // A fala (62 px, duas linhas) fica 14 px acima dos pés de quem está sentado e 40 px acima de quem espera na beira: nunca passa da barra de cima.
+  ok(acima.p[1] - 40 - 62 >= area.y, `na beira de cima a fala cabe inteira abaixo da barra (${acima.p[1]})`);
+  for (const y of [-200, 48, 60, 90, 130]) { const q = assento({ x: 400, y, w: 300, h: 600 }, area, 0, tam); ok(q.p[1] - 14 - 62 >= area.y, `elemento com o topo em ${y}: a fala não entra na barra de cima (${q.p[1]})`); }
   const fila = (e, n) => Array.from({ length: n }, (_, i) => assento(e, area, i, tam, n).p[0]), separados = (l) => l.every((x, i) => x >= area.x + tam / 2 && x <= area.x + area.w - tam / 2 && (!i || l[i - 1] - x > tam * 0.6));
   const estreito = fila({ x: 400, y: 300, w: 120, h: 80 }, 4);
   ok(separados(estreito), 'quatro num elemento estreito: nenhum em cima do outro, nenhum fora da tela');
   perto((estreito[0] + estreito[3]) / 2, 460, 'e a fila fica no meio dele', 1);
   ok(separados(fila({ x: -200, y: 300, w: 240, h: 80 }, 4)), 'elemento na beira esquerda: a fila inteira anda para dentro da tela');
   ok(separados(fila({ x: 1590, y: 300, w: 240, h: 80 }, 4)), 'na beira direita também');
+}
+
+/* ---------- O elemento responde só no pedaço que se vê ---------- */
+{
+  const area = { x: 6, y: 52, w: 1588, h: 832 }, canto = { x: 0, y: 760, w: 212, h: 190 }, nums = (s) => [...s.matchAll(/(-?[\d.]+)px (-?[\d.]+)px/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  igual(recorte({ x: 400, y: 300, w: 300, h: 160 }, area, canto), 'none', 'inteiro à vista: sem recorte');
+  const alto = nums(recorte({ x: 400, y: -100, w: 300, h: 1400 }, area));
+  igual(alto, [[-24, 152], [324, 152], [324, 984], [-24, 984]], 'maior que a tela: do fim da barra de cima até o começo das ferramentas');
+  const tapado = nums(recorte({ x: 100, y: 600, w: 300, h: 260 }, area, canto));
+  igual(tapado, [[-24, -24], [324, -24], [324, 284], [112, 284], [112, 160], [-24, 160]], 'em cima do minimapa: sem o canto dele');
+  const atras = nums(recorte({ x: 20, y: 790, w: 100, h: 60 }, area, canto));
+  ok(atras.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)) && Math.max(...atras.map((x) => x[1])) <= 84, 'inteiro atrás do minimapa: recorte válido');
+}
+
+/* ---------- Ramos ---------- */
+{
+  const s = [seta('1', 'a', 'b'), seta('2', 'b', 'c'), seta('3', 'c', 'b'), seta('4', 'x', 'x'), seta('5', 'd', 'e')], r = ramos(s, [{ id: 'a', fechado: true }, { id: 'd', fechado: false }, { id: 'z', fechado: true }]);
+  igual([r.abaixo, [...r.escondidos].sort()], [{ a: 2, d: 1 }, ['b', 'c']], 'ramo fechado esconde tudo abaixo dele, mesmo com volta; aberto só conta');
+  igual(temasDe([{ id: 'a', type: 'card', data: { collapsed: true } }, { id: 'b', type: 'hub', data: {} }, { id: 'c', type: 'note', data: { collapsed: true } }]), [{ id: 'a', fechado: true }, { id: 'b', fechado: false }], 'só cartões e centros são temas');
+}
+
+/* ---------- O que fala ---------- */
+{
+  igual(falaCurta('Leu 4 elementos'), 'Leu 4 elementos', 'frase curta: inteira');
+  const longa = falaCurta('Editou 8 elementos; "Padaria da Ana" foi para Proposta enviada; "Oficina do Beto" foi para Proposta enviada; "Loja" foi para Fechado');
+  ok(longa.length <= 90 && longa.endsWith('…') && !/[\s,;:.]…$/.test(longa), `frase longa: uma palavra inteira e reticências (${longa})`);
+  ok(falaCurta('a'.repeat(300)).length <= 90, 'uma palavra enorme também é cortada');
 }
 
 /* ---------- Para que lado cada um fala ---------- */

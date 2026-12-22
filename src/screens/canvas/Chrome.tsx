@@ -232,7 +232,7 @@ export function Inspector({ node, phase, space, flowIn, flowOut, materials, onCl
   const attached = new Set(d.attachments.map((a) => a.ref));
   const free = materials.filter((m) => !attached.has(m.id));
   return (
-    <aside className="float pop cv-float" style={{ right: 12, top: 60, width: 288, maxHeight: 'calc(100vh - 140px)', overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <aside className="float pop cv-float cv-inspetor" style={{ right: 12, top: 60, width: 288, maxHeight: 'calc(100vh - 140px)', overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="tag step mono"><Icon name="step" size={12} />ETAPA {d.n}</span>
         <button className="btn g i" aria-label="Fechar inspetor" onClick={onClose}><Icon name="x" /></button>

@@ -13,14 +13,15 @@ import type { Alvo, Novelo } from '../../data/novelos';
 import { quemAnda, type Cena } from '../../data/passeio';
 import { criarPalco, type Cara, type Palco } from './ator';
 import { TAM } from './cena';
+import { usePasseio } from './loja';
 import '../../styles/passeio.css';
 
 const telaDe = (rota: string, busca: string): Cena['tela'] => (rota === '/' ? 'espacos' : rota === '/novelos' ? 'novelos' : rota.startsWith('/espacos/') && (new URLSearchParams(busca).get('view') ?? 'mapa') === 'mapa' ? 'quadro' : 'outra');
 
 export default function Passeio() {
-  const trabalhos = useTrama((s) => s.trabalhos), novelos = useTrama((s) => s.novelos), leve = useModoLeve((s) => s.leve), { pathname, search } = useLocation();
+  const trabalhos = useTrama((s) => s.trabalhos), novelos = useTrama((s) => s.novelos), leve = useModoLeve((s) => s.leve), fora = usePasseio((s) => s.fora), { pathname, search } = useLocation();
   const [ids, setIds] = useState<string[]>([]), [palco] = useState(() => criarPalco(setIds)), tela = telaDe(pathname, search);
-  const andam = useMemo(() => quemAnda(trabalhos, leve ? 2 : 4), [trabalhos, leve]);
+  const andam = useMemo(() => quemAnda(trabalhos, leve ? 2 : 4, fora), [trabalhos, leve, fora]);
   useEffect(() => palco.liga(), [palco]);
   useEffect(() => palco.abriu(tela), [palco, tela]);
   useEffect(() => palco.dados(andam, useTrama.getState().trabalhos), [palco, andam]);
