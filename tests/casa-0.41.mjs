@@ -175,6 +175,14 @@ const PARTE = {
     await toca(2, 2); await toca(8, 6); await p.waitForTimeout(250); t('celular: dois toques fazem um cômodo', (await conta(p, '.cp-amb')) === 1);
     const v = await p.locator('.cs-puxa b').innerText(); t('celular: o valor fica à vista', /R\$\s[1-9]/.test(v), v);
     await ferr(p, 'Porta'); await toca(5, 6); t('celular: toque põe a porta', (await conta(p, '.cp-abg')) === 1); await p.screenshot({ path: `${out}/casa-cel-planta.png` });
+    // esticar a parede com o dedo, e afastar com dois dedos
+    await ferr(p, 'Selecionar'); await p.waitForTimeout(150); const dedo = await p.context().newCDPSession(p), toque = (type, ...pts) => dedo.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, id) => ({ x: q.x, y: q.y, id })) });
+    const custo = async () => Number((await p.locator('.cs-puxa b').innerText()).replace(/[^\d]/g, '')), c0 = await custo(), de = await px(p, 8, 4.8), ate = await px(p, 9.5, 4.8);
+    await toque('touchStart', de); for (let i = 1; i <= 6; i++) { await toque('touchMove', { x: de.x + ((ate.x - de.x) * i) / 6, y: de.y }); await p.waitForTimeout(30); } await toque('touchEnd'); await p.waitForTimeout(300);
+    t('celular: esticar a parede com o dedo muda o valor', (await custo()) > c0 * 1.1, [c0, await custo()]);
+    const k = () => p.evaluate(() => Number([...document.querySelector('.cs-svg').children].find((e) => e.hasAttribute('transform')).getAttribute('transform').match(/-?[\d.]+/g)[2])), k0 = await k(), m = await px(p, 4, 4), n0 = await conta(p, '.cp-amb'), c1 = await custo();
+    await toque('touchStart', { x: m.x - 90, y: m.y }, { x: m.x + 90, y: m.y }); for (let i = 1; i <= 6; i++) { await toque('touchMove', { x: m.x - 90 + i * 8, y: m.y }, { x: m.x + 90 - i * 8, y: m.y }); await p.waitForTimeout(30); } await toque('touchEnd'); await p.waitForTimeout(250);
+    t('celular: dois dedos dão zoom sem mexer na casa', (await k()) < k0 * 0.8 && (await conta(p, '.cp-amb')) === n0 && (await custo()) === c1, [k0, await k(), c1, await custo()]);
     await p.locator('.cs-puxa').tap(); await p.waitForTimeout(250); await p.screenshot({ path: `${out}/casa-cel-painel.png` });
     const larg = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); t('celular: nada sai para o lado', larg[0] <= larg[1], larg);
     await p.close();
