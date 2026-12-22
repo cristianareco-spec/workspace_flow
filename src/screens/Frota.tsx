@@ -10,6 +10,7 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/r
 import { PageHeader, Shell } from '../components/Shell';
 import { Icon } from '../components/ui';
 import { Carregando, Estado } from '../components/MarcaMotion';
+import { Tramando } from '../components/Tramando';
 import { LINK_DOWNLOAD } from '../components/Compartilhar';
 import { contar, porColuna } from '../data/frota';
 import { useFrotaIA } from '../data/frotaIA';
@@ -38,10 +39,13 @@ export default function Frota() {
   const propostas = useFrotaIA((s) => s.propostas), { limpar, dispensar } = useFrotaIA.getState();
   const aberta = lista.find((t) => t.id === params.get('tarefa'));
   const abrir = useCallback((id: string | null, arquivo?: string) => setParams(id ? { tarefa: id, ...(arquivo ? { arquivo } : {}) } : {}, { replace: true }), [setParams]);
+  // no Workspace, por dentro de uma tarefa ou de um projeto (o botão voltar do sistema também volta)
+  const irPara = useCallback((dentro: string) => setParams(dentro ? { dentro } : {}), [setParams]);
+  const esquecer = useCallback(() => setParams((p) => { p.delete('tarefa'); p.delete('arquivo'); return p; }, { replace: true }), [setParams]);
   const criar = useCallback((r?: Rascunho) => setNova(r ?? { root: '', pedido: '', agente: 'claude' }), []);
   const trocar = (m: Modo) => { setModo(m); try { localStorage.setItem(MODO, m); } catch { /* sem armazenamento */ } };
   useEffect(() => { if (lida && frotaReal) limpar(lista.map((t) => t.id)); }, [lista, lida, limpar]);
-  const teia = modo === 'workspace' && lida && (lista.length > 0 || propostas.length > 0);
+  const teia = modo === 'workspace' && lida;
   const c = contar(lista, agora);
   const variosProjetos = new Set(lista.map((t) => t.raiz)).size > 1;
   const resumo = [
@@ -68,7 +72,7 @@ export default function Frota() {
           {LINK_DOWNLOAD && <a className="btn sm" href={LINK_DOWNLOAD} target="_blank" rel="noreferrer"><Icon name="download" size={13} />Baixar o app</a>}
         </div>}
         {!lida ? <Carregando texto="Abrindo a frota" /> : teia ? (
-          <Suspense fallback={<Carregando texto="Abrindo a teia" />}><Workspace lista={lista} agora={agora} aberta={aberta?.id ?? ''} projeto={aberta?.raiz ?? ''} abrir={abrir} nova={criar} /></Suspense>
+          <Suspense fallback={<Tramando texto="Tramando" />}><Workspace lista={lista} agora={agora} aberta={aberta?.id ?? ''} arquivo={params.get('arquivo') ?? ''} dentro={params.get('dentro') ?? ''} irPara={irPara} esquecer={esquecer} nova={criar} /></Suspense>
         ) : lista.length === 0 && propostas.length === 0 ? (
           <div className="fr-vazio"><Estado tipo="vazio" titulo="Nenhuma tarefa ainda." texto="Descreva o que você quer no projeto. Dá para ter vários agentes trabalhando ao mesmo tempo, sem um atrapalhar o outro." acao={<button className="btn p" onClick={() => criar()}><Icon name="plus" size={14} />Criar a primeira tarefa</button>} /></div>
         ) : (<>
@@ -94,7 +98,7 @@ export default function Frota() {
           </LayoutGroup>
         </>)}
       </div>
-      <AnimatePresence>{aberta && <PainelTarefa key={aberta.id} t={aberta} agora={agora} arquivo={params.get('arquivo') ?? ''} onFechar={() => abrir(null)} />}</AnimatePresence>
+      <AnimatePresence>{aberta && !teia && <PainelTarefa key={aberta.id} t={aberta} agora={agora} arquivo={params.get('arquivo') ?? ''} onFechar={() => abrir(null)} />}</AnimatePresence>
       <AnimatePresence>{nova && <NovaTarefa key="nova" inicial={nova} onFechar={() => { setNova(null); if (projeto) setParams({}, { replace: true }); }} onCriada={(id) => { if (nova.proposta) dispensar(nova.proposta); setNova(null); abrir(id); }} />}</AnimatePresence>
     </Shell>
   );

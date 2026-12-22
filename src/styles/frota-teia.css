@@ -3,7 +3,7 @@
 .fr-pg.teia { display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); align-items: center; gap: 0 24px; padding: 0; }
 .fr-pg.teia .fr-topo { padding: 0 0 12px 32px; }
 .fr-pg.teia .fr-exemplo { justify-self: end; margin: 0 32px 12px 0; padding: 4px 6px 4px 12px; font-size: 12.5px; flex-wrap: nowrap; white-space: nowrap; }
-.fr-ws { grid-column: 1 / -1; align-self: stretch; position: relative; min-width: 0; min-height: 0; border-top: 1px solid var(--border); background: var(--canvas, var(--bg)); overflow: hidden; }
+.fr-ws { position: relative; min-width: 0; min-height: 0; background: var(--canvas); overflow: hidden; }
 .fr-ws .react-flow__node { cursor: default; }
 .tt-no { transition: opacity var(--t-click) var(--ease); }
 .tt-no.apagado { opacity: .45; }
@@ -18,7 +18,7 @@
 .tt-projeto li { display: flex; align-items: center; gap: 7px; }
 .tt-projeto li i, .tt-ir i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--k, var(--text-3)); }
 .tt-projeto b { color: var(--text); font-variant-numeric: tabular-nums; }
-.tt-projeto .btn { align-self: flex-start; }
+.tt-projeto .fr-botoes { flex-direction: column; align-items: stretch; gap: 6px; } .tt-projeto .btn { justify-content: flex-start; }
 .tt-tarefa { width: 288px; }
 .tt-tarefa .fr-cartao { box-shadow: var(--e1); }
 
@@ -38,30 +38,89 @@
 .tt-resto { border-color: transparent; background: none; }
 .tt-resto > button { min-height: 28px; color: var(--text-3); }
 
+/* Fios: o desenho diz em que pé está. Frouxo = ligado e parado; uma luz por ação do agente; parado no meio = espera
+   você; arrebentado = erro; costurado = já no projeto. A cor só reforça. */
 .tt-fio { --f: var(--line); transition: opacity var(--t-click) var(--ease); }
-.tt-fio.apagado { opacity: .22; }
-.tt-fio path { fill: none; stroke: var(--f); stroke-width: 1.5; }
+.tt-fio.apagado, .tt-no-fio.apagado { opacity: .2; }
+.tt-fio path { fill: none; stroke: var(--f); stroke-width: calc(1.6px * var(--e, 1)); } /* --e compensa o zoom: de longe o fio não some */
+.tt-fio.j-corre { --f: var(--text-2); }
+.tt-fio.j-corre .tt-linha { animation: tt-respira 2.6s ease-in-out infinite; }
 .tt-fio.j-espera, .tt-fio.j-disputa { --f: var(--warn-fill); }
 .tt-fio.j-erro { --f: var(--crit); }
 .tt-fio.j-feito { --f: var(--ok); }
-.tt-fio.j-revisar { --f: var(--text-2); }
-.tt-fio.j-parado .tt-linha { stroke-dasharray: 5 6; }
+.tt-fio.j-revisar, .tt-fio.j-passou { --f: var(--text-2); }
+.tt-fio.j-usa .tt-linha { stroke-width: calc((var(--peso, 1) * 1px + .25px) * var(--e, 1)); }
+.tt-fio.j-toque.vivo { --f: var(--text-3); }
+.tt-fio.j-disputa .tt-outro { opacity: .5; }
 .tt-fio.j-proposta .tt-linha { stroke-dasharray: 2 6; stroke-linecap: round; stroke: var(--text-3); }
-.tt-fio .tt-tece { stroke: var(--text); stroke-width: 2; stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: tt-tece 3.2s linear infinite; }
-.tt-fio .tt-ponto, .tt-fio .tt-pulso { fill: var(--brand); offset-rotate: 0deg; }
-.tt-fio .tt-ponto { animation: tt-anda 3.2s linear infinite; }
-.tt-fio .tt-passa { stroke-width: 2.5; stroke: var(--text-2); stroke-linecap: round; stroke-dasharray: 1 11; animation: tt-passa .9s linear infinite; }
-.tt-fio.j-disputa .tt-passa { stroke: var(--warn-fill); }
-.tt-fio .tt-pulso { opacity: 0; animation: tt-pulso .9s var(--ease) 1; }
-@keyframes tt-tece { 0% { stroke-dashoffset: 1; } 72%, 86% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
-@keyframes tt-anda { 0% { offset-distance: 0%; opacity: 1; } 72%, 86% { offset-distance: 100%; opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
-@keyframes tt-passa { to { stroke-dashoffset: -12; } }
-@keyframes tt-pulso { 0% { offset-distance: 0%; opacity: 1; } 85% { offset-distance: 100%; opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+.tt-fio.j-erro .tt-linha { stroke-width: calc(2px * var(--e, 1)); } /* o tamanho do vão vem de vaoNoMeio */
+.tt-fio.j-remendo { --f: var(--text-2); }
+.tt-fio.longe { opacity: .45; } .tt-fio.longe.apagado { opacity: .12; }
+.tt-fio .tt-pontas path { stroke-width: 1.5; stroke-linecap: round; }
+.tt-fio.j-feito .tt-linha { stroke-width: calc(2.4px * var(--e, 1)); stroke-dasharray: 9 6; stroke-linecap: round; }
+/* A luz: um traço curto com o brilho da marca. Passa uma vez e some. */
+.tt-fio .tt-luz { stroke: var(--brand); stroke-width: calc(3.6px * var(--e, 1)); stroke-linecap: round; stroke-dasharray: 0 1; opacity: 0; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--brand) 70%, transparent)); animation: tt-luz 1.05s cubic-bezier(.4, 0, .3, 1) 1; }
+.tt-fio .tt-luz.volta { animation-direction: reverse; }
+.tt-fio .tt-luz.para { animation-name: tt-luz-para; animation-duration: .7s; }
+@keyframes tt-luz { 0% { stroke-dasharray: 0 1; stroke-dashoffset: 0; opacity: 0; } 10% { opacity: 1; } 45% { stroke-dasharray: .16 1; } 90% { opacity: 1; } 100% { stroke-dasharray: .02 1; stroke-dashoffset: -.98; opacity: 0; } }
+@keyframes tt-luz-para { 0% { stroke-dasharray: 0 1; stroke-dashoffset: 0; opacity: 0; } 15% { opacity: 1; } 80% { stroke-dasharray: .1 1; stroke-dashoffset: -.36; opacity: 1; } 100% { stroke-dasharray: .02 1; stroke-dashoffset: -.47; opacity: 0; } }
+@keyframes tt-respira { 50% { stroke-opacity: .45; } }
+/* O nó no fio: onde a pessoa resolve. */
+.tt-no-fio { position: absolute; top: 0; left: 0; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; pointer-events: all; transition: opacity var(--t-click) var(--ease); }
+.tt-no-fio:disabled { cursor: default; }
+.tt-no-fio.erro { width: 22px; height: 22px; background: var(--crit); color: #fff; box-shadow: 0 0 0 3px var(--canvas); }
+[data-theme="dark"] .tt-no-fio.erro { color: #18060B; }
+.tt-no-fio.erro:not(:disabled):hover { box-shadow: 0 0 0 3px var(--canvas), 0 0 0 7px var(--crit-bg); }
+.tt-no-fio.espera i { width: 11px; height: 11px; border-radius: 50%; background: var(--warn-fill); box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn-fill) 55%, transparent); animation: tt-chama 1.6s ease-out infinite; }
+@keyframes tt-chama { 70%, 100% { box-shadow: 0 0 0 11px transparent; } }
+
+/* A entrada: o fio sai do projeto e o cartão abre quando ele chega. */
+.tt-no.antes { opacity: 0; }
+.tt-no.nasce > * { animation: tt-abre .42s cubic-bezier(.2, .9, .25, 1.06) var(--d, 0ms) both; }
+.tt-fio.nasce .tt-corpo { animation: tt-surge .25s linear calc(var(--d, 0ms) + 470ms) both; }
+.tt-fio .tt-nasce { stroke: var(--text-2); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: tt-estica .56s cubic-bezier(.3, 0, .2, 1) var(--d, 0ms) both, tt-some .3s linear calc(var(--d, 0ms) + 560ms) forwards; }
+@keyframes tt-abre { from { opacity: 0; transform: scale(.82); } }
+@keyframes tt-surge { from { opacity: 0; } }
+@keyframes tt-some { to { opacity: 0; } }
+@keyframes tt-estica { 0% { stroke-dashoffset: 1; opacity: 0; } 5% { opacity: 1; } 100% { stroke-dashoffset: 0; } }
+/* Com os cartões mudando de lugar, os botões de decisão esperam: ninguém aprova o que passou por baixo do cursor. */
+.fr-ws.mexendo .fr-perm button, .fr-ws.mexendo .fr-botoes .btn { pointer-events: none; }
+
+/* Três jeitos de abrir, na beira do cartão. */
+.tem-barra { position: relative; }
+.tt-barra { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.tt-barra button { display: grid; place-items: center; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--text-2); cursor: pointer; }
+.tt-barra button:hover { background: var(--hover); color: var(--text); }
+.tem-barra > .tt-barra { position: absolute; top: -16px; right: 10px; z-index: 3; box-shadow: var(--e2); opacity: 0; transform: translateY(4px); transition: opacity var(--t-click) var(--ease), transform var(--t-click) var(--ease); }
+.tem-barra:hover > .tt-barra, .tem-barra:focus-within > .tt-barra { opacity: 1; transform: none; }
+.fr-ph-t .tt-barra { flex: none; }
+@media (hover: none) { .tem-barra > .tt-barra { opacity: 1; transform: none; } }
+.tt-aberto { display: flex; flex-direction: column; border: 1px solid var(--border-2, var(--border)); border-radius: 16px; background: var(--surface); box-shadow: var(--e3); overflow: hidden; animation: tt-cresce .3s cubic-bezier(.2, .9, .25, 1.02); }
+@keyframes tt-cresce { from { opacity: 0; transform: scale(.9); } }
+.os-win32 .tt-aberto .fr-ph, .os-linux .tt-aberto .fr-ph, .tt-aberto .fr-ph { padding: 14px 16px 10px; cursor: grab; }
+.tt-aberto .fr-corpo { padding: 14px 16px; gap: 16px; cursor: auto; user-select: text; }
+.tt-aberto .fr-rodape { padding: 10px 16px; }
+.tt-aberto .fr-ph h2 { font-size: 16px; line-height: 22px; }
+
+.fr-area { grid-column: 1 / -1; align-self: stretch; position: relative; min-width: 0; min-height: 0; border-top: 1px solid var(--border); background: var(--canvas); overflow: hidden; }
+.fr-cena { position: absolute; inset: 0; }
+.fr-cena > .fr-ws { position: absolute; inset: 0; border-top: 0; }
+.fr-ws.fr-vazio { display: grid; place-items: center; }
+.tt-onde { top: 14px; left: 16px; display: flex; align-items: center; gap: 2px; max-width: min(560px, calc(100% - 32px)); min-height: 38px; padding: 3px 5px; border-radius: 12px; font-size: 13px; }
+.tt-onde > i { color: var(--text-3); font-style: normal; }
+.tt-onde > b { padding: 0 8px; font-weight: 600; }
+.tt-onde .btn { flex: none; max-width: 220px; }
+.tt-proj { position: relative; }
+.tt-menu { position: absolute; top: calc(100% + 8px); left: -4px; min-width: 240px; max-width: 360px; max-height: 320px; overflow: auto; padding: 5px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--e3); }
+.tt-menu button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: 13px var(--font); text-align: left; cursor: pointer; }
+.tt-menu button:hover:not(:disabled) { background: var(--hover); } .tt-menu button:disabled { color: var(--text-3); cursor: default; }
+.tt-menu svg { flex: none; color: var(--text-2); }
 
 .tt-zoom { left: 16px; bottom: 16px; padding: 4px; border-radius: 12px; gap: 2px; }
 .tt-zoom .mono { width: 42px; text-align: center; }
-.tt-ir { top: 14px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 99px; color: var(--text); font: 500 13px var(--font); cursor: pointer; white-space: nowrap; --k: var(--warn-fill); }
+.tt-ir { top: 14px; right: 16px; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 99px; color: var(--text); font: 500 13px var(--font); cursor: pointer; white-space: nowrap; --k: var(--warn-fill); }
 .tt-ir:hover { background: var(--hover); }
+.fr-comando .fr-dica { margin: 0; }
 .fr-comando { left: 50%; bottom: 16px; transform: translateX(-50%); width: min(620px, calc(100% - 460px)); min-width: min(440px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; }
 .fr-comando:focus-within { border-color: var(--accent); }
 .fr-comando textarea { width: 100%; min-height: 24px; max-height: 132px; padding: 2px 4px; border: 0; outline: 0; background: none; color: var(--text); font: 14px/20px var(--font); resize: none; }
@@ -73,14 +132,8 @@
 body:has(.fr-comando) .toast.notice { bottom: 122px; }
 @media (max-width: 1180px) { .fr-comando { bottom: 68px; width: min(620px, calc(100% - 32px)); } body:has(.fr-comando) .toast.notice { bottom: 174px; } }
 @media (max-width: 640px) { .fr-comando-pe .seg span { display: none; } }
-/* sem movimento (sistema ou modo leve), o fio de quem trabalha fica inteiro, com o ponto na chegada */
-html.leve .tt-fio .tt-tece { stroke-dasharray: none; }
-html.leve .tt-fio .tt-ponto { offset-distance: 100%; }
-@media (prefers-reduced-motion: reduce) {
-  .tt-fio .tt-tece { animation: none; stroke-dasharray: none; }
-  .tt-fio .tt-ponto { animation: none; offset-distance: 100%; }
-  .tt-fio .tt-passa, .tt-fio .tt-pulso, .tt-arq.vivo .tt-nome b::after { animation: none; }
-}
+/* Sem movimento (sistema ou modo leve): nada anda, mas o desenho do fio continua dizendo em que pé está. */
+@media (prefers-reduced-motion: reduce) { .fr-area *, .fr-area *::after { animation: none !important; } .tem-barra > .tt-barra { transition: none; } }
 @media (max-width: 1100px) { .fr-pg.teia { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); } .fr-pg.teia .fr-topo { padding-right: 32px; } .fr-pg.teia .fr-exemplo { justify-self: stretch; margin-left: 32px; white-space: normal; } }
 /* Celular: o cabeçalho fica só com os ícones e o aviso quebra em linhas. */
 @media (max-width: 640px) {

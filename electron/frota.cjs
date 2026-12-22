@@ -35,11 +35,12 @@ const real = (p) => { try { return fs.realpathSync(p); } catch { return path.res
 /**
  * Motor, sem Electron (testado em tests/frota-motor-0.41.cjs).
  * - achar(agente): caminho do programa ou null
+ * - largar(pasta): a cópia vai ser apagada, os terminais que a pessoa abriu nela fecham
  * - aoEsquecer(chave): a tarefa saiu do quadro, o histórico do terminal pode ser apagado
  * - abrir(chave, { file, args, cwd, env, aoSair, aoTexto }): abre num terminal e devolve { write, kill }
  * - confirmar({ titulo, detalhe, botao }): pergunta numa janela do sistema
  */
-function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, aoEsquecer = () => {}, env = () => process.env, mensageiro = {}, win = process.platform === 'win32', agora = Date.now }) {
+function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar = () => {}, aoEsquecer = () => {}, env = () => process.env, mensageiro = {}, win = process.platform === 'win32', agora = Date.now }) {
   const PASTA = path.join(DATA, 'frota'), ARQ = path.join(DATA, 'frota.json'), CONFIG = path.join(PASTA, 'config'), VAZIO = path.join(PASTA, 'sem-ganchos');
   const tarefas = new Map(); // id -> fatos (o que vai para o disco)
   const vivos = new Map(); // id -> { term, passe, tela, fim }
@@ -440,6 +441,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, aoEsque
   async function apagarCopia(t, forcar) {
     const dentro = path.relative(real(PASTA), real(t.copia));
     if (dentro && !dentro.startsWith('..') && !path.isAbsolute(dentro) && dentro.split(path.sep).length === 2 && fs.existsSync(t.copia)) {
+      largar(t.copia);
       for (let i = 0; i < 6; i++) {
         try { await git(t.root, ['worktree', 'remove', ...(forcar ? ['--force'] : []), t.copia]); break; } catch (err) {
           // sem a pasta no registro do Git (ou meio apagada): remove direto, sem seguir atalhos para fora
@@ -553,7 +555,7 @@ function setup({ getMain, DATA, terminal, ensure }) {
   const frota = criarFrota({
     DATA, env: envComPath,
     achar: (a) => acharPrograma(a, a === 'claude' ? [path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local')] : []),
-    abrir: terminal.abrir, aoEsquecer: terminal.esquecer,
+    abrir: terminal.abrir, aoEsquecer: terminal.esquecer, largar: terminal.fecharEm,
     confirmar: async ({ titulo, detalhe, botao, perigo }) => (await dialog.showMessageBox(getMain(), { type: perigo ? 'warning' : 'question', buttons: [botao, 'Cancelar'], defaultId: perigo ? 1 : 0, cancelId: 1, title: 'Frota do trama', message: titulo, detail: detalhe })).response === 0,
     aoMudar: (l) => { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send('frota:mudou', l); },
   });

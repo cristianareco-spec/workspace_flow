@@ -1,8 +1,11 @@
-/** Detalhe de uma tarefa da frota: resumo com as decisões, o que mudou e o terminal do agente. */
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+/**
+ * Uma tarefa aberta: resumo com as decisões, o que mudou e o terminal do agente. É o mesmo conteúdo no painel do
+ * quadro, no cartão aberto dentro do Workspace e na janela solta.
+ */
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { desktop, type ArquivoFrota, type TarefaFrota } from '../../platform';
-import { linhasDoDiff, situacao, tempoCurto } from '../../data/frota';
+import { diffExemplo, linhasDoDiff, situacao, tempoCurto } from '../../data/frota';
 import { fraseDoErro } from '../../data/voz';
 import { AGENTES } from '../../screens/canvas/agentesInfo';
 import { Icon } from '../ui';
@@ -14,30 +17,41 @@ import { abrirPasta, acertar, continuar, descartar, juntar, mandar, parar } from
 const XTerm = lazy(() => import('../../screens/canvas/DevLive').then((m) => ({ default: m.XTerm })));
 type Aba = 'resumo' | 'mudancas' | 'terminal';
 
-/** `arquivo`: já abre nas mudanças dele ('*' = na lista). */
+/** No Workspace, o arquivo também abre sozinho, numa janela. No quadro não há janelas. */
+export const AbrirArquivo = createContext<((t: TarefaFrota, arquivo: string) => void) | null>(null);
+
+/** Painel lateral do quadro. */
 export function PainelTarefa({ t, agora, arquivo = '', onFechar }: { t: TarefaFrota; agora: number; arquivo?: string; onFechar: () => void }) {
+  const reduce = useReducedMotion(), caixa = useRef<HTMLElement>(null);
+  useEffect(() => { caixa.current?.focus(); }, []);
+  return (
+    <motion.aside ref={caixa} tabIndex={-1} className="fr-painel" role="dialog" aria-label={`Tarefa: ${t.titulo}`} initial={reduce ? false : { x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={reduce ? { opacity: 0 } : { x: 40, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 40 }}
+      onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host')) onFechar(); }}>
+      <TarefaAberta t={t} agora={agora} arquivo={arquivo} ferramentas={<button className="btn g i" onClick={onFechar} aria-label="Fechar"><Icon name="x" size={15} /></button>} />
+    </motion.aside>
+  );
+}
+
+/** `arquivo`: já abre nas mudanças dele ('*' = na lista). `semTitulo`: a janela já mostra o nome na barra dela. */
+export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }: { t: TarefaFrota; agora: number; arquivo?: string; ferramentas?: React.ReactNode; semTitulo?: boolean }) {
   const s = situacao(t, agora);
-  const reduce = useReducedMotion();
   const precisaTerminal = s.id === 'pergunta' || s.id === 'confianca' || s.id === 'sem_sinal';
   const [aba, setAba] = useState<Aba>(arquivo ? 'mudancas' : precisaTerminal ? 'terminal' : 'resumo');
   const [indo, setIndo] = useState(false);
-  const caixa = useRef<HTMLElement>(null);
   useEffect(() => { if (arquivo) setAba('mudancas'); else if (precisaTerminal) setAba('terminal'); }, [precisaTerminal, arquivo]);
-  useEffect(() => { caixa.current?.focus(); }, []);
   const fazer = async (fn: (t: TarefaFrota) => Promise<unknown>) => { setIndo(true); await fn(t); setIndo(false); };
   const trava = indo || !!t.exemplo;
   const abas: [Aba, string][] = [['resumo', 'Resumo'], ['mudancas', t.mudou.arquivos ? `Mudanças (${t.mudou.arquivos})` : 'Mudanças'], ...(t.juntada || t.exemplo ? [] : [['terminal', 'Terminal'] as [Aba, string]])];
   const vista = abas.some(([a]) => a === aba) ? aba : 'resumo';
   const trabalhando = t.viva && !s.precisa;
   return (
-    <motion.aside ref={caixa} tabIndex={-1} className={`fr-painel${vista === 'terminal' ? ' largo' : ''}`} role="dialog" aria-label={`Tarefa: ${t.titulo}`} initial={reduce ? false : { x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={reduce ? { opacity: 0 } : { x: 40, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 40 }}
-      onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host')) onFechar(); }}>
+    <>
       <header className="fr-ph">
-        <div className="fr-ph-t"><h2>{t.titulo}</h2><button className="btn g i" onClick={onFechar} aria-label="Fechar"><Icon name="x" size={15} /></button></div>
+        {!semTitulo && <div className="fr-ph-t"><h2>{t.titulo}</h2>{ferramentas}</div>}
         <div className="fr-ph-i"><Sinal s={s} /><Mudou t={t} /></div>
         <div className="seg" role="tablist" aria-label="Partes da tarefa">{abas.map(([a, n]) => <button key={a} role="tab" aria-selected={vista === a} className={vista === a ? 'on' : ''} onClick={() => setAba(a)}>{n}</button>)}</div>
       </header>
-      {vista === 'resumo' && <div className="fr-corpo">
+      {vista === 'resumo' && <div className="fr-corpo nowheel">
         {s.id === 'permissao' && <section className="fr-decide"><h3>{AGENTES[t.agente].nome} pede para {t.permissao?.oque}</h3><Permissao t={t} /></section>}
         {s.id === 'conflito' && <section className="fr-decide"><h3>Bateu com outra mudança</h3><p>O projeto mudou nos mesmos lugares enquanto o agente trabalhava. Ele pode juntar as duas versões na cópia, e você revisa de novo.</p><ul className="fr-arqs-min">{t.conflito?.map((a) => <li key={a}><code>{a}</code></li>)}</ul><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(acertar)}>Pedir para o agente acertar</button></div></section>}
         {(s.id === 'parou' || s.id === 'falhou') && <section className="fr-decide"><h3>{s.texto}</h3><p>{s.nota ?? 'O agente fechou antes de terminar. O que ele já fez está guardado na cópia.'}</p><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(continuar)}><Icon name="play" size={13} />Continuar de onde parou</button></div></section>}
@@ -59,7 +73,7 @@ export function PainelTarefa({ t, agora, arquivo = '', onFechar }: { t: TarefaFr
         <div className="term-box fr-xterm"><Suspense fallback={null}><XTerm id={`frota-${t.id}`} fontSize={12.5} /></Suspense></div>
       </div>}
       {!t.exemplo && <Rodape t={t} trabalhando={trabalhando} revisar={s.id === 'revisar'} fala={!t.juntada && s.coluna === 'revisao'} indo={indo} fazer={fazer} />}
-    </motion.aside>
+    </>
   );
 }
 
@@ -85,13 +99,21 @@ function Rodape({ t, trabalhando, revisar, fala, indo, fazer }: { t: TarefaFrota
   );
 }
 
+/** As linhas que mudaram. `exemplo`: o arquivo da demonstração, que não existe de verdade. */
+export function Diff({ texto, exemplo }: { texto: string | null; exemplo?: string }) {
+  const x = exemplo ? diffExemplo(exemplo) : texto;
+  if (x == null) return <span>Abrindo…</span>;
+  return x ? <>{linhasDoDiff(x).map((l, i) => <span key={i} className={l.tipo}>{l.texto || ' '}</span>)}</> : <span>Este arquivo não é de texto.</span>;
+}
+
 function Mudancas({ t, inicial }: { t: TarefaFrota; inicial: string }) {
   const [l, setL] = useState<ArquivoFrota[] | null>(null);
   const [aberto, setAberto] = useState(inicial);
   useEffect(() => { if (inicial) setAberto(inicial); }, [inicial]);
   const [texto, setTexto] = useState<string | null>(null);
   const [erro, setErro] = useState('');
-  const chave = `${t.mudou.arquivos}-${t.mudou.mais}-${t.mudou.menos}-${t.juntada?.commit ?? ''}`;
+  const abrirSo = useContext(AbrirArquivo);
+  const chave = `${t.retrato ?? ''}-${t.juntada?.commit ?? ''}`;
   useEffect(() => {
     if (t.exemplo || !desktop?.frota) { setL(t.arquivos ?? []); return; }
     let vale = true;
@@ -105,14 +127,15 @@ function Mudancas({ t, inicial }: { t: TarefaFrota; inicial: string }) {
     return () => { vale = false; };
   }, [t.id, t.exemplo, aberto, chave]);
   return (
-    <div className="fr-corpo">
+    <div className="fr-corpo nowheel">
       {erro && <p className="fr-erro" role="alert">{erro}</p>}
       {t.exemplo ? <p className="fr-dica">No app para computador, tocar no arquivo mostra cada linha que mudou.</p> : l && !l.length && !erro ? <p className="fr-dica">Nenhum arquivo mudou até agora.</p> : null}
       <ul className="fr-arqs">
         {l?.map((a) => (
           <li key={a.arquivo}>
             <button aria-expanded={aberto === a.arquivo} onClick={() => setAberto(aberto === a.arquivo ? '' : a.arquivo)}><Icon name={aberto === a.arquivo ? 'chev-d' : 'chev-r'} size={13} /><code className="ell" title={a.arquivo}>{a.arquivo}</code>{a.novo && <span className="tag">novo</span>}<Linhas mais={a.mais} menos={a.menos} /></button>
-            {aberto === a.arquivo && <pre className="fr-diff" tabIndex={0}>{t.exemplo ? 'Exemplo: as linhas aparecem no app para computador.' : texto == null ? 'Abrindo…' : texto ? linhasDoDiff(texto).map((l, i) => <span key={i} className={l.tipo}>{l.texto || ' '}</span>) : 'Este arquivo não é de texto.'}</pre>}
+            {abrirSo && <button className="btn g i fr-so" onClick={() => abrirSo(t, a.arquivo)} aria-label={`Abrir ${a.arquivo} numa janela`} title="Abrir numa janela"><Icon name="open" size={13} /></button>}
+            {aberto === a.arquivo && <pre className="fr-diff nowheel" tabIndex={0}><Diff exemplo={t.exemplo ? a.arquivo : ''} texto={texto} /></pre>}
           </li>
         ))}
       </ul>

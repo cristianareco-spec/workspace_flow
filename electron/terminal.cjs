@@ -108,7 +108,7 @@ function linhaComAviso(aviso, cmd, ps) {
   return `printf '\\033[33m%s\\033[0m\\n' '${aviso.replace(/'/g, "'\\''")}'; ${cmd}`;
 }
 
-function setup({ getMain, DATA, copia }) {
+function setup({ getMain, DATA, copia, mexeu = () => {} }) {
   const LOGS = path.join(DATA, 'terminais');
   const sessions = new Map(); // id -> { p, buf, preset, cwd, alive, logQ, started }
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
@@ -179,6 +179,7 @@ function setup({ getMain, DATA, copia }) {
       // depois da falha a pessoa rodou outro comando e o servidor subiu: o card deixa de dizer "falhou"
       else if (s.failed && rodar.SUBIU.test(d)) { s.failed = false; send('term:fail', key, false); }
       if (!typed) setTimeout(typeCmd, 250);
+      if (daFrota) mexeu(daFrota); // o comando pode ter mudado arquivos da cópia: o trama conta de novo
     });
     setTimeout(typeCmd, 1500);
     p.onExit(({ exitCode }) => { s.alive = false; clearInterval(s.vigia); flushLog(key, s); send('term:exit', key, exitCode); });
@@ -271,9 +272,19 @@ function setup({ getMain, DATA, copia }) {
     fs.rm(path.join(LOGS, key + '.log'), { force: true }, () => {});
   }
 
+  /** A cópia de uma tarefa da frota vai ser apagada: fecha os terminais que a pessoa abriu dentro dela. */
+  function fecharEm(pasta) {
+    const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } }, base = real(pasta);
+    for (const s of sessions.values()) {
+      if (!s.alive || s.preset === 'frota') continue;
+      const r = path.relative(base, real(s.cwd));
+      if (r === '' || (!r.startsWith('..') && !path.isAbsolute(r))) try { s.p.kill(); } catch { /* já fechou */ }
+    }
+  }
+
   const killAll = () => { for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); if (s.alive) try { s.p.kill(); } catch { /* */ } } };
   app.on('will-quit', killAll); // e não "before-quit": ali a pessoa ainda pode escolher Voltar
-  return { abrir, esquecer };
+  return { abrir, esquecer, fecharEm };
 }
 
 module.exports = { setup, PRESETS, linhaAgente, linhaComAviso };

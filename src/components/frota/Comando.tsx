@@ -18,7 +18,7 @@ export function Comando({ lista, projeto, onAjustar, onCriada }: { lista: Tarefa
   const [root, setRoot] = useState(projeto || ultimo());
   const [indo, setIndo] = useState(false);
   const campo = useRef<HTMLTextAreaElement>(null);
-  const projetos = nomesDeProjeto([...new Map(lista.map((t) => [t.raiz, t.projeto])).entries()]);
+  const projetos = nomesDeProjeto([...new Map([...lista.map((t) => [t.raiz, t.projeto] as [string, string]), ...(projeto ? [[projeto, projeto.split(/[\\/]/).filter(Boolean).pop() ?? projeto] as [string, string]] : [])].reverse()).entries()].reverse());
   const certo = projetos.some(([r]) => r === root) ? root : projetos[0]?.[0] ?? '';
   useEffect(() => { if (projeto) setRoot(projeto); }, [projeto]);
   useEffect(() => { const c = campo.current; if (c) { c.style.height = 'auto'; c.style.height = `${Math.min(c.scrollHeight, 132)}px`; } }, [texto]);

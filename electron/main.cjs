@@ -391,7 +391,7 @@ require('./devmap.cjs').setup({ getMain: () => mainWin });
 let nuvem = null;
 const projeto = require('./projeto.cjs');
 const pastas = projeto.setup({ getMain: () => mainWin, userData: DATA, remoto: () => nuvem?.remoto, copias: () => frota });
-const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA, copia: (id) => frota.pasta(id) });
+const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA, copia: (id) => frota.pasta(id), mexeu: (id) => frota.tocou(id) });
 // Frota: vários agentes ao mesmo tempo, cada um na sua cópia do projeto (0.41).
 frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, ensure: pastas.ensure });
 // Sessões do Claude Code, Codex, Gemini, Cursor e Antigravity neste computador (só leitura, 0.29).

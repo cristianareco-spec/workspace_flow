@@ -129,7 +129,7 @@ export function TerminalBody({ id, d, onLive }: { id: string; d: DevData; onLive
         </select>
       )}
       <button className="term-dir" title={d.root || 'Escolher a pasta do projeto'} disabled={running} onClick={async () => { const r = await pickFolder(); if (r) update(id, { root: r }); }}>
-        <Icon name="folder" size={12} />{base(d.root) || 'Pasta'}
+        <Icon name="folder" size={12} />{d.root?.startsWith('frota:') ? 'Cópia do agente' : base(d.root) || 'Pasta'}
       </button>
       <span className="grow" />
       <button title="Diminuir letra" onClick={() => quiet({ fontSize: Math.max(9, fs - 1) })}>A−</button>

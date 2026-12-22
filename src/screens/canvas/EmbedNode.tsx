@@ -92,7 +92,7 @@ export function ServicePicker({ onPick, compact }: { onPick: (service: string, u
 }
 
 /** A página do serviço: <webview> no app; prévia em <iframe> no navegador. */
-function Frame({ url, onNav, live, big, partition, hold, onRodar }: { url: string; onNav?: (url: string, title: string) => void; live: boolean; big?: boolean; partition: string; hold?: { current: FrameEl | null }; onRodar?: () => string }) {
+export function Frame({ url, onNav, live, big, partition, hold, onRodar }: { url: string; onNav?: (url: string, title: string) => void; live: boolean; big?: boolean; partition: string; hold?: { current: FrameEl | null }; onRodar?: () => string }) {
   const [aviso, setAviso] = useState('');
   const ref = useRef<WebviewEl | null>(null);
   const keep = (el: HTMLElement | null) => { ref.current = el as WebviewEl | null; if (hold) hold.current = el as FrameEl | null; };

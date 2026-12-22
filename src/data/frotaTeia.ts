@@ -7,11 +7,11 @@ import type { ArquivoFrota, TarefaFrota } from '../platform';
 import type { PropostaFrota } from './frotaIA';
 import { situacao } from './frota.ts';
 
-export type Jeito = 'corre' | 'espera' | 'revisar' | 'erro' | 'parado' | 'feito' | 'proposta' | 'toque' | 'disputa';
-export type DadosFio = { jeito: Jeito; /** Fio em movimento: alguém trabalha nele agora. */ vivo?: boolean; /** Muda a cada sinal do agente: um ponto percorre o fio. */ pulso?: number };
+export type Jeito = 'corre' | 'espera' | 'revisar' | 'erro' | 'parado' | 'feito' | 'proposta' | 'toque' | 'disputa' | 'passou' | 'remendo' | 'usa';
+export type DadosFio = { jeito: Jeito; /** Fio em movimento: alguém trabalha nele agora. */ vivo?: boolean; /** Muda a cada ação do agente: uma luz percorre o fio. */ pulso?: number; /** A luz corre ao contrário: o agente devolve algo (terminou, respondeu). */ volta?: boolean; /** Tarefa do fio: quem conserta ou responde a partir dele. */ tarefa?: string; /** 1 a 3: fio mais grosso liga mais coisas. */ peso?: number; /** Vai reto até este ponto antes de curvar, para não passar por trás de outros cartões. */ ate?: number; /** Passa por cima de outras colunas: fica mais claro. */ longe?: boolean };
 /** As pontas: 'd' sai ou chega pela direita do cartão, 'e' pela esquerda. */
 export type Fio = { id: string; source: string; target: string; sourceHandle: 'd' | 'e'; targetHandle: 'd' | 'e'; type: 'fio'; data: DadosFio };
-type Base = { altura: number };
+type Base = { altura: number; /** Aberto ali mesmo, com o conteúdo inteiro. */ aberto?: boolean };
 export type NoTeia =
   | { id: string; type: 'projeto'; position: XY; data: Base & { root: string; nome: string; ramo: string; prontas: number; trabalhando: number; esperando: number } }
   | { id: string; type: 'tarefa'; position: XY; data: Base & { t: TarefaFrota } }
@@ -20,6 +20,8 @@ export type NoTeia =
 export type XY = { x: number; y: number };
 
 export const LARG = { projeto: 216, tarefa: 288, proposta: 288, arquivo: 232 } as const;
+/** Medida de um cartão aberto no lugar. Os vizinhos abrem espaço para ele. */
+export const ABERTO = { tarefa: { w: 460, h: 440 }, arquivo: { w: 560, h: 400 } } as const;
 const VAO_X = 92, VAO_Y = 22, VAO_ARQ = 10, VAO_GRUPO = 72, POR_TAREFA = 4, PRONTAS = 4;
 /** O projeto fica no meio; as tarefas e os arquivos abrem para os dois lados. */
 type Lado = 'd' | 'e';
@@ -44,12 +46,12 @@ export function disputas(l: TarefaFrota[]) {
 }
 
 function jeitoDe(t: TarefaFrota, agora: number): DadosFio {
-  const s = situacao(t, agora), pulso = t.ultimoSinal;
+  const s = situacao(t, agora), pulso = t.ultimoSinal, tarefa = t.id;
   if (s.id === 'pronta') return { jeito: 'feito' };
-  if (s.tom === 'erro') return { jeito: 'erro' };
-  if (s.id === 'parou') return { jeito: 'parado' };
-  if (s.id === 'revisar' || s.id === 'respondeu') return { jeito: 'revisar' };
-  if (s.precisa) return { jeito: 'espera', pulso };
+  if (s.tom === 'erro' || s.id === 'conflito') return { jeito: 'erro', tarefa };
+  if (s.id === 'parou') return { jeito: 'parado', tarefa };
+  if (s.id === 'revisar' || s.id === 'respondeu') return { jeito: 'revisar', pulso, volta: true };
+  if (s.precisa) return { jeito: 'espera', pulso, tarefa };
   return { jeito: 'corre', vivo: true, pulso };
 }
 
@@ -79,13 +81,14 @@ const pilha = (l: { h: number }[], vao: number) => l.reduce((s, x) => s + x.h + 
  */
 export type Lugares = { itens: Record<string, { lado: Lado; n: number; vaga: number }>; comeco: Record<string, { y: number; quem: string }> };
 export const SEM_LUGARES: Lugares = { itens: {}, comeco: {} };
+const NENHUM: ReadonlySet<string> = new Set();
 
-export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movidos, lugares = SEM_LUGARES }: { propostas: PropostaFrota[]; agora: number; alturas: Map<string, number>; movidos: Record<string, XY>; lugares?: Lugares }): { nos: NoTeia[]; fios: Fio[]; lugares: Lugares } {
+export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movidos, abertos = NENHUM, lugares = SEM_LUGARES }: { propostas: PropostaFrota[]; agora: number; alturas: Map<string, number>; movidos: Record<string, XY>; abertos?: ReadonlySet<string>; lugares?: Lugares }): { nos: NoTeia[]; fios: Fio[]; lugares: Lugares } {
   const novos: Lugares = { itens: {}, comeco: {} };
   let ultimo = Math.max(0, ...Object.values(lugares.itens).map((x) => x.n));
   const nos: NoTeia[] = [], fios: Fio[] = [], brigas = disputas(l);
   const roots = [...new Set([...[...l].sort((a, b) => a.criada - b.criada).map((t) => t.raiz), ...propostas.map((p) => p.root)])];
-  const alt = (id: string, p: number) => alturas.get(id) ?? p;
+  const alt = (id: string, p: number) => (abertos.has(id) ? (id.startsWith('t:') ? ABERTO.tarefa.h : ABERTO.arquivo.h) : alturas.get(id) ?? p);
   const por = (n: NoTeia) => { const m = movidos[n.id]; if (m) n.position = m; nos.push(n); };
   const ligar = (source: string, target: string, lado: Lado, data: DadosFio) => fios.push({ id: `${source}>${target}`, source, target, sourceHandle: lado, targetHandle: lado === 'd' ? 'e' : 'd', type: 'fio', data });
   let topo = 0;
@@ -117,6 +120,8 @@ export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movido
     const altura = alt(idR, 132), alto = Math.max(altura, pilhaDe(lados.d), pilhaDe(lados.e));
     let fim = topo + alto;
     for (const lado of ['d', 'e'] as Lado[]) {
+      // com um cartão aberto na coluna, a de fora se afasta; do lado esquerdo ele cresce para fora do projeto
+      const largo = lados[lado].some((x) => abertos.has(x.id)) ? ABERTO.tarefa.w - LARG.tarefa : 0;
       const centro = new Map<string, number>();
       // o começo da coluna só muda quando alguém entra ou sai dela
       const quem = lados[lado].map((x) => x.id).join(), c = `${root}|${lado}`, antes = lugares.comeco[c];
@@ -124,8 +129,8 @@ export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movido
       novos.comeco[c] = { y: y - topo, quem };
       for (const x of lados[lado]) {
         centro.set(x.id, (movidos[x.id]?.y ?? y) + x.h / 2);
-        const position = { x: X[lado].tarefa, y };
-        if (x.t) por({ id: x.id, type: 'tarefa', position, data: { altura: x.h, t: x.t } }); else por({ id: x.id, type: 'proposta', position, data: { altura: x.h, p: x.p! } });
+        const aberto = abertos.has(x.id), position = { x: X[lado].tarefa - (aberto && lado === 'e' ? largo : 0), y };
+        if (x.t) por({ id: x.id, type: 'tarefa', position, data: { altura: x.h, t: x.t, ...(aberto ? { aberto } : {}) } }); else por({ id: x.id, type: 'proposta', position, data: { altura: x.h, p: x.p! } });
         ligar(idR, x.id, lado, x.t ? jeitoDe(x.t, agora) : { jeito: 'proposta' });
         y += novos.itens[x.id].vaga + VAO_Y;
       }
@@ -134,7 +139,7 @@ export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movido
       for (const g of agrupar(arqs)) {
         let yy = Math.max(livre, g.alvo - g.h / 2);
         for (const x of g.itens) {
-          por({ id: x.id, type: 'arquivo', position: { x: X[lado].arquivo, y: yy }, data: { altura: x.h, arquivo: x.a.arquivo, mais: x.a.mais, menos: x.a.menos, novo: x.a.novo, donas: x.donas, agora: x.agora, ...(x.resto ? { resto: x.resto } : {}) } });
+          por({ id: x.id, type: 'arquivo', position: { x: X[lado].arquivo + (lado === 'd' ? largo : -largo - (abertos.has(x.id) ? ABERTO.arquivo.w - LARG.arquivo : 0)), y: yy }, data: { altura: x.h, ...(abertos.has(x.id) ? { aberto: true } : {}), arquivo: x.a.arquivo, mais: x.a.mais, menos: x.a.menos, novo: x.a.novo, donas: x.donas, agora: x.agora, ...(x.resto ? { resto: x.resto } : {}) } });
           for (const t of x.daqui) { const vivo = x.agora.includes(t.id); ligar(`t:${t.id}`, x.id, lado, { jeito: x.donas.length > 1 ? 'disputa' : 'toque', vivo, ...(vivo ? { pulso: t.ultimoSinal } : {}) }); }
           yy += x.h + VAO_ARQ;
         }

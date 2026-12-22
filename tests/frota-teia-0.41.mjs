@@ -1,5 +1,6 @@
 // Frota (0.41): a teia do modo Workspace e o que a IA lê e propõe. Só lógica, sem tela. Uso: node tests/frota-teia-0.41.mjs
-import { disputas, mexendoEm, montarTeia, LARG } from '../src/data/frotaTeia.ts';
+import { ABERTO, disputas, mexendoEm, montarTeia, LARG } from '../src/data/frotaTeia.ts';
+import { caminho, entrada } from '../src/data/frotaFios.ts';
 import { pedidoCabe, MAX_PROPOSTAS, lerGuardado, marcaDe, semChaves, somarLeitura, acharTarefa, normParecer, normPropostas, parecerVale, resumoParaIA, textoDasMudancas } from '../src/data/frotaIA.ts';
 import { nomesDeProjeto } from '../src/data/frota.ts';
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
@@ -89,6 +90,18 @@ ok(normPropostas({ tarefas: [{ titulo: 'Tema\u202e', pedido: 'Faça o tema escur
 for (const x of ['{', 'null', '[]', '{"propostas":[null,3,{"id":"x","root":"/p"}],"pareceres":{"a":null,"b":{"veredito":"aprovado"}}}']) { const g = lerGuardado(x); ok(g.propostas.length === 0 && Object.keys(g.pareceres).length === 0, 'estragado: ' + x); }
 { const g = lerGuardado(JSON.stringify({ propostas: np, pareceres: { b: p } })); ok(g.propostas.length === np.length && parecerVale(g.pareceres.b, br) && g.pareceres.b.leu.join() === '1,1', 'o que é bom volta inteiro'); }
 ok(JSON.stringify(nomesDeProjeto([['/a/loja', 'loja'], ['C:\\b\\loja', 'Loja'], ['/a/site', 'site']]).map((x) => x[1])) === '["a/loja","b/loja","site"]', 'nomes iguais mostram a pasta de cima');
+// fio: vai de ponta a ponta, o meio fica no meio, a folga deixa cair
+{ const r = caminho(0, 0, 200, 100, 'd', 'e'), f = caminho(0, 0, 200, 0, 'd', 'e', { folga: 30 }); ok(r.d.startsWith('M0,0 C') && r.d.endsWith('200,100') && r.meio.x === 100 && r.meio.y === 50 && f.meio.y > 20 && f.meio.x === 100, 'caminho do fio ' + JSON.stringify([r, f]));
+  ok(caminho(0, 0, 0, 90, 'b', 'c').meio.y === 45 && caminho(0, 0, -200, 0, 'e', 'd').meio.x === -100, 'para baixo e para trás'); }
+// entrada: projeto, depois tarefas, depois arquivos; o que está solto não fica invisível
+{ const d = entrada(t.nos.map((n) => n.id), t.fios); ok(d['r:/p/loja'] === 0 && d['t:a'] > d['r:/p/loja'] && d['a:/p/loja|comum.css'] > d['t:a'] && Object.keys(d).length === t.nos.length && Math.max(...Object.values(d)) <= 2200, 'ordem da entrada ' + JSON.stringify(d));
+  ok(entrada(['x', 'y'], [{ source: 'x', target: 'y' }, { source: 'y', target: 'x' }]).y > 0 && entrada(['s'], []).s === 0, 'ciclo não trava'); }
+// aberto no lugar: cresce, os vizinhos abrem espaço e nada fica em cima de nada
+for (const ab of [['t:a'], ['t:a', 't:b'], ['a:/p/loja|comum.css'], ['t:c', 'a:/p/loja|src/x.ts'], t.nos.filter((n) => /^[ta]:/.test(n.id)).map((n) => n.id)]) {
+  const x = montarTeia([a, b, c, d], { ...op, abertos: new Set(ab) }), r = x.nos.map((n) => ({ id: n.id, x: n.position.x, y: n.position.y, w: n.data.aberto ? ABERTO[n.type].w : LARG[n.type], h: n.data.altura }));
+  ok(ab.every((id) => x.nos.find((n) => n.id === id).data.aberto) && x.nos.find((n) => n.id === ab[0]).data.altura >= 400, 'abre no lugar ' + ab);
+  for (const p of r) for (const q of r) if (p.id < q.id && p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h) erros.push(`aberto ${ab}: ${p.id} em cima de ${q.id}`);
+}
 // lugar firme: ninguém troca de lugar porque outro mudou
 {
   const pos = (x) => Object.fromEntries(x.nos.filter((n) => n.type === 'tarefa').map((n) => [n.id, n.position])), faz = (l, h, lug) => montarTeia(l, { ...op, propostas: [], alturas: new Map(l.map((x) => ['t:' + x.id, h[x.id] ?? 132])), lugares: lug });

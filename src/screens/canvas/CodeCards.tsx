@@ -471,7 +471,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
     <div className="cd" onKeyDown={onKey} onKeyUp={stop} onPaste={stop} onCopy={stop} onCut={stop} onContextMenu={stop}>
       <div className="cd-hd">
         <button className={`cd-btn${tree ? ' on' : ''}`} title="Mostrar ou esconder as pastas (Ctrl+B)" aria-label="Pastas" aria-pressed={tree} onClick={() => update(id, { tree: !tree })}><Icon name="panel" size={14} /></button>
-        <span className="cd-name"><b className="ell">{nuvemRoot ? root.slice(7).replace('@', ' · ') : root ? root.split(/[\\/]/).pop() : 'Editor de código'}</b><small className="ell" title={active}>{active || 'Nenhum arquivo aberto'}</small></span>
+        <span className="cd-name"><b className="ell">{nuvemRoot ? root.slice(7).replace('@', ' · ') : root.startsWith('frota:') ? 'Cópia do agente' : root ? root.split(/[\\/]/).pop() : 'Editor de código'}</b><small className="ell" title={active}>{active || 'Nenhum arquivo aberto'}</small></span>
         {am && <span className="cd-area" style={{ color: am.cor, borderColor: am.cor }}>{am.tag}</span>}
         <button className="cd-btn" title="Abrir arquivo pelo nome (Ctrl+P) · função ou classe (Ctrl+T)" aria-label="Abrir arquivo pelo nome" onClick={() => abrirQuick('arq')}><Icon name="search" size={14} /></button>
         {active && <button className={`cd-btn${file2 ? ' on' : ''}`} title={file2 ? 'Juntar de novo (Ctrl+\\)' : 'Dividir em dois lados (Ctrl+\\)'} aria-label="Dividir o editor" aria-pressed={!!file2} onClick={() => dividir(active)}><Icon name="grid" size={14} /></button>}

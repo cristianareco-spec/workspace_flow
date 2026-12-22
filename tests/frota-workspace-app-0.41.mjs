@@ -4,7 +4,7 @@
 import fs from 'node:fs'; import path from 'node:path';
 import { abrirFrota } from './apoio/app-frota.mjs';
 const { app, page, proj, ud, g, ok, foto, fechar, falhou } = await abrirFrota(process.argv[2]);
-const no = (t) => page.locator('.tt-tarefa', { hasText: t }), arq = (t) => page.locator('.tt-arq', { hasText: t }), painel = page.locator('.fr-painel');
+const no = (t) => page.locator('.react-flow__node', { hasText: t }).filter({ has: page.locator('.fr-cartao, .fr-ph') }), arq = (t) => page.locator('.tt-arq', { hasText: t }), painel = page.locator('.fr-painel'), aberto = page.locator('.tt-aberto'), janela = page.locator('.jn');
 const fechaPainel = async () => { await painel.getByRole('button', { name: 'Fechar', exact: true }).click(); await painel.waitFor({ state: 'detached' }); };
 const barra = page.getByLabel('O que você quer no projeto?'); const msgs = () => app.evaluate(() => globalThis.__d.msgs.map((m) => m.message));
 const comando = async (texto, agente) => { await barra.fill(texto); if (agente) await page.getByRole('radio', { name: agente }).click(); await page.locator('.fr-comando').getByRole('button', { name: 'Começar' }).click(); await no(texto.split('\n')[0]).waitFor(); };
@@ -19,15 +19,15 @@ try {
   await comando('Busca por nome\nescrever src/ui/Campo.tsx c\nescrever src/clientes/Lista.tsx d\ncomando git push origin main', 'Codex');
   await comando('Relatório do mês\nescrever src/relatorio/pdf.ts e\nescrever .env SENHA=1\nesperar 60000', 'Claude Code');
   await arq('Campo.tsx').getByText('2 agentes aqui').waitFor(); await no('Busca por nome').getByText('Envia ou publica algo fora deste computador.').waitFor();
-  await page.locator('.tt-fio.vivo .tt-tece').waitFor({ state: 'attached' });
+  await page.locator('.tt-fio.vivo.j-corre').first().waitFor({ state: 'attached' }); await page.waitForTimeout(3200);
   ok(await page.locator('.tt-fio.j-disputa').count() === 2 && await page.locator('.tt-fio.j-espera').count() === 1, 'fios de disputa e de espera');
-  ok(await page.locator('.tt-ponto').first().evaluate((x) => getComputedStyle(x).animationName === 'tt-anda'), 'o ponto percorre o fio');
+  ok(await page.locator('.tt-fio .tt-luz').first().evaluate((x) => { const e = getComputedStyle(x); return /^tt-luz/.test(e.animationName) && e.animationIterationCount === '1'; }), 'uma luz por sinal, sem laço');
   await page.waitForTimeout(2200); await foto('ws-teia'); await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await foto('ws-escuro'); await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
   // leva até quem espera e responde ali mesmo
   await page.getByRole('button', { name: /Ver quem espera você/ }).click(); await page.waitForTimeout(700); await no('Busca por nome').getByRole('button', { name: 'Negar' }).click(); await no('Busca por nome').getByText('Pronto para você revisar').waitFor();
   await page.getByRole('button', { name: 'Ver tudo' }).click(); await page.waitForTimeout(600);
   // o arquivo disputado abre as mudanças de cada agente
-  await arq('Campo.tsx').getByRole('button', { name: 'Ver o que “Busca por nome” mudou aqui' }).click(); await painel.locator('.fr-diff .a', { hasText: '+c' }).waitFor(); ok(await painel.getByRole('heading', { name: 'Busca por nome' }).count() === 1, 'abre a tarefa certa'); await foto('ws-arquivo'); await fechaPainel();
+  await arq('Campo.tsx').getByRole('button', { name: 'Ver o que “Busca por nome” mudou aqui' }).click(); await janela.locator('.fr-diff .a', { hasText: '+c' }).waitFor(); ok(await janela.getByRole('tab', { name: 'Busca por nome', selected: true }).count() === 1, 'abre no agente certo'); await janela.getByRole('tab', { name: 'Tela de login' }).click(); await janela.locator('.fr-diff .a', { hasText: '+a' }).waitFor(); await foto('ws-arquivo'); await janela.getByRole('button', { name: 'Fechar janela' }).click(); await janela.waitFor({ state: 'detached' });
 
   // a IA vê, lê (com a permissão da pessoa) e confere
   const v = await ia('ver_frota'), id = (t) => v.tarefas.find((x) => x.titulo.startsWith(t)).id;
@@ -40,8 +40,8 @@ try {
   await no('Busca por nome').getByText('IA pede um ajuste').waitFor(); await foto('ws-parecer');
   // o recado só vai quando a pessoa manda; com o trabalho novo, o parecer antigo some
   ok(v.tarefas.length === 3 && !g('worktree', 'list').includes('Vazio') && (await ia('ver_frota')).tarefas.find((x) => x.id === id('Busca')).mudou.arquivos === 2, 'parecer não mexe em nada');
-  await no('Busca por nome').getByRole('button', { name: 'Revisar' }).click(); await painel.getByText('A IA pede ajuste').waitFor(); await foto('ws-parecer-painel'); await painel.getByRole('button', { name: 'Mandar este ajuste' }).click();
-  await painel.getByRole('tab', { name: 'Mudanças (3)' }).waitFor(); ok(await painel.getByText('A IA pede ajuste').count() === 0, 'parecer vencido some'); await fechaPainel();
+  await no('Busca por nome').getByRole('button', { name: 'Revisar' }).click(); await aberto.getByText('A IA pede ajuste').waitFor(); await page.waitForTimeout(500); await foto('ws-parecer-aqui'); await aberto.getByRole('button', { name: 'Mandar este ajuste' }).click();
+  await aberto.getByRole('tab', { name: 'Mudanças (3)' }).waitFor(); ok(await aberto.getByText('A IA pede ajuste').count() === 0, 'parecer vencido some'); await aberto.getByRole('button', { name: 'Recolher' }).click(); await aberto.waitFor({ state: 'detached' }); await page.getByRole('button', { name: 'Ver tudo' }).click(); await page.waitForTimeout(600);
 
   // propostas: aparecem tracejadas, a pessoa começa ou dispensa
   const pr = await ia('propor_tarefa_frota', { projeto: 'loja', tarefas: [{ titulo: 'Aviso de Pix', pedido: 'Aviso de Pix\nescrever src/pix.ts 1', agente: 'claude' }, { titulo: 'Tema escuro', pedido: 'Faça o tema escuro.', agente: 'codex' }] }); ok(pr.propostas?.length === 2, 'propõe ' + JSON.stringify(pr));
@@ -52,8 +52,8 @@ try {
   for (const t of ['juntar_frota', 'comecar_frota', 'permitir_frota', 'descartar_frota']) ok(!!(await ia(t, { tarefa: id('Tela') })).erro, 'a IA não tem ' + t);
 
   // arrastar vale, e "Arrumar" volta
-  const nTela = page.locator('.react-flow__node', { has: no('Tela de login') }), c0 = await nTela.boundingBox();
-  await page.mouse.move(c0.x + 60, c0.y + 8); await page.mouse.down(); await page.mouse.move(c0.x + 60, c0.y - 60, { steps: 8 }); await page.mouse.up(); const c1 = await nTela.boundingBox(); ok(c0.y - c1.y > 40 && await painel.count() === 0, 'arrasta sem abrir a tarefa ' + (c0.y - c1.y));
+  const nTela = no('Tela de login'), c0 = await nTela.boundingBox();
+  await page.mouse.move(c0.x + 60, c0.y + 8); await page.mouse.down(); await page.mouse.move(c0.x + 60, c0.y - 60, { steps: 8 }); await page.mouse.up(); const c1 = await nTela.boundingBox(); ok(c0.y - c1.y > 40 && await aberto.count() === 0, 'arrasta sem abrir a tarefa ' + (c0.y - c1.y));
   await page.getByRole('tab', { name: 'Quadro' }).click(); await page.locator('.fr-quadro').waitFor(); await page.getByRole('tab', { name: 'Workspace' }).click(); await page.getByRole('button', { name: 'Arrumar' }).click(); await page.getByRole('button', { name: 'Arrumar' }).waitFor({ state: 'detached' });
   // junta dali mesmo
   await page.waitForTimeout(600); await no('Tela de login').getByRole('button', { name: 'Juntar' }).click(); await no('Tela de login').getByText('No projeto').waitFor(); ok(fs.existsSync(path.join(proj, 'src/login/Login.tsx')), 'projeto recebeu'); await page.waitForTimeout(500); await foto('ws-juntou');

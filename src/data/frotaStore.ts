@@ -3,13 +3,17 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { desktop, type TarefaFrota } from '../platform';
 import { useAvisos } from '../components/Avisos';
-import { avisoDe, contar, emAndamento, exemplosFrota, situacao, type SituacaoId } from './frota';
+import { avisoDe, contar, emAndamento, exemploAnda, exemplosFrota, situacao, type SituacaoId } from './frota';
 import { exemplosIA, useFrotaIA } from './frotaIA';
 
 /** Sem o app de desktop não há agentes: a tela mostra exemplos, sempre identificados. */
 export const frotaReal = !!desktop?.frota;
 export const useFrota = create<{ lista: TarefaFrota[]; lida: boolean }>(() => ({ lista: frotaReal ? [] : exemplosFrota(), lida: !frotaReal }));
-if (!frotaReal) useFrotaIA.setState(exemplosIA(useFrota.getState().lista));
+if (!frotaReal) {
+  useFrotaIA.setState(exemplosIA(useFrota.getState().lista));
+  // só na versão web, e só com a Frota aberta: os exemplos andam para mostrar as luzes nos fios
+  let k = 0; window.setInterval(() => { if (!document.hidden && naFrota()) useFrota.setState((s) => ({ lista: exemploAnda(s.lista, k++) })); }, 2600);
+}
 
 /** Relógio da tela: "há 5 min" e "abriu, mas não deu sinal" dependem do tempo passar. */
 export function useAgora(ms = 10_000) {
