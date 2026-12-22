@@ -127,5 +127,22 @@ t('o sobrado tem escada', M.MODELOS_CASA.find((m) => m.id === 'sobrado').faz().n
   // Portão fechado não é a entrada da casa: a sala ganha a porta dela.
   const g = C.abrirAutomatico({ ...C.novaCasa(), niveis: [C.nivelDeComodos([{ nome: 'Sala', x: 0, y: 0, w: 5, d: 5 }, { nome: 'Garagem', x: 5, y: 0, w: 3, d: 5 }])] }), portas = g.niveis[0].aberturas.filter((o) => o.tipo === 'porta').map((o) => C.ladosDaAbertura(g.niveis[0], o).map((q) => uso(g.niveis[0], q)).sort().join()); t('garagem de portão: a sala tem porta para a rua', portas.includes('fora,sala') && portas.includes('fora,garagem'), portas);
 }
+/* 10. Sala, quarto, cozinha e escritório sem janela: quem desenha à mão e esquece é avisado, porque o orçamento sai menor que a obra */
+{
+  const faz = (cs) => ({ ...C.novaCasa(), niveis: [C.nivelDeComodos(cs)] }), so = (casa, tira) => ({ ...casa, niveis: casa.niveis.map((n) => ({ ...n, aberturas: n.aberturas.filter((o) => !tira(o, n)) })) }), aviso = (casa) => avisosDaCasa(casa).filter((a) => a.id === 'sem-janela'), vidro = (o) => o.tipo === 'janela' || o.modelo === 'correr';
+  const simples = C.abrirAutomatico(faz([{ nome: 'Sala', x: 0, y: 0, w: 5, d: 4 }, { nome: 'Quarto', x: 5, y: 0, w: 3, d: 4 }, { nome: 'Banheiro', x: 0, y: 4, w: 2, d: 2 }, { nome: 'Corredor', x: 2, y: 4, w: 6, d: 1.2 }])), cega = so(simples, vidro);
+  t('casa com janela em tudo não tem aviso', !aviso(simples).length, avisosDaCasa(simples)); t('sem as janelas, avisa da sala e do quarto; banheiro e corredor não contam', aviso(cega)[0]?.t === '2 cômodos estão sem janela.' && aviso(cega)[0].acao === 'abrir', aviso(cega));
+  const uma = so(simples, (o, n) => vidro(o) && C.ladosDaAbertura(n, o).some((q) => uso(n, q) === 'quarto')); t('um só: diz qual', aviso(uma)[0]?.t === 'Quarto está sem janela.', aviso(uma)); t('Resolver põe as que faltam e o aviso some', !aviso(C.abrirAutomatico(cega)).length && !aviso(C.abrirAutomatico(uma)).length, [aviso(C.abrirAutomatico(cega)), aviso(C.abrirAutomatico(uma))]);
+  t('enquanto falta porta, só o aviso da porta: resolver ela já põe a janela', (() => { const nada = so(simples, () => true); return !aviso(nada).length && avisosDaCasa(nada).some((a) => a.id === 'sem-porta') && !aviso(C.abrirAutomatico(nada)).length; })());
+  // Escritório no miolo: nenhuma parede dele dá para fora, então mostra onde é em vez de prometer resolver.
+  const miolo = C.abrirAutomatico(faz([{ nome: 'Sala', x: 0, y: 0, w: 9, d: 3 }, { nome: 'Quarto', x: 0, y: 3, w: 3, d: 3 }, { nome: 'Escritório', x: 3, y: 3, w: 3, d: 3 }, { nome: 'Cozinha', x: 6, y: 3, w: 3, d: 3 }, { nome: 'Corredor', x: 0, y: 6, w: 9, d: 1.2 }])), m = aviso(miolo)[0];
+  t('cômodo no miolo: avisa e mostra qual é', m?.t === 'Escritório está sem janela: nenhuma parede dá para fora.' && m.acao === 'ver' && nome(miolo.niveis[0], m.peca) === 'Escritório', aviso(miolo));
+  // Cozinha aberta para a sala usa a janela dela; pano de vidro, varanda aberta e vão livre também deixam a luz entrar.
+  const aberta = (tipo) => { const n = C.nivelDeComodos([{ nome: 'Sala', x: 0, y: 0, w: 5, d: 4 }, { nome: 'Cozinha', x: 5, y: 0, w: 3, d: 4 }]), meio = n.paredes.find((p) => Math.abs(p.a[0] - 5) < 0.01 && Math.abs(p.b[0] - 5) < 0.01), casa = C.abrirAutomatico({ ...C.novaCasa(), niveis: [{ ...n, paredes: n.paredes.map((p) => (p === meio && tipo ? { ...p, tipo } : p)) }] }); return so(casa, (o, x) => vidro(o) && C.ladosDaAbertura(x, o).some((q) => uso(x, q) === 'cozinha')); };
+  t('cozinha aberta para a sala não precisa de janela própria', !aviso(aberta('aberto')).length && aviso(aberta(null))[0]?.t === 'Cozinha está sem janela.', [aviso(aberta('aberto')), aviso(aberta(null))]);
+  const frente = (casa, y, tipo) => ({ ...casa, niveis: casa.niveis.map((n) => ({ ...n, paredes: n.paredes.map((p) => (Math.abs(p.a[1] - y) < 0.01 && Math.abs(p.b[1] - y) < 0.01 ? { ...p, tipo } : p)) })) }), sala = so(C.abrirAutomatico(faz([{ nome: 'Sala', x: 0, y: 0, w: 5, d: 4 }])), vidro);
+  t('pano de vidro vale como janela', aviso(sala).length === 1 && !aviso(frente(sala, 0, 'vidro')).length, [aviso(sala), aviso(frente(sala, 0, 'vidro'))]);
+  t('nenhuma casa pronta tem cômodo sem janela', M.MODELOS_CASA.every((x) => !aviso(x.faz()).length), M.MODELOS_CASA.map((x) => [x.id, aviso(x.faz()).map((a) => a.t)]));
+}
 console.log(`casa-acessos: ${erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'sem erros'} (${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

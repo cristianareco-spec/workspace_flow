@@ -90,6 +90,7 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onGi
   const a = acharPeca(casa, id), o = orcar(casa), custo = custoDaPeca(o, id), nome = nomeDaPeca(casa, id), $ = (v: number) => money(casa, v, v < 100 ? 2 : 0);
   const nivel = (m: Nivel, ni: number) => { if (m !== casa.niveis[ni]) onCasa({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? m : x)) }); };
   const muda = (p: Record<string, unknown>) => { if (a) nivel(mudarPeca(casa.niveis[a.ni], id, p), a.ni); };
+  const duplica = <button className="btn sm" onClick={onDuplicar}><Icon name="copy" size={13} />Duplicar</button>;
   let campos: ReactNode = null, dados: string[] = [];
   if (a) {
     const n = casa.niveis[a.ni];
@@ -109,7 +110,7 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onGi
         <Numero label="Largura" un="m" valor={q.w} min={0.4} max={8} onChange={(w) => muda({ w })} />
         <Numero label="Altura" un="m" valor={q.h} min={0.3} max={5} onChange={(h) => muda({ h })} />
         {jan && <Numero label="Peitoril" un="m" valor={q.peit} min={0} max={3} dica="Altura do piso até a janela" onChange={(peit) => muda({ peit })} />}
-        {!jan && !['correr', 'portao', 'vao'].includes(q.modelo) && <div className="cs-linha"><button className="btn sm" onClick={() => muda({ lado: !q.lado })}>Abrir para o outro lado</button><button className="btn sm" onClick={() => muda({ inv: !q.inv })}>Trocar a dobradiça</button></div>}
+        <div className="cs-linha">{!jan && !['correr', 'portao', 'vao'].includes(q.modelo) && <><button className="btn sm" onClick={() => muda({ lado: !q.lado })}>Abrir para o outro lado</button><button className="btn sm" onClick={() => muda({ inv: !q.inv })}>Trocar a dobradiça</button></>}{duplica}</div>
       </>;
     } else if (a.lista === 'comodos') {
       const c = a.peca as Comodo, f = ambientes(n).find((x) => x.c.id === id)?.f, L = f && medidaLivre(f);
@@ -120,16 +121,16 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onGi
         <Lista label="Piso" valor={c.piso} opcoes={ops<Piso>(PISOS)} onChange={(v) => muda({ piso: v })} />
         <Lista label="Paredes" valor={c.parede} opcoes={ops<Acabamento>(ACABAMENTOS)} onChange={(v) => muda({ parede: v })} />
         <Lista label="Teto" valor={c.forro} opcoes={ops<Forro>(FORROS)} onChange={(v) => muda({ forro: v })} />
-        <div className="cs-linha"><button className="btn sm" onClick={onGirar}><Icon name="girar" size={13} />Girar</button><button className="btn sm" onClick={onDuplicar}><Icon name="copy" size={13} />Duplicar</button></div>
+        <div className="cs-linha"><button className="btn sm" onClick={onGirar}><Icon name="girar" size={13} />Girar</button>{duplica}</div>
       </>;
       if (f) dados = [`${m2(f.area, 2)} m² de piso, ${m2(f.per, 2)} m em volta.`];
-    } else if (a.lista === 'pilares') { const p = a.peca as Pilar; campos = <><Numero label="Largura" un="m" valor={p.w} min={0.1} max={1.5} onChange={(w) => muda({ w, auto: undefined })} /><Numero label="Fundo" un="m" valor={p.d} min={0.1} max={1.5} onChange={(d) => muda({ d, auto: undefined })} /></>; dados = ['Medida de estudo. O engenheiro define a seção e a armação.']; }
+    } else if (a.lista === 'pilares') { const p = a.peca as Pilar; campos = <><Numero label="Largura" un="m" valor={p.w} min={0.1} max={1.5} onChange={(w) => muda({ w, auto: undefined })} /><Numero label="Fundo" un="m" valor={p.d} min={0.1} max={1.5} onChange={(d) => muda({ d, auto: undefined })} /><div className="cs-linha">{duplica}</div></>; dados = ['Medida de estudo. O engenheiro define a seção e a armação.']; }
     else if (a.lista === 'vigas') { const p = a.peca as Viga; campos = <Numero label="Altura" un="m" valor={p.h} min={0.15} max={1.2} onChange={(h) => muda({ h, auto: undefined })} />; dados = ['Medida de estudo. O engenheiro define a seção e a armação.']; }
     else if (a.lista === 'escadas') {
       const e = a.peca as Escada, m = escadaMedidas(e, alturaDaEscada(casa, a.ni));
       campos = <><Lista label="Formato" valor={e.tipo} opcoes={[{ value: 'reta', label: 'Reta' }, { value: 'U', label: 'Em U, com patamar' }]} onChange={(tipo) => muda({ tipo })} /><Numero label="Largura" un="m" valor={e.w} min={0.6} max={3} onChange={(w) => muda({ w })} /><div className="cs-linha"><button className="btn sm" onClick={() => muda({ rot: (e.rot + 90) % 360 })}><Icon name="girar" size={13} />Girar</button></div></>;
       dados = [`${m.degraus} degraus de ${m2(m.espelho * 100)} cm, piso de ${m2(m.piso * 100)} cm. Ocupa ${metros(m.larg)} × ${metros(m.comp)} m.`];
-    } else if (a.lista === 'moveis') { const m = a.peca as Movel; campos = <><Lista label="Móvel" valor={m.tipo} opcoes={ops<TipoMovel>(MOVEIS)} onChange={(tipo) => muda({ tipo, w: MOVEIS[tipo].w, d: MOVEIS[tipo].d })} /><Numero label="Largura" un="m" valor={m.w} min={0.2} max={20} onChange={(w) => muda({ w })} /><Numero label="Fundo" un="m" valor={m.d} min={0.2} max={30} onChange={(d) => muda({ d })} /><div className="cs-linha"><button className="btn sm" onClick={() => muda({ rot: (m.rot + 90) % 360 })}><Icon name="girar" size={13} />Girar</button><button className="btn sm" onClick={onDuplicar}><Icon name="copy" size={13} />Duplicar</button></div></>; if (custo.total === 0) dados = [naHidraulica(m.tipo) ? 'O custo já está na hidráulica do cômodo.' : m.tipo === 'carro' ? 'Serve para conferir a vaga. Não entra no orçamento.' : 'Os móveis estão fora do orçamento. Ligue em Obra, no resumo.']; }
+    } else if (a.lista === 'moveis') { const m = a.peca as Movel; campos = <><Lista label="Móvel" valor={m.tipo} opcoes={ops<TipoMovel>(MOVEIS)} onChange={(tipo) => muda({ tipo, w: MOVEIS[tipo].w, d: MOVEIS[tipo].d })} /><Numero label="Largura" un="m" valor={m.w} min={0.2} max={20} onChange={(w) => muda({ w })} /><Numero label="Fundo" un="m" valor={m.d} min={0.2} max={30} onChange={(d) => muda({ d })} /><div className="cs-linha"><button className="btn sm" onClick={() => muda({ rot: (m.rot + 90) % 360 })}><Icon name="girar" size={13} />Girar</button>{duplica}</div></>; if (custo.total === 0) dados = [naHidraulica(m.tipo) ? 'O custo já está na hidráulica do cômodo.' : m.tipo === 'carro' ? 'Serve para conferir a vaga. Não entra no orçamento.' : 'Os móveis estão fora do orçamento. Ligue em Obra, no resumo.']; }
     else if (a.lista === 'telhados') {
       const t = a.peca as Telhado, ar = areaTelhado(n.telhados).porPeca.get(id);
       campos = <>
@@ -155,9 +156,9 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onGi
   );
 }
 
-/** Catálogo da ferramenta em uso: cada peça com desenho e preço. Clique escolhe; arrastar leva a peça até a planta. */
 /** Pia e vaso não têm preço próprio: vêm com as louças e os metais do cômodo. */
 const naHidraulica = (t: string) => t === 'pia' || t === 'vaso';
+/** Catálogo da ferramenta em uso: cada peça com desenho e preço. Clique escolhe; arrastar leva a peça até a planta. */
 const CATALOGO: Partial<Record<Ferramenta, { t: string; s: string; grupo: GrupoPeca; op: keyof Opcoes; itens: () => { v: string; t: string; s?: string }[]; solta?: boolean }[]>> = (() => {
   const de = (o: Record<string, { label: string; uso?: string } | string>) => () => Object.entries(o).map(([v, x]) => (typeof x === 'string' ? { v, t: x } : { v, t: x.label, s: x.uso }));
   const paredes = { t: 'Paredes', s: 'Escolha o material e desenhe na planta.', grupo: 'parede' as const, op: 'parede' as const, itens: de(PAREDES) };

@@ -10,7 +10,7 @@
  */
 import { conv } from './build';
 import {
-  acessoDosComodos, ambientes, analisar, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, caixaDaEscada, centroAbertura, comBeiral, compDe, contornos, dentroDe, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, forroDe, inserirParede, JANELAS, ladosDaAbertura, MOVEIS, nivelDeComodos, novaAbertura, patamaresDaEscada, PAREDES, PISOS, pontasLivres, PORTAS, semTeto, TELHAS, vagoEm,
+  acessoDosComodos, ambientes, analisar, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, caixaDaEscada, centroAbertura, comBeiral, compDe, contornos, dentroDe, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, forroDe, inserirParede, JANELAS, ladosDaAbertura, MOVEIS, nivelDeComodos, novaAbertura, patamaresDaEscada, PAREDES, pontasLivres, PORTAS, semJanela, semTeto, TELHAS, vagoEm,
   type Abertura, type Casa, type Face, type Lado, type ModeloPorta, type Nivel, type Padrao, type Parede, type Pt, type Regiao, type Telhado, type TipoMovel,
 } from './casa';
 
@@ -367,6 +367,11 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
     const { entrada, presos, atras } = acessoDosComodos(casa, ni);
     if (presos.length) out.push({ id: 'sem-porta', ni, acao: 'abrir', t: presos.length === 1 ? `${presos[0].nome} está sem porta.` : `${presos.length} cômodos estão sem porta.` });
     else if (!entrada) out.push({ id: 'sem-entrada', ni, acao: 'abrir', t: 'A casa está sem porta para a rua.' });
+    else {
+      const escuros = semJanela(n), cabem = escuros.filter((x) => x.cabe);
+      if (cabem.length) out.push({ id: 'sem-janela', ni, acao: 'abrir', t: cabem.length === 1 ? `${cabem[0].c.nome} está sem janela.` : `${cabem.length} cômodos estão sem janela.` });
+      else if (escuros.length) out.push({ id: 'sem-janela', ni, acao: 'ver', peca: escuros[0].c.id, t: `${escuros[0].c.nome} está sem janela: nenhuma parede dá para fora.` });
+    }
     if (atras.length) out.push({ id: 'passagem', ni, acao: 'ver', peca: atras[0].c.id, t: atras.length === 1 ? `${atras[0].c.nome} só tem entrada por dentro de ${atras[0].por.nome}.` : `${atras.length} cômodos só têm entrada por dentro de um quarto.` });
     // Um cômodo entrou na frente da janela do outro: ela fica, porque foi posta de propósito, mas a pessoa precisa saber.
     const dentro = n.aberturas.filter((o) => o.tipo === 'janela' && ladosDaAbertura(n, o).every((q) => q !== 'fora' && !['varanda', 'garagem'].includes(amb.find((a) => a.c.id === q)?.c.uso ?? '')));
@@ -426,4 +431,3 @@ export function lerPrecosCSV(texto: string, casa: Casa): { prices: Record<string
   }
   return { prices, mudou };
 }
-export const rotuloPiso = (p: keyof typeof PISOS) => PISOS[p].label;

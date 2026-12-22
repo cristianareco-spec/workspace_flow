@@ -311,6 +311,10 @@ bloco('pilar no meio', () => {
   const g = casaDeComodos([{ nome: 'Garagem', x: 0, y: 0, w: 5, d: 5.5 }]).niveis[0], p = g.paredes.find((q) => perto(q.a[1], 0) && perto(q.b[1], 0)), por = (w) => sugerirEstrutura({ ...g, aberturas: [{ id: 'pt', parede: p.id, pos: 2.5, tipo: 'porta', modelo: 'portao', w, h: 2.2, peit: 0 }] });
   t('pilar nunca fica dentro do portão', [3, 4, 4.4, 4.6, 4.7].every((q) => !noMeio(por(q), p).some((x) => Math.abs(x[0] - 2.5) < q / 2 + 0.05)), [3, 4, 4.4, 4.6, 4.7].map((q) => noMeio(por(q), p)));
   t('portão de 4,6 m pede viga mais alta', viga(por(4.6), p).h > 0.4 && viga(por(3), p).h === 0.3, [viga(por(4.6), p).h, viga(por(3), p).h]);
+  // A viga cresce até encostar no portão, nunca para dentro dele: o topo dela é o topo da laje.
+  const larga6 = casaDeComodos([{ nome: 'Garagem', x: 0, y: 0, w: 6.6, d: 5.5 }]).niveis[0], q6 = larga6.paredes.find((q) => perto(q.a[1], 0) && perto(q.b[1], 0));
+  const entra = [2.4, 2.5, 2.7, 3].flatMap((h) => [3, 4.5, 5, 6].flatMap((w) => ['trelicada', 'nenhuma'].flatMap((laje) => { const m = sugerirEstrutura({ ...larga6, h, laje, aberturas: [{ id: 'pt', parede: q6.id, pos: 3.3, tipo: 'porta', modelo: 'portao', w, h: 2.2, peit: 0 }] }), v = viga(m, q6), alto = h + C.ESP_LAJE[laje] - v.h; return alto < 2.2 - 1e-6 ? [[h, w, laje, v.h]] : []; })));
+  t('viga nunca entra no portão', !entra.length, entra);
 });
 /* 22. A estrutura sugerida acompanha parede nova e parede apagada */
 bloco('estrutura', () => {

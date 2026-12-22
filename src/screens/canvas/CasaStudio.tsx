@@ -14,7 +14,7 @@ import {
 } from '../../data/casa';
 import { apagarComodo, copiarComodo, empurrarComodo, girarComodo, porPronto, type Pronto } from '../../data/casaComodo';
 import { lerPrecosCSV, orcamentoCSV, orcar, precosCSV, qtdTexto, type AvisoCasa, type Etapa } from '../../data/casaCusto';
-import { cobrir, MODELOS_CASA, mobiliar } from '../../data/casaModelos';
+import { cobrir, MODELOS_CASA, mobiliar, trocarPlanta } from '../../data/casaModelos';
 import type { Viewer } from '../../three/engine';
 import type { Vista } from '../../three/casa3d';
 import { dicaDe, FERRAMENTAS, OCUPADO, Prancheta, type ControlePrancheta, type Ferramenta, type Opcoes } from './CasaPrancheta';
@@ -71,15 +71,15 @@ function Casa3D({ casa, vista, sel, horaDia, escuro, visor, onSel }: { casa: Cas
   return <div className="cs-3d"><div ref={host} className="bs-gl" />{!pronto && !erro && <Esqueleto3D texto="Levantando as paredes" />}{erro && <div className="bs-err" role="alert">{erro}</div>}</div>;
 }
 
-function Comeco({ doQuadro, onEscolha }: { doQuadro: Casa | null; onEscolha: (c: Casa | null) => void }) {
-  const modelos = useMemo(() => MODELOS_CASA.map((m) => { const c = m.faz(); return { m, c, o: orcar(c) }; }), []);
+function Comeco({ atual, doQuadro, onEscolha }: { /** o preço do cartão já sai com a região, os preços e a margem dela */ atual: Casa; doQuadro: Casa | null; onEscolha: (c: Casa | null) => void }) {
+  const prontas = useMemo(() => MODELOS_CASA.map((m) => ({ m, casa: m.faz() })), []), modelos = useMemo(() => prontas.map(({ m, casa }) => { const c = trocarPlanta(atual, casa); return { m, casa, c, o: orcar(c) }; }), [prontas, atual]);
   return (
     <div className="cs-comeco"><div>
       <h2>Por onde começar</h2><p>Toda casa pronta abre inteira para editar, peça por peça.</p>
       <div className="cs-cards">
         <button className="cs-card novo" onClick={() => onEscolha(null)}><span className="cs-card-i"><EmblemaCasa tam={92} /></span><b>Do zero</b><small>Desenhe o primeiro cômodo</small></button>
         {doQuadro && <button className="cs-card" onClick={() => onEscolha(doQuadro)}><span className="cs-card-i"><PlantaMini casa={doQuadro} w={200} h={128} nomes={false} /></span><b>A planta do quadro</b><small>{doQuadro.niveis[0].comodos.length === 1 ? '1 cômodo já desenhado' : `${doQuadro.niveis[0].comodos.length} cômodos já desenhados`}</small></button>}
-        {modelos.map(({ m, c, o }) => <button key={m.id} className="cs-card" onClick={() => onEscolha(c)}><span className="cs-card-i"><PlantaMini casa={c} w={200} h={128} nomes={false} /></span><b>{m.nome}</b><small>{m2(o.area, 0)} m² · {money(c, o.total, 0)}</small></button>)}
+        {modelos.map(({ m, casa, c, o }) => <button key={m.id} className="cs-card" onClick={() => onEscolha(casa)}><span className="cs-card-i"><PlantaMini casa={casa} w={200} h={128} nomes={false} /></span><b>{m.nome}</b><small>{m2(o.area, 0)} m² · {money(c, o.total, 0)}</small></button>)}
       </div>
     </div></div>
   );
@@ -126,7 +126,8 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   const contar = (de: Casa, para: Casa) => { const d = orcar(para).total - orcar(de).total; setTroco(Math.abs(d) >= 0.5 ? { v: d, k: Date.now() } : null); };
   useEffect(() => { if (!troco) return; const t = window.setTimeout(() => setTroco(null), 4000); return () => window.clearTimeout(t); }, [troco]);
   const sinal = (v: number) => `${v < 0 ? '−' : '+'} ${money(casa, Math.abs(v), 0)}`;
-  const aplicar = (nova: Casa) => { if (soVer || nova === casa) return; const c = acompanhar(casa, nova); contar(casa, c); guardar(casa); envia(mesmoDesenho(c, casa) ? c : { ...c, preview: undefined }); };
+  /** `de`: a casa em que `nova` foi feita. Quem esperou um arquivo ou a internet passa a de agora: a pessoa pode ter mexido nesse meio tempo. */
+  const aplicar = (nova: Casa, de = casa) => { if (soVer || nova === de) return; const c = acompanhar(de, nova); contar(de, c); guardar(de); envia(mesmoDesenho(c, de) ? c : { ...c, preview: undefined }); };
   /** Desfazer e refazer trocam a casa, nunca o nome do projeto. */
   const trocar = (de: Casa[], para: Casa[]) => { const c = de.pop(); if (!c) return; para.push(casa); contar(casa, c); envia({ ...c, title: casa.title }); };
   const voltar = () => trocar(passado.current, futuro.current), refazer = () => trocar(futuro.current, passado.current);
@@ -177,7 +178,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
     else if (a.acao === 'estrutura') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? sugerirEstrutura(x) : x)) });
     else if (a.acao === 'telha') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? { ...x, telhados: x.telhados.map((t) => (t.tipo === 'laje' ? t : { ...t, incl: Math.max(t.incl, TELHAS[t.telha].min) })) } : x)) });
   };
-  const comecar = (c: Casa | null) => { const base = c ?? novaCasa(casa.title); aplicar({ ...base, title: casa.title && casa.title !== novaCasa().title ? casa.title : c?.title ?? casa.title }); setTroco(null); setComeco(false); setNi(0); setFerr(c ? 'sel' : 'comodo'); };
+  const comecar = (c: Casa | null) => { aplicar(trocarPlanta(casa, c ?? novaCasa())); setTroco(null); setComeco(false); setNi(0); setFerr(c ? 'sel' : 'comodo'); };
   /** Ao sair do 3D, guarda a vista para ser a foto do card. */
   const fotografar = () => { const v = visor.current; if (v && !vazia && !soVer) { v.destacar(null); foto.current = v.snapshot(760); } };
   const fechar = () => { fotografar(); onClose(foto.current); };
@@ -277,8 +278,8 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
     } catch (e) { setDica((e as Error).message); }
   };
   const planilha = () => { const f = (v: number) => money(casa, v).replace(/[^\d.,-]/g, ''), cel = (t: string) => t.replace(/;/g, ','); onPlanilha(['Etapa;Item;Qtd;Unid.;Total', ...o.linhas.map((l) => `${l.etapa};${cel(l.t)};${qtdTexto(l)};${l.un};${f(l.total)}`), ...(o.margem > 0 ? [`;Margem ${m2(casa.margin)}%;;;${f(o.margem)}`] : []), `*Total (${casa.currency});;;;*${f(o.total)}`].join('\n'), `Orçamento · ${casa.title}`); };
-  const lerPrecos = async (f: File) => { const r = lerPrecosCSV(await f.text(), casa); if (r.mudou) aplicar({ ...casa, prices: r.prices }); setDica(r.mudou ? `${r.mudou} ${r.mudou === 1 ? 'preço trocado' : 'preços trocados'}.` : 'Nenhum preço diferente nesse arquivo.'); };
-  const cotacao = async () => { try { const r = await fetchRates(); aplicar({ ...casa, rates: { ...casa.rates, ...r }, ratesAt: Date.now() }); setDica('Cotação do dia aplicada.'); } catch (e) { setDica(`${(e as Error).message} Digite a cotação à mão.`); } };
+  const lerPrecos = async (f: File) => { const t = await f.text(), c = atual.current, r = lerPrecosCSV(t, c); if (r.mudou) aplicar({ ...c, prices: r.prices }, c); setDica(r.mudou ? `${r.mudou} ${r.mudou === 1 ? 'preço trocado' : 'preços trocados'}.` : 'Nenhum preço diferente nesse arquivo.'); };
+  const cotacao = async () => { try { const r = await fetchRates(), c = atual.current; aplicar({ ...c, rates: { ...c.rates, ...r }, ratesAt: Date.now() }, c); setDica('Cotação do dia aplicada.'); } catch (e) { setDica(`${(e as Error).message} Digite a cotação à mão.`); } };
 
   const F = FERRAMENTAS.find((f) => f.id === ferr)!, comPlanta = aba === 'planta' || aba === 'lado', com3d = aba === '3d' || aba === 'lado', ar = areasDaCasa(viva);
   const abas: [AbaCasa, string, 'comodo' | 'cube' | 'camadas' | 'list'][] = [['planta', 'Planta', 'comodo'], ['3d', '3D', 'cube'], ...(estreito ? [] : [['lado', 'Lado a lado', 'camadas'] as [AbaCasa, string, 'camadas']]), ['orcamento', 'Orçamento', 'list']];
@@ -333,7 +334,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
             {comPlanta && <button className={`mais${cam ? ' on' : ''}`} aria-expanded={cam} onClick={() => setCam((v) => !v)}><Icon name="camadas" size={13} />Mostrar</button>}
             {comPlanta && cam && <div className="cs-camadas">{([['moveis', 'Móveis'], ['nomes', 'Nomes'], ['cotas', 'Cotas'], ['estrutura', 'Pilares e vigas'], ['telhado', 'Telhado'], ['abaixo', 'Pavimento de baixo']] as const).map(([k, t]) => <button key={k} className={`sp-tg${mostra[k] ? ' on' : ''}`} role="switch" aria-checked={!!mostra[k]} onClick={() => setMostra((m) => ({ ...m, [k]: !m[k] }))}><i />{t}</button>)}<button className={`sp-tg${mapa ? ' on' : ''}`} role="switch" aria-checked={mapa} onClick={() => setMapa((v) => !v)}><i />Mapa de custo</button></div>}
           </div>}
-          {comeco && <Comeco doQuadro={quadro} onEscolha={comecar} />}
+          {comeco && <Comeco atual={casa} doQuadro={quadro} onEscolha={comecar} />}
         </main>
         {!comeco && aba !== 'orcamento' && <aside className="cs-painel" aria-label="Custo e medidas">
           <button className="cs-puxa" aria-expanded={painel} onClick={() => setPainel((v) => !v)}><span>Total da obra</span><b>{money(casa, oV.total, 0)}</b>{diferenca}<Icon name="chev-d" size={15} /></button>

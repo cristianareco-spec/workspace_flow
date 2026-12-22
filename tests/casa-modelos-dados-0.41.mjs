@@ -108,5 +108,15 @@ for (const m of MODELOS_CASA) {
   t('duas áreas abertas lado a lado não ganham parede entre elas', em(d, 3, 1.5) === 'aberto' && em(d, 1.5, 3) === 'bloco14' && em(d, 4.5, 3) === 'bloco14' && em(d, 3, 7) === 'bloco14', [em(d, 3, 1.5), em(d, 1.5, 3), em(d, 4.5, 3), em(d, 3, 7)]);
 }
 
+/* Outra planta no lugar da atual: as contas e o terreno são da pessoa e ficam */
+{
+  const { trocarPlanta } = await import('../src/data/casaModelos.ts'), { novaCasa } = await import('../src/data/casa.ts'), de = (id) => MODELOS_CASA.find((m) => m.id === id).faz(), recuos = (c) => { const ps = c.niveis[0].paredes.filter((p) => p.tipo !== 'muro').flatMap((p) => [p.a, p.b]), l = c.lote; return [l.y + l.d - Math.max(...ps.map((p) => p[1])), Math.min(...ps.map((p) => p[0])) - l.x].map((x) => Math.round(x * 100) / 100); };
+  const dona = { ...de('dois'), regiao: 'norte', margin: 12, labor: false, currency: 'USD', rates: { USD: 5.1, EUR: 6 }, ratesAt: 1, prices: { tijolo: 9 }, extras: [{ t: 'Projeto', qty: 1, unit: 'vb', price: 5000 }], title: 'Casa nova', lote: { x: -1.5, y: -11.3, w: 10, d: 25 } }, nova = trocarPlanta(dona, de('tres'));
+  t('trocar de casa pronta mantém região, margem, preços, moeda e itens', ['regiao', 'margin', 'labor', 'currency', 'rates', 'ratesAt', 'prices', 'extras', 'title'].every((k) => JSON.stringify(nova[k]) === JSON.stringify(dona[k])), nova);
+  t('a planta é a da casa nova', nova.niveis[0].paredes.length === de('tres').niveis[0].paredes.length && nova.padrao === de('tres').padrao);
+  t('o terreno fica do mesmo tamanho, com os mesmos recuos da frente e da esquerda', nova.lote.w === 10 && nova.lote.d === 25 && JSON.stringify(recuos(nova)) === JSON.stringify(recuos(dona)), [recuos(dona), recuos(nova), nova.lote]);
+  t('o terreno que veio com a casa em L sai com ela', !trocarPlanta(de('ele'), de('dois')).lote && trocarPlanta(de('dois'), de('ele')).lote?.w === 17 && trocarPlanta(dona, de('ele')).lote.w === 10, [trocarPlanta(de('ele'), de('dois')).lote, trocarPlanta(de('dois'), de('ele')).lote]);
+  t('começar do zero dentro do mesmo terreno', JSON.stringify(trocarPlanta(dona, novaCasa()).lote) === JSON.stringify(dona.lote)); t('planta do quadro traz o terreno dela', trocarPlanta(dona, { ...de('dois'), lote: { x: 0, y: 0, w: 8, d: 20 } }).lote.w === 8);
+}
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-modelos: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

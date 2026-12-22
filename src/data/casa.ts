@@ -952,6 +952,21 @@ export function acessoDosComodos(casa: Casa, ni: number): { entrada: boolean; pr
   const atras = amb.filter(({ c }) => todos.has(c.id) && !bons.has(c.id) && c.uso !== 'banheiro' && c.uso !== 'varanda' && !daSuite(c)).flatMap(({ c }) => { let q = veio.get(c.id); while (q && !reservado(de.get(q))) q = veio.get(q); const por = q && de.get(q); return por ? [{ c, por }] : []; });
   return { entrada: ni > 0 || !!liga.get('fora')?.size, presos: amb.filter((a) => !liga.get(a.c.id)?.size && !comEscada.has(a.c.id)).map((a) => a.c), atras };
 }
+/** Janela, ou porta de correr de vidro. */
+const deVidro = (o: Abertura) => o.tipo === 'janela' || o.modelo === 'correr';
+/**
+ * Sala, quarto, cozinha e escritório sem janela nem vidro. Cômodo aberto para outro usa a janela dele.
+ * `cabe`: há parede para fora com lugar para uma, então "Pôr as que faltam" resolve.
+ */
+export function semJanela(n: Nivel): { c: Comodo; cabe: boolean }[] {
+  const amb = ambientes(n), uso = new Map(amb.map((a) => [a.c.id, a.c.uso])), div = divisas(n), fora = (q: string) => q === 'fora' || ['varanda', 'garagem'].includes(uso.get(q) ?? '');
+  const luz = new Set([...n.aberturas.filter(deVidro).flatMap((o) => ladosDaAbertura(n, o)), ...div.filter((d) => ['vidro', 'aberto'].includes(d.w.tipo) && (fora(d.x) || fora(d.y))).flatMap((d) => [d.x, d.y])].filter((q) => q !== 'fora'));
+  const abertos = [...div.filter((d) => d.w.tipo === 'aberto').map((d) => [d.x, d.y]), ...n.aberturas.filter((o) => o.modelo === 'vao').map((o) => ladosDaAbertura(n, o))].filter((l) => !l.includes('fora'));
+  for (let mudou = true; mudou;) { mudou = false; for (const l of abertos) if (luz.has(l[0]) !== luz.has(l[1])) { luz.add(l[0]).add(l[1]); mudou = true; } }
+  return amb.filter((a) => ['sala', 'quarto', 'cozinha', 'escritorio'].includes(a.c.uso) && !luz.has(a.c.id)).map(({ c }) => ({
+    c, cabe: div.some((d) => { const w = Math.min(JANELAS[JANELA_DO_USO[c.uso]!].w, d.ate - d.de - 0.12); return d.w.tipo !== 'aberto' && ((d.x === c.id && fora(d.y)) || (d.y === c.id && fora(d.x))) && w >= 0.4 && posicaoLivre(n, d.w.id, (d.de + d.ate) / 2, w, undefined, d.de, d.ate) != null; }),
+  }));
+}
 export function abrirAutomatico(casa: Casa): Casa {
   return { ...casa, niveis: casa.niveis.map((n0, ni) => {
     let n = n0;
@@ -1027,7 +1042,7 @@ export function abrirAutomatico(casa: Casa): Casa {
     }
     for (const a of amb) {
       const m = JANELA_DO_USO[a.c.uso];
-      if (!m || (a.c.uso === 'circulacao' && a.f.area < 9) || n.aberturas.some((o) => (o.tipo === 'janela' || o.modelo === 'correr') && ladosDaAbertura(n, o).includes(a.c.id))) continue;
+      if (!m || (a.c.uso === 'circulacao' && a.f.area < 9) || n.aberturas.some((o) => deVidro(o) && ladosDaAbertura(n, o).includes(a.c.id))) continue;
       // Rua primeiro; depois, varanda ou garagem.
       const arEm = (q: string) => q === 'fora' || uso.get(q) === 'varanda' || uso.get(q) === 'garagem';
       const op = div.filter((d) => d.w.tipo !== 'aberto' && ((d.x === a.c.id && arEm(d.y)) || (d.y === a.c.id && arEm(d.x)))).sort((p, q) => Number(q.x === 'fora' || q.y === 'fora') - Number(p.x === 'fora' || p.y === 'fora') || q.ate - q.de - (p.ate - p.de));
@@ -1514,9 +1529,10 @@ export function sugerirEstrutura(n: Nivel): Nivel {
       // Portão que toma a parede inteira não deixa lugar para pilar.
       for (let j = 1; j < k; j++) { const t = marcos[i] + (vao * j) / k, q = w.tipo === 'aberto' ? t : posicaoLivre(n, w.id, t, 0.2); if (q != null) por(mais(w.a, u, q), 0.8); }
     }
-    // A viga vence o maior vão sem apoio: entre pilares no limite aberto, ou em cima da maior abertura da parede.
-    const vaos = w.tipo === 'aberto' ? marcar().flatMap((x, i, ms) => (i ? [x - ms[i - 1]] : [])) : n.aberturas.filter((o) => o.parede === w.id).map((o) => o.w);
-    if (!vigas.some((v) => (dist(v.a, w.a) < TOL && dist(v.b, w.b) < TOL) || (dist(v.a, w.b) < TOL && dist(v.b, w.a) < TOL))) vigas.push({ id: novoId('v'), a: w.a, b: w.b, h: alturaDaViga(Math.max(0, ...vaos)), auto: true });
+    // A viga vence o maior vão sem apoio: entre pilares no limite aberto, ou em cima da maior abertura da parede, sem entrar nela.
+    const daqui = n.aberturas.filter((o) => o.parede === w.id), vaos = w.tipo === 'aberto' ? marcar().flatMap((x, i, ms) => (i ? [x - ms[i - 1]] : [])) : daqui.map((o) => o.w);
+    const h = Math.max(0.2, Math.min(alturaDaViga(Math.max(0, ...vaos)), ...daqui.map((o) => r2(n.h + ESP_LAJE[n.laje] - o.peit - o.h))));
+    if (!vigas.some((v) => (dist(v.a, w.a) < TOL && dist(v.b, w.b) < TOL) || (dist(v.a, w.b) < TOL && dist(v.b, w.a) < TOL))) vigas.push({ id: novoId('v'), a: w.a, b: w.b, h, auto: true });
   }
   return { ...n, pilares, vigas };
 }

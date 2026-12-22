@@ -5,7 +5,7 @@
 import {
   abrirAutomatico, acompanhar, ambientes, analisar, caixaGirada, caixaDaEscada, centroAbertura, comodosDe, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, daParaAndar, dentroDe, dist, divisas, fechaCaminho, integrados, escadaMedidas, inserirParede, JANELAS, ladosDaAbertura, medidaLivre, MOVEIS, moverParede, nivelDeComodos, novaAbertura, novoComodo, novoId, noTrecho, posicaoLivre, PORTAS, semTeto, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe, comGiro, patamaresDaEscada, usos, vagoEm,
   ACABAMENTOS, FORROS, FUNDACOES, PADROES, PISOS, REGIOES, TELHADOS, TELHAS, USOS,
-  type Abertura, type Acabamento, type Ambiente, type Casa, type Comodo, type Escada, type Face, type Forro, type LadoCom, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type OpTelhado, type Parede, type Piso, type Pt, type Telhado, type TipoMovel, type TipoParede, type Uso,
+  type Abertura, type Acabamento, type Ambiente, type Casa, type Comodo, type Escada, type Face, type Forro, type LadoCom, type Lote, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type OpTelhado, type Parede, type Piso, type Pt, type Telhado, type TipoMovel, type TipoParede, type Uso,
 } from './casa';
 
 /* ================= mobília automática ================= */
@@ -134,6 +134,17 @@ export function completar(c0: Casa, op: { telhado?: OpTelhado | null; moveis?: b
 
 export type ModeloCasa = { id: string; nome: string; desc: string; faz: () => Casa };
 const base = (c: Casa, x: Partial<Casa>): Casa => ({ ...c, ...x });
+/** Terreno que vem junto com a casa pronta de piscina. Não é o da pessoa: sai com ela. */
+const LOTE_PRONTO: Lote = { x: -1.8, y: -2, w: 17, d: 18 };
+const meu = (l?: Lote) => (l && !(['x', 'y', 'w', 'd'] as const).every((k) => l[k] === LOTE_PRONTO[k]) ? l : undefined);
+/** Canto da frente, à esquerda: é dele que se medem os recuos. */
+const frente = (c: Casa): Pt | null => { const ps = c.niveis[0].paredes.filter((p) => p.tipo !== 'muro').flatMap((p) => [p.a, p.b]); return ps.length ? [Math.min(...ps.map((p) => p[0])), Math.max(...ps.map((p) => p[1]))] : null; };
+/** Outra planta no lugar da atual: região, preços, margem, moeda, itens à parte, nome e terreno (com os recuos) continuam os da pessoa. */
+export function trocarPlanta(de: Casa, para: Casa): Casa {
+  const { regiao, incl, labor, margin, currency, rates, ratesAt, prices, extras, title } = de, dela = meu(de.lote), a = dela && frente(de), b = dela && frente(para);
+  const lote = meu(para.lote) ?? (dela && a && b ? { ...dela, x: mil(dela.x + b[0] - a[0]), y: mil(dela.y + b[1] - a[1]) } : dela) ?? para.lote;
+  return { ...para, regiao, incl, labor, margin, currency, rates, ...(ratesAt ? { ratesAt } : {}), ...(prices ? { prices } : {}), ...(extras ? { extras } : {}), ...(lote ? { lote } : {}), ...(title && title !== novaCasa().title ? { title } : {}) };
+}
 export const MODELOS_CASA: ModeloCasa[] = [
   {
     id: 'kitnet', nome: 'Kitnet ou edícula', desc: '1 ambiente, cozinha e banheiro',
@@ -185,7 +196,7 @@ export const MODELOS_CASA: ModeloCasa[] = [
         { nome: 'Varanda gourmet', x: 5.2, y: 6, w: 8.2, d: 2.8, piso: 'deck', aberto: ['s', 'l'] },
       ], { title: 'Casa em L' }), { telhado: { tipo: 'duas', telha: 'metalica', incl: 12, beiral: 0.7 } });
       const n = c.niveis[0];
-      return casaPronta({ ...c, padrao: 'alto', lote: { x: -1.8, y: -2, w: 17, d: 18 }, niveis: [{ ...n, moveis: [...n.moveis, { id: novoId('m'), tipo: 'piscina', p: [10, 12.2], w: 6, d: 3, rot: 0 }, { id: novoId('m'), tipo: 'arvore', p: [2.4, 13.4], w: 2.2, d: 2.2, rot: 0 }] }] });
+      return casaPronta({ ...c, padrao: 'alto', lote: { ...LOTE_PRONTO }, niveis: [{ ...n, moveis: [...n.moveis, { id: novoId('m'), tipo: 'piscina', p: [10, 12.2], w: 6, d: 3, rot: 0 }, { id: novoId('m'), tipo: 'arvore', p: [2.4, 13.4], w: 2.2, d: 2.2, rot: 0 }] }] });
     },
   },
 ];
@@ -694,8 +705,7 @@ export function casaDeSpec(p0: unknown, atual?: Casa): Casa {
   else {
     if (modelo) {
       // Casa pronta no lugar da atual: a planta é a do modelo; as contas e o terreno continuam os da pessoa.
-      const m = comAltura(modelo.faz()), { regiao, incl: inclui, labor, margin, currency, rates, ratesAt, prices, extras, lote } = b;
-      c = atual ? { ...m, regiao, incl: inclui, labor, margin, currency, rates, ...(ratesAt ? { ratesAt } : {}), ...(prices ? { prices } : {}), ...(extras ? { extras } : {}), ...(lote ? { lote } : {}), ...(atual.title && atual.title !== novaCasa().title ? { title: atual.title } : {}) } : m;
+      const m = comAltura(modelo.faz()); c = atual ? trocarPlanta(atual, m) : m;
     }
     if (semTelhado || tipo || telha || telhado?.incl != null) c = trocarTelhado(c, telhado);
     if (mobiliada != null) c = { ...c, niveis: c.niveis.map((n, i) => { const quem = quemEm(n); return mobiliada ? mobiliar(c, i) : { ...n, moveis: n.moveis.filter((m) => quem(m.p) === RUA) }; }) };

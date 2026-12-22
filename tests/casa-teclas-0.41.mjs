@@ -148,6 +148,20 @@ const PARTE = {
       const l0 = await conta(p, '.cp-lote'); await p.locator('.cs-svg').click({ position: { x: 4, y: 300 } }); await p.getByRole('button', { name: 'Começar de outro modelo' }).click(); await p.locator('.cs-card', { hasText: '2 quartos' }).first().click(); await p.waitForTimeout(250); const l1 = await conta(p, '.cp-lote');
       await confere('trocar a Casa em L por 2 quartos: o card fica igual ao estúdio, sem o terreno antigo'); await fechar(p); const d = await gravado(p); t('o terreno antigo não fica gravado', l0 === 1 && l1 === 0 && !d.lote, [l0, l1, d.lote]);
     });
+    await p.close(); p = await pronta('2 quartos');
+    await caso('contas ficam', async () => {
+      // Região, margem, preço e terreno são da pessoa: escolher outra casa troca só a planta, e o cartão já mostra o preço certo.
+      const solta = () => p.locator('.cs-svg').click({ position: { x: 4, y: 300 } }), campo = async (nome, v) => { const c = p.locator('.cs-num', { hasText: nome }).locator('input').first(); await c.fill(v); await c.press('Enter'); await p.waitForTimeout(120); };
+      await solta(); await p.getByRole('button', { name: 'Região', exact: true }).click(); await p.getByRole('option', { name: /Nordeste/ }).click(); await campo('Margem', '15'); await p.locator('.cs-grupo', { has: p.getByRole('heading', { name: 'Terreno' }) }).getByRole('button').first().click(); await campo('Largura', '12'); await campo('Fundo', '30');
+      await p.getByRole('button', { name: 'Começar de outro modelo' }).click(); const cartao = p.locator('.cs-card', { hasText: '3 quartos' }).first(), preco = num((await cartao.locator('small').innerText()).split('·')[1]); await p.screenshot({ path: `${out}/casa-contas-ficam.png` }); await cartao.click(); await p.waitForTimeout(250); const v = await valor(p);
+      await fechar(p); const d = await gravado(p); t('outra casa pronta: região, margem e terreno continuam', d.regiao === 'nordeste' && d.margin === 15 && d.lote?.w === 12 && d.lote?.d === 30, [d.regiao, d.margin, d.lote]); t('o cartão mostra o preço que a casa terá', Math.abs(preco - v) <= 1, [preco, v]);
+    });
+    await caso('cotação que demora', async () => {
+      // A cotação vem da internet. O que a pessoa muda enquanto espera por ela fica.
+      await p.route(/economia\.awesomeapi/, async (r) => { await new Promise((f) => setTimeout(f, 900)); await r.fulfill({ json: { USDBRL: { bid: '5.1234' }, EURBRL: { bid: '6.2' } } }); });
+      await reabrir(p); await aba(p, 'Orçamento'); await p.getByRole('button', { name: 'USD', exact: true }).click(); await p.getByRole('button', { name: 'Buscar cotação' }).click(); await p.getByRole('button', { name: 'Adicionar item' }).click();
+      const antes = await p.locator('.cs-extra').count(); await p.waitForTimeout(1300); const depois = await p.locator('.cs-extra').count(), cambio = await p.locator('.cs-cambio input').inputValue(); t('o item posto durante a busca da cotação continua', antes === 1 && depois === 1 && cambio === '5,1234', [antes, depois, cambio]); await fechar(p);
+    });
     await p.close();
   },
 
