@@ -31,7 +31,7 @@ const escolher = async (clicar, arquivo) => { const [fc] = await Promise.all([pa
 // 1. Importar pela tela inicial, com a animação
 await escolher(() => page.getByRole('button', { name: 'Importar', exact: true }).click(), fixture);
 await page.waitForSelector('.pl', { timeout: 4000 }).catch(() => erros.push('a animação de carregando não apareceu'));
-ok(/Trazendo Treinamento de vendas/.test(await page.locator('.pl').innerText().catch(() => '')), 'a animação devia dizer o nome do espaço');
+ok(/Tramando Treinamento de vendas/.test(await page.locator('.pl').innerText().catch(() => '')), 'a animação devia dizer o nome do espaço');
 await page.waitForURL(/\/espacos\//, { timeout: 8000 });
 await page.waitForTimeout(900);
 ok(await page.getByText('Boas-vindas').count() >= 1, 'o espaço importado não mostrou a etapa');

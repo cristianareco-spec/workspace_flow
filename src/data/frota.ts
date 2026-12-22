@@ -50,7 +50,7 @@ export function situacao(t: TarefaFrota, agora = Date.now()): Situacao {
 export const emAndamento = (t: TarefaFrota) => t.viva && !t.juntada && t.atividade !== 'parado' && t.atividade !== 'falhou';
 
 /** Travada esperando a pessoa (não conta o que só está pronto para revisar). */
-const travada = (s: Situacao) => s.precisa && s.id !== 'revisar' && s.id !== 'respondeu';
+export const travada = (s: Situacao) => s.precisa && s.id !== 'revisar' && s.id !== 'respondeu';
 export function contar(l: TarefaFrota[], agora = Date.now()) {
   const c = { trabalhando: 0, precisam: 0, revisar: 0, prontas: 0 };
   for (const t of l) { const s = situacao(t, agora); if (s.id === 'pronta') c.prontas++; else if (travada(s)) c.precisam++; else if (s.coluna === 'revisao') c.revisar++; else c.trabalhando++; }

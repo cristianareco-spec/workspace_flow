@@ -13,7 +13,7 @@ await page.goto(base + '/');
 await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.waitForTimeout(300);
 await page.locator('.ns-area', { hasText: 'Dev e software' }).click(); await page.waitForTimeout(300);
 await page.getByRole('button', { name: 'Começar mapeando meu projeto de código' }).click(); await page.waitForTimeout(700);
-const r = { carregando: await page.locator('.pl').count(), fase: await page.locator('.pl-f').innerText().catch(() => '') };
+const r = { carregando: await page.locator('.pl').count(), fase: await page.locator('.pl .tram-d').innerText().catch(() => '') };
 await page.screenshot({ path: `${out}/w1-carregando.png` });
 await page.waitForSelector('.pl', { state: 'detached', timeout: 8000 });
 await page.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {});

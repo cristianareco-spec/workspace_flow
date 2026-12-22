@@ -553,7 +553,7 @@ export type QuickKind =
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-rosca' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
   | 'embed' | 'dev-notion' | 'dev-clickup' | 'dev-crm' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
   | 'cena' | 'crm-vivo' | 'pipe-fase' | 'novelo' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'w-agenda' | 'w-habito' | 'w-operacao' | 'w-mes' | 'w-dia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
-  | 'dev-codigo' | 'dev-arquivos' | 'dev-sessoes' | 'dev-agentes' | 'dev-ambientes' | 'dev-banco' | 'dev-raiox' | 'dev-qa'
+  | 'dev-codigo' | 'dev-arquivos' | 'dev-sessoes' | 'dev-agentes' | 'dev-ambientes' | 'dev-banco' | 'dev-raiox' | 'dev-qa' | 'dev-frota'
   | 'au-n8n' | 'au-webhook' | 'au-agenda' | 'au-formulario' | 'au-whatsapp' | 'au-telegram' | 'au-slack' | 'au-discord' | 'au-gmail' | 'au-planilha' | 'au-notion' | 'au-clickup' | 'au-http' | 'au-campos' | 'au-se' | 'au-esperar' | 'au-codigo' | 'au-agente' | 'au-claude' | 'au-memoria';
 
 /** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
@@ -631,6 +631,7 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'dev-banco': { label: 'Base de dados (Supabase)', kind: 'dev', extra: { kind: 'banco' }, w: 720, h: 500, group: 'Dev', icon: 'stack' },
   'dev-raiox': { label: 'Raio-X (como isso funciona?)', kind: 'dev', extra: { kind: 'raiox' }, w: 520, h: 560, group: 'Dev', icon: 'target' },
   'dev-qa': { label: 'Relatório de QA (achados do agente)', kind: 'dev', extra: { kind: 'qa' }, w: 560, h: 560, group: 'Dev', icon: 'check' },
+  'dev-frota': { label: 'Frota (agentes ao vivo)', kind: 'dev', extra: { kind: 'frota' }, w: 340, h: 460, group: 'Dev', icon: 'terminal' },
   'dev-aovivo': { label: 'Projeto ao vivo (pasta)', kind: 'dev', extra: { kind: 'aovivo' }, w: 320, h: 400, group: 'Dev', icon: 'route' },
   'dev-github': { label: 'GitHub: pull requests', kind: 'dev', extra: { kind: 'github' }, w: 380, h: 420, group: 'Dev', icon: 'conn' },
   canteiro: { label: 'Canteiro / vaso', kind: 'canteiro', w: 300, h: 380, group: 'Horta e sítio', icon: 'leaf' },

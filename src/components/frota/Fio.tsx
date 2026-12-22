@@ -4,6 +4,7 @@ import { EdgeLabelRenderer, type EdgeProps } from '@xyflow/react';
 import type { DadosFio } from '../../data/frotaTeia';
 import { caminho, vaoNoMeio, voltaDeCarreira, type Ponta } from '../../data/frotaFios';
 import { Icon } from '../ui';
+import '../../styles/luz.css';
 
 export type DadosFioTela = DadosFio & { apagado?: boolean; /** Atraso da entrada (ms); sem valor, o fio já está na tela. */ nasce?: number; tocar?: (alvo: string, tarefa: string, jeito: 'erro' | 'espera') => void };
 const LADO = { right: 'd', left: 'e', bottom: 'b', top: 'c' } as const;
@@ -15,7 +16,8 @@ export const FioTeia = memo(function FioTeia(p: EdgeProps & { data?: DadosFioTel
   const deitado = Math.abs(p.targetX - p.sourceX) > Math.abs(p.targetY - p.sourceY);
   const volta = f.jeito !== 'usa' && de === 'd' && para === 'e' && p.targetX < p.sourceX && p.targetY > p.sourceY;
   const { d, meio } = volta ? voltaDeCarreira(p.sourceX, p.sourceY, p.targetX, p.targetY) : caminho(p.sourceX, p.sourceY, p.targetX, p.targetY, de, para, { folga: deitado ? FOLGA[f.jeito] ?? 0 : 0, ate: f.ate });
-  const nasce = f.nasce !== undefined, espera = f.jeito === 'espera', erro = f.jeito === 'erro';
+  // sinal velho não acende nada: a luz é só para o que acabou de acontecer
+  const novo = !!f.pulso && Date.now() - f.pulso < 6000, nasce = f.nasce !== undefined, espera = f.jeito === 'espera', erro = f.jeito === 'erro';
   return (
     <>
       <g className={`tt-fio j-${f.jeito}${f.vivo ? ' vivo' : ''}${f.longe ? ' longe' : ''}${f.apagado ? ' apagado' : ''}${nasce ? ' nasce' : ''}`} style={{ '--d': `${f.nasce ?? 0}ms`, ...(f.peso ? { '--peso': f.peso } : {}) } as React.CSSProperties}>
@@ -26,7 +28,7 @@ export const FioTeia = memo(function FioTeia(p: EdgeProps & { data?: DadosFioTel
           {erro && <g className="tt-pontas" transform={`translate(${meio.x} ${meio.y})`} aria-hidden><path d="M-15,-1 l5,-5 M-15,1 l6,4 M15,-1 l-5,-5 M15,1 l-6,4" /></g>}
           {f.jeito === 'remendo' && <g className="tt-pontas" transform={`translate(${meio.x} ${meio.y})`} aria-hidden><path d="M-7,-5 L-1,5 M-1,-5 L-7,5 M1,-5 L7,5 M7,-5 L1,5" /></g>}
           {/* a chave muda a cada ação de verdade: uma luz por ação, nunca um laço */}
-          {!!f.pulso && !erro && !nasce && <path key={f.pulso} d={d} pathLength={1} className={`tt-luz${f.volta ? ' volta' : ''}${espera ? ' para' : ''}`} />}
+          {novo && !erro && !nasce && <path key={f.pulso} d={d} pathLength={1} className={`tt-luz${f.volta ? ' volta' : ''}${espera ? ' para' : ''}`} />}
         </g>
       </g>
       {(erro || espera) && !nasce && (

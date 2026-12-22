@@ -4,6 +4,9 @@ import { EdgeBar } from './SelectionBar';
 import type { EdgeHead, TramaEdge } from '../../data/types';
 import { useCanvasActions, useCanvasUI } from './context';
 import { useReactFlow } from '@xyflow/react';
+import { usePulsos } from '../../data/frotaPulso';
+import { vaoNoMeio } from '../../data/frotaFios';
+import '../../styles/luz.css';
 
 const INTO: Record<string, [number, number]> = { left: [1, 0], right: [-1, 0], top: [0, 1], bottom: [0, -1] };
 /** Cor do traço de uma ligação (cores livres, acento ou a linha padrão do tema). */
@@ -25,6 +28,8 @@ function Head({ x, y, d, kind, color, w }: { x: number; y: number; d: [number, n
 /** Ligação: rota suave (cantos arredondados), cotovelo, curva ou reta; cor, espessura, traço, pontas e fluxo. */
 export const FlowEdge = memo(function FlowEdge(p: EdgeProps<TramaEdge>) {
   const hot = useCanvasUI((s) => s.hovered != null && (s.hovered === p.source || s.hovered === p.target));
+  // ligação de um card da Frota: acende a cada ação de um agente; para no meio quando ele espera a pessoa e arrebenta no erro
+  const sai = usePulsos((s) => s[p.source]), chega = usePulsos((s) => s[p.target]), pulso = sai ?? chega, luz = !!pulso && Date.now() - pulso.em < 6000;
   const d = p.data ?? {};
   const via = d.via;
   const shape = d.shape ?? 'smooth';
@@ -37,7 +42,8 @@ export const FlowEdge = memo(function FlowEdge(p: EdgeProps<TramaEdge>) {
   const attach = !!d.attach;
   const arrows = attach ? 'none' : d.arrows ?? 'end';
   const w = d.width ?? 1.5;
-  const color = hot || p.selected ? 'var(--accent-line)' : attach ? undefined : edgeColor(d.color);
+  const parou = !p.selected && (pulso?.jeito === 'erro' || pulso?.jeito === 'espera') ? pulso.jeito : undefined;
+  const color = parou === 'erro' ? 'var(--crit)' : parou ? 'var(--warn-fill)' : hot || p.selected ? 'var(--accent-line)' : attach ? undefined : edgeColor(d.color);
   // Direção de chegada em cada ponta (para desenhar as pontas).
   const straight = shape === 'straight';
   const len = Math.hypot(p.targetX - p.sourceX, p.targetY - p.sourceY) || 1;
@@ -58,9 +64,10 @@ export const FlowEdge = memo(function FlowEdge(p: EdgeProps<TramaEdge>) {
   return (
     <>
       <path d={path} className="react-flow__edge-interaction" fill="none" strokeOpacity={0} strokeWidth={16} onDoubleClick={() => setEditing(p.id)} />
-      <path d={path} fill="none" className={`edge-path${attach ? ' attach' : ''}${hot ? ' hot' : ''}`}
-        style={{ ...(color ? { stroke: color } : {}), strokeWidth: w, ...(dash ? { strokeDasharray: dash } : {}), strokeLinecap: d.dotted ? 'round' : undefined }} />
+      <path d={path} fill="none" pathLength={parou ? 1 : undefined} className={`edge-path${attach ? ' attach' : ''}${hot ? ' hot' : ''}`}
+        style={{ ...(color ? { stroke: color } : {}), strokeWidth: w, ...(parou ? { strokeDasharray: vaoNoMeio(p.sourceX, p.sourceY, p.targetX, p.targetY, false, parou === 'erro' ? 34 : 18) } : dash ? { strokeDasharray: dash } : {}), strokeLinecap: d.dotted ? 'round' : undefined }} />
       {d.animated && !attach && <path d={path} fill="none" className="edge-flow" style={{ stroke: color ?? 'var(--line)', strokeWidth: w + 1.5 }} />}
+      {luz && <path key={pulso.em} d={path} pathLength={1} className={`tt-luz${sai ? '' : ' volta'}`} aria-hidden />}
       {color && arrows !== 'none' && <Head x={p.targetX} y={p.targetY} d={toT} kind={head} color={color} w={Math.max(1.25, w)} />}
       {color && arrows === 'both' && <Head x={p.sourceX} y={p.sourceY} d={toS} kind={head} color={color} w={Math.max(1.25, w)} />}
       {color && d.dots && (<>

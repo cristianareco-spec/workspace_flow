@@ -106,11 +106,12 @@ const GH = { id: 'github', name: 'GitHub', color: '#1F2328', svg: '<path d="M9 1
 const N8N = { id: 'n8n', name: 'n8n', color: '#EA4B71', svg: '<circle cx="4.5" cy="12" r="2.2"/><circle cx="12" cy="7" r="2.2"/><circle cx="12" cy="17" r="2.2"/><circle cx="19.5" cy="12" r="2.2"/><path d="M6.6 11 10 8M6.6 13 10 16M14.2 7.6l3.3 3M14.2 16.4l3.3-3"/>' };
 const TRAMA = { id: 'trama', name: 'Lembrete', color: '#5B6CF0', svg: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9 2.5h6"/>' };
 const CRM = { id: 'crm', name: 'CRM', color: '#F0603C', svg: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>' };
-const svcOf = (id: string) => (id === 'github' ? GH : id === 'n8n' ? N8N : id === 'trama' ? TRAMA : id === 'crm' ? CRM : serviceOf(id));
+const FROTA = { id: 'frota', name: 'Frota', color: '#FF5A36', svg: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M13 15h4"/>' };
+const svcOf = (id: string) => (id === 'frota' ? FROTA : id === 'github' ? GH : id === 'n8n' ? N8N : id === 'trama' ? TRAMA : id === 'crm' ? CRM : serviceOf(id));
 /** Nome do serviço do aviso (para a central de notificações). */
 export const nomeDoServico = (id: string) => svcOf(id)?.name;
-const isSys = (id: string) => id === 'github' || id === 'n8n' || id === 'trama' || id === 'crm';
-const SYS_ICON: Record<string, 'cpu' | 'clock' | 'flag'> = { trama: 'clock', crm: 'flag' };
+const isSys = (id: string) => id === 'github' || id === 'n8n' || id === 'trama' || id === 'crm' || id === 'frota';
+const SYS_ICON: Record<string, 'cpu' | 'clock' | 'flag' | 'terminal'> = { trama: 'clock', frota: 'terminal', crm: 'flag' };
 
 function Card({ a, now, idx }: { a: Aviso; now: number; idx: number }) {
   const dismiss = useAvisos((s) => s.dismiss);

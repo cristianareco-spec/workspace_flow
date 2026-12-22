@@ -58,12 +58,6 @@
 .tt-fio.longe { opacity: .45; } .tt-fio.longe.apagado { opacity: .12; }
 .tt-fio .tt-pontas path { stroke-width: 1.5; stroke-linecap: round; }
 .tt-fio.j-feito .tt-linha { stroke-width: calc(2.4px * var(--e, 1)); stroke-dasharray: 9 6; stroke-linecap: round; }
-/* A luz: um traço curto com o brilho da marca. Passa uma vez e some. */
-.tt-fio .tt-luz { stroke: var(--brand); stroke-width: calc(3.6px * var(--e, 1)); stroke-linecap: round; stroke-dasharray: 0 1; opacity: 0; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--brand) 70%, transparent)); animation: tt-luz 1.05s cubic-bezier(.4, 0, .3, 1) 1; }
-.tt-fio .tt-luz.volta { animation-direction: reverse; }
-.tt-fio .tt-luz.para { animation-name: tt-luz-para; animation-duration: .7s; }
-@keyframes tt-luz { 0% { stroke-dasharray: 0 1; stroke-dashoffset: 0; opacity: 0; } 10% { opacity: 1; } 45% { stroke-dasharray: .16 1; } 90% { opacity: 1; } 100% { stroke-dasharray: .02 1; stroke-dashoffset: -.98; opacity: 0; } }
-@keyframes tt-luz-para { 0% { stroke-dasharray: 0 1; stroke-dashoffset: 0; opacity: 0; } 15% { opacity: 1; } 80% { stroke-dasharray: .1 1; stroke-dashoffset: -.36; opacity: 1; } 100% { stroke-dasharray: .02 1; stroke-dashoffset: -.47; opacity: 0; } }
 @keyframes tt-respira { 50% { stroke-opacity: .45; } }
 /* O nó no fio: onde a pessoa resolve. */
 .tt-no-fio { position: absolute; top: 0; left: 0; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; pointer-events: all; transition: opacity var(--t-click) var(--ease); }

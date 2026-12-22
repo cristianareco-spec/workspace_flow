@@ -5,14 +5,15 @@ import { desktop, type TarefaFrota } from '../platform';
 import { useAvisos } from '../components/Avisos';
 import { avisoDe, contar, emAndamento, exemploAnda, exemplosFrota, situacao, type SituacaoId } from './frota';
 import { exemplosIA, useFrotaIA } from './frotaIA';
+import { usePulsos } from './frotaPulso';
 
 /** Sem o app de desktop não há agentes: a tela mostra exemplos, sempre identificados. */
 export const frotaReal = !!desktop?.frota;
 export const useFrota = create<{ lista: TarefaFrota[]; lida: boolean }>(() => ({ lista: frotaReal ? [] : exemplosFrota(), lida: !frotaReal }));
 if (!frotaReal) {
   useFrotaIA.setState(exemplosIA(useFrota.getState().lista));
-  // só na versão web, e só com a Frota aberta: os exemplos andam para mostrar as luzes nos fios
-  let k = 0; window.setInterval(() => { if (!document.hidden && naFrota()) useFrota.setState((s) => ({ lista: exemploAnda(s.lista, k++) })); }, 2600);
+  // só na versão web, e só com a Frota ou um card dela na tela: os exemplos andam para mostrar as luzes nos fios
+  let k = 0; window.setInterval(() => { if (!document.hidden && (naFrota() || Object.keys(usePulsos.getState()).length)) useFrota.setState((s) => ({ lista: exemploAnda(s.lista, k++) })); }, 2600);
 }
 
 /** Relógio da tela: "há 5 min" e "abriu, mas não deu sinal" dependem do tempo passar. */
@@ -38,7 +39,7 @@ function receber(lista: TarefaFrota[]) {
     const s = situacao(t).id, a = avisoDe(t, vistos.get(t.id));
     vistos.set(t.id, s);
     // quem já está olhando a Frota vê a mudança no quadro
-    if (a && !primeira && !(naFrota() && document.hasFocus())) useAvisos.getState().push({ svc: 'trama', ...a, rota: `/frota?tarefa=${t.id}` });
+    if (a && !primeira && !(naFrota() && document.hasFocus())) useAvisos.getState().push({ svc: 'frota', ...a, rota: `/frota?tarefa=${t.id}` });
   }
 }
 /** Uma vez só, no App. */
