@@ -17,7 +17,7 @@ import { DEMO_INDEX } from '../../data/projectBoard';
 import { fraseDoErro } from '../../data/voz';
 import { enviado, useRascunho } from '../../data/rascunhos';
 import { Estado } from '../MarcaMotion';
-import { Tramando } from '../Tramando';
+import { CarregandoTrama } from '../plano';
 import { Icon } from '../ui';
 import { AbrirArquivo } from './PainelTarefa';
 import { IrCtx, Janelas, type Ir } from './Abertos';
@@ -151,6 +151,6 @@ function Projeto({ root, lista, nova }: { root: string; lista: TarefaFrota[]; no
   const tarefas = useMemo(() => lista.filter((t) => t.raiz === root || (root === 'exemplo' && t.exemplo)), [lista, root]);
   const montar = useCallback((alturas: Map<string, number>) => montarProjeto(ix!, root, tarefas, { alturas, abertos: aqui }) as unknown as { nos: NoPalco[]; fios: FioPalco[] }, [ix, root, tarefas, aqui]);
   if (erro) return <div className="fr-ws fr-vazio"><Estado tipo="erro" titulo="Não abri este projeto." texto={erro} acao={<button className="btn" onClick={() => setVez(vez + 1)}>Tentar de novo</button>} /></div>;
-  if (!ix) return <div className="fr-ws fr-vazio"><Tramando texto="Tramando o projeto" parte={p?.total ? p.feito / p.total : undefined} detalhe={p?.total ? `${p.feito.toLocaleString('pt-BR')} de ${p.total.toLocaleString('pt-BR')} arquivos` : p?.fase ?? 'Lendo as pastas'} /></div>;
+  if (!ix) return <div className="fr-ws fr-vazio"><CarregandoTrama texto="Tramando o projeto" progresso={p?.total ? p.feito / p.total : undefined} detalhe={p?.total ? `${p.feito.toLocaleString('pt-BR')} de ${p.total.toLocaleString('pt-BR')} arquivos` : p?.fase ?? 'Lendo as pastas'} /></div>;
   return <Palco montar={montar} tipos={TIPOS_DENTRO as never} larguras={largDentro}><Comando lista={tarefas} projeto={root} onAjustar={nova} onCriada={() => {}} /></Palco>;
 }

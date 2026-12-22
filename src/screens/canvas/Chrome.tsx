@@ -6,6 +6,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { MiniMap, useReactFlow, useViewportStore } from '@xyflow/react';
 import { stepByKey } from '../../data/n8n';
+import { SeloPlano } from '../../components/plano/Bloqueio';
+import type { Recurso } from '../../data/planos';
 import { N8nGlyph } from './AutomacaoCard';
 import { Avatar, HealthTag, Icon } from '../../components/ui';
 import { Markdown } from '../../components/Markdown';
@@ -669,6 +671,8 @@ export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; 
   'au-memoria': { label: stepByKey('memoria')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'memoria' }, w: 230, h: 92, group: 'Automação' },
 };
 const Q_GROUPS = ['Fluxo', 'Novelos', 'Vendas', 'Cards', 'Dev', 'Apps', 'Conectar', 'Automação', 'Dia a dia', 'Widgets', 'Marketing', '3D e orçamento', 'Horta e sítio'] as const;
+/** Grupos do menu que são inteiros de um recurso pago: o selo fica no título, não em cada linha. */
+const GRUPO_PAGO: Partial<Record<(typeof Q_GROUPS)[number], Recurso>> = { Novelos: 'novelos', Vendas: 'pipes', Dev: 'dev', 'Automação': 'automacoes', '3D e orçamento': 'cena3d' };
 const APP_SVG: Record<string, string> = {
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>',
   planilha: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17"/>',
@@ -769,9 +773,10 @@ export function QuickMenu({ x, y, onPick, title = 'CRIAR AQUI', first }: { x: nu
         {grupos.map((g) => {
           const ks = achados.filter((k) => QUICK[k].group === g);
           if (!ks.length) return null;
+          const pago = GRUPO_PAGO[g as keyof typeof GRUPO_PAGO];
           return (
             <div key={g} className="qmenu-g">
-              <div className="qmenu-h">{g}</div>
+              <div className="qmenu-h">{g}{pago && <> <SeloPlano recurso={pago} /></>}</div>
               {ks.map((k) => linha(k))}
             </div>
           );

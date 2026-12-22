@@ -12,7 +12,7 @@ import { Icon } from '../components/ui';
 import type { IconName } from '../components/icons';
 import { Titulo, type TomTitulo } from '../components/Titulo';
 import { Carregando, Estado } from '../components/MarcaMotion';
-import { Tramando } from '../components/Tramando';
+import { CarregandoTrama } from '../components/plano';
 import { useQuieto } from '../components/useQuieto';
 import { LINK_DOWNLOAD } from '../components/Compartilhar';
 import { contar, porColuna, type ColunaId } from '../data/frota';
@@ -78,7 +78,7 @@ export default function Frota() {
           {LINK_DOWNLOAD && <a className="btn sm" href={LINK_DOWNLOAD} target="_blank" rel="noreferrer"><Icon name="download" size={13} />Baixar o app</a>}
         </div>}
         {!lida ? <Carregando texto="Abrindo a frota" /> : teia ? (
-          <Suspense fallback={<Tramando texto="Tramando" />}><Workspace lista={lista} agora={agora} aberta={aberta?.id ?? ''} arquivo={params.get('arquivo') ?? ''} dentro={params.get('dentro') ?? ''} irPara={irPara} esquecer={esquecer} nova={criar} /></Suspense>
+          <Suspense fallback={<div className="fr-vazio"><CarregandoTrama /></div>}><Workspace lista={lista} agora={agora} aberta={aberta?.id ?? ''} arquivo={params.get('arquivo') ?? ''} dentro={params.get('dentro') ?? ''} irPara={irPara} esquecer={esquecer} nova={criar} /></Suspense>
         ) : lista.length === 0 && propostas.length === 0 ? (
           <div className="fr-vazio"><Estado tipo="vazio" titulo="Nenhuma tarefa ainda." texto="Descreva o que você quer no projeto. Dá para ter vários agentes trabalhando ao mesmo tempo, sem um atrapalhar o outro." acao={<button className="btn p" onClick={() => criar()}><Icon name="plus" size={14} />Criar a primeira tarefa</button>} /></div>
         ) : (<>

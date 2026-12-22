@@ -1,0 +1,217 @@
+/* Kit de planos (bloqueio, escolha, carregando, cobrança). Só tokens de tokens.css e as curvas da marca.
+   Prefixo kp- em tudo. Erro é rosa (--crit), nunca coral. Títulos em Nunito 900. */
+
+/* ---------- Ícone ---------- */
+.kp-ic { flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.kp-ic-ponto { fill: var(--brand); stroke: none; }
+
+/* ---------- Cadeado ---------- */
+.kp-cadeado { display: block; flex: none; overflow: visible; }
+.kp-cadeado * { transform-box: fill-box; }
+.kp-c-haste { fill: none; stroke: var(--solid-bg); stroke-width: 12; stroke-linecap: round; transform-origin: 100% 100%; transition: transform 420ms var(--tr-ease-spring); }
+.kp-c-corpo { fill: var(--solid-bg); }
+.kp-c-furo { fill: color-mix(in srgb, var(--solid-fg) 22%, var(--solid-bg)); }
+.kp-c-ponto { fill: var(--brand); transform-origin: 50% 100%; animation: trama-drop 760ms var(--tr-ease-out) 120ms both; }
+.kp-c-tudo { transform-origin: 50% 100%; }
+.kp-c-negando .kp-c-tudo, .kp-c-negando .kp-c-voo { animation: kp-nega 560ms var(--tr-ease-out); }
+.kp-c-negando .kp-c-ponto { animation: none; }
+@keyframes kp-nega { 0%, 100% { transform: translateX(0); } 16% { transform: translateX(-9px); } 34% { transform: translateX(8px); } 52% { transform: translateX(-5px); } 70% { transform: translateX(3px); } }
+.kp-c-aberto .kp-c-haste { transform: translateY(-15px) rotate(16deg); }
+.kp-c-aberto .kp-c-tudo { animation: kp-alivio 520ms var(--tr-ease-out); }
+@keyframes kp-alivio { 30% { transform: scale(1.06, .92); } 60% { transform: scale(.98, 1.04); } }
+/* O ponto sai da fechadura em arco e pousa ao lado, na linha de base. O grupo anda na horizontal; o ponto, na vertical. */
+.kp-c-aberto .kp-c-voo { animation: kp-voo-x 760ms linear 180ms both; }
+.kp-c-aberto .kp-c-ponto { animation: kp-voo-y 760ms 180ms both; }
+@keyframes kp-voo-x { to { transform: translateX(58px); } }
+@keyframes kp-voo-y {
+  0% { transform: translateY(0); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  38% { transform: translateY(-62px) scale(.94, 1.08); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+  70% { transform: translateY(21px) scale(1.18, .78); }
+  84% { transform: translateY(9px) scale(.97, 1.04); }
+  100% { transform: translateY(21px); }
+}
+
+/* ---------- Guarda (novelo + cadeado) ---------- */
+.kp-guarda { position: relative; flex: none; }
+.kp-guarda canvas { position: absolute; inset: 0; opacity: 0; }
+.kp-guarda.em3d canvas { opacity: 1; }
+/* Foto no lugar do 3D: cadeado escuro no tema claro e claro no escuro. */
+.kp-guarda img { position: absolute; inset: 0; }
+.kp-guarda img.claro, [data-theme='dark'] .kp-guarda img.escuro { display: none; }
+[data-theme='dark'] .kp-guarda img.claro { display: block; }
+.kp-g-negando:not(.em3d) img { animation: kp-nega 560ms var(--tr-ease-out); }
+.kp-guarda-bt { padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--r-panel); }
+
+/* ---------- Texto comum ---------- */
+/* b.: ganha do display inline de .mt-texto (TextoAnimado), em qualquer ordem de importação. */
+b.kp-titulo { display: block; font: 900 30px/1.12 var(--display); letter-spacing: -.025em; color: var(--text); text-wrap: balance; }
+.kp-texto { margin: 0; max-width: 42ch; font-size: 15px; line-height: 23px; color: var(--text-2); text-wrap: pretty; }
+.kp-cta { height: 44px; padding: 0 20px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+.kp-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.kp-linha-preco { margin: 0; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* ---------- Bloqueio ---------- */
+.kp-bloqueio { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+.kp-bloqueio b.kp-titulo { margin-top: 6px; }
+.kp-tela { flex: 1; min-width: 0; min-height: 100%; display: grid; place-items: center; padding: 40px 24px; background: var(--canvas); }
+
+.kp-veu { position: relative; overflow: hidden; border-radius: var(--r-card); }
+.kp-veu-fundo { filter: blur(5px) saturate(.7); opacity: .55; pointer-events: none; user-select: none; }
+.kp-veu-frente { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; background: color-mix(in srgb, var(--canvas) 45%, transparent); }
+.kp-veu-frente b { max-width: 24ch; font: 900 19px/1.2 var(--display); letter-spacing: -.015em; text-wrap: balance; }
+
+.kp-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; padding: 18px; text-align: left; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); color: var(--text); cursor: pointer; transition: border-color var(--t-click), box-shadow var(--t-click); }
+.kp-card:hover { border-color: var(--border-strong); box-shadow: var(--e2); }
+.kp-card-topo { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 10px; }
+.kp-card > b { font: 800 17px/1.2 var(--display); letter-spacing: -.01em; }
+.kp-card-txt { font-size: 13px; line-height: 19px; color: var(--text-2); }
+.kp-card-pe { margin-top: auto; padding-top: 10px; font-size: 13px; font-weight: 600; }
+/* Ao passar o mouse, o cadeado do card dá uma balançada. */
+.kp-card:hover .kp-c-tudo, .kp-card:hover .kp-c-voo { animation: kp-nega 560ms var(--tr-ease-out); }
+
+.kp-selo { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font: 600 12px/1 var(--font); white-space: nowrap; }
+
+.kp-limite { display: grid; gap: 10px; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); }
+.kp-limite-topo, .kp-limite-pe { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-2); }
+.kp-limite-topo b { font: 800 16px/1.2 var(--display); color: var(--text); }
+.kp-limite-topo span { font-variant-numeric: tabular-nums; }
+.kp-limite-pe { min-height: 32px; }
+.kp-limite-barra { height: 8px; border-radius: 99px; background: var(--surface-2); }
+.kp-limite-barra i { position: relative; display: block; min-width: 8px; height: 100%; border-radius: 99px; background: var(--text); transition: width 600ms var(--tr-ease-out); }
+/* A ponta da barra é o ponto do trama. */
+.kp-limite-barra i::after { content: ''; position: absolute; right: -3px; top: -3px; width: 14px; height: 14px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px var(--surface); }
+.kp-limite.cheio .kp-limite-barra i::after { background: var(--crit); }
+
+/* Na barra lateral o selo encosta à direita. */
+.sb-item .kp-selo { margin-left: auto; }
+
+/* ---------- Tecendo ---------- */
+.kp-tecendo { display: block; overflow: visible; }
+.kp-t-urdume { fill: none; stroke: var(--border-strong); stroke-width: 4; stroke-linecap: round; }
+.kp-t-urdume.cima { stroke-linecap: butt; stroke: color-mix(in srgb, var(--text) 20%, var(--kp-fundo, var(--canvas))); }
+.kp-tecendo .kp-t-urdume:not(.cima) { stroke: color-mix(in srgb, var(--text) 20%, var(--kp-fundo, var(--canvas))); }
+.kp-t-fio { fill: none; stroke: var(--text); stroke-width: 4; }
+.kp-t-ponto { fill: var(--brand); }
+.kp-tecendo.medido .kp-t-fio, .kp-tecendo.medido .kp-t-ponto { transition: stroke-dashoffset 300ms linear, transform 300ms linear; }
+.kp-carregando { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center; }
+.kp-carregando.cheia { position: fixed; inset: 0; z-index: 900; background: var(--canvas); }
+b.kp-carregando-tit { display: block; margin-top: 12px; font: 900 20px/1.2 var(--display); letter-spacing: -.015em; }
+.kp-carregando.cheia b.kp-carregando-tit { font-size: 26px; }
+.kp-carregando-det { display: flex; gap: 8px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.kp-carregando-det b { color: var(--text); font-weight: 600; }
+
+.kp-bt { position: relative; }
+.kp-bt.indo { opacity: 1; cursor: progress; }
+.kp-bt.indo .kp-bt-txt { visibility: hidden; }
+.kp-bt-ponto { position: absolute; inset: 0; display: grid; place-items: center; padding-top: 8px; }
+.kp-bt-ponto .mt-ponto { background: currentColor; }
+
+/* ---------- Emblemas ---------- */
+.kp-emblema { display: block; flex: none; overflow: visible; }
+.kp-e-fio { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1; animation: kp-desenha 900ms var(--tr-ease-out) both; }
+.kp-e-teia .kp-e-fio { stroke-width: 3.5; }
+.kp-e-ponto { fill: var(--brand); transform-box: fill-box; transform-origin: 50% 100%; animation: trama-drop 760ms var(--tr-ease-out) 620ms both; }
+@keyframes kp-desenha { from { stroke-dashoffset: 1; opacity: 0; } 12% { opacity: 1; } to { stroke-dashoffset: 0; } }
+
+/* ---------- Cards de plano ---------- */
+.kp-escolher { container-type: inline-size; width: 100%; }
+.kp-escolher > b.kp-titulo { margin: 0 40px 22px 0; font-size: 34px; }
+.kp-planos { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.kp-planos.com-gratis { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); }
+.kp-plano { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 26px; border-radius: 24px; border: 1px solid var(--border); background: var(--surface); color: var(--text); overflow: hidden; }
+.kp-plano header { position: relative; }
+.kp-plano header .kp-emblema { margin-bottom: 16px; }
+.kp-plano h3 { margin: 0; font: 900 28px/1 var(--display); letter-spacing: -.035em; }
+.kp-plano h3 i { font-style: normal; color: var(--brand); }
+.kp-plano header p { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--text-2); }
+.kp-plano h4 { margin: 0 0 12px; font: 600 13px/18px var(--font); color: var(--text-2); }
+.kp-plano .kp-lista + h4 { margin-top: 20px; }
+.kp-plano > .kp-cta { margin-top: auto; }
+.kp-plano > .kp-lista { margin-bottom: 24px; }
+.kp-plano > .kp-lista:has(+ h4) { margin-bottom: 0; }
+
+.kp-plano.principal { padding: 32px; border-color: transparent; background: #0A0A0A; }
+:root[data-theme='dark'] .kp-plano.principal { background: #18181B; border-color: var(--border); }
+.kp-plano.principal h3 { font-size: 40px; }
+.kp-plano.principal header { max-width: 60%; }
+.kp-plano-arte { position: absolute; right: -10px; top: -44px; color: rgb(255 255 255 / .3); pointer-events: none; }
+.kp-plano-duas { position: relative; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; padding-top: 24px; border-top: 1px solid var(--border); }
+.kp-plano-obs { margin: 14px 0 0; font-size: 13px; line-height: 19px; color: var(--text-2); }
+.kp-plano.principal footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: auto; padding-top: 28px; }
+.kp-plano.principal footer small { font-size: 13px; line-height: 18px; color: var(--text-2); }
+.kp-plano.principal .kp-cta { height: 48px; padding: 0 24px; font-size: 15px; }
+
+.kp-preco { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 22px 0 24px; font: 600 15px/1.2 var(--font); color: var(--text-2); }
+.kp-preco b { font: 900 38px/1 var(--display); letter-spacing: -.04em; color: var(--text); font-variant-numeric: tabular-nums; }
+.principal .kp-preco b { font-size: 68px; }
+
+.kp-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: 14px; line-height: 20px; }
+.kp-lista li { display: flex; gap: 10px; align-items: flex-start; }
+.kp-lista small { display: block; font-size: 13px; line-height: 18px; color: var(--text-2); }
+/* Não contém: sem coral, mais apagado e com o ícone riscado. */
+.kp-lista.fora { color: var(--text-2); }
+.kp-lista.fora .kp-ic { opacity: .7; }
+.kp-lista.fora .kp-ic-ponto { fill: currentColor; }
+.kp-lista.fora li > .kp-ic { -webkit-mask: linear-gradient(45deg, #000 46%, transparent 46% 54%, #000 54%); mask: linear-gradient(45deg, #000 46%, transparent 46% 54%, #000 54%); }
+
+.kp-plano.breve { background: transparent; border: 1.5px dashed var(--border-strong); }
+.kp-plano.breve .kp-emblema { color: var(--text-3); }
+.kp-breve { display: flex; align-items: center; gap: 8px; margin: 22px 0 24px; font: 900 22px/1 var(--display); letter-spacing: -.02em; }
+/* O esqueleto do card escuro recalcula o cinza com o texto claro dele. */
+.kp-esq .kp-plano { --esq-base: color-mix(in srgb, var(--text) 9%, transparent); --esq-luz: color-mix(in srgb, var(--text) 16%, transparent); gap: 18px; min-height: 420px; }
+.kp-esq .kp-plano > :last-child { margin-top: auto; }
+
+@container (max-width: 860px) {
+  .kp-planos.com-gratis { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .kp-planos.com-gratis .principal { grid-column: 1 / -1; order: -1; }
+}
+@container (max-width: 680px) {
+  .kp-planos, .kp-planos.com-gratis { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 520px) {
+  .kp-escolher > b.kp-titulo { font-size: 28px; }
+  .kp-plano.principal { padding: 24px 22px; }
+  .kp-plano-arte .kp-emblema { width: 140px; height: 140px; }
+  .kp-plano-arte { right: -8px; top: -30px; }
+  .kp-plano-duas { grid-template-columns: minmax(0, 1fr); }
+  .principal .kp-preco b { font-size: 56px; }
+  .kp-plano .kp-cta { width: 100%; }
+}
+
+/* ---------- Janela ---------- */
+.kp-janela { --kp-fundo: var(--surface); width: min(480px, calc(100vw - 32px)); max-width: none; max-height: none; padding: 0; border: 1px solid var(--border); border-radius: 28px; background: var(--surface); color: var(--text); box-shadow: var(--e4); overflow: hidden; }
+.kp-janela.larga { width: min(980px, calc(100vw - 32px)); background: var(--canvas); }
+.kp-janela::backdrop { background: rgb(0 0 0 / .55); }
+.kp-janela[open] { animation: kp-abre 320ms var(--tr-ease-out); }
+@keyframes kp-abre { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+.kp-janela-corpo { position: relative; max-height: calc(100dvh - 34px); overflow: auto; padding: 32px 28px 28px; }
+.kp-fechar { position: absolute; right: 16px; top: 16px; z-index: 2; width: 40px; height: 40px; }
+
+/* ---------- Meu plano ---------- */
+.kp-meu { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 22px; padding: 22px 24px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); }
+.kp-meu h3 { margin: 0; font: 900 24px/1.1 var(--display); letter-spacing: -.025em; }
+.kp-meu p { margin: 6px 0 0; font-size: 14px; color: var(--text-2); }
+.kp-meu.s-atrasada p { color: var(--crit); }
+.kp-meu.s-atrasada .kp-e-ponto { fill: var(--crit); }
+.kp-meu-preco { font: 800 16px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.kp-meu-acoes { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+@media (max-width: 600px) {
+  .kp-janela-corpo { padding: 24px 16px 20px; }
+  b.kp-titulo { font-size: 26px; }
+  .kp-meu { grid-template-columns: minmax(0, 1fr); }
+  .kp-meu-acoes { grid-column: 1; }
+}
+
+/* Reduzir movimento: tudo aparece no estado final, sem voo nem balanço. */
+@media (prefers-reduced-motion: reduce) {
+  .kp-c-ponto, .kp-e-ponto, .kp-e-fio, .kp-janela[open], .kp-c-tudo, .kp-c-voo, .kp-guarda img, .kp-card:hover .kp-c-tudo, .kp-card:hover .kp-c-voo { animation: none !important; }
+  .kp-c-haste, .kp-limite-barra i { transition: none; }
+  .kp-c-aberto .kp-c-voo { transform: translateX(58px); }
+  .kp-c-aberto .kp-c-ponto { transform: translateY(21px); }
+}
+/* Selo no título de um grupo do menu do quadro: a marca continua em minúsculas. */
+.qmenu-h .kp-selo { text-transform: none; letter-spacing: 0; vertical-align: middle; margin-left: 4px; height: 18px; font-size: 11px; }
+/* Troca de tela: só aparece se a espera passar de um piscar. */
+.tela-carregando .kp-carregando { animation: kp-espera 180ms ease-out 260ms both; }
+@keyframes kp-espera { from { opacity: 0; } }
+.kp-limite-topo b { display: inline-flex; align-items: center; gap: 6px; }

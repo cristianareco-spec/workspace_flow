@@ -14,6 +14,8 @@ import { useConversas } from '../components/Conversas';
 import { NoveloAvatarSvg } from '../components/NoveloAvatar';
 import { CriarNovelo } from '../components/CriarNovelo';
 import { notify } from '../components/Notice';
+import { VeuPlano } from '../components/plano';
+import { comEspaco } from '../data/travas';
 import { OFICIOS, type OficioId } from '../data/novelos';
 import { PASSOS_BV, concluir, deveAbrir, esconderLista, mostraLista, progresso, pular, pularTudo, retomar, sincronizar, type EstadoBV } from '../data/boasvindas';
 import { abrirBoasvindas, gravar, useBoasvindas } from './boasvindasLoja';
@@ -24,7 +26,7 @@ function PassoEspaco({ feito }: { feito: () => void }) {
   const espacos = useTrama((s) => s.spaces.filter((x) => !x.arquivado).length);
   const criar = useTrama((s) => s.createSpace);
   const [nome, setNome] = useState('');
-  const salvar = () => { const n = nome.trim(); if (!n) return; criar(n); notify(`Espaço "${n}" criado.`); feito(); };
+  const salvar = () => { const n = nome.trim(); if (!n) return; comEspaco(espacos, () => { criar(n); notify(`Espaço "${n}" criado.`); feito(); }); };
   return (
     <div className="bv-corpo">
       <h2 id="bv-titulo">Como se chama o seu espaço?</h2>
@@ -107,7 +109,7 @@ function PassoNovelo({ feito }: { feito: () => void }) {
     <div className="bv-corpo">
       <h2 id="bv-titulo">Contrate seu primeiro Novelo</h2>
       <p className="bv-lead">Um Novelo é um ajudante de IA com um ofício. Ele só faz o que você liberar, e tudo que mexe aparece para você aprovar.</p>
-      <div className="bv-oficios" role="list">
+      <VeuPlano recurso="novelos"><div className="bv-oficios" role="list">
         {oficios.map((o) => (
           <button key={o.id} type="button" role="listitem" className="bv-oficio" onClick={() => setEscolha({ modelo: o.id, id: uid() })}>
             <NoveloAvatarSvg a={o.avatar} tam={44} />
@@ -115,7 +117,7 @@ function PassoNovelo({ feito }: { feito: () => void }) {
             <small>{o.faz}</small>
           </button>
         ))}
-      </div>
+      </div></VeuPlano>
       {escolha && <CriarNovelo inicial={escolha} onClose={() => setEscolha(null)} onSave={(n) => { salvarNovelo(n); setEscolha(null); notify(`${n.nome} nasceu e está na equipe.`); feito(); }} />}
     </div>
   );

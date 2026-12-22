@@ -4,12 +4,14 @@ import { useTrama } from '../data/store';
 import { PageHeader, Shell } from '../components/Shell';
 import { Avatar, Icon, PersonName } from '../components/ui';
 import type { StepData } from '../data/types';
+import { comEspaco } from '../data/travas';
 
 /** Todas as trilhas: espaços do tipo Trilha e o caminho de etapas de cada implantação. */
 export default function Trilhas() {
   const spaces = useEspacosVisiveis();
   const boards = useTrama((s) => s.boards);
   const createSpace = useTrama((s) => s.createSpace);
+  const ativos = useTrama((s) => s.spaces.filter((x) => !x.arquivado).length);
   const navigate = useNavigate();
   const rows = spaces.map((s) => {
     const steps = (boards[s.id]?.nodes ?? []).filter((n) => n.type === 'step');
@@ -21,7 +23,7 @@ export default function Trilhas() {
   return (
     <Shell>
       <PageHeader title="Trilhas" icon="route" actions={
-        <button className="btn p" onClick={() => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`)}><Icon name="plus" />Nova trilha</button>
+        <button className="btn p" onClick={() => comEspaco(ativos, () => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`))}><Icon name="plus" />Nova trilha</button>
       } />
       <div style={{ padding: '0 32px 24px', overflow: 'auto' }}>
         <div className="card" style={{ overflow: 'hidden' }}>

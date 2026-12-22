@@ -5,10 +5,12 @@ import { desktop } from '../platform';
 import { live } from '../ai/live';
 import type { Ferramenta } from '../data/ferramentas';
 import { conferirFerramentas } from '../data/ferramentasStore';
+import { comPlano } from '../data/planos';
 import { fraseDoErro } from '../data/voz';
 import { fioFirme, fioSolto } from '../data/tear';
 import { FerramentaIcone } from './FerramentaIcone';
 import { BrandLogo } from './Brand';
+import { BotaoCarregando } from './plano';
 import { Rotulo } from './Titulo';
 import { Icon } from './ui';
 import { useConversas } from './Conversas';
@@ -42,6 +44,8 @@ export function LigarFerramenta({ f, ligada, fechar, sair }: { f: Ferramenta; li
     } catch (e) { setAviso({ texto: fraseDoErro(e), tom: 'erro' }); }
     setIndo(false);
   };
+  /** Ligação de um recurso pago passa antes pelo plano. Desligar nunca passa. */
+  const conectar = () => { if (f.recurso) comPlano(f.recurso, () => void ligar()); else void ligar(); };
   const desligar = async () => { setIndo(true); try { await gravar(null); await conferirFerramentas(); setAviso({ texto: 'Desconectado. A chave foi apagada do cofre.' }); } catch (e) { setAviso({ texto: fraseDoErro(e), tom: 'erro' }); } setIndo(false); };
   return (
     <motion.div className="itg-pback" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.14 }} onMouseDown={(e) => { if (e.target === e.currentTarget) fechar(); }}>
@@ -68,7 +72,7 @@ export function LigarFerramenta({ f, ligada, fechar, sair }: { f: Ferramenta; li
           <div className="itg-key">
             {f.endereco && <label><span>Endereço do seu n8n</span><input className="field" value={endereco} onChange={(e) => setEndereco(e.target.value)} placeholder={f.endereco} spellCheck={false} /></label>}
             <label><span>{f.rotulo}</span>
-              <input className="field" type="password" autoComplete="off" value={chave} onChange={(e) => setChave(e.target.value)} placeholder={ligada ? 'Guardada no cofre (cole outra para trocar)' : f.dica} onKeyDown={(e) => { if (e.key === 'Enter') void ligar(); }} /></label>
+              <input className="field" type="password" autoComplete="off" value={chave} onChange={(e) => setChave(e.target.value)} placeholder={ligada ? 'Guardada no cofre (cole outra para trocar)' : f.dica} onKeyDown={(e) => { if (e.key === 'Enter') conectar(); }} /></label>
             {f.link && <button type="button" className="itg-lk" onClick={() => void abrirLink(f.link!)}>Onde pegar a chave</button>}
           </div>
         )}
@@ -78,7 +82,7 @@ export function LigarFerramenta({ f, ligada, fechar, sair }: { f: Ferramenta; li
           {ligada && f.via === 'chave' && desktop && <button className="btn g" disabled={indo} onClick={() => void desligar()}>Desconectar</button>}
           <span style={{ flex: 1 }} />
           <button className="btn" onClick={fechar}>{aviso?.tom === 'ok' || !desktop ? 'Fechar' : 'Cancelar'}</button>
-          {desktop && <button className="btn p" disabled={indo || !pronto} onClick={() => void ligar()}>{indo ? 'Conferindo…' : f.via === 'chave' ? (ligada ? 'Trocar a chave' : 'Permitir e conectar') : VERBO[f.via]}</button>}
+          {desktop && <BotaoCarregando carregando={indo} disabled={!pronto} onClick={conectar}>{f.via === 'chave' ? (ligada ? 'Trocar a chave' : 'Permitir e conectar') : VERBO[f.via]}</BotaoCarregando>}
         </div>
       </motion.div>
     </motion.div>

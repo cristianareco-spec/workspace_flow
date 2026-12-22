@@ -12,6 +12,9 @@ import { Avatar, HealthTag, Icon, PersonName } from '../components/ui';
 import { Estado } from '../components/MarcaMotion';
 import { Select } from '../components/Select';
 import { NewSpaceDialog } from './NewSpace';
+import { AvisoLimite, CardBloqueado } from '../components/plano';
+import { useAssinatura } from '../data/planos';
+import { comEspaco, ESPACOS_GRATIS } from '../data/travas';
 import { importarEspaco } from '../components/TrocaEspaco';
 import { EsqueletoEspacos, useDadosProntos } from '../components/agentes/Esqueleto';
 
@@ -20,6 +23,8 @@ export default function Espacos() {
   const activity = useTrama((s) => s.activity);
   const boards = useTrama((s) => s.boards);
   const createSpace = useTrama((s) => s.createSpace);
+  const ativos = useTrama((s) => s.spaces.filter((x) => !x.arquivado).length);
+  const plano = useAssinatura((s) => s.plano);
   const navigate = useNavigate();
   const role = useMyRole();
   const [type, setType] = useState<'Todos' | 'Implantação' | 'Trilha'>('Todos');
@@ -49,9 +54,9 @@ export default function Espacos() {
               {q ? <button type="button" className="busca-x" onClick={() => { setQ(''); search.current?.focus(); }} aria-label="Limpar busca"><Icon name="x" size={13} /></button>
                 : <kbd className="busca-tecla" aria-hidden>{atalho('K')}</kbd>}
             </label>
-            <button className="btn" title="Nova trilha" onClick={() => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`)}><Icon name="route" />Nova trilha</button>
+            <button className="btn" title="Nova trilha" onClick={() => comEspaco(ativos, () => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`))}><Icon name="route" />Nova trilha</button>
             {canEdit(role) && <button className="btn" title="Abrir um manual .html ou um .trama.json recebido" onClick={async () => { const id = await importarEspaco((m, importante) => { if (importante) window.alert(m); }); if (id) navigate(`/espacos/${id}`); }}><Icon name="folder" />Importar</button>}
-            {canEdit(role) && <button className="btn p" onClick={() => setCreating(true)}><Icon name="plus" />Novo espaço</button>}
+            {canEdit(role) && <button className="btn p" onClick={() => comEspaco(ativos, () => setCreating(true))}><Icon name="plus" />Novo espaço</button>}
         </>} />
 
         <div className="row" style={{ padding: '4px 32px 16px', gap: 8, flex: 'none' }}>
@@ -73,17 +78,19 @@ export default function Espacos() {
           <span className="mono t3" style={{ marginLeft: 'auto' }}>{list.length} {list.length === 1 ? 'ESPAÇO' : 'ESPAÇOS'}</span>
         </div>
 
+        {plano === 'semente' && <div style={{ padding: '0 32px 16px', maxWidth: 420 }}><AvisoLimite nome="Espaços" usado={ativos} limite={ESPACOS_GRATIS} recurso="espacos" /></div>}
         <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: activity.length ? 'minmax(0,1fr) 320px' : 'minmax(0,1fr)', gap: 24, padding: '0 32px 24px' }}>
           <div style={{ overflow: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16, alignContent: 'start', padding: 2 }}>
             {!pronto && <EsqueletoEspacos />}
             {pronto && list.map((s) => <SpaceCard key={s.id} s={s} pode={canEdit(role)} />)}
+            {pronto && !arq && !plano && <CardBloqueado recurso="espacos" />}
             {arq && list.length === 0 && <p className="t3" style={{ fontSize: 13 }}>Nenhum espaço arquivado com esses filtros.</p>}
             {pronto && !arq && list.length === 0 && (
               <div className="vazio-casa">
                 {spaces.some((x) => !x.arquivado)
                   ? <Estado compacto tipo="vazio" titulo="Nada com esses filtros." texto="Troque ou limpe os filtros para ver os outros espaços." />
                   : <Estado tipo="vazio" titulo="Nenhum espaço ainda." texto="Comece pelo primeiro espaço. O resto se arruma."
-                      acao={canEdit(role) ? <button className="btn p" onClick={() => setCreating(true)}><Icon name="plus" />Criar o primeiro espaço</button> : undefined} />}
+                      acao={canEdit(role) && plano ? <button className="btn p" onClick={() => comEspaco(ativos, () => setCreating(true))}><Icon name="plus" />Criar o primeiro espaço</button> : undefined} />}
               </div>
             )}
           </div>

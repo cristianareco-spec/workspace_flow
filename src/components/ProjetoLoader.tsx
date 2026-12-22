@@ -4,7 +4,7 @@ import { desktop, type ProjProgress } from '../platform';
 import { DEMO_INDEX, workspaceTemplate } from '../data/projectBoard';
 import type { Template } from '../screens/canvas/templates';
 import { fraseDoErro } from '../data/voz';
-import { Tramando } from './Tramando';
+import { CarregandoTrama } from './plano';
 
 /** Tela de carregamento ao trazer uma pasta de projeto: mostra a fase, o arquivo atual e o tecido crescendo com a leitura. */
 type St = { nome: string; p: ProjProgress } | null;
@@ -47,7 +47,7 @@ export function ProjetoLoader() {
         <motion.div className="pl-back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <motion.div className="pl" initial={reduce ? false : { opacity: 0, y: 16, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
             {/* O tecido cresce na medida dos arquivos lidos: é o próprio progresso. */}
-            <Tramando texto={`Tramando ${st.nome}`} parte={st.p.total ? st.p.feito / st.p.total : undefined}
+            <CarregandoTrama texto={`Tramando ${st.nome}`} progresso={st.p.total ? st.p.feito / st.p.total : undefined}
               detalhe={`${st.p.fase}${st.p.feito ? ` · ${n(st.p.feito)}${st.p.total ? ` de ${n(st.p.total)}` : ''} arquivos` : ''}`} />
             <code className="pl-cur ell">{st.p.atual || '\u00a0'}</code>
           </motion.div>

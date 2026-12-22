@@ -5,6 +5,7 @@ import { useTrama } from '../data/store';
 import { CANAIS, EQUIPES, OBJETIVOS, SEGMENTOS, estrategia, metas, type Brief, type Canal, type Equipe, type Objetivo, type Segmento } from '../data/marketing';
 import { COLORS, SHAPES, type Board, type PhaseData, type SpaceKind, type StepData, type TramaEdge, type TramaNode } from '../data/types';
 import { desktop } from '../platform';
+import { recusaDeEspaco, recusaDosCards } from '../data/travas';
 import { stepBoardKey } from '../screens/canvas/context';
 // O leitor de PDF só carrega quando a IA lê um PDF.
 const pdfText = (url: string, pages?: string) => import('../screens/canvas/pdf').then((m) => m.pdfText(url, pages));
@@ -147,8 +148,18 @@ function target(args: Rec) {
   return { space, key, step, board: { nodes: [...board.nodes], edges: [...board.edges] } };
 }
 
+/** Todo card que a IA cria passa por aqui: sem o recurso no plano, ela recebe a frase para contar à pessoa e nada muda. */
 function save(key: string, board: { nodes: TramaNode[]; edges: TramaEdge[] }) {
+  const antes = new Set((useTrama.getState().boards[key]?.nodes ?? []).map((n) => n.id));
+  const falta = recusaDosCards(board.nodes.filter((n) => !antes.has(n.id)));
+  if (falta) throw new Error(falta);
   useTrama.getState().replaceBoard(key, board);
+}
+/** O mesmo para um espaço novo. */
+function criarEspaco(nome: string, tipo: SpaceKind) {
+  const st = useTrama.getState(), falta = recusaDeEspaco(st.spaces.filter((s) => !s.arquivado).length);
+  if (falta) throw new Error(falta);
+  return st.createSpace(nome, tipo);
 }
 
 function logAction(via: Via, action: string, space: { id: string; name: string }) {
@@ -1083,7 +1094,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       return { output: out, summary: `Leu ${t.board.nodes.length} elementos de ${t.step ? 'uma etapa' : t.space.name}` };
     }
     case 'criar_espaco': {
-      const id = st.createSpace(String(args.nome || 'Novo espaço'), args.tipo === 'Trilha' ? 'Trilha' : 'Implantação');
+      const id = criarEspaco(String(args.nome || 'Novo espaço'), args.tipo === 'Trilha' ? 'Trilha' : 'Implantação');
       const sp = useTrama.getState().spaces.find((s) => s.id === id)!;
       logAction(via, 'Criou o espaço', sp);
       return { output: { espaco_id: id }, summary: `Criou o espaço ${sp.name}` };
@@ -1102,7 +1113,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       const map = normalizeMap(args.mapa);
       if (!map.phases.length) throw new Error('O mapa precisa de pelo menos uma fase.');
       let spaceId = str(args.espaco_id);
-      if (!spaceId) spaceId = st.createSpace(map.title, (args.tipo === 'Trilha' ? 'Trilha' : 'Implantação') as SpaceKind);
+      if (!spaceId) spaceId = criarEspaco(map.title, (args.tipo === 'Trilha' ? 'Trilha' : 'Implantação') as SpaceKind);
       const t = target({ espaco_id: spaceId, etapa_id: args.etapa_id });
       const batch = (via === 'mcp' ? 'mcp-' : 'ia-') + Date.now().toString(36);
       const out = layoutMap(map, t.board.nodes, st.me, { batch, activeFirst: !t.board.nodes.some((n) => n.type === 'phase') });

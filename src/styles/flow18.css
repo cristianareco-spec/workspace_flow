@@ -394,7 +394,7 @@ button.cfg-chip:hover { transform: translateY(-1px); filter: brightness(.96); }
 /* tela de carregamento do projeto */
 .pl-back { position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; background: rgb(8 10 15 / .5); backdrop-filter: blur(8px); }
 .pl { display: flex; flex-direction: column; align-items: center; width: min(420px, calc(100vw - 40px)); padding: 20px 28px 18px; border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--border); color: var(--text); box-shadow: var(--e3); }
-.pl .tram { padding-bottom: 6px; } .pl .tram-x { font-family: var(--display); font-size: 18px; line-height: 24px; }
+.pl { --kp-fundo: var(--surface); } .pl .kp-carregando { padding: 12px 0 6px; }
 .pl-cur { width: 100%; text-align: center; font: 11px/16px var(--mono, ui-monospace, Menlo, monospace); color: var(--text-3); }
 /* minimapa mais suave */
 :root { --mm-dev: #333336; --mm-widget: color-mix(in srgb, var(--accent) 55%, transparent); }

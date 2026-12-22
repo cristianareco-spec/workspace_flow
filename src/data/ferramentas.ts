@@ -11,6 +11,7 @@ export type Ferramenta = {
   id: FerramentaId; nome: string; grupo: (typeof GRUPOS)[number]; faz: string; via: Via;
   /** Cor do fio na parede: a cor principal da marca. Sem valor, o fio usa a cor do texto (marcas em preto e branco). */
   fio?: string;
+  /** Recurso do plano que esta ligação usa (src/data/planos.ts). Sem valor, é livre. */ recurso?: 'automacoes';
   secao?: string; /** Roda no endereço da pessoa: pede o endereço antes da chave. */ endereco?: string; rotulo?: string; dica?: string; link?: string;
   /** O que o trama passa a poder fazer e o que nunca faz. */
   pode: string[]; nunca: string[];
@@ -46,7 +47,7 @@ export const FERRAMENTAS: Ferramenta[] = [
     faz: 'Servidores e mensagens.', pode: ['Abrir o Discord no painel Conversas', 'Mostrar avisos de mensagens novas'], nunca: NUNCA_CONTA },
   { id: 'claude', nome: 'Claude', fio: '#D97757', grupo: 'IA e automação', via: 'ajustes', secao: 'conta',
     faz: 'A IA que desenha e edita os quadros.', pode: ['Criar e editar cards quando você pedir', 'Ler o quadro aberto para responder'], nunca: ['Agir fora do quadro sem você pedir', 'Guardar a chave fora do cofre'] },
-  { id: 'n8n', nome: 'n8n', fio: '#FB6E96', grupo: 'IA e automação', via: 'chave', endereco: 'https://seu-n8n.com', rotulo: 'Chave de API do n8n', dica: '', link: 'https://docs.n8n.io/api/authentication/',
+  { id: 'n8n', nome: 'n8n', fio: '#FB6E96', grupo: 'IA e automação', via: 'chave', recurso: 'automacoes', endereco: 'https://seu-n8n.com', rotulo: 'Chave de API do n8n', dica: '', link: 'https://docs.n8n.io/api/authentication/',
     faz: 'Automações que rodam no seu n8n.', pode: ['Listar, criar e ativar automações', 'Mostrar as últimas execuções'], nunca: ['Rodar automações fora do seu n8n', ...NUNCA_CHAVE] },
 ];
 export const temFerramenta = (f: unknown): f is FerramentaId => FERRAMENTAS.some((x) => x.id === f);

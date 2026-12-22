@@ -60,6 +60,7 @@ import { align, distribute, empilharAoSoltar, flip, lineGeom, paraFrenteAoPegar,
 import { ExportDialog, LibraryPanel, ShortcutsDialog, TemplatesDialog, copyPng } from './extras';
 import { TEMPLATES, buildTemplate, type Template } from './templates';
 import { importarProjeto } from '../../components/ProjetoLoader';
+import { cardsLiberados, liberado, recursoDoCard } from '../../data/travas';
 import { acompanhar, tamanho } from '../../components/Transferencias';
 import { View3D } from './View3D';
 import { BuildNode } from './BuildNode';
@@ -577,6 +578,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   /** Importação: fases lado a lado ligadas por setas e os cards em coluna; ou juntando num pipe que já está no quadro
    *  (fases de mesmo nome recebem os cards, as que faltam entram depois da última). Um desfazer só. */
   const importarPipe = (nome: string, imp0: PipeImportado, em?: string) => {
+    if (!liberado('pipes')) return;
     const ns = live.current.nodes, es = live.current.edges;
     const W = 300, PASSO = 420;
     const altura = (n: number) => Math.max(400, TOPO + n * (CARD_H + GAP) + 64);
@@ -831,6 +833,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const createQuick = useCallback((q: QuickKind, from: { node: string; handle: string }, flow: { x: number; y: number }, avoid = false) => {
     const spec = QUICK[q];
     if (!spec) return;
+    if (!liberado(recursoDoCard(spec.kind, spec.extra?.kind))) { setMenu(null); return; }
     const opposite: Record<string, string> = { r: 'l', l: 'r', t: 'b', b: 't' };
     const h = ['t', 'r', 'b', 'l'].includes(from.handle) ? from.handle : 'r';
     let at = { x: flow.x - (h === 'l' ? spec.w : h === 'r' ? 0 : spec.w / 2), y: flow.y - (h === 't' ? spec.h : h === 'b' ? 0 : spec.h / 2) };
@@ -864,6 +867,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (!menu.from) {
       // Criado pelo botão direito no vazio: nasce solto, no ponto do clique.
       const spec = QUICK[q];
+      if (!liberado(recursoDoCard(spec.kind, spec.extra?.kind))) { setMenu(null); return; }
       const n = makeNode(spec.kind, { x: menu.flow.x, y: menu.flow.y }, spec.extra ? { ...spec.extra } : undefined);
       addNodes([n]); setMenu(null);
       if (EDIT_ON_CREATE.has(spec.kind!)) setEditing(n.id);
@@ -1144,7 +1148,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   /** Modelo pronto: entra no centro da tela, já selecionado, e a câmera enquadra. */
   const insertTemplate = useCallback((tp: Template) => {
     const { nodes: ns, edges: es } = buildTemplate(tp);
-    if (!ns.length) return;
+    if (!ns.length || !cardsLiberados(ns)) return;
     const el = document.querySelector('.react-flow') as HTMLElement | null;
     const r = el?.getBoundingClientRect();
     const c = rf.screenToFlowPosition(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth / 2, y: innerHeight / 2 });

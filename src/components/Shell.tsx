@@ -19,6 +19,7 @@ import { PainelComentarios } from './agentes/PainelComentarios';
 import { LINK_DOWNLOAD, useCompartilhar } from './Compartilhar';
 import { useFrotaEspera } from '../data/frotaStore';
 import { useComentarios, useComentariosUI } from '../data/comentariosStore';
+import { SeloPlano } from './plano/Bloqueio';
 import { alvoDaPagina, chavePagina, contarAbertos, doEspaco, nomeDaPagina } from '../data/comentarios';
 
 const NAV: [string, IconName, string][] = [
@@ -36,6 +37,7 @@ function Item({ icon, label, to, wide, on, badge, onClick, end }: { icon: IconNa
       <AnimatePresence initial={false}>
         {wide && <motion.span className="sb-label" initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }} transition={{ duration: 0.16 }}>{label}</motion.span>}
       </AnimatePresence>
+      {wide && to === '/novelos' && <SeloPlano recurso="novelos" />}
       {!!badge && <span className="sb-badge">{badge}</span>}
       {!wide && <span className="sb-tip">{label}</span>}
     </>

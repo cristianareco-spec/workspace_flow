@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { desktop, type RedeAcesso } from '../platform';
+import { BotaoCarregando } from '../components/plano';
 
 const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 type Teste = Awaited<ReturnType<NonNullable<typeof desktop>['rede']['testar']>>;
@@ -37,7 +38,7 @@ export function RedeEmpresa() {
         <span style={{ fontWeight: 600 }}>Testar um endereço</span>
         <form className="row" style={{ gap: 8, flexWrap: 'nowrap' }} onSubmit={(e) => { e.preventDefault(); testar(); }}>
           <input className="field" style={{ flex: 1 }} value={endereco} onChange={(e) => setEndereco(e.target.value)} placeholder="sistema.empresa.com.br" aria-label="Endereço para testar" autoComplete="off" />
-          <button className="btn p" disabled={testando || !endereco.trim()}>{testando ? 'Testando…' : 'Testar'}</button>
+          <BotaoCarregando carregando={testando} disabled={!endereco.trim()}>Testar</BotaoCarregando>
         </form>
         {teste && (
           <div className="kv" role="status" aria-label="Resultado do teste">
