@@ -1,7 +1,7 @@
 // Fase 0 da orquestração (0.41): ferramentas enxutas, leitura por pedaço, relatório curto e medidor de gasto.
 // Só regras puras (sem tela e sem IA). Mostra a medida de antes e depois.  node tests/novelos-leve-0.41.mjs
 import { createRequire } from 'node:module';
-import { aplicarPoderes, contratar, contratoDelegado, decidir, ferramentasDe, normNovelo, OFICIOS, relatorioCurto, RISCO, MAX_RELATORIO } from '../src/data/novelos.ts';
+import { aplicarPoderes, contratar, contratoDelegado, decidir, ferramentasDe, normNovelo, OFICIOS, relatorioCurto, RISCO, MAX_RELATORIO, avisoAjudante } from '../src/data/novelos.ts';
 import { ATALHOS, traduzir } from '../src/data/atalhos.ts';
 import { filtroDe, recortar } from '../src/data/recorte.ts';
 import { anotarLeitura, somarGasto, tokensDe } from '../src/data/gasto.ts';
@@ -222,6 +222,58 @@ ok(gastoDoAgente('claude', { type: 'assistant', usage: { input_tokens: 5 } }) ==
   const [i2, l2] = await pergunta({ TRAMA_NOVELO: 'a'.repeat(32), TRAMA_FERRAMENTAS: 'ler_quadro,mover_card' });
   ok(i2.instructions.length < 200 && l2.tools.map((t) => t.name).sort().join() === 'ler_quadro,mover_card', 'novelo pelo MCP: ' + l2.tools.map((t) => t.name));
   fs.rmSync(dados, { recursive: true, force: true });
+}
+
+/* ---------- 6. O que a revisão independente achou ---------- */
+{
+  const T = createRequire(import.meta.url)('../electron/tools-novelo.cjs');
+  // Quem só lê é quem não tem nenhuma ferramenta que mude algo.
+  for (const f of Object.keys(RISCO)) {
+    const s = T.sistemaNovelo(['ler_quadro', f]);
+    if (['escrita', 'apagar', 'codigo', 'fora'].includes(RISCO[f])) ok(!/não muda/.test(s), `quem tem ${f} não pode ouvir que não muda nada`);
+  }
+  ok(/não muda/.test(T.sistemaNovelo(['ler_quadro', 'listar_espacos', 'mostrar_plano'])), 'quem só lê sabe disso');
+  ok(/elemento_id/.test(T.sistemaNovelo(['ler_codigo'])) && !/elemento_id/.test(T.sistemaNovelo(['ler_quadro'])), 'a pasta do projeto é explicada uma vez, só para quem lê código');
+  // ver_campos: nomes que o quadro usa, e nada cortado em silêncio.
+  ok(traduzir('ver_campos', { tipos: ['qa', 'n8n', 'widget'] }).args.tipos.join() === 'relatorio_qa,automacao_n8n,widget', 'o nome que o quadro mostra serve na ficha');
+  ok(traduzir('ver_campos', { tipos: 'raiox' }).args.tipos.join() === 'raio_x', 'um tipo solto também');
+  const oito = T.verCampos(['nota', 'texto', 'forma', 'seta', 'fase', 'card', 'widget', 'hub']);
+  ok(oito.tipos.length === 6 && oito.faltaram?.join() === 'widget,hub', 'pediu 8: diz quais faltaram: ' + JSON.stringify(oito.faltaram));
+  const vc = T.ferramentasDoNovelo(['ver_campos'])[0].description;
+  ok(['fase', 'card', 'seta'].every((t) => new RegExp(`\\b${t}\\b`).test(vc)), 'a descrição lembra de fase, card e seta');
+  const st = T.ferramentasDoNovelo(['editar_elementos'])[0].input_schema.properties.mudancas.items.properties.status.description ?? '';
+  ok(/estado/.test(st), 'status é da etapa; a fase usa estado: ' + st);
+  ok(/raio_x/.test(T.ferramentasDoNovelo(['registrar_investigacao'])[0].input_schema.properties.elemento_id.description), 'atualizar um raio_x que já existe');
+  // "mais" escrito como texto.
+  ok(traduzir('criar_elementos', { elementos: [{ tipo: 'widget', mais: '{"widget":"barras"}' }] }).args.elementos[0].widget === 'barras', '"mais" como texto JSON vale');
+  ok(/mais/.test(falha(() => traduzir('criar_elementos', { elementos: [{ tipo: 'widget', mais: 'barras' }] }))), '"mais" que não é objeto dá erro, não some');
+
+  // Leitura: elemento grande, ligação que sai do pedaço, pipe dentro de fase, apelidos e o resto da lista.
+  const ata = { id: 'ata', tipo: 'nota', texto: 'ata '.repeat(6500) };
+  const so = recortar([...els, ata], ligs, filtroDe({ ids: ['ata'] }), 24000);
+  ok(so.elementos[0].texto?.length === 26000, 'uma nota comprida vem inteira quando é pedida: ' + JSON.stringify(so).slice(0, 200));
+  const livro = recortar([{ ...ata, texto: 'l'.repeat(300000) }], [], filtroDe({ ids: ['ata'] }), 24000);
+  ok(letras(livro) < 100000 && livro.elementos[0].texto.length > 80000 && /200|2\d\d\.?\d{3}/.test(livro.aviso), 'grande demais: vem o começo e diz quanto faltou: ' + livro.aviso);
+  const viz = R({ ids: ['f1'] });
+  ok(viz.ligacoes.map((l) => l.id).join() === 'l1' && viz.vizinhos?.[0]?.id === 'f2' && viz.vizinhos[0].titulo, 'a seta que sai do pedaço aparece, com o nome de quem está do outro lado: ' + JSON.stringify(viz));
+  const dentro = [{ id: 'g', tipo: 'fase', titulo: 'Etapa grande' }, { id: 'p', tipo: 'fase_pipe', titulo: 'Lead', pipe: 'V', fase: 'g', cards: [{ id: 'c' }] }, { id: 'c', tipo: 'card_pipe', titulo: 'Loja', fase: 'Lead', fase_pipe: 'p' }];
+  ok(ids(recortar(dentro, [], filtroDe({ fase: 'Etapa grande' }), 24000)) === 'g,p,c', 'fase com pipe dentro traz os cards');
+  const devs = [{ id: 'q', tipo: 'qa', titulo: 'QA' }, { id: 'n', tipo: 'nota', texto: 'x' }];
+  ok(ids(recortar(devs, [], filtroDe({ tipo: ['nota', 'relatorio_qa'] }))) === 'q,n' && ids(recortar(devs, [], filtroDe({ tipo: 'qa' }))) === 'q', 'tipo pelo nome da ficha ou do quadro');
+  ok(/cena/.test(recortar(devs, [], filtroDe({ tipo: ['nota', 'cena'] })).aviso ?? ''), 'tipo pedido que não existe no quadro é dito');
+  // Lista comprida: dá para ver tudo, um pedaço por vez.
+  const vistos = new Set(); let pular = 0, voltas = 0;
+  do { const x = recortar(muitos, [], filtroDe({ tipo: 'nota', pular }), 24000); x.elementos.forEach((e) => vistos.add(e.id)); pular = x.proximo ?? 0; voltas++; } while (pular && voltas < 20);
+  ok(vistos.size === 600 && voltas > 1, `lista comprida: ${vistos.size} de 600 em ${voltas} leituras`);
+  const nv = Array.from({ length: 400 }, (_, i) => ({ id: 'k' + i, tipo: 'nota', texto: (i % 2 ? 'loja azul ' : 'azul da loja ') + 'x'.repeat(200) }));
+  ok(/separadas/.test(recortar(nv, [], filtroDe({ busca: 'loja azul' }), 24000).aviso), 'o aviso das palavras separadas não se perde no índice');
+
+  // Relatório de quem só pesquisou: não há nada no quadro, então cabe mais.
+  const pesquisa = relatorioCurto('Faro', { resposta: 'achado '.repeat(700), reg: {} }, 'concluido');
+  ok(pesquisa.length > 4000 && !/veja no quadro/.test(pesquisa), `pesquisa sem nada no quadro: ${pesquisa.length} letras`);
+  const longa = relatorioCurto('Faro', { resposta: 'achado '.repeat(4000), reg: {} }, 'concluido');
+  ok(longa.length <= 6000 && /cortado/.test(longa) && !/veja no quadro/.test(longa), 'cortado sem mandar olhar onde não há nada');
+  ok(/quadro/.test(avisoAjudante('Zé', true)) && !/quadro/.test(avisoAjudante('Zé', false)), 'quem não escreve não ouve "deixe no quadro"');
 }
 
 console.log(ruim ? `\n${ruim} de ${n} falharam` : `\n${n} verificações ok`);

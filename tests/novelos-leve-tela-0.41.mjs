@@ -16,7 +16,7 @@ await page.addInitScript(() => {
     platform: 'linux', win: { theme: () => {} },
     state: { load: () => null, save: () => {}, saveNow: () => {} },
     ai: { status: async () => ({ anthropic: true, openai: false, gemini: false, encrypted: true }), chat: async (q) => { w.__chats.push(JSON.parse(JSON.stringify(q))); return w.__roteiro(q); }, campos: async (t) => ({ tipos: [{ tipo: t[0], campos: { minimo: { type: 'number' } } }] }), onDelta: nada, abort: () => {}, models: async () => [], setKey: async () => true },
-    agents: { status: async () => [], limites: async () => ({}), onDelta: nada, abort: () => {}, run: async () => ({ text: '' }) },
+    agents: { status: async () => (w.__agente ? [{ id: 'claude', name: 'Claude', installed: true, loggedIn: true }] : []), limites: async () => ({}), onDelta: nada, abort: () => {}, run: async (q) => w.__agente(q) },
     mcp: { onCall: nada, installClaudeDesktop: async0 },
   };
   const prox = (o) => new Proxy(o, { get: (t, k) => (k in t ? t[k] : typeof k === 'string' && /^on[A-Z]/.test(k) ? nada : prox(async0)), apply: () => Promise.resolve(undefined) });
@@ -63,8 +63,14 @@ const r = await page.evaluate(async () => {
   st().setBoard?.(esp, st().boards[esp]);
   const q = st().boards[esp];
   useTrama.setState((s) => ({ boards: { ...s.boards, [esp]: { ...q, nodes: [...q.nodes, { id: 'cartao-nv', type: 'novelo', position: { x: 0, y: 0 }, data: { novelo: 'ch' } }] } } }));
-  const d = await roda('ch', { 'Zé': [resp('', [{ id: 'm', name: 'mover_card', input: { espaco_id: esp, cards: [{ card_id: 'cartao-nv', para_fase: prop }] } }, { id: 'v', name: 'ver_campos', input: { tipos: ['widget'] } }, { id: 'z', name: 'mover_card', input: { espaco_id: esp } }]), resp('Fim.')] });
+  const d = await roda('ch', { 'Zé': [resp('', [{ id: 'm', name: 'mover_card', input: { espaco_id: esp, cards: [{ card_id: 'cartao-nv', para_fase: prop }] } }, { id: 'v', name: 'ver_campos', input: { tipos: ['widget'] } }, { id: 'z', name: 'mover_card', input: { espaco_id: esp } }, { id: 'l', name: 'ligar_elementos', input: { espaco_id: esp, ligacoes: [{ de: 'cartao-nv#1', para: lead }] } }]), resp('Fim.')] });
   out.d = d.chats[1].messages.at(-1).results;
+  // E) pela assinatura: falhou depois de gastar
+  window.__agente = async () => ({ text: '', erro: 'Claude: sem saldo', gasto: { entrada: 10, gravado: 20, lido: 100, saida: 5, voltas: 3 }, fixo: 14000 });
+  st().salvarNovelo({ ...nv('as', 'Nina'), motor: 'claude' });
+  const e = await roda('as', { Nina: [resp('')] });
+  out.e = { status: e.t.status, resposta: e.t.resposta, gasto: e.t.gasto, tokens: e.t.usados.tokens };
+  window.__agente = null;
   // D) quadro grande: antes (inteiro, como era) e agora
   await runTool('criar_elementos', { espaco_id: esp, elementos: Array.from({ length: 200 }, (_, i) => ({ tipo: 'card_pipe', fase_pipe: i % 2 ? lead : prop, titulo: 'Cliente ' + i, notas: 'Conversa com o cliente sobre o que ele precisa. '.repeat(6), campos: { Valor: 'R$ ' + i } })) }, 'app');
   const ler = async (args, op) => JSON.stringify((await runTool('ler_quadro', { espaco_id: esp, ...args }, 'app', op)).output).length;
@@ -91,6 +97,9 @@ ok(r.c.res.every((x) => !x.ok && /contrato/i.test(x.output)), 'atalho não fura 
 ok(!r.d[0].ok && /só a pessoa mexe/.test(r.d[0].output), 'card de novelo pelo atalho: ' + JSON.stringify(r.d[0]));
 ok(r.d[1].ok && /minimo/.test(r.d[1].output), 'ver_campos: ' + JSON.stringify(r.d[1]));
 ok(!r.d[2].ok && /cards/.test(r.d[2].output), 'pedido sem cards explica: ' + JSON.stringify(r.d[2]));
+ok(!r.d[3].ok && /só a pessoa mexe/.test(r.d[3].output), 'ligar pela linha do card de novelo também é negado: ' + JSON.stringify(r.d[3]));
+// E
+ok(r.e.status === 'falhou' && /sem saldo/.test(r.e.resposta) && r.e.tokens === 45 && r.e.gasto?.voltas === 3, 'falha pela assinatura conta o gasto: ' + JSON.stringify(r.e));
 // D
 const l = r.leitura;
 console.log(`Ler um quadro com 200 cards: ${l.antes} letras antes; agora ${l.indice} (índice), ${l.fase} (lista de uma fase), ${l.umCard} (um card).`);

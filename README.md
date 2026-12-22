@@ -635,8 +635,8 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 - **Novelos mais leves** (fase 0 de `docs/PLANO-ORQUESTRACAO.md`), sem mudar nenhuma tela:
   - Recebem ferramentas curtas (`electron/tools-novelo.cjs`): de 87 a 90 mil letras para no máximo 15 mil. O detalhe de cada tipo de elemento vem por `ver_campos`, só quando precisa.
   - Atalhos `mover_card`, `criar_card` e `anotar` (`src/data/atalhos.ts`). Viram a ferramenta de sempre antes da trava: valem as mesmas permissões, regras de fase, prévia e desfazer.
-  - Leem só o pedaço do quadro (`src/data/recorte.ts`): fase, tipo, busca ou ids. Quadro grande vem como índice, não como texto cortado.
-  - Um ajudante devolve um relatório de até 1.500 letras. A resposta inteira continua salva no trabalho dele.
+  - Leem só o pedaço do quadro (`src/data/recorte.ts`): fase, tipo, busca ou ids. Quadro grande vem como lista, em partes se precisar, e não como texto cortado.
+  - Um ajudante devolve um relatório de até 1.500 letras (6.000 se ele só pesquisou). A resposta inteira continua salva no trabalho dele.
   - Medidor de gasto em cada trabalho (`src/data/gasto.ts`, `electron/gasto.cjs`). Ainda não aparece na tela.
   - Testes: `node tests/novelos-leve-0.41.mjs`, `VITE_URL=http://localhost:5174 node tests/novelos-leve-tela-0.41.mjs` e `xvfb-run -a node tests/novelos-leve-app-0.41.mjs [pasta]`. Nenhum gasta IA.
 - Testes: `node tests/planos-dados-0.41.mjs`, `node tests/pelucia-0.41.mjs`, `node tests/cobranca-0.41.mjs`, `node tests/janela-estreita-0.41.mjs`, `node tests/plano-tela-0.41.mjs [pasta]` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.

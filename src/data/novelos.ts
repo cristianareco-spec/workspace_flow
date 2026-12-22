@@ -650,8 +650,10 @@ export function marcarPlano(plano: ItemPlano[] | undefined, numero: unknown, fei
 
 /** Tamanho máximo do relatório que um ajudante devolve para quem passou o trabalho. */
 export const MAX_RELATORIO = 1500;
+/** Quando ele não mexeu em nada (só pesquisou), o relatório é a única entrega: cabe mais. */
+export const MAX_PESQUISA = 6000;
 /** O que o ajudante recebe junto do pedido: o que é longo fica no quadro, não na conversa de quem passou. */
-export const avisoAjudante = (chefe: string) => `Você está ajudando ${chefe}. Termine com um relatório de até 5 linhas: o que fez, o que achou e o que faltou. O que for longo, deixe no quadro.`;
+export const avisoAjudante = (chefe: string, escreve: boolean) => `Você está ajudando ${chefe}. Termine com um relatório ${escreve ? 'de até 5 linhas: o que fez, o que achou e o que faltou. O que for longo, deixe no quadro.' : 'direto: o que achou, com o que comprova, e o que faltou.'}`;
 /** Relatório curto entre novelos: como terminou, quanto mudou, o que ele disse e os ids para olhar no quadro. */
 export function relatorioCurto(nome: string, t: Pick<Trabalho, 'resposta' | 'reg'>, fim: StatusTrabalho): string {
   const r = resumir(t.reg);
@@ -661,8 +663,8 @@ export function relatorioCurto(nome: string, t: Pick<Trabalho, 'resposta' | 'reg
   let ids = '', k = 0;
   while (k < mexidos.length && ids.length + mexidos[k].length < 380) { ids += (k ? ', ' : '') + mexidos[k]; k++; }
   const rodape = mexidos.length ? `\nNo quadro: ${ids}${k < mexidos.length ? ` e mais ${mexidos.length - k}` : ''}.` : '';
-  const CORTE = '\n(texto cortado: veja no quadro o que ele fez)';
-  const cabe = MAX_RELATORIO - cab.length - rodape.length - 1;
+  const CORTE = mexidos.length ? '\n(texto cortado: veja no quadro o que ele fez)' : '\n(texto cortado aqui)';
+  const cabe = (Object.keys(t.reg).length ? MAX_RELATORIO : MAX_PESQUISA) - cab.length - rodape.length - 1;
   const disse = String(t.resposta ?? '').replace(/\n{2,}/g, '\n').trim();
   return `${cab}\n${disse.length <= cabe ? disse : disse.slice(0, cabe - CORTE.length) + CORTE}${rodape}`;
 }

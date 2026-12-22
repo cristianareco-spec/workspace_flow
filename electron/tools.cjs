@@ -268,6 +268,7 @@ const TOOLS = [
         busca: { type: 'string', description: 'Só o que tem estas palavras.' },
         ids: { type: 'array', items: { type: 'string' } },
         resumo: { type: 'boolean', description: 'Só a lista: id, tipo, título, fase e dias parado.' },
+        pular: { type: 'number', description: 'Segue uma lista comprida: o proximo da resposta anterior.' },
       },
       required: ['espaco_id'],
     },

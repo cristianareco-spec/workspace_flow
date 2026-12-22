@@ -4,6 +4,8 @@
  * as regras da fase, a prévia e o desfazer são exatamente os mesmos.
  * As definições que a IA lê ficam em electron/tools-novelo.cjs.
  */
+import { nomeDoTipo } from './recorte.ts';
+
 type Args = Record<string, unknown>;
 
 /** Cada atalho e a ferramenta que ele vira. Só existe para quem tem o poder dela. */
@@ -35,8 +37,12 @@ const DO_CARD = ['titulo', 'responsavel', 'prazo', 'estado', 'tags', 'campos', '
 function abrirMais(x: unknown, ligacao: boolean): unknown {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return x;
   const { mais, ...resto } = x as Args;
-  if (mais === undefined) return x;
-  const { id: _i, tipo: _t, mais: _m, ...campos } = obj(mais);
+  if (mais === undefined || mais === null || mais === '') return resto;
+  // Algumas IAs mandam o objeto escrito como texto. O que não der para entender vira erro, nunca some.
+  let m: unknown = mais;
+  if (typeof m === 'string') { try { m = JSON.parse(m); } catch { m = null; } }
+  if (!m || typeof m !== 'object' || Array.isArray(m)) throw new Error('"mais" precisa ser um objeto com os campos, ex.: {"widget": "barras"}.');
+  const { id: _i, tipo: _t, mais: _m, ...campos } = m as Args;
   void _i; void _t; void _m;
   if (ligacao) { delete campos.de; delete campos.para; }
   return { ...campos, ...resto };
@@ -69,6 +75,7 @@ export function traduzir(nome: string, args: Args): { nome: string; args: Args }
     });
     return { nome: 'criar_elementos', args: { ...onde(args), elementos } };
   }
+  if (nome === FERR_CAMPOS) return { nome, args: { tipos: (Array.isArray(args.tipos) ? args.tipos : args.tipos == null ? [] : [args.tipos]).map(nomeDoTipo) } };
   const abertas = Object.fromEntries(['elementos', 'mudancas', 'ligacoes'].filter((k) => Array.isArray(args[k])).map((k) => [k, (args[k] as unknown[]).map((x) => abrirMais(x, k === 'ligacoes'))]));
   return { nome, args: { ...args, ...abertas } };
 }

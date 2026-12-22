@@ -68,14 +68,16 @@ Medido em **letras** de texto enviado, sem gastar IA. Não é a conta em dinheir
 
 | O que vai para a IA | Antes | Agora |
 |---|---|---|
-| Ferramentas do Despachante, em toda volta | 88.861 | 13.493 |
-| Ferramentas do Mestre de obras, em toda volta | 90.267 | 14.975 |
-| Instruções do trama pela assinatura | 31.394 (iam duas vezes) | 1.221 |
-| Ler um quadro com 200 cards | 179.265 (cortado em 120.000) | 21.006 (índice) |
-| Achar um card nesse quadro | o quadro inteiro | 1.022 |
-| Relatório de um ajudante | até 20.000 | até 1.500 |
+| Ferramentas do Despachante, em toda volta | 88,9 mil | 13,8 mil |
+| Ferramentas do Mestre de obras, em toda volta | 90,3 mil | 15 mil |
+| Instruções do trama pela assinatura | 31,4 mil (iam duas vezes) | 1,2 mil |
+| Ler um quadro com 200 cards | 179 mil (cortado em 120 mil) | 21 mil (lista completa ou por partes) |
+| Achar um card nesse quadro | o quadro inteiro | 1 mil |
+| Relatório de um ajudante | até 20 mil | até 1,5 mil (até 6 mil se ele só pesquisou) |
 
 O que não mudou: permissões, perguntas, regras de fase, prévia, desfazer e telas.
+
+O orçamento de tokens de cada trabalho agora conta também o cache (o gravado inteiro, o lido por um décimo). Antes, no Claude, essa parte não entrava na conta.
 
 ### Qual modelo para qual tarefa
 

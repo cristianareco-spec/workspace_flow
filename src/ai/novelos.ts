@@ -108,7 +108,7 @@ function idsTocados(args: Record<string, unknown>): string[] {
     const v = args[k];
     if (Array.isArray(v)) for (const x of v) {
       if (typeof x === 'string') out.push(x);
-      else if (x && typeof x === 'object') for (const f of ['id', 'de', 'para']) { const y = (x as Record<string, unknown>)[f]; if (typeof y === 'string') out.push(y); }
+      else if (x && typeof x === 'object') for (const f of ['id', 'de', 'para']) { const y = (x as Record<string, unknown>)[f]; if (typeof y === 'string') out.push(y, y.replace(/#\d+$/, '')); } // "id#2" é a linha 2 do mesmo elemento
     }
   }
   return out;
@@ -206,7 +206,7 @@ async function delegar(c: Ctx, args: Record<string, unknown>): Promise<{ ok: boo
   c.t = passo(c.t, { tipo: 'ferramenta', texto: `Passou para ${d.ajudante.nome}: ${pedido.slice(0, 120)}`, ferramenta: 'passar_para_novelo' });
   salvar(c.t);
   const saida: NonNullable<Opcoes['saida']> = { leuDeFora: false };
-  const fimFilho = await executar(filho, avisoAjudante(c.n.nome), { contrato, cadeia: [...c.cadeia, d.ajudante.id], leuDeFora: c.leuDeFora, saida });
+  const fimFilho = await executar(filho, avisoAjudante(c.n.nome, ferramentasDe(contrato).includes('criar_elementos')), { contrato, cadeia: [...c.cadeia, d.ajudante.id], leuDeFora: c.leuDeFora, saida });
   // Se quem passou já terminou (o tempo da chamada acabou e ele seguiu), não regrava uma cópia velha por cima.
   const agora = useTrama.getState().trabalhos.find((x) => x.id === c.t.id);
   if (!agora || (agora.status !== 'rodando' && agora.status !== 'esperando')) return { ok: false, texto: 'Este trabalho já terminou.' };
@@ -314,6 +314,7 @@ async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {}): Promi
       try {
         const r = await desktop!.agents.run({ id: turno, agent: motor.agente, prompt: pedido, novelo: { token, ferramentas }, sistema: sistemaExtra, ...(motor.modelo ? { modelo: motor.modelo } : {}) });
         c.t = { ...c.t, usados: { ...c.t.usados, tokens: c.t.usados.tokens + tokensDe(r.gasto) }, gasto: { ...somarGasto(c.t.gasto, r.gasto), ...(r.fixo ? { fixo: r.fixo } : {}) } };
+        if (r.erro) throw new Error(r.erro); // o gasto já está somado: falhar também custa
         if (r.text.trim()) c.t = passo(c.t, { tipo: 'pensou', texto: r.text.trim().slice(0, 1500) });
         return fim(parar.has(c.t.id) ? 'parado' : 'concluido', r.text.trim());
       } finally { solta(); }

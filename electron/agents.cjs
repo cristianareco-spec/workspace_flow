@@ -369,8 +369,11 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       if (!text && !(nv && code === 0)) {
         const why = errText.trim();
         if (/log ?in|auth|credential|unauthori|401|expired/i.test(why)) respostasLogin.clear(); // a próxima leitura pergunta de novo
-        if (/log ?in|auth|credential|unauthori|401|expired/i.test(why)) throw new Error(`${a.name}: ${/expired|refresh/i.test(why) ? 'a sua sessão venceu' : 'você ainda não entrou na sua conta'}. Clique em Entrar de novo e tente outra vez.`);
-        throw new Error(why ? `${a.name}: ${why.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 400)}` : `${a.name} terminou sem resposta (código ${code}).`);
+        const erro = /log ?in|auth|credential|unauthori|401|expired/i.test(why) ? `${a.name}: ${/expired|refresh/i.test(why) ? 'a sua sessão venceu' : 'você ainda não entrou na sua conta'}. Clique em Entrar de novo e tente outra vez.`
+          : why ? `${a.name}: ${why.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 400)}` : `${a.name} terminou sem resposta (código ${code}).`;
+        // Trabalho de novelo que falhou depois de gastar: o gasto volta junto com o erro (0.41).
+        if (nv && gasto) return { text: '', usage, erro, gasto, ...(limite ? { limite } : {}) };
+        throw new Error(erro);
       }
       // Medidor (0.41): o que gastou e as letras que vão em toda volta, antes da conversa.
       return { text, usage, ...(gasto ? { gasto } : {}), ...(nv ? { fixo: instrucoes.length + JSON.stringify(ferramentasDoNovelo(doNovelo)).length } : {}), ...(limite ? { limite } : {}) };
