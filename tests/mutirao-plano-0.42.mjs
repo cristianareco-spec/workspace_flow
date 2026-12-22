@@ -41,7 +41,7 @@ await ficha.getByRole('button', { name: 'Voltar como era' }).click();
 ok((await nome.inputValue()) === 'Onde divulgar' && !(await ficha.locator('.te-erro').count()), 'voltar como era desfaz o que foi escrito');
 await nome.fill('Canais de venda'); await ir('/');
 ok(await tem('.ag-chama', 'Posso começar'), 'fora do quadro, o aviso pergunta');
-await p.waitForTimeout(700);
+await p.waitForTimeout(700); await p.locator('.ag-faixa-diz').click(); await p.waitForTimeout(350);
 await p.locator('.ag-chama').getByRole('button', { name: 'Aprovar e começar' }).click();
 ok(await estado(id, 'rodando') && (await raiz(id)).mutirao.tarefas[1].titulo === 'Canais de venda', 'sair da tela e aprovar pelo aviso leva a mudança: ' + (await raiz(id)).mutirao.tarefas[1].titulo);
 await p.evaluate((id) => window.N.pararTrabalho(id), id); await estado(id, 'parado');

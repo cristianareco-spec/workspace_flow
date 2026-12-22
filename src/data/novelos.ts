@@ -393,7 +393,7 @@ export function decidir(n: Novelo, est: EstadoTrabalho, ferramenta: string, args
   if (risco === 'fora') return { acao: 'perguntar', motivo: `${n.nome} quer criar um espaço novo ("${String(args.nome ?? '')}"). O espaço criado não entra no desfazer.`, risco };
   if (risco === 'apagar') return { acao: 'perguntar', motivo: `${n.nome} quer apagar ${quantos(args.ids)}. Apagar sempre pede a sua confirmação.`, risco };
   if (risco === 'codigo') return { acao: 'perguntar', motivo: ferramenta === 'rodar_projeto' ? `${n.nome} quer rodar o projeto.` : `${n.nome} quer editar o arquivo ${String(args.arquivo ?? '')}.`, risco };
-  if (est.leuDeFora) return { acao: 'perguntar', motivo: `${n.nome} leu conteúdo de fora do trama neste trabalho. Por segurança, cada mudança depois disso pede a sua confirmação.`, risco };
+  if (est.leuDeFora) return { acao: 'perguntar', motivo: `${n.nome} quer ${ferramenta === 'mostrar_na_tela' ? 'mostrar algo na tela' : 'mudar o quadro'}, mas leu conteúdo de fora neste trabalho. Por segurança, cada mudança depois disso pede a sua confirmação.`, risco };
   return { acao: 'rodar', motivo: '', risco };
 }
 const quantos = (ids: unknown) => { const k = Array.isArray(ids) ? ids.length : 0; return k === 1 ? '1 elemento' : `${k} elementos`; };
@@ -529,7 +529,10 @@ export function desfazer(boards: Record<string, Board | undefined>, reg: Registr
 }
 
 /* ---------- Trabalho ---------- */
-export type Passo = { at: number; tipo: 'pensou' | 'ferramenta' | 'negado' | 'perguntou' | 'recusado' | 'erro' | 'revisao'; texto: string; ferramenta?: string };
+/** Onde um passo aconteceu de verdade (0.42): o quadro e alguns dos elementos que a ferramenta leu, criou, mudou, ligou ou mostrou.
+ *  É por aqui que o novelo anda na tela (data/passeio.ts). */
+export type Alvo = { quadro: string; nos?: string[]; fez: 'leu' | 'criou' | 'mudou' | 'ligou' | 'mostrou' };
+export type Passo = { at: number; tipo: 'pensou' | 'ferramenta' | 'negado' | 'perguntou' | 'recusado' | 'erro' | 'revisao'; texto: string; ferramenta?: string; alvo?: Alvo };
 export type StatusTrabalho = 'rodando' | 'esperando' | 'revisao' | 'aprovado' | 'desfeito' | 'concluido' | 'falhou' | 'parado';
 export type Trabalho = {
   id: string; novelo: string; espaco: string; pedido: string; status: StatusTrabalho;

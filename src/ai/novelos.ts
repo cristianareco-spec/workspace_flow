@@ -12,7 +12,9 @@ import { useTrama } from '../data/store';
 import { aguardarDevolver } from './assumir';
 import { ATALHOS, FERR_CAMPOS, traduzir } from '../data/atalhos';
 import { anotarLeitura, somarGasto, tokensDe, type Uso } from '../data/gasto';
-import { avisoAjudante, CONFERINDO, contratoDelegado, daCasa, decidir, desfazer, embrulharDeFora, equipeParaIA, ferramentasDe, itensDoRegistro, RISCO, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, relatorioCurto, relogioDePerguntas, respondeA, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Decisao, type Trabalho } from '../data/novelos';
+import { oQueMuda } from '../data/faixa';
+import { avisoAjudante, CONFERINDO, contratoDelegado, daCasa, decidir, desfazer, embrulharDeFora, equipeParaIA, ferramentasDe, itensDoRegistro, RISCO, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, relatorioCurto, relogioDePerguntas, respondeA, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Alvo, type Novelo, type Passo, type Registro, type Decisao, type Trabalho } from '../data/novelos';
+import { alvoDaGravacao, juntarAlvo } from '../data/passeio';
 import { gravarAbertos } from './live';
 import type { Board } from '../data/types';
 import { miniaturas, runTool } from './tools';
@@ -234,14 +236,15 @@ async function chamar(c: Ctx, nome: string, args: Record<string, unknown>): Prom
   }
   if (nome === 'passar_para_novelo') return delegar(c, args);
   retrato(); // o que está aberto na tela vai para o quadro antes de o novelo ler e mudar
-  let res: { ok: boolean; texto: string }, gravou = false;
+  let res: { ok: boolean; texto: string }, gravou = false, alvo: Alvo | undefined;
   // Telas criadas por um novelo não carregam a página sozinhas (seria abrir um endereço sem a trava).
   miniaturas.bloqueadas++;
   try {
-    const out = await runTool(nome, args, 'app', { cabe: CABE_LEITURA, aoGravar: (chave, antes, depois) => { gravou = true; anotarMudanca(c, chave, antes, depois); } });
+    const out = await runTool(nome, args, 'app', { cabe: CABE_LEITURA, aoGravar: (chave, antes, depois) => { gravou = true; anotarMudanca(c, chave, antes, depois); alvo = juntarAlvo(alvo, alvoDaGravacao(chave, antes, depois)); } });
+    alvo ??= out.alvo;
     let texto = typeof out.output === 'string' ? out.output : JSON.stringify(out.output);
     if (trazDeFora(nome)) { c.leuDeFora = true; texto = embrulharDeFora(texto); }
-    c.t = passo(c.t, { tipo: 'ferramenta', texto: out.summary || nome, ferramenta: nome });
+    c.t = passo(c.t, { tipo: 'ferramenta', texto: out.summary || nome, ferramenta: nome, ...(alvo ? { alvo } : {}) });
     res = { ok: true, texto: texto.slice(0, 120000) };
   } catch (e) {
     c.t = passo(c.t, { tipo: 'erro', texto: limpo(e), ferramenta: nome });
@@ -509,6 +512,8 @@ function detalhe(nome: string, args: Record<string, unknown>): string {
   }
   if (nome === 'editar_codigo') return String(args.arquivo ?? '');
   if (nome === 'criar_espaco') return String(args.nome ?? '');
+  const em = useTrama.getState().boards[String(args.espaco_id ?? '')]?.nodes, diz = oQueMuda(nome, args, (id) => { const d = (em?.find((n) => n.id === id)?.data ?? {}) as Record<string, unknown>; return String(d.title ?? d.titulo ?? d.text ?? d.label ?? d.fase ?? ''); });
+  if (diz) return diz;
   try { return JSON.stringify(args).slice(0, 300); } catch { return ''; }
 }
 

@@ -22,6 +22,8 @@ import { CROP_INFO, findCrop, harvestWindow, isCropKey, yieldText, fmtDate } fro
 import { bedDims, bedPlants, BED_FORMS } from '../screens/canvas/CanteiroNode';
 import { kindSummary } from '../data/buildKinds';
 import { filtroDe, recortar } from '../data/recorte';
+import { alvoDaLeitura } from '../data/passeio';
+import type { Alvo } from '../data/novelos';
 import { newScene, normScene, sceneFromSpec, sceneToSpec, type SceneData } from '../data/scene';
 import { achado, evidencias, type Troca } from '../data/agente';
 import * as codigo from './codigo';
@@ -32,7 +34,8 @@ import { BUILD_KINDS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, FLOORS3D, FRAME
  * Executa as ferramentas que a IA usa (chat do app e servidor MCP). As definições ficam em electron/tools.cjs.
  * Tudo é gravado no armazenamento do app; o quadro aberto recarrega e a pessoa pode desfazer.
  */
-export type ToolResult = { output: unknown; summary: string };
+/** `alvo`: onde a leitura aconteceu (o que gravou sai da própria gravação, em ai/novelos). É por aí que o novelo anda na tela. */
+export type ToolResult = { output: unknown; summary: string; alvo?: Alvo };
 type Via = 'app' | 'mcp';
 
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
@@ -1103,7 +1106,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
         ...r,
       };
       const de = t.step ? 'uma etapa' : t.space.name, todos = t.board.nodes.length;
-      return { output: out, summary: r.elementos.length < todos ? `Leu ${r.elementos.length} de ${todos} elementos de ${de}` : `Leu ${todos} elementos de ${de}` };
+      return { output: out, summary: r.elementos.length < todos ? `Leu ${r.elementos.length} de ${todos} elementos de ${de}` : `Leu ${todos} elementos de ${de}`, alvo: alvoDaLeitura(t.key, r.elementos.map((e) => String(e.id))) };
     }
     case 'chamar_mutirao': {
       if (!servicos.chamarMutirao) throw new Error('Os novelos ainda estão carregando. Tente de novo em instantes.');
@@ -1114,7 +1117,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const id = st.createSpace(String(args.nome || 'Novo espaço'), args.tipo === 'Trilha' ? 'Trilha' : 'Implantação');
       const sp = useTrama.getState().spaces.find((s) => s.id === id)!;
       logAction(via, 'Criou o espaço', sp);
-      return { output: { espaco_id: id }, summary: `Criou o espaço ${sp.name}` };
+      return { output: { espaco_id: id }, summary: `Criou o espaço ${sp.name}`, alvo: { quadro: id, fez: 'criou' } };
     }
     case 'editar_espaco': {
       const t = target(args);
@@ -1124,7 +1127,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       if (num(args.andamento) != null) patch.pct = Math.max(0, Math.min(100, Math.round(num(args.andamento)!)));
       st.updateSpace(t.space.id, patch);
       logAction(via, 'Editou o espaço', t.space);
-      return { output: 'Espaço atualizado.', summary: `Atualizou o espaço ${String(patch.name ?? t.space.name)}` };
+      return { output: 'Espaço atualizado.', summary: `Atualizou o espaço ${String(patch.name ?? t.space.name)}`, alvo: { quadro: t.key, fez: 'mudou' } };
     }
     case 'desenhar_mapa': {
       const map = normalizeMap(args.mapa);
@@ -1303,14 +1306,14 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
     }
     case 'listar_arquivos': case 'ler_codigo': case 'buscar_codigo': case 'editar_codigo': case 'rodar_projeto': {
       let t = target(args);
-      const p = projeto(t.board.nodes, args);
-      if (name === 'listar_arquivos') { const itens = await codigo.listar(p.root, str(args.pasta) ?? '', via); return { output: { pasta_do_projeto: p.root, itens }, summary: `Listou ${itens.length} itens do projeto` }; }
-      if (name === 'ler_codigo') { const r = await codigo.ler(p.root, String(args.arquivo ?? ''), num(args.de_linha), num(args.ate_linha), via); return { output: r, summary: `Leu ${r.arquivo}` }; }
-      if (name === 'buscar_codigo') { const r = await codigo.buscar(p.root, String(args.termo ?? ''), via); return { output: { resultados: r }, summary: `Buscou "${String(args.termo)}" (${r.length})` }; }
+      const p = projeto(t.board.nodes, args), alvo = alvoDaLeitura(t.key, p.node ? [p.node.id] : []); // o card do projeto é o lugar do código no quadro
+      if (name === 'listar_arquivos') { const itens = await codigo.listar(p.root, str(args.pasta) ?? '', via); return { output: { pasta_do_projeto: p.root, itens }, summary: `Listou ${itens.length} itens do projeto`, alvo }; }
+      if (name === 'ler_codigo') { const r = await codigo.ler(p.root, String(args.arquivo ?? ''), num(args.de_linha), num(args.ate_linha), via); return { output: r, summary: `Leu ${r.arquivo}`, alvo }; }
+      if (name === 'buscar_codigo') { const r = await codigo.buscar(p.root, String(args.termo ?? ''), via); return { output: { resultados: r }, summary: `Buscou "${String(args.termo)}" (${r.length})`, alvo }; }
       if (name === 'editar_codigo') {
         const r = await codigo.editar(p.root, String(args.arquivo ?? ''), { trocas: Array.isArray(args.trocas) ? (args.trocas as Troca[]) : undefined, conteudo: args.conteudo == null ? undefined : String(args.conteudo) }, via);
         logAction(via, `${r.criado ? 'Criou' : 'Editou'} ${r.arquivo}`, t.space);
-        return { output: r, summary: `${r.criado ? 'Criou' : 'Editou'} ${r.arquivo}` };
+        return { output: r, summary: `${r.criado ? 'Criou' : 'Editou'} ${r.arquivo}`, alvo: { ...alvo, fez: 'mudou' } };
       }
       await codigo.liberar(p.root, 'rodar', via);
       if (p.root.startsWith('github:')) throw new Error('Este código está no GitHub: não roda neste computador. Veja a prévia no card de Ambientes.');
@@ -1329,7 +1332,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
         save(t.key, { nodes: [...t.board.nodes, term], edges: t.board.edges }, op.aoGravar);
         logAction(via, `Rodou o projeto (${cmd.comando})`, t.space);
       }
-      return { output: { terminal_id: tid, comando: cmd.comando, instalar: cmd.instalar || null, ja_estava_rodando: !!ja, ...(cmd.porta ? { endereco: `http://localhost:${cmd.porta}`, dica: 'Para ver a interface, crie um elemento tipo interface com esse endereço em url e a mesma pasta.' } : {}) }, summary: `Rodou ${cmd.comando}` };
+      return { output: { terminal_id: tid, comando: cmd.comando, instalar: cmd.instalar || null, ja_estava_rodando: !!ja, ...(cmd.porta ? { endereco: `http://localhost:${cmd.porta}`, dica: 'Para ver a interface, crie um elemento tipo interface com esse endereço em url e a mesma pasta.' } : {}) }, summary: `Rodou ${cmd.comando}`, alvo: alvoDaLeitura(t.key, tid ? [tid] : []) };
     }
     case 'registrar_investigacao': {
       let t = target(args);
@@ -1372,7 +1375,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       else if (n.type === 'doc' && d.url && !d.body) text = await fetch(String(d.url)).then((r) => r.text()).catch(() => '');
       else text = String(d.body ?? d.text ?? d.title ?? '');
       if (!text.trim()) throw new Error('Este material não tem texto legível (pode ser imagem ou PDF escaneado).');
-      return { output: text.slice(0, 60000) + (text.length > 60000 ? '\n\n[texto cortado; peça outras páginas]' : ''), summary: `Leu ${String(d.title ?? 'o material')}` };
+      return { output: text.slice(0, 60000) + (text.length > 60000 ? '\n\n[texto cortado; peça outras páginas]' : ''), summary: `Leu ${String(d.title ?? 'o material')}`, alvo: alvoDaLeitura(t.key, [n.id]) };
     }
     case 'capturar_pagina': {
       if (!desktop) throw new Error('A captura de páginas só funciona no app de desktop.');
@@ -1410,7 +1413,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
         if (tab && !tab.thumb) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node!.id ? { ...n, data: { ...d, tabs: d.tabs.map((x, i) => (i === tabIx ? { ...x, thumb: r.file } : x)) } } : n)), edges: t.board.edges }, op.aoGravar);
       }
       const itens = r.itens.map((it) => ({ rotulo: it.rotulo, tipo: it.tipo, regiao: it.regiao, x: +((it.x + it.w / 2) / W).toFixed(3), y: +((it.y + it.h / 2) / H).toFixed(3), ...(it.valor ? { valor: it.valor } : {}), ...(it.desativado ? { desativado: true } : {}) }));
-      return { output: { titulo: r.titulo, url: r.url, itens, texto: r.texto ?? '' }, summary: `Leu ${itens.length} elementos de ${r.titulo || url}` };
+      return { output: { titulo: r.titulo, url: r.url, itens, texto: r.texto ?? '' }, summary: `Leu ${itens.length} elementos de ${r.titulo || url}`, ...(t && node ? { alvo: alvoDaLeitura(t.key, [node.id]) } : {}) };
     }
     case 'explicar_tela': {
       const t = target(args);
@@ -1448,7 +1451,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const t = target(args);
       const path = `/espacos/${t.space.id}${t.step ? `/etapa/${t.step.id}` : ''}${args.elemento_id ? `?node=${encodeURIComponent(String(args.elemento_id))}` : ''}`;
       live.navigate?.(path);
-      return { output: 'Pronto, a tela mostra o que foi pedido.', summary: `Mostrou ${t.step ? 'a etapa' : t.space.name}` };
+      return { output: 'Pronto, a tela mostra o que foi pedido.', summary: `Mostrou ${t.step ? 'a etapa' : t.space.name}`, alvo: { quadro: t.key, ...(args.elemento_id ? { nos: [String(args.elemento_id)] } : {}), fez: 'mostrou' } };
     }
   }
   throw new Error(`Ferramenta desconhecida: ${name}`);

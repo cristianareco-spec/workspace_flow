@@ -1,4 +1,4 @@
-// O aviso dos novelos (0.42): uma pergunta por vez, na ordem em que chegaram; nunca repete o que o card mostra e volta
+// O aviso dos novelos (0.42): uma faixa fina, que só cresce quando a pessoa pede; uma pergunta por vez, na ordem em que chegaram; nunca repete o que o card mostra e volta
 // quando algo cobre o card; não recebe clique antes de aparecer nem o segundo de um clique duplo; não cobre as opções das
 // ferramentas nem o "Desfazer"; e conta como o trabalho terminou de verdade.
 // Só a IA é um roteiro deste teste (não gasta nada).
@@ -13,6 +13,8 @@ const estado = (id, s) => p.waitForFunction(([id, s]) => new RegExp(s).test(wind
 const longe = async () => { await andar(p, -700, -330); await andar(p, -700, -330); };
 const caixa = (s) => p.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && { x: r.left, y: r.top, w: r.width, h: r.height, b: r.bottom, r: r.right }; }, s);
 const cruza = (a, b) => !!a && !!b && a.x < b.r - 1 && b.x < a.r - 1 && a.y < b.b - 1 && b.y < a.b - 1;
+const linha = () => chama.locator('.ag-faixa-linha > .ag-faixa-bt button'), abre = async () => { if ((await p.locator('.ag-faixa-diz').getAttribute('aria-expanded')) !== 'true') await p.locator('.ag-faixa-diz').click(); await p.waitForTimeout(350); };
+const fina = (c) => !!c && c.h <= 78 && c.w <= 590;
 const tem2 = async () => (await doc()).join();
 const doc = async () => { const x = await quadro(); return [x.includes('"v1"'), x.includes('"v2"')]; };
 
@@ -32,29 +34,42 @@ await roteiro(function (c) {
 let id = await chamar(); await espera((id) => window.T(id)?.status === 'esperando', id, 'plano');
 await ir('/');
 ok(await tem('.ag-chama', 'Posso começar'), 'o plano pronto vira aviso');
-const bs = await chama.getByRole('button').evaluateAll((l) => l.map((x) => [x.textContent, x.classList.contains('p')].join()));
-ok(bs[0] === 'Ver o plano,true' && bs.filter((x) => /,true$/.test(x)).length === 1, 'o caminho pronto é ver, não aprovar sem ler: ' + bs.join(' | '));
+const bs = await linha().evaluateAll((l) => l.map((x) => [x.textContent, x.classList.contains('p')].join()));
+ok(bs.join('|') === 'Ver o plano,true', 'o caminho pronto é ver, não aprovar sem ler: ' + bs.join(' | '));
 ok(/1,5 milhão de tokens/.test(await chama.innerText()), 'e o aviso diz até quanto pode gastar: ' + (await chama.innerText()).replace(/\n+/g, ' / '));
 await foto('aviso-1-plano');
-await p.waitForTimeout(700); await botao('Aprovar e começar').click();
+// É uma notificação: nasce fina, e só cresce (para cima, sem mexer nos botões) se a pessoa quiser ler mais.
+await p.waitForTimeout(700); const [fechada, bt0] = [await caixa('.ag-chama'), await caixa('.ag-faixa-linha > .ag-faixa-bt')];
+ok(fina(fechada), 'o aviso é uma faixa fina: ' + JSON.stringify(fechada));
+ok(!(await p.locator('.ag-faixa-mais').count()) && !/Lançamento/.test(await chama.innerText()), 'fechada, ela não mostra o pedido inteiro');
+await abre(); const [aberta, bt1] = [await caixa('.ag-chama'), await caixa('.ag-faixa-linha > .ag-faixa-bt')];
+ok(aberta.h > fechada.h + 60 && Math.abs(aberta.b - fechada.b) < 1 && Math.abs(aberta.w - fechada.w) < 1, 'aberta, ela cresce só para cima: ' + JSON.stringify([fechada, aberta]));
+ok(Math.abs(bt0.x - bt1.x) < 1 && Math.abs(bt0.y - bt1.y) < 1, 'e o botão não sai de baixo da mão: ' + JSON.stringify([bt0, bt1]));
+ok((await chama.locator('.ag-faixa-mais').innerText()).includes((await raiz(id)).pedido), 'aberta, mostra o pedido inteiro');
+await foto('aviso-1b-aberto');
+await p.keyboard.press('Escape'); await p.waitForTimeout(350);
+ok(fina(await caixa('.ag-chama')), 'Esc diminui de novo: ' + JSON.stringify(await caixa('.ag-chama')));
+await abre(); await botao('Aprovar e começar').click();
 await p.waitForFunction((id) => window.S.getState().trabalhos.filter((t) => t.pai === id && t.status === 'esperando').length === 2, id);
 ok(await tem('.ag-chama', '1 de 2') && await tem('.ag-chama', 'Zé'), 'duas perguntas: a primeira que chegou vem primeiro');
+await p.waitForTimeout(500);
+ok(fina(await caixa('.ag-chama')) && (await linha().allInnerTexts()).join('|') === 'Recusar|Permitir', 'cada aviso novo nasce pequeno, com os dois botões da resposta: ' + JSON.stringify([await caixa('.ag-chama'), await linha().allInnerTexts()]));
 await foto('aviso-2-fila');
-await p.waitForTimeout(700); await p.locator('.ag-chama-x').click();
+await p.waitForTimeout(700); await p.locator('.ag-faixa-x').click();
 ok(await tem('.ag-chama', '2 de 2'), 'deixar a primeira para depois mostra a segunda, não esconde as duas: ' + (await chama.innerText().catch(() => '')).replace(/\n+/g, ' / '));
-await p.waitForTimeout(700); await p.locator('.ag-chama-x').click();
+await p.waitForTimeout(700); await p.locator('.ag-faixa-x').click();
 ok(await tem('.ag-ilha', '2 perguntas esperando você') && await some('.ag-chama'), 'as duas para depois: a pílula conta as duas');
 await p.locator('.ag-ilha-pilula').click();
 ok(await tem('.ag-chama', '1 de 2'), 'e a pílula traz de volta');
 // No card, as duas estão à vista (uma embaixo da outra na vez): o aviso não mostra nenhuma.
-await p.waitForTimeout(700); await botao('Ver no quadro').click();
+await p.waitForTimeout(700); await abre(); await botao('Ver no quadro').click();
 ok(await tem('.te-pe', '1 de 2'), 'o card também conta as duas'); await p.waitForTimeout(900);
 ok(await some('.ag-chama') && await some('.ag-ilha'), 'com o card à vista, o aviso não mostra nem a segunda: ' + (await p.locator('.ag-ilha-lugar').innerText().catch(() => '')));
 
 /* ---------- 2. Algo cobre o card ---------- */
 await p.getByRole('button', { name: 'Cronograma' }).click();
 ok(await tem('.ag-chama', '1 de 2'), 'outra vista por cima do quadro: o aviso volta');
-await p.waitForTimeout(700); await botao('Ver no quadro').click();
+await p.waitForTimeout(700); await abre(); await botao('Ver no quadro').click();
 ok(await some('.ag-chama') && await tem('.te-pe', '1 de 2'), '"Ver no quadro" tira a outra vista da frente');
 await p.evaluate(() => window.dispatchEvent(new CustomEvent('trama:view3d')));
 ok(await tem('.v3d', '') && await tem('.ag-chama', '1 de 2'), 'o 3D em tela cheia por cima: o aviso volta');
@@ -117,8 +132,9 @@ await p.evaluate(async () => {
   s.salvarTrabalho({ id: 'mx', novelo: 'nz', espaco: 'eq', pedido: 'Muito grande', status: 'esperando', inicio: agora, passos: [], usados: { passos: 0, tokens: 0 }, reg: {}, regTudo: {}, mutirao: m, pergunta: { ...perguntaDo(m, s.novelos), em: agora } });
 });
 ok(await tem('.ag-chama', 'máximo de gasto'), 'o aviso diz que chegou no máximo');
-const so = await chama.locator('.ag-chama-bt button').allInnerTexts();
-ok(so.join('|') === 'Encerrar|Ver no quadro', 'sem botão que não faz nada: ' + so.join('|'));
+const so = await chama.locator('.ag-faixa-bt button').allInnerTexts();
+ok(so.join('|') === 'Ver no quadro|Encerrar', 'sem botão que não faz nada: ' + so.join('|'));
+await abre(); ok((await chama.locator('.ag-faixa-bt button').count()) === 2, 'e abrir não repete botão');
 await p.evaluate(() => { const s = window.S.getState(); window.S.setState({ trabalhos: s.trabalhos.filter((t) => t.id !== 'mx') }); });
 
 /* ---------- 7. Turma grande: "Ver" leva até a decisão ---------- */

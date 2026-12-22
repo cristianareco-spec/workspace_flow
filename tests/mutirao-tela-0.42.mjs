@@ -55,11 +55,11 @@ ok((await raiz(id)).mutirao.tarefas.find((t) => /divulgar/.test(t.titulo))?.nove
 await p.locator('.te-estacao', { hasText: 'Listar onde divulgar' }).click(); await ficha.waitFor();
 await ficha.locator('select').selectOption('np'); await ficha.getByRole('button', { name: 'Guardar mudança' }).click(); await some('.te-ficha');
 
-/* ---------- 3. O aviso: grande, embaixo, no meio, e só quando o card não mostra ---------- */
+/* ---------- 3. O aviso: uma faixa fina, embaixo, no meio, e só quando o card não mostra ---------- */
 await longe();
 ok(await tem('.ag-chama', 'Posso começar'), 'longe do card, o aviso aparece com a pergunta');
 let l = await lugar('.ag-chama');
-ok(l.w >= 600 && l.h >= 130, 'o aviso é grande: ' + JSON.stringify(l));
+ok(l.w <= 590 && l.h <= 78, 'o aviso é pequeno: ' + JSON.stringify(l));
 ok(l.meio <= 2 && l.topo > 475 && l.dir > 300, 'fica embaixo e no meio, longe do botão de fechar: ' + JSON.stringify(l));
 ok(await p.evaluate(() => { const a = document.querySelector('.ag-chama').getBoundingClientRect(), f = document.querySelector('.cv-tools').getBoundingClientRect(); return a.bottom <= f.top; }), 'sem cobrir as ferramentas do quadro');
 await foto('tela-2-aviso');
@@ -84,7 +84,7 @@ await foto('tela-3-pergunta');
 await longe();
 ok(await tem('.ag-chama', 'quer apagar 1 elemento'), 'longe do card, a mesma pergunta vira aviso');
 ok(!(await p.locator('.ag-chama').getByRole('button', { name: 'Permitir até o fim' }).count()), 'apagar nunca vira permissão até o fim');
-await p.locator('.ag-chama-x').click();
+await p.locator('.ag-faixa-x').click();
 ok(await tem('.ag-ilha', 'Zé precisa de você') && await some('.ag-chama'), 'deixar para depois vira uma pílula, sem sumir com a pergunta');
 await p.locator('.ag-ilha-pilula').click();
 ok(await tem('.ag-chama', 'quer apagar'), 'a pílula traz a pergunta de volta');

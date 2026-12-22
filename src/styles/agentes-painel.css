@@ -372,46 +372,41 @@ html:has(.presenting) .ag-ilha-lugar { display: none; }
 .ag-ilha-acoes .btn { background: color-mix(in srgb, var(--solid-fg) 12%, transparent); color: inherit; border-color: transparent; }
 .ag-ilha-acoes .btn:hover { background: color-mix(in srgb, var(--solid-fg) 20%, transparent); }
 
-/* Alguém precisa de você: grande, com a pelúcia ao lado, a pergunta inteira e os botões à vista. */
-.ag-chama { position: relative; width: min(660px, calc(100vw - 24px)); padding: 20px 22px 18px 160px; border-radius: 24px; background: var(--solid-bg); color: var(--solid-fg); box-shadow: 0 34px 80px -20px rgb(0 0 0 / .55), 0 8px 22px -4px rgb(0 0 0 / .3); }
-/* Mais de uma pergunta: a borda da próxima aparece por trás. */
-.ag-chama.mais::before { content: ''; position: absolute; z-index: -1; left: 26px; right: 26px; top: -9px; height: 40px; border-radius: 20px; background: color-mix(in srgb, var(--solid-bg) 72%, var(--surface)); }
-.ag-chama-bicho { position: absolute; left: 6px; bottom: -4px; width: 148px; height: 148px; pointer-events: none; }
-.ag-chama-txt { padding-right: 34px; }
-.ag-chama.mais .ag-chama-txt { padding-right: 84px; }
-.ag-chama-tit { display: block; font: 800 19px/25px var(--display); letter-spacing: -.01em; text-wrap: pretty; overflow-wrap: anywhere; }
-.ag-chama-txt p { margin: 4px 0 0; font-size: 14px; line-height: 20px; color: color-mix(in srgb, var(--solid-fg) 74%, transparent); text-wrap: pretty; overflow-wrap: anywhere; }
-.ag-chama-txt .ag-chama-nota { color: var(--solid-fg); }
-.ag-chama-txt pre { margin: 10px 0 0; max-height: 88px; overflow: auto; padding: 8px 12px; border-radius: 11px; background: color-mix(in srgb, var(--solid-fg) 10%, transparent); font: 13px/19px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.ag-chama-bt { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.ag-chama-bt .btn { height: 42px; padding: 0 16px; border-radius: 13px; border-color: transparent; background: color-mix(in srgb, var(--solid-fg) 12%, transparent); color: var(--solid-fg); font: 650 14.5px/20px var(--font); }
-.ag-chama-bt .btn:hover { background: color-mix(in srgb, var(--solid-fg) 20%, transparent); }
-.ag-chama-bt .btn.p { padding: 0 18px; background: var(--brand); color: #0A0A0A; }
-.ag-chama-bt .btn.p:hover { background: color-mix(in srgb, var(--brand) 86%, #fff); }
-.ag-chama-bt .btn.ag-chama-ver { background: none; text-decoration: underline; text-underline-offset: 4px; padding: 0 6px; }
-.ag-chama-n { position: absolute; right: 54px; top: 23px; font: 700 13px/18px var(--display); color: color-mix(in srgb, var(--solid-fg) 74%, transparent); }
-.ag-chama-x { position: absolute; right: 12px; top: 14px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 12px; background: none; color: color-mix(in srgb, var(--solid-fg) 74%, transparent); cursor: pointer; }
-.ag-chama-x:hover { background: color-mix(in srgb, var(--solid-fg) 14%, transparent); color: var(--solid-fg); }
-.ag-chama .btn:focus-visible, .ag-chama-x:focus-visible, .ag-ilha-pilula:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
-/* O que está tracejado no quadro, à espera do seu sim. */
-.ag-revisa { display: flex; align-items: center; gap: 10px 14px; max-width: min(760px, calc(100vw - 24px)); padding: 8px 10px 8px 14px; border-radius: 22px; background: var(--solid-bg); color: var(--solid-fg); box-shadow: 0 22px 50px -14px rgb(0 0 0 / .5), 0 6px 16px -4px rgb(0 0 0 / .3); }
-.ag-revisa .nv-av { flex: none; margin: -12px -4px -4px -8px; }
-.ag-revisa p { margin: 0; min-width: 0; font-size: 14.5px; line-height: 20px; text-wrap: pretty; }
-.ag-revisa p b { font-weight: 700; }
-.ag-revisa p small { display: block; font-size: 13px; line-height: 18px; color: color-mix(in srgb, var(--solid-fg) 74%, transparent); }
-.ag-revisa-bt { display: flex; flex: none; gap: 6px; }
-.ag-revisa .btn { height: 40px; padding: 0 15px; border-radius: 13px; border-color: transparent; background: color-mix(in srgb, var(--solid-fg) 12%, transparent); color: var(--solid-fg); font: 650 14px/20px var(--font); }
-.ag-revisa .btn:hover { background: color-mix(in srgb, var(--solid-fg) 20%, transparent); }
-.ag-revisa .btn.p { padding: 0 17px; background: var(--brand); color: #0A0A0A; }
-.ag-revisa .btn.p:hover { background: color-mix(in srgb, var(--brand) 86%, #fff); }
-.ag-revisa .ag-chama-x { position: static; flex: none; margin-left: -4px; }
-.ag-revisa .btn:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
-@media (max-width: 640px) {
-  .ag-chama { padding: 78px 18px 18px; }
-  .ag-chama-bicho { left: 10px; bottom: auto; top: -40px; }
-  .ag-revisa { flex-wrap: wrap; }
-  .ag-revisa p { flex: 1; }
-  .ag-revisa-bt { order: 1; width: 100%; }
+/* Todo aviso é uma faixa fina: quem chama espia por cima da borda, a pergunta numa frase, no máximo dois botões. Tocar no
+   texto abre o resto para cima, sem mudar a largura nem tirar os botões do lugar. */
+.ag-faixa { position: relative; width: max-content; min-width: min(360px, calc(100vw - 24px)); max-width: min(590px, calc(100vw - 24px)); border-radius: 19px; background: var(--solid-bg); color: var(--solid-fg); box-shadow: 0 16px 34px -14px rgb(0 0 0 / .5), 0 4px 12px -4px rgb(0 0 0 / .3); }
+/* Há mais perguntas esperando: a faixa de trás aparece um pouco. */
+.ag-faixa.mais::before { content: ''; position: absolute; z-index: -1; left: 18px; right: 18px; top: -6px; height: 28px; border-radius: 16px; background: color-mix(in srgb, var(--solid-bg) 72%, var(--surface)); }
+.ag-faixa-linha { display: flex; align-items: center; gap: 6px; min-height: 58px; padding: 0 8px 0 78px; }
+.ag-faixa-bicho { position: absolute; left: 1px; bottom: -5px; width: 82px; height: 82px; pointer-events: none; }
+.ag-faixa-diz { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; padding: 8px 6px; border: 0; border-radius: 12px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.ag-faixa-tit { font: 700 14.5px/19px var(--display); text-wrap: pretty; overflow-wrap: anywhere; }
+.ag-faixa-tit b { font-weight: inherit; }
+.ag-faixa-tit svg { display: inline-block; margin-left: 5px; vertical-align: -2px; opacity: .6; rotate: 180deg; transition: rotate .2s var(--tr-ease-out), opacity .12s; }
+.ag-faixa.aberta .ag-faixa-tit svg { rotate: 0deg; }
+.ag-faixa-diz:hover svg { opacity: 1; }
+.ag-faixa-diz small { font: 500 12.5px/17px var(--font); color: color-mix(in srgb, var(--solid-fg) 74%, transparent); text-wrap: pretty; overflow-wrap: anywhere; }
+.ag-faixa-diz small i { display: inline-block; padding: 0 7px; border-radius: 99px; background: color-mix(in srgb, var(--solid-fg) 16%, transparent); color: var(--solid-fg); font-style: normal; font-weight: 650; white-space: nowrap; }
+.ag-faixa-diz small i:not(:first-child) { margin-left: 7px; }
+.ag-faixa-bt { display: flex; flex: none; flex-wrap: wrap; gap: 6px; }
+.ag-faixa .btn { height: 36px; padding: 0 13px; border-radius: 11px; border-color: transparent; background: color-mix(in srgb, var(--solid-fg) 12%, transparent); color: var(--solid-fg); font: 650 13.5px/18px var(--font); }
+.ag-faixa .btn:hover { background: color-mix(in srgb, var(--solid-fg) 20%, transparent); }
+.ag-faixa .btn.p { background: var(--brand); color: #0A0A0A; }
+.ag-faixa .btn.p:hover { background: color-mix(in srgb, var(--brand) 86%, #fff); }
+.ag-faixa-x { flex: none; display: grid; place-items: center; width: 30px; height: 36px; border: 0; border-radius: 10px; background: none; color: color-mix(in srgb, var(--solid-fg) 74%, transparent); cursor: pointer; }
+.ag-faixa-x:hover { background: color-mix(in srgb, var(--solid-fg) 14%, transparent); color: var(--solid-fg); }
+.ag-faixa :is(.btn, .ag-faixa-diz, .ag-faixa-x):focus-visible, .ag-ilha-pilula:focus-visible { outline: 3px solid var(--brand); outline-offset: 1px; }
+.ag-faixa-mais { width: 0; min-width: 100%; overflow: hidden; }
+.ag-faixa-mais > div { display: grid; gap: 9px; max-height: min(320px, 46vh); overflow: auto; overscroll-behavior: contain; padding: 15px 16px 5px 84px; }
+.ag-faixa-mais p { margin: 0; font-size: 13.5px; line-height: 19px; color: color-mix(in srgb, var(--solid-fg) 80%, transparent); text-wrap: pretty; overflow-wrap: anywhere; }
+.ag-faixa-pedido b { display: block; font: 650 12px/17px var(--font); color: color-mix(in srgb, var(--solid-fg) 74%, transparent); }
+.ag-faixa-mais .ag-faixa-pedido { color: var(--solid-fg); }
+.ag-faixa-mais pre { margin: 0; padding: 8px 11px; border-radius: 11px; background: color-mix(in srgb, var(--solid-fg) 10%, transparent); font: 13px/19px var(--font); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ag-faixa-mais pre.cod { font: 12.5px/18px var(--mono); }
+@media (max-width: 560px) {
+  .ag-faixa-linha { flex-wrap: wrap; padding: 0 6px 9px 72px; }
+  .ag-faixa-diz { flex: 1 1 60%; }
+  .ag-faixa-linha > .ag-faixa-bt { order: 1; width: 100%; padding-left: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .ag-ilha-luz { animation: none; } .ag-ilha-lugar { transition: none; } }
 

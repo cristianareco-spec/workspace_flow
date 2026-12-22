@@ -1,14 +1,14 @@
 /**
  * Ilha do novelo (ref. affectUI "Agent Island", recriada): fica embaixo, no meio da tela, perto de onde a mão está e
  * longe dos botões da janela.
- * - Alguém precisa de você: um aviso grande, com a pelúcia, a pergunta inteira e os botões à vista. Fica até você
- *   responder ou deixar para depois. Uma pergunta por vez, na ordem em que chegaram.
- * - Uma entrega ficou pronta com o app aberto: o mesmo aviso, que conta como terminou, para ver ou aprovar.
- * - No quadro aberto há mudanças tracejadas: uma barra que mostra cada uma, aprova ou desfaz tudo.
+ * - Alguém precisa de você: uma faixa fina, com a pergunta numa frase e dois botões. Quem quiser mais abre; quem não quer
+ *   agora deixa para depois, e ela vira uma pílula. Uma pergunta por vez, na ordem em que chegaram.
+ * - Uma entrega ficou pronta com o app aberto: a mesma faixa, que conta como terminou, para ver ou aprovar.
+ * - No quadro aberto há mudanças tracejadas: a faixa mostra cada uma, aprova ou desfaz tudo.
  * - Todos trabalhando: uma pílula que diz o passo de agora. Clicando, abre os últimos passos.
  * O que um card já mostra à vista (o do novelo, o do mutirão, a pilha da tela Novelos) não aparece de novo aqui.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../ui';
@@ -17,8 +17,8 @@ import { NoveloAvatar, type HumorNovelo } from '../NoveloAvatar';
 import { useTrama } from '../../data/store';
 import { aprovar, avisoDesfazer, desfazerTrabalho, pararTrabalho, responder } from '../../ai/novelos';
 import { comoTerminou, familia, perguntasAbertas, resumoDoFecho, tipoDoPasso, type PerguntaAberta } from '../../data/painelNovelos';
-import { botoesDaPergunta, idsPrevia, liberaAteOFim, resumir, type Novelo, type Trabalho } from '../../data/novelos';
-import { emTokens, juntar } from '../../data/tear';
+import { botoesDaPergunta, idsPrevia, liberaAteOFim, resumir, RISCO, type Novelo, type Trabalho } from '../../data/novelos';
+import { faixaDaEntrega, faixaDaPergunta } from '../../data/faixa';
 import { notify } from '../Notice';
 import { enderecoDoNo, irAoTrabalho } from '../tear/lugar';
 import { chaveFaz, chavePede, estaAVista, useAVista, useQuadroAberto, useQuadroNaFrente } from './aVista';
@@ -60,7 +60,7 @@ export function IlhaNovelo() {
   }, [quer]);
   const modo = quer === 'faz' && !firme ? 'nada' : quer;
 
-  // Entregas com mudanças neste quadro, à espera do seu sim (a mais nova primeiro). Um cartão grande por vez: a barra espera ele sair.
+  // Entregas com mudanças neste quadro, à espera do seu sim (a mais nova primeiro). Uma faixa por vez: esta espera a outra sair.
   const quadro = useQuadroAberto((s) => s.chave), passou = useRef<Record<string, number>>({});
   const revisar = useMemo(() => (quadro ? trabalhos.filter((t) => t.status === 'revisao' && !t.pai).map((t) => ({ t, fam: familia(trabalhos, t.id).filter((x) => !x.fiscal) })).filter((x) => x.fam.some((y) => y.reg[quadro])).sort((a, b) => b.t.inicio - a.t.inicio) : []), [trabalhos, quadro]);
   // A barra fala do que está tracejado: só faz sentido com o quadro à vista.
@@ -120,68 +120,88 @@ function useClique() {
   return { onClickCapture: segura, pointerEvents: presa || !fica ? 'none' as const : 'auto' as const };
 }
 
-const curto = (x: string) => (x.length > 130 ? `${x.slice(0, 126).replace(/\s+\S*$/, '')}…` : x);
-
-/** O cartão grande: a pelúcia, o que ela diz e os botões. */
-type PropsCartao = { n?: Novelo; humor: HumorNovelo; diz: string; titulo: string; /** O que vem logo abaixo do título: por que parou, quem conferiu. */ nota?: string; texto: string; detalhe?: string; /** Posição na fila de perguntas. */ fila?: [number, number]; fechar: () => void; fecharDiz: string; children: ReactNode };
-function Cartao({ n, humor, diz, titulo, nota, texto, detalhe, fila, fechar, fecharDiz, children }: PropsCartao) {
-  const calmo = useReducedMotion(), mais = !!fila && fila[1] > 1, { onClickCapture, pointerEvents } = useClique();
+/**
+ * A forma de todo aviso: uma faixa fina, com quem chama espiando por cima da borda, o que é e no máximo dois botões.
+ * Quem quiser saber mais toca no texto: o resto abre para cima e os botões não saem do lugar.
+ */
+type PropsFaixa = {
+  jeito: 'ag-chama' | 'ag-revisa'; n?: Novelo; humor: HumorNovelo; /** O nome do aviso para quem usa leitor de tela. */ diz: string;
+  titulo: string; sub?: string; /** Só aparece para quem abrir. */ mais: ReactNode; /** Posição na fila de perguntas. */ fila?: [number, number];
+  fechar: () => void; /** Até dois, o principal por último. */ children: ReactNode;
+};
+function Faixa({ jeito, n, humor, diz, titulo, sub, mais, fila, fechar, children }: PropsFaixa) {
+  const calmo = useReducedMotion(), pilha = !!fila && fila[1] > 1, { onClickCapture, pointerEvents } = useClique();
+  const [aberta, setAberta] = useState(false), eu = useId();
   return (
     // Entra um instante depois: se o card dela já estiver à vista, este aviso nem chega a aparecer.
-    <motion.section className={`ag-chama${mais ? ' mais' : ''}`} role="alertdialog" aria-label={diz} style={{ '--cor': corDe(n), pointerEvents } as CSSProperties} onClickCapture={onClickCapture}
-      initial={calmo ? { opacity: 0 } : { y: 110, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={calmo ? { opacity: 0 } : { y: 60, opacity: 0, scale: 0.97, transition: { duration: 0.18 } }}
-      transition={calmo ? { duration: 0, delay: 0.25 } : { type: 'spring', stiffness: 260, damping: 22, delay: 0.25 }}>
-      {n && (
-        <motion.span className="ag-chama-bicho" initial={calmo ? false : { y: 90, rotate: -18 }} animate={{ y: 0, rotate: 0 }} transition={calmo ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 11, delay: 0.42 }}>
-          <NoveloAvatar a={n.avatar} tam={148} humor={humor} titulo={n.nome} />
-        </motion.span>
-      )}
-      <div className="ag-chama-txt">
-        <TextoAnimado as="b" className="ag-chama-tit" texto={titulo} atraso={0.3} />
-        {nota && <p className="ag-chama-nota">{nota}</p>}
-        <p>{texto}</p>
-        {detalhe && <pre>{detalhe}</pre>}
+    <motion.section className={`ag-faixa ${jeito}${pilha ? ' mais' : ''}${aberta ? ' aberta' : ''}`} role={jeito === 'ag-chama' ? 'alertdialog' : 'region'} aria-label={diz} style={{ '--cor': corDe(n), pointerEvents } as CSSProperties} onClickCapture={onClickCapture}
+      onKeyDown={(e) => { if (e.key === 'Escape' && aberta) { e.stopPropagation(); setAberta(false); } }}
+      initial={calmo ? { opacity: 0 } : { y: 56, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={calmo ? { opacity: 0 } : { y: 40, opacity: 0, scale: 0.97, transition: { duration: 0.16 } }}
+      transition={calmo ? { duration: 0, delay: 0.25 } : { type: 'spring', stiffness: 300, damping: 24, delay: 0.25 }}>
+      <AnimatePresence initial={false}>
+        {aberta && (
+          <motion.div id={eu} className="ag-faixa-mais" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={calmo ? { duration: 0 } : { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}>
+            <div>{mais}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className="ag-faixa-linha">
+        {n && (
+          <motion.span className="ag-faixa-bicho" data-aviso-de={n.id} initial={calmo ? false : { y: 46, rotate: -18 }} animate={{ y: 0, rotate: 0 }} transition={calmo ? { duration: 0 } : { type: 'spring', stiffness: 240, damping: 12, delay: 0.38 }}>
+            <NoveloAvatar a={n.avatar} tam={BICHO} humor={humor} titulo={n.nome} />
+          </motion.span>
+        )}
+        <button type="button" className="ag-faixa-diz" aria-expanded={aberta} aria-controls={aberta ? eu : undefined} title={aberta ? 'Mostrar menos' : 'Mostrar mais'} onClick={() => setAberta((v) => !v)}>
+          <span className="ag-faixa-tit"><TextoAnimado as="b" texto={titulo} atraso={0.25} /><Icon name="chev-d" size={14} /></span>
+          {(sub || pilha) && <small>{sub && <span>{sub}</span>}{pilha && <i>{fila![0]} de {fila![1]}</i>}</small>}
+        </button>
+        <span className="ag-faixa-bt">{children}</span>
+        <button type="button" className="ag-faixa-x" onClick={fechar} aria-label="Deixar para depois" title="Deixar para depois"><Icon name="minus" size={16} /></button>
       </div>
-      <div className="ag-chama-bt">{children}</div>
-      {mais && <span className="ag-chama-n">{fila![0]} de {fila![1]}</span>}
-      <button className="ag-chama-x" onClick={fechar} aria-label={fecharDiz} title={fecharDiz}><Icon name="chev-d" size={18} /></button>
     </motion.section>
   );
 }
+/** Do tamanho de quem anda pela tela, um pouco maior: aqui ele fala com você. */
+const BICHO = 82;
 
-const comPonto = (x: string) => `${x}${/[.…?!]$/.test(x) ? '' : '.'}`;
 function Chama({ p: { t, raiz, em }, n, lugar, de, ver, paraDepois }: { p: PerguntaAberta; n?: Novelo; lugar: number; de: number; ver: () => void; paraDepois: () => void }) {
-  const q = t.pergunta!, quem = n?.nome ?? 'O novelo', b = botoesDaPergunta(q.ferramenta), plano = q.ferramenta === 'aprovar_plano';
-  const resto = { n, humor: 'esperando' as const, diz: `${quem} precisa da sua decisão`, titulo: q.texto, fila: [lugar, de] as [number, number], fechar: paraDepois, fecharDiz: 'Deixar para depois' };
-  // Ver vem primeiro: aprovar um plano sem ler é escolha da pessoa, não o caminho pronto. E o aviso diz quanto ele pode gastar.
-  if (plano) return (
-    <Cartao {...resto} texto={`${comPonto(curto(raiz.pedido))} Pode gastar até ${emTokens(t.mutirao!.orcamento)}.`}>
-      <button className="btn p" onClick={ver}>{b.ver}</button>
-      <button className="btn" onClick={() => responder(t.id, true, false, em)}>{b.sim}</button>
-      <button className="btn" onClick={() => responder(t.id, false, false, em)}>{b.nao}</button>
-    </Cartao>
-  );
+  const q = t.pergunta!, quem = n?.nome ?? 'O novelo', b = botoesDaPergunta(q.ferramenta), plano = q.ferramenta === 'aprovar_plano', f = faixaDaPergunta({ t, raiz });
+  const inteiro = f.cortou || q.ferramenta !== 'excluir_elementos' ? q.detalhe : undefined, ateOFim = liberaAteOFim(q.ferramenta);
+  const sim = <button className={`btn${plano ? '' : ' p'}`} onClick={() => responder(t.id, true, false, em)}>{b.sim}</button>, nao = b.nao && <button className="btn" onClick={() => responder(t.id, false, false, em)}>{b.nao}</button>;
+  const olhar = <button className={`btn${plano ? ' p' : ''}`} onClick={ver}>{b.ver}</button>;
   return (
-    <Cartao {...resto} texto={curto(raiz.pedido)} detalhe={q.detalhe}>
-      <button className="btn p" onClick={() => responder(t.id, true, false, em)}>{b.sim}</button>
-      {liberaAteOFim(q.ferramenta) && <button className="btn" onClick={() => responder(t.id, true, true, em)} title="Vale só para mudanças no quadro desta tarefa. Apagar e mexer em código continuam perguntando.">Permitir até o fim</button>}
-      {b.nao && <button className="btn" onClick={() => responder(t.id, false, false, em)}>{b.nao}</button>}
-      <button className="btn ag-chama-ver" onClick={ver}>{b.ver}</button>
-    </Cartao>
+    <Faixa jeito="ag-chama" n={n} humor="esperando" diz={`${quem} precisa da sua decisão`} titulo={f.titulo} sub={f.sub} fila={[lugar, de]} fechar={paraDepois} mais={<>
+      {f.cortou && q.texto.length > f.titulo.length && <p>{q.texto}</p>}
+      {!f.cortou && f.resto && <p>{f.resto}</p>}
+      <p className="ag-faixa-pedido"><b>O pedido</b>{raiz.pedido}</p>
+      {inteiro && !plano && <pre className={RISCO[q.ferramenta] === 'codigo' ? 'cod' : undefined}>{inteiro}</pre>}
+      {(plano || ateOFim || nao) && (
+        <span className="ag-faixa-bt">
+          {/* Aprovar um plano sem ler é escolha da pessoa, não o caminho pronto: por isso fica aqui dentro. */}
+          {plano ? <>{nao}{sim}</> : <>
+            {ateOFim && <button className="btn" onClick={() => responder(t.id, true, true, em)} title="Vale só para mudanças no quadro desta tarefa. Apagar e mexer em código continuam perguntando.">Permitir até o fim</button>}
+            {nao && olhar}
+          </>}
+        </span>
+      )}
+    </>}>
+      {plano ? olhar : <>{nao || olhar}{sim}</>}
+    </Faixa>
   );
 }
 
-const quantos = (k: number, um: string) => (k ? [`${um} ${k}`] : []);
 /** Acabou e espera o seu sim. Conta como terminou de verdade; ver vem primeiro, aprovar sem olhar é escolha da pessoa. */
 function Entrega({ t, familia: f, novelos, ver, fechar }: { t: Trabalho; familia: Trabalho[]; novelos: Novelo[]; ver: () => void; fechar: () => void }) {
-  const fim = comoTerminou(t, novelos), r = f.map((x) => resumir(x.reg));
-  const [c, k, a] = (['criados', 'mudados', 'apagados'] as const).map((q) => r.reduce((s, x) => s + x[q], 0));
-  const fez = juntar([...quantos(c, 'Criou'), ...quantos(k, c ? 'mudou' : 'Mudou'), ...quantos(a, c || k ? 'apagou' : 'Apagou')]);
+  const x = faixaDaEntrega(t, f, novelos), nota = comoTerminou(t, novelos).nota;
   return (
-    <Cartao n={novelos.find((x) => x.id === t.novelo)} humor={HUMOR_DO_FECHO[fim.tom]} diz={fim.titulo} titulo={fim.titulo} nota={fim.nota} texto={`${fez ? comPonto(curto(t.pedido)) : curto(t.pedido)}${fez ? ` ${fez} no quadro.` : ''}`} fechar={fechar} fecharDiz="Deixar para depois">
-      <button className="btn p" onClick={ver}>Ver a entrega</button>
+    <Faixa jeito="ag-chama" n={novelos.find((y) => y.id === t.novelo)} humor={HUMOR_DO_FECHO[x.tom]} diz={x.titulo} titulo={x.titulo} sub={x.sub} fechar={fechar} mais={<>
+      {x.cortou && nota && <p>{nota}</p>}
+      {x.resto && <p>{x.resto}</p>}
+      <p className="ag-faixa-pedido"><b>O pedido</b>{t.pedido}</p>
+    </>}>
       <button className="btn" onClick={() => aprovar(t.id)}>Aprovar</button>
-    </Cartao>
+      <button className="btn p" onClick={ver}>Ver a entrega</button>
+    </Faixa>
   );
 }
 
@@ -189,8 +209,8 @@ const conta = (k: number, um: string, varios: string) => `${k} ${k === 1 ? um : 
 /** O que está tracejado neste quadro espera o seu sim. "Ver" leva a cada mudança, uma por vez, até em outro quadro da mesma entrega. */
 type PropsRevisar = { t: Trabalho; fam: Trabalho[]; novelos: Novelo[]; de: number; passou: Record<string, number>; ir: (rota: string) => void; fechar: () => void };
 function Revisar({ t, fam, novelos, de, passou, ir, fechar }: PropsRevisar) {
-  const n = novelos.find((x) => x.id === t.novelo), fim = comoTerminou(t, novelos), avisa = resumoDoFecho(fim), { onClickCapture, pointerEvents } = useClique();
-  const calmo = useReducedMotion(), quem = t.mutirao ? 'A turma' : n?.nome ?? 'O novelo', ajud = t.mutirao ? 0 : fam.length - 1;
+  const n = novelos.find((x) => x.id === t.novelo), fim = comoTerminou(t, novelos), avisa = resumoDoFecho(fim);
+  const quem = t.mutirao ? 'A turma' : n?.nome ?? 'O novelo', ajud = t.mutirao ? 0 : fam.length - 1;
   const r = fam.map((x) => resumir(x.reg)), soma = (q: 'criados' | 'mudados' | 'apagados' | 'setas') => r.reduce((s, x) => s + x[q], 0), k = soma('criados') + soma('mudados') + soma('apagados');
   const mudancas = () => {
     const b = useTrama.getState().boards, onde = new Map<string, string>();
@@ -205,18 +225,16 @@ function Revisar({ t, fam, novelos, de, passou, ir, fechar }: PropsRevisar) {
     const [id, q] = agora[passou[t.id]];
     ir(`${enderecoDoNo(q, id)}&ver`);
   };
+  const espera = de > 1 ? `Mais ${conta(de - 1, 'entrega espera', 'entregas esperam')} você neste quadro.` : undefined, desfazer = <button className="btn" onClick={() => notify(avisoDesfazer(desfazerTrabalho(t.id)))}>Desfazer tudo</button>;
   return (
-    <motion.div className="ag-revisa" role="region" aria-label="Entrega para revisar" style={{ pointerEvents }} onClickCapture={onClickCapture} initial={calmo ? { opacity: 0 } : { opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={calmo ? { opacity: 0 } : { opacity: 0, y: 30, transition: { duration: 0.16 } }}
-      transition={calmo ? { duration: 0, delay: 0.25 } : { type: 'spring', stiffness: 300, damping: 24, delay: 0.25 }}>
-      {n && <NoveloAvatar a={n.avatar} tam={64} humor={HUMOR_DO_FECHO[fim.tom]} titulo={n.nome} />}
-      <p><b>{quem}</b> {fez}{ajud > 0 ? ` (com ${conta(ajud, 'ajudante', 'ajudantes')})` : ''}.{avisa && <small>{avisa}</small>}{de > 1 && <small>Mais {conta(de - 1, 'entrega espera', 'entregas esperam')} você neste quadro.</small>}</p>
-      <span className="ag-revisa-bt">
-        {l.length > 0 && <button className="btn" onClick={ver} title={l.length > 1 ? 'Vai até cada mudança, uma por vez' : 'Vai até a mudança'}>Ver</button>}
-        <button className="btn" onClick={() => notify(avisoDesfazer(desfazerTrabalho(t.id)))}>Desfazer tudo</button>
-        <button className="btn p" onClick={() => aprovar(t.id)}>Aprovar</button>
-      </span>
-      <button className="ag-chama-x" onClick={fechar} aria-label="Deixar para depois" title="Deixar para depois"><Icon name="chev-d" size={18} /></button>
-    </motion.div>
+    <Faixa jeito="ag-revisa" n={n} humor={HUMOR_DO_FECHO[fim.tom]} diz="Entrega para revisar" titulo={`${quem} ${fez}${ajud > 0 ? ` (com ${conta(ajud, 'ajudante', 'ajudantes')})` : ''}.`} sub={avisa ?? espera} fechar={fechar} mais={<>
+      {avisa && espera && <p>{espera}</p>}
+      <p className="ag-faixa-pedido"><b>O pedido</b>{t.pedido}</p>
+      {l.length > 0 && <span className="ag-faixa-bt">{desfazer}</span>}
+    </>}>
+      {l.length > 0 ? <button className="btn" onClick={ver} title={l.length > 1 ? 'Vai até cada mudança, uma por vez' : 'Vai até a mudança'}>Ver</button> : desfazer}
+      <button className="btn p" onClick={() => aprovar(t.id)}>Aprovar</button>
+    </Faixa>
   );
 }
 
