@@ -416,8 +416,18 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
     ['Exportar imagem', 'download', onExport, 'Ctrl+Shift+E'],
     ['Atalhos do teclado', 'keyboard', onKeys, '?'],
   ];
+  // Com as formas ou os traços abertos, a barra cresce: o aviso dos novelos e o "Desfazer" sobem junto.
+  const barra = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = barra.current, raiz = document.documentElement;
+    if (!el) return;
+    const medir = () => raiz.style.setProperty('--ferr-topo', `${16 + el.offsetHeight}px`);
+    medir();
+    const o = new ResizeObserver(medir); o.observe(el);
+    return () => { o.disconnect(); raiz.style.removeProperty('--ferr-topo'); };
+  }, []);
   return (
-    <div className="cv-float cv-tools" style={{ bottom: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+    <div ref={barra} className="cv-float cv-tools" style={{ bottom: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
       <AnimatePresence>
         {tool === 'r' && (
           <motion.div className="float row" role="toolbar" aria-label="Formas" style={{ padding: 4, borderRadius: 12, gap: 2 }}

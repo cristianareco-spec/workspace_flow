@@ -74,10 +74,25 @@ const montar = async () => {
     S.setState({ welcomed: true, novelos: [mk('despachante', 'nz', 'Zé'), mk('despachante', 'np', 'Pingo'), mk('fiscal', 'nl', 'Lupa')], trabalhos: [], receitas: [], rituais: [], spaces: [{ id: 'eq', name: 'Loja', kind: 'Implantação', owner: s.me ?? 'eu', meta: '', sub: '', thumb: [] }, ...s.spaces.filter((e) => e.id !== 'eq')], boards: { ...s.boards, eq: { nodes: [nota('v1', 40), nota('v2', 200)], edges: [] } } });
   });
 };
+/* Do jeito que a pessoa usa a tela. */
+const ir = (rota) => p.evaluate((r) => { history.pushState({}, '', r); dispatchEvent(new PopStateEvent('popstate')); }, rota);
+const tem = (s, texto, ms = 9000) => p.waitForFunction(([s, t]) => [...document.querySelectorAll(s)].some((x) => x.getBoundingClientRect().height > 0 && (!t || new RegExp(t).test(x.textContent))), [s, texto], { timeout: ms }).then(() => true, () => false);
+const some = (s, ms = 6000) => p.waitForFunction((s) => ![...document.querySelectorAll(s)].some((x) => x.getBoundingClientRect().height > 0 && getComputedStyle(x).visibility !== 'hidden'), s, { timeout: ms }).then(() => true, () => false);
+const frase = (t) => tem('.te-frase', t);
+/** Leva até o card que mostra este trabalho (cria um se não houver), como faz o aviso. */
+/** Um card de mutirão de cada vez no quadro: os anteriores saem. */
+const limpo = async () => { await ir('/'); await some('.te-el'); await p.evaluate(() => { const s = window.S.getState(), b = s.boards.eq; s.replaceBoard('eq', { nodes: b.nodes.filter((n) => n.type !== 'mutirao'), edges: b.edges }); }); };
+const mostrar = async (id) => { await ir(await p.evaluate(async (id) => (await import('/src/components/tear/lugar.ts')).irAoTrabalho(window.T(id)), id)); await tem('.te-el', ''); await p.waitForTimeout(900); };
+/** Clique duplo de gente: o segundo sai um instante depois, no mesmo lugar, sem esperar a tela terminar o que o primeiro começou. */
+const duplo = async (alvo, ms = 140) => {
+  const r = await alvo.boundingBox(), um = p.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+  await new Promise((x) => setTimeout(x, ms));
+  await Promise.all([um, p.mouse.down({ clickCount: 2 }).then(() => p.mouse.up({ clickCount: 2 }))]);
+};
 const fim = async () => {
   await b.close();
   console.log(erros.length ? `${erros.length} problema(s):\n` + erros.map((e) => ' - ' + e).join('\n') : `${c.n} verificações ok`);
   process.exit(erros.length ? 1 : 0);
 };
-return { p, ok, foto, ligar, roteiro, quadro, espera, chamar, raiz, filhos, chats, montar, fim };
+return { p, ok, foto, ligar, roteiro, quadro, espera, chamar, raiz, filhos, chats, montar, ir, tem, some, frase, limpo, mostrar, duplo, fim };
 }

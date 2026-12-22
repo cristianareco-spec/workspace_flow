@@ -1762,9 +1762,18 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         const esq = Math.max(24, direita('.structure-panel') + 12, direita('.react-flow__minimap') + 12), dir = window.innerWidth - 24;
         const zoom = Math.max(0.6, Math.min(1, Math.max(rf.getZoom(), 0.86), (dir - esq) / w, (window.innerHeight - 142) / h));
         const meio = w * zoom <= dir - esq + 1 ? (esq + dir - window.innerWidth) / 2 : 0;
-        rf.setCenter(x + w / 2 - meio / zoom, y + h / 2 + 7 / zoom, { zoom, duration: reduce ? 0 : 380 });
+        // Turma grande não cabe inteira: fica à vista o pé, que é onde a pessoa decide.
+        const alto = h * zoom > window.innerHeight - 141 ? y + h - (window.innerHeight / 2 - 78) / zoom : y + h / 2 + 7 / zoom;
+        rf.setCenter(x + w / 2 - meio / zoom, alto, { zoom, duration: reduce ? 0 : 380 });
       } else rf.setCenter(x + w / 2, y + h / 2, { zoom: Math.max(rf.getZoom(), 0.86), duration: reduce ? 0 : 380 });
     }
+  };
+
+  /** Quem pediu para ver um elemento quer o quadro, não a janela ou a tela cheia que estava na frente. O endereço já troca a vista. */
+  const soMapa = () => {
+    setView3d(false); setCrmId(null); setCenaId(null); setStudio(null); setCardAberto(null); setJanela(null); setFocus(null); setSearch(false);
+    useLiveView.getState().hide();
+    window.dispatchEvent(new Event('trama:recolher'));
   };
 
   // Links de outras telas: ?node=<id> abre o material ou centraliza o item. Com &ver, só leva até ele: nada é marcado nem
@@ -1781,6 +1790,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       deepLink.current = null;
       const n = live.current.nodes.find((x) => x.id === id);
       if (!n) return;
+      soMapa();
       if (params.has('ver')) {
         pick(id, false);
         if (!reduce) window.setTimeout(() => document.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.animate([{ outlineOffset: '4px' }, { outlineOffset: '16px' }, { outlineOffset: '4px' }], { duration: 620, iterations: 2, easing: 'ease-in-out' }), 420);
@@ -2147,7 +2157,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         </AnimatePresence>
 
         {toast && (
-          <div className="cv-float" style={{ left: '50%', transform: 'translateX(-50%)', bottom: 76, zIndex: 1400 }}>
+          <div className="cv-float" style={{ left: '50%', transform: 'translateX(-50%)', bottom: 'calc(var(--ilha-base, 74px) + var(--ilha-alto, 0px) + 2px)', zIndex: 1400 }}>
             <Toast text={toast.text} onUndo={toast.undo ? undo : undefined} />
           </div>
         )}

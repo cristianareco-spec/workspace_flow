@@ -3,7 +3,7 @@
  * responde quando ele pergunta (apagar, código, mudança depois de ler conteúdo de fora) e,
  * no fim, aprova ou desfaz tudo o que ele fez. O card só guarda qual novelo é; o resto fica no store.
  */
-import { memo, useMemo, useRef, useState, type HTMLAttributes } from 'react';
+import { memo, useMemo, useState, type HTMLAttributes } from 'react';
 import { useReactFlow, useViewportStore, type ViewportStore } from '@xyflow/react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui';
@@ -20,6 +20,7 @@ import { useCanvasActions } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
 import { abasDoTrabalho, abaValida, NOME_ABA, TAMANHO_ABA, trabalhoDoNavegador, type AbaNovelo } from '../../data/abasNovelo';
 import { chaveFaz, chavePede, useMostra } from '../../components/agentes/aVista';
+import { Trava } from '../../components/agentes/Trava';
 import { LinhaDoTempo } from '../../components/agentes/LinhaDoTempo';
 import { NavegadorDoTrabalho } from '../../components/agentes/AgenteNavegador';
 import { ArvoreTrabalho, Repasses } from '../../components/agentes/Equipe';
@@ -64,8 +65,7 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
   const fala = useFalaNovelo((s) => (atual ? s.fala[atual.id] : ''));
   const [pedido, setPedido] = useState('');
   // Enquanto o card está à vista, a ilha não repete o andamento dele.
-  const cartao = useRef<HTMLElement>(null), leio = useViewportStore((s: ViewportStore) => s.transform[2] >= 0.6);
-  useMostra(cartao, atual && atual.status !== 'revisao' ? chaveFaz(atual.id) : undefined, leio);
+  const leio = useViewportStore((s: ViewportStore) => s.transform[2] >= 0.6), cartao = useMostra(atual && atual.status !== 'revisao' ? chaveFaz(atual.id) : undefined, leio);
   const step = boardKey.includes('~') ? boardKey.split('~')[1] : '';
   const stepTitle = useTrama((s) => (step ? String((s.boards[spaceId]?.nodes.find((x) => x.id === step)?.data as { title?: string })?.title ?? '') : ''));
 
@@ -117,7 +117,7 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
       )}
 
       {atual && aba !== 'trabalho' && <div className="nv-el-corpo nv-el-vista nowheel nodrag" role="tabpanel" aria-label={NOME_ABA[aba]}>
-        {aba === 'linha' && <LinhaDoTempo trabalhos={trabalhos} novelos={novelos} raiz={atual.id} onResponder={responder} />}
+        {aba === 'linha' && <LinhaDoTempo trabalhos={trabalhos} novelos={novelos} raiz={atual.id} onResponder={(id, sim, em) => responder(id, sim, false, em)} />}
         {aba === 'navegador' && <NavegadorDoTrabalho trabalhoId={trabalhoDoNavegador(trabalhos, atual).id} />}
         {aba === 'equipe' && <div className="ag-col"><ArvoreTrabalho trabalhos={trabalhos} novelos={novelos} raiz={atual.id} onAbrir={() => {}} /><Repasses trabalhos={trabalhos} novelos={novelos} raiz={atual.id} /></div>}
         {aba === 'tempo' && <Cascata trabalhos={trabalhos} novelos={novelos} raiz={atual.id} />}
@@ -156,16 +156,7 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
             {atual.passos.filter((p) => p.tipo !== 'pensou').slice(-6).map((p, i) => <li key={i} className={`p-${p.tipo}`}><Icon name={ICONE[p.tipo] ?? 'check'} size={12} /><span>{p.texto}</span></li>)}
             {ocupado && atual.status === 'rodando' && <li className="p-agora"><Ponto jeito="pulsa" tam={8} /><span>{fala ? fala.slice(-160) : `${VOZ.pensando}…`}</span></li>}
           </ol>
-          {atual.status === 'esperando' && atual.pergunta && (
-            <AVistaAqui chave={chavePede(atual.id)} className="nv-pergunta" role="alertdialog" aria-label="O novelo precisa da sua decisão">
-              <b>{atual.pergunta.texto}</b>
-              {atual.pergunta.detalhe && <small>{atual.pergunta.detalhe}</small>}
-              <div className="row nv-pergunta-bt">
-                <button className="btn s nodrag" onClick={() => responder(atual.id, false)}>{botoesDaPergunta(atual.pergunta.ferramenta).nao}</button>
-                <button className="btn p s nodrag" onClick={() => responder(atual.id, true)}>{botoesDaPergunta(atual.pergunta.ferramenta).sim}</button>
-              </div>
-            </AVistaAqui>
-          )}
+          {atual.status === 'esperando' && atual.pergunta && <PerguntaAqui t={atual} diz="O novelo precisa da sua decisão" />}
           {!ocupado && atual.resposta && !(atual.status === 'falhou' && atual.passos.some((p) => p.texto === atual.resposta)) && <div className="nv-relatorio">{atual.resposta}</div>}
           {/* 0.40.1: a sessão do Claude, Codex ou Gemini venceu: o botão que o aviso pede fica aqui mesmo. */}
           {!ocupado && atual.status === 'falhou' && (motor === 'claude' || motor === 'codex' || motor === 'gemini') && desktop?.agents && [atual.resposta ?? '', ...atual.passos.map((p) => p.texto)].some((x) => /Entrar de novo/.test(x)) && (
@@ -191,9 +182,22 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
 
 /** A pergunta aberta (ou a entrega para aprovar) no card. À vista e legível, o aviso grande da tela não repete a mesma coisa. */
 function AVistaAqui({ chave, ...resto }: { chave: string } & HTMLAttributes<HTMLDivElement>) {
-  const ref = useRef<HTMLDivElement>(null), leio = useViewportStore((s: ViewportStore) => s.transform[2] >= 0.6);
-  useMostra(ref, chave, leio);
+  const leio = useViewportStore((s: ViewportStore) => s.transform[2] >= 0.6), ref = useMostra(chave, leio);
   return <div ref={ref} {...resto} />;
+}
+/** A pergunta com os botões. Cada pergunta entra de novo (`em`): o clique que sobra da anterior não responde esta. */
+function PerguntaAqui({ t, diz }: { t: Trabalho; diz: string }) {
+  const q = t.pergunta!, b = botoesDaPergunta(q.ferramenta), chave = `${t.id}:${q.em}`;
+  return (
+    <AVistaAqui key={chave} chave={chavePede(t.id)} className="nv-pergunta" role="alertdialog" aria-label={diz}>
+      <b>{q.texto}</b>
+      {q.detalhe && <small>{q.detalhe}</small>}
+      <Trava chave={chave}><div className="row nv-pergunta-bt">
+        {b.nao && <button className="btn s nodrag" onClick={() => responder(t.id, false, false, q.em)}>{b.nao}</button>}
+        <button className="btn p s nodrag" onClick={() => responder(t.id, true, false, q.em)}>{b.sim}</button>
+      </div></Trava>
+    </AVistaAqui>
+  );
 }
 
 /** Um ajudante da equipe trabalhando neste trabalho: o que faz agora e, se ele perguntar, os botões. */
@@ -208,16 +212,7 @@ function Ajudante({ t, n }: { t: Trabalho; n?: Novelo }) {
         <span className={`nv-st st-${t.status}`}>{ROTULO[t.status]}</span>
       </div>
       <small className="t3 ell">{t.status === 'rodando' ? (ult?.texto ?? 'Começando…') : `${r.criados} criados · ${r.mudados} mudados · ${r.apagados} apagados`}</small>
-      {t.status === 'esperando' && t.pergunta && (
-        <AVistaAqui chave={chavePede(t.id)} className="nv-pergunta" role="alertdialog" aria-label={`${n?.nome ?? MARCA_BOT.Um} precisa da sua decisão`}>
-          <b>{t.pergunta.texto}</b>
-          {t.pergunta.detalhe && <small>{t.pergunta.detalhe}</small>}
-          <div className="row nv-pergunta-bt">
-            <button className="btn s nodrag" onClick={() => responder(t.id, false)}>{botoesDaPergunta(t.pergunta.ferramenta).nao}</button>
-            <button className="btn p s nodrag" onClick={() => responder(t.id, true)}>{botoesDaPergunta(t.pergunta.ferramenta).sim}</button>
-          </div>
-        </AVistaAqui>
-      )}
+      {t.status === 'esperando' && t.pergunta && <PerguntaAqui t={t} diz={`${n?.nome ?? MARCA_BOT.Um} precisa da sua decisão`} />}
     </div>
   );
 }

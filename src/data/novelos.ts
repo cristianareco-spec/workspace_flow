@@ -62,7 +62,13 @@ export const RISCO: Record<string, Risco> = {
 };
 /** Os botões de cada tipo de pergunta: os mesmos nomes no aviso, na pilha de pedidos e nos cards. */
 export const botoesDaPergunta = (ferramenta?: string): { sim: string; nao: string; ver: string } => (ferramenta === 'aprovar_plano' ? { sim: 'Aprovar e começar', nao: 'Jogar fora', ver: 'Ver o plano' }
-  : ferramenta === 'continuar' ? { sim: 'Continuar', nao: 'Encerrar', ver: 'Ver no quadro' } : { sim: 'Permitir', nao: 'Recusar', ver: 'Ver no quadro' });
+  : ferramenta === 'continuar' ? { sim: 'Continuar', nao: 'Encerrar', ver: 'Ver no quadro' }
+    // Só há um caminho: quem mostra os botões esconde o que vem vazio.
+    : ferramenta === 'encerrar' ? { sim: 'Encerrar', nao: '', ver: 'Ver no quadro' } : { sim: 'Permitir', nao: 'Recusar', ver: 'Ver no quadro' });
+/** A identidade de cada pergunta é a hora em que ela nasceu, sem repetir nem voltar (o relógio do computador pode atrasar). */
+export const relogioDePerguntas = () => { let u = 0; return (agora: number) => (u = Math.max(agora, u + 1)); };
+/** Esta resposta é da pergunta que está aberta? Sem dizer de qual é (`em`), vale para a que estiver lá. */
+export const respondeA = (t: Pick<Trabalho, 'pergunta'> | undefined, em?: number) => em == null || (!!t?.pergunta && (t.pergunta.em ?? em) === em);
 /** "Permitir até o fim" só existe para mudança no quadro, que tem prévia e desfazer (a mesma regra de `perguntar`, em ai/novelos.ts). */
 export const liberaAteOFim = (ferramenta: string) => Object.hasOwn(RISCO, ferramenta) && RISCO[ferramenta] === 'escrita' && ferramenta !== 'editar_espaco';
 /** Plano visível: todo novelo pode mostrar e marcar os passos (só mexem no trabalho dele). */
@@ -553,8 +559,10 @@ export type Trabalho = {
   modelo?: string;
   /** Ronda do Plantonista (0.37): o que ele achou e a marca para só avisar o que é novo. */
   plantao?: import('./plantao').Achado[]; marca?: string;
-  /** Pergunta à espera da pessoa (apagar, código, mudança depois de ler conteúdo de fora). */
-  pergunta?: { texto: string; ferramenta: string; detalhe?: string };
+  /** Pergunta à espera da pessoa (apagar, código, mudança depois de ler conteúdo de fora). `em`: quando nasceu, e é a identidade dela. */
+  pergunta?: { texto: string; ferramenta: string; detalhe?: string; em?: number };
+  /** Como acabou de verdade, quando não foi até o fim mas deixou mudanças (o status fica `revisao` do mesmo jeito). */
+  acabou?: 'falhou' | 'parado' | 'limite' | 'fechou';
 };
 
 /** Ficha do novelo: o currículo que aparece na hora de contratar de novo ou de chamar. */

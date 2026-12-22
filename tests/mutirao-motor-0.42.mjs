@@ -334,7 +334,58 @@ const ordem = (w) => w.log.map((x) => (x.o === 'começou' ? '+' : '-') + x.tar).
   w.motor.responder(id, true); await w.andar(); ok(estados(w, id) === 'pronta', 'e volta quando ela diz');
 }
 
-/* ---------- 15. Por sorteio: 400 mutirões com falhas, limites, conserto, quedas do app e pausas ---------- */
+/* ---------- 15. Plano jogado fora não começa sem aprovação ---------- */
+{
+  const w = mundo({ plano: () => ({ valor: tarefas(T('a', 'ga'), T('b', 'co', ['a'])), tokens: 700 }) });
+  const id = w.pede(); await w.andar();
+  const primeira = w.disco.get(id).pergunta.em;
+  w.motor.responder(id, false); await w.andar();
+  ok(w.disco.get(id).status === 'parado' && !w.log.length, 'jogou fora: ' + w.disco.get(id).status);
+  ok(w.motor.repetirTarefa(id, 't1'), 'dá para voltar atrás'); await w.andar();
+  let t = w.disco.get(id);
+  ok(!w.log.length && w.gasto === 700, 'nada rodou nem gastou sem o sim: ' + ordem(w));
+  ok(t.status === 'esperando' && t.pergunta?.ferramenta === 'aprovar_plano' && t.mutirao.fase === 'aprovar' && /voltou/.test(t.passos.at(-1).texto), 'o plano volta para a pessoa ver: ' + JSON.stringify([t.status, t.mutirao.fase, t.passos.at(-1)?.texto]));
+  ok(t.pergunta.em > primeira, 'é outra pergunta: um clique dado na primeira não vale nela');
+  w.motor.responder(id, true); await w.andar();
+  ok(estados(w, id) === 'pronta,pronta' && w.disco.get(id).status === 'revisao', 'com o sim, roda inteiro: ' + estados(w, id));
+}
+/* ---------- 16. Continuar depois do orçamento: sempre o combinado, e a pergunta diz quanto ---------- */
+{
+  const w = mundo({ ia: () => ({ tokens: 45000 }) });
+  const id = w.pede({ tarefas: tarefas(...Array.from({ length: 8 }, (_, i) => T('x' + i, 'ga'))), aprovado: true, orcamento: 60000 });
+  const livres = [], perguntas = [];
+  for (let i = 0; i < 6; i++) {
+    await w.andar();
+    const t = w.disco.get(id);
+    if (t.mutirao.pausa?.motivo !== 'orcamento') break;
+    perguntas.push(t.pergunta.texto);
+    w.motor.responder(id, true);
+    const m = w.disco.get(id).mutirao; livres.push(m.orcamento - t.mutirao.usados);
+  }
+  ok(livres.length === 6 && livres.every((x) => x === 60000), 'seis vezes, o mesmo tanto: ' + livres);
+  ok(perguntas.every((x) => /60 mil tokens/.test(x)), 'e o número estava na pergunta: ' + perguntas[0]);
+
+  const g = mundo({ novelos: equipe.map((x) => ({ ...x, maxTokens: 10_000_000 })), ia: () => ({ tokens: 9_990_000 }) });
+  const i2 = g.pede({ tarefas: tarefas(T('a', 'ga'), T('b', 'ga')), aprovado: true, orcamento: 10_000_000 }); await g.andar();
+  ok(g.disco.get(i2).mutirao.pausa?.motivo === 'orcamento' && g.disco.get(i2).pergunta.ferramenta === 'encerrar', 'no máximo de gasto só dá para encerrar: ' + JSON.stringify(g.disco.get(i2).pergunta));
+  g.motor.responder(i2, true); await g.andar();
+  ok(g.disco.get(i2).mutirao.fase === 'fim' && g.disco.get(i2).status === 'revisao' && estados(g, i2) === 'pronta,pulada', 'e o sim encerra com o que ficou pronto: ' + g.disco.get(i2).status);
+}
+/* ---------- 17. Cada pergunta é uma ---------- */
+{
+  const w = mundo({ plano: () => ({ valor: tarefas(T('a', 'ga'), T('b', 'co')) }), ia: (t, k) => (k === 1 ? { erro: 'Nenhuma IA conectada.' } : {}) });
+  const id = w.pede(); await w.andar();
+  const a = w.disco.get(id).pergunta;
+  ok(w.motor.editarPlano(id, { tarefas: [T('a', 'ga', [], { pedido: 'Outro pedido' }), T('b', 'co')] }).ok && w.disco.get(id).pergunta.em === a.em && /Outro pedido/.test(w.disco.get(id).pergunta.detalhe), 'a mesma pergunta continua a mesma, com o plano novo');
+  const avisos = w.avisos.length;
+  w.motor.responder(id, true); await w.andar();
+  const b = w.disco.get(id).pergunta;
+  ok(b.ferramenta === 'continuar' && b.em > a.em && w.avisos.length === avisos + 1, 'outra pergunta, outra identidade, um aviso só: ' + JSON.stringify([a.em, b.em]));
+  w.motor.responder(id, true); await w.andar(() => w.disco.get(id).status === 'esperando');
+  ok(w.disco.get(id).status !== 'esperando' || w.disco.get(id).pergunta.em > b.em, 'a mesma frase de novo é outra pergunta');
+}
+
+/* ---------- 18. Por sorteio: 400 mutirões com falhas, limites, conserto, quedas do app e pausas ---------- */
 let semente = 11; const sorte = (k) => { semente = (semente * 1103515245 + 12345) % 2147483648; return Math.floor(semente / 65536) % k; };
 const maus = []; let quedas = 0, tentou = 0;
 for (let k = 0; k < 400; k++) {

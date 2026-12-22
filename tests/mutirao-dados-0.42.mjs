@@ -2,8 +2,8 @@
 // quando uma falha, o orçamento, a conferência sem IA e a volta depois de fechar o app.
 // node tests/mutirao-dados-0.42.mjs
 import {
-  classificarErro, comecou, conferirTarefa, contratoDaTarefa, corrigir, criarMutirao, dependentes, faltaPara, interromper, MAX_TAREFAS, normMutirao, planoDe, prontas,
-  relatorioDoMutirao, resultadosPara, situacao, terminou, usadosDe,
+  classificarErro, comecou, conferirTarefa, contratoDaTarefa, continuar, corrigir, criarMutirao, dependentes, faltaPara, interromper, maisUmTanto, MAX_TAREFAS, MAX_TITULO, normMutirao, ORCAMENTO, pararTudo, perguntaDo,
+  planoDe, prontas, comRascunho, planoBruto, rascunhoDe, relatorioDoMutirao, repetir, resultadosPara, situacao, terminou, usadosDe,
 } from '../src/data/mutirao.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { contratar, ferramentasDe } from '../src/data/novelos.ts';
@@ -29,7 +29,7 @@ ok(/pedido/.test(plano({ ...T('a', 'ga'), pedido: ' ' }).erros.join()) && /títu
 ok(/participa/.test(plano(T('a', 'xx')).erros.join()) && /participa/.test(planoDe({ tarefas: [T('a', 'de')] }, { ...ctx, participantes: ['ga'] }).erros.join()), 'só quem foi convidado');
 for (const of of ['fi', 'pl']) ok(planoDe({ tarefas: [T('a', of)] }, { novelos: equipe, participantes: [of] }).erros.length, 'Fiscal e Plantonista não recebem tarefa: ' + of);
 ok(/até/.test(plano(...Array.from({ length: MAX_TAREFAS + 1 }, (_, i) => T('x' + i, 'ga'))).erros.join()), 'tarefas demais');
-ok(plano(T('a', 'ga', [], { titulo: 'x'.repeat(500), pedido: 'y'.repeat(9000) })).tarefas[0].titulo.length <= 80, 'título cortado');
+ok(plano(T('a', 'ga', [], { titulo: 'x'.repeat(500), pedido: 'y'.repeat(9000) })).tarefas[0].titulo.length === MAX_TITULO, 'título cortado no mesmo tamanho que a tela deixa escrever');
 ok(plano(T('__proto__', 'ga'), T('constructor', 'co', ['__proto__'])).tarefas[1]?.depende.join() === 't1', 'nome estranho de id não quebra');
 // Quem não pode escrever não recebe tarefa que precisa criar.
 const leitor = { ...nv('le', 'despachante', 'Leo'), perm: { escrever: false, apagar: 'nunca', web: false, codigo: 'nunca' } };
@@ -153,6 +153,51 @@ m = terminou(comecou(m, 't1', 'x', 0), 't1', falhou('O espaço deste trabalho n�
 const rel = relatorioDoMutirao(m, equipe);
 ok(/1 de 3/.test(rel) && /Tarefa c/.test(rel) && /não deu/i.test(rel) && /pulada/i.test(rel) && !/!/.test(rel), 'relatório honesto: ' + rel);
 ok(usadosDe(m) === m.usados, 'gasto somado');
+
+/* ---------- 10. Tentar de novo um plano que nem começou ---------- */
+{
+  // A pessoa jogou o plano fora antes de aprovar. Tentar de novo devolve o plano para ela ver: nada começa sozinho.
+  const { parado: _p, ...fora } = { ...pararTudo({ ...montar(T('a', 'ga'), T('b', 'co', ['a']), T('c', 'de')), fase: 'aprovar' }), fase: 'fim' };
+  ok(fora.tarefas.every((t) => t.estado === 'pulada'), 'jogado fora: ' + fora.tarefas.map((t) => t.estado));
+  for (const id of ['t1', 't2', 't3']) {
+    const v = repetir(fora, id);
+    ok(v.fase === 'aprovar' && v.tarefas.every((t) => t.estado === 'esperando' && !t.motivo && !t.recomecar), `tentar de novo por ${id} volta para aprovar, inteiro: ` + JSON.stringify([v.fase, v.tarefas.map((t) => [t.estado, t.motivo])]));
+    ok(situacao(v) !== 'acabou' && !prontas(v, livre).length, 'e nada pode começar antes do sim');
+  }
+  // Com uma que já rodou, a pessoa já tinha aprovado: segue como antes, só o que não deu certo volta.
+  const rodou = terminou(comecou(montar(T('a', 'ga'), T('b', 'co', ['a']), T('c', 'de')), 't1', 'tb1', 0), 't1', falhou('defeito'), 1);
+  ok(repetir({ ...rodou, fase: 'fim' }, 't1').fase === 'rodando', 'plano que já tinha sido aprovado não pede de novo');
+}
+
+/* ---------- 11. Quanto "continuar" libera ---------- */
+{
+  const novo = criarMutirao({ objetivo: 'x', participantes: ['ga'], lider: 'ga', orcamento: 60000 });
+  ok(novo.combinado === 60000 && isDeepStrictEqual(normMutirao(JSON.parse(JSON.stringify({ ...novo, orcamento: 300000 }))), { ...novo, orcamento: 300000 }), 'o combinado com a pessoa fica guardado, mesmo depois de liberar mais');
+  ok(normMutirao({ ...novo, combinado: undefined }).combinado === 60000 && normMutirao({ ...novo, combinado: 'x' }).combinado === 60000, 'arquivo sem o combinado usa o orçamento');
+  const pausado = (x) => ({ ...montar(T('a', 'ga'), T('b', 'co')), combinado: 60000, pausa: { motivo: 'orcamento' }, ...x });
+  ok(maisUmTanto(pausado({ usados: 45000, orcamento: 60000 })) === 60000 && maisUmTanto(pausado({ usados: 300000, orcamento: 310000 })) === 60000, 'libera sempre o que foi combinado, nunca mais');
+  ok(maisUmTanto(pausado({ usados: ORCAMENTO.max - 30000 })) === 30000 && maisUmTanto(pausado({ usados: ORCAMENTO.max - 5000 })) === 0, 'perto do máximo, só o que cabe; sem caber uma tarefa, nada');
+  const p1 = perguntaDo(pausado({ usados: 45000, orcamento: 60000 }), equipe), p2 = perguntaDo(pausado({ usados: ORCAMENTO.max, orcamento: ORCAMENTO.max }), equipe);
+  ok(/mais 60 mil tokens/.test(p1.texto) && p1.ferramenta === 'continuar', 'a pergunta diz o número: ' + p1.texto);
+  ok(/1,5 milhão de tokens/.test(perguntaDo(pausado({ combinado: 1500000, usados: 1480000, orcamento: 1500000 }), equipe).texto), 'e em português certo');
+  ok(p2.ferramenta === 'encerrar' && /máximo/.test(p2.texto) && !/[Cc]ontinuo/.test(p2.texto), 'no máximo do trama não oferece o que não dá: ' + JSON.stringify(p2));
+  ok(continuar(pausado({ usados: 45000, orcamento: 60000 }), 45000 + 60000).orcamento === 105000, 'continuar com o que a pergunta disse');
+}
+
+/* ---------- 12. O que a pessoa escreveu no plano e ainda não guardou ---------- */
+{
+  const ts = montar(T('a', 'ga', [], { pronto: 'Quando houver 3 cards' }), T('b', 'co', ['a'])).tarefas, r = rascunhoDe(ts[0]);
+  const confere = (l) => planoDe(planoBruto(l), { novelos: equipe, participantes: equipe.map((x) => x.id) });
+  ok(isDeepStrictEqual(confere(ts).tarefas, ts) && !confere(ts).erros.length, 'o plano vai e volta igual: ' + JSON.stringify(confere(ts).erros));
+  ok(comRascunho(ts, r) === null && comRascunho(ts, undefined) === null, 'abrir a tarefa sem mexer não muda o plano');
+  ok(comRascunho(ts, { ...r, titulo: `  ${r.titulo} `, pedido: `${r.pedido}\n`, pronto: `${r.pronto} ` }) === null, 'espaço a mais não é mudança');
+  const novo = comRascunho(ts, { ...r, pedido: 'Outro pedido' });
+  ok(novo?.[0].pedido === 'Outro pedido' && novo[1] === ts[1] && ts[0].pedido !== 'Outro pedido', 'muda só aquela tarefa, sem mexer no plano de antes');
+  ok(confere(novo ?? []).tarefas[0]?.pedido === 'Outro pedido' && confere(novo ?? []).tarefas[1]?.depende.join() === 't1', 'e a ordem continua');
+  ok(comRascunho(ts, { ...r, pronto: '' })?.[0].pronto === undefined, 'tirar o "fica pronto quando"');
+  ok(confere(comRascunho(ts, { ...r, titulo: '  ' }) ?? []).erros.length === 1, 'nome vazio é mudança, e a conferência não aceita');
+  ok(comRascunho(ts, { ...r, tarefa: 't9', titulo: 'x' }) === null, 'a tarefa saiu do plano: não há o que guardar');
+}
 
 console.log(ruim ? `\n${ruim} de ${n} falharam` : `\n${n} verificações ok`);
 process.exit(ruim ? 1 : 0);

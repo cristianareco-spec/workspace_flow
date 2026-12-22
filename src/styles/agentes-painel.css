@@ -347,9 +347,12 @@ code.ag-chip.on { border-color: var(--accent); color: var(--accent); background:
 .ag-ev-corpo p > b { font: 600 13px var(--font); }
 .ag-ev-corpo p > code.ag-chip { margin-left: 2px; }
 
-/* Ilha do novelo: embaixo e no meio, perto da mão e longe dos botões da janela. No quadro, fica acima das ferramentas. */
-.ag-ilha-lugar { position: fixed; bottom: 24px; left: 50%; translate: -50% 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); }
-html:has(.cv-tools) .ag-ilha-lugar { bottom: 74px; }
+/* Ilha do novelo: embaixo e no meio, perto da mão e longe dos botões da janela. No quadro, fica acima das ferramentas,
+   mesmo com as opções delas abertas (`--ferr-topo` vem de Chrome.tsx). O que ainda não apareceu não segura clique. */
+html { --ilha-base: 24px; }
+html:has(.cv-tools) { --ilha-base: calc(var(--ferr-topo, 66px) + 8px); }
+.ag-ilha-lugar { position: fixed; bottom: var(--ilha-base); left: 50%; translate: -50% 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); pointer-events: none; transition: bottom .16s var(--tr-ease-out); }
+.ag-ilha { pointer-events: auto; }
 /* Apresentando para outras pessoas, os avisos esperam. */
 html:has(.presenting) .ag-ilha-lugar { display: none; }
 .ag-ilha-lugar:empty { display: none; }
@@ -378,6 +381,7 @@ html:has(.presenting) .ag-ilha-lugar { display: none; }
 .ag-chama.mais .ag-chama-txt { padding-right: 84px; }
 .ag-chama-tit { display: block; font: 800 19px/25px var(--display); letter-spacing: -.01em; text-wrap: pretty; overflow-wrap: anywhere; }
 .ag-chama-txt p { margin: 4px 0 0; font-size: 14px; line-height: 20px; color: color-mix(in srgb, var(--solid-fg) 74%, transparent); text-wrap: pretty; overflow-wrap: anywhere; }
+.ag-chama-txt .ag-chama-nota { color: var(--solid-fg); }
 .ag-chama-txt pre { margin: 10px 0 0; max-height: 88px; overflow: auto; padding: 8px 12px; border-radius: 11px; background: color-mix(in srgb, var(--solid-fg) 10%, transparent); font: 13px/19px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ag-chama-bt { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .ag-chama-bt .btn { height: 42px; padding: 0 16px; border-radius: 13px; border-color: transparent; background: color-mix(in srgb, var(--solid-fg) 12%, transparent); color: var(--solid-fg); font: 650 14.5px/20px var(--font); }
@@ -409,7 +413,7 @@ html:has(.presenting) .ag-ilha-lugar { display: none; }
   .ag-revisa p { flex: 1; }
   .ag-revisa-bt { order: 1; width: 100%; }
 }
-@media (prefers-reduced-motion: reduce) { .ag-ilha-luz { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ag-ilha-luz { animation: none; } .ag-ilha-lugar { transition: none; } }
 
 /* Cursores dos novelos no quadro (agent cursors) */
 .ag-cur { position: absolute; left: 0; top: 0; z-index: 1001; pointer-events: none; transform-origin: 0 0; transition: transform .45s var(--tr-ease-out); }

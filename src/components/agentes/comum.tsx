@@ -1,12 +1,15 @@
 /** Peças comuns das vistas de agentes (refs. affectUI recriadas com código próprio; ver THIRD_PARTY_NOTICES.md). */
 import { useEffect, useState } from 'react';
-import { NoveloAvatarSvg } from '../NoveloAvatar';
+import { NoveloAvatarSvg, type HumorNovelo } from '../NoveloAvatar';
 import { PELO_COR, type Novelo, type Trabalho } from '../../data/novelos';
 import type { IconName } from '../icons';
-import type { TipoEvento } from '../../data/painelNovelos';
+import type { Fecho, TipoEvento } from '../../data/painelNovelos';
 
 /** Cor do pelo do novelo (a cor dele em todas as vistas). */
 export const corDe = (n?: Pick<Novelo, 'avatar'>) => (n ? PELO_COR[n.avatar.pelo]?.hex : undefined) ?? 'var(--accent)';
+
+/** A cara de quem entrega: contente só quando deu tudo certo. */
+export const HUMOR_DO_FECHO: Record<Fecho['tom'], HumorNovelo> = { bem: 'feliz', confira: 'esperando', mal: 'triste' };
 
 /** Relógio que anda sozinho enquanto há algo rodando (para barras que crescem ao vivo). */
 export function useAgora(vivo: boolean, passo = 1000): number {

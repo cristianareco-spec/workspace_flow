@@ -365,7 +365,7 @@ textarea.field { height: auto; padding: 8px 10px; line-height: 20px; resize: ver
 .chat-send.stop { background: var(--crit-bg); color: var(--crit); border-color: transparent; }
 
 /* ---------- Avisos, gravação ---------- */
-.toast.notice { position: fixed; left: 50%; bottom: max(84px, calc(var(--ilha-topo, 0px) + 12px)); translate: -50% 0; z-index: 90; }
+.toast.notice { position: fixed; left: 50%; bottom: max(84px, calc(var(--ilha-base, 24px) + var(--ilha-alto, 0px) + 2px)); translate: -50% 0; z-index: 90; }
 .rec-pick { width: 640px; padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow: visible; }
 .rec-hd { display: flex; align-items: center; gap: 12px; }
 .rec-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--crit-bg); color: var(--crit); flex: none; }

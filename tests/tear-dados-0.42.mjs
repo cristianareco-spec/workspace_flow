@@ -1,8 +1,9 @@
 // Tear (0.42): as contas do desenho do mutirão, sem tela. node tests/tear-dados-0.42.mjs
 import { criarMutirao, foiParada, PARADA_POR_VOCE } from '../src/data/mutirao.ts';
-import { contratar } from '../src/data/novelos.ts';
+import { contratar, CONFERINDO, relogioDePerguntas } from '../src/data/novelos.ts';
+import { comoTerminou, perguntasAbertas, resumoDoFecho } from '../src/data/painelNovelos.ts';
 import {
-  alturaDaCarreira, caminhoDo, colunas, desenharTear, duracao, historicoDeGasto, juntar, linhaDaTarefa, linhasDoPano, lugarDoNovelo, medirFio, numeroCurto, pedidosDo, situacaoDo, TEAR, torcao, turmaInicial,
+  alturaDaCarreira, caminhoDo, colunas, desenharTear, emTokens, duracao, historicoDeGasto, juntar, linhaDaTarefa, linhasDoPano, lugarDoNovelo, medirFio, numeroCurto, pedidosDo, situacaoDo, TEAR, torcao, turmaInicial,
 } from '../src/data/tear.ts';
 
 let n = 0, ruim = 0;
@@ -159,6 +160,17 @@ const sit = (r, fs = []) => situacaoDo(r, [r, ...fs], novelos, AGORA);
   const pd = pedidosDo(dois, [dois, filho('f1', 'z'), filho('f2', 'p', { status: 'esperando', pergunta, passos: [{ at: 5, tipo: 'perguntou', texto: 'x' }] }), neto]);
   igual(pd.map((x) => [x.trabalho, x.novelo, x.tarefa]), [['f3', 'g', 'b'], ['f2', 'p', 'b']], 'quem perguntou primeiro é respondido primeiro, e o ajudante aponta a tarefa certa');
 
+  // O que vale é a hora da pergunta: um passo que chega depois não muda a vez de ninguém.
+  const pergunta2 = (em) => ({ ...pergunta, em });
+  const tarde = filho('f1', 'z', { status: 'esperando', pergunta: pergunta2(20), passos: [{ at: 20, tipo: 'perguntou', texto: 'x' }] });
+  const cedo = filho('f2', 'p', { status: 'esperando', pergunta: pergunta2(10), passos: [{ at: 10, tipo: 'perguntou', texto: 'x' }, { at: 90, tipo: 'ferramenta', texto: 'Passou para um ajudante' }] });
+  igual(pedidosDo(dois, [dois, tarde, cedo]).map((x) => [x.trabalho, x.em]), [['f2', 10], ['f1', 20]], 'quem perguntou primeiro continua na frente, mesmo com passo novo');
+  // A mesma lista serve ao aviso: todas as perguntas abertas, de qualquer entrega, inclusive a do próprio mutirão.
+  const outro = { ...raiz({ fase: 'aprovar', tarefas: ts }, { status: 'esperando', pergunta: { texto: 'Posso começar?', ferramenta: 'aprovar_plano', em: 15 } }), id: 'r2' };
+  const so = { ...filho('s1', 'g', { status: 'esperando', pergunta: pergunta2(5) }), pai: undefined };
+  igual(perguntasAbertas([dois, tarde, cedo, outro, so]).map((x) => [x.t.id, x.raiz.id, x.em]), [['s1', 's1', 5], ['f2', 'r', 10], ['r2', 'r2', 15], ['f1', 'r', 20]], 'uma por pergunta, na ordem em que chegaram, com a entrega de cada uma');
+  igual(perguntasAbertas([{ ...so, status: 'rodando' }, { ...so, id: 's2', pergunta: undefined }]).length, 0, 'sem pergunta aberta, nada');
+
   const pausa = (x) => sit(raiz({ fase: 'rodando', tarefas: ts, pausa: x }, { status: 'esperando' }));
   igual([pausa({ motivo: 'limite', volta: AGORA + 40 * 60_000 }).titulo, pausa({ motivo: 'limite', volta: AGORA + 40 * 60_000 }).texto], ['A sua assinatura chegou no limite.', 'Volta às 15:40 e o trabalho continua sozinho.'], 'limite com hora: volta sozinho');
   igual(pausa({ motivo: 'limite' }).texto, 'O trabalho espera por você para continuar.', 'limite sem hora: não promete que volta sozinho');
@@ -182,6 +194,38 @@ const sit = (r, fs = []) => situacaoDo(r, [r, ...fs], novelos, AGORA);
   igual([fim('falhou', [], { resposta: 'A IA respondeu sem entregar o plano.\nmais' }).momento, fim('falhou', [], { resposta: 'A IA respondeu sem entregar o plano.\nmais' }).texto], ['falhou', 'A IA respondeu sem entregar o plano.'], 'falhou diz o motivo');
   igual(fim('parado', feitas).titulo, 'Você parou este mutirão.', 'parado');
   igual(fim('concluido', feitas).titulo, 'Pronto.', 'pronto sem nada para revisar');
+}
+
+/* ---------- Como uma entrega terminou ---------- */
+{
+  const uma = (x) => { const c = comoTerminou({ ...filho('u', 'z', { status: 'revisao', ...x }), pai: undefined }, novelos); return [c.tom, c.titulo, c.nota]; };
+  igual(uma({}), ['bem', 'Zé terminou.', undefined], 'terminou');
+  igual(uma({ acabou: 'falhou', resposta: 'A IA respondeu com erro. Tente de novo.' }), ['mal', 'Zé não conseguiu terminar.', 'A IA respondeu com erro. Tente de novo.'], 'falhou no meio: não diz que terminou');
+  igual(uma({ acabou: 'limite', resposta: 'Parei: o orçamento deste trabalho acabou.' }).slice(0, 2), ['confira', 'Zé parou antes do fim.'], 'bateu no limite');
+  // Pela assinatura, a resposta é o que a IA disse e, no fim, por que o app encerrou: é essa a parte que interessa aqui.
+  igual(uma({ acabou: 'limite', resposta: 'Criei os primeiros cards e vou seguir com as datas.\n\nO limite de tokens acabou antes do fim.' })[2], 'O limite de tokens acabou antes do fim.', 'bateu no limite: o motivo, não a fala da IA');
+  igual(uma({ acabou: 'parado', resposta: 'Parado pela pessoa.' }), ['confira', 'Você parou Zé no meio.', undefined], 'parado por você não repete o motivo');
+  igual(uma({ parecer: { ok: false, texto: CONFERINDO, por: 'Lupa' } }), ['confira', 'Zé terminou.', 'Lupa está conferindo.'], 'com o Fiscal ainda lendo');
+  igual(uma({ parecer: { ok: false, texto: 'Faltou o preço em 2 cards.\nDetalhe', por: 'Lupa' } }), ['confira', 'Zé terminou.', 'Lupa achou o que ver: Faltou o preço em 2 cards.'], 'o Fiscal pediu ajuste');
+  igual(uma({ parecer: { ok: true, texto: 'ok', por: 'Lupa' } }), ['bem', 'Zé terminou.', 'Lupa conferiu e aprovou.'], 'o Fiscal aprovou');
+  const turma = (est, x = {}, y = {}) => { const c = comoTerminou(raiz({ fase: 'fim', tarefas: est.map((e, i) => T('t' + i, 'z', [], { estado: e, ...(e === 'pronta*' ? { estado: 'pronta', ressalvas: ['x'] } : {}) })), ...y }, { status: 'revisao', ...x }), novelos); return [c.tom, c.titulo, c.nota]; };
+  igual(turma(['pronta', 'pronta']), ['bem', 'A turma terminou.', undefined], 'turma, tudo pronto');
+  igual(turma(['pronta', 'falhou', 'pulada']), ['confira', 'A turma terminou 1 de 3 tarefas.', undefined], 'turma, parte');
+  igual(turma(['falhou', 'pulada']), ['mal', 'A turma não terminou nenhuma tarefa.', undefined], 'turma, nada');
+  igual(turma(['pronta', 'pronta*']), ['confira', 'A turma terminou.', 'Ficou algo por arrumar em 1 tarefa.'], 'turma, com ressalva');
+  igual(turma(['pronta', 'falhou'], {}, { parado: true }), ['confira', 'Você parou a turma com 1 de 2 tarefas prontas.', undefined], 'turma parada por você');
+  // O Fiscal aprovou o que ficou pronto, mas uma tarefa falhou: o que falta não some atrás da aprovação.
+  igual(turma(['pronta', 'falhou'], { parecer: { ok: true, texto: 'ok', por: 'Lupa' } }), ['confira', 'A turma terminou 1 de 2 tarefas.', 'Lupa conferiu o que ficou pronto.'], 'aprovado pelo Fiscal com tarefa que falhou');
+  // Arquivo salvo antes deste campo existir: sem saber, não inventa.
+  igual(comoTerminou({ ...filho('u', 'sumiu', { status: 'revisao' }), pai: undefined }, novelos).titulo, 'O novelo terminou.', 'novelo dispensado');
+  // Numa linha só (a barra do quadro): o que há para saber antes de aprovar. Quando está tudo bem, nada.
+  igual(resumoDoFecho({ tom: 'bem', titulo: 'A turma terminou.', nota: 'Lupa conferiu e aprovou.' }), undefined, 'bem não tem o que avisar');
+  igual(resumoDoFecho({ tom: 'mal', titulo: 'Zé não conseguiu terminar.', nota: 'A chave falhou.' }), 'Zé não conseguiu terminar.', 'o título já diz');
+  igual(resumoDoFecho({ tom: 'confira', titulo: 'A turma terminou.', nota: 'Ficou algo por arrumar em 1 tarefa.' }), 'Ficou algo por arrumar em 1 tarefa.', 'título que não diz o problema dá lugar à nota');
+}
+{
+  const r = relogioDePerguntas();
+  igual([r(100), r(100), r(50), r(200)], [100, 101, 102, 200], 'a identidade da pergunta só cresce, mesmo no mesmo instante ou com o relógio atrasado');
 }
 
 /* ---------- A linha de cada tarefa ---------- */
@@ -210,6 +254,8 @@ const sit = (r, fs = []) => situacaoDo(r, [r, ...fs], novelos, AGORA);
 igual([juntar([]), juntar(['Zé']), juntar(['Zé', 'Pingo']), juntar(['Zé', 'Pingo', 'Faro'])], ['', 'Zé', 'Zé e Pingo', 'Zé, Pingo e Faro'], 'nomes');
 igual([950, 12_340, 312_000, 1_000_000, 1_500_000, 2_000_000, 9_960_000].map(numeroCurto), ['950', '12 mil', '312 mil', '1 milhão', '1,5 milhão', '2 milhões', '10 milhões'], 'tokens');
 igual([20_000, 4 * 60_000, 72 * 60_000, 120 * 60_000].map(duracao), ['menos de 1 min', '4 min', '1 h 12 min', '2 h'], 'tempo');
+
+igual([950, 500_000, 1_500_000, 4_000_000].map(emTokens), ['950 tokens', '500 mil tokens', '1,5 milhão de tokens', '4 milhões de tokens'], 'tokens em português certo');
 
 console.log(ruim ? `\n${ruim} de ${n} falharam` : `\n${n} verificações ok`);
 process.exit(ruim ? 1 : 0);

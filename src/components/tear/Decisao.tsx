@@ -12,9 +12,12 @@ import { NoveloAvatar, type HumorNovelo } from '../NoveloAvatar';
 import { desktop, type AgentId } from '../../platform';
 import { aprovar, avisoDesfazer, desfazerTrabalho, NOME_AGENTE, responder } from '../../ai/novelos';
 import { mutiroes } from '../../ai/mutirao';
-import { foiParada, ORCAMENTO, preverGasto, type Tarefa } from '../../data/mutirao';
+import { foiParada, maisUmTanto, nuncaRodou, ORCAMENTO, preverGasto, type Tarefa } from '../../data/mutirao';
 import { liberaAteOFim, type Novelo, type Trabalho } from '../../data/novelos';
-import { historicoDeGasto, juntar, numeroCurto, type SituacaoDoTear } from '../../data/tear';
+import { comoTerminou } from '../../data/painelNovelos';
+import { emTokens, historicoDeGasto, juntar, numeroCurto, type SituacaoDoTear } from '../../data/tear';
+import { HUMOR_DO_FECHO } from '../agentes/comum';
+import { Trava } from '../agentes/Trava';
 import { Bola } from './desenhos';
 
 type Props = {
@@ -28,7 +31,7 @@ export function Decisao(p: Props) {
   const ped = sit.pedidos[0], por = (id?: string) => p.novelos.find((n) => n.id === id);
   const quem = sit.momento === 'pergunta' ? por(ped?.novelo) : sit.momento === 'revisar' ? por(m.fiscal) ?? por(m.lider) : por(m.lider);
   const humor: HumorNovelo = sit.momento === 'pausado' ? (m.pausa?.motivo === 'limite' ? 'dormindo' : m.pausa?.motivo === 'conta' ? 'triste' : 'parado')
-    : sit.momento === 'falhou' ? 'triste' : sit.momento === 'aprovado' || (sit.momento === 'revisar' && raiz.parecer?.ok !== false) ? 'feliz' : 'esperando';
+    : sit.momento === 'revisar' ? HUMOR_DO_FECHO[comoTerminou(raiz, p.novelos).tom] : sit.momento === 'falhou' ? 'triste' : sit.momento === 'aprovado' ? 'feliz' : 'esperando';
   const corpo = pedaco(p);
   if (!corpo) {
     return (
@@ -38,8 +41,8 @@ export function Decisao(p: Props) {
       </footer>
     );
   }
-  // Cada pergunta entra de novo: a pessoa percebe que a segunda não é a primeira.
-  const chave = ped && sit.momento === 'pergunta' ? `${ped.trabalho}:${ped.em}` : sit.momento;
+  // Cada pergunta entra de novo: a pessoa percebe que a segunda não é a primeira, e um clique duplo não decide as duas.
+  const chave = ped && sit.momento === 'pergunta' ? `${ped.trabalho}:${ped.em}` : `${sit.momento}:${raiz.pergunta?.em ?? ''}`;
   return (
     <motion.footer className="te-pe pede" role={sit.momento === 'pergunta' ? 'alertdialog' : 'group'} aria-label={sit.momento === 'pergunta' ? `${quem?.nome ?? 'O novelo'} precisa da sua decisão` : 'Sua decisão'}
       initial={calmo ? false : { y: 60, opacity: 0.4 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 26 }}>
@@ -50,11 +53,10 @@ export function Decisao(p: Props) {
           </motion.div>
         )}
       </AnimatePresence>
-      <Conteudo key={chave}>{corpo}</Conteudo>
+      <Trava key={chave} chave={chave}>{corpo}</Trava>
     </motion.footer>
   );
 }
-const Conteudo = ({ children }: { children: ReactNode }) => <>{children}</>;
 
 function pedaco(p: Props): ReactNode {
   const { raiz, sit } = p, m = raiz.mutirao!;
@@ -73,7 +75,7 @@ function pedaco(p: Props): ReactNode {
       const quebrou = m.tarefas.find((t) => t.estado === 'falhou') ?? m.tarefas.find((t) => t.estado === 'pulada');
       return <Fim titulo={sit.momento === 'falhou' ? 'Dá para tentar de novo.' : 'Nada mudou no quadro.'} texto={quebrou?.motivo && !foiParada(quebrou) ? quebrou.motivo : 'O pedido continua aqui.'} botoes={<>
         <button className="btn nodrag" onClick={() => p.outro(m.objetivo)}>Mudar o pedido</button>
-        {quebrou && <button className="btn p nodrag" onClick={() => { if (!mutiroes.repetirTarefa(raiz.id, quebrou.id)) notify('Agora não dá para repetir esta tarefa.', 'erro'); }}>Tentar de novo</button>}
+        {quebrou && <button className="btn p nodrag" onClick={() => { if (!mutiroes.repetirTarefa(raiz.id, quebrou.id)) notify('Agora não dá para repetir esta tarefa.', 'erro'); }}>{nuncaRodou(m) ? 'Ver o plano de novo' : 'Tentar de novo'}</button>}
       </>} />;
     }
     default: return null;
@@ -92,25 +94,25 @@ function Pergunta({ sit }: Props) {
     </div>
     <div className="te-pe-bt">
       {sit.pedidos.length > 1 && <span className="te-quantos">1 de {sit.pedidos.length}</span>}
-      <button className="btn nodrag" onClick={() => responder(q.trabalho, false)}>Recusar</button>
-      {liberaAteOFim(q.ferramenta) && <button className="btn nodrag" onClick={() => responder(q.trabalho, true, true)} title="Vale só para mudanças no quadro desta tarefa. Apagar e mexer em código continuam perguntando.">Permitir até o fim</button>}
-      <button className="btn p nodrag" onClick={() => responder(q.trabalho, true)}>Permitir</button>
+      <button className="btn nodrag" onClick={() => responder(q.trabalho, false, false, q.em)}>Recusar</button>
+      {liberaAteOFim(q.ferramenta) && <button className="btn nodrag" onClick={() => responder(q.trabalho, true, true, q.em)} title="Vale só para mudanças no quadro desta tarefa. Apagar e mexer em código continuam perguntando.">Permitir até o fim</button>}
+      <button className="btn p nodrag" onClick={() => responder(q.trabalho, true, false, q.em)}>Permitir</button>
     </div>
   </>;
 }
 
 function Aprovar({ raiz, trabalhos, novelos, abrir }: Props) {
-  const m = raiz.mutirao!, prev = preverGasto(m, historicoDeGasto(trabalhos)), teto = numeroCurto(m.orcamento);
+  const m = raiz.mutirao!, prev = preverGasto(m, historicoDeGasto(trabalhos)), teto = emTokens(m.orcamento), em = raiz.pergunta?.em;
   const nomes = juntar(prev.semBase.map((id) => novelos.find((n) => n.id === id)?.nome ?? '').filter(Boolean));
   return <>
     <div className="te-pe-txt">
       <TextoAnimado as="b" texto={m.leuDeFora ? 'Quem montou o plano leu conteúdo de fora. Leia os pedidos antes.' : 'Olhe o plano e dê o sinal.'} />
-      <p>{prev.tokens != null ? `Deve gastar perto de ${numeroCurto(prev.tokens)} tokens. O trabalho para se chegar em ${teto}.` : `Ainda não dá para prever o gasto${nomes ? ` de ${nomes}` : ''}. O trabalho para se chegar em ${teto} de tokens.`}{' '}
+      <p>{prev.tokens != null ? `Deve gastar perto de ${numeroCurto(prev.tokens)} tokens. O trabalho para se chegar em ${teto}.` : `Ainda não dá para prever o gasto${nomes ? ` de ${nomes}` : ''}. O trabalho para se chegar em ${teto}.`}{' '}
         <button className="te-link nodrag" onClick={() => abrir(m.tarefas[0].id)}>Ler os pedidos</button></p>
     </div>
     <div className="te-pe-bt">
-      <button className="btn nodrag" onClick={() => mutiroes.parar(raiz.id)}>Jogar fora</button>
-      <button className="btn p nodrag" onClick={() => mutiroes.aprovarPlano(raiz.id)}>Aprovar e começar</button>
+      <button className="btn nodrag" onClick={() => responder(raiz.id, false, false, em)}>Jogar fora</button>
+      <button className="btn p nodrag" onClick={() => responder(raiz.id, true, false, em)}>Aprovar e começar</button>
     </div>
   </>;
 }
@@ -123,11 +125,12 @@ function Pausado({ raiz, trabalhos, sit }: Props) {
   const seguir = <button className="btn p nodrag" onClick={() => mutiroes.continuar(raiz.id)}>{motivo === 'limite' ? 'Tentar agora' : motivo === 'conta' ? 'Já conectei' : motivo === 'fechou' ? 'Continuar de onde parou' : 'Continuar'}</button>;
   const resta = falta ? `${falta === 1 ? 'Falta 1 tarefa' : `Faltam ${falta} tarefas`}.` : '';
   if (motivo === 'orcamento') {
-    const cabem = MAIS.filter((x) => m.usados + x <= ORCAMENTO.max);
+    // Perto do máximo do trama, só o que ainda cabe. No máximo, o único caminho é encerrar.
+    const cheios = MAIS.filter((x) => m.usados + x <= ORCAMENTO.max), resto = maisUmTanto(m), cabem = cheios.length || !resto ? cheios : [resto];
     return <>
       <div className="te-pe-txt"><TextoAnimado as="b" texto={cabem.length ? 'Quanto fio dar a mais?' : 'Este mutirão chegou no máximo de gasto.'} /><p>{cabem.length ? `${resta} O que já ficou pronto continua no quadro.`.trim() : 'Encerre e decida o que fica do que já está pronto.'}</p></div>
-      <div className="te-mais-fio">{cabem.map((x, i) => <button key={x} className="nodrag" onClick={() => mutiroes.continuar(raiz.id, m.usados + x)}><Bola resto={[0.1, 0.4, 1][i]} tam={34} />{numeroCurto(x)}</button>)}</div>
-      <div className="te-pe-bt"><button className="btn nodrag" onClick={() => mutiroes.parar(raiz.id)}>Encerrar</button></div>
+      {cabem.length > 0 && <div className="te-mais-fio">{cabem.map((x, i) => <button key={x} className="nodrag" onClick={() => mutiroes.continuar(raiz.id, m.usados + x)}><Bola resto={[0.1, 0.4, 1][i]} tam={34} />{numeroCurto(x)}</button>)}</div>}
+      <div className="te-pe-bt"><button className={`btn${cabem.length ? '' : ' p'} nodrag`} onClick={() => mutiroes.parar(raiz.id)}>Encerrar</button></div>
     </>;
   }
   const motor = [...trabalhos].sort((a, b) => b.inicio - a.inicio).find((t) => t.pai === raiz.id && t.motor)?.motor as AgentId | undefined;
@@ -155,12 +158,12 @@ function Revisar({ raiz, abrir }: Props) {
   const longe = fala.length > 170;
   return <>
     <div className="te-pe-txt">
-      <TextoAnimado as="b" texto={a ? (a.ok ? `${a.por} conferiu e está tudo certo.` : ajustes.length ? `${a.por} conferiu e pede ajuste.` : `${a.por} não fechou a conferência.`) : 'Olhe a entrega no quadro e decida.'} />
+      <TextoAnimado as="b" texto={a ? (a.ok ? (caiu.length || soltas.length ? `${a.por} conferiu o que ficou pronto.` : `${a.por} conferiu e está tudo certo.`) : ajustes.length ? `${a.por} conferiu e pede ajuste.` : `${a.por} não fechou a conferência.`) : 'Olhe a entrega no quadro e decida.'} />
       {fala && <p>{tudo || !longe ? fala : `${fala.slice(0, 160).replace(/\s+\S*$/, '')}… `}{longe && !tudo && <button className="te-link nodrag" onClick={() => setTudo(true)}>Ler tudo</button>}</p>}
       {ajustes.length > 0 && <ul>{ajustes.slice(0, tudo ? 12 : 3).map((x) => <li key={x}>{x}</li>)}</ul>}
       {ajustes.length > 3 && !tudo && <button className="te-link nodrag" onClick={() => setTudo(true)}>Mais {ajustes.length - 3}</button>}
-      {!a && lista('Ficou faltando:', caiu)}
-      {!a && lista('Confira:', soltas)}
+      {lista('Ficou faltando:', caiu)}
+      {lista('Confira:', soltas)}
       {!a && !soltas.length && !caiu.length && <p>O que a turma criou está tracejado até você aprovar.</p>}
     </div>
     <div className="te-pe-bt">

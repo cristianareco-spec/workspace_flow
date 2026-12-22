@@ -3,13 +3,15 @@
  * As regras estão em data/mutirao.ts e a coordenação no motor; aqui só se traduz um mundo para o outro.
  */
 import { useEffect } from 'react';
+import { create } from 'zustand';
 import { desktop, type AgentId } from '../platform';
 import { useAvisos } from '../components/Avisos';
+import { notify } from '../components/Notice';
 import { useTrama } from '../data/store';
 import { useModoLeve, memoriaGB } from '../data/modoLeve';
 import { limiteNovelos } from '../data/leveza';
 import { recusaDoPlano } from '../data/plano';
-import { chaveDe, conferirTarefa, contratoDoFiscal, contratoDoPlano, classificarErro, NOME_MUTIRAO, normParecer, pedidoDoFiscalMutirao, planoDe, podeReceber, sistemaDoPlano, type ElementoLido, type Parecer, type Tarefa } from '../data/mutirao';
+import { chaveDe, comRascunho, conferirTarefa, contratoDoFiscal, contratoDoPlano, classificarErro, NOME_MUTIRAO, normParecer, pedidoDoFiscalMutirao, planoBruto, planoDe, podeReceber, sistemaDoPlano, type ElementoLido, type Parecer, type Rascunho, type Tarefa } from '../data/mutirao';
 import { itensDoRegistro, lerParecer, type Novelo, type Registro, type Trabalho } from '../data/novelos';
 import type { Board } from '../data/types';
 import { MAX_RECEITAS, montarReceita, receitaAprovada, receitaDe, todasAsReceitas, type Receita } from '../data/receitas';
@@ -138,8 +140,39 @@ export const mutiroes = criarMotor({
   },
 });
 
+/**
+ * O que a pessoa escreveu numa tarefa do plano e ainda não guardou, por mutirão. Mora fora da ficha: ela fecha, o card
+ * sai da tela, e o sim (no card ou no aviso) tem de valer para o que está escrito.
+ */
+export type RascunhoAberto = Rascunho & { /** Por que não deu para guardar. */ erros?: string[] };
+export const useRascunho = create<{ de: Record<string, RascunhoAberto> }>(() => ({ de: {} }));
+const porRascunho = (id: string, r?: RascunhoAberto) => useRascunho.setState((s) => { const de = { ...s.de }; if (r) de[id] = r; else delete de[id]; return { de }; });
+export const esquecerRascunho = (id: string) => { if (useRascunho.getState().de[id]) porRascunho(id); };
+/** A pessoa digitou. Com outra tarefa pela metade (dois cards do mesmo mutirão), aquela entra no plano antes. */
+export function escreverNoPlano(id: string, r: Rascunho) {
+  const antes = useRascunho.getState().de[id];
+  if (antes && antes.tarefa !== r.tarefa) guardarRascunho(id);
+  porRascunho(id, r);
+}
+/** Passa para o plano o que está escrito (`mudou`: havia o que guardar). O que não vale continua no rascunho, com o motivo. */
+export function guardarRascunho(id: string): { ok: boolean; mudou: boolean; erros: string[] } {
+  const r = useRascunho.getState().de[id], m = ler(id)?.mutirao, ts = m?.fase === 'aprovar' ? comRascunho(m.tarefas, r) : null;
+  const x = ts ? mutiroes.editarPlano(id, planoBruto(ts)) : { ok: true, erros: [] };
+  if (x.ok) esquecerRascunho(id); else porRascunho(id, { ...r!, erros: x.erros });
+  return { ...x, mudou: !!ts };
+}
+
 // As telas de hoje respondem e param pelo mesmo caminho de sempre; quando é a raiz de um mutirão, quem atende é o motor.
-coordenador.responder = (id, sim) => mutiroes.responder(id, sim);
+coordenador.responder = (id, sim) => {
+  if (ler(id)?.mutirao?.fase === 'aprovar') {
+    if (!sim) esquecerRascunho(id);
+    else {
+      const r = guardarRascunho(id);
+      if (!r.ok) { notify(`O plano ainda não começou. ${r.erros.join(' ')}`, 'erro'); return true; }
+    }
+  }
+  return mutiroes.responder(id, sim);
+};
 coordenador.aprovou = (t) => {
   const m = t.mutirao, r = m?.receita && todasAsReceitas(useTrama.getState().receitas).find((x) => x.id === m.receita!.id);
   // Só conta para o plano que rodou de verdade, e se ele chegou até o fim.
@@ -215,14 +248,30 @@ servicos.chamarMutirao = (args) => {
   };
 };
 
+const SEM_ESPACO = 'O espaço deste trabalho foi apagado.', parando = new Set<string>();
+/** Apagaram um espaço com trabalho dentro: quem estava rodando para, e a entrega que esperava fecha, porque o quadro dela não existe mais. */
+function encerrarSemEspaco() {
+  const st = useTrama.getState(), tem = new Set(st.spaces.map((s) => s.id));
+  // A ronda do Plantonista olha todos os quadros: o espaço dela é só um endereço.
+  for (const { id } of st.trabalhos.filter((t) => !t.pai && !t.plantao && t.espaco && !tem.has(t.espaco))) {
+    const t = ler(id);
+    // Parar pode levar um instante (alguém no meio de uma resposta): pede uma vez e volta aqui quando ele acabar.
+    if (t && vivo(t) && !parando.has(id)) { parando.add(id); pararTrabalho(id); }
+    const f = ler(id);
+    if (!f || vivo(f)) continue;
+    if (parando.delete(id) || f.status === 'revisao') st.salvarTrabalho({ ...f, status: 'parado', resposta: SEM_ESPACO });
+  }
+}
+
 let retomou = false;
 /** Liga os mutirões enquanto o trama está aberto: retoma os que ficaram no meio e acorda quando alguém fica livre. */
 export function useMutiroes() {
   useEffect(() => {
-    if (!retomou) { retomou = true; mutiroes.retomar(); }
+    if (!retomou) { retomou = true; mutiroes.retomar(); encerrarSemEspaco(); }
     const quantos = () => ocupadosAgora().length;
     let antes = quantos();
     return useTrama.subscribe((s, a) => {
+      if (s.spaces !== a.spaces || (s.trabalhos !== a.trabalhos && parando.size)) queueMicrotask(encerrarSemEspaco);
       if (s.trabalhos === a.trabalhos && s.novelos === a.novelos) return;
       const agora = quantos();
       // Alguém terminou (até um trabalho que não é de mutirão): pode ter aberto vaga.

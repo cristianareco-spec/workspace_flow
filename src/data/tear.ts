@@ -7,6 +7,7 @@
  */
 import { foiParada, podeReceber, type Mutirao, type Tarefa } from './mutirao.ts';
 import { resumir, type Novelo, type Trabalho } from './novelos.ts';
+import { perguntasAbertas } from './painelNovelos.ts';
 
 /** Medidas do desenho, em px. O fio passa a `fio` do topo da faixa: em cima dele cabe a pelúcia, embaixo o texto. */
 export const TEAR = { inicio: 156, fio: 74, passo: { min: 164, bom: 204, max: 264 }, nome: 206, raio: 18, pente: 34 } as const;
@@ -200,13 +201,7 @@ export function alturaDaCarreira(n: number, cabe: number, ponto = 10): number {
 
 /* ---------- Palavras ---------- */
 export const juntar = (l: string[]) => (l.length < 2 ? l[0] ?? '' : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`);
-/** 312000 → "312 mil"; 1500000 → "1,5 milhão". */
-export function numeroCurto(n: number): string {
-  if (n < 1000) return String(Math.round(n));
-  if (n < 999_500) return `${Math.round(n / 1000)} mil`;
-  const m = Math.round(n / 100_000) / 10;
-  return `${m.toLocaleString('pt-BR')} ${m < 2 ? 'milhão' : 'milhões'}`;
-}
+export { emTokens, numeroCurto } from './gasto.ts';
 export function duracao(ms: number): string {
   const m = Math.floor(ms / 60_000), h = Math.floor(m / 60);
   return m < 1 ? 'menos de 1 min' : h < 1 ? `${m} min` : m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
@@ -238,19 +233,13 @@ export type SituacaoDoTear = { momento: Momento; titulo: string; texto?: string;
 
 /** As perguntas abertas de quem trabalha neste mutirão, inclusive ajudantes. Quem perguntou primeiro vem primeiro. */
 export function pedidosDo(raiz: Trabalho, todos: Trabalho[]): Pedido[] {
-  const por = new Map(todos.map((t) => [t.id, t])), ts = raiz.mutirao?.tarefas ?? [], out: Pedido[] = [];
-  for (const t of todos) {
-    if (t.id === raiz.id || t.status !== 'esperando' || !t.pergunta) continue;
-    let r: Trabalho | undefined = t, topo = t.id;
-    for (let i = 0; i < 8 && r?.pai && r.pai !== raiz.id; i++) { r = por.get(r.pai); topo = r?.id ?? topo; }
-    if (r?.pai !== raiz.id) continue;
-    out.push({
-      trabalho: t.id, novelo: t.novelo, tarefa: ts.find((x) => x.trabalho === topo)?.id, texto: t.pergunta.texto, ferramenta: t.pergunta.ferramenta, detalhe: t.pergunta.detalhe,
-      // O instante da pergunta é o do último passo de quem perguntou.
-      em: t.passos.length ? Math.max(...t.passos.map((p) => p.at)) : t.inicio,
-    });
-  }
-  return out.sort((a, b) => a.em - b.em);
+  const ts = raiz.mutirao?.tarefas ?? [];
+  return perguntasAbertas(todos).filter((x) => x.raiz.id === raiz.id && x.t.id !== raiz.id).map(({ t, em }) => {
+    // Quem perguntou pode ser um ajudante: a tarefa é a de quem está logo abaixo da raiz.
+    let topo = t;
+    for (let i = 0; i < 10 && topo.pai !== raiz.id; i++) { const p = todos.find((x) => x.id === topo.pai); if (!p) break; topo = p; }
+    return { trabalho: t.id, novelo: t.novelo, tarefa: ts.find((x) => x.trabalho === topo.id)?.id, texto: t.pergunta!.texto, ferramenta: t.pergunta!.ferramenta, detalhe: t.pergunta!.detalhe, em };
+  });
 }
 
 const nomeDe = (novelos: Pick<Novelo, 'id' | 'nome'>[]) => (id: string) => novelos.find((n) => n.id === id)?.nome ?? 'Um novelo dispensado';

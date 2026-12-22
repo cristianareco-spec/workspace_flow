@@ -49,6 +49,7 @@ const abre = (...t) => Object.fromEntries(aoReabrir(t, 99).map((x) => [x.id, x])
 let r = abre(T('a', { status: 'rodando' }), T('b', { status: 'rodando', reg }), T('c', { status: 'esperando', pergunta: { texto: '?' } }), T('d', { status: 'concluido' }));
 ok(r.a.status === 'parado' && r.a.fim === 99 && r.b.status === 'revisao' && r.c.status === 'parado' && !r.c.pergunta, 'trabalho comum não volta sozinho');
 ok(r.d.status === 'concluido' && r.d.fim === undefined, 'o que já acabou fica como estava');
+ok(r.b.acabou === 'fechou' && r.a.acabou === undefined && r.d.acabou === undefined, 'o que ficou para revisar sabe que o app fechou no meio: ' + r.b.acabou);
 r = abre(T('a', { status: 'rodando' }), T('b', { pai: 'a' }), T('c', { pai: 'b', reg }));
 ok(r.a.status === 'revisao', 'só o ajudante do ajudante mudou o quadro: ainda dá para revisar e desfazer');
 r = abre(T('a', { status: 'rodando' }), T('f', { pai: 'a', fiscal: true, reg }));

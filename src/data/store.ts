@@ -131,14 +131,20 @@ const newId = (base: string) => base + '-' + Math.random().toString(36).slice(2,
 /** Troca o item de mesmo id, ou põe no começo. */
 const comItem = <T extends { id: string }>(l: T[], x: T): T[] => (l.some((y) => y.id === x.id) ? l.map((y) => (y.id === x.id ? x : y)) : [x, ...l]);
 
+/**
+ * Quem grava um quadro pode chegar depois que o espaço foi apagado: o quadro aberto grava 400 ms depois da última mudança,
+ * e um novelo termina o passo que começou. Gravar traria o quadro de volta, sem espaço e para sempre no arquivo da pessoa.
+ */
+const temEspaco = (s: Pick<State, 'spaces'>, chave: string) => { const id = chave.split('~')[0]; return s.spaces.some((x) => x.id === id); };
+
 export const useTrama = create<State>()(
   persist(
     (set, get) => ({
       ...initial,
       settings: { provider: 'anthropic', models: { anthropic: 'claude-opus-5-5', openai: '', gemini: '' }, theme: 'light' },
       aiLog: [],
-      saveBoard: (id, board) => set((s) => ({ boards: { ...s.boards, [id]: { ...s.boards[id], ...board } } })),
-      replaceBoard: (id, board) => set((s) => ({ boards: { ...s.boards, [id]: { ...s.boards[id], ...board, rev: (s.boards[id]?.rev ?? 0) + 1 } } })),
+      saveBoard: (id, board) => set((s) => (temEspaco(s, id) ? { boards: { ...s.boards, [id]: { ...s.boards[id], ...board } } } : s)),
+      replaceBoard: (id, board) => set((s) => (temEspaco(s, id) ? { boards: { ...s.boards, [id]: { ...s.boards[id], ...board, rev: (s.boards[id]?.rev ?? 0) + 1 } } } : s)),
       createSpace: (pedido = 'Novo espaço', kind = 'Implantação', tipo) => {
         const id = newId('espaco');
         // 0.21: nomes não se repetem ("Novo espaço", "Novo espaço 2"…) e a criação entra na atividade.

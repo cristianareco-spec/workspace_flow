@@ -1,11 +1,11 @@
 /** A ficha de uma tarefa do mutirão: o pedido inteiro, o que ela deixou e, antes de aprovar, onde a pessoa muda o plano. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { Icon } from '../ui';
 import { notify } from '../Notice';
 import { NoveloAvatar } from '../NoveloAvatar';
-import { mutiroes } from '../../ai/mutirao';
-import { foiParada, podeReceber, type Tarefa } from '../../data/mutirao';
+import { escreverNoPlano, esquecerRascunho, guardarRascunho, mutiroes, useRascunho } from '../../ai/mutirao';
+import { comRascunho, foiParada, MAX_TITULO, nuncaRodou, planoBruto, podeReceber, rascunhoDe, type Rascunho, type Tarefa } from '../../data/mutirao';
 import { itensDoRegistro, oficio, resumir, type Novelo, type Trabalho } from '../../data/novelos';
 import { hora } from '../agentes/comum';
 import type { IconName } from '../icons';
@@ -48,36 +48,48 @@ export function Ficha({ raiz, tarefa: t, trabalhos, novelos, fechar, abrir, ver 
         </div>
         {(repete || (ids.length > 0 && mudou > 0)) && <footer>
           {ids.length > 0 && mudou > 0 && <button className="btn" onClick={() => ver(ids)}><Icon name="target" size={14} />Ver no quadro</button>}
-          {repete && <button className="btn p" onClick={() => { if (mutiroes.repetirTarefa(raiz.id, t.id)) fechar(); else notify('Agora não dá para repetir esta tarefa. Espere o que está rodando terminar.', 'erro'); }}><Icon name="reload" size={14} />Tentar de novo</button>}
+          {repete && <button className="btn p" onClick={() => { if (mutiroes.repetirTarefa(raiz.id, t.id)) fechar(); else notify('Agora não dá para repetir esta tarefa. Espere o que está rodando terminar.', 'erro'); }}><Icon name="reload" size={14} />{nuncaRodou(m) ? 'Ver o plano de novo' : 'Tentar de novo'}</button>}
         </footer>}
       </>}
     </motion.section>
   );
 }
 
-/** Antes de aprovar, o plano é da pessoa: muda o pedido, troca quem faz ou tira a tarefa. Passa pela mesma conferência do plano da IA. */
+/**
+ * Antes de aprovar, o plano é da pessoa: muda o pedido, troca quem faz ou tira a tarefa. Passa pela mesma conferência do
+ * plano da IA. O que ela digita vai para o rascunho do mutirão, não para esta tela: fechar, trocar de tarefa, sair do
+ * quadro ou aprovar leva a mudança junto.
+ */
 function Editar({ raiz, t, novelos, fechar }: { raiz: Trabalho; t: Tarefa; novelos: Novelo[]; fechar: () => void }) {
-  const m = raiz.mutirao!, [v, setV] = useState({ titulo: t.titulo, pedido: t.pedido, novelo: t.novelo, pronto: t.pronto ?? '' }), [erros, setErros] = useState<string[]>([]);
-  const mudou = v.titulo !== t.titulo || v.pedido !== t.pedido || v.novelo !== t.novelo || v.pronto !== (t.pronto ?? '');
-  const mandar = (ts: Tarefa[], ok: string) => {
-    const r = mutiroes.editarPlano(raiz.id, { tarefas: ts.map((x) => ({ id: x.id, titulo: x.titulo, pedido: x.pedido, novelo_id: x.novelo, depende: x.depende, pronto: x.pronto, conferir: x.conferir })) });
-    if (!r.ok) { setErros(r.erros); return; }
-    notify(ok); fechar();
-  };
-  const salvar = () => mandar(m.tarefas.map((x) => (x.id === t.id ? { ...x, ...v, pronto: v.pronto.trim() || undefined } : x)), 'Plano mudado.');
+  const m = raiz.mutirao!, aberto = useRascunho((s) => s.de[raiz.id]), meu = aberto?.tarefa === t.id ? aberto : undefined;
+  const [naoSaiu, setNaoSaiu] = useState<string[]>([]);
+  // Saindo da tela, a ficha mostra o que acabou de ser guardado, não o pedido de antes.
+  const fica = useIsPresent(), ultimo = useRef<Rascunho>(rascunhoDe(t)), { tarefa, titulo, pedido, novelo, pronto } = fica ? meu ?? rascunhoDe(t) : ultimo.current;
+  const v: Rascunho = { tarefa, titulo, pedido, novelo, pronto };
+  useEffect(() => { if (fica) ultimo.current = v; });
+  const mudou = !!comRascunho(m.tarefas, meu), erros = [...(meu?.erros ?? []), ...naoSaiu];
+  const escreve = (x: Partial<Rascunho>) => { setNaoSaiu([]); escreverNoPlano(raiz.id, { ...v, ...x }); };
+  // A tela foi embora no meio (outro quadro, outra vista): guarda o que dá; o que não vale espera no rascunho.
+  useEffect(() => () => { guardarRascunho(raiz.id); }, [raiz.id]);
   // Quem usava o resultado dela passa a usar o que ela usava: a ordem do resto continua fazendo sentido.
-  const tirar = () => mandar(m.tarefas.filter((x) => x.id !== t.id).map((x) => (x.depende.includes(t.id) ? { ...x, depende: [...new Set(x.depende.flatMap((d) => (d === t.id ? t.depende : [d])))] } : x)), 'Tarefa tirada do plano.');
+  const tirar = () => {
+    esquecerRascunho(raiz.id);
+    const r = mutiroes.editarPlano(raiz.id, planoBruto(m.tarefas.filter((x) => x.id !== t.id).map((x) => (x.depende.includes(t.id) ? { ...x, depende: [...new Set(x.depende.flatMap((d) => (d === t.id ? t.depende : [d])))] } : x))));
+    if (!r.ok) { setNaoSaiu(r.erros); return; }
+    notify('Tarefa tirada do plano.'); fechar();
+  };
   return <>
     <div className="te-ficha-corpo">
-      <label><h5>Nome</h5><input value={v.titulo} maxLength={120} onChange={(e) => setV({ ...v, titulo: e.target.value })} /></label>
-      <label><h5>Pedido</h5><textarea rows={7} value={v.pedido} maxLength={4000} onChange={(e) => setV({ ...v, pedido: e.target.value })} /></label>
-      <label><h5>Quem faz</h5><select value={v.novelo} onChange={(e) => setV({ ...v, novelo: e.target.value })}>{novelos.filter(podeReceber).map((n) => <option key={n.id} value={n.id}>{n.nome}, {(oficio(n.oficio)?.nome ?? '').toLowerCase()}</option>)}</select></label>
-      <label><h5>Fica pronto quando</h5><textarea rows={2} value={v.pronto} maxLength={400} placeholder="Como saber que acabou" onChange={(e) => setV({ ...v, pronto: e.target.value })} /></label>
+      <label><h5>Nome</h5><input value={v.titulo} maxLength={MAX_TITULO} onChange={(e) => escreve({ titulo: e.target.value })} /></label>
+      <label><h5>Pedido</h5><textarea rows={7} value={v.pedido} maxLength={4000} onChange={(e) => escreve({ pedido: e.target.value })} /></label>
+      <label><h5>Quem faz</h5><select value={v.novelo} onChange={(e) => escreve({ novelo: e.target.value })}>{novelos.filter(podeReceber).map((n) => <option key={n.id} value={n.id}>{n.nome}, {(oficio(n.oficio)?.nome ?? '').toLowerCase()}</option>)}</select></label>
+      <label><h5>Fica pronto quando</h5><textarea rows={2} value={v.pronto} maxLength={400} placeholder="Como saber que acabou" onChange={(e) => escreve({ pronto: e.target.value })} /></label>
       {erros.length > 0 && <p className="te-erro" role="alert">{erros.join(' ')}</p>}
     </div>
     <footer>
-      {m.tarefas.length > 1 && <button className="btn g" style={{ marginRight: 'auto' }} onClick={tirar}>Tirar do plano</button>}
-      <button className="btn p" disabled={!mudou || !v.titulo.trim() || !v.pedido.trim()} onClick={salvar}>Guardar mudança</button>
+      {m.tarefas.length > 1 && !mudou && <button className="btn g" style={{ marginRight: 'auto' }} onClick={tirar}>Tirar do plano</button>}
+      {mudou && <button className="btn g" style={{ marginRight: 'auto' }} onClick={() => esquecerRascunho(raiz.id)}>Voltar como era</button>}
+      <button className="btn p" disabled={!mudou} onClick={fechar}>Guardar mudança</button>
     </footer>
   </>;
 }

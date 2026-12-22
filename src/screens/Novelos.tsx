@@ -98,7 +98,7 @@ export default function Novelos() {
         {/* Só o que é de verdade: pedidos que esperam você. O acompanhamento de cada trabalho fica no card do novelo, no quadro. */}
         {pendentes(trabalhos).length > 0 && <section className="nv-sec-pend">
           <PilhaAprovacoes trabalhos={trabalhos} novelos={novelos} acoes={{
-            responder: (id, sim) => responder(id, sim),
+            responder: (id, sim, em) => responder(id, sim, false, em),
             aprovar: (id) => { aprovar(id); notify('Trabalho aprovado.'); },
             desfazer: (id) => { const x = desfazerTrabalho(id); notify(avisoDesfazer(x)); },
             abrir: (id) => { const raiz = raizDe(trabalhos, id); if (raiz) navigate(irAoTrabalho(raiz)); },

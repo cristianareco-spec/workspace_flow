@@ -5,12 +5,15 @@
  *
  * Toda função recebe o mutirão e devolve outro: nada é alterado no lugar. Se nada muda, devolve o mesmo objeto.
  */
+import { emTokens } from './gasto.ts';
 import { embrulharDeFora, ferramentasDe, oficio, poder, poderesDe, RISCO, soLeitura, TOKENS, type Novelo } from './novelos.ts';
 
 /** Nome num lugar só (o dono ainda pode trocar). */
 export const NOME_MUTIRAO = { um: 'mutirão', uns: 'mutirões', Um: 'Mutirão' } as const;
 
 export const MAX_TAREFAS = 12;
+/** Letras do nome de uma tarefa: o mesmo tanto na conferência do plano, no arquivo e no campo da tela. */
+export const MAX_TITULO = 80;
 /** Quantas vezes uma falha passageira (rede, IA sobrecarregada) é tentada no total. */
 export const MAX_TENTATIVAS = 3;
 /** Quantas vezes a tarefa volta para consertar o que a conferência achou. */
@@ -62,6 +65,8 @@ export type FaseMutirao = 'planejando' | 'aprovar' | 'rodando' | 'conferindo' | 
 export type Mutirao = {
   fase: FaseMutirao; objetivo: string; lider: string; participantes: string[]; fiscal?: string;
   orcamento: number; usados: number;
+  /** O tanto combinado com a pessoa no começo: é o que cada "continuar" libera, mesmo que ela já tenha dado mais. */
+  combinado: number;
   tarefas: Tarefa[]; rodada: number;
   pausa?: Pausa;
   /** A pessoa mandou parar tudo: nada mais começa, e a entrega é o que já ficou pronto. */
@@ -84,9 +89,10 @@ export const chaveDe = (v: unknown) => String(v ?? '').normalize('NFD').replace(
 function semVazio<T extends object>(o: T): T { for (const k of Object.keys(o) as (keyof T)[]) if (o[k] === undefined) delete o[k]; return o; }
 
 export function criarMutirao(p: { objetivo: string; lider: string; participantes: string[]; fiscal?: string; orcamento?: number; receita?: Mutirao['receita']; ritual?: string; contexto?: string }): Mutirao {
+  const orcamento = num(p.orcamento, ORCAMENTO.min, ORCAMENTO.max, ORCAMENTO.padrao);
   return semVazio({
     fase: 'planejando', objetivo: txt(p.objetivo, 4000), lider: p.lider, participantes: [...new Set(p.participantes)].slice(0, 12), fiscal: p.fiscal || undefined,
-    orcamento: num(p.orcamento, ORCAMENTO.min, ORCAMENTO.max, ORCAMENTO.padrao), usados: 0, tarefas: [], rodada: 0, receita: p.receita, ritual: p.ritual, contexto: txt(p.contexto, 1000) || undefined,
+    orcamento, combinado: orcamento, usados: 0, tarefas: [], rodada: 0, receita: p.receita, ritual: p.ritual, contexto: txt(p.contexto, 1000) || undefined,
   } as Mutirao);
 }
 
@@ -123,7 +129,7 @@ export function planoDe(plano: unknown, ctx: { novelos: Novelo[]; participantes:
     if (novo.has(id)) erros.push(`O id "${id}" está repetido.`); else novo.set(id, `t${i + 1}`);
   });
   const tarefas = brutas.map((b, i): Tarefa => {
-    const nome = linha(b.titulo, 80), quem = `Tarefa ${i + 1}${nome ? ` ("${nome}")` : ''}`;
+    const nome = linha(b.titulo, MAX_TITULO), quem = `Tarefa ${i + 1}${nome ? ` ("${nome}")` : ''}`;
     const pedido = txt(b.pedido, 4000);
     if (!nome) erros.push(`${quem}: falta o título.`);
     if (!pedido) erros.push(`${quem}: falta o pedido.`);
@@ -143,6 +149,21 @@ export function planoDe(plano: unknown, ctx: { novelos: Novelo[]; participantes:
   const volta = acharVolta(tarefas);
   if (volta) erros.push(`As tarefas dão uma volta sem fim: ${volta.map((id) => `"${tarefas.find((t) => t.id === id)!.titulo || id}"`).join(' espera ')}.`);
   return { tarefas, erros: [...new Set(erros)] };
+}
+
+/* ---------- O que a pessoa escreve no plano antes de aprovar ---------- */
+/** O plano no formato que `planoDe` recebe. */
+export const planoBruto = (ts: Tarefa[]) => ({ tarefas: ts.map((t) => ({ id: t.id, titulo: t.titulo, pedido: t.pedido, novelo_id: t.novelo, depende: t.depende, pronto: t.pronto, conferir: t.conferir })) });
+/** O que está escrito na ficha de uma tarefa e ainda não entrou no plano. */
+export type Rascunho = { tarefa: string; titulo: string; pedido: string; novelo: string; pronto: string };
+export const rascunhoDe = (t: Tarefa): Rascunho => ({ tarefa: t.id, titulo: t.titulo, pedido: t.pedido, novelo: t.novelo, pronto: t.pronto ?? '' });
+/** As tarefas com o rascunho no lugar. Nada quando ele não muda o plano: guardar por guardar tiraria a receita dele. */
+export function comRascunho(ts: Tarefa[], r?: Rascunho): Tarefa[] | null {
+  const t = r && ts.find((x) => x.id === r.tarefa);
+  if (!t) return null;
+  const titulo = linha(r.titulo, MAX_TITULO), pedido = txt(r.pedido, 4000), pronto = txt(r.pronto, 400);
+  if (titulo === t.titulo && pedido === t.pedido && r.novelo === t.novelo && pronto === (t.pronto ?? '')) return null;
+  return ts.map((x) => (x === t ? { ...t, titulo, pedido, novelo: r.novelo, pronto: pronto || undefined } : x));
 }
 
 /** Uma volta no "depende de", se houver (o caminho dela). */
@@ -305,14 +326,20 @@ function pular(m: Mutirao, id: string): Mutirao {
   return { ...m, tarefas: m.tarefas.map((t) => (deps.has(t.id) && t.estado === 'esperando' ? semVazio({ ...t, estado: 'pulada' as const, motivo: `Dependia de "${nome}", que não deu certo.`, consertar: undefined, depoisDe: undefined }) : t)) };
 }
 
+/** Nenhuma tarefa chegou a rodar: o plano ainda não foi aprovado (ou foi jogado fora antes). */
+export const nuncaRodou = (m: Pick<Mutirao, 'tarefas'>) => m.tarefas.length > 0 && m.tarefas.every((t) => !t.trabalhos.length);
+
 /**
  * A pessoa mandou tentar de novo: a que falhou recomeça limpa, e as que foram puladas por causa dela voltam. A que
- * ficou pronta com algo por arrumar volta só para o conserto.
+ * ficou pronta com algo por arrumar volta só para o conserto. Um plano que nunca rodou volta inteiro para ela ver:
+ * jogar fora e voltar atrás não é o mesmo que aprovar.
  */
 export function repetir(m: Mutirao, id: string): Mutirao {
   const t = m.tarefas.find((x) => x.id === id);
   if (t?.estado === 'pronta' && t.ressalvas?.length) return { ...m, fase: 'rodando', tarefas: m.tarefas.map((x) => (x.id === id ? semVazio({ ...x, estado: 'esperando' as const, consertar: x.ressalvas, consertos: undefined, ressalvas: undefined, motivo: undefined }) : x)) };
   if (!t || (t.estado !== 'falhou' && t.estado !== 'pulada')) return m;
+  const limpa = (x: Tarefa) => semVazio({ ...x, estado: 'esperando' as const, tentativas: 0, motivo: undefined, depoisDe: undefined, consertos: undefined, continuar: undefined, ...(x.estado === 'falhou' ? { recomecar: true as const } : {}) });
+  if (nuncaRodou(m)) return { ...m, fase: 'aprovar', tarefas: m.tarefas.map(limpa) };
   const de = new Map(m.tarefas.map((x) => [x.id, x])), naoFoi = (x?: Tarefa) => x?.estado === 'falhou' || x?.estado === 'pulada';
   // Voltam: ela, o que ela precisa e não ficou pronto, e o que foi pulado por causa delas.
   const precisa = new Set<string>(), subir = (x: string) => { if (precisa.has(x) || !naoFoi(de.get(x))) return; precisa.add(x); de.get(x)!.depende.forEach(subir); };
@@ -321,7 +348,6 @@ export function repetir(m: Mutirao, id: string): Mutirao {
   for (const x of precisa) for (const d of dependentes(m.tarefas, x)) if (de.get(d)?.estado === 'pulada') volta.add(d);
   // Quem ainda depende de outra que não foi (e não volta agora) continua fora: senão esperaria para sempre.
   for (let mudou = true; mudou;) { mudou = false; for (const x of volta) if (de.get(x)!.depende.some((d) => naoFoi(de.get(d)) && !volta.has(d))) { volta.delete(x); mudou = true; } }
-  const limpa = (x: Tarefa) => semVazio({ ...x, estado: 'esperando' as const, tentativas: 0, motivo: undefined, depoisDe: undefined, consertos: undefined, continuar: undefined, ...(x.estado === 'falhou' ? { recomecar: true as const } : {}) });
   return { ...m, fase: 'rodando', tarefas: m.tarefas.map((x) => (volta.has(x.id) ? limpa(x) : x)) };
 }
 
@@ -334,6 +360,11 @@ export function pararTudo(m: Mutirao): Mutirao {
 
 /** A pausa da pessoa vale mais que a espera da assinatura (que voltaria sozinha). As outras já esperam por ela. */
 export function pausar(m: Mutirao, p: Pausa): Mutirao { return m.pausa && !(p.motivo === 'voce' && m.pausa.motivo === 'limite') ? m : { ...m, pausa: semVazio({ ...p }) }; }
+/** Quanto "continuar" libera depois que o orçamento acaba: o combinado, até o máximo do trama. Zero = não cabe mais nem uma tarefa. */
+export function maisUmTanto(m: Pick<Mutirao, 'usados' | 'combinado'>): number {
+  const cabe = Math.min(ORCAMENTO.max - m.usados, m.combinado);
+  return cabe < MIN_POR_TAREFA ? 0 : cabe;
+}
 /** Continua. Com mais orçamento, se a pessoa deu. */
 export function continuar(m: Mutirao, orcamento?: number): Mutirao {
   const o = orcamento == null ? m.orcamento : num(orcamento, ORCAMENTO.min, ORCAMENTO.max, m.orcamento);
@@ -511,7 +542,7 @@ export function normParecer(a0: unknown, m: Mutirao): Parecer {
 }
 
 /* ---------- O que a pessoa vê e responde ---------- */
-/** A pergunta aberta do mutirão: aprovar o plano ou continuar depois de uma pausa. As mesmas telas de hoje mostram. */
+/** A pergunta aberta do mutirão: aprovar o plano, continuar depois de uma pausa ou encerrar. As mesmas telas de hoje mostram. */
 export function perguntaDo(m: Mutirao, novelos: Pick<Novelo, 'id' | 'nome'>[]): { texto: string; ferramenta: string; detalhe?: string } | undefined {
   if (m.fase === 'aprovar') {
     const nome = (id: string) => novelos.find((n) => n.id === id)?.nome ?? '?', num1 = (id: string) => m.tarefas.findIndex((t) => t.id === id) + 1;
@@ -522,8 +553,10 @@ export function perguntaDo(m: Mutirao, novelos: Pick<Novelo, 'id' | 'nome'>[]): 
     };
   }
   if (!m.pausa || m.fase === 'fim') return undefined;
-  const falta = m.tarefas.filter((t) => t.estado === 'esperando').map((t) => t.titulo);
-  return { texto: `${textoDaPausa(m.pausa)} ${m.pausa.motivo === 'orcamento' ? 'Continuo com mais o mesmo tanto?' : 'Continuo?'}`, ferramenta: 'continuar', detalhe: [m.pausa.detalhe, falta.length ? `Falta: ${falta.join(', ')}` : ''].filter(Boolean).join('\n') || undefined };
+  const falta = m.tarefas.filter((t) => t.estado === 'esperando').map((t) => t.titulo), mais = m.pausa.motivo === 'orcamento' ? maisUmTanto(m) : null;
+  // No máximo do trama não há o que liberar: oferecer "continuar" seria um botão que não faz nada.
+  const texto = mais === 0 ? `Este ${NOME_MUTIRAO.um} chegou no máximo de gasto, ${emTokens(ORCAMENTO.max)}. Encerro com o que já ficou pronto?` : `${textoDaPausa(m.pausa)} ${mais ? `Continuo com mais ${emTokens(mais)}?` : 'Continuo?'}`;
+  return { texto, ferramenta: mais === 0 ? 'encerrar' : 'continuar', detalhe: [m.pausa.detalhe, falta.length ? `Falta: ${falta.join(', ')}` : ''].filter(Boolean).join('\n') || undefined };
 }
 
 /* ---------- Relatório e previsão ---------- */
@@ -568,7 +601,7 @@ export function normTarefa(t0: unknown): Tarefa | null {
   const id = linha(t.id, 40);
   if (!id) return null;
   return semVazio({
-    id, titulo: linha(t.titulo, 80) || id, pedido: txt(t.pedido, 4000), novelo: linha(t.novelo, 60), depende: lista(t.depende).map((x) => linha(x, 40)).filter(Boolean),
+    id, titulo: linha(t.titulo, MAX_TITULO) || id, pedido: txt(t.pedido, 4000), novelo: linha(t.novelo, 60), depende: lista(t.depende).map((x) => linha(x, 40)).filter(Boolean),
     pronto: txt(t.pronto, 400) || undefined, conferir: lista(t.conferir).map(normChecagem).filter((x): x is Checagem => !!x).slice(0, 6),
     estado: ESTADOS.find((e) => e === t.estado) ?? 'esperando', tentativas: num(t.tentativas, 0, 99, 0), depoisDe: hora(t.depoisDe), trabalho: linha(t.trabalho, 60) || undefined,
     trabalhos: lista(t.trabalhos).map((x) => linha(x, 60)).filter(Boolean).slice(-20), consertar: textos(t.consertar, 300, 8), consertos: num(t.consertos, 0, 99, 0) || undefined,
@@ -584,10 +617,11 @@ export function normMutirao(m0: unknown): Mutirao | null {
   const vivos = new Set(tarefas.map((t) => t.id));
   for (const t of tarefas) t.depende = t.depende.filter((d) => vivos.has(d) && d !== t.id);
   const p = (m.pausa && typeof m.pausa === 'object' ? m.pausa : null) as Record<string, unknown> | null;
+  const orcamento = num(m.orcamento, ORCAMENTO.min, ORCAMENTO.max, ORCAMENTO.padrao);
   const motivo = PAUSAS.find((x) => x === p?.motivo), rec = (m.receita && typeof m.receita === 'object' ? m.receita : null) as Record<string, unknown> | null;
   return semVazio({
     fase: FASES.find((f) => f === m.fase) ?? 'fim', objetivo: txt(m.objetivo, 4000), lider: linha(m.lider, 60), participantes: lista(m.participantes).map((x) => linha(x, 60)).filter(Boolean).slice(0, 12), fiscal: linha(m.fiscal, 60) || undefined,
-    orcamento: num(m.orcamento, ORCAMENTO.min, ORCAMENTO.max, ORCAMENTO.padrao), usados: num(m.usados, 0, Number.MAX_SAFE_INTEGER, 0), tarefas, rodada: num(m.rodada, 0, 9, 0),
+    orcamento, combinado: num(m.combinado, ORCAMENTO.min, ORCAMENTO.max, orcamento), usados: num(m.usados, 0, Number.MAX_SAFE_INTEGER, 0), tarefas, rodada: num(m.rodada, 0, 9, 0),
     parado: m.parado === true || undefined, pausa: motivo ? semVazio({ motivo, volta: hora(p!.volta), detalhe: linha(p!.detalhe, 300) || undefined }) : undefined, receita: rec && linha(rec.id, 60) ? { id: linha(rec.id, 60), versao: num(rec.versao, 0, 1e9, 0) } : undefined, contexto: txt(m.contexto, 1000) || undefined, leuDeFora: m.leuDeFora === true || undefined, ritual: linha(m.ritual, 60) || undefined,
   } as Mutirao);
 }

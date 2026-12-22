@@ -9,11 +9,11 @@
  * Regra de ouro: nunca guardar uma cópia da raiz entre dois passos. Sempre ler, mudar e gravar na mesma hora.
  */
 import {
-  comecou, contextoDaTarefa, contratoDaTarefa, continuar as continuarM, corrigir, classificarErro, criarMutirao, ESPERAS_MS, faltaPara, interromper, MAX_RODADAS, MAX_TENTATIVAS, MIN_POR_TAREFA, NOME_MUTIRAO,
-  ORCAMENTO, pararTudo, pausar as pausarM, perguntaDo, planoDe, prontas, proximaHora, relatorioDoMutirao, repetir, semOrcamento, situacao, terminou, textoDaPausa,
+  comecou, contextoDaTarefa, contratoDaTarefa, continuar as continuarM, corrigir, classificarErro, criarMutirao, ESPERAS_MS, faltaPara, interromper, maisUmTanto, MAX_RODADAS, MAX_TENTATIVAS, MIN_POR_TAREFA, NOME_MUTIRAO,
+  pararTudo, pausar as pausarM, perguntaDo, planoDe, prontas, proximaHora, relatorioDoMutirao, repetir, semOrcamento, situacao, terminou, textoDaPausa,
   type FimDeTarefa, type Mutirao, type Parecer, type Tarefa,
 } from '../data/mutirao.ts';
-import type { Novelo, Passo, Trabalho } from '../data/novelos.ts';
+import { relogioDePerguntas, type Novelo, type Passo, type Trabalho } from '../data/novelos.ts';
 
 /** Como acabou uma conversa com a IA para planejar ou conferir. */
 export type FimDeEntrega<T> = { tokens: number; passos: number; volta?: number } & ({ valor: T; /** Leu conteúdo de fora para chegar nisto. */ leuDeFora?: boolean } | { erro: string; parado?: boolean });
@@ -64,6 +64,7 @@ export function criarMotor(p: Portas) {
   /** Conversas de planejar e conferir em andamento, por mutirão. */
   const conversa = new Map<string, string>();
   let girando = false, denovo = false;
+  const nasceu = relogioDePerguntas();
 
   /** O que as tarefas em andamento deste mutirão já separaram do orçamento. */
   const reservado = (m: Mutirao) => m.tarefas.reduce((a, x) => a + (x.trabalho ? reservas.get(x.trabalho) ?? 0 : 0), 0);
@@ -73,7 +74,10 @@ export function criarMotor(p: Portas) {
     const t = p.ler(id);
     if (!t?.mutirao || t.mutirao.fase === 'fim') return t;
     const m = f(t.mutirao, t);
-    const pergunta = m.tarefas.some((x) => x.estado === 'fazendo') || conversa.has(id) ? undefined : perguntaDo(m, p.novelos());
+    const q = m.tarefas.some((x) => x.estado === 'fazendo') || conversa.has(id) ? undefined : perguntaDo(m, p.novelos());
+    // Enquanto ela não é respondida é a mesma pergunta, mesmo que a pessoa mude o plano. Nascendo de novo, é outra.
+    const mesma = !!q && t.pergunta?.ferramenta === q.ferramenta && (q.ferramenta === 'aprovar_plano' || t.pergunta.texto === q.texto);
+    const pergunta = q && { ...q, em: (mesma && t.pergunta!.em) || nasceu(p.agora()) };
     const novo: Trabalho = {
       ...t, ...extra, mutirao: m, status: pergunta ? 'esperando' : 'rodando', usados: { ...t.usados, ...extra.usados, tokens: m.usados },
       plano: m.tarefas.map((x) => ({ texto: x.titulo, feito: x.estado === 'pronta' })),
@@ -82,7 +86,7 @@ export function criarMotor(p: Portas) {
     };
     if (!pergunta) delete novo.pergunta;
     p.gravar(novo);
-    if (pergunta && t.pergunta?.texto !== pergunta.texto) p.avisar?.(novo, m.fase === 'aprovar' ? 'plano' : 'pausa');
+    if (pergunta && !mesma) p.avisar?.(novo, m.fase === 'aprovar' ? 'plano' : 'pausa');
     return novo;
   }
   const maisPassos = (t: Trabalho | undefined, k: number) => ({ usados: { passos: (t?.usados.passos ?? 0) + k, tokens: 0 } });
@@ -300,8 +304,10 @@ export function criarMotor(p: Portas) {
   function continuar(id: string, orcamento?: number) {
     const m = p.ler(id)?.mutirao;
     if (!m || m.fase === 'fim' || m.fase === 'aprovar') return;
-    // Sem dizer quanto, continuar depois do orçamento acabar libera mais o mesmo tanto (é o que a pergunta diz).
-    const novo = orcamento ?? (m.pausa?.motivo === 'orcamento' ? Math.min(ORCAMENTO.max, m.usados + m.orcamento) : undefined);
+    // Sem dizer quanto, continuar depois do orçamento acabar libera o combinado (é o número que a pergunta diz).
+    const mais = m.pausa?.motivo === 'orcamento' ? maisUmTanto(m) : null;
+    if (mais === 0) return;
+    const novo = orcamento ?? (mais ? m.usados + mais : undefined);
     despertador.get(id)?.(); despertador.delete(id); tentativas.delete(id);
     mudar(id, (x) => continuarM(x, novo), [{ tipo: 'pensou', texto: 'Continuando.' }]);
     const f = p.ler(id)!.mutirao!.fase;
@@ -329,7 +335,7 @@ export function criarMotor(p: Portas) {
     const { fim: _f, parecer: _a, resposta: _r, ...resto } = t;
     void _f; void _a; void _r;
     p.gravar({ ...resto, status: 'rodando', mutirao: r });
-    mudar(id, (x) => x, [{ tipo: 'pensou', texto: `Tentando de novo: ${m.tarefas.find((x) => x.id === tarefaId)?.titulo ?? ''}` }]);
+    mudar(id, (x) => x, [{ tipo: 'pensou', texto: r.fase === 'aprovar' ? 'O plano voltou para você ver.' : `Tentando de novo: ${m.tarefas.find((x) => x.id === tarefaId)?.titulo ?? ''}` }]);
     girar();
     return true;
   }
@@ -339,7 +345,7 @@ export function criarMotor(p: Portas) {
     if (!t || !m || m.fase === 'fim') return false;
     if (m.fase === 'aprovar') { if (sim) aprovarPlano(id); else parar(id); return true; }
     if (!m.pausa) return true;
-    if (sim) continuar(id); else parar(id);
+    if (sim && t.pergunta?.ferramenta !== 'encerrar') continuar(id); else parar(id);
     return true;
   }
   /** O app abriu: o que estava no meio fica pausado, esperando a pessoa dizer se continua. */

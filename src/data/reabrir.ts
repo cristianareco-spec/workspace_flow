@@ -21,7 +21,7 @@ export function aoReabrir(trabalhos: Trabalho[], agora: number): Trabalho[] {
     if (t.status === 'rodando' || t.status === 'esperando') {
       const { pergunta: _p, ...resto } = t; void _p;
       const mudou = !t.fiscal && (Object.keys(t.reg ?? {}).length > 0 || mudouAlgo(t.id));
-      t = { ...resto, status: mudou ? 'revisao' : 'parado', fim: t.fim ?? agora, resposta: t.resposta ?? 'O app foi fechado no meio deste trabalho.' };
+      t = { ...resto, status: mudou ? 'revisao' : 'parado', ...(mudou ? { acabou: 'fechou' as const } : {}), fim: t.fim ?? agora, resposta: t.resposta ?? 'O app foi fechado no meio deste trabalho.' };
     }
     // Parecer que ficou "conferindo": o Fiscal não terminou.
     if (t.parecer?.texto === CONFERINDO) t = { ...t, parecer: { ...t.parecer, ok: false, texto: 'O app foi fechado antes do Fiscal terminar. Confira você.' } };

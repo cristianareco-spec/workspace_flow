@@ -214,11 +214,27 @@ Nada anda na tela sem ter acontecido: os bichos, os nós e a malha seguem o regi
 
 ### Avisos que pedem a sua resposta
 
-- Ficam **embaixo e no meio**, grandes, longe do botão de fechar. Nunca cobrem a barra de ferramentas.
-- Se o card já mostra a pergunta, o aviso não repete. Se o card sai da tela, ou fica pequeno demais para ler, o aviso volta.
+- Ficam **embaixo e no meio**, grandes, longe do botão de fechar. Nunca cobrem a barra de ferramentas, nem as opções dela, nem o "Desfazer".
+- **Uma pergunta por vez**, na ordem em que chegaram, com "1 de 2" quando há mais. Duas perguntas do mesmo trabalho são duas.
+- Se o card já mostra a pergunta, o aviso não repete. Se o card sai da tela, fica pequeno demais para ler ou some atrás de outra tela (Cronograma, 3D, um card aberto), o aviso volta.
 - "Deixar para depois" recolhe o aviso numa pílula com a contagem. Uma pergunta nova do mesmo novelo abre de novo.
+- No plano, o botão principal é **Ver o plano**, e o aviso diz até quanto ele pode gastar.
+- A entrega conta **como terminou de verdade**: deu certo, ficou pela metade ou falhou, com o motivo.
 - A entrega que mudou o quadro aberto ganha a barra "Entrega para revisar", no mesmo lugar.
 - Somem enquanto você apresenta e voltam depois.
+
+### Clique que não decide sem você ver
+
+- Uma pergunta nova só aceita clique 0,6 s depois de aparecer (`Trava.tsx`). Um clique duplo responde uma, nunca duas.
+- O segundo clique de um clique duplo também não cai no quadro que estava atrás do aviso.
+- Cada pergunta tem identidade (`pergunta.em`). Resposta dada numa tela desatualizada não vale para a pergunta seguinte.
+
+### O que você escreve no plano não se perde
+
+- Fechar a ficha, trocar de tarefa, sair do quadro ou aprovar leva a mudança junto. "Voltar como era" desfaz.
+- Se a mudança não vale (tarefa sem nome, por exemplo), o plano **não** começa e a ficha fica aberta com o motivo.
+- Plano jogado fora não começa sozinho: "Ver o plano de novo" pede a sua aprovação outra vez.
+- Espaço apagado com trabalho andando: o trabalho para, e o quadro apagado não volta.
 
 ### Regras das telas
 

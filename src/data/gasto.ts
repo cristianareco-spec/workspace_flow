@@ -14,6 +14,16 @@ export type Gasto = {
 const pos = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
 const zero = (): Gasto => ({ entrada: 0, gravado: 0, lido: 0, saida: 0, voltas: 0, leitura: {} });
 
+/** 312000 → "312 mil"; 1500000 → "1,5 milhão". */
+export function numeroCurto(n: number): string {
+  if (n < 1000) return String(Math.round(n));
+  if (n < 999_500) return `${Math.round(n / 1000)} mil`;
+  const m = Math.round(n / 100_000) / 10;
+  return `${m.toLocaleString('pt-BR')} ${m < 2 ? 'milhão' : 'milhões'}`;
+}
+/** Com a palavra certa: "500 mil tokens", "1,5 milhão de tokens". */
+export const emTokens = (n: number) => `${numeroCurto(n)}${n >= 999_500 ? ' de' : ''} tokens`;
+
 /** O que conta no orçamento. O que veio do cache custa um décimo (ou menos), então conta um décimo. */
 export const tokensDe = (u: Uso | undefined) => Math.round(pos(u?.entrada) + pos(u?.gravado) + pos(u?.saida) + pos(u?.lido) / 10);
 

@@ -24,8 +24,13 @@ function achar(serve: (n: TramaNode) => boolean, espaco?: string): string | unde
   return undefined;
 }
 
+/** Espaço apagado com trabalho dentro não tem quadro para mostrar: quem conta o que houve é a tela Novelos. */
+const SEM_LUGAR = '/novelos';
+const existe = (espaco: string) => useTrama.getState().spaces.some((s) => s.id === espaco);
+
 /** Põe um card de mutirão no espaço. Com `trabalho`, ele já abre mostrando esse trabalho. */
 export function porMutirao(espaco: string, trabalho?: string): string {
+  if (!existe(espaco)) return SEM_LUGAR;
   gravarAbertos();
   const st = useTrama.getState(), b = st.boards[espaco] ?? { nodes: [], edges: [] }, soltos = b.nodes.filter((n) => !n.parentId);
   const x = soltos.length ? Math.max(...soltos.map((n) => n.position.x + (Number(n.width) || 300))) + 80 : 0;
@@ -40,5 +45,5 @@ export function porMutirao(espaco: string, trabalho?: string): string {
 export function irAoTrabalho(t: Trabalho): string {
   gravarAbertos();
   if (t.mutirao) return achar((n) => n.type === 'mutirao' && (n.data as { trabalho?: string }).trabalho === t.id) ?? porMutirao(t.espaco, t.id);
-  return achar((n) => n.type === 'novelo' && (n.data as { novelo?: string }).novelo === t.novelo, t.espaco) ?? `/espacos/${t.espaco}`;
+  return achar((n) => n.type === 'novelo' && (n.data as { novelo?: string }).novelo === t.novelo, t.espaco) ?? (existe(t.espaco) ? `/espacos/${t.espaco}` : SEM_LUGAR);
 }

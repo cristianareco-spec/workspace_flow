@@ -2,7 +2,7 @@
  * Chamar a turma: a pessoa diz o que quer pronto, toca em quem vai (eles pulam para cima do fio) e escolhe quanto fio
  * dar. As outras abas repetem o que já deu certo: receitas, rituais e o que já foi feito.
  */
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { notify } from '../Notice';
@@ -20,13 +20,14 @@ export type Lugar = { espaco: string; /** De onde a turma foi chamada (o quadro 
 type Aba = 'novo' | 'receitas' | 'rituais' | 'feitos';
 
 export function Chamar({ lugar, abrir, inicial }: { lugar: Lugar; abrir: (trabalho: string) => void; inicial?: string }) {
-  const [aba, setAba] = useState<Aba>('novo'), calmo = useReducedMotion();
+  // Dois cards vazios podem estar no mesmo quadro: cada um com os próprios ids.
+  const [aba, setAba] = useState<Aba>('novo'), calmo = useReducedMotion(), eu = useId();
   const trabalhos = useTrama((s) => s.trabalhos), ligados = useTrama((s) => s.rituais.filter((r) => r.espaco === lugar.espaco && r.ligado).length);
   const feitos = useMemo(() => trabalhos.filter((t) => t.mutirao && t.espaco === lugar.espaco).sort((a, b) => b.inicio - a.inicio), [trabalhos, lugar.espaco]);
   const abas: [Aba, string][] = [['novo', 'Novo'], ['receitas', 'Receitas'], ['rituais', ligados ? `Rituais (${ligados})` : 'Rituais'], ...(feitos.length ? [['feitos', 'Já feitos'] as [Aba, string]] : [])];
   return <>
     <div className="te-abas nodrag" role="tablist" aria-label="Como chamar a turma">
-      {abas.map(([k, nome]) => <button key={k} role="tab" aria-selected={aba === k} onClick={() => setAba(k)}>{aba === k && <motion.i layoutId={`te-aba-${lugar.espaco}`} transition={calmo ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }} />}<span>{nome}</span></button>)}
+      {abas.map(([k, nome]) => <button key={k} role="tab" aria-selected={aba === k} onClick={() => setAba(k)}>{aba === k && <motion.i layoutId={`te-aba-${eu}`} transition={calmo ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }} />}<span>{nome}</span></button>)}
     </div>
     {aba === 'novo' && <Novo lugar={lugar} abrir={abrir} inicial={inicial} />}
     {aba === 'receitas' && <Receitas lugar={lugar} abrir={abrir} />}
@@ -41,7 +42,7 @@ function Novo({ lugar, abrir, inicial = '' }: { lugar: Lugar; abrir: (id: string
   const novelos = useTrama((s) => s.novelos), faz = novelos.filter(podeReceber), fiscais = novelos.filter((n) => n.oficio === 'fiscal');
   const [ini] = useState(() => turmaInicial(novelos));
   const [texto, setTexto] = useState(inicial), [dentro, setDentro] = useState(ini.participantes), [lider, setLider] = useState(ini.lider), [fiscal, setFiscal] = useState(ini.fiscal), [fio, setFio] = useState(ORCAMENTO.padrao);
-  const campo = useRef<HTMLTextAreaElement>(null);
+  const campo = useRef<HTMLTextAreaElement>(null), eu = useId();
   if (!faz.length) return <SemTurma />;
   const quem = dentro.filter((id) => faz.some((n) => n.id === id)), chefe = lider && quem.includes(lider) ? lider : quem[0];
   const troca = (id: string) => setDentro((d) => (d.includes(id) ? d.filter((x) => x !== id) : [...d, id]));
@@ -53,8 +54,8 @@ function Novo({ lugar, abrir, inicial = '' }: { lugar: Lugar; abrir: (id: string
   return (
     <div className="te-novo">
       <div className="te-pergunta nodrag">
-        <label htmlFor={`te-obj-${lugar.espaco}`}>O que a turma vai fazer?</label>
-        <textarea ref={campo} id={`te-obj-${lugar.espaco}`} className="nowheel" rows={2} value={texto} maxLength={4000} placeholder="Diga como fica quando estiver pronto. Por exemplo: o lançamento de verão planejado no quadro, com datas, textos e quem faz cada parte." onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); montar(); } }} />
+        <label htmlFor={`te-obj-${eu}`}>O que a turma vai fazer?</label>
+        <textarea ref={campo} id={`te-obj-${eu}`} className="nowheel" rows={2} value={texto} maxLength={4000} placeholder="Diga como fica quando estiver pronto. Por exemplo: o lançamento de verão planejado no quadro, com datas, textos e quem faz cada parte." onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); montar(); } }} />
       </div>
       <div className="te-turma nowheel">
         <div className="te-turma-in">

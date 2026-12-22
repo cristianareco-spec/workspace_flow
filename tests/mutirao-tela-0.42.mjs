@@ -5,14 +5,10 @@
 // Uso: npx vite --port 5174 &  VITE_URL=http://localhost:5174 node tests/mutirao-tela-0.42.mjs [pasta para fotos]
 import { abrir, URL0 } from './util-mutirao.mjs';
 import { andar } from './util-quadro.mjs';
-const { p, ok, foto, ligar, roteiro, quadro, espera, chamar, raiz, filhos, chats, montar, fim } = await abrir(process.argv[2]);
+const { p, ok, foto, ligar, roteiro, quadro, espera, raiz, chats, montar, ir, tem, some, frase, fim } = await abrir(process.argv[2]);
 await montar();
 await p.evaluate(() => { const s = window.S.getState(); window.S.setState({ novelos: s.novelos.map((n) => (n.id === 'nz' ? { ...n, perm: { ...n.perm, apagar: 'perguntar' } } : n)) }); });
 
-const ir = (rota) => p.evaluate((r) => { history.pushState({}, '', r); dispatchEvent(new PopStateEvent('popstate')); }, rota);
-const tem = (s, texto) => p.waitForFunction(([s, t]) => [...document.querySelectorAll(s)].some((x) => x.getBoundingClientRect().height > 0 && (!t || new RegExp(t).test(x.textContent))), [s, texto], { timeout: 9000 }).then(() => true, () => false);
-const some = (s) => p.waitForFunction((s) => ![...document.querySelectorAll(s)].some((x) => x.getBoundingClientRect().height > 0 && getComputedStyle(x).visibility !== 'hidden'), s, { timeout: 6000 }).then(() => true, () => false);
-const frase = (t) => tem('.te-frase', t);
 const vai = (id) => p.evaluate((id) => { const e = document.querySelector('.te-el')?.closest('.react-flow__node'); return e?.getAttribute('data-id') === id || !id ? e?.getAttribute('data-id') : null; }, id);
 const longe = async () => { await andar(p, -700, -330); await andar(p, -700, -330); };
 /** Onde o aviso está. A pessoa pediu: maior, e longe do botão de fechar a janela. */
@@ -116,8 +112,8 @@ await ir('/'); await tem('.sp-card, .home, main', ''); await ir('/espacos/eq'); 
 await longe();
 ok(await tem('.ag-revisa', 'A turma deixou 3'), 'e volta quando o quadro abre de novo');
 // Apresentando para outras pessoas, nenhum aviso por cima.
-await p.getByRole('button', { name: 'Apresentar' }).click(); await p.waitForTimeout(700);
-ok(await p.evaluate(() => !document.querySelector('.presenting') || getComputedStyle(document.querySelector('.ag-ilha-lugar')).display === 'none'), 'apresentando, os avisos esperam');
+await p.getByRole('button', { name: 'Apresentar' }).click();
+ok(await tem('.presenting', '') && await some('.ag-revisa'), 'apresentando, os avisos esperam');
 await p.keyboard.press('Escape'); await p.waitForTimeout(400);
 
 /* ---------- 6. Aprovar e guardar a receita ---------- */
@@ -153,6 +149,13 @@ const id2 = await p.evaluate(() => window.S.getState().trabalhos.filter((t) => t
 ok(id2 !== id && (await chats()).length === gastos && /da feira/.test((await raiz(id2)).pedido), 'sem chamar a IA: ' + (await raiz(id2)).pedido);
 await p.locator('.te-pe').getByRole('button', { name: 'Jogar fora' }).click();
 ok(await p.waitForFunction((id) => window.T(id)?.mutirao.fase === 'fim', id2, { timeout: 8000 }).then(() => true, () => false), 'jogar fora encerra sem mexer no quadro');
+// Voltar atrás: o plano reaparece para a pessoa ver. Nada começa sem o sim dela.
+await p.locator('.te-pe').getByRole('button', { name: 'Ver o plano de novo' }).click();
+ok(await frase('O plano está pronto para você ver') && (await raiz(id2)).mutirao.fase === 'aprovar', 'ver o plano de novo devolve o plano');
+await p.waitForTimeout(700);
+ok((await chats()).length === gastos && (await raiz(id2)).mutirao.tarefas.every((t) => t.estado === 'esperando' && !t.trabalhos.length), 'e nada começou sozinho');
+await p.locator('.te-pe').getByRole('button', { name: 'Jogar fora' }).click();
+await p.waitForFunction((id) => window.T(id)?.mutirao.fase === 'fim', id2, { timeout: 8000 });
 
 /* ---------- 8. Rituais e o que já foi feito ---------- */
 await p.locator('.te-botoes').getByRole('button', { name: 'Chamar de novo' }).click();
@@ -212,9 +215,10 @@ if (await alca.count()) {
 } else ok(false, 'sem alça para mudar o tamanho');
 
 /* ---------- 11. Computador simples: sem pelúcia 3D ---------- */
+ok((await p.locator('.te-el canvas').count()) > 0, 'no modo normal, a turma é de pelúcia 3D');
 await p.evaluate(() => localStorage.setItem('trama-leve', 'sempre'));
 await p.evaluate(() => dispatchEvent(new Event('trama:gravar'))); await p.waitForTimeout(500);
 await p.goto(URL0 + '/espacos/eq'); await ligar(); await p.waitForSelector('.te-el'); await p.waitForTimeout(800);
-ok((await p.locator('.te-el canvas').count()) === 0, 'no modo leve, nada de 3D no card');
+ok((await p.locator('.te-el canvas').count()) === 0 && (await p.locator('.te-el svg.nv-av').count()) > 0, 'no modo leve, os mesmos novelos em desenho, sem 3D');
 await foto('tela-7-leve');
 await fim();

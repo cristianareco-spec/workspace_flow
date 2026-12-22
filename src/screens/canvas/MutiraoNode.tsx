@@ -24,7 +24,8 @@ import { FiosNoQuadro } from '../../components/tear/FiosNoQuadro';
 import { useTrama } from '../../data/store';
 import { desenharTear, duracao, numeroCurto, situacaoDo } from '../../data/tear';
 import { familia } from '../../data/painelNovelos';
-import { mutiroes } from '../../ai/mutirao';
+import { guardarRascunho, mutiroes, useRascunho } from '../../ai/mutirao';
+import { notify } from '../../components/Notice';
 import type { Trabalho } from '../../data/novelos';
 import { useCanvasActions } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
@@ -44,7 +45,8 @@ export const MutiraoNode = memo(function MutiraoNode({ id, data, selected }: P<{
   const etapa = boardKey.includes('~') ? boardKey.split('~')[1] : '';
   const nomeEtapa = useTrama((s) => (etapa ? String((s.boards[spaceId]?.nodes.find((x) => x.id === etapa)?.data as { title?: string })?.title ?? '') : ''));
   const lugar = useMemo<Lugar>(() => ({ espaco: spaceId, contexto: etapa ? `A turma foi chamada dentro do workspace da etapa "${nomeEtapa}" (espaco_id ${spaceId}, etapa_id ${etapa}). Trabalhe nesse workspace, a menos que o pedido diga outro lugar.` : '' }), [spaceId, etapa, nomeEtapa]);
-  const [aberta, setAberta] = useState<string>(), [guarda, setGuarda] = useState(false), [inicial, setInicial] = useState('');
+  // Voltou para um card com um pedido pela metade: a ficha dele abre de novo, do jeito que estava.
+  const [aberta, setAberta] = useState<string | undefined>(() => useRascunho.getState().de[data.trabalho ?? '']?.tarefa), [guarda, setGuarda] = useState(false), [inicial, setInicial] = useState('');
   const abrirTrabalho = (t: string) => { setInicial(''); setAberta(undefined); setGuarda(false); update(id, { trabalho: t }); };
   const outro = (objetivo = '') => { setInicial(objetivo); setAberta(undefined); setGuarda(false); update(id, { trabalho: undefined }); };
   // Já tem uma turma trabalhando neste espaço sem card: oferece mostrar aqui.
@@ -100,10 +102,16 @@ function Andamento({ raiz, aberta, setAberta, guarda, setGuarda, outro, ver, exp
     return () => window.clearTimeout(t);
   }, [m.fase]);
   // Enquanto o topo e o rodapé estão à vista, a ilha não repete o andamento, a pergunta nem a entrega (que se aprova no rodapé).
-  const topo = useRef<HTMLElement>(null), pe = useRef<HTMLDivElement>(null), leio = useViewportStore(daParaLer), pede = sit.pedidos[0]?.trabalho ?? (raiz.status === 'esperando' ? raiz.id : undefined);
-  const revisa = raiz.status === 'revisao';
-  useMostra(topo, revisa ? undefined : chaveFaz(raiz.id), leio);
-  useMostra(pe, revisa ? chaveFaz(raiz.id) : pede && chavePede(pede), leio);
+  // Com mais de uma pergunta, o rodapé conta quantas são: nenhuma delas vira aviso enquanto ele está à vista.
+  const leio = useViewportStore(daParaLer), revisa = raiz.status === 'revisao';
+  const topo = useMostra(revisa ? undefined : chaveFaz(raiz.id), leio);
+  const pe = useMostra(revisa ? chaveFaz(raiz.id) : [...sit.pedidos.map((x) => x.trabalho), ...(raiz.status === 'esperando' ? [raiz.id] : [])].map(chavePede), leio);
+  // Fechar a ficha ou trocar de tarefa guarda o que foi escrito. O que ainda não vale fica aberto, com o motivo.
+  const abrir = (id?: string) => {
+    const r = guardarRascunho(raiz.id);
+    if (r.ok && r.mudou) notify('Plano mudado.');
+    setAberta(r.ok ? id : useRascunho.getState().de[raiz.id]?.tarefa);
+  };
   const chegou = estreia || (planejava.current && m.fase !== 'planejando');
   const resto = m.orcamento ? 1 - m.usados / m.orcamento : 0, tempo = (raiz.fim ?? agora) - raiz.inicio;
   // O gasto de quem está trabalhando agora ainda não entrou na conta da raiz.
@@ -130,12 +138,12 @@ function Andamento({ raiz, aberta, setAberta, guarda, setGuarda, outro, ver, exp
         </div>
       </div>
     </header>
-    {m.tarefas.length ? <Palco raiz={raiz} trabalhos={trabalhos} novelos={novelos} sit={sit} agora={agora} aberta={aberta} abrir={(id) => setAberta(aberta === id ? undefined : id)} estreia={chegou} /> : <Montando raiz={raiz} novelos={novelos} sit={sit} />}
+    {m.tarefas.length ? <Palco raiz={raiz} trabalhos={trabalhos} novelos={novelos} sit={sit} agora={agora} aberta={aberta} abrir={(id) => abrir(aberta === id ? undefined : id)} estreia={chegou} /> : <Montando raiz={raiz} novelos={novelos} sit={sit} />}
     <AnimatePresence>
-      {tarefa && <Ficha key="ficha" raiz={raiz} tarefa={tarefa} trabalhos={trabalhos} novelos={novelos} fechar={() => setAberta(undefined)} abrir={(id) => setAberta(id)} ver={ver} />}
+      {tarefa && <Ficha key="ficha" raiz={raiz} tarefa={tarefa} trabalhos={trabalhos} novelos={novelos} fechar={() => abrir(undefined)} abrir={abrir} ver={ver} />}
       {guarda && !tarefa && <GuardarReceita key="guardar" raiz={raiz} fechar={() => setGuarda(false)} />}
     </AnimatePresence>
     </div>
-    <div className="te-pe-lugar" ref={pe}><Decisao raiz={raiz} trabalhos={todos} novelos={novelos} sit={sit} abrir={(id) => setAberta(id)} guardar={() => { setAberta(undefined); setGuarda(true); }} outro={outro} /></div>
+    <div className="te-pe-lugar" ref={pe}><Decisao raiz={raiz} trabalhos={todos} novelos={novelos} sit={sit} abrir={abrir} guardar={() => { setAberta(undefined); setGuarda(true); }} outro={outro} /></div>
   </>;
 }

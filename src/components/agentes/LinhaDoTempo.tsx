@@ -8,10 +8,12 @@ import { Icon } from '../ui';
 import { botoesDaPergunta, type Novelo, type Trabalho } from '../../data/novelos';
 import { emGrupos, linhaDoTempo, type Evento } from '../../data/painelNovelos';
 import { corDe, hora, ICONE_EVENTO, Mini, VERBO_EVENTO } from './comum';
+import { Trava } from './Trava';
 
 export function LinhaDoTempo({ trabalhos, novelos, raiz, onResponder }: {
   trabalhos: Trabalho[]; novelos: Novelo[]; raiz: string;
-  onResponder?: (trabalho: string, sim: boolean) => void;
+  /** `em`: a qual pergunta a pessoa respondeu. */
+  onResponder?: (trabalho: string, sim: boolean, em?: number) => void;
 }) {
   const ev = useMemo(() => linhaDoTempo(trabalhos, raiz), [trabalhos, raiz]);
   const faixas = useMemo(() => [...new Set(ev.map((e) => e.faixa).filter(Boolean))] as string[], [ev]);
@@ -40,10 +42,10 @@ export function LinhaDoTempo({ trabalhos, novelos, raiz, onResponder }: {
   );
 }
 
-function Linha({ e, n, faixa, faixas, ev, onResponder }: { e: Evento; n?: Novelo; faixa: number; faixas: string[]; ev: Evento[]; onResponder?: (t: string, sim: boolean) => void }) {
+function Linha({ e, n, faixa, faixas, ev, onResponder }: { e: Evento; n?: Novelo; faixa: number; faixas: string[]; ev: Evento[]; onResponder?: (t: string, sim: boolean, em?: number) => void }) {
   // Quais faixas de ajudantes estão abertas neste momento (para desenhar os trilhos ao lado).
   const abertas = faixas.map((f) => { const d = ev.filter((x) => x.faixa === f); return d.length > 0 && d[0].at <= e.at && d[d.length - 1].at >= e.at; });
-  const pergunta = e.tipo === 'pergunta' && e.id.endsWith(':pergunta');
+  const pergunta = e.tipo === 'pergunta' && e.id.endsWith(':pergunta'), bt = botoesDaPergunta(e.ferramenta);
   return (
     <li className={`ag-ev k-${e.tipo}${faixa ? ' sub' : ''}`} style={{ '--cor': corDe(n), '--faixa': faixa } as CSSProperties}>
       <span className="ag-trilhos" aria-hidden="true">
@@ -58,10 +60,10 @@ function Linha({ e, n, faixa, faixas, ev, onResponder }: { e: Evento; n?: Novelo
           {e.ferramenta && <code className="ag-chip">{e.ferramenta.replace(/_/g, ' ')}</code>}
         </p>
         {pergunta && onResponder && (
-          <div className="ag-ev-pergunta">
-            <button className="btn p s" onClick={() => onResponder(e.trabalho, true)}><Icon name="check" size={13} />{botoesDaPergunta(e.ferramenta).sim}</button>
-            <button className="btn s" onClick={() => onResponder(e.trabalho, false)}>{botoesDaPergunta(e.ferramenta).nao}</button>
-          </div>
+          <Trava chave={`${e.trabalho}:${e.em}`}><div className="ag-ev-pergunta">
+            <button className="btn p s" onClick={() => onResponder(e.trabalho, true, e.em)}><Icon name="check" size={13} />{bt.sim}</button>
+            {bt.nao && <button className="btn s" onClick={() => onResponder(e.trabalho, false, e.em)}>{bt.nao}</button>}
+          </div></Trava>
         )}
       </div>
       <time className="ag-ev-hora" dateTime={new Date(e.at).toISOString()}>{hora(e.at)}</time>

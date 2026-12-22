@@ -12,7 +12,7 @@ import { useTrama } from '../data/store';
 import { aguardarDevolver } from './assumir';
 import { ATALHOS, FERR_CAMPOS, traduzir } from '../data/atalhos';
 import { anotarLeitura, somarGasto, tokensDe, type Uso } from '../data/gasto';
-import { avisoAjudante, CONFERINDO, contratoDelegado, daCasa, decidir, desfazer, embrulharDeFora, equipeParaIA, ferramentasDe, itensDoRegistro, RISCO, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, relatorioCurto, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Decisao, type Trabalho } from '../data/novelos';
+import { avisoAjudante, CONFERINDO, contratoDelegado, daCasa, decidir, desfazer, embrulharDeFora, equipeParaIA, ferramentasDe, itensDoRegistro, RISCO, lerParecer, marcarPlano, normPlano, pedidoDoFiscal, podeDelegar, relatorioCurto, relogioDePerguntas, respondeA, trazDeFora, urlsDoTexto, MARCA_BOT, oficio, registrar, resumir, sistemaDe, type Novelo, type Passo, type Registro, type Decisao, type Trabalho } from '../data/novelos';
 import { gravarAbertos } from './live';
 import type { Board } from '../data/types';
 import { miniaturas, runTool } from './tools';
@@ -45,12 +45,15 @@ export const useFalaNovelo = create<{ fala: Record<string, string>; set: (id: st
 export const coordenador: { responder?: (id: string, sim: boolean) => boolean; parar?: (id: string) => boolean; /** A pessoa aprovou a entrega. */ aprovou?: (t: Trabalho) => void } = {};
 /** Trabalhos em que a pessoa liberou as próximas mudanças no quadro, sem perguntar uma por uma. */
 const liberados = new Set<string>();
+const nasceu = relogioDePerguntas();
 
 /**
  * Resposta da pessoa. `todas` vale só para mudanças no quadro depois de ler conteúdo de fora (têm prévia e desfazer):
- * apagar, código, abrir endereço e criar espaço continuam perguntando toda vez.
+ * apagar, código, abrir endereço e criar espaço continuam perguntando toda vez. `em` diz a qual pergunta ela responde:
+ * se essa já não está aberta (clique duplo, tela que ainda não mudou), nada acontece.
  */
-export function responder(trabalhoId: string, sim: boolean, todas = false) {
+export function responder(trabalhoId: string, sim: boolean, todas = false, em?: number) {
+  if (!respondeA(atual(trabalhoId), em)) return;
   if (coordenador.responder?.(trabalhoId, sim)) return;
   if (sim && todas) liberados.add(trabalhoId);
   esperas.get(trabalhoId)?.(sim);
@@ -164,7 +167,7 @@ async function perguntar(c: Ctx, motivo: string, ferramenta: string, det: string
   if (c.acabou || parar.has(c.t.id)) return false;
   // "Permitir o resto" pode ter sido dito na pergunta anterior, enquanto esta esperava.
   if (risco === 'escrita' && ferramenta !== 'editar_espaco' && liberados.has(c.t.id)) return true;
-  c.t = { ...passo(c.t, { tipo: 'perguntou', texto: motivo, ferramenta }), status: 'esperando', pergunta: { texto: motivo, ferramenta, detalhe: det } };
+  c.t = { ...passo(c.t, { tipo: 'perguntou', texto: motivo, ferramenta }), status: 'esperando', pergunta: { texto: motivo, ferramenta, detalhe: det, em: nasceu(Date.now()) } };
   salvar(c.t);
   const sim = await new Promise<boolean>((res) => esperas.set(c.t.id, res));
   if (c.acabou) return false; // o trabalho terminou com a pergunta aberta: não volta a andar
@@ -400,7 +403,9 @@ export async function executar(t0: Trabalho, contexto?: string, op: Opcoes = {})
     for (const f of familia(c.t.id)) if (f.status === 'rodando' || f.status === 'esperando') pararUm(f.id);
     const mudou = Object.keys(c.reg).length > 0 || familia(c.t.id).some((x) => !x.fiscal && Object.keys(x.reg).length > 0);
     const s2 = status === 'concluido' && mudou ? 'revisao' : status === 'parado' && mudou ? 'revisao' : status === 'falhou' && mudou ? 'revisao' : status;
-    c.t = { ...c.t, reg: c.reg, status: s2, fim: Date.now(), ...(resposta != null ? { resposta } : {}) };
+    // Deixou mudanças, então vai para revisão; como acabou de verdade fica guardado, para o aviso não dizer que deu certo.
+    const acabou = s2 !== 'revisao' ? undefined : status === 'parado' || status === 'falhou' ? status : c.encerrou ? 'limite' as const : undefined;
+    c.t = { ...c.t, reg: c.reg, status: s2, fim: Date.now(), ...(resposta != null ? { resposta } : {}), ...(acabou ? { acabou } : {}) };
     delete c.t.pergunta;
     salvar(c.t);
     c.acabou = true;
