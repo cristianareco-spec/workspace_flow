@@ -1,6 +1,6 @@
 // Frota (0.41): o motor com Git de verdade, terminal de verdade e um agente de mentira que fala como o Claude Code
 // (gancho HTTP) e como o Codex (gancho por comando, passando pelo electron/frota-sinal.cjs).
-// Uso: node tests/frota-motor-0.41.cjs [parte]   (sem parte roda tudo; partes: basico, permissao, juntar, conflito, trocado, aninhado, cuidados, resto)
+// Uso: node tests/frota-motor-0.41.cjs [parte]   (sem parte roda tudo; partes: basico, permissao, juntar, conflito, trocado, aninhado, cuidados, passos, resto)
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const pty = require('@lydell/node-pty');
@@ -184,6 +184,25 @@ const PARTES = {
     // o agente já tinha colocado o ponteiro no índice
     const cc = m.copia(c.id); armar(path.join(cc, 'outra')); g(cc, 'add', 'outra'); fs.rmSync(filtro, { force: true });
     await falha(m.f.juntar(c.id), /outra.*histórico próprio/, 'ponteiro já no índice'); ok(!fs.existsSync(filtro), 'nem com o ponteiro no índice');
+    m.f.fechar();
+  },
+  /** Os passos reais do agente e a cópia aberta pelos cards do trama. */
+  async passos() {
+    const root = projetoNovo(), m = motor();
+    const a = await m.f.criar({ root, pedido: 'Campo\nler preco.txt\nler package.json\nescrever preco.txt um|A|tres\nfalhar npm test\nescrever preco.txt um|B|tres\npassar npm test\ncomando git push', agente: 'claude' });
+    const p = await m.ate(a.id, (t) => t.permissao, 'pede para enviar'); m.f.responder(a.id, p.permissao.id, 'nao');
+    const t = await m.ate(a.id, (x) => parado(x) && x.mudou.arquivos === 1, 'termina'), l = t.passos ?? [];
+    ok(l.map((x) => x.tipo + (x.ok === false ? '!' : x.ok ? '+' : '')).join(' ') === 'voce leu+ editou+ conferiu! editou+ conferiu+ rodou terminou', 'passos: ' + JSON.stringify(l));
+    ok(l[1].vezes === 2 && /1 teste falhou/.test(l[3].erro) && l.at(-2).negado === true && l.every((x) => !('id' in x)), 'leituras juntas, erro guardado, negado marcado');
+    // a cópia abre pelo apelido, e a pessoa mexe nela sem o projeto mudar
+    const c = m.f.copiaAberta(a.id); fs.writeFileSync(path.join(c, 'meu.txt'), 'x\n'); m.f.tocou(a.id);
+    await m.ate(a.id, (x) => x.mudou.arquivos === 2, 'edição da pessoa entra na conta'); ok(!fs.existsSync(path.join(root, 'meu.txt')), 'o projeto continua igual');
+    // mesmo número de linhas, conteúdo outro: o retrato muda
+    const r1 = await m.f.retrato(a.id), v1 = m.t(a.id); fs.writeFileSync(path.join(c, 'meu.txt'), 'y\n'); const r2 = await m.f.retrato(a.id);
+    ok(r1 && r1 === v1.retrato && r2 !== r1 && r2 === await m.f.retrato(a.id) && m.t(a.id).retrato === r2 && m.t(a.id).mudou.mais === v1.mudou.mais, 'retrato troca com o conteúdo');
+    ok((await m.f.diff(a.id, 'meu.txt')).includes('+y'), 'diff depois da mudança');
+    ok((await m.f.juntar(a.id)).ok && fs.existsSync(path.join(root, 'meu.txt')), 'entra junto');
+    await falha(Promise.resolve().then(() => m.f.copiaAberta(a.id)), /já está no projeto/, 'cópia juntada não abre');
     m.f.fechar();
   },
   async cuidados() {

@@ -1,5 +1,5 @@
 /** Um cartão do quadro da frota: quem faz, em que pé está e, se precisar da pessoa, a decisão ali mesmo. */
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { TarefaFrota } from '../../platform';
 import { situacao, tempoCurto, type Situacao } from '../../data/frota';
 import { Icon } from '../ui';
@@ -21,17 +21,22 @@ function Pedido({ t, p }: { t: TarefaFrota; p: NonNullable<TarefaFrota['permissa
   // o pedido seguinte entra no mesmo lugar: um clique duplo não pode aprovar o que a pessoa ainda não leu
   const [indo, setIndo] = useState(true);
   useEffect(() => { const h = window.setTimeout(() => setIndo(false), 500); return () => window.clearTimeout(h); }, []);
+  // comando maior que a caixa: "Permitir" só libera depois de a pessoa chegar ao fim dele
+  const caixa = useRef<HTMLElement>(null), [lido, setLido] = useState(false);
+  const visto = () => { const c = caixa.current; if (c && c.scrollTop + c.clientHeight >= c.scrollHeight - 6) setLido(true); };
+  useLayoutEffect(visto, []);
   const ir = async (r: 'sim' | 'nao' | 'sempre') => { setIndo(true); await responder(t, r); setIndo(false); };
   return (
     <div className={`fr-perm${p.perigo ? ' perigo' : ''}`} onClick={(e) => e.stopPropagation()}>
-      <code>{p.texto}</code>
+      <code className="nowheel nodrag nopan" tabIndex={-1} ref={caixa} onScroll={visto}>{p.texto}</code>
+      {!lido && <button className="btn sm g fr-mais-texto" onClick={() => caixa.current?.scrollBy({ top: 110, behavior: 'smooth' })}><Icon name="chev-d" size={12} />Tem mais texto. Leia até o fim para permitir.</button>}
       {p.motivo && <p>{p.motivo}</p>}
       {p.perigo && <p className="fr-risco"><Icon name="alert" size={14} />{p.perigo}</p>}
       {p.cortado && <p className="fr-risco"><Icon name="alert" size={14} />Este pedido é grande demais para mostrar inteiro. Negue e peça para o agente dividir.</p>}
       <div className="fr-botoes">
-        <button className={`btn sm${p.perigo ? '' : ' p'}`} disabled={indo || t.exemplo || p.cortado} onClick={() => void ir('sim')}>Permitir</button>
+        <button className={`btn sm${p.perigo ? '' : ' p'}`} disabled={indo || t.exemplo || p.cortado || !lido} onClick={() => void ir('sim')}>Permitir</button>
         <button className="btn sm" disabled={indo || t.exemplo} onClick={() => void ir('nao')}>Negar</button>
-        {p.sempre && <button className="btn sm g fr-sempre" disabled={indo || t.exemplo} onClick={() => void ir('sempre')} title="Libera este mesmo comando até o fim da tarefa">Sempre nesta tarefa</button>}
+        {p.sempre && <button className="btn sm g fr-sempre" disabled={indo || t.exemplo || !lido} onClick={() => void ir('sempre')} title="Libera este mesmo comando até o fim da tarefa">Sempre nesta tarefa</button>}
       </div>
     </div>
   );

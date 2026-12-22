@@ -115,8 +115,9 @@ ok(ap.length === 80 && ap.filter((x) => Object.keys(x.reg).length).length === 12
   ok(decidir(z, F, 'ler_tela', { id: 'n1', espaco_id: 'e1' }, 'e1').acao === 'perguntar', 'depois de ler de fora, ler tela pede confirmação');
   // Frota (0.41): novelo com "Ler código" acompanha os agentes, mas não começa, não permite, não junta e não dá parecer.
   { const f = aplicarPoderes(criarDoZero('fr', 1), ['lercodigo']), est = { passos: 1, tokens: 1, leuDeFora: false };
-    for (const t of ['ver_frota', 'ler_mudancas_frota']) { ok(decidir(f, est, t, { tarefa: 'x' }, 'e1').acao === 'rodar', 'novelo lê a frota: ' + t); ok(trazDeFora(t), 'texto de outro agente é conteúdo de fora: ' + t); ok(decidir(criarDoZero('nu', 1), est, t, {}, 'e1').acao === 'negar', 'sem o poder, nem vê: ' + t); }
-    for (const t of ['dar_parecer_frota', 'propor_tarefa_frota', 'juntar_frota']) ok(decidir(f, est, t, {}, 'e1').acao === 'negar', 'novelo não faz: ' + t); }
+    for (const t of ['ver_frota', 'ler_mudancas_frota']) { ok(decidir({ ...f, espacos: ['*'] }, est, t, { tarefa: 'x' }, 'e1').acao === 'rodar', 'novelo de todo o trama lê a frota: ' + t); ok(decidir(f, est, t, { tarefa: 'x' }, 'e1').acao === 'perguntar', 'quem trabalha em alguns espaços pede antes: ' + t); ok(trazDeFora(t), 'texto de outro agente é conteúdo de fora: ' + t); ok(decidir(criarDoZero('nu', 1), est, t, {}, 'e1').acao === 'negar', 'sem o poder, nem vê: ' + t); }
+    for (const t of ['dar_parecer_frota', 'propor_tarefa_frota', 'juntar_frota']) ok(decidir(f, est, t, {}, 'e1').acao === 'negar', 'novelo não faz: ' + t);
+    ok(OFICIOS.find((x) => x.id === 'mestre').ferramentas.includes('ver_frota'), 'o Mestre de obras acompanha a frota'); }
   ok(trazDeFora('ler_material') && trazDeFora('ler_tela') && !trazDeFora('ler_quadro') && !trazDeFora('constructor'), 'material enviado conta como conteúdo de fora');
   // Desfazer não leva junto o que a pessoa pôs dentro de algo que o novelo criou.
   const fase = { id: 'f', type: 'pipe', position: { x: 0, y: 0 }, data: {} };

@@ -73,7 +73,16 @@ type Item = { id: string; h: number; t?: TarefaFrota; p?: PropostaFrota };
 type Arq = { id: string; a: ArquivoFrota; donas: TarefaFrota[]; daqui: TarefaFrota[]; agora: string[]; resto?: number; alvo: number; h: number };
 const pilha = (l: { h: number }[], vao: number) => l.reduce((s, x) => s + x.h + vao, l.length ? -vao : 0);
 
-export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movidos }: { propostas: PropostaFrota[]; agora: number; alturas: Map<string, number>; movidos: Record<string, XY> }): { nos: NoTeia[]; fios: Fio[] } {
+/**
+ * Onde cada cartão ficou da última vez: lado, ordem e vaga. Quem já está na tela não troca de lugar porque outro
+ * mudou de estado, e o botão que a pessoa vai apertar não sai debaixo do cursor.
+ */
+export type Lugares = { itens: Record<string, { lado: Lado; n: number; vaga: number }>; comeco: Record<string, { y: number; quem: string }> };
+export const SEM_LUGARES: Lugares = { itens: {}, comeco: {} };
+
+export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movidos, lugares = SEM_LUGARES }: { propostas: PropostaFrota[]; agora: number; alturas: Map<string, number>; movidos: Record<string, XY>; lugares?: Lugares }): { nos: NoTeia[]; fios: Fio[]; lugares: Lugares } {
+  const novos: Lugares = { itens: {}, comeco: {} };
+  let ultimo = Math.max(0, ...Object.values(lugares.itens).map((x) => x.n));
   const nos: NoTeia[] = [], fios: Fio[] = [], brigas = disputas(l);
   const roots = [...new Set([...[...l].sort((a, b) => a.criada - b.criada).map((t) => t.raiz), ...propostas.map((p) => p.root)])];
   const alt = (id: string, p: number) => alturas.get(id) ?? p;
@@ -90,19 +99,35 @@ export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movido
     const blocos: Item[][] = [...juntas(abertas, brigas).map((g) => g.map(deTarefa)), ...props.map((p) => [{ id: `i:${p.id}`, h: alt(`i:${p.id}`, 150), p }]), ...prontas.slice(0, PRONTAS).map((t) => [deTarefa(t)])];
     const lados: Record<Lado, Item[]> = { d: [], e: [] };
     const dois = blocos.flat().length > 2;
-    for (const b of blocos) lados[dois && lados.d.length > lados.e.length ? 'e' : 'd'].push(...b);
+    // primeiro quem já tem lugar; os novos entram onde há menos gente, ou do lado de quem disputa arquivo com eles
+    for (const x of blocos.flat()) { const de = lugares.itens[x.id]; if (de) { novos.itens[x.id] = { ...de }; lados[de.lado].push(x); } }
+    for (const b of blocos) {
+      const chegou = b.filter((x) => !lugares.itens[x.id]); if (!chegou.length) continue;
+      const lado = b.map((x) => lugares.itens[x.id]?.lado).find(Boolean) ?? (dois && lados.d.length > lados.e.length ? 'e' : 'd');
+      for (const x of chegou) { novos.itens[x.id] = { lado, n: ++ultimo, vaga: 0 }; lados[lado].push(x); }
+    }
+    for (const lado of ['d', 'e'] as Lado[]) {
+      lados[lado].sort((a, b) => novos.itens[a.id].n - novos.itens[b.id].n);
+      // com alguém esperando a decisão da pessoa deste lado, as vagas não encolhem: os de baixo não sobem
+      const espera = lados[lado].some((x) => x.t?.permissao);
+      for (const x of lados[lado]) { const g = novos.itens[x.id]; g.vaga = espera ? Math.max(g.vaga, x.h) : x.h; }
+    }
 
-    const altura = alt(idR, 132), alto = Math.max(altura, pilha(lados.d, VAO_Y), pilha(lados.e, VAO_Y));
+    const pilhaDe = (v: Item[]) => pilha(v.map((x) => ({ h: novos.itens[x.id].vaga })), VAO_Y);
+    const altura = alt(idR, 132), alto = Math.max(altura, pilhaDe(lados.d), pilhaDe(lados.e));
     let fim = topo + alto;
     for (const lado of ['d', 'e'] as Lado[]) {
       const centro = new Map<string, number>();
-      let y = topo + (alto - pilha(lados[lado], VAO_Y)) / 2;
+      // o começo da coluna só muda quando alguém entra ou sai dela
+      const quem = lados[lado].map((x) => x.id).join(), c = `${root}|${lado}`, antes = lugares.comeco[c];
+      let y = topo + (antes?.quem === quem ? antes.y : (alto - pilhaDe(lados[lado])) / 2);
+      novos.comeco[c] = { y: y - topo, quem };
       for (const x of lados[lado]) {
         centro.set(x.id, (movidos[x.id]?.y ?? y) + x.h / 2);
         const position = { x: X[lado].tarefa, y };
         if (x.t) por({ id: x.id, type: 'tarefa', position, data: { altura: x.h, t: x.t } }); else por({ id: x.id, type: 'proposta', position, data: { altura: x.h, p: x.p! } });
         ligar(idR, x.id, lado, x.t ? jeitoDe(x.t, agora) : { jeito: 'proposta' });
-        y += x.h + VAO_Y;
+        y += novos.itens[x.id].vaga + VAO_Y;
       }
       const arqs = arquivosDe(lados[lado].flatMap((x) => (x.t && !x.t.juntada ? [x.t] : [])), root, brigas, centro, alt);
       let livre = topo;
@@ -120,7 +145,7 @@ export function montarTeia(l: TarefaFrota[], { propostas, agora, alturas, movido
     por({ id: idR, type: 'projeto', position: { x: 0, y: topo + (alto - altura) / 2 }, data: { altura, root, nome: todas[0]?.projeto ?? (props[0]?.projeto || 'Projeto a escolher'), ramo: todas[0]?.base ?? '', prontas: prontas.length, trabalhando: sit.filter((s) => !s.precisa).length, esperando: sit.filter((s) => s.precisa).length } });
     topo = fim + VAO_GRUPO;
   }
-  return { nos, fios };
+  return { nos, fios, lugares: novos };
 }
 
 /** Os arquivos de um lado da teia: os disputados e o que está sendo editado sempre; dos outros, os que mais mudaram. */

@@ -1,6 +1,7 @@
 /** Barra de comando do Workspace: escreve o que quer e começa ali mesmo, ou pede para a IA dividir em tarefas. */
 import { useEffect, useRef, useState } from 'react';
 import type { TarefaFrota } from '../../platform';
+import { nomesDeProjeto } from '../../data/frota';
 import { frotaReal } from '../../data/frotaStore';
 import { AGENTES } from '../../screens/canvas/agentesInfo';
 import { useChatUI } from '../ChatDock';
@@ -17,7 +18,7 @@ export function Comando({ lista, projeto, onAjustar, onCriada }: { lista: Tarefa
   const [root, setRoot] = useState(projeto || ultimo());
   const [indo, setIndo] = useState(false);
   const campo = useRef<HTMLTextAreaElement>(null);
-  const projetos = [...new Map(lista.map((t) => [t.raiz, t.projeto])).entries()];
+  const projetos = nomesDeProjeto([...new Map(lista.map((t) => [t.raiz, t.projeto])).entries()]);
   const certo = projetos.some(([r]) => r === root) ? root : projetos[0]?.[0] ?? '';
   useEffect(() => { if (projeto) setRoot(projeto); }, [projeto]);
   useEffect(() => { const c = campo.current; if (c) { c.style.height = 'auto'; c.style.height = `${Math.min(c.scrollHeight, 132)}px`; } }, [texto]);
@@ -28,7 +29,8 @@ export function Comando({ lista, projeto, onAjustar, onCriada }: { lista: Tarefa
     setIndo(true);
     const id = await comecar({ root: certo, pedido: x, agente });
     setIndo(false);
-    if (id) { setTexto(''); onCriada(id); }
+    // o que foi escrito enquanto a cópia era feita continua no campo
+    if (id) { setTexto((y) => (y.trim() === x ? '' : y)); onCriada(id); }
   };
   const dividir = () => {
     if (!x) return;

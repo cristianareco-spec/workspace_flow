@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { desktop, type ProjetoFrota } from '../../platform';
 import { AGENTES, ESFORCOS, MODELOS } from '../../screens/canvas/agentesInfo';
 import { fraseDoErro } from '../../data/voz';
+import { nomesDeProjeto } from '../../data/frota';
 import { useFrota } from '../../data/frotaStore';
 import { Icon } from '../ui';
 import { MotorLogo } from '../NoveloUI';
@@ -15,7 +16,7 @@ type Agente = 'claude' | 'codex';
 
 export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho; onFechar: () => void; onCriada: (id: string) => void }) {
   const lista = useFrota((s) => s.lista);
-  const [root, setRoot] = useState(inicial.root || lista[0]?.raiz || ultimo());
+  const [root, setRoot] = useState(inicial.root || (inicial.escolher ? '' : lista[0]?.raiz || ultimo()));
   const [proj, setProj] = useState<ProjetoFrota | null>(null);
   const [pedido, setPedido] = useState(inicial.pedido);
   const [agente, setAgente] = useState<Agente>(inicial.agente);
@@ -25,7 +26,7 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
   const [indo, setIndo] = useState('');
   const [erro, setErro] = useState('');
   const campo = useRef<HTMLTextAreaElement>(null);
-  const conhecidos = [...new Map(lista.map((t) => [t.raiz, t.projeto])).entries()];
+  const conhecidos = nomesDeProjeto([...new Map(lista.map((t) => [t.raiz, t.projeto])).entries()]);
 
   const ler = useCallback(async (r: string) => {
     if (!r) return;
@@ -63,6 +64,7 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
             <div className="fr-linha">
               {conhecidos.length > 1 ? (
                 <select className="field" aria-label="Projeto" value={root} onChange={(e) => void ler(e.target.value)}>
+                  {!root && <option value="">Escolha o projeto</option>}
                   {!conhecidos.some(([r]) => r === root) && root && <option value={root}>{proj?.nome ?? root}</option>}
                   {conhecidos.map(([r, n]) => <option key={r} value={r}>{n}</option>)}
                 </select>

@@ -34,7 +34,7 @@ try {
   ok(v.tarefas?.length === 3 && v.arquivos_disputados?.[0].arquivo === 'src/ui/Campo.tsx' && !JSON.stringify(v).includes(proj), 'IA vê a frota sem caminhos do computador ' + JSON.stringify(v).slice(0, 200));
   await app.evaluate(() => { globalThis.__d.msgs.length = 0; globalThis.__d.resposta = 1; }); const l = await ia('ler_mudancas_frota', { tarefa: id('Busca') }); ok(l.mudancas?.length === 2 && /\+c/.test(l.mudancas.map((x) => x.texto).join()), 'lê as mudanças ' + JSON.stringify(l).slice(0, 300)); ok((await msgs()).join() === 'Deixar a IA ler este projeto?', 'pediu a permissão de leitura'); await app.evaluate(() => { globalThis.__d.resposta = 0; });
   await no('Busca por nome').getByText('IA conferindo…').waitFor();
-  const rel = await ia('ler_mudancas_frota', { tarefa: id('Relatório') }); ok(rel.nao_lidos?.includes('.env') && !JSON.stringify(rel.mudancas).includes('SENHA'), 'arquivo de chaves não vai para a IA');
+  const rel = await ia('ler_mudancas_frota', { tarefa: id('Relatório') }); ok(rel.chaves?.includes('.env') && !JSON.stringify(rel.mudancas).includes('SENHA'), 'arquivo de chaves não vai para a IA');
   ok(/trabalhando/.test((await ia('dar_parecer_frota', { tarefa: id('Relatório'), veredito: 'aprovado', resumo: 'ok' })).erro), 'sem parecer no meio do trabalho');
   await ia('dar_parecer_frota', { tarefa: id('Busca'), veredito: 'ajustar', resumo: 'A busca funciona. Falta avisar quando não acha ninguém.', pontos: ['Sem resultado, a lista fica em branco.'], recado: 'escrever src/clientes/Vazio.tsx z' });
   await no('Busca por nome').getByText('IA pede um ajuste').waitFor(); await foto('ws-parecer');

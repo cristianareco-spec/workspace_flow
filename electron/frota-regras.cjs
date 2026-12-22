@@ -131,6 +131,44 @@ const FALHAS = {
   server_error: 'O serviço da IA está instável.',
 };
 
+/* ---------- passos: o que o agente fez de verdade ---------- */
+const MAX_PASSOS = 80;
+const tipoPasso = (f, input) => (TERMINAL.test(f) ? (ehConferencia(input?.command) ? 'conferiu' : 'rodou') : EDITA.test(f) ? 'editou' : f === 'Read' ? 'leu' : /^(?:Grep|Glob|LS)$/.test(f) ? 'procurou' : /^Web/.test(f) ? 'web' : /^(?:Task|Agent)$/.test(f) ? 'ajudante' : 'usou');
+function alvoPasso(f, input, copia) {
+  if (TERMINAL.test(f)) return curto(input?.command, 160);
+  const arq = input?.file_path ?? input?.notebook_path ?? (EDITA.test(f) || f === 'Read' ? input?.path : '');
+  if (arq) return arquivoCurto(arq, copia);
+  return curto(input?.pattern ?? input?.query ?? input?.url ?? input?.description ?? (/^mcp__/.test(f) ? String(f).slice(5).replace(/__/g, ' ') : ''), 120);
+}
+/** Passo novo no fim da fila. Leituras seguidas, e edições seguidas do mesmo arquivo, viram um passo só. */
+function novoPasso(t, p) {
+  const l = t.passos ?? [], u = l.at(-1);
+  if (u && u.tipo === p.tipo && u.ok !== false && !u.pediu && (/^(?:leu|procurou|web)$/.test(p.tipo) || (p.tipo === 'editou' && u.alvo === p.alvo))) {
+    const { fim: _f, ok: _o, ...r } = u;
+    return { ...t, passos: [...l.slice(0, -1), { ...r, alvo: p.alvo || u.alvo, vezes: (u.vezes || 1) + 1, ...(p.id ? { id: p.id } : {}) }] };
+  }
+  return { ...t, passos: [...l, { n: (u?.n ?? 0) + 1, ...p }].slice(-MAX_PASSOS) };
+}
+/** Muda o passo mais novo que combina (o resultado de uma ferramenta pode chegar depois do começo de outra). */
+function mudarPasso(t, combina, muda) {
+  const l = t.passos ?? [], i = l.findLastIndex(combina);
+  return i < 0 ? t : { ...t, passos: l.map((p, k) => (k === i ? { ...p, ...muda } : p)) };
+}
+const combinaCom = (d, copia) => (d.tool_use_id ? (p) => p.id === d.tool_use_id : (p) => p.ok === undefined && p.tipo === tipoPasso(d.tool_name, d.tool_input) && p.alvo === alvoPasso(d.tool_name, d.tool_input, copia));
+function passosDe(t, evento, d, agora) {
+  if (PERGUNTA.test(d.tool_name)) return t;
+  switch (evento) {
+    case 'UserPromptSubmit': return novoPasso(t, { tipo: 'voce', alvo: '', em: agora });
+    case 'PreToolUse': return novoPasso(t, { tipo: tipoPasso(d.tool_name, d.tool_input), alvo: alvoPasso(d.tool_name, d.tool_input, t.copia), em: agora, ...(typeof d.tool_use_id === 'string' ? { id: d.tool_use_id.slice(0, 64) } : {}) });
+    case 'PermissionRequest': return mudarPasso(t, combinaCom({ ...d, tool_use_id: '' }, t.copia), { pediu: true });
+    case 'PostToolUse': return mudarPasso(t, combinaCom(d, t.copia), { ok: true, fim: agora });
+    case 'PostToolUseFailure': return mudarPasso(t, combinaCom(d, t.copia), { ok: false, fim: agora, erro: String(d.error ?? '').trim().slice(0, 1200) });
+    case 'Stop': return novoPasso(t, { tipo: 'terminou', alvo: '', em: agora });
+    case 'StopFailure': return novoPasso(t, { tipo: 'falhou', alvo: FALHAS[d.error] || 'A IA parou por um erro.', em: agora });
+    default: return t;
+  }
+}
+
 /* ---------- sinais viram fatos ---------- */
 const mudar = (t, atividade, agora) => (t.atividade === atividade ? t : { ...t, atividade, desde: agora });
 /** A pessoa respondeu (aqui ou no terminal): volta para onde estava. */
@@ -144,7 +182,7 @@ function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
   const d = dados && typeof dados === 'object' ? dados : {};
   const CONHECIDOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'SessionEnd'];
   if (!CONHECIDOS.includes(evento)) return t0;
-  let t = { ...t0, ultimoSinal: agora };
+  let t = { ...passosDe(t0, evento, d, agora), ultimoSinal: agora };
   delete t.confianca;
   if (typeof d.session_id === 'string' && ID_SESSAO.test(d.session_id)) t.sessaoId = d.session_id;
   switch (evento) {
@@ -194,7 +232,7 @@ function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
 function fechou(t, codigo, agora = Date.now()) {
   const { permissao: _p, antes: _a, fazendo: _z, pergunta: _q, confianca: _c, ...r } = t;
   const fim = { ...r, viva: false, ...(codigo == null ? {} : { codigo }) };
-  return t.atividade === 'parado' || t.atividade === 'falhou' ? fim : mudar(fim, 'saiu', agora);
+  return t.atividade === 'parado' || t.atividade === 'falhou' ? fim : mudar(novoPasso(fim, { tipo: 'caiu', alvo: '', em: agora }), 'saiu', agora);
 }
 
 /** Texto da tela sem cores nem espaços: os programas posicionam as palavras com códigos de cursor. */
@@ -224,4 +262,4 @@ function programaDireto(agente, file, { win, existe, node }) {
   return js && node ? { file: node, antes: [js] } : null;
 }
 
-module.exports = { AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, perguntaConfianca, promptRecado, programaDireto, SEGREDO, curto };
+module.exports = { MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, perguntaConfianca, promptRecado, programaDireto, SEGREDO, curto };

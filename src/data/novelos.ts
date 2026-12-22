@@ -93,7 +93,7 @@ export const OFICIOS: Oficio[] = [
   },
   {
     id: 'mestre', nome: 'Mestre de obras', faz: 'Modo dev: lê o projeto, planeja a obra e coordena os cards de código.', pronto: true,
-    ferramentas: [...BASE, 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'criar_elementos', 'editar_elementos', 'ligar_elementos', 'organizar', 'registrar_investigacao', 'editar_codigo', 'rodar_projeto', 'excluir_elementos', ...FORA],
+    ferramentas: [...BASE, 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ver_frota', 'ler_mudancas_frota', 'criar_elementos', 'editar_elementos', 'ligar_elementos', 'organizar', 'registrar_investigacao', 'editar_codigo', 'rodar_projeto', 'excluir_elementos', ...FORA],
     avatar: av({ pelo: 'laranja', comprimento: 1, olhos: 'sono', acessorio: 'capacete', topete: 'franja', bochecha: false, forma: 'almofada', sobrancelha: 'grossa' }),
     sistema: 'Você é engenheiro de software sênior. Leia o projeto antes de propor qualquer coisa, desenhe o plano em cards ligados e só edite código quando a pessoa pedir; cada edição de código é confirmada por ela.',
     exemplos: ['Leia o projeto e desenhe a arquitetura no quadro', 'Planeje em cards a correção do bug descrito na nota selecionada'],
@@ -355,6 +355,8 @@ export function decidir(n: Novelo, est: EstadoTrabalho, ferramenta: string, args
     if (est.leuDeFora && !(url && (est.urlsLivres ?? []).includes(url))) return { acao: 'perguntar', motivo: `${n.nome} já leu conteúdo de fora neste trabalho e quer abrir ${url || 'outra tela'}. Confirme se foi você quem pediu.`, risco };
     return { acao: 'rodar', motivo: '', risco };
   }
+  // a Frota mostra os projetos todos: quem só trabalha em alguns espaços pede antes
+  if (!tudo && /_frota$/.test(ferramenta)) return { acao: 'perguntar', motivo: `${n.nome} quer ver a Frota, que mostra as tarefas de todos os seus projetos.`, risco };
   if (risco === 'leitura') return { acao: 'rodar', motivo: '', risco };
   // Passar trabalho depois de ler algo de fora pode ser a página mandando: pergunta.
   if (risco === 'equipe') return est.leuDeFora ? { acao: 'perguntar', motivo: `${n.nome} leu conteúdo de fora e quer passar um trabalho para outro ${MARCA_BOT.um}.`, risco } : { acao: 'rodar', motivo: '', risco };

@@ -185,6 +185,8 @@ type Bridge = {
     parar: (id: string) => Promise<TarefaFrota>;
     responder: (id: string, pedido: string, r: 'sim' | 'nao' | 'sempre') => Promise<void>;
     arquivos: (id: string) => Promise<ArquivoFrota[]>;
+    /** Impressão dos arquivos mudados neste instante. */
+    retrato: (id: string) => Promise<string>;
     diff: (id: string, arquivo: string) => Promise<string>;
     /** Junta ao projeto (pergunta antes). ok=false sem conflito = a pessoa cancelou. */
     juntar: (id: string) => Promise<{ ok: boolean; conflito?: string[]; sobrou?: string }>;
@@ -298,8 +300,18 @@ export interface TarefaFrota {
   /** Arquivos mudados, contados a cada sinal do agente. */
   arquivos?: ArquivoFrota[];
   conflito?: string[]; juntada?: { em: number; commit: string };
+  /** O que o agente fez de verdade, na ordem (os últimos 80). */
+  passos?: PassoFrota[];
+  /** Impressão dos arquivos mudados: troca quando qualquer um deles muda. */
+  retrato?: string;
   /** Só na demonstração da versão web. */
   exemplo?: boolean;
+}
+export type TipoPasso = 'voce' | 'leu' | 'procurou' | 'editou' | 'rodou' | 'conferiu' | 'web' | 'ajudante' | 'usou' | 'terminou' | 'falhou' | 'caiu';
+export interface PassoFrota {
+  n: number; tipo: TipoPasso; alvo: string; em: number; fim?: number; vezes?: number;
+  /** true deu certo, false falhou; sem valor = ainda rodando, ou o programa não contou. */
+  ok?: boolean; erro?: string; pediu?: boolean; negado?: boolean;
 }
 export interface ArquivoFrota { arquivo: string; mais: number; menos: number; novo: boolean }
 export interface ProjetoFrota { root: string; nome: string; ramo: string; semGravar: number; pronto: boolean }

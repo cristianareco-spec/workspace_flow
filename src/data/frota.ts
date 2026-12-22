@@ -100,3 +100,15 @@ export function exemplosFrota(agora = Date.now()): TarefaFrota[] {
     { ...b, id: 'ex5', titulo: 'Cor da marca nos botões', pedido: 'Use a cor da marca nos botões.', agente: 'claude', ramo: 'trama/cor-da-marca-ex5', viva: false, criada: agora - 95 * m, atividade: 'parado', desde: agora - 70 * m, turnos: 1, mudou: { arquivos: 5, mais: 32, menos: 30 }, juntada: { em: agora - 60 * m, commit: 'a1b2c3d' } },
   ];
 }
+
+/** Nome de cada projeto para escolher numa lista: com nomes iguais, a pasta de cima entra junto ("clientes/loja"). */
+export function nomesDeProjeto(l: [raiz: string, nome: string][]): [raiz: string, nome: string][] {
+  const partes = (r: string) => r.split(/[\\/]+/).filter(Boolean);
+  return l.map(([r, n]) => {
+    const iguais = l.filter(([x, y]) => x !== r && y.toLocaleLowerCase('pt-BR') === n.toLocaleLowerCase('pt-BR'));
+    if (!iguais.length) return [r, n];
+    const p = partes(r); let k = 2;
+    while (k < p.length && iguais.some(([x]) => partes(x).slice(-k).join('/') === p.slice(-k).join('/'))) k++;
+    return [r, p.slice(-k).join('/') || n];
+  });
+}

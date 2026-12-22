@@ -5,7 +5,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Background, BackgroundVariant, ConnectionMode, Handle, Position, ReactFlow, ReactFlowProvider, getBezierPath, useReactFlow, useViewportStore, type EdgeProps, type NodeChange, type NodeProps, type OnNodesChange } from '@xyflow/react';
 import type { TarefaFrota } from '../../platform';
-import { montarTeia, type DadosFio, type NoTeia, type XY } from '../../data/frotaTeia';
+import { montarTeia, SEM_LUGARES, type DadosFio, type NoTeia, type XY } from '../../data/frotaTeia';
 import { situacao } from '../../data/frota';
 import { useFrotaIA } from '../../data/frotaIA';
 import { frotaReal } from '../../data/frotaStore';
@@ -93,7 +93,11 @@ function Teia({ lista, agora, aberta, projeto, abrir, nova }: Props) {
   const mexeu = useRef(false); // a pessoa já moveu a câmera: não tiramos ela do lugar
   const vez = useRef(0);
   const acoes = useMemo<Acoes>(() => ({ agora, aberta, abrir, nova }), [agora, aberta, abrir, nova]);
-  const teia = useMemo(() => montarTeia(lista, { propostas, agora, alturas: new Map([...medidas].map(([id, m]) => [id, m.height])), movidos }), [lista, propostas, agora, medidas, movidos]);
+  const lugares = useRef(SEM_LUGARES); // onde cada cartão está: ninguém troca de lugar porque outro mudou
+  const teia = useMemo(() => montarTeia(lista, { propostas, agora, alturas: new Map([...medidas].map(([id, m]) => [id, m.height])), movidos, lugares: lugares.current }), [lista, propostas, agora, medidas, movidos]);
+  useEffect(() => { lugares.current = teia.lugares; }, [teia]);
+  // posição guardada de cartão que não existe mais vai embora
+  useEffect(() => { if (!lista.length) return; setMovidos((m) => { const v = new Set(teia.nos.map((n) => n.id)), n = Object.fromEntries(Object.entries(m).filter(([id]) => v.has(id))); if (Object.keys(n).length === Object.keys(m).length) return m; guardarMovidos(n); return n; }); }, [lista.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // passar o mouse (ou abrir a tarefa) acende só os fios dela
   const perto = useMemo(() => {
     const alvo = foco || (aberta ? `t:${aberta}` : '');
@@ -123,7 +127,7 @@ function Teia({ lista, agora, aberta, projeto, abrir, nova }: Props) {
     const pos = l.filter((c) => c.type === 'position' && c.position) as Extract<NodeChange, { type: 'position' }>[];
     if (pos.length) setMovidos((m) => { const n = { ...m }; for (const c of pos) n[c.id] = { x: Math.round(c.position!.x), y: Math.round(c.position!.y) }; return n; });
   }, []);
-  const arrumar = () => { setMovidos({}); guardarMovidos({}); mexeu.current = false; window.setTimeout(() => enquadrar(), 40); };
+  const arrumar = () => { lugares.current = SEM_LUGARES; setMovidos({}); setMedidas((m) => new Map(m)); guardarMovidos({}); mexeu.current = false; window.setTimeout(() => enquadrar(), 40); };
   const precisam = lista.filter((t) => { const s = situacao(t, agora); return s.precisa && !t.juntada; });
   const ir = () => { const t = precisam[vez.current++ % precisam.length]; mexeu.current = true; void rf.fitView({ nodes: [{ id: `t:${t.id}` }], duration: 400, maxZoom: 1.15, minZoom: 0.9, padding: 0.4 }); setFoco(`t:${t.id}`); window.setTimeout(() => setFoco(''), 1600); };
 

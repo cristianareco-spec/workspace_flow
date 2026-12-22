@@ -108,7 +108,7 @@ function linhaComAviso(aviso, cmd, ps) {
   return `printf '\\033[33m%s\\033[0m\\n' '${aviso.replace(/'/g, "'\\''")}'; ${cmd}`;
 }
 
-function setup({ getMain, DATA }) {
+function setup({ getMain, DATA, copia }) {
   const LOGS = path.join(DATA, 'terminais');
   const sessions = new Map(); // id -> { p, buf, preset, cwd, alive, logQ, started }
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
@@ -136,6 +136,8 @@ function setup({ getMain, DATA }) {
     const preset = opts.retomar && own(RETOMA_AGENTE, opts.retomar.agente) ? opts.retomar.agente : own(PRESETS, opts.preset) ? opts.preset : 'shell';
     const linhaIa = linhaAgente(preset, opts);
     let cwd = String(opts.cwd || '');
+    const daFrota = /^frota:([\w-]{4,40})$/.exec(cwd)?.[1];
+    if (daFrota) cwd = copia(daFrota); // terminal da pessoa na cópia de um agente
     try { if (!cwd || !fs.statSync(cwd).isDirectory()) cwd = os.homedir(); } catch { cwd = os.homedir(); }
     const sh = shell();
     // Rodar o projeto: confere antes se o programa existe neste computador (0.27).

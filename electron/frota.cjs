@@ -62,7 +62,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, aoEsque
     try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(ARQ + '.novo', JSON.stringify([...tarefas.values()], null, 1)); fs.renameSync(ARQ + '.novo', ARQ); } catch { /* tenta de novo na próxima mudança */ }
   };
   /** O que a tela recebe: nada de caminho da cópia, passe ou comandos liberados. */
-  const publica = ({ copia: _c, prefixo, baseCommit: _b, liberados: _l, pasta: _s, recados: _r, elo: _e, conversou: _v, misturados: _m, ...t }) => ({ ...t, raiz: path.resolve(t.root, prefixo || '.') });
+  const publica = ({ copia: _c, prefixo, baseCommit: _b, liberados: _l, pasta: _s, recados: _r, elo: _e, conversou: _v, misturados: _m, passos, ...t }) => ({ ...t, ...(passos ? { passos: passos.map(({ id: _i, ...p }) => p) } : {}), raiz: path.resolve(t.root, prefixo || '.') });
   const lista = () => [...tarefas.values()].map(publica);
   const mudou = () => {
     if (!gravar) gravar = setTimeout(salvarJa, 400);
@@ -163,6 +163,15 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, aoEsque
   const referencia = async (t) => (await noMeio(t.copia)) || (await git(t.copia, ['merge-base', 'HEAD', `refs/heads/${t.base}`], { aceita: [0, 1, 128] })).out.trim() || t.baseCommit;
   const NA_TELA = 2000;
   const arquivos = async (id) => (await todosArquivos(id)).slice(0, NA_TELA);
+  const recentes = new Map(); // id -> { em, l, ref }: ler cem arquivos seguidos não refaz a lista cem vezes
+  /** Impressão dos arquivos mudados: troca quando qualquer um deles muda, mesmo com a mesma conta de linhas. */
+  function retratoDe(t, l) {
+    const h = crypto.createHash('sha1');
+    for (const x of l) { const st = fs.lstatSync(path.join(t.copia, x.arquivo), { throwIfNoEntry: false }); h.update(`${x.arquivo}\0${x.mais}\0${x.menos}\0${st ? `${st.mtimeMs}\0${st.size}` : ''}\n`); }
+    return h.digest('hex').slice(0, 16);
+  }
+  /** O retrato deste instante, para o parecer da IA valer só para o que ela leu. */
+  async function retrato(id) { const t = pegar(id); if (t.juntada) return t.retrato ?? ''; const l = await todosArquivos(id); anotar(id, l); return pegar(id).retrato; }
   async function todosArquivos(id) {
     const t = pegar(id);
     if (t.juntada) return t.arquivos ?? [];
@@ -174,22 +183,32 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, aoEsque
     const adic = new Set((await git(t.copia, ['diff', ...DIFF, '--no-renames', '--name-only', '--diff-filter=A', '-z', ref])).out.split('\0').filter(Boolean));
     for (const x of l) x.novo = adic.has(x.arquivo);
     for (const f of (await git(t.copia, ['ls-files', '--others', '--exclude-standard', '-z'])).out.split('\0').filter(Boolean)) l.push({ arquivo: f, mais: l.length < NA_TELA ? linhasDe(path.join(t.copia, f)) : 0, menos: 0, novo: true });
-    return l.sort((a, b) => a.arquivo.localeCompare(b.arquivo));
+    l.sort((a, b) => a.arquivo.localeCompare(b.arquivo));
+    recentes.set(id, { em: Date.now(), l, ref });
+    return l;
   }
   const lerTexto = (f) => { try { const st = fs.lstatSync(f); if (!st.isFile() || st.size > 400_000) return null; const b = fs.readFileSync(f); return b.subarray(0, 4000).includes(0) ? null : b.toString('utf8'); } catch { return null; } };
   const linhasDe = (f) => { const s = lerTexto(f); return s ? s.split('\n').length - (s.endsWith('\n') ? 1 : 0) : 0; };
   /** As mudanças de um arquivo, em texto. Só arquivos da lista (nada de caminho vindo da tela). */
   async function diff(id, arquivo) {
     const t = pegar(id);
-    const a = (await todosArquivos(id)).find((x) => x.arquivo === arquivo);
+    const r = recentes.get(id), novo = !!r && !t.juntada && Date.now() - r.em < 4000 && fs.existsSync(t.copia);
+    if (novo) conferirElo(t); // a pasta .git da cópia é conferida toda vez
+    const a = (novo ? r.l : await todosArquivos(id)).find((x) => x.arquivo === arquivo);
     if (!a) throw new Error('Esse arquivo não mudou nesta tarefa.');
     if (t.juntada) return (await git(t.root, ['diff', ...DIFF, '--no-renames', `${t.juntada.commit}^1`, t.juntada.commit, '--', `:(top,literal)${a.arquivo}`])).out.slice(0, 400_000);
-    const d = (await git(t.copia, ['diff', ...DIFF, '--no-renames', await referencia(t), '--', `:(top,literal)${a.arquivo}`])).out;
+    const d = (await git(t.copia, ['diff', ...DIFF, '--no-renames', novo ? r.ref : await referencia(t), '--', `:(top,literal)${a.arquivo}`])).out;
     if (d) return d.slice(0, 400_000);
     const s = lerTexto(path.join(t.copia, a.arquivo));
     return s == null ? '' : `@@ -0,0 +1,${a.mais} @@\n` + s.replace(/\n$/, '').split('\n').map((l) => '+' + l).join('\n');
   }
   const conta = new Map(); // id -> timer
+  function anotar(id, l) {
+    const t = tarefas.get(id); if (!t || t.juntada) return;
+    const m = { arquivos: l.length, mais: l.reduce((s, x) => s + x.mais, 0), menos: l.reduce((s, x) => s + x.menos, 0) }, retrato = retratoDe(t, l);
+    const nomes = l.slice(0, 300); // a teia mostra em que arquivos cada agente mexe
+    if (JSON.stringify([m, nomes, retrato]) !== JSON.stringify([t.mudou, t.arquivos, t.retrato])) por(id, { ...t, mudou: m, arquivos: nomes, retrato });
+  }
   /** Refaz a conta do que mudou, no máximo a cada 1,5 s por tarefa. */
   const contar = (id, ms = 1500) => {
     if (conta.has(id) && ms) return;
@@ -197,11 +216,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, aoEsque
     conta.set(id, setTimeout(async () => {
       conta.delete(id);
       try {
-        const l = await todosArquivos(id); const t = tarefas.get(id);
-        if (!t || t.juntada) return;
-        const m = { arquivos: l.length, mais: l.reduce((s, x) => s + x.mais, 0), menos: l.reduce((s, x) => s + x.menos, 0) };
-        const nomes = l.slice(0, 300); // a teia mostra em que arquivos cada agente mexe
-        if (JSON.stringify([m, nomes]) !== JSON.stringify([t.mudou, t.arquivos])) por(id, { ...t, mudou: m, arquivos: nomes });
+        anotar(id, await todosArquivos(id));
       } catch { /* cópia no meio de uma operação: tenta no próximo sinal */ }
     }, ms));
   };
@@ -276,6 +291,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, aoEsque
       por(id, { ...t, liberados: [...(t.liberados ?? []), { cmd: p.dados.tool_input.command, digital: digital(t) }].slice(-20) });
     }
     p.feito = true;
+    if (resposta === 'nao') por(id, R.mudarPasso(pegar(id), (x) => x.pediu && x.ok === undefined, { negado: true }));
     responder200(p.res, decisao(resposta !== 'nao'));
     tirar(id, p);
   }
@@ -451,7 +467,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, aoEsque
       const erro = await apagarCopia(t, true);
       if (erro) throw new Error('Não consegui apagar a cópia. Feche os programas que usam essa pasta e tente de novo.');
     }
-    tarefas.delete(id); filas.delete(id); mudou(); aoEsquecer(`frota-${id}`);
+    tarefas.delete(id); filas.delete(id); recentes.delete(id); mudou(); aoEsquecer(`frota-${id}`);
     return true;
   });
 
@@ -522,7 +538,10 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, aoEsque
   const emAndamento = () => [...tarefas.values()].filter((t) => !t.juntada && ocupado(t)).length;
   function fechar() { fechando = true; for (const id of [...filas.keys()]) esvaziar(id); for (const v of vivos.values()) try { v.term?.kill(); } catch { /* */ } for (const x of conta.values()) clearTimeout(x); salvarJa(); servidor?.close(); servidor?.closeAllConnections?.(); servidor = null; }
   const pastaDe = (id) => { const t = pegar(id); if (t.juntada) return t.root; temCopia(t); return naCopia(t); };
-  return { lista, projeto, preparar, criar, mandar, continuar, parar, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, pastaDe, fechar };
+  /** A pessoa mexeu num arquivo da cópia pelo editor do trama: conta de novo. */
+  const tocou = (id) => { if (tarefas.has(id)) contar(id); };
+  const copiaAberta = (id) => { const t = pegar(id); if (t.juntada) throw new Error('Esta tarefa já está no projeto: a cópia dela não existe mais.'); return pastaDe(id); };
+  return { tocou, copiaAberta, retrato, lista, projeto, preparar, criar, mandar, continuar, parar, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, pastaDe, fechar };
 }
 
 /** Liga a frota à janela do trama. */
@@ -543,13 +562,13 @@ function setup({ getMain, DATA, terminal, ensure }) {
   h('projeto', async (root) => frota.projeto(await ensure(root)));
   h('preparar', async (root) => frota.preparar(await ensure(root)));
   h('criar', async (p) => frota.criar({ ...p, root: await ensure(p?.root) }));
-  for (const nome of ['continuar', 'parar', 'arquivos', 'juntar', 'acertar', 'descartar']) h(nome, (id) => frota[nome](String(id)));
+  for (const nome of ['continuar', 'parar', 'arquivos', 'juntar', 'acertar', 'descartar', 'retrato']) h(nome, (id) => frota[nome](String(id)));
   h('mandar', (id, texto) => frota.mandar(String(id), texto));
   h('responder', (id, pid, r) => frota.responder(String(id), String(pid), String(r)));
   h('diff', (id, f) => frota.diff(String(id), String(f)));
   h('pasta', (id) => shell.openPath(frota.pastaDe(String(id))));
   app.on('will-quit', () => frota.fechar()); // só quando vai fechar mesmo: a pessoa ainda pode escolher Voltar
-  return { emAndamento: frota.emAndamento };
+  return { emAndamento: frota.emAndamento, pasta: frota.copiaAberta, tocou: frota.tocou };
 }
 
 module.exports = { criarFrota, setup };

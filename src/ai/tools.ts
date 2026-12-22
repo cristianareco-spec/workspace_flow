@@ -22,7 +22,7 @@ import { kindSummary } from '../data/buildKinds';
 import { newScene, normScene, sceneFromSpec, sceneToSpec, type SceneData } from '../data/scene';
 import { achado, evidencias, type Troca } from '../data/agente';
 import * as codigo from './codigo';
-import { acharTarefa, normParecer, normPropostas, resumoParaIA, textoDasMudancas, useFrotaIA } from '../data/frotaIA';
+import { marcaDe, semChaves, somarLeitura, acharTarefa, normParecer, normPropostas, resumoParaIA, textoDasMudancas, useFrotaIA } from '../data/frotaIA';
 import { projetosDaFrota, useFrota } from '../data/frotaStore';
 import { DEV_SIZE, DEVICE_SIZE, devFromSpec, devToSpec, type DevData, type DevKind } from '../data/dev';
 import { BUILD_KINDS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, FLOORS3D, FRAME_COLORS, PROFILES, ROOFS, budget, buildParts, newBuild, normBuild, type BuildData, type BuildKind } from '../data/build';
@@ -1305,15 +1305,23 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
     case 'ler_mudancas_frota': {
       const t = daFrota(args), so = str(args.arquivo);
       if (t.exemplo || !desktop?.frota) throw new Error('Esta tarefa é um exemplo da versão web. Os agentes e os arquivos de verdade ficam no app para computador.');
-      await codigo.liberar(t.raiz, 'ler', via);
-      useFrotaIA.getState().ler(t.id, true);
-      const todos = await desktop.frota.arquivos(t.id), quais = so ? todos.filter((a) => a.arquivo === so) : todos;
-      if (so && !quais.length) throw new Error('Esse arquivo não mudou nesta tarefa. Veja os nomes em ver_frota.');
-      const r = await textoDasMudancas(quais, (f) => desktop!.frota!.diff(t.id, f));
-      return { output: { tarefa: t.titulo, pedido: t.pedido, resposta_do_agente: t.resposta ?? '', ...r, aviso: DE_AGENTE }, summary: `Leu o que mudou em “${t.titulo}”` };
+      // a cópia tem o repositório inteiro, mesmo quando o projeto é uma pasta dele: a permissão vale para ele todo
+      await codigo.liberar(t.root, 'ler', via);
+      const ia = useFrotaIA.getState(), de = so ? Math.max(1, Math.floor(Number(args.a_partir_da_linha)) || 1) : 1;
+      ia.ler(t.id, true);
+      try {
+        // o retrato vem antes da leitura: se o agente mexer no meio, o parecer não vale
+        const marca = marcaDe(t, await desktop.frota.retrato(t.id));
+        const todos = await desktop.frota.arquivos(t.id), quais = so ? todos.filter((a) => a.arquivo === so) : todos;
+        if (so && !quais.length) throw new Error('Esse arquivo não mudou nesta tarefa. Veja os nomes em ver_frota.');
+        const { lidos, ...r } = await textoDasMudancas(quais, (f) => desktop!.frota!.diff(t.id, f), { aPartirDe: de });
+        ia.leu(t.id, somarLeitura(useFrotaIA.getState().leituras[t.id], marca, lidos, todos.length));
+        return { output: { tarefa: t.titulo, pedido: t.pedido, resposta_do_agente: semChaves(t.resposta ?? ''), ...r, aviso: DE_AGENTE }, summary: `Leu o que mudou em “${t.titulo}”` };
+      } catch (e) { ia.ler(t.id, false); throw e; }
     }
     case 'dar_parecer_frota': {
-      const t = daFrota(args), p = normParecer(args, t, Date.now());
+      const t = daFrota(args), marca = marcaDe(t, t.exemplo ? undefined : await desktop?.frota?.retrato(t.id));
+      const p = normParecer(args, t, Date.now(), useFrotaIA.getState().leituras[t.id], marca);
       useFrotaIA.getState().parecer(t.id, p);
       return { output: { ok: true, visto_por: 'a pessoa, na tarefa da Frota' }, summary: p.veredito === 'aprovado' ? `Conferiu “${t.titulo}”: tudo certo` : `Pediu ajuste em “${t.titulo}”` };
     }

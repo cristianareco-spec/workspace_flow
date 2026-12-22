@@ -144,5 +144,26 @@ ok(ex.length >= 4 && new Set(porColuna(ex, 1_000_000).filter((c) => c.tarefas.le
   ok(P('Write', { file_path: '/fora/a.sh', content: 'rm -rf x' }).texto === '/fora/a.sh\n\nrm -rf x' && !P('Write', { file_path: '/fora/a.sh', content: 'rm -rf x' }).perigo, 'edição fora da cópia mostra arquivo e conteúdo');
   igual(P('WebFetch', { url: 'https://exemplo.com', prompt: 'x' }).texto, 'https://exemplo.com', 'internet mostra o endereço'); }
 
+// Passos: tudo o que o agente fez de verdade, na ordem, com o resultado.
+{
+  let t = { copia: '/c', atividade: 'abrindo', turnos: 0 }; let h = 1000;
+  const e = (ev, d = {}) => { t = R.aplicarSinal(t, ev, d, h += 1000); };
+  const tipos = () => t.passos.map((p) => p.tipo + (p.vezes > 1 ? 'x' + p.vezes : '') + (p.ok === false ? '!' : '')).join(' ');
+  e('UserPromptSubmit'); e('PreToolUse', { tool_name: 'Read', tool_input: { file_path: '/c/a.ts' }, tool_use_id: 'u1' }); e('PostToolUse', { tool_name: 'Read', tool_use_id: 'u1' });
+  e('PreToolUse', { tool_name: 'Read', tool_input: { file_path: '/c/src/b.ts' }, tool_use_id: 'u2' });
+  e('PreToolUse', { tool_name: 'Edit', tool_input: { file_path: '/c/src/b.ts' }, tool_use_id: 'u3' }); e('PostToolUse', { tool_name: 'Edit', tool_use_id: 'u3' });
+  e('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_use_id: 'u4' }); e('PermissionRequest', { tool_name: 'Bash', tool_input: { command: 'npm test' } });
+  ok(t.passos.at(-1).pediu === true, 'o passo mostra que pediu permissão');
+  e('PostToolUseFailure', { tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_use_id: 'u4', error: 'Command exited with non-zero status code 1\n1 teste falhou' });
+  ok(tipos() === 'voce leux2 editou conferiu!', 'passos na ordem: ' + tipos());
+  ok(t.passos[1].alvo === 'src/b.ts' && t.passos[3].alvo === 'npm test' && /1 teste falhou/.test(t.passos[3].erro) && t.passos[3].fim > t.passos[3].em, 'alvo, erro e duração');
+  ok(new Set(t.passos.map((p) => p.n)).size === 4 && t.passos.every((p, i, l) => !i || p.n > l[i - 1].n), 'número único e crescente');
+  e('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_use_id: 'u5' }); e('PostToolUse', { tool_name: 'Bash', tool_input: { command: 'npm test' }, tool_use_id: 'u5' }); e('Stop', { last_assistant_message: 'ok' });
+  ok(t.passos.at(-2).ok === true && t.passos.at(-1).tipo === 'terminou', 'conferência que passou e fim da vez');
+  for (let i = 0; i < 300; i++) { e('PreToolUse', { tool_name: 'Edit', tool_input: { file_path: `/c/f${i}.ts` } }); }
+  ok(t.passos.length === R.MAX_PASSOS && t.passos.at(-1).alvo === 'f299.ts', 'guarda só os últimos');
+  e('UserPromptSubmit'); e('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'x' } }); t = R.fechou(t, 1, h += 1000); ok(t.passos.at(-1).tipo === 'caiu', 'programa fechou no meio');
+  const parado = R.fechou({ ...t, atividade: 'parado', passos: [] }, 0, h); ok(parado.passos.length === 0, 'fechar depois de terminar não vira passo');
+}
 console.log(JSON.stringify({ erros }, null, 1));
 process.exit(erros.length ? 1 : 0);

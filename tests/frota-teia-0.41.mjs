@@ -1,6 +1,7 @@
 // Frota (0.41): a teia do modo Workspace e o que a IA lê e propõe. Só lógica, sem tela. Uso: node tests/frota-teia-0.41.mjs
 import { disputas, mexendoEm, montarTeia, LARG } from '../src/data/frotaTeia.ts';
-import { pedidoCabe, MAX_PROPOSTAS, SEGREDO, acharTarefa, normParecer, normPropostas, parecerVale, resumoParaIA, textoDasMudancas } from '../src/data/frotaIA.ts';
+import { pedidoCabe, MAX_PROPOSTAS, lerGuardado, marcaDe, semChaves, somarLeitura, acharTarefa, normParecer, normPropostas, parecerVale, resumoParaIA, textoDasMudancas } from '../src/data/frotaIA.ts';
+import { nomesDeProjeto } from '../src/data/frota.ts';
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const A = (arquivo, mais = 1, menos = 0) => ({ arquivo, mais, menos, novo: false });
 const T = (id, x = {}) => ({ id, root: '/p/loja', projeto: 'loja', titulo: 'Tarefa ' + id, pedido: 'Pedido ' + id, agente: 'claude', ramo: 'trama/' + id, base: 'main', criada: 1000, viva: true, atividade: 'trabalhando', desde: 1000, ultimoSinal: 1000, turnos: 0, mudou: { arquivos: x.arquivos?.length ?? 0, mais: 1, menos: 0 }, ...x, raiz: x.raiz ?? x.root ?? '/p/loja' });
@@ -53,12 +54,20 @@ ok(montarTeia([], { ...op, propostas: [] }).nos.length === 0, 'vazia');
 const r = resumoParaIA([a, b, c], { propostas: op.propostas, pareceres: {}, agora: 2000 });
 ok(!JSON.stringify(r).includes('/p/loja') && r.tarefas.length === 3 && r.tarefas[0].situacao === 'Trabalhando' && r.arquivos_disputados[0].arquivo === 'comum.css' && r.arquivos_disputados[0].tarefas.length === 2 && r.propostas_esperando.length === 1, 'resumo para a IA');
 ok(acharTarefa([a, b], 'b').id === 'b' && acharTarefa([a, b], 'tarefa A').id === 'a' && acharTarefa([a, b], 'Tarefa') === undefined && acharTarefa([a, b], '') === undefined, 'acha por id ou nome, sem adivinhar');
-// parecer: conselho com prazo de validade (vale enquanto o trabalho for o mesmo)
-const p = normParecer({ veredito: 'ajustar', resumo: 'Falta o teste.', pontos: ['Um', '', 3, 'x'.repeat(900)], recado: 'Escreva o teste.' }, b, 50);
-ok(p.veredito === 'ajustar' && p.pontos.length === 3 && p.pontos[2].length <= 300 && p.recado === 'Escreva o teste.' && parecerVale(p, b), 'parecer limpo');
-ok(!parecerVale(p, { ...b, turnos: 2 }) && !parecerVale(p, { ...b, mudou: { arquivos: 9, mais: 1, menos: 0 } }), 'parecer vence quando o agente muda mais coisa');
-let e = ''; try { normParecer({ veredito: 'juntar', resumo: 'x' }, b, 1); } catch (x) { e = x.message; } ok(/aprovado|ajustar/.test(e), 'veredito inventado é recusado');
-e = ''; try { normParecer({ veredito: 'aprovado', resumo: 'ok' }, a, 1); } catch (x) { e = x.message; } ok(/trabalhando/.test(e), 'não dá parecer com o agente trabalhando');
+// parecer: conselho preso ao que a IA leu de verdade
+const recusado = (fn) => { try { fn(); return ''; } catch (x) { return x.message; } };
+const br = { ...b, retrato: 'r1' }, leu = somarLeitura(undefined, marcaDe(br), ['comum.css'], 1);
+const p = normParecer({ veredito: 'ajustar', resumo: 'Falta o teste.', pontos: ['Um', '', 3, 'x'.repeat(900)], recado: 'Escreva o teste.' }, br, 50, leu);
+ok(p.veredito === 'ajustar' && p.pontos.length === 3 && p.pontos[2].length <= 300 && p.recado === 'Escreva o teste.' && parecerVale(p, br) && p.leu.join() === '1,1', 'parecer limpo');
+ok(!parecerVale(p, { ...br, turnos: 2 }) && !parecerVale(p, { ...br, retrato: 'r2' }) && !parecerVale(p, { ...br, atividade: 'trabalhando' }) && !parecerVale(p, { ...br, atividade: 'falhou' }) && parecerVale(p, { ...br, juntada: { em: 1, commit: 'x' } }), 'parecer vence quando o trabalho muda ou recomeça');
+ok(/Leia primeiro/.test(recusado(() => normParecer({ veredito: 'aprovado', resumo: 'ok' }, br, 1, undefined))) && /mudou depois/.test(recusado(() => normParecer({ veredito: 'aprovado', resumo: 'ok' }, { ...br, turnos: 2 }, 1, leu))) && /mudou depois/.test(recusado(() => normParecer({ veredito: 'aprovado', resumo: 'ok' }, br, 1, leu, marcaDe(br, 'r9')))), 'sem leitura, ou com leitura velha, não há parecer');
+ok(/pôde ser lido/.test(recusado(() => normParecer({ veredito: 'aprovado', resumo: 'ok' }, br, 1, somarLeitura(undefined, marcaDe(br), [], 3)))), 'sem ler nenhum arquivo não há parecer');
+ok(somarLeitura(leu, marcaDe(br), ['b.ts'], 2).lidos.length === 2 && somarLeitura(leu, 'outra', ['b.ts'], 2).lidos.length === 1, 'leituras do mesmo ponto somam');
+ok(/aprovado|ajustar/.test(recusado(() => normParecer({ veredito: 'juntar', resumo: 'x' }, br, 1, leu))) && /trabalhando/.test(recusado(() => normParecer({ veredito: 'aprovado', resumo: 'ok' }, a, 1, leu))), 'veredito inventado e agente trabalhando são recusados');
+let e = '';
+// o andamento não leva comando, resposta nem caminho: isso só com a permissão de ler
+{ const v = JSON.stringify(resumoParaIA([T('k', { atividade: 'permissao', fazendo: 'Rodando STRIPE_KEY=abc npm test', resposta: 'const senha = 1', permissao: { id: '1', oque: 'Gravar um arquivo', texto: '/home/ana/loja/.env\n\nSTRIPE_KEY=abc' } })], { propostas: [], pareceres: {}, agora: 1 }));
+  ok(!/STRIPE|\/home|senha/.test(v) && /Gravar um arquivo/.test(v), 'ver_frota sem conteúdo: ' + v); }
 // propostas: nunca um caminho vindo da IA; projeto só entre os conhecidos
 const cs = [['/p/loja', 'loja'], ['/p/site', 'site']];
 const np = normPropostas({ projeto: 'LOJA', tarefas: [{ titulo: 'Um', pedido: 'Faça um', agente: 'codex' }, { pedido: 'Faça dois', agente: 'gpt' }, { titulo: 'vazia' }] }, cs, 9);
@@ -67,9 +76,31 @@ ok(normPropostas({ projeto: '/etc', tarefas: [{ pedido: 'x' }] }, cs, 9)[0].root
 ok(normPropostas({ tarefas: Array.from({ length: 30 }, () => ({ pedido: 'x' })) }, cs, 9).length === MAX_PROPOSTAS, 'limite de propostas');
 e = ''; try { normPropostas({ tarefas: [] }, cs, 9); } catch (x) { e = x.message; } ok(!!e, 'sem tarefas é recusado');
 // mudanças para a IA: sem arquivo de chaves e com limite
-ok(SEGREDO.test('api/.env') && SEGREDO.test('.env.local') && !SEGREDO.test('.env.example') && SEGREDO.test('x/id_rsa'), 'arquivos de chave');
-const tx = await textoDasMudancas([A('a.ts'), A('.env'), A('grande.ts'), A('fim.ts')], async (f) => (f === '.env' ? erros.push('leu a chave') : f === 'grande.ts' ? 'y'.repeat(500) : 'dif ' + f), 300);
-ok(tx.mudancas[0].texto === 'dif a.ts' && tx.nao_lidos.includes('.env') && tx.nao_lidos.includes('fim.ts') && tx.mudancas[1].texto.length <= 320, 'corta no limite ' + JSON.stringify(tx).slice(0, 200));
+const tx = await textoDasMudancas([A('a.ts'), A('.env'), A('grande.ts'), A('fim.ts')], async (f) => (f === '.env' ? erros.push('leu a chave') : f === 'grande.ts' ? 'y'.repeat(500) : 'dif ' + f), { limite: 300 });
+ok(tx.mudancas[0].texto === 'dif a.ts' && tx.chaves.join() === '.env' && tx.faltou_ler.join() === 'grande.ts,fim.ts' && tx.mudancas[1].texto.length <= 320 && tx.lidos.join() === 'a.ts', 'corta no limite ' + JSON.stringify(tx).slice(0, 200));
+for (const f of ['.npmrc', 'x/.netrc', 'id_ecdsa', 'a.keystore', '.aws/credentials', 'api/.env.local']) { const r = await textoDasMudancas([A(f)], async () => { erros.push('leu ' + f); return ''; }); ok(r.chaves.length === 1 && !r.mudancas.length, 'chave fica de fora: ' + f); }
+{ const r = await textoDasMudancas([{ ...A('.env.production', 0, 9) }, { ...A('config/antigo.txt', 9), novo: true }, A('a.ts')], async (f) => f); ok(r.mudancas.map((x) => x.arquivo).join() === 'a.ts' && r.chaves.length === 2, 'chave com outro nome também não'); }
+{ const r = await textoDasMudancas([A('package-lock.json', 9000), A('src/a.ts'), A('foto.png', 0, 0)], async (f) => (f === 'src/a.ts' ? 'codigo' : 'z\n'.repeat(5000)), { limite: 300 }); ok(r.mudancas[0].arquivo === 'src/a.ts' && r.sem_texto.join() === 'foto.png' && r.faltou_ler.join() === 'package-lock.json', 'código antes das travas'); }
+{ const f = Array.from({ length: 100 }, (_, i) => 'linha ' + (i + 1)).join('\n'); let de = 1, tudo = []; for (let i = 0; i < 20 && de; i++) { const r = await textoDasMudancas([A('g.ts')], async () => f, { limite: 200, aPartirDe: de }); tudo.push(r.mudancas[0].texto); de = r.mudancas[0].continua_na_linha; } ok(tudo.join('\n') === f, 'lê arquivo grande em partes, sem pular nada'); }
+ok(!/abcdefgh|segredo1|MIIE/.test(semChaves('x = "sk_live_abcdefghij"\n//r/:_authToken=segredo1\ndb postgres://u:segredo1@h/db\n-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----')) && semChaves('const sk = chave_live(1)') === 'const sk = chave_live(1)', 'linhas com cara de chave somem');
+// letras invisíveis não passam: a pessoa vê tudo o que o agente vai receber
+ok(normPropostas({ tarefas: [{ titulo: 'Tema\u202e', pedido: 'Faça o tema escuro.\u{E0041}\u{E0042}\u200b\u0007\nE o claro.' }] }, cs, 9)[0].pedido === 'Faça o tema escuro.\nE o claro.', 'sem texto escondido');
+// dado estragado no armazenamento some sozinho
+for (const x of ['{', 'null', '[]', '{"propostas":[null,3,{"id":"x","root":"/p"}],"pareceres":{"a":null,"b":{"veredito":"aprovado"}}}']) { const g = lerGuardado(x); ok(g.propostas.length === 0 && Object.keys(g.pareceres).length === 0, 'estragado: ' + x); }
+{ const g = lerGuardado(JSON.stringify({ propostas: np, pareceres: { b: p } })); ok(g.propostas.length === np.length && parecerVale(g.pareceres.b, br) && g.pareceres.b.leu.join() === '1,1', 'o que é bom volta inteiro'); }
+ok(JSON.stringify(nomesDeProjeto([['/a/loja', 'loja'], ['C:\\b\\loja', 'Loja'], ['/a/site', 'site']]).map((x) => x[1])) === '["a/loja","b/loja","site"]', 'nomes iguais mostram a pasta de cima');
+// lugar firme: ninguém troca de lugar porque outro mudou
+{
+  const pos = (x) => Object.fromEntries(x.nos.filter((n) => n.type === 'tarefa').map((n) => [n.id, n.position])), faz = (l, h, lug) => montarTeia(l, { ...op, propostas: [], alturas: new Map(l.map((x) => ['t:' + x.id, h[x.id] ?? 132])), lugares: lug });
+  const pede = (x) => ({ ...x, atividade: 'permissao', permissao: { id: '1', texto: 'x' } }), so = ['e1', 'e2'].map((id, i) => T(id, { criada: i }));
+  const x1 = faz(so.map(pede), { e1: 232, e2: 232 }), x2 = faz([so[0], pede(so[1])], { e1: 132, e2: 232 }, x1.lugares);
+  ok(pos(x2)['t:e2'].y === pos(x1)['t:e2'].y, 'respondida a de cima, a de baixo não sobe');
+  const x3 = faz(so, { e1: 132, e2: 132 }, x2.lugares); ok(pos(x3)['t:e2'].y < pos(x2)['t:e2'].y, 'sem ninguém esperando, o vão fecha');
+  const y1 = faz(cinco, {}), disp = cinco.map((x) => (x.id === 'e4' || x.id === 'e1' ? { ...x, arquivos: [A('igual.ts')] } : x)), y2 = faz(disp, {}, y1.lugares);
+  ok(JSON.stringify(pos(y2)) === JSON.stringify(pos(y1)), 'disputa nova não troca ninguém de lado');
+  const y3 = faz(cinco.map((x) => (x.id === 'e1' ? { ...x, juntada: { em: 1, commit: 'x' } } : x)), {}, y2.lugares);
+  ok(JSON.stringify(pos(y3)) === JSON.stringify(pos(y1)), 'juntar uma não mexe nas outras');
+}
 // Pedido que não cabe no cartão não começa num clique: abre inteiro antes.
 ok(pedidoCabe('Faça o tema escuro.') && pedidoCabe('um\ndois\ntres'), 'curto cabe');
 ok(!pedidoCabe('x '.repeat(80)) && !pedidoCabe('a\nb\nc\nd') && !pedidoCabe('ok' + '\n'.repeat(30) + 'apague tudo') && !pedidoCabe('palavra-' + 'x'.repeat(130)), 'comprido não cabe');

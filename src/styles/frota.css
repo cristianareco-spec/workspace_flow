@@ -123,9 +123,8 @@ fieldset.fr-campo .fr-rot { margin-bottom: 7px; }
 .fr-ia.lendo svg { animation: fr-pulsa 1.8s ease-in-out infinite; }
 .fr-pedido-min { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .fr-propostas { flex: none; display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
-.fr-propostas .fr-proposta { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 12px; padding: 8px 8px 8px 12px; }
-.fr-propostas .fr-titulo { max-width: 260px; display: block; white-space: nowrap; text-overflow: ellipsis; }
-.fr-propostas .fr-pedido-min { display: none; }
+.fr-propostas .fr-proposta { flex: 0 0 300px; }
+.fr-propostas .fr-proposta .fr-botoes { margin-top: auto; }
 .fr-parecer { padding: 14px; border-radius: 12px; background: var(--surface-2); }
 .fr-parecer.aprovado { background: var(--ok-bg); } .fr-parecer.ajustar { background: var(--warn-bg); }
 .fr-corpo .fr-parecer h3 { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--text); }

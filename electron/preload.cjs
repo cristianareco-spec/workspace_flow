@@ -194,6 +194,7 @@ contextBridge.exposeInMainWorld('trama', {
     responder: (id, pedido, r) => ipcRenderer.invoke('frota:responder', id, pedido, r),
     arquivos: (id) => ipcRenderer.invoke('frota:arquivos', id),
     diff: (id, arquivo) => ipcRenderer.invoke('frota:diff', id, arquivo),
+    retrato: (id) => ipcRenderer.invoke('frota:retrato', id),
     juntar: (id) => ipcRenderer.invoke('frota:juntar', id),
     acertar: (id) => ipcRenderer.invoke('frota:acertar', id),
     descartar: (id) => ipcRenderer.invoke('frota:descartar', id),

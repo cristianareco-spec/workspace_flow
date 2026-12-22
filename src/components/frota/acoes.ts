@@ -19,6 +19,6 @@ export const juntar = (t: TarefaFrota) => tentar('juntar', async () => {
   return r.ok;
 });
 /** O que já se sabe de uma tarefa antes de ela começar (barra de comando, proposta da IA, botão do projeto). */
-export type Rascunho = { root: string; pedido: string; agente: 'claude' | 'codex'; /** Veio desta proposta: some quando a tarefa começa. */ proposta?: string };
+export type Rascunho = { root: string; pedido: string; agente: 'claude' | 'codex'; /** Veio desta proposta: some quando a tarefa começa. */ proposta?: string; /** Nenhum projeto vem escolhido: a pessoa diz qual é. */ escolher?: boolean };
 /** Começa a tarefa. Devolve o id, ou '' se não deu. */
 export async function comecar({ root, pedido, agente }: Rascunho) { let id = ''; await tentar('começar a tarefa', async () => { id = (await f().criar({ root, pedido, agente })).id; }); return id; }
