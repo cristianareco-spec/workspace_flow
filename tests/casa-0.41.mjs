@@ -206,6 +206,9 @@ const PARTE = {
     // Laje em cima é a laje do pavimento: o forro de gesso sai da conta, e voltar para a telha devolve o valor de antes.
     await ferr(p, 'Selecionar'); await p.keyboard.press('Escape'); await p.waitForTimeout(120); const lj = await p.getByLabel('Laje de cima').innerText(); t('a platibanda traz a laje do pavimento', /treli/i.test(lj), lj);
     await ferr(p, 'Telhado'); await p.locator('.cs-pc', { hasText: 'Duas águas' }).click(); await p.getByRole('button', { name: 'Cobrir a casa toda' }).click(); await p.waitForTimeout(150); t('voltar para o telhado de telha devolve o valor', (await valor(p)) === b, [b, pl, await valor(p)]);
+    const linhas = () => p.locator('.cs-svg .cp-tel path').evaluateAll((es) => es.map((e) => (e.getAttribute('d').match(/M/g) ?? []).length).join()), duas = await linhas(); await p.locator('.cs-pc', { hasText: 'Quatro águas' }).click(); await p.getByRole('button', { name: 'Cobrir a casa toda' }).click(); await p.waitForTimeout(150); const quatro = await linhas(); await p.screenshot({ path: `${out}/casa-quatro-aguas.png` });
+    await p.locator('.cs-pc', { hasText: 'Uma água' }).click(); await p.getByRole('button', { name: 'Cobrir a casa toda' }).click(); await p.waitForTimeout(150); const uma = await linhas(); t('a planta do telhado mostra a cumeeira, os quatro espigões e para onde a água corre', duas === '1' && quatro === '5' && uma === '1', [duas, quatro, uma]); await p.screenshot({ path: `${out}/casa-uma-agua.png` });
+    await p.locator('.cs-pc', { hasText: 'Duas águas' }).click(); await p.getByRole('button', { name: 'Cobrir a casa toda' }).click(); await p.waitForTimeout(150);
     await p.screenshot({ path: `${out}/casa-pecas.png` });
     // ferramentas por teclado e medir
     await p.keyboard.press('g'); await clica(p, 1, 1); await clica(p, 7, 1); t('a régua mede', /6,00/.test(await p.locator('.cs-svg .cp-cota.forte').innerHTML()));

@@ -5,8 +5,9 @@
 import { memo, type ReactNode } from 'react';
 import {
   alturaDaEscada, ambientes, caixaDaEscada, caixaGirada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, escadaMedidas, espDe, limites, USOS,
-  type Abertura, type Casa, type Escada, type Parede, type Pt,
+  type Abertura, type Casa, type Escada, type Parede, type Pt, type Telhado,
 } from '../../data/casa';
+import { linhasDe } from '../../data/casaCusto';
 import { MovelPlanta } from './furnish';
 
 export const pts = (ps: Pt[]) => ps.map((p) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join(' ');
@@ -37,6 +38,13 @@ function EscadaPlanta({ e, H }: { e: Escada; H: number }) {
   else { for (let i = 0; i <= m.lance; i++) d.push(`M${-L} ${y1 - i * m.piso}H${-0.05}${i <= m.volta ? `M0.05 ${y1 - i * m.piso}H${L}` : ''}`); d.push(`M-0.05 ${y1}V${y0 + e.w}H0.05V${y1}`); }
   const seta = e.tipo === 'reta' ? `M0 ${y1 - 0.12}V${y0 + 0.2}m-0.12 0.18l0.12 -0.18l0.12 0.18` : `M${-(e.w + 0.1) / 2} ${y1 - 0.12}V${y0 + e.w / 2}H${(e.w + 0.1) / 2}V${y1 - 0.2}m-0.12 -0.18l0.12 0.18l0.12 -0.18`;
   return <g transform={`translate(${e.p[0]} ${e.p[1]}) rotate(${e.rot})`}><rect className="cp-esc" x={-L} y={y0} width={L * 2} height={m.comp} /><path className="cp-deg" d={d.join('')} /><path className="cp-seta" d={seta} /></g>;
+}
+
+/** Linhas do telhado: a cumeeira e os espigões que ficam à vista, como no 3D e na conta. Em uma água, a seta mostra para onde a chuva corre. */
+function linhasDoTelhado(t: Telhado, todos: Telhado[], acima: Pt[][], r: { x: number; y: number; w: number; d: number }): string {
+  if (t.tipo === 'uma') { const c: Pt = [t.x + t.w / 2, t.y + t.d / 2], s = Math.min(0.6, (t.eixo === 'x' ? t.d : t.w) / 4); return t.eixo === 'x' ? `M${c[0]} ${c[1] - s}V${c[1] + s}m-0.14 -0.2l0.14 0.2l0.14 -0.2` : `M${c[0] - s} ${c[1]}H${c[0] + s}m-0.2 -0.14l0.2 0.14l-0.2 0.14`; }
+  const no = ([x, y]: Pt): Pt => [Math.max(r.x, Math.min(r.x + r.w, x)), Math.max(r.y, Math.min(r.y + r.d, y))];
+  return linhasDe(t, todos, acima).capas.flatMap(({ a, b, trechos }) => { const p = no(a), q = no(b), em = (f: number) => `${(p[0] + (q[0] - p[0]) * f).toFixed(3)} ${(p[1] + (q[1] - p[1]) * f).toFixed(3)}`; return trechos.filter(([i, j]) => (j - i) * Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.05).map(([i, j]) => `M${em(i)}L${em(j)}`); }).join('');
 }
 
 /** Cota: linha com tracinhos e o número em cima. */
@@ -80,11 +88,11 @@ export const DesenhoPlanta = memo(function DesenhoPlanta({ casa, ni, k, mostra, 
       {mostra.estrutura && n.vigas.map((v) => <line key={v.id} data-peca={v.id} className={`cp-viga${on(v.id)}`} x1={v.a[0]} y1={v.a[1]} x2={v.b[0]} y2={v.b[1]} />)}
       {n.pilares.filter((p) => mostra.estrutura || !p.auto || sel === p.id).map((p) => <rect key={p.id} data-peca={p.id} className={`cp-pilar${on(p.id)}`} x={p.p[0] - p.w / 2} y={p.p[1] - p.d / 2} width={p.w} height={p.d} />)}
       {(mostra.telhado || n.telhados.some((t) => t.id === sel)) && n.telhados.filter((t) => mostra.telhado || t.id === sel).map((t) => {
-        const r = t.tipo === 'laje' ? t : comBeiral(t, contornoAcima(casa, ni)), X = t.eixo === 'x', cx = t.x + t.w / 2, cy = t.y + t.d / 2;
+        const acima = contornoAcima(casa, ni), r = t.tipo === 'laje' ? t : comBeiral(t, acima);
         return (
           <g key={t.id} data-peca={t.id} className={`cp-tel${on(t.id)}`}>
             <rect x={r.x} y={r.y} width={r.w} height={r.d} />
-            {t.tipo !== 'laje' && t.tipo !== 'uma' && <path d={X ? `M${r.x} ${cy}H${r.x + r.w}` : `M${cx} ${r.y}V${r.y + r.d}`} />}
+            {t.tipo !== 'laje' && <path d={linhasDoTelhado(t, n.telhados, acima, r)} />}
           </g>
         );
       })}
