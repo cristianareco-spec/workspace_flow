@@ -32,12 +32,15 @@ Este arquivo conta o que entrou, onde ficou, como foi provado e o que ainda é l
 | Teste | O que confere | Resultado |
 |---|---|---|
 | `tests/telas-dados-0.42.mjs 60` | As regras que acham a linha e escrevem no código, com 60 rodadas de casos sorteados | 234 conferências, tudo certo |
-| `tests/telas-revisao-0.42.mjs` | O que a revisão independente achou: quem manda gravar, o que vira código, aviso torto, conferir depois de gravar, desfazer o salvo, arquivo que muda por baixo, e a porta que já tem dono | 68 conferências, tudo certo |
-| `tests/telas-pagina-0.42.mjs` | O que roda dentro da página: escolher, esticar, escrever, teclado | 55 conferências, tudo certo |
+| `tests/telas-revisao-0.42.mjs` | O que a revisão independente achou: quem manda gravar, o que vira código, aviso torto, conferir depois de gravar, desfazer o salvo, arquivo que muda por baixo, e a porta que já tem dono | 68 conferências, tudo certo (70 no Windows, que tem o endereço `::1`) |
+| `tests/telas-pagina-0.42.mjs` | O que roda dentro da página: escolher, esticar pelas oito alças, escrever, teclado, e ler as cores e sombras do projeto | 62 conferências, tudo certo |
 | `tests/telas-tela-0.42.mjs` | A janela inteira na versão web, em 1024×640, 1280×720, 1440×900 e 1920×1080, com todos os ajustes do painel e as cores do projeto vindo primeiro | 87 conferências, tudo certo |
 | `tests/telas-projetos-0.42.mjs react html` | Do clique até o arquivo gravado, em projetos montados na hora. Inclui um projeto que para de montar | 51 conferências, tudo certo |
 | O mesmo teste com quatro projetos de verdade | React 19 com Tailwind 4, React 18 com Tailwind 3, Next 16 e HTML simples | 155 conferências, tudo certo |
 | `tests/telas-app-0.42.mjs` | O aplicativo de verdade: rodar o projeto, mexer, salvar, desfazer, soltar o código, pedir à IA, abrir a cópia de um agente, página que imita o editor, página de fora e outro projeto na mesma porta | 62 conferências, tudo certo |
+
+No Windows de verdade (máquina do GitHub) rodaram as regras, a revisão e o aplicativo inteiro: 234, 70 e 62 conferências, tudo certo.
+O instalador de teste, a atualização a partir da 0.41.2 e a Frota também passaram lá.
 
 Além disso, os testes da Frota, do projeto por dentro, do Projeto de casa e das outras telas rodaram de novo com a versão junta,
 sem nenhum erro.
