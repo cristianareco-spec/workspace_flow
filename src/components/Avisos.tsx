@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Titulo } from './Titulo';
 import { Icon } from './ui';
 import { desktop, type GhRun } from '../platform';
 import { COM_SERVICES, serviceOf } from '../data/services';
@@ -260,7 +261,7 @@ export function AvisosPrefs() {
       <div className="av-pref"><span><b>Avisos na tela</b><small>Cartões no canto esquerdo quando chega mensagem ou um deploy termina.</small></span>{sw(prefs.on, () => setPrefs({ on: !prefs.on }), 'Avisos na tela')}</div>
       <div className="av-pref"><span><b>Mostrar o começo da mensagem</b><small>Desligado, o cartão diz só "Nova mensagem" (bom para reuniões e tela compartilhada).</small></span>{sw(prefs.previa, () => setPrefs({ previa: !prefs.previa }), 'Mostrar prévia')}</div>
       <div className="av-pref"><span><b>Som</b><small>Um toque curto a cada aviso.</small></span>{sw(prefs.som, () => setPrefs({ som: !prefs.som }), 'Som')}</div>
-      <h4 className="av-h">De quais conversas</h4>
+      <Titulo n={4} icone="chat">De quais conversas</Titulo>
       <div className="av-svcs">
         {list.map((s) => {
           const on = !prefs.silencio.includes(s.id);
@@ -274,7 +275,7 @@ export function AvisosPrefs() {
       </div>
       <p className="t3" style={{ fontSize: 11.5, margin: '6px 0 0' }}>Funciona com as conversas que você já abriu em Conversas (Ctrl+Shift+M). Elas ficam carregadas em segundo plano, então o aviso chega mesmo com o painel fechado.</p>
       <div className="av-pref"><span><b>Automações do n8n que falharem</b><small>Avisa quando uma automação conectada em Ajustes → Automações (n8n) dá erro.</small></span>{sw(prefs.n8n, () => setPrefs({ n8n: !prefs.n8n }), 'Avisar falhas do n8n')}</div>
-      <h4 className="av-h">Deploys e testes (GitHub Actions)</h4>
+      <Titulo n={4} tom="codigo" icone="cpu">Deploys e testes (GitHub Actions)</Titulo>
       <div className="row" style={{ gap: 6 }}>
         <input className="sp-input" value={repo} onChange={(e) => setRepo(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addRepo(); }} placeholder="dono/repositorio ou link do GitHub" aria-label="Repositório" style={{ flex: 1 }} />
         <button className="btn sm" onClick={addRepo}>Acompanhar</button>

@@ -15,12 +15,13 @@ import { ROLE_LABEL } from '../data/types';
 import { Combobox } from '../components/Select';
 import { desktop, exportText, importText, type McpConfig, type Provider } from '../platform';
 import { useUpdate } from '../updates';
-import { Contas, FontesDados, N8nConexao, McpExtras, MinhaConta } from './Conexoes';
+import { Contas, FontesDados, Head, N8nConexao, McpExtras, MinhaConta } from './Conexoes';
 import { AvisosPrefs } from '../components/Avisos';
 import { RedeEmpresa } from './RedeEmpresa';
 import { LoginEmpresa } from './LoginEmpresa';
 import { MeuPlano } from '../components/plano';
 import { COBRANCA_LIGADA } from '../data/pagamento';
+import { AgenteIcone } from '../components/AgenteIcone';
 import { EsqueletoLista } from '../components/agentes/Esqueleto';
 
 const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; hint: string }[] = [
@@ -60,7 +61,7 @@ export default function Ajustes() {
         </nav>
         <div style={{ overflow: 'auto', paddingBottom: 24 }}>
           {sec === 'perfil' && <Perfil />}
-          {COBRANCA_LIGADA && sec === 'plano' && <section className="cfg-sec"><Head title="Meu plano" sub="O que você assina, quando renova e os recibos." /><MeuPlano /></section>}
+          {COBRANCA_LIGADA && sec === 'plano' && <section className="cfg-sec"><Head icone="coin" title="Meu plano" sub="O que você assina, quando renova e os recibos." /><MeuPlano /></section>}
           {sec === 'desempenho' && <Desempenho />}
           {sec === 'login' && <LoginEmpresa />}
           {sec === 'ia' && <IA />}
@@ -80,15 +81,6 @@ export default function Ajustes() {
   );
 }
 
-function Head({ title, sub }: { title: string; sub: string }) {
-  return (
-    <div>
-      <h2 className="h2" style={{ fontSize: 20, lineHeight: '28px', margin: 0 }}>{title}</h2>
-      <p className="t2" style={{ margin: '4px 0 0', fontSize: 14 }}>{sub}</p>
-    </div>
-  );
-}
-
 function OnlyDesktop() {
   return <div className="card cfg-card t2">Disponível no app de desktop do Windows. Baixe o instalador na página de versões do projeto.</div>;
 }
@@ -105,7 +97,7 @@ function Perfil() {
   const role = useMyRole();
   return (
     <section className="cfg-sec">
-      <Head title="Perfil e aparência" sub="Seu nome aparece como responsável nas etapas que você cria." />
+      <Head tom="voce" icone="user" title="Perfil e aparência" sub="Seu nome aparece como responsável nas etapas que você cria." />
       <div className="card cfg-card perfil-eu">
         <span className="perfil-av"><Avatar id={me} /></span>
         <div className="perfil-dados">
@@ -142,7 +134,7 @@ function IA() {
   const [msg, setMsg] = useState<Record<string, string>>({});
   const refresh = () => desktop?.ai.status().then(setStatus);
   useEffect(() => { refresh(); }, []);
-  if (!desktop) return <section className="cfg-sec"><Head title="Inteligência artificial" sub="Conecte Claude, ChatGPT ou Gemini para a IA desenhar mapas com conteúdo pronto." /><OnlyDesktop /></section>;
+  if (!desktop) return <section className="cfg-sec"><Head tom="ia" icone="spark" title="Inteligência artificial" sub="Conecte Claude, ChatGPT ou Gemini para a IA desenhar mapas com conteúdo pronto." /><OnlyDesktop /></section>;
 
   const loadModels = async (p: Provider) => {
     setMsg((m) => ({ ...m, [p]: 'Buscando modelos…' }));
@@ -158,7 +150,7 @@ function IA() {
 
   return (
     <section className="cfg-sec">
-      <Head title="Inteligência artificial" sub="Converse com a IA pelo botão Claude (Ctrl+J): ela lê, cria e edita mapas, fluxogramas, notas e o workspace de cada etapa. Tudo pode ser desfeito." />
+      <Head tom="ia" icone="spark" title="Inteligência artificial" sub="Converse com a IA pelo botão Claude (Ctrl+J): ela lê, cria e edita mapas, fluxogramas, notas e o workspace de cada etapa. Tudo pode ser desfeito." />
       <div className="card cfg-card">
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <Titulo n={3} tom="agente" icone="terminal" dica="Claude Code, Codex, Cursor e outros. Cada um usa a sua própria assinatura.">Agentes de programação</Titulo>
@@ -237,7 +229,7 @@ function Mcp() {
   const json = cfg ? JSON.stringify({ mcpServers: { trama: cfg } }, null, 2) : '';
   return (
     <section className="cfg-sec">
-      <Head title="Conectar ao Claude Desktop" sub="Com o servidor MCP do trama, o Claude do seu plano lê os espaços e desenha mapas direto aqui, sem chave de API. Tudo entra como rascunho para revisão." />
+      <Head tom="agente" marca={<AgenteIcone a="claude" size={20} mudo />} title="Conectar ao Claude Desktop" sub="Com o servidor MCP do trama, o Claude do seu plano lê os espaços e desenha mapas direto aqui, sem chave de API. Tudo entra como rascunho para revisão." />
       {!desktop ? <OnlyDesktop /> : (
         <div className="card cfg-card">
           <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -286,7 +278,7 @@ function Dados() {
   useEffect(() => { desktop?.app.info().then(setInfo); }, []);
   return (
     <section className="cfg-sec">
-      <Head title="Armazenamento" sub="Seus espaços, quadros e arquivos ficam neste computador. Tudo é salvo sozinho, a cada mudança, e o app guarda cópias de segurança automáticas." />
+      <Head tom="codigo" icone="folder" title="Armazenamento" sub="Seus espaços, quadros e arquivos ficam neste computador. Tudo é salvo sozinho, a cada mudança, e o app guarda cópias de segurança automáticas." />
       <div className="card cfg-card">
         <div className="kv">
           <span className="t3">Pasta dos dados</span><span className="mono" style={{ textTransform: 'none' }}>{info?.data ?? 'Armazenamento do navegador'}</span>
@@ -377,7 +369,7 @@ function Atualizacoes() {
   };
   return (
     <section className="cfg-sec">
-      <Head title="Atualizações" sub="O app se atualiza sozinho: procura versão nova ao abrir e a cada hora, baixa em segundo plano e reinicia para instalar depois de um aviso de 60 segundos (nunca no meio de uma gravação ou conversa com a IA). Seus dados ficam salvos antes." />
+      <Head icone="download" title="Atualizações" sub="O app se atualiza sozinho: procura versão nova ao abrir e a cada hora, baixa em segundo plano e reinicia para instalar depois de um aviso de 60 segundos (nunca no meio de uma gravação ou conversa com a IA). Seus dados ficam salvos antes." />
       {!desktop ? <OnlyDesktop /> : (
         <div className="card cfg-card">
           <div className="kv">
@@ -401,7 +393,7 @@ function Desempenho() {
   const opcoes: { v: EscolhaLeve; t: string }[] = [{ v: 'auto', t: 'Automático' }, { v: 'sempre', t: 'Sempre leve' }, { v: 'nunca', t: 'Completo' }];
   return (
     <section className="cfg-sec">
-      <Head title="Desempenho" sub="O trama desenha só o que está na tela, guarda as mudanças juntas e põe para dormir as conversas paradas. O modo leve economiza mais." />
+      <Head icone="cpu" title="Desempenho" sub="O trama desenha só o que está na tela, guarda as mudanças juntas e põe para dormir as conversas paradas. O modo leve economiza mais." />
       <div className="card cfg-card">
         <div className="kv">
           <span className="t3">Modo leve</span>

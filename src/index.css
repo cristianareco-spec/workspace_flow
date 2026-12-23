@@ -519,7 +519,7 @@ button.nav { border: 0; background: none; cursor: pointer; font-family: inherit;
 .av-sw { flex: none; width: 38px; height: 22px; border-radius: 999px; border: 0; background: rgb(var(--fg-rgb) / .14); position: relative; cursor: pointer; transition: background .2s; }
 .av-sw i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.2,.8,.2,1.2); }
 .av-sw.on { background: var(--accent); } .av-sw.on i { transform: translateX(16px); }
-.av-h { margin: 12px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); }
+.av-prefs > .tit { margin-top: 12px; }
 .av-svcs { display: flex; flex-wrap: wrap; gap: 6px; }
 .av-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text-3); font: 500 12px var(--font); cursor: pointer; opacity: .6; transition: all .15s; }
 .av-chip.on { opacity: 1; color: var(--text); border-color: color-mix(in srgb, var(--svc) 45%, var(--line)); background: color-mix(in srgb, var(--svc) 8%, var(--surface)); }
