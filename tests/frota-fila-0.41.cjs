@@ -63,6 +63,19 @@ rodar({
       const x = await espera(m, root, a), de = { ...x, sid: 'ajudante-1' }, r = a === 'cursor' ? noCursor(de, 'npm install', x.cwd) : solta(avisa(x.e, { hookName: 'permissionRequest', sessionId: 'ajudante-1', cwd: x.cwd, toolName: 'bash', toolInput: { command: 'npm install' } })); await m.ate(x.id, (t) => t.permissao, a);
       await avisa(x.e, a === 'cursor' ? { hook_event_name: 'stop', session_id: x.sid, conversation_id: x.sid, status: 'completed' } : { hook_event_name: 'Stop', session_id: x.sid }); await dorme(150); ok(r() === null && x.tela(), `${a}: o pedido do ajudante espera a pessoa`); x.diz('sim'); await dorme(150); ok(r() && parado(m.t(x.id)), `${a}: respondido, ele volta a "pronto": ${m.t(x.id).atividade}`); await m.f.parar(x.id);
     }
+    for (const a of ['claude', 'cursor', 'copilot', 'antigravity']) { // dois ajudantes pedem o mesmo comando: quando o do primeiro acaba, o do segundo continua esperando a pessoa
+      const x = await espera(m, root, a), api = path.join(x.cwd, 'api'), de = (n) => (a === 'claude' ? { agent_id: n, agent_type: 'general-purpose' } : a === 'cursor' ? { session_id: n, conversation_id: n, workspace_roots: [x.cwd] } : { session_id: n }), c = cmd('npm install', x.cwd), agy = (ev, n, cwd) => ({ hookEventName: ev, conversationId: n, rootConversationId: x.sid, workspacePaths: [x.cwd], error: '', result: 'Command exited with code 0.\n', toolCall: { id: `t-${n}`, name: 'run_command', args: { CommandLine: 'npm install', Cwd: cwd } } });
+      const quer = (n, cwd) => (a === 'claude' ? pede(x, { ...c, ...de(n), cwd }) : a === 'cursor' ? noCursor({ ...x, sid: n }, 'npm install', cwd) : a === 'antigravity' ? solta(avisa(x.e, agy('PreToolUse', n, cwd))) : solta(avisa(x.e, { hookName: 'permissionRequest', sessionId: n, cwd, toolName: 'bash', toolInput: { command: 'npm install' } })));
+      const um = quer('um', x.cwd); await m.ate(x.id, (t) => t.permissao, a); const dois = quer('dois', api); await dorme(120); x.diz('sim'); await dorme(120);
+      await avisa(x.e, a === 'cursor' ? { hook_event_name: 'stop', session_id: x.sid, conversation_id: x.sid, status: 'completed' } : a === 'antigravity' ? { hookEventName: 'Stop', conversationId: x.sid, rootConversationId: x.sid, terminationReason: 'ERROR', error: 'sem rede', fullyIdle: false } : { hook_event_name: 'Stop', session_id: x.sid }); await dorme(100);
+      await avisa(x.e, a === 'antigravity' ? agy('PostToolUse', 'um', x.cwd) : { hook_event_name: a === 'cursor' ? 'postToolUse' : 'PostToolUse', ...c, ...de('um'), ...(a === 'cursor' ? { tool_name: 'Shell', tool_input: { command: 'npm install', cwd: x.cwd } } : a === 'copilot' ? { tool_name: 'bash' } : {}) }); await dorme(120);
+      ok(um() && dois() === null && x.tela()?.texto === 'npm install', `${a}: o pedido do segundo ajudante espera a pessoa: ${JSON.stringify(dois())} · ${x.tela()?.texto}`); if (x.tela()) { x.diz('nao'); await dorme(100); } ok(dois(), `${a}: e responde quando ela diz`); await m.f.parar(x.id);
+    }
+    { // o principal roda o mesmo comando, já liberado no programa: isso também não responde o pedido do ajudante
+      const x = await espera(m, root), aj = { agent_id: 'a1', agent_type: 'general-purpose' }, c = cmd('npm install', x.cwd), r = pede(x, { ...c, ...aj }); await m.ate(x.id, (t) => t.permissao, 'pedido');
+      for (const hook_event_name of ['PreToolUse', 'PostToolUse']) await avisa(x.e, { hook_event_name, ...c, tool_use_id: 'p1' }); await dorme(100); ok(r() === null && x.tela(), 'o comando do principal não tira o pedido do ajudante');
+      await avisa(x.e, { hook_event_name: 'PostToolUse', ...c, ...aj, tool_use_id: 'j1' }); await dorme(100); ok(!x.tela() && r(), 'permitido no terminal, o pedido do ajudante sai do quadro'); await m.f.parar(x.id);
+    }
     m.f.fechar();
   },
   /** "Um ajudante terminou" não é "o agente terminou": não dá para juntar no meio. */

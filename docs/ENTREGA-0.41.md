@@ -119,6 +119,7 @@ quebrar o motor. Cada achado virou primeiro um teste que falhava, e depois o con
 | "Sempre" valia para mais do que a pessoa liberou | ✅ Só testes, revisão de código e montagem, com o nome exato |
 | Um recado do trama respondia "Sim" a um pedido aberto no terminal | ✅ Com um pedido aberto, o trama não digita nada |
 | O "sim" dado para a cópia liberava o mesmo comando no projeto | ✅ Cada resposta vale para um pedido só |
+| Dois ajudantes pediam o mesmo comando, e o pedido do segundo sumia do quadro quando o do primeiro acabava | ✅ Fica no quadro até você responder |
 | Um resultado gravado em pasta que o Git ignora sumia ao juntar | ✅ A janela avisa, e a cópia fica |
 | "Acertar" escrevia por cima de trabalho que só existia na cópia | ✅ Ele para e explica |
 | O Claude Code avisava "terminei" com os ajudantes dele ainda escrevendo, e dava para juntar metade | ✅ O cartão espera o último ajudante. Conferido no Claude Code de verdade, com uma IA de teste |

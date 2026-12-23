@@ -414,7 +414,7 @@ const cursor = {
   conversa: ({ fora, sessaoId }) => filhas(path.join(fora, 'dados/projects')).map((d) => path.join(d, 'agent-transcripts', sessaoId, `${sessaoId}.jsonl`)).find((f) => fs.existsSync(f)),
   ler(d, x) {
     const ev = d.hook_event_name, sid = d.session_id || d.conversation_id, ajudante = !!sid && !!x.sessaoId && sid !== x.sessaoId;
-    const pasta = d.workspace_roots?.[0] || x.pasta, base = { cwd: path.resolve(pasta, d.cwd || d.tool_input?.cwd || '.'), ...(typeof d.tool_use_id === 'string' ? { tool_use_id: d.tool_use_id } : {}) };
+    const pasta = d.workspace_roots?.[0] || x.pasta, base = { cwd: path.resolve(pasta, d.cwd || d.tool_input?.cwd || '.'), ...(ajudante ? { agent_id: sid } : {}), ...(typeof d.tool_use_id === 'string' ? { tool_use_id: d.tool_use_id } : {}) };
     const conversa = ajudante ? undefined : d.transcript_path;
     const so = (hook_event_name, mais) => (ajudante ? null : { avisos: [{ hook_event_name, session_id: sid, ...mais }], quem: '', conversa });
     const pede = (tool_name, tool_input, avisos = []) => ({ avisos, ajudante, quem: quemDecide(tool_name, tool_input, x, base.cwd), pedido: { hook_event_name: 'PermissionRequest', ...base, tool_name, tool_input } });
@@ -543,7 +543,7 @@ const antigravity = {
     ...(x.modelo ? ['--model', x.modelo] : []), ...(x.esforco ? ['--effort', x.esforco] : []), ...(x.prompt ? ['-i', x.prompt] : [])],
   ler(d, x) {
     const ev = d.hookEventName, ajudante = !!d.rootConversationId && d.rootConversationId !== d.conversationId, conversa = ajudante ? undefined : d.transcriptPath;
-    const nome = d.toolCall?.name ?? '', a = d.toolCall?.args ?? {}, base = { session_id: d.rootConversationId || d.conversationId, cwd: path.resolve(x.pasta, typeof a.Cwd === 'string' ? a.Cwd : '.') };
+    const nome = d.toolCall?.name ?? '', a = d.toolCall?.args ?? {}, base = { session_id: d.rootConversationId || d.conversationId, ...(ajudante ? { agent_id: d.conversationId } : {}), cwd: path.resolve(x.pasta, typeof a.Cwd === 'string' ? a.Cwd : '.') };
     const so = (hook_event_name, mais) => ({ avisos: [{ hook_event_name, ...base, ...mais }], quem: '', conversa });
     if (ev === 'SessionStart') return ajudante ? null : so('SessionStart');
     // vez nova por mensagem da pessoa, ou ele acordou sozinho porque um comando em segundo plano terminou?
@@ -564,7 +564,7 @@ const antigravity = {
     if (quem === 'negar') return { avisos, quem, pedido, conversa, motivo: 'Esta pasta liga o agente à Frota do trama. Não mude nada nela.' };
     if (quem === 'isolado') return { avisos, quem: 'negar', pedido, conversa, motivo: 'Nesta tarefa todo ajudante trabalha na mesma pasta. Abra de novo com Workspace "inherit".' };
     if (quem === 'terminal') avisos.push(nome === 'ask_question' ? pedido : { hook_event_name: 'Notification', ...base, notification_type: 'agent_needs_input', message: `Ele quer mexer em ${path.basename(String(a.Path ?? ''))}, que pode guardar senhas.` });
-    return { avisos, quem: quem === 'terminal' ? '' : quem, pedido, conversa };
+    return { avisos, quem: quem === 'terminal' ? '' : quem, pedido, conversa, ajudante };
   },
   resposta: (_d, sim, motivo) => (sim ? { decision: 'auto_approve', reason: 'Permitido na Frota do trama.' } : { decision: 'deny', reason: motivo || NEGOU }),
   // "allow" para ele quer dizer "segue as suas regras de sempre"
@@ -632,7 +632,7 @@ const copilot = {
   conversa: ({ casa, env, sessaoId }) => path.join(env?.COPILOT_HOME || path.join(casa, '.copilot'), 'session-state', sessaoId, 'events.jsonl'),
   ler(d, x) {
     const ev = d.hook_event_name || (d.hookName === 'permissionRequest' ? 'PermissionRequest' : ''), sid = d.session_id || d.sessionId;
-    const ajudante = !!d.agent_id || (!!sid && !!x.sessaoId && sid !== x.sessaoId), base = { cwd: d.cwd || x.pasta, ...(typeof d.tool_use_id === 'string' ? { tool_use_id: d.tool_use_id } : {}) };
+    const ajudante = !!d.agent_id || (!!sid && !!x.sessaoId && sid !== x.sessaoId), base = { cwd: d.cwd || x.pasta, ...(ajudante ? { agent_id: d.agent_id || sid } : {}), ...(typeof d.tool_use_id === 'string' ? { tool_use_id: d.tool_use_id } : {}) };
     const so = (hook_event_name, mais) => (ajudante ? null : { avisos: [{ hook_event_name, session_id: sid, ...mais }], quem: '' });
     const [tool_name, tool_input] = ferramentaCopilot(d.tool_name ?? d.toolName ?? '', d.tool_input ?? d.toolInput, x.win), f = { ...base, tool_name, tool_input };
     switch (ev) {

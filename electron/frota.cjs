@@ -422,7 +422,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
       // este já tinha o sim do quadro: o fim dele não responde outro pedido igual, que ainda espera a pessoa
       const passo = d.tool_use_id && tarefas.get(id).passos?.find((x) => x.id === d.tool_use_id);
       if (i >= 0 && (!passo || !passo.pediu)) v.sins.splice(i, 1);
-      else { const p = filas.get(id)?.find((x) => oque(x.dados) === k); if (p) { tirar(id, p); soltar(id, p); } }
+      else { const p = filas.get(id)?.find((x) => oque(x.dados) === k && x.dados.agent_id === d.agent_id); if (p) { tirar(id, p); soltar(id, p); } }
     }
     if (ev === 'SubagentStop') { for (const p of [...(filas.get(id) ?? [])]) if (p.dados.agent_id && p.dados.agent_id === d.agent_id) { tirar(id, p); soltar(id, p); } return; }
     const antes = tarefas.get(id); let n = R.aplicarSinal(antes, ev, d, agora());
