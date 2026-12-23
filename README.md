@@ -619,6 +619,21 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Editor de telas: mexa na tela e o código muda junto (0.42, ainda não publicada)
+
+A tela de verdade do seu projeto abre numa janela do workspace da Frota. Você clica numa parte, muda com o mouse e salva. O trama acha a linha do código e grava só ela.
+
+- **Onde abre:** Frota → Workspace → botão **Telas**, no cartão do projeto, no projeto por dentro e no cartão de cada tarefa (aí abre a cópia do agente). É uma janela solta: dá para mover, mudar de tamanho e expandir.
+- **O que dá para mudar:** tamanho pelos oito pontos, espaço por dentro e por fora, cantos, cor de fundo e da letra, degradê, sombra, borda, transparência, letra, alinhamento e o texto (dois cliques).
+- **O código ao lado:** em vermelho o que sai, em verde o que entra, com um fio ligando a parte da tela à linha. O código pode virar uma janela só dele.
+- **Onde isso vale:** antes de salvar, o trama diz se a mudança pega um lugar só ou vários, como todos os cartões de uma lista.
+- **Salvar com conferência:** ele grava, espera a tela recarregar e compara com o que você viu. Se não bater, avisa. Desfazer devolve o arquivo igual ao que era.
+- **Onde grava:** classes do Tailwind, estilo escrito na própria peça, arquivo de estilos e texto. O que ele não tem certeza vai para um agente, com o arquivo, a linha e o valor.
+- **Projetos:** React 19 e 18 com Vite, Next e HTML simples. O projeto roda no seu computador, com o comando dele. Vue, Svelte e Astro ainda não foram testados.
+- **Limites:** o painel de ajustes flutua perto da parte escolhida e pode cobrir as vizinhas (arraste pelo título). Estilos em scss, less ou escritos dentro do JavaScript vão para a IA.
+
+Guia de uso: Ajuda → "Editor de telas". Testes: `tests/telas-*.mjs`. As próximas partes estão em `docs/ROADMAP.md`.
+
 ## Frota: agentes em paralelo, com a teia ao vivo (0.41.2, publicada)
 
 Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub Copilot), que trabalha numa cópia do projeto. O projeto só muda quando a pessoa junta.

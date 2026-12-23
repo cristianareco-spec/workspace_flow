@@ -35,7 +35,7 @@ export async function abrirFrota(pasta, { varios = false } = {}) {
   fs.writeFileSync(path.join(proj, 'package.json'), '{"scripts":{"test":"true"}}\n'); fs.writeFileSync(path.join(proj, 'preco.txt'), 'um\ndois\ntres\n');
   g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-qm', 'inicio');
 
-  const app = await _electron.launch({ executablePath: req('electron'), args: [process.env.APP_ASAR || raiz, '--no-sandbox', '--user-data-dir=' + ud], timeout: 40000, env: ambiente(T) });
+  const app = await _electron.launch({ executablePath: req('electron'), args: [process.env.APP_ASAR || raiz, '--no-sandbox', '--user-data-dir=' + ud, ...(process.env.ESCALA ? [`--force-device-scale-factor=${Number(process.env.ESCALA) || 1}`] : [])], timeout: 40000, env: ambiente(T) });
   const processo = app.process(), page = await app.firstWindow(); page.setDefaultTimeout(WIN ? 25_000 : 9000);
   page.on('pageerror', (e) => erros.push('erro na página: ' + e));
   await app.evaluate(({ BrowserWindow, dialog }, proj) => {

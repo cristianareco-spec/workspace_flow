@@ -6,7 +6,7 @@ name: Testes no Windows
 on:
   push:
     branches: ['claude/**']
-    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/casa-*', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
+    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/casa-*', 'tests/telas-*', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
   workflow_dispatch:
 
 permissions:
@@ -82,5 +82,43 @@ jobs:
         with:
           name: fotos-casa-windows
           path: fotos-casa
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Editor de telas: as regras que gravam no código e o caminho inteiro no app, com um projeto de verdade rodando.
+  telas:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Do clique ao trecho do código, sem navegador: caminhos do Windows, CRLF e ida e volta byte por byte.
+      - run: node --experimental-strip-types --no-warnings tests/telas-dados-0.42.mjs 60
+      # O que a revisão independente achou: quem manda gravar, o que vira código e a conferência depois de salvar.
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/telas-revisao-0.42.mjs
+      - if: ${{ !cancelled() }}
+        run: npx vite build
+      # Só para dirigir o app: não entra no projeto nem baixa navegador.
+      - if: ${{ !cancelled() }}
+        run: npm install --no-save --ignore-scripts playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: powershell
+        continue-on-error: true
+      - if: ${{ !cancelled() }}
+        run: mkdir fotos-telas
+      - if: ${{ !cancelled() }}
+        run: node tests/telas-app-0.42.mjs fotos-telas
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos-telas-windows
+          path: fotos-telas
           retention-days: 7
           if-no-files-found: ignore

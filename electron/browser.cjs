@@ -724,6 +724,20 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
     return { ...savePng(img, wc.getTitle()), title: wc.getTitle(), url: wc.getURL() };
   });
 
+  /* ---------- Editor de telas: o teclado da pessoa, visto pelo trama ---------- */
+  // A página do projeto consegue fingir um aviso, mas não uma tecla: quem vê Ctrl+S, Ctrl+Z e Ctrl+Y aqui é o trama,
+  // antes de a página receber. Daqui só sai o nome do atalho; a tecla segue para a página como sempre.
+  const comTeclas = new Map();
+  ipcMain.handle('live:teclas', (e, id, ligar) => {
+    const wc = guest(id, e), n = wc.id, ja = comTeclas.get(n);
+    if (ja) { wc.removeListener('before-input-event', ja); comTeclas.delete(n); }
+    if (!ligar) return false;
+    const ouve = (_ev, k) => { const qual = atalhoDeTelas(k), main = getMain(); if (qual && main && !main.isDestroyed()) main.webContents.send('live:tecla', n, qual); };
+    wc.on('before-input-event', ouve); comTeclas.set(n, ouve);
+    wc.once('destroyed', () => comTeclas.delete(n));
+    return true;
+  });
+
   // Leitura sem mostrar janela (usada pela IA): abre, lê os elementos e captura, com o login do navegador.
   async function readHidden({ url, width = 1366, height = 768, texto = 3000 } = {}) {
     const w = Math.min(Math.max(Number(width) || 1366, 360), 2560);
@@ -748,4 +762,11 @@ Volte ao quadro do trama e clique em <b style="display:inline;font-size:inherit"
   return { open, guardWebviews, clear: () => session.fromPartition(PARTITION).clearStorageData() };
 }
 
-module.exports = { recusouEntrada, setup };
+/** Editor de telas: a tecla que a pessoa apertou é um dos três atalhos que mexem no código? */
+function atalhoDeTelas(k) {
+  if (!k || k.type !== 'keyDown' || k.alt || !(k.control || k.meta)) return '';
+  const l = String(k.key || '').toLowerCase();
+  return l === 's' && !k.shift ? 'salvar' : l === 'y' || (l === 'z' && k.shift) ? 'refazer' : l === 'z' ? 'desfazer' : '';
+}
+
+module.exports = { atalhoDeTelas, recusouEntrada, setup };

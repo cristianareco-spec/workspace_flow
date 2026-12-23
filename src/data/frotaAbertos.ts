@@ -3,8 +3,8 @@ import { create } from 'zustand';
 import type { DevData, DevKind } from './dev';
 import type { Coberto } from './frotaEspaco';
 
-/** Um card de código do trama numa janela, ou a interface do projeto rodando. */
-export type DadoCard = Omit<DevData, 'kind'> & { kind: DevKind | 'interface'; url?: string };
+/** Um card de código do trama numa janela, a interface do projeto rodando, ou o Editor de telas e o código dele solto. */
+export type DadoCard = Omit<DevData, 'kind'> & { kind: DevKind | 'interface' | 'telas' | 'telas-codigo'; url?: string; /** Na janela Telas, o código que ela soltou; no código solto, a janela Telas dele. */ par?: string };
 
 export type Conteudo =
   | { k: 'tarefa'; id: string; arquivo?: string }
@@ -17,11 +17,13 @@ export type Janela = Lugar & { id: string; c: Conteudo; z: number };
 export type Tela = { w: number; h: number } & Partial<Coberto>;
 const faixa = ({ w, esq = 0, dir = 0 }: Tela) => ({ x: esq, w: w - esq - dir });
 const TAM: Record<Conteudo['k'], [number, number]> = { tarefa: [520, 560], arquivo: [680, 480], passo: [560, 380], card: [760, 520] };
+/** A tela do projeto e o código dela lado a lado pedem espaço: a janela abre do tamanho que a área deixar. */
+const TAM_CARD: Partial<Record<DadoCard['kind'], [number, number]>> = { telas: [1280, 860], 'telas-codigo': [420, 520] };
 export const idDe = (c: Conteudo) => (c.k === 'tarefa' ? `t:${c.id}` : c.k === 'arquivo' ? `f:${c.id}|${c.arquivo}` : c.k === 'passo' ? `p:${c.id}|${c.n}` : `c-${Math.random().toString(36).slice(2, 9)}`);
 
 /** Janela nova: em cascata e sempre dentro da área visível, ao lado da conversa com a IA. */
 export function lugarDaJanela(l: Janela[], c: Conteudo, tela: Tela): Pick<Janela, 'x' | 'y' | 'w' | 'h'> {
-  const f = faixa(tela), w = Math.min(TAM[c.k][0], f.w - 24), h = Math.min(TAM[c.k][1], tela.h - 24), i = l.length % 6;
+  const f = faixa(tela), [tw, th] = (c.k === 'card' && TAM_CARD[c.d.kind]) || TAM[c.k], w = Math.min(tw, f.w - 24), h = Math.min(th, tela.h - 24), i = l.length % 6;
   return { w, h, x: f.x + Math.max(12, Math.min(f.w - w - 12, f.w - w - 32 - i * 34)), y: Math.max(12, Math.min(tela.h - h - 12, 24 + i * 34)) };
 }
 /** Arrastada ou esticada, a barra dela nunca sai da área. */
@@ -55,7 +57,11 @@ export const useAbertos = create<Abertos>((set, get) => ({
     return id;
   },
   fechar: (id) => set({ janelas: get().janelas.filter((j) => j.id !== id) }),
-  frente: (id) => { const l = get().janelas, z = Math.max(0, ...l.map((j) => j.z)); if (l.find((j) => j.id === id)?.z !== z) set({ janelas: l.map((j) => (j.id === id ? { ...j, z: z + 1 } : j)) }); },
+  frente: (id) => {
+    const l = get().janelas, j = l.find((x) => x.id === id), par = j?.c.k === 'card' && j.c.d.kind === 'telas' ? j.c.d.par : undefined, outras = Math.max(0, ...l.filter((x) => x.id !== id && x.id !== par).map((x) => x.z)), topo = Math.max(0, ...l.map((x) => x.z)), p = l.find((x) => x.id === par);
+    // o código que a tela soltou vem junto, por cima: senão um clique na página o esconderia
+    if (!j || (j.z > outras && (!p || p.z > j.z))) return; set({ janelas: l.map((x) => (x.id === id ? { ...x, z: topo + 1 } : x.id === par ? { ...x, z: topo + 2 } : x)) });
+  },
   por: (id, x, sai) => { const { janelas, tela } = get(); set({ janelas: janelas.map((j) => { if (j.id !== id) return j; const n = { ...j, ...conter({ ...j, ...x }, tela), casa: undefined }; return sai ? aoLado(n, tela) : n; }) }); },
   medir: (tela) => {
     // só quando o espaço muda: a janela que a pessoa deixou embaixo da conversa de propósito fica onde está
@@ -70,3 +76,21 @@ export const useAbertos = create<Abertos>((set, get) => ({
     if (f.length !== l.length) set({ janelas: f });
   },
 }));
+
+/* ---------- o Editor de telas (0.42): a tela e o código dela, juntos ou em duas janelas ---------- */
+/** Abre a tela do projeto, ou traz para a frente a que já está aberta. */
+export function abrirTelas(root: string, de: string): string {
+  const st = useAbertos.getState(), ja = st.janelas.find((j) => j.c.k === 'card' && j.c.d.kind === 'telas' && j.c.d.root === root); if (ja) { st.frente(ja.id); return ja.id; }
+  return st.janela({ k: 'card', de, d: { kind: 'telas', title: 'Telas', root } });
+}
+/** O código sai da janela da tela e vira uma janela dele, no mesmo lugar em que estava. */
+export function soltarCodigo(id: string, larg: number): string {
+  const st = useAbertos.getState(), j = st.janelas.find((x) => x.id === id); if (!j || j.c.k !== 'card' || j.c.d.par) return '';
+  const w = Math.max(280, Math.round(larg)), cid = st.janela({ k: 'card', de: j.c.de, d: { kind: 'telas-codigo', title: 'Código', root: j.c.d.root, par: id } }), resto = Math.max(420, j.w - w);
+  st.por(id, { w: resto }); st.por(cid, { x: j.x + resto + 12, y: j.y + 26, w: Math.max(280, Math.min(w, st.tela.w - (j.x + resto) - 20)), h: Math.max(260, j.h - 52) }); st.mudarCard(id, { par: cid }); return cid;
+}
+/** O código volta para o lado da tela, e a janela dela ganha a largura de volta. */
+export function encaixarCodigo(cid: string) {
+  const st = useAbertos.getState(), c = st.janelas.find((x) => x.id === cid), id = c?.c.k === 'card' ? c.c.d.par : undefined, j = st.janelas.find((x) => x.id === id); st.fechar(cid);
+  if (j) { st.mudarCard(j.id, { par: undefined }); const w = Math.min(st.tela.w - 24, j.w + (c?.w ?? 0)); st.por(j.id, { w, x: Math.max(12, Math.min(j.x, st.tela.w - w - 12)) }); st.frente(j.id); }
+}

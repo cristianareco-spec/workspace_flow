@@ -70,6 +70,8 @@ contextBridge.exposeInMainWorld('trama', {
     arquivo: (file) => ipcRenderer.invoke('live:arquivo', file),
     pdf: (html) => ipcRenderer.invoke('manual:pdf', html),
     capture: (id) => ipcRenderer.invoke('live:capture', id),
+    teclas: (id, ligar) => ipcRenderer.invoke('live:teclas', id, ligar),
+    aoTeclar: (cb) => { const h = (_e, id, k) => cb(id, k); ipcRenderer.on('live:tecla', h); return () => ipcRenderer.removeListener('live:tecla', h); },
   },
   browser: {
     open: (url) => ipcRenderer.invoke('browser:open', url),
@@ -110,6 +112,7 @@ contextBridge.exposeInMainWorld('trama', {
     read: (root, file) => ipcRenderer.invoke('proj:read', root, file),
     write: (root, file, texto, mtime) => ipcRenderer.invoke('proj:write', root, file, texto, mtime),
     search: (root, termo) => ipcRenderer.invoke('proj:search', root, termo),
+    onde: (root, inteiro) => ipcRenderer.invoke('proj:onde', root, inteiro),
     git: (root) => ipcRenderer.invoke('proj:git', root),
     commit: (root, mensagem) => ipcRenderer.invoke('proj:commit', root, mensagem),
     push: (root) => ipcRenderer.invoke('proj:push', root),

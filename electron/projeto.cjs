@@ -187,8 +187,37 @@ async function scan(root, progress = () => {}) {
 }
 
 /** O que dá para fazer, pelos cards do trama, na cópia de um agente. Gravar, enviar e voltar versões é da Frota. */
-const NA_COPIA = ['scan', 'list', 'read', 'write', 'search', 'symbols', 'diff', 'git', 'run', 'rename', 'delete', 'sistema', 'sistema-parar'].map((x) => `proj:${x}`);
+const NA_COPIA = ['scan', 'list', 'read', 'write', 'search', 'onde', 'symbols', 'diff', 'git', 'run', 'rename', 'delete', 'sistema', 'sistema-parar'].map((x) => `proj:${x}`);
 const MUDA = ['proj:write', 'proj:rename', 'proj:delete', 'proj:undo'];
+
+/** O pedaço mais fundo do caminho que já existe no disco. É por ele que se descobre para onde um atalho leva. */
+function existente(p) { let q = p; for (;;) { try { fs.lstatSync(q); return q; } catch { /* sobe uma pasta */ } const d = path.dirname(q); if (d === q) return q; q = d; } }
+const nomeReal = (p) => { try { return fs.realpathSync.native(p); } catch { return fs.realpathSync(p); } };
+/**
+ * Pasta em que o trama nunca escreve, escrita de qualquer jeito. No Windows e no Mac a caixa da letra não muda a pasta;
+ * no Windows, ponto ou espaço no fim e o que vem depois de ":" também não (".GIT", ".git.", ".git::$INDEX_ALLOCATION").
+ */
+function pastaProibida(rel) {
+  return String(rel || '').split(/[\\/]/).some((s) => { const n = s.split(':')[0].replace(/[. ]+$/, '').toLowerCase(); return n === '.git' || n === 'node_modules'; });
+}
+/** Caminho dentro da pasta, mesmo depois de resolver atalhos. */
+function inside(base, file, { write = false } = {}) {
+  const full = path.resolve(base, String(file || ''));
+  if (full !== base && !full.startsWith(base + path.sep)) throw new Error('Arquivo fora do projeto.');
+  // o pedaço que ainda não existe não tem atalho: resolve o que existe e soma o resto
+  const chao = existente(full), resto = path.relative(chao, full);
+  let real = full;
+  try { real = path.join(fs.realpathSync(chao), resto); }
+  catch { let atalho = false; try { atalho = fs.lstatSync(chao).isSymbolicLink(); } catch { /* não existe */ } if (atalho) throw new Error('Arquivo fora do projeto.'); } // atalho quebrado: não dá para saber onde cai
+  const realBase = fs.realpathSync(base);
+  if (real !== realBase && !real.startsWith(realBase + path.sep)) throw new Error('Arquivo fora do projeto.');
+  if (write) {
+    // também pelo nome de verdade no disco: um atalho e um nome curto do Windows (GIT~1) levam à mesma pasta
+    let noDisco = ''; try { noDisco = path.join(path.relative(nomeReal(base), nomeReal(chao)), resto); } catch { /* fica só o caminho escrito */ }
+    if (pastaProibida(path.relative(base, full)) || pastaProibida(noDisco)) throw new Error('O trama não escreve em .git nem em node_modules.');
+  }
+  return full;
+}
 
 function setup({ getMain, userData, remoto, copias }) {
   const { ipcMain: ipcReal, dialog } = require('electron');
@@ -224,18 +253,6 @@ function setup({ getMain, userData, remoto, copias }) {
     if (r.response !== 0) throw new Error('Pasta não liberada.');
     allow(base);
     return base;
-  }
-  /** Caminho dentro da pasta, mesmo depois de resolver atalhos. */
-  function inside(base, file, { write = false } = {}) {
-    const full = path.resolve(base, String(file || ''));
-    if (full !== base && !full.startsWith(base + path.sep)) throw new Error('Arquivo fora do projeto.');
-    let real = full;
-    try { real = fs.realpathSync(fs.existsSync(full) ? full : path.dirname(full)); } catch { /* */ }
-    const realBase = fs.realpathSync(base);
-    if (real !== realBase && !real.startsWith(realBase + path.sep)) throw new Error('Arquivo fora do projeto.');
-    const segs = path.relative(base, full).split(path.sep);
-    if (write && segs.some((s) => s === '.git' || s === 'node_modules')) throw new Error('O trama não escreve em .git nem em node_modules.');
-    return full;
   }
   const send = (...a) => { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send(...a); };
 
@@ -286,6 +303,17 @@ function setup({ getMain, userData, remoto, copias }) {
     if (buf.subarray(0, 4000).includes(0)) throw new Error('Arquivo binário: não dá para editar como texto.');
     const ext = extOf(path.basename(full));
     return { texto: buf.toString('utf8'), mtime: st.mtimeMs, tamanho: st.size, ext, linguagem: LANG[ext]?.[0] || '', cor: LANG[ext]?.[1] || '', area: areaOf(String(file), ext) };
+  });
+  // Editor de telas: o servidor de desenvolvimento conta o caminho inteiro de cada arquivo da página. É desta pasta?
+  // Responde o caminho dentro dela, '' quando é de outra pasta, e null quando não há esse arquivo neste computador.
+  ipcMain.handle('proj:onde', async (e, root, inteiro) => {
+    trusted(e);
+    const base = await ensure(root), f = String(inteiro || '');
+    // caminho de rede fica de fora: só de olhar um deles, o Windows se apresenta ao outro computador
+    if (!path.isAbsolute(f) || /^[\\/]{2}/.test(f)) return null;
+    let real; try { real = fs.realpathSync.native(f); } catch { return null; }
+    const r = path.relative(fs.realpathSync.native(base), real);
+    return r && !path.isAbsolute(r) && r.split(path.sep)[0] !== '..' ? r.split(path.sep).join('/') : '';
   });
   ipcMain.handle('proj:write', async (e, root, file, texto, mtime) => {
     trusted(e);
@@ -387,4 +415,4 @@ function setup({ getMain, userData, remoto, copias }) {
   return { allow, soltar, liberada: (root) => allowed.has(path.resolve(root)), ensure: async (root) => { if (copiaDe(root)) throw new Error('Escolha a pasta do projeto.'); return ensure(root); } };
 }
 
-module.exports = { setup, scan, areaOf, moduleOf, extOf, LANG };
+module.exports = { setup, scan, areaOf, moduleOf, extOf, LANG, inside, pastaProibida };

@@ -229,10 +229,16 @@ Falta testar em uso real:
 
 Mexer na interface com a mão, vendo o código mudar ao lado, e salvar sem a IA no meio.
 
-- [ ] Parte 1, mexer e salvar: clicar num elemento da tela real, esticar, mudar espaço, cor, degradê, sombra, borda e texto. O trama acha a linha do código, mostra a mudança ao lado e grava só ela.
+- [x] Parte 1, mexer e salvar (pronta no ramo de trabalho como 0.42.0, ainda não publicada): clicar num elemento da tela real, esticar, mudar espaço, cor, degradê, sombra, borda e texto. O trama acha a linha do código, mostra a mudança ao lado e grava só ela. Abre como janela solta no workspace da Frota, com o código ao lado ou em outra janela. Detalhes e provas em `docs/ENTREGA-0.42.md`.
 - [ ] Parte 2, telas sozinhas: ao importar um projeto, cada tela vira um cartão clicável no workspace.
 - [ ] Parte 3, peças e IA: cartões, botões e modelos prontos, combinações de cor e sombra, opções da IA ao vivo na tela, os estados (carregando, vazio, erro, pronto) e "Achar erros" (texto em cima de texto, texto cortado, pouco contraste, espaço desigual).
 - [ ] Parte 4, o sistema inteiro: juntar "Mapear sistema" (0.32) e "Tela por tela" dos Ambientes (0.19) no Workspace da Frota, com cada tela ligada ao arquivo que a faz.
+
+Pedidos do dono em 23/12/2026, ainda sem data:
+
+- [ ] Skills de design para os agentes: Claude, Codex, Cursor e os outros recebem um caminho pronto para criar telas bonitas, e o conteúdo do trama (cards, textos, fluxos) pode virar tela.
+- [ ] Navegador para agentes: a IA lê a página aberta no trama como uma lista de elementos e clica, preenche e digita certo na primeira vez. Regra para toda tela nova: uma porta para a mão e outra para a IA.
+- [ ] Ligar qualquer agente ou bot de fora na Frota, com as mesmas regras de permissão.
 
 ## 0.41 — Frota (publicada na 0.41.2)
 

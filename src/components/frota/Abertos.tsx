@@ -11,7 +11,7 @@ import type { DevData } from '../../data/dev';
 import type { TramaNode } from '../../data/types';
 import { tempoCurto } from '../../data/frota';
 import { dizPasso, recadoDoErro } from '../../data/frotaDentro';
-import { useAbertos, type Conteudo, type DadoCard, type Janela } from '../../data/frotaAbertos';
+import { encaixarCodigo, useAbertos, type Conteudo, type DadoCard, type Janela } from '../../data/frotaAbertos';
 import { podeFechar } from '../../data/porSalvar';
 import { CanvasCtx, useCanvasActions, type CanvasActions } from '../../screens/canvas/context';
 import { Carregando } from '../MarcaMotion';
@@ -29,6 +29,8 @@ const Codigo = lazy(() => import('../../screens/canvas/CodeCards').then((m) => (
 const Pastas = lazy(() => import('../../screens/canvas/CodeCards').then((m) => ({ default: m.ArquivosBody })));
 const Terminal = lazy(() => import('../../screens/canvas/DevLive').then((m) => ({ default: m.TerminalBody })));
 const Pagina = lazy(() => import('../../screens/canvas/EmbedNode').then((m) => ({ default: m.Frame })));
+const Telas = lazy(() => import('../telas/Telas').then((m) => ({ default: m.Telas })));
+const CodigoSolto = lazy(() => import('../telas/Telas').then((m) => ({ default: m.CodigoSolto })));
 
 /** O endereço que os cards de código entendem para a cópia de uma tarefa. */
 export const copiaDe = (id: string) => `frota:${id}`;
@@ -127,8 +129,8 @@ function PassoAberto({ t, n }: { t: TarefaFrota; n: number }) {
 }
 
 /* ---------- janelas ---------- */
-const ICONE_CARD: Record<string, IconName> = { codigo: 'doc', arquivos: 'folder', terminal: 'terminal', interface: 'monitor' };
-const NOME_CARD: Record<string, string> = { codigo: 'Editor', arquivos: 'Pastas', terminal: 'Terminal', interface: 'Interface' };
+const ICONE_CARD: Record<string, IconName> = { codigo: 'doc', arquivos: 'folder', terminal: 'terminal', interface: 'monitor', telas: 'monitor', 'telas-codigo': 'doc' };
+const NOME_CARD: Record<string, string> = { codigo: 'Editor', arquivos: 'Pastas', terminal: 'Terminal', interface: 'Interface', telas: 'Telas', 'telas-codigo': 'Código' };
 export function Janelas({ lista, agora, area }: { lista: TarefaFrota[]; agora: number; area: HTMLElement | null }) {
   const janelas = useAbertos((s) => s.janelas), topo = Math.max(0, ...janelas.map((j) => j.z));
   const cob = useContext(CobertoCtx);
@@ -150,7 +152,10 @@ function UmaJanela({ j, lista, agora, frente }: { j: Janela; lista: TarefaFrota[
   const donas = c.k === 'arquivo' && t ? donasDe(lista, t, c.arquivo) : [], editores = useRef<string[]>([]);
   useEffect(() => { editores.current = c.k === 'arquivo' ? donas.map((x) => idEditor(x.id, c.arquivo)) : [j.id]; });
   const fechar = useMemo(() => () => {
+    // o código solto não se perde ao fechar: volta para o lado da tela dele
+    if (c.k === 'card' && c.d.kind === 'telas-codigo') { encaixarCodigo(j.id); return; }
     if (!podeFechar(editores.current)) return;
+    if (c.k === 'card' && c.d.kind === 'telas' && c.d.par) useAbertos.getState().fechar(c.d.par);
     if (c.k === 'card' && c.d.kind === 'terminal') void desktop?.term?.stop(j.id);
     useAbertos.getState().fechar(j.id);
   }, [j.id, c]);
@@ -178,7 +183,8 @@ function UmaJanela({ j, lista, agora, frente }: { j: Janela; lista: TarefaFrota[
         <button onClick={fechar} aria-label="Fechar janela" title="Fechar"><Icon name="x" size={14} /></button>
       </header>
       <div className="jn-corpo">
-        {c.k === 'card' ? <CardTrama id={j.id} d={c.d} de={c.de} mudar={mudar} fechar={fechar} />
+        {c.k === 'card' && (c.d.kind === 'telas' || c.d.kind === 'telas-codigo') ? <Suspense fallback={<Carregando texto="Abrindo" />}>{c.d.kind === 'telas' ? <Telas id={j.id} d={c.d} de={c.de} mudar={mudar} /> : <CodigoSolto id={j.id} d={c.d} de={c.de} />}</Suspense>
+          : c.k === 'card' ? <CardTrama id={j.id} d={c.d} de={c.de} mudar={mudar} fechar={fechar} />
           : !t ? <p className="fr-dica">Esta tarefa saiu da frota.</p>
             : c.k === 'tarefa' ? <TarefaAberta t={t} agora={agora} arquivo={c.arquivo} semTitulo />
               : c.k === 'arquivo' ? <ArquivoAberto donas={donas} id={c.id} arquivo={c.arquivo} semTitulo />

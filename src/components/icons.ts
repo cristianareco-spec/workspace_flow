@@ -57,6 +57,8 @@ export const ICONS = {
   'type': '<path d="M4 7V4h16v3M9 20h6M12 4v16"></path>',
   'mic': '<rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"></path>',
   'monitor': '<rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 17v4"></path>',
+  'phone': '<rect x="7" y="2" width="10" height="20" rx="2"></rect><path d="M11 18h2"></path>',
+  'tablet': '<rect x="4" y="2" width="16" height="20" rx="2"></rect><path d="M11 18h2"></path>',
   'spark': '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"></path>',
   'history': '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path>',
   'line': '<path d="M5 19 19 5"></path>',
