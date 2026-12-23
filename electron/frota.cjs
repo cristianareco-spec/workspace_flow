@@ -326,7 +326,11 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   function aviso(id, d) {
     const ev = d?.hook_event_name, v = vivos.get(id);
     if (typeof ev !== 'string' || !tarefas.has(id)) return;
-    if (ev === 'Resposta') { if (v) v.fala = d.texto; return; }
+    if (ev === 'Resposta') { // às vezes chega um instante depois do fim da vez
+      const t = tarefas.get(id); if (v) v.fala = d.texto;
+      if (t.atividade === 'parado' && !t.resposta && !t.interrompida && d.texto) por(id, { ...t, resposta: String(d.texto).trim().slice(0, 6000) });
+      return;
+    }
     if (ev === 'UserPromptSubmit' && v) { v.fala = ''; v.lida = v.conversa ? mexeu(v.conversa) : 0; } // o fim que já está gravado é da vez passada
     if (ev === 'Stop' && d.last_assistant_message === undefined && v?.fala) d = { ...d, last_assistant_message: v.fala };
     // Permitido no terminal: o Claude Code deixa a conexão do pedido aberta e só conta que a ferramenta rodou. Sem

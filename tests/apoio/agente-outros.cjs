@@ -110,16 +110,19 @@ async function vez(prompt) {
       if (QUEM === 'copilot') { await gancho('ErrorOccurred', {}); grava({ type: 'session.error', data: { errorType: 'query', statusCode: 402, message: m } }); }
       trabalhando = false; return;
     }
+    if (v === 'trocar') trocado = true;
     if (v === 'morrer') process.exit(3);
     if (parou) { parou = false; return; }
   }
   const fala = `Terminei com ${QUEM}.`; trabalhando = false;
-  if (QUEM === 'cursor') { await gancho('afterAgentResponse', { text: fala }); await gancho('stop', { status: 'completed', loop_count: 0 }); grava({ role: 'assistant', message: { content: [{ type: 'text', text: fala }] } }); grava({ type: 'turn_ended', status: 'success' }); titulo('✅ Ready'); }
+  if (QUEM === 'cursor') { // os dois saem juntos e podem chegar trocados
+    const l = [['afterAgentResponse', { text: fala }], ['stop', { status: 'completed', loop_count: 0 }]]; if (trocado) l.reverse();
+    for (const [ev, d] of l) await gancho(ev, d); grava({ role: 'assistant', message: { content: [{ type: 'text', text: fala }] } }); grava({ type: 'turn_ended', status: 'success' }); titulo('✅ Ready'); }
   if (QUEM === 'antigravity') { passoAgy('PLANNER_RESPONSE', { content: fala }); osc('done', fala); await gancho('Stop', { terminationReason: 'NO_TOOL_CALL', error: '', fullyIdle: true }); }
   if (QUEM === 'copilot') { await gancho('Stop', { stop_reason: 'end_turn' }); await dorme(10); grava({ type: 'assistant.message', data: { content: fala, toolRequests: [] } }); }
 }
 /** Esc no terminal: nenhum deles conta isso do mesmo jeito. */
-let parou = false;
+let parou = false, trocado = false;
 async function esc() {
   if (!trabalhando) return;
   parou = true; trabalhando = false;
