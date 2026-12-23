@@ -61,7 +61,7 @@ function configClaude(url, token) {
   return {
     hooks: {
       UserPromptSubmit: g(10), PreToolUse: g(10), PostToolUse: g(10), PostToolUseFailure: g(10), PermissionRequest: g(ESPERA_PERMISSAO),
-      Notification: g(10), Stop: g(10), StopFailure: g(10), SessionEnd: g(10),
+      Notification: g(10), SubagentStop: g(10), Stop: g(10), StopFailure: g(10), SessionEnd: g(10),
     },
     // mesmo que a pessoa tenha liberado comandos no Claude dela, estes sempre perguntam na frota
     permissions: { ask: [
@@ -227,8 +227,9 @@ function passosDe(t, evento, d, agora) {
 /** O que o agente fez desde a última mensagem, para a conversa guardada: sem os marcos, e no máximo 40. */
 const MARCO = /^(?:voce|terminou|falhou|interrompeu|caiu|passou)$/;
 function vezDe(t) {
-  const l = t.passos ?? [], i = l.findLastIndex((p) => p.tipo === 'voce' || p.tipo === 'passou');
-  return l.slice(i + 1).filter((p) => !MARCO.test(p.tipo)).slice(-40).map(({ tipo, alvo, vezes, ok, negado }) => ({ tipo, alvo, ...(vezes > 1 ? { vezes } : {}), ...(ok === false ? { ok } : {}), ...(negado ? { negado } : {}) }));
+  if (t.atividade === 'abrindo') return []; // ele ainda não começou
+  const l = t.passos ?? [], ate = MARCO.test(l.at(-1)?.tipo) ? l.length - 1 : l.length, i = l.slice(0, ate).findLastIndex((p) => MARCO.test(p.tipo));
+  return l.slice(i + 1).filter((p) => !MARCO.test(p.tipo)).slice(-40).map(({ tipo, alvo, vezes, ok, negado, pediu }) => ({ tipo, alvo, ...(pediu && ok === undefined && !negado ? { pediu } : {}), ...(vezes > 1 ? { vezes } : {}), ...(ok === false ? { ok } : {}), ...(negado ? { negado } : {}) }));
 }
 
 /* ---------- sinais viram fatos ---------- */
@@ -274,11 +275,12 @@ function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
         const q = d.tool_input?.questions?.[0]?.question ?? (d.tool_name === 'ExitPlanMode' ? 'O plano está pronto. Pode seguir?' : '');
         return mudar({ ...t, pergunta: curto(q, 300) }, 'pergunta', agora);
       }
-      const antes = t.atividade === 'permissao' ? t.antes : t.atividade === 'conferindo' ? 'conferindo' : 'trabalhando';
+      // respondido, ele volta ao que era: um ajudante pode pedir com o principal já parado, ou com uma pergunta aberta
+      const antes = t.atividade === 'permissao' ? t.antes : /^(?:conferindo|pergunta|parado|falhou)$/.test(t.atividade) ? t.atividade : 'trabalhando';
       return { ...t, atividade: 'permissao', desde: agora, antes, permissao: { ...permissaoDe(d.tool_name, d.tool_input), em: agora } };
     }
     case 'Notification': {
-      if (d.notification_type === 'idle_prompt' || d.notification_type === 'agent_completed') return t.atividade === 'trabalhando' || t.atividade === 'conferindo' ? mudar(t, 'parado', agora) : t;
+      if (d.notification_type === 'idle_prompt') return t.atividade === 'trabalhando' || t.atividade === 'conferindo' ? mudar(t, 'parado', agora) : t;
       if (d.notification_type === 'agent_needs_input' || d.notification_type === 'elicitation_dialog') return t.atividade === 'permissao' ? t : mudar(d.message ? { ...t, pergunta: curto(d.message, 300) } : t, 'pergunta', agora);
       return t;
     }
@@ -368,4 +370,4 @@ function programaDireto(agente, file, { win, existe, node }) {
   return js && node ? { file: node, antes: [js] } : null;
 }
 
-module.exports = { vezDe, PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, telaSemEspaco, perguntaConfianca, promptRecado, fraseDoTrama, arquivosDe, visivel, podeSerResultado, edita: (f) => EDITA.test(f), terminal: (f) => TERMINAL.test(f), recadoDePassagem, passou, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };
+module.exports = { combinaCom, vezDe, PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, telaSemEspaco, perguntaConfianca, promptRecado, fraseDoTrama, arquivosDe, visivel, podeSerResultado, edita: (f) => EDITA.test(f), terminal: (f) => TERMINAL.test(f), recadoDePassagem, passou, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };

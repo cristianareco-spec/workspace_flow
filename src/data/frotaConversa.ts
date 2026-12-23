@@ -6,15 +6,15 @@ import type { FalaFrota, PassoFrota, TarefaFrota } from '../platform';
 
 const MARCO = /^(?:voce|terminou|falhou|interrompeu|caiu|passou)$/;
 /** O que o agente fez desde a última mensagem. */
-export function vezAberta(passos: PassoFrota[] = []): PassoFrota[] {
-  const i = passos.findLastIndex((p) => p.tipo === 'voce' || p.tipo === 'passou');
-  return passos.slice(i + 1).filter((p) => !MARCO.test(p.tipo));
+export function vezAberta(passos: PassoFrota[] = [], acabou = false): PassoFrota[] {
+  const l = acabou && MARCO.test(passos.at(-1)?.tipo ?? '') ? passos.slice(0, -1) : passos;
+  return l.slice(l.findLastIndex((p) => MARCO.test(p.tipo)) + 1);
 }
 /** A tarefa está no meio de uma vez: a conversa mostra o que ele faz enquanto a resposta não vem. */
 export const naVez = (t: Pick<TarefaFrota, 'viva' | 'atividade'>) => t.viva && /^(?:abrindo|trabalhando|conferindo|permissao|pergunta)$/.test(t.atividade);
 /** Os exemplos do site não têm arquivo: a conversa sai do que a própria tarefa mostra. */
 export function falasDoExemplo(t: TarefaFrota): FalaFrota[] {
-  return [{ em: t.criada, de: 'voce', texto: t.pedido }, ...(t.resposta && !naVez(t) ? [{ em: t.desde, de: 'agente' as const, quem: t.agente, texto: t.resposta, passos: vezAberta(t.passos), fim: 'terminou' as const }] : [])];
+  return [{ em: t.criada, de: 'voce', texto: t.pedido }, ...(t.resposta && !naVez(t) ? [{ em: t.desde, de: 'agente' as const, quem: t.agente, texto: t.resposta, passos: vezAberta(t.passos, true), fim: 'terminou' as const }] : [])];
 }
 /** "14:30" hoje, "ontem, 14:30" e "12 de dez., 14:30" antes disso. */
 export function quando(em: number, agora: number): string {

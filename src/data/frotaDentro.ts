@@ -35,7 +35,7 @@ const VERBO: Record<PassoFrota['tipo'], [feito: string, fazendo: string]> = {
 export function dizPasso(p: PassoFrota, vivo = false) {
   const v = p.vezes ?? 1;
   if (p.negado) return 'Você negou';
-  if (p.pediu && p.ok === undefined && vivo) return 'Pede permissão';
+  if (p.pediu && p.ok === undefined) return vivo ? 'Pede permissão' : 'Pediu permissão';
   if (p.ok === false) return p.tipo === 'conferiu' ? 'Conferiu e falhou' : `${VERBO[p.tipo][0]} e falhou`;
   if (p.tipo === 'leu' && v > 1) return `${VERBO.leu[vivo ? 1 : 0]} ${v} arquivos`;
   if (p.tipo === 'procurou' && v > 1) return `Procurou ${v} vezes`;

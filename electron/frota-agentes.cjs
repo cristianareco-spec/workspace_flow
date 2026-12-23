@@ -300,7 +300,7 @@ const lerJson = (s) => { try { return typeof s === 'string' ? JSON.parse(s) : s;
 
 /* ================= Claude Code e Codex: a língua do motor ================= */
 const nosso = {
-  ler: (d) => ({ avisos: d.hook_event_name === 'PermissionRequest' && !R.PERGUNTA.test(d.tool_name) ? [] : [d], quem: d.hook_event_name === 'PermissionRequest' && !R.PERGUNTA.test(d.tool_name) ? 'quadro' : '', pedido: d, conversa: d.transcript_path }),
+  ler: (d) => ({ avisos: d.hook_event_name === 'PermissionRequest' && !R.PERGUNTA.test(d.tool_name) ? [] : [d], quem: d.hook_event_name === 'PermissionRequest' && !R.PERGUNTA.test(d.tool_name) ? 'quadro' : '', pedido: d, conversa: d.transcript_path, ajudante: !!d.agent_id }),
   resposta: (_d, sim, motivo) => ({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: sim ? { behavior: 'allow' } : { behavior: 'deny', message: motivo || NEGOU } } }),
   nada: () => ({}), largar: () => ({}),
   fim: (texto) => (R.foiInterrompido(texto) ? { interrompido: true } : {}),
@@ -400,7 +400,7 @@ const cursor = {
     const pasta = d.workspace_roots?.[0] || x.pasta, base = { cwd: path.resolve(pasta, d.cwd || d.tool_input?.cwd || '.'), ...(typeof d.tool_use_id === 'string' ? { tool_use_id: d.tool_use_id } : {}) };
     const conversa = ajudante ? undefined : d.transcript_path;
     const so = (hook_event_name, mais) => (ajudante ? null : { avisos: [{ hook_event_name, session_id: sid, ...mais }], quem: '', conversa });
-    const pede = (tool_name, tool_input, avisos = []) => ({ avisos, quem: quemDecide(tool_name, tool_input, x, base.cwd), pedido: { hook_event_name: 'PermissionRequest', ...base, tool_name, tool_input } });
+    const pede = (tool_name, tool_input, avisos = []) => ({ avisos, ajudante, quem: quemDecide(tool_name, tool_input, x, base.cwd), pedido: { hook_event_name: 'PermissionRequest', ...base, tool_name, tool_input } });
     const [nome, dados] = ferramentaCursor(d.tool_name, d.tool_input ?? {}, x.win), f = { ...base, tool_name: nome, tool_input: dados };
     switch (ev) {
       case 'sessionStart': return so('SessionStart');
@@ -626,7 +626,7 @@ const copilot = {
       case 'PreToolUse': return { avisos: [{ hook_event_name: ev, ...f }], quem: '' };
       case 'PostToolUse': { const t = String(d.tool_result?.text_result_for_llm ?? ''), cod = TERMINAL.test(tool_name) ? /exit code (-?\d+)>?\s*$/.exec(t)?.[1] : undefined; return { avisos: [cod && cod !== '0' ? { hook_event_name: 'PostToolUseFailure', ...f, error: t.slice(-1200) } : { hook_event_name: ev, ...f }], quem: '' }; }
       case 'PostToolUseFailure': return { avisos: [{ hook_event_name: ev, ...f, error: typeof d.error === 'string' ? d.error : d.error?.message }], quem: '' };
-      case 'PermissionRequest': return { avisos: [], quem: quemDecide(tool_name, tool_input, x, d.cwd), pedido: { hook_event_name: ev, ...f } };
+      case 'PermissionRequest': return { avisos: [], ajudante, quem: quemDecide(tool_name, tool_input, x, d.cwd), pedido: { hook_event_name: ev, ...f } };
       case 'Notification': return d.notification_type === 'permission_prompt' ? { avisos: [{ hook_event_name: ev, notification_type: 'agent_needs_input', message: R.curto(d.message, 200) }], quem: '' } : { avisos: [{ hook_event_name: ev, notification_type: d.notification_type }], quem: '' };
       default: return null;
     }
@@ -635,9 +635,12 @@ const copilot = {
   // sem opinião num pedido de comando, ele rodaria sozinho para quem liberou tudo no Copilot dela
   nada: (d) => (d?.hookName === 'permissionRequest' ? { behavior: 'deny', message: 'O trama não entendeu este pedido.' } : {}),
   largar: () => ({ behavior: 'deny', message: 'O trama fechou este pedido.' }),
-  fim(texto) {
+  /** `anterior`: a vez de antes da última mensagem da pessoa. */
+  fim(texto, anterior = false) {
+    let pula = anterior;
     for (const j of deTras(texto)) {
       if (j.agentId) continue;
+      if (pula) { if (j.type === 'user.message') pula = false; continue; }
       if (j.type === 'user.message') return {};
       if (j.type === 'abort') return { interrompido: true };
       if (j.type === 'session.error') return { erro: falhou(`${j.data?.statusCode ?? ''} ${j.data?.errorType ?? ''} ${j.data?.message ?? ''}`) };

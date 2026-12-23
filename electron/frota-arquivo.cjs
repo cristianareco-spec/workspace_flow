@@ -16,7 +16,7 @@ const texto = (x) => typeof x === 'string', cheio = (x) => texto(x) && x.length 
 function tarefaBoa(t) {
   if (!t || typeof t !== 'object' || !/^[a-f0-9]{8}$/.test(t.id) || !['agente', 'root', 'copia', 'ramo', 'base'].every((k) => cheio(t[k]))) return null;
   const n = { ...t };
-  for (const k of ['passos', 'arquivos', 'liberados', 'misturados', 'conflito', 'escritos']) if (k in n && !Array.isArray(n[k])) delete n[k];
+  for (const k of ['passos', 'arquivos', 'liberados', 'misturados', 'conflito', 'escritos', 'porLer']) if (k in n && !Array.isArray(n[k])) delete n[k];
   if (n.passos) n.passos = n.passos.filter((p) => p && typeof p === 'object');
   if (n.escritos) n.escritos = n.escritos.filter(cheio);
   if (n.arquivos) n.arquivos = n.arquivos.filter((a) => cheio(a?.arquivo));

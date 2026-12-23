@@ -41,7 +41,7 @@ function criarConversas(pasta) {
       if (!f || typeof f !== 'object' || !Number.isFinite(f.em) || !/^(?:voce|agente|trama)$/.test(f.de)) continue;
       const { tarde, ...x } = { ...f, texto: typeof f.texto === 'string' ? f.texto : '' };
       if (x.de === 'agente') x.passos = Array.isArray(x.passos) ? x.passos.filter((p) => p && typeof p.tipo === 'string').map((p) => ({ ...p, alvo: String(p.alvo ?? '') })) : [];
-      const u = l.at(-1);
+      const u = tarde ? l.findLast((y) => y.de === 'agente') : null;
       if (tarde && u?.de === 'agente' && u.quem === x.quem && !u.texto) { u.texto = x.texto; continue; }
       l.push(tarde ? { ...x, fim: 'terminou' } : x);
     }
