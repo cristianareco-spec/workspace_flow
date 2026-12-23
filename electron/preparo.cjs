@@ -98,9 +98,10 @@ function criarPreparo({ plat = process.platform, casa, achar, rodar, abrir, esqu
       clearInterval(x.timer); abertos.delete(id);
       if (acao === 'atualizar') {
         // só está em dia quem responde com a versão nova. O comando dizer que deu certo não basta
-        void lerVersao(id).then((agora) => {
+        void lerVersao(id).then(async (agora) => {
+          if (!agora) await conferir(id); // não respondeu: antes de dizer que falhou, saber se o programa ainda abre
           if (!abertos.has(id)) por(id, { rodando: maisNova(agora, x.daqui) ? undefined : { acao, terminal: terminalDe(id), saiu: saiu || 1 } });
-          aoFim(); void conferir(id);
+          aoFim(); if (agora) void conferir(id);
         });
         return;
       }

@@ -241,6 +241,7 @@ const base = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-versoes-'));
   agente('claude', CLAUDE, '2.1.340', 'printf 2.1.357 > "$V/claude"'); t.p.rodar('claude', 'atualizar'); ok('tentar de novo funciona', await espera(() => t.de('claude').versao === '2.1.357' && !t.de('claude').rodando)); ok('cada tentativa tem o seu terminal', new Set(t.abertos.map((x) => x.id)).size === t.abertos.length);
   // quebrou o programa: aí sim falta, e a pessoa pode instalar de novo
   zera(); instalados(); agente('copilot', '', '1.0.100', 'rm -f "$B/copilot"; exit 5'); t = montar(); hoje = new Date(2027, 0, 4); await t.p.procurar(); t.p.rodar('copilot', 'atualizar'); ok('o programa sumiu na troca: diz que falta', await espera(() => t.de('copilot').estado === 'falta' && t.de('copilot').rodando?.saiu === 5 && !t.de('copilot').nova));
+  igual('sumiu na troca: em momento nenhum a tela diz que a versão antiga continua', t.avisos.filter((x) => x.id === 'copilot' && x.rodando?.saiu && x.estado !== 'falta').length, 0);
   // travou: depois do limite o trama fecha, conta como falha e segue
   zera(); instalados(); agente('claude', CLAUDE, '2.1.340', 'echo esperando; sleep 60'); t = montar({ trava: 500 }); hoje = new Date(2027, 0, 5); await t.p.procurar(); t.p.atualizar(['claude', 'copilot']); ok('travou: desiste e conta', await espera(() => t.de('claude').rodando?.saiu > 0)); ok('travou: o programa é fechado e o próximo vai', await espera(() => !t.abertos[0].vivo && t.de('copilot').versao === '1.0.129'));
   // quem atualiza pelo npm: o comando vai para o shell, à vista
