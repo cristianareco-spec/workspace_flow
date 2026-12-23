@@ -1,0 +1,127 @@
+/**
+ * Editor de telas (0.42): a tela de verdade do projeto, o painel do elemento escolhido e o código dele ao lado. A pessoa
+ * puxa, escreve e troca a cor; o código muda junto e só é gravado no "Salvar no código".
+ */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { desktop, type RunCmd } from '../../platform';
+import { soltarCodigo, encaixarCodigo, useAbertos, type DadoCard } from '../../data/frotaAbertos';
+import { enderecoLocal, type Aba } from '../../data/telas/gente';
+import type { Sessao } from '../../data/telas/sessao';
+import { abrirEditor, abrirTerminal } from '../frota/Abertos';
+import { Estado } from '../MarcaMotion';
+import { abrirLink } from '../NavDentro';
+import { BotaoCarregando, CarregandoTrama } from '../plano';
+import { Icon } from '../ui';
+import type { IconName } from '../icons';
+import { PainelCodigo } from './Codigo';
+import { Fio } from './Fio';
+import { Painel } from './Painel';
+import { usePedir } from './pedir';
+import { Quadro } from './Quadro';
+import { sessaoAberta, sessaoDe, useVista, useVistaDe } from './sessoes';
+import { useRodar } from './useRodar';
+import '../../styles/telas.css';
+
+type Aparelho = 'celular' | 'tablet' | 'computador';
+const APARELHOS: { v: Aparelho; t: string; i: IconName; w: number; h: number }[] = [{ v: 'celular', t: 'Celular', i: 'phone', w: 390, h: 844 }, { v: 'tablet', t: 'Tablet', i: 'tablet', w: 820, h: 1180 }, { v: 'computador', t: 'Computador', i: 'monitor', w: 1280, h: 0 }];
+const vezes = (n: number, um: string, mais: string) => `${n} ${n === 1 ? um : mais}`;
+/** O arquivo no Editor do trama, na linha certa. Na web não há arquivo para abrir. */
+const noEditor = (root: string, de: string) => (desktop?.proj ? (a: string, l: number) => abrirEditor(root, a, de, l) : undefined);
+const soNeste = (s: Sessao, pedir: (t: string) => void) => () => pedir(s.pedido(true));
+
+/** As telas do projeto que dá para abrir pelo endereço. As que pedem um código no endereço ficam de fora. */
+function useRotas(root: string) {
+  const [l, setL] = useState<{ rota: string; nome: string }[]>([]);
+  useEffect(() => { let vale = true; void desktop?.proj.scan(root).then((ix) => { if (vale) setL([...new Map(ix.screens.filter((x) => x.route.startsWith('/') && !/[:[*$]/.test(x.route)).map((x) => [x.route, { rota: x.route, nome: x.title || x.route }])).values()].slice(0, 60)); }, () => undefined); return () => { vale = false; }; }, [root]);
+  return l;
+}
+
+export function Telas({ id, d, de, mudar }: { id: string; d: DadoCard; de: string; mudar: (x: Partial<DadoCard>) => void }) {
+  const root = d.root ?? '', s = useMemo(() => sessaoDe(id, root), [id, root]), v = useVista(s), pedir = usePedir(root), rotas = useRotas(root);
+  const lembrar = useCallback((url: string) => mudar({ url }), [mudar]), r = useRodar(id, root, de, d.url ?? '', lembrar), [pagina, setPagina] = useState(''), [dono, setDono] = useState<'este' | 'outro' | ''>('');
+  const [aparelho, setAparelho] = useState<Aparelho>('computador'), [aba, setAba] = useState<Aba | null>(null), [pedindo, setPedindo] = useState(false), [parte, setParte] = useState(0.32);
+  const casa = useRef<HTMLDivElement>(null), corpo = useRef<HTMLDivElement>(null), palco = useRef<HTMLDivElement>(null), folha = useRef<HTMLDivElement>(null), [area, setArea] = useState({ w: 0, h: 0, todo: 0 }), [quadroFr, setQuadroFr] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => { setQuadroFr(casa.current!.closest<HTMLElement>('.fr-area')); const p = palco.current!, c = corpo.current!, mede = () => setArea({ w: p.clientWidth, h: p.clientHeight, todo: c.clientWidth }); mede(); const o = new ResizeObserver(mede); o.observe(p); o.observe(c); return () => o.disconnect(); }, []);
+  useEffect(() => { if (r.url) { setPagina((p) => { try { return p && new URL(p).origin === new URL(r.url).origin ? p : r.url; } catch { return r.url; } }); setDono(''); } }, [r.url]);
+  // a página abriu: confere se ela é mesmo deste projeto, porque duas pastas podem usar a mesma porta
+  const conferida = useRef(''); useEffect(() => { if (v.fase !== 'pronta' || !desktop?.proj || conferida.current === r.url) return; conferida.current = r.url; void s.deQuem().then(setDono); }, [v.fase, r.url, s]);
+  // quem mexe na página está mexendo nesta janela: ela vem para a frente
+  const frente = useCallback(() => useAbertos.getState().frente(id), [id]); useEffect(() => { if (v.el) frente(); setPedindo(false); }, [v.el?.n, frente]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const olha = () => s.mexeuNoDisco(); window.addEventListener('focus', olha); window.addEventListener('trama:arquivo-gravado', olha); return () => { window.removeEventListener('focus', olha); window.removeEventListener('trama:arquivo-gravado', olha); }; }, [s]);
+  useEffect(() => { if (v.recado?.tom !== 'ok') return; const t = window.setTimeout(() => s.calar(), 6000); return () => window.clearTimeout(t); }, [v.recado, s]);
+
+  const a = APARELHOS.find((x) => x.v === aparelho)!, m = area.w < 560 ? 10 : 18, largura = aparelho === 'computador' ? Math.max(a.w, area.w - 2 * m) : a.w, e = area.w ? Math.min(1, (area.w - 2 * m) / largura) : 1, alto = Math.max(120, area.h - 2 * m), altura = Math.round(a.h ? Math.min(a.h, alto / e) : alto / e), pos = { x: Math.round((area.w - largura * e) / 2), y: Math.round(m + (alto - altura * e) / 2), e };
+  const solto = !!d.par, larg = Math.round(Math.max(236, Math.min(area.todo - 340, area.todo * parte))), codigo = !solto && area.todo > 600, janela = useAbertos((x) => { const j = x.janelas.find((y) => y.id === id), c = x.janelas.find((y) => y.id === d.par); return Math.max(j?.z ?? 0, c?.z ?? 0); });
+  const noAr = r.fase === 'no-ar' && !!pagina, sobraIA = v.mudancas - v.grava, rota = (() => { try { return new URL(pagina).pathname; } catch { return ''; } })();
+
+  const teclas = (k: React.KeyboardEvent) => {
+    const x = k.target as HTMLElement; if (x.closest('input,textarea,select,[contenteditable]')) return; const c = k.ctrlKey || k.metaKey, l = k.key.toLowerCase(), pega = () => { k.preventDefault(); k.stopPropagation(); };
+    if (k.key === 'Escape' && v.el) { pega(); s.soltar(); } else if (v.modo === 'editar' && ((c && /^[zys]$/.test(l)) || (/^Arrow/.test(k.key) && v.el && !x.closest('.tc-linhas')))) { pega(); s.tecla(k); }
+  };
+  const dividir = (k: React.PointerEvent<HTMLElement>) => {
+    if (k.button) return; const el = k.currentTarget, b = corpo.current!.getBoundingClientRect(); el.setPointerCapture(k.pointerId); k.preventDefault();
+    const anda = (q: PointerEvent) => setParte(Math.max(0.16, Math.min(0.7, (b.right - q.clientX) / b.width))), solta = () => { el.removeEventListener('pointermove', anda); el.removeEventListener('pointerup', solta); el.removeEventListener('pointercancel', solta); };
+    el.addEventListener('pointermove', anda); el.addEventListener('pointerup', solta); el.addEventListener('pointercancel', solta);
+  };
+  const recadoIA = () => { if (v.falta.length) pedir(s.pedido()); else if (v.el) setPedindo(true); else pedir(''); s.calar(); };
+
+  return (
+    <div ref={casa} className="tl" tabIndex={-1} onKeyDown={teclas}>
+      <div className="tl-ops">
+        <div className="seg" role="radiogroup" aria-label="Largura da tela">{APARELHOS.map((x) => <button key={x.v} role="radio" aria-checked={x.v === aparelho} className={x.v === aparelho ? 'on' : ''} onClick={() => setAparelho(x.v)} title={`${x.t}, ${x.w} de largura`}><Icon name={x.i} size={14} /><span>{x.t}</span></button>)}</div>
+        <div className="seg" role="radiogroup" aria-label="O que o clique faz">{([['editar', 'Editar', 'cursor', 'O clique escolhe uma parte da tela para mexer'], ['usar', 'Usar', 'hand', 'O clique usa a página: abre links, menus e telas']] as const).map(([x, t, i, q]) => <button key={x} role="radio" aria-checked={v.modo === x} className={v.modo === x ? 'on' : ''} title={q} disabled={!noAr} onClick={() => s.modo(x)}><Icon name={i} size={14} /><span>{t}</span></button>)}</div>
+        {rotas.length > 1 && noAr && <label className="tl-rota" title="Ir para outra tela"><Icon name="route" size={13} /><select aria-label="Tela aberta" value={rotas.some((x) => x.rota === rota) ? rota : ''} onChange={(x) => { const u = new URL(x.target.value, pagina).href; setPagina(u); mudar({ url: u }); }}>{!rotas.some((x) => x.rota === rota) && <option value="">{rota || '/'}</option>}{rotas.map((x) => <option key={x.rota} value={x.rota}>{x.nome}</option>)}</select></label>}
+        <span className="tl-voltas"><button className="btn i g" disabled={!v.desfaz || v.fase !== 'pronta'} onClick={() => void s.desfazer()} aria-label="Desfazer" title="Desfazer (Ctrl+Z)"><Icon name="undo" size={15} /></button><button className="btn i g" disabled={!v.refaz || v.fase !== 'pronta'} onClick={() => void s.refazer()} aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)"><Icon name="redo" size={15} /></button></span>
+        <span className="grow" />
+        {v.mudancas > 0 && <span className="tl-conta" aria-live="polite">{vezes(v.mudancas, 'mudança', 'mudanças')}</span>}
+        {v.mudancas > 0 && <button className="btn tl-tudo" disabled={v.fase !== 'pronta'} onClick={() => void s.desfazerTudo()}>Desfazer tudo</button>}
+        {sobraIA > 0 && <button className="btn" onClick={() => pedir(s.pedido())} title="O trama não tem certeza de onde escrever. Um agente escreve no lugar certo."><Icon name="spark" size={14} />{v.grava ? `Pedir ${sobraIA} à IA` : 'Pedir à IA'}</button>}
+        <BotaoCarregando className="btn p" carregando={v.fase === 'salvando'} disabled={!v.grava || v.fase !== 'pronta'} onClick={() => void s.salvar()} title={v.grava ? `Grava em ${s.porSalvar().join(' e ')} (Ctrl+S)` : 'Nada para salvar ainda'}><Icon name="list" size={14} />Salvar no código</BotaoCarregando>
+      </div>
+      <div ref={corpo} className={`tl-corpo${solto || !codigo ? ' so' : ''}`} style={codigo ? { gridTemplateColumns: `minmax(0, 1fr) ${larg}px` } : undefined}>
+        <div ref={palco} className={`tl-palco${v.modo === 'usar' ? ' usa' : ''}`}>
+          {noAr && area.w > 0 && <div ref={folha} className={`tl-folha ${aparelho}`} style={{ left: pos.x, top: pos.y, width: largura * e, height: altura * e }}><Quadro s={s} url={pagina} largura={largura} altura={altura} escala={e} aoTocar={frente} aoFalhar={() => void r.ver()} aoNavegar={(u) => { setPagina(u); mudar({ url: u }); }} /></div>}
+          {noAr && v.fase === 'abrindo' && !r.caiu && <div className="tl-espera"><CarregandoTrama detalhe="Abrindo a tela do projeto" /></div>}
+          {!noAr && <Parado r={r} root={root} de={de} />}
+          {noAr && v.el && v.modo === 'editar' && v.fase !== 'abrindo' && <Painel s={s} v={v} area={area} folha={pos} aba={aba} aoAbrir={setAba} pedindo={pedindo} aoPedir={setPedindo} mandar={(t) => pedir(s.pedido(false, t))} />}
+          {noAr && (r.caiu ? <Faixa tom="atencao" acao={<button className="btn sm" onClick={() => void r.rodar()}>Rodar de novo</button>}>O servidor do projeto parou. {v.mudancas ? 'Suas mudanças continuam guardadas aqui.' : ''}</Faixa>
+            : dono === 'outro' ? <Faixa tom="atencao" acao={<button className="btn sm" onClick={() => void r.rodar()}>Rodar este projeto</button>}>Quem está no ar neste endereço é outro projeto.</Faixa>
+              : v.recado && <Faixa tom={v.recado.tom} acao={v.recado.ia ? <button className="btn sm" onClick={recadoIA}><Icon name="spark" size={13} />Pedir à IA</button> : null} fechar={() => s.calar()}>{v.recado.texto}</Faixa>)}
+        </div>
+        {codigo && <><i className="tl-divisa" style={{ right: larg - 4 }} role="separator" aria-orientation="vertical" aria-label="Largura do código" title="Arraste para dar mais espaço. Dois cliques voltam ao normal." onPointerDown={dividir} onDoubleClick={() => setParte(0.32)} />
+          <PainelCodigo de={id} v={v} aoSoltar={() => soltarCodigo(id, larg)} aoVer={(x) => s.verArquivo(x)} aoAbrir={noEditor(root, de)} aoPedirSoAqui={soNeste(s, pedir)} /></>}
+        {v.el && v.codigo && v.modo === 'editar' && noAr && (codigo || solto) && <Fio key={d.par ?? ''} id={id} s={s} folha={folha} palco={palco} escala={e} pulso={v.pulso} mudou={v.codigo.mudou} area={solto ? quadroFr : null} z={21 + janela} />}
+      </div>
+    </div>
+  );
+}
+
+/** Um recado em cima da página: o que aconteceu e o que dá para fazer. */
+function Faixa({ tom, acao, fechar, children }: { tom: 'ok' | 'atencao' | 'erro'; acao?: ReactNode; fechar?: () => void; children: ReactNode }) {
+  return <div className={`tl-faixa ${tom}`} role={tom === 'erro' ? 'alert' : 'status'}><Icon name={tom === 'ok' ? 'ok' : 'alert'} size={15} /><span>{children}</span>{acao}{fechar && <button className="tl-fecha" onClick={fechar} aria-label="Fechar o recado"><Icon name="x" size={13} /></button>}</div>;
+}
+
+/* ---------- o projeto ainda não está no ar ---------- */
+function Parado({ r, root, de }: { r: ReturnType<typeof useRodar>; root: string; de: string }) {
+  const [digitado, setDigitado] = useState(''), [erro, setErro] = useState(''), [demora, setDemora] = useState(false), cmd = r.cmd;
+  useEffect(() => { setDemora(false); if (r.fase !== 'subindo') return; const t = window.setTimeout(() => setDemora(true), 9000); return () => window.clearTimeout(t); }, [r.fase]);
+  const conta = (c: RunCmd | null) => c && <code className="tl-cmd">{[c.instalar, c.comando].filter(Boolean).join(' && ')}</code>, abrir = (e: React.FormEvent) => { e.preventDefault(); const u = enderecoLocal(digitado); if (u) r.usar(u); else setErro('Só abro endereços deste computador, como localhost:5173.'); };
+  const endereco = <form className="tl-end" onSubmit={abrir}><label><span>Já está rodando? Escreva o endereço.</span><input className="field" value={digitado} onChange={(e) => { setDigitado(e.target.value); setErro(''); }} placeholder="localhost:5173" spellCheck={false} /></label><button className="btn" disabled={!digitado.trim()}>Abrir</button>{erro && <small role="alert">{erro}</small>}</form>;
+  return (
+    <div className="tl-espera">
+      {r.fase === 'vendo' && <CarregandoTrama detalhe="Procurando o projeto no ar" />}
+      {r.fase === 'subindo' && <><CarregandoTrama detalhe={demora ? 'A primeira vez demora mais: o projeto baixa o que precisa.' : 'Rodando o projeto neste computador'} />{conta(cmd)}{r.temTerminal && <button className="btn sm" onClick={r.verTerminal}><Icon name="terminal" size={13} />Ver o terminal</button>}</>}
+      {r.fase === 'parado' && <><Estado tipo="vazio" titulo="O projeto está parado." texto="Para mostrar a tela de verdade, o trama roda o projeto neste computador. É o mesmo comando que você usaria no terminal." acao={<button className="btn p" onClick={() => void r.rodar()}><Icon name="play" size={14} />Rodar o projeto</button>} />{conta(cmd)}{endereco}</>}
+      {r.fase === 'falta' && cmd && <Estado tipo="vazio" titulo={`Falta ${cmd.falta === 'node' ? 'o Node.js' : `o ${cmd.falta}`} neste computador.`} texto={cmd.falta === 'node' ? 'O projeto precisa dele para rodar. Instale e volte aqui.' : 'O projeto usa este programa para rodar. O trama instala, ou tenta com o npm.'} acao={cmd.falta === 'node' ? <><button className="btn p" onClick={() => void abrirLink('https://nodejs.org/pt/download')}>Baixar o Node.js</button><button className="btn" onClick={() => void r.ver()}>Já instalei</button></> : <>{cmd.instalarGerenciador && <button className="btn p" onClick={() => void r.rodar('instalar')} title={cmd.instalarGerenciador}>Instalar e rodar</button>}{cmd.alternativa && <button className="btn" onClick={() => void r.rodar('npm')} title={cmd.alternativa.comando}>Rodar com o npm</button>}</>} />}
+      {r.fase === 'falhou' && <Estado tipo="erro" titulo="O projeto não subiu." texto="O motivo está no terminal. Se for um erro do código, um agente conserta." acao={<><button className="btn p" onClick={() => void r.rodar()}>Tentar de novo</button><button className="btn" onClick={r.verTerminal}><Icon name="terminal" size={13} />Ver o terminal</button></>} />}
+      {r.fase === 'sem-comando' && <><Estado tipo="vazio" titulo="Não achei como rodar este projeto." texto={r.erro || 'Rode do seu jeito no terminal e escreva o endereço aqui.'} acao={<button className="btn p" onClick={() => abrirTerminal(root, de)}><Icon name="terminal" size={13} />Abrir o terminal</button>} />{endereco}</>}
+    </div>
+  );
+}
+
+/** O código da tela numa janela própria. O fio continua ligando as duas. */
+export function CodigoSolto({ id, d, de }: { id: string; d: DadoCard; de: string }) {
+  const par = d.par ?? '', s = sessaoAberta(par), v = useVistaDe(s), root = d.root ?? '', pedir = usePedir(root);
+  if (!s || !v) return <p className="fr-dica">A tela deste código foi fechada.</p>;
+  return <PainelCodigo de={par} v={v} solto aoSoltar={() => encaixarCodigo(id)} aoVer={(x) => s.verArquivo(x)} aoAbrir={noEditor(root, de)} aoPedirSoAqui={soNeste(s, pedir)} />;
+}

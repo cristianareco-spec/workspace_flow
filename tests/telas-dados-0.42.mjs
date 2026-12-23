@@ -7,10 +7,11 @@ import { aplicar, atributo, classesEm, classesSoltas, conferir, elementoEm, ler,
 import { hex, lerDegrade, lerSombra, mesmoValor, sombraCss } from '../src/data/telas/valores.ts';
 import { GRUPOS, lerClasse, temaPadrao, trocasPara } from '../src/data/telas/tailwind.ts';
 import { acharRegra, mudarBloco } from '../src/data/telas/css.ts';
-import { linhasDe } from '../src/data/telas/linhas.ts';
+import { dobrar, linhasDe } from '../src/data/telas/linhas.ts';
 import { configDo, variaveisDo } from '../src/data/telas/tema.ts';
 import { lugarDe, planejar, resultado, somar, valido } from '../src/data/telas/planejar.ts';
 import { PROPS } from '../src/data/telas/pagina.ts';
+import { escurecer, fundoDe, virarDegrade, abasDe, comAneis, dizTodos, enderecoDe, enderecoLocal, lerNumero, lugarDoPainel, niveisDeSombra, quemE, rapidasDe, somarTodos, temMedida } from '../src/data/telas/gente.ts';
 
 const erros = []; let n = 0;
 const ok = (v, o, x) => { n++; if (!v) { erros.push(o); console.log('FALHOU', o, x === undefined ? '' : typeof x === 'string' ? '\n' + x : JSON.stringify(x)); } };
@@ -272,5 +273,36 @@ const est = (valores) => ({ tipo: 'estilo', valores }), txt = (de, para) => ({ t
     const volta = e.map((x) => { const d = e.filter((y) => y.de < x.de).reduce((n2, y) => n2 + y.novo.length - (y.ate - y.de), 0); return { de: x.de + d, ate: x.de + d + x.novo.length, novo: T.slice(x.de, x.ate) }; }); if (Buffer.compare(Buffer.from(aplicar(D, volta)), Buffer.from(T))) { ok(false, `ao acaso ${i}: a volta não é igual`, D); break; } trocou++;
   }
   eq(trocou, rodadas, 'todas as rodadas ao acaso');
+}
+
+/* ---------- 8. na língua de quem usa ---------- */
+{
+  const e = (tag, agora = {}, x = {}) => ({ tag, tipo: '', classes: [], textos: [], filhos: 0, agora: { display: 'block', 'background-color': '#00000000', 'background-image': 'none', 'box-shadow': 'none', 'border-style': 'none', ...agora }, ...x }), nome = (...a) => quemE(e(...a)).nome;
+  const caixa = { 'background-color': '#ffffff', 'padding-left': '16px', 'border-top-left-radius': '12px' };
+  eq([nome('button'), nome('a'), nome('a', caixa, { textos: ['Comprar'] }), nome('div', caixa, { classes: ['btn', 'x'], textos: ['Ir'] }), nome('div', caixa, { classes: ['btn-group'], filhos: 2 })], ['Botão', 'Link', 'Botão', 'Botão', 'Cartão'], 'nome: botão de verdade e com cara de botão');
+  eq([nome('h2'), nome('p'), nome('li', caixa, { filhos: 3 }), nome('li', {}, { textos: ['a'] }), nome('div', {}, { filhos: 2 }), nome('div', {}, { textos: ['oi'] }), nome('x-coisa', {}, { filhos: 1 }), nome('svg'), nome('input'), nome('input', {}, { tipo: 'checkbox' }), nome('input', {}, { tipo: 'submit' })], ['Título', 'Texto', 'Cartão', 'Item', 'Bloco', 'Texto', 'Bloco', 'Ícone', 'Campo', 'Marcador', 'Botão'], 'nome de cada coisa da tela');
+  eq([abasDe(e('svg')), abasDe(e('div', { display: 'flex' }, { filhos: 2 })), abasDe(e('div', { display: 'flex' })), abasDe(e('button', caixa, { textos: ['Ir'] }))], [['medidas', 'cores'], ['medidas', 'cores', 'borda', 'sombra', 'alinhar'], ['medidas', 'cores', 'borda', 'sombra'], ['medidas', 'cores', 'texto', 'borda', 'sombra']], 'as abas são as que servem');
+  eq([rapidasDe(e('button')), rapidasDe(e('h1')), rapidasDe(e('li', { ...caixa, display: 'flex' }, { filhos: 3 })), rapidasDe(e('img'))], [['dentro', 'cantos', 'fundo', 'letra'], ['tamanho', 'peso', 'letra'], ['dentro', 'vao', 'cantos', 'fundo', 'sombra'], ['medida', 'cantos', 'sombra']], 'o que aparece primeiro');
+  eq([temMedida(e('span', { display: 'inline' })), temMedida(e('img', { display: 'inline' })), temMedida(e('div'))], [false, true, true], 'texto no meio da linha não tem largura');
+  eq([lerNumero('12,5'), lerNumero(' 12.5px '), lerNumero('-3'), lerNumero('90%'), lerNumero('abc'), lerNumero(''), lerNumero('1e3')], [12.5, 12.5, -3, 90, null, null, null], 'número como a pessoa escreve');
+  eq([dizTodos([8, 8, 8, 8]), dizTodos([8, 16, 8, 16]), dizTodos([1.5, 1.5])], ['8', '8 a 16', '1,5'], 'valores juntos');
+  eq([somarTodos([14, 16], 4, 0, 99, 4), somarTodos([14, 16], -4, 0, 99, 4), somarTodos([0, 2], -4, 0, 99), somarTodos([98], 4, 0, 99)], [[16, 20], [12, 12], [0, 0], [99]], 'todos os lados juntos, caindo na conta de quatro');
+  const anel = '0 0 0 2px #112233', sm = niveisDeSombra([['sm', '0 2px 3px 0 #0000001a'], ['none', 'none']]);
+  eq([sm.length, sm[1].valor, niveisDeSombra(undefined).every((x) => x.valor === 'none' || valido('box-shadow', x.valor))], [5, '0 2px 3px 0 #0000001a', true], 'níveis de sombra: os do tema primeiro, e sempre num formato aceito');
+  ok(valido('box-shadow', comAneis([{ x: 0, y: 4, borrao: 8, abre: 0, cor: '#00000033', dentro: false }], anel)) && comAneis([], anel).includes('2px') && comAneis([], 'none') === 'none', 'trocar a sombra não apaga o anel');
+  eq([escurecer('#ff0000'), escurecer(''), fundoDe({}), fundoDe({ 'background-image': 'linear-gradient(to right, #ff0000, #00ff00)' }), fundoDe({ 'background-image': 'url(a.png)' })], ['#ad0000', '#942710', 'liso', 'degrade', 'outro'], 'o fundo: cor, degradê ou imagem');
+  ok([virarDegrade({ 'background-color': '#ea580c' }, '#111111'), virarDegrade({ 'background-color': '#00000000' }, '#112233'), virarDegrade({}, '')].every((x) => valido('background-image', x)) && virarDegrade({ 'background-color': '#ea580c' }, '').includes('#ea580c'), 'o degradê novo parte da cor de agora e é sempre aceito');
+  const area = { w: 800, h: 600 }, t = { w: 300, h: 320 }, tampa = (a, p) => p.x < a.x + a.w && a.x < p.x + t.w && p.y < a.y + a.h && a.y < p.y + t.h, dentro = (p) => p.x >= 10 && p.y >= 10 && p.x + t.w <= 790 && p.y + t.h <= 590;
+  const casos = [{ x: 100, y: 40, w: 120, h: 40 }, { x: 100, y: 500, w: 120, h: 40 }, { x: 600, y: 300, w: 180, h: 60 }, { x: 10, y: 250, w: 100, h: 100 }, { x: 700, y: 10, w: 90, h: 40 }], l = casos.map((a) => lugarDoPainel(a, area, t)); ok(casos.every((a, i) => dentro(l[i]) && !tampa(a, l[i])), 'o painel fica perto e não tampa o elemento', l);
+  eq([lugarDoPainel(casos[0], area, t), lugarDoPainel(casos[0], { w: 800, h: 700 }, t), lugarDoPainel({ x: 0, y: 0, w: 800, h: 900 }, area, t), lugarDoPainel({ x: 0, y: 0, w: 50, h: 50 }, { w: 200, h: 100 }, t)], [{ x: 234, y: 40 }, { x: 112, y: 94 }, { x: 490, y: 270 }, { x: 10, y: 10 }], 'o painel embaixo só com espaço para crescer; senão ao lado, no canto quando não cabe, e sem sair de uma área pequena');
+  const cresce = { w: 300, h: 560 }, preso = (q) => ({ x: Math.min(q.x, area.w - 300 - 8), y: Math.max(8, Math.min(area.h - 560 - 8, q.y)) }); ok(casos.filter((a) => a.w < 200).every((a) => !(lugarDoPainel(a, area, t).x < a.x + a.w && lugarDoPainel(a, area, t).x + 300 > a.x) || a.y > 200), 'um painel ao lado cresce sem tampar o elemento', casos.map((a) => preso(lugarDoPainel(a, area, cresce))));
+  const L = '    <button className="rounded-lg px-6 py-2 text-sm font-medium bg-orange-600 text-white">', d = dobrar(L, 40), junto = (t, x) => x.map((y) => t.slice(y.de, y.ate)).join('') === t && x.every((y, i) => !i || y.de === x[i - 1].ate);
+  ok(junto(L, d) && d.length === 3 && d.every((x) => x.ate - x.de + x.recuo <= 41) && d[0].recuo === 0 && d[1].recuo === 6 && L[d[1].de - 1] === ' ', 'linha comprida dobra no espaço, com recuo', d.map((x) => L.slice(x.de, x.ate)));
+  eq([dobrar('', 40), dobrar('  oi', 40), dobrar('a'.repeat(50), 20).map((x) => x.ate - x.de)], [[{ de: 0, ate: 0, recuo: 0 }], [{ de: 0, ate: 4, recuo: 0 }], [20, 18, 12]], 'linha curta fica inteira, e palavra sem espaço quebra onde dá');
+  { let bom = true; for (let i = 0; i < 400; i++) { const t = Array.from({ length: Math.floor(Math.random() * 260) }, () => 'ab c\t-"'[Math.floor(Math.random() * 7)]).join(''), c = 16 + Math.floor(Math.random() * 60); bom &&= junto(t, dobrar(t, c)); } ok(bom, 'dobrar não perde nem repete letra'); }
+  const V = '\u001b[32m  VITE v8.0.1\u001b[39m  ready in 312 ms\r\n\r\n  \u001b[32m➜\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://localhost:\u001b[1m5174\u001b[22m/\u001b[39m\r\n  ➜  Network: use --host to expose\r\n';
+  eq([enderecoDe(V, 5173), enderecoDe(`Port 5173 is in use\n${V}`, 5173), enderecoDe('   ▲ Next.js 16\n   - Local:        http://localhost:3000\n   - Network:      http://192.168.0.5:3000'), enderecoDe('│   - Local:    http://localhost:3000        │'), enderecoDe('Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C)'), enderecoDe('nada ainda')], ['http://localhost:5174/', 'http://localhost:5174/', 'http://localhost:3000/', 'http://localhost:3000/', 'http://localhost:8000/', ''], 'endereço que o servidor conta');
+  eq([enderecoDe('[web] Local: http://localhost:5173/app/\n[api] API em http://localhost:3333', 0), enderecoDe('Local: http://localhost:5173/\n(depois) Local: http://localhost:5175/', 0), enderecoDe('Local: http://localhost:5199/\nLocal: http://localhost:5173/', 5199)], ['http://localhost:5173/app/', 'http://localhost:5175/', 'http://localhost:5199/'], 'endereço: a tela antes da API, a porta esperada, a última vez');
+  eq([enderecoLocal('5173'), enderecoLocal('localhost:3000/loja'), enderecoLocal('https://site.com'), enderecoLocal('  ')], ['http://localhost:5173/', 'http://localhost:3000/loja', '', ''], 'endereço digitado: só deste computador');
 }
 console.log(erros.length ? `\nFALHOU em ${erros.length} de ${n}` : `telas-dados: ${n} conferências, tudo certo`); process.exit(erros.length ? 1 : 0);

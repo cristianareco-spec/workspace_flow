@@ -27,3 +27,17 @@ export function linhasDe(antes: string, edicoes: Edicao[]): LinhaCodigo[] {
   for (; i < cd.length; i++) out.push(linha('igual', depois, cd, i, []));
   return out;
 }
+
+/** Um pedaço da linha que cabe na largura. As continuações entram no recuo da linha, mais dois. */
+export type Dobra = Trecho & { recuo: number };
+/** Uma linha comprida (as classes costumam ser) dobra nos espaços, para o pedaço que mudou nunca ficar fora da vista. */
+export function dobrar(texto: string, colunas: number): Dobra[] {
+  const w = (c: string) => (c === '\t' ? 2 : 1), max = Math.max(16, colunas), ini = /^[ \t]*/.exec(texto)![0], recuo = Math.min([...ini].reduce((n, c) => n + w(c), 2), max >> 1), out: Dobra[] = [];
+  let de = 0, col = 0, corte = 0;
+  for (let i = 0; i < texto.length; i++) {
+    col += w(texto[i]); const cabe = out.length ? max - recuo : max;
+    if (col > cabe) { const ate = corte > de ? corte : i; out.push({ de, ate, recuo: out.length ? recuo : 0 }); de = ate; col = 0; for (let k = de; k <= i; k++) col += w(texto[k]); corte = 0; }
+    if (/\s/.test(texto[i]) && i >= ini.length) corte = i + 1;
+  }
+  out.push({ de, ate: texto.length, recuo: out.length ? recuo : 0 }); return out;
+}

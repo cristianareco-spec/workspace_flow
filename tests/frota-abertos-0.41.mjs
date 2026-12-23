@@ -1,7 +1,7 @@
 // Janelas do Workspace da Frota (0.41): cada coisa num lugar só, sempre dentro da área e sem sobrar janela de tarefa que saiu.
 // Uso: node --experimental-strip-types tests/frota-abertos-0.41.mjs
 import assert from 'node:assert/strict';
-import { conter, idDe, lugarDaJanela, useAbertos } from '../src/data/frotaAbertos.ts';
+import { abrirTelas, conter, encaixarCodigo, idDe, lugarDaJanela, soltarCodigo, useAbertos } from '../src/data/frotaAbertos.ts';
 const A = () => useAbertos.getState(), ids = () => A().janelas.map((j) => j.id), topo = () => [...A().janelas].sort((a, b) => b.z - a.z)[0].id;
 const zera = (tela = { w: 1200, h: 700 }) => useAbertos.setState({ janelas: [], aqui: new Set(), tela });
 
@@ -39,4 +39,11 @@ assert.notEqual(idDe({ k: 'card', de: '', d: { kind: 'term' } }), idDe({ k: 'car
 zera(); A().janela({ k: 'tarefa', id: 'fica' }); A().janela({ k: 'tarefa', id: 'saiu' }); A().janela({ k: 'passo', id: 'saiu', n: 1 }); A().janela(card('frota:fica')); A().janela(card('frota:juntada')); A().janela(card('/casa/loja'));
 A().limpar(new Set(['fica', 'juntada']), new Set(['fica'])); assert.deepEqual(A().janelas.map((x) => x.c.d?.root ?? x.id), ['t:fica', 'frota:fica', '/casa/loja']);
 const igual = A().janelas; A().limpar(new Set(['fica']), new Set(['fica'])); assert.equal(A().janelas, igual, 'nada saiu, nada redesenha');
+
+// Editor de telas (0.42): uma janela por projeto; o código solto sai de dentro dela, fica sempre à vista e volta para o lugar
+zera(); const tl = abrirTelas('/casa/loja', 'Loja'), J = (id) => A().janelas.find((x) => x.id === id); assert.equal(abrirTelas('/casa/loja', 'Loja'), tl); assert.notEqual(abrirTelas('/casa/site', 'Site'), tl); assert.equal(A().janelas.length, 2);
+A().frente(tl); const largura = J(tl).w, cod = soltarCodigo(tl, 360); assert.equal(soltarCodigo(tl, 360), '', 'o código não sai duas vezes');
+assert.deepEqual([J(tl).c.d.par, J(cod).c.d.par, J(cod).c.d.root], [cod, tl, '/casa/loja']); assert.ok(J(tl).w <= largura - 340 && J(cod).x >= J(tl).x + J(tl).w && J(cod).x + J(cod).w <= 1200, JSON.stringify([J(tl), J(cod)].map((x) => [x.x, x.w])));
+const outra = A().janela({ k: 'tarefa', id: 'a' }); A().frente(tl); assert.equal(topo(), cod, 'clicar na página não esconde o código'); assert.ok(J(tl).z > J(outra).z); const duas = A().janelas; A().frente(tl); assert.equal(A().janelas, duas, 'as duas já estão na frente');
+encaixarCodigo(cod); assert.deepEqual([J(cod), J(tl).c.d.par], [undefined, undefined]); assert.ok(J(tl).w >= largura - 20 && J(tl).x + J(tl).w <= 1200, `${J(tl).w} de ${largura}`); assert.equal(topo(), tl);
 console.log(JSON.stringify({ erros: [] }));

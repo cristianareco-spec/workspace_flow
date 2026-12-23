@@ -172,7 +172,8 @@ function naPagina(cfg: Cfg) {
     const manda: Record<string, Manda> = {};
     try {
       l.forEach((r, i) => marcar(r.estilo, String(i))); marcar(e.style, 'eu'); const c = estilo(e);
-      for (const p of cfg.props) { const v = c.getPropertyValue(`--tl-${p}`).trim(), r = v === '' || v === 'eu' ? null : l[Number(v)]; manda[p] = v === 'eu' ? { linha: true } : r ? { folha: r.folha, caminho: r.caminho, seletor: r.seletor, ...(r.classe ? { classe: r.classe } : {}) } : null; }
+      for (const p of cfg.props) { const v = c.getPropertyValue(`--tl-${p}`).trim(), r = v === '' || v === 'eu' ? null : l[Number(v)]; const auto = (s: CSSStyleDeclaration) => (p.startsWith('margin') && [p, ...Object.keys(conta).filter((x) => conta[x] === p)].some((x) => s.getPropertyValue(x) === 'auto') ? { auto: true } : {});
+        manda[p] = v === 'eu' ? { linha: true, ...auto(e.style) } : r ? { folha: r.folha, caminho: r.caminho, seletor: r.seletor, ...(r.classe ? { classe: r.classe } : {}), ...auto(r.estilo) } : null; }
     } finally { for (const [s, n] of marcas) s.removeProperty(n); if (!e.getAttribute('style')) e.removeAttribute('style'); }
     return { manda, ativas: [...new Set(l.filter((r) => r.ativa && r.classe).map((r) => r.classe))], regras: l.filter((r) => r.ativa).slice(-40).map(({ folha, caminho, seletor }) => ({ folha, caminho, seletor })) };
   };
@@ -384,6 +385,8 @@ function naPagina(cfg: Cfg) {
     modo(m: 'editar' | 'usar') { modo = m; parar(m === 'editar'); vidro.style.display = m === 'editar' ? '' : 'none'; if (m === 'usar') { fecharTexto(); passaEm(null); } else alojar(); desenha(true); },
     escala(x: number) { escala(x); desenha(true); },
     ficha: () => ficha(), escrever, tecla,
+    /** O botão "Escrever" do painel: o mesmo que dois cliques no primeiro texto do escolhido. */
+    querEscrever() { const t = sel && textosDe(sel)[0]; if (!t) return false; pontoTexto = t; diz({ t: 'texto?', de: limpo(previas.get(sel!)?.textos.find((x) => x[0] === t)?.[1] ?? t.data) }); return true; },
     /** Escolhe pelo caminho na página, ou alguém da trilha do escolhido. */
     escolher(l: number[] | null) { const e = l && (doLugar(l) as HTMLElement | null); escolher(e && e !== R && !nosso(e) ? e : null); return !!sel; },
     subir(quantos = 1) { let e = sel; for (let i = 0; i < quantos && e?.parentElement && e.parentElement !== R; i++) e = e.parentElement; if (e && e !== sel) { escolher(e); e.scrollIntoView({ block: 'nearest' }); } },

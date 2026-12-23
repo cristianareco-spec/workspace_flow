@@ -26,7 +26,8 @@ export function linguaDe(arquivo: string): Lingua | null {
   const e = /\.(\w+)$/.exec(arquivo.toLowerCase())?.[1] ?? '';
   return /^(tsx|jsx|js|mjs|cjs|ts|mts|cts)$/.test(e) ? 'jsx' : /^(html?|vue|svelte|astro)$/.test(e) ? 'html' : /^(css|pcss|postcss)$/.test(e) ? 'css' : null;
 }
-const analisar = (texto: string, arquivo: string): { lingua: Lingua; arvore: Tree } | null => {
+/** A árvore do arquivo, para quem só quer colorir o código. */
+export const analisar = (texto: string, arquivo: string): { lingua: Lingua; arvore: Tree } | null => {
   const lingua = linguaDe(arquivo); if (!lingua) return null;
   const e = arquivo.toLowerCase(), dialeto = /\.(ts|mts|cts)$/.test(e) ? 'ts' : /\.tsx$/.test(e) ? 'ts jsx' : 'jsx';
   return { lingua, arvore: (lingua === 'jsx' ? pJs.configure({ dialect: dialeto }) : lingua === 'html' ? pHtml : pCss).parse(texto) };

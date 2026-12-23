@@ -26,10 +26,10 @@ export type Arquivo = { arquivo: string; linhas: LinhaCodigo[]; /** Posição em
 export type Falta = { chave: string; props: string[]; motivo: string };
 export type Vista = {
   fase: 'abrindo' | 'pronta' | 'salvando'; modo: 'editar' | 'usar'; el: NaTela | null; /** Procurando no código. */ achando: boolean; motivo: '' | 'nada' | 'varios' | 'outra-pasta';
-  lugar: Lugar | null; /** O estilo do escolhido como a tela mostra agora. */ css: Valores; onde: Onde | null; paleta: Paleta | null; mudancas: number; /** Quantas o próprio trama sabe gravar. */ grava: number; desfaz: boolean; refaz: boolean;
-  falta: Falta[]; codigo: Arquivo | null; arquivos: string[]; recado: Recado | null; /** Cresce cada vez que o código ao lado muda: acende o fio. */ pulso: number; /** A parte do elemento que a pessoa pegou por último. */ parte: string; escrevendo: boolean;
+  lugar: Lugar | null; /** O estilo do escolhido como a tela mostra agora. */ css: Valores; onde: Onde | null; paleta: Paleta | null; mudancas: number; /** Quantas o próprio trama sabe gravar. */ grava: number; /** Quantas são do lugar escolhido. */ aqui: number; desfaz: boolean; refaz: boolean;
+  falta: Falta[]; codigo: Arquivo | null; arquivos: string[]; recado: Recado | null; /** Cresce cada vez que o código ao lado muda: acende o fio. */ pulso: number; /** A parte do elemento que a pessoa pegou por último. */ parte: string; /** Está puxando neste instante. */ mexendo: boolean; escrevendo: boolean;
 };
-const NADA: Vista = { fase: 'abrindo', modo: 'editar', el: null, achando: false, motivo: '', lugar: null, css: {}, onde: null, paleta: null, mudancas: 0, grava: 0, desfaz: false, refaz: false, falta: [], codigo: null, arquivos: [], recado: null, pulso: 0, parte: '', escrevendo: false };
+const NADA: Vista = { fase: 'abrindo', modo: 'editar', el: null, achando: false, motivo: '', lugar: null, css: {}, onde: null, paleta: null, mudancas: 0, grava: 0, aqui: 0, desfaz: false, refaz: false, falta: [], codigo: null, arquivos: [], recado: null, pulso: 0, parte: '', mexendo: false, escrevendo: false };
 
 const nomeDo = (a: string) => a.split('/').pop() ?? a, pausa = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), plural = (n: number, um: string, mais: string) => `${n} ${n === 1 ? um : mais}`;
 /** Uma família de propriedades é uma mudança só para a pessoa: puxar o canto muda largura e altura. */
@@ -62,8 +62,12 @@ export class Sessao {
   /** O que ainda não foi salvo, em JSON: é o que a IA lê e o que ela devolve. */
   operacoes = (): Operacao[] => somar(this.passos.flatMap((p) => p.ops));
 
+  /** Os arquivos que ganhariam texto novo se a pessoa salvasse agora. */
+  porSalvar = (): string[] => this.plano.trocas.filter((t) => t.edicoes.length).map((t) => t.arquivo);
+
   /* ---------- a página ---------- */
-  ligar(p: Pagina | null) { this.pagina = p; }
+  /** Sem página (a janela saiu da tela), o que não foi salvo fica guardado e volta quando ela abrir de novo. */
+  ligar(p: Pagina | null) { this.pagina = p; if (!p) { this.aberta = false; this.vivo = null; this.por({ fase: 'abrindo', el: null, achando: false, motivo: '', lugar: null, css: {}, onde: null, mexendo: false, escrevendo: false }); } }
   private async rodar<T>(c: string): Promise<T | null> { try { return (await this.pagina?.rodar(c)) as T ?? null; } catch { return null; } }
   private api<T>(f: string, ...a: unknown[]): Promise<T | null> { return this.rodar<T>(`window.__telas?.${f}(${a.map((x) => JSON.stringify(x) ?? 'null').join(',')})`); }
   /** A página abriu, ou recarregou por inteiro. */
@@ -77,6 +81,14 @@ export class Sessao {
   tecla(e: { key: string; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) { void this.api('tecla', { key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey }); }
   escolherPai(n = 1) { void this.api('subir', n); }
   soltar() { void this.api('escolher', null); }
+  /** Escrever no lugar, sem os dois cliques. */
+  escrever() { void this.api('querEscrever'); }
+  /** De quem é a página que está aberta. Duas pastas podem usar a mesma porta, e só uma está no ar. */
+  async deQuem(): Promise<'este' | 'outro' | ''> {
+    const l = (await this.api<Curto[]>('chaves')) ?? []; let outro = false;
+    for (const c of l.filter((x) => /^[SVP]\|/.test(x.chave)).slice(0, 14)) { const x = await this.loc.daChave(c.chave, ''); if (x && typeof x === 'object') return 'este'; if (x === 'outra-pasta') outro = true; }
+    return outro ? 'outro' : '';
+  }
   verArquivo(a: string) { this.arquivoAberto = a; this.mostrarCodigo(); }
   calar() { if (this.v.recado) this.por({ recado: null }); }
   sair() { void this.api('sair'); this.pagina = null; }
@@ -84,10 +96,10 @@ export class Sessao {
   aviso(o: Aviso) {
     if (o.t === 'pronta') { void this.pronta(); return; }
     if (o.t === 'escolheu') { void this.escolheu(o.el); return; }
-    if (o.t === 'nada') { this.vivo = null; this.rascunho = null; this.por({ el: null, achando: false, motivo: '', lugar: null, css: {}, onde: null, parte: '', escrevendo: false }); this.mostrarCodigo(); return; }
+    if (o.t === 'nada') { this.vivo = null; this.rascunho = null; this.por({ el: null, achando: false, motivo: '', lugar: null, css: {}, onde: null, parte: '', mexendo: false, escrevendo: false }); this.mostrarCodigo(); return; }
     if (o.t === 'caixa') { if (this.v.el && o.caixa) this.por({ el: { ...this.v.el, caixa: o.caixa } }); return; }
     if (o.t === 'pega') { this.por({ parte: o.parte }); return; }
-    if (o.t === 'muda') { this.mudar(o.valores, `p${this.vez}:${o.gesto}`, o.fim); return; }
+    if (o.t === 'muda') { if (this.v.mexendo === o.fim) this.por({ mexendo: !o.fim }); this.mudar(o.valores, `p${this.vez}:${o.gesto}`, o.fim); return; }
     if (o.t === 'texto?') { void this.podeEscrever(o.de); return; }
     if (o.t === 'texto') { this.texto(o.de, o.para, o.fim); return; }
     if (o.t === 'mexeu') { void this.conferir(); return; }
@@ -109,7 +121,7 @@ export class Sessao {
   }
 
   /* ---------- a escolha ---------- */
-  private async escolheu(el: NaTela) { this.vivo = null; this.rascunho = null; this.por({ el, css: el.agora, achando: true, motivo: '', lugar: null, onde: null, parte: '', escrevendo: false, recado: this.v.recado?.tom === 'erro' || Date.now() - this.recadoEm < 2500 ? this.v.recado : null }); await this.entender(el); }
+  private async escolheu(el: NaTela) { this.vivo = null; this.rascunho = null; this.por({ el, css: el.agora, achando: true, motivo: '', lugar: null, onde: null, parte: '', mexendo: false, escrevendo: false, recado: this.v.recado?.tom === 'erro' || Date.now() - this.recadoEm < 2500 ? this.v.recado : null }); await this.entender(el); }
   /** Acha o escolhido no código. Uma escolha nova no meio do caminho faz esta valer nada. */
   private async entender(el: NaTela) {
     const { vivo, motivo } = await this.localizar(el); if (this.v.el?.n !== el.n) return;
@@ -242,6 +254,7 @@ export class Sessao {
   private textoDe(a: string): string | null { const t = this.arq.get(a); if (t !== undefined) return t; for (const v of this.vivos.values()) for (const l of v.alvo ? [v.alvo.lido, ...v.alvo.donos.map((d) => d.lido)] : []) if (l.arquivo === a) return l.texto; return this.folhas[a]?.texto ?? [...this.textosDe.values()].flat().find((x) => x.lido.arquivo === a)?.lido.texto ?? null; }
   private ultimo = '';
   private mostrarCodigo() {
+    const aqui = this.vivo ? contar(this.daqui()) : 0; if (aqui !== this.v.aqui) this.por({ aqui });
     const mudados = this.plano.trocas.filter((t) => t.edicoes.length).map((t) => t.arquivo), k = this.vivo ? chaveDe(this.vivo.lugar) : '', deAgora = this.passos[this.passos.length - 1]?.ops.map((o) => chaveDe(o.em)).includes(k);
     // o arquivo em que a mudança deste elemento cai; sem mudança, o arquivo em que ele está escrito
     let a = this.arquivoAberto; if (!a && deAgora) { const p = this.planejar(this.passos[this.passos.length - 1].ops); a = p.trocas[0]?.arquivo ?? ''; } if (!a) a = this.vivo?.lugar.arquivo || mudados[mudados.length - 1] || '';
@@ -282,7 +295,10 @@ export class Sessao {
   async salvar(segunda = false): Promise<boolean> {
     const trocas = this.plano.trocas.filter((t) => t.edicoes.length); if (this.v.fase !== 'pronta' || !trocas.length) return false;
     const nao = (texto: string, tom: Recado['tom'] = 'erro') => { this.por({ fase: 'pronta', recado: { tom, texto } }); return false; };
-    this.por({ fase: 'salvando', recado: null }); const presos = this.op.presos?.() ?? [], preso = trocas.find((t) => presos.includes(t.arquivo)); if (preso) return nao(`${nomeDo(preso.arquivo)} está aberto no Editor com texto por salvar. Salve lá primeiro, e depois salve aqui.`, 'atencao');
+    this.por({ fase: 'salvando', recado: null });
+    // só grava o que dá para conferir na tela depois
+    for (const o of this.operacoes()) { const v = this.vivos.get(chaveDe(o.em)); if (o.em.arquivo && (!v || !(await this.api<number>('quantos', { chaves: v.chaves, tirar: [], por: {} })))) return nao('Uma das mudanças é de uma parte que não aparece nesta tela agora. Volte a ela para salvar, ou desfaça.', 'atencao'); }
+    const presos = this.op.presos?.() ?? [], preso = trocas.find((t) => presos.includes(t.arquivo)); if (preso) return nao(`${nomeDo(preso.arquivo)} está aberto no Editor com texto por salvar. Salve lá primeiro, e depois salve aqui.`, 'atencao');
     const l: { arquivo: string; antes: string; depois: string; mtime: number; edicoes: Edicao[] }[] = [];
     for (const t of trocas) {
       const d = await this.disco.ler(t.arquivo), base = this.textoDe(t.arquivo); if (!d || base === null) return nao(`Não consegui abrir ${nomeDo(t.arquivo)}. Nada foi gravado.`);
@@ -339,8 +355,9 @@ export class Sessao {
   }
   /** As mudanças de uma página que recarregou, ou de um arquivo que mudou, voltam a ter um elemento na tela. */
   private async refazerVivos() {
-    const alvos = new Map<string, Lugar>(); for (const p of [...this.passos, ...this.refeitos]) for (const o of p.ops) alvos.set(chaveDe(o.em), o.em); this.vivos.clear(); this.curtos = null;
-    for (const em of alvos.values()) if (em.arquivo) await this.naTela(em); this.curtos = null; for (const p of this.passos) for (const o of p.ops) this.guardar(o.em); await this.atualizar();
+    const alvos = new Map<string, Lugar>(), antes = new Map(this.vivos); for (const p of [...this.passos, ...this.refeitos]) for (const o of p.ops) alvos.set(chaveDe(o.em), o.em); this.vivos.clear(); this.curtos = null;
+    // o que ficou em outra tela do projeto continua guardado, e volta a aparecer quando a pessoa volta para ela
+    for (const em of alvos.values()) if (em.arquivo && !(await this.naTela(em))) { const v = antes.get(chaveDe(em)), d = v?.alvo && await this.io.ler(em.arquivo); if (v?.alvo && d && d.texto === v.alvo.lido.texto) this.vivos.set(chaveDe(em), v); } this.curtos = null; for (const p of this.passos) for (const o of p.ops) this.guardar(o.em); await this.atualizar();
   }
   private curtos: Curto[] | null = null;
   /** O elemento desta tela que vem deste lugar do código. */
@@ -377,11 +394,13 @@ export class Sessao {
   mexeuNoDisco() { if (this.v.fase === 'pronta' && this.aberta) void this.conferir(); }
 
   /* ---------- pedir à IA ---------- */
+  /** As mudanças deste ponto do código, em qualquer situação dele (ativo, desligado). */
+  private daqui(): Operacao[] { const k = (l: Lugar) => (l.arquivo ? `${l.arquivo}:${l.linha}:${l.coluna}` : chaveDe(l)), v = this.vivo; return v ? this.operacoes().filter((o) => k(o.em) === k(v.lugar)) : []; }
   /** O pedido com tudo o que o trama já sabe: lugar, valores e o que não pode mudar. */
   pedido(soAqui = false, livre = ''): string {
     const v = this.vivo, faltam = this.sobra(), l: string[] = [], nome = (x: Lugar | null, viv: Vivo | null) => (x?.arquivo ? `<${x.tag}>${x.componente ? ` do componente ${x.componente}` : ''}, em ${x.arquivo}, linha ${x.linha}` : viv ? `<${viv.visto.tag}${viv.classes.length ? ` class="${viv.classes.join(' ').slice(0, 160)}"` : ''}>` : 'este elemento');
     if (livre) l.push(`${livre.trim().replace(/[.\s]*$/, '')}.`, `O elemento é ${nome(v?.lugar ?? null, v)}.`);
-    const ops = soAqui && v ? this.operacoes().filter((o) => chaveDe(o.em) === chaveDe(v.lugar)) : faltam; if (ops.length) l.push(livre ? 'Junto com isso, deixe assim:' : 'Faça estas mudanças de aparência no código:');
+    const ops = soAqui ? this.daqui() : faltam; if (ops.length) l.push(livre ? 'Junto com isso, deixe assim:' : 'Faça estas mudanças de aparência no código:');
     for (const o of ops) { const viv = this.vivos.get(chaveDe(o.em)) ?? null, onde = nome(o.em, viv); if (o.tipo === 'texto') l.push(`- ${onde}: troque o texto "${o.de}" por "${o.para}".`); else l.push(`- ${onde}: ${Object.entries(o.valores).map(([p, x]) => `${p}: ${x}${viv?.css[p] && viv.css[p] !== x ? ` (hoje ${viv.css[p]})` : ''}`).join('; ')}.`); }
     if (soAqui) l.push(`Vale só para este lugar. Os outros que usam o mesmo código continuam como estão.`); l.push('Use o jeito do projeto (as classes, as variáveis e os componentes que ele já tem) e não mude mais nada.'); return l.join('\n');
   }

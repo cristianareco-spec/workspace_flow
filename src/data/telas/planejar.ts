@@ -16,7 +16,7 @@ export type Lugar = { arquivo: string; linha: number; coluna: number; tag: strin
 export type Operacao = { tipo: 'estilo'; em: Lugar; valores: Valores } | { tipo: 'texto'; em: Lugar; de: string; para: string };
 
 /** Quem manda agora numa propriedade, dito pela página: o próprio elemento, uma regra, ou ninguém. */
-export type Manda = ({ linha?: boolean; /** A classe do elemento que a regra usa. */ classe?: string } & Partial<RegraVista>) | null;
+export type Manda = ({ linha?: boolean; /** A classe do elemento que a regra usa. */ classe?: string; /** A margem é automática: ela centraliza ou empurra. */ auto?: boolean } & Partial<RegraVista>) | null;
 export type RegraVista = { /** A folha de estilo, como a página conhece. */ folha: string; /** Os @media e seletores da regra, de fora para dentro. */ caminho: string[]; /** O seletor inteiro: pega todos os elementos da regra. */ seletor: string; /** O arquivo do projeto em que ela está escrita. */ arquivo?: string };
 /** O que a página conta do elemento. */
 export type NaPagina = { classes: string[]; ativas: string[]; css: Valores; manda: Record<string, Manda>; /** Regras de estilo que pegam este elemento, na ordem. */ regras: RegraVista[] };
