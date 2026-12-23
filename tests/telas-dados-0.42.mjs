@@ -1,0 +1,253 @@
+/**
+ * Editor de telas (0.42): do clique ao trecho certo do código, sem estragar o arquivo. Só regras, sem tela.
+ *   node --experimental-strip-types --no-warnings tests/telas-dados-0.42.mjs [quantas rodadas ao acaso]
+ */
+import { caminhoDaFonte, dentroDa, mapaDo, origemDe, podeEscrever, quadrosDa } from '../src/data/telas/mapa.ts';
+import { aplicar, atributo, classesEm, classesSoltas, conferir, elementoEm, ler, linhaDe, stringsIguais } from '../src/data/telas/codigo.ts';
+import { hex, lerDegrade, lerSombra, mesmoValor, sombraCss } from '../src/data/telas/valores.ts';
+import { GRUPOS, lerClasse, temaPadrao, trocasPara } from '../src/data/telas/tailwind.ts';
+import { acharRegra, mudarBloco } from '../src/data/telas/css.ts';
+import { lugarDe, planejar, resultado, somar } from '../src/data/telas/planejar.ts';
+
+const erros = []; let n = 0;
+const ok = (v, o, x) => { n++; if (!v) { erros.push(o); console.log('FALHOU', o, x === undefined ? '' : typeof x === 'string' ? '\n' + x : JSON.stringify(x)); } };
+const eq = (a, b, o) => ok(JSON.stringify(a) === JSON.stringify(b), o, { veio: a, era: b });
+
+/* ---------- 1. do módulo servido ao arquivo ---------- */
+{
+  // um mapa pequeno, escrito à mão: linha 1 → a.tsx 1:0; linha 2, coluna 4 → a.tsx 10:2; coluna 9 → b.tsx 3:5
+  const m = { sources: ['a.tsx', 'b.tsx'], sourcesContent: ['um', 'dois'], mappings: 'AAAA;IASE,KCPG' };
+  eq(origemDe(m, 1, 0), { fonte: 'a.tsx', linha: 1, coluna: 0, conteudo: 'um' }, 'mapa: primeira linha');
+  eq(origemDe(m, 2, 6), { fonte: 'a.tsx', linha: 10, coluna: 2, conteudo: 'um' }, 'mapa: vale o ponto anterior mais perto');
+  eq(origemDe(m, 2, 40), { fonte: 'b.tsx', linha: 3, coluna: 5, conteudo: 'dois' }, 'mapa: segunda fonte');
+  ok(origemDe(m, 9, 0) === null, 'mapa: linha que não existe');
+  const s = { sections: [{ offset: { line: 0, column: 0 }, map: m }, { offset: { line: 5, column: 10 }, map: { sources: ['c.tsx'], mappings: 'AAAA;AACA' } }] };
+  eq([origemDe(s, 6, 12)?.fonte, origemDe(s, 7, 0)?.linha, origemDe(s, 2, 9)?.fonte], ['c.tsx', 2, 'b.tsx'], 'mapa em pedaços (Turbopack)');
+  const em = (j) => `x\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(j)).toString('base64')}\n`;
+  eq(mapaDo(em({ sources: ['ação.tsx'], mappings: 'AAAA' })).json.sources, ['ação.tsx'], 'mapa dentro do módulo, com acento');
+  eq(mapaDo('x\n//# sourceMappingURL=app.js.map'), { url: 'app.js.map' }, 'mapa num arquivo ao lado'); ok(mapaDo('x') === null, 'módulo sem mapa');
+  const pilha = `Error: react-stack-top-frame\n    at exports.jsxDEV (http://localhost:5199/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=1:200:30)\n    at Botao (http://localhost:5199/src/components/Botao.tsx?t=17:4:25)\n    at Object.react_stack_bottom_frame (http://localhost:5199/node_modules/.vite/deps/react-dom_client.js?v=1:1:2)\n    at Array.map (<anonymous>)`;
+  eq(quadrosDa(pilha), [{ nome: 'Botao', url: 'http://localhost:5199/src/components/Botao.tsx?t=17', linha: 4, coluna: 25 }], 'pilha: só o que é do projeto');
+  eq(quadrosDa('    at Page (webpack-internal:///(app-pages-browser)/./app/page.tsx:12:87)\n    at div (webpack-internal:///(app-pages-browser)/./node_modules/next/dist/x.js:1:1)').map((q) => [q.nome, q.url, q.linha]), [['Page', 'webpack-internal:///(app-pages-browser)/./app/page.tsx', 12]], 'pilha do Next com parênteses no endereço');
+  eq(quadrosDa('    at http://localhost:1/src/a.js:3:4')[0]?.linha, 3, 'pilha sem nome de função');
+  const c = (f, u) => caminhoDaFonte(f, u);
+  eq(c('App.tsx', 'http://localhost:5199/src/App.tsx?t=1'), { caminho: 'src/App.tsx', inteiro: false }, 'fonte do Vite');
+  eq(c('Card.tsx', 'http://localhost:5199/@fs/home/ana/ui/Card.tsx'), { caminho: '/home/ana/ui/Card.tsx', inteiro: true }, 'fonte fora da raiz do Vite');
+  eq(c('webpack://_N_E/./src/app/page.tsx?1a2b'), { caminho: 'src/app/page.tsx', inteiro: false }, 'fonte do webpack');
+  eq(c('webpack-internal:///(app-pages-browser)/./app/page.tsx'), { caminho: 'app/page.tsx', inteiro: false }, 'fonte do Next com webpack');
+  eq(c('turbopack:///[project]/app/page.tsx'), { caminho: 'app/page.tsx', inteiro: false }, 'fonte do Turbopack');
+  eq(c('file:///home/ana/loja/app/page.tsx'), { caminho: '/home/ana/loja/app/page.tsx', inteiro: true }, 'fonte com endereço de arquivo');
+  eq(c('file:///C:/Users/ana/loja/app/p%C3%A1gina.tsx'), { caminho: 'C:/Users/ana/loja/app/página.tsx', inteiro: true }, 'fonte no Windows');
+  ok(c('webpack://_N_E/./node_modules/next/dist/x.js') === null, 'fonte de biblioteca não conta');
+  eq([dentroDa('/home/ana/loja/', '/home/ana/loja/src/A.tsx'), dentroDa('/home/ana/loja', '/home/ana/loja2/A.tsx'), dentroDa('C:\\Users\\Ana\\loja', 'c:/users/ana/loja/src/A.tsx')], ['src/A.tsx', '', 'src/A.tsx'], 'dentro da pasta do projeto');
+  eq(['src/App.tsx', 'app/dist.tsx', 'node_modules/a/b.js', 'dist/x.js', '.next/server/a.js', 'packages/ui/build/a.js', '../fora.tsx', '/etc/a.js', 'a.min.js', ''].map(podeEscrever), [true, true, false, false, false, false, false, false, false, false], 'onde o trama pode escrever');
+}
+
+/* ---------- 2. ler o código ---------- */
+const APP = `import { Botao } from './components/Botao'
+
+const produtos = [
+  { nome: 'Cimento CP II 50 kg', preco: 'R$ 38,90' },
+  { nome: 'Tijolo baiano', preco: 'R$ 1,20' },
+]
+export default function Inicio() {
+  return (
+    <main className="mx-auto max-w-4xl p-8">
+      <h1 className="text-3xl font-bold text-zinc-900">Loja da obra</h1>
+      <Botao>Fechar pedido</Botao>
+      <p>
+        Entrega em dois
+        dias &amp; meio
+      </p>
+      <section className="mt-6 grid grid-cols-3 gap-4">
+        {produtos.map((p) => (
+          <article key={p.nome} className="rounded-xl border p-4 pl-2 md:p-6">
+            <h2 className="font-semibold">{p.nome}</h2>
+          </article>
+        ))}
+      </section>
+      <Cartao titulo="Aberto agora" />
+      <footer style={{ letterSpacing: 1 }}>Fim</footer>
+      <em>{'Oi'}</em>
+    </main>
+  )
+}
+`;
+const BOTAO = `import type { ReactNode } from 'react'
+import { cn } from '../lib'
+
+const base = 'inline-flex h-9 items-center'
+export function Botao({ children, tipo = 'cheio', className }: { children: ReactNode; tipo?: string; className?: string }) {
+  return (
+    <button className={cn(\`rounded-lg px-6 py-2 text-sm \${tipo === 'cheio' ? 'bg-orange-600 text-white' : 'border bg-white text-zinc-800'}\`, className)}>
+      {children}
+    </button>
+  )
+}
+export const Etiqueta = ({ n }: { n: number }) => <span className={base + ' gap-2 w-' + n}>{n}</span>
+`;
+{
+  const l = ler(APP, 'src/App.tsx'), de = (tag, i = 0) => l.elementos.filter((e) => e.tag === tag)[i];
+  eq(l.erros, 0, 'lê o arquivo sem erro'); eq(l.elementos.map((e) => e.tag), ['main', 'h1', 'Botao', 'p', 'section', 'article', 'h2', 'Cartao', 'footer', 'em'], 'acha todos os elementos');
+  eq([de('h1').componente, de('article').lista, de('h2').lista, de('section').lista], ['Inicio', true, true, false], 'sabe a função e se está numa lista');
+  eq([de('p').textos[0].valor.trim(), de('em').textos[0], de('h2').dinamico, de('Botao').textos[0].valor], ['Entrega em dois dias & meio', { de: APP.indexOf("'Oi'") + 1, ate: APP.indexOf("'Oi'") + 3, jeito: 'js', valor: 'Oi' }, true, 'Fechar pedido'], 'lê os textos como a tela mostra');
+  eq([elementoEm(l, 10, 6, 'h1')?.tag, elementoEm(l, 10, 6, 'h2'), elementoEm(l, 10, 20, 'h1')?.tag, elementoEm(l, 18, 10)?.tag, elementoEm(l, 99, 0)], ['h1', null, 'h1', 'article', null], 'do ponto ao elemento');
+  eq(stringsIguais(l, 'Tijolo baiano').map((x) => linhaDe(APP, x.de)), [5], 'acha o texto na lista de dados');
+  const b = ler(BOTAO, 'src/components/Botao.tsx'), at = atributo(b.elementos[0], 'className');
+  eq(classesEm(b, at).map((p) => [p.sempre, p.fichas.map((f) => f.t).join(' ')]), [[true, 'rounded-lg px-6 py-2 text-sm'], [false, 'bg-orange-600 text-white'], [false, 'border bg-white text-zinc-800'], [true, '']], 'separa a classe fixa da que depende');
+  const e = classesEm(b, atributo(b.elementos[1], 'className')); eq(e.flatMap((p) => p.fichas.map((f) => f.t)), ['gap-2'], 'classe pela metade (w- + n) fica de fora');
+  eq(classesSoltas(b).flatMap((p) => p.fichas.map((f) => f.t)).filter((t) => /^h-/.test(t)), ['h-9'], 'acha a classe guardada numa constante');
+  const o = ler(`const A = () => <i className={clsx('a b', { 'c d': x, e: y }, z && 'f', w ? 'g' : "h")} />`, 'a.jsx'); eq(classesEm(o, o.elementos[0].attrs[0]).map((p) => [p.sempre, p.fichas.map((f) => f.t).join(' ')]), [[true, 'a b'], [false, 'c d'], [false, 'f'], [false, 'g'], [false, 'h']], 'clsx');
+  const h = ler(`<!doctype html>\n<html><body>\n<h1 class='a b' id=x>Oi &amp; tchau<br>fim</h1>\n<img src="a.png"><button class="btn">Ir</button></body></html>`, 'index.html');
+  eq(h.elementos.map((x) => x.tag), ['html', 'body', 'h1', 'br', 'img', 'button'], 'html: elementos'); eq(h.elementos[2].textos.map((x) => x.valor), ['Oi & tchau', 'fim'], 'html: textos');
+  const v = ler(`<template><p class="a {{ x }}">oi {{ nome }}</p><b v-for="i in l" class="c">d</b></template>`, 'A.vue'); eq([v.elementos[1].dinamico, v.elementos[2].lista, v.elementos[2].textos[0].valor], [true, true, 'd'], 'vue: texto que vem dos dados e lista');
+  eq([conferir('const a = <b>x</b>', 'const a = <b>x</b', 'a.tsx') !== '', conferir('const a = <b>x</b>', 'const a = <b><i/></b>', 'a.tsx') !== '', conferir('const a = <b>x</b>', 'const a = <b>y</b>', 'a.tsx')], [true, true, ''], 'recusa arquivo quebrado ou com elemento a mais');
+  let caiu = false; try { aplicar('abcdef', [{ de: 1, ate: 4, novo: 'x' }, { de: 3, ate: 5, novo: 'y' }]); } catch { caiu = true; } ok(caiu, 'duas trocas no mesmo pedaço param tudo');
+}
+
+/* ---------- 3. valores ---------- */
+eq([hex('rgb(234, 88, 12)'), hex('rgba(0,0,0,.1)'), hex('#abc'), hex('rgb(1 2 3 / 50%)'), hex('oklch(1 0 0)')], ['#ea580c', '#0000001a', '#aabbcc', '#01020380', ''], 'cores');
+eq(sombraCss(lerSombra('#00000000 0px 0px 0px 0px, #0000001a 0px 1px 3px 0px, #0000001a 0px 1px 2px -1px')), '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1)', 'sombra: tira as camadas vazias');
+eq([lerDegrade('linear-gradient(to right in oklab, #ff0000 0%, #0000ff 100%)'), lerDegrade('linear-gradient(135deg, rgb(1, 2, 3), #0000ff)')?.para, lerDegrade('linear-gradient(to left top, #fff, #000)')?.para, lerDegrade('radial-gradient(#fff, #000)')], [{ para: 'r', cores: [{ cor: '#ff0000', pos: '' }, { cor: '#0000ff', pos: '' }] }, '135', 'tl', null], 'degradê');
+ok(mesmoValor('background-image', 'linear-gradient(90deg, #ff0000, #0000ff)', 'linear-gradient(to right in oklab, #ff0000 0%, #0000ff 100%)') && !mesmoValor('padding-left', '24px', '16px') && mesmoValor('opacity', '0.5', '0.501') && mesmoValor('justify-content', 'flex-start', 'start'), 'compara o pedido com a página');
+
+/* ---------- 4. Tailwind ---------- */
+/** Um Tailwind de bolso: diz o valor de cada propriedade para uma lista de classes. Feito à parte do código testado. */
+const RAIOS4 = { none: 0, xs: 2, sm: 4, md: 6, lg: 8, xl: 12, '2xl': 16, '3xl': 24, '4xl': 32, full: 9999 }, RAIOS3 = { none: 0, sm: 2, '': 4, md: 6, lg: 8, xl: 12, '2xl': 16, '3xl': 24, full: 9999 };
+const Q = ['top', 'right', 'bottom', 'left'], C = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
+const LADO = { '': [0, 1, 2, 3], x: [1, 3], y: [0, 2], t: [0], r: [1], b: [2], l: [3], s: [3], e: [1] };
+const REGRAS = [
+  [/^(-?)([pm])([xytrblse]?)-(.+)$/, (m, v) => LADO[m[3]].map((i) => [`${m[2] === 'p' ? 'padding' : 'margin'}-${Q[i]}`, (m[1] ? -1 : 1) * esp(m[4], v), m[3] === '' ? 0 : /[xy]/.test(m[3]) ? 1 : /[se]/.test(m[3]) ? 2 : 3])],
+  [/^gap(?:-([xy]))?-(.+)$/, (m, v) => (m[1] === 'x' ? ['column-gap'] : m[1] === 'y' ? ['row-gap'] : ['row-gap', 'column-gap']).map((p) => [p, esp(m[2], v), m[1] ? 1 : 0])],
+  [/^(size|w|h)-(.+)$/, (m, v) => (m[1] === 'w' ? ['width'] : m[1] === 'h' ? ['height'] : ['width', 'height']).map((p) => [p, esp(m[2], v), m[1] === 'size' ? 0 : 1])],
+  [/^border(?:-([xytrblse]))?(?:-(\d+|\[[\d.]+px\]))?$/, (m) => LADO[m[1] ?? ''].map((i) => [`border-${Q[i]}-width`, m[2] === undefined ? 1 : parseFloat(m[2].replace('[', '')), !m[1] ? 0 : /[xy]/.test(m[1]) ? 1 : 3])],
+  [/^rounded(?:-(tl|tr|br|bl|t|r|b|l))?(?:-(.+))?$/, (m, v) => ({ '': [0, 1, 2, 3], t: [0, 1], r: [1, 2], b: [2, 3], l: [0, 3], tl: [0], tr: [1], br: [2], bl: [3] })[m[1] ?? ''].map((i) => [`border-${C[i]}-radius`, /^\[/.test(m[2] ?? '') ? parseFloat(m[2].slice(1)) : (v === 4 ? RAIOS4 : RAIOS3)[m[2] ?? ''], !m[1] ? 0 : m[1].length === 1 ? 1 : 3])],
+];
+const PASSOS3 = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 96];
+function esp(t, v) { if (t === 'px') return 1; if (/^\[/.test(t)) return parseFloat(t.slice(1)); const x = Number(t); if (!Number.isFinite(x) || (v === 3 && !PASSOS3.includes(x)) || (x * 4) % 1) throw new Error(`classe que não existe: ${t}`); return x * 4; }
+/** md vale agora; lg e hover não. A condição pesa mais que a especificidade do lado. */
+function pinta(classes, v) {
+  const out = {}, peso = {}, quem = {};
+  for (const t of classes.split(/\s+/).filter(Boolean)) {
+    const p = t.split(':'), b = p.pop().replace(/^!|!$/g, ''), imp = /!/.test(t) ? 100 : 0; if (p.some((x) => x !== 'md')) continue;
+    const r = REGRAS.map(([re, f]) => { const m = re.exec(b); return m && f(m, v); }).find(Boolean); if (!r) continue;
+    for (const [prop, val, k] of r) { const w = imp + (p.length ? 10 : 0) + k; if (w >= (peso[prop] ?? -1)) { out[prop] = val; peso[prop] = w; quem[prop] = t; } }
+  }
+  return { css: out, quem };
+}
+const troca = (classes, valores, v, css = {}) => {
+  const r = trocasPara(valores, { tema: temaPadrao(v), manda: pinta(classes, v).quem, ativas: classes.split(' ').filter((t) => !/^(lg|hover):/.test(t)), css }), l = classes.split(' ').filter(Boolean); let fim = [];
+  for (const t of r.trocas) { const i = t.sai ? l.indexOf(t.sai) : t.depois ? l.indexOf(t.depois) : -1; if (t.sai) { if (t.entra) l[i] = t.entra; else l.splice(i, 1); } else if (t.depois) l[i] += ` ${t.entra}`; else fim.push(t.entra); }
+  return [...l, ...fim].join(' ');
+};
+const lado = (p, ...v) => Object.fromEntries(Q.map((q, i) => [`${p}-${q}`, v[i]]).filter((x) => x[1] !== undefined && x[1] !== null).map(([k, x]) => [k, `${x}px`]));
+for (const [de, val, para, v = 4] of [
+  ['rounded-lg px-6 py-2', lado('padding', null, 32, null, 32), 'rounded-lg px-8 py-2'],
+  ['p-4', lado('padding', null, null, null, 24), 'p-4 pl-6'], ['px-4', lado('padding', null, null, null, 23), 'px-4 pl-[23px]'],
+  ['p-4', lado('padding', 24, 24, 24, 24), 'p-6'], ['p-4', lado('padding', 24, 32, 24, 32), 'px-8 py-6'], ['p-4', lado('padding', null, 24, null, 24), 'p-4 px-6'],
+  ['p-4 pl-2 md:p-6 lg:pl-10', lado('padding', null, null, null, 40), 'p-4 pl-2 md:p-6 md:pl-10 lg:pl-10'], ['p-4 pl-2', lado('padding', 20, 20, 20), 'p-5 pl-2'],
+  ['flex', lado('padding', 8, 8, 8, 8), 'flex p-2'], ['flex', lado('padding', null, 8, null, 8), 'flex px-2'], ['', lado('margin', 13), 'mt-[13px]', 3], ['-mt-2', lado('margin', -12), '-mt-3'], ['mt-2', lado('margin', -13), '-mt-[13px]'],
+  ['!p-4', lado('padding', null, null, null, 8), '!p-4 !pl-2', 3], ['p-4!', lado('padding', 8, 8, 8, 8), 'p-2!'], ['ps-4 pe-4', lado('padding', null, null, null, 8), 'ps-2 pe-4'],
+  ['w-64', { width: '300px' }, 'w-75'], ['w-64', { width: '300px' }, 'w-[300px]', 3], ['size-12', { width: '56px', height: '56px' }, 'size-14'], ['size-12', { width: '56px' }, 'size-12 w-14'], ['w-64', { width: '100%' }, 'w-full'],
+  ['gap-4', { 'column-gap': '24px' }, 'gap-4 gap-x-6'], ['gap-4', { 'column-gap': '24px', 'row-gap': '24px' }, 'gap-6'],
+  ['rounded', Object.fromEntries(C.map((c) => [`border-${c}-radius`, '12px'])), 'rounded-xl', 3], ['rounded-t-lg', Object.fromEntries(C.map((c) => [`border-${c}-radius`, '20px'])), 'rounded-t-[20px] rounded-b-[20px]'],
+  ['border', Object.fromEntries(Q.map((c) => [`border-${c}-width`, '2px'])), 'border-2'], ['border-b', { 'border-bottom-width': '3px' }, 'border-b-[3px]', 3], ['border-b', { 'border-bottom-width': '3px' }, 'border-b-3'],
+]) eq(troca(de, val, v), para, `v${v}: "${de}" → "${para}"`);
+{
+  const c = (manda, ativas, css = {}, v = 4, cores = []) => ({ tema: { ...temaPadrao(v), cores: [...cores, ...temaPadrao(v).cores] }, manda, ativas, css }), t = (val, x) => { const r = trocasPara(val, x); return [r.trocas.map((y) => `${y.sai ?? '+'}>${y.entra ?? ''}`).join(' '), r.por]; };
+  eq(t({ 'font-size': '18px' }, c({ 'font-size': 'text-sm' }, ['text-sm'])), ['text-sm>text-lg', { 'font-size': '18px', 'line-height': '28px' }], 'o tamanho do texto leva a altura da linha');
+  eq(t({ 'font-size': '18px' }, c({ 'font-size': 'text-sm' }, ['text-sm', 'leading-6']))[1], { 'font-size': '18px' }, 'com leading, a altura da linha fica'); eq(t({ 'font-size': '17px' }, c({ 'font-size': 'md:text-sm/6' }, []))[0], 'md:text-sm/6>md:text-[17px]/6', 'tamanho com altura junto');
+  eq(t({ color: '#f54900', 'background-color': '#123456' }, c({ color: 'text-white', 'background-color': 'hover:bg-x' }, [], {}, 4, [['orange-600', '#f54900']]))[0], 'text-white>text-orange-600 hover:bg-x>hover:bg-[#123456]', 'cor do projeto pelo nome, cor livre pelo valor');
+  eq(t({ 'font-weight': '600', 'line-height': '1.5', 'letter-spacing': '0.35px', 'text-align': 'center', opacity: '0.45' }, c({}, [], { 'font-size': '14px' }))[0], '+>font-semibold +>leading-normal +>tracking-wide +>text-center +>opacity-45', 'texto e transparência');
+  eq(t({ opacity: '0.37', 'line-height': '30px' }, c({}, [], {}, 3))[0], '+>leading-[30px] +>opacity-[0.37]', 'fora da escala do Tailwind 3');
+  eq(t({ 'justify-content': 'space-between', 'align-items': 'center', 'flex-direction': 'column' }, c({ 'justify-content': 'justify-center' }, []))[0], 'justify-center>justify-between +>items-center +>flex-col', 'alinhar e distribuir');
+  const S = '0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -2px rgba(0,0,0,.1)', anel = '#00000000 0px 0px 0px 0px, #0000000d 0px 0px 0px 1px, #0000001a 0px 1px 3px 0px, #0000001a 0px 1px 2px -1px';
+  eq(t({ 'box-shadow': S }, c({}, ['shadow-sm', 'ring-1', 'shadow-black/10'], { 'box-shadow': anel })), ['shadow-sm>shadow-md shadow-black/10>', { 'box-shadow': '0 0 0 1px rgba(0, 0, 0, 0.05), 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1)' }], 'sombra: troca o nível, tira a cor antiga e mantém o anel');
+  eq(t({ 'box-shadow': '0 10px 30px -5px rgba(0,0,0,.25)' }, c({}, ['flex']))[0], '+>shadow-[0_10px_30px_-5px_rgba(0,0,0,0.25)]', 'sombra livre'); eq([t({ 'box-shadow': 'none' }, c({}, ['shadow']))[0], t({ 'box-shadow': '0 1px 3px rgba(0,0,0,.1), 0 1px 2px -1px rgba(0,0,0,.1)' }, c({}, [], {}, 3))[0]], ['shadow>shadow-none', '+>shadow'], 'sombra: nenhuma, e o nome do Tailwind 3');
+  const G = 'linear-gradient(to right in oklab, #ff0000 0%, #0000ff 100%)', g4 = c({ 'background-image': 'bg-linear-to-r' }, ['bg-linear-to-r', 'from-red-500', 'to-blue-700'], { 'background-image': G });
+  eq(t({ 'background-image': 'linear-gradient(to right, #ff0000, #00ff00)' }, g4)[0], 'to-blue-700>to-[#00ff00]', 'degradê: só a cor que mudou'); eq(t({ 'background-image': 'linear-gradient(to bottom, #ff0000, #0000ff)' }, g4)[0], 'bg-linear-to-r>bg-linear-to-b', 'degradê: só a direção');
+  eq(t({ 'background-image': 'linear-gradient(to right, #ff0000, #0000ff)' }, c({}, [], {}, 3))[0], '+>bg-gradient-to-r +>from-[#ff0000] +>to-[#0000ff]', 'degradê novo no Tailwind 3'); eq(t({ 'background-image': 'none' }, g4)[0], 'bg-linear-to-r> from-red-500> to-blue-700>', 'tirar o degradê'); eq(trocasPara({ 'background-image': 'radial-gradient(#fff,#000)' }, g4).nao, ['background-image'], 'degradê em círculo fica para a IA');
+  eq(lerClasse('md:[&>svg]:hover:!pl-[calc(1px+2px)]'), { variantes: ['md', '[&>svg]', 'hover'], antes: '!', depois: '', base: 'pl-[calc(1px+2px)]' }, 'classe com colchetes');
+}
+
+/* ---------- 5. arquivo de estilos ---------- */
+const CSS = `@import "tailwindcss";\n:root { --laranja: #e8590c; }\n.btn { padding: 8px 16px; color: #111 }\n.cartao {\n  padding: 12px;\n  border: 1px solid #ddd;\n  background: #fff;\n}\n@layer components {\n  .cartao > .titulo { margin-bottom: 4px; }\n}\n@media (max-width: 480px) {\n  .btn { padding-left: 4px; }\n}\n`;
+{
+  const m = (cam, val, t = CSS, vars = []) => { const l = ler(t, 'src/index.css'), b = acharRegra(l, cam); if (!b) return null; const e = mudarBloco(t, b, val, vars); return e && resultado(t, 'src/index.css', e); }, so = (a, b, t = CSS) => t.replace(a, b);
+  eq(m(['.btn'], lado('padding', null, null, null, 24)), so('padding: 8px 16px; color', 'padding: 8px 16px 8px 24px; color'), 'css: muda um lado de quatro');
+  eq(m(['.btn'], lado('padding', null, 24, null, 24)), so('8px 16px', '8px 24px'), 'css: dois lados iguais'); eq(m(['.cartao'], lado('padding', 20, 20, 20, 20)), so('padding: 12px', 'padding: 20px'), 'css: os quatro lados');
+  eq(m(['@media (max-width:480px)', '.btn'], lado('padding', null, null, null, 9)), so('padding-left: 4px', 'padding-left: 9px'), 'css: dentro do @media'); eq(m(['.cartao>.titulo'], lado('margin', null, null, 10)), so('margin-bottom: 4px', 'margin-bottom: 10px'), 'css: dentro da camada');
+  eq(m(['.cartao'], { 'background-color': '#e8590c', 'border-color': '#000000', 'border-top-width': '2px', 'border-right-width': '2px', 'border-bottom-width': '2px', 'border-left-width': '2px' }, CSS, [['var(--laranja)', '#e8590c']]), so('1px solid #ddd', '2px solid #000000').replace('background: #fff', 'background: var(--laranja)'), 'css: borda numa linha só e cor pelo nome');
+  eq(m(['.btn'], { 'font-size': '15px' }), so('color: #111 }', 'color: #111; font-size: 15px; }'), 'css: declaração nova numa linha'); eq(m(['.cartao'], { opacity: '0.5' }), so('background: #fff;\n', 'background: #fff;\n  opacity: 0.5;\n'), 'css: declaração nova em várias linhas');
+  eq(m(['.a'], lado('padding', null, null, null, 3), '.a { padding: var(--p) 2px }'), '.a { padding: var(--p) 2px var(--p) 3px }', 'css: guarda as variáveis dos outros lados'); ok(m(['.nada'], { color: '#000' }) === null, 'css: regra que não existe');
+  eq(m(['._botao_1x2y3_4'], { color: '#000000' }, '.botao { color: red; }'), null, 'css comum não tem nome trocado'); { const t = '.botao { color: red; }', l = ler(t, 'src/B.module.css'); eq(resultado(t, 'src/B.module.css', mudarBloco(t, acharRegra(l, ['._botao_1x2y3_4']), { color: '#000000' })), '.botao { color: #000000; }', 'css modules (Vite)'); ok(acharRegra(l, ['.B_botao__a1B2c']) && acharRegra(l, ['.B-module__a1B2c__botao']), 'css modules (Next)'); }
+  eq(m(['.a'], { color: '#000000' }, '.a {\r\n\tcolor: red !important;\r\n}\r\n'), '.a {\r\n\tcolor: #000000 !important;\r\n}\r\n', 'css: guarda o !important, a tabulação e o fim de linha do Windows');
+  eq(m(['.a'], { gap: '1px', 'row-gap': '4px', 'column-gap': '4px' }, '.a {\r\n\tcolor: red\r\n}\r\n'), '.a {\r\n\tcolor: red;\r\n\tgap: 4px;\r\n\tgap: 1px;\r\n}\r\n', 'css: põe o ponto e vírgula que faltava');
+}
+
+/* ---------- 6. o plano inteiro ---------- */
+/** Um elemento como a página contaria: as classes dele e quem manda, pelo Tailwind de bolso. */
+const pagina = (classes, mais = {}) => { const p = pinta(classes, 4), l = classes.split(' ').filter(Boolean); return { classes: l, ativas: l, css: {}, regras: [], ...mais, manda: { ...Object.fromEntries(Object.entries(p.quem).map(([k, t]) => [k, { classe: t, arquivo: 'src/index.css', caminho: [`.${t}`], seletor: `.${t}` }])), ...mais.manda } }; };
+const proj = { tema: temaPadrao(4), estilos: { 'src/index.css': ler(CSS, 'src/index.css') }, vars: [] };
+/** Uma mudança num elemento do código. */
+function muda(texto, arquivo, tag, pag, op, { donos = [], p = proj, i = 0 } = {}) {
+  const lido = ler(texto, arquivo), el = lido.elementos.filter((e) => e.tag === tag)[i], a = { lido, el, pagina: pag, donos }, r = planejar([{ em: lugarDe(a), ...op }], () => a, p);
+  const out = {}; for (const t of r.trocas) { const de = t.arquivo === arquivo ? texto : t.arquivo === 'src/index.css' ? CSS : donos.find((d) => d.lido.arquivo === t.arquivo).lido.texto; out[t.arquivo] = resultado(de, t.arquivo, t.edicoes); } return { ...r, out, um: out[arquivo] };
+}
+const est = (valores) => ({ tipo: 'estilo', valores }), txt = (de, para) => ({ tipo: 'texto', de, para });
+{
+  const app = 'src/App.tsx', bot = 'src/components/Botao.tsx', lb = ler(BOTAO, bot), la = ler(APP, app), dono = { lido: la, el: la.elementos.find((e) => e.tag === 'Botao') };
+  let r = muda(BOTAO, bot, 'button', pagina('rounded-lg px-6 py-2 text-sm bg-orange-600 text-white', { manda: { 'background-color': { classe: 'bg-orange-600' } } }), est({ ...lado('padding', null, 32, null, 32), 'background-color': '#000000' }), { donos: [dono] });
+  eq(r.um, BOTAO.replace('px-6', 'px-8').replace('bg-orange-600', 'bg-black'), 'muda a parte fixa e a que depende, cada uma no seu lugar'); eq(r.previas, [{ pega: { jeito: 'fonte', tem: ['px-6', 'bg-orange-600'] }, tirar: ['px-6', 'bg-orange-600'], por: { 'padding-right': '32px', 'padding-left': '32px', 'background-color': '#000000' }, em: 'src/components/Botao.tsx:7:4' }], 'e a prévia pega só os botões com aquelas classes');
+  r = muda(APP, app, 'article', pagina('rounded-xl border p-4 pl-2 md:p-6'), est(lado('padding', null, null, null, 40))); eq(r.um, APP.replace('md:p-6', 'md:p-6 md:pl-10'), 'numa lista, muda a classe que manda nesta largura');
+  r = muda(APP, app, 'p', pagina(''), est({ 'font-weight': '700' })); eq(r.um, APP.replace('<p>', '<p className="font-bold">'), 'elemento sem classe ganha uma');
+  r = muda(APP, app, 'p', pagina(''), est({ 'font-weight': '700', color: '#ff0000' }), { p: { ...proj, tema: null } }); eq(r.um, APP.replace('<p>', "<p style={{ fontWeight: 700, color: '#ff0000' }}>"), 'sem Tailwind, o estilo vai no elemento');
+  r = muda(APP, app, 'footer', pagina('', { manda: { 'letter-spacing': { linha: true } } }), est({ 'letter-spacing': '2px' })); eq(r.um, APP.replace('letterSpacing: 1', 'letterSpacing: 2'), 'estilo no elemento: troca o número');
+  r = muda(APP, app, 'footer', pagina(''), est({ ...lado('padding', 8, 8, 8, 8) }), { p: { ...proj, tema: null } }); eq(r.um, APP.replace('letterSpacing: 1', 'letterSpacing: 1, padding: 8'), 'estilo no elemento: acrescenta');
+  r = muda(BOTAO, bot, 'span', pagina('inline-flex h-9 items-center gap-2'), est({ height: '40px' })); eq(r.um, BOTAO.replace('h-9', 'h-10'), 'classe guardada numa constante do arquivo');
+  r = muda(BOTAO, bot, 'button', pagina('px-6 mt-4'), est({ 'margin-top': '20px' }), { donos: [{ lido: ler('const x = <Botao className="mt-4">a</Botao>', 'src/B.tsx'), el: ler('const x = <Botao className="mt-4">a</Botao>', 'src/B.tsx').elementos[0] }] }); eq(r.out, { 'src/B.tsx': 'const x = <Botao className="mt-5">a</Botao>' }, 'classe que veio de quem usa o componente muda lá'); eq(r.previas[0].pega.dono, 0, 'e só vale para aquele uso');
+  r = muda('const a = <i className={x ? "px-6 a" : "px-6 b"} />', app, 'i', pagina('px-6'), est(lado('padding', null, 8, null, 8))); eq([r.trocas.length, r.nao.length], [0, 1], 'a mesma classe em dois lugares: não chuta');
+  r = muda('const a = <i className={x ? "px-6 a" : "px-6 b"} />', app, 'i', pagina('px-6 b'), est(lado('padding', null, 8, null, 8))); eq(r.um, 'const a = <i className={x ? "px-6 a" : "px-2 b"} />', 'mas acha o ramo que está na tela');
+  r = muda('const a = <i className={estilos(x)} />', app, 'i', pagina('px-6'), est(lado('padding', null, 8, null, 8))); eq([r.trocas.length, r.nao[0]?.motivo], [0, 'A classe deste elemento é montada enquanto o projeto roda.'], 'classe montada com o projeto rodando vai para a IA');
+  r = muda('const a = <i {...p} />', app, 'i', pagina(''), est({ opacity: '0.5' })); eq(r.trocas.length, 0, 'com {...props} e sem classe à vista, não escreve');
+  r = muda(APP, app, 'section', pagina('cartao', { manda: { 'padding-left': { classe: 'cartao', arquivo: 'src/index.css', caminho: ['.cartao'], seletor: '.cartao' } } }), est(lado('padding', null, null, null, 30))); eq([Object.keys(r.out), r.out['src/index.css']], [['src/index.css'], CSS.replace('padding: 12px', 'padding: 12px 12px 12px 30px')], 'regra escrita no arquivo de estilos muda lá'); eq(r.previas[0].pega, { jeito: 'regra', seletor: '.cartao' }, 'e a prévia pega todos os da regra');
+  r = muda(APP, app, 'section', pagina('cartao', { regras: [{ arquivo: 'src/index.css', caminho: ['.cartao'], seletor: '.cartao' }] }), est({ opacity: '0.5' }), { p: { ...proj, tema: null } }); ok(/background: #fff;\n {2}opacity: 0\.5;/.test(r.out['src/index.css']), 'sem Tailwind, a regra que já é do elemento recebe o que falta');
+  // textos
+  eq(muda(APP, app, 'h1', pagina(''), txt('Loja da obra', 'Loja {da} obra & <cia> &amp;')).um, APP.replace('>Loja da obra<', ">Loja {'{'}da{'}'} obra & &lt;cia&gt; &amp;amp;<"), 'texto com sinais do JSX');
+  eq(muda(APP, app, 'p', pagina(''), txt('Entrega em dois dias & meio', 'Amanhã')).um, APP.replace('Entrega em dois\n        dias &amp; meio', 'Amanhã'), 'texto em várias linhas mantém o recuo'); eq(muda(APP, app, 'em', pagina(''), txt('Oi', "D'água \\ x")).um, APP.replace("'Oi'", "'D\\'água \\\\ x'"), 'texto entre aspas no código');
+  eq(muda(BOTAO, bot, 'button', pagina(''), txt('Fechar pedido', 'Pagar'), { donos: [dono] }).out[app], APP.replace('Fechar pedido', 'Pagar'), 'texto que veio de quem usa o componente');
+  const car = ler('const C = ({ titulo }) => <h3>{titulo}</h3>', 'src/C.jsx'), cd = { lido: la, el: la.elementos.find((e) => e.tag === 'Cartao') }; eq(muda(car.texto, 'src/C.jsx', 'h3', pagina(''), txt('Aberto agora', 'Aberto "já"'), { donos: [cd] }).out[app], APP.replace('Aberto agora', 'Aberto &quot;já&quot;'), 'texto num atributo de quem usa');
+  eq(muda(APP, app, 'h2', pagina(''), txt('Tijolo baiano', 'Tijolo')).nao[0]?.motivo, 'Este texto vem dos dados do projeto, não da tela.', 'texto dos dados: avisa'); eq(muda(APP, app, 'h2', pagina(''), txt('Tijolo baiano', 'Tijolo'), { p: { ...proj, textos: (t) => stringsIguais(la, t).map((em) => ({ lido: la, em })) } }).um, APP.replace("'Tijolo baiano'", "'Tijolo'"), 'ou muda na lista, quando só existe um');
+  const H = '<!doctype html>\r\n<body>\r\n<h1 class="titulo">Oi &amp; tchau</h1>\r\n<p style="padding:0 24px">a</p>\r\n</body>', nu = { tema: null, estilos: {}, vars: [] };
+  eq(muda(H, 'index.html', 'h1', pagina(''), txt('Oi & tchau', 'A < B'), { p: nu }).um, H.replace('Oi &amp; tchau', 'A &lt; B'), 'html: texto'); eq(muda(H, 'index.html', 'p', pagina('', { manda: { 'padding-left': { linha: true } } }), est({ ...lado('padding', null, null, null, 8), color: '#000000' }), { p: nu }).um, H.replace('padding:0 24px', 'padding:0 24px 0 8px; color: #000000'), 'html: estilo no elemento'); eq(muda(H, 'index.html', 'h1', pagina(''), est({ color: '#ff0000' }), { p: nu }).um, H.replace('<h1 class', '<h1 style="color: #ff0000" class'), 'html: estilo novo');
+  eq(muda('\ufeff<style>\n.a { color: red; }\n</style>\n<b class="a">x</b>', 'index.html', 'b', pagina('a', { manda: { color: { classe: 'a', arquivo: '', caminho: ['.a'], seletor: '.a' } } }), est({ color: '#000000' }), { p: nu }).um, '\ufeff<style>\n.a { color: #000000; }\n</style>\n<b class="a">x</b>', 'html: regra no <style> da página, com BOM');
+  // vários gestos no mesmo elemento viram uma troca só; dois elementos com a mesma regra não brigam
+  const em = lugarDe({ lido: lb, el: lb.elementos[0] }); eq(somar([{ em, ...est({ width: '1px' }) }, { em, ...est({ width: '2px', height: '3px' }) }, { em, ...txt('a', 'b') }, { em, ...txt('b', 'c') }]), [{ em, ...est({ width: '2px', height: '3px' }) }, { em, ...txt('a', 'c') }], 'soma os gestos'); eq(somar([{ em, ...txt('a', 'b') }, { em, ...txt('b', 'a') }]), [], 'texto que voltou ao que era não muda nada');
+  const T = 'const A = () => <><i className="cartao" /><b className="cartao" /></>', l = ler(T, app), alvo = (i) => ({ lido: l, el: l.elementos[i], donos: [], pagina: pagina('cartao', { manda: Object.fromEntries(['padding-left', 'padding-right'].map((p) => [p, { classe: 'cartao', arquivo: 'src/index.css', caminho: ['.cartao'], seletor: '.cartao' }])) }) }), a = [alvo(0), alvo(1)];
+  const d = planejar([{ em: lugarDe(a[0]), ...est({ 'padding-left': '1px' }) }, { em: lugarDe(a[1]), ...est({ 'padding-left': '2px', 'padding-right': '3px' }) }], (x) => a.find((y) => lugarDe(y).coluna === x.coluna), proj); eq(resultado(CSS, 'src/index.css', d.trocas[0].edicoes), CSS.replace('padding: 12px', 'padding: 12px 3px 12px 2px'), 'dois elementos na mesma regra: uma troca só');
+}
+
+/* ---------- 7. ao acaso: muitas mudanças, o resultado certo e a volta exata ---------- */
+{
+  let s = Number(process.env.SEMENTE) || 42; const rnd = (k) => { s = (s * 1103515245 + 12345) % 2147483648; return Math.floor((s / 2147483648) * k); }, um = (l) => l[rnd(l.length)];
+  const RAIZ = ['p', 'px', 'py', 'pt', 'pr', 'pb', 'pl', 'm', 'mx', 'mt', 'ml', 'gap', 'gap-x', 'gap-y', 'size', 'w', 'h', 'border', 'border-x', 'border-t', 'rounded', 'rounded-t', 'rounded-tl'], val = (r, v) => (/^rounded/.test(r) ? um(['-sm', '-lg', '-[7px]', '-2xl', v === 3 ? '' : '-xs']) : /^border/.test(r) ? um(['', '-2', '-4', '-[3px]']) : `-${um(['0', '1', '2', '4', '6', '8', 'px', '[23px]', v === 4 ? '13' : '14'])}`);
+  const gera = (v) => { const l = new Map(); for (let i = rnd(9); i >= 0; i--) { const c = um(['', '', 'md:', 'lg:', 'hover:']), r = um(RAIZ); l.set(c + r, c + r + val(r, v)); } return [...l.values(), ...(rnd(2) ? ['flex', 'items-center'] : [])].sort(() => rnd(3) - 1).join(' '); };
+  const TODAS = GRUPOS.flatMap((g) => g.partes), rodadas = Number(process.argv[2]) || 4000; let trocou = 0;
+  for (let i = 0; i < rodadas; i++) {
+    const v = um([3, 4]), cls = gera(v), fim = um(['\n', '\r\n']), bom = rnd(4) ? '' : '\ufeff', tpl = rnd(3);
+    const attr = tpl === 0 ? `className="${cls}"` : tpl === 1 ? `className={\`${cls} \${x ? 'a1' : 'b1'}\`}` : `className={cn('${cls}', y && 'c1')}`;
+    const T = `${bom}import x from 'y'${fim}export const A = () => (${fim}  <section>${fim}    <b className="p-1">Não mexe</b>${fim}    <i ${attr} title="q">Olá</i>${fim}  </section>${fim})${fim}`, arq = 'src/A.tsx', tema = temaPadrao(v);
+    // de um a quatro gestos no mesmo elemento
+    let ops = [], quer = {}; const lido = ler(T, arq), el = lido.elementos.find((e) => e.tag === 'i'), pp = pinta(cls, v), a = { lido, el, donos: [], pagina: { classes: [...cls.split(' '), 'a1', 'c1'], ativas: cls.split(' ').filter((t) => !/^(lg|hover):/.test(t)), css: {}, regras: [], manda: Object.fromEntries(Object.entries(pp.quem).map(([k, t]) => [k, { classe: t }])) } };
+    for (let k = rnd(4); k >= 0; k--) { const g = um(GRUPOS), x = `${um([0, 1, 2, 3, 4, 8, 12, 15, 16, 24, 33])}px`, val = Object.fromEntries((rnd(2) ? g.partes : [um(g.partes)]).map((p) => [p, x])); Object.assign(quer, val); ops.push({ em: lugarDe(a), tipo: 'estilo', valores: val }); }
+    const r = planejar(ops, () => a, { tema, estilos: {}, vars: [] }), e = r.trocas.flatMap((t) => t.edicoes);
+    if (r.nao.length || r.trocas.length > 1) { ok(false, `ao acaso ${i}: ficou de fora`, { cls, quer, nao: r.nao }); break; }
+    const D = resultado(T, arq, e), nova = ler(D, arq).elementos.find((x) => x.tag === 'i'), cl = classesEm(ler(D, arq), atributo(nova, 'className'))[0].fichas.map((f) => f.t).join(' '); let q; try { q = pinta(cl, v).css; } catch (err) { ok(false, `ao acaso ${i}: ${err.message}`, { v, cls, cl, quer }); break; }
+    const mau = TODAS.find((p) => (quer[p] !== undefined ? Math.abs((q[p] ?? NaN) - parseFloat(quer[p])) > 0.01 : q[p] !== pp.css[p])); if (mau) { ok(false, `ao acaso ${i}: ${mau}`, { v, cls, cl, quer, deu: q[mau], era: pp.css[mau] }); break; }
+    // fora do atributo, nada muda; e desfazer (guardar o texto de antes) devolve os mesmos bytes
+    const at = atributo(el, 'className'), resto = (t, x) => t.slice(0, x.de) + t.slice(x.ate); if (resto(T, at) !== resto(D, atributo(nova, 'className'))) { ok(false, `ao acaso ${i}: mexeu fora do lugar`, D); break; }
+    const volta = e.map((x) => { const d = e.filter((y) => y.de < x.de).reduce((n2, y) => n2 + y.novo.length - (y.ate - y.de), 0); return { de: x.de + d, ate: x.de + d + x.novo.length, novo: T.slice(x.de, x.ate) }; }); if (Buffer.compare(Buffer.from(aplicar(D, volta)), Buffer.from(T))) { ok(false, `ao acaso ${i}: a volta não é igual`, D); break; } trocou++;
+  }
+  eq(trocou, rodadas, 'todas as rodadas ao acaso');
+}
+console.log(erros.length ? `\nFALHOU em ${erros.length} de ${n}` : `telas-dados: ${n} conferências, tudo certo`); process.exit(erros.length ? 1 : 0);
