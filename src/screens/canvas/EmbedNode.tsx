@@ -239,7 +239,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
                 </>
               )}
               <button className="btn g i sm" title="Recarregar" aria-label="Recarregar" onClick={() => setKey((k) => k + 1)}><Icon name="reload" size={13} /></button>
-              <button className="btn g i sm" title="Abrir em tela cheia" aria-label="Abrir em tela cheia" onClick={() => setBig(true)}><Icon name="open" size={13} /></button>
+              <button className="btn g i sm" title="Abrir em tela cheia" aria-label="Abrir em tela cheia" onClick={() => setBig(true)}><Icon name="expand" size={13} /></button>
               {desktop && !svc.partition && <button className="btn g i sm" title="Abrir no navegador do trama" aria-label="Abrir no navegador do trama" onClick={() => abrirLink(url)}><Icon name="globe" size={13} /></button>}
               {desktop && /^https:/i.test(url) && <button className="btn g i sm" title="Abrir no Chrome (navegador do computador)" aria-label="Abrir no Chrome" onClick={() => void desktop!.browser.external(url).catch(() => undefined)}><Icon name="open" size={13} /></button>}
               <button className="btn g i sm" title="Trocar de arquivo" aria-label="Trocar de arquivo" onClick={() => update(id, { url: undefined, title: undefined })}><Icon name="link" size={13} /></button>
