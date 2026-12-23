@@ -5,7 +5,8 @@
  * do trama: uma linha por fala, num arquivo por tarefa que só cresce. Fechar o app, trocar de agente e juntar ao projeto
  * não apagam nada; tirar a tarefa do quadro apaga. Só a pessoa deste computador lê o arquivo, e ele não sai daqui.
  *   { em, de: 'voce', texto }
- *   { em, de: 'agente', quem, texto, passos: [{ tipo, alvo, vezes?, ok?, negado? }], fim: 'terminou'|'falhou'|'interrompeu'|'caiu', motivo? }
+ *   { em, de: 'agente', quem, texto, passos: [{ tipo, alvo, vezes?, ok?, negado? }], fim: 'terminou'|'segue'|'falhou'|'interrompeu'|'caiu', motivo? }
+ *     ("segue": ele encerrou a própria vez, e os ajudantes continuam)
  *   { em, de: 'agente', quem, texto, tarde: true }   a resposta que chegou depois do fim da vez
  *   { em, de: 'trama', oque: 'passou', quem }
  */

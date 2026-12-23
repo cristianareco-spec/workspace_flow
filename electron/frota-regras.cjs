@@ -219,13 +219,14 @@ function passosDe(t, evento, d, agora) {
     case 'PostToolUseFailure': return mudarPasso(t, combinaCom(d, t.copia), { ok: false, fim: agora, erro: d.is_interrupt === true ? 'Você interrompeu.' : String(d.error ?? '').trim().slice(0, 1200) });
     case 'Interrompido': return t.passos?.at(-1)?.tipo === 'interrompeu' ? t : novoPasso(t, { tipo: 'interrompeu', alvo: '', em: agora });
     case 'Stop': return novoPasso(t, { tipo: 'terminou', alvo: '', em: agora });
+    case 'Ajudantes': return novoPasso(t, { tipo: 'segue', alvo: '', em: agora });
     case 'StopFailure': return novoPasso(t, { tipo: 'falhou', alvo: FALHAS[d.error] || curto(d.detalhe, 160) || 'A IA parou por um erro.', em: agora });
     default: return t;
   }
 }
 
 /** O que o agente fez desde a última mensagem, para a conversa guardada: sem os marcos, e no máximo 40. */
-const MARCO = /^(?:voce|terminou|falhou|interrompeu|caiu|passou)$/;
+const MARCO = /^(?:voce|segue|terminou|falhou|interrompeu|caiu|passou)$/;
 function vezDe(t) {
   if (t.atividade === 'abrindo') return []; // ele ainda não começou
   const l = t.passos ?? [], ate = MARCO.test(l.at(-1)?.tipo) ? l.length - 1 : l.length, i = l.slice(0, ate).findLastIndex((p) => MARCO.test(p.tipo));
@@ -243,11 +244,11 @@ function permissaoRespondida(t, agora) {
 /** Aplica um sinal do agente. Devolve um objeto novo; sinal desconhecido não muda nada. */
 function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
   const d = dados && typeof dados === 'object' ? dados : {};
-  const CONHECIDOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'SessionEnd', 'Interrompido', 'Segue'];
+  const CONHECIDOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'SessionEnd', 'Interrompido', 'Segue', 'Ajudantes', 'Acordou'];
   if (!CONHECIDOS.includes(evento)) return t0;
   let t = { ...passosDe(t0, evento, d, agora), ultimoSinal: agora };
   delete t.confianca; delete t.naTela;
-  if (/^(?:UserPromptSubmit|PreToolUse|PermissionRequest|Stop)$/.test(evento)) delete t.interrompida; // voltou a trabalhar
+  if (/^(?:UserPromptSubmit|PreToolUse|PermissionRequest|Stop|Ajudantes|Acordou)$/.test(evento)) delete t.interrompida; // voltou a trabalhar
   if (typeof d.session_id === 'string' && ID_SESSAO.test(d.session_id)) t.sessaoId = d.session_id;
   switch (evento) {
     case 'UserPromptSubmit': {
@@ -288,6 +289,15 @@ function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
       const { permissao: _p, antes: _a, fazendo: _z, pergunta: _q, ...r } = t;
       if (evento === 'StopFailure') return { ...r, atividade: 'falhou', desde: agora, ...(d.error === 'rate_limit' ? { limite: true } : {}), falha: FALHAS[d.error] || (d.detalhe ? `A IA parou por um erro: ${curto(d.detalhe, 240)}` : 'A IA parou por um erro. Tente continuar daqui.') };
       return { ...r, atividade: 'parado', desde: agora, turnos: (t.turnos || 0) + 1, resposta: String(d.last_assistant_message ?? '').trim().slice(0, 6000) };
+    }
+    case 'Ajudantes': { // encerrou a própria vez, mas os ajudantes continuam: ele volta sozinho quando terminarem
+      const { permissao: _p, antes: _a, pergunta: _q, ...r } = t, n = d.ajudantes?.length ?? 1;
+      return mudar({ ...r, fazendo: n > 1 ? `Esperando ${n} ajudantes` : 'Esperando um ajudante' }, 'trabalhando', agora);
+    }
+    case 'Acordou': { // um ajudante (ou um comando no fundo) terminou. O pedido que outro deixou no quadro continua lá
+      if (t.atividade === 'permissao') return t;
+      const { falha: _f, limite: _l, pergunta: _q, fazendo: _z, ...r } = t;
+      return mudar(r, 'trabalhando', agora);
     }
     case 'Segue': { // a pergunta que só aparecia no terminal foi respondida lá
       if (t.atividade !== 'pergunta') return t0;

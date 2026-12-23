@@ -61,7 +61,7 @@ export function ConversaTarefa({ t, agora }: { t: TarefaFrota; agora: number }) 
               {f.texto && <div className="fcv-balao"><Markdown text={f.texto} /></div>}
               {f.fim && f.fim !== 'terminou' && <p className={`fcv-fim${f.fim === 'falhou' ? ' ruim' : ''}`}><Icon name={f.fim === 'falhou' ? 'alert' : 'pause'} size={13} />{f.motivo || FIM[f.fim]}</p>}
             </Agente>))}
-        {vez && l && <Agente quem={t.agente}><Fez passos={passos} vivo={!t.permissao} />{t.permissao ? <section className="fcv-pede"><Titulo tom="atencao" icone="lock">Pede para {t.permissao.oque}</Titulo><Permissao t={t} /></section> : !passos.length && <p className="fcv-fim">{t.atividade === 'abrindo' ? 'Abrindo…' : 'Pensando…'}</p>}</Agente>}
+        {vez && l && <Agente quem={t.agente}><Fez passos={passos} vivo={!t.permissao} />{t.permissao ? <section className="fcv-pede"><Titulo tom="atencao" icone="lock">Pede para {t.permissao.oque}</Titulo><Permissao t={t} /></section> : !passos.length && <p className="fcv-fim">{t.atividade === 'abrindo' ? 'Abrindo…' : t.passos?.at(-1)?.tipo === 'segue' ? `${t.fazendo || 'Esperando os ajudantes'}…` : 'Pensando…'}</p>}</Agente>}
       </ol>
     </div>
   );

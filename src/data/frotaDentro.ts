@@ -29,7 +29,7 @@ const VAO = 88, POR_LINHA = 3, PASSO_H = 62, PX = 52, PY = 40, NA_VISTA = 12;
 const VERBO: Record<PassoFrota['tipo'], [feito: string, fazendo: string]> = {
   voce: ['Você pediu', 'Você pediu'], leu: ['Leu', 'Lendo'], procurou: ['Procurou', 'Procurando'], editou: ['Editou', 'Editando'], rodou: ['Rodou', 'Rodando'],
   conferiu: ['Conferiu', 'Conferindo'], web: ['Consultou a internet', 'Consultando a internet'], ajudante: ['Chamou um ajudante', 'Com um ajudante'], usou: ['Usou uma ferramenta', 'Usando uma ferramenta'],
-  terminou: ['Terminou a vez', 'Terminou a vez'], falhou: ['Parou por um erro', 'Parou por um erro'], caiu: ['Fechou no meio', 'Fechou no meio'], interrompeu: ['Você interrompeu', 'Você interrompeu'], passou: ['Outro agente assumiu', 'Outro agente assumiu'],
+  segue: ['Os ajudantes continuaram', 'Esperando os ajudantes'], terminou: ['Terminou a vez', 'Terminou a vez'], falhou: ['Parou por um erro', 'Parou por um erro'], caiu: ['Fechou no meio', 'Fechou no meio'], interrompeu: ['Você interrompeu', 'Você interrompeu'], passou: ['Outro agente assumiu', 'Outro agente assumiu'],
 };
 /** O passo em palavras. `vivo`: é o que o agente está fazendo agora. */
 export function dizPasso(p: PassoFrota, vivo = false) {

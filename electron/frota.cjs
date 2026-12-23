@@ -390,6 +390,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
       if (x && !R.fraseDoTrama(x)) falar(id, { de: 'voce', texto: x });
       return;
     }
+    if (ev === 'Ajudantes') { const texto = String(d.last_assistant_message ?? '').trim().slice(0, 6000), passos = R.vezDe(t); if (texto || passos.length) falar(id, { de: 'agente', quem: t.agente, texto, passos, fim: 'segue' }); return; }
     const fim = ev === 'Stop' ? 'terminou' : ev === 'StopFailure' ? 'falhou' : t.interrompida && !antes.interrompida ? 'interrompeu' : ev === 'SessionEnd' && t.atividade === 'saiu' ? 'caiu' : '';
     if (!fim || !(NO_MEIO.test(antes.atividade) || (ev === 'Stop' && t.resposta && t.resposta !== antes.resposta))) return;
     falar(id, { de: 'agente', quem: t.agente, texto: ev === 'Stop' ? t.resposta : '', passos: R.vezDe(t), fim, ...(ev === 'StopFailure' ? { motivo: t.falha } : {}) });
@@ -409,7 +410,10 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
       if (t.atividade === 'parado' && !t.resposta && !t.interrompida && d.texto) respondeu(id, d.texto);
       return;
     }
-    if (ev === 'UserPromptSubmit' && v) { v.fala = ''; v.lida = v.conversa ? mexeu(v.conversa) : 0; } // o fim que já está gravado é da vez passada
+    // Ajudantes do Claude Code ainda vivos. A lista certa vem no fim da vez; nas versões antigas, contam os que deram sinal.
+    if (v && d.agent_id && tarefas.get(id).agente === 'claude') { if (ev === 'PreToolUse') v.ajudantes.add(d.agent_id); else if (ev === 'SubagentStop') v.ajudantes.delete(d.agent_id); }
+    if (v && (d.ajudantes || ev === 'Interrompido')) v.ajudantes = new Set(d.ajudantes);
+    if (/^(?:UserPromptSubmit|Acordou)$/.test(ev) && v) { v.fala = ''; v.lida = v.conversa ? mexeu(v.conversa) : 0; } // o fim que já está gravado é da vez passada
     if (ev === 'Stop' && d.last_assistant_message === undefined && v?.fala) d = { ...d, last_assistant_message: v.fala };
     // Permitido no terminal: o Claude Code deixa a conexão do pedido aberta e só conta que a ferramenta rodou. Sem
     // tirar da fila aqui, os próximos pedidos nunca apareceriam.
@@ -424,7 +428,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const antes = tarefas.get(id); let n = R.aplicarSinal(antes, ev, d, agora());
     if (ev === 'UserPromptSubmit' && n.porLer?.length) n = { ...n, porLer: d.prompt ? n.porLer.filter((k) => !String(d.prompt).includes(`/recado-${k}.md`)) : [] };
     // Quem pediu permissão e já terminou a vez não espera mais nada.
-    if (/^(?:Stop|StopFailure|UserPromptSubmit|SessionEnd|Interrompido)$/.test(ev)) { esvaziar(id, (p) => ev !== 'SessionEnd' && p.ajudante); if (v) v.sins = []; }
+    if (/^(?:Stop|StopFailure|UserPromptSubmit|SessionEnd|Interrompido|Ajudantes)$/.test(ev)) { esvaziar(id, (p) => ev !== 'SessionEnd' && p.ajudante); if (v && ev !== 'Ajudantes') v.sins = []; }
     if (ev === 'PostToolUse' || (ev === 'PreToolUse' && antes.agente === 'codex')) n = escreveu(n, d);
     if (ev === 'SessionEnd') n = { ...n, viva: true }; // o fechamento de verdade vem do terminal
     por(id, n); virarFala(id, ev, d, antes);
@@ -642,7 +646,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
       for (const k of ks.length ? ks : ['NO_PROXY']) e[k] = [...new Set([...String(e[k] ?? '').split(',').map((x) => x.trim()), '127.0.0.1', 'localhost'])].filter(Boolean).join(',');
     }
     const { permissao: _p, antes: _a, falha: _f, fazendo: _z, pergunta: _q, confianca: _c, naTela: _n, codigo: _k, interrompida: _i, ...limpo } = t;
-    const v = { passe, env: e, confia, tela: '', osc: '', estado: '', fala: '', sins: [], recados: [] };
+    const v = { passe, env: e, confia, tela: '', osc: '', estado: '', fala: '', sins: [], recados: [], ajudantes: new Set() };
     v.fim = new Promise((r) => { v.acabou = r; });
     vivos.set(id, v);
     if (!ronda) { ronda = setInterval(rondar, 1200); ronda.unref?.(); }
@@ -721,6 +725,12 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   }
   const temCopia = (t) => { if (!fs.existsSync(t.copia)) throw new Error('A cópia desta tarefa não está mais no computador. Descarte e crie de novo.'); conferirElo(t); conferirPasta(t); };
   const ocupado = (t) => vivos.has(t.id) && t.atividade !== 'parado' && t.atividade !== 'falhou';
+  const ajudando = (t) => !!vivos.get(t.id)?.ajudantes.size;
+  /** Juntar ou acertar com alguém escrevendo na cópia levaria metade do trabalho. */
+  function conferirQuieto(t) {
+    if (ocupado(t)) throw new Error('O agente ainda está trabalhando. Espere ele terminar.');
+    if (ajudando(t)) throw new Error('Um ajudante do agente ainda está trabalhando. Espere ele terminar, ou feche o agente antes.');
+  }
 
   /** Pedido de ajuste, ou "continue": fala com o agente aberto ou reabre a mesma conversa. */
   const mandar = (id, texto) => comTrava(id, () => mandarJa(id, texto));
@@ -902,7 +912,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   const juntar = (id) => comTrava(id, async () => {
     const t = pegar(id);
     if (t.juntada) throw new Error('Esta tarefa já está no projeto.');
-    if (ocupado(t)) throw new Error('O agente ainda está trabalhando. Espere ele terminar.');
+    conferirQuieto(t);
     temCopia(t);
     const conferirProjeto = async () => {
       const ramo = await ramoDe(t.root);
@@ -943,7 +953,8 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   /** Traz a versão atual do projeto para a cópia e pede para o agente resolver o encontro das duas. */
   const acertar = (id) => comTrava(id, async () => {
     const t = pegar(id);
-    if (t.juntada || ocupado(t)) throw new Error('O agente ainda está trabalhando. Espere ele terminar.');
+    if (t.juntada) throw new Error('Esta tarefa já está no projeto.');
+    conferirQuieto(t);
     temCopia(t);
     const abertos = async () => (await git(t.copia, ['diff', ...DIFF, '--name-only', '--diff-filter=U', '-z'])).out.split('\0').filter(Boolean);
     const comeca = !(await noMeio(t.copia)), ficouMinha = [];
@@ -975,7 +986,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   });
 
   /** Quem segura o fechamento do app: agentes no meio do trabalho e junções no meio do caminho. */
-  const emAndamento = () => [...tarefas.values()].filter((t) => (!t.juntada && ocupado(t)) || travas.has(t.id)).length;
+  const emAndamento = () => [...tarefas.values()].filter((t) => (!t.juntada && (ocupado(t) || ajudando(t))) || travas.has(t.id)).length;
   /** As tarefas com este agente aberto agora, trabalhando ou esperando a pessoa: trocar o programa dele estragaria. */
   const usando = (agente) => [...vivos.keys()].map((id) => tarefas.get(id)).filter((t) => t?.agente === agente).map((t) => t.titulo);
   function fechar() { fechando = true; clearInterval(ronda); ronda = null; for (const id of [...filas.keys()]) esvaziar(id); for (const v of vivos.values()) try { v.term?.kill(); } catch { /* */ } for (const x of conta.values()) clearTimeout(x); salvarJa(); servidor?.close(); servidor?.closeAllConnections?.(); servidor = null; }

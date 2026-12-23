@@ -71,6 +71,39 @@ rodar({
     await avisa(m.ambientes.at(-1), { hook_event_name: 'Notification', session_id: m.t(t.id).sessaoId, notification_type: 'agent_completed', message: 'Background agent done' }); await falha(m.f.juntar(t.id), /ainda está trabalhando/, 'juntar no meio');
     await m.ate(t.id, pronto(1), 'fim'); await dorme(300); const l = conta(m.f.conversa(t.id)); ok(/terminou \[editou preco\.txt, editou loja\.txt\]/.test(l[1]), `a vez inteira está na conversa: ${JSON.stringify(l)}`); m.f.fechar();
   },
+  /**
+   * O Claude Code encerra a própria vez com o ajudante ainda escrevendo, e o programa o acorda quando ele termina. Os
+   * avisos são os que o Claude Code 2.1.355 mandou de verdade.
+   */
+  async fundo() {
+    const root = projetoNovo(), m = motor(), sino = '<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<result>Os dois arquivos existem.</result>\n</task-notification>';
+    const usa = async (x, corpo) => { await avisa(x.e, { hook_event_name: 'PreToolUse', session_id: x.sid, cwd: x.cwd, ...corpo }); await avisa(x.e, { hook_event_name: 'PostToolUse', session_id: x.sid, cwd: x.cwd, ...corpo }); };
+    const escreve = (x, f, de = {}) => { fs.writeFileSync(path.join(x.cwd, f), 'x\n'); return usa(x, { tool_name: 'Write', tool_input: { file_path: path.join(x.cwd, f) }, tool_use_id: `w-${f}`, ...de }); };
+    const fim = (x, texto, l) => avisa(x.e, { hook_event_name: 'Stop', session_id: x.sid, cwd: x.cwd, last_assistant_message: texto, ...(l ? { background_tasks: l, session_crons: [] } : {}) });
+    const corre = [{ id: 'a1', type: 'subagent', status: 'running', description: 'Escreve', agent_type: 'general-purpose' }], dele = { agent_id: 'a1', agent_type: 'general-purpose' };
+    {
+      const x = await espera(m, root); await usa(x, { tool_name: 'Agent', tool_input: { description: 'Escreve' }, tool_use_id: 'g1' }); await fim(x, 'A parte principal está pronta.', corre); await dorme(150);
+      ok(m.t(x.id).atividade === 'trabalhando' && /ajudante/.test(m.t(x.id).fazendo), `com um ajudante no meio, continua trabalhando: ${m.t(x.id).atividade} · ${m.t(x.id).fazendo}`); await falha(m.f.juntar(x.id), /ainda está trabalhando/, 'juntar com o ajudante no meio');
+      await escreve(x, 'dois.txt', dele); await avisa(x.e, { hook_event_name: 'SubagentStop', session_id: x.sid, ...dele, background_tasks: corre }); await avisa(x.e, { hook_event_name: 'UserPromptSubmit', session_id: x.sid, cwd: x.cwd, prompt: sino }); await dorme(100); ok(m.t(x.id).atividade === 'trabalhando', 'acordado, ele trabalha');
+      await fim(x, 'O ajudante terminou.', []); await m.ate(x.id, parado, 'fim de verdade'); const l = m.f.conversa(x.id), c = conta(l).slice(1);
+      ok(JSON.stringify(c) === JSON.stringify(['claude/segue [ajudante Escreve]: A parte principal está pronta.', 'claude/terminou [editou dois.txt]: O ajudante terminou.']), `a conversa conta as duas partes, sem texto interno: ${JSON.stringify(c)}`);
+      ok(m.t(x.id).turnos === 1 && m.t(x.id).resposta === 'O ajudante terminou.', `é uma vez só: ${m.t(x.id).turnos}`); const { vezAberta, FIM } = await TELA('frotaConversa.ts'), { dizPasso } = await TELA('frotaDentro.ts'); ok(FIM.segue && !vezAberta(m.t(x.id).passos, true).some((p) => p.tipo === 'ajudante'), 'a tela separa as duas partes'); ok(dizPasso(m.t(x.id).passos.find((p) => p.tipo === 'segue'), true) !== undefined, 'a tela sabe dizer o passo');
+      const r = await m.f.juntar(x.id); ok(r.ok && fs.existsSync(path.join(root, 'dois.txt')), 'terminado, junta com o arquivo do ajudante');
+    }
+    { // um comando no fundo não segura a vez (um servidor de teste nunca termina), e o que a pessoa digitou junto com o aviso fica
+      const x = await espera(m, root); await fim(x, 'O site está no ar.', [{ id: 'b1', type: 'shell', status: 'running', command: 'npm run dev' }]); await m.ate(x.id, parado, 'com um servidor no fundo');
+      await avisa(x.e, { hook_event_name: 'UserPromptSubmit', session_id: x.sid, prompt: `Agora mude a cor\n${sino}` }); await dorme(100); ok(m.f.conversa(x.id).at(-1).texto === 'Agora mude a cor', `só a fala da pessoa: ${JSON.stringify(m.f.conversa(x.id).at(-1).texto)}`); await m.f.parar(x.id);
+    }
+    { // o pedido de um ajudante continua no quadro quando outro termina e acorda o principal
+      const x = await espera(m, root), dois = [...corre, { id: 'a2', type: 'subagent', status: 'running' }]; await fim(x, 'Esperando os dois.', dois); const a = pede(x, { ...dele, ...cmd('npm install', x.cwd) }); await m.ate(x.id, (t) => t.permissao, 'pedido do ajudante');
+      await avisa(x.e, { hook_event_name: 'SubagentStop', session_id: x.sid, agent_id: 'a2' }); await avisa(x.e, { hook_event_name: 'UserPromptSubmit', session_id: x.sid, prompt: sino }); await fim(x, 'Falta um.', corre); await dorme(100); ok(a() === null && x.tela()?.texto === 'npm install', 'o pedido do outro ajudante espera a pessoa'); x.diz('sim'); await dorme(100); ok(a() && m.t(x.id).atividade === 'trabalhando', `respondido, segue trabalhando: ${m.t(x.id).atividade}`); await m.f.parar(x.id);
+    }
+    { // versão antiga, sem a lista: quem deu sinal e não terminou impede de juntar. Esc encerra os ajudantes
+      const x = await espera(m, root); await escreve(x, 'tres.txt', dele); await fim(x, 'Pronto.'); await m.ate(x.id, parado, 'versão antiga'); await falha(m.f.juntar(x.id), /ajudante/, 'juntar com um ajudante vivo'); ok(m.f.emAndamento() === 1, 'fechar o app avisa');
+      await avisa(x.e, { hook_event_name: 'SubagentStop', session_id: x.sid, ...dele }); const r = await m.f.juntar(x.id); ok(r.ok, 'com ele terminado, junta');
+    }
+    m.f.fechar();
+  },
   /** A vez cortada aparece na conversa: Esc com um comando rodando, e o programa que avisa antes de fechar. */
   async cortada() {
     const root = projetoNovo(), m = motor(), meio = async (a) => { const t = await m.f.criar({ root, agente: a, pedido: `Com o ${a}\nler preco.txt\nesperar 60000` }); await m.ate(t.id, leu, a); return { id: t.id, e: m.ambientes.at(-1), cwd: m.f.pastaDe(t.id), sid: m.t(t.id).sessaoId }; }, fins = (id) => m.f.conversa(id).map((f) => f.fim).filter(Boolean).join();

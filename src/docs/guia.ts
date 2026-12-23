@@ -86,6 +86,7 @@ export const GUIA: Topic[] = [
     tips: [
       'O agente edita livre na cópia dele, e você aprova só na hora de juntar. A cópia evita misturar os trabalhos, mas não é um cofre: por isso comandos perigosos continuam pedindo a sua permissão.',
       'Se dois agentes mexerem no mesmo lugar, o trama não junta à força: ele avisa e o agente acerta as duas versões.',
+      'O Claude Code pode chamar ajudantes. O cartão fica em "Trabalhando" até o último terminar, para você não juntar metade do trabalho.',
       'Os agentes param quando o trama fecha. Ao abrir de novo, clique em "Continuar".',
       'A cópia não traz a pasta node_modules nem o arquivo .env. Se o agente precisar instalar algo, ele pede a sua permissão.',
       'Ao juntar, um resultado que o Git do projeto ignora, como uma pasta out, fica na cópia. O trama avisa e guarda a cópia até você decidir.',

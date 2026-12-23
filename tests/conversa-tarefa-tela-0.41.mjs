@@ -1,6 +1,6 @@
 /**
  * A conversa da tarefa e o que cada projeto deixa rodar sem perguntar (0.41), na tela, com uma ponte de mentira.
- *   npm run build && npx vite preview --port 4173 &   →   node tests/conversa-tarefa-tela-0.41.mjs [ler|rolar|permitir|site] [pasta das fotos]
+ *   npm run build && npx vite preview --port 4173 &   →   node tests/conversa-tarefa-tela-0.41.mjs [ler|ajudantes|rolar|permitir|site] [pasta das fotos]
  */
 import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url), { chromium, espera, abrirTela } = req('./apoio/ponte-tela.cjs'), { montarConversa: montar } = req('./apoio/conversa-exemplo.cjs');
@@ -29,6 +29,16 @@ const casos = {
     }
     // no Workspace, o card aberto mostra a mesma conversa
     const t = await abrirTela(nav, { montar, onde: 'workspace', cfg: {} }), { p } = t; await p.locator('.tt-tarefa', { hasText: 'Busca de clientes' }).first().dblclick(); await espera(900); const aba = p.getByRole('tab', { name: 'Conversa' }).first(); ok(await aba.isVisible().catch(() => false), 'Workspace: a aba existe'); if (await aba.isVisible().catch(() => false)) { await aba.click(); await p.locator('.fcv li').first().waitFor(); await foto(p, 'workspace'); } erros.push(...t.erros); await t.fecha();
+  },
+  /** O agente encerrou a própria vez e os ajudantes continuam: nada de "pronto para revisar", e a conversa diz o que se espera. */
+  async ajudantes() {
+    const poe = (F) => { const y = F.lista[0], em = Date.now(); Object.assign(y, { agente: 'claude', viva: true, atividade: 'trabalhando', desde: em, ultimoSinal: em, fazendo: 'Esperando 2 ajudantes', falas: 2, permissao: undefined, passos: [{ n: 1, tipo: 'voce', alvo: '', em }, { n: 2, tipo: 'ajudante', alvo: 'Escreve os testes', em, ok: true }, { n: 3, tipo: 'segue', alvo: '', em }] }); F.conversas[y.id] = [{ em, de: 'voce', texto: 'Coloque um campo de busca' }, { em, de: 'agente', quem: 'claude', texto: 'A parte principal está pronta. Dois ajudantes escrevem os testes.', passos: [{ tipo: 'ajudante', alvo: 'Escreve os testes', ok: true }], fim: 'segue' }]; };
+    for (const [w, h, tema] of [[1440, 900, 'light'], [1024, 640, 'dark']]) {
+      const t = await abrirTela(nav, { montar, w, h, cfg: { tema } }), { p } = t, n = `${w} ${tema}`; await t.muda(poe); await abre(p); const cartao = p.locator('.fr-cartao', { hasText: 'Busca de clientes' }).first(), diz = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
+      ok(/Trabalhando/.test(await diz(cartao)) && !/Revisar|Juntar/.test(await diz(cartao)), `${n}: o cartão continua em trabalhando: ${await diz(cartao)}`);
+      const c = await diz(p.locator('.fcv')); ok(/Os ajudantes continuaram o trabalho\./.test(c) && /Esperando 2 ajudantes…/.test(c), `${n}: a conversa diz o que se espera: ${c}`); ok(!/Juntar ao projeto/.test(await diz(p.locator('.fr-painel'))), `${n}: não oferece juntar`);
+      await foto(p, `ajudantes-${w}-${tema}`); await p.getByRole('tab', { name: 'Resumo' }).click(); await espera(300); await foto(p, `ajudantes-resumo-${w}-${tema}`); erros.push(...t.erros.map((e) => `${n}: ${e}`)); await t.fecha();
+    }
   },
   async rolar() {
     const t = await abrirTela(nav, { montar, cfg: {} }), { p } = t; await abre(p); const soma = (texto) => t.muda((F, x) => { const y = F.lista[0]; F.conversas[y.id].push({ em: Date.now(), de: 'agente', quem: 'codex', texto: x, passos: [], fim: 'terminou' }); y.falas++; y.atividade = 'parado'; F.emitir(); }, texto);

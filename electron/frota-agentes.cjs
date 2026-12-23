@@ -308,6 +308,23 @@ const nosso = {
 };
 const claude = {
   ...nosso, nome: 'Claude Code', bin: 'claude', idNosso: true, esforcos: ['low', 'medium', 'high', 'xhigh', 'max'],
+  /**
+   * O Claude Code encerra a própria vez com ajudantes no meio do trabalho, e o programa o acorda quando eles terminam. A
+   * lista vem no fim da vez, e o aviso de acordar chega como se fosse um pedido da pessoa. Um comando no fundo não segura
+   * a vez: um servidor de teste nunca termina.
+   */
+  ler(d) {
+    const r = nosso.ler(d);
+    if (d.hook_event_name === 'Stop' && Array.isArray(d.background_tasks)) {
+      const ajudantes = d.background_tasks.filter((x) => /^(?:subagent|workflow)$/.test(x?.type)).map((x) => String(x.id));
+      return { ...r, avisos: [{ ...d, hook_event_name: ajudantes.length ? 'Ajudantes' : 'Stop', ajudantes }] };
+    }
+    if (d.hook_event_name === 'UserPromptSubmit' && typeof d.prompt === 'string' && d.prompt.includes('<task-notification>')) {
+      const prompt = d.prompt.replace(/<task-notification>[\s\S]*?<\/task-notification>/g, ' ').trim();
+      return { ...r, avisos: [{ ...d, hook_event_name: prompt ? 'UserPromptSubmit' : 'Acordou', prompt }] };
+    }
+    return r;
+  },
   preparar({ arquivo, url, passe }) { gravar(arquivo, json(R.configClaude(url, passe))); return {}; },
   argumentos: (x) => [...(x.modelo ? ['--model', x.modelo] : []), ...(x.esforco ? ['--effort', x.esforco] : []), ...R.argumentos({ agente: 'claude', sessaoId: x.sessaoId, config: x.arquivo, prompt: x.prompt, retomar: x.retomar })],
 };

@@ -4,7 +4,7 @@
  */
 import type { FalaFrota, PassoFrota, TarefaFrota } from '../platform';
 
-const MARCO = /^(?:voce|terminou|falhou|interrompeu|caiu|passou)$/;
+const MARCO = /^(?:voce|segue|terminou|falhou|interrompeu|caiu|passou)$/;
 /** O que o agente fez desde a última mensagem. */
 export function vezAberta(passos: PassoFrota[] = [], acabou = false): PassoFrota[] {
   const l = acabou && MARCO.test(passos.at(-1)?.tipo ?? '') ? passos.slice(0, -1) : passos;
@@ -23,4 +23,4 @@ export function quando(em: number, agora: number): string {
   return dias <= 0 ? hora : dias === 1 ? `ontem, ${hora}` : `${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', ...(d.getFullYear() === h.getFullYear() ? {} : { year: 'numeric' }) })}, ${hora}`;
 }
 /** Por que a vez acabou sem resposta, em palavras simples. */
-export const FIM: Record<Exclude<NonNullable<FalaFrota['fim']>, 'terminou'>, string> = { interrompeu: 'Você interrompeu.', caiu: 'O agente fechou antes de terminar.', falhou: 'Parou por um erro.' };
+export const FIM: Record<Exclude<NonNullable<FalaFrota['fim']>, 'terminou'>, string> = { segue: 'Os ajudantes continuaram o trabalho.', interrompeu: 'Você interrompeu.', caiu: 'O agente fechou antes de terminar.', falhou: 'Parou por um erro.' };

@@ -121,6 +121,7 @@ quebrar o motor. Cada achado virou primeiro um teste que falhava, e depois o con
 | O "sim" dado para a cópia liberava o mesmo comando no projeto | ✅ Cada resposta vale para um pedido só |
 | Um resultado gravado em pasta que o Git ignora sumia ao juntar | ✅ A janela avisa, e a cópia fica |
 | "Acertar" escrevia por cima de trabalho que só existia na cópia | ✅ Ele para e explica |
+| O Claude Code avisava "terminei" com os ajudantes dele ainda escrevendo, e dava para juntar metade | ✅ O cartão espera o último ajudante. Conferido no Claude Code de verdade, com uma IA de teste |
 | Um recado que o agente não leu se perdia | ✅ Vai junto com o próximo |
 | A conversa dizia que rodou um comando que ninguém permitiu | ✅ Mostra "Pediu permissão" ou "Você negou" |
 
