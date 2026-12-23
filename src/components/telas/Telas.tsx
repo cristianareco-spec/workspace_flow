@@ -76,7 +76,7 @@ export function Telas({ id, d, de, mudar }: { id: string; d: DadoCard; de: strin
         {v.mudancas > 0 && <span className="tl-conta" aria-live="polite">{vezes(v.mudancas, 'mudança', 'mudanças')}</span>}
         {v.mudancas > 0 && <button className="btn tl-tudo" disabled={v.fase !== 'pronta'} onClick={() => void s.desfazerTudo()}>Desfazer tudo</button>}
         {sobraIA > 0 && <button className="btn" onClick={() => pedir(s.pedido())} title="O trama não tem certeza de onde escrever. Um agente escreve no lugar certo."><Icon name="spark" size={14} />{v.grava ? `Pedir ${sobraIA} à IA` : 'Pedir à IA'}</button>}
-        <BotaoCarregando className="btn p" carregando={v.fase === 'salvando'} disabled={!v.grava || v.fase !== 'pronta'} onClick={() => void s.salvar()} title={v.grava ? `Grava em ${s.porSalvar().join(' e ')} (Ctrl+S)` : 'Nada para salvar ainda'}><Icon name="list" size={14} />Salvar no código</BotaoCarregando>
+        <BotaoCarregando className="btn p" carregando={v.fase === 'salvando'} disabled={!v.grava || v.fase !== 'pronta'} onClick={() => { casa.current?.focus({ preventScroll: true }); void s.salvar(); }} title={v.grava ? `Grava em ${s.porSalvar().join(' e ')} (Ctrl+S)` : 'Nada para salvar ainda'}><Icon name="list" size={14} />Salvar no código</BotaoCarregando>
       </div>
       <div ref={corpo} className={`tl-corpo${solto || !codigo ? ' so' : ''}`} style={codigo ? { gridTemplateColumns: `minmax(0, 1fr) ${larg}px` } : undefined}>
         <div ref={palco} className={`tl-palco${v.modo === 'usar' ? ' usa' : ''}`}>

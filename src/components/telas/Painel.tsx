@@ -4,7 +4,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Valores } from '../../data/telas/css';
-import { abasDe, CANTOS, comAneis, DIRECOES, fundoDe, LADOS, lugarDoPainel, niveisDeSombra, NOME_PESO, nomeDaTag, organiza, quemE, rapidasDe, soSombra, temMedida, virarDegrade, type Aba, type Rapida } from '../../data/telas/gente';
+import { abasDe, CANTOS, comAneis, DIRECOES, fundoDe, LADOS, lugarDoPainel, niveisDeSombra, NOME_PESO, organiza, quemE, rapidasDe, soSombra, temMedida, virarDegrade, type Aba, type Rapida } from '../../data/telas/gente';
 import type { NaTela } from '../../data/telas/pagina';
 import type { Sessao, Vista } from '../../data/telas/sessao';
 import type { Paleta } from '../../data/telas/tema';
@@ -96,7 +96,7 @@ const ABAS: Record<Aba, { t: string; i: IconName; C: (p: P) => React.ReactNode }
 type Props = { s: Sessao; v: Vista; /** O tamanho da página reduzida e onde ela fica na área. */ area: { w: number; h: number }; folha: { x: number; y: number; e: number }; aba: Aba | null; aoAbrir: (a: Aba | null) => void; pedindo: boolean; aoPedir: (sim: boolean) => void; mandar: (texto: string) => void };
 export function Painel({ s, v, area, folha, aba, aoAbrir, pedindo, aoPedir, mandar }: Props) {
   const el = v.el!, quem = quemE(el), abas = abasDe(el), aberta = aba && abas.includes(aba) ? aba : null, p: P = { el, css: v.css, paleta: v.paleta, por: (x, g, f) => s.mudar(x, g, f) };
-  const caixa = useRef<HTMLElement>(null), [tam, setTam] = useState({ w: 304, h: 300 }), [lugar, setLugar] = useState<{ x: number; y: number } | null>(null), dentro = useRef(false), preso = useRef<{ x: number; y: number } | null>(null), espera = useRef(0), visto = useRef(-1), [texto, setTexto] = useState('');
+  const caixa = useRef<HTMLElement>(null), [tam, setTam] = useState({ w: 312, h: 300 }), [lugar, setLugar] = useState<{ x: number; y: number } | null>(null), dentro = useRef(false), preso = useRef<{ x: number; y: number } | null>(null), espera = useRef(0), visto = useRef(-1), [texto, setTexto] = useState('');
   useLayoutEffect(() => { const e = caixa.current!, mede = () => setTam((t) => (t.w === e.offsetWidth && t.h === e.offsetHeight ? t : { w: e.offsetWidth, h: e.offsetHeight })); mede(); const o = new ResizeObserver(mede); o.observe(e); return () => { o.disconnect(); window.clearTimeout(espera.current); }; }, []);
   const c = el.caixa, x0 = folha.x + c.x * folha.e, y0 = folha.y + c.y * folha.e, w = c.w * folha.e, h = c.h * folha.e, cabe = (q: { x: number; y: number }) => ({ x: Math.max(8, Math.min(area.w - tam.w - 8, q.x)), y: Math.max(8, Math.min(area.h - tam.h - 8, q.y)) });
   // perto do elemento, e parado enquanto a pessoa mexe: ninguém acerta um botão que foge
@@ -112,15 +112,15 @@ export function Painel({ s, v, area, folha, aba, aoAbrir, pedindo, aoPedir, mand
     const anda = (m: PointerEvent) => { preso.current = cabe({ x: a.x + m.clientX - sx, y: a.y + m.clientY - sy }); setLugar(preso.current); }, solta = () => { alvo.removeEventListener('pointermove', anda); alvo.removeEventListener('pointerup', solta); alvo.removeEventListener('pointercancel', solta); };
     alvo.addEventListener('pointermove', anda); alvo.addEventListener('pointerup', solta); alvo.addEventListener('pointercancel', solta);
   };
-  const volta = el.trilha.slice(0, -1), pai = volta[volta.length - 1], nomePai = pai && !/^(body|html)$/.test(pai.tag) ? nomeDaTag(pai.tag) : '', C = aberta ? ABAS[aberta].C : null;
+  const pai = el.trilha[el.trilha.length - 2], temPai = !!pai && !/^(body|html)$/.test(pai.tag), C = aberta ? ABAS[aberta].C : null;
   const enviar = () => { if (texto.trim()) { mandar(texto.trim()); setTexto(''); aoPedir(false); } };
   return (
     <section ref={caixa} className={`tp float${v.mexendo ? ' longe' : ''}`} aria-label={`Ajustes: ${quem.nome}`} style={{ maxHeight: Math.max(180, area.h - 16), transform: `translate(${Math.round(lugar?.x ?? -999)}px, ${Math.round(lugar?.y ?? 0)}px)` }}
       onPointerEnter={() => { dentro.current = true; }} onPointerLeave={() => { dentro.current = false; }}>
       <header className="tp-hd" onPointerDown={mover} onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button')) { preso.current = null; visto.current = -1; setLugar(lugarDoPainel({ x: x0, y: y0, w, h }, area, tam)); } }}>
-        <Titulo n={3} tom="ia" icone="target" lado={<>{nomePai && <button type="button" className="tp-pai" onClick={() => s.escolherPai(1)} title="Escolher o que está em volta"><Icon name="group" size={13} />{nomePai}</button>}<button type="button" className="tp-x" onClick={() => s.soltar()} aria-label="Fechar os ajustes" title="Fechar (Esc)"><Icon name="x" size={14} /></button></>}>{quem.nome}</Titulo>
+        <Titulo n={3} tom="ia" icone="target" lado={<>{temPai && <button type="button" className="tp-pai" onClick={() => s.escolherPai(1)} title="Escolher o que está em volta desta parte"><Icon name="group" size={13} />Em volta</button>}<button type="button" className="tp-x" onClick={() => s.soltar()} aria-label="Fechar os ajustes" title="Fechar (Esc)"><Icon name="x" size={14} /></button></>}>{quem.nome}</Titulo>
       </header>
-      <nav className="tp-abas" role="tablist" aria-label="O que ajustar">{abas.map((a) => <button key={a} type="button" role="tab" aria-selected={a === aberta} className={a === aberta ? 'on' : ''} onClick={() => aoAbrir(a === aberta ? null : a)}><Icon name={ABAS[a].i} size={16} />{ABAS[a].t}</button>)}</nav>
+      <nav className="tp-abas" role="tablist" aria-label="O que ajustar">{[null, ...abas].map((a) => <button key={a ?? 'basico'} type="button" role="tab" aria-selected={a === aberta} className={a === aberta ? 'on' : ''} onClick={() => aoAbrir(a)}><Icon name={a ? ABAS[a].i : 'star'} size={16} />{a ? ABAS[a].t : 'Básico'}</button>)}</nav>
       <div className="tp-corpo nowheel" key={`${el.n}:${aberta ?? ''}`}>{C ? <C {...p} inteiro /> : rapidasDe(el).map((r) => { const R = RAPIDAS[r]; return <R key={r} {...p} />; })}</div>
       {pedindo ? (
         <form className="tp-pedido" onSubmit={(e) => { e.preventDefault(); enviar(); }}>

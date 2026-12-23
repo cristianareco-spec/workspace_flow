@@ -52,7 +52,7 @@ export class Sessao {
   private rascunho: { valores: Valores; gesto: string; fim: boolean } | null = null; private pintando = false; private denovo = false; private arquivoAberto = ''; private conferindo = false;
 
   constructor(io: Io, op: { presos?: () => string[]; gravou?: (arquivo: string, linha: number) => void } = {}) { this.disco = io; this.io = comMemoria(io); this.op = op; this.loc = this.novoLocalizador(); }
-  private servidor: Servidor = { vite: false, next: false, vivo: true }; private recadoEm = 0;
+  private servidor: Servidor = { vite: false, next: false, vivo: true }; private recadoEm = 0; /** Quem estava escolhido quando a página foi recarregada daqui. */ private volta: Vivo['visto'] | null = null;
   private novoLocalizador() { return new Localizador(this.io, (u, g) => this.api<string>('pegar', u, g), async (a) => (await this.api<string[]>('modulos', a)) ?? [], this.servidor); }
 
   /* ---------- quem olha ---------- */
@@ -107,7 +107,7 @@ export class Sessao {
   }
   private async pronta() {
     this.servidor = (await this.api<Servidor>('servidor')) ?? this.servidor; this.loc = this.novoLocalizador(); this.aberta = true; if (this.v.fase === 'salvando') return;
-    const visto = this.vivo?.visto ?? null; this.vivo = null; this.por({ fase: 'pronta', el: null, achando: false, lugar: null, onde: null, css: {} });
+    const visto = this.vivo?.visto ?? this.volta; this.vivo = null; this.volta = null; this.por({ fase: 'pronta', el: null, achando: false, lugar: null, onde: null, css: {} });
     if (this.passos.length || this.refeitos.length) await this.refazerVivos();
     if (visto && this.v.modo === 'editar') await this.api('escolher', visto.lugar);
     // a tela de um projeto monta depois de abrir: as cores mais usadas só aparecem aí
@@ -231,7 +231,7 @@ export class Sessao {
   }
   private async atualizar(fim?: { em: Vivo; valores: Valores; gesto: string }) {
     this.plano = this.planejar(this.passos.flatMap((p) => p.ops)); const limpo = this.plano.trocas.some((t) => t.edicoes.length);
-    this.por({ mudancas: contar(this.passos.flatMap((p) => p.ops)), grava: limpo ? this.contarGrava() : 0, desfaz: this.passos.length + this.salvos.length > 0, refaz: this.refeitos.length > 0, falta: this.plano.nao.filter((n) => n.em).map((n) => ({ chave: n.em!, props: n.props, motivo: n.motivo })), ...(this.v.recado?.tom === 'ok' ? { recado: null } : {}) });
+    this.por({ mudancas: contar(this.passos.flatMap((p) => p.ops)), grava: limpo ? this.contarGrava() : 0, desfaz: this.passos.length + this.salvos.length > 0, refaz: this.refeitos.length > 0, falta: this.plano.nao.filter((n) => n.em).map((n) => ({ chave: n.em!, props: n.props, motivo: n.motivo })), ...(this.v.recado?.tom === 'ok' && Date.now() - this.recadoEm > 2500 ? { recado: null } : {}) });
     this.mostrarCodigo(); const r = await this.pintar(); if (fim && r) this.fezEfeito(fim, r.css); if (fim || !this.passos.length) void this.contarOnde();
   }
   private contarGrava() { const fora = this.plano.nao, l = this.operacoes().map((o) => (o.tipo === 'texto' ? (fora.some((n) => n.em === chaveDe(o.em) && n.props.includes('texto')) ? null : o) : { ...o, valores: Object.fromEntries(Object.entries(o.valores).filter(([p]) => !fora.some((n) => (n.em === undefined || n.em === chaveDe(o.em)) && n.props.includes(p)))) })).filter((o): o is Operacao => !!o && (o.tipo === 'texto' || Object.keys(o.valores).length > 0)); return contar(l); }
@@ -280,8 +280,10 @@ export class Sessao {
     const s = this.salvos[this.salvos.length - 1], lidos: { arquivo: string; antes: string; depois: string; mtime: number }[] = []; if (!s) return;
     for (const f of s.arquivos) { const d = await this.disco.ler(f.arquivo); if (!d || d.texto !== f.depois) { this.salvos.pop(); this.por({ desfaz: this.salvos.length > 0, recado: { tom: 'atencao', texto: `${nomeDo(f.arquivo)} mudou depois que você salvou. Não mexi nele para não apagar o trabalho novo.` } }); return; } lidos.push({ ...f, mtime: d.mtime }); }
     const e = await this.gravarTodos(lidos.map((f) => ({ arquivo: f.arquivo, antes: f.depois, depois: f.antes, mtime: f.mtime }))); if (e) { this.por({ recado: { tom: 'erro', texto: e } }); return; }
-    this.salvos.pop(); this.esquecer(); this.refeitos = [...s.passos].reverse(); this.por({ recado: { tom: 'ok', texto: `${s.arquivos.map((f) => nomeDo(f.arquivo)).join(' e ')} ${s.arquivos.length > 1 ? 'voltaram a ser como eram' : 'voltou a ser como era'} antes de salvar.` } });
-    const r = this.v.recado; await this.atualizar(); this.por({ recado: r }); await this.reler();
+    const visto = this.vivo?.visto ?? null; this.salvos.pop(); this.esquecer(); this.refeitos = [...s.passos].reverse(); this.por({ recado: { tom: 'ok', texto: `${s.arquivos.map((f) => nomeDo(f.arquivo)).join(' e ')} ${s.arquivos.length > 1 ? 'voltaram a ser como eram' : 'voltou a ser como era'} antes de salvar.` } });
+    const r = this.v.recado; await this.atualizar(); this.por({ recado: r });
+    // um servidor sem recarga automática não conta que o arquivo voltou: a página é recarregada daqui
+    if (this.servidor.vivo) await this.reler(); else { this.volta = visto; this.aberta = false; this.pagina?.recarregar(); }
   }
 
   /* ---------- salvar ---------- */

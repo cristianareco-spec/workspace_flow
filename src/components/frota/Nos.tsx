@@ -8,7 +8,7 @@ import { ORIGEM } from '../../data/frotaPorDentro';
 import { useModoLeve } from '../../data/modoLeve';
 import { novidades, semFichas } from '../../data/porDentro';
 import { ICONE_PASSO } from './passos';
-import { useAbertos } from '../../data/frotaAbertos';
+import { abrirTelas, useAbertos } from '../../data/frotaAbertos';
 import { situacao, tempoCurto } from '../../data/frota';
 import { esquecerProjeto, frotaReal } from '../../data/frotaStore';
 import { fioSolto } from '../../data/tear';
@@ -60,6 +60,7 @@ const NoProjeto = memo(function NoProjeto({ data: d }: P<NoTeia, 'projeto'>) {
       </ul>
       {!!d.root && <div className="fr-botoes nodrag">
         <button className="btn sm" onClick={() => ir.dentroProjeto(d.root)}><Icon name="route" size={13} />Ver por dentro</button>
+        <button className="btn sm" onClick={() => abrirTelas(d.root, d.nome)} title="Abrir a tela do projeto, mexer nela e ver o código mudar"><Icon name="monitor" size={13} />Telas</button>
         <button className="btn sm" disabled={!frotaReal} onClick={() => nova({ root: d.root, pedido: '' })}><Icon name="plus" size={13} />Nova tarefa</button>
       </div>}
       {/* sem tarefa, o fio do projeto está solto: a primeira estica ele */}
@@ -104,6 +105,7 @@ const NoPedido = memo(function NoPedido({ data: { t } }: P<NoDentro, 'pedido'>) 
       <Pontas /><Titulo tom="voce" icone="user">O pedido</Titulo>
       <div className="dt-pedido nowheel">{t.pedido}</div>
       {!fora && <div className="fr-botoes nodrag">
+        <button className="btn sm" onClick={() => abrirTelas(copiaDe(t.id), t.titulo)} title="Ver a tela que o agente fez e ajustar com o mouse"><Icon name="monitor" size={13} />Telas</button>
         <button className="btn sm" onClick={() => abrirPastas(copiaDe(t.id), t.titulo)}><Icon name="folder" size={13} />Arquivos</button>
         <button className="btn sm" onClick={() => abrirTerminal(copiaDe(t.id), t.titulo)}><Icon name="terminal" size={13} />Terminal</button>
       </div>}
@@ -180,6 +182,7 @@ const NoNumeros = memo(function NoNumeros({ data: { ix, root } }: P<NoDentro, 'n
       <dl className="dt-dados"><div><Rotulo como="dt" icone="doc">Arquivos</Rotulo><dd>{mil(ix.arquivos)}</dd></div><div><Rotulo como="dt" icone="check">Testes</Rotulo><dd>{mil(ix.testes)}</dd></div><div><Rotulo como="dt" icone="flag">Pendências</Rotulo><dd>{mil(ix.todos)}</dd></div></dl>
       {ix.cortado && <p className="fr-dica">Projeto muito grande: o trama leu uma parte.</p>}
       <div className="fr-botoes nodrag">
+        <button className="btn sm" onClick={() => abrirTelas(root, ix.name)} title="Abrir a tela do projeto, mexer nela e ver o código mudar"><Icon name="monitor" size={13} />Telas</button>
         <button className="btn sm" disabled={demo} onClick={() => abrirPastas(root, ix.name)}><Icon name="folder" size={13} />Arquivos</button>
         <button className="btn sm" disabled={demo} onClick={() => abrirTerminal(root, ix.name)}><Icon name="terminal" size={13} />Terminal</button>
         <button className="btn sm" disabled={!frotaReal} onClick={() => nova({ root, pedido: '' })}><Icon name="plus" size={13} />Nova tarefa</button>
