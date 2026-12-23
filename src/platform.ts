@@ -181,6 +181,11 @@ type Bridge = {
     lista: (forcar?: boolean) => Promise<Programa[]>;
     /** Abre um terminal do trama com o instalador ou o login do programa. */
     rodar: (id: ProgramaId, acao: 'instalar' | 'entrar') => Promise<Programa>;
+    /** Procura versão nova dos agentes instalados, no máximo uma vez por dia (electron/versoes.cjs). Devolve a situação de todos. */
+    novidades: () => Promise<Programa[]>;
+    /** Põe na fila e atualiza um de cada vez. Quem está em uso não entra, e volta com `ocupado` dizendo onde. */
+    atualizar: (ids: ProgramaId[]) => Promise<Programa[]>;
+    /** Fecha o terminal do programa, ou tira da fila quem só esperava. */
     parar: (id: ProgramaId) => Promise<void>;
     site: (id: ProgramaId | 'node') => Promise<void>;
     onMudou: (cb: (p: Programa) => void) => () => void;

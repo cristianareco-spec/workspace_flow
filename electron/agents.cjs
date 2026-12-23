@@ -144,7 +144,7 @@ function lerCodexSessoes() {
   return null;
 }
 
-function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
+function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando = () => false }) {
   const DIR = path.join(DATA, 'agentes');
   const LIMITES = path.join(DATA, 'limites-ia.json');
   const lerLimites = () => { try { return JSON.parse(fs.readFileSync(LIMITES, 'utf8')); } catch { return {}; } };
@@ -234,6 +234,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     if (!a) throw new Error('IA desconhecida.');
     const file = which(a.bin, a.extraPaths);
     if (!file) throw new Error(`${a.name} não está instalado. Instale em Ajustes → Inteligência artificial → Usar minha conta.`);
+    if (trocando(req.agent)) throw new Error(`${a.name} está sendo atualizado agora. Espere terminar e tente de novo.`);
     const run = path.join(DIR, `${req.agent}-${Date.now().toString(36)}`);
     fs.mkdirSync(run, { recursive: true });
     const trama0 = mcpConfig();
@@ -290,7 +291,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     const prompt = `${CHAT_SYSTEM}${nv && req.sistema ? `\n\n${String(req.sistema).slice(0, 20000)}` : ''}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
     const [cmd, argv] = launch(file, args);
     const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-    running.set(req.id, child);
+    running.set(req.id, Object.assign(child, { agente: req.agent }));
     const send = (d) => { const w = getMain(); if (d && w && !w.isDestroyed()) w.webContents.send('agents:delta', req.id, d); };
     let buf = '', text = '', usage = '', errText = '', limite = null, tokens = 0;
     const onLine = (line) => {
@@ -341,6 +342,8 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       try { fs.rmSync(run, { recursive: true, force: true }); } catch { /* */ }
     }
   });
+  /** Quantas respostas este agente está escrevendo agora (conversa com a IA ou novelo). */
+  return { usando: (agente) => [...running.values()].filter((c) => c.agente === agente).length };
 }
 
 module.exports = { setup };
