@@ -3,7 +3,7 @@
  * Todas nascem do mesmo jeito: retângulos dos cômodos → paredes → portas e janelas → estrutura → telhado → móveis.
  */
 import {
-  abrirAutomatico, acompanhar, ambientes, analisar, caixaGirada, caixaDaEscada, centroAbertura, comodosDe, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, daParaAndar, dentroDe, dist, divisas, fechaCaminho, integrados, escadaMedidas, inserirParede, JANELAS, ladosDaAbertura, medidaLivre, MOVEIS, moverParede, naFace, noCaminho, nivelDeComodos, novaAbertura, novoComodo, novoId, noTrecho, posicaoLivre, PORTAS, semCobertura, semTeto, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe, comGiro, patamaresDaEscada, usos, vagoEm,
+  abrirAutomatico, acompanhar, ambientes, analisar, caixaGirada, caixaDaEscada, centroAbertura, comodosDe, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, daParaAndar, dentroDe, dist, divisas, fechaCaminho, integrados, escadaMedidas, inserirParede, JANELAS, ladosDaAbertura, medidaLivre, MOVEIS, moverParede, naFace, noCaminho, nivelDeComodos, novaAbertura, novoComodo, novoId, noTrecho, posicaoLivre, PORTAS, semCobertura, semTeto, seCruzam, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe, comGiro, patamaresDaEscada, usos, vagoEm,
   ACABAMENTOS, FORROS, FUNDACOES, PADROES, PRECO_MAX, PISOS, REGIOES, TELHADOS, TELHAS, USOS,
   type Abertura, type Acabamento, type Ambiente, type Casa, type Comodo, type Escada, type Face, type Forro, type LadoCom, type Lote, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type OpTelhado, type Parede, type Piso, type Pilar, type Pt, type Telhado, type TipoMovel, type TipoParede, type Uso, type Viga,
 } from './casa';
@@ -115,12 +115,12 @@ export function mobiliar(casa: Casa, ni: number, menos?: Set<string>): Nivel {
   return { ...n, moveis };
 }
 
-/** Porta nova em cima de um móvel que o trama pôs: o cômodo se arruma de novo em volta dela. Nulo quando isso não resolve (a pessoa já mexeu ali, ou algum móvel ficaria sem lugar). */
+/** Porta ou escada nova em cima de um móvel que o trama pôs: o cômodo se arruma de novo em volta dela. Nulo quando isso não resolve (a pessoa já mexeu ali, ou algum móvel ficaria sem lugar). */
 export function desviarMoveis(casa: Casa, ni: number): Nivel | null {
-  let n = casa.niveis[ni]; const amb = ambientes(n), portas = n.aberturas.filter((o) => o.tipo === 'porta').map((o) => ({ o, w: n.paredes.find((p) => p.id === o.parede)!, de: ladosDaAbertura(n, o) }));
+  let n = casa.niveis[ni]; const amb = ambientes(n), portas = n.aberturas.filter((o) => o.tipo === 'porta').map((o) => ({ o, w: n.paredes.find((p) => p.id === o.parede)!, de: ladosDaAbertura(n, o) })), degraus = [0, 1].flatMap((k) => (casa.niveis[ni - k]?.escadas ?? []).map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni - k))));
   for (const { c, f } of amb) {
     const dele = n.moveis.filter((m) => naFace(m.p, f)), dela = portas.filter((p) => p.de.includes(c.id));
-    if (!dele.some((m) => m.auto && dela.some(({ o, w }) => noCaminho(w, o.pos, o.w, caixaGirada(m.p, m.w, m.d, m.rot))))) continue;
+    if (!dele.some((m) => { const cx = caixaGirada(m.p, m.w, m.d, m.rot); return m.auto && (dela.some(({ o, w }) => noCaminho(w, o.pos, o.w, cx)) || degraus.some((q) => seCruzam(q, cx))); })) continue;
     if (dele.some((m) => !m.auto)) return null;
     const resto = n.moveis.filter((m) => !dele.includes(m)), novos = mobiliar({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? { ...n, moveis: resto } : x)) }, ni, new Set(amb.filter((a) => a.c !== c).map((a) => a.c.id))).moveis.slice(resto.length);
     // Cada peça continua sendo a mesma, só muda de lugar.
@@ -130,6 +130,8 @@ export function desviarMoveis(casa: Casa, ni: number): Nivel | null {
   }
   return n;
 }
+/** Escada nova: os móveis que o trama pôs saem de baixo dela e do vão que ela abre em cima. No cômodo em que a pessoa já mexeu, ou sem outro lugar para eles, tudo fica como está e o aviso aparece. */
+export const darLugarNaEscada = (casa: Casa, ni: number): Casa => ({ ...casa, niveis: casa.niveis.map((n, i) => (i === ni || i === ni + 1 ? desviarMoveis(casa, i) ?? n : n)) });
 /** As portas e janelas que faltam, com o caminho livre: móvel que o trama pôs dá lugar à porta; do que a pessoa pôs, é a porta que foge. */
 export function abrirTudo(casa: Casa): Casa {
   const a = abrirAutomatico(casa), ns = a.niveis.map((n, i) => (n === casa.niveis[i] ? n : desviarMoveis(a, i)));

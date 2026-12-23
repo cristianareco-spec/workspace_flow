@@ -11,7 +11,8 @@ import {
 import { Icon } from '../../components/ui';
 import type { IconName } from '../../components/icons';
 import { apagarComodo, cantoPara, medidaAoDesenhar, porPronto, PRONTOS, type Pronto } from '../../data/casaComodo';
-import { bordasDoTelhado, colar, comNivel, levarPeca, paredePara, SOLTOS, type Pega } from '../../data/casaMao';
+import { darLugarNaEscada } from '../../data/casaModelos';
+import { bordasDoTelhado, colar, comNivel, levarPeca, paredePara, pilarEm, SOLTOS, type Pega } from '../../data/casaMao';
 import { cantoDaAlca, Cota, DesenhoPlanta, m2, metros, SimboloAbertura, type Mostra } from './CasaPlanta';
 
 export type Ferramenta = 'sel' | 'parede' | 'comodo' | 'porta' | 'janela' | 'pilar' | 'escada' | 'movel' | 'telhado' | 'medir' | 'apagar';
@@ -62,7 +63,7 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   const [v, setV] = useState<Vis>({ x: 0, y: 0, k: 50 });
   const [rasc, setRasc0] = useState<Casa | null>(null), setRasc = (c: Casa | null) => { setRasc0(c); onRascunho(c); };
   const [ini, setIni] = useState<Pt | null>(null), primeiro = useRef<Pt | null>(null);
-  const [cur, setCur] = useState<Encaixe | null>(null), [livre, setLivre] = useState<Pt | null>(null);
+  const [cur, setCur] = useState<Encaixe | null>(null), [livre, setLivre] = useState<Pt | null>(null), [semIma, setSemIma] = useState(false); // Shift: a peça cai onde a mão está, e a sombra dela também
   const [txt, setTxt] = useState(''), [medida, setMedida] = useState<[Pt, Pt] | null>(null), [giro, setGiro] = useState(0), [espaco, setEspaco] = useState(false);
   const [sombra, setSombra] = useState<Pt | null>(null); // cômodo passando por um lugar ocupado
   const [cheio, setCheio] = useState<Pt | null>(null); // o mesmo, para cômodo pronto vindo do catálogo
@@ -178,12 +179,12 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   const movelEm = (p: Pt, solto: boolean): Movel => { const t = MOVEIS[op.movel], e = solto || SOLTOS.includes(op.movel) ? null : encostar(n, p, t.w, t.d), usa = e && dist(e.p, p) < 0.5; return { id: '', tipo: op.movel, w: t.w, d: t.d, p: usa ? e.p : [r05(p[0]), r05(p[1])], rot: usa ? e.rot : giro }; };
   const escadaEm = (p: Pt): Escada => { const e: Escada = { id: '', p, w: 0.9, tipo: op.escada, rot: giro }; return { ...e, p: colar(p, caixaDaEscada(e, alturaDaEscada(casa, ni)), n.paredes) }; };
   /** O pilar que encostaria numa parede entra nela. O lado comprido corre com a parede, para ele sumir por dentro. */
-  const pilarEm = (p: Pt, solto: boolean): Pilar => { const { w, d } = PILARES[op.pilar], cheias = n.paredes.filter((x) => x.tipo !== 'aberto'), rente = solto ? undefined : cheias.map((x) => ({ ...noTrecho(p, x.a, x.b), alcance: (PAREDES[x.tipo].esp + w) / 2 })).filter((x) => x.d < x.alcance).sort((a, b) => a.d - b.d)[0], q = encaixe(rente?.q ?? p, solto).p, ps = cheias.filter((x) => noTrecho(q, x.a, x.b).d < 0.02), deitado = ps.length > 0 && ps.every((x) => Math.abs(x.b[0] - x.a[0]) > Math.abs(x.b[1] - x.a[1])); return { id: '', p: q, ...(deitado ? { w: d, d: w } : { w, d }) }; };
+  const pilarAqui = (p: Pt, solto: boolean): Pilar => ({ id: '', ...pilarEm(n, p, PILARES[op.pilar], raio, solto) });
   const modelo = ferr === 'janela' ? op.janela : op.porta, larg = ferr === 'janela' ? JANELAS[op.janela].w : PORTAS[op.porta].w;
   const naPosta = (p: Pt) => !!posta && dist(p, posta.p) < Math.max(larg * 0.6, 14 / v.k) && n.aberturas.some((o) => o.id === posta.id), alvo = livre && (ferr === 'porta' || ferr === 'janela') && !naPosta(livre) ? paredePara(n, livre, larg, Math.max(0.5, 26 / v.k)) : null;
 
   /** Mostra embaixo do ponteiro o que a ferramenta vai fazer ali. */
-  const mira = (p: Pt, solto: boolean) => { setLivre(p); if (posta && !naPosta(p)) setPosta(null); if (tracando) setCur(encaixe(p, solto)); };
+  const mira = (p: Pt, solto: boolean) => { setLivre(p); setSemIma(solto); if (posta && !naPosta(p)) setPosta(null); if (tracando) setCur(encaixe(p, solto)); };
   /** A ferramenta age no ponto: fecha o trecho aberto ou põe a peça. */
   function age(p: Pt, solto: boolean, id: string | null) {
     if (!tracando) { colocar(p, solto, id); return; }
@@ -231,8 +232,8 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
       if (!a) { onDica(n.paredes.length ? 'Aqui não cabe. Escolha um trecho livre de parede.' : 'Desenhe as paredes primeiro.'); return; }
       const o = comGiro(casa.niveis[ni], novaAbertura(a.q.id, a.pos, modelo)); poe({ ...casa.niveis[ni], aberturas: [...casa.niveis[ni].aberturas, o] }); onSel(o.id); setPosta({ p, id: o.id }); return;
     }
-    if (ferr === 'pilar') { const o = { ...pilarEm(p, solto), id: novoId('c') }; poe({ ...casa.niveis[ni], pilares: [...casa.niveis[ni].pilares, o] }); onSel(o.id); return; }
-    if (ferr === 'escada') { const o = { ...escadaEm(p), id: novoId('e') }; poe({ ...casa.niveis[ni], escadas: [...casa.niveis[ni].escadas, o] }); onSel(o.id); return; }
+    if (ferr === 'pilar') { const o = { ...pilarAqui(p, solto), id: novoId('c') }; poe({ ...casa.niveis[ni], pilares: [...casa.niveis[ni].pilares, o] }); onSel(o.id); return; }
+    if (ferr === 'escada') { const o = { ...escadaEm(p), id: novoId('e') }; onCasa(darLugarNaEscada({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? { ...x, escadas: [...x.escadas, o] } : x)) }, ni)); onSel(o.id); return; }
     if (ferr === 'movel') { const o = { ...movelEm(p, solto), id: novoId('m') }; poe({ ...casa.niveis[ni], moveis: [...casa.niveis[ni].moveis, o] }); onSel(o.id); return; }
     if (ferr === 'apagar') { const a = acharPeca(casa, id); if (!a) return; const b = casa.niveis[ni], comodo = a.lista === 'comodos'; poe(comodo ? apagarComodo(b, id!) : apagarPeca(b, id!), comodo ? id! : undefined); onSel(null); }
   }
@@ -333,8 +334,8 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   const balao = ini && fim ? (txt ? txt.replace('x', ' × ') + ' m' : medido ? `${metros(medido.w)} × ${metros(medido.d)} m · ${m2(medido.area)} m²` : `${metros(dist(ini, fim))} m`) + (previa && delta ? ` · ${delta}` : '') : null;
   const arrasta = (sombra || cheio || (rasc && delta)) && livre ? [livre[0] * v.k + v.x, livre[1] * v.k + v.y] : null;
   const [bx, by] = fim && !arrasta ? [fim[0] * v.k + v.x, fim[1] * v.k + v.y] : [0, 0];
-  const fantPilar = livre && ferr === 'pilar' ? pilarEm(livre, false) : null;
-  const fantMovel = livre && ferr === 'movel' ? movelEm(livre, false) : null, fantEsc = livre && ferr === 'escada' ? escadaEm(livre) : null, mEsc = fantEsc ? escadaMedidas(fantEsc, alturaDaEscada(casa, ni)) : null;
+  const fantPilar = livre && ferr === 'pilar' ? pilarAqui(livre, semIma) : null;
+  const fantMovel = livre && ferr === 'movel' ? movelEm(livre, semIma) : null, fantEsc = livre && ferr === 'escada' ? escadaEm(livre) : null, mEsc = fantEsc ? escadaMedidas(fantEsc, alturaDaEscada(casa, ni)) : null;
   return (
     <div ref={box} className="cs-prancheta">
       <svg ref={svg} className={`cs-svg f-${ferr}${espaco ? ' pan' : ''}`} width={tam.w} height={tam.h} role="application" aria-label={`Planta do pavimento ${n.nome}`} style={{ /* o navegador pisca um cinza fora do lugar ao tocar numa peça */ WebkitTapHighlightColor: 'transparent' }}

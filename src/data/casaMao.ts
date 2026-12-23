@@ -37,6 +37,14 @@ export function paredePara(n: Nivel, p: Pt, w: number, raio: number, menos?: str
   for (const { q, k } of ps) { const pos = posicaoLivre(n, q.id, k.t * compDe(q) - (q.id === pego?.em ? pego.s : 0), w, menos); if (pos != null) return { q, pos }; }
   return null;
 }
+/** Onde o pilar fica. Rente a uma parede, entra nela com o lado comprido ao longo; longe de todas, fica virado como está. */
+export function pilarEm(n: Nivel, p: Pt, t: Pick<Pilar, 'w' | 'd'>, raio: number, solto: boolean): Pick<Pilar, 'p' | 'w' | 'd'> {
+  const cheias = n.paredes.filter((x) => x.tipo !== 'aberto'), fino = Math.min(t.w, t.d), comprido = Math.max(t.w, t.d);
+  const rente = solto ? undefined : cheias.map((x) => ({ ...noTrecho(p, x.a, x.b), alcance: (espDe(x) + fino) / 2 })).filter((x) => x.d < x.alcance).sort((a, b) => a.d - b.d)[0];
+  const q = grudar(rente?.q ?? p, n.paredes, { raio, livre: solto }).p, ps = cheias.filter((x) => noTrecho(q, x.a, x.b).d < 0.02);
+  if (!ps.length) return { p: q, w: t.w, d: t.d };
+  return { p: q, ...(ps.every((x) => Math.abs(x.b[0] - x.a[0]) > Math.abs(x.b[1] - x.a[1])) ? { w: comprido, d: fino } : { w: fino, d: comprido }) };
+}
 /** A casa com o pavimento `k` trocado e o que depende dele acertado. Sem mudança, devolve a mesma casa. */
 export const comNivel = (base: Casa, k: number, m: Nivel): Casa => (m === base.niveis[k] ? base : acompanhar(base, { ...base, niveis: base.niveis.map((x, i) => (i === k ? m : x)) }));
 
@@ -93,8 +101,8 @@ export function levarPeca(base: Casa, g: Pegada, p: Pt, solto: boolean, raio: nu
       m = fica && peit === o.peit ? bn : mudarPeca(bn, o.id, { ...(fica ? {} : { parede: q.q.id, pos: q.pos }), ...(peit === o.peit ? {} : { peit }) });
     }
   } else if (a.lista !== 'vigas') {
-    const o = a.peca as Pilar | Escada | Movel, q = levar(o.p); let vai: { p: Pt; rot?: number; auto?: undefined };
-    if (a.lista === 'pilares') vai = { p: grudar(q, bn.paredes, { raio, livre: solto }).p, auto: undefined };
+    const o = a.peca as Pilar | Escada | Movel, q = levar(o.p); let vai: { p: Pt; rot?: number; w?: number; d?: number; auto?: undefined };
+    if (a.lista === 'pilares') vai = { ...pilarEm(bn, q, o as Pilar, raio, solto), auto: undefined };
     else if (a.lista === 'escadas') vai = { p: solto ? [r2(q[0]), r2(q[1])] : colar(q, caixaDaEscada({ ...(o as Escada), p: q }, alturaDaEscada(base, a.ni)), bn.paredes) };
     else { const e = solto || SOLTOS.includes((o as Movel).tipo) ? null : encostar(bn, q, o.w, (o as Movel).d); vai = e && dist(e.p, q) < 0.35 ? { p: e.p, rot: e.rot } : { p: [r05(q[0]), r05(q[1])] }; }
     m = volta(o.p, vai.p) ? bn : mudarPeca(bn, o.id, vai);

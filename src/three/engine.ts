@@ -275,6 +275,16 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean; /** pixe
     return hit ? { pega: 'tudo', em: hit.point } : null;
   }
   const planoDa = (u: [number, number], p: THREE.Vector3) => new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(-u[1], 0, u[0]), p);
+  /**
+   * O plano onde a mão corre. Porta e janela correm no plano da parede, a não ser que ela esteja de quina ou que a casa seja vista de cima:
+   * de cima a altura não aparece, e a peça só corre de lado, como na planta. O resto corre no plano do chão, na altura em que a mão pegou.
+   * Com a câmera quase deitada esse plano some: a peça corre de lado, de frente para quem olha.
+   */
+  function planoDaMao(raio: THREE.Ray, em: THREE.Vector3, u?: [number, number]): THREE.Plane {
+    const olha = camera.getWorldDirection(new THREE.Vector3()), desce = Math.abs(raio.direction.y), deCima = Math.abs(olha.y) > 0.87 || desce > 0.94, parede = u && !deCima && planoDa(u, em);
+    if (parede && Math.abs(raio.direction.dot(parede.normal)) > 0.12) return parede;
+    return new THREE.Plane().setFromNormalAndCoplanarPoint(desce < 0.12 ? olha.setY(0).normalize() : new THREE.Vector3(0, 1, 0), em);
+  }
   /** Onde a parede está na cena, com uma folga para a mão que passa um pouco da borda. */
   const caixaDaParede = (id: string) => { const b = new THREE.Box3(); content?.traverse((o) => { if ((o as THREE.Mesh).isMesh && pecaDe(o) === id) b.expandByObject(o); }); return b.expandByScalar(0.25); };
   const aoPegar = (e: PointerEvent) => {
@@ -287,9 +297,7 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean; /** pixe
     }
     if (devolvendo || e.button !== 0 || !e.isPrimary) return;
     const g = sobMao(e); if (!g) return;
-    // A mão corre no plano do chão, na altura em que pegou. Com a câmera quase deitada, esse plano some: corre de lado, de frente para quem olha.
-    // Porta e janela correm no plano da parede, a não ser que ela esteja de quina para quem olha.
-    const raio = raioDe(e).ray, w = g.pega === 'tudo' ? arrasto!.parede(destaque!) : null, daParede = w && planoDa(w.u, g.em), plano = daParede && Math.abs(raio.direction.dot(daParede.normal)) > 0.12 ? daParede : new THREE.Plane().setFromNormalAndCoplanarPoint(Math.abs(raio.direction.y) < 0.12 ? camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize() : new THREE.Vector3(0, 1, 0), g.em), q = raio.intersectPlane(plano, new THREE.Vector3());
+    const raio = raioDe(e).ray, w = g.pega === 'tudo' ? arrasto!.parede(destaque!) : null, plano = planoDaMao(raio, g.em, w?.u), q = raio.intersectPlane(plano, new THREE.Vector3());
     if (!q) return;
     mao = { de: e, ult: e, novo: false, andou: false, id: destaque!, pega: g.pega, ini: [q.x, q.z], alto: q.y, ...(w ? { na: { id: w.id, caixa: caixaDaParede(w.id) } } : {}), plano, raio: Math.min(0.6, Math.max(0.04, 12 * porPixel() * camera.position.distanceTo(g.em))) };
     controls.enabled = false; tela.setPointerCapture(e.pointerId);
@@ -307,13 +315,13 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean; /** pixe
   function andar() {
     if (!mao?.novo) return;
     mao.novo = false;
-    const { ult: e, plano, id, pega, ini, alto, raio } = mao, raia = raioDe(e), r = tela.getBoundingClientRect(); let q = raia.ray.intersectPlane(plano, new THREE.Vector3());
+    const { ult: e, plano, id, pega, ini, raio } = mao, raia = raioDe(e), r = tela.getBoundingClientRect(); let q = raia.ray.intersectPlane(plano, new THREE.Vector3());
     if (mao.na) {
       // A porta ou a janela só troca de parede quando a mão está mesmo por cima de outra, e não atrás da de agora: pelo vão de uma porta também se vê a de trás.
       const hs = raia.intersectObject(content!, true), visto = acertoVisto(hs), outra = visto && hs.flatMap((h) => { const p = h.distance < visto.distance + 0.06 ? pecaDe(h.object) : null, w = p && arrasto?.parede(id, p); return w && w.id !== mao!.na!.id ? [{ h, w }] : []; })[0];
-      if (outra && !(q && mao.na.caixa.containsPoint(q) && raia.ray.origin.distanceTo(q) < outra.h.distance + 0.3)) { q = outra.h.point.clone(); mao.na = { id: outra.w.id, caixa: caixaDaParede(outra.w.id) }; mao.plano = planoDa(outra.w.u, q); }
+      if (outra && !(q && mao.na.caixa.containsPoint(q) && raia.ray.origin.distanceTo(q) < outra.h.distance + 0.3)) { q = outra.h.point.clone(); mao.na = { id: outra.w.id, caixa: caixaDaParede(outra.w.id) }; mao.plano = planoDaMao(raia.ray, q, outra.w.u); if (mao.plano.normal.y) mao.alto = q.y; /* no plano do chão a mão não sobe */ }
     }
-    if (q && q.distanceTo(center) < radius * 8) arrasto?.anda({ id, pega, ini, sobe: q.y - alto, ...(mao.na ? { na: mao.na.id } : {}) }, [q.x, q.z], { solto: e.shiftKey, raio, tela: [e.clientX - r.left, e.clientY - r.top] });
+    if (q && q.distanceTo(center) < radius * 8) arrasto?.anda({ id, pega, ini, sobe: q.y - mao.alto, ...(mao.na ? { na: mao.na.id } : {}) }, [q.x, q.z], { solto: e.shiftKey, raio, tela: [e.clientX - r.left, e.clientY - r.top] });
   }
   function soltar(valeu: boolean) {
     if (!mao) return;

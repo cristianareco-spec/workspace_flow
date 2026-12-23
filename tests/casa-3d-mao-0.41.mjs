@@ -4,7 +4,7 @@
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'parede,ponta,gira,junto,frente,comodo,dedo,leitor').split(','), base = process.env.BASE || 'http://localhost:4173';
+const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'parede,ponta,gira,junto,frente,cima,comodo,dedo,leitor').split(','), base = process.env.BASE || 'http://localhost:4173';
 mkdirSync(out, { recursive: true });
 let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
@@ -18,14 +18,15 @@ async function abrir(modelo, { viewport: final, ...op } = {}) {
   const p = await nova(op); await cartao(p); await p.getByRole('button', { name: 'Abrir projeto' }).click(); await p.locator('.cs-comeco').waitFor(); if (final) { await p.setViewportSize(final); await p.waitForTimeout(300); }
   await p.locator('.cs-card', { hasText: modelo }).first().click(); await p.waitForTimeout(400); return p;
 }
-const quadros = (p, n = 12) => p.locator('.cs-3d canvas').evaluate((c, n) => new Promise((r) => { let i = 0; const f = () => (++i > n ? r() : requestAnimationFrame(f)); f(); }), n);
+const quadros = (p, n = 5) => p.locator('.cs-3d canvas').evaluate((c, n) => new Promise((r) => { let i = 0; const f = () => (++i > n ? r() : requestAnimationFrame(f)); f(); }), n);
 const aba = async (p, n) => { await p.locator('.cs').getByRole('tab', { name: n, exact: true }).click(); if (n === '3D' || n === 'Lado a lado') { await p.locator('.cs-3d canvas').waitFor({ timeout: 60000 }); await quadros(p); await p.waitForTimeout(600); } };
 const semTelhado = async (p) => { await p.locator('.cs-opbar.v3').getByRole('switch', { name: 'Telhado' }).click(); await quadros(p); await p.waitForTimeout(200); };
 const deCima = async (p) => { await p.locator('.cs-opbar.v3').getByRole('button', { name: 'De cima', exact: true }).click(); await quadros(p); await p.waitForTimeout(300); };
 /** Onde um ponto da planta (em metros) está na tela. */
 const px = (p, x, y) => p.evaluate(([x, y]) => { const s = document.querySelector('.cs-svg'), g = [...s.children].find((e) => e.tagName === 'g' && e.hasAttribute('transform')), [a, b, k] = g.getAttribute('transform').match(/-?[\d.]+/g).map(Number), r = s.getBoundingClientRect(); return { x: r.left + a + x * k, y: r.top + b + y * k }; }, [x, y]);
 const valor = async (p) => Number((await p.locator('.cs-obra b').innerText()).replace(/[^\d]/g, '')), titulo = (p) => p.locator('.v3-title span').innerText();
-const foto = async (p) => (await p.locator('.cs-3d canvas').screenshot()).toString('base64');
+/** Lida do próprio desenho, no mesmo quadro em que o 3D foi pintado: a foto de tela do navegador leva 4 s aqui. */
+const foto = (p) => p.locator('.cs-3d canvas').evaluate((c) => new Promise((r) => requestAnimationFrame(() => r(c.toDataURL('image/png').split(',')[1]))));
 /** Pontos que mudaram entre duas fotos do 3D. `bolas`: os discos claros que apareceram (as alças), cada um pelo centro. */
 const mudou = (p, a, b) => p.evaluate(async ([a, b]) => {
   const le = async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const k = document.createElement('canvas'); k.width = i.width; k.height = i.height; const g = k.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); };
@@ -86,6 +87,21 @@ const PARTE = {
     const m = await marcada(p, x, y), o0 = await onde(), p0 = await peit(), v0 = await valor(p); await puxa(m, 0, -30, 'mao3d-frente'); const o1 = await onde(), p1 = await peit();
     t('a janela da fachada puxada para cima sobe e fica na fachada', o1.join() === o0.join() && p1 > p0 + 0.2, [o0, o1, p0, p1]); t('e o valor acompanha', (await valor(p)) !== v0, [v0, await valor(p)]);
     await p.keyboard.press('Control+z'); await p.waitForTimeout(250); const n = await marcada(p, x, y); await puxa(n, 28, -7); const o2 = await onde(); t('puxada para o lado com a mão torta, corre na fachada na mesma altura', o2[0] > o0[0] + 0.15 && o2[1] === o0[1] && (await peit()) === p0, [o0, o2, p0, await peit()]); await p.close();
+  },
+  /** De cima a altura não aparece: a janela e a porta só correm de lado, como na planta, e a mão que desvia uns pixels não as leva. */
+  async cima() {
+    const p = await abrir('2 quartos', LADO); await aba(p, 'Lado a lado'); await semTelhado(p); await deCima(p); await p.mouse.move(700, 780); await quadros(p);
+    const abg = (q) => p.locator('.cs-svg .cp-abg').evaluateAll((es, q) => es.filter((e) => (q === 'jan' ? e.querySelector('.cp-jan') : e.querySelector('.cp-folha') && !e.querySelector('.cp-jan'))).map((e) => e.getAttribute('transform').match(/-?[\d.]+/g).map(Number)), q), onde = () => p.locator('.cs-svg .cp-abg.on').getAttribute('transform').then((s) => s.match(/-?[\d.]+/g).map(Number)), peit = async () => Number((await p.getByLabel('Peitoril (m)').inputValue()).replace(',', '.'));
+    const [x, y] = (await abg('jan')).sort((a, b) => a[1] - b[1] || a[0] - b[0])[0], leva = async (m, ...pts) => { await p.mouse.move(m.em.x, m.em.y); await p.mouse.down(); for (const [a, b] of pts) { await p.mouse.move(m.em.x + a, m.em.y + b, { steps: 5 }); await quadros(p); await p.waitForTimeout(80); } await p.mouse.up(); await p.waitForTimeout(300); };
+    const m = await marcada(p, x, y), o0 = await onde(), p0 = await peit(); await leva(m, [30, 6]); const o1 = await onde(), p1 = await peit(); t('de cima, a janela puxada de lado corre na parede e não muda de altura', Math.abs(o1[0] - o0[0]) > 0.15 && o1[1] === o0[1] && p1 === p0, [o0, o1, p0, p1]); await p.keyboard.press('Control+z'); await p.waitForTimeout(250);
+    const m2 = await marcada(p, x, y); await leva(m2, [0, 10]); t('de cima, a mão que só entra na casa não mexe na janela', (await onde()).join() === o0.join() && (await peit()) === p0, [await onde(), await peit()]); if ((await onde()).join() !== o0.join() || (await peit()) !== p0) { await p.keyboard.press('Control+z'); await p.waitForTimeout(250); }
+    // A porta da área de serviço passa para a parede do meio da casa, e a mão segue com um desvio pequeno. O contorno marcado inclui a folha aberta: o ponto de pegar é onde o cursor vira o de mover.
+    const w = await marcada(p, 1, 4.3), [e, d] = w.bolas.sort((a, b) => a.x - b.x), alvo = { x: e.x + ((d.x - e.x) * 6.4) / 7.7, y: (e.y + d.y) / 2 }, porta = (await abg('porta')).find((q) => Math.abs(q[1] - 6.6) < 0.05 && q[0] > 4.3), g = await marcada(p, porta[0], porta[1]), c = await p.locator('.cs-3d canvas').boundingBox();
+    const pega = await p.locator('.cs-3d canvas').evaluate((cv, [x0, x1, y0, y1]) => { for (let y = y0; y <= y1; y += 2) for (let x = x0; x <= x1; x += 2) { cv.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, pointerType: 'mouse', bubbles: true })); if (cv.style.cursor === 'move') return { x: x + 1, y: y + 1 }; } return null; }, [c.x + g.x0, c.x + g.x1, c.y + g.y0, c.y + g.y1]);
+    t('de cima, dá para pegar a porta', !!pega, [porta, g]);
+    if (pega) { await p.mouse.move(pega.x, pega.y); await p.mouse.down(); await p.mouse.move((pega.x + alvo.x) / 2, (pega.y + alvo.y) / 2, { steps: 5 }); await p.mouse.move(alvo.x, alvo.y, { steps: 6 }); await quadros(p); await p.waitForTimeout(100); const q0 = await onde(), anda = []; for (const dy of [4, 8, -4, -8]) { await p.mouse.move(alvo.x, alvo.y + dy); await quadros(p, 5); await p.waitForTimeout(60); const q = await onde(); anda.push(+(q[0] - q0[0]).toFixed(2)); } await p.screenshot({ path: `${out}/mao3d-cima.png` }); await p.keyboard.press('Escape'); await p.mouse.up();
+      t('de cima, a porta passa para a parede do meio e fica debaixo da mão', Math.abs(q0[1] - 4.3) < 0.02 && anda.every((v) => Math.abs(v) <= 0.1), [porta, q0, anda, alvo]); }
+    await p.close();
   },
   /** Cômodo anda pela alça do meio; pelo piso, o 3D gira. */
   async comodo() {

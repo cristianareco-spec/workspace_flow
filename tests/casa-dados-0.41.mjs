@@ -179,6 +179,7 @@ const AMB = [
   const topo = n.pilares.filter((p) => perto(p.p[1], 0, 0.05)).map((p) => p.p[0]).sort((a, b) => a - b);
   t('vão máximo de 4 m', topo.every((x, i) => !i || x - topo[i - 1] <= 4.001), topo);
   t('viga em cada parede', n.vigas.length >= 4);
+  const deitados = n.pilares.filter((p) => perto(p.p[1], 0, 0.02) && p.p[0] > 0.5 && p.p[0] < 9.5); t('pilar no meio da parede deitada corre ao longo dela, e na parede em pé também', deitados.length > 0 && deitados.every((p) => p.w === 0.26 && p.d === 0.14) && n.pilares.filter((p) => perto(p.p[0], 0, 0.02) && p.p[1] > 0.5 && p.p[1] < 5.5).every((p) => p.w === 0.14 && p.d === 0.26), n.pilares);
   t('sugerir de novo não duplica', sugerirEstrutura(n).pilares.length === n.pilares.length && sugerirEstrutura(n).vigas.length === n.vigas.length);
 }
 /* 16. Outro pavimento e dados estragados */

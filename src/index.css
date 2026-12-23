@@ -162,6 +162,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .toast:not(:has(.btn)) { padding-right: 14px; }
 .toast .btn.g { color: #fff; height: 28px; }
 .toast .btn.g:hover { background: rgba(255, 255, 255, 0.1); }
+/* No celular em pé, a frase comprida quebra em duas linhas em vez de sair da tela. */
+@media (max-width: 480px) { .toast { width: max-content; max-width: calc(100vw - 24px); height: auto; min-height: 40px; padding-block: 6px; white-space: normal; } .toast .btn { flex: none; } }
 
 .pop { animation: pop 160ms var(--ease-in); }
 @keyframes pop { from { opacity: 0; transform: scale(0.96); } }

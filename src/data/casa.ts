@@ -1854,7 +1854,12 @@ export function sugerirEstrutura(n: Nivel): Nivel {
     const h = Math.max(0.2, Math.min(alturaDaViga(Math.max(0, ...vaos)), ...daqui.map((o) => r2(n.h + ESP_LAJE[n.laje] - o.peit - o.h))));
     if (!vigas.some((v) => (dist(v.a, w.a) < TOL && dist(v.b, w.b) < TOL) || (dist(v.a, w.b) < TOL && dist(v.b, w.a) < TOL))) vigas.push({ id: novoId('v'), a: w.a, b: w.b, h, auto: true });
   }
-  return { ...n, pilares, vigas };
+  return { ...n, pilares: pilares.map((p) => (p.auto ? aoLongo(n, p) : p)), vigas };
+}
+/** O pilar sugerido corre ao longo da parede que passa dos dois lados dele, e some dentro dela. No canto, fica em pé. */
+function aoLongo(n: Nivel, p: Pilar): Pilar {
+  const meio = Math.max(p.w, p.d) / 2, cobre = (u: Pt) => [meio, -meio].filter((s) => { const q = mais(p.p, u, s); return n.paredes.some((w) => { if (w.tipo === 'aberto' || w.tipo === 'muro') return false; const k = noTrecho(q, w.a, w.b), t = k.t * compDe(w); return k.d < 0.02 && !n.aberturas.some((o) => o.parede === w.id && Math.abs(t - o.pos) < o.w / 2); }); }).length;
+  return cobre([1, 0]) > cobre([0, 1]) ? { ...p, w: Math.max(p.w, p.d), d: Math.min(p.w, p.d) } : p;
 }
 
 /* ================= entrada de dados (arquivo, IA, versão antiga) ================= */

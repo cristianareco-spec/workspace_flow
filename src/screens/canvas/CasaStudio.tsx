@@ -218,7 +218,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
     else if (a.acao === 'abrir') aplicar(abrirTudo(casa));
     else if (a.acao === 'telhado') { if (casa.niveis[a.ni].telhados.length) aplicar(noNivel(a.ni, completarTelhado(casa.niveis[a.ni], casa.niveis[a.ni + 1]))); else telhadoTodo({ tipo: op.telhado }, a.ni); }
     else if (a.acao === 'laje') aplicar(noNivel(a.ni, { ...casa.niveis[a.ni], laje: 'trelicada' }));
-    else if (a.acao === 'estrutura') { const x = sugerirEstrutura(casa.niveis[a.ni]); aplicar(noNivel(a.ni, x)); setMostra((m) => ({ ...m, estrutura: true })); setDica(`Entraram ${x.pilares.length} pilares e ${x.vigas.length} vigas, por dentro das paredes.`); }
+    else if (a.acao === 'estrutura') { const x = sugerirEstrutura(casa.niveis[a.ni]); aplicar(noNivel(a.ni, x)); setMostra((m) => ({ ...m, estrutura: true })); setDica(`Entraram ${x.pilares.length} pilares e ${x.vigas.length} vigas.`); }
     else if (a.acao === 'escada') { usar('escada'); setDica('Escolha a escada e clique na planta. Ela já abre o vão no pavimento de cima.'); }
     else if (a.acao === 'telha') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? { ...x, telhados: x.telhados.map((t) => (t.tipo === 'laje' ? t : { ...t, incl: Math.max(t.incl, TELHAS[t.telha].min) })) } : x)) });
   };
