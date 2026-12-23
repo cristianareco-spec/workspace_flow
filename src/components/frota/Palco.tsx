@@ -1,14 +1,15 @@
 /**
  * O palco dos workspaces da Frota: mede os cartões, abre a teia do centro para fora quando a pessoa entra,
- * desliza cada um para o lugar novo quando algo muda e cuida da câmera. O que aparece vem de fora, em `montar`.
+ * e desliza cada um para o lugar novo quando algo muda. A câmera é de useCamera.ts. O que aparece vem de fora, em `montar`.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Background, BackgroundVariant, ConnectionMode, ReactFlow, ReactFlowProvider, useReactFlow, useViewportStore, type Edge, type Node, type NodeChange, type NodeTypes } from '@xyflow/react';
+import { Background, BackgroundVariant, ConnectionMode, ReactFlow, ReactFlowProvider, useViewportStore, type Edge, type Node, type NodeChange, type NodeTypes } from '@xyflow/react';
 import { entrada } from '../../data/frotaFios';
 import type { DadosFio, XY } from '../../data/frotaTeia';
 import { Icon } from '../ui';
 import { useQuieto } from '../useQuieto';
 import { FioTeia, type DadosFioTela } from './Fio';
+import { useCamera, type Camadas } from './useCamera';
 
 export type NoPalco = { id: string; type: string; position: XY; data: Record<string, unknown> & { altura: number }; width?: number; height?: number; dragHandle?: string; zIndex?: number };
 export type FioPalco = { id: string; source: string; target: string; sourceHandle: string; targetHandle: string; type: 'fio'; data: DadosFio };
@@ -16,6 +17,10 @@ type Props = {
   montar: (alturas: Map<string, number>) => { nos: NoPalco[]; fios: FioPalco[] };
   tipos: NodeTypes; larguras: (n: NoPalco) => number;
   /** Leva a câmera até este cartão (a chave muda a cada pedido). */ mostrar?: { id: string; vez: number } | null;
+  /** Leva a câmera até um grupo. `so`: ninguém pediu, então não anda se a pessoa está usando o quadro. */ juntos?: { quais: Camadas; vez: number; so?: boolean } | null;
+  /** Quando não cabe tudo ao lado da conversa com a IA: do que mais importa ao menos possível. */ camadas?: Camadas;
+  /** Cartões que não podem passar despercebidos: avisa quais falta mostrar. */ vigia?: { ids: string[]; longe: (quais: string[]) => void };
+  /** Quantos avisos estão no alto do quadro, quando quem os põe é outro. */ avisos?: number;
   /** Acende só os fios deste cartão. */ foco?: string;
   onArrastar?: (id: string, p: XY, fim: boolean) => void; movidos?: boolean; onArrumar?: () => void;
   tocarFio?: (alvo: string, tarefa: string, jeito: 'erro' | 'espera') => void;
@@ -27,8 +32,8 @@ const suaviza = (x: number) => 1 - (1 - x) ** 3;
 
 export function Palco(p: Props) { return <ReactFlowProvider><Cena {...p} /></ReactFlowProvider>; }
 
-function Cena({ montar, tipos, larguras, mostrar, foco: aceso = '', onArrastar, movidos, onArrumar, tocarFio, parada = false, children }: Props) {
-  const rf = useReactFlow(), zoom = useViewportStore((s) => s.transform[2]), quieto = useQuieto();
+function Cena({ montar, tipos, larguras, mostrar, juntos, camadas, vigia, avisos = 0, foco: aceso = '', onArrastar, movidos, onArrumar, tocarFio, parada = false, children }: Props) {
+  const zoom = useViewportStore((s) => s.transform[2]), quieto = useQuieto();
   const caixa = useRef<HTMLDivElement>(null);
   const [medidas, setMedidas] = useState<Map<string, { width: number; height: number }>>(() => new Map());
   const [passou, setPassou] = useState('');
@@ -81,43 +86,42 @@ function Cena({ montar, tipos, larguras, mostrar, foco: aceso = '', onArrastar, 
   }, [alvos, pronto, quieto]);
 
   /* ---------- câmera ---------- */
-  const mexeu = useRef(false); // a pessoa já moveu a câmera: não tiramos ela do lugar
-  const enquadrar = useCallback((ms = 420, quais?: string[]) => { void rf.fitView({ duration: ms, padding: { top: '64px', bottom: '140px', left: '28px', right: '28px' }, maxZoom: 1, minZoom: quais ? 0.7 : 0.4, ...(quais ? { nodes: quais.map((id) => ({ id })) } : {}) }); }, [rf]);
+  // aberto, vale o tamanho que ele vai ter; fechado, o que a tela mediu
+  const { camera, vez, andando, cob } = useCamera(caixa, nos, (n) => (n.data.aberto ? undefined : medidas.get(n.id)) ?? { width: larguras(n), height: n.data.altura }, camadas, vigia?.ids);
   const primeira = useRef(true), enquadrado = useRef('');
   useEffect(() => {
-    if (!pronto || mexeu.current || enquadrado.current === ids || (parada && !primeira.current)) return;
+    if (!pronto || camera.ocupada() || enquadrado.current === ids || (parada && !primeira.current)) return;
     const raizes = nos.filter((n) => !fios.some((f) => f.target === n.id)).map((n) => n.id), abre = primeira.current && !quieto;
     // chega perto do centro e se afasta enquanto a teia se abre
-    if (abre) enquadrar(0, raizes.slice(0, 1));
+    if (abre && raizes.length) camera.perto(raizes[0]);
     const h = window.setTimeout(() => {
-      if (mexeu.current) return; // nesse meio tempo a câmera foi até o cartão que a pessoa abriu
-      enquadrar(quieto ? 0 : primeira.current ? 1300 : 420); primeira.current = false; enquadrado.current = ids;
+      if (camera.ocupada()) return; // nesse meio tempo a câmera foi até o cartão que a pessoa abriu
+      camera.quadro(primeira.current ? 1300 : 420); primeira.current = false; enquadrado.current = ids;
     }, abre ? 60 : 30);
     return () => window.clearTimeout(h);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids, pronto, enquadrar, quieto, parada]);
-  const nosRef = useRef(nos); nosRef.current = nos;
-  const levar = useCallback((id: string) => {
-    const n = nosRef.current.find((x) => x.id === id), c = caixa.current?.getBoundingClientRect(); if (!n || !c) return;
-    mexeu.current = true;
-    const w = larguras(n), h = n.data.altura, z = Math.max(0.55, Math.min(1, (c.width - 80) / w, (c.height - 200) / h));
-    void rf.setCenter(n.position.x + w / 2, n.position.y + h / 2 + 34 / z, { zoom: z, duration: quieto ? 0 : 420 });
-  }, [rf, larguras, quieto]);
+  }, [ids, pronto, camera, quieto, parada]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (mostrar && pronto) levar(mostrar.id); }, [mostrar?.vez, mostrar?.id, pronto]);
+  useEffect(() => { if (mostrar && pronto) camera.levar(mostrar.id); }, [mostrar?.vez, mostrar?.id, pronto]);
+  // um grupo que chegou agora: espera medir os cartões novos
+  const juntado = useRef(0);
+  useEffect(() => {
+    if (!juntos || !pronto || !medido || juntado.current === juntos.vez) return;
+    juntado.current = juntos.vez; if (!juntos.so || !camera.agoraNao()) camera.juntar(juntos.quais, juntos.so);
+  }, [juntos, pronto, medido, camera]);
   // abriu um cartão no lugar: a câmera vai até ele
   const abertosAntes = useRef<Set<string> | null>(null), abertosAgora = nos.filter((n) => n.data.aberto).map((n) => n.id).join('\n');
   useEffect(() => {
     const s = new Set(abertosAgora.split('\n').filter(Boolean)), antes = abertosAntes.current; abertosAntes.current = s;
-    const novo = antes && [...s].find((id) => !antes.has(id)); if (novo) levar(novo);
-  }, [abertosAgora, levar]);
-  /** Pelo teclado, o cartão com foco vem para a vista (o quadro não rola sozinho). */
-  const focou = (e: React.FocusEvent) => {
-    const el = (e.target as HTMLElement).closest<HTMLElement>('.react-flow__node'), c = caixa.current?.getBoundingClientRect(); if (!el || !c || !(e.target as HTMLElement).matches(':focus-visible')) return;
-    const r = (e.target as HTMLElement).getBoundingClientRect(); if (r.top >= c.top + 8 && r.bottom <= c.bottom - 130 && r.left >= c.left + 8 && r.right <= c.right - 8) return;
-    caixa.current!.scrollTo(0, 0); el.closest('.react-flow')?.scrollTo(0, 0);
-    mexeu.current = true; const v = rf.getViewport(); void rf.setViewport({ ...v, x: v.x + c.left + c.width / 2 - (r.left + r.right) / 2, y: v.y + c.top + (c.height - 120) / 2 - (r.top + r.bottom) / 2 }, { duration: quieto ? 0 : 260 });
-  };
+    const novo = antes && [...s].find((id) => !antes.has(id)); if (novo) camera.levar(novo);
+  }, [abertosAgora, camera]);
+  useEffect(() => { camera.espaco(); }, [cob, camera]);
+  useEffect(() => { if (pronto) camera.avisou(); }, [avisos, pronto, camera]);
+  useEffect(() => {
+    if (!vigia || !pronto) return;
+    const fora = camera.longe(); if (!fora.length) { vigia.longe(fora); return; }
+    const h = window.setTimeout(() => vigia.longe(fora), 600); return () => window.clearTimeout(h); // a câmera pode já estar a caminho
+  }, [vigia, vez, cob, alvos, pronto, camera]);
 
   /* ---------- o que vai para a tela ---------- */
   const perto = useMemo(() => {
@@ -134,24 +138,26 @@ function Cena({ montar, tipos, larguras, mostrar, foco: aceso = '', onArrastar, 
   }, [onArrastar]);
 
   return (
-    <div ref={caixa} className={`fr-ws${mexendo ? ' mexendo' : ''}`} style={{ '--e': Math.max(1, Math.min(2, 1 / zoom)).toFixed(2) } as React.CSSProperties} onFocus={focou}>
+    <div ref={caixa} className={`fr-ws${mexendo || andando ? ' mexendo' : ''}`} style={{ '--e': Math.max(1, Math.min(2, 1 / zoom)).toFixed(2) } as React.CSSProperties} onFocus={camera.focou} onPointerDownCapture={(e) => camera.tocou(e.target as Element)}>
       <ReactFlow
         nodes={nosT} edges={fiosT} nodeTypes={tipos} edgeTypes={FIOS as never} onNodesChange={mudar as never} nodesDraggable={!!onArrastar}
-        onNodeDragStart={(_, n) => { pegando.current = n.id; }} onNodeDragStop={(_, n) => { pegando.current = ''; onArrastar?.(n.id, { x: Math.round(n.position.x), y: Math.round(n.position.y) }, true); }}
-        onNodeMouseEnter={(_, n) => setPassou(n.id)} onNodeMouseLeave={() => setPassou('')} onMoveStart={(e) => { if (e) mexeu.current = true; }}
+        onNodeDragStart={(_, n) => { pegando.current = n.id; }} onNodeDragStop={(_, n) => { pegando.current = ''; camera.soltou(); onArrastar?.(n.id, { x: Math.round(n.position.x), y: Math.round(n.position.y) }, true); }}
+        onNodeMouseEnter={(_, n) => setPassou(n.id)} onNodeMouseLeave={() => setPassou('')} onMoveStart={(e) => { if (e) camera.pegou(); }} onMoveEnd={(e) => { if (e) camera.soltou(); }}
         connectionMode={ConnectionMode.Loose} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} nodeDragThreshold={4} deleteKeyCode={null}
         panOnScroll zoomOnScroll={false} zoomOnPinch zoomOnDoubleClick={false} minZoom={0.2} maxZoom={1.6} proOptions={{ hideAttribution: true }}
       >
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} />
       </ReactFlow>
-      <div className="float row cv-float zoom-bar tt-zoom">
-        <button className="btn g i" aria-label="Diminuir zoom" onClick={() => { mexeu.current = true; void rf.zoomOut({ duration: 220 }); }}><Icon name="minus" /></button>
-        <span className="mono">{Math.round(zoom * 100)}%</span>
-        <button className="btn g i" aria-label="Aumentar zoom" onClick={() => { mexeu.current = true; void rf.zoomIn({ duration: 220 }); }}><Icon name="plus" /></button>
-        <button className="btn g i" aria-label="Ver tudo" title="Ver tudo" onClick={() => { mexeu.current = false; enquadrar(); }}><Icon name="fit" /></button>
-        {movidos && <button className="btn g sm" onClick={() => { onArrumar?.(); mexeu.current = false; setMedidas((m) => new Map(m)); window.setTimeout(() => enquadrar(), 420); }} title="Voltar cada cartão ao lugar automático">Arrumar</button>}
+      <div className="fr-livre">
+        <div className="float row cv-float zoom-bar tt-zoom">
+          <button className="btn g i" aria-label="Diminuir zoom" onClick={() => camera.zoom(1 / 1.2)}><Icon name="minus" /></button>
+          <span className="mono">{Math.round(zoom * 100)}%</span>
+          <button className="btn g i" aria-label="Aumentar zoom" onClick={() => camera.zoom(1.2)}><Icon name="plus" /></button>
+          <button className="btn g i" aria-label="Ver tudo" title="Ver tudo" onClick={() => camera.quadro(420, true)}><Icon name="fit" /></button>
+          {movidos && <button className="btn g sm" onClick={() => { onArrumar?.(); camera.devolver(); setMedidas((m) => new Map(m)); window.setTimeout(() => camera.quadro(), 420); }} title="Voltar cada cartão ao lugar automático">Arrumar</button>}
+        </div>
+        {children}
       </div>
-      {children}
     </div>
   );
 }

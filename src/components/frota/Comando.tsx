@@ -1,5 +1,5 @@
 /** Barra de comando do Workspace: escreve o que quer e começa ali mesmo, ou pede para a IA dividir em tarefas. */
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { nomesDeProjeto } from '../../data/frota';
 import { mesmaPasta, nomeDaRaiz } from '../../data/comecar';
 import { frotaReal, ultimoProjeto, useProjetosFrota } from '../../data/frotaStore';
@@ -9,6 +9,7 @@ import { useChatUI } from '../ChatDock';
 import { Icon } from '../ui';
 import { MotorLogo } from '../NoveloUI';
 import { comecar, type Rascunho } from './acoes';
+import { CobertoCtx } from './useCoberto';
 
 
 export function Comando({ projeto, onAjustar, onCriada }: { projeto: string; onAjustar: (r: Rascunho) => void; onCriada: (id: string) => void }) {
@@ -21,7 +22,8 @@ export function Comando({ projeto, onAjustar, onCriada }: { projeto: string; onA
   const todos = useProjetosFrota(), projetos = nomesDeProjeto(!projeto ? todos : [todos.find(([r]) => mesmaPasta(r, projeto)) ?? [projeto, nomeDaRaiz(projeto)]]);
   const certo = projetos.some(([r]) => r === root) ? root : projetos[0]?.[0] ?? '';
   useEffect(() => { if (projeto) setRoot(projeto); }, [projeto]);
-  useEffect(() => { const c = campo.current; if (c) { c.style.height = 'auto'; c.style.height = `${Math.min(c.scrollHeight, 132)}px`; } }, [texto]);
+  const cob = useContext(CobertoCtx); // ao lado da conversa a barra estreita, e o mesmo texto ocupa mais linhas
+  useLayoutEffect(() => { const c = campo.current; if (c) { c.style.height = 'auto'; c.style.height = `${Math.min(c.scrollHeight, 132)}px`; } }, [texto, cob]);
   const x = texto.trim();
   const criar = async () => {
     if (!x || indo || !frotaReal) return;

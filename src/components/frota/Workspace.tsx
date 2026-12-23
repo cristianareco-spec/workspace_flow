@@ -2,7 +2,8 @@
  * Frota (0.41), modo Workspace. São três quadros com a mesma linguagem: a teia das tarefas, uma tarefa por dentro
  * (cada passo que o agente deu) e um projeto por dentro (as pastas ligadas pelo que usam). O endereço guarda onde
  * a pessoa está (`dentro=t:id` ou `dentro=p:pasta`), então dá para voltar e para abrir direto.
- * As contas ficam em src/data/frotaTeia.ts e frotaDentro.ts; o movimento e a câmera, em Palco.tsx.
+ * As contas ficam em src/data/frotaTeia.ts e frotaDentro.ts; o movimento, em Palco.tsx, e a câmera, em useCamera.ts.
+ * Com a conversa com a IA aberta, tudo se arruma na parte que ela não cobre (useCoberto.ts).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -10,8 +11,9 @@ import { desktop, type ProjectIndex, type ProjProgress, type TarefaFrota } from 
 import { ABERTO, LARG, montarTeia, SEM_LUGARES, type NoTeia, type XY } from '../../data/frotaTeia';
 import { MEDIDA, montarProjeto, montarTarefa, PASTA_ABERTA, type NoDentro } from '../../data/frotaDentro';
 import { idDe, useAbertos } from '../../data/frotaAbertos';
-import { nomesDeProjeto, situacao } from '../../data/frota';
-import { useFrotaIA } from '../../data/frotaIA';
+import { emAndamento, nomesDeProjeto, situacao } from '../../data/frota';
+import { camadasDaTarefa, camadasDaTeia, camadasDasPropostas, camadasDoProjeto } from '../../data/frotaEspaco';
+import { useFrotaIA, type PropostaFrota } from '../../data/frotaIA';
 import { lembrarProjetos, useProjetosFrota } from '../../data/frotaStore';
 import { abrirPreparo } from '../../data/preparoStore';
 import { DEMO_INDEX } from '../../data/projectBoard';
@@ -24,6 +26,8 @@ import { AbrirArquivo } from './PainelTarefa';
 import { IrCtx, Janelas, type Ir } from './Abertos';
 import { CenaCtx, TIPOS_DENTRO, TIPOS_TEIA, type Cena } from './Nos';
 import { Palco, type FioPalco, type NoPalco } from './Palco';
+import type { Camadas } from './useCamera';
+import { CobertoCtx, useCoberto } from './useCoberto';
 import { useQuieto } from '../useQuieto';
 import { esquecerCopias } from '../../data/porSalvar';
 import { Comando } from './Comando';
@@ -39,7 +43,9 @@ type Props = { lista: TarefaFrota[]; agora: number; /** Tarefa pedida pelo ender
 const GOTA = { inicio: { opacity: 0, scale: 0.96 }, fica: { opacity: 1, scale: 1 }, sai: { opacity: 0, scale: 1.05 } };
 
 export function Workspace({ lista, agora, aberta, arquivo, dentro, irPara, esquecer, nova }: Props) {
-  const [area, setArea] = useState<HTMLElement | null>(null), [tudo, setTudo] = useState(false), quieto = useQuieto();
+  const [area, setArea] = useState<HTMLElement | null>(null), [tudo, setTudo] = useState(false), quieto = useQuieto(), cob = useCoberto(area);
+  // de dentro de uma tarefa ou de um projeto, o botão das propostas volta à teia e a câmera vai até elas
+  const [ver, setVer] = useState(false), viu = useCallback(() => setVer(false), []);
   const ir = useMemo<Ir>(() => ({ naTeia: !dentro, dentroTarefa: (id) => { useAbertos.getState().fechar(idDe({ k: 'tarefa', id })); irPara(`t:${id}`); }, dentroProjeto: (r) => irPara(`p:${r}`) }), [irPara, dentro]);
   const cena = useMemo<Cena>(() => ({ agora, lista, nova, tudo: () => setTudo(true) }), [agora, lista, nova]);
   const abrirArquivo = useCallback((t: TarefaFrota, a: string) => { useAbertos.getState().janela({ k: 'arquivo', id: t.id, arquivo: a }); }, []);
@@ -47,28 +53,33 @@ export function Workspace({ lista, agora, aberta, arquivo, dentro, irPara, esque
   useEffect(() => { setTudo(false); }, [dentro]);
   const t = dentro.startsWith('t:') ? lista.find((x) => x.id === dentro.slice(2)) : undefined, root = dentro.startsWith('p:') ? dentro.slice(2) : '';
   const nomeProj = root ? lista.find((x) => x.raiz === root)?.projeto ?? (root === 'exemplo' ? LOJA.name : root.split(/[\\/]/).filter(Boolean).pop() ?? root) : t?.projeto ?? '';
-  const trazidos = useProjetosFrota(), vazia = useFrotaIA((s) => s.propostas.length === 0) && !lista.length && !trazidos.length;
-  const onde = t ? dentro : root ? dentro : 'teia';
+  const trazidos = useProjetosFrota(), propostas = useFrotaIA((s) => s.propostas.length), vazia = !propostas && !lista.length && !trazidos.length;
+  const onde = t ? dentro : root ? dentro : 'teia', avisos = propostas ? 1 : 0;
   return (
-    <IrCtx.Provider value={ir}><CenaCtx.Provider value={cena}><AbrirArquivo.Provider value={abrirArquivo}>
-      <div className="fr-area" ref={setArea}>
+    <IrCtx.Provider value={ir}><CenaCtx.Provider value={cena}><AbrirArquivo.Provider value={abrirArquivo}><CobertoCtx.Provider value={cob}>
+      <div className={`fr-area${cob.esq || cob.dir ? ' dividida' : ''}`} ref={setArea} style={{ '--cob-e': `${cob.esq}px`, '--cob-d': `${cob.dir}px` } as React.CSSProperties}>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div key={onde} className="fr-cena" variants={GOTA} initial={quieto ? false : 'inicio'} animate="fica" exit={quieto ? undefined : 'sai'} transition={{ duration: 0.24, ease: [0.2, 0, 0, 1] }}>
-            {t ? <Tarefa t={t} agora={agora} tudo={tudo} /> : root ? <Projeto key={root} root={root} lista={lista} nova={nova} /> : <Teia lista={lista} agora={agora} aberta={aberta} arquivo={arquivo} esquecer={esquecer} nova={nova} irPara={irPara} />}
+            {t ? <Tarefa t={t} agora={agora} tudo={tudo} avisos={avisos} /> : root ? <Projeto key={root} root={root} lista={lista} nova={nova} avisos={avisos} /> : <Teia lista={lista} agora={agora} aberta={aberta} arquivo={arquivo} esquecer={esquecer} nova={nova} irPara={irPara} ver={ver} viu={viu} />}
           </motion.div>
         </AnimatePresence>
-        {!(onde === 'teia' && vazia) && <nav className="float cv-float tt-onde" aria-label="Onde você está">
-          {t || root ? <>
-            <button className="btn g sm" onClick={() => irPara('')}><Icon name="back" size={13} />Frota</button>
-            {t && <><i>/</i><button className="btn g sm ell" onClick={() => irPara(`p:${t.raiz}`)}>{nomeProj}</button></>}
-            <i>/</i><b className="ell" title={t?.titulo ?? root}>{t?.titulo ?? nomeProj}</b>
-          </> : <AbrirProjeto lista={lista} irPara={irPara} />}
-        </nav>}
+        <div className="fr-livre">
+          {!(onde === 'teia' && vazia) && <nav className="float cv-float tt-onde" aria-label="Onde você está">
+            {t || root ? <>
+              <button className="btn g sm" onClick={() => irPara('')}><Icon name="back" size={13} />Frota</button>
+              {t && <><i>/</i><button className="btn g sm ell" onClick={() => irPara(`p:${t.raiz}`)}>{nomeProj}</button></>}
+              <i>/</i><b className="ell" title={t?.titulo ?? root}>{t?.titulo ?? nomeProj}</b>
+            </> : <AbrirProjeto lista={lista} irPara={irPara} />}
+          </nav>}
+          {(t || root) && propostas > 0 && <div className="tt-avisos"><VerPropostas n={propostas} ver={() => { setVer(true); irPara(''); }} /></div>}
+        </div>
         <Janelas lista={lista} agora={agora} area={area} />
       </div>
-    </AbrirArquivo.Provider></CenaCtx.Provider></IrCtx.Provider>
+    </CobertoCtx.Provider></AbrirArquivo.Provider></CenaCtx.Provider></IrCtx.Provider>
   );
 }
+/** `de`: quantas são ao todo. Quando só algumas cabem ao lado da conversa, o botão conta as outras. */
+const VerPropostas = ({ n, de = n, ver }: { n: number; de?: number; ver: () => void }) => <button className="float tt-ir ia" onClick={ver}><Icon name="spark" size={13} />{n === 1 ? `Ver a ${n < de ? 'outra ' : ''}proposta da IA` : `Ver as ${n < de ? 'outras ' : ''}${n} propostas da IA`}<Icon name="arrow" size={13} /></button>;
 
 /** Projetos que a pessoa já usou aqui, ou uma pasta nova do computador. */
 export function AbrirProjeto({ lista, irPara }: { lista: TarefaFrota[]; irPara: (d: string) => void }) {
@@ -87,12 +98,21 @@ export function AbrirProjeto({ lista, irPara }: { lista: TarefaFrota[]; irPara: 
 
 /* ---------- a teia das tarefas ---------- */
 const largTeia = (n: NoPalco) => (n.data.aberto ? ABERTO[n.type as 'tarefa' | 'arquivo'].w : LARG[n.type as NoTeia['type']]);
-function Teia({ lista, agora, aberta, arquivo, esquecer, nova, irPara }: Pick<Props, 'lista' | 'agora' | 'aberta' | 'arquivo' | 'esquecer' | 'nova' | 'irPara'>) {
+function Teia({ lista, agora, aberta, arquivo, esquecer, nova, irPara, ver, viu }: Pick<Props, 'lista' | 'agora' | 'aberta' | 'arquivo' | 'esquecer' | 'nova' | 'irPara'> & { /** Pediram para ver as propostas da IA. */ ver: boolean; viu: () => void }) {
   const propostas = useFrotaIA((s) => s.propostas), aqui = useAbertos((s) => s.aqui), projetos = useProjetosFrota();
   const [movidos, setMovidos] = useState(lerMovidos), [mostrar, setMostrar] = useState<{ id: string; vez: number } | null>(null);
   const lugares = useRef(SEM_LUGARES), vez = useRef(0); // onde cada cartão está: ninguém troca de lugar porque outro mudou
   const montar = useCallback((alturas: Map<string, number>) => { const x = montarTeia(lista, { propostas, agora, alturas, movidos, abertos: aqui, lugares: lugares.current, projetos }); lugares.current = x.lugares; return x as unknown as { nos: NoPalco[]; fios: FioPalco[] }; }, [lista, propostas, agora, movidos, aqui, projetos]);
   const levar = useCallback((id: string) => setMostrar({ id, vez: ++vez.current }), []);
+  // a IA propôs: a câmera traz as propostas e o projeto delas. Fora da vista, um botão espera a pessoa
+  const [juntos, setJuntos] = useState<{ quais: Camadas; vez: number; so?: boolean } | null>(null), [longe, setLonge] = useState<string[]>([]), vistas = useRef<Set<string> | null>(null);
+  const juntar = useCallback((l: PropostaFrota[], so: boolean, todas = l) => { const [a, b] = [l, todas].map((x) => x.map((p) => `i:${p.id}`)); setJuntos((j) => ({ quais: (nos) => camadasDasPropostas(nos as unknown as NoTeia[], a, b), vez: (j?.vez ?? 0) + 1, so })); }, []);
+  useEffect(() => {
+    const antes = vistas.current, novas = propostas.filter((p) => antes && !antes.has(p.id)); vistas.current = new Set(propostas.map((p) => p.id)); if (novas.length) juntar(novas, true);
+  }, [propostas, juntar]);
+  useEffect(() => { if (ver) { juntar(propostas, false); viu(); } }, [ver]); // eslint-disable-line react-hooks/exhaustive-deps
+  const vigia = useMemo(() => ({ ids: propostas.map((p) => `i:${p.id}`), longe: (l: string[]) => setLonge((a) => (a.join() === l.join() ? a : l)) }), [propostas]), fora = propostas.filter((p) => longe.includes(`i:${p.id}`));
+  const camadas = useCallback<Camadas>((nos) => camadasDaTeia(nos as unknown as NoTeia[], agora), [agora]);
   // veio de um aviso ou do chat: abre a tarefa pedida, uma vez
   useEffect(() => { if (!aberta) return; if (arquivo) useAbertos.getState().janela({ k: 'tarefa', id: aberta, arquivo }); else useAbertos.getState().abrirAqui(`t:${aberta}`); levar(`t:${aberta}`); esquecer(); }, [aberta, arquivo, esquecer, levar]);
   // posição guardada de cartão que não existe mais vai embora
@@ -102,8 +122,11 @@ function Teia({ lista, agora, aberta, arquivo, esquecer, nova, irPara }: Pick<Pr
   const tocar = useCallback((alvo: string) => { useAbertos.getState().abrirAqui(alvo); levar(alvo); }, [levar]);
   if (!lista.length && !propostas.length && !projetos.length) return <div className="fr-ws fr-vazio"><Estado tipo="vazio" titulo="A teia começa com um projeto." texto="Traga um projeto para ver as pastas ligadas, ou descreva a primeira tarefa e veja o agente trabalhar." acao={<div className="fr-botoes"><button className="btn p" disabled={!desktop?.frota} onClick={() => nova()}><Icon name="plus" size={14} />Nova tarefa</button><AbrirProjeto lista={lista} irPara={irPara} /></div>} /></div>;
   return (
-    <Palco montar={montar} tipos={TIPOS_TEIA as never} larguras={largTeia} mostrar={mostrar} onArrastar={arrastar} movidos={Object.keys(movidos).length > 0} onArrumar={() => { lugares.current = SEM_LUGARES; setMovidos({}); guardarMovidos({}); }} tocarFio={tocar} parada={lista.some((t) => t.permissao && !t.juntada)}>
-      {precisam.length > 0 && <button className="float cv-float tt-ir" onClick={() => levar(`t:${precisam[vez.current % precisam.length].id}`)}><i />{precisam.length === 1 ? 'Ver quem espera você' : `Ver quem espera você (${precisam.length})`}<Icon name="arrow" size={13} /></button>}
+    <Palco montar={montar} tipos={TIPOS_TEIA as never} larguras={largTeia} mostrar={mostrar} juntos={juntos} camadas={camadas} vigia={vigia} onArrastar={arrastar} movidos={Object.keys(movidos).length > 0} onArrumar={() => { lugares.current = SEM_LUGARES; setMovidos({}); guardarMovidos({}); }} tocarFio={tocar} parada={lista.some((t) => t.permissao && !t.juntada)}>
+      <div className="tt-avisos">
+        {precisam.length > 0 && <button className="float tt-ir" onClick={() => levar(`t:${precisam[vez.current % precisam.length].id}`)}><i />{precisam.length === 1 ? 'Ver quem espera você' : `Ver quem espera você (${precisam.length})`}<Icon name="arrow" size={13} /></button>}
+        {fora.length > 0 && <VerPropostas n={fora.length} de={propostas.length} ver={() => juntar(fora, false, propostas)} />}
+      </div>
       <Comando projeto="" onAjustar={nova} onCriada={(id) => window.setTimeout(() => levar(`t:${id}`), 700)} />
     </Palco>
   );
@@ -111,11 +134,12 @@ function Teia({ lista, agora, aberta, arquivo, esquecer, nova, irPara }: Pick<Pr
 
 /* ---------- uma tarefa por dentro ---------- */
 const largDentro = (n: NoPalco) => (n.data.aberto ? PASTA_ABERTA.w : MEDIDA[n.type as NoDentro['type']]);
-function Tarefa({ t, agora, tudo }: { t: TarefaFrota; agora: number; tudo: boolean }) {
+function Tarefa({ t, agora, tudo, avisos }: { t: TarefaFrota; agora: number; tudo: boolean; avisos: number }) {
   const montar = useCallback((alturas: Map<string, number>) => montarTarefa(t, { agora, alturas, tudo }) as unknown as { nos: NoPalco[]; fios: FioPalco[] }, [t, agora, tudo]);
   // tocar no fio arrebentado abre o que deu errado; no fio que espera, a tarefa com a decisão
   const tocar = useCallback((alvo: string, id: string, jeito: 'erro' | 'espera') => { const n = Number(/^p:(\d+)$/.exec(alvo)?.[1]); useAbertos.getState().janela(n && jeito === 'erro' ? { k: 'passo', id, n } : { k: 'tarefa', id }); }, []);
-  return <Palco montar={montar} tipos={TIPOS_DENTRO as never} larguras={largDentro} tocarFio={tocar}><Recado t={t} agora={agora} /></Palco>;
+  const trabalha = emAndamento(t), camadas = useCallback<Camadas>((nos) => camadasDaTarefa(nos as unknown as NoDentro[], trabalha), [trabalha]);
+  return <Palco montar={montar} tipos={TIPOS_DENTRO as never} larguras={largDentro} camadas={camadas} avisos={avisos} tocarFio={tocar}><Recado t={t} agora={agora} /></Palco>;
 }
 /** Falar com o agente sem sair do quadro. */
 function Recado({ t, agora }: { t: TarefaFrota; agora: number }) {
@@ -139,7 +163,7 @@ const LOJA: ProjectIndex = {
   ligacoes: [['src/checkout', 'src/ui', 61], ['src/clientes', 'src/ui', 44], ['src/relatorio', 'src/ui', 21], ['src/login', 'src/ui', 12], ['src/checkout', 'server', 33], ['src/clientes', 'server', 18], ['src/relatorio', 'server', 14], ['server', 'prisma', 27], ['tests', 'src/checkout', 9]].map(([de, para, n]) => ({ de, para, n }) as ProjectIndex['ligacoes'][number]),
 };
 const LIDOS = new Map<string, ProjectIndex>(); // já lido nesta sessão: volta na hora, e relê por trás
-function Projeto({ root, lista, nova }: { root: string; lista: TarefaFrota[]; nova: Props['nova'] }) {
+function Projeto({ root, lista, nova, avisos }: { root: string; lista: TarefaFrota[]; nova: Props['nova']; avisos: number }) {
   const [ix, setIx] = useState<ProjectIndex | null>(LIDOS.get(root) ?? null), [erro, setErro] = useState(''), [vez, setVez] = useState(0), [p, setP] = useState<ProjProgress | null>(null);
   const aqui = useAbertos((s) => s.aqui), entrou = lista.filter((t) => t.juntada && t.raiz === root).length;
   useEffect(() => {
@@ -153,5 +177,5 @@ function Projeto({ root, lista, nova }: { root: string; lista: TarefaFrota[]; no
   const montar = useCallback((alturas: Map<string, number>) => montarProjeto(ix!, root, tarefas, { alturas, abertos: aqui }) as unknown as { nos: NoPalco[]; fios: FioPalco[] }, [ix, root, tarefas, aqui]);
   if (erro) return <div className="fr-ws fr-vazio"><Estado tipo="erro" titulo="Não abri este projeto." texto={erro} acao={<button className="btn" onClick={() => setVez(vez + 1)}>Tentar de novo</button>} /></div>;
   if (!ix) return <div className="fr-ws fr-vazio"><CarregandoTrama texto="Tramando o projeto" progresso={p?.total ? p.feito / p.total : undefined} detalhe={p?.total ? `${p.feito.toLocaleString('pt-BR')} de ${p.total.toLocaleString('pt-BR')} arquivos` : p?.fase ?? 'Lendo as pastas'} /></div>;
-  return <Palco montar={montar} tipos={TIPOS_DENTRO as never} larguras={largDentro}><Comando projeto={root} onAjustar={nova} onCriada={() => {}} /></Palco>;
+  return <Palco montar={montar} tipos={TIPOS_DENTRO as never} larguras={largDentro} camadas={camadasDoProjeto as unknown as Camadas} avisos={avisos}><Comando projeto={root} onAjustar={nova} onCriada={() => {}} /></Palco>;
 }

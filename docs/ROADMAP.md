@@ -233,6 +233,7 @@ Feito:
 - Projeto que já existe abre com partes, linguagens e total de linhas.
 - Card da Frota em qualquer espaço e no quadro do projeto de código.
 - IA do Trama olha, dá parecer e propõe tarefas.
+- Conversa com a IA ao lado do Workspace: o quadro, a barra e as janelas se arrumam no espaço que sobra.
 - Carregamento "tramando".
 - Todo título com conteúdo embaixo ganha uma marca (Frota e topo das páginas).
 

@@ -13,6 +13,7 @@ import { Icon } from '../ui';
 import { Rotulo, Titulo } from '../Titulo';
 import { MotorLogo } from '../NoveloUI';
 import { useQuieto } from '../useQuieto';
+import { useCoberto } from './useCoberto';
 import { Linhas, Mudou, Permissao, Sinal } from './CartaoTarefa';
 import { conferir, Parecer, useLendo } from './Parecer';
 import { abrirPasta, acertar, continuar, descartar, juntar, mandar, parar } from './acoes';
@@ -25,10 +26,10 @@ export const AbrirArquivo = createContext<((t: TarefaFrota, arquivo: string) => 
 
 /** Painel lateral do quadro. */
 export function PainelTarefa({ t, agora, arquivo = '', onFechar }: { t: TarefaFrota; agora: number; arquivo?: string; onFechar: () => void }) {
-  const reduce = useQuieto(), caixa = useRef<HTMLElement>(null);
+  const reduce = useQuieto(), caixa = useRef<HTMLElement>(null), cob = useCoberto('janela'); // fica ao lado da conversa com a IA, e não embaixo dela
   useEffect(() => { caixa.current?.focus(); }, []);
   return (
-    <motion.aside ref={caixa} tabIndex={-1} className="fr-painel" role="dialog" aria-label={`Tarefa: ${t.titulo}`} initial={reduce ? false : { x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={reduce ? { opacity: 0 } : { x: 40, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 40 }}
+    <motion.aside ref={caixa} tabIndex={-1} className={`fr-painel${cob.dir ? ' solto' : ''}`} style={{ '--cob-e': `${cob.esq}px`, '--cob-d': `${cob.dir}px`, ...(reduce ? { transition: 'none' } : {}) } as React.CSSProperties} role="dialog" aria-label={`Tarefa: ${t.titulo}`} initial={reduce ? false : { x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={reduce ? { opacity: 0 } : { x: 40, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 40 }}
       onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host')) onFechar(); }}>
       <TarefaAberta t={t} agora={agora} arquivo={arquivo} ferramentas={<button className="btn g i" onClick={onFechar} aria-label="Fechar"><Icon name="x" size={15} /></button>} />
     </motion.aside>

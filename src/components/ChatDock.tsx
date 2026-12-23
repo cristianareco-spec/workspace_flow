@@ -25,7 +25,7 @@ const TOOL_LABEL: Record<string, string> = {
 };
 
 /** Estado da janela do chat (não fica salvo). */
-export const useChatUI = create<{ open: boolean; draft: string; go: boolean; legacy: number; busy: boolean; toggle: (v?: boolean) => void; ask: (text: string, go?: boolean, foi?: () => void) => void; /** Avisa quem pediu quando a mensagem sai de verdade (sem IA ligada, ela não sai). */ foi?: () => void }>((set) => ({
+export const useChatUI = create<{ open: boolean; draft: string; go: boolean; legacy: number; busy: boolean; toggle: (v?: boolean) => void; ask: (text: string, go?: boolean, foi?: () => void) => void; /** Muda quando a janela para num lugar novo: cresceu, encolheu ou foi solta. Quem divide a tela com ela mede de novo. */ lugar: number; parou: () => void; /** Avisa quem pediu quando a mensagem sai de verdade (sem IA ligada, ela não sai). */ foi?: () => void }>((set) => ({
   open: false,
   draft: '',
   legacy: 0,
@@ -33,6 +33,8 @@ export const useChatUI = create<{ open: boolean; draft: string; go: boolean; leg
   toggle: (v) => set((s) => ({ open: v ?? !s.open })),
   go: false,
   ask: (text, go = false, foi) => set({ open: true, draft: text, go, foi }),
+  lugar: 0,
+  parou: () => set((s) => ({ lugar: s.lugar + 1 })),
 }));
 
 const clean = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -50,7 +52,7 @@ function contextLine() {
 
 /** Janela de conversa com a IA: ela lê e mexe no trama pelas ferramentas. */
 export function ChatDock() {
-  const { open, draft, toggle } = useChatUI();
+  const { open, draft, toggle, parou } = useChatUI();
   const reduce = useReducedMotion();
   const settings = useTrama((s) => s.settings);
   const setSettings = useTrama((s) => s.setSettings);
@@ -71,7 +73,7 @@ export function ChatDock() {
   const [big, setBig] = useState(() => localStorage.getItem('trama.chat.grande') === '1');
   const drag = useDragControls();
   const area = useRef<HTMLDivElement>(null);
-  const grow = () => setBig((b) => { localStorage.setItem('trama.chat.grande', b ? '0' : '1'); return !b; });
+  const grow = () => { setBig((b) => { localStorage.setItem('trama.chat.grande', b ? '0' : '1'); return !b; }); parou(); };
   const turnId = useRef('');
   const stopped = useRef(false);
   const list = useRef<HTMLDivElement>(null);
@@ -199,7 +201,7 @@ export function ChatDock() {
       {open && (
         <motion.aside
           layout={!reduce}
-          drag dragControls={drag} dragListener={false} dragMomentum={false} dragElastic={0.06} dragConstraints={area}
+          drag dragControls={drag} dragListener={false} dragMomentum={false} dragElastic={0.06} dragConstraints={area} onDragEnd={parou}
           className={`chat-dock${big ? ' big' : ''}`}
           role="complementary"
           aria-label="Conversa com a IA"

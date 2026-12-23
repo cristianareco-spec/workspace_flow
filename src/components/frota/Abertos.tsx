@@ -2,7 +2,7 @@
  * O que se abre no Workspace da Frota: um arquivo que o agente mudou, um passo dele e os cards de código do trama
  * (editor, pastas, terminal, interface) em cima da cópia do agente. E as janelas soltas em que tudo isso cabe.
  */
-import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ReactFlowProvider } from '@xyflow/react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -22,6 +22,7 @@ import type { IconName } from '../icons';
 import { mandar } from './acoes';
 import { Diff, TarefaAberta, useDiff } from './PainelTarefa';
 import { useQuieto } from '../useQuieto';
+import { CobertoCtx } from './useCoberto';
 
 const Codigo = lazy(() => import('../../screens/canvas/CodeCards').then((m) => ({ default: m.CodigoBody })));
 const Pastas = lazy(() => import('../../screens/canvas/CodeCards').then((m) => ({ default: m.ArquivosBody })));
@@ -128,11 +129,12 @@ const ICONE_CARD: Record<string, IconName> = { codigo: 'doc', arquivos: 'folder'
 const NOME_CARD: Record<string, string> = { codigo: 'Editor', arquivos: 'Pastas', terminal: 'Terminal', interface: 'Interface' };
 export function Janelas({ lista, agora, area }: { lista: TarefaFrota[]; agora: number; area: HTMLElement | null }) {
   const janelas = useAbertos((s) => s.janelas), topo = Math.max(0, ...janelas.map((j) => j.z));
-  useEffect(() => {
+  const cob = useContext(CobertoCtx);
+  useLayoutEffect(() => {
     if (!area) return;
-    const mede = () => { const r = area.getBoundingClientRect(); useAbertos.setState({ tela: { w: r.width, h: r.height } }); const s = useAbertos.getState(); for (const j of s.janelas) s.por(j.id, {}); };
+    const mede = () => { const r = area.getBoundingClientRect(); useAbertos.getState().medir({ w: r.width, h: r.height, ...cob }); };
     mede(); const o = new ResizeObserver(mede); o.observe(area); return () => o.disconnect();
-  }, [area]);
+  }, [area, cob]);
   if (!area) return null;
   // os cards de código procuram um quadro em volta: aqui ele existe e fica vazio
   return createPortal(<ReactFlowProvider><AnimatePresence>{janelas.map((j) => <UmaJanela key={j.id} j={j} lista={lista} agora={agora} frente={j.z === topo} />)}</AnimatePresence></ReactFlowProvider>, area);
@@ -159,7 +161,7 @@ function UmaJanela({ j, lista, agora, frente }: { j: Janela; lista: TarefaFrota[
     const solta = () => { el.removeEventListener('pointermove', anda); el.removeEventListener('pointerup', solta); el.removeEventListener('pointercancel', solta); };
     el.addEventListener('pointermove', anda); el.addEventListener('pointerup', solta); el.addEventListener('pointercancel', solta);
   };
-  const encher = () => { if (antes.current) { st.por(j.id, antes.current); antes.current = null; } else { antes.current = { x: j.x, y: j.y, w: j.w, h: j.h }; st.por(j.id, { x: 0, y: 0, w: 9999, h: 9999 }); } };
+  const encher = () => { if (antes.current) { st.por(j.id, antes.current, true); antes.current = null; } else { antes.current = { x: j.x, y: j.y, w: j.w, h: j.h }; st.por(j.id, { x: 0, y: 0, w: 9999, h: 9999 }, true); } };
   useEffect(() => { caixa.current?.focus({ preventScroll: true }); }, []);
   return (
     <motion.section ref={caixa} tabIndex={-1} className={`jn${frente ? ' frente' : ''}`} role="dialog" aria-label={titulo} style={{ left: j.x, top: j.y, width: j.w, height: j.h, zIndex: 20 + j.z }}
