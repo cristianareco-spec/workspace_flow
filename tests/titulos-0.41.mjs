@@ -11,7 +11,7 @@ const ANTES = {
   'src/components/Avisos.tsx': 2,
   'src/components/CriarNovelo.tsx': 8,
   'src/components/Markdown.tsx': 2,
-  'src/components/NoveloUI.tsx': 9,
+  'src/components/NoveloUI.tsx': 8,
   'src/components/agentes/Tempo.tsx': 1,
   'src/screens/Ajuda.tsx': 5,
   'src/screens/Ajustes.tsx': 1,
