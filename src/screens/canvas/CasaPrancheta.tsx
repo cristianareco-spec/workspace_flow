@@ -68,7 +68,7 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   const [sombra, setSombra] = useState<Pt | null>(null); // cômodo passando por um lugar ocupado
   const [cheio, setCheio] = useState<Pt | null>(null); // o mesmo, para cômodo pronto vindo do catálogo
   const c = rasc ?? fora ?? casa, n = c.niveis[ni], raio = 12 / v.k;
-  const [posta, setPosta] = useState<{ p: Pt; id: string } | null>(null); // a porta ou janela que acabou de entrar: enquanto ela estiver ali e a mão não sair, não mostra nem põe outra ao lado
+  const [posta, setPosta] = useState<{ p: Pt; id: string; op: Opcoes } | null>(null); // a peça que acabou de entrar: enquanto ela estiver ali e a mão não sair, não mostra nem põe outra no mesmo lugar
   const poe = (m: Nivel, tirado?: string) => { if (m !== casa.niveis[ni]) onCasa({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? m : x)) }, tirado); };
 
   useLayoutEffect(() => {
@@ -181,7 +181,7 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   /** O pilar que encostaria numa parede entra nela. O lado comprido corre com a parede, para ele sumir por dentro. */
   const pilarAqui = (p: Pt, solto: boolean): Pilar => ({ id: '', ...pilarEm(n, p, PILARES[op.pilar], raio, solto) });
   const modelo = ferr === 'janela' ? op.janela : op.porta, larg = ferr === 'janela' ? JANELAS[op.janela].w : PORTAS[op.porta].w;
-  const naPosta = (p: Pt) => !!posta && dist(p, posta.p) < Math.max(larg * 0.6, 14 / v.k) && n.aberturas.some((o) => o.id === posta.id), alvo = livre && (ferr === 'porta' || ferr === 'janela') && !naPosta(livre) ? paredePara(n, livre, larg, Math.max(0.5, 26 / v.k)) : null;
+  const naPosta = (p: Pt) => !!posta && posta.op === op && dist(p, posta.p) < Math.max(ferr === 'porta' || ferr === 'janela' ? larg * 0.6 : 0, 14 / v.k) && [n.aberturas, n.pilares, n.escadas, n.moveis].some((xs) => xs.some((o) => o.id === posta.id)), alvo = livre && (ferr === 'porta' || ferr === 'janela') && !naPosta(livre) ? paredePara(n, livre, larg, Math.max(0.5, 26 / v.k)) : null;
 
   /** Mostra embaixo do ponteiro o que a ferramenta vai fazer ali. */
   const mira = (p: Pt, solto: boolean) => { setLivre(p); setSemIma(solto); if (posta && !naPosta(p)) setPosta(null); if (tracando) setCur(encaixe(p, solto)); };
@@ -226,15 +226,16 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   /** Põe a peça da ferramenta atual no ponto. */
   function colocar(p: Pt, solto: boolean, id: string | null) {
     if (soVer) return;
+    if (ferr !== 'apagar' && naPosta(p)) return; // o segundo clique de um duplo clique
+    const entrou = (o: { id: string }) => { onSel(o.id); setPosta({ p, id: o.id, op }); };
     if (ferr === 'porta' || ferr === 'janela') {
-      if (naPosta(p)) return; // o segundo clique de um duplo clique
       const a = paredePara(n, p, larg, Math.max(0.5, 26 / v.k));
       if (!a) { onDica(n.paredes.length ? 'Aqui não cabe. Escolha um trecho livre de parede.' : 'Desenhe as paredes primeiro.'); return; }
-      const o = comGiro(casa.niveis[ni], novaAbertura(a.q.id, a.pos, modelo)); poe({ ...casa.niveis[ni], aberturas: [...casa.niveis[ni].aberturas, o] }); onSel(o.id); setPosta({ p, id: o.id }); return;
+      const o = comGiro(casa.niveis[ni], novaAbertura(a.q.id, a.pos, modelo)); poe({ ...casa.niveis[ni], aberturas: [...casa.niveis[ni].aberturas, o] }); entrou(o); return;
     }
-    if (ferr === 'pilar') { const o = { ...pilarAqui(p, solto), id: novoId('c') }; poe({ ...casa.niveis[ni], pilares: [...casa.niveis[ni].pilares, o] }); onSel(o.id); return; }
-    if (ferr === 'escada') { const o = { ...escadaEm(p), id: novoId('e') }; onCasa(darLugarNaEscada({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? { ...x, escadas: [...x.escadas, o] } : x)) }, ni)); onSel(o.id); return; }
-    if (ferr === 'movel') { const o = { ...movelEm(p, solto), id: novoId('m') }; poe({ ...casa.niveis[ni], moveis: [...casa.niveis[ni].moveis, o] }); onSel(o.id); return; }
+    if (ferr === 'pilar') { const o = { ...pilarAqui(p, solto), id: novoId('c') }; poe({ ...casa.niveis[ni], pilares: [...casa.niveis[ni].pilares, o] }); entrou(o); return; }
+    if (ferr === 'escada') { const o = { ...escadaEm(p), id: novoId('e') }; onCasa(darLugarNaEscada({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? { ...x, escadas: [...x.escadas, o] } : x)) }, ni)); entrou(o); return; }
+    if (ferr === 'movel') { const o = { ...movelEm(p, solto), id: novoId('m') }; poe({ ...casa.niveis[ni], moveis: [...casa.niveis[ni].moveis, o] }); entrou(o); return; }
     if (ferr === 'apagar') { const a = acharPeca(casa, id); if (!a) return; const b = casa.niveis[ni], comodo = a.lista === 'comodos'; poe(comodo ? apagarComodo(b, id!) : apagarPeca(b, id!), comodo ? id! : undefined); onSel(null); }
   }
   function anda(e: PE<SVGSVGElement>) {
@@ -334,8 +335,9 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   const balao = ini && fim ? (txt ? txt.replace('x', ' × ') + ' m' : medido ? `${metros(medido.w)} × ${metros(medido.d)} m · ${m2(medido.area)} m²` : `${metros(dist(ini, fim))} m`) + (previa && delta ? ` · ${delta}` : '') : null;
   const arrasta = (sombra || cheio || (rasc && delta)) && livre ? [livre[0] * v.k + v.x, livre[1] * v.k + v.y] : null;
   const [bx, by] = fim && !arrasta ? [fim[0] * v.k + v.x, fim[1] * v.k + v.y] : [0, 0];
-  const fantPilar = livre && ferr === 'pilar' ? pilarAqui(livre, semIma) : null;
-  const fantMovel = livre && ferr === 'movel' ? movelEm(livre, semIma) : null, fantEsc = livre && ferr === 'escada' ? escadaEm(livre) : null, mEsc = fantEsc ? escadaMedidas(fantEsc, alturaDaEscada(casa, ni)) : null;
+  const solta = livre && !naPosta(livre) ? livre : null;
+  const fantPilar = solta && ferr === 'pilar' ? pilarAqui(solta, semIma) : null;
+  const fantMovel = solta && ferr === 'movel' ? movelEm(solta, semIma) : null, fantEsc = solta && ferr === 'escada' ? escadaEm(solta) : null, mEsc = fantEsc ? escadaMedidas(fantEsc, alturaDaEscada(casa, ni)) : null;
   return (
     <div ref={box} className="cs-prancheta">
       <svg ref={svg} className={`cs-svg f-${ferr}${espaco ? ' pan' : ''}`} width={tam.w} height={tam.h} role="application" aria-label={`Planta do pavimento ${n.nome}`} style={{ /* o navegador pisca um cinza fora do lugar ao tocar numa peça */ WebkitTapHighlightColor: 'transparent' }}

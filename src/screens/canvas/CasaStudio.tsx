@@ -86,11 +86,14 @@ function Casa3D({ casa, rascunho, vista, sel, horaDia, escuro, visor, arrasto, b
   return <div className="cs-3d"><div ref={host} className="bs-gl" />{balao && <div className="cs-balao txt" style={{ left: Math.min((host.current?.clientWidth ?? 400) - 90, Math.max(90, balao.x)), top: balao.y > 70 ? balao.y - 46 : balao.y + 24 }}>{balao.t}</div>}{!pronto && !erro && <Esqueleto3D texto="Levantando as paredes" />}{erro && <div className="bs-err" role="alert">{erro}</div>}</div>;
 }
 
-function Comeco({ atual, doQuadro, onEscolha, onVolta }: { /** já há uma casa: dá para voltar a ela sem trocar */ onVolta?: () => void; /** o preço do cartão já sai com a região, os preços e a margem dela */ atual: Casa; doQuadro: Casa | null; onEscolha: (c: Casa | null) => void }) {
+function Comeco({ atual, doQuadro, onEscolha, onVolta }: { /** já há uma casa: dá para voltar a ela sem trocar */ onVolta?: (e: React.MouseEvent) => void; /** o preço do cartão já sai com a região, os preços e a margem dela */ atual: Casa; doQuadro: Casa | null; onEscolha: (c: Casa | null) => void }) {
   const prontas = useMemo(() => MODELOS_CASA.map((m) => ({ m, casa: m.faz() })), []), modelos = useMemo(() => prontas.map(({ m, casa }) => { const c = trocarPlanta(atual, casa); return { m, casa, c, o: orcar(c) }; }), [prontas, atual]);
+  // Aberta por um botão que saiu da tela: o foco vem para o título, e o leitor de tela diz onde a pessoa está.
+  const titulo = useRef<HTMLHeadingElement>(null), troca = useRef(!!onVolta);
+  useEffect(() => { if (troca.current) titulo.current?.focus({ preventScroll: true }); }, []);
   return (
     <div className="cs-comeco"><div>
-      {onVolta && <button className="btn g sm cs-volta" onClick={onVolta}><Icon name="chev-l" size={14} />Voltar para a casa</button>}<h2>Por onde começar</h2><p>Toda casa pronta abre inteira para editar, peça por peça.{onVolta && ' Escolher uma troca a casa de agora.'}</p>
+      {onVolta && <button className="btn g sm cs-volta" onClick={onVolta}><Icon name="chev-l" size={14} />Voltar para a casa</button>}<h2 ref={titulo} tabIndex={-1}>Por onde começar</h2><p>Toda casa pronta abre inteira para editar, peça por peça.{onVolta && ' Escolher uma troca a casa de agora.'}</p>
       <div className="cs-cards">
         <button className="cs-card novo" onClick={() => onEscolha(null)}><span className="cs-card-i"><EmblemaCasa tam={92} /></span><b>Do zero</b><small>Desenhe o primeiro cômodo</small></button>
         {doQuadro && <button className="cs-card" onClick={() => onEscolha(doQuadro)}><span className="cs-card-i"><PlantaMini casa={doQuadro} w={200} h={128} nomes={false} /></span><b>A planta do quadro</b><small>{doQuadro.niveis[0].comodos.length === 1 ? '1 cômodo já desenhado' : `${doQuadro.niveis[0].comodos.length} cômodos já desenhados`}</small></button>}
@@ -222,6 +225,8 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
     else if (a.acao === 'escada') { usar('escada'); setDica('Escolha a escada e clique na planta. Ela já abre o vão no pavimento de cima.'); }
     else if (a.acao === 'telha') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? { ...x, telhados: x.telhados.map((t) => (t.tipo === 'laje' ? t : { ...t, incl: Math.max(t.incl, TELHAS[t.telha].min) })) } : x)) });
   };
+  /** Sai de "Por onde começar" sem trocar nada. Pelo teclado, o foco volta ao botão que abriu a tela. */
+  const voltarACasa = (teclado: boolean) => { setComeco(false); if (teclado) requestAnimationFrame(() => raiz.current?.querySelector<HTMLElement>('.cs-trocar')?.focus({ preventScroll: true })); };
   const comecar = (c: Casa | null) => { if (c || !vazia) aplicar(trocarPlanta(casa, c ?? novaCasa()), casa, '*'); if (!vazia) setDica('Casa trocada. Desfazer traz a de antes de volta.'); setTroco(null); if (!c) setAba('planta'); setComeco(false); setNi(0); setFerr(c ? 'sel' : 'comodo'); };
   /** Ao sair do 3D, guarda a vista para ser a foto do card. */
   const fotografar = () => { const v = visor.current; if (v && !vazia && !soVer) { v.destacar(null); foto.current = v.snapshot(760, true); } };
@@ -258,7 +263,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
     if (alvo.matches('input') && /^(Arrow|Page|Home|End)/.test(e.key)) return;
     const usa = () => e.preventDefault();
     if (aperta && alvo.closest('button')) { if (!aqui) usa(); return; }
-    if (comeco) { if (e.key === 'Escape') { usa(); if (vazia) fechar(); else setComeco(false); } return; }
+    if (comeco) { if (e.key === 'Escape') { usa(); if (vazia) fechar(); else voltarACasa(true); } return; }
     if (ctrl && !soVer && (k === 'z' || k === 'y')) { usa(); if (k === 'y' || e.shiftKey) refazer(); else voltar(); return; }
     // No orçamento a peça escolhida não está à vista: tecla nenhuma mexe nela.
     const s = aba === 'orcamento' || soVer ? null : sel, a = acharPeca(casa, s);
@@ -395,7 +400,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
             {comPlanta && <button className={`mais ver${cam ? ' on' : ''}`} aria-label="Mostrar" title="O que aparece na planta" aria-expanded={cam} onClick={() => setCam((v) => !v)}><Icon name="camadas" size={13} /><span>Mostrar</span></button>}
             {comPlanta && cam && <div className="cs-camadas">{([['moveis', 'Móveis'], ['nomes', 'Nomes'], ['cotas', 'Cotas'], ['estrutura', 'Pilares e vigas'], ['telhado', 'Telhado'], ['abaixo', 'Pavimento de baixo']] as const).map(([k, t]) => <button key={k} className={`sp-tg${mostra[k] ? ' on' : ''}`} role="switch" aria-checked={!!mostra[k]} onClick={() => setMostra((m) => ({ ...m, [k]: !m[k] }))}><i />{t}</button>)}<button className={`sp-tg${mapa ? ' on' : ''}`} role="switch" aria-checked={mapa} onClick={() => setMapa((v) => !v)}><i />Mapa de custo</button></div>}
           </div>}
-          {comeco && <Comeco atual={casa} doQuadro={quadro} onEscolha={comecar} onVolta={vazia ? undefined : () => setComeco(false)} />}
+          {comeco && <Comeco atual={casa} doQuadro={quadro} onEscolha={comecar} onVolta={vazia ? undefined : (e) => voltarACasa(!e.detail)} />}
         </main>
         {!comeco && aba !== 'orcamento' && <aside className="cs-painel" aria-label="Custo e medidas">
           <button className="cs-puxa" aria-expanded={painel} onClick={() => setPainel((v) => !v)}><span>Total da obra</span><b>{money(casa, oV.total, 0)}</b>{diferenca}<Icon name="chev-d" size={15} /></button>
