@@ -256,7 +256,7 @@ export function ReguaM2({ casa }: { casa: Casa }) {
   );
 }
 
-export function PainelResumo({ casa, ni, diferenca, soVer, onCasa, onAviso, onEtapa, onOrcamento, onTelhadoTodo }: { casa: Casa; ni: number; /** quanto a última mudança somou ou tirou */ diferenca?: ReactNode; soVer?: boolean; onCasa: (c: Casa) => void; onAviso: (a: AvisoCasa) => void; onEtapa: (e: Etapa) => void; onOrcamento: () => void; onTelhadoTodo: (tipo: TipoTelhado) => void }) {
+export function PainelResumo({ casa, ni, diferenca, soVer, onCasa, onAviso, onEtapa, onOrcamento, onTelhadoTodo, onTirar }: { casa: Casa; ni: number; /** quanto a última mudança somou ou tirou */ diferenca?: ReactNode; soVer?: boolean; onCasa: (c: Casa) => void; onAviso: (a: AvisoCasa) => void; onEtapa: (e: Etapa) => void; onOrcamento: () => void; onTelhadoTodo: (tipo: TipoTelhado) => void; /** só no celular: no computador, o Tirar fica no menu de pavimentos */ onTirar?: () => void }) {
   const o = orcar(casa), ar = areasDaCasa(casa), avisos = useMemo(() => avisosDaCasa(casa), [casa]), n = casa.niveis[ni], cima = casa.niveis[ni + 1], coberto = useMemo(() => !!cima && !n.telhados.length && n.paredes.length > 0 && !semTeto(n, cima).length, [n, cima]), $ = (v: number) => money(casa, v, 0);
   const set = (p: Partial<Casa>) => onCasa({ ...casa, ...p }), setN = (p: Partial<Nivel>) => set({ niveis: casa.niveis.map((x, i) => (i === ni ? { ...x, ...p } : x)) });
   return (
@@ -273,7 +273,7 @@ export function PainelResumo({ casa, ni, diferenca, soVer, onCasa, onAviso, onEt
         <Numero label="Margem" un="%" casas={1} passo={1} valor={casa.margin} max={200} dica="Folga para imprevistos ou lucro" onChange={(margin) => set({ margin })} />
         <div className="cs-ligas"><Liga on={casa.labor} t="Mão de obra" onChange={(labor) => set({ labor })} />{([['eletrica', 'Elétrica'], ['hidraulica', 'Hidráulica'], ['pintura', 'Pintura'], ['moveis', 'Móveis']] as const).map(([k, t]) => <Liga key={k} on={casa.incl[k]} t={t} onChange={(v) => set({ incl: { ...casa.incl, [k]: v } })} />)}</div>
       </Grupo>
-      <Grupo t={`Pavimento: ${n.nome}`}>
+      <Grupo t={`Pavimento: ${n.nome}`} acao={onTirar && <button className="btn g sm cs-tira" aria-label={`Tirar ${n.nome}`} onClick={onTirar}>Tirar</button>}>
         <Texto label="Nome" valor={n.nome} onChange={(nome) => setN({ nome })} />
         <Numero label="Pé-direito" un="m" valor={n.h} min={2.2} max={8} dica="Do piso ao teto" onChange={(h) => setN({ h })} />
         <Lista label="Laje de cima" valor={n.laje} opcoes={ops<Laje>(LAJES)} onChange={(laje) => setN({ laje, lajeAuto: undefined })} />

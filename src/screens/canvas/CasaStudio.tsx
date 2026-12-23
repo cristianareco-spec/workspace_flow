@@ -339,6 +339,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   const lerPrecos = async (f: File) => { const t = await f.text(), c = atual.current, r = lerPrecosCSV(t, c); if (r.mudou) aplicar({ ...c, prices: r.prices }, c); setDica(r.mudou ? `${r.mudou} ${r.mudou === 1 ? 'preço trocado' : 'preços trocados'}.` : r.lidos ? 'Nenhum preço diferente nesse arquivo.' : 'Este arquivo não é a tabela. Baixe em Tabela de preços, mude, salve como CSV e traga de volta.'); };
   const cotacao = async () => { try { const r = await fetchRates(), c = atual.current; aplicar({ ...c, rates: { ...c.rates, ...r }, ratesAt: Date.now() }, c); setDica('Cotação do dia aplicada.'); } catch (e) { setDica(`${fraseDoErro(e, 'buscar a cotação')} Ou digite o valor à mão.`); } };
 
+  const tirarNivel = !soVer && casa.niveis.length > 1 && ni === casa.niveis.length - 1 ? () => { aplicar(removerPavimento(casa)); setNi(ni - 1); setSel(null); say(`${n.nome} saiu. Desfazer traz de volta.`); } : undefined;
   const F = FERRAMENTAS.find((f) => f.id === ferr)!, comPlanta = aba === 'planta' || aba === 'lado', com3d = aba === '3d' || aba === 'lado', ar = areasDaCasa(viva);
   const abas: [AbaCasa, string, 'comodo' | 'cube' | 'camadas' | 'list'][] = [['planta', 'Planta', 'comodo'], ['3d', '3D', 'cube'], ...(estreito ? [] : [['lado', 'Lado a lado', 'camadas'] as [AbaCasa, string, 'camadas']]), ['orcamento', 'Orçamento', 'list']];
   return (
@@ -390,7 +391,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
           {aba !== 'orcamento' && <div className={`cs-niveis${casa.niveis.length > 1 ? ' varios' : ''}`} role="group" aria-label="Pavimentos">
             {[...casa.niveis].map((x, i) => ({ x, i })).reverse().map(({ x, i }) => <button key={x.id} className={i === ni ? 'on' : ''} aria-pressed={i === ni} onClick={() => { setNi(i); setSel(null); }}>{x.nome}</button>)}
             {!soVer && !vazia && casa.niveis.length < 6 && <button className="mais" title="Novo pavimento em cima" aria-label="Pavimento" onClick={() => { const k = casa.niveis.length; aplicar(novoPavimento(casa)); setNi(k); setSel(null); }}><Icon name="plus" size={13} /><span>Pavimento</span></button>}
-            {!soVer && casa.niveis.length > 1 && ni === casa.niveis.length - 1 && <button className="mais" title={`Tirar ${n.nome}`} aria-label={`Tirar ${n.nome}`} onClick={() => { aplicar(removerPavimento(casa)); setNi(ni - 1); setSel(null); say(`${n.nome} saiu. Desfazer traz de volta.`); }}><Icon name="trash" size={13} /><span>Tirar</span></button>}
+            {tirarNivel && <button className="mais tirar" title={`Tirar ${n.nome}`} aria-label={`Tirar ${n.nome}`} onClick={tirarNivel}><Icon name="trash" size={13} /><span>Tirar</span></button>}
             {comPlanta && <button className={`mais ver${cam ? ' on' : ''}`} aria-label="Mostrar" title="O que aparece na planta" aria-expanded={cam} onClick={() => setCam((v) => !v)}><Icon name="camadas" size={13} /><span>Mostrar</span></button>}
             {comPlanta && cam && <div className="cs-camadas">{([['moveis', 'Móveis'], ['nomes', 'Nomes'], ['cotas', 'Cotas'], ['estrutura', 'Pilares e vigas'], ['telhado', 'Telhado'], ['abaixo', 'Pavimento de baixo']] as const).map(([k, t]) => <button key={k} className={`sp-tg${mostra[k] ? ' on' : ''}`} role="switch" aria-checked={!!mostra[k]} onClick={() => setMostra((m) => ({ ...m, [k]: !m[k] }))}><i />{t}</button>)}<button className={`sp-tg${mapa ? ' on' : ''}`} role="switch" aria-checked={mapa} onClick={() => setMapa((v) => !v)}><i />Mapa de custo</button></div>}
           </div>}
@@ -402,7 +403,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
           <div className="cs-painel-c" ref={rolagem}>
             {soVer && sel && <button className="btn g sm cs-volta" onClick={() => setSel(null)}><Icon name="chev-l" size={14} />Voltar ao resumo</button>}
             <fieldset className="cs-trava" disabled={soVer}>{catalogo ? <Catalogo casa={casa} ni={ni} ferr={ferr} op={op} onOp={setOp} onPegar={pegar} onPronto={(t) => { if (!levou.current) comPronto(t); }} onCasa={aplicar} /> : sel ? <PainelPeca casa={viva} id={sel} onCasa={aplicar} onApagar={apagar} onSel={escolher} onDuplicar={duplicar} onGirar={girar} onTelhadoTodo={(t) => { const a = acharPeca(casa, t.id); telhadoTodo(t, a?.ni); }} />
-              : <PainelResumo casa={viva} ni={ni} diferenca={diferenca} soVer={soVer} onCasa={aplicar} onAviso={resolver} onEtapa={(e) => { setFoco(e); mudaAba('orcamento'); }} onOrcamento={() => mudaAba('orcamento')} onTelhadoTodo={(tipo) => telhadoTodo({ tipo })} />}</fieldset>
+              : <PainelResumo casa={viva} ni={ni} diferenca={diferenca} soVer={soVer} onCasa={aplicar} onAviso={resolver} onEtapa={(e) => { setFoco(e); mudaAba('orcamento'); }} onOrcamento={() => mudaAba('orcamento')} onTelhadoTodo={(tipo) => telhadoTodo({ tipo })} onTirar={tirarNivel} />}</fieldset>
             {!soVer && !sel && !catalogo && !vazia && <button className="btn sm cs-trocar" onClick={() => setComeco(true)}>Começar de outro modelo</button>}
           </div>
         </aside>}

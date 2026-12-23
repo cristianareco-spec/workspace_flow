@@ -205,6 +205,7 @@
 
 /* Imagem redimensionável */
 .image.sized { display: flex; flex-direction: column; }
+.image .hd { pointer-events: none; } /* o quadradinho é só o desenho: por baixo está a alça que estica */
 .image.sized > div { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .image.sized .thumb { flex: 1; height: auto; }
 

@@ -231,13 +231,18 @@ export function copiarComodo(n: Nivel, id: string): { n: Nivel; id: string } | n
   return { n: { ...m, comodos: m.comodos.map((c) => { if (!meus.has(c.id)) return c; const nome = proximoNome(c.nome, nomes); nomes.add(nome); return { ...c, nome }; }) }, id: eu };
 }
 const linhas = (ws: Iterable<Parede>, k: 0 | 1) => [...new Set([...ws].filter((w) => Math.abs(w.a[k] - w.b[k]) < 1e-3 && compDe(w) > 0.3).map((w) => w.a[k]))];
-/** Encaixe do cômodo que anda: volta ao lugar, alinha com a parede de outro ou vai de 5 em 5 cm. */
-const encaixa = (q: Pega, fica: Parede[], d: Pt, raio: number, volta: boolean) => ([0, 1] as const).map((k) => {
-  let r = Math.round(d[k] * 20) / 20, m = raio;
-  if (volta && Math.abs(d[k]) < m) { m = Math.abs(d[k]); r = 0; }
-  for (const a of linhas(q.anel.keys(), k)) for (const b of linhas(fica, k)) if (Math.abs(b - a - d[k]) < m) { m = Math.abs(b - a - d[k]); r = r3(b - a); }
-  return r;
-}) as Pt;
+/** Encaixe do cômodo que anda: volta ao lugar, encosta na parede de outro, alinha com ela ou vai de 5 em 5 cm. Encostar ganha de alinhar: alinhado a um palmo da casa, ele deixaria uma fresta. */
+const encaixa = (q: Pega, fica: Parede[], d: Pt, raio: number, volta: boolean) => {
+  const b = caixa(q), ini: Pt = [b.x0, b.y0], fim: Pt = [b.x1, b.y1];
+  return ([0, 1] as const).map((k) => {
+    const o = k ? 0 : 1, defronte = fica.filter((w) => Math.min(Math.max(w.a[o], w.b[o]), fim[o] + d[o]) - Math.max(Math.min(w.a[o], w.b[o]), ini[o] + d[o]) > 0.3);
+    let r = Math.round(d[k] * 20) / 20, m = raio;
+    const puxa = (meus: number[], outros: number[]) => { let sim = false; for (const x of meus) for (const y of outros) if (Math.abs(y - x - d[k]) < m) { m = Math.abs(y - x - d[k]); r = r3(y - x); sim = true; } return sim; };
+    if (volta && Math.abs(d[k]) < m) { m = Math.abs(d[k]); r = 0; }
+    if (!puxa([ini[k], fim[k]], linhas(defronte, k))) puxa(linhas(q.anel.keys(), k), linhas(fica, k));
+    return r;
+  }) as Pt;
+};
 /** O lugar pedido, se estiver livre; senão, o livre mais perto encostado numa parede, sem o cômodo sair de debaixo da mão. */
 function pousoPerto(q: Pega, base: Nivel, d: Pt): Pt | null {
   if (cabe(q, base, leva(d))) return d;

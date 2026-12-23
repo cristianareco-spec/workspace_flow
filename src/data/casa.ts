@@ -649,7 +649,8 @@ export function abrirTrecho(n: Nivel, a: Pt, b: Pt): Nivel {
     const partes = ([[0, x0, false], [x0, x1, true], [x1, C, false]] as [number, number, boolean][]).filter(([i, j]) => j - i > 0.01), dona = partes.find((q) => !q[2]) ?? partes[0];
     const novas = partes.map((q) => ({ i: q[0], j: q[1], livre: q[2], p: { ...(q[2] ? { tipo: 'aberto' as const } : p), id: q === dona ? p.id : novoId('p'), a: q[0] ? ponto1(mais(p.a, v, q[0])) : p.a, b: q[1] < C ? ponto1(mais(p.a, v, q[1])) : p.b } }));
     paredes.push(...novas.map((q) => q.p)); mudou = true;
-    aberturas = aberturas.flatMap((o) => { if (o.parede !== p.id) return [o]; const q = novas.find((k) => o.pos >= k.i && o.pos <= k.j); return q && !q.livre ? [{ ...o, parede: q.p.id, pos: o.pos - q.i }] : []; });
+    // Na parte que guarda o nome, quem conta a abertura a partir do começo novo é `seguirParede`, dentro de `fechar`.
+    aberturas = aberturas.flatMap((o) => { if (o.parede !== p.id) return [o]; const q = novas.find((k) => o.pos >= k.i && o.pos <= k.j); return q && !q.livre ? [q.p.id === p.id ? o : { ...o, parede: q.p.id, pos: o.pos - q.i }] : []; });
   }
   return mudou ? fechar({ ...n, paredes, aberturas }, n) : n;
 }

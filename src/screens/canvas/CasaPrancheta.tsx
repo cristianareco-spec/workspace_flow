@@ -67,7 +67,7 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   const [sombra, setSombra] = useState<Pt | null>(null); // cômodo passando por um lugar ocupado
   const [cheio, setCheio] = useState<Pt | null>(null); // o mesmo, para cômodo pronto vindo do catálogo
   const c = rasc ?? fora ?? casa, n = c.niveis[ni], raio = 12 / v.k;
-  const [posta, setPosta] = useState<Pt | null>(null); // onde a última porta ou janela entrou: até a mão sair dali, não mostra nem põe outra ao lado
+  const [posta, setPosta] = useState<{ p: Pt; id: string } | null>(null); // a porta ou janela que acabou de entrar: enquanto ela estiver ali e a mão não sair, não mostra nem põe outra ao lado
   const poe = (m: Nivel, tirado?: string) => { if (m !== casa.niveis[ni]) onCasa({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? m : x)) }, tirado); };
 
   useLayoutEffect(() => {
@@ -148,10 +148,10 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
     poe({ ...casa.niveis[ni], telhados: [...casa.niveis[ni].telhados, t] }); onSel(t.id); parar();
   }
   /** Onde o trecho termina: na medida digitada ou, sem ela, no cursor. */
-  function ponta(): Pt | null {
+  function ponta(em = cur): Pt | null {
     if (!ini) return null;
-    const m = lerMedidas(txt), p = cur?.p ?? [ini[0] + 1, ini[1]];
-    if (!m.length) return cur?.p ?? null;
+    const m = lerMedidas(txt), p = em?.p ?? [ini[0] + 1, ini[1]];
+    if (!m.length) return em?.p ?? null;
     if (ferr === 'comodo' || ferr === 'telhado') { const sx = p[0] < ini[0] ? -1 : 1, sy = p[1] < ini[1] ? -1 : 1; if (ferr === 'comodo') return cantoPara(casa.niveis[ni], ini, [sx, sy], m[0], m[1] ?? m[0], op.parede); return [r2(ini[0] + sx * m[0]), r2(ini[1] + sy * (m[1] ?? m[0]))]; }
     const u = dist(ini, p) > 0.01 ? uni(ini, p) : ([1, 0] as Pt); return [r2(ini[0] + u[0] * m[0]), r2(ini[1] + u[1] * m[0])];
   }
@@ -159,6 +159,12 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
     const p = ini && lerMedidas(txt).length ? ponta() : null;
     if (!ini || !p) { onDica('Não entendi a medida. Exemplo: 4,5 ou 4x3.'); return; }
     fechaTraco(ini, p); setTxt('');
+  }
+  /** Fecha o trecho no que está desenhado: com a medida digitada, vale ela, e o cursor só diz o lado. */
+  function fechaEm(q: Encaixe, arrastou = false) {
+    if (!ini) return;
+    const m = lerMedidas(txt).length > 0, p = m ? ponta(q) : q.p; if (!p) return;
+    fechaTraco(ini, p, m ? undefined : q.tipo, arrastou); if (m) setTxt('');
   }
   // Quanto o que está sendo desenhado vai custar, antes de soltar.
   const alem = ini && (ferr === 'comodo' || ferr === 'parede') ? ponta() : null, previa = ini && alem ? [...ini, ...alem].join() : '';
@@ -174,14 +180,14 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   /** O pilar que encostaria numa parede entra nela. O lado comprido corre com a parede, para ele sumir por dentro. */
   const pilarEm = (p: Pt, solto: boolean): Pilar => { const { w, d } = PILARES[op.pilar], cheias = n.paredes.filter((x) => x.tipo !== 'aberto'), rente = solto ? undefined : cheias.map((x) => ({ ...noTrecho(p, x.a, x.b), alcance: (PAREDES[x.tipo].esp + w) / 2 })).filter((x) => x.d < x.alcance).sort((a, b) => a.d - b.d)[0], q = encaixe(rente?.q ?? p, solto).p, ps = cheias.filter((x) => noTrecho(q, x.a, x.b).d < 0.02), deitado = ps.length > 0 && ps.every((x) => Math.abs(x.b[0] - x.a[0]) > Math.abs(x.b[1] - x.a[1])); return { id: '', p: q, ...(deitado ? { w: d, d: w } : { w, d }) }; };
   const modelo = ferr === 'janela' ? op.janela : op.porta, larg = ferr === 'janela' ? JANELAS[op.janela].w : PORTAS[op.porta].w;
-  const naPosta = (p: Pt) => !!posta && dist(p, posta) < Math.max(larg * 0.6, 14 / v.k), alvo = livre && (ferr === 'porta' || ferr === 'janela') && !naPosta(livre) ? paredePara(n, livre, larg, Math.max(0.5, 26 / v.k)) : null;
+  const naPosta = (p: Pt) => !!posta && dist(p, posta.p) < Math.max(larg * 0.6, 14 / v.k) && n.aberturas.some((o) => o.id === posta.id), alvo = livre && (ferr === 'porta' || ferr === 'janela') && !naPosta(livre) ? paredePara(n, livre, larg, Math.max(0.5, 26 / v.k)) : null;
 
   /** Mostra embaixo do ponteiro o que a ferramenta vai fazer ali. */
-  const mira = (p: Pt, solto: boolean) => { setLivre(p); if (tracando) setCur(encaixe(p, solto)); };
+  const mira = (p: Pt, solto: boolean) => { setLivre(p); if (posta && !naPosta(p)) setPosta(null); if (tracando) setCur(encaixe(p, solto)); };
   /** A ferramenta age no ponto: fecha o trecho aberto ou põe a peça. */
   function age(p: Pt, solto: boolean, id: string | null) {
     if (!tracando) { colocar(p, solto, id); return; }
-    const q = encaixe(p, solto); setCur(q); if (ini) fechaTraco(ini, q.p, q.tipo);
+    const q = encaixe(p, solto); setCur(q); fechaEm(q);
   }
   function pinca() { const [a, b] = [...dedos.current.values()]; gesto.current = { t: 'pinca', d: dist(a, b), c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v }; }
   /** O dedo quase nunca cai no meio da parede: até 16 px dela, puxar estica. Em cômodo apertado a faixa encolhe, para sobrar por onde levar a tela. */
@@ -223,7 +229,7 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
       if (naPosta(p)) return; // o segundo clique de um duplo clique
       const a = paredePara(n, p, larg, Math.max(0.5, 26 / v.k));
       if (!a) { onDica(n.paredes.length ? 'Aqui não cabe. Escolha um trecho livre de parede.' : 'Desenhe as paredes primeiro.'); return; }
-      const o = comGiro(casa.niveis[ni], novaAbertura(a.q.id, a.pos, modelo)); poe({ ...casa.niveis[ni], aberturas: [...casa.niveis[ni].aberturas, o] }); onSel(o.id); setPosta(p); return;
+      const o = comGiro(casa.niveis[ni], novaAbertura(a.q.id, a.pos, modelo)); poe({ ...casa.niveis[ni], aberturas: [...casa.niveis[ni].aberturas, o] }); onSel(o.id); setPosta({ p, id: o.id }); return;
     }
     if (ferr === 'pilar') { const o = { ...pilarEm(p, solto), id: novoId('c') }; poe({ ...casa.niveis[ni], pilares: [...casa.niveis[ni].pilares, o] }); onSel(o.id); return; }
     if (ferr === 'escada') { const o = { ...escadaEm(p), id: novoId('e') }; poe({ ...casa.niveis[ni], escadas: [...casa.niveis[ni].escadas, o] }); onSel(o.id); return; }
@@ -262,7 +268,7 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
     const p = mundo(e), t = tela(e), solto = e.shiftKey;
     gesto.current = null;
     if (g.t === 'pan') { if (!g.andou && g.sel !== undefined) onSel(g.sel); return; }
-    if (g.t === 'traco') { if (ini && Math.hypot(t[0] - g.x, t[1] - g.y) > 10) { const q = encaixe(p, solto); fechaTraco(ini, q.p, q.tipo, true); } return; }
+    if (g.t === 'traco') { if (Math.hypot(t[0] - g.x, t[1] - g.y) > 10) fechaEm(encaixe(p, solto), true); return; }
     if (g.t === 'toque') { if (ferr === 'apagar' ? !g.andou : dentro(e)) age(p, solto, g.id); return; }
     if (!g.andou) { onSel(g.sel === undefined ? g.id : g.sel); return; }
     // A casa mudou por fora durante o gesto (a IA, outra pessoa): refaz o movimento sobre a de agora.
@@ -357,7 +363,7 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
           </g>
         </g>
       </svg>
-      {balao && <div className={`cs-balao${txt ? ' txt' : ''}`} style={{ left: Math.min(tam.w - 90, Math.max(90, bx)), top: by > 60 ? by - 40 : by + 18 }} aria-hidden="true">{balao}</div>}
+      {balao && <div className={`cs-balao${txt ? ' txt' : ''}`} style={{ left: Math.min(tam.w - 90, Math.max(90, bx)), top: Math.min(tam.h - 84, by > 60 ? by - 40 : Math.max(60, by + 18)) }} aria-hidden="true">{balao}</div>}
       {arrasta && <div className="cs-balao txt" style={{ left: Math.min(tam.w - 90, Math.max(90, arrasta[0])), top: arrasta[1] > 70 ? arrasta[1] - 46 : arrasta[1] + 24 }}>{sombra || cheio ? 'Lugar ocupado' : delta}</div>}
       {ferr === 'comodo' && !ini && !livre && !rasc && !n.paredes.length && <Convite />}
       <div className="cs-zoom" role="group" aria-label="Zoom">
