@@ -3,20 +3,20 @@
  * arrasta qualquer peça e aceita a medida digitada. Mouse, caneta e toque usam os mesmos gestos, com uma diferença:
  * no toque a ferramenta age quando o dedo sobe, para o zoom com dois dedos nunca pôr nem tirar peça.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as PE, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PE, type RefObject } from 'react';
 import {
   acompanhar, acharPeca, alturaDaEscada, ambientes, apagarPeca, caixaDaEscada, centroAbertura, comGiro, compDe, dist, encostar, escadaMedidas, espDe, grudar, inserirParede, inserirRetangulo, JANELAS, limites, MOVEIS, moverCanto, moverParede, moverPonto, mudarPeca, novaAbertura, novoId, noTrecho, PAREDES, PORTAS, posicaoLivre, TELHAS,
   type Abertura, type Casa, type Encaixe, type Escada, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Parede, type Pilar, type Pt, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado,
 } from '../../data/casa';
 import { Icon } from '../../components/ui';
 import type { IconName } from '../../components/icons';
-import { apagarComodo, encaixeDoComodo, moverComodo, porPronto, PRONTOS, type Pronto } from '../../data/casaComodo';
+import { apagarComodo, avisoDeJuncao, cantoPara, encaixeDoComodo, medidaAoDesenhar, moverComodo, porPronto, PRONTOS, type Pronto } from '../../data/casaComodo';
 import { cantoDaAlca, Cota, DesenhoPlanta, m2, metros, SimboloAbertura, type Mostra } from './CasaPlanta';
 
 export type Ferramenta = 'sel' | 'parede' | 'comodo' | 'porta' | 'janela' | 'pilar' | 'escada' | 'movel' | 'telhado' | 'medir' | 'apagar';
 export const FERRAMENTAS: { id: Ferramenta; t: string; tecla: string; icon: IconName; dica: string }[] = [
   { id: 'sel', t: 'Selecionar', tecla: 'V', icon: 'cursor', dica: 'Clique numa peça para ver o custo. Arraste para mover. Shift entorta o canto.' },
-  { id: 'comodo', t: 'Cômodo', tecla: 'C', icon: 'comodo', dica: 'Clique em dois cantos. Pode digitar a medida: 4x3 e Enter.' },
+  { id: 'comodo', t: 'Cômodo', tecla: 'C', icon: 'comodo', dica: 'Clique em dois cantos. Pode digitar a medida por dentro: 4x3 e Enter.' },
   { id: 'parede', t: 'Parede', tecla: 'P', icon: 'parede', dica: 'Clique ponto a ponto. Digite o comprimento e Enter. Esc termina.' },
   { id: 'porta', t: 'Porta', tecla: 'O', icon: 'porta', dica: 'Passe sobre uma parede e clique.' },
   { id: 'janela', t: 'Janela', tecla: 'J', icon: 'janela', dica: 'Passe sobre uma parede e clique.' },
@@ -70,7 +70,7 @@ const lerMedidas = (t: string) => { const m = t.replace(/,/g, '.').split('x').ma
 export const OCUPADO = 'Esse lugar está ocupado. Solte fora da casa ou dentro de um cômodo maior.';
 const TOQUE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 /** A dica fala do gesto que a pessoa tem na mão: toque no celular, clique no computador. */
-export const dicaDe = (d: string) => (!TOQUE ? d : d.replace('Passe sobre uma parede e clique.', 'Toque numa parede.').replace(/^Arraste (.+), ou escolha e clique na planta/, 'Escolha e toque na planta, ou segure e arraste $1').replace('ou arraste', 'ou segure e arraste').replace(/Clique/g, 'Toque').replace(/clique/g, 'toque').replace(/ (Pode digitar a medida: 4x3 e Enter|Digite o comprimento e Enter\. Esc termina|R gira|Shift entorta o canto)\./g, ''));
+export const dicaDe = (d: string) => (!TOQUE ? d : d.replace('Passe sobre uma parede e clique.', 'Toque numa parede.').replace(/^Arraste (.+), ou escolha e clique na planta/, 'Escolha e toque na planta, ou segure e arraste $1').replace('ou arraste', 'ou segure e arraste').replace(/Clique/g, 'Toque').replace(/clique/g, 'toque').replace(/ (Pode digitar a medida por dentro: 4x3 e Enter|Digite o comprimento e Enter\. Esc termina|R gira|Shift entorta o canto)\./g, ''));
 type Ponto = { clientX: number; clientY: number };
 export type ControlePrancheta = { /** peça vinda do catálogo passando por cima da planta */ passar: (e: Ponto) => void; /** diz se um cômodo pronto entrou na planta */ soltar: (e: Ponto) => boolean; tecla: (e: KeyboardEvent) => boolean; enquadrar: () => void; svg: () => SVGSVGElement | null };
 export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, controle, delta, soVer = false, onSel, onCasa, onRascunho, onDica }: {
@@ -169,7 +169,7 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
     if (!ini) return null;
     const m = lerMedidas(txt), p = cur?.p ?? [ini[0] + 1, ini[1]];
     if (!m.length) return cur?.p ?? null;
-    if (ferr === 'comodo' || ferr === 'telhado') { const sx = p[0] < ini[0] ? -1 : 1, sy = p[1] < ini[1] ? -1 : 1; return [r2(ini[0] + sx * m[0]), r2(ini[1] + sy * (m[1] ?? m[0]))]; }
+    if (ferr === 'comodo' || ferr === 'telhado') { const sx = p[0] < ini[0] ? -1 : 1, sy = p[1] < ini[1] ? -1 : 1; if (ferr === 'comodo') return cantoPara(casa.niveis[ni], ini, [sx, sy], m[0], m[1] ?? m[0], op.parede); return [r2(ini[0] + sx * m[0]), r2(ini[1] + sy * (m[1] ?? m[0]))]; }
     const u = dist(ini, p) > 0.01 ? uni(ini, p) : ([1, 0] as Pt); return [r2(ini[0] + u[0] * m[0]), r2(ini[1] + u[1] * m[0])];
   }
   function digitado() {
@@ -179,12 +179,12 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
   }
   // Quanto o que está sendo desenhado vai custar, antes de soltar.
   const alem = ini && (ferr === 'comodo' || ferr === 'parede') ? ponta() : null, previa = ini && alem ? [...ini, ...alem].join() : '';
+  const feito = useMemo(() => { const b = casa.niveis[ni]; return !previa || !ini || !alem || dist(ini, alem) < 0.05 ? b : ferr === 'comodo' ? inserirRetangulo(b, ini, alem, op.parede) : inserirParede(b, ini, alem, op.parede); }, [previa, casa, ferr, op.parede]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!previa || !ini || !alem) return;
-    const b = casa.niveis[ni], m = dist(ini, alem) < 0.05 ? b : ferr === 'comodo' ? inserirRetangulo(b, ini, alem, op.parede) : inserirParede(b, ini, alem, op.parede);
-    onRascunho(m === b ? null : troca(casa, ni, m));
+    if (!previa) return;
+    onRascunho(feito === casa.niveis[ni] ? null : troca(casa, ni, feito));
     return () => onRascunho(null);
-  }, [previa, casa]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [feito, previa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const movelEm = (p: Pt, solto: boolean): Movel => { const t = MOVEIS[op.movel], e = solto || SOLTOS.includes(op.movel) ? null : encostar(n, p, t.w, t.d), usa = e && dist(e.p, p) < 0.5; return { id: '', tipo: op.movel, w: t.w, d: t.d, p: usa ? e.p : [r05(p[0]), r05(p[1])], rot: usa ? e.rot : giro }; };
   const escadaEm = (p: Pt): Escada => { const e: Escada = { id: '', p, w: 0.9, tipo: op.escada, rot: giro }; return { ...e, p: colar(p, caixaDaEscada(e, alturaDaEscada(casa, ni)), n.paredes) }; };
@@ -235,7 +235,7 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
     if (ferr === 'pilar') { const o: Pilar = { id: novoId('c'), p: encaixe(p, solto).p, w: 0.14, d: 0.26 }; poe({ ...casa.niveis[ni], pilares: [...casa.niveis[ni].pilares, o] }); onSel(o.id); return; }
     if (ferr === 'escada') { const o = { ...escadaEm(p), id: novoId('e') }; poe({ ...casa.niveis[ni], escadas: [...casa.niveis[ni].escadas, o] }); onSel(o.id); return; }
     if (ferr === 'movel') { const o = { ...movelEm(p, solto), id: novoId('m') }; poe({ ...casa.niveis[ni], moveis: [...casa.niveis[ni].moveis, o] }); onSel(o.id); return; }
-    if (ferr === 'apagar') { const a = acharPeca(casa, id); if (!a) return; poe(a.lista === 'comodos' ? apagarComodo(casa.niveis[ni], id!) : apagarPeca(casa.niveis[ni], id!)); onSel(null); }
+    if (ferr === 'apagar') { const a = acharPeca(casa, id); if (!a) return; const b = casa.niveis[ni], m = a.lista === 'comodos' ? apagarComodo(b, id!) : apagarPeca(b, id!), diz = a.lista === 'paredes' && avisoDeJuncao(b, m); poe(m); onSel(null); if (diz) onDica(diz); }
   }
   /**
    * A casa `base` com a peça do gesto levada até `p`, ou null se ali ela não cabe. O lugar de onde ela saiu também
@@ -372,7 +372,9 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
   const alca = sc && !rasc && !sombra ? cantoDaAlca(sc.poly) : null;
   const passo = v.k >= 70 ? 0.5 : v.k >= 18 ? 1 : 5, g1 = passo * v.k, R = (TOQUE ? 12 : 6) / v.k, puxa = ferr === 'sel' && !soVer;
   const fim = cur?.p, ret = ini && fim && (ferr === 'comodo' || ferr === 'telhado') ? { x: Math.min(ini[0], fim[0]), y: Math.min(ini[1], fim[1]), w: Math.abs(ini[0] - fim[0]), d: Math.abs(ini[1] - fim[1]) } : null;
-  const balao = ini && fim ? (txt ? txt.replace('x', ' × ') + ' m' : ret ? `${metros(ret.w)} × ${metros(ret.d)} m · ${m2(ret.w * ret.d)} m²` : `${metros(dist(ini, fim))} m`) + (previa && delta ? ` · ${delta}` : '') : null;
+  // O balão diz a medida por dentro, a mesma do painel e dos cômodos prontos.
+  const medido = ret && ferr === 'comodo' ? medidaAoDesenhar(casa.niveis[ni], ini!, fim!, op.parede, feito) ?? ((e) => ({ w: Math.max(0, ret.w - e), d: Math.max(0, ret.d - e), area: Math.max(0, ret.w - e) * Math.max(0, ret.d - e) }))(PAREDES[op.parede].esp) : ret && { ...ret, area: ret.w * ret.d };
+  const balao = ini && fim ? (txt ? txt.replace('x', ' × ') + ' m' : medido ? `${metros(medido.w)} × ${metros(medido.d)} m · ${m2(medido.area)} m²` : `${metros(dist(ini, fim))} m`) + (previa && delta ? ` · ${delta}` : '') : null;
   const arrasta = (sombra || cheio || (rasc && delta)) && livre ? [livre[0] * v.k + v.x, livre[1] * v.k + v.y] : null;
   const [bx, by] = fim && !arrasta ? [fim[0] * v.k + v.x, fim[1] * v.k + v.y] : [0, 0];
   const fantMovel = livre && ferr === 'movel' ? movelEm(livre, false) : null, fantEsc = livre && ferr === 'escada' ? escadaEm(livre) : null, mEsc = fantEsc ? escadaMedidas(fantEsc, alturaDaEscada(casa, ni)) : null;

@@ -8,7 +8,7 @@ import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { money, CURRENCIES, type BudgetExtra, type Currency } from '../../data/build';
 import {
-  ACABAMENTOS, acompanhar, acharPeca, alturaDaEscada, alturaTelhado, ambientes, areaTelhado, areasDaCasa, compDe, escadaMedidas, FORROS, FUNDACOES, JANELAS, LAJES, medirParede, MOVEIS, mudarPeca, PADROES, PAREDES, PISOS, PORTAS, REGIOES, semTeto, TELHADOS, TELHAS, USOS, usoDe,
+  ACABAMENTOS, acompanhar, acharPeca, alturaDaEscada, alturaTelhado, ambientes, areaTelhado, areasDaCasa, comLaje, compDe, comNome, comUso, contornoAcima, escadaMedidas, FORROS, FUNDACOES, JANELAS, LAJES, loteDaCasa, medirParede, MOVEIS, mudarPeca, PADROES, PAREDES, PISOS, PORTAS, REGIOES, semTeto, TELHADOS, TELHAS, USOS,
   type Abertura, type Acabamento, type Casa, type Comodo, type Escada, type Forro, type Fundacao, type Laje, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pilar, type Piso, type Regiao, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado, type Uso, type Viga,
 } from '../../data/casa';
 import { apagarComodo, medidaLivre, medirComodo, porPronto, PRONTOS, type Pronto } from '../../data/casaComodo';
@@ -77,7 +77,6 @@ export function nomeDaPeca(casa: Casa, id: string): { t: string; s: string } {
 const CORES = ['', '#F0ECE4', '#D8CFC0', '#C9D3C4', '#BFCCD6', '#D9A98C', '#A9614A', '#5C636B'];
 
 /** Acabamento que cada uso costuma levar. */
-const doUso = (uso: Uso) => ({ uso, piso: USOS[uso].piso, parede: uso === 'banheiro' ? 'azulejo' : uso === 'cozinha' || uso === 'servico' ? 'meia' : 'pintura' });
 /** Quanto a obra muda sem este cômodo: as paredes só dele, o piso, o teto, a luz e o que mais vai junto. */
 function SemEle({ casa, id }: { casa: Casa; id: string }) {
   const adiada = useDeferredValue(casa), v = useMemo(() => { const a = acharPeca(adiada, id); return a?.lista === 'comodos' ? orcar(adiada).total - orcar(acompanhar(adiada, { ...adiada, niveis: adiada.niveis.map((x, i) => (i === a.ni ? apagarComodo(x, id) : x)) })).total : 0; }, [adiada, id]);
@@ -115,9 +114,9 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onGi
     } else if (a.lista === 'comodos') {
       const c = a.peca as Comodo, f = ambientes(n).find((x) => x.c.id === id)?.f, L = f && medidaLivre(f);
       campos = <>
-        <Texto label="Nome" valor={c.nome} onChange={(v) => { const u = usoDe(v); muda({ nome: v, ...(c.uso === 'outro' && u !== 'outro' ? doUso(u) : {}) }); }} />
+        <Texto label="Nome" valor={c.nome} onChange={(v) => muda(comNome(c, v))} />
         {L && <><Numero label="Largura por dentro" un="m" valor={L.w} min={0.6} max={40} onChange={(w) => nivel(medirComodo(n, id, { w }), a.ni)} /><Numero label="Fundo por dentro" un="m" valor={L.d} min={0.6} max={40} onChange={(d) => nivel(medirComodo(n, id, { d }), a.ni)} /></>}
-        <Lista label="Uso" valor={c.uso} opcoes={ops<Uso>(USOS)} onChange={(uso) => muda(doUso(uso))} />
+        <Lista label="Uso" valor={c.uso} opcoes={ops<Uso>(USOS)} onChange={(uso) => muda(comUso(c, uso))} />
         <Lista label="Piso" valor={c.piso} opcoes={ops<Piso>(PISOS)} onChange={(v) => muda({ piso: v })} />
         <Lista label="Paredes" valor={c.parede} opcoes={ops<Acabamento>(ACABAMENTOS)} onChange={(v) => muda({ parede: v })} />
         {/* Teto de laje só onde há laje; sem ela, a conta usa gesso. */}<Lista label="Teto" valor={n.laje === 'nenhuma' && c.forro === 'laje' ? 'auto' : c.forro} opcoes={ops<Forro>(FORROS).filter((x) => x.value !== 'laje' || n.laje !== 'nenhuma')} onChange={(v) => muda({ forro: v })} />
@@ -130,9 +129,9 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onGi
       const e = a.peca as Escada, m = escadaMedidas(e, alturaDaEscada(casa, a.ni));
       campos = <><Lista label="Formato" valor={e.tipo} opcoes={[{ value: 'reta', label: 'Reta' }, { value: 'U', label: 'Em U, com patamar' }]} onChange={(tipo) => muda({ tipo })} /><Numero label="Largura" un="m" valor={e.w} min={0.6} max={3} onChange={(w) => muda({ w })} /><div className="cs-linha"><button className="btn sm" onClick={() => muda({ rot: (e.rot + 90) % 360 })}><Icon name="girar" size={13} />Girar</button></div></>;
       dados = [`${m.degraus} degraus de ${m2(m.espelho * 100)} cm, piso de ${m2(m.piso * 100)} cm. Ocupa ${metros(m.larg)} × ${metros(m.comp)} m.`];
-    } else if (a.lista === 'moveis') { const m = a.peca as Movel; campos = <><Lista label="Móvel" valor={m.tipo} opcoes={ops<TipoMovel>(MOVEIS)} onChange={(tipo) => muda({ tipo, w: MOVEIS[tipo].w, d: MOVEIS[tipo].d })} /><Numero label="Largura" un="m" valor={m.w} min={0.2} max={20} onChange={(w) => muda({ w })} /><Numero label="Fundo" un="m" valor={m.d} min={0.2} max={30} onChange={(d) => muda({ d })} /><div className="cs-linha"><button className="btn sm" onClick={() => muda({ rot: (m.rot + 90) % 360 })}><Icon name="girar" size={13} />Girar</button>{duplica}</div></>; if (custo.total === 0) dados = [naHidraulica(m.tipo) ? 'O custo já está na hidráulica do cômodo.' : m.tipo === 'carro' ? 'Serve para conferir a vaga. Não entra no orçamento.' : 'Os móveis estão fora do orçamento. Ligue em Obra, no resumo.']; }
+    } else if (a.lista === 'moveis') { const m = a.peca as Movel; campos = <><Lista label="Móvel" valor={m.tipo} opcoes={ops<TipoMovel>(MOVEIS)} onChange={(tipo) => muda({ tipo, w: MOVEIS[tipo].w, d: MOVEIS[tipo].d })} /><Numero label="Largura" un="m" valor={m.w} min={0.2} max={20} onChange={(w) => muda({ w })} /><Numero label="Fundo" un="m" valor={m.d} min={0.2} max={30} onChange={(d) => muda({ d })} /><div className="cs-linha"><button className="btn sm" onClick={() => muda({ rot: (m.rot + 90) % 360 })}><Icon name="girar" size={13} />Girar</button>{duplica}</div></>; if (custo.total === 0) dados = [naHidraulica(m.tipo) ? casa.incl.hidraulica ? 'O custo já está na hidráulica do cômodo.' : 'A hidráulica está fora do orçamento. Ligue em Obra, no resumo.' : m.tipo === 'carro' ? 'Serve para conferir a vaga. Não entra no orçamento.' : 'Os móveis estão fora do orçamento. Ligue em Obra, no resumo.']; }
     else if (a.lista === 'telhados') {
-      const t = a.peca as Telhado, ar = areaTelhado(n.telhados).porPeca.get(id);
+      const t = a.peca as Telhado, ar = areaTelhado(n.telhados, contornoAcima(casa, a.ni)).porPeca.get(id);
       campos = <>
         <Lista label="Formato" valor={t.tipo} opcoes={ops<TipoTelhado>(TELHADOS)} onChange={(tipo) => muda({ tipo, incl: tipo === 'laje' ? 2 : Math.max(t.incl, TELHAS[t.telha].min), beiral: tipo === 'laje' ? 0 : t.beiral || 0.6 })} />
         {t.tipo !== 'laje' && <><Lista label="Telha" valor={t.telha} opcoes={ops<Telha>(TELHAS)} onChange={(telha) => muda({ telha, incl: Math.max(t.incl, TELHAS[telha].min) })} />
@@ -142,7 +141,7 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onGi
       </>;
       if (ar) dados = [`${m2(ar.inclinada)} m² de cobertura${t.tipo === 'laje' ? '' : `, ${metros(alturaTelhado(t))} m de altura`}.`];
     }
-  } else if (id.startsWith('laje:')) { const ni = casa.niveis.findIndex((n) => 'laje:' + n.id === id); if (ni >= 0) campos = <Lista label="Tipo" valor={casa.niveis[ni].laje} opcoes={ops<Laje>(LAJES)} onChange={(laje) => nivel({ ...casa.niveis[ni], laje }, ni)} />; }
+  } else if (id.startsWith('laje:')) { const ni = casa.niveis.findIndex((n) => 'laje:' + n.id === id); if (ni >= 0) campos = <Lista label="Tipo" valor={casa.niveis[ni].laje} opcoes={ops<Laje>(LAJES)} onChange={(laje) => nivel(comLaje(casa.niveis[ni], laje), ni)} />; }
   else if (id === 'radier') campos = <Lista label="Fundação" valor={casa.fundacao} opcoes={ops<Fundacao>(FUNDACOES)} onChange={(fundacao) => onCasa({ ...casa, fundacao })} />;
   const eComodo = a?.lista === 'comodos', pct = o.total > 0 ? (custo.total / o.total) * 100 : 0;
   return (
@@ -270,10 +269,10 @@ export function PainelResumo({ casa, ni, diferenca, soVer, onCasa, onAviso, onEt
       <Grupo t={`Pavimento: ${n.nome}`}>
         <Texto label="Nome" valor={n.nome} onChange={(nome) => setN({ nome })} />
         <Numero label="Pé-direito" un="m" valor={n.h} min={2.2} max={8} dica="Do piso ao teto" onChange={(h) => setN({ h })} />
-        <Lista label="Laje de cima" valor={n.laje} opcoes={ops<Laje>(LAJES)} onChange={(laje) => setN({ laje })} />
+        <Lista label="Laje de cima" valor={n.laje} opcoes={ops<Laje>(LAJES)} onChange={(laje) => setN({ laje, lajeAuto: undefined })} />
         {coberto ? <p className="cs-dado">Coberto pelo pavimento de cima.</p> : <Lista label="Telhado" valor={(n.telhados[0]?.tipo ?? '') as TipoTelhado} opcoes={ops<TipoTelhado>(TELHADOS)} onChange={onTelhadoTodo} />}
       </Grupo>
-      <Grupo t="Terreno" acao={casa.lote ? <button className="btn g sm" onClick={() => set({ lote: undefined })}>Tirar</button> : <button className="btn sm" onClick={() => { const xs = casa.niveis[0].paredes.flatMap((p) => [p.a, p.b]), x0 = xs.length ? Math.min(...xs.map((p) => p[0])) : 0, y1 = xs.length ? Math.max(...xs.map((p) => p[1])) : 8; set({ lote: { x: Math.round((x0 - 1.5) * 100) / 100, y: Math.round((y1 + 4 - 25) * 100) / 100, w: 10, d: 25 } }); }}>Marcar o terreno</button>}>
+      <Grupo t="Terreno" acao={casa.lote ? <button className="btn g sm" onClick={() => set({ lote: undefined })}>Tirar</button> : <button className="btn sm" onClick={() => set({ lote: loteDaCasa(casa.niveis[0]) })}>Marcar o terreno</button>}>
         {casa.lote ? <><Numero label="Largura" un="m" valor={casa.lote.w} min={2} max={500} passo={0.5} onChange={(w) => set({ lote: { ...casa.lote!, w } })} /><Numero label="Fundo" un="m" valor={casa.lote.d} min={2} max={500} passo={0.5} onChange={(d) => set({ lote: { ...casa.lote!, d, y: casa.lote!.y + casa.lote!.d - d } })} />
           <Recuos casa={casa} onCasa={onCasa} /><p className="cs-dado">A casa ocupa {m2(ar.ocupacao * 100, 0)}% do terreno. O limite muda em cada prefeitura.</p></> : <p className="cs-dado">Mostra o recuo e quanto a casa ocupa. A limpeza do terreno entra no custo.</p>}
       </Grupo>

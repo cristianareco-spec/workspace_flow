@@ -52,7 +52,7 @@ const PARTE = {
     // cômodo por arrasto
     let c = await px(p, 1, 1), d = await px(p, 6, 5);
     await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(d.x, d.y, { steps: 5 });
-    t('mostra a medida enquanto desenha', /5,00 × 4,00/.test(await p.locator('.cs-balao').innerText()), await p.locator('.cs-balao').innerText());
+    t('mostra a medida por dentro enquanto desenha', /4,85 × 3,85/.test(await p.locator('.cs-balao').innerText()), await p.locator('.cs-balao').innerText());
     await p.mouse.up(); await p.waitForTimeout(200);
     const v1 = await valor(p); t('um cômodo já tem valor', v1 > 20000, v1);
     // cômodo digitado, grudado no primeiro
@@ -61,7 +61,7 @@ const PARTE = {
     t('mostra quanto somou', /\+ R\$/.test(await p.locator('.cs-obra em').innerText()));
     // esticar parede arrastando, com a diferença ao vivo
     await ferr(p, 'Selecionar');
-    const viu = await arrasta(p, [9, 3], [11, 3], async () => ({ b: await p.locator('.cs-balao.txt').innerText(), v: await valor(p) }));
+    const viu = await arrasta(p, [9.15, 3], [11, 3], async () => ({ b: await p.locator('.cs-balao.txt').innerText(), v: await valor(p) }));
     await p.waitForTimeout(200); const v3 = await valor(p);
     t('a diferença aparece durante o arrasto', viu && /\+ R\$/.test(viu.b) && viu.v > v2, viu); t('esticar a parede aumenta o valor', v3 > v2 * 1.1, [v2, v3]);
     await p.screenshot({ path: `${out}/casa-parede.png` });
@@ -111,7 +111,7 @@ const PARTE = {
     const quarto = async () => { await p.keyboard.press('Escape'); for (let i = 0; i < 40 && await p.getByRole('button', { name: 'Desfazer' }).isEnabled(); i++) await p.keyboard.press('Control+z'); await ferr(p, 'Cômodo'); await arrasta(p, [1, 1], [5, 5]); await ferr(p, 'Selecionar'); };
     await p.locator('.cs-card.novo').click();
     // medida digitada de todo jeito: vírgula, ponto, espaço e a vírgula do teclado numérico
-    for (const [txt, a] of [['4x3', '11 m²'], ['4,5x3', '12,4 m²'], ['4.5 x 3', '12,4 m²'], ['4,5', '18,9 m²'], ['4#5x3', '12,4 m²']]) {
+    for (const [txt, a] of [['4x3', '12 m²'], ['4,5x3', '13,5 m²'], ['4.5 x 3', '13,5 m²'], ['4,5', '20,3 m²'], ['4#5x3', '13,5 m²']]) {
       await clica(p, 1, 1); await vai([2, 2]);
       for (const c of txt) { if (c === '#') await p.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ',', code: 'NumpadDecimal', bubbles: true, cancelable: true }))); else await p.keyboard.press(c === ' ' ? 'Space' : c); }
       await p.keyboard.press('Enter'); await p.waitForTimeout(120); const v = await areas(p); t(`digitar ${txt} faz o cômodo certo`, v.length === 1 && v[0] === a, v); await desfaz();
@@ -120,9 +120,9 @@ const PARTE = {
     const digita = async (txt) => { for (const c of txt) await p.keyboard.press(c); await p.keyboard.press('Enter'); await p.waitForTimeout(120); return [await areas(p), await p.locator('.cs-svg').getAttribute('class')]; };
     let r; for (const como of ['clique', 'teclado']) {
       await ferr(p, 'Selecionar'); if (como === 'clique') await ferr(p, 'Cômodo'); else { await p.locator('.cs-ferr button', { hasText: 'Cômodo' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(60); }
-      r = await digita('4x3'); t(`escolher Cômodo (${como}) e digitar 4x3 já desenha`, r[0].join() === '11 m²' && /f-comodo/.test(r[1]), r); await desfaz();
+      r = await digita('4x3'); t(`escolher Cômodo (${como}) e digitar 4x3 já desenha`, r[0].join() === '12 m²' && /f-comodo/.test(r[1]), r); await desfaz();
     }
-    await clica(p, 1, 1); await vai([2, 2]); r = await digita('4m'); t('digitar 4m não troca de ferramenta', r[0].join() === '14,8 m²' && /f-comodo/.test(r[1]), r); await desfaz();
+    await clica(p, 1, 1); await vai([2, 2]); r = await digita('4m'); t('digitar 4m não troca de ferramenta', r[0].join() === '16 m²' && /f-comodo/.test(r[1]), r); await desfaz();
     await ferr(p, 'Cômodo'); await clica(p, 1, 1); await vai([2, 2]); r = await digita('0x3'); t('medida zerada não vira outra medida', r[0].length === 0, r); await p.keyboard.press('Escape');
     // duas paredes do mesmo tamanho: o valor digitado numa não pode cair na outra
     await quarto(); await clica(p, 3, 1); await comp.fill('6'); await clica(p, 1, 3); await p.waitForTimeout(150); const daOutra = await medida(); await clica(p, 3, 1);

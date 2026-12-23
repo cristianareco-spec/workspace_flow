@@ -2,7 +2,7 @@ import {
   abrirAutomatico, ambientes, analisar, centroAbertura, compDe, comodosDe, dentroDe, dist, espDe, fechar, inserirRetangulo, ladosDaAbertura, medidaLivre, moverParede, naParede, noTrecho, novoComodo, novoId, PAREDES, PASSAGEM, posicaoLivre, sobra,
   type Abertura, type Ambiente, type Casa, type Comodo, type Escada, type Face, type Movel, type Nivel, type Parede, type Pt, type TipoParede, type Uso,
 } from './casa';
-import { mobiliar } from './casaModelos';
+import { desviarMoveis, mobiliar } from './casaModelos';
 export { medidaLivre } from './casa';
 
 /**
@@ -32,6 +32,12 @@ function anel(n: Nivel, f: Face): Map<Parede, Faixa[]> {
   return out;
 }
 
+/** O vizinho dono das divisas `m` abraça o cômodo: numa quina dele que aponta para fora, os dois lados são divididos com esse vizinho. */
+function abraca({ poly }: Face, m: Map<Parede, Faixa[]>) {
+  const N = poly.length, gira = Math.sign(poly.reduce((s, p, i) => s + p[0] * poly[(i + 1) % N][1] - p[1] * poly[(i + 1) % N][0], 0));
+  const divide = (p: Pt, q: Pt) => { const u = dir({ a: p, b: q }), s = Math.min(0.2, dist(p, q) / 2), x: Pt = [p[0] + u[0] * s, p[1] + u[1] * s]; return [...m].some(([w, fx]) => { const v = dir(w), t = em(w, x); return Math.abs(u[0] * v[1] - u[1] * v[0]) < 0.05 && noTrecho(x, w.a, w.b).d < espDe(w) / 2 + 0.03 && fx.some(([a, b]) => t > a - 0.1 && t < b + 0.1); }); };
+  return poly.some((p, i) => { const a = poly[(i - 1 + N) % N], b = poly[(i + 1) % N], u = dir({ a, b: p }), v = dir({ a: p, b }); return (u[0] * v[1] - u[1] * v[0]) * gira > 0.3 && divide(p, a) && divide(p, b); });
+}
 type Pega = { n: Nivel; /** a planta sem ele */ resto?: Nivel; amb: Ambiente; anel: Map<Parede, Faixa[]>; /** trechos que saem com ele */ so: Map<Parede, Faixa[]>; /** o maior trecho dividido com um vizinho */ divisa?: Map<Parede, Faixa[]>; /** paredes soltas e ilhas lá dentro */ dentro: Parede[]; comodos: Comodo[]; /** vãos encostados nele, que somem quando ele sai */ vaos: Comodo[]; moveis: Movel[]; escadas: Escada[]; aberturas: Abertura[] };
 const cache = new WeakMap<Nivel, Map<string, Pega | null>>();
 const reserva = (n: Nivel, id: string) => { const o = n.comodos.find((k) => k.id === id); return !o || o.uso === 'varanda' ? -1 : PASSAGEM[o.uso]; };
@@ -41,17 +47,16 @@ function pega(n: Nivel, id: string): Pega | null {
   if (g.has(id)) return g.get(id)!;
   const amb = ambientes(n).find((a) => a.c.id === id); g.set(id, null);
   if (!amb) return null;
-  const { f, c } = amb, meu = anel(n, f), so = new Map<Parede, Faixa[]>(), livres = ambientes(n).filter((a) => a.c.sobra && a.f !== f), vizinhos = comodosDe(n.paredes).filter((o) => o !== f && !livres.some((a) => a.f === o)).map((o) => anel(n, o));
-  // O que os dois usam, por vizinho. Vizinho que faz canto em volta do cômodo fica com o espaço dele: aí saem as paredes entre os dois.
-  const juntos = vizinhos.map((v) => { const m = new Map<Parede, Faixa[]>(); let len = 0; meu.forEach((fx, w) => { const j = tira(fx, tira(fx, v.get(w) ?? [])); if (j.length) { m.set(w, j); len += j.reduce((s, [a, b]) => s + b - a, 0); } }); return { m, len }; }).filter((x) => x.len > 0.1).sort((a, b) => b.len - a.len);
-  const canto = ({ m }: { m: Map<Parede, Faixa[]> }) => [...m.keys()].some((a) => [...m.keys()].some((b) => { const u = dir(a), v = dir(b); return Math.abs(u[0] * v[1] - u[1] * v[0]) > 0.3; }));
-  const dono = juntos.find(canto);
+  const { f, c } = amb, meu = anel(n, f), so = new Map<Parede, Faixa[]>(), livres = ambientes(n).filter((a) => a.c.sobra && a.f !== f), outros = comodosDe(n.paredes).filter((o) => o !== f && !livres.some((a) => a.f === o)), vizinhos = outros.map((o) => anel(n, o));
+  // O que os dois usam, por vizinho. O vizinho maior que o abraça fica com o espaço dele: aí saem as paredes entre os dois.
+  const juntos = vizinhos.map((v, i) => { const m = new Map<Parede, Faixa[]>(); let len = 0; meu.forEach((fx, w) => { const j = tira(fx, tira(fx, v.get(w) ?? [])); if (j.length) { m.set(w, j); len += j.reduce((s, [a, b]) => s + b - a, 0); } }); return { m, len, area: outros[i].area }; }).filter((x) => x.len > 0.1).sort((a, b) => b.len - a.len);
+  const dono = juntos.find((j) => j.area > f.area && abraca(f, j.m));
   if (dono) dono.m.forEach((j, w) => so.set(w, j));
   else meu.forEach((fx, w) => { const s = tira(fx, vizinhos.flatMap((v) => v.get(w) ?? [])); if (s.length) so.set(w, s); });
   const la = (p: Pt) => dentroDe(p, f.poly), perto = (p: Pt) => la(p) || f.poly.some((a, i) => noTrecho(p, a, f.poly[(i + 1) % f.poly.length]).d < 0.2);
   const dentro = n.paredes.filter((w) => !meu.has(w) && la([(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]) && perto(w.a) && perto(w.b));
   // Porta entre dois cômodos é do mais reservado: a do quarto vai com o quarto, a da sala para a varanda fica com a sala.
-  // Entre iguais (dois banheiros), fica com quem só tem aquela.
+  // Entre iguais (dois banheiros), fica com quem só tem aquela. A porta da rua que ele tampou é de quem já estava lá.
   const ids = new Set(dentro.map((w) => w.id));
   const aberturas = n.aberturas.filter((o) => {
     if (ids.has(o.parede)) return true;
@@ -59,7 +64,7 @@ function pega(n: Nivel, id: string): Pega | null {
     if (so.get(w)?.some(([a, b]) => o.pos > a && o.pos < b)) return true;
     if (!meu.get(w)!.some(([a, b]) => o.pos > a && o.pos < b)) return false;
     const [x, y] = ladosDaAbertura(n, o), outro = x === c.id ? y : y === c.id ? x : null;
-    if (outro == null) return false;
+    if (outro == null || (outro !== 'fora' && ['externa', 'portao'].includes(o.modelo))) return false;
     const eu = reserva(n, c.id), ele = reserva(n, outro);
     return eu > ele || (eu === ele && o.tipo === 'porta' && temOutraPorta(n, outro, o));
   });
@@ -162,12 +167,19 @@ export function girarComodo(n: Nivel, id: string): Nivel | null {
   }
   return null;
 }
+/** O que dizer quando uma parede apagada faz um cômodo virar parte do outro: ele sai da conta, com a hidráulica e o acabamento. */
+export function avisoDeJuncao(antes: Nivel, depois: Nivel): string | null {
+  const agora = ambientes(depois), ids = new Set(agora.map((a) => a.c.id));
+  for (const { c } of ambientes(antes)) { const em = ids.has(c.id) ? undefined : agora.find((a) => dentroDe(c.p, a.f.poly)); if (em) return `${c.nome} virou parte de ${em.c.nome}. Para só integrar, desfaça e troque a parede por Limite aberto.`; }
+  return null;
+}
+const PORTAS_DA_RUA: Abertura['modelo'][] = ['externa', 'aluminio', 'correr', 'portao'];
 /** Tira o cômodo inteiro. Se todas as paredes são também dos vizinhos, o espaço fica com o vizinho de divisa maior. */
 export function apagarComodo(n: Nivel, id: string): Nivel {
   const q = pega(n, id);
   if (!q) return n;
-  // Porta que dava para ele some, a não ser que o vizinho fique sem nenhuma: aí ela passa a dar para a rua.
-  const sobram = n.aberturas.filter((o) => { if (o.tipo !== 'porta' || q.aberturas.includes(o)) return false; const [x, y] = ladosDaAbertura(n, o), outro = x === id ? y : y === id ? x : null; return outro != null && outro !== 'fora' && reserva(n, outro) >= 0 && temOutraPorta(n, outro, o); });
+  // Porta interna que dava para ele some, a não ser que o vizinho fique sem nenhuma. A de fora continua: volta a dar para a rua.
+  const sobram = n.aberturas.filter((o) => { if (o.tipo !== 'porta' || PORTAS_DA_RUA.includes(o.modelo) || q.aberturas.includes(o)) return false; const [x, y] = ladosDaAbertura(n, o), outro = x === id ? y : y === id ? x : null; return outro != null && outro !== 'fora' && reserva(n, outro) >= 0 && temOutraPorta(n, outro, o); });
   return fechar(semEle({ ...q, aberturas: [...q.aberturas, ...sobram], ...(q.so.size || !q.divisa ? {} : { so: q.divisa }), resto: undefined }), n);
 }
 const proximoNome = (nome: string, nomes: Set<string>) => { const [, base, num] = /^(.*?)(?:\s+(\d+))?$/.exec(nome)!; let k = Math.max(2, Number(num || 1) + 1); while (nomes.has(`${base} ${k}`)) k++; return `${base} ${k}`; };
@@ -243,6 +255,18 @@ function molde(t: Pronto, parede: TipoParede): Pega {
   const n = inserirRetangulo(v, [0, 0], [r3(x.w + e), r3(x.d + e)], tipo), m = { ...n, comodos: [novoComodo(x.label, n.comodos[0].p, x.uso)] }, q = pega(m, m.comodos[0].id)!;
   moldes.set(ch, q); return q;
 }
+/** Medida por dentro do cômodo que nasce de dois cantos, com as paredes que ele encontra no lugar. Nulo quando ali não fecha um cômodo inteiro. */
+export function medidaAoDesenhar(n: Nivel, a: Pt, b: Pt, tipo: TipoParede, feito = inserirRetangulo(n, a, b, tipo)): { w: number; d: number; area: number } | null {
+  const W = Math.abs(a[0] - b[0]), D = Math.abs(a[1] - b[1]), f = feito === n ? undefined : ambientes(feito).find((x) => dentroDe([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], x.f.poly))?.f, m = f && medidaLivre(f);
+  return m && Math.abs(W - m.w) < 0.3 && Math.abs(D - m.d) < 0.3 ? { ...m, area: f.area } : null;
+}
+/** O canto oposto a `a`, na direção `s`, para o cômodo ter `w` × `d` por dentro. */
+export function cantoPara(n: Nivel, a: Pt, s: Pt, w: number, d: number, tipo: TipoParede): Pt {
+  const e = PAREDES[tipo].esp; let b: Pt = [r3(a[0] + s[0] * (w + e)), r3(a[1] + s[1] * (d + e))];
+  // Encostado numa parede mais grossa ou mais fina, falta ou sobra a diferença.
+  for (let k = 0; k < 2; k++) { const m = medidaAoDesenhar(n, a, b, tipo); if (!m || Math.hypot(w - m.w, d - m.d) < 0.002) break; b = [r3(b[0] + s[0] * (w - m.w)), r3(b[1] + s[1] * (d - m.d))]; }
+  return b;
+}
 /** Onde encostar sem ninguém dizer: colado na casa, com parede para uma porta, sem tapar janela, no lado que deixa a casa mais compacta. */
 function encosto(n: Nivel, q: Pega): Pt | null {
   const b = caixa(q), W = b.x1 - b.x0, D = b.y1 - b.y0, ps = n.paredes.filter((w) => w.tipo !== 'muro'); if (!ps.length) return [r3(-W / 2), r3(-D / 2)];
@@ -283,8 +307,8 @@ export function porPronto(casa: Casa, ni: number, t: Pronto, op: { parede?: Tipo
   const com = (x: Nivel): Casa => ({ ...casa, niveis: casa.niveis.map((y, i) => (i === ni ? x : y)) });
   let r: Nivel = { ...m, comodos: m.comodos.map((c) => (c.id === id && nomes.has(nome) ? { ...c, nome: proximoNome(nome, nomes) } : c)) };
   // Só o que é deste cômodo: o resto da casa fica como a pessoa deixou.
-  const tem = new Set(r.aberturas.map((o) => o.id)), abriu = abrirAutomatico(com(r)).niveis[ni];
-  r = { ...r, aberturas: abriu.aberturas.filter((o) => tem.has(o.id) || ladosDaAbertura(abriu, o).includes(id)) };
+  const tem = new Set(r.aberturas.map((o) => o.id)), base = r, abre = (tudo: boolean): Nivel => { const a = abrirAutomatico(com(base), tudo).niveis[ni]; return { ...base, aberturas: a.aberturas.filter((o) => tem.has(o.id) || ladosDaAbertura(a, o).includes(id)) }; };
+  r = desviarMoveis(com(abre(false)), ni) ?? abre(true);
   const f = ambientes(r).find((a) => a.c.id === id)?.f, ja = new Set(r.moveis);
   return { n: f ? { ...r, moveis: mobiliar(com(r), ni).moveis.filter((x) => ja.has(x) || dentroDe(x.p, f.poly)) } : r, id };
 }

@@ -109,10 +109,10 @@ export type Comodo = { id: string; /** ponto dentro do cômodo: é o que liga no
 export type Pilar = { id: string; p: Pt; w: number; d: number; auto?: boolean };
 export type Viga = { id: string; a: Pt; b: Pt; h: number; auto?: boolean };
 export type Escada = { id: string; p: Pt; w: number; tipo: 'reta' | 'U'; rot: number };
-export type Movel = { id: string; tipo: TipoMovel; p: Pt; w: number; d: number; rot: number };
+export type Movel = { id: string; tipo: TipoMovel; p: Pt; w: number; d: number; rot: number; /** posto pelo trama e ainda não mexido: sai do caminho de uma porta nova */ auto?: boolean };
 export type Telhado = { id: string; x: number; y: number; w: number; d: number; tipo: TipoTelhado; /** direção da cumeeira */ eixo: 'x' | 'y'; /** inclinação em % */ incl: number; beiral: number; telha: Telha };
 export type Nivel = {
-  id: string; nome: string; /** pé-direito: do piso ao teto (m) */ h: number; /** laje em cima deste pavimento */ laje: Laje;
+  id: string; nome: string; /** pé-direito: do piso ao teto (m) */ h: number; /** laje em cima deste pavimento */ laje: Laje; /** a laje veio com a platibanda e sai com ela */ lajeAuto?: boolean;
   paredes: Parede[]; aberturas: Abertura[]; comodos: Comodo[]; pilares: Pilar[]; vigas: Viga[]; escadas: Escada[]; moveis: Movel[]; telhados: Telhado[];
 };
 export type Lote = { x: number; y: number; w: number; d: number };
@@ -362,7 +362,8 @@ function miolo(poly: Pt[], furos: Pt[][]): Pt {
   return melhor;
 }
 export const comodosDe = (paredes: Parede[]) => analisar(paredes).faces;
-const naFace = (p: Pt, f: Face) => dentroDe(p, f.poly) && !f.furos.some((h) => dentroDe(p, h));
+/** O ponto está no chão do cômodo, fora das ilhas dele. */
+export const naFace = (p: Pt, f: Face) => dentroDe(p, f.poly) && !f.furos.some((h) => dentroDe(p, h));
 
 /** Cômodos com nome e acabamento, já ligados à área que as paredes formam. */
 export type Ambiente = { c: Comodo; f: Face };
@@ -382,9 +383,16 @@ const RE_USO: [RegExp, Uso][] = [
   [/varanda|sacada|gourmet|alpendre|deck|terra[cç]o|pergolado/i, 'varanda'], [/sala|estar|jantar|living|tv/i, 'sala'],
 ];
 export const usoDe = (nome: string): Uso => RE_USO.find(([r]) => r.test(nome))?.[1] ?? 'outro';
-export function novoComodo(nome: string, p: Pt, uso: Uso = usoDe(nome)): Comodo {
-  return { id: novoId('c'), p, nome, uso, piso: USOS[uso].piso, parede: uso === 'banheiro' ? 'azulejo' : uso === 'cozinha' || uso === 'servico' ? 'meia' : 'pintura', forro: uso === 'garagem' ? 'nenhum' : 'auto' };
+/** Piso, parede e teto com que cada uso começa. */
+const acabamentoDe = (uso: Uso): Pick<Comodo, 'piso' | 'parede' | 'forro'> => ({ piso: USOS[uso].piso, parede: uso === 'banheiro' ? 'azulejo' : uso === 'cozinha' || uso === 'servico' ? 'meia' : 'pintura', forro: uso === 'garagem' ? 'nenhum' : 'auto' });
+export const novoComodo = (nome: string, p: Pt, uso: Uso = usoDe(nome)): Comodo => ({ id: novoId('c'), p, nome, uso, ...acabamentoDe(uso) });
+/** Outro uso para o cômodo. O acabamento acompanha, menos o que a pessoa já tinha escolhido. */
+export function comUso(c: Comodo, uso: Uso): Comodo {
+  const era = acabamentoDe(c.uso), x = acabamentoDe(uso);
+  return { ...c, uso, piso: c.piso === era.piso ? x.piso : c.piso, parede: c.parede === era.parede ? x.parede : c.parede, forro: c.forro === era.forro ? x.forro : c.forro };
 }
+/** O nome diz o uso até a pessoa dizer outro: "Quarto 2" que vira "Banheiro" passa a ter azulejo e hidráulica. */
+export const comNome = (c: Comodo, nome: string): Comodo => { const u = usoDe(nome); return { ...(u !== 'outro' && (c.uso === 'outro' || usoDe(c.nome) === c.uso) ? comUso(c, u) : c), nome }; };
 export const forroDe = (n: Pick<Nivel, 'laje'>, c: Comodo): Exclude<Forro, 'auto'> => (c.forro === 'auto' ? (n.laje === 'nenhuma' ? 'gesso' : 'laje') : c.forro === 'laje' && n.laje === 'nenhuma' ? 'gesso' : c.forro);
 
 /**
@@ -471,7 +479,9 @@ function juntar(n: Nivel): Nivel {
   }
   return m;
 }
-/** Cada abertura dentro da sua parede e sem outra por cima. Quando duas disputam o lugar, fica a que a pessoa acabou de mudar; a outra vai para o lugar livre mais perto, encolhe ou sai. */
+/** Menor largura de uma porta ou janela (m). */
+const VAO_MIN = 0.4;
+/** Cada abertura dentro da sua parede e sem outra por cima, nem parede encostada no meio dela. Quando duas disputam o lugar, fica a que a pessoa acabou de mudar; a outra vai para o lugar livre mais perto, encolhe ou sai. */
 function acertarAberturas(n: Nivel, antes?: Nivel): Nivel {
   if (!n.aberturas.length) return n;
   const por = new Map(n.paredes.map((p) => [p.id, p])), era = new Map((antes?.aberturas ?? []).map((o) => [o.id, o]));
@@ -480,20 +490,23 @@ function acertarAberturas(n: Nivel, antes?: Nivel): Nivel {
   n.aberturas.forEach((o, i) => {
     const p = por.get(o.parede), L = p && p.tipo !== 'aberto' ? compDe(p) : 0;
     if (L < 0.5) { mudou = true; return; }
-    const [pa, pb] = pontasDe(n, p!).map((x) => Math.max(0.05, x)), w = Math.min(o.w, r2(L - pa - pb)), pos = Math.max(w / 2 + pa, Math.min(L - w / 2 - pb, o.pos)), igual = Math.abs(pos - o.pos) < 1e-3 && w === o.w, v = era.get(o.id);
+    const [pa, pb] = pontasDe(n, p!).map((x) => Math.max(0.05, x)), w = Math.min(o.w, r2(L - pa - pb));
+    // Canto entortado pode deixar a parede sem lugar para o vão: menor que 40 cm não é porta nem janela.
+    if (w < Math.min(o.w, VAO_MIN)) { mudou = true; return; }
+    const pos = Math.max(w / 2 + pa, Math.min(L - w / 2 - pb, o.pos)), igual = Math.abs(pos - o.pos) < 1e-3 && w === o.w, v = era.get(o.id);
     if (!igual) mudou = true;
     const x = { o: igual ? o : { ...o, pos: r2(pos), w }, i, s: v && (v.w !== o.w || v.parede !== o.parede) ? 2 : igual ? 1 : 0 }, g = na.get(o.parede);
     if (g) g.push(x); else na.set(o.parede, [x]);
   });
   const lista: { o: Abertura; i: number }[] = [];
-  for (const g of na.values()) {
-    const ficam: typeof g = [];
+  for (const [id, g] of na) {
+    const ficam: typeof g = [], encostam = ocupado({ paredes: n.paredes, aberturas: [] }, id);
     for (const x of g.length > 1 ? g.sort((a, b) => b.s - a.s || a.i - b.i) : g) {
-      if (ficam.some((y) => Math.abs(y.o.pos - x.o.pos) < (y.o.w + x.o.w) / 2 - 0.01)) {
+      if (ficam.some((y) => Math.abs(y.o.pos - x.o.pos) < (y.o.w + x.o.w) / 2 - 0.01) || encostam.some(([a, b]) => a < x.o.pos + x.o.w / 2 - 0.01 && b > x.o.pos - x.o.w / 2 + 0.01)) {
         mudou = true;
         const aqui = { paredes: n.paredes, aberturas: ficam.map((y) => y.o) };
         let w = x.o.w, pos = posicaoLivre(aqui, x.o.parede, x.o.pos, w);
-        while (pos == null && w > 0.4) { w = Math.max(0.4, r2(w - 0.05)); pos = posicaoLivre(aqui, x.o.parede, x.o.pos, w); }
+        while (pos == null && w > VAO_MIN) { w = Math.max(VAO_MIN, r2(w - 0.05)); pos = posicaoLivre(aqui, x.o.parede, x.o.pos, w); }
         if (pos == null) continue;
         x.o = { ...x.o, pos, w };
       }
@@ -825,7 +838,7 @@ export function apagarPeca(n: Nivel, id: string): Nivel {
 }
 export function mudarPeca(n: Nivel, id: string, patch: Partial<Record<string, unknown>>): Nivel {
   for (const l of [...LISTAS, 'comodos'] as const) if ((n[l] as { id: string }[]).some((x) => x.id === id)) {
-    const m = { ...n, [l]: (n[l] as { id: string }[]).map((x) => (x.id === id ? { ...x, ...(l === 'comodos' ? { sobra: undefined } : {}), ...patch } : x)) } as Nivel;
+    const m = { ...n, [l]: (n[l] as { id: string }[]).map((x) => (x.id === id ? { ...x, ...(l === 'comodos' ? { sobra: undefined } : l === 'moveis' ? { auto: undefined } : {}), ...patch } : x)) } as Nivel;
     return l === 'paredes' || l === 'aberturas' ? fechar(m, n) : m;
   }
   return n;
@@ -924,7 +937,22 @@ export function comGiro(n: Nivel, o: Abertura): Abertura {
   let [de, ate] = [o.pos, o.pos];
   for (let v = 0; v < 2; v++) for (const [a, b] of trechos) if (a < ate + 0.05 && b > de - 0.05) { de = Math.min(de, a); ate = Math.max(ate, b); }
   const r = { ...o }; delete r.lado; delete r.inv;
-  return { ...r, ...(lado ? { lado: true } : {}), ...(ate - o.pos < o.pos - de - 0.05 ? { inv: true } : {}) };
+  const inv = ate - o.pos < o.pos - de - 0.05, giro = (i: boolean): Abertura => ({ ...r, ...(lado ? { lado: true } : {}), ...(i ? { inv: true } : {}) });
+  // A folha aberta não fica na frente de outra porta, se a dobradiça do outro lado resolve.
+  const outras = n.aberturas.filter((x) => x.id !== o.id && x.tipo === 'porta').map((x) => ({ x, w: n.paredes.find((q) => q.id === x.parede)! })), tampa = (i: boolean) => { const fl = folha(p, giro(i)); return outras.some(({ x, w }) => noCaminho(w, x.pos, x.w, fl, 0.25)); };
+  return giro(outras.length && tampa(inv) && !tampa(!inv) ? !inv : inv);
+}
+/** O chão que a folha da porta varre ao abrir. Vazio nas que correm ou não têm folha. */
+function folha(p: Parede, o: Abertura): Pt[] {
+  if (o.tipo !== 'porta' || o.modelo === 'correr' || o.modelo === 'portao' || o.modelo === 'vao') return [];
+  const u = uni(p.a, p.b), s = o.inv ? -1 : 1, l = o.lado ? -1 : 1, em = (x: number, y: number): Pt => [p.a[0] + u[0] * (o.pos + x) - u[1] * y, p.a[1] + u[1] * (o.pos + x) + u[0] * y];
+  return [em((-s * o.w) / 2, 0), ...[0, 30, 60, 90].map((g) => { const a = (g * Math.PI) / 180; return em(-s * (o.w / 2 - o.w * Math.cos(a)), l * o.w * Math.sin(a)); })];
+}
+/** O contorno `q` pega o chão de quem passa por esta porta, até `fundo` metros de cada lado? */
+export function noCaminho(w: Parede, pos: number, larg: number, q: Pt[], fundo = 0.7): boolean {
+  if (q.length < 3) return false;
+  const u = uni(w.a, w.b), e = espDe(w) / 2, ks = [0.05, 0.25, 0.45, fundo].filter((k) => k <= fundo).map((k) => e + k);
+  return ks.some((k) => [k, -k].some((y) => [-0.46, -0.23, 0, 0.23, 0.46].some((s) => dentroDe([w.a[0] + u[0] * (pos + s * larg) - u[1] * y, w.a[1] + u[1] * (pos + s * larg) + u[0] * y], q))));
 }
 /** Ajuste por destino: quarto e banheiro fogem da varanda, da garagem e da cozinha; a área de serviço prefere a cozinha. */
 const DESVIO: Partial<Record<Uso, Partial<Record<Uso, number>>>> = { quarto: { varanda: 7, garagem: 5, cozinha: 2 }, banheiro: { varanda: 9, garagem: 5, cozinha: 3 }, servico: { cozinha: -3, sala: 3 } };
@@ -937,10 +965,10 @@ const JANELA_DO_USO: Partial<Record<Uso, ModeloJanela>> = { sala: 'correr4', qua
 
 /** Põe as portas e janelas que faltam: uma entrada, um caminho até cada cômodo e luz em quem tem fachada. */
 /**
- * Por onde se chega em cada cômodo: da rua, no térreo; da escada, nos de cima. `presos` não têm porta nenhuma;
+ * Por onde se chega em cada cômodo: da rua, no térreo; da escada, nos de cima. Até os `presos` não há porta;
  * em `atras` só se entra atravessando um quarto ou banheiro. O que é da suíte e a varanda do quarto não contam.
  */
-export function acessoDosComodos(casa: Casa, ni: number): { entrada: boolean; presos: Comodo[]; atras: { c: Comodo; por: Comodo }[] } {
+export function acessoDosComodos(casa: Casa, ni: number): { entrada: boolean; presos: Comodo[]; /** há presos ligados entre si */ ilha: boolean; atras: { c: Comodo; por: Comodo }[] } {
   const n = casa.niveis[ni], amb = ambientes(n), de = new Map(amb.map((a) => [a.c.id, a.c])), liga = new Map<string, Set<string>>();
   const junta = (a: string, b: string) => { for (const [x, y] of [[a, b], [b, a]]) { if (!liga.has(x)) liga.set(x, new Set()); liga.get(x)!.add(y); } };
   n.aberturas.filter((o) => o.tipo === 'porta').forEach((o) => junta(...ladosDaAbertura(n, o)));
@@ -950,7 +978,10 @@ export function acessoDosComodos(casa: Casa, ni: number): { entrada: boolean; pr
   const reservado = (q?: Comodo) => q?.uso === 'quarto' || q?.uso === 'banheiro', veio = new Map<string, string>(), anda = (livre: boolean) => { const v = new Set(raiz), f = [...raiz]; while (f.length) { const q = f.shift()!; if (!livre && reservado(de.get(q))) continue; for (const x of liga.get(q) ?? []) if (!v.has(x)) { v.add(x); if (livre) veio.set(x, q); f.push(x); } } return v; };
   const todos = anda(true), bons = anda(false), comEscada = new Set([...sobem, ...n.escadas.flatMap((e) => em(e.p) ?? [])]);
   const atras = amb.filter(({ c }) => todos.has(c.id) && !bons.has(c.id) && c.uso !== 'banheiro' && c.uso !== 'varanda' && !daSuite(c)).flatMap(({ c }) => { let q = veio.get(c.id); while (q && !reservado(de.get(q))) q = veio.get(q); const por = q && de.get(q); return por ? [{ c, por }] : []; });
-  return { entrada: ni > 0 || !!liga.get('fora')?.size, presos: amb.filter((a) => !liga.get(a.c.id)?.size && !comEscada.has(a.c.id)).map((a) => a.c), atras };
+  // Chegar só à varanda não é entrar na casa. Com entrada (ou escada), está preso quem não se alcança por ela, mesmo que tenha porta para outro preso.
+  const dentro = amb.filter((a) => a.c.uso !== 'varanda' && a.c.uso !== 'garagem'), entrada = ni > 0 || !dentro.length || dentro.some((a) => todos.has(a.c.id)), segue = ni ? sobem.length > 0 : entrada && dentro.length > 0;
+  const presos = amb.filter((a) => !comEscada.has(a.c.id) && (segue ? !todos.has(a.c.id) && a.c.uso !== 'varanda' : dentro.length > 0 && !liga.get(a.c.id)?.size)).map((a) => a.c);
+  return { entrada, presos, ilha: presos.some((c) => liga.get(c.id)?.size), atras };
 }
 /** Janela, ou porta de correr de vidro. */
 const deVidro = (o: Abertura) => o.tipo === 'janela' || o.modelo === 'correr';
@@ -967,7 +998,8 @@ export function semJanela(n: Nivel): { c: Comodo; cabe: boolean }[] {
     c, cabe: div.some((d) => { const w = Math.min(JANELAS[JANELA_DO_USO[c.uso]!].w, d.ate - d.de - 0.12); return d.w.tipo !== 'aberto' && ((d.x === c.id && fora(d.y)) || (d.y === c.id && fora(d.x))) && w >= 0.4 && posicaoLivre(n, d.w.id, (d.de + d.ate) / 2, w, undefined, d.de, d.ate) != null; }),
   }));
 }
-export function abrirAutomatico(casa: Casa): Casa {
+/** Põe as portas e janelas que faltam. As portas fogem dos móveis que a pessoa pôs ou mexeu; com `tudo`, de qualquer móvel. */
+export function abrirAutomatico(casa: Casa, tudo = false): Casa {
   return { ...casa, niveis: casa.niveis.map((n0, ni) => {
     let n = n0;
     const amb = ambientes(n), uso = new Map(amb.map((a) => [a.c.id, a.c.uso]));
@@ -976,14 +1008,22 @@ export function abrirAutomatico(casa: Casa): Casa {
     // A escada (ou o buraco dela, no andar de cima) não deixa passar pela lateral.
     const escadas = [...n.escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni))), ...(ni ? casa.niveis[ni - 1].escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni - 1))) : [])];
     const tampada = (w: Parede, pos: number, larg: number) => { const u = uni(w.a, w.b); return escadas.some((q) => [-0.75, -0.5, -0.25, 0.25, 0.5, 0.75].some((k) => [-0.4, 0, 0.4].some((s) => dentroDe([w.a[0] + u[0] * (pos + s * larg) - u[1] * k, w.a[1] + u[1] * (pos + s * larg) + u[0] * k], q)))); };
-    const por = (d: { w: Parede; de: number; ate: number }, m: ModeloPorta | ModeloJanela, canto: boolean, larg?: number) => {
+    const moveis = n.moveis.filter((m) => m.tipo !== 'arvore' && (tudo || !m.auto)).map((m) => caixaGirada(m.p, m.w, m.d, m.rot));
+    const noMovel = (w: Parede, pos: number, larg: number) => moveis.some((q) => noCaminho(w, pos, larg, q));
+    const por = (d: { w: Parede; de: number; ate: number }, m: ModeloPorta | ModeloJanela, canto: boolean, larg?: number, longe = false) => {
       const o = novaAbertura(d.w.id, 0, m); o.w = Math.min(larg ?? o.w, d.ate - d.de - 0.12);
       if (o.w < 0.4) return false;
-      const quer = canto ? d.de + 0.1 + o.w / 2 : (d.de + d.ate) / 2, alvos = [quer, ...(escadas.length && o.tipo === 'porta' ? [d.ate - 0.1 - o.w / 2, ...Array.from({ length: Math.ceil((d.ate - d.de) / 0.25) }, (_, i) => d.de + i * 0.25)] : [])];
-      const pos = alvos.map((x) => posicaoLivre(n, d.w.id, x, o.w, undefined, d.de, d.ate)).find((x) => x != null && !(o.tipo === 'porta' && tampada(d.w, x, o.w)));
+      const quer = canto ? d.de + 0.1 + o.w / 2 : (d.de + d.ate) / 2, alvos = [quer, ...((escadas.length || moveis.length) && o.tipo === 'porta' ? [d.ate - 0.1 - o.w / 2, ...Array.from({ length: Math.ceil((d.ate - d.de) / 0.25) }, (_, i) => d.de + i * 0.25)] : [])];
+      const cabem = alvos.map((x) => posicaoLivre(n, d.w.id, x, o.w, undefined, d.de, d.ate)).filter((x) => x != null && !(o.tipo === 'porta' && tampada(d.w, x, o.w))) as number[];
+      const pos = o.tipo === 'porta' && moveis.length ? cabem.find((x) => !noMovel(d.w, x, o.w)) ?? (longe ? undefined : cabem[0]) : cabem[0];
       if (pos == null) return false;
       n = { ...n, aberturas: [...n.aberturas, comGiro(n, { ...o, pos })] };
       return true;
+    };
+    /** A primeira parede que aceita a porta. Entre as de mesma preferência (`grupo`), vem antes a que não tem móvel no caminho. */
+    const escolhe = <T>(xs: T[], grupo: (x: T) => number, tenta: (x: T, longe: boolean) => boolean): T | undefined => {
+      for (let i = 0, j = 0; i < xs.length; i = j) { while (j < xs.length && grupo(xs[j]) === grupo(xs[i])) j++; const g = xs.slice(i, j), r = (moveis.length ? g.find((x) => tenta(x, true)) : undefined) ?? g.find((x) => tenta(x, false)); if (r) return r; }
+      return undefined;
     };
     // Caminho que já existe: portas postas e limites abertos.
     const liga = new Map<string, Set<string>>();
@@ -1010,7 +1050,8 @@ export function abrirAutomatico(casa: Casa): Casa {
         const varandas = new Set(chega('fora'));
         const frente = div.filter((d) => d.w.tipo !== 'aberto' && d.x !== 'fora' && d.y !== 'fora' && (varandas.has(d.x) !== varandas.has(d.y))).map((d) => ({ ...d, q: varandas.has(d.x) ? d.y : d.x })).filter((d) => ['sala', 'circulacao', 'cozinha'].includes(uso.get(d.q) ?? ''));
         const nota = (d: { q: string; de: number; ate: number }) => ENTRADA.indexOf(uso.get(d.q) ?? 'outro') * 100 - (d.ate - d.de);
-        for (const d of [...frente, ...rua].filter((x) => x.ate - x.de >= 1.05 && !comPortao.has(x.q)).sort((a, b) => nota(a) - nota(b))) if (por(d, uso.get(d.q) === 'sala' && d.ate - d.de > 3.2 && frente.includes(d as never) ? 'correr' : 'externa', true)) { junta(d.x, d.y); break; }
+        const d = escolhe([...frente, ...rua].filter((x) => x.ate - x.de >= 1.05 && !comPortao.has(x.q)).sort((a, b) => nota(a) - nota(b)), (x) => Math.ceil(nota(x) / 100), (x, longe) => por(x, uso.get(x.q) === 'sala' && x.ate - x.de > 3.2 && frente.includes(x as never) ? 'correr' : 'externa', true, undefined, longe));
+        if (d) junta(d.x, d.y);
       }
     }
     // Quem é da suíte espera o quarto dele ter entrada.
@@ -1021,14 +1062,10 @@ export function abrirAutomatico(casa: Casa): Casa {
       if (!falta.length) break;
       const cand = div.filter((d) => d.w.tipo !== 'aberto' && d.x !== 'fora' && d.y !== 'fora' && v.has(d.x) !== v.has(d.y) && d.ate - d.de >= 0.75)
         .map((d) => { const de = v.has(d.x) ? d.x : d.y, para = v.has(d.x) ? d.y : d.x; const u = uso.get(de)!, dona = donas.get(para); return { d, para, s: dona ? (dona.has(de) ? (/su[ií]te|casal/i.test(nomes.get(de)!) ? 0 : 5) : 1000) : (PASSAGEM[u] + (DESVIO[uso.get(para)!]?.[u] ?? 0)) * 10 - Math.min(3, d.ate - d.de), intimo: comPortao.has(para) && PASSAGEM[uso.get(de)!] >= PASSAGEM.quarto }; }).filter((c) => !c.intimo).sort((a, b) => a.s - b.s);
-      let foi = false;
-      for (const c of cand) {
-        const u = uso.get(c.para)!;
-        if (por(c.d, u === 'banheiro' ? 'banheiro' : u === 'servico' || u === 'garagem' ? 'aluminio' : 'interna', true)) { junta(c.d.x, c.d.y); foi = true; break; }
-      }
-      if (foi) continue;
+      const vai = escolhe(cand, (c) => Math.ceil(c.s / 10), (c, longe) => { const u = uso.get(c.para)!; return por(c.d, u === 'banheiro' ? 'banheiro' : u === 'servico' || u === 'garagem' ? 'aluminio' : 'interna', true, undefined, longe); });
+      if (vai) { junta(vai.d.x, vai.d.y); continue; }
       // Sem vizinho alcançável (edícula, garagem solta): abre para a rua.
-      const s = rua.filter((d) => !comPortao.has(d.q) && falta.some((a) => a.c.id === d.q)).sort((a, b) => b.ate - b.de - (a.ate - a.de)).find((d) => por(d, 'externa', true));
+      const s = escolhe(rua.filter((d) => !comPortao.has(d.q) && falta.some((a) => a.c.id === d.q)).sort((a, b) => b.ate - b.de - (a.ate - a.de)), () => 0, (d, longe) => por(d, 'externa', true, undefined, longe));
       if (s) { junta(s.x, s.y); continue; }
       // Quem ficou atrás da garagem entra por ela.
       const g = [...comPortao].find((x) => !v.has(x));
@@ -1038,7 +1075,8 @@ export function abrirAutomatico(casa: Casa): Casa {
     // Varanda: uma saída da casa para ela, de preferência pela sala.
     for (const a of amb) if (a.c.uso === 'varanda' && ![...(liga.get(a.c.id) ?? [])].some((q) => q !== 'fora' && uso.get(q) !== 'varanda')) {
       const saidas = div.filter((d) => d.w.tipo !== 'aberto' && d.ate - d.de >= 1 && (d.x === a.c.id || d.y === a.c.id)).map((d) => ({ d, u: uso.get(d.x === a.c.id ? d.y : d.x) })).filter((x) => x.u && !['varanda', 'garagem', 'banheiro'].includes(x.u)).sort((p, q) => ENTRADA.indexOf(p.u!) - ENTRADA.indexOf(q.u!) || q.d.ate - q.d.de - (p.d.ate - p.d.de));
-      for (const { d, u } of saidas) if (((u === 'sala' || u === 'quarto') && d.ate - d.de > 1.8 && por(d, 'correr', true)) || por(d, 'externa', true)) { junta(d.x, d.y); break; }
+      const sai = escolhe(saidas, (x) => ENTRADA.indexOf(x.u!), ({ d, u }, longe) => ((u === 'sala' || u === 'quarto') && d.ate - d.de > 1.8 && por(d, 'correr', true, undefined, longe)) || por(d, 'externa', true, undefined, longe));
+      if (sai) junta(sai.d.x, sai.d.y);
     }
     for (const a of amb) {
       const m = JANELA_DO_USO[a.c.uso];
@@ -1156,13 +1194,15 @@ export function novoPavimento(casa: Casa): Casa {
   if ([...topo.pilares, ...topo.vigas].some((x) => x.auto)) novo = sugerirEstrutura(novo);
   // O limite aberto da varanda virou parede: o telhado automático se ajusta ao contorno novo.
   novo = op ? telhadoAutomatico(novo, op) : { ...novo, telhados: topo.telhados };
-  return { ...casa, niveis: [...casa.niveis.slice(0, -1), { ...topo, telhados: [], laje: topo.laje === 'nenhuma' ? 'trelicada' : topo.laje }, novo] };
+  return { ...casa, niveis: [...casa.niveis.slice(0, -1), { ...topo, telhados: [], laje: topo.laje === 'nenhuma' ? 'trelicada' : topo.laje, lajeAuto: undefined }, { ...novo, lajeAuto: topo.lajeAuto }] };
 }
+/** A laje que a pessoa escolheu: deixa de ser a que veio com a platibanda. */
+export const comLaje = (n: Nivel, laje: Laje): Nivel => ({ ...n, laje, lajeAuto: undefined });
 /** Tira o último pavimento. O telhado e a laje dele descem para o de baixo, que volta a ser o último. */
 export function removerPavimento(casa: Casa): Casa {
   const k = casa.niveis.length - 1;
   if (k < 1) return casa;
-  const sai = casa.niveis[k], fica: Nivel = { ...casa.niveis[k - 1], laje: sai.laje }, op = telhadoDaCasa(sai, undefined, true);
+  const sai = casa.niveis[k], fica: Nivel = { ...casa.niveis[k - 1], laje: sai.laje, lajeAuto: sai.lajeAuto }, op = telhadoDaCasa(sai, undefined, true);
   const desce = op ? telhadoAutomatico({ ...fica, telhados: [] }, op).telhados : sai.telhados;
   // As peças que o de baixo já tinha continuam, menos as que ficaram debaixo do telhado que desceu.
   const vista = areaTelhado([...desce, ...fica.telhados].map((t) => ({ ...t, beiral: 0 }))).porPeca;
@@ -1185,6 +1225,32 @@ export function areasDaCasa(casa: Pick<Casa, 'niveis' | 'lote'>) {
   const ns = casa.niveis.map(areasDoNivel), chao = ns[0]?.construida ?? 0, lote = casa.lote ? casa.lote.w * casa.lote.d : 0;
   const construida = ns.reduce((s, n) => s + n.construida, 0), aberta = casa.niveis.reduce((s, n) => s + ambientes(n).filter((a) => a.c.uso === 'varanda' || a.c.uso === 'garagem').reduce((q, a) => q + a.f.area, 0), 0);
   return { construida, /** varanda e garagem pela metade, como o CUB conta (NBR 12721): só para comparar com ele */ equivalente: construida - aberta / 2, util: ns.reduce((s, n) => s + n.util, 0), chao, lote, ocupacao: lote ? chao / lote : 0 };
+}
+const caixaDas = (ps: Pt[]) => ({ x0: Math.min(...ps.map((p) => p[0])), y0: Math.min(...ps.map((p) => p[1])), x1: Math.max(...ps.map((p) => p[0])), y1: Math.max(...ps.map((p) => p[1])) });
+const pontas = (n: Pick<Nivel, 'paredes'>, muro: boolean) => n.paredes.filter((p) => (p.tipo === 'muro') === muro).flatMap((p) => [p.a, p.b]);
+/** Terreno para começar: o que os muros já cercam ou um lote de 10 × 25 m, maior se a casa pedir, com 4 m na frente e 1,5 m dos lados. */
+export function loteDaCasa(n: Pick<Nivel, 'paredes'>): Lote {
+  const ps = pontas(n, false), ms = pontas(n, true), c = ps.length ? caixaDas(ps) : { x0: 0, y0: 0, x1: 0, y1: 8 }, m = ms.length > 2 ? caixaDas(ms) : null;
+  if (m && m.x1 - m.x0 > 2 && m.y1 - m.y0 > 2 && (!ps.length || (m.x0 <= c.x0 + 0.1 && m.y0 <= c.y0 + 0.1 && m.x1 >= c.x1 - 0.1 && m.y1 >= c.y1 - 0.1))) return { x: r2(m.x0), y: r2(m.y0), w: r2(m.x1 - m.x0), d: r2(m.y1 - m.y0) };
+  const meio = (v: number) => Math.ceil(v * 2 - 1e-6) / 2, w = Math.max(10, meio(c.x1 - c.x0 + 3)), d = Math.max(25, meio(c.y1 - c.y0 + 7));
+  return { x: r2(c.x0 - 1.5), y: r2(c.y1 + 4 - d), w, d };
+}
+/** Quanto a casa passa do terreno, em metros. O muro não conta. */
+export function foraDoLote(casa: Pick<Casa, 'niveis' | 'lote'>): number {
+  const l = casa.lote, ps = l ? casa.niveis.flatMap((n) => pontas(n, false)) : []; if (!l || !ps.length) return 0;
+  const c = caixaDas(ps); return Math.max(0, l.x - c.x0, l.y - c.y0, c.x1 - l.x - l.w, c.y1 - l.y - l.d);
+}
+/** Móvel com uma parede passando por dentro dele. */
+export function atravessado(n: Pick<Nivel, 'paredes'>, m: Movel): boolean {
+  if (m.tipo === 'arvore') return false;
+  const g = (-m.rot * Math.PI) / 180, c = Math.cos(g), s = Math.sin(g), leva = (p: Pt): Pt => { const x = p[0] - m.p[0], y = p[1] - m.p[1]; return [x * c - y * s, x * s + y * c]; };
+  return n.paredes.some((w) => {
+    if (w.tipo === 'aberto') return false;
+    // Trecho do eixo dentro do móvel alargado com meia parede, menos 5 cm de folga para quem só encosta.
+    const a = leva(w.a), b = leva(w.b), e = espDe(w) / 2 - 0.05; let t0 = 0, t1 = 1;
+    for (const [k, meio] of [[0, m.w / 2 + e], [1, m.d / 2 + e]] as const) { const d = b[k] - a[k]; if (Math.abs(d) < 1e-9) { if (Math.abs(a[k]) >= meio) return false; continue; } const x = (-meio - a[k]) / d, y = (meio - a[k]) / d; t0 = Math.max(t0, Math.min(x, y)); t1 = Math.min(t1, Math.max(x, y)); }
+    return (t1 - t0) * dist(a, b) > 0.05;
+  });
 }
 export function limites(n: Pick<Nivel, 'paredes' | 'telhados' | 'moveis' | 'pilares' | 'escadas'>, lote?: Lote) {
   const ps: Pt[] = [...n.paredes.flatMap((p) => [p.a, p.b]), ...n.pilares.map((p) => p.p), ...n.moveis.map((m) => m.p), ...n.escadas.map((e) => e.p), ...n.telhados.flatMap((t) => [[t.x, t.y], [t.x + t.w, t.y + t.d]] as Pt[]), ...(lote ? [[lote.x, lote.y], [lote.x + lote.w, lote.y + lote.d]] as Pt[] : [])];
@@ -1318,6 +1384,22 @@ function retangulosDoContorno(polys: Pt[][], menos: Pt[][] = []): Ret[] {
 }
 /** Partes do pavimento sem nada em cima: tudo no último; nos outros, o que passa do de cima (garagem, varanda). */
 export const semTeto = (n: Pick<Nivel, 'paredes'>, acima?: Pick<Nivel, 'paredes'>) => retangulosDoContorno(analisar(n.paredes).fora.map((f) => f.poly), acima ? analisar(acima.paredes).fora.map((f) => f.poly) : []);
+/** Partes do pavimento sem nada em cima, nem telhado: o que ficaria na chuva. Sobra menor que 60 cm é beira de parede. */
+export function semCobertura(n: Nivel, acima?: Nivel): Ret[] {
+  const tira = (r: Ret, t: Ret): Ret[] => {
+    const x0 = Math.max(r.x, t.x), x1 = Math.min(r.x + r.w, t.x + t.w), y0 = Math.max(r.y, t.y), y1 = Math.min(r.y + r.d, t.y + t.d);
+    if (x1 <= x0 || y1 <= y0) return [r];
+    return [{ x: r.x, y: r.y, w: r.w, d: y0 - r.y }, { x: r.x, y: y1, w: r.w, d: r.y + r.d - y1 }, { x: r.x, y: y0, w: x0 - r.x, d: y1 - y0 }, { x: x1, y: y0, w: r.x + r.w - x1, d: y1 - y0 }];
+  };
+  return n.telhados.reduce((rs, t) => rs.flatMap((r) => tira(r, comBeiral(t))), semTeto(n, acima)).filter((r) => r.w > 0.6 && r.d > 0.6 && r.w * r.d > 1);
+}
+/** Cobre o que falta. Telhado de um jeito só é refeito inteiro, para a casa ficar com uma cobertura; com peças diferentes, as que existem ficam e as novas seguem a maior. */
+export function completarTelhado(n: Nivel, acima?: Nivel): Nivel {
+  const t = [...n.telhados].sort((a, b) => b.w * b.d - a.w * a.d)[0]; if (!t) return n;
+  const { tipo, incl, beiral, telha } = t, iguais = n.telhados.every((x) => x.tipo === tipo && x.telha === telha && x.incl === incl && x.beiral === beiral);
+  if (iguais) return telhadoAutomatico({ ...n, telhados: [] }, { tipo, incl, beiral, telha }, acima);
+  return { ...n, telhados: [...n.telhados, ...semCobertura(n, acima).map((r): Telhado => ({ id: novoId('t'), x: r2(r.x), y: r2(r.y), w: r2(r.w), d: r2(r.d), tipo, eixo: r.w >= r.d ? 'x' : 'y', incl, beiral, telha }))] };
+}
 export type OpTelhado = { tipo: TipoTelhado; incl?: number; beiral?: number; telha?: Telha };
 /** Cobre a casa inteira. Em casas em L ou T, os braços entram no corpo principal até a cumeeira. O braço mais largo que o corpo é mais alto que ele: atravessa até a outra fachada, para a ponta não ficar aberta. */
 export function telhadoAutomatico(n: Nivel, op: OpTelhado, acima?: Nivel): Nivel {
@@ -1469,10 +1551,17 @@ export function acompanhar(antes: Casa, depois: Casa): Casa {
   });
   return igual ? depois : { ...depois, niveis };
 }
-export const comBeiral = (t: Telhado): Ret => ({ x: t.x - t.beiral, y: t.y - t.beiral, w: t.w + 2 * t.beiral, d: t.d + 2 * t.beiral });
+/** Contorno do pavimento de cima, em que o telhado deste encosta. */
+export const contornoAcima = (casa: Pick<Casa, 'niveis'>, ni: number): Pt[][] => { const n = casa.niveis[ni + 1]; return n ? analisar(n.paredes).fora.map((f) => f.poly) : []; };
+/** Beiral de cada lado da peça: cima, direita, baixo e esquerda. O lado que encosta no pavimento de cima (`acima`, o contorno dele) termina na parede, sem beiral. */
+export function beirais(t: Telhado, acima: Pt[][] = []): [number, number, number, number] {
+  const q: Pt[] = [[t.x, t.y], [t.x + t.w, t.y], [t.x + t.w, t.y + t.d], [t.x, t.y + t.d]];
+  return q.map((a, i) => { const b = q[(i + 1) % 4], em = (k: number): Pt => { const u = uni(a, b), s = dist(a, b) * k; return [a[0] + u[0] * s + u[1] * 0.15, a[1] + u[1] * s - u[0] * 0.15]; }; return [0.1, 0.3, 0.5, 0.7, 0.9].filter((k) => acima.some((c) => dentroDe(em(k), c))).length > 2 ? 0 : t.beiral; }) as [number, number, number, number];
+}
+export const comBeiral = (t: Telhado, acima?: Pt[][]): Ret => { const [n, l, s, o] = beirais(t, acima); return { x: t.x - o, y: t.y - n, w: t.w + o + l, d: t.d + n + s }; };
 /** Área em planta e inclinada. Onde duas peças se cruzam, conta uma vez só. */
-export function areaTelhado(ts: Telhado[]): { planta: number; inclinada: number; porPeca: Map<string, { planta: number; inclinada: number }> } {
-  const rs = ts.map(comBeiral), xs = [...new Set(rs.flatMap((r) => [r.x, r.x + r.w]))].sort((a, b) => a - b), ys = [...new Set(rs.flatMap((r) => [r.y, r.y + r.d]))].sort((a, b) => a - b);
+export function areaTelhado(ts: Telhado[], acima: Pt[][] = []): { planta: number; inclinada: number; porPeca: Map<string, { planta: number; inclinada: number }> } {
+  const rs = ts.map((t) => comBeiral(t, acima)), xs = [...new Set(rs.flatMap((r) => [r.x, r.x + r.w]))].sort((a, b) => a - b), ys = [...new Set(rs.flatMap((r) => [r.y, r.y + r.d]))].sort((a, b) => a - b);
   const por = new Map(ts.map((t) => [t.id, { planta: 0, inclinada: 0 }]));
   let planta = 0, inclinada = 0;
   for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < ys.length; j++) {
@@ -1485,15 +1574,16 @@ export function areaTelhado(ts: Telhado[]): { planta: number; inclinada: number;
 }
 /** Altura do ponto mais alto sobre a base do telhado. */
 export const alturaTelhado = (t: Telhado) => { const vao = t.eixo === 'x' ? t.d : t.w; return t.tipo === 'laje' ? 0.5 : ((t.tipo === 'uma' ? vao : vao / 2) * t.incl) / 100; };
-/** Ponta da cumeeira que entra em outra peça do telhado não tem oitão nem beiral à vista. */
-export function pontasLivres(t: Telhado, ts: Telhado[]): [boolean, boolean] {
+/** Ponta da cumeeira que entra em outra peça do telhado, ou encosta no pavimento de cima, não tem oitão nem beiral à vista. */
+export function pontasLivres(t: Telhado, ts: Telhado[], acima: Pt[][] = []): [boolean, boolean] {
   // Só conta como escondida a ponta que cabe inteira dentro da outra peça.
   const cob = (s: number) => ts.some((o) => {
     if (o.id === t.id) return false;
     const [s0, s1, c0, c1, m0, m1] = t.eixo === 'x' ? [o.x, o.x + o.w, o.y, o.y + o.d, t.y, t.y + t.d] : [o.y, o.y + o.d, o.x, o.x + o.w, t.x, t.x + t.w];
     return s > s0 + 0.02 && s < s1 - 0.02 && m0 >= c0 - 0.02 && m1 <= c1 + 0.02;
   });
-  return t.eixo === 'x' ? [!cob(t.x), !cob(t.x + t.w)] : [!cob(t.y), !cob(t.y + t.d)];
+  const [n, l, s, o] = beirais({ ...t, beiral: 1 }, acima);
+  return t.eixo === 'x' ? [!cob(t.x) && o > 0, !cob(t.x + t.w) && l > 0] : [!cob(t.y) && n > 0, !cob(t.y + t.d) && s > 0];
 }
 
 /* ================= estrutura ================= */
@@ -1513,7 +1603,8 @@ export function sugerirEstrutura(n: Nivel): Nivel {
   // Folga de milímetros: o arredondamento da ponta de uma parede não põe nem tira pilar.
   const por = (p: Pt, min: number) => { if (!pilares.some((x) => dist(x.p, p) < min - 0.005)) pilares.push({ id: novoId('i'), p: [r2(p[0]), r2(p[1])], w: 0.14, d: 0.26, auto: true }); };
   const an = analisar(n.paredes);
-  an.fora.forEach((f) => f.eixo.forEach((p) => por(p, 0.8)));
+  // Um degrau de até 6 cm no contorno é a mesma parede: não ganha pilar de cada lado.
+  an.fora.forEach((f) => semColineares(f.eixo, 0.06).forEach((p) => por(p, 0.8)));
   // Encontros de paredes que não estão em linha reta.
   const viz = an.nos.map(() => [] as Pt[]);
   const ids = n.paredes.filter((p) => p.tipo !== 'muro' && compDe(p) > 1e-6);
@@ -1558,7 +1649,7 @@ export function normCasa(d0: unknown): Casa {
     const paredes = lista(n.paredes).flatMap((p): Parede[] => { const a = ponto(p.a), e = ponto(p.b); return a && e && dist(a, e) >= 0.05 ? [{ id: id(p.id, 'p'), a, b: e, tipo: um(p.tipo, PAREDES, 'bloco14'), ...(numero(p.h) != null ? { h: num(p.h, 2.7, 0.1, 12) } : {}), ...(typeof p.cor === 'string' ? { cor: p.cor } : {}) }] : []; });
     const tem = new Set(paredes.map((p) => p.id));
     const nv: Nivel = {
-      id: id(n.id, 'n'), nome: txt(n.nome, k ? `${k}º andar` : 'Térreo'), h: num(n.h, 2.7, 2, 8), laje: um(n.laje, LAJES, 'nenhuma'), paredes,
+      id: id(n.id, 'n'), nome: txt(n.nome, k ? `${k}º andar` : 'Térreo'), h: num(n.h, 2.7, 2, 8), laje: um(n.laje, LAJES, 'nenhuma'), ...(n.lajeAuto === true && n.laje === 'trelicada' ? { lajeAuto: true } : {}), paredes,
       aberturas: lista(n.aberturas).flatMap((o): Abertura[] => {
         if (!tem.has(String(o.parede))) return [];
         const jan = o.tipo === 'janela', mod = jan ? um(o.modelo, JANELAS, 'correr2') : um(o.modelo, PORTAS, 'interna'), m = jan ? JANELAS[mod as ModeloJanela] : PORTAS[mod as ModeloPorta];
@@ -1568,7 +1659,7 @@ export function normCasa(d0: unknown): Casa {
       pilares: lista(n.pilares).flatMap((x): Pilar[] => { const p = ponto(x.p); return p ? [{ id: id(x.id, 'i'), p, w: num(x.w, 0.14, 0.1, 2), d: num(x.d, 0.26, 0.1, 2), ...(x.auto ? { auto: true } : {}) }] : []; }),
       vigas: lista(n.vigas).flatMap((x): Viga[] => { const a = ponto(x.a), e = ponto(x.b); return a && e && dist(a, e) > 0.05 ? [{ id: id(x.id, 'v'), a, b: e, h: num(x.h, 0.3, 0.1, 2), ...(x.auto ? { auto: true } : {}) }] : []; }),
       escadas: lista(n.escadas).flatMap((x): Escada[] => { const p = ponto(x.p); return p ? [{ id: id(x.id, 'e'), p, w: num(x.w, 0.9, 0.6, 4), tipo: x.tipo === 'U' ? 'U' : 'reta', rot: num(x.rot, 0, -360, 360) }] : []; }),
-      moveis: lista(n.moveis).flatMap((x): Movel[] => { const p = ponto(x.p), t = um(x.tipo, MOVEIS, 'mesa'); return p ? [{ id: id(x.id, 'm'), tipo: t, p, w: num(x.w, MOVEIS[t].w, 0.2, 30), d: num(x.d, MOVEIS[t].d, 0.2, 30), rot: num(x.rot, 0, -360, 360) }] : []; }),
+      moveis: lista(n.moveis).flatMap((x): Movel[] => { const p = ponto(x.p), t = um(x.tipo, MOVEIS, 'mesa'); return p ? [{ id: id(x.id, 'm'), tipo: t, p, w: num(x.w, MOVEIS[t].w, 0.2, 30), d: num(x.d, MOVEIS[t].d, 0.2, 30), rot: num(x.rot, 0, -360, 360), ...(x.auto ? { auto: true } : {}) }] : []; }),
       telhados: lista(n.telhados).flatMap((x): Telhado[] => (num(x.w, 0) > 0.3 && num(x.d, 0) > 0.3 ? [{ id: id(x.id, 't'), x: num(x.x, 0), y: num(x.y, 0), w: num(x.w, 1), d: num(x.d, 1), tipo: um(x.tipo, TELHADOS, 'duas'), eixo: x.eixo === 'y' ? 'y' : 'x', incl: num(x.incl, 30, 0, 200), beiral: num(x.beiral, 0.6, 0, 3), telha: um(x.telha, TELHAS, 'ceramica') }] : [])),
     };
     return sincronizar(acertarAberturas(juntar(nv)));

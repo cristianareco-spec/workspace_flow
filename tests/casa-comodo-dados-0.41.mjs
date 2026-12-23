@@ -225,5 +225,40 @@ const giro = (n, o) => { const w = n.paredes.find((x) => x.id === o.parede), L =
   const oito = C.voltas?.([[0, 0], [4, 0], [4, 3], [6, 3], [6, 5], [3, 5], [3, 2.95], [4, 2.95], [4, 3], [0, 3]]) ?? []; t('sala que encosta em si mesma num ponto não perde piso', perto(soma(oito), 12 + 6, 0.3) && dentro(oito, [1, 1]) && dentro(oito, [5, 4]), oito);
   const preso = C.voltas([[0, 0], [4, 0], [4, 2], [3, 2], [3, 1], [2, 1], [2, 2], [3, 2], [4, 2], [4, 4], [0, 4]]); t('cômodo preso a outro por uma linha vira buraco no piso dele', perto(soma(preso), 15, 1e-6) && !dentro(preso, [2.5, 1.5]) && dentro(preso, [3.5, 1]) && dentro(preso, [1, 3]), preso);
 }
+/* Quarto com um banheiro no canto: quem abraça é o quarto. Levar, girar ou apagar o quarto não aumenta o banheiro. */
+{
+  let n = C.inserirRetangulo(C.novaCasa().niveis[0], [0, 0], [4, 5]); n = { ...n, comodos: n.comodos.map((c) => ({ ...c, nome: 'Quarto', uso: 'quarto' })) };
+  n = C.inserirRetangulo(n, [0, 0], [1.5, 2.5]); n = { ...n, comodos: n.comodos.map((c) => (c.nome === 'Quarto' ? c : { ...c, nome: 'Banheiro', uso: 'banheiro' })) };
+  const area = (m, nome) => amb(m, nome)?.f.area ?? 0, B = area(n, 'Banheiro'), A = area(n, 'Quarto'), leva = Q.moverComodo(n, id(n, 'Quarto'), [6, 0]), gira = Q.girarComodo(n, id(n, 'Quarto')), tira = Q.apagarComodo(n, id(n, 'Quarto'));
+  t('banheiro no canto: levar o quarto deixa o banheiro como era', perto(area(leva, 'Banheiro'), B, 0.05) && perto(area(leva, 'Quarto'), A, 0.05), [B, area(leva, 'Banheiro'), A, area(leva, 'Quarto')]);
+  t('banheiro no canto: apagar o quarto deixa só o banheiro, do tamanho dele', nomes(tira) === 'Banheiro' && perto(area(tira, 'Banheiro'), B, 0.05), C.ambientes(tira).map((a) => [a.c.nome, a.f.area]));
+  if (gira) t('banheiro no canto: girar o quarto não aumenta o banheiro', perto(area(gira, 'Banheiro'), B, 0.05), area(gira, 'Banheiro'));
+  const sem = Q.apagarComodo(n, id(n, 'Banheiro')); t('banheiro no canto: apagar o banheiro devolve o canto ao quarto', nomes(sem) === 'Quarto' && perto(area(sem, 'Quarto'), 3.85 * 4.85, 0.05), area(sem, 'Quarto'));
+  // Corredor em L em volta do quarto: tirar o corredor não faz o quarto crescer por cima dele.
+  let L = C.inserirRetangulo(C.novaCasa().niveis[0], [0, 0], [5, 5]); L = C.inserirRetangulo(L, [0, 0], [4, 4]); L = { ...L, comodos: L.comodos.map((c) => (C.ambientes(L).find((a) => a.c.id === c.id).f.area > 10 ? { ...c, nome: 'Quarto', uso: 'quarto' } : { ...c, nome: 'Corredor', uso: 'circulacao' })) };
+  const q0 = area(L, 'Quarto'), semL = Q.apagarComodo(L, id(L, 'Corredor')); t('corredor em L: apagar o corredor não aumenta o quarto', nomes(semL) === 'Quarto' && perto(area(semL, 'Quarto'), q0, 0.05), [q0, C.ambientes(semL).map((a) => [a.c.nome, a.f.area])]);
+}
+/* Copiar e apagar a cópia devolve a casa de antes, com a porta da rua no lugar. */
+{
+  for (const nome of ['Área de serviço', 'Sala', 'Cozinha', 'Garagem']) {
+    let n = C.nivelDeComodos([{ nome: 'Quarto', x: 0, y: 0, w: 3, d: 4 }, { nome, x: 3, y: 0, w: 3, d: 6 }]); n = C.abrirAutomatico(casa(n)).niveis[0]; const conta = (m) => m.aberturas.map((o) => o.modelo).sort().join(), eu = id(n, nome), c = Q.copiarComodo(n, eu), v = Q.apagarComodo(c.n, c.id);
+    t(`copiar ${nome} e apagar a cópia devolve as aberturas`, conta(v) === conta(n) && perto(total(v), total(n), 1), [conta(n), conta(v), Math.round(total(n)), Math.round(total(v))]);
+  }
+  let c = casa(C.novaCasa().niveis[0]); for (const p of ['varanda', 'servico', 'casal']) c = C.acompanhar(c, casa(Q.porPronto(c, 0, p).n));
+  const n = c.niveis[0], conta = (m) => m.aberturas.map((o) => o.modelo).sort().join(), k = Q.copiarComodo(n, id(n, 'Área de serviço')), v = Q.apagarComodo(k.n, k.id); t('cômodos prontos: copiar a área de serviço e apagar a cópia deixa a porta da rua', conta(v) === conta(n), [conta(n), conta(v)]);
+}
+/* A medida digitada é a de dentro, igual à do cômodo pronto e à do painel, encoste ele no que encostar. */
+{
+  const vazio = C.novaCasa().niveis[0], livre = (n, p) => { const a = C.ambientes(n).find((x) => C.dentroDe(p, x.f.poly)); return a && { ...C.medidaLivre(a.f), area: a.f.area }; };
+  for (const [tipo, a, s] of [['bloco14', [0, 0], [1, 1]], ['bloco9', [2, 3], [-1, 1]], ['drywall', [1, 1], [1, -1]], ['aberto', [0, 0], [1, 1]]]) { const b = Q.cantoPara(vazio, a, s, 4, 3, tipo), n = C.inserirRetangulo(vazio, a, b, tipo), m = livre(n, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); t(`4×3 com ${tipo} dá 4×3 por dentro`, m && perto(m.w, 4, 0.003) && perto(m.d, 3, 0.003) && perto(m.area, 12, 0.03), m); const v = Q.medidaAoDesenhar(vazio, a, b, tipo); t(`e o balão diz o mesmo com ${tipo}`, v && perto(v.w, 4, 0.003) && perto(v.area, 12, 0.03), v); }
+  const casa1 = C.inserirRetangulo(vazio, [0, 0], [5, 4], 'bloco14'), ao = Q.cantoPara(casa1, [5, 0], [1, 1], 3, 3, 'bloco9'), n = C.inserirRetangulo(casa1, [5, 0], ao, 'bloco9'), m = livre(n, [6, 1]); t('encostado numa parede de outra espessura, também', m && perto(m.w, 3, 0.003) && perto(m.d, 3, 0.003), m);
+  const dentro = Q.cantoPara(casa1, [0, 0], [1, 1], 2, 1.5, 'drywall'), n2 = C.inserirRetangulo(casa1, [0, 0], dentro, 'drywall'), m2 = livre(n2, [1, 1]); t('dentro de outro cômodo, também', m2 && perto(m2.w, 2, 0.003) && perto(m2.d, 1.5, 0.003), m2); t('cômodo que não fecha não tem medida', Q.medidaAoDesenhar(vazio, [0, 0], [0.1, 3], 'bloco14') === null && Q.medidaAoDesenhar(vazio, [0, 0], [4, 3], 'muro') === null);
+}
+/* Apagar a parede entre dois cômodos: um deles some da conta, e o trama diz qual e como só integrar. */
+{
+  let n = C.nivelDeComodos([{ nome: 'Sala', x: 0, y: 0, w: 5, d: 4 }, { nome: 'Cozinha', x: 5, y: 0, w: 3, d: 4 }]); const w = parede(n, [5, 0], [5, 4]), m = C.apagarPeca(n, w.id), quem = nomes(m), diz = Q.avisoDeJuncao(n, m), some = quem === 'Sala' ? 'Cozinha' : 'Sala';
+  t('apagar a parede do meio avisa quem virou parte de quem', diz?.startsWith(`${some} virou parte de ${quem}.`) && /Limite aberto/.test(diz), diz); t('apagar um móvel ou a parede de fora não avisa', Q.avisoDeJuncao(n, n) === null && Q.avisoDeJuncao(n, C.apagarPeca(n, parede(n, [0, 0], [8, 0])?.id ?? n.paredes[0].id)) === null);
+  const ab = C.mudarPeca(n, w.id, { tipo: 'aberto' }); t('trocar por limite aberto mantém os dois', C.ambientes(ab).length === 2 && Q.avisoDeJuncao(n, ab) === null);
+}
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-comodo: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

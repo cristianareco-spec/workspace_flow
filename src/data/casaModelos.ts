@@ -3,7 +3,7 @@
  * Todas nascem do mesmo jeito: retângulos dos cômodos → paredes → portas e janelas → estrutura → telhado → móveis.
  */
 import {
-  abrirAutomatico, acompanhar, ambientes, analisar, caixaGirada, caixaDaEscada, centroAbertura, comodosDe, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, daParaAndar, dentroDe, dist, divisas, fechaCaminho, integrados, escadaMedidas, inserirParede, JANELAS, ladosDaAbertura, medidaLivre, MOVEIS, moverParede, nivelDeComodos, novaAbertura, novoComodo, novoId, noTrecho, posicaoLivre, PORTAS, semTeto, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe, comGiro, patamaresDaEscada, usos, vagoEm,
+  abrirAutomatico, acompanhar, ambientes, analisar, caixaGirada, caixaDaEscada, centroAbertura, comodosDe, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, daParaAndar, dentroDe, dist, divisas, fechaCaminho, integrados, escadaMedidas, inserirParede, JANELAS, ladosDaAbertura, medidaLivre, MOVEIS, moverParede, naFace, noCaminho, nivelDeComodos, novaAbertura, novoComodo, novoId, noTrecho, posicaoLivre, PORTAS, semTeto, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe, comGiro, patamaresDaEscada, usos, vagoEm,
   ACABAMENTOS, FORROS, FUNDACOES, PADROES, PISOS, REGIOES, TELHADOS, TELHAS, USOS,
   type Abertura, type Acabamento, type Ambiente, type Casa, type Comodo, type Escada, type Face, type Forro, type LadoCom, type Lote, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type OpTelhado, type Parede, type Piso, type Pt, type Telhado, type TipoMovel, type TipoParede, type Uso,
 } from './casa';
@@ -16,7 +16,6 @@ const POR_USO: Partial<Record<Uso, TipoMovel[]>> = {
 type Caixa = { x0: number; y0: number; x1: number; y1: number };
 const caixa = (ps: Pt[]): Caixa => ({ x0: Math.min(...ps.map((p) => p[0])), y0: Math.min(...ps.map((p) => p[1])), x1: Math.max(...ps.map((p) => p[0])), y1: Math.max(...ps.map((p) => p[1])) });
 const bate = (a: Caixa, b: Caixa, f = 0.02) => a.x0 < b.x1 - f && a.x1 > b.x0 + f && a.y0 < b.y1 - f && a.y1 > b.y0 + f;
-const naFace = (p: Pt, f: Face) => dentroDe(p, f.poly) && !f.furos.some((h) => dentroDe(p, h));
 /** Cabe inteiro no cômodo (as pontas podem encostar na parede). */
 const cabeEm = (cs: Pt[], f: Face) => { const x0 = (cs[0][0] + cs[2][0]) / 2, y0 = (cs[0][1] + cs[2][1]) / 2; return cs.every(([x, y]) => naFace([x + (x0 - x) * 0.03, y + (y0 - y) * 0.03], f)); };
 /** Direção de a para b. */
@@ -110,12 +109,32 @@ export function mobiliar(casa: Casa, ni: number, menos?: Set<string>): Nivel {
       const passa = ['garagem', 'varanda'].includes(c.uso) ? undefined : (cs: Pt[]) => (daParaAndar(n, c.id, [...escadas, ...moveis.map((x) => caixaGirada(x.p, x.w, x.d, x.rot)), cs]) ? 0 : 3);
       let m = procura(a, t, w, d, antes, passa);
       if (!m && MENOR[t] && w > MENOR[t][0] && c.uso !== 'escritorio') { [w, d] = MENOR[t]; m = procura(a, t, w, d, antes, passa); }
-      if (m) { moveis.push({ id: novoId('m'), tipo: t, p: m.p, w, d, rot: m.rot }); ocup.push(m.cx); }
+      if (m) { moveis.push({ id: novoId('m'), tipo: t, p: m.p, w, d, rot: m.rot, auto: true }); ocup.push(m.cx); }
     }
   }
   return { ...n, moveis };
 }
 
+/** Porta nova em cima de um móvel que o trama pôs: o cômodo se arruma de novo em volta dela. Nulo quando isso não resolve (a pessoa já mexeu ali, ou algum móvel ficaria sem lugar). */
+export function desviarMoveis(casa: Casa, ni: number): Nivel | null {
+  let n = casa.niveis[ni]; const amb = ambientes(n), portas = n.aberturas.filter((o) => o.tipo === 'porta').map((o) => ({ o, w: n.paredes.find((p) => p.id === o.parede)!, de: ladosDaAbertura(n, o) }));
+  for (const { c, f } of amb) {
+    const dele = n.moveis.filter((m) => naFace(m.p, f)), dela = portas.filter((p) => p.de.includes(c.id));
+    if (!dele.some((m) => m.auto && dela.some(({ o, w }) => noCaminho(w, o.pos, o.w, caixaGirada(m.p, m.w, m.d, m.rot))))) continue;
+    if (dele.some((m) => !m.auto)) return null;
+    const resto = n.moveis.filter((m) => !dele.includes(m)), novos = mobiliar({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? { ...n, moveis: resto } : x)) }, ni, new Set(amb.filter((a) => a.c !== c).map((a) => a.c.id))).moveis.slice(resto.length);
+    // Cada peça continua sendo a mesma, só muda de lugar.
+    const vai = new Map(dele.map((m) => { const k = novos.findIndex((x) => x.tipo === m.tipo); return [m, k < 0 ? null : { ...novos.splice(k, 1)[0], id: m.id }] as const; }));
+    if ([...vai.values()].some((x) => !x)) return null;
+    n = { ...n, moveis: n.moveis.map((m) => vai.get(m) ?? m) };
+  }
+  return n;
+}
+/** As portas e janelas que faltam, com o caminho livre: móvel que o trama pôs dá lugar à porta; do que a pessoa pôs, é a porta que foge. */
+export function abrirTudo(casa: Casa): Casa {
+  const a = abrirAutomatico(casa), ns = a.niveis.map((n, i) => (n === casa.niveis[i] ? n : desviarMoveis(a, i)));
+  return { ...a, niveis: ns.every((n) => n) ? (ns as Nivel[]) : ((b) => ns.map((n, i) => n ?? b.niveis[i]))(abrirAutomatico(casa, true)) };
+}
 /** Fecha uma casa nova: portas, janelas, pilares, vigas, telhado no último pavimento e móveis. */
 export function completar(c0: Casa, op: { telhado?: OpTelhado | null; moveis?: boolean; estrutura?: boolean } = {}): Casa {
   let c = abrirAutomatico(c0);
@@ -484,8 +503,8 @@ function opTelhado(t0: Telhado | undefined, q: Partial<OpTelhado>): OpTelhado {
   const tipo = q.tipo ?? t0?.tipo ?? 'duas', de = t0 && (t0.tipo === 'laje') === (tipo === 'laje') ? t0 : undefined, telha = q.telha ?? de?.telha;
   return { tipo, telha, incl: q.incl ?? (de && q.telha && tipo !== 'laje' ? Math.max(de.incl, TELHAS[q.telha].min) : de?.incl), beiral: de?.beiral };
 }
-/** Refaz o telhado do pavimento. A platibanda pede a laje: sem ela, o forro de gesso continuaria na conta embaixo de uma laje. */
-export const cobrir = (n: Nivel, op: OpTelhado, acima?: Nivel) => telhadoAutomatico({ ...n, telhados: [], ...(op.tipo === 'laje' && n.laje === 'nenhuma' ? { laje: 'trelicada' as const } : {}) }, op, acima);
+/** Refaz o telhado do pavimento. A platibanda pede a laje: sem ela, o forro de gesso continuaria na conta embaixo de uma laje. Quem volta para a telha volta para o valor de antes: a laje que veio com a platibanda sai junto, menos quando é o piso do pavimento de cima. */
+export const cobrir = (n: Nivel, op: OpTelhado, acima?: Nivel) => telhadoAutomatico({ ...n, telhados: [], ...(op.tipo === 'laje' ? (n.laje === 'nenhuma' ? { laje: 'trelicada' as const, lajeAuto: true } : {}) : n.lajeAuto && !acima ? { laje: 'nenhuma' as const, lajeAuto: undefined } : {}) }, op, acima);
 /** Muda o telhado do último pavimento (nulo tira). Trocar só a telha ou a inclinação não refaz as peças que a pessoa ajustou. */
 function trocarTelhado(c: Casa, q: Partial<OpTelhado> | null): Casa {
   const i = c.niveis.length - 1, n = c.niveis[i], ts = n.telhados, mesmo = q && ts.length && ts.every((t) => t.tipo === (q.tipo ?? t.tipo));

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  ambientes, analisar, basesDe, caixaDaEscada, alturaDaEscada, centroAbertura, compDe, contornos, dentroDe, escadaMedidas, espDe, ESP_LAJE, forroDe, ladosDaAbertura, noTrecho, PISOS, pontasLivres,
+  ambientes, analisar, basesDe, beirais, caixaDaEscada, alturaDaEscada, centroAbertura, compDe, contornoAcima, contornos, dentroDe, escadaMedidas, espDe, ESP_LAJE, forroDe, ladosDaAbertura, noTrecho, PISOS, pontasLivres,
   voltas,
   type Abertura, type Casa, type Escada, type Nivel, type Pt, type Telhado,
 } from '../data/casa';
@@ -137,7 +137,7 @@ function telhado3D(t: Telhado, todos: Telhado[], y0: number, corParede: THREE.Ma
     : t.telha === 'shingle' ? mat('t:shi', () => new THREE.MeshStandardMaterial({ map: shingleTex(), roughness: 0.9 })) : mat('t:' + t.telha, () => { const b = ribTex().clone(); b.needsUpdate = true; return new THREE.MeshStandardMaterial({ color: { fibrocimento: '#A9ABA6', metalica: '#5A6068', termica: '#E7E9EA' }[t.telha as 'fibrocimento'] ?? '#5A6068', metalness: t.telha === 'fibrocimento' ? 0 : 0.5, roughness: 0.5, bumpMap: b, bumpScale: 2 }); });
   const baixo = liso('#8A6A4C', 0.8), sup = new Malha(), inf = new Malha(), testa = new Malha(), par = new Malha(), E = 0.09;
   // Coordenadas do telhado: s ao longo da cumeeira, v atravessando.
-  const X = t.eixo === 'x', S0 = X ? t.x : t.y, S1 = X ? t.x + t.w : t.y + t.d, C0 = X ? t.y : t.x, C1 = X ? t.y + t.d : t.x + t.w, vao = C1 - C0, b = t.beiral, [l0, l1] = pontasLivres(t, todos);
+  const X = t.eixo === 'x', S0 = X ? t.x : t.y, S1 = X ? t.x + t.w : t.y + t.d, C0 = X ? t.y : t.x, C1 = X ? t.y + t.d : t.x + t.w, vao = C1 - C0, b = t.beiral, [l0, l1] = pontasLivres(t, todos, acima), bs = beirais(t, acima), [b0, b1] = X ? [bs[0], bs[2]] : [bs[3], bs[1]];
   const P = (s: number, v: number, h: number) => (X ? V(s, y0 + h, v) : V(v, y0 + h, s));
   const agua = (ps: THREE.Vector3[]) => {
     const n = new THREE.Vector3().subVectors(ps[1], ps[0]).cross(new THREE.Vector3().subVectors(ps[2], ps[0])).normalize(); if (n.y < 0) n.negate();
@@ -148,17 +148,17 @@ function telhado3D(t: Telhado, todos: Telhado[], y0: number, corParede: THREE.Ma
   const s0 = S0 - (l0 ? b : 0), s1 = S1 + (l1 ? b : 0);
   if (t.tipo === 'uma') {
     const alto = vao * k;
-    agua([P(s0, C1 + b, -b * k + E), P(s1, C1 + b, -b * k + E), P(s1, C0 - b, alto + b * k + E), P(s0, C0 - b, alto + b * k + E)]);
+    agua([P(s0, C1 + b1, -b1 * k + E), P(s1, C1 + b1, -b1 * k + E), P(s1, C0 - b0, alto + b0 * k + E), P(s0, C0 - b0, alto + b0 * k + E)]);
     const e = 0.15; // parede alta e laterais em triângulo
     par.prisma(X ? [[S0, C0], [S1, C0], [S1, C0 + e], [S0, C0 + e]] : [[C0, S0], [C0 + e, S0], [C0 + e, S1], [C0, S1]], y0, y0 + alto);
     for (const [s, f] of [[S0, 1], [S1, -1]] as const) for (const d of [0, e * f]) { const n = X ? V(d ? f : -f, 0, 0) : V(0, 0, d ? f : -f); par.face([P(s + d, C0, 0), P(s + d, C1, 0), P(s + d, C0, alto)], n); }
   } else {
     const meio = (C0 + C1) / 2, H = (vao / 2) * k, hip = t.tipo === 'quatro', q = vao / 2 + b, topo = H + E;
-    const r0 = hip && l0 ? Math.min(s0 + q, (s0 + s1) / 2) : s0, r1 = hip && l1 ? Math.max(s1 - q, (s0 + s1) / 2) : s1, bx = -b * k + E;
-    agua([P(s0, C0 - b, bx), P(s1, C0 - b, bx), P(r1, meio, topo), P(r0, meio, topo)]);
-    agua([P(s0, C1 + b, bx), P(s1, C1 + b, bx), P(r1, meio, topo), P(r0, meio, topo)]);
-    if (hip && l0) agua([P(s0, C0 - b, bx), P(s0, C1 + b, bx), P(r0, meio, topo)]);
-    if (hip && l1) agua([P(s1, C0 - b, bx), P(s1, C1 + b, bx), P(r1, meio, topo)]);
+    const r0 = hip && l0 ? Math.min(s0 + q, (s0 + s1) / 2) : s0, r1 = hip && l1 ? Math.max(s1 - q, (s0 + s1) / 2) : s1, y0b = -b0 * k + E, y1b = -b1 * k + E;
+    agua([P(s0, C0 - b0, y0b), P(s1, C0 - b0, y0b), P(r1, meio, topo), P(r0, meio, topo)]);
+    agua([P(s0, C1 + b1, y1b), P(s1, C1 + b1, y1b), P(r1, meio, topo), P(r0, meio, topo)]);
+    if (hip && l0) agua([P(s0, C0 - b0, y0b), P(s0, C1 + b1, y1b), P(r0, meio, topo)]);
+    if (hip && l1) agua([P(s1, C0 - b0, y0b), P(s1, C1 + b1, y1b), P(r1, meio, topo)]);
     if (!hip) for (const [s, livre, f] of [[S0, l0, 1], [S1, l1, -1]] as const) if (livre) for (const d of [0, 0.15 * f]) { const n = X ? V(d ? f : -f, 0, 0) : V(0, 0, d ? f : -f); par.face([P(s + d, C0, 0), P(s + d, C1, 0), P(s + d, meio, H)], n); }
     const cum = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, Math.max(0.05, r1 - r0), 8), t.telha === 'ceramica' ? liso('#8E4529', 0.8) : liso('#4A4F57', 0.6)); cum.castShadow = true;
     if (X) cum.rotation.z = Math.PI / 2; else cum.rotation.x = Math.PI / 2;
@@ -293,7 +293,7 @@ export function montarCasa(casa: Casa, v: Vista) {
     T.position.y = v.modo === 'separado' ? 1.3 : 0;
     const mostraLaje = v.modo !== 'so' && (ni < topo || v.telhado) && !(v.estrutura && ni === topo && !v.telhado);
     if (esp > 0 && mostraLaje) for (const f of an.fora) { const m = new Malha(); m.prisma(f.poly, y0 + n.h, y0 + n.h + esp, { furos: furosEm(f.poly, n.escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni)))) }); T.add(marca(m.mesh(v.estrutura ? mat('laje-x', () => new THREE.MeshStandardMaterial({ color: '#7F858C', transparent: true, opacity: 0.4, depthWrite: false })) : liso('#E9E5DD', 0.9)), `laje:${n.id}`)); }
-    if (v.telhado && v.modo !== 'so') { const acima = casa.niveis[ni + 1] ? analisar(casa.niveis[ni + 1].paredes).fora.map((f) => f.poly) : []; for (const t of n.telhados) T.add(marca(telhado3D(t, n.telhados, y0 + n.h + esp, v.estrutura ? fantasma() : fora, acima), t.id)); }
+    if (v.telhado && v.modo !== 'so') { const acima = contornoAcima(casa, ni); for (const t of n.telhados) T.add(marca(telhado3D(t, n.telhados, y0 + n.h + esp, v.estrutura ? fantasma() : fora, acima), t.id)); }
     G.add(T);
     group.add(G);
   });

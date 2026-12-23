@@ -4,7 +4,7 @@
  */
 import { memo, type ReactNode } from 'react';
 import {
-  alturaDaEscada, ambientes, caixaDaEscada, caixaGirada, centroAbertura, comBeiral, compDe, contornos, dentroDe, escadaMedidas, espDe, limites, USOS,
+  alturaDaEscada, ambientes, caixaDaEscada, caixaGirada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, escadaMedidas, espDe, limites, USOS,
   type Abertura, type Casa, type Escada, type Parede, type Pt,
 } from '../../data/casa';
 import { MovelPlanta } from './furnish';
@@ -80,7 +80,7 @@ export const DesenhoPlanta = memo(function DesenhoPlanta({ casa, ni, k, mostra, 
       {mostra.estrutura && n.vigas.map((v) => <line key={v.id} data-peca={v.id} className={`cp-viga${on(v.id)}`} x1={v.a[0]} y1={v.a[1]} x2={v.b[0]} y2={v.b[1]} />)}
       {n.pilares.filter((p) => mostra.estrutura || !p.auto || sel === p.id).map((p) => <rect key={p.id} data-peca={p.id} className={`cp-pilar${on(p.id)}`} x={p.p[0] - p.w / 2} y={p.p[1] - p.d / 2} width={p.w} height={p.d} />)}
       {(mostra.telhado || n.telhados.some((t) => t.id === sel)) && n.telhados.filter((t) => mostra.telhado || t.id === sel).map((t) => {
-        const r = t.tipo === 'laje' ? t : comBeiral(t), X = t.eixo === 'x', cx = t.x + t.w / 2, cy = t.y + t.d / 2;
+        const r = t.tipo === 'laje' ? t : comBeiral(t, contornoAcima(casa, ni)), X = t.eixo === 'x', cx = t.x + t.w / 2, cy = t.y + t.d / 2;
         return (
           <g key={t.id} data-peca={t.id} className={`cp-tel${on(t.id)}`}>
             <rect x={r.x} y={r.y} width={r.w} height={r.d} />

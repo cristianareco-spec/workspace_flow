@@ -9,12 +9,12 @@ import { Select } from '../../components/Select';
 import { Esqueleto3D } from '../../components/agentes/Esqueleto';
 import { fetchRates, money } from '../../data/build';
 import {
-  acompanhar, acharPeca, apagarPeca, areasDaCasa, compDe, JANELAS, MOVEIS, moverParede, mudarPeca, normCasa, novaCasa, novoId, novoPavimento, PAREDES, PORTAS, posicaoLivre, removerPavimento, sugerirEstrutura, TELHADOS, TELHAS, abrirAutomatico,
+  acompanhar, acharPeca, apagarPeca, areasDaCasa, compDe, completarTelhado, JANELAS, MOVEIS, moverParede, mudarPeca, normCasa, novaCasa, novoId, novoPavimento, PAREDES, PORTAS, posicaoLivre, removerPavimento, sugerirEstrutura, TELHADOS, TELHAS,
   type Abertura, type Casa, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Parede, type Pt, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado,
 } from '../../data/casa';
-import { apagarComodo, copiarComodo, empurrarComodo, girarComodo, porPronto, type Pronto } from '../../data/casaComodo';
+import { apagarComodo, avisoDeJuncao, copiarComodo, empurrarComodo, girarComodo, porPronto, type Pronto } from '../../data/casaComodo';
 import { lerPrecosCSV, orcamentoCSV, orcamentoNoQuadro, orcar, precosCSV, type AvisoCasa, type Etapa } from '../../data/casaCusto';
-import { cobrir, MODELOS_CASA, mobiliar, trocarPlanta } from '../../data/casaModelos';
+import { abrirTudo, cobrir, MODELOS_CASA, mobiliar, trocarPlanta } from '../../data/casaModelos';
 import type { Viewer } from '../../three/engine';
 import type { Vista } from '../../three/casa3d';
 import { dicaDe, FERRAMENTAS, OCUPADO, Prancheta, type ControlePrancheta, type Ferramenta, type Opcoes } from './CasaPrancheta';
@@ -102,7 +102,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
 
   useEffect(() => { const r = () => setEstreito(window.innerWidth < 860); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r); }, []);
   useEffect(() => { if (estreito && aba === 'lado') setAba('planta'); }, [estreito, aba]);
-  useEffect(() => { if (!dica) return; const t = window.setTimeout(() => setDica(''), 3200); return () => window.clearTimeout(t); }, [dica]);
+  useEffect(() => { if (!dica) return; const t = window.setTimeout(() => setDica(''), Math.max(3200, dica.length * 65)); return () => window.clearTimeout(t); }, [dica]);
   const guardar = (c: Casa) => { passado.current.push(c); if (passado.current.length > 120) passado.current.shift(); futuro.current = []; };
   // O quadro mudou por fora (a IA, outra pessoa): entra a versão de lá, e a daqui fica no desfazer. O que saiu daqui também volta,
   // às vezes atrasado, de um retrato velho do quadro: esse não entra, e a casa de agora é mandada de novo.
@@ -136,7 +136,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   const escolher = (id: string | null) => { setSel(id); const a = acharPeca(casa, id); if (a && a.ni !== ni) setNi(a.ni); };
   const usar = (f: Ferramenta) => { setFerr(f); if (f !== 'sel') setSel(null); if (aba === '3d' || aba === 'orcamento') setAba('planta'); if (f === 'telhado') setMostra((m) => ({ ...m, telhado: true })); };
   const noNivel = (k: number, m: Nivel): Casa => ({ ...casa, niveis: casa.niveis.map((x, i) => (i === k ? m : x)) });
-  const apagar = () => { const a = acharPeca(casa, sel); if (!a || !sel) return; const x = casa.niveis[a.ni]; aplicar(noNivel(a.ni, a.lista === 'comodos' ? apagarComodo(x, sel) : apagarPeca(x, sel))); setSel(null); };
+  const apagar = () => { const a = acharPeca(casa, sel); if (!a || !sel) return; const x = casa.niveis[a.ni], m = a.lista === 'comodos' ? apagarComodo(x, sel) : apagarPeca(x, sel), diz = a.lista === 'paredes' && avisoDeJuncao(x, m); aplicar(noNivel(a.ni, m)); setSel(null); if (diz) setDica(diz); };
   const duplicar = () => {
     const a = acharPeca(casa, sel); if (!a || !sel) return; const x = casa.niveis[a.ni];
     if (a.lista === 'comodos') { const r = copiarComodo(x, sel); if (r) { aplicar(noNivel(a.ni, r.n)); setSel(r.id); } return; }
@@ -161,23 +161,18 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   };
   /** Cômodo pronto: encosta na casa e fica escolhido, para a pessoa levar ou medir. */
   const comPronto = (t: Pronto) => { const r = porPronto(casa, ni, t, { parede: op.parede }); if (!r) return; aplicar(noNivel(ni, r.n)); setFerr('sel'); setSel(r.id); setPainel(false); if (aba === '3d' || aba === 'orcamento') setAba('planta'); };
-  /** Pavimentos em que a laje veio junto com a platibanda: quem volta para a telha volta para o valor de antes. */
-  const lajeVeio = useRef(new Set<string>());
   const telhadoTodo = (t: Pick<Telhado, 'tipo'> & Partial<Telhado>, k = ni) => {
     const n = casa.niveis[k], cima = casa.niveis[k + 1], antes = n.telhados[0], laje = t.tipo === 'laje', telha = t.telha ?? (antes && antes.tipo !== 'laje' ? antes.telha : op.telha);
-    // Com um pavimento em cima, a laje é o piso dele: fica, seja qual for o telhado do que sobra.
-    const sai = !laje && !cima && antes?.tipo === 'laje' && n.laje === 'trelicada' && lajeVeio.current.has(n.id);
-    const novo = cobrir(sai ? { ...n, laje: 'nenhuma' } : n, { tipo: t.tipo, ...(laje ? {} : { telha, ...(t.incl ? { incl: t.incl } : {}), ...(t.beiral != null ? { beiral: t.beiral } : {}) }) }, cima);
+    const novo = cobrir(n, { tipo: t.tipo, ...(laje ? {} : { telha, ...(t.incl ? { incl: t.incl } : {}), ...(t.beiral != null ? { beiral: t.beiral } : {}) }) }, cima);
     if (cima && !novo.telhados.length) { setDica('O pavimento de cima já cobre este inteiro.'); return; }
-    if (laje && n.laje === 'nenhuma') lajeVeio.current.add(n.id);
     aplicar(noNivel(k, novo));
     setMostra((m) => ({ ...m, telhado: true }));
   };
   const resolver = (a: AvisoCasa) => {
     setNi(a.ni);
     if (a.acao === 'ver') escolher(a.peca ?? null);
-    else if (a.acao === 'abrir') aplicar(abrirAutomatico(casa));
-    else if (a.acao === 'telhado') telhadoTodo({ tipo: op.telhado }, a.ni);
+    else if (a.acao === 'abrir') aplicar(abrirTudo(casa));
+    else if (a.acao === 'telhado') { if (casa.niveis[a.ni].telhados.length) aplicar(noNivel(a.ni, completarTelhado(casa.niveis[a.ni], casa.niveis[a.ni + 1]))); else telhadoTodo({ tipo: op.telhado }, a.ni); }
     else if (a.acao === 'laje') aplicar(noNivel(a.ni, { ...casa.niveis[a.ni], laje: 'trelicada' }));
     else if (a.acao === 'estrutura') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? sugerirEstrutura(x) : x)) });
     else if (a.acao === 'telha') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? { ...x, telhados: x.telhados.map((t) => (t.tipo === 'laje' ? t : { ...t, incl: Math.max(t.incl, TELHAS[t.telha].min) })) } : x)) });
@@ -314,7 +309,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
               {ferr === 'escada' && <Select label="Formato da escada" value={op.escada} options={[{ value: 'reta', label: 'Escada reta' }, { value: 'U', label: 'Escada em U' }]} onChange={(escada) => setOp({ ...op, escada })} minWidth={180} />}
               {ferr === 'telhado' && <><Select label="Formato do telhado" value={op.telhado} options={ops<TipoTelhado>(TELHADOS)} onChange={(t) => setOp({ ...op, telhado: t })} minWidth={200} />{op.telhado !== 'laje' && <Select label="Telha" value={op.telha} options={ops<Telha>(TELHAS)} onChange={(telha) => setOp({ ...op, telha })} minWidth={200} />}<button className="btn sm" onClick={() => telhadoTodo({ tipo: op.telhado, telha: op.telha })}>Cobrir a casa toda</button></>}
               {ferr === 'pilar' && <button className="btn sm" onClick={() => aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? sugerirEstrutura(x) : x)) })}>Sugerir pilares e vigas</button>}
-              {(ferr === 'porta' || ferr === 'janela') && <button className="btn sm" onClick={() => aplicar(abrirAutomatico(casa))}>Pôr as que faltam</button>}
+              {(ferr === 'porta' || ferr === 'janela') && <button className="btn sm" onClick={() => aplicar(abrirTudo(casa))}>Pôr as que faltam</button>}
               {ferr === 'movel' && <button className="btn sm" onClick={() => aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? mobiliar(casa, ni) : x)) })}>Mobiliar tudo</button>}
               <span className="cs-dica" role="status">{dicaDe(dica || (!soVer ? (acharPeca(casa, sel)?.lista === 'comodos' ? 'Arraste para levar o cômodo inteiro. R gira.' : F.dica) : vazia ? 'Nada desenhado ainda.' : 'Clique numa peça para ver o custo.'))}</span>
             </div>

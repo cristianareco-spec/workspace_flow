@@ -278,12 +278,39 @@ for (const m of MODELOS_CASA) for (const moveis of [false, true]) {
   const pecas = casa.niveis.flatMap((n) => [...n.paredes.filter((p) => p.tipo !== 'aberto'), ...n.aberturas, ...n.comodos, ...n.pilares, ...n.vigas, ...n.escadas, ...n.telhados, ...n.moveis.filter((q) => moveis && !['vaso', 'pia', 'carro'].includes(q.tipo))]), zero = pecas.filter((p) => !(custoDaPeca(o, p.id).total > 0)).map((p) => p.tipo ?? p.nome);
   t(`${m.nome}${moveis ? ' com móveis' : ''}: soma das peças é o total e nenhuma sai de graça`, perto(soma, o.total) && !zero.length, [soma, o.total, zero]);
 }
+/* Louça solta: a que o cômodo não inclui, ou em dobro, tem custo próprio. A hidráulica do cômodo já traz uma de cada. */
+{
+  const casa = modelo('dois'), n = casa.niveis[0], em = (uso) => C.ambientes(n).find((a) => a.c.uso === uso).f.c, T = (h) => orcar(h).total, poe = (tipo, p, h = casa) => ({ ...h, niveis: h.niveis.map((q, i) => (i ? q : { ...q, moveis: [...q.moveis, { id: 'x' + q.moveis.length, tipo, p, w: C.MOVEIS[tipo].w, d: C.MOVEIS[tipo].d, rot: 0 }] })) }), un = (id) => INSUMOS[id].mat + INSUMOS[id].mo;
+  for (const tipo of ['pia', 'vaso', 'chuveiro']) {
+    const custa = un('louca_' + tipo) + un('ponto_agua') + un('ponto_esgoto'), sobe = (p, h = casa) => T(poe(tipo, p, h)) - T(h);
+    t(`${tipo} na sala soma louça e pontos`, perto(sobe(em('sala')), custa, 1), [sobe(em('sala')), custa]); t(`${tipo} no quintal também`, perto(sobe([-6, 3]), custa, 1), sobe([-6, 3])); t(`${tipo} a mais no banheiro também`, perto(sobe(em('banheiro')), custa, 1), sobe(em('banheiro')));
+    t(`${tipo}: com a hidráulica fora da conta, nada`, perto(sobe(em('sala'), { ...casa, incl: { ...casa.incl, hidraulica: false } }), 0, 0.01));
+    const h = poe(tipo, em('sala')), o = orcar(h), id = h.niveis[0].moveis.at(-1).id; t(`${tipo} na sala: o custo está na peça`, perto(custoDaPeca(o, id).total, custa, 1) && custoDaPeca(o, id).linhas.length === 3, custoDaPeca(o, id));
+  }
+  const vazia = { ...casa, niveis: casa.niveis.map((q) => ({ ...q, moveis: [] })) }, uma = poe('pia', em('banheiro'), vazia), duas = poe('pia', em('banheiro'), uma); t('a primeira pia do banheiro já está na conta, a segunda não', perto(T(uma), T(vazia), 0.01) && T(duas) - T(uma) > 1000, [T(vazia), T(uma), T(duas)]); t('vaso na cozinha não vem na conta dela', T(poe('vaso', em('cozinha'), vazia)) - T(vazia) > 800);
+  const k = { ...C.novaCasa(), niveis: [C.nivelDeComodos([{ nome: 'Cozinha', x: 0, y: 0, w: 3, d: 3, junto: ['Sala'] }, { nome: 'Sala', x: 3, y: 0, w: 4, d: 3 }])] }; t('cozinha aberta para a sala: a pia vale em qualquer lado', perto(T(poe('pia', [5, 1.5], k)), T(k), 0.01) && T(poe('pia', [5, 1.5], poe('pia', [1.5, 1.5], k))) - T(k) > 1000, [T(k), T(poe('pia', [5, 1.5], k))]);
+}
+/* Telhado do térreo encostado no pavimento de cima: termina na parede dele, sem beiral, sem oitão e sem calha daquele lado. */
+{
+  const terreo = C.nivelDeComodos([{ nome: 'Sala', x: 0, y: 0, w: 8, d: 6 }, { nome: 'Varanda', x: 0, y: 6, w: 8, d: 3 }]), cima = C.nivelDeComodos([{ nome: 'Quarto', x: 0, y: 0, w: 8, d: 6 }], { nome: 'Superior' }), acima = C.analisar(cima.paredes).fora.map((f) => f.poly);
+  const com = (tipo, eixo) => { const n = C.telhadoAutomatico({ ...terreo, laje: 'trelicada' }, { tipo, telha: 'ceramica', incl: 30, beiral: 0.6 }, cima); return { ...n, telhados: n.telhados.map((t) => ({ ...t, ...(eixo ? { eixo } : {}) })) }; }, casa = (n) => ({ ...C.novaCasa(), niveis: [n, cima] });
+  for (const [tipo, eixo] of [['uma', 'x'], ['duas', 'x'], ['duas', 'y'], ['quatro', 'x']]) {
+    const n = com(tipo, eixo), pt = n.telhados[0], r = C.comBeiral(pt, acima), a = C.areaTelhado(n.telhados, acima), borda = Math.max(...acima.flat().map((p) => p[1])), o = orcar(casa(n)), usa = (id) => custoDaPeca(o, pt.id).linhas.find((l) => l.id === id)?.qtd ?? 0;
+    t(`telhado ${tipo}/${eixo} encostado: não passa para dentro do andar de cima`, n.telhados.length === 1 && r.y >= borda - 0.08 && perto(r.y + r.d, pt.y + pt.d + 0.6, 0.01) && perto(r.w, pt.w + 1.2, 0.01), [r, borda]); t(`telhado ${tipo}/${eixo} encostado: a área paga é a que se vê`, perto(a.planta, r.w * r.d, 0.01), [a.planta, r.w * r.d]);
+    // Onde a água desce, há calha, mesmo contra a parede de cima. Na ponta encostada nela, não.
+    const calha = { 'uma/x': r.w, 'duas/x': 2 * r.w, 'duas/y': 2 * r.d, 'quatro/x': 2 * r.w + 2 * r.d }[`${tipo}/${eixo}`]; t(`telhado ${tipo}/${eixo} encostado: calha onde a água desce`, perto(usa('calha'), calha, 0.05), [usa('calha'), calha]);
+    if (eixo === 'y') t('duas águas de topo para a parede: um oitão só', C.pontasLivres(pt, n.telhados, acima).join() === 'false,true', C.pontasLivres(pt, n.telhados, acima));
+  }
+  const so = C.telhadoAutomatico(terreo, { tipo: 'duas', telha: 'ceramica' }); t('sem andar em cima, o beiral dá a volta', C.areaTelhado(so.telhados).planta === C.areaTelhado(so.telhados, []).planta && C.comBeiral(so.telhados[0]).d === so.telhados[0].d + 1.2);
+}
 /* Catálogo: o preço de cada item é o que o total sobe quando ele entra na casa de dois quartos */
 {
   const casa = modelo('dois'), n = casa.niveis[0], poe = (x, h = casa) => ({ ...h, niveis: h.niveis.map((q, i) => (i ? q : { ...q, ...x })) }), T = (h) => orcar(h).total;
   const igual = (nome, preco, sobe, folga = 0.1) => t(`catálogo: ${nome}`, Math.abs(sobe - preco) <= Math.abs(preco) * folga, [preco, sobe]);
   for (const tipo of Object.keys(C.PAREDES).filter((k) => k !== 'aberto')) igual('parede ' + tipo, precoPeca(casa, 'parede', tipo).v, (T(poe(C.inserirParede(n, [2, 4.3], [2, 8.1], tipo))) - T(casa)) / (3.8 * (tipo === 'muro' ? 2 : n.h)));
-  const mob = { ...casa, incl: { ...casa.incl, moveis: true } }; for (const [k, m] of Object.entries(C.MOVEIS)) igual('móvel ' + k, precoPeca(casa, 'movel', k).v, T(poe({ moveis: [...n.moveis, { id: 'x', tipo: k, p: [2, 6], w: m.w, d: m.d, rot: 0 }] }, mob)) - T(mob), 0.001);
+  // Louça: o preço do catálogo é o de pôr no banheiro a que falta nele.
+  const mob = { ...casa, incl: { ...casa.incl, moveis: true } }, wc = C.ambientes(n).find((a) => a.c.uso === 'banheiro').f, louca = ['pia', 'vaso', 'chuveiro'];
+  for (const [k, m] of Object.entries(C.MOVEIS)) { const eLouca = louca.includes(k), sem = eLouca ? poe({ moveis: n.moveis.filter((x) => !(x.tipo === k && C.dentroDe(x.p, wc.poly))) }, mob) : mob; igual('móvel ' + k, precoPeca(casa, 'movel', k).v, T(poe({ moveis: [...sem.niveis[0].moveis, { id: 'x', tipo: k, p: eLouca ? wc.c : [2, 6], w: m.w, d: m.d, rot: 0 }] }, mob)) - T(sem), 0.001); }
   // Porta e janela: o preço é o da peça. O total sobe menos porque a parede deixa de gastar bloco, reboco, pintura e rodapé no vão.
   const na = n.paredes.find((p) => p.tipo === 'bloco14' && C.compDe(p) > 4 && Math.abs(p.a[1]) < 0.01).id, sem = poe({ aberturas: [] });
   for (const [g, ms] of [['porta', C.PORTAS], ['janela', C.JANELAS]]) for (const k of Object.keys(ms)) { const o = { ...C.novaAbertura(na, 2, k), id: 'x' }, h = poe({ aberturas: [o] }); igual(`${g} ${k}`, precoPeca(casa, g, k).v, custoDaPeca(orcar(h), 'x').total, 0.001); t(`catálogo: ${g} ${k} poupa parede`, T(h) - T(sem) < precoPeca(casa, g, k).v); }
@@ -363,6 +390,14 @@ for (const fundacao of ['baldrame', 'estacas', 'radier']) {
   const h = modelo('dois'), fmt = (c) => orcamentoNoQuadro(c).split('\n').slice(1).flatMap((r) => r.split(';').filter((_, i) => i === 2 || i === 4)).map((x) => x.replace('*', '')).filter(Boolean);
   for (const [m, quer] of [[12.5, '12,5'], [0.5, '0,5'], [10, '10']]) t(`margem de ${quer}% aparece assim na planilha`, orcamentoCSV({ ...h, margin: m }).includes(`;Margem (${quer}%);`) && orcamentoNoQuadro({ ...h, margin: m }).includes(`;Margem ${quer}%;`));
   for (const currency of ['BRL', 'USD', 'EUR']) { const ruim = fmt({ ...h, currency }).filter((x) => !/^-?\d{1,3}(\.\d{3})*(,\d{1,2})?$/.test(x)); t(`planilha do quadro em ${currency}: números à brasileira`, !ruim.length && fmt({ ...h, currency }).length > 60, ruim.slice(0, 6)); }
+}
+/* A laje que veio com a platibanda sai com ela, mesmo depois de fechar e abrir. A que a pessoa escolheu, fica. */
+{
+  const M = await import('../src/data/casaModelos.ts'), T = (c) => Math.round(orcar(c).total), c = modelo('dois'), n = c.niveis[0], tl = n.telhados[0], op = { tipo: tl.tipo, telha: tl.telha, incl: tl.incl, beiral: tl.beiral };
+  const poe = (x) => ({ ...c, niveis: [x] }), guarda = (x) => C.normCasa(JSON.parse(JSON.stringify(x))), plati = guarda(poe(M.cobrir(n, { tipo: 'laje' }))), volta = poe(M.cobrir(plati.niveis[0], op));
+  t('platibanda traz a laje', plati.niveis[0].laje === 'trelicada'); t('voltar para a telha devolve o valor, com o projeto fechado no meio', volta.niveis[0].laje === 'nenhuma' && T(volta) === T(c), [T(c), T(plati), T(volta)]);
+  const sua = guarda(poe(C.comLaje(plati.niveis[0], 'trelicada'))); t('a laje escolhida pela pessoa fica quando ela volta para a telha', M.cobrir(sua.niveis[0], op).laje === 'trelicada'); const ja = guarda(poe(M.cobrir(C.comLaje(n, 'trelicada'), { tipo: 'laje' }))); t('a laje que já existia também fica', M.cobrir(ja.niveis[0], op).laje === 'trelicada');
+  const alto = C.novoPavimento(plati), desce = C.removerPavimento(alto); t('com um pavimento em cima a laje vira o piso dele e fica', alto.niveis[0].laje === 'trelicada' && M.cobrir(alto.niveis[0], op, alto.niveis[1]).laje === 'trelicada', alto.niveis.map((x) => x.laje)); t('tirado o pavimento, ela volta a sair com a platibanda', M.cobrir(desce.niveis[0], op).laje === 'nenhuma', desce.niveis.map((x) => [x.laje, x.lajeAuto]));
 }
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-custo: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

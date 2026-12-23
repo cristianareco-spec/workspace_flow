@@ -35,7 +35,7 @@ const PARTE = {
     const p = await abrir();
     t('prancheta vazia convida a arrastar', (await p.locator('.cs-convite').count()) === 1); await p.screenshot({ path: `${out}/comodo-convite.png` });
     const a = await px(p, 1, 1), b = await px(p, 5, 4); let r = await leva(p, a, [b.x - a.x, b.y - a.y], async () => { await p.screenshot({ path: `${out}/comodo-desenhando.png` }); return [await balao(p), await valor(p)]; });
-    t('enquanto desenha, o balão mostra a medida e quanto soma', /4,00 × 3,00 m · 12 m² · \+ R\$\s?\d/.test(r[0]) && r[1] > 10000, r); t('ao soltar, o valor é o que estava no balão', (await valor(p)) === r[1] && (await conta(p)) === 1, [await valor(p), r[1]]);
+    t('enquanto desenha, o balão mostra a medida e quanto soma', /3,85 × 2,85 m · 11 m² · \+ R\$\s?\d/.test(r[0]) && r[1] > 10000, r); t('ao soltar, o valor é o que estava no balão', (await valor(p)) === r[1] && (await conta(p)) === 1, [await valor(p), r[1]]);
     t('com um cômodo, o convite sai', (await p.locator('.cs-convite').count()) === 0);
     let q = await px(p, 5, 1); await p.mouse.click(q.x, q.y); q = await px(p, 7, 3); await p.mouse.move(q.x, q.y, { steps: 3 }); await p.keyboard.type('3x3'); await p.waitForTimeout(120); r = [await balao(p), await valor(p)]; await p.keyboard.press('Enter'); await p.waitForTimeout(200);
     t('medida digitada também mostra o preço antes do Enter', /3 × 3 m · \+ R\$/.test(r[0]) && r[1] === (await valor(p)) && (await conta(p)) === 2, [r, await valor(p)]);
@@ -81,7 +81,8 @@ const PARTE = {
     await ferr(p, 'Cômodo'); await p.waitForTimeout(250); const c = '.cs-pc:has(.cs-fig-c):has-text("Garagem")'; await p.locator(c).first().scrollIntoViewIfNeeded(); let q = await meio(p, c); await p.mouse.move(q.x, q.y); await p.mouse.down(); await p.mouse.move(q.x - 60, q.y, { steps: 3 }); await p.mouse.move(miolo.x, miolo.y, { steps: 6 }); await p.waitForTimeout(150);
     let r = [await balao(p), await p.locator('.cs-ret.nao').count(), await valor(p)]; await p.screenshot({ path: `${out}/comodo-pronto-ocupado.png` }); t('cômodo pronto no miolo da casa: sombra e aviso antes de soltar', r[0] === 'Lugar ocupado' && r[1] === 1 && r[2] === v0, r);
     await p.mouse.up(); await p.waitForTimeout(250); t('solto ali, não entra e a dica diz o que fazer', (await conta(p)) === n0 && (await valor(p)) === v0 && /ocupado/.test(await p.locator('.cs-dica').first().textContent()) && (await p.locator('.cs-ret.nao').count()) === 0, [await conta(p), n0, await p.locator('.cs-dica').first().textContent()]);
-    await ferr(p, 'Selecionar'); await p.waitForTimeout(200); q = await p.evaluate(() => { const e = [...document.querySelectorAll('.cs-svg text')].find((x) => /Garagem/.test(x.textContent)), b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }); await p.mouse.click(q.x, q.y); await p.waitForTimeout(200);
+    // no meio da garagem está o carro: quem quer o cômodo clica no chão, do lado dele
+    await ferr(p, 'Selecionar'); await p.waitForTimeout(200); q = await px(p, 8.95, 12.5); await p.mouse.click(q.x, q.y); await p.waitForTimeout(200);
     r = await leva(p, q, [miolo.x - q.x, miolo.y - q.y], async () => { await p.screenshot({ path: `${out}/comodo-ocupado.png` }); return [await nome(p), await balao(p), await p.locator('.cs-ret.nao').count(), await valor(p)]; }); t('cômodo da casa levado para o miolo: avisa e não mexe', r[0] === 'Garagem' && r[1] === 'Lugar ocupado' && r[2] === 1 && r[3] === v0 && (await valor(p)) === v0 && (await conta(p)) === n0, [r, await valor(p), await conta(p)]);
     await p.close();
   },

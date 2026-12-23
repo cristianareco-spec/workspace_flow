@@ -490,5 +490,26 @@ bloco('sorteio', () => {
   }
 }
 
+/* Entortar um canto encolhe a parede: a porta que não cabe mais sai, nunca fica com largura negativa. */
+{
+  const kit = (await import('../src/data/casaModelos.ts')).MODELOS_CASA, ruins = []; let r = 7; const s = () => ((r = (r * 48271) % 2147483647) / 2147483647);
+  for (const m of kit) for (let k = 0; k < 60; k++) {
+    const c = m.faz(), n = c.niveis[0], w = n.paredes[Math.floor(s() * n.paredes.length)], pt = s() < 0.5 ? w.a : w.b, x = moverPonto(n, pt, [pt[0] + (s() - 0.5) * 5, pt[1] + (s() - 0.5) * 5]);
+    for (const o of x.aberturas) { const p = x.paredes.find((q) => q.id === o.parede), L = p ? C.compDe(p) : 0; if (o.w < 0.39 || o.pos - o.w / 2 < -0.01 || o.pos + o.w / 2 > L + 0.01) ruins.push([m.id, o.modelo, o.w, o.pos, +L.toFixed(2)]); }
+  }
+  t('puxar canto em 300 casas: toda abertura cabe na parede dela', !ruins.length, ruins.slice(0, 5));
+}
+/* Esticar 5 cm não põe um pilar a mais por causa do degrau de 5 cm no contorno. */
+{
+  const base = casaDeComodos([{ nome: 'Quarto 1', x: 0, y: 0, w: 3, d: 4 }, { nome: 'Quarto 2', x: 3, y: 0, w: 3, d: 4 }, { nome: 'Sala', x: 0, y: 4, w: 6, d: 4 }]).niveis[0], w = base.paredes.find((p) => Math.abs(p.a[1]) < 0.01 && Math.abs(p.b[1]) < 0.01 && Math.max(p.a[0], p.b[0]) < 3.1), q = (n) => sugerirEstrutura(n).pilares.length;
+  if (w) { const m = moverParede(base, w.id, [0, -0.05]); t('degrau de 5 cm no contorno não soma pilar', q(m) <= q(base), [q(base), q(m)]); }
+}
+/* O nome leva o uso junto até a pessoa dizer outro; acabamento escolhido à mão fica. */
+{
+  const { comNome, comUso, novoComodo } = C, b = novoComodo('Banheiro', [0, 0]), q = comNome(b, 'Quarto 2'), v = comNome(q, 'Banheiro social');
+  t('Banheiro que vira Quarto muda de uso e de acabamento', q.uso === 'quarto' && q.parede === 'pintura' && q.piso === novoComodo('Quarto', [0, 0]).piso, q); t('e volta a ser banheiro', v.uso === 'banheiro' && v.parede === 'azulejo', v);
+  t('nome que não diz o uso não mexe nele', comNome(b, 'Espaço da Ana').uso === 'banheiro'); const e = comUso(novoComodo('Quarto 3', [0, 0]), 'escritorio'); t('uso escolhido na lista vale mais do que o nome', comNome(e, 'Quarto da Ana').uso === 'escritorio');
+  const p = comNome({ ...b, piso: 'madeira' }, 'Quarto'); t('piso escolhido à mão fica', p.piso === 'madeira' && p.parede === 'pintura', p); t('trocar o uso mantém a parede escolhida', comUso({ ...novoComodo('Sala', [0, 0]), parede: 'nenhum' }, 'cozinha').parede === 'nenhum'); t('garagem começa sem forro e volta a ter', comUso(comUso(novoComodo('Sala', [0, 0]), 'garagem'), 'sala').forro === 'auto' && comUso(b, 'garagem').forro === 'nenhum');
+}
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-dados: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);
