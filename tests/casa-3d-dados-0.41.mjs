@@ -152,6 +152,15 @@ const casas = { ...Object.fromEntries(M.MODELOS_CASA.map((m) => [m.nome, m.faz()
     t(`vão da escada, ${nome}: piso e laje do 3D com a área da conta`, !ruim.length, ruim); t(`vão da escada, ${nome}: aberto só onde a escada passa`, !errado.length, [errado.length, errado.slice(0, 4)]);
   }
 }
+/* Piso e azulejo de cada cômodo, nas casas prontas: a área desenhada é a área paga. */
+{
+  for (const [nome, c0] of Object.entries(casas)) {
+    const c = { ...c0, niveis: c0.niveis.map((n) => ({ ...n, comodos: n.comodos.map((k, i) => (i % 2 ? { ...k, parede: 'azulejo' } : k)) })) }, g = monta(c), ls = K.levantar(c), ruim = []; let pisos = 0, tiles = 0;
+    const paga = (id, re) => ls.filter((l) => l.peca === id && re.test(l.insumo)).reduce((r, l) => r + l.qtd / (1 + (K.INSUMOS[l.insumo].perda ?? 0)), 0), area = (os, f) => { let a = 0; os.forEach((o) => faces(o, (p, q, r) => { const v = q.clone().sub(p).cross(r.clone().sub(p)); if (f(v.y / (v.length() || 1))) a += v.length() / 2; })); return a; };
+    for (const n of c.niveis) for (const { c: k } of C.ambientes(n)) { const os = doGrupo(g, k.id), p3 = area(os.filter((o) => o.userData.fundo), (y) => y > 0.99), p = paga(k.id, /^(lastro|contrapiso)$/), a3 = area(os.filter((o) => !o.userData.fundo), (y) => Math.abs(y) < 0.01), a = paga(k.id, /^azulejo$/); pisos++; if (a > 0) tiles++; if (Math.abs(p3 - p) > 0.02 + p * 0.002) ruim.push([k.nome, 'piso', +p3.toFixed(2), +p.toFixed(2)]); if (Math.abs(a3 - a) > 0.05 + a * 0.01) ruim.push([k.nome, 'azulejo', +a3.toFixed(2), +a.toFixed(2)]); }
+    t(`${nome}: piso e azulejo do 3D com a área da conta`, pisos > 1 && tiles > 1 && !ruim.length, [pisos, tiles, ruim.slice(0, 5)]);
+  }
+}
 /* Cômodo desenhado dentro de outro, a menos de uma parede da borda: o piso de fora não passa por baixo dele. */
 {
   const base = M.completar(C.casaDeComodos([S('Quarto', 0, 0, 7, 3.6)], { title: 'x' }), { telhado: { tipo: 'duas' } }), n = base.niveis[0], q = [[0.12, 0.9], [1.5, 0.9], [1.5, 2.6], [0.12, 2.6]]; let m = n; q.forEach((a, i) => { m = C.inserirParede(m, a, q[(i + 1) % 4], 'bloco14'); });

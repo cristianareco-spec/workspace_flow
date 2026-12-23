@@ -1,9 +1,9 @@
 // Projeto de casa na tela (0.41): cada gesto do desenho livre, com o valor da obra mudando junto; 3D, orçamento, celular e tema escuro.
-// Uso: npm run build && npx vite preview --port 4173 & node tests/casa-0.41.mjs [pasta] [livre|gestos|catalogo|conta|uso|3d|quadro|card|celular|toque|leitor]
+// Uso: npm run build && npx vite preview --port 4173 & node tests/casa-0.41.mjs [pasta] [livre|gestos|catalogo|conta|uso|3d|quadro|card|segura|celular|toque|leitor]
 import { createRequire } from 'node:module';
 import fs, { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'livre,gestos,catalogo,conta,uso,3d,quadro,card,celular,toque,leitor').split(','), base = process.env.BASE || 'http://localhost:4173', DSF = Number(process.env.DSF || 1);
+const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'livre,gestos,catalogo,conta,uso,3d,quadro,card,segura,celular,toque,leitor').split(','), base = process.env.BASE || 'http://localhost:4173', DSF = Number(process.env.DSF || 1);
 mkdirSync(out, { recursive: true });
 let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
@@ -331,6 +331,17 @@ const PARTE = {
     const tinta = (b64) => p.evaluate(async (b64) => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const k = document.createElement('canvas'); k.width = i.width; k.height = i.height; const g = k.getContext('2d'); g.drawImage(i, 0, 0); const { data } = g.getImageData(0, 0, i.width, i.height); let n = 0; for (let q = 0; q < data.length; q += 4) if (data[q + 3] > 200 && data[q] < 70 && data[q + 1] < 70 && data[q + 2] < 75) n++; return { n, w: i.width, h: i.height }; }, b64);
     const a = await tinta(tela.toString('base64')), b = await tinta(fs.readFileSync(`${out}/casa-card-exportado.png`).toString('base64')), zoom = await p.evaluate(() => Number(/scale\(([\d.]+)\)/.exec(document.querySelector('.react-flow__viewport').style.transform)[1])), naTela = a.n / (cx.width / zoom) ** 2 / (a.w / cx.width * zoom) ** 2, noArquivo = b.n / (cx.width / zoom) ** 2 / 4;
     t('a planta exportada tem as mesmas paredes da tela', noArquivo > naTela * 0.6 && noArquivo < naTela * 2.5, { naTela, noArquivo, a, b, zoom }); await p.close();
+  },
+  /** Criar a casa pelo celular: dedo parado no fundo do quadro vale como o botão direito. */
+  async segura() {
+    const { page: p, final } = await emBranco({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await p.setViewportSize(final); await p.waitForTimeout(400);
+    const dedos = await dedosDe(p), menu = () => p.getByRole('menuitem', { name: 'Criar aqui…' }).count(), q = { x: 300, y: 640 };
+    await dedos('touchStart', q); await p.waitForTimeout(150); await dedos('touchEnd'); await p.waitForTimeout(700); t('toque rápido não abre o menu', (await menu()) === 0);
+    await dedos('touchStart', q); for (let i = 1; i <= 5; i++) { await dedos('touchMove', { x: q.x - i * 8, y: q.y }); await p.waitForTimeout(30); } await p.waitForTimeout(700); t('arrastar o quadro não abre o menu', (await menu()) === 0); await dedos('touchEnd'); await p.waitForTimeout(200);
+    await dedos('touchStart', q); await dedos('touchStart', q, { x: 120, y: 700 }); await p.waitForTimeout(800); t('dois dedos não abrem o menu', (await menu()) === 0); await dedos('touchEnd'); await p.waitForTimeout(200);
+    await dedos('touchStart', q); await p.waitForTimeout(750); t('dedo parado abre o menu do quadro', (await menu()) === 1); await dedos('touchEnd'); await p.waitForTimeout(400); t('soltar o dedo não fecha o menu nem escolhe nada', (await menu()) === 1); await p.screenshot({ path: `${out}/casa-segura.png` });
+    if (await menu()) { await p.getByRole('menuitem', { name: 'Criar aqui…' }).tap(); await p.waitForTimeout(300); await p.screenshot({ path: `${out}/casa-segura-lista.png` }); await p.getByRole('menuitem', { name: /Projeto de casa/ }).first().tap(); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/casa-segura-card.png` }); await p.getByRole('button', { name: 'Abrir projeto' }).tap(); await p.locator('.cs-comeco').waitFor(); t('dali sai o card, e o projeto abre', (await p.locator('.cs-comeco').count()) === 1); }
+    await p.close();
   },
   async celular() {
     const p = await abrir({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

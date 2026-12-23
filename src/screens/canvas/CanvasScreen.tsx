@@ -93,6 +93,7 @@ import { useChatUI } from '../../components/ChatDock';
 import { FocusPanel, type Annotation, type Rect } from './FocusPanel';
 import { LiveScreen } from './LiveScreen';
 import { ConfigPop, CtxMenu, kindLabel, nodeTitle, type CtxAction } from './CardMenu';
+import { useDedoParado } from './dedoParado';
 import { PainelComentarios } from '../../components/agentes/PainelComentarios';
 import { MarcasComentarios } from '../../components/agentes/MarcasComentarios';
 import { CursoresNovelos } from '../../components/agentes/CursoresNovelos';
@@ -281,6 +282,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const [menu, setMenu] = useState<{ x: number; y: number; flow: { x: number; y: number }; from?: { node: string; handle: string }; avoid?: boolean } | null>(null);
   /** Menu do botão direito (sobre um card ou no vazio) e janela Configurar. */
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; id: string | null } | null>(null);
+  const dedoParado = useDedoParado();
   const [cfg, setCfg] = useState<{ id: string; x: number; y: number } | null>(null);
   const [toast, setToast] = useState<{ text: string; undo: boolean } | null>(null);
   const [focus, setFocus] = useState<{ id: string; stepId: string | null; from: Rect; prevViewport: Viewport; closing: boolean } | null>(null);
@@ -1893,6 +1895,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           onNodeContextMenu={(e, n) => openCtx(e, n)}
           onPaneContextMenu={(e) => openCtx(e as React.MouseEvent)}
           onSelectionContextMenu={(e, ns) => openCtx(e, ns[0])}
+          {...dedoParado(openCtx)}
           onDoubleClick={(e) => {
             if (readOnly) return;
             // Duplo clique no vazio cria uma nota já em edição.

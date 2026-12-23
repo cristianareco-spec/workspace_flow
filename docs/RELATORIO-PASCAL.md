@@ -36,10 +36,11 @@ Ramo `claude/serene-edison-kssk7f`. Nada foi publicado nem juntado.
 | Encaixe do cursor, na ordem canto, meio, cruzamento, parede e grade, com linhas-guia | Qualquer ferramenta de desenho. Shift solta o encaixe. | `data/casa.ts` (`grudar`) | feito |
 | Medida digitada durante o desenho | Comece o cômodo e digite `4x3` e Enter. | `CasaPrancheta.tsx` | feito |
 | Levar parede, canto e cômodo inteiro com as vizinhas indo junto | **Selecionar** → arraste a parede, a ponta dela ou a alça do cômodo. | `moverParede`, `moverCanto`, `data/casaComodo.ts` | feito |
+| Mexer na peça direto no 3D | **3D** ou **Lado a lado** → clique na peça e puxe pelas alças. A conta do gesto é a mesma da planta. | `data/casaMao.ts`, `three/engine.ts` | feito |
 | Portas e janelas presas à parede | **Porta** (7 modelos) e **Janela** (4 modelos). | `data/casa.ts` | feito |
 | Pavimentos empilhados, separados ou um só | **3D** → Casa / Separada / só o pavimento. Até 6 pavimentos. | `three/casa3d.ts` | feito |
 | Pilares e vigas | **Pilar** → Sugerir pilares e vigas. Eles acompanham a parede. | `sugerirEstrutura` | feito |
-| Telhado em peças | **Telhado** → 4 formatos e 6 telhas, com alças para esticar cada parte. | `telhadoAutomatico`, `three/casa3d.ts` | parcial: faltam mansarda, cônico e outros formatos raros aqui |
+| Telhado em peças | **Telhado** → 4 formatos e 6 telhas, com alças para esticar cada parte. | `telhadoAutomatico`, `three/casa3d.ts` | parcial: faltam mansarda, cônico e outros formatos raros aqui; em casa com parede inclinada o telhado continua reto, e um aviso diz quantos m² passam |
 | Escada calculada pela altura | **Escada** → reta ou em U. Os degraus saem da altura do andar. | `escadaMedidas` | parcial: sem caracol nem curva |
 | Medidas mínimas de norma | **Falta conferir**: porta para o cômodo certo, escada com espaço para andar, inclinação da telha, quarto sem janela. | `avisosDaCasa`, `acessoDosComodos` | feito, com regras de projeto daqui |
 | Móveis | **Móvel** → 14 peças do trama, com preço. Também entram sozinhos em "Mobiliar tudo". | `mobiliar`, `three/casa3d.ts` | parcial: poucas peças, porque o catálogo deles não tem licença |
@@ -55,7 +56,7 @@ Ramo `claude/serene-edison-kssk7f`. Nada foi publicado nem juntado.
 - **Mapa de custo** na planta, custo por cômodo e comparação do preço por m² com o SINAPI e o CUB.
 - **Seus preços.** Troque um a um ou pela tabela, com região, padrão, margem e moeda.
 - **Com o dedo também.** No celular, de pé ou deitado, e no tablet: os botões e campos crescem, dois dedos dão zoom e puxar perto da parede já estica. Funciona sem internet.
-- **O 3D mostra o que a conta cobra.** Cumeeira, empena e mureta da laje têm a mesma medida nos dois, e um teste compara.
+- **O 3D mostra o que a conta cobra.** Telha, cumeeira, empena, mureta da laje, piso, vão da escada e azulejo têm a mesma medida nos dois, e um teste compara.
 - **Quem só lê o quadro vê tudo.** Planta, 3D e custo aparecem; os botões que mudam a casa somem.
 
 ## O que ficou de fora
