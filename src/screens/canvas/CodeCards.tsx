@@ -687,7 +687,7 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
         <button className="cd-btn" title="Preencher chaves do projeto (.env)" aria-label="Preencher chaves" onClick={() => void chaves()}><Icon name="plug" size={14} /></button>
         {root && <button className="cd-btn" title="Terminal nesta pasta" aria-label="Terminal nesta pasta" onClick={terminal}><Icon name="terminal" size={14} /></button>}
         <button className="cd-btn" title="Atualizar" aria-label="Atualizar" onClick={() => { setDirs({}); void list(''); open.forEach((p) => void list(p)); }}><Icon name="history" size={14} /></button>
-        <button className="cd-btn" title="Escolher pasta" aria-label="Escolher pasta" onClick={() => void pick()}><Icon name="open" size={14} /></button>
+        <button className="cd-btn" title="Escolher pasta" aria-label="Escolher pasta" onClick={() => void pick()}><Icon name="folder" size={14} /></button>
         <ExpandBtn id={id} />
       </div>
       <label className="fx-search nodrag"><Icon name="search" size={13} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar arquivo ou texto" aria-label="Buscar no projeto" /></label>

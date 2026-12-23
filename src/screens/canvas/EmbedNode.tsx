@@ -268,7 +268,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
                   {selected && <span className="emb-tip">Duplo clique para editar · Esc volta ao canvas</span>}
                 </div>
               )}
-              {big && <div className="emb-away"><Icon name="open" /><span>Aberto em tela cheia</span></div>}
+              {big && <div className="emb-away"><Icon name="expand" /><span>Aberto em tela cheia</span></div>}
             </>
           ) : (
             <ServicePicker compact onPick={(service, u) => { update(id, { service, url: u, title: undefined }); setEditing(id); }} />

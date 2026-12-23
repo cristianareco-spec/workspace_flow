@@ -88,4 +88,9 @@ ok(vizinho(grade, 1, 'baixo') === 4 && vizinho(grade, 0, 'baixo') === 4 && vizin
 ok(vizinho(grade, 3, 'direita') === 4 && vizinho(grade, 4, 'esquerda') === 3 && vizinho(grade, 0, 'esquerda') === 0 && vizinho(grade, 6, 'direita') === 6 && vizinho(grade, 6, 'baixo') === 6 && vizinho(grade, 2, 'cima') === 2, 'anda na leitura e para nas pontas');
 ok(vizinho(grade, -1, 'baixo') === 0 && vizinho([], 0, 'baixo') === -1, 'sem escolha, começa no primeiro');
 
+// Dois nomes de ícone com o mesmo desenho confundem quando ficam lado a lado ("tela cheia" e "abrir no Chrome" eram iguais).
+// Só os apelidos do mesmo desenho podem repetir: a seta de abrir, a de voltar, a de avançar e a letra de texto.
+const desenhos = new Map(); for (const [n, d] of Object.entries((await import('../src/components/icons.ts')).ICONS)) desenhos.set(d, [...(desenhos.get(d) ?? []), n]);
+const iguais = [...desenhos.values()].filter((l) => l.length > 1).map((l) => l.sort().join(' ')).filter((l) => !['back chev-l', 'chevron-right fwd', 'text type', 'chev-d chevron-down'].includes(l)); ok(!iguais.length, `ícones com nomes diferentes e o mesmo desenho: ${iguais.join(' · ')}`);
+
 console.log(erros.length ? `${erros.length} problemas:\n- ${erros.slice(0, 40).join('\n- ')}` : 'criar-dados: tudo certo'); process.exit(erros.length ? 1 : 0);
