@@ -1,5 +1,6 @@
 // Base dos testes do motor da frota (0.41): projeto com Git de verdade, terminal de verdade e um agente de mentira
-// que fala como o Claude Code (gancho HTTP) e como o Codex (gancho por comando, passando pelo electron/frota-sinal.cjs).
+// que fala como o Claude Code e o Copilot (gancho HTTP) e como o Codex, o Cursor e o Antigravity (gancho por comando, passando
+// pelo electron/frota-sinal.cjs).
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const pty = require('@lydell/node-pty');
@@ -23,13 +24,13 @@ function projetoNovo() {
 }
 /** `extra` = ambiente do agente e do Git · `opcoes` = o que vai direto para o motor. */
 function motor(extra = {}, DATA = path.join(T, `dados ${++seq}`), opcoes = {}) {
-  const m = { DATA, sim: true, perguntas: [], log: path.join(T, `log-${++seq}`), mudancas: 0, ambientes: [], naoMorre: false };
+  const m = { DATA, sim: true, perguntas: [], log: path.join(T, `log-${++seq}`), mudancas: 0, ambientes: [], terminais: {}, naoMorre: false };
   fs.writeFileSync(m.log, '');
   m.f = criarFrota({
     DATA, win: false, achar: (a) => (m.sem === a ? null : process.execPath),
     env: () => ({ ...process.env, HOME: T, GIT_CONFIG_NOSYSTEM: '1', LOG_AGENTE: m.log, ...extra }),
     confirmar: async (p) => { m.perguntas.push(p); await dorme(0); return m.sim; }, aoMudar: (l) => { m.mudancas++; m.ultima = l; },
-    abrir: (_c, o) => { m.ambientes.push(o.env); const p = pty.spawn(o.file, [FALSO, ...o.args], { cwd: o.cwd, env: o.env, cols: 100, rows: 30 }); p.onData(o.aoTexto); p.onExit((e) => o.aoSair(e.exitCode)); return { write: (d) => p.write(d), kill: () => { if (!m.naoMorre) p.kill(); } }; },
+    abrir: (chave, o) => { m.ambientes.push(o.env); const p = m.terminais[chave.slice(6)] = pty.spawn(o.file, [FALSO, ...o.args], { cwd: o.cwd, env: o.env, cols: 100, rows: 30 }); p.onData(o.aoTexto); p.onExit((e) => o.aoSair(e.exitCode)); return { write: (d) => p.write(d), kill: () => { if (!m.naoMorre) p.kill(); } }; },
     ...opcoes,
   });
   m.t = (id) => m.f.lista().find((x) => x.id === id);

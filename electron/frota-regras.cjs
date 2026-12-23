@@ -198,7 +198,7 @@ function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
   const CONHECIDOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'SessionEnd', 'Interrompido', 'Segue'];
   if (!CONHECIDOS.includes(evento)) return t0;
   let t = { ...passosDe(t0, evento, d, agora), ultimoSinal: agora };
-  delete t.confianca;
+  delete t.confianca; delete t.naTela;
   if (/^(?:UserPromptSubmit|PreToolUse|PermissionRequest|Stop)$/.test(evento)) delete t.interrompida; // voltou a trabalhar
   if (typeof d.session_id === 'string' && ID_SESSAO.test(d.session_id)) t.sessaoId = d.session_id;
   switch (evento) {
@@ -255,7 +255,7 @@ function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
 }
 /** O programa do agente fechou. Quem já tinha terminado a vez continua "parado" (dá para revisar). */
 function fechou(t, codigo, agora = Date.now()) {
-  const { permissao: _p, antes: _a, fazendo: _z, pergunta: _q, confianca: _c, ...r } = t;
+  const { permissao: _p, antes: _a, fazendo: _z, pergunta: _q, confianca: _c, naTela: _n, ...r } = t;
   const fim = { ...r, viva: false, ...(codigo == null ? {} : { codigo }) };
   return t.atividade === 'parado' || t.atividade === 'falhou' ? fim : mudar(novoPasso(fim, { tipo: 'caiu', alvo: '', em: agora }), 'saiu', agora);
 }
@@ -301,4 +301,4 @@ function programaDireto(agente, file, { win, existe, node }) {
   return js && node ? { file: node, antes: [js] } : null;
 }
 
-module.exports = { PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, perguntaConfianca, promptRecado, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };
+module.exports = { PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, telaSemEspaco, perguntaConfianca, promptRecado, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };

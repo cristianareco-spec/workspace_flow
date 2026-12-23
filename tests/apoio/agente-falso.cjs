@@ -1,5 +1,7 @@
 // Agente de mentira para os testes da frota (0.41): recebe os mesmos argumentos e fala com os mesmos ganchos do
-// Claude Code (HTTP) e do Codex (comando). O que ele faz vem escrito no pedido, uma ordem por linha.
+// Claude Code (HTTP) e do Codex (comando). O Cursor, o Antigravity e o Copilot ficam em agente-outros.cjs. O que ele faz vem escrito no pedido, uma ordem por linha.
+if (/^(?:cursor|antigravity|copilot)$/.test(process.env.TRAMA_FROTA_AGENTE)) require('./agente-outros.cjs');
+else {
 const fs = require('fs'), http = require('http'), { spawn } = require('child_process');
 const a = process.argv.slice(2), claude = a.includes('--settings');
 fs.appendFileSync((process.env.LOG_AGENTE || require('os').devNull), JSON.stringify({ args: a, cwd: process.cwd() }) + '\n');
@@ -36,3 +38,4 @@ process.stdin.setRawMode(true);
 let linha = '';
 process.stdin.on('data', (c) => { for (const x of String(c)) { if (x === '\r') { const p = linha; linha = ''; if (p && !process.env.SURDO) vez(p); } else linha += x; } });
 setTimeout(() => sinal('SessionStart').then(() => vez(a.at(-1))), process.env.PERGUNTA_CONFIANCA ? 900 : 50);
+}

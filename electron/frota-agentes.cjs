@@ -246,6 +246,8 @@ function ferramentaCursor(nome, i = {}, win) {
 }
 const cursor = {
   nome: 'Cursor', bin: 'cursor-agent', idNosso: true, esforcos: [],
+  /** Com a conexão dele fora do ar por 30 s, ele refaz a vez e manda de novo o pedido que já esperava. */
+  repete: true,
   /**
    * Na configuração desta tarefa o Cursor libera tudo e os ganchos viram a única porta: cada comando fica parado até o
    * trama responder. A configuração da pessoa não é lida nem muda (CURSOR_CONFIG_DIR).
