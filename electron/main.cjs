@@ -254,13 +254,17 @@ let updater = null;
 let updateReady = null;
 let rendererBusy = false;
 let frota = null; // agentes trabalhando seguram a atualização: reiniciar o app pararia todos
+let preparo = null; // um agente sendo atualizado também: fechar no meio deixaria a instalação dele pela metade
 let lastCheck = 0;
-/** Fechar (ou atualizar) com agentes da frota no meio do trabalho: pergunta antes, uma vez só. */
+/** Fechar (ou atualizar) com agentes da frota no meio do trabalho, ou um deles sendo atualizado: pergunta antes, uma vez só. */
 let saindo = false;
 function podeSair() {
-  const n = frota?.emAndamento() ?? 0;
-  if (saindo || !n || VERIFICAR) return true;
-  const p = { type: 'question', buttons: ['Fechar mesmo assim', 'Voltar'], defaultId: 1, cancelId: 1, title: 'Frota do trama', message: n === 1 ? 'A Frota ainda está trabalhando numa tarefa.' : `A Frota ainda está trabalhando em ${n} tarefas.`, detail: 'Fechar o trama interrompe o trabalho. O que já foi feito fica guardado, e você continua depois na Frota.' };
+  const n = frota?.emAndamento() ?? 0, troca = !!preparo?.atualizando();
+  if (saindo || (!n && !troca) || VERIFICAR) return true;
+  const tarefas = n === 1 ? 'A Frota ainda está trabalhando numa tarefa.' : `A Frota ainda está trabalhando em ${n} tarefas.`;
+  const [title, message, detail] = troca ? ['Agentes em dia', 'Um agente está sendo atualizado.', `Fechar agora pode deixar a instalação dele pela metade. Espere um instante.${n ? `\n\n${tarefas}` : ''}`]
+    : ['Frota do trama', tarefas, 'Fechar o trama interrompe o trabalho. O que já foi feito fica guardado, e você continua depois na Frota.'];
+  const p = { type: 'question', buttons: ['Fechar mesmo assim', 'Voltar'], defaultId: 1, cancelId: 1, title, message, detail };
   saindo = (mainWin && !mainWin.isDestroyed() ? dialog.showMessageBoxSync(mainWin, p) : dialog.showMessageBoxSync(p)) === 0;
   return saindo;
 }
@@ -293,7 +297,7 @@ function setupUpdater(win) {
   win.on('focus', () => { if (Date.now() - lastCheck > 20 * 60 * 1000) check(); });
   powerMonitor.on('resume', () => setTimeout(check, 10000));
   setInterval(() => {
-    if (updateReady && !rendererBusy && !frota?.emAndamento() && powerMonitor.getSystemIdleTime() >= 600) installUpdate();
+    if (updateReady && !rendererBusy && !frota?.emAndamento() && !preparo?.atualizando() && powerMonitor.getSystemIdleTime() >= 600) installUpdate();
   }, 60 * 1000);
 }
 ipcMain.handle('update:check', async () => {
@@ -391,11 +395,13 @@ require('./devmap.cjs').setup({ getMain: () => mainWin });
 let nuvem = null;
 const projeto = require('./projeto.cjs');
 const pastas = projeto.setup({ getMain: () => mainWin, userData: DATA, remoto: () => nuvem?.remoto, copias: () => frota });
-const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA, copia: (id) => frota.pasta(id), mexeu: (id) => frota.tocou(id) });
+const trocando = (agente) => !!preparo?.trocando(agente);
+const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA, copia: (id) => frota.pasta(id), mexeu: (id) => frota.tocou(id), trocando });
 // Frota: vários agentes ao mesmo tempo, cada um na sua cópia do projeto (0.41).
-frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, ensure: pastas.ensure });
-// Primeira abertura: prepara os agentes deste computador e traz o primeiro projeto (0.41).
-const preparo = require('./preparo.cjs').setup({ getMain: () => mainWin, terminal });
+frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, ensure: pastas.ensure, trocando });
+// Primeira abertura: prepara os agentes deste computador, traz o primeiro projeto e mantém os agentes em dia (0.41).
+let conversas = null;
+preparo = require('./preparo.cjs').setup({ getMain: () => mainWin, DATA, terminal, frota, conversas: { usando: (id) => conversas?.usando(id) ?? 0 } });
 require('./comecar.cjs').setup({ getMain: () => mainWin, DATA, pastas, iniciar: frota.iniciar, gh: preparo.gh });
 // Sessões do Claude Code, Codex, Gemini, Cursor e Antigravity neste computador (só leitura, 0.29).
 require('./sessoes.cjs').setup({ getMain: () => mainWin });
@@ -406,7 +412,7 @@ require('./n8n.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys
 require('./rede.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
   require('./sso.cjs').setup({ app, shell, getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 require('./dados.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
-require('./agents.cjs').setup({ getMain: () => mainWin, DATA, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), mcpConfig: () => mcpConfig() });
+conversas = require('./agents.cjs').setup({ getMain: () => mainWin, DATA, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), mcpConfig: () => mcpConfig(), trocando });
 let chosenSource = null;
 ipcMain.handle('rec:sources', async () => {
   const list = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });

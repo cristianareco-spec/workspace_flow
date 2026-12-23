@@ -145,6 +145,25 @@ export const GUIA: Topic[] = [
     ideas: ['Deixar os testes livres no projeto da empresa e perguntar sempre no projeto do cliente'],
   },
   {
+    id: 'agentes-em-dia', title: 'Agentes em dia: versão nova com um clique', icon: 'download', version: '0.41',
+    what: 'O trama avisa quando um agente deste computador tem versão nova, e atualiza com um clique seu. Vale para Claude Code, Codex, Cursor, Antigravity, GitHub Copilot, opencode, Aider e Gemini CLI.',
+    img: '/guia/agentes-em-dia.png', imgAlt: 'Frota com um cartão no canto: 3 agentes têm versão nova. Claude Code e Codex mostram a versão de antes e a nova; o Cursor espera, aberto na tarefa Tela de pagamento. Embaixo, os botões Atualizar todos, Ver e Agora não',
+    steps: [
+      'Saiu versão nova? Um cartão aparece no canto, com a versão que você tem e a nova.',
+      'Clique em "Atualizar todos". Vai um de cada vez, e o anel em volta do logo mostra quem espera, quem está indo e quem terminou.',
+      'Quem está aberto numa tarefa ou num terminal fica para depois, e a linha dele diz onde. Feche o agente ali e clique em "Atualizar".',
+      'Quer atualizar só um? Clique em "Ver" e use o "Atualizar" da linha dele.',
+      'Não atualizou? "Ver o motivo" mostra o que o programa respondeu, com "Tentar de novo" ao lado.',
+    ],
+    tips: [
+      '"Agora não" vale até sair a próxima versão daquele agente. Mudou de ideia? Em Ajuda, "Preparar os agentes" mostra a versão de cada um.',
+      'O trama pergunta a versão na fonte oficial de cada agente, no máximo uma vez por dia, sem mandar nada seu.',
+      'Alguns agentes se atualizam sozinhos. Neles o aviso quase não aparece.',
+      'Instalou por outro caminho, como o winget ou o apt? O trama não avisa. Atualize por onde você instalou.',
+    ],
+    ideas: ['Atualizar todos no começo do dia, antes da primeira tarefa', 'Atualizar antes de um trabalho grande, para usar o que o agente ganhou de novo'],
+  },
+  {
     id: 'frota-workspace', title: 'Frota em Workspace: a teia ao vivo', icon: 'route', version: '0.41',
     what: 'O mesmo trabalho visto como uma teia: o projeto no centro, os agentes em volta e os arquivos em que cada um mexe. Os fios mostram o que acontece de verdade, sem precisar ler nada.',
     img: '/guia/frota-workspace.png', imgAlt: 'Frota em Workspace: o projeto loja no centro, ligado a cinco tarefas e aos arquivos de cada uma; um fio amarelo para no meio e um fio verde está costurado',

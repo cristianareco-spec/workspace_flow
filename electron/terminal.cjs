@@ -111,7 +111,7 @@ function linhaComAviso(aviso, cmd, ps) {
   return `printf '\\033[33m%s\\033[0m\\n' '${aviso.replace(/'/g, "'\\''")}'; ${cmd}`;
 }
 
-function setup({ getMain, DATA, copia, mexeu = () => {} }) {
+function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false }) {
   const LOGS = path.join(DATA, 'terminais');
   const sessions = new Map(); // id -> { p, buf, preset, cwd, alive, logQ, started }
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
@@ -138,6 +138,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {} }) {
     // retomar sessão: o programa é o do agente da sessão
     const preset = opts.retomar && own(RETOMA_AGENTE, opts.retomar.agente) ? opts.retomar.agente : own(PRESETS, opts.preset) ? opts.preset : 'shell';
     const linhaIa = linhaAgente(preset, opts);
+    if (trocando(PRESETS[preset].bin)) throw new Error(`O ${PRESETS[preset].name} está sendo atualizado agora. Espere terminar e abra de novo.`);
     let cwd = String(opts.cwd || '');
     const daFrota = /^frota:([\w-]{4,40})$/.exec(cwd)?.[1];
     if (daFrota) cwd = copia(daFrota); // terminal da pessoa na cópia de um agente
@@ -286,9 +287,19 @@ function setup({ getMain, DATA, copia, mexeu = () => {} }) {
     }
   }
 
+  /**
+   * Em quantos terminais da pessoa este programa está aberto: os cards dele e, no Mac e no Linux, também quem o digitou
+   * num terminal comum (no Windows o sistema não conta qual programa está na frente). Card aberto conta mesmo que a pessoa
+   * já tenha saído do agente: na dúvida ele está em uso, e a atualização espera.
+   */
+  const usando = (bin) => {
+    const naFrente = (s) => { try { return WIN ? '' : path.basename(String(s.p.process || '')); } catch { return ''; } };
+    return [...sessions.values()].filter((s) => s.alive && own(PRESETS, s.preset) && (PRESETS[s.preset].bin === bin || naFrente(s) === bin)).length;
+  };
+
   const killAll = () => { for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); if (s.alive) try { s.p.kill(); } catch { /* */ } } };
   app.on('will-quit', killAll); // e não "before-quit": ali a pessoa ainda pode escolher Voltar
-  return { abrir, esquecer, fecharEm };
+  return { abrir, esquecer, fecharEm, usando };
 }
 
 module.exports = { setup, PRESETS, linhaAgente, linhaComAviso };

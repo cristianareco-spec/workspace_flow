@@ -39,6 +39,8 @@ import { Transferencias } from './components/Transferencias';
 import { Perfil } from './components/Perfil';
 import { Boasvindas } from './screens/Boasvindas';
 import { Preparo } from './screens/Preparo';
+import { AgentesEmDia } from './components/AgentesEmDia';
+import { useAtualizandoAgentes } from './data/versoesStore';
 import { CentralNotificacoes } from './components/agentes/CentralNotificacoes';
 import { IlhaNovelo } from './components/agentes/IlhaNovelo';
 import { Compartilhar } from './components/Compartilhar';
@@ -114,6 +116,7 @@ export default function App() {
       <Preparo />
       <Conversas />
       <Avisos />
+      <AgentesEmDia />
       <CentralNotificacoes />
       <Compartilhar />
       <JanelaPlano assinar={assinarPlano} />
@@ -127,7 +130,7 @@ export default function App() {
 
 /**
  * Atualização sozinha: com a versão nova baixada, conta 60 s e reinicia para instalar.
- * Espera se houver gravação ou conversa com a IA em andamento; "Depois" deixa para quando
+ * Espera se houver gravação, conversa com a IA ou agente em andamento; "Depois" deixa para quando
  * o computador ficar parado ou o app for fechado.
  */
 function UpdateBanner() {
@@ -136,7 +139,8 @@ function UpdateBanner() {
   const chatting = useChatUI((s) => s.busy);
   // reiniciar para atualizar pararia os agentes da frota no meio do trabalho
   const frota = useFrotaTrabalhando();
-  const busy = recording || chatting || frota;
+  const agentes = useAtualizandoAgentes(); // e deixaria pela metade a instalação do agente que está sendo atualizado
+  const busy = recording || chatting || frota || agentes;
   const [left, setLeft] = useState(60);
   const [later, setLater] = useState(false);
   useEffect(() => { desktop?.update.busy(busy); }, [busy]);

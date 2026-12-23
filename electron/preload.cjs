@@ -209,6 +209,8 @@ contextBridge.exposeInMainWorld('trama', {
   preparo: {
     lista: (forcar) => ipcRenderer.invoke('preparo:lista', forcar),
     rodar: (id, acao) => ipcRenderer.invoke('preparo:rodar', id, acao),
+    novidades: () => ipcRenderer.invoke('preparo:novidades'),
+    atualizar: (ids) => ipcRenderer.invoke('preparo:atualizar', ids),
     parar: (id) => ipcRenderer.invoke('preparo:parar', id),
     site: (id) => ipcRenderer.invoke('preparo:site', id),
     onMudou: (cb) => { const h = (_e, x) => cb(x); ipcRenderer.on('preparo:mudou', h); return () => ipcRenderer.removeListener('preparo:mudou', h); },

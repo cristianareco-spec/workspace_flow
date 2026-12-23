@@ -7,8 +7,13 @@ import { juntarNomes } from './agentesFrota.ts';
 export type ProgramaId = 'git' | 'gh' | 'claude' | 'codex' | 'cursor' | 'opencode' | 'antigravity' | 'copilot' | 'aider' | 'gemini';
 /** falta: não está no computador · velho: está, mas não serve · entrar: sem conta · instalado: não dá para saber da conta. */
 export type EstadoPrograma = 'procurando' | 'falta' | 'velho' | 'entrar' | 'instalado' | 'pronto';
-export type Rodada = { acao: 'instalar' | 'entrar'; /** Terminal onde o comando roda, à vista da pessoa. */ terminal: string; /** Código de saída; sem ele, ainda está rodando. */ saiu?: number | null };
-export type Programa = { id: ProgramaId; estado: EstadoPrograma; versao?: string; rodando?: Rodada | null; /** O que precisa existir antes de instalar ('node', 'winget', 'brew'). */ precisa?: string };
+export type Rodada = { acao: 'instalar' | 'entrar' | 'atualizar'; /** Terminal onde o comando roda, à vista da pessoa. */ terminal: string; /** Código de saída; sem ele, ainda está rodando. */ saiu?: number | null };
+/** Onde o agente está em uso. Enquanto isso o trama não troca o programa dele. */
+export type Ocupado = { onde: 'frota' | 'terminal' | 'conversa' | 'conta'; n: number; /** O título da tarefa, na Frota. */ nome?: string };
+export type Programa = {
+  id: ProgramaId; estado: EstadoPrograma; versao?: string; rodando?: Rodada | null; /** O que precisa existir antes de instalar ('node', 'winget', 'brew'). */ precisa?: string;
+  /** Versão nova, lida na fonte oficial (electron/versoes.cjs). */ nova?: string; ocupado?: Ocupado; /** Espera a vez de atualizar. */ fila?: boolean;
+};
 
 type Info = { nome: string; papel: 'base' | 'agente'; faz: string; /** Trabalha na Frota. Os outros abrem no terminal do quadro. */ frota?: boolean; /** Dito sempre, antes de instalar. */ nota?: string; /** Dito quando está instalado e não dá para saber da conta. */ sem?: string };
 export const INFO: Record<ProgramaId, Info> = {
@@ -45,14 +50,24 @@ export function avisoFrota(l: Programa[]): string {
   return bons.length && !bons.some((p) => INFO[p.id].frota) ? `O ${INFO[bons[0].id].nome} abre no terminal do quadro. Na Frota trabalham ${juntarNomes(IDS.filter((id) => INFO[id].frota).map((id) => INFO[id].nome))}.` : '';
 }
 
+/** Por que a atualização espera: onde o agente está aberto, trabalhando ou parado à espera da pessoa. É ali que ele se fecha. */
+export function dizerOcupado({ onde, n, nome }: Ocupado): string {
+  if (onde === 'frota') return n > 1 ? `Aberto em ${n} tarefas da Frota` : `Aberto na tarefa “${nome}”`;
+  if (onde === 'terminal') return n > 1 ? `Aberto em ${n} terminais do quadro` : 'Aberto num terminal do quadro';
+  return onde === 'conta' ? 'Espera você entrar na conta' : 'Espera a conversa terminar';
+}
+
 export type Tom = 'neutro' | 'ok' | 'atencao' | 'erro' | 'ia';
 export function dizer(p: Programa): { texto: string; tom: Tom } {
   const i = INFO[p.id], r = p.rodando;
-  if (rodando(p)) return r!.acao === 'instalar' ? { texto: 'Instalando…', tom: 'ia' } : { texto: 'Esperando você entrar na conta', tom: 'atencao' };
+  if (rodando(p)) return r!.acao === 'entrar' ? { texto: 'Esperando você entrar na conta', tom: 'atencao' } : { texto: r!.acao === 'instalar' ? 'Instalando…' : 'Atualizando…', tom: 'ia' };
+  if (r?.acao === 'atualizar') return { texto: p.estado === 'falta' ? 'Não atualizou, e o programa parou de abrir. Instale de novo' : `Não atualizou. A versão ${p.versao} continua funcionando`, tom: 'erro' };
   if (r && r.saiu && p.estado !== 'pronto') return { texto: r.acao === 'instalar' ? 'Não instalou. O motivo está no terminal' : 'Não entrou na conta. O motivo está no terminal', tom: 'erro' };
+  if (p.fila) return { texto: 'Na fila para atualizar', tom: 'ia' };
   if (p.estado === 'procurando') return { texto: 'Procurando…', tom: 'neutro' };
   if (p.estado === 'velho') return { texto: `Versão ${p.versao || 'antiga'}. A Frota precisa de uma mais nova`, tom: 'atencao' };
   if (p.estado === 'entrar') return { texto: 'Falta entrar na conta', tom: 'atencao' };
+  if (p.nova && serve(p)) return { texto: `Versão ${p.versao} → ${p.nova}${p.ocupado ? `. ${dizerOcupado(p.ocupado)}` : ''}`, tom: 'neutro' };
   if (p.estado === 'instalado') return { texto: i.sem ?? 'Instalado', tom: 'neutro' };
   // "Pronto" quem diz é a etiqueta verde ao lado
   if (p.estado === 'pronto') return { texto: p.versao ? `Versão ${p.versao}` : i.faz, tom: 'neutro' };
@@ -66,10 +81,13 @@ export function acaoDe(p: Programa): Acao | null {
   return p.id === 'aider' ? null : { acao: 'entrar', texto: 'Entrar na conta' };
 }
 
+/** O botão de atualizar da linha. null: não há versão nova, ou a troca já começou. */
+export const trocaDe = (p: Programa): { texto: string; livre: boolean } | null => (!p.nova || rodando(p) || p.fila ? null : { texto: p.rodando?.acao === 'atualizar' ? 'Tentar de novo' : 'Atualizar', livre: !p.ocupado });
+
 /** A lista curta: os que trabalham na Frota e o que já existe aqui. A ordem é fixa: a linha não foge do clique. */
 export const vistos = (l: Programa[], todos: boolean) => IDS.flatMap((id) => {
   const p = l.find((x) => x.id === id);
-  return p && INFO[id].papel === 'agente' && (todos || INFO[id].frota || p.rodando || !['procurando', 'falta'].includes(p.estado)) ? [p] : [];
+  return p && INFO[id].papel === 'agente' && (todos || INFO[id].frota || p.rodando || p.fila || !['procurando', 'falta'].includes(p.estado)) ? [p] : [];
 });
 
 /* ---------- o tear da esquerda ----------

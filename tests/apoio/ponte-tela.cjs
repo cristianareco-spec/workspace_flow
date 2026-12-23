@@ -42,7 +42,10 @@ function ponte(cfg) {
     agents: parte({ status: () => Promise.resolve([{ id: 'claude', name: 'Claude Code', installed: true, loggedIn: !cfg.semIA }, { id: 'codex', name: 'Codex', installed: true, loggedIn: !cfg.semIA }]), mcpList: () => Promise.resolve([]), limites: () => Promise.resolve({}) }), mcp: parte(),
     ...(cfg.programas ? { preparo: {
       lista: async (f) => { F.reg('preparo.lista', !!f); await sai(20); return copia(F.programas); }, onMudou: (cb) => { progs.add(cb); return () => progs.delete(cb); },
-      rodar: async (id, acao) => { F.reg('preparo.rodar', id, acao); await sai(20); return F.programa(id, { rodando: { acao, terminal: `preparo-${id}-1` } }); }, parar: async (id) => { F.reg('preparo.parar', id); F.programa(id, { rodando: null }); }, site: async (id) => { F.reg('preparo.site', id); },
+      rodar: async (id, acao) => { F.reg('preparo.rodar', id, acao); await sai(20); return F.programa(id, { rodando: { acao, terminal: `preparo-${id}-1` } }); }, parar: async (id) => { F.reg('preparo.parar', id); F.programa(id, { rodando: null, fila: null }); }, site: async (id) => { F.reg('preparo.site', id); },
+      // versão nova: quem está livre entra na fila, e o teste conta o resto por F.programa
+      novidades: async () => { F.reg('preparo.novidades'); await sai(20); return copia(F.programas); },
+      atualizar: async (ids) => { F.reg('preparo.atualizar', ids); await sai(20); for (const id of ids) { const p = F.programas.find((y) => y.id === id); if (p?.nova && !p.ocupado) F.programa(id, { fila: true, rodando: null }); } return copia(F.programas); },
     }, comecar: {
       onde: () => Promise.resolve({ pasta: '/casa/Projetos', curta: '~/Projetos' }), trocar: () => Promise.resolve({ pasta: '/casa/Obras', curta: '~/Obras' }),
       clonar: (u) => { F.reg('comecar.clonar', u); return new Promise((r) => { F.fimClone = r; F.clone = { nome: u.split('/').pop().replace('.git', ''), estado: 'indo', fase: 'ligando', pct: 0, comecou: Date.now() }; F.clonar({}); }); }, cancelar: async () => { F.reg('comecar.cancelar'); F.clonar({ estado: 'cancelado' }); return true; }, estado: () => Promise.resolve(F.clone ?? null),

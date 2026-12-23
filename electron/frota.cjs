@@ -48,8 +48,9 @@ const real = (p) => { try { return fs.realpathSync(p); } catch { return path.res
  * - abrir(chave, { file, args, cwd, env, aoSair, aoTexto }): abre num terminal e devolve { write, kill }
  * - confirmar({ titulo, detalhe, botao }): pergunta numa janela do sistema
  * - avisar({ titulo, detalhe }): conta à pessoa algo que ela precisa saber (a lista de tarefas estragou)
+ * - trocando(agente): o programa está sendo atualizado agora, e abrir no meio da troca daria errado
  */
-function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar = () => {}, aoEsquecer = () => {}, avisar = () => {}, env = () => process.env, mensageiro = {}, win = process.platform === 'win32', agora = Date.now, prazo = 120_000 }) {
+function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar = () => {}, aoEsquecer = () => {}, avisar = () => {}, trocando = () => false, env = () => process.env, mensageiro = {}, win = process.platform === 'win32', agora = Date.now, prazo = 120_000 }) {
   const PASTA = path.join(DATA, 'frota'), ARQ = path.join(DATA, 'frota.json'), CONFIG = path.join(PASTA, 'config'), VAZIO = path.join(PASTA, 'sem-ganchos'), LIBERADOS = path.join(DATA, 'frota-liberados.json');
   const conversas = criarConversas(path.join(DATA, 'frota-conversas'));
   const tarefas = new Map(); // id -> fatos (o que vai para o disco)
@@ -494,6 +495,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     if (!a) throw new Error('Este trama não conhece o agente desta tarefa. Atualize o trama e tente de novo.');
     const f = achar(agente);
     if (!f) throw new Error(`O ${a.nome} não está instalado neste computador. Instale em Ajustes, na parte das IAs.`);
+    if (trocando(agente)) throw new Error(`O ${a.nome} está sendo atualizado agora. Espere terminar e tente de novo.`);
     const existe = (x) => { try { return fs.statSync(x).isFile(); } catch { return false; } }, listar = (x) => { try { return fs.readdirSync(x); } catch { return []; } };
     const d = a.programa(f, { agente, win, existe, listar, node: achar('node') });
     if (!d) throw new Error(`Não consegui abrir o ${a.nome} deste computador. Instale de novo em Ajustes, na parte das IAs.`);
@@ -814,22 +816,24 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
 
   /** Quem segura o fechamento do app: agentes no meio do trabalho e junções no meio do caminho. */
   const emAndamento = () => [...tarefas.values()].filter((t) => (!t.juntada && ocupado(t)) || travas.has(t.id)).length;
+  /** As tarefas com este agente aberto agora, trabalhando ou esperando a pessoa: trocar o programa dele estragaria. */
+  const usando = (agente) => [...vivos.keys()].map((id) => tarefas.get(id)).filter((t) => t?.agente === agente).map((t) => t.titulo);
   function fechar() { fechando = true; clearInterval(ronda); ronda = null; for (const id of [...filas.keys()]) esvaziar(id); for (const v of vivos.values()) try { v.term?.kill(); } catch { /* */ } for (const x of conta.values()) clearTimeout(x); salvarJa(); servidor?.close(); servidor?.closeAllConnections?.(); servidor = null; }
   const pastaDe = (id) => { const t = pegar(id); if (t.juntada) return t.sobrou && fs.existsSync(t.copia) ? t.copia : t.root; temCopia(t); return naCopia(t); };
   /** A pessoa mexeu num arquivo da cópia pelo editor do trama: conta de novo. */
   const tocou = (id) => { if (tarefas.has(id)) contar(id); };
   const copiaAberta = (id) => { const t = pegar(id); if (t.juntada) throw new Error('Esta tarefa já está no projeto: a cópia dela não existe mais.'); return pastaDe(id); };
-  return { conversa, liberados, tirarLiberado, tocou, copiaAberta, retrato, lista, projeto, preparar, criar, mandar, continuar, passar, parar, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, pastaDe, fechar };
+  return { conversa, liberados, tirarLiberado, tocou, copiaAberta, retrato, lista, projeto, preparar, criar, mandar, continuar, passar, parar, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, usando, pastaDe, fechar };
 }
 
 /** Liga a frota à janela do trama. */
-function setup({ getMain, DATA, terminal, ensure }) {
+function setup({ getMain, DATA, terminal, ensure, trocando }) {
   const { ipcMain, dialog, shell, app } = require('electron');
   const { acharPrograma, envComPath } = require('./caminhos.cjs');
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
   const HOME = require('node:os').homedir(), avisos = [];
   const frota = criarFrota({
-    DATA, env: envComPath,
+    DATA, env: envComPath, trocando,
     achar: (a) => acharPrograma(AGENTES[a]?.bin ?? a, a === 'claude' ? [path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local')] : []),
     abrir: terminal.abrir, aoEsquecer: terminal.esquecer, largar: terminal.fecharEm,
     confirmar: async ({ titulo, detalhe, botao, perigo }) => (await dialog.showMessageBox(getMain(), { type: perigo ? 'warning' : 'question', buttons: [botao, 'Cancelar'], defaultId: perigo ? 1 : 0, cancelId: 1, title: 'Frota do trama', message: titulo, detail: detalhe })).response === 0,
@@ -854,7 +858,7 @@ function setup({ getMain, DATA, terminal, ensure }) {
   h('diff', (id, f) => frota.diff(String(id), String(f)));
   h('pasta', (id) => shell.openPath(frota.pastaDe(String(id))));
   app.on('will-quit', () => frota.fechar()); // só quando vai fechar mesmo: a pessoa ainda pode escolher Voltar
-  return { emAndamento: frota.emAndamento, pasta: frota.copiaAberta, tocou: frota.tocou, iniciar: (dir) => frota.preparar(dir, true) };
+  return { emAndamento: frota.emAndamento, usando: frota.usando, pasta: frota.copiaAberta, tocou: frota.tocou, iniciar: (dir) => frota.preparar(dir, true) };
 }
 
 module.exports = { criarFrota, setup };

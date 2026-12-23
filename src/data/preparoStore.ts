@@ -16,13 +16,13 @@ export const preparoReal = !!desktop?.preparo && !!desktop?.comecar;
 export type Escolhido = { root: string; nome: string; pronto?: boolean; /** Veio das conversas antigas: a pasta só abre depois da licença da pessoa. */ pedir?: boolean };
 type Loja = {
   aberto: boolean; /** A pessoa foi a outra tela no meio do caminho: um atalho traz de volta. */ pausado: boolean;
-  /** Aberta por quem só quer mais um agente: um passo só, e o botão volta para onde a pessoa estava. */ soAgentes: boolean;
+  /** Aberta só no passo dos agentes: por quem quer mais um para a tarefa, ou por quem veio ver as versões novas. */ soAgentes: '' | 'tarefa' | 'versoes';
   passo: PassoPreparo; lista: Programa[]; clone: Clone | null; escolhidos: Escolhido[];
 };
 
-const EXEMPLO: Partial<Record<ProgramaId, Partial<Programa>>> = { git: { estado: 'pronto', versao: '2.47.1' }, gh: { estado: 'pronto', versao: '2.63.2' }, claude: { estado: 'pronto' }, codex: { estado: 'pronto' }, cursor: { estado: 'pronto' }, antigravity: { estado: 'pronto' }, copilot: { estado: 'entrar' } };
+const EXEMPLO: Partial<Record<ProgramaId, Partial<Programa>>> = { git: { estado: 'pronto', versao: '2.47.1' }, gh: { estado: 'pronto', versao: '2.63.2' }, claude: { estado: 'pronto', versao: '2.1.340', nova: '2.1.357' }, codex: { estado: 'pronto' }, cursor: { estado: 'pronto' }, antigravity: { estado: 'pronto' }, copilot: { estado: 'entrar' } };
 export const usePreparo = create<Loja>(() => ({
-  aberto: false, pausado: false, soAgentes: false, passo: 'preparar', clone: null, escolhidos: [],
+  aberto: false, pausado: false, soAgentes: '', passo: 'preparar', clone: null, escolhidos: [],
   lista: IDS.map((id) => ({ id, ...(preparoReal ? { estado: 'procurando' as const } : { estado: 'falta' as const, ...EXEMPLO[id] }) })),
 }));
 const { setState: por, getState: ver } = usePreparo;
@@ -41,7 +41,7 @@ let conferidos = 0;
 export const conferirSePreciso = () => { if (Date.now() - conferidos > 60_000) void conferirProgramas(); };
 
 /** Abre no passo pedido. Usada na primeira vez, por "Novo projeto", pela Ajuda e por quem assinar o plano de desenvolvimento. */
-export function abrirPreparo(passo?: PassoPreparo, soAgentes = false) {
+export function abrirPreparo(passo?: PassoPreparo, soAgentes: Loja['soAgentes'] = '') {
   // preparar agentes e trazer projetos é do tramapify. dev: sem ele, o que abre é o plano
   if (!temAcesso('dev')) return abrirBloqueio('dev');
   const s = ver(); marcar({ visto: true });
@@ -49,7 +49,9 @@ export function abrirPreparo(passo?: PassoPreparo, soAgentes = false) {
   void conferirProgramas();
 }
 /** Mais um agente, sem sair do que a pessoa estava fazendo. */
-export const prepararAgente = () => abrirPreparo('preparar', true);
+export const prepararAgente = () => abrirPreparo('preparar', 'tarefa');
+/** A mesma lista, a partir do aviso de versão nova. */
+export const verAgentes = () => abrirPreparo('preparar', 'versoes');
 export const irPasso = (passo: PassoPreparo) => por({ passo });
 export const pausarPreparo = () => por({ aberto: false, pausado: true });
 /** Fechar no meio não perde o que já foi trazido: os projetos ficam na Frota, e o repositório continua baixando. */
@@ -73,7 +75,19 @@ export async function rodarPrograma(id: ProgramaId, acao: 'instalar' | 'entrar')
   mudou({ ...ver().lista.find((x) => x.id === id)!, rodando: { acao, terminal: '' } });
   window.setTimeout(() => { const p = ver().lista.find((x) => x.id === id)!; if (p.rodando) mudou({ id, estado: acao === 'instalar' && id !== 'aider' ? 'entrar' : 'pronto' }); }, 2600);
 }
-export async function pararPrograma(id: ProgramaId) { if (desktop?.preparo) await desktop.preparo.parar(id); else mudou({ ...ver().lista.find((x) => x.id === id)!, rodando: undefined }); }
+/** Atualiza um de cada vez. Quem está em uso fica, e volta dizendo onde. No navegador, a mesma fila em poucos segundos. */
+export async function atualizarProgramas(ids: ProgramaId[]) {
+  if (desktop?.preparo) { por({ lista: await desktop.preparo.atualizar(ids) }); return; }
+  const de = (id: ProgramaId) => ver().lista.find((x) => x.id === id)!;
+  for (const id of ids) if (de(id).nova) mudou({ ...de(id), fila: true });
+  for (const id of ids) {
+    if (!de(id).fila) continue;
+    mudou({ ...de(id), fila: undefined, rodando: { acao: 'atualizar', terminal: '' } });
+    await new Promise((r) => { window.setTimeout(r, 2600); });
+    if (de(id).rodando) mudou({ ...de(id), rodando: undefined, versao: de(id).nova, nova: undefined });
+  }
+}
+export async function pararPrograma(id: ProgramaId) { if (desktop?.preparo) await desktop.preparo.parar(id); else mudou({ ...ver().lista.find((x) => x.id === id)!, rodando: undefined, fila: undefined }); }
 
 /* ---------- projetos ---------- */
 export function soltarProjeto(root: string) { por((s) => ({ escolhidos: s.escolhidos.filter((x) => !mesmaPasta(x.root, root)) })); }

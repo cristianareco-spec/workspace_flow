@@ -1,0 +1,36 @@
+/* Agentes em dia (0.41): src/components/AgentesEmDia.tsx. Fica embaixo das janelas, dos painéis e da conversa com a IA. */
+.aed { --chao: 18px; position: fixed; right: 18px; bottom: var(--chao); z-index: 58; width: 352px; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--e3); }
+/* em cima do que se usa embaixo da tela: a barra do quadro e a caixa de pedido do Workspace (o mesmo chão de .toast.notice) */
+.aed.quadro { --chao: 84px; } body:has(.fr-comando) .aed { --chao: 122px; } body:has(.fr-area.dividida .fr-comando) .aed { --chao: 174px; }
+@media (max-width: 1180px) { body:has(.fr-comando) .aed { --chao: 174px; } }
+body:has(:is(.presenting, .zen, .rec-pick, .rec-count, .rec-bar, .live[role='dialog'], .ms, .crm-st, .v3d, .dialog-back)) .aed { display: none; } /* começou a apresentar, a gravar ou abriu uma tela cheia com ele à vista: volta no fim */
+.sr.aed-fala { position: fixed; top: 0; } /* solta no fim da página, ela criaria uma barra de rolagem */
+.aed .tit { --m: 28px; } .aed .tit h2 { font: 650 15px/20px var(--font); }
+.aed .tit.so { --m: 40px; gap: 12px; } .aed .tit.so .tit-m { background: none; }
+.aed ul { max-height: calc(100vh - var(--chao) - 188px); /* o cartão inteiro para antes da barra do topo */ margin: 12px 0 0; padding: 0; overflow: auto; list-style: none; scrollbar-width: thin; }
+.aed li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 3px 0; }
+
+/* o fio que passa de um agente ao outro, na ordem da fila */
+.aed li:not(:last-child)::after { content: ''; position: absolute; left: 19px; top: calc(50% + 21px); width: 2px; height: calc(100% - 42px); background: repeating-linear-gradient(var(--border-strong) 0 3px, transparent 3px 5px); }
+.aed li[data-anda='pronto']:not(:last-child)::after { background: var(--ok); }
+
+.aed-ic { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; color: var(--text); }
+.aed-ic > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; }
+.aed-ic circle { fill: none; stroke-width: 2; } .aed-trilho { stroke: var(--border); } .aed-fio { stroke: transparent; stroke-linecap: round; transform-origin: center; transform: rotate(-90deg); }
+[data-anda='fila'] .aed-ic .aed-trilho, [data-anda='esperando'] .aed-ic .aed-trilho { stroke: var(--border-strong); stroke-dasharray: 3 3.46; }
+[data-anda='indo'] .aed-fio { stroke: var(--accent); stroke-dasharray: 26 74; animation: aed-gira 1.1s linear infinite; }
+[data-anda='pronto'] .aed-fio { stroke: var(--ok); stroke-dasharray: 100; animation: aed-fecha .5s var(--ease); }
+[data-anda='falhou'] .aed-fio { stroke: var(--crit); }
+[data-anda='fila'] .ic-agente, [data-anda='esperando'] .ic-agente { opacity: .55; }
+@keyframes aed-gira { to { transform: rotate(270deg); } }
+@keyframes aed-fecha { from { stroke-dashoffset: 74; } to { stroke-dashoffset: 0; } }
+.aed-selo { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 16px; height: 16px; border: 2px solid var(--surface); border-radius: 50%; background: var(--ok); color: var(--surface); }
+.aed-selo svg { stroke-width: 3.4; } [data-anda='falhou'] .aed-selo { background: var(--crit); } [data-anda='esperando'] .aed-selo { background: var(--warn); }
+
+.aed-tx { flex: 1; min-width: 0; } .aed-tx > b { display: block; font: 600 13.5px/18px var(--font); }
+.aed-d { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: 400 12.5px/17px var(--font); color: var(--text-2); overflow-wrap: anywhere; } .aed-d.mono { font: 400 12px/17px var(--mono); color: var(--text-3); } .aed-d b { color: var(--text); font-weight: 600; }
+.aed-st { flex: none; font: 550 12px/16px var(--font); color: var(--text-3); } .aed-st.t-ia { color: var(--accent); } .aed-st.t-ok { color: var(--ok); } .aed-st.t-erro { color: var(--crit); } .aed-st.t-atencao { color: var(--warn); }
+
+.aed footer { display: flex; align-items: center; gap: 8px; margin-top: 14px; } .aed footer .btn { min-height: 34px; } .aed footer .btn:last-child { margin-left: auto; }
+.aed button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html.leve .aed circle { animation: none !important; } @media (prefers-reduced-motion: reduce) { .aed circle { animation: none !important; } }
