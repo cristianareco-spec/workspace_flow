@@ -27,7 +27,8 @@ import { dizerConhecido, dizerFase, mesmaPasta, nomeDePasta, nomeDoEndereco, par
 import { FERRAMENTAS, ferramenta, GRUPOS, type FerramentaId } from '../data/ferramentas';
 import { ligacaoReal, useConferirFerramentas, useFerramentas } from '../data/ferramentasStore';
 import { frotaReal, lembrarProjetos, useAgora, verFrota } from '../data/frotaStore';
-import { acaoDe, avisoFrota, dizer, falta, fases, INFO, PASSOS, tearAgentes, vistos, type Programa, type ProgramaId } from '../data/preparo';
+import { acaoDe, avisoFrota, dizer, falta, fases, INFO, PASSOS, tearAgentes, trocaDe, vistos, type Programa, type ProgramaId } from '../data/preparo';
+import { atualizarAgentes } from '../data/versoesStore';
 import { cancelarClone, clonarProjeto, conferirProgramas, criarHistorico, escolherProjeto, fecharPreparo, irPasso, lerMarca, pararPrograma, pausarPreparo, preparoReal, rodarPrograma, soltarProjeto, terminarPreparo, usePreparo } from '../data/preparoStore';
 import { fraseDoErro } from '../data/voz';
 import { LinhaFerramenta, Parede } from './Integrar';
@@ -64,7 +65,8 @@ function Legenda({ n }: { n: number }) {
 
 /* ---------- passo 1: os agentes ---------- */
 function Programa({ p, apontar, base }: { p: Programa; apontar?: (id: string) => void; /** Git e GitHub: a mesma linha, menor. */ base?: boolean }) {
-  const i = INFO[p.id], d = dizer(p), a = acaoDe(p), r = p.rodando, vivo = !!r && r.saiu === undefined, [erro, setErro] = useState(''), linha = useRef<HTMLDivElement>(null);
+  const i = INFO[p.id], d = dizer(p), a = acaoDe(p), t = trocaDe(p), r = p.rodando, vivo = !!r && r.saiu === undefined, troca = r?.acao === 'atualizar', [erro, setErro] = useState(''), linha = useRef<HTMLDivElement>(null);
+  const atualizar = async () => { setErro(''); try { await atualizarAgentes([p.id]); } catch (e) { setErro(fraseDoErro(e, 'atualizar')); } };
   const agir = async () => { setErro(''); try { if (a!.acao === 'site') await desktop?.preparo?.site(p.precisa === 'node' ? 'node' : p.id); else await rodarPrograma(p.id, a!.acao); } catch (e) { setErro(fraseDoErro(e, a!.acao === 'instalar' ? 'instalar' : 'entrar na conta')); } };
   // o terminal abre embaixo da linha e cresce enquanto carrega: a linha acompanha até ele aparecer inteiro
   useEffect(() => {
@@ -77,14 +79,15 @@ function Programa({ p, apontar, base }: { p: Programa; apontar?: (id: string) =>
       <div className="pr-linha fi-toca">
         <span className="itg-ic"><Logo id={p.id} size={base ? 20 : 24} /></span>
         <span className="itg-rt"><b>{i.nome}</b><small className={`t-${d.tom}`} title={d.texto} role={vivo ? 'status' : undefined}>{d.texto}</small></span>
-        {p.estado === 'pronto' && !vivo ? <span className="itg-chip on"><i />Pronto</span>
-          : vivo ? <button type="button" className="btn sm" onClick={() => void pararPrograma(p.id)}>Parar</button>
+        {p.estado === 'pronto' && !vivo && !p.fila && !troca && <span className="itg-chip on"><i />Pronto</span>}
+        {t && <button type="button" className={`btn sm${a ? ' g' : ''}`} disabled={!t.livre} aria-label={`${t.texto}: ${i.nome}, da versão ${p.versao} para a ${p.nova}`} onClick={() => void atualizar()}>{t.texto}</button>}
+        {vivo || p.fila ? <button type="button" className="btn sm" onClick={() => void pararPrograma(p.id)}>{vivo ? 'Parar' : 'Tirar da fila'}</button>
           : a && <button type="button" className={`btn sm${p.estado === 'instalado' ? ' g' : ''}`} aria-label={`${a.texto}: ${i.nome}`} onClick={() => void agir()}>{a.acao === 'site' && <Icon name="open" size={13} />}{base && a.acao === 'entrar' ? 'Entrar' : a.texto}</button>}
       </div>
       {erro && <p className="pr-erro" role="alert">{erro}</p>}
       {r?.terminal && (
         <div className="pr-term nokey">
-          <header><Rotulo icone="terminal">{r.acao === 'instalar' ? `Instalador oficial do ${i.nome}` : `${i.nome}, abrindo a sua conta`}</Rotulo>
+          <header><Rotulo icone="terminal">{r.acao === 'instalar' ? `Instalador oficial do ${i.nome}` : troca ? `Atualização oficial do ${i.nome}` : `${i.nome}, abrindo a sua conta`}</Rotulo>
             <button type="button" className="itg-lk" onClick={() => void desktop?.preparo?.site(p.id)}>Página oficial</button>
             {!vivo && <button type="button" className="btn g i sm" aria-label="Fechar o terminal" onClick={() => void pararPrograma(p.id)}><Icon name="x" size={12} /></button>}</header>
           <Suspense fallback={null}><XTerm key={r.terminal} id={r.terminal} fontSize={12} /></Suspense>
@@ -97,7 +100,7 @@ function Programa({ p, apontar, base }: { p: Programa; apontar?: (id: string) =>
 
 function PassoAgentes({ apontar }: { apontar: (id: string) => void }) {
   const lista = usePreparo((s) => s.lista), [todos, setTodos] = useState(!preparoReal), ag = vistos(lista, todos), resto = lista.filter((p) => INFO[p.id].papel === 'agente').length - ag.length, aviso = avisoFrota(lista);
-  const procurando = lista.some((p) => p.estado === 'procurando');
+  const procurando = lista.some((p) => p.estado === 'procurando'), novos = ag.filter((p) => trocaDe(p)?.livre).map((p) => p.id);
   return (
     <>
       <Titulo n={2} grande tom="ia" icone="terminal" dica="Ligue quantos quiser. Cada um usa a sua própria conta, e dá para ter vários trabalhando juntos.">Que agentes você usa?</Titulo>
@@ -107,7 +110,7 @@ function PassoAgentes({ apontar }: { apontar: (id: string) => void }) {
         <div className="pr-base">{lista.filter((p) => INFO[p.id].papel === 'base').map((p) => <Programa key={p.id} p={p} base />)}</div>
       </section>
       <section aria-label="Agentes">
-        <Titulo n={3} icone="terminal" className="itg-g" lado={preparoReal && <BotaoCarregando className="btn g sm" carregando={procurando} onClick={() => void conferirProgramas(true)}>Procurar de novo</BotaoCarregando>}>Agentes</Titulo>
+        <Titulo n={3} icone="terminal" className="itg-g" lado={<>{novos.length > 1 && <button type="button" className="btn sm" onClick={() => void atualizarAgentes(novos).catch((e) => notify(fraseDoErro(e, 'atualizar'), 'erro'))}>Atualizar os {novos.length}</button>}{preparoReal && <BotaoCarregando className="btn g sm" carregando={procurando} onClick={() => void conferirProgramas(true)}>Procurar de novo</BotaoCarregando>}</>}>Agentes</Titulo>
         {ag.map((p) => <Programa key={p.id} p={p} apontar={apontar} />)}
         {resto > 0 && <button type="button" className="btn g pr-mais" onClick={() => setTodos(true)}><Icon name="plus" size={13} />Ver mais {resto} agentes</button>}
       </section>
@@ -318,7 +321,7 @@ function Janela() {
             </AnimatePresence>
           </div>
           <footer className="itg-ft pr-pe">
-            {soAgentes ? <><span className="grow" /><button type="button" className="btn p" onClick={sair}>Voltar à tarefa</button></> : <>
+            {soAgentes ? <><span className="grow" /><button type="button" className={`btn${soAgentes === 'tarefa' ? ' p' : ''}`} onClick={sair}>{soAgentes === 'tarefa' ? 'Voltar à tarefa' : 'Fechar'}</button></> : <>
             {atual > 0 ? <button type="button" className="btn g" onClick={() => passar(-1)}><Icon name="back" size={13} />Voltar</button> : <button type="button" className="btn g" onClick={sair}>Continuar depois</button>}
             <span className="grow" />
             {passo === 'preparar' && <>{motivo && <span className="pr-motivo" role="status">{motivo}</span>}<button type="button" className={`btn${motivo ? '' : ' p'}`} onClick={() => passar(1)}>{motivo ? 'Pular este passo' : 'Continuar'}</button></>}
