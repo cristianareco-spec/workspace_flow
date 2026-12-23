@@ -29,6 +29,15 @@ const leva = (c, id, ini, p, op = {}) => X.levarPeca(c, { id, pega: op.pega ?? '
   const r = leva(c, 'j1', em(2), em(2.6)), j = r.casa.niveis[0].aberturas.find((x) => x.id === 'j1'); t('janela: corre na parede dela', j.parede === w.id && perto(j.pos, 2.6, 0.06), j);
   const de = parede(c, (a, b) => perto(a[1], 0) && perto(b[1], 0) && Math.max(a[0], b[0]) > 8.9), r2 = leva(c, 'j1', em(2), [7, 0.1]), k = r2.casa.niveis[0].aberturas.find((x) => x.id === 'j1'); t('janela: pula para a parede mais perto da mão', k.parede === de.id, [k.parede, de.id]);
   t('janela: longe de qualquer parede, não sai', leva(c, 'j1', em(2), [30, 30]) === null);
+  // No 3D a mão também sobe: a janela troca de peitoril, sem passar do teto nem do chão.
+  const sobe = (v, p = em(2)) => X.levarPeca(c, { id: 'j1', pega: 'tudo', ini: em(2), sobe: v }, p, false, 0.24).casa, peit = (k) => k.niveis[0].aberturas.find((x) => x.id === 'j1').peit;
+  t('janela puxada 40 cm para cima no 3D: o peitoril sobe 40 cm', perto(peit(sobe(0.4)), o.peit + 0.4, 0.03), [o.peit, peit(sobe(0.4))]); t('para baixo, desce até o chão e para', peit(sobe(-9)) === 0, peit(sobe(-9))); t('para cima, para no teto', perto(peit(sobe(9)) + o.h, n0.h), peit(sobe(9)));
+  // A mão que corre de lado sai um pouco torta: quanto mais longe vai, mais ela pode subir sem levar o peitoril junto. Puxada reta para cima, vale a altura.
+  t('mão torta ao correr de lado: a altura fica; reta para cima: vale', peit(sobe(0.2, em(2.6))) === o.peit && perto(peit(sobe(0.2)), o.peit + 0.2, 0.03), [peit(sobe(0.2, em(2.6))), peit(sobe(0.2))]);
+  const pos = (k) => k.niveis[0].aberturas.find((x) => x.id === 'j1').pos, reta = sobe(0.4, em(2.08)), torto = sobe(0.4, em(2.5)); t('puxada para cima um pouco torta: sobe na mesma linha; puxada na diagonal, vai nas duas', pos(reta) === 2 && perto(peit(reta), o.peit + 0.4, 0.03) && perto(pos(torto), 2.5, 0.03) && perto(peit(torto), o.peit + 0.4, 0.03), [pos(reta), peit(reta), pos(torto), peit(torto)]);
+  // No 3D quem diz a parede é o que está debaixo da mão, e não a mais perto na planta: a mão que sobe na fachada cai, na planta, dentro da casa.
+  const nela = (na, p) => X.levarPeca(c, { id: 'j1', pega: 'tudo', ini: em(2), na }, p, false, 0.24)?.casa.niveis[0].aberturas.find((x) => x.id === 'j1').parede; t('com a parede dela debaixo da mão, a janela não vai para a vizinha', nela(w.id, [7, 0.1]) === w.id && nela(de.id, [7, 0.1]) === de.id && nela(undefined, [7, 0.1]) === de.id, [nela(w.id, [7, 0.1]), nela(de.id, [7, 0.1]), nela(undefined, [7, 0.1])]);
+  t('um tremor da mão ao correr de lado não muda a altura', peit(sobe(0.06, em(2.6))) === o.peit && sobe(0.05) === c, peit(sobe(0.06, em(2.6)))); const p1 = { ...C.novaAbertura(direita.id, 2, 'interna'), id: 'p1' }, d = { ...base, niveis: [{ ...n0, aberturas: [p1] }] }; t('porta fica no chão', X.levarPeca(d, { id: 'p1', pega: 'tudo', ini: em(2), sobe: 1 }, em(2.6), false, 0.24).casa.niveis[0].aberturas[0].peit === 0);
 }
 /* Móvel encosta na parede; solto, fica onde a mão deixou. Pilar levado deixa de ser sugestão. */
 {

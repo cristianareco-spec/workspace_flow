@@ -1,5 +1,5 @@
 import {
-  abrirAutomatico, ambientes, analisar, caixaGirada, centroAbertura, compDe, comodosDe, comUso, dentroDe, dist, espDe, fechar, inserirRetangulo, ladosDaAbertura, medidaLivre, moverParede, naParede, noTrecho, novoComodo, novoId, PAREDES, PASSAGEM, PORTAS_DA_RUA, posicaoLivre, seCruzam, sobra, USOS,
+  abertosDe, abrirAutomatico, ambientes, analisar, caixaGirada, centroAbertura, compDe, comodosDe, comUso, dentroDe, dist, espDe, fechar, inserirRetangulo, ladosDaAbertura, medidaLivre, moverParede, naParede, noTrecho, novoComodo, novoId, PAREDES, PASSAGEM, PORTAS_DA_RUA, posicaoLivre, seCruzam, sobra, USOS,
   type Abertura, type Ambiente, type Casa, type Comodo, type Escada, type Face, type ModeloPorta, type Movel, type Nivel, type Parede, type Pt, type TipoParede, type Uso,
 } from './casa';
 import { desviarMoveis, mobiliar } from './casaModelos';
@@ -191,18 +191,27 @@ export function girarComodo(n: Nivel, id: string): Nivel | null {
   }
   return null;
 }
-/** O que dizer quando uma parede apagada faz um cômodo virar parte do outro: ele sai da conta, com a hidráulica e o acabamento. */
-export function avisoDeJuncao(antes: Nivel, depois: Nivel): string | null {
-  const agora = ambientes(depois), ids = new Set(agora.map((a) => a.c.id));
-  for (const { c } of ambientes(antes)) { const em = ids.has(c.id) ? undefined : agora.find((a) => dentroDe(c.p, a.f.poly)); if (em) return `${c.nome} virou parte de ${em.c.nome}. Para só integrar, desfaça e troque a parede por Limite aberto.`; }
-  return null;
+const juntos = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}` : xs[0]);
+/**
+ * O que dizer quando uma mudança nas paredes faz um cômodo sumir: virou parte de outro, abriu ou ficou de fora. Ele sai da conta, com a hidráulica e o acabamento.
+ * `tirado`: o que a pessoa tirou de propósito.
+ */
+export function avisoDeJuncao(antes: Nivel, depois: Nivel, tirado?: string): string | null {
+  if (antes.paredes === depois.paredes) return null;
+  const agora = ambientes(depois), ids = new Set(agora.map((a) => a.c.id)), foram = ambientes(antes).map((a) => a.c).filter((c) => !ids.has(c.id) && c.id !== tirado); if (!foram.length) return null;
+  const abertos = new Set(abertosDe(depois, agora).map((c) => c.id)), parte = new Map<string, string[]>(), abriu: string[] = [], fora: string[] = [];
+  for (const c of foram) { const em = agora.find((a) => dentroDe(c.p, a.f.poly)); if (em) parte.set(em.c.nome, [...(parte.get(em.c.nome) ?? []), c.nome]); else (abertos.has(c.id) ? abriu : fora).push(c.nome); }
+  const diz = [...[...parte].map(([em, xs]) => `${juntos(xs)} ${xs.length > 1 ? 'viraram' : 'virou'} parte de ${em}.`), ...(abriu.length ? [`${juntos(abriu)} ${abriu.length > 1 ? 'perderam uma parede e saíram' : 'perdeu uma parede e saiu'} da conta.`] : []), ...(fora.length ? [`${juntos(fora)} ${fora.length > 1 ? 'saíram' : 'saiu'} da planta.`] : [])];
+  // Parede levada para outro lugar: é só desfazer. Parede que saiu dali: o limite aberto integra sem perder o cômodo.
+  const andou = depois.paredes.some((q) => sobra(q.a, q.b, antes.paredes).length > 0);
+  return `${diz.join(' ')} ${andou || !parte.size || abriu.length ? 'Desfazer traz de volta.' : foram.length > 1 ? 'Para abrir só um trecho, desfaça e desenhe um Limite aberto por cima da parede.' : 'Para só integrar, desfaça e troque a parede por Limite aberto.'}`;
 }
-/** Tira o cômodo inteiro. Se todas as paredes são também dos vizinhos, o espaço fica com o vizinho de divisa maior. */
 /** Outro uso escolhido na lista. O nome acompanha enquanto for um que o app pôs ("Cômodo 3", "Banheiro 2"); o que a pessoa escreveu fica. */
 export function trocarUso(c: Comodo, uso: Uso, outros: string[]): Comodo {
   const doApp = (['Cômodo', USOS[c.uso].label] as string[]).includes(c.nome.replace(/\s+\d+$/, '')), nome = USOS[uso].label, ja = new Set(outros);
   return { ...comUso(c, uso), ...(doApp && uso !== 'outro' ? { nome: ja.has(nome) ? proximoNome(nome, ja) : nome } : {}) };
 }
+/** Tira o cômodo inteiro. Se todas as paredes são também dos vizinhos, o espaço fica com o vizinho de divisa maior. */
 export function apagarComodo(n: Nivel, id: string): Nivel {
   const q = pega(n, id);
   if (!q) return n;

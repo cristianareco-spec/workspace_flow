@@ -32,7 +32,7 @@ export function SimboloAbertura({ o, esp }: { o: Abertura; esp: number }) {
   );
 }
 
-function EscadaPlanta({ e, H }: { e: Escada; H: number }) {
+export function EscadaPlanta({ e, H }: { e: Escada; H: number }) {
   const m = escadaMedidas(e, H), y1 = m.comp / 2, y0 = -m.comp / 2, L = m.larg / 2, d: string[] = [];
   if (e.tipo === 'reta') for (let i = 1; i < m.degraus - 1; i++) d.push(`M${-L} ${y1 - i * m.piso}H${L}`);
   else { for (let i = 0; i <= m.lance; i++) d.push(`M${-L} ${y1 - i * m.piso}H${-0.05}${i <= m.volta ? `M0.05 ${y1 - i * m.piso}H${L}` : ''}`); d.push(`M-0.05 ${y1}V${y0 + e.w}H0.05V${y1}`); }

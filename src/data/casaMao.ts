@@ -3,7 +3,7 @@
  * à planta e ao 3D: entra a casa de antes, a peça, onde ela foi pega e onde a mão está agora; sai a casa como fica.
  */
 import {
-  acompanhar, acharPeca, alturaDaEscada, caixaDaEscada, compDe, dist, encostar, espDe, grudar, moverCanto, moverParede, moverPonto, mudarPeca, noTrecho, posicaoLivre,
+  acompanhar, acharPeca, alturaDaEscada, alturaDe, caixaDaEscada, compDe, dist, encostar, espDe, grudar, moverCanto, moverParede, moverPonto, mudarPeca, noTrecho, posicaoLivre,
   type Abertura, type Casa, type Encaixe, type Escada, type Movel, type Nivel, type Parede, type Pilar, type Pt, type Telhado, type TipoMovel,
 } from './casa';
 import { encaixeDoComodo, moverComodo } from './casaComodo';
@@ -13,8 +13,8 @@ const uni = (a: Pt, b: Pt): Pt => { const l = dist(a, b) || 1; return [(b[0] - a
 
 /** O que a mão pegou: a peça inteira, uma ponta da parede ou uma borda do telhado. */
 export type Pega = 'tudo' | 'a' | 'b' | 'n' | 's' | 'l' | 'o';
-/** A peça que está na mão e onde a mão encostou, em metros da planta. */
-export type Pegada = { id: string; pega: Pega; ini: Pt };
+/** A peça que está na mão e onde a mão encostou, em metros da planta. No 3D a mão também sobe: `sobe` diz quanto, em metros, e `na`, a parede que está debaixo dela. */
+export type Pegada = { id: string; pega: Pega; ini: Pt; sobe?: number; na?: string };
 /** O meio de cada borda do telhado, por onde ele estica. */
 export const bordasDoTelhado = (t: Pick<Telhado, 'x' | 'y' | 'w' | 'd'>): Record<'n' | 's' | 'l' | 'o', Pt> => ({ n: [t.x + t.w / 2, t.y], s: [t.x + t.w / 2, t.y + t.d], o: [t.x, t.y + t.d / 2], l: [t.x + t.w, t.y + t.d / 2] });
 /** Móveis que não procuram a parede. */
@@ -31,9 +31,9 @@ export function colar(p: Pt, caixa: Pt[], paredes: Parede[]): Pt {
   }
   return [mx < 0.2 ? r2(p[0] + dx) : r05(p[0]), my < 0.2 ? r2(p[1] + dy) : r05(p[1])];
 }
-/** Parede mais perto do ponto onde a abertura cabe. `pego`: na parede dela, quanto a mão pegou fora do meio. */
-export function paredePara(n: Nivel, p: Pt, w: number, raio: number, menos?: string, pego?: { em: string; s: number }) {
-  const ps = n.paredes.filter((q) => q.tipo !== 'aberto').map((q) => ({ q, k: noTrecho(p, q.a, q.b) })).filter((x) => x.k.d <= raio).sort((a, b) => a.k.d - b.k.d);
+/** Parede mais perto do ponto onde a abertura cabe. `pego`: na parede dela, quanto a mão pegou fora do meio. `na`: só esta parede serve, e a ponta dela é o fim da linha. */
+export function paredePara(n: Nivel, p: Pt, w: number, raio: number, menos?: string, pego?: { em: string; s: number }, na?: string) {
+  const ps = n.paredes.filter((q) => (na ? q.id === na : true) && q.tipo !== 'aberto').map((q) => ({ q, k: noTrecho(p, q.a, q.b) })).filter((x) => na || x.k.d <= raio).sort((a, b) => a.k.d - b.k.d);
   for (const { q, k } of ps) { const pos = posicaoLivre(n, q.id, k.t * compDe(q) - (q.id === pego?.em ? pego.s : 0), w, menos); if (pos != null) return { q, pos }; }
   return null;
 }
@@ -81,8 +81,17 @@ export function levarPeca(base: Casa, g: Pegada, p: Pt, solto: boolean, raio: nu
       else m = mudarPeca(bn, t.id, g.pega === 'n' || g.pega === 'o' ? { [o]: r2(Math.min(q, fim - 0.5)), [tam]: r2(Math.max(0.5, fim - q)) } : { [tam]: r2(Math.max(0.5, q - t[o])) });
     }
   } else if (a.lista === 'aberturas') {
-    const o = a.peca as Abertura, w = bn.paredes.find((x) => x.id === o.parede), em = (x: Pt) => (w ? noTrecho(x, w.a, w.b).t * compDe(w) : 0), s = em(g.ini) - o.pos, q = paredePara(bn, p, o.w, 0.9, o.id, { em: o.parede, s });
-    if (q) m = q.q === w && Math.abs(em(p) - s - o.pos) <= Math.abs(em(p) - s - q.pos) + 1e-6 ? bn : mudarPeca(bn, o.id, { parede: q.q.id, pos: q.pos });
+    const o = a.peca as Abertura, w = bn.paredes.find((x) => x.id === o.parede), em = (x: Pt) => (w ? noTrecho(x, w.a, w.b).t * compDe(w) : 0), s = em(g.ini) - o.pos;
+    // Na planta, vale a parede mais perto. No 3D, a que está debaixo da mão.
+    const q = paredePara(bn, p, o.w, 0.9, o.id, { em: o.parede, s }, g.na);
+    if (q) {
+      // Correndo de lado, a altura de antes segura a janela: um tremor da mão não a tira da linha da fachada. Porta não sai do chão.
+      const sobe = o.tipo === 'janela' ? g.sobe ?? 0 : 0, segura = solto ? 0 : Math.max(0.08, Math.min(0.3, Math.max(raio * 0.6, Math.hypot(...d) * 0.5))), teto = Math.max(0, alturaDe(bn, q.q) - o.h);
+      const peit = Math.abs(sobe) <= segura ? o.peit : Math.max(0, Math.min(teto, solto ? r2(o.peit + sobe) : r05(o.peit + sobe)));
+      // O lugar de antes também segura quem sobe quase reto.
+      const lado = Math.abs(em(p) - s - o.pos), fica = q.q.id === w?.id && (lado <= Math.abs(em(p) - s - q.pos) + 1e-6 || (!solto && peit !== o.peit && lado <= Math.max(0.05, Math.abs(sobe) * 0.3)));
+      m = fica && peit === o.peit ? bn : mudarPeca(bn, o.id, { ...(fica ? {} : { parede: q.q.id, pos: q.pos }), ...(peit === o.peit ? {} : { peit }) });
+    }
   } else if (a.lista !== 'vigas') {
     const o = a.peca as Pilar | Escada | Movel, q = levar(o.p); let vai: { p: Pt; rot?: number; auto?: undefined };
     if (a.lista === 'pilares') vai = { p: grudar(q, bn.paredes, { raio, livre: solto }).p, auto: undefined };

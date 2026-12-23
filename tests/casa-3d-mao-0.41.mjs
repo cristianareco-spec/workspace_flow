@@ -1,10 +1,10 @@
 // Puxar peças direto no 3D (0.41): a peça escolhida anda com a mão, a bolinha estica, o valor muda antes de soltar, e a planta e o 3D
 // mostram juntos o que está na mão. Fora da peça escolhida, a câmera gira como sempre.
-// Uso: npm run build && npx vite preview --port 4173 & node tests/casa-3d-mao-0.41.mjs [pasta] [parede|ponta|gira|junto|comodo|dedo|leitor]
+// Uso: npm run build && npx vite preview --port 4173 & node tests/casa-3d-mao-0.41.mjs [pasta] [parede|ponta|gira|junto|frente|comodo|dedo|leitor]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'parede,ponta,gira,junto,comodo,dedo,leitor').split(','), base = process.env.BASE || 'http://localhost:4173';
+const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'parede,ponta,gira,junto,frente,comodo,dedo,leitor').split(','), base = process.env.BASE || 'http://localhost:4173';
 mkdirSync(out, { recursive: true });
 let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
@@ -77,6 +77,15 @@ const PARTE = {
     await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move((a.x + b.x) / 2, a.y, { steps: 5 }); await p.mouse.move(b.x, b.y, { steps: 5 }); await quadros(p); await p.waitForTimeout(300); const f1 = await foto(p), g = await mudou(p, f0, f1); await p.screenshot({ path: `${out}/mao3d-junto-planta.png` }); t('esticar na planta já aparece no 3D, antes de soltar', g.n > 2500 && (await valor(p)) > v0, [g.n, v0, await valor(p)]);
     await p.keyboard.press('Escape'); await p.waitForTimeout(200); await quadros(p); const f2 = await foto(p), g2 = await mudou(p, f0, f2); await p.mouse.up(); t('Esc na planta devolve o 3D também', g2.n < g.n / 4 && (await valor(p)) === v0, [g2.n, g.n]);
     await deCima(p); const planta = () => p.locator('.cs-svg .cp-par').evaluateAll((e) => e.map((x) => x.innerHTML).join().length + ':' + e.map((x) => x.innerHTML).join().slice(0, 4000)), m = await marcada(p, 11.8, 11), l0 = await planta(); await p.mouse.move(m.em.x, m.em.y); await p.mouse.down(); await p.mouse.move(m.em.x + 45, m.em.y, { steps: 8 }); await quadros(p); await p.waitForTimeout(150); t('puxar no 3D já aparece na planta, antes de soltar', (await planta()) !== l0); await p.mouse.up(); await p.waitForTimeout(200); await p.close();
+  },
+  /** De frente para a casa: puxada para cima, a janela sobe na fachada em vez de pular para uma parede de dentro; para o lado, corre sem mudar de altura. */
+  async frente() {
+    const p = await abrir('2 quartos', LADO); await aba(p, 'Lado a lado'); await semTelhado(p); await p.locator('.cs-opbar.v3').getByRole('button', { name: 'Frente', exact: true }).click(); /* o botão brilha com o mouse em cima e entraria na foto */ await p.mouse.move(700, 780); await quadros(p); await p.waitForTimeout(400);
+    const [x, y] = await p.locator('.cs-svg .cp-abg').evaluateAll((es) => es.filter((e) => e.querySelector('.cp-jan') && !e.querySelector('.cp-folha')).map((e) => e.getAttribute('transform').match(/-?[\d.]+/g).map(Number)).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]), onde = () => p.locator('.cs-svg .cp-abg.on').getAttribute('transform').then((s) => s.match(/-?[\d.]+/g).map(Number)), peit = async () => Number((await p.getByLabel('Peitoril (m)').inputValue()).replace(',', '.'));
+    const puxa = async (m, dx, dy, nome) => { await p.mouse.move(m.em.x, m.em.y); await p.mouse.down(); await p.mouse.move(m.em.x + dx / 2, m.em.y + dy / 2, { steps: 5 }); await p.mouse.move(m.em.x + dx, m.em.y + dy, { steps: 5 }); await quadros(p); await p.waitForTimeout(150); if (nome) await p.screenshot({ path: `${out}/${nome}.png` }); await p.mouse.up(); await p.waitForTimeout(300); };
+    const m = await marcada(p, x, y), o0 = await onde(), p0 = await peit(), v0 = await valor(p); await puxa(m, 0, -30, 'mao3d-frente'); const o1 = await onde(), p1 = await peit();
+    t('a janela da fachada puxada para cima sobe e fica na fachada', o1.join() === o0.join() && p1 > p0 + 0.2, [o0, o1, p0, p1]); t('e o valor acompanha', (await valor(p)) !== v0, [v0, await valor(p)]);
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(250); const n = await marcada(p, x, y); await puxa(n, 28, -7); const o2 = await onde(); t('puxada para o lado com a mão torta, corre na fachada na mesma altura', o2[0] > o0[0] + 0.15 && o2[1] === o0[1] && (await peit()) === p0, [o0, o2, p0, await peit()]); await p.close();
   },
   /** Cômodo anda pela alça do meio; pelo piso, o 3D gira. */
   async comodo() {

@@ -8,12 +8,12 @@ import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { money, CURRENCIES, type BudgetExtra, type Currency } from '../../data/build';
 import {
-  ACABAMENTOS, acompanhar, acharPeca, alturaDaEscada, alturaTelhado, ambientes, areaTelhado, areasDaCasa, comLaje, compDe, comNome, contornoAcima, escadaMedidas, FORROS, FUNDACOES, JANELAS, LAJES, loteDaCasa, medirParede, MOVEIS, mudarPeca, PADROES, PRECO_MAX, PAREDES, PISOS, PORTAS, REGIOES, semTeto, TELHADOS, TELHAS, USOS,
-  type Abertura, type Acabamento, type Casa, type Comodo, type Escada, type Forro, type Fundacao, type Laje, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pilar, type Piso, type Regiao, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado, type Uso, type Viga,
+  ACABAMENTOS, acompanhar, acharPeca, alturaDaEscada, alturaTelhado, ambientes, areaTelhado, areasDaCasa, comLaje, compDe, comNome, contornoAcima, escadaMedidas, FORROS, FUNDACOES, JANELAS, LAJES, loteDaCasa, medirParede, MOVEIS, mudarPeca, PADROES, PRECO_MAX, PAREDES, PILARES, PISOS, PORTAS, REGIOES, semTeto, TELHADOS, TELHAS, USOS,
+  type Abertura, type Acabamento, type Casa, type Comodo, type Escada, type Forro, type Fundacao, type Laje, type ModeloJanela, type ModeloPilar, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pilar, type Piso, type Regiao, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado, type Uso, type Viga,
 } from '../../data/casa';
 import { apagarComodo, medidaLivre, medirComodo, porPronto, PRONTOS, trocarUso, type Pronto } from '../../data/casaComodo';
-import { avisosDaCasa, CUB, custoDaPeca, ETAPAS, nomeDerivado, orcar, precoPeca, qtdTexto, SINAPI, type AvisoCasa, type Etapa, type GrupoPeca } from '../../data/casaCusto';
-import { m2, metros, SimboloAbertura } from './CasaPlanta';
+import { avisosDaCasa, CUB, custoDaPeca, ETAPAS, nomeDerivado, ondeDoAviso, orcar, precoPeca, qtdTexto, SINAPI, type AvisoCasa, type Etapa, type GrupoPeca } from '../../data/casaCusto';
+import { EscadaPlanta, m2, metros, SimboloAbertura } from './CasaPlanta';
 import { MovelPlanta } from './furnish';
 import { dicaDe, type Ferramenta, type Opcoes } from './CasaPrancheta';
 
@@ -54,7 +54,7 @@ function Nome({ label, valor, onChange }: { label: string; valor: string; onChan
 }
 export const Texto = (p: { label: string; valor: string; onChange: (v: string) => void }) => <label className="cs-num"><span>{p.label}</span><span className="cs-inp"><Nome {...p} /></span></label>;
 function Lista<K extends string>({ label, valor, opcoes, onChange }: { label: string; valor: K; opcoes: { value: K; label: string }[]; onChange: (v: K) => void }) {
-  return <div className="cs-num"><span>{label}</span><Select label={label} value={valor} options={opcoes} onChange={onChange} minWidth={210} className="cs-sel" /></div>;
+  return <div className="cs-num lista"><span>{label}</span><Select label={label} value={valor} options={opcoes} onChange={onChange} minWidth={210} className="cs-sel" /></div>;
 }
 const Liga = ({ on, t, onChange }: { on: boolean; t: string; onChange: (v: boolean) => void }) => <button className={`sp-tg${on ? ' on' : ''}`} role="switch" aria-checked={on} onClick={() => onChange(!on)}><i />{t}</button>;
 const Grupo = ({ t, children, acao }: { t: string; children: ReactNode; acao?: ReactNode }) => <section className="cs-grupo"><header><h3>{t}</h3>{acao}</header>{children}</section>;
@@ -167,16 +167,22 @@ const CATALOGO: Partial<Record<Ferramenta, { t: string; s: string; grupo: GrupoP
     janela: [{ t: 'Janelas', s: 'Arraste até uma parede, ou escolha e clique na planta. O total sobe menos que o preço, porque o vão tira parede.', grupo: 'janela', op: 'janela', itens: de(JANELAS), solta: true }],
     movel: [{ t: 'Móveis', s: 'Arraste até o cômodo, ou escolha e clique na planta.', grupo: 'movel', op: 'movel', itens: de(MOVEIS), solta: true }],
     escada: [{ t: 'Escadas', s: 'Arraste até o lugar, ou escolha e clique na planta.', grupo: 'escada', op: 'escada', itens: () => [{ v: 'reta', t: 'Escada reta' }, { v: 'U', t: 'Escada em U' }], solta: true }],
+    pilar: [{ t: 'Pilares', s: 'Arraste até o lugar, ou escolha e clique na planta. Em cima de uma parede, ele entra nela.', grupo: 'pilar', op: 'pilar', itens: de(PILARES), solta: true }],
     telhado: [{ t: 'Formato', s: 'Escolha e marque a área na planta.', grupo: 'telhado', op: 'telhado', itens: de(TELHADOS) }, { t: 'Telha', s: '', grupo: 'telhado', op: 'telha', itens: de(TELHAS) }],
   };
 })();
 export const temCatalogo = (f: Ferramenta) => f in CATALOGO;
+/** O telhado visto de cima: a borda, a cumeeira e os espigões. Em uma água, a seta diz para onde a chuva corre. */
+const DE_CIMA: Record<TipoTelhado, string> = { duas: 'M-32 0H32', quatro: 'M-32 -18L-14 0H14L32 -18M-32 18L-14 0M14 0L32 18', uma: 'M0 -9V9M-5 4L0 9L5 4', laje: 'M-27 -13H27V13H-27Z' };
 function Figura({ grupo, v }: { grupo: GrupoPeca; v: string }) {
   if (grupo === 'porta' || grupo === 'janela') {
     const jan = grupo === 'janela', m = jan ? JANELAS[v as ModeloJanela] : PORTAS[v as ModeloPorta], k = Math.min(46 / m.w, 34), o: Abertura = { id: '', parede: '', pos: 0, tipo: jan ? 'janela' : 'porta', modelo: v as ModeloPorta, w: m.w, h: m.h, peit: 0 };
     return <svg className="cp cs-fig" width={76} height={48} viewBox="-38 -24 76 48" aria-hidden><g transform={`translate(0 ${jan || ['correr', 'portao', 'vao'].includes(v) ? 0 : -14}) scale(${k})`}><rect className="cs-fig-p" x={-38 / k} y={-0.075} width={76 / k} height={0.15} /><SimboloAbertura o={o} esp={0.15} /></g></svg>;
   }
   if (grupo === 'movel') { const m = MOVEIS[v as TipoMovel], k = Math.min(66 / (m.w + (v === 'mesa' ? 1 : 0)), 42 / (m.d + (v === 'mesa' ? 1 : 0))); return <svg className="cs-fig" width={76} height={48} viewBox="-38 -24 76 48" aria-hidden><g transform={`scale(${k})`}><MovelPlanta tipo={v} w={m.w} d={m.d} /></g></svg>; }
+  if (grupo === 'telhado' && v in DE_CIMA) return <svg className="cp cs-fig" width={76} height={48} viewBox="-38 -24 76 48" aria-hidden><path className="cs-fig-t" d={`M-32 -18H32V18H-32Z${DE_CIMA[v as TipoTelhado]}`} /></svg>;
+  if (grupo === 'escada') return <svg className="cp cs-fig" width={76} height={48} viewBox="-38 -24 76 48" aria-hidden><g transform="rotate(90) scale(16)"><EscadaPlanta e={{ id: '', p: [0, 0], w: 0.9, tipo: v as Escada['tipo'], rot: 0 }} H={2.95} /></g></svg>;
+  if (grupo === 'pilar') { const { w, d } = PILARES[v as ModeloPilar], k = 90; return <svg className="cp cs-fig" width={76} height={48} viewBox="-38 -24 76 48" aria-hidden><rect className="cp-pilar" x={(-d * k) / 2} y={(-w * k) / 2} width={d * k} height={w * k} /></svg>; }
   if (grupo === 'parede') { const e = Math.max(3, PAREDES[v as TipoParede].esp * 90); return <svg className={`cp cs-fig cp-par ${v}`} width={76} height={24} viewBox="-38 -12 76 24" aria-hidden>{v === 'aberto' ? <path className="c" d="M-32 0H32" /> : <rect className="c" x={-32} y={-e / 2} width={64} height={e} />}</svg>; }
   return null;
 }
@@ -245,7 +251,7 @@ export function ReguaM2({ casa }: { casa: Casa }) {
         <i className="eu" style={{ left: `${x(v)}%` }} title={`Esta casa: ${$(v)} por m²`} />
       </div>
       <ul><li className="eu"><i />Esta casa<b>{$(v)}/m²</b></li><li className="ref"><i />SINAPI, {casa.regiao === 'brasil' ? 'média do Brasil' : REGIOES[casa.regiao]}<b>{$(s)}/m²</b></li><li className="faixa"><i />CUB, padrão {PADROES[casa.padrao].toLowerCase()}<b>{$(c0)} a {$(c1)}</b></li></ul>
-      <p>{onde} Varanda e garagem contam pela metade, como no CUB.</p>
+      <p>{onde} SINAPI é a média do IBGE. CUB é a tabela dos sindicatos da construção. Varanda e garagem contam pela metade, como no CUB.</p>
     </div>
   );
 }
@@ -257,11 +263,11 @@ export function PainelResumo({ casa, ni, diferenca, soVer, onCasa, onAviso, onEt
     <div className="cs-resumo">
       <div className="cs-total"><small>Custo estimado da obra{diferenca}</small><b className="cs-gr">{$(o.total)}</b><span>{ar.construida > 0 ? `${$(o.m2)} por m² · ${m2(ar.construida)} m² construídos` : soVer ? 'Nada desenhado ainda' : 'Desenhe um cômodo para começar a conta'}</span>
         {o.total > 0 && <dl><div><dt>Material</dt><dd>{$(o.mat)}</dd></div><div><dt>Mão de obra</dt><dd>{$(o.mo)}</dd></div>{o.margem > 0 && <div><dt>Margem</dt><dd>{$(o.margem)}</dd></div>}</dl>}</div>
-      {avisos.length > 0 && <Grupo t="Falta conferir"><ul className="cs-avisos">{avisos.map((a) => <li key={a.id + a.ni}><Icon name="alert" size={14} /><span>{a.t}</span>{a.acao && <button className="btn sm" onClick={() => onAviso(a)}>{a.acao === 'telha' ? 'Corrigir' : a.acao === 'ver' ? 'Ver' : 'Resolver'}</button>}</li>)}</ul></Grupo>}
+      {avisos.length > 0 && <Grupo t="Falta conferir"><ul className="cs-avisos">{avisos.map((a) => <li key={a.id + a.ni}><Icon name="alert" size={14} /><span>{a.t}{ondeDoAviso(casa, a) && <small>{ondeDoAviso(casa, a)}</small>}</span>{a.acao && <button className="btn sm" onClick={() => onAviso(a)}>{a.acao === 'telha' ? 'Corrigir' : a.acao === 'ver' ? 'Ver' : a.acao === 'escada' ? 'Pôr' : 'Resolver'}</button>}</li>)}</ul></Grupo>}
       {o.total > 0 && <Grupo t="Para onde vai o dinheiro" acao={<button className="btn g sm" onClick={onOrcamento}>Ver itens</button>}><BarrasEtapas casa={casa} onEtapa={onEtapa} /></Grupo>}
       {ar.construida > 5 && casa.labor && <Grupo t="Preço por m²"><ReguaM2 casa={casa} /></Grupo>}
       <Grupo t="Obra">
-        <Lista label="Padrão" valor={casa.padrao} opcoes={ops<Padrao>(PADROES)} onChange={(padrao) => set({ padrao })} />
+        <Lista label="Padrão" valor={casa.padrao} opcoes={ops<Padrao>(PADROES)} onChange={(padrao) => set({ padrao, padraoMeu: true })} />
         <Lista label="Região" valor={casa.regiao} opcoes={ops<Regiao>(REGIOES)} onChange={(regiao) => set({ regiao })} />
         <Lista label="Fundação" valor={casa.fundacao} opcoes={ops<Fundacao>(FUNDACOES)} onChange={(fundacao) => set({ fundacao })} />
         <Numero label="Margem" un="%" casas={1} passo={1} valor={casa.margin} max={200} dica="Folga para imprevistos ou lucro" onChange={(margin) => set({ margin })} />
@@ -310,7 +316,7 @@ export function Orcamento({ casa, foco, soVer = false, onCasa, onSel, onInserir,
         <div className="v3-mode" role="group" aria-label="Como ver"><button className={ver === 'itens' ? 'on' : ''} aria-pressed={ver === 'itens'} onClick={() => trocaVista('itens')}>Por material</button><button className={ver === 'pecas' ? 'on' : ''} aria-pressed={ver === 'pecas'} onClick={() => trocaVista('pecas')}>Por peça</button></div>
         {!soVer && <><div className="v3-mode" role="group" aria-label="Moeda">{(Object.keys(CURRENCIES) as Currency[]).map((c) => <button key={c} className={casa.currency === c ? 'on' : ''} aria-pressed={casa.currency === c} onClick={() => onCasa({ ...casa, currency: c })}>{c}</button>)}</div>
         {casa.currency !== 'BRL' && <span className="cs-cambio"><Numero label={`1 ${casa.currency} em reais`} valor={casa.rates[casa.currency]} min={0.01} passo={0.01} casas={4} onChange={(v) => onCasa({ ...casa, rates: { ...casa.rates, [casa.currency]: v } })} /><button className="btn sm" onClick={onCotacao}>Buscar cotação</button></span>}</>}
-        <span className="cs-orc-ac">{!soVer && <><button className="btn sm" onClick={onPrecosBaixar} title="Baixa a tabela para editar no Excel"><Icon name="download" size={13} />Tabela de preços</button><button className="btn sm" onClick={() => arq.current?.click()} title="Traz de volta a tabela com os seus preços"><Icon name="upload" size={13} />Trazer preços</button></>}<button className="btn sm" onClick={onCsv}><Icon name="download" size={13} />CSV</button>{!soVer && <button className="btn sm p" onClick={onInserir} disabled={!o.linhas.length}>Pôr no quadro</button>}</span>
+        <span className="cs-orc-ac">{!soVer && <><button className="btn sm" onClick={onPrecosBaixar} title="Baixa a tabela para editar no Excel. Na hora de salvar, mantenha CSV"><Icon name="download" size={13} />Tabela de preços</button><button className="btn sm" onClick={() => arq.current?.click()} title="Traz de volta a tabela com os seus preços, salva como CSV"><Icon name="upload" size={13} />Trazer preços</button></>}<button className="btn sm" onClick={onCsv}><Icon name="download" size={13} />CSV</button>{!soVer && <button className="btn sm p" onClick={onInserir} disabled={!o.linhas.length}>Pôr no quadro</button>}</span>
         <input ref={arq} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onPrecosLer(f); e.target.value = ''; }} />
       </header>
       <div className="cs-tab" ref={alvo} tabIndex={0} role="region" aria-label="Itens do orçamento">
@@ -318,10 +324,10 @@ export function Orcamento({ casa, foco, soVer = false, onCasa, onSel, onInserir,
           <table>
             <thead><tr><th>Item</th><th className="n">Quantidade</th><th className="n">Material (R$)</th><th className="n">Mão de obra (R$)</th><th className="n">Total</th></tr></thead>
             {ETAPAS.map((e) => { const ls = o.linhas.filter((l) => l.etapa === e && !l.id.startsWith('extra:')); if (!ls.length) return null; const tot = ls.reduce((s, l) => s + l.total, 0); return (
-              <tbody key={e} data-etapa={e}><tr className="et"><th colSpan={4} scope="rowgroup">{e}</th><td className="n">{$(tot)}</td></tr>
+              <tbody key={e} data-etapa={e}><tr className="et"><th colSpan={4} scope="rowgroup"><span>{e}</span></th><td className="n">{$(tot)}</td></tr>
                 {ls.map((l) => <tr key={l.id}><td>{l.t}{(l.nota || l.perda) && <small>{[l.nota, l.perda ? `perda de ${m2(l.perda * 100, 0)}% já somada` : ''].filter(Boolean).join(' · ')}</small>}</td><td className="n">{qtdTexto(l)} <small className="un">{l.un}</small></td>
                   <td className="n"><Preco label={`Material de ${l.t}`} valor={l.mat} mudou={l.id in prices} onChange={(v) => preco(l.id, v)} onVolta={() => preco(l.id, null)} /></td><td className="n">{casa.labor ? <Preco label={`Mão de obra de ${l.t}`} valor={l.mo} mudou={l.id + ':mo' in prices} onChange={(v) => preco(l.id + ':mo', v)} onVolta={() => preco(l.id + ':mo', null)} /> : '—'}</td><td className="n t">{$(l.total, l.total < 100 ? 2 : 0)}</td></tr>)}</tbody>); })}
-            <tbody><tr className="et"><th colSpan={5} scope="rowgroup">Seus itens</th></tr>
+            <tbody><tr className="et"><th colSpan={5} scope="rowgroup"><span>Seus itens</span></th></tr>
               {extras.map((x, i) => <tr key={i}><td><span className="cs-extra"><Nome label="Nome do item" valor={x.t} onChange={(t) => extra(i, { t })} /><button className="btn g i sm" aria-label={`Tirar ${x.t}`} title="Tirar item" onClick={() => onCasa({ ...casa, extras: extras.filter((_, j) => j !== i) })}><Icon name="trash" size={13} /></button></span></td><td className="n"><Preco label={`Quantidade de ${x.t}`} valor={x.qty} mudou={false} onChange={(qty) => extra(i, { qty })} onVolta={() => {}} /></td><td className="n"><Preco label={`Preço de ${x.t}`} valor={x.price} mudou={false} onChange={(price) => extra(i, { price })} onVolta={() => {}} /></td><td className="n">—</td><td className="n t">{$(x.qty * x.price)}</td></tr>)}
               <tr><td colSpan={5}><button className="btn sm" onClick={() => onCasa({ ...casa, extras: [...extras, { t: 'Projeto e aprovação', qty: 1, unit: 'vb', price: 0 }] })}><Icon name="plus" size={13} />Adicionar item</button></td></tr></tbody>
           </table>

@@ -512,5 +512,22 @@ bloco('sorteio', () => {
   t('nome que não diz o uso não mexe nele', comNome(b, 'Espaço da Ana').uso === 'banheiro'); const e = comUso(novoComodo('Quarto 3', [0, 0]), 'escritorio'); t('uso escolhido na lista vale mais do que o nome', comNome(e, 'Quarto da Ana').uso === 'escritorio');
   const p = comNome({ ...b, piso: 'madeira' }, 'Quarto'); t('piso escolhido à mão fica', p.piso === 'madeira' && p.parede === 'pintura', p); t('trocar o uso mantém a parede escolhida', comUso({ ...novoComodo('Sala', [0, 0]), parede: 'nenhum' }, 'cozinha').parede === 'nenhum'); t('garagem começa sem forro e volta a ter', comUso(comUso(novoComodo('Sala', [0, 0]), 'garagem'), 'sala').forro === 'auto' && comUso(b, 'garagem').forro === 'nenhum');
 }
+/* Canto cortado: a parede de dentro acompanha a inclinada, e para na fachada quando a inclinada passa dela. Puxada e devolvida, a planta é a mesma. */
+for (const [nome, corte, dentro] of [['de dentro termina na inclinada', [[8, 2.2], [3.7, 6.5]], [7, 3.2]], ['de dentro termina na fachada', [[8, 4], [5.5, 6.5]], [8, 3.2]]]) {
+  let n = novaCasa().niveis[0]; const [p, q] = corte; for (const [a, b] of [[[0, 0], [8, 0]], [[8, 0], p], [p, q], [q, [0, 6.5]], [[0, 6.5], [0, 0]], [[0, 3.2], dentro]]) n = inserirParede(n, a, b, 'bloco14');
+  const torta = n.paredes.find((w) => Math.abs(w.a[0] - w.b[0]) > 1 && Math.abs(w.a[1] - w.b[1]) > 1), k = Math.SQRT1_2, chao = (m) => comodosDe(m.paredes).map((f) => +f.area.toFixed(1)).sort().join(' '), ws = (m) => m.paredes.map((w) => [w.a, w.b].map((e) => e.map((v) => +v.toFixed(2)).join()).sort().join(' ')).sort().join(' | ');
+  for (const d of [0.3, 0.8, 1.3, 1.8, -0.5, -0.9, -1.3]) {
+    const m = moverParede(n, torta.id, [k * d, k * d]), pts = m.paredes.flatMap((w) => [w.a, w.b]), v = m.paredes.some((w) => w.id === torta.id) ? moverParede(m, torta.id, [-k * d, -k * d]) : null;
+    t(`${nome}, inclinada ${d} m: nada passa da fachada`, pts.every((e) => e[0] <= 8.001 && e[1] <= 6.501) && comodosDe(m.paredes).length === 2, [ws(m), chao(m)]); if (v) t(`${nome}, inclinada ${d} m e de volta: a mesma planta`, chao(v) === chao(n) && v.paredes.length === n.paredes.length, [ws(n), ws(v)]);
+  }
+}
+/* Canto cortado puxado além do canto: as duas fachadas se encontram e ele vira canto reto. Fundo de uma casa que afunila: acaba em ponta. */
+{
+  let n = novaCasa().niveis[0], t0 = n; const k = Math.SQRT1_2, faz = (n0, ps) => ps.reduce((m, a, i) => inserirParede(m, a, ps[(i + 1) % ps.length], 'bloco14'), n0), max = (m, i) => Math.max(...m.paredes.flatMap((w) => [w.a[i], w.b[i]]));
+  n = faz(n, [[0, 0], [8, 0], [8, 4], [5.5, 6.5], [0, 6.5]]); const torta = n.paredes.find((w) => Math.abs(w.a[0] - w.b[0]) > 1 && Math.abs(w.a[1] - w.b[1]) > 1);
+  for (const d of [1.75, 1.9, 2.5, 4]) { const m = moverParede(n, torta.id, [k * d, k * d]), [f] = comodosDe(m.paredes); t(`canto cortado puxado ${d} m: vira canto reto`, m.paredes.length === 4 && perto(max(m, 0), 8, 0.03) && perto(max(m, 1), 6.5, 0.03) && perto(f.area, 7.85 * 6.35, 0.1), [m.paredes.map((w) => [w.a, w.b]), f?.area]); }
+  t0 = faz(t0, [[0, 0], [8, 0], [6, 5], [2, 5]]); const fundo = t0.paredes.find((w) => w.a[1] > 4.9 && w.b[1] > 4.9);
+  for (const d of [5, 6, 9]) { const m = moverParede(t0, fundo.id, [0, d]); t(`casa que afunila puxada ${d} m: acaba em ponta`, m.paredes.length === 3 && perto(max(m, 1), 10, 0.05), m.paredes.map((w) => [w.a, w.b])); }
+}
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-dados: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

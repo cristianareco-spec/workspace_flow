@@ -28,7 +28,12 @@ const sobrado = (x, y, tipo) => {
 };
 /** O telhado que a pessoa puxou com a mão: para fora da casa, para dentro dela, com um pedaço a mais. */
 const puxada = (c, f) => ({ ...c, niveis: c.niveis.map((n, i) => (i < c.niveis.length - 1 ? n : { ...n, telhados: n.telhados.map(f) })) }), doisQ = (q) => M.completar(M.MODELOS_CASA.find((m) => m.id === 'dois').faz(), { telhado: { tipo: q } });
-const casas = { ...Object.fromEntries(TIPOS.flatMap((q) => [[`borda puxada 1 m para fora, ${q}`, puxada(formas.L(q), (r) => ({ ...r, x: r.x - 1, y: r.y - 1, w: r.w + 2, d: r.d + 2 }))], [`borda puxada só na ponta, ${q}`, puxada(doisQ(q), (r, i) => (i ? r : { ...r, d: r.d - 1.3, w: r.w + 0.8 }))], [`metade da casa, ${q}`, puxada(formas['canto a 30°'](q), (r, i) => (i ? r : { ...r, w: r.w / 2 }))]])), ...Object.fromEntries(Object.entries(formas).flatMap(([nome, faz]) => TIPOS.map((q) => [`${nome}, ${q}`, faz(q)]))), ...Object.fromEntries(M.MODELOS_CASA.map((m) => [m.nome, m.faz()])), 'sobrado recuado, uma': sobrado(0, 4, 'uma'), 'sobrado recuado, duas': sobrado(4, 4, 'duas'), 'sobrado recuado, quatro': sobrado(0, 0, 'quatro') };
+/** A ponta de um braço que entra no corpo da casa, recolhida até quase sair dele: a cumeeira do braço fica acima da telha do corpo. */
+const recolhe = (c, d) => puxada(c, (r, i) => (i !== 1 ? r : r.eixo === 'x' ? { ...r, x: r.x + d, w: r.w - d } : { ...r, y: r.y + d, d: r.d - d }));
+const recolhidas = Object.fromEntries(['duas', 'quatro'].flatMap((q) => [1, 1.5, 2].flatMap((d) => [[`L com a ponta do braço recolhida ${d} m, ${q}`, recolhe(formas.L(q), d)], [`varanda com a ponta recolhida ${d} m, ${q}`, recolhe(doisQ(q), d)]])));
+/** Casa em U de uma água: a ponta de um braço entra no corpo. Com a mesma inclinação ela passa da telha dele e é fechada; bem deitada, some embaixo dela. */
+const entradas = Object.fromEntries([1, 2].flatMap((k) => [0.3, 2].flatMap((d) => [30, 12].map((incl) => [`U de uma água, braço ${k} a ${incl}% entrando ${d} m no corpo`, puxada(formas.U('uma'), (r, i) => (i !== k ? r : { ...r, incl, y: r.y - d, d: r.d + d }))]))));
+const casas = { ...recolhidas, ...entradas, ...Object.fromEntries(TIPOS.flatMap((q) => [[`borda puxada 1 m para fora, ${q}`, puxada(formas.L(q), (r) => ({ ...r, x: r.x - 1, y: r.y - 1, w: r.w + 2, d: r.d + 2 }))], [`borda puxada só na ponta, ${q}`, puxada(doisQ(q), (r, i) => (i ? r : { ...r, d: r.d - 1.3, w: r.w + 0.8 }))], [`metade da casa, ${q}`, puxada(formas['canto a 30°'](q), (r, i) => (i ? r : { ...r, w: r.w / 2 }))]])), ...Object.fromEntries(Object.entries(formas).flatMap(([nome, faz]) => TIPOS.map((q) => [`${nome}, ${q}`, faz(q)]))), ...Object.fromEntries(M.MODELOS_CASA.map((m) => [m.nome, m.faz()])), 'sobrado recuado, uma': sobrado(0, 4, 'uma'), 'sobrado recuado, duas': sobrado(4, 4, 'duas'), 'sobrado recuado, quatro': sobrado(0, 0, 'quatro') };
 
 const monta = (c) => { const g = D.montarCasa(c, { modo: 'pilha', nivel: 0, telhado: true, estrutura: false, moveis: false }).group; g.updateMatrixWorld(true); return g; }, cenas = new Map(), cena = (c) => { let g = cenas.get(c); if (!g) cenas.set(c, (g = monta(c))); return g; };
 const doGrupo = (g, id) => { const r = []; g.traverse((o) => { if (o.userData.peca === id) r.push(o); }); return r; };
@@ -132,6 +137,17 @@ for (const [nome, c] of Object.entries(casas)) for (const n of c.niveis) for (co
   t('casa girada: avisa que o telhado passa muito dela', !!a && a.acao === 'ver' && g.niveis[0].telhados.some((x) => x.id === a.peca), a); t('diz quantos metros sobram', /\b(4[0-9]|5[0-9])\s?m²/.test(a?.t ?? ''), a?.t);
   for (const nome of ['cantos a 45°, duas', 'canto a 30°, quatro', 'L, duas', 'H, uma', 'Casa de 2 quartos', 'Sobrado']) if (casas[nome]) t(`${nome}: sem esse aviso`, !aviso(casas[nome]), aviso(casas[nome]));
   const laje = desenha('girada', [[0, 0], [8, 0], [8, 6], [0, 6]].map(gira(Math.PI / 6)), 'laje'); t('vale também para a laje', !!aviso(laje));
+}
+
+/* Abrir a casa por um instante e fechar de novo: o telhado continua o mesmo, e a conta volta ao valor de antes. */
+{
+  const total = (c) => K.orcar(c).total, muda = (c, f) => { const x = { ...c, niveis: [f(c.niveis[0])] }; return C.acompanhar(c, x); };
+  for (const [nome, c0] of [['um cômodo só', M.completar(C.casaDeComodos([S('Sala', 0, 0, 6, 5)]), { telhado: { tipo: 'duas' } })], ['kitnet', M.MODELOS_CASA.find((m) => m.id === 'kitnet').faz()], ['um cômodo com a borda do telhado puxada', puxada(M.completar(C.casaDeComodos([S('Sala', 0, 0, 6, 5)]), { telhado: { tipo: 'duas' } }), (r) => ({ ...r, w: r.w + 1 }))], ['um cômodo com o telhado mexido', puxada(M.completar(C.casaDeComodos([S('Sala', 0, 0, 6, 5)]), { telhado: { tipo: 'quatro' } }), (r) => ({ ...r, beiral: 0.9, incl: 45 }))]]) {
+    const maior = c0.niveis[0].paredes.filter((p) => p.tipo === 'bloco14').sort((a, b) => C.compDe(b) - C.compDe(a))[0], aberta = muda(c0, (n) => C.mudarPeca(n, maior.id, { tipo: 'muro' })), volta = muda(aberta, (n) => C.mudarPeca(n, maior.id, { tipo: 'bloco14' })), id = (c) => c.niveis[0].telhados.map(({ id, ...r }) => r);
+    t(`${nome}: parede trocada por muro e de volta, com o mesmo telhado`, JSON.stringify(id(volta)) === JSON.stringify(id(c0)) && Math.abs(total(volta) - total(c0)) < 0.5, [Math.round(total(c0)), Math.round(total(aberta)), Math.round(total(volta)), id(volta).length]);
+    const depois = muda(volta, (n) => C.moverParede(n, maior.id, maior.a[1] === maior.b[1] ? [0, maior.a[1] < 1 ? -1 : 1] : [maior.a[0] < 1 ? -1 : 1, 0])), area = (c) => C.areaTelhado(c.niveis[0].telhados).planta; t(`${nome}: e o telhado continua acompanhando a parede`, area(depois) > area(volta) + 3, [area(volta), area(depois)]);
+  }
+  const um = M.completar(C.casaDeComodos([S('Sala', 0, 0, 6, 5)]), { telhado: { tipo: 'duas' } }), quase = um.niveis[0].paredes.slice(0, 3).reduce((c, p) => muda(c, (n) => C.apagarPeca(n, p.id)), um); t('com uma parede só de pé, o telhado sai junto', quase.niveis[0].telhados.length === 0, quase.niveis[0].telhados.length);
 }
 
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-telhado: sem erros', `(${ok} ok)`);

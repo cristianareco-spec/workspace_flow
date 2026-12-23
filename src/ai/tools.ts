@@ -25,7 +25,7 @@ import { achado, evidencias, type Troca } from '../data/agente';
 import * as codigo from './codigo';
 import { DEV_SIZE, DEVICE_SIZE, devFromSpec, devToSpec, type DevData, type DevKind } from '../data/dev';
 import { normCasa, type Casa } from '../data/casa';
-import { avisosDaCasa, orcar } from '../data/casaCusto';
+import { avisosDaCasa, ondeDoAviso, orcar } from '../data/casaCusto';
 import { casaDeSpec, specDaCasa } from '../data/casaModelos';
 import { BUILD_KINDS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, FLOORS3D, FRAME_COLORS, PROFILES, ROOFS, budget, buildParts, newBuild, normBuild, type BuildData, type BuildKind } from '../data/build';
 
@@ -283,7 +283,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
   if (n.type === 'casa') {
     const c = normCasa(d as Partial<Casa>), o = orcar(c), cv = (v: number) => +(v / (c.currency === 'BRL' ? 1 : c.rates[c.currency])).toFixed(2);
     delete out.forma; delete out.cor;
-    Object.assign(out, { titulo: c.title, casa: specDaCasa(c), avisos: avisosDaCasa(c).map((a) => a.t),
+    Object.assign(out, { titulo: c.title, casa: specDaCasa(c), avisos: avisosDaCasa(c).map((a) => { const onde = ondeDoAviso(c, a); return onde ? `${onde}: ${a.t}` : a.t; }),
       orcamento: { moeda: c.currency, area_m2: +o.area.toFixed(1), por_m2: cv(o.m2), material: cv(o.mat), mao_de_obra: cv(o.mo), margem: cv(o.margem), total: cv(o.total), etapas: o.etapas.map((e) => ({ etapa: e.etapa, total: cv(e.total) })),
         itens: [...o.linhas].sort((a, b) => b.total - a.total).slice(0, 25).map((l) => ({ id: l.id, item: l.t, qtd: +(l.pecas ?? l.qtd).toFixed(2), unidade: l.un, total: cv(l.total) })) } });
   }

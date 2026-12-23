@@ -158,11 +158,11 @@ const LOTE_PRONTO: Lote = { x: -1.8, y: -2, w: 17, d: 18 };
 const meu = (l?: Lote) => (l && !(['x', 'y', 'w', 'd'] as const).every((k) => l[k] === LOTE_PRONTO[k]) ? l : undefined);
 /** Canto da frente, à esquerda: é dele que se medem os recuos. */
 const frente = (c: Casa): Pt | null => { const ps = c.niveis[0].paredes.filter((p) => p.tipo !== 'muro').flatMap((p) => [p.a, p.b]); return ps.length ? [Math.min(...ps.map((p) => p[0])), Math.max(...ps.map((p) => p[1]))] : null; };
-/** Outra planta no lugar da atual: região, preços, margem, moeda, itens à parte, nome e terreno (com os recuos) continuam os da pessoa. */
+/** Outra planta no lugar da atual: região, preços, margem, moeda, itens à parte, nome e terreno (com os recuos) continuam os da pessoa. O padrão também, se foi ela que escolheu. */
 export function trocarPlanta(de: Casa, para: Casa): Casa {
   const { regiao, incl, labor, margin, currency, rates, ratesAt, prices, extras, title } = de, dela = meu(de.lote), a = dela && frente(de), b = dela && frente(para);
   const lote = meu(para.lote) ?? (dela && a && b ? { ...dela, x: mil(dela.x + b[0] - a[0]), y: mil(dela.y + b[1] - a[1]) } : dela) ?? para.lote;
-  return { ...para, regiao, incl, labor, margin, currency, rates, ...(ratesAt ? { ratesAt } : {}), ...(prices ? { prices } : {}), ...(extras ? { extras } : {}), ...(lote ? { lote } : {}), ...(title && title !== novaCasa().title && !TITULOS_PRONTOS.has(title) ? { title } : {}) };
+  return { ...para, ...(de.padraoMeu ? { padrao: de.padrao, padraoMeu: true } : {}), regiao, incl, labor, margin, currency, rates, ...(ratesAt ? { ratesAt } : {}), ...(prices ? { prices } : {}), ...(extras ? { extras } : {}), ...(lote ? { lote } : {}), ...(title && title !== novaCasa().title && !TITULOS_PRONTOS.has(title) ? { title } : {}) };
 }
 /** O nome com que cada modelo nasce: ninguém digitou, então dá lugar ao do modelo novo. */
 const TITULOS_PRONTOS = new Set(['Kitnet', 'Casa de 2 quartos', 'Casa de 3 quartos', 'Sobrado', 'Casa em L']);
@@ -780,7 +780,7 @@ export function casaDeSpec(p0: unknown, atual?: Casa, /** recebe, em frases, o q
   const lote = lw && ld && (lw !== c.lote?.w || ld !== c.lote?.d) ? { w: lw, d: ld, ...(c.lote ? { x: mil(c.lote.x - (lw - c.lote.w) / 2), y: c.lote.y } : { x: mil((cx.x0 + cx.x1 - lw) / 2), y: mil(cx.y0 - 2) }) } : undefined;
   const out: Casa = {
     ...c, ...(titulo ? { title: titulo } : {}), niveis: c.niveis.map((n) => sincronizar(n)),
-    padrao: achar(p.padrao, PADROES) ?? c.padrao, regiao: achar(p.regiao, REGIOES) ?? c.regiao, fundacao: achar(p.fundacao, FUNDACOES) ?? c.fundacao,
+    padrao: achar(p.padrao, PADROES) ?? c.padrao, ...(achar(p.padrao, PADROES) ? { padraoMeu: true } : {}), regiao: achar(p.regiao, REGIOES) ?? c.regiao, fundacao: achar(p.fundacao, FUNDACOES) ?? c.fundacao,
     ...(mg != null ? { margin: prende(mg, 0, 200) } : {}), ...(mo != null ? { labor: mo } : {}), ...(['BRL', 'USD', 'EUR'].includes(String(p.moeda)) ? { currency: p.moeda as Casa['currency'] } : {}),
     ...(lote ? { lote } : {}), ...(Object.keys(precos).length ? { prices: { ...(c.prices ?? {}), ...precos } } : {}), ...(Array.isArray(p.extras) && (extras.length || !p.extras.length) ? { extras } : {}),
   };

@@ -2263,8 +2263,10 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
                   setNodes((ns) => ns.map((n) => (n.id === cn.id && n.data === cn.data ? { ...n, data: { ...n.data, preview: url } } : n)));
                 }}
                 onImagem={async (png, title) => {
-                  const url = await storeFile(await (await fetch(png)).blob(), 'casa.png'), n = makeNode('image', aoLado(), { title, url });
-                  addNodes([{ ...n, width: 640, height: 400 }]);
+                  // A moldura nasce na proporção da imagem (6 px de borda em volta e 32 do título): cortada, a planta perderia um lado da casa.
+                  const blob = await (await fetch(png)).blob(), im = await createImageBitmap(blob), alto = Math.round((628 * im.height) / im.width) + 44; im.close();
+                  const url = await storeFile(blob, 'casa.png'), n = makeNode('image', aoLado(), { title, url });
+                  addNodes([{ ...n, width: 640, height: alto }]);
                   say('Imagem do projeto posta ao lado');
                 }}
                 onPlanilha={(content, title) => {

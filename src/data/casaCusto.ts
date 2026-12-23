@@ -10,8 +10,8 @@
  */
 import { conv } from './build';
 import {
-  acessoDosComodos, alturaDe, ambientes, analisar, apoioDaEmpena, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, atravessado, caixaDaEscada, caixaGirada, comBeiral, compDe, contornoAcima, contornos, dentroDe, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, foraDoLote, forroDe, inserirParede, integrados, JANELAS, ladosDaAbertura, MOVEIS, naFace, naLinha, nivelDeComodos, noCaminho, novaAbertura, patamaresDaEscada, PAREDES, PORTAS_DA_RUA, PRECO_MAX, recorte, seCruzam, pontasComBeiral, pontasLivres, PORTAS, semAba, semCobertura, semJanela, semTeto, semVao, sobraDoTelhado, subidas, TELHAS, vagoEm, vaosDe, visto,
-  type Abertura, type Casa, type Comodo, type Lado, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pt, type Regiao, type Telhado, type TipoMovel, type Uso,
+  abertosDe, acessoDosComodos, aguasDe, alturaDe, ambientes, analisar, apoioDaEmpena, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, atravessado, caixaDaEscada, caixaGirada, comBeiral, compDe, contornoAcima, contornos, dentroDe, dist, divisas, emBalanco, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, foraDoLote, forroDe, inserirParede, integrados, JANELAS, ladosDaAbertura, MOVEIS, naFace, naLinha, nivelDeComodos, noCaminho, noTrecho, novaAbertura, patamaresDaEscada, PAREDES, PILARES, PORTAS_DA_RUA, PRECO_MAX, recorte, seCruzam, pontasComBeiral, pontasLivres, pontasNaPlanta, PORTAS, semAba, semCobertura, semJanela, semTeto, semVao, sobraDoTelhado, subidas, TELHAS, vagoEm, vaosDe, visto,
+  type Abertura, type Casa, type Lado, type ModeloPilar, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pt, type Regiao, type Telhado, type TipoMovel, type Uso,
 } from './casa';
 
 /** Custo médio por m² do SINAPI (IBGE), por região. */
@@ -25,26 +25,27 @@ export type Etapa = (typeof ETAPAS)[number];
 /** `mat` e `mo` em R$ por unidade. `fino`: item de acabamento, muda com o padrão da casa. `perda`: sobra de obra já somada na quantidade. */
 export type Insumo = { t: string; un: string; mat: number; mo: number; etapa: Etapa; fino?: boolean; perda?: number; nota?: string };
 const I = (etapa: Etapa, t: string, un: string, mat: number, mo: number, x: Partial<Insumo> = {}): Insumo => ({ t, un, mat, mo, etapa, ...x });
+const NOTA_SAPATA = 'Base de concreto embaixo do pilar', NOTA_RADIER = 'Laje no chão que serve de fundação', NOTA_REBOCO = 'Chapisco é a primeira camada, que faz o reboco grudar';
 export const INSUMOS: Record<string, Insumo> = {
-  baldrame: I('Fundação', 'Baldrame de concreto armado 15×30 cm', 'm', 92, 68, { nota: 'Com impermeabilização' }),
-  sapata: I('Fundação', 'Sapata 60×60 cm', 'un', 235, 165), sapata_sobrado: I('Fundação', 'Sapata 90×90 cm (dois pavimentos)', 'un', 430, 270), sapata_predio: I('Fundação', 'Sapata 120×120 cm (três pavimentos ou mais)', 'un', 800, 450), estaca: I('Fundação', 'Estaca broca Ø 25 cm, 4 m', 'un', 190, 180, { nota: 'Uma por pilar e por pavimento' }),
-  radier: I('Fundação', 'Radier de 12 cm com tela', 'm²', 148, 52), radier_sobrado: I('Fundação', 'Radier de 18 cm com tela dupla (dois pavimentos)', 'm²', 214, 66), radier_predio: I('Fundação', 'Radier de 25 cm com armadura dupla (três pavimentos ou mais)', 'm²', 290, 88), lastro: I('Fundação', 'Lastro e contrapiso no térreo', 'm²', 52, 34),
-  concreto: I('Estrutura', 'Concreto fck 25', 'm³', 540, 130, { perda: 0.05 }), aco: I('Estrutura', 'Aço CA-50 cortado e dobrado', 'kg', 8.9, 4.6, { perda: 0.1 }), forma: I('Estrutura', 'Forma de madeira', 'm²', 42, 46),
-  laje_trelicada: I('Estrutura', 'Laje treliçada com capa', 'm²', 122, 58), laje_macica: I('Estrutura', 'Laje maciça de 12 cm', 'm²', 178, 92),
+  baldrame: I('Fundação', 'Baldrame de concreto armado 15×30 cm', 'm', 92, 68, { nota: 'Viga de concreto no chão, embaixo das paredes, já impermeabilizada' }),
+  sapata: I('Fundação', 'Sapata 60×60 cm', 'un', 235, 165, { nota: NOTA_SAPATA }), sapata_sobrado: I('Fundação', 'Sapata 90×90 cm (dois pavimentos)', 'un', 430, 270, { nota: NOTA_SAPATA }), sapata_predio: I('Fundação', 'Sapata 120×120 cm (três pavimentos ou mais)', 'un', 800, 450, { nota: NOTA_SAPATA }), estaca: I('Fundação', 'Estaca broca Ø 25 cm, 4 m', 'un', 190, 180, { nota: 'Pilar enterrado que segura a casa. Uma por pilar e por pavimento' }),
+  radier: I('Fundação', 'Radier de 12 cm com tela', 'm²', 148, 52, { nota: NOTA_RADIER }), radier_sobrado: I('Fundação', 'Radier de 18 cm com tela dupla (dois pavimentos)', 'm²', 214, 66, { nota: NOTA_RADIER }), radier_predio: I('Fundação', 'Radier de 25 cm com armadura dupla (três pavimentos ou mais)', 'm²', 290, 88, { nota: NOTA_RADIER }), lastro: I('Fundação', 'Lastro e contrapiso no térreo', 'm²', 52, 34, { nota: 'Camadas de concreto e massa embaixo do piso' }),
+  concreto: I('Estrutura', 'Concreto fck 25', 'm³', 540, 130, { perda: 0.05, nota: 'fck é a resistência. 25 é a comum em casa' }), aco: I('Estrutura', 'Aço CA-50 cortado e dobrado', 'kg', 8.9, 4.6, { perda: 0.1, nota: 'As barras de ferro dentro do concreto' }), forma: I('Estrutura', 'Forma de madeira', 'm²', 42, 46, { nota: 'O molde que recebe o concreto' }),
+  laje_trelicada: I('Estrutura', 'Laje treliçada com capa', 'm²', 122, 58, { nota: 'Vigotas prontas com concreto por cima' }), laje_macica: I('Estrutura', 'Laje maciça de 12 cm', 'm²', 178, 92),
   degrau: I('Estrutura', 'Revestimento de degrau', 'm', 98, 52, { fino: true }), corrimao: I('Estrutura', 'Guarda-corpo e corrimão', 'm', 260, 90, { fino: true }),
   bloco14: I('Alvenaria', 'Bloco cerâmico 14×19×39', 'un', 2.93, 0, { perda: 0.05 }), bloco9: I('Alvenaria', 'Bloco cerâmico 9×19×39', 'un', 2.2, 0, { perda: 0.05 }), macico: I('Alvenaria', 'Tijolo maciço 5×10×20', 'un', 0.95, 0, { perda: 0.05 }),
   bloco_conc: I('Alvenaria', 'Bloco de concreto 14×19×39', 'un', 4.4, 0, { perda: 0.05 }), argamassa: I('Alvenaria', 'Argamassa de assentamento', 'm³', 520, 0, { perda: 0.1 }),
   assentar: I('Alvenaria', 'Assentar blocos', 'm²', 0, 58), assentar_macico: I('Alvenaria', 'Assentar tijolo maciço', 'm²', 0, 88), drywall: I('Alvenaria', 'Parede de drywall pronta', 'm²', 96, 58),
-  verga: I('Alvenaria', 'Verga e contraverga', 'm', 26, 18), pano_vidro: I('Esquadrias', 'Pano de vidro temperado 10 mm', 'm²', 520, 130, { fino: true }),
+  verga: I('Alvenaria', 'Verga e contraverga', 'm', 26, 18, { nota: 'Reforço de concreto em cima da porta, e em cima e embaixo da janela' }), pano_vidro: I('Esquadrias', 'Pano de vidro temperado 10 mm', 'm²', 520, 130, { fino: true }),
   estrut_pesada: I('Cobertura', 'Madeiramento para telha pesada', 'm²', 92, 52), estrut_leve: I('Cobertura', 'Estrutura leve de telhado', 'm²', 58, 34),
   telha_ceramica: I('Cobertura', 'Telha cerâmica', 'un', 2.6, 0, { perda: 0.05 }), telha_concreto: I('Cobertura', 'Telha de concreto', 'un', 4.2, 0, { perda: 0.05 }), telha_fibrocimento: I('Cobertura', 'Telha de fibrocimento 6 mm', 'm²', 42, 0, { perda: 0.1 }),
   telha_metalica: I('Cobertura', 'Telha metálica trapezoidal', 'm²', 68, 0, { perda: 0.1 }), telha_termica: I('Cobertura', 'Telha térmica (sanduíche)', 'm²', 168, 0, { perda: 0.1 }), telha_shingle: I('Cobertura', 'Telha shingle com OSB e manta', 'm²', 178, 0, { perda: 0.1 }),
-  telhar: I('Cobertura', 'Colocar telhas', 'm²', 0, 34), cumeeira: I('Cobertura', 'Cumeeira e espigão', 'm', 28, 18), calha: I('Cobertura', 'Calha e rufo', 'm', 58, 34), imperm: I('Cobertura', 'Impermeabilização de laje', 'm²', 72, 48), platibanda: I('Cobertura', 'Platibanda de 50 cm pronta', 'm', 92, 74),
+  telhar: I('Cobertura', 'Colocar telhas', 'm²', 0, 34), cumeeira: I('Cobertura', 'Cumeeira e espigão', 'm', 28, 18, { nota: 'As quinas do telhado: a do alto e as inclinadas' }), calha: I('Cobertura', 'Calha e rufo', 'm', 58, 34, { nota: 'Rufo é a chapa que veda o encontro do telhado com a parede' }), imperm: I('Cobertura', 'Impermeabilização de laje', 'm²', 72, 48), platibanda: I('Cobertura', 'Platibanda de 50 cm pronta', 'm', 92, 74, { nota: 'A mureta em volta da laje' }),
   ...Object.fromEntries((Object.keys(PORTAS) as (keyof typeof PORTAS)[]).map((k) => { const p = { interna: [560, 170], banheiro: [540, 170], externa: [1480, 260], aluminio: [890, 190], correr: [3150, 420], portao: [3900, 480], vao: [60, 40] }[k]; return [`porta_${k}`, I('Esquadrias', PORTAS[k].label, 'un', p[0], p[1], { fino: true, nota: 'Preço para a medida padrão; outra medida é proporcional' })]; })),
   ...Object.fromEntries((Object.keys(JANELAS) as (keyof typeof JANELAS)[]).map((k) => { const p = { correr2: [820, 160], correr4: [1690, 240], maximar: [430, 110], fixo: [980, 190] }[k]; return [`janela_${k}`, I('Esquadrias', JANELAS[k].label, 'un', p[0], p[1], { fino: true, nota: 'Preço para a medida padrão; outra medida é proporcional' })]; })),
-  reboco: I('Revestimentos', 'Chapisco e reboco interno', 'm²', 15, 38), reboco_ext: I('Revestimentos', 'Chapisco e reboco externo', 'm²', 19, 48),
+  reboco: I('Revestimentos', 'Chapisco e reboco interno', 'm²', 15, 38, { nota: NOTA_REBOCO }), reboco_ext: I('Revestimentos', 'Chapisco e reboco externo', 'm²', 19, 48, { nota: NOTA_REBOCO }),
   azulejo: I('Revestimentos', 'Azulejo com argamassa e rejunte', 'm²', 72, 60, { fino: true, perda: 0.1 }),
-  contrapiso: I('Pisos e forros', 'Contrapiso', 'm²', 24, 28), rodape: I('Pisos e forros', 'Rodapé', 'm', 19, 13, { fino: true }),
+  contrapiso: I('Pisos e forros', 'Contrapiso', 'm²', 24, 28, { nota: 'A massa que deixa o chão reto para o piso' }), rodape: I('Pisos e forros', 'Rodapé', 'm', 19, 13, { fino: true }),
   piso_ceramica: I('Pisos e forros', 'Piso cerâmico', 'm²', 62, 48, { fino: true, perda: 0.1 }), piso_porcelanato: I('Pisos e forros', 'Piso de porcelanato', 'm²', 112, 66, { fino: true, perda: 0.1 }), piso_laminado: I('Pisos e forros', 'Piso laminado', 'm²', 96, 26, { fino: true, perda: 0.1 }),
   piso_vinilico: I('Pisos e forros', 'Piso vinílico', 'm²', 128, 32, { fino: true, perda: 0.1 }), piso_madeira: I('Pisos e forros', 'Piso de madeira maciça', 'm²', 295, 88, { fino: true, perda: 0.1 }), piso_marmore: I('Pisos e forros', 'Piso de mármore ou granito', 'm²', 390, 98, { fino: true, perda: 0.1 }),
   piso_cimento: I('Pisos e forros', 'Cimento queimado', 'm²', 34, 42), piso_deck: I('Pisos e forros', 'Deck de madeira', 'm²', 265, 85, { fino: true, perda: 0.1 }),
@@ -62,8 +63,12 @@ const SAPATA = ['sapata', 'sapata_sobrado', 'sapata_predio'], RADIER = ['radier'
 const FINO: Record<Padrao, number> = { economico: 0.62, medio: 1, alto: 2 };
 const BASE: Record<Padrao, number> = { economico: 0.9, medio: 1, alto: 1.08 };
 
+/** Nome de fábrica do pavimento aceita artigo ("do térreo"); o que a pessoa escreveu, não ("de Edícula"). */
+const deFabrica = (n: Pick<Nivel, 'nome'>) => /^(térreo|superior|subsolo|sótão|mezanino|\d+º andar)$/i.test(n.nome.trim());
+const doNivel = (n: Pick<Nivel, 'nome'>) => (deFabrica(n) ? `do ${n.nome.toLowerCase()}` : `de ${n.nome}`), noNivel = (n: Pick<Nivel, 'nome'>) => (deFabrica(n) ? `no ${n.nome.toLowerCase()}` : `em ${n.nome}`);
+
 /** Peças que não se desenham à mão, mas custam: a laje de cada pavimento, o radier e o que é da obra toda. */
-export const nomeDerivado = (id: string, casa: Casa) => (id === 'radier' ? 'Radier' : id === 'geral' ? 'Obra toda' : id.startsWith('laje:') ? `Laje sobre ${casa.niveis.find((n) => 'laje:' + n.id === id)?.nome.toLowerCase() ?? 'o pavimento'}` : id.startsWith('extra:') ? 'Item extra' : '');
+export const nomeDerivado = (id: string, casa: Casa) => (id === 'radier' ? 'Radier' : id === 'geral' ? 'Obra toda' : id.startsWith('laje:') ? ((n) => (n ? `Laje sobre ${deFabrica(n) ? n.nome.toLowerCase() : n.nome}` : 'Laje'))(casa.niveis.find((n) => 'laje:' + n.id === id)) : id.startsWith('extra:') ? 'Item extra' : '');
 
 /* ================= levantamento ================= */
 
@@ -99,7 +104,7 @@ export function alturaAlvenaria(n: Nivel, p: Parede) {
   return H - falta / L;
 }
 /** Duas peças do telhado se cruzam: esta cede para a outra? Cede a que entra na outra; se nenhuma entra, a que vem depois. */
-function cede(t: Telhado, x: Telhado, ts: Telhado[]) { const [a, b] = [pontasLivres(t, [x]), pontasLivres(x, [t])].map((p) => p.includes(false)); return a === b ? ts.indexOf(x) < ts.indexOf(t) : a; }
+function cede(t: Telhado, x: Telhado, ts: Telhado[]) { const [a, b] = [pontasNaPlanta(t, [x]), pontasNaPlanta(x, [t])].map((p) => p.includes(false)); return a === b ? ts.indexOf(x) < ts.indexOf(t) : a; }
 /** Borda do telhado, já com o beiral, que não entra em outra peça nem encosta no pavimento de cima (com `naParede`, o trecho encostado também vale): os trechos de cada lado (n, l, s, o), na volta. O 3D levanta a mureta da laje nos mesmos trechos. */
 export function bordasLivres(t: Telhado, ts: Telhado[], acima: Pt[][] = [], naParede = false): [Pt, Pt][][] {
   const borda = (x: Telhado): Pt[] => { const r = comBeiral(x, acima); return [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.d], [r.x, r.y + r.d]]; }, q = borda(t), e = 0.05;
@@ -267,7 +272,7 @@ export function levantar(casa: Casa): UsoInsumo[] {
     for (const v of n.vigas) { const L = Math.hypot(v.a[0] - v.b[0], v.a[1] - v.b[1]); conc(v.id, 0.14 * v.h * L, 85, (2 * v.h + 0.14) * L); }
     const area = areasDoNivel(n).construida;
     if (terreo && casa.fundacao === 'radier') poe('radier', RADIER[porte], area);
-    if (n.laje !== 'nenhuma') poe(`laje:${n.id}`, `laje_${n.laje}`, area - an.fora.reduce((s, f) => s + furo(ni, f.poly), 0));
+    if (n.laje !== 'nenhuma') poe(`laje:${n.id}`, `laje_${n.laje}`, area - an.fora.reduce((s, f) => s + furo(ni, f.poly), 0) + emBalanco(casa, ni));
     for (const e of n.escadas) {
       // O último espelho é a borda da laje de cima; na escada em U, o patamar faz a vez de um degrau.
       const m = escadaMedidas(e, alturaDaEscada(casa, ni)), U = e.tipo === 'U', passos = m.degraus - (U ? 2 : 1), inc = passos * Math.hypot(m.piso, m.espelho), patamar = U ? e.w * m.larg : 0;
@@ -371,7 +376,7 @@ export function precoPeca(casa: Casa, grupo: GrupoPeca, modelo: string, ni = 0):
     // Num banheiro, para pia e vaso saírem como a hidráulica conta: já incluídos.
     if (grupo === 'movel') { const t = modelo as TipoMovel; return { v: mede({ ...n, comodos: n.comodos.map((c) => ({ ...c, uso: 'banheiro' as const })), moveis: [{ id: 'x', tipo: t, p: [4, 3], w: MOVEIS[t].w, d: MOVEIS[t].d, rot: 0 }] }, 'x'), un: 'un.' }; }
     if (grupo === 'escada') return { v: mede({ ...n, escadas: [{ id: 'x', p: [4, 3], w: 0.9, tipo: modelo === 'U' ? 'U' : 'reta', rot: 0 }] }, 'x'), un: 'un.' };
-    if (grupo === 'pilar') return { v: mede({ ...n, pilares: [{ id: 'x', p: [4, 3], w: 0.14, d: 0.26 }] }, 'x'), un: 'un.' };
+    if (grupo === 'pilar') { const { w, d } = PILARES[modelo as ModeloPilar] ?? PILARES.p14x26; return { v: mede({ ...n, pilares: [{ id: 'x', p: [4, 3], w, d }] }, 'x'), un: 'un.' }; }
     const plano = modelo === 'laje', telha = (plano ? 'ceramica' : modelo) as Telhado['telha'];
     return { v: mede({ ...n, telhados: [{ id: 'x', x: 0, y: 0, w: 8, d: 6, tipo: plano ? 'laje' : 'duas', eixo: 'x', incl: plano ? 2 : Math.max(TELHAS[telha].min, 10), beiral: 0, telha }] }, 'x') / 48, un: 'm²' };
   })();
@@ -381,17 +386,37 @@ export function precoPeca(casa: Casa, grupo: GrupoPeca, modelo: string, ni = 0):
 
 /* ================= conferência ================= */
 
-export type AvisoCasa = { id: string; t: string; ni: number; acao?: 'abrir' | 'telhado' | 'estrutura' | 'laje' | 'telha' | 'ver'; /** a peça de que o aviso fala */ peca?: string };
-/** Cômodo que se abriu: perdeu uma parede e saiu da conta, mas ainda tem parede nos outros lados. O que virou parte de outro, ou foi tirado, não entra. */
-function abertosDe(n: Nivel, amb: ReturnType<typeof ambientes>): Comodo[] {
-  const vivos = new Set(amb.map((a) => a.c.id)), lados = (p: Pt) => ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([x, y]) => n.paredes.some((w) => {
-    if (w.tipo === 'muro') return false;
-    const e = x ? 1 : 0, f = 1 - e, a = w.a[e] - p[e], b = w.b[e] - p[e]; if (a * b > 0 || a === b) return false;
-    const d = (w.a[f] + ((w.b[f] - w.a[f]) * a) / (a - b) - p[f]) * (x + y); return d > 0 && d < 12;
-  })).length;
-  return n.comodos.filter((c) => !vivos.has(c.id) && !amb.some((a) => dentroDe(c.p, a.f.poly)) && lados(c.p) > 2);
+export type AvisoCasa = { id: string; t: string; ni: number; acao?: 'abrir' | 'telhado' | 'estrutura' | 'laje' | 'telha' | 'escada' | 'ver'; /** a peça de que o aviso fala */ peca?: string };
+/** Sacada e beiral de laje vão até aqui sem apoio; daí em diante pede pilar embaixo (m). */
+const BALANCO = 1.2;
+/** Até onde o pavimento de cima passa deste sem parede nem pilar perto, e o cômodo que vai mais longe. */
+function semApoio(casa: Casa, ni: number): { d: number; id: string } | null {
+  if (!emBalanco(casa, ni)) return null;
+  const n = casa.niveis[ni], baixo = analisar(n.paredes).fora.map((f) => f.poly), lados = (r: Pt[]) => r.map((a, i): [Pt, Pt] => [a, r[(i + 1) % r.length]]), bordas = baixo.flatMap(lados), longe = (p: Pt, ts: [Pt, Pt][]) => Math.min(Infinity, ...ts.map(([a, b]) => noTrecho(p, a, b).d));
+  // Do pilar solto sai viga até a casa e até o outro pilar, em vãos de até 6 m.
+  const pilares = n.pilares.map((p) => p.p).filter((p) => !baixo.some((r) => dentroDe(p, r))), vigas = pilares.flatMap((p, i): [Pt, Pt][] => {
+    const casaPerto = bordas.map(([a, b]) => noTrecho(p, a, b)).sort((x, y) => x.d - y.d)[0];
+    return [[p, p], ...(casaPerto && casaPerto.d <= 6 ? [[p, casaPerto.q] as [Pt, Pt]] : []), ...pilares.slice(i + 1).filter((q) => dist(p, q) <= 6).map((q): [Pt, Pt] => [p, q])];
+  });
+  let pior: { d: number; p: Pt } | null = null;
+  for (const [a, b] of contornoAcima(casa, ni).flatMap(lados)) for (const k of [0, 0.25, 0.5, 0.75]) {
+    const p: Pt = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; if (baixo.some((r) => dentroDe(p, r))) continue;
+    const d = longe(p, bordas); if (d > (pior?.d ?? BALANCO + 0.005) && longe(p, vigas) > BALANCO + 0.005) pior = { d, p };
+  }
+  const dono = pior && ambientes(casa.niveis[ni + 1]).map((x) => ({ id: x.c.id, d: longe(pior!.p, lados(x.f.poly)) })).sort((x, y) => x.d - y.d)[0];
+  return pior && dono ? { d: pior.d, id: dono.id } : null;
+}
+/** Paredes mais altas que o teto que atravessam o que há em cima: o piso do andar de cima ou o telhado. A que sobe na borda do telhado, para esconder a telha, pode. */
+function furamEmCima(casa: Casa, ni: number): { ps: Parede[]; telhado: boolean } {
+  const n = casa.niveis[ni], acima = contornoAcima(casa, ni), altas = n.paredes.filter((w) => w.h != null && w.h > n.h + 0.05 && w.tipo !== 'muro' && w.tipo !== 'aberto'); if (!altas.length) return { ps: [], telhado: false };
+  const pontos = (w: Parede) => [0.1, 0.3, 0.5, 0.7, 0.9].map((k): Pt => [w.a[0] + (w.b[0] - w.a[0]) * k, w.a[1] + (w.b[1] - w.a[1]) * k]), piso = altas.filter((w) => w.h! > n.h + ESP_LAJE[n.laje] + 0.02 && pontos(w).some((p) => acima.some((c) => dentroDe(p, c))));
+  const tetos = n.telhados.map((t) => { const r = comBeiral(t, acima), hs = t.tipo === 'laje' ? [() => ESP_LAJE[n.laje] || 0.12] : aguasDe(t, n.telhados, acima); return (p: Pt) => p[0] > r.x + 0.2 && p[0] < r.x + r.w - 0.2 && p[1] > r.y + 0.2 && p[1] < r.y + r.d - 0.2 ? Math.max(0, Math.min(...hs.map((h) => h(p)))) : Infinity; });
+  const telha = altas.filter((w) => !piso.includes(w) && pontos(w).some((p) => tetos.some((h) => h(p) + 0.05 < w.h! - n.h)));
+  return { ps: piso.length ? piso : telha, telhado: !piso.length };
 }
 const eLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}` : xs[0] ?? '');
+/** Em casa de mais de um pavimento: em qual deles está o que falta, quando a frase ainda não diz. */
+export const ondeDoAviso = (casa: Casa, a: AvisoCasa) => { const n = casa.niveis[a.ni]?.nome ?? ''; return casa.niveis.length > 1 && !/^(A casa|Parte da casa)\b/.test(a.t) && !a.t.toLowerCase().includes(n.toLowerCase()) ? n : ''; };
 /** O que está faltando e deixaria o custo menor do que a obra real. */
 export function avisosDaCasa(casa: Casa): AvisoCasa[] {
   const out: AvisoCasa[] = [];
@@ -399,7 +424,7 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
     const amb = ambientes(n), topo = ni === casa.niveis.length - 1;
     if (!amb.length) { if (n.paredes.some((p) => p.tipo !== 'muro' && p.tipo !== 'aberto')) out.push({ id: 'sem-comodo', ni, t: `${n.nome}: as paredes ainda não fecham nenhum cômodo.` }); return; }
     const abertos = abertosDe(n, amb);
-    if (abertos.length) out.push({ id: 'comodo-aberto', ni, t: `${eLista(abertos.map((c) => c.nome))} ${abertos.length > 1 ? 'ficaram abertos e saíram' : 'ficou aberto e saiu'} da conta: falta uma parede.` });
+    if (abertos.length) out.push({ id: 'comodo-aberto', ni, t: `${eLista(abertos.map((c) => c.nome))} ${abertos.length > 1 ? 'perderam uma parede e saíram' : 'perdeu uma parede e saiu'} da conta.` });
     const { entrada, presos, ilha, atras } = acessoDosComodos(casa, ni);
     if (presos.length) out.push({ id: 'sem-porta', ni, acao: 'abrir', t: ilha ? `${presos.length} cômodos não têm porta para o resto da casa.` : presos.length === 1 ? `${presos[0].nome} está sem porta.` : `${presos.length} cômodos estão sem porta.` });
     else if (!entrada) out.push({ id: 'sem-entrada', ni, acao: 'abrir', t: 'A casa está sem porta para a rua.' });
@@ -415,14 +440,18 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
     const cima = casa.niveis[ni + 1], degraus = n.escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni))), embaixo = n.moveis.find((m) => m.tipo !== 'arvore' && degraus.some((q) => seCruzam(q, caixaGirada(m.p, m.w, m.d, m.rot))));
     if (embaixo) out.push({ id: 'movel-escada', ni, acao: 'ver', peca: embaixo.id, t: `${MOVEIS[embaixo.tipo].label}: a escada passa por cima.` });
     if (topo && n.escadas.length) out.push({ id: 'escada-solta', ni, acao: 'ver', peca: n.escadas[0].id, t: 'A escada não leva a nenhum pavimento.' });
+    // Parede baixa cabe debaixo da escada, como a do armário; a que vai até o teto, não.
+    const cheias = { paredes: n.paredes.filter((w) => alturaDe(n, w) > n.h - 0.1) };
     for (const e of n.escadas) {
+      const m = escadaMedidas(e, alturaDaEscada(casa, ni));
+      if (atravessado(cheias, { id: '', tipo: 'mesa', p: e.p, w: m.larg, d: m.comp, rot: e.rot })) { out.push({ id: 'escada-parede', ni, acao: 'ver', peca: e.id, t: 'A escada atravessa uma parede.' }); break; }
       const H = alturaDaEscada(casa, ni), { pe, chega } = patamaresDaEscada(e, H, 0.6), semPe = !vagoEm(n, pe), naRua = !amb.some((a) => dentroDe(e.p, a.f.poly));
-      if (semPe || (cima && ambientes(cima).length > 0 && (!vagoEm(cima, caixaDaEscada(e, H)) || !vagoEm(cima, chega)))) { out.push({ id: 'escada-presa', ni, acao: 'ver', peca: e.id, t: naRua ? 'A escada está fora da casa.' : semPe ? 'A escada começa colada numa parede.' : `A escada não tem onde chegar no ${cima!.nome.toLowerCase()}.` }); break; }
+      if (semPe || (cima && ambientes(cima).length > 0 && (!vagoEm(cima, caixaDaEscada(e, H)) || !vagoEm(cima, chega)))) { out.push({ id: 'escada-presa', ni, acao: 'ver', peca: e.id, t: naRua ? 'A escada está fora da casa.' : semPe ? 'A escada começa colada numa parede.' : `A escada não tem onde chegar ${noNivel(cima!)}.` }); break; }
       const emCima = !!cima && ambientes(cima).length > 0 && fechaCaminho(cima, caixaDaEscada(e, H), chega);
-      if (emCima || fechaCaminho(n, caixaDaEscada(e, H), pe)) { out.push({ id: 'escada-fecha', ni, acao: 'ver', peca: e.id, t: emCima ? `O vão da escada fecha o caminho até uma porta no ${cima!.nome.toLowerCase()}.` : 'A escada fecha o caminho até uma porta.' }); break; }
+      if (emCima || fechaCaminho(n, caixaDaEscada(e, H), pe)) { out.push({ id: 'escada-fecha', ni, acao: 'ver', peca: e.id, t: emCima ? `O vão da escada fecha o caminho até uma porta ${noNivel(cima!)}.` : 'A escada fecha o caminho até uma porta.' }); break; }
     }
-    if (!n.telhados.length && semTeto(n, casa.niveis[ni + 1]).some((r) => r.w > 1 && r.d > 1)) out.push({ id: 'sem-telhado', ni, acao: 'telhado', t: topo ? 'A casa está sem telhado.' : `Parte do ${n.nome.toLowerCase()} está sem cobertura.` });
-    else if (n.telhados.length && semCobertura(n, casa.niveis[ni + 1]).length) out.push({ id: 'sem-telhado', ni, acao: 'telhado', t: topo ? 'Parte da casa está sem telhado.' : `Parte do ${n.nome.toLowerCase()} está sem cobertura.` });
+    if (!n.telhados.length && semTeto(n, casa.niveis[ni + 1]).some((r) => r.w > 1 && r.d > 1)) out.push({ id: 'sem-telhado', ni, acao: 'telhado', t: topo ? 'A casa está sem telhado.' : `Parte ${doNivel(n)} está sem cobertura.` });
+    else if (n.telhados.length && semCobertura(n, casa.niveis[ni + 1]).length) out.push({ id: 'sem-telhado', ni, acao: 'telhado', t: topo ? 'Parte da casa está sem telhado.' : `Parte ${doNivel(n)} está sem cobertura.` });
     // O telhado é reto na planta: em volta de uma casa inclinada ele cobre o retângulo inteiro, e a conta vai junto.
     const contorno = analisar(n.paredes).fora, torta = contorno.some((f) => f.poly.some((a, i) => { const b = f.poly[(i + 1) % f.poly.length]; return Math.min(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) > 0.3; })), sobra = torta && n.telhados.length ? sobraDoTelhado(n, contornoAcima(casa, ni)) : 0;
     if (sobra > 0.25 * contorno.reduce((s, f) => s + areaDe(f.poly), 0)) out.push({ id: 'telhado-sobra', ni, acao: 'ver', peca: [...n.telhados].sort((a, b) => b.w * b.d - a.w * a.d)[0].id, t: `O telhado passa ${Math.round(sobra)} m² da casa: ele é reto e não acompanha parede inclinada.` });
@@ -435,12 +464,18 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
     // A parede baixou, ou a abertura foi levada para um muro: ela fica com a medida, porque a parede pode subir de novo.
     const altas = n.aberturas.filter((o) => { const w = n.paredes.find((p) => p.id === o.parede); return !!w && o.peit + o.h > alturaDe(n, w) + 0.01; }), nome = (o: Abertura) => (o.tipo === 'janela' ? 'janela' : 'porta');
     if (altas.length) out.push({ id: 'abertura-alta', ni, acao: 'ver', peca: altas[0].id, t: altas.length === 1 ? `1 ${nome(altas[0])} passa do alto da parede.` : `${altas.length} ${altas.every((o) => nome(o) === nome(altas[0])) ? `${nome(altas[0])}s` : 'portas e janelas'} passam do alto da parede.` });
+    const furam = furamEmCima(casa, ni);
+    if (furam.ps.length) out.push({ id: 'parede-alta', ni, acao: 'ver', peca: furam.ps[0].id, t: `${furam.ps.length === 1 ? '1 parede passa do teto e atravessa' : `${furam.ps.length} paredes passam do teto e atravessam`} ${furam.telhado ? 'o telhado' : 'o piso de cima'}.` });
+    const semParede = divisas(n).filter((d) => d.w.tipo === 'aberto' && d.x !== 'fora' && d.y !== 'fora').flatMap((d) => [d.x, d.y].map((q, i) => ({ c: amb.find((a) => a.c.id === q)?.c, por: amb.find((a) => a.c.id === [d.y, d.x][i])?.c, w: d.w }))).find((x) => x.c?.uso === 'banheiro' && x.por?.uso !== 'banheiro');
+    if (semParede) out.push({ id: 'banheiro-aberto', ni, acao: 'ver', peca: semParede.w.id, t: `${semParede.c!.nome} está aberto para ${semParede.por?.nome ?? 'outro cômodo'}: falta uma parede.` });
     const finas = portas.filter(({ o }) => o.w < 0.595 && !['vao', 'portao'].includes(o.modelo));
     if (finas.length) out.push({ id: 'porta-estreita', ni, acao: 'ver', peca: finas[0].o.id, t: finas.length === 1 ? `1 porta tem só ${Math.round(finas[0].o.w * 100)} cm de largura.` : `${finas.length} portas têm menos de 60 cm de largura.` });
     if (presa.length) out.push({ id: 'movel-parede', ni, acao: 'ver', peca: presa[0].id, t: presa.length === 1 ? `${MOVEIS[presa[0].tipo].label}: há uma parede passando pelo meio.` : `${presa.length} móveis estão com uma parede passando pelo meio.` });
     if (!n.pilares.length && n.paredes.some((p) => PAREDES[p.tipo].esp > 0.1 && p.tipo !== 'muro')) out.push({ id: 'sem-estrutura', ni, acao: 'estrutura', t: `${n.nome} está sem pilares e vigas.` });
     if (n.laje === 'nenhuma' && cima && areasDoNivel(cima).construida > 0) out.push({ id: 'sem-laje', ni, acao: 'laje', t: `Falta a laje entre ${n.nome} e ${cima.nome}.` });
-    if (!topo && !n.escadas.length) out.push({ id: 'sem-escada', ni, t: `Falta a escada para subir do ${n.nome.toLowerCase()}.` });
+    const solto = semApoio(casa, ni);
+    if (solto && cima) out.push({ id: 'sem-apoio', ni: ni + 1, acao: 'ver', peca: solto.id, t: `${cima.nome} passa ${dec(solto.d)} m para fora ${doNivel(n)}, sem pilar embaixo.` });
+    if (!topo && !n.escadas.length) out.push({ id: 'sem-escada', ni, acao: 'escada', t: `Falta a escada para subir ${doNivel(n)}.` });
     for (const t of n.telhados) if (t.tipo !== 'laje' && t.incl < TELHAS[t.telha].min) { out.push({ id: 'telha-rasa', ni, acao: 'telha', t: `${TELHAS[t.telha].label} pede inclinação de ${TELHAS[t.telha].min}% ou mais.` }); break; }
   });
   const passa = foraDoLote(casa);

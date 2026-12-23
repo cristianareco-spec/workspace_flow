@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  ambientes, analisar, apoioDaEmpena, basesDe, beirais, caixaDaEscada, alturaDaEscada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, escadaMedidas, espDe, ESP_LAJE, forroDe, noTrecho, PISOS, pontasComBeiral, pontasLivres, semAba, semVao, subidas, vaosDe, voltas,
+  alturaDe, ambientes, analisar, apoioDaEmpena, basesDe, beirais, caixaDaEscada, alturaDaEscada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, emBalanco, escadaMedidas, espDe, ESP_LAJE, forroDe, noTrecho, PISOS, pontasComBeiral, pontasLivres, semAba, semVao, subidas, vaosDe, voltas,
   type Abertura, type Casa, type Escada, type Movel, type Nivel, type Parede, type Pt, type Subida, type Telhado,
 } from '../data/casa';
 import { bordasLivres, linhasDe } from '../data/casaCusto';
@@ -109,7 +109,8 @@ function fatia(poly: Pt[], a: Pt, u: Pt, t0: number, t1: number): Pt[] {
   return corta(corta(poly, t0, 1), t1, -1);
 }
 const uni = (a: Pt, b: Pt): Pt => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-const solidaEm = (n: Nivel, p: Pt) => n.paredes.some((w) => espDe(w) > 0 && w.tipo !== 'vidro' && noTrecho(p, w.a, w.b).d < 0.12);
+/** Há parede até o alto neste ponto: pilar e viga ficam dentro dela. Mureta e muro não escondem. */
+const solidaEm = (n: Nivel, p: Pt) => n.paredes.some((w) => espDe(w) > 0 && w.tipo !== 'vidro' && alturaDe(n, w) > n.h - 0.1 && noTrecho(p, w.a, w.b).d < 0.12);
 
 /** Folha, batente e vidros: nascem de frente (x ao longo da parede) e giram junto com ela. */
 function abertura3D(o: Abertura, esp: number, corEsq: string) {
@@ -129,7 +130,7 @@ function abertura3D(o: Abertura, esp: number, corEsq: string) {
     const folha = new THREE.Group(), w = W - f * 2, m = o.modelo === 'externa' ? MAT.madeiraEsc() : o.modelo === 'aluminio' ? alu : liso('#E8E0D2', 0.55), q = new Malha(), s = o.inv ? -1 : 1, lado = o.lado ? -1 : 1;
     q.prisma([[0, -0.02], [s * w, -0.02], [s * w, 0.02], [0, 0.02]], 0.01, H - f - 0.01);
     folha.add(q.mesh(m));
-    const mac = new Malha(); mac.prisma([[s * (w - 0.12), -0.05], [s * (w - 0.04), -0.05], [s * (w - 0.04), 0.05], [s * (w - 0.12), 0.05]], 1, 1.03); folha.add(mac.mesh(MAT.metal()));
+    const mac = new Malha(); mac.prisma([[s * (w - 0.12), -0.05], [s * (w - 0.04), -0.05], [s * (w - 0.04), 0.05], [s * (w - 0.12), 0.05]], Math.min(1, H * 0.48), Math.min(1, H * 0.48) + 0.03); folha.add(mac.mesh(MAT.metal()));
     folha.position.set((-s * w) / 2, 0, 0);
     folha.rotation.y = o.modelo === 'externa' ? 0 : -s * lado * 1.15;
     g.add(folha);
@@ -202,7 +203,7 @@ function telhado3D(t: Telhado, n: Nivel, y0: number, corParede: THREE.Material, 
     lado(C1 + b1, C1, -1, meio, s0, s1, h, doBeiral); lado(C0 - b0, C0, 1, meio, s0, s1, h, doBeiral);
     const e = 0.15; // parede alta e laterais em triângulo
     for (const [a, d] of apoioDaEmpena(n, X ? 1 : 0, C0, S0, S1)) par.prisma(X ? [[a, C0], [d, C0], [d, C0 + e], [a, C0 + e]] : [[C0, a], [C0 + e, a], [C0 + e, d], [C0, d]], y0, y0 - baixa + alto);
-    empena(S0, 1, [[C0, baixa], [C1, baixa], [C0, alto]]); empena(S1, -1, [[C0, baixa], [C1, baixa], [C0, alto]]); capa(P(s0, C0 - b0, h(0, C0 - b0)), P(s1, C0 - b0, h(0, C0 - b0)), linhasDe(t, todos, acima).capas[0].trechos);
+    if (l0) empena(S0, 1, [[C0, baixa], [C1, baixa], [C0, alto]]); if (l1) empena(S1, -1, [[C0, baixa], [C1, baixa], [C0, alto]]); capa(P(s0, C0 - b0, h(0, C0 - b0)), P(s1, C0 - b0, h(0, C0 - b0)), linhasDe(t, todos, acima).capas[0].trechos);
   } else {
     const meio = (C0 + C1) / 2, H = (vao / 2) * k, hip = t.tipo === 'quatro', q = vao / 2 + b, topo = H + E;
     const r0 = hip && l0 ? Math.min(s0 + q, (s0 + s1) / 2) : s0, r1 = hip && l1 ? Math.max(s1 - q, (s0 + s1) / 2) : s1, y0b = -b0 * k + E, y1b = -b1 * k + E;
@@ -353,7 +354,10 @@ export function montarCasa(casa: Casa, v: Vista) {
     const T = new THREE.Group();
     T.position.y = v.modo === 'separado' ? 1.3 : 0;
     const mostraLaje = v.modo !== 'so' && (ni < topo || v.telhado) && !(v.estrutura && ni === topo && !v.telhado);
-    if (esp > 0 && mostraLaje) for (const f of an.fora) { const m = new Malha(); m.prisma(f.poly, y0 + n.h, y0 + n.h + esp, { furos: n.escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni))) }); T.add(marca(m.mesh(v.estrutura ? mat('laje-x', () => some(new THREE.MeshStandardMaterial({ color: '#7F858C', transparent: true, opacity: 0.4, depthWrite: false }))) : liso('#E9E5DD', 0.9)), `laje:${n.id}`)); }
+    const vaosDaLaje = n.escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni))), naBorda = (a: Pt, b: Pt) => solo.some((r) => r.some((p, i) => noTrecho([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], p, r[(i + 1) % r.length]).d < 0.002));
+    // O andar de cima que passa deste leva a laje junto.
+    const lajes = [...an.fora.map((f) => ({ poly: f.poly, op: { furos: vaosDaLaje } })), ...(emBalanco(casa, ni) ? contornoAcima(casa, ni).map((poly) => ({ poly, op: { furos: [...solo, ...vaosDaLaje], pula: naBorda } })) : [])];
+    if (esp > 0 && mostraLaje) for (const f of lajes) { const m = new Malha(); m.prisma(f.poly, y0 + n.h, y0 + n.h + esp, f.op); T.add(marca(m.mesh(v.estrutura ? mat('laje-x', () => some(new THREE.MeshStandardMaterial({ color: '#7F858C', transparent: true, opacity: 0.4, depthWrite: false }))) : liso('#E9E5DD', 0.9)), `laje:${n.id}`)); }
     if (v.telhado && v.modo !== 'so') { const acima = contornoAcima(casa, ni), sobe = subidas(n, acima); for (const t of n.telhados) { const g = telhado3D(t, n, y0 + n.h + esp, v.estrutura ? fantasma() : fora, acima, sobe); T.add(comAlcas(marca(g, t.id), { tudo: [t.x + t.w / 2, new THREE.Box3().setFromObject(g).max.y, t.y + t.d / 2], ...Object.fromEntries(Object.entries(bordasDoTelhado(t)).map(([k, q]) => [k, [q[0], y0 + n.h + esp, q[1]]])) })); } }
     G.add(T);
     group.add(G);

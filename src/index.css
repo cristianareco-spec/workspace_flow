@@ -159,6 +159,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   background: var(--ink); color: #fff; box-shadow: var(--e3);
   font-size: 13px; white-space: nowrap;
 }
+.toast:not(:has(.btn)) { padding-right: 14px; }
 .toast .btn.g { color: #fff; height: 28px; }
 .toast .btn.g:hover { background: rgba(255, 255, 255, 0.1); }
 

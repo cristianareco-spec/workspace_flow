@@ -606,7 +606,7 @@ export const WebNode = memo(function WebNode({ id, data, selected, width, height
 });
 
 /* ---------- Materiais: clicar abre o conteúdo ---------- */
-function Material({ id, className, children, width = 280 }: { id: string; className: string; children: ReactNode; width?: number | undefined }) {
+function Material({ id, className, children, width = 280 }: { id: string; className: string; children: ReactNode; /** null: enche a moldura que a pessoa esticou */ width?: number | null }) {
   const born = useBorn(id);
   const { open } = useCanvasActions();
   return (
@@ -668,7 +668,7 @@ export const ImageNode = memo(function ImageNode({ id, data, selected, width }: 
   return (
     <>
     <Resizer selected={selected} minWidth={140} minHeight={100} />
-    <Material id={id} className={`image${width != null ? ' sized' : ''}`} width={width != null ? undefined : 220}>
+    <Material id={id} className={`image${width != null ? ' sized' : ''}`} width={width != null ? null : 220}>
       <div style={{ padding: 6 }}>
         <div className="thumb">{data.url ? <img src={data.url} alt="" draggable={false} /> : <PhoneSketch />}</div>
         <div className="row" style={{ gap: 6, padding: '8px 4px 2px', flexWrap: 'nowrap' }}>

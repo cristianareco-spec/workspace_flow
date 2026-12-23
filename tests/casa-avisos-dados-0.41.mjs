@@ -2,7 +2,7 @@
 // Uso: node tests/casa-avisos-dados-0.41.mjs
 import { registerHooks } from 'node:module';
 registerHooks({ resolve(s, c, n) { try { return n(s, c); } catch (e) { if (s.startsWith('.') && !/\.\w+$/.test(s)) return n(s + '.ts', c); throw e; } } });
-const C = await import('../src/data/casa.ts'), Q = await import('../src/data/casaComodo.ts'), M = await import('../src/data/casaModelos.ts');
+const K = await import('../src/data/casaCusto.ts'), A = await import('../src/data/casaMao.ts'), C = await import('../src/data/casa.ts'), Q = await import('../src/data/casaComodo.ts'), M = await import('../src/data/casaModelos.ts');
 const { avisosDaCasa, orcar } = await import('../src/data/casaCusto.ts');
 let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
@@ -50,6 +50,42 @@ const troca = (c, ni, n) => ({ ...c, niveis: c.niveis.map((x, i) => (i === ni ? 
   const sem = C.removerPavimento(c); t('tirado o pavimento de cima, a escada que sobrou aparece, com o caminho até ela', sem.niveis.length === 1 && aviso(sem, 'escada-solta')?.peca === e.id && aviso(sem, 'escada-solta').acao === 'ver', lista(sem));
   t('apagada a escada, o aviso e o custo dela saem', !aviso(apaga(sem, 0, e.id), 'escada-solta') && orcar(apaga(sem, 0, e.id)).total < orcar(sem).total - 1000);
   t('com o pavimento no lugar, nada disso', !aviso(c, 'escada-solta') && !aviso(c, 'movel-escada'), lista(c));
+  // Escada posta à mão por cima da divisória da sala com a cozinha, que tem uma porta.
+  const S = (nome, x, y, w, d, mais = {}) => ({ nome, x, y, w, d, ...mais }), base = C.casaDeComodos([S('Sala', 0, 0, 6, 5.4), S('Cozinha', 0, 5.4, 3, 3), S('Quarto', 6, 0, 4, 5.4)]), abre = C.abrirAutomatico(base).niveis[0];
+  const casa = { ...base, niveis: [{ ...abre, laje: 'trelicada' }, { ...C.nivelDeComodos([S('Salão', 0, 0, 10, 5.4), S('Fundo', 0, 5.4, 3, 3)]), id: 'cima', nome: 'Superior' }] }, com = (p, rot, tipo = 'reta', n = casa.niveis[0]) => troca(casa, 0, { ...n, escadas: [{ id: 'esc', p, w: 0.9, tipo, rot }] });
+  const corta = com([1.5, 5.4], 0), a = aviso(corta, 'escada-parede'); t('escada por cima de uma parede: aparece na lista, com o caminho até ela', a?.peca === 'esc' && a.acao === 'ver' && /parede/.test(a.t), lista(corta));
+  t('encostada na parede, sem cortar nenhuma, não', !aviso(com([0.55, 2.7], 0), 'escada-parede'), lista(com([0.55, 2.7], 0)));
+  const divisa = casa.niveis[0].paredes.find((w) => w.tipo !== 'aberto' && Math.abs(w.a[1] - 5.4) < 0.01 && Math.abs(w.b[1] - 5.4) < 0.01 && Math.min(w.a[0], w.b[0]) < 0.1); t('meia-parede embaixo da escada não é acusada', !aviso(com([1.5, 5.4], 0, 'reta', { ...C.mudarPeca(casa.niveis[0], divisa.id, { h: 1 }), aberturas: [] }), 'escada-parede'));
+  // Deitada junto da divisória, em frente à porta da cozinha.
+  const porta = abre.aberturas.find((o) => o.tipo === 'porta' && o.parede === divisa.id), meio = C.mudarPeca(casa.niveis[0], porta.id, { pos: Math.abs(2 - divisa.a[0]) }), px = C.centroAbertura(divisa, meio.aberturas.find((o) => o.id === porta.id))[0], tapa = com([3, 4.85], 270, 'reta', meio); t('escada na frente da porta: aparece na lista', Math.abs(px - 2) < 0.01 && aviso(tapa, 'escada-fecha')?.peca === 'esc', [px, lista(tapa)]);
+  for (const m of M.MODELOS_CASA) t(`${m.nome}: nenhuma escada acusada`, !['escada-parede', 'escada-fecha', 'escada-presa'].some((x) => aviso(m.faz(), x)), lista(m.faz()));
+  // A que o botão põe sozinho, em várias plantas.
+  for (const [w, d] of [[5, 4], [6, 5], [4.5, 6], [7, 4]]) { let x = M.completar(C.casaDeComodos([S('Sala', 0, 0, w, d), S('Cozinha', w, 0, 3.5, d), S('Quarto', 0, d, w, 3.5), S('Banheiro', w, d, 3.5, 3.5)])); x = C.acompanhar(x, C.novoPavimento(x)); const y = troca(x, 0, M.porEscada(x, 0)); t(`escada posta pelo botão, sala ${w} × ${d}: sem parede nem porta no caminho`, y.niveis[0].escadas.length === 1 && !['escada-parede', 'escada-fecha'].some((k) => aviso(y, k)), lista(y)); }
+}
+/* 4b. O andar de cima passa do de baixo: a laje vai junto, e o que fica sem apoio aparece */
+{
+  const S = (nome, x, y, w, d, mais = {}) => ({ nome, x, y, w, d, ...mais }); let c = M.completar(C.casaDeComodos([S('Sala', 0, 0, 5, 4), S('Cozinha', 5, 0, 4, 4), S('Quarto', 0, 4, 5, 3), S('Banheiro', 5, 4, 4, 3)], { title: 'q' }), { telhado: { tipo: 'duas' } }); c = C.acompanhar(c, C.novoPavimento(c)); c = troca(c, 0, M.porEscada(c, 0));
+  const estica = (k, d) => { const w = k.niveis[1].paredes.find((p) => Math.min(p.a[1], p.b[1]) > 6.9), p = [w.a[0], w.a[1] + d]; return A.levarPeca(k, { id: w.id, pega: 'tudo', ini: w.a }, p, true, 0.2).casa; }, laje = (k) => K.levantar(k).filter((l) => l.insumo === 'laje_trelicada').reduce((s, l) => s + l.qtd, 0), larg = 9.14;
+  t('andar de cima igual ao de baixo: sem aviso', !aviso(c, 'sem-apoio'), lista(c));
+  for (const [d, avisa] of [[0.6, false], [1.5, true], [3, true]]) { const x = estica(c, d), a = aviso(x, 'sem-apoio'); t(`andar de cima ${d} m para fora: a laje cresce junto na conta`, Math.abs(laje(x) - laje(c) - d * larg) < 0.15, [+(laje(x) - laje(c)).toFixed(2), +(d * larg).toFixed(2)]); t(`andar de cima ${d} m para fora: ${avisa ? 'avisa' : 'balanço comum, sem aviso'}`, !!a === avisa, lista(x)); if (avisa) t(`o aviso de ${d} m diz quanto passa e leva ao cômodo`, !!a && a.t.includes(String(d.toFixed(2)).replace('.', ',')) && a.acao === 'ver' && a.ni === 1 && x.niveis[1].comodos.some((k) => k.id === a.peca), a); }
+  const x = estica(c, 3), pil = [[0.3, 9.8], [3, 9.8], [6, 9.8], [8.8, 9.8]].map((p, i) => ({ id: 'px' + i, p, w: 0.14, d: 0.26 })), firme = troca(x, 0, { ...x.niveis[0], pilares: [...x.niveis[0].pilares, ...pil] }); t('com pilares embaixo da ponta, o aviso sai', !aviso(firme, 'sem-apoio'), lista(firme));
+  const v = Q.porPronto(c, 1, 'quarto'), solto = v && C.acompanhar(c, troca(c, 1, v.n)); t('cômodo pronto encostado no andar de cima: a laje dele entra e o aviso aparece', !!v && laje(solto) > laje(c) + 5 && aviso(solto, 'sem-apoio')?.peca === v.id, solto && [+(laje(solto) - laje(c)).toFixed(1), lista(solto)]);
+  for (const m of M.MODELOS_CASA) t(`${m.nome}: nada sem apoio`, !aviso(m.faz(), 'sem-apoio'));
+}
+/* 4d. Parede mais alta que o teto, e banheiro sem parede */
+{
+  const c = modelo('dois'), n = c.niveis[0], dentroN = n.paredes.find((w) => C.ladosDaAbertura(n, { ...C.novaAbertura(w.id, C.compDe(w) / 2, 'interna') }).every((q) => q !== 'fora') && C.compDe(w) > 2), foraN = n.paredes.find((w) => C.ladosDaAbertura(n, { ...C.novaAbertura(w.id, C.compDe(w) / 2, 'interna') }).includes('fora') && C.compDe(w) > 2);
+  const sobe = (k, ni, id, h) => troca(k, ni, C.mudarPeca(k.niveis[ni], id, { h })), a = aviso(sobe(c, 0, foraN.id, 4), 'parede-alta'); t('parede de fora de 4 m debaixo do beiral: diz que atravessa o telhado', a?.peca === foraN.id && a.acao === 'ver' && /telhado/.test(a.t), lista(sobe(c, 0, foraN.id, 4)));
+  t('parede de dentro que sobe só até perto da telha não é acusada', !aviso(sobe(c, 0, dentroN.id, n.h + 0.1), 'parede-alta'), lista(sobe(c, 0, dentroN.id, n.h + 0.1)));
+  const so = modelo('sobrado'), n0 = so.niveis[0], meio = n0.paredes.find((w) => C.compDe(w) > 2 && w.tipo !== 'aberto' && C.ladosDaAbertura(n0, C.novaAbertura(w.id, C.compDe(w) / 2, 'interna')).every((q) => q !== 'fora')), b = aviso(sobe(so, 0, meio.id, 4), 'parede-alta'); t('no sobrado, a parede de 4 m do térreo atravessa o piso de cima', b?.peca === meio.id && /piso de cima/.test(b.t), lista(sobe(so, 0, meio.id, 4)));
+  const chata = { ...c, niveis: [{ ...M.cobrir(n, { tipo: 'laje' }) }] }, borda = sobe(chata, 0, foraN.id, 3.6); t('parede que sobe na borda da laje, como platibanda, não é acusada', !aviso(borda, 'parede-alta'), lista(borda));
+  for (const m of M.MODELOS_CASA) t(`${m.nome}: sem parede alta nem banheiro aberto`, !aviso(m.faz(), 'parede-alta') && !aviso(m.faz(), 'banheiro-aberto'), lista(m.faz()));
+  const div = C.divisas(n).find((d) => d.w.tipo !== 'aberto' && [d.x, d.y].some((q) => n.comodos.find((k) => k.id === q)?.uso === 'banheiro') && d.x !== 'fora' && d.y !== 'fora'), aberta = troca(c, 0, C.mudarPeca(n, div.w.id, { tipo: 'aberto' })), v = aviso(aberta, 'banheiro-aberto'); t('parede do banheiro trocada por limite aberto: aparece na lista', v?.peca === div.w.id && /Banheiro/.test(v.t), lista(aberta));
+}
+/* 4c. Nome que a pessoa deu ao pavimento */
+{
+  const c = modelo('sobrado'), nomeia = (a, b) => ({ ...c, niveis: c.niveis.map((n, i) => ({ ...n, nome: i ? b : a, ...(i ? {} : { escadas: [], telhados: [] }) })) }), x = lista(nomeia('Edícula', 'Cobertura')), y = lista(nomeia('Térreo', 'Superior'));
+  t('com nome próprio, sem "do" nem "no"', x.some((a) => a === 'Falta a escada para subir de Edícula.') && !x.some((a) => /\b(do|no) (ed|cob)/i.test(a)), x); t('com o nome de fábrica, "do térreo"', y.includes('Falta a escada para subir do térreo.'), y);
 }
 /* 5. Porta e janela mais altas que a parede */
 {
@@ -60,7 +96,13 @@ const troca = (c, ni, n) => ({ ...c, niveis: c.niveis.map((x, i) => (i === ni ? 
   const murado = C.inserirParede(n, [-3, 12], [9, 12], 'muro'), muro = murado.paredes.find((p) => p.tipo === 'muro');
   for (const [modeloA, pos] of [['portao', 4], ['aluminio', 8]]) { const o = C.comGiro(murado, C.novaAbertura(muro.id, pos, modeloA)), d = troca(c, 0, { ...murado, aberturas: [...murado.aberturas, o] }); t(`${modeloA} posto no muro nasce na altura dele, sem aviso`, o.h === 2 && o.peit === 0 && !aviso(d, 'abertura-alta'), [o.h, lista(d)]); }
   const meia = C.mudarPeca(murado, muro.id, { h: 1.3 }), j = C.comGiro(meia, C.novaAbertura(muro.id, 4, 'correr2')); t('janela na parede de 1,30 m cabe nela', j.peit + j.h <= 1.3 + 1e-6 && j.h >= 0.3, [j.peit, j.h]);
-  const normal = C.comGiro(n, C.novaAbertura(w.id, 2, 'correr2')), padrao = C.novaAbertura(w.id, 2, 'correr2'); t('na parede de altura normal nada muda', normal.h === padrao.h && normal.peit === padrao.peit);
+  const normal = C.comGiro(n, C.novaAbertura(w.id, 2, 'correr2')), padrao = C.novaAbertura(w.id, 2, 'correr2'); t('na parede de altura normal nada muda', normal.h === padrao.h && normal.peit === padrao.peit && !normal.alta, normal);
+  // A parede baixa sobe de novo: o que foi posto nela volta ao tamanho do modelo.
+  const s = C.casaDeComodos([{ nome: 'Sala', x: 0, y: 0, w: 6, d: 4 }]).niveis[0], fundo = s.paredes.find((p) => p.a[1] < 0.01 && p.b[1] < 0.01), baixo = C.mudarPeca(s, fundo.id, { h: 1.1 }), poe = (k, ...os) => ({ ...k, aberturas: [...k.aberturas, ...os.map((o) => C.comGiro(k, o))] }), com = poe(baixo, C.novaAbertura(fundo.id, 1.5, 'externa'), C.novaAbertura(fundo.id, 4, 'correr2')), [pe, ja] = com.aberturas, sobe = (k, h) => C.mudarPeca(k, fundo.id, { h });
+  t('na parede de 1,10 m a porta e a janela nascem baixas', pe.h <= 1.1 && ja.peit + ja.h <= 1.1 + 1e-6, [pe.h, ja.h]); const alto = sobe(com, undefined).aberturas; t('a parede volta ao teto: porta e janela voltam ao tamanho do modelo', alto[0].h === C.PORTAS.externa.h && alto[1].h === C.JANELAS.correr2.h && alto[1].peit === C.JANELAS.correr2.peit && !alto.some((o) => o.alta), alto);
+  const meio = sobe(com, 1.6).aberturas; t('a parede sobe só um pouco: elas acompanham até onde cabem', meio[0].h === 1.6 && meio[1].peit + meio[1].h <= 1.6 + 1e-6 && meio[1].h > ja.h, meio); t('e chegam ao tamanho do modelo quando couber', sobe(sobe(com, 1.6), 2.7).aberturas[0].h === C.PORTAS.externa.h);
+  const mao = C.mudarPeca(com, pe.id, { h: 0.9 }); t('a altura que a pessoa digitou fica', sobe(mao, 2.7).aberturas.find((o) => o.id === pe.id).h === 0.9); const lado = s.paredes.find((p) => p.id !== fundo.id && Math.abs(p.a[1] - p.b[1]) < 0.01), leva = A.levarPeca({ ...C.novaCasa(), niveis: [com] }, { id: ja.id, pega: 'tudo', ini: C.centroAbertura(fundo, ja) }, [3, 4], true, 0.5)?.casa.niveis[0].aberturas.find((o) => o.id === ja.id); t('levada para uma parede normal, a janela volta ao tamanho dela', leva?.parede === lado.id && leva.h === C.JANELAS.correr2.h && leva.peit === C.JANELAS.correr2.peit, leva);
+  t('a casa guardada e aberta de novo lembra a altura', C.normCasa(JSON.parse(JSON.stringify({ ...C.novaCasa(), niveis: [com] }))).niveis[0].aberturas.every((o) => o.alta)); const pe2 = C.acompanhar({ ...C.novaCasa(), niveis: [{ ...com, paredes: com.paredes }] }, { ...C.novaCasa(), niveis: [{ ...com, h: 3 }] }); t('mudar o pé-direito não estica a parede que tem altura própria', pe2.niveis[0].aberturas[0].h === pe.h);
 }
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-avisos: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

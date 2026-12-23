@@ -132,6 +132,7 @@ const cheia = () => { const c = abrirAutomatico(casaDeComodos(AMB)); return casa
   t('parede tem preço por m²', precoPeca(base, 'parede', 'bloco14').un === 'm²' && precoPeca(base, 'parede', 'bloco14').v > 50 && precoPeca(base, 'parede', 'aberto').v === 0, precoPeca(base, 'parede', 'bloco14'));
   t('móvel tem preço mesmo fora do orçamento', precoPeca(base, 'movel', 'sofa').v > 0);
   t('telhado e escada têm preço', precoPeca(base, 'telhado', 'ceramica').v > 50 && precoPeca(base, 'escada', 'reta').v > 500 && precoPeca(base, 'pilar', '').v > 50, [precoPeca(base, 'telhado', 'ceramica'), precoPeca(base, 'escada', 'reta'), precoPeca(base, 'pilar', '')]);
+  t('cada pilar do catálogo tem o preço dele: o mais grosso custa mais', Object.keys(C.PILARES).length >= 4 && Object.keys(C.PILARES).every((k) => precoPeca(base, 'pilar', k).v > 50) && precoPeca(base, 'pilar', 'p30x30').v > precoPeca(base, 'pilar', 'p14x26').v + 50 && precoPeca(base, 'pilar', 'p14x26').v === precoPeca(base, 'pilar', '').v, Object.keys(C.PILARES ?? {}).map((k) => [k, precoPeca(base, 'pilar', k).v]));
   t('preço próprio muda o catálogo', precoPeca({ ...base, padrao: 'alto' }, 'porta', 'interna').v > precoPeca(base, 'porta', 'interna').v);
   const esticada = C.moverParede(n, n.paredes.find((p) => p.a[0] === p.b[0] && p.a[0] > 4).id, [2, 0]);
   t('esticar a casa aumenta o valor', T(so(esticada)) > T(base) * 1.15, [T(base), T(so(esticada))]);

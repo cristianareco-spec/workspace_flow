@@ -3,7 +3,7 @@ import { registerHooks } from 'node:module';
 registerHooks({ resolve(s, c, n) { try { return n(s, c); } catch (e) { if (s.startsWith('.') && !/\.\w+$/.test(s)) return n(s + '.ts', c); throw e; } } });
 const tinta = new Proxy({}, { get: (_, k) => (/^create(Linear|Radial)Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : /ImageData$/.test(String(k)) ? (a, b, w, h) => ({ data: new Uint8ClampedArray((w ?? a) * (h ?? b) * 4), width: w ?? a, height: h ?? b }) : k === 'measureText' ? () => ({ width: 10 }) : () => {}), set: () => true });
 globalThis.document = { createElement: () => ({ getContext: () => tinta, width: 1, height: 1, style: {} }), createElementNS: () => ({ style: {} }) };
-const THREE = await import('three'), C = await import('../src/data/casa.ts'), K = await import('../src/data/casaCusto.ts'), M = await import('../src/data/casaModelos.ts'), D = await import('../src/three/casa3d.ts');
+const THREE = await import('three'), C = await import('../src/data/casa.ts'), K = await import('../src/data/casaCusto.ts'), M = await import('../src/data/casaModelos.ts'), A = await import('../src/data/casaMao.ts'), Q = await import('../src/data/casaComodo.ts'), D = await import('../src/three/casa3d.ts');
 const erros = []; let ok = 0; const t = (n, v, x) => { if (v) ok++; else erros.push(`${n}${x === undefined ? '' : ` → ${JSON.stringify(x)}`}`); };
 /** Triângulos de uma peça no mundo, com o tamanho de cada um. */
 const faces = (o, f) => { o.updateMatrixWorld(true); o.traverse((m) => { if (!m.isMesh || m.userData.semContorno) return; const p = m.geometry.getAttribute('position'), ix = m.geometry.index, q = (i) => new THREE.Vector3().fromBufferAttribute(p, ix ? ix.getX(i) : i).applyMatrix4(m.matrixWorld), N = ix ? ix.count : p.count; for (let i = 0; i < N; i += 3) f(q(i), q(i + 1), q(i + 2)); }); };
@@ -127,6 +127,18 @@ const casas = { ...Object.fromEntries(M.MODELOS_CASA.map((m) => [m.nome, m.faz()
   t('a casa inteira cabe na tela, com lugar para os botões', !ruins.length, [ruins.length, ruins.slice(0, 4)]); t('e ocupa a tela, sem sobra grande', !pequenas.length, [pequenas.length, pequenas.slice(0, 4)]);
 }
 
+/* As alças de uma peça se cobrem quando a câmera olha de frente: vale a que está desenhada por cima. */
+{
+  const A = await import('../src/three/mira.ts'), D = { x: 100, y: 100, raio: 15, longe: 9, quem: 'meio' }, T = { x: 104, y: 92, raio: 9.5, longe: 12, quem: 'trás' }, quem = (x, y, f = 14) => A.alcaNaMao([T, D], x, y, f)?.quem ?? null;
+  t('onde dois discos se cobrem, a mão pega o de cima, mesmo mais perto do centro do outro', quem(104, 92) === 'meio' && quem(100, 100) === 'meio'); t('na parte que sobra à vista, pega o de trás', quem(106, 84) === 'trás', quem(106, 84)); t('fora dos discos vale o mais perto, até a folga', quem(100, 117) === null && quem(110, 82) === 'trás' && quem(100, 117, 26) === 'meio' && quem(300, 300) === null, [quem(100, 117), quem(110, 82), quem(100, 117, 26)]);
+  // Nas casas prontas, de frente: em todo o disco do meio do telhado, que não esteja debaixo de outro mais perto, a mão leva o telhado inteiro.
+  const W = 900, H = 600, ruins = []; let vistos = 0;
+  for (const mod of M.MODELOS_CASA) { const c = mod.faz(), g = monta(c), box = new THREE.Box3().setFromObject(g), cam = new THREE.PerspectiveCamera(38, W / H, 0.1, 2000), r = A.enquadrar(box, new THREE.Vector3(0, 0.35, 1), cam); cam.position.copy(r.pos); cam.lookAt(r.alvo); cam.updateMatrixWorld(true); cam.updateProjectionMatrix(); g.updateMatrixWorld(true);
+    for (const x of c.niveis.flatMap((n) => n.telhados)) { const o = doGrupo(g, x.id).find((k) => k.userData.alcas); if (!o) continue; const as = Object.entries(o.userData.alcas).map(([pega, v]) => { const p = new THREE.Vector3(...v).applyMatrix4(o.parent.matrixWorld), q = p.clone().project(cam); return { pega, x: ((q.x + 1) / 2) * W, y: ((1 - q.y) / 2) * H, raio: pega === 'tudo' ? 15 : 9.5, longe: p.distanceTo(cam.position) }; }), meio = as.find((a) => a.pega === 'tudo'); if (!meio) continue; vistos++;
+      for (let i = 0; i < 24; i++) for (const k of [0, 5, 10, 14]) { const px = meio.x + Math.cos(i) * k, py = meio.y + Math.sin(i) * k, frente = as.filter((a) => Math.hypot(a.x - px, a.y - py) <= a.raio).sort((a, b) => a.longe - b.longe)[0]; if (A.alcaNaMao(as, px, py, 14) !== frente) ruins.push([mod.id, i, k]); if (k < 6 && frente === meio) continue; } } }
+  t('no telhado das casas prontas, a mão pega o disco que aparece por cima', vistos >= 5 && !ruins.length, [vistos, ruins.slice(0, 3)]);
+}
+
 /* Com Estrutura ligada, o clique pega o que se vê através da parede. */
 {
   const A = await import('../src/three/mira.ts');
@@ -151,6 +163,30 @@ const casas = { ...Object.fromEntries(M.MODELOS_CASA.map((m) => [m.nome, m.faz()
     }
     t(`vão da escada, ${nome}: piso e laje do 3D com a área da conta`, !ruim.length, ruim); t(`vão da escada, ${nome}: aberto só onde a escada passa`, !errado.length, [errado.length, errado.slice(0, 4)]);
   }
+}
+/* Porta em parede baixa: nada dela, nem a maçaneta, passa do alto da parede. */
+for (const h of [0.5, 0.8, 1.1, 2]) for (const modelo of ['interna', 'externa', 'aluminio']) {
+  let n = C.casaDeComodos([S('Sala', 0, 0, 5, 4)]).niveis[0]; const w = n.paredes.find((p) => p.a[1] < 0.01 && p.b[1] < 0.01); n = C.mudarPeca(n, w.id, { h }); const o = C.comGiro(n, C.novaAbertura(w.id, 2.5, modelo)), c = { ...C.novaCasa(), niveis: [{ ...n, aberturas: [o] }] };
+  let topo = 0; for (const g of doGrupo(monta(c), o.id)) faces(g, (...ps) => { topo = Math.max(topo, ...ps.map((p) => p.y)); }); const teto = C.basesDe(c)[0] + h; t(`${modelo} em parede de ${h} m: a porta inteira cabe nela`, topo <= teto + 0.012, [+topo.toFixed(3), +teto.toFixed(3)]);
+}
+/* O andar de cima passa do de baixo: a laje do 3D vai até onde a conta cobra. */
+{
+  let c = M.completar(C.casaDeComodos([S('Sala', 0, 0, 5, 4), S('Cozinha', 5, 0, 4, 4), S('Quarto', 0, 4, 5, 3), S('Banheiro', 5, 4, 4, 3)], { title: 'q' }), { telhado: { tipo: 'duas' } }); c = C.acompanhar(c, C.novoPavimento(c)); c = { ...c, niveis: [M.porEscada(c, 0), c.niveis[1]] };
+  const estica = (qual, eixo, d) => { const w = c.niveis[1].paredes.find(qual), p = [...w.a]; p[eixo] += d; return A.levarPeca(c, { id: w.id, pega: 'tudo', ini: w.a }, p, true, 0.2).casa; }, sul = (p) => Math.min(p.a[1], p.b[1]) > 6.9, leste = (p) => Math.min(p.a[0], p.b[0]) > 8.9, quarto = Q.porPronto(c, 1, 'quarto'),
+    // A escada sobe por fora da casa e chega no balanço: o vão dela sai da laje também ali. E a planta em cima girada: os contornos se cruzam em muitos pontos.
+    foraDoVao = (() => { const y = estica(sul, 1, 3); return { ...y, niveis: [{ ...y.niveis[0], escadas: [{ ...y.niveis[0].escadas[0], p: [3, 8.4], rot: 90, tipo: 'reta', w: 0.9 }] }, y.niveis[1]] }; })(),
+    girada = (() => { const n = [S('Quarto de casal', -5.975, -4.975, 3.65, 3.65), S('Cozinha', -2.325, -4.475, 3.15, 3.15), S('Banheiro', 0.825, -3.975, 1.65, 2.65), S('Lavabo', -0.825, -1.325, 1.65, 2.65), S('Área de serviço', -2.975, -1.325, 1.525, 2.15)], b = C.casaDeComodos(n, { title: 'g' }), g = (r) => { const cx = -1.75, cy = -1.825; return { ...r, x: cx - (r.y + r.d - cy), y: cy + (r.x - cx), w: r.d, d: r.w }; }; return { ...b, niveis: [{ ...b.niveis[0], laje: 'trelicada' }, C.nivelDeComodos(n.map(g), { nome: 'Superior' })] }; })(), torta = { ...c, niveis: [c.niveis[0], C.moverCanto(c.niveis[1], [0, 7], [0, 8.6])] };
+  for (const [nome, x] of [['igual ao de baixo', c], ['1,5 m para trás', estica(sul, 1, 1.5)], ['2 m para o lado', estica(leste, 0, 2)], ['encolhido', estica(sul, 1, -2)], ['com um quarto a mais', { ...c, niveis: [c.niveis[0], quarto.n] }], ['com um canto puxado', torta], ['com a escada no balanço', foraDoVao], ['com a planta girada', girada]]) {
+    const id = `laje:${x.niveis[0].id}`; let cima = 0, baixo = 0; for (const o of doGrupo(monta(x), id)) faces(o, (p, q, r) => { const v = q.clone().sub(p).cross(r.clone().sub(p)); if (v.y > 0.99 * v.length()) cima += v.length() / 2; if (v.y < -0.99 * v.length()) baixo += v.length() / 2; });
+    const paga = K.levantar(x).filter((l) => l.peca === id && l.insumo === 'laje_trelicada').reduce((s, l) => s + l.qtd, 0); t(`andar de cima ${nome}: laje do 3D e da conta iguais`, Math.abs(cima - paga) < 0.03 + paga * 0.002 && Math.abs(baixo - paga) < 0.03 + paga * 0.002, [+cima.toFixed(2), +baixo.toFixed(2), +paga.toFixed(2)]);
+  }
+}
+/* Varanda com mureta: a parede baixa não esconde o pilar nem a viga que seguram o telhado. */
+{
+  const c0 = pronta('dois'), n0 = c0.niveis[0], abertos = n0.paredes.filter((p) => p.tipo === 'aberto' && Math.max(p.a[1], p.b[1]) > 8.2), daVaranda = (n) => [...n.pilares.filter((p) => p.p[1] > 9.5), ...n.vigas.filter((v) => Math.max(v.a[1], v.b[1]) > 9.5)];
+  const com = (h) => ({ ...c0, niveis: [abertos.reduce((n, p) => C.mudarPeca(n, p.id, { tipo: 'bloco14', ...(h ? { h } : {}) }), n0)] }), vistas = (c) => { const g = monta(c), ps = daVaranda(c.niveis[0]); return [ps.filter((p) => doGrupo(g, p.id).length).length, ps.length]; };
+  const aberta = vistas(c0), mureta = vistas(com(1)), cheia = vistas(com(0));
+  t('varanda aberta: pilares e vigas à vista', aberta[0] === aberta[1] && aberta[1] >= 6, aberta); t('mureta de 1 m: pilares e vigas continuam à vista', mureta[0] === mureta[1] && mureta[1] >= 6, mureta); t('parede cheia: ficam dentro dela', cheia[0] === 0 && cheia[1] >= 6, cheia);
 }
 /* Piso e azulejo de cada cômodo, nas casas prontas: a área desenhada é a área paga. */
 {

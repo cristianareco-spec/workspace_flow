@@ -31,6 +31,12 @@ export function enquadrar(caixa: THREE.Box3, dir: THREE.Vector3, cam: Pick<THREE
 /** A caixa inteira aparece na câmera como ela está? */
 export const cabe = (caixa: THREE.Box3, cam: THREE.PerspectiveCamera) => { cam.updateMatrixWorld(); return cantos(caixa).every((q) => { const p = q.project(cam); return p.z < 1 && Math.abs(p.x) <= 1.01 && Math.abs(p.y) <= 1.01; }); };
 
+/** A alça que a mão pega, com tudo em pixels: das que ela toca, a que está desenhada por cima (`longe`: distância até a câmera). Sem nenhuma embaixo dela, a mais perto, até `folga`. */
+export function alcaNaMao<T extends { x: number; y: number; raio: number; longe: number }>(alcas: T[], x: number, y: number, folga: number): T | null {
+  const ds = alcas.map((a) => ({ a, d: Math.hypot(a.x - x, a.y - y) })), tocadas = ds.filter(({ a, d }) => d <= a.raio).sort((p, q) => p.a.longe - q.a.longe);
+  return (tocadas[0] ?? ds.filter(({ d }) => d < folga).sort((p, q) => p.d - q.d)[0])?.a ?? null;
+}
+
 const some = (o: THREE.Object3D) => { for (let x: THREE.Object3D | null = o; x; x = x.parent) if (!x.visible) return true; return false; };
 const fantasma = (o: THREE.Object3D) => [(o as THREE.Mesh).material].flat().some((m) => !!m?.userData?.fantasma);
 /** O que a pessoa viu no clique: através da parede transparente, a peça de trás; se atrás só há chão, a própria parede. */
