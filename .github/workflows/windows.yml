@@ -25,6 +25,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # A tela antiga tinha letras no lugar dos logos. Se ela voltar numa junção de ramos, para aqui: nada é montado nem publicado.
+      - run: node --experimental-strip-types --no-warnings tests/ferramentas-dados-0.41.mjs
       # Assinatura digital: liga sozinha quando os segredos WIN_CSC_LINK (certificado .pfx em base64) e
       # WIN_CSC_KEY_PASSWORD existirem no repositório. Sem eles, o instalador sai sem assinatura, como hoje.
       # O certificado só é entregue em main e nas tags v*: código enviado a outros ramos nunca o recebe.
