@@ -50,6 +50,10 @@ const CASOS = {
     sim = false; perguntas.length = 0; await p.locator('.dt-arqs button', { hasText: 'Login.tsx' }).click(); await jan.getByRole('tab', { name: 'Editar' }).click(); await texto.waitFor(); await texto.click(); await p.keyboard.type('// meu ajuste'); await espera(200);
     await jan.getByRole('tab', { name: 'Mudanças' }).click(); await espera(300); await jan.getByRole('tab', { name: 'Editar' }).click(); await texto.waitFor(); await espera(300); ok((await texto.innerText()).includes('meu ajuste'), 'ir a Mudanças e voltar perdeu o que estava no editor');
     await jan.locator('.jn-barra').getByRole('button', { name: 'Fechar janela' }).click(); await espera(300); ok(perguntas.length === 1 && await jan.count() === 1, 'fechar a janela do arquivo com texto por salvar não perguntou');
+    // o que só está no editor não entraria no projeto, e a cópia some depois de juntar: primeiro a pessoa salva
+    const jb = p.locator('.jn-barra'), b0 = await jb.boundingBox(); await p.mouse.move(b0.x + 200, b0.y + 12); await p.mouse.down(); await p.mouse.move(b0.x - 200, b0.y + 12, { steps: 6 }); await p.mouse.up();
+    const juntar = p.getByRole('button', { name: /^Juntar( ao projeto)?$/ }).first(); await juntar.dispatchEvent('click'); await espera(500); ok((await chamadas('juntar')).length === 0, 'juntou com texto por salvar no editor'); ok(await p.getByText('Você tem texto por salvar em src/login/Login.tsx. Salve antes de juntar.').isVisible(), 'não disse o que falta salvar');
+    await texto.click(); await p.keyboard.press('Control+s'); await espera(500); await juntar.dispatchEvent('click'); await espera(900); ok((await chamadas('juntar')).length === 1, 'depois de salvar, juntar funciona');
     await fecha();
   },
 

@@ -52,7 +52,8 @@ try {
   for (const t of ['juntar_frota', 'comecar_frota', 'permitir_frota', 'descartar_frota']) ok(!!(await ia(t, { tarefa: id('Tela') })).erro, 'a IA não tem ' + t);
 
   // arrastar vale, e "Arrumar" volta
-  const nTela = no('Tela de login'), c0 = await nTela.boundingBox();
+  const nTela = no('Tela de login'); let c0 = await nTela.boundingBox(); // a teia se arruma quando a proposta vira tarefa: mede depois que ela para
+  for (let i = 0; i < 30; i++) { await page.waitForTimeout(300); const c = await nTela.boundingBox(); if (Math.abs(c.x - c0.x) + Math.abs(c.y - c0.y) < 0.5) break; c0 = c; }
   await page.mouse.move(c0.x + 60, c0.y + 8); await page.mouse.down(); await page.mouse.move(c0.x + 60, c0.y - 60, { steps: 8 }); await page.mouse.up(); const c1 = await nTela.boundingBox(); ok(c0.y - c1.y > 40 && await aberto.count() === 0, 'arrasta sem abrir a tarefa ' + (c0.y - c1.y));
   await page.getByRole('tab', { name: 'Quadro' }).click(); await page.locator('.fr-quadro').waitFor(); await page.getByRole('tab', { name: 'Workspace' }).click(); await page.getByRole('button', { name: 'Arrumar' }).click(); await page.getByRole('button', { name: 'Arrumar' }).waitFor({ state: 'detached' });
   // junta dali mesmo
