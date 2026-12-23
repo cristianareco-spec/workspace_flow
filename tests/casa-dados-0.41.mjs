@@ -170,6 +170,7 @@ const AMB = [
   t('conforto 2e+p', 2 * e.espelho + e.piso >= 0.6 && 2 * e.espelho + e.piso <= 0.65, e);
   const u = escadaMedidas({ tipo: 'U', w: 0.9 }, 2.85);
   t('escada em U é mais curta e mais larga', u.comp < e.comp && u.larg > e.larg);
+  t('escada em U: os dois lances, o patamar e a chegada somam os degraus', [2.4, 2.85, 2.92, 3.1, 3.3].every((h) => { const m = escadaMedidas({ tipo: 'U', w: 0.9 }, h); return m.lance + m.volta + 2 === m.degraus && m.lance - m.volta >= 0 && m.lance - m.volta <= 1; }));
 }
 /* 15. Estrutura sugerida: pilar nos cantos e no máximo a cada 4 m */
 {
