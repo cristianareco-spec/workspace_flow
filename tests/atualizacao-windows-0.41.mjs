@@ -29,8 +29,8 @@ const bytes = fs.readFileSync(novo), sha512 = createHash('sha512').update(bytes)
 const aviso = `version: ${para}\nfiles:\n  - url: ${nome}\n    sha512: ${sha512}\n    size: ${bytes.length}\npath: ${nome}\nsha512: ${sha512}\nreleaseDate: '${new Date().toISOString()}'\n`;
 const casa = createServer((q, r) => { const u = q.url.split('?')[0]; pedidos.push(u); if (u === '/latest.yml') r.end(aviso); else if (u === `/${nome}`) { r.setHeader('content-length', bytes.length); r.end(bytes); } else { r.statusCode = 404; r.end(); } }); await new Promise((r) => casa.listen(0, '127.0.0.1', r));
 fs.writeFileSync(path.join(path.dirname(asar), 'app-update.yml'), `provider: generic\nurl: http://127.0.0.1:${casa.address().port}\nupdaterCacheDirName: trama-updater\n`);
-spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
-await ate(() => fs.existsSync(path.join(process.env.LOCALAPPDATA, 'trama-updater', 'pending', 'update-info.json')), `aberta, a ${de} acha a ${para} e baixa sem ninguém pedir`, 120000); await espera(5000); await tela('1-aviso'); ok(await versao(exe) === de, 'até aqui nada foi trocado: ela avisa e conta 60 segundos');
+spawn(exe, [], { detached: true, stdio: 'ignore' }).unref(); const esc = () => ps("Add-Type -AssemblyName System.Windows.Forms; (New-Object -ComObject WScript.Shell).AppActivate((Get-Process Trama | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).Id) | Out-Null; [System.Windows.Forms.SendKeys]::SendWait('{ESC}')").catch(() => {});
+await ate(() => fs.existsSync(path.join(process.env.LOCALAPPDATA, 'trama-updater', 'pending', 'update-info.json')), `aberta, a ${de} acha a ${para} e baixa sem ninguém pedir`, 120000); await espera(4000); await esc(); await espera(1200); await esc(); await espera(1500); await tela('1-aviso'); ok(await versao(exe) === de, 'até aqui nada foi trocado: ela avisa e conta 60 segundos');
 
 /* ---------- instala e abre de novo ---------- */
 if (await ate(async () => fs.existsSync(exe) && await versao(exe) === para, `instala a ${para} sozinha`, 240000)) await ate(async () => await abertos() > 0, 'e abre de novo sozinha', 60000);

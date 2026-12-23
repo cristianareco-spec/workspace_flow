@@ -138,7 +138,8 @@ export default function App() {
 /**
  * Atualização sozinha: com a versão nova baixada, conta 60 s e reinicia para instalar.
  * Espera se houver gravação, conversa com a IA ou agente em andamento; "Depois" deixa para quando
- * o computador ficar parado ou o app for fechado.
+ * o computador ficar parado ou o app for fechado. Fica por cima de qualquer janela: a contagem nunca corre escondida.
+ * A janela de pagamento é a única que o navegador põe por cima de tudo, então com ela aberta a contagem espera.
  */
 function UpdateBanner() {
   const u = useUpdate();
@@ -154,13 +155,13 @@ function UpdateBanner() {
   const ready = u.status === 'ready' && !!desktop;
   useEffect(() => {
     if (!ready || later || busy) return;
-    const t = window.setInterval(() => setLeft((n) => n - 1), 1000);
+    const t = window.setInterval(() => { if (!document.querySelector('dialog:modal')) setLeft((n) => n - 1); }, 1000);
     return () => window.clearInterval(t);
   }, [ready, later, busy]);
   useEffect(() => { if (ready && !later && !busy && left <= 0) void desktop?.update.install(); }, [ready, later, busy, left]);
   if (!ready || later) return null;
   return (
-    <div className="toast pop" role="status" style={{ position: 'fixed', right: 16, top: 56, zIndex: 100 }}>
+    <div className="toast pop" role="status" style={{ position: 'fixed', right: 16, top: 56, zIndex: 9500 }}>
       <Icon name="ok" />
       {busy ? `Versão ${u.version} pronta: atualiza quando você terminar` : `Atualizando para a versão ${u.version} em ${left}s`}
       <button className="btn p" style={{ height: 28 }} onClick={() => desktop?.update.install()}>Atualizar agora</button>

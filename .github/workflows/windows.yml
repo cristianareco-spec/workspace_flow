@@ -42,6 +42,16 @@ jobs:
           name: Trama-instalador-windows
           path: release/*.exe
           if-no-files-found: error
+      # Só na hora de publicar: a versão que está no computador das pessoas precisa se atualizar para esta sem perder nada.
+      # Se falhar, nada é publicado.
+      - if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.63.0
+          gh release download -R "$GITHUB_REPOSITORY" -p 'Trama-Setup-*.exe' -D velho
+          node tests/atualizacao-windows-0.41.mjs velho/*.exe release/Trama-Setup-*.exe fotos-atualizacao
       - id: ver
         shell: bash
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"

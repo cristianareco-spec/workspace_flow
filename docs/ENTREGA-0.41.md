@@ -139,9 +139,14 @@ terminal, conflito, junção e conversa. Os agentes são de teste, então nenhum
 | Fechando o trama logo depois de começar uma tarefa, o agente continuava rodando sozinho | ✅ Fecha junto com o trama |
 | A mesma pasta com dois nomes (atalho, disco de rede, nome curto do Windows) virava dois projetos, e o trama pedia permissão de novo | ✅ Um projeto só, com o nome que você escolheu |
 | "Sempre neste projeto" não era lembrado nessas pastas | ✅ Vale para a pasta, com qualquer um dos nomes |
+| Com uma janela aberta, o aviso de atualizar ficava escondido atrás dela, e o app reiniciava sem a pessoa ver | ✅ O aviso fica por cima de tudo. Durante um pagamento, a contagem espera |
 
 Também foi conferido lá: com um arquivo do projeto aberto em outro programa, "Juntar ao projeto" recusa e o projeto volta a ser
 o que era.
+
+A atualização sozinha também foi testada: a 0.40.0 instalada achou a 0.41.0, baixou, avisou, instalou e abriu de novo, com doze
+espaços e 100 cards intactos. Essa prova (`tests/atualizacao-windows-0.41.mjs`) roda outra vez antes de cada publicação: se falhar,
+nada é publicado.
 
 Prova: `tests/frota-app-0.41.mjs`, `conversa-tarefa-app-0.41.mjs`, `fechar-app-0.41.mjs`, `terminal-fechar-0.41.cjs` e
 `tests/apoio/motor-todos.cjs`, chamados por `.github/workflows/frota-windows.yml`.
