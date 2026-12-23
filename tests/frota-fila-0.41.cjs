@@ -115,6 +115,18 @@ rodar({
       const x = await espera(m, root); await escreve(x, 'tres.txt', dele); await fim(x, 'Pronto.'); await m.ate(x.id, parado, 'versão antiga'); await falha(m.f.juntar(x.id), /ajudante/, 'juntar com um ajudante vivo'); ok(m.f.emAndamento() === 1, 'fechar o app avisa');
       await avisa(x.e, { hook_event_name: 'SubagentStop', session_id: x.sid, ...dele }); const r = await m.f.juntar(x.id); ok(r.ok, 'com ele terminado, junta');
     }
+    // Esc no meio de outra mensagem: quem está no fundo segue escrevendo, e quem está na frente cai junto com a vez
+    const fala = path.join(m.DATA, 'fala.jsonl'), linha = (content) => `${JSON.stringify({ type: 'user', message: { content } })}\n`, esc = async () => { await dorme(1200); fs.appendFileSync(fala, linha([{ type: 'text', text: '[Request interrupted by user]' }])); };
+    for (const [nome, antes, junta] of [
+      ['no fundo, na lista do fim da vez', async (x) => { await fim(x, 'O ajudante continua.', corre); await avisa(x.e, { hook_event_name: 'UserPromptSubmit', session_id: x.sid, prompt: 'Mais uma coisa' }); await esc(); }, false],
+      ['no fundo, chamado nesta vez', async (x) => { await avisa(x.e, { hook_event_name: 'PostToolUse', session_id: x.sid, cwd: x.cwd, tool_name: 'Agent', tool_input: {}, tool_use_id: 'g1', tool_response: { isAsync: true, status: 'async_launched', agentId: 'a1' } }); await esc(); }, false],
+      ['no fundo, num fluxo de vários', async (x) => { await avisa(x.e, { hook_event_name: 'PostToolUse', session_id: x.sid, cwd: x.cwd, tool_name: 'Workflow', tool_input: {}, tool_use_id: 'w1', tool_response: { status: 'async_launched', taskId: 'w7j0', taskType: 'local_workflow' } }); await esc(); }, false],
+      ['na frente', async (x) => { await escreve(x, 'quatro.txt', dele); await esc(); }, true],
+      ['na frente, com um comando rodando', async (x) => { fs.writeFileSync(path.join(x.cwd, 'cinco.txt'), 'x\n'); const d = { session_id: x.sid, ...dele, ...cmd('npm test', x.cwd, 'c1') }; await avisa(x.e, { hook_event_name: 'PreToolUse', ...d }); await avisa(x.e, { hook_event_name: 'PostToolUseFailure', ...d, error: 'Interrupted', is_interrupt: true }); }, true],
+    ]) {
+      const x = await espera(m, root); fs.writeFileSync(fala, linha('oi')); await avisa(x.e, { hook_event_name: 'SessionStart', session_id: x.sid, transcript_path: fala }); await antes(x); await m.ate(x.id, parado, nome);
+      if (junta) { const r = await m.f.juntar(x.id).then((y) => (y.ok ? 'juntou' : JSON.stringify(y)), (y) => y.message); ok(r === 'juntou', `ajudante ${nome}, depois do Esc: ${r}`); } else { await falha(m.f.juntar(x.id), /ajudante/, `ajudante ${nome}: juntar depois do Esc`); await m.f.parar(x.id); }
+    }
     m.f.fechar();
   },
   /** A vez cortada aparece na conversa: Esc com um comando rodando, e o programa que avisa antes de fechar. */

@@ -401,6 +401,20 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const l = R.arquivosDe(d.tool_input).map((f) => relDentro(f, t.copia, path.resolve(naCopia(t), typeof d.cwd === 'string' ? d.cwd : '.'))?.replace(/\\/g, '/')).filter((f) => f && R.seRefaz(f) && !f.split('/').includes(t.pasta) && !t.escritos?.includes(f));
     return l.length ? { ...t, escritos: [...(t.escritos ?? []), ...new Set(l)].slice(-300) } : t;
   }
+  /**
+   * Ajudantes do Claude Code ainda vivos: o número de cada um, e se ele está no fundo. A lista certa vem no fim da vez;
+   * antes dela, contam os que foram chamados e os que deram sinal. No Esc, quem está na frente cai com a vez, e quem está
+   * no fundo segue escrevendo.
+   */
+  function contarAjudantes(v, ev, d) {
+    const l = v.ajudantes, r = d.tool_response;
+    const novo = ev === 'PostToolUse' && r?.status === 'async_launched' ? r.agentId ?? (r.taskType === 'local_workflow' ? r.taskId : '') : '';
+    if (novo) l.set(String(novo), true);
+    if (d.agent_id && ev === 'PreToolUse' && !l.has(d.agent_id)) l.set(d.agent_id, false);
+    if (d.agent_id && ev === 'SubagentStop') l.delete(d.agent_id);
+    if (d.ajudantes) v.ajudantes = new Map(d.ajudantes.map((x) => [x, true]));
+    else if (ev === 'Interrompido' || d.is_interrupt === true) for (const [x, fundo] of l) if (!fundo) l.delete(x);
+  }
   /** Um aviso, já na língua do motor, vira fato. */
   function aviso(id, d) {
     const ev = d?.hook_event_name, v = vivos.get(id);
@@ -410,9 +424,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
       if (t.atividade === 'parado' && !t.resposta && !t.interrompida && d.texto) respondeu(id, d.texto);
       return;
     }
-    // Ajudantes do Claude Code ainda vivos. A lista certa vem no fim da vez; nas versões antigas, contam os que deram sinal.
-    if (v && d.agent_id && tarefas.get(id).agente === 'claude') { if (ev === 'PreToolUse') v.ajudantes.add(d.agent_id); else if (ev === 'SubagentStop') v.ajudantes.delete(d.agent_id); }
-    if (v && (d.ajudantes || ev === 'Interrompido')) v.ajudantes = new Set(d.ajudantes);
+    if (v && tarefas.get(id).agente === 'claude') contarAjudantes(v, ev, d);
     if (/^(?:UserPromptSubmit|Acordou)$/.test(ev) && v) { v.fala = ''; v.lida = v.conversa ? mexeu(v.conversa) : 0; } // o fim que já está gravado é da vez passada
     if (ev === 'Stop' && d.last_assistant_message === undefined && v?.fala) d = { ...d, last_assistant_message: v.fala };
     // Permitido no terminal: o Claude Code deixa a conexão do pedido aberta e só conta que a ferramenta rodou. Sem
@@ -646,7 +658,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
       for (const k of ks.length ? ks : ['NO_PROXY']) e[k] = [...new Set([...String(e[k] ?? '').split(',').map((x) => x.trim()), '127.0.0.1', 'localhost'])].filter(Boolean).join(',');
     }
     const { permissao: _p, antes: _a, falha: _f, fazendo: _z, pergunta: _q, confianca: _c, naTela: _n, codigo: _k, interrompida: _i, ...limpo } = t;
-    const v = { passe, env: e, confia, tela: '', osc: '', estado: '', fala: '', sins: [], recados: [], ajudantes: new Set() };
+    const v = { passe, env: e, confia, tela: '', osc: '', estado: '', fala: '', sins: [], recados: [], ajudantes: new Map() };
     v.fim = new Promise((r) => { v.acabou = r; });
     vivos.set(id, v);
     if (!ronda) { ronda = setInterval(rondar, 1200); ronda.unref?.(); }
