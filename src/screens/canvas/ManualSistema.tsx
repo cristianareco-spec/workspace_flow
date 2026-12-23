@@ -3,6 +3,8 @@
  * em HTML (central de ajuda sem internet), PDF e Word.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { IconName } from '../../components/icons';
+import { Titulo } from '../../components/Titulo';
 import { Icon } from '../../components/ui';
 import { desktop, exportText } from '../../platform';
 import { NOME_REGIAO, NOME_TIPO, chaveTela } from '../../data/mapear';
@@ -10,6 +12,8 @@ import { docManual, grupos, htmlManual, numerar, resumoManual, type Fotos, type 
 import type { Hotspot, MapaItem, MapaTela, TelaSis, WebTab } from '../../data/types';
 
 const stop = (e: React.KeyboardEvent) => e.stopPropagation();
+/** Onde o elemento fica na tela do sistema, desenhado: a barra do lado, a linha de cima, a janela por cima da outra. */
+const ICONE_REGIAO: Record<string, IconName> = { menu: 'panel', topo: 'align-t', abas: 'folder', conteudo: 'grid', formulario: 'step', janela: 'stack', rodape: 'align-b' };
 const slug = (s: string) => (s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'manual');
 
 /** Desenha os números na foto (para o Word, que não mostra marcadores por cima da imagem). */
@@ -122,7 +126,7 @@ export function ManualSistema({ nome, telas, tabs, autor, onChange, onNome, onCl
           </div>
           {grupos(tela.mapa).map((g) => { const its = g.itens.filter((i) => !filtro || i.tipo === filtro); return its.length ? (
             <section key={g.regiao}>
-              <h4>{NOME_REGIAO[g.regiao] ?? 'Conteúdo'} <small>{its.length}</small></h4>
+              <Titulo n={4} icone={ICONE_REGIAO[g.regiao] ?? 'grid'}>{NOME_REGIAO[g.regiao] ?? 'Conteúdo'} <span className="tit-n">{its.length}</span></Titulo>
               {its.map((i) => (
                 <div key={i.id} data-item={i.id} className={`ms-item${foco === i.id ? ' on' : ''}`} onFocusCapture={() => setFoco(i.id)}>
                   <button className="ms-n" title="Mostrar na foto" onClick={() => focar(i.id, 'foto')}>{num.get(i.id)}</button>

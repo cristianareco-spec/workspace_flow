@@ -4,6 +4,7 @@ import { motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { Icon } from '../ui';
 import { notify } from '../Notice';
 import { NoveloAvatar } from '../NoveloAvatar';
+import { Rotulo, Titulo } from '../Titulo';
 import { escreverNoPlano, esquecerRascunho, guardarRascunho, mutiroes, useRascunho } from '../../ai/mutirao';
 import { comRascunho, foiParada, MAX_TITULO, nuncaRodou, planoBruto, podeReceber, rascunhoDe, type Rascunho, type Tarefa } from '../../data/mutirao';
 import { itensDoRegistro, oficio, resumir, type Novelo, type Trabalho } from '../../data/novelos';
@@ -36,15 +37,15 @@ export function Ficha({ raiz, tarefa: t, trabalhos, novelos, fechar, abrir, ver 
       </header>
       {editavel ? <Editar key={t.id} raiz={raiz} t={t} novelos={novelos} fechar={fechar} /> : <>
         <div className="te-ficha-corpo">
-          {t.motivo && t.estado !== 'pronta' && <div>{foiParada(t) ? <h5>Por que parou</h5> : <h5 className="te-erro">Por que não deu certo</h5>}<p>{t.motivo}</p></div>}
-          {!!t.ressalvas?.length && <div><h5>Ficou por arrumar</h5><ul>{t.ressalvas.map((x) => <li key={x}><Icon name="alert" size={14} />{x}</li>)}</ul></div>}
-          {!!t.consertar?.length && t.estado !== 'pronta' && <div><h5>Voltou para arrumar</h5><ul>{t.consertar.map((x) => <li key={x}><Icon name="reload" size={14} />{x}</li>)}</ul></div>}
-          <div><h5>Pedido</h5><p>{t.pedido}</p></div>
-          {t.pronto && <div><h5>Fica pronto quando</h5><p>{t.pronto}</p></div>}
-          {espera.length > 0 && <div><h5>Usa o resultado de</h5><ul>{espera.map((x) => <li key={x.id}><Icon name={x.estado === 'pronta' ? 'ok' : 'clock'} size={14} /><button className="te-link-t" onClick={() => abrir(x.id)}>{x.titulo}</button></li>)}</ul></div>}
-          {itens.length > 0 && <div><h5>O que deixou no quadro</h5><ul>{itens.slice(0, 20).map((x, i) => <li key={i}><Icon name={x.startsWith('apagou') ? 'x' : x.startsWith('mudou') ? 'pen' : 'plus'} size={14} />{x.replace(/^\S+: /, '')}</li>)}</ul></div>}
-          {t.resumo && <div><h5>O que contou</h5><p>{t.resumo}</p></div>}
-          {passos.length > 0 && <div><h5>Passos</h5><ul className="te-passos">{passos.map((p, i) => <li key={i}><Icon name={ICONE[p.tipo] ?? 'check'} size={14} /><span>{p.texto}</span><small>{hora(p.at)}</small></li>)}</ul></div>}
+          {t.motivo && t.estado !== 'pronta' && <div>{foiParada(t) ? <Titulo n={4} tom="atencao" icone="stop">Por que parou</Titulo> : <Titulo n={4} tom="erro" icone="alert">Por que não deu certo</Titulo>}<p>{t.motivo}</p></div>}
+          {!!t.ressalvas?.length && <div><Titulo n={4} tom="atencao" icone="alert">Ficou por arrumar</Titulo><ul>{t.ressalvas.map((x) => <li key={x}><Icon name="alert" size={14} />{x}</li>)}</ul></div>}
+          {!!t.consertar?.length && t.estado !== 'pronta' && <div><Titulo n={4} tom="atencao" icone="reload">Voltou para arrumar</Titulo><ul>{t.consertar.map((x) => <li key={x}><Icon name="reload" size={14} />{x}</li>)}</ul></div>}
+          <div><Titulo n={4} tom="voce" icone="chat">Pedido</Titulo><p>{t.pedido}</p></div>
+          {t.pronto && <div><Titulo n={4} icone="flag">Fica pronto quando</Titulo><p>{t.pronto}</p></div>}
+          {espera.length > 0 && <div><Titulo n={4} icone="conn">Usa o resultado de</Titulo><ul>{espera.map((x) => <li key={x.id}><Icon name={x.estado === 'pronta' ? 'ok' : 'clock'} size={14} /><button className="te-link-t" onClick={() => abrir(x.id)}>{x.titulo}</button></li>)}</ul></div>}
+          {itens.length > 0 && <div><Titulo n={4} tom="ia" icone="grid">O que deixou no quadro</Titulo><ul>{itens.slice(0, 20).map((x, i) => <li key={i}><Icon name={x.startsWith('apagou') ? 'x' : x.startsWith('mudou') ? 'pen' : 'plus'} size={14} />{x.replace(/^\S+: /, '')}</li>)}</ul></div>}
+          {t.resumo && <div><Titulo n={4} tom="ia" icone="spark">O que contou</Titulo><p>{t.resumo}</p></div>}
+          {passos.length > 0 && <div><Titulo n={4} icone="list">Passos</Titulo><ul className="te-passos">{passos.map((p, i) => <li key={i}><Icon name={ICONE[p.tipo] ?? 'check'} size={14} /><span>{p.texto}</span><small>{hora(p.at)}</small></li>)}</ul></div>}
         </div>
         {(repete || (ids.length > 0 && mudou > 0)) && <footer>
           {ids.length > 0 && mudou > 0 && <button className="btn" onClick={() => ver(ids)}><Icon name="target" size={14} />Ver no quadro</button>}
@@ -80,10 +81,10 @@ function Editar({ raiz, t, novelos, fechar }: { raiz: Trabalho; t: Tarefa; novel
   };
   return <>
     <div className="te-ficha-corpo">
-      <label><h5>Nome</h5><input value={v.titulo} maxLength={MAX_TITULO} onChange={(e) => escreve({ titulo: e.target.value })} /></label>
-      <label><h5>Pedido</h5><textarea rows={7} value={v.pedido} maxLength={4000} onChange={(e) => escreve({ pedido: e.target.value })} /></label>
-      <label><h5>Quem faz</h5><select value={v.novelo} onChange={(e) => escreve({ novelo: e.target.value })}>{novelos.filter(podeReceber).map((n) => <option key={n.id} value={n.id}>{n.nome}, {(oficio(n.oficio)?.nome ?? '').toLowerCase()}</option>)}</select></label>
-      <label><h5>Fica pronto quando</h5><textarea rows={2} value={v.pronto} maxLength={400} placeholder="Como saber que acabou" onChange={(e) => escreve({ pronto: e.target.value })} /></label>
+      <label><Rotulo icone="tag">Nome</Rotulo><input value={v.titulo} maxLength={MAX_TITULO} onChange={(e) => escreve({ titulo: e.target.value })} /></label>
+      <label><Rotulo icone="chat">Pedido</Rotulo><textarea rows={7} value={v.pedido} maxLength={4000} onChange={(e) => escreve({ pedido: e.target.value })} /></label>
+      <label><Rotulo icone="user">Quem faz</Rotulo><select value={v.novelo} onChange={(e) => escreve({ novelo: e.target.value })}>{novelos.filter(podeReceber).map((n) => <option key={n.id} value={n.id}>{n.nome}, {(oficio(n.oficio)?.nome ?? '').toLowerCase()}</option>)}</select></label>
+      <label><Rotulo icone="flag">Fica pronto quando</Rotulo><textarea rows={2} value={v.pronto} maxLength={400} placeholder="Como saber que acabou" onChange={(e) => escreve({ pronto: e.target.value })} /></label>
       {erros.length > 0 && <p className="te-erro" role="alert">{erros.join(' ')}</p>}
     </div>
     <footer>

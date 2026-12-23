@@ -33,7 +33,7 @@ await page.mouse.click(bb.x + bb.width + 26, bb.y + bb.height / 2);
 await page.waitForTimeout(500);
 const menu = await page.locator('.qmenu').count();
 if (!menu) await page.screenshot({ path: `${out}/g0-debug.png` });
-await page.locator('.qmenu button', { hasText: 'Rosca (partes do todo)' }).click();
+await page.locator('.qmenu .qm-i[data-k="w-rosca"]').first().click();
 await page.waitForTimeout(800);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(400);

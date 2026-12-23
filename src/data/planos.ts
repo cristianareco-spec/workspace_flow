@@ -17,7 +17,7 @@ export const OFERTA = {
 } as { mostrarGratis: boolean; diasDeTeste: number };
 
 /* ---------- Planos ---------- */
-export type PlanoId = 'semente' | 'trama' | 'teia';
+export type PlanoId = 'semente' | 'trama' | 'dev' | 'teia';
 export type ItemPlano = { texto: string; icone: NomeIconePlano; /** Explicação curta embaixo do item. */ nota?: string };
 export type Plano = {
   id: PlanoId; nome: string; frase: string;
@@ -48,13 +48,22 @@ export const PLANOS: Record<PlanoId, Plano> = {
       { icone: 'pipes', texto: 'Pipes e CRM' },
       { icone: 'cena3d', texto: 'Estruturas em 3D com orçamento' },
       { icone: 'automacao', texto: 'Automações com n8n' },
-      { icone: 'dev', texto: 'Modo desenvolvedor e GitHub' },
     ],
     naoContem: [
+      { icone: 'dev', texto: 'Desenvolvimento e agentes de código', nota: 'Isso é do tramapify. dev.' },
       { icone: 'empresa', texto: 'Login da empresa (SSO)' },
       { icone: 'rede', texto: 'Rede protegida da empresa' },
       { icone: 'auditoria', texto: 'Registro de auditoria' },
     ],
+  },
+  /** Tudo o que envolve desenvolvimento é daqui. A lista completa, com o que ainda está em construção, fica em planoDev.ts. */
+  dev: {
+    id: 'dev', nome: 'tramapify. dev', frase: 'Os seus agentes programando juntos, com você no comando.', centavos: 19790,
+    contem: [
+      { icone: 'trama', texto: 'Tudo do plano trama' },
+      { icone: 'dev', texto: 'Tudo o que envolve desenvolvimento' },
+    ],
+    naoContem: [],
   },
   teia: {
     id: 'teia', nome: 'teia', frase: 'Para empresas com vários times.', centavos: null,
@@ -81,7 +90,7 @@ export const RECURSOS: Record<Recurso, { nome: string; exige: PlanoId; icone: No
   pipes: { nome: 'Pipes e CRM', exige: 'trama', icone: 'pipes', titulo: 'Suas vendas cabem num quadro.', texto: 'Monte as fases, arraste os cards e veja o que está parado.' },
   cena3d: { nome: 'Estruturas em 3D', exige: 'trama', icone: 'cena3d', titulo: 'Veja a obra antes da obra.', texto: 'Monte a estrutura em 3D e receba o orçamento peça a peça.' },
   automacoes: { nome: 'Automações', exige: 'trama', icone: 'automacao', titulo: 'Deixe o repetitivo com o trama.', texto: 'Ligue o quadro ao n8n e os passos de sempre acontecem sozinhos.' },
-  dev: { nome: 'Modo desenvolvedor', exige: 'trama', icone: 'dev', titulo: 'Seu projeto, ao vivo no quadro.', texto: 'Terminal, arquivos e GitHub no mesmo lugar em que você planeja.' },
+  dev: { nome: 'Desenvolvimento', exige: 'dev', icone: 'dev', titulo: 'Os seus agentes programando juntos.', texto: 'Frota, terminal, código e GitHub no mesmo lugar em que você planeja.' },
   // Fora do kit original: regra do dono do produto, "no grátis só uma pessoa usa". Vale na entrada do app e em Pessoas.
   equipe: { nome: 'Equipe', exige: 'trama', icone: 'empresa', titulo: 'Traga o time para dentro.', texto: 'Cada pessoa entra com o próprio PIN e faz só o que o papel dela permite.' },
   sso: { nome: 'Login da empresa', exige: 'teia', icone: 'empresa', titulo: 'Um login só para a empresa toda.', texto: 'O login da empresa chega com o plano teia, que ainda está em preparo.' },
@@ -90,22 +99,30 @@ export const RECURSOS: Record<Recurso, { nome: string; exige: PlanoId; icone: No
 
 /* ---------- Assinatura de quem está usando ---------- */
 export type Situacao = 'ativa' | 'teste' | 'atrasada' | 'cancelada';
-export type Assinatura = { plano: PlanoId | null; situacao: Situacao; /** Data (AAAA-MM-DD) da renovação, do fim do teste ou do fim do acesso. */ ate?: string };
+export type Assinatura = {
+  plano: PlanoId | null; situacao: Situacao; /** Data (AAAA-MM-DD) da renovação, do fim do teste ou do fim do acesso. */ ate?: string;
+  /** A cobrança ainda não existe: nada tranca, nem o que é do tramapify. dev. Some na primeira assinatura de verdade. */ livre?: boolean;
+};
 
 /** Começa liberado: integrar o kit não tranca ninguém. A trava só vale quando o pagamento estiver ligado e chamar definirAssinatura. */
-export const useAssinatura = create<Assinatura>(() => ({ plano: 'trama', situacao: 'ativa' }));
+export const useAssinatura = create<Assinatura>(() => ({ plano: 'trama', situacao: 'ativa', livre: true }));
 export const definirAssinatura = (a: Assinatura) => useAssinatura.setState(a, true);
 
-const ORDEM: PlanoId[] = ['semente', 'trama', 'teia'];
-/** O plano atual cobre este recurso? Conta atrasada continua com acesso (só recebe o aviso). */
-export const cobre = (plano: PlanoId | null, r: Recurso) => plano != null && ORDEM.indexOf(plano) >= ORDEM.indexOf(RECURSOS[r].exige);
-export const useTemAcesso = (r: Recurso) => useAssinatura((s) => cobre(s.plano, r));
+/** Quem leva quem junto. O dev e a teia trazem o trama inteiro, mas um não traz o outro. */
+const TRAZ: Record<PlanoId, PlanoId[]> = { semente: ['semente'], trama: ['semente', 'trama'], dev: ['semente', 'trama', 'dev'], teia: ['semente', 'trama', 'teia'] };
+/** O plano cobre este recurso? */
+export const cobre = (plano: PlanoId | null, r: Recurso) => plano != null && TRAZ[plano].includes(RECURSOS[r].exige);
+/** A pessoa pode usar agora? Conta atrasada continua com acesso (só recebe o aviso). */
+export const temAcesso = (r: Recurso, a: Assinatura = useAssinatura.getState()) => !!a.livre || cobre(a.plano, r);
+export const useTemAcesso = (r: Recurso) => useAssinatura((s) => temAcesso(r, s));
 
 /* ---------- Qual janela de plano está aberta ---------- */
-export type JanelaPlano = { tela: 'bloqueio'; recurso: Recurso } | { tela: 'planos' } | null;
+export type JanelaPlano = { tela: 'bloqueio'; recurso: Recurso } | { tela: 'planos' } | { tela: 'dev' } | null;
 export const useJanelaPlano = create<{ janela: JanelaPlano }>(() => ({ janela: null }));
 export const abrirBloqueio = (recurso: Recurso) => useJanelaPlano.setState({ janela: { tela: 'bloqueio', recurso } });
 export const abrirPlanos = () => useJanelaPlano.setState({ janela: { tela: 'planos' } });
+/** A abertura do tramapify. dev: a logo animada, o preço e tudo o que ele inclui. */
+export const abrirPlanoDev = () => useJanelaPlano.setState({ janela: { tela: 'dev' } });
 export const fecharPlano = () => useJanelaPlano.setState({ janela: null });
 /** Para botões: roda a ação se o plano cobre; senão, abre o bloqueio. Ex.: onClick={() => comPlano('novelos', criar)} */
-export const comPlano = (r: Recurso, acao: () => void) => { if (cobre(useAssinatura.getState().plano, r)) acao(); else abrirBloqueio(r); };
+export const comPlano = (r: Recurso, acao: () => void) => { if (temAcesso(r)) acao(); else abrirBloqueio(r); };

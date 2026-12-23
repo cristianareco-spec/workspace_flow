@@ -9,7 +9,7 @@ import { normPipe } from '../../data/pipes';
 import { todasAsReceitas, type Receita } from '../../data/receitas';
 import { comecaSozinho, MAX_RITUAIS, POR_DIA, problemaDo, proximaVez, type Gatilho, type Ritual } from '../../data/rituais';
 import { OFICIOS } from '../../data/novelos';
-import { juntar } from '../../data/tear';
+import { juntar } from '../../data/tearMutirao';
 import { useRituais } from '../../ai/rituais';
 import { useAgora } from '../agentes/comum';
 import { AmostraDaReceita } from './Receitas';

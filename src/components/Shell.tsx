@@ -8,21 +8,27 @@ import { useMyRole } from '../data/account';
 import { ROLE_LABEL } from '../data/types';
 import { useTrama } from '../data/store';
 import { Avatar, Icon } from './ui';
+import '../styles/titulo.css';
 import type { IconName } from './icons';
 import { spaceDot, useOpenTabs } from './SpaceTabs';
 import { useChatUI } from './ChatDock';
 import { useConversas } from './Conversas';
-import { useIntegrar } from '../screens/Integrar';
+import { useIntegrar } from '../data/ferramentasStore';
 import { useCentral, useContagemCentral } from './agentes/CentralNotificacoes';
 import { PainelComentarios } from './agentes/PainelComentarios';
 import { LINK_DOWNLOAD, useCompartilhar } from './Compartilhar';
+import { useFrotaEspera } from '../data/frotaStore';
 import { useComentarios, useComentariosUI } from '../data/comentariosStore';
 import { SeloPlano } from './plano/Bloqueio';
+import { LogoDev } from './LogoDev';
+import { abrirPlanoDev } from '../data/planos';
 import { alvoDaPagina, chavePagina, contarAbertos, doEspaco, nomeDaPagina } from '../data/comentarios';
 
 const NAV: [string, IconName, string][] = [
   ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Novelos', 'spark', '/novelos'], ['Pessoas', 'users', '/pessoas'],
 ];
+/** A área do tramapify. dev: o que envolve desenvolvimento fica aqui, separado do resto. */
+const DEV: [string, IconName, string][] = [['Frota', 'terminal', '/frota']];
 const OTHER: [string, IconName, string][] = [['Ajuda', 'book', '/ajuda'], ['Ajustes', 'cog', '/ajustes']];
 const SPRING = { type: 'spring', stiffness: 380, damping: 34 } as const;
 
@@ -64,6 +70,7 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
   const centralAberta = useCentral((s) => s.aberta);
   const centralAncora = useCentral((s) => s.ancora);
   const novidades = useContagemCentral();
+  const frotaEspera = useFrotaEspera();
   // Comentários desta tela (qualquer tela fora do quadro): escopo "pagina:/rota".
   const rota = useLocation().pathname;
   const chaveCm = chavePagina(rota);
@@ -113,6 +120,10 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
             )}
           </AnimatePresence>
           {NAV.slice(1).map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} badge={to === '/pessoas' && peopleCount > 1 ? peopleCount : undefined} />)}
+          {wide && marcaPadrao
+            ? <button className="sb-dev ld-zona" onClick={abrirPlanoDev} title="Ver tudo o que o plano inclui"><LogoDev altura={20} /><Icon name="chev-r" size={14} /></button>
+            : <div className="sb-sec">{wide ? 'DESENVOLVIMENTO' : '·'}</div>}
+          {DEV.map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} badge={frotaEspera || undefined} />)}
           <div className="sb-sec">{wide ? 'ATALHOS' : '·'}</div>
           <Item icon="spark" label="Conversar com a IA" wide={wide} on={chatOpen} onClick={() => useChatUI.getState().toggle()} />
           <Item icon="chat" label="Conversas (WhatsApp, Slack…)" wide={wide} on={comOpen} badge={unread || undefined} onClick={() => useConversas.getState().toggle()} />
@@ -145,12 +156,16 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
   );
 }
 
-export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
+/** `icon`: o mesmo do menu, para a pessoa saber onde está (regra dos títulos, ver Titulo.tsx). */
+export function PageHeader({ title, icon, actions }: { title: string; icon: IconName; actions?: ReactNode }) {
   return (
     <header className="row page-hd" style={{ height: 72, padding: '0 32px', justifyContent: 'space-between', flex: 'none' }}>
-      <div>
-        {config.team && <div className="mono t3">{config.team.toUpperCase()}</div>}
-        <h1 className="h1" style={config.team ? { marginTop: 2 } : undefined}>{title}</h1>
+      <div className="pg-tit">
+        <span className="tit-m" aria-hidden><Icon name={icon} /></span>
+        <div>
+          {config.team && <div className="mono t3">{config.team.toUpperCase()}</div>}
+          <h1 className="h1" style={config.team ? { marginTop: 2 } : undefined}>{title}</h1>
+        </div>
       </div>
       <div className="row" style={{ gap: 8 }}>{actions}</div>
     </header>

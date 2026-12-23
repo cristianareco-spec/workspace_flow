@@ -8,7 +8,9 @@
 // Tudo é só leitura: o trama não aprova, não comenta nem faz merge.
 const { fetchRede } = require('./rede.cjs');
 const { execFile } = require('node:child_process');
+const { conferirChave } = require('./conferir-chave.cjs');
 const { ipcMain } = require('electron');
+const { acharPrograma, envComPath } = require('./caminhos.cjs');
 
 const NAME = /^[A-Za-z0-9_.-]{1,100}$/;
 const ok = (o, r) => NAME.test(String(o)) && NAME.test(String(r));
@@ -16,7 +18,7 @@ const ok = (o, r) => NAME.test(String(o)) && NAME.test(String(r));
 function setup({ getMain, readSecrets, writeSecrets }) {
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
 
-  const gh = (args) => new Promise((res) => execFile('gh', args, { timeout: 20000, windowsHide: true, maxBuffer: 16 << 20 }, (err, out) => res(err ? null : String(out))));
+  const gh = (args) => new Promise((res) => execFile(acharPrograma('gh') || 'gh', args, { timeout: 20000, windowsHide: true, maxBuffer: 16 << 20, env: envComPath() }, (err, out) => res(err ? null : String(out))));
   let ghState = null; // cache do "gh está logado?"
   const ghReady = async () => {
     if (ghState && Date.now() - ghState.at < 60000) return ghState.ok;
@@ -56,7 +58,7 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     }
     if (await ghReady()) {
       return new Promise((res, rej) => {
-        const c = execFile('gh', ['api', '-X', method, '-H', 'Accept: application/vnd.github+json', p.slice(1), '--input', '-'], { timeout: 30000, windowsHide: true, maxBuffer: 16 << 20 },
+        const c = execFile(acharPrograma('gh') || 'gh', ['api', '-X', method, '-H', 'Accept: application/vnd.github+json', p.slice(1), '--input', '-'], { timeout: 30000, windowsHide: true, maxBuffer: 16 << 20, env: envComPath() },
           (err, out, se) => { if (err) rej(new Error(/40[59]|422/.test(String(se)) ? 'GitHub respondeu 409.' : 'O GitHub CLI não conseguiu gravar neste repositório.')); else { try { res(JSON.parse(String(out))); } catch { res({}); } } });
         c.stdin.end(json);
       });
@@ -72,13 +74,15 @@ function setup({ getMain, readSecrets, writeSecrets }) {
     if (token && !user) try { user = (await api('/user')).login || ''; } catch { /* token inválido */ }
     return { cli, token, user };
   });
-  ipcMain.handle('github:setToken', (e, token) => {
+  ipcMain.handle('github:setToken', async (e, token, conferir) => {
     trusted(e);
-    const k = readSecrets();
+    const k = readSecrets(), antes = k.github;
     const t = String(token || '').trim();
     if (t) k.github = t; else delete k.github;
     writeSecrets(k);
-    return true;
+    if (!t || !conferir) return true;
+    return conferirChave('GitHub', async () => { const eu = await api('/user'); return eu.login ? `Conta ${eu.login}` : true; },
+      () => { const s = readSecrets(); if (antes) s.github = antes; else delete s.github; writeSecrets(s); });
   });
 
   // Execuções recentes do GitHub Actions (deploys, testes): base dos avisos de deploy.

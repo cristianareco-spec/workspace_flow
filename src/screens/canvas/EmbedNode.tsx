@@ -92,7 +92,7 @@ export function ServicePicker({ onPick, compact }: { onPick: (service: string, u
 }
 
 /** A página do serviço: <webview> no app; prévia em <iframe> no navegador. */
-function Frame({ url, onNav, live, big, partition, hold, onRodar }: { url: string; onNav?: (url: string, title: string) => void; live: boolean; big?: boolean; partition: string; hold?: { current: FrameEl | null }; onRodar?: () => string }) {
+export function Frame({ url, onNav, live, big, partition, hold, onRodar }: { url: string; onNav?: (url: string, title: string) => void; live: boolean; big?: boolean; partition: string; hold?: { current: FrameEl | null }; onRodar?: () => string }) {
   const [aviso, setAviso] = useState('');
   const ref = useRef<WebviewEl | null>(null);
   const keep = (el: HTMLElement | null) => { ref.current = el as WebviewEl | null; if (hold) hold.current = el as FrameEl | null; };
@@ -239,7 +239,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
                 </>
               )}
               <button className="btn g i sm" title="Recarregar" aria-label="Recarregar" onClick={() => setKey((k) => k + 1)}><Icon name="reload" size={13} /></button>
-              <button className="btn g i sm" title="Abrir em tela cheia" aria-label="Abrir em tela cheia" onClick={() => setBig(true)}><Icon name="open" size={13} /></button>
+              <button className="btn g i sm" title="Abrir em tela cheia" aria-label="Abrir em tela cheia" onClick={() => setBig(true)}><Icon name="expand" size={13} /></button>
               {desktop && !svc.partition && <button className="btn g i sm" title="Abrir no navegador do trama" aria-label="Abrir no navegador do trama" onClick={() => abrirLink(url)}><Icon name="globe" size={13} /></button>}
               {desktop && /^https:/i.test(url) && <button className="btn g i sm" title="Abrir no Chrome (navegador do computador)" aria-label="Abrir no Chrome" onClick={() => void desktop!.browser.external(url).catch(() => undefined)}><Icon name="open" size={13} /></button>}
               <button className="btn g i sm" title="Trocar de arquivo" aria-label="Trocar de arquivo" onClick={() => update(id, { url: undefined, title: undefined })}><Icon name="link" size={13} /></button>
@@ -268,7 +268,7 @@ export const EmbedNode = memo(function EmbedNode({ id, data, selected }: P) {
                   {selected && <span className="emb-tip">Duplo clique para editar · Esc volta ao canvas</span>}
                 </div>
               )}
-              {big && <div className="emb-away"><Icon name="open" /><span>Aberto em tela cheia</span></div>}
+              {big && <div className="emb-away"><Icon name="expand" /><span>Aberto em tela cheia</span></div>}
             </>
           ) : (
             <ServicePicker compact onPick={(service, u) => { update(id, { service, url: u, title: undefined }); setEditing(id); }} />

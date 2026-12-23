@@ -1,7 +1,7 @@
 /**
  * O palco do mutirão (0.42): cada novelo rola e desenrola o próprio fio até a tarefa, a tarefa pronta vira um nó, e o
  * ponto da marca leva esse nó até a malha da entrega. Tudo que se mexe aqui aconteceu de verdade: o desenho sai do
- * estado do trabalho (data/tear.ts), e o que já estava feito quando a tela abriu aparece feito, sem encenar de novo.
+ * estado do trabalho (data/tearMutirao.ts), e o que já estava feito quando a tela abriu aparece feito, sem encenar de novo.
  */
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
@@ -9,7 +9,7 @@ import { NoveloAvatar, type HumorNovelo } from '../NoveloAvatar';
 import { Ponto } from '../MarcaMotion';
 import { guiaDe, oficio, type Novelo, type Trabalho } from '../../data/novelos';
 import { foiParada, type Tarefa } from '../../data/mutirao';
-import { caminhoDo, desenharTear, linhaDaTarefa, linhasDoPano, lugarDoNovelo, TEAR, torcao, type Desenho, type Ponto as P2, type SituacaoDoTear } from '../../data/tear';
+import { caminhoDo, desenharTear, linhaDaTarefa, linhasDoPano, lugarDoNovelo, TEAR, torcao, type Desenho, type Ponto as P2, type SituacaoDoTear } from '../../data/tearMutirao';
 import { useVago } from '../passeio/loja';
 import { corDoFio, Malha, No, type ComoNo } from './desenhos';
 

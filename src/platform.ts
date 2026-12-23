@@ -1,4 +1,7 @@
 /** Recursos do app de desktop (Electron). No navegador, `desktop` é undefined e o app usa o armazenamento do navegador. */
+import type { Clone, ProjetoConhecido, RepoAchado } from './data/comecar';
+import type { Programa, ProgramaId } from './data/preparo';
+
 export type Provider = 'anthropic' | 'openai' | 'gemini';
 export type UpdateStatus = { status: 'checking' | 'downloading' | 'latest' | 'ready' | 'error' | 'dev'; version?: string; percent?: number; message?: string };
 /** Conversa num formato comum aos três provedores (o processo principal converte). */
@@ -176,10 +179,73 @@ type Bridge = {
     /** Últimos commits do ramo da sessão e do principal (git log só leitura; parse em src/data/commits.ts). null fora de um repositório. */
     commits?: (root: string, ramo?: string) => Promise<CommitsProjeto | null>;
   };
+  /** Primeira abertura (0.41): os programas dos agentes neste computador (electron/preparo.cjs). */
+  preparo?: {
+    /** A situação de todos agora. As novidades chegam por onMudou, uma de cada vez. `forcar`: procura de novo em tudo. */
+    lista: (forcar?: boolean) => Promise<Programa[]>;
+    /** Abre um terminal do trama com o instalador ou o login do programa. */
+    rodar: (id: ProgramaId, acao: 'instalar' | 'entrar') => Promise<Programa>;
+    /** Procura versão nova dos agentes instalados, no máximo uma vez por dia (electron/versoes.cjs). Devolve a situação de todos. */
+    novidades: () => Promise<Programa[]>;
+    /** Põe na fila e atualiza um de cada vez. Quem está em uso não entra, e volta com `ocupado` dizendo onde. */
+    atualizar: (ids: ProgramaId[]) => Promise<Programa[]>;
+    /** Fecha o terminal do programa, ou tira da fila quem só esperava. */
+    parar: (id: ProgramaId) => Promise<void>;
+    site: (id: ProgramaId | 'node') => Promise<void>;
+    onMudou: (cb: (p: Programa) => void) => () => void;
+  };
+  /** Começar um projeto (0.41): electron/comecar.cjs. */
+  comecar?: {
+    onde: () => Promise<{ pasta: string; curta: string }>;
+    trocar: () => Promise<{ pasta: string; curta: string }>;
+    clonar: (endereco: string) => Promise<Clone>;
+    cancelar: () => Promise<boolean>;
+    estado: () => Promise<Clone | null>;
+    novo: (nome: string) => Promise<string>;
+    /** Sem projeto: a pasta de rascunhos, com histórico. */
+    solto: () => Promise<string>;
+    /** Pergunta a pasta e devolve os repositórios que estão dentro dela. */
+    varios: () => Promise<{ pasta: string; unico?: string; repos: RepoAchado[] } | null>;
+    trazer: (roots: string[]) => Promise<string[]>;
+    conhecidos: () => Promise<ProjetoConhecido[]>;
+    onClone: (cb: (c: Clone) => void) => () => void;
+  };
+  /** Frota (0.41): vários agentes ao mesmo tempo, cada um na sua cópia do projeto (electron/frota.cjs). */
+  frota?: {
+    lista: () => Promise<TarefaFrota[]>;
+    /** Ramo e mudanças não gravadas do projeto. pronto = tem histórico (Git) para fazer cópias. */
+    projeto: (root: string) => Promise<ProjetoFrota>;
+    /** Cria o histórico de um projeto que não tem (pergunta antes). null = a pessoa cancelou. */
+    preparar: (root: string) => Promise<ProjetoFrota | null>;
+    criar: (p: { root: string; pedido: string; agente: AgenteFrota; modelo?: string; esforco?: string }) => Promise<TarefaFrota>;
+    mandar: (id: string, texto: string) => Promise<TarefaFrota>;
+    continuar: (id: string) => Promise<TarefaFrota>;
+    /** Outro agente continua a mesma tarefa, na mesma cópia. */
+    passar: (id: string, agente: AgenteFrota, texto?: string) => Promise<TarefaFrota>;
+    parar: (id: string) => Promise<TarefaFrota>;
+    responder: (id: string, pedido: string, r: RespostaFrota) => Promise<void>;
+    /** A conversa inteira da tarefa, guardada pelo trama. */
+    conversa: (id: string) => Promise<FalaFrota[]>;
+    /** Os comandos que este projeto deixa rodar sem perguntar. */
+    liberados: (raiz: string) => Promise<string[]>;
+    /** Volta a perguntar antes dele. Devolve os que ficaram. */
+    tirarLiberado: (raiz: string, cmd: string) => Promise<string[]>;
+    arquivos: (id: string) => Promise<ArquivoFrota[]>;
+    /** Impressão dos arquivos mudados neste instante. */
+    retrato: (id: string) => Promise<string>;
+    diff: (id: string, arquivo: string) => Promise<string>;
+    /** Junta ao projeto (pergunta antes). ok=false sem conflito = a pessoa cancelou. */
+    juntar: (id: string) => Promise<{ ok: boolean; conflito?: string[]; /** Por que a cópia ficou no computador. */ sobrou?: string; /** O que existe só nela. */ guardados?: string[]; /** Deviam sair do projeto, mas um programa aberto não deixou. */ presos?: string[] }>;
+    acertar: (id: string) => Promise<TarefaFrota>;
+    descartar: (id: string) => Promise<boolean>;
+    pasta: (id: string) => Promise<string>;
+    onMudou: (cb: (l: TarefaFrota[]) => void) => () => void;
+  };
   /** Dados conectados para os gráficos: Meta Ads, Google Ads, ClickUp e planilha CSV (chaves no cofre). */
   dados: {
     status: () => Promise<{ meta: boolean; gads: boolean; clickup: boolean; hubspot?: boolean; pipedrive?: boolean; csv: boolean }>;
-    setKey: (provider: 'meta' | 'gads' | 'clickup' | 'hubspot' | 'pipedrive', value: Record<string, string> | null) => Promise<boolean>;
+    /** `conferir`: só guarda se a ferramenta aceitar a chave, e devolve o que achou ("12 negócios encontrados"). */
+    setKey: (provider: 'meta' | 'gads' | 'clickup' | 'hubspot' | 'pipedrive', value: Record<string, string> | null, conferir?: boolean) => Promise<boolean | string>;
     contas: (provider: DataProvider) => Promise<{ id: string; nome: string }[]>;
     serie: (src: DataSrc) => Promise<DataResult>;
     clickupTabela: (listId: string) => Promise<NotionTable>;
@@ -206,7 +272,7 @@ type Bridge = {
   /** n8n da própria pessoa (Cloud ou local) pela API pública: as automações rodam lá. */
   n8n: {
     status: () => Promise<{ connected: boolean; url: string; total?: number; error?: string }>;
-    setKey: (url: string, key: string) => Promise<boolean>;
+    setKey: (url: string, key: string, conferir?: boolean) => Promise<boolean | string>;
     workflows: () => Promise<N8nWorkflowInfo[]>;
     workflow: (id: string) => Promise<N8nWorkflow & { id: string; active: boolean; url: string }>;
     save: (wf: N8nWorkflow, id?: string) => Promise<{ id: string; url: string; active: boolean }>;
@@ -217,14 +283,14 @@ type Bridge = {
   /** Notion por integração (chave no cofre do app): bases de dados como card, só leitura. */
   notion: {
     status: () => Promise<{ token: boolean; user: string; workspace: string }>;
-    setToken: (token: string) => Promise<boolean>;
+    setToken: (token: string, conferir?: boolean) => Promise<boolean | string>;
     databases: () => Promise<{ id: string; title: string; url: string; icon?: string }[]>;
     query: (id: string) => Promise<NotionTable>;
   };
   /** GitHub só leitura: via GitHub CLI logado ou token no cofre do app. */
   github: {
     status: () => Promise<{ cli: boolean; token: boolean; user: string }>;
-    setToken: (token: string) => Promise<boolean>;
+    setToken: (token: string, conferir?: boolean) => Promise<boolean | string>;
     prs: (owner: string, repo: string) => Promise<{ repo: string; prs: PullRequest[]; at: number }>;
     files: (owner: string, repo: string, n: number) => Promise<{ file: string; status: string; add: number; del: number }[]>;
     runs: (owner: string, repo: string) => Promise<GhRun[]>;
@@ -260,8 +326,69 @@ export type SsoConfig = {
   nomeProvedor?: string; temSegredo?: boolean; quebrado?: boolean;
 };
 export type RedeAcesso = { host: string; id: string };
-export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
+export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity' | 'opencode' | 'copilot' | 'aider' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
 export type AgenteSessao = 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity';
+/** Os agentes que a Frota sabe conduzir (electron/frota-agentes.cjs). */
+export type AgenteFrota = 'claude' | 'codex' | 'cursor' | 'antigravity' | 'copilot';
+/** Uma tarefa da frota (0.41): só fatos, vindos de electron/frota.cjs. A situação é calculada em src/data/frota.ts. */
+export interface TarefaFrota {
+  id: string;
+  /** Pasta principal do repositório. */
+  root: string;
+  /** Pasta de onde a tarefa saiu: a mesma, ou uma subpasta dela. */
+  raiz: string;
+  projeto: string; titulo: string; pedido: string; agente: AgenteFrota;
+  ramo: string; base: string; criada: number;
+  /** O programa do agente está aberto agora. */
+  viva: boolean;
+  atividade: 'abrindo' | 'trabalhando' | 'conferindo' | 'permissao' | 'pergunta' | 'parado' | 'falhou' | 'saiu';
+  /** Onde estava antes do pedido de permissão. */
+  antes?: 'trabalhando' | 'conferindo';
+  desde: number; ultimoSinal?: number; fazendo?: string; turnos: number;
+  permissao?: { id: string; ferramenta: string; oque: string; texto: string; motivo: string; perigo: string; sempre: boolean; em: number; /** Grande demais para mostrar inteiro: só dá para negar. */ cortado?: boolean; /** Já estava liberado, e este arquivo mudou depois: por isso pergunta de novo. */ mudou?: string };
+  pergunta?: string; confianca?: boolean; falha?: string; resposta?: string;
+  /** O que o programa mostra no terminal antes de começar: pede a conta, as ferramentas do projeto, ou é a primeira vez dele. */
+  naTela?: 'conta' | 'ferramentas' | 'comeco';
+  /** Parou porque o limite do plano dele acabou. */
+  limite?: boolean;
+  /** Quem trabalhou nela antes deste agente. */
+  jaFez?: AgenteFrota[];
+  mudou: { arquivos: number; mais: number; menos: number };
+  /** Arquivos mudados, contados a cada sinal do agente. */
+  arquivos?: ArquivoFrota[];
+  conflito?: string[]; juntada?: { em: number; commit: string };
+  /** A pessoa apertou Esc no terminal: o agente parou no meio e espera uma nova ordem. */
+  interrompida?: boolean;
+  /** A tarefa já está no projeto, mas a cópia ficou no computador: por que, e o que existe só nela. */
+  sobrou?: { motivo: string; guardados: string[] };
+  /** Cresce a cada fala nova, e também quando a resposta chega depois: quando muda, a tela lê a conversa de novo. */
+  falas?: number;
+  /** O que o agente fez de verdade, na ordem (os últimos 80). */
+  passos?: PassoFrota[];
+  /** Impressão dos arquivos mudados: troca quando qualquer um deles muda. */
+  retrato?: string;
+  /** Só na demonstração da versão web. */
+  exemplo?: boolean;
+}
+export type TipoPasso = 'voce' | 'leu' | 'procurou' | 'editou' | 'rodou' | 'conferiu' | 'web' | 'ajudante' | 'usou' | 'terminou' | 'falhou' | 'caiu' | 'interrompeu' | 'passou';
+/** `projeto`: nas próximas tarefas dele também. Só para conferências simples, como os testes. */
+export type RespostaFrota = 'sim' | 'nao' | 'sempre' | 'projeto';
+/** Uma fala da conversa de uma tarefa. */
+export interface FalaFrota {
+  em: number; de: 'voce' | 'agente' | 'trama'; texto: string;
+  /** Qual agente falou, ou qual assumiu a tarefa. */
+  quem?: AgenteFrota; oque?: 'passou';
+  /** O que ele fez nesta vez. */
+  passos?: Pick<PassoFrota, 'tipo' | 'alvo' | 'vezes' | 'ok' | 'negado'>[];
+  fim?: 'terminou' | 'falhou' | 'interrompeu' | 'caiu'; motivo?: string;
+}
+export interface PassoFrota {
+  n: number; tipo: TipoPasso; alvo: string; em: number; fim?: number; vezes?: number;
+  /** true deu certo, false falhou; sem valor = ainda rodando, ou o programa não contou. */
+  ok?: boolean; erro?: string; pediu?: boolean; negado?: boolean;
+}
+export interface ArquivoFrota { arquivo: string; mais: number; menos: number; novo: boolean }
+export interface ProjetoFrota { root: string; nome: string; ramo: string; semGravar: number; pronto: boolean }
 /** Saída crua do git log da sessão (electron/sessoes.cjs → commits). */
 export type CommitsProjeto = { atual: string; principal: string; ramo: string; pontaRamo: string; pontaPrincipal: string; log: string };
 /** Uma sessão de agente achada nos arquivos do próprio agente (electron/sessoes.cjs). */

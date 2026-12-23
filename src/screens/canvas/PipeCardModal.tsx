@@ -6,6 +6,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
+import { Titulo } from '../../components/Titulo';
 import { Icon } from '../../components/ui';
 import { CampoData } from '../../components/CampoData';
 import { useTrama } from '../../data/store';
@@ -81,17 +82,17 @@ export function PipeCardModal({ id, nodes, edges, onClose }: { id: string; nodes
   const lado = (
     <>
       <section className="ppm-sec">
-        <h3>Mover para</h3>
+        <Titulo icone="arrow">Mover para</Titulo>
         {ds.length ? <div className="ppm-mover">{ds.map((x) => <button key={x.id} className={x.proxima ? 'prox' : ''} onClick={() => pipe({ k: 'mover', card: id, para: x.id })}>{x.proxima && <Icon name="arrow" size={12} />}{x.fase}</button>)}</div>
           : <p className="ppm-vazio">Crie outra fase no pipe (menu ⋯ da fase → Próxima fase).</p>}
       </section>
       <section className="ppm-sec">
-        <h3>Conexões <span>{ligacoes.length}</span></h3>
+        <Titulo icone="conn">Conexões <span className="tit-n">{ligacoes.length}</span></Titulo>
         {ligacoes.length ? <ul className="ppm-con">{ligacoes.map((l) => <li key={l.id}><Icon name={l.sai ? 'arrow' : 'back'} size={13} /><span>{l.sai ? 'Leva a' : 'Vem de'}</span><b>{l.nome}</b>{l.rotulo && <em>{l.rotulo}</em>}</li>)}</ul>
           : <p className="ppm-vazio">Puxe uma seta das bolinhas do card até qualquer coisa no quadro: outra fase, um documento, uma tela, outro card.</p>}
       </section>
       <section className="ppm-sec">
-        <h3>Caminho</h3>
+        <Titulo icone="route">Caminho</Titulo>
         <ol className="ppm-hist">
           {(c.hist?.length ? c.hist : [{ fase: f.fase, de: c.desde }]).map((h, i) => (
             <li key={i} className={h.problema ? 'ruim' : ''}><i /><div><b>{h.fase}</b><span>{dataLonga(h.de)} · {diasTxt(((h.ate ?? agora) - h.de) / 86400000)}{h.problema ? ' · deu problema' : ''}{h.por ? ` · ${h.por}` : ''}</span></div></li>
@@ -100,7 +101,7 @@ export function PipeCardModal({ id, nodes, edges, onClose }: { id: string; nodes
         <p className="ppm-criado">Criado em {dataLonga(c.criado)}{c.veio ? ` · veio de ${c.veio}` : ''}</p>
       </section>
       <section className="ppm-sec">
-        <h3>Destaque do card</h3>
+        <Titulo icone="palette">Destaque do card</Titulo>
         <Paleta rotulo="Cor do card" valor={c.cor} onEscolher={(cor) => salvar({ cor: cor === c.cor ? undefined : cor })} />
       </section>
     </>
@@ -134,7 +135,7 @@ export function PipeCardModal({ id, nodes, edges, onClose }: { id: string; nodes
               </div>
             </section>
             <section className="ppm-sec">
-              <h3>Subtarefas {c.check?.length ? <span>{feitos}/{c.check.length}</span> : null}</h3>
+              <Titulo tom={feitos && feitos === c.check?.length ? 'ok' : 'neutro'} icone="check">Subtarefas {c.check?.length ? <span className="tit-n">{feitos}/{c.check.length}</span> : null}</Titulo>
               {c.check?.length ? <div className="ppm-prog" aria-hidden><i style={{ width: `${Math.round((feitos / c.check.length) * 100)}%` }} /></div> : null}
               <ul className="ppm-check">
                 {(c.check ?? []).map((k, i) => (
@@ -148,7 +149,7 @@ export function PipeCardModal({ id, nodes, edges, onClose }: { id: string; nodes
               {!c.sub && (c.check?.length ?? 0) > 1 && <button className="ppm-link" onClick={() => { pipe({ k: 'processo', card: id }); onClose(); }} title="Cria um pipe só deste card (A fazer, Fazendo, Feito), ligado a ele; as subtarefas viram os cards"><Icon name="route" size={13} /> Virar fluxo próprio</button>}
             </section>
             <section className="ppm-sec">
-              <h3>Anotações</h3>
+              <Titulo icone="note">Anotações</Titulo>
               <Notas valor={c.notas ?? ''} onSalvar={(v) => salvar({ notas: v.trim() || undefined })} />
             </section>
             {!grande && lado}

@@ -1,10 +1,13 @@
 /** Carregando, pagamento, plano ativado, a janela que junta tudo e o "Meu plano" de Ajustes. */
 import { useEffect, useRef, useState } from 'react';
 import { PLANOS, abrirPlanos, definirAssinatura, fecharPlano, precoPorMes, useAssinatura, useJanelaPlano, type Assinatura, type PlanoId } from '../../data/planos';
+import { abrirPreparo } from '../../data/preparoStore';
 import { fraseDoErro } from '../../data/voz';
 import { Estado, Ponto, TextoAnimado } from '../MarcaMotion';
 import { Icon } from '../ui';
 import { ConteudoBloqueio } from './Bloqueio';
+import { PlanoDev } from './PlanoDev';
+import { LogoDev } from '../LogoDev';
 import { EscolherPlano } from './Planos';
 import { Emblema, Guarda, IconePlano, Tecendo, type EstadoCadeado } from './desenhos';
 
@@ -37,8 +40,8 @@ export function PlanoAtivado({ plano, continuar }: { plano: PlanoId; continuar: 
     <div className="kp-bloqueio" role="status">
       <Guarda estado={estado} tam={208} />
       <TextoAnimado as="b" className="kp-titulo" texto="Tudo aberto." atraso={0.7} />
-      <p className="kp-texto">O plano {PLANOS[plano].nome} está ativo. Continue de onde parou.</p>
-      <div className="kp-acoes"><button className="btn p kp-cta" onClick={continuar}>Continuar</button></div>
+      <p className="kp-texto">O plano {PLANOS[plano].nome} está ativo. {plano === 'dev' ? 'Falta só preparar os agentes.' : 'Continue de onde parou.'}</p>
+      <div className="kp-acoes"><button className="btn p kp-cta" onClick={continuar}>{plano === 'dev' ? 'Preparar os agentes' : 'Continuar'}</button></div>
     </div>
   );
 }
@@ -71,16 +74,21 @@ export function JanelaPlano({ assinar, avisar }: { assinar: (p: PlanoId) => Prom
     try { definirAssinatura(await assinar(p)); setPasso({ em: 'ativado', plano: p }); } catch (e) { setPasso({ em: 'erro', texto: fraseDoErro(e), plano: p }); }
   };
   const larga = passo.em === 'inicio' && janela?.tela === 'planos';
+  // o que é de desenvolvimento não mostra o cadeado: abre direto o plano dele, com tudo o que inclui
+  const dev = passo.em === 'inicio' && (janela?.tela === 'dev' || (janela?.tela === 'bloqueio' && janela.recurso === 'dev'));
+  /** Assinou (ou a cobrança ainda não existe): o próximo passo é preparar os agentes. */
+  const preparar = () => { fechar(); abrirPreparo(); };
   return (
-    <dialog ref={ref} className={`kp-janela${larga ? ' larga' : ''}`} aria-label="Planos do trama" onCancel={(e) => { e.preventDefault(); fechar(); }} onClose={aoFechar} onClick={(e) => { if (e.target === e.currentTarget) fechar(); }}>
+    <dialog ref={ref} className={`kp-janela${larga ? ' larga' : ''}${dev ? ' dev' : ''}`} aria-label="Planos do trama" onCancel={(e) => { e.preventDefault(); fechar(); }} onClose={aoFechar} onClick={(e) => { if (e.target === e.currentTarget) fechar(); }}>
       {janela && (
         <div className="kp-janela-corpo">
           {passo.em !== 'pagando' && <button className="btn g i kp-fechar" onClick={fechar} aria-label="Fechar"><Icon name="x" /></button>}
           {passo.em === 'pagando' && <CarregandoTrama texto="Conferindo o pagamento" detalhe="Leva só alguns segundos." />}
-          {passo.em === 'ativado' && <PlanoAtivado plano={passo.plano} continuar={fechar} />}
+          {passo.em === 'ativado' && <PlanoAtivado plano={passo.plano} continuar={passo.plano === 'dev' ? preparar : fechar} />}
           {passo.em === 'erro' && <Estado tipo="erro" titulo="O pagamento não passou." texto={passo.texto} acao={<><button className="btn p" onClick={() => void pagar(passo.plano)}>Tentar de novo</button><button className="btn" onClick={() => setPasso({ em: 'inicio' })}>Voltar</button></>} />}
           {passo.em === 'inicio' && janela.tela === 'planos' && <EscolherPlano atual={atual} assinar={(p) => void pagar(p)} avisar={avisar} />}
-          {passo.em === 'inicio' && janela.tela === 'bloqueio' && <ConteudoBloqueio key={janela.recurso} recurso={janela.recurso} voltar={fechar} />}
+          {dev && <PlanoDev assinar={() => void pagar('dev')} comecar={preparar} />}
+          {passo.em === 'inicio' && janela.tela === 'bloqueio' && !dev && <ConteudoBloqueio key={janela.recurso} recurso={janela.recurso} voltar={fechar} />}
         </div>
       )}
     </dialog>
@@ -100,7 +108,7 @@ export function MeuPlano({ trocarPagamento, cancelar, recibos }: { trocarPagamen
     : p.centavos ? `Ativo.${ate ? ` Renova em ${ate}.` : ''}` : 'Ativo.';
   return (
     <section className={`kp-meu s-${p ? a.situacao : 'sem'}`}>
-      <span className="kp-meu-arte"><Emblema plano={a.plano ?? 'semente'} tam={88} /></span>
+      <span className="kp-meu-arte">{a.plano === 'dev' ? <LogoDev altura={34} /> : <Emblema plano={a.plano ?? 'semente'} tam={88} />}</span>
       <div className="kp-meu-txt">
         <h3>{p ? <>Plano {p.nome}</> : 'Sem plano'}</h3>
         <p>{linha}</p>

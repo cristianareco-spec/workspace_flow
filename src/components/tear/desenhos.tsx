@@ -1,13 +1,13 @@
 /**
  * Peças do tear (0.42): o nó, a malha pendurada na agulha e a bola de lã do gasto. Só desenho: as regras estão em
- * data/tear.ts. A cor de cada fio é a do pelo do novelo (PELO_COR); o resto vem dos tokens da marca. A agulha termina
+ * data/tearMutirao.ts. A cor de cada fio é a do pelo do novelo (PELO_COR); o resto vem dos tokens da marca. A agulha termina
  * no ponto coral: a entrega leva a assinatura do trama.
  */
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { NoveloAvatar } from '../NoveloAvatar';
 import { PELO_COR, type Avatar, type Novelo } from '../../data/novelos';
-import { alturaDaCarreira, type LinhaDoPano } from '../../data/tear';
+import { alturaDaCarreira, type LinhaDoPano } from '../../data/tearMutirao';
 
 const SEM_DONO = '#9AA0A8';
 /** A cor do fio de um novelo, sempre em hexadecimal (a malha é desenhada com ela). */

@@ -2,18 +2,17 @@
  * Peças de tela dos novelos (0.35): logo do motor com o uso do plano, editor do avatar, seletor de motor.
  */
 import { useEffect, useState } from 'react';
-import { desktop, type AgentId, type AgentInfo, type LimiteIa } from '../platform';
+import { desktop, type AgenteFrota, type AgentId, type AgentInfo, type LimiteIa } from '../platform';
 import { AGENTES } from '../screens/canvas/agentesInfo';
-import { asset } from '../config';
 import { ACESSORIOS, BICHOS, FORMAS, OLHOS, PELO_COR, PELOS, SOBRANCELHAS, TEXTURAS, type Avatar, type Motor } from '../data/novelos';
+import { AgenteIcone } from './AgenteIcone';
 import { NoveloAvatar } from './NoveloAvatar';
+import { Rotulo } from './Titulo';
 
-/** Logo real da IA. O do Codex é branco na marca: aqui segue a cor do texto para aparecer no claro e no escuro. */
-export function MotorLogo({ a, size = 16 }: { a: AgentId | 'api'; size?: number }) {
+/** O ícone do programa que faz o trabalho, ou a chave quando é a API. */
+export function MotorLogo({ a, size = 16, mudo }: { a: AgentId | AgenteFrota | 'api'; size?: number; mudo?: boolean }) {
   if (a === 'api') return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden><path d="M7 14a5 5 0 1 1 4.9-6H22v4h-2v3h-3v-3h-5.1A5 5 0 0 1 7 14Zm0-3a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" fill="currentColor" /></svg>;
-  const i = AGENTES[a];
-  if (i.png) return <img className="nv-logo" src={asset(i.png)} width={size} height={size} alt={i.nome} draggable={false} />;
-  return <svg className="nv-logo" viewBox="0 0 24 24" width={size} height={size} role="img" aria-label={i.nome}><path d={i.path} fill={a === 'codex' ? 'currentColor' : i.cor} fillRule="evenodd" /></svg>;
+  return <AgenteIcone a={a} size={size} mudo={mudo} />;
 }
 
 const quando = (ms: number) => {
@@ -103,32 +102,32 @@ export function EditorAvatar({ a, onChange }: { a: Avatar; onChange: (a: Avatar)
     <div className="nv-editor">
       <div className="nv-editor-palco"><NoveloAvatar a={a} tam={220} humor="parado" /></div>
       <div className="nv-editor-campos">
-        <fieldset><legend>Bicho</legend>
+        <fieldset><Rotulo como="legend" icone="zen">Bicho</Rotulo>
           <div className="nv-acs">{BICHOS.map((o) => (
             <button key={o} type="button" className={`nv-ac-bt${a.bicho === o ? ' on' : ''}`} aria-pressed={a.bicho === o} onClick={() => set({ bicho: o })}>
               <NoveloAvatar a={{ ...a, bicho: o, acessorio: 'nenhum' }} tam={48} quieto /><span>{NOME_BICHO[o]}</span>
             </button>
           ))}</div>
         </fieldset>
-        <fieldset><legend>Formato do corpo</legend>
+        <fieldset><Rotulo como="legend" icone="shape">Formato do corpo</Rotulo>
           <div className="nv-seg" role="radiogroup">{FORMAS.map((o) => <button key={o} type="button" role="radio" aria-checked={a.forma === o} className={a.forma === o ? 'on' : ''} onClick={() => set({ forma: o })}>{NOME_FORMA[o]}</button>)}</div>
         </fieldset>
-        <fieldset><legend>Cor do pelo</legend>
+        <fieldset><Rotulo como="legend" icone="palette">Cor do pelo</Rotulo>
           <div className="nv-cores">{PELOS.map((p) => <button key={p} type="button" className={`nv-cor pc-${p}${a.pelo === p ? ' on' : ''}`} aria-pressed={a.pelo === p} aria-label={PELO_COR[p].nome} title={PELO_COR[p].nome} onClick={() => set({ pelo: p })}><i style={{ background: PELO_COR[p].hex }} /></button>)}</div>
         </fieldset>
-        <fieldset><legend>Tipo de pelo</legend>
+        <fieldset><Rotulo como="legend" icone="sketch">Tipo de pelo</Rotulo>
           <div className="nv-seg" role="radiogroup">{TEXTURAS.map((o) => <button key={o} type="button" role="radio" aria-checked={a.textura === o} className={a.textura === o ? 'on' : ''} onClick={() => set({ textura: o })}>{NOME_TEX[o]}</button>)}</div>
         </fieldset>
-        <fieldset><legend>Comprimento do pelo</legend>
+        <fieldset><Rotulo como="legend" icone="scissors">Comprimento do pelo</Rotulo>
           <div className="nv-seg" role="radiogroup">{([1, 2, 3] as const).map((c) => <button key={c} type="button" role="radio" aria-checked={a.comprimento === c} className={a.comprimento === c ? 'on' : ''} onClick={() => set({ comprimento: c })}>{['Curto', 'Médio', 'Peludão'][c - 1]}</button>)}</div>
         </fieldset>
-        <fieldset><legend>Olhos</legend>
+        <fieldset><Rotulo como="legend" icone="rec">Olhos</Rotulo>
           <div className="nv-seg" role="radiogroup">{OLHOS.map((o) => <button key={o} type="button" role="radio" aria-checked={a.olhos === o} className={a.olhos === o ? 'on' : ''} onClick={() => set({ olhos: o })}>{NOME_OLHO[o]}</button>)}</div>
         </fieldset>
-        <fieldset><legend>Sobrancelhas</legend>
+        <fieldset><Rotulo como="legend" icone="minus">Sobrancelhas</Rotulo>
           <div className="nv-seg" role="radiogroup">{SOBRANCELHAS.map((o) => <button key={o} type="button" role="radio" aria-checked={a.sobrancelha === o} className={a.sobrancelha === o ? 'on' : ''} onClick={() => set({ sobrancelha: o })}>{NOME_SOB[o]}</button>)}</div>
         </fieldset>
-        <fieldset><legend>Acessório</legend>
+        <fieldset><Rotulo como="legend" icone="star">Acessório</Rotulo>
           <div className="nv-acs">{ACESSORIOS.map((o) => (
             <button key={o} type="button" className={`nv-ac-bt${a.acessorio === o ? ' on' : ''}`} aria-pressed={a.acessorio === o} onClick={() => set({ acessorio: o })}>
               <NoveloAvatar a={{ ...a, acessorio: o }} tam={40} quieto /><span>{NOME_AC[o]}</span>

@@ -9,7 +9,7 @@ const out = process.argv[2];
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const r = {};
 const b = await chromium.launch();
-const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: out ? 2 : 1, reducedMotion: 'reduce' });
+const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: out && !process.env.GUIA ? 2 : 1, reducedMotion: 'reduce' });
 ctx.setDefaultTimeout(40000);
 const foto = async (p, n) => { if (!out) return; await p.waitForSelector('.abertura', { state: 'detached', timeout: 8000 }).catch(() => {}); await p.waitForTimeout(400); await p.screenshot({ path: `${out}/${n}.png` }); };
 
@@ -42,7 +42,7 @@ await p.addInitScript(() => {
     state: {
       load: () => { const s = chave && (dispatchEvent(new Event('trama:gravar')), localStorage).getItem(chave); if (!s) return null; const o = JSON.parse(s); o.state.welcomed = true; return JSON.stringify(o); },
       save: (j) => { if (chave) localStorage.setItem(chave, j); },
-      saveNow: (j) => { if (chave) localStorage.setItem(chave, j); }, // 0.40: gravação na hora ao sair, como no app
+      saveNow: (j) => { if (chave) localStorage.setItem(chave, j); }, // 0.40: o que o app grava ao sair da página
     },
     ai: {
       status: async () => ({ anthropic: true, openai: false, gemini: false, encrypted: true }),

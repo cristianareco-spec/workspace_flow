@@ -23,19 +23,21 @@ export const ROTULO_TIPO: Record<TipoItem, string> = {
 };
 export const ROTULO_PRIORIDADE: Record<Prioridade, string> = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
 const PESO: Record<Prioridade, number> = { alta: 3, media: 2, baixa: 1 };
-const ORIGEM: Record<string, string> = { github: 'GitHub', n8n: 'n8n', trama: 'Lembrete', crm: 'CRM' };
+const ORIGEM: Record<string, string> = { github: 'GitHub', n8n: 'n8n', trama: 'Lembrete', crm: 'CRM', frota: 'Frota' };
 
 export function tipoDoAviso(a: AvisoLike): TipoItem {
   if (a.svc === 'github') return 'deploy';
   if (a.svc === 'n8n') return 'automacao';
   if (a.svc === 'trama') return 'lembrete';
   if (a.svc === 'crm') return 'crm';
+  if (a.svc === 'frota') return 'revisao';
   return 'mensagem';
 }
 
 /** Falha é alta; mensagem, lembrete e CRM são médias; deploy que deu certo ou em andamento é baixa. */
 export function prioridadeDoAviso(a: AvisoLike): Prioridade {
   if (a.tone === 'erro') return 'alta';
+  if (a.svc === 'frota') return 'media'; // o agente parou e espera a pessoa, mesmo quando deu certo
   if (a.tone === 'ok' || a.tone === 'andamento') return 'baixa';
   const t = tipoDoAviso(a);
   return t === 'deploy' || t === 'automacao' ? 'baixa' : 'media';

@@ -1,0 +1,51 @@
+// Base dos testes do motor da frota (0.41): projeto com Git de verdade, terminal de verdade e um agente de mentira
+// que fala como o Claude Code e o Copilot (gancho HTTP) e como o Codex, o Cursor e o Antigravity (gancho por comando, passando
+// pelo electron/frota-sinal.cjs).
+const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const pty = require('@lydell/node-pty');
+const { criarFrota } = require('../../electron/frota.cjs');
+const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
+const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-frota-'));
+const g = (dir, ...a) => execFileSync('git', ['-c', 'user.name=Ana', '-c', 'user.email=ana@exemplo.com', '-c', 'commit.gpgsign=false', '-c', 'safe.directory=*', ...a], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+
+const FALSO = path.join(__dirname, 'agente-falso.cjs');
+
+let seq = 0;
+function projetoNovo() {
+  const root = path.join(T, `loja ${++seq}`); fs.mkdirSync(root);
+  g(root, 'init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(root, 'package.json'), '{"scripts":{"test":"true"}}\n'); fs.writeFileSync(path.join(root, 'preco.txt'), 'um\ndois\ntres\n'); fs.writeFileSync(path.join(root, '.gitignore'), 'node_modules\n');
+  // gancho do projeto que NÃO pode rodar nos commits da frota
+  fs.writeFileSync(path.join(root, '.git/hooks/pre-commit'), `#!/bin/sh\ntouch "${T}/gancho-rodou"\n`, { mode: 0o755 });
+  g(root, 'add', '-A'); g(root, '-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'inicio');
+  return root;
+}
+/** `extra` = ambiente do agente e do Git · `opcoes` = o que vai direto para o motor. */
+function motor(extra = {}, DATA = path.join(T, `dados ${++seq}`), opcoes = {}) {
+  const m = { DATA, sim: true, perguntas: [], log: path.join(T, `log-${++seq}`), mudancas: 0, ambientes: [], terminais: {}, naoMorre: false };
+  fs.writeFileSync(m.log, '');
+  m.f = criarFrota({
+    DATA, win: false, achar: (a) => (m.sem === a ? null : process.execPath),
+    env: () => ({ ...process.env, HOME: T, GIT_CONFIG_NOSYSTEM: '1', LOG_AGENTE: m.log, ...extra }),
+    confirmar: async (p) => { m.perguntas.push(p); await dorme(0); return m.sim; }, aoMudar: (l) => { m.mudancas++; m.ultima = l; },
+    abrir: (chave, o) => { m.ambientes.push(o.env); const p = m.terminais[chave.slice(6)] = pty.spawn(o.file, [FALSO, ...o.args], { cwd: o.cwd, env: o.env, cols: 100, rows: 30 }); p.onData(o.aoTexto); p.onExit((e) => o.aoSair(e.exitCode)); return { write: (d) => p.write(d), kill: () => { if (!m.naoMorre) p.kill(); } }; },
+    ...opcoes,
+  });
+  m.t = (id) => m.f.lista().find((x) => x.id === id);
+  m.ate = async (id, fn, oque, ms = 9000) => { const fim = Date.now() + ms; while (Date.now() < fim) { const t = m.t(id); if (t && fn(t)) return t; await dorme(40); } erros.push(`tempo esgotado: ${oque} → ${JSON.stringify(m.t(id))}`); return m.t(id); };
+  m.linhas = () => fs.readFileSync(m.log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  m.copia = (id) => JSON.parse(fs.readFileSync(path.join(DATA, 'frota.json'), 'utf8')).find((x) => x.id === id).copia;
+  return m;
+}
+const falha = async (p, re, m) => { try { await p; erros.push('devia recusar: ' + m); } catch (e) { ok(re.test(e.message), `${m}: ${e.message}`); } };
+const parado = (t) => t.atividade === 'parado';
+/** Roda as partes ao mesmo tempo (ou só a pedida na linha de comando) e diz o que falhou. */
+async function rodar(PARTES) {
+  const quais = process.argv[2] ? [process.argv[2]] : Object.keys(PARTES);
+  await Promise.all(quais.map((q) => PARTES[q]().catch((e) => erros.push(`${q}: ${e.stack}`))));
+  await dorme(300); fs.rmSync(T, { recursive: true, force: true, maxRetries: 3 });
+  console.log(JSON.stringify({ erros }, null, 1)); process.exit(erros.length ? 1 : 0);
+}
+module.exports = { fs, path, T, g, ok, erros, dorme, falha, parado, projetoNovo, motor, rodar };

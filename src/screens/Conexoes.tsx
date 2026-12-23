@@ -2,7 +2,9 @@
  * Ajustes → Integrações: contas da web conectadas (Google, Microsoft…), IAs pela conta da pessoa
  * (Claude Code, Codex, Gemini CLI) e servidores MCP extras (Stitch, GitHub…).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { IconName } from '../components/icons';
+import { Titulo, type TomTitulo } from '../components/Titulo';
 import { Icon } from '../components/ui';
 import { desktop, type AgentId, type AgentInfo, type McpServer } from '../platform';
 import { ACCOUNTS, SERVICES } from '../data/services';
@@ -12,14 +14,16 @@ import { BotaoCarregando } from '../components/plano';
 import { comPlano } from '../data/planos';
 import { abrirLink } from '../components/NavDentro';
 import { EsqueletoLista } from '../components/agentes/Esqueleto';
+import { AgenteIcone } from '../components/AgenteIcone';
 
 const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
-function Head({ title, sub }: { title: string; sub: string }) {
+/** Topo de cada seção de Ajustes. A marca diz o assunto: coral é a IA, azul são os arquivos, preta é a pessoa. */
+export function Head({ title, sub, ...marca }: { title: string; sub: string; tom?: TomTitulo; icone?: IconName; marca?: ReactNode }) {
   return (
     <div>
-      <h2 className="h2" style={{ fontSize: 20, lineHeight: '28px', margin: 0 }}>{title}</h2>
-      <p className="t2" style={{ margin: '4px 0 0', fontSize: 14 }}>{sub}</p>
+      <Titulo n={2} grande {...marca}>{title}</Titulo>
+      <p className="t2" style={{ margin: '8px 0 0', fontSize: 14 }}>{sub}</p>
     </div>
   );
 }
@@ -32,7 +36,7 @@ export function Contas() {
   const [msg, setMsg] = useState('');
   return (
     <section className="cfg-sec">
-      <Head title="Contas conectadas" sub="Entre nas suas contas para trazer documentos, planilhas, painéis de BI e quadros para dentro do canvas, com edição completa." />
+      <Head icone="link" title="Contas conectadas" sub="Entre nas suas contas para trazer documentos, planilhas, painéis de BI e quadros para dentro do canvas, com edição completa." />
       {!desktop ? <OnlyDesktop /> : (
         <>
           <div className="card cfg-card t2" style={{ fontSize: 13, lineHeight: 1.6 }}>
@@ -117,7 +121,7 @@ export function MinhaConta() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="cfg-sec">
-      <Head title="Usar minha conta de IA" sub="Use o Claude, o ChatGPT ou o Gemini que você já assina, sem chave de API. O trama abre o programa oficial de cada IA neste computador, já logado na sua conta." />
+      <Head tom="ia" icone="user" title="Usar minha conta de IA" sub="Use o Claude, o ChatGPT ou o Gemini que você já assina, sem chave de API. O trama abre o programa oficial de cada IA neste computador, já logado na sua conta." />
       {!desktop ? <OnlyDesktop /> : (
         <>
           {(list ?? []).map((a) => {
@@ -127,6 +131,7 @@ export function MinhaConta() {
               <div key={a.id} className="card cfg-card">
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <div className="row" style={{ gap: 10 }}>
+                    <span className="ag-chip"><AgenteIcone a={a.id} size={19} mudo /></span>
                     <span className={ready ? 'ok-dot' : 'off-dot'} />
                     <span style={{ fontWeight: 600 }}>{a.name}</span>
                     {a.version && <span className="mono t3">{a.version}</span>}
@@ -204,7 +209,7 @@ export function FontesDados() {
   };
   return (
     <section className="cfg-sec">
-      <Head title="Dados conectados" sub="Os gráficos do quadro mostram números reais quando a conta está conectada: selecione o gráfico → Dados reais. As chaves ficam no cofre criptografado deste computador." />
+      <Head icone="chart" title="Dados conectados" sub="Os gráficos do quadro mostram números reais quando a conta está conectada: selecione o gráfico → Dados reais. As chaves ficam no cofre criptografado deste computador." />
       {!desktop ? <OnlyDesktop /> : FONTES.map((f) => {
         const on = !!st[f.id];
         return (
@@ -266,7 +271,7 @@ export function N8nConexao() {
   };
   return (
     <section className="cfg-sec">
-      <Head title="Automações (n8n)" sub="Desenhe a automação no quadro e o seu n8n executa. Funciona com o n8n Cloud ou com o n8n instalado no seu computador." />
+      <Head icone="conn" title="Automações (n8n)" sub="Desenhe a automação no quadro e o seu n8n executa. Funciona com o n8n Cloud ou com o n8n instalado no seu computador." />
       {!desktop ? <OnlyDesktop /> : (
         <>
           <div className="card cfg-card">
@@ -319,7 +324,7 @@ export function McpExtras() {
   const patch = (i: number, p: Partial<McpServer>) => setList((l) => l.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
     <section className="cfg-sec">
-      <Head title="Servidores MCP extras" sub="Dê mais ferramentas à IA: Meta Ads, Google Ads, ClickUp, Google Stitch, GitHub, Notion ou qualquer servidor MCP. Valem quando o chat usa a sua conta de IA." />
+      <Head icone="plug" title="Servidores MCP extras" sub="Dê mais ferramentas à IA: Meta Ads, Google Ads, ClickUp, Google Stitch, GitHub, Notion ou qualquer servidor MCP. Valem quando o chat usa a sua conta de IA." />
       {!desktop ? <OnlyDesktop /> : (
         <>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>

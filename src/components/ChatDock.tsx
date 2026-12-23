@@ -6,6 +6,7 @@ import { useTrama } from '../data/store';
 import { desktop, type AgentId, type AgentInfo, type ChatMsg, type Provider, type ToolCall } from '../platform';
 import { runTool } from '../ai/tools';
 import { live } from '../ai/live';
+import { naFrota } from '../data/frotaStore';
 import type { StepData } from '../data/types';
 import { Icon } from './ui';
 import { Markdown } from './Markdown';
@@ -17,20 +18,23 @@ import { Carregando } from './MarcaMotion';
 const NAMES: Record<Provider, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
 const AGENT_NAMES: Record<AgentId, string> = { claude: 'Claude (minha conta)', codex: 'ChatGPT (minha conta)', gemini: 'Gemini (minha conta)' };
 const TOOL_LABEL: Record<string, string> = {
+  dicas_de_uso: 'Procurando no guia', ver_frota: 'Vendo a Frota', ler_mudancas_frota: 'Lendo o que o agente mudou', dar_parecer_frota: 'Dando o parecer', propor_tarefa_frota: 'Propondo tarefas',
   listar_espacos: 'Vendo os espaços', ler_quadro: 'Lendo o quadro', criar_espaco: 'Criando espaço', editar_espaco: 'Editando espaço',
   desenhar_mapa: 'Desenhando o mapa', montar_estrategia_marketing: 'Montando a estratégia de marketing', criar_elementos: 'Criando elementos', editar_elementos: 'Editando elementos', excluir_elementos: 'Excluindo',
   ligar_elementos: 'Ligando elementos', ler_material: 'Lendo material', capturar_pagina: 'Capturando página', ler_tela: 'Lendo a tela do sistema', explicar_tela: 'Explicando a tela', mostrar_na_tela: 'Mostrando na tela', organizar: 'Organizando o quadro',
 };
 
 /** Estado da janela do chat (não fica salvo). */
-export const useChatUI = create<{ open: boolean; draft: string; go: boolean; legacy: number; busy: boolean; toggle: (v?: boolean) => void; ask: (text: string, go?: boolean) => void }>((set) => ({
+export const useChatUI = create<{ open: boolean; draft: string; go: boolean; legacy: number; busy: boolean; toggle: (v?: boolean) => void; ask: (text: string, go?: boolean, foi?: () => void) => void; /** Muda quando a janela para num lugar novo: cresceu, encolheu ou foi solta. Quem divide a tela com ela mede de novo. */ lugar: number; parou: () => void; /** Avisa quem pediu quando a mensagem sai de verdade (sem IA ligada, ela não sai). */ foi?: () => void }>((set) => ({
   open: false,
   draft: '',
   legacy: 0,
   busy: false,
   toggle: (v) => set((s) => ({ open: v ?? !s.open })),
   go: false,
-  ask: (text, go = false) => set({ open: true, draft: text, go }),
+  ask: (text, go = false, foi) => set({ open: true, draft: text, go, foi }),
+  lugar: 0,
+  parou: () => set((s) => ({ lugar: s.lugar + 1 })),
 }));
 
 const clean = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -40,6 +44,7 @@ function contextLine() {
   const { spaceId, stepId, selected } = live.ui;
   const sp = st.spaces.find((s) => s.id === spaceId);
   const today = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+  if (!sp && naFrota()) return `[Contexto do app: a pessoa está na tela Frota, dos agentes que trabalham em cópias do projeto (veja com ver_frota). Hoje é ${today}.]`;
   if (!sp) return `[Contexto do app: a pessoa está fora de um espaço (lista de espaços ou ajustes). Hoje é ${today}.]`;
   const step = stepId ? st.boards[sp.id]?.nodes.find((n) => n.id === stepId) : undefined;
   return `[Contexto do app: a pessoa está no espaço "${sp.name}" (espaco_id ${sp.id})${step ? `, dentro do workspace da etapa "${(step.data as StepData).title}" (etapa_id ${step.id})` : ', no mapa principal'}${selected.length ? `, com selecionados: ${selected.join(', ')}` : ''}. Hoje é ${today}.]`;
@@ -47,7 +52,7 @@ function contextLine() {
 
 /** Janela de conversa com a IA: ela lê e mexe no trama pelas ferramentas. */
 export function ChatDock() {
-  const { open, draft, toggle } = useChatUI();
+  const { open, draft, toggle, parou } = useChatUI();
   const reduce = useReducedMotion();
   const settings = useTrama((s) => s.settings);
   const setSettings = useTrama((s) => s.setSettings);
@@ -68,7 +73,7 @@ export function ChatDock() {
   const [big, setBig] = useState(() => localStorage.getItem('trama.chat.grande') === '1');
   const drag = useDragControls();
   const area = useRef<HTMLDivElement>(null);
-  const grow = () => setBig((b) => { localStorage.setItem('trama.chat.grande', b ? '0' : '1'); return !b; });
+  const grow = () => { setBig((b) => { localStorage.setItem('trama.chat.grande', b ? '0' : '1'); return !b; }); parou(); };
   const turnId = useRef('');
   const stopped = useRef(false);
   const list = useRef<HTMLDivElement>(null);
@@ -134,7 +139,7 @@ export function ChatDock() {
     if (!pending.current || !keys || busy) return;
     const t = pending.current;
     pending.current = '';
-    if (provider || via) void sendRef.current?.(t);
+    if (provider || via) { void sendRef.current?.(t); useChatUI.getState().foi?.(); useChatUI.setState({ foi: undefined }); }
   }, [keys, provider, via, busy]);
   const sendRef = useRef<((raw: string) => Promise<void>) | null>(null);
 
@@ -210,7 +215,7 @@ export function ChatDock() {
       {open && (
         <motion.aside
           layout={!reduce}
-          drag dragControls={drag} dragListener={false} dragMomentum={false} dragElastic={0.06} dragConstraints={area}
+          drag dragControls={drag} dragListener={false} dragMomentum={false} dragElastic={0.06} dragConstraints={area} onDragEnd={() => { abreCaminho(); parou(); }}
           className={`chat-dock${big ? ' big' : ''}`}
           role="complementary"
           aria-label="Conversa com a IA"
@@ -218,7 +223,7 @@ export function ChatDock() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.94 }}
           transition={{ type: 'spring', stiffness: 440, damping: 34 }}
-          onAnimationComplete={abreCaminho} onLayoutAnimationComplete={abreCaminho} onDragEnd={abreCaminho}
+          onAnimationComplete={abreCaminho} onLayoutAnimationComplete={abreCaminho}
         >
           <header className="chat-hd" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button, [role="combobox"], .sel')) drag.start(e); }}>
             <span className="chat-mark"><Icon name="spark" /></span>

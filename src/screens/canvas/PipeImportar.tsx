@@ -4,6 +4,9 @@
  * mostra a prévia e a pessoa ajusta antes. Nada sai da máquina: o arquivo é lido aqui.
  */
 import { useMemo, useState } from 'react';
+import { FerramentaIcone } from '../../components/FerramentaIcone';
+import type { IconName } from '../../components/icons';
+import { Rotulo, Titulo } from '../../components/Titulo';
 import { Icon } from '../../components/ui';
 import { useTrama } from '../../data/store';
 import type { TramaNode } from '../../data/types';
@@ -14,11 +17,11 @@ import { useCanvasActions } from './context';
 import { PipeJanela } from './PipeJanela';
 
 type Dados = { cab: string[]; linhas: string[][]; mapa: Mapa; nome: string };
-const AJUDA: [string, string][] = [
-  ['Pipefy', 'No pipe: Relatórios → escolha os campos → Exportar (Excel ou CSV). No Excel, salve como "CSV UTF-8".'],
-  ['Jira', 'Filtros → Pesquisar itens → Exportar → CSV (todos os campos ou os campos atuais).'],
-  ['Notion', 'Na base de dados: ••• → Exportar → Markdown e CSV. Ou conecte o Notion e escolha a base aqui.'],
-  ['Excel e Google Planilhas', 'Arquivo → Salvar como / Fazer download → CSV. A primeira linha precisa ser o nome das colunas.'],
+const AJUDA: [string, IconName, string][] = [
+  ['Pipefy', 'align-t', 'No pipe: Relatórios → escolha os campos → Exportar (Excel ou CSV). No Excel, salve como "CSV UTF-8".'],
+  ['Jira', 'dec', 'Filtros → Pesquisar itens → Exportar → CSV (todos os campos ou os campos atuais).'],
+  ['Notion', 'book', 'Na base de dados: ••• → Exportar → Markdown e CSV. Ou conecte o Notion e escolha a base aqui.'],
+  ['Excel e Google Planilhas', 'grid', 'Arquivo → Salvar como / Fazer download → CSV. A primeira linha precisa ser o nome das colunas.'],
 ];
 
 export function PipeImportar({ faseId, nodes, onClose }: { faseId?: string; nodes: TramaNode[]; onClose: () => void }) {
@@ -80,7 +83,7 @@ export function PipeImportar({ faseId, nodes, onClose }: { faseId?: string; node
       cabeca={<span className="ppm-crumb"><i />{fb ? fb.pipe : 'Pipes'}<Icon name="chev-r" size={12} />Importar</span>}>
       {!d ? (
         <div className="ppm-corpo"><div className="ppm-main ppi">
-          <h2 className="ppr-tit"><Icon name="upload" size={18} /> Trazer cards de outro sistema</h2>
+          <Titulo n={2} grande tom="codigo" icone="upload">Trazer cards de outro sistema</Titulo>
           <p className="ppr-intro">A planilha vira fases e cards. O arquivo é lido aqui no seu computador: nada vai para servidor.</p>
           <div className="ppr-acoes ppi-origens">
             <button onClick={doArquivo}><Icon name="doc" size={18} /><span><b>Arquivo CSV</b><small>Pipefy, Jira, Notion, Excel, Google Planilhas ou outro trama</small></span></button>
@@ -88,15 +91,15 @@ export function PipeImportar({ faseId, nodes, onClose }: { faseId?: string; node
           </div>
           {bases && (
             <section className="ppm-sec">
-              <h3>Bases do Notion <span>{bases.length}</span></h3>
+              <Titulo marca={<FerramentaIcone f="notion" size={14} mudo />}>Bases do Notion <span className="tit-n">{bases.length}</span></Titulo>
               {bases.length ? <ul className="ppi-bases">{bases.map((b) => <li key={b.id}><button onClick={() => doNotion(b.id, b.title)} disabled={lendo}><Icon name="grid" size={14} />{b.title || 'Sem título'}</button></li>)}</ul>
                 : <p className="ppm-vazio">Nenhuma base compartilhada com a integração do trama. No Notion: ••• da página → Conexões → trama.</p>}
             </section>
           )}
           {erro && <p className="ppi-erro" role="alert"><Icon name="alert" size={14} />{erro}</p>}
           <section className="ppm-sec">
-            <h3>Como exportar de cada um</h3>
-            <dl className="ppi-ajuda">{AJUDA.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+            <Titulo icone="download">Como exportar de cada um</Titulo>
+            <dl className="ppi-ajuda">{AJUDA.map(([k, ic, v]) => <div key={k}><Rotulo como="dt" icone={ic}>{k}</Rotulo><dd>{v}</dd></div>)}</dl>
           </section>
         </div></div>
       ) : (
@@ -109,7 +112,7 @@ export function PipeImportar({ faseId, nodes, onClose }: { faseId?: string; node
             </div>
             {erro && <p className="ppi-erro" role="alert"><Icon name="alert" size={14} />{erro}</p>}
             <section className="ppm-sec">
-              <h3>O que é cada coluna</h3>
+              <Titulo icone="grid">O que é cada coluna</Titulo>
               <table className="ppi-cols">
                 <thead><tr><th scope="col">Coluna</th><th scope="col">Exemplo</th><th scope="col">Vira</th><th scope="col">Tipo</th></tr></thead>
                 <tbody>
@@ -127,14 +130,14 @@ export function PipeImportar({ faseId, nodes, onClose }: { faseId?: string; node
           </div>
           <aside className="ppm-lado ppi-lado">
             <section className="ppm-sec">
-              <h3>Para onde</h3>
+              <Titulo icone="target">Para onde</Titulo>
               {fb && <label className="ppi-dest"><input type="radio" name="destino" checked={destino === 'aqui'} onChange={() => setDestino('aqui')} /><span><b>No pipe {fb.pipe}</b><small>Fases de mesmo nome recebem os cards; as outras entram depois da última.</small></span></label>}
               <label className="ppi-dest"><input type="radio" name="destino" checked={destino === 'novo'} onChange={() => setDestino('novo')} /><span><b>Pipe novo no quadro</b><small>Fases lado a lado, ligadas por setas.</small></span></label>
               {destino === 'novo' && <label className="ppi-nome">Nome do pipe<input aria-label="Nome do pipe" value={nome} onChange={(e) => setNome(e.target.value)} /></label>}
             </section>
             {prev && (
               <section className="ppm-sec">
-                <h3>Prévia <span>{prev.cards.length} cards</span></h3>
+                <Titulo icone="step">Prévia <span className="tit-n">{prev.cards.length} cards</span></Titulo>
                 {!d.mapa.papeis.includes('titulo') && <p className="ppi-erro"><Icon name="alert" size={14} />Escolha a coluna do título.</p>}
                 <ol className="ppi-fases">
                   {prev.fases.map((f, i) => {

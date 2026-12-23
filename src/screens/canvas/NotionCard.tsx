@@ -9,6 +9,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { useReactFlow } from '@xyflow/react';
+import type { IconName } from '../../components/icons';
+import { Rotulo } from '../../components/Titulo';
 import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
 import { useAvisos } from '../../components/Avisos';
@@ -33,6 +35,12 @@ const NC: Record<string, { bg: string; fg: string; c: ColorName }> = {
 };
 const GROUPABLE = new Set(['status', 'select']);
 const CHIP = new Set(['status', 'select', 'multi_select']);
+/** Ícone de cada tipo de coluna, os mesmos das propriedades do pipe. Tipo que faltar aqui aparece como texto. */
+const ICONE_TIPO: Record<string, IconName> = {
+  number: 'hash', unique_id: 'hash', phone_number: 'hash', select: 'select', status: 'select', multi_select: 'tag', checkbox: 'check',
+  date: 'cal', created_time: 'cal', last_edited_time: 'cal', people: 'user', created_by: 'user', last_edited_by: 'user',
+  url: 'link', email: 'send', files: 'doc', relation: 'conn', formula: 'sigma', rollup: 'sigma',
+};
 
 export const NotionGlyph = ({ size = 15 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5" /><path d="M9 16V8l6 8V8" /></svg>
@@ -199,7 +207,7 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
               </ol>
               <form className="nt-key" onSubmit={async (e) => {
                 e.preventDefault(); setErr('');
-                try { await desktop!.notion.setToken(token); setToken(''); setSt(await desktop!.notion.status()); } catch (x) { setErr(clean(x)); }
+                try { await desktop!.notion.setToken(token, true); setToken(''); setSt(await desktop!.notion.status()); } catch (x) { setErr(clean(x)); }
               }}>
                 <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="ntn_…" aria-label="Chave da integração do Notion" onKeyDown={stop} autoComplete="off" />
                 <button className="btn sm p" type="submit" disabled={!token.trim()}>Conectar</button>
@@ -322,7 +330,7 @@ export function NotionBody({ id, d, w, h }: { id: string; d: DevData; w: number;
           {open && (
             <motion.aside className="nt-detail" initial={reduce ? false : { x: '100%', opacity: 0.4 }} animate={{ x: 0, opacity: 1 }} exit={{ x: '100%', opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 40 }}>
               <div className="nt-detail-hd"><b>{open.cells[titleP] || 'Sem título'}</b><button className="nt-ico" aria-label="Fechar" onClick={() => setOpen(null)}><Icon name="x" size={13} /></button></div>
-              <dl>{props.filter((p) => p.name !== titleP).map((p) => <div key={p.name}><dt>{p.name}</dt><dd>{cell(open, p)}</dd></div>)}</dl>
+              <dl>{props.filter((p) => p.name !== titleP).map((p) => <div key={p.name}><Rotulo como="dt" icone={p.name === valP?.name ? 'coin' : ICONE_TIPO[p.type] ?? 'text'}>{p.name}</Rotulo><dd>{cell(open, p)}</dd></div>)}</dl>
               {cu && can && st?.token && nt.id && groupP && (
                 <label className="nt-move">Mudar status
                   <select value={open.cells[groupP.name] ?? ''} onKeyDown={stop} onChange={async (e) => {

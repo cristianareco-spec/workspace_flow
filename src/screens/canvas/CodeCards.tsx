@@ -15,9 +15,11 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
 import { desktop, type RunCmd, type DbgPause, type GhBranch, type ProjEntry, type ProjGit, type ProjPoint, type ProjSymbol } from '../../platform';
-import { AGENT_ICON, iconOf, visivel } from './fileIcons';
+import { iconOf, visivel } from './fileIcons';
+import { AgenteIcone, temIcone } from '../../components/AgenteIcone';
 import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
+import { EDITORES, podeFechar } from '../../data/porSalvar';
 import { useCanvasActions } from './context';
 import { abrirLink } from '../../components/NavDentro';
 import { EsqueletoSessoes } from '../../components/agentes/Esqueleto';
@@ -473,11 +475,12 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
   const am = AREA_META[buf?.meta.area ?? ''];
   const lang = buf?.meta.linguagem || (active ? iconOf(active)?.title : '') || 'Texto';
   const vivo = dbg && dbg.fim === undefined;
+  useEffect(() => { EDITORES.set(id, { root, porSalvar: () => [...bufsOf(id)].filter(([, b]) => b.dirty).map(([f]) => f), largar: () => { if (vivo) cmd('parar'); BUFS.delete(id); } }); });
   return (
     <div className="cd" onKeyDown={onKey} onKeyUp={stop} onPaste={stop} onCopy={stop} onCut={stop} onContextMenu={stop}>
       <div className="cd-hd">
         <button className={`cd-btn${tree ? ' on' : ''}`} title="Mostrar ou esconder as pastas (Ctrl+B)" aria-label="Pastas" aria-pressed={tree} onClick={() => update(id, { tree: !tree })}><Icon name="panel" size={14} /></button>
-        <span className="cd-name"><b className="ell">{nuvemRoot ? root.slice(7).replace('@', ' · ') : root ? root.split(/[\\/]/).pop() : 'Editor de código'}</b><small className="ell" title={active}>{active || 'Nenhum arquivo aberto'}</small></span>
+        <span className="cd-name"><b className="ell">{nuvemRoot ? root.slice(7).replace('@', ' · ') : root.startsWith('frota:') ? 'Cópia do agente' : root ? root.split(/[\\/]/).pop() : 'Editor de código'}</b><small className="ell" title={active}>{active || 'Nenhum arquivo aberto'}</small></span>
         {am && <span className="cd-area" style={{ color: am.cor, borderColor: am.cor }}>{am.tag}</span>}
         <button className="cd-btn" title="Abrir arquivo pelo nome (Ctrl+P) · função ou classe (Ctrl+T)" aria-label="Abrir arquivo pelo nome" onClick={() => abrirQuick('arq')}><Icon name="search" size={14} /></button>
         {active && <button className={`cd-btn${file2 ? ' on' : ''}`} title={file2 ? 'Juntar de novo (Ctrl+\\)' : 'Dividir em dois lados (Ctrl+\\)'} aria-label="Dividir o editor" aria-pressed={!!file2} onClick={() => dividir(active)}><Icon name="grid" size={14} /></button>}
@@ -489,7 +492,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
         {active && <button className="cd-btn" title="Recarregar este arquivo do disco" aria-label="Recarregar" onClick={() => { if (!buf?.dirty || window.confirm('Descartar as alterações e recarregar do disco?')) void show(shown.current.indexOf(active) === 1 ? 1 : 0, active, true); }}><Icon name="history" size={14} /></button>}
         <button className={`cd-save${dirtyN ? ' on' : ''}`} onClick={() => void save(dirtyN > 1)} disabled={!dirtyN} title={dirtyN > 1 ? 'Salvar todos (Ctrl+Shift+S)' : 'Salvar (Ctrl+S)'}>{dirtyN > 1 ? `Salvar ${dirtyN}` : 'Salvar'}</button>
         <ExpandBtn id={id} />
-        <button className="cd-btn" title="Fechar o card" aria-label="Fechar" onClick={() => { if (!dirtyN || window.confirm('Fechar sem salvar as alterações?')) { if (vivo) cmd('parar'); BUFS.delete(id); remove(id); } }}><Icon name="x" size={14} /></button>
+        <button className="cd-btn" title="Fechar o card" aria-label="Fechar" onClick={() => { if (podeFechar([id])) remove(id); }}><Icon name="x" size={14} /></button>
       </div>
       <div className="cd-tabs nodrag nowheel" role="tablist" aria-label="Arquivos abertos" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY + e.deltaX; }}>
         {tabs.map((t) => {
@@ -690,7 +693,7 @@ export function ArquivosBody({ id, d }: { id: string; d: DevData }) {
         <button className="cd-btn" title="Preencher chaves do projeto (.env)" aria-label="Preencher chaves" onClick={() => void chaves()}><Icon name="plug" size={14} /></button>
         {root && <button className="cd-btn" title="Terminal nesta pasta" aria-label="Terminal nesta pasta" onClick={terminal}><Icon name="terminal" size={14} /></button>}
         <button className="cd-btn" title="Atualizar" aria-label="Atualizar" onClick={() => { setDirs({}); void list(''); open.forEach((p) => void list(p)); }}><Icon name="history" size={14} /></button>
-        <button className="cd-btn" title="Escolher pasta" aria-label="Escolher pasta" onClick={() => void pick()}><Icon name="open" size={14} /></button>
+        <button className="cd-btn" title="Escolher pasta" aria-label="Escolher pasta" onClick={() => void pick()}><Icon name="folder" size={14} /></button>
         <ExpandBtn id={id} />
       </div>
       <label className="fx-search nodrag"><Icon name="search" size={13} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar arquivo ou texto" aria-label="Buscar no projeto" /></label>
@@ -809,7 +812,7 @@ export function SessoesBody({ id, d }: { id: string; d: DevData }) {
           return (
             <div key={b.nome} className={`ss-item${on ? ' on' : ''}`}>
               <button className="ss-row" onClick={() => setOpenB(on ? '' : b.nome)}>
-                <span className="ss-ag" style={{ background: a.cor }}>{AGENT_ICON[b.agente] ? <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d={AGENT_ICON[b.agente].path} fill="#fff" /></svg> : a.glyph}</span>
+                {temIcone(b.agente) ? <span className="ss-ag real"><AgenteIcone a={b.agente} size={17} mudo /></span> : <span className="ss-ag" style={{ background: a.cor }}>{a.glyph}</span>}
                 <span className="ss-t"><b className="ell">{b.msg || b.nome}</b><small className="ell">{a.nome} · {b.nome}{b.pr ? ` · PR #${b.pr.number} ${b.pr.state === 'merged' ? 'mesclado' : b.pr.state === 'closed' ? 'fechado' : b.pr.draft ? 'rascunho' : 'aberto'}` : ''}</small></span>
                 <span className="ss-meta" title={b.aFrente > 0 ? `${b.aFrente} commit${b.aFrente > 1 ? 's' : ''} neste ramo que ainda não ${b.aFrente > 1 ? 'estão' : 'está'} em ${data.padrao}` : `Nada novo em relação a ${data.padrao}`}><em className={b.aFrente > 0 ? '' : 'zero'}>{b.aFrente > 0 ? `+${b.aFrente} ${b.aFrente > 1 ? 'commits' : 'commit'}` : 'nada novo'}</em><small>{ago(b.quando)}</small></span>
               </button>

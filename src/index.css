@@ -214,6 +214,9 @@ textarea.field { height: auto; padding: 8px 10px; line-height: 20px; resize: ver
 .off-dot { width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--fg-rgb) / .25); display: inline-block; }
 .log-row { display: grid; grid-template-columns: 110px minmax(0, 1.4fr) minmax(0, 1fr) 140px 150px; gap: 12px; align-items: center; padding: 10px 16px; font-size: 13px; line-height: 18px; }
 .log-row + .log-row { border-top: 1px solid var(--border); }
+.md pre { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); color: var(--text); overflow-x: auto; white-space: pre; tab-size: 2; } .md pre code { padding: 0; background: none; font: 12px/18px var(--mono); }
+.md .md-tab { margin: 0 0 10px; overflow-x: auto; } .md table { border-collapse: collapse; font-size: 13px; line-height: 19px; } .md th { text-align: left; font-weight: 600; color: var(--text); background: var(--surface-2); } .md :is(th, td) { padding: 6px 10px; border: 1px solid var(--border); vertical-align: top; }
+.md a { color: inherit; text-decoration: underline 1.5px var(--accent); text-underline-offset: 3px; } .md :is(pre, .md-tab):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .md { font-size: 14px; line-height: 22px; color: var(--text-2); }
 .md h3 { font-size: 16px; line-height: 24px; color: var(--text); margin: 18px 0 6px; font-weight: 600; }
 .md h4 { font-size: 14px; line-height: 20px; color: var(--text); margin: 14px 0 4px; font-weight: 600; }
@@ -222,6 +225,9 @@ textarea.field { height: auto; padding: 8px 10px; line-height: 20px; resize: ver
 .md li { margin: 2px 0; }
 .md code { font: 400 12px var(--mono); background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
 .md > :first-child { margin-top: 0; }
+/* Título do texto escrito pela IA ou pela pessoa: aqui não dá para escolher um ícone, então a marca é um traço ao lado. */
+.md :is(h3, h4) { position: relative; padding-left: .75em; }
+.md :is(h3, h4)::before { content: ''; position: absolute; left: 0; inset-block: calc((1lh - .8em) / 2); width: max(3px, .16em); border-radius: 2px; background: var(--md-traco, var(--accent)); }
 
 /* ---------- Cronograma e Trilha ---------- */
 .view-pane { position: absolute; inset: 48px 0 0 0; background: var(--canvas); overflow: auto; z-index: 6; }
@@ -245,6 +251,7 @@ textarea.field { height: auto; padding: 8px 10px; line-height: 20px; resize: ver
 .trail-num.done { background: var(--ok); border-color: var(--ok); color: #fff; }
 .trail-main { overflow: auto; padding: 28px 32px; display: flex; flex-direction: column; gap: 16px; }
 .trail-card { max-width: 760px; width: 100%; margin: 0 auto; padding: 24px 28px; }
+.trail-card > .tit { margin: 6px 0 14px; } .trail-card > .tit.g h2 { font: 800 22px/30px var(--display); }
 .trail-chk { gap: 10px; border: 0; background: none; padding: 6px 0; font: 400 14px var(--font); color: var(--text); cursor: pointer; text-align: left; flex-wrap: nowrap; }
 
 /* ---------- Painel da IA e rascunhos ---------- */
@@ -519,7 +526,7 @@ button.nav { border: 0; background: none; cursor: pointer; font-family: inherit;
 .av-sw { flex: none; width: 38px; height: 22px; border-radius: 999px; border: 0; background: rgb(var(--fg-rgb) / .14); position: relative; cursor: pointer; transition: background .2s; }
 .av-sw i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .22s cubic-bezier(.2,.8,.2,1.2); }
 .av-sw.on { background: var(--accent); } .av-sw.on i { transform: translateX(16px); }
-.av-h { margin: 12px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); }
+.av-prefs > .tit { margin-top: 12px; }
 .av-svcs { display: flex; flex-wrap: wrap; gap: 6px; }
 .av-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text-3); font: 500 12px var(--font); cursor: pointer; opacity: .6; transition: all .15s; }
 .av-chip.on { opacity: 1; color: var(--text); border-color: color-mix(in srgb, var(--svc) 45%, var(--line)); background: color-mix(in srgb, var(--svc) 8%, var(--surface)); }

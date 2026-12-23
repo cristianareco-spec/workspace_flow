@@ -160,7 +160,7 @@ function setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, wa
   /* ---------- depurador de Node ---------- */
   const sess = new Map(); // id → sessão
   const stopAll = () => { for (const s of sess.values()) s.kill(); };
-  try { require('electron').app.on('before-quit', stopAll); } catch { /* testes */ }
+  try { require('electron').app.on('will-quit', stopAll); } catch { /* testes */ }
   ipcMain.handle('dbg:start', async (e, root, file, pontosDeParada) => {
     trusted(e);
     const base = await ensure(root);

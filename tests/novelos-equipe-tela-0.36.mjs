@@ -9,7 +9,7 @@ const out = process.argv[2];
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const r = {};
 const b = await chromium.launch();
-const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: out ? 2 : 1, reducedMotion: 'reduce' });
+const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: out && !process.env.GUIA ? 2 : 1, reducedMotion: 'reduce' });
 ctx.setDefaultTimeout(40000);
 const foto = async (p, n) => { if (!out) return; await p.waitForTimeout(400); await p.screenshot({ path: `${out}/${n}.png` }); };
 
@@ -66,7 +66,7 @@ await p.addInitScript(() => {
     state: {
       load: () => { const s = chave && (dispatchEvent(new Event('trama:gravar')), localStorage).getItem(chave); if (!s) return null; const o = JSON.parse(s); o.state.welcomed = true; return JSON.stringify(o); },
       save: (j) => { if (chave) localStorage.setItem(chave, j); },
-      saveNow: (j) => { if (chave) localStorage.setItem(chave, j); }, // 0.40: gravação na hora ao sair, como no app
+      saveNow: (j) => { if (chave) localStorage.setItem(chave, j); }, // 0.40: o que o app grava ao sair da página
     },
     ai: {
       status: async () => ({ anthropic: true, openai: false, gemini: false, encrypted: true }),
@@ -124,7 +124,7 @@ ok(pingo && !pingo.ferramentas.includes('passar_para_novelo') && pingo.ferrament
 ok(lupa && !lupa.ferramentas.includes('criar_elementos') && /Do Pingo/.test(lupa.pedido) && /Do Zé/.test(lupa.pedido), 'Fiscal só lê e vê as mudanças dos dois');
 r.nos1 = await p.locator('.react-flow__node').count();
 ok(r.nos1 === nos0 + 2, `duas notas criadas: ${nos0} → ${r.nos1}`);
-r.plano = await card.locator('.nv-plano').textContent(); // com zoom afastado (0.40) os detalhes pequenos somem da tela, mas continuam no card
+r.plano = await card.locator('.nv-plano').textContent(); // de longe (0.40) o card esconde os textos miúdos, que continuam lá
 ok(/3\/3/.test(r.plano) && /Pedir a nota ao Pingo/.test(r.plano), 'plano completo: ' + r.plano.replace(/\s+/g, ' '));
 r.ajudante = await card.locator('.nv-ajud').innerText();
 ok(/Pingo/.test(r.ajudante), 'ajudante no card: ' + r.ajudante.replace(/\s+/g, ' '));
@@ -138,6 +138,10 @@ r.barra = barra.texto.replace(/\s+/g, ' ');
 ok((await p.locator('.ag-revisa').count()) === 1 && /Zé deixou 2 mudanças/.test(r.barra) && /1 ajudante/.test(r.barra), 'uma barra por entrega: ' + r.barra);
 await barra.voltar();
 await foto(p, 'equipe-03-card');
+if (process.env.GUIA) { // o print da Ajuda chega perto do card, e o quadro volta para onde estava
+  const c = await card.boundingBox(); await p.mouse.move(c.x + c.width / 2, c.y); await p.keyboard.down('Control'); for (let i = 0; i < 12 && (await card.boundingBox()).width < 330; i++) { await p.mouse.wheel(0, -60); await p.waitForTimeout(60); } await p.keyboard.up('Control');
+  await p.mouse.move(5, 500); await foto(p, 'equipe-06-perto'); await p.getByRole('button', { name: 'Ajustar à tela' }).click(); await p.waitForTimeout(600);
+}
 if (process.env.DBG) console.log(JSON.stringify(await p.evaluate(() => { const st = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1')))).state; const tb = st.trabalhos.find((t) => t.pai && !t.fiscal); const [k, q] = Object.entries(tb.reg)[0]; const [id, m] = Object.entries(q.nos)[0]; const agora = st.boards[k].nodes.find((n) => n.id === id); return { k, depois: m.depois, agora }; })));
 await card.getByRole('button', { name: 'Desfazer tudo' }).click();
 await p.waitForTimeout(600);

@@ -10,13 +10,13 @@ page.on('pageerror', (e) => erros.push('erro na página: ' + e.message));
 const criar = async (x, y, nome) => {
   await page.mouse.click(x, y, { button: 'right' }); await page.waitForTimeout(300);
   await page.getByText('Criar aqui…').first().click(); await page.waitForTimeout(350);
-  await page.locator('.qmenu .trow', { hasText: nome }).first().click(); await page.waitForTimeout(900);
+  await page.locator('.qmenu .qm-i', { hasText: nome }).first().click(); await page.waitForTimeout(900);
 };
 await page.goto('http://localhost:4173/'); await page.waitForTimeout(500);
 await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.waitForTimeout(400);
 await page.getByRole('button', { name: /em branco/i }).first().click().catch(() => {}); await page.waitForTimeout(300);
 const campo = page.getByPlaceholder(/nome/i).first(); if (await campo.count()) await campo.fill('Dev 0.27');
-await page.getByRole('button', { name: /^Criar/ }).last().click().catch(() => {}); await page.waitForTimeout(1200);
+await page.locator('.dialog').getByRole('button', { name: /^Criar/ }).last().click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(1200); // só na janela: a barra do quadro também tem um botão Criar
 ok(await page.locator('.react-flow').count() === 1, 'devia estar no quadro: ' + page.url());
 
 // 1. Terminal criado colado na borda direita aparece inteiro

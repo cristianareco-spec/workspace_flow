@@ -349,9 +349,11 @@ code.ag-chip.on { border-color: var(--accent); color: var(--accent); background:
 
 /* Ilha do novelo: embaixo e no meio, perto da mão e longe dos botões da janela. No quadro, fica acima das ferramentas,
    mesmo com as opções delas abertas (`--ferr-topo` vem de Chrome.tsx), e acima do campo de escrever para a IA quando ele está
-   no caminho (`--chat-topo` vem de ChatDock.tsx). O que ainda não apareceu não segura clique. */
+   no caminho (`--chat-topo` vem de ChatDock.tsx). No Workspace da Frota, acima da caixa de pedido, que cresce com o texto
+   (`--comando-topo` vem de frota/Comando.tsx). O que ainda não apareceu não segura clique. */
 html { --ilha-base: max(24px, calc(var(--chat-topo, 0px) + 8px)); }
 html:has(.cv-tools) { --ilha-base: max(calc(var(--ferr-topo, 66px) + 8px), calc(var(--chat-topo, 0px) + 8px)); }
+html:has(.fr-comando) { --ilha-base: max(calc(var(--comando-topo, 114px) + 8px), calc(var(--chat-topo, 0px) + 8px)); }
 .ag-ilha-lugar { position: fixed; bottom: var(--ilha-base); left: 50%; translate: -50% 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); pointer-events: none; transition: bottom .16s var(--tr-ease-out); }
 .ag-ilha { pointer-events: auto; }
 /* Apresentando para outras pessoas, os avisos esperam. */

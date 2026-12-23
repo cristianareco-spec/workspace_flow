@@ -22,7 +22,7 @@ export default function Trilhas() {
 
   return (
     <Shell>
-      <PageHeader title="Trilhas" actions={
+      <PageHeader title="Trilhas" icon="route" actions={
         <button className="btn p" onClick={() => comEspaco(ativos, () => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`))}><Icon name="plus" />Nova trilha</button>
       } />
       <div style={{ padding: '0 32px 24px', overflow: 'auto' }}>

@@ -259,9 +259,23 @@ let updater = null;
 // com o computador parado há 10 min, instala direto. Fechar o app também instala.
 let updateReady = null;
 let rendererBusy = false;
+let frota = null; // agentes trabalhando seguram a atualização: reiniciar o app pararia todos
+let preparo = null; // um agente sendo atualizado também: fechar no meio deixaria a instalação dele pela metade
 let lastCheck = 0;
+/** Fechar (ou atualizar) com agentes da frota no meio do trabalho, ou um deles sendo atualizado: pergunta antes, uma vez só. */
+let saindo = false;
+function podeSair() {
+  const n = frota?.emAndamento() ?? 0, troca = !!preparo?.atualizando();
+  if (saindo || (!n && !troca) || VERIFICAR) return true;
+  const tarefas = n === 1 ? 'A Frota ainda está trabalhando numa tarefa.' : `A Frota ainda está trabalhando em ${n} tarefas.`;
+  const [title, message, detail] = troca ? ['Agentes em dia', 'Um agente está sendo atualizado.', `Fechar agora pode deixar a instalação dele pela metade. Espere um instante.${n ? `\n\n${tarefas}` : ''}`]
+    : ['Frota do trama', tarefas, 'Fechar o trama interrompe o trabalho. O que já foi feito fica guardado, e você continua depois na Frota.'];
+  const p = { type: 'question', buttons: ['Fechar mesmo assim', 'Voltar'], defaultId: 1, cancelId: 1, title, message, detail };
+  saindo = (mainWin && !mainWin.isDestroyed() ? dialog.showMessageBoxSync(mainWin, p) : dialog.showMessageBoxSync(p)) === 0;
+  return saindo;
+}
 function installUpdate() {
-  if (!updater || !updateReady) return;
+  if (!updater || !updateReady || !podeSair()) return;
   flush();
   try { fs.writeFileSync(UPDATING, 'app'); } catch { /* segue sem a marca */ }
   // Silencioso e abre o app de novo depois de instalar.
@@ -289,7 +303,7 @@ function setupUpdater(win) {
   win.on('focus', () => { if (Date.now() - lastCheck > 20 * 60 * 1000) check(); });
   powerMonitor.on('resume', () => setTimeout(check, 10000));
   setInterval(() => {
-    if (updateReady && !rendererBusy && powerMonitor.getSystemIdleTime() >= 600) installUpdate();
+    if (updateReady && !rendererBusy && !frota?.emAndamento() && !preparo?.atualizando() && powerMonitor.getSystemIdleTime() >= 600) installUpdate();
   }, 60 * 1000);
 }
 ipcMain.handle('update:check', async () => {
@@ -386,8 +400,15 @@ require('./accounts.cjs').setup({ getMain: () => mainWin, openBrowser: (url) => 
 require('./devmap.cjs').setup({ getMain: () => mainWin });
 let nuvem = null;
 const projeto = require('./projeto.cjs');
-projeto.setup({ getMain: () => mainWin, userData: DATA, remoto: () => nuvem?.remoto });
-require('./terminal.cjs').setup({ getMain: () => mainWin, DATA });
+const pastas = projeto.setup({ getMain: () => mainWin, userData: DATA, remoto: () => nuvem?.remoto, copias: () => frota });
+const trocando = (agente) => !!preparo?.trocando(agente);
+const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA, copia: (id) => frota.pasta(id), mexeu: (id) => frota.tocou(id), trocando });
+// Frota: vários agentes ao mesmo tempo, cada um na sua cópia do projeto (0.41).
+frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, ensure: pastas.ensure, trocando });
+// Primeira abertura: prepara os agentes deste computador, traz o primeiro projeto e mantém os agentes em dia (0.41).
+let conversas = null;
+preparo = require('./preparo.cjs').setup({ getMain: () => mainWin, DATA, terminal, frota, conversas: { usando: (id) => conversas?.usando(id) ?? 0 } });
+require('./comecar.cjs').setup({ getMain: () => mainWin, DATA, pastas, iniciar: frota.iniciar, gh: preparo.gh });
 // Sessões do Claude Code, Codex, Gemini, Cursor e Antigravity neste computador (só leitura, 0.29).
 require('./sessoes.cjs').setup({ getMain: () => mainWin });
 const github = require('./github.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
@@ -397,7 +418,7 @@ require('./n8n.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys
 require('./rede.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
   require('./sso.cjs').setup({ app, shell, getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
 require('./dados.cjs').setup({ getMain: () => mainWin, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k) });
-require('./agents.cjs').setup({ getMain: () => mainWin, DATA, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), mcpConfig: () => mcpConfig() });
+conversas = require('./agents.cjs').setup({ getMain: () => mainWin, DATA, readSecrets: () => readKeys(), writeSecrets: (k) => writeKeys(k), mcpConfig: () => mcpConfig(), trocando });
 let chosenSource = null;
 ipcMain.handle('rec:sources', async () => {
   const list = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 200 }, fetchWindowIcons: false });
@@ -453,6 +474,8 @@ function createWindow() {
   mainWin = win;
   // página recarregada (restaurar cópia, por exemplo) volta a saber se a memória está alta
   win.webContents.on('did-finish-load', () => { if (memoriaAltaAntes) win.webContents.send('memoria:alta', true); });
+  saindo = false;
+  win.on('close', (e) => { if (!podeSair()) e.preventDefault(); });
   win.on('closed', () => {
     if (mainWin === win) mainWin = null;
     // Fechar o app fecha também o navegador interno.
@@ -523,7 +546,9 @@ setInterval(() => {
     if (alta !== memoriaAltaAntes) { memoriaAltaAntes = alta; mainWin?.webContents.send('memoria:alta', alta); }
   } catch { /* sem métricas: segue */ }
 }, 60_000).unref();
-app.on('before-quit', () => {
+app.on('before-quit', (e) => {
+  // a pessoa ainda pode voltar: nada é desligado antes da resposta (quem desliga usa "will-quit")
+  if (!podeSair()) { e.preventDefault(); return; }
   flush();
   try { fs.rmSync(MCP_INFO); } catch { /* já removido */ }
   // Atualização pronta instala ao fechar: avisa o servidor MCP para não segurar os arquivos.

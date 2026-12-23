@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Licenças do plano trama (0.41), sem servidor.
+// Licenças dos planos trama e tramapify. dev (0.41), sem servidor.
 //
 //   node scripts/licenca.mjs chaves
 //     Cria o par de chaves uma vez. A chave SECRETA fica só neste computador, em
 //     ~/.trama-licencas/privada.pem (fora do repositório; faça uma cópia de segurança num lugar seguro).
 //     A chave PÚBLICA vai para src/data/licencaPublica.ts (pode ir para o repositório: ela só confere).
 //
-//   node scripts/licenca.mjs emitir --para "Nome da empresa" [--dias 365]
-//     Mostra a licença para mandar ao cliente. Sem --dias, não vence.
+//   node scripts/licenca.mjs emitir --para "Nome da empresa" [--plano trama|dev] [--dias 365]
+//     Mostra a licença para mandar ao cliente. Sem --plano, é a do trama. Sem --dias, não vence.
 //
 // Nunca mande a chave secreta para ninguém, nem cole em chat, e-mail ou repositório.
 import crypto from 'node:crypto';
@@ -40,14 +40,16 @@ if (cmd === 'chaves') {
   if (!fs.existsSync(privada)) sair('Não achei a chave secreta. Rode primeiro: node scripts/licenca.mjs chaves');
   const para = (arg('--para') || '').trim();
   if (!para) sair('Diga para quem é a licença: --para "Nome da empresa"');
+  const plano = process.argv.includes('--plano') ? String(arg('--plano') || '') : 'trama';
+  if (!['trama', 'dev'].includes(plano)) sair('O plano da licença é trama ou dev.');
   const dias = arg('--dias') ? Number(arg('--dias')) : undefined;
   if (dias !== undefined && !(dias > 0)) sair('--dias precisa ser um número maior que zero.');
-  const dados = { plano: 'trama', para: para.slice(0, 80), id: crypto.randomUUID().slice(0, 18), ...(dias ? { ate: Date.now() + dias * 86400000 } : {}) };
+  const dados = { plano, para: para.slice(0, 80), id: crypto.randomUUID().slice(0, 18), ...(dias ? { ate: Date.now() + dias * 86400000 } : {}) };
   const corpo = `trama1.${b64u(JSON.stringify(dados))}`;
   const chave = crypto.createPrivateKey(fs.readFileSync(privada));
   const assinatura = crypto.sign(null, Buffer.from(corpo), chave);
   console.log(`${corpo}.${b64u(assinatura)}`);
-  console.error(`Licença ${dados.id} para ${dados.para}${dados.ate ? `, vale até ${new Date(dados.ate).toLocaleDateString('pt-BR')}` : ', sem vencimento'}.`);
+  console.error(`Licença ${dados.id} do plano ${plano === 'dev' ? 'tramapify. dev' : 'trama'} para ${dados.para}${dados.ate ? `, vale até ${new Date(dados.ate).toLocaleDateString('pt-BR')}` : ', sem vencimento'}.`);
 } else {
-  console.log('Uso:\n  node scripts/licenca.mjs chaves\n  node scripts/licenca.mjs emitir --para "Nome da empresa" [--dias 365]');
+  console.log('Uso:\n  node scripts/licenca.mjs chaves\n  node scripts/licenca.mjs emitir --para "Nome da empresa" [--plano trama|dev] [--dias 365]');
 }

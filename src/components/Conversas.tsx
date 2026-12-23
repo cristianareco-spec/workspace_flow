@@ -23,9 +23,10 @@ import { notify } from './Notice';
 import { setAvisoOpener, useAvisos } from './Avisos';
 import { useModoLeve } from '../data/modoLeve';
 import { limiteAcordadas, quemFicaAcordada } from '../data/leveza';
+import { larguraDoPainel } from '../data/painelConversas';
 import { avaliarAvisoDoSite, avaliarContador, estadoInicial, gravarVistos, lerVistos, paginaCarregou, type EstadoFiltro } from '../data/avisosConversa';
 
-type WebviewEl = HTMLElement & { reload: () => void; getURL: () => string; loadURL: (u: string) => Promise<void>; send: (ch: string, ...a: unknown[]) => void };
+type WebviewEl = HTMLElement & { reload: () => void; getURL: () => string; loadURL: (u: string) => Promise<void>; send: (ch: string, ...a: unknown[]) => void; setZoomFactor: (z: number) => void };
 /** Páginas montadas, para repetir o clique do aviso dentro do site certo. */
 const views = new Map<string, WebviewEl>();
 /** Filtro dos avisos (src/data/avisosConversa.ts): carência na sincronização, sem repetição, lido no celular some. */
@@ -38,6 +39,8 @@ export const useConversas = create<{
   open: boolean; active: string; width: number; opened: string[]; unread: Record<string, number>;
   /** 0.40: quando cada conversa foi vista pela última vez (as paradas dormem). */
   usadoEm: Record<string, number>;
+  /** 0.41: a largura que a página pede enquanto mostra o código de conectar (0 = não está nessa tela). */
+  precisa: Record<string, number>; pedir: (id: string, px: number) => void;
   toggle: (v?: boolean) => void; show: (id: string) => void; setWidth: (w: number) => void; setUnread: (id: string, n: number) => void;
   /** Deixa acordadas só estas (as outras saem da memória; o login fica guardado). */
   acordar: (ids: string[]) => void;
@@ -47,6 +50,8 @@ export const useConversas = create<{
   width: saved.width ?? 440,
   opened: saved.opened ?? [],
   unread: {},
+  precisa: {},
+  pedir: (id, px) => set((s) => (s.precisa[id] === px ? s : { precisa: { ...s.precisa, [id]: px } })),
   usadoEm: Object.fromEntries((saved.opened ?? []).map((id) => [id, Date.now()])),
   toggle: (v) => set((s) => ({ open: v ?? !s.open, usadoEm: { ...s.usadoEm, [s.active]: Date.now() } })),
   show: (id) => {
@@ -68,8 +73,10 @@ export const useConversas = create<{
 /** "(3) WhatsApp" → 3. */
 const countOf = (title: string) => { const m = /^\((\d+)\)|\((\d+)\)\s*$|^\*/.exec(title); return m ? Number(m[1] ?? m[2] ?? 1) : 0; };
 
-function Page({ s, visible }: { s: Service; visible: boolean }) {
+function Page({ s, visible, zoom }: { s: Service; visible: boolean; zoom: number }) {
   const ref = useRef<WebviewEl | null>(null);
+  // o zoom só muda enquanto o código está na tela e o painel não tem de onde tirar largura
+  useEffect(() => { if (visible) try { ref.current?.setZoomFactor(zoom); } catch { /* página ainda abrindo: o próximo pedido acerta */ } }, [visible, zoom]);
   const setUnread = useConversas((x) => x.setUnread);
   useEffect(() => {
     const el = ref.current;
@@ -78,7 +85,7 @@ function Page({ s, visible }: { s: Service; visible: boolean }) {
     let prev = 0;
     let espera = 0;
     // A página (re)começou a carregar: o serviço vai sincronizar com o celular. Nada vira aviso até a carência passar.
-    const carregou = () => { filtro = paginaCarregou(filtro, s.id, Date.now()); };
+    const carregou = () => { filtro = paginaCarregou(filtro, s.id, Date.now()); useConversas.getState().pedir(s.id, 0); };
     const t = (e: Event) => {
       const n = countOf(String((e as Event & { title?: string }).title ?? ''));
       setUnread(s.id, n);
@@ -100,6 +107,7 @@ function Page({ s, visible }: { s: Service; visible: boolean }) {
     // Aviso entregue pelo próprio site (ponte electron/com-preload.cjs).
     const m = (e: Event) => {
       const ev = e as Event & { channel?: string; args?: unknown[] };
+      if (ev.channel === 'trama-largura') { useConversas.getState().pedir(s.id, Math.max(0, Math.min(1600, Number(ev.args?.[0]) || 0))); return; }
       if (ev.channel !== 'trama-aviso') return;
       const a = (ev.args?.[0] ?? {}) as { id?: string; title?: string; body?: string; icon?: string; tag?: string };
       if (!a.title && !a.body) return;
@@ -112,7 +120,7 @@ function Page({ s, visible }: { s: Service; visible: boolean }) {
     el.addEventListener('did-start-loading', carregou);
     el.addEventListener('page-title-updated', t);
     el.addEventListener('ipc-message', m);
-    return () => { window.clearTimeout(espera); el.removeEventListener('did-start-loading', carregou); el.removeEventListener('page-title-updated', t); el.removeEventListener('ipc-message', m); if (views.get(s.id) === el) views.delete(s.id); };
+    return () => { window.clearTimeout(espera); useConversas.getState().pedir(s.id, 0); el.removeEventListener('did-start-loading', carregou); el.removeEventListener('page-title-updated', t); el.removeEventListener('ipc-message', m); if (views.get(s.id) === el) views.delete(s.id); };
   }, [s.id, setUnread]);
   return createElement('webview', {
     ref, src: s.home, partition: partitionOf(s), className: 'cv-com-view', 'data-svc': s.id,
@@ -152,14 +160,23 @@ function Intro({ s }: { s: Service }) {
   );
 }
 
+function useJanela() {
+  const [w, setW] = useState(() => window.innerWidth);
+  useEffect(() => { const f = () => setW(window.innerWidth); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+  return w;
+}
+
 export function Conversas() {
-  const { open, active, width, opened, unread, toggle, show, setWidth } = useConversas();
+  const { open, active, width, opened, unread, precisa, toggle, show, setWidth } = useConversas();
   const chatOpen = useChatUI((s) => s.open);
   const reduce = useReducedMotion();
   const list = COM_SERVICES();
   const cur = serviceOf(active);
   const [key, setKey] = useState<Record<string, number>>({});
   const [drag, setDrag] = useState(false);
+  /** Serviço em que a pessoa puxou a borda enquanto o código estava na tela: dali em diante vale o tamanho dela. */
+  const [arrastou, setArrastou] = useState('');
+  const janela = useJanela(), { larg, zoom } = larguraDoPainel({ escolhida: width, precisa: precisa[active] ?? 0, janela, direita: chatOpen ? 444 : 12, arrastou: arrastou === active });
 
   // Atalho: Ctrl/⌘ + Shift + M abre e fecha.
   useEffect(() => {
@@ -196,9 +213,9 @@ export function Conversas() {
 
   const startResize = (e: React.PointerEvent) => {
     e.preventDefault();
-    const x0 = e.clientX; const w0 = width;
+    const x0 = e.clientX; const w0 = larg;
     setDrag(true);
-    const move = (ev: PointerEvent) => setWidth(Math.max(340, Math.min(window.innerWidth - 160, w0 + (x0 - ev.clientX))));
+    const move = (ev: PointerEvent) => { setArrastou(active); setWidth(Math.max(340, Math.min(window.innerWidth - 160, w0 + (x0 - ev.clientX)))); };
     const up = () => { setDrag(false); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -213,11 +230,11 @@ export function Conversas() {
     <>
       {/* As páginas ficam montadas mesmo com o painel fechado: a sessão e as notificações seguem vivas. */}
       <motion.aside className={`cv-com${open ? ' on' : ''}${drag ? ' drag' : ''}`} aria-label="Conversas" aria-hidden={!open}
-        style={{ width, right: chatOpen ? 444 : 12 }}
+        style={{ width: larg, right: chatOpen ? 444 : 12 }}
         initial={false}
         // No app, as páginas (webview) não acompanham bem um painel que desliza: piscam e chegam atrasadas.
         // Então o painel só esmaece no lugar e uma capa na cor do trama sai suave por cima da página.
-        animate={open ? { x: 0, opacity: 1 } : desktop ? { x: 0, opacity: 0 } : { x: width + 40, opacity: 0 }}
+        animate={open ? { x: 0, opacity: 1 } : desktop ? { x: 0, opacity: 0 } : { x: larg + 40, opacity: 0 }}
         transition={reduce ? { duration: 0 } : desktop ? { duration: 0.16, ease: [0.22, 1, 0.36, 1] } : { type: 'spring', stiffness: 420, damping: 38 }}>
         <div className="cv-com-grip" onPointerDown={startResize} title="Arraste para mudar a largura" />
         <nav className="cv-com-rail" aria-label="Serviços de conversa">
@@ -243,7 +260,7 @@ export function Conversas() {
               <motion.div key={`capa-${active}`} className="cv-com-capa" aria-hidden initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ delay: 0.12, duration: 0.32, ease: [0.22, 1, 0.36, 1] }} />
             )}</AnimatePresence>}
             {desktop
-              ? list.filter((s) => opened.includes(s.id)).map((s) => <Page key={`${s.id}-${key[s.id] ?? 0}`} s={s} visible={s.id === active} />)
+              ? list.filter((s) => opened.includes(s.id)).map((s) => <Page key={`${s.id}-${key[s.id] ?? 0}`} s={s} visible={s.id === active} zoom={zoom} />)
               : null}
             {!desktop && <AnimatePresence mode="wait">
               <motion.div key={cur.id} className="cv-com-fill" initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18 }}>

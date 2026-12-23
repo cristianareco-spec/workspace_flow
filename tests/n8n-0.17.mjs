@@ -59,7 +59,7 @@ await page.mouse.click(bb.x + bb.width + 26, bb.y + bb.height / 2);
 await page.waitForTimeout(500);
 const grupo = await page.locator('.qmenu-h', { hasText: 'Automação' }).count();
 await page.screenshot({ path: `${out}/n3-menu.png` });
-await page.locator('.qmenu button', { hasText: 'Automação do n8n (card)' }).click();
+await page.locator('.qmenu .qm-i[data-k="au-n8n"]').first().click();
 await page.waitForTimeout(700);
 await page.keyboard.press('Escape');
 const card = await page.locator('.au-box').count();

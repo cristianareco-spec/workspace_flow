@@ -3,8 +3,7 @@ import { config } from '../config';
 import { assinaturaDaLicenca, lerLicenca, type LeituraLicenca } from './licenca';
 import { CHAVE_PUBLICA_LICENCA } from './licencaPublica';
 import { COBRANCA_LIGADA } from './pagamento';
-import { cobre, definirAssinatura, OFERTA, RECURSOS, useAssinatura, type Recurso } from './planos';
-import { ESPACOS_GRATIS } from './travas';
+import { definirAssinatura, OFERTA } from './planos';
 import { useTrama } from './store';
 import { desktop } from '../platform';
 
@@ -36,12 +35,4 @@ if (COBRANCA_ATIVA) {
   // Licença com data para de valer quando vence, mesmo com o app aberto. Sem licença não há o que conferir:
   // o plano pode ter vindo do servidor de cobrança, e esta conferência não pode apagar.
   window.setInterval(() => { const l = useTrama.getState().licenca; if (l) void conferir(l); }, 60 * 60 * 1000);
-}
-
-/** Para a IA: o texto que explica por que não dá para criar, ou null quando dá. Nunca abre janela no meio da conversa. */
-export function recusaDoPlano(r: Recurso | null): string | null {
-  const { plano } = useAssinatura.getState();
-  if (!r || cobre(plano, r)) return null;
-  if (r === 'espacos' && plano === 'semente' && useTrama.getState().spaces.filter((s) => !s.arquivado).length < ESPACOS_GRATIS) return null;
-  return `${RECURSOS[r].nome}: isso faz parte do plano ${RECURSOS[r].exige}, e a pessoa ainda não tem esse plano. Nada foi criado. Avise com calma e siga com o que não depende disso.`;
 }

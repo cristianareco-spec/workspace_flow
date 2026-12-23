@@ -381,7 +381,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 
 ## Interface nova, CRM e dia a dia (0.18)
 
-- **Integrações**: tela "Conecte suas ferramentas" no primeiro acesso do app e na barra lateral. Cada conexão mostra o que o Trama pode e o que nunca faz (`src/screens/Integrar.tsx`).
+- **Integrações**: tela "Conecte suas ferramentas" na barra lateral e, desde a 0.41, como um passo das boas-vindas. Cada conexão mostra o que o Trama pode e o que nunca faz (`src/screens/Integrar.tsx`).
 - **CRM de vendas**: card `crm` lê HubSpot, Pipedrive (só leitura, chave no cofre) ou base do Notion; indicadores, soma por etapa e avisos de negócio novo ou que mudou de etapa.
 - **Dia a dia**: cards Resumo do dia, Linha do tempo, Hábito e Calendário do mês (menu + › Dia a dia).
 - **Modelos** em Vendas e criação: CRM de vendas, Direção de arte e criação, Meu dia.
@@ -423,7 +423,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Trava, prévia e desfazer**: cada ferramenta passa por `decidir()` (roda, pergunta ou nega). O que o novelo muda aparece tracejado no quadro até aprovar, e cada trabalho se desfaz inteiro. Conteúdo lido de fora (página, tela, material) é tratado como dado; depois dele, cada mudança e cada endereço que você não escreveu no pedido pedem confirmação. Mudar dados do espaço e criar espaço sempre perguntam; telas criadas por um novelo não carregam a página sozinhas; o desfazer nunca leva junto o que você pôs dentro de algo que o novelo criou.
 - **Poderes** (`PODERES`, `aplicarPoderes`, `guiaDe`): ler, construir, editar, planos, apagar, web, ler código, código e espaços. O guia mostra o nível (Observador, Construtor, Operador, Engenheiro) e o que ele faz sozinho, o que pede confirmação e o que nunca faz.
 - **Criar do zero** (`src/components/CriarNovelo.tsx`): uma tela com bichinho, cor, formato, nome, função e motor; aparência completa e poderes a um clique. Modelos prontos: Despachante, Corretor, Garimpeiro, Mestre de obras e Fiscal (Plantonista em breve).
-- **Pelúcia 3D** (`src/three/pelucia.ts`): pelo em camadas (shell texturing) com three.js, quatro bichos (novelo, urso, gato, pato), formas, três tipos de pelo, barriga clara, olhos que seguem o mouse, pálpebras, humores e aceno. Um único renderizador WebGL para todos os avatares; sem WebGL cai no desenho em SVG; com movimento reduzido fica parado.
+- **Pelúcia 3D** (`src/three/pelo.ts`, `pelucia.ts` e `objetos.ts`): todos os personagens são da mesma família do guarda dos planos. Pelo em cascas com three.js, com fio, mecha, penteado e contorno macio, sem ponta solta na cabeça; olhos de vidro que seguem o mouse; quatro bichos (novelo, urso, gato, pato), quatro formas, três tipos e três alturas de pelo, barriga clara, sete objetos e cinco humores, cada um no seu ritmo. As cores, a altura do pelo e quanto cada tamanho se mexe ficam em `src/data/peloNovelo.ts`, de onde também sai o desenho simples. Um único renderizador WebGL para todos os avatares: em computador lento ele tira camadas de pelo, depois desenha menos vezes e, se não der conta, deixa todos parados. Sem WebGL ou no modo leve cai no desenho em SVG; com movimento reduzido fica parado. Teste: `node tests/pelucia-dados-0.41.mjs`.
 - Testes: `node tests/novelos-dados-0.35.mjs`, `node tests/novelos-tela-0.35.mjs [pasta]` e, no app, `xvfb-run -a node tests/novelos-app-0.35.mjs [pasta]`.
 
 ## Pipes no quadro, exportar o espaço como página e modelos de software (0.34)
@@ -571,7 +571,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 
 ## Menu "Mais ferramentas" em janela estreita (0.23, publicado na 0.24.0)
 
-- **Barra de ferramentas** (`Toolbar` em `canvas/Chrome.tsx`): abaixo de 1180 px, enviar, conectar, tela ao vivo, modelos, biblioteca, exportar e atalhos vão para um menu de três pontinhos. As ferramentas de desenho, Conversas e Claude continuam na barra. O minimapa sai em janela estreita.
+- **Barra de ferramentas** (`Toolbar` em `canvas/Chrome.tsx`): abaixo de 1340 px, enviar, conectar, tela ao vivo, modelos, biblioteca, exportar e atalhos vão para um menu de três pontinhos. As ferramentas de desenho, Conversas e Claude continuam na barra. O minimapa sai em janela estreita.
 - Teste: `tests/barra-0.23.mjs`.
 
 ## Espaço de dev pronto (0.22)
@@ -619,16 +619,58 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Frota: agentes em paralelo, com a teia ao vivo (0.41, em preparo)
+
+Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub Copilot), que trabalha numa cópia do projeto. O projeto só muda quando a pessoa junta.
+
+- **Cópia por tarefa** (`electron/frota.cjs`): ramo `trama/<nome>-<4 letras>` numa pasta própria do app (`git worktree`), até 8 agentes ao mesmo tempo. Editar na cópia é livre; comando arriscado pede permissão com o texto inteiro na tela. Juntar confere a versão que a pessoa viu, pede confirmação do sistema e nunca força um conflito.
+- **Sinais de verdade**: os ganchos de cada programa (Claude Code e Copilot por HTTP; Codex, Cursor e Antigravity por comando, `electron/frota-sinal.cjs`) avisam o app por `127.0.0.1`, com um código por tarefa. É deles que vêm os estados, os passos e as luzes.
+- **Quadro**: Construindo, Validando, Em revisão e Pronto (`src/data/frota.ts`, `src/components/frota/`).
+- **Workspace** (`Workspace.tsx`, `Palco.tsx`, `Fio.tsx`, `Nos.tsx`, `Abertos.tsx`): a teia do projeto. O fio diz em que pé está, com ou sem cor: luz correndo (uma ação do agente), parado no meio (espera a pessoa), arrebentado (erro), remendo (deu erro e foi arrumado), costurado (no projeto). Cada cartão abre no lugar, numa janela ou por dentro, como outro workspace: passos do agente, arquivos com editor, terminal na cópia. Um projeto que já existe abre com partes, linguagens e total de linhas.
+- **Conversa ao lado do Workspace** (`useCoberto.ts`, `useCamera.ts`, `src/data/frotaEspaco.ts`): com a conversa com a IA aberta, o quadro, a barra, os avisos, as janelas e o painel da tarefa usam o espaço que sobra. Com menos de 320 px livres, ela só flutua por cima. Quando fecha, o quadro volta para onde estava.
+- **Card da Frota** (`src/screens/canvas/FrotaCard.tsx`, `src/data/frotaPulso.ts`): vai em qualquer espaço, e as ligações dele acendem. O quadro de "Abrir meu projeto de código" já nasce com ele.
+- **IA do Trama na Frota** (`src/data/frotaIA.ts`): `ver_frota`, `ler_mudancas_frota`, `dar_parecer_frota` e `propor_tarefa_frota`. Ela olha, dá parecer e propõe; nunca começa, permite, junta ou descarta.
+- **Tramando** (`CarregandoTrama` em `src/components/plano/Cobranca.tsx`): o carregamento oficial da marca. O tecido cresce na medida da leitura, e nunca inventa um progresso que não mediu.
+- **Títulos com marca** (`src/components/Titulo.tsx`, `src/styles/titulo.css`): todo título com conteúdo embaixo traz um ícone, e a cor diz de quem é o conteúdo. Vale no app inteiro; `node tests/titulos-0.41.mjs` cobra a regra nas telas novas, e `tests/titulos-tela-0.41.mjs` mede na tela, no claro e no escuro.
+- **Várias assinaturas** (`electron/frota-agentes.cjs`, `src/data/agentesFrota.ts`, `QuemFaz.tsx`): cada tarefa vai para um agente, na conta dele. Acabou o limite de um plano, outro agente continua na mesma cópia (`passar`), com um recado do que já foi feito.
+- **Conversa da tarefa** (`electron/frota-conversa.cjs`, `ConversaTarefa.tsx`): o pedido, os recados, o que foi digitado no terminal e as respostas, em balões. Fica no computador, sobrevive a fechar o app, trocar de agente e juntar, e sai junto com a tarefa.
+- **Permissão do seu jeito**: permitir uma vez, sempre nesta tarefa ou sempre neste projeto. Só comando simples de conferência (teste, lint, build) entra em "sempre", sem opção que troque de pasta ou de programa; mudou um `package.json` ou o `Makefile`, volta a perguntar e diz qual mudou. Não existe modo que nunca pergunta.
+- **Agentes em dia** (`electron/versoes.cjs`, `src/data/versoes.ts`, `AgentesEmDia.tsx`): uma vez por dia o app pergunta à fonte oficial de cada agente instalado se existe versão nova. É um GET simples, que não leva nada da pessoa. O cartão mostra a versão de antes e a nova; "Atualizar todos" vai um por vez, e o agente aberto numa tarefa espera. Fora do app instalado nada vai à internet, a não ser com `TRAMA_FONTES=oficiais`.
+- **Limites**: a cópia não é um cofre; os agentes param quando o app fecha; `node_modules` e `.env` não vão para a cópia; "Sempre nesta tarefa" ou "Sempre neste projeto" num comando de teste deixa rodar o código que o agente escreveu. opencode, Aider e Gemini CLI abrem só no terminal do quadro. Pede Git 2.38 ou mais novo.
+- Ideia e fluxo inspirados no [Agent Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator) (Apache 2.0). Nenhum código dele foi copiado.
+- Testes: `node tests/frota-dados-0.41.mjs`, `frota-teia-0.41.mjs`, `frota-dentro-0.41.mjs`, `frota-abertos-0.41.mjs`, `frota-espaco-0.41.mjs`, `frota-pulso-dados-0.41.mjs`, `node tests/frota-motor-0.41.cjs [parte]` e, no app de verdade com agentes de mentira, `xvfb-run -a node tests/frota-app-0.41.mjs`, `frota-workspace-app-0.41.mjs`, `frota-abrir-app-0.41.mjs`, `frota-card-app-0.41.mjs`, `frota-cliques-app-0.41.mjs`, `frota-varios-app-0.41.mjs` (cinco agentes juntos) e `conversa-tarefa-app-0.41.mjs`. Regras: `agentes-frota-0.41.mjs`, `frota-agentes-dados-0.41.cjs`, `frota-guarda-0.41.cjs`, `frota-conversa-motor-0.41.cjs`. No navegador: `frota-tela-0.41.mjs [caso ...]`, `quem-faz-tela-0.41.mjs [caso ...]`, `conversa-tarefa-tela-0.41.mjs [caso ...]`, `frota-conversa-0.41.mjs [caso ...]`, `frota-larguras-0.41.mjs` e `titulos-tela-0.41.mjs`. Prints da Ajuda: `guia-frota-0.41.mjs`.
+
+## Primeira abertura e projeto novo (0.41, em preparo)
+
+- **Uma pergunta só** (`src/screens/Boasvindas.tsx`, `src/data/boasvindas.ts`): organizar o trabalho ou criar software com agentes. A primeira segue para os passos de sempre; a segunda abre a preparação.
+- **Preparar os agentes** (`src/screens/Preparo.tsx`, `electron/preparo.cjs`, `programas.cjs`): acha os programas do computador, instala o que falta, abre a entrada na conta e mostra o estado mudando na hora.
+- **Trazer o projeto** (`electron/comecar.cjs`): clonar com progresso e cancelar, criar do zero, abrir uma pasta, abrir vários repositórios juntos ou começar com um agente solto.
+- **Ferramentas com logo de verdade** (`src/components/FerramentaIcone.tsx`, `AgenteIcone.tsx`, `Tear.tsx`): cada conexão é um fio do tear. A chave é conferida no serviço antes de aparecer como conectada (`electron/conferir-chave.cjs`).
+- Testes: `boasvindas-dados.mjs`, `preparo-dados-0.41.mjs`, `preparo-0.41.cjs`, `comecar-0.41.cjs`, `projetos-0.41.cjs`, `ferramentas-dados-0.41.mjs`, `chaves-0.41.cjs`; na tela `preparo-tela-0.41.mjs [caso ...]`, `ferramentas-tela-0.41.mjs`, `icones-agentes-0.41.mjs`; no app `preparo-app-0.41.mjs`, `conversas-app-0.41.mjs` e `frente-trabalho-app-0.41.mjs`.
+
+## tramapify. dev, o plano de desenvolvimento (0.41, em preparo)
+
+- Tudo que é de desenvolvimento fica num plano próprio, com área separada no menu e a logo animada na abertura (`src/components/LogoDev.tsx`, `src/components/plano/PlanoDev.tsx`). O preço da tela é um exemplo.
+- A lista do plano sai de `src/data/planoDev.ts`: o que está pronto precisa ter um tópico na Ajuda, e o que ainda não existe aparece em "Em construção".
+- **Nada trava enquanto a cobrança não existe** (`COBRANCA_LIGADA` em `src/data/pagamento.ts`). O bloqueio do app é só visual: quem confirma um pagamento é um servidor.
+- Testes: `planos-dados-0.41.mjs`; com o servidor de desenvolvimento, `planos-tela-0.41.mjs [sem|padrao|semente]` e `plano-dev-tela-0.41.mjs [livre|trama|assinar|calma]`. Prints: `guia-dev-0.41.mjs`.
+
+## Criar aqui e jeitos de trabalhar (0.41, em preparo)
+
+- **Menu Criar aqui** (`src/data/criar.ts`, `src/screens/canvas/MenuCriar.tsx`, `MiniCard.tsx`): cada opção mostra o retrato do card, a busca entende outras palavras ("zap", "kanban") e o contorno aponta onde o card vai nascer. Botão Criar ou tecla `/`.
+- **Jeitos de trabalhar** (`src/data/jeitos.ts`, `src/components/Jeitos.tsx`, em Ajuda): onze estratégias, cinco para organizar o trabalho e seis para criar software. Cada passo tem o botão que abre a tela, e os passos feitos se marcam sozinhos. A IA lê o mesmo conteúdo com `dicas_de_uso`.
+- Testes: `criar-dados-0.41.mjs`, `criar-tela-0.41.mjs`, `cabecalho-espaco-0.41.mjs`, `conversas-largura-0.41.mjs`, `jeitos-dados-0.41.mjs`, `jeitos-tela-0.41.mjs`, `jeitos-app-0.41.mjs`. Prints: `guia-criar-0.41.mjs`.
+
 ## Planos com o guarda e a mesma pelúcia em todos os novelos (0.41, em preparo)
 
-- **Os planos já existem no código, com a cobrança desligada**: hoje todo mundo usa o plano trama e nenhuma trava aparece. Para ligar, veja `docs/PLANOS.md`.
+- **Os planos já existem no código, com a cobrança desligada**: hoje nada fica trancado para ninguém e nenhuma trava aparece. Para ligar, veja `docs/PLANOS.md`.
 - **O bloqueio é o guarda do kit**: um novelo de pelúcia abraçado num cadeado. Ele aparece só em plano e cobrança, um por tela.
 - **Nada some nem trava**: a trava só vale para criar coisa nova. O que já existe abre, edita e exporta.
 - **A IA respeita o plano**: se o recurso não está no plano, ela explica em vez de criar.
 - **Licença offline**: texto assinado (Ed25519) que o app confere sozinho, sem internet. O app só tem a chave pública (`src/data/licencaPublica.ts`).
   - Criar as chaves, uma vez, no computador de quem vende: `node scripts/licenca.mjs chaves`. A chave secreta fica em `~/.trama-licencas/privada.pem`, nunca no repositório.
-  - Emitir: `node scripts/licenca.mjs emitir --para "Nome da empresa" [--dias 365]`.
-- **Todos os novelos têm a pelúcia do guarda** (`src/three/pelo.ts`): pelo denso e assentado, sem ponta solta, olhos de vidro, braços e pés. O objeto é do ofício e o jeito vem dele: o Garimpeiro espia pela lupa, o Mestre de obras bate no capacete, o Fiscal ajeita os óculos.
+  - Emitir: `node scripts/licenca.mjs emitir --para "Nome da empresa" [--plano trama|dev] [--dias 365]`.
+- **Todos os novelos têm a pelúcia do guarda** (`src/three/pelo.ts`, `src/three/pelucia.ts`): pelo denso e assentado, sem ponta solta, olhos de vidro, braços e pés. O objeto é do ofício e o jeito vem dele (à noite, ou esperando a vez, ele dorme): o Garimpeiro espia pela lupa, o Mestre de obras bate no capacete, o Fiscal ajeita os óculos.
 - **Novelos já criados abrem iguais** (cor, bicho, forma e objeto). O topete saiu do editor e do desenho; o valor antigo continua salvo.
 - **Computador sem placa de vídeo**: em poucos quadros o guarda vira foto e os novelos viram desenho simples, da mesma cor. O app não trava.
 - **Ícone novo do app**: o "t." branco no coral, com o ponto preto. Aparece no instalador, na barra de tarefas, na aba e dentro do app. Para refazer: `node scripts/icone.mjs` (gera `build/icon.png`, `build/icon.ico` e `public/favicon.svg` a partir de `public/brand/simbolo-coral.svg`).
@@ -640,7 +682,7 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
   - Medidor de gasto em cada trabalho (`src/data/gasto.ts`, `electron/gasto.cjs`). Ainda não aparece na tela.
   - Testes: `node tests/novelos-leve-0.41.mjs`, `VITE_URL=http://localhost:5174 node tests/novelos-leve-tela-0.41.mjs` e `xvfb-run -a node tests/novelos-leve-app-0.41.mjs [pasta]`. Nenhum gasta IA.
 - **Mutirão: vários novelos num trabalho só** (`docs/PLANO-ORQUESTRACAO.md`):
-  - Como usar: no quadro, botão direito no vazio, **Criar aqui…**, **Mutirão**. Diga o que quer pronto, toque em quem ajuda e aprove o plano. Também dá para pedir no chat: "chame um mutirão para…".
+  - Como usar: no quadro, botão **Criar** (ou a tecla `/`, ou botão direito no vazio), **Novelos**, **Mutirão**. Diga o que quer pronto, toque em quem ajuda e aprove o plano. Também dá para pedir no chat: "chame um mutirão para…".
   - O card mostra um fio por ajudante, um ponto por tarefa e a malha da entrega crescendo. O que eles criam aparece tracejado no quadro até você aprovar ou desfazer.
   - **Avisos de aprovação** numa faixa fina, embaixo e no meio da tela (`src/components/agentes/IlhaNovelo.tsx`). Eles não repetem o que o card já mostra (`aVista.ts`).
   - **Novelos andando** (`src/components/passeio/`): quem trabalha sai do card, rola até o elemento que está lendo ou mudando de verdade e volta. Quando precisa de você, corre até o aviso. Não recebe clique e nenhum card muda de tamanho. Testes: `node tests/passeio-dados-0.42.mjs`, `node tests/faixa-dados-0.42.mjs` e, com `VITE_URL=http://localhost:5174`, `node tests/passeio-{quadro,aviso,telas,limites,certo,lugar,frente,licenca}-0.42.mjs [pasta de fotos]`.
@@ -661,7 +703,7 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
   - o Claude só aparece como "assinatura ligada" depois que `claude auth status` confirma a entrada (antes valia só o arquivo de login, e a tarefa falhava com "sessão venceu");
   - o Codex abre pelo `cmd` do Windows com os argumentos certos, e a resposta chega em UTF-8 (antes vinha "não é reconhecido" e acentos trocados);
   - "Primeiros passos" e a ilha do agente não cobrem mais a barra do quadro;
-  - "Conecte suas ferramentas" espera as boas-vindas fechar;
+  - "Conecte suas ferramentas" não abre mais por cima das boas-vindas: agora só abre quando a pessoa pede;
   - novelo do modelo Despachante já vem com a descrição;
   - Estrutura mostra o nome de cada fase e só abre sozinha em tela larga;
   - o modal "Criar um novelo" escurece o menu lateral também;

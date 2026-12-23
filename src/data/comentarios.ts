@@ -28,7 +28,7 @@ export const FILTROS: { id: Filtro; rotulo: string }[] = [
 const TIPOS: AlvoTipo[] = ['elemento', 'espaco', 'pipecard', 'tela', 'pagina'];
 
 /** Telas do trama fora do quadro: comentários ficam no escopo "pagina:/rota". */
-const NOMES_PAGINA: Record<string, string> = { '/': 'Espaços', '/trilhas': 'Trilhas', '/materiais': 'Materiais', '/novelos': 'Novelos', '/pessoas': 'Pessoas', '/ajuda': 'Ajuda', '/ajustes': 'Ajustes' };
+const NOMES_PAGINA: Record<string, string> = { '/': 'Espaços', '/trilhas': 'Trilhas', '/materiais': 'Materiais', '/novelos': 'Novelos', '/frota': 'Frota', '/pessoas': 'Pessoas', '/ajuda': 'Ajuda', '/ajustes': 'Ajustes' };
 const rotaLimpa = (rota: string) => (rota.replace(/\/+$/, '') || '/');
 export const chavePagina = (rota: string) => `pagina:${rotaLimpa(rota)}`;
 export const alvoDaPagina = (rota: string): Alvo => ({ tipo: 'pagina', id: rotaLimpa(rota), espaco: chavePagina(rota) });

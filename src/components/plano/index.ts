@@ -3,4 +3,5 @@ export { Cadeado, Emblema, Guarda, IconePlano, Tecendo } from './desenhos';
 export { AvisoLimite, CardBloqueado, ConteudoBloqueio, SeloPlano, VeuPlano } from './Bloqueio';
 export { TelaBloqueada } from './TelaBloqueada';
 export { CardsPlanos, EscolherPlano, EsqueletoPlanos } from './Planos';
+export { PlanoDev } from './PlanoDev';
 export { BotaoCarregando, CarregandoTrama, JanelaPlano, MeuPlano, PlanoAtivado } from './Cobranca';

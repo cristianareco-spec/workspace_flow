@@ -94,6 +94,12 @@ function pastasConhecidas(vars = {}) {
       path.join(local, 'Microsoft', 'WinGet', 'Links'),
       path.join(local, 'Microsoft', 'WindowsApps'),
       path.join(local, 'Programs', 'cursor', 'resources', 'app', 'bin'),
+      path.join(local, 'Programs', 'OpenAI', 'Codex', 'bin'), // instaladores oficiais do Codex, do Cursor e do Antigravity
+      path.join(local, 'cursor-agent'),
+      path.join(local, 'agy', 'bin'),
+      path.join(HOME, '.opencode', 'bin'),
+      path.join(pf, 'Git', 'cmd'),
+      path.join(pf, 'GitHub CLI'),
       path.join(HOME, 'scoop', 'shims'),
       path.join(HOME, '.bun', 'bin'),
       path.join(pf, 'nodejs'),
@@ -103,7 +109,7 @@ function pastasConhecidas(vars = {}) {
   }
   return [
     path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local'), path.join(HOME, '.npm-global', 'bin'),
-    path.join(HOME, '.volta', 'bin'), path.join(HOME, '.bun', 'bin'), path.join(HOME, 'bin'),
+    path.join(HOME, '.volta', 'bin'), path.join(HOME, '.bun', 'bin'), path.join(HOME, '.opencode', 'bin'), path.join(HOME, 'bin'),
     '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin', '/bin',
   ];
 }
@@ -111,6 +117,8 @@ function pastasConhecidas(vars = {}) {
 let cache = { em: 0, dirs: [] };
 /** Programas que não estão aqui: lembrados junto com as pastas (5 min), para não repetir where.exe e a busca a cada tela. */
 const naoAchou = new Set();
+/** Esquece que este programa não foi achado: ele pode ter acabado de ser instalado. Não relê o PATH, que é lento. */
+const esquecerFaltas = (bin) => { for (const k of naoAchou) if (k.startsWith(bin + '|')) naoAchou.delete(k); };
 /** Todas as pastas para procurar programas, sem repetir. Refeito no máximo a cada 5 min (ou quando a pessoa pede "Procurar de novo"). */
 function pastas(forcar = false) {
   if (!forcar && cache.dirs.length && Date.now() - cache.em < 5 * 60_000) return cache.dirs;
@@ -209,4 +217,10 @@ function acharPrograma(bin, extras = [], forcar = false) {
   return null;
 }
 
-module.exports = { definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };
+/** .cmd/.bat do Windows precisa passar pelo cmd.exe; os argumentos são sempre nossos (fixos). */
+function lancar(file, args) {
+  if (WIN && /\.(cmd|bat)$/i.test(file)) return [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', [`"${file}"`, ...args.map((a) => (/[\s"&|<>^]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a))].join(' ')]];
+  return [file, args];
+}
+
+module.exports = { lancar, esquecerFaltas, definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };

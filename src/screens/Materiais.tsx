@@ -21,7 +21,7 @@ export default function Materiais() {
 
   return (
     <Shell>
-      <PageHeader title="Materiais" actions={
+      <PageHeader title="Materiais" icon="folder" actions={
         <label className="row t3" style={{ width: 280, height: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', gap: 8 }}>
           <Icon name="search" />
           <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar materiais" placeholder="Buscar materiais"

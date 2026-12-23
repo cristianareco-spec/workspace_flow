@@ -6,7 +6,7 @@ import { emTokens } from './gasto.ts';
 import { resumir, RISCO, type Novelo, type Trabalho } from './novelos.ts';
 import { comoTerminou, type Fecho, type PerguntaAberta } from './painelNovelos.ts';
 import { encurta, numaLinha } from './pedido.ts';
-import { juntar } from './tear.ts';
+import { juntar } from './tearMutirao.ts';
 
 /** `lista`: uma mudança por linha. `codigo`: o mesmo, com letra de código. */
 export type Mais = { jeito: 'texto' | 'lista' | 'codigo'; texto: string };

@@ -1,0 +1,9 @@
+/* Frota (0.41): a luz que percorre um fio quando um agente faz alguma coisa. Vale na teia da Frota e nas ligações de qualquer espaço. */
+/* A luz: um traço curto com o brilho da marca. Passa uma vez e some. */
+.tt-luz { fill: none; stroke: var(--brand); stroke-width: calc(3.6px * var(--e, 1)); stroke-linecap: round; stroke-dasharray: 0 1; opacity: 0; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--brand) 70%, transparent)); animation: tt-luz 1.05s cubic-bezier(.4, 0, .3, 1) 1; }
+.tt-luz.volta { animation-direction: reverse; }
+.tt-luz.para { animation-name: tt-luz-para; animation-duration: .7s; }
+@keyframes tt-luz { 0% { stroke-dasharray: 0 1; stroke-dashoffset: 0; opacity: 0; } 10% { opacity: 1; } 45% { stroke-dasharray: .16 1; } 90% { opacity: 1; } 100% { stroke-dasharray: .02 1; stroke-dashoffset: -.98; opacity: 0; } }
+@keyframes tt-luz-para { 0% { stroke-dasharray: 0 1; stroke-dashoffset: 0; opacity: 0; } 15% { opacity: 1; } 80% { stroke-dasharray: .1 1; stroke-dashoffset: -.36; opacity: 1; } 100% { stroke-dasharray: .02 1; stroke-dashoffset: -.47; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tt-luz { animation: none; } }
+html.leve .tt-luz { animation: none !important; }

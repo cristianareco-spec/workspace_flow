@@ -12,7 +12,7 @@ const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on(
 await page.route(/vercel\.app|workers\.dev/, (r) => r.fulfill({ contentType: 'text/html', body: '<body style="margin:0;font:600 18px system-ui;display:grid;place-items:center;height:100vh;background:#f4f5f7;color:#171a21">Tela publicada (exemplo)</body>' }));
 await page.goto(base + '/');
 await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click(); await page.waitForTimeout(800);
-const add = async (x, y, label) => { await page.mouse.click(x, y, { button: 'right' }); await page.waitForTimeout(300); await page.getByText('Criar aqui…').first().click(); await page.waitForTimeout(350); await page.locator('.qmenu .trow', { hasText: label }).first().click(); await page.waitForTimeout(600); };
+const add = async (x, y, label) => { await page.mouse.click(x, y, { button: 'right' }); await page.waitForTimeout(300); await page.getByText('Criar aqui…').first().click(); await page.waitForTimeout(350); await page.locator('.qmenu .qm-i', { hasText: label }).first().click(); await page.waitForTimeout(600); };
 const r = {};
 await add(300, 200, 'Ambientes');
 const amb = page.locator('.dv-ambientes').first();

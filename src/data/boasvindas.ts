@@ -4,13 +4,14 @@
  * - concluir / pular um passo, pular tudo (vira lista para retomar depois), retomar, esconder a lista.
  * - sincronizar: o que a pessoa já fez fora do fluxo (tem espaço, tem pessoas, tem novelo) conta como feito.
  * - deveAbrir: depois do login, só para quem ainda não tem nenhum espaço e não terminou o fluxo.
+ * - caminho (0.41): antes dos passos, uma pergunta só: organizar o trabalho ou criar software com agentes.
  */
 
 export const CHAVE_BOASVINDAS = 'trama-boasvindas';
 export type PassoBV = 'espaco' | 'ferramentas' | 'pessoas' | 'novelo';
 export const PASSOS_BV: { id: PassoBV; titulo: string; resumo: string; icone: 'grid' | 'plug' | 'users' | 'spark' }[] = [
   { id: 'espaco', titulo: 'Seu espaço', resumo: 'Dê um nome ao espaço onde o trabalho acontece.', icone: 'grid' },
-  { id: 'ferramentas', titulo: 'Conectar ferramentas', resumo: 'IA ou assinatura, GitHub e conversas.', icone: 'plug' },
+  { id: 'ferramentas', titulo: 'Conectar ferramentas', resumo: 'Ligue o que você já usa.', icone: 'plug' },
   { id: 'pessoas', titulo: 'Sua equipe', resumo: 'Quem trabalha com você no trama.', icone: 'users' },
   { id: 'novelo', titulo: 'Primeiro Novelo', resumo: 'Escolha um ofício e ganhe um ajudante de IA.', icone: 'spark' },
 ];
@@ -28,7 +29,10 @@ export type EstadoBV = {
   listaEscondida: boolean;
   /** Quando começou (ms). */
   inicio: number;
+  /** O que a pessoa disse que quer fazer primeiro. Sem resposta, a pergunta vem antes dos passos. */
+  caminho?: CaminhoBV;
 };
+export type CaminhoBV = 'trabalho' | 'software';
 
 export function novoEstado(agora = Date.now()): EstadoBV {
   return { v: 1, concluidos: [], pulados: [], atual: 'espaco', terminado: false, listaEscondida: false, inicio: agora };
@@ -44,7 +48,7 @@ export function lerEstado(txt: string | null | undefined): EstadoBV | null {
   const concluidos = soPassos(o.concluidos);
   const pulados = soPassos(o.pulados).filter((p) => !concluidos.includes(p));
   const atual = IDS.includes(o.atual as PassoBV) ? (o.atual as PassoBV) : 'espaco';
-  return { v: 1, concluidos, pulados, atual, terminado: !!o.terminado, listaEscondida: !!o.listaEscondida, inicio: Number(o.inicio) || 0 };
+  return { v: 1, concluidos, pulados, atual, terminado: !!o.terminado, listaEscondida: !!o.listaEscondida, inicio: Number(o.inicio) || 0, ...(o.caminho === 'trabalho' || o.caminho === 'software' ? { caminho: o.caminho } : {}) };
 }
 export const gravarEstado = (e: EstadoBV) => JSON.stringify(e);
 
@@ -84,8 +88,13 @@ export function pularTudo(e: EstadoBV): EstadoBV {
 export function retomar(e: EstadoBV | null, passo?: PassoBV, agora = Date.now()): EstadoBV {
   const b = e ?? novoEstado(agora);
   const alvo = passo ?? proximoPendente(b) ?? 'espaco';
-  return { ...b, atual: alvo, terminado: false, listaEscondida: false };
+  return { ...b, atual: alvo, terminado: false, listaEscondida: false, ...(passo && !b.caminho ? { caminho: 'trabalho' as const } : {}) };
 }
+
+/** A pergunta espera a resposta. Quem já fez algum passo ou pediu um deles vai direto. */
+export const perguntaCaminho = (e: EstadoBV): boolean => !e.caminho && !e.concluidos.some((p) => p !== 'ferramentas'); // uma conta que já estava ligada no computador não responde pela pessoa
+/** Organizar segue para os passos. Criar software abre a preparação dos agentes, e os passos ficam na lista. */
+export const escolherCaminho = (e: EstadoBV, caminho: CaminhoBV): EstadoBV => (caminho === 'software' ? { ...e, caminho, terminado: true } : { ...e, caminho });
 
 export const esconderLista = (e: EstadoBV): EstadoBV => ({ ...e, listaEscondida: true });
 

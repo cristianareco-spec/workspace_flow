@@ -6,7 +6,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { useAvisos } from '../components/Avisos';
-import { recusaDoPlano } from '../data/plano';
+import { recusaDaIA } from '../data/travas';
 import { todasAsReceitas } from '../data/receitas';
 import { anotarRitual, contextoDo, olharRituais, type Mundo } from '../data/rituais';
 import { useTrama } from '../data/store';
@@ -23,7 +23,7 @@ export function mundoDosRituais(agora = Date.now()): Mundo {
 /** Olha os rituais ligados uma vez. Chamar a mais não faz mal: cada acontecimento só vale uma vez. */
 export function passarRituais(agora = Date.now()): void {
   const st = useTrama.getState();
-  if (!st.rituais.some((r) => r.ligado) || recusaDoPlano('novelos')) return;
+  if (!st.rituais.some((r) => r.ligado) || recusaDaIA('novelos')) return;
   const p = olharRituais(st.rituais, mundoDosRituais(agora));
   const ritual = (id: string) => useTrama.getState().rituais.find((r) => r.id === id);
   const conta = (id: string, x: Omit<Parameters<typeof anotarRitual>[1], 'agora'>) => { const r = ritual(id); if (r) useTrama.getState().contarRitual(anotarRitual(r, { ...x, agora })); };

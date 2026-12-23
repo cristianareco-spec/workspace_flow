@@ -10,7 +10,7 @@ import { NoveloAvatar } from '../NoveloAvatar';
 import { useTrama } from '../../data/store';
 import { ORCAMENTO, podeReceber } from '../../data/mutirao';
 import { guiaDe, OFICIOS, oficio, type Novelo, type Trabalho } from '../../data/novelos';
-import { linhasDoPano, numeroCurto, turmaInicial } from '../../data/tear';
+import { linhasDoPano, numeroCurto, turmaInicial } from '../../data/tearMutirao';
 import { chamarMutirao } from '../../ai/mutirao';
 import { Amostra, Bola, corDoFio } from './desenhos';
 import { Receitas } from './Receitas';

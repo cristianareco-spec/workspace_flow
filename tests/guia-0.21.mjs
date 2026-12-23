@@ -36,13 +36,14 @@ await page.screenshot({ path: 'public/guia/setas.png' });
 await page.mouse.move(e1.x, e1.y, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(300);
 await page.keyboard.press('v'); await solta();
 
-// Atalhos
+// Atalhos (o aviso de "Criado" sai da frente antes da foto)
+await page.getByText('Criado:', { exact: false }).first().waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
 await page.keyboard.press('?'); await page.waitForTimeout(500);
 await page.screenshot({ path: 'public/guia/atalhos.png' });
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
 // Tema
-await page.goto('http://localhost:4173/'); await page.waitForTimeout(600);
+await page.goto('http://localhost:4173/'); await page.locator('.sb-tema').waitFor(); await page.waitForTimeout(2600); // a abertura do app sai antes da foto
 await page.locator('.sb-tema').click(); await page.waitForTimeout(500);
 await page.screenshot({ path: 'public/guia/tema.png' });
 await page.locator('.sb-tema').click();

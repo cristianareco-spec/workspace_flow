@@ -5,11 +5,12 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from '../ui';
 import { notify } from '../Notice';
 import { NoveloAvatar } from '../NoveloAvatar';
+import { Rotulo, Titulo } from '../Titulo';
 import { useTrama } from '../../data/store';
 import { faltaPreencher, gastoDaReceita, montarReceita, todasAsReceitas, type Receita } from '../../data/receitas';
 import { podeReceber, type Tarefa } from '../../data/mutirao';
 import { oficio, type Novelo, type Trabalho } from '../../data/novelos';
-import { linhasDoPano, numeroCurto } from '../../data/tear';
+import { linhasDoPano, numeroCurto } from '../../data/tearMutirao';
 import { guardarReceita, usarReceita } from '../../ai/mutirao';
 import { Amostra, corDoFio } from './desenhos';
 import type { Lugar } from './Chamar';
@@ -59,7 +60,7 @@ function Usar({ r, lugar, novelos, abrir, voltar, apagar }: { r: Receita; lugar:
   return (
     <form className="te-form nowheel nodrag" onSubmit={ir}>
       <div className="te-form-campos">
-        <h4>{r.nome}</h4>
+        <Titulo n={4} tom="ia" icone="book" grande>{r.nome}</Titulo>
         {r.descricao && <p>{r.descricao}</p>}
         {r.campos.map((c, i) => <label key={c.chave}>{c.nome}{c.opcional ? ' (se quiser)' : ''}<input autoFocus={i === 0} value={v[c.chave] ?? ''} maxLength={500} placeholder={c.exemplo ? `Por exemplo: ${c.exemplo}` : undefined} onChange={(e) => setV({ ...v, [c.chave]: e.target.value })} /></label>)}
         <div className="te-acoes">
@@ -87,12 +88,12 @@ export function GuardarReceita({ raiz, fechar }: { raiz: Trabalho; fechar: () =>
   return (
     <motion.form className="te-ficha nowheel nodrag" role="dialog" aria-label="Guardar como receita" onSubmit={ir} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } }}
       initial={calmo ? false : { x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 60, opacity: 0, transition: { duration: calmo ? 0 : 0.14 } }} transition={calmo ? { duration: 0 } : { type: 'spring', stiffness: 340, damping: 30 }}>
-      <header><div><h4>Guardar como receita</h4><small>Da próxima vez, o plano já vem pronto.</small></div><button type="button" className="btn g i" onClick={fechar} aria-label="Fechar"><Icon name="x" size={15} /></button></header>
+      <header><Titulo n={4} tom="ia" icone="book" dica="Da próxima vez, o plano já vem pronto.">Guardar como receita</Titulo><button type="button" className="btn g i" onClick={fechar} aria-label="Fechar"><Icon name="x" size={15} /></button></header>
       <div className="te-ficha-corpo">
-        <label><h5>Nome</h5><input autoFocus value={nome} maxLength={80} placeholder="Lançamento de produto" onChange={(e) => setNome(e.target.value)} /></label>
-        <label><h5>Para que serve</h5><input value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} /></label>
+        <label><Rotulo icone="tag">Nome</Rotulo><input autoFocus value={nome} maxLength={80} placeholder="Lançamento de produto" onChange={(e) => setNome(e.target.value)} /></label>
+        <label><Rotulo icone="flag">Para que serve</Rotulo><input value={desc} maxLength={200} onChange={(e) => setDesc(e.target.value)} /></label>
         <div>
-          <h5>O que muda de uma vez para outra</h5>
+          <Titulo n={4} icone="pen">O que muda de uma vez para outra</Titulo>
           <p>O pedido foi: “{raiz.pedido}”</p>
           {trocas.map((t, i) => (
             <div className="te-troca" key={i}>

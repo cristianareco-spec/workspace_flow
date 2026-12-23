@@ -1,12 +1,13 @@
 /**
  * O guarda dos planos: um novelo de pelúcia sentado, abraçado num cadeado. Tudo em 3D e feito em código
- * (sem modelo, imagem ou rede). O pelo, os olhos e a luz são os mesmos dos novelos e moram em pelo.ts.
+ * (sem modelo, imagem ou rede). O pelo, os olhos, as luzes e o palco são os mesmos dos novelos (pelo.ts);
+ * aqui ficam só o corpo dele, o cadeado e o jeito de se mexer.
  *
  * Vida: respira, pisca, olha para o mouse, confere o cadeado, dá tapinhas nele, aperta quando alguém tenta
  * abrir e comemora com os braços quando destranca.
  */
 import * as THREE from 'three';
-import { MISTURA, V, afinar, amort, cair, elipse, estudio, fioBoca, lerp, luzes, malha, olhoDeVidro, pecasDoOlho, peludo, perto, semTapa, ss, texBochecha, texSombra, type Comprimento, type Cores, type Pelagem, type Pente } from './pelo';
+import { abrirPalco, amort, cair, calmo, desenharQuadros, desligarPalco, elipse, FORMA, lerp, luzes, malha, MAX_PALCO, MISTURA, mouse, OLHO, peludo, perto, quandoDesligar, qualidadeDoPelo, semTapa, ss, TEX, V, type Comprimento, type Pelagem, type Pente, type Tons } from './pelo';
 
 export type EstadoGuarda = 'fechado' | 'negando' | 'aberto';
 
@@ -25,8 +26,9 @@ function corpo(d: THREE.Vector3, o = V()) {
   const orbita = -0.05 * (perto(d, OLHOS[0], 0.2) + perto(d, OLHOS[1], 0.2));
   return o.addScaledVector(d, boch + orbita);
 }
+
 /* ---------- A cena ---------- */
-const CHAO = -0.955, CORAL = 0xff5a36;
+const CHAO = -0.955, CORAL = 0xff5a36, CORES: Tons = [0x8f1c08, 0xff4a26, 0xff8f6b];
 const BAIXO = V(0, -1, 0);
 const MAOS = { abraca: V(0.375, -0.47, 1.2), aperta: V(0.36, -0.42, 1.18), tapa: V(0.3, -0.16, 1.1), festa: V(1.12, 0.62, 0.42), solta: V(0.62, -0.5, 1.0) };
 
@@ -53,12 +55,11 @@ class Cena {
   constructor(env: THREE.Texture, cascas: number) {
     const guarda = <X extends { dispose(): void }>(x: X) => { this.lixo.push(x); return x; };
     const cena = this.cena;
-    this.cam.position.set(0, 0.5, 8.4); this.cam.lookAt(0, 0.07, 0.2);
     luzes(cena, env);
+    this.cam.position.set(0, 0.5, 8.4); this.cam.lookAt(0, 0.07, 0.2);
 
-    const bola = guarda(new THREE.SphereGeometry(1, 48, 36)), circ = guarda(new THREE.CircleGeometry(1, 40));
-    const ts = guarda(texSombra());
-    const sm = () => guarda(new THREE.MeshBasicMaterial({ map: ts, ...MISTURA }));
+    const bola = FORMA.bola(), circ = FORMA.circulo();
+    const sm = () => guarda(new THREE.MeshBasicMaterial({ map: TEX.sombra(), ...MISTURA }));
     this.sombra = new THREE.Mesh(circ, sm()); this.sombra.rotation.x = -Math.PI / 2; this.sombra.position.set(0, CHAO - 0.03, 0.35); cena.add(this.sombra);
     this.sombraPonto = new THREE.Mesh(circ, sm()); this.sombraPonto.rotation.x = -Math.PI / 2; this.sombraPonto.position.y = CHAO - 0.025; cena.add(this.sombraPonto);
 
@@ -80,21 +81,29 @@ class Cena {
     dentro.add(this.peludo(malha(corpo, 112, curto, pente), 0.17, cascas, 1, 1, true));
 
     /* olhos */
-    const P = pecasDoOlho(this.lixo);
+    const branco = OLHO.branco(), iris = OLHO.iris(), preto = OLHO.preto(), brilho = OLHO.brilho();
+    const gIris = OLHO.gIris(), gPup = OLHO.gPupila(), palpG = OLHO.gPalpebra();
     for (const [i, d] of OLHOS.entries()) {
-      const lado = i ? 1 : -1, { raiz, mira, pup } = olhoDeVidro(P, bola, corpo(d), d, R_OLHO);
-      const palpebra = () => { const g = new THREE.Group(); g.add(this.peludo(P.palpG, 0.16, 12, 0.3, 0.4)); g.scale.setScalar(1.05); raiz.add(g); return g; };
+      const lado = i ? 1 : -1, raiz = new THREE.Group(); raiz.position.copy(corpo(d)).addScaledVector(d, -0.035);
+      raiz.lookAt(raiz.position.clone().add(V(d.x * 0.35, 0.05, 1))); raiz.scale.setScalar(R_OLHO);
+      raiz.add(new THREE.Mesh(bola, branco));
+      const mira = new THREE.Group(); raiz.add(mira);
+      const ir = new THREE.Mesh(gIris, iris); ir.scale.setScalar(1.012); mira.add(ir);
+      const pup = new THREE.Mesh(gPup, preto); pup.scale.setScalar(1.022); mira.add(pup);
+      const l1 = new THREE.Mesh(bola, brilho); l1.scale.set(0.13, 0.15, 0.03); l1.position.set(-0.27, 0.36, 0.93); l1.lookAt(l1.position.clone().multiplyScalar(2).add(raiz.position)); raiz.add(l1);
+      const l2 = new THREE.Mesh(bola, brilho); l2.scale.setScalar(0.05); l2.position.set(0.25, -0.24, 0.965); raiz.add(l2);
+      const palpebra = () => { const g = new THREE.Group(); g.add(this.peludo(palpG, 0.16, 12, 0.3, 0.4)); g.scale.setScalar(1.05); raiz.add(g); return g; };
       const cima = palpebra(), baixo = palpebra();
       const sobr = new THREE.Group(); sobr.add(this.peludo(malha(elipse(0.5, 0.12, 0.12), 24, (q) => 0.4 + 0.6 * Math.abs(q.y), (_d, _n, o) => { o.set(lado * 0.9, 0.2, 0); }), 0.2, 14, 0.28, 0.5, false, [0x5e1408, 0xa32c12, 0xd9482a])); raiz.add(sobr);
       dentro.add(raiz); this.olhos.push({ raiz, mira, pup, cima, baixo, sobr, lado });
     }
-    const bm = guarda(new THREE.MeshBasicMaterial({ map: guarda(texBochecha()), ...MISTURA }));
+    const bm = guarda(new THREE.MeshBasicMaterial({ map: TEX.bochecha(), ...MISTURA }));
     for (const d of BOCHECHAS) { const m = new THREE.Mesh(circ, bm); m.position.copy(corpo(d)).addScaledVector(d, 0.15); m.lookAt(m.position.clone().add(d)); m.scale.set(0.19, 0.14, 1); m.renderOrder = 5; dentro.add(m); }
 
     /* boca bordada */
     const linha = guarda(new THREE.MeshStandardMaterial({ color: 0x3a0d07, roughness: 0.85 }));
     const boca = new THREE.Group(); boca.position.copy(corpo(BOCA)).addScaledVector(BOCA, 0.088); boca.lookAt(boca.position.clone().add(V(0, 0.08, 1))); dentro.add(boca);
-    this.boca = new THREE.Mesh(fioBoca(0.6), linha); this.boca.renderOrder = 6; boca.add(this.boca);
+    this.boca = new THREE.Mesh(this.fioBoca(0.6), linha); this.boca.renderOrder = 6; boca.add(this.boca);
     this.bocaAberta = new THREE.Group(); boca.add(this.bocaAberta);
     const fundo = new THREE.Mesh(bola, guarda(new THREE.MeshStandardMaterial({ color: 0x4a0f0a, roughness: 0.9 }))); fundo.scale.set(0.105, 0.085, 0.022);
     const lingua = new THREE.Mesh(bola, guarda(new THREE.MeshStandardMaterial({ color: 0xff8f86, roughness: 0.7 }))); lingua.scale.set(0.062, 0.042, 0.018); lingua.position.set(0, -0.036, 0.014);
@@ -110,7 +119,7 @@ class Cena {
     /* pés com almofadinha */
     const gp = malha(elipse(0.235, 0.265, 0.25), 48, (d) => 1 - 0.75 * ss(d.z, 0.55, 0.85), (_d, _n, o) => { o.set(0, -0.3, -0.5); });
     const ga = malha(elipse(0.145, 0.17, 0.05), 32, () => 1, cair), gd = malha(elipse(0.045, 0.05, 0.03), 20, () => 1, cair);
-    const claro: Cores = [0xea9f8b, 0xffbfac, 0xffdccf];
+    const claro: [number, number, number] = [0xea9f8b, 0xffbfac, 0xffdccf];
     for (const lado of [-1, 1]) {
       const g = new THREE.Group(); g.position.set(lado * 0.7, CHAO + 0.235, 0.82); g.rotation.set(-0.16, lado * 0.3, lado * -0.2);
       g.add(this.peludo(gp, 0.1, Math.round(cascas * 0.6), 0.36, 0.7));
@@ -140,14 +149,21 @@ class Cena {
     this.passo(0, 0, null); this.passo(0.016, 0.5, null);
   }
 
-  /** Miolo + cascas de pelo. rep = tamanho da peça perto do corpo (mantém o fio com a mesma grossura). */
-  private peludo(g: THREE.BufferGeometry, comp: number, cascas: number, rep: number, mecha: number, corpo = false, cores: Cores = [0x8f1c08, 0xff4a26, 0xff8f6b]) {
-    if (!this.lixo.includes(g)) this.lixo.push(g);
-    const { grupo, pelo } = peludo(this.lixo, g, { comp, cascas, rep, mecha, cores, ordem: corpo ? 1 : 3, ...(corpo ? { vento: this.vento, tapa: this.tapa } : {}) });
-    this.pelos.push(pelo); return grupo;
+  /** Peça com pelo, na cor do guarda. As malhas compartilhadas (pálpebra) não são soltas com ele. */
+  private peludo(g: THREE.BufferGeometry, comp: number, cascas: number, rep: number, mecha: number, corpo = false, tons: Tons = CORES) {
+    if (g !== OLHO.gPalpebra() && !this.lixo.includes(g)) this.lixo.push(g);
+    const p = peludo(g, { comp, cascas, rep, mecha, tons, ordem: corpo ? 1 : 3, ...(corpo ? { vento: this.vento, tapa: this.tapa } : {}) });
+    this.lixo.push(...p.lixo); this.pelos.push(p.pelo);
+    return p.grupo;
   }
 
-  qualidade(k: number) { afinar(this.pelos, k); }
+  private fioBoca(k: number) {
+    const c = new THREE.QuadraticBezierCurve3(V(-0.1, 0.035 * k, -0.012), V(0, -0.075 * k, 0.012), V(0.1, 0.035 * k, -0.012));
+    return new THREE.TubeGeometry(c, 20, 0.0125, 8);
+  }
+
+  /** Menos cascas em computador lento: continua peludo, pesa menos. */
+  qualidade(k: number) { qualidadeDoPelo(this.pelos, k); }
   tema(claro: boolean) { this.matCad.color.set(claro ? 0xf6f5f3 : 0x111113); this.matFuro.color.set(claro ? 0xc4c1bd : 0x2c2c30); }
   muda(e: EstadoGuarda) { if (e === this.estado) return; this.estado = e; this.desde = 0; if (e !== 'fechado') this.amassaV = e === 'aberto' ? 3.4 : -2.2; }
   cutuca() { this.amassaV -= 2.6; this.pisca = 0; }
@@ -201,7 +217,7 @@ class Cena {
     }
     const riso = e === 'negando' ? -0.7 : e === 'aberto' ? 1.15 : 0.75, ant = this.sorriso;
     this.sorriso = amort(this.sorriso, riso, dt, 12);
-    if (Math.abs(ant - this.sorriso) > 0.002) { this.boca.geometry.dispose(); this.boca.geometry = fioBoca(this.sorriso); }
+    if (Math.abs(ant - this.sorriso) > 0.002) { this.boca.geometry.dispose(); this.boca.geometry = this.fioBoca(this.sorriso); }
     this.bocaAberta.scale.setScalar(Math.max(0.001, ss(this.festa, 0.2, 0.9))); this.bocaAberta.visible = this.festa > 0.2; this.boca.visible = !this.bocaAberta.visible;
 
     /* cadeado e ponto */
@@ -252,36 +268,23 @@ class Cena {
   dispose() { this.boca.geometry.dispose(); for (const d of this.lixo) d.dispose(); }
 }
 
-/* ---------- Palco: um WebGL só para todos os guardas ---------- */
+/* ---------- Os guardas da tela (o palco é o de pelo.ts) ---------- */
 type Vista = { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; c: Cena; px: number; visivel: boolean };
-const MAX = 1200, vistas = new Set<Vista>(), aoFalhar = new Set<() => void>();
-let palco: { r: THREE.WebGLRenderer; env: THREE.Texture } | null | undefined;
-let raf = 0, ultimo = 0, custo = 0, quadros = 0, qual = 1, lentos = 0;
-const mouse = { x: 0, y: 0, at: -1e9 };
-const calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const vistas = new Set<Vista>(), aoFalhar = new Set<() => void>();
+let raf = 0, ultimo = 0, custo = 0, quadros = 0, qual = 1, lentos = 0, pesado = false;
 const io = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((es) => { for (const e of es) for (const v of vistas) if (v.cv === e.target) v.visivel = e.isIntersecting; acordar(); });
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) acordar(); });
 
-function falhar() { if (raf) cancelAnimationFrame(raf); raf = 0; palco = null; vistas.clear(); for (const f of [...aoFalhar]) f(); }
-function abrir() {
-  if (palco !== undefined) return palco;
-  try {
-    const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, premultipliedAlpha: true });
-    r.setPixelRatio(1); r.setSize(MAX, MAX, false); r.setClearColor(0, 0);
-    r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); falhar(); });
-    palco = { r, env: estudio(r) };
-    addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.at = performance.now(); }, { passive: true });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) acordar(); });
-  } catch { palco = null; }
-  return palco;
-}
+function largar() { if (raf) cancelAnimationFrame(raf); raf = 0; vistas.clear(); for (const f of [...aoFalhar]) f(); }
+quandoDesligar(largar);
+/** Sem placa de vídeo cada quadro prende a janela, e quem veio escolher um plano não consegue nem clicar. Fica a foto, e os próximos já nascem nela. */
+function ficarNaFoto() { pesado = true; for (const v of vistas) { io?.unobserve(v.cv); v.c.dispose(); } largar(); aoFalhar.clear(); }
 function desenhar(v: Vista) {
-  const { r } = palco!, px = Math.min(MAX, Math.round(v.px * (qual < 0.7 ? 1 : v.px < 500 ? 2 : 1.5)));
-  r.setViewport(0, 0, px, px); r.setScissor(0, 0, px, px); r.setScissorTest(true); r.clear(); r.render(v.c.cena, v.c.cam);
-  v.g.clearRect(0, 0, v.px, v.px); v.g.imageSmoothingQuality = 'high'; v.g.drawImage(r.domElement, 0, MAX - px, px, px, 0, 0, v.px, v.px);
+  desenharQuadros([{ cena: v.c.cena, cam: v.c.cam, g: v.g, px: Math.min(MAX_PALCO, Math.round(v.px * (qual < 0.7 ? 1 : v.px < 500 ? 2 : 1.5))) }]);
 }
 function quadro(agora: number) {
   raf = 0;
-  if (!palco || calmo() || document.hidden || ![...vistas].some((v) => v.visivel)) return;
+  if (calmo() || document.hidden || ![...vistas].some((v) => v.visivel)) return;
   raf = requestAnimationFrame(quadro);
   if (agora - ultimo < 15) return;
   const real = agora - ultimo, dt = Math.min(0.05, real / 1000); ultimo = agora;
@@ -292,9 +295,9 @@ function quadro(agora: number) {
       const m = agora - mouse.at < 3500 ? new THREE.Vector2(lim((mouse.x - b.left - b.width / 2) / k), lim((b.top + b.height * 0.38 - mouse.y) / k)) : null;
       v.c.passo(agora / 1000, dt, m); desenhar(v);
     }
-  } catch { falhar(); return; }
-  // Quatro quadros seguidos acima de 250 ms: computador sem placa de vídeo. Fica a foto, para não travar o app.
-  if (real >= 250) { if (++lentos >= 4) falhar(); return; }
+  } catch (e) { desligarPalco(e); return; }
+  // Quatro quadros seguidos acima de 250 ms não é engasgo: é um computador sem placa de vídeo.
+  if (real >= 250) { if (++lentos >= 4) ficarNaFoto(); return; }
   lentos = 0;
   // Mede o ritmo de verdade; se passar de 26 ms por quadro, tira cascas de pelo.
   { custo += real; if (++quadros === 40) { const med = custo / quadros; custo = quadros = 0; if (med > 26 && qual > 0.45) { qual = Math.max(0.45, qual - 0.2); for (const v of vistas) v.c.qualidade(qual); } } }
@@ -303,17 +306,17 @@ function acordar() { if (!raf && vistas.size) { ultimo = performance.now(); raf 
 
 /** Liga um canvas ao guarda. Devolve null quando não há WebGL. */
 export function montarGuarda(cv: HTMLCanvasElement, tam: number, estado: EstadoGuarda, cadeadoClaro: boolean, falhou: () => void) {
-  const p = abrir(), g = cv.getContext('2d');
+  const p = pesado ? null : abrirPalco(), g = cv.getContext('2d');
   if (!p || !g) return null;
   const px = Math.round(tam * Math.min(2, devicePixelRatio || 1)); cv.width = cv.height = px;
   const c = new Cena(p.env, tam >= 180 ? 56 : 40);
   c.qualidade(qual); c.tema(cadeadoClaro);
   const v: Vista = { cv, g, c, px, visivel: true };
-  const mostrar = () => { if (!palco) return; try { if (calmo()) c.pousa(); desenhar(v); } catch { falhar(); } };
+  const mostrar = () => { try { if (calmo()) c.pousa(); desenhar(v); } catch (e) { desligarPalco(e); } };
   aoFalhar.add(falhou); vistas.add(v); io?.observe(cv);
   c.muda(estado); mostrar();
   // Falhou logo no primeiro desenho: quem chamou fica com a foto.
-  if (!palco) { aoFalhar.delete(falhou); io?.unobserve(cv); c.dispose(); return null; }
+  if (!abrirPalco()) { aoFalhar.delete(falhou); io?.unobserve(cv); c.dispose(); return null; }
   acordar();
   let relogio = 0;
   return {

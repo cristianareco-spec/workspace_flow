@@ -431,7 +431,7 @@ export function LibraryPanel({ onInsert, onAddSelection, canAdd, onClose }: { on
 /* ---------- Atalhos ---------- */
 const SHORTCUTS: [string, [string, string][]][] = [
   ['Ferramentas', [
-    ['Selecionar', 'V'], ['Mão (mover o quadro)', 'H ou Espaço'], ['Etapa', 'E'], ['Decisão', 'D'], ['Nota', 'N'], ['Texto', 'T'],
+    ['Criar aqui (todas as opções)', '/'], ['Selecionar', 'V'], ['Mão (mover o quadro)', 'H ou Espaço'], ['Etapa', 'E'], ['Decisão', 'D'], ['Nota', 'N'], ['Texto', 'T'],
     ['Forma', 'R'], ['Seta', 'A'], ['Linha', 'L'], ['Rascunho à mão livre', 'P'], ['Borracha', 'X'], ['Laser (apontar)', 'K'],
     ['Fase', 'F'], ['Conector', 'C'], ['Manter a ferramenta ativa', 'Q'], ['Tela ao vivo (sistema real)', 'W'], ['Modelos prontos', 'M'],
   ]],

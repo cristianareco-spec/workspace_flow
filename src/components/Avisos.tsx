@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Titulo } from './Titulo';
 import { Icon } from './ui';
 import { desktop, type GhRun } from '../platform';
 import { COM_SERVICES, serviceOf } from '../data/services';
@@ -106,11 +107,12 @@ const GH = { id: 'github', name: 'GitHub', color: '#1F2328', svg: '<path d="M9 1
 const N8N = { id: 'n8n', name: 'n8n', color: '#EA4B71', svg: '<circle cx="4.5" cy="12" r="2.2"/><circle cx="12" cy="7" r="2.2"/><circle cx="12" cy="17" r="2.2"/><circle cx="19.5" cy="12" r="2.2"/><path d="M6.6 11 10 8M6.6 13 10 16M14.2 7.6l3.3 3M14.2 16.4l3.3-3"/>' };
 const TRAMA = { id: 'trama', name: 'Lembrete', color: '#5B6CF0', svg: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9 2.5h6"/>' };
 const CRM = { id: 'crm', name: 'CRM', color: '#F0603C', svg: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>' };
-const svcOf = (id: string) => (id === 'github' ? GH : id === 'n8n' ? N8N : id === 'trama' ? TRAMA : id === 'crm' ? CRM : serviceOf(id));
+const FROTA = { id: 'frota', name: 'Frota', color: '#FF5A36', svg: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M13 15h4"/>' };
+const svcOf = (id: string) => (id === 'frota' ? FROTA : id === 'github' ? GH : id === 'n8n' ? N8N : id === 'trama' ? TRAMA : id === 'crm' ? CRM : serviceOf(id));
 /** Nome do serviço do aviso (para a central de notificações). */
 export const nomeDoServico = (id: string) => svcOf(id)?.name;
-const isSys = (id: string) => id === 'github' || id === 'n8n' || id === 'trama' || id === 'crm';
-const SYS_ICON: Record<string, 'cpu' | 'clock' | 'flag'> = { trama: 'clock', crm: 'flag' };
+const isSys = (id: string) => id === 'github' || id === 'n8n' || id === 'trama' || id === 'crm' || id === 'frota';
+const SYS_ICON: Record<string, 'cpu' | 'clock' | 'flag' | 'terminal'> = { trama: 'clock', frota: 'terminal', crm: 'flag' };
 
 function Card({ a, now, idx }: { a: Aviso; now: number; idx: number }) {
   const dismiss = useAvisos((s) => s.dismiss);
@@ -259,7 +261,7 @@ export function AvisosPrefs() {
       <div className="av-pref"><span><b>Avisos na tela</b><small>Cartões no canto esquerdo quando chega mensagem ou um deploy termina.</small></span>{sw(prefs.on, () => setPrefs({ on: !prefs.on }), 'Avisos na tela')}</div>
       <div className="av-pref"><span><b>Mostrar o começo da mensagem</b><small>Desligado, o cartão diz só "Nova mensagem" (bom para reuniões e tela compartilhada).</small></span>{sw(prefs.previa, () => setPrefs({ previa: !prefs.previa }), 'Mostrar prévia')}</div>
       <div className="av-pref"><span><b>Som</b><small>Um toque curto a cada aviso.</small></span>{sw(prefs.som, () => setPrefs({ som: !prefs.som }), 'Som')}</div>
-      <h4 className="av-h">De quais conversas</h4>
+      <Titulo n={4} icone="chat">De quais conversas</Titulo>
       <div className="av-svcs">
         {list.map((s) => {
           const on = !prefs.silencio.includes(s.id);
@@ -273,7 +275,7 @@ export function AvisosPrefs() {
       </div>
       <p className="t3" style={{ fontSize: 11.5, margin: '6px 0 0' }}>Funciona com as conversas que você já abriu em Conversas (Ctrl+Shift+M). Elas ficam carregadas em segundo plano, então o aviso chega mesmo com o painel fechado.</p>
       <div className="av-pref"><span><b>Automações do n8n que falharem</b><small>Avisa quando uma automação conectada em Ajustes → Automações (n8n) dá erro.</small></span>{sw(prefs.n8n, () => setPrefs({ n8n: !prefs.n8n }), 'Avisar falhas do n8n')}</div>
-      <h4 className="av-h">Deploys e testes (GitHub Actions)</h4>
+      <Titulo n={4} tom="codigo" icone="cpu">Deploys e testes (GitHub Actions)</Titulo>
       <div className="row" style={{ gap: 6 }}>
         <input className="sp-input" value={repo} onChange={(e) => setRepo(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addRepo(); }} placeholder="dono/repositorio ou link do GitHub" aria-label="Repositório" style={{ flex: 1 }} />
         <button className="btn sm" onClick={addRepo}>Acompanhar</button>

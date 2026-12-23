@@ -4,7 +4,7 @@ import { contratar, CONFERINDO, relogioDePerguntas } from '../src/data/novelos.t
 import { comoTerminou, perguntasAbertas, resumoDoFecho } from '../src/data/painelNovelos.ts';
 import {
   alturaDaCarreira, caminhoDo, colunas, desenharTear, emTokens, duracao, historicoDeGasto, juntar, linhaDaTarefa, linhasDoPano, lugarDoNovelo, medirFio, numeroCurto, pedidosDo, situacaoDo, TEAR, torcao, turmaInicial,
-} from '../src/data/tear.ts';
+} from '../src/data/tearMutirao.ts';
 
 let n = 0, ruim = 0;
 const ok = (c, m) => { n++; if (!c) { ruim++; console.log('  ✗', m); } };

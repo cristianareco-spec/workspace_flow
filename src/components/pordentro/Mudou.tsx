@@ -4,6 +4,8 @@
  */
 import { useMemo } from 'react';
 import { Icon } from '../ui';
+import { Estado } from '../MarcaMotion';
+import { Titulo } from '../Titulo';
 import { chaveDoFio, mapa, novidades, resumoDaMudanca, uniao, type Indice, type Leitura, type Traco } from '../../data/porDentro';
 import { Mapa } from './Mapa';
 import { Ligacao, LugarBtn, type Fazer } from './Ficha';
@@ -16,15 +18,15 @@ export function desdePadrao(l: Leitura): string { const g = l.git, c = g?.commit
 export function Mudou({ ix, leitura, desde, lendo, aoEscolher, aoCopiar, lig, aoTocarNo, fz, zoom, aoZoom }: { ix: Indice; leitura: Leitura; desde: string; lendo: boolean; aoEscolher: (sha: string) => void; aoCopiar: () => void; lig: Traco | null; aoTocarNo: (t: Traco | null) => void; fz: Fazer; zoom?: number | null; aoZoom?: (k: number | null) => void }) {
   const g = leitura.git, m = leitura.mudou && leitura.mudou.desde === desde ? leitura.mudou : null;
   const u = useMemo(() => (m ? uniao(ix, m) : null), [ix, m]), mp = useMemo(() => (u && u.so.size ? mapa(u.ix, { so: u.so }) : null), [u]), l = useMemo(() => (m ? novidades(ix, m) : []), [ix, m]);
-  if (!g) return <div className="pd-vazio"><h3>Esta pasta não tem histórico do git.</h3><p>Sem ele não dá para saber o que mudou. Depois do primeiro commit, esta aba compara o antes e o depois.</p></div>;
+  if (!g) return <div className="pd-vazio"><Estado tipo="vazio" titulo="Esta pasta não tem histórico do git." texto="Sem ele não dá para saber o que mudou. Depois do primeiro commit, esta aba compara o antes e o depois." /></div>;
   const doFio = (t: Traco) => { const s = new Set(t.fios.map((f) => u!.fios.get(chaveDoFio(f)))); return s.has('entrou') ? 'entrou' as const : s.has('saiu') && !s.has(undefined) ? 'saiu' as const : undefined; };
   return (
     <>
       {mp && mp.colunas.length ? <Mapa ix={u!.ix} m={mp} marcaDaPeca={(id) => u!.pecas.get(id)} marcaDoFio={doFio} aberta={lig?.id} aoTocarNo={(t) => aoTocarNo(lig?.id === t.id ? null : t)} aoVoltar={lig ? () => aoTocarNo(null) : undefined} aoTocar={(x) => { if (x.k === 'peca' && ix.peca.has(x.id)) fz.focar({ id: x.id }); }} zoom={zoom} aoZoom={aoZoom} />
-        : <div className="pd-vazio">{lendo || !m ? <p>{lendo ? 'Comparando o antes e o depois.' : 'Escolha desde quando comparar.'}</p> : <><h3>{m.arquivos ? 'O funcionamento continua igual.' : 'Nada mudou desde então.'}</h3><p>{m.arquivos ? `${resumoDaMudanca(ix, m)} Nenhuma tela, API, tabela ou ligação entrou ou saiu.` : 'Escolha um ponto mais antigo ao lado para ver o que mudou.'}</p></>}</div>}
+        : <div className="pd-vazio">{lendo || !m ? <p>{lendo ? 'Comparando o antes e o depois.' : 'Escolha desde quando comparar.'}</p> : <Estado tipo="feito" titulo={m.arquivos ? 'O funcionamento continua igual.' : 'Nada mudou desde então.'} texto={m.arquivos ? `${resumoDaMudanca(ix, m)} Nenhuma tela, API, tabela ou ligação entrou ou saiu.` : 'Escolha um ponto mais antigo ao lado para ver o que mudou.'} />}</div>}
       <aside className="pd-lado nowheel" key={lig?.id ?? ''}>
         {lig && u ? <Ligacao ix={u.ix} t={lig} nome={(id) => mp?.colunas.flat().find((x) => x.id === id)?.nome ?? ''} aoFechar={() => aoTocarNo(null)} fz={fz} /> : <div className="pd-ficha">
-          <header><small>O que mudou desde</small>
+          <header><Titulo tom="codigo" icone="history">O que mudou desde</Titulo>
             <label className="pd-desde"><select value={desde} aria-label="Comparar desde" onChange={(e) => aoEscolher(e.target.value)} disabled={lendo}>
               {g.base && g.base !== g.commits[0]?.sha && <option value={g.base}>o começo do ramo {g.ramo}</option>}
               <option value="HEAD">o último commit (só o que não foi guardado)</option>

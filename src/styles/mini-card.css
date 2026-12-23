@@ -1,0 +1,57 @@
+/* Retratos do menu "Criar aqui" (0.41, src/components/MiniCard.tsx). O desenho parado é o final: o movimento só corre com o
+   item apontado (mouse, foco ou setas do teclado) e acaba no mesmo lugar. */
+.mc { display: block; width: 100%; height: 100%; --mc-f: var(--surface); --mc-b: var(--border-strong); }
+.mc text { user-select: none; }
+.mc-sombra { fill: rgb(0 0 0 / .1); }
+[data-theme='dark'] .mc-sombra { fill: rgb(0 0 0 / .45); }
+.mc-foto { display: block; width: 100%; height: 100%; object-fit: contain; }
+.mc-luz { opacity: 0; stroke-dasharray: 16 200; stroke-dashoffset: 16; }
+.mc :is(.mc-cresce, .mc-abre, .mc-surge, .mc-brota, .mc-pulsa, .mc-toca, .mc-balanca, .mc-cai, .mc-gira) { transform-box: fill-box; transform-origin: 50% 50%; }
+.mc .mc-cresce, .mc .mc-brota { transform-origin: 50% 100%; }
+.mc .mc-abre { transform-origin: 0 50%; }
+
+@keyframes mc-luz { 0% { opacity: 1; stroke-dashoffset: 16; } 88% { opacity: 1; } 100% { opacity: 0; stroke-dashoffset: -100; } }
+@keyframes mc-cresce { from { transform: scaleY(.12); } }
+@keyframes mc-abre { from { transform: scaleX(.06); } }
+@keyframes mc-surge { from { opacity: 0; transform: translateY(5px); } }
+@keyframes mc-brota { from { transform: scale(.2); } 70% { transform: scale(1.08); } }
+@keyframes mc-risca { from { stroke-dasharray: 0 100; } to { stroke-dasharray: 100 0; } }
+@keyframes mc-pisca { 0%, 45% { opacity: 1; } 50%, 95% { opacity: .08; } 100% { opacity: 1; } }
+@keyframes mc-pulsa { 40% { transform: scale(1.35); } }
+@keyframes mc-toca { 40% { transform: scale(1.12); } 70% { transform: scale(.97); } }
+@keyframes mc-gira { to { transform: rotate(180deg); } }
+@keyframes mc-cai { from { transform: translateY(-20px); } 60% { transform: translateY(0); } 78% { transform: translateY(-4px); } }
+@keyframes mc-passa { 0% { transform: none; } 62%, 78% { transform: translate(var(--px), var(--py)); } 100% { transform: none; } }
+@keyframes mc-liga { from { transform: translateX(var(--v)); } }
+@keyframes mc-voa { 45% { transform: translate(14px, -10px); opacity: 0; } 46% { transform: translate(-12px, 8px); opacity: 0; } }
+@keyframes mc-varre { from { transform: translateX(-34px); } }
+@keyframes mc-enche { from { stroke-dasharray: 0 var(--p); } }
+@keyframes mc-ponteiro { from { transform: rotate(-118deg); } 72% { transform: rotate(9deg); } }
+@keyframes mc-vira { from { transform: rotate(-120deg); opacity: .2; } }
+@keyframes mc-balanca { 30% { transform: rotate(-8deg); } 65% { transform: rotate(1deg); } }
+
+.viva { --mc-e: cubic-bezier(.25, .8, .3, 1); }
+.viva .mc-luz { animation: mc-luz .8s cubic-bezier(.4, 0, .6, 1) calc(var(--n, 0) * 90ms) both; }
+.viva .mc-cresce { animation: mc-cresce .45s var(--mc-e) calc(var(--n, 0) * 45ms) backwards; }
+.viva .mc-abre { animation: mc-abre .4s var(--mc-e) calc(var(--n, 0) * 60ms) backwards; }
+.viva .mc-surge { animation: mc-surge .34s var(--mc-e) calc(var(--n, 0) * 70ms) backwards; }
+.viva .mc-brota { animation: mc-brota .5s var(--mc-e) calc(var(--n, 0) * 60ms) backwards; }
+.viva .mc-risca { animation: mc-risca .8s var(--mc-e); }
+.viva .mc-pisca { animation: mc-pisca 1s linear 2; }
+.viva .mc-pulsa { animation: mc-pulsa .6s var(--mc-e) calc(var(--n, 0) * 90ms); }
+.viva .mc-toca { animation: mc-toca .55s var(--mc-e); }
+.viva .mc-gira { animation: mc-gira 1.1s var(--mc-e); }
+.viva .mc-cai { animation: mc-cai .55s var(--mc-e); }
+.viva .mc-passa { --px: 35px; --py: 0; animation: mc-passa 1.3s var(--mc-e); }
+.viva .mc-passa.curto { --px: 28.6px; }
+.viva .mc-liga { --v: -9px; animation: mc-liga .35s var(--mc-e); }
+.viva .mc-liga.largo { --v: -30px; }
+.viva .mc-voa { animation: mc-voa .8s var(--mc-e); }
+.viva .mc-varre { animation: mc-varre .9s var(--mc-e); }
+.viva .mc-enche { animation: mc-enche .8s var(--mc-e); }
+.viva .mc-ponteiro { animation: mc-ponteiro .8s var(--mc-e); }
+.viva .mc-abre-anel { transform-box: view-box; }
+.viva .mc-balanca { animation: mc-balanca .6s var(--mc-e); }
+.viva .mc-foto { animation: mc-toca .5s var(--mc-e); }
+@media (prefers-reduced-motion: reduce) { .viva .mc *, .viva .mc-foto { animation: none !important; } }
+html.leve .viva .mc *, html.leve .viva .mc-foto { animation: none !important; }

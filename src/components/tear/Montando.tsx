@@ -2,7 +2,7 @@
 import type { CSSProperties } from 'react';
 import { NoveloAvatar } from '../NoveloAvatar';
 import type { Novelo, Trabalho } from '../../data/novelos';
-import type { SituacaoDoTear } from '../../data/tear';
+import type { SituacaoDoTear } from '../../data/tearMutirao';
 import { useVago } from '../passeio/loja';
 import { corDoFio } from './desenhos';
 

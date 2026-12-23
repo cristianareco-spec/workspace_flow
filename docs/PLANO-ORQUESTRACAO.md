@@ -204,7 +204,7 @@ Nada anda na tela sem ter acontecido: os bichos, os nós e a malha seguem o regi
 
 | Peça | O que faz |
 |---|---|
-| `src/data/tear.ts` | transforma o trabalho em linhas, pontos e malha (só regras, com teste) |
+| `src/data/tearMutirao.ts` | transforma o trabalho em linhas, pontos e malha (só regras, com teste) |
 | `src/screens/canvas/MutiraoNode.tsx` | o card no quadro |
 | `src/components/tear/Chamar.tsx`, `Receitas.tsx`, `Rituais.tsx` | as abas do card |
 | `src/components/tear/Montando.tsx`, `Palco.tsx` | montando o plano; os fios e os bichos |

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { BotaoCarregando, IconePlano, MeuPlano } from '../components/plano';
 import { notify } from '../components/Notice';
+import { Titulo } from '../components/Titulo';
 import { useTrama } from '../data/store';
 import { CHAVE_LICENCA, useLicenca } from '../data/plano';
 import { lerLicenca } from '../data/licenca';
+import { PLANOS } from '../data/planos';
 
 /**
  * Ajustes → Meu plano (0.41). Só aparece com a cobrança ligada. O cartão é do kit; embaixo, a licença
@@ -22,14 +24,11 @@ export function PlanoAjustes() {
     if (!r.ok) { notify(r.motivo, 'erro'); return; }
     setLicenca(texto);
     setTexto('');
-    notify(`Plano ${r.dados.plano} ativo${r.dados.para ? ` para ${r.dados.para}` : ''}.`, 'ok');
+    notify(`Plano ${PLANOS[r.dados.plano].nome.replace(/\.$/, '')} ativo${r.dados.para ? ` para ${r.dados.para}` : ''}.`, 'ok');
   };
   return (
     <section className="cfg-sec">
-      <div>
-        <h2 className="h2" style={{ fontSize: 20, lineHeight: '28px', margin: 0 }}>Meu plano</h2>
-        <p className="t2" style={{ margin: '4px 0 0', fontSize: 14 }}>O que você assina e até quando. Mudar de plano nunca apaga nada.</p>
-      </div>
+      <Titulo n={2} tom="voce" icone="coin" grande dica="O que você assina e até quando. Mudar de plano nunca apaga nada.">Meu plano</Titulo>
       <MeuPlano />
       {leitura?.ok ? (
         <div className="kp-licenca">

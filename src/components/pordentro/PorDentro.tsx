@@ -6,12 +6,14 @@
 import '../../styles/por-dentro.css';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../ui';
+import { Estado } from '../MarcaMotion';
 import { TIPO, caminho, cenas, mapa, paradas, procurar, rotulo, type Andamento, type Foco, type Indice, type Leitura, type Linha, type Parada, type Traco } from '../../data/porDentro';
 import { Dados, No } from './Dados';
 import { Ficha, Geral, Ligacao, chaveDoPasso, type Fazer } from './Ficha';
 import { Mapa } from './Mapa';
 import { Mudou, desdePadrao } from './Mudou';
 import { Percurso } from './Percurso';
+import { CarregandoTrama } from '../plano/Cobranca';
 
 export type Aba = 'mapa' | 'dados' | 'mudou';
 export type Vista = { aba?: Aba; foco?: Foco; desde?: string };
@@ -102,8 +104,8 @@ export function PorDentro({ nome, pasta, exemplo, situacao, leitura, ix, andou, 
       <div className="pd-corpo nodrag">
         {!ix || !leitura || !m ? (
           <div className="pd-vazio">
-            {lendo ? <><h3>{FASE[andou?.fase ?? 'lendo']}</h3><p>{andou?.total ? `${andou.feito.toLocaleString('pt-BR')} de ${andou.total.toLocaleString('pt-BR')}` : 'Só leitura: nada é alterado nem executado.'}</p><button type="button" className="pd-bt" onClick={parar}>Parar</button></>
-              : <><h3>{situacao === 'sem-pasta' ? 'Veja como um sistema funciona por dentro.' : 'Pronto para ler o projeto.'}</h3><p>{situacao === 'sem-pasta' ? 'Escolha a pasta do código. O trama lê os arquivos e mostra o que cada tela chama, onde cada dado é lido e gravado e o que mudou.' : 'O trama lê os arquivos desta pasta e mostra o caminho de cada tela até o dado.'}</p><button type="button" className="pd-bt forte" onClick={() => (situacao === 'sem-pasta' ? escolher() : ler())}>{situacao === 'sem-pasta' ? 'Escolher a pasta' : 'Ler o projeto'}</button></>}
+            {lendo ? <><CarregandoTrama texto={FASE[andou?.fase ?? 'lendo']} progresso={andou?.total ? andou.feito / andou.total : undefined} detalhe={andou?.total ? `${andou.feito.toLocaleString('pt-BR')} de ${andou.total.toLocaleString('pt-BR')}` : 'Só leitura: nada é alterado nem executado'} /><button type="button" className="btn" onClick={parar}>Parar</button></>
+              : <Estado tipo="vazio" titulo={situacao === 'sem-pasta' ? 'Veja como um sistema funciona por dentro.' : 'Pronto para ler o projeto.'} texto={situacao === 'sem-pasta' ? 'Escolha a pasta do código. O trama lê os arquivos e mostra o que cada tela chama, onde cada dado é lido e gravado e o que mudou.' : 'O trama lê os arquivos desta pasta e mostra o caminho de cada tela até o dado.'} acao={<button type="button" className="btn p" onClick={() => (situacao === 'sem-pasta' ? escolher() : ler())}>{situacao === 'sem-pasta' ? 'Escolher a pasta' : 'Ler o projeto'}</button>} />}
           </div>
         ) : aba === 'dados' ? <Dados ix={ix} fz={fz} /> : aba === 'mudou' ? <Mudou ix={ix} leitura={leitura} desde={desde} lendo={lendo || falta} aoEscolher={(d) => aoVer({ ...vista, desde: d })} aoCopiar={() => copiar('mudanca')} lig={lig} aoTocarNo={setLig} fz={fz} {...(tela ? { zoom, aoZoom: setZoom } : {})} /> : (
           <>

@@ -1,612 +1,534 @@
 /**
- * Pelúcia dos novelos: bichinhos de pelo em 3D, desenhados no próprio app (tudo em código: sem rede,
- * sem modelo 3D e sem imagem de fora). O pelo, os olhos de vidro e a luz são os mesmos do guarda dos planos
- * e moram em pelo.ts: por isso todos parecem da mesma família.
+ * Os novelos em pelúcia (0.41): a mesma família do guarda dos planos. O pelo, os olhos de vidro, as luzes e o
+ * palco vêm de pelo.ts; aqui ficam o corpo de cada forma, o bicho (orelhas, focinho, bico), o rosto e o jeito
+ * de se mexer. As cores e os tamanhos saem de data/peloNovelo.ts; os objetos, de objetos.ts.
  *
- * O que muda de um para o outro vem do avatar: cor (três tons), comprimento e textura do pelo, forma do corpo,
- * bicho (orelhas, focinho ou bico), olhos, sobrancelha, bochecha, barriga e o objeto do ofício, que é dele:
- * o jeito de mexer também vem do objeto (espia pela lupa, bate no capacete, ajeita os óculos).
+ * Vida: cada um respira, pisca e olha em volta no próprio ritmo, e só um por vez mexe no objeto.
  *
- * Um único WebGL desenha todos os novelos da tela (o navegador só aguenta poucos contextos WebGL):
- * cada avatar é um <canvas> 2D que recebe a cópia do seu quadro. Fora da tela não desenha, e
- * com "menos movimento" ligado desenha um quadro só, parado.
+ * Um WebGL só desenha todos (ver o palco em pelo.ts): cada avatar é um <canvas> 2D que recebe a cópia do seu
+ * quadro. Fora da tela não desenha, miniatura desenha um quadro só e, com "reduzir movimento", todos ficam parados.
  */
 import * as THREE from 'three';
-import { PELO_COR, type Avatar } from '../data/novelos';
-import { MISTURA, V, afinar, amort, cair, elipse, estudio, fioBoca, lerp, luzes, malha, olhoDeVidro, pecasDoOlho, peludo, perto, semTapa, ss, texBochecha, texSombra, type Cores, type Pelagem, type Pente } from './pelo';
+import type { Avatar } from '../data/novelos';
+import { alturaDoPelo, camadasDe, misturar, movimentoDe, TONS, TONS_BARRIGA, TONS_ORELHA_GATO, tonsClaros, tonsDoBico, tonsSobrancelha, type Movimento, type Tons } from '../data/peloNovelo';
+import { montarObjeto, type Objeto } from './objetos';
+import { abrirPalco, amort, cair, calmo, desenharQuadros, desligarPalco, elipse, FORMA, lerp, luzes, malha, MAX_PALCO, MISTURA, mouse, OLHO, peludo, perto, quandoDesligar, qualidadeDoPelo, quandoMudarCalma, semTapa, ss, TEX, V, type Comprimento, type OpcoesPelo, type Pelagem, type Pente } from './pelo';
 
 export type HumorPelucia = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste' | 'dormindo';
-
-/* ---------- Cores ---------- */
-const CREME: Cores = [0xd6c3aa, 0xfbf3e6, 0xfffcf6];
-const LARANJA: Cores = [0x9c3d02, 0xff8a14, 0xffb765];
-const corPelo = (pelo: Avatar['pelo']) => new THREE.Color(PELO_COR[pelo].hex);
-/** Três tons por cor: raiz bem mais escura, meio e ponta mais clara. É isso que dá fundo ao pelo. */
-function tons(pelo: Avatar['pelo']): Cores {
-  if (pelo === 'creme') return CREME;
-  if (pelo === 'coral') return [0x8f1c08, 0xff4a26, 0xff8f6b];
-  if (pelo === 'tinta') return [0x101015, 0x3d3b47, 0x8d8a99];
-  const c = corPelo(pelo), h = { h: 0, s: 0, l: 0 }; c.getHSL(h);
-  // Amarelo e laranja escurecem para o âmbar, não para o verde.
-  const raiz = new THREE.Color().setHSL((h.h - (h.h > 0.05 && h.h < 0.2 ? 0.035 : 0) + 1) % 1, Math.min(1, h.s * 1.05), h.l * 0.52);
-  return [raiz, c.clone().multiplyScalar(1.16), c.clone().lerp(new THREE.Color(0xffffff), 0.36)];
-}
-const TINTA = 0x17171b, CORAL = 0xff5a36;
+type Forma = Avatar['forma'];
+type Bicho = Avatar['bicho'];
 
 /* ---------- Corpo ---------- */
-const CHAO = -0.955;
-const OLHOS = [V(-0.3, 0.46, 0.86).normalize(), V(0.3, 0.46, 0.86).normalize()];
-const BOCHECHAS = [V(-0.55, 0.24, 0.8).normalize(), V(0.55, 0.24, 0.8).normalize()];
-const BOCA = V(0, 0.2, 0.98).normalize(), R_OLHO = 0.225;
-type Forma = Avatar['forma'];
-/** Leva um ponto da esfera para a forma do corpo: gordinho, bochechas cheias, assentado no chão. */
+const CHAO = -0.955, BAIXO = V(0, -1, 0), EIXO_Y = V(0, 1, 0), R_OLHO = 0.225;
+/** Cabeça estreita pede olhos mais abertos: assim eles ficam na mesma distância em todas as formas. */
+const OLHO_X: Record<Forma, number> = { bola: 0.325, pera: 0.395, ovo: 0.355, almofada: 0.315 };
+const BOCA = V(0, 0.2, 0.98).normalize(), BOCA_OCULOS = V(0, 0.115, 0.98).normalize(), BOCHECHAS = [V(-0.58, 0.22, 0.78).normalize(), V(0.58, 0.22, 0.78).normalize()];
+const olhosDe = (f: Forma) => [-1, 1].map((l) => V(l * OLHO_X[f], 0.46, 0.86).normalize());
+
+function silhueta(forma: Forma, d: THREE.Vector3, o: THREE.Vector3) {
+  const pescoco = Math.exp(-(((d.y - 0.02) / 0.18) ** 2));
+  if (forma === 'almofada') { const n = 3.4, k = (Math.abs(d.x) ** n + Math.abs(d.y) ** n + Math.abs(d.z) ** n) ** (-1 / n); return o.set(d.x * k * 0.95, d.y * k * 0.96, d.z * k * 0.8); }
+  if (forma === 'pera') { const w = 1.06 - 0.32 * ss(d.y, -0.5, 0.6) - 0.02 * pescoco; return o.set(d.x * w, d.y * 1.13, d.z * w * 0.95); }
+  if (forma === 'ovo') { const w = 0.93 - 0.17 * ss(d.y, -0.25, 0.92) - 0.02 * pescoco; return o.set(d.x * w, d.y * 1.2, d.z * w * 0.95); }
+  const w = 1.04 - 0.08 * ss(d.y, -0.2, 0.9) - 0.025 * pescoco; return o.set(d.x * w, d.y * 1.04, d.z * w * 0.94);
+}
+/** Gordinho, de bochecha cheia e assentado no chão, como o guarda, na forma que a pessoa escolheu. */
 function moldar(forma: Forma, d: THREE.Vector3, o = V()) {
-  let { x, y, z } = d;
-  if (forma === 'almofada') { const k = 0.93 / (x ** 4 + y ** 4 + z ** 4) ** 0.25; x *= k * 1.04; y *= k * 1.02; z *= k * 0.94; }
-  else {
-    const w = forma === 'pera' ? 1.07 - 0.32 * ss(y, -0.4, 0.7) - 0.03 * Math.exp(-(((y - 0.05) / 0.2) ** 2)) : forma === 'ovo' ? 0.97 - 0.2 * ss(y, -0.1, 0.95) : 1.05 - 0.06 * ss(y, 0, 1);
-    x *= w; z *= w * 0.95; y *= forma === 'pera' ? 1.13 : forma === 'ovo' ? 1.2 : 1.02;
-  }
-  if (y < -0.72) y = -0.72 + (y + 0.72) * 0.6;
-  o.set(x, y, z);
-  const boch = 0.055 * (perto(d, BOCHECHAS[0], 0.32) + perto(d, BOCHECHAS[1], 0.32));
-  const orbita = -0.05 * (perto(d, OLHOS[0], 0.2) + perto(d, OLHOS[1], 0.2));
-  return o.addScaledVector(d, boch + orbita);
+  const fundo = silhueta(forma, BAIXO, o).y;
+  silhueta(forma, d, o);
+  if (o.y < -0.72) o.y = -0.72 + (o.y + 0.72) * ((CHAO + 0.72) / (fundo + 0.72));
+  const olhos = olhosDe(forma);
+  return o.addScaledVector(d, 0.055 * (perto(d, BOCHECHAS[0], 0.32) + perto(d, BOCHECHAS[1], 0.32)) - 0.05 * (perto(d, olhos[0], 0.2) + perto(d, olhos[1], 0.2)));
 }
-const COMP = { pelucia: [0.11, 0.15, 0.19], longo: [0.17, 0.225, 0.28], cacheado: [0.1, 0.135, 0.17] } as const;
-/** Quanto detalhe cabe no tamanho: os grandes têm fio fino e muitas camadas; os pequenos, fio grosso e poucas. */
-const nivelDe = (tam: number) => tam >= 150 ? { cascas: 48, segs: 100, rep: 1, dedos: true } : tam >= 100 ? { cascas: 38, segs: 80, rep: 0.8, dedos: true } : tam >= 70 ? { cascas: 24, segs: 56, rep: 0.62, dedos: false } : tam >= 50 ? { cascas: 18, segs: 44, rep: 0.5, dedos: false } : { cascas: 14, segs: 34, rep: 0.42, dedos: false };
-type Nivel = ReturnType<typeof nivelDe>;
 
-/* ---------- Formas compartilhadas ---------- */
-/**
- * A mesma forma serve a todos os novelos iguais: doze Despachantes na tela usam um corpo só.
- * As que ninguém usa ficam guardadas até o limite, para o editor trocar de forma sem refazer tudo.
- */
-const formas = new Map<string, { g: THREE.BufferGeometry; usos: number }>();
-function forma(chave: string, fazer: () => THREE.BufferGeometry) {
-  let f = formas.get(chave);
-  if (!f) { f = { g: fazer(), usos: 0 }; formas.set(chave, f); }
-  f.usos++; const eu = f;
-  return { g: eu.g, dispose() { eu.usos--; if (formas.size > 60) for (const [k, x] of formas) if (!x.usos) { x.g.dispose(); formas.delete(k); if (formas.size <= 60) break; } } };
+/* ---------- Malhas guardadas ---------- */
+/** As malhas servem a vários novelos. As que ninguém usa ficam guardadas um pouco, para reabrir na hora. */
+const malhas = new Map<string, { g: THREE.BufferGeometry; n: number }>();
+function pegar(chave: string, fazer: () => THREE.BufferGeometry) {
+  let m = malhas.get(chave);
+  if (m) malhas.delete(chave); else m = { g: fazer(), n: 0 };
+  m.n++; malhas.set(chave, m);
+  return { g: m.g, largar: () => { m.n--; for (const [k, x] of malhas) { if (malhas.size <= 72) break; if (!x.n) { x.g.dispose(); malhas.delete(k); } } } };
 }
-/** O que é igual em todo novelo: esfera, disco, olhos e materiais que não dependem da cor. Criado uma vez. */
-function criarComum() {
-  const lixo: { dispose(): void }[] = [];
-  const guarda = <X extends { dispose(): void }>(x: X) => { lixo.push(x); return x; };
-  return {
-    bola: guarda(new THREE.SphereGeometry(1, 40, 30)), circ: guarda(new THREE.CircleGeometry(1, 40)), meia: guarda(new THREE.SphereGeometry(1, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2)), tubo: guarda(new THREE.CylinderGeometry(1, 1, 1, 28)),
-    olho: pecasDoOlho(lixo),
-    bochecha: guarda(new THREE.MeshBasicMaterial({ map: guarda(texBochecha()), ...MISTURA })), sombra: guarda(texSombra()),
-    linha: guarda(new THREE.MeshStandardMaterial({ color: 0x2a0d0a, roughness: 0.85 })),
-    fundoBoca: guarda(new THREE.MeshStandardMaterial({ color: 0x4a0f0a, roughness: 0.9 })), lingua: guarda(new THREE.MeshStandardMaterial({ color: 0xff8f86, roughness: 0.7 })),
-    vinil: (cor: THREE.ColorRepresentation, aspero = 0.32) => new THREE.MeshPhysicalMaterial({ color: cor, roughness: aspero, clearcoat: 0.7, clearcoatRoughness: 0.2 }),
-    dispose() { for (const l of lixo) l.dispose(); },
+const tubo = (pontos: THREE.Vector3[], r: number) => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(pontos[0], pontos[1], pontos[2]), 20, r, 8);
+/** Várias malhas numa só: um desenho em vez de vários. */
+function juntar(gs: THREE.BufferGeometry[]) {
+  const g = new THREE.BufferGeometry(), ix: number[] = []; let base = 0;
+  for (const x of gs) { for (const i of x.index!.array) ix.push(i + base); base += x.attributes.position.count; }
+  for (const k of Object.keys(gs[0].attributes)) g.setAttribute(k, new THREE.Float32BufferAttribute(gs.flatMap((x) => Array.from(x.attributes[k].array)), gs[0].attributes[k].itemSize));
+  for (const x of gs) x.dispose();
+  g.setIndex(ix); return g;
+}
+/** Almofadinha do pé: a sola e os três dedos. Nos dedos o desenho do pelo encolhe, para o fio ficar da mesma grossura. */
+function almofadinha() {
+  const dedo = (x: number) => {
+    const g = malha(elipse(0.045, 0.05, 0.03), 18, () => 0.75, cair), d = g.attributes.dir, k = (a: number, b: number) => Math.tan(0.47 * Math.min(1.6, Math.abs(Math.atan2(a, b))) * Math.sign(a));
+    for (let i = 0; i < d.count; i++) d.setXYZ(i, k(d.getX(i), d.getZ(i)), k(d.getY(i), d.getZ(i)), 1);
+    return g.translate(x * 0.092, 0.203 - Math.abs(x) * 0.03, -0.03);
   };
+  return juntar([malha(elipse(0.145, 0.17, 0.05), 28, () => 1, cair), dedo(-1), dedo(0), dedo(1)]);
 }
-type Comum = ReturnType<typeof criarComum>;
-let comum: Comum | null = null;
-/** Placa de cantos macios, com quina arredondada: crachá, laço da gravata. */
-function placa(l: number, a: number, r: number, fundo: number) {
-  const f = new THREE.Shape(); f.moveTo(-l + r, -a); f.lineTo(l - r, -a); f.quadraticCurveTo(l, -a, l, -a + r); f.lineTo(l, a - r); f.quadraticCurveTo(l, a, l - r, a); f.lineTo(-l + r, a); f.quadraticCurveTo(-l, a, -l, a - r); f.lineTo(-l, -a + r); f.quadraticCurveTo(-l, -a, -l + r, -a);
-  return new THREE.ExtrudeGeometry(f, { depth: fundo, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 4, curveSegments: 10 });
+/** Os brilhos do olho: discos deitados no vidro. */
+function brilhos(brilha: boolean) {
+  const disco = (x: number, y: number, z: number, sx: number, sy = sx) => { const g = new THREE.SphereGeometry(1, 16, 10), o = new THREE.Object3D(); o.scale.set(sx, sy, 0.03); o.position.set(x, y, z); o.lookAt(2 * x, 2 * y, 2 * z); o.updateMatrix(); return g.applyMatrix4(o.matrix); };
+  return juntar([disco(-0.27, 0.36, 0.93, brilha ? 0.17 : 0.13, brilha ? 0.19 : 0.15), disco(0.25, -0.24, 0.965, brilha ? 0.085 : 0.05), ...(brilha ? [disco(0.3, 0.22, 0.95, 0.055)] : [])]);
+}
+/** Boca bordada: arco do guarda; no gato, em "w"; no urso, com o fio que desce do nariz. k: do triste (-1) ao sorriso (1). */
+const bocas = new Map<string, THREE.BufferGeometry>();
+function fioBoca(b: Bicho, k: number) {
+  const q = Math.round(k * 20) / 20, chave = b + q;
+  let g = bocas.get(chave);
+  if (!g) {
+    const r = 0.0125;
+    if (b === 'gato' && q > 0) g = juntar([-1, 1].map((l) => tubo([V(l * 0.112, 0.03 * q, -0.012), V(l * 0.062, -0.075 * q, 0.012), V(0, 0.022 * q, 0.008)], r)));
+    else if (b === 'urso') g = juntar([tubo([V(-0.085, 0.03 * q, -0.014), V(0, -0.06 * q, 0.012), V(0.085, 0.03 * q, -0.014)], r), tubo([V(0, 0.07, -0.004), V(0, 0.03, 0.004), V(0, -0.014 * q, 0.002)], r)]);
+    else g = tubo([V(-0.1, 0.035 * q, -0.012), V(0, -0.075 * q, 0.012), V(0.1, 0.035 * q, -0.012)], r);
+    bocas.set(chave, g);
+  }
+  return g;
 }
 
-/* ---------- Mãos e gestos ---------- */
-/** Onde fica a mão em cada pose (lado direito; o esquerdo espelha). */
-const MAOS = {
-  repouso: V(0.6, -0.52, 1.0), digita: V(0.34, -0.42, 1.14), festa: V(1.12, 0.62, 0.42), acena: V(1.14, 0.42, 0.5), triste: V(0.7, -0.66, 0.84),
-  cracha: V(0.3, -0.4, 1.2), gravata: V(0.2, -0.2, 1.16), oculos: V(0.8, 0.3, 0.86), capacete: V(0.72, 0.86, 0.62), fone: V(0.98, 0.16, 0.36), bone: V(0.36, 0.84, 1.04), lupa: V(0.76, -0.34, 1.06), espia: V(0.52, 0.06, 1.3), nenhum: V(0.4, -0.1, 1.14),
-};
-const BAIXO = V(0, -1, 0), CIMA = V(0, 1, 0);
-const DURA = 2.2;
-/** Um gesto por vez no app inteiro: nunca dois novelos mexendo juntos. */
-let vezDe: Pelucia | null = null;
+const costura = () => { let g = bocas.get('olho'); if (!g) bocas.set('olho', g = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V(-0.72, 0.02, 0.86), V(0, -0.52, 1.52), V(0.72, 0.02, 0.86)), 24, 0.05, 8)); return g; };
 
-/** Um novelo montado: corpo de pelo, rosto, bicho e objeto. */
+/* ---------- Materiais que servem a todos ---------- */
+const mats = new Map<string, THREE.Material>();
+const material = <M extends THREE.Material>(k: string, f: () => M) => { if (!mats.has(k)) mats.set(k, f()); return mats.get(k) as M; };
+/** Linha da boca: escura, menos no grafite, onde ela sumiria. */
+const linhaBoca = (clara: boolean) => material('boca' + clara, () => new THREE.MeshStandardMaterial({ color: clara ? 0xd6d0da : 0x2a0f0b, roughness: 0.85 }));
+const verniz = (cor: number) => material('verniz' + cor, () => new THREE.MeshPhysicalMaterial({ color: cor, roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.12 }));
+
+/* ---------- Um novelo ---------- */
+type Olho = { raiz: THREE.Group; mira: THREE.Group; pup: THREE.Mesh; cima: THREE.Group; baixo: THREE.Group; risco: THREE.Mesh; sobr?: THREE.Group; lado: number; abre: number };
+type Maos = Record<'descansa' | 'trabalha' | 'festa' | 'acena' | 'junta' | 'caida', THREE.Vector3>;
+/** Um de cada vez: quem está num gesto, ou acabou de piscar, segura a vez dos outros. */
+const vez = { gesto: 0, pisca: 0 };
+
 export class Pelucia {
+  private a: Avatar;
   cena = new THREE.Scene();
-  cam = new THREE.PerspectiveCamera(22, 1, 0.1, 40);
+  cam = new THREE.PerspectiveCamera(20.8, 1, 0.1, 40);
   humor: HumorPelucia = 'parado';
-  a: Avatar;
-  /** Faz gestos com o objeto (só nos tamanhos grandes; nos pequenos, respira, pisca e olha). */
-  gestos: boolean;
-  proxPisca = 1 + Math.random() * 4;
-  private corpo = new THREE.Group(); private dentro = new THREE.Group();
-  private pelos: Pelagem[] = []; private tapa = semTapa(); private tons: Cores; private comp: number; private nivel: Nivel;
-  private olhos: { raiz: THREE.Group; mira: THREE.Group; pup: THREE.Mesh; cima: THREE.Group; baixo: THREE.Group; sobr?: THREE.Group; lado: number }[] = [];
-  private bracos: { g: THREE.Group; ombro: THREE.Vector3; mao: THREE.Vector3; lado: number }[] = []; private pes: THREE.Group[] = [];
-  private boca: THREE.Mesh; private bocaAberta = new THREE.Group(); private bocaRaiz = new THREE.Group(); private sorriso = 0.7; private bicoBaixo?: THREE.Group;
-  private orelhas: THREE.Object3D[] = [];
-  private objeto?: THREE.Object3D; private objBase = V(); private objGiro = new THREE.Euler();
-  private sombra: THREE.Mesh; private base: number; private ombroY: number; private ombroX: number;
-  private lixo: { dispose(): void }[] = [];
-  private C: Comum;
-  // Cada novelo tem o seu ritmo.
-  private semente = Math.random() * 100;
-  private alvo = new THREE.Vector2(); private olhar = new THREE.Vector2(); private cabeca = new THREE.Vector2(); private passeio = 0; private passeioAlvo = new THREE.Vector2();
-  private piscaT = 1; private piscadela = 6 + Math.random() * 6; private abre = 0.9; private amassa = 0; private amassaV = 0; private vento = V(); private ventoV = V(); private rotAnt = 0; private yAnt = 0; private inclina = 0;
-  private festaT = 9; private festa = 0; private acenoT = 9; private aceno = 0; private gestoEm = 3 + Math.random() * 7; private gestoT = 9; private gesto = 0; private baixa = 0;
+  private corpo = new THREE.Group(); private dentro = new THREE.Group(); private rosto = new THREE.Group();
+  private pelos: Pelagem[] = []; private tapa = semTapa(); private lixo: { dispose(): void }[] = [];
+  private olhos: Olho[] = []; private orelhas: { g: THREE.Group; lado: number }[] = [];
+  private bracos: { g: THREE.Group; ombro: THREE.Vector3; mao: THREE.Vector3; lado: number }[] = []; private pes: { g: THREE.Group; x: number }[] = [];
+  private maos: Maos; private boca = new THREE.Mesh(); private bocaAberta = new THREE.Group(); private bicoBaixo?: THREE.Group; private sorriso = 0.7; private sorrisoFeito = NaN;
+  private objeto: Objeto | null; private sombra: THREE.Mesh; private claro = 1;
+  /* Cada um no seu ritmo: nunca dois se mexem juntos. */
+  private fase = Math.random() * 60; private ritmo = 0.86 + Math.random() * 0.28; private torto = Math.random() < 0.5 ? -1 : 1;
+  private olhar = new THREE.Vector2(); private cabeca = new THREE.Vector2(); private alvo = new THREE.Vector2();
+  private pisca = 1 + Math.random() * 3.5; private piscaT = 9; private passeio = 0; private passeioAlvo = new THREE.Vector2(); private piscadela = 3 + Math.random() * 5; private piscadelaT = 9;
+  private gesto = 3 + Math.random() * 9; private gestoT = 99; private gestoQual: 'objeto' | 'acena' | 'curioso' = 'objeto'; private orelhaT = 99; private orelhaProx = 2 + Math.random() * 6; private orelhaLado = 1;
+  private puloT = 99; private puloForte = 1; private acenoT = 99; private festa = 0; private acena = 0; private triste = 0; private foco = 0; private espera = 0; private dorme = 0; private mexe = 0; private curioso = 0;
+  private amassa = 0; private amassaV = 0; private vento = V(); private ventoV = V(); private rotAnt = 0; private yAnt = 0; private balanco = 0; private balancoV = 0; private rzAnt = 0;
 
-  constructor(a: Avatar, tam: number, env: THREE.Texture) {
-    this.a = a; const C: Comum = this.C = (comum ??= criarComum()), N = this.nivel = nivelDe(tam); this.gestos = tam >= 70;
-    const T = this.tons = tons(a.pelo), comp = this.comp = COMP[a.textura][a.comprimento - 1], cacho = a.textura === 'cacheado', longo = a.textura === 'longo';
-    const cena = this.cena; luzes(cena, env);
-    this.cam.position.set(0, 0.5, 8.4); this.cam.lookAt(0, 0.12, 0.2);
-    this.base = CHAO - moldar(a.forma, V(0, -1, 0)).y;
+  constructor(a: Avatar, env: THREE.Texture, tam: number) {
+    this.a = a;
+    const cena = this.cena, { forma, bicho } = a, cascas = camadasDe(tam), segs = tam >= 180 ? 112 : tam >= 100 ? 92 : tam >= 70 ? 72 : 52, P = alturaDoPelo(a), tons = TONS[a.pelo];
+    const leve = tam < 100, f = cascas * 0.6, cachos = a.textura === 'cacheado', longo = a.textura === 'longo';
+    luzes(cena, env);
+    this.cam.position.set(0, 0.7, 8.4); this.cam.lookAt(0, 0.27, 0.2);
+    const circ = FORMA.circulo(), sup = (x: number, y: number, z: number) => moldar(forma, V(x, y, z).normalize());
+    const chao = material('chao', () => new THREE.MeshBasicMaterial({ map: TEX.sombra(), ...MISTURA }));
+    this.sombra = new THREE.Mesh(circ, chao); this.sombra.onBeforeRender = () => { chao.opacity = this.claro; }; this.sombra.rotation.x = -Math.PI / 2; this.sombra.position.set(0, CHAO - 0.03, 0.35); cena.add(this.sombra);
+    cena.add(this.corpo); this.corpo.position.y = CHAO; this.dentro.position.y = -CHAO; this.corpo.add(this.dentro);
+    const dentro = this.dentro; dentro.add(this.rosto);
 
-    this.sombra = new THREE.Mesh(C.circ, this.guarda(new THREE.MeshBasicMaterial({ map: C.sombra, ...MISTURA })));
-    this.sombra.rotation.x = -Math.PI / 2; this.sombra.position.set(0, CHAO - 0.03, 0.35); cena.add(this.sombra);
+    /* Onde o objeto encosta, o pelo baixa: nada afunda nem fica com fio atravessado na frente. */
+    const OLHOS = olhosDe(forma), orelha = bicho === 'gato' ? V(0.55, 0.82, 0.04).normalize() : V(0.66, 0.74, 0.02).normalize();
+    const temOrelha = bicho === 'gato' || bicho === 'urso', chapeu = a.acessorio === 'capacete' || a.acessorio === 'bone', noPeito = a.acessorio === 'cracha' || a.acessorio === 'gravata';
+    // O chapéu assenta onde a cabeça tem a largura dele: por dentro o pelo amassa, em volta ele sobe um pouco.
+    const aba = { y: 0, z: -0.02, r: forma === 'almofada' ? 0.6 : temOrelha ? 0.46 : 0.52, alto: 0.42 };
+    for (let i = 0; i < 40 && !aba.y; i++) { const p = sup(Math.sin(i * 0.03), Math.cos(i * 0.03), 0); if (p.x >= aba.r * 0.96) aba.y = p.y + P * 0.16 - (forma === 'almofada' ? 0.05 : 0.01); }
+    const PEITO = V(0, -0.3, 0.95).normalize(), ENTRE = V(0, 0.45, 0.89).normalize(), LADO = [V(-1, 0.3, 0.02).normalize(), V(1, 0.3, 0.02).normalize()], pp = V();
+    const boca = a.acessorio === 'oculos' && bicho !== 'urso' ? BOCA_OCULOS : BOCA;
+    const curto: Comprimento = (d) => {
+      const o = Math.max(perto(d, OLHOS[0], longo ? 0.25 : 0.215), perto(d, OLHOS[1], longo ? 0.25 : 0.215));
+      let k = (1 - 0.86 * Math.min(1, o * 1.15)) * (1 - (longo ? 0.62 : 0.5) * perto(d, boca, 0.32)) * (1 - 0.12 * ss(d.y, 0.7, 1)) * (1 - (longo ? 0.72 : 0.35) * ss(-d.y, longo ? 0.3 : 0.55, 0.8));
+      if (longo) k *= 1 - 0.45 * perto(d, ENTRE, 0.17);
+      if (temOrelha) k *= 1 - 0.55 * Math.max(perto(d, orelha, 0.26), perto(d, pp.copy(orelha).setX(-orelha.x), 0.26));
+      if (noPeito) k *= 1 - 0.45 * perto(d, PEITO, 0.36);
+      if (a.acessorio === 'fone') k *= (1 - 0.6 * Math.max(perto(d, LADO[0], 0.3), perto(d, LADO[1], 0.3))) * (1 - 0.42 * Math.exp(-(((d.z + 0.1) / 0.13) ** 2)) * ss(d.y, 0.2, 0.4));
+      if (chapeu) { moldar(forma, d, pp); k *= 1 - 0.84 * ss(pp.y, 0.3, 0.5) * (1 - ss(Math.hypot(pp.x, pp.z - aba.z), aba.r * 0.98, aba.r * 1.42)); }
+      return Math.max(0.1, k);
+    };
+    /* Penteado do guarda: sai do rosto, cai com o peso e assenta para trás no alto. O longo cai mais; o cacheado quase não cai. */
+    const centro = V(0, 0.36, 0.93).normalize(), queda = longo ? 1.15 : cachos ? 0.28 : 0.62;
+    const pente: Pente = (d, _n, o) => {
+      o.copy(d).sub(centro).normalize().multiplyScalar((cachos ? 0.3 : 0.55) * ss(d.z, -0.3, 0.6));
+      const alto = ss(d.y, 0.55, 0.95);
+      o.y -= queda * (1 - alto) * (1 - 0.95 * ss(-d.y, longo ? 0.05 : 0.35, longo ? 0.55 : 0.75)); o.z -= 0.6 * ss(d.y, 0.6, 1);
+      if (longo) o.x += d.x * 1.1 * alto;
+      if (cachos) return;
+      o.x += 0.22 * Math.sin(d.y * 9 + d.z * 4); o.y += 0.14 * Math.sin(d.x * 8 + 1.3); o.z += 0.16 * Math.sin(d.x * 6 - d.y * 5);
+    };
+    const chaveCorpo = ['corpo', forma, a.textura, temOrelha ? bicho : '', noPeito ? 'peito' : chapeu ? 'chapeu' : a.acessorio === 'fone' || a.acessorio === 'oculos' ? a.acessorio : '', segs].join('|');
+    dentro.add(this.peludo(chaveCorpo, () => malha((d, o) => moldar(forma, d, o), segs, curto, pente), { comp: P, cascas, rep: tam < 70 ? 0.8 : 1, mecha: cachos ? 0.5 : 1, ordem: 1, tons, jeito: { cachos, longo, barriga: a.barriga ? TONS_BARRIGA : undefined }, vento: this.vento, tapa: this.tapa }));
+    /* Altura do pelo num ponto do rosto: a boca e o nariz ficam na ponta dele, nem afundados nem voando. */
+    const naPonta = (d: THREE.Vector3, k = 0.94) => moldar(forma, d).addScaledVector(d, P * curto(d) * k);
 
-    /* corpo */
-    cena.add(this.corpo); this.corpo.position.y = CHAO; const dentro = this.dentro; dentro.position.y = -CHAO; this.corpo.add(dentro);
-    const chapeu = a.acessorio === 'capacete' || a.acessorio === 'bone', aba = this.aba();
-    const corpoG = this.pega(`corpo|${a.forma}|${a.textura}|${chapeu}|${N.segs}`, () => {
-      const centro = V(0, 0.36, 0.93).normalize(), p = V();
-      const curto = (d: THREE.Vector3) => {
-        const o = Math.max(perto(d, OLHOS[0], 0.21), perto(d, OLHOS[1], 0.21)), focinho = (longo ? 0.6 : 0.45) * perto(d, BOCA, 0.3), topo = (longo ? 0.4 : 0.12) * ss(d.y, 0.7, 1);
-        // Pelo longo cai do rosto para baixo: na testa ele é mais curto, senão tampa os olhos.
-        const testa = longo ? 0.45 * ss(d.y, 0.3, 0.6) * ss(d.z, 0.2, 0.7) : 0;
-        const sobChapeu = chapeu ? 1 - 0.9 * ss(moldar(a.forma, d, p).y + this.base, aba - 0.1, aba + 0.05) : 1;
-        return Math.max(0.1, (1 - 0.86 * Math.min(1, o * 1.15)) * (1 - focinho) * (1 - topo) * (1 - testa) * sobChapeu);
-      };
-      const pente: Pente = (d, _n, o) => {
-        // Sai do rosto para fora, cai com o peso e tem redemoinhos leves. No alto da cabeça assenta para trás.
-        o.copy(d).sub(centro).normalize().multiplyScalar((longo ? 0.4 : 0.55) * ss(d.z, -0.3, 0.6));
-        o.y -= (longo ? 1.15 : 0.62) * (1 - ss(d.y, 0.55, 0.95)); o.z -= 0.6 * ss(d.y, 0.6, 1);
-        o.x += 0.22 * Math.sin(d.y * 9 + d.z * 4); o.y += 0.14 * Math.sin(d.x * 8 + 1.3); o.z += 0.16 * Math.sin(d.x * 6 - d.y * 5);
-        if (cacho) o.multiplyScalar(0.35);
-      };
-      return malha((d, o) => { moldar(a.forma, d, o); o.y += this.base; return o; }, N.segs, curto, pente);
-    });
-    dentro.add(this.pelagem(corpoG, comp, N.cascas, 1, longo ? 1.5 : cacho ? 1.7 : 1, { corpo: true, clara: a.barriga ? CREME : undefined }));
+    this.bicho(bicho, tons, cachos, f, leve, sup, orelha, P);
+    this.rostoDe(OLHOS, boca, sup, naPonta, tons, tam);
 
-    /* braços e pés: encurtam junto com o corpo mais estreito */
-    const lado = this.sup(V(1, -0.05, 0.35)); this.ombroX = Math.min(0.8, Math.hypot(lado.x) * 0.84); this.ombroY = a.forma === 'almofada' ? -0.02 : -0.08;
-    const compP = Math.min(0.15, comp * 0.7), Np = Math.round(N.cascas * 0.6), segs = Math.round(N.segs * 0.45);
-    const gb = this.pega(`braco|${segs}`, () => malha((d, o) => { const r = lerp(0.178, 0.15, d.y * 0.5 + 0.5); return o.set(d.x * r, d.y * 0.42 - 0.36, d.z * r); }, segs, () => 1, cair));
-    const corPe = a.bicho === 'pato' ? LARANJA : T;
+    /* braços: esticam do ombro até a mão */
+    const fr = sup(0.5, -0.42, 0.75), om = sup(0.88, -0.06, 0.47);
+    this.maos = {
+      descansa: V(0.44, -0.42, sup(0.4, -0.38, 0.84).z + 0.25), trabalha: V(0.3, -0.42, sup(0.28, -0.4, 0.88).z + 0.3), junta: V(0.31, -0.44, sup(0.28, -0.4, 0.88).z + 0.27),
+      festa: V(om.x + 0.36, 0.62, 0.42), acena: V(om.x + 0.34, 0.5, 0.62), caida: V(fr.x + 0.06, -0.6, fr.z + 0.3),
+    };
+    const compBraco = cachos ? 0.1 : longo ? 0.13 : 0.11, sBraco = leve ? 30 : 48;
     for (const l of [-1, 1]) {
-      const g = new THREE.Group(); g.add(this.pelagem(gb, compP, Np, 0.42, 0.7)); cena.add(g);
-      this.bracos.push({ g, ombro: V(l * this.ombroX, this.ombroY, 0.42), mao: MAOS.repouso.clone().multiply(V(l, 1, 1)), lado: l });
+      const g = new THREE.Group(); cena.add(g);
+      g.add(this.peludo('braco' + sBraco, () => malha((d, o) => { const k = d.y * 0.5 + 0.5, r = lerp(0.178, 0.15, k); return o.set(d.x * r, d.y * 0.42 - 0.36, d.z * r); }, sBraco, () => 1, cair), { comp: compBraco, cascas: f, rep: 0.42, mecha: cachos ? 0.3 : 0.7, ordem: 3, tons, jeito: { cachos } }));
+      this.bracos.push({ g, ombro: V(l * om.x * 0.86, -0.06, om.z * 0.88), mao: this.maos.descansa.clone().multiply(V(l, 1, 1)), lado: l });
     }
-    const gp = this.pega(`pe|${segs}`, () => malha(elipse(0.235, 0.265, 0.25), segs, (d) => 1 - 0.75 * ss(d.z, 0.55, 0.85), (_d, _n, o) => { o.set(0, -0.3, -0.5); }));
-    const ga = this.pega(`palma|${N.dedos}`, () => malha(elipse(0.145, 0.17, 0.05), N.dedos ? 32 : 18, () => 1, cair)), gd = this.pega('dedo', () => malha(elipse(0.045, 0.05, 0.03), 18, () => 1, cair));
-    const palma = this.palma(corPe), largPe = Math.min(0.72, this.sup(V(1, -0.75, 0.4)).x * 0.82 + 0.12);
+
+    /* pés com almofadinha (os do pato são da cor do bico) */
+    const bico = tonsDoBico(a.pelo), pe = bicho === 'pato' ? bico.cima : tons, sola = bicho === 'pato' ? bico.sola : tonsClaros(a.pelo), px = forma === 'ovo' ? 0.64 : forma === 'pera' ? 0.72 : 0.69;
     for (const l of [-1, 1]) {
-      const g = new THREE.Group(); g.position.set(l * largPe, CHAO + 0.235, 0.8); g.rotation.set(-0.16, l * 0.3, l * -0.2);
-      g.add(this.pelagem(gp, Math.min(0.12, compP), Np, 0.36, 0.7, { cores: corPe }));
-      const s = this.pelagem(ga, 0.03, N.dedos ? 10 : 6, 0.3, 0.2, { cores: palma, liso: true }); s.position.set(0, -0.035, 0.235); g.add(s);
-      if (N.dedos) for (const x of [-1, 0, 1]) { const b = this.pelagem(gd, 0.022, 7, 0.14, 0.2, { cores: palma, liso: true }); b.position.set(x * 0.092, 0.168 - Math.abs(x) * 0.03, 0.205); g.add(b); }
-      cena.add(g); this.pes.push(g);
+      const g = new THREE.Group(); g.position.set(l * px, CHAO + 0.235, 0.82); g.rotation.set(-0.16, l * 0.3, l * -0.2); cena.add(g); this.pes.push({ g, x: l * px });
+      g.add(this.peludo('pe' + sBraco, () => malha(elipse(0.235, 0.265, 0.25), sBraco, (d) => 1 - 0.75 * ss(d.z, 0.55, 0.85), (_d, _n, o) => { o.set(0, -0.3, -0.5); }), { comp: bicho === 'pato' ? 0.07 : 0.1, cascas: f, rep: 0.36, mecha: cachos ? 0.3 : 0.7, ordem: 3, tons: pe, jeito: { cachos: cachos && bicho !== 'pato' } }));
+      const s = this.peludo('sola', almofadinha, { comp: 0.03, cascas: leve ? 6 : 10, rep: 0.3, mecha: 0.2, ordem: 3, tons: sola, oco: true }); s.position.set(0, -0.035, 0.235); g.add(s);
     }
 
-    /* olhos de vidro, com pálpebra do mesmo pelo */
-    const raio = R_OLHO * (a.olhos === 'brilho' ? 1.08 : 1);
-    const sobCor: Cores = a.pelo === 'tinta' ? [0x6d6a76, 0xb7b3bf, 0xe2dfe8] : T.map((c, i) => new THREE.Color(c).multiplyScalar([0.5, 0.42, 0.62][i])) as Cores;
-    for (const [i, d] of OLHOS.entries()) {
-      const l = i ? 1 : -1, o = olhoDeVidro(C.olho, C.bola, this.sup(d), d, raio);
-      if (a.olhos === 'brilho') { o.ir.scale.set(1.16, 1.16, 1.02); o.l1.scale.multiplyScalar(1.35); o.l2.scale.multiplyScalar(1.7); }
-      const palpebra = () => { const g = new THREE.Group(); g.add(this.pelagem(C.olho.palpG, 0.16, N.dedos ? 12 : 7, 0.3, 0.4, { ordem: 3 })); g.scale.setScalar(1.05); o.raiz.add(g); return g; };
-      const cima = palpebra(), baixo = palpebra(); let sobr: THREE.Group | undefined;
-      if (a.sobrancelha !== 'nenhuma') {
-        const grossa = a.sobrancelha === 'grossa';
-        const gs = this.pega(`sobr|${l}|${grossa}`, () => malha(elipse(grossa ? 0.62 : 0.5, grossa ? 0.17 : 0.11, 0.12), 24, (q) => 0.4 + 0.6 * Math.abs(q.y), (_d, _n, v) => { v.set(l * 0.9, 0.2, 0); }));
-        sobr = new THREE.Group(); sobr.add(this.pelagem(gs, 0.2, N.dedos ? 14 : 7, 0.28, 0.5, { cores: sobCor, liso: true })); o.raiz.add(sobr);
-      }
-      dentro.add(o.raiz); this.olhos.push({ raiz: o.raiz, mira: o.mira, pup: o.pup, cima, baixo, sobr, lado: l });
-    }
-    if (a.bochecha) for (const d of BOCHECHAS) { const m = new THREE.Mesh(C.circ, C.bochecha); m.position.copy(this.sup(d)).addScaledVector(d, comp * 0.85 + 0.02); m.lookAt(m.position.clone().add(d)); m.scale.set(0.2, 0.15, 1); m.renderOrder = 5; dentro.add(m); }
-
-    /* boca bordada */
-    const boca = this.bocaRaiz; boca.position.copy(this.sup(BOCA)).addScaledVector(BOCA, comp * 0.42 + 0.02); boca.lookAt(boca.position.clone().add(V(0, 0.08, 1))); dentro.add(boca);
-    this.boca = new THREE.Mesh(fioBoca(0.7), a.pelo === 'tinta' ? this.guarda(new THREE.MeshStandardMaterial({ color: 0xc9c5d0, roughness: 0.85 })) : C.linha); this.boca.renderOrder = 6; boca.add(this.boca);
-    const fundo = new THREE.Mesh(C.bola, C.fundoBoca); fundo.scale.set(0.105, 0.085, 0.022); const lingua = new THREE.Mesh(C.bola, C.lingua); lingua.scale.set(0.062, 0.042, 0.018); lingua.position.set(0, -0.036, 0.014);
-    this.bocaAberta.add(fundo, lingua); boca.add(this.bocaAberta);
-
-    this.bicho(); this.acessorio();
+    /* objeto */
+    this.objeto = montarObjeto(a, { sup, pelo: P, olhos: this.olhos.map((o) => ({ p: o.raiz.position, r: o.raiz.scale.x })), chapeu: aba });
+    if (this.objeto) { this.lixo.push(...this.objeto.lixo); if (this.objeto.naMao) cena.add(this.objeto.grupo); else dentro.add(this.objeto.grupo); }
+    this.pousa();
   }
 
-  private guarda<X extends { dispose(): void }>(x: X) { this.lixo.push(x); return x; }
-  private pega(chave: string, f: () => THREE.BufferGeometry) { return this.guarda(forma(chave, f)).g; }
-  /** Ponto na superfície do corpo, na direção dada. */
-  private sup(d: THREE.Vector3) { const o = moldar(this.a.forma, d.clone().normalize()); o.y += this.base; return o; }
-  /** Ponto da frente do corpo em (x, y), já por cima do pelo: onde um objeto encosta. */
-  private frente(x: number, y: number, folga = 0.8) {
-    const d = V(x, y, 0.9).normalize(); let p = this.sup(d);
-    for (let i = 0; i < 9; i++) { d.x += (x - p.x) * 0.8; d.y += (y - p.y) * 0.8; d.z = Math.max(0.2, d.z); d.normalize(); p = this.sup(d); }
-    return p.setZ(p.z + this.comp * folga);
-  }
-  /** Altura em que o chapéu apoia: logo acima das sobrancelhas. */
-  private aba() { return this.sup(V(0, 0.8, 0.6)).y - 0.02; }
-  private palma(c: Cores): Cores { const [, m] = c.map((x) => new THREE.Color(x)), b = new THREE.Color(0xfff1e6); if (c === CREME) return [0xc98d7c, 0xf3c3b2, 0xffe0d4]; return [m.clone().lerp(b, 0.35).multiplyScalar(0.86), m.clone().lerp(b, 0.62), m.clone().lerp(b, 0.8)]; }
-  private pelagem(g: THREE.BufferGeometry, comp: number, cascas: number, rep: number, mecha: number, o: { corpo?: boolean; clara?: Cores; cores?: Cores; liso?: boolean; ordem?: number } = {}) {
-    const { grupo, pelo } = peludo(this.lixo, g, { comp, cascas, rep: rep * this.nivel.rep, mecha, cores: o.cores ?? this.tons, ordem: o.ordem ?? (o.corpo ? 1 : 3), cacho: !o.liso && this.a.textura === 'cacheado', clara: o.clara, ...(o.corpo ? { vento: this.vento, tapa: this.tapa } : {}) });
-    this.pelos.push(pelo); return grupo;
+  /** Malha guardada + pelo. O que é só deste novelo (material, cascas) sai com ele. */
+  private peludo(chave: string, fazer: () => THREE.BufferGeometry, o: OpcoesPelo) {
+    const m = pegar(chave, fazer), p = peludo(m.g, { jeito: {}, ...o, cascas: Math.max(6, Math.round(o.cascas)) });
+    this.lixo.push(...p.lixo, { dispose: m.largar }); this.pelos.push(p.pelo);
+    return p.grupo;
   }
 
   /** O que faz de um novelo um urso, um gato ou um pato. Desenhos nossos, sem copiar personagem de ninguém. */
-  private bicho() {
-    const { a, C, dentro, nivel: N } = this, segs = Math.round(N.segs * 0.4), Np = Math.round(N.cascas * 0.55), chapeu = a.acessorio === 'capacete' || a.acessorio === 'bone';
-    const curtinho = Math.min(0.09, this.comp * 0.5), claro = this.palma(this.tons);
-    if (a.bicho === 'urso' || a.bicho === 'gato') {
-      const gato = a.bicho === 'gato';
-      // Com chapéu, a orelha sai pelo lado dele.
-      const dir = chapeu ? V(0.84, 0.56, 0.02) : gato ? V(0.6, 0.8, 0.12) : V(0.66, 0.74, 0.02);
-      const cone = (l: number, h: number, f: number) => (d: THREE.Vector3, o: THREE.Vector3) => { const k = d.y * 0.5 + 0.5, r = Math.sin(Math.PI * (k * 0.8 + 0.2)) ** 0.85 * (1 - 0.3 * k), m = Math.max(1e-3, Math.hypot(d.x, d.z)); return o.set((d.x / m) * r * l * Math.min(1, m * 8), k * h - 0.12, (d.z / m) * r * f * Math.min(1, m * 8)); };
-      const go = gato ? this.pega(`orelhaG|${segs}`, () => malha(cone(0.29, 0.6, 0.13), segs, () => 0.8, (_d, _n, o) => { o.set(0, 0.7, 0); })) : this.pega(`orelhaU|${segs}`, () => malha(elipse(0.27, 0.27, 0.14), segs, () => 1, (_d, _n, o) => { o.set(0, 0.1, -0.4); }));
-      const gi = gato ? this.pega('orelhaGi', () => malha(cone(0.17, 0.42, 0.05), 20, () => 0.6, (_d, _n, o) => { o.set(0, 0.7, 0); })) : this.pega('orelhaUi', () => malha(elipse(0.165, 0.165, 0.06), 20, () => 1, cair));
-      for (const l of [-1, 1]) {
-        const g = new THREE.Group(), d = dir.clone().multiply(V(l, 1, 1)).normalize(); g.position.copy(this.sup(d)).addScaledVector(d, gato ? -0.05 : 0.08);
-        g.rotation.set(gato ? 0.1 : 0, l * 0.18, -l * (chapeu ? 0.7 : gato ? 0.34 : 0.3));
-        const fora = new THREE.Group(); fora.add(this.pelagem(go, curtinho, Np, 0.4, 0.6)); g.add(fora);
-        const dentroO = this.pelagem(gi, 0.03, 7, 0.25, 0.2, { cores: gato ? [0xb55e62, 0xf7a7a5, 0xffd3cd] : claro, liso: true }); dentroO.position.set(0, gato ? 0.02 : -0.02, gato ? 0.12 : 0.12); g.add(dentroO);
-        dentro.add(g); this.orelhas.push(g);
-      }
-      if (gato) {
-        const f = new THREE.Mesh(C.bola, this.guarda(C.vinil(0xf28f94, 0.45))), p = this.frente(0, this.bocaRaiz.position.y + 0.085, 0.4); f.scale.set(0.055, 0.036, 0.035); f.position.copy(p); f.renderOrder = 6; dentro.add(f);
+  private bicho(b: Bicho, tons: Tons, cachos: boolean, f: number, leve: boolean, sup: (x: number, y: number, z: number) => THREE.Vector3, e: THREE.Vector3, P: number) {
+    const s = leve ? 28 : 44, sobe: Pente = (_d, _n, o) => { o.set(0, 0.7, -0.2); }, claros = tonsClaros(this.a.pelo), bola = FORMA.bola();
+    if (b === 'gato' || b === 'urso') for (const l of [-1, 1]) {
+      const g = new THREE.Group(), base = sup(e.x * l, e.y, e.z); g.position.copy(base).multiplyScalar(b === 'gato' ? 0.93 : 1); this.dentro.add(g);
+      if (b === 'gato') {
+        // Gota pontuda, com a ponta redondinha. O miolo é rosado e fica para dentro.
+        const gota = (w: number, a: number, z: number) => (d: THREE.Vector3, o: THREE.Vector3) => { const r = w * (1.06 - 0.82 * ss(d.y, -0.9, 1.15)); return o.set(d.x * r, d.y > 0 ? d.y * a : d.y * a * 0.5, d.z * z * (1 - 0.35 * ss(d.y, 0, 1))); };
+        g.add(this.peludo('gato' + s, () => malha(gota(0.41, 0.47, 0.12), s, () => 1, sobe), { comp: 0.055 + P * 0.1, cascas: f * 0.7, rep: 0.34, mecha: 0.5, ordem: 0, tons }));
+        const m = this.peludo('gatom', () => malha(gota(0.25, 0.31, 0.05), 24, () => 1, sobe), { comp: 0.03, cascas: leve ? 6 : 9, rep: 0.24, mecha: 0.2, ordem: 0.5, tons: TONS_ORELHA_GATO, oco: true }); m.position.set(0, 0.055, 0.105); g.add(m);
       } else {
-        // Focinho claro, com nariz de vinil e a boca em cima dele.
-        const g = new THREE.Group(), p = this.sup(V(0, 0.24, 0.97)); g.position.set(0, p.y, p.z - 0.01); dentro.add(g);
-        g.add(this.pelagem(this.pega(`focinho|${segs}`, () => malha(elipse(0.235, 0.17, 0.14), segs, () => 1, (_d, _n, o) => { o.set(0, -0.3, 0); })), 0.05, Np, 0.36, 0.4, { cores: claro }));
-        const n = new THREE.Mesh(C.bola, this.guarda(C.vinil(TINTA, 0.25))); n.scale.set(0.078, 0.054, 0.05); n.position.set(0, 0.085, 0.165); n.renderOrder = 6; g.add(n);
-        this.bocaRaiz.position.set(0, p.y - 0.045, p.z + 0.192); this.bocaRaiz.rotation.set(0.12, 0, 0); this.bocaRaiz.scale.setScalar(0.85);
+        g.add(this.peludo('urso' + s, () => malha((d, o) => o.set(d.x * 0.235, d.y * 0.225 + 0.09, d.z * 0.13), s, () => 1, sobe), { comp: 0.05 + P * 0.12, cascas: f * 0.7, rep: 0.32, mecha: 0.5, ordem: 0, tons, jeito: { cachos } }));
+        const m = this.peludo('ursom', () => malha(elipse(0.135, 0.13, 0.05), 24, () => 1, sobe), { comp: 0.03, cascas: leve ? 6 : 9, rep: 0.2, mecha: 0.2, ordem: 0.5, tons: claros, oco: true }); m.position.set(0, 0.1, 0.115); g.add(m);
       }
-    } else if (a.bicho === 'pato') {
-      const g = new THREE.Group(), p = this.sup(V(0, 0.24, 0.97)); g.position.set(0, p.y, p.z - 0.02); dentro.add(g);
-      const bico = (l: number, h: number, f: number, k: string) => this.pega(`bico${k}|${segs}`, () => malha((d, o) => o.set(d.x * l * (1 - 0.1 * d.z), d.y * h, d.z * f), segs, () => 1, (_d, _n, o) => { o.set(0, 0, 0.6); }));
-      const cima = this.pelagem(bico(0.25, 0.085, 0.27, 'C'), 0.022, 9, 0.36, 0.3, { cores: LARANJA, liso: true }); cima.position.set(0, 0.035, 0.1); cima.rotation.x = 0.1;
-      const baixo = new THREE.Group(), b = this.pelagem(bico(0.19, 0.055, 0.2, 'B'), 0.02, 7, 0.3, 0.3, { cores: LARANJA, liso: true }); b.position.set(0, -0.045, 0.1); baixo.add(b);
-      g.add(baixo, cima); this.bicoBaixo = baixo; this.bocaRaiz.visible = false;
+      this.orelhas.push({ g, lado: l });
+    }
+    if (b === 'urso') {
+      const g = new THREE.Group(); g.position.copy(sup(0, 0.17, 0.985)); this.rosto.add(g);
+      g.add(this.peludo('focinho' + s, () => malha(elipse(0.255, 0.19, 0.17), s, (d) => 1 - 0.45 * ss(d.z, 0.5, 0.95), (d, _n, o) => { o.set(d.x * 0.6, d.y * 0.3 - 0.4, -0.2); }), { comp: 0.05, cascas: Math.min(f, 18), rep: 0.34, mecha: 0.4, ordem: 3, tons: claros }));
+      const n = new THREE.Mesh(bola, verniz(0x1a1416)); n.scale.set(0.082, 0.056, 0.055); n.position.set(0, 0.085, 0.175); g.add(n);
+    }
+    if (b === 'pato') {
+      // Bico largo de feltro, inclinado para a frente (dá para ver a parte de cima), com a ponta virada: a dobra é o sorriso.
+      const g = new THREE.Group(); g.position.copy(sup(0, 0.24, 0.97)).add(V(0, 0.012, P * 0.2)); g.rotation.x = 0.54; this.rosto.add(g);
+      const bico = tonsDoBico(this.a.pelo), curva = (d: THREE.Vector3) => 0.085 * ss(d.z, 0.2, 1) + 0.05 * d.x * d.x, feltro = { comp: 0.18, cascas: leve ? 7 : 12, rep: 0.3, mecha: 0.2, ordem: 3, tons: bico.cima }, reto: Pente = (_d, _n, o) => { o.set(0, 0, 0.5); };
+      const cima = this.peludo('bicoc' + s, () => malha((d, o) => o.set(d.x * (0.205 + 0.055 * ss(d.z, -0.3, 0.8)), d.y * (d.y > 0 ? 0.085 - 0.03 * ss(d.z, 0, 1) : 0.03) + curva(d), d.z * 0.27), s, () => 0.13, reto), feltro); cima.position.set(0, 0.03, 0.13); g.add(cima);
+      for (const l of [-1, 1]) { const n = new THREE.Mesh(FORMA.bola(), verniz(0x7a3208)); n.scale.set(0.015, 0.012, 0.024); n.position.set(l * 0.055, 0.13, 0.07); n.rotation.set(0.1, l * 0.3, 0); g.add(n); }
+      const baixo = new THREE.Group(); baixo.position.set(0, 0.005, 0.02); g.add(baixo); this.bicoBaixo = baixo;
+      const bb = this.peludo('bicob' + s, () => malha((d, o) => o.set(d.x * (0.17 + 0.045 * ss(d.z, -0.3, 0.8)), d.y * (d.y > 0 ? 0.03 : 0.07) + curva(d) * 0.7, d.z * 0.225), s, () => 0.13, reto), { ...feltro, tons: bico.baixo }); bb.position.set(0, -0.022, 0.13); baixo.add(bb);
     }
   }
 
-  /** O objeto do ofício. Quem manda é o acessório: se a pessoa trocar no editor, vale a escolha dela. */
-  private acessorio() {
-    const { a, C, dentro, comp } = this;
-    const peca = (g: THREE.BufferGeometry, m: THREE.Material, pos: [number, number, number], esc: [number, number, number] = [1, 1, 1], pai: THREE.Object3D = dentro) => { const x = new THREE.Mesh(g, m); x.position.set(...pos); x.scale.set(...esc); x.renderOrder = 6; pai.add(x); return x; };
-    const mat = (cor: THREE.ColorRepresentation, aspero?: number) => this.guarda(C.vinil(cor, aspero));
-    /** Fita que dá a volta no corpo, por cima do pelo. */
-    const fita = (atras: number, frente: number, r: number, m: THREE.Material) => {
-      const pts = Array.from({ length: 36 }, (_, i) => { const t = (i / 36) * Math.PI * 2, c = Math.cos(t), d = V(Math.sin(t), lerp(atras, frente, (0.5 + 0.5 * c) ** 1.6), c).normalize(); return this.sup(d).addScaledVector(V(d.x, 0, d.z).normalize(), comp * lerp(0.02, 0.62, ss(c, 0.1, 0.75))); });
-      return peca(this.guarda(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 90, r, 8, true)), m, [0, 0, 0]);
-    };
-    const prende = (o: THREE.Object3D) => { this.objeto = o; this.objBase.copy(o.position); this.objGiro.copy(o.rotation); };
-    const topo = this.sup(V(0, 1, 0)).y;
-    switch (a.acessorio) {
-      case 'oculos': {
-        // Armação escura some no pelo escuro: ali ela é clara.
-        const m = mat(a.pelo === 'tinta' ? 0xf1e7d8 : TINTA, 0.25), g = new THREE.Group(); g.position.z = 0.045 + Math.max(0, comp - 0.13) * 0.4; dentro.add(g);
-        const vidro = this.guarda(new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, roughness: 0.02, clearcoat: 1, depthWrite: false }));
-        const aro = this.guarda(new THREE.TorusGeometry(1.26, 0.115, 12, 48));
-        for (const o of this.olhos) {
-          const l = new THREE.Group(); l.position.copy(o.raiz.position); l.quaternion.copy(o.raiz.quaternion); l.scale.copy(o.raiz.scale); g.add(l);
-          peca(aro, m, [0, 0, 0.82], [1, 0.96, 1], l); const v = peca(C.circ, vidro, [0, 0, 0.84], [1.22, 1.17, 1], l); v.renderOrder = 7;
-        }
-        const [e, d] = this.olhos.map((o) => o.raiz.position), z = Math.max(e.z, d.z) + 0.2;
-        const curva = (p: THREE.Vector3[]) => this.guarda(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 20, 0.026, 8));
-        const xi = d.x - R_OLHO * 1.24; if (xi > 0.012) peca(curva([V(-xi - 0.02, e.y + 0.05, z), V(0, e.y + 0.085, z + 0.02), V(xi + 0.02, e.y + 0.05, z)]), m, [0, 0, 0], [1, 1, 1], g);
-        for (const l of [-1, 1]) { const f = this.sup(V(l * 0.95, 0.42, 0.25)); peca(curva([V(l * (d.x + R_OLHO * 1.24), d.y + 0.03, z - 0.1), V(l * lerp(d.x + R_OLHO * 1.24, f.x, 0.75), d.y + 0.05, z - 0.26), V(l * f.x * 0.96, d.y + 0.03, 0.12)]), m, [0, 0, 0], [1, 1, 1], g); }
-        prende(g); break;
+  /** Olhos de vidro do guarda, com pálpebra de pelo; sobrancelha, bochecha e boca conforme a escolha. */
+  private rostoDe(dirs: THREE.Vector3[], bocaEm: THREE.Vector3, sup: (x: number, y: number, z: number) => THREE.Vector3, naPonta: (d: THREE.Vector3, k?: number) => THREE.Vector3, tons: Tons, tam: number) {
+    const a = this.a, bola = FORMA.bola(), circ = FORMA.circulo(), brilha = a.olhos === 'brilho', R = R_OLHO * (brilha ? 1.07 : 1), pequeno = tam < 100;
+    for (const [i, d] of dirs.entries()) {
+      const lado = i ? 1 : -1, raiz = new THREE.Group(); raiz.position.copy(sup(d.x, d.y, d.z)).addScaledVector(d, -0.035);
+      raiz.lookAt(raiz.position.clone().add(V(d.x * 0.35, 0.05, 1))); raiz.scale.setScalar(R); raiz.add(new THREE.Mesh(bola, OLHO.branco()));
+      const mira = new THREE.Group(); raiz.add(mira);
+      const ir = new THREE.Mesh(OLHO.gIris(), OLHO.iris()); ir.scale.set(brilha ? 1.1 : 1.012, brilha ? 1.1 : 1.012, 1.012); mira.add(ir);
+      const pup = new THREE.Mesh(OLHO.gPupila(), OLHO.preto()); pup.scale.setScalar(1.022); mira.add(pup);
+      const luz = pegar('brilhos' + brilha, () => brilhos(brilha)); this.lixo.push({ dispose: luz.largar }); raiz.add(new THREE.Mesh(luz.g, OLHO.brilho()));
+      // Raiz mais clara que a do corpo: o pelo daqui é curtinho e, fechado, ficaria uma mancha escura no rosto.
+      const tonsP: Tons = [misturar(tons[0], tons[1], 0.5), misturar(tons[1], tons[2], 0.12), tons[2]], cachos = a.textura === 'cacheado';
+      const palpebra = () => { const m = peludo(OLHO.gPalpebra(), { comp: 0.16, cascas: pequeno ? 8 : 12, rep: cachos ? 0.42 : 0.3, mecha: 0.4, ordem: 3, tons: tonsP, jeito: { cachos }, oco: true }), g = new THREE.Group(); this.lixo.push(...m.lixo); this.pelos.push(m.pelo); g.add(m.grupo); g.scale.setScalar(1.05); raiz.add(g); return g; };
+      const cima = palpebra(), baixo = palpebra();
+      // Olho fechado: a costura entre as duas pálpebras.
+      const risco = new THREE.Mesh(costura(), linhaBoca(a.pelo === 'tinta')); risco.visible = false; raiz.add(risco);
+      let sobr: THREE.Group | undefined;
+      if (a.sobrancelha !== 'nenhuma') {
+        const [w, h] = { doce: [0.42, 0.08], brava: [0.52, 0.125], grossa: [0.56, 0.17] }[a.sobrancelha];
+        sobr = new THREE.Group(); sobr.add(this.peludo(`sobr${a.sobrancelha}${lado}`, () => malha(elipse(w, h, 0.12), 24, (q) => 0.4 + 0.6 * Math.abs(q.y), (_d, _n, o) => { o.set(lado * 0.9, 0.2, 0); }), { comp: a.sobrancelha === 'doce' ? 0.13 : 0.2, cascas: pequeno ? 9 : 14, rep: 0.28, mecha: 0.5, ordem: 3, tons: tonsSobrancelha(a.pelo), oco: true })); raiz.add(sobr);
       }
-      case 'capacete': case 'bone': {
-        const y = this.aba(), bone = a.acessorio === 'bone', g = new THREE.Group(); g.position.set(0, y + (bone ? 0.05 : 0), -0.02); g.rotation.set(-0.09, bone ? 0.62 : 0, bone ? 0.06 : 0); dentro.add(g);
-        // Largura do corpo nessa altura, com folga para o pelo baixinho.
-        let r = 0; for (let i = 0; i < 40; i++) { const p = this.sup(V(1, i / 20, 0)); if (Math.abs(p.y - y) < 0.09) r = Math.max(r, p.x); }
-        r = Math.max(0.5, r) + 0.07; const h = Math.max(bone ? 0.46 : 0.5, topo - y + 0.15), m = mat(bone ? CORAL : 0xffc21a, bone ? 0.75 : 0.26);
-        if (bone) m.clearcoat = 0;
-        peca(C.meia, m, [0, 0, 0], [r, h, r * 0.98], g);
-        if (bone) {
-          const visor = this.guarda(new THREE.CylinderGeometry(1, 1, 0.05, 48, 1, false)); const aba2 = mat(0xc93a1c, 0.7); aba2.clearcoat = 0; peca(visor, aba2, [0, -0.05, r * 1.02], [r * 0.72, 1, r * 0.86], g).rotation.x = 0.3;
-          peca(C.bola, m, [0, h, 0], [0.07, 0.045, 0.07], g);
-        } else {
-          peca(this.guarda(new THREE.TorusGeometry(1, 0.055, 12, 56)), m, [0, 0.01, 0.03], [r * 1.04, r * 1.08, 0.8], g).rotation.x = Math.PI / 2;
-          const pala = this.guarda(new THREE.CylinderGeometry(1, 1, 0.045, 48)); peca(pala, m, [0, 0.0, r * 0.4], [r * 0.86, 1, r * 0.86], g).rotation.x = 0.1;
-          for (const x of [-0.24, 0, 0.24]) { const k = Math.sqrt(1 - x * x); const arco = this.guarda(new THREE.TorusGeometry(1, 0.05, 8, 40, Math.PI)); const t = peca(arco, m, [x * r, 0, 0], [r * k * 1.0, h * k * 1.01, 1], g); t.rotation.y = Math.PI / 2; }
-        }
-        prende(g); break;
-      }
-      case 'gravata': {
-        const m = mat(0x2a56d8, 0.6); m.clearcoat = 0.15; fita(0.42, -0.2, 0.034, m);
-        const g = new THREE.Group(), y = this.sup(V(0, -0.2, 0.98)).y, no = this.frente(0, y); g.position.copy(no); dentro.add(g);
-        const n = peca(this.guarda(placa(0.075, 0.06, 0.035, 0.05)), m, [0, 0, 0.0], [1, 1, 1], g); n.rotation.x = -0.1;
-        // A gravata acompanha a barriga.
-        const lam = this.guarda(new THREE.BoxGeometry(2, 1, 0.035, 8, 22, 1)), p = lam.attributes.position;
-        for (let i = 0; i < p.count; i++) {
-          const k = 0.5 - p.getY(i), x = p.getX(i), l = k < 0.76 ? lerp(0.05, 0.135, k / 0.76) : lerp(0.135, 0.004, (k - 0.76) / 0.24), yy = -k * 0.54, q = this.frente(x * l, no.y - 0.05 + yy, 0.95);
-          p.setXYZ(i, x * l, yy, q.z - no.z + p.getZ(i));
-        }
-        lam.computeVertexNormals();
-        peca(lam, m, [0, -0.05, 0], [1, 1, 1], g); prende(g); break;
-      }
-      case 'cracha': {
-        const cor = mat(CORAL, 0.5), papel = mat(0xfdfbf7, 0.4), tinta = mat(TINTA, 0.5); fita(0.5, -0.36, 0.026, cor);
-        const g = new THREE.Group(), p = this.frente(0, this.sup(V(0, -0.4, 0.92)).y - 0.12, 1); g.position.copy(p); g.rotation.x = -0.12; dentro.add(g);
-        peca(this.guarda(placa(0.17, 0.215, 0.05, 0.03)), papel, [0, 0, 0], [1, 1, 1], g);
-        peca(this.guarda(placa(0.165, 0.05, 0.03, 0.012)), cor, [0, 0.155, 0.032], [1, 1, 1], g);
-        peca(C.bola, tinta, [0, 0.03, 0.05], [0.055, 0.055, 0.012], g); for (const [yy, l] of [[-0.075, 0.1], [-0.135, 0.065]]) peca(C.bola, tinta, [0, yy, 0.05], [l, 0.016, 0.01], g);
-        prende(g); break;
-      }
-      case 'fone': {
-        const m = mat(TINTA, 0.3), cor = mat(CORAL, 0.5), g = new THREE.Group(); dentro.add(g);
-        const pts = Array.from({ length: 15 }, (_, i) => { const t = lerp(0.3, Math.PI - 0.3, i / 14), d = V(Math.cos(t), Math.sin(t), 0.02); return this.sup(d).addScaledVector(d.normalize(), comp * 0.5 + 0.035); });
-        peca(this.guarda(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.05, 12)), m, [0, 0, 0], [1, 1, 1], g);
-        for (const l of [-1, 1]) {
-          const p = pts[l > 0 ? 0 : 14], c = new THREE.Group(); c.position.set(p.x - l * 0.01, p.y - 0.1, 0.05); c.rotation.z = l * 0.12; g.add(c);
-          const concha = peca(C.tubo, m, [l * 0.03, 0, 0], [0.2, 0.1, 0.2], c); concha.rotation.z = Math.PI / 2; const alm = peca(C.bola, cor, [l * 0.085, 0, 0], [0.05, 0.165, 0.165], c); alm.renderOrder = 6;
-          peca(C.bola, m, [-l * 0.04, 0, 0], [0.09, 0.22, 0.22], c);
-        }
-        prende(g); break;
-      }
-      case 'lupa': {
-        // Fica na mão direita: quem posiciona é o passo.
-        const ouro = this.guarda(new THREE.MeshPhysicalMaterial({ color: 0xf2b632, roughness: 0.22, metalness: 0.75, clearcoat: 0.6 })), cabo = mat(TINTA, 0.35), g = new THREE.Group(); this.cena.add(g);
-        const vidro = this.guarda(new THREE.MeshPhysicalMaterial({ color: 0xe6f3ff, transparent: true, opacity: 0.2, roughness: 0.03, clearcoat: 1, depthWrite: false }));
-        peca(this.guarda(new THREE.TorusGeometry(0.23, 0.036, 14, 48)), ouro, [0, 0.44, 0], [1, 1, 1], g); const v = peca(C.circ, vidro, [0, 0.44, 0], [0.22, 0.22, 1], g); v.renderOrder = 8;
-        peca(C.tubo, cabo, [0, 0.04, 0], [0.042, 0.34, 0.042], g); peca(C.tubo, ouro, [0, 0.2, 0], [0.034, 0.06, 0.034], g); peca(C.bola, cabo, [0, -0.13, 0], [0.045, 0.045, 0.045], g);
-        this.objeto = g; break;
-      }
+      this.rosto.add(raiz); this.olhos.push({ raiz, mira, pup, cima, baixo, risco, sobr, lado, abre: 0.9 });
     }
+    if (a.bochecha) {
+      const m = material('bochecha', () => new THREE.MeshBasicMaterial({ map: TEX.bochecha(), ...MISTURA }));
+      for (const d of BOCHECHAS) { const b = new THREE.Mesh(circ, m); b.position.copy(naPonta(d, 0.9)); b.lookAt(b.position.clone().add(d)); b.scale.set(0.19, 0.14, 1); b.renderOrder = 5; this.rosto.add(b); }
+    }
+    if (a.bicho === 'pato') return;
+    const g = new THREE.Group(); this.rosto.add(g);
+    if (a.bicho === 'urso') { g.position.copy(sup(0, 0.17, 0.985)).add(V(0, -0.045, 0.2)); g.rotation.x = 0.28; }
+    else { g.position.copy(naPonta(bocaEm)); g.lookAt(g.position.clone().add(V(0, 0.08, 1))); }
+    if (a.bicho === 'gato') { const n = new THREE.Mesh(bola, verniz(0xf08c9c)); n.scale.set(0.058, 0.04, 0.04); n.position.set(0, 0.075, 0.02); g.add(n); g.position.y -= 0.02; }
+    this.boca.material = linhaBoca(a.pelo === 'tinta' && a.bicho !== 'urso'); g.add(this.boca, this.bocaAberta);
+    const fundo = new THREE.Mesh(bola, material('fundo', () => new THREE.MeshStandardMaterial({ color: 0x4a0f0a, roughness: 0.9 }))); fundo.scale.set(0.105, 0.085, 0.022);
+    const lingua = new THREE.Mesh(bola, material('lingua', () => new THREE.MeshStandardMaterial({ color: 0xff8f86, roughness: 0.7 }))); lingua.scale.set(0.062, 0.042, 0.018); lingua.position.set(0, -0.036, 0.014);
+    this.bocaAberta.add(fundo, lingua); this.bocaAberta.position.y = -0.03;
   }
 
-  qualidade(k: number) { afinar(this.pelos, k); }
-  mudaHumor(h: HumorPelucia) { if (h === this.humor) return; this.humor = h; if (h === 'feliz') { this.festaT = 0; this.amassaV = -1.6; } if (h === 'triste') this.amassaV = -1.4; }
-  /** O mouse chegou: ele nota você, dá um pulinho e acena. */
-  oi() { this.acenoT = 0; this.amassaV = 2.2; }
-  festaDeNovo() { this.festaT = 0; }
-  /** Faz o gesto do objeto agora (testes e prints). */
-  gesticula() { this.gestoT = 0; }
-  /** Saiu da tela no meio do gesto: passa a vez, senão ninguém mais faz gesto. */
-  passaVez() { if (vezDe === this) { vezDe = null; this.gestoT = 9; } }
-  /** Pose final do humor, para miniatura e para quem pede menos movimento. */
-  pousa() { this.festaT = this.acenoT = this.gestoT = 9; this.proxPisca = 9; for (let i = 0; i < 24; i++) this.passo(0.4, 0.06, V2ZERO, false, true); }
+  /** Menos cascas em computador lento: continua peludo, pesa menos. */
+  qualidade(k: number) { qualidadeDoPelo(this.pelos, k); }
+  /** Troca o humor. "Feliz" começa com um pulinho, uma vez só. */
+  muda(h: HumorPelucia) { if (h === this.humor) return; this.humor = h; if (h === 'feliz') this.pula(1); }
+  private pula(forte: number) { this.puloT = 0; this.puloForte = forte; this.amassaV -= 1.5 * forte; }
+  /** O mouse chegou: ele nota a pessoa, dá um pulinho e acena. */
+  oi(acena: boolean) { if (this.humor === 'dormindo') return; this.pula(0.45); if (acena) { this.acenoT = 0; this.gestoT = 99; } }
+  /** Pose parada do humor de agora, para a miniatura e para quem pede menos movimento. */
+  pousa() { this.puloT = this.acenoT = this.gestoT = 99; for (let i = 0; i < 40; i++) this.passo(0.4, 0.05, null, false, true); }
 
-  /** Avança a animação: t em segundos, dt do quadro, mouse (-1..1) e se o mouse está em cima. */
-  passo(t0: number, dt: number, mouse: THREE.Vector2 | null, emCima: boolean, quieto = false) {
-    const t = t0 + this.semente, h = this.humor, a = this.a, dm = Math.min(dt, 0.04);
-    this.festaT += dt; this.acenoT += dt; this.gestoT += dt;
-    const pula = this.festaT < 1.5;
-    this.festa = amort(this.festa, pula ? 1 : 0, dt, 11); this.aceno = amort(this.aceno, this.acenoT < 1.5 && !pula ? 1 : 0, dt, 12); this.baixa = amort(this.baixa, h === 'triste' ? 1 : h === 'dormindo' ? 0.7 : 0, dt, 5);
+  passo(t0: number, dt: number, mouse: THREE.Vector2 | null, perto: boolean, quieto = false, leve = false) {
+    const t = (t0 + this.fase) * this.ritmo, h = this.humor, ac = this.a.acessorio, R = Math.random;
+    this.puloT += dt; this.acenoT += dt; this.gestoT += dt; this.piscaT += dt; this.piscadelaT += dt; this.orelhaT += dt;
+    const trab = h === 'trabalhando', livre = h === 'parado' || h === 'feliz';
 
-    /* gesto do objeto: um novelo por vez, no ritmo de cada um */
-    if (!quieto && this.gestos) {
-      this.gestoEm -= dt;
-      if (this.gestoEm <= 0) {
-        if (h === 'parado' && !vezDe) { vezDe = this; this.gestoT = 0; this.gestoEm = 7 + Math.random() * 8; } else this.gestoEm = 1 + Math.random() * 3;
+    /* um gesto por vez, e só de um novelo */
+    this.gesto -= dt;
+    const dura = this.gestoQual === 'objeto' ? this.objeto?.dura ?? 2 : this.gestoQual === 'acena' ? 1.7 : 2.6;
+    if (this.gesto <= 0 && !quieto && !leve) {
+      if (t0 < vez.gesto || !livre || this.acenoT < 2 || this.puloT < 2) this.gesto = 0.5 + R() * 2;
+      else {
+        this.gestoQual = !this.objeto ? 'curioso' : ac === 'gravata' && R() < 0.6 ? 'acena' : 'objeto'; this.gestoT = 0; this.gesto = 8 + R() * 9;
+        vez.gesto = t0 + (this.gestoQual === 'objeto' ? this.objeto!.dura : this.gestoQual === 'acena' ? 1.7 : 2.6) + 0.6;
+        if (this.gestoQual === 'acena') this.acenoT = 0;
       }
-      if (vezDe === this && (this.gestoT > DURA || h !== 'parado')) { vezDe = null; if (h !== 'parado') this.gestoT = 9; }
     }
-    const gk = this.gestoT < DURA ? Math.min(1, Math.sin((this.gestoT / DURA) * Math.PI) * 1.9) : 0;
-    this.gesto = amort(this.gesto, gk, dt, 14); const G = this.gesto, gt = this.gestoT;
+    const gs = this.gestoT, kg = livre && gs < dura ? ss(gs, 0, 0.4) * (1 - ss(gs, dura - 0.45, dura)) : 0, noObjeto = this.gestoQual === 'objeto' ? kg : 0;
+    this.mexe = amort(this.mexe, noObjeto, dt, 16); this.curioso = amort(this.curioso, this.gestoQual === 'curioso' ? kg : 0, dt, 6);
+    const pulo = this.puloT < 1.15, salto = this.puloT > 0.16 && this.puloT < 0.7 ? Math.sin(((this.puloT - 0.16) / 0.54) * Math.PI) * this.puloForte : 0;
+    this.festa = amort(this.festa, pulo && this.puloForte === 1 ? 1 : 0, dt, 12);
+    this.acena = amort(this.acena, this.acenoT < 1.6 ? 1 : 0, dt, 10);
+    this.triste = amort(this.triste, h === 'triste' ? 1 : 0, dt, 5); this.foco = amort(this.foco, trab ? 1 : 0, dt, 7); this.espera = amort(this.espera, h === 'esperando' ? 1 : 0, dt, 5); this.dorme = amort(this.dorme, h === 'dormindo' ? 1 : 0, dt, 3);
 
     /* para onde olha: os olhos chegam primeiro, a cabeça vai atrás */
     this.passeio -= dt;
-    if (this.passeio <= 0) { this.passeio = 0.9 + Math.random() * 2.6; this.passeioAlvo.set((Math.random() - 0.5) * 1.3, (Math.random() - 0.4) * 0.7); }
+    if (this.passeio <= 0) { this.passeio = 1 + R() * 2.8; this.passeioAlvo.set((R() - 0.5) * 1.3, (R() - 0.42) * 0.7); }
     if (quieto) this.alvo.set(0, 0); else this.alvo.copy(mouse ?? this.passeioAlvo);
-    if (h === 'trabalhando' && !emCima) this.alvo.set(quieto ? 0 : Math.sin(t * 1.7) * 0.35, -0.85);
-    if (h === 'esperando' && !mouse) this.alvo.set(0, 0.06);
-    if (h === 'triste') this.alvo.set(this.alvo.x * 0.25, -0.75);
-    if (h === 'dormindo') this.alvo.set(0, -0.6);
-    if (G > 0.2) { if (a.acessorio === 'cracha' || a.acessorio === 'gravata') this.alvo.set(0.05, -1); else if (a.acessorio === 'lupa' && mouse === null) this.alvo.set(0.35, 0); else if (a.acessorio === 'capacete' || a.acessorio === 'bone') this.alvo.set(0.5, 0.75); }
+    if (trab && !perto) this.alvo.set(quieto ? 0.05 : Math.sin(t * 0.9) * 0.28, -0.92);
+    if (h === 'esperando') this.alvo.copy(mouse ?? new THREE.Vector2(0, 0.06));
+    if (h === 'triste') this.alvo.set(this.alvo.x * 0.2 + 0.12 * this.torto, -0.95);
+    if (h === 'dormindo') this.alvo.set(0.1 * this.torto, -0.7);
+    if (noObjeto > 0.3) { if (ac === 'cracha' || ac === 'gravata') this.alvo.set(0.08, -1); else if (ac === 'capacete' || ac === 'bone') this.alvo.set(0.3, 0.75); else if (ac === 'fone') this.alvo.set(0, -0.15); else this.alvo.set(0.12, 0.05); }
+    if (this.acena > 0.4) this.alvo.copy(mouse ?? new THREE.Vector2(0, 0.05));
+    if (this.curioso > 0.2) this.alvo.set(0.55 * this.torto, 0.12);
     this.olhar.set(amort(this.olhar.x, this.alvo.x, dt, 16), amort(this.olhar.y, this.alvo.y, dt, 16));
-    this.cabeca.set(amort(this.cabeca.x, this.alvo.x, dt, 4.5), amort(this.cabeca.y, this.alvo.y, dt, 4.5));
+    this.cabeca.set(amort(this.cabeca.x, this.alvo.x, dt, 4.2), amort(this.cabeca.y, this.alvo.y, dt, 4.2));
 
     /* corpo: respira, amassa como espuma e volta */
-    this.amassaV += (-this.amassa * 170 - this.amassaV * 9) * dm; this.amassa += this.amassaV * dm;
-    const resp = quieto ? 0 : h === 'dormindo' ? Math.sin(t * 1.25) * 2.4 : Math.sin(t * (h === 'triste' ? 1.1 : 1.9)), salto = pula && !quieto ? Math.abs(Math.sin(this.festaT * Math.PI * 1.34)) * this.festa * (this.festaT < 0.75 ? 1 : 0.35) : 0;
-    const digita = h === 'trabalhando' && !quieto ? Math.sin(t * 9) : 0;
-    const danca = a.acessorio === 'fone' ? G * Math.sin(gt * 5.7) : 0;
-    const y = salto * 0.22, sy = 1 + resp * 0.014 + this.amassa * 0.5 + (salto - 0.35) * 0.09 * this.festa - this.baixa * 0.055 + Math.abs(digita) * 0.006, sx = 1 + (1 - sy) * 0.6;
+    const passo = Math.min(dt, 0.04);
+    if (this.puloT - dt < 0.7 && this.puloT >= 0.7) this.amassaV -= 2.4 * this.puloForte;
+    this.amassaV += (-this.amassa * 170 - this.amassaV * 9) * passo; this.amassa += this.amassaV * passo;
+    const resp = quieto ? 0 : lerp(Math.sin(t * 1.85), Math.sin(t * 1.2) * 2.3, this.dorme), musica = ac === 'fone' && !quieto ? Math.sin(t * 1.5) * (0.035 + 0.05 * this.mexe) * (1 - this.triste) * (1 - this.dorme) : 0;
+    const y = salto * 0.22, sy = 1 + resp * 0.014 + this.amassa * 0.5 + salto * 0.05 - this.triste * 0.055 - this.dorme * 0.035 - this.foco * 0.012, sx = 1 + (1 - sy) * 0.6;
+    const ry = this.cabeca.x * 0.24, rz = (quieto ? 0 : Math.sin(t * 0.8) * 0.016) - this.cabeca.x * 0.035 + musica + this.torto * (this.espera * 0.115 + this.curioso * 0.13 + this.dorme * 0.06) - this.acena * 0.05;
     this.corpo.position.y = CHAO + y; this.corpo.scale.set(sx, sy, sx);
-    // Curioso, sem objeto: inclina a cabeça e chega mais perto. Esperando: cabeça de lado, olhando para você.
-    this.inclina = amort(this.inclina, h === 'esperando' ? -0.11 : a.acessorio === 'nenhum' ? -0.13 * G : danca * 0.09, dt, 7);
-    const ry = this.cabeca.x * 0.24;
-    this.corpo.rotation.set(-this.cabeca.y * 0.075 + this.baixa * 0.05 + (a.acessorio === 'nenhum' ? G * 0.07 : 0), ry, (quieto ? 0 : Math.sin(t * 0.8) * 0.018) - this.cabeca.x * 0.035 + this.inclina);
-    if (dt > 0) { const ax = -(ry - this.rotAnt) / dt * 0.16 - danca * 0.1, ay = -(y - this.yAnt) / dt * 0.16; this.rotAnt = ry; this.yAnt = y; this.ventoV.x += ((ax - this.vento.x) * 90 - this.ventoV.x * 9) * dm; this.ventoV.y += ((ay - this.vento.y) * 90 - this.ventoV.y * 9) * dm; this.vento.addScaledVector(this.ventoV, dm).clampScalar(-0.5, 0.5); }
+    this.corpo.rotation.set(-this.cabeca.y * 0.07 + this.triste * 0.06 + this.curioso * 0.05 + this.foco * 0.03, ry, rz);
+    // O pelo e o que está pendurado chegam depois do corpo.
+    if (dt > 0) {
+      const ax = -(ry - this.rotAnt) / dt * 0.16 - (rz - this.rzAnt) / dt * 0.12, ay = -(y - this.yAnt) / dt * 0.16; this.rotAnt = ry; this.yAnt = y;
+      this.balancoV += (-(rz - this.rzAnt) / dt * 9 - this.balanco * 60 - this.balancoV * 5) * passo; this.balanco = THREE.MathUtils.clamp(this.balanco + this.balancoV * passo, -0.4, 0.4); this.rzAnt = rz;
+      this.ventoV.x += ((ax - this.vento.x) * 90 - this.ventoV.x * 9) * passo; this.ventoV.y += ((ay - this.vento.y) * 90 - this.ventoV.y * 9) * passo; this.vento.addScaledVector(this.ventoV, passo).clampScalar(-0.5, 0.5);
+    }
 
     /* rosto */
-    this.proxPisca -= dt; this.piscaT += dt; this.piscadela -= dt;
-    if (this.proxPisca <= 0) { this.piscaT = 0; this.proxPisca = Math.random() < 0.2 ? 0.3 : 2 + Math.random() * 3.6; }
-    if (this.piscadela < -0.5) this.piscadela = 6 + Math.random() * 7;
-    const sono = a.olhos === 'sono' ? 0.24 : 0, riso = Math.max(this.festa, h === 'feliz' ? 0.75 : 0);
-    const alvoAbre = h === 'dormindo' || (!quieto && this.piscaT < 0.12) ? 0 : (h === 'trabalhando' ? 0.7 : h === 'triste' ? 0.7 : emCima ? 1 : 0.9) - sono * (this.festa > 0.4 || emCima ? 0.3 : 1);
-    this.abre = amort(this.abre, alvoAbre, dt, alvoAbre === 0 ? 44 : 20);
-    const pupila = 1 + 0.16 * this.festa + (emCima ? 0.08 : 0) + (a.olhos === 'brilho' ? 0.2 : 0), sob = { nenhuma: 0, fina: -0.1, grossa: 0.05, doce: -0.22, brava: 0.42 }[a.sobrancelha];
+    this.pisca -= dt; this.piscadela -= dt;
+    if (this.pisca <= 0) { if (pulo || t0 < vez.pisca) this.pisca = 0.12 + R() * 0.3; else { this.piscaT = 0; vez.pisca = t0 + 0.28; this.pisca = R() < 0.18 ? 0.3 : 2.2 + R() * 3.8; } }
+    if (this.piscadela <= 0) { this.piscadelaT = 0; this.piscadela = 5 + R() * 6; }
+    const sono = this.a.olhos === 'sono', base = sono ? 0.64 : 0.97, alegre = Math.max(this.festa, this.acena * 0.5);
+    const aberto = h === 'dormindo' || (!quieto && this.piscaT < 0.12) ? 0 : lerp(base, sono ? 0.72 : 0.99, Math.max(alegre, perto ? 0.7 : 0, this.curioso)) - this.triste * (sono ? 0.12 : 0.26) - this.foco * (sono ? 0.06 : 0.16) + this.espera * 0.05 + (sono ? noObjeto * (ac === 'fone' ? -0.7 : 0.12) : 0);
+    const pupila = (this.a.olhos === 'brilho' ? 1.24 : 1) * (1 + 0.14 * this.festa + (perto ? 0.07 : 0) + 0.06 * this.espera + 0.08 * this.curioso);
+    // O canto da pálpebra acompanha a sobrancelha: o doce cai para fora, o bravo cai para dentro.
+    const jeito = { nenhuma: -0.09, doce: -0.13, brava: 0.12, grossa: 0 }[this.a.sobrancelha];
     for (const o of this.olhos) {
-      // Piscadinha: um olho só, de vez em quando. Parado (miniatura), ele fica piscando: é a marca dele.
-      const pisca = a.olhos === 'piscando' && o.lado > 0 && (quieto || this.piscadela < 0);
+      const fecha = this.a.olhos === 'piscando' && o.lado === 1 && (quieto || this.piscadelaT < 0.75) && !pulo;
+      o.abre = amort(o.abre, fecha ? 0 : aberto, dt, aberto === 0 ? 44 : 20);
+      // Na piscadela o olho murcha um pouco, senão vira uma bola de pelo.
+      const murcha = fecha || (this.a.olhos === 'piscando' && o.lado === 1) ? 1 - Math.min(1, o.abre / 0.9) : 0, r = R_OLHO * (this.a.olhos === 'brilho' ? 1.07 : 1) * (ac === 'lupa' && o.lado === 1 ? 1 + 0.2 * this.mexe : 1);
+      o.raiz.scale.set(r, r * (1 - 0.18 * murcha), r * (1 - 0.5 * murcha)); o.risco.visible = o.abre < 0.16;
       o.mira.rotation.set(-this.olhar.y * 0.4, this.olhar.x * 0.48 - o.lado * 0.05, 0);
-      o.pup.scale.set(1.022 * pupila, 1.022 * pupila, 1.022 + (pupila - 1) * 0.12);
-      o.cima.rotation.x = lerp(1.15, -0.92, pisca ? 0.02 : this.abre);
-      // Triste: a pálpebra cai para o lado de fora (reta, pareceria brava).
-      o.cima.rotation.z = -o.lado * 0.42 * this.baixa;
-      o.baixo.rotation.set(lerp(1.02, 0.6, Math.max(riso, pisca ? 0.8 : 0)), 0, Math.PI);
-      if (o.sobr) { o.sobr.position.set(o.lado * 0.08, (a.acessorio === 'oculos' ? 1.52 : 1.24) + this.festa * 0.2 + (emCima ? 0.08 : 0) - (h === 'trabalhando' ? 0.07 : 0), 0.62 + Math.max(0, this.comp - 0.15) * 3.2); o.sobr.rotation.set(-0.2, o.lado * 0.25, o.lado * (sob + (h === 'triste' ? -0.42 : h === 'trabalhando' ? 0.12 : 0) - this.festa * 0.1)); }
-      // Pela lupa, o olho fica maior.
-      if (a.acessorio === 'lupa' && o.lado > 0) o.raiz.scale.setScalar(R_OLHO * (a.olhos === 'brilho' ? 1.08 : 1) * (1 + 0.24 * G));
-    }
-    const alvoRiso = h === 'triste' ? -0.75 : h === 'dormindo' ? 0.35 : h === 'feliz' ? 1.25 : h === 'trabalhando' ? 0.4 : h === 'esperando' ? 0.55 : 0.8, ant = this.sorriso;
-    this.sorriso = amort(this.sorriso, alvoRiso, dt, 12);
-    if (Math.abs(ant - this.sorriso) > 0.002) { this.boca.geometry.dispose(); this.boca.geometry = fioBoca(this.sorriso); }
-    const aberta = Math.max(this.festa, this.aceno * 0.8); this.bocaAberta.scale.setScalar(Math.max(0.001, ss(aberta, 0.2, 0.9))); this.bocaAberta.visible = aberta > 0.2; this.boca.visible = !this.bocaAberta.visible;
-    if (this.bicoBaixo) this.bicoBaixo.rotation.x = 0.04 + aberta * 0.4 + (h === 'esperando' ? 0.1 : 0) + (h === 'triste' ? -0.03 : 0);
-    for (const [i, o] of this.orelhas.entries()) { o.rotation.x = (a.bicho === 'gato' ? 0.1 : 0) - this.vento.y * 0.5 - this.baixa * 0.2 + (quieto ? 0 : Math.max(0, Math.sin(t * 0.63 + i * 1.7) - 0.93) * Math.sin(t * 22) * 2.2); }
-
-    /* braços */
-    for (const [i, b] of this.bracos.entries()) {
-      const alvo = MAOS.repouso.clone(), dir = i === 1; if (this.ombroX < 0.7) alvo.x *= 0.94;
-      if (h === 'trabalhando') { alvo.copy(MAOS.digita); alvo.y += (dir ? digita : -digita) * 0.045; }
-      if (dir && a.acessorio === 'lupa') alvo.copy(MAOS.lupa);
-      alvo.lerp(MAOS.triste, this.baixa * (dir && a.acessorio === 'lupa' ? 0.4 : 1));
-      if (dir && G > 0.001) {
-        const p = (a.acessorio === 'lupa' ? MAOS.espia : MAOS[a.acessorio]).clone();
-        if (a.acessorio === 'capacete') { const k = Math.max(0, Math.sin(gt * 13)); p.y += k * 0.12; p.x += k * 0.1; }
-        if (a.acessorio === 'cracha') p.y += Math.sin(gt * 6) * 0.04;
-        if (a.acessorio === 'oculos' || a.acessorio === 'bone') p.y += Math.max(0, Math.sin(gt * 7)) * 0.05;
-        if (a.acessorio === 'fone') p.x = this.ombroX * 0.4 + this.sup(V(1, 0.3, 0)).x * 0.62;
-        alvo.lerp(p, G);
+      o.pup.scale.set(1.022 * pupila, 1.022 * pupila, 1.022);
+      // Pálpebra: para trás (aberta) até cobrir a frente (fechada). A de baixo sobe quando ri.
+      o.cima.rotation.set(lerp(1.15, -0.92, o.abre), 0, o.lado * (jeito * (1 - this.triste) - this.triste * 0.4));
+      o.baixo.rotation.set(lerp(1.02, 0.62, Math.max(this.festa, this.acena * 0.5, fecha ? 0.9 : 0, sono ? 0.25 : 0)), 0, Math.PI);
+      if (o.sobr) {
+        const s = this.a.sobrancelha, gira = s === 'brava' ? 0.34 : s === 'doce' ? -0.24 : -0.08, sobe = s === 'brava' ? -0.12 : s === 'doce' ? 0.05 : 0;
+        o.sobr.position.set(o.lado * 0.08, 1.25 + (ac === 'oculos' ? 0.24 : 0) + sobe + alegre * 0.2 + this.curioso * (o.lado === this.torto ? 0.24 : 0.04) + this.triste * 0.02 - this.foco * 0.08 + (perto ? 0.06 : 0) + noObjeto * 0.05, 0.62);
+        o.sobr.rotation.set(-0.2, o.lado * 0.25, o.lado * (gira * (1 - this.triste) - this.triste * 0.42 + this.foco * 0.16 - alegre * 0.1));
       }
-      // A gravata é de quem acena: ela arruma e dá oi.
-      if (dir) { alvo.lerp(MAOS.acena, this.aceno); alvo.y += this.aceno * 0.05; alvo.x += this.aceno * Math.sin(t0 * 14) * 0.13; }
-      alvo.lerp(MAOS.festa, this.festa * (quieto ? 0 : 1)); if (dir && a.acessorio === 'lupa') alvo.x -= 0.26 * this.festa; alvo.y += this.festa * (Math.sin(this.festaT * 17 + i) * 0.09 + y);
-      alvo.x *= b.lado; b.mao.lerp(alvo, 1 - Math.exp(-dt * 15));
-      const o = b.ombro.clone(); o.y += y + (sy - 1) * 0.8 - this.baixa * 0.05; o.x *= sx; o.applyAxisAngle(CIMA, ry * 0.7);
-      const d = b.mao.clone().sub(o), c = d.length(); b.g.position.copy(o); b.g.quaternion.setFromUnitVectors(BAIXO, d.normalize()); b.g.scale.set(1, c / 0.7, 1);
     }
-    for (const [i, g] of this.pes.entries()) { const l = i ? 1 : -1; g.position.y = CHAO + 0.235 + y * 0.8; g.rotation.z = l * (-0.2 - this.festa * 0.2) + (quieto ? 0 : Math.max(0, Math.sin(t * 0.7 + i * 2.2) - 0.86) * Math.sin(t * 11) * 0.9) + danca * 0.12; g.rotation.x = -0.16 - this.festa * 0.25 - (danca !== 0 && i ? Math.abs(danca) * 0.2 : 0); }
-
-    /* objeto */
-    const o = this.objeto;
-    if (o && a.acessorio === 'lupa') { const m = this.bracos[1].mao; o.position.set(m.x + 0.02, m.y + 0.06, m.z + 0.19); o.rotation.set(-0.08, -0.12 - G * 0.1, lerp(-0.42, 0.12, G) + this.festa * 0.4); }
-    else if (o) {
-      const bate = a.acessorio === 'capacete' ? Math.max(0, -Math.sin(gt * 13)) * G : 0, ajeita = a.acessorio === 'oculos' || a.acessorio === 'bone' ? G * Math.max(0, Math.sin(gt * 7)) : 0;
-      const solto = a.acessorio === 'cracha' || a.acessorio === 'gravata' ? this.vento.x * 0.5 + G * Math.sin(gt * 6) * 0.06 : 0;
-      o.position.set(this.objBase.x, this.objBase.y - bate * 0.025 + ajeita * 0.03 + (a.acessorio === 'capacete' || a.acessorio === 'bone' ? salto * 0.05 : 0) - (a.acessorio === 'oculos' ? this.baixa * 0.03 : 0), this.objBase.z);
-      o.rotation.set(this.objGiro.x + bate * 0.02 + (a.acessorio === 'cracha' ? -G * 0.25 : 0), this.objGiro.y, this.objGiro.z + solto);
+    const serio = { nenhuma: 0.75, doce: 0.8, brava: 0.3, grossa: 0.55 }[this.a.sobrancelha], riso = h === 'triste' ? -0.75 : h === 'dormindo' ? 0.35 : trab ? serio * 0.5 : h === 'feliz' ? 1.15 : serio;
+    this.sorriso = amort(this.sorriso, Math.max(riso, this.acena > 0.3 ? 1.1 : -9), dt, 12);
+    const abreBoca = this.festa > 0.2;
+    if (this.bicoBaixo) this.bicoBaixo.rotation.x = Math.max(this.festa, this.acena * 0.55) * 0.42;
+    else {
+      const q = Math.round(this.sorriso * 20) / 20; if (q !== this.sorrisoFeito) { this.sorrisoFeito = q; this.boca.geometry = fioBoca(this.a.bicho, q); }
+      this.bocaAberta.scale.setScalar(Math.max(0.001, ss(this.festa, 0.2, 0.9)) * (this.a.bicho === 'novelo' ? 1 : 0.8)); this.bocaAberta.visible = abreBoca; this.boca.visible = !abreBoca;
     }
 
-    /* sombras de contato no pelo (coordenadas do corpo) */
+    /* orelhas: caem na tristeza e dão uma mexidinha de vez em quando */
+    this.orelhaProx -= dt; if (this.orelhaProx <= 0) { this.orelhaProx = 4 + R() * 8; this.orelhaT = 0; this.orelhaLado = R() < 0.5 ? -1 : 1; }
+    const gato = this.a.bicho === 'gato';
+    for (const o of this.orelhas) {
+      const treme = !quieto && o.lado === this.orelhaLado && this.orelhaT < 0.45 ? Math.sin(this.orelhaT * 28) * Math.exp(-this.orelhaT * 6) * 0.2 : 0;
+      o.g.rotation.set((gato ? -0.05 : -0.08) - this.triste * 0.12 + this.vento.y * 0.3, o.lado * 0.2, o.lado * (-(gato ? 0.3 : 0.5) - this.triste * (gato ? 0.5 : 0.22) - this.dorme * (gato ? 0.28 : 0.12) + this.foco * 0.05 + this.festa * 0.06) + treme + this.balanco * 0.12);
+    }
+
+    /* braços e pés */
+    this.objeto?.mexer(this.mexe, gs, this.balanco);
     this.corpo.updateMatrixWorld();
+    const lupa = this.objeto?.naMao ? this.objeto : null;
+    for (const [i, b] of this.bracos.entries()) {
+      const M = this.maos, direita = b.lado === 1, alvo = M.descansa.clone();
+      if (this.espera > 0.01) alvo.lerp(M.junta, this.espera);
+      if (this.foco > 0.01) { const r = quieto ? 0 : ss(Math.sin(t * 0.85), -0.45, 0.05); alvo.lerp(M.trabalha, this.foco * (lupa && direita ? 0.35 : 1)); alvo.y += this.foco * Math.sin(t * 8.5 + i * Math.PI) * 0.05 * r; alvo.x += this.foco * Math.sin(t * 4.2 + i * 2) * 0.02 * r; }
+      if (this.triste > 0.01) alvo.lerp(M.caida, this.triste);
+      if (lupa && direita) alvo.add(V(0.24 * (1 - this.foco * 0.5), 0.2 * (1 - this.triste), 0));
+      if (this.mexe > 0.01 && this.objeto && (direita || this.objeto.esquerda)) { const p = (direita ? this.objeto.direita : this.objeto.esquerda!).clone(); p.y -= CHAO; this.corpo.localToWorld(p); p.x *= b.lado; if (ac === 'capacete') p.y += Math.max(0, Math.sin(gs * 13)) * 0.09 * this.mexe; alvo.lerp(p, this.mexe); }
+      if (this.acena > 0.01 && direita) { alvo.lerp(M.acena, this.acena); alvo.x += Math.sin(this.acenoT * 12.5) * 0.12 * this.acena; }
+      if (this.festa > 0.01) { alvo.lerp(M.festa, this.festa); alvo.y += this.festa * (Math.sin(this.puloT * 17 + i) * 0.07 + y); if (lupa && direita) alvo.x -= 0.24 * this.festa; }
+      alvo.x *= b.lado;
+      b.mao.lerp(alvo, 1 - Math.exp(-dt * (this.foco > 0.5 ? 22 : 13)));
+      const o = b.ombro.clone(); o.y += y + (sy - 1) * 0.8 - this.triste * 0.075; o.x *= sx; o.applyAxisAngle(EIXO_Y, ry * 0.7);
+      const d = b.mao.clone().sub(o), comp = d.length();
+      b.g.position.copy(o); b.g.quaternion.setFromUnitVectors(BAIXO, d.normalize()); b.g.scale.set(1, comp / 0.7, 1);
+      // Com o braço para cima a lupa vira para dentro, para caber no quadro.
+      if (lupa && direita) { lupa.grupo.position.copy(b.mao).add(V(0, 0.03, 0.13)); lupa.grupo.rotation.z = lerp(lupa.grupo.rotation.z, 0.42, Math.max(this.festa, this.acena)); }
+    }
+    for (const [i, p] of this.pes.entries()) {
+      const l = i ? 1 : -1; p.g.position.y = CHAO + 0.235 + y * 0.8;
+      p.g.rotation.z = l * (-0.2 - this.festa * 0.2 + this.triste * 0.1) + (quieto || leve ? 0 : Math.max(0, Math.sin(t * 0.7 + i * 2.2) - 0.86) * Math.sin(t * 11) * 0.9) + (ac === 'fone' && i && !quieto ? Math.max(0, Math.sin(t * 3)) * -0.09 : 0);
+      p.g.rotation.x = -0.16 - this.festa * 0.25;
+    }
+
+    /* sombras no pelo da barriga (coordenadas do corpo) */
     const poe = (k: number, x: number, yy: number, z: number, raio: number) => { const p = this.corpo.worldToLocal(V(x, yy, z)); this.tapa[k].set(p.x, p.y + CHAO, p.z, raio); };
-    for (const [i, b] of this.bracos.entries()) poe(i, lerp(b.g.position.x, b.mao.x, 0.55), lerp(b.g.position.y, b.mao.y, 0.55) - 0.05, lerp(b.g.position.z, b.mao.z, 0.55), 0.27);
-    for (const [i, g] of this.pes.entries()) poe(2 + i, g.position.x, g.position.y, g.position.z - 0.05, 0.34);
-    if (o && (a.acessorio === 'cracha' || a.acessorio === 'gravata')) this.tapa[4].set(this.objBase.x, this.objBase.y - (a.acessorio === 'gravata' ? 0.26 : 0.03), this.objBase.z - 0.06, 0.26);
-    this.sombra.scale.set(1.5 - y * 0.8, 0.95 - y * 0.5, 1); (this.sombra.material as THREE.MeshBasicMaterial).opacity = 1 - y * 1.6;
+    for (const k of [0, 1]) { const s = this.objeto?.sombra?.[k]; if (s) this.tapa[k].set(s.p.x, s.p.y, s.p.z, s.r); }
+    for (const [i, b] of this.bracos.entries()) poe(2 + i, lerp(b.g.position.x, b.mao.x, 0.55), lerp(b.g.position.y, b.mao.y, 0.55) - 0.05, lerp(b.g.position.z, b.mao.z, 0.55), 0.27);
+    for (const [i, { g }] of this.pes.entries()) poe(4 + i, g.position.x, g.position.y, g.position.z - 0.05, 0.34);
+    this.sombra.scale.set(1.5 - y * 0.8, 0.95 - y * 0.5, 1); this.claro = 1 - y * 1.6;
   }
-
-  dispose() { if (vezDe === this) vezDe = null; this.boca.geometry.dispose(); for (const d of this.lixo) d.dispose(); }
+  dispose() { for (const d of this.lixo) d.dispose(); this.lixo = []; }
 }
-const V2ZERO = new THREE.Vector2();
 
-/* ---------- Palco único: um WebGL para todos os novelos da tela ---------- */
-type Vista = { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; p: Pelucia; px: number; visivel: boolean; perto: boolean; vez: number; quieto: boolean };
-let luz: THREE.Texture;
-const MAX = 640;
-let renderer: THREE.WebGLRenderer | null | undefined;
-const vistas = new Set<Vista>();
-let raf = 0, ultimo = 0, folga = 0, pesado = 0, qual = 1, lentos = 0, travou = 0;
-const mouse = { x: 0, y: 0, at: -1e9 };
-const calmo = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-let io: IntersectionObserver | null = null;
+/* ---------- Os novelos da tela (o palco é o de pelo.ts) ---------- */
+type Vista = { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; a: Avatar; tam: number; px: number; mov: Movimento; p: Pelucia | null; humor: HumorPelucia; visivel: boolean; feito: boolean; prox: number; ult: number };
+const vistas = new Set<Vista>(), desligados = new Set<() => void>();
+let raf = 0, ultimo = 0, custo = 0, pior = 0, quadros = 0, qual = 1, folga = 1, cansado = false, rolou = -1e9, leva = 0, rajada = 0, rajadaEm = -1e9;
+/** Ninguém se mexe: a pessoa pediu menos movimento, ou o computador não dá conta nem com o pelo mais leve. */
+const imoveis = () => cansado || calmo();
+const repousar = () => { for (const v of vistas) if (v.mov !== 'parado') v.feito = false; };
+const io = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((es) => { for (const e of es) for (const v of vistas) if (v.cv === e.target) v.visivel = e.isIntersecting; acordar(); });
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) acordar(); });
+  addEventListener('scroll', () => { rolou = performance.now(); }, { capture: true, passive: true });
+}
 
 /**
  * Se a placa de vídeo falhar (erro ao desenhar ou contexto perdido, comum em alguns Windows), o 3D desliga
  * para o app inteiro e cada avatar troca para o desenho em SVG. Nunca deixa a tela em branco.
  */
-const desligados = new Set<() => void>();
 export function aoDesligar(f: () => void) { desligados.add(f); return () => { desligados.delete(f); }; }
-function desligar(e?: unknown) {
-  if (renderer === null) return;
+quandoDesligar((e) => {
   if (e) console.warn('Pelúcia 3D desligada, usando o desenho simples:', e);
-  try { renderer?.dispose(); } catch { /* */ }
-  renderer = null;
-  if (raf) { cancelAnimationFrame(raf); raf = 0; }
-  for (const v of vistas) { try { v.p.dispose(); } catch { /* */ } }
+  if (raf) cancelAnimationFrame(raf); raf = 0;
+  for (const v of vistas) { try { v.p?.dispose(); } catch { /* a placa já caiu */ } }
   vistas.clear();
-  for (const f of formas.values()) f.g.dispose(); formas.clear(); comum?.dispose(); comum = null; vezDe = null;
-  for (const f of [...desligados]) { try { f(); } catch { /* */ } }
-}
-
-function palco(): THREE.WebGLRenderer | null {
-  if (renderer !== undefined) return renderer;
-  try {
-    const cv = document.createElement('canvas');
-    const r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, premultipliedAlpha: true });
-    r.setPixelRatio(1); r.setSize(MAX, MAX, false); r.setClearColor(0x000000, 0);
-    r.outputColorSpace = THREE.SRGBColorSpace;
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); desligar('contexto do WebGL perdido'); });
-    // Primeiro desenho de teste: placa que aceita criar o contexto mas falha ao desenhar cai aqui.
-    r.render(new THREE.Scene(), new THREE.PerspectiveCamera());
-    luz = estudio(r);
-    renderer = r;
-    addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.at = performance.now(); }, { passive: true });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) acordar(); });
-  } catch { renderer = null; }
-  return renderer;
-}
-
+  for (const f of [...desligados]) { try { f(); } catch { /* um avatar não derruba os outros */ } }
+});
+/** Ligou ou desligou "reduzir movimento": todos voltam para a pose parada, e só depois seguem (ou não) se mexendo. */
+quandoMudarCalma(() => { repousar(); acordar(); });
 /** Há WebGL? Sem ele o app usa o novelo desenhado em SVG. */
-export const temPelucia = () => palco() !== null;
+export const temPelucia = () => abrirPalco() !== null;
 
-function desenhar(v: Vista) {
-  const r = renderer!;
-  // Desenha maior e reduz ao copiar: o pelo fica macio, sem chuvisco, até nos avatares pequenos.
-  const px = Math.min(MAX, Math.round(v.px * (v.px > 320 || qual < 0.6 ? 1 : v.px >= 150 ? 1.5 : 2)));
-  r.setViewport(0, 0, px, px); r.setScissor(0, 0, px, px); r.setScissorTest(true);
-  r.clear();
-  r.render(v.p.cena, v.p.cam);
-  v.g.clearRect(0, 0, v.cv.width, v.cv.height);
-  v.g.imageSmoothingQuality = 'high';
-  v.g.drawImage(r.domElement, 0, MAX - px, px, px, 0, 0, v.cv.width, v.cv.height);
+/** Desenha maior e reduz ao copiar: o pelo fica macio, sem chuvisco, até nos avatares pequenos. */
+const quadroDe = (v: Vista) => ({ cena: v.p!.cena, cam: v.p!.cam, g: v.g, px: Math.min(MAX_PALCO, Math.round(v.px * (qual < 0.7 ? 1 : v.px / v.tam >= 1.5 ? 1.4 : 2))) });
+/**
+ * Sem placa de vídeo, desenhar um só já leva centenas de ms, e doze se mexendo prendem a página por segundos. Dá para
+ * saber antes de começar: se nem o mais rápido dos primeiros desenhos ficou abaixo de 120 ms, todos já nascem parados.
+ */
+let aquecido = false, medidos = 0, menor = Infinity;
+function medirPrimeiro(ms: number) {
+  if (!aquecido) { aquecido = true; return; } // o primeiro de todos também prepara a placa: não serve de medida
+  medidos++; menor = Math.min(menor, ms); if (medidos >= 2 && menor > 120) cansado = true;
 }
-
-const t0 = performance.now();
+/** Primeiro quadro, na pose parada. A miniatura fica nele e já devolve o que usou. */
+function primeiro(v: Vista) {
+  const p = v.p ??= new Pelucia(v.a, abrirPalco()!.env, v.tam);
+  p.humor = v.humor; p.qualidade(qual); p.pousa(); const ini = performance.now(); desenharQuadros([quadroDe(v)]); v.feito = true; if (v.mov !== 'parado') medirPrimeiro(performance.now() - ini);
+  if (v.mov === 'parado') { p.dispose(); v.p = null; }
+}
 function quadro(agora: number) {
-  // Movimento reduzido: o quadro parado já foi desenhado; nada de animar (nem pegar uma piscadela no meio).
-  if (calmo()) { raf = 0; return; }
-  // Ninguém à vista (ou só retratos parados): não roda à toa. Quem aparece acorda a animação.
-  raf = !document.hidden && [...vistas].some((v) => v.visivel && !v.quieto) ? requestAnimationFrame(quadro) : 0;
-  if (raf && agora - ultimo < 30 + folga) return;
-  const dt = Math.min(0.1, (agora - ultimo) / 1000);
-  ultimo = agora;
-  const t = (agora - t0) / 1000;
-  const recente = agora - mouse.at < 4000;
-  const ini = performance.now();
-  for (const v of vistas) {
-    if (!v.visivel || v.quieto) continue;
-    // Os pequenos desenham quadro sim, quadro não (o mouse em cima acorda na hora).
-    v.vez++;
-    if (v.px < 130 && !v.perto && v.vez % 2) continue;
-    const passo = v.px < 130 && !v.perto ? dt * 2 : dt;
-    let alvo: THREE.Vector2 | null = null;
-    const b = v.cv.getBoundingClientRect();
-    const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
-    if (recente) {
-      const esc = Math.max(180, Math.min(innerWidth, innerHeight) * 0.5);
-      alvo = new THREE.Vector2(Math.max(-1, Math.min(1, (mouse.x - cx) / esc)), Math.max(-1, Math.min(1, (cy - mouse.y) / esc)));
+  raf = 0;
+  if (document.hidden) return;
+  const parados = imoveis(), real = agora - ultimo; ultimo = agora;
+  let falta = false, vivos = false;
+  try {
+    // Os que acabaram de entrar na tela: primeiro os visíveis, alguns por quadro, para a página não travar.
+    const fila = [...vistas].filter((v) => !v.feito).sort((a, b) => +b.visivel - +a.visivel), ini = performance.now();
+    for (const v of fila) { if (performance.now() - ini > 10) { falta = true; break; } primeiro(v); }
+    // Só começam a se mexer quando todos já apareceram. Se desenhar pesa, a página rola primeiro e eles esperam.
+    const muitos = [...vistas].filter((v) => v.visivel && v.mov !== 'parado').length > 6;
+    const agoraMesmo: Vista[] = [], rolando = agora - rolou < 140 && (qual < 1 || folga > 1 || leva > 24);
+    if (!parados && !falta) for (const v of vistas) {
+      if (!v.visivel || !v.feito || v.mov === 'parado') continue;
+      vivos = true;
+      if (agora < v.prox || rolando) continue;
+      const cada = (v.tam >= 120 ? 15 : v.mov === 'leve' ? 48 : muitos ? 40 : 31) * folga; v.prox = Math.max(v.prox + cada, agora + cada * 0.5);
+      const dt = Math.min(0.4, (agora - v.ult) / 1000); v.ult = agora;
+      let m: THREE.Vector2 | null = null, perto = false;
+      if (agora - mouse.at < 3500) {
+        const b = v.cv.getBoundingClientRect(), k = Math.max(200, innerHeight * 0.45), lim = (n: number) => Math.max(-1, Math.min(1, n));
+        m = new THREE.Vector2(lim((mouse.x - b.left - b.width / 2) / k), lim((b.top + b.height * 0.4 - mouse.y) / k)); perto = mouse.x >= b.left && mouse.x <= b.right && mouse.y >= b.top && mouse.y <= b.bottom;
+      }
+      v.p!.passo(agora / 1000, dt, m, perto, false, v.mov === 'leve'); agoraMesmo.push(v);
     }
-    v.perto = recente && Math.abs(mouse.x - cx) < b.width / 2 && Math.abs(mouse.y - cy) < b.height / 2;
-    try { v.p.passo(t, Math.min(0.1, passo), alvo, v.perto); desenhar(v); } catch (e) { desligar(e); return; }
+    if (agoraMesmo.length) { const i = performance.now(); desenharQuadros(agoraMesmo.map(quadroDe)); leva = performance.now() - i; }
+  } catch (e) { desligarPalco(e); return; }
+  if (!vistas.size || !(falta || vivos)) { custo = pior = quadros = 0; return; }
+  raf = requestAnimationFrame(quadro);
+  // Mede o ritmo de verdade; se passar de 26 ms por quadro, tira cascas de pelo, depois desenha menos vezes. Sem placa de vídeo, todos descansam.
+  if (falta) return;
+  // O pior quadro não conta: pode ser só a máquina voltando de uma pausa.
+  custo += real; pior = Math.max(pior, real); quadros++;
+  if (quadros < 40 && custo - pior < 1600) return;
+  const med = (custo - pior) / (quadros - 1); custo = pior = quadros = 0;
+  if (med > 26) {
+    if (med > 400 || (med > 160 && qual <= 0.45)) { cansado = true; repousar(); }
+    else if (qual > 0.45) { qual = Math.max(0.45, qual - (med > 80 ? 0.55 : 0.2)); for (const v of vistas) v.p?.qualidade(qual); }
+    else folga = Math.min(12, folga * 1.6);
   }
-  // Computador lento: primeiro tira camadas de pelo, depois desenha menos vezes. Nunca trava o app.
-  const custo = performance.now() - ini;
-  // Três quadros seguidos acima de 200 ms: vai direto ao mínimo. Um engasgo solto (outro programa abrindo) não conta.
-  travou = custo > 200 ? travou + 1 : 0;
-  pesado = custo > 14 ? pesado + 1 : Math.max(0, pesado - 1);
-  if ((pesado > 12 || travou >= 3) && qual > 0.45) { pesado = 0; qual = travou >= 3 ? 0.45 : Math.max(0.45, qual - 0.2); for (const v of vistas) v.p.qualidade(qual); }
-  folga = custo > 24 ? Math.min(170, custo * 2) : Math.max(0, folga - 4);
-  // Cinco quadros seguidos acima de 350 ms já com poucas camadas: não há placa de vídeo. Fica o desenho simples.
-  lentos = custo > 350 && qual <= 0.45 ? lentos + 1 : 0;
-  if (lentos > 5) desligar('computador sem placa de vídeo');
+  else if (med < 19 && folga > 1) folga = Math.max(1, folga / 1.3);
 }
-function acordar() { if (!raf && vistas.size) raf = requestAnimationFrame(quadro); }
+function acordar() { if (!raf && vistas.size) { ultimo = performance.now(); raf = requestAnimationFrame(quadro); } }
 
 /** Liga um <canvas> a um novelo. Devolve quem troca o humor e quem solta (ou null sem WebGL). */
 export function montarPelucia(cv: HTMLCanvasElement, a: Avatar, tam: number, humor: HumorPelucia, quieto = false) {
-  if (!palco()) return null;
-  const dpr = Math.min(2, devicePixelRatio || 1);
-  const px = Math.round(tam * dpr);
-  cv.width = px; cv.height = px;
   const g = cv.getContext('2d');
-  if (!g) return null;
-  let p: Pelucia;
-  try { p = new Pelucia(a, tam, luz); p.qualidade(qual); } catch (e) { desligar(e); return null; }
-  p.mudaHumor(humor);
-  const v: Vista = { cv, g, p, px, visivel: true, perto: false, vez: 0, quieto };
-  io ??= new IntersectionObserver((es) => { for (const e of es) for (const x of vistas) if (x.cv === e.target) { x.visivel = e.isIntersecting; if (x.visivel) acordar(); else x.p.passaVez(); } });
-  io.observe(cv);
-  vistas.add(v);
-  const parado = () => { try { p.pousa(); desenhar(v); } catch (e) { desligar(e); } };
-  parado();
-  if (humor === 'feliz' && !quieto && !calmo()) p.festaDeNovo();
-  if (renderer === null) return null;
+  if (!g || !abrirPalco()) return null;
+  const px = Math.round(tam * Math.min(2, devicePixelRatio || 1)), agora = performance.now();
+  if (cv.width !== px || cv.height !== px) cv.width = cv.height = px;
+  const v: Vista = { cv, g, a, tam, px, mov: movimentoDe(tam, quieto), p: null, humor, visivel: true, feito: false, prox: agora + Math.random() * 60, ult: agora };
+  vistas.add(v); io?.observe(cv);
+  // Poucos: aparecem na hora. Muitos de uma vez: os primeiros na hora e o resto nos quadros seguintes.
+  if (agora - rajadaEm > 60) { rajada = 0; rajadaEm = agora; }
+  if (rajada < 45) { try { primeiro(v); } catch (e) { desligarPalco(e); return null; } const fim = performance.now(); rajada += fim - agora; rajadaEm = fim; }
   acordar();
   return {
-    humor(h: HumorPelucia) { if (renderer && p.humor !== h) { p.mudaHumor(h); if (calmo() || quieto) parado(); else acordar(); } },
+    humor(h: HumorPelucia) {
+      if (v.humor === h || !vistas.has(v)) return;
+      v.humor = h;
+      if (v.mov === 'parado' || imoveis()) v.feito = false; else v.p?.muda(h);
+      acordar();
+    },
     /** O mouse chegou: ele nota você, dá um pulinho e acena. */
-    oi() { if (quieto || calmo()) return; p.oi(); acordar(); },
-    /** Adianta a animação e desenha só o último quadro (testes e prints). */
-    avanca(ms: number, gesto?: 'objeto' | 'festa' | 'aceno') { if (gesto === 'objeto') p.gesticula(); if (gesto === 'festa') p.festaDeNovo(); if (gesto === 'aceno') p.oi(); for (let i = 0; i < ms; i += 20) p.passo(1 + i / 1000, 0.02, null, false); desenhar(v); },
-    soltar() { vistas.delete(v); io?.unobserve(cv); p.dispose(); },
+    oi() { if (v.mov === 'parado' || imoveis()) return; v.p?.oi(v.mov === 'completo'); v.prox = 0; acordar(); },
+    soltar() { vistas.delete(v); io?.unobserve(cv); v.p?.dispose(); v.p = null; if (!vistas.size) { cansado = false; medidos = 0; menor = Infinity; } },
   };
 }

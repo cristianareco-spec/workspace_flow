@@ -21,7 +21,8 @@ const { CHAT_SYSTEM } = require('./tools.cjs');
 const { ferramentasDoNovelo, sistemaNovelo } = require('./tools-novelo.cjs');
 const { medidor } = require('./gasto.cjs');
 const { leitor } = require('./leitura.cjs');
-const { acharPrograma, envComPath, definirEscolhidos } = require('./caminhos.cjs');
+const { acharPrograma, envComPath, definirEscolhidos, lancar: launch } = require('./caminhos.cjs');
+const { comoInstalar, POR_ID } = require('./programas.cjs');
 
 const WIN = process.platform === 'win32';
 const HOME = os.homedir();
@@ -36,12 +37,14 @@ function claudeLogado() {
   return false;
 }
 /**
- * Pergunta ao programa se está logado (só argumentos fixos). Devolve true, false ou null (não deu para saber:
- * versão sem o comando, tempo esgotado). Se a resposta é JSON com loggedIn (claude auth status), vale ela.
- * 0.40.1: o arquivo de configuração do Claude guarda a conta mesmo com a sessão vencida; por isso a pergunta
+ * O programa está com a conta aberta? Quem responde é ele mesmo, com a pergunta da primeira abertura
+ * (electron/programas.cjs), para as duas telas nunca discordarem. Devolve true, false ou null (não deu para saber:
+ * versão sem o comando, tempo esgotado), e aí vale o arquivo.
+ * 0.40.1: o arquivo de configuração do Claude guarda a conta mesmo com a sessão vencida; por isso, nele, a pergunta
  * vem antes do arquivo. A resposta fica guardada por 5 minutos (não abre o programa a cada minuto).
  */
 const respostasLogin = new Map();
+/** O que o texto do programa diz, quando a resposta não vem no formato de sempre. */
 const lerLogin = (err, out) => {
   const t = String(out || '');
   try { const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (typeof j.loggedIn === 'boolean') return j.loggedIn; } catch { /* não é JSON */ }
@@ -49,14 +52,24 @@ const lerLogin = (err, out) => {
   if (err) return /unknown|unrecognized|não reconhecido|invalid/i.test(t + String(err.message || '')) || err.killed ? null : false;
   return /logged in|logado/i.test(t) ? true : null;
 };
-const perguntaLogin = (file, args) => {
-  const chave = file + '|' + args.join(' ');
-  const g = respostasLogin.get(chave);
-  if (g && Date.now() - g.em < 5 * 60000) return g.p;
-  const p = new Promise((res) => {
+const perguntar = async (id, file) => {
+  let texto = null;
+  const r = await POR_ID.get(id)?.conta((args) => new Promise((res) => {
     const [cmd, a, extra] = launch(file, args);
-    execFile(cmd, a, { timeout: 10000, windowsHide: true, env: envComPath(), ...extra }, (err, out, errOut) => res(lerLogin(err, `${out || ''}\n${errOut || ''}`)));
-  });
+    // sem abrir navegador nem ficar esperando alguém digitar
+    const p = execFile(cmd, a, { timeout: 10000, windowsHide: true, env: { ...envComPath(), NO_OPEN_BROWSER: '1' }, ...extra }, (err, out, se) => {
+      const tudo = `${out || ''}\n${se || ''}`;
+      texto = lerLogin(err, tudo);
+      res({ cod: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: tudo });
+    });
+    p.stdin?.end();
+  }), { arquivo: () => false });
+  return r === 'pronto' ? true : r === 'entrar' ? false : texto;
+};
+const perguntaLogin = (id, file) => {
+  const chave = `${id}|${file}`, g = respostasLogin.get(chave);
+  if (g && Date.now() - g.em < 5 * 60000) return g.p;
+  const p = perguntar(id, file).catch(() => null);
   respostasLogin.set(chave, { em: Date.now(), p });
   return p;
 };
@@ -64,25 +77,20 @@ const perguntaLogin = (file, args) => {
 const AGENTS = {
   claude: {
     name: 'Claude (Claude Code)', bin: 'claude',
-    install: WIN ? 'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"' : 'curl -fsSL https://claude.ai/install.sh | bash',
     login: 'claude',
     logged: () => claudeLogado(),
     // pergunta antes do arquivo: o arquivo guarda a conta mesmo com a sessão vencida
-    status: ['auth', 'status'], perguntarAntes: true,
+    perguntarAntes: true,
     extraPaths: [path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local')],
   },
   codex: {
     name: 'ChatGPT (Codex)', bin: 'codex',
-    install: 'npm install -g @openai/codex',
     login: 'codex login',
     logged: () => fs.existsSync(path.join(process.env.CODEX_HOME || path.join(HOME, '.codex'), 'auth.json')),
-    // O Codex pode guardar o login no cofre do sistema (sem auth.json): aí perguntamos ao próprio programa.
-    status: ['login', 'status'],
     extraPaths: [],
   },
   gemini: {
     name: 'Gemini (Gemini CLI)', bin: 'gemini',
-    install: 'npm install -g @google/gemini-cli',
     login: 'gemini',
     logged: () => ['oauth_creds.json', 'google_accounts.json'].some((f) => fs.existsSync(path.join(HOME, '.gemini', f))),
     extraPaths: [],
@@ -103,19 +111,6 @@ const versao0 = (file) => new Promise((res) => {
   const [cmd, args, extra] = launch(file, ['--version']);
   execFile(cmd, args, { timeout: 8000, windowsHide: true, env: envComPath(), ...extra }, (err, out) => res(err ? undefined : String(out).trim().split('\n')[0].slice(0, 60)));
 });
-/**
- * .cmd/.bat do Windows precisa passar pelo cmd.exe; os argumentos são sempre nossos (fixos).
- * 0.40.1: o texto vai para o cmd exatamente como montado (windowsVerbatimArguments). Sem isso o Node
- * escapava as aspas como \" e o cmd dizia que '"...codex.cmd"' não é reconhecido. O comando inteiro fica
- * entre aspas por causa do /s, e o chcp 65001 faz a saída vir em UTF-8 (antes vinha em cp850: "n�o").
- */
-function launch(file, args) {
-  if (WIN && /\.(cmd|bat)$/i.test(file)) {
-    const linha = [`"${file}"`, ...args.map((a) => (/[\s"&|<>^%]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a))].join(' ');
-    return [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"chcp 65001 >nul & ${linha}"`], { windowsVerbatimArguments: true }];
-  }
-  return [file, args, {}];
-}
 /** Abre um terminal visível rodando o comando (instalar ou entrar na conta): a pessoa vê tudo. */
 function terminal(command) {
   if (WIN) return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'start', '"trama"', 'cmd.exe', '/k', command], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
@@ -182,7 +177,7 @@ function lerCodexSessoes() {
   return null;
 }
 
-function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
+function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando = () => false }) {
   const DIR = path.join(DATA, 'agentes');
   const LIMITES = path.join(DATA, 'limites-ia.json');
   const lerLimites = () => { try { return JSON.parse(fs.readFileSync(LIMITES, 'utf8')); } catch { return {}; } };
@@ -197,10 +192,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     return Promise.all(Object.entries(AGENTS).map(async ([id, a]) => {
       const file = which(a.bin, a.extraPaths, !!forcar);
       let loggedIn = false;
-      if (file) {
-        if (a.status && a.perguntarAntes) { const r = await perguntaLogin(file, a.status); loggedIn = r ?? a.logged(); }
-        else { loggedIn = a.logged(); if (!loggedIn && a.status) loggedIn = (await perguntaLogin(file, a.status)) === true; }
-      }
+      if (file) loggedIn = (a.perguntarAntes || !a.logged() ? await perguntaLogin(id, file) : true) ?? a.logged();
       return { id, name: a.name, installed: !!file, loggedIn, version: file ? await version(file) : undefined, path: file || undefined };
     }));
   });
@@ -226,7 +218,11 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     definirEscolhidos(m);
     return f;
   });
-  ipcMain.handle('agents:install', (e, id) => { trusted(e); const a = AGENTS[id]; if (!a) throw new Error('IA desconhecida.'); terminal(a.install); });
+  ipcMain.handle('agents:install', (e, id) => { trusted(e); const a = AGENTS[id]; if (!a) throw new Error('IA desconhecida.');
+    const { linha, precisa } = comoInstalar(id, process.platform, (b) => !!acharPrograma(b));
+    if (!linha) throw new Error(precisa === 'node' ? 'Este agente precisa do Node.js. Instale em nodejs.org e tente de novo.' : 'Instale pela página oficial do programa.');
+    terminal(WIN && / \| iex$/.test(linha) ? `powershell -NoProfile -ExecutionPolicy Bypass -Command "${linha}"` : linha);
+  });
   ipcMain.handle('agents:login', (e, id) => {
     trusted(e);
     const a = AGENTS[id];
@@ -272,6 +268,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     if (!a) throw new Error('IA desconhecida.');
     const file = which(a.bin, a.extraPaths);
     if (!file) throw new Error(`${a.name} não está instalado. Instale em Ajustes → Inteligência artificial → Usar minha conta.`);
+    if (trocando(req.agent)) throw new Error(`${a.name} está sendo atualizado agora. Espere terminar e tente de novo.`);
     // Pasta só deste turno, com nome sorteado pelo sistema: pelo horário, dois novelos que começassem no mesmo
     // milésimo dividiam a pasta, e um trabalhava com a permissão do outro (0.42).
     fs.mkdirSync(DIR, { recursive: true });
@@ -332,7 +329,7 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
     const prompt = `${instrucoes}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
     const [cmd, argv, opLaunch] = launch(file, args);
     const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...opLaunch });
-    running.set(req.id, child);
+    running.set(req.id, Object.assign(child, { agente: req.agent }));
     const send = (d) => { const w = getMain(); if (d && w && !w.isDestroyed()) w.webContents.send('agents:delta', req.id, d); };
     let buf = '', text = '', usage = '', limite = null;
     const leu = leitor(req.agent, a.name), conta = medidor(req.agent);
@@ -385,6 +382,8 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig }) {
       try { fs.rmSync(run, { recursive: true, force: true }); } catch { /* */ }
     }
   });
+  /** Quantas respostas este agente está escrevendo agora (conversa com a IA ou novelo). */
+  return { usando: (agente) => [...running.values()].filter((c) => c.agente === agente).length };
 }
 
 module.exports = { setup };

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { usePerfil } from '../data/perfil';
 import { useTrama } from '../data/store';
 import { PageHeader, Shell } from '../components/Shell';
+import { Titulo } from '../components/Titulo';
 import { Avatar, Icon } from '../components/ui';
 import { canManageTeam, hashPin, pinSupported, roleOf, useEspacosVisiveis, useMyRole } from '../data/account';
 import { ROLE_HINT, ROLE_LABEL, type Role, type StepData } from '../data/types';
@@ -50,7 +51,7 @@ export default function Pessoas() {
 
   return (
     <Shell>
-      <PageHeader title="Pessoas e equipe" actions={manage && (
+      <PageHeader title="Pessoas e equipe" icon="users" actions={manage && (
         <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (name.trim()) { const id = addPerson(name.trim()); updatePerson(id, { role: 'editor' }); setName(''); } }}>
           <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome da pessoa" aria-label="Nome da pessoa" style={{ width: 220 }} />
           <button className="btn p" disabled={!name.trim()}><Icon name="plus" />Adicionar</button>
@@ -60,7 +61,7 @@ export default function Pessoas() {
         {manage && <Gestor />}
         <section className="pes-sec" aria-label="Acesso">
           {!equipe && <div className="pes-plano" role="note"><NoveloAvatar a={(oficio('corretor') ?? OFICIOS[0]).avatar} tam={34} humor="esperando" quieto /><TextoAnimado texto="Por enquanto, só você entra no app. As outras pessoas aparecem como responsáveis nos cards." /><button className="btn sm" onClick={() => abrirBloqueio('equipe')}>Trazer o time</button></div>}
-          <div className="pes-sec-h"><b>Acesso</b><span className="t3">Quem entra neste computador e o que cada pessoa pode fazer.</span></div>
+          <Titulo n={2} icone="key" dica="Quem entra neste computador e o que cada pessoa pode fazer.">Acesso</Titulo>
           <div className="card pes-lista" role="table" aria-label="Equipe">
             <div className="pes-row pes-cab" role="row">
               <span role="columnheader" aria-label="Foto" /><span role="columnheader">Pessoa</span><span role="columnheader">Papel</span><span role="columnheader">Entrada</span><span role="columnheader">No trabalho</span><span role="columnheader" aria-label="Remover" />
@@ -111,7 +112,7 @@ export default function Pessoas() {
           <p className="pes-nota t3">A equipe e os papéis ficam só neste computador. Para entrar como outra pessoa, use <b>Sair</b> na barra lateral.</p>
         </section>
         <section className="pes-sec" aria-label="Papéis">
-          <div className="pes-sec-h"><b>Papéis</b><span className="t3">O que cada um pode fazer no trama.</span></div>
+          <Titulo n={2} icone="tag" dica="O que cada um pode fazer no trama.">Papéis</Titulo>
           <div className="pes-papeis">
             {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
               <div key={r} className="card pes-papel-c"><span className={`role-chip r-${r}`}><b>{ROLE_LABEL[r]}</b></span><p>{ROLE_HINT[r]}</p></div>
@@ -146,10 +147,7 @@ function Gestor() {
   const aberto = linhas.reduce((a, l) => a + l.total - l.prontas, 0);
   return (
     <section className="gestor" aria-label="Visão do gestor">
-      <div className="gestor-h">
-        <b>Visão do gestor</b>
-        <span className="mono t3">{linhas.length} {linhas.length === 1 ? 'PESSOA' : 'PESSOAS'} · {aberto} {aberto === 1 ? 'ETAPA EM ABERTO' : 'ETAPAS EM ABERTO'}</span>
-      </div>
+      <Titulo n={2} icone="chart" dica={`${linhas.length} ${linhas.length === 1 ? 'pessoa' : 'pessoas'} · ${aberto} ${aberto === 1 ? 'etapa em aberto' : 'etapas em aberto'}`}>Visão do gestor</Titulo>
       <div className="gestor-grade">
         {linhas.map(({ id, p, onde, total, prontas, ultimo }) => (
           <article key={id} className="card gestor-c">

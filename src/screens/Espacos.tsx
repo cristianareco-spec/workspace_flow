@@ -3,11 +3,12 @@ import { SEED_SPACES } from '../demo/seed';
 import { MiniBoard } from '../components/MiniBoard';
 import { atalho } from '../data/atalho';
 import { canEdit, canManageTeam, useEspacosVisiveis, useMyRole } from '../data/account';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Shell, PageHeader } from '../components/Shell';
 import { COM_EXEMPLOS, useTrama } from '../data/store';
 import { config } from '../config';
 import { HEALTH, type Health, type Space } from '../data/types';
+import { Titulo } from '../components/Titulo';
 import { Avatar, HealthTag, Icon, PersonName } from '../components/ui';
 import { Estado } from '../components/MarcaMotion';
 import { Select } from '../components/Select';
@@ -33,6 +34,9 @@ export default function Espacos() {
   const [q, setQ] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState(false);
+  // "Novo espaço" pedido de outra tela (Ajuda, Jeitos de trabalhar)
+  const [params, setParams] = useSearchParams(), novo = params.get('novo');
+  useEffect(() => { if (!novo) return; setParams({}, { replace: true }); comEspaco(ativos, () => setCreating(true)); }, [novo]); // eslint-disable-line react-hooks/exhaustive-deps
   const [arq, setArq] = useState(false);
   const pronto = useDadosProntos();
   const nArq = spaces.filter((s) => s.arquivado).length;
@@ -47,7 +51,7 @@ export default function Espacos() {
 
   return (
     <Shell onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); search.current?.focus(); } }}>
-        <PageHeader title="Espaços" actions={<>
+        <PageHeader title="Espaços" icon="grid" actions={<>
             <label className="busca esp-busca">
               <Icon name="search" />
               <input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar espaços" placeholder="Buscar espaços e materiais" />
@@ -90,15 +94,14 @@ export default function Espacos() {
                 {spaces.some((x) => !x.arquivado)
                   ? <Estado compacto tipo="vazio" titulo="Nada com esses filtros." texto="Troque ou limpe os filtros para ver os outros espaços." />
                   : <Estado tipo="vazio" titulo="Nenhum espaço ainda." texto="Comece pelo primeiro espaço. O resto se arruma."
-                      acao={canEdit(role) && plano ? <button className="btn p" onClick={() => comEspaco(ativos, () => setCreating(true))}><Icon name="plus" />Criar o primeiro espaço</button> : undefined} />}
+                      acao={canEdit(role) && plano ? <div className="fr-botoes"><button className="btn" onClick={() => navigate('/ajuda#jeito-espaco-cliente')}><Icon name="route" />Ver por onde começar</button><button className="btn p" onClick={() => comEspaco(ativos, () => setCreating(true))}><Icon name="plus" />Criar o primeiro espaço</button></div> : undefined} />}
               </div>
             )}
           </div>
           {/* Atividade recente só quando existe atividade de verdade nesta conta. */}
           {activity.length > 0 && <aside className="card esp-lado">
-            <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
-              <h2 style={{ margin: 0, fontSize: 14, lineHeight: '20px', fontWeight: 600 }}>Atividade recente</h2>
-              <span className="mono t3">HOJE</span>
+            <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
+              <Titulo n={2} icone="history" lado={<span className="mono t3">HOJE</span>}>Atividade recente</Titulo>
             </div>
             <ol style={{ listStyle: 'none', margin: 0, padding: '6px 8px', overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
               {activity.map((a, i) => (
@@ -127,7 +130,8 @@ function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
   const updateSpace = useTrama((st) => st.updateSpace);
   const eu = useTrama((st) => st.me);
   const board = useTrama((st) => st.boards[s.id]);
-  const podeReservar = s.owner === eu || canManageTeam(useMyRole());
+  const papel = useMyRole();
+  const podeReservar = s.owner === eu || canManageTeam(papel);
   const [menu, setMenu] = useState(false);
   const caixa = useRef<HTMLSpanElement>(null);
   useEffect(() => {

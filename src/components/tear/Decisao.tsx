@@ -15,7 +15,7 @@ import { mutiroes } from '../../ai/mutirao';
 import { foiParada, maisUmTanto, nuncaRodou, ORCAMENTO, preverGasto, type Tarefa } from '../../data/mutirao';
 import { liberaAteOFim, type Novelo, type Trabalho } from '../../data/novelos';
 import { comoTerminou } from '../../data/painelNovelos';
-import { emTokens, historicoDeGasto, juntar, numeroCurto, type SituacaoDoTear } from '../../data/tear';
+import { emTokens, historicoDeGasto, juntar, numeroCurto, type SituacaoDoTear } from '../../data/tearMutirao';
 import { HUMOR_DO_FECHO } from '../agentes/comum';
 import { Trava } from '../agentes/Trava';
 import { Bola } from './desenhos';

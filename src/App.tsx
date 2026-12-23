@@ -3,6 +3,7 @@ import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { usePlantao } from './ai/plantao';
 import { useMutiroes } from './ai/mutirao';
 import { useRituaisLigados } from './ai/rituais';
+import { useFrotaEscuta, useFrotaTrabalhando } from './data/frotaStore';
 import { useTrama } from './data/store';
 import { desktop } from './platform';
 import { useUpdate } from './updates';
@@ -24,6 +25,7 @@ import { hostOf, newNote, newTab, useLiveView } from './screens/canvas/web';
 import Espacos from './screens/Espacos';
 const CanvasRoute = lazy(() => import('./screens/canvas/CanvasScreen'));
 const Novelos = lazy(() => import('./screens/Novelos'));
+const Frota = lazy(() => import('./screens/Frota'));
 const Trilhas = lazy(() => import('./screens/Trilhas'));
 const Materiais = lazy(() => import('./screens/Materiais'));
 const Pessoas = lazy(() => import('./screens/Pessoas'));
@@ -38,6 +40,9 @@ import { SenhaImportar } from './components/TrocaEspaco';
 import { Transferencias } from './components/Transferencias';
 import { Perfil } from './components/Perfil';
 import { Boasvindas } from './screens/Boasvindas';
+import { Preparo } from './screens/Preparo';
+import { AgentesEmDia } from './components/AgentesEmDia';
+import { useAtualizandoAgentes } from './data/versoesStore';
 import { CentralNotificacoes } from './components/agentes/CentralNotificacoes';
 import { IlhaNovelo } from './components/agentes/IlhaNovelo';
 import { PasseioNovelos } from './components/passeio/Porteiro';
@@ -64,6 +69,7 @@ export default function App() {
   usePlantao();
   useMutiroes();
   useRituaisLigados();
+  useFrotaEscuta();
   useTabKeys();
   // Capturas do navegador interno entram no quadro aberto.
   useEffect(() => desktop?.browser.onCaptured((shot) => {
@@ -98,6 +104,7 @@ export default function App() {
         <Route path="/materiais" element={<Materiais />} />
         <Route path="/pessoas" element={<Pessoas />} />
         <Route path="/novelos" element={<TelaBloqueada recurso="novelos" voltar={() => navigate('/')}><Novelos /></TelaBloqueada>} />
+        <Route path="/frota" element={<Frota />} />
         <Route path="/ajustes" element={<Ajustes />} />
         <Route path="/ajuda" element={<Ajuda />} />
       </Routes>
@@ -112,8 +119,10 @@ export default function App() {
       <Transferencias />
       <Perfil />
       <Boasvindas />
+      <Preparo />
       <Conversas />
       <Avisos />
+      <AgentesEmDia />
       <CentralNotificacoes />
       <Compartilhar />
       <JanelaPlano assinar={assinarPlano} />
@@ -127,14 +136,17 @@ export default function App() {
 
 /**
  * Atualização sozinha: com a versão nova baixada, conta 60 s e reinicia para instalar.
- * Espera se houver gravação ou conversa com a IA em andamento; "Depois" deixa para quando
+ * Espera se houver gravação, conversa com a IA ou agente em andamento; "Depois" deixa para quando
  * o computador ficar parado ou o app for fechado.
  */
 function UpdateBanner() {
   const u = useUpdate();
   const recording = useRec((s) => s.phase !== 'idle');
   const chatting = useChatUI((s) => s.busy);
-  const busy = recording || chatting;
+  // reiniciar para atualizar pararia os agentes da frota no meio do trabalho
+  const frota = useFrotaTrabalhando();
+  const agentes = useAtualizandoAgentes(); // e deixaria pela metade a instalação do agente que está sendo atualizado
+  const busy = recording || chatting || frota || agentes;
   const [left, setLeft] = useState(60);
   const [later, setLater] = useState(false);
   useEffect(() => { desktop?.update.busy(busy); }, [busy]);

@@ -1,7 +1,7 @@
 # Avisos de terceiros
 
 O Trama usa ideias, comportamentos e, em poucos casos, trechos adaptados dos projetos abaixo.
-Os dois têm licença MIT, que permite adaptar o código desde que este aviso acompanhe o projeto.
+Cada um traz a própria licença, que permite o uso desde que este aviso acompanhe o projeto.
 
 ## affectUI — https://github.com/flohoeller/affectui
 
@@ -69,3 +69,54 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Ícones dos agentes de programação (`src/components/AgenteIcone.tsx`, `public/agentes/`)
+
+As marcas pertencem às respectivas empresas. O Trama usa cada ícone só para dizer qual programa fez o trabalho, sem
+vínculo com elas. De onde veio cada desenho:
+
+- **Claude Code, Codex, Gemini, Cursor, GitHub Copilot e Devin:** Lobe Icons, https://github.com/lobehub/lobe-icons (MIT, © 2023 LobeHub).
+- **opencode:** ícone do site oficial, https://opencode.ai (MIT, © 2025 opencode).
+- **Antigravity:** Orca, https://github.com/stablyai/orca (MIT, © 2026 Lovecast Inc.).
+- **Aider:** redesenhado a partir do ícone do site oficial, https://aider.chat (Apache License 2.0, http://www.apache.org/licenses/LICENSE-2.0).
+
+```
+MIT License
+
+Copyright (c) 2023 LobeHub
+Copyright (c) 2025 opencode
+Copyright (c) 2026 Lovecast Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Logos das ferramentas (`src/components/FerramentaIcone.tsx`)
+
+- **Notion, Meta, Google Ads, ClickUp, GitHub, Google, Figma, Slack, Discord, Claude e a letra do Pipedrive:** SVG Logos,
+  https://github.com/gilbarbara/logos (CC0 1.0, domínio público).
+- **Gmail, Telegram e Supabase:** SVG Logos, no mesmo endereço (CC0 1.0).
+- **HubSpot, WhatsApp, n8n, Cloudflare e JavaScript:** Simple Icons, https://github.com/simple-icons/simple-icons (CC0 1.0, domínio público).
+- **Git:** logo de Jason Long (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/), https://git-scm.com/downloads/logos, no desenho do Simple Icons (CC0 1.0).
+- **Google Planilhas:** refeito aqui com formas simples (duas folhas e uma cruz), nas cores do ícone que o Google usa desde 2026.
+- **Vercel:** um triângulo desenhado aqui.
+- **Microsoft:** quatro quadrados desenhados aqui, nas cores do site da empresa.
+
+As licenças acima são dos desenhos. Os nomes e os logos são marcas das respectivas empresas e aparecem só para dizer com
+qual ferramenta a pessoa se conecta. O Trama não é feito nem apoiado por elas. As cores foram conferidas com o ícone do
+site de cada empresa em dezembro de 2026. O movimento é do Trama e acaba sempre com o logo como ele é.

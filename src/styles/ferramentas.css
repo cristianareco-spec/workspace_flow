@@ -1,0 +1,55 @@
+/* Ícones das ferramentas (0.41). Parado, o logo é o oficial. O movimento dura menos de um segundo, sai do lugar e
+   volta ao mesmo lugar. Cada desenho se mexe do jeito do que ele é. */
+.fi { flex: none; display: block; overflow: visible; }
+.fi * { transform-box: fill-box; transform-origin: center; }
+/* o ponto de apoio também move quem tem `transform` no próprio desenho: ali ele volta para a origem */
+.fi [transform] { transform-box: view-box; transform-origin: 0 0; }
+.fi-n8n { color: #FB6E96; }
+[data-theme='dark'] .fi-n8n, .fi-escuro .fi-n8n { color: #FF91AC; }
+
+@keyframes fi-roda { 60%, 100% { transform: rotate(360deg); } }
+@keyframes fi-vira { 0% { transform: perspective(400px) rotateY(0); } 100% { transform: perspective(400px) rotateY(360deg); } }
+@keyframes fi-inclina { 30% { transform: rotate(-9deg) translateY(-3%); } 62% { transform: rotate(6deg); } 82% { transform: rotate(-2deg); } }
+@keyframes fi-pula { 30% { transform: translateY(-13%); } 55% { transform: translateY(0); } 74% { transform: translateY(-5%); } 90% { transform: translateY(0); } }
+@keyframes fi-toque { 12%, 36%, 60% { transform: rotate(-16deg); } 24%, 48%, 72% { transform: rotate(14deg); } }
+@keyframes fi-pisca { 30%, 44% { transform: scaleY(.08); } 60% { transform: none; } 74% { transform: scaleY(.08); } 88% { transform: none; } }
+@keyframes fi-assenta { 0% { transform: scale(.2); opacity: 0; } 55% { transform: scale(1.12); opacity: 1; } 100% { transform: none; } }
+@keyframes fi-sinal { 40% { transform: scaleY(1.7); } 100% { transform: none; } }
+@keyframes fi-rola { 48% { transform: translate(94%, -165%) rotate(300deg); } 100% { transform: none; } }
+@keyframes fi-sobe { 42% { transform: translateY(-16%); } 72% { transform: translateY(3%); } }
+@keyframes fi-desce { 42% { transform: translateY(13%); } 72% { transform: translateY(-3%); } }
+@keyframes fi-abre { 45% { transform: translate(var(--x), var(--y)); } }
+@keyframes fi-bate { 35% { transform: scale(.82) rotate(20deg); } 70% { transform: scale(1.08) rotate(48deg); } 100% { transform: rotate(45deg); } }
+.fi { --e: cubic-bezier(.3, .8, .3, 1); }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-hubspot .fi-a, .fi-hubspot.anda .fi-a { animation: fi-inclina .9s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-pipedrive .fi-a, .fi-pipedrive.anda .fi-a { animation: fi-pula .9s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-notion .fi-a, .fi-notion.anda .fi-a { animation: fi-inclina .9s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-meta, .fi-meta.anda { animation: fi-vira 1s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-gads .fi-a, .fi-gads.anda .fi-a { animation: fi-rola 1.1s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-clickup .fi-a, .fi-clickup.anda .fi-a { animation: fi-sobe .8s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-clickup .fi-b, .fi-clickup.anda .fi-b { animation: fi-desce .8s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-github, .fi-github.anda { animation: fi-inclina .9s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-google, .fi-google.anda { animation: fi-roda 1s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-microsoft .fi-p, .fi-microsoft.anda .fi-p { animation: fi-assenta .45s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-figma .fi-p, .fi-figma.anda .fi-p { animation: fi-assenta .45s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-whatsapp .fi-a, .fi-whatsapp.anda .fi-a { animation: fi-toque .8s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-slack .fi-p, .fi-slack.anda .fi-p { animation: fi-abre .7s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-discord .fi-a, .fi-discord.anda .fi-a { animation: fi-pisca .9s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-claude, .fi-claude.anda { animation: fi-bate .9s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-n8n .fi-p, .fi-n8n.anda .fi-p { animation: fi-sinal .5s var(--e) both; }
+/* marcas que só aparecem como logo */
+@keyframes fi-voa { 42% { transform: translate(70%, -62%) scale(.7); opacity: 0; } 43% { transform: translate(-62%, 46%) scale(.8); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes fi-escreve { 0% { clip-path: inset(0 100% 100% 0); } 100% { clip-path: inset(0); } }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-telegram .fi-a, .fi-telegram.anda .fi-a { animation: fi-voa .9s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-gmail .fi-a, .fi-gmail.anda .fi-a { animation: fi-sobe .8s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-planilhas .fi-a, .fi-planilhas.anda .fi-a { animation: fi-escreve .7s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-supabase .fi-a, .fi-supabase.anda .fi-a { animation: fi-sobe .8s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) .fi-supabase .fi-b, .fi-supabase.anda .fi-b { animation: fi-desce .8s var(--e) both; }
+:is(.fi-toca:hover, .fi-toca:focus-visible, .fi-toca.viva) :is(.fi-vercel, .fi-cloudflare) .fi-a { animation: fi-pula .9s var(--e) both; }
+/* as peças entram em fila */
+.fi .p1 { animation-delay: .07s !important; } .fi .p2 { animation-delay: .14s !important; } .fi .p3 { animation-delay: .21s !important; } .fi .p4 { animation-delay: .28s !important; }
+.fi-n8n .p1 { animation-delay: .16s !important; } .fi-n8n .p2 { animation-delay: .32s !important; }
+/* os quatro braços do Slack se abrem, cada um para o seu lado */
+.fi-slack .p0 { --x: -7%; --y: -7%; } .fi-slack .p1 { --x: 7%; --y: -7%; } .fi-slack .p2 { --x: 7%; --y: 7%; } .fi-slack .p3 { --x: -7%; --y: 7%; }
+@media (prefers-reduced-motion: reduce) { .fi, .fi * { animation: none !important; } }
+html.leve .fi, html.leve .fi * { animation: none !important; }

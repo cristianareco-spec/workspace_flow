@@ -7,6 +7,7 @@
 // - A integração só enxerga as páginas e bases que a pessoa compartilhar com ela no Notion
 //   (menu ••• da base → Conexões). O trama só LÊ: não cria, não edita e não apaga nada no Notion.
 const { fetchRede } = require('./rede.cjs');
+const { conferirChave } = require('./conferir-chave.cjs');
 const { ipcMain } = require('electron');
 
 const API = 'https://api.notion.com/v1';
@@ -72,14 +73,16 @@ function setup({ getMain, readSecrets, writeSecrets }) {
       return { token: true, user: me.name || 'Integração', workspace: me.bot?.workspace_name || '' };
     } catch { return { token: true, user: '', workspace: '' }; }
   });
-  ipcMain.handle('notion:setToken', (e, token) => {
+  ipcMain.handle('notion:setToken', async (e, token, conferir) => {
     trusted(e);
-    const k = readSecrets();
+    const k = readSecrets(), antes = k.notion;
     const t = String(token || '').trim();
     if (t && !/^(secret_|ntn_)[A-Za-z0-9]{20,}$/.test(t)) throw new Error('Essa não parece uma chave de integração do Notion (começa com ntn_ ou secret_).');
     if (t) k.notion = t; else delete k.notion;
     writeSecrets(k);
-    return true;
+    if (!t || !conferir) return true;
+    return conferirChave('Notion', async () => { const me = await api('/users/me'); return me.bot?.workspace_name ? `Espaço ${me.bot.workspace_name}` : true; },
+      () => { const s = readSecrets(); if (antes) s.notion = antes; else delete s.notion; writeSecrets(s); });
   });
   ipcMain.handle('notion:databases', async (e) => {
     trusted(e);

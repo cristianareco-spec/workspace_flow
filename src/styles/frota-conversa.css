@@ -1,0 +1,31 @@
+/* Conversa da tarefa (0.41): a pessoa à direita, em preto; o agente à esquerda, com o logo. O que ele fez fica preso num fio. */
+.fcv { gap: 0; outline: none; }
+.fcv ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 20px; }
+.fcv-fala header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 12.5px; line-height: 16px; } .fcv-fala header b { font-weight: 600; color: var(--text); } .fcv-fala time { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.fcv-balao { padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; }
+.fcv-fala.voce { display: flex; justify-content: flex-end; } .fcv-fala.voce > div { max-width: min(86%, 560px); display: flex; flex-direction: column; align-items: flex-end; }
+.fcv-fala.voce .fcv-balao { white-space: pre-wrap; background: var(--text); color: var(--canvas); border-bottom-right-radius: 5px; }
+.fcv-fala.agente { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; } .fcv-fala.agente > div { min-width: 0; max-width: 640px; }
+.fcv-logo { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.fcv-fala.agente .fcv-balao { background: var(--surface-2); border-top-left-radius: 5px; } .fcv .md { color: var(--text); } .fcv .md :is(p, li) { color: inherit; } .fcv .md ul { list-style: disc; } .fcv .md :is(pre, code, th) { background: var(--surface); } .fcv .md pre code { background: none; } .fcv .md > :last-child { margin-bottom: 0; } .fcv .md h3 { font-size: 15px; line-height: 22px; }
+.fcv-fala.agente header { padding-top: 7px; }
+/* o fio: um nó por passo */
+.fcv-fez { position: relative; margin: 0 0 10px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.fcv-fez::before { content: ''; position: absolute; left: 9px; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: var(--border-strong); }
+.fcv-fez li { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 20px; font-size: 12.5px; line-height: 18px; color: var(--text-2); }
+.fcv-fez i { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 99px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text-2); }
+.fcv-fez b { flex: none; font-weight: 500; } .fcv-fez code { min-width: 0; font: 12px/18px var(--mono); color: var(--text-3); }
+.fcv-fez .ruim i { background: var(--crit-bg); box-shadow: none; color: var(--crit); } .fcv-fez .ruim b { color: var(--crit); }
+.fcv-fez .mais button { margin-left: 28px; padding: 0; border: 0; background: none; font: 500 12.5px/20px var(--font); color: var(--accent); cursor: pointer; } .fcv-fez .mais button:hover { text-decoration: underline; }
+.fcv-fez .mais button:focus-visible, .fr-sem button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 5px; }
+.fcv-fez.vivo::before { background: var(--accent); } .fcv-fez .agora i { background: var(--accent); box-shadow: none; color: var(--accent-fg); } .fcv-fez .agora b { color: var(--text); }
+.fcv-fez .agora i::after { content: ''; position: absolute; left: 0; width: 20px; height: 20px; border-radius: 99px; box-shadow: 0 0 0 0 var(--accent); opacity: 0; animation: fcv-pulsa 1.8s var(--tr-ease-out) infinite; }
+@keyframes fcv-pulsa { from { box-shadow: 0 0 0 0 var(--accent); opacity: .5; } to { box-shadow: 0 0 0 8px var(--accent); opacity: 0; } }
+.fcv-fim { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 12.5px; line-height: 18px; color: var(--text-2); } .fcv-fim svg { flex: none; } .fcv-fim.ruim { color: var(--crit); } .fcv-fez + .fcv-fim { margin-top: 0; }
+.fcv-passou { display: flex; align-items: center; gap: 8px; font-size: 12.5px; line-height: 18px; color: var(--text-2); } .fcv-passou::before, .fcv-passou::after { content: ''; flex: 1; border-top: 2px dotted var(--border-strong); }
+.fcv-pede > .tit { margin: 6px 0 10px; }
+/* o que o projeto já deixa */
+.fr-sem ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; } .fr-sem .tit { margin-bottom: 10px; }
+.fr-sem li { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 4px 3px 10px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); } .fr-sem code { min-width: 0; font: 12px/18px var(--mono); overflow-wrap: anywhere; }
+.fr-sem button { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 0; border-radius: 99px; background: none; color: var(--text-3); cursor: pointer; } .fr-sem button:hover { background: var(--hover); color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .fcv-fez .agora i::after { animation: none; } }

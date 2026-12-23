@@ -225,13 +225,55 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.41 — Planos com o guarda e pelúcia nova (em preparo)
+## 0.41 — Frota (em preparo)
+
+Feito:
+- Agentes em paralelo (Claude Code, Codex, Cursor, Antigravity e GitHub Copilot), cada um numa cópia do projeto, com quadro ao vivo, permissão por comando e junção só com a aprovação da pessoa.
+- Workspace da Frota: teia ao vivo, fios que mostram o estado, cartões que abrem no lugar, em janela ou por dentro, edição e terminal na cópia do agente.
+- Projeto que já existe abre com partes, linguagens e total de linhas.
+- Card da Frota em qualquer espaço e no quadro do projeto de código.
+- IA do Trama olha, dá parecer e propõe tarefas.
+- Conversa com a IA ao lado do Workspace: o quadro, a barra e as janelas se arrumam no espaço que sobra.
+- Carregamento "tramando".
+- Todo título com conteúdo embaixo ganha uma marca.
+- Várias assinaturas juntas: cada tarefa com um agente, e outro continua quando o limite de um plano acaba.
+- Conversa da tarefa em balões, que não se perde, e permissão lembrada por projeto.
+- Agentes em dia: aviso de versão nova e um botão para atualizar todos.
+- Primeira abertura: uma pergunta, a preparação dos agentes e o projeto trazido de um repositório, de uma pasta ou do zero.
+- Ferramentas e agentes com logo de verdade; menu Criar aqui com o retrato de cada card.
+- Kit do app: planos, guarda, carregamentos e os personagens de pelúcia; plano tramapify. dev com a logo animada.
+- Jeitos de trabalhar: onze estratégias de uso na Ajuda.
+
+Falta testar em uso real:
+- No Windows, com cada um dos cinco agentes logado: começar, permitir, ajustar, juntar e continuar depois de fechar o app.
+- Um projeto grande (mais de mil arquivos) com três agentes ou mais.
+- A entrada na conta do Google pelo navegador do trama.
+- O botão de atualizar os agentes, no Windows e no Mac, com versões novas de verdade.
+- Os personagens num computador com placa de vídeo.
+
+Pequenos acertos vistos na revisão (já eram assim antes da 0.41):
+- [ ] Rede da empresa em 1024 px: o campo de endereço passa da borda.
+- [ ] Ajustes em 1024×640: a página inteira rola 20 px.
+- [ ] Nota com subtítulo de duas linhas: uma linha fica em cima da outra. Nota alinhada à direita: as bolinhas da lista ficam na outra ponta.
+- [ ] CRM, aba Hoje, até 1100 px: o nome do cliente fica solto no meio do cartão.
+- [ ] Documento e importação do pipe em 1024 px: o conteúdo largo aparece cortado.
+- [ ] Criar novelo: os botões de modelo pronto estão sem estilo.
+- [ ] Menu lateral: a marca de seleção desliza mesmo com "menos movimento".
+- [ ] Espaços e Tela ao vivo em 1024 px: os filtros e a barra de endereço ficam apertados.
+- [ ] Versão do navegador: recarregar a página dentro de um espaço mostra a tela em branco (no app instalado não acontece).
+
+Próximas fases da Frota:
+- [ ] Fase 2, conserto automático: quando o teste ou a conferência no GitHub falha, o agente recebe o erro e tenta de novo, com limite.
+- [ ] Fase 3, chefe: o Mestre de obras divide o pedido e o Fiscal revisa antes de chegar em você.
+- [ ] Fase 4, o nosso a mais: aprovar vendo a tela antes e depois.
+- [ ] Depois: acompanhar pelo celular e rodar na nuvem.
+
+## 0.41 — Planos com o guarda, pelúcia nova e mutirão (em preparo)
 
 Feito:
 - Kit de planos aplicado nos lugares do mapa, com a cobrança desligada (`docs/PLANOS.md`).
 - Travas só na criação; o que já existe continua abrindo, editando e exportando. A IA também respeita o plano.
-- Licença assinada conferida offline (`scripts/licenca.mjs`).
-
+- Licença assinada conferida offline (`scripts/licenca.mjs`), do plano trama ou do tramapify. dev.
 - A pelúcia do guarda em todos os novelos (`src/three/pelo.ts`), com objeto, jeito e humor por ofício, e o desenho simples refeito.
 - Sem placa de vídeo, o 3D sai de cena sozinho em vez de travar.
 - Janela estreita: em Espaços nada fica cortado (filtros, botões e atividade); no quadro, o minimapa sobe para cima da barra. "Criar novelo" fica sempre à vista.
@@ -243,11 +285,11 @@ Feito:
 - O painel da etapa continua aberto, com o que você digitava, quando um novelo muda outro elemento do quadro (antes fechava e perdia o texto).
 
 Modo dev, o que já existe e o que falta (decidido em 23/12, para ninguém refazer):
-- Já existe, no ramo da Frota: "Ver por dentro" do projeto (pastas, quem usa quem e os agentes em cima do que mexem) e da tarefa (cada passo do agente). **Não criar outra tela "Por dentro".**
+- Já existe, na Frota: "Ver por dentro" do projeto (pastas, quem usa quem e os agentes em cima do que mexem) e da tarefa (cada passo do agente). **Não criar outra tela "Por dentro".**
 - Pronto aqui e ainda não ligado no app: o leitor que diz qual tela chama qual API e o que ela lê ou grava, com arquivo e linha, e o que mudou desde um commit (`electron/sistema*`, `electron/pordentro.cjs`, `src/data/porDentro.ts`, `src/components/pordentro/`). Só lê: nunca roda o projeto nem abre o `.env`. Funciona também na cópia (git worktree) em que cada agente trabalha.
 - Decidido pelo dono em 23/12: uma tela só. Esse leitor entra dentro do "Ver por dentro" da Frota. A sessão da Frota concordou com o lugar e com os encaixes.
 - Pronto aqui também: na cópia de um agente a tela só conhece o nome dela (`frota:<id>`), nunca o caminho, e a comparação é sempre com o ponto de onde ela saiu; e o mapa se atualiza sozinho enquanto o código muda, com o de antes na tela até o novo chegar, só com alguém olhando (no modo leve, só avisa que mudou).
-- Falta: juntar os dois ramos, ligar na tela da Frota e provar no app com um agente trabalhando.
+- Os dois ramos foram juntados em 23/12. Falta ligar o leitor na tela da Frota e provar no app com um agente trabalhando.
 
 Falta medir:
 - Um mutirão com IA de verdade (os testes usam IA simulada) e a memória no Windows com 2 e 3 novelos pela assinatura.

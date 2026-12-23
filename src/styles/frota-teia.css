@@ -1,0 +1,156 @@
+/* Frota, modo Workspace (0.41): a teia viva. Linguagem do kit do trama: linhas em tinta, um ponto coral em cada
+   coisa que se move, erro em rosa. O ponto percorre o fio, sem pular: o pulo é só do logo. */
+/* O resumo encolhe e quebra a linha antes de encostar no aviso; em telas de notebook o aviso fala menos. */
+.fr-pg.teia { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; align-items: center; gap: 0 24px; padding: 0; }
+@media (max-width: 1440px) { .fr-pg.teia .fr-ex-mais { display: none; } }
+.fr-pg.teia .fr-topo { padding: 0 0 12px 32px; }
+.fr-pg.teia .fr-exemplo { justify-self: end; margin: 0 32px 12px 0; padding: 4px 6px 4px 12px; font-size: 12.5px; flex-wrap: nowrap; white-space: nowrap; }
+.fr-ws { position: relative; min-width: 0; min-height: 0; background: var(--canvas); overflow: hidden; }
+.fr-ws .react-flow__node { cursor: default; }
+.tt-no { transition: opacity var(--t-click) var(--ease); }
+.tt-no.apagado { opacity: .45; }
+.react-flow__node .tt-ponta { width: 1px; height: 1px; min-width: 0; min-height: 0; border: 0; background: none; opacity: 0; pointer-events: none; }
+
+.tt-projeto { width: 216px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--e2); }
+.tt-projeto .tit { --m: 32px; } .tt-projeto .tit h2 { font: 800 18px/1.25 var(--display); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-ramo { display: flex; align-items: center; gap: 5px; margin-top: -6px; font: 12px/16px var(--mono); color: var(--text-3); }
+.tt-projeto ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--text-2); }
+.tt-projeto li { display: flex; align-items: center; gap: 7px; }
+.tt-projeto li i, .tt-ir i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--k, var(--text-3)); }
+.tt-projeto b { color: var(--text); font-variant-numeric: tabular-nums; }
+.tt-projeto .fr-botoes { flex-direction: column; align-items: stretch; gap: 6px; } .tt-projeto .btn { justify-content: flex-start; }
+.tt-projeto { position: relative; } .tt-sem { margin: -4px 0 0; font-size: 12.5px; color: var(--text-3); }
+.tt-projeto .tit-l .btn { justify-content: center; }
+.tt-solto { position: absolute; left: 50%; top: 100%; margin-left: -20px; overflow: visible; transform-origin: 50% 0; animation: tr-balanca 3.6s ease-in-out infinite alternate; } .tt-solto path { fill: none; stroke: var(--text-3); stroke-width: 1.8; stroke-linecap: round; }
+@keyframes tr-balanca { from { transform: rotate(-3.4deg); } to { transform: rotate(3.4deg); } }
+.tt-tarefa { width: 288px; }
+.tt-tarefa .fr-cartao { box-shadow: var(--e1); }
+
+.tt-arq { width: 232px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tt-arq > button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 42px; padding: 5px 11px; border: 0; border-radius: inherit; background: none; color: var(--text); font: 12px/16px var(--font); text-align: left; cursor: pointer; }
+.tt-arq > button:hover { background: var(--hover); }
+.tt-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tt-nome small { font: 10.5px/13px var(--mono); color: var(--text-3); direction: rtl; text-align: left; unicode-bidi: plaintext; }
+.tt-nome b { font: 500 12px/16px var(--mono); }
+.tt-arq.vivo { border-color: var(--text-3); }
+.tt-arq.vivo .tt-nome b::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--brand); vertical-align: 1px; animation: fr-pulsa 1.8s ease-in-out infinite; }
+.tt-arq.briga { border-color: color-mix(in srgb, var(--warn-fill) 65%, transparent); }
+.tt-donas { display: flex; align-items: center; gap: 4px; padding: 0 6px 6px 11px; color: var(--text-2); }
+.tt-donas span { flex: 1; font-size: 11.5px; }
+.tt-donas button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: var(--warn-bg); color: var(--text); cursor: pointer; }
+.tt-donas button:hover { background: var(--hover); }
+.tt-resto { border-color: transparent; background: none; }
+.tt-resto > button { min-height: 28px; color: var(--text-3); }
+.tt-resto b { margin-left: auto; font-weight: 600; color: var(--warn); }
+
+/* Fios: o desenho diz em que pé está. Frouxo = ligado e parado; uma luz por ação do agente; parado no meio = espera
+   você; arrebentado = erro; costurado = já no projeto. A cor só reforça. */
+.tt-fio { --f: var(--line); transition: opacity var(--t-click) var(--ease); }
+.tt-fio.apagado, .tt-no-fio.apagado { opacity: .2; }
+.tt-fio path { fill: none; stroke: var(--f); stroke-width: calc(1.6px * var(--e, 1)); } /* --e compensa o zoom: de longe o fio não some */
+.tt-fio.j-corre { --f: var(--text-2); }
+.tt-fio.j-corre .tt-linha { animation: tt-respira 2.6s ease-in-out infinite; }
+.tt-fio.j-espera, .tt-fio.j-disputa { --f: var(--warn-fill); }
+.tt-fio.j-erro { --f: var(--crit); }
+.tt-fio.j-feito { --f: var(--ok); }
+.tt-fio.j-revisar, .tt-fio.j-passou { --f: var(--text-2); }
+.tt-fio.j-usa .tt-linha { stroke-width: calc((var(--peso, 1) * 1px + .25px) * var(--e, 1)); }
+.tt-fio.j-toque.vivo { --f: var(--text-3); }
+.tt-fio.j-disputa .tt-outro { opacity: .5; }
+.tt-fio.j-proposta .tt-linha { stroke-dasharray: 2 6; stroke-linecap: round; stroke: var(--text-3); }
+.tt-fio.j-erro .tt-linha { stroke-width: calc(2px * var(--e, 1)); } /* o tamanho do vão vem de vaoNoMeio */
+.tt-fio.j-remendo { --f: var(--text-2); }
+.tt-fio.longe { opacity: .45; } .tt-fio.longe.apagado { opacity: .12; }
+.tt-fio .tt-pontas path { stroke-width: 1.5; stroke-linecap: round; }
+.tt-fio.j-feito .tt-linha { stroke-width: calc(2.4px * var(--e, 1)); stroke-dasharray: 9 6; stroke-linecap: round; }
+@keyframes tt-respira { 50% { stroke-opacity: .45; } }
+/* O nó no fio: onde a pessoa resolve. */
+.tt-no-fio { position: absolute; top: 0; left: 0; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; pointer-events: all; transition: opacity var(--t-click) var(--ease); }
+.tt-no-fio:disabled { cursor: default; }
+.tt-no-fio.erro { width: 22px; height: 22px; background: var(--crit); color: #fff; box-shadow: 0 0 0 3px var(--canvas); }
+[data-theme="dark"] .tt-no-fio.erro { color: #18060B; }
+.tt-no-fio.erro:not(:disabled):hover { box-shadow: 0 0 0 3px var(--canvas), 0 0 0 7px var(--crit-bg); }
+.tt-no-fio.espera i { width: 11px; height: 11px; border-radius: 50%; background: var(--warn-fill); box-shadow: 0 0 0 0 color-mix(in srgb, var(--warn-fill) 55%, transparent); animation: tt-chama 1.6s ease-out infinite; }
+@keyframes tt-chama { 70%, 100% { box-shadow: 0 0 0 11px transparent; } }
+
+/* A entrada: o fio sai do projeto e o cartão abre quando ele chega. */
+.tt-no.antes { opacity: 0; }
+.tt-no.nasce > * { animation: tt-abre .42s cubic-bezier(.2, .9, .25, 1.06) var(--d, 0ms) both; }
+.tt-fio.nasce .tt-corpo { animation: tt-surge .25s linear calc(var(--d, 0ms) + 470ms) both; }
+.tt-fio .tt-nasce { stroke: var(--text-2); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: tt-estica .56s cubic-bezier(.3, 0, .2, 1) var(--d, 0ms) both, tt-some .3s linear calc(var(--d, 0ms) + 560ms) forwards; }
+@keyframes tt-abre { from { opacity: 0; transform: scale(.82); } }
+@keyframes tt-surge { from { opacity: 0; } }
+@keyframes tt-some { to { opacity: 0; } }
+@keyframes tt-estica { 0% { stroke-dashoffset: 1; opacity: 0; } 5% { opacity: 1; } 100% { stroke-dashoffset: 0; } }
+/* Com os cartões mudando de lugar, os botões de decisão esperam: ninguém aprova o que passou por baixo do cursor. */
+.fr-ws.mexendo .fr-perm button, .fr-ws.mexendo .fr-botoes .btn { pointer-events: none; }
+
+/* Três jeitos de abrir, na beira do cartão. */
+.tem-barra { position: relative; }
+.tt-barra { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.tt-barra button { display: grid; place-items: center; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--text-2); cursor: pointer; }
+.tt-barra button:hover { background: var(--hover); color: var(--text); }
+.tem-barra > .tt-barra { position: absolute; top: -16px; right: 10px; z-index: 3; box-shadow: var(--e2); opacity: 0; transform: translateY(4px); transition: opacity var(--t-click) var(--ease), transform var(--t-click) var(--ease); }
+.tem-barra:hover > .tt-barra, .tem-barra:focus-within > .tt-barra { opacity: 1; transform: none; }
+.fr-ph-t .tt-barra { flex: none; }
+@media (hover: none) { .tem-barra > .tt-barra { opacity: 1; transform: none; } }
+.tt-aberto { display: flex; flex-direction: column; border: 1px solid var(--border-2, var(--border)); border-radius: 16px; background: var(--surface); box-shadow: var(--e3); overflow: hidden; animation: tt-cresce .3s cubic-bezier(.2, .9, .25, 1.02); }
+@keyframes tt-cresce { from { opacity: 0; transform: scale(.9); } }
+.os-win32 .tt-aberto .fr-ph, .os-linux .tt-aberto .fr-ph, .tt-aberto .fr-ph { padding: 14px 16px 10px; cursor: grab; }
+.tt-aberto .fr-corpo { padding: 14px 16px; gap: 16px; cursor: auto; user-select: text; }
+.tt-aberto .fr-rodape { padding: 10px 16px; }
+.tt-aberto .fr-ph .tit.g { --m: 30px; gap: 10px; } .tt-aberto .fr-ph .tit.g h2 { font-size: 16px; line-height: 22px; }
+
+.fr-area { grid-column: 1 / -1; align-self: stretch; position: relative; min-width: 0; min-height: 0; border-top: 1px solid var(--border); background: var(--canvas); overflow: hidden; isolation: isolate; /* as janelas soltas nunca passam por cima da conversa */ }
+.fr-cena { position: absolute; inset: 0; }
+.fr-cena > .fr-ws { position: absolute; inset: 0; border-top: 0; }
+.fr-ws.fr-vazio { display: grid; place-items: center; padding: 0 var(--cob-d, 0px) 0 var(--cob-e, 0px); }
+/* A parte que a conversa com a IA não cobre (useCoberto.ts mede). As peças que flutuam se arrumam aqui dentro. */
+.fr-livre { position: absolute; inset: 0 var(--cob-d, 0px) 0 var(--cob-e, 0px); z-index: 8; pointer-events: none; container: livre / inline-size; }
+.fr-livre > *, .tt-avisos > * { pointer-events: auto; }
+.tt-onde { top: 14px; left: 16px; display: flex; align-items: center; gap: 2px; max-width: min(560px, calc(100% - 32px)); min-height: 38px; padding: 3px 5px; border-radius: 12px; font-size: 13px; }
+.tt-onde > i { color: var(--text-3); font-style: normal; }
+.tt-onde > b { padding: 0 8px; font-weight: 600; }
+.tt-onde .btn { flex: none; max-width: 220px; }
+.tt-proj { position: relative; }
+.tt-menu { position: absolute; top: calc(100% + 8px); left: -4px; min-width: 240px; max-width: min(360px, calc(100cqw - 32px)); max-height: 320px; overflow: auto; padding: 5px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--e3); }
+.tt-menu button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: 13px var(--font); text-align: left; cursor: pointer; }
+.tt-menu button:hover:not(:disabled) { background: var(--hover); } .tt-menu button:disabled { color: var(--text-3); cursor: default; }
+.tt-menu svg { flex: none; color: var(--text-2); }
+
+.tt-zoom { left: 16px; bottom: 16px; padding: 4px; border-radius: 12px; gap: 2px; }
+.tt-zoom .mono { width: 42px; text-align: center; }
+.tt-avisos { position: absolute; top: 14px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.fr-livre > .tt-avisos { pointer-events: none; }
+.tt-ir { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 99px; color: var(--text); font: 500 13px var(--font); cursor: pointer; white-space: nowrap; --k: var(--warn-fill); }
+.tt-ir:hover { background: var(--hover); }
+.tt-ir.ia > svg:first-child { color: var(--brand); }
+.fr-comando .fr-dica { margin: 0; }
+.fr-comando { left: 50%; bottom: 16px; transform: translateX(-50%); width: min(620px, calc(100% - 460px)); min-width: min(440px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; container: barra / inline-size; }
+.fr-comando:focus-within { border-color: var(--accent); }
+.fr-comando textarea { width: 100%; min-height: 24px; max-height: 132px; padding: 2px 4px; border: 0; outline: 0; background: none; color: var(--text); font: 14px/20px var(--font); resize: none; }
+.fr-comando textarea::placeholder { color: var(--text-3); }
+.fr-comando-pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.fr-comando-pe .fr-quem { max-width: 172px; }
+.fr-comando-pe select { width: auto; max-width: 150px; height: 32px; }
+/* Os avisos sobem para não cobrir a barra de comando: a conta é uma só, `--ilha-base`, em agentes-painel.css. */
+/* Sem espaço dos dois lados, a barra sobe para não bater no zoom; mais estreito ainda, os avisos descem uma linha. */
+@container livre (max-width: 936px) { .fr-comando { bottom: 68px; width: min(620px, calc(100% - 32px)); } }
+@container livre (max-width: 560px) { .tt-avisos { top: 60px; } }
+@container barra (max-width: 448px) { .fr-comando-pe .fr-quem .ell { display: none; } } /* pela largura da barra: quando ela alarga, os nomes só voltam depois que cabem */
+.fr-area:has(.tt-avisos > *) .tt-onde { max-width: min(560px, calc(100% - 276px)); }
+@container livre (max-width: 560px) { .fr-area .tt-onde.tt-onde { max-width: calc(100% - 32px); } }
+/* As peças andam para o lado: um clique duplo que começou numa não termina em outra. */
+body[data-abrindo] :is(.fr-comando, .tt-avisos, .fr-painel) button { pointer-events: none; }
+/* Sem movimento (sistema ou modo leve): nada anda, mas o desenho do fio continua dizendo em que pé está. */
+/* No modo leve tudo leva 80 ms para mudar (flow18.css); o quadro e o que flutua nele vão direto para o lugar novo. */
+html.leve .fr-area :is(.react-flow__viewport, .fr-livre, .fr-livre > *, .jn) { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .fr-area *, .fr-area *::after { animation: none !important; } .tem-barra > .tt-barra { transition: none; } }
+@media (max-width: 1100px) { .fr-pg.teia { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); } .fr-pg.teia > :last-child { grid-row: 3; } .fr-pg.teia .fr-topo { padding-right: 32px; } .fr-pg.teia .fr-exemplo { justify-self: stretch; margin-left: 32px; white-space: normal; } }
+/* Celular: o cabeçalho fica só com os ícones e o aviso quebra em linhas. */
+@media (max-width: 640px) {
+  .page-hd:has([aria-label="Jeito de ver"]) { padding: 0 16px !important; }
+  .page-hd [aria-label="Jeito de ver"] button { gap: 0; font-size: 0; }
+  .fr-pg.teia .fr-exemplo { flex-wrap: wrap; margin-left: 16px; margin-right: 16px; }
+  .fr-pg.teia .fr-exemplo > span:not(.tag) { flex: 1 1 100%; order: 3; }
+}

@@ -85,8 +85,8 @@ try {
   await card.locator('.ag-item', { hasText: 'Checkout com Pix' }).click();
   await card.locator('.ag-msgs').waitFor({ timeout: 8000 });
   // ícones reais dos agentes carregam no app instalado (file://), não só no navegador
-  r.icones = await card.locator('.ag-novo img.ag-logo').evaluateAll((l) => l.map((i) => [i.alt, i.complete && i.naturalWidth > 0]));
-  ok(r.icones.length === 3 && r.icones.every((x) => x[1]), 'ícone de agente quebrado: ' + JSON.stringify(r.icones));
+  r.icones = await card.locator('.ag-novo [data-agente]').evaluateAll((l) => l.map((i) => [i.dataset.agente, i.tagName === 'IMG' ? i.complete && i.naturalWidth > 0 : i.querySelector('path').getBBox().width > 8]));
+  ok(r.icones.length === 5 && r.icones.every((x) => x[1]), 'ícone de agente quebrado: ' + JSON.stringify(r.icones));
 
   // 1. pull request de dentro da sessão
   const prBtn = card.locator('.ag-pr').getByRole('button', { name: 'Abrir pull request' });

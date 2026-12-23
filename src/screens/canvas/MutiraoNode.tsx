@@ -22,14 +22,14 @@ import { Palco } from '../../components/tear/Palco';
 import { Montando } from '../../components/tear/Montando';
 import { FiosNoQuadro } from '../../components/tear/FiosNoQuadro';
 import { useTrama } from '../../data/store';
-import { desenharTear, duracao, numeroCurto, situacaoDo } from '../../data/tear';
+import { desenharTear, duracao, numeroCurto, situacaoDo } from '../../data/tearMutirao';
 import { familia } from '../../data/painelNovelos';
 import { guardarRascunho, mutiroes, useRascunho } from '../../ai/mutirao';
 import { notify } from '../../components/Notice';
 import type { Trabalho } from '../../data/novelos';
 import { useCanvasActions } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
-import '../../styles/tear.css';
+import '../../styles/tear-mutirao.css';
 
 /** Topo, rodapé e respiro, fora das faixas; e a coluna da malha, fora do tear. */
 const FORA = 246, MALHA = 236;
@@ -121,7 +121,7 @@ function Andamento({ raiz, aberta, setAberta, guarda, setGuarda, outro, ver, exp
     <div className="te-cima">
     <header className="te-topo" ref={topo}>
       <div className="te-diz">
-        <p className="te-objetivo" title={raiz.pedido}>{raiz.pedido}</p>
+        <p className="te-objetivo" title={raiz.pedido}><Icon name="users" size={14} />{raiz.pedido}</p>
         <h3 className="te-frase" aria-live="polite"><TextoAnimado key={sit.titulo} texto={sit.titulo} /></h3>
         {sit.momento !== 'pergunta' && sit.texto && <p className="te-detalhe">{sit.texto}</p>}
       </div>

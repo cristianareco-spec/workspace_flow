@@ -4,6 +4,8 @@
  */
 import { memo, useMemo, useState } from 'react';
 import { VERBO, deCodigo, matriz, naMatriz, rotulo, type Indice, type Peca } from '../../data/porDentro';
+import { Estado } from '../MarcaMotion';
+import { Titulo } from '../Titulo';
 import { LugarBtn, ProvaDe, type Fazer } from './Ficha';
 
 export function No({ le, grava }: { le?: boolean; grava?: boolean }) {
@@ -13,15 +15,15 @@ const Nome = ({ p }: { p: Peca }) => <b className={deCodigo(p.tipo) ? 'pd-mono' 
 export function Dados({ ix, fz }: { ix: Indice; fz: Fazer }) {
   const m = useMemo(() => matriz(ix), [ix]), [cel, setCel] = useState<{ l: string; c: string } | null>(null), porArea = m.colunas.some((c) => c.id.startsWith('grupo:'));
   const c = cel && m.celula.get(naMatriz(cel.l, cel.c)), linha = cel && ix.peca.get(cel.l), col = cel && m.colunas.find((x) => x.id === cel.c);
-  if (!m.linhas.length) return <div className="pd-vazio"><h3>Nenhum dado para cruzar.</h3><p>Não achei telas nem APIs que leiam ou gravem numa tabela deste projeto.</p></div>;
+  if (!m.linhas.length) return <div className="pd-vazio"><Estado tipo="vazio" titulo="Nenhum dado para cruzar." texto="Não achei telas nem APIs que leiam ou gravem numa tabela deste projeto." /></div>;
   return (
     <>
       <Grade m={m} cel={cel} aoTocar={setCel} fz={fz} />
       <aside className="pd-lado nowheel">
         {c && linha && col ? (
           <div className="pd-ficha">
-            <header><button type="button" className="pd-volta" onClick={() => setCel(null)}>Fechar</button><small>{c.le && c.grava ? 'Lê e grava' : c.grava ? 'Grava' : 'Só lê'}</small><h3>{col.nome}</h3><div className="pd-sub"><button type="button" className={`pd-ficha-b${deCodigo(linha.tipo) ? ' pd-mono' : ''}`} onClick={() => fz.focar({ id: linha.id })}>{linha.nome}</button></div></header>
-            <section className="pd-sec"><h4>Por onde passa<em>{c.rotas.length}</em></h4>
+            <header><button type="button" className="pd-volta" onClick={() => setCel(null)}>Fechar</button><Titulo tom="codigo" icone="conn" dica={c.le && c.grava ? 'Lê e grava' : c.grava ? 'Grava' : 'Só lê'}>{col.nome}</Titulo><div className="pd-sub"><button type="button" className={`pd-ficha-b${deCodigo(linha.tipo) ? ' pd-mono' : ''}`} onClick={() => fz.focar({ id: linha.id })}>{linha.nome}</button></div></header>
+            <section className="pd-sec"><Titulo n={4} icone="route">Por onde passa<span className="tit-n">{c.rotas.length}</span></Titulo>
               {c.rotas.map((r, i) => { const fim = r[r.length - 1], p = fim.provas[0]; return (
                 <div key={i} className="pd-rota">
                   <p>{r.map((f, j) => <span key={j}>{j === 0 && <Nome p={ix.peca.get(f.de)!} />} {VERBO[f.tipo]} <Nome p={ix.peca.get(f.para)!} /></span>)}</p>
@@ -31,7 +33,7 @@ export function Dados({ ix, fz }: { ix: Indice; fz: Fazer }) {
           </div>
         ) : (
           <div className="pd-ficha">
-            <header><small>Quem mexe em quê</small><h3>{m.linhas.length} {m.linhas.length === 1 ? 'dado' : 'dados'} e {m.colunas.length} {porArea ? (m.colunas.length === 1 ? 'área de APIs' : 'áreas de APIs') : m.colunas.length === 1 ? 'tela' : 'telas'}</h3></header>
+            <header><Titulo tom="codigo" icone="grid" dica={`${m.linhas.length} ${m.linhas.length === 1 ? 'dado' : 'dados'} e ${m.colunas.length} ${porArea ? (m.colunas.length === 1 ? 'área de APIs' : 'áreas de APIs') : m.colunas.length === 1 ? 'tela' : 'telas'}`}>Quem mexe em quê</Titulo></header>
             <p className="pd-frase fraca">{porArea ? 'Nenhuma tela chega direto nos dados, então as colunas são as áreas das APIs.' : 'Cada coluna é uma tela.'} Toque num nó para ver por onde passa.</p>
             <ul className="pd-legenda"><li><No le />lê</li><li><No grava />grava</li><li><No le grava />lê e grava</li></ul>
           </div>

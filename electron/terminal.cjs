@@ -39,6 +39,9 @@ const PRESETS = {
   gemini: { name: 'Gemini CLI', cmd: 'gemini', bin: 'gemini' },
   cursor: { name: 'Cursor Agent', cmd: 'cursor-agent', bin: 'cursor-agent' },
   antigravity: { name: 'Antigravity (agy)', cmd: 'agy', bin: 'agy' },
+  opencode: { name: 'opencode', cmd: 'opencode', bin: 'opencode' },
+  copilot: { name: 'Copilot CLI', cmd: 'copilot', bin: 'copilot' },
+  aider: { name: 'Aider', cmd: 'aider', bin: 'aider' },
   npm: { name: 'npm run dev', cmd: 'npm run dev', bin: 'npm' },
   gh: { name: 'GitHub CLI (login)', cmd: 'gh auth login', bin: 'gh' },
   // n8n no próprio computador (instalado pela pessoa via npm; o trama não embute o n8n).
@@ -108,7 +111,7 @@ function linhaComAviso(aviso, cmd, ps) {
   return `printf '\\033[33m%s\\033[0m\\n' '${aviso.replace(/'/g, "'\\''")}'; ${cmd}`;
 }
 
-function setup({ getMain, DATA }) {
+function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false }) {
   const LOGS = path.join(DATA, 'terminais');
   const sessions = new Map(); // id -> { p, buf, preset, cwd, alive, logQ, started }
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
@@ -135,7 +138,10 @@ function setup({ getMain, DATA }) {
     // retomar sessão: o programa é o do agente da sessão
     const preset = opts.retomar && own(RETOMA_AGENTE, opts.retomar.agente) ? opts.retomar.agente : own(PRESETS, opts.preset) ? opts.preset : 'shell';
     const linhaIa = linhaAgente(preset, opts);
+    if (trocando(PRESETS[preset].bin)) throw new Error(`O ${PRESETS[preset].name} está sendo atualizado agora. Espere terminar e abra de novo.`);
     let cwd = String(opts.cwd || '');
+    const daFrota = /^frota:([\w-]{4,40})$/.exec(cwd)?.[1];
+    if (daFrota) cwd = copia(daFrota); // terminal da pessoa na cópia de um agente
     try { if (!cwd || !fs.statSync(cwd).isDirectory()) cwd = os.homedir(); } catch { cwd = os.homedir(); }
     const sh = shell();
     // Rodar o projeto: confere antes se o programa existe neste computador (0.27).
@@ -177,6 +183,7 @@ function setup({ getMain, DATA }) {
       // depois da falha a pessoa rodou outro comando e o servidor subiu: o card deixa de dizer "falhou"
       else if (s.failed && rodar.SUBIU.test(d)) { s.failed = false; send('term:fail', key, false); }
       if (!typed) setTimeout(typeCmd, 250);
+      if (daFrota) mexeu(daFrota); // o comando pode ter mudado arquivos da cópia: o trama conta de novo
     });
     setTimeout(typeCmd, 1500);
     p.onExit(({ exitCode }) => { s.alive = false; clearInterval(s.vigia); flushLog(key, s); send('term:exit', key, exitCode); });
@@ -246,8 +253,53 @@ function setup({ getMain, DATA }) {
     return true;
   });
 
+  /**
+   * Terminal de um agente da frota (electron/frota.cjs, 0.41): abre o programa direto, sem shell no meio, e aparece
+   * para a tela como qualquer outro terminal (attach, write, resize). Só o processo principal chama isto.
+   */
+  function abrir(id, { file, args, cwd, env, nome, aoTexto, aoSair, preset = 'frota' }) {
+    const key = safeId(id), old = sessions.get(key);
+    if (old?.alive) throw new Error('Este terminal já está aberto.');
+    const guarda = preset !== 'preparo'; // entrar na conta mostra códigos: isso não vai para o histórico em disco
+    const p = loadPty().spawn(file, args, { name: 'xterm-256color', cols: 110, rows: 32, cwd, env: { ...env, TERM_PROGRAM: 'Trama', COLORTERM: 'truecolor' } });
+    const s = { p, buf: old?.buf && preset === 'frota' ? old.buf + '\r\n' : '', preset, cwd, alive: true, logQ: guarda ? `\n===== ${new Date().toISOString()} · ${nome} · ${cwd} =====\n` : '', started: Date.now(), aviso: '' };
+    sessions.set(key, s);
+    p.onData((d) => { s.buf = (s.buf + d).slice(-MAX_BUF); if (guarda) s.logQ += d; if (s.logQ.length > 8000) flushLog(key, s); send('term:data', key, d); aoTexto(d); });
+    p.onExit(({ exitCode }) => { s.alive = false; clearInterval(s.timer); flushLog(key, s); send('term:exit', key, exitCode); aoSair(exitCode); });
+    s.timer = setInterval(() => flushLog(key, s), 3000);
+    return { write: (d) => { if (s.alive) p.write(d); }, kill: () => { if (s.alive) p.kill(); } };
+  }
+  /** A tarefa acabou: esquece o terminal e apaga o histórico dele. */
+  function esquecer(id) {
+    const key = safeId(id), s = sessions.get(key);
+    if (s?.alive) return;
+    sessions.delete(key);
+    fs.rm(path.join(LOGS, key + '.log'), { force: true }, () => {});
+  }
+
+  /** A cópia de uma tarefa da frota vai ser apagada: fecha os terminais que a pessoa abriu dentro dela. */
+  function fecharEm(pasta) {
+    const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } }, base = real(pasta);
+    for (const s of sessions.values()) {
+      if (!s.alive || s.preset === 'frota') continue;
+      const r = path.relative(base, real(s.cwd));
+      if (r === '' || (!r.startsWith('..') && !path.isAbsolute(r))) try { s.p.kill(); } catch { /* já fechou */ }
+    }
+  }
+
+  /**
+   * Em quantos terminais da pessoa este programa está aberto: os cards dele e, no Mac e no Linux, também quem o digitou
+   * num terminal comum (no Windows o sistema não conta qual programa está na frente). Card aberto conta mesmo que a pessoa
+   * já tenha saído do agente: na dúvida ele está em uso, e a atualização espera.
+   */
+  const usando = (bin) => {
+    const naFrente = (s) => { try { return WIN ? '' : path.basename(String(s.p.process || '')); } catch { return ''; } };
+    return [...sessions.values()].filter((s) => s.alive && own(PRESETS, s.preset) && (PRESETS[s.preset].bin === bin || naFrente(s) === bin)).length;
+  };
+
   const killAll = () => { for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); if (s.alive) try { s.p.kill(); } catch { /* */ } } };
-  app.on('before-quit', killAll);
+  app.on('will-quit', killAll); // e não "before-quit": ali a pessoa ainda pode escolher Voltar
+  return { abrir, esquecer, fecharEm, usando };
 }
 
 module.exports = { setup, PRESETS, linhaAgente, linhaComAviso };

@@ -5,10 +5,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { MiniMap, useReactFlow, useViewportStore } from '@xyflow/react';
-import { stepByKey } from '../../data/n8n';
-import { SeloPlano } from '../../components/plano/Bloqueio';
-import type { Recurso } from '../../data/planos';
-import { N8nGlyph } from './AutomacaoCard';
 import { Avatar, HealthTag, Icon } from '../../components/ui';
 import { Markdown } from '../../components/Markdown';
 import { useTrama } from '../../data/store';
@@ -61,7 +57,7 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
         <button className={view === 'mapa' ? 'on' : ''} title="Mapa" aria-label="Mapa" onClick={() => setView('mapa')}><Icon name="grid" />Mapa</button>
         <button className={view === 'cronograma' ? 'on' : ''} title="Cronograma" aria-label="Cronograma" onClick={() => setView('cronograma')}><Icon name="cal" />Cronograma</button>
         <button className={view === 'trilha' ? 'on' : ''} title="Trilha" aria-label="Trilha" onClick={() => setView('trilha')}><Icon name="route" />Trilha</button>
-        <button className={view === 'rede' ? 'on' : ''} title="Rede" aria-label="Rede" onClick={() => setView('rede')}><Icon name="share" />Rede</button>
+        <button className={view === 'rede' ? 'on' : ''} title="Rede" aria-label="Rede" onClick={() => setView('rede')}><Icon name="rede" />Rede</button>
       </div>}
       <div className="row" style={{ gap: 8 }}>
         <span className="av-stack">
@@ -73,8 +69,8 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
         <BotaoNotificacoes />
         <BotaoComentarios espaco={space.id} />
         <FundoBotao spaceId={space.id} />
-        <button className="btn" onClick={onPresent}><Icon name="play" />Apresentar</button>
-        <button className="btn p" onClick={onShare}><Icon name="share" />Compartilhar</button>
+        <button className="btn cv-curto2" title="Apresentar" onClick={onPresent}><Icon name="play" />Apresentar</button>
+        <button className="btn p cv-curto3" title="Compartilhar" onClick={onShare}><Icon name="share" />Compartilhar</button>
       </div>
     </header>
   );
@@ -117,7 +113,7 @@ export function StructurePanel({ nodes, edges, selectedId, onPick, onOpen }: {
     .sort((a, b) => order(a) - order(b));
 
   return (
-    <aside className="float pop cv-float structure-panel" style={{ left: 12, top: 60, width: 248, height: 480, display: 'flex', flexDirection: 'column' }}>
+    <aside className="float pop cv-float structure-panel" style={{ left: 12, top: 60, width: 248, height: 480, maxHeight: 'calc(100% - 60px - var(--pe-mapa) - var(--alt-canto))', display: 'flex', flexDirection: 'column' }}>
       <div className="row" style={{ padding: '8px 8px 0 12px', justifyContent: 'space-between', borderBottom: '1px solid var(--border)' }}>
         <div style={{ display: 'flex', gap: 16 }}>
           {tabBtn('e', 'Estrutura')}
@@ -335,7 +331,7 @@ export function MapAndZoom({ phases }: { phases: number }) {
       <MiniMap
         position="bottom-left"
         className="float"
-        style={{ width: 188, height: 118, margin: 12, borderRadius: 16, overflow: 'hidden' }}
+        style={{ width: 188, height: 118, margin: '12px 12px var(--pe-mapa)', borderRadius: 16, overflow: 'hidden' }}
         bgColor="var(--surface)"
         maskColor="var(--minimap-mask)"
         maskStrokeColor="var(--accent)"
@@ -359,7 +355,7 @@ export function MapAndZoom({ phases }: { phases: number }) {
         ariaLabel="Minimapa"
       />
       {phases > 0 && <span className="mm-tag cv-float">{phases} {phases === 1 ? 'fase' : 'fases'}</span>}
-      <div className="float row cv-float zoom-bar" style={{ left: 12, bottom: 142, padding: 4, borderRadius: 12, gap: 2 }}>
+      <div className="float row cv-float zoom-bar" style={{ left: 12, bottom: 'calc(var(--pe-mapa) + 130px)', padding: 4, borderRadius: 12, gap: 2 }}>
         <button className="btn g i" aria-label="Diminuir zoom" onClick={() => rf.zoomOut({ duration: 220 })}><Icon name="minus" /></button>
         <button className="mono" onClick={() => rf.zoomTo(1, { duration: 380 })} title="Voltar a 100%"
           style={{ width: 44, textAlign: 'center', border: 0, background: 'none', cursor: 'pointer', padding: 0 }}>{Math.round(zoom * 100)}%</button>
@@ -378,7 +374,10 @@ export const TOOLS: [Tool, string, string, IconName][] = [
   ['x', 'Borracha', 'X', 'eraser'], ['k', 'Laser (apontar)', 'K', 'laser'], ['f', 'Fase', 'F', 'frame'], ['c', 'Conector', 'C', 'conn'],
 ];
 
-export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, aiOn, onRecord, onBrowse, onLive, onConnect, locked, onLock, onLibrary, libOn, onExport, onKeys, onTemplates }: {
+/** Abaixo desta largura, a barra inteira não cabe (medida com o botão Criar e as ferramentas do app do computador). */
+const ESTREITA = 1340;
+export function Toolbar({ onCriar, criando, tool, setTool, shape, setShape, onUpload, onClaude, aiOn, onRecord, onBrowse, onLive, onConnect, locked, onLock, onLibrary, libOn, onExport, onKeys, onTemplates }: {
+  /** Abre o menu Criar aqui (também na tecla /). */ onCriar: () => void; criando?: boolean;
   tool: Tool; setTool: (t: Tool) => void; shape: ShapeKind; setShape: (s: ShapeKind) => void;
   onUpload: () => void; onClaude: () => void; aiOn?: boolean; onRecord?: () => void; onBrowse?: () => void; onLive: () => void; onConnect: () => void;
   locked: boolean; onLock: () => void; onLibrary: () => void; libOn: boolean; onExport: () => void; onKeys: () => void; onTemplates: () => void;
@@ -390,11 +389,11 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
     </span>
   );
   // 0.23: em janela estreita, enviar, conectar, modelos, biblioteca e afins vão para o menu "Mais ferramentas".
-  const [estreita, setEstreita] = useState(() => window.innerWidth < 1180);
+  const [estreita, setEstreita] = useState(() => window.innerWidth < ESTREITA);
   const [mais, setMais] = useState(false);
   const maisRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const medir = () => { const e = window.innerWidth < 1180; setEstreita(e); if (!e) setMais(false); };
+    const medir = () => { const e = window.innerWidth < ESTREITA; setEstreita(e); if (!e) setMais(false); };
     window.addEventListener('resize', medir);
     return () => window.removeEventListener('resize', medir);
   }, []);
@@ -451,6 +450,11 @@ export function Toolbar({ tool, setTool, shape, setShape, onUpload, onClaude, ai
         )}
       </AnimatePresence>
       <div className="float row" role="toolbar" aria-label="Ferramentas" style={{ padding: 4, borderRadius: 12, gap: 2 }}>
+        <span className="tt">
+          <button className={`btn p tb-criar${criando ? ' on' : ''}`} aria-label="Criar aqui" aria-haspopup="dialog" aria-expanded={!!criando} onClick={onCriar}><Icon name="plus" />Criar</button>
+          <span className="tip"><span className="tipb">Tudo o que dá para criar no quadro<span className="kbd">/</span></span></span>
+        </span>
+        <span className="divider-v" style={{ margin: '0 2px' }} />
         {small(locked ? 'Ferramenta fica ativa depois de usar' : 'Manter ferramenta ativa', locked ? 'lock' : 'unlock', onLock, 'Q', locked)}
         <span className="divider-v" style={{ margin: '0 2px' }} />
         {TOOLS.map(([k, n, key, icon]) => (
@@ -558,241 +562,3 @@ export function margemLivre() {
   return { top: px(76), bottom: px(96), left: px(Math.max(32, larg('.structure-panel'))), right: px(Math.max(32, larg('.inspector'), larg('.style-panel'))) };
 }
 
-/* ---------- Menu rápido ao soltar uma conexão no vazio ---------- */
-export type QuickKind =
-  | 'step' | 'decision' | 'checklist' | 'note' | 'shape' | 'diamond' | 'pill' | 'text'
-  | 'card' | 'hub' | 'group' | 'pin' | 'table'
-  | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
-  | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-rosca' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
-  | 'embed' | 'dev-notion' | 'dev-clickup' | 'dev-crm' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
-  | 'cena' | 'crm-vivo' | 'pipe-fase' | 'novelo' | 'mutirao' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'w-agenda' | 'w-habito' | 'w-operacao' | 'w-mes' | 'w-dia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
-  | 'dev-codigo' | 'dev-arquivos' | 'dev-sessoes' | 'dev-agentes' | 'dev-ambientes' | 'dev-banco' | 'dev-raiox' | 'dev-qa'
-  | 'au-n8n' | 'au-webhook' | 'au-agenda' | 'au-formulario' | 'au-whatsapp' | 'au-telegram' | 'au-slack' | 'au-discord' | 'au-gmail' | 'au-planilha' | 'au-notion' | 'au-clickup' | 'au-http' | 'au-campos' | 'au-se' | 'au-esperar' | 'au-codigo' | 'au-agente' | 'au-claude' | 'au-memoria';
-
-/** O que cada opção do menu rápido cria: tipo, dados extras e tamanho aproximado (para posicionar). */
-export const QUICK: Record<QuickKind, { label: string; kind: TramaNode['type']; extra?: Record<string, unknown>; w: number; h: number; group: 'Fluxo' | 'Novelos' | 'Vendas' | 'Cards' | 'Apps' | 'Conectar' | 'Widgets' | '3D e orçamento' | 'Horta e sítio' | 'Dev' | 'Marketing' | 'Automação' | 'Dia a dia'; icon?: IconName; key?: string }> = {
-  step: { label: 'Etapa', kind: 'step', w: 280, h: 104, group: 'Fluxo', icon: 'step', key: 'E' },
-  decision: { label: 'Decisão', kind: 'decision', w: 240, h: 84, group: 'Fluxo', icon: 'dec', key: 'D' },
-  shape: { label: 'Caixa', kind: 'shape', extra: { shape: 'round' }, w: 170, h: 88, group: 'Fluxo' },
-  diamond: { label: 'Losango', kind: 'shape', extra: { shape: 'diamond' }, w: 160, h: 120, group: 'Fluxo' },
-  pill: { label: 'Início / fim', kind: 'shape', extra: { shape: 'pill' }, w: 170, h: 60, group: 'Fluxo' },
-  note: { label: 'Nota', kind: 'note', w: 280, h: 104, group: 'Fluxo', icon: 'note', key: 'N' },
-  checklist: { label: 'Checklist', kind: 'checklist', w: 280, h: 150, group: 'Fluxo', icon: 'check', key: 'I' },
-  text: { label: 'Texto', kind: 'text', w: 140, h: 36, group: 'Fluxo', icon: 'text', key: 'T' },
-  card: { label: 'Card', kind: 'card', w: 300, h: 180, group: 'Cards', icon: 'panel' },
-  hub: { label: 'Hub / fonte', kind: 'hub', w: 150, h: 170, group: 'Cards', icon: 'spark' },
-  group: { label: 'Grupo de serviços', kind: 'group', w: 250, h: 150, group: 'Cards', icon: 'stack' },
-  table: { label: 'Tabela', kind: 'table', w: 230, h: 120, group: 'Cards', icon: 'grid' },
-  pin: { label: 'Pin / dispositivo', kind: 'pin', w: 36, h: 44, group: 'Cards', icon: 'target' },
-  'app-email': { label: 'E-mail', kind: 'app', extra: { app: 'email' }, w: 340, h: 240, group: 'Apps' },
-  'app-planilha': { label: 'Planilha', kind: 'app', extra: { app: 'planilha' }, w: 380, h: 230, group: 'Apps' },
-  'app-documento': { label: 'Documento', kind: 'app', extra: { app: 'documento' }, w: 340, h: 240, group: 'Apps' },
-  'app-chat': { label: 'Chat', kind: 'app', extra: { app: 'chat' }, w: 340, h: 240, group: 'Apps' },
-  'app-kanban': { label: 'Kanban', kind: 'app', extra: { app: 'kanban' }, w: 420, h: 250, group: 'Apps' },
-  'app-navegador': { label: 'Navegador', kind: 'app', extra: { app: 'navegador' }, w: 340, h: 240, group: 'Apps' },
-  'app-codigo': { label: 'Código', kind: 'app', extra: { app: 'codigo' }, w: 340, h: 240, group: 'Apps' },
-  'app-terminal': { label: 'Terminal', kind: 'app', extra: { app: 'terminal' }, w: 340, h: 240, group: 'Apps' },
-  'app-painel': { label: 'Painel de KPIs', kind: 'app', extra: { app: 'painel' }, w: 360, h: 200, group: 'Apps' },
-  embed: { label: 'Arquivo conectado', kind: 'embed', w: 620, h: 440, group: 'Conectar', icon: 'plug' },
-  'dev-notion': { label: 'Base do Notion (tabela e quadro)', kind: 'dev', extra: { kind: 'notion' }, w: 640, h: 420, group: 'Conectar', icon: 'stack' },
-  'dev-crm': { label: 'CRM de vendas (HubSpot, Pipedrive)', kind: 'dev', extra: { kind: 'crm' }, w: 760, h: 460, group: 'Conectar', icon: 'flag' },
-  'dev-clickup': { label: 'Lista do ClickUp (tarefas)', kind: 'dev', extra: { kind: 'clickup' }, w: 640, h: 420, group: 'Conectar', icon: 'check' },
-  'com-whatsapp': { label: 'WhatsApp no quadro', kind: 'embed', extra: { service: 'whatsapp', url: 'https://web.whatsapp.com/', title: 'WhatsApp' }, w: 460, h: 620, group: 'Conectar', icon: 'chat' },
-  'com-slack': { label: 'Slack no quadro', kind: 'embed', extra: { service: 'slack', url: 'https://app.slack.com/client', title: 'Slack' }, w: 560, h: 560, group: 'Conectar', icon: 'chat' },
-  'w-metrica': { label: 'Métrica', kind: 'widget', extra: { kind: 'metrica' }, w: 220, h: 150, group: 'Widgets' },
-  'w-barras': { label: 'Barras', kind: 'widget', extra: { kind: 'barras' }, w: 300, h: 150, group: 'Widgets' },
-  'w-linha': { label: 'Linha', kind: 'widget', extra: { kind: 'linha' }, w: 300, h: 150, group: 'Widgets' },
-  'w-medidor': { label: 'Medidor', kind: 'widget', extra: { kind: 'medidor' }, w: 220, h: 210, group: 'Widgets' },
-  'w-interruptor': { label: 'Interruptor', kind: 'widget', extra: { kind: 'interruptor' }, w: 220, h: 92, group: 'Widgets' },
-  'w-nivel': { label: 'Nível', kind: 'widget', extra: { kind: 'nivel' }, w: 220, h: 110, group: 'Widgets' },
-  'w-status': { label: 'Lista de status', kind: 'widget', extra: { kind: 'status' }, w: 280, h: 150, group: 'Widgets' },
-  'w-anel': { label: 'Anel de meta (KPI)', kind: 'widget', extra: { kind: 'anel' }, w: 220, h: 230, group: 'Widgets' },
-  'w-rosca': { label: 'Rosca (partes do todo)', kind: 'widget', extra: { kind: 'rosca' }, w: 320, h: 220, group: 'Widgets' },
-  'w-ranking': { label: 'Ranking', kind: 'widget', extra: { kind: 'ranking' }, w: 280, h: 220, group: 'Widgets' },
-  'w-pessoa': { label: 'Cartão de pessoa', kind: 'widget', extra: { kind: 'pessoa' }, w: 260, h: 200, group: 'Widgets' },
-  'w-cartaz': { label: 'Cartaz com chips', kind: 'widget', extra: { kind: 'cartaz' }, w: 360, h: 420, group: 'Widgets' },
-  'w-cultivos': { label: 'Cartaz de verduras (desenhadas)', kind: 'widget', extra: { kind: 'cultivos' }, w: 560, h: 420, group: 'Widgets' },
-  'w-funil': { label: 'Funil de marketing e vendas', kind: 'widget', extra: { kind: 'funil' }, w: 420, h: 340, group: 'Marketing' },
-  'w-persona': { label: 'Persona (cliente ideal)', kind: 'widget', extra: { kind: 'persona' }, w: 320, h: 330, group: 'Marketing' },
-  'w-calendario': { label: 'Calendário de conteúdo', kind: 'widget', extra: { kind: 'calendario' }, w: 620, h: 300, group: 'Marketing' },
-  'w-dia': { label: 'Resumo do dia (lê o quadro)', kind: 'widget', extra: { kind: 'dia' }, w: 320, h: 400, group: 'Dia a dia' },
-  'w-agenda': { label: 'Tarefas e eventos (linha do tempo)', kind: 'widget', extra: { kind: 'agenda' }, w: 320, h: 400, group: 'Dia a dia' },
-  'w-operacao': { label: 'Painel de operação (alertas)', kind: 'widget', extra: { kind: 'operacao' }, w: 640, h: 520, group: 'Widgets' },
-  'w-habito': { label: 'Hábito da semana', kind: 'widget', extra: { kind: 'habito' }, w: 340, h: 170, group: 'Dia a dia' },
-  'w-mes': { label: 'Calendário do mês', kind: 'widget', extra: { kind: 'mes' }, w: 320, h: 380, group: 'Dia a dia' },
-  'w-midia': { label: 'Tela de mídia (tempo e faixa)', kind: 'widget', extra: { kind: 'midia' }, w: 400, h: 230, group: 'Widgets' },
-  'b-estufa': { label: 'Estufa', kind: 'build', extra: { kind: 'estufa' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
-  'b-cobertura': { label: 'Cobertura', kind: 'build', extra: { kind: 'cobertura' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
-  'b-pergolado': { label: 'Pergolado', kind: 'build', extra: { kind: 'pergolado' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
-  'b-tenda': { label: 'Tenda / barraca', kind: 'build', extra: { kind: 'tenda' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
-  'b-galpao': { label: 'Galpão', kind: 'build', extra: { kind: 'galpao' }, w: 340, h: 330, group: '3D e orçamento', icon: 'cube' },
-  'b-solar': { label: 'Usina solar', kind: 'build', extra: { kind: 'solar' }, w: 340, h: 330, group: '3D e orçamento', icon: 'sun' },
-  'crm-vivo': { label: 'CRM vivo (o que fazer hoje para vender)', kind: 'crm', w: 380, h: 320, group: 'Vendas', icon: 'target' },
-  novelo: { label: 'Novelo (bot de IA que trabalha no quadro)', kind: 'novelo', w: 360, h: 460, group: 'Novelos', icon: 'spark' },
-  mutirao: { label: 'Mutirão (vários novelos no mesmo trabalho)', kind: 'mutirao', w: 1120, h: 640, group: 'Novelos', icon: 'users' },
-  'pipe-fase': { label: 'Pipe (processo com cards que andam de fase)', kind: 'pipe', w: 300, h: 380, group: 'Fluxo', icon: 'route' },
-  cena: { label: 'Cena 3D (peças e fluxo)', kind: 'cena', w: 640, h: 460, group: '3D e orçamento', icon: 'cube' },
-  'dev-celular': { label: 'Tela de app (celular)', kind: 'dev', extra: { kind: 'tela', device: 'celular' }, w: 200, h: 400, group: 'Dev', icon: 'monitor' },
-  'dev-computador': { label: 'Tela de sistema (computador)', kind: 'dev', extra: { kind: 'tela', device: 'computador' }, w: 460, h: 320, group: 'Dev', icon: 'monitor' },
-  'dev-agente': { label: 'Agente de IA (roda no Claude/Codex)', kind: 'dev', extra: { kind: 'agente' }, w: 300, h: 230, group: 'Dev', icon: 'spark' },
-  'dev-dado': { label: 'Dado / linhagem', kind: 'dev', extra: { kind: 'dado' }, w: 270, h: 200, group: 'Dev', icon: 'stack' },
-  'dev-terminal': { label: 'Terminal (Claude, Codex, Gemini…)', kind: 'dev', extra: { kind: 'terminal' }, w: 560, h: 360, group: 'Dev', icon: 'keyboard' },
-  'dev-arquivos': { label: 'Arquivos do projeto', kind: 'dev', extra: { kind: 'arquivos' }, w: 300, h: 520, group: 'Dev', icon: 'folder' },
-  'dev-codigo': { label: 'Editor de código', kind: 'dev', extra: { kind: 'codigo', tree: true }, w: 820, h: 520, group: 'Dev', icon: 'terminal' },
-  'dev-sessoes': { label: 'Sessões na nuvem (Claude, Codex…)', kind: 'dev', extra: { kind: 'sessoes' }, w: 420, h: 520, group: 'Dev', icon: 'globe' },
-  'dev-agentes': { label: 'Sessões dos agentes (neste PC)', kind: 'dev', extra: { kind: 'agentes', intervalo: 20 }, w: 980, h: 600, group: 'Dev', icon: 'history' },
-  'dev-ambientes': { label: 'Ambientes (produção, staging, prévias)', kind: 'dev', extra: { kind: 'ambientes' }, w: 460, h: 560, group: 'Dev', icon: 'globe' },
-  'dev-banco': { label: 'Base de dados (Supabase)', kind: 'dev', extra: { kind: 'banco' }, w: 720, h: 500, group: 'Dev', icon: 'stack' },
-  'dev-raiox': { label: 'Raio-X (como isso funciona?)', kind: 'dev', extra: { kind: 'raiox' }, w: 520, h: 560, group: 'Dev', icon: 'target' },
-  'dev-qa': { label: 'Relatório de QA (achados do agente)', kind: 'dev', extra: { kind: 'qa' }, w: 560, h: 560, group: 'Dev', icon: 'check' },
-  'dev-aovivo': { label: 'Projeto ao vivo (pasta)', kind: 'dev', extra: { kind: 'aovivo' }, w: 320, h: 400, group: 'Dev', icon: 'route' },
-  'dev-github': { label: 'GitHub: pull requests', kind: 'dev', extra: { kind: 'github' }, w: 380, h: 420, group: 'Dev', icon: 'conn' },
-  canteiro: { label: 'Canteiro / vaso', kind: 'canteiro', w: 300, h: 380, group: 'Horta e sítio', icon: 'leaf' },
-  'b-horta': { label: 'Horta urbana', kind: 'build', extra: { kind: 'horta' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
-  'b-oficina': { label: 'Oficina com área coberta', kind: 'build', extra: { kind: 'oficina' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
-  'b-celeiro': { label: 'Celeiro com mezanino', kind: 'build', extra: { kind: 'celeiro' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
-  'b-atelie': { label: 'Ateliê com estufa', kind: 'build', extra: { kind: 'atelie' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
-  'b-conteiner': { label: 'Contêiner (fazenda/estufa)', kind: 'build', extra: { kind: 'conteiner' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
-  'b-cisterna': { label: 'Captação de chuva', kind: 'build', extra: { kind: 'cisterna' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
-  'b-galinheiro': { label: 'Galinheiro', kind: 'build', extra: { kind: 'galinheiro' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
-  'b-composteira': { label: 'Composteira', kind: 'build', extra: { kind: 'composteira' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
-  'b-lenheiro': { label: 'Lenheiro', kind: 'build', extra: { kind: 'lenheiro' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
-  'b-adega': { label: 'Adega de raízes', kind: 'build', extra: { kind: 'adega' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
-  'b-deposito': { label: 'Depósito de ferramentas', kind: 'build', extra: { kind: 'deposito' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
-  'b-cabana': { label: 'Cabana', kind: 'build', extra: { kind: 'cabana' }, w: 340, h: 330, group: 'Horta e sítio', icon: 'cube' },
-  'au-n8n': { label: 'Automação do n8n (card)', kind: 'dev', extra: { kind: 'n8n' }, w: 400, h: 380, group: 'Automação' },
-  'au-webhook': { label: stepByKey('webhook')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'webhook' }, w: 230, h: 92, group: 'Automação' },
-  'au-agenda': { label: stepByKey('agenda')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'agenda' }, w: 230, h: 92, group: 'Automação' },
-  'au-formulario': { label: stepByKey('formulario')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'formulario' }, w: 230, h: 92, group: 'Automação' },
-  'au-whatsapp': { label: stepByKey('whatsapp')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'whatsapp' }, w: 230, h: 92, group: 'Automação' },
-  'au-telegram': { label: stepByKey('telegram')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'telegram' }, w: 230, h: 92, group: 'Automação' },
-  'au-slack': { label: stepByKey('slack')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'slack' }, w: 230, h: 92, group: 'Automação' },
-  'au-discord': { label: stepByKey('discord')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'discord' }, w: 230, h: 92, group: 'Automação' },
-  'au-gmail': { label: stepByKey('gmail')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'gmail' }, w: 230, h: 92, group: 'Automação' },
-  'au-planilha': { label: stepByKey('planilha')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'planilha' }, w: 230, h: 92, group: 'Automação' },
-  'au-notion': { label: stepByKey('notion')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'notion' }, w: 230, h: 92, group: 'Automação' },
-  'au-clickup': { label: stepByKey('clickup')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'clickup' }, w: 230, h: 92, group: 'Automação' },
-  'au-http': { label: stepByKey('http')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'http' }, w: 230, h: 92, group: 'Automação' },
-  'au-campos': { label: stepByKey('campos')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'campos' }, w: 230, h: 92, group: 'Automação' },
-  'au-se': { label: stepByKey('se')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'se' }, w: 230, h: 92, group: 'Automação' },
-  'au-esperar': { label: stepByKey('esperar')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'esperar' }, w: 230, h: 92, group: 'Automação' },
-  'au-codigo': { label: stepByKey('codigo')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'codigo' }, w: 230, h: 92, group: 'Automação' },
-  'au-agente': { label: stepByKey('agente')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'agente' }, w: 230, h: 92, group: 'Automação' },
-  'au-claude': { label: stepByKey('claude')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'claude' }, w: 230, h: 92, group: 'Automação' },
-  'au-memoria': { label: stepByKey('memoria')!.label, kind: 'dev', extra: { kind: 'passo', stepKey: 'memoria' }, w: 230, h: 92, group: 'Automação' },
-};
-const Q_GROUPS = ['Fluxo', 'Novelos', 'Vendas', 'Cards', 'Dev', 'Apps', 'Conectar', 'Automação', 'Dia a dia', 'Widgets', 'Marketing', '3D e orçamento', 'Horta e sítio'] as const;
-/** Grupos do menu que são inteiros de um recurso pago: o selo fica no título, não em cada linha. */
-const GRUPO_PAGO: Partial<Record<(typeof Q_GROUPS)[number], Recurso>> = { Novelos: 'novelos', Vendas: 'pipes', Dev: 'dev', 'Automação': 'automacoes', '3D e orçamento': 'cena3d' };
-const APP_SVG: Record<string, string> = {
-  email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>',
-  planilha: '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 3.5v17"/>',
-  documento: '<path d="M6 2.5h8l4.5 4.5v14.5H6z"/><path d="M14 2.5V7h4.5M9 12h6M9 15.5h6"/>',
-  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
-  kanban: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="9.5" y="4" width="5" height="10" rx="1"/><rect x="16" y="4" width="5" height="13" rx="1"/>',
-  navegador: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/>',
-  codigo: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
-  terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/>',
-  painel: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>',
-  metrica: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
-  barras: '<path d="M5 20v-6M10 20V9M15 20v-9M20 20V5"/>',
-  linha: '<path d="m3 17 5-5 4 3 8-8"/><path d="M3 21h18"/>',
-  medidor: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4-5"/>',
-  interruptor: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><circle cx="16.5" cy="12" r="3"/>',
-  nivel: '<path d="M3 12h18"/><circle cx="14" cy="12" r="3"/>',
-  agenda: '<path d="M7 4v16"/><circle cx="7" cy="7" r="2.2"/><circle cx="7" cy="16" r="2.2"/><path d="M12 7h8M12 16h6"/>',
-  operacao: '<path d="M3 15 9 6h12l-6 9z"/><path d="M6 10.5h12M12 6l-6 9M16.5 6l-6 9"/><path d="M8 15v4M15 15v4"/>',
-  habito: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',
-  mes: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-  dia: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
-  status: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/>',
-};
-function QuickIcon({ k }: { k: QuickKind }) {
-  const q = QUICK[k];
-  if (k === 'shape' || k === 'diamond' || k === 'pill') return <ShapeGlyph shape={k === 'shape' ? 'round' : k} size={16} />;
-  if (k === 'au-n8n') return <span className="q-au" style={{ color: '#EA4B71' }}><N8nGlyph size={15} /></span>;
-  if (k.startsWith('au-')) { const st = stepByKey(k.slice(3)); return <span className="q-au" style={{ color: `var(--c-${st?.color ?? 'cinza'}-ln)` }}>{st?.glyph}</span>; }
-  const sub = k.startsWith('app-') ? k.slice(4) : k.startsWith('w-') ? k.slice(2) : null;
-  if (sub) return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: APP_SVG[sub] ?? '' }} />;
-  const kc = (KIND as Record<string, { color: string }>)[q.kind]?.color;
-  return <Icon name={q.icon ?? 'plus'} style={kc ? { color: kc } : undefined} />;
-}
-export function QuickMenu({ x, y, onPick, title = 'CRIAR AQUI', first }: { x: number; y: number; onPick: (k: QuickKind) => void; title?: string; first?: string }) {
-  // Mantém o menu inteiro dentro da área do canvas: mede o tamanho real e,
-  // se não couber nem assim, rola por dentro.
-  const ref = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState<{ left: number; top: number; maxH: number; w: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = ref.current; if (!el) return;
-    const place = () => {
-      const area = el.offsetParent as HTMLElement | null;
-      const aw = area?.clientWidth ?? window.innerWidth, ah = area?.clientHeight ?? window.innerHeight;
-      const w = Math.min(820, aw - 16);
-      const maxH = ah - 16;
-      el.style.width = `${w}px`; el.style.maxHeight = `${maxH}px`;
-      const h = Math.min(el.scrollHeight, maxH);
-      setBox({ w, maxH, left: Math.max(8, Math.min(x, aw - w - 8)), top: Math.max(8, Math.min(y, ah - h - 8)) });
-    };
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
-  }, [x, y]);
-  // 0.21: busca com foco automático, recentes e nome completo no tooltip.
-  const [q, setQ] = useState('');
-  const [rec] = useState<QuickKind[]>(() => { try { return (JSON.parse(localStorage.getItem('trama.criar.recentes') || '[]') as QuickKind[]).filter((k) => QUICK[k]).slice(0, 6); } catch { return []; } });
-  const pick = (k: QuickKind) => {
-    try { localStorage.setItem('trama.criar.recentes', JSON.stringify([k, ...rec.filter((r) => r !== k)].slice(0, 6))); } catch { /* sem armazenamento */ }
-    onPick(k);
-  };
-  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const termo = norm(q.trim());
-  const todos = Object.keys(QUICK) as QuickKind[];
-  const casa = (k: QuickKind) => !termo || norm(QUICK[k].label).includes(termo) || norm(QUICK[k].group).includes(termo);
-  const achados = todos.filter(casa);
-  const grupos = first && (Q_GROUPS as readonly string[]).includes(first) ? [first, ...Q_GROUPS.filter((g) => g !== first)] : [...Q_GROUPS];
-  const linha = (k: QuickKind, pre = '') => (
-    <button key={pre + k} className="trow" role="menuitem" title={QUICK[k].label} onClick={() => pick(k)}><QuickIcon k={k} /><span className="ell">{QUICK[k].label}</span>{QUICK[k].key && <span className="mono t3" style={{ marginLeft: 'auto' }}>{QUICK[k].key}</span>}</button>
-  );
-  useLayoutEffect(() => { window.dispatchEvent(new Event('resize')); }, [termo]);
-  // O foco só pega depois que o menu fica visível (ele nasce escondido para medir o tamanho).
-  const busca = useRef<HTMLInputElement>(null);
-  const visivel = !!box;
-  useLayoutEffect(() => { if (visivel) busca.current?.focus({ preventScroll: true }); }, [visivel]);
-  return (
-    <motion.div ref={ref} className="float qmenu" role="menu"
-      style={{ position: 'absolute', left: box?.left ?? x, top: box?.top ?? y, width: box?.w, maxHeight: box?.maxH, overflowY: 'auto', visibility: box ? 'visible' : 'hidden', zIndex: 20, borderRadius: 14, padding: 6 }}
-      initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.14, ease: [0.2, 0, 0, 1] }}>
-      <div className="qmenu-top">
-        <span className="mono t3">{title}</span>
-        <input ref={busca} className="qmenu-busca" value={q} placeholder="Buscar elemento…" aria-label="Buscar elemento para criar"
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            // Esc: sai do campo e repassa a tecla, para o quadro fechar o menu.
-            if (e.key === 'Escape') { e.currentTarget.blur(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
-            if (e.key === 'Enter' && achados.length) { e.preventDefault(); pick(achados[0]); }
-          }} />
-      </div>
-      {termo && !achados.length && <div className="t3" style={{ padding: '10px 8px' }}>Nada com “{q.trim()}”. Tente outro nome.</div>}
-      {!termo && rec.length > 0 && (
-        <div className="qmenu-rec">
-          <div className="qmenu-h">Recentes</div>
-          <div className="qmenu-recs">{rec.map((k) => linha(k, 'r-'))}</div>
-        </div>
-      )}
-      <div className="qmenu-cols">
-        {grupos.map((g) => {
-          const ks = achados.filter((k) => QUICK[k].group === g);
-          if (!ks.length) return null;
-          const pago = GRUPO_PAGO[g as keyof typeof GRUPO_PAGO];
-          return (
-            <div key={g} className="qmenu-g">
-              <div className="qmenu-h">{g}{pago && <> <SeloPlano recurso={pago} /></>}</div>
-              {ks.map((k) => linha(k))}
-            </div>
-          );
-        })}
-      </div>
-    </motion.div>
-  );
-}

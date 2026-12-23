@@ -186,11 +186,25 @@ async function scan(root, progress = () => {}) {
   };
 }
 
-function setup({ getMain, userData, remoto }) {
+/** O que dá para fazer, pelos cards do trama, na cópia de um agente. Gravar, enviar e voltar versões é da Frota. */
+const NA_COPIA = ['scan', 'list', 'read', 'write', 'search', 'symbols', 'diff', 'git', 'run', 'rename', 'delete'].map((x) => `proj:${x}`);
+const MUDA = ['proj:write', 'proj:rename', 'proj:delete', 'proj:undo'];
+
+function setup({ getMain, userData, remoto, copias }) {
   const { ipcMain: ipcReal, dialog } = require('electron');
   // "Pasta" que começa com github: é um ramo aberto direto no GitHub (electron/nuvem.cjs). O resto é pasta do computador.
-  const ipcMain = { handle: (nome, fn) => ipcReal.handle(nome, (e, root, ...a) => { const r = remoto?.(); if (r && r.eh(root)) { trusted(e); return r.chamar(nome, root, a); } return fn(e, root, ...a); }) };
+  const ipcMain = { handle: (nome, fn) => ipcReal.handle(nome, (e, root, ...a) => { const r = remoto?.(); if (r && r.eh(root)) { trusted(e); return r.chamar(nome, root, a); } return copiaDe(root) ? naCopia(nome, fn, e, root, a) : fn(e, root, ...a); }) };
+  // "frota:<id>" é a cópia de um agente da Frota: a tela nunca recebe nem escolhe o caminho dela.
+  const copiaDe = (root) => /^frota:([\w-]{4,40})$/.exec(String(root ?? ''))?.[1];
+  async function naCopia(nome, fn, e, root, a) {
+    trusted(e);
+    if (!NA_COPIA.includes(nome)) throw new Error('Na cópia de um agente, isso é feito pela Frota.');
+    const r = await fn(e, root, ...a);
+    if (MUDA.includes(nome)) copias?.()?.tocou(copiaDe(root));
+    return r;
+  }
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
+  const deAgente = new Set(); // cópias de agentes já abertas pelos cards
   const store = path.join(userData, 'pastas.json');
   let allowed = new Set();
   try { allowed = new Set(JSON.parse(fs.readFileSync(store, 'utf8'))); } catch { /* primeira vez */ }
@@ -198,6 +212,8 @@ function setup({ getMain, userData, remoto }) {
   const allow = (root) => { const p = path.resolve(root); allowed.delete(p); allowed.add(p); save(); };
   /** Pasta liberada? Se não, pergunta numa janela do sistema (o quadro não consegue responder por você). */
   async function ensure(root) {
+    const id = copiaDe(root);
+    if (id) { const f = copias?.(); if (!f) throw new Error('A Frota ainda está abrindo.'); const p = path.resolve(f.pasta(id)); deAgente.add(p); return p; }
     const base = path.resolve(String(root || ''));
     if (!root || !fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
     if (allowed.has(base)) return base;
@@ -235,7 +251,7 @@ function setup({ getMain, userData, remoto }) {
     const base = await ensure(root);
     if (running.has(base)) return running.get(base);
     let last = 0;
-    const p = scan(base, (pr) => { const now = Date.now(); if (now - last > 80 || pr.feito === pr.total) { last = now; send('proj:progress', base, pr); } }).finally(() => running.delete(base));
+    const p = scan(base, (pr) => { const now = Date.now(); if (now - last > 80 || pr.feito === pr.total) { last = now; send('proj:progress', copiaDe(root) ? root : base, pr); } }).finally(() => running.delete(base));
     running.set(base, p);
     return p;
   });
@@ -302,7 +318,10 @@ function setup({ getMain, userData, remoto }) {
   });
   /* ---------- Git local: ver o que mudou, gravar um commit e enviar (só com confirmação numa janela do sistema) ---------- */
   const { execFile } = require('node:child_process');
-  const git = (base, args, env) => new Promise((res, rej) => execFile('git', args, { cwd: base, maxBuffer: 8 * 1024 * 1024, timeout: 60000, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(env || {}) } },
+  // Dentro da cópia de um agente pode haver outro repositório, com uma configuração que manda rodar programas: o Git
+  // não entra nele para olhar.
+  const semEntrar = (args) => ['-c', 'core.fsmonitor=false', args[0], ...(/^(?:status|diff)$/.test(args[0]) ? ['--ignore-submodules=dirty'] : []), ...args.slice(1)];
+  const git = (base, args, env) => new Promise((res, rej) => execFile('git', deAgente.has(base) ? semEntrar(args) : args, { cwd: base, maxBuffer: 8 * 1024 * 1024, timeout: 60000, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(env || {}) } },
     (err, out, se) => (err ? rej(new Error(err.code === 'ENOENT' ? 'O Git não está instalado neste computador.' : String(se || err.message).trim().split('\n').slice(-2).join(' ').slice(0, 300))) : res(String(out)))));
   const SECRET = /(^|\/)(\.env(\.(?!example$|sample$|template$)[\w.-]+)?|[^/]*\.pem|[^/]*\.key|id_rsa|id_ed25519|credentials\.json|[^/]*\.p12|[^/]*\.pfx)$/i;
   async function status(base) {
@@ -361,7 +380,8 @@ function setup({ getMain, userData, remoto }) {
   });
   require('./pordentro.cjs').setup({ ipcMain, trusted, ensure, send });
   require('./oficina.cjs').setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick });
-  return { allow };
+  // para o resto do app só valem pastas de verdade: a cópia de um agente não vira projeto de outra tarefa
+  return { allow, liberada: (root) => allowed.has(path.resolve(root)), ensure: async (root) => { if (copiaDe(root)) throw new Error('Escolha a pasta do projeto.'); return ensure(root); } };
 }
 
 module.exports = { setup, scan, areaOf, moduleOf, extOf, LANG };

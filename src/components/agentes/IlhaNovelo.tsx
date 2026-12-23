@@ -19,7 +19,7 @@ import { aprovar, avisoDesfazer, desfazerTrabalho, pararTrabalho, responder } fr
 import { comoTerminou, familia, perguntasAbertas, resumoDoFecho, tipoDoPasso, type PerguntaAberta } from '../../data/painelNovelos';
 import { botoesDaPergunta, idsPrevia, liberaAteOFim, resumir, type Novelo, type Trabalho } from '../../data/novelos';
 import { faixaDaEntrega, faixaDaPergunta, type Mais } from '../../data/faixa';
-import { juntar } from '../../data/tear';
+import { juntar } from '../../data/tearMutirao';
 import { notify } from '../Notice';
 import { usePasseio, useVago } from '../passeio/loja';
 import { enderecoDoNo, irAoTrabalho } from '../tear/lugar';

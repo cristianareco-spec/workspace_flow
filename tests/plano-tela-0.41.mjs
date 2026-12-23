@@ -74,13 +74,13 @@ async function caso(plano, tema = 'light', largura = 1360) {
       await foto('planos'); await fechar();
     }
 
-    // Integrações: selo só na linha do n8n
-    await p.evaluate(async () => (await import('/src/screens/Integrar.tsx')).useIntegrar.getState().show());
-    await p.waitForSelector('.itg-row, .itg-chip'); await p.waitForTimeout(500);
-    const selos = await p.locator('.itg-back .kp-selo').count();
-    ok(selos === (travado ? 1 : 0), 'Integrações: selo só no n8n: ' + selos);
+    // Integrações: selo só no n8n (automação) e no GitHub (código)
+    await p.evaluate(async () => (await import('/src/data/ferramentasStore.ts')).useIntegrar.getState().show());
+    await p.waitForSelector('.itg [data-ligar]'); await p.waitForTimeout(500);
+    const selos = await p.evaluate(() => [...document.querySelectorAll('.itg .kp-selo')].map((x) => x.closest('[data-ligar]')?.dataset.ligar ?? 'solto').sort().join());
+    ok(selos === (travado ? 'github,n8n' : ''), 'Integrações: selo só no n8n e no GitHub: ' + selos);
     await foto('integracoes');
-    await p.evaluate(async () => (await import('/src/screens/Integrar.tsx')).useIntegrar.getState().hide()); await p.waitForTimeout(400);
+    await p.evaluate(async () => (await import('/src/data/ferramentasStore.ts')).useIntegrar.getState().hide()); await p.waitForTimeout(400);
 
     // Boas-vindas, passo do primeiro novelo
     await p.evaluate(async () => (await import('/src/screens/boasvindasLoja.ts')).abrirBoasvindas('novelo')); await p.waitForTimeout(700);
@@ -104,14 +104,14 @@ async function caso(plano, tema = 'light', largura = 1360) {
     };
     const total = () => p.evaluate(async (i) => (await import('/src/data/store.ts')).useTrama.getState().boards[i].nodes.length, id);
     if (await menu()) {
-      const g = await p.evaluate(() => [...document.querySelectorAll('.qmenu-h')].filter((h) => h.querySelector('.kp-selo')).map((h) => h.firstChild.textContent.trim()));
-      const linhas = await p.locator('.qmenu .trow .kp-selo').count();
+      const g = await p.evaluate(() => [...document.querySelectorAll('.qmenu-h')].filter((h) => h.querySelector('.kp-selo')).map((h) => h.querySelector('h3').textContent.trim()));
+      const linhas = await p.locator('.qmenu .qm-i .kp-selo').count();
       ok(g.join() === (travado ? 'Novelos,Vendas,Dev,Automação,3D e orçamento' : ''), 'selo no título dos grupos pagos: ' + g.join());
       ok(!linhas, 'nenhum selo nas linhas do menu: ' + linhas);
       await foto('criar-aqui');
       const antes = await p.locator('.react-flow__node').count();
       if (travado) {
-        await p.locator('.qmenu-busca').fill('Pipe (processo'); await p.keyboard.press('Enter');
+        await p.locator('.qmenu-busca').fill('Pipe'); await p.keyboard.press('Enter');
         ok(/Suas vendas/.test(await janela() ?? ''), 'criar pipe devia abrir o bloqueio');
         ok(await p.locator('.react-flow__node').count() === antes && !(await p.locator('.qmenu').count()), 'nada criado e o menu fecha');
         await foto('bloqueio-quadro'); await fechar();

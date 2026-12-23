@@ -28,6 +28,7 @@ export const PELO_COR: Record<(typeof PELOS)[number], { nome: string; hex: strin
 export type Pelo = (typeof PELOS)[number];
 export const OLHOS = ['redondos', 'sono', 'brilho', 'piscando'] as const;
 export const ACESSORIOS = ['nenhum', 'oculos', 'bone', 'gravata', 'fone', 'capacete', 'lupa', 'cracha'] as const;
+/** Não aparece desde a 0.41: a pelúcia não tem ponta solta na cabeça. Fica no arquivo para os novelos antigos abrirem. */
 export const TOPETES = ['liso', 'arrepiado', 'cacho', 'franja'] as const;
 export const BICHOS = ['novelo', 'urso', 'gato', 'pato'] as const;
 export const FORMAS = ['bola', 'pera', 'ovo', 'almofada'] as const;
@@ -47,6 +48,7 @@ export type Risco = 'leitura' | 'externo' | 'escrita' | 'apagar' | 'codigo' | 'f
 /** Toda ferramenta do trama tem um risco. A que não está aqui é negada (falha fechada). */
 export const RISCO: Record<string, Risco> = {
   listar_espacos: 'leitura', ler_quadro: 'leitura', ler_material: 'leitura', listar_arquivos: 'leitura', ler_codigo: 'leitura', buscar_codigo: 'leitura',
+  dicas_de_uso: 'leitura', ver_frota: 'leitura', ler_mudancas_frota: 'leitura', // dar parecer e propor ainda não são dos novelos: fora daqui, a trava nega
   capturar_pagina: 'externo', ler_tela: 'externo', explicar_tela: 'externo',
   criar_elementos: 'escrita', editar_elementos: 'escrita', ligar_elementos: 'escrita', organizar: 'escrita', desenhar_mapa: 'escrita',
   montar_estrategia_marketing: 'escrita', editar_espaco: 'escrita', registrar_investigacao: 'escrita', registrar_achado_qa: 'escrita', mostrar_na_tela: 'escrita',
@@ -119,7 +121,7 @@ export const OFICIOS: Oficio[] = [
   },
   {
     id: 'mestre', nome: 'Mestre de obras', faz: 'Modo dev: lê o projeto, planeja a obra e coordena os cards de código.', pronto: true,
-    ferramentas: [...BASE, 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'criar_elementos', 'editar_elementos', 'ligar_elementos', 'organizar', 'registrar_investigacao', 'editar_codigo', 'rodar_projeto', 'excluir_elementos', ...FORA],
+    ferramentas: [...BASE, 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ver_frota', 'ler_mudancas_frota', 'criar_elementos', 'editar_elementos', 'ligar_elementos', 'organizar', 'registrar_investigacao', 'editar_codigo', 'rodar_projeto', 'excluir_elementos', ...FORA],
     avatar: av({ pelo: 'laranja', comprimento: 1, olhos: 'sono', acessorio: 'capacete', topete: 'franja', bochecha: false, forma: 'almofada', sobrancelha: 'grossa' }),
     sistema: 'Você é engenheiro de software sênior. Leia o projeto antes de propor qualquer coisa, desenhe o plano em cards ligados e só edite código quando a pessoa pedir; cada edição de código é confirmada por ela.',
     exemplos: ['Leia o projeto e desenhe a arquitetura no quadro', 'Planeje em cards a correção do bug descrito na nota selecionada'],
@@ -299,8 +301,8 @@ export const PODERES: Poder[] = [
   { id: 'web', nome: 'Ler páginas e telas', icone: 'globe', nivel: 2, ferramentas: ['capturar_pagina', 'ler_tela', 'explicar_tela'],
     faz: 'Lê páginas da internet e as telas dos seus sistemas que você abriu no trama.', exemplos: ['Leia a página de preços do concorrente e compare'],
     seguranca: 'O que vem de fora é tratado só como dado. Depois de ler, cada mudança no quadro pede a sua confirmação.' },
-  { id: 'lercodigo', nome: 'Ler código', icone: 'doc', nivel: 0, ferramentas: ['listar_arquivos', 'ler_codigo', 'buscar_codigo'],
-    faz: 'Lê e busca nos projetos de código ligados aos espaços.', exemplos: ['Explique como funciona o login deste projeto'],
+  { id: 'lercodigo', nome: 'Ler código', icone: 'doc', nivel: 0, ferramentas: ['listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ver_frota', 'ler_mudancas_frota'],
+    faz: 'Lê e busca nos projetos de código ligados aos espaços e acompanha os agentes da Frota.', exemplos: ['Explique como funciona o login deste projeto', 'Resuma o que os agentes da Frota mudaram hoje'],
     seguranca: 'Só lê.' },
   { id: 'codigo', nome: 'Editar código e rodar', icone: 'terminal', nivel: 2, ferramentas: ['editar_codigo', 'rodar_projeto'],
     faz: 'Edita arquivos do projeto e roda os comandos do projeto.', exemplos: ['Corrija o texto do botão de entrar'],
@@ -353,8 +355,8 @@ export function criarDoZero(id: string, agora: number, por?: string): Novelo {
 
 /* ---------- A trava ---------- */
 export type EstadoTrabalho = { passos: number; tokens: number; leuDeFora: boolean; /** Endereços que a própria pessoa escreveu no pedido (podem ser abertos sem perguntar). */ urlsLivres?: string[] };
-/** A ferramenta traz texto de fora do trama (página, tela de sistema, material enviado)? */
-export const trazDeFora = (f: string) => (Object.hasOwn(RISCO, f) && RISCO[f] === 'externo') || f === 'ler_material';
+/** A ferramenta traz texto de fora do trama (página, tela de sistema, material enviado, o que um agente da Frota escreveu)? */
+export const trazDeFora = (f: string) => (Object.hasOwn(RISCO, f) && RISCO[f] === 'externo') || ['ler_material', 'ver_frota', 'ler_mudancas_frota'].includes(f);
 /** Endereços http(s) escritos num texto, sem pontuação no fim. */
 export const urlsDoTexto = (t: string) => (String(t).match(/https?:\/\/[^\s<>"')\]]+/gi) ?? []).map((u) => u.replace(/[.,;:!?]+$/, ''));
 export type Decisao = { acao: 'rodar' | 'perguntar' | 'negar'; motivo: string; risco: Risco | 'desconhecido' };
@@ -386,6 +388,8 @@ export function decidir(n: Novelo, est: EstadoTrabalho, ferramenta: string, args
     if (est.leuDeFora && !(url && (est.urlsLivres ?? []).includes(url))) return { acao: 'perguntar', motivo: `${n.nome} leu conteúdo de fora e quer abrir ${url ? siteDe(url) || encurta(url, 40) : 'outra tela'}. Confirme se foi você quem pediu.`, risco };
     return { acao: 'rodar', motivo: '', risco };
   }
+  // a Frota mostra os projetos todos: quem só trabalha em alguns espaços pede antes
+  if (!tudo && /_frota$/.test(ferramenta)) return { acao: 'perguntar', motivo: `${n.nome} quer ver a Frota, que mostra as tarefas de todos os seus projetos.`, risco };
   if (risco === 'leitura') return { acao: 'rodar', motivo: '', risco };
   // Passar trabalho depois de ler algo de fora pode ser a página mandando: pergunta.
   if (risco === 'equipe') return est.leuDeFora ? { acao: 'perguntar', motivo: `${n.nome} leu conteúdo de fora e quer passar um trabalho para outro ${MARCA_BOT.um}.`, risco } : { acao: 'rodar', motivo: '', risco };

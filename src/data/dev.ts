@@ -7,7 +7,7 @@ import type { AgenteSessao, N8nExecution, NotionTable, PullRequest, TermPreset }
 import { ordenar, type Achado, type Evidencia } from './agente';
 import { STEPS, metaOf, newStep, stepByType, type StepData } from './n8n';
 
-export const DEV_KINDS = ['tela', 'agente', 'dado', 'terminal', 'aovivo', 'github', 'pr', 'notion', 'clickup', 'crm', 'passo', 'n8n', 'codigo', 'arquivos', 'sessoes', 'agentes', 'ambientes', 'banco', 'raiox', 'qa'] as const;
+export const DEV_KINDS = ['tela', 'agente', 'dado', 'terminal', 'aovivo', 'github', 'pr', 'notion', 'clickup', 'crm', 'passo', 'n8n', 'codigo', 'arquivos', 'sessoes', 'agentes', 'ambientes', 'banco', 'raiox', 'qa', 'frota'] as const;
 export type DevKind = (typeof DEV_KINDS)[number];
 export type Device = 'celular' | 'computador' | 'tablet';
 export type AgentTool = 'claude' | 'codex' | 'gemini' | 'cursor' | 'figma' | 'shadcn' | 'playground' | 'mcp' | 'api' | 'script';
@@ -59,6 +59,9 @@ export const TERM_PRESETS: Record<TermPreset, { label: string; glyph: string; c:
   gemini: { label: 'Gemini CLI', glyph: '✦', c: 'azul' },
   cursor: { label: 'Cursor Agent', glyph: '▲', c: 'cinza' },
   antigravity: { label: 'Antigravity (agy)', glyph: 'A', c: 'azul' },
+  opencode: { label: 'opencode', glyph: 'o', c: 'cinza' },
+  copilot: { label: 'Copilot CLI', glyph: 'C', c: 'cinza' },
+  aider: { label: 'Aider', glyph: 'A', c: 'verde' },
   npm: { label: 'npm run dev', glyph: '▶', c: 'verde' },
   gh: { label: 'GitHub CLI (login)', glyph: '⑂', c: 'cinza' },
   n8n: { label: 'n8n neste computador', glyph: '∞', c: 'rosa' },
@@ -67,7 +70,7 @@ export const TERM_PRESETS: Record<TermPreset, { label: string; glyph: string; c:
 };
 
 export const DEVICE_SIZE: Record<Device, { w: number; h: number }> = { celular: { w: 200, h: 400 }, tablet: { w: 320, h: 420 }, computador: { w: 460, h: 320 } };
-export const DEV_SIZE: Record<DevKind, { w: number; h: number }> = { tela: DEVICE_SIZE.celular, agente: { w: 300, h: 230 }, dado: { w: 270, h: 200 }, terminal: { w: 560, h: 360 }, aovivo: { w: 320, h: 400 }, github: { w: 380, h: 420 }, pr: { w: 300, h: 210 }, notion: { w: 640, h: 420 }, clickup: { w: 640, h: 420 }, crm: { w: 760, h: 460 }, passo: { w: 230, h: 92 }, n8n: { w: 400, h: 380 }, codigo: { w: 640, h: 480 }, arquivos: { w: 300, h: 520 }, sessoes: { w: 420, h: 520 }, agentes: { w: 980, h: 600 }, ambientes: { w: 460, h: 560 }, banco: { w: 720, h: 500 }, raiox: { w: 520, h: 560 }, qa: { w: 560, h: 560 } };
+export const DEV_SIZE: Record<DevKind, { w: number; h: number }> = { tela: DEVICE_SIZE.celular, agente: { w: 300, h: 230 }, dado: { w: 270, h: 200 }, terminal: { w: 560, h: 360 }, aovivo: { w: 320, h: 400 }, github: { w: 380, h: 420 }, pr: { w: 300, h: 210 }, notion: { w: 640, h: 420 }, clickup: { w: 640, h: 420 }, crm: { w: 760, h: 460 }, passo: { w: 230, h: 92 }, n8n: { w: 400, h: 380 }, codigo: { w: 640, h: 480 }, arquivos: { w: 300, h: 520 }, sessoes: { w: 420, h: 520 }, agentes: { w: 980, h: 600 }, ambientes: { w: 460, h: 560 }, banco: { w: 720, h: 500 }, raiox: { w: 520, h: 560 }, qa: { w: 560, h: 560 }, frota: { w: 340, h: 460 } };
 
 export const TOOL_META: Record<AgentTool, { label: string; c: ColorName; glyph: string; run?: 'claude' | 'codex' | 'gemini' }> = {
   claude: { label: 'Claude', c: 'laranja', glyph: '✳', run: 'claude' },
@@ -148,6 +151,7 @@ export function newDev(kind: DevKind = 'tela', sample = true): DevData {
   if (kind === 'ambientes') return { kind, title: 'Ambientes', repo: '' };
   if (kind === 'banco') return { kind, title: 'Base de dados' };
   if (kind === 'raiox') return { kind, title: 'Raio-X', evid: [], duvidas: [] };
+  if (kind === 'frota') return { kind, title: 'Frota' };
   if (kind === 'qa') return { kind, title: 'Relatório de QA', achados: [] };
   if (!sample) return kind === 'tela' ? { kind, title: 'Tela', device: 'celular', blocks: DEFAULT_BLOCKS.celular } : kind === 'agente' ? { kind, title: 'Agente', tool: 'claude', color: 'laranja' } : { kind, title: 'dados', source: 'arquivo' };
   if (kind === 'agente') return { kind, title: 'Agente', tool: 'claude', prompt: 'Descreva o que este passo faz…', inputs: ['Entrada'], outputs: ['Resultado'], color: 'laranja' };
@@ -181,12 +185,12 @@ export function devFromSpec(kind: DevKind, p: Rec, base: Partial<DevData> = {}):
     const r = str(p.rota); if (r) d.route = r;
     const f = str(p.arquivo); if (f) d.file = f;
     const rt = str(p.pasta); if (rt) d.root = rt;
-  } else if (kind === 'terminal' || kind === 'aovivo' || kind === 'github' || kind === 'pr' || kind === 'codigo' || kind === 'arquivos' || kind === 'sessoes' || kind === 'agentes' || kind === 'ambientes' || kind === 'banco' || kind === 'raiox' || kind === 'qa') {
+  } else if (kind === 'terminal' || kind === 'aovivo' || kind === 'github' || kind === 'pr' || kind === 'codigo' || kind === 'arquivos' || kind === 'sessoes' || kind === 'agentes' || kind === 'ambientes' || kind === 'banco' || kind === 'raiox' || kind === 'qa' || kind === 'frota') {
     const pg = str(p.pergunta); if (pg && kind === 'raiox') d.pergunta = pg;
     const f = str(p.arquivo); if (f && kind === 'codigo') d.file = f;
     const rt = str(p.pasta); if (rt) d.root = rt;
     if (kind === 'aovivo' && rt && p.acompanhando === true) d.watching = true;
-    const pr = pick(p.ferramenta, Object.keys(TERM_PRESETS) as TermPreset[], { 'claude code': 'claude', chatgpt: 'codex', openai: 'codex', 'cursor-agent': 'cursor', agy: 'antigravity', bash: 'shell', powershell: 'shell', terminal: 'shell' });
+    const pr = pick(p.ferramenta, Object.keys(TERM_PRESETS) as TermPreset[], { 'claude code': 'claude', chatgpt: 'codex', openai: 'codex', 'cursor-agent': 'cursor', agy: 'antigravity', 'github copilot': 'copilot', bash: 'shell', powershell: 'shell', terminal: 'shell' });
     if (pr && kind === 'terminal') d.preset = pr;
     const repo = str(p.repositorio); if (repo && /^[\w.-]+\/[\w.-]+$/.test(repo)) d.repo = repo;
   } else if (kind === 'notion' || kind === 'clickup' || kind === 'crm') {
@@ -244,6 +248,7 @@ export function devToSpec(d: DevData): Rec {
   else if (d.kind === 'n8n') Object.assign(o, { automacao_id: d.wfId ?? '', ligada: !!d.wfActive, ultimas_execucoes: (d.execs ?? []).slice(0, 8).map((x) => `${x.status} ${x.startedAt}`) });
   else if (d.kind === 'raiox') Object.assign(o, { ...(d.root ? { pasta: d.root } : {}), pergunta: d.pergunta ?? '', conclusao: d.conclusao ?? '', evidencias: (d.evid ?? []).map((e) => ({ arquivo: e.arquivo, linha: e.linha, trecho: e.trecho.slice(0, 160), conferida: e.ok === true })), duvidas: d.duvidas ?? [] });
   else if (d.kind === 'qa') Object.assign(o, { achados: ordenar(d.achados ?? []).slice(0, 60).map((a) => ({ id: a.id, titulo: a.titulo, tipo: a.tipo, gravidade: a.gravidade, resolvido: !!a.feito })) });
+  else if (d.kind === 'frota') Object.assign(o, { ...(d.root ? { pasta: d.root } : {}) });
   else if (d.kind === 'agente') Object.assign(o, { ferramenta: d.tool, prompt: d.prompt, entradas: d.inputs ?? [], saidas: d.outputs ?? [], ...(d.status ? { situacao: d.status } : {}), ...(d.out ? { ultima_resposta: d.out.slice(0, 600) } : {}) });
   else Object.assign(o, { origem: d.source, situacao: d.status, dono: d.owner, atualizado: d.updated, tamanho_dados: d.size, linhas_dados: d.rows, ...(d.values?.length ? { valores: d.values } : {}), ...(d.fields?.length ? { campos: d.fields } : {}) });
   return o;

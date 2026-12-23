@@ -10,7 +10,7 @@ import { notify } from '../components/Notice';
 import { useTrama } from '../data/store';
 import { useModoLeve, memoriaGB } from '../data/modoLeve';
 import { limiteNovelos } from '../data/leveza';
-import { recusaDoPlano } from '../data/plano';
+import { recusaDaIA } from '../data/travas';
 import { chaveDe, comRascunho, conferirTarefa, contratoDoFiscal, contratoDoPlano, classificarErro, NOME_MUTIRAO, normParecer, pedidoDoFiscalMutirao, planoBruto, planoDe, podeReceber, sistemaDoPlano, type ElementoLido, type Parecer, type Rascunho, type Tarefa } from '../data/mutirao';
 import { itensDoRegistro, lerParecer, type Novelo, type Registro, type Trabalho } from '../data/novelos';
 import type { Board } from '../data/types';
@@ -183,7 +183,7 @@ coordenador.parar = (id) => { const t = ler(id); if (!t?.mutirao) return false; 
 /** Chama um mutirão. Devolve o id do trabalho, ou o motivo de não dar (plano, espaço, quem participa). */
 export type Chamada = { ok: true; id: string } | { ok: false; motivo: string };
 export function chamarMutirao(q: PedidoMutirao): Chamada {
-  const nao = recusaDoPlano('novelos');
+  const nao = recusaDaIA('novelos');
   if (nao) return { ok: false, motivo: 'Os novelos fazem parte do plano trama.' };
   if (!q.objetivo.trim()) return { ok: false, motivo: 'Diga o que você quer que fique pronto.' };
   if (!espaco(q.espaco)) return { ok: false, motivo: 'Esse espaço não existe mais.' };

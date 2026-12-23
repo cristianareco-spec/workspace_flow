@@ -71,14 +71,17 @@ import { BuildStudio } from './BuildStudio';
 import { CenaStudio } from './CenaStudio';
 import { CenaNode } from './CenaNode';
 import { DevNode } from './DevNode';
+import { PulsosDaFrota } from './FrotaCard';
 import { DEV_SIZE, DEVICE_SIZE, newDev, type DevKind } from '../../data/dev';
-import { isN8nJson, n8nToBoard, newStep } from '../../data/n8n';
+import { isN8nJson, n8nToBoard, newStep, stepByType } from '../../data/n8n';
 import { newScene, type SceneData } from '../../data/scene';
 import { newBuild, type BuildData, type BuildKind } from '../../data/build';
 import { inkVar } from './sketch';
 import { EdgeMarkers, edgeTypes } from './edges';
 import { RedeView } from './Rede';
-import { Inspector, MapAndZoom, margemLivre, QUICK, QuickMenu, StructurePanel, TopBar, Toolbar, type QuickKind, type Tool, type View } from './Chrome';
+import { Inspector, MapAndZoom, margemLivre, StructurePanel, TopBar, Toolbar, type Tool, type View } from './Chrome';
+import { FORA, FantasmaCriar, MenuCriar, naMao, tamDoMenu } from './MenuCriar';
+import { QUICK, lugarDoBotao, lugarLigado, type Caixa, type QuickKind } from '../../data/criar';
 import { AiPanel, type Turn } from './AiPanel';
 import { Cronograma, TrilhaView, orderedPhases } from './views';
 import { SearchPalette, ShareDialog } from './dialogs';
@@ -160,6 +163,8 @@ type Snapshot = { nodes: TramaNode[]; edges: TramaEdge[] };
 const EMPTY_BOARD = { nodes: [] as TramaNode[], edges: [] as TramaEdge[] };
 const MATERIAL = new Set(['doc', 'image', 'media', 'link', 'checklist', 'note']);
 /** Tipos que já nascem em edição: a pessoa escreve o título na hora (nada de texto de exemplo). */
+/** Tamanho comum de um card, para escolher de que lado o menu "Criar aqui" abre. */
+const COMUM = { w: 320, h: 130 };
 const EDIT_ON_CREATE = new Set<string>(['note', 'text', 'shape', 'step', 'decision', 'card', 'hub', 'group', 'table', 'pin', 'app', 'widget', 'room']);
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -252,7 +257,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      if (document.querySelector('.ppm-fundo')) return;
+      if (document.querySelector('.ppm-fundo, .nv-fundo')) return;
       if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Digit3') { e.preventDefault(); setView3d(true); }
     };
     window.addEventListener('trama:view3d', open3d);
@@ -269,7 +274,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const [stroke, setStroke] = useState<{ pts: { x: number; y: number }[] } | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
-  const [menu, setMenu] = useState<{ x: number; y: number; flow: { x: number; y: number }; from?: { node: string; handle: string }; avoid?: boolean } | null>(null);
+  /** Menu "Criar aqui" aberto: o ponto do quadro onde o card nasce e, se vem de uma linha, de qual card. `avoid`: entra na fila sem cobrir os irmãos. */
+  const [menu, setMenu] = useState<{ flow: { x: number; y: number }; from?: { node: string; handle: string }; avoid?: boolean } | null>(null);
   /** Menu do botão direito (sobre um card ou no vazio) e janela Configurar. */
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; id: string | null } | null>(null);
   const [cfg, setCfg] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -421,7 +427,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     }
     if (kind === 'decision') d = { title: '', ...d };
     // 0.22: card de dev novo herda a pasta do projeto que já está aberta neste quadro (não pede de novo).
-    if (kind === 'dev' && !d.root && ['arquivos', 'codigo', 'terminal', 'raiox', 'aovivo', 'sessoes', 'agentes'].includes(String(d.kind))) {
+    if (kind === 'dev' && !d.root && ['arquivos', 'codigo', 'terminal', 'raiox', 'aovivo', 'sessoes', 'agentes', 'frota'].includes(String(d.kind))) {
       const pasta = (live.current.nodes.find((n) => n.type === 'dev' && !!(n.data as { root?: string }).root)?.data as { root?: string } | undefined)?.root;
       if (pasta && !pasta.startsWith('github:')) d = { ...d, root: pasta, ...(d.kind === 'aovivo' ? { watching: true } : {}) };
     }
@@ -839,67 +845,84 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       if (a && b) { onConnect({ source: state.fromNode.id, target: alvo, sourceHandle: state.fromHandle.id ?? 'r', targetHandle: handles(a, b)[1] }); return; }
     }
     const flow = rf.screenToFlowPosition({ x: pt.clientX, y: pt.clientY });
-    setMenu({ x: pt.clientX + 8, y: pt.clientY - 14, flow, from: { node: state.fromNode.id, handle: state.fromHandle.id ?? 'r' } });
+    setMenu({ flow, from: { node: state.fromNode.id, handle: state.fromHandle.id ?? 'r' } });
   }, [rf, onConnect]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Cria um elemento do menu rápido ligado a outro, saindo pelo lado `from.handle`. */
-  const createQuick = useCallback((q: QuickKind, from: { node: string; handle: string }, flow: { x: number; y: number }, avoid = false) => {
+  /** Os cards que ocupam lugar no quadro: quem nasce não pode cobrir nenhum. */
+  const ocupados = useCallback((): Caixa[] => live.current.nodes.filter((n) => !n.hidden && n.type !== 'phase' && n.type !== 'lanes' && n.type !== 'room').map((n) => {
+    const a = rf.getInternalNode(n.id)?.internals.positionAbsolute ?? n.position;
+    return { x: a.x, y: a.y, w: n.measured?.width ?? n.width ?? 200, h: n.measured?.height ?? n.height ?? 100 };
+  }), [rf]);
+  /** A tela anda o necessário para o card novo aparecer inteiro. */
+  const trazer = useCallback((n: TramaNode, spec: { w: number; h: number }) => {
+    const box = rootRef.current?.getBoundingClientRect(); if (!box) return;
+    const vp = rf.getViewport(), tela = rf.flowToScreenPosition(n.position), w = (n.width ?? spec.w) * vp.zoom, h = (n.height ?? spec.h) * vp.zoom;
+    const dx = Math.max(Math.min(0, box.right - 24 - (tela.x + w)), box.left + 24 - tela.x), dy = Math.max(Math.min(0, box.bottom - 96 - (tela.y + h)), box.top + 70 - tela.y);
+    if (tela.x < box.left + 24 || tela.y < box.top + 70 || dx < 0 || dy < 0) void rf.setViewport({ x: vp.x + dx, y: vp.y + dy, zoom: vp.zoom }, { duration: reduce ? 0 : 320 });
+  }, [rf, reduce]);
+
+  /** Cria um elemento do menu ligado a outro, saindo pelo lado `from.handle`. `solto`: o lugar que a pessoa escolheu arrastando. */
+  const createQuick = useCallback((q: QuickKind, from: { node: string; handle: string }, flow: { x: number; y: number }, avoid = false, solto?: { x: number; y: number }) => {
     const spec = QUICK[q];
     if (!spec) return;
     if (!liberado(recursoDoCard(spec.kind, spec.extra?.kind))) { setMenu(null); return; }
     const opposite: Record<string, string> = { r: 'l', l: 'r', t: 'b', b: 't' };
-    const h = ['t', 'r', 'b', 'l'].includes(from.handle) ? from.handle : 'r';
-    let at = { x: flow.x - (h === 'l' ? spec.w : h === 'r' ? 0 : spec.w / 2), y: flow.y - (h === 't' ? spec.h : h === 'b' ? 0 : spec.h / 2) };
-    if (avoid) {
-      // Irmãos nascem em fila: desce (ou vai para o lado) até achar espaço livre.
-      const boxes = live.current.nodes.filter((n) => !n.hidden && n.type !== 'phase' && n.type !== 'lanes' && n.type !== 'room').map((n) => {
-        const a = rf.getInternalNode(n.id)?.internals.positionAbsolute ?? n.position;
-        return { x: a.x, y: a.y, w: n.measured?.width ?? n.width ?? 200, h: n.measured?.height ?? n.height ?? 100 };
-      });
-      const hit = (p: { x: number; y: number }) => boxes.some((b) => p.x < b.x + b.w + 12 && p.x + spec.w + 12 > b.x && p.y < b.y + b.h + 12 && p.y + spec.h + 12 > b.y);
-      // Ao lado: desce em fila. Abaixo/acima: tenta direita e esquerda alternando.
-      const base = at;
-      const side = h === 'r' || h === 'l';
-      for (let i = 1; i < 60 && hit(at); i++) {
-        const k = side ? i : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
-        at = side ? { x: base.x, y: base.y + k * (24 + Math.min(spec.h, 90)) } : { x: base.x + k * (24 + spec.w), y: base.y };
-      }
-    }
+    let h = ['t', 'r', 'b', 'l'].includes(from.handle) ? from.handle : 'r', chega = opposite[h];
+    const at = solto ?? lugarLigado(spec, h, flow, avoid ? ocupados() : []);
+    const de = rf.getInternalNode(from.node);
+    // no lugar escolhido à mão, a linha sai e chega pelos lados que ficaram de frente um para o outro
+    if (solto && de) [h, chega] = handles({ ...de.internals.positionAbsolute, w: de.measured?.width ?? 200, h: de.measured?.height ?? 100 }, { ...at, w: spec.w, h: spec.h });
     const n = makeNode(spec.kind, at, spec.extra ? { ...spec.extra } : undefined);
     const srcType = live.current.nodes.find((x) => x.id === from.node)?.type;
     // Do hub saem conexões curvas com pontos nas pontas (como fios de um agente).
     const edata: NonNullable<TramaEdge['data']> = srcType === 'hub' ? { shape: 'curve', dots: true } : {};
-    addNodes([n], [{ id: uid(), source: from.node, sourceHandle: h, target: n.id, targetHandle: opposite[h], type: 'flow', data: edata }]);
+    addNodes([n], [{ id: uid(), source: from.node, sourceHandle: h, target: n.id, targetHandle: chega, type: 'flow', data: edata }]);
     setMenu(null);
     if (EDIT_ON_CREATE.has(spec.kind!)) setEditing(n.id);
-    say(`${spec.label} criado e ligado`);
-  }, [makeNode, addNodes, say, setEditing, rf]);
+    say(`Criado e ligado: ${spec.label}`); trazer(n, spec);
+  }, [makeNode, addNodes, say, setEditing, rf, ocupados, trazer]);
 
-  const createFromMenu = useCallback((q: QuickKind) => {
+  /** Cria a escolha do menu. Sem origem, o card nasce solto, com o canto no ponto do clique (ou onde foi largado). */
+  const createFromMenu = useCallback((q: QuickKind, solto?: { x: number; y: number }) => {
     if (!menu) return;
-    if (!menu.from) {
-      // Criado pelo botão direito no vazio: nasce solto, no ponto do clique.
-      const spec = QUICK[q];
-      if (!liberado(recursoDoCard(spec.kind, spec.extra?.kind))) { setMenu(null); return; }
-      const n = makeNode(spec.kind, { x: menu.flow.x, y: menu.flow.y }, spec.extra ? { ...spec.extra } : undefined);
-      addNodes([n]); setMenu(null);
-      if (EDIT_ON_CREATE.has(spec.kind!)) setEditing(n.id);
-      say(`${spec.label} criado`);
-      // card grande criado perto da borda: a tela anda o necessário para ele aparecer inteiro
-      {
-        const box = rootRef.current?.getBoundingClientRect();
-        const vp = rf.getViewport();
-        const w = (n.width ?? spec.w ?? 240) * vp.zoom, h = (n.height ?? spec.h ?? 160) * vp.zoom;
-        if (box) {
-          const tela = rf.flowToScreenPosition({ x: menu.flow.x, y: menu.flow.y });
-          const dx = Math.min(0, box.right - 24 - (tela.x + w)), dy = Math.min(0, box.bottom - 96 - (tela.y + h));
-          if (dx < 0 || dy < 0) void rf.setViewport({ x: vp.x + Math.max(dx, box.left + 24 - tela.x), y: vp.y + Math.max(dy, box.top + 70 - tela.y), zoom: vp.zoom }, { duration: 320 });
-        }
-      }
-      return;
-    }
-    createQuick(q, menu.from, menu.flow, !!menu.avoid);
-  }, [menu, createQuick, makeNode, addNodes, setEditing, say, rf]);
+    if (menu.from) { createQuick(q, menu.from, menu.flow, !!menu.avoid, solto); return; }
+    const spec = QUICK[q];
+    if (!liberado(recursoDoCard(spec.kind, spec.extra?.kind))) { setMenu(null); return; }
+    const n = makeNode(spec.kind, { ...(solto ?? menu.flow) }, spec.extra ? { ...spec.extra } : undefined);
+    addNodes([n]); setMenu(null);
+    if (EDIT_ON_CREATE.has(spec.kind!)) setEditing(n.id);
+    say(`Criado: ${spec.label}`); trazer(n, spec);
+  }, [menu, createQuick, makeNode, addNodes, setEditing, say, trazer]);
+  /** Onde o card apontado no menu vai nascer: o contorno no quadro usa a mesma conta da criação. */
+  const ondeNasce = useCallback((q: QuickKind) => (!menu ? { x: 0, y: 0 } : menu.from ? lugarLigado(QUICK[q], menu.from.handle, menu.flow, menu.avoid ? ocupados() : []) : menu.flow), [menu, ocupados]);
+  /** O item arrastado do menu foi largado em (x, y) da tela. Fora do quadro, nada nasce e o menu volta. */
+  const largarDoMenu = useCallback((q: QuickKind, x: number, y: number) => {
+    const box = rootRef.current?.getBoundingClientRect();
+    if (!box || x < box.left || x > box.right || y < box.top || y > box.bottom) return;
+    createFromMenu(q, naMao(q, rf.screenToFlowPosition({ x, y })));
+  }, [createFromMenu, rf]);
+  /** Botão Criar e tecla /. Com o mouse no quadro, o card nasce onde ele está; senão, num lugar livre onde o menu e ele cabem lado a lado. */
+  const abrirCriar = useCallback((noMouse?: boolean) => {
+    const box = rootRef.current?.getBoundingClientRect(); if (!box) return;
+    const m = mouse.current, dentro = noMouse && m.x > box.left && m.x < box.right && m.y > box.top + 60 && m.y < box.bottom - 70 && !document.elementFromPoint(m.x, m.y)?.closest('.float, [role="dialog"]');
+    if (dentro) { setMenu({ flow: rf.screenToFlowPosition(m) }); return; }
+    const z = rf.getZoom(), area = { w: box.width, h: box.height }, p = lugarDoBotao({ w: COMUM.w * z, h: COMUM.h * z }, tamDoMenu(area), area, 16, FORA), flow = rf.screenToFlowPosition({ x: box.left + p.x, y: box.top + p.y });
+    setMenu({ flow: lugarLigado(COMUM, 'r', { x: flow.x, y: flow.y + COMUM.h / 2 }, ocupados()) }); // desce até achar vaga
+  }, [rf, ocupados]);
+
+  const abrirCriarRef = useRef(abrirCriar); abrirCriarRef.current = abrirCriar;
+  const fecharMenu = useCallback(() => setMenu(null), []);
+  /** O pedaço da tela onde o card nasce, num tamanho comum: o menu abre ao lado dele. */
+  const menuNasce = useMemo<Caixa>(() => {
+    const box = rootRef.current?.getBoundingClientRect(), tam = COMUM; if (!menu || !box) return { x: 0, y: 0, ...tam };
+    const p = menu.from ? lugarLigado(tam, menu.from.handle, menu.flow, menu.avoid ? ocupados() : []) : menu.flow, t = rf.flowToScreenPosition(p), z = rf.getZoom();
+    return { x: t.x - box.left, y: t.y - box.top, w: tam.w * z, h: tam.h * z };
+  }, [menu, rf, ocupados]);
+  const menuOrigem = useMemo(() => {
+    const n = menu?.from && live.current.nodes.find((x) => x.id === menu.from!.node); if (!n) return undefined;
+    const d = n.data as { kind?: string; step?: { type?: string } };
+    return { tipo: n.type, sub: d.kind, passo: d.step?.type ? stepByType(d.step.type)?.key : undefined, nome: nodeTitle(n) || kindLabel(n) };
+  }, [menu]);
 
   /** Botões + e menu ⋯: o novo elemento nasce ao lado, já ligado. */
   const spawn = useCallback((id: string, side: 't' | 'r' | 'b' | 'l', quick?: string) => {
@@ -910,9 +933,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const gap = 90;
     const flow = side === 'r' ? { x: x + w + gap, y: y + h / 2 } : side === 'l' ? { x: x - gap, y: y + h / 2 } : side === 'b' ? { x: x + w / 2, y: y + h + gap } : { x: x + w / 2, y: y - gap };
     if (quick && quick in QUICK) { createQuick(quick as QuickKind, { node: id, handle: side }, flow, true); return; }
-    const box = rootRef.current?.getBoundingClientRect();
-    const sp = rf.flowToScreenPosition(flow);
-    setMenu({ x: sp.x - (box?.left ?? 0) + (side === 'l' ? -828 : 8), y: sp.y - (box?.top ?? 0) - 14, flow, from: { node: id, handle: side }, avoid: true });
+    setMenu({ flow, from: { node: id, handle: side }, avoid: true });
   }, [rf, createQuick]);
 
   const removeOne = useCallback((id: string) => {
@@ -1575,7 +1596,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const keys: Record<string, Tool> = { v: 'v', h: 'h', e: 'e', d: 'd', n: 'n', t: 't', r: 'r', a: 'a', l: 'l', p: 'p', x: 'x', k: 'k', f: 'f', c: 'c' };
     const down = (e: KeyboardEvent) => {
       // pop-up do card aberto: nenhuma tecla vale para o quadro
-      if (isTyping(e.target) || useLiveView.getState().open || document.querySelector('.ppm-fundo')) return;
+      if (isTyping(e.target) || useLiveView.getState().open || document.querySelector('.ppm-fundo, .nv-fundo')) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); return; }
       // Terminal selecionado: o que a pessoa digita vai para o terminal, não vira atalho nem nota (0.27).
@@ -1628,6 +1649,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         if (live.current.nodes.some((n) => n.selected && n.type !== 'phase')) { e.preventDefault(); arrange(e.code === 'KeyH' ? 'flipx' : 'flipy'); return; }
       }
       if (e.key === '?' && !mod) { e.preventDefault(); setKeysOpen(true); return; }
+      if (e.key === '/' && !mod && !e.altKey && !readOnly) { e.preventDefault(); abrirCriarRef.current(true); return; }
       if (!mod && !e.altKey && e.key.toLowerCase() === 'q') { setToolLock((l) => !l); return; }
       if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'w') { newLiveRef.current(); return; }
       if (!mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'g') { newEmbedRef.current(); return; }
@@ -1795,6 +1817,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   }
 
   const empty = nodes.length === 0;
+  const daFrota = nodes.filter((n) => n.type === 'dev' && (n.data as { kind?: string }).kind === 'frota'), cardsFrota = daFrota.length ? JSON.stringify(daFrota.map((n) => [n.id, (n.data as { root?: string }).root ?? ''])) : '';
   const create = tool !== 'v' && tool !== 'h' && tool !== 'c' && tool !== 'x' && tool !== 'k';
   const styleTypes = panelTypes(selected, tool);
   const showStyle = view === 'mapa' && !empty && !zen && present == null && !focus && !aiOpen && !libOpen && styleTypes.length > 0 && !(selStep && selected.length === 1);
@@ -1836,7 +1859,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     else if (at && (a === 'create' || a === 'note')) {
       const flow = rf.screenToFlowPosition({ x: at.x, y: at.y });
       if (a === 'note') { const n = makeNode('note', { x: flow.x - 20, y: flow.y - 20 }); addNodes([n]); setEditing(n.id); }
-      else { const box = rootRef.current?.getBoundingClientRect(); setMenu({ x: Math.min(at.x - (box?.left ?? 0), (box?.width ?? 1200) - 840), y: at.y - (box?.top ?? 0) - 14, flow }); }
+      else setMenu({ flow });
     } else if (a === 'paste') {
       void navigator.clipboard?.readText().then((text) => {
         if (!text) { say('Nada para colar', false); return; }
@@ -1937,6 +1960,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             </ViewportPortal>
           )}
           {!empty && !zen && <MapAndZoom phases={nodes.filter((n) => n.type === 'phase').length} />}
+          {menu && <FantasmaCriar onde={ondeNasce} de={menu.from} />}
+          {cardsFrota && <PulsosDaFrota cards={cardsFrota} />}
           {view === 'mapa' && present == null && !focus && <MarcasComentarios espaco={spaceId} onAbrir={(id) => useComentariosUI.getState().abrir(spaceId, { tipo: 'elemento', id, espaco: spaceId })} />}
           {view === 'mapa' && present == null && !focus && selected.length > 0 && !selected.some((n) => n.dragging) && (
             <NodeToolbar nodeId={selected.map((n) => n.id)} position={Position.Top} offset={14} isVisible>
@@ -2010,7 +2035,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
                 onAction={(a) => stepAction(selStep.id, a)}
               />
             )}
-            {!readOnly && <Toolbar tool={tool} setTool={setTool} shape={shapeKind} setShape={setShapeKind} onUpload={() => fileInput.current?.click()} onClaude={() => openClaude()} aiOn={aiOpen || chatOpen}
+            {!readOnly && <Toolbar onCriar={() => abrirCriar()} criando={!!menu} tool={tool} setTool={setTool} shape={shapeKind} setShape={setShapeKind} onUpload={() => fileInput.current?.click()} onClaude={() => openClaude()} aiOn={aiOpen || chatOpen}
               onBrowse={desktop ? () => abrirLink() : undefined} onLive={newLive} onConnect={() => newEmbed()} onRecord={desktop ? () => useRec.getState().start() : undefined}
               locked={toolLock} onLock={() => setToolLock((l) => !l)} onLibrary={() => setLibOpen((o) => !o)} libOn={libOpen} onExport={() => setExportOpen(true)} onKeys={() => setKeysOpen(true)} onTemplates={() => setTplOpen(true)} />}
             <AnimatePresence>
@@ -2127,7 +2152,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         {menu && (
           <>
             <button aria-label="Fechar menu" onClick={() => setMenu(null)} style={{ position: 'absolute', inset: 0, background: 'transparent', border: 0, zIndex: 19 }} />
-            <QuickMenu x={menu.x} y={menu.y} onPick={createFromMenu} first={nodes.some((n) => n.type === 'dev') ? 'Dev' : undefined} />
+            <MenuCriar nasce={menuNasce} origem={menuOrigem} primeiro={nodes.some((n) => n.type === 'dev') ? 'Dev' : undefined} aoCriar={createFromMenu} aoSoltar={largarDoMenu} aoFechar={fecharMenu} />
           </>
         )}
 

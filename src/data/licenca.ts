@@ -8,9 +8,14 @@
  */
 import type { Assinatura } from './planos';
 
+/** Os planos que uma licença pode liberar. */
+export const PLANOS_LICENCA = ['trama', 'dev'] as const;
+export type PlanoLicenca = (typeof PLANOS_LICENCA)[number];
+const planoValido = (p: unknown): p is PlanoLicenca => (PLANOS_LICENCA as readonly unknown[]).includes(p);
+
 export type DadosLicenca = {
-  /** Plano liberado. */
-  plano: 'trama';
+  /** Plano liberado: o trama ou o de desenvolvimento, que traz o trama inteiro. */
+  plano: PlanoLicenca;
   /** Para quem (empresa ou pessoa), mostrado em Ajustes. */
   para: string;
   /** Até quando vale (ms). Sem data, não vence. */
@@ -50,9 +55,9 @@ export async function lerLicenca(texto: string, chavePublica: string, agora = Da
     const valida = await subtle.verify({ name: 'Ed25519' }, chave, deBase64url(partes[2]) as BufferSource, assinado);
     if (!valida) return { ok: false, motivo: 'A licença não confere. Copie de novo, inteira.' };
     const dados = JSON.parse(new TextDecoder().decode(deBase64url(partes[1]))) as DadosLicenca;
-    if (dados?.plano !== 'trama' || typeof dados.id !== 'string') return { ok: false, motivo: 'A licença não confere. Copie de novo, inteira.' };
+    if (!planoValido(dados?.plano) || typeof dados.id !== 'string') return { ok: false, motivo: 'A licença não confere. Copie de novo, inteira.' };
     if (dados.ate && dados.ate < agora) return { ok: false, motivo: `A licença venceu em ${new Date(dados.ate).toLocaleDateString('pt-BR')}.` };
-    return { ok: true, dados: { plano: 'trama', para: String(dados.para || '').slice(0, 80), id: dados.id.slice(0, 40), ...(dados.ate ? { ate: dados.ate } : {}) } };
+    return { ok: true, dados: { plano: dados.plano, para: String(dados.para || '').slice(0, 80), id: dados.id.slice(0, 40), ...(dados.ate ? { ate: dados.ate } : {}) } };
   } catch {
     return { ok: false, motivo: 'A licença não confere. Copie de novo, inteira.' };
   }
@@ -64,10 +69,10 @@ export async function lerLicenca(texto: string, chavePublica: string, agora = Da
  */
 export function assinaturaDaLicenca(leitura: LeituraLicenca | null | undefined, temGratis: boolean, agora = Date.now()): Assinatura {
   if (leitura?.ok && !(leitura.dados.ate && leitura.dados.ate < agora)) {
-    const { ate } = leitura.dados;
-    if (!ate) return { plano: 'trama', situacao: 'ativa' };
+    const { ate, plano } = leitura.dados;
+    if (!ate) return { plano, situacao: 'ativa' };
     const d = new Date(ate);
-    return { plano: 'trama', situacao: 'ativa', ate: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` };
+    return { plano, situacao: 'ativa', ate: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` };
   }
   return { plano: temGratis ? 'semente' : null, situacao: 'ativa' };
 }

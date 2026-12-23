@@ -13,8 +13,10 @@ import { DEFAULT_BLOCKS, DEVICE_SIZE, DEV_SIZE, SOURCE_META, TOOL_META, parseBlo
 import { useCanvasActions, useCanvasUI } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
 import { lnVar, sparkPath } from './nodes2';
+import { LogoDoPrograma } from '../../components/AgenteIcone';
 import { ArquivosBody, CodigoBody, SessoesBody } from './CodeCards';
 import { AgentesBody } from './AgentesCard';
+import { FrotaBody } from './FrotaCard';
 import { AmbientesBody, BancoBody } from './CloudCards';
 import { AoVivoBody, GithubBody, PrBody, TerminalBody } from './DevLive';
 import type { TramaEdge } from '../../data/types';
@@ -185,7 +187,7 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
     );
   } else if (k === 'agente') {
     const m = TOOL_META[d.tool ?? 'claude'];
-    head = <div className="dv-hd"><span className="dv-logo" style={{ background: lnVar(d.color ?? m.c) }}>{m.glyph}</span><span className="ell"><b>{d.title}</b><small>{m.label}{d.sub ? ` · ${d.sub}` : ''}</small></span>{d.n != null && <u className="dv-n">{d.n}</u>}</div>;
+    head = <div className="dv-hd"><LogoDoPrograma a={d.tool ?? 'claude'} cor={lnVar(d.color ?? m.c)} letra={m.glyph} size={20} /><span className="ell"><b>{d.title}</b><small>{m.label}{d.sub ? ` · ${d.sub}` : ''}</small></span>{d.n != null && <u className="dv-n">{d.n}</u>}</div>;
   } else {
     const m = SOURCE_META[d.source ?? 'arquivo'];
     head = <div className="dv-hd"><span className="dv-logo" style={{ background: lnVar(d.color ?? m.c) }}>{m.glyph}</span><span className="ell"><b className="dv-code">{d.title}</b><small>{m.label}{d.sub ? ` · ${d.sub}` : ''}</small></span>{d.status && <span className={`dv-st ${toneOf(d.status)}`}><i />{d.status}</span>}</div>;
@@ -201,7 +203,7 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
       </>
     );
   }
-  if (k === 'terminal' || k === 'aovivo' || k === 'github' || k === 'pr' || k === 'notion' || k === 'clickup' || k === 'crm' || k === 'n8n' || k === 'codigo' || k === 'arquivos' || k === 'sessoes' || k === 'agentes' || k === 'ambientes' || k === 'banco' || k === 'raiox' || k === 'qa') {
+  if (k === 'terminal' || k === 'aovivo' || k === 'github' || k === 'pr' || k === 'notion' || k === 'clickup' || k === 'crm' || k === 'n8n' || k === 'codigo' || k === 'arquivos' || k === 'sessoes' || k === 'agentes' || k === 'ambientes' || k === 'banco' || k === 'raiox' || k === 'qa' || k === 'frota') {
     /** Terminal → card Ao vivo da mesma pasta, ligado a ele. */
     const live = () => {
       const me = rf.getNode(id);
@@ -230,6 +232,7 @@ export const DevNode = memo(function DevNode({ id, data, selected, width, height
               : k === 'banco' ? <BancoBody id={id} d={d} />
               : k === 'raiox' ? <RaioXBody id={id} d={d} />
               : k === 'qa' ? <QaBody id={id} d={d} />
+              : k === 'frota' ? <FrotaBody id={id} d={d} />
                 : <PrBody d={d} />}
         </div>
       </>

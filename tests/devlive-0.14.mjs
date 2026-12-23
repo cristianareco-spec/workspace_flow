@@ -61,11 +61,8 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(base + '/');
 // 0.15: no app de desktop o primeiro uso abre a tela de entrada (conta do dono).
-const dono = page.getByRole('button', { name: 'Criar conta do dono e entrar' });
-await dono.waitFor({ timeout: 6000 }).catch(() => {});
-if (await dono.isVisible().catch(() => false)) await dono.click();
-await page.getByRole('button', { name: 'Continuar depois' }).click({ timeout: 4000 }).catch(() => {}); await page.locator('.itg-back').waitFor({ timeout: 3000 }).catch(() => {});
-await page.waitForTimeout(600); if (await page.locator('.itg-back').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); if (await page.locator('.itg-back').count()) await page.locator('.itg-back').click({ position: { x: 4, y: 4 } }).catch(() => {}); await page.waitForTimeout(400); }
+await page.getByPlaceholder('Como você quer ser chamado').fill('Ana'); await page.getByRole('button', { name: 'Criar conta do dono e entrar' }).click();
+await page.getByRole('button', { name: 'Continuar depois' }).click(); await page.waitForTimeout(600); // 0.41: a pergunta da primeira abertura
 await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
 await page.waitForTimeout(800);
 await page.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {});
@@ -94,8 +91,7 @@ await page.waitForTimeout(1200);
 // ao vivo
 const live = page.locator('.dv-aovivo').first();
 await live.getByRole('button', { name: /Escolher pasta/ }).click(); await page.waitForTimeout(300);
-await live.getByRole('button', { name: 'Pausar' }).waitFor({ timeout: 4000 }); // escolher a pasta já começa a acompanhar
-await page.waitForTimeout(500);
+await live.getByRole('button', { name: /Pausar|Acompanhar/ }).waitFor(); if (await live.getByRole('button', { name: /Acompanhar/ }).count()) await live.getByRole('button', { name: /Acompanhar/ }).click(); await page.waitForTimeout(500); // desde a 0.29, escolher a pasta já começa a acompanhar
 const scan2 = { ...scan, screens: [...scan.screens, { route: '/configuracoes', file: 'app/configuracoes/page.tsx', title: 'Configurações', blocks: ['barra: Configurações', 'campo: Nome', 'campo: E-mail', 'botao: Salvar'], links: [] }] };
 await page.evaluate((s2) => window.__fireChange({ files: [{ file: 'app/configuracoes/page.tsx', kind: 'mudou' }, { file: 'app/page.tsx', kind: 'mudou' }], scan: s2, git: { branch: 'main', changed: [{ st: '??', file: 'app/configuracoes/page.tsx' }], commits: [{ hash: 'e4f5a6b', author: 'claude', when: 'agora', msg: 'Tela de configurações' }], remote: '' }, at: Date.now() }), scan2);
 await page.waitForTimeout(900);

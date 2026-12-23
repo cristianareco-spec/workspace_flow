@@ -1,5 +1,5 @@
 // Boas-vindas (primeira abertura): passos, concluídos, pular e retomar (src/data/boasvindas.ts). Uso: node tests/boasvindas-dados.mjs
-import { PASSOS_BV, CHAVE_BOASVINDAS, novoEstado, lerEstado, gravarEstado, proximoPendente, progresso, tudoFeito, concluir, pular, pularTudo, retomar, esconderLista, sincronizar, deveAbrir, mostraLista } from '../src/data/boasvindas.ts';
+import { PASSOS_BV, CHAVE_BOASVINDAS, novoEstado, lerEstado, gravarEstado, proximoPendente, progresso, tudoFeito, concluir, pular, pularTudo, retomar, esconderLista, sincronizar, deveAbrir, mostraLista, perguntaCaminho, escolherCaminho } from '../src/data/boasvindas.ts';
 
 let falhas = 0;
 const ok = (c, m) => { if (!c) { falhas++; console.log('- ' + m); } };
@@ -52,6 +52,19 @@ const s = sincronizar(e0, { espacos: 2, pessoas: 3, novelos: 0 });
 ok(s.concluidos.join() === 'espaco,pessoas' && s.atual === 'ferramentas', 'espaço e pessoas já feitos: ' + JSON.stringify(s));
 ok(sincronizar(e0, { espacos: 0, pessoas: 1, novelos: 0 }) === e0, 'sem nada novo, mesmo estado');
 ok(sincronizar(e0, { espacos: 0, pessoas: 1, novelos: 1, ferramentas: true }).concluidos.join() === 'ferramentas,novelo', 'novelo e ferramentas');
+
+// 8) a pergunta que vem antes dos passos (0.41)
+ok(perguntaCaminho(e0), 'quem começa responde o que quer fazer primeiro');
+const org = escolherCaminho(e0, 'trabalho'), sw = escolherCaminho(e0, 'software');
+ok(org.caminho === 'trabalho' && !org.terminado && org.atual === 'espaco' && !perguntaCaminho(org), 'organizar segue para os passos');
+ok(sw.caminho === 'software' && sw.terminado && mostraLista(sw, false) && !deveAbrir(sw, { logado: true, espacos: 0 }), 'criar software sai do fluxo, e os passos ficam na lista');
+ok(!perguntaCaminho(concluir(e0, 'espaco')) && !perguntaCaminho(pular(org, 'espaco')), 'quem já andou não volta para a pergunta');
+ok(perguntaCaminho(retomar(pularTudo(e0))), 'quem fechou sem responder vê a pergunta de novo ao reabrir');
+ok(perguntaCaminho(retomar(sincronizar(pularTudo(e0), { espacos: 0, pessoas: 0, novelos: 0, ferramentas: true }))), 'uma conta que já estava ligada no computador não responde no lugar da pessoa');
+ok(!perguntaCaminho(retomar(sincronizar(pularTudo(e0), { espacos: 1, pessoas: 0, novelos: 0, ferramentas: true }))), 'quem já tem espaço não volta para a pergunta');
+ok(perguntaCaminho(retomar(null)) && !perguntaCaminho(retomar(null, 'novelo')), 'pedir um passo certo vai direto a ele');
+ok(!perguntaCaminho(retomar(sw)) && retomar(sw).atual === 'espaco', 'quem escolheu software e reabre os primeiros passos vê os passos');
+ok(lerEstado(gravarEstado(sw)).caminho === 'software' && !('caminho' in lerEstado(JSON.stringify({ caminho: 'outro' }))), 'o caminho fica guardado, e só os dois valem');
 
 // 7) quando abre sozinho
 ok(deveAbrir(null, { logado: true, espacos: 0 }), 'primeira vez sem espaço abre');

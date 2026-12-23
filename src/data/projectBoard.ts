@@ -54,7 +54,11 @@ export function workspaceTemplate(p: ProjectIndex): Template {
   els.push({ tipo: 'ao_vivo', ref: 'lv', x: X2 + 850, y: 550, largura: 420, altura: 340, titulo: 'Projeto ao vivo', pasta, acompanhando: true });
   // 0.22: espaço de dev pronto. A interface (o app rodando) e o Raio-X já nascem ligados à mesma pasta.
   const porta = portaDoProjeto(p);
-  let X3 = X2 + 1300;
+  let X3 = X2 + 1330;
+  // 0.41: a Frota ao lado do Projeto ao vivo: os agentes trabalhando agora, e o que se junta aparece nele.
+  els.push({ tipo: 'frota', ref: 'fr', x: X3, y: 0, largura: 360, altura: 890, titulo: 'Frota', pasta });
+  links.push({ de: 'fr', para: 'lv', rotulo: 'JUNTA', etiqueta: 'pilula', cor: 'laranja' });
+  X3 += 390;
   if (porta) {
     els.push({ tipo: 'interface', ref: 'ui', x: X3, y: 0, largura: 640, altura: 890, titulo: 'Interface ao vivo', url: pasta ? `http://localhost:${porta}` : `${typeof window !== 'undefined' ? window.location.origin : ''}/exemplo-interface.html`, pasta });
     links.push({ de: 'ed', para: 'ui', rotulo: 'MOSTRA', etiqueta: 'pilula', cor: 'verde' });
