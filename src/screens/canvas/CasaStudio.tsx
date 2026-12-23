@@ -125,6 +125,9 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   /** Mostra por uns segundos quanto a última mudança somou ou tirou do custo. */
   const contar = (de: Casa, para: Casa) => { const d = orcar(para).total - orcar(de).total; setTroco(Math.abs(d) >= 0.5 ? { v: d, k: Date.now() } : null); };
   useEffect(() => { if (!troco) return; const t = window.setTimeout(() => setTroco(null), 4000); return () => window.clearTimeout(t); }, [troco]);
+  // Para quem ouve a tela: uma frase por mudança que ficou, venha de onde vier. Arrastar e desenhar não falam.
+  const [fala, setFala] = useState(''), dito = useRef(o.total);
+  useEffect(() => { const d = o.total - dito.current; dito.current = o.total; if (Math.abs(d) >= 0.5) setFala(`Total da obra: ${money(casa, o.total, 0)}. ${money(casa, Math.abs(d), 0)} a ${d > 0 ? 'mais' : 'menos'}.`); }, [o.total]); // eslint-disable-line react-hooks/exhaustive-deps
   const sinal = (v: number) => `${v < 0 ? '−' : '+'} ${money(casa, Math.abs(v), 0)}`;
   /** `de`: a casa em que `nova` foi feita. Quem esperou um arquivo ou a internet passa a de agora: a pessoa pode ter mexido nesse meio tempo. */
   const aplicar = (nova: Casa, de = casa) => { if (soVer || nova === de) return; const c = acompanhar(de, nova); contar(de, c); guardar(de); envia(mesmoDesenho(c, de) ? c : { ...c, preview: undefined }); };
@@ -177,7 +180,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
     else if (a.acao === 'estrutura') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? sugerirEstrutura(x) : x)) });
     else if (a.acao === 'telha') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? { ...x, telhados: x.telhados.map((t) => (t.tipo === 'laje' ? t : { ...t, incl: Math.max(t.incl, TELHAS[t.telha].min) })) } : x)) });
   };
-  const comecar = (c: Casa | null) => { aplicar(trocarPlanta(casa, c ?? novaCasa())); setTroco(null); setComeco(false); setNi(0); setFerr(c ? 'sel' : 'comodo'); };
+  const comecar = (c: Casa | null) => { aplicar(trocarPlanta(casa, c ?? novaCasa())); setTroco(null); if (!c) setAba('planta'); setComeco(false); setNi(0); setFerr(c ? 'sel' : 'comodo'); };
   /** Ao sair do 3D, guarda a vista para ser a foto do card. */
   const fotografar = () => { const v = visor.current; if (v && !vazia && !soVer) { v.destacar(null); foto.current = v.snapshot(760, true); } };
   const fechar = () => { fotografar(); onClose(foto.current); };
@@ -192,12 +195,19 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
     if ((alvo !== document.body && !r.parentElement?.contains(alvo)) || (ctrl && k === 'j')) return;
     const menu = r.querySelector('.sel[aria-expanded="true"]');
     if (menu) { if (alvo !== menu) e.stopImmediatePropagation(); return; }
+    if (aqui && alvo.matches('[role="tab"]') && /^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) {
+      const i = abas.findIndex(([id]) => id === aba), j = e.key === 'Home' ? 0 : e.key === 'End' ? abas.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + abas.length) % abas.length;
+      e.stopImmediatePropagation(); e.preventDefault(); mudaAba(abas[j][0]); r.querySelectorAll<HTMLElement>('.cs-top [role="tab"]')[j]?.focus();
+      return;
+    }
     if (e.key === 'Tab') {
       // Dá a volta no que está à vista aqui: o foco não cai no quadro escondido atrás. Segue do último campo ou botão,
       // mesmo que ele já tenha soltado o foco (gravou no Enter, foi clicado com o mouse).
-      const fs = [...r.querySelectorAll<HTMLElement>('button:enabled, input:enabled, [tabindex="0"]')].filter((x) => x.offsetParent && !(comeco && x.matches('.cs-palco > :not(.cs-comeco) *')));
-      const i = fs.indexOf((alvo === document.body || alvo === r ? focado.current : null) ?? alvo), d = e.shiftKey ? -1 : 1;
-      e.stopImmediatePropagation(); e.preventDefault(); fs.at(i < 0 ? Math.min(0, d) : (i + d) % fs.length)?.focus();
+      const fs = [...r.querySelectorAll<HTMLElement>('button:enabled, input:enabled, [tabindex="0"]')].filter((x) => x.tabIndex >= 0 && x.offsetParent && !(comeco && x.matches('.cs-palco > :not(.cs-comeco) *')));
+      const de = (alvo === document.body || alvo === r ? focado.current : null) ?? alvo, i = fs.indexOf(de), d = e.shiftKey ? -1 : 1;
+      // O botão usado saiu da tela (pôs a peça, abriu os modelos): segue no que apareceu no lugar dele.
+      const novo = i < 0 && de === focado.current ? fs.findIndex((x) => x.closest(comeco ? '.cs-comeco' : '.cs-painel')) : -1;
+      e.stopImmediatePropagation(); e.preventDefault(); (novo >= 0 && d > 0 ? fs[novo] : fs.at(novo > 0 ? novo - 1 : i < 0 ? Math.min(0, d) : (i + d) % fs.length))?.focus();
       return;
     }
     if (aqui && (alvo.matches('input:not([type="range"]), textarea, select') || (alvo.matches('.sel') && (aperta || e.key === 'ArrowUp' || e.key === 'ArrowDown')))) return;
@@ -213,7 +223,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
     if (ctrl && (k === 'd' || k === 'a')) { usa(); if (s && k === 'd') duplicar(); return; }
     if (ctrl || e.altKey) return;
     if (prancheta.current?.tecla(e)) { usa(); return; }
-    if (e.key === 'Escape') { usa(); if (cam) setCam(false); else if (ferr !== 'sel') setFerr('sel'); else if (sel) setSel(null); /* sem fechar: no desenho, Esc é tecla de cancelar e se aperta várias vezes */ return; }
+    if (e.key === 'Escape') { usa(); if (cam) { setCam(false); if (alvo.closest('.cs-camadas')) r.querySelector<HTMLElement>('.cs-niveis .ver')?.focus(); } else if (ferr !== 'sel') setFerr('sel'); else if (sel) setSel(null); /* sem fechar: no desenho, Esc é tecla de cancelar e se aperta várias vezes */ return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { usa(); if (s) apagar(); return; }
     if (k === 'r' && a && ['moveis', 'escadas', 'comodos'].includes(a.lista)) { usa(); girar(); return; }
     if (e.key.startsWith('Arrow') && a) { const d = e.shiftKey ? 0.5 : 0.05, q = ({ ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] } as Record<string, Pt>)[e.key]; if (q) { usa(); empurrar(q); return; } }
@@ -223,7 +233,13 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   useEffect(() => { const h = (e: KeyboardEvent) => teclas.current(e); window.addEventListener('keydown', h, true); window.addEventListener('keyup', h, true); return () => { window.removeEventListener('keydown', h, true); window.removeEventListener('keyup', h, true); }; }, []);
   // Ao abrir, o foco vem para cá. Ao fechar, volta para onde estava, a não ser que a pessoa já esteja em outro lugar (no chat).
   const [antes] = useState(() => document.activeElement as HTMLElement | null);
-  useEffect(() => { raiz.current?.focus({ preventScroll: true }); return () => { if (!document.activeElement || document.activeElement === document.body) antes?.focus({ preventScroll: true }); }; }, [antes]);
+  // O quadro atrás fica inerte: some para o leitor de tela e volta ao fechar. O chat, que mora fora dele, continua valendo.
+  useEffect(() => {
+    const r = raiz.current; if (!r) return;
+    const atras = [...(r.parentElement?.children ?? [])].filter((x): x is HTMLElement => x instanceof HTMLElement && x !== r && !x.inert);
+    atras.forEach((x) => { x.inert = true; }); r.focus({ preventScroll: true });
+    return () => { atras.forEach((x) => { x.inert = false; }); if (!document.activeElement || document.activeElement === document.body) antes?.focus({ preventScroll: true }); };
+  }, [antes]);
 
   /** Clicou num botão ou numa opção de menu com o mouse: o teclado volta a ser do desenho, e espaço ou Enter não apertam o botão de novo. */
   const soltaBotao = (e: React.MouseEvent) => { if (e.detail && (e.target as Element).closest('button:not(.sel), .sel-menu')) raiz.current?.focus({ preventScroll: true }); };
@@ -287,17 +303,17 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
       <div className="v3-top cs-top">
         <div className="v3-title">{soVer ? <b className="ell">{casa.title}</b> : <input className="bs-title" value={casa.title} aria-label="Nome do projeto" onChange={(e) => envia({ ...casa, title: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />}<span>{ar.construida > 0 ? `${m2(ar.construida)} m² · ${money(casa, oV.total, 0)}` : 'Projeto em branco'}</span></div>
-        <div className="v3-tabs" role="tablist">{abas.map(([id, t, i]) => <button key={id} role="tab" aria-selected={aba === id} aria-label={t} className={aba === id ? 'on' : ''} onClick={() => mudaAba(id)}><Icon name={i} size={14} /><span>{t}</span></button>)}</div>
+        <div className="v3-tabs" role="tablist" aria-label="Como ver o projeto">{abas.map(([id, t, i]) => <button key={id} role="tab" aria-selected={aba === id} aria-label={t} tabIndex={aba === id ? 0 : -1} disabled={comeco} className={aba === id ? 'on' : ''} onClick={() => mudaAba(id)}><Icon name={i} size={14} /><span>{t}</span></button>)}</div>
         <div className="v3-acts">
           {soVer ? <span className="cs-leitor"><Icon name="lock" size={13} />Só leitura</span> : <>
-            <button className="btn g i" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" disabled={!passado.current.length} onClick={voltar}><Icon name="undo" size={15} /></button>
-            <button className="btn g i" aria-label="Refazer" title="Refazer (Ctrl+Y)" disabled={!futuro.current.length} onClick={refazer}><Icon name="redo" size={15} /></button></>}
-          {!soVer && aba !== 'orcamento' && !vazia && <button className="btn cs-img" aria-label="Pôr imagem no quadro" title={aba === 'planta' ? 'Põe a planta no quadro como imagem' : 'Põe o 3D no quadro como imagem'} onClick={imagem}><Icon name="img" size={14} /><span className="lbl">Pôr no quadro</span></button>}
+            <button className="btn g i" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" disabled={comeco || !passado.current.length} onClick={voltar}><Icon name="undo" size={15} /></button>
+            <button className="btn g i" aria-label="Refazer" title="Refazer (Ctrl+Y)" disabled={comeco || !futuro.current.length} onClick={refazer}><Icon name="redo" size={15} /></button></>}
+          {!soVer && !comeco && aba !== 'orcamento' && !vazia && <button className="btn cs-img" aria-label="Pôr imagem no quadro" title={aba === 'planta' ? 'Põe a planta no quadro como imagem' : 'Põe o 3D no quadro como imagem'} onClick={imagem}><Icon name="img" size={14} /><span className="lbl">Pôr no quadro</span></button>}
           <button className="btn g i" aria-label="Fechar o projeto" title="Fechar" onClick={fechar}><Icon name="x" /></button>
         </div>
       </div>
       <div className="cs-corpo">
-        {comPlanta && !soVer && <nav className="cs-ferr" aria-label="Ferramentas">{FERRAMENTAS.map((f) => <button key={f.id} className={ferr === f.id ? 'on' : ''} aria-pressed={ferr === f.id} title={`${f.t} (${f.tecla})`} onClick={() => usar(f.id)}><Icon name={f.icon} size={18} /><span>{f.t}</span></button>)}</nav>}
+        {comPlanta && !soVer && <nav className="cs-ferr" aria-label="Ferramentas">{FERRAMENTAS.map((f) => <button key={f.id} className={ferr === f.id ? 'on' : ''} aria-pressed={ferr === f.id} title={`${f.t} (${f.tecla})`} disabled={comeco} onClick={() => usar(f.id)}><Icon name={f.icon} size={18} /><span>{f.t}</span></button>)}</nav>}
         <main className="cs-palco">
           {comPlanta && <div className="cs-meia">
             <Prancheta casa={casa} ni={ni} ferr={ferr} op={op} sel={sel} soVer={soVer} mostra={{ ...mostra, estrutura: mostra.estrutura || ferr === 'pilar', telhado: mostra.telhado || ferr === 'telhado' }} custo={custo} controle={prancheta} delta={rasc ? sinal(oV.total - o.total) : undefined} onRascunho={setRasc} onSel={escolher} onCasa={aplicar} onDica={setDica} />
@@ -311,7 +327,8 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
               {ferr === 'pilar' && <button className="btn sm" onClick={() => aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? sugerirEstrutura(x) : x)) })}>Sugerir pilares e vigas</button>}
               {(ferr === 'porta' || ferr === 'janela') && <button className="btn sm" onClick={() => aplicar(abrirTudo(casa))}>Pôr as que faltam</button>}
               {ferr === 'movel' && <button className="btn sm" onClick={() => aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? mobiliar(casa, ni) : x)) })}>Mobiliar tudo</button>}
-              <span className="cs-dica" role="status">{dicaDe(dica || (!soVer ? (acharPeca(casa, sel)?.lista === 'comodos' ? 'Arraste para levar o cômodo inteiro. R gira.' : F.dica) : vazia ? 'Nada desenhado ainda.' : 'Clique numa peça para ver o custo.'))}</span>
+              {estreito && !painel && catalogo && <button className="btn sm cs-ver" onClick={() => setPainel(true)}><Icon name="list" size={13} />Ver peças e preços</button>}
+              <span className={`cs-dica${dica ? ' agora' : ''}`} role="status">{dicaDe(dica || (!soVer ? (acharPeca(casa, sel)?.lista === 'comodos' ? 'Arraste para levar o cômodo inteiro. R gira.' : F.dica) : vazia ? 'Nada desenhado ainda.' : 'Clique numa peça para ver o custo.'))}</span>
             </div>
             {!estreito && mapa && <div className="cs-leg"><span>Custa menos</span><i /><span>Custa mais</span></div>}
           </div>}
@@ -337,7 +354,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
         </main>
         {!comeco && aba !== 'orcamento' && <aside className="cs-painel" aria-label="Custo e medidas">
           <button className="cs-puxa" aria-expanded={painel} onClick={() => setPainel((v) => !v)}><span>Total da obra</span><b>{money(casa, oV.total, 0)}</b>{diferenca}<Icon name="chev-d" size={15} /></button>
-          <div className={`cs-obra${!sel && !catalogo ? ' repete' : ''}`} aria-live="polite"><span>Total da obra</span><b>{money(casa, oV.total, 0)}</b>{diferenca}</div>
+          <div className={`cs-obra${!sel && !catalogo ? ' repete' : ''}`}><span>Total da obra</span><b>{money(casa, oV.total, 0)}</b>{diferenca}</div>
           <div className="cs-painel-c" ref={rolagem}>
             {soVer && sel && <button className="btn g sm cs-volta" onClick={() => setSel(null)}><Icon name="chev-l" size={14} />Voltar ao resumo</button>}
             <fieldset className="cs-trava" disabled={soVer}>{catalogo ? <Catalogo casa={casa} ni={ni} ferr={ferr} op={op} onOp={setOp} onPegar={pegar} onPronto={(t) => { if (!levou.current) comPronto(t); }} /> : sel ? <PainelPeca casa={viva} id={sel} onCasa={aplicar} onApagar={apagar} onSel={escolher} onDuplicar={duplicar} onGirar={girar} onTelhadoTodo={(t) => { const a = acharPeca(casa, t.id); telhadoTodo(t, a?.ni); }} />
@@ -347,6 +364,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
         </aside>}
       </div>
       {aba === 'orcamento' && dica && <div className="cs-aviso" role="status">{dicaDe(dica)}</div>}
+      <div className="cs-voz" aria-live="polite">{fala}</div>
     </motion.div>
   );
 }

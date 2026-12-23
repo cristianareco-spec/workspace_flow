@@ -254,7 +254,7 @@ export function PainelResumo({ casa, ni, diferenca, soVer, onCasa, onAviso, onEt
   const set = (p: Partial<Casa>) => onCasa({ ...casa, ...p }), setN = (p: Partial<Nivel>) => set({ niveis: casa.niveis.map((x, i) => (i === ni ? { ...x, ...p } : x)) });
   return (
     <div className="cs-resumo">
-      <div className="cs-total" aria-live="polite"><small>Custo estimado da obra{diferenca}</small><b className="cs-gr">{$(o.total)}</b><span>{ar.construida > 0 ? `${$(o.m2)} por m² · ${m2(ar.construida)} m² construídos` : soVer ? 'Nada desenhado ainda' : 'Desenhe um cômodo para começar a conta'}</span>
+      <div className="cs-total"><small>Custo estimado da obra{diferenca}</small><b className="cs-gr">{$(o.total)}</b><span>{ar.construida > 0 ? `${$(o.m2)} por m² · ${m2(ar.construida)} m² construídos` : soVer ? 'Nada desenhado ainda' : 'Desenhe um cômodo para começar a conta'}</span>
         {o.total > 0 && <dl><div><dt>Material</dt><dd>{$(o.mat)}</dd></div><div><dt>Mão de obra</dt><dd>{$(o.mo)}</dd></div>{o.margem > 0 && <div><dt>Margem</dt><dd>{$(o.margem)}</dd></div>}</dl>}</div>
       {avisos.length > 0 && <Grupo t="Falta conferir"><ul className="cs-avisos">{avisos.map((a) => <li key={a.id + a.ni}><Icon name="alert" size={14} /><span>{a.t}</span>{a.acao && <button className="btn sm" onClick={() => onAviso(a)}>{a.acao === 'telha' ? 'Corrigir' : a.acao === 'ver' ? 'Ver' : 'Resolver'}</button>}</li>)}</ul></Grupo>}
       {o.total > 0 && <Grupo t="Para onde vai o dinheiro" acao={<button className="btn g sm" onClick={onOrcamento}>Ver itens</button>}><BarrasEtapas casa={casa} onEtapa={onEtapa} /></Grupo>}
@@ -299,13 +299,14 @@ export function Orcamento({ casa, foco, soVer = false, onCasa, onSel, onInserir,
 }) {
   const o = orcar(casa), [ver, setVer] = useState<'itens' | 'pecas'>('itens'), alvo = useRef<HTMLDivElement>(null), arq = useRef<HTMLInputElement>(null), $ = (v: number, d = 0) => money(casa, v, d), extras = casa.extras ?? [], prices = casa.prices ?? {};
   useEffect(() => { if (foco) alvo.current?.querySelector(`[data-etapa="${foco}"]`)?.scrollIntoView({ block: 'start' }); }, [foco]);
+  const trocaVista = (v: typeof ver) => { setVer(v); alvo.current?.scrollTo(0, 0); };
   const preco = (k: string, v: number | null) => { const p = { ...prices }; if (v == null) delete p[k]; else p[k] = v; onCasa({ ...casa, prices: p }); };
   const extra = (i: number, p: Partial<BudgetExtra>) => onCasa({ ...casa, extras: extras.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const pecas = useMemo(() => [...o.porPeca].filter(([, c]) => c.total > 0).sort((a, b) => b[1].total - a[1].total), [o]), maxP = pecas[0]?.[1].total ?? 1;
   return (
     <div className="cs-orc">
       <header className="cs-orc-hd">
-        <div className="v3-mode" role="group" aria-label="Como ver"><button className={ver === 'itens' ? 'on' : ''} aria-pressed={ver === 'itens'} onClick={() => setVer('itens')}>Por material</button><button className={ver === 'pecas' ? 'on' : ''} aria-pressed={ver === 'pecas'} onClick={() => setVer('pecas')}>Por peça</button></div>
+        <div className="v3-mode" role="group" aria-label="Como ver"><button className={ver === 'itens' ? 'on' : ''} aria-pressed={ver === 'itens'} onClick={() => trocaVista('itens')}>Por material</button><button className={ver === 'pecas' ? 'on' : ''} aria-pressed={ver === 'pecas'} onClick={() => trocaVista('pecas')}>Por peça</button></div>
         {!soVer && <><div className="v3-mode" role="group" aria-label="Moeda">{(Object.keys(CURRENCIES) as Currency[]).map((c) => <button key={c} className={casa.currency === c ? 'on' : ''} aria-pressed={casa.currency === c} onClick={() => onCasa({ ...casa, currency: c })}>{c}</button>)}</div>
         {casa.currency !== 'BRL' && <span className="cs-cambio"><Numero label={`1 ${casa.currency} em reais`} valor={casa.rates[casa.currency]} min={0.01} passo={0.01} casas={4} onChange={(v) => onCasa({ ...casa, rates: { ...casa.rates, [casa.currency]: v } })} /><button className="btn sm" onClick={onCotacao}>Buscar cotação</button></span>}</>}
         <span className="cs-orc-ac">{!soVer && <><button className="btn sm" onClick={onPrecosBaixar} title="Baixa a tabela para editar no Excel"><Icon name="download" size={13} />Tabela de preços</button><button className="btn sm" onClick={() => arq.current?.click()} title="Traz de volta a tabela com os seus preços"><Icon name="upload" size={13} />Trazer preços</button></>}<button className="btn sm" onClick={onCsv}><Icon name="download" size={13} />CSV</button>{!soVer && <button className="btn sm p" onClick={onInserir} disabled={!o.linhas.length}>Pôr no quadro</button>}</span>

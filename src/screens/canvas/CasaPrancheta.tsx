@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PE, type RefObject } from 'react';
 import {
-  acompanhar, acharPeca, alturaDaEscada, ambientes, apagarPeca, caixaDaEscada, centroAbertura, comGiro, compDe, dist, encostar, escadaMedidas, espDe, grudar, inserirParede, inserirRetangulo, JANELAS, limites, MOVEIS, moverCanto, moverParede, moverPonto, mudarPeca, novaAbertura, novoId, noTrecho, PAREDES, PORTAS, posicaoLivre, TELHAS,
+  acompanhar, acharPeca, alturaDaEscada, ambientes, apagarPeca, caixaDaEscada, centroAbertura, comGiro, compDe, dist, encostar, escadaMedidas, espDe, grudar, inserirParede, inserirRetangulo, JANELAS, limites, medidaLivre, MOVEIS, moverCanto, moverParede, moverPonto, mudarPeca, novaAbertura, novoId, noTrecho, PAREDES, PORTAS, posicaoLivre, TELHAS,
   type Abertura, type Casa, type Encaixe, type Escada, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Parede, type Pilar, type Pt, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado,
 } from '../../data/casa';
 import { Icon } from '../../components/ui';
@@ -37,7 +37,7 @@ type Pega = 'tudo' | 'a' | 'b' | 'n' | 's' | 'l' | 'o';
 /** De quem é o gesto: o ponteiro, o botão que ele segura e onde encostou na tela (no 'pan', o último lugar). `andou`: já não é um clique. */
 type Dono = { dedo: number; botao: number; x: number; y: number; andou?: boolean };
 /** `fim`: o último lugar que valeu, a casa de que partiu e a que deu. */
-type Mexe = Dono & { t: 'mexe'; id: string; pega: Pega; ini: Pt; fim?: { p: Pt; solto: boolean; de: Casa; casa: Casa } };
+type Mexe = Dono & { t: 'mexe'; id: string; /** o que um toque parado escolhe, quando não é a própria peça */ sel?: string | null; /** paredes perto do dedo, da mais próxima à mais longe: o rumo do dedo diz qual */ perto?: Parede[]; pega: Pega; ini: Pt; fim?: { p: Pt; solto: boolean; de: Casa; casa: Casa } };
 type Gesto =
   | { t: 'pinca'; d: number; c: Pt; v: Vis } | Mexe
   | (Dono & { t: 'pan'; /** o que um clique parado escolhe; sem isto, nada */ sel?: string | null })
@@ -101,7 +101,7 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
   const enquadrar = useCallback(() => {
     if (!tam.w || !tam.h) return;
     // À esquerda sobra lugar para o menu de pavimentos: ele não pode cobrir o canto que a pessoa quer puxar.
-    const b = limites(casa.niveis[ni], casa.lote), baixa = tam.h < 340, esq = tam.w < 480 ? 40 : 134, dir = tam.w < 700 ? 40 : 70, topo = baixa ? 76 : tam.w < 700 ? 112 : 92, pe = baixa ? 16 : 64, k = Math.max(8, Math.min(140, Math.min((tam.w - esq - dir) / Math.max(1, b.x1 - b.x0), (tam.h - topo - pe) / Math.max(1, b.y1 - b.y0))));
+    const b = limites(casa.niveis[ni], casa.lote), baixa = tam.h < 400, esq = tam.w < 480 ? 40 : 134, dir = tam.w < 700 ? 40 : 70, topo = baixa ? 84 : tam.w < 700 ? 112 : 92, pe = baixa ? 16 : 64, k = Math.max(8, Math.min(140, Math.min((tam.w - esq - dir) / Math.max(1, b.x1 - b.x0), (tam.h - topo - pe) / Math.max(1, b.y1 - b.y0))));
     setV({ k, x: (tam.w + esq - dir) / 2 - ((b.x0 + b.x1) / 2) * k, y: topo + (tam.h - topo - pe) / 2 - ((b.y0 + b.y1) / 2) * k });
   }, [casa, ni, tam.w, tam.h]);
   // Enquadra ao abrir, ao trocar de pavimento e quando a área muda de tamanho; nunca no meio do desenho. Com a mão na planta, espera soltar:
@@ -199,6 +199,11 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
     const q = encaixe(p, solto); setCur(q); if (ini) fechaTraco(ini, q.p, q.tipo);
   }
   function pinca() { const [a, b] = [...dedos.current.values()]; gesto.current = { t: 'pinca', d: dist(a, b), c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v }; }
+  /** O dedo quase nunca cai no meio da parede: até 16 px dela, puxar estica. Em cômodo apertado a faixa encolhe, para sobrar por onde levar a tela. */
+  function paredesDoDedo(p: Pt, comodo: string | null) {
+    const f = comodo && ambientes(n).find((x) => x.c.id === comodo)?.f, L = f && medidaLivre(f), ate = Math.min(16 / v.k, L ? Math.min(L.w, L.d) * 0.3 : Infinity);
+    return n.paredes.map((w) => ({ w, d: noTrecho(p, w.a, w.b).d - PAREDES[w.tipo].esp / 2 })).filter((x) => x.d <= ate).sort((a, b) => a.d - b.d).map((x) => x.w);
+  }
   function desce(e: PE<SVGSVGElement>) {
     const p = mundo(e), alvoEl = e.target as Element, t = tela(e), toque = e.pointerType === 'touch', botao = [1, 4, 2][e.button];
     // Botão lateral do mouse, ou a mão apoiada na tela enquanto a caneta desenha.
@@ -214,6 +219,8 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
     if (ferr === 'sel') {
       const pega = alvoEl.closest('[data-pega]')?.getAttribute('data-pega') as Pega | undefined, a = acharPeca(casa, id);
       if (pega && sel) { gesto.current = { ...dono, t: 'mexe', id: sel, pega, ini: p }; return; }
+      const perto = toque && !soVer && (!a || a.lista === 'comodos') ? paredesDoDedo(p, id) : [];
+      if (perto.length) { gesto.current = { ...dono, t: 'mexe', id: perto[0].id, sel: id, perto, pega: 'tudo', ini: p }; return; }
       // Cômodo já escolhido: o mouse pega por dentro. No toque, só pela alça, para um dedo seguir arrastando a tela.
       if (!a || soVer || (a.lista === 'comodos' && (toque || id !== sel))) { gesto.current = { ...dono, t: 'pan', sel: id }; return; }
       if (!toque) onSel(id);
@@ -290,7 +297,7 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
     return m && { casa: troca(base, a.ni, m), ima };
   }
   function anda(e: PE<SVGSVGElement>) {
-    const g = gesto.current, t = tela(e), p = mundo(e), solto = e.shiftKey, toque = e.pointerType === 'touch';
+    let g = gesto.current; const t = tela(e), p = mundo(e), solto = e.shiftKey, toque = e.pointerType === 'touch';
     if (toque) { if (!dedos.current.has(e.pointerId)) return; dedos.current.set(e.pointerId, t); }
     if (!g) { if (!toque) mira(p, solto); return; }
     if (g.t === 'pinca') {
@@ -301,7 +308,15 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
     if (g.dedo !== e.pointerId) return;
     // O botão do gesto soltou com outro ainda apertado: nesse caso não vem pointerup.
     if (!(e.buttons & g.botao)) { termina(g, e); return; }
-    if (!g.andou && Math.hypot(t[0] - g.x, t[1] - g.y) >= (toque ? 10 : 4)) { g.andou = true; if (g.t === 'mexe') onSel(g.id); }
+    if (!g.andou && Math.hypot(t[0] - g.x, t[1] - g.y) >= (toque ? 10 : 4)) {
+      g.andou = true;
+      if (g.t === 'mexe' && g.perto) {
+        // Parede só anda de lado: vale a que o dedo empurra ou puxa. Correr ao longo dela é levar a tela.
+        const d: Pt = [t[0] - g.x, t[1] - g.y], w = g.perto.find((x) => { const u = uni(x.a, x.b); return Math.abs(d[1] * u[0] - d[0] * u[1]) >= Math.abs(d[0] * u[0] + d[1] * u[1]); });
+        g = gesto.current = w ? { ...g, id: w.id } : { t: 'pan', dedo: g.dedo, botao: g.botao, x: g.x, y: g.y, andou: true };
+      }
+      if (g.t === 'mexe') onSel(g.id);
+    }
     if (g.t === 'traco' || g.t === 'toque') { mira(p, solto); return; }
     if (!g.andou) return;
     if (g.t === 'pan') { const x = t[0] - g.x, y = t[1] - g.y; g.x = t[0]; g.y = t[1]; setV((o) => ({ ...o, x: o.x + x, y: o.y + y })); return; }
@@ -315,7 +330,7 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
     if (g.t === 'pan') { if (!g.andou && g.sel !== undefined) onSel(g.sel); return; }
     if (g.t === 'traco') { if (ini && Math.hypot(t[0] - g.x, t[1] - g.y) > 10) { const q = encaixe(p, solto); fechaTraco(ini, q.p, q.tipo, true); } return; }
     if (g.t === 'toque') { if (ferr === 'apagar' ? !g.andou : dentro(e)) age(p, solto, g.id); return; }
-    if (!g.andou) { onSel(g.id); return; }
+    if (!g.andou) { onSel(g.sel === undefined ? g.id : g.sel); return; }
     // A casa mudou por fora durante o gesto (a IA, outra pessoa): refaz o movimento sobre a de agora.
     const f = g.fim && (g.fim.de === casa ? g.fim.casa : mexer(casa, g, g.fim.p, g.fim.solto)?.casa);
     setRasc(null); setCur(null); setSombra(null);
@@ -405,7 +420,7 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
           </g>
         </g>
       </svg>
-      {balao && <div className={`cs-balao${txt ? ' txt' : ''}`} style={{ left: Math.min(tam.w - 90, Math.max(90, bx)), top: by > 60 ? by - 40 : by + 18 }} aria-live="polite">{balao}</div>}
+      {balao && <div className={`cs-balao${txt ? ' txt' : ''}`} style={{ left: Math.min(tam.w - 90, Math.max(90, bx)), top: by > 60 ? by - 40 : by + 18 }} aria-hidden="true">{balao}</div>}
       {arrasta && <div className="cs-balao txt" style={{ left: Math.min(tam.w - 90, Math.max(90, arrasta[0])), top: arrasta[1] > 70 ? arrasta[1] - 46 : arrasta[1] + 24 }}>{sombra || cheio ? 'Lugar ocupado' : delta}</div>}
       {ferr === 'comodo' && !ini && !livre && !rasc && !n.paredes.length && <Convite />}
       <div className="cs-zoom" role="group" aria-label="Zoom">
