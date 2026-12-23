@@ -10,7 +10,7 @@ import { useQuieto } from '../useQuieto';
 export const CobertoCtx = createContext<Coberto>(NADA);
 /** Com o botão do mouse apertado, nada sai do lugar embaixo da mão da pessoa. */
 export const mao = { apertada: false };
-const PECAS = '.fr-comando, .tt-onde, .tt-zoom, .tt-avisos, .jn', ASSENTA = 340, PASSO = 50; // ms
+const PECAS = '.fr-comando, .pd-percurso, .tt-onde, .com-abas > :not(.tt-onde), .tt-zoom, .tt-avisos, .pd-lado, .pd-lado-b, .jn', ASSENTA = 340, PASSO = 50; // ms
 
 /** Quanto a conversa cobre deste pedaço da tela, ou da janela inteira. */
 export function useCoberto(alvo: HTMLElement | 'janela' | null): Coberto {

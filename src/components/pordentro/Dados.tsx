@@ -7,10 +7,9 @@ import { VERBO, deCodigo, matriz, naMatriz, rotulo, type Indice, type Peca } fro
 import { Estado } from '../MarcaMotion';
 import { Titulo } from '../Titulo';
 import { LugarBtn, ProvaDe, type Fazer } from './Ficha';
+import { Lado } from './Lado';
+import { No } from './No';
 
-export function No({ le, grava }: { le?: boolean; grava?: boolean }) {
-  return <svg className="pd-no" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">{grava && !le && <circle cx="6" cy="6" r="3.6" className="cheio" />}{le && <circle cx="6" cy="6" r={grava ? 4.4 : 3.2} className="vazado" />}{le && grava && <circle cx="6" cy="6" r="2" className="cheio" />}</svg>;
-}
 const Nome = ({ p }: { p: Peca }) => <b className={deCodigo(p.tipo) ? 'pd-mono' : ''}>{p.nome}</b>;
 export function Dados({ ix, fz }: { ix: Indice; fz: Fazer }) {
   const m = useMemo(() => matriz(ix), [ix]), [cel, setCel] = useState<{ l: string; c: string } | null>(null), porArea = m.colunas.some((c) => c.id.startsWith('grupo:'));
@@ -19,7 +18,7 @@ export function Dados({ ix, fz }: { ix: Indice; fz: Fazer }) {
   return (
     <>
       <Grade m={m} cel={cel} aoTocar={setCel} fz={fz} />
-      <aside className="pd-lado nowheel">
+      <Lado geral={!c} chave={cel ? naMatriz(cel.l, cel.c) : ''}>
         {c && linha && col ? (
           <div className="pd-ficha">
             <header><button type="button" className="pd-volta" onClick={() => setCel(null)}>Fechar</button><Titulo tom="codigo" icone="conn" dica={c.le && c.grava ? 'Lê e grava' : c.grava ? 'Grava' : 'Só lê'}>{col.nome}</Titulo><div className="pd-sub"><button type="button" className={`pd-ficha-b${deCodigo(linha.tipo) ? ' pd-mono' : ''}`} onClick={() => fz.focar({ id: linha.id })}>{linha.nome}</button></div></header>
@@ -38,7 +37,7 @@ export function Dados({ ix, fz }: { ix: Indice; fz: Fazer }) {
             <ul className="pd-legenda"><li><No le />lê</li><li><No grava />grava</li><li><No le grava />lê e grava</li></ul>
           </div>
         )}
-      </aside>
+      </Lado>
     </>
   );
 }
@@ -48,7 +47,7 @@ const Grade = memo(function Grade({ m, cel, aoTocar, fz }: { m: ReturnType<typeo
   // O cabeçalho tem a altura do nome mais comprido, para nenhum aparecer cortado.
   const alto = Math.min(190, Math.max(64, ...m.colunas.map((c) => c.nome.length * 6.9 + 18)));
   return (
-    <div className="pd-grade nowheel" style={{ ['--alto' as string]: `${Math.round(alto)}px` }} onPointerLeave={() => setMira({})}>
+    <div className="pd-grade" style={{ ['--alto' as string]: `${Math.round(alto)}px` }} onPointerLeave={() => setMira({})}>
       <table>
         <thead><tr><th className="canto" />{m.colunas.map((c) => <th key={c.id} className={mira.c === c.id || cel?.c === c.id ? 'na' : ''} onPointerEnter={() => setMira({ c: c.id })}><button type="button" title={c.nome} onClick={() => { if (!c.id.startsWith('grupo:')) fz.focar({ id: c.id }); }}><span>{c.nome}</span></button></th>)}<th className="fim" /></tr></thead>
         <tbody>{m.linhas.map((p) => (

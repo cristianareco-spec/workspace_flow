@@ -78,7 +78,9 @@ export function criarLeituras(ponte: Ponte, diz: (e: unknown) => string, relogio
       // Nada mudou no projeto: o mapa continua o mesmo objeto, e quem está no meio de um passo a passo não perde o lugar.
       const antes = st.getState()[pasta], igual = !!antes?.leitura && JSON.stringify(antes.leitura.sistema) === JSON.stringify(nova.sistema), w = descansa(AO_VIVO.DESCANSO);
       if (w) { w.lido = sinal; w.falhou = undefined; }
-      muda(pasta, { leitura: igual ? { ...nova, sistema: antes!.leitura!.sistema } : nova, ix: igual ? antes!.ix : indice(nova.sistema), lendo: undefined, andou: undefined, erro: undefined, novo: w && w.sinal !== sinal ? true : undefined });
+      muda(pasta, { leitura: igual ? { ...nova, sistema: antes!.leitura!.sistema } : nova, ix: igual ? antes!.ix : indice(nova.sistema), lendo: undefined, andou: undefined, erro: undefined, novo: w && w.sinal !== sinal ? true : undefined,
+        // Veio sem a comparação pedida: a tela não pede de novo sozinha, ou ficaria pedindo para sempre.
+        parou: desde && nova.git && nova.mudou?.desde !== desde ? { desde } : undefined });
     } catch (e) {
       if (vez.get(pasta) !== n) return;
       const w = descansa(AO_VIVO.ERRO); if (w) w.falhou = sinal;

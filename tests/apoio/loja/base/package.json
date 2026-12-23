@@ -1,0 +1,13 @@
+{
+  "name": "loja",
+  "private": true,
+  "dependencies": {
+    "@prisma/client": "6.0.0",
+    "express": "5.0.0",
+    "node-cron": "3.0.3",
+    "react": "19.0.0",
+    "react-router-dom": "7.0.0",
+    "resend": "4.0.0"
+  },
+  "scripts": { "test": "vitest run", "build": "tsc -b && vite build" }
+}

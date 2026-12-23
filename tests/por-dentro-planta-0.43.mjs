@@ -61,8 +61,9 @@ let rotas = 0, dividem = 0;
 for (const [nome, m] of visoes) for (const larg of LARGURAS) for (const alt of [300, 560, 900]) {
   const onde = `${nome} em ${larg}x${alt}`, pl = L.planta(m, larg, alt, mede);
   /* colunas e linhas */
-  pl.colunas.forEach((c, i) => { if (![c.x, c.w].every(Number.isFinite) || c.x < 0 || c.x + c.w > larg + 1) nota('coluna fora da tela', onde, c); if (i && pl.colunas[i - 1].x + pl.colunas[i - 1].w > c.x) nota('coluna em cima de coluna', onde, [pl.colunas[i - 1], c]); });
+  pl.colunas.forEach((c, i) => { if (![c.x, c.w].every(Number.isFinite) || c.x < 0 || c.x + c.w > pl.larg + 1) nota('coluna fora da folha', onde, c); if (i && pl.colunas[i - 1].x + pl.colunas[i - 1].w > c.x) nota('coluna em cima de coluna', onde, [pl.colunas[i - 1], c]); });
   pl.colunas.forEach((_, col) => { const l = [...pl.postos.values()].filter((p) => p.col === col).sort((a, b) => a.y - b.y); l.forEach((p, i) => { if (i && l[i - 1].y + l[i - 1].h > p.y + 0.01) nota('linha em cima de linha', onde, [l[i - 1].l.nome, p.l.nome]); }); });
+  if (pl.larg < larg || (pl.larg > larg && pl.canais.some((c) => c.x1 - c.x0 > Math.max(30, c.redes.length * 6 + 20) + 1.01))) nota('a folha passa da tela sem precisar', onde, [pl.larg, pl.canais.map((c) => [c.x1 - c.x0, c.redes.length])]);
   /* uma rota por ligação */
   const vivos = m.tracos.filter((t) => pl.postos.has(t.de) && pl.postos.has(t.para)); rotas += pl.rotas.length;
   if (pl.rotas.length !== vivos.length || new Set(pl.rotas.map((r) => r.t.id)).size !== vivos.length) nota('ligação sem fio, ou com dois', onde, [pl.rotas.length, vivos.length]);
@@ -101,8 +102,28 @@ for (const [nome, m] of visoes) for (const larg of LARGURAS) for (const alt of [
     const alvo = pl.topo + (alt - pl.topo) / 2, z = L.rolagemEm(pl, p.l.id, alvo), yz = L.meio(pl, p.l.id, z); if (z > 0 && z < 1 && Math.abs(yz - alvo) > 1) nota('a linha tocada foge da mão', onde, [p.l.nome, yz, alvo]);
   }
 }
+
+/* ---------- janela pequena: nome nenhum é cortado enquanto couber em duas linhas ---------- */
+{
+  const loja = P.indice(exige('../src/data/porDentroExemplo.json').projeto.sistema), cortados = [], arquivos = { com: 0, sem: 0 }; let quebrados = 0, inteiros = 0;
+  const vistas = [['mapa inteiro', P.mapa(loja)], ...loja.s.pecas.filter((p) => p.tipo !== 'moldura').map((p) => [p.nome, P.mapa(loja, { foco: { id: p.id }, so: P.caminho(loja, p.id).pecas })])];
+  // 443 é o que sobra para o mapa na menor janela (1024), com a ficha aberta ao lado.
+  for (const [nome, m] of vistas) for (const larg of [443, 520, 640, 900, 1300]) {
+    const pl = L.planta(m, larg, 420, mede, (l) => (l.k === 'peca' && l.peca?.tipo === 'tela' ? 26 : 0));
+    for (const p of pl.postos.values()) {
+      if (p.l.k === 'titulo') continue;
+      const w = pl.colunas[p.col].w, r = p.l.peca ? P.rotulo(p.l.peca) : { nome: p.l.nome, mono: p.l.k === 'grupo' }, tem = w - L.fora(p.l) - (p.l.k === 'peca' && p.l.peca?.tipo === 'tela' ? 26 : 0), partes = p.nome ?? [r.nome];
+      if (partes.some((t) => mede(t, r.mono, p.l.k === 'cena') > tem + 0.5)) cortados.push([`${nome} em ${larg}`, r.nome, partes, Math.round(tem)]);
+      if (partes.join('').replace(/ /g, '') !== r.nome.replace(/ /g, '')) nota('nome quebrado perdeu letra', nome, partes);
+      if (p.nome) { quebrados++; if (p.h < 36) nota('duas linhas em altura de uma', nome, p); } else inteiros++;
+      if (p.l.nota) { arquivos[p.seco ? 'sem' : 'com']++; if (!p.seco && !p.nome && mede(p.l.nota, false) > w - 20 + 0.5) nota('arquivo cortado em vez de sair', nome, [p.l.nota, w]); if (!p.seco && p.nome) nota('nome em duas linhas e arquivo embaixo', nome, p.nome); }
+    }
+  }
+  igual(cortados.slice(0, 6), [], `nenhum nome cortado, nem na menor janela (${cortados.length})`);
+  certo(quebrados > 10 && inteiros > quebrados && arquivos.com > 10 && arquivos.sem > 10, 'o teste passou por nome quebrado e inteiro, com arquivo e sem', { quebrados, inteiros, ...arquivos });
+}
 certo(rotas > 5000 && dividem > 50, 'o teste passou por bastante ligação e por raia dividida', { rotas, dividem });
-for (const r of ['coluna fora da tela', 'coluna em cima de coluna', 'linha em cima de linha', 'ligação sem fio, ou com dois', 'raia fora do vão', 'duas ligações diferentes na mesma raia', 'ordem das raias cruza mais do que a ordem simples', 'ponto sem número', 'fio torto', 'fio não sai de quem liga', 'fio não chega em quem é ligado', 'ligação à vista sem nó', 'nó fora do fio', 'a quina do nó foi arredondada', 'desenho com número quebrado', 'linha escondida no começo', 'a última linha não aparece no fim da rolagem', 'rolar até a linha não mostra a linha', 'a linha tocada foge da mão']) certo(!falha[r], `nunca acontece: ${r}`, falha[r] && { vezes: falha[r].length, primeiras: falha[r].slice(0, 2) });
+for (const r of ['coluna fora da folha', 'a folha passa da tela sem precisar', 'coluna em cima de coluna', 'nome quebrado perdeu letra', 'duas linhas em altura de uma', 'arquivo cortado em vez de sair', 'nome em duas linhas e arquivo embaixo', 'linha em cima de linha', 'ligação sem fio, ou com dois', 'raia fora do vão', 'duas ligações diferentes na mesma raia', 'ordem das raias cruza mais do que a ordem simples', 'ponto sem número', 'fio torto', 'fio não sai de quem liga', 'fio não chega em quem é ligado', 'ligação à vista sem nó', 'nó fora do fio', 'a quina do nó foi arredondada', 'desenho com número quebrado', 'linha escondida no começo', 'a última linha não aparece no fim da rolagem', 'rolar até a linha não mostra a linha', 'a linha tocada foge da mão']) certo(!falha[r], `nunca acontece: ${r}`, falha[r] && { vezes: falha[r].length, primeiras: falha[r].slice(0, 2) });
 certo(Object.keys(falha).length === 0 || erros.length > 0, 'nenhuma regra ficou sem nome');
 
 if (erros.length) { console.log(erros.join('\n')); console.log(`\npor-dentro-planta: ${n - erros.length} ok, ${erros.length} falha(s)`); process.exit(1); }

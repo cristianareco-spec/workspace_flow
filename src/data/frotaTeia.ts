@@ -36,7 +36,7 @@ export function mexendoEm(t: TarefaFrota) {
   if (!t.viva || t.juntada || t.atividade !== 'trabalhando') return '';
   return /^Editando (.+)$/.exec(t.fazendo ?? '')?.[1] ?? '';
 }
-const mesmo = (arquivo: string, visto: string) => !!visto && (arquivo === visto || (visto.endsWith('…') && arquivo.startsWith(visto.slice(0, -1))));
+export const mesmo = (arquivo: string, visto: string) => !!visto && (arquivo === visto || (visto.endsWith('…') && arquivo.startsWith(visto.slice(0, -1))));
 
 /** Arquivos em que mais de uma tarefa aberta do mesmo projeto mexeu: ali as mudanças podem bater. */
 export function disputas(l: TarefaFrota[]) {

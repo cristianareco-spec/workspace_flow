@@ -1,7 +1,7 @@
 /* Agentes em dia (0.41): src/components/AgentesEmDia.tsx. Fica embaixo das janelas, dos painéis e da conversa com a IA. */
 .aed { --chao: 18px; --sobe: 0px; position: fixed; right: 18px; bottom: calc(var(--chao) + var(--sobe)); z-index: 58; width: 352px; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--e3); }
 /* em cima do que se usa embaixo da tela: a barra do quadro e a caixa de pedido do Workspace (o mesmo chão dos outros avisos, em agentes-painel.css) */
-.aed.quadro { --chao: 84px; } body:has(.fr-comando) .aed { --chao: var(--ilha-base); }
+.aed.quadro { --chao: 84px; } body:has(:is(.fr-comando, .pd-percurso)) .aed { --chao: var(--ilha-base); }
 /* onde ele e o aviso de um novelo não cabem lado a lado, ele fica em cima do aviso */
 @media (max-width: 1340px) { .aed { --sobe: var(--ilha-alto, 0px); } }
 body:has(:is(.presenting, .zen, .rec-pick, .rec-count, .rec-bar, .live[role='dialog'], .ms, .crm-st, .v3d, .dialog-back)) .aed { display: none; } /* começou a apresentar, a gravar ou abriu uma tela cheia com ele à vista: volta no fim */

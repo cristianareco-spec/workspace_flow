@@ -215,7 +215,7 @@ function setup({ getMain, userData, remoto, copias }) {
     const id = copiaDe(root);
     if (id) { const f = copias?.(); if (!f) throw new Error('A Frota ainda está abrindo.'); const p = path.resolve(f.pasta(id)); deAgente.add(p); return p; }
     const base = path.resolve(String(root || ''));
-    if (!root || !fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
+    if (!root || !path.isAbsolute(String(root)) || !fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
     if (allowed.has(base)) return base;
     const r = await dialog.showMessageBox(getMain(), { type: 'question', buttons: ['Permitir', 'Cancelar'], defaultId: 0, cancelId: 1, title: 'Abrir pasta no trama', message: 'Permitir que o trama leia e edite arquivos desta pasta?', detail: base });
     if (r.response !== 0) throw new Error('Pasta não liberada.');

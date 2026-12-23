@@ -394,6 +394,12 @@ export function uniao(ix: Indice, m: Mudou): { ix: Indice; so: Set<string>; peca
   const fila = [...so]; for (let i = 0; i < fila.length && i < 400; i++) for (const f of u.chega.get(fila[i]) ?? []) if (f.tipo === 'chama' && !so.has(f.de)) { so.add(f.de); fila.push(f.de); }
   return { ix: u, so, pecas, fios };
 }
+/** De onde começar a comparar: o começo do ramo; sem ramo próprio, o commit anterior; senão, o último commit. */
+export function desdePadrao(l: Leitura): string { const g = l.git, c = g?.commits ?? []; return g?.base && g.base !== c[0]?.sha ? g.base : c[1]?.sha ?? 'HEAD'; }
+/** Uma ligação do mapa junta várias do código: entrou se alguma entrou; saiu se todas saíram. */
+export function marcaDoTraco(t: Traco, fios: ReadonlyMap<string, 'entrou' | 'saiu'>): 'entrou' | 'saiu' | undefined {
+  const s = new Set(t.fios.map((f) => fios.get(chaveDoFio(f)))); return s.has('entrou') ? 'entrou' : s.has('saiu') && !s.has(undefined) ? 'saiu' : undefined;
+}
 /** O que mudou, em texto: serve para o pedido de revisão ou para contar à equipe. */
 export function mudancaEmTexto(ix: Indice, m: Mudou): string {
   const l = novidades(ix, m);

@@ -4,6 +4,9 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { desktop, type ProjEntry, type TarefaFrota } from '../../platform';
 import { ABERTO, type NoTeia } from '../../data/frotaTeia';
 import { dizPasso, NA_RAIZ, PASTA_ABERTA, type NoDentro } from '../../data/frotaDentro';
+import { ORIGEM } from '../../data/frotaPorDentro';
+import { useModoLeve } from '../../data/modoLeve';
+import { novidades, semFichas } from '../../data/porDentro';
 import { ICONE_PASSO } from './passos';
 import { useAbertos } from '../../data/frotaAbertos';
 import { situacao, tempoCurto } from '../../data/frota';
@@ -17,6 +20,7 @@ import { Carregando } from '../MarcaMotion';
 import { MotorLogo } from '../NoveloUI';
 import { abrirEditor, abrirPastas, abrirTerminal, ArquivoAberto, Barrinha, copiaDe, IrCtx } from './Abertos';
 import { CartaoTarefa, Linhas, Sinal } from './CartaoTarefa';
+import { useLido } from './lido';
 import { TarefaAberta } from './PainelTarefa';
 import { CartaoProposta } from './Proposta';
 import type { Rascunho } from './acoes';
@@ -132,9 +136,25 @@ const NoMudou = memo(function NoMudou({ data: { t } }: P<NoDentro, 'mudou'>) {
     <section className="dt-card" aria-label="O que mudou">
       <Pontas /><Titulo tom="codigo" icone="git-commit" lado={l.length > 0 && <Linhas mais={t.mudou.mais} menos={t.mudou.menos} />}>O que mudou</Titulo>
       {!l.length ? <p className="fr-dica">Nenhum arquivo mudou até agora.</p> : <ul className="dt-arqs nowheel nodrag">{l.slice(0, 60).map((a) => { const i = a.arquivo.lastIndexOf('/') + 1; return <li key={a.arquivo}><button onClick={() => janela({ k: 'arquivo', id: t.id, arquivo: a.arquivo })} title={a.arquivo}><code className="ell"><small>{a.arquivo.slice(0, i)}</small>{a.arquivo.slice(i)}</code><Linhas mais={a.mais} menos={a.menos} /></button></li>; })}{mais > 0 && <li><button className="dt-mais" onClick={() => janela({ k: 'tarefa', id: t.id, arquivo: '*' })}>E mais {mais} {mais === 1 ? 'arquivo' : 'arquivos'}</button></li>}</ul>}
+      {l.length > 0 && !t.juntada && <NoFuncionamento t={t} />}
     </section>
   );
 });
+const SINAL = { entrou: '+', saiu: '−', mudou: '~' };
+/** O que estes arquivos mudam no funcionamento: que tela, API ou tabela entrou ou saiu. Lê a cópia do agente, e se refaz quando ele mexe. */
+function NoFuncionamento({ t }: { t: TarefaFrota }) {
+  const ir = useContext(IrCtx), leve = useModoLeve((s) => s.leve), e = useLido(copiaDe(t.id), t.retrato ?? '', ORIGEM, !leve), { ix, leitura } = e ?? {};
+  const novas = ix && leitura?.mudou ? novidades(ix, leitura.mudou) : undefined, lido = !!novas && leitura?.sistema.modo === 'sistema';
+  return (
+    <div className="dt-func">
+      <Rotulo icone="rede">No funcionamento</Rotulo>
+      {lido && !novas.length && <p className="fr-dica">Continua igual: nenhuma tela, API ou tabela entrou ou saiu.</p>}
+      {lido && novas.length > 0 && <ul>{novas.slice(0, 3).map((n) => <li key={n.id} className={`${n.k}${n.tom ? ` ${n.tom}` : ''}`}><i aria-hidden="true">{n.tom === 'risco' ? '!' : SINAL[n.k]}</i>{semFichas(n.texto)}</li>)}</ul>}
+      {!lido && e?.lendo && <p className="fr-dica">Lendo a cópia do agente.</p>}
+      <button type="button" className="dt-mapa nodrag" onClick={() => ir.mudou(t)}>{lido && novas.length > 3 ? `Ver no mapa, com mais ${novas.length - 3}` : 'Ver no mapa'}<Icon name="arrow" size={12} /></button>
+    </div>
+  );
+}
 const NoEntrega = memo(function NoEntrega({ data: { t } }: P<NoDentro, 'entrega'>) {
   const { agora } = useContext(CenaCtx);
   return <div className="tt-tarefa"><Pontas /><CartaoTarefa t={t} agora={agora} projeto={false} ligado={false} onAbrir={() => useAbertos.getState().janela({ k: 'tarefa', id: t.id })} /></div>;

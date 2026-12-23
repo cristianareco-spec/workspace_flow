@@ -1,0 +1,38 @@
+/* Frota, um projeto por dentro (0.43): a linha do alto. Fora de um projeto, `.tt-topo` não existe para o desenho: fica só o caminho, no lugar de sempre. */
+.tt-topo { display: contents; }
+.fr-livre > .tt-topo.com-abas { position: absolute; top: 14px; left: 16px; right: 16px; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }
+.tt-topo.com-abas > * { flex: none; pointer-events: auto; } .tt-topo.com-abas > .grow { flex: 1 1 0; min-width: 0; pointer-events: none; }
+.fr-area .tt-topo.com-abas > .tt-onde { position: relative; top: auto; left: auto; flex: 0 1 auto; min-width: 0; max-width: 300px; }
+/* Nas pastas, o botão das propostas da IA continua no canto de sempre: a linha termina antes dele. */
+.fr-area:has(.tt-avisos > *) .tt-topo.com-abas { right: 276px; }
+
+.tt-abas { display: flex; gap: 2px; box-sizing: border-box; height: 38px; padding: 4px; border-radius: 12px; }
+.tt-abas button { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: 500 12.5px var(--font); white-space: nowrap; cursor: pointer; transition: background .14s, color .14s; }
+.tt-abas button:hover { color: var(--text); background: var(--hover); } .tt-abas button[aria-selected=true] { background: var(--surface-2); color: var(--text); } .tt-abas button[aria-selected=true] .ic { color: var(--text); }
+.tt-abas em { min-width: 16px; padding: 2px 5px; border-radius: 99px; background: var(--border); color: var(--text-2); font: 600 10.5px/1.1 var(--font); font-style: normal; font-variant-numeric: tabular-nums; text-align: center; }
+
+.tt-lente > button, .tt-leu { display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; height: 38px; padding: 0 12px; border-radius: 12px; color: var(--text); font: 500 12.5px var(--font); white-space: nowrap; cursor: pointer; }
+.tt-lente > button:hover, .tt-leu:hover { background: var(--hover); } .tt-lente > button.copia { border-color: var(--text-3); }
+.tt-lente .tt-menu { left: auto; right: 0; width: 320px; } .tt-lente .tt-menu button { min-height: 46px; } .tt-lente .tt-menu button[aria-checked=true] { background: var(--surface-2); }
+.tt-lente-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; } .tt-lente-t b { font-weight: 500; } .tt-lente-t small { color: var(--text-2); font-size: 11.5px; }
+.tt-topo .tt-ir { height: 38px; border-radius: 12px; }
+
+.tt-busca { position: relative; width: 224px; height: 38px; } .tt-busca > label { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; height: 38px; padding: 0 12px; border-radius: 12px; color: var(--text-2); cursor: text; } .tt-busca > label:focus-within { border-color: var(--accent); }
+.tt-busca .ic { flex: none; } .tt-busca input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: 400 12.5px var(--font); } .tt-busca input::placeholder { color: var(--text-3); }
+.tt-busca .tt-achou { left: auto; right: 0; width: 330px; } .tt-achou button { min-height: 32px; font-size: 12.5px; } .tt-achou button[aria-selected=true] { background: var(--hover); } .tt-achou button > .ell { flex: 1; min-width: 0; } .tt-achou .tt-mono { font: 450 12px var(--mono); } .tt-achou small { flex: none; color: var(--text-3); font-size: 11px; } .tt-achou .tt-met { flex: none; color: var(--text-3); font: 500 10px var(--mono); font-style: normal; } .tt-achou p { margin: 0; padding: 10px; color: var(--text-2); font-size: 12.5px; }
+
+.tt-leu > i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); } .tt-leu.vivo > i { background: var(--ok); } .tt-leu.relendo > i, .tt-leu.lendo > i { background: var(--brand); animation: fr-pulsa 1.1s ease-in-out infinite; } .tt-leu.novo > i { background: var(--warn-fill); } .tt-leu.erro { color: var(--crit); } .tt-leu.erro > i { background: var(--crit); }
+
+/* A linha perde os nomes antes de perder um botão: primeiro a busca vira um ícone que abre ao tocar, depois as abas, depois o resto. */
+@container livre (max-width: 1240px) { .tt-topo .tt-ir > span, .tt-topo .tt-ir > svg:last-child { display: none; } .tt-topo .tt-ir { padding: 0 12px; } }
+@container livre (max-width: 1080px) { .tt-busca { width: 38px; } .tt-busca:not(:focus-within) > label { padding: 0 11px; cursor: pointer; } .tt-busca:not(:focus-within) input { opacity: 0; } .tt-busca:focus-within > label { z-index: 9; width: 250px; } }
+@container livre (max-width: 900px) { .tt-abas button:not([aria-selected=true]) > span { display: none; } .tt-abas button:not([aria-selected=true]) { padding: 0 9px; } }
+@container livre (max-width: 740px) { .tt-lente > button > span { display: none; } .tt-leu { width: 38px; padding: 0; justify-content: center; } .tt-leu > span { display: none; } .fr-area:has(.tt-avisos > *) .tt-topo.com-abas { right: 16px; flex-wrap: wrap; } }
+/* Ao lado da conversa com a IA: duas linhas. */
+@container livre (max-width: 560px) {
+  .fr-livre > .tt-topo.com-abas { flex-wrap: wrap; gap: 4px 8px; } .fr-area .tt-topo.com-abas > .tt-onde.tt-onde { flex: 1 1 100px; max-width: none; }
+  .tt-topo.com-abas > .tt-busca { order: 1; } .tt-topo.com-abas > .tt-leu { order: 2; } .tt-topo.com-abas > .grow { order: 3; flex: 0 0 100%; height: 0; } .tt-topo.com-abas > :is(.tt-abas, .tt-lente) { order: 4; }
+  .tt-topo.com-abas > :is(.tt-busca:focus-within, .tt-lente) { position: static; } .tt-busca:focus-within > label { z-index: 9; left: 0; right: 0; width: auto; } .tt-lente .tt-menu, .tt-busca .tt-achou { top: 92px; } .tt-topo.com-abas :is(.tt-lente .tt-menu, .tt-achou) { left: 0; right: 0; width: auto; max-width: none; min-width: 0; }
+}
+@container livre (max-width: 420px) { .tt-abas button > span { display: none; } .tt-abas button { padding: 0 9px; } }
+@media (prefers-reduced-motion: reduce) { .tt-leu > i { animation: none !important; } }

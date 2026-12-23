@@ -1,33 +1,28 @@
 /* ===== 0.43 · Por dentro: como um sistema funciona, em nível de engenharia =====
-   Sóbrio de propósito: cinzas, linhas de 1 px e uma cor só, a lima, reservada ao caminho que a pessoa escolheu. */
-.pd { --pd-chao: #0E0E11; --pd-regua: #17171B; --pd-caixa: #131316; --pd-flut: #1D1D22; --pd-dica: #232329; --pd-dica-ln: #37373F; --pd-codigo: #0C0C0E; --pd-codigo-ln: #26262B; --pd-aba: #2B2B31; --pd-mira: #18181C; --pd-celula: #1D1D21; --pd-forte: #F1F1F3; --pd-forte-tx: #141417;
-  --pd-t1: #fff; --pd-t2: #E4E4E8; --pd-t3: #CFCFD5; --pd-t4: #B2B2BB; --pd-t5: #92929B; --pd-t6: #7F7F88; --pd-veu: 255 255 255; --pd-ln: var(--cd-ln, #29292C); --pd-trilho: #33333A; --pd-barra: #34343A;
-  --pd-fio: #3D3D45; --pd-talvez: #5B5B64; --pd-no: #85858F; --pd-cheio: #B4B4BD; --pd-fio-foco: #6E6E78; --pd-talvez-foco: #7C7C86; --pd-no-foco: #C9C9D1; --pd-luz: var(--cd-lime, #C6F135); --pd-luz-tx: var(--pd-luz); --pd-novo: var(--pd-luz); --pd-risco: #FF8A80; --pd-atencao: #E5B455; --pd-sombra: .5; --pd-alvo: color-mix(in srgb, var(--pd-luz) 13%, transparent); --pd-alvo-tx: var(--pd-luz-tx); --pd-agora: color-mix(in srgb, var(--pd-luz) 9%, transparent);
-  position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; border-radius: inherit; overflow: hidden; background-color: var(--pd-chao); color: var(--pd-t2); container: pd / inline-size; outline: 0; }
+   Sóbrio de propósito: cinzas, linhas de 1 px e uma cor só, reservada ao caminho que a pessoa escolheu.
+   Mora na cena de um projeto da Frota (ProjetoPorDentro.tsx), direto no chão dela: a linha do alto, o zoom e a caixa de pedir são os de lá. */
+.pd { --pd-chao: var(--canvas); --pd-regua: var(--surface); --pd-caixa: var(--surface); --pd-flut: var(--surface); --pd-dica: var(--surface); --pd-dica-ln: var(--border); --pd-codigo: var(--surface-2); --pd-codigo-ln: transparent; --pd-mira: var(--surface-2); --pd-celula: var(--border); --pd-forte: var(--solid-bg); --pd-forte-tx: var(--solid-fg);
+  --pd-t1: #0A0A0A; --pd-t2: #1C1C20; --pd-t3: #33333A; --pd-t4: #4A4A52; --pd-t5: #66666F; --pd-t6: #72727C; --pd-veu: 10 10 10; --pd-ln: var(--border); --pd-trilho: #DDDDE2; --pd-barra: #CDCDD4;
+  --pd-fio: #C2C2CA; --pd-talvez: #ADADB7; --pd-no: #7C7C87; --pd-cheio: #3F3F48; --pd-fio-foco: #8E8E99; --pd-talvez-foco: #8E8E99; --pd-no-foco: #33333A; --pd-luz: var(--accent); --pd-luz-tx: var(--accent); --pd-novo: var(--ok); --pd-risco: var(--crit); --pd-atencao: var(--warn-fill); --pd-sombra: .14; --pd-alvo: rgb(10 10 10 / .06); --pd-alvo-tx: var(--pd-t1); --pd-agora: rgb(10 10 10 / .045);
+  position: absolute; inset: 0 var(--cob-d, 0px) 0 var(--cob-e, 0px); display: flex; container: pd / size; color: var(--pd-t2); outline: 0; }
+[data-theme='dark'] .pd { --pd-regua: #131315; --pd-mira: #1B1B1E; --pd-codigo: #0E0E10; --pd-codigo-ln: #26262B;
+  --pd-t1: #fff; --pd-t2: #E4E4E8; --pd-t3: #CFCFD5; --pd-t4: #B2B2BB; --pd-t5: #92929B; --pd-t6: #83838C; --pd-veu: 255 255 255; --pd-trilho: #33333A; --pd-barra: #34343A;
+  --pd-fio: #3D3D45; --pd-talvez: #5B5B64; --pd-no: #85858F; --pd-cheio: #B4B4BD; --pd-fio-foco: #6E6E78; --pd-talvez-foco: #7C7C86; --pd-no-foco: #C9C9D1; --pd-luz: #C6F135; --pd-luz-tx: #C6F135; --pd-novo: #C6F135; --pd-risco: #FF8A80; --pd-atencao: #E5B455; --pd-sombra: .5; --pd-alvo: rgb(198 241 53 / .13); --pd-alvo-tx: #C6F135; --pd-agora: rgb(198 241 53 / .09); }
 .pd button { font-family: inherit; } .pd .pd-mono { font-family: var(--mono); }
-.pd-marca { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 7px; background: rgb(var(--pd-veu) / .06); color: var(--pd-t2); }
-.pd .cd-name { flex: 1 1 0; } .pd .cd-name b { font-family: var(--font); font-size: 13px; }
-.pd-abas { flex: none; display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgb(var(--pd-veu) / .05); }
-.pd-abas button { height: 26px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--pd-t5); font: 500 12px var(--font); white-space: nowrap; cursor: pointer; transition: background .16s, color .16s; }
-.pd-abas button:hover { color: var(--pd-t2); } .pd-abas button[aria-selected=true] { background: var(--pd-aba); color: var(--pd-t1); }
-.pd-acoes { flex: 1 1 0; display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; }
-.pd-acoes .cd-btn:disabled { opacity: .5; cursor: default; }
-.pd-busca { position: relative; display: flex; align-items: center; gap: 6px; flex: 0 1 190px; min-width: 0; height: 28px; margin-right: 4px; padding: 0 9px; border-radius: 8px; background: rgb(var(--pd-veu) / .05); color: var(--pd-t5); }
-.pd-busca:focus-within { box-shadow: 0 0 0 1px var(--pd-luz); }
-.pd-busca > input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--pd-t2); font: 400 12px var(--font); } .pd-busca > input::placeholder { color: var(--pd-t6); }
-.pd-achou { position: absolute; z-index: 30; top: 34px; right: 0; width: 320px; max-height: 330px; overflow: auto; padding: 5px; border-radius: 11px; background: var(--pd-flut); box-shadow: 0 0 0 1px var(--pd-ln), 0 18px 40px rgb(0 0 0 / var(--pd-sombra)); }
-.pd-achou button { display: flex; align-items: center; gap: 7px; width: 100%; height: 30px; padding: 0 9px; border: 0; border-radius: 7px; background: none; color: var(--pd-t2); font-size: 12px; text-align: left; cursor: pointer; } .pd-achou button[aria-selected=true] { background: rgb(var(--pd-veu) / .08); }
-.pd-achou button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pd-achou button > span.pd-mono { font-size: 11.5px; } .pd-achou small { flex: none; color: var(--pd-t5); font-size: 10.5px; } .pd-achou p { margin: 0; padding: 9px; color: var(--pd-t5); font-size: 12px; }
-.pd-prog { position: absolute; z-index: 4; top: 43px; left: 0; right: 0; height: 2px; background: transparent; } .pd-prog i { display: block; height: 100%; background: var(--pd-luz); transition: width .25s; }
-.pd-erro { flex: none; padding: 7px 12px; background: color-mix(in srgb, var(--pd-risco) 18%, var(--pd-chao)); color: var(--pd-t2); font: 400 12px/1.45 var(--font); }
-.pd-corpo { flex: 1; display: flex; min-height: 0; cursor: default; }
-.pd-esq { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.pd-espera { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+/* O mapa fica entre a linha do alto (`--cima`) e a de baixo (`--pe`). `--lado` é o que a ficha ocupa; `--canto` e `--bot`, o que o zoom e o botão da ficha ocupam na linha de baixo. */
+.pd-corpo { --cima: 66px; --pe: 118px; --lado: 0px; --canto: 206px; --bot: 0px; position: relative; flex: 1; display: flex; min-width: 0; min-height: 0; padding: var(--cima) calc(var(--lado) + 16px) var(--pe) 16px; cursor: default; }
+.pd-corpo:has(> .pd-lado) { --lado: 356px; }
+.pd[data-ficha='nao'] .pd-corpo:has(> .pd-lado) { --lado: 0px; --bot: 92px; }
+.pd-corpo > .fr-livre { inset: 0 var(--lado) 0 0; }
+.pd-corpo > .fr-livre > :is(.fr-comando, .pd-percurso) { left: calc(16px + var(--canto)); right: calc(16px + var(--bot)); bottom: 16px; width: auto; min-width: 0; max-width: 640px; margin: 0 auto; transform: none; }
 
 /* ---------- o mapa ---------- */
-.pd-mapa { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--pd-barra) transparent; }
-.pd-rolo { position: relative; } .pd-cena { position: sticky; top: 0; overflow: hidden; } .pd-folha { position: relative; transform-origin: 0 0; } .pd-mapa-w { flex: 1; display: flex; min-width: 0; min-height: 0; }
+.pd-mapa { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--pd-barra) transparent; }
+.pd-mapa:is([data-cima], [data-baixo], [data-esq], [data-dir]) { cursor: grab; } .pd-mapa[data-arrasta] { cursor: grabbing; user-select: none; } .pd-mapa[data-arrasta] .pd-l { pointer-events: none; }
+.pd-rolo { position: relative; } .pd-cena { position: sticky; top: 0; overflow: hidden; } .pd-folha { position: relative; transform-origin: 0 0; } .pd-mapa-w { flex: 1; display: flex; min-width: 0; min-height: 0; } /* sem posição: o zoom fica no pé da cena */
 .pd-direto { position: absolute; transform: translateX(-50%); color: var(--pd-t6); font: 400 10.5px/12px var(--font); white-space: nowrap; }
-.pd-faixa { position: absolute; border-radius: 9px; background: var(--pd-regua); } .pd-faixa.rente { border-radius: 0 0 9px 9px; }
+.pd-faixa { position: absolute; border-radius: 9px; background: var(--pd-regua); box-shadow: 0 0 0 1px rgb(var(--pd-veu) / .07); }
 .pd-fios { position: absolute; inset: 0; pointer-events: none; }
 .pd-fios path { fill: none; stroke: var(--pd-fio); stroke-width: 1; }
 .pd-fios .talvez { stroke-dasharray: 1.5 3.5; stroke-linecap: round; stroke: var(--pd-talvez); }
@@ -39,19 +34,22 @@
 .em-foco .pd-base .fio { stroke: var(--pd-fio-foco); } .em-foco .pd-base .talvez { stroke: var(--pd-talvez-foco); } .em-foco .pd-base .vazado { stroke: var(--pd-no-foco); } .em-foco .pd-base :is(.cheio, .ponto) { fill: var(--pd-no-foco); }
 .pd-fios .pd-vai { stroke: var(--pd-luz); stroke-width: 2; } .pd-chega { fill: var(--pd-luz); transform-box: fill-box; transform-origin: center; }
 .pd-linhas { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; }
-.pd-l, .pd-tit { position: absolute; top: 0; display: flex; align-items: center; gap: 6px; box-sizing: border-box; padding: 0 10px; white-space: nowrap; pointer-events: auto; will-change: transform; }
+.pd-l, .pd-tit { position: absolute; top: 0; display: flex; align-items: center; gap: 6px; box-sizing: border-box; padding: 0 10px; white-space: nowrap; pointer-events: auto; }
 .pd-tit { align-items: flex-end; padding-bottom: 6px; color: var(--pd-t5); font: 500 11px/1 var(--font); } .pd-tit em { color: var(--pd-t6); font: 400 10.5px/1 var(--mono); font-style: normal; }
 .pd-l { border: 0; border-radius: 6px; background: none; color: var(--pd-t3); font: 500 12.5px/1.2 var(--font); text-align: left; cursor: pointer; transition: background .12s, color .16s, opacity .18s; }
 .pd-l.pd-mono { font: 450 11.5px/1.2 var(--mono); } .pd-l.dentro { padding-left: 24px; } .pd-l.cena { padding-left: 24px; color: var(--pd-t4); font: 400 12px/1.2 var(--font); }
 .pd-l.cena::before { content: ''; position: absolute; left: 14px; top: 0; bottom: 0; width: 1px; background: var(--pd-trilho); }
-.pd-l:hover { background: rgb(var(--pd-veu) / .06); color: var(--pd-t1); } .pd-l:focus-visible { outline: 2px solid var(--pd-luz); outline-offset: -2px; }
+.pd-mapa .pd-l:active { transform: none; } .pd-l:hover { color: var(--pd-t1); } .pd-l:is(:hover, .alvo)::after { content: ''; position: absolute; z-index: -1; inset: 2px 5px; border-radius: 7px; background: rgb(var(--pd-veu) / .05); } .pd-l.alvo::after { background: var(--pd-alvo); } .pd-l:focus-visible { outline: 2px solid var(--pd-luz); outline-offset: -2px; }
 .pd-l.aceso { color: var(--pd-t1); } .pd-l.apagado { opacity: .34; } .pd-l.apagado:hover { opacity: 1; }
-.pd-l.alvo { background: var(--pd-alvo); color: var(--pd-alvo-tx); }
+.pd-l.alvo { color: var(--pd-alvo-tx); }
+/* Os agentes em cima do que mexem: o logo de cada um e um ponto em quem está editando agora, como nas pastas da Frota. */
+.pd-quem { flex: none; display: inline-flex; align-items: center; gap: 3px; margin-left: auto; } .pd-l > :is(em, u, .pd-trava) ~ .pd-quem { margin-left: 2px; } .pd-quem em { color: var(--pd-t5); font: 500 10px/1 var(--mono); font-style: normal; }
+.pd-quem i { position: relative; display: inline-flex; width: 15px; height: 15px; align-items: center; justify-content: center; font-style: normal; } .pd-quem i.vivo::after { content: ''; position: absolute; top: -2px; right: -2px; width: 6px; height: 6px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 1.5px var(--pd-regua); animation: fr-pulsa 1.8s ease-in-out infinite; }
 .pd-l > em { margin-left: auto; padding-left: 4px; color: var(--pd-t6); font: 400 10.5px/1 var(--mono); font-style: normal; } .pd-l.grupo > .ic { flex: none; margin-left: -4px; color: var(--pd-t6); }
 .pd-txt { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .pd-txt small { overflow: hidden; text-overflow: ellipsis; color: var(--pd-t5); font: 400 10.5px/1.15 var(--font); } .pd-txt small.pd-mono { font: 400 10px/1.15 var(--mono); }
 .pd-nome { display: flex; min-width: 0; } .pd-nome > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .pd-nome > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: inherit; }
-.pd-nome > span:not(:last-child) { flex: 0 9999 auto; }
+.pd-nome > span:not(:last-child) { flex: 0 9999 auto; } .pd-nome.duas { flex-direction: column; } .pd-nome.duas > span { flex: none; }
 .pd-met { flex: none; color: var(--pd-t6); font: 500 9.5px/1 var(--mono); font-style: normal; letter-spacing: .02em; } .pd-met.forte { color: var(--pd-t3); } .pd-l.alvo .pd-met, .pd-l.alvo > em { color: inherit; opacity: .8; }
 .pd-trava { flex: none; margin-left: auto; color: var(--pd-t6); }
 .pd-l > u { flex: none; margin-left: auto; padding: 2px 5px; border-radius: 4px; background: rgb(var(--pd-veu) / .08); color: var(--pd-t3); font: 500 9.5px/1.1 var(--font); text-decoration: none; }
@@ -59,25 +57,34 @@
 
 .pd-dica { position: absolute; z-index: 5; max-width: 340px; padding: 7px 10px; border-radius: 8px; background: var(--pd-dica); box-shadow: 0 0 0 1px var(--pd-dica-ln), 0 10px 26px rgb(0 0 0 / var(--pd-sombra)); pointer-events: none; } .pd-dica p { margin: 0; color: var(--pd-t3); font: 400 12px/1.4 var(--font); overflow-wrap: anywhere; } .pd-dica b { color: var(--pd-t1); font-weight: 500; } .pd-dica small { color: var(--pd-t5); font: 400 10.5px/1.5 var(--mono); }
 
+/* Há mais mapa para algum lado: a borda esmaece em vez de cortar. */
+.pd-mapa[data-dir] { mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); } .pd-mapa[data-esq] { mask-image: linear-gradient(90deg, transparent, #000 40px); } .pd-mapa[data-esq][data-dir] { mask-image: linear-gradient(90deg, transparent, #000 40px calc(100% - 40px), transparent); }
+.pd-mapa[data-baixo] .pd-cena { mask-image: linear-gradient(#000 calc(100% - 44px), transparent); } .pd-mapa[data-cima] .pd-cena { mask-image: linear-gradient(transparent, #000 44px); } .pd-mapa[data-cima][data-baixo] .pd-cena { mask-image: linear-gradient(transparent, #000 44px calc(100% - 44px), transparent); }
+
 /* ---------- a ficha ---------- */
-.pd-lado { flex: none; width: 320px; overflow: hidden auto; overscroll-behavior: contain; border-left: 1px solid var(--pd-ln); background: var(--pd-caixa); scrollbar-width: thin; scrollbar-color: var(--pd-barra) transparent; user-select: text; }
+.pd-lado { position: absolute; z-index: 2; top: var(--cima); right: 16px; width: 340px; max-height: calc(100% - var(--cima) - 16px); display: flex; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--pd-caixa); box-shadow: var(--e2); overflow: hidden; user-select: text; }
+.pd-lado-r { flex: 1; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--pd-barra) transparent; }
+.pd .pd-lado-x { position: absolute; top: 9px; right: 9px; width: 28px; height: 28px; color: var(--pd-t5); background: var(--pd-caixa); } .pd .pd-lado-x:hover { color: var(--pd-t1); }
+.pd-lado-b { display: none; position: absolute; z-index: 9; right: 16px; bottom: 16px; align-items: center; gap: 7px; height: 38px; padding: 0 12px; border-radius: 12px; color: var(--pd-t2); font: 500 12.5px var(--font); cursor: pointer; } .pd-lado-b:hover { background: var(--hover); }
+.pd[data-ficha='nao'] .pd-lado { display: none; } .pd[data-ficha='nao'] .pd-lado-b { display: inline-flex; }
 .pd-ficha { display: flex; flex-direction: column; gap: 12px; padding: 15px 16px 22px; font: 400 12.5px/1.5 var(--font); color: var(--pd-t3); }
 /* Os títulos são a peça da casa (Titulo): a marca antes do texto e a cor com sentido fixo. Aqui só entram o tamanho e as cores do leitor. */
-.pd-ficha header { display: flex; flex-direction: column; gap: 3px; } .pd-ficha header > small { color: var(--pd-t5); font-size: 11.5px; } .pd-ficha .tit h3 { color: var(--pd-t1); font: 600 16px/1.3 var(--font); } .pd-ficha .tit h3 .pd-mono { font: 550 14px/1.4 var(--mono); } .pd-ficha .tit h3 .pd-met { margin-right: 7px; } .pd-ficha .tit small { color: var(--pd-t5); font-size: 11.5px; }
+.pd-ficha header { display: flex; flex-direction: column; gap: 3px; padding-right: 26px; } .pd-ficha header > small { color: var(--pd-t5); font-size: 11.5px; } .pd-ficha .tit h3 { color: var(--pd-t1); font: 600 16px/1.3 var(--font); } .pd-ficha .tit h3 .pd-mono { font: 550 14px/1.4 var(--mono); } .pd-ficha .tit h3 .pd-met { margin-right: 7px; } .pd-ficha .tit small { color: var(--pd-t5); font-size: 11.5px; }
 .pd-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; color: var(--pd-t5); font-size: 11.5px; } .pd-sub code { color: var(--pd-t4); font: 400 11.5px var(--mono); }
 .pd-volta { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; height: 24px; margin: -4px 0 5px -7px; padding: 0 8px 0 6px; border: 0; border-radius: 7px; background: none; color: var(--pd-t4); font: 500 12px var(--font); cursor: pointer; } .pd-volta:hover { background: rgb(var(--pd-veu) / .07); color: var(--pd-t1); }
 .pd-frase { margin: 0; color: var(--pd-t2); font-size: 13px; line-height: 1.55; } .pd-frase.fraca { color: var(--pd-t5); font-size: 12.5px; } .pd-frase.alerta { color: var(--pd-risco); font-size: 12.5px; } .pd-frase code { margin-right: 6px; color: var(--pd-t3); font: 400 11.5px var(--mono); overflow-wrap: anywhere; }
 .pd-ficha-b { display: inline; padding: 0; border: 0; background: none; color: var(--pd-t1); font: inherit; text-align: left; text-decoration: underline; text-decoration-color: rgb(var(--pd-veu) / .28); text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; } .pd-ficha-b.pd-mono { font-family: var(--mono); font-size: .92em; } .pd-ficha-b:hover { color: var(--pd-luz-tx); text-decoration-color: currentColor; }
 .pd-atos { display: flex; flex-wrap: wrap; gap: 7px; }
-.pd-bt { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: rgb(var(--pd-veu) / .08); color: var(--pd-t2); font: 500 12.5px var(--font); cursor: pointer; transition: background .14s; } .pd-bt:hover { background: rgb(var(--pd-veu) / .14); } .pd-bt.forte { background: var(--pd-forte); color: var(--pd-forte-tx); } .pd-bt.forte:hover { background: color-mix(in srgb, var(--pd-forte) 88%, var(--pd-t5)); }
-.pd :is(.pd-bt, .pd-volta, .pd-ficha-b, .pd-lugar, .pd-ir, .pd-elo-b, .pd-mais, .pd-abas button, .pd-aviso button, .pd-mom .tit button, .pd-percurso button, .pd-grade button):focus-visible { outline: 2px solid var(--pd-luz); outline-offset: 1px; }
+.pd-bt { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: rgb(var(--pd-veu) / .08); color: var(--pd-t2); font: 500 12.5px var(--font); cursor: pointer; transition: background .14s; } .pd-bt:hover { background: rgb(var(--pd-veu) / .14); } .pd-bt.forte { background: var(--pd-forte); color: var(--pd-forte-tx); } .pd-bt.forte:hover { background: color-mix(in srgb, var(--pd-forte) 88%, var(--pd-t5)); } .pd-bt.so { padding: 0 9px; }
+.pd-agente { display: flex; align-items: center; gap: 9px; width: calc(100% + 12px); min-height: 32px; margin: 0 -6px; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--pd-t2); font: 500 12.5px/1.4 var(--font); text-align: left; cursor: pointer; } .pd-agente:hover { background: rgb(var(--pd-veu) / .06); } .pd-agente > :is(svg, .ic) { flex: none; } .pd-agente > span { flex: 1; min-width: 0; } .pd-agente > i { flex: none; color: var(--pd-t5); font: 400 11.5px var(--font); font-style: normal; }
+.pd :is(.pd-bt, .pd-volta, .pd-ficha-b, .pd-lugar, .pd-ir, .pd-elo-b, .pd-mais, .pd-agente, .pd-lado-b, .pd-aviso button, .pd-mom .tit button, .pd-percurso button, .pd-grade button):focus-visible { outline: 2px solid var(--pd-luz); outline-offset: 1px; }
 .pd-sec > .tit { --m: 20px; gap: 8px; margin: 0 0 5px; padding-top: 12px; border-top: 1px solid var(--pd-ln); } .pd-sec > .tit h4 { color: var(--pd-t2); font: 600 12.5px/1.5 var(--font); }
 .pd-ficha ul { margin: 0; padding: 0; list-style: none; }
 .pd-elo { position: relative; padding: 2px 0; border-radius: 6px; } .pd-elo-l { display: flex; align-items: baseline; gap: 7px; min-height: 22px; }
 .pd-elo.dentro { margin-left: 13px; padding-left: 12px; } .pd-elo.dentro::before { content: ''; position: absolute; left: 0; top: -3px; bottom: 0; width: 1px; background: var(--pd-trilho); } .pd-passo > .pd-elo.dentro:last-child::before { bottom: auto; height: 17px; }
 .pd-elo-b { flex: none; padding: 0; border: 0; background: none; cursor: pointer; } .pd-v { display: inline-block; color: var(--pd-t5); font: 400 12px/1.5 var(--font); font-style: normal; } .pd-v.grava { color: var(--pd-t2); } .pd-v.guarda { align-self: center; line-height: 0; } .pd-elo-b:hover .pd-v { color: var(--pd-t1); }
 .pd-ir { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 5px; padding: 0; border: 0; background: none; color: var(--pd-t2); font: 500 12.5px/1.5 var(--font); text-align: left; cursor: pointer; } .pd-ir.pd-mono { font: 450 11.5px/1.6 var(--mono); } .pd-ir > span { min-width: 0; overflow-wrap: anywhere; } .pd-ir:not(.so):hover { color: var(--pd-luz-tx); } .pd-ir.so { color: var(--pd-t5); font-weight: 400; cursor: default; }
-.pd-lugar { flex: none; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: auto; padding: 0; border: 0; background: none; color: var(--pd-t6); font: 400 10.5px/1.5 var(--mono); cursor: pointer; } .pd-lugar:hover { color: var(--pd-luz-tx); text-decoration: underline; text-underline-offset: 2px; }
+.pd-lugar { flex: none; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: auto; padding: 0; border: 0; background: none; color: var(--pd-t6); font: 400 10.5px/1.5 var(--mono); cursor: pointer; } .pd-lugar:not(.so):hover { color: var(--pd-luz-tx); text-decoration: underline; text-underline-offset: 2px; } .pd-lugar.so { cursor: default; }
 .pd-sub .pd-lugar, .pd-via .pd-lugar, .pd-novas .pd-lugar { max-width: 100%; margin-left: 0; font-size: 11px; }
 .pd-nota { display: block; color: var(--pd-t5); font-size: 11.5px; line-height: 1.4; } .pd-por { flex: none; max-width: 58%; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pd-t6); font: 400 10.5px var(--mono); }
 .pd-elo.foi .pd-ir { color: var(--pd-t4); } .pd-elo.agora { margin-inline: -8px; padding-inline: 8px; background: var(--pd-agora); } .pd-elo.dentro.agora { margin-left: 5px; padding-left: 20px; } .pd-elo.dentro.agora::before { left: 8px; } .pd-elo.agora .pd-ir { color: var(--pd-luz-tx); }
@@ -92,19 +99,22 @@
 .pd-ligs > li { padding: 10px 0; border-top: 1px solid var(--pd-ln); } .pd-ligs p { margin: 0 0 3px; color: var(--pd-t4); line-height: 1.5; } .pd-ligs p.grande { font-size: 15px; } .pd-ligs .pd-lugar { max-width: 100%; margin-left: 0; font-size: 11px; }
 
 /* ---------- passo a passo ---------- */
-.pd-percurso { position: relative; flex: none; padding: 13px 16px 11px; background: var(--pd-regua); box-shadow: 0 -1px 0 var(--pd-ln); }
-.pd-per-linha { position: absolute; left: 0; right: 0; top: -1px; height: 2px; } .pd-per-linha i { display: block; height: 100%; width: var(--ate); background: var(--pd-luz); } .pd-per-linha i.anda { animation: pd-anda var(--dura) linear both; } @keyframes pd-anda { from { width: var(--de); } to { width: var(--ate); } }
-.pd-percurso p { margin: 0; color: var(--pd-t1); font: 500 14.5px/1.4 var(--font); text-wrap: pretty; } .pd-percurso p b { font-weight: 600; } .pd-percurso p b.pd-mono { font: 500 13px var(--mono); }
-.pd-per-prova { display: flex; align-items: baseline; gap: 10px; min-width: 0; margin-top: 4px; } .pd-per-prova code { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pd-t5); font: 400 11.5px/1.5 var(--mono); } .pd-percurso .pd-lugar { margin-left: 0; font-size: 11px; }
-.pd-per-c { display: flex; align-items: center; gap: 4px; margin-top: 8px; } .pd-per-c button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: rgb(var(--pd-veu) / .07); color: var(--pd-t2); cursor: pointer; } .pd-per-c button:hover:not(:disabled) { background: rgb(var(--pd-veu) / .14); } .pd-per-c button:disabled { opacity: .35; cursor: default; } .pd-per-c .toca { background: var(--pd-forte); color: var(--pd-forte-tx); } .pd-per-c .toca:hover:not(:disabled) { background: color-mix(in srgb, var(--pd-forte) 88%, var(--pd-t5)); } .pd-per-c span { margin-left: 8px; color: var(--pd-t5); font: 400 12px var(--font); font-variant-numeric: tabular-nums; } .pd-per-c .sai { width: auto; margin-left: auto; padding: 0 11px; background: none; font: 500 12px var(--font); color: var(--pd-t4); }
+.pd-percurso { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 18px; align-items: center; padding: 14px 14px 13px 18px; border-radius: 16px; overflow: hidden; } .pd-corpo > .fr-livre > .pd-percurso { max-width: 780px; }
+.pd-per-linha { position: absolute; left: 0; right: 0; top: 0; height: 2px; } .pd-per-linha i { display: block; height: 100%; width: var(--ate); background: var(--pd-luz); } .pd-per-linha i.anda { animation: pd-anda var(--dura) linear both; } @keyframes pd-anda { from { width: var(--de); } to { width: var(--ate); } }
+.pd-percurso p { grid-column: 1; margin: 0; color: var(--pd-t1); font: 500 14.5px/1.4 var(--font); text-wrap: pretty; } .pd-percurso p b { font-weight: 600; } .pd-percurso p b.pd-mono { font: 500 13px var(--mono); }
+.pd-per-prova { grid-column: 1; display: flex; align-items: baseline; gap: 10px; min-width: 0; min-height: 17px; } .pd-per-prova code { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pd-t5); font: 400 11.5px/1.5 var(--mono); } .pd-percurso .pd-lugar { flex: 0 0 auto; margin-left: 0; font-size: 11px; }
+.pd-per-c { grid-column: 2; grid-row: 1 / span 3; display: flex; align-items: center; gap: 4px; } .pd-per-c button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: rgb(var(--pd-veu) / .07); color: var(--pd-t2); cursor: pointer; } .pd-per-c button:hover:not(:disabled) { background: rgb(var(--pd-veu) / .14); } .pd-per-c button:disabled { opacity: .35; cursor: default; } .pd-per-c .toca { background: var(--pd-forte); color: var(--pd-forte-tx); } .pd-per-c .toca:hover:not(:disabled) { background: color-mix(in srgb, var(--pd-forte) 88%, var(--pd-t5)); } .pd-per-c span { min-width: 46px; margin-left: 6px; color: var(--pd-t5); font: 400 12px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; } .pd-per-c .sai { width: auto; padding: 0 11px; background: none; font: 500 12px var(--font); color: var(--pd-t4); }
 
 /* ---------- quem mexe em quê ---------- */
-.pd-grade { flex: 1; min-width: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--pd-barra) transparent; }
-.pd-grade table { border-collapse: separate; border-spacing: 0; } .pd-grade th { font-weight: 400; } .pd-grade td, .pd-grade tbody th { height: 28px; padding: 0; border-bottom: 1px solid var(--pd-celula); }
-.pd-grade thead th { position: sticky; top: 0; z-index: 2; height: var(--alto); padding: 0; vertical-align: bottom; background: var(--pd-chao); border-bottom: 1px solid var(--pd-ln); } .pd-grade thead button { display: flex; align-items: flex-end; width: 34px; height: var(--alto); padding: 0 0 9px; border: 0; background: none; color: var(--pd-t4); font: 500 12px/34px var(--font); cursor: pointer; } .pd-grade thead span { display: block; width: 34px; max-height: calc(var(--alto) - 14px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; line-height: 34px; }
-.pd-grade tbody th { position: sticky; left: 0; z-index: 1; min-width: 150px; max-width: 230px; background: var(--pd-chao); text-align: left; } .pd-grade .canto { left: 0; z-index: 3; } .pd-grade tbody th button { width: 100%; height: 27px; padding: 0 12px; border: 0; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pd-t3); font-size: 11.5px; text-align: left; cursor: pointer; }
+/* Há mais telas para o lado: a borda esmaece, e volta quando a pessoa chega ao fim. Sem rolagem, a linha do tempo não existe e nada muda. */
+@property --pd-some { syntax: '<length>'; inherits: false; initial-value: 0px; } @keyframes pd-some { from { --pd-some: 44px; } to { --pd-some: 0px; } }
+@supports (animation-timeline: scroll()) { .pd-grade { mask-image: linear-gradient(90deg, #000 calc(100% - var(--pd-some)), transparent); animation: pd-some linear both; animation-timeline: scroll(self inline); } }
+.pd-grade { flex: 0 1 auto; align-self: flex-start; min-width: 0; max-height: 100%; margin: 0 auto; border-radius: 12px; background: var(--pd-regua); box-shadow: 0 0 0 1px rgb(var(--pd-veu) / .07); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--pd-barra) transparent; }
+.pd-grade table { border-collapse: separate; border-spacing: 0; } .pd-grade th { font-weight: 400; } .pd-grade td, .pd-grade tbody th { height: 28px; padding: 0; border-bottom: 1px solid var(--pd-celula); } .pd-grade tbody tr:last-child > * { border-bottom: 0; }
+.pd-grade thead th { position: sticky; top: 0; z-index: 2; height: var(--alto); padding: 0; vertical-align: bottom; background: var(--pd-regua); border-bottom: 1px solid var(--pd-ln); } .pd-grade thead button { display: flex; align-items: flex-end; width: 34px; height: var(--alto); padding: 0 0 9px; border: 0; background: none; color: var(--pd-t4); font: 500 12px/34px var(--font); cursor: pointer; } .pd-grade thead span { display: block; width: 34px; max-height: calc(var(--alto) - 14px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; line-height: 34px; }
+.pd-grade tbody th { position: sticky; left: 0; z-index: 1; min-width: 150px; max-width: 230px; background: var(--pd-regua); text-align: left; } .pd-grade .canto { left: 0; z-index: 3; } .pd-grade tbody th button { width: 100%; height: 27px; padding: 0 12px; border: 0; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pd-t3); font-size: 11.5px; text-align: left; cursor: pointer; }
 .pd-grade td { width: 34px; text-align: center; } .pd-grade td button { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; background: none; cursor: pointer; } .pd-grade td button:hover { background: rgb(var(--pd-veu) / .1); } .pd-grade td button.on { background: color-mix(in srgb, var(--pd-luz) 20%, transparent); }
-.pd-grade tr.na > *, .pd-grade td.na { background-color: var(--pd-mira); } .pd-grade thead th.na button, .pd-grade tr.na th button { color: var(--pd-t1); } .pd-grade .fim { width: 40px; color: var(--pd-t6); font: 400 10.5px var(--mono); } .pd-grade td .on .pd-no, .pd-grade td button:hover .pd-no { --pd-no: var(--pd-luz); --pd-cheio: var(--pd-luz); }
+.pd-grade :is(tr.na > *, th.na, td.na) { background-color: var(--pd-mira); } .pd-grade thead th.na button, .pd-grade tr.na th button { color: var(--pd-t1); } .pd-grade .fim { width: 40px; color: var(--pd-t6); font: 400 10.5px var(--mono); } .pd-grade td .on .pd-no, .pd-grade td button:hover .pd-no { --pd-no: var(--pd-luz); --pd-cheio: var(--pd-luz); }
 .pd-no .vazado { fill: none; stroke: var(--pd-no); stroke-width: 1.3; } .pd-no .cheio { fill: var(--pd-cheio); }
 .pd-rota + .pd-rota { margin-top: 10px; } .pd-rota p { margin: 0; color: var(--pd-t4); overflow-wrap: anywhere; } .pd-rota b { color: var(--pd-t1); font-weight: 500; } .pd-rota b.pd-mono { font-size: 11.5px; }
 
@@ -113,36 +123,39 @@
 .pd-novas > li { display: flex; gap: 10px; padding: 9px 0; border-top: 1px solid var(--pd-ln); } .pd-novas > li > i { flex: none; width: 13px; color: var(--pd-t4); font: 600 13px/1.45 var(--mono); font-style: normal; text-align: center; } .pd-novas > li.entrou > i { color: var(--pd-novo); } .pd-novas > li:is(.saiu, .risco) > i { color: var(--pd-risco); } .pd-novas > li.bom > i { color: var(--pd-novo); }
 .pd-novas p { margin: 0; color: var(--pd-t2); line-height: 1.5; } .pd-novas > li > div { min-width: 0; } .pd-novas ul { margin: 2px 0; } .pd-novas ul li { color: var(--pd-t5); font-size: 12px; } .pd-novas ul .pd-ficha-b { color: var(--pd-t3); } .pd-novas b { font-weight: 500; }
 
-/* ---------- vazio, rodapé e card estreito ---------- */
-.pd-vazio { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-width: 0; padding: 30px; text-align: center; } .pd-vazio p { max-width: 430px; margin: 0; color: var(--pd-t5); font: 400 13px/1.55 var(--font); text-wrap: pretty; } .pd-vazio .pd-bt { margin-top: 7px; }
-.pd-pe { height: 26px; } .pd-pe > span:first-child { flex: 0 1 auto; display: block; overflow: hidden; text-overflow: ellipsis; } .pd-legenda { display: flex; gap: 14px; margin: 0; padding: 0; list-style: none; } .pd-legenda :is(b, li) { display: inline-flex; align-items: center; gap: 5px; font-weight: 400; } .pd-pe .pd-legenda { flex: none; gap: 13px; overflow: visible; } .pd-legenda .ponto { width: 5px; height: 5px; border-radius: 50%; background: var(--pd-no); } .pd-legenda .tracejado { width: 16px; height: 0; border-top: 1.5px dotted var(--pd-t5); }
-@container pd (max-width: 860px) { .pd-lado { width: 290px; } .pd-busca { flex-basis: 130px; } .pd-pe .pd-legenda { display: none; } }
-@container pd (max-width: 680px) { .pd-corpo { flex-direction: column; } .pd-lado { width: auto; height: 42%; border-left: 0; border-top: 1px solid var(--pd-ln); } .pd-busca, .pd .cd-name small { display: none; } .pd-grade { min-height: 0; } }
-@media (prefers-reduced-motion: reduce) { .pd-per-linha i.anda { animation: none; } .pd-l, .pd-base { transition: none; } }
-
-/* ---------- aberto no espaço: sem moldura, direto no chão do quadro ----------
-   O topo, os painéis e o zoom são os do próprio espaço. O mapa fica solto, e as cores seguem o tema claro ou escuro. */
-.pd.pd-tela { --pd-chao: var(--canvas); --pd-regua: var(--surface); --pd-caixa: var(--surface); --pd-flut: var(--surface); --pd-dica: var(--surface); --pd-dica-ln: var(--border); --pd-codigo: var(--surface-2); --pd-codigo-ln: transparent; --pd-aba: var(--surface); --pd-mira: var(--surface-2); --pd-celula: var(--border); --pd-forte: var(--solid-bg); --pd-forte-tx: var(--solid-fg);
-  --pd-t1: #0A0A0A; --pd-t2: #1C1C20; --pd-t3: #33333A; --pd-t4: #4A4A52; --pd-t5: #66666F; --pd-t6: #72727C; --pd-veu: 10 10 10; --pd-ln: var(--border); --pd-trilho: #DDDDE2; --pd-barra: #CDCDD4;
-  --pd-fio: #C2C2CA; --pd-talvez: #ADADB7; --pd-no: #7C7C87; --pd-cheio: #3F3F48; --pd-fio-foco: #8E8E99; --pd-talvez-foco: #8E8E99; --pd-no-foco: #33333A; --pd-luz: var(--accent); --pd-luz-tx: var(--accent); --pd-novo: var(--ok); --pd-risco: var(--crit); --pd-atencao: var(--warn-fill); --pd-sombra: .14; --pd-alvo: rgb(10 10 10 / .06); --pd-alvo-tx: var(--pd-t1); --pd-agora: rgb(10 10 10 / .045);
-  position: fixed; inset: 0; z-index: 71; border-radius: 0; background-color: var(--canvas); }
-[data-theme='dark'] .pd.pd-tela { --pd-regua: #131315; --pd-mira: #1B1B1E; --pd-codigo: #0E0E10; --pd-codigo-ln: #26262B;
-  --pd-t1: #fff; --pd-t2: #E4E4E8; --pd-t3: #CFCFD5; --pd-t4: #B2B2BB; --pd-t5: #92929B; --pd-t6: #83838C; --pd-veu: 255 255 255; --pd-trilho: #33333A; --pd-barra: #34343A;
-  --pd-fio: #3D3D45; --pd-talvez: #5B5B64; --pd-no: #85858F; --pd-cheio: #B4B4BD; --pd-fio-foco: #6E6E78; --pd-talvez-foco: #7C7C86; --pd-no-foco: #C9C9D1; --pd-luz: #C6F135; --pd-luz-tx: #C6F135; --pd-novo: #C6F135; --pd-risco: #FF8A80; --pd-atencao: #E5B455; --pd-sombra: .5; --pd-alvo: rgb(198 241 53 / .13); --pd-alvo-tx: #C6F135; --pd-agora: rgb(198 241 53 / .09); }
-.pd-topo { position: relative; flex: none; z-index: 3; } .pd-topo > .row:first-child { gap: 10px; } .pd-topo .pd-marca { margin-left: 2px; }
-.pd-sai { flex: 0 1 auto; min-width: 0; max-width: 200px; } .pd-titulo { display: flex; align-items: baseline; gap: 8px; min-width: 0; } .pd-titulo b { font-size: 13px; font-weight: 600; } .pd-titulo small { color: var(--pd-t5); font-size: 12px; }
-.pd-tela .pd-acoes { gap: 6px; } .pd-tela .pd-busca { flex: 0 1 230px; width: 230px; height: 30px; margin: 0; background: var(--surface-2); } .pd-tela .pd-achou { top: 36px; }
-.pd-tela .pd-prog { top: 47px; } .pd-tela .pd-erro { position: absolute; z-index: 4; top: 60px; left: 16px; max-width: min(620px, calc(100% - 400px)); border-radius: 10px; box-shadow: var(--e2); }
-.pd-tela .pd-corpo { position: relative; padding: 14px 372px 60px 16px; }
-.pd-tela .pd-lado { position: absolute; top: 12px; right: 12px; width: 344px; max-height: calc(100% - 24px); border: 1px solid var(--border); border-radius: var(--r-panel); box-shadow: var(--e3); }
-.pd-tela .pd-mapa-w { position: static; } .pd-tela :is(.pd-l, .pd-tit) { will-change: auto; } /* com o zoom, a letra é desenhada de novo no tamanho certo */
-.pd-tela .pd-l:is(:hover, .alvo) { background: none; } .pd-tela .pd-l:is(:hover, .alvo)::after { content: ''; position: absolute; z-index: -1; inset: 2px 5px; border-radius: 7px; background: rgb(var(--pd-veu) / .05); } .pd-tela .pd-l.alvo::after { background: var(--pd-alvo); }
-.pd-tela .pd-mapa[data-baixo] .pd-cena { mask-image: linear-gradient(#000 calc(100% - 44px), transparent); } .pd-tela .pd-mapa[data-cima] .pd-cena { mask-image: linear-gradient(transparent, #000 44px); } .pd-tela .pd-mapa[data-cima][data-baixo] .pd-cena { mask-image: linear-gradient(transparent, #000 44px calc(100% - 44px), transparent); }
- .pd-tela .pd-faixa { box-shadow: 0 0 0 1px rgb(var(--pd-veu) / .07); } .pd-tela .pd-faixa.rente { border-radius: 9px; }
-.pd-zoom { position: absolute; z-index: 2; left: 12px; bottom: 12px; gap: 2px; padding: 4px; border-radius: 12px; } .pd-pct { width: 46px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--pd-t2); font: 500 12px var(--mono); text-align: center; cursor: pointer; } .pd-pct:hover { background: var(--hover); }
-.pd-rodape { position: absolute; left: 160px; right: 372px; bottom: 12px; display: flex; align-items: center; gap: 18px; height: 38px; color: var(--pd-t5); font: 400 12px var(--font); pointer-events: none; } .pd.pd-tela:not(:has(.pd-zoom)) .pd-rodape { left: 18px; } .pd-rodape > span:first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pd-rodape .pd-legenda { flex: none; margin-left: auto; }
-.pd-tela .pd-percurso { align-self: center; width: min(760px, 100%); margin-top: 12px; border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--e2); overflow: hidden; } .pd-tela .pd-per-linha { top: 0; }
-.pd-tela .pd-grade { flex: 0 1 auto; align-self: flex-start; max-height: 100%; margin: 0 auto; border-radius: 12px; background: var(--pd-regua); box-shadow: 0 0 0 1px rgb(var(--pd-veu) / .07); } .pd-tela .pd-grade :is(thead th, tbody th) { background-color: var(--pd-regua); } .pd-tela .pd-grade :is(tr.na > *, th.na, td.na) { background-color: var(--pd-mira); } .pd-tela .pd-grade tbody tr:last-child > * { border-bottom: 0; }
-.pd-tela .pd-vazio { margin-right: -356px; }
-@container pd (min-width: 1440px) { .pd-tela .pd-grade { zoom: 1.14; } }
-@container pd (max-width: 1180px) { .pd-tela .pd-corpo { padding-right: 328px; } .pd-tela .pd-lado { width: 304px; } .pd-rodape { right: 328px; } .pd-rodape .pd-legenda { display: none; } .pd-titulo small { display: none; } .pd-tela .pd-busca { width: 170px; } }
+/* ---------- vazio e janelas pequenas ---------- */
+.pd-vazio { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-width: 0; padding: 30px; text-align: center; } .pd-vazio p { max-width: 430px; margin: 0; color: var(--pd-t5); font: 400 13px/1.55 var(--font); text-wrap: pretty; }
+.pd-ficha .pd-legenda { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; } .pd-legenda li { display: inline-flex; align-items: center; gap: 7px; color: var(--pd-t4); font-size: 12px; } .pd-legenda .ponto { width: 6px; height: 6px; margin: 0 3px; border-radius: 50%; background: var(--pd-no); } .pd-legenda .tracejado { width: 16px; height: 0; border-top: 1.5px dotted var(--pd-t5); }
+/* Com espaço sobrando, a grade fica maior e no meio, como o mapa. */
+@container pd (min-width: 1100px) and (min-height: 700px) { .pd-grade { zoom: 1.22; align-self: center; } }
+@container pd (max-width: 1180px) { .pd-corpo:has(> .pd-lado) { --lado: 304px; } .pd-lado { width: 288px; } }
+/* As faixas de largura não se cruzam: de 681 para cima a ficha mora ao lado do mapa; daí para baixo, por cima dele. */
+/* Com a ficha aberta não cabem o zoom e a caixa de pedir lado a lado: fica a caixa. O tamanho continua mudando com Ctrl e a roda. */
+@container pd (min-width: 681px) and (max-width: 1000px) { .pd-corpo:has(> .pd-lado) { --canto: 0px; } .pd-corpo:has(> .pd-lado) .tt-zoom { display: none; } .pd[data-ficha='nao'] .pd-corpo:has(> .pd-lado) { --canto: 206px; } .pd[data-ficha='nao'] .pd-corpo .tt-zoom { display: flex; } }
+/* Nada escolhido: a explicação geral dá lugar ao mapa, e volta no botão. */
+@container pd (min-width: 681px) and (max-width: 860px) {
+  .pd[data-ficha='auto'] .pd-corpo:has(> .pd-lado.geral) { --lado: 0px; --canto: 206px; --bot: 92px; } .pd[data-ficha='auto'] .pd-corpo:has(> .pd-lado.geral) .tt-zoom { display: flex; }
+}
+@container pd (max-width: 860px) { .pd[data-ficha='auto'] .pd-lado.geral { display: none; } .pd[data-ficha='auto'] .pd-lado.geral + .pd-lado-b { display: inline-flex; } }
+/* Ao lado da conversa com a IA: a caixa de pedir ocupa a linha de baixo, e a ficha sobe do pé, por cima do mapa. No passo a passo, a frase já diz o que a ficha diria. */
+@container pd (max-width: 680px) {
+  .pd .pd-corpo.pd-corpo { --lado: 0px; --canto: 0px; --bot: 46px; } .pd .pd-corpo .tt-zoom { display: none; } .pd-lado-b { width: 38px; padding: 0; justify-content: center; gap: 0; font-size: 0; }
+  .pd[data-ficha='sim'] .pd-corpo.pd-corpo, .pd[data-ficha='auto'] .pd-corpo.pd-corpo:has(> .pd-lado:not(.geral)) { --bot: 0px; }
+  .pd-lado { top: auto; left: 16px; right: 16px; bottom: calc(var(--pe) - 2px); width: auto; max-height: min(54%, calc(100% - var(--cima) - var(--pe) - 60px)); box-shadow: var(--e3); }
+  .pd-percurso { grid-template-columns: minmax(0, 1fr); } .pd-per-c { grid-column: 1; grid-row: auto; }
+  .pd .pd-corpo.pd-corpo.pd-corpo:has(> .fr-livre > .pd-percurso) { --bot: 0px; --pe: 172px; } .pd.pd.pd .pd-corpo:has(> .fr-livre > .pd-percurso) > :is(.pd-lado, .pd-lado-b) { display: none; }
+}
+@container pd (max-width: 560px) { .pd-corpo { --cima: 112px; } }
+@container barra (max-width: 250px) { .pd-corpo .fr-comando-pe > .btn:not(.p) { gap: 0; padding: 0 9px; font-size: 0; } .pd-corpo .fr-comando-pe > .fr-dica { display: none; } }
+/* Estreita e baixa ao mesmo tempo: o mapa fica à vista, e a ficha só cobre quando a pessoa pede. */
+@container pd (max-width: 680px) and (max-height: 600px) {
+  .pd[data-ficha='auto'] .pd-lado { display: none; } .pd[data-ficha='auto'] .pd-lado + .pd-lado-b { display: inline-flex; } .pd[data-ficha='auto'] .pd-corpo.pd-corpo.pd-corpo:has(> .pd-lado) { --bot: 46px; }
+  .pd-lado { max-height: calc(100% - var(--cima) - var(--pe) + 2px); }
+}
+/* Janela baixa e larga: a caixa de pedir cabe numa linha só, e o mapa ganha a altura dela. */
+@container pd (min-width: 681px) and (max-height: 600px) {
+  .pd-corpo { --pe: 80px; }
+  .pd-corpo .fr-comando { flex-direction: row; align-items: flex-end; padding: 8px 8px 8px 12px; } .pd-corpo .fr-comando textarea { flex: 1; width: auto; min-width: 0; padding: 6px 4px; }
+  .pd-corpo .fr-comando-pe { flex: none; flex-wrap: nowrap; } .pd-corpo .fr-comando-pe > :is(.grow, .fr-dica) { display: none; } .pd-corpo .fr-comando-pe .fr-quem .ell { display: none; } .pd-corpo .fr-comando-pe > .btn:not(.p) { gap: 0; padding: 0 9px; font-size: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .pd-per-linha i.anda, .pd-quem i.vivo::after { animation: none; } .pd-l, .pd-base { transition: none; } }

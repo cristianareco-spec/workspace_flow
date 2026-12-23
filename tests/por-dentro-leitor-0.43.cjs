@@ -71,6 +71,12 @@ const LOJA = {
   for (const ruim of ['--output=/tmp/x', 'HEAD; rm -rf /', '../x', 'main']) await ler(b, { antes: ruim }).then(() => certo(false, `recusa "${ruim}"`), (e) => certo(/commit/i.test(e.message), `recusa "${ruim}"`, e.message));
   await ler(b, { antes: '0123456789abcdef0123456789abcdef01234567' }).then(() => certo(false, 'commit que não existe'), (e) => certo(/commit/i.test(e.message), 'commit que não existe', e.message));
 
+  // uma tarefa de agente entrou: a lista é a história do projeto, sem os commits de dentro do ramo que entrou
+  const hora = (min) => { process.env.GIT_COMMITTER_DATE = new Date(Date.now() + min * 60000).toISOString(); };
+  hora(1); git(b, 'checkout', '-q', '-b', 'agente'); poe(b, { 'app/api/cupom/route.ts': 'export async function POST() { return new Response(); }' }); git(b, 'add', '-A'); git(b, 'commit', '-q', '-m', 'Cupom de desconto'); hora(2); git(b, 'checkout', '-q', 'novo-fluxo'); git(b, 'merge', '-q', '--no-ff', '-m', 'Juntar: Cupom de desconto', 'agente'); delete process.env.GIT_COMMITTER_DATE;
+  const juntou = (await ler(b, {})).git.commits; igual(juntou.slice(0, 2).map((x) => x.titulo), ['Juntar: Cupom de desconto', 'Mais uma API'], 'o commit do agente não aparece como se fosse um ponto do projeto');
+  igual((await ler(b, { antes: juntou[1].sha })).mudou.pecas.entrou, ['api:POST /api/cupom'], 'e o ponto anterior mostra o que entrou com ele');
+
   /* ---------- projeto dentro de uma subpasta do repositório, com acento e espaço ---------- */
   const c = path.join(raiz, 'c'), web = path.join(c, 'apps', 'minha loja');
   poe(web, LOJA); poe(c, { 'outro/a.ts': 'export const a = 1;', '.gitignore': '.env*\n!.env.example\nnode_modules\n.next\n' });

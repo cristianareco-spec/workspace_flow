@@ -36,8 +36,10 @@ await p.getByRole('button', { name: 'Montar o plano' }).click();
 ok((await p.evaluate(() => window.S.getState().trabalhos.length)) === 0 && (await p.evaluate(() => document.activeElement?.tagName)) === 'TEXTAREA', 'sem pedido não começa: leva ao campo');
 await p.locator('.te-pergunta textarea').fill('O lançamento da loja no quadro, com textos e canais.');
 await foto('tela-1-chamar');
+// A frase dura o que a IA demora. Sem placa de vídeo, as primeiras pelúcias prendem a página por segundos: olha desde antes do clique.
+const montando = frase('está montando o plano');
 await p.getByRole('button', { name: 'Montar o plano' }).click();
-ok(await frase('está montando o plano'), 'diz quem está montando o plano');
+ok(await montando, 'diz quem está montando o plano');
 const id = await p.evaluate(() => window.S.getState().trabalhos.find((t) => t.mutirao)?.id);
 await espera((id) => window.T(id)?.status === 'esperando', id, 'plano pronto');
 ok(await frase('O plano está pronto para você ver'), 'o plano chega na tela');
@@ -89,7 +91,9 @@ ok(await tem('.ag-ilha', 'Zé precisa de você') && await some('.ag-chama'), 'de
 await p.locator('.ag-ilha-pilula').click();
 ok(await tem('.ag-chama', 'quer apagar'), 'a pílula traz a pergunta de volta');
 await p.locator('.ag-chama').getByRole('button', { name: 'Recusar' }).click();
-ok((await some('.ag-chama')) && (await quadro()).includes('"v2"'), 'recusar pelo aviso: nada foi apagado');
+// A pergunta recusada sai. Logo depois pode chegar outro aviso, o de que a turma terminou: ele não conta aqui.
+const saiu = await p.waitForFunction(() => ![...document.querySelectorAll('.ag-chama')].some((x) => /quer apagar/.test(x.textContent)), null, { timeout: 9000 }).then(() => true, () => false);
+ok(saiu && (await quadro()).includes('"v2"'), 'recusar pelo aviso: nada foi apagado');
 
 /* ---------- 5. A entrega ---------- */
 await espera((id) => window.T(id)?.status === 'revisao', id, 'entrega');

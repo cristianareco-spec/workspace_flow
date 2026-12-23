@@ -3,17 +3,24 @@
  * Sem nada escolhido, a conclusão primeiro: do que o sistema é feito, o que está no centro e o que vale conferir.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { No } from './No';
 import { Icon } from '../ui';
+import { MotorLogo } from '../NoveloUI';
 import { Titulo } from '../Titulo';
 import type { IconName } from '../icons';
+import { pedidoAqui, type NaPeca } from '../../data/frotaPorDentro';
 import { TIPO, VERBO, CABEM_CENAS, cenas, chaveDoFio, coluna, comeco, conferir, deCodigo, dizGatilho, lista, quemUsa, resumo, rotulo, verboDoTraco, type Aviso, type Fio, type Foco, type Gatilho, type Indice, type Lugar, type Parada, type Peca, type Prova, type TipoFio, type TipoPeca, type Traco, type Uso } from '../../data/porDentro';
 
-export type Fazer = { abrir: (arquivo: string, linha?: number) => void; focar: (f: Foco | undefined) => void; percorrer: (id: string, cena?: string) => void; copiar: (id: string) => void; apontar: (id?: string) => void };
+export type Fazer = {
+  /** Abre o arquivo na linha. Sem ele (versão web), o lugar vira texto. */ abrir?: (arquivo: string, linha?: number) => void; focar: (f: Foco | undefined) => void; percorrer: (id: string, cena?: string) => void; copiar: (id: string) => void; apontar: (id?: string) => void;
+  /** Põe o começo do pedido na caixa de comando, com o lugar certo. */ pedir: (comeco: string) => void;
+};
 const curto = (a: string) => a.split('/').pop() ?? a;
 /** Endereço comprido quebra na barra, e não no meio da palavra. */
 export const Quebra = ({ t }: { t: string }) => <>{t.split(/(?<=[/:._-])(?=[^/:._-])/).map((x, i) => <Fragment key={i}>{i > 0 && <wbr />}{x}</Fragment>)}</>;
 export function LugarBtn({ l, abrir }: { l: Lugar; abrir: Fazer['abrir'] }) {
-  return <button type="button" className="pd-lugar" title={`Abrir ${l.arquivo}:${l.linha}`} onClick={(e) => { e.stopPropagation(); abrir(l.arquivo, l.linha); }}>{curto(l.arquivo)}:{l.linha}</button>;
+  const t = `${curto(l.arquivo)}:${l.linha}`;
+  return abrir ? <button type="button" className="pd-lugar" title={`Abrir ${l.arquivo}:${l.linha}`} onClick={(e) => { e.stopPropagation(); abrir(l.arquivo, l.linha); }}>{t}</button> : <span className="pd-lugar so" title={`${l.arquivo}:${l.linha}`}>{t}</span>;
 }
 /** O trecho do código que prova a ligação. Quando ela passa por outros arquivos, o caminho aparece inteiro. */
 export function ProvaDe({ p, abrir }: { p: Prova; abrir: Fazer['abrir'] }) {
@@ -70,6 +77,7 @@ export function Geral({ ix, nome, fz }: { ix: Indice; nome: string; fz: Fazer })
       {c && <div className="pd-atos"><button type="button" className="pd-bt forte" onClick={() => fz.percorrer(c.id)}><Icon name="play" size={12} />Percorrer {coluna(c) === 0 ? c.nome : rotulo(c).nome}</button></div>}
       {av.length > 0 && <section className="pd-sec"><Titulo n={4} tom="atencao" icone="alert">Vale conferir<Quantos n={av.length} /></Titulo>{av.map((a) => <AvisoDe key={a.id} a={a} fz={fz} />)}</section>}
       {!ix.s.pecas.length && <p className="pd-frase fraca">Não reconheci telas, APIs nem tabelas nesta pasta. Confira se é a pasta certa do projeto.</p>}
+      {ix.s.modo === 'sistema' && ix.s.pecas.length > 0 && <section className="pd-sec"><Titulo n={4} icone="book">Como ler o mapa</Titulo><ul className="pd-legenda"><li><No le />lê o dado</li><li><No grava />grava o dado</li><li><i className="ponto" />chama</li><li><i className="tracejado" />não deu para ter certeza</li></ul></section>}
     </div>
   );
 }
@@ -101,7 +109,7 @@ export function Ligacao({ ix, t, nome, aoFechar, fz }: { ix: Indice; t: Traco; n
 }
 
 /* ---------- Uma peça ---------- */
-export function Ficha({ ix, foco, passo, foram, fz }: { ix: Indice; foco: Foco; passo?: Parada; foram: Set<string>; fz: Fazer }) {
+export function Ficha({ ix, foco, passo, foram, quem, aoAgente, mudou, fz }: { ix: Indice; foco: Foco; passo?: Parada; foram: Set<string>; /** Os agentes que estão mexendo nesta peça. */ quem?: NaPeca[]; aoAgente: (id: string) => void; /** O que a cópia que está na tela mudou nela. */ mudou?: ReactNode; fz: Fazer }) {
   const p = ix.peca.get(foco.id)!, r = rotulo(p), agora = passo && chaveDoPasso(passo.fio, passo.cena), daTela = coluna(p) === 0, cs = daTela ? cenas(ix, p.id) : [], grande = cs.length > CABEM_CENAS;
   const elo = (f: Fio, alvo: Peca, x: { verbo?: string; nota?: string; dentro?: boolean; cena?: string } = {}) => { const k = chaveDoPasso(f, x.cena); return <Elo key={k} f={f} alvo={alvo} verbo={x.verbo} nota={x.nota} dentro={x.dentro} agora={k === agora} foi={foram.has(k)} fz={fz} />; };
   const usos = daTela ? { direto: [], telas: [] } : quemUsa(ix, p.id), sai = (ix.sai.get(p.id) ?? []).filter((f) => f.tipo !== 'aponta' && f.tipo !== 'abre'), aponta = [...(ix.sai.get(p.id) ?? []).filter((f) => f.tipo === 'aponta').map((f) => ({ f, id: f.para })), ...(ix.chega.get(p.id) ?? []).filter((f) => f.tipo === 'aponta').map((f) => ({ f, id: f.de }))];
@@ -116,8 +124,11 @@ export function Ficha({ ix, foco, passo, foram, fz }: { ix: Indice; foco: Foco; 
       </header>
       <div className="pd-atos">
         {!grande && (cs.length > 0 || usos.direto.length + sai.length > 0) && <button type="button" className="pd-bt forte" onClick={() => fz.percorrer(p.id, foco.cena)}><Icon name="play" size={12} />Percorrer</button>}
-        <button type="button" className="pd-bt" title="Copiar esta explicação em texto, com arquivo e linha" onClick={() => fz.copiar(p.id)}><Icon name="copy" size={12} />Copiar</button>
+        <button type="button" className="pd-bt" title="Começa o pedido na caixa de baixo, já com o arquivo e a linha" onClick={() => fz.pedir(pedidoAqui(p))}><Icon name="pen" size={12} />Pedir mudança aqui</button>
+        <button type="button" className="pd-bt so" aria-label="Copiar a explicação" title="Copiar esta explicação em texto, com arquivo e linha" onClick={() => fz.copiar(p.id)}><Icon name="copy" size={12} /></button>
       </div>
+      {!!quem?.length && <section className="pd-sec"><Titulo n={4} tom="agente" marca={<MotorLogo a={quem[0].agente} size={13} />}>{quem.some((q) => q.vivo) ? 'Mexendo aqui agora' : 'Quem mexeu aqui'}</Titulo><ul>{quem.map((q) => <li key={q.id}><button type="button" className="pd-agente" title="Ver esta peça na cópia dele, com o que mudou" onClick={() => aoAgente(q.id)}><MotorLogo a={q.agente} size={14} /><span className="ell">{q.titulo}</span>{q.vivo && <i>editando</i>}<Icon name="chev-r" size={11} /></button></li>)}</ul></section>}
+      {mudou}
       {grande && <p className="pd-frase fraca">São {cs.length} momentos nesta tela. Escolha um para ver só o caminho dele.</p>}
       {p.env && p.env.length > 0 && <p className="pd-frase fraca">Chaves no ambiente: {p.env.map((e) => <code key={e}>{e}</code>)}</p>}
       {(p.rls || semRls) && <p className={`pd-frase${semRls ? ' alerta' : ' fraca'}`}>{p.rls ? `Regras de acesso (RLS) ligadas${p.regras ? `: ${p.regras}` : ''}.` : 'Não achei regras de acesso (RLS) no código.'}</p>}

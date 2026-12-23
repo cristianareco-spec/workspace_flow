@@ -1952,7 +1952,9 @@ html.leve *, html.leve *::before, html.leve *::after{
 html.leve .react-flow__node, html.leve .react-flow__node *{ filter:none !important; }
 html.leve *, html.leve *::before, html.leve *::after{
   animation-duration:1ms !important; animation-iteration-count:1 !important;
-  transition-duration:80ms !important;
+  /* 0, e não um tempo curto: qualquer duração aqui liga a transição de tudo em todo elemento (o padrão é "all"),
+     e o quadro passa a andar atrás do mouse (tests/leve-segue-0.43.mjs). */
+  transition-duration:0s !important;
 }
 
 /* Comentários numa tela do trama: começa abaixo dos botões da janela (Windows, 48 px). A regra antiga

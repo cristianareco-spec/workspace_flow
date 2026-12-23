@@ -32,8 +32,8 @@ const Pagina = lazy(() => import('../../screens/canvas/EmbedNode').then((m) => (
 
 /** O endereço que os cards de código entendem para a cópia de uma tarefa. */
 export const copiaDe = (id: string) => `frota:${id}`;
-export type Ir = { /** Na teia das tarefas, onde um cartão pode ficar preso no quadro. */ naTeia: boolean; dentroTarefa: (id: string) => void; dentroProjeto: (root: string) => void };
-export const IrCtx = createContext<Ir>({ naTeia: true, dentroTarefa: () => {}, dentroProjeto: () => {} });
+export type Ir = { /** Na teia das tarefas, onde um cartão pode ficar preso no quadro. */ naTeia: boolean; dentroTarefa: (id: string) => void; dentroProjeto: (root: string) => void; /** O que a cópia desta tarefa mudou no funcionamento do projeto. */ mudou: (t: TarefaFrota) => void };
+export const IrCtx = createContext<Ir>({ naTeia: true, dentroTarefa: () => {}, dentroProjeto: () => {}, mudou: () => {} });
 
 /** Três jeitos de abrir: aqui mesmo, numa janela ou por dentro. */
 export function Barrinha({ id, c, dentro, aberto }: { id: string; c?: Conteudo; dentro?: () => void; aberto?: boolean }) {
@@ -75,7 +75,7 @@ function abrirCard(n: TramaNode, de: string) {
   if (ja && ja.c.k === 'card') { const tabs = ja.c.d.tabs ?? []; if (d.file) st.mudarCard(ja.id, { file: d.file, line: d.line, tabs: tabs.includes(d.file) ? tabs : [...tabs, d.file] }); st.frente(ja.id); return; }
   st.janela({ k: 'card', de, d });
 }
-export const abrirEditor = (root: string, file: string, de: string) => abrirCard({ id: '', type: 'dev', position: { x: 0, y: 0 }, data: { kind: 'codigo', title: file.split('/').pop() ?? file, root, file, tabs: [file] } } as unknown as TramaNode, de);
+export const abrirEditor = (root: string, file: string, de: string, line?: number) => abrirCard({ id: '', type: 'dev', position: { x: 0, y: 0 }, data: { kind: 'codigo', title: file.split('/').pop() ?? file, root, file, line, tabs: [file] } } as unknown as TramaNode, de);
 export const abrirPastas = (root: string, de: string) => abrirCard({ id: '', type: 'dev', position: { x: 0, y: 0 }, data: { kind: 'arquivos', title: 'Arquivos', root } } as unknown as TramaNode, de);
 export const abrirTerminal = (root: string, de: string) => abrirCard({ id: '', type: 'dev', position: { x: 0, y: 0 }, data: { kind: 'terminal', title: 'Terminal', preset: 'shell', root, auto: true } } as unknown as TramaNode, de);
 

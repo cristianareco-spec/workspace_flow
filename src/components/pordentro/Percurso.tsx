@@ -10,11 +10,11 @@ export function Frase({ l, fz }: { l: Token[]; fz?: Fazer }) {
 /** Tempo para ler a frase e ver o fio chegar. */
 export const tempoDe = (p: Parada) => 1700 + semFichas(p.texto).length * 38;
 
-export function Percurso({ l, i, toca, ir, tocar, sair, abrir }: { l: Parada[]; i: number; toca: boolean; ir: (i: number) => void; tocar: (v: boolean) => void; sair: () => void; abrir: Fazer['abrir'] }) {
+export function Percurso({ l, i, toca, ir, tocar, sair, abrir, mede }: { l: Parada[]; i: number; toca: boolean; ir: (i: number) => void; tocar: (v: boolean) => void; sair: () => void; abrir: Fazer['abrir']; /** Diz aos avisos da tela até onde esta caixa vai. */ mede?: React.Ref<HTMLDivElement> }) {
   const p = l[i], fim = i >= l.length - 1, dura = tempoDe(p);
   useEffect(() => { if (!toca) return; const t = window.setTimeout(() => (fim ? tocar(false) : ir(i + 1)), dura); return () => window.clearTimeout(t); }, [toca, i, fim, dura]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="pd-percurso" role="group" aria-label="Passo a passo">
+    <div ref={mede} className="float cv-float pd-percurso" role="group" aria-label="Passo a passo">
       <div className="pd-per-linha"><i key={`${i}${toca}`} className={toca ? 'anda' : ''} style={{ ['--de' as string]: `${(i / l.length) * 100}%`, ['--ate' as string]: `${((i + 1) / l.length) * 100}%`, ['--dura' as string]: `${dura}ms` }} /></div>
       <p aria-live="polite"><Frase l={p.texto} /></p>
       <div className="pd-per-prova"><code>{p.prova?.trecho}</code>{p.prova && <LugarBtn l={p.prova} abrir={abrir} />}</div>

@@ -48,10 +48,12 @@ await p.evaluate(() => { history.pushState({}, '', '/novelos'); dispatchEvent(ne
 await p.waitForTimeout(900); await foto('mut-1-plano');
 const visto = await p.evaluate(() => document.body.innerText);
 ok(/3 tarefas/.test(visto) && /Posso começar/.test(visto), 'a tela de hoje mostra a pergunta do plano');
-// Aprova pelo botão que já existe na tela.
-const deixar = p.getByRole('button', { name: /^(Deixar|Permitir|Pode|Sim|Aprovar)/ }).first();
-if (await deixar.count()) await deixar.click(); else { ok(false, 'sem botão para aprovar o plano'); await p.evaluate((id) => window.N.responder(id, true), id); }
-await espera((id) => window.S.getState().trabalhos.filter((t) => t.pai === id && t.status === 'rodando').length === 2, id, 'duas tarefas juntas');
+// Dois ao mesmo tempo dura um instante: guarda o máximo desde antes de aprovar, em vez de torcer para olhar na hora certa.
+await p.evaluate((id) => { window.__juntos = 0; window.S.subscribe((s) => { window.__juntos = Math.max(window.__juntos, s.trabalhos.filter((t) => t.pai === id && t.status === 'rodando').length); }); }, id);
+// Aprova pelo botão da lista "Esperando você". O do aviso, embaixo, é outro: ele segura quem clica assim que aparece.
+const deixar = p.locator('.ag-gates').getByRole('button', { name: 'Aprovar e começar' }).first();
+if (await deixar.waitFor({ timeout: 9000 }).then(() => true, () => false)) await deixar.click(); else { ok(false, 'sem botão para aprovar o plano'); await p.evaluate((id) => window.N.responder(id, true), id); }
+await espera(() => window.__juntos === 2, id, 'duas tarefas juntas');
 await foto('mut-2-juntos');
 await espera((id) => window.T(id)?.mutirao.fase === 'fim', id, 'entrega');
 t = await raiz(id); cs = await chats();

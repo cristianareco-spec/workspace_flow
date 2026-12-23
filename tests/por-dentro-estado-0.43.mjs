@@ -208,5 +208,15 @@ const nova = () => { const p = ponte(), l = criarLeituras(p, (e) => `dito: ${e.m
   }
 }
 
+/* ---------- respondeu sem a comparação pedida ---------- */
+{
+  const { p, l, de, sit } = nova(), sem = (git) => ({ ...leitura(sistema('A')), git });
+  let f = l.ler('/a', 'abc1234'); p.pedidos[0].ok(sem({ ramo: 'main', commits: [], base: null })); await f;
+  igual([sit('/a'), de('/a').parou], ['pronta', { desde: 'abc1234' }], 'o mapa aparece, e a tela sabe que não adianta pedir de novo sozinha');
+  f = l.ler('/a', 'abc1234'); p.pedidos[1].ok(leitura(sistema('A'), 'abc1234')); await f;
+  igual([de('/a').parou, de('/a').leitura.mudou.desde], [undefined, 'abc1234'], 'a pessoa pediu de novo e veio: volta ao normal');
+  f = l.ler('/b', 'HEAD'); p.pedidos[2].ok(sem(null)); await f; igual(de('/b').parou, undefined, 'pasta sem git: não falta nada');
+}
+
 if (erros.length) { console.log(erros.join('\n')); console.log(`\npor-dentro-estado: ${n - erros.length} ok, ${erros.length} falha(s)`); process.exit(1); }
 console.log(`por-dentro-estado: ${n} verificações ok`);

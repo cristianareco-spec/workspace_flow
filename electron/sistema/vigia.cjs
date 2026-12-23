@@ -5,13 +5,27 @@
  * No Windows e no Mac, o sistema acompanha a pasta inteira com um vigia só. No Linux seria um para cada arquivo, até os das
  * bibliotecas: aqui é um para cada pasta que conta. Se não couber no sistema, não vigia pela metade: responde que não dá, e
  * a pessoa manda ler de novo quando quiser.
+ *
+ * Um commit não muda arquivo nenhum, mas muda com o que comparar: do Git, só o diário (logs/HEAD) é acompanhado.
  */
 const fs = require('node:fs'), fsp = fs.promises, path = require('node:path');
 const { PULA, interessa } = require('./leitor.cjs');
 
+/** O lugar do diário na lista de vigias abertos: não é nome de pasta do projeto. */
+const DIARIO = ':git';
 const conta = (nome) => !PULA.has(nome) && nome[0] !== '.';
 /** Pasta que saiu do lugar não dá mais para olhar: sem ponto no nome, pode ter sido uma. */
 const parecePasta = (rel) => !path.posix.basename(rel).includes('.');
+
+/** A pasta do diário do Git deste projeto, que pode estar numa pasta mais para cima, ou null. Numa cópia, o `.git` é um arquivo que diz onde ela fica. */
+function diarioDoGit(base) {
+  for (let d = base; ; d = path.dirname(d)) {
+    try {
+      const g = path.join(d, '.git'), dir = fs.statSync(g).isDirectory() ? g : path.resolve(d, /^gitdir: *(.+?)\s*$/m.exec(fs.readFileSync(g, 'utf8'))[1]), l = path.join(dir, 'logs');
+      return fs.statSync(l).isDirectory() ? l : null;
+    } catch (e) { if (e.code !== 'ENOENT' || fs.existsSync(path.join(d, '.git')) || path.dirname(d) === d) return null; }
+  }
+}
 
 function criarVigia({ avisa, junta = 300, olha = fs.watch, recursivo = process.platform === 'win32' || process.platform === 'darwin', maxPastas = 5000 }) {
   let atual = null, k = 0; // { base, abertos: Map<pasta, vigia>, vistos: Map<arquivo, data e tamanho>, desde, tempo, pronto }
@@ -79,6 +93,15 @@ function criarVigia({ avisa, junta = 300, olha = fs.watch, recursivo = process.p
     mudou(v);
   }
 
+  /** Sem o diário, a pasta continua vigiada: só um commit sem mudança nos arquivos é que passa despercebido. */
+  function abreDiario(v) {
+    const l = diarioDoGit(v.base); if (!l) return;
+    try {
+      const w = olha(l, { recursive: false, persistent: false }, (_tipo, nome) => { if (nome === null || nome === undefined || String(nome) === 'HEAD') mudou(v); });
+      w.on('error', () => { try { w.close(); } catch { /* já fechou */ } v.abertos.delete(DIARIO); }); v.abertos.set(DIARIO, w);
+    } catch { /* sem lugar para mais um */ }
+  }
+
   /** Passa a vigiar esta pasta (e larga a de antes). Devolve se dá para acompanhar. */
   function vigiar(base) {
     if (atual?.base === base) return atual.pronto;
@@ -89,6 +112,7 @@ function criarVigia({ avisa, junta = 300, olha = fs.watch, recursivo = process.p
         if (!(await fsp.stat(base)).isDirectory()) throw 0;
         if (v.fim) return false;
         if (recursivo) abre(v, ''); else await desce(v, '');
+        if (!v.fim) abreDiario(v);
         return !v.fim;
       } catch { fecha(v); return false; }
     })();

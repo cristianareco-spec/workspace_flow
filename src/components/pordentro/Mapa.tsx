@@ -5,7 +5,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../ui';
 import { TIPO, caminho, rotulo, verboDoTraco, type Fio, type Foco, type Indice, type Linha, type Mapa as TMapa, type Traco } from '../../data/porDentro';
+import type { NaPeca } from '../../data/frotaPorDentro';
 import { useModoLeve } from '../../data/modoLeve';
+import { MotorLogo } from '../NoveloUI';
 import { desenha, dobra, meio, planta, rolagemEm, rolagemPara, trajeto, type Desenho, type Planta, type Rota } from './planta';
 
 export type Marca = 'entrou' | 'saiu' | 'mudou';
@@ -13,11 +15,22 @@ export type PassoNoMapa = { fio: Fio; cena?: string; /** Muda a cada passo, para
 type Props = {
   ix: Indice; m: TMapa; foco?: Foco; passo?: PassoNoMapa; passados?: Fio[];
   marcaDaPeca?: (id: string) => Marca | undefined; marcaDoFio?: (t: Traco) => 'entrou' | 'saiu' | undefined;
+  /** Os agentes que estão mexendo em cada peça. */ quem?: ReadonlyMap<string, NaPeca[]>;
   /** Uma linha acesa por fora (a ficha aponta para ela). */ aceso?: string;
   /** A ligação aberta na ficha. */ aberta?: string; /** Tocar num nó mostra a prova daquela ligação. */ aoTocarNo?: (t: Traco) => void;
   aoTocar: (l: Linha) => void; aoVoltar?: () => void;
-  /** Aberto no espaço: o tamanho de tudo muda com o zoom. Sem escolha da pessoa, ele acompanha o tamanho da tela. */ zoom?: number | null; aoZoom?: (k: number | null) => void;
+  /** O tamanho de tudo. Sem escolha da pessoa (null), ele acompanha o tamanho da tela. */ zoom: number | null; aoZoom: (k: number | null) => void;
 };
+/** Quantos logos de agente cabem numa linha; os outros viram "+2". */
+const LOGOS = 2;
+/** Quem mexe no que esta linha representa. Num grupo fechado, em qualquer peça dele. */
+function naLinha(l: Linha, quem?: Props['quem']): NaPeca[] {
+  if (!quem?.size || l.k === 'titulo' || l.k === 'cena' || l.aberto) return [];
+  const v = new Map<string, NaPeca>(); for (const id of l.ids) for (const q of quem.get(id) ?? []) if (!v.has(q.id) || q.vivo) v.set(q.id, q);
+  return [...v.values()].sort((a, b) => Number(b.vivo) - Number(a.vivo));
+}
+/** O que vai no fim da linha, além do nome: precisa caber na conta da coluna. */
+const noFim = (l: Linha, marca: boolean, quem?: Props['quem']) => { const n = naLinha(l, quem).length; return (marca ? 54 : 0) + (n ? 8 + Math.min(n, LOGOS) * 18 + (n > LOGOS ? 18 : 0) : 0); };
 
 const PAPEIS = ['fio', 'talvez', 'vazado', 'cheio', 'ponto'] as const;
 const menosMovimento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -38,7 +51,7 @@ const mede = (texto: string, mono: boolean, leve?: boolean) => {
   return regua.measureText(texto).width + 2;
 };
 
-export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, aceso, aberta, aoTocarNo, aoTocar, aoVoltar, zoom, aoZoom }: Props) {
+export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, quem, aceso, aberta, aoTocarNo, aoTocar, aoVoltar, zoom, aoZoom }: Props) {
   const rola = useRef<HTMLDivElement>(null), base = useRef<SVGGElement>(null), luz = useRef<SVGGElement>(null), novo = useRef<SVGGElement>(null), velho = useRef<SVGGElement>(null), vai = useRef<SVGPathElement>(null), chega = useRef<SVGCircleElement>(null);
   const els = useRef(new Map<string, HTMLElement>()), vivo = useRef<{ pl?: Planta; s: number; antes: Map<string, number>; e: number; t0: number; raf: number; ancora?: { id: string; y: number }; guardada: number; eraFoco: boolean }>({ s: 0, antes: new Map(), e: 1, t0: 0, raf: 0, guardada: 0, eraFoco: false });
   const [tam, setTam] = useState<{ w: number; h: number } | null>(null), [letra, setLetra] = useState(0), [quente, setQuente] = useState<string | null>(null), [no, setNo] = useState<{ r: Rota; x: number; y: number } | null>(null), leve = useModoLeve((s) => s.leve);
@@ -49,9 +62,11 @@ export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, ac
     void document.fonts?.ready.then(() => setLetra((x) => x + 1));
     return () => o.disconnect();
   }, []);
-  const k = aoZoom ? zoom ?? (tam ? zoomDaTela(tam.w, tam.h) : 1) : 1;
+  const k = zoom ?? (tam ? zoomDaTela(tam.w, tam.h) : 1), kAgora = useRef(k); kAgora.current = k;
   // A primeira medida pode sair antes de a letra chegar: `letra` refaz a conta uma vez.
-  const pl = useMemo(() => (tam ? planta(m, tam.w / k, tam.h / k, mede, (l) => (marcaDaPeca?.(l.id) ? 54 : 0)) : undefined), [m, tam, letra, k]); // eslint-disable-line react-hooks/exhaustive-deps
+  // As tarefas mudam a cada sinal dos agentes; a planta só refaz a conta quando muda o espaço que os logos pedem.
+  const vagas = m.colunas.flat().map((l) => noFim(l, !!marcaDaPeca?.(l.id), quem)).join();
+  const pl = useMemo(() => (tam ? planta(m, tam.w / k, tam.h / k, mede, (l) => noFim(l, !!marcaDaPeca?.(l.id), quem)) : undefined), [m, tam, letra, k, vagas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- o que está aceso ---------- */
   const alvo = quente ?? aceso ?? null;
@@ -81,13 +96,13 @@ export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, ac
   /* ---------- desenhar ---------- */
   const pinta = () => {
     const v = vivo.current, p = v.pl; if (!p) return;
-    // Há mais mapa para cima ou para baixo: a borda esmaece em vez de cortar.
-    if (aoZoom && rola.current) { const d = rola.current.dataset, a = v.s * p.rola; if (a > 1) d.cima = ''; else delete d.cima; if (p.rola - a > 1) d.baixo = ''; else delete d.baixo; }
+    // Há mais mapa para algum lado: a borda esmaece em vez de cortar.
+    if (rola.current) { const el = rola.current, a = v.s * p.rola, x = el.scrollLeft, tem = { cima: a > 1, baixo: p.rola - a > 1, esq: x > 1, dir: p.larg * kAgora.current - el.clientWidth - x > 1 }; for (const [n, sim] of Object.entries(tem)) if (sim) el.dataset[n] = ''; else delete el.dataset[n]; }
     const onde = (id: string) => { const y = meio(p, id, v.s); if (y === undefined || v.e >= 1) return y; const de = v.antes.get(id); return de === undefined ? y : y + (de - y) * (1 - v.e); };
     for (const [id, el] of els.current) {
       const q = p.postos.get(id), y = onde(id); if (!q || y === undefined) continue;
       const cima = y - q.h / 2 - p.topo;
-      el.style.transform = `translate3d(0, ${Math.round(cima * 10) / 10}px, 0)`; el.style.visibility = cima + q.h < 4 || cima > p.alt - p.topo - 4 ? 'hidden' : '';
+      el.style.translate = `0 ${Math.round(cima * 10) / 10}px`; el.style.visibility = cima + q.h < 4 || cima > p.alt - p.topo - 4 ? 'hidden' : '';
     }
     const poe = (g: SVGGElement | null, d: Desenho) => { if (g) PAPEIS.forEach((k, i) => g.children[i].setAttribute('d', d[k])); }, nada: Desenho = { fio: '', talvez: '', vazado: '', cheio: '', ponto: '' };
     poe(base.current, desenha(p, onde, marcaDoFio ? (r) => !marcaDoFio(r.t) : undefined));
@@ -112,18 +127,26 @@ export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, ac
       if (!chaveAntes.current) v.guardada = v.s;
       v.s = chave ? rolagemPara(pl, [foco!.id], 0) : v.guardada;
     } else if (v.ancora) v.s = rolagemEm(pl, v.ancora.id, v.ancora.y);
-    v.ancora = undefined; chaveAntes.current = chave; mAntes.current = m; v.pl = pl; v.antes = antes;
-    el.scrollTop = v.s * pl.rola * k;
+    v.ancora = undefined; mAntes.current = m; v.pl = pl; v.antes = antes;
+    el.scrollTop = v.s * pl.rola * k; if (chave && chaveAntes.current !== chave) aoLado([foco!.id]); chaveAntes.current = chave;
     if (p0 && trocou && !leve && !menosMovimento()) { for (const g of [base, luz, novo, velho]) g.current?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, {}], { duration: DURA + 120, easing: 'ease-out' }); anima(); } else { cancelAnimationFrame(v.raf); v.e = 1; pintar.current(); }
   }, [pl]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { pintar.current(); });
-  const rolou = () => { const v = vivo.current, el = rola.current!; if (!v.pl?.rola) return; if (no) setNo(null); const s = Math.min(1, el.scrollTop / (v.pl.rola * k)); if (Math.abs(s - v.s) > 1e-4) { v.s = s; pintar.current(); } };
+  const rolou = () => { const v = vivo.current, el = rola.current!; if (!v.pl) return; if (no) setNo(null); if (v.pl.rola) v.s = Math.min(1, el.scrollTop / (v.pl.rola * k)); pintar.current(); };
+  /** Anda para o lado até estas linhas aparecerem, mexendo o mínimo. */
+  const aoLado = (ids: string[], behavior: ScrollBehavior = 'auto') => {
+    const el = rola.current; if (!pl || !el || pl.larg * k <= el.clientWidth + 1) return;
+    const c = ids.map((id) => pl.postos.get(id)).filter((p) => !!p).map((p) => pl.colunas[p.col]); if (!c.length) return;
+    const a = Math.min(...c.map((x) => x.x)) * k - 8, b = Math.max(...c.map((x) => x.x + x.w)) * k + 8, x = el.scrollLeft, w = el.clientWidth, fim = c[c.length - 1];
+    const vai = b - a > w ? (fim.x + fim.w) * k + 8 - w : x > a ? a : x + w < b ? b - w : x; if (Math.abs(vai - x) > 1) el.scrollTo({ left: Math.max(0, vai), behavior });
+  };
 
   // Passo a passo: rola até as duas pontas, o fio se desenha e o nó acende na chegada.
   useEffect(() => {
     if (!doPasso || !pl || !rola.current) return;
     const s = rolagemPara(pl, [doPasso.t.de, doPasso.t.para], vivo.current.s, 44), quieto = leve || menosMovimento();
     if (Math.abs(s - vivo.current.s) > 0.002) rola.current.scrollTo({ top: s * pl.rola * k, behavior: quieto ? 'auto' : 'smooth' });
+    aoLado([doPasso.t.de, doPasso.t.para], quieto ? 'auto' : 'smooth');
     const p = vai.current; if (!p || quieto) return;
     const l = p.getTotalLength(), a = p.animate([{ strokeDasharray: `${l} ${l}`, strokeDashoffset: l }, { strokeDasharray: `${l} ${l}`, strokeDashoffset: 0 }], { duration: Math.min(900, 380 + l * 1.1), easing: 'cubic-bezier(.4,0,.2,1)' });
     const b = chega.current?.animate([{ transform: 'scale(0)' }, { transform: 'scale(0)', offset: 0.7 }, { transform: 'scale(1.5)', offset: 0.88 }, { transform: 'scale(1)' }], { duration: Math.min(900, 380 + l * 1.1) + 160 });
@@ -139,19 +162,28 @@ export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, ac
   };
   // Ctrl e a roda (ou a pinça do touchpad) mudam o tamanho, e a linha debaixo do ponteiro fica onde está.
   const muda = (nk: number | null, y?: number) => {
-    const v = vivo.current, novo = nk === null ? null : noLimite(nk); if (!aoZoom || novo === zoom) return;
+    const v = vivo.current, novo = nk === null ? null : noLimite(nk); if (novo === zoom) return;
     if (v.pl && novo) { const em = (y ?? v.pl.alt * k / 2) / k, perto = [...v.pl.postos.keys()].map((id) => ({ id, d: Math.abs(meio(v.pl!, id, v.s)! - em) })).sort((a, b) => a.d - b.d)[0]; if (perto) v.ancora = { id: perto.id, y: (meio(v.pl, perto.id, v.s)! * k) / novo }; }
     setNo(null); aoZoom(novo);
   };
-  const mudar = useRef(muda); mudar.current = muda; const kAgora = useRef(k); kAgora.current = k;
+  const mudar = useRef(muda); mudar.current = muda;
   useEffect(() => {
-    const el = rola.current; if (!el || !aoZoom) return;
+    const el = rola.current; if (!el) return;
     const roda = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); e.stopPropagation(); mudar.current(kAgora.current * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004), e.clientY - el.getBoundingClientRect().top); };
-    const tecla = (e: KeyboardEvent) => { if (!(e.ctrlKey || e.metaKey) || e.altKey) return; const n = e.key === '0' ? null : e.key === '-' ? kAgora.current - 0.1 : e.key === '=' || e.key === '+' ? kAgora.current + 0.1 : undefined; if (n === undefined) return; e.preventDefault(); e.stopImmediatePropagation(); mudar.current(n); };
+    // Só quando a pessoa está aqui: com o foco numa janela ou na conversa, o atalho é de lá.
+    const tecla = (e: KeyboardEvent) => { const t = e.target as HTMLElement; if (!(e.ctrlKey || e.metaKey) || e.altKey || (t !== document.body && !t.closest?.('.pd'))) return; const n = e.key === '0' ? null : e.key === '-' ? kAgora.current - 0.1 : e.key === '=' || e.key === '+' ? kAgora.current + 0.1 : undefined; if (n === undefined) return; e.preventDefault(); e.stopImmediatePropagation(); mudar.current(n); };
     el.addEventListener('wheel', roda, { passive: false }); window.addEventListener('keydown', tecla, true);
     return () => { el.removeEventListener('wheel', roda); window.removeEventListener('keydown', tecla, true); };
-  }, [!aoZoom]); // eslint-disable-line react-hooks/exhaustive-deps
-  const passou = (e: React.PointerEvent) => { const n = noEm(e); if (n?.r !== no?.r) setNo(n); };
+  }, []);
+  // Arrastar o fundo leva o mapa junto, como nas pastas. Só quando há mapa fora da vista.
+  const mao = useRef<{ x: number; y: number; l: number; t: number; anda: boolean } | null>(null), arrastou = useRef(false);
+  const pegou = (e: React.PointerEvent) => { const el = rola.current!; arrastou.current = false; if (e.button || (e.target as HTMLElement).closest('.pd-l') || (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)) return; mao.current = { x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop, anda: false }; };
+  const largou = () => { arrastou.current = !!mao.current?.anda; mao.current = null; delete rola.current?.dataset.arrasta; };
+  const passou = (e: React.PointerEvent) => {
+    const a = mao.current, el = rola.current!;
+    if (a) { const dx = e.clientX - a.x, dy = e.clientY - a.y; if (!a.anda && Math.hypot(dx, dy) < 4) return; if (!a.anda) { a.anda = true; el.setPointerCapture(e.pointerId); el.dataset.arrasta = ''; setNo(null); } el.scrollLeft = a.l - dx; el.scrollTop = a.t - dy; return; }
+    const n = noEm(e); if (n?.r !== no?.r) setNo(n);
+  };
 
   /* ---------- tocar e andar pelo teclado ---------- */
   const toca = (l: Linha) => { if (l.k === 'grupo' && pl) { const y = meio(pl, l.id, vivo.current.s); if (y !== undefined) vivo.current.ancora = { id: l.id, y }; } setQuente(null); aoTocar(l); };
@@ -163,14 +195,14 @@ export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, ac
     const vaiPara = e.key === 'ArrowDown' ? col[i + 1]?.l.id : e.key === 'ArrowUp' ? col[i - 1]?.l.id : e.key === 'ArrowRight' ? perto(pl.rotas.filter((r) => r.t.de === id).map((r) => r.t.para)) : perto(pl.rotas.filter((r) => r.t.para === id).map((r) => r.t.de));
     if (!vaiPara) return;
     vivo.current.s = rolagemPara(pl, [vaiPara], vivo.current.s); if (rola.current) rola.current.scrollTop = vivo.current.s * pl.rola * k;
-    pintar.current(); els.current.get(vaiPara)?.focus({ preventScroll: true });
+    aoLado([vaiPara]); pintar.current(); els.current.get(vaiPara)?.focus({ preventScroll: true });
   };
 
   const linhas = pl ? [...pl.postos.values()] : [];
   const tela = (
-    <div className={`pd-mapa nowheel${acesas || passo ? ' tem-luz' : ''}${foco ? ' em-foco' : ''}`} ref={rola} onScroll={rolou} onKeyDown={tecla} onPointerMove={passou} onPointerLeave={() => { setQuente(null); setNo(null); }} style={no ? { cursor: 'pointer' } : undefined}
-      onClick={(e) => { if ((e.target as HTMLElement).closest('.pd-l')) return; const n = noEm(e); if (n) aoTocarNo?.(n.r.t); else aoVoltar?.(); }}>
-      {pl && <div className="pd-rolo" style={{ height: (pl.alt + pl.rola) * k }}>
+    <div className={`pd-mapa${acesas || passo ? ' tem-luz' : ''}${foco ? ' em-foco' : ''}`} ref={rola} onScroll={rolou} onKeyDown={tecla} onPointerDown={pegou} onPointerMove={passou} onPointerUp={largou} onPointerCancel={largou} onPointerLeave={() => { setQuente(null); setNo(null); }} style={no ? { cursor: 'pointer' } : undefined}
+      onClick={(e) => { if (arrastou.current || (e.target as HTMLElement).closest('.pd-l')) return; const n = noEm(e); if (n) aoTocarNo?.(n.r.t); else aoVoltar?.(); }}>
+      {pl && <div className="pd-rolo" style={{ height: (pl.alt + pl.rola) * k, width: pl.larg * k }}>
         <div className="pd-cena" style={{ height: pl.alt * k }}>
           <div className="pd-folha" style={{ width: pl.larg, height: pl.alt, ...(k === 1 ? {} : { transform: `scale(${k})` }) }}>
             {pl.topo > pl.cima && <span className="pd-direto" style={{ top: pl.cima + 3, left: pl.colunas[1].x + pl.colunas[1].w / 2 }}>direto, sem passar pelo servidor</span>}
@@ -180,7 +212,7 @@ export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, ac
               <path ref={vai} className="pd-vai" /><circle ref={chega} className="pd-chega" r="4.5" />
             </svg>
             <div className="pd-linhas" style={{ top: pl.topo, height: pl.alt - pl.topo }}>
-              {linhas.map((p) => <LinhaDoMapa key={p.l.id} l={p.l} estilo={{ left: pl.colunas[p.col].x, width: pl.colunas[p.col].w, height: p.h }} estado={linhasAcesas ? (linhasAcesas.has(p.l.id) ? 'aceso' : p.l.k === 'titulo' ? '' : 'apagado') : ''} foco={foco?.id === p.l.id} marca={marcaDaPeca?.(p.l.id)}
+              {linhas.map((p) => <LinhaDoMapa key={p.l.id} l={p.l} estilo={{ left: pl.colunas[p.col].x, width: pl.colunas[p.col].w, height: p.h }} duas={p.nome} seco={p.seco} estado={linhasAcesas ? (linhasAcesas.has(p.l.id) ? 'aceso' : p.l.k === 'titulo' ? '' : 'apagado') : ''} foco={foco?.id === p.l.id} marca={marcaDaPeca?.(p.l.id)} quem={naLinha(p.l, quem)}
                 guarda={(el) => { if (el) els.current.set(p.l.id, el); else els.current.delete(p.l.id); }} aoTocar={toca} aoPassar={setQuente} />)}
             </div>
             {no && <DicaDoNo ix={ix} t={no.r.t} x={no.x} y={no.y} larg={pl.larg} alt={pl.alt} nome={(id) => pl.postos.get(id)?.l.nome ?? ''} />}
@@ -189,14 +221,14 @@ export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, ac
       </div>}
     </div>
   );
-  if (!aoZoom) return tela;
   return (
     <div className="pd-mapa-w">
       {tela}
-      <div className="float row pd-zoom">
+      <div className="float row cv-float zoom-bar tt-zoom">
         <button type="button" className="btn g i" aria-label="Diminuir" title="Diminuir (Ctrl −)" disabled={k <= ZOOM[0]} onClick={() => muda(k - 0.1)}><Icon name="minus" /></button>
-        <button type="button" className="pd-pct" title="Voltar ao tamanho da tela (Ctrl 0)" onClick={() => muda(null)}>{Math.round(k * 100)}%</button>
+        <span className="mono">{Math.round(k * 100)}%</span>
         <button type="button" className="btn g i" aria-label="Aumentar" title="Aumentar (Ctrl +)" disabled={k >= ZOOM[1]} onClick={() => muda(k + 0.1)}><Icon name="plus" /></button>
+        <button type="button" className="btn g i" aria-label="Voltar ao tamanho da tela" title="Voltar ao tamanho da tela (Ctrl 0)" onClick={() => muda(null)}><Icon name="fit" /></button>
       </div>
     </div>
   );
@@ -208,13 +240,14 @@ function DicaDoNo({ ix, t, x, y, larg, alt, nome }: { ix: Indice; t: Traco; x: n
   return <div className="pd-dica" style={{ top: y > alt - 60 ? y - 54 : y + 12, ...(direita ? { right: larg - x - 6 } : { left: x - 6 }) }}><p><b>{de}</b> {verboDoTraco(t)} <b>{para}</b></p><small>{um ? (p ? `${p.arquivo.split('/').pop()}:${p.linha}` : '') : `${t.fios.length} ligações`}</small></div>;
 }
 
-/** O fim do endereço diz mais que o começo: quando falta espaço, o corte é no meio. */
-function Nome({ nome }: { nome: string }) {
+/** O nome vai para duas linhas antes de ser cortado (planta.ts). O fim do endereço diz mais que o começo: o corte, se houver, é no meio. */
+function Nome({ nome, duas }: { nome: string; duas?: [string, string] }) {
+  if (duas) return <span className="pd-nome duas">{duas.map((t, k) => <span key={k}>{t}</span>)}</span>;
   const i = nome.lastIndexOf('/');
   return i > 0 ? <span className="pd-nome"><span>{nome.slice(0, i)}</span><b>{nome.slice(i)}</b></span> : <span className="pd-nome"><span>{nome}</span></span>;
 }
 const DIZ: Record<Marca, string> = { entrou: 'Entrou', saiu: 'Saiu', mudou: 'Mudou' };
-function LinhaDoMapa({ l, estilo, estado, foco, marca, guarda, aoTocar, aoPassar }: { l: Linha; estilo: React.CSSProperties; estado: string; foco: boolean; marca?: Marca; guarda: (el: HTMLElement | null) => void; aoTocar: (l: Linha) => void; aoPassar: (id: string | null) => void }) {
+function LinhaDoMapa({ l, estilo, duas, seco, estado, foco, marca, quem, guarda, aoTocar, aoPassar }: { l: Linha; estilo: React.CSSProperties; duas?: [string, string]; seco?: boolean; estado: string; foco: boolean; marca?: Marca; quem: NaPeca[]; guarda: (el: HTMLElement | null) => void; aoTocar: (l: Linha) => void; aoPassar: (id: string | null) => void }) {
   if (l.k === 'titulo') return <div className="pd-tit" ref={guarda} style={estilo}><span>{l.nome}</span>{!!l.n && <em>{l.n}</em>}</div>;
   const r = l.peca ? rotulo(l.peca) : { nome: l.nome, mono: l.k === 'grupo', metodo: undefined }, p = l.peca;
   const dica = p ? `${TIPO[p.tipo][0].charAt(0).toUpperCase()}${TIPO[p.tipo][0].slice(1)}: ${p.nome}${p.rota && p.tipo === 'tela' ? ` ${p.rota}` : ''}${p.arquivo ? `\n${p.arquivo}:${p.linha ?? 1}` : ''}${p.guarda ? `\nConfere ${p.guarda.jeito === 'login' ? 'o login' : 'uma chave secreta'}` : ''}` : l.k === 'grupo' ? `${l.n} em ${l.nome}` : l.nome;
@@ -223,10 +256,11 @@ function LinhaDoMapa({ l, estilo, estado, foco, marca, guarda, aoTocar, aoPassar
       onPointerEnter={() => aoPassar(l.id)} onFocus={(e) => { if (e.target.matches(':focus-visible')) aoPassar(l.id); }} onBlur={() => aoPassar(null)} onClick={(e) => { e.stopPropagation(); aoTocar(l); }}>
       {l.k === 'grupo' && <Icon name={l.aberto ? 'chev-d' : 'chev-r'} size={11} />}
       {r.metodo && <i className={`pd-met${/^(?:GET|LÊ|CANAL|TODOS)$/.test(r.metodo) ? '' : ' forte'}`}>{r.metodo}</i>}
-      <span className="pd-txt"><Nome nome={r.nome} />{l.nota && <small className={/:\d+$/.test(l.nota) ? 'pd-mono' : ''}>{l.nota}</small>}</span>
+      <span className="pd-txt"><Nome nome={r.nome} duas={duas} />{l.nota && !seco && <small className={/:\d+$/.test(l.nota) ? 'pd-mono' : ''}>{l.nota}</small>}</span>
       {p?.guarda && <Icon name="lock" size={10} className="pd-trava" />}
       {l.k === 'grupo' && <em>{l.n}</em>}
       {marca && <u>{DIZ[marca]}</u>}
+      {quem.length > 0 && <span className="pd-quem" title={quem.map((q) => `${q.vivo ? 'Editando agora' : 'Mexeu aqui'}: ${q.titulo}`).join('\n')}>{quem.slice(0, LOGOS).map((q) => <i key={q.id} className={q.vivo ? 'vivo' : ''}><MotorLogo a={q.agente} size={13} /></i>)}{quem.length > LOGOS && <em>+{quem.length - LOGOS}</em>}</span>}
     </button>
   );
 }

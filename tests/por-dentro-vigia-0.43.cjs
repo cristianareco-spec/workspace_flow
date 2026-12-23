@@ -3,7 +3,7 @@
 // como o Windows avisa: também quando um programa só lê o arquivo, com barra invertida e às vezes sem dizer o nome.
 // Uso: node tests/por-dentro-vigia-0.43.cjs
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { EventEmitter } = require('node:events');
+const { EventEmitter } = require('node:events'), { execFileSync } = require('node:child_process');
 const { criarVigia } = require('../electron/sistema/vigia.cjs');
 
 let n = 0; const erros = [];
@@ -51,6 +51,21 @@ async function deVerdade(jeito, recursivo) {
   v.largar(); p.fim(); q.fim();
 }
 
+/** Um commit não muda arquivo nenhum, mas muda com o que comparar: a lista de commits também tem de andar sozinha. */
+async function commits(jeito, recursivo) {
+  const topo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'vigia-git-'))), web = path.join(topo, 'apps/web'), copia = `${topo}-copia`;
+  const git = (dir, ...a) => execFileSync('git', ['-c', 'user.name=Teste', '-c', 'user.email=teste@exemplo.com', '-c', 'commit.gpgsign=false', ...a], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  fs.mkdirSync(web, { recursive: true }); fs.writeFileSync(path.join(web, 'App.tsx'), 'x'); git(topo, 'init', '-q', '-b', 'main'); git(topo, 'add', '-A'); git(topo, 'commit', '-qm', 'um'); git(topo, 'worktree', 'add', '-q', '-b', 'outra', copia);
+  for (const [base, onde] of [[topo, 'no topo do repositório'], [web, 'numa pasta de dentro'], [copia, 'numa pasta em que o .git é um arquivo']]) {
+    const avisos = [], v = criarVigia({ avisa: (b, k) => avisos.push([b, k]), junta: JUNTA, recursivo }), diz = (t) => `${jeito}, ${onde}: ${t}`;
+    igual(await v.vigiar(base), true, diz('vigia')); await espera(JUNTA * 3);
+    let de = avisos.length; git(base, 'commit', '--allow-empty', '-qm', 'vazio'); certo(await chega(avisos, de), diz('commit novo avisa')); await espera(JUNTA * 3);
+    de = avisos.length; git(base, 'status'); git(base, 'log', '-1'); await espera(250); igual(avisos.length - de, 0, diz('só olhar o git não avisa'));
+    v.largar(base); await espera(40); de = avisos.length; git(base, 'commit', '--allow-empty', '-qm', 'outro'); await espera(250); igual(avisos.length - de, 0, diz('largou: silêncio'));
+  }
+  fs.rmSync(topo, { recursive: true, force: true }); fs.rmSync(copia, { recursive: true, force: true });
+}
+
 /** O sistema de mentira: o teste diz o que aconteceu. */
 function falso({ erra } = {}) {
   const abertos = [];
@@ -61,6 +76,7 @@ function falso({ erra } = {}) {
 (async () => {
   await deVerdade('neste computador');
   await deVerdade('uma pasta por vez', false);
+  await commits('neste computador'); await commits('uma pasta por vez', false);
 
   {
     // o jeito do Windows: um vigia só, que conta tudo da pasta

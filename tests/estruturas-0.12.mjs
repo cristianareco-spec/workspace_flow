@@ -22,7 +22,7 @@ await page.waitForTimeout(300);
 await page.mouse.click(386, 448);
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${out}/00-menu.png` });
-await page.getByRole('menuitem', { name: 'Horta urbana' }).click();
+await page.getByRole('option', { name: /^Horta urbana/ }).click();
 await page.waitForTimeout(600);
 await page.screenshot({ path: `${out}/00-no-quadro.png` });
 await page.getByRole('button', { name: 'Abrir em 3D' }).first().click();

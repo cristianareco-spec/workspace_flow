@@ -55,10 +55,13 @@ function git(base, args, { entrada, cru } = {}) {
 }
 const nomes = (s) => (s ?? '').split('\0').filter(Boolean);
 
-/** Ramo, últimos commits e onde este trabalho começou, para a pessoa escolher com o que comparar. */
+/**
+ * Ramo, últimos commits e onde este trabalho começou, para a pessoa escolher com o que comparar. Só a linha do próprio projeto:
+ * os commits de dentro de um ramo que entrou têm o mesmo código que a junção, e comparar com eles diria que nada mudou.
+ */
 async function historia(base) {
   if ((await git(base, ['rev-parse', '--is-inside-work-tree']))?.trim() !== 'true') return null;
-  const [ramo, log, cabeca, padrao] = await Promise.all([git(base, ['symbolic-ref', '--quiet', '--short', 'HEAD']), git(base, ['log', '-12', '--pretty=format:%H%x09%ct%x09%s']), git(base, ['rev-parse', '--verify', '--quiet', 'HEAD']), git(base, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])]);
+  const [ramo, log, cabeca, padrao] = await Promise.all([git(base, ['symbolic-ref', '--quiet', '--short', 'HEAD']), git(base, ['log', '-12', '--first-parent', '--pretty=format:%H%x09%ct%x09%s']), git(base, ['rev-parse', '--verify', '--quiet', 'HEAD']), git(base, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])]);
   const commits = (log ?? '').split('\n').filter(Boolean).map((l) => { const [sha, t, ...r] = l.split('\t'); return { sha, quando: +t * 1000, titulo: r.join('\t').slice(0, 120) }; });
   let origem = null;
   for (const r of commits.length ? [padrao?.trim(), 'origin/main', 'origin/master', 'main', 'master', 'develop'] : []) {

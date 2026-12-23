@@ -4,7 +4,7 @@
  * A pessoa descreve a tarefa, acompanha, responde às permissões e junta o que aprovar.
  * O trabalho acontece em electron/frota.cjs; aqui só se mostra e se decide.
  */
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { PageHeader, Shell } from '../components/Shell';
@@ -17,6 +17,7 @@ import { useQuieto } from '../components/useQuieto';
 import { LINK_DOWNLOAD } from '../components/Compartilhar';
 import { contar, porColuna, type ColunaId } from '../data/frota';
 import { useFrotaIA } from '../data/frotaIA';
+import { escreverOlhar, lerOlhar, type Olhar } from '../data/frotaPorDentro';
 import { frotaReal, useAgora, useFrota, useModoFrota, useProjetosFrota, verFrota } from '../data/frotaStore';
 import { comPlano, temAcesso } from '../data/planos';
 import { deveAbrirPreparo } from '../data/preparo';
@@ -47,8 +48,8 @@ export default function Frota() {
   const propostas = useFrotaIA((s) => s.propostas), { limpar, dispensar } = useFrotaIA.getState();
   const aberta = lista.find((t) => t.id === params.get('tarefa'));
   const abrir = useCallback((id: string | null, arquivo?: string) => setParams(id ? { tarefa: id, ...(arquivo ? { arquivo } : {}) } : {}, { replace: true }), [setParams]);
-  // no Workspace, por dentro de uma tarefa ou de um projeto (o botão voltar do sistema também volta)
-  const irPara = useCallback((dentro: string) => setParams(dentro ? { dentro } : {}), [setParams]);
+  // no Workspace, por dentro de uma tarefa ou de um projeto (o botão voltar do sistema também volta). `olhar`: o que se vê do projeto
+  const irPara = useCallback((dentro: string, olhar: Olhar = {}, troca = false) => setParams(dentro ? { dentro, ...escreverOlhar(olhar) } : {}, { replace: troca }), [setParams]), olhar = useMemo(() => lerOlhar(params), [params]);
   const esquecer = useCallback(() => setParams((p) => { p.delete('tarefa'); p.delete('arquivo'); return p; }, { replace: true }), [setParams]);
   const criar = useCallback((r?: Rascunho) => comPlano('dev', () => setNova(r ?? { root: '', pedido: '' })), []);
   // "Agente solto", Jeitos de trabalhar e outros atalhos chegam pelo endereço, com a tela já aberta ou não
@@ -84,7 +85,7 @@ export default function Frota() {
           {LINK_DOWNLOAD && <a className="btn sm" href={LINK_DOWNLOAD} target="_blank" rel="noreferrer"><Icon name="download" size={13} />Baixar o app</a>}
         </div>}
         {!lida ? <Carregando texto="Abrindo a frota" /> : teia ? (
-          <Suspense fallback={<div className="fr-vazio"><CarregandoTrama /></div>}><Workspace lista={lista} agora={agora} aberta={aberta?.id ?? ''} arquivo={params.get('arquivo') ?? ''} dentro={params.get('dentro') ?? ''} irPara={irPara} esquecer={esquecer} nova={criar} /></Suspense>
+          <Suspense fallback={<div className="fr-vazio"><CarregandoTrama /></div>}><Workspace lista={lista} agora={agora} aberta={aberta?.id ?? ''} arquivo={params.get('arquivo') ?? ''} dentro={params.get('dentro') ?? ''} olhar={olhar} irPara={irPara} esquecer={esquecer} nova={criar} /></Suspense>
         ) : lista.length === 0 && propostas.length === 0 ? (
           <div className="fr-vazio"><Estado tipo="vazio" titulo={projetos.length === 1 ? `${projetos[0][1]} está pronto.` : projetos.length ? `${projetos.length} projetos prontos.` : 'Nenhuma tarefa ainda.'} texto="Descreva o que você quer no projeto. Dá para ter vários agentes trabalhando ao mesmo tempo, sem um atrapalhar o outro." acao={<div className="fr-botoes">{projetos.length > 0 && <button className="btn" onClick={() => verFrota('workspace')}><Icon name="share" size={14} />Ver no Workspace</button>}{!projetos.length && <button className="btn" onClick={() => abrirPreparo('comecar')}><Icon name="folder" size={14} />Trazer um projeto</button>}<button className="btn" onClick={() => navigate('/ajuda#jeito-primeira-tarefa')}><Icon name="route" size={14} />Como começar</button><button className="btn p" onClick={() => criar()}><Icon name="plus" size={14} />Criar a primeira tarefa</button></div>} /></div>
         ) : (<>

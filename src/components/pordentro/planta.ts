@@ -10,7 +10,7 @@ import { rotulo, type Linha, type Mapa, type Traco } from '../../data/porDentro.
 
 /** Largura de um texto, em px: a tela mede de verdade, o teste estima. */
 export type Medida = (texto: string, mono: boolean, /** Letra menor: os momentos de uma tela. */ leve?: boolean) => number;
-export type Posto = { l: Linha; col: number; /** Topo da linha dentro da coluna. */ y: number; h: number };
+export type Posto = { l: Linha; col: number; /** Topo da linha dentro da coluna. */ y: number; h: number; /** O nome em duas linhas: não coube em uma. */ nome?: [string, string]; /** Sem o arquivo embaixo: não coube, e a ficha e a dica já dizem. */ seco?: boolean };
 export type Coluna = { x: number; w: number; alt: number };
 type Lado = 'e' | 'd';
 type Pino = { lado: Lado; /** O fio sai daqui (um pouco acima do meio da linha) ou chega aqui (um pouco abaixo). */ sai: boolean; linha?: string; /** Passa pela faixa de cima, sem parar na coluna do meio. */ faixa?: number };
@@ -19,23 +19,46 @@ export type Rede = { id: string; x: number; dono: Pino; outros: Pino[] };
 export type Canal = { x0: number; x1: number; redes: Rede[]; /** Distância entre as raias. */ raia?: number };
 type Salto = { canal: number; rede: Rede; de: Pino; para: Pino };
 export type Rota = { t: Traco; saltos: Salto[]; /** Onde fica o nó: em que salto e em que ponta dele. */ no: { salto: number; ponta: 'de' | 'para' } };
-export type Planta = { larg: number; alt: number; /** Folga acima de tudo: mapa curto fica no meio da área. */ cima: number; /** Onde começam as colunas: abaixo da folga e da faixa dos fios que vão da tela direto ao dado. */ topo: number; /** Distância entre os fios da faixa. */ passo: number; colunas: Coluna[]; postos: Map<string, Posto>; canais: Canal[]; rotas: Rota[]; /** Quanto dá para rolar. */ rola: number };
+export type Planta = { /** Largura da folha. Passa da área quando os nomes não cabem nem em duas linhas: aí o mapa anda para o lado. */ larg: number; alt: number; /** Folga acima de tudo: mapa curto fica no meio da área. */ cima: number; /** Onde começam as colunas: abaixo da folga e da faixa dos fios que vão da tela direto ao dado. */ topo: number; /** Distância entre os fios da faixa. */ passo: number; colunas: Coluna[]; postos: Map<string, Posto>; canais: Canal[]; rotas: Rota[]; /** Quanto dá para rolar. */ rola: number };
 
 export const LINHA = 26, TITULO = 32, CENA = 24;
 /** Quem sai fica um pouco acima do meio da linha; quem chega, um pouco abaixo. Assim ida e volta nunca se cobrem. */
 const DESVIO = 2.5;
-const MARGEM = 8, VAO = [38, 260] as const, COL = [92, 340] as const, RAIA = 14, APERTADO = 6, FOLGA = 8;
+const MARGEM = 8, MENOR = 30, VAO = [38, 260] as const, COL = [92, 340] as const, RAIA = 14, APERTADO = 6, FOLGA = 8;
 const entre = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
+/** O nome como ele aparece, e com que letra. */
+const escrito = (l: Linha): { nome: string; mono: boolean; metodo?: string } => (l.k === 'cena' ? { nome: l.nome, mono: false } : l.k !== 'grupo' && l.peca ? rotulo(l.peca) : { nome: l.nome, mono: true });
+/** O que a linha gasta de largura além do nome: as margens, o método da API e o cadeado. */
+export function fora(l: Linha): number {
+  if (l.k !== 'peca') return l.k === 'cena' ? 34 : l.k === 'grupo' ? 58 : 44;
+  const m = escrito(l).metodo;
+  return (m ? m.length * 6 + 14 : 0) + (l.peca?.guarda ? 16 : 0) + (l.dentro ? 34 : 20);
+}
 /** Quanto a linha pede de largura. */
 export function pede(l: Linha, mede: Medida): number {
-  if (l.k === 'titulo') return mede(l.nome, false) + 44;
-  if (l.k === 'cena') return mede(l.nome, false, true) + 34;
-  if (l.k === 'grupo') return mede(l.nome, true) + 58;
-  const r = l.peca ? rotulo(l.peca) : { nome: l.nome, mono: true, metodo: undefined };
-  return Math.max(mede(r.nome, r.mono) + (r.metodo ? r.metodo.length * 6 + 14 : 0) + (l.peca?.guarda ? 16 : 0), l.nota ? mede(l.nota, false) : 0) + (l.dentro ? 34 : 20);
+  if (l.k === 'titulo') return mede(l.nome, false) + fora(l);
+  const r = escrito(l);
+  return Math.max(mede(r.nome, r.mono, l.k === 'cena'), l.nota ? mede(l.nota, false) : 0) + fora(l);
 }
-export const altura = (l: Linha) => (l.k === 'titulo' ? TITULO : l.k === 'cena' ? CENA : l.nota ? 40 : LINHA);
+/** Os lugares em que um nome pode virar duas linhas: antes de uma barra ou num espaço; depois, onde uma palavra começa. */
+function cortes(nome: string): [string, string][][] {
+  const em = (re: RegExp) => [...nome.matchAll(re)].filter((m) => m.index > 0).map((m): [string, string] => [nome.slice(0, m.index).trimEnd(), nome.slice(m.index).trimStart()]);
+  return [em(/\/|\s(?=\S)/g), em(/(?<=[\p{Ll}\d])\p{Lu}|(?<=[_.:-])[^_.:-]/gu)];
+}
+/** O nome em duas linhas. A primeira leva o que couber; se nada couber, o corte mais parelho. Nome sem onde cortar: `undefined`. */
+export function quebra(nome: string, larg: (t: string) => number, tem: number): [string, string] | undefined {
+  const l = cortes(nome); for (const c of l) { const cabe = c.filter((p) => larg(p[0]) <= tem && larg(p[1]) <= tem); if (cabe.length) return cabe[cabe.length - 1]; }
+  const pior = (p: [string, string]) => Math.max(larg(p[0]), larg(p[1]));
+  return l.flat().sort((a, b) => pior(a) - pior(b))[0];
+}
+/** O mínimo que a linha aceita sem cortar o nome: em duas linhas, e sem o arquivo embaixo. */
+function aperta(l: Linha, mede: Medida): number {
+  if (l.k === 'titulo') return mede(l.nome, false, true) + 36;
+  const r = escrito(l), larg = (t: string) => mede(t, r.mono, l.k === 'cena'), inteiro = larg(r.nome), q = quebra(r.nome, larg, 0);
+  return Math.min(inteiro, q ? Math.max(larg(q[0]), larg(q[1])) : inteiro) + fora(l);
+}
+const altura = (l: Linha, p?: Pick<Posto, 'nome' | 'seco'>) => (l.k === 'titulo' ? TITULO : p?.nome ? (l.k === 'cena' ? 38 : 40) : l.k === 'cena' ? CENA : l.nota && !p?.seco ? 40 : LINHA);
 
 /**
  * Quem ganha raia: o menor conjunto de pontas que atende todas as ligações (teorema de König). `s|` é quem sai, `d|` é quem chega.
@@ -54,8 +77,8 @@ export function cobre(l: readonly (readonly [string, string])[]): Set<string> {
 const donoDe = (s: string, d: string, tem: Set<string>, grau: Map<string, number>) => (!tem.has(d) ? 's' : !tem.has(s) ? 'd' : (grau.get(d) ?? 0) > (grau.get(s) ?? 0) ? 'd' : 's');
 const graus = (l: readonly (readonly [string, string])[]) => { const g = new Map<string, number>(); for (const p of l) for (const x of p) g.set(x, (g.get(x) ?? 0) + 1); return g; };
 
-/** `mais`: largura a mais que uma linha pede (o selo de entrou ou saiu). */
-export function planta(m: Mapa, larg: number, alt: number, mede: Medida, mais: (l: Linha) => number = () => 0): Planta {
+/** `area`: a largura que a tela tem. `mais`: largura a mais que uma linha pede (o selo de entrou ou saiu). */
+export function planta(m: Mapa, area: number, alt: number, mede: Medida, mais: (l: Linha) => number = () => 0): Planta {
   const n = m.colunas.length, postos = new Map<string, Posto>(), colunas: Coluna[] = [], vaos = Math.max(1, n - 1);
   m.colunas.forEach((c, col) => { let y = 0; for (const l of c) { const h = altura(l); postos.set(l.id, { l, col, y, h }); y += h; } colunas.push({ x: 0, w: 0, alt: y + 12 }); });
 
@@ -87,9 +110,26 @@ export function planta(m: Mapa, larg: number, alt: number, mede: Medida, mais: (
 
   /* ---------- larguras ---------- */
   // Primeiro os nomes, depois os fios: o vão tem o tamanho do que passa por ele, e só o nome mais comprido cede espaço.
-  const w = m.colunas.map((c) => entre(Math.ceil(Math.max(0, ...c.map((l) => pede(l, mede) + mais(l)))), ...COL)), soma = () => w.reduce((a, b) => a + b, 0);
-  const quer = redes.map((r) => entre(r.size * RAIA + 24, ...VAO)), minimo = redes.map((r) => entre(r.size * APERTADO + 20, VAO[0], 150)), base = minimo.reduce((a, b) => a + b, 0), cabe = larg - 2 * MARGEM - base;
-  if (soma() > cabe) { let teto = Math.max(...w); while (teto > COL[0] && w.reduce((a, b) => a + Math.min(b, teto), 0) > cabe) teto--; w.forEach((x, i) => { w[i] = Math.min(x, teto); }); }
+  const coluna = (f: (l: Linha, mede: Medida) => number) => m.colunas.map((c) => entre(Math.ceil(Math.max(0, ...c.map((l) => f(l, mede) + mais(l)))), ...COL)), w = coluna(pede), soma = (l = w) => l.reduce((a, b) => a + b, 0);
+  const quer = redes.map((r) => entre(r.size * RAIA + 24, ...VAO)), minimo = redes.map((r) => entre(r.size * APERTADO + 20, MENOR, 150)), base = minimo.reduce((a, b) => a + b, 0); let larg = area, cabe = larg - 2 * MARGEM - base;
+  if (soma() > cabe) {
+    // Falta espaço: o arquivo embaixo do nome sai e o nome vai para duas linhas. Se nem assim couber, a folha cresce para o lado, e nome nenhum é cortado.
+    const piso = coluna(aperta).map((x, i) => Math.min(x, w[i])), com = (teto: number) => w.map((x, i) => Math.max(piso[i], Math.min(x, teto))), falta = soma(piso) - cabe;
+    if (falta > 0) { larg += falta; cabe += falta; }
+    let teto = Math.max(...w); while (teto > COL[0] && soma(com(teto)) > cabe) teto--;
+    com(teto).forEach((x, i) => { w[i] = x; });
+  }
+  m.colunas.forEach((c, col) => {
+    // Um arquivo que não cabe sai da coluna inteira, para ela continuar igual de cima a baixo.
+    const seca = c.some((l) => l.nota && mede(l.nota, false) + fora(l) + mais(l) > w[col] + 0.5); let y = 0;
+    for (const l of c) {
+      const p = postos.get(l.id)!, r = escrito(l), larg = (t: string) => mede(t, r.mono, l.k === 'cena'), tem = w[col] - fora(l) - mais(l);
+      if (l.k !== 'titulo' && larg(r.nome) > tem + 0.5) p.nome = quebra(r.nome, larg, tem);
+      if (l.nota && (seca || p.nome)) p.seco = true;
+      p.y = y; p.h = altura(l, p); y += p.h;
+    }
+    colunas[col].alt = y + 12;
+  });
   const livre = Math.max(24 * vaos, larg - 2 * MARGEM - soma()), sobra = quer.reduce((a, b, i) => a + b - minimo[i], 0);
   const vao = minimo.map((x, i) => (livre <= base ? (x * livre) / base : x + (sobra ? ((quer[i] - x) * Math.min(sobra, livre - base)) / sobra : 0)));
   // Sobrou espaço: os vãos respiram juntos, até um limite; o resto fica dos lados.
