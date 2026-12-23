@@ -86,9 +86,12 @@ function linha(d, powershell) {
 }
 
 /** A porta está livre neste computador? (false = já tem algo rodando nela) */
-function portaLivre(porta) {
+async function portaLivre(porta) {
+  if (!porta) return true;
+  // Quem roda em "localhost" pode atender só no ::1 (é o comum no Windows), ou em todos os endereços. Nos dois casos
+  // escutar no 127.0.0.1 pode dar certo com a porta ocupada: por isso primeiro tenta entrar nela.
+  if (await portaAberta(porta)) return false;
   return new Promise((res) => {
-    if (!porta) return res(true);
     const srv = require('node:net').createServer();
     srv.once('error', () => res(false));
     srv.once('listening', () => srv.close(() => res(true)));

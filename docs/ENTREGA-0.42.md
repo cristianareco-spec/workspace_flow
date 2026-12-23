@@ -32,12 +32,12 @@ Este arquivo conta o que entrou, onde ficou, como foi provado e o que ainda é l
 | Teste | O que confere | Resultado |
 |---|---|---|
 | `tests/telas-dados-0.42.mjs 60` | As regras que acham a linha e escrevem no código, com 60 rodadas de casos sorteados | 234 conferências, tudo certo |
-| `tests/telas-revisao-0.42.mjs` | O que a revisão independente achou: quem manda gravar, o que vira código, aviso torto, conferir depois de gravar, desfazer o salvo, arquivo que muda por baixo | 65 conferências, tudo certo |
+| `tests/telas-revisao-0.42.mjs` | O que a revisão independente achou: quem manda gravar, o que vira código, aviso torto, conferir depois de gravar, desfazer o salvo, arquivo que muda por baixo, e a porta que já tem dono | 68 conferências, tudo certo |
 | `tests/telas-pagina-0.42.mjs` | O que roda dentro da página: escolher, esticar, escrever, teclado | 55 conferências, tudo certo |
-| `tests/telas-tela-0.42.mjs` | A janela inteira na versão web, em 1024×640, 1280×720, 1440×900 e 1920×1080, com todos os ajustes do painel | 86 conferências, tudo certo |
+| `tests/telas-tela-0.42.mjs` | A janela inteira na versão web, em 1024×640, 1280×720, 1440×900 e 1920×1080, com todos os ajustes do painel e as cores do projeto vindo primeiro | 87 conferências, tudo certo |
 | `tests/telas-projetos-0.42.mjs react html` | Do clique até o arquivo gravado, em projetos montados na hora. Inclui um projeto que para de montar | 51 conferências, tudo certo |
 | O mesmo teste com quatro projetos de verdade | React 19 com Tailwind 4, React 18 com Tailwind 3, Next 16 e HTML simples | 155 conferências, tudo certo |
-| `tests/telas-app-0.42.mjs` | O aplicativo de verdade: rodar o projeto, mexer, salvar, desfazer, soltar o código, pedir à IA, abrir a cópia de um agente, página que imita o editor e página de fora | 61 conferências, tudo certo |
+| `tests/telas-app-0.42.mjs` | O aplicativo de verdade: rodar o projeto, mexer, salvar, desfazer, soltar o código, pedir à IA, abrir a cópia de um agente, página que imita o editor, página de fora e outro projeto na mesma porta | 62 conferências, tudo certo |
 
 Além disso, os testes da Frota, do projeto por dentro, do Projeto de casa e das outras telas rodaram de novo com a versão junta,
 sem nenhum erro.
@@ -46,6 +46,10 @@ Dois defeitos apareceram na primeira conferência e foram consertados, cada um c
 
 - **Letras perdidas.** Quem dava dois cliques num texto e já saía digitando perdia as primeiras letras. Agora elas esperam e entram.
 - **Borda nova não entrava.** Num botão sem borda, aumentar a grossura não fazia nada. Agora a borda nasce lisa e aparece.
+
+Um terceiro apareceu só no Windows de verdade, na primeira vez que o teste do aplicativo rodou lá:
+
+- **Porta ocupada que parecia livre.** No Windows, o servidor de um projeto costuma atender só no endereço novo do computador (`::1`). O trama conferia a porta pelo endereço antigo (`127.0.0.1`), achava que estava livre e dizia "O projeto está parado" com outro projeto no ar. Agora ele tenta entrar na porta pelos dois endereços antes de dizer que está livre (`portaLivre` em `electron/rodar.cjs`). O aviso de porta ocupada do botão Rodar dos cards usa a mesma regra e melhora junto.
 
 ## 3. A revisão independente
 

@@ -126,6 +126,17 @@ eq([dentroDa('/p/loja', '/p/loja/src/App.tsx'), dentroDa('/p/loja', '/p/loja/../
   fs.rmSync(raiz, { recursive: true, force: true });
 }
 
+/* ---------- a porta do projeto já tem dono? ---------- */
+// No Windows, quem roda em "localhost" costuma atender só no ::1. Escutar no 127.0.0.1 dá certo com a porta ocupada:
+// por isso a regra também tenta entrar na porta, pelos dois endereços deste computador.
+{ const net = await import('node:net'), { portaLivre } = createRequire(import.meta.url)('../electron/rodar.cjs');
+  const sobe = (em) => new Promise((r) => { const s = net.createServer(); s.once('error', () => r(null)); s.listen(0, em, () => r(s)); }), desce = (s) => new Promise((r) => s.close(r));
+  const escuta = (porta, em) => new Promise((r) => { const s = net.createServer(); s.once('error', () => r(false)); s.listen(porta, em, () => s.close(() => r(true))); });
+  const a = await sobe('127.0.0.1'), pa = a.address().port; eq(await portaLivre(pa), false, 'porta com alguém no 127.0.0.1: ocupada'); await desce(a); eq(await portaLivre(pa), true, 'porta sem ninguém: livre'); eq(await portaLivre(0), true, 'projeto sem porta: nada a conferir');
+  const b = await sobe('::1');
+  if (b) { const pb = b.address().port, cabe = await escuta(pb, '127.0.0.1'); eq(await portaLivre(pb), false, `porta com alguém só no ::1: ocupada${cabe ? ' (e escutar no 127.0.0.1 dava certo)' : ''}`); await desce(b); eq(await portaLivre(pb), true, 'e livre de novo quando ele sai'); }
+  else console.log('  (este computador não tem o endereço ::1: conferência pulada)'); }
+
 /* ---------- o teclado que o trama vê dentro da página ---------- */
 { const { atalhoDeTelas: at } = createRequire(import.meta.url)('../electron/browser.cjs'), k = (key, m = {}) => ({ type: 'keyDown', key, control: true, ...m });
   eq([at(k('s')), at(k('S')), at(k('z')), at(k('Z', { shift: true })), at(k('y')), at(k('s', { control: false, meta: true }))], ['salvar', 'salvar', 'desfazer', 'refazer', 'refazer', 'salvar'], 'Ctrl+S, Ctrl+Z, Ctrl+Shift+Z e Ctrl+Y (ou Cmd) são os atalhos');

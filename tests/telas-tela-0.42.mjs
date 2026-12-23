@@ -99,6 +99,8 @@ for (const [w, h, escuro] of [[1024, 640, false], [1280, 720, true], [1440, 900,
   await muda('Medidas: a largura cresce', () => bt('Aumentar: Largura').click(), b('width'), (v, a) => px(v) > px(a));
   await muda('Medidas: o espaço por fora entra nos quatro lados', () => bt('Aumentar: Espaço por fora').click(), async () => [await css('.botao', 'marginTop'), await css('.botao', 'marginLeft')].join(), (v) => v === '4px,4px');
   await aba('Cores');
+  // as cores do projeto vêm primeiro: as bolinhas oferecidas são cores que a própria página usa
+  { const usadas = await f.locator('body').evaluate(() => window.__telas.tema().cores.map(([c]) => c.slice(0, 7).toLowerCase())), vistas = await grupo('Cor do fundo').locator('.tp-cor').evaluateAll((l) => l.map((x) => (x.getAttribute('title') ?? '').trim().split(/\s+/).pop().slice(0, 7).toLowerCase())); ok(vistas.length >= 3 && vistas.every((c) => usadas.includes(c)), 'Cores: as bolinhas oferecidas primeiro são as cores que o projeto já usa', { vistas, usadas: usadas.slice(0, 8) }); }
   await muda('Cores: a transparência', () => bt('Diminuir: Opacidade').click(), b('opacity'), (v) => v === '0.95');
   await muda('Cores: a cor da letra, pela bolinha', () => grupo('Cor da letra').locator('.tp-cor:not(.on)').first().click(), b('color'), (v, a) => v !== a);
   await muda('Cores: o fundo, pelo código da cor', async () => { await bt('Mais cores: Cor do fundo').click(); const i = tp.getByRole('textbox', { name: 'Cor do fundo: código da cor' }); await i.click(); await i.fill('#112233'); await p.keyboard.press('Enter'); }, b('backgroundColor'), (v) => v === 'rgb(17, 34, 51)');
