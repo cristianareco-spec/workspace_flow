@@ -1,0 +1,35 @@
+name: Frota no Windows
+
+# Roda o motor da Frota num Windows de verdade: cópias com Git, terminais, permissões, recados e "Juntar ao projeto".
+# Os agentes são de teste (tests/apoio), então nenhuma conta é usada. Não monta instalador e não publica nada.
+# Só roda quando o motor ou os testes dele mudam.
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'electron/frota*.cjs'
+      - 'electron/caminhos.cjs'
+      - 'electron/terminal.cjs'
+      - 'electron/preparo.cjs'
+      - 'tests/frota-*.cjs'
+      - 'tests/apoio/**'
+      - '.github/workflows/frota-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  motor:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tests/windows-abrir-0.41.cjs
+      - run: node tests/frota-agentes-dados-0.41.cjs
+      - run: node tests/apoio/motor-todos.cjs

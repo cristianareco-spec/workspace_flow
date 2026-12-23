@@ -102,7 +102,7 @@ Prova: `tests/frota-varios-app-0.41.mjs`, `frota-motor-0.41.cjs`, `frota-convers
 | Entrar na sua conta do Google pelo trama | Ajustes → Contas conectadas. Se o Google recusar, aparece o botão que abre no navegador do computador. |
 | WhatsApp, Slack e Notion com as suas contas | Conversas e Integrações, na barra lateral |
 | Cada agente com a sua assinatura | Frota → Preparar os agentes, e depois uma tarefa pequena com cada um |
-| O instalador no Windows | Só existe depois de publicar a versão |
+| O instalador no Windows, antes de publicar | Cada envio a este ramo já monta um, e confere que o app abre. No GitHub: Actions → App Windows → a execução mais recente → Artifacts → Trama-instalador-windows. |
 | Agente instalado pelo npm, no Windows | Frota → Preparar os agentes: ele aparece na lista, e "Entrar" abre o terminal dele |
 | Os personagens num computador com placa de vídeo | Abrir Novelos e rolar a página |
 | Atualizar um agente de verdade | Quando sair uma versão nova, o cartão aparece na Frota: clicar em "Atualizar" |
@@ -138,4 +138,4 @@ Prova: `tests/frota-revisao-0.41.cjs`, `frota-olhar-0.41.cjs`, `frota-juntar-0.4
 | A cópia pode ficar no computador depois de juntar (Yarn, Prisma, Cypress e Rails deixam arquivos nela) | Abrir a tarefa: "A cópia ficou no computador" mostra o que existe só nela. Depois, "Tirar do quadro" pergunta antes de apagar. |
 | Num arquivo antigo do Windows, sem UTF-8, o agente pode trocar os acentos | Conferir as mudanças antes de juntar |
 | O trama só conta os ajudantes que seguem no fundo quando o agente é o Claude Code. No Codex, no Cursor e no Copilot isso não foi conferido | Antes de juntar, olhar na aba Terminal da tarefa se ainda há algo rodando |
-| Nada disto foi testado em Windows ou Mac de verdade, nem com contas de verdade | Ver a parte 3 |
+| No Windows de verdade, só foi conferido que o instalador monta e o app abre. A Frota não foi testada lá, nem no Mac, nem com contas de verdade | Ver a parte 3 |

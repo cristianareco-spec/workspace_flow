@@ -27,7 +27,7 @@ function motor(extra = {}, DATA = path.join(T, `dados ${++seq}`), opcoes = {}) {
   const m = { DATA, sim: true, perguntas: [], log: path.join(T, `log-${++seq}`), mudancas: 0, ambientes: [], terminais: {}, naoMorre: false };
   fs.writeFileSync(m.log, '');
   m.f = criarFrota({
-    DATA, win: false, achar: (a) => (m.sem === a ? null : process.execPath),
+    DATA, win: process.platform === 'win32', achar: (a) => (m.sem === a ? null : process.execPath),
     env: () => ({ ...process.env, HOME: T, GIT_CONFIG_NOSYSTEM: '1', LOG_AGENTE: m.log, ...extra }),
     confirmar: async (p) => { m.perguntas.push(p); await dorme(0); return m.sim; }, aoMudar: (l) => { m.mudancas++; m.ultima = l; },
     abrir: (chave, o) => { m.ambientes.push(o.env); const p = m.terminais[chave.slice(6)] = pty.spawn(o.file, [FALSO, ...o.args], { cwd: o.cwd, env: o.env, cols: 100, rows: 30 }); p.onData(o.aoTexto); p.onExit((e) => o.aoSair(e.exitCode)); return { write: (d) => p.write(d), kill: () => { if (!m.naoMorre) p.kill(); } }; },
