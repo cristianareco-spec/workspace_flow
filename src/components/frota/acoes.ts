@@ -1,5 +1,5 @@
 /** Ações da frota com o aviso certo na voz do trama. Cada uma devolve true quando deu certo. */
-import { desktop, type AgenteFrota, type TarefaFrota } from '../../platform';
+import { desktop, type AgenteFrota, type RespostaFrota, type TarefaFrota } from '../../platform';
 import { notify, notifyErro } from '../Notice';
 import { porSalvarEm } from '../../data/porSalvar';
 import { NOME_FROTA } from '../../data/agentesFrota';
@@ -10,7 +10,7 @@ import { quemFazAgora, usouAgente } from '../../data/quemFaz';
 const f = () => { const x = desktop?.frota; if (!x) throw new Error('Os agentes rodam no app para computador.'); return x; };
 async function tentar(acao: string, fn: () => Promise<unknown>) { try { return (await fn()) !== false; } catch (e) { notifyErro(e, acao); return false; } }
 
-export const responder = (t: TarefaFrota, r: 'sim' | 'nao' | 'sempre') => tentar('responder', () => f().responder(t.id, t.permissao?.id ?? '', r));
+export const responder = (t: TarefaFrota, r: RespostaFrota) => tentar('responder', () => f().responder(t.id, t.permissao?.id ?? '', r));
 export const mandar = (t: TarefaFrota, texto: string) => tentar('mandar o recado', async () => { await f().mandar(t.id, texto); notify('Recado entregue ao agente.'); });
 export const continuar = (t: TarefaFrota) => tentar('continuar', () => f().continuar(t.id));
 /** Outro agente continua a mesma tarefa, na mesma cópia. `texto`: o que a pessoa quer dizer a ele, se quiser. */

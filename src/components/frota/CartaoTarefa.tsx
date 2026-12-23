@@ -1,7 +1,7 @@
 /** Um cartão do quadro da frota: quem faz, em que pé está e, se precisar da pessoa, a decisão ali mesmo. */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
-import type { TarefaFrota } from '../../platform';
+import type { RespostaFrota, TarefaFrota } from '../../platform';
 import { NOME_FROTA } from '../../data/agentesFrota';
 import { situacao, tempoCurto, type Situacao } from '../../data/frota';
 import { useOutroPronto } from '../../data/quemFaz';
@@ -40,7 +40,7 @@ function Pedido({ t, p }: { t: TarefaFrota; p: NonNullable<TarefaFrota['permissa
   // altura zero é caixa escondida: ninguém leu nada; quando ela aparece ou muda de tamanho, confere de novo
   const visto = () => { const c = caixa.current; if (c?.clientHeight && c.scrollTop + c.clientHeight >= c.scrollHeight - 6) setLido(true); };
   useLayoutEffect(() => { visto(); const o = new ResizeObserver(visto); if (caixa.current) o.observe(caixa.current); return () => o.disconnect(); }, []);
-  const ir = (r: 'sim' | 'nao' | 'sempre') => async (e: React.MouseEvent) => { if (!vale(e)) return; setIndo(true); await responder(t, r); setIndo(false); };
+  const ir = (r: RespostaFrota) => async (e: React.MouseEvent) => { if (!vale(e)) return; setIndo(true); await responder(t, r); setIndo(false); };
   return (
     <div className={`fr-perm${p.perigo ? ' perigo' : ''}`} onClick={(e) => e.stopPropagation()}>
       <code className="nowheel nodrag nopan" tabIndex={-1} ref={caixa} onScroll={visto}>{p.texto}</code>
@@ -52,6 +52,7 @@ function Pedido({ t, p }: { t: TarefaFrota; p: NonNullable<TarefaFrota['permissa
         <button className={`btn sm${p.perigo ? '' : ' p'}`} disabled={trava || p.cortado || !lido} onClick={ir('sim')}>Permitir</button>
         <button className="btn sm" disabled={trava} onClick={ir('nao')}>Negar</button>
         {p.sempre && <button className="btn sm g fr-sempre" disabled={trava || !lido} onClick={ir('sempre')} title="Libera este mesmo comando até o fim da tarefa">Sempre nesta tarefa</button>}
+        {p.sempre && <button className="btn sm g fr-sempre" disabled={trava || !lido} onClick={ir('projeto')} title="Libera este mesmo comando nas próximas tarefas deste projeto também">Sempre neste projeto</button>}
       </div>
     </div>
   );

@@ -15,7 +15,9 @@ export const PRONTO_DEV: GrupoDev[] = [
     { icone: 'chave', texto: 'As suas assinaturas', nota: 'Cinco agentes, cada um na conta dele.', guia: 'varias-assinaturas' },
     { icone: 'pacote', texto: 'Uma cópia para cada tarefa', nota: 'Um não mexe no trabalho do outro.', guia: 'frota' },
     { icone: 'cadeado', texto: 'Só entra o que você aprova', nota: 'Comando perigoso também pergunta.', guia: 'frota', destaque: true },
+    { icone: 'cadeado-aberto', texto: 'Permissão do seu jeito', nota: 'Cada projeto lembra o que você deixa.', guia: 'permissao-projeto' },
     { icone: 'rede', texto: 'A teia ao vivo', nota: 'Quem mexe em qual arquivo, na hora.', guia: 'frota-workspace', destaque: true },
+    { icone: 'recibo', texto: 'Conversa que não se perde', nota: 'Em balões, mesmo fechando o app.', guia: 'conversa-tarefa' },
     { icone: 'auditoria', texto: 'Conversas dos agentes', nota: 'O que cada um fez neste computador.', guia: 'sessoes-agentes' },
   ] },
   { id: 'codigo', nome: 'O código na sua mão', tom: 'codigo', icone: 'doc', itens: [
@@ -40,10 +42,8 @@ export const PRONTO_DEV: GrupoDev[] = [
 export const EM_CONSTRUCAO: ItemDev[] = [
   { icone: 'automacao', texto: 'Conserto automático', nota: 'Falhou no teste, o agente arruma.' },
   { icone: 'rede', texto: 'Um chefe para a equipe', nota: 'Um divide o trabalho, outro revisa.' },
-  { icone: 'cadeado-aberto', texto: 'Aprovar vendo a tela', nota: 'O antes e o depois, lado a lado.' },
-  { icone: 'cadeado', texto: 'Permissão do seu jeito', nota: 'Cada projeto lembra o que você deixa.' },
+  { icone: 'cadeado', texto: 'Aprovar vendo a tela', nota: 'O antes e o depois, lado a lado.' },
   { icone: 'pacote', texto: 'Agentes em dia', nota: 'Aviso de versão nova e um botão.' },
-  { icone: 'recibo', texto: 'Conversa que não se perde', nota: 'Em balões, mesmo fechando o app.' },
 ];
 
 export const DESTAQUES_DEV = PRONTO_DEV.flatMap((g) => g.itens).filter((i) => i.destaque);

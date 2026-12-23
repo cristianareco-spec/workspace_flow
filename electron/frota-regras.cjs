@@ -184,6 +184,13 @@ function passosDe(t, evento, d, agora) {
   }
 }
 
+/** O que o agente fez desde a última mensagem, para a conversa guardada: sem os marcos, e no máximo 40. */
+const MARCO = /^(?:voce|terminou|falhou|interrompeu|caiu|passou)$/;
+function vezDe(t) {
+  const l = t.passos ?? [], i = l.findLastIndex((p) => p.tipo === 'voce' || p.tipo === 'passou');
+  return l.slice(i + 1).filter((p) => !MARCO.test(p.tipo)).slice(-40).map(({ tipo, alvo, vezes, ok, negado }) => ({ tipo, alvo, ...(vezes > 1 ? { vezes } : {}), ...(ok === false ? { ok } : {}), ...(negado ? { negado } : {}) }));
+}
+
 /* ---------- sinais viram fatos ---------- */
 const mudar = (t, atividade, agora) => (t.atividade === atividade ? t : { ...t, atividade, desde: agora });
 /** A pessoa respondeu (aqui ou no terminal): volta para onde estava. */
@@ -319,4 +326,4 @@ function programaDireto(agente, file, { win, existe, node }) {
   return js && node ? { file: node, antes: [js] } : null;
 }
 
-module.exports = { PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, telaSemEspaco, perguntaConfianca, promptRecado, recadoDePassagem, passou, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };
+module.exports = { vezDe, PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, telaSemEspaco, perguntaConfianca, promptRecado, recadoDePassagem, passou, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };

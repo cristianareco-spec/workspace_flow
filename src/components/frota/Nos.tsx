@@ -4,6 +4,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { desktop, type ProjEntry, type TarefaFrota } from '../../platform';
 import { ABERTO, type NoTeia } from '../../data/frotaTeia';
 import { dizPasso, NA_RAIZ, PASTA_ABERTA, type NoDentro } from '../../data/frotaDentro';
+import { ICONE_PASSO } from './passos';
 import { useAbertos } from '../../data/frotaAbertos';
 import { situacao, tempoCurto } from '../../data/frota';
 import { esquecerProjeto, frotaReal } from '../../data/frotaStore';
@@ -105,7 +106,6 @@ const NoPedido = memo(function NoPedido({ data: { t } }: P<NoDentro, 'pedido'>) 
     </section>
   );
 });
-const ICONE = { voce: 'user', leu: 'doc', procurou: 'search', editou: 'pen', rodou: 'terminal', conferiu: 'check', web: 'globe', ajudante: 'users', usou: 'plug', terminou: 'flag', falhou: 'alert', caiu: 'alert', interrompeu: 'pause', passou: 'arrow' } as const;
 const NoPasso = memo(function NoPasso({ data: { t, p, vivo, remendo } }: P<NoDentro, 'passo'>) {
   const ruim = (p.ok === false && !remendo) || p.tipo === 'falhou' || p.tipo === 'caiu', arquivo = p.tipo === 'editou' || p.tipo === 'leu', i = arquivo ? p.alvo.lastIndexOf('/') + 1 : 0;
   const abrir = () => {
@@ -116,7 +116,7 @@ const NoPasso = memo(function NoPasso({ data: { t, p, vivo, remendo } }: P<NoDen
   };
   return (
     <button className={`dt-passo t-${p.tipo}${ruim ? ' ruim' : ''}${vivo ? ' vivo' : ''}${p.ok ? ' bom' : ''}`} onClick={abrir} title={p.alvo || undefined}>
-      <Pontas /><span className="dt-ic"><Icon name={ruim ? 'alert' : ICONE[p.tipo]} size={14} /></span>
+      <Pontas /><span className="dt-ic"><Icon name={ruim ? 'alert' : ICONE_PASSO[p.tipo]} size={14} /></span>
       <span className="dt-tx"><b className="ell">{dizPasso(p, vivo)}</b>{remendo ? <small className="dt-rem">arrumado depois</small> : p.alvo && <small className="ell">{p.alvo.slice(i)}</small>}</span>
       {p.ok && p.tipo === 'conferiu' && <span className="dt-ok" aria-label="Passou"><Icon name="ok" size={12} /></span>}
     </button>

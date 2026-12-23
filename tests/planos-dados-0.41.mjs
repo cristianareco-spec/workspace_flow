@@ -52,7 +52,7 @@ plano('dev'); ok(CARDS.every(([t, k]) => T.liberado(T.recursoDoCard(t, k))) && j
 const guia = readFileSync(new URL('../src/docs/guia.ts', import.meta.url), 'utf8'), prontos = D.PRONTO_DEV.flatMap((g) => g.itens), todos = [...prontos, ...D.EM_CONSTRUCAO];
 for (const i of prontos) ok(i.guia && guia.includes(`id: '${i.guia}'`), `“${i.texto}” está no plano sem tópico no guia (${i.guia})`);
 for (const i of todos) ok(ICONES_DEV[i.icone] && i.nota.length <= 39 && i.texto.length <= 32, `“${i.texto}”: ícone do kit e texto curto`);
-ok(new Set(todos.map((i) => i.texto)).size === todos.length && D.EM_CONSTRUCAO.length >= 4 && prontos.length >= 15, 'nada repetido, e o que está em construção aparece separado');
+ok(new Set(todos.map((i) => i.texto)).size === todos.length && D.EM_CONSTRUCAO.length >= 1 && prontos.length >= 15, 'nada repetido, e o que está em construção aparece separado');
 ok(!/\bAPI p|SDK|webhook|\bCLI\b|requisi/i.test(JSON.stringify(todos)), 'o plano não promete o que o trama não tem');
 
 // ---- todo card da IA passa pela mesma porta

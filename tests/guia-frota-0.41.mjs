@@ -1,7 +1,7 @@
-/** Refaz os prints do guia que falam da Frota (0.41): quadro, workspace, card e várias assinaturas. Precisa do build em 4173 ou em BASE.
+/** Refaz os prints do guia que falam da Frota (0.41): quadro, workspace, card, várias assinaturas, conversa da tarefa e permissão por projeto. Precisa do build em 4173 ou em BASE.
  *   BASE=http://localhost:4173 node tests/guia-frota-0.41.mjs [pasta: public/guia] */
 import { createRequire } from 'node:module';
-const { chromium, abrirTela } = createRequire(import.meta.url)('./apoio/ponte-tela.cjs');
+const req = createRequire(import.meta.url), { chromium, abrirTela } = req('./apoio/ponte-tela.cjs'), { montarConversa } = req('./apoio/conversa-exemplo.cjs');
 const base = process.env.BASE || 'http://localhost:4173', pasta = process.argv[2] || 'public/guia', espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const nav = await chromium.launch(), p = await nav.newPage({ viewport: { width: 1600, height: 950 } }); p.setDefaultTimeout(9000);
 await p.goto(base + '/'); await p.locator('.sb-item').first().waitFor(); await espera(900); await p.keyboard.press('Escape'); await p.addStyleTag({ content: '.primeiros, .pp-bolha, .pp, .bv-lista { display: none !important }' });
@@ -20,4 +20,9 @@ const programas = ['git', 'gh', 'claude', 'codex', 'cursor', 'antigravity', 'cop
 const t = await abrirTela(nav, { montar, cfg: { programas }, w: 1600, h: 950 }), q = t.p; await q.addStyleTag({ content: '.bv-lista { display: none !important }' });
 await q.getByRole('button', { name: 'Nova tarefa' }).first().click(); const d = q.getByRole('dialog', { name: 'Nova tarefa' }); await d.locator('.fr-agentes label').nth(4).waitFor();
 await d.locator('textarea').fill('Coloque um campo de busca na lista de clientes.'); await d.locator('.fr-agentes label', { hasText: 'Cursor' }).click(); await espera(700); await q.screenshot({ path: `${pasta}/varias-assinaturas.png` });
-await nav.close(); console.log('guia-frota: 4 prints'); process.exit(0);
+// a conversa de uma tarefa, e a permissão que o projeto lembra
+const c = await abrirTela(nav, { montar: montarConversa, w: 1440, h: 900 }), r = c.p; await r.addStyleTag({ content: '.bv-lista { display: none !important }' });
+await r.locator('.fr-cartao .fr-titulo', { hasText: 'Busca de clientes' }).click(); await r.getByRole('tab', { name: 'Conversa' }).click(); await r.locator('.fcv li').first().waitFor(); await espera(500);
+await r.locator('.fcv').evaluate((e) => { e.scrollTop = 0; }); await espera(400); await r.screenshot({ path: `${pasta}/conversa-tarefa.png` });
+await c.muda((F) => { const t = F.lista[0]; t.atividade = 'permissao'; t.permissao = F.pedido('p1', 'npm test'); t.passos.at(-1).pediu = true; F.emitir(); }); await r.locator('.fcv .fr-perm').waitFor(); await r.locator('.fcv').evaluate((e) => { e.scrollTop = e.scrollHeight; }); await espera(900); await r.screenshot({ path: `${pasta}/permissao-projeto.png` });
+await nav.close(); console.log('guia-frota: 6 prints'); process.exit(0);

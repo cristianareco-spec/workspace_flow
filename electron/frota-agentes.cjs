@@ -288,7 +288,7 @@ const cursor = {
     const [nome, dados] = ferramentaCursor(d.tool_name, d.tool_input ?? {}, x.win), f = { ...base, tool_name: nome, tool_input: dados };
     switch (ev) {
       case 'sessionStart': return so('SessionStart');
-      case 'beforeSubmitPrompt': return so('UserPromptSubmit');
+      case 'beforeSubmitPrompt': return so('UserPromptSubmit', { prompt: d.prompt });
       case 'afterAgentResponse': return so('Resposta', { texto: d.text });
       case 'sessionEnd': return so('SessionEnd', { reason: d.reason });
       // o Esc manda dois avisos de fim, "aborted" e "error", em qualquer ordem. O motivo do erro só está na conversa gravada
@@ -498,7 +498,8 @@ const copilot = {
     const so = (hook_event_name, mais) => (ajudante ? null : { avisos: [{ hook_event_name, session_id: sid, ...mais }], quem: '' });
     const [tool_name, tool_input] = ferramentaCopilot(d.tool_name ?? d.toolName ?? '', d.tool_input ?? d.toolInput, x.win), f = { ...base, tool_name, tool_input };
     switch (ev) {
-      case 'SessionStart': case 'UserPromptSubmit': return so(ev);
+      case 'SessionStart': return so(ev);
+      case 'UserPromptSubmit': return so(ev, { prompt: d.prompt });
       case 'SessionEnd': return so(ev, { reason: d.reason });
       case 'Stop': { const s = so(ev); return s && { ...s, tarde: 'resposta' }; } // o texto final é gravado um instante depois
       case 'PreToolUse': return { avisos: [{ hook_event_name: ev, ...f }], quem: '' };

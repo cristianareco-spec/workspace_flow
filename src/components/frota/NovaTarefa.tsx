@@ -11,6 +11,7 @@ import { largarRascunho, useRascunho } from '../../data/rascunhos';
 import { useQuemFaz, usouAgente } from '../../data/quemFaz';
 import { Icon } from '../ui';
 import { Rotulo, Titulo } from '../Titulo';
+import { SemPerguntar } from './SemPerguntar';
 import { useTecladoPreso, voltaDoTab } from '../teclado';
 import { useQuieto } from '../useQuieto';
 import type { Rascunho } from './acoes';
@@ -90,6 +91,7 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
               {esforcos.length > 0 && <label className="fr-campo"><Rotulo icone="target">Quanto pensar</Rotulo><select className="field" value={esforco} onChange={(e) => setEsforco(e.target.value)}><option value="">Padrão</option>{esforcos.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>}
             </div>
           </details>}
+          <SemPerguntar raiz={root} />
           {erro && <p className="fr-erro" role="alert">{erro}</p>}
         </div>
         <footer className="nv-jan-pe fr-pe"><small>O agente edita livre na cópia dele. Comandos arriscados pedem a sua permissão.</small><button type="button" className="btn" onClick={cancelar}>Cancelar</button><button className="btn p" disabled={!pode}>{indo === 'criar' ? 'Preparando a cópia…' : 'Começar'}</button></footer>

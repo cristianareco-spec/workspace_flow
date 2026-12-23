@@ -112,6 +112,39 @@ export const GUIA: Topic[] = [
     ideas: ['Deixar o trabalho grande com o plano maior e os ajustes pequenos com o outro', 'Terminar hoje, com o Codex, o que o Claude começou antes de bater no limite'],
   },
   {
+    id: 'conversa-tarefa', title: 'Conversa da tarefa: o que você pediu e o que o agente fez', icon: 'chat', version: '0.41',
+    what: 'Cada tarefa guarda a conversa inteira, em balões: o seu pedido, os recados, cada passo do agente e o que ele respondeu. Fechar o trama, trocar de agente e juntar ao projeto não apagam nada.',
+    img: '/guia/conversa-tarefa.png', imgAlt: 'Tarefa aberta na aba Conversa: o pedido da pessoa à direita, a resposta do Claude Code com os passos num fio, e o Codex continuando a tarefa',
+    steps: [
+      'Abra uma tarefa e clique em "Conversa". Ela já abre no fim, no que acontece agora.',
+      'O que você disse fica à direita. O que o agente fez fica à esquerda, com um nó para cada passo: o que leu, o que escreveu, o que testou.',
+      'O agente pediu permissão? Responda ali mesmo, no meio da conversa.',
+      'Outro agente assumiu? Uma linha marca a troca, e as falas do primeiro continuam no lugar.',
+    ],
+    tips: [
+      'O que você digita direto no terminal do agente também entra na conversa.',
+      'A conversa fica só neste computador. Quando você tira a tarefa do quadro, ela sai junto.',
+      'Subiu para reler? A tela não puxa você de volta quando chega uma fala nova.',
+    ],
+    ideas: ['Reler na segunda o que o agente fez na sexta', 'Copiar a explicação do agente para mandar ao cliente'],
+  },
+  {
+    id: 'permissao-projeto', title: 'Permissão por projeto: ele lembra o que você já deixou', icon: 'unlock', version: '0.41',
+    what: 'O agente pede permissão para rodar os testes, e você responde a mesma coisa toda vez? Diga uma vez só. Cada projeto guarda a própria lista, e você tira o que quiser.',
+    img: '/guia/permissao-projeto.png', imgAlt: 'Pedido de permissão do agente para rodar npm test, com os botões Permitir, Negar, Sempre nesta tarefa e Sempre neste projeto',
+    steps: [
+      'Quando o agente pedir para rodar um teste, clique em "Sempre neste projeto". As próximas tarefas dele não perguntam mais.',
+      'Prefere só desta vez? "Permitir" vale para este pedido, e "Sempre nesta tarefa" vale até ela acabar.',
+      'Para ver a lista, abra a tarefa em "Resumo", ou a janela "Nova tarefa". O x volta a perguntar.',
+    ],
+    tips: [
+      'Só entram conferências simples, como testes. Instalar pacotes, apagar arquivos e enviar ao GitHub pedem a sua permissão todas as vezes.',
+      'Se o arquivo package.json mudar, o trama pergunta de novo, porque o mesmo comando pode ter virado outra coisa.',
+      'Rodar os testes é rodar o código que o agente escreveu. Libere nos projetos em que você confia.',
+    ],
+    ideas: ['Deixar os testes livres no projeto da empresa e perguntar sempre no projeto do cliente'],
+  },
+  {
     id: 'frota-workspace', title: 'Frota em Workspace: a teia ao vivo', icon: 'route', version: '0.41',
     what: 'O mesmo trabalho visto como uma teia: o projeto no centro, os agentes em volta e os arquivos em que cada um mexe. Os fios mostram o que acontece de verdade, sem precisar ler nada.',
     img: '/guia/frota-workspace.png', imgAlt: 'Frota em Workspace: o projeto loja no centro, ligado a cinco tarefas e aos arquivos de cada uma; um fio amarelo para no meio e um fio verde está costurado',

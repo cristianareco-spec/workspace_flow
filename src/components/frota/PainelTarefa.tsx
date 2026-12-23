@@ -19,11 +19,13 @@ import { useQuieto } from '../useQuieto';
 import { useCoberto } from './useCoberto';
 import { Linhas, Mudou, Permissao, Sinal } from './CartaoTarefa';
 import { conferir, Parecer, useLendo } from './Parecer';
+import { ConversaTarefa } from './ConversaTarefa';
+import { SemPerguntar } from './SemPerguntar';
 import { abrirPasta, acertar, continuar, descartar, juntar, mandar, parar, passar } from './acoes';
 import { SeletorAgente, useParaQuem } from './QuemFaz';
 
 const XTerm = lazy(() => import('../../screens/canvas/DevLive').then((m) => ({ default: m.XTerm })));
-type Aba = 'resumo' | 'mudancas' | 'terminal';
+type Aba = 'resumo' | 'conversa' | 'mudancas' | 'terminal';
 /** O que fazer no terminal de cada programa para entrar na conta. */
 const COMO_ENTRAR: Partial<Record<AgenteFrota, string>> = {
   cursor: 'Aperte qualquer tecla aqui embaixo. O navegador abre para você entrar.',
@@ -58,7 +60,7 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
   const fazer = async (fn: (t: TarefaFrota) => Promise<unknown>) => { setIndo(true); await fn(t); setIndo(false); };
   const trava = indo || !!t.exemplo;
   const seguirCom = outro && <button className="btn p" disabled={indo} onClick={() => void fazer((x) => passar(x, outro))}><MotorLogo a={outro} size={15} mudo />Continuar com o {NOME_FROTA[outro]}</button>;
-  const abas: [Aba, string][] = [['resumo', 'Resumo'], ['mudancas', t.mudou.arquivos ? `Mudanças (${t.mudou.arquivos})` : 'Mudanças'], ...(t.juntada || t.exemplo ? [] : [['terminal', 'Terminal'] as [Aba, string]])];
+  const abas: [Aba, string][] = [['resumo', 'Resumo'], ['conversa', 'Conversa'], ['mudancas', t.mudou.arquivos ? `Mudanças (${t.mudou.arquivos})` : 'Mudanças'], ...(t.juntada || t.exemplo ? [] : [['terminal', 'Terminal'] as [Aba, string]])];
   const vista = abas.some(([a]) => a === aba) ? aba : 'resumo';
   const trabalhando = t.viva && !s.precisa;
   return (
@@ -84,11 +86,13 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
           <div><Rotulo como="dt" icone="git-branch">{t.juntada ? 'Juntada em' : 'Vai para'}</Rotulo><dd>{t.base}</dd></div>
           <div><Rotulo como="dt" icone="clock">Criada</Rotulo><dd>{tempoCurto(agora - t.criada) === 'agora' ? 'agora' : `há ${tempoCurto(agora - t.criada)}`}</dd></div>
         </dl>
+        {!t.exemplo && <SemPerguntar raiz={t.raiz} marca={t.permissao?.id ?? ''} />}
         <div className="fr-botoes fr-abrir">
           {!t.juntada && !t.exemplo && <button className="btn sm g" onClick={() => void abrirPasta(t)}><Icon name="folder" size={13} />Abrir a cópia no computador</button>}
           {s.id === 'revisar' && <button className="btn sm g" onClick={() => navigate('/ajuda#jeito-conferir')}><Icon name="route" size={13} />Como conferir sem programar</button>}
         </div>
       </div>}
+      {vista === 'conversa' && <ConversaTarefa key={t.id} t={t} agora={agora} />}
       {vista === 'mudancas' && <Mudancas t={t} inicial={arquivo === '*' ? '' : arquivo} />}
       {vista === 'terminal' && <div className="fr-term nodrag">
         {s.id === 'confianca' && <p className="fr-aviso">Responda aqui se você confia nesta pasta: setas para escolher, Enter para confirmar. {t.agente === 'codex' ? 'O Codex pergunta também sobre os avisos que ele manda ao trama (“hooks”). ' : ''}É só na primeira vez deste projeto.</p>}

@@ -20,7 +20,7 @@ let atual = null;
 async function vez(prompt) {
   await sinal('UserPromptSubmit', { prompt });
   const arq = (/arquivo (\S+)\. Leia e faça o que ele pede\.$/.exec(prompt) || [])[1];
-  for (const l of fs.readFileSync(arq, 'utf8').split('\n')) {
+  for (const l of (arq ? fs.readFileSync(arq, 'utf8') : prompt).split('\n')) { // sem arquivo, é a pessoa digitando no terminal
     const [, v, r] = /^(\w+) ?(.*)$/.exec(l) || []; if (!v) continue;
     if (v === 'escrever') { const [f, ...c] = r.split(' '); await sinal('PreToolUse', { tool_name: claude ? 'Write' : 'apply_patch', tool_input: { file_path: process.cwd() + '/' + f } }); fs.mkdirSync(require('path').dirname(f), { recursive: true }); fs.writeFileSync(f, c.join(' ').replace(/\|/g, '\n') + '\n'); await sinal('PostToolUse', { tool_name: claude ? 'Write' : 'apply_patch', tool_input: { file_path: process.cwd() + '/' + f } }); }
     if (v === 'comando') { const d = { tool_name: 'Bash', tool_input: { command: r } }; await sinal('PreToolUse', d); const x = await sinal('PermissionRequest', d); fs.appendFileSync((process.env.LOG_AGENTE || require('os').devNull), JSON.stringify({ cmd: r, r: x.hookSpecificOutput?.decision?.behavior ?? 'nada' }) + '\n'); if (x.hookSpecificOutput?.decision?.behavior !== 'deny') await sinal('PostToolUse', d); }

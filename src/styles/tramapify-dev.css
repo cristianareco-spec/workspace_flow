@@ -43,13 +43,13 @@
 .td { min-height: 0; max-height: calc(100dvh - 34px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; color: var(--text); background: #0A0A0A; }
 .td-corpo { min-height: 0; overflow: auto; padding: 26px 34px 30px; display: grid; gap: 28px; scrollbar-gutter: stable; }
 .td-corpo:focus-visible { outline: 2px solid var(--brand); outline-offset: -4px; }
-.td-grupos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 30px; }
+.td-grupos { display: grid; gap: 28px; }
 .td-lista { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 14px; }
 .td-lista li { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
 .td-lista b { display: block; font: 600 14px/20px var(--font); color: var(--text); }
 .td-lista small { display: block; font-size: 13px; line-height: 18px; color: var(--text-2); }
 .td-obra { padding: 20px 22px 22px; border: 1.5px dashed var(--border-strong); border-radius: var(--r-card); }
-.td-obra .td-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 30px; }
+:is(.td-grupos, .td-obra) .td-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 30px; }
 .td-obra .td-ic { stroke: var(--text-2); }
 .td-junto { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
 .td-junto li { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 13px 0 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; color: var(--text); }
@@ -80,7 +80,7 @@
 
 @media (max-height: 720px) { .kp-janela.dev .td-capa { padding: 20px 34px 16px; --ld-larg: 380px; } .td-capa p { margin-top: 8px; } .td-corpo { padding-top: 20px; gap: 22px; } }
 @media (max-width: 860px) {
-  .td-grupos, .td-obra .td-lista { grid-template-columns: minmax(0, 1fr); }
+  :is(.td-grupos, .td-obra) .td-lista { grid-template-columns: minmax(0, 1fr); }
   .td-pe small { flex-basis: 100%; order: 3; text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) { .ld *, .td-corpo > *, .td-grupos > * { animation: none !important; } }

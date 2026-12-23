@@ -214,7 +214,13 @@ type Bridge = {
     /** Outro agente continua a mesma tarefa, na mesma cópia. */
     passar: (id: string, agente: AgenteFrota, texto?: string) => Promise<TarefaFrota>;
     parar: (id: string) => Promise<TarefaFrota>;
-    responder: (id: string, pedido: string, r: 'sim' | 'nao' | 'sempre') => Promise<void>;
+    responder: (id: string, pedido: string, r: RespostaFrota) => Promise<void>;
+    /** A conversa inteira da tarefa, guardada pelo trama. */
+    conversa: (id: string) => Promise<FalaFrota[]>;
+    /** Os comandos que este projeto deixa rodar sem perguntar. */
+    liberados: (raiz: string) => Promise<string[]>;
+    /** Volta a perguntar antes dele. Devolve os que ficaram. */
+    tirarLiberado: (raiz: string, cmd: string) => Promise<string[]>;
     arquivos: (id: string) => Promise<ArquivoFrota[]>;
     /** Impressão dos arquivos mudados neste instante. */
     retrato: (id: string) => Promise<string>;
@@ -344,6 +350,8 @@ export interface TarefaFrota {
   interrompida?: boolean;
   /** A tarefa já está no projeto, mas a cópia ficou no computador: por que, e o que existe só nela. */
   sobrou?: { motivo: string; guardados: string[] };
+  /** Quantas falas a conversa tem: quando muda, a tela lê de novo. */
+  falas?: number;
   /** O que o agente fez de verdade, na ordem (os últimos 80). */
   passos?: PassoFrota[];
   /** Impressão dos arquivos mudados: troca quando qualquer um deles muda. */
@@ -352,6 +360,17 @@ export interface TarefaFrota {
   exemplo?: boolean;
 }
 export type TipoPasso = 'voce' | 'leu' | 'procurou' | 'editou' | 'rodou' | 'conferiu' | 'web' | 'ajudante' | 'usou' | 'terminou' | 'falhou' | 'caiu' | 'interrompeu' | 'passou';
+/** `projeto`: nas próximas tarefas dele também. Só para conferências simples, como os testes. */
+export type RespostaFrota = 'sim' | 'nao' | 'sempre' | 'projeto';
+/** Uma fala da conversa de uma tarefa. */
+export interface FalaFrota {
+  em: number; de: 'voce' | 'agente' | 'trama'; texto: string;
+  /** Qual agente falou, ou qual assumiu a tarefa. */
+  quem?: AgenteFrota; oque?: 'passou';
+  /** O que ele fez nesta vez. */
+  passos?: Pick<PassoFrota, 'tipo' | 'alvo' | 'vezes' | 'ok' | 'negado'>[];
+  fim?: 'terminou' | 'falhou' | 'interrompeu' | 'caiu'; motivo?: string;
+}
 export interface PassoFrota {
   n: number; tipo: TipoPasso; alvo: string; em: number; fim?: number; vezes?: number;
   /** true deu certo, false falhou; sem valor = ainda rodando, ou o programa não contou. */
