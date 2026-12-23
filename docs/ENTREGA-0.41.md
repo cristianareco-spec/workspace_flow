@@ -137,4 +137,5 @@ Prova: `tests/frota-revisao-0.41.cjs`, `frota-olhar-0.41.cjs`, `frota-juntar-0.4
 | `node_modules` e `.env` não vão para a cópia | O agente instala de novo, e pede permissão |
 | A cópia pode ficar no computador depois de juntar (Yarn, Prisma, Cypress e Rails deixam arquivos nela) | Abrir a tarefa: "A cópia ficou no computador" mostra o que existe só nela. Depois, "Tirar do quadro" pergunta antes de apagar. |
 | Num arquivo antigo do Windows, sem UTF-8, o agente pode trocar os acentos | Conferir as mudanças antes de juntar |
+| O trama só conta os ajudantes que seguem no fundo quando o agente é o Claude Code. No Codex, no Cursor e no Copilot isso não foi conferido | Antes de juntar, olhar na aba Terminal da tarefa se ainda há algo rodando |
 | Nada disto foi testado em Windows ou Mac de verdade, nem com contas de verdade | Ver a parte 3 |
