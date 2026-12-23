@@ -79,6 +79,17 @@ export function escolherRegra<T extends RegraVista>(rules: T[], el: { classes: s
   const own = ok.filter((r) => el.classes.some((c) => r.selector.includes('.' + c)) || (!!el.id && r.selector.includes('#' + el.id)));
   return own[own.length - 1] ?? ok[ok.length - 1] ?? null;
 }
+/**
+ * A regra está escrita neste arquivo? O Tailwind (e outros geradores) cria regras que só existem na página, e a página diz
+ * que elas vêm do arquivo de estilos. Gravar uma delas ali mudaria todos os elementos com a mesma classe.
+ */
+export function escritaNoArquivo(text: string, selector: string, file = ''): boolean {
+  if (/\.(scss|sass|less|styl)$/i.test(file)) return true; // ali a regra pode estar aninhada, escrita de outro jeito
+  const quer = norm(selector), olha = (de: number, ate: number): boolean => blocks(text, de, ate).some((b) => { const p = norm(b.prelude); return p === quer || (/^@(media|layer|supports|container)\b/.test(p) && olha(b.open + 1, b.close)); });
+  return olha(0, text.length);
+}
+/** Só as regras que dá para gravar. `textos`: o que está escrito em cada arquivo já lido; de arquivo não lido, a regra fica. */
+export const soDoArquivo = <T extends RegraVista>(rules: T[], textos: Record<string, string>): T[] => rules.filter((r) => textos[r.file] === undefined || escritaNoArquivo(textos[r.file], r.selector, r.file.split('?')[0]));
 /** Estados que têm regra própria para este elemento (o normal sempre aparece). */
 export function estadosCom(rules: RegraVista[], el: { classes: string[]; id?: string }): Estado[] {
   return (['normal', 'hover', 'focus', 'active', 'disabled'] as Estado[]).filter((e) => e === 'normal' || !!escolherRegra(rules, el, e));

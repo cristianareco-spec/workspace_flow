@@ -5,12 +5,12 @@
  * - "Salvar no código" altera a regra CSS do elemento no arquivo do projeto (data/cssPatch.ts), pela mesma ponte segura dos arquivos.
  * - Quando o estilo não vem de um arquivo CSS (Tailwind, estilo em linha), monta o pedido exato para a IA aplicar.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/ui';
 import { notify } from '../../components/Notice';
 import { useChatUI } from '../../components/ChatDock';
 import { desktop } from '../../platform';
-import { ESTADO_PT, coresDoDegrade, escolherRegra, estadosCom, patchCss, trocarCorDoDegrade, type Estado } from '../../data/cssPatch';
+import { ESTADO_PT, coresDoDegrade, escolherRegra, escritaNoArquivo, estadosCom, patchCss, soDoArquivo, trocarCorDoDegrade, type Estado } from '../../data/cssPatch';
 import { fraseDoErro } from '../../data/voz';
 
 export const isLocalUrl = (u: string) => { try { const x = new URL(u); return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(x.hostname) || x.origin === window.location.origin; } catch { return false; } };
@@ -100,6 +100,9 @@ const hex = (v?: string) => { if (/^#[0-9a-f]{6}$/i.test(v ?? '')) return v!; co
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 const SIDE_PT = { top: 'cima', right: 'direita', bottom: 'baixo', left: 'esquerda' };
 
+/** O arquivo de estilos dentro da pasta do projeto, quando a página conta qual é (Vite). */
+const dentroDe = (root: string, file: string) => { const base = root.replace(/\\/g, '/').replace(/\/$/, ''), f = file.replace(/\\/g, '/').split('?')[0]; return f.startsWith(base + '/') ? f.slice(base.length + 1) : ''; };
+
 export function VisualPanel({ frame, root, device, onClose, host }: { frame: () => FrameEl | null; root: string; device: Device; onClose: () => void; /** endereço da prévia publicada do próprio projeto (além do localhost) */ host?: string }) {
   const nuvem = root.startsWith('github:');
   const allow = (u: string) => isLocalUrl(u) || (!!host && (() => { try { return new URL(u).host === host; } catch { return false; } })());
@@ -137,9 +140,19 @@ export function VisualPanel({ frame, root, device, onClose, host }: { frame: () 
     <label className="ve-f ve-cor"><span>{label}</span><input type="color" value={hex(val(p)) || '#000000'} aria-label={label} onChange={(e) => set(p, e.target.value)} /><code>{hex(val(p)) || 'sem cor'}</code></label>
   );
   const n = Object.keys(chg).length;
-  const estados = sel ? estadosCom(sel.rules, sel) : (['normal'] as Estado[]);
+  // Só vale a regra que está escrita no arquivo. A do Tailwind só existe na página: gravar nela mudaria o projeto inteiro.
+  const [textos, setTextos] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!sel || !desktop?.proj || nuvem) return;
+    let vale = true;
+    const l = [...new Set(sel.rules.map((r) => r.file))].filter((f) => !/node_modules/.test(f) && dentroDe(root, f));
+    void Promise.all(l.map((f) => desktop!.proj.read(root, dentroDe(root, f)).then((x) => [f, x.texto] as const, () => undefined))).then((x) => { if (vale) setTextos(Object.fromEntries(x.filter((y) => !!y))); });
+    return () => { vale = false; };
+  }, [sel, root, nuvem]);
+  const regras = useMemo(() => (sel ? soDoArquivo(sel.rules, textos) : []), [sel, textos]);
+  const estados = sel ? estadosCom(regras, sel) : (['normal'] as Estado[]);
   const est = estados.includes(estado) ? estado : 'normal';
-  const regra = sel ? escolherRegra(sel.rules, sel, est) : null;
+  const regra = sel ? escolherRegra(regras, sel, est) : null;
   const media = soCel || device === 'celular' ? '@media (max-width: 480px)' : undefined;
   const cssTxt = () => Object.entries(chg).map(([p, v]) => `${p}: ${v};`).join('\n  ');
   const pedirIA = () => {
@@ -153,16 +166,15 @@ export function VisualPanel({ frame, root, device, onClose, host }: { frame: () 
     setBusy(true);
     try {
       // arquivo da regra: caminho que o Vite informa, ou busca pelo seletor nos arquivos de estilo do projeto
-      const base = root.replace(/\\/g, '/').replace(/\/$/, '');
-      let file = regra.file.replace(/\\/g, '/').split('?')[0];
-      if (!nuvem && file.startsWith(base + '/')) file = file.slice(base.length + 1);
-      else {
+      let file = nuvem ? '' : dentroDe(root, regra.file);
+      if (!file) {
         const hits = await desktop.proj.search(root, regra.selector.split(',')[0].trim());
         const h = hits.find((x) => /\.(css|scss|less|pcss)$/.test(x.arquivo) && x.linha);
         if (!h) { setBusy(false); pedirIA(); notify('Não achei o arquivo CSS desta regra; deixei o pedido pronto para a IA aplicar.'); return; }
         file = h.arquivo;
       }
       const cur = await desktop.proj.read(root, file);
+      if (!escritaNoArquivo(cur.texto, regra.selector, file)) { setBusy(false); pedirIA(); notify('Este estilo não está escrito no arquivo (deve vir do Tailwind). Deixei o pedido pronto para a IA mudar só este elemento.'); return; }
       const next = patchCss(cur.texto, regra.selector, chg, media);
       await desktop.proj.write(root, file, next, cur.mtime);
       setUltimo({ file, antes: cur.texto });

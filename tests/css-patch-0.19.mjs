@@ -1,6 +1,6 @@
 // Edição visual → código (0.19): o remendo de CSS troca só o que precisa, sem bagunçar o arquivo.
 // Uso: node tests/css-patch-0.19.mjs   (Node 22.18+ lê o .ts direto)
-import { coresDoDegrade, escolherRegra, estadoDe, estadosCom, findRule, patchCss, semEstado, trocarCorDoDegrade } from '../src/data/cssPatch.ts';
+import { coresDoDegrade, escolherRegra, escritaNoArquivo, estadoDe, estadosCom, findRule, patchCss, semEstado, soDoArquivo, trocarCorDoDegrade } from '../src/data/cssPatch.ts';
 const r = {};
 const a = `.btn { height: 34px; padding: 0 12px; color: #111; }\n/* .btn { fake } */\n.card,\n.painel > .item {\n  padding: 8px;\n  background: #fff\n}\n@media (max-width: 480px) {\n  .btn { height: 40px; }\n}\n`;
 let t = patchCss(a, '.btn', { padding: '0 20px', 'border-radius': '12px' });
@@ -33,6 +33,15 @@ r.ignoraBiblioteca = escolherRegra([{ selector: '.btn', file: '/p/node_modules/x
 const g = 'linear-gradient(135deg, rgb(124, 92, 255), rgb(59, 91, 219))';
 r.degrade = coresDoDegrade(g).length === 2 && coresDoDegrade('none').length === 0 && coresDoDegrade('url(a.png)').length === 0;
 r.trocaDegrade = trocarCorDoDegrade(g, 1, '#000000') === 'linear-gradient(135deg, rgb(124, 92, 255), #000000)';
+// O Tailwind cria regras que só existem na página. Gravar uma delas no arquivo mudaria todos os elementos com a mesma classe.
+const tw = '@import "tailwindcss";\n@theme { --font-sans: Inter; }\n@layer components {\n  .cartao { padding: 8px; }\n}\n@media (max-width: 480px) {\n  .so-celular { gap: 4px; }\n}\n/* .text-white { fake } */\n';
+r.tailwindNaoEstaNoArquivo = !escritaNoArquivo(tw, '.text-white', 'src/index.css') && !escritaNoArquivo(tw, '.px-4', 'src/index.css') && !escritaNoArquivo('@tailwind utilities;', '.p-4');
+r.achaDentroDeCamadaEMedia = escritaNoArquivo(tw, '.cartao') && escritaNoArquivo(tw, '.so-celular') && escritaNoArquivo(a, '.card, .painel>.item');
+r.preprocessadorPodeAninhar = escritaNoArquivo('.card { &__titulo { color: red } }', '.card__titulo', 'src/card.scss');
+const daPagina = [{ selector: '.cartao', file: '/p/src/index.css' }, { selector: '.text-white', file: '/p/src/index.css' }, { selector: '.p-4', file: '/p/src/index.css' }], botao = { classes: ['cartao', 'text-white', 'p-4'] };
+r.escolheAQueExiste = escolherRegra(soDoArquivo(daPagina, { '/p/src/index.css': tw }), botao)?.selector === '.cartao';
+r.soTailwindNaoTemRegra = escolherRegra(soDoArquivo(daPagina, { '/p/src/index.css': '@import "tailwindcss";' }), botao) === null;
+r.semLerOArquivoNaoFiltra = soDoArquivo(daPagina, {}).length === 3;
 const ok = Object.values(r).every((v) => v === true);
 console.log(JSON.stringify({ ok, ...r }));
 process.exit(ok ? 0 : 1);
