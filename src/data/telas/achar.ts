@@ -14,6 +14,8 @@ export type Io = {
   ler: (arquivo: string) => Promise<{ texto: string; mtime: number } | null>;
   buscar: (termo: string) => Promise<{ arquivo: string; linha: number }[]>;
   gravar: (arquivo: string, texto: string, mtime: number) => Promise<{ mtime: number }>;
+  /** Um caminho inteiro é desta pasta? O caminho dentro dela, '' se é de outra pasta, null se não existe neste computador. */
+  daPasta?: (inteiro: string) => Promise<string | null>;
 };
 /** `guardado`: só vale a cópia que o navegador usou para montar a página, nunca uma mais nova. */
 export type Pegar = (url: string, guardado: boolean) => Promise<string | null>;
@@ -67,15 +69,19 @@ export class Localizador {
   /** O arquivo do projeto que esse caminho quer dizer. Com o texto em mãos, só vale o arquivo certo. */
   async noProjeto(caminho: string, inteiro: boolean, conteudo?: string): Promise<string | 'outra-pasta' | null> {
     const serve = async (f: string) => { if (!podeEscrever(f)) return false; const r = await this.io.ler(f); return !!r && (conteudo === undefined || parecido(r.texto, conteudo)); };
-    const copia = this.io.root.startsWith('frota:');
-    if (inteiro && !copia) { const p = dentroDa(this.io.root, caminho); return p ? ((await this.io.ler(p)) ? p : null) : 'outra-pasta'; }
+    if (inteiro) { const p = dentroDa(this.io.root, caminho) || await this.daPasta(caminho); if (p) return (await this.io.ler(p)) ? p : null; if (p === '') return 'outra-pasta'; }
     if (!inteiro && await serve(caminho)) return caminho;
-    // a cópia de um agente fica numa pasta que só o app conhece, e um projeto pode ter o site numa subpasta: vale o fim do caminho
-    const s = caminho.split('/').filter(Boolean);
+    // o projeto pode rodar numa pasta que este computador não vê (um contêiner), e o site pode ficar numa subpasta: vale o fim do caminho
+    const s = caminho.split(/[\\/]/).filter(Boolean);
     if (inteiro) { for (let i = 1; i < s.length; i++) { const f = s.slice(i).join('/'); if (await serve(f)) return f; } return null; }
     const l = [...new Set((await this.io.buscar(s[s.length - 1])).filter((x) => x.linha === 0 || x.arquivo.endsWith(`/${s[s.length - 1]}`)).map((x) => x.arquivo.replace(/\\/g, '/')))].filter((f) => f.endsWith(`/${caminho}`)), bons: string[] = [];
     for (const f of l.slice(0, 12)) if (await serve(f)) bons.push(f);
     return bons.length === 1 ? bons[0] : null;
+  }
+  private pastas = new Map<string, Promise<string | null>>();
+  /** Quem sabe a pasta de verdade é o app: há atalhos no caminho, e a cópia de um agente fica onde só ele conhece. */
+  private daPasta(inteiro: string): Promise<string | null> {
+    if (!this.io.daPasta) return Promise.resolve(this.io.root.startsWith('frota:') ? null : ''); const ja = this.pastas.get(inteiro); if (ja) return ja; const p = this.io.daPasta(inteiro); this.pastas.set(inteiro, p); return p;
   }
   private async lido(arquivo: string) { const r = await this.io.ler(arquivo); return r && ler(r.texto, arquivo); }
 
@@ -98,7 +104,9 @@ export class Localizador {
   /** Do ponto do módulo que a página roda ao elemento no arquivo de agora. Linha de 1, coluna de 0. */
   private async doModulo(cru: string, linha: number, coluna: number, tag: string): Promise<NoCodigo | Fora | null> {
     const url = cru.replace(/^(?:rsc|about):\/\/React\/[^/]*\//, ''), m = await this.modulo(url), o = m && origemDe(m.mapa, linha, coluna), c = o && caminhoDaFonte(o.fonte, url); if (o && DE_FORA.test(o.fonte)) return 'biblioteca'; if (!o || !c) return null;
-    const arquivo = await this.noProjeto(c.caminho, c.inteiro, o.conteudo); if (arquivo === 'outra-pasta') return arquivo; if (!arquivo) return null;
+    // o React em modo de desenvolvimento escreve no módulo o caminho inteiro do arquivo: com ele não há dúvida de qual pasta é
+    const jsx = /\b_jsxFileName\s*=\s*("(?:[^"\\\n]|\\.)*")/.exec(m!.texto)?.[1], certo = jsx && !c.inteiro ? await this.noProjeto(JSON.parse(jsx) as string, true, o.conteudo) : null; if (certo === 'outra-pasta') return certo;
+    const arquivo = certo ?? await this.noProjeto(c.caminho, c.inteiro, o.conteudo); if (arquivo === 'outra-pasta') return arquivo; if (!arquivo) return null;
     const novo = await this.lido(arquivo); if (!novo) return null;
     if (o.conteudo === undefined || solto(o.conteudo) === solto(novo.texto)) { const el = elementoEm(novo, o.linha, o.coluna, tag); return el ? { lido: novo, el } : null; }
     // a página ainda roda a versão de antes: acha nela e procura o mesmo elemento na de agora
@@ -157,7 +165,7 @@ export class Localizador {
   async regraNo(folha: string, caminho: string[], pagina: string): Promise<string> {
     if (DE_FORA.test(folha)) return ''; // estilo de uma biblioteca: não é do projeto
     const tem = (l: Lido | null) => !!l && (l.lingua === 'css' ? !!acharRegra(l, caminho) : estilosDentro(l).some((x) => acharRegra(x.lido, caminho))), f = folha.split('?')[0]; let certo = '';
-    if (/^(\/(?!\/)|[A-Za-z]:)/.test(f)) { const x = dentroDa(this.io.root, f) || await this.noProjeto(f, true); if (x && x !== 'outra-pasta') certo = x; }
+    if (/^(\/(?!\/)|[A-Za-z]:)/.test(f)) { const x = await this.noProjeto(f, true); if (x && x !== 'outra-pasta') certo = x; }
     else if (/^https?:/.test(f)) { const u = decodeURIComponent(new URL(f).pathname).replace(/^\/+/, ''); for (const x of [u, `public/${u}`, `src/${u}`]) if (podeEscrever(x) && await this.lido(x)) { certo = x; break; } }
     else if (!f && pagina) certo = pagina;
     if (certo && podeEscrever(certo) && tem(await this.lido(certo))) return certo;

@@ -47,18 +47,21 @@ export function useRodar(janela: string, root: string, de: string, ultimo: strin
   /** Sobe o projeto no terminal dele. A janela do terminal fica atrás desta. */
   const rodar = useCallback(async (usar?: 'npm' | 'instalar') => {
     if (!desktop?.term || !desktop.proj) return; const cmd = r.cmd ?? await desktop.proj.run(root).catch(() => null), st = useAbertos.getState(); if (!cmd) { por({ fase: 'sem-comando' }); return; }
-    saida.current = ''; const t = terminalDe(root), feito = usar === 'npm' && cmd.alternativa ? { ...cmd, ...cmd.alternativa } : cmd;
+    // a porta é de outro programa: o terminal de antes não roda por cima dele. Um novo tenta do zero, e o projeto pode escolher outra porta
+    const ocupada = !!cmd.porta && await responde(`http://localhost:${cmd.porta}/`); let t = terminalDe(root); if (t && ocupada) { void desktop.term.stop(t); st.fechar(t); t = ''; }
+    livre.current = !ocupada; saida.current = ''; const feito = usar === 'npm' && cmd.alternativa ? { ...cmd, ...cmd.alternativa } : cmd;
     if (t) { st.mudarCard(t, { auto: true, ...(usar ? { usar } : {}) }); term.current = t; }
     else { term.current = st.janela({ k: 'card', de, d: { kind: 'terminal', title: feito.comando, preset: 'rodar', root, auto: true, ...(usar ? { usar } : {}) } }); st.frente(janela); }
     por({ cmd, fase: 'subindo', erro: '', achado: false, caiu: false });
   }, [r.cmd, root, de, janela, por]);
 
   // subindo: o terminal conta o endereço; se ele não conta, vale a porta de sempre depois que alguém atende nela
+  // falhou: continua de olho, porque a pessoa pode consertar e rodar ali mesmo, no terminal
   useEffect(() => {
-    if (r.fase !== 'subindo' || !desktop?.term) return; let vale = true, fora = 0, atendeu = false; const t = () => term.current;
-    const off = [desktop.term.onData((id, d) => { if (id === t()) saida.current = (saida.current + d).slice(-60_000); }), desktop.term.onFail?.((id, f) => { if (id === t() && f) por({ fase: 'falhou' }); }), desktop.term.onExit((id) => { if (id === t()) por({ fase: 'falhou' }); }), desktop.term.onServer?.((id, up) => { if (id === t()) atendeu = up; })];
+    const subindo = r.fase === 'subindo'; if ((!subindo && r.fase !== 'falhou') || !desktop?.term) return; let vale = true, fora = 0, atendeu = false; const t = () => term.current; if (!subindo) saida.current = '';
+    const off = [desktop.term.onData((id, d) => { if (id === t()) saida.current = (saida.current + d).slice(-60_000); }), desktop.term.onFail?.((id, f) => { if (id === t() && f && subindo) por({ fase: 'falhou' }); }), desktop.term.onExit((id) => { if (id === t() && subindo) por({ fase: 'falhou' }); }), desktop.term.onServer?.((id, up) => { if (id === t()) atendeu = up; })];
     const olha = async () => {
-      const u = enderecoDe(saida.current, r.cmd?.porta) || (atendeu && livre.current && ++fora > 5 && r.cmd?.porta ? `http://localhost:${r.cmd.porta}/` : '');
+      const u = enderecoDe(saida.current, r.cmd?.porta) || (subindo && atendeu && livre.current && ++fora > 5 && r.cmd?.porta ? `http://localhost:${r.cmd.porta}/` : '');
       if (u && await responde(u)) { if (vale) noAr(u); return; } if (vale) relogio = window.setTimeout(() => void olha(), 700);
     };
     let relogio = window.setTimeout(() => void olha(), 500);

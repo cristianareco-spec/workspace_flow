@@ -175,11 +175,12 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     const typeCmd = () => { if (typed || !cmdLine) return; typed = true; p.write(cmdLine + '\r'); };
     p.onData((d) => {
       s.buf = (s.buf + d).slice(-MAX_BUF);
+      s.desde = ((s.desde || '') + d).slice(-600); // só o que saiu depois do último "rodar": a falha de antes não conta de novo
       s.logQ += d;
       if (s.logQ.length > 8000) flushLog(key, s);
       send('term:data', key, d);
       // o comando do botão Rodar falhou (programa ausente, erro de instalação, servidor caiu): avisa o card
-      if (preset === 'rodar' && !s.failed && s.buf.slice(-600).includes(rodar.MARCA)) { s.failed = true; send('term:fail', key, true); }
+      if (preset === 'rodar' && !s.failed && s.desde.includes(rodar.MARCA)) { s.failed = true; send('term:fail', key, true); }
       // depois da falha a pessoa rodou outro comando e o servidor subiu: o card deixa de dizer "falhou"
       else if (s.failed && rodar.SUBIU.test(d)) { s.failed = false; send('term:fail', key, false); }
       if (!typed) setTimeout(typeCmd, 250);
@@ -218,7 +219,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     const parado = s.up === false || s.failed || Date.now() - s.started > 30_000;
     if (!parado) return 'subindo';
     if (s.failed) { s.failed = false; send('term:fail', safeId(id), false); }
-    s.up = undefined; s.started = Date.now();
+    s.up = undefined; s.started = Date.now(); s.desde = '';
     s.p.write(s.cmdLine + '\r');
     return 'ok';
   });

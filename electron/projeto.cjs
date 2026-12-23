@@ -187,7 +187,7 @@ async function scan(root, progress = () => {}) {
 }
 
 /** O que dá para fazer, pelos cards do trama, na cópia de um agente. Gravar, enviar e voltar versões é da Frota. */
-const NA_COPIA = ['scan', 'list', 'read', 'write', 'search', 'symbols', 'diff', 'git', 'run', 'rename', 'delete', 'sistema', 'sistema-parar'].map((x) => `proj:${x}`);
+const NA_COPIA = ['scan', 'list', 'read', 'write', 'search', 'onde', 'symbols', 'diff', 'git', 'run', 'rename', 'delete', 'sistema', 'sistema-parar'].map((x) => `proj:${x}`);
 const MUDA = ['proj:write', 'proj:rename', 'proj:delete', 'proj:undo'];
 
 function setup({ getMain, userData, remoto, copias }) {
@@ -286,6 +286,17 @@ function setup({ getMain, userData, remoto, copias }) {
     if (buf.subarray(0, 4000).includes(0)) throw new Error('Arquivo binário: não dá para editar como texto.');
     const ext = extOf(path.basename(full));
     return { texto: buf.toString('utf8'), mtime: st.mtimeMs, tamanho: st.size, ext, linguagem: LANG[ext]?.[0] || '', cor: LANG[ext]?.[1] || '', area: areaOf(String(file), ext) };
+  });
+  // Editor de telas: o servidor de desenvolvimento conta o caminho inteiro de cada arquivo da página. É desta pasta?
+  // Responde o caminho dentro dela, '' quando é de outra pasta, e null quando não há esse arquivo neste computador.
+  ipcMain.handle('proj:onde', async (e, root, inteiro) => {
+    trusted(e);
+    const base = await ensure(root), f = String(inteiro || '');
+    // caminho de rede fica de fora: só de olhar um deles, o Windows se apresenta ao outro computador
+    if (!path.isAbsolute(f) || /^[\\/]{2}/.test(f)) return null;
+    let real; try { real = fs.realpathSync.native(f); } catch { return null; }
+    const r = path.relative(fs.realpathSync.native(base), real);
+    return r && !path.isAbsolute(r) && r.split(path.sep)[0] !== '..' ? r.split(path.sep).join('/') : '';
   });
   ipcMain.handle('proj:write', async (e, root, file, texto, mtime) => {
     trusted(e);

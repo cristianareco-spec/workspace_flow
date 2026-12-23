@@ -25,6 +25,7 @@ export function ioDoDisco(root, conta = {}) {
       for (const f of andar(root)) { if (out.length >= 120) break; const r = path.relative(root, f).split(path.sep).join('/'); if (r.toLowerCase().includes(q)) out.push({ arquivo: r, linha: 0 }); if (!/\.(tsx?|jsx?|mjs|cjs|css|scss|html|vue|svelte|json|md)$/.test(f)) continue; const l = fs.readFileSync(f, 'utf8').split('\n'); for (let n = 0, c = 0; n < l.length && c < 3; n++) if (l[n].toLowerCase().includes(q)) { out.push({ arquivo: r, linha: n + 1 }); c++; } }
       return out;
     },
+    daPasta: async (f) => { try { const r = path.relative(fs.realpathSync(root), fs.realpathSync(f)); return r && !r.startsWith('..') ? r.split(path.sep).join('/') : ''; } catch { return null; } },
     gravar: async (f, texto, mtime) => { conta.gravar = (conta.gravar ?? 0) + 1; const st = fs.statSync(cheio(f)); if (Math.abs(st.mtimeMs - mtime) > 2) throw new Error('O arquivo mudou no disco desde que você abriu. Recarregue antes de salvar.'); fs.writeFileSync(cheio(f), texto, 'utf8'); return { mtime: fs.statSync(cheio(f)).mtimeMs }; },
   };
 }

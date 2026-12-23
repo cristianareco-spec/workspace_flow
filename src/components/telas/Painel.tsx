@@ -115,7 +115,7 @@ export function Painel({ s, v, area, folha, aba, aoAbrir, pedindo, aoPedir, mand
   const pai = el.trilha[el.trilha.length - 2], temPai = !!pai && !/^(body|html)$/.test(pai.tag), C = aberta ? ABAS[aberta].C : null;
   const enviar = () => { if (texto.trim()) { mandar(texto.trim()); setTexto(''); aoPedir(false); } };
   return (
-    <section ref={caixa} className={`tp float${v.mexendo ? ' longe' : ''}`} aria-label={`Ajustes: ${quem.nome}`} style={{ maxHeight: Math.max(180, area.h - 16), transform: `translate(${Math.round(lugar?.x ?? -999)}px, ${Math.round(lugar?.y ?? 0)}px)` }}
+    <section ref={caixa} className={`tp float${v.puxando ? ' longe' : ''}`} aria-label={`Ajustes: ${quem.nome}`} style={{ maxHeight: Math.max(180, area.h - 16), transform: `translate(${Math.round(lugar?.x ?? -999)}px, ${Math.round(lugar?.y ?? 0)}px)` }}
       onPointerEnter={() => { dentro.current = true; }} onPointerLeave={() => { dentro.current = false; }}>
       <header className="tp-hd" onPointerDown={mover} onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button')) { preso.current = null; visto.current = -1; setLugar(lugarDoPainel({ x: x0, y: y0, w, h }, area, tam)); } }}>
         <Titulo n={3} tom="ia" icone="target" lado={<>{temPai && <button type="button" className="tp-pai" onClick={() => s.escolherPai(1)} title="Escolher o que está em volta desta parte"><Icon name="group" size={13} />Em volta</button>}<button type="button" className="tp-x" onClick={() => s.soltar()} aria-label="Fechar os ajustes" title="Fechar (Esc)"><Icon name="x" size={14} /></button></>}>{quem.nome}</Titulo>

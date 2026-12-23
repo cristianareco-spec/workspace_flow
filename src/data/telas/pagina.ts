@@ -29,7 +29,7 @@ export type Servidor = { vite: boolean; next: boolean; vivo: boolean };
 /** O que a página avisa. */
 export type Aviso =
   | { t: 'pronta' } | { t: 'nada' } | { t: 'escolheu'; el: NaTela } | { t: 'caixa'; caixa: Caixa | null }
-  | { t: 'muda'; valores: Record<string, string>; gesto: number; fim: boolean } | { t: 'pega'; parte: string }
+  | { t: 'muda'; valores: Record<string, string>; gesto: number; fim: boolean } | { t: 'pega'; parte: string } | { t: 'larga' }
   | { t: 'texto?'; de: string } | { t: 'texto'; de: string; para: string; fim: '' | 'sim' | 'nao' } | { t: 'mexeu' } | { t: 'tecla'; k: 'desfazer' | 'refazer' | 'salvar' | 'sair' };
 /** Uma mudança a mostrar: em quem, o que sai e o que entra. */
 export type NaPrevia = { chaves: string[]; /** Só os que têm estas classes. */ tem?: string[]; /** Só os que vêm deste uso do componente. */ dono?: { i: number; chaves: string[] }; regra?: { folha: string; caminho: string[] }; tirar: string[]; por: Record<string, string>; texto?: { de: string; para: string } };
@@ -294,22 +294,26 @@ function naPagina(cfg: Cfg) {
     if (v) s.setProperty(eixo, v, i); else s.removeProperty(eixo); if (t) s.setProperty('transition', t, ti); else s.removeProperty('transition'); if (!s.length && !previas.get(e)?.estilo) e.removeAttribute('style');
     const g = previas.get(e); if (g) g.pos.estilo = e.getAttribute('style'); return d > 1 ? Math.min(2.5, 10 / d) : 1;
   });
+  type Mexida = { clientX: number; clientY: number; altKey: boolean; shiftKey: boolean; buttons?: number };
+  /** O puxão em andamento. Fora da página o mouse é do trama, que conta por aqui onde ele está. */
+  let puxao: { anda: (m: Mexida) => void; solta: () => void } | null = null;
   const puxar = (ev: PointerEvent, p: string, alvo: HTMLElement) => {
     if (!sel) return; const e = sel, s = estilo(e), x0 = ev.clientX, y0 = ev.clientY, caixaBorda = s.boxSizing === 'border-box', w0 = px(s.width), h0 = px(s.height), limite = (v: number) => Math.max(0, Math.round(v));
     parte = p; gesto++; indo = true; alvo.setPointerCapture(ev.pointerId); diz({ t: 'pega', parte: p }); vidro.style.cursor = alvo.style.cursor || getComputedStyle(alvo).cursor;
     const eixoX = /e|w/.test(p), eixoY = /n|s/.test(p), pega = p.length <= 2, fx = pega && eixoX ? fator(e, 'width', p.includes('e') ? 'right' : 'left') : 1, fy = pega && eixoY ? fator(e, 'height', p.includes('s') ? 'bottom' : 'top') : 1;
     const minX = caixaBorda ? px(s.paddingLeft) + px(s.paddingRight) + px(s.borderLeftWidth) + px(s.borderRightWidth) : 0, minY = caixaBorda ? px(s.paddingTop) + px(s.paddingBottom) + px(s.borderTopWidth) + px(s.borderBottomWidth) : 0, v0 = pega ? 0 : px(s.getPropertyValue(p)), op: Record<string, string> = { 'padding-left': 'padding-right', 'padding-right': 'padding-left', 'padding-top': 'padding-bottom', 'padding-bottom': 'padding-top' };
-    let ult: Record<string, string> = {}, quadroPed = 0, ultimoEv = ev;
-    const conta = (m: PointerEvent): Record<string, string> => {
+    let ult: Record<string, string> = {}, quadroPed = 0, ultimoEv: Mexida = ev;
+    const conta = (m: Mexida): Record<string, string> => {
       const dx = m.clientX - x0, dy = m.clientY - y0;
       if (pega) return { ...(eixoX ? { width: `${Math.max(Math.round(minX), limite(w0 + (p.includes('e') ? dx : -dx) * fx))}px` } : {}), ...(eixoY ? { height: `${Math.max(Math.round(minY), limite(h0 + (p.includes('s') ? dy : -dy) * fy))}px` } : {}) };
       const d = p === 'padding-left' || p === 'column-gap' ? dx : p === 'padding-right' ? -dx : p === 'padding-top' || p === 'row-gap' ? dy : -dy, v = `${limite(v0 + d)}px`;
       // Alt puxa os dois lados juntos; com Shift, os quatro
       return p.startsWith('padding') && m.shiftKey ? { 'padding-top': v, 'padding-right': v, 'padding-bottom': v, 'padding-left': v } : p.startsWith('padding') && m.altKey ? { [p]: v, [op[p]]: v } : { [p]: v };
     };
-    const anda = (m: PointerEvent) => { ultimoEv = m; if (quadroPed) return; quadroPed = requestAnimationFrame(() => { quadroPed = 0; const v = conta(ultimoEv); if (JSON.stringify(v) !== JSON.stringify(ult)) { ult = v; muda(v, false); } }); };
-    const solta = () => { cancelAnimationFrame(quadroPed); alvo.removeEventListener('pointermove', anda); alvo.removeEventListener('pointerup', solta); alvo.removeEventListener('pointercancel', solta); indo = false; vidro.style.cursor = ''; const v = conta(ultimoEv), moveu = Math.abs(ultimoEv.clientX - x0) + Math.abs(ultimoEv.clientY - y0) > 1; if (moveu || Object.keys(ult).length) muda(v, true); else { mostraValor(''); } desenha(true); };
-    alvo.addEventListener('pointermove', anda); alvo.addEventListener('pointerup', solta); alvo.addEventListener('pointercancel', solta);
+    // sem botão apertado, a pessoa soltou onde a página não viu
+    const anda = (m: Mexida) => { if (m.buttons === 0) { solta(); return; } ultimoEv = m; if (quadroPed) return; quadroPed = requestAnimationFrame(() => { quadroPed = 0; const v = conta(ultimoEv); if (JSON.stringify(v) !== JSON.stringify(ult)) { ult = v; muda(v, false); } }); };
+    const solta = () => { if (puxao?.solta !== solta) return; puxao = null; cancelAnimationFrame(quadroPed); alvo.removeEventListener('pointermove', anda); alvo.removeEventListener('pointerup', solta); alvo.removeEventListener('pointercancel', solta); indo = false; vidro.style.cursor = ''; const v = conta(ultimoEv), moveu = Math.abs(ultimoEv.clientX - x0) + Math.abs(ultimoEv.clientY - y0) > 1; if (moveu || Object.keys(ult).length) muda(v, true); else mostraValor(''); diz({ t: 'larga' }); desenha(true); };
+    puxao = { anda, solta }; alvo.addEventListener('pointermove', anda); alvo.addEventListener('pointerup', solta); alvo.addEventListener('pointercancel', solta);
   };
   let solta2 = 0, andando: { p: string; v: number } | null = null;
   /** As setas mexem no que a pessoa tocou por último: um espaço, um vão ou o tamanho. */
@@ -403,6 +407,7 @@ function naPagina(cfg: Cfg) {
     /** O editor descobriu que estes vieram do mesmo lugar: a partir daqui eles têm a mesma chave. */
     marcar(chave: string, l: number[][]) { for (const x of l) { const e = doLugar(x); if (e) marcadas.set(e, chave); } mapa = null; marcaIrmaos(); desenha(true); },
     /** Como estes lugares estão no código agora, sem a prévia. */
+    arrasta(x: number, y: number, alt: boolean, shift: boolean, fim: boolean) { puxao?.anda({ clientX: x, clientY: y, altKey: alt, shiftKey: shift }); if (fim) puxao?.solta(); },
     medir(l: { lugar: number[]; tag: string; props: string[] }[]) { return semPrevia(() => l.map((x) => { const e = doLugar(x.lugar); if (!e || e.tagName.toLowerCase() !== x.tag) return null; const c = lerCss(e); return { css: Object.fromEntries(x.props.map((p) => [p, c[p] ?? ''])), texto: textoTodo(e) }; })); },
     /** Os elementos que as mudanças pegam e como eles estão agora, com a prévia: é o que o código tem de mostrar depois de salvo. */
     esperado(max = 14): Medida[] {

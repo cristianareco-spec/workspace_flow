@@ -16,6 +16,7 @@ const doComputador = (root: string): Io => ({
   ler: async (a) => { try { const r = await desktop!.proj.read(root, a); return { texto: r.texto, mtime: r.mtime }; } catch { return null; } },
   buscar: async (t) => { try { return await desktop!.proj.search(root, t); } catch { return []; } },
   gravar: (a, t, m) => desktop!.proj.write(root, a, t, m),
+  daPasta: async (inteiro) => { try { return await desktop!.proj.onde(root, inteiro); } catch { return null; } },
 });
 
 /* ---------- o exemplo da versão web: dois arquivos, e salvar fica só na memória ---------- */

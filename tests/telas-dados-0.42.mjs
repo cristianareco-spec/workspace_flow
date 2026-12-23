@@ -11,6 +11,7 @@ import { dobrar, linhasDe } from '../src/data/telas/linhas.ts';
 import { configDo, variaveisDo } from '../src/data/telas/tema.ts';
 import { lugarDe, planejar, resultado, somar, valido } from '../src/data/telas/planejar.ts';
 import { PROPS } from '../src/data/telas/pagina.ts';
+import { Localizador } from '../src/data/telas/achar.ts';
 import { escurecer, fundoDe, virarDegrade, abasDe, comAneis, dizTodos, enderecoDe, enderecoLocal, lerNumero, lugarDoPainel, niveisDeSombra, quemE, rapidasDe, somarTodos, temMedida } from '../src/data/telas/gente.ts';
 
 const erros = []; let n = 0;
@@ -304,5 +305,14 @@ const est = (valores) => ({ tipo: 'estilo', valores }), txt = (de, para) => ({ t
   eq([enderecoDe(V, 5173), enderecoDe(`Port 5173 is in use\n${V}`, 5173), enderecoDe('   ▲ Next.js 16\n   - Local:        http://localhost:3000\n   - Network:      http://192.168.0.5:3000'), enderecoDe('│   - Local:    http://localhost:3000        │'), enderecoDe('Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C)'), enderecoDe('nada ainda')], ['http://localhost:5174/', 'http://localhost:5174/', 'http://localhost:3000/', 'http://localhost:3000/', 'http://localhost:8000/', ''], 'endereço que o servidor conta');
   eq([enderecoDe('[web] Local: http://localhost:5173/app/\n[api] API em http://localhost:3333', 0), enderecoDe('Local: http://localhost:5173/\n(depois) Local: http://localhost:5175/', 0), enderecoDe('Local: http://localhost:5199/\nLocal: http://localhost:5173/', 5199)], ['http://localhost:5173/app/', 'http://localhost:5175/', 'http://localhost:5199/'], 'endereço: a tela antes da API, a porta esperada, a última vez');
   eq([enderecoLocal('5173'), enderecoLocal('localhost:3000/loja'), enderecoLocal('https://site.com'), enderecoLocal('  ')], ['http://localhost:5173/', 'http://localhost:3000/loja', '', ''], 'endereço digitado: só deste computador');
+}
+/* ---------- de que pasta é o arquivo que a página está rodando ---------- */
+{
+  const APP = 'export function App() {\n  return <main className="p-4"><h1>Loja da obra</h1><p>Entrega em dois dias</p></main>\n}\n', disco = { 'src/App.tsx': APP, 'src/lib/cn.ts': 'export const cn = 1' };
+  const io = (root, daPasta) => ({ root, ler: async (a) => (disco[a] ? { texto: disco[a], mtime: 1 } : null), buscar: async (t) => Object.keys(disco).filter((x) => x.includes(t)).map((arquivo) => ({ arquivo, linha: 0 })), gravar: async () => ({ mtime: 1 }), ...(daPasta ? { daPasta } : {}) });
+  const onde = async (root, caminho, daPasta, conteudo) => new Localizador(io(root, daPasta), async () => null).noProjeto(caminho, true, conteudo), nunca = async () => { throw new Error('não precisava perguntar'); };
+  eq(await onde('/p/loja', '/p/loja/src/App.tsx', nunca), 'src/App.tsx', 'dentro da pasta: nem pergunta'); eq(await onde('/atalho/loja', '/disco2/loja/src/App.tsx', async () => 'src/App.tsx'), 'src/App.tsx', 'pasta aberta por um atalho: o app sabe que é a mesma');
+  eq(await onde('/p/loja', '/p/outra/src/App.tsx', async () => ''), 'outra-pasta', 'arquivo com o mesmo nome em outra pasta é de outro projeto'); eq(await onde('frota:abc12', '/p/loja/src/App.tsx', async () => ''), 'outra-pasta', 'na cópia de um agente também'); eq(await onde('frota:abc12', '/dados/copias/abc12/src/App.tsx', async () => 'src/App.tsx'), 'src/App.tsx', 'e a cópia é reconhecida');
+  eq([await onde('/p/loja', '/app/src/App.tsx', async () => null, APP), await onde('/p/loja', '/app/src/App.tsx', async () => null, 'import x from "y"\nexport default function Painel() { return <ul><li>Outra coisa</li></ul> }')], ['src/App.tsx', null], 'servidor num contêiner: vale o fim do caminho, se o texto for o mesmo'); eq(await onde('C:\\Users\\ana\\loja', 'c:/users/ana/loja/src/App.tsx', nunca), 'src/App.tsx', 'no Windows, maiúscula e barra não mudam a pasta');
 }
 console.log(erros.length ? `\nFALHOU em ${erros.length} de ${n}` : `telas-dados: ${n} conferências, tudo certo`); process.exit(erros.length ? 1 : 0);

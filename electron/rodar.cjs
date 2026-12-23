@@ -61,7 +61,7 @@ function detect(base, opt = {}) {
   if (has(base, 'artisan')) return { comando: 'php artisan serve', instalar: '', porta: 8000, motivo: 'Laravel (artisan)' };
   if (has(base, 'bin/rails')) return { comando: 'bin/rails server', instalar: '', porta: 3000, motivo: 'Rails' };
   if (has(base, 'pubspec.yaml')) return { comando: 'flutter run', instalar: '', porta: 0, motivo: 'Flutter (pubspec.yaml)' };
-  if (has(base, 'index.html')) return { comando: 'npx serve .', instalar: '', porta: 3000, motivo: 'site estático (index.html)' };
+  if (has(base, 'index.html')) return { comando: 'npx --yes serve .', instalar: '', porta: 3000, motivo: 'site estático (index.html)' };
   return null;
 }
 

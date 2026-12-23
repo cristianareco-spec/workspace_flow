@@ -44,7 +44,7 @@ export function Telas({ id, d, de, mudar }: { id: string; d: DadoCard; de: strin
   useLayoutEffect(() => { setQuadroFr(casa.current!.closest<HTMLElement>('.fr-area')); const p = palco.current!, c = corpo.current!, mede = () => setArea({ w: p.clientWidth, h: p.clientHeight, todo: c.clientWidth }); mede(); const o = new ResizeObserver(mede); o.observe(p); o.observe(c); return () => o.disconnect(); }, []);
   useEffect(() => { if (r.url) { setPagina((p) => { try { return p && new URL(p).origin === new URL(r.url).origin ? p : r.url; } catch { return r.url; } }); setDono(''); } }, [r.url]);
   // a página abriu: confere se ela é mesmo deste projeto, porque duas pastas podem usar a mesma porta
-  const conferida = useRef(''); useEffect(() => { if (v.fase !== 'pronta' || !desktop?.proj || conferida.current === r.url) return; conferida.current = r.url; void s.deQuem().then(setDono); }, [v.fase, r.url, s]);
+  const conferida = useRef(''); useEffect(() => { if (r.fase !== 'no-ar') { conferida.current = ''; setDono(''); } }, [r.fase]); useEffect(() => { if (v.fase !== 'pronta' || !desktop?.proj || conferida.current === r.url) return; conferida.current = r.url; void s.deQuem().then(setDono); }, [v.fase, r.url, s]);
   // quem mexe na página está mexendo nesta janela: ela vem para a frente
   const frente = useCallback(() => useAbertos.getState().frente(id), [id]); useEffect(() => { if (v.el) frente(); setPedindo(false); }, [v.el?.n, frente]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const olha = () => s.mexeuNoDisco(); window.addEventListener('focus', olha); window.addEventListener('trama:arquivo-gravado', olha); return () => { window.removeEventListener('focus', olha); window.removeEventListener('trama:arquivo-gravado', olha); }; }, [s]);
@@ -80,7 +80,7 @@ export function Telas({ id, d, de, mudar }: { id: string; d: DadoCard; de: strin
       </div>
       <div ref={corpo} className={`tl-corpo${solto || !codigo ? ' so' : ''}`} style={codigo ? { gridTemplateColumns: `minmax(0, 1fr) ${larg}px` } : undefined}>
         <div ref={palco} className={`tl-palco${v.modo === 'usar' ? ' usa' : ''}`}>
-          {noAr && area.w > 0 && <div ref={folha} className={`tl-folha ${aparelho}`} style={{ left: pos.x, top: pos.y, width: largura * e, height: altura * e }}><Quadro s={s} url={pagina} largura={largura} altura={altura} escala={e} aoTocar={frente} aoFalhar={() => void r.ver()} aoNavegar={(u) => { setPagina(u); mudar({ url: u }); }} /></div>}
+          {noAr && area.w > 0 && <div ref={folha} className={`tl-folha ${aparelho}`} style={{ left: pos.x, top: pos.y, width: largura * e, height: altura * e }}><Quadro s={s} url={pagina} largura={largura} altura={altura} escala={e} puxando={v.puxando} aoTocar={frente} aoFalhar={() => void r.ver()} aoNavegar={(u) => { setPagina(u); mudar({ url: u }); }} /></div>}
           {noAr && v.fase === 'abrindo' && !r.caiu && <div className="tl-espera"><CarregandoTrama detalhe="Abrindo a tela do projeto" /></div>}
           {!noAr && <Parado r={r} root={root} de={de} />}
           {noAr && v.el && v.modo === 'editar' && v.fase !== 'abrindo' && <Painel s={s} v={v} area={area} folha={pos} aba={aba} aoAbrir={setAba} pedindo={pedindo} aoPedir={setPedindo} mandar={(t) => pedir(s.pedido(false, t))} />}

@@ -122,6 +122,8 @@ type Bridge = {
     read: (root: string, file: string) => Promise<{ texto: string; mtime: number; tamanho: number; ext: string; linguagem: string; cor: string; area: string }>;
     write: (root: string, file: string, texto: string, mtime?: number) => Promise<{ mtime: number }>;
     search: (root: string, termo: string) => Promise<{ arquivo: string; linha: number; trecho: string }[]>;
+    /** Um caminho inteiro é desta pasta? O caminho dentro dela, '' se é de outra, null se não existe neste computador. */
+    onde: (root: string, inteiro: string) => Promise<string | null>;
     git: (root: string) => Promise<ProjGit | null>;
     commit: (root: string, mensagem: string) => Promise<ProjGit>;
     push: (root: string) => Promise<ProjGit>;

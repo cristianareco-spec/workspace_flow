@@ -27,9 +27,9 @@ export type Falta = { chave: string; props: string[]; motivo: string };
 export type Vista = {
   fase: 'abrindo' | 'pronta' | 'salvando'; modo: 'editar' | 'usar'; el: NaTela | null; /** Procurando no código. */ achando: boolean; motivo: '' | 'nada' | 'varios' | 'outra-pasta';
   lugar: Lugar | null; /** O estilo do escolhido como a tela mostra agora. */ css: Valores; onde: Onde | null; paleta: Paleta | null; mudancas: number; /** Quantas o próprio trama sabe gravar. */ grava: number; /** Quantas são do lugar escolhido. */ aqui: number; desfaz: boolean; refaz: boolean;
-  falta: Falta[]; codigo: Arquivo | null; arquivos: string[]; recado: Recado | null; /** Cresce cada vez que o código ao lado muda: acende o fio. */ pulso: number; /** A parte do elemento que a pessoa pegou por último. */ parte: string; /** Está puxando neste instante. */ mexendo: boolean; escrevendo: boolean;
+  falta: Falta[]; codigo: Arquivo | null; arquivos: string[]; recado: Recado | null; /** Cresce cada vez que o código ao lado muda: acende o fio. */ pulso: number; /** A parte do elemento que a pessoa pegou por último. */ parte: string; /** Está mudando neste instante, com o mouse ou com as setas. */ mexendo: boolean; /** O botão do mouse está apertado numa alça ou numa faixa. */ puxando: boolean; escrevendo: boolean;
 };
-const NADA: Vista = { fase: 'abrindo', modo: 'editar', el: null, achando: false, motivo: '', lugar: null, css: {}, onde: null, paleta: null, mudancas: 0, grava: 0, aqui: 0, desfaz: false, refaz: false, falta: [], codigo: null, arquivos: [], recado: null, pulso: 0, parte: '', mexendo: false, escrevendo: false };
+const NADA: Vista = { fase: 'abrindo', modo: 'editar', el: null, achando: false, motivo: '', lugar: null, css: {}, onde: null, paleta: null, mudancas: 0, grava: 0, aqui: 0, desfaz: false, refaz: false, falta: [], codigo: null, arquivos: [], recado: null, pulso: 0, parte: '', mexendo: false, puxando: false, escrevendo: false };
 
 const nomeDo = (a: string) => a.split('/').pop() ?? a, pausa = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), plural = (n: number, um: string, mais: string) => `${n} ${n === 1 ? um : mais}`;
 /** Uma família de propriedades é uma mudança só para a pessoa: puxar o canto muda largura e altura. */
@@ -40,7 +40,7 @@ const contar = (ops: Operacao[]) => somar(ops).reduce((n, o) => n + (o.tipo === 
 function comMemoria(io: Io): Io & { limpar: () => void } {
   const l = new Map<string, { t: number; p: ReturnType<Io['ler']> }>(), b = new Map<string, { t: number; p: ReturnType<Io['buscar']> }>();
   const serve = <T,>(m: Map<string, { t: number; p: T }>, k: string, ms: number, f: () => T): T => { const x = m.get(k); if (x && Date.now() - x.t < ms) return x.p; const p = f(); m.set(k, { t: Date.now(), p }); return p; };
-  return { root: io.root, ler: (a) => serve(l, a, 1200, () => io.ler(a)), buscar: (t) => serve(b, t, 20000, () => io.buscar(t)), gravar: (a, t, m) => { l.clear(); b.clear(); return io.gravar(a, t, m); }, limpar: () => { l.clear(); b.clear(); } };
+  return { root: io.root, ler: (a) => serve(l, a, 1200, () => io.ler(a)), buscar: (t) => serve(b, t, 20000, () => io.buscar(t)), gravar: (a, t, m) => { l.clear(); b.clear(); return io.gravar(a, t, m); }, ...(io.daPasta ? { daPasta: io.daPasta } : {}), limpar: () => { l.clear(); b.clear(); } };
 }
 
 export class Sessao {
@@ -67,7 +67,7 @@ export class Sessao {
 
   /* ---------- a página ---------- */
   /** Sem página (a janela saiu da tela), o que não foi salvo fica guardado e volta quando ela abrir de novo. */
-  ligar(p: Pagina | null) { this.pagina = p; if (!p) { this.aberta = false; this.vivo = null; this.por({ fase: 'abrindo', el: null, achando: false, motivo: '', lugar: null, css: {}, onde: null, mexendo: false, escrevendo: false }); } }
+  ligar(p: Pagina | null) { this.pagina = p; if (!p) { this.aberta = false; this.vivo = null; this.por({ fase: 'abrindo', el: null, achando: false, motivo: '', lugar: null, css: {}, onde: null, mexendo: false, puxando: false, escrevendo: false }); } }
   private async rodar<T>(c: string): Promise<T | null> { try { return (await this.pagina?.rodar(c)) as T ?? null; } catch { return null; } }
   private api<T>(f: string, ...a: unknown[]): Promise<T | null> { return this.rodar<T>(`window.__telas?.${f}(${a.map((x) => JSON.stringify(x) ?? 'null').join(',')})`); }
   /** A página abriu, ou recarregou por inteiro. */
@@ -75,6 +75,8 @@ export class Sessao {
     this.vez++; this.aberta = false; this.io.limpar(); this.loc = this.novoLocalizador(); this.paletaP = null; this.usosP.clear();
     await this.rodar(roteiro(this.escalaDa, this.v.modo));
   }
+  /** O mouse saiu da página no meio de um puxão: o trama conta onde ele está, e quando soltou. */
+  arrasta(x: number, y: number, alt: boolean, shift: boolean, fim: boolean) { if (this.v.puxando) void this.api('arrasta', x, y, alt, shift, fim); }
   escala(n: number) { if (Math.abs(n - this.escalaDa) < 0.001) return; this.escalaDa = n; void this.api('escala', n); }
   modo(m: 'editar' | 'usar') { if (m === this.v.modo) return; this.por({ modo: m }); void (async () => { if (m === 'usar') await this.api('escolher', null); await this.api('modo', m); })(); }
   /** Uma tecla apertada fora da página, com o editor em foco. */
@@ -96,9 +98,9 @@ export class Sessao {
   aviso(o: Aviso) {
     if (o.t === 'pronta') { void this.pronta(); return; }
     if (o.t === 'escolheu') { void this.escolheu(o.el); return; }
-    if (o.t === 'nada') { this.vivo = null; this.rascunho = null; this.por({ el: null, achando: false, motivo: '', lugar: null, css: {}, onde: null, parte: '', mexendo: false, escrevendo: false }); this.mostrarCodigo(); return; }
+    if (o.t === 'nada') { this.vivo = null; this.rascunho = null; this.por({ el: null, achando: false, motivo: '', lugar: null, css: {}, onde: null, parte: '', mexendo: false, puxando: false, escrevendo: false }); this.mostrarCodigo(); return; }
     if (o.t === 'caixa') { if (this.v.el && o.caixa) this.por({ el: { ...this.v.el, caixa: o.caixa } }); return; }
-    if (o.t === 'pega') { this.por({ parte: o.parte }); return; }
+    if (o.t === 'pega') { this.por({ parte: o.parte, puxando: true }); return; } if (o.t === 'larga') { this.por({ puxando: false }); return; }
     if (o.t === 'muda') { if (this.v.mexendo === o.fim) this.por({ mexendo: !o.fim }); this.mudar(o.valores, `p${this.vez}:${o.gesto}`, o.fim); return; }
     if (o.t === 'texto?') { void this.podeEscrever(o.de); return; }
     if (o.t === 'texto') { this.texto(o.de, o.para, o.fim); return; }
@@ -121,7 +123,7 @@ export class Sessao {
   }
 
   /* ---------- a escolha ---------- */
-  private async escolheu(el: NaTela) { this.vivo = null; this.rascunho = null; this.por({ el, css: el.agora, achando: true, motivo: '', lugar: null, onde: null, parte: '', mexendo: false, escrevendo: false, recado: this.v.recado?.tom === 'erro' || Date.now() - this.recadoEm < 2500 ? this.v.recado : null }); await this.entender(el); }
+  private async escolheu(el: NaTela) { this.vivo = null; this.rascunho = null; this.por({ el, css: el.agora, achando: true, motivo: '', lugar: null, onde: null, parte: '', mexendo: false, puxando: false, escrevendo: false, recado: this.v.recado?.tom === 'erro' || Date.now() - this.recadoEm < 2500 ? this.v.recado : null }); await this.entender(el); }
   /** Acha o escolhido no código. Uma escolha nova no meio do caminho faz esta valer nada. */
   private async entender(el: NaTela) {
     const { vivo, motivo } = await this.localizar(el); if (this.v.el?.n !== el.n) return;
