@@ -4,7 +4,7 @@
 // Uso: npm run build && xvfb-run -a node tests/frota-app-0.41.mjs [pasta para fotos]
 import fs from 'node:fs'; import path from 'node:path';
 import { abrirFrota } from './apoio/app-frota.mjs';
-const { app, page, proj, g, ok, foto, fechar, falhou } = await abrirFrota(process.argv[2]);
+const { app, page, proj, g, ok, foto, ler, fechar, falhou } = await abrirFrota(process.argv[2]);
 const cartao = (t) => page.locator('.fr-cartao', { hasText: t }); const col = (n) => page.locator(`.fr-col.c-${n}`);
 const painel = page.locator('.fr-painel');
 const msgs = () => app.evaluate(() => globalThis.__d.msgs.map((m) => m.message));
@@ -37,14 +37,14 @@ try {
   await painel.getByRole('tab', { name: 'Resumo' }).click(); await painel.getByLabel('Pedir ajuste ao agente').fill('escrever extra.txt sim'); await painel.getByRole('button', { name: 'Pedir ajuste' }).click();
   await painel.getByRole('tab', { name: 'Mudanças (3)' }).waitFor();
   // cancelar a confirmação não junta; confirmar junta
-  await app.evaluate(() => { globalThis.__d.resposta = 1; }); await painel.getByRole('button', { name: 'Juntar ao projeto' }).click(); await page.waitForTimeout(700); ok(fs.readFileSync(path.join(proj, 'preco.txt'), 'utf8').includes('dois'), 'cancelar não junta');
+  await app.evaluate(() => { globalThis.__d.resposta = 1; }); await painel.getByRole('button', { name: 'Juntar ao projeto' }).click(); await page.waitForTimeout(700); ok(ler('preco.txt').includes('dois'), 'cancelar não junta');
   await app.evaluate(() => { globalThis.__d.resposta = 0; }); await painel.getByRole('button', { name: 'Juntar ao projeto' }).click();
-  await col('pronto').locator('.fr-cartao', { hasText: 'Preço maior' }).waitFor(); ok(fs.readFileSync(path.join(proj, 'preco.txt'), 'utf8') === 'um\nAAA\ntres\n' && fs.existsSync(path.join(proj, 'extra.txt')), 'projeto recebeu a mudança');
+  await col('pronto').locator('.fr-cartao', { hasText: 'Preço maior' }).waitFor(); ok(ler('preco.txt') === 'um\nAAA\ntres\n' && fs.existsSync(path.join(proj, 'extra.txt')), 'projeto recebeu a mudança');
   ok((await msgs()).filter((m) => /^Juntar “Preço maior/.test(m)).length === 2, 'confirmação nativa'); await painel.getByRole('button', { name: 'Fechar', exact: true }).click();
   // conflito: avisa, o agente acerta, junta
   await cartao('Aviso de frete').getByRole('button', { name: 'Juntar' }).click(); await cartao('Aviso de frete').getByText('Bateu com outra mudança').waitFor(); await foto('quadro-conflito');
   await cartao('Aviso de frete').getByRole('button', { name: 'Pedir para acertar' }).click(); await cartao('Aviso de frete').getByRole('button', { name: 'Juntar' }).waitFor(); await cartao('Aviso de frete').getByRole('button', { name: 'Juntar' }).click();
-  await col('pronto').locator('.fr-cartao', { hasText: 'Aviso de frete' }).waitFor(); ok(fs.readFileSync(path.join(proj, 'preco.txt'), 'utf8') === 'um\nBBB\nAAA\ntres\n', 'conflito resolvido no projeto');
+  await col('pronto').locator('.fr-cartao', { hasText: 'Aviso de frete' }).waitFor(); ok(ler('preco.txt') === 'um\nBBB\nAAA\ntres\n', 'conflito resolvido no projeto');
   // aviso fora da Frota, parar, continuar, descartar
   await cartao('Relatório').click(); await painel.getByRole('button', { name: 'Parar' }).click(); await cartao('Relatório').getByText('Parou no meio').waitFor(); await foto('parou');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await foto('escuro'); await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });

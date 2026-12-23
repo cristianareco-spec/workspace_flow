@@ -5,7 +5,7 @@
  */
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { abrirFrota, raiz } from './apoio/app-frota.mjs';
+import { abrirFrota, ambiente, raiz } from './apoio/app-frota.mjs';
 const { _electron } = createRequire(import.meta.url)('playwright'), eletron = createRequire(import.meta.url)('electron');
 const pasta = process.argv[2], um = await abrirFrota(pasta), { app, page, ok, foto, ud, T, falhou, fechar, erros } = um;
 const falas = (p) => p.locator('.fcv > ol > li').evaluateAll((l) => l.map((x) => (x.classList.contains('voce') ? 'voce: ' : 'agente: ') + (x.querySelector('.fcv-balao')?.textContent ?? '').split('\n')[0]));
@@ -19,7 +19,7 @@ try {
   const antes = await falas(page), fez = await passos(page); ok(JSON.stringify(antes) === JSON.stringify(['voce: Primeira tarefa', 'agente: Terminei.']), 'a conversa: ' + JSON.stringify(antes)); ok(JSON.stringify(fez) === JSON.stringify(['Leu preco.txt', 'Conferiu npm test', 'Editou preco.txt']), 'o que ele fez: ' + JSON.stringify(fez)); await foto('terminou');
   // fecha o app e abre de novo, com os mesmos dados
   await Promise.race([app.close().catch(() => {}), new Promise((r) => setTimeout(r, 6000)).then(() => app.process().kill('SIGKILL'))]);
-  outro = await _electron.launch({ executablePath: eletron, args: [raiz, '--no-sandbox', '--user-data-dir=' + ud], timeout: 40000, env: { ...process.env, HOME: T, SHELL: '/bin/sh', PATH: path.join(T, 'bin') + ':' + process.env.PATH } });
+  outro = await _electron.launch({ executablePath: eletron, args: [raiz, '--no-sandbox', '--user-data-dir=' + ud], timeout: 40000, env: ambiente(T) });
   const p = await outro.firstWindow(); p.setDefaultTimeout(9000); p.on('pageerror', (e) => erros.push('erro na página: ' + e)); await outro.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900)); await p.waitForTimeout(1200);
   await p.evaluate(() => { location.hash = '#/frota'; }); await p.locator('.fr-cartao .fr-titulo', { hasText: 'Primeira tarefa' }).click(); await p.getByRole('tab', { name: 'Conversa' }).click(); await p.locator('.fcv li').first().waitFor();
   ok(JSON.stringify([await falas(p), await passos(p)]) === JSON.stringify([antes, fez]), 'depois de reabrir: ' + JSON.stringify(await falas(p))); if (pasta) { await p.waitForTimeout(400); await p.screenshot({ path: `${pasta}/reabriu.png` }); }
