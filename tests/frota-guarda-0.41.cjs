@@ -220,7 +220,7 @@ rodar({
   // os cards do trama mexendo na cópia: apagar funciona, e olhar o Git não roda nada que o agente deixou lá
   async cards() {
     const m = motor(), prova = path.join(T, 'rodou-no-card'), t = await tarefa(m, projetoNovo(), (c) => {
-      poe(c, { 'apagar.txt': 'x\n', 'preco.txt': 'mudou\n', 'extra/a.txt': 'x\n' }); const s = path.join(c, 'extra'); g(s, 'init', '-q', '-b', 'main'); g(s, 'add', '-A'); g(s, 'commit', '-qm', 'i'); fs.appendFileSync(path.join(s, '.git/config'), `[core]\n\tfsmonitor = "touch '${prova}'; false"\n`); poe(s, { 'a.txt': 'y\n' }); g(c, 'add', 'extra'); poe(c, { '.gitmodules': '[submodule "extra"]\n\tpath = extra\n\turl = x\n\tignore = none\n' }); fs.rmSync(prova, { force: true });
+      poe(c, { 'apagar.txt': 'x\n', 'preco.txt': 'mudou\n', 'extra/a.txt': 'x\n' }); const s = path.join(c, 'extra'); g(s, 'init', '-q', '-b', 'main'); g(s, 'add', '-A'); g(s, 'commit', '-qm', 'i'); fs.appendFileSync(path.join(s, '.git/config'), `[core]\n\tfsmonitor = "touch '${prova.replace(/\\/g, '/')}'; false"\n`); poe(s, { 'a.txt': 'y\n' }); g(c, 'add', 'extra'); poe(c, { '.gitmodules': '[submodule "extra"]\n\tpath = extra\n\turl = x\n\tignore = none\n' }); fs.rmSync(prova, { force: true });
     });
     const Module = require('node:module'), carga = Module._load, canais = {}, wc = {}, ud = fs.mkdtempSync(path.join(T, 'ud-'));
     Module._load = function (n, ...r) { return n === 'electron' ? { ipcMain: { handle: (k, f) => { canais[k] = f; }, on() {} }, dialog: { showMessageBox: async () => ({ response: 0 }) }, shell: { trashItem: async (p) => fs.rmSync(p, { recursive: true, force: true }) }, app: { on() {}, getPath: () => ud } } : carga.call(this, n, ...r); };

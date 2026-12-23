@@ -40,7 +40,8 @@ const ESCREVE = new Set(['worktree', 'add', 'commit', 'commit-tree', 'merge', 'c
 const MANDAM = ['package.json', '.npmrc', '.yarnrc.yml', 'bunfig.toml', '[Mm]akefile', 'GNUmakefile', '*.mk', 'build.gradle*', 'settings.gradle*', 'gradlew*', 'pom.xml', 'Cargo.toml', 'pyproject.toml', 'tox.ini', 'setup.cfg', 'pytest.ini', 'tsconfig*.json'].map((f) => `:(glob)**/${f}`);
 /** No meio da vez: ainda não terminou, nem falhou, nem fechou. */
 const NO_MEIO = /^(?:abrindo|trabalhando|conferindo|permissao|pergunta)$/;
-const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+/** O endereço de verdade. O jeito nativo também desfaz o nome curto do Windows ("C:\Users\JOAOSI~1") e a letra de um disco de rede. */
+const real = (p) => { for (const f of [fs.realpathSync.native, fs.realpathSync]) try { return f(p); } catch { /* tenta o outro */ } return path.resolve(p); };
 
 /**
  * Motor, sem Electron (testado em tests/frota-motor-0.41.cjs).

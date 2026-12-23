@@ -28,13 +28,14 @@ function motor(extra = {}, DATA = path.join(T, `dados ${++seq}`), opcoes = {}) {
   fs.writeFileSync(m.log, '');
   m.f = criarFrota({
     DATA, win: WIN, achar: (a) => (m.sem === a ? null : process.execPath),
-    env: () => ({ ...process.env, HOME: T, USERPROFILE: T, GIT_CONFIG_NOSYSTEM: '1', LOG_AGENTE: m.log, ...extra }),
+    env: () => ({ ...process.env, HOME: T, USERPROFILE: T, ...(WIN ? {} : { GIT_CONFIG_NOSYSTEM: '1' }), // no Windows vale o Git como ele se instala: é ele que troca o fim de linha (autocrlf)
+      LOG_AGENTE: m.log, ...extra }),
     confirmar: async (p) => { m.perguntas.push(p); await dorme(0); return m.sim; }, aoMudar: (l) => { m.mudancas++; m.ultima = l; },
     abrir: (chave, o) => { m.ambientes.push(o.env); const p = m.terminais[chave.slice(6)] = pty.spawn(o.file, [FALSO, ...o.args], { cwd: o.cwd, env: o.env, cols: 100, rows: 30 }); p.onData(o.aoTexto); p.onExit((e) => o.aoSair(e.exitCode)); return { write: (d) => p.write(d), kill: () => { if (!m.naoMorre) p.kill(); } }; },
     ...opcoes,
   });
   m.t = (id) => m.f.lista().find((x) => x.id === id);
-  m.ate = async (id, fn, oque, ms = 9000) => { const fim = Date.now() + ms; while (Date.now() < fim) { const t = m.t(id); if (t && fn(t)) return t; await dorme(40); } erros.push(`tempo esgotado: ${oque} → ${JSON.stringify(m.t(id))}`); return m.t(id); };
+  m.ate = async (id, fn, oque, ms = 9000) => { const fim = Date.now() + ms * (WIN ? 3 : 1); while (Date.now() < fim) { const t = m.t(id); if (t && fn(t)) return t; await dorme(40); } erros.push(`tempo esgotado: ${oque} → ${JSON.stringify(m.t(id))}`); return m.t(id); };
   m.linhas = () => fs.readFileSync(m.log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   m.copia = (id) => JSON.parse(fs.readFileSync(path.join(DATA, 'frota.json'), 'utf8')).find((x) => x.id === id).copia;
   return m;

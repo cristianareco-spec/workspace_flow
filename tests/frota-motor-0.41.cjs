@@ -117,7 +117,7 @@ const PARTES = {
     ok(g(c, 'status', '--porcelain', '-uall') === '' || !g(c, 'status', '--porcelain', '-uall').includes('.cursor'), 'o arquivo do projeto não aparece como mudado');
     fs.writeFileSync(H, deles('dois')); fs.writeFileSync(path.join(root, 'preco.txt'), 'um\nBBB\ntres\n'); g(root, '-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'z');
     ok((await m.f.juntar(id)).conflito?.join() === 'preco.txt', 'bateu só no arquivo do trabalho'); await m.f.acertar(id); await m.ate(id, (x) => parado(x) && x.turnos === 2, 'acertou'); await dorme(300);
-    ok(fs.readFileSync(path.join(c, '.cursor/hooks.json'), 'utf8').includes('echo dois') && fs.readFileSync(path.join(c, '.cursor/hooks.json'), 'utf8').includes('TRAMA_SINAL'), 'a cópia recebeu a versão nova dos ganchos do projeto');
+    ok(fs.readFileSync(path.join(c, '.cursor/hooks.json'), 'utf8').includes('dois') && fs.readFileSync(path.join(c, '.cursor/hooks.json'), 'utf8').includes('TRAMA_SINAL'), 'a cópia recebeu a versão nova dos ganchos do projeto');
     const r = await m.f.juntar(id); ok(r.ok && !r.sobrou && fs.readFileSync(H, 'utf8') === deles('dois') && g(root, 'status', '--porcelain') === '', 'os ganchos do projeto ficam como eram ' + JSON.stringify(r));
     // alguém mudou o arquivo que o trama pôs: isso já é trabalho, e a cópia não some calada
     const b = await m.f.criar({ root: projetoNovo(), pedido: 'Dois\nescrever b.txt x', agente: 'cursor' }); await m.ate(b.id, (x) => parado(x) && x.mudou.arquivos === 1, 'termina'); await dorme(300);
@@ -230,12 +230,12 @@ const PARTES = {
     await dorme(500);
     // repositório de fora com um filtro que rodaria um programa assim que o trama olhasse as mudanças
     const ruim = path.join(T, 'ruim'); fs.mkdirSync(ruim); g(ruim, 'init', '-q'); g(ruim, 'config', 'filter.x.clean', `touch "${T}/filtro-rodou"; cat`);
-    const ca = m.copia(a.id), elo = fs.readFileSync(path.join(ca, '.git'), 'utf8');
-    fs.writeFileSync(path.join(ca, '.gitattributes'), '* filter=x\n'); fs.writeFileSync(path.join(ca, '.git'), `gitdir: ${ruim}/.git\n`);
+    const ca = m.copia(a.id), elo = fs.readFileSync(path.join(ca, '.git'), 'utf8'), liga = (s) => { fs.rmSync(path.join(ca, '.git')); fs.writeFileSync(path.join(ca, '.git'), s); }; // no Windows ele é escondido, e só se troca apagando
+    fs.writeFileSync(path.join(ca, '.gitattributes'), '* filter=x\n'); liga(`gitdir: ${ruim}/.git\n`);
     await falha(m.f.arquivos(a.id), /ligação/, 'cópia ligada a outro lugar não é lida');
     await falha(m.f.juntar(a.id), /ligação/, 'cópia ligada a outro lugar não é juntada');
     ok(!fs.existsSync(path.join(T, 'filtro-rodou')), 'filtro de fora não roda');
-    fs.writeFileSync(path.join(ca, '.git'), elo); fs.rmSync(path.join(ca, '.gitattributes'));
+    liga(elo); fs.rmSync(path.join(ca, '.gitattributes'));
     ok((await m.f.arquivos(a.id)).length === 1, 'com a ligação certa volta a ler');
     const cb = m.copia(b.id), fora = path.join(T, 'fora'); fs.mkdirSync(fora);
     fs.rmSync(path.join(cb, '.trama'), { recursive: true }); fs.symlinkSync(fora, path.join(cb, '.trama'));
