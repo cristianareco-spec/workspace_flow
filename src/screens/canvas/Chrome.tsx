@@ -69,8 +69,8 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
         <BotaoNotificacoes />
         <BotaoComentarios espaco={space.id} />
         <FundoBotao spaceId={space.id} />
-        <button className="btn" onClick={onPresent}><Icon name="play" />Apresentar</button>
-        <button className="btn p" onClick={onShare}><Icon name="share" />Compartilhar</button>
+        <button className="btn cv-curto2" title="Apresentar" onClick={onPresent}><Icon name="play" />Apresentar</button>
+        <button className="btn p cv-curto3" title="Compartilhar" onClick={onShare}><Icon name="share" />Compartilhar</button>
       </div>
     </header>
   );

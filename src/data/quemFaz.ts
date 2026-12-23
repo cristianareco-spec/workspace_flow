@@ -25,4 +25,8 @@ export async function quemFazAgora(p: Pedido = {}) {
   const ver = () => quemFaz(usePreparo.getState().lista, { ...p, ultimo: ultimoAgente() });
   return ver() ?? (await conferirProgramas(), ver());
 }
-export const prontosAgora = () => prontos(usePreparo.getState().lista);
+/** Para a IA: antes de a busca acabar, a lista pareceria vazia. */
+export async function prontosAgora() {
+  if (usePreparo.getState().lista.some((p) => p.estado === 'procurando')) await conferirProgramas();
+  return prontos(usePreparo.getState().lista);
+}

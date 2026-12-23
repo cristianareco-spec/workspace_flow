@@ -156,7 +156,7 @@
 
 /* ---------- Boas-vindas (primeira abertura) e lista Primeiros passos ---------- */
 .bv-fundo { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; padding: 24px; background: rgb(var(--ink-rgb) / .38); backdrop-filter: blur(6px); }
-.bv { width: min(920px, 100%); max-height: min(640px, calc(100vh - 48px)); display: grid; grid-template-columns: 260px 1fr; border-radius: var(--r-panel); overflow: hidden; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--e4); color: var(--text); }
+.bv { width: min(920px, 100%); max-height: min(760px, calc(100vh - 48px)); display: grid; grid-template-columns: 260px 1fr; border-radius: var(--r-panel); overflow: hidden; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--e4); color: var(--text); }
 .bv { position: relative; grid-template-rows: minmax(0, 1fr); } .bv-main { min-height: 0; }
 .bv.pergunta { grid-template-columns: 1fr; width: min(760px, 100%); overflow: auto; }
 .bv-caminho { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; padding: 28px; } .bv-caminho > .btn { margin-left: -8px; }

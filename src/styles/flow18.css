@@ -1859,7 +1859,12 @@ body:has(.sb:not(.wide)) .bv-lista { left: 80px; }
   --janela-alt: env(titlebar-area-height, 0px);
 }
 .page-hd { padding-right: calc(32px + var(--janela-dir)) !important; }
-.cv-header { padding-right: calc(12px + var(--janela-dir)); }
+.cv-header { padding-right: calc(12px + var(--janela-dir)); container-type: inline-size; }
+/* Pouca largura: os botões da direita viram só o ícone, um de cada vez, para o nome do espaço continuar inteiro.
+   A conta é pelo que sobra dentro da barra, então os botões da janela do Windows já estão descontados. */
+@container (max-width: 1120px) { .cv-header .cm-botao:not(.i) { width: 36px; padding: 0; gap: 0; font-size: 0; } .cv-header .cm-botao:not(.i) .cm-botao-n { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; } }
+@container (max-width: 1030px) { .cv-header .cv-curto2 { width: 36px; padding: 0; gap: 0; font-size: 0; } }
+@container (max-width: 940px) { .cv-header .cv-curto3 { width: 36px; padding: 0; gap: 0; font-size: 0; } }
 .cm-painel.pagina { top: calc(16px + var(--janela-alt)); }
 
 /* Busca das telas: uma caixa só. O foco acende a borda da caixa, nunca um quadro dentro dela. */

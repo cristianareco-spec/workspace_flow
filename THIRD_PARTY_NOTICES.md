@@ -112,6 +112,7 @@ SOFTWARE.
   https://github.com/gilbarbara/logos (CC0 1.0, domínio público).
 - **Gmail, Telegram e Supabase:** SVG Logos, no mesmo endereço (CC0 1.0).
 - **HubSpot, WhatsApp, n8n, Cloudflare e JavaScript:** Simple Icons, https://github.com/simple-icons/simple-icons (CC0 1.0, domínio público).
+- **Git:** logo de Jason Long (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/), https://git-scm.com/downloads/logos, no desenho do Simple Icons (CC0 1.0).
 - **Google Planilhas:** refeito aqui com formas simples (duas folhas e uma cruz), nas cores do ícone que o Google usa desde 2026.
 - **Vercel:** um triângulo desenhado aqui.
 - **Microsoft:** quatro quadrados desenhados aqui, nas cores do site da empresa.
