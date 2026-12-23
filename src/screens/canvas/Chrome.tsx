@@ -57,7 +57,7 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
         <button className={view === 'mapa' ? 'on' : ''} onClick={() => setView('mapa')}><Icon name="grid" />Mapa</button>
         <button className={view === 'cronograma' ? 'on' : ''} onClick={() => setView('cronograma')}><Icon name="cal" />Cronograma</button>
         <button className={view === 'trilha' ? 'on' : ''} onClick={() => setView('trilha')}><Icon name="route" />Trilha</button>
-        <button className={view === 'rede' ? 'on' : ''} onClick={() => setView('rede')}><Icon name="share" />Rede</button>
+        <button className={view === 'rede' ? 'on' : ''} onClick={() => setView('rede')}><Icon name="rede" />Rede</button>
       </div>}
       <div className="row" style={{ gap: 8 }}>
         <span className="av-stack">

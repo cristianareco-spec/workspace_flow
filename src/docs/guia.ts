@@ -759,7 +759,7 @@ export const GUIA: Topic[] = [
     ],
   },
   {
-    id: 'rede', title: 'Rede: o espaço como um cérebro de pontos ligados', icon: 'share', version: '0.25',
+    id: 'rede', title: 'Rede: o espaço como um cérebro de pontos ligados', icon: 'rede', version: '0.25',
     what: 'A visão Rede mostra cada card, nota, etapa e pessoa como um ponto, e cada ligação como um fio. Serve para enxergar o todo quando o espaço cresce: o que está no centro, o que ficou solto e o que conversa com o quê.',
     img: '/guia/rede.png', imgAlt: 'Visão Rede em fundo preto: pontos coloridos ligados por fios, um ponto escolhido com as ligações acesas e o painel com o botão Abrir no mapa',
     steps: [

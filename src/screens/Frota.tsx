@@ -68,7 +68,7 @@ export default function Frota() {
   return (
     <Shell>
       <PageHeader title="Frota" icon="terminal" actions={<>
-        <div className="seg" role="tablist" aria-label="Jeito de ver">{([['quadro', 'Quadro', 'grid'], ['workspace', 'Workspace', 'share']] as const).map(([m, n, i]) => <button key={m} role="tab" aria-selected={modo === m} className={modo === m ? 'on' : ''} onClick={() => verFrota(m)}><Icon name={i} size={13} />{n}</button>)}</div>
+        <div className="seg" role="tablist" aria-label="Jeito de ver">{([['quadro', 'Quadro', 'grid'], ['workspace', 'Workspace', 'rede']] as const).map(([m, n, i]) => <button key={m} role="tab" aria-selected={modo === m} className={modo === m ? 'on' : ''} onClick={() => verFrota(m)}><Icon name={i} size={13} />{n}</button>)}</div>
         <button className="btn" onClick={() => abrirPreparo('comecar')}><Icon name="folder" size={14} />Novo projeto</button>
         <button className="btn p" disabled={!frotaReal} onClick={() => criar()}><Icon name="plus" size={14} />Nova tarefa</button>
       </>} />
