@@ -5,12 +5,13 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PE, type RefObject } from 'react';
 import {
-  acompanhar, acharPeca, alturaDaEscada, ambientes, apagarPeca, caixaDaEscada, centroAbertura, comGiro, compDe, dist, encostar, escadaMedidas, espDe, grudar, inserirParede, inserirRetangulo, JANELAS, limites, medidaLivre, MOVEIS, moverCanto, moverParede, moverPonto, mudarPeca, novaAbertura, novoId, noTrecho, PAREDES, PORTAS, posicaoLivre, TELHAS,
+  acharPeca, alturaDaEscada, ambientes, apagarPeca, caixaDaEscada, centroAbertura, comGiro, compDe, dist, encostar, escadaMedidas, espDe, grudar, inserirParede, inserirRetangulo, JANELAS, limites, medidaLivre, MOVEIS, novaAbertura, novoId, noTrecho, PAREDES, PORTAS, TELHAS,
   type Abertura, type Casa, type Encaixe, type Escada, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Parede, type Pilar, type Pt, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado,
 } from '../../data/casa';
 import { Icon } from '../../components/ui';
 import type { IconName } from '../../components/icons';
-import { apagarComodo, avisoDeJuncao, cantoPara, encaixeDoComodo, medidaAoDesenhar, moverComodo, porPronto, PRONTOS, type Pronto } from '../../data/casaComodo';
+import { apagarComodo, avisoDeJuncao, cantoPara, medidaAoDesenhar, porPronto, PRONTOS, type Pronto } from '../../data/casaComodo';
+import { bordasDoTelhado, colar, comNivel, levarPeca, paredePara, SOLTOS, type Pega } from '../../data/casaMao';
 import { cantoDaAlca, Cota, DesenhoPlanta, m2, metros, SimboloAbertura, type Mostra } from './CasaPlanta';
 
 export type Ferramenta = 'sel' | 'parede' | 'comodo' | 'porta' | 'janela' | 'pilar' | 'escada' | 'movel' | 'telhado' | 'medir' | 'apagar';
@@ -32,8 +33,6 @@ export type Opcoes = { parede: TipoParede; porta: ModeloPorta; janela: ModeloJan
 const r2 = (v: number) => Math.round(v * 100) / 100, r05 = (v: number) => Math.round(v * 20) / 20;
 const uni = (a: Pt, b: Pt): Pt => { const l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
 type Vis = { x: number; y: number; k: number };
-/** O que a mão pegou: a peça inteira, uma ponta da parede ou uma borda do telhado. */
-type Pega = 'tudo' | 'a' | 'b' | 'n' | 's' | 'l' | 'o';
 /** De quem é o gesto: o ponteiro, o botão que ele segura e onde encostou na tela (no 'pan', o último lugar). `andou`: já não é um clique. */
 type Dono = { dedo: number; botao: number; x: number; y: number; andou?: boolean };
 /** `fim`: o último lugar que valeu, a casa de que partiu e a que deu. */
@@ -43,27 +42,6 @@ type Gesto =
   | (Dono & { t: 'pan'; /** o que um clique parado escolhe; sem isto, nada */ sel?: string | null })
   | (Dono & { /** trecho novo: o primeiro canto nasceu neste gesto */ t: 'traco' })
   | (Dono & { /** dedo com ferramenta: age quando sobe */ t: 'toque'; id: string | null });
-const alcas = (t: Telhado): Record<'n' | 's' | 'l' | 'o', Pt> => ({ n: [t.x + t.w / 2, t.y], s: [t.x + t.w / 2, t.y + t.d], o: [t.x, t.y + t.d / 2], l: [t.x + t.w, t.y + t.d / 2] });
-/** Móveis que não procuram a parede. */
-const SOLTOS: TipoMovel[] = ['mesa', 'carro', 'piscina', 'arvore'];
-
-/** Encosta uma caixa sem giro torto (escada) nas faces das paredes em volta. */
-function colar(p: Pt, caixa: Pt[], paredes: Parede[]): Pt {
-  const xs = caixa.map((q) => q[0]), ys = caixa.map((q) => q[1]), b = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  let dx = 0, dy = 0, mx = 0.2, my = 0.2;
-  for (const w of paredes) {
-    const e = espDe(w) / 2, u = uni(w.a, w.b);
-    if (Math.abs(u[0]) < 0.01 && Math.max(w.a[1], w.b[1]) > b[2] && Math.min(w.a[1], w.b[1]) < b[3]) for (const [lado, face] of [[b[0], w.a[0] + e], [b[1], w.a[0] - e]] as const) { const d = face - lado; if (Math.abs(d) < mx) { mx = Math.abs(d); dx = d; } }
-    if (Math.abs(u[1]) < 0.01 && Math.max(w.a[0], w.b[0]) > b[0] && Math.min(w.a[0], w.b[0]) < b[1]) for (const [lado, face] of [[b[2], w.a[1] + e], [b[3], w.a[1] - e]] as const) { const d = face - lado; if (Math.abs(d) < my) { my = Math.abs(d); dy = d; } }
-  }
-  return [mx < 0.2 ? r2(p[0] + dx) : r05(p[0]), my < 0.2 ? r2(p[1] + dy) : r05(p[1])];
-}
-/** Parede mais perto do ponto onde a abertura cabe. `pego`: na parede dela, quanto a mão pegou fora do meio. */
-function paredePara(n: Nivel, p: Pt, w: number, raio: number, menos?: string, pego?: { em: string; s: number }) {
-  const ps = n.paredes.filter((q) => q.tipo !== 'aberto').map((q) => ({ q, k: noTrecho(p, q.a, q.b) })).filter((x) => x.k.d <= raio).sort((a, b) => a.k.d - b.k.d);
-  for (const { q, k } of ps) { const pos = posicaoLivre(n, q.id, k.t * compDe(q) - (q.id === pego?.em ? pego.s : 0), w, menos); if (pos != null) return { q, pos }; }
-  return null;
-}
 /** "4,5x3" → [4.5, 3]. Medida pela metade ("4x") ou zerada não vale. */
 const lerMedidas = (t: string) => { const m = t.replace(/,/g, '.').split('x').map(Number); return m.every((v) => v > 0) ? m : []; };
 
@@ -73,8 +51,8 @@ const TOQUE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)'
 export const dicaDe = (d: string) => (!TOQUE ? d : d.replace('Passe sobre uma parede e clique.', 'Toque numa parede.').replace(/^Arraste (.+), ou escolha e clique na planta/, 'Escolha e toque na planta, ou segure e arraste $1').replace('ou arraste', 'ou segure e arraste').replace(/Clique/g, 'Toque').replace(/clique/g, 'toque').replace(/ (Pode digitar a medida por dentro: 4x3 e Enter|Digite o comprimento e Enter\. Esc termina|R gira|Shift entorta o canto)\./g, ''));
 type Ponto = { clientX: number; clientY: number };
 export type ControlePrancheta = { /** peça vinda do catálogo passando por cima da planta */ passar: (e: Ponto) => void; /** diz se um cômodo pronto entrou na planta */ soltar: (e: Ponto) => boolean; tecla: (e: KeyboardEvent) => boolean; enquadrar: () => void; svg: () => SVGSVGElement | null };
-export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, controle, delta, soVer = false, onSel, onCasa, onRascunho, onDica }: {
-  casa: Casa; ni: number; ferr: Ferramenta; op: Opcoes; sel: string | null; mostra: Mostra; custo?: Map<string, number>; controle: RefObject<ControlePrancheta | null>;
+export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo, controle, delta, soVer = false, onSel, onCasa, onRascunho, onDica }: {
+  casa: Casa; /** a casa com a peça que está na mão no 3D ao lado: só desenha */ fora?: Casa | null; ni: number; ferr: Ferramenta; op: Opcoes; sel: string | null; mostra: Mostra; custo?: Map<string, number>; controle: RefObject<ControlePrancheta | null>;
   /** quanto o arrasto em curso muda no custo, já escrito */ delta?: string; /** quem só lê escolhe peça, mede e anda pela planta */ soVer?: boolean; onRascunho: (c: Casa | null) => void;
   onSel: (id: string | null) => void; onCasa: (c: Casa) => void; onDica: (t: string) => void;
 }) {
@@ -88,9 +66,8 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
   const [txt, setTxt] = useState(''), [medida, setMedida] = useState<[Pt, Pt] | null>(null), [giro, setGiro] = useState(0), [espaco, setEspaco] = useState(false);
   const [sombra, setSombra] = useState<Pt | null>(null); // cômodo passando por um lugar ocupado
   const [cheio, setCheio] = useState<Pt | null>(null); // o mesmo, para cômodo pronto vindo do catálogo
-  const c = rasc ?? casa, n = c.niveis[ni], raio = 12 / v.k;
+  const c = rasc ?? fora ?? casa, n = c.niveis[ni], raio = 12 / v.k;
   const poe = (m: Nivel) => { if (m !== casa.niveis[ni]) onCasa({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? m : x)) }); };
-  const troca = (base: Casa, k: number, m: Nivel): Casa => (m === base.niveis[k] ? base : acompanhar(base, { ...base, niveis: base.niveis.map((x, i) => (i === k ? m : x)) }));
 
   useLayoutEffect(() => {
     const e = box.current; if (!e) return;
@@ -182,7 +159,7 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
   const feito = useMemo(() => { const b = casa.niveis[ni]; return !previa || !ini || !alem || dist(ini, alem) < 0.05 ? b : ferr === 'comodo' ? inserirRetangulo(b, ini, alem, op.parede) : inserirParede(b, ini, alem, op.parede); }, [previa, casa, ferr, op.parede]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!previa) return;
-    onRascunho(feito === casa.niveis[ni] ? null : troca(casa, ni, feito));
+    onRascunho(feito === casa.niveis[ni] ? null : comNivel(casa, ni, feito));
     return () => onRascunho(null);
   }, [feito, previa]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -244,58 +221,6 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
     if (ferr === 'movel') { const o = { ...movelEm(p, solto), id: novoId('m') }; poe({ ...casa.niveis[ni], moveis: [...casa.niveis[ni].moveis, o] }); onSel(o.id); return; }
     if (ferr === 'apagar') { const a = acharPeca(casa, id); if (!a) return; const b = casa.niveis[ni], m = a.lista === 'comodos' ? apagarComodo(b, id!) : apagarPeca(b, id!), diz = a.lista === 'paredes' && avisoDeJuncao(b, m); poe(m); onSel(null); if (diz) onDica(diz); }
   }
-  /**
-   * A casa `base` com a peça do gesto levada até `p`, ou null se ali ela não cabe. O lugar de onde ela saiu também
-   * atrai: devolver a peça dá a própria `base`, sem sobra de arredondamento.
-   */
-  function mexer(base: Casa, g: Mexe, p: Pt, solto: boolean): { casa: Casa; ima?: Encaixe; /** o cômodo não cabe ali: quanto ele andou, para mostrar a sombra */ sombra?: Pt } | null {
-    const a = acharPeca(base, g.id); if (!a) return null;
-    const bn = base.niveis[a.ni], d: Pt = [p[0] - g.ini[0], p[1] - g.ini[1]], levar = (q: Pt): Pt => [q[0] + d[0], q[1] + d[1]], volta = (de: Pt, q: Pt) => Math.hypot(...d) <= dist(levar(de), q) + 1e-6;
-    let m: Nivel | null = null, ima: Encaixe | undefined;
-    if (a.lista === 'comodos') {
-      const q: Pt = solto ? [r2(d[0]), r2(d[1])] : encaixeDoComodo(bn, g.id, d, raio); m = Math.hypot(...d) <= dist(d, q) + 1e-6 ? bn : moverComodo(bn, g.id, q);
-      if (!m) return { casa: base, sombra: q };
-    } else if (a.lista === 'paredes' && g.pega === 'tudo') {
-      const w = a.peca as Parede, u = uni(w.a, w.b), nn: Pt = [-u[1], u[0]], k = d[0] * nn[0] + d[1] * nn[1], em = w.a[0] * nn[0] + w.a[1] * nn[1];
-      // Alinha com a linha de outra parede paralela; senão, anda de 5 em 5 cm.
-      let q = solto ? r2(k) : r05(em + k) - em, md = raio * 0.6;
-      if (!solto) for (const o of bn.paredes) if (o.id !== w.id) for (const e of [o.a, o.b]) { const f = e[0] * nn[0] + e[1] * nn[1] - em; if (Math.abs(f - k) < md && Math.abs(f) > 0.001) { md = Math.abs(f - k); q = f; } }
-      if (Math.abs(k) <= Math.abs(q - k) + 1e-6) q = 0;
-      m = moverParede(bn, w.id, [nn[0] * q, nn[1] * q]);
-    } else if (a.lista === 'paredes') {
-      const w = a.peca as Parede, de = g.pega === 'a' ? w.a : w.b, u = uni(w.a, w.b), acaba = (x: Parede) => dist(x.a, de) < 0.08 || dist(x.b, de) < 0.08, cos = (x: Parede) => { const q = uni(x.a, x.b); return Math.abs(u[0] * q[0] + u[1] * q[1]); };
-      const ali = bn.paredes.filter((x) => x !== w && noTrecho(de, x.a, x.b).d < 0.08), emenda = ali.every((x) => cos(x) > 0.9998), encosta = ali.every((x) => !acaba(x) && cos(x) < 0.02);
-      ima = grudar(levar(de), bn.paredes, { raio, livre: solto, menos: [w, ...ali.filter(acaba)].map((x) => x.id), ...(ali.length ? {} : { de: g.pega === 'a' ? w.b : w.a }) });
-      if (volta(de, ima.p)) { ima = { p: de, tipo: 'grade' }; m = bn; }
-      else if (solto) m = moverPonto(bn, de, ima.p);
-      else if (!ali.length || (!emenda && !encosta)) m = moverCanto(bn, de, ima.p);
-      else {
-        // Aqui não há canto, e moverCanto entortaria: a ponta encosta no meio de outra parede ou emenda em linha reta. A parede anda de lado
-        // inteira; no que falta, ao longo dela, a outra vai junto. Muro e casa não se empurram: só a ponta estica.
-        const x = ima.p[0] - de[0], y = ima.p[1] - de[1], k = x * u[0] + y * u[1], junto = ali.find((q) => (q.tipo === 'muro') === (w.tipo === 'muro'));
-        m = moverParede(bn, w.id, [x - u[0] * k, y - u[1] * k]);
-        m = emenda ? moverCanto(m, [ima.p[0] - u[0] * k, ima.p[1] - u[1] * k], ima.p) : junto ? moverParede(m, junto.id, [u[0] * k, u[1] * k]) : mudarPeca(m, w.id, { [g.pega]: ima.p });
-      }
-    } else if (a.lista === 'telhados') {
-      const t = a.peca as Telhado;
-      if (g.pega === 'tudo') { const x = r05(d[0]), y = r05(d[1]); m = x || y ? mudarPeca(bn, t.id, { x: r2(t.x + x), y: r2(t.y + y) }) : bn; }
-      else {
-        const i = g.pega === 'n' || g.pega === 's' ? 1 : 0, [o, tam] = i ? (['y', 'd'] as const) : (['x', 'w'] as const), quer = levar(alcas(t)[g.pega as 'n']), q = grudar(quer, bn.paredes, { raio, livre: solto }).p[i], fim = t[o] + t[tam];
-        if (Math.abs(d[i]) <= Math.abs(q - quer[i]) + 1e-6) m = bn;
-        else m = mudarPeca(bn, t.id, g.pega === 'n' || g.pega === 'o' ? { [o]: r2(Math.min(q, fim - 0.5)), [tam]: r2(Math.max(0.5, fim - q)) } : { [tam]: r2(Math.max(0.5, q - t[o])) });
-      }
-    } else if (a.lista === 'aberturas') {
-      const o = a.peca as Abertura, w = bn.paredes.find((x) => x.id === o.parede), em = (x: Pt) => (w ? noTrecho(x, w.a, w.b).t * compDe(w) : 0), s = em(g.ini) - o.pos, q = paredePara(bn, p, o.w, 0.9, o.id, { em: o.parede, s });
-      if (q) m = q.q === w && Math.abs(em(p) - s - o.pos) <= Math.abs(em(p) - s - q.pos) + 1e-6 ? bn : mudarPeca(bn, o.id, { parede: q.q.id, pos: q.pos });
-    } else if (a.lista !== 'vigas') {
-      const o = a.peca as Pilar | Escada | Movel, q = levar(o.p); let vai: { p: Pt; rot?: number; auto?: undefined };
-      if (a.lista === 'pilares') vai = { p: grudar(q, bn.paredes, { raio, livre: solto }).p, auto: undefined };
-      else if (a.lista === 'escadas') vai = { p: solto ? [r2(q[0]), r2(q[1])] : colar(q, caixaDaEscada({ ...(o as Escada), p: q }, alturaDaEscada(base, a.ni)), bn.paredes) };
-      else { const e = solto || SOLTOS.includes((o as Movel).tipo) ? null : encostar(bn, q, o.w, (o as Movel).d); vai = e && dist(e.p, q) < 0.35 ? { p: e.p, rot: e.rot } : { p: [r05(q[0]), r05(q[1])] }; }
-      m = volta(o.p, vai.p) ? bn : mudarPeca(bn, o.id, vai);
-    }
-    return m && { casa: troca(base, a.ni, m), ima };
-  }
   function anda(e: PE<SVGSVGElement>) {
     let g = gesto.current; const t = tela(e), p = mundo(e), solto = e.shiftKey, toque = e.pointerType === 'touch';
     if (toque) { if (!dedos.current.has(e.pointerId)) return; dedos.current.set(e.pointerId, t); }
@@ -320,7 +245,7 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
     if (g.t === 'traco' || g.t === 'toque') { mira(p, solto); return; }
     if (!g.andou) return;
     if (g.t === 'pan') { const x = t[0] - g.x, y = t[1] - g.y; g.x = t[0]; g.y = t[1]; setV((o) => ({ ...o, x: o.x + x, y: o.y + y })); return; }
-    const r = mexer(casa, g, p, solto);
+    const r = levarPeca(casa, g, p, solto, raio);
     if (r) { g.fim = { p, solto, de: casa, casa: r.casa }; setLivre(p); setCur(r.ima ?? null); setSombra(r.sombra ?? null); setRasc(r.casa === casa ? null : r.casa); } else if (!acharPeca(casa, g.id)) cancela();
   }
   /** Soltou: o que o gesto mostrou passa a valer. */
@@ -332,7 +257,7 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
     if (g.t === 'toque') { if (ferr === 'apagar' ? !g.andou : dentro(e)) age(p, solto, g.id); return; }
     if (!g.andou) { onSel(g.sel === undefined ? g.id : g.sel); return; }
     // A casa mudou por fora durante o gesto (a IA, outra pessoa): refaz o movimento sobre a de agora.
-    const f = g.fim && (g.fim.de === casa ? g.fim.casa : mexer(casa, g, g.fim.p, g.fim.solto)?.casa);
+    const f = g.fim && (g.fim.de === casa ? g.fim.casa : levarPeca(casa, g, g.fim.p, g.fim.solto, raio)?.casa);
     setRasc(null); setCur(null); setSombra(null);
     if (sombra) onDica(OCUPADO); else if (f && f !== casa) onCasa(f);
   }
@@ -347,7 +272,7 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
   const mao = useRef<Pick<ControlePrancheta, 'passar' | 'soltar'>>({ passar: () => {}, soltar: () => false });
   const pronto = (e: Ponto) => (op.pronto && dentro(e) ? porPronto(casa, ni, op.pronto, { parede: op.parede, p: mundo(e), raio }) : null);
   mao.current = {
-    passar: (e) => { setLivre(dentro(e) ? mundo(e) : null); if (ferr === 'comodo') { const r = pronto(e); setRasc(r && troca(casa, ni, r.n)); setCheio(!r && op.pronto && dentro(e) ? mundo(e) : null); } },
+    passar: (e) => { setLivre(dentro(e) ? mundo(e) : null); if (ferr === 'comodo') { const r = pronto(e); setRasc(r && comNivel(casa, ni, r.n)); setCheio(!r && op.pronto && dentro(e) ? mundo(e) : null); } },
     soltar: (e) => {
       if (ferr !== 'comodo') { if (dentro(e)) colocar(mundo(e), false, null); setLivre(null); return false; }
       const r = pronto(e); setRasc(null); setLivre(null); setCheio(null);
@@ -404,7 +329,7 @@ export function Prancheta({ casa, ni, ferr: ferr0, op, sel, mostra, custo, contr
           <g data-guia style={{ '--k': v.k } as React.CSSProperties}>
             {sp && compDe(sp) * v.k > 30 && <><Cota a={sp.a} b={sp.b} k={v.k} fora={-(espDe(sp) / 2 + 12 / v.k)} className="viva" />{puxa && compDe(sp) > R * 5 && (['a', 'b'] as const).map((q) => <circle key={q} data-pega={q} className="cs-ponta" cx={sp[q][0]} cy={sp[q][1]} r={R} />)}</>}
             {sa && (() => { const w = n.paredes.find((q) => q.id === sa.parede); if (!w) return null; const o = centroAbertura(w, sa), u = uni(w.a, w.b), e = (k: number): Pt => [o[0] + (u[0] * sa.w * k) / 2, o[1] + (u[1] * sa.w * k) / 2], f = -(espDe(w) / 2 + 12 / v.k); return <><Cota a={w.a} b={e(-1)} k={v.k} fora={f} className="viva" /><Cota a={e(-1)} b={e(1)} k={v.k} fora={f} className="viva" /><Cota a={e(1)} b={w.b} k={v.k} fora={f} className="viva" /></>; })()}
-            {st && puxa && Object.entries(alcas(st)).map(([l, [x, y]]) => <rect key={l} data-pega={l} className="cs-ponta" x={x - R} y={y - R} width={R * 2} height={R * 2} />)}
+            {st && puxa && Object.entries(bordasDoTelhado(st)).map(([l, [x, y]]) => <rect key={l} data-pega={l} className="cs-ponta" x={x - R} y={y - R} width={R * 2} height={R * 2} />)}
             {alca && <g data-pega="tudo" className="cs-alca" transform={`translate(${alca[0]} ${alca[1]}) scale(${1 / v.k}) translate(20 20)`}><title>Arraste para levar o cômodo</title><circle className="t" r={22} /><circle r={13} /><path d="M0 -7V7M-7 0H7M-2.5 -4.5 0 -7 2.5 -4.5M-2.5 4.5 0 7 2.5 4.5M-4.5 -2.5 -7 0 -4.5 2.5M4.5 -2.5 7 0 4.5 2.5" /></g>}
             {cheio && op.pronto && <rect className="cs-ret nao" x={cheio[0] - PRONTOS[op.pronto].w / 2} y={cheio[1] - PRONTOS[op.pronto].d / 2} width={PRONTOS[op.pronto].w} height={PRONTOS[op.pronto].d} />}
             {sombra && sc && <path className="cs-ret nao" transform={`translate(${sombra[0]} ${sombra[1]})`} d={`M${sc.poly.map((q) => q.join(' ')).join('L')}Z`} />}

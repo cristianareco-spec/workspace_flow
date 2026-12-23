@@ -5,6 +5,7 @@ import {
   type Abertura, type Casa, type Escada, type Movel, type Nivel, type Parede, type Pt, type Telhado,
 } from '../data/casa';
 import { bordasLivres, linhasDe } from '../data/casaCusto';
+import { bordasDoTelhado } from '../data/casaMao';
 import { MAT, furniture } from './furniture';
 import { floorTex, ribTex, shingleTex, tileTex } from './textures';
 
@@ -252,6 +253,8 @@ function janelasAtras(n: Nivel, m: Movel): Pt[] {
 export function montarCasa(casa: Casa, v: Vista) {
   const group = new THREE.Group(), lamps: { pos: THREE.Vector3; mesh: THREE.Mesh; color: string; on: boolean }[] = [], bases = basesDe(casa), topo = casa.niveis.length - 1;
   const marca = <T extends THREE.Object3D>(o: T, id: string) => { o.userData.peca = id; return o; };
+  /** Por onde a mão estica ou leva a peça (os nomes são os de data/casaMao), no espaço de quem a segura. */
+  const comAlcas = <T extends THREE.Object3D>(o: T, alcas: Record<string, [number, number, number]>) => { o.userData.alcas = alcas; return o; };
   const fora = liso('#F0ECE4', 0.9), concreto = liso('#B7B4AE', 0.95), destaque = liso('#7F858C', 0.9);
   // `fundo`: chão. Num clique através da parede transparente, quem vale é a parede, não o chão atrás dela.
   const deFundo = <T extends THREE.Object3D>(o: T) => { o.userData.fundo = true; return o; };
@@ -275,7 +278,7 @@ export function montarCasa(casa: Casa, v: Vista) {
     for (const { c, f } of amb) {
       const m = new Malha();
       for (const r of voltas(f.poly, f.furos)) m.prisma(r.poly, y0 - 0.004, y0 + 0.012, { furos: [...r.furos, ...furosEm(r.poly, buracos)] });
-      G.add(marca(deFundo(m.mesh(piso(PISOS[c.piso].tex), false)), c.id));
+      G.add(comAlcas(marca(deFundo(m.mesh(piso(PISOS[c.piso].tex), false)), c.id), { tudo: [f.c[0], y0 + 0.02, f.c[1]] }));
       if (c.parede !== 'pintura' && !v.estrutura) {
         const z = new Malha();
         for (const l of f.lados) {
@@ -323,7 +326,7 @@ export function montarCasa(casa: Casa, v: Vista) {
       m.prisma(fatia(poly, p.a, u, x, L + 9), y0, y0 + H, { pula });
       if (terreo && y0 > 0) for (const [a, b] of semPiso(p)) m.prisma(fatia(poly, p.a, u, a, b), 0, y0);
       const cor = p.tipo === 'vidro' ? vidro() : v.estrutura ? fantasma() : p.cor ? liso(p.cor, 0.9) : p.tipo === 'macico' ? tijolo() : p.tipo === 'muro' ? liso('#C9C5BD', 0.95) : fora;
-      if (m.p.length) G.add(marca(m.mesh(naRua.has(p.id) ? cor : recuada(cor)), p.id));
+      if (m.p.length) G.add(comAlcas(marca(m.mesh(naRua.has(p.id) ? cor : recuada(cor)), p.id), L > 0.4 ? { a: [p.a[0], y0 + H, p.a[1]], b: [p.b[0], y0 + H, p.b[1]] } : {}));
       // Sem telhado, o topo da parede fica escuro, como na planta: dá para ler os cômodos de cima.
       if (!v.estrutura && p.tipo !== 'vidro' && p.tipo !== 'muro' && (v.modo === 'so' || (ni === topo ? !v.telhado : v.modo === 'separado'))) { const t = new Malha(); t.prisma(poly, y0 + H, y0 + H + 0.006); const o = t.mesh(liso('#4C525A', 0.9), false); o.userData.semContorno = true; G.add(marca(o, p.id)); }
       for (const o of vaos) {
@@ -350,7 +353,7 @@ export function montarCasa(casa: Casa, v: Vista) {
     T.position.y = v.modo === 'separado' ? 1.3 : 0;
     const mostraLaje = v.modo !== 'so' && (ni < topo || v.telhado) && !(v.estrutura && ni === topo && !v.telhado);
     if (esp > 0 && mostraLaje) for (const f of an.fora) { const m = new Malha(); m.prisma(f.poly, y0 + n.h, y0 + n.h + esp, { furos: furosEm(f.poly, n.escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni)))) }); T.add(marca(m.mesh(v.estrutura ? mat('laje-x', () => some(new THREE.MeshStandardMaterial({ color: '#7F858C', transparent: true, opacity: 0.4, depthWrite: false }))) : liso('#E9E5DD', 0.9)), `laje:${n.id}`)); }
-    if (v.telhado && v.modo !== 'so') { const acima = contornoAcima(casa, ni); for (const t of n.telhados) T.add(marca(telhado3D(t, n, y0 + n.h + esp, v.estrutura ? fantasma() : fora, acima), t.id)); }
+    if (v.telhado && v.modo !== 'so') { const acima = contornoAcima(casa, ni); for (const t of n.telhados) { const g = telhado3D(t, n, y0 + n.h + esp, v.estrutura ? fantasma() : fora, acima); T.add(comAlcas(marca(g, t.id), { tudo: [t.x + t.w / 2, new THREE.Box3().setFromObject(g).max.y, t.y + t.d / 2], ...Object.fromEntries(Object.entries(bordasDoTelhado(t)).map(([k, q]) => [k, [q[0], y0 + n.h + esp, q[1]]])) })); } }
     G.add(T);
     group.add(G);
   });

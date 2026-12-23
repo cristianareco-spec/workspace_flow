@@ -1,0 +1,58 @@
+// O que a mão faz com uma peça (0.41): a mesma conta serve à planta e ao 3D. Rodar: node tests/casa-mao-dados-0.41.mjs
+import { registerHooks } from 'node:module';
+registerHooks({ resolve(s, c, n) { try { return n(s, c); } catch (e) { if (s.startsWith('.') && !/\.\w+$/.test(s)) return n(s + '.ts', c); throw e; } } });
+const C = await import('../src/data/casa.ts'), K = await import('../src/data/casaCusto.ts'), M = await import('../src/data/casaModelos.ts'), X = await import('../src/data/casaMao.ts');
+const erros = []; let ok = 0; const t = (n, v, x) => { if (v) ok++; else erros.push(`${n}${x === undefined ? '' : ` → ${JSON.stringify(x)}`}`); };
+const total = (c) => K.orcar(c).total, perto = (a, b, e = 0.002) => Math.abs(a - b) <= e, area = (c, nome, ni = 0) => C.ambientes(c.niveis[ni]).find((a) => a.c.nome === nome)?.f.area ?? 0;
+const S = (nome, x, y, w, d) => ({ nome, x, y, w, d }), base = C.casaDeComodos([S('Sala', 0, 0, 5, 4), S('Quarto', 5, 0, 4, 4)]), n0 = base.niveis[0];
+const parede = (c, vale, ni = 0) => c.niveis[ni].paredes.find((p) => vale(p.a, p.b)), direita = parede(base, (a, b) => perto(a[0], 9) && perto(b[0], 9));
+const leva = (c, id, ini, p, op = {}) => X.levarPeca(c, { id, pega: op.pega ?? 'tudo', ini }, p, !!op.solto, op.raio ?? 0.24);
+
+/* A parede inteira anda só de lado, de 5 em 5 cm, e leva junto quem encosta nela. */
+{
+  const r = leva(base, direita.id, [9, 2], [10.02, 2.7]), p = r.casa.niveis[0].paredes.find((x) => x.id === direita.id);
+  t('parede: anda só de lado, de 5 em 5 cm', perto(p.a[0], 10) && perto(p.b[0], 10) && perto(Math.min(p.a[1], p.b[1]), 0) && perto(Math.max(p.a[1], p.b[1]), 4), p);
+  t('parede: o quarto cresce e a sala não', area(r.casa, 'Quarto') > area(base, 'Quarto') + 3 && perto(area(r.casa, 'Sala'), area(base, 'Sala')), [area(base, 'Quarto'), area(r.casa, 'Quarto')]);
+  t('parede: o custo sobe', total(r.casa) > total(base) + 500, [total(base), total(r.casa)]);
+  t('parede: a casa de antes não muda', n0.paredes.find((x) => x.id === direita.id) === direita && direita.a[0] === 9);
+  const s = leva(base, direita.id, [9, 2], [10.02, 2], { solto: true }).casa.niveis[0].paredes.find((x) => x.id === direita.id); t('parede: solta, para onde a mão parou', perto(s.a[0], 10.02), s);
+  t('parede: devolvida ao lugar, é a mesma casa', leva(base, direita.id, [9, 2], [9.01, 2.4]).casa === base);
+}
+/* Pela ponta, o canto vai junto. */
+{
+  const q = perto(direita.a[1], 0) ? 'a' : 'b', r = leva(base, direita.id, [9, 0], [9.5, -1], { pega: q }), n = r.casa.niveis[0], p = n.paredes.find((x) => x.id === direita.id);
+  t('ponta: a parede estica até a mão', C.compDe(p) > 4.9, C.compDe(p)); t('ponta: o quarto continua fechado', area(r.casa, 'Quarto') > area(base, 'Quarto') + 1, area(r.casa, 'Quarto')); t('ponta: devolvida ao canto, é a mesma casa', leva(base, direita.id, [9, 0], [9.02, 0.01], { pega: q }).casa === base);
+}
+/* Porta e janela correm na parede e pulam para outra. */
+{
+  const o = { ...C.novaAbertura(direita.id, 2, 'correr2'), id: 'j1' }, c = { ...base, niveis: [{ ...n0, aberturas: [...n0.aberturas.filter((x) => x.parede !== direita.id), o] }] }, w = direita, em = (s) => { const L = C.compDe(w); return [w.a[0] + ((w.b[0] - w.a[0]) * s) / L, w.a[1] + ((w.b[1] - w.a[1]) * s) / L]; };
+  const r = leva(c, 'j1', em(2), em(2.6)), j = r.casa.niveis[0].aberturas.find((x) => x.id === 'j1'); t('janela: corre na parede dela', j.parede === w.id && perto(j.pos, 2.6, 0.06), j);
+  const de = parede(c, (a, b) => perto(a[1], 0) && perto(b[1], 0) && Math.max(a[0], b[0]) > 8.9), r2 = leva(c, 'j1', em(2), [7, 0.1]), k = r2.casa.niveis[0].aberturas.find((x) => x.id === 'j1'); t('janela: pula para a parede mais perto da mão', k.parede === de.id, [k.parede, de.id]);
+  t('janela: longe de qualquer parede, não sai', leva(c, 'j1', em(2), [30, 30]) === null);
+}
+/* Móvel encosta na parede; solto, fica onde a mão deixou. Pilar levado deixa de ser sugestão. */
+{
+  const m = { id: 'm1', tipo: 'armario', p: [2.5, 2], w: 1.6, d: 0.6, rot: 0 }, c = { ...base, niveis: [{ ...n0, moveis: [m], pilares: [{ id: 'c1', p: [0, 0], w: 0.14, d: 0.26, auto: true }] }] }, no = (r, l, id) => r.casa.niveis[0][l].find((x) => x.id === id);
+  const e = no(leva(c, 'm1', [2.5, 2], [2.5, 0.5]), 'moveis', 'm1'); t('móvel: encosta as costas na parede', perto(e.p[1], C.PAREDES[parede(c, (a, b) => perto(a[1], 0) && perto(b[1], 0) && Math.min(a[0], b[0]) < 0.1).tipo].esp / 2 + 0.3, 0.03), e.p);
+  const s = no(leva(c, 'm1', [2.5, 2], [2.5, 0.62], { solto: true }), 'moveis', 'm1'); t('móvel: solto, não procura a parede', perto(s.p[1], 0.6), s.p);
+  const p = no(leva(c, 'c1', [0, 0], [5, 0.05]), 'pilares', 'c1'); t('pilar: gruda no canto e deixa de ser sugestão', perto(p.p[0], 5) && perto(p.p[1], 0) && !p.auto, p);
+}
+/* Cômodo só entra onde cabe. */
+{
+  const so = C.casaDeComodos([S('Sala', 0, 0, 5, 4), S('Depósito', 8, 0, 2, 2)]), id = so.niveis[0].comodos.find((c) => c.nome === 'Depósito').id, r = leva(so, id, [9, 1], [12, 3]), f = C.ambientes(r.casa.niveis[0]).find((a) => a.c.id === id).f;
+  t('cômodo: anda inteiro para o lugar livre', !r.sombra && perto(f.c[0], 12, 0.1) && perto(f.c[1], 3, 0.1), f.c);
+  const dois = C.casaDeComodos([S('Sala', 0, 0, 5, 4), S('Garagem', 8, 0, 5, 4)]), g = dois.niveis[0].comodos.find((c) => c.nome === 'Garagem').id, o = leva(dois, g, [10, 2], [4, 3.4]); t('cômodo: em cima de outro do mesmo tamanho, mostra a sombra e a casa fica', o.casa === dois && !!o.sombra, o.sombra);
+}
+/* Telhado: a borda estica, o meio leva. */
+{
+  const c = { ...base, niveis: [M.cobrir(n0, { tipo: 'duas' })] }, r = c.niveis[0].telhados[0], b = X.bordasDoTelhado(r), no = (q) => q.casa.niveis[0].telhados[0];
+  const l = no(leva(c, r.id, b.l, [b.l[0] + 2, b.l[1]], { pega: 'l' })); t('telhado: a borda estica só de um lado', perto(l.x, r.x) && perto(l.w, r.w + 2, 0.06) && perto(l.d, r.d), l);
+  const m = no(leva(c, r.id, [4, 2], [5, 2.5])); t('telhado: pelo meio, anda inteiro', perto(m.x, r.x + 1, 0.01) && perto(m.y, r.y + 0.5, 0.01) && perto(m.w, r.w), m);
+}
+/* No sobrado, a peça de cima mexe no andar de cima. */
+{
+  const c = M.MODELOS_CASA.find((m) => m.id === 'sobrado').faz(), xs = c.niveis[1].paredes.flatMap((p) => [p.a[0], p.b[0]]), x1 = Math.max(...xs), w = parede(c, (a, b) => perto(a[0], x1) && perto(b[0], x1), 1), y = (w.a[1] + w.b[1]) / 2, r = leva(c, w.id, [x1, y], [x1 + 0.5, y]);
+  t('sobrado: a parede de cima anda no andar de cima', r.casa.niveis[1].paredes.find((p) => p.id === w.id).a[0] > x1 + 0.4 && JSON.stringify(r.casa.niveis[0].paredes) === JSON.stringify(c.niveis[0].paredes));
+}
+t('viga e peça que não existe não saem do lugar', leva({ ...base, niveis: [{ ...n0, vigas: [{ id: 'v1', a: [0, 0], b: [5, 0] }] }] }, 'v1', [1, 0], [1, 1]) === null && leva(base, 'nada', [0, 0], [1, 1]) === null);
+console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : `casa mão: sem erros (${ok} ok)`); process.exit(erros.length ? 1 : 0);

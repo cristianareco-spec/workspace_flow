@@ -15,7 +15,8 @@ import {
 import { apagarComodo, avisoDeJuncao, copiarComodo, empurrarComodo, girarComodo, porPronto, type Pronto } from '../../data/casaComodo';
 import { lerPrecosCSV, orcamentoCSV, orcamentoNoQuadro, orcar, precosCSV, type AvisoCasa, type Etapa } from '../../data/casaCusto';
 import { abrirTudo, cobrir, MODELOS_CASA, mobiliar, trocarPlanta } from '../../data/casaModelos';
-import type { Viewer } from '../../three/engine';
+import { levarPeca, type Pegada } from '../../data/casaMao';
+import type { Arrasto, Viewer } from '../../three/engine';
 import type { Vista } from '../../three/casa3d';
 import { dicaDe, FERRAMENTAS, OCUPADO, Prancheta, type ControlePrancheta, type Ferramenta, type Opcoes } from './CasaPrancheta';
 import { Catalogo, Orcamento, PainelPeca, PainelResumo, temCatalogo } from './CasaPainel';
@@ -51,26 +52,35 @@ async function plantaPng(svg: SVGSVGElement, fundo: string): Promise<string> {
   return cv.toDataURL('image/png');
 }
 
-/** A casa em 3D. Clicar numa peça escolhe a mesma peça da planta. */
-function Casa3D({ casa, vista, sel, horaDia, escuro, visor, onSel }: { casa: Casa; vista: Vista; sel: string | null; horaDia: number; escuro: boolean; visor: { current: Viewer | null }; onSel: (id: string | null) => void }) {
-  const host = useRef<HTMLDivElement>(null), [pronto, setPronto] = useState(false), [erro, setErro] = useState(''), monta = useRef<typeof import('../../three/casa3d').montarCasa | null>(null), escolhe = useRef(onSel);
-  escolhe.current = onSel;
+/** A casa em 3D. Clicar numa peça escolhe a mesma peça da planta; puxar a escolhida leva a peça. `rascunho`: há uma peça na mão, aqui ou na planta. */
+function Casa3D({ casa, rascunho, vista, sel, horaDia, escuro, visor, arrasto, balao, onSel }: { casa: Casa; rascunho: boolean; vista: Vista; sel: string | null; horaDia: number; escuro: boolean; visor: { current: Viewer | null }; arrasto: Arrasto; balao: { x: number; y: number; t: string } | null; onSel: (id: string | null) => void }) {
+  const host = useRef<HTMLDivElement>(null), [pronto, setPronto] = useState(false), [erro, setErro] = useState(''), monta = useRef<typeof import('../../three/casa3d').montarCasa | null>(null), escolhe = useRef(onSel), mao = useRef(arrasto);
+  escolhe.current = onSel; mao.current = arrasto;
   useEffect(() => {
     // Os botões ficam por cima do 3D (três linhas no celular): a casa é enquadrada no que sobra.
     const margem = () => { const e = host.current!, r = e.getBoundingClientRect(), b = e.closest('.cs-meia')?.querySelector('.cs-opbar')?.getBoundingClientRect(), n = e.closest('.cs')?.querySelector('.cs-niveis')?.getBoundingClientRect(); return { topo: b && b.height < r.height * 0.45 ? b.bottom - r.top : 0, base: n && Math.min(n.right, r.right) - Math.max(n.left, r.left) > r.width * 0.4 ? r.bottom - n.top : 0 }; };
     let fim = false, v: Viewer | null = null;
     Promise.all([import('../../three/engine'), import('../../three/casa3d')]).then(([e, c]) => {
       if (fim || !host.current) return;
-      try { v = e.createViewer(host.current, { dark: escuro, margem }); v.onPeca((id) => escolhe.current(id)); monta.current = c.montarCasa; visor.current = v; setPronto(true); }
+      try { v = e.createViewer(host.current, { dark: escuro, margem }); v.onPeca((id) => escolhe.current(id)); v.onArrasto({ pode: (id) => mao.current.pode(id), anda: (...a) => mao.current.anda(...a), fim: (v) => mao.current.fim(v) }); monta.current = c.montarCasa; visor.current = v; setPronto(true); }
       catch { setErro('O 3D não abriu neste computador. A planta e o orçamento seguem funcionando.'); }
     }).catch(() => { if (!fim) setErro('O 3D não carregou. Feche e abra o projeto de novo.'); });
     return () => { fim = true; setPronto(false); v?.dispose(); if (visor.current === v) visor.current = null; };
   }, [escuro, visor]);
-  useEffect(() => { if (pronto && visor.current && monta.current) visor.current.setGrupo(monta.current(casa, vista)); }, [pronto, casa, vista, visor]);
+  // Com a peça na mão chega uma casa por passo: remonta só se algo saiu do lugar e, em máquina lenta, pula passos para a mão não esperar.
+  const ultima = useRef({ desenho: '', vista, rascunho: false, fim: 0, gasto: 0 });
+  useEffect(() => {
+    if (!pronto) return;
+    const faz = () => {
+      const v = visor.current, u = ultima.current, desenho = rascunho ? JSON.stringify(casa.niveis) : ''; if (!v || !monta.current || (rascunho && u.rascunho && u.desenho === desenho && u.vista === vista)) return;
+      const t = performance.now(); v.setGrupo({ ...monta.current(casa, vista), rascunho }); v.setLamps(0.8); const fim = performance.now(); ultima.current = { desenho, vista, rascunho, fim, gasto: fim - t };
+    };
+    const espera = rascunho ? ultima.current.fim + ultima.current.gasto * 2 - performance.now() : 0; if (espera < 4) { faz(); return; }
+    const t = window.setTimeout(faz, espera); return () => window.clearTimeout(t);
+  }, [pronto, casa, rascunho, vista, visor]);
   useEffect(() => { if (pronto) visor.current?.setTime(horaDia); }, [pronto, horaDia, visor]);
-  useEffect(() => { if (pronto) visor.current?.setLamps(0.8); }, [pronto, casa, vista, visor]);
   useEffect(() => { if (pronto) visor.current?.destacar(sel); }, [pronto, sel, visor]);
-  return <div className="cs-3d"><div ref={host} className="bs-gl" />{!pronto && !erro && <Esqueleto3D texto="Levantando as paredes" />}{erro && <div className="bs-err" role="alert">{erro}</div>}</div>;
+  return <div className="cs-3d"><div ref={host} className="bs-gl" />{balao && <div className="cs-balao txt" style={{ left: Math.min((host.current?.clientWidth ?? 400) - 90, Math.max(90, balao.x)), top: balao.y > 70 ? balao.y - 46 : balao.y + 24 }}>{balao.t}</div>}{!pronto && !erro && <Esqueleto3D texto="Levantando as paredes" />}{erro && <div className="bs-err" role="alert">{erro}</div>}</div>;
 }
 
 function Comeco({ atual, doQuadro, onEscolha }: { /** o preço do cartão já sai com a região, os preços e a margem dela */ atual: Casa; doQuadro: Casa | null; onEscolha: (c: Casa | null) => void }) {
@@ -164,6 +174,22 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
     else if (a.lista !== 'vigas') { const p = (a.peca as Movel).p; m = mudarPeca(x, sel, { p: [r(p[0] + d[0]), r(p[1] + d[1])], ...(a.lista === 'pilares' ? { auto: undefined } : {}) }); }
     if (m && m !== x) aplicar(noNivel(a.ni, m));
   };
+  /* A mão no 3D: o mesmo gesto da planta, com o ponto do chão que ela aponta. Cômodo e telhado enchem a tela, então só saem pela alça. */
+  const mao3 = useRef<{ g: Pegada; p: Pt; solto: boolean; raio: number; de: Casa; casa: Casa; ocupado: boolean } | null>(null), [no3, setNo3] = useState<{ x: number; y: number; ocupado: boolean } | null>(null), ensinou = useRef(false);
+  const arrasto: Arrasto = {
+    pode: (id) => { const l = soVer ? null : acharPeca(casa, id)?.lista; return !l || l === 'vigas' ? null : l === 'comodos' || l === 'telhados' ? 'alca' : 'peca'; },
+    anda: ({ id, pega, ini }, p, { solto, raio, tela: [x, y] }) => {
+      const g = { id, pega, ini } as Pegada, r = levarPeca(casa, g, p, solto, raio); if (!r) return;
+      mao3.current = { g, p, solto, raio, de: casa, casa: r.casa, ocupado: !!r.sombra }; setNo3({ x, y, ocupado: !!r.sombra }); setRasc(r.casa === casa ? null : r.casa);
+    },
+    fim: (valeu) => {
+      const m = mao3.current; mao3.current = null; setNo3(null); setRasc(null); if (!m || !valeu) return;
+      if (m.ocupado) { setDica(OCUPADO); return; }
+      // A casa mudou por fora durante o gesto (a IA, outra pessoa): refaz o movimento sobre a de agora.
+      const f = m.de === casa ? m.casa : levarPeca(casa, m.g, m.p, m.solto, m.raio)?.casa; if (f) aplicar(f);
+    },
+  };
+  const escolher3 = (id: string | null) => { escolher(id); if (id && !ensinou.current && arrasto.pode(id)) { ensinou.current = true; setDica(arrasto.pode(id) === 'alca' ? 'Puxe pelas bolinhas. Fora delas, a câmera gira.' : 'Arraste a peça para mover. Fora dela, a câmera gira.'); } };
   /** Cômodo pronto: encosta na casa e fica escolhido, para a pessoa levar ou medir. */
   const comPronto = (t: Pronto) => { const r = porPronto(casa, ni, t, { parede: op.parede }); if (!r) return; aplicar(noNivel(ni, r.n)); setFerr('sel'); setSel(r.id); setPainel(false); if (aba === '3d' || aba === 'orcamento') setAba('planta'); };
   const telhadoTodo = (t: Pick<Telhado, 'tipo'> & Partial<Telhado>, k = ni) => {
@@ -224,6 +250,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
     const s = aba === 'orcamento' || soVer ? null : sel, a = acharPeca(casa, s);
     if (ctrl && (k === 'd' || k === 'a')) { usa(); if (s && k === 'd') duplicar(); return; }
     if (ctrl || e.altKey) return;
+    if (e.key === 'Escape' && visor.current?.largar()) { usa(); return; }
     if (prancheta.current?.tecla(e)) { usa(); return; }
     if (e.key === 'Escape') { usa(); if (cam) { setCam(false); if (alvo.closest('.cs-camadas')) r.querySelector<HTMLElement>('.cs-niveis .ver')?.focus(); } else if (ferr !== 'sel') setFerr('sel'); else if (sel) setSel(null); /* sem fechar: no desenho, Esc é tecla de cancelar e se aperta várias vezes */ return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { usa(); if (s) apagar(); return; }
@@ -318,7 +345,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
         {comPlanta && !soVer && <nav className="cs-ferr" aria-label="Ferramentas">{FERRAMENTAS.map((f) => <button key={f.id} className={ferr === f.id ? 'on' : ''} aria-pressed={ferr === f.id} title={`${f.t} (${f.tecla})`} disabled={comeco} onClick={() => usar(f.id)}><Icon name={f.icon} size={18} /><span>{f.t}</span></button>)}</nav>}
         <main className="cs-palco">
           {comPlanta && <div className="cs-meia">
-            <Prancheta casa={casa} ni={ni} ferr={ferr} op={op} sel={sel} soVer={soVer} mostra={{ ...mostra, estrutura: mostra.estrutura || ferr === 'pilar', telhado: mostra.telhado || ferr === 'telhado' }} custo={custo} controle={prancheta} delta={rasc ? sinal(oV.total - o.total) : undefined} onRascunho={setRasc} onSel={escolher} onCasa={aplicar} onDica={setDica} />
+            <Prancheta casa={casa} fora={no3 && rasc} ni={ni} ferr={ferr} op={op} sel={sel} soVer={soVer} mostra={{ ...mostra, estrutura: mostra.estrutura || ferr === 'pilar', telhado: mostra.telhado || ferr === 'telhado' }} custo={custo} controle={prancheta} delta={rasc ? sinal(oV.total - o.total) : undefined} onRascunho={setRasc} onSel={escolher} onCasa={aplicar} onDica={setDica} />
             <div className="cs-opbar">
               {(ferr === 'parede' || ferr === 'comodo') && <Select label="Tipo de parede" value={op.parede} options={ops<TipoParede>(PAREDES)} onChange={(parede) => setOp({ ...op, parede })} minWidth={230} />}
               {ferr === 'porta' && <Select label="Modelo de porta" value={op.porta} options={ops<ModeloPorta>(PORTAS)} onChange={(porta) => setOp({ ...op, porta })} minWidth={230} />}
@@ -335,7 +362,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
             {!estreito && mapa && <div className="cs-leg"><span>Custa menos</span><i /><span>Custa mais</span></div>}
           </div>}
           {com3d && <div className="cs-meia">
-            <Casa3D casa={casa} vista={vista} sel={sel} horaDia={horaDia} escuro={escuro} visor={visor} onSel={escolher} />
+            <Casa3D casa={viva} rascunho={!!rasc} vista={vista} sel={sel} horaDia={horaDia} escuro={escuro} visor={visor} arrasto={arrasto} balao={no3 && (rasc || no3.ocupado) ? { ...no3, t: no3.ocupado ? 'Lugar ocupado' : sinal(oV.total - o.total) } : null} onSel={escolher3} />
             <div className="cs-opbar v3">
               {casa.niveis.length > 1 && <div className="v3-mode" role="group" aria-label="Pavimentos no 3D">{([['pilha', 'Casa'], ['separado', 'Separada'], ['so', n.nome]] as const).map(([k, t]) => <button key={k} className={modo === k ? 'on' : ''} aria-pressed={modo === k} onClick={() => setModo(k)}>{t}</button>)}</div>}
               <button className={`sp-tg${telhado ? ' on' : ''}`} role="switch" aria-checked={telhado} onClick={() => setTelhado((v) => !v)}><i />Telhado</button>
@@ -365,7 +392,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
           </div>
         </aside>}
       </div>
-      {aba === 'orcamento' && dica && <div className="cs-aviso" role="status">{dicaDe(dica)}</div>}
+      {(aba === 'orcamento' || aba === '3d') && dica && <div className="cs-aviso" role="status">{dicaDe(dica)}</div>}
       <div className="cs-voz" aria-live="polite">{fala}</div>
     </motion.div>
   );

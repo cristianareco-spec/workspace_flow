@@ -260,5 +260,37 @@ const giro = (n, o) => { const w = n.paredes.find((x) => x.id === o.parede), L =
   t('apagar a parede do meio avisa quem virou parte de quem', diz?.startsWith(`${some} virou parte de ${quem}.`) && /Limite aberto/.test(diz), diz); t('apagar um móvel ou a parede de fora não avisa', Q.avisoDeJuncao(n, n) === null && Q.avisoDeJuncao(n, C.apagarPeca(n, parede(n, [0, 0], [8, 0])?.id ?? n.paredes[0].id)) === null);
   const ab = C.mudarPeca(n, w.id, { tipo: 'aberto' }); t('trocar por limite aberto mantém os dois', C.ambientes(ab).length === 2 && Q.avisoDeJuncao(n, ab) === null);
 }
+/* Dois cômodos que viraram um (parede do meio apagada): o que sobrou é levado, girado ou empurrado, e continua sendo ele. */
+for (const [A, B] of [['Quarto', 'Banheiro'], ['Banheiro', 'Quarto'], ['Sala', 'Cozinha']]) {
+  let n = C.nivelDeComodos([{ nome: A, x: 0, y: 0, w: 4, d: 3 }, { nome: B, x: 4, y: 0, w: 2, d: 3 }]); n = C.apagarPeca(n, parede(n, [4, 0], [4, 3]).id);
+  const antes = C.ambientes(n)[0].c, T0 = total(n), diz = (m) => m && C.ambientes(m).map((a) => [a.c.nome, a.c.uso, a.c.piso, a.c.parede].join()).join(' | ');
+  let anda = n; for (let i = 0; i < 20; i++) anda = Q.empurrarComodo(anda, antes.id, [0.05, 0]) ?? anda;
+  for (const [como, m] of [['levar', Q.moverComodo(n, antes.id, [3, 0])], ['uma seta', Q.empurrarComodo(n, antes.id, [0.05, 0])], ['vinte setas', anda], ['Shift e seta', Q.empurrarComodo(n, antes.id, [0.5, 0])], ['girar', Q.girarComodo(n, antes.id)]]) t(`${A} que engoliu ${B}: ${como} não troca o nome, o uso nem o preço`, m && diz(m) === diz(n) && C.ambientes(m)[0].c.id === antes.id && perto(total(m), T0, 1), [diz(n), diz(m), T0, m && total(m)]);
+}
+/* Encostar no muro da divisa: o muro fica, e o cômodo ganha a parede dele. */
+{
+  const muro = C.inserirParede(C.novaCasa().niveis[0], [0, 0], [0, 12], 'muro'), solto = C.inserirRetangulo(muro, [2, 2], [6, 6]), c = C.ambientes(solto)[0].c, no = (n) => ({ ...C.novaCasa(), niveis: [n] });
+  const m = Q.moverComodo(solto, c.id, [-2, 0]), am = m && C.ambientes(m);
+  t('cômodo levado até o muro continua inteiro, na planta e na conta', am?.length === 1 && am[0].c.id === c.id && perto(am[0].f.area, C.ambientes(solto)[0].f.area, 0.05) && perto(total(m), total(C.inserirRetangulo(muro, [0, 2], [4, 6])), 1), [am?.map((a) => [a.c.nome, a.f.area]), m && total(m), total(C.inserirRetangulo(muro, [0, 2], [4, 6]))]);
+  t('o muro só dá lugar à parede do cômodo, como no desenho', m && perto(m.paredes.filter((w) => w.tipo === 'muro').reduce((s, w) => s + C.compDe(w), 0), 8), m?.paredes.map((w) => [w.tipo, w.a, w.b]));
+  const r = Q.porPronto(no(muro), 0, 'quarto', { p: [1.6, 4], raio: 0.24 }); t('cômodo pronto solto junto do muro nasce inteiro', r && C.ambientes(r.n).some((a) => a.c.id === r.id && a.f.area > 5), r && C.ambientes(r.n).map((a) => [a.c.nome, a.f.area]));
+  const volta = Q.moverComodo(m, c.id, [2, 0]); t('e sai de lá inteiro, sem levar o muro', volta && C.ambientes(volta).length === 1 && perto(C.ambientes(volta)[0].f.area, C.ambientes(solto)[0].f.area) && volta.paredes.filter((w) => w.tipo === 'muro').every((w) => w.a[0] === 0 && w.b[0] === 0), volta && [total(volta), volta.paredes.map((w) => [w.tipo, w.a, w.b])]);
+}
+/* Levar meio metro: porta e janela continuam enquanto couberem na parede em que o cômodo encostou. */
+{
+  const some = [];
+  for (const m of MODELOS_CASA) { const c = C.normCasa(JSON.parse(JSON.stringify(m.faz()))), n = c.niveis[0]; for (const { c: q } of C.ambientes(n)) for (const dx of [-1, -0.5, 0.5, 1]) for (const dy of [-1, -0.5, 0, 0.5, 1]) { const x = Q.moverComodo(n, q.id, [dx, dy]); if (!x) continue; const fica = new Set(x.aberturas.map((o) => o.id)), foi = n.aberturas.filter((o) => !fica.has(o.id)); if (foi.length) some.push([m.id, q.nome, dx, dy, foi.map((o) => o.modelo).join('+')].join(' ')); } }
+  t('levar um cômodo até 1 m não some com porta nem janela', !some.length, [some.length, some.slice(0, 8)]);
+}
+/* As setas, em todos os modelos: seis passos para cada lado, e ninguém some nem muda de tamanho. Depois, levado para longe, sai inteiro. */
+{
+  const some = [], area = [], longe = []; let passos = 0;
+  for (const m of MODELOS_CASA) for (const [ni, n0] of C.normCasa(JSON.parse(JSON.stringify(m.faz()))).niveis.entries()) for (const { c: q, f } of C.ambientes(n0)) for (const d of [[0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05]]) {
+    let n = n0; const quem = [m.id, ni, q.nome, d].join(' '), eram = C.ambientes(n0).map((a) => a.c.id);
+    for (let k = 1; k <= 6; k++) { const x = Q.empurrarComodo(n, q.id, d); if (!x) break; n = x; passos++; const as = C.ambientes(n), eu = as.find((a) => a.c.id === q.id); if (!eu || eram.some((i) => !as.some((a) => a.c.id === i))) { some.push(quem + ' no passo ' + k); break; } if (!perto(eu.f.area, f.area, 0.06)) { area.push(quem + ` ${f.area.toFixed(2)} → ${eu.f.area.toFixed(2)}`); break; } }
+    const y = Q.moverComodo(n, q.id, [40, 0]), b = y && C.ambientes(y).find((a) => a.c.id === q.id); if (!y || !b || !perto(b.f.area, f.area, 0.06)) longe.push(quem);
+  }
+  t(`${passos} passos de seta: nenhum cômodo some`, passos > 300 && !some.length, [passos, some.length, some.slice(0, 6)]); t('nem muda de tamanho', !area.length, area.slice(0, 6)); t('depois das setas, ele ainda sai inteiro para longe', !longe.length, [longe.length, longe.slice(0, 6)]);
+}
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-comodo: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);
