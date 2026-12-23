@@ -1,5 +1,5 @@
 /** Barra de comando do Workspace: escreve o que quer e começa ali mesmo, ou pede para a IA dividir em tarefas. */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AgenteFrota } from '../../platform';
 import { nomesDeProjeto } from '../../data/frota';
 import { mesmaPasta, nomeDaRaiz } from '../../data/comecar';
@@ -11,6 +11,7 @@ import { useChatUI } from '../ChatDock';
 import { Icon } from '../ui';
 import { comecar, type Rascunho } from './acoes';
 import { SeletorAgente } from './QuemFaz';
+import { CobertoCtx } from './useCoberto';
 
 /** A barra cresce com o texto, e os avisos, que moram embaixo da tela, sobem junto (`--comando-topo`, em agentes-painel.css). Ao trocar de cena, a barra nova chega antes de a velha sair: vale a última que chegou. */
 let dona: HTMLElement | null = null;
@@ -23,10 +24,10 @@ export const medeBarra = (el: HTMLElement | null) => {
 };
 
 const ajusta = (c: HTMLTextAreaElement) => { c.style.height = 'auto'; c.style.height = `${Math.min(c.scrollHeight, 132)}px`; };
-/** O campo tem a altura do que está nele (o texto, ou a dica), até seis linhas. A largura muda com a janela, a conversa e a ficha do mapa: as linhas quebram em outro lugar, e a altura acompanha. */
+/** O campo tem a altura do que está nele (o texto, ou a dica), até seis linhas. A largura muda com a janela, a conversa e a ficha do mapa: as linhas quebram em outro lugar, e a altura acompanha. Quando é a conversa que abre ou fecha, na mesma hora: a câmera do quadro conta com a altura da barra. */
 export function useAltura(conteudo: string) {
-  const campo = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => { if (campo.current) ajusta(campo.current); }, [conteudo]);
+  const campo = useRef<HTMLTextAreaElement>(null), cob = useContext(CobertoCtx);
+  useLayoutEffect(() => { if (campo.current) ajusta(campo.current); }, [conteudo, cob]);
   useEffect(() => { const c = campo.current; if (!c) return; let larg = c.clientWidth; const olho = new ResizeObserver(() => { if (c.clientWidth !== larg) { larg = c.clientWidth; ajusta(c); } }); olho.observe(c); return () => olho.disconnect(); }, []);
   return campo;
 }
