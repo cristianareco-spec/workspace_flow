@@ -50,8 +50,8 @@ const MODO = 'trama.frota.modo';
 export const useModoFrota = create<{ modo: ModoFrota }>(() => ({ modo: guardado(MODO) === 'workspace' ? 'workspace' : 'quadro' }));
 export const verFrota = (modo: ModoFrota) => { guardar(MODO, modo); useModoFrota.setState({ modo }); };
 export const naFrota = () => /(^|#)\/frota/.test(window.location.protocol === 'file:' ? window.location.hash : window.location.pathname);
-function receber(lista: TarefaFrota[]) {
-  const primeira = !useFrota.getState().lida;
+function receber(veio: TarefaFrota[]) {
+  const lista = Array.isArray(veio) ? veio : [], primeira = !useFrota.getState().lida; // resposta torta não pode derrubar o app inteiro
   useFrota.setState({ lista, lida: true });
   for (const t of lista) {
     const s = situacao(t).id, a = avisoDe(t, vistos.get(t.id));

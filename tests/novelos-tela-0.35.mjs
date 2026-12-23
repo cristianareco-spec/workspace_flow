@@ -41,6 +41,7 @@ await p.addInitScript(() => {
     state: {
       load: () => { const s = chave && (dispatchEvent(new Event('trama:gravar')), localStorage).getItem(chave); if (!s) return null; const o = JSON.parse(s); o.state.welcomed = true; return JSON.stringify(o); },
       save: (j) => { if (chave) localStorage.setItem(chave, j); },
+      saveNow: (j) => { if (chave) localStorage.setItem(chave, j); }, // 0.40: o que o app grava ao sair da página
     },
     ai: {
       status: async () => ({ anthropic: true, openai: false, gemini: false, encrypted: true }),
