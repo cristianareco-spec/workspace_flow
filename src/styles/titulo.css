@@ -1,13 +1,14 @@
 /* Títulos com conteúdo embaixo (0.41, regra do dono): a marca vem antes do texto. Ver src/components/Titulo.tsx. */
 .tit { --m: 24px; display: flex; align-items: center; gap: 9px; min-width: 0; }
-.tit-m { flex: none; display: grid; place-items: center; width: var(--m); height: var(--m); border-radius: calc(var(--m) * .32); background: var(--surface-2); color: var(--text-2); }
+/* A marca neutra é uma película por cima do fundo: assim ela aparece no painel branco e também no cinza. */
+.tit-m { flex: none; display: grid; place-items: center; width: var(--m); height: var(--m); border-radius: calc(var(--m) * .32); background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text-2); }
 .tit-m svg { width: calc(var(--m) * .56); height: calc(var(--m) * .56); }
 .tit-tx { flex: 1; min-width: 0; }
 .tit :is(h2, h3, h4) { margin: 0; font: 600 14px/20px var(--font); color: var(--text); overflow-wrap: anywhere; }
 .tit small { display: block; font: 400 12px/16px var(--font); color: var(--text-3); }
 .tit-l { flex: none; display: flex; align-items: center; gap: 6px; }
 /* Contagem dentro do próprio título, logo depois do texto. */
-.tit-n { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 99px; background: var(--surface-2); color: var(--text-2); font: 600 11px/18px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: 1px; }
+.tit-n { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 99px; background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text-2); font: 600 11px/18px var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: 1px; }
 .tit.g { --m: 34px; gap: 12px; } .tit.g :is(h2, h3) { font: 700 18px/25px var(--font); }
 .tit:has(small) { --m: 32px; gap: 10px; }
 

@@ -287,7 +287,7 @@ canvas.nv-pelucia { display: block; flex: none; }
 .nv-medidor { display: flex; gap: 4px; }
 .nv-medidor i { flex: 1; height: 6px; border-radius: 3px; background: var(--border-strong); }
 .nv-medidor i.on { background: var(--accent); }
-.nv-guia .tit { margin-bottom: 6px; } .nv-guia .t-neutro .tit-m { background: var(--surface); }
+.nv-guia .tit { margin-bottom: 6px; }
 .nv-guia ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; color: var(--text-2); line-height: 1.4; }
 .nv-cri-retrato { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 24px; border-radius: var(--r-card);
   background: radial-gradient(circle at 50% 35%, var(--surface) 0, var(--surface-2) 75%); }
