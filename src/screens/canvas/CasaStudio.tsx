@@ -13,7 +13,7 @@ import {
   type Abertura, type Casa, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Parede, type Pt, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado,
 } from '../../data/casa';
 import { apagarComodo, copiarComodo, empurrarComodo, girarComodo, porPronto, type Pronto } from '../../data/casaComodo';
-import { lerPrecosCSV, orcamentoCSV, orcar, precosCSV, qtdTexto, type AvisoCasa, type Etapa } from '../../data/casaCusto';
+import { lerPrecosCSV, orcamentoCSV, orcamentoNoQuadro, orcar, precosCSV, type AvisoCasa, type Etapa } from '../../data/casaCusto';
 import { cobrir, MODELOS_CASA, mobiliar, trocarPlanta } from '../../data/casaModelos';
 import type { Viewer } from '../../three/engine';
 import type { Vista } from '../../three/casa3d';
@@ -164,10 +164,13 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   /** Pavimentos em que a laje veio junto com a platibanda: quem volta para a telha volta para o valor de antes. */
   const lajeVeio = useRef(new Set<string>());
   const telhadoTodo = (t: Pick<Telhado, 'tipo'> & Partial<Telhado>, k = ni) => {
-    const n = casa.niveis[k], antes = n.telhados[0], laje = t.tipo === 'laje', telha = t.telha ?? (antes && antes.tipo !== 'laje' ? antes.telha : op.telha);
+    const n = casa.niveis[k], cima = casa.niveis[k + 1], antes = n.telhados[0], laje = t.tipo === 'laje', telha = t.telha ?? (antes && antes.tipo !== 'laje' ? antes.telha : op.telha);
+    // Com um pavimento em cima, a laje é o piso dele: fica, seja qual for o telhado do que sobra.
+    const sai = !laje && !cima && antes?.tipo === 'laje' && n.laje === 'trelicada' && lajeVeio.current.has(n.id);
+    const novo = cobrir(sai ? { ...n, laje: 'nenhuma' } : n, { tipo: t.tipo, ...(laje ? {} : { telha, ...(t.incl ? { incl: t.incl } : {}), ...(t.beiral != null ? { beiral: t.beiral } : {}) }) }, cima);
+    if (cima && !novo.telhados.length) { setDica('O pavimento de cima já cobre este inteiro.'); return; }
     if (laje && n.laje === 'nenhuma') lajeVeio.current.add(n.id);
-    const sai = !laje && antes?.tipo === 'laje' && n.laje === 'trelicada' && lajeVeio.current.has(n.id);
-    aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === k ? cobrir(sai ? { ...x, laje: 'nenhuma' } : x, { tipo: t.tipo, ...(laje ? {} : { telha, ...(t.incl ? { incl: t.incl } : {}), ...(t.beiral != null ? { beiral: t.beiral } : {}) }) }, casa.niveis[k + 1]) : x)) });
+    aplicar(noNivel(k, novo));
     setMostra((m) => ({ ...m, telhado: true }));
   };
   const resolver = (a: AvisoCasa) => {
@@ -175,6 +178,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
     if (a.acao === 'ver') escolher(a.peca ?? null);
     else if (a.acao === 'abrir') aplicar(abrirAutomatico(casa));
     else if (a.acao === 'telhado') telhadoTodo({ tipo: op.telhado }, a.ni);
+    else if (a.acao === 'laje') aplicar(noNivel(a.ni, { ...casa.niveis[a.ni], laje: 'trelicada' }));
     else if (a.acao === 'estrutura') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? sugerirEstrutura(x) : x)) });
     else if (a.acao === 'telha') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? { ...x, telhados: x.telhados.map((t) => (t.tipo === 'laje' ? t : { ...t, incl: Math.max(t.incl, TELHAS[t.telha].min) })) } : x)) });
   };
@@ -277,8 +281,8 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
       else { visor.current?.destacar(null); const f = visor.current?.snapshot(1600); visor.current?.destacar(sel); if (f) onImagem(f, `${casa.title} · 3D`); }
     } catch (e) { setDica((e as Error).message); }
   };
-  const planilha = () => { const f = (v: number) => money(casa, v).replace(/[^\d.,-]/g, ''), cel = (t: string) => t.replace(/;/g, ','); onPlanilha(['Etapa;Item;Qtd;Unid.;Total', ...o.linhas.map((l) => `${l.etapa};${cel(l.t)};${qtdTexto(l)};${l.un};${f(l.total)}`), ...(o.margem > 0 ? [`;Margem ${m2(casa.margin)}%;;;${f(o.margem)}`] : []), `*Total (${casa.currency});;;;*${f(o.total)}`].join('\n'), `Orçamento · ${casa.title}`); };
-  const lerPrecos = async (f: File) => { const t = await f.text(), c = atual.current, r = lerPrecosCSV(t, c); if (r.mudou) aplicar({ ...c, prices: r.prices }, c); setDica(r.mudou ? `${r.mudou} ${r.mudou === 1 ? 'preço trocado' : 'preços trocados'}.` : 'Nenhum preço diferente nesse arquivo.'); };
+  const planilha = () => onPlanilha(orcamentoNoQuadro(casa), `Orçamento · ${casa.title}`);
+  const lerPrecos = async (f: File) => { const t = await f.text(), c = atual.current, r = lerPrecosCSV(t, c); if (r.mudou) aplicar({ ...c, prices: r.prices }, c); setDica(r.mudou ? `${r.mudou} ${r.mudou === 1 ? 'preço trocado' : 'preços trocados'}.` : r.lidos ? 'Nenhum preço diferente nesse arquivo.' : 'Este arquivo não é a tabela. Baixe em Tabela de preços, mude e traga de volta.'); };
   const cotacao = async () => { try { const r = await fetchRates(), c = atual.current; aplicar({ ...c, rates: { ...c.rates, ...r }, ratesAt: Date.now() }, c); setDica('Cotação do dia aplicada.'); } catch (e) { setDica(`${(e as Error).message} Digite a cotação à mão.`); } };
 
   const F = FERRAMENTAS.find((f) => f.id === ferr)!, comPlanta = aba === 'planta' || aba === 'lado', com3d = aba === '3d' || aba === 'lado', ar = areasDaCasa(viva);

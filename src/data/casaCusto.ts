@@ -27,8 +27,8 @@ export type Insumo = { t: string; un: string; mat: number; mo: number; etapa: Et
 const I = (etapa: Etapa, t: string, un: string, mat: number, mo: number, x: Partial<Insumo> = {}): Insumo => ({ t, un, mat, mo, etapa, ...x });
 export const INSUMOS: Record<string, Insumo> = {
   baldrame: I('Fundação', 'Baldrame de concreto armado 15×30 cm', 'm', 92, 68, { nota: 'Com impermeabilização' }),
-  sapata: I('Fundação', 'Sapata 60×60 cm', 'un', 235, 165), sapata_sobrado: I('Fundação', 'Sapata 90×90 cm (dois pavimentos ou mais)', 'un', 430, 270), estaca: I('Fundação', 'Estaca broca Ø 25 cm, 4 m', 'un', 190, 180),
-  radier: I('Fundação', 'Radier de 12 cm com tela', 'm²', 148, 52), lastro: I('Fundação', 'Lastro e contrapiso no térreo', 'm²', 52, 34),
+  sapata: I('Fundação', 'Sapata 60×60 cm', 'un', 235, 165), sapata_sobrado: I('Fundação', 'Sapata 90×90 cm (dois pavimentos)', 'un', 430, 270), sapata_predio: I('Fundação', 'Sapata 120×120 cm (três pavimentos ou mais)', 'un', 800, 450), estaca: I('Fundação', 'Estaca broca Ø 25 cm, 4 m', 'un', 190, 180, { nota: 'Uma por pilar e por pavimento' }),
+  radier: I('Fundação', 'Radier de 12 cm com tela', 'm²', 148, 52), radier_sobrado: I('Fundação', 'Radier de 18 cm com tela dupla (dois pavimentos)', 'm²', 214, 66), radier_predio: I('Fundação', 'Radier de 25 cm com armadura dupla (três pavimentos ou mais)', 'm²', 290, 88), lastro: I('Fundação', 'Lastro e contrapiso no térreo', 'm²', 52, 34),
   concreto: I('Estrutura', 'Concreto fck 25', 'm³', 540, 130, { perda: 0.05 }), aco: I('Estrutura', 'Aço CA-50 cortado e dobrado', 'kg', 8.9, 4.6, { perda: 0.1 }), forma: I('Estrutura', 'Forma de madeira', 'm²', 42, 46),
   laje_trelicada: I('Estrutura', 'Laje treliçada com capa', 'm²', 122, 58), laje_macica: I('Estrutura', 'Laje maciça de 12 cm', 'm²', 178, 92),
   degrau: I('Estrutura', 'Revestimento de degrau', 'm', 98, 52, { fino: true }), corrimao: I('Estrutura', 'Guarda-corpo e corrimão', 'm', 260, 90, { fino: true }),
@@ -54,8 +54,10 @@ export const INSUMOS: Record<string, Insumo> = {
   kit_banheiro: I('Hidráulica', 'Louças e metais do banheiro', 'un', 2150, 480, { fino: true, nota: 'Vaso, lavatório, torneira, chuveiro e acessórios' }), kit_cozinha: I('Hidráulica', 'Bancada, cuba e torneira da cozinha', 'un', 1480, 320, { fino: true }), kit_tanque: I('Hidráulica', 'Tanque e torneiras', 'un', 480, 140, { fino: true }),
   pintura: I('Pintura', 'Massa e pintura interna', 'm²', 13, 21), pintura_ext: I('Pintura', 'Textura e pintura externa', 'm²', 17, 24), pintura_teto: I('Pintura', 'Pintura de teto', 'm²', 9, 17),
   ...Object.fromEntries((Object.keys(MOVEIS) as (keyof typeof MOVEIS)[]).map((k) => [`movel_${k}`, I('Móveis', MOVEIS[k].label, 'un', { cama: 2400, solteiro: 1200, sofa: 2800, tv: 1300, mesa: 1900, armario: 2600, geladeira: 3400, fogao: 1500, pia: 0, vaso: 0, chuveiro: 1100, carro: 0, piscina: 42000, arvore: 280 }[k], 0, { fino: !['carro', 'arvore'].includes(k) })])),
-  locacao: I('Geral', 'Limpar o terreno e marcar a obra', 'm²', 14, 16), limpeza: I('Geral', 'Limpeza final', 'm²', 5, 11), canteiro: I('Geral', 'Canteiro, andaime, ferramentas e caçambas', 'm²', 58, 26), mestre: I('Geral', 'Mestre de obras e acompanhamento', 'm²', 0, 108),
+  locacao: I('Geral', 'Limpar o terreno e marcar a obra', 'm²', 14, 16, { nota: 'Conta o terreno marcado, até 3 vezes a área da casa' }), limpeza: I('Geral', 'Limpeza final', 'm²', 5, 11), canteiro: I('Geral', 'Canteiro, andaime, ferramentas e caçambas', 'm²', 58, 26), mestre: I('Geral', 'Mestre de obras e acompanhamento', 'm²', 0, 108),
 };
+/** A fundação cresce com o que ela segura: um, dois, três pavimentos ou mais. */
+const SAPATA = ['sapata', 'sapata_sobrado', 'sapata_predio'], RADIER = ['radier', 'radier_sobrado', 'radier_predio'];
 const FINO: Record<Padrao, number> = { economico: 0.62, medio: 1, alto: 2 };
 const BASE: Record<Padrao, number> = { economico: 0.9, medio: 1, alto: 1.08 };
 
@@ -64,7 +66,7 @@ export const nomeDerivado = (id: string, casa: Casa) => (id === 'radier' ? 'Radi
 
 /* ================= levantamento ================= */
 
-export type UsoInsumo = { peca: string; insumo: string; qtd: number };
+export type UsoInsumo = { peca: string; insumo: string; qtd: number; /** quantas são, quando a quantidade é proporcional ao tamanho */ pecas?: number };
 const cacheLev = new WeakMap<Casa, UsoInsumo[]>();
 const BLOCO: Partial<Record<Parede['tipo'], { id: string; m2: number; arg: number; mo: string }>> = {
   bloco14: { id: 'bloco14', m2: 12.5, arg: 0.0135, mo: 'assentar' }, bloco9: { id: 'bloco9', m2: 12.5, arg: 0.009, mo: 'assentar' },
@@ -93,13 +95,13 @@ function vazio(vs: Abertura[], [x0, x1]: Faixa, alto: number) {
   return xs.slice(1).reduce((s, x, i) => s + (x - xs[i]) * (alto - soma(tira([[0, alto]], r.filter((v) => v.a <= xs[i] && v.b >= x).map((v) => v.y)))), 0);
 }
 
-/** Altura média de alvenaria: até a viga onde há uma em cima; no resto, até o teto. */
+/** Altura de uma parede em pé: a dela, ou até o teto; muro nasce com 2 m. */
+export const alturaDe = (n: Pick<Nivel, 'h'>, p: Pick<Parede, 'h' | 'tipo'>) => p.h ?? (p.tipo === 'muro' ? 2 : n.h);
+/** Altura média de alvenaria: a da parede, menos a viga onde há uma no caminho. */
 export function alturaAlvenaria(n: Nivel, p: Parede) {
-  if (p.h != null) return p.h;
-  if (p.tipo === 'muro') return 2;
-  const L = compDe(p); let resto: Faixa[] = [[0, L]], falta = 0;
-  for (const v of n.vigas.filter(naLinha(p)).sort((a, b) => b.h - a.h)) { const r = tira(resto, [trecho(p, v)]); falta += (soma(resto) - soma(r)) * Math.max(0, v.h - ESP_LAJE[n.laje]); resto = r; }
-  return n.h - falta / L;
+  const L = compDe(p), H = alturaDe(n, p), teto = n.h + ESP_LAJE[n.laje]; let resto: Faixa[] = [[0, L]], falta = 0;
+  for (const v of n.vigas.filter(naLinha(p)).sort((a, b) => b.h - a.h)) { const r = tira(resto, [trecho(p, v)]); falta += (soma(resto) - soma(r)) * Math.max(0, Math.min(H, teto) - (teto - v.h)); resto = r; }
+  return H - falta / L;
 }
 /** Duas peças do telhado se cruzam: esta cede para a outra? Cede a que entra na outra; se nenhuma entra, a que vem depois. */
 function cede(t: Telhado, x: Telhado, ts: Telhado[]) { const [a, b] = [pontasLivres(t, [x]), pontasLivres(x, [t])].map((p) => p.includes(false)); return a === b ? ts.indexOf(x) < ts.indexOf(t) : a; }
@@ -169,8 +171,9 @@ export function levantar(casa: Casa): UsoInsumo[] {
   const pronto = cacheLev.get(casa);
   if (pronto) return pronto;
   const out: UsoInsumo[] = [];
-  const poe = (peca: string, insumo: string, qtd: number) => { if (qtd > 1e-6) out.push({ peca, insumo, qtd: qtd * (1 + (INSUMOS[insumo]?.perda ?? 0)) }); };
+  const poe = (peca: string, insumo: string, qtd: number, pecas?: number) => { if (qtd > 1e-6) out.push({ peca, insumo, qtd: qtd * (1 + (INSUMOS[insumo]?.perda ?? 0)), ...(pecas ? { pecas } : {}) }); };
   const conc = (peca: string, vol: number, kgM3: number, forma: number) => { poe(peca, 'concreto', vol); poe(peca, 'aco', vol * kgM3); poe(peca, 'forma', forma); };
+  const porte = Math.min(casa.niveis.length, 3) - 1;
   let molhado = 0, luz = 0;
   casa.niveis.forEach((n, ni) => {
     const terreo = ni === 0, cont = contornos(n.paredes), amb = ambientes(n), an = analisar(n.paredes), por = new Map(n.paredes.map((p) => [p.id, p]));
@@ -236,7 +239,7 @@ export function levantar(casa: Casa): UsoInsumo[] {
       if (terreo && p.tipo !== 'drywall' && (casa.fundacao === 'baldrame' || casa.fundacao === 'estacas' || (p.tipo === 'muro' && casa.fundacao !== 'nenhuma'))) poe(p.id, 'baldrame', comp);
       for (const o of n.aberturas) if (o.parede === p.id) {
         const m = o.tipo === 'janela' ? JANELAS[o.modelo as keyof typeof JANELAS] : PORTAS[o.modelo as keyof typeof PORTAS];
-        poe(o.id, `${o.tipo}_${o.modelo}`, o.modelo === 'vao' ? 1 : (o.w * o.h) / (m.w * m.h));
+        poe(o.id, `${o.tipo}_${o.modelo}`, o.modelo === 'vao' ? 1 : (o.w * o.h) / (m.w * m.h), 1);
         if (b) poe(o.id, 'verga', (o.w + 0.3) * (o.tipo === 'janela' ? 2 : 1));
       }
     });
@@ -244,12 +247,12 @@ export function levantar(casa: Casa): UsoInsumo[] {
     for (const p of n.pilares) {
       const H = n.h + ESP_LAJE[n.laje];
       conc(p.id, p.w * p.d * H, 110, 2 * (p.w + p.d) * H);
-      if (terreo && casa.fundacao === 'baldrame') poe(p.id, casa.niveis.length > 1 ? 'sapata_sobrado' : 'sapata', 1);
-      if (terreo && casa.fundacao === 'estacas') poe(p.id, 'estaca', 1);
+      if (terreo && casa.fundacao === 'baldrame') poe(p.id, SAPATA[porte], 1);
+      if (terreo && casa.fundacao === 'estacas') poe(p.id, 'estaca', casa.niveis.length);
     }
     for (const v of n.vigas) { const L = Math.hypot(v.a[0] - v.b[0], v.a[1] - v.b[1]); conc(v.id, 0.14 * v.h * L, 85, (2 * v.h + 0.14) * L); }
     const area = areasDoNivel(n).construida;
-    if (terreo && casa.fundacao === 'radier') poe('radier', 'radier', area);
+    if (terreo && casa.fundacao === 'radier') poe('radier', RADIER[porte], area);
     if (n.laje !== 'nenhuma') poe(`laje:${n.id}`, `laje_${n.laje}`, area - amb.reduce((s, { f }) => s + furo(ni, f), 0));
     for (const e of n.escadas) {
       // O último espelho é a borda da laje de cima; na escada em U, o patamar faz a vez de um degrau.
@@ -277,7 +280,7 @@ export function levantar(casa: Casa): UsoInsumo[] {
         }
       }
     }
-    if (casa.incl.moveis) for (const m of n.moveis) poe(m.id, `movel_${m.tipo}`, m.tipo === 'piscina' ? (m.w * m.d) / 18 : 1);
+    if (casa.incl.moveis) for (const m of n.moveis) poe(m.id, `movel_${m.tipo}`, m.tipo === 'piscina' ? (m.w * m.d) / 18 : 1, 1);
   });
   const ar = areasDaCasa(casa);
   if (ar.construida > 0) {
@@ -297,9 +300,9 @@ export function precoDe(casa: Pick<Casa, 'prices' | 'regiao' | 'padrao' | 'labor
   const pm = casa.prices?.[id], po = casa.prices?.[`${id}:mo`];
   return { mat: pm ?? r(i.mat * k * f), mo: casa.labor ? po ?? r(i.mo * k * (i.fino ? 1 + (FINO[casa.padrao] - 1) * 0.3 : BASE[casa.padrao])) : 0, manual: pm != null || (casa.labor && po != null) };
 }
-/** Quantidade para ler: o que se compra por peça aparece inteiro, para cima. A conta e a planilha baixada seguem com o valor exato. */
-export const qtdTexto = (l: Pick<Linha, 'id' | 'qtd' | 'un'>) => (l.un === 'un' && !l.id.startsWith('extra:') ? Math.ceil(l.qtd - 1e-4) : l.qtd).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-export type Linha = { id: string; etapa: Etapa; t: string; nota?: string; qtd: number; un: string; mat: number; mo: number; total: number; manual: boolean; perda?: number };
+/** Quantidade para ler: o que se compra por peça aparece inteiro, para cima; porta, janela e piscina, quantas são. A conta segue com o valor exato. */
+export const qtdTexto = (l: Pick<Linha, 'id' | 'qtd' | 'un' | 'pecas'>) => (l.pecas ?? (l.un === 'un' && !l.id.startsWith('extra:') ? Math.ceil(l.qtd - 1e-4) : l.qtd)).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+export type Linha = { id: string; etapa: Etapa; t: string; nota?: string; qtd: number; /** quantas são: a janela com o dobro da medida padrão custa por duas, mas é uma */ pecas?: number; un: string; mat: number; mo: number; total: number; manual: boolean; perda?: number };
 export type CustoPeca = { mat: number; mo: number; total: number; linhas: Linha[] };
 export type Orcamento = {
   linhas: Linha[]; etapas: { etapa: Etapa; mat: number; mo: number; total: number }[]; porPeca: Map<string, CustoPeca>;
@@ -314,11 +317,11 @@ export function orcar(casa: Casa): Orcamento {
   if (pronto) return pronto;
   const k = 1 + casa.margin / 100, preco = new Map<string, ReturnType<typeof precoDe>>();
   const P = (id: string) => { let p = preco.get(id); if (!p) { p = precoDe(casa, id); preco.set(id, p); } return p; };
-  const porIns = new Map<string, number>(), porPeca = new Map<string, CustoPeca>();
-  const linha = (id: string, qtd: number, f = 1): Linha => { const i = INSUMOS[id], p = P(id); return { id, etapa: i.etapa, t: i.t, ...(i.nota ? { nota: i.nota } : {}), qtd, un: i.un, mat: p.mat, mo: p.mo, total: qtd * (p.mat + p.mo) * f, manual: p.manual, ...(i.perda ? { perda: i.perda } : {}) }; };
-  const naPeca = (id: string, l: Linha) => { let c = porPeca.get(id); if (!c) { c = { mat: 0, mo: 0, total: 0, linhas: [] }; porPeca.set(id, c); } const j = c.linhas.find((x) => x.id === l.id); if (j) { j.qtd += l.qtd; j.total += l.total; } else c.linhas.push(l); c.mat += l.qtd * l.mat * k; c.mo += l.qtd * l.mo * k; c.total += l.total; };
-  for (const u of levantar(casa)) { porIns.set(u.insumo, (porIns.get(u.insumo) ?? 0) + u.qtd); naPeca(u.peca, linha(u.insumo, u.qtd, k)); }
-  const linhas = [...porIns].map(([id, q]) => linha(id, q));
+  const porIns = new Map<string, [qtd: number, pecas: number]>(), porPeca = new Map<string, CustoPeca>();
+  const linha = (id: string, qtd: number, pecas = 0, f = 1): Linha => { const i = INSUMOS[id], p = P(id); return { id, etapa: i.etapa, t: i.t, ...(i.nota ? { nota: i.nota } : {}), qtd, ...(pecas ? { pecas } : {}), un: i.un, mat: p.mat, mo: p.mo, total: qtd * (p.mat + p.mo) * f, manual: p.manual, ...(i.perda ? { perda: i.perda } : {}) }; };
+  const naPeca = (id: string, l: Linha) => { let c = porPeca.get(id); if (!c) { c = { mat: 0, mo: 0, total: 0, linhas: [] }; porPeca.set(id, c); } const j = c.linhas.find((x) => x.id === l.id); if (j) { j.qtd += l.qtd; j.total += l.total; if (l.pecas) j.pecas = (j.pecas ?? 0) + l.pecas; } else c.linhas.push(l); c.mat += l.qtd * l.mat * k; c.mo += l.qtd * l.mo * k; c.total += l.total; };
+  for (const u of levantar(casa)) { const [q, n] = porIns.get(u.insumo) ?? [0, 0]; porIns.set(u.insumo, [q + u.qtd, n + (u.pecas ?? 0)]); naPeca(u.peca, linha(u.insumo, u.qtd, u.pecas, k)); }
+  const linhas = [...porIns].map(([id, [q, n]]) => linha(id, q, n));
   (casa.extras ?? []).forEach((x, i) => { const et = (ETAPAS as readonly string[]).includes(x.cat ?? '') ? (x.cat as Etapa) : 'Geral', l: Linha = { id: `extra:${i}`, etapa: et, t: x.t, qtd: x.qty, un: x.unit, mat: x.price, mo: 0, total: x.qty * x.price, manual: true }; if (l.total > 0 || l.t) { linhas.push(l); naPeca(l.id, { ...l, total: l.total * k }); } });
   linhas.sort((a, b) => ETAPAS.indexOf(a.etapa) - ETAPAS.indexOf(b.etapa) || b.total - a.total);
   const mat = linhas.reduce((s, l) => s + l.qtd * l.mat, 0), mo = linhas.reduce((s, l) => s + l.qtd * l.mo, 0), subtotal = mat + mo, ar = areasDaCasa(casa), area = ar.construida;
@@ -343,7 +346,7 @@ export function precoPeca(casa: Casa, grupo: GrupoPeca, modelo: string, ni = 0):
   const n = nivelDeComodos([{ nome: 'Prova', x: 0, y: 0, w: 8, d: 6 }]), { h, laje } = casa.niveis[onde];
   const mede = (x: Nivel, id: string) => custoDaPeca(orcar({ ...casa, extras: [], incl: { ...casa.incl, moveis: true }, niveis: casa.niveis.map((_, i) => (i === onde ? { ...x, h, laje } : nivelDeComodos([]))) }), id).total;
   const r = (() => {
-    if (grupo === 'parede') { const x = inserirParede(n, [4, 0], [4, 6], modelo as Parede['tipo']), p = x.paredes.find((q) => !n.paredes.some((w) => w.id === q.id)); return { v: p ? mede(x, p.id) / (6 * h) : 0, un: 'm²' }; }
+    if (grupo === 'parede') { const x = inserirParede(n, [4, 0], [4, 6], modelo as Parede['tipo']), p = x.paredes.find((q) => !n.paredes.some((w) => w.id === q.id)); return { v: p ? mede(x, p.id) / (6 * alturaDe({ h }, p)) : 0, un: 'm²' }; }
     if (grupo === 'porta' || grupo === 'janela') { const o = novaAbertura(n.paredes[0].id, 4, modelo as ModeloPorta); return { v: mede({ ...n, aberturas: [o] }, o.id), un: 'un.' }; }
     if (grupo === 'movel') { const t = modelo as TipoMovel; return { v: mede({ ...n, moveis: [{ id: 'x', tipo: t, p: [4, 3], w: MOVEIS[t].w, d: MOVEIS[t].d, rot: 0 }] }, 'x'), un: 'un.' }; }
     if (grupo === 'escada') return { v: mede({ ...n, escadas: [{ id: 'x', p: [4, 3], w: 0.9, tipo: modelo === 'U' ? 'U' : 'reta', rot: 0 }] }, 'x'), un: 'un.' };
@@ -357,7 +360,7 @@ export function precoPeca(casa: Casa, grupo: GrupoPeca, modelo: string, ni = 0):
 
 /* ================= conferência ================= */
 
-export type AvisoCasa = { id: string; t: string; ni: number; acao?: 'abrir' | 'telhado' | 'estrutura' | 'telha' | 'ver'; /** a peça de que o aviso fala */ peca?: string };
+export type AvisoCasa = { id: string; t: string; ni: number; acao?: 'abrir' | 'telhado' | 'estrutura' | 'laje' | 'telha' | 'ver'; /** a peça de que o aviso fala */ peca?: string };
 /** O que está faltando e deixaria o custo menor do que a obra real. */
 export function avisosDaCasa(casa: Casa): AvisoCasa[] {
   const out: AvisoCasa[] = [];
@@ -385,6 +388,7 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
     }
     if (!n.telhados.length && semTeto(n, casa.niveis[ni + 1]).some((r) => r.w > 1 && r.d > 1)) out.push({ id: 'sem-telhado', ni, acao: 'telhado', t: topo ? 'A casa está sem telhado.' : `Parte do ${n.nome.toLowerCase()} está sem cobertura.` });
     if (!n.pilares.length && n.paredes.some((p) => PAREDES[p.tipo].esp > 0.1 && p.tipo !== 'muro')) out.push({ id: 'sem-estrutura', ni, acao: 'estrutura', t: `${n.nome} está sem pilares e vigas.` });
+    if (n.laje === 'nenhuma' && cima && areasDoNivel(cima).construida > 0) out.push({ id: 'sem-laje', ni, acao: 'laje', t: `Falta a laje entre ${n.nome} e ${cima.nome}.` });
     if (!topo && !n.escadas.length) out.push({ id: 'sem-escada', ni, t: `Falta a escada para subir do ${n.nome.toLowerCase()}.` });
     for (const t of n.telhados) if (t.tipo !== 'laje' && t.incl < TELHAS[t.telha].min) { out.push({ id: 'telha-rasa', ni, acao: 'telha', t: `${TELHAS[t.telha].label} pede inclinação de ${TELHAS[t.telha].min}% ou mais.` }); break; }
   });
@@ -397,12 +401,19 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
 const cel = (c: string) => { const x = /^[=+\-@\t\r]/.test(c) && !/^-\d+(,\d+)?$/.test(c) ? `'${c}` : c; return /[;"\n\r\t]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
 const csv = (rows: string[][]) => rows.map((r) => r.map(cel).join(';')).join('\n');
 const dec = (n: number, d = 2) => n.toFixed(d).replace('.', ',');
+const margemTexto = (casa: Pick<Casa, 'margin'>) => casa.margin.toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: false });
 export function orcamentoCSV(casa: Casa): string {
   const o = orcar(casa), f = (n: number) => dec(conv(casa, n)), m = casa.currency;
   const rows = [['Etapa', 'Item', 'Qtd', 'Unidade', `Material un. (${m})`, `Mão de obra un. (${m})`, `Total (${m})`]];
-  for (const l of o.linhas) rows.push([l.etapa, l.t, dec(l.qtd), l.un, f(l.mat), f(l.mo), f(l.total)]);
-  rows.push([], ['', 'Material', '', '', '', '', f(o.mat)], ['', 'Mão de obra', '', '', '', '', f(o.mo)], ['', `Margem (${dec(casa.margin, 0)}%)`, '', '', '', '', f(o.margem)], ['', 'Total', '', '', '', '', f(o.total)], ['', 'Por m² construído', dec(o.area), 'm²', '', '', f(o.m2)]);
+  // Porta e janela saem contadas, com o preço médio de cada uma: quantidade × preço fecha com o total da linha.
+  for (const l of o.linhas) { const n = l.pecas ?? l.qtd, k = l.qtd / n; rows.push([l.etapa, l.t, dec(n), l.un, f(l.mat * k), f(l.mo * k), f(l.total)]); }
+  rows.push([], ['', 'Material', '', '', '', '', f(o.mat)], ['', 'Mão de obra', '', '', '', '', f(o.mo)], ['', `Margem (${margemTexto(casa)}%)`, '', '', '', '', f(o.margem)], ['', 'Total', '', '', '', '', f(o.total)], ['', 'Por m² construído', dec(o.area), 'm²', '', '', f(o.m2)]);
   return csv(rows);
+}
+/** O orçamento que vai para o quadro. Os números saem à brasileira em qualquer moeda, como as quantidades. */
+export function orcamentoNoQuadro(casa: Casa): string {
+  const o = orcar(casa), f = (v: number) => conv(casa, v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), cel = (t: string) => t.replace(/;/g, ',');
+  return ['Etapa;Item;Qtd;Unid.;Total', ...o.linhas.map((l) => `${l.etapa};${cel(l.t)};${qtdTexto(l)};${l.un};${f(l.total)}`), ...(o.margem > 0 ? [`;Margem ${margemTexto(casa)}%;;;${f(o.margem)}`] : []), `*Total (${casa.currency});;;;*${f(o.total)}`].join('\n');
 }
 /** Tabela de preços para editar fora e trazer de volta (sempre em reais). */
 export function precosCSV(casa: Casa): string {
@@ -417,17 +428,18 @@ function celulas(texto: string, sep: string) {
   return rows;
 }
 /** Lê a tabela de volta, separada por ponto e vírgula, tabulação ou vírgula: só vira preço próprio o que ficou diferente do que já valia. */
-export function lerPrecosCSV(texto: string, casa: Casa): { prices: Record<string, number>; mudou: number } {
+export function lerPrecosCSV(texto: string, casa: Casa): { prices: Record<string, number>; mudou: number; /** linhas da tabela que o arquivo tinha */ lidos: number } {
   const prices = { ...(casa.prices ?? {}) }, limpo = texto.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'), titulo = (r: string[]) => r.some((c) => /^c[oó]digo$/i.test(c));
   const rows = [';', '\t', ','].map((s) => celulas(limpo, s)).find((x) => x.some((r) => titulo(r) || Object.hasOwn(INSUMOS, r[0]))) ?? [], cab = rows.find(titulo);
   const [ci, cm, co] = ([[/^c[oó]digo$/i, 0], [/^material/i, 3], [/^m[aã]o/i, 4]] as const).map(([re, sem]) => (cab ? cab.findIndex((c) => re.test(c)) : sem));
-  let mudou = 0;
+  let mudou = 0, lidos = 0;
   for (const c of rows) {
     const id = c[ci];
     if (!Object.hasOwn(INSUMOS, id ?? '')) continue;
+    lidos++;
     const p = precoDe({ ...casa, labor: true }, id), m = numero(c[cm]), o = numero(c[co]);
     if (m != null && Math.abs(m - p.mat) > 0.004) { prices[id] = m; mudou++; }
     if (o != null && Math.abs(o - p.mo) > 0.004) { prices[`${id}:mo`] = o; mudou++; }
   }
-  return { prices, mudou };
+  return { prices, mudou, lidos };
 }

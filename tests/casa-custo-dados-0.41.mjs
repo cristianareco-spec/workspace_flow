@@ -5,7 +5,7 @@ registerHooks({ resolve(s, c, n) { try { return n(s, c); } catch (e) { if (s.sta
 const C = await import('../src/data/casa.ts');
 const { casaDeComodos, abrirAutomatico, telhadoAutomatico, sugerirEstrutura, novaCasa, sincronizar, apagarPeca, mudarPeca, casaPronta, novoPavimento, areasDaCasa } = await import('../src/data/casa.ts');
 const { MODELOS_CASA } = await import('../src/data/casaModelos.ts'), modelo = (id) => MODELOS_CASA.find((m) => m.id === id).faz();
-const { orcar, levantar, INSUMOS, SINAPI, CUB, ETAPAS, orcamentoCSV, precosCSV, lerPrecosCSV, custoDaPeca, avisosDaCasa, precoPeca, qtdTexto } = await import('../src/data/casaCusto.ts');
+const { orcar, levantar, INSUMOS, SINAPI, CUB, ETAPAS, orcamentoCSV, precosCSV, lerPrecosCSV, custoDaPeca, avisosDaCasa, precoPeca, qtdTexto, orcamentoNoQuadro } = await import('../src/data/casaCusto.ts');
 
 let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
@@ -282,7 +282,7 @@ for (const m of MODELOS_CASA) for (const moveis of [false, true]) {
 {
   const casa = modelo('dois'), n = casa.niveis[0], poe = (x, h = casa) => ({ ...h, niveis: h.niveis.map((q, i) => (i ? q : { ...q, ...x })) }), T = (h) => orcar(h).total;
   const igual = (nome, preco, sobe, folga = 0.1) => t(`catálogo: ${nome}`, Math.abs(sobe - preco) <= Math.abs(preco) * folga, [preco, sobe]);
-  for (const tipo of Object.keys(C.PAREDES).filter((k) => k !== 'aberto')) igual('parede ' + tipo, precoPeca(casa, 'parede', tipo).v, (T(poe(C.inserirParede(n, [2, 4.3], [2, 8.1], tipo))) - T(casa)) / (3.8 * n.h));
+  for (const tipo of Object.keys(C.PAREDES).filter((k) => k !== 'aberto')) igual('parede ' + tipo, precoPeca(casa, 'parede', tipo).v, (T(poe(C.inserirParede(n, [2, 4.3], [2, 8.1], tipo))) - T(casa)) / (3.8 * (tipo === 'muro' ? 2 : n.h)));
   const mob = { ...casa, incl: { ...casa.incl, moveis: true } }; for (const [k, m] of Object.entries(C.MOVEIS)) igual('móvel ' + k, precoPeca(casa, 'movel', k).v, T(poe({ moveis: [...n.moveis, { id: 'x', tipo: k, p: [2, 6], w: m.w, d: m.d, rot: 0 }] }, mob)) - T(mob), 0.001);
   // Porta e janela: o preço é o da peça. O total sobe menos porque a parede deixa de gastar bloco, reboco, pintura e rodapé no vão.
   const na = n.paredes.find((p) => p.tipo === 'bloco14' && C.compDe(p) > 4 && Math.abs(p.a[1]) < 0.01).id, sem = poe({ aberturas: [] });
@@ -329,6 +329,40 @@ for (const m of MODELOS_CASA) for (const moveis of [false, true]) {
     const pilar = { id: 'px', p: [4, 3], w: 0.14, d: 0.26 }, real = custoDaPeca(orcar(poe({ ...n, pilares: [pilar] })), 'px').total, v = precoPeca(casa, 'pilar', '', ni).v; t(`${onde}, o cartão do pilar diz o que ele custa`, Math.abs(v - real) < real * 0.02, [v, real]);
     const o = novaAbertura(n.paredes[0].id, 4, 'interna'), dr = custoDaPeca(orcar(poe({ ...n, aberturas: [o] })), o.id).total, dv = precoPeca(casa, 'porta', 'interna', ni).v; t(`${onde}, o cartão da porta diz o que ela custa`, Math.abs(dv - dr) < dr * 0.02, [dv, dr]);
   }
+}
+/* Porta e janela fora da medida padrão: custa mais ou menos, mas continua sendo uma. */
+{
+  const h = modelo('dois'), n = h.niveis[0], de = (c, id) => orcar(c).linhas.find((l) => l.id === id), quantas = (m) => String(n.aberturas.filter((o) => o.modelo === m).length), troca = (m, x) => ({ ...h, niveis: [n.aberturas.filter((o) => o.modelo === m).reduce((a, o) => mudarPeca(a, o.id, x), n)] });
+  const larga = { ...h, niveis: [mudarPeca(n, n.aberturas.find((o) => o.modelo === 'interna').id, { w: 0.9 })] }, L = de(larga, 'porta_interna');
+  t('uma porta mais larga encarece e a contagem não muda', qtdTexto(L) === quantas('interna') && L.total > de(h, 'porta_interna').total * 1.03, [quantas('interna'), qtdTexto(L)]);
+  t('na peça, a porta mais larga é uma', qtdTexto(custoDaPeca(orcar(larga), larga.niveis[0].aberturas.find((o) => o.w === 0.9).id).linhas.find((l) => l.id === 'porta_interna')) === '1');
+  for (const w of [0.6, 2]) { const l = de(troca('correr2', { w }), 'janela_correr2'); t(`janelas de ${w} m contam certo`, qtdTexto(l) === quantas('correr2'), [quantas('correr2'), qtdTexto(l)]); }
+  t('piscina grande continua sendo uma', qtdTexto(de({ ...h, incl: { ...h.incl, moveis: true }, niveis: [{ ...n, moveis: [{ id: 'x', tipo: 'piscina', p: [20, 6], w: 8, d: 4, rot: 0 }] }] }, 'movel_piscina')) === '1');
+  // Na planilha baixada, quantidade × preço de cada linha fecha com o total dela.
+  const num = (x) => Number(x.replace(/\./g, '').replace(',', '.')), abre = orcamentoCSV(larga).split('\n').slice(1).map((r) => r.split(';')).filter((r) => r[0]).filter((r) => Math.abs(num(r[2]) * (num(r[4]) + num(r[5])) - num(r[6])) > 0.02 + num(r[2]) * 0.01 + (num(r[4]) + num(r[5])) * 0.006);
+  t('planilha: quantidade × preço = total em cada linha', !abre.length && orcamentoCSV(larga).includes(`;${quantas('interna')},00;un;`), abre);
+}
+/* Fundação: cada pavimento a mais pesa no chão, seja qual for o tipo. */
+for (const fundacao of ['baldrame', 'estacas', 'radier']) {
+  const c1 = { ...modelo('dois'), fundacao }, c2 = novoPavimento(c1), c3 = novoPavimento(c2), F = (c) => orcar(c).etapas.find((e) => e.etapa === 'Fundação').total;
+  t(`fundação com ${fundacao} cresce com o segundo e o terceiro pavimento`, F(c2) > F(c1) * 1.1 && F(c3) > F(c2) * 1.1, [F(c1), F(c2), F(c3)].map(Math.round));
+}
+/* Baixar uma parede nunca encarece: a viga passa em cima dela do mesmo jeito. */
+{
+  const h = modelo('dois'), n = h.niveis[0], T = (p, x) => orcar({ ...h, niveis: [mudarPeca(n, p, { h: x })] }).total, sobe = [];
+  for (const p of n.paredes.filter((q) => q.tipo !== 'aberto')) { let antes = orcar(h).total; for (const a of [2.69, 2.65, 2.6, 2.4, 2.2]) { const v = T(p.id, a); if (v > antes + 0.01) sobe.push([p.id, a, Math.round(v - antes)]); antes = v; } }
+  t('baixar a parede nunca aumenta o total', !sobe.length, sobe);
+}
+/* Dois andares sem laje no meio: a conta fica menor do que a obra, e a pessoa precisa saber. */
+{
+  const s = modelo('sobrado'), sem = { ...s, niveis: s.niveis.map((n, i) => (i ? n : { ...n, laje: 'nenhuma' })) }, A = (c) => avisosDaCasa(c).find((x) => x.id === 'sem-laje');
+  t('sem laje entre os andares avisa e oferece resolver', A(sem)?.ni === 0 && A(sem).acao === 'laje' && /laje/i.test(A(sem).t), A(sem)); t('sobrado com laje e casa térrea sem laje não avisam', !A(s) && !A({ ...modelo('dois'), niveis: modelo('dois').niveis.map((n) => ({ ...n, laje: 'nenhuma' })) }));
+}
+/* Planilhas: margem quebrada inteira, e um jeito só de escrever número em qualquer moeda. */
+{
+  const h = modelo('dois'), fmt = (c) => orcamentoNoQuadro(c).split('\n').slice(1).flatMap((r) => r.split(';').filter((_, i) => i === 2 || i === 4)).map((x) => x.replace('*', '')).filter(Boolean);
+  for (const [m, quer] of [[12.5, '12,5'], [0.5, '0,5'], [10, '10']]) t(`margem de ${quer}% aparece assim na planilha`, orcamentoCSV({ ...h, margin: m }).includes(`;Margem (${quer}%);`) && orcamentoNoQuadro({ ...h, margin: m }).includes(`;Margem ${quer}%;`));
+  for (const currency of ['BRL', 'USD', 'EUR']) { const ruim = fmt({ ...h, currency }).filter((x) => !/^-?\d{1,3}(\.\d{3})*(,\d{1,2})?$/.test(x)); t(`planilha do quadro em ${currency}: números à brasileira`, !ruim.length && fmt({ ...h, currency }).length > 60, ruim.slice(0, 6)); }
 }
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-custo: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

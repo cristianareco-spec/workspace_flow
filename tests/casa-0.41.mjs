@@ -1,9 +1,9 @@
 // Projeto de casa na tela (0.41): cada gesto do desenho livre, com o valor da obra mudando junto; 3D, orçamento, celular e tema escuro.
-// Uso: npm run build && npx vite preview --port 4173 & node tests/casa-0.41.mjs [pasta] [livre|gestos|catalogo|3d|quadro|celular|toque|leitor]
+// Uso: npm run build && npx vite preview --port 4173 & node tests/casa-0.41.mjs [pasta] [livre|gestos|catalogo|conta|3d|quadro|celular|toque|leitor]
 import { createRequire } from 'node:module';
 import fs, { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'livre,gestos,catalogo,3d,quadro,celular,toque,leitor').split(','), base = process.env.BASE || 'http://localhost:4173', DSF = Number(process.env.DSF || 1);
+const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'livre,gestos,catalogo,conta,3d,quadro,celular,toque,leitor').split(','), base = process.env.BASE || 'http://localhost:4173', DSF = Number(process.env.DSF || 1);
 mkdirSync(out, { recursive: true });
 let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
@@ -235,6 +235,36 @@ const PARTE = {
     await p.getByRole('button', { name: 'Por peça' }).click(); t('lista por peça', (await p.locator('.cs-pecas li').count()) > 20); await p.locator('.cs-pecas button').first().click(); await p.waitForTimeout(300); t('a peça da lista abre na planta', await p.locator('.cs-peca').count() === 1);
     await p.getByRole('tab', { name: 'Orçamento' }).click(); await p.getByRole('button', { name: 'Pôr no quadro' }).click(); await p.waitForTimeout(900); t('a planilha vai para o quadro', await p.locator('.react-flow__node-app').count() === 1); await p.screenshot({ path: `${out}/casa-quadro.png` });
     await p.close();
+  },
+  // A conta na tela: o que a pessoa muda aparece certo no painel, no orçamento e na planilha.
+  async conta() {
+    const p = await abrir({ acceptDownloads: true }); await p.locator('.cs-card', { hasText: '2 quartos' }).first().click(); await p.locator('.cs-svg').waitFor(); await p.waitForTimeout(250);
+    const botao = (nome) => p.getByRole('button', { name: nome, exact: true }), menu = (nome) => p.locator(`.cs-painel .sel[aria-label="${nome}"]`), escolhe = async (nome, opcao) => { await menu(nome).click(); await p.getByRole('option', { name: opcao, exact: true }).click(); await p.waitForTimeout(250); }, solta = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(80); };
+    const aba = async (nome) => { await p.getByRole('tab', { name: nome }).click(); await p.waitForTimeout(250); }, linha = (re) => p.locator('.cs-tab tbody tr').evaluateAll((rs, re) => rs.map((r) => [...r.cells].map((c) => c.innerText.replace(/\s+/g, ' ').trim())).find((c) => new RegExp(re).test(c[0])), re), aviso = () => p.locator('.cs-aviso').innerText({ timeout: 1500 }).catch(() => '');
+    // porta mais larga: custa mais, e continua sendo uma
+    await aba('Orçamento'); const q0 = (await linha('^Porta interna'))[1]; await aba('Planta'); await p.locator('.cs-svg .cp-abg').evaluateAll((es) => es.length); const v0 = await valor(p);
+    const portas = await p.locator('.cs-svg .cp-abg').evaluateAll((es) => es.map((e) => e.getAttribute('data-peca'))); let achou = false;
+    for (const id of portas) { await p.locator(`.cs-svg [data-peca="${id}"] .cp-pega`).first().click({ force: true }); await p.waitForTimeout(80); if (/Porta interna/.test(await p.locator('.cs-peca-hd').innerText())) { achou = true; break; } }
+    await p.getByLabel('Largura (m)').fill('0,9'); await p.keyboard.press('Enter'); await p.waitForTimeout(150); const pc = (await p.locator('.cs-linhas').innerText()).replace(/\s+/g, ' '); t('conta: a porta mais larga encarece e aparece como 1', achou && (await valor(p)) > v0 && /Porta interna[^·]*? 1 un ·/.test(pc), [achou, pc.slice(0, 160)]);
+    await solta(); await aba('Orçamento'); const q1 = (await linha('^Porta interna'))[1]; t('conta: a contagem de portas não muda no orçamento', q0 === q1, [q0, q1]);
+    // o arquivo errado diz qual é o certo
+    const [csv] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'CSV', exact: true }).click()]); await csv.saveAs(`${out}/orcamento.csv`);
+    await p.locator('.cs-orc input[type=file]').setInputFiles(`${out}/orcamento.csv`); await p.waitForTimeout(300); const av = await aviso(); t('conta: trazer o orçamento no lugar da tabela diz qual arquivo usar', /Tabela de preços/.test(av), av); await aba('Planta');
+    // teto de laje só existe onde há laje
+    const circula = async () => { const b = await p.locator('.cs-svg .cp-nome', { hasText: 'Circulação' }).boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(120); };
+    await circula(); await botao('Teto').click(); const tetos = await p.getByRole('option').allInnerTexts(); await solta(); await solta(); t('conta: sem laje, o teto não oferece laje rebocada', tetos.length > 3 && !tetos.includes('Laje rebocada'), tetos);
+    await escolhe('Laje de cima', 'Laje treliçada'); await circula(); await botao('Teto').click(); t('conta: com laje, oferece', (await p.getByRole('option').allInnerTexts()).includes('Laje rebocada')); await solta(); await solta(); await escolhe('Laje de cima', 'Sem laje (só forro)');
+    // o terreno entra no custo, e a tela diz
+    const terreno = p.locator('.cs-grupo', { has: p.getByRole('heading', { name: 'Terreno' }) }); t('conta: a tela diz que o terreno entra no custo', /limpeza/i.test(await terreno.innerText()), await terreno.innerText());
+    // laje com platibanda, andar em cima, e o térreo volta para a telha: a laje é o piso de cima e fica
+    await escolhe('Telhado', 'Laje com platibanda'); await botao('Pavimento').click(); await p.waitForTimeout(400); await solta(); await arrasta(p, [2.15, 9.7], [2.15, 6.6]); await solta(); await p.locator('.cs-niveis button', { hasText: 'Térreo' }).click(); await p.waitForTimeout(250);
+    await escolhe('Telhado', 'Uma água'); const laje = await menu('Laje de cima').innerText(); t('conta: trocar o telhado do térreo não tira o piso do andar de cima', /treli/i.test(laje), laje); await p.screenshot({ path: `${out}/casa-conta-terreo.png` });
+    await escolhe('Laje de cima', 'Sem laje (só forro)'); const falta = p.locator('.cs-avisos li', { hasText: 'Falta a laje' }), v1 = await valor(p); t('conta: tirar a laje entre os andares avisa', (await falta.count()) === 1, await p.locator('.cs-avisos').innerText().catch(() => '')); if (await falta.count()) { await falta.getByRole('button', { name: 'Resolver' }).click(); await p.waitForTimeout(200); } t('conta: Resolver devolve a laje', /treli/i.test(await menu('Laje de cima').innerText()) && (await valor(p)) > v1);
+    // todo coberto: a escolha de telhado não aparece, porque não faria nada
+    await p.locator('.cs-niveis button', { hasText: 'Superior' }).click(); await p.waitForTimeout(150); await arrasta(p, [2.15, 6.6], [2.15, 9.7]); await solta(); await p.locator('.cs-niveis button', { hasText: 'Térreo' }).click(); await p.waitForTimeout(250); t('conta: pavimento todo coberto não oferece telhado', (await menu('Laje de cima').count()) === 1 && (await menu('Telhado').count()) === 0, await p.locator('.cs-grupo', { hasText: 'Pavimento: Térreo' }).innerText());
+    // em dólar, a planilha do quadro escreve todo número do mesmo jeito
+    await aba('Orçamento'); await p.getByRole('group', { name: 'Moeda' }).getByRole('button', { name: 'USD' }).click(); await p.getByRole('button', { name: 'Pôr no quadro' }).click(); await p.waitForTimeout(900); const cel = await p.locator('.react-flow__node-app').locator('td').allInnerTexts(), ruim = cel.filter((x) => /^\*?-?[\d.,]*\d$/.test(x.trim()) && !/^\*?-?\d{1,3}(\.\d{3})*(,\d{1,2})?$/.test(x.trim())); t('conta: planilha em dólar com números à brasileira', cel.length > 100 && !ruim.length, [cel.length, ruim.slice(0, 6)]);
+    await p.screenshot({ path: `${out}/casa-conta-dolar.png` }); await p.close();
   },
   async quadro() {
     const { page: p } = await emBranco(), modelo = async (cat, nome) => { await p.mouse.click(700, 250); await p.keyboard.press('m'); await p.waitForTimeout(400); const c = p.locator('.tpl-cats button', { hasText: cat }).first(); if (await c.count()) { await c.click(); await p.waitForTimeout(250); } await p.getByRole('button', { name: `Inserir modelo ${nome}` }).first().click(); await p.waitForTimeout(700); };

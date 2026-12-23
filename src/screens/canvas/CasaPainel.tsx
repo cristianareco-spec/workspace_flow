@@ -8,7 +8,7 @@ import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { money, CURRENCIES, type BudgetExtra, type Currency } from '../../data/build';
 import {
-  ACABAMENTOS, acompanhar, acharPeca, alturaDaEscada, alturaTelhado, ambientes, areaTelhado, areasDaCasa, compDe, escadaMedidas, FORROS, FUNDACOES, JANELAS, LAJES, medirParede, MOVEIS, mudarPeca, PADROES, PAREDES, PISOS, PORTAS, REGIOES, TELHADOS, TELHAS, USOS, usoDe,
+  ACABAMENTOS, acompanhar, acharPeca, alturaDaEscada, alturaTelhado, ambientes, areaTelhado, areasDaCasa, compDe, escadaMedidas, FORROS, FUNDACOES, JANELAS, LAJES, medirParede, MOVEIS, mudarPeca, PADROES, PAREDES, PISOS, PORTAS, REGIOES, semTeto, TELHADOS, TELHAS, USOS, usoDe,
   type Abertura, type Acabamento, type Casa, type Comodo, type Escada, type Forro, type Fundacao, type Laje, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pilar, type Piso, type Regiao, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado, type Uso, type Viga,
 } from '../../data/casa';
 import { apagarComodo, medidaLivre, medirComodo, porPronto, PRONTOS, type Pronto } from '../../data/casaComodo';
@@ -120,7 +120,7 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onGi
         <Lista label="Uso" valor={c.uso} opcoes={ops<Uso>(USOS)} onChange={(uso) => muda(doUso(uso))} />
         <Lista label="Piso" valor={c.piso} opcoes={ops<Piso>(PISOS)} onChange={(v) => muda({ piso: v })} />
         <Lista label="Paredes" valor={c.parede} opcoes={ops<Acabamento>(ACABAMENTOS)} onChange={(v) => muda({ parede: v })} />
-        <Lista label="Teto" valor={c.forro} opcoes={ops<Forro>(FORROS)} onChange={(v) => muda({ forro: v })} />
+        {/* Teto de laje só onde há laje; sem ela, a conta usa gesso. */}<Lista label="Teto" valor={n.laje === 'nenhuma' && c.forro === 'laje' ? 'auto' : c.forro} opcoes={ops<Forro>(FORROS).filter((x) => x.value !== 'laje' || n.laje !== 'nenhuma')} onChange={(v) => muda({ forro: v })} />
         <div className="cs-linha"><button className="btn sm" onClick={onGirar}><Icon name="girar" size={13} />Girar</button>{duplica}</div>
       </>;
       if (f) dados = [`${m2(f.area, 2)} m² de piso, ${m2(f.per, 2)} m em volta.`];
@@ -251,7 +251,7 @@ export function ReguaM2({ casa }: { casa: Casa }) {
 }
 
 export function PainelResumo({ casa, ni, diferenca, soVer, onCasa, onAviso, onEtapa, onOrcamento, onTelhadoTodo }: { casa: Casa; ni: number; /** quanto a última mudança somou ou tirou */ diferenca?: ReactNode; soVer?: boolean; onCasa: (c: Casa) => void; onAviso: (a: AvisoCasa) => void; onEtapa: (e: Etapa) => void; onOrcamento: () => void; onTelhadoTodo: (tipo: TipoTelhado) => void }) {
-  const o = orcar(casa), ar = areasDaCasa(casa), avisos = useMemo(() => avisosDaCasa(casa), [casa]), n = casa.niveis[ni], $ = (v: number) => money(casa, v, 0);
+  const o = orcar(casa), ar = areasDaCasa(casa), avisos = useMemo(() => avisosDaCasa(casa), [casa]), n = casa.niveis[ni], cima = casa.niveis[ni + 1], coberto = useMemo(() => !!cima && !n.telhados.length && n.paredes.length > 0 && !semTeto(n, cima).length, [n, cima]), $ = (v: number) => money(casa, v, 0);
   const set = (p: Partial<Casa>) => onCasa({ ...casa, ...p }), setN = (p: Partial<Nivel>) => set({ niveis: casa.niveis.map((x, i) => (i === ni ? { ...x, ...p } : x)) });
   return (
     <div className="cs-resumo">
@@ -271,11 +271,11 @@ export function PainelResumo({ casa, ni, diferenca, soVer, onCasa, onAviso, onEt
         <Texto label="Nome" valor={n.nome} onChange={(nome) => setN({ nome })} />
         <Numero label="Pé-direito" un="m" valor={n.h} min={2.2} max={8} dica="Do piso ao teto" onChange={(h) => setN({ h })} />
         <Lista label="Laje de cima" valor={n.laje} opcoes={ops<Laje>(LAJES)} onChange={(laje) => setN({ laje })} />
-        <Lista label="Telhado" valor={(n.telhados[0]?.tipo ?? '') as TipoTelhado} opcoes={ops<TipoTelhado>(TELHADOS)} onChange={onTelhadoTodo} />
+        {coberto ? <p className="cs-dado">Coberto pelo pavimento de cima.</p> : <Lista label="Telhado" valor={(n.telhados[0]?.tipo ?? '') as TipoTelhado} opcoes={ops<TipoTelhado>(TELHADOS)} onChange={onTelhadoTodo} />}
       </Grupo>
       <Grupo t="Terreno" acao={casa.lote ? <button className="btn g sm" onClick={() => set({ lote: undefined })}>Tirar</button> : <button className="btn sm" onClick={() => { const xs = casa.niveis[0].paredes.flatMap((p) => [p.a, p.b]), x0 = xs.length ? Math.min(...xs.map((p) => p[0])) : 0, y1 = xs.length ? Math.max(...xs.map((p) => p[1])) : 8; set({ lote: { x: Math.round((x0 - 1.5) * 100) / 100, y: Math.round((y1 + 4 - 25) * 100) / 100, w: 10, d: 25 } }); }}>Marcar o terreno</button>}>
         {casa.lote ? <><Numero label="Largura" un="m" valor={casa.lote.w} min={2} max={500} passo={0.5} onChange={(w) => set({ lote: { ...casa.lote!, w } })} /><Numero label="Fundo" un="m" valor={casa.lote.d} min={2} max={500} passo={0.5} onChange={(d) => set({ lote: { ...casa.lote!, d, y: casa.lote!.y + casa.lote!.d - d } })} />
-          <Recuos casa={casa} onCasa={onCasa} /><p className="cs-dado">A casa ocupa {m2(ar.ocupacao * 100, 0)}% do terreno. O limite muda em cada prefeitura.</p></> : <p className="cs-dado">Mostra o recuo e quanto a casa ocupa.</p>}
+          <Recuos casa={casa} onCasa={onCasa} /><p className="cs-dado">A casa ocupa {m2(ar.ocupacao * 100, 0)}% do terreno. O limite muda em cada prefeitura.</p></> : <p className="cs-dado">Mostra o recuo e quanto a casa ocupa. A limpeza do terreno entra no custo.</p>}
       </Grupo>
       <p className="cs-rodape">Estimativa para estudo, com preços de referência de {SINAPI.mes}. Não substitui o projeto de um arquiteto ou engenheiro.</p>
     </div>
