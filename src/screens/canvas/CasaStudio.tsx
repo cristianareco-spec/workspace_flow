@@ -56,10 +56,12 @@ function Casa3D({ casa, vista, sel, horaDia, escuro, visor, onSel }: { casa: Cas
   const host = useRef<HTMLDivElement>(null), [pronto, setPronto] = useState(false), [erro, setErro] = useState(''), monta = useRef<typeof import('../../three/casa3d').montarCasa | null>(null), escolhe = useRef(onSel);
   escolhe.current = onSel;
   useEffect(() => {
+    // Os botões ficam por cima do 3D (três linhas no celular): a casa é enquadrada no que sobra.
+    const margem = () => { const e = host.current!, r = e.getBoundingClientRect(), b = e.closest('.cs-meia')?.querySelector('.cs-opbar')?.getBoundingClientRect(), n = e.closest('.cs')?.querySelector('.cs-niveis')?.getBoundingClientRect(); return { topo: b && b.height < r.height * 0.45 ? b.bottom - r.top : 0, base: n && Math.min(n.right, r.right) - Math.max(n.left, r.left) > r.width * 0.4 ? r.bottom - n.top : 0 }; };
     let fim = false, v: Viewer | null = null;
     Promise.all([import('../../three/engine'), import('../../three/casa3d')]).then(([e, c]) => {
       if (fim || !host.current) return;
-      try { v = e.createViewer(host.current, { dark: escuro }); v.onPeca((id) => escolhe.current(id)); monta.current = c.montarCasa; visor.current = v; setPronto(true); }
+      try { v = e.createViewer(host.current, { dark: escuro, margem }); v.onPeca((id) => escolhe.current(id)); monta.current = c.montarCasa; visor.current = v; setPronto(true); }
       catch { setErro('O 3D não abriu neste computador. A planta e o orçamento seguem funcionando.'); }
     }).catch(() => { if (!fim) setErro('O 3D não carregou. Feche e abra o projeto de novo.'); });
     return () => { fim = true; setPronto(false); v?.dispose(); if (visor.current === v) visor.current = null; };

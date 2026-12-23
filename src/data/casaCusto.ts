@@ -10,7 +10,7 @@
  */
 import { conv } from './build';
 import {
-  acessoDosComodos, ambientes, analisar, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, atravessado, caixaDaEscada, caixaGirada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, foraDoLote, forroDe, inserirParede, integrados, JANELAS, ladosDaAbertura, MOVEIS, naFace, nivelDeComodos, noCaminho, novaAbertura, patamaresDaEscada, PAREDES, pontasLivres, PORTAS, semCobertura, semJanela, semTeto, TELHAS, vagoEm,
+  acessoDosComodos, ambientes, analisar, apoioDaEmpena, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, atravessado, caixaDaEscada, caixaGirada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, foraDoLote, forroDe, inserirParede, integrados, JANELAS, ladosDaAbertura, MOVEIS, naFace, nivelDeComodos, noCaminho, novaAbertura, patamaresDaEscada, PAREDES, pontasLivres, PORTAS, semCobertura, semJanela, semTeto, TELHAS, vagoEm,
   type Abertura, type Casa, type Face, type Lado, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pt, type Regiao, type Telhado, type TipoMovel, type Uso,
 } from './casa';
 
@@ -143,11 +143,12 @@ function acimaDe(fs: number[][], min: number): Faixa {
   for (const [f, g] of fs) { const q = (min - f) / (g - f); if (f <= min) de = g <= min ? 1 : Math.max(de, q); else if (g <= min) ate = Math.min(ate, q); }
   return de < ate ? [de, ate] : [0, 0];
 }
-/** O que se vê das linhas do telhado, em metros: cumeeira com espigões, e rincão, que é a calha onde as águas de duas peças se encontram. */
-function linhasDe(t: Telhado, ts: Telhado[], acima: Pt[][]) {
+/** O que se vê das linhas do telhado, em metros: cumeeira com espigões, e rincão, que é a calha onde as águas de duas peças se encontram. `capas` traz o trecho à vista de cada linha, de 0 a 1: o 3D desenha exatamente o que a conta cobra. */
+export function linhasDe(t: Telhado, ts: Telhado[], acima: Pt[][]) {
   const so = (x: Telhado) => x.tipo === 'uma' || x.tipo === 'laje', ds = (so(t) ? [t] : ts.filter((x) => !so(x))).map((x) => desenhoDe(x, ts, acima)), eu = ds.find((d) => d.t === t)!, onde = (d: Desenho, [, l, s, k]: Agua, z: number) => l + (s * (z - d.base)) / k;
   // A linha some onde a água de outra peça está mais alta ou rente a ela. A mesma linha em duas peças (`iguais` lados empatados) conta na primeira da lista.
-  const aVista = (l: Quina, em: Faixa, iguais: number, ...suas: Desenho[]) => Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1], l.zb - l.za) * soma(tira([em], ds.flatMap((x, i) => { if (suas.includes(x)) return []; const fs = folgas(x, l), e = empates(fs); return [acimaDe(fs, e > iguais || (e === iguais && suas.some((d) => i > ds.indexOf(d))) ? 0.01 : -0.01)]; })));
+  const trechos = (l: Quina, em: Faixa, iguais: number, ...suas: Desenho[]) => tira([em], ds.flatMap((x, i) => { if (suas.includes(x)) return []; const fs = folgas(x, l), e = empates(fs); return [acimaDe(fs, e > iguais || (e === iguais && suas.some((d) => i > ds.indexOf(d))) ? 0.01 : -0.01)]; }));
+  const metros = (l: Quina, fs: Faixa[]) => Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1], l.zb - l.za) * soma(fs), capas = eu.quinas.map((l) => ({ a: l.a, b: l.b, trechos: trechos(l, [0, 1], 2, eu) }));
   let rincao = 0;
   for (const x of ds) if (x !== eu && cede(t, x.t, ts)) for (const p of eu.lados) for (const q of x.lados) {
     const lado = p[0] === q[0], abre = p[2] / p[3] - q[2] / q[3], z = (onde(x, q, 0) - onde(eu, p, 0)) / abre, min = Math.max(eu.base, x.base), max = Math.min(eu.topo, x.topo), [za, zb] = lado ? [z, z] : [min, max];
@@ -155,9 +156,9 @@ function linhasDe(t: Telhado, ts: Telhado[], acima: Pt[][]) {
     if (p[3] === PRUMO || q[3] === PRUMO || (lado && Math.abs(abre) < 0.01) || za < min + (lado && p[2] === q[2] ? 0.01 : -0.026 * p[3]) || za > max) continue;
     // No mesmo eixo o encontro é uma linha deitada, na largura da peça; atravessadas, uma que sobe do canto dos beirais.
     const [a, b] = [za, zb].map((h, j): Pt => { const c = lado ? eu.lados.filter((l) => l[0] !== p[0])[j][1] : onde(x, q, h); return p[0] ? [c, onde(eu, p, h)] : [onde(eu, p, h), c]; }), l = { a, b, za, zb }, fs = [...folgas(eu, l), ...folgas(x, l)];
-    if (empates(fs) < 3) rincao += aVista(l, acimaDe(fs, -0.01), 1, eu, x);
+    if (empates(fs) < 3) rincao += metros(l, trechos(l, acimaDe(fs, -0.01), 1, eu, x));
   }
-  return { cumeeira: eu.quinas.reduce((s, l) => s + aVista(l, [0, 1], 2, eu), 0), rincao };
+  return { cumeeira: eu.quinas.reduce((s, l, i) => s + metros(l, capas[i].trechos), 0), rincao, capas };
 }
 /** Pontos elétricos de um cômodo: uma tomada a cada 5 m de parede (3,5 m em cozinha e serviço), luz e interruptor. O padrão alto leva metade a mais de tomadas. */
 export function pontosEletricos(uso: string, per: number, area: number, padrao: Padrao = 'medio') {
@@ -281,7 +282,7 @@ export function levantar(casa: Casa): UsoInsumo[] {
     if (n.telhados.length) {
       const acima = contornoAcima(casa, ni), at = areaTelhado(n.telhados, acima);
       for (const t of n.telhados) {
-        const a = at.porPeca.get(t.id)!, lv = ladosLivres(t, n.telhados, acima), volta = lv.n + lv.s + lv.o + lv.l, [vao, comp] = t.eixo === 'x' ? [t.d, t.w] : [t.w, t.d], pontas = pontasLivres(t, n.telhados, acima).filter(Boolean).length;
+        const a = at.porPeca.get(t.id)!, lv = ladosLivres(t, n.telhados, acima), volta = lv.n + lv.s + lv.o + lv.l, [vao, comp] = t.eixo === 'x' ? [t.d, t.w] : [t.w, t.d];
         if (t.tipo === 'laje') { if (n.laje === 'nenhuma') poe(t.id, 'laje_trelicada', a.planta); poe(t.id, 'imperm', a.planta); poe(t.id, 'platibanda', volta); continue; }
         const pesada = t.telha === 'ceramica' || t.telha === 'concreto';
         poe(t.id, pesada ? 'estrut_pesada' : 'estrut_leve', a.inclinada);
@@ -293,7 +294,10 @@ export function levantar(casa: Casa): UsoInsumo[] {
         poe(t.id, 'calha', ls.rincao + (t.tipo === 'uma' ? baixa : alta + baixa + (t.tipo === 'quatro' ? fim : 0)));
         if (t.tipo !== 'quatro') {
           // Oitões: o triângulo de alvenaria que fecha as pontas.
-          const h = (t.tipo === 'uma' ? vao : vao / 2) * (t.incl / 100), tri = ((vao * h) / 2) * pontas + (t.tipo === 'uma' ? comp * h : 0);
+          const x = t.eixo === 'x', uma = t.tipo === 'uma', [s, c] = x ? [t.x, t.y] : [t.y, t.x], h = (uma ? vao : vao / 2) * (t.incl / 100), livre = pontasLivres(t, n.telhados, acima);
+          // Área do triângulo até a distância v do lado alto (uma água) ou da borda (duas).
+          const ate = (v: number) => (uma ? h * v - (h * v * v) / (2 * vao) : v <= vao / 2 ? (h * v * v) / vao : (vao * h) / 2 - (h * (vao - v) ** 2) / vao);
+          const tri = [s, s + comp].reduce((m, em, i) => m + (livre[i] ? soma(apoioDaEmpena(n, x ? 0 : 1, em, c, c + vao).map(([a, b]): Faixa => [ate(a - c), ate(b - c)])) : 0), 0) + (uma ? h * soma(apoioDaEmpena(n, x ? 1 : 0, c, s, s + comp)) : 0);
           poe(t.id, 'bloco14', tri * 12.5); poe(t.id, 'argamassa', tri * 0.0135); poe(t.id, 'assentar', tri); poe(t.id, 'reboco_ext', tri); pinta(t.id, false, tri);
         }
       }

@@ -204,15 +204,7 @@ export function contornos(paredes: Parede[]): Map<string, Pt[]> {
   ]);
   const grupos: Ponta[][] = [];
   for (const q of pontas) { const g = grupos.find((x) => dist(x[0].em, q.em) <= TOL); if (g) g.push(q); else grupos.push([q]); }
-  for (const g of grupos) {
-    const c = g[0].em;
-    // Paredes que passam direto por aqui (encontro em T): entram nos dois sentidos e não mudam.
-    const passam: Ponta[] = solidas.filter((p) => !g.some((q) => q.p.id === p.id)).flatMap((p) => {
-      const k = noTrecho(c, p.a, p.b);
-      if (k.d > TOL || dist(c, p.a) <= TOL || dist(c, p.b) <= TOL) return [];
-      const u = uni(p.a, p.b), m = espDe(p) / 2;
-      return [{ p, fim: 0 as const, em: k.q, u, m, passa: true }, { p, fim: 1 as const, em: k.q, u: [-u[0], -u[1]] as Pt, m, passa: true }];
-    });
+  const fecha = (g: Ponta[], passam: Ponta[], c: Pt) => {
     const roda = [...g, ...passam].sort((a, b) => Math.atan2(a.u[1], a.u[0]) - Math.atan2(b.u[1], b.u[0]));
     const N = roda.length;
     for (let i = 0; i < N; i++) {
@@ -223,12 +215,39 @@ export function contornos(paredes: Parede[]): Map<string, Pt[]> {
       a.esq = x ?? la; b.dir = x ?? rb;
     }
     if (g.length >= 3 && !passam.length) g.forEach((q) => { q.meio = c; });
+  };
+  const encosta: { q: Ponta; em: string[] }[] = [], ehMuro = (q: Ponta) => q.p.tipo === 'muro';
+  for (const g of grupos) {
+    const c = g[0].em;
+    // Paredes que passam direto por aqui (encontro em T): entram nos dois sentidos e não mudam.
+    const passam: Ponta[] = solidas.filter((p) => !g.some((q) => q.p.id === p.id)).flatMap((p) => {
+      const k = noTrecho(c, p.a, p.b);
+      if (k.d > TOL || dist(c, p.a) <= TOL || dist(c, p.b) <= TOL) return [];
+      const u = uni(p.a, p.b), m = espDe(p) / 2;
+      return [{ p, fim: 0 as const, em: k.q, u, m, passa: true }, { p, fim: 1 as const, em: k.q, u: [-u[0], -u[1]] as Pt, m, passa: true }];
+    });
+    // O muro é mais baixo que a casa: as paredes fecham o canto sem ele, até o topo, e a ponta do muro encosta nelas.
+    const casa = g.filter((q) => !ehMuro(q)), muros = g.filter(ehMuro);
+    if (!casa.length || !muros.length) { fecha(g, passam, c); continue; }
+    if (casa.length === 1 && !passam.length) {
+      const [q] = casa, t = (p: Pt) => (p[0] - q.em[0]) * q.u[0] + (p[1] - q.em[1]) * q.u[1];
+      fecha(g, [], c); const ate = Math.max(-Math.max(...muros.map((w) => w.m)), Math.min(0, t(q.esq!), t(q.dir!))), n: Pt = [-q.u[1], q.u[0]], fim = mais(q.em, q.u, ate); q.esq = mais(fim, n, q.m); q.dir = mais(fim, n, -q.m); q.meio = undefined;
+    } else fecha(casa, passam.filter((q) => !ehMuro(q)), c);
+    muros.forEach((q) => { q.meio = undefined; encosta.push({ q, em: [...casa, ...passam].filter((x) => !ehMuro(x)).map((x) => x.p.id) }); });
   }
   const out = new Map<string, Pt[]>();
-  for (let i = 0; i < pontas.length; i += 2) {
-    const a = pontas[i], b = pontas[i + 1];
-    out.set(a.p.id, [a.dir!, b.esq!, ...(b.meio ? [b.meio] : []), b.dir!, a.esq!, ...(a.meio ? [a.meio] : [])]);
+  const poe = (i: number) => { const a = pontas[i], b = pontas[i + 1]; out.set(a.p.id, [a.dir!, b.esq!, ...(b.meio ? [b.meio] : []), b.dir!, a.esq!, ...(a.meio ? [a.meio] : [])]); };
+  for (let i = 0; i < pontas.length; i += 2) if (!ehMuro(pontas[i])) poe(i);
+  for (const { q, em } of encosta) {
+    // Cada lado do muro começa onde a linha dele sai das paredes da casa.
+    const n: Pt = [-q.u[1], q.u[0]], sai = (k: number): Pt => {
+      const o = mais(q.em, n, k), de = mais(q.em, n, k * 0.98), faixas = em.flatMap((id) => { const r = out.get(id)!, ts = r.flatMap((a, i) => { const b = r[(i + 1) % r.length], x = cruz(q.u, [a[0] - de[0], a[1] - de[1]]), y = cruz(q.u, [b[0] - de[0], b[1] - de[1]]); if (x > 0 === y > 0) return []; const s = x / (x - y); return [(a[0] + (b[0] - a[0]) * s - de[0]) * q.u[0] + (a[1] + (b[1] - a[1]) * s - de[1]) * q.u[1]]; }).sort((a, b) => a - b); return ts.flatMap((t, i) => (i % 2 ? [] : [[t, ts[i + 1] ?? t]])); }).sort((a, b) => a[0] - b[0]);
+      let t = 0; for (const [a, b] of faixas) if (a <= t + 0.05 && b > t) t = b;
+      return mais(o, q.u, t);
+    };
+    q.esq = sai(q.m); q.dir = sai(-q.m);
   }
+  for (let i = 0; i < pontas.length; i += 2) if (ehMuro(pontas[i])) poe(i);
   cacheCantos.set(paredes, out);
   return out;
 }
@@ -1271,11 +1290,11 @@ export function limites(n: Pick<Nivel, 'paredes' | 'telhados' | 'moveis' | 'pila
 
 /* ================= escada ================= */
 
-/** Degraus pela altura a vencer: espelho até 18 cm e 2 × espelho + piso perto de 63 cm (conforto). */
+/** Degraus pela altura a vencer: espelho até 18 cm e 2 × espelho + piso perto de 63 cm (conforto). `volta`: degraus do segundo lance da escada em U; com número ímpar, um a menos que o primeiro. */
 export function escadaMedidas(e: Pick<Escada, 'tipo' | 'w'>, altura: number) {
   const degraus = Math.max(2, Math.ceil(altura / 0.18 - 1e-6)), espelho = altura / degraus, piso = Math.max(0.25, Math.min(0.32, 0.63 - 2 * espelho));
-  if (e.tipo === 'U') { const lance = Math.ceil((degraus - 2) / 2); return { degraus, espelho, piso, comp: lance * piso + e.w, larg: e.w * 2 + 0.1, lance }; }
-  return { degraus, espelho, piso, comp: (degraus - 1) * piso, larg: e.w, lance: degraus - 1 };
+  if (e.tipo === 'U') { const lance = Math.ceil((degraus - 2) / 2); return { degraus, espelho, piso, comp: lance * piso + e.w, larg: e.w * 2 + 0.1, lance, volta: degraus - lance - 2 }; }
+  return { degraus, espelho, piso, comp: (degraus - 1) * piso, larg: e.w, lance: degraus - 1, volta: 0 };
 }
 export const alturaDaEscada = (casa: Pick<Casa, 'niveis'>, ni: number) => { const n = casa.niveis[ni]; return n.h + (ESP_LAJE[n.laje] || 0.12); };
 /** Retângulo que a escada ocupa na planta (e o buraco na laje de cima). */
@@ -1569,6 +1588,20 @@ export function beirais(t: Telhado, acima: Pt[][] = []): [number, number, number
   return q.map((a, i) => { const b = q[(i + 1) % 4], em = (k: number): Pt => { const u = uni(a, b), s = dist(a, b) * k; return [a[0] + u[0] * s + u[1] * 0.15, a[1] + u[1] * s - u[0] * 0.15]; }; return [0.1, 0.3, 0.5, 0.7, 0.9].filter((k) => acima.some((c) => dentroDe(em(k), c))).length > 2 ? 0 : t.beiral; }) as [number, number, number, number];
 }
 export const comBeiral = (t: Telhado, acima?: Pt[][]): Ret => { const [n, l, s, o] = beirais(t, acima); return { x: t.x - o, y: t.y - n, w: t.w + o + l, d: t.d + n + s }; };
+/** Trechos da ponta do telhado (linha reta em x, ou em y se `em` for 1) com parede ou viga embaixo. A empena só sobe neles: num canto cortado ela ficaria no ar. Sem apoio nenhum, vale a linha toda. */
+export function apoioDaEmpena(n: Pick<Nivel, 'paredes' | 'vigas'>, em: 0 | 1, linha: number, de: number, ate: number): [number, number][] {
+  const e = 1 - em, fs = [...n.paredes.filter((p) => p.tipo !== 'muro').map((p) => ({ a: p.a, b: p.b, m: espDe(p) / 2 })), ...n.vigas.map((v) => ({ a: v.a, b: v.b, m: 0.07 }))].flatMap(({ a, b, m }): [number, number][] => {
+    // Só o pedaço da parede que corre junto da linha.
+    const k = m + 0.05, x = a[em] - linha, y = b[em] - linha, em2 = (lim: number) => (x === y ? 0 : (lim - x) / (y - x)), t0 = x === y ? 0 : Math.max(0, Math.min(em2(-k), em2(k))), t1 = x === y ? 1 : Math.min(1, Math.max(em2(-k), em2(k)));
+    if (t0 >= t1 || (x === y && Math.abs(x) > k)) return [];
+    const p = a[e] + (b[e] - a[e]) * t0, q = a[e] + (b[e] - a[e]) * t1;
+    return Math.abs(p - q) < 0.2 ? [] : [[Math.min(p, q) - m, Math.max(p, q) + m]];
+  }).sort((a, b) => a[0] - b[0]);
+  const out: [number, number][] = [];
+  for (const [a, b] of fs) { const u = out[out.length - 1]; if (u && a < u[1] + 0.2) u[1] = Math.max(u[1], b); else out.push([a, b]); }
+  const r = out.map(([a, b]): [number, number] => [a < de + 0.1 ? de : a, b > ate - 0.1 ? ate : b]).filter(([a, b]) => b - a > 0.05);
+  return r.length ? r : [[de, ate]];
+}
 /** Área em planta e inclinada. Onde duas peças se cruzam, conta uma vez só. */
 export function areaTelhado(ts: Telhado[], acima: Pt[][] = []): { planta: number; inclinada: number; porPeca: Map<string, { planta: number; inclinada: number }> } {
   const rs = ts.map((t) => comBeiral(t, acima)), xs = [...new Set(rs.flatMap((r) => [r.x, r.x + r.w]))].sort((a, b) => a - b), ys = [...new Set(rs.flatMap((r) => [r.y, r.y + r.d]))].sort((a, b) => a - b);

@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildGroup, type SceneSpec } from './models';
 import { buildHouse, type Anchor, type HouseSpec } from './house';
+import { acertoVisto, cabe, enquadrar, janelaDe } from './mira';
 import { floorTex, sheetTex, skyTex } from './textures';
 
 export type Style3D = 'realista' | 'maquete' | 'traco' | 'azul' | 'zonas';
@@ -32,14 +33,14 @@ export type Viewer = {
   setLabels(mode: LabelMode): void;
   focus(x: number, z: number, r?: number): void;
   onPick(cb: ((id: string) => void) | null): void;
-  /** Cena pronta, montada fora (projeto de casa). Não mexe na câmera depois do primeiro enquadramento. */
+  /** Cena pronta, montada fora (projeto de casa). Depois do primeiro enquadramento a câmera só anda se a casa inteira aparecia e deixaria de aparecer, ou se a vista (`quadro`) mudou. */
   setGrupo(g: GrupoPronto): void;
   /** Clique numa peça da cena pronta: o id vem de `userData.peca`; null quando o clique cai fora. */
   onPeca(cb: ((id: string | null) => void) | null): void;
   /** Contorna a peça escolhida. */
   destacar(id: string | null): void;
 };
-export type GrupoPronto = { group: THREE.Group; lamps: { pos: THREE.Vector3; mesh: THREE.Mesh; color: string; on: boolean }[] };
+export type GrupoPronto = { group: THREE.Group; lamps: { pos: THREE.Vector3; mesh: THREE.Mesh; color: string; on: boolean }[]; /** empilhada, separada, só um pavimento */ quadro?: string };
 
 /** Materiais e texturas que um pedaço da cena usa, contando os que o estilo trocou por outros. */
 function usadosEm(o: THREE.Object3D | null) {
@@ -53,7 +54,7 @@ function usadosEm(o: THREE.Object3D | null) {
   return s;
 }
 
-export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): Viewer {
+export function createViewer(host: HTMLElement, opts: { dark?: boolean; /** pixels tapados pelos botões em cima e embaixo, na hora de enquadrar */ margem?: () => { topo: number; base: number } } = {}): Viewer {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
@@ -224,18 +225,33 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
       }
     }
   }
+  /** Caixa da casa, sem o que está em volta. */
+  const caixa = new THREE.Box3();
+  let quadro = '';
+  /** Põe a casa inteira na tela, olhando do mesmo lado de agora ou da direção pedida. */
+  function mirar(dir = camera.position.clone().sub(controls.target), anda = false) {
+    const { alvo, pos } = enquadrar(caixa, dir, camera, opts.margem && janelaDe(opts.margem(), host.clientHeight || 600));
+    if (anda && !matchMedia('(prefers-reduced-motion: reduce)').matches) { tween = { t0: controls.target.clone(), t1: alvo, p0: camera.position.clone(), p1: pos, k: 0 }; return; }
+    tween = null; controls.target.copy(alvo); camera.position.copy(pos); controls.update();
+  }
+  // Quem pega a câmera no meio do caminho fica com ela.
+  controls.addEventListener('start', () => { if (camera.userData.grupo) tween = null; });
   function setGrupo(g: GrupoPronto) {
+    // Com a câmera ainda andando, vale o lugar aonde ela vai.
+    if (tween && camera.userData.grupo) { controls.target.copy(tween.t1); camera.position.copy(tween.p1); tween = null; controls.update(); }
+    const cabia = !!camera.userData.grupo && cabe(caixa, camera), outra = quadro !== (g.quadro ?? ''); quadro = g.quadro ?? '';
     leaveHouse(); style = 'realista';
     content = trocar(g.group); covers = []; lamps = g.lamps;
     content.updateMatrixWorld(true);
-    const box = new THREE.Box3();
-    content.children.forEach((ch) => { if (!ch.userData.decor) box.expandByObject(ch); });
-    if (box.isEmpty()) box.set(new THREE.Vector3(-4, 0, -4), new THREE.Vector3(4, 2, 4));
-    const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    caixa.makeEmpty();
+    content.children.forEach((ch) => { if (!ch.userData.decor) caixa.expandByObject(ch); });
+    if (caixa.isEmpty()) caixa.set(new THREE.Vector3(-4, 0, -4), new THREE.Vector3(4, 2, 4));
+    const size = caixa.getSize(new THREE.Vector3()), c = caixa.getCenter(new THREE.Vector3());
     center.set(c.x, size.y * 0.35, c.z);
     radius = Math.max(4, Math.hypot(size.x, size.z) / 2, size.y * 0.9);
-    controls.maxDistance = radius * 10; controls.minDistance = 1;
-    if (!camera.userData.grupo) { controls.target.copy(center); camera.userData.grupo = true; view('iso'); camera.userData.placed = true; }
+    controls.maxDistance = radius * 12; controls.minDistance = 1;
+    if (!camera.userData.grupo) { camera.userData.grupo = true; view('iso'); camera.userData.placed = true; }
+    else if (cabia && (outra || !cabe(caixa, camera))) mirar(undefined, true);
     applyLight(); contornar();
   }
   let desceu: { x: number; y: number } | null = null;
@@ -244,17 +260,17 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     if (!pecaCb || !desceu || !content || Math.hypot(e.clientX - desceu.x, e.clientY - desceu.y) > 5) return;
     const r = renderer.domElement.getBoundingClientRect(), raio = new THREE.Raycaster();
     raio.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-    const hit = raio.intersectObject(content, true).find((h) => { for (let o: THREE.Object3D | null = h.object; o; o = o.parent) if (!o.visible) return false; return true; });
+    const hit = acertoVisto(raio.intersectObject(content, true));
     pecaCb(hit ? pecaDe(hit.object) : null);
   };
   renderer.domElement.addEventListener('pointerdown', aoDescer);
   renderer.domElement.addEventListener('pointerup', aoSubir);
 
   function view(preset: 'iso' | 'top' | 'front' | 'side' | 'planta') {
-    // Tela mais alta que larga (celular, lado a lado): afasta para a construção caber na largura.
-    const d = radius * (preset === 'top' || preset === 'planta' ? 2.5 : 2.3) * (camera.userData.grupo ? Math.max(1, 1.25 / camera.aspect) : 1);
+    const d = radius * (preset === 'top' || preset === 'planta' ? 2.5 : 2.3);
     // 'planta' olha de cima com o norte para cima, igual ao desenho 2D.
     const dir = preset === 'planta' ? new THREE.Vector3(0, 1, 0.001) : preset === 'top' ? new THREE.Vector3(0.001, 1, 0.001) : preset === 'front' ? new THREE.Vector3(0, 0.35, 1) : preset === 'side' ? new THREE.Vector3(1, 0.35, 0) : new THREE.Vector3(1, 0.75, 1.1);
+    if (camera.userData.grupo) { mirar(dir); return; }
     camera.position.copy(center).add(dir.normalize().multiplyScalar(d));
     controls.target.copy(center);
     controls.update();
@@ -460,10 +476,12 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
 
   let raf = 0, alive = true;
   const resize = () => {
-    const w = host.clientWidth || 800, h = host.clientHeight || 600;
+    const w = host.clientWidth || 800, h = host.clientHeight || 600, cabia = !!camera.userData.grupo && cabe(caixa, camera);
     renderer.setSize(w, h, false);
     renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
     camera.aspect = w / h; camera.updateProjectionMatrix();
+    // Celular que vira, painel que abre: a casa que aparecia inteira continua inteira.
+    if (cabia && !cabe(caixa, camera)) mirar();
   };
   const ro = new ResizeObserver(resize);
   ro.observe(host);
