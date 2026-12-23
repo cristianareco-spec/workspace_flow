@@ -161,6 +161,16 @@ nada é publicado.
 Prova: `tests/frota-app-0.41.mjs`, `conversa-tarefa-app-0.41.mjs`, `fechar-app-0.41.mjs`, `terminal-fechar-0.41.cjs` e
 `tests/apoio/motor-todos.cjs`, chamados por `.github/workflows/frota-windows.yml`.
 
+### Edição visual em projeto com Tailwind
+
+Quase todo projeto feito com IA usa Tailwind. Nele, "Editar visual" gravava a mudança numa classe geral no arquivo de estilos.
+
+| O que acontecia | Como ficou |
+|---|---|
+| Mudar o espaço de um botão criava `.text-white { padding-left: 24px; }` e mexia em todos os textos brancos do projeto (desde a 0.19) | ✅ O trama só grava em regra que existe no arquivo. Se o estilo é do Tailwind, ele prepara o pedido para a IA mudar só aquele elemento |
+
+Prova: `tests/editor-tailwind-app-0.41.mjs`, no app de verdade: o arquivo continua igual, byte por byte.
+
 ### Limites que continuam
 
 | Limite | O que fazer |
