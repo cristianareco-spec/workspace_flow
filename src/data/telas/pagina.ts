@@ -15,11 +15,17 @@ export type Nasceu = { chave: string; /** O componente usado ali, quando não é
 export type NaTela = {
   /** Número da escolha: resposta de uma escolha antiga não vale. */ n: number; tag: string; tipo: string; /** A função que desenha o elemento. */ componente: string; classes: string[];
   nasceu: Nasceu; donos: Nasceu[]; /** Quantos elementos vieram da mesma linha. */ iguais: number; /** Outras chaves da página que apontam para os mesmos arquivos (versões antigas do módulo). */ outras: string[];
-  /** Textos escritos direto nele. */ textos: string[]; caixa: Caixa; css: Record<string, string>; manda: Record<string, Manda>; ativas: string[]; regras: RegraVista[];
+  /** Textos escritos direto nele. */ textos: string[]; caixa: Caixa; /** Como está no código. */ css: Record<string, string>; /** Como a tela mostra agora, com as mudanças. */ agora: Record<string, string>; manda: Record<string, Manda>; ativas: string[]; regras: RegraVista[];
   /** De fora para dentro, até ele. */ trilha: { tag: string; componente: string; classes: string }[]; /** Caminho na página: serve para achar de novo depois de recarregar. */ lugar: number[];
   /** Em volta dele: flex, grid ou outro. */ pai: string; filhos: number; solta: boolean;
 };
+/** Um elemento da página contado em poucas palavras, para achar os que vieram do mesmo lugar do código. */
+export type Curto = Pick<NaTela, 'tag' | 'classes' | 'textos' | 'trilha' | 'lugar'> & { chave: string };
+/** Como um elemento tem de ficar depois de salvo: só o que mudou nele. */
+export type Medida = { lugar: number[]; tag: string; css: Record<string, string>; /** O texto direto dele, de ponta a ponta. */ texto?: string };
 export type TemaDaPagina = { rem: number; vars: Record<string, string>; cores: [string, number][]; nomes: [string, number][]; sombras: [string, number][]; raios: [number, number][]; tw: '' | '3' | '4'; react: string; vue: boolean };
+/** O servidor de desenvolvimento. `vivo`: a página se atualiza sozinha quando um arquivo muda. */
+export type Servidor = { vite: boolean; next: boolean; vivo: boolean };
 /** O que a página avisa. */
 export type Aviso =
   | { t: 'pronta' } | { t: 'nada' } | { t: 'escolheu'; el: NaTela } | { t: 'caixa'; caixa: Caixa | null }
@@ -102,8 +108,10 @@ function naPagina(cfg: Cfg) {
   /* ---------- onde o elemento nasceu ---------- */
   const fibraDe = (e: any) => { for (const x of Object.keys(e)) if (x.startsWith('__reactFiber$')) { const f = e[x], p = e[`__reactProps$${x.slice(13)}`], a = f?.alternate; return a && p && f.memoizedProps !== p && a.memoizedProps === p ? a : f; } return null; };
   const nomeDo = (t: any): string => (!t ? '' : typeof t === 'string' ? '' : t.displayName || t.name || nomeDo(t.type) || nomeDo(t.render) || '');
-  const quadro = (f: any): string => { try { const s = f?._debugStack?.stack ?? f?.debugStack?.stack; if (typeof s !== 'string') return ''; return s.split('\n').find((l) => /:\d+:\d+\)?\s*$/.test(l) && !fora.test(l))?.trim() ?? ''; } catch { return ''; } };
-  const daFibra = (f: any): string => { const s = f?._debugSource; if (s?.fileName && !fora.test(s.fileName)) return `S|${s.fileName}:${s.lineNumber}:${s.columnNumber || 0}`; const q = quadro(f); return q && `P|${q}`; };
+  const quadro = (f: any): string => { try { const s = f?._debugStack?.stack ?? f?.debugStack?.stack; if (typeof s !== 'string') return ''; return s.split('\n').find((l) => /:\d+:\d+\)?\s*$/.test(l) && !fora.test(l) && !/^\s*at (?:[\w$]+\.)?(?:jsx|jsxs|jsxDEV|jsxsDEV|createElement|cloneElement|fakeJSXCallSite|react[-_]stack[-_]bottom[-_]frame) \(/.test(l))?.trim() ?? ''; } catch { return ''; } };
+  /** Lugares que o editor descobriu que são de uma biblioteca, mesmo misturados no pacote do projeto. */
+  const estranhas = new Set<string>();
+  const daFibra = (f: any): string => { const s = f?._debugSource, q = s?.fileName ? '' : quadro(f), c = s?.fileName ? (fora.test(s.fileName) ? '' : `S|${s.fileName}:${s.lineNumber}:${s.columnNumber || 0}`) : q && `P|${q}`; return estranhas.has(c) ? '' : c; };
   const lugarDo = (e: Element) => { const l: number[] = []; for (let x: Element | null = e; x && x !== R; x = x.parentElement) l.unshift(x.parentElement ? [...x.parentElement.children].indexOf(x) : 0); return l; };
   const doLugar = (l: number[]) => { let e: Element | undefined = R; for (const i of l) e = e?.children[i]; return e ?? null; };
   /** De quem é o elemento, e quem usa esse componente. O que nasceu dentro de uma biblioteca vale pelo lugar em que ela foi usada. */
@@ -120,8 +128,9 @@ function naPagina(cfg: Cfg) {
   };
   /** A classe como está no código, sem o que a prévia tirou. */
   const classeDe = (e: Element) => previas.get(e)?.classe ?? e.getAttribute('class') ?? '';
-  let mapa: Map<string, Element[]> | null = null, react: boolean | null = null; const nasc = new WeakMap<Element, { f: any; s: any; c: string }>();
-  const chaveDe = (e: Element) => { const f = fibraDe(e), ja = nasc.get(e); if (ja && ja.f === (f && (f._debugStack ?? f)) && ja.s === f?._debugSource && f) return ja.c; const c = origem(e).nasceu.chave; nasc.set(e, { f: f && (f._debugStack ?? f), s: f?._debugSource, c }); return c; };
+  let mapa: Map<string, Element[]> | null = null, react: boolean | null = null, nasc = new WeakMap<Element, { f: any; s: any; c: string }>();
+  const marcadas = new WeakMap<Element, string>();
+  const chaveDe = (e: Element) => { const m = marcadas.get(e); if (m) return m; const f = fibraDe(e), ja = nasc.get(e); if (ja && ja.f === (f && (f._debugStack ?? f)) && ja.s === f?._debugSource && f) return ja.c; const c = origem(e).nasceu.chave; nasc.set(e, { f: f && (f._debugStack ?? f), s: f?._debugSource, c }); return c; };
   /** Todos os elementos da página por lugar do código. Refeito só quando a página muda. */
   const indice = () => { if (mapa) return mapa; mapa = new Map(); for (const e of D.body ? [D.body, ...D.body.querySelectorAll('*')] : []) { if (e === casa || e.closest('trama-telas')) continue; const c = chaveDe(e), l = mapa.get(c); if (l) l.push(e); else mapa.set(c, [e]); } return mapa; };
 
@@ -169,15 +178,18 @@ function naPagina(cfg: Cfg) {
   };
 
   /* ---------- a prévia ---------- */
-  type Antes = { classe: string | null; estilo: string | null; pos: { classe: string | null; estilo: string | null }; tirou: string[]; pos2: string[]; textos: [Text, string, string][] };
+  type Antes = { classe: string | null; estilo: string | null; pos: { classe: string | null; estilo: string | null }; tirou: string[]; /** O que cada propriedade tinha no próprio elemento. */ era: Map<string, [string, string]>; textos: [Text, string, string][] };
   const previas = new Map<Element, Antes>(), regrasMexidas: [CSSStyleDeclaration, string][] = []; let atual: NaPrevia[] = [];
-  const guarda = (e: Element) => { let a = previas.get(e); if (!a) { a = { classe: e.getAttribute('class'), estilo: e.getAttribute('style'), pos: { classe: null, estilo: null }, tirou: [], pos2: [], textos: [] }; previas.set(e, a); } return a; };
+  const guarda = (e: Element) => { let a = previas.get(e); if (!a) { a = { classe: e.getAttribute('class'), estilo: e.getAttribute('style'), pos: { classe: null, estilo: null }, tirou: [], era: new Map(), textos: [] }; previas.set(e, a); } return a; };
   const volta = (e: Element, n: string, v: string | null) => { if (v === null) e.removeAttribute(n); else e.setAttribute(n, v); };
+  /** React, Vue e Svelte escrevem a classe inteira: se ela mudou, o que está lá já é o código novo. */
+  const montado = (e: Element) => !!fibraDe(e) || !!(e as any).__vueParentComponent || !!(e as any).__svelte_meta;
   /** Tira a prévia e deixa a página como estava. O que a própria página mudou no meio do caminho fica. */
   const tirar = () => {
     for (const [e, a] of previas) {
-      if (e.getAttribute('class') === a.pos.classe) volta(e, 'class', a.classe); else for (const c of a.tirou) e.classList.add(c);
-      if (e.getAttribute('style') === a.pos.estilo) volta(e, 'style', a.estilo); else for (const p of a.pos2) (e as HTMLElement).style.removeProperty(p);
+      const s = (e as HTMLElement).style;
+      if (e.getAttribute('class') === a.pos.classe) volta(e, 'class', a.classe); else if (!montado(e)) for (const c of a.tirou) e.classList.add(c);
+      if (e.getAttribute('style') === a.pos.estilo) volta(e, 'style', a.estilo); else { for (const [p, [v, i]] of a.era) if (s.getPropertyPriority(p) === 'important') { if (v) s.setProperty(p, v, i); else s.removeProperty(p); } if (!s.length) e.removeAttribute('style'); }
       for (const [t, de, para] of a.textos) if (t.data === para) t.data = de;
     }
     previas.clear(); for (const [s, t] of regrasMexidas.splice(0).reverse()) s.cssText = t;
@@ -194,13 +206,14 @@ function naPagina(cfg: Cfg) {
       if (p.regra) { andar(null, (r) => { if (!igual(r.caminho, p.regra!.caminho) || r.folha !== p.regra!.folha) return; regrasMexidas.push([r.estilo, r.estilo.cssText]); for (const [x, v] of Object.entries(p.por)) r.estilo.setProperty(x, v, r.estilo.getPropertyPriority(x)); }); continue; }
       for (const e of alvos) {
         const a = guarda(e), s = (e as HTMLElement).style; for (const c of p.tirar) if (e.classList.contains(c)) { e.classList.remove(c); a.tirou.push(c); }
-        for (const [x, v] of Object.entries(p.por)) { s.setProperty(x, v, 'important'); a.pos2.push(x); }
+        for (const [x, v] of Object.entries(p.por)) { if (!a.era.has(x)) a.era.set(x, [s.getPropertyValue(x), s.getPropertyPriority(x)]); s.setProperty(x, v, 'important'); }
         if (p.texto) for (const t of textosDe(e)) if (limpo(t.data) === p.texto.de) { const n = (/^\s*/.exec(t.data)![0]) + p.texto.para + (t.data.trim() ? /\s*$/.exec(t.data)![0] : ''); a.textos.push([t, t.data, n]); t.data = n; }
         a.pos = { classe: e.getAttribute('class'), estilo: e.getAttribute('style') };
       }
     }
   };
   const textosDe = (e: Element) => [...e.childNodes].filter((x): x is Text => x.nodeType === 3 && !!limpo((x as Text).data));
+  const textoTodo = (e: Element) => limpo([...e.childNodes].filter((x) => x.nodeType === 3).map((x) => (x as Text).data).join(''));
   /** Faz algo com a página sem a prévia e põe a prévia de volta, sem piscar. */
   const semPrevia = <T,>(f: () => T): T => meu(() => { tirar(); try { return f(); } finally { por(); } });
 
@@ -215,16 +228,18 @@ function naPagina(cfg: Cfg) {
   };
   const caixaDe = (e: Element): Caixa => { const r = e.getBoundingClientRect(); return { x: r1(r.x), y: r1(r.y), w: r1(r.width), h: r1(r.height) }; };
   const nomeado = (e: Element) => { const o = origem(e); return { tag: e.tagName.toLowerCase(), componente: o.componente, classes: classeDe(e) }; };
+  const trilhaDe = (e: Element) => { const l: NaTela['trilha'] = []; for (let x: Element | null = e; x && x !== R; x = x.parentElement) l.unshift(nomeado(x)); return l.slice(-60); };
+  const curto = (e: Element): Curto => ({ chave: chaveDe(e), tag: e.tagName.toLowerCase(), classes: classeDe(e).split(/\s+/).filter(Boolean), textos: textosDe(e).map((t) => limpo(previas.get(e)?.textos.find((x) => x[0] === t)?.[1] ?? t.data)), trilha: trilhaDe(e), lugar: lugarDo(e) });
   const arquivoNa = (c: string) => c.replace(/^[A-Z]\|/, '').replace(/^at .*?\(?(?=[a-z][\w+.-]*:\/\/)/i, '').replace(/(\?[^:)]*)?:\d+:\d+\)?$/, '');
-  const ficha = (): NaTela | null => {
-    if (!sel) return null; const e = sel;
-    return semPrevia(() => {
-      const o = origem(e), trilha: NaTela['trilha'] = [], ind = indice(), donosArq = [o.nasceu, ...o.donos].map((x) => arquivoNa(x.chave)).filter(Boolean); for (let x: Element | null = e; x && x !== R; x = x.parentElement) trilha.unshift(nomeado(x));
-      const p = e.parentElement, cp = p ? estilo(p) : null;
-      return { n, tag: e.tagName.toLowerCase(), tipo: e.getAttribute('type') ?? '', componente: o.componente, classes: [...e.classList], nasceu: o.nasceu, donos: o.donos, iguais: ind.get(o.nasceu.chave)?.length ?? 1,
+  const ficha = (e: HTMLElement | null = sel): NaTela | null => {
+    if (!e) return null;
+    const f = semPrevia(() => {
+      const o = origem(e), ind = indice(), donosArq = [o.nasceu, ...o.donos].map((x) => arquivoNa(x.chave)).filter(Boolean), p = e.parentElement, cp = p ? estilo(p) : null;
+      return { n, tag: e.tagName.toLowerCase(), tipo: e.getAttribute('type') ?? '', componente: o.componente, classes: [...e.classList], nasceu: o.nasceu, donos: o.donos, iguais: ind.get(chaveDe(e))?.length ?? 1,
         outras: /^P\|/.test(o.nasceu.chave) ? [...ind.keys()].filter((c) => c !== o.nasceu.chave && c.startsWith('P|') && /\?/.test(c + o.nasceu.chave) && donosArq.includes(arquivoNa(c))) : [],
-        textos: textosDe(e).map((t) => limpo(t.data)), caixa: caixaDe(e), css: lerCss(e), ...quemManda(e), trilha: trilha.slice(-60), lugar: lugarDo(e), pai: cp ? `${cp.display} ${cp.flexDirection}` : '', filhos: e.children.length, solta: !e.isConnected };
+        textos: textosDe(e).map((t) => limpo(t.data)), caixa: caixaDe(e), css: lerCss(e), ...quemManda(e), trilha: trilhaDe(e), lugar: lugarDo(e), pai: cp ? `${cp.display} ${cp.flexDirection}` : '', filhos: e.children.length, solta: !e.isConnected };
     });
+    return { ...f, agora: atual.length ? lerCss(e) : f.css };
   };
   const marcaIrmaos = () => { irmaosDe = sel ? (indice().get(chaveDe(sel)) ?? []).filter((e) => e !== sel).slice(0, 60) : []; };
   const escolher = (e: HTMLElement | null) => { fecharTexto(); sel = e; trilhaSel = e ? lugarDo(e) : []; n++; parte = ''; marcaIrmaos(); assina = assinatura(); diz(e ? { t: 'escolheu', el: ficha() } : { t: 'nada' }); passaEm(null); desenha(true); };
@@ -350,8 +365,10 @@ function naPagina(cfg: Cfg) {
 
   /* ---------- a página muda sozinha: o servidor recarregou, um dado chegou ---------- */
   let folhas = 0, assina = '', espera = 0; const assinatura = () => (sel ? [classeDe(sel), previas.has(sel) ? previas.get(sel)!.estilo : sel.getAttribute('style'), limpo(sel.textContent).slice(0, 200), folhas, sel.isConnected].join('|') : `${folhas}`);
-  const obs = new MutationObserver((l) => { mapa = react = null; if (sel?.isConnected) trilhaSel = lugarDo(sel); if (l.some((m) => m.target === D.head || (m.target.parentElement ?? m.target as Element)?.closest?.('head,style'))) folhas++; clearTimeout(espera); espera = window.setTimeout(() => { if (sel) marcaIrmaos(); const a = assinatura(); if (a !== assina && !indo && !escrevendo) { assina = a; diz({ t: 'mexeu' }); } desenha(true); }, 140); });
-  const meu = <T,>(f: () => T): T => { const pend = obs.takeRecords(); if (pend.length) mapa = react = null; try { return f(); } finally { obs.takeRecords(); } };
+  /** A página mudou sozinha. Um texto que ela escreveu deixa de ser prévia, mesmo que tenha ficado igual. */
+  const viu = (l: MutationRecord[]) => { if (!l.length) return; mapa = react = null; for (const m of l) if (m.type === 'characterData') for (const a of previas.values()) a.textos = a.textos.filter((x) => x[0] !== m.target); };
+  const obs = new MutationObserver((l) => { viu(l); if (sel?.isConnected) trilhaSel = lugarDo(sel); if (l.some((m) => m.target === D.head || (m.target.parentElement ?? m.target as Element)?.closest?.('head,style'))) folhas++; clearTimeout(espera); espera = window.setTimeout(() => { if (sel) marcaIrmaos(); const a = assinatura(); if (a !== assina && !indo && !escrevendo) { assina = a; diz({ t: 'mexeu' }); } desenha(true); }, 140); });
+  const meu = <T,>(f: () => T): T => { viu(obs.takeRecords()); try { return f(); } finally { obs.takeRecords(); } };
   /** O elemento escolhido saiu da página: procura o que ficou no lugar dele. */
   const reachar = () => { const e = doLugar(trilhaSel) as HTMLElement | null; if (e && sel && e.tagName === sel.tagName) { sel = e; marcaIrmaos(); } else sel = null; if (!sel) escolher(null); };
   obs.observe(R, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'href'] });
@@ -366,23 +383,44 @@ function naPagina(cfg: Cfg) {
   const api = {
     modo(m: 'editar' | 'usar') { modo = m; parar(m === 'editar'); vidro.style.display = m === 'editar' ? '' : 'none'; if (m === 'usar') { fecharTexto(); passaEm(null); } else alojar(); desenha(true); },
     escala(x: number) { escala(x); desenha(true); },
-    ficha, escrever, tecla,
+    ficha: () => ficha(), escrever, tecla,
     /** Escolhe pelo caminho na página, ou alguém da trilha do escolhido. */
     escolher(l: number[] | null) { const e = l && (doLugar(l) as HTMLElement | null); escolher(e && e !== R && !nosso(e) ? e : null); return !!sel; },
     subir(quantos = 1) { let e = sel; for (let i = 0; i < quantos && e?.parentElement && e.parentElement !== R; i++) e = e.parentElement; if (e && e !== sel) { escolher(e); e.scrollIntoView({ block: 'nearest' }); } },
     /** Põe as mudanças na página. Devolve como o escolhido ficou. */
     mostrar(l: NaPrevia[]) { meu(() => { tirar(); atual = l; por(); }); if (sel) marcaIrmaos(); desenha(true); return sel ? { caixa: caixaDe(sel), css: lerCss(sel) } : null; },
-    /** Como estes lugares estão no código agora, sem a prévia. `valores` = nada: só diz se ainda existem. */
-    medir(l: { lugar: number[]; tag: string }[]) { return semPrevia(() => l.map((x) => { const e = doLugar(x.lugar); return e && e.tagName.toLowerCase() === x.tag ? { css: lerCss(e), textos: textosDe(e).map((t) => limpo(t.data)) } : null; })); },
-    /** Os lugares que cada mudança pega, e como eles estão com a prévia: é o que o código tem de mostrar depois de salvo. */
-    esperado(max = 12) { return meu(() => { const vis = new Set<Element>(); for (const p of atual) { if (p.regra) { const r = p.regra; andar(null, (x) => { if (igual(x.caminho, r.caminho) && x.folha === r.folha) { try { for (const e of [...D.querySelectorAll(x.seletor)].slice(0, max)) vis.add(e); } catch { /* seletor só do servidor */ } } }); } } for (const e of previas.keys()) vis.add(e); const l = [...(sel && vis.has(sel) ? [sel] : []), ...[...vis].filter((e) => e !== sel && !nosso(e))]; return l.slice(0, max).map((e) => ({ lugar: lugarDo(e), tag: e.tagName.toLowerCase(), css: lerCss(e), textos: textosDe(e).map((t) => limpo(t.data)) })); }); },
+    /** O que se sabe de um elemento que não é o escolhido. */
+    fichaDe(l: number[], tag: string) { const e = doLugar(l) as HTMLElement | null; return e && e.tagName.toLowerCase() === tag && !nosso(e) ? ficha(e) : null; },
+    /** Este lugar é de uma biblioteca: o que nasceu ali passa a valer pelo ponto do projeto em que ela foi usada. */
+    deFora(chave: string) { estranhas.add(chave); nasc = new WeakMap(); mapa = null; marcaIrmaos(); return ficha(); },
+    /** Um elemento de cada lugar do código que esta página mostra. */
+    chaves() { return [...indice()].slice(0, 1500).map(([, l]) => curto(l[0])); },
+    /** Todos os elementos com esta tag: quem veio do mesmo lugar do código o editor descobre pelas classes e pelo texto. */
+    parecidos(tag: string) { return [...D.querySelectorAll(tag)].filter((e) => !nosso(e)).slice(0, 400).map(curto); },
+    /** O editor descobriu que estes vieram do mesmo lugar: a partir daqui eles têm a mesma chave. */
+    marcar(chave: string, l: number[][]) { for (const x of l) { const e = doLugar(x); if (e) marcadas.set(e, chave); } mapa = null; marcaIrmaos(); desenha(true); },
+    /** Como estes lugares estão no código agora, sem a prévia. */
+    medir(l: { lugar: number[]; tag: string; props: string[] }[]) { return semPrevia(() => l.map((x) => { const e = doLugar(x.lugar); if (!e || e.tagName.toLowerCase() !== x.tag) return null; const c = lerCss(e); return { css: Object.fromEntries(x.props.map((p) => [p, c[p] ?? ''])), texto: textoTodo(e) }; })); },
+    /** Os elementos que as mudanças pegam e como eles estão agora, com a prévia: é o que o código tem de mostrar depois de salvo. */
+    esperado(max = 14): Medida[] {
+      return meu(() => {
+        const vis = new Map<Element, Set<string>>(), txt = new Set<Element>(), junta = (e: Element, l: string[]) => { if (nosso(e)) return; const s = vis.get(e) ?? new Set<string>(); for (const x of l) s.add(x); vis.set(e, s); };
+        for (const p of atual) { const l = Object.keys(p.por); if (p.regra) { const r = p.regra; andar(null, (x) => { if (igual(x.caminho, r.caminho) && x.folha === r.folha) { try { for (const e of [...D.querySelectorAll(x.seletor)].slice(0, max)) junta(e, l); } catch { /* seletor que só o servidor entende */ } } }); } else for (const e of [...previas.keys()].filter((x) => p.chaves.includes(chaveDe(x)))) { junta(e, l); if (p.texto) txt.add(e); } }
+        return [...(sel && vis.has(sel) ? [sel] : []), ...[...vis.keys()].filter((e) => e !== sel)].slice(0, max).map((e) => { const c = lerCss(e); return { lugar: lugarDo(e), tag: e.tagName.toLowerCase(), css: Object.fromEntries([...vis.get(e)!].map((x) => [x, c[x] ?? ''])), ...(txt.has(e) ? { texto: textoTodo(e) } : {}) }; });
+      });
+    },
     /** Quantos elementos da página cada mudança pega. */
     quantos(p: NaPrevia) { return semPrevia(() => { if (!p.regra) return alvosDe(p).length; let q = 0; andar(null, (x) => { if (igual(x.caminho, p.regra!.caminho) && x.folha === p.regra!.folha) { try { q = D.querySelectorAll(x.seletor).length; } catch { /* não dá para contar */ } } }); return q; }); },
     /** Transforma valores do tema (cor, medida, sombra) no que a tela mostra. */
     valores(l: ['cor' | 'medida' | 'sombra', string][]) { return meu(() => l.map(([t, v]) => { if (t === 'cor') { const c = /var\(|calc\(/.test(v) ? (sonda.style.color = '', sonda.style.color = v, sonda.style.color ? estilo(sonda).color : '') : v; return c ? cor(c) : ''; } if (t === 'medida') { sonda.style.width = ''; sonda.style.width = v; sonda.classList.add('v'); const w = sonda.style.width ? String(px(estilo(sonda).width)) : ''; some(sonda); return w; } sonda.style.boxShadow = ''; sonda.style.boxShadow = v; return sonda.style.boxShadow ? emHex(estilo(sonda).boxShadow) : ''; })); },
     tema: temaDaPagina,
+    /** Quem serve a página, e se ela se atualiza sozinha quando o código muda. */
+    servidor(): Servidor { const s = [...D.scripts].map((x) => x.src).join(' '), vite = /\/@vite\/client/.test(s) || !!W.__vite_plugin_react_preamble_installed__ || performance.getEntriesByType('resource').some((x) => /\/@vite\/client/.test(x.name)); const next = !!(W.__NEXT_DATA__ || W.next || W.__next_f); return { vite, next, vivo: vite || next || !!(W.__VUE_HMR_RUNTIME__ || W.LiveReload || W.__TURBOPACK__ || W.___browserSync___) || /livereload|browser-sync|hot-update|_next\/|parcel|astro/i.test(s) || Object.keys(W).some((x) => /^(webpackHotUpdate|webpackChunk|parcelRequire|__turbopack)/i.test(x)) }; },
+    /** Os endereços em que a página pegou este arquivo do projeto, do mais novo ao mais velho. */
+    modulos(arquivo: string) { const l = performance.getEntriesByType('resource').map((x) => x.name).filter((u) => { try { const p = decodeURIComponent(new URL(u).pathname).replace(/^\/@fs/, ''); return p.length > 4 && (`/${arquivo}`.endsWith(p) || p.endsWith(`/${arquivo}`)); } catch { return false; } }); return [...new Set([...l.reverse(), `${location.origin}/${arquivo.split('/').map(encodeURIComponent).join('/')}`])]; },
     pegar: (u: string, guardado: boolean) => fetch(u, guardado ? { cache: 'only-if-cached', mode: 'same-origin' } : { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : null), () => null),
     sair() { vivo = false; escrevendo = null; meu(tirar); atual = []; obs.disconnect(); clearTimeout(espera); clearTimeout(solta2); for (const f of desliga) f(); parar(false); casa.remove(); delete W.__telas; },
   };
+  try { performance.setResourceTimingBufferSize(5000); } catch { /* navegador antigo */ }
   W.__telas = api; alojar(); api.modo(modo); assina = assinatura(); laco(); diz({ t: 'pronta' }); return 'ok';
 }

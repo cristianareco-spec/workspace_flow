@@ -54,6 +54,10 @@ function declaracoes(t: string, bloco: SyntaxNode): Decl[] {
   }
   return out;
 }
+/** O que a regra define, pelo nome. */
+export const nomesDo = (t: string, bloco: SyntaxNode) => declaracoes(t, bloco).map((d) => d.nome);
+/** Do que uma propriedade trata: cor, letra, borda ou tamanho e espaço. */
+export const assunto = (p: string) => (/^(color|background|opacity|box-shadow)/.test(p) ? 'cor' : /^(font|line-height|letter-spacing|text-)/.test(p) ? 'letra' : /^border/.test(p) ? 'borda' : /^(width|height|min-|max-|padding|margin|gap|row-gap|column-gap|display|flex|grid|justify|align|inline-size|block-size|box-sizing)/.test(p) ? 'tamanho' : '');
 const abrir = (v: string[]) => (v.length === 1 ? [v[0], v[0], v[0], v[0]] : v.length === 2 ? [v[0], v[1], v[0], v[1]] : v.length === 3 ? [v[0], v[1], v[2], v[1]] : v);
 const fechar = (v: string[]) => (v.length === 2 ? (v[0] === v[1] ? [v[0]] : v) : v[1] === v[3] ? (v[0] === v[2] ? (v[0] === v[1] ? [v[0]] : v.slice(0, 2)) : v.slice(0, 3)) : v);
 /** Valor pronto para o arquivo: a cor em #rrggbb, ou o nome dela no projeto quando existe (var(--laranja)). */

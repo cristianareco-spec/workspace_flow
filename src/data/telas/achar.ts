@@ -2,10 +2,10 @@
  * Do elemento na tela ao lugar dele no código (0.42). Primeiro pelo que o próprio React conta; sem isso, pelo único
  * lugar do projeto com a mesma tag, as mesmas classes e o mesmo texto. Dois lugares iguais não viram palpite.
  */
-import { atributo, classesEm, elementoEm, ler, linhaDe, linguaDe, semEntidades, type Elemento, type Lido } from './codigo.ts';
+import { atributo, chamadaCom, classesEm, elementoEm, ler, linhaDe, linguaDe, semEntidades, stringsIguais, type Elemento, type Escrito, type Lido } from './codigo.ts';
 import { acharRegra, estilosDentro } from './css.ts';
-import { caminhoDaFonte, dentroDa, mapaDo, origemDe, podeEscrever, quadrosDa, type Mapa } from './mapa.ts';
-import type { NaTela, Nasceu } from './pagina.ts';
+import { caminhoDaFonte, DE_FORA, dentroDa, mapaDo, origemDe, podeEscrever, quadrosDa, type Mapa } from './mapa.ts';
+import type { Curto, NaTela, Nasceu } from './pagina.ts';
 import type { NoCodigo } from './planejar.ts';
 
 /** De onde os arquivos e os módulos vêm. No app é a ponte do projeto e a página; no teste, o disco e um navegador. */
@@ -18,7 +18,9 @@ export type Io = {
 /** `guardado`: só vale a cópia que o navegador usou para montar a página, nunca uma mais nova. */
 export type Pegar = (url: string, guardado: boolean) => Promise<string | null>;
 export type Dono = NoCodigo & { i: number };
-export type Achado = { ok: NoCodigo } | { ok: null; motivo: 'nada' | 'varios' | 'outra-pasta' | 'biblioteca'; quantos?: number };
+/** `mapa`: o próprio React ou Svelte contou a linha. `caminho`: página comum. `unico`: só existe um igual no projeto. */
+export type Achado = { ok: NoCodigo; como: 'mapa' | 'caminho' | 'unico' } | { ok: null; motivo: 'nada' | 'varios' | 'outra-pasta'; quantos?: number; /** Nasceu dentro de uma biblioteca: vale o ponto do projeto em que ela foi usada. */ sobe?: boolean };
+type Fora = 'outra-pasta' | 'biblioteca';
 
 const solto = (t: string) => t.replace(/^\ufeff/, '').replace(/\r\n/g, '\n'), limpo = (t: string) => t.replace(/\s+/g, ' ').trim();
 /** Classes que o servidor inventa e que ninguém escreveu no código. */
@@ -42,17 +44,23 @@ export function mesmoElemento(velho: Lido, i: number, novo: Lido): Elemento | nu
 
 export class Localizador {
   private modulos = new Map<string, Promise<{ texto: string; mapa: Mapa } | null>>(); private folhas: Promise<string[]> | null = null;
-  private io: Io; private pegar: Pegar;
-  constructor(io: Io, pegar: Pegar) { this.io = io; this.pegar = pegar; }
+  private io: Io; private pegar: Pegar; private servidos: (arquivo: string) => Promise<string[]>; private quem: { vite: boolean; next: boolean };
+  /** `servidos`: os endereços em que a página pegou este arquivo, do mais novo ao mais velho. `quem`: o servidor de desenvolvimento. */
+  constructor(io: Io, pegar: Pegar, servidos: (arquivo: string) => Promise<string[]> = async () => [], quem = { vite: false, next: false }) { this.io = io; this.pegar = pegar; this.servidos = servidos; this.quem = quem; }
   /** A página recarregou por inteiro: o mesmo endereço agora é outro texto. */
   esquecer() { this.modulos.clear(); this.folhas = null; }
 
   private modulo(url: string) {
     const ja = this.modulos.get(url); if (ja) return ja;
     const p = (async () => {
-      const texto = (await this.pegar(url, true)) ?? (await this.pegar(url, false)); if (!texto) return null;
+      const abre = (t: string | null) => { try { return t ? JSON.parse(t) as Mapa : null; } catch { return null; } };
+      // componente que roda no servidor do Next: a página só conhece o nome do arquivo, e quem tem o mapa é o servidor
+      if (!/^https?:/.test(url)) { if (!this.quem.next) return null; const m = abre(await this.pegar(`/__nextjs_source-map?filename=${encodeURIComponent(url)}`, false)); return m && { texto: '', mapa: m }; }
+      const guardado = await this.pegar(url, true), texto = guardado ?? (await this.pegar(url, false)); if (!texto) return null;
       const m = mapaDo(texto); if (m?.json) return { texto, mapa: m.json }; if (!m?.url) return null;
-      const u = new URL(m.url, url).href, t = (await this.pegar(u, true)) ?? (await this.pegar(u, false)); try { return t ? { texto, mapa: JSON.parse(t) as Mapa } : null; } catch { return null; }
+      // o mapa ao lado é sempre o de agora: só serve se o módulo que a página roda também for
+      if (guardado !== null && (await this.pegar(url, false)) !== guardado) return null;
+      const mapa = abre(await this.pegar(new URL(m.url, url).href, false)); return mapa && { texto, mapa };
     })();
     this.modulos.set(url, p); return p;
   }
@@ -72,16 +80,24 @@ export class Localizador {
   private async lido(arquivo: string) { const r = await this.io.ler(arquivo); return r && ler(r.texto, arquivo); }
 
   /** O elemento que nasceu ali. `tag` vazia: é um componente usado no código, e o nome dele pode ser outro. */
-  async daChave(chave: string, tag: string): Promise<NoCodigo | 'outra-pasta' | null> {
+  async daChave(chave: string, tag: string): Promise<NoCodigo | Fora | null> {
     const [tipo, resto] = [chave[0], chave.slice(2)];
     if (tipo === 'S' || tipo === 'V') {
-      const m = /^(.*):(\d+):(\d+)$/.exec(resto); if (!m) return null;
+      const m = /^(.*):(\d+):(\d+)$/.exec(resto); if (!m) return null; const [linha, coluna] = [Number(m[2]), Number(m[3])];
       const arquivo = await this.noProjeto(m[1].replace(/^file:\/\//, ''), /^(\/|[A-Za-z]:|file:)/.test(m[1])); if (arquivo === 'outra-pasta') return arquivo; if (!arquivo) return null;
-      const l = await this.lido(arquivo), el = l && elementoEm(l, Number(m[2]), Math.max(0, Number(m[3]) - (tipo === 'S' ? 1 : 0)), tag); return l && el ? { lido: l, el } : null;
+      if (tipo === 'S' && this.quem.vite) {
+        // no Vite, a linha que o React 18 conta é a do arquivo já traduzido: quem sabe a de verdade é o módulo servido
+        for (const u of await this.servidos(arquivo)) { const x = await this.modulo(u), c = x && chamadaCom(x.texto, linha, coluna); if (x && c) return this.doModulo(u, c.linha, c.coluna, tag); }
+        return null;
+      }
+      const l = await this.lido(arquivo), el = l && elementoEm(l, linha, Math.max(0, coluna - (tipo === 'S' ? 1 : 0)), tag); return l && el ? { lido: l, el } : null;
     }
     if (tipo !== 'P') return null;
-    const q = quadrosDa(resto)[0]; if (!q) return null;
-    const url = q.url.replace(/^(?:rsc|about):\/\/React\/[^/]*\//, ''), m = await this.modulo(/^https?:/.test(url) ? url : q.url), o = m && origemDe(m.mapa, q.linha, q.coluna - 1), c = o && caminhoDaFonte(o.fonte, url); if (!o || !c) return null;
+    const q = quadrosDa(resto)[0]; return q ? this.doModulo(q.url, q.linha, q.coluna - 1, tag) : null;
+  }
+  /** Do ponto do módulo que a página roda ao elemento no arquivo de agora. Linha de 1, coluna de 0. */
+  private async doModulo(cru: string, linha: number, coluna: number, tag: string): Promise<NoCodigo | Fora | null> {
+    const url = cru.replace(/^(?:rsc|about):\/\/React\/[^/]*\//, ''), m = await this.modulo(url), o = m && origemDe(m.mapa, linha, coluna), c = o && caminhoDaFonte(o.fonte, url); if (o && DE_FORA.test(o.fonte)) return 'biblioteca'; if (!o || !c) return null;
     const arquivo = await this.noProjeto(c.caminho, c.inteiro, o.conteudo); if (arquivo === 'outra-pasta') return arquivo; if (!arquivo) return null;
     const novo = await this.lido(arquivo); if (!novo) return null;
     if (o.conteudo === undefined || solto(o.conteudo) === solto(novo.texto)) { const el = elementoEm(novo, o.linha, o.coluna, tag); return el ? { lido: novo, el } : null; }
@@ -92,10 +108,10 @@ export class Localizador {
 
   /** Onde está este elemento, e quem usa o componente dele (`i`: a posição na lista que a página mandou). */
   async achar(t: NaTela, url: string): Promise<{ achado: Achado; donos: Dono[] }> {
-    const donos: Dono[] = []; for (const [i, d] of t.donos.entries()) { const x = d.chave ? await this.daChave(d.chave, '') : null; if (x && x !== 'outra-pasta' && /^[A-Z]|\./.test(x.el.tag)) donos.push({ ...x, i }); }
-    const uso = !!t.nasceu.nome, c = /^[SVP]\|/.test(t.nasceu.chave) ? await this.daChave(t.nasceu.chave, uso ? '' : t.tag) : null; if (c === 'outra-pasta') return { achado: { ok: null, motivo: 'outra-pasta' }, donos: [] };
-    if (c && (uso || combina(c.lido, c.el, t))) return { achado: { ok: c }, donos };
-    if (/^H\|/.test(t.nasceu.chave)) { const x = await this.naPagina(t, url); if (x) return { achado: { ok: x }, donos }; }
+    const donos: Dono[] = []; for (const [i, d] of t.donos.entries()) { const x = d.chave ? await this.daChave(d.chave, '') : null; if (x && typeof x === 'object' && /^[A-Z]|\./.test(x.el.tag)) donos.push({ ...x, i }); }
+    const uso = !!t.nasceu.nome, c = /^[SVP]\|/.test(t.nasceu.chave) ? await this.daChave(t.nasceu.chave, uso ? '' : t.tag) : null; if (typeof c === 'string') return { achado: { ok: null, motivo: 'outra-pasta', sobe: t.donos.some((d) => d.chave) }, donos: [] };
+    if (c && (uso || combina(c.lido, c.el, t))) return { achado: { ok: c, como: 'mapa' }, donos };
+    if (/^H\|/.test(t.nasceu.chave)) { const x = await this.naPagina(t, url); if (x) return { achado: { ok: x, como: 'caminho' }, donos }; }
     return { achado: await this.porAssinatura(t, url), donos };
   }
 
@@ -112,7 +128,7 @@ export class Localizador {
       const filhos = (i: number) => l.elementos.filter((e) => e.pai === i), achar = (tag: string) => l.elementos.findIndex((e) => e.tag.toLowerCase() === tag); let i = achar('body'); const tags = t.trilha.map((x) => x.tag), b = tags.indexOf('body'); if (b < 0) continue;
       // sem <body> escrito, o que está solto no arquivo é filho dele
       if (i < 0) i = achar('html'); let ok = true;
-      for (let k = b + 1; k < tags.length && ok; k++) { const irmaos = filhos(i), x = irmaos[t.lugar[t.lugar.length - (tags.length - k)]]; if (x && x.tag.toLowerCase() === tags[k]) i = l.elementos.indexOf(x); else ok = false; }
+      for (let k = b + 1; k < tags.length && ok; k++) { const irmaos = filhos(i); if (tags[k] === 'tbody' && !irmaos.some((e) => /^tbody$/i.test(e.tag))) continue; const x = irmaos[t.lugar[t.lugar.length - (tags.length - k)]]; if (x && x.tag.toLowerCase() === tags[k]) i = l.elementos.indexOf(x); else ok = false; }
       if (ok && i >= 0 && tags.length > b + 1 && combina(l, l.elementos[i], t)) return { lido: l, el: l.elementos[i] };
     }
     return null;
@@ -132,13 +148,14 @@ export class Localizador {
     for (const f of [...arquivos].filter((x) => podeEscrever(x) && /^(jsx|html)$/.test(linguaDe(x) ?? '')).slice(0, 60)) { const lido = await this.lido(f); if (lido) for (const el of lido.elementos) if (assina(lido, el, t, classes)) l.push({ lido, el }); }
     // empatou: o de fora desempata
     for (let k = 2; l.length > 1 && k < 5; k++) { const pai = t.trilha[t.trilha.length - k]; if (!pai) break; const v = l.filter((x) => { let e = x.el; for (let i = 1; i < k; i++) { const q = x.lido.elementos[e.pai]; if (!q) return false; e = q; } return e.tag.toLowerCase() === pai.tag && fixasDe(x.lido, e).every((c) => pai.classes.split(/\s+/).includes(c)); }); if (v.length) l = v; }
-    return l.length === 1 ? { ok: l[0] } : { ok: null, motivo: l.length ? 'varios' : 'nada', quantos: l.length };
+    return l.length === 1 ? { ok: l[0], como: 'unico' } : { ok: null, motivo: l.length ? 'varios' : 'nada', quantos: l.length };
   }
 
   /** Os arquivos de estilo do projeto, e os que têm estilo dentro. */
   private estilos() { return (this.folhas ??= (async () => { const l = new Set<string>(); for (const x of ['.css', '<style']) for (const y of await this.io.buscar(x)) { const f = y.arquivo.replace(/\\/g, '/'); if (podeEscrever(f) && (linguaDe(f) === 'css' || (x === '<style' && linguaDe(f) === 'html'))) l.add(f); } return [...l].slice(0, 80); })()); }
   /** O arquivo do projeto em que uma regra de estilo está escrita. Vazio: ela só existe na página (o Tailwind cria assim). */
   async regraNo(folha: string, caminho: string[], pagina: string): Promise<string> {
+    if (DE_FORA.test(folha)) return ''; // estilo de uma biblioteca: não é do projeto
     const tem = (l: Lido | null) => !!l && (l.lingua === 'css' ? !!acharRegra(l, caminho) : estilosDentro(l).some((x) => acharRegra(x.lido, caminho))), f = folha.split('?')[0]; let certo = '';
     if (/^(\/(?!\/)|[A-Za-z]:)/.test(f)) { const x = dentroDa(this.io.root, f) || await this.noProjeto(f, true); if (x && x !== 'outra-pasta') certo = x; }
     else if (/^https?:/.test(f)) { const u = decodeURIComponent(new URL(f).pathname).replace(/^\/+/, ''); for (const x of [u, `public/${u}`, `src/${u}`]) if (podeEscrever(x) && await this.lido(x)) { certo = x; break; } }
@@ -147,6 +164,14 @@ export class Localizador {
     // @import, estilo de componente e pacote montado: procura quem escreveu a regra
     const bons: string[] = []; for (const x of await this.estilos()) if (tem(await this.lido(x))) bons.push(x);
     return bons.length === 1 ? bons[0] : '';
+  }
+  /** Os que vieram do mesmo lugar do código, quando a página não conta de onde veio cada um. */
+  mesmos(x: NoCodigo, l: Curto[]): number[][] { return l.filter((t) => assina(x.lido, x.el, t, t.classes.filter((c) => !INVENTADA.test(c)))).map((t) => t.lugar); }
+  /** Os lugares do projeto em que este texto está escrito: numa lista de dados, num arquivo de textos. */
+  async textos(de: string): Promise<{ lido: Lido; em: Escrito }[]> {
+    const out: { lido: Lido; em: Escrito }[] = []; if (de.length < 2) return out;
+    for (const f of new Set((await this.io.buscar(de.slice(0, 80))).map((x) => x.arquivo.replace(/\\/g, '/')))) { if (!podeEscrever(f) || !/^(jsx|html)$/.test(linguaDe(f) ?? '') || /(^|[./_-])(test|spec|stories)\b/i.test(f)) continue; const l = await this.lido(f); if (l) { for (const em of stringsIguais(l, de)) out.push({ lido: l, em }); for (const e of l.elementos) for (const em of e.textos) if (em.jeito !== 'js' && limpo(em.valor) === de) out.push({ lido: l, em }); } }
+    return out;
   }
   /** Quantas vezes o projeto usa um componente. */
   async usos(nome: string): Promise<number> {
@@ -161,7 +186,7 @@ function parecido(a: string, b: string): boolean {
   const l = new Set(x.split('\n').map((s) => s.trim()).filter((s) => s.length > 4)), m = y.split('\n').map((s) => s.trim()).filter((s) => s.length > 4); return m.length > 0 && m.filter((s) => l.has(s)).length >= m.length * 0.6;
 }
 const fixasDe = (l: Lido, e: Elemento) => classesEm(l, atributo(e, 'className', 'class')).filter((x) => x.sempre).flatMap((x) => x.fichas.map((f) => f.t));
-function assina(l: Lido, e: Elemento, t: NaTela, classes: string[]): boolean {
+function assina(l: Lido, e: Elemento, t: Pick<NaTela, 'tag' | 'textos'>, classes: string[]): boolean {
   if (e.tag.toLowerCase() !== t.tag) return false; const at = atributo(e, 'className', 'class'), p = classesEm(l, at), fixas = p.filter((x) => x.sempre).flatMap((x) => x.fichas.map((f) => f.t)), todas = new Set(p.flatMap((x) => x.fichas.map((f) => f.t))), na = new Set(classes);
   const montada = at?.valor?.jeito === 'expr' && l.texto.slice(at.valor.de, at.valor.ate).trim().replace(/^(['"`])[^'"`$]*\1$/, '') !== '';
   if (!fixas.every((c) => na.has(c)) || (!montada && !e.espalha && classes.some((c) => !todas.has(c)))) return false;

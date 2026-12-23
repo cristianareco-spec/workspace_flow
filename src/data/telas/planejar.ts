@@ -6,13 +6,13 @@
  * Quando não dá para saber com certeza, ela não escreve: devolve o motivo, e a pessoa pede à IA.
  */
 import { aplicar, atributo, classesEm, classesSoltas, colunaDe, conferir, linhaDe, stringsIguais, type Edicao, type Elemento, type Escrito, type Ficha, type Lido, type Pedaco } from './codigo.ts';
-import { acharRegra, estilosDentro, estiloNovo, mudarBloco, mudarEstiloHtml, mudarEstiloJsx, normal, type Valores } from './css.ts';
+import { acharRegra, assunto, estilosDentro, estiloNovo, mudarBloco, mudarEstiloHtml, mudarEstiloJsx, nomesDo, normal, type Valores } from './css.ts';
 import { podeEscrever } from './mapa.ts';
 import { grupoDe, trocasPara, type Tema } from './tailwind.ts';
 import { degradeCss, lerDegrade, lerSombra, sombraCss } from './valores.ts';
 
 /** Onde mexer. Linha de 1 e coluna de 0, como estavam no arquivo quando a mudança nasceu. */
-export type Lugar = { arquivo: string; linha: number; coluna: number; tag: string; componente?: string };
+export type Lugar = { arquivo: string; linha: number; coluna: number; tag: string; componente?: string; /** As classes que ele tinha na tela, quando o código escolhe entre algumas. */ caso?: string };
 export type Operacao = { tipo: 'estilo'; em: Lugar; valores: Valores } | { tipo: 'texto'; em: Lugar; de: string; para: string };
 
 /** Quem manda agora numa propriedade, dito pela página: o próprio elemento, uma regra, ou ninguém. */
@@ -25,7 +25,7 @@ export type Alvo = NoCodigo & { pagina: NaPagina; /** Quem usa o componente dest
 export type Projeto = { tema: Tema | null; /** Arquivos de estilo já lidos, pelo caminho no projeto. */ estilos: Record<string, Lido>; /** Variáveis de cor e sombra do projeto: nome e valor. */ vars: [string, string][]; /** Lugares do projeto com o texto igual ao da tela, quando ele não está no elemento. */ textos?: (de: string) => { lido: Lido; em: Escrito }[] };
 
 /** Em quem a mudança aparece. `fonte`: os que nasceram na mesma linha (e têm estas classes); `regra`: todos os que a regra pega. */
-export type Pega = { jeito: 'fonte'; tem: string[]; /** Só os que vêm deste uso do componente: 0 é o mais perto. */ dono?: number } | { jeito: 'regra'; regra: RegraVista };
+export type Pega = { jeito: 'fonte'; tem: string[]; /** Só os que vêm deste uso do componente: 0 é o mais perto. */ dono?: number; /** O pedaço do código só vale para um tipo ou uma situação (variant="outline", ativo ? … : …). */ asVezes?: boolean } | { jeito: 'regra'; regra: RegraVista };
 /** `em`: a chave do elemento em que a mudança nasceu (vazia quando a regra é de vários). */
 export type Previa = { em?: string; pega: Pega; tirar: string[]; por: Valores; texto?: { de: string; para: string } };
 export type Plano = { trocas: { arquivo: string; edicoes: Edicao[] }[]; previas: Previa[]; /** O que ficou de fora, e por quê. */ nao: { em?: string; props: string[]; motivo: string }[] };
@@ -67,14 +67,14 @@ function porClasses(a: Alvo, valores: Valores, p: Projeto, soma: Soma, plano: Pl
   // os outros lados contam: "p-6" manda nos quatro, e mudar um só pede uma classe ao lado
   const manda = Object.fromEntries(props.flatMap((x) => grupoDe(x)?.partes ?? [x]).map((x) => { const m = a.pagina.manda[x]; return [x, m?.classe && !regraEscrita(a, m, p) ? m.classe : null]; }));
   const s = trocasPara(valores, { tema: p.tema!, manda, ativas: a.pagina.ativas, css: a.pagina.css }); if (s.nao.length) return nao(MOTIVO.valor);
-  const ed = new Map<string, { lido: Lido; de: number; ate: number; novo: string[] }>(), tem = new Set<string>(); let dono: number | undefined;
+  const ed = new Map<string, { lido: Lido; de: number; ate: number; novo: string[] }>(), tem = new Set<string>(); let dono: number | undefined, asVezes = false;
   const junta = (lido: Lido, de: number, ate: number, novo: string) => { const k = `${lido.arquivo}:${de}:${ate}`, x = ed.get(k) ?? { lido, de, ate, novo: [] }; x.novo.push(novo); ed.set(k, x); };
   const at = atributo(a.el, ...CLASSE), novas: string[] = [];
   for (const t of s.trocas) {
     const ancora = t.sai ?? t.depois; if (!ancora) { novas.push(t.entra!); continue; }
     const x = acharClasse(a, ancora); if (!x) return nao(MOTIVO.montada); if (x === 'duas') return nao(MOTIVO.duas);
     if (!podeEscrever(x.lido.arquivo)) return nao(MOTIVO.fora);
-    if (x.dono !== undefined) dono = Math.min(dono ?? 99, x.dono); tem.add(ancora);
+    if (x.dono !== undefined) dono = Math.min(dono ?? 99, x.dono); tem.add(ancora); if (!x.pedaco.sempre) asVezes = true;
     if (!t.sai) { junta(x.lido, x.ficha.ate, x.ficha.ate, ` ${t.entra}`); continue; }
     if (t.entra) { junta(x.lido, x.ficha.de, x.ficha.ate, t.entra); continue; }
     // tirar uma classe leva um espaço junto
@@ -87,7 +87,7 @@ function porClasses(a: Alvo, valores: Valores, p: Projeto, soma: Soma, plano: Pl
     else junta(a.lido, a.el.nomeAte, a.el.nomeAte, ` ${a.lido.lingua === 'jsx' ? 'className' : 'class'}="${novas.join(' ')}"`);
   }
   if (!soma.por([...ed.values()].map((x) => ({ arquivo: x.lido.arquivo, e: { de: x.de, ate: x.ate, novo: x.novo.join('') } })))) return nao(MOTIVO.briga);
-  plano.previas.push({ pega: { jeito: 'fonte', tem: [...tem], ...(dono !== undefined ? { dono } : {}) }, tirar: s.tirar, por: s.por });
+  plano.previas.push({ pega: { jeito: 'fonte', tem: [...tem], ...(dono !== undefined ? { dono } : {}), ...(asVezes ? { asVezes } : {}) }, tirar: s.tirar, por: s.por });
 }
 
 /* ---------- estilo ---------- */
@@ -115,10 +115,15 @@ function estilo(a: Alvo, valores: Valores, p: Projeto, soma: Soma, plano: Plano)
   }
   if (Object.keys(solto).length) {
     // ninguém manda ainda: classe no projeto com Tailwind; senão, a regra que já é dele; senão, no próprio elemento
-    const minha = [...a.pagina.regras].reverse().find((r) => eSoDele(r.caminho[r.caminho.length - 1] ?? '', a.pagina.classes) && r.caminho.length === 1 && regraEscrita(a, r, p)), r = minha && regraEscrita(a, minha, p);
     if (p.tema) Object.assign(classe, solto);
-    else if (r) soma.regra(r, minha, solto);
-    else Object.assign(linha, solto);
+    else {
+      const minhas = [...a.pagina.regras].reverse().flatMap((vista) => { const r = eSoDele(vista.caminho[vista.caminho.length - 1] ?? '', a.pagina.classes) && vista.caminho.length === 1 ? regraEscrita(a, vista, p) : null; return r ? [{ r, vista, tem: nomesDo(r.lido.texto, r.bloco) }] : []; });
+      for (const [prop, v] of Object.entries(solto)) {
+        // a que já cuida do mesmo assunto (tamanho, cor, letra, borda); se nenhuma cuida, a que mais define este elemento
+        const f = assunto(prop), x = minhas.find((m) => m.tem.some((n) => assunto(n) === f)) ?? minhas.reduce<(typeof minhas)[number] | null>((m, y) => (!m || y.tem.length >= m.tem.length ? y : m), null);
+        if (x) soma.regra(x.r, x.vista, { [prop]: v }); else linha[prop] = v;
+      }
+    }
   }
   if (Object.keys(classe).length) porClasses(a, classe, p, soma, plano);
   if (Object.keys(linha).length) {
@@ -136,7 +141,9 @@ export function escreverTexto(jeito: Escrito['jeito'], cru: string, novo: string
   if (jeito === 'js') { const t = novo.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n'); return aspas === '`' ? t.replace(/`|\$\{/g, '\\$&') : t.replaceAll(aspas, `\\${aspas}`); }
   if (jeito === 'attr') return aspas === "'" ? e(novo).replace(/'/g, '&#39;') : e(novo).replace(/"/g, '&quot;');
   const antes = /^\s*/.exec(cru)![0], depois = cru.trim() ? /\s*$/.exec(cru)![0] : '';
-  const t = jeito === 'jsx' ? e(novo).replace(/[{}<>]/g, (c) => ({ '{': "{'{'}", '}': "{'}'}", '<': '&lt;', '>': '&gt;' })[c]!) : e(novo).replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(molde ? /[{}]/g : /$^/, (c) => (c === '{' ? '&#123;' : '&#125;'));
+  // chaves no JSX abrem código: o texto inteiro vai entre aspas, e continua sendo um texto só na página
+  if (jeito === 'jsx' && /[{}]/.test(novo)) return `${antes}{${JSON.stringify(novo)}}${depois}`;
+  const t = jeito === 'jsx' ? e(novo).replace(/[<>]/g, (c) => (c === '<' ? '&lt;' : '&gt;')) : e(novo).replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(molde ? /[{}]/g : /$^/, (c) => (c === '{' ? '&#123;' : '&#125;'));
   return antes + t + depois;
 }
 function texto(a: Alvo, de: string, para: string, p: Projeto, soma: Soma, plano: Plano): void {
@@ -160,13 +167,13 @@ const MEDIDA = /^-?\d+(\.\d+)?px$/, PALAVRA: Record<string, RegExp> = { 'text-al
 /** O valor é um dos que o painel, a mão ou a IA podem pedir? Nada vindo da página ou da IA vai ao código sem passar por aqui. */
 export function valido(prop: string, v: string): boolean {
   if (/color$/.test(prop)) return /^#[\da-f]{6}([\da-f]{2})?$/i.test(v); if (PALAVRA[prop]) return PALAVRA[prop].test(v);
-  if (prop === 'opacity') return /^(0(\.\d+)?|1(\.0+)?)$/.test(v); if (prop === 'line-height') return /^\d+(\.\d+)?(px)?$/.test(v); if (prop === 'letter-spacing') return /^-?\d+(\.\d+)?(px|em)$/.test(v);
+  if (prop === 'font-size') return /^\d+(\.\d+)?px$/.test(v) && parseFloat(v) > 0; if (prop === 'opacity') return /^(0(\.\d+)?|1(\.0+)?)$/.test(v); if (prop === 'line-height') return /^\d+(\.\d+)?(px)?$/.test(v); if (prop === 'letter-spacing') return /^-?\d+(\.\d+)?(px|em)$/.test(v);
   if (prop === 'box-shadow') return v === 'none' || (lerSombra(v).length > 0 && sombraCss(lerSombra(v)) === v); if (prop === 'background-image') { const d = lerDegrade(v); return v === 'none' || (!!d && degradeCss(d) === v); }
   if (prop === 'width' || prop === 'height') return MEDIDA.test(v) || v === '100%' || v === 'auto' || v === 'fit-content'; return !!grupoDe(prop) && (MEDIDA.test(v) || (v === 'auto' && prop.startsWith('margin')));
 }
 
 /* ---------- tudo junto ---------- */
-export const chaveDe = (l: Lugar) => `${l.arquivo}:${l.linha}:${l.coluna}`;
+export const chaveDe = (l: Lugar) => `${l.arquivo}:${l.linha}:${l.coluna}${l.caso ? `:${l.caso}` : ''}`;
 export const lugarDe = (n: NoCodigo): Lugar => ({ arquivo: n.lido.arquivo, linha: linhaDe(n.lido.texto, n.el.de), coluna: colunaDe(n.lido.texto, n.el.de), tag: n.el.tag, ...(n.el.componente ? { componente: n.el.componente } : {}) });
 /** Várias mudanças no mesmo elemento valem pelo resultado final: arrastar dez vezes ainda é uma troca só no código. */
 export function somar(ops: Operacao[]): Operacao[] {
@@ -193,7 +200,9 @@ export function planejar(ops: Operacao[], alvo: (l: Lugar) => Alvo | null, p: Pr
     const e = mudarBloco(r.lido.texto, r.bloco, r.v, p.vars)?.map((x) => ({ arquivo: r.lido.arquivo, e: { de: x.de + r.mais, ate: x.ate + r.mais, novo: x.novo } }));
     if (!e || !soma.por(e)) plano.nao.push({ props: Object.keys(r.v), motivo: e ? MOTIVO.briga : MOTIVO.valor }); else plano.previas.push({ pega: { jeito: 'regra', regra: { folha: r.vista.folha, caminho: r.vista.caminho, seletor: r.vista.seletor, arquivo: r.lido.arquivo } }, tirar: [], por: r.v });
   }
-  plano.trocas = [...soma.mapa].map(([arquivo, edicoes]) => ({ arquivo, edicoes }));
+  const lidos = new Map([...Object.values(p.estilos), ...somar(ops).flatMap((o) => { const a = alvo(o.em); return a ? [a.lido, ...a.donos.map((d) => d.lido)] : []; })].map((l) => [l.arquivo, l.texto]));
+  // o que voltou ao valor de antes não é mudança
+  plano.trocas = [...soma.mapa].map(([arquivo, edicoes]) => ({ arquivo, edicoes: edicoes.filter((e) => lidos.get(arquivo)?.slice(e.de, e.ate) !== e.novo) })).filter((t) => t.edicoes.length);
   return plano;
 }
 /** O arquivo como vai ficar. Para com um erro se a troca deixasse o arquivo quebrado. */

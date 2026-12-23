@@ -33,7 +33,9 @@ const analisar = (texto: string, arquivo: string): { lingua: Lingua; arvore: Tre
 };
 const contar = (a: Tree) => { let n = 0; a.iterate({ enter: (x) => { if (x.type.isError) n++; } }); return n; };
 
-const NOMES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
+/** Os nomes de letra do HTML, na ordem dos códigos de 160 a 255, e os poucos de fora dessa faixa que aparecem em textos. */
+const LETRAS = 'nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml'.split(' ');
+const NOMES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", ndash: '\u2013', mdash: '\u2014', lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201c', rdquo: '\u201d', bull: '\u2022', hellip: '\u2026', euro: '\u20ac', trade: '\u2122', larr: '\u2190', uarr: '\u2191', rarr: '\u2192', darr: '\u2193', ...Object.fromEntries(LETRAS.map((n, i) => [n, String.fromCharCode(160 + i)])) };
 export const semEntidades = (t: string) => t.replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (m, d: string, h: string, n: string) => { const c = d ? Number(d) : h ? parseInt(h, 16) : 0; return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : NOMES[n] ?? m; });
 /** Uma string do código como ela aparece na tela. */
 const semBarras = (t: string) => t.replace(/\\(?:u\{([\da-f]+)\}|u([\da-f]{4})|x([\da-f]{2})|(\r\n|[\s\S]))/gi, (_, a: string, b: string, c: string, d: string) => { const h = a ?? b ?? c; if (h) return String.fromCodePoint(parseInt(h, 16)); return d === 'n' ? '\n' : d === 't' ? '\t' : d === 'r' ? '\r' : /[\r\n]/.test(d) ? '' : d; });
@@ -131,6 +133,12 @@ export function elementoEm(l: Lido, linha: number, coluna: number, tag = ''): El
   const de = posicaoDe(l.texto, linha, 0), fim = l.texto.indexOf('\n', de), naLinha = l.elementos.filter((e) => serve(e) && e.de >= de && (fim < 0 || e.de <= fim));
   return naLinha.length === 1 ? naLinha[0] : null;
 }
+/** Num módulo já traduzido pelo servidor: onde começa a chamada que cria o elemento marcado com esta linha e coluna. */
+export function chamadaCom(modulo: string, linha: number, coluna: number): { linha: number; coluna: number } | null {
+  const re = new RegExp(`lineNumber["']?:\\s*${linha},\\s*["']?columnNumber["']?:\\s*${coluna}\\b`, 'g'), l: number[] = []; for (let m = re.exec(modulo); m; m = re.exec(modulo)) l.push(m.index); if (l.length !== 1) return null;
+  let no: SyntaxNode | null = pJs.parse(modulo).resolveInner(l[0], 1); while (no && no.name !== 'ObjectExpression') no = no.parent; const c = no?.parent?.name === 'ArgList' ? no.parent.parent : null;
+  return c && /^(CallExpression|NewExpression)$/.test(c.name) ? { linha: linhaDe(modulo, c.from), coluna: colunaDe(modulo, c.from) } : null;
+}
 export const atributo = (e: Elemento, ...nomes: string[]) => e.attrs.find((a) => nomes.includes(a.nome));
 
 /* ---------- pedaços de classe ---------- */
@@ -189,7 +197,9 @@ export function classesEm(l: Lido, a: Atributo | undefined): Pedaco[] {
 /** Classes guardadas em outro lugar do mesmo arquivo (const base = '…', cva('…')), fora dos atributos de outros elementos. */
 export function classesSoltas(l: Lido): Pedaco[] {
   const out: Pedaco[] = []; if (l.lingua !== 'jsx') return out;
-  l.arvore.iterate({ enter: (r) => { if (r.name === 'JSXAttribute' || r.name === 'ImportDeclaration') return false; if (r.name === 'String') { colher(l.texto, r.node, false, out); return false; } if (r.name === 'TemplateString') colher(l.texto, r.node, false, out); } });
+  // const base = '…' e o começo de cva('…', { … }) valem sempre; o que está dentro das variantes, só para aquele tipo
+  const fixo = (no: SyntaxNode): boolean => { const p = no.parent; if (p?.name === 'VariableDeclaration') return true; const c = p?.name === 'ArgList' ? p.parent?.firstChild : null; return !!c && JUNTA.test(l.texto.slice(c.from, c.to)) && no.prevSibling?.name === '('; };
+  l.arvore.iterate({ enter: (r) => { if (r.name === 'JSXAttribute' || r.name === 'ImportDeclaration') return false; if (r.name === 'String') { colher(l.texto, r.node, fixo(r.node), out); return false; } if (r.name === 'TemplateString') colher(l.texto, r.node, fixo(r.node), out); } });
   return out;
 }
 
