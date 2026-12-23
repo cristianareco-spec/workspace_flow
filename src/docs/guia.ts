@@ -32,7 +32,7 @@ export const GUIA: Topic[] = [
       'Para subir um andar, clique em "+ Pavimento", no canto de baixo da planta. As paredes de fora sobem junto, e "Falta conferir" entrega a escada.',
     ],
     tips: [
-      '"Falta conferir" aponta o que falta e o que ficou estranho: cômodo sem porta ou sem janela, móvel na frente da porta, escada sem chegada ou que fecha a passagem, porta mais alta que a parede, telhado que passa demais da casa, casa maior que o terreno. "Resolver" e "Corrigir" fazem por você, "Pôr" entrega a escada e "Ver" mostra a peça.',
+      '"Falta conferir" aponta o que falta e o que ficou estranho: cômodo sem porta ou sem janela, móvel na frente da porta, peças iguais no mesmo lugar, escada sem chegada ou que fecha a passagem, porta mais alta que a parede, telhado que passa demais da casa, casa maior que o terreno. "Resolver" e "Corrigir" fazem por você, "Pôr" entrega a escada e "Ver" mostra a peça.',
       'Quer a sala aberta para a cozinha? Clique na parede do meio e troque o material para "Limite aberto". Para abrir só um pedaço, escolha "Limite aberto" em "Parede" e trace por cima dela. Se você apagar a parede, os dois viram um cômodo só.',
       'Porta nova abre para dentro do cômodo. Para mudar, clique nela e use "Abrir para o outro lado" ou "Trocar a dobradiça".',
       'A lixeira ao lado do último pavimento tira o andar inteiro. No celular, ela vira "Tirar", no painel da casa.',
