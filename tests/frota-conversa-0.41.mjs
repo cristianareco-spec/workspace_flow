@@ -217,6 +217,21 @@ const CASOS = {
       await p.keyboard.press('Control+j'); await espera(TEMPO); ok(igual(a, await onde(p, '.fr-painel')), `${nome}: fechou a conversa e o painel ficou em ${diz(await onde(p, '.fr-painel'))}, estava em ${diz(a)}`); await fecha();
     });
   },
+  /** No Quadro, cada coluna pode ser vista inteira ao lado da conversa, sem ficar embaixo dela. */
+  async quadro() {
+    await aosPoucos([[1440, 900], [1280, 720], [1024, 640]], async ([w, h]) => {
+      const { p, fecha } = await abrir({ onde: 'quadro', w, h }), nome = `Quadro em ${w}×${h}`; await p.locator('.fr-col').nth(3).waitFor(); await espera(500);
+      const tapadas = () => p.evaluate(async () => {
+        const q = document.querySelector('.fr-quadro'), c = document.querySelector('.chat-dock')?.getBoundingClientRect(), r = [];
+        for (const col of q.children) { col.scrollIntoView({ inline: 'nearest', block: 'nearest' }); q.scrollLeft = Math.min(q.scrollLeft + Math.max(0, col.getBoundingClientRect().right - (c ? c.left : innerWidth) + 1), q.scrollWidth); await new Promise((x) => setTimeout(x, 40)); const b = col.getBoundingClientRect(); if (c && b.right > c.left + 1 && b.left < c.right - 1) r.push(col.getAttribute('aria-label')); }
+        q.scrollLeft = 0; return r;
+      });
+      const antes = await p.evaluate(() => [...document.querySelectorAll('.fr-col')].map((e) => Math.round(e.getBoundingClientRect().width)));
+      await conversa(p); if (process.env.FOTOS) await p.screenshot({ path: `${process.env.FOTOS}/quadro-conversa-${w}.png` });
+      ok((await tapadas()).length === 0, `${nome}: colunas embaixo da conversa: ${await tapadas()}`); await p.keyboard.press('Control+j'); await espera(TEMPO);
+      const depois = await p.evaluate(() => [...document.querySelectorAll('.fr-col')].map((e) => Math.round(e.getBoundingClientRect().width))); ok(antes.join() === depois.join(), `${nome}: fechou a conversa e as colunas ficaram com ${depois}, eram ${antes}`); await fecha();
+    });
+  },
 };
 
 const quais = process.argv.slice(2).filter((x) => x in CASOS), t0 = Date.now();

@@ -8,7 +8,7 @@ const out = process.argv[2];
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const r = {};
 const b = await chromium.launch();
-const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: out ? 2 : 1, reducedMotion: 'reduce' });
+const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: out && !process.env.GUIA ? 2 : 1, reducedMotion: 'reduce' });
 ctx.setDefaultTimeout(40000);
 const foto = async (p, n) => { if (!out) return; await p.waitForTimeout(400); await p.screenshot({ path: `${out}/${n}.png` }); };
 
@@ -135,6 +135,10 @@ ok(pingoTb && pingoTb.passos.some((x) => x.tipo === 'negado'), 'ajudante sem equ
 r.barra = await p.locator('.nv-barra-it').allInnerTexts();
 ok(r.barra.length === 1 && /Zé deixou 2 mudanças/.test(r.barra[0]) && /1 ajudante/.test(r.barra[0]), 'uma barra por entrega: ' + r.barra.join(' | '));
 await foto(p, 'equipe-03-card');
+if (process.env.GUIA) { // o print da Ajuda chega perto do card, e o quadro volta para onde estava
+  const c = await card.boundingBox(); await p.mouse.move(c.x + c.width / 2, c.y); await p.keyboard.down('Control'); for (let i = 0; i < 12 && (await card.boundingBox()).width < 330; i++) { await p.mouse.wheel(0, -60); await p.waitForTimeout(60); } await p.keyboard.up('Control');
+  await p.mouse.move(5, 500); await foto(p, 'equipe-06-perto'); await p.getByRole('button', { name: 'Ajustar à tela' }).click(); await p.waitForTimeout(600);
+}
 if (process.env.DBG) console.log(JSON.stringify(await p.evaluate(() => { const st = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1')))).state; const tb = st.trabalhos.find((t) => t.pai && !t.fiscal); const [k, q] = Object.entries(tb.reg)[0]; const [id, m] = Object.entries(q.nos)[0]; const agora = st.boards[k].nodes.find((n) => n.id === id); return { k, depois: m.depois, agora }; })));
 await card.getByRole('button', { name: 'Desfazer tudo' }).click();
 await p.waitForTimeout(600);

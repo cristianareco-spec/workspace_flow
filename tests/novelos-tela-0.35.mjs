@@ -8,7 +8,7 @@ const out = process.argv[2];
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const r = {};
 const b = await chromium.launch();
-const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: out ? 2 : 1, reducedMotion: 'reduce' });
+const ctx = await b.newContext({ viewport: { width: 1600, height: 950 }, deviceScaleFactor: out && !process.env.GUIA ? 2 : 1, reducedMotion: 'reduce' });
 ctx.setDefaultTimeout(40000);
 const foto = async (p, n) => { if (!out) return; await p.waitForSelector('.abertura', { state: 'detached', timeout: 8000 }).catch(() => {}); await p.waitForTimeout(400); await p.screenshot({ path: `${out}/${n}.png` }); };
 

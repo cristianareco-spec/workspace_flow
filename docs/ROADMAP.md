@@ -249,8 +249,16 @@ Falta testar em uso real:
 - A entrada na conta do Google pelo navegador do trama.
 - Os personagens num computador com placa de vídeo.
 
-Regra dos títulos, telas que faltam (contadas em `tests/titulos-0.41.mjs`):
-- [ ] Novelos e criação de novelo, CRM, Pipes, Guia de uso, Boas-vindas, Boletim, Ao vivo, Avisos.
+Pequenos acertos vistos na revisão (já eram assim antes da 0.41):
+- [ ] Rede da empresa em 1024 px: o campo de endereço passa da borda.
+- [ ] Ajustes em 1024×640: a página inteira rola 20 px.
+- [ ] Nota com subtítulo de duas linhas: uma linha fica em cima da outra. Nota alinhada à direita: as bolinhas da lista ficam na outra ponta.
+- [ ] CRM, aba Hoje, até 1100 px: o nome do cliente fica solto no meio do cartão.
+- [ ] Documento e importação do pipe em 1024 px: o conteúdo largo aparece cortado.
+- [ ] Criar novelo: os botões de modelo pronto estão sem estilo.
+- [ ] Menu lateral: a marca de seleção desliza mesmo com "menos movimento".
+- [ ] Espaços e Tela ao vivo em 1024 px: os filtros e a barra de endereço ficam apertados.
+- [ ] Versão do navegador: recarregar a página dentro de um espaço mostra a tela em branco (no app instalado não acontece).
 
 Próximas fases da Frota:
 - [ ] Fase 2, conserto automático: quando o teste ou a conferência no GitHub falha, o agente recebe o erro e tenta de novo, com limite.

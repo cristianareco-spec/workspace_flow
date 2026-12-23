@@ -26,6 +26,7 @@ import { CartaoTarefa } from '../components/frota/CartaoTarefa';
 import { NovaTarefa } from '../components/frota/NovaTarefa';
 import { PainelTarefa } from '../components/frota/PainelTarefa';
 import { CartaoProposta } from '../components/frota/Proposta';
+import { useCoberto } from '../components/frota/useCoberto';
 import type { Rascunho } from '../components/frota/acoes';
 import '../styles/frota.css';
 
@@ -38,7 +39,7 @@ const SPRING = { type: 'spring', stiffness: 380, damping: 36 } as const;
 export default function Frota() {
   const { lista, lida } = useFrota();
   const agora = useAgora();
-  const reduce = useQuieto();
+  const reduce = useQuieto(), [quadro, setQuadro] = useState<HTMLElement | null>(null), cob = useCoberto(quadro); // as colunas ficam ao lado da conversa com a IA, e não embaixo dela
   const [params, setParams] = useSearchParams();
   const projeto = params.get('projeto') ?? '', pediram = !!projeto || params.has('nova'), navigate = useNavigate();
   const [nova, setNova] = useState<Rascunho | null>(pediram && frotaReal && temAcesso('dev') ? { root: projeto, pedido: '' } : null);
@@ -89,7 +90,7 @@ export default function Frota() {
         ) : (<>
           {propostas.length > 0 && <section className="fr-propostas" aria-label={`Propostas da IA: ${propostas.length}`}>{propostas.map((p) => <CartaoProposta key={p.id} p={p} onAjustar={criar} />)}</section>}
           <LayoutGroup id="frota">
-            <div className="fr-quadro">
+            <div className="fr-quadro" ref={setQuadro} style={cob.esq || cob.dir ? { paddingLeft: cob.esq && cob.esq + 12, paddingRight: cob.dir && cob.dir + 12 } : undefined}>
               {porColuna(lista, agora).map((col) => (
                 <section key={col.id} className={`fr-col c-${col.id}`} aria-label={`${col.nome}: ${col.tarefas.length}`}>
                   <header><Titulo n={2} {...MARCA_COLUNA[col.id]} dica={col.dica} lado={<span className="fr-n">{col.tarefas.length}</span>}>{col.nome}</Titulo></header>

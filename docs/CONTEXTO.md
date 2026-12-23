@@ -44,8 +44,8 @@ Regras de base pedidas pelo dono:
   abaixo, o título precisa ter alguma tag, destaque, cores, algo para uma melhor interpretação". Use `Titulo` e
   `Rotulo` (`src/components/Titulo.tsx`); a página usa `PageHeader` com o ícone do menu. A cor tem sentido fixo:
   tinta = o que a pessoa pediu, logo = o agente, coral = IA do trama, azul = arquivos e código, âmbar = espera a
-  pessoa, rosa = erro, verde = pronto. `tests/titulos-0.41.mjs` barra título cru em tela nova; as telas antigas estão
-  contadas ali e o número só pode cair.
+  pessoa, rosa = erro, verde = pronto. Vale no app inteiro. `tests/titulos-0.41.mjs` barra título cru em qualquer tela
+  e `tests/titulos-tela-0.41.mjs` mede os títulos na tela, claro e escuro.
 - **Celular só depois da validação** (22/12/2026): "Não fique testando em tela de celular, app mobile só depois da
   validação a gente vai trabalhar". Teste e foto só em tamanho de computador; 1024×640 é a menor janela do app.
 - Commits em português; o autor e as linhas de coautoria estão na seção 6.
