@@ -8,8 +8,8 @@ const etapa = async (x, y, nome) => { await p.keyboard.press('e'); await p.mouse
 await etapa(430, 250, 'Receber o pedido'); await p.mouse.click(900, 700); await p.locator('.react-flow__node').first().click(); await espera(300);
 await p.locator('.spawn-btn').nth(1).click(); await p.locator('.qmenu').waitFor(); await espera(4500); // espera o aviso "Criado" sair
 await p.locator('.mcr-lista [data-g="continua"] .qm-i').nth(1).hover(); await espera(500); await p.screenshot({ path: `${out}/menu-criar.png` });
-await p.keyboard.press('Escape'); await espera(200); await p.mouse.click(900, 700); await p.keyboard.press('?'); await espera(500); await p.screenshot({ path: `${out}/atalhos.png` }); await p.keyboard.press('Escape'); await t.fecha();
-// janela menor: 1000 px de largura ampliada para o tamanho dos outros prints
-const u = await abrirTela(nav, { onde: '/', w: 1000, h: 594, deviceScaleFactor: 1.6 }), q = u.p; await q.addStyleTag({ content: '.bv-lista { display: none !important }' });
+await t.fecha(); // atalhos.png sai de guia-0.21.mjs
+// a menor janela do app (1024 px), ampliada para o tamanho dos outros prints
+const u = await abrirTela(nav, { onde: '/', w: 1024, h: 608, deviceScaleFactor: 1.5625 }), q = u.p; await q.addStyleTag({ content: '.bv-lista { display: none !important }' });
 await q.getByRole('button', { name: 'Novo espaço', exact: true }).first().click(); await q.getByRole('button', { name: 'Começar em branco' }).click(); await espera(800); await q.getByRole('button', { name: 'Mais ferramentas' }).click(); await espera(350); await q.screenshot({ path: `${out}/barra-mais.png` });
 console.log('prints do menu Criar aqui', JSON.stringify([...t.erros, ...u.erros])); await u.fecha(); await nav.close();
