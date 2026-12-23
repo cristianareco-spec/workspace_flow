@@ -38,8 +38,8 @@ function claudeLogado() {
  * pergunta da primeira abertura (electron/programas.cjs), para as duas telas nunca discordarem.
  */
 const perguntaLogin = async (id, file) => (await POR_ID.get(id).conta((args) => new Promise((res) => {
-  const [cmd, a] = launch(file, args);
-  const p = execFile(cmd, a, { timeout: 8000, windowsHide: true, env: { ...envComPath(), NO_OPEN_BROWSER: '1' } }, (err, out, se) => res({ cod: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: `${out}\n${se}` }));
+  const [cmd, a, o] = launch(file, args);
+  const p = execFile(cmd, a, { timeout: 8000, windowsHide: true, ...o, env: { ...envComPath(), NO_OPEN_BROWSER: '1' } }, (err, out, se) => res({ cod: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: `${out}\n${se}` }));
   p.stdin?.end();
 }), { arquivo: () => false })) === 'pronto';
 
@@ -75,8 +75,8 @@ const version = (file) => {
   return versoes.get(chave);
 };
 const versao0 = (file) => new Promise((res) => {
-  const [cmd, args] = launch(file, ['--version']);
-  execFile(cmd, args, { timeout: 8000, windowsHide: true, env: envComPath() }, (err, out) => res(err ? undefined : String(out).trim().split('\n')[0].slice(0, 60)));
+  const [cmd, args, o] = launch(file, ['--version']);
+  execFile(cmd, args, { timeout: 8000, windowsHide: true, ...o, env: envComPath() }, (err, out) => res(err ? undefined : String(out).trim().split('\n')[0].slice(0, 60)));
 });
 /** Abre um terminal visível rodando o comando (instalar ou entrar na conta): a pessoa vê tudo. */
 function terminal(command) {
@@ -289,8 +289,8 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando =
       cwd = run;
     }
     const prompt = `${CHAT_SYSTEM}${nv && req.sistema ? `\n\n${String(req.sistema).slice(0, 20000)}` : ''}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
-    const [cmd, argv] = launch(file, args);
-    const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const [cmd, argv, o] = launch(file, args);
+    const child = spawn(cmd, argv, { cwd, env, windowsHide: true, ...o, stdio: ['pipe', 'pipe', 'pipe'] });
     running.set(req.id, Object.assign(child, { agente: req.agent }));
     const send = (d) => { const w = getMain(); if (d && w && !w.isDestroyed()) w.webContents.send('agents:delta', req.id, d); };
     let buf = '', text = '', usage = '', errText = '', limite = null, tokens = 0;

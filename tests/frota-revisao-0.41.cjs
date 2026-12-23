@@ -11,7 +11,8 @@ const commit = (root, m) => { g(root, 'add', '-A'); g(root, '-c', 'core.hooksPat
 const avisa = (e, corpo, { passe = e.TRAMA_FROTA_PASSE, partes } = {}) => new Promise((res, rej) => {
   const s = JSON.stringify(corpo), q = http.request(e.TRAMA_FROTA_URL, { method: 'POST', headers: { 'x-trama-frota': passe, 'content-type': 'application/json', 'content-length': Buffer.byteLength(s) } }, (r) => { let x = ''; r.on('data', (c) => { x += c; }); r.on('end', () => res({ status: r.statusCode, corpo: x ? JSON.parse(x) : null })); });
   q.on('error', rej);
-  if (partes) void (async () => { q.write(s.slice(0, 1)); await partes(); q.end(s.slice(1)); })().catch(rej); else q.end(s);
+  // aos pedaços: o começo chega ao servidor com o passe ainda valendo, e o resto só depois de `partes`
+  if (partes) void (async () => { q.write(s.slice(0, 1)); await dorme(150); await partes(); q.end(s.slice(1)); })().catch(rej); else q.end(s);
 });
 
 rodar({

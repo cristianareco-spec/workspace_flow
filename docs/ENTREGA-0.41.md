@@ -102,5 +102,6 @@ Prova: `tests/frota-varios-app-0.41.mjs`, `frota-motor-0.41.cjs`, `frota-convers
 | WhatsApp, Slack e Notion com as suas contas | Conversas e Integrações, na barra lateral |
 | Cada agente com a sua assinatura | Frota → Preparar os agentes, e depois uma tarefa pequena com cada um |
 | O instalador no Windows | Só existe depois de publicar a versão |
+| Agente instalado pelo npm, no Windows | Frota → Preparar os agentes: ele aparece na lista, e "Entrar" abre o terminal dele |
 | Os personagens num computador com placa de vídeo | Abrir Novelos e rolar a página |
 | Atualizar um agente de verdade | Quando sair uma versão nova, o cartão aparece na Frota: clicar em "Atualizar" |

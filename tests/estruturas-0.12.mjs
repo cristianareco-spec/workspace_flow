@@ -17,12 +17,12 @@ await page.keyboard.press('n');
 await page.mouse.click(300, 300);
 await page.waitForTimeout(300);
 await page.keyboard.press('Escape');
-await page.mouse.click(320, 320);
-await page.waitForTimeout(300);
-await page.mouse.click(386, 448);
+// menu Criar aqui pelo teclado: o lugar dos grupos na tela muda de uma versão para outra
+await page.keyboard.press('/');
+await page.getByRole('dialog', { name: 'Criar aqui' }).getByRole('combobox').fill('horta urbana');
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${out}/00-menu.png` });
-await page.getByRole('menuitem', { name: 'Horta urbana' }).click();
+await page.getByRole('option', { name: /^Horta urbana/ }).first().click();
 await page.waitForTimeout(600);
 await page.screenshot({ path: `${out}/00-no-quadro.png` });
 await page.getByRole('button', { name: 'Abrir em 3D' }).first().click();

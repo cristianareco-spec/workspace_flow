@@ -217,10 +217,17 @@ function acharPrograma(bin, extras = [], forcar = false) {
   return null;
 }
 
-/** .cmd/.bat do Windows precisa passar pelo cmd.exe; os argumentos são sempre nossos (fixos). */
+/**
+ * .cmd/.bat do Windows (quem instala pelo npm) precisa passar pelo cmd.exe; os argumentos são sempre nossos (fixos).
+ * O cmd.exe não entende \" : sem as opções do terceiro item o Node troca as aspas, e ele responde que '"...codex.cmd"'
+ * não é reconhecido. Quem chama passa as opções adiante. O chcp faz os acentos da resposta chegarem certos.
+ */
 function lancar(file, args) {
-  if (WIN && /\.(cmd|bat)$/i.test(file)) return [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', [`"${file}"`, ...args.map((a) => (/[\s"&|<>^]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a))].join(' ')]];
-  return [file, args];
+  if (!WIN || !/\.(cmd|bat)$/i.test(file)) return [file, args, {}];
+  const linha = [`"${file}"`, ...args.map((a) => (/[\s"&|<>^%]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a))].join(' ');
+  return [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"chcp 65001 >nul & ${linha}"`], { windowsVerbatimArguments: true }];
 }
+/** O mesmo, para o terminal: lá uma lista também teria as aspas trocadas, e um texto só vai como está. */
+const paraTerminal = (file, args) => { const [f, a, o] = lancar(file, args); return [f, o.windowsVerbatimArguments ? a.join(' ') : a]; };
 
-module.exports = { lancar, esquecerFaltas, definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };
+module.exports = { lancar, paraTerminal, esquecerFaltas, definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };

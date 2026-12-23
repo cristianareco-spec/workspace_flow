@@ -28,7 +28,10 @@ export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[
   useEffect(() => () => window.clearTimeout(solta.current), []);
   const camera = useMemo(() => {
     let olhar: Olhar = { em: 'quadro' }, feita: Coberto | null = null, ultimo = '', gesto = -Infinity, navega = false, topo = 0, indo = { v: { x: 0, y: 0, zoom: 1 }, ate: 0, so: false };
+    let antes: { v: Viewport; cob: Coberto; olhar: Olhar; cena: string } | null = null; // onde ela estava quando a conversa abriu
     const acha = (id: string) => agora.current.nos.find((n) => n.id === id), caixaDe = (n: NoPalco) => ({ ...n.position, ...agora.current.tamanho(n) });
+    /** O que a conta do quadro olha: o tamanho dele e o lugar de cada cartão. */
+    const cena = () => JSON.stringify([caixa.current?.clientWidth, caixa.current?.clientHeight, agora.current.nos.map((n) => [n.id, caixaDe(n)])]);
     /** O pedaço do quadro à vista: ao lado da conversa, embaixo dos avisos e acima da barra. `mais`: com o lugar de outro aviso guardado. */
     const vista = (mais = false) => {
       const q = caixa.current!, { esq, dir } = agora.current.cob, avisos = q.closest('.fr-area')?.querySelector<HTMLElement>('.tt-avisos'), barra = q.querySelector<HTMLElement>('.fr-comando');
@@ -48,7 +51,7 @@ export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[
     const onde = () => (performance.now() < indo.ate ? indo.v : rf.getViewport());
     /** `so`: anda sem a pessoa pedir. Até parar, os botões de decisão esperam, e um toque no quadro segura a câmera. */
     const ir = (v: Viewport, ms: number, so = false) => {
-      const duration = agora.current.quieto ? 0 : ms; feita = agora.current.cob; indo = { v, ate: performance.now() + duration, so };
+      const duration = agora.current.quieto ? 0 : ms; feita = agora.current.cob; antes = null; indo = { v, ate: performance.now() + duration, so };
       void rf.setViewport(v, { duration, ...(Math.abs(v.zoom - rf.getZoom()) < 0.001 ? { interpolate: 'linear' } : {}) }); setVez((n) => n + 1);
       if (so) { setAndando(true); window.clearTimeout(solta.current); solta.current = window.setTimeout(() => setAndando(false), duration + 220); }
     };
@@ -104,7 +107,12 @@ export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[
       espaco: () => {
         const c = agora.current.cob; if (!feita || mesmo(feita, c)) return;
         if (navega || escrevendo() || performance.now() - gesto < 300) return; // a pessoa está com o quadro na mão: fica onde ela deixou
-        if (olhar.em === 'quadro' || olhar.em === 'tudo') return quadro(420, false, true);
+        if (olhar.em === 'quadro' || olhar.em === 'tudo') {
+          const era = { v: onde(), cob: feita, olhar, cena: cena() };
+          // fechou e nada mudou no quadro: volta para onde estava, sem refazer a conta
+          if (antes && mesmo(antes.cob, c) && antes.cena === era.cena) { olhar = antes.olhar; return ir(antes.v, 420, true); }
+          quadro(420, false, true); antes = era; return;
+        }
         if (olhar.em === 'cartao' ? levar(olhar.id, true) : olhar.em === 'grupo' && juntar(olhar.quais, true)) return;
         acompanhar((olhar.em === 'livre' && olhar.de) || { v: onde(), cob: feita });
       },
