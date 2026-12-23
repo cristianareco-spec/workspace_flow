@@ -619,7 +619,7 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
-## Frota: agentes em paralelo, com a teia ao vivo (0.41, em preparo)
+## Frota: agentes em paralelo, com a teia ao vivo (0.41.1)
 
 Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub Copilot), que trabalha numa cópia do projeto. O projeto só muda quando a pessoa junta.
 
@@ -643,7 +643,7 @@ Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub
 - Testes do por dentro: `node tests/por-dentro-dados-0.43.cjs`, `por-dentro-leitor-0.43.cjs`, `por-dentro-processo-0.43.cjs`, `por-dentro-vigia-0.43.cjs`, `por-dentro-regras-0.43.mjs`, `por-dentro-planta-0.43.mjs`, `por-dentro-estado-0.43.mjs`, `por-dentro-frota-0.43.mjs`; na tela, `por-dentro-tela-0.43.mjs [caso]`; no app, `npm run build && xvfb-run -a -s "-screen 0 1600x1000x24" node tests/por-dentro-app-0.43.mjs [topo|dentro]`; no app, sem agente, no Linux e no Windows, `node tests/por-dentro-windows-0.43.mjs [pasta]` (roda sozinho no GitHub, em "Testes no Windows").
 - Testes: `node tests/frota-dados-0.41.mjs`, `frota-teia-0.41.mjs`, `frota-dentro-0.41.mjs`, `frota-abertos-0.41.mjs`, `frota-espaco-0.41.mjs`, `frota-pulso-dados-0.41.mjs`, `node tests/frota-motor-0.41.cjs [parte]` e, no app de verdade com agentes de mentira, `xvfb-run -a node tests/frota-app-0.41.mjs`, `frota-workspace-app-0.41.mjs`, `frota-abrir-app-0.41.mjs`, `frota-card-app-0.41.mjs`, `frota-cliques-app-0.41.mjs`, `frota-varios-app-0.41.mjs` (cinco agentes juntos) e `conversa-tarefa-app-0.41.mjs`. Regras: `agentes-frota-0.41.mjs`, `frota-agentes-dados-0.41.cjs`, `frota-guarda-0.41.cjs`, `frota-conversa-motor-0.41.cjs`. No navegador: `frota-tela-0.41.mjs [caso ...]`, `quem-faz-tela-0.41.mjs [caso ...]`, `conversa-tarefa-tela-0.41.mjs [caso ...]`, `frota-conversa-0.41.mjs [caso ...]`, `frota-larguras-0.41.mjs` e `titulos-tela-0.41.mjs`. Prints da Ajuda: `guia-frota-0.41.mjs`.
 
-## Primeira abertura e projeto novo (0.41, em preparo)
+## Primeira abertura e projeto novo (0.41.1)
 
 - **Uma pergunta só** (`src/screens/Boasvindas.tsx`, `src/data/boasvindas.ts`): organizar o trabalho ou criar software com agentes. A primeira segue para os passos de sempre; a segunda abre a preparação.
 - **Preparar os agentes** (`src/screens/Preparo.tsx`, `electron/preparo.cjs`, `programas.cjs`): acha os programas do computador, instala o que falta, abre a entrada na conta e mostra o estado mudando na hora.
@@ -651,20 +651,20 @@ Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub
 - **Ferramentas com logo de verdade** (`src/components/FerramentaIcone.tsx`, `AgenteIcone.tsx`, `Tear.tsx`): cada conexão é um fio do tear. A chave é conferida no serviço antes de aparecer como conectada (`electron/conferir-chave.cjs`).
 - Testes: `boasvindas-dados.mjs`, `preparo-dados-0.41.mjs`, `preparo-0.41.cjs`, `comecar-0.41.cjs`, `projetos-0.41.cjs`, `ferramentas-dados-0.41.mjs`, `chaves-0.41.cjs`; na tela `preparo-tela-0.41.mjs [caso ...]`, `ferramentas-tela-0.41.mjs`, `icones-agentes-0.41.mjs`; no app `preparo-app-0.41.mjs`, `conversas-app-0.41.mjs` e `frente-trabalho-app-0.41.mjs`.
 
-## tramapify. dev, o plano de desenvolvimento (0.41, em preparo)
+## tramapify. dev, o plano de desenvolvimento (0.41.1)
 
 - Tudo que é de desenvolvimento fica num plano próprio, com área separada no menu e a logo animada na abertura (`src/components/LogoDev.tsx`, `src/components/plano/PlanoDev.tsx`). O preço da tela é um exemplo.
 - A lista do plano sai de `src/data/planoDev.ts`: o que está pronto precisa ter um tópico na Ajuda, e o que ainda não existe aparece em "Em construção".
 - **Nada trava enquanto a cobrança não existe** (`COBRANCA_LIGADA` em `src/data/pagamento.ts`). O bloqueio do app é só visual: quem confirma um pagamento é um servidor.
 - Testes: `planos-dados-0.41.mjs`; com o servidor de desenvolvimento, `planos-tela-0.41.mjs [sem|padrao|semente]` e `plano-dev-tela-0.41.mjs [livre|trama|assinar|calma]`. Prints: `guia-dev-0.41.mjs`.
 
-## Criar aqui e jeitos de trabalhar (0.41, em preparo)
+## Criar aqui e jeitos de trabalhar (0.41.1)
 
 - **Menu Criar aqui** (`src/data/criar.ts`, `src/screens/canvas/MenuCriar.tsx`, `MiniCard.tsx`): cada opção mostra o retrato do card, a busca entende outras palavras ("zap", "kanban") e o contorno aponta onde o card vai nascer. Botão Criar ou tecla `/`.
 - **Jeitos de trabalhar** (`src/data/jeitos.ts`, `src/components/Jeitos.tsx`, em Ajuda): onze estratégias, cinco para organizar o trabalho e seis para criar software. Cada passo tem o botão que abre a tela, e os passos feitos se marcam sozinhos. A IA lê o mesmo conteúdo com `dicas_de_uso`.
 - Testes: `criar-dados-0.41.mjs`, `criar-tela-0.41.mjs`, `cabecalho-espaco-0.41.mjs`, `conversas-largura-0.41.mjs`, `jeitos-dados-0.41.mjs`, `jeitos-tela-0.41.mjs`, `jeitos-app-0.41.mjs`. Prints: `guia-criar-0.41.mjs`.
 
-## Planos com o guarda e a mesma pelúcia em todos os novelos (0.41, em preparo)
+## Planos com o guarda e a mesma pelúcia em todos os novelos (0.41.1)
 
 - **Os planos já existem no código, com a cobrança desligada**: hoje nada fica trancado para ninguém e nenhuma trava aparece. Para ligar, veja `docs/PLANOS.md`.
 - **O bloqueio é o guarda do kit**: um novelo de pelúcia abraçado num cadeado. Ele aparece só em plano e cobrança, um por tela.
@@ -695,7 +695,7 @@ Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub
   - Testes: `node tests/mutirao-{registro,dados,motor,receitas,rituais,guardar,assinatura}-0.42.mjs`, `VITE_URL=http://localhost:5174 node tests/mutirao-app-0.42.mjs [pasta]`, `... tests/mutirao-rituais-app-0.42.mjs`, `... tests/mutirao-tela-0.42.mjs [pasta de fotos]`, `... tests/mutirao-plano-0.42.mjs` (mudar o plano, clique duplo, gasto no máximo), `... tests/mutirao-avisos-0.42.mjs` (a fila de avisos) e `... xvfb-run -a node tests/mutirao-electron-0.42.mjs`; as regras da tela em `node tests/tear-dados-0.42.mjs`. A IA é simulada: nenhum gasta a sua.
 - Testes: `node tests/planos-dados-0.41.mjs`, `node tests/pelucia-0.41.mjs`, `node tests/cobranca-0.41.mjs`, `node tests/janela-estreita-0.41.mjs`, `node tests/plano-tela-0.41.mjs [pasta]` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.
 
-## Arrumação do beta: barra do quadro, comentários, Novelos e Pessoas (0.40.1, em preparo)
+## Arrumação do beta: barra do quadro, comentários, Novelos e Pessoas (0.41.1)
 
 - **Barra do quadro em três colunas**: Mapa, Cronograma, Trilha e Rede ficam no centro quando cabem e andam para a esquerda quando a direita precisa. Nada fica por cima de outra coisa. Em janela estreita, as abas e os botões Comentários e Apresentar ficam só com o ícone.
 - **Comentários de uma tela** começam abaixo dos botões da janela do Windows (uma regra antiga ganhava da correção da 0.39).

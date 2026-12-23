@@ -225,7 +225,15 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
-## 0.41 — Frota (em preparo)
+## 0.42 — Editor de telas (em construção)
+
+Mexer na interface com a mão, vendo o código mudar ao lado, e salvar sem a IA no meio.
+
+- [ ] Parte 1, mexer e salvar: clicar num elemento da tela real, esticar, mudar espaço, cor e texto. O trama acha a linha do código, mostra a mudança ao lado e grava só ela.
+- [ ] Parte 2, telas sozinhas: ao importar um projeto, cada tela vira um cartão clicável no workspace.
+- [ ] Parte 3, montar e achar erros: colocar peças, arrastar para mudar a ordem, e consertar texto em cima de texto, texto cortado, pouco contraste e espaço desigual.
+
+## 0.41 — Frota (sai na 0.41.1)
 
 Feito:
 - Agentes em paralelo (Claude Code, Codex, Cursor, Antigravity e GitHub Copilot), cada um numa cópia do projeto, com quadro ao vivo, permissão por comando e junção só com a aprovação da pessoa.
@@ -268,7 +276,7 @@ Próximas fases da Frota:
 - [ ] Fase 4, o nosso a mais: aprovar vendo a tela antes e depois.
 - [ ] Depois: acompanhar pelo celular e rodar na nuvem.
 
-## 0.41 — Planos com o guarda, pelúcia nova e mutirão (em preparo)
+## 0.41 — Planos com o guarda, pelúcia nova e mutirão (sai na 0.41.1)
 
 Feito:
 - Kit de planos aplicado nos lugares do mapa, com a cobrança desligada (`docs/PLANOS.md`).
@@ -309,7 +317,7 @@ Falta (decisões do dono):
 - Login e Rede da empresa: com ou sem trava.
 - Servidor da empresa (sincronização da equipe).
 
-## 0.40.1 — Arrumação do beta (em preparo)
+## 0.40.1 — Arrumação do beta (sai na 0.41.1)
 
 Feito:
 - Barra do quadro sem nada sobreposto; comentários abaixo dos botões da janela.
