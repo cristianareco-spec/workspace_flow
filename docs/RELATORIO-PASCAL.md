@@ -49,12 +49,13 @@ Ramo `claude/serene-edison-kssk7f`. Nada foi publicado nem juntado.
 
 ## O que só o trama tem
 
-- **Custo de cada peça, na hora.** São 96 itens de material e mão de obra em 12 etapas. O total muda enquanto a parede é esticada, antes de soltar.
+- **Custo de cada peça, na hora.** São 99 itens de material e mão de obra em 12 etapas. O total muda enquanto a parede é esticada, antes de soltar.
 - **O preço no catálogo é o preço nesta casa.** O cartão mostra quanto o total muda de verdade: um quarto que divide parede com o vizinho custa menos.
 - **Cômodo como peça.** Dez cômodos prontos entram com porta, janela e móveis, encostam na casa e podem ser levados, girados e copiados.
 - **Mapa de custo** na planta, custo por cômodo e comparação do preço por m² com o SINAPI e o CUB.
 - **Seus preços.** Troque um a um ou pela tabela, com região, padrão, margem e moeda.
-- **Com o dedo também.** Em tela de toque, os botões e campos crescem, dois dedos dão zoom e a parede estica igual. Funciona sem internet.
+- **Com o dedo também.** No celular, de pé ou deitado, e no tablet: os botões e campos crescem, dois dedos dão zoom e puxar perto da parede já estica. Funciona sem internet.
+- **O 3D mostra o que a conta cobra.** Cumeeira, empena e mureta da laje têm a mesma medida nos dois, e um teste compara.
 - **Quem só lê o quadro vê tudo.** Planta, 3D e custo aparecem; os botões que mudam a casa somem.
 
 ## O que ficou de fora

@@ -230,10 +230,13 @@ Falta testar em uso real:
 Feito:
 - Desenho livre da casa: esticar paredes e cantos, cômodos com medida digitada, portas, janelas, escadas, pilares, telhados e móveis arrastados do catálogo com preço.
 - Cômodo como peça: dez prontos no catálogo, com o preço real nesta casa; levar, girar, copiar, medir e apagar o cômodo inteiro.
-- Regras de projeto nas portas e na escada: por onde se entra em cada cômodo, para que lado a porta abre, espaço para começar e chegar, caminho livre entre as portas, janela onde a pessoa fica. O que foge disso aparece em "Falta conferir".
+- Regras de projeto nas portas e na escada: por onde se entra em cada cômodo, para que lado a porta abre, espaço para começar e chegar, caminho livre entre as portas, janela onde a pessoa fica, porta livre de móveis. O que foge disso aparece em "Falta conferir".
 - Custo ao vivo por peça, por etapa e por cômodo, com material e mão de obra; preços trocáveis na tela ou por planilha; comparação com CUB e SINAPI.
 - Telhado, pilares e vigas acompanham as paredes. A viga cresce com o vão, e a sala aberta e a entrada da garagem ficam sem pilar no meio até 6 m.
-- Tela de toque: botões e campos do tamanho do dedo, no celular e no tablet; dois dedos dão zoom.
+- Tela de toque: botões e campos do tamanho do dedo, no celular (de pé e deitado) e no tablet; dois dedos dão zoom, e puxar perto da parede já estica.
+- Teclado e leitor de tela: o foco segue a peça escolhida e cada mudança de valor é dita uma vez.
+- 3D igual à conta: cumeeira, empena e mureta aparecem só onde o orçamento cobra. A casa inteira cabe na tela em qualquer aparelho.
+- Nada se perde: a última mudança é guardada ao fechar, e o app avisa quando o navegador não consegue gravar.
 - 3D da casa em camadas, lado a lado com a planta. Card no quadro, 2 modelos na galeria, planta do quadro vira projeto, IA cria e muda a casa.
 
 Falta testar em uso real:
@@ -250,6 +253,7 @@ Depois:
 - [ ] IA mexendo numa parede ou porta de cada vez, sem reenviar os cômodos.
 - [ ] Mais de um cenário da mesma casa, lado a lado, para comparar custo.
 - [ ] Preços por fornecedor e por cidade.
+- [ ] Avisar quando o mesmo espaço está aberto em duas abas: a última a gravar vence. Vale para o app todo.
 
 ## 0.40 — Leve (publicada)
 
