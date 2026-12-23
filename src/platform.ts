@@ -339,7 +339,7 @@ export interface TarefaFrota {
   /** Onde estava antes do pedido de permissão. */
   antes?: 'trabalhando' | 'conferindo';
   desde: number; ultimoSinal?: number; fazendo?: string; turnos: number;
-  permissao?: { id: string; ferramenta: string; oque: string; texto: string; motivo: string; perigo: string; sempre: boolean; em: number; /** Grande demais para mostrar inteiro: só dá para negar. */ cortado?: boolean };
+  permissao?: { id: string; ferramenta: string; oque: string; texto: string; motivo: string; perigo: string; sempre: boolean; em: number; /** Grande demais para mostrar inteiro: só dá para negar. */ cortado?: boolean; /** Já estava liberado, e este arquivo mudou depois: por isso pergunta de novo. */ mudou?: string };
   pergunta?: string; confianca?: boolean; falha?: string; resposta?: string;
   /** O que o programa mostra no terminal antes de começar: pede a conta, as ferramentas do projeto, ou é a primeira vez dele. */
   naTela?: 'conta' | 'ferramentas' | 'comeco';

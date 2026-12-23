@@ -48,7 +48,8 @@
 .fr-perm .fr-mais-texto { align-self: stretch; justify-content: flex-start; gap: 6px; height: auto; min-height: 26px; padding: 4px 6px; margin: 0 -6px; white-space: normal; text-align: left; line-height: 1.35; }
 .fr-perm .fr-mais-texto svg { flex: none; }
 .fr-perm .fr-risco { display: flex; gap: 6px; font-weight: 500; color: var(--crit); }
-.fr-risco svg { flex: none; margin-top: 1px; }
+.fr-perm .fr-mudou { display: flex; gap: 6px; color: var(--text); overflow-wrap: anywhere; } .fr-mudou svg { color: var(--warn); }
+.fr-risco svg, .fr-mudou svg { flex: none; margin-top: 1px; }
 
 .fr-painel { --cabe: min(100vw - 80px, 100vw - var(--cob-e, 0px) - var(--cob-d, 0px)); position: fixed; top: 0; right: var(--cob-d, 0px); bottom: 0; z-index: 60; --largo: 560px; width: min(var(--largo), var(--cabe)); display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--e3); outline: none; transition: width .22s var(--ease), right .32s var(--ease); }
 .fr-painel:has(.fr-term) { --largo: 860px; }

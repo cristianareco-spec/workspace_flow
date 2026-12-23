@@ -47,6 +47,7 @@ function Pedido({ t, p }: { t: TarefaFrota; p: NonNullable<TarefaFrota['permissa
       {!lido && <button className="btn sm g fr-mais-texto" onClick={() => caixa.current?.scrollBy({ top: 110, behavior: 'smooth' })}><Icon name="chev-d" size={12} />Tem mais texto. Leia até o fim para permitir.</button>}
       {p.motivo && <p>{p.motivo}</p>}
       {p.perigo && <p className="fr-risco"><Icon name="alert" size={14} />{p.perigo}</p>}
+      {p.mudou && <p className="fr-mudou"><Icon name="reload" size={14} /><span>Você já liberou este comando, mas <b>{p.mudou}</b> mudou depois. Confira de novo.</span></p>}
       {p.cortado && <p className="fr-risco"><Icon name="alert" size={14} />Este pedido é grande demais para mostrar inteiro. Negue e peça para o agente dividir.</p>}
       <div className="fr-botoes">
         <button className={`btn sm${p.perigo ? '' : ' p'}`} disabled={trava || p.cortado || !lido} onClick={ir('sim')}>Permitir</button>

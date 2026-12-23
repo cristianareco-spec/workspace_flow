@@ -47,6 +47,8 @@ const casos = {
       await p.getByRole('tab', { name: 'Resumo' }).click(); const lista = p.locator('.fr-painel .fr-sem'); await lista.waitFor(); await foto(p, `sem-${w}-${tema}`); await lista.getByRole('button', { name: 'Voltar a perguntar antes de npm run lint' }).click(); await lista.waitFor({ state: 'detached' }); igual(await t.chamadas('tirarLiberado'), [['/p/loja', 'npm run lint']], `${w}: dá para tirar`);
       erros.push(...t.erros); await t.fecha();
     }
+    // já estava liberado e o arquivo mudou: o pedido volta e diz qual
+    { const t = await abrirTela(nav, { montar: (F) => { F.lista = [F.tarefa('a', { titulo: 'Testes', atividade: 'permissao', permissao: { ...F.pedido('p1', 'npm test'), mudou: 'pacotes/api/package.json' } })]; }, w: 1024, h: 640, cfg: {} }), { p } = t, linha = p.locator('.fr-cartao .fr-mudou'); await linha.waitFor(); await espera(900); igual(await linha.innerText(), 'Você já liberou este comando, mas pacotes/api/package.json mudou depois. Confira de novo.', 'diz o que mudou'); ok(await p.locator('.fr-cartao .fr-perm').evaluate((e) => e.scrollWidth <= e.clientWidth), 'e cabe no card'); await foto(p, 'mudou'); erros.push(...t.erros); await t.fecha(); }
     // na hora de criar, a pessoa vê o que aquele projeto já deixa
     const t = await abrirTela(nav, { montar: comPedido, cfg: {} }), { p } = t; await p.getByRole('button', { name: 'Nova tarefa' }).first().click(); await p.locator('.fr-nova').waitFor(); await espera(600); ok(await p.locator('.fr-nova .fr-sem code').innerText() === 'npm run lint', 'Nova tarefa mostra a lista do projeto'); await foto(p, 'nova'); erros.push(...t.erros); await t.fecha();
   },

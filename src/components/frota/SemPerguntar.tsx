@@ -17,7 +17,7 @@ export function SemPerguntar({ raiz, marca }: { raiz: string; marca?: unknown })
   if (!l.length) return null;
   const tirar = (cmd: string) => desktop?.frota?.tirarLiberado(raiz, cmd).then(setL, (e) => notifyErro(fraseDoErro(e, 'tirar da lista')));
   return (
-    <section className="fr-sem"><Titulo tom="atencao" icone="unlock" dica="Se o package.json mudar, ele pergunta de novo.">Este projeto roda sem perguntar</Titulo>
+    <section className="fr-sem"><Titulo tom="atencao" icone="unlock" dica="Se o package.json ou o Makefile mudar, ele pergunta de novo.">Este projeto roda sem perguntar</Titulo>
       <ul>{l.map((cmd) => <li key={cmd}><code>{cmd}</code><button type="button" onClick={() => void tirar(cmd)} title="Voltar a perguntar" aria-label={`Voltar a perguntar antes de ${cmd}`}><Icon name="x" size={12} /></button></li>)}</ul>
     </section>
   );

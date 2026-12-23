@@ -74,7 +74,7 @@ function comandosDe(c, win) {
   fecha();
   return l.filter((x) => x.length);
 }
-const OLHA = new Set(['ls', 'pwd', 'cat', 'head', 'tail', 'wc', 'grep', 'egrep', 'fgrep', 'stat', 'date', 'which', 'echo', 'printf', 'true', 'cut', 'nl', 'tr', 'du', 'diff', 'cmp', 'comm', 'basename', 'dirname', 'realpath', 'readlink', 'test']);
+const OLHA = new Set(['ls', 'pwd', 'cat', 'head', 'tail', 'wc', 'grep', 'egrep', 'fgrep', 'stat', 'date', 'which', 'echo', 'true', 'cut', 'nl', 'tr', 'du', 'diff', 'cmp', 'comm', 'basename', 'dirname', 'realpath', 'readlink']);
 const OLHA_WIN = new Set(['dir', 'where', 'type', 'get-childitem', 'get-content', 'get-location', 'get-item', 'get-command', 'select-string', 'select-object', 'measure-object', 'sort-object', 'format-table', 'format-list', 'out-string', 'test-path', 'resolve-path', 'gci', 'gc', 'sls']);
 const VERSAO = new Set(['node', 'npm', 'git', 'python', 'python3']); // yarn, pnpm e cargo rodam um arquivo do projeto antes de dizer a versão
 const GIT_OLHA = new Set(['status', 'diff', 'log', 'show', 'blame', 'ls-files', 'rev-parse', 'shortlog', 'describe', 'grep']);
@@ -83,7 +83,7 @@ function gitOlha(a) {
   let i = 0; const onde = [];
   for (;;) { if (a[i] === '--no-pager') i++; else if (a[i] === '-C' && a[i + 1]) { onde.push(a[i + 1]); i += 2; } else break; }
   const [sub, ...r] = a.slice(i), tudo = r.join(' ');
-  const sim = GIT_OLHA.has(sub) ? !r.some((x) => /^--(?:ou|ext|op)|^-O/.test(x))
+  const sim = GIT_OLHA.has(sub) ? !r.some((x) => /^--(?:ou|ext|op)|^-\w*O/.test(x))
     : (sub === 'remote' && /^(?:-v)?$/.test(tudo)) || (sub === 'stash' && tudo === 'list') || (sub === 'branch' && /^(?:(?:-a|-r|-v|-vv|--list|--all|--show-current)(?: |$))*$/.test(tudo));
   return sim ? onde : null;
 }
@@ -92,7 +92,10 @@ function comandoOlha([cmd, ...a], win) {
   const n = win ? cmd.toLowerCase() : cmd, tem = (re) => a.some((x) => re.test(x));
   if (a.length === 1 && (a[0] === '--version' || (n !== 'git' && /^-[vV]$/.test(a[0]))) && VERSAO.has(n)) return true;
   if (n === 'cd') return a.length === 1 && !/^[-+]|^$/.test(a[0]) && !temCuringa(a[0]); // sozinho, vai para a pasta da pessoa
-  if (n === 'date') return !tem(/^-\w*s|^--s/);
+  if (n === 'date') return !tem(/^-\w*s|^--s/) && !a.some(temCuringa);
+  // estes dois fazem conta com o que recebem, e uma conta pode chamar um comando: test -v 'x[$(rm -rf .)]'
+  if (n === 'test') return a.length === 2 && /^-[defhLnrswxz]$/.test(a[0]) && !temCuringa(a[1]);
+  if (n === 'printf') return a.length > 0 && !a[0].startsWith('-') && !a.some((x) => temCuringa(x) || /[$`]/.test(x));
   if (OLHA.has(n) || (win && OLHA_WIN.has(n))) return true;
   if (n === 'command') return a.length === 2 && a[0] === '-v';
   // nestes, um arquivo com nome de opção ("-delete") viraria opção de verdade no lugar do "*"
@@ -157,11 +160,20 @@ function soLe(comando, x) {
 const TERMINAL = /^(?:Bash|PowerShell)$/, EDITA = /^(?:Edit|MultiEdit|Write|NotebookEdit)$/;
 /** 'livre' = segue sem perguntar · 'quadro' = espera a pessoa. `x.pasta` é a pasta em que o agente trabalha. */
 function quemDecide(ferramenta, input, x, cwd = '') {
-  if (TERMINAL.test(ferramenta)) return relDentro(cwd || '.', x.pasta) !== null && soLe(input?.command, { ...x, cwd: path.resolve(x.pasta, cwd || '.') }) ? 'livre' : 'quadro';
-  if (EDITA.test(ferramenta)) { const r = relDentro(input?.file_path, x.pasta); return r !== null && !guardado(r) ? 'livre' : 'quadro'; }
-  if (ferramenta === 'Read') return relDentro(input?.file_path, x.pasta) !== null || lePasta(input?.file_path, x) ? 'livre' : 'quadro';
-  if (/^(?:Grep|Glob|LS)$/.test(ferramenta)) { const onde = input?.path ?? input?.file_path; return !onde || relDentro(onde, x.pasta) !== null || lePasta(onde, x) ? 'livre' : 'quadro'; }
+  const base = path.resolve(x.pasta, semUri(cwd || '.')), le = (p) => relDentro(p, x.pasta, base) !== null || lePasta(p, x);
+  if (TERMINAL.test(ferramenta)) return relDentro(cwd || '.', x.pasta) !== null && soLe(input?.command, { ...x, cwd: base }) ? 'livre' : 'quadro';
+  if (EDITA.test(ferramenta)) return R.arquivosDe(input).every((f) => { const r = relDentro(f, x.pasta, base); return r !== null && !guardado(r); }) ? 'livre' : 'quadro';
+  if (ferramenta === 'Read') return le(input?.file_path) ? 'livre' : 'quadro';
+  if (/^(?:Grep|Glob|LS)$/.test(ferramenta)) return lugares(ferramenta, input).every((p) => p !== null && le(p)) ? 'livre' : 'quadro';
   return /^(?:Agent|Task|TodoWrite|WebSearch|ListMcpResources)$/.test(ferramenta) ? 'livre' : 'quadro';
+}
+/** Onde uma procura vai olhar. No Glob, o próprio padrão pode apontar para fora ("/home/ana/**", "{src,/home}/*"). null = não dá para saber. */
+function lugares(ferramenta, i) {
+  const l = [i?.path, i?.file_path, i?.target_directory, i?.directory, ...(Array.isArray(i?.paths) ? i.paths : [])].filter((p) => p !== undefined && p !== null && p !== '');
+  const p = ferramenta === 'Glob' ? String(i?.pattern ?? i?.glob_pattern ?? '').replace(/\\/g, '/') : '';
+  if (/(?:^|[/{,(|])\.\.(?=[/},)|]|$)|[{,(|]\s*(?:[/~]|[a-z]:)/i.test(p)) return [null];
+  const partes = p.split('/'), k = partes.findIndex((x) => /[*?[{(!]/.test(x)), fixo = (k < 0 ? partes : partes.slice(0, k)).join('/');
+  return [...l, ...(fixo ? [fixo] : p.startsWith('/') ? ['/'] : [])];
 }
 /** Fora da cópia, o agente ainda lê o que é dele: a pasta desta tarefa e as habilidades da pessoa. */
 function lePasta(arquivo, { fora, casa, pasta }) {
@@ -226,6 +238,21 @@ const chamaCursor = (win) => (win ? '& $env:TRAMA_SINAL' : '"$TRAMA_SINAL"');
 /** Estes três avisos o Cursor só entrega por um arquivo do projeto. Ele fica na cópia, escondido do Git. */
 const GANCHOS_CURSOR = (win) => { const h = [{ command: chamaCursor(win), timeout: 15 }]; return json({ version: 1, hooks: { beforeSubmitPrompt: h, afterAgentResponse: h, stop: h } }); };
 const ESCONDE = 'hooks.json\n.gitignore\n';
+/**
+ * Um arquivo de `naCopia` que já era do projeto, sem o que o trama pôs nele: é essa parte que aparece na lista e vai na
+ * junção. Igual ao do projeto, volta com o texto dele. null = não dá para separar as duas coisas.
+ */
+function semNossos(arquivo, texto, original) {
+  if (texto === original) return original;
+  if (arquivo.endsWith('.gitignore')) { const s = texto.endsWith(ESCONDE) ? texto.slice(0, -ESCONDE.length) : texto; return s.trimEnd() === original.trimEnd() ? original : s; }
+  try {
+    const de = JSON.parse(original), j = JSON.parse(texto), nosso = (x) => String(x?.command).includes('TRAMA_SINAL');
+    for (const [ev, l] of Object.entries(j.hooks ?? {})) if (Array.isArray(l) && l.some(nosso)) { j.hooks[ev] = l.filter((x) => !nosso(x)); if (!j.hooks[ev].length && !de.hooks?.[ev]) delete j.hooks[ev]; }
+    if (!('version' in de) && j.version === 1) delete j.version;
+    if (!('hooks' in de) && !Object.keys(j.hooks ?? {}).length) delete j.hooks;
+    return JSON.stringify(j) === JSON.stringify(de) ? original : JSON.stringify(j, null, /^[ \t]+(?=")/m.exec(original)?.[0] ?? 2) + '\n';
+  } catch { return null; }
+}
 /** Nome e dados da ferramenta do Cursor na língua do motor. */
 function ferramentaCursor(nome, i = {}, win) {
   const arq = i.file_path ?? i.path ?? i.target_file ?? i.target_notebook;
@@ -479,12 +506,15 @@ const copilot = {
   semEnv: ['COPILOT_ALLOW_ALL', 'COPILOT_ASSISTED_APPROVAL'],
   /** A pasta de confiança aparece toda vez, e não há opção para ela. Sem ordens do projeto, o trama confirma. */
   confirmaPasta: true,
-  /** Uma pasta só para todas as tarefas: o que muda (o passe) vai no ambiente e não fica em arquivo. */
-  preparar({ comum, pasta, url }) {
+  /** O projeto pode desligar os avisos dele: sem eles, esta tarefa não abre com o Copilot. */
+  conferir(pasta) {
     for (const f of ['.github/copilot/settings.json', '.github/copilot/settings.local.json', '.claude/settings.json', '.claude/settings.local.json']) {
       let s = ''; try { s = fs.readFileSync(path.join(pasta, f), 'utf8'); } catch { /* não tem */ }
       if (/"disableAllHooks"\s*:\s*true/.test(s)) throw new Error(`Este projeto desliga os avisos do Copilot (em ${f}). Sem eles o trama não acompanha nem segura os comandos. Escolha outro agente.`);
     }
+  },
+  /** Uma pasta só para todas as tarefas: o que muda (o passe) vai no ambiente e não fica em arquivo. */
+  preparar({ comum, url }) {
     const g = (timeoutSec) => [{ type: 'http', url, headers: { 'x-trama-frota': '${TRAMA_FROTA_PASSE}' }, allowedEnvVars: ['TRAMA_FROTA_PASSE'], timeoutSec }];
     gravar(path.join(comum, 'plugin.json'), json({ name: 'trama-frota', version: '1.0.0', description: 'Avisa a Frota do trama o que este agente está fazendo.' }));
     gravar(path.join(comum, 'hooks.json'), json({ version: 1, hooks: { SessionStart: g(10), UserPromptSubmit: g(10), PreToolUse: g(10), PostToolUse: g(10), PostToolUseFailure: g(10), PermissionRequest: g(R.ESPERA_PERMISSAO), Notification: g(10), Stop: g(10), SessionEnd: g(10) } }));
@@ -542,4 +572,4 @@ const copilot = {
 /** Os agentes que a Frota sabe usar, na ordem em que aparecem. */
 const AGENTES = { claude, codex, cursor, antigravity, copilot };
 
-module.exports = { AGENTES, relDentro, guardado, soLe, gitDaCopia, quemDecide, trazOrdens, GANCHOS_CURSOR, pluginAgy, ESCONDE, erroDe };
+module.exports = { AGENTES, semNossos, relDentro, guardado, soLe, gitDaCopia, quemDecide, trazOrdens, GANCHOS_CURSOR, pluginAgy, ESCONDE, erroDe };

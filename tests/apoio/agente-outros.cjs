@@ -6,7 +6,7 @@ const a = process.argv.slice(2), QUEM = process.env.TRAMA_FROTA_AGENTE, de = (o)
 const anota = (o) => fs.appendFileSync(e.LOG_AGENTE || require('node:os').devNull, JSON.stringify(o) + '\n');
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms)), le = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 anota({ args: a, cwd, quem: QUEM, env: Object.fromEntries(Object.entries(e).filter(([k]) => /^(?:CURSOR|AGY|COPILOT)_/.test(k))) });
-const sid = QUEM === 'cursor' ? (a.includes('--resume') ? de('--resume') : de('--new-session-id')) : QUEM === 'copilot' ? de('--session-id') : a.includes('--conversation') ? de('--conversation') : 'c0a80101-1111-4222-8333-444455556666';
+const sid = QUEM === 'cursor' ? (a.includes('--resume') ? de('--resume') : de('--new-session-id')) : QUEM === 'copilot' ? de('--session-id') : a.includes('--conversation') ? de('--conversation') : require('node:crypto').randomUUID(); // cada conversa tem o seu número, como no de verdade
 const pedido = QUEM === 'cursor' ? (/^-/.test(a.at(-1)) || a.at(-1) === sid ? '' : a.at(-1)) : a.includes('-i') ? de('-i') : '';
 const titulo = (t) => process.stdout.write(`\x1b]0;Teste - ${t}\x07`), osc = (s, msg) => process.stdout.write(`\x1b]7501;state=${s}:app=antigravity${msg ? `:msg=${Buffer.from(msg).toString('base64')}` : ''}\x07`);
 

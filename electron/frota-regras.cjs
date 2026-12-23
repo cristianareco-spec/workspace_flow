@@ -72,7 +72,8 @@ function configClaude(url, token) {
 }
 
 /* ---------- o que o agente está fazendo ---------- */
-const RODAR = /^(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:t|test|tests|lint|build|check|typecheck|type-check|tsc|e2e|verify|validate|format:check|ci:check)(?:[:\w-]*)?(?:\s|$)/i;
+const CONFERE = 'tests?|testes?|testar|lint|build|check|conferir|verificar|typecheck|type-check|tsc|e2e|verify|validate|format:check|ci:check';
+const RODAR = new RegExp(`^(?:(?:npm|pnpm)\\s+t|(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?(?:${CONFERE})(?:[:-][\\w:-]*)?)(?:\\s|$)`, 'i');
 const DIRETO = /^(?:npx\s+(?:--?\S+\s+)*|pnpm\s+(?:exec|dlx)\s+|yarn\s+|bunx\s+)?(?:vitest|jest|mocha|ava|playwright\s+test|cypress\s+run|tsc|eslint|oxlint|biome\s+(?:check|lint)|prettier\s+--check|pytest|ruff\s+check|mypy|phpunit|rspec)(?:\s|$)/i;
 const OUTROS = /^(?:go\s+(?:test|vet|build)|cargo\s+(?:test|check|clippy|build)|python3?\s+-m\s+(?:pytest|unittest|mypy)|dotnet\s+(?:test|build)|mvn\s+(?:test|verify)|(?:\.\/)?gradlew?\s+(?:test|check|build)|flutter\s+(?:test|analyze)|make\s+(?:test|lint|check|build)|node\s+--test)(?:\s|$)/i;
 /** O comando confere o trabalho (testes, build, checagem)? Vale em qualquer parte de uma linha com && ou ;. */
@@ -93,8 +94,25 @@ const PERIGOS = [
 ];
 /** Em palavras simples, o risco do comando. Vazio = nada fora do comum foi reconhecido (não é garantia). */
 const perigoDe = (cmd) => { const s = String(cmd ?? '').slice(0, MAX_TEXTO); return (PERIGOS.find(([re]) => re.test(s)) || [, ''])[1]; };
-/** "Permitir sempre nesta tarefa" só para conferências (testes, build), num comando simples e sem perigo conhecido. */
-const podeSempre = (ferramenta, input) => TERMINAL.test(ferramenta) && ehConferencia(input?.command) && typeof input?.command === 'string' && input.command.length <= 200 && !/[;&|<>`$(){}\n\\]/.test(input.command) && !perigoDe(input.command);
+/**
+ * "Sempre" só vale para uma conferência simples, escrita do jeito simples: o programa, o nome exato e, depois dele, só
+ * caminhos daqui de dentro e opções que não trocam de pasta, de configuração nem de programa. O resto pergunta toda vez:
+ * "build:publish" publica, "npm test --prefix ../outro" sai da cópia e "make test deploy" faz as duas coisas.
+ */
+const PARTE = 'unit|units|unidade|unitarios|integration|integracao|e2e|ci|types?|ts|js|css|html|styles|web|api|app|ui|server|client|all|todos|coverage|cov|quick|fast|smoke|node|browser|src|code';
+const SIMPLES = new RegExp(`^(?:${[
+  `(?:npm|pnpm) t|(?:npm|pnpm|yarn|bun) (?:run )?(?:${CONFERE})(?::(?:${PARTE}))?`,
+  '(?:(?:npx|bunx)(?: --no-install| --no)? |pnpm exec |yarn )?(?:vitest(?: run)?|jest|mocha|ava|playwright test|cypress run|tsc(?: (?:-p|--project) \\w[\\w./-]*)?|eslint|oxlint|biome (?:check|lint)|prettier --check|pytest|ruff check|mypy|phpunit|rspec)',
+  'go (?:test|vet|build)|cargo (?:test|check|clippy|build)|python3? -m (?:pytest|unittest|mypy)|dotnet (?:test|build)|flutter (?:test|analyze)|node --test',
+].join('|')})(?= |$)`);
+/** Nestes, a palavra seguinte é mais uma coisa a fazer, e não um arquivo para conferir. */
+const SO_ISSO = /^(?:make (?:test|lint|check|build)|mvn (?:test|verify)|(?:\.\/)?gradlew? (?:test|check|build))(?= |$)/;
+const OPCAO = /^(?:--|-[bqsvx]|-vv|--(?:run|ci|silent|verbose|quiet|coverage|bail|fix|strict|noEmit|runInBand|if-present|passWithNoTests|release|no-(?:watch|cache|color|emit)|watch(?:All)?=false|max-warnings=\d+|reporter=\w+))$/;
+function conferenciaSimples(c) {
+  const so = SO_ISSO.exec(c), m = so ?? SIMPLES.exec(c); if (!m) return false;
+  return c.slice(m[0].length).split(' ').slice(1).every((x) => OPCAO.test(x) || (!so && /^[\w@.][\w@./-]*$/.test(x) && !/(?:^|\/)\.\.(?:\/|$)/.test(x)));
+}
+const podeSempre = (ferramenta, input) => TERMINAL.test(ferramenta) && typeof input?.command === 'string' && input.command.length <= 200 && conferenciaSimples(input.command) && !perigoDe(input.command);
 
 /** Arquivos que guardam chaves ou senhas: nunca entram num commit feito pelo trama (mesma lista do Workspace). */
 const SEGREDO = /(^|\/)(\.env(\.(?!example$|sample$|template$)[\w.-]+)?|[^/]*\.pem|[^/]*\.key|id_rsa|id_ed25519|credentials\.json|[^/]*\.p12|[^/]*\.pfx)$/i;
@@ -103,6 +121,8 @@ const SEGREDO = /(^|\/)(\.env(\.(?!example$|sample$|template$)[\w.-]+)?|[^/]*\.p
 const REFAZ_PASTA = /(?:^|\/)(?:node_modules|bower_components|vendor|Pods|\.trama(?:-[a-f0-9]{8})?|dist|build|out|target|coverage|test-results|playwright-report|storybook-static|\.(?:next|nuxt|output|svelte-kit|astro|angular|turbo|cache|parcel-cache|vite|vercel|netlify|wrangler|expo|nyc_output|gradle|dart_tool|idea|vscode|pytest_cache|mypy_cache|ruff_cache|tox|venv)|venv|__pycache__|[^/]+\.egg-info)(?:\/|$)/i;
 const REFAZ_ARQUIVO = /(?:^|\/)(?:[^/]+\.(?:log|tsbuildinfo|pyc)|\.eslintcache|\.stylelintcache|\.coverage|\.DS_Store|Thumbs\.db|desktop\.ini|next-env\.d\.ts)$/i;
 const seRefaz = (f) => REFAZ_PASTA.test(f) || REFAZ_ARQUIVO.test(f);
+/** Destas pastas, as que também servem para guardar um resultado pedido. As outras são só de programas. */
+const podeSerResultado = (f) => /(?:^|\/)(?:out|output|build|dist|vendor|target)\/$/i.test(f);
 
 const TERMINAL = /^(?:Bash|PowerShell)$/;
 const EDITA = /^(?:Edit|MultiEdit|Write|NotebookEdit|apply_patch|Delete)$/;
@@ -125,15 +145,27 @@ function fazendoDe(ferramenta, input = {}, copia = '') {
   if (/^(?:Task|Agent)$/.test(ferramenta)) return 'Dividindo o trabalho com ajudantes';
   return `Usando ${curto(String(ferramenta ?? '').replace(/^mcp__/, '').replace(/__/g, ' '), 60)}`;
 }
+/** Letras invisíveis, ou que invertem a ordem do texto na tela, aparecem escritas: a pessoa lê o que vai rodar mesmo. */
+const visivel = (s) => s.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, (c) => `⟨U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}⟩`);
+/** Todos os arquivos em que uma edição mexe. Um patch traz vários, e pode mudar o nome de um deles. `undefined` = não deu para entender. */
+function arquivosDe(input) {
+  const l = [input?.file_path ?? input?.notebook_path ?? input?.path], patch = [input?.patch, input?.input, input?.command].find((x) => typeof x === 'string' && /^\s*\*{3}\s*(?:Begin Patch|(?:Add|Update|Delete)\s+File\s*:)/im.test(x));
+  if (!patch) return l;
+  const deles = patch.split(/\r?\n/).flatMap((x) => {
+    const m = /^\s*\*{3}\s*(?:(?:Add|Update|Delete)\s+File|Move\s+to)\s*:\s*(\S.*)$/i.exec(x); if (m) return [m[1].trim()];
+    return /^\*{3}/.test(x) && !/^\*{3}\s*(?:(?:Begin|End) Patch|End of File)\s*$/i.test(x) ? [undefined] : [];
+  });
+  return [...(l[0] === undefined ? [] : l), ...(deles.length ? deles : [undefined])];
+}
 /** O que o pedido de permissão mostra para a pessoa: inteiro, para ninguém aprovar o que não viu. */
 function permissaoDe(ferramenta, input = {}) {
   const cmd = TERMINAL.test(ferramenta) ? String(input?.command ?? '') : '';
   // edição mostra o arquivo e o que entra nele; leitura e internet, o endereço; qualquer outra, tudo o que foi pedido
   const onde = String(input?.file_path ?? input?.notebook_path ?? input?.url ?? input?.path ?? input?.query ?? '');
   const entra = EDITA.test(ferramenta) ? [input?.content, input?.new_string, input?.new_source, input?.patch, input?.input, input?.command, ...(Array.isArray(input?.edits) ? input.edits.map((e) => e?.new_string) : [])].filter((x) => typeof x === 'string' && x).join('\n…\n') : '';
-  const alvo = cmd || (EDITA.test(ferramenta) && [onde, entra].filter(Boolean).join('\n\n')) || (/^(?:Read|WebFetch|WebSearch)$/.test(ferramenta) && onde) || (ferramenta === 'Terminal aberto' ? 'O programa não mostra o que ele vai digitar.' : JSON.stringify(input ?? {}, null, 1));
+  const alvo = visivel(cmd || (EDITA.test(ferramenta) && [onde, entra].filter(Boolean).join('\n\n')) || (/^(?:Read|WebFetch|WebSearch)$/.test(ferramenta) && onde) || (ferramenta === 'Terminal aberto' ? 'O programa não mostra o que ele vai digitar.' : JSON.stringify(input ?? {}, null, 1)));
   const oque = cmd ? 'rodar um comando' : ferramenta === 'Delete' ? 'apagar um arquivo' : ferramenta === 'Terminal aberto' ? 'digitar num comando que já está aberto' : EDITA.test(ferramenta) ? 'mudar um arquivo' : ferramenta === 'Read' ? 'ler um arquivo' : /^Web/.test(ferramenta) ? 'acessar a internet' : `usar ${curto(String(ferramenta).replace(/^mcp__/, '').replace(/__/g, ' '), 60)}`;
-  return { ferramenta: String(ferramenta ?? ''), oque, texto: alvo.slice(0, MAX_TEXTO), ...(alvo.length > MAX_TEXTO ? { cortado: true } : {}), motivo: curto(input?.description, 200), perigo: ferramenta === 'Delete' ? 'Apaga arquivos ou desfaz mudanças.' : perigoDe(cmd || (EDITA.test(ferramenta) && onde) || alvo), sempre: podeSempre(ferramenta, input) };
+  return { ferramenta: String(ferramenta ?? ''), oque, texto: alvo.slice(0, MAX_TEXTO), ...(alvo.length > MAX_TEXTO ? { cortado: true } : {}), motivo: visivel(curto(input?.description, 200)), perigo: ferramenta === 'Delete' ? 'Apaga arquivos ou desfaz mudanças.' : perigoDe(cmd || (EDITA.test(ferramenta) && onde) || alvo), sempre: podeSempre(ferramenta, input) };
 }
 
 const FALHAS = {
@@ -308,6 +340,8 @@ function passou(t, agente, nome, agora) {
 }
 /** Frase fixa que avisa o agente de um recado novo. O texto da pessoa fica no arquivo, nunca no terminal. */
 const promptRecado = (arquivo) => `Tem um recado novo no arquivo ${arquivo}. Leia e faça o que ele pede.`;
+/** Uma destas duas frases, e não algo que a pessoa digitou. */
+const fraseDoTrama = (x) => /^(?:Tarefa: .+? O pedido completo está|Tem um recado novo) no arquivo \S+\. Leia e faça o que ele pede\.(?: Tem um recado novo no arquivo \S+\. Leia e faça o que ele pede\.)*$/.test(x.replace(/\s+/g, ' ').trim());
 
 /**
  * No Windows, o programa instalado pelo npm é um atalho .cmd, que passa pelo cmd.exe e estraga os argumentos
@@ -326,4 +360,4 @@ function programaDireto(agente, file, { win, existe, node }) {
   return js && node ? { file: node, antes: [js] } : null;
 }
 
-module.exports = { vezDe, PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, telaSemEspaco, perguntaConfianca, promptRecado, recadoDePassagem, passou, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };
+module.exports = { vezDe, PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, telaSemEspaco, perguntaConfianca, promptRecado, fraseDoTrama, arquivosDe, visivel, podeSerResultado, edita: (f) => EDITA.test(f), terminal: (f) => TERMINAL.test(f), recadoDePassagem, passou, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };

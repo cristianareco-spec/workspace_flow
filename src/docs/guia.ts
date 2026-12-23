@@ -138,8 +138,8 @@ export const GUIA: Topic[] = [
       'Para ver a lista, abra a tarefa em "Resumo", ou a janela "Nova tarefa". O x volta a perguntar.',
     ],
     tips: [
-      'Só entram conferências simples, como testes. Instalar pacotes, apagar arquivos e enviar ao GitHub pedem a sua permissão todas as vezes.',
-      'Se o arquivo package.json mudar, o trama pergunta de novo, porque o mesmo comando pode ter virado outra coisa.',
+      'Só entram conferências simples, como testes, lint e build. Instalar, publicar, apagar e enviar ao GitHub pedem a sua permissão todas as vezes.',
+      'Se um package.json ou o Makefile mudar, o trama pergunta de novo e diz qual mudou. O mesmo comando pode ter virado outra coisa.',
       'Rodar os testes é rodar o código que o agente escreveu. Libere nos projetos em que você confia.',
     ],
     ideas: ['Deixar os testes livres no projeto da empresa e perguntar sempre no projeto do cliente'],

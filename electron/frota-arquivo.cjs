@@ -7,15 +7,18 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { AGENTES } = require('./frota-regras.cjs');
 
 const texto = (x) => typeof x === 'string', cheio = (x) => texto(x) && x.length > 0;
-/** Uma tarefa que dá para usar, com o que não é essencial arrumado; ou null. */
+/**
+ * Uma tarefa que dá para usar, com o que não é essencial arrumado; ou null. O agente pode ser um que este trama não conhece
+ * (de uma versão mais nova): a tarefa fica no quadro, e quem tenta continuar com ele recebe a explicação.
+ */
 function tarefaBoa(t) {
-  if (!t || typeof t !== 'object' || !/^[a-f0-9]{8}$/.test(t.id) || !AGENTES.includes(t.agente) || !['root', 'copia', 'ramo', 'base'].every((k) => cheio(t[k]))) return null;
+  if (!t || typeof t !== 'object' || !/^[a-f0-9]{8}$/.test(t.id) || !['agente', 'root', 'copia', 'ramo', 'base'].every((k) => cheio(t[k]))) return null;
   const n = { ...t };
-  for (const k of ['passos', 'arquivos', 'liberados', 'misturados', 'conflito']) if (k in n && !Array.isArray(n[k])) delete n[k];
+  for (const k of ['passos', 'arquivos', 'liberados', 'misturados', 'conflito', 'escritos']) if (k in n && !Array.isArray(n[k])) delete n[k];
   if (n.passos) n.passos = n.passos.filter((p) => p && typeof p === 'object');
+  if (n.escritos) n.escritos = n.escritos.filter(cheio);
   if (n.arquivos) n.arquivos = n.arquivos.filter((a) => cheio(a?.arquivo));
   for (const k of ['titulo', 'pedido', 'projeto', 'prefixo', 'pasta', 'elo']) if (!texto(n[k])) n[k] = k === 'pasta' ? '.trama' : k === 'titulo' ? 'Tarefa sem nome' : '';
   for (const k of ['criada', 'desde', 'turnos']) if (!Number.isFinite(n[k])) n[k] = 0;
