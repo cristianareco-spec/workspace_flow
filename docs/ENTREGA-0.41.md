@@ -90,9 +90,10 @@ Prova: `tests/frente-trabalho-app-0.41.mjs`, `chaves-0.41.cjs` e `conversas-app-
 | Cinco agentes juntos no mesmo projeto | App de verdade, com Git e terminais de verdade e agentes de teste | ✅ |
 | Cada um na sua cópia, sem mexer no projeto | O teste confere os arquivos do projeto antes e depois de juntar | ✅ |
 | Outro agente continua quando o limite acaba | App de verdade: o trabalho do primeiro continua na mesma cópia | ✅ |
+| Ver qual tela usa qual API e qual dado, ao vivo | App de verdade: o agente de teste salva um arquivo e o mapa se refaz em cerca de 2 segundos, no projeto e na cópia dele | ✅ |
 | Os programas de verdade entendem o trama | Claude Code, Codex, Cursor, Antigravity e Copilot instalados e ligados ao motor, com uma IA de teste e sem conta | ✅ |
 
-Prova: `tests/frota-varios-app-0.41.mjs`, `frota-motor-0.41.cjs`, `frota-conversa-motor-0.41.cjs` e `conversa-tarefa-app-0.41.mjs`.
+Prova: `tests/frota-varios-app-0.41.mjs`, `frota-motor-0.41.cjs`, `frota-conversa-motor-0.41.cjs`, `conversa-tarefa-app-0.41.mjs` e `por-dentro-app-0.43.mjs`.
 
 ## 3. O que só você confirma
 
@@ -103,4 +104,5 @@ Prova: `tests/frota-varios-app-0.41.mjs`, `frota-motor-0.41.cjs`, `frota-convers
 | Cada agente com a sua assinatura | Frota → Preparar os agentes, e depois uma tarefa pequena com cada um |
 | O instalador no Windows | Só existe depois de publicar a versão |
 | Os personagens num computador com placa de vídeo | Abrir Novelos e rolar a página |
+| O mapa do projeto num projeto seu | Frota → Workspace → "Ver por dentro" → Mapa |
 | Atualizar um agente de verdade | Quando sair uma versão nova, o cartão aparece na Frota: clicar em "Atualizar" |

@@ -284,14 +284,18 @@ Feito:
 - Novelos andando pelo sistema: saem do card, rolam até o que estão lendo ou mudando de verdade, correm até o aviso quando precisam de você e voltam. Substitui o cursor de novelo da 0.37.
 - O painel da etapa continua aberto, com o que você digitava, quando um novelo muda outro elemento do quadro (antes fechava e perdia o texto).
 
-Modo dev, o que já existe e o que falta (decidido em 23/12, para ninguém refazer):
-- Já existe, na Frota: "Ver por dentro" do projeto (pastas, quem usa quem e os agentes em cima do que mexem) e da tarefa (cada passo do agente). **Não criar outra tela "Por dentro".**
-- Pronto aqui e ainda não ligado no app: o leitor que diz qual tela chama qual API e o que ela lê ou grava, com arquivo e linha, e o que mudou desde um commit (`electron/sistema*`, `electron/pordentro.cjs`, `src/data/porDentro.ts`, `src/components/pordentro/`). Só lê: nunca roda o projeto nem abre o `.env`. Funciona também na cópia (git worktree) em que cada agente trabalha.
-- Decidido pelo dono em 23/12: uma tela só. Esse leitor entra dentro do "Ver por dentro" da Frota. A sessão da Frota concordou com o lugar e com os encaixes.
-- Pronto aqui também: na cópia de um agente a tela só conhece o nome dela (`frota:<id>`), nunca o caminho, e a comparação é sempre com o ponto de onde ela saiu; e o mapa se atualiza sozinho enquanto o código muda, com o de antes na tela até o novo chegar, só com alguém olhando (no modo leve, só avisa que mudou).
-- Os dois ramos foram juntados em 23/12. Falta ligar o leitor na tela da Frota e provar no app com um agente trabalhando.
+Modo dev, por dentro de um projeto (decidido pelo dono em 23/12: uma tela só, a da Frota):
+- "Ver por dentro" do projeto tem quatro jeitos de ver: Pastas (quem usa quem, com os agentes em cima do que mexem), Mapa (qual tela chama qual API e em que dado ela mexe), Dados (quem lê e quem grava) e O que mudou. O da tarefa mostra cada passo do agente. **Não criar outra tela "Por dentro".**
+- Cada ligação traz o arquivo e a linha. Dá para trocar entre o código do projeto e a cópia de cada agente, buscar, percorrer passo a passo e pedir uma mudança ali.
+- O mapa se refaz sozinho quando o código muda, com o de antes na tela até o novo chegar, e só com alguém olhando. No modo leve, só avisa.
+- O leitor só lê: nunca roda o projeto nem abre o `.env`. Da cópia de um agente a tela só conhece o nome (`frota:<id>`), nunca o caminho.
+- O cartão "O que mudou" da tarefa conta o que mudou no funcionamento, antes de juntar.
+- Provado no app de verdade, com um agente de mentira, num projeto comum e numa pasta de dentro de um repositório maior: do arquivo salvo ao mapa novo, de 1,5 a 2,5 segundos.
+
+No modo leve, o quadro voltou a andar junto com o mouse. Desde a 0.40 ele ficava 80 ms atrás.
 
 Falta medir:
+- O mapa se refazendo num Windows de verdade (aqui o aviso do disco do Windows foi só simulado).
 - Um mutirão com IA de verdade (os testes usam IA simulada) e a memória no Windows com 2 e 3 novelos pela assinatura.
 - O gasto real de um trabalho de novelo, em tokens, com a assinatura ou a chave do dono (aqui a medida foi em letras).
 - A tela Novelos com 12 personagens num computador com placa de vídeo (aqui só há desenho por software).

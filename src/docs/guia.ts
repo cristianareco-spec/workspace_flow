@@ -181,6 +181,32 @@ export const GUIA: Topic[] = [
       'Escreva na barra de baixo para começar uma tarefa, ou use "Dividir com a IA" para transformar um pedido grande em várias.',
       'A IA do trama pode olhar, dar parecer e propor. Começar, permitir, juntar e descartar são sempre com você.',
       'O botão voltar do mouse volta para a teia.',
+      'Por dentro de um projeto, as abas do alto mostram também o mapa, os dados e o que mudou. O tópico "Por dentro do projeto" conta como.',
+    ],
+  },
+  {
+    id: 'frota-por-dentro', title: 'Por dentro do projeto: da tela até o dado', icon: 'rede', version: '0.41',
+    what: 'Mostra como o seu sistema funciona: qual tela chama qual API e em que dado ela mexe, com o arquivo e a linha. O trama lê o código e desenha sozinho.',
+    img: '/guia/frota-por-dentro.png', imgAlt: 'Projeto loja por dentro, na aba Mapa: a tela Checkout ligada às APIs que ela chama e às tabelas que elas leem ou gravam; ao lado, a ficha da tela, com o que acontece ao abrir e em cada clique',
+    steps: [
+      'Na Frota, clique em "Workspace". No cartão do projeto, clique em "Ver por dentro".',
+      'No alto, clique em "Mapa". À esquerda ficam as telas, no meio as APIs e à direita os dados.',
+      'Clique numa tela, numa API ou numa tabela. A ficha conta o que acontece ali, com o arquivo e a linha.',
+      'Clique em "Percorrer" para ver o caminho um passo por vez, da tela até o dado.',
+      'Quer mudar alguma coisa? Clique em "Pedir mudança aqui". O lugar no código já vai na caixa de baixo, e você escreve só o que quer.',
+      'Com um agente trabalhando, clique em "Código do projeto" e escolha a cópia dele. Em "O que mudou", veja o que ele mudou no funcionamento antes de juntar.',
+    ],
+    tips: [
+      'Bolinha vazia lê o dado, bolinha cheia grava. Linha tracejada quer dizer que não deu para ter certeza só pelo código.',
+      'Com "Ao vivo" aceso, o mapa muda junto com o código. No modo leve, ele avisa que o código mudou e espera o seu toque.',
+      '"Vale conferir" aponta o que merece atenção, como uma API que grava dados sem conferir o login.',
+      'Aperte / para achar uma tela, API ou tabela.',
+      'O trama só lê. Ele não roda o seu projeto nem abre o arquivo .env.',
+      'Entende projetos em JavaScript, TypeScript, Vue, Svelte, Astro e Python, com SQL ou Prisma.',
+    ],
+    ideas: [
+      'Antes de mexer numa tabela, abra a tabela no mapa e veja todas as telas que dependem dela.',
+      'Vai explicar o sistema para alguém? Clique em "Percorrer" e passe com as setas do teclado.',
     ],
   },
   {

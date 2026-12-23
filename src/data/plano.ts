@@ -18,6 +18,8 @@ const chaveTeste = (() => { try { const v = desktop?.licencaChaveTeste?.(); retu
 export const CHAVE_LICENCA = CHAVE_PUBLICA_LICENCA || chaveTeste;
 /** A trava vale? Só com a cobrança ligada (ou no teste rodando do código). Na demonstração do navegador, nunca. */
 export const COBRANCA_ATIVA = !config.demo && (COBRANCA_LIGADA || !!chaveTeste);
+/** "Meu plano" aparece em Ajustes? Com a cobrança ligada, sempre: também no navegador, onde nada trava. */
+export const MOSTRA_PLANO = COBRANCA_LIGADA || COBRANCA_ATIVA;
 
 export const useLicenca = create<{ leitura: LeituraLicenca | null }>(() => ({ leitura: null }));
 
