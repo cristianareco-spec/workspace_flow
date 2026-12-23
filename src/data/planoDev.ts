@@ -13,6 +13,7 @@ export const PRONTO_DEV: GrupoDev[] = [
   { id: 'agentes', nome: 'Os agentes trabalhando', tom: 'agente', icone: 'terminal', itens: [
     { icone: 'terminal', texto: 'Frota de agentes', nota: 'Vários de uma vez, uma tarefa cada.', guia: 'frota', destaque: true },
     { icone: 'chave', texto: 'As suas assinaturas', nota: 'Cinco agentes, cada um na conta dele.', guia: 'varias-assinaturas' },
+    { icone: 'automacao', texto: 'Agentes em dia', nota: 'Versão nova, um clique e pronto.', guia: 'agentes-em-dia' },
     { icone: 'pacote', texto: 'Uma cópia para cada tarefa', nota: 'Um não mexe no trabalho do outro.', guia: 'frota' },
     { icone: 'cadeado', texto: 'Só entra o que você aprova', nota: 'Comando perigoso também pergunta.', guia: 'frota', destaque: true },
     { icone: 'cadeado-aberto', texto: 'Permissão do seu jeito', nota: 'Cada projeto lembra o que você deixa.', guia: 'permissao-projeto' },
@@ -43,7 +44,6 @@ export const EM_CONSTRUCAO: ItemDev[] = [
   { icone: 'automacao', texto: 'Conserto automático', nota: 'Falhou no teste, o agente arruma.' },
   { icone: 'rede', texto: 'Um chefe para a equipe', nota: 'Um divide o trabalho, outro revisa.' },
   { icone: 'cadeado', texto: 'Aprovar vendo a tela', nota: 'O antes e o depois, lado a lado.' },
-  { icone: 'pacote', texto: 'Agentes em dia', nota: 'Aviso de versão nova e um botão.' },
 ];
 
 export const DESTAQUES_DEV = PRONTO_DEV.flatMap((g) => g.itens).filter((i) => i.destaque);

@@ -103,3 +103,4 @@ Prova: `tests/frota-varios-app-0.41.mjs`, `frota-motor-0.41.cjs`, `frota-convers
 | Cada agente com a sua assinatura | Frota → Preparar os agentes, e depois uma tarefa pequena com cada um |
 | O instalador no Windows | Só existe depois de publicar a versão |
 | Os personagens num computador com placa de vídeo | Abrir Novelos e rolar a página |
+| Atualizar um agente de verdade | Quando sair uma versão nova, o cartão aparece na Frota: clicar em "Atualizar" |

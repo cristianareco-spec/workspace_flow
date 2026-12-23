@@ -238,6 +238,7 @@ Feito:
 - Todo título com conteúdo embaixo ganha uma marca.
 - Várias assinaturas juntas: cada tarefa com um agente, e outro continua quando o limite de um plano acaba.
 - Conversa da tarefa em balões, que não se perde, e permissão lembrada por projeto.
+- Agentes em dia: aviso de versão nova e um botão para atualizar todos.
 - Primeira abertura: uma pergunta, a preparação dos agentes e o projeto trazido de um repositório, de uma pasta ou do zero.
 - Ferramentas e agentes com logo de verdade; menu Criar aqui com o retrato de cada card.
 - Kit do app: planos, guarda, carregamentos e os personagens de pelúcia; plano tramapify. dev com a logo animada.
@@ -247,6 +248,7 @@ Falta testar em uso real:
 - No Windows, com cada um dos cinco agentes logado: começar, permitir, ajustar, juntar e continuar depois de fechar o app.
 - Um projeto grande (mais de mil arquivos) com três agentes ou mais.
 - A entrada na conta do Google pelo navegador do trama.
+- O botão de atualizar os agentes, no Windows e no Mac, com versões novas de verdade.
 - Os personagens num computador com placa de vídeo.
 
 Pequenos acertos vistos na revisão (já eram assim antes da 0.41):

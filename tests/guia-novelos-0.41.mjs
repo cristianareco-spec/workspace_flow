@@ -26,7 +26,7 @@ const nav = await chromium.launch();
   await d.getByRole('button', { name: 'Começar com Pipes ligados: vendas → implantação' }).click(); await p.locator('.ppc').first().waitFor(); await espera(900);
   await p.goto(base + '/novelos'); await p.getByRole('button', { name: 'Usar o modelo Plantonista' }).click();
   const j = p.getByRole('dialog', { name: 'Criar um novelo' }); await j.getByLabel(/^Nome/).fill('Vigia'); await j.getByRole('button', { name: /Pronto/ }).click(); await j.getByRole('button', { name: 'Criar novelo', exact: true }).click(); await j.waitFor({ state: 'detached' });
-  await p.getByRole('button', { name: 'Fazer ronda agora' }).click(); await p.locator('.nv-achado').first().waitFor(); await p.locator('.nv-membro').first().evaluate((e) => e.scrollIntoView({ block: 'center' })); await p.mouse.move(900, 940); await p.locator('.toast').waitFor({ state: 'detached', timeout: 20000 }); await espera(400);
+  await p.getByRole('button', { name: 'Fazer ronda agora' }).click(); await p.locator('.nv-achado').first().waitFor(); await p.locator('.nv-membro').first().evaluate((e) => e.scrollIntoView({ block: 'center' })); await p.mouse.move(900, 940); await p.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 20000 }); await espera(400);
   await p.screenshot({ path: `${pasta}/plantonista.png` }); await p.close();
 }
 // Entrar: a equipe do computador e o PIN do dono
