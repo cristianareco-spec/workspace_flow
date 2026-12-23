@@ -60,6 +60,8 @@ ok(org.caminho === 'trabalho' && !org.terminado && org.atual === 'espaco' && !pe
 ok(sw.caminho === 'software' && sw.terminado && mostraLista(sw, false) && !deveAbrir(sw, { logado: true, espacos: 0 }), 'criar software sai do fluxo, e os passos ficam na lista');
 ok(!perguntaCaminho(concluir(e0, 'espaco')) && !perguntaCaminho(pular(org, 'espaco')), 'quem já andou não volta para a pergunta');
 ok(perguntaCaminho(retomar(pularTudo(e0))), 'quem fechou sem responder vê a pergunta de novo ao reabrir');
+ok(perguntaCaminho(retomar(sincronizar(pularTudo(e0), { espacos: 0, pessoas: 0, novelos: 0, ferramentas: true }))), 'uma conta que já estava ligada no computador não responde no lugar da pessoa');
+ok(!perguntaCaminho(retomar(sincronizar(pularTudo(e0), { espacos: 1, pessoas: 0, novelos: 0, ferramentas: true }))), 'quem já tem espaço não volta para a pergunta');
 ok(perguntaCaminho(retomar(null)) && !perguntaCaminho(retomar(null, 'novelo')), 'pedir um passo certo vai direto a ele');
 ok(!perguntaCaminho(retomar(sw)) && retomar(sw).atual === 'espaco', 'quem escolheu software e reabre os primeiros passos vê os passos');
 ok(lerEstado(gravarEstado(sw)).caminho === 'software' && !('caminho' in lerEstado(JSON.stringify({ caminho: 'outro' }))), 'o caminho fica guardado, e só os dois valem');

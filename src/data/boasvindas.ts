@@ -92,7 +92,7 @@ export function retomar(e: EstadoBV | null, passo?: PassoBV, agora = Date.now())
 }
 
 /** A pergunta espera a resposta. Quem já fez algum passo ou pediu um deles vai direto. */
-export const perguntaCaminho = (e: EstadoBV): boolean => !e.caminho && !e.concluidos.length;
+export const perguntaCaminho = (e: EstadoBV): boolean => !e.caminho && !e.concluidos.some((p) => p !== 'ferramentas'); // uma conta que já estava ligada no computador não responde pela pessoa
 /** Organizar segue para os passos. Criar software abre a preparação dos agentes, e os passos ficam na lista. */
 export const escolherCaminho = (e: EstadoBV, caminho: CaminhoBV): EstadoBV => (caminho === 'software' ? { ...e, caminho, terminado: true } : { ...e, caminho });
 

@@ -448,10 +448,19 @@ export const temPelucia = () => abrirPalco() !== null;
 
 /** Desenha maior e reduz ao copiar: o pelo fica macio, sem chuvisco, até nos avatares pequenos. */
 const quadroDe = (v: Vista) => ({ cena: v.p!.cena, cam: v.p!.cam, g: v.g, px: Math.min(MAX_PALCO, Math.round(v.px * (qual < 0.7 ? 1 : v.px / v.tam >= 1.5 ? 1.4 : 2))) });
+/**
+ * Sem placa de vídeo, desenhar um só já leva centenas de ms, e doze se mexendo prendem a página por segundos. Dá para
+ * saber antes de começar: se nem o mais rápido dos primeiros desenhos ficou abaixo de 120 ms, todos já nascem parados.
+ */
+let aquecido = false, medidos = 0, menor = Infinity;
+function medirPrimeiro(ms: number) {
+  if (!aquecido) { aquecido = true; return; } // o primeiro de todos também prepara a placa: não serve de medida
+  medidos++; menor = Math.min(menor, ms); if (medidos >= 2 && menor > 120) cansado = true;
+}
 /** Primeiro quadro, na pose parada. A miniatura fica nele e já devolve o que usou. */
 function primeiro(v: Vista) {
   const p = v.p ??= new Pelucia(v.a, abrirPalco()!.env, v.tam);
-  p.humor = v.humor; p.qualidade(qual); p.pousa(); desenharQuadros([quadroDe(v)]); v.feito = true;
+  p.humor = v.humor; p.qualidade(qual); p.pousa(); const ini = performance.now(); desenharQuadros([quadroDe(v)]); v.feito = true; if (v.mov !== 'parado') medirPrimeiro(performance.now() - ini);
   if (v.mov === 'parado') { p.dispose(); v.p = null; }
 }
 function quadro(agora: number) {
@@ -519,6 +528,6 @@ export function montarPelucia(cv: HTMLCanvasElement, a: Avatar, tam: number, hum
     },
     /** O mouse chegou: ele nota você, dá um pulinho e acena. */
     oi() { if (v.mov === 'parado' || imoveis()) return; v.p?.oi(v.mov === 'completo'); v.prox = 0; acordar(); },
-    soltar() { vistas.delete(v); io?.unobserve(cv); v.p?.dispose(); v.p = null; if (!vistas.size) cansado = false; },
+    soltar() { vistas.delete(v); io?.unobserve(cv); v.p?.dispose(); v.p = null; if (!vistas.size) { cansado = false; medidos = 0; menor = Infinity; } },
   };
 }
