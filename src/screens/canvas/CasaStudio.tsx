@@ -386,7 +386,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
           <div className={`cs-obra${!sel && !catalogo ? ' repete' : ''}`}><span>Total da obra</span><b>{money(casa, oV.total, 0)}</b>{diferenca}</div>
           <div className="cs-painel-c" ref={rolagem}>
             {soVer && sel && <button className="btn g sm cs-volta" onClick={() => setSel(null)}><Icon name="chev-l" size={14} />Voltar ao resumo</button>}
-            <fieldset className="cs-trava" disabled={soVer}>{catalogo ? <Catalogo casa={casa} ni={ni} ferr={ferr} op={op} onOp={setOp} onPegar={pegar} onPronto={(t) => { if (!levou.current) comPronto(t); }} /> : sel ? <PainelPeca casa={viva} id={sel} onCasa={aplicar} onApagar={apagar} onSel={escolher} onDuplicar={duplicar} onGirar={girar} onTelhadoTodo={(t) => { const a = acharPeca(casa, t.id); telhadoTodo(t, a?.ni); }} />
+            <fieldset className="cs-trava" disabled={soVer}>{catalogo ? <Catalogo casa={casa} ni={ni} ferr={ferr} op={op} onOp={setOp} onPegar={pegar} onPronto={(t) => { if (!levou.current) comPronto(t); }} onCasa={aplicar} /> : sel ? <PainelPeca casa={viva} id={sel} onCasa={aplicar} onApagar={apagar} onSel={escolher} onDuplicar={duplicar} onGirar={girar} onTelhadoTodo={(t) => { const a = acharPeca(casa, t.id); telhadoTodo(t, a?.ni); }} />
               : <PainelResumo casa={viva} ni={ni} diferenca={diferenca} soVer={soVer} onCasa={aplicar} onAviso={resolver} onEtapa={(e) => { setFoco(e); mudaAba('orcamento'); }} onOrcamento={() => mudaAba('orcamento')} onTelhadoTodo={(tipo) => telhadoTodo({ tipo })} />}</fieldset>
             {!soVer && !sel && !catalogo && !vazia && <button className="btn sm cs-trocar" onClick={() => setComeco(true)}>Começar de outro modelo</button>}
           </div>

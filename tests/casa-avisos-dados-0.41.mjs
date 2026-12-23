@@ -51,5 +51,16 @@ const troca = (c, ni, n) => ({ ...c, niveis: c.niveis.map((x, i) => (i === ni ? 
   t('apagada a escada, o aviso e o custo dela saem', !aviso(apaga(sem, 0, e.id), 'escada-solta') && orcar(apaga(sem, 0, e.id)).total < orcar(sem).total - 1000);
   t('com o pavimento no lugar, nada disso', !aviso(c, 'escada-solta') && !aviso(c, 'movel-escada'), lista(c));
 }
+/* 5. Porta e janela mais altas que a parede */
+{
+  const c = modelo('dois'), n = c.niveis[0], w = n.paredes.find((p) => p.tipo === 'bloco14' && n.aberturas.some((o) => o.tipo === 'janela' && o.parede === p.id)), baixa = troca(c, 0, C.mudarPeca(n, w.id, { h: 1.2 })), a = aviso(baixa, 'abertura-alta');
+  t('parede baixada para menos que a janela: aparece na lista, com o caminho até ela', !!a && a.acao === 'ver' && n.aberturas.some((o) => o.id === a.peca && o.parede === w.id), lista(baixa)); t('a janela guarda a medida, para a parede poder subir de novo', C.mudarPeca(baixa.niveis[0], w.id, { h: 2.7 }).aberturas.every((o, i) => o.h === n.aberturas[i].h));
+  t('de volta à altura normal, o aviso sai', !aviso(troca(c, 0, C.mudarPeca(baixa.niveis[0], w.id, { h: 2.7 })), 'abertura-alta')); for (const m of M.MODELOS_CASA) t(`${m.nome}: nenhuma abertura mais alta que a parede`, !aviso(m.faz(), 'abertura-alta'));
+  // No muro de 2 m, portão e porta de alumínio nascem na altura dele; na meia-parede, a janela também.
+  const murado = C.inserirParede(n, [-3, 12], [9, 12], 'muro'), muro = murado.paredes.find((p) => p.tipo === 'muro');
+  for (const [modeloA, pos] of [['portao', 4], ['aluminio', 8]]) { const o = C.comGiro(murado, C.novaAbertura(muro.id, pos, modeloA)), d = troca(c, 0, { ...murado, aberturas: [...murado.aberturas, o] }); t(`${modeloA} posto no muro nasce na altura dele, sem aviso`, o.h === 2 && o.peit === 0 && !aviso(d, 'abertura-alta'), [o.h, lista(d)]); }
+  const meia = C.mudarPeca(murado, muro.id, { h: 1.3 }), j = C.comGiro(meia, C.novaAbertura(muro.id, 4, 'correr2')); t('janela na parede de 1,30 m cabe nela', j.peit + j.h <= 1.3 + 1e-6 && j.h >= 0.3, [j.peit, j.h]);
+  const normal = C.comGiro(n, C.novaAbertura(w.id, 2, 'correr2')), padrao = C.novaAbertura(w.id, 2, 'correr2'); t('na parede de altura normal nada muda', normal.h === padrao.h && normal.peit === padrao.peit);
+}
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-avisos: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

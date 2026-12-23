@@ -401,5 +401,16 @@ for (const fundacao of ['baldrame', 'estacas', 'radier']) {
   const sua = guarda(poe(C.comLaje(plati.niveis[0], 'trelicada'))); t('a laje escolhida pela pessoa fica quando ela volta para a telha', M.cobrir(sua.niveis[0], op).laje === 'trelicada'); const ja = guarda(poe(M.cobrir(C.comLaje(n, 'trelicada'), { tipo: 'laje' }))); t('a laje que já existia também fica', M.cobrir(ja.niveis[0], op).laje === 'trelicada');
   const alto = C.novoPavimento(plati), desce = C.removerPavimento(alto); t('com um pavimento em cima a laje vira o piso dele e fica', alto.niveis[0].laje === 'trelicada' && M.cobrir(alto.niveis[0], op, alto.niveis[1]).laje === 'trelicada', alto.niveis.map((x) => x.laje)); t('tirado o pavimento, ela volta a sair com a platibanda', M.cobrir(desce.niveis[0], op).laje === 'nenhuma', desce.niveis.map((x) => [x.laje, x.lajeAuto]));
 }
+/* Parede no andar de cima passando sobre o vão da escada: cada cômodo perde só a parte dele do vão. */
+{
+  const c = modelo('sobrado'), e = c.niveis[0].escadas[0], q = C.caixaDaEscada(e, C.alturaDaEscada(c, 0)), [x0, x1, y0, y1] = [0, 1].flatMap((k) => [Math.min(...q.map((p) => p[k])), Math.max(...q.map((p) => p[k]))]), n = c.niveis[1], hall = C.ambientes(n).find((a) => C.dentroDe([(x0 + x1) / 2, (y0 + y1) / 2], a.f.poly)).f.poly, xs = hall.map((p) => p[0]), ys = hall.map((p) => p[1]);
+  const com = (a, b) => ({ ...c, niveis: [c.niveis[0], C.inserirParede(n, a, b, 'bloco9')] }), casos = { inteiro: c, 'parede deitada': com([Math.min(...xs) - 0.06, y0 + (y1 - y0) * 0.35], [Math.max(...xs) + 0.06, y0 + (y1 - y0) * 0.35]), 'parede em pé': com([x0 + (x1 - x0) * 0.62, Math.min(...ys) - 0.06], [x0 + (x1 - x0) * 0.62, Math.max(...ys) + 0.06]) };
+  for (const [nome, d] of Object.entries(casos)) {
+    // O vão de cada cômodo, medido em quadradinhos de 2 cm, sem usar o recorte da conta.
+    const vao = (f) => { let s = 0; for (let x = x0 + 0.01; x < x1; x += 0.02) for (let y = y0 + 0.01; y < y1; y += 0.02) if (C.naFace([x, y], f)) s += 0.0004; return s; }, ls = levantar(d), errados = C.ambientes(d.niveis[1]).flatMap(({ c: k, f }) => { const paga = ls.filter((l) => l.peca === k.id && l.insumo === 'contrapiso').reduce((s, l) => s + l.qtd, 0), quer = f.area - vao(f); return Math.abs(paga - quer) > 0.06 ? [[k.nome, +paga.toFixed(2), +quer.toFixed(2)]] : []; });
+    t(`vão da escada com ${nome}: cada cômodo de cima paga o piso que tem`, !errados.length, errados);
+    const laje = ls.filter((l) => l.peca === 'laje:' + d.niveis[0].id && /^laje_/.test(l.insumo)).reduce((s, l) => s + l.qtd, 0), quer = C.areasDoNivel(d.niveis[0]).construida - (x1 - x0) * (y1 - y0); t(`vão da escada com ${nome}: a laje perde o vão inteiro`, Math.abs(laje - quer) < 0.05, [laje, quer]);
+  }
+}
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-custo: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

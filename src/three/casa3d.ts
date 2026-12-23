@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import {
-  ambientes, analisar, apoioDaEmpena, basesDe, beirais, caixaDaEscada, alturaDaEscada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, escadaMedidas, espDe, ESP_LAJE, forroDe, ladosDaAbertura, noTrecho, PISOS, pontasLivres,
-  voltas,
-  type Abertura, type Casa, type Escada, type Movel, type Nivel, type Parede, type Pt, type Telhado,
+  ambientes, analisar, apoioDaEmpena, areaDe, basesDe, beirais, caixaDaEscada, alturaDaEscada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, escadaMedidas, espDe, ESP_LAJE, forroDe, ladosDaAbertura, noTrecho, PISOS, pontasComBeiral, pontasLivres, recorte, semAba, subidas, voltas,
+  type Abertura, type Casa, type Escada, type Movel, type Nivel, type Parede, type Pt, type Subida, type Telhado,
 } from '../data/casa';
 import { bordasLivres, linhasDe } from '../data/casaCusto';
 import { bordasDoTelhado } from '../data/casaMao';
@@ -124,7 +123,7 @@ function abertura3D(o: Abertura, esp: number, corEsq: string) {
   return g;
 }
 
-function telhado3D(t: Telhado, n: Nivel, y0: number, corParede: THREE.Material, acima: Pt[][]) {
+function telhado3D(t: Telhado, n: Nivel, y0: number, corParede: THREE.Material, acima: Pt[][], sobe: Subida[]) {
   const g = new THREE.Group(), V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), k = t.incl / 100, todos = n.telhados;
   if (t.tipo === 'laje') {
     // A mureta sobe só na borda livre, a mesma que a conta cobra: some onde encosta em outra laje ou na parede do andar de cima.
@@ -155,10 +154,10 @@ function telhado3D(t: Telhado, n: Nivel, y0: number, corParede: THREE.Material, 
     const c = ps.reduce((s, w) => s.add(w), V(0, 0, 0)).divideScalar(ps.length);
     ps.forEach((q, i) => { const j = (i + 1) % ps.length, r = ps[j], d = new THREE.Vector3().subVectors(r, q); if (d.lengthSq() < 1e-6 || emenda(pl[i], pl[j])) return; const nn = V(d.z, 0, -d.x).normalize(); if (nn.dot(new THREE.Vector3().subVectors(q, c)) < 0) nn.negate(); testa.face([q, r, de[j], de[i]], nn); });
   };
-  const s0 = S0 - (l0 ? b : 0), s1 = S1 + (l1 ? b : 0);
+  const [e0, e1] = pontasComBeiral(t, todos, acima), s0 = S0 - (e0 ? b : 0), s1 = S1 + (e1 ? b : 0);
   /** Lado da água, do beiral até o meio. Onde ele corre por dentro de outra peça a telha para na parede: a aba atravessaria a empena da outra. */
   const lado = (borda: number, parede: number, para: 1 | -1, meio: number, r0: number, r1: number, h: (s: number, v: number) => number, doBeiral: (s: number, v: number) => Pt) => {
-    const c = parede + para * 0.05, dentro = todos.flatMap((o): Pt[] => { const [a, d, v0, v1] = X ? [o.x, o.x + o.w, o.y, o.y + o.d] : [o.y, o.y + o.d, o.x, o.x + o.w]; return o === t || o.tipo === 'laje' || c < v0 || c > v1 || Math.min(d, s1) - Math.max(a, s0) < 0.02 ? [] : [[Math.max(a, s0), Math.min(d, s1)]]; }).sort((a, b) => a[0] - b[0]);
+    const dentro = semAba(t, todos, para).map(([a, d]): Pt => [Math.max(a, s0), Math.min(d, s1)]).filter(([a, d]) => d - a >= 0.02).sort((a, b) => a[0] - b[0]);
     const base: Pt[] = [[s0, borda], [s1, borda], [r1, meio], [r0, meio]], noMeio = (a: Pt, b: Pt) => a[1] === meio && b[1] === meio;
     if (!dentro.length) { agua(base, h, doBeiral, noMeio); return; }
     const abas: Pt[] = []; let x = s0; for (const [a, d] of dentro) { if (a - x > 0.02) abas.push([x, a]); x = Math.max(x, d); } if (s1 - x > 0.02) abas.push([x, s1]);
@@ -174,9 +173,9 @@ function telhado3D(t: Telhado, n: Nivel, y0: number, corParede: THREE.Material, 
       for (const [v, l] of [[a, -1], [d, 1]] as const) if (v > C0 + 0.01 && v < C1 - 0.01) { const hs = q.filter((p) => Math.abs(p[0] - v) < 1e-6).map((p) => p[1]), h0 = Math.min(...hs), h1 = Math.max(...hs); if (h1 - h0 > 0.005) par.face([P(em, v, h0), P(em + 0.15 * f, v, h0), P(em + 0.15 * f, v, h1), P(em, v, h1)], X ? V(0, 0, l) : V(l, 0, 0)); }
     }
   };
-  /** Capa de cumeeira ou espigão, só nos trechos à vista. Onde a linha entra em outra peça a capa mergulha até sumir: a ponta cortada ficaria à mostra. */
+  /** Capa de cumeeira ou espigão, só nos trechos à vista. Onde a linha entra em outra peça a capa mergulha até sumir: a ponta cortada ficaria à mostra. A de uma água acaba com a aba, sem mergulho. */
   const capa = (a: THREE.Vector3, z: THREE.Vector3, trechos: [number, number][]) => {
-    const d = z.clone().sub(a), L = d.length(), mais = L ? 0.07 / Math.max(k, 0.05) / L : 0;
+    const d = z.clone().sub(a), L = d.length(), mais = L && t.tipo !== 'uma' ? 0.07 / Math.max(k, 0.05) / L : 0;
     for (const [p, q] of trechos) {
       const de = p > 0 ? Math.max(0, p - mais) : 0, ate = q < 1 ? Math.min(1, q + mais) : 1; if ((q - p) * L < 0.05) continue;
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, (ate - de) * L, 8), liso({ ceramica: '#8E4529', concreto: '#7C8288', fibrocimento: '#8C8E89', termica: '#BCC0C3' }[t.telha as 'ceramica'] ?? '#4A4F57', 0.7)); m.castShadow = true;
@@ -188,7 +187,7 @@ function telhado3D(t: Telhado, n: Nivel, y0: number, corParede: THREE.Material, 
     lado(C1 + b1, C1, -1, meio, s0, s1, h, doBeiral); lado(C0 - b0, C0, 1, meio, s0, s1, h, doBeiral);
     const e = 0.15; // parede alta e laterais em triângulo
     for (const [a, d] of apoioDaEmpena(n, X ? 1 : 0, C0, S0, S1)) par.prisma(X ? [[a, C0], [d, C0], [d, C0 + e], [a, C0 + e]] : [[C0, a], [C0 + e, a], [C0 + e, d], [C0, d]], y0, y0 - baixa + alto);
-    empena(S0, 1, [[C0, baixa], [C1, baixa], [C0, alto]]); empena(S1, -1, [[C0, baixa], [C1, baixa], [C0, alto]]); capa(P(s0, C0 - b0, h(0, C0 - b0)), P(s1, C0 - b0, h(0, C0 - b0)), [[0, 1]]);
+    empena(S0, 1, [[C0, baixa], [C1, baixa], [C0, alto]]); empena(S1, -1, [[C0, baixa], [C1, baixa], [C0, alto]]); capa(P(s0, C0 - b0, h(0, C0 - b0)), P(s1, C0 - b0, h(0, C0 - b0)), linhasDe(t, todos, acima).capas[0].trechos);
   } else {
     const meio = (C0 + C1) / 2, H = (vao / 2) * k, hip = t.tipo === 'quatro', q = vao / 2 + b, topo = H + E;
     const r0 = hip && l0 ? Math.min(s0 + q, (s0 + s1) / 2) : s0, r1 = hip && l1 ? Math.max(s1 - q, (s0 + s1) / 2) : s1, y0b = -b0 * k + E, y1b = -b1 * k + E;
@@ -199,6 +198,8 @@ function telhado3D(t: Telhado, n: Nivel, y0: number, corParede: THREE.Material, 
     const ponto = (p: Pt) => { const v = Math.max(C0 - b0, Math.min(C1 + b1, p[X ? 1 : 0])); return P(p[X ? 0 : 1], v, Math.min(v - C0, C1 - v) * k + E); };
     for (const l of linhasDe(t, todos, acima).capas) capa(ponto(l.a), ponto(l.b), l.trechos);
   }
+  // A parede inclinada, ou para dentro da borda da peça, sobe até encostar na telha.
+  for (const { id, a, b: z, ha, hb, fora } of sobe) if (id === t.id) for (const e of [0, 0.15]) { const q = (p: Pt, h: number) => V(p[0] - fora[0] * e, y0 + Math.max(0, h), p[1] - fora[1] * e), f = e ? -1 : 1; par.face([q(a, 0), q(z, 0), q(z, hb - baixa), q(a, ha - baixa)], V(fora[0] * f, 0, fora[1] * f)); }
   g.add(sup.mesh(telha), inf.mesh(baixo), testa.mesh(liso('#5B4636', 0.7)));
   if (par.p.length) g.add(par.mesh(corParede));
   return g;
@@ -226,15 +227,9 @@ function escada3D(e: Escada, H: number, chao = 0) {
 
 /** Buracos da escada no piso de cima: só a parte que cai dentro do contorno, com 2 mm de folga da borda. */
 export function furosEm(poly: Pt[], buracos: Pt[][]): Pt[][] {
-  const sinal = (r: Pt[]) => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
   return buracos.flatMap((b) => {
     if (b.every((q) => dentroDe(q, poly))) return [b];
-    const s = Math.sign(sinal(b));
-    const r = b.reduce<Pt[]>((R, a, i) => {
-      const c = b[(i + 1) % b.length], lado = (p: Pt) => s * ((c[0] - a[0]) * (p[1] - a[1]) - (c[1] - a[1]) * (p[0] - a[0]));
-      return R.flatMap((p, k) => { const q = R[(k + 1) % R.length], x = lado(p), y = lado(q), t = x / (x - y), m: Pt = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; return x >= 0 ? (y >= 0 ? [q] : [m]) : y >= 0 ? [m, q] : []; });
-    }, poly);
-    if (r.length < 3 || Math.abs(sinal(r)) < 0.02) return [];
+    const r = recorte(poly, b); if (r.length < 3 || areaDe(r) < 0.02) return [];
     const x = r.reduce((v, p) => v + p[0], 0) / r.length, y = r.reduce((v, p) => v + p[1], 0) / r.length;
     return [r.map((p): Pt => { const d = Math.hypot(p[0] - x, p[1] - y) || 1, k = Math.max(0, 1 - 0.003 / d); return [x + (p[0] - x) * k, y + (p[1] - y) * k]; })];
   });
@@ -353,7 +348,7 @@ export function montarCasa(casa: Casa, v: Vista) {
     T.position.y = v.modo === 'separado' ? 1.3 : 0;
     const mostraLaje = v.modo !== 'so' && (ni < topo || v.telhado) && !(v.estrutura && ni === topo && !v.telhado);
     if (esp > 0 && mostraLaje) for (const f of an.fora) { const m = new Malha(); m.prisma(f.poly, y0 + n.h, y0 + n.h + esp, { furos: furosEm(f.poly, n.escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni)))) }); T.add(marca(m.mesh(v.estrutura ? mat('laje-x', () => some(new THREE.MeshStandardMaterial({ color: '#7F858C', transparent: true, opacity: 0.4, depthWrite: false }))) : liso('#E9E5DD', 0.9)), `laje:${n.id}`)); }
-    if (v.telhado && v.modo !== 'so') { const acima = contornoAcima(casa, ni); for (const t of n.telhados) { const g = telhado3D(t, n, y0 + n.h + esp, v.estrutura ? fantasma() : fora, acima); T.add(comAlcas(marca(g, t.id), { tudo: [t.x + t.w / 2, new THREE.Box3().setFromObject(g).max.y, t.y + t.d / 2], ...Object.fromEntries(Object.entries(bordasDoTelhado(t)).map(([k, q]) => [k, [q[0], y0 + n.h + esp, q[1]]])) })); } }
+    if (v.telhado && v.modo !== 'so') { const acima = contornoAcima(casa, ni), sobe = subidas(n, acima); for (const t of n.telhados) { const g = telhado3D(t, n, y0 + n.h + esp, v.estrutura ? fantasma() : fora, acima, sobe); T.add(comAlcas(marca(g, t.id), { tudo: [t.x + t.w / 2, new THREE.Box3().setFromObject(g).max.y, t.y + t.d / 2], ...Object.fromEntries(Object.entries(bordasDoTelhado(t)).map(([k, q]) => [k, [q[0], y0 + n.h + esp, q[1]]])) })); } }
     G.add(T);
     group.add(G);
   });

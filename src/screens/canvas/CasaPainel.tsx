@@ -204,12 +204,13 @@ function Prontos({ casa, ni, op, onOp, onPegar, onPronto }: { casa: Casa; ni: nu
         </button>); })}</div></section>
   );
 }
-export function Catalogo({ casa, ni, ferr, op, onOp, onPegar, onPronto }: { casa: Casa; ni: number; ferr: Ferramenta; op: Opcoes; onOp: (o: Opcoes) => void; onPegar: (e: React.PointerEvent) => void; onPronto: (t: Pronto) => void }) {
+export function Catalogo({ casa, ni, ferr, op, onOp, onPegar, onPronto, onCasa }: { onCasa: (c: Casa) => void; casa: Casa; ni: number; ferr: Ferramenta; op: Opcoes; onOp: (o: Opcoes) => void; onPegar: (e: React.PointerEvent) => void; onPronto: (t: Pronto) => void }) {
   return (
     <div className="cs-cat">
       {ferr === 'comodo' && <Prontos casa={casa} ni={ni} op={op} onOp={onOp} onPegar={onPegar} onPronto={onPronto} />}
       {(CATALOGO[ferr] ?? []).map((g) => (
         <section key={g.op}><h2>{g.t}</h2>{g.s && <p className="cs-dado">{dicaDe(g.s)}</p>}
+          {g.grupo === 'movel' && <div className="cs-ligas"><Liga on={casa.incl.moveis} t="Somar os móveis no orçamento" onChange={(moveis) => onCasa({ ...casa, incl: { ...casa.incl, moveis } })} /></div>}
           <div className="cs-cat-g" role="radiogroup" aria-label={g.t}>
             {g.itens().map((i) => { const p = g.op === 'telhado' && i.v !== 'laje' ? null : precoPeca(casa, g.grupo, i.v, ni), on = op[g.op] === i.v; return (
               <button key={i.v} role="radio" aria-checked={on} className={`cs-pc${on ? ' on' : ''}${g.solta ? ' solta' : ''}`} title={i.s} onClick={() => onOp({ ...op, [g.op]: i.v })} onPointerDown={(e) => { if (g.solta && e.button === 0) { onOp({ ...op, [g.op]: i.v }); onPegar(e); } }}>

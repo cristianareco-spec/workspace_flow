@@ -146,6 +146,8 @@ const rumo = (p: { a: Pt; b: Pt }) => uni(p.a, p.b);
 const r2 = (v: number) => Math.round(v * 1000) / 1000;
 const ponto1 = (p: Pt): Pt => [r2(p[0]), r2(p[1])];
 export const espDe = (p: Parede) => PAREDES[p.tipo].esp;
+/** Altura de uma parede em pé: a dela, ou até o teto; muro nasce com 2 m. */
+export const alturaDe = (n: Pick<Nivel, 'h'>, p: Pick<Parede, 'h' | 'tipo'>) => p.h ?? (p.tipo === 'muro' ? 2 : n.h);
 const areaSinal = (p: Pt[]) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
 export const areaDe = (p: Pt[]) => Math.abs(areaSinal(p));
 const perDe = (p: Pt[]) => p.reduce((s, a, i) => s + dist(a, p[(i + 1) % p.length]), 0);
@@ -156,6 +158,14 @@ export function dentroDe(p: Pt, poly: Pt[]) {
     if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) d = !d;
   }
   return d;
+}
+/** A parte de um contorno que cai dentro de um polígono convexo: um vão de escada, um retângulo. */
+export function recorte(poly: Pt[], convexo: Pt[]): Pt[] {
+  const s = Math.sign(areaSinal(convexo));
+  return convexo.reduce<Pt[]>((R, a, i) => {
+    const c = convexo[(i + 1) % convexo.length], lado = (p: Pt) => s * ((c[0] - a[0]) * (p[1] - a[1]) - (c[1] - a[1]) * (p[0] - a[0]));
+    return R.flatMap((p, k) => { const q = R[(k + 1) % R.length], x = lado(p), y = lado(q), t = x / (x - y), m: Pt = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; return x >= 0 ? (y >= 0 ? [q] : [m]) : y >= 0 ? [m, q] : []; });
+  }, poly);
 }
 /**
  * Contorno que se cruza, em voltas simples. Duas paredes mais juntas do que a espessura delas viram o contorno do cômodo
@@ -957,9 +967,14 @@ export function naParede(o: Abertura, de: Parede, para: Parede, pos: number): Ab
   const { lado, inv, ...r } = o, vira = esc(uni(de.a, de.b), uni(para.a, para.b)) < 0;
   return { ...r, parede: para.id, pos, ...(!!lado !== vira ? { lado: true } : {}), ...(!!inv !== vira ? { inv: true } : {}) };
 }
-/** A porta abre da rua para dentro e da passagem para dentro do cômodo, com a dobradiça do lado da parede mais perto. */
-export function comGiro(n: Nivel, o: Abertura): Abertura {
-  const p = n.paredes.find((x) => x.id === o.parede);
+/** A abertura nova cabe na altura da parede: portão no muro, janela na meia-parede. */
+function naAltura(n: Nivel, p: Parede, o: Abertura): Abertura {
+  const H = alturaDe(n, p); if (o.peit + o.h <= H + 1e-6) return o;
+  const h = r2(Math.max(0.3, Math.min(o.h, H - o.peit))); return { ...o, h, peit: r2(Math.min(o.peit, Math.max(0, H - h))) };
+}
+/** Abertura nova pronta para a parede: cabe na altura dela, e a porta abre da rua para dentro e da passagem para dentro do cômodo, com a dobradiça do lado da parede mais perto. */
+export function comGiro(n: Nivel, nova: Abertura): Abertura {
+  const p = n.paredes.find((x) => x.id === nova.parede), o = p ? naAltura(n, p, nova) : nova;
   if (!p || o.tipo !== 'porta' || o.modelo === 'correr' || o.modelo === 'portao' || o.modelo === 'vao') return o;
   const amb = ambientes(n), qs = ladosDaAbertura(n, o).map((q) => amb.find((a) => a.c.id === q)), posto = (a?: Ambiente) => (!a ? -3 : a.c.uso === 'varanda' ? -2 : a.c.uso === 'garagem' ? -1 : PASSAGEM[a.c.uso]);
   const d = posto(qs[1]) - posto(qs[0]), lado = d > 0 || (d === 0 && (qs[1]?.f.area ?? 0) > (qs[0]?.f.area ?? 0) + 0.5), f = qs[lado ? 1 : 0]?.f;
@@ -1595,27 +1610,74 @@ export function beirais(t: Telhado, acima: Pt[][] = []): [number, number, number
   return q.map((a, i) => { const b = q[(i + 1) % 4], em = (k: number): Pt => { const u = uni(a, b), s = dist(a, b) * k; return [a[0] + u[0] * s + u[1] * 0.15, a[1] + u[1] * s - u[0] * 0.15]; }; return [0.1, 0.3, 0.5, 0.7, 0.9].filter((k) => acima.some((c) => dentroDe(em(k), c))).length > 2 ? 0 : t.beiral; }) as [number, number, number, number];
 }
 export const comBeiral = (t: Telhado, acima?: Pt[][]): Ret => { const [n, l, s, o] = beirais(t, acima); return { x: t.x - o, y: t.y - n, w: t.w + o + l, d: t.d + n + s }; };
-/** Trechos da ponta do telhado (linha reta em x, ou em y se `em` for 1) com parede ou viga embaixo. A empena só sobe neles: num canto cortado ela ficaria no ar. Sem apoio nenhum, vale a linha toda. */
+/** Trechos da ponta do telhado (linha reta em x, ou em y se `em` for 1) em que a empena sobe: em cima de parede ou viga, e por dentro da casa, onde uma parte é mais alta que a outra. Num canto cortado ela ficaria no ar. Sem casa fechada embaixo, vale a linha toda. */
 export function apoioDaEmpena(n: Pick<Nivel, 'paredes' | 'vigas'>, em: 0 | 1, linha: number, de: number, ate: number): [number, number][] {
-  const e = 1 - em, fs = [...n.paredes.filter((p) => p.tipo !== 'muro').map((p) => ({ a: p.a, b: p.b, m: espDe(p) / 2 })), ...n.vigas.map((v) => ({ a: v.a, b: v.b, m: 0.07 }))].flatMap(({ a, b, m }): [number, number][] => {
+  const e = 1 - em, casa = analisar(n.paredes).fora.map((f) => f.poly), fs = [...n.paredes.filter((p) => p.tipo !== 'muro').map((p) => ({ a: p.a, b: p.b, m: espDe(p) / 2 })), ...n.vigas.map((v) => ({ a: v.a, b: v.b, m: 0.07 }))].flatMap(({ a, b, m }): [number, number][] => {
     // Só o pedaço da parede que corre junto da linha.
     const k = m + 0.05, x = a[em] - linha, y = b[em] - linha, em2 = (lim: number) => (x === y ? 0 : (lim - x) / (y - x)), t0 = x === y ? 0 : Math.max(0, Math.min(em2(-k), em2(k))), t1 = x === y ? 1 : Math.min(1, Math.max(em2(-k), em2(k)));
     if (t0 >= t1 || (x === y && Math.abs(x) > k)) return [];
     const p = a[e] + (b[e] - a[e]) * t0, q = a[e] + (b[e] - a[e]) * t1;
     return Math.abs(p - q) < 0.2 ? [] : [[Math.min(p, q) - m, Math.max(p, q) + m]];
-  }).sort((a, b) => a[0] - b[0]);
+  }), cs = [de, ate];
+  for (const r of casa) r.forEach((a, i) => { const b = r[(i + 1) % r.length]; for (const k of [-0.1, 0.1]) { const x = a[em] - linha - k, y = b[em] - linha - k; if (x > 0 !== y > 0) cs.push(Math.max(de, Math.min(ate, a[e] + ((b[e] - a[e]) * x) / (x - y)))); } });
+  cs.sort((a, b) => a - b).slice(1).forEach((b, i) => { const m = (cs[i] + b) / 2; if (b - cs[i] > 0.02 && [-0.1, 0.1].every((k) => casa.some((r) => dentroDe(em ? [m, linha + k] : [linha + k, m], r)))) fs.push([cs[i], b]); });
+  fs.sort((a, b) => a[0] - b[0]);
   const out: [number, number][] = [];
   for (const [a, b] of fs) { const u = out[out.length - 1]; if (u && a < u[1] + 0.2) u[1] = Math.max(u[1], b); else out.push([a, b]); }
   const r = out.map(([a, b]): [number, number] => [a < de + 0.1 ? de : a, b > ate - 0.1 ? ate : b]).filter(([a, b]) => b - a > 0.05);
-  return r.length ? r : [[de, ate]];
+  return r.length || casa.length ? r : [[de, ate]];
 }
-/** Área em planta e inclinada. Onde duas peças se cruzam, conta uma vez só. */
+/** A peça `o` vista pela cumeeira de `t`: onde começa e acaba ao longo dela, e onde começa e acaba atravessando. */
+const noRumo = (t: Telhado, o: Telhado): [number, number, number, number] => (t.eixo === 'x' ? [o.x, o.x + o.w, o.y, o.y + o.d] : [o.y, o.y + o.d, o.x, o.x + o.w]);
+/** Trechos, ao longo da cumeeira, em que o lado `para` (1: o de menor coordenada) corre por dentro de outra peça e fica sem aba: ela atravessaria a empena da outra. Com o mesmo rumo e a borda na mesma linha, a aba é uma só: fica na que vem antes. */
+export function semAba(t: Telhado, ts: Telhado[], para: 1 | -1): [number, number][] {
+  const [, , C0, C1] = noRumo(t, t), parede = para > 0 ? C0 : C1, c = parede + para * 0.05;
+  return ts.flatMap((o): [number, number][] => { const [a, d, v0, v1] = noRumo(t, o); return o === t || o.tipo === 'laje' || c < v0 || c > v1 || (o.eixo === t.eixo && Math.abs((para > 0 ? v0 : v1) - parede) < 0.051 && ts.indexOf(o) > ts.indexOf(t)) ? [] : [[a, d]]; });
+}
+/** As águas de uma peça: quanto a telha passa do topo da parede em cada ponto da planta. Vale a mais baixa. */
+function aguasDe(t: Telhado, ts: Telhado[], acima: Pt[][]): ((p: Pt) => number)[] {
+  const X = t.eixo === 'x', k = t.incl / 100, [S0, S1, C0, C1] = noRumo(t, t), plano = (h: (s: number, v: number) => number) => (p: Pt) => (X ? h(p[0], p[1]) : h(p[1], p[0]));
+  if (t.tipo === 'uma') return [plano((_, v) => (C1 - v) * k)];
+  const out = [plano((_, v) => (v - C0) * k), plano((_, v) => (C1 - v) * k)]; if (t.tipo !== 'quatro') return out;
+  // Ponta de quatro águas: o plano passa pelos dois cantos do beiral e pelo fim da cumeeira, como no 3D.
+  const bs = beirais(t, acima), [b0, b1] = X ? [bs[0], bs[2]] : [bs[3], bs[1]], b = t.beiral, livre = pontasLivres(t, ts, acima), q = (C1 - C0) / 2 + b, s0 = S0 - (livre[0] ? b : 0), s1 = S1 + (livre[1] ? b : 0), m = (s0 + s1) / 2, dv = ((b0 - b1) * k) / (C1 + b1 - C0 + b0);
+  for (const [i, e, r] of [[0, s0, Math.min(s0 + q, m)], [1, s1, Math.max(s1 - q, m)]] as const) if (livre[i]) { const ds = (((C1 - C0) / 2 + b0) * k - dv * ((C1 - C0) / 2 + b0)) / (r - e); out.push(plano((s, v) => dv * (v - C0 + b0) - b0 * k + ds * (s - e))); }
+  return out;
+}
+/** Pedaço da parede de fora que sobe do topo dela até a telha da peça `id`: na face de fora (a → b), com a altura de cada ponta. `fora` aponta para a rua. */
+export type Subida = { id: string; a: Pt; b: Pt; ha: number; hb: number; fora: Pt };
+/**
+ * Onde a telha passa por cima da parede de fora, a parede sobe até ela: a parede inclinada, a que ficou para dentro da borda da peça, a ponta torta de quatro águas.
+ * Na linha das pontas e do lado alto quem fecha é a empena (`apoioDaEmpena`). O 3D desenha e a conta cobra daqui.
+ */
+export function subidas(n: Nivel, acima: Pt[][] = []): Subida[] {
+  const ps = n.telhados.filter((t) => t.tipo !== 'laje').map((t) => ({ t, hs: aguasDe(t, n.telhados, acima) })), out: Subida[] = []; if (!ps.length) return out;
+  const naLinha = (t: Telhado, a: Pt, b: Pt) => { const e = t.eixo === 'x' ? 0 : 1, [S0, S1, C0] = noRumo(t, t), perto = (i: number, l: number, s: 1 | -1) => [a, b].every((p) => (p[i] - l) * s < 0.05 + 1e-6); return t.tipo !== 'quatro' && (perto(e, S0, 1) || perto(e, S1, -1) || (t.tipo === 'uma' && perto(1 - e, C0, 1))); };
+  for (const { poly } of analisar(n.paredes).fora) { const giro = Math.sign(areaSinal(poly)); poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length], L = dist(a, b), u = uni(a, b), antes = out.length, em = (k: number): Pt => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; if (L < 0.02) return;
+    // Corta a parede onde ela entra ou sai de uma peça ou do andar de cima, e onde uma água passa a outra: entre dois cortes a telha é um plano só.
+    const cs = [0, 1], zera = (x: number, y: number) => { if (x > 0 !== y > 0) cs.push(x / (x - y)); }, hs = ps.flatMap((p) => p.hs.map((h): Pt => [h(a), h(b)]));
+    for (const { t } of ps) { zera(a[0] - t.x, b[0] - t.x); zera(a[0] - t.x - t.w, b[0] - t.x - t.w); zera(a[1] - t.y, b[1] - t.y); zera(a[1] - t.y - t.d, b[1] - t.y - t.d); }
+    hs.forEach((x, j) => hs.slice(j + 1).forEach((y) => zera(x[0] - y[0], x[1] - y[1])));
+    for (const c of acima) c.forEach((p, j) => { const v = uni(p, c[(j + 1) % c.length]); zera(cruz(v, menos(a, p)), cruz(v, menos(b, p))); });
+    cs.sort((x, y) => x - y).slice(1).forEach((q, j) => {
+      const p = cs[j], m = em((p + q) / 2); if ((q - p) * L < 0.01 || acima.some((c) => dentroDe(m, c))) return;
+      const alto = ps.filter(({ t }) => m[0] > t.x - 0.02 && m[0] < t.x + t.w + 0.02 && m[1] > t.y - 0.02 && m[1] < t.y + t.d + 0.02).map((x) => { const h = (k: Pt) => Math.min(...x.hs.map((f) => f(k))); return { t: x.t, h, m: h(m) }; }).sort((x, y) => y.m - x.m)[0];
+      if (!alto || alto.m < 0.02 || naLinha(alto.t, a, b)) return;
+      const ha = Math.max(0, alto.h(em(p))), hb = Math.max(0, alto.h(em(q))), v = out.length > antes ? out[out.length - 1] : undefined;
+      if (v && v.id === alto.t.id && dist(v.b, em(p)) < 1e-6 && Math.abs(v.hb - ha) < 1e-6 && Math.abs((v.hb - v.ha) / dist(v.a, v.b) - (hb - ha) / ((q - p) * L)) < 1e-6) { v.b = em(q); v.hb = hb; } else out.push({ id: alto.t.id, a: em(p), b: em(q), ha, hb, fora: [u[1] * giro, -u[0] * giro] });
+    });
+  }); }
+  return out;
+}
+/** Área em planta e inclinada. Onde duas peças se cruzam, conta uma vez só. A aba que o 3D corta também não entra. */
 export function areaTelhado(ts: Telhado[], acima: Pt[][] = []): { planta: number; inclinada: number; porPeca: Map<string, { planta: number; inclinada: number }> } {
-  const rs = ts.map((t) => comBeiral(t, acima)), xs = [...new Set(rs.flatMap((r) => [r.x, r.x + r.w]))].sort((a, b) => a - b), ys = [...new Set(rs.flatMap((r) => [r.y, r.y + r.d]))].sort((a, b) => a - b);
+  const rs = ts.map((t) => comBeiral(t, acima)), xs = [...new Set([...rs, ...ts].flatMap((r) => [r.x, r.x + r.w]))].sort((a, b) => a - b), ys = [...new Set([...rs, ...ts].flatMap((r) => [r.y, r.y + r.d]))].sort((a, b) => a - b);
+  const abas = ts.map((t) => { const [, , C0, C1] = noRumo(t, t), cortes = t.tipo === 'laje' ? [] : ([1, -1] as const).map((p) => semAba(t, ts, p)); return (x: number, y: number) => { const [s, v] = t.eixo === 'x' ? [x, y] : [y, x]; return !!cortes[v < C0 ? 0 : v > C1 ? 1 : 2]?.some(([a, d]) => s > a && s < d); }; });
   const por = new Map(ts.map((t) => [t.id, { planta: 0, inclinada: 0 }]));
   let planta = 0, inclinada = 0;
   for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < ys.length; j++) {
-    const cx = (xs[i] + xs[i + 1]) / 2, cy = (ys[j] + ys[j + 1]) / 2, k = rs.findIndex((r) => cx > r.x && cx < r.x + r.w && cy > r.y && cy < r.y + r.d);
+    const cx = (xs[i] + xs[i + 1]) / 2, cy = (ys[j] + ys[j + 1]) / 2, k = rs.findIndex((r, m) => cx > r.x && cx < r.x + r.w && cy > r.y && cy < r.y + r.d && !abas[m](cx, cy));
     if (k < 0) continue;
     const a = (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]), s = a * Math.hypot(1, ts[k].incl / 100), p = por.get(ts[k].id)!;
     planta += a; inclinada += s; p.planta += a; p.inclinada += s;
@@ -1634,6 +1696,23 @@ export function pontasLivres(t: Telhado, ts: Telhado[], acima: Pt[][] = []): [bo
   });
   const [n, l, s, o] = beirais({ ...t, beiral: 1 }, acima);
   return t.eixo === 'x' ? [!cob(t.x) && o > 0, !cob(t.x + t.w) && l > 0] : [!cob(t.y) && n > 0, !cob(t.y + t.d) && s > 0];
+}
+/** Ponta à vista com beiral. A que só encosta em outra peça de telha, e cabe na largura dela, sobe a empena mas não ganha aba: ela furaria a telha da outra. Em quatro águas a ponta é água, e o beiral põe o espigão no lugar. */
+export function pontasComBeiral(t: Telhado, ts: Telhado[], acima: Pt[][] = []): [boolean, boolean] {
+  const [S0, S1, C0, C1] = noRumo(t, t), [l0, l1] = pontasLivres(t, ts, acima);
+  // Encosta por fora: a outra acaba onde esta começa. Peça que nasce na mesma borda da outra dá para a rua.
+  const encosta = (s: number, i: 0 | 1) => t.tipo !== 'quatro' && ts.some((o) => { const r = noRumo(t, o); return o !== t && o.tipo !== 'laje' && Math.abs(r[i] - s) < 0.03 && C0 >= r[2] - 0.02 && C1 <= r[3] + 0.02; });
+  return [l0 && !encosta(S0, 1), l1 && !encosta(S1, 0)];
+}
+/** Quanto o telhado, sem o beiral, passa do contorno das paredes (m²). A peça é reta na planta: em volta de uma casa inclinada, ela cobre o retângulo inteiro. */
+export function sobraDoTelhado(n: Nivel, acima: Pt[][] = []): number {
+  const casa = [...analisar(n.paredes).fora.map((f) => f.poly), ...acima], xs = [...new Set(n.telhados.flatMap((t) => [t.x, t.x + t.w]))].sort((a, b) => a - b), ys = [...new Set(n.telhados.flatMap((t) => [t.y, t.y + t.d]))].sort((a, b) => a - b);
+  let s = 0;
+  for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < ys.length; j++) {
+    const [x0, x1, y0, y1] = [xs[i], xs[i + 1], ys[j], ys[j + 1]], x = (x0 + x1) / 2, y = (y0 + y1) / 2; if (!n.telhados.some((t) => x > t.x && x < t.x + t.w && y > t.y && y < t.y + t.d)) continue;
+    s += Math.max(0, (x1 - x0) * (y1 - y0) - casa.reduce((m, p) => m + areaDe(recorte(p, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])), 0));
+  }
+  return s;
 }
 
 /* ================= estrutura ================= */
