@@ -1585,8 +1585,6 @@ body:has(.cv-tools) .bv-lista { bottom: calc(var(--pe-mapa) + 184px); }
 
 /* Seções */
 .ppm-sec { display: flex; flex-direction: column; gap: 8px; }
-.ppm-sec h3 { margin: 0; display: flex; align-items: center; gap: 8px; font: 600 11px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
-.ppm-sec h3 span { padding: 1px 6px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .ppm-vazio { margin: 0; color: var(--text-3); font-size: 12.5px; line-height: 1.5; }
 .ppm-prog { height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
 .ppm-prog i { display: block; height: 100%; border-radius: 2px; background: var(--ok); transition: width .35s cubic-bezier(.2,.8,.2,1); }
@@ -1655,8 +1653,6 @@ body:has(.cv-tools) .bv-lista { bottom: calc(var(--pe-mapa) + 184px); }
 .pipe-op-bt span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pipe-op-bt b { font-size: 12.5px; font-weight: 600; }
 .pipe-op-bt small { font-size: 11px; color: var(--text-2); line-height: 1.35; }
-.ppr-tit { margin: 0; display: flex; align-items: center; gap: 8px; font: 700 22px/1.25 var(--display); letter-spacing: -.01em; }
-.ppr-tit svg { color: var(--accent); }
 .ppr-intro { margin: -12px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 .ppr-grupo { padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--e1); }
 .ppr-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -1762,7 +1758,7 @@ body:has(.cv-tools) .bv-lista { bottom: calc(var(--pe-mapa) + 184px); }
 .ppi-bases button:hover { border-color: var(--accent); }
 .ppi-ajuda { margin: 0; display: grid; gap: 8px; }
 .ppi-ajuda div { display: grid; grid-template-columns: 170px 1fr; gap: 12px; font-size: 12.5px; line-height: 1.45; }
-.ppi-ajuda dt { font-weight: 600; }
+.ppi-ajuda .rot { align-self: start; font-size: 12.5px; font-weight: 600; color: var(--text); }
 .ppi-ajuda dd { margin: 0; color: var(--text-2); }
 .ppi-topo { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-2); }
 .ppi-topo .ppm-link { margin-left: auto; }

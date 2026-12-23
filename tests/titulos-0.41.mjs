@@ -18,9 +18,6 @@ const ANTES = {
   'src/screens/canvas/LiveScreen.tsx': 5,
   'src/screens/canvas/ManualSistema.tsx': 1,
   'src/screens/canvas/NotionCard.tsx': 1,
-  'src/screens/canvas/PipeCardModal.tsx': 6,
-  'src/screens/canvas/PipeImportar.tsx': 7,
-  'src/screens/canvas/PipeRegras.tsx': 2,
   'src/screens/canvas/views.tsx': 1,
 };
 /** Títulos com marca própria, maior que a do Titulo: quantos são e qual é a marca. */
