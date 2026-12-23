@@ -8,6 +8,7 @@ import { Shell, PageHeader } from '../components/Shell';
 import { COM_EXEMPLOS, useTrama } from '../data/store';
 import { config } from '../config';
 import { HEALTH, type Health, type Space } from '../data/types';
+import { Titulo } from '../components/Titulo';
 import { Avatar, HealthTag, Icon, PersonName } from '../components/ui';
 import { Estado } from '../components/MarcaMotion';
 import { Select } from '../components/Select';
@@ -96,9 +97,8 @@ export default function Espacos() {
           </div>
           {/* Atividade recente só quando existe atividade de verdade nesta conta. */}
           {activity.length > 0 && <aside className="card" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-            <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
-              <h2 style={{ margin: 0, fontSize: 14, lineHeight: '20px', fontWeight: 600 }}>Atividade recente</h2>
-              <span className="mono t3">HOJE</span>
+            <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
+              <Titulo n={2} icone="history" lado={<span className="mono t3">HOJE</span>}>Atividade recente</Titulo>
             </div>
             <ol style={{ listStyle: 'none', margin: 0, padding: '6px 8px', overflow: 'auto', display: 'flex', flexDirection: 'column' }}>
               {activity.map((a, i) => (

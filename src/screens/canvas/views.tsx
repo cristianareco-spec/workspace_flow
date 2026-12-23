@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Titulo } from '../../components/Titulo';
 import { Icon } from '../../components/ui';
 import { Markdown } from '../../components/Markdown';
 import { type ChecklistData, type Space, type StepData, type TramaNode } from '../../data/types';
@@ -68,7 +69,7 @@ export function TrilhaView({ space, nodes, onUpdate, onOpen, onMap }: {
             <span className="mono t3">ETAPA {i + 1} DE {steps.length} · {d.minutes} MIN</span>
             <button className="btn g" onClick={() => setEditing(!editing)}>{editing ? 'Ver conteúdo' : 'Editar conteúdo'}</button>
           </div>
-          <h2 className="h2" style={{ margin: '6px 0 14px', fontSize: 22, lineHeight: '30px' }}>{d.title}</h2>
+          <Titulo n={2} grande tom={d.done ? 'ok' : 'neutro'} icone={d.done ? 'ok' : 'step'}>{d.title}</Titulo>
           {editing ? (
             <textarea className="field" key={step.id} defaultValue={d.body ?? ''} rows={18} aria-label="Conteúdo da etapa" placeholder="Escreva o conteúdo da etapa (Markdown)"
               onKeyDown={(e) => e.stopPropagation()} onBlur={(e) => e.currentTarget.value !== (d.body ?? '') && onUpdate(step.id, { body: e.currentTarget.value })} />

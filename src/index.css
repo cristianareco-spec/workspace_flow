@@ -248,6 +248,7 @@ textarea.field { height: auto; padding: 8px 10px; line-height: 20px; resize: ver
 .trail-num.done { background: var(--ok); border-color: var(--ok); color: #fff; }
 .trail-main { overflow: auto; padding: 28px 32px; display: flex; flex-direction: column; gap: 16px; }
 .trail-card { max-width: 760px; width: 100%; margin: 0 auto; padding: 24px 28px; }
+.trail-card > .tit { margin: 6px 0 14px; } .trail-card > .tit.g h2 { font: 800 22px/30px var(--display); }
 .trail-chk { gap: 10px; border: 0; background: none; padding: 6px 0; font: 400 14px var(--font); color: var(--text); cursor: pointer; text-align: left; flex-wrap: nowrap; }
 
 /* ---------- Painel da IA e rascunhos ---------- */
