@@ -326,7 +326,7 @@ export const GUIA: Topic[] = [
   {
     id: 'novelos-equipe', title: 'Equipe de novelos, plano e Fiscal revisor', icon: 'spark', version: '0.36',
     what: 'Um novelo pode passar parte do trabalho para outro da equipe dele, mostra o plano antes de mexer no quadro e, se tiver um Fiscal como revisor, chega até você já conferido. Quem aprova é sempre você.',
-    img: '/guia/novelos-equipe.png', imgAlt: 'Card do novelo Zé no quadro: parecer verde "Lupa aprovou", botões Desfazer tudo e Aprovar, plano com 3 passos feitos e a equipe com o ajudante Pingo; no topo, uma barra só para a entrega inteira',
+    img: '/guia/novelos-equipe.png', imgAlt: 'Card do novelo Zé no quadro: parecer verde "Lupa aprovou", botões Desfazer tudo e Aprovar e plano com 3 passos feitos; ao lado, tracejadas, a nota que ele deixou e a que o ajudante Pingo deixou',
     steps: [
       'Em Novelos, crie um novelo com o modelo Fiscal (ele vai ser o revisor) e os ajudantes que quiser.',
       'Em "Personalizar" → "Onde e quanto", marque a Equipe (até 8 novelos) e escolha o Revisor.',

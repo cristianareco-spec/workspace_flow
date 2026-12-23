@@ -28,7 +28,7 @@ const comLeitor = (F, cfg) => {
     F.tarefa('b', { titulo: 'Relatório mensal', agente: 'codex', atividade: 'parado', resposta: 'Pronto.', criada: n - 200000, ...F.com([{ arquivo: 'src/relatorio/Relatorio.tsx', mais: 9, menos: 2, novo: false }]) }),
   ];
 };
-const ler = (nome, o = {}) => abrir(nome, { montar: comLeitor, onde: '/frota?dentro=p:/p/loja&ver=mapa', w: 1440, h: 900, ...o, cfg: { loja: LOJA, ...o.cfg } });
+const ler = (nome, o = {}) => abrir(nome, { montar: comLeitor, onde: '/frota?dentro=p:/p/loja&ver=mapa', w: 1440, h: 900, ...o, cfg: { loja: LOJA, tema: process.env.TEMA, ...o.cfg } }); // TEMA=dark fotografa e confere no escuro
 
 const CASOS = {
   /** A versão web: um projetinho de exemplo, marcado como exemplo, do começo ao fim. */

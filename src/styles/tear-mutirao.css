@@ -207,7 +207,8 @@
 .te-pergunta { padding: 14px 28px 16px; }
 .te-pergunta label, .te-convite { display: block; font: 900 34px/40px var(--display); letter-spacing: -.025em; }
 .te-pergunta p { margin: 8px 0 0; font-size: 17px; line-height: 26px; color: var(--text-2); text-wrap: pretty; }
-.te-pergunta textarea { display: block; width: 100%; min-height: 58px; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--text); font: 17px/26px var(--font); resize: none; outline: none; }
+/* margem por dentro para o anel de foco, e a mesma medida por fora: o texto fica na linha do título e o cartão não cresce */
+.te-pergunta textarea { display: block; width: calc(100% + 24px); min-height: 70px; margin: 2px -12px -6px; padding: 6px 12px; border: 0; border-radius: 12px; background: none; color: var(--text); font: 17px/26px var(--font); resize: none; outline: none; }
 .te-pergunta textarea::placeholder { color: var(--text-3); }
 .te-turma { position: relative; flex: 1; min-height: 262px; display: flex; align-items: center; overflow: auto hidden; background: repeating-linear-gradient(90deg, var(--te-lisa) 0 1px, transparent 1px 13px), var(--te-chao); border-block: 1px solid var(--border); }
 .te-turma-in { position: relative; flex: none; min-width: 100%; width: max-content; min-height: 254px; display: flex; align-items: flex-start; justify-content: center; padding: 0 28px; }

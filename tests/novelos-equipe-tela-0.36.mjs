@@ -110,7 +110,9 @@ await membroZe.getByRole('button', { name: 'Chamar num espaço' }).click();
 await p.locator('.nv-esp').first().click();
 await p.waitForSelector('.nv-el', { timeout: 8000 });
 await p.waitForTimeout(800);
-const nos0 = await p.locator('.react-flow__node').count();
+// Conta no quadro guardado: na tela só existe o que aparece, e o número muda com o zoom.
+const quantos = () => p.evaluate(() => { dispatchEvent(new Event('trama:gravar')); const k = Object.keys(localStorage).find((x) => x.endsWith(':v1')); return Object.values(JSON.parse(localStorage.getItem(k)).state.boards).reduce((n, q) => n + q.nodes.length, 0); });
+const nos0 = await quantos();
 const card = p.locator('.nv-el');
 await card.getByLabel(/Pedido para/).fill('Resuma o pipe em notas');
 await card.getByLabel(/Pedido para/).press('Enter');
@@ -122,7 +124,7 @@ const ze = chats.find((c) => c.quem === 'Zé'), pingo = chats.find((c) => c.quem
 ok(ze && ze.ferramentas.includes('passar_para_novelo') && ze.ferramentas.includes('mostrar_plano') && ze.equipe, 'chefe recebe equipe e plano');
 ok(pingo && !pingo.ferramentas.includes('passar_para_novelo') && pingo.ferramentas.every((f) => ze.ferramentas.includes(f)), 'ajudante só com ferramentas dos dois: ' + pingo?.ferramentas);
 ok(lupa && !lupa.ferramentas.includes('criar_elementos') && /Do Pingo/.test(lupa.pedido) && /Do Zé/.test(lupa.pedido), 'Fiscal só lê e vê as mudanças dos dois');
-r.nos1 = await p.locator('.react-flow__node').count();
+r.nos1 = await quantos();
 ok(r.nos1 === nos0 + 2, `duas notas criadas: ${nos0} → ${r.nos1}`);
 r.plano = await card.locator('.nv-plano').textContent(); // de longe (0.40) o card esconde os textos miúdos, que continuam lá
 ok(/3\/3/.test(r.plano) && /Pedir a nota ao Pingo/.test(r.plano), 'plano completo: ' + r.plano.replace(/\s+/g, ' '));
@@ -145,7 +147,7 @@ if (process.env.GUIA) { // o print da Ajuda chega perto do card, e o quadro volt
 if (process.env.DBG) console.log(JSON.stringify(await p.evaluate(() => { const st = JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1')))).state; const tb = st.trabalhos.find((t) => t.pai && !t.fiscal); const [k, q] = Object.entries(tb.reg)[0]; const [id, m] = Object.entries(q.nos)[0]; const agora = st.boards[k].nodes.find((n) => n.id === id); return { k, depois: m.depois, agora }; })));
 await card.getByRole('button', { name: 'Desfazer tudo' }).click();
 await p.waitForTimeout(600);
-r.nos2 = await p.locator('.react-flow__node').count();
+r.nos2 = await quantos();
 if (process.env.DBG) console.log('APOS', JSON.stringify(await p.evaluate(() => JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((k) => k.endsWith(':v1')))).state.trabalhos.map((t) => ({ id: t.id, pai: t.pai, ini: t.inicio, s: t.status, f: t.fiscal, reg: Object.values(t.reg).map((q) => Object.keys(q.nos)) }))))); r.notas = await p.locator('.react-flow__node', { hasText: /Do (Zé|Pingo)/ }).allInnerTexts(); r.toast = await p.locator('body').innerText().then((t) => (t.match(/Desfeito[^\n]*|Trabalho desfeito/) || [''])[0]);
 ok(r.nos2 === nos0, `desfazer tirou as duas notas: ${r.nos2}`);
 
@@ -161,11 +163,11 @@ await foto(p, 'equipe-05-ajustar');
 await card.getByRole('button', { name: 'Aprovar' }).click();
 await p.waitForTimeout(400);
 ok(await card.locator('.nv-st.st-aprovado').count() >= 1, 'aprovado por você');
-r.segunda = await p.locator('.react-flow__node', { hasText: 'Segunda' }).count(); r.nosF = await p.locator('.react-flow__node').count(); ok(r.nosF === nos0 + 1, 'a nota fica: ' + r.segunda + ' / ' + r.nosF);
+r.segunda = await p.locator('.react-flow__node', { hasText: 'Segunda' }).count(); r.nosF = await quantos(); ok(r.nosF === nos0 + 1, 'a nota fica: ' + r.segunda + ' / ' + r.nosF);
 
 // Terceiro: desfazer enquanto o Fiscal ainda confere (não pode travar nem mentir no aviso).
 await p.evaluate(() => { window.__turnos = {}; window.__segura = true; });
-const nos3 = await p.locator('.react-flow__node').count();
+const nos3 = await quantos();
 await card.getByLabel(/Pedido para/).fill('Outra nota');
 await card.getByLabel(/Pedido para/).press('Enter');
 await p.waitForSelector('.nv-el .nv-parecer.conf', { timeout: 15000 });
@@ -173,7 +175,7 @@ await card.getByRole('button', { name: 'Desfazer tudo' }).click();
 await p.waitForTimeout(500);
 r.toast3 = await p.locator('body').innerText().then((t) => (t.match(/Trabalho desfeito|Não deu para desfazer/) || [''])[0]);
 ok(r.toast3 === 'Trabalho desfeito', 'desfaz mesmo com o Fiscal conferindo: ' + r.toast3);
-ok(await p.locator('.react-flow__node').count() === nos3, 'a nota saiu');
+ok(await quantos() === nos3, 'a nota saiu');
 await p.evaluate(() => window.__solta?.());
 await p.waitForTimeout(500);
 ok(await card.locator('.nv-st.st-desfeito').count() >= 1, 'continua desfeito depois que o Fiscal responde');
