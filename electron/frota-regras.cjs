@@ -281,6 +281,24 @@ const telaSemEspaco = (b) => String(b ?? '').replace(/\x1b\][^\x07\x1b]*(?:\x07|
  * Várias frases de cada tela: eles redesenham só as letras que mudaram, e uma palavra pode chegar incompleta.
  */
 const perguntaConfianca = (b) => /Trustth(?:is|e)(?:repository|folder|workspace|directory)\?|trustthefilesinthisfolder|Doyoutrust|Hooksneedreview|hooksareneworchanged|Hookscanrunoutside|Trustallandcontinue/i.test(telaSemEspaco(b));
+/** Outro agente continua a tarefa: o que ele precisa saber, porque a conversa do primeiro não vai junto. */
+function recadoDePassagem({ de, pasta, recados = 0, base = '', resposta = '', texto = '' }) {
+  const lidos = Array.from({ length: recados }, (_, i) => `${pasta}/recado-${i + 1}.md`);
+  return [
+    `Outro agente (${de}) começou este trabalho, nesta mesma pasta. Agora quem continua é você.`,
+    `1. Leia o pedido completo em ${pasta}/pedido.md${lidos.length ? ` e os recados que vieram depois: ${lidos.join(', ')}` : ''}.`,
+    `2. Veja o que já foi feito, com "git status" e "git diff ${String(base).slice(0, 12)}".`,
+    '3. Continue de onde ele parou, sem refazer o que já está certo.',
+    ...(resposta ? [`O que ele contou por último (confira no código antes de confiar):\n\n${String(resposta).split('\n').map((l) => `> ${l}`).join('\n')}`] : []),
+    ...(texto ? [`O que a pessoa pediu agora:\n\n${texto}`] : []),
+  ].join('\n\n');
+}
+/** A tarefa muda de mãos. Sai o que era só do primeiro: a conversa, o modelo, o limite do plano dele. */
+function passou(t, agente, nome, agora) {
+  const { sessaoId: _s, conversou, modelo: _m, esforco: _e, limite: _l, resposta: _r, jaFez = [], ...r } = t;
+  const antes = [...new Set([...jaFez, ...(conversou ? [t.agente] : [])])].filter((x) => x !== agente);
+  return { ...novoPasso(r, { tipo: 'passou', alvo: nome, em: agora }), agente, ...(antes.length ? { jaFez: antes } : {}) };
+}
 /** Frase fixa que avisa o agente de um recado novo. O texto da pessoa fica no arquivo, nunca no terminal. */
 const promptRecado = (arquivo) => `Tem um recado novo no arquivo ${arquivo}. Leia e faça o que ele pede.`;
 
@@ -301,4 +319,4 @@ function programaDireto(agente, file, { win, existe, node }) {
   return js && node ? { file: node, antes: [js] } : null;
 }
 
-module.exports = { PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, telaSemEspaco, perguntaConfianca, promptRecado, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };
+module.exports = { PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, telaSemEspaco, perguntaConfianca, promptRecado, recadoDePassagem, passou, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };

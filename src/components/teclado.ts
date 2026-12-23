@@ -10,6 +10,8 @@ export function voltaDoTab(e: Tecla, caixa: HTMLElement) {
   const i = f.indexOf(document.activeElement as HTMLElement);
   if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === -1 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
 }
+/** As janelas abertas, da primeira à de cima. Uma pode abrir a outra: só a de cima segura o teclado. */
+const pilha: object[] = [];
 /**
  * Segura o teclado na janela enquanto ela existe. Se o foco se perder (clique no fundo, botão que sumiu), as teclas
  * continuam sendo dela: sem isto, um Backspace apagava o card escolhido no quadro atrás. Ao fechar, o foco volta a quem abriu.
@@ -17,12 +19,12 @@ export function voltaDoTab(e: Tecla, caixa: HTMLElement) {
 export function useTecladoPreso(caixa: RefObject<HTMLElement | null>, aoFechar: () => void) {
   const fechar = useRef(aoFechar); fechar.current = aoFechar;
   useEffect(() => {
-    const antes = document.activeElement as HTMLElement | null;
+    const antes = document.activeElement as HTMLElement | null, eu = {}; pilha.push(eu);
     const fora = (e: KeyboardEvent) => {
-      const c = caixa.current; if (!c || c.contains(e.target as Node)) return;
+      const c = caixa.current; if (!c || pilha.at(-1) !== eu || c.contains(e.target as Node)) return;
       e.stopPropagation(); if (e.key === 'Escape') fechar.current(); else voltaDoTab(e, c);
     };
     window.addEventListener('keydown', fora, true);
-    return () => { window.removeEventListener('keydown', fora, true); if (antes?.isConnected && (!document.activeElement || document.activeElement === document.body)) antes.focus({ preventScroll: true }); };
+    return () => { pilha.splice(pilha.indexOf(eu), 1); window.removeEventListener('keydown', fora, true); if (antes?.isConnected && (!document.activeElement || document.activeElement === document.body)) antes.focus({ preventScroll: true }); };
   }, [caixa]);
 }

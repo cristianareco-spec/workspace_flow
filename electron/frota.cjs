@@ -548,9 +548,11 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   };
   const lerPedido = (s) => { const x = String(s ?? '').trim(); if (!x) throw new Error('Escreva o que o agente deve fazer.'); if (x.length > MAX_PEDIDO) throw new Error('Pedido grande demais. Resuma ou divida em duas tarefas.'); return x; };
 
+  const conhecido = (agente) => { if (!Object.hasOwn(AGENTES, agente)) throw new Error(`Escolha um destes agentes: ${Object.values(AGENTES).map((x) => x.nome).join(', ')}.`); };
+
   async function criar({ root, pedido, agente, modelo = '', esforco = '' }) {
     const texto = lerPedido(pedido);
-    if (!Object.hasOwn(AGENTES, agente)) throw new Error(`Escolha um destes agentes: ${Object.values(AGENTES).map((x) => x.nome).join(', ')}.`);
+    conhecido(agente);
     if (modelo && !MODELO_OK.test(modelo)) throw new Error('Nome de modelo inválido.');
     if (esforco && !AGENTES[agente].esforcos.includes(esforco)) throw new Error('Nível de esforço inválido.');
     podeAbrir(); programa(agente);
@@ -601,6 +603,26 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     return publica(pegar(id));
   }
   const continuar = (id) => mandar(id, 'Você foi interrompido. Veja o que já está pronto nesta pasta e continue o pedido de onde parou.');
+  /**
+   * Outro agente continua a mesma tarefa, na mesma cópia: o limite do plano do primeiro acabou, ou a pessoa quer outro.
+   * O que já foi feito fica, e o novo recebe por escrito o que aconteceu. Se ele não puder abrir aqui, nada muda.
+   */
+  const passar = (id, agente, texto) => comTrava(id, async () => {
+    let t = pegar(id);
+    if (t.juntada) throw new Error('Esta tarefa já está no projeto. Crie outra para continuar.');
+    conhecido(agente);
+    if (agente === t.agente) throw new Error(`O ${AGENTES[agente].nome} já está nesta tarefa.`);
+    programa(agente); temCopia(t);
+    const pedido = String(texto ?? '').trim() ? lerPedido(texto) : '', de = AGENTES[t.agente]?.nome ?? 'de outra versão do trama';
+    if (vivos.has(id)) {
+      await parar(id); t = pegar(id);
+      if (vivos.has(id)) throw new Error(`O ${de} não fechou. Espere um instante e tente de novo.`);
+    }
+    const n = (t.recados || 0) + 1, arq = escrever(t, `recado-${n}.md`, R.recadoDePassagem({ de, pasta: t.pasta, recados: n - 1, base: t.baseCommit, resposta: t.resposta, texto: pedido }));
+    por(id, { ...R.passou(t, agente, AGENTES[agente].nome, agora()), recados: n });
+    try { return await lancar(id, { prompt: `${R.promptInicial(t.titulo, `${t.pasta}/pedido.md`)} ${R.promptRecado(arq)}` }); }
+    catch (err) { por(id, t); throw err; }
+  });
   async function parar(id) {
     const t = pegar(id), v = vivos.get(id);
     if (!v) return publica(t);
@@ -697,9 +719,11 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     if (marca) throw new Error(`O arquivo ${marca} ainda tem duas versões misturadas. Peça para o agente acertar.`);
     await git(t.copia, ['add', '-A']);
     const algo = (await git(t.copia, ['diff', ...DIFF, '--cached', '--quiet'], { aceita: [0, 1] })).cod === 1 || await noMeio(t.copia);
-    if (algo) await git(t.copia, [...await autor(t.copia), 'commit', '-m', t.titulo, '-m', `Feito na frota do trama com o ${AGENTES[t.agente]?.nome ?? t.agente}.`]);
+    if (algo) await git(t.copia, [...await autor(t.copia), 'commit', '-m', t.titulo, '-m', `Feito na frota do trama com ${comQuem(t)}.`]);
     return l;
   }
+  /** Todos os que trabalharam na tarefa: "o Claude Code, o Codex e o Cursor". */
+  const comQuem = (t) => { const l = [...(t.jaFez ?? []), t.agente].map((a) => `o ${AGENTES[a]?.nome ?? a}`); return l.length < 2 ? l[0] : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`; };
   const juntar = (id) => comTrava(id, async () => {
     const t = pegar(id);
     if (t.juntada) throw new Error('Esta tarefa já está no projeto.');
@@ -756,7 +780,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   /** A pessoa mexeu num arquivo da cópia pelo editor do trama: conta de novo. */
   const tocou = (id) => { if (tarefas.has(id)) contar(id); };
   const copiaAberta = (id) => { const t = pegar(id); if (t.juntada) throw new Error('Esta tarefa já está no projeto: a cópia dela não existe mais.'); return pastaDe(id); };
-  return { tocou, copiaAberta, retrato, lista, projeto, preparar, criar, mandar, continuar, parar, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, pastaDe, fechar };
+  return { tocou, copiaAberta, retrato, lista, projeto, preparar, criar, mandar, continuar, passar, parar, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, pastaDe, fechar };
 }
 
 /** Liga a frota à janela do trama. */
@@ -784,6 +808,7 @@ function setup({ getMain, DATA, terminal, ensure }) {
   h('criar', async (p) => frota.criar({ ...p, root: await ensure(p?.root) }));
   for (const nome of ['continuar', 'parar', 'arquivos', 'juntar', 'acertar', 'descartar', 'retrato']) h(nome, (id) => frota[nome](String(id)));
   h('mandar', (id, texto) => frota.mandar(String(id), texto));
+  h('passar', (id, agente, texto) => frota.passar(String(id), String(agente), texto));
   h('responder', (id, pid, r) => frota.responder(String(id), String(pid), String(r)));
   h('diff', (id, f) => frota.diff(String(id), String(f)));
   h('pasta', (id) => shell.openPath(frota.pastaDe(String(id))));

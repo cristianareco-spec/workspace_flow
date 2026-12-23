@@ -34,7 +34,7 @@ const casos = {
     const muda = (id, x) => p.evaluate(([i, y]) => window.__f.programa(i, y), [id, x]).then(() => espera(120));
     igual([await fio(p, 'claude'), await faixa(p, 'git')], ['procurando', 'procurando'], 'procurando: fio pontilhado'); ok(await p.getByText('Procurando os agentes…').isVisible(), 'o motivo aparece no rodapé'); ok(await pe(p, 'Pular este passo').isVisible(), 'dá para pular');
     await muda('git', { estado: 'falta' }); await muda('claude', { estado: 'falta' }); await muda('codex', { estado: 'falta' }); ok(await p.getByText('Falta o Git e um agente.').isVisible(), 'diz o que falta'); igual(await fio(p, 'claude'), 'solto', 'falta: fio pendurado');
-    ok(await prog(p, 'cursor').count() === 0, 'a lista começa curta'); await p.getByRole('button', { name: /Ver mais 6 agentes/ }).click(); ok(await prog(p, 'cursor').isVisible() && await prog(p, 'aider').count() === 1, 'e mostra todos a pedido');
+    ok(await prog(p, 'cursor').isVisible() && await prog(p, 'copilot').count() === 1 && await prog(p, 'aider').count() === 0, 'a lista começa com quem trabalha na Frota'); await p.getByRole('button', { name: /Ver mais 3 agentes/ }).click(); ok(await prog(p, 'aider').count() === 1 && await prog(p, 'gemini').count() === 1, 'e mostra todos a pedido');
     await prog(p, 'claude').getByRole('button', { name: 'Instalar' }).click(); await espera(400); igual((await t.chamadas('preparo.rodar'))[0], ['claude', 'instalar'], 'instalar chama o instalador oficial'); igual([await estado(p, 'claude'), await fio(p, 'claude')], ['instalar', 'puxando'], 'instalando: a luz corre no fio');
     ok(await prog(p, 'claude').locator('.term-host').isVisible() && await p.getByText('Instalador oficial do Claude Code').isVisible(), 'o terminal abre embaixo da linha'); await espera(500); igual(await prog(p, 'claude').locator('.term-host').evaluate((h) => h.querySelector('.xterm-screen').getBoundingClientRect().bottom <= h.getBoundingClientRect().bottom + 0.5), true, 'a última linha do terminal aparece inteira'); await foto(p, 'instalando');
     // Esc dentro do terminal é do programa, não da janela
@@ -47,7 +47,7 @@ const casos = {
     // falhou: o terminal fica, com o motivo
     await prog(p, 'codex').getByRole('button', { name: 'Instalar' }).click(); await espera(200); await muda('codex', { rodando: { acao: 'instalar', terminal: 'preparo-codex-1', saiu: 1 } }); ok(await p.getByText('Não instalou. O motivo está no terminal').isVisible() && await prog(p, 'codex').locator('.term-host').count() === 1, 'falha: diz e deixa o terminal'); await prog(p, 'codex').getByRole('button', { name: 'Fechar o terminal' }).click(); await espera(200); igual(await prog(p, 'codex').locator('.term-host').count(), 0, 'e dá para fechar');
     // só com quem não trabalha na Frota
-    await muda('claude', { estado: 'falta', versao: undefined }); await muda('cursor', { estado: 'instalado' }); ok(await p.getByText('O Cursor abre no terminal do quadro.', { exact: false }).isVisible(), 'avisa que a Frota precisa de outro');
+    await muda('claude', { estado: 'falta', versao: undefined }); await muda('opencode', { estado: 'instalado' }); ok(await p.getByText('O opencode abre no terminal do quadro.', { exact: false }).isVisible(), 'avisa que a Frota precisa de outro'); await muda('cursor', { estado: 'pronto' }); igual(await p.getByText('abre no terminal do quadro.', { exact: false }).count(), 0, 'com o Cursor pronto, o aviso some');
     await p.getByRole('button', { name: 'Procurar de novo' }).click(); await espera(200); ok((await t.chamadas('preparo.lista')).some((a) => a[0] === true), 'procurar de novo confere tudo');
     const antes = (await t.chamadas('preparo.lista')).length; await p.evaluate(() => window.dispatchEvent(new Event('focus'))); await espera(150); igual((await t.chamadas('preparo.lista')).length, antes + 1, 'voltar para o trama confere de novo');
     // passo das ferramentas: a mesma tela de conectar, por cima
@@ -100,8 +100,8 @@ const casos = {
     await u.p.locator('.bv-ferr [data-ligar="notion"]').click(); await u.p.locator('.itg-pback').waitFor(); await espera(300); await foto(u.p, 'boas-ligar'); await u.p.keyboard.press('Escape'); await u.p.locator('.itg-pback').waitFor({ state: 'detached' }); ok(await u.p.locator('.bv-fundo').isVisible(), 'Esc fecha primeiro a ligação'); await u.p.keyboard.press('Escape'); await u.p.locator('.bv-fundo').waitFor({ state: 'detached' }); erros.push(...u.erros); await u.fecha();
   },
   async calma() {
-    // menos movimento, escuro e janela estreita: nada anda sozinho e nada sai da tela
-    for (const [w, h] of [[1000, 640], [760, 700], [560, 760]]) {
+    // menos movimento, escuro e a menor janela do app: nada anda sozinho e nada sai da tela
+    for (const [w, h] of [[1024, 640], [1280, 720]]) {
       const t = await abrirTela(nav, com(BOM, { ls: NUNCA, w, h, reducedMotion: 'reduce', colorScheme: 'dark', cfg: { tema: 'dark' } })), { p } = t; await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
       if (!await jan(p).count()) { await p.evaluate(() => { history.pushState({}, '', '/frota'); dispatchEvent(new PopStateEvent('popstate')); }); } await jan(p).waitFor(); await espera(500);
       igual(await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity && a.effect.target?.closest?.('.pr')).length), 0, `${w}: nada anda sozinho`);

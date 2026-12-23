@@ -13,7 +13,8 @@ const tudo = (estado, troca = {}) => IDS.map((id) => p(id, troca[id] ?? estado))
 // a tela e o motor falam dos mesmos programas, na mesma ordem
 igual(IDS, LISTA.map((x) => x.id), 'tela e motor têm listas diferentes');
 ok(IDS.every((id) => INFO[id]?.nome), 'programa sem nome na tela');
-igual(IDS.filter((id) => INFO[id].frota), ['claude', 'codex'], 'só Claude Code e Codex trabalham na Frota');
+const FROTA = ['claude', 'codex', 'cursor', 'antigravity', 'copilot'];
+igual(IDS.filter((id) => INFO[id].frota), FROTA, 'quem trabalha na Frota');
 
 // o que falta para seguir
 igual(falta(tudo('procurando')), 'Procurando os agentes…', 'enquanto procura');
@@ -25,8 +26,9 @@ igual(falta(tudo('falta', { claude: 'pronto', git: 'velho' })), 'O Git deste com
 igual(falta(tudo('falta', { claude: 'pronto', git: 'pronto' })), '', 'um agente e o Git bastam');
 igual(falta(tudo('procurando', { claude: 'pronto', git: 'pronto' })), '', 'não espera os outros agentes');
 igual(falta(tudo('falta', { git: 'pronto', cursor: 'pronto' })), '', 'agente de terminal também serve para seguir');
-ok(/Claude Code ou no Codex/.test(avisoFrota(tudo('falta', { git: 'pronto', cursor: 'pronto' }))), 'não avisa que a Frota precisa de Claude Code ou Codex');
-igual(avisoFrota(tudo('falta', { git: 'pronto', cursor: 'pronto', codex: 'pronto' })), '', 'aviso da Frota sobrando');
+igual(avisoFrota(tudo('falta', { git: 'pronto', cursor: 'pronto' })), '', 'o Cursor trabalha na Frota: nada a avisar');
+for (const id of ['opencode', 'aider', 'gemini']) { const a = avisoFrota(tudo('falta', { git: 'pronto', [id]: 'pronto' })); ok(a.includes(INFO[id].nome) && FROTA.every((x) => a.includes(INFO[x].nome.replace('GitHub ', ''))), `${id} só abre no terminal, e o aviso diz quem trabalha na Frota: ${a}`); }
+igual(avisoFrota(tudo('falta', { git: 'pronto', aider: 'pronto', codex: 'pronto' })), '', 'aviso da Frota sobrando');
 igual(avisoFrota(tudo('falta', { git: 'pronto' })), '', 'aviso da Frota sem agente nenhum');
 
 // o que a linha diz e o botão que ela tem
@@ -50,10 +52,10 @@ igual(acaoDe(p('copilot', 'instalado'))?.acao, 'entrar', 'Copilot oferece entrar
 igual(acaoDe(p('codex', 'falta', { rodando: { acao: 'instalar', terminal: 'x' } })), null, 'sem segundo clique enquanto instala');
 igual(acaoDe(p('opencode', 'falta', { precisa: 'node' }))?.acao, 'site', 'sem Node: leva para a página oficial');
 
-// a lista curta: Claude Code, Codex e o que já existe no computador; a ordem não muda quando o estado muda
-igual(vistos(tudo('procurando'), false).map((x) => x.id), ['claude', 'codex'], 'lista curta');
-igual(vistos(tudo('falta', { aider: 'instalado' }), false).map((x) => x.id), ['claude', 'codex', 'aider'], 'achado entra na lista curta');
-igual(vistos(tudo('falta', { cursor: 'falta' }).map((x) => (x.id === 'cursor' ? { ...x, rodando: { acao: 'instalar', terminal: 'x' } } : x)), false).map((x) => x.id), ['claude', 'codex', 'cursor'], 'quem está instalando não some da lista');
+// a lista curta: quem trabalha na Frota e o que já existe no computador; a ordem não muda quando o estado muda
+igual(vistos(tudo('procurando'), false).map((x) => x.id), FROTA, 'lista curta');
+igual(vistos(tudo('falta', { aider: 'instalado' }), false).map((x) => x.id), [...FROTA, 'aider'], 'achado entra na lista curta');
+igual(vistos(tudo('falta').map((x) => (x.id === 'aider' ? { ...x, rodando: { acao: 'instalar', terminal: 'x' } } : x)), false).map((x) => x.id), [...FROTA, 'aider'], 'quem está instalando não some da lista');
 igual(vistos(tudo('falta', { gemini: 'pronto' }), true).map((x) => x.id), IDS.filter((id) => INFO[id].papel === 'agente'), 'lista inteira na ordem fixa');
 
 // a teia da esquerda: cada agente é um fio do urdume; Git, GitHub e o projeto são a trama que passa por eles
@@ -132,7 +134,7 @@ igual(comProjetos(['/p/a'], ['/p/b', '/p/a/', '/p/b']), ['/p/a', '/p/b'], 'junta
 ok(comProjetos(Array.from({ length: 60 }, (_, i) => `/p/${i}`), ['/p/novo']).length === 40 && comProjetos(Array.from({ length: 60 }, (_, i) => `/p/${i}`), ['/p/novo']).at(-1) === '/p/novo', 'a lista tem limite e o novo fica');
 ok(mesmaPasta('C:\\Projetos\\Loja', 'c:/projetos/loja/') && !mesmaPasta('/p/Loja', '/p/loja'), 'no Windows a maiúscula e a barra não importam; no resto importam');
 igual(nomeDaRaiz('C:\\Projetos\\loja\\'), 'loja', 'nome da pasta no Windows'); igual(nomeDaRaiz('/p/loja'), 'loja', 'nome da pasta');
-const dia = 86400000, hoje = Date.now();
+const dia = 86400000, hoje = new Date().setHours(12, 0, 0, 0); // meio-dia: o teste não muda de resultado conforme a hora em que roda
 igual(dizerConhecido({ root: '/p/a', nome: 'a', conversas: 1, ultima: hoje - 2 * dia, agentes: ['claude'], git: true }, hoje), '1 conversa. A última há 2 dias', 'uma conversa');
 igual(dizerConhecido({ root: '/p/a', nome: 'a', conversas: 12, ultima: hoje - 1000, agentes: ['claude'], git: true }, hoje), '12 conversas. A última hoje', 'várias conversas, hoje');
 igual(dizerConhecido({ root: '/p/a', nome: 'a', conversas: 3, ultima: hoje - 1.2 * dia, agentes: [], git: false }, hoje), '3 conversas. A última ontem', 'ontem');

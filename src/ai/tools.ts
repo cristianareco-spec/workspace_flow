@@ -23,6 +23,7 @@ import { kindSummary } from '../data/buildKinds';
 import { newScene, normScene, sceneFromSpec, sceneToSpec, type SceneData } from '../data/scene';
 import { achado, evidencias, type Troca } from '../data/agente';
 import * as codigo from './codigo';
+import { prontosAgora } from '../data/quemFaz';
 import { marcaDe, semChaves, somarLeitura, acharTarefa, normParecer, normPropostas, resumoParaIA, textoDasMudancas, useFrotaIA } from '../data/frotaIA';
 import { projetosDaFrota, useFrota } from '../data/frotaStore';
 import { DEV_SIZE, DEVICE_SIZE, devFromSpec, devToSpec, type DevData, type DevKind } from '../data/dev';
@@ -1311,7 +1312,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
     }
     case 'ver_frota': {
       const { lista } = useFrota.getState(), { propostas, pareceres } = useFrotaIA.getState();
-      return { output: { ...resumoParaIA(lista, { propostas, pareceres, agora: Date.now() }), aviso: DE_AGENTE }, summary: lista.length === 1 ? 'Viu 1 tarefa na Frota' : `Viu ${lista.length} tarefas na Frota` };
+      return { output: { ...resumoParaIA(lista, { propostas, pareceres, agora: Date.now(), prontos: prontosAgora() }), aviso: DE_AGENTE }, summary: lista.length === 1 ? 'Viu 1 tarefa na Frota' : `Viu ${lista.length} tarefas na Frota` };
     }
     case 'ler_mudancas_frota': {
       const t = daFrota(args), so = str(args.arquivo);

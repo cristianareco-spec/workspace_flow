@@ -56,7 +56,7 @@ export function FrotaBody({ id, d }: { id: string; d: DevData }) {
         {abertas.map((t) => <CartaoTarefa key={t.id} t={t} agora={agora} projeto={!d.root} ligado={false} onAbrir={() => abrir(`t:${t.id}`)} />)}
       </div>
       <footer className="fc-pe"><span className="fr-dica">{frotaReal ? (prontas ? `${prontas} já no projeto` : '') : 'Exemplo: os agentes rodam no app.'}</span><button className="btn sm p nodrag" disabled={!frotaReal} onClick={() => setNova(true)}><Icon name="plus" size={13} />Nova tarefa</button></footer>
-      {nova && createPortal(<Suspense fallback={null}><NovaTarefa inicial={{ root: d.root ?? '', pedido: '', agente: 'claude' }} onFechar={() => setNova(false)} onCriada={() => setNova(false)} /></Suspense>, document.body)}
+      {nova && createPortal(<Suspense fallback={null}><NovaTarefa inicial={{ root: d.root ?? '', pedido: '' }} onFechar={() => setNova(false)} onCriada={() => setNova(false)} /></Suspense>, document.body)}
     </div>
   );
 }

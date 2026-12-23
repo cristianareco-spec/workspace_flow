@@ -4,6 +4,7 @@
  * coluna do quadro. Nada fica gravado como "status": é sempre calculado na hora.
  */
 import type { PassoFrota, TarefaFrota } from '../platform';
+import { NOME_FROTA } from './agentesFrota.ts';
 
 export type ColunaId = 'construindo' | 'validando' | 'revisao' | 'pronto';
 export const COLUNAS: { id: ColunaId; nome: string; dica: string; vazio: string }[] = [
@@ -13,11 +14,17 @@ export const COLUNAS: { id: ColunaId; nome: string; dica: string; vazio: string 
   { id: 'pronto', nome: 'Pronto', dica: 'Já está no projeto', vazio: 'O que você aprovar fica aqui.' },
 ];
 
-export type SituacaoId = 'abrindo' | 'sem_sinal' | 'confianca' | 'trabalhando' | 'conferindo' | 'permissao' | 'pergunta' | 'falhou' | 'parou' | 'interrompida' | 'revisar' | 'respondeu' | 'conflito' | 'pronta';
+export type SituacaoId = 'abrindo' | 'sem_sinal' | 'confianca' | 'conta' | 'ferramentas' | 'comeco' | 'trabalhando' | 'conferindo' | 'permissao' | 'pergunta' | 'falhou' | 'parou' | 'interrompida' | 'revisar' | 'respondeu' | 'conflito' | 'pronta';
 export type Situacao = {
   id: SituacaoId; coluna: ColunaId; texto: string;
   /** A tarefa só anda com uma ação da pessoa. */
   precisa: boolean; tom: 'neutro' | 'vivo' | 'atencao' | 'erro' | 'ok'; nota?: string;
+};
+/** Antes de começar, o programa parou numa tela dele. Só dá para responder no terminal. */
+const NA_TELA: Record<NonNullable<TarefaFrota['naTela']>, (nome: string) => { texto: string; nota: string }> = {
+  conta: (n) => ({ texto: 'Falta entrar na conta', nota: `Entre na conta do ${n} pelo terminal. É só uma vez.` }),
+  ferramentas: (n) => ({ texto: 'Quer usar as ferramentas do projeto', nota: `Este projeto liga o ${n} a ferramentas de fora. Responda no terminal.` }),
+  comeco: (n) => ({ texto: 'Primeira vez neste computador', nota: `O ${n} mostra as cores e os termos de uso no terminal. É só uma vez.` }),
 };
 const ESPERA_SINAL = 45_000, SILENCIO = 10 * 60_000;
 
@@ -28,6 +35,7 @@ export function situacao(t: TarefaFrota, agora = Date.now()): Situacao {
   if (t.juntada) return { id: 'pronta', coluna: 'pronto', texto: 'No projeto', precisa: false, tom: 'ok' };
   if (!t.viva && t.atividade !== 'parado' && t.atividade !== 'falhou') return { id: 'parou', coluna: 'construindo', texto: 'Parou no meio', precisa: true, tom: 'atencao' };
   if (t.atividade === 'falhou') return { id: 'falhou', coluna: 'construindo', texto: 'Não conseguiu continuar', precisa: true, tom: 'erro', nota: t.falha };
+  if (t.naTela) return { id: t.naTela, coluna: 'construindo', precisa: true, tom: 'atencao', ...NA_TELA[t.naTela](NOME_FROTA[t.agente]) };
   if (t.confianca) return { id: 'confianca', coluna: 'construindo', texto: 'Quer saber se você confia na pasta', precisa: true, tom: 'atencao' };
   if (t.atividade === 'permissao') return { id: 'permissao', coluna: onde, texto: `Pede para ${t.permissao?.oque ?? 'continuar'}`, precisa: true, tom: 'atencao' };
   if (t.atividade === 'pergunta') return { id: 'pergunta', coluna: 'construindo', texto: 'Tem uma pergunta', precisa: true, tom: 'atencao', nota: t.pergunta };
@@ -126,9 +134,9 @@ export function exemplosFrota(agora = Date.now()): TarefaFrota[] {
   return [
     { ...b, id: 'ex1', passos: passosEx([['voce', ''], ['leu', 'src/checkout/Total.tsx', 6, true], ['procurou', 'pagamento', 2, true], ['editou', 'src/checkout/Pix.tsx', 3, true], ['conferiu', 'npm test', 1, false, 'FAIL src/checkout/Pix.test.tsx\n  O código Pix deveria ter 32 letras\n  Esperado: 32\n  Recebido: 0'], ['editou', 'src/checkout/Pix.tsx', 1, true], ['conferiu', 'npm test', 1, true], ['editou', 'src/checkout/Pix.tsx']], agora), titulo: 'Pagamento por Pix no checkout', pedido: 'Troque o cartão pelo Pix como primeira opção no checkout.', agente: 'claude', ramo: 'trama/pagamento-por-pix-ex1', criada: agora - 12 * m, atividade: 'trabalhando', desde: agora - 11 * m, ultimoSinal: agora, fazendo: 'Editando src/checkout/Pix.tsx', mudou: { arquivos: 4, mais: 126, menos: 18 }, arquivos: [a('src/checkout/Pix.tsx', 84, 0, true), a('src/checkout/Checkout.tsx', 27, 14), a('src/checkout/checkout.css', 12, 4), a('src/ui/Campo.tsx', 3)] },
     { ...b, id: 'ex2', passos: [...passosEx([['voce', ''], ['leu', 'src/clientes/Lista.tsx', 4, true], ['editou', 'src/ui/Campo.tsx', 1, true]], agora - 60_000), { n: 4, tipo: 'rodou', alvo: 'npm install fuse.js', em: agora - 50_000, pediu: true }], titulo: 'Busca por nome na lista de clientes', pedido: 'Coloque um campo de busca na lista de clientes.', agente: 'codex', ramo: 'trama/busca-por-nome-ex2', criada: agora - 8 * m, atividade: 'permissao', antes: 'trabalhando', desde: agora - m, ultimoSinal: agora, permissao: { id: 'ex', ferramenta: 'Bash', oque: 'rodar um comando', texto: 'npm install fuse.js', motivo: 'Instala a busca aproximada', perigo: '', sempre: true, em: agora - m }, mudou: { arquivos: 2, mais: 41, menos: 3 }, arquivos: [a('src/clientes/Lista.tsx', 33, 3), a('src/ui/Campo.tsx', 8)] },
-    { ...b, id: 'ex3', passos: passosEx([['voce', ''], ['leu', 'src/relatorio/Mensal.tsx', 9, true], ['editou', 'src/relatorio/pdf.ts', 4, true], ['editou', 'src/relatorio/Mensal.tsx', 2, true], ['rodou', 'npm run build', 1, false, "src/relatorio/pdf.ts(18,9): error TS2345\n  O valor da soma veio como texto, e a função espera um número."], ['conferiu', 'npm test']], agora), titulo: 'Relatório mensal em PDF', pedido: 'Gere o relatório do mês em PDF.', agente: 'codex', ramo: 'trama/relatorio-mensal-ex3', criada: agora - 25 * m, atividade: 'conferindo', desde: agora - 2 * m, ultimoSinal: agora, fazendo: 'Rodando npm test', mudou: { arquivos: 6, mais: 210, menos: 12 }, arquivos: [a('src/relatorio/pdf.ts', 118, 0, true), a('src/relatorio/Mensal.tsx', 52, 9), a('src/relatorio/dados.ts', 21, 3), a('src/relatorio/pdf.teste.ts', 15, 0, true), a('src/menu.ts', 3), a('package.json', 1)] },
+    { ...b, id: 'ex3', passos: passosEx([['voce', ''], ['leu', 'src/relatorio/Mensal.tsx', 9, true], ['editou', 'src/relatorio/pdf.ts', 4, true], ['editou', 'src/relatorio/Mensal.tsx', 2, true], ['rodou', 'npm run build', 1, false, "src/relatorio/pdf.ts(18,9): error TS2345\n  O valor da soma veio como texto, e a função espera um número."], ['conferiu', 'npm test']], agora), titulo: 'Relatório mensal em PDF', pedido: 'Gere o relatório do mês em PDF.', agente: 'cursor', ramo: 'trama/relatorio-mensal-ex3', criada: agora - 25 * m, atividade: 'conferindo', desde: agora - 2 * m, ultimoSinal: agora, fazendo: 'Rodando npm test', mudou: { arquivos: 6, mais: 210, menos: 12 }, arquivos: [a('src/relatorio/pdf.ts', 118, 0, true), a('src/relatorio/Mensal.tsx', 52, 9), a('src/relatorio/dados.ts', 21, 3), a('src/relatorio/pdf.teste.ts', 15, 0, true), a('src/menu.ts', 3), a('package.json', 1)] },
     { ...b, id: 'ex4', passos: passosEx([['voce', ''], ['leu', 'src/login/Login.tsx', 5, true], ['editou', 'src/login/Login.tsx', 2, true], ['editou', 'src/login/codigo.ts', 1, true], ['conferiu', 'npm test', 1, true], ['terminou', '']], agora - 5 * m), titulo: 'Tela de login mais simples', pedido: 'Deixe a tela de login com um campo só.', agente: 'claude', ramo: 'trama/tela-de-login-ex4', criada: agora - 41 * m, atividade: 'parado', desde: agora - 5 * m, ultimoSinal: agora - 5 * m, turnos: 1, resposta: 'A tela de login agora pede só o e-mail e manda um código. Os testes passaram.', mudou: { arquivos: 3, mais: 64, menos: 88 }, arquivos: [a('src/login/Login.tsx', 41, 76), a('src/login/codigo.ts', 21, 12), a('src/ui/Campo.tsx', 2)] },
-    { ...b, id: 'ex5', titulo: 'Cor da marca nos botões', pedido: 'Use a cor da marca nos botões.', agente: 'claude', ramo: 'trama/cor-da-marca-ex5', viva: false, criada: agora - 95 * m, atividade: 'parado', desde: agora - 70 * m, turnos: 1, mudou: { arquivos: 5, mais: 32, menos: 30 }, juntada: { em: agora - 60 * m, commit: 'a1b2c3d' } },
+    { ...b, id: 'ex5', titulo: 'Cor da marca nos botões', pedido: 'Use a cor da marca nos botões.', agente: 'antigravity', ramo: 'trama/cor-da-marca-ex5', viva: false, criada: agora - 95 * m, atividade: 'parado', desde: agora - 70 * m, turnos: 1, mudou: { arquivos: 5, mais: 32, menos: 30 }, juntada: { em: agora - 60 * m, commit: 'a1b2c3d' } },
   ];
 }
 

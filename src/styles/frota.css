@@ -71,6 +71,7 @@ body:has(.fr-painel.solto) .bv-lista { z-index: 59; } /* os primeiros passos fic
 .fr-resposta, .fr-pedido { font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fr-pedido { color: var(--text-2); }
 .fr-ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px 16px; margin: 0; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; }
+.fr-ficha .fr-antes { color: var(--text-3); } .fr-ficha .fr-antes small { font-size: 12px; } .fr-ficha .fr-antes svg, .fr-ficha .fr-antes img { opacity: .7; }
 .fr-ficha dd { margin: 4px 0 0; display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
 .fr-abrir { align-self: flex-start; margin-left: -8px; }
 .fr-arqs { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
@@ -88,7 +89,8 @@ body:has(.fr-painel.solto) .bv-lista { z-index: 59; } /* os primeiros passos fic
 .fr-rodape > .fr-botoes { justify-content: flex-end; }
 .fr-rodape > .fr-botoes .g:first-child { margin-right: auto; }
 .fr-ajuste { display: flex; align-items: flex-end; gap: 8px; }
-.fr-ajuste textarea { flex: 1; }
+.fr-ajuste textarea { flex: 1; min-width: 0; }
+.fr-para { flex: none; display: flex; flex-direction: column; gap: 6px; width: 152px; } .fr-para .btn { justify-content: center; }
 .fr-ajuste textarea, .fr-form textarea { height: auto; padding: 9px 11px; line-height: 1.5; resize: vertical; }
 
 .fr-nova { width: min(600px, 100%); }
@@ -112,6 +114,17 @@ fieldset.fr-campo > .rot { margin-bottom: 7px; }
 .fr-agentes label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fr-agentes input { position: absolute; opacity: 0; pointer-events: none; }
 .fr-agentes b { display: block; font-size: 13.5px; } .fr-agentes small { font-size: 12px; color: var(--text-3); }
+.fr-agentes small.t-ok { color: var(--ok); } .fr-agentes small.t-atencao { color: var(--warn); }
+.fr-agentes :is(label, .fr-outro) > span:last-child { min-width: 0; }
+.fr-outro { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: 12px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.fr-outro:hover { background: var(--hover); border-color: var(--accent); } .fr-outro:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fr-outro small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-logos { display: flex; flex: none; gap: 4px; opacity: .72; }
+.fr-procura { grid-column: 1 / -1; margin: 0; padding: 10px 2px; font-size: 13px; color: var(--text-2); }
+.fr-mais-um { display: grid; place-items: center; width: 15px; height: 15px; border: 1px dashed var(--border-strong); border-radius: 5px; font: 700 12px/1 var(--font); color: var(--accent); }
+.sel.fr-quem { font-size: 13px; }
+/* logo dentro do botão principal: fundo branco, para nenhuma marca sumir no coral */
+.btn.p > .ic-agente { box-sizing: content-box; padding: 2px; margin: -2px 0; border-radius: 5px; background: #fff; color: #0A0A0A; }
 .fr-mais summary { width: max-content; font-size: 13px; color: var(--text-2); cursor: pointer; }
 .fr-mais .fr-linha { margin-top: 12px; }
 .fr-pe { align-items: center; }

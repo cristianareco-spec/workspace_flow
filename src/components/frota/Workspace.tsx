@@ -31,7 +31,8 @@ import { CobertoCtx, useCoberto } from './useCoberto';
 import { useQuieto } from '../useQuieto';
 import { esquecerCopias } from '../../data/porSalvar';
 import { Comando } from './Comando';
-import { mandar, type Rascunho } from './acoes';
+import { mandar, type Rascunho, passar } from './acoes';
+import { SeletorAgente, useParaQuem } from './QuemFaz';
 import '../../styles/frota-teia.css';
 import '../../styles/frota-dentro.css';
 
@@ -143,13 +144,13 @@ function Tarefa({ t, agora, tudo, avisos }: { t: TarefaFrota; agora: number; tud
 }
 /** Falar com o agente sem sair do quadro. */
 function Recado({ t, agora }: { t: TarefaFrota; agora: number }) {
-  const chave = `ajuste:${t.id}`, [texto, setTexto] = useRascunho(chave), [indo, setIndo] = useState(false), s = situacao(t, agora), livre = s.coluna === 'revisao' && !t.exemplo;
+  const chave = `ajuste:${t.id}`, [texto, setTexto] = useRascunho(chave), [indo, setIndo] = useState(false), s = situacao(t, agora), livre = s.coluna === 'revisao' && !t.exemplo, { para, setPara, passa } = useParaQuem(t);
   if (t.juntada) return null;
-  const x = texto.trim(), enviar = async () => { if (!x || !livre || indo) return; setIndo(true); if (await mandar(t, x)) enviado(chave, x); setIndo(false); };
+  const x = texto.trim(), enviar = async () => { if (!(x || passa) || !livre || indo) return; setIndo(true); if (await (passa ? passar(t, para, x) : mandar(t, x))) enviado(chave, x); setIndo(false); };
   return (
     <form className="float cv-float fr-comando" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
-      <textarea rows={1} value={texto} maxLength={40000} onChange={(e) => setTexto(e.target.value)} placeholder={livre ? 'Quer algum ajuste? Escreva aqui.' : 'Escreva o próximo ajuste enquanto o agente termina.'} aria-label="Pedir ajuste ao agente" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void enviar(); } }} />
-      <div className="fr-comando-pe"><span className="fr-dica">{t.exemplo ? 'Exemplo: os agentes rodam no app para computador.' : livre ? 'O agente continua na mesma conversa.' : 'Dá para mandar quando ele terminar a vez.'}</span><span className="grow" /><button className="btn sm p" disabled={!x || !livre || indo}><Icon name="send" size={13} />{indo ? 'Mandando…' : 'Pedir ajuste'}</button></div>
+      <textarea rows={1} value={texto} maxLength={40000} onChange={(e) => setTexto(e.target.value)} placeholder={passa ? 'Quer dizer alguma coisa para ele? Se quiser, escreva aqui.' : livre ? 'Quer algum ajuste? Escreva aqui.' : 'Escreva o próximo ajuste enquanto o agente termina.'} aria-label="Pedir ajuste ao agente" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void enviar(); } }} />
+      <div className="fr-comando-pe">{livre && <SeletorAgente agente={para} onEscolher={setPara} label="Quem continua a tarefa" disabled={indo} />}<span className="fr-dica">{t.exemplo ? 'Exemplo: os agentes rodam no app para computador.' : passa ? 'Ele lê o pedido e o que já foi feito, e continua daqui.' : livre ? 'O agente continua na mesma conversa.' : 'Dá para mandar quando ele terminar a vez.'}</span><span className="grow" /><button className="btn sm p" disabled={!(x || passa) || !livre || indo}><Icon name={passa ? 'arrow' : 'send'} size={13} />{indo ? 'Um instante…' : passa ? 'Passar tarefa' : 'Pedir ajuste'}</button></div>
     </form>
   );
 }

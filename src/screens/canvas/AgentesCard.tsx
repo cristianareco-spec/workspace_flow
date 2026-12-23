@@ -21,7 +21,7 @@ import type { DevData } from '../../data/dev';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { useCanvasActions } from './context';
 import { ExpandBtn, FileBadge } from './CodeCards';
-import { AGENTES, AgenteLogo, ESFORCOS, MODELOS } from './agentesInfo';
+import { AGENTES, AgenteLogo, ESFORCOS, MODELOS, SESSOES } from './agentesInfo';
 import { ramoDeTrabalho, repoDoRemoto, telasDaSessao, ultimaMudanca, type TelaProjeto } from '../../data/agentesFluxo';
 import { abrirLink } from '../../components/NavDentro';
 import { CommitsSessao } from '../../components/agentes/CommitsSessao';
@@ -427,7 +427,7 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
         <div className="ag-lista">
           <div className="ag-filtros" role="tablist" aria-label="Filtrar por agente">
             <button role="tab" aria-selected={!d.filtro} className={!d.filtro ? 'on' : ''} onClick={() => update(id, { filtro: '' } as Partial<DevData>)}>Todos<em>{lista?.length ?? 0}</em></button>
-            {(Object.keys(AGENTES) as AgenteSessao[]).filter((a) => contagem[a] || d.filtro === a).map((a) => (
+            {SESSOES.filter((a) => contagem[a] || d.filtro === a).map((a) => (
               <button key={a} role="tab" aria-selected={d.filtro === a} className={d.filtro === a ? 'on' : ''} title={AGENTES[a].nome} onClick={() => update(id, { filtro: d.filtro === a ? '' : a } as Partial<DevData>)}><AgenteLogo a={a} size={13} /><em>{contagem[a]}</em></button>
             ))}
           </div>
@@ -450,7 +450,7 @@ export function AgentesBody({ id, d }: { id: string; d: DevData }) {
           <div className="ag-novo" title="Abrir um agente novo nesta pasta, num terminal do quadro">
             <small>Novo</small>
             {real && root && <button className="ag-novo-f" title="Vários agentes ao mesmo tempo, cada um numa cópia deste projeto" onClick={() => navigate(`/frota?projeto=${encodeURIComponent(root)}`)}>Na Frota</button>}
-            {(Object.keys(AGENTES) as AgenteSessao[]).map((a) => <button key={a} className="ag-novo-b" title={`Novo ${AGENTES[a].nome}`} aria-label={`Novo ${AGENTES[a].nome}`} onClick={() => novoAgente(a)}><AgenteLogo a={a} size={14} /></button>)}
+            {SESSOES.map((a) => <button key={a} className="ag-novo-b" title={`Novo ${AGENTES[a].nome}`} aria-label={`Novo ${AGENTES[a].nome}`} onClick={() => novoAgente(a)}><AgenteLogo a={a} size={14} /></button>)}
           </div>
         </div>
         {/* chat */}

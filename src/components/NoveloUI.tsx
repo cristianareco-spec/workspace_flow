@@ -2,14 +2,14 @@
  * Peças de tela dos novelos (0.35): logo do motor com o uso do plano, editor do avatar, seletor de motor.
  */
 import { useEffect, useState } from 'react';
-import { desktop, type AgentId, type AgentInfo, type LimiteIa } from '../platform';
+import { desktop, type AgenteFrota, type AgentId, type AgentInfo, type LimiteIa } from '../platform';
 import { AGENTES } from '../screens/canvas/agentesInfo';
 import { ACESSORIOS, BICHOS, FORMAS, OLHOS, PELO_COR, PELOS, SOBRANCELHAS, TEXTURAS, type Avatar, type Motor } from '../data/novelos';
 import { AgenteIcone } from './AgenteIcone';
 import { NoveloAvatar } from './NoveloAvatar';
 
 /** O ícone do programa que faz o trabalho, ou a chave quando é a API. */
-export function MotorLogo({ a, size = 16 }: { a: AgentId | 'api'; size?: number }) {
+export function MotorLogo({ a, size = 16 }: { a: AgentId | AgenteFrota | 'api'; size?: number }) {
   if (a === 'api') return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden><path d="M7 14a5 5 0 1 1 4.9-6H22v4h-2v3h-3v-3h-5.1A5 5 0 0 1 7 14Zm0-3a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" fill="currentColor" /></svg>;
   return <AgenteIcone a={a} size={size} />;
 }

@@ -365,7 +365,7 @@ const TOOLS = [
   },
   {
     name: 'ver_frota',
-    description: 'Mostra a Frota: as tarefas de código que agentes (Claude Code e Codex) fazem agora, cada um numa cópia do projeto. Devolve pedido, situação, o que o agente está fazendo, nomes dos arquivos mudados, arquivos em que mais de um agente mexe e as propostas que esperam a pessoa. Use antes de falar da Frota, de propor tarefas ou de conferir uma.',
+    description: 'Mostra a Frota: as tarefas de código que agentes (Claude Code, Codex, Cursor, Antigravity e GitHub Copilot) fazem agora, cada um numa cópia do projeto. Devolve os agentes prontos neste computador (agentes_prontos), pedido, situação, o que o agente está fazendo, nomes dos arquivos mudados, arquivos em que mais de um agente mexe e as propostas que esperam a pessoa. Use antes de falar da Frota, de propor tarefas ou de conferir uma.',
     input_schema: { type: 'object', properties: {} },
   },
   {
@@ -381,7 +381,7 @@ const TOOLS = [
   {
     name: 'propor_tarefa_frota',
     description: 'Propõe tarefas para a Frota. Elas aparecem na tela como propostas, e a pessoa começa, ajusta ou dispensa cada uma. Divida o trabalho para que duas tarefas não mexam nos mesmos arquivos, e escreva cada pedido completo: o agente só recebe esse texto.',
-    input_schema: { type: 'object', properties: { projeto: { type: 'string', description: 'Nome do projeto, como aparece em ver_frota. Sem ele, a pessoa escolhe.' }, tarefas: { type: 'array', description: 'De 1 a 8.', items: { type: 'object', properties: { titulo: { type: 'string', description: 'Curto, até 60 letras.' }, pedido: { type: 'string', description: 'O que fazer, onde, e como saber que ficou pronto.' }, agente: { type: 'string', enum: ['claude', 'codex'] } }, required: ['titulo', 'pedido'] } } }, required: ['tarefas'] },
+    input_schema: { type: 'object', properties: { projeto: { type: 'string', description: 'Nome do projeto, como aparece em ver_frota. Sem ele, a pessoa escolhe.' }, tarefas: { type: 'array', description: 'De 1 a 8.', items: { type: 'object', properties: { titulo: { type: 'string', description: 'Curto, até 60 letras.' }, pedido: { type: 'string', description: 'O que fazer, onde, e como saber que ficou pronto.' }, agente: { type: 'string', enum: ['claude', 'codex', 'cursor', 'antigravity', 'copilot'], description: 'Opcional: um dos agentes_prontos de ver_frota. Com mais de um pronto, dá para dividir entre eles. Sem isto, faz quem a pessoa usou por último.' } }, required: ['titulo', 'pedido'] } } }, required: ['tarefas'] },
   },
   {
     name: 'registrar_investigacao',

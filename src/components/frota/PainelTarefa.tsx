@@ -4,11 +4,13 @@
  */
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { desktop, type ArquivoFrota, type TarefaFrota } from '../../platform';
+import { desktop, type AgenteFrota, type ArquivoFrota, type TarefaFrota } from '../../platform';
+import { NOME_FROTA } from '../../data/agentesFrota';
+import { prepararAgente } from '../../data/preparoStore';
+import { useOutroPronto } from '../../data/quemFaz';
 import { diffExemplo, linhasDoDiff, semLinhas, situacao, tempoCurto } from '../../data/frota';
 import { enviado, useRascunho } from '../../data/rascunhos';
 import { fraseDoErro } from '../../data/voz';
-import { AGENTES } from '../../screens/canvas/agentesInfo';
 import { Icon } from '../ui';
 import { Rotulo, Titulo } from '../Titulo';
 import { MotorLogo } from '../NoveloUI';
@@ -16,10 +18,17 @@ import { useQuieto } from '../useQuieto';
 import { useCoberto } from './useCoberto';
 import { Linhas, Mudou, Permissao, Sinal } from './CartaoTarefa';
 import { conferir, Parecer, useLendo } from './Parecer';
-import { abrirPasta, acertar, continuar, descartar, juntar, mandar, parar } from './acoes';
+import { abrirPasta, acertar, continuar, descartar, juntar, mandar, parar, passar } from './acoes';
+import { SeletorAgente, useParaQuem } from './QuemFaz';
 
 const XTerm = lazy(() => import('../../screens/canvas/DevLive').then((m) => ({ default: m.XTerm })));
 type Aba = 'resumo' | 'mudancas' | 'terminal';
+/** O que fazer no terminal de cada programa para entrar na conta. */
+const COMO_ENTRAR: Partial<Record<AgenteFrota, string>> = {
+  cursor: 'Aperte qualquer tecla aqui embaixo. O navegador abre para você entrar.',
+  antigravity: 'Escolha como entrar com as setas e aperte Enter.',
+  copilot: 'Escreva /login aqui embaixo e aperte Enter.',
+};
 
 /** No Workspace, o arquivo também abre sozinho, numa janela. No quadro não há janelas. */
 export const AbrirArquivo = createContext<((t: TarefaFrota, arquivo: string) => void) | null>(null);
@@ -39,12 +48,15 @@ export function PainelTarefa({ t, agora, arquivo = '', onFechar }: { t: TarefaFr
 /** `arquivo`: já abre nas mudanças dele ('*' = na lista). `semTitulo`: a janela já mostra o nome na barra dela. */
 export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }: { t: TarefaFrota; agora: number; arquivo?: string; ferramentas?: React.ReactNode; semTitulo?: boolean }) {
   const s = situacao(t, agora);
-  const precisaTerminal = s.id === 'pergunta' || s.id === 'confianca' || s.id === 'sem_sinal';
+  const precisaTerminal = ['pergunta', 'confianca', 'sem_sinal', 'conta', 'ferramentas', 'comeco'].includes(s.id);
+  // sem conta, ou com o limite do plano no fim, outra assinatura pode continuar
+  const outro = useOutroPronto(t.agente, !t.exemplo && (s.id === 'conta' || (s.id === 'falhou' && !!t.limite)));
   const [aba, setAba] = useState<Aba>(arquivo ? 'mudancas' : precisaTerminal ? 'terminal' : 'resumo');
   const [indo, setIndo] = useState(false);
   useEffect(() => { if (arquivo) setAba('mudancas'); else if (precisaTerminal) setAba('terminal'); }, [precisaTerminal, arquivo]);
   const fazer = async (fn: (t: TarefaFrota) => Promise<unknown>) => { setIndo(true); await fn(t); setIndo(false); };
   const trava = indo || !!t.exemplo;
+  const seguirCom = outro && <button className="btn p" disabled={indo} onClick={() => void fazer((x) => passar(x, outro))}><MotorLogo a={outro} size={15} />Continuar com o {NOME_FROTA[outro]}</button>;
   const abas: [Aba, string][] = [['resumo', 'Resumo'], ['mudancas', t.mudou.arquivos ? `Mudanças (${t.mudou.arquivos})` : 'Mudanças'], ...(t.juntada || t.exemplo ? [] : [['terminal', 'Terminal'] as [Aba, string]])];
   const vista = abas.some(([a]) => a === aba) ? aba : 'resumo';
   const trabalhando = t.viva && !s.precisa;
@@ -56,9 +68,9 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
         <div className="seg" role="tablist" aria-label="Partes da tarefa">{abas.map(([a, n]) => <button key={a} role="tab" aria-selected={vista === a} className={vista === a ? 'on' : ''} onClick={() => setAba(a)}>{n}</button>)}</div>
       </header>
       {vista === 'resumo' && <div className="fr-corpo nowheel nodrag">
-        {s.id === 'permissao' && <section className="fr-decide"><Titulo tom="atencao" icone="lock">{AGENTES[t.agente].nome} pede para {t.permissao?.oque}</Titulo><Permissao t={t} /></section>}
+        {s.id === 'permissao' && <section className="fr-decide"><Titulo tom="atencao" icone="lock">{NOME_FROTA[t.agente]} pede para {t.permissao?.oque}</Titulo><Permissao t={t} /></section>}
         {s.id === 'conflito' && <section className="fr-decide"><Titulo tom="atencao" icone="git-merge">Bateu com outra mudança</Titulo><p>O projeto mudou nos mesmos lugares enquanto o agente trabalhava. Ele pode juntar as duas versões na cópia, e você revisa de novo.</p><ul className="fr-arqs-min">{t.conflito?.map((a) => <li key={a}><code>{a}</code></li>)}</ul><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(acertar)}>Pedir para o agente acertar</button></div></section>}
-        {(s.id === 'parou' || s.id === 'falhou' || s.id === 'interrompida') && <section className="fr-decide"><Titulo tom={s.id === 'falhou' ? 'erro' : 'atencao'} icone={s.id === 'falhou' ? 'alert' : 'pause'}>{s.texto}</Titulo><p>{s.nota ?? `${s.id === 'interrompida' ? 'O agente parou no meio e espera uma nova ordem' : 'O agente fechou antes de terminar'}. O que ele já fez está guardado na cópia.`}</p><div className="fr-botoes"><button className="btn p" disabled={trava} onClick={() => void fazer(continuar)}><Icon name="play" size={13} />Continuar de onde parou</button></div></section>}
+        {(s.id === 'parou' || s.id === 'falhou' || s.id === 'interrompida') && <section className="fr-decide"><Titulo tom={s.id === 'falhou' ? 'erro' : 'atencao'} icone={s.id === 'falhou' ? 'alert' : 'pause'}>{s.texto}</Titulo><p>{s.nota ?? `${s.id === 'interrompida' ? 'O agente parou no meio e espera uma nova ordem' : 'O agente fechou antes de terminar'}. O que ele já fez está guardado na cópia.`}{outro && ` Se não quiser esperar, o ${NOME_FROTA[outro]} continua daqui, com a sua outra assinatura.`}</p><div className="fr-botoes">{seguirCom}<button className={`btn${outro ? '' : ' p'}`} disabled={trava} onClick={() => void fazer(continuar)}><Icon name="play" size={13} />{outro ? 'Tentar de novo' : 'Continuar de onde parou'}</button>{t.limite && !outro && !t.exemplo && <button className="btn" onClick={prepararAgente}>Preparar outro agente</button>}</div></section>}
         {t.sobrou && <section className="fr-decide"><Titulo tom="atencao" icone="folder">A cópia ficou no computador</Titulo>
           {t.sobrou.guardados.length ? <><p>O trabalho já está no projeto. Estes arquivos não entraram e existem só na cópia. Guarde o que precisar antes de tirar a tarefa do quadro.</p><ul className="fr-arqs-min">{t.sobrou.guardados.map((a) => <li key={a}><code>{a}</code></li>)}</ul></> : <p>O trabalho já está no projeto. {t.sobrou.motivo}</p>}
           <div className="fr-botoes"><button className="btn" onClick={() => void abrirPasta(t)}><Icon name="folder" size={13} />Abrir a cópia</button></div></section>}
@@ -66,7 +78,7 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
         {t.resposta && <section><Titulo tom="agente" marca={<MotorLogo a={t.agente} size={14} />}>O que o agente respondeu</Titulo><div className="fr-resposta">{t.resposta}</div></section>}
         <section><Titulo tom="voce" icone="user">O pedido</Titulo><div className="fr-pedido">{t.pedido}</div></section>
         <dl className="fr-ficha">
-          <div><Rotulo como="dt" icone="terminal">Agente</Rotulo><dd><MotorLogo a={t.agente} size={14} />{AGENTES[t.agente].nome}</dd></div>
+          <div><Rotulo como="dt" icone="terminal">Agente</Rotulo><dd><MotorLogo a={t.agente} size={14} />{NOME_FROTA[t.agente]}</dd>{!!t.jaFez?.length && <dd className="fr-antes" title={`Antes: ${t.jaFez.map((a) => NOME_FROTA[a]).join(', ')}`}><small>Antes</small>{t.jaFez.map((a) => <MotorLogo key={a} a={a} size={13} />)}</dd>}</div>
           <div><Rotulo como="dt" icone="folder">Projeto</Rotulo><dd>{t.projeto}</dd></div>
           <div><Rotulo como="dt" icone="git-branch">{t.juntada ? 'Juntada em' : 'Vai para'}</Rotulo><dd>{t.base}</dd></div>
           <div><Rotulo como="dt" icone="clock">Criada</Rotulo><dd>{tempoCurto(agora - t.criada) === 'agora' ? 'agora' : `há ${tempoCurto(agora - t.criada)}`}</dd></div>
@@ -76,6 +88,8 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
       {vista === 'mudancas' && <Mudancas t={t} inicial={arquivo === '*' ? '' : arquivo} />}
       {vista === 'terminal' && <div className="fr-term nodrag">
         {s.id === 'confianca' && <p className="fr-aviso">Responda aqui se você confia nesta pasta: setas para escolher, Enter para confirmar. {t.agente === 'codex' ? 'O Codex pergunta também sobre os avisos que ele manda ao trama (“hooks”). ' : ''}É só na primeira vez deste projeto.</p>}
+        {s.id === 'conta' && <div className="fr-aviso"><p><b>{s.texto} do {NOME_FROTA[t.agente]}.</b> {COMO_ENTRAR[t.agente] ?? 'Entre aqui embaixo.'} É só uma vez.</p>{seguirCom}</div>}
+        {(s.id === 'ferramentas' || s.id === 'comeco') && <p className="fr-aviso">{s.nota}</p>}
         {s.id === 'pergunta' && <p className="fr-aviso">{t.pergunta || 'O agente fez uma pergunta.'} Responda aqui no terminal.</p>}
         <div className="term-box fr-xterm"><Suspense fallback={null}><XTerm id={`frota-${t.id}`} fontSize={12.5} /></Suspense></div>
       </div>}
@@ -87,20 +101,23 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
 /** `meio`: o agente parou no meio. Dá para juntar o que há, mas o caminho em destaque é continuar. */
 function Rodape({ t, trabalhando, revisar, meio, fala, indo, fazer }: { t: TarefaFrota; trabalhando: boolean; revisar: boolean; meio: boolean; fala: boolean; indo: boolean; fazer: (fn: (t: TarefaFrota) => Promise<unknown>) => Promise<void> }) {
   const chave = `ajuste:${t.id}`, [texto, setTexto] = useRascunho(chave);
-  const lendo = useLendo(t);
-  const enviar = () => { const x = texto.trim(); if (x) void fazer(async (y) => { if (await mandar(y, x)) enviado(chave, x); }); };
+  const lendo = useLendo(t), { para, setPara, passa } = useParaQuem(t);
+  const enviar = () => { const x = texto.trim(); if (x || passa) void fazer(async (y) => { if (await (passa ? passar(y, para, x) : mandar(y, x))) enviado(chave, x); }); };
   return (
     <footer className="fr-rodape nodrag">
       {fala && <div className="fr-ajuste">
-        <textarea className="field" rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Quer algum ajuste? Escreva aqui." aria-label="Pedir ajuste ao agente" onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar(); } }} />
-        <button className="btn" disabled={indo || !texto.trim()} onClick={enviar}><Icon name="send" size={13} />Pedir ajuste</button>
+        <textarea className="field" rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={passa ? `O ${NOME_FROTA[para]} lê o pedido e o que já foi feito. Quer dizer mais alguma coisa?` : 'Quer algum ajuste? Escreva aqui.'} aria-label="Pedir ajuste ao agente" onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar(); } }} />
+        <div className="fr-para">
+          <SeletorAgente agente={para} onEscolher={setPara} label="Quem continua a tarefa" disabled={indo} />
+          <button className={`btn${passa ? ' p' : ''}`} disabled={indo || !(passa || texto.trim())} onClick={enviar}><Icon name={passa ? 'arrow' : 'send'} size={13} />{passa ? 'Passar tarefa' : 'Pedir ajuste'}</button>
+        </div>
       </div>}
       <div className="fr-botoes">
         {t.juntada ? <button className="btn g" disabled={indo} onClick={() => void fazer(descartar)}>Tirar do quadro</button> : <>
           <button className="btn g perigo" disabled={indo} onClick={() => void fazer(descartar)}><Icon name="trash" size={13} />Descartar</button>
           {t.viva && <button className="btn" disabled={indo} onClick={() => void fazer(parar)}><Icon name="stop" size={12} />{trabalhando ? 'Parar' : 'Fechar agente'}</button>}
           {revisar && <button className="btn" disabled={indo || lendo} onClick={() => conferir(t)}><Icon name="spark" size={13} />{lendo ? 'IA conferindo…' : 'Conferir com a IA'}</button>}
-          {revisar && <button className={`btn${meio ? '' : ' p'}`} disabled={indo} onClick={() => void fazer(juntar)}><Icon name="git-merge" size={14} />{indo ? 'Um instante…' : 'Juntar ao projeto'}</button>}
+          {revisar && <button className={`btn${meio || passa ? '' : ' p'}`} disabled={indo} onClick={() => void fazer(juntar)}><Icon name="git-merge" size={14} />{indo ? 'Um instante…' : 'Juntar ao projeto'}</button>}
         </>}
       </div>
     </footer>

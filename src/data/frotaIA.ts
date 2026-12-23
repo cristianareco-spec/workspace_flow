@@ -3,12 +3,13 @@
  * tarefas novas. Começar, permitir comando, juntar e descartar continuam sendo só da pessoa: nada aqui faz isso.
  */
 import { create } from 'zustand';
-import type { ArquivoFrota, TarefaFrota } from '../platform';
+import type { AgenteFrota, ArquivoFrota, TarefaFrota } from '../platform';
+import { ehDaFrota, NOME_FROTA } from './agentesFrota.ts';
 import { situacao, tempoCurto } from './frota.ts';
 import { recusa } from './agente.ts';
 import { disputas } from './frotaTeia.ts';
 
-export type PropostaFrota = { id: string; root: string; projeto: string; titulo: string; pedido: string; agente: 'claude' | 'codex'; em: number; exemplo?: boolean };
+export type PropostaFrota = { id: string; root: string; projeto: string; titulo: string; pedido: string; /** Sugestão da IA. Sem ela, ou se ele não está aqui, faz quem estiver pronto. */ agente?: AgenteFrota; em: number; exemplo?: boolean };
 export type ParecerFrota = { veredito: 'aprovado' | 'ajustar'; resumo: string; pontos: string[]; /** Ajuste sugerido: só vai para o agente se a pessoa mandar. */ recado?: string; em: number; /** Retrato do trabalho que a IA leu. */ marca: string; /** Quantos arquivos ela leu, de quantos mudaram. */ leu?: [number, number] };
 /** O que a IA leu de uma tarefa, e em que ponto o trabalho estava. Sem leitura não há parecer. */
 export type LeituraFrota = { marca: string; lidos: string[]; total: number };
@@ -38,19 +39,20 @@ export const somarLeitura = (antes: LeituraFrota | undefined, marca: string, lid
 export const parecerVale = (p: ParecerFrota | undefined, t: TarefaFrota) => !!p && (!!t.juntada || t.atividade === 'parado') && p.marca === marcaDe(t);
 
 /** Só o andamento. Comando, resposta e código ficam em ler_mudancas_frota, que pede a permissão da pessoa. */
-export function resumoParaIA(l: TarefaFrota[], { propostas, pareceres, agora }: { propostas: PropostaFrota[]; pareceres: Record<string, ParecerFrota>; agora: number }) {
+export function resumoParaIA(l: TarefaFrota[], { propostas, pareceres, agora, prontos = [] }: { propostas: PropostaFrota[]; pareceres: Record<string, ParecerFrota>; agora: number; prontos?: AgenteFrota[] }) {
   return {
+    agentes_prontos: prontos.map((id) => ({ id, nome: NOME_FROTA[id] })),
     tarefas: l.map((t) => {
       const s = situacao(t, agora), p = pareceres[t.id];
       return {
-        id: t.id, titulo: t.titulo, projeto: t.projeto, agente: t.agente === 'claude' ? 'Claude Code' : 'Codex', situacao: s.texto, espera_a_pessoa: s.precisa, ha: tempoCurto(agora - t.desde),
+        id: t.id, titulo: t.titulo, projeto: t.projeto, agente: NOME_FROTA[t.agente], situacao: s.texto, espera_a_pessoa: s.precisa, ha: tempoCurto(agora - t.desde),
         pedido: t.pedido.slice(0, 1500), ...(t.fazendo ? { fazendo: /^Rodando /.test(t.fazendo) ? 'Rodando um comando' : t.fazendo } : {}), ...(s.nota ? { nota: s.nota } : {}), ...(t.permissao ? { pede_permissao_para: t.permissao.oque, risco: t.permissao.perigo || undefined } : {}),
         mudou: t.mudou, arquivos: (t.arquivos ?? []).slice(0, 40).map((a) => a.arquivo), ...(t.conflito?.length ? { conflito_em: t.conflito } : {}),
         ...(parecerVale(p, t) ? { parecer: p.veredito } : {}),
       };
     }),
     arquivos_disputados: [...disputas(l)].map(([k, v]) => ({ arquivo: k.slice(k.indexOf('|') + 1), tarefas: v.map((t) => t.titulo) })),
-    propostas_esperando: propostas.map((p) => ({ titulo: p.titulo, projeto: p.projeto || 'a escolher', agente: p.agente })),
+    propostas_esperando: propostas.map((p) => ({ titulo: p.titulo, projeto: p.projeto || 'a escolher', agente: p.agente ?? 'quem estiver pronto' })),
   };
 }
 
@@ -75,7 +77,7 @@ export function normPropostas(a: Rec, conhecidos: [root: string, nome: string][]
   const [root, projeto] = certos.length === 1 ? certos[0] : ['', ''];
   const l = (Array.isArray(a.tarefas) ? a.tarefas : []).map((x) => (x && typeof x === 'object' ? (x as Rec) : {})).filter((x) => txt(x.pedido, 10)).slice(0, MAX_PROPOSTAS);
   if (!l.length) throw new Error('Mande pelo menos uma tarefa com o pedido escrito.');
-  return l.map((x, i) => { const pedido = txt(x.pedido, 12_000); return { id: `p${agora.toString(36)}${i}${Math.random().toString(36).slice(2, 6)}`, root, projeto, titulo: txt(x.titulo, 80) || pedido.split('\n')[0].slice(0, 80), pedido, agente: x.agente === 'codex' ? 'codex' as const : 'claude' as const, em: agora }; });
+  return l.map((x, i) => { const pedido = txt(x.pedido, 12_000); return { id: `p${agora.toString(36)}${i}${Math.random().toString(36).slice(2, 6)}`, root, projeto, titulo: txt(x.titulo, 80) || pedido.split('\n')[0].slice(0, 80), pedido, ...(ehDaFrota(x.agente) ? { agente: x.agente } : {}), em: agora }; });
 }
 
 const TRAVAS = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lock|composer\.lock|Cargo\.lock|Gemfile\.lock|poetry\.lock)$|\.min\.(js|css)$|\.map$/i;
@@ -122,7 +124,7 @@ const obj = (x: unknown): Rec => (x && typeof x === 'object' && !Array.isArray(x
 export function lerGuardado(cru: string | null): Guardado {
   let x: Rec = {}; try { x = obj(JSON.parse(cru ?? '{}')); } catch { /* estragado: começa vazio */ }
   const propostas = (Array.isArray(x.propostas) ? x.propostas : []).map(obj).flatMap((p): PropostaFrota[] => (txt(p.id, 60) && txt(p.pedido, 12_000)
-    ? [{ id: txt(p.id, 60), root: txt(p.root, 600), projeto: txt(p.projeto, 120), titulo: txt(p.titulo, 80) || txt(p.pedido, 80), pedido: txt(p.pedido, 12_000), agente: p.agente === 'codex' ? 'codex' : 'claude', em: Number(p.em) || 0 }] : [])).slice(-40);
+    ? [{ id: txt(p.id, 60), root: txt(p.root, 600), projeto: txt(p.projeto, 120), titulo: txt(p.titulo, 80) || txt(p.pedido, 80), pedido: txt(p.pedido, 12_000), ...(ehDaFrota(p.agente) ? { agente: p.agente } : {}), em: Number(p.em) || 0 }] : [])).slice(-40);
   const pareceres = Object.fromEntries(Object.entries(obj(x.pareceres)).flatMap(([id, v]): [string, ParecerFrota][] => { const p = obj(v), leu = Array.isArray(p.leu) ? p.leu.map(Number) : [];
     return (p.veredito === 'aprovado' || p.veredito === 'ajustar') && txt(p.resumo, 400) && txt(p.marca, 200)
       ? [[id, { veredito: p.veredito, resumo: txt(p.resumo, 400), pontos: (Array.isArray(p.pontos) ? p.pontos : []).map((y) => txt(y, 300)).filter(Boolean).slice(0, 8), ...(txt(p.recado, 4000) ? { recado: txt(p.recado, 4000) } : {}), em: Number(p.em) || 0, marca: txt(p.marca, 200), ...(leu.length === 2 && leu.every(Number.isFinite) ? { leu: [leu[0], leu[1]] } : {}) }]] : []; }));

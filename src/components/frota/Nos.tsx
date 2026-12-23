@@ -55,7 +55,7 @@ const NoProjeto = memo(function NoProjeto({ data: d }: P<NoTeia, 'projeto'>) {
       </ul>
       {!!d.root && <div className="fr-botoes nodrag">
         <button className="btn sm" onClick={() => ir.dentroProjeto(d.root)}><Icon name="route" size={13} />Ver por dentro</button>
-        <button className="btn sm" disabled={!frotaReal} onClick={() => nova({ root: d.root, pedido: '', agente: 'claude' })}><Icon name="plus" size={13} />Nova tarefa</button>
+        <button className="btn sm" disabled={!frotaReal} onClick={() => nova({ root: d.root, pedido: '' })}><Icon name="plus" size={13} />Nova tarefa</button>
       </div>}
       {/* sem tarefa, o fio do projeto está solto: a primeira estica ele */}
       {d.vazio && <svg className="tt-solto" width="40" height="64" viewBox="-20 0 40 64" aria-hidden><path d={fioSolto(0, 0, 46)} /></svg>}
@@ -105,7 +105,7 @@ const NoPedido = memo(function NoPedido({ data: { t } }: P<NoDentro, 'pedido'>) 
     </section>
   );
 });
-const ICONE = { voce: 'user', leu: 'doc', procurou: 'search', editou: 'pen', rodou: 'terminal', conferiu: 'check', web: 'globe', ajudante: 'users', usou: 'plug', terminou: 'flag', falhou: 'alert', caiu: 'alert', interrompeu: 'pause' } as const;
+const ICONE = { voce: 'user', leu: 'doc', procurou: 'search', editou: 'pen', rodou: 'terminal', conferiu: 'check', web: 'globe', ajudante: 'users', usou: 'plug', terminou: 'flag', falhou: 'alert', caiu: 'alert', interrompeu: 'pause', passou: 'arrow' } as const;
 const NoPasso = memo(function NoPasso({ data: { t, p, vivo, remendo } }: P<NoDentro, 'passo'>) {
   const ruim = (p.ok === false && !remendo) || p.tipo === 'falhou' || p.tipo === 'caiu', arquivo = p.tipo === 'editou' || p.tipo === 'leu', i = arquivo ? p.alvo.lastIndexOf('/') + 1 : 0;
   const abrir = () => {
@@ -162,7 +162,7 @@ const NoNumeros = memo(function NoNumeros({ data: { ix, root } }: P<NoDentro, 'n
       <div className="fr-botoes nodrag">
         <button className="btn sm" disabled={demo} onClick={() => abrirPastas(root, ix.name)}><Icon name="folder" size={13} />Arquivos</button>
         <button className="btn sm" disabled={demo} onClick={() => abrirTerminal(root, ix.name)}><Icon name="terminal" size={13} />Terminal</button>
-        <button className="btn sm" disabled={!frotaReal} onClick={() => nova({ root, pedido: '', agente: 'claude' })}><Icon name="plus" size={13} />Nova tarefa</button>
+        <button className="btn sm" disabled={!frotaReal} onClick={() => nova({ root, pedido: '' })}><Icon name="plus" size={13} />Nova tarefa</button>
       </div>
     </section>
   );

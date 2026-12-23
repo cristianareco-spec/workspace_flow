@@ -83,7 +83,7 @@ let e = '';
 // propostas: nunca um caminho vindo da IA; projeto só entre os conhecidos
 const cs = [['/p/loja', 'loja'], ['/p/site', 'site']];
 const np = normPropostas({ projeto: 'LOJA', tarefas: [{ titulo: 'Um', pedido: 'Faça um', agente: 'codex' }, { pedido: 'Faça dois', agente: 'gpt' }, { titulo: 'vazia' }] }, cs, 9);
-ok(np.length === 2 && np[0].root === '/p/loja' && np[0].agente === 'codex' && np[1].agente === 'claude' && np[1].titulo === 'Faça dois', 'propostas ' + JSON.stringify(np));
+ok(np.length === 2 && np[0].root === '/p/loja' && np[0].agente === 'codex' && np[1].agente === undefined && np[1].titulo === 'Faça dois', 'propostas ' + JSON.stringify(np));
 ok(normPropostas({ projeto: '/etc', tarefas: [{ pedido: 'x' }] }, cs, 9)[0].root === '' && normPropostas({ tarefas: [{ pedido: 'x' }] }, [cs[0]], 9)[0].root === '/p/loja' && normPropostas({ tarefas: [{ pedido: 'x' }] }, cs, 9)[0].root === '', 'projeto desconhecido fica para a pessoa escolher');
 ok(normPropostas({ tarefas: Array.from({ length: 30 }, () => ({ pedido: 'x' })) }, cs, 9).length === MAX_PROPOSTAS, 'limite de propostas');
 e = ''; try { normPropostas({ tarefas: [] }, cs, 9); } catch (x) { e = x.message; } ok(!!e, 'sem tarefas é recusado');

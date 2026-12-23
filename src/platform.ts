@@ -208,9 +208,11 @@ type Bridge = {
     projeto: (root: string) => Promise<ProjetoFrota>;
     /** Cria o histórico de um projeto que não tem (pergunta antes). null = a pessoa cancelou. */
     preparar: (root: string) => Promise<ProjetoFrota | null>;
-    criar: (p: { root: string; pedido: string; agente: 'claude' | 'codex'; modelo?: string; esforco?: string }) => Promise<TarefaFrota>;
+    criar: (p: { root: string; pedido: string; agente: AgenteFrota; modelo?: string; esforco?: string }) => Promise<TarefaFrota>;
     mandar: (id: string, texto: string) => Promise<TarefaFrota>;
     continuar: (id: string) => Promise<TarefaFrota>;
+    /** Outro agente continua a mesma tarefa, na mesma cópia. */
+    passar: (id: string, agente: AgenteFrota, texto?: string) => Promise<TarefaFrota>;
     parar: (id: string) => Promise<TarefaFrota>;
     responder: (id: string, pedido: string, r: 'sim' | 'nao' | 'sempre') => Promise<void>;
     arquivos: (id: string) => Promise<ArquivoFrota[]>;
@@ -309,6 +311,8 @@ export type SsoConfig = {
 export type RedeAcesso = { host: string; id: string };
 export type TermPreset = 'shell' | 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity' | 'opencode' | 'copilot' | 'aider' | 'npm' | 'gh' | 'n8n' | 'teleport' | 'rodar';
 export type AgenteSessao = 'claude' | 'codex' | 'gemini' | 'cursor' | 'antigravity';
+/** Os agentes que a Frota sabe conduzir (electron/frota-agentes.cjs). */
+export type AgenteFrota = 'claude' | 'codex' | 'cursor' | 'antigravity' | 'copilot';
 /** Uma tarefa da frota (0.41): só fatos, vindos de electron/frota.cjs. A situação é calculada em src/data/frota.ts. */
 export interface TarefaFrota {
   id: string;
@@ -316,7 +320,7 @@ export interface TarefaFrota {
   root: string;
   /** Pasta de onde a tarefa saiu: a mesma, ou uma subpasta dela. */
   raiz: string;
-  projeto: string; titulo: string; pedido: string; agente: 'claude' | 'codex';
+  projeto: string; titulo: string; pedido: string; agente: AgenteFrota;
   ramo: string; base: string; criada: number;
   /** O programa do agente está aberto agora. */
   viva: boolean;
@@ -326,6 +330,12 @@ export interface TarefaFrota {
   desde: number; ultimoSinal?: number; fazendo?: string; turnos: number;
   permissao?: { id: string; ferramenta: string; oque: string; texto: string; motivo: string; perigo: string; sempre: boolean; em: number; /** Grande demais para mostrar inteiro: só dá para negar. */ cortado?: boolean };
   pergunta?: string; confianca?: boolean; falha?: string; resposta?: string;
+  /** O que o programa mostra no terminal antes de começar: pede a conta, as ferramentas do projeto, ou é a primeira vez dele. */
+  naTela?: 'conta' | 'ferramentas' | 'comeco';
+  /** Parou porque o limite do plano dele acabou. */
+  limite?: boolean;
+  /** Quem trabalhou nela antes deste agente. */
+  jaFez?: AgenteFrota[];
   mudou: { arquivos: number; mais: number; menos: number };
   /** Arquivos mudados, contados a cada sinal do agente. */
   arquivos?: ArquivoFrota[];
@@ -341,7 +351,7 @@ export interface TarefaFrota {
   /** Só na demonstração da versão web. */
   exemplo?: boolean;
 }
-export type TipoPasso = 'voce' | 'leu' | 'procurou' | 'editou' | 'rodou' | 'conferiu' | 'web' | 'ajudante' | 'usou' | 'terminou' | 'falhou' | 'caiu' | 'interrompeu';
+export type TipoPasso = 'voce' | 'leu' | 'procurou' | 'editou' | 'rodou' | 'conferiu' | 'web' | 'ajudante' | 'usou' | 'terminou' | 'falhou' | 'caiu' | 'interrompeu' | 'passou';
 export interface PassoFrota {
   n: number; tipo: TipoPasso; alvo: string; em: number; fim?: number; vezes?: number;
   /** true deu certo, false falhou; sem valor = ainda rodando, ou o programa não contou. */

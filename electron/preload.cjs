@@ -190,6 +190,7 @@ contextBridge.exposeInMainWorld('trama', {
     criar: (p) => ipcRenderer.invoke('frota:criar', p),
     mandar: (id, texto) => ipcRenderer.invoke('frota:mandar', id, texto),
     continuar: (id) => ipcRenderer.invoke('frota:continuar', id),
+    passar: (id, agente, texto) => ipcRenderer.invoke('frota:passar', id, agente, texto),
     parar: (id) => ipcRenderer.invoke('frota:parar', id),
     responder: (id, pedido, r) => ipcRenderer.invoke('frota:responder', id, pedido, r),
     arquivos: (id) => ipcRenderer.invoke('frota:arquivos', id),

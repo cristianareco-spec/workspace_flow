@@ -16,12 +16,13 @@ export const preparoReal = !!desktop?.preparo && !!desktop?.comecar;
 export type Escolhido = { root: string; nome: string; pronto?: boolean; /** Veio das conversas antigas: a pasta só abre depois da licença da pessoa. */ pedir?: boolean };
 type Loja = {
   aberto: boolean; /** A pessoa foi a outra tela no meio do caminho: um atalho traz de volta. */ pausado: boolean;
+  /** Aberta por quem só quer mais um agente: um passo só, e o botão volta para onde a pessoa estava. */ soAgentes: boolean;
   passo: PassoPreparo; lista: Programa[]; clone: Clone | null; escolhidos: Escolhido[];
 };
 
-const EXEMPLO: Partial<Record<ProgramaId, Partial<Programa>>> = { git: { estado: 'pronto', versao: '2.47.1' }, gh: { estado: 'pronto', versao: '2.63.2' }, claude: { estado: 'pronto' }, codex: { estado: 'pronto' }, antigravity: { estado: 'entrar' } };
+const EXEMPLO: Partial<Record<ProgramaId, Partial<Programa>>> = { git: { estado: 'pronto', versao: '2.47.1' }, gh: { estado: 'pronto', versao: '2.63.2' }, claude: { estado: 'pronto' }, codex: { estado: 'pronto' }, cursor: { estado: 'pronto' }, antigravity: { estado: 'pronto' }, copilot: { estado: 'entrar' } };
 export const usePreparo = create<Loja>(() => ({
-  aberto: false, pausado: false, passo: 'preparar', clone: null, escolhidos: [],
+  aberto: false, pausado: false, soAgentes: false, passo: 'preparar', clone: null, escolhidos: [],
   lista: IDS.map((id) => ({ id, ...(preparoReal ? { estado: 'procurando' as const } : { estado: 'falta' as const, ...EXEMPLO[id] }) })),
 }));
 const { setState: por, getState: ver } = usePreparo;
@@ -34,16 +35,21 @@ export const lerMarca = (): EstadoPreparo => { try { return lerPreparo(localStor
 const marcar = (x: Partial<EstadoPreparo>) => { try { localStorage.setItem(CHAVE_PREPARO, JSON.stringify({ ...lerMarca(), ...x })); } catch { /* sem armazenamento */ } };
 
 /** `forcar`: procura de novo em tudo, como se fosse a primeira vez. */
-export async function conferirProgramas(forcar = false) { const l = await desktop?.preparo?.lista(forcar).catch(() => null); if (l) por({ lista: l }); }
+export async function conferirProgramas(forcar = false) { conferidos = Date.now(); const l = await desktop?.preparo?.lista(forcar).catch(() => null); if (l) por({ lista: l }); }
+let conferidos = 0;
+/** Perguntar a todos os programas custa um instante do computador: quem só vai mostrar a lista aceita uma resposta de até um minuto. */
+export const conferirSePreciso = () => { if (Date.now() - conferidos > 60_000) void conferirProgramas(); };
 
 /** Abre no passo pedido. Usada na primeira vez, por "Novo projeto", pela Ajuda e por quem assinar o plano de desenvolvimento. */
-export function abrirPreparo(passo?: PassoPreparo) {
+export function abrirPreparo(passo?: PassoPreparo, soAgentes = false) {
   // preparar agentes e trazer projetos é do tramapify. dev: sem ele, o que abre é o plano
   if (!temAcesso('dev')) return abrirBloqueio('dev');
   const s = ver(); marcar({ visto: true });
-  por({ aberto: true, pausado: false, passo: passo ?? (s.pausado ? s.passo : 'preparar'), ...(s.pausado || s.aberto ? {} : { escolhidos: [], ...(s.clone?.estado === 'indo' ? {} : { clone: null }) }) });
+  por({ aberto: true, pausado: false, soAgentes, passo: passo ?? (s.pausado ? s.passo : 'preparar'), ...(s.pausado || s.aberto ? {} : { escolhidos: [], ...(s.clone?.estado === 'indo' ? {} : { clone: null }) }) });
   void conferirProgramas();
 }
+/** Mais um agente, sem sair do que a pessoa estava fazendo. */
+export const prepararAgente = () => abrirPreparo('preparar', true);
 export const irPasso = (passo: PassoPreparo) => por({ passo });
 export const pausarPreparo = () => por({ aberto: false, pausado: true });
 /** Fechar no meio não perde o que já foi trazido: os projetos ficam na Frota, e o repositório continua baixando. */

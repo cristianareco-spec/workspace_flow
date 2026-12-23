@@ -26,7 +26,7 @@ const casos = {
     const { p, fecha } = await abrirTela(nav, { montar });
     ok((await quais(p, '.fr-cartao [data-agente]')).sort().join() === 'claude,codex', 'os cartões do quadro mostram o ícone do Claude Code e o do Codex: ' + await quais(p, '.fr-cartao [data-agente]'));
     await p.getByRole('button', { name: 'Nova tarefa' }).first().click(); await espera(400);
-    ok((await quais(p, '[role=dialog] [data-agente]')).join() === 'claude,codex', 'nova tarefa mostra os dois ícones'); await p.keyboard.press('Escape');
+    ok((await quais(p, '[role=dialog] [data-agente]')).join() === 'claude,codex,cursor,antigravity,copilot', 'nova tarefa mostra o ícone de cada agente deste computador: ' + await quais(p, '[role=dialog] [data-agente]')); await p.keyboard.press('Escape');
     for (const tema of ['light', 'dark']) {
       await p.evaluate((t) => { document.documentElement.dataset.theme = t; }, tema); await espera(350);
       for (const a of ['claude', 'codex']) { const v = await visivel(p, p.locator(`.fr-cartao [data-agente=${a}]`).first()); ok(v > 0.16, `frota, ${a} no ${tema}: só ${Math.round(v * 100)}% do ícone aparece`); }
@@ -57,7 +57,7 @@ const casos = {
   },
   async site() {
     const { p, fecha } = await abrirTela(nav, { onde: 'quadro' });
-    const l = await quais(p, '.fr-cartao [data-agente]'); ok(l.length > 1 && l.every((x) => x === 'claude' || x === 'codex'), 'a demonstração do site usa os mesmos ícones: ' + l); await fecha();
+    const l = await quais(p, '.fr-cartao [data-agente]'); ok(['claude', 'codex', 'cursor', 'antigravity'].every((x) => l.includes(x)), 'a demonstração do site mostra várias assinaturas, com os mesmos ícones: ' + l); await fecha();
   },
 };
 const so = process.argv.slice(2);

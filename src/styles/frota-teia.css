@@ -131,7 +131,7 @@
 .fr-comando textarea { width: 100%; min-height: 24px; max-height: 132px; padding: 2px 4px; border: 0; outline: 0; background: none; color: var(--text); font: 14px/20px var(--font); resize: none; }
 .fr-comando textarea::placeholder { color: var(--text-3); }
 .fr-comando-pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-.fr-comando-pe .seg button { gap: 6px; }
+.fr-comando-pe .fr-quem { max-width: 172px; }
 .fr-comando-pe select { width: auto; max-width: 150px; height: 32px; }
 /* O aviso sobe para não cobrir a barra de comando. */
 body:has(.fr-comando) .toast.notice { bottom: 122px; }
@@ -140,7 +140,7 @@ body:has(.fr-area.dividida .fr-comando) .toast.notice { bottom: 174px; }
 /* Sem espaço dos dois lados, a barra sobe para não bater no zoom; mais estreito ainda, os avisos descem uma linha. */
 @container livre (max-width: 936px) { .fr-comando { bottom: 68px; width: min(620px, calc(100% - 32px)); } }
 @container livre (max-width: 560px) { .tt-avisos { top: 60px; } }
-@container barra (max-width: 448px) { .fr-comando-pe .seg span { display: none; } } /* pela largura da barra: quando ela alarga, os nomes só voltam depois que cabem */
+@container barra (max-width: 448px) { .fr-comando-pe .fr-quem .ell { display: none; } } /* pela largura da barra: quando ela alarga, os nomes só voltam depois que cabem */
 .fr-area:has(.tt-avisos > *) .tt-onde { max-width: min(560px, calc(100% - 276px)); }
 @container livre (max-width: 560px) { .fr-area .tt-onde.tt-onde { max-width: calc(100% - 32px); } }
 /* As peças andam para o lado: um clique duplo que começou numa não termina em outra. */

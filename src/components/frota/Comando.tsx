@@ -1,20 +1,20 @@
 /** Barra de comando do Workspace: escreve o que quer e começa ali mesmo, ou pede para a IA dividir em tarefas. */
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { AgenteFrota } from '../../platform';
 import { nomesDeProjeto } from '../../data/frota';
 import { mesmaPasta, nomeDaRaiz } from '../../data/comecar';
 import { frotaReal, ultimoProjeto, useProjetosFrota } from '../../data/frotaStore';
+import { useQuemFaz } from '../../data/quemFaz';
 import { enviado, useRascunho } from '../../data/rascunhos';
-import { AGENTES } from '../../screens/canvas/agentesInfo';
 import { useChatUI } from '../ChatDock';
 import { Icon } from '../ui';
-import { MotorLogo } from '../NoveloUI';
 import { comecar, type Rascunho } from './acoes';
+import { SeletorAgente } from './QuemFaz';
 import { CobertoCtx } from './useCoberto';
-
 
 export function Comando({ projeto, onAjustar, onCriada }: { projeto: string; onAjustar: (r: Rascunho) => void; onCriada: (id: string) => void }) {
   const [texto, setTexto] = useRascunho('barra');
-  const [agente, setAgente] = useState<'claude' | 'codex'>('claude');
+  const [escolhido, setEscolhido] = useState<AgenteFrota>(), agente = useQuemFaz({ escolhido });
   const [root, setRoot] = useState(projeto || ultimoProjeto());
   const [indo, setIndo] = useState(false);
   const campo = useRef<HTMLTextAreaElement>(null);
@@ -27,7 +27,7 @@ export function Comando({ projeto, onAjustar, onCriada }: { projeto: string; onA
   const x = texto.trim();
   const criar = async () => {
     if (!x || indo || !frotaReal) return;
-    if (!certo) { onAjustar({ root: '', pedido: x, agente, chave: 'barra' }); return; }
+    if (!certo) { onAjustar({ root: '', pedido: x, agente: escolhido, chave: 'barra' }); return; }
     setIndo(true);
     const id = await comecar({ root: certo, pedido: x, agente });
     setIndo(false);
@@ -44,7 +44,7 @@ export function Comando({ projeto, onAjustar, onCriada }: { projeto: string; onA
       <textarea ref={campo} rows={1} value={texto} maxLength={40000} onChange={(e) => setTexto(e.target.value)} placeholder="O que você quer no projeto?" aria-label="O que você quer no projeto?" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void criar(); } }} />
       <div className="fr-comando-pe">
         {projetos.length > 1 && <select className="field" aria-label="Projeto" value={certo} onChange={(e) => setRoot(e.target.value)}>{projetos.map(([r, n]) => <option key={r} value={r}>{n}</option>)}</select>}
-        <div className="seg" role="radiogroup" aria-label="Quem faz">{(['claude', 'codex'] as const).map((a) => <button key={a} type="button" role="radio" aria-checked={agente === a} className={agente === a ? 'on' : ''} onClick={() => setAgente(a)}><MotorLogo a={a} size={14} /><span>{AGENTES[a].nome}</span></button>)}</div>
+        <SeletorAgente agente={agente} onEscolher={setEscolhido} />
         <span className="grow" />
         <button type="button" className="btn sm" disabled={!x || indo || !frotaReal} onClick={dividir} title={frotaReal ? 'A IA propõe as tarefas e você escolhe quais começam' : 'No app para computador, a IA propõe as tarefas e você escolhe quais começam'}><Icon name="spark" size={13} />Dividir com a IA</button>
         <button className="btn sm p" disabled={!x || indo || !frotaReal}>{indo ? 'Preparando…' : 'Começar'}</button>

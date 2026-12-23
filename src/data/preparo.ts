@@ -3,6 +3,7 @@
  * Só regras. Quem procura, instala e abre a conta é electron/preparo.cjs. Testado em tests/preparo-dados-0.41.mjs.
  */
 import type { JeitoTear } from './tear.ts';
+import { juntarNomes } from './agentesFrota.ts';
 export type ProgramaId = 'git' | 'gh' | 'claude' | 'codex' | 'cursor' | 'opencode' | 'antigravity' | 'copilot' | 'aider' | 'gemini';
 /** falta: não está no computador · velho: está, mas não serve · entrar: sem conta · instalado: não dá para saber da conta. */
 export type EstadoPrograma = 'procurando' | 'falta' | 'velho' | 'entrar' | 'instalado' | 'pronto';
@@ -15,10 +16,10 @@ export const INFO: Record<ProgramaId, Info> = {
   gh: { nome: 'GitHub', papel: 'base', faz: 'Para baixar seus repositórios fechados. Opcional.' },
   claude: { nome: 'Claude Code', papel: 'agente', faz: 'Da Anthropic. Usa a sua assinatura do Claude.', frota: true },
   codex: { nome: 'Codex', papel: 'agente', faz: 'Da OpenAI. Usa a sua assinatura do ChatGPT.', frota: true },
-  cursor: { nome: 'Cursor', papel: 'agente', faz: 'O agente do Cursor, no terminal.', sem: 'Instalado. A conta é conferida ao abrir' },
+  cursor: { nome: 'Cursor', papel: 'agente', faz: 'Do Cursor. Usa a sua assinatura do Cursor.', frota: true, sem: 'Instalado. A conta é conferida ao abrir' },
   opencode: { nome: 'opencode', papel: 'agente', faz: 'Código aberto. Liga em várias IAs.', sem: 'Instalado. A conta é conferida ao abrir' },
-  antigravity: { nome: 'Antigravity', papel: 'agente', faz: 'Do Google. Usa a sua conta do Google.', sem: 'Instalado. A conta é conferida ao abrir' },
-  copilot: { nome: 'Copilot', papel: 'agente', faz: 'Do GitHub. Precisa de assinatura do Copilot.', sem: 'Instalado. A conta é conferida ao abrir' },
+  antigravity: { nome: 'Antigravity', papel: 'agente', faz: 'Do Google. Usa a sua conta do Google.', frota: true, sem: 'Instalado. A conta é conferida ao abrir' },
+  copilot: { nome: 'Copilot', papel: 'agente', faz: 'Do GitHub. Precisa de assinatura do Copilot.', frota: true, sem: 'Instalado. A conta é conferida ao abrir' },
   aider: { nome: 'Aider', papel: 'agente', faz: 'Código aberto. Usa chave de API.', sem: 'Instalado. Usa chave de API' },
   gemini: { nome: 'Gemini CLI', papel: 'agente', faz: 'Do Google, para contas de empresa.', nota: 'Só para contas de empresa. Conta pessoal usa o Antigravity.' },
 };
@@ -41,7 +42,7 @@ export function falta(l: Programa[]): string {
 /** Com agente pronto, mas nenhum dos que trabalham na Frota. */
 export function avisoFrota(l: Programa[]): string {
   const bons = agentes(l).filter(serve);
-  return bons.length && !bons.some((p) => INFO[p.id].frota) ? `O ${INFO[bons[0].id].nome} abre no terminal do quadro. Para a Frota, entre também no Claude Code ou no Codex.` : '';
+  return bons.length && !bons.some((p) => INFO[p.id].frota) ? `O ${INFO[bons[0].id].nome} abre no terminal do quadro. Na Frota trabalham ${juntarNomes(IDS.filter((id) => INFO[id].frota).map((id) => INFO[id].nome))}.` : '';
 }
 
 export type Tom = 'neutro' | 'ok' | 'atencao' | 'erro' | 'ia';
@@ -65,7 +66,7 @@ export function acaoDe(p: Programa): Acao | null {
   return p.id === 'aider' ? null : { acao: 'entrar', texto: 'Entrar na conta' };
 }
 
-/** A lista curta: os dois que trabalham na Frota e o que já existe aqui. A ordem é fixa: a linha não foge do clique. */
+/** A lista curta: os que trabalham na Frota e o que já existe aqui. A ordem é fixa: a linha não foge do clique. */
 export const vistos = (l: Programa[], todos: boolean) => IDS.flatMap((id) => {
   const p = l.find((x) => x.id === id);
   return p && INFO[id].papel === 'agente' && (todos || INFO[id].frota || p.rodando || !['procurando', 'falta'].includes(p.estado)) ? [p] : [];

@@ -1,6 +1,6 @@
 // Frota (0.41): o motor com Git de verdade, terminal de verdade e um agente de mentira que fala como o Claude Code
 // (gancho HTTP) e como o Codex (gancho por comando, passando pelo electron/frota-sinal.cjs).
-// Uso: node tests/frota-motor-0.41.cjs [parte]   (sem parte roda tudo; partes: outros, outrosTela, outrosCuidados, basico, permissao, juntar, conflito, trocado, aninhado, cuidados, passos, resto)
+// Uso: node tests/frota-motor-0.41.cjs [parte]   (sem parte roda tudo; partes: outros, outrosTela, outrosCuidados, assumir, basico, permissao, juntar, conflito, trocado, aninhado, cuidados, passos, resto)
 const { fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
 
 const PARTES = {
@@ -68,6 +68,37 @@ const PARTES = {
     const c2 = motor(); await Promise.all(['cursor', 'copilot'].map(async (q) => { const { id } = await c2.f.criar({ root: r2, pedido: 'x\nescrever a.txt x', agente: q }); await c2.ate(id, (x) => x.confianca, `${q}: a pergunta de confiança fica para a pessoa`); await dorme(700); ok(c2.t(id).confianca && !c2.t(id).passos?.length, `${q}: nada roda antes da resposta`); c2.terminais[id].write(q === 'copilot' ? '\r' : 'a'); await c2.ate(id, (x) => parado(x) && !x.confianca, `${q}: a pessoa confiou`); })); c2.f.fechar();
   },
   // o mensageiro sozinho (o trama fechado, ou respondendo torto) e o projeto que já tem ganchos do Cursor
+  // o limite de um plano acabou, ou a pessoa quer outro: outro agente continua a mesma tarefa, na mesma cópia
+  async assumir() {
+    const root = projetoNovo(), m = motor();
+    const { id } = await m.f.criar({ root, pedido: 'Loja\nescrever a.txt um', agente: 'claude', modelo: 'opus', esforco: 'high' });
+    let t = await m.ate(id, (x) => parado(x) && x.mudou.arquivos === 1, 'o Claude Code termina'); const copia = (await dorme(500), m.copia(id)), sessao = t.sessaoId;
+    await falha(m.f.passar(id, 'claude'), /já está nesta tarefa/, 'o mesmo agente'); await falha(m.f.passar(id, 'gemini'), /Escolha um destes agentes/, 'agente de fora');
+    m.sem = 'antigravity'; await falha(m.f.passar(id, 'antigravity'), /não está instalado/, 'agente que não está aqui'); m.sem = null; ok(m.t(id).agente === 'claude' && m.t(id).viva, 'quem não abre não derruba o que está aberto');
+    t = await m.f.passar(id, 'codex', 'escrever b.txt dois');
+    ok(t.agente === 'codex' && t.viva && !t.modelo && !t.esforco && t.resposta === undefined && t.jaFez?.join() === 'claude', `passou para o Codex, sem o modelo do outro: ${JSON.stringify(t)}`);
+    t = await m.ate(id, (x) => parado(x) && x.turnos === 2 && x.mudou.arquivos === 2, 'o Codex continua o trabalho');
+    ok(m.copia(id) === copia && t.sessaoId !== sessao && t.passos.filter((p) => p.tipo === 'passou' && p.alvo === 'Codex').length === 1 && t.resposta === 'Terminei.', 'mesma cópia, conversa nova, e o passo contado uma vez');
+    const recado = fs.readFileSync(path.join(copia, '.trama/recado-1.md'), 'utf8'); ok(/Claude Code/.test(recado) && recado.includes('.trama/pedido.md') && recado.includes('Terminei.') && /\nescrever b\.txt dois/.test(recado) && /git diff [a-f0-9]{7,}/.test(recado), `o novo sabe o que aconteceu: ${recado}`);
+    let l = m.linhas().filter((x) => x.args); ok(l.length === 2 && l[1].args[0] !== 'resume' && !l[1].args.includes('opus'), 'o Codex não retoma a conversa do outro');
+    // daqui em diante o recado vai para quem está, com ele aberto e depois de fechado
+    await m.f.mandar(id, 'escrever c.txt tres'); await m.ate(id, (x) => parado(x) && x.turnos === 3 && x.mudou.arquivos === 3, 'recado para o Codex');
+    await m.f.parar(id); await m.f.mandar(id, 'escrever d.txt quatro'); await m.ate(id, (x) => parado(x) && x.turnos === 4 && x.mudou.arquivos === 4, 'o Codex retoma a conversa dele'); l = m.linhas().filter((x) => x.args); ok(l.length === 3 && l[2].args[0] === 'resume', 'retoma a do Codex');
+    // no meio do trabalho, com um pedido no quadro: o primeiro fecha e o pedido some com ele
+    await m.f.mandar(id, 'comando git push'); await m.ate(id, (x) => x.permissao, 'pedido aberto');
+    t = await m.f.passar(id, 'cursor', 'escrever e.txt cinco'); ok(!t.permissao && t.jaFez.join() === 'claude,codex', `o pedido do Codex não fica para o Cursor: ${JSON.stringify(t.jaFez)}`);
+    t = await m.ate(id, (x) => parado(x) && x.turnos === 5 && x.mudou.arquivos === 5, 'o Cursor termina'); ok(!t.arquivos.some((x) => /cursor\//.test(x.arquivo)), 'os arquivos do trama não aparecem');
+    ok(fs.readFileSync(path.join(copia, '.trama/recado-5.md'), 'utf8').includes('.trama/recado-4.md'), 'o Cursor sabe dos recados anteriores');
+    const r = await m.f.juntar(id); ok(r.ok && !r.sobrou, 'junta sem sobras ' + JSON.stringify(r)); ok(['a', 'b', 'c', 'd', 'e'].every((x) => fs.existsSync(path.join(root, `${x}.txt`))) && !fs.existsSync(path.join(root, '.cursor')), 'o trabalho dos três está no projeto');
+    ok(g(root, 'log', '--no-merges', '-1', '--format=%b').includes('com o Claude Code, o Codex e o Cursor'), 'o histórico diz quem fez'); await falha(m.f.passar(id, 'claude'), /já está no projeto/, 'depois de juntar');
+    m.f.fechar();
+    // sem conta, sem limite e fechado no meio
+    const s = motor({ SEM_CONTA: '1' }), a = await s.f.criar({ root: projetoNovo(), pedido: 'Um\nescrever z.txt 1', agente: 'cursor' }); await s.ate(a.id, (x) => x.naTela === 'conta', 'o Cursor pede a conta');
+    t = await s.f.passar(a.id, 'claude'); ok(t.agente === 'claude' && !t.naTela && !t.jaFez, 'quem nem começou não conta como quem fez'); await s.ate(a.id, (x) => parado(x) && x.turnos === 1, 'o Claude Code segue'); s.f.fechar();
+    const c = motor(), b = await c.f.criar({ root: projetoNovo(), pedido: 'Dois\nescrever z.txt 1\ncair', agente: 'copilot' }); t = await c.ate(b.id, (x) => x.atividade === 'falhou' && x.limite, 'o limite do Copilot acabou');
+    t = await c.f.passar(b.id, 'codex', 'escrever y.txt 1\nmorrer'); ok(!t.limite && !t.falha && t.jaFez.join() === 'copilot', 'o limite era do outro'); t = await c.ate(b.id, (x) => x.atividade === 'saiu' && !x.viva, 'o Codex caiu');
+    t = await c.f.passar(b.id, 'copilot', 'escrever w.txt 1'); ok(t.jaFez.join() === 'codex', 'volta para o primeiro'); await c.ate(b.id, (x) => parado(x) && x.mudou.arquivos === 3, 'termina com três arquivos'); c.f.fechar();
+  },
   async outrosCuidados() {
     const { spawnSync } = require('node:child_process'), http = require('node:http'), SINAL = path.join(__dirname, '../electron/frota-sinal.cjs');
     const diz = (quem, corpo, url = 'http://127.0.0.1:9/sinal') => { const r = spawnSync(process.execPath, [SINAL], { input: typeof corpo === 'string' ? corpo : JSON.stringify(corpo), env: { ...process.env, TRAMA_FROTA_URL: url, TRAMA_FROTA_PASSE: 'x', TRAMA_FROTA_AGENTE: quem }, encoding: 'utf8' }); return r.stdout; };

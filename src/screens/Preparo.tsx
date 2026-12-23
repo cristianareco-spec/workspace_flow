@@ -66,8 +66,12 @@ function Legenda({ n }: { n: number }) {
 function Programa({ p, apontar, base }: { p: Programa; apontar?: (id: string) => void; /** Git e GitHub: a mesma linha, menor. */ base?: boolean }) {
   const i = INFO[p.id], d = dizer(p), a = acaoDe(p), r = p.rodando, vivo = !!r && r.saiu === undefined, [erro, setErro] = useState(''), linha = useRef<HTMLDivElement>(null);
   const agir = async () => { setErro(''); try { if (a!.acao === 'site') await desktop?.preparo?.site(p.precisa === 'node' ? 'node' : p.id); else await rodarPrograma(p.id, a!.acao); } catch (e) { setErro(fraseDoErro(e, a!.acao === 'instalar' ? 'instalar' : 'entrar na conta')); } };
-  // o terminal abre embaixo da linha: traz ele para a vista
-  useEffect(() => { if (r?.terminal) window.setTimeout(() => linha.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 260); }, [r?.terminal]);
+  // o terminal abre embaixo da linha e cresce enquanto carrega: a linha acompanha até ele aparecer inteiro
+  useEffect(() => {
+    const l = linha.current; if (!r?.terminal || !l) return;
+    const o = new ResizeObserver(() => l.scrollIntoView({ block: 'nearest' })), fim = window.setTimeout(() => o.disconnect(), 2500); o.observe(l);
+    return () => { o.disconnect(); window.clearTimeout(fim); };
+  }, [r?.terminal]);
   return (
     <div className={`pr-prog e-${p.estado}${vivo ? ' vivo' : ''}${base ? ' base' : ''}`} ref={linha} data-programa={p.id} data-estado={vivo ? r!.acao : p.estado} onPointerEnter={() => apontar?.(p.id)}>
       <div className="pr-linha fi-toca">
@@ -255,12 +259,12 @@ export function Preparo() {
 }
 
 function Janela() {
-  const { passo, lista, escolhidos, clone } = usePreparo(), quieto = useQuieto(), navigate = useNavigate(), caixa = useRef<HTMLDivElement>(null), corpo = useRef<HTMLDivElement>(null);
+  const { passo, lista, escolhidos, clone, soAgentes } = usePreparo(), quieto = useQuieto(), navigate = useNavigate(), caixa = useRef<HTMLDivElement>(null), corpo = useRef<HTMLDivElement>(null);
   const [apontada, setApontada] = useState(NADA), [qual, setQual] = useState<FerramentaId | null>(null), [conhecidos, setConhecidos] = useState<ProjetoConhecido[] | null>(preparoReal ? null : EXEMPLOS), [indo, setIndo] = useState(false);
   const { ligadas, lidas } = useFerramentas(), nLigadas = FERRAMENTAS.filter((f) => ligadas[f.id]).length, { atual } = fases(passo), motivo = falta(lista), prontos = lista.filter((p) => INFO[p.id].papel === 'agente' && ['pronto', 'instalado'].includes(p.estado)).length;
   useConferirFerramentas(passo === 'ferramentas');
   const apontar = useCallback((id: string) => setApontada((a) => ({ id, n: a.n + 1 })), []);
-  const sair = useCallback(() => { if (!lerMarca().feito && usePreparo.getState().clone?.estado !== 'indo') notify('Você volta aqui em Ajuda, em Preparar os agentes.'); fecharPreparo(); }, []);
+  const sair = useCallback(() => { if (!usePreparo.getState().soAgentes && !lerMarca().feito && usePreparo.getState().clone?.estado !== 'indo') notify('Você volta aqui em Ajuda, em Preparar os agentes.'); fecharPreparo(); }, []);
   useTecladoPreso(caixa, sair);
   useEffect(() => { caixa.current?.focus({ preventScroll: true }); const f = () => void conferirProgramas(); window.addEventListener('focus', f); return () => window.removeEventListener('focus', f); }, []);
   useEffect(() => { corpo.current?.scrollTo({ top: 0 }); setApontada(NADA); }, [passo]);
@@ -303,7 +307,7 @@ function Janela() {
         </aside>
         <section className="itg-main">
           <header className="pr-hd">
-            <ol className="pr-passos">{PASSOS.map((x, i) => <li key={x.id} className={i === atual ? 'on' : i < atual ? 'ok' : ''}><button type="button" aria-current={i === atual ? 'step' : undefined} onClick={() => irPasso(x.id)}><i>{i < atual && <Icon name="ok" size={10} />}</i>{x.nome}</button></li>)}</ol>
+            {soAgentes ? <span className="grow" /> : <ol className="pr-passos">{PASSOS.map((x, i) => <li key={x.id} className={i === atual ? 'on' : i < atual ? 'ok' : ''}><button type="button" aria-current={i === atual ? 'step' : undefined} onClick={() => irPasso(x.id)}><i>{i < atual && <Icon name="ok" size={10} />}</i>{x.nome}</button></li>)}</ol>}
             <button className="btn g i" onClick={sair} aria-label="Fechar"><Icon name="x" /></button>
           </header>
           <div className="pr-corpo" ref={corpo}>
@@ -314,11 +318,13 @@ function Janela() {
             </AnimatePresence>
           </div>
           <footer className="itg-ft pr-pe">
+            {soAgentes ? <><span className="grow" /><button type="button" className="btn p" onClick={sair}>Voltar à tarefa</button></> : <>
             {atual > 0 ? <button type="button" className="btn g" onClick={() => passar(-1)}><Icon name="back" size={13} />Voltar</button> : <button type="button" className="btn g" onClick={sair}>Continuar depois</button>}
             <span className="grow" />
             {passo === 'preparar' && <>{motivo && <span className="pr-motivo" role="status">{motivo}</span>}<button type="button" className={`btn${motivo ? '' : ' p'}`} onClick={() => passar(1)}>{motivo ? 'Pular este passo' : 'Continuar'}</button></>}
             {passo === 'ferramentas' && <button type="button" className={`btn${nLigadas ? ' p' : ''}`} onClick={() => passar(1)}>{nLigadas ? 'Continuar' : 'Pular este passo'}</button>}
             {passo === 'comecar' && (escolhidos.length ? <BotaoCarregando type="button" carregando={indo} onClick={() => void abrir()}>{escolhidos.length === 1 ? 'Abrir na Frota' : `Abrir ${escolhidos.length} projetos na Frota`}</BotaoCarregando> : <button type="button" className="btn" onClick={terminarPreparo}>{clone?.estado === 'indo' ? 'Deixar baixando' : 'Terminar sem projeto'}</button>)}
+            </>}
           </footer>
         </section>
         <AnimatePresence>{qual && <LigarFerramenta key={qual} f={ferramenta(qual)} ligada={!!ligadas[qual]} fechar={() => setQual(null)} sair={pausarPreparo} />}</AnimatePresence>
