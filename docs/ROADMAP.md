@@ -234,7 +234,7 @@ Mexer na interface com a mão, vendo o código mudar ao lado, e salvar sem a IA 
 - [ ] Parte 3, peças e IA: cartões, botões e modelos prontos, combinações de cor e sombra, opções da IA ao vivo na tela, os estados (carregando, vazio, erro, pronto) e "Achar erros" (texto em cima de texto, texto cortado, pouco contraste, espaço desigual).
 - [ ] Parte 4, o sistema inteiro: juntar "Mapear sistema" (0.32) e "Tela por tela" dos Ambientes (0.19) no Workspace da Frota, com cada tela ligada ao arquivo que a faz.
 
-## 0.41 — Frota (sai na 0.41.2)
+## 0.41 — Frota (publicada na 0.41.2)
 
 Feito:
 - Agentes em paralelo (Claude Code, Codex, Cursor, Antigravity e GitHub Copilot), cada um numa cópia do projeto, com quadro ao vivo, permissão por comando e junção só com a aprovação da pessoa.
@@ -277,7 +277,7 @@ Próximas fases da Frota:
 - [ ] Fase 4, o nosso a mais: aprovar vendo a tela antes e depois.
 - [ ] Depois: acompanhar pelo celular e rodar na nuvem.
 
-## 0.41 — Projeto de casa peça por peça (sai na 0.41.2)
+## 0.41 — Projeto de casa peça por peça (publicada na 0.41.2)
 
 Feito:
 - Desenho livre da casa: esticar paredes e cantos, cômodos com medida digitada; portas, janelas, escadas, pilares e móveis arrastados do catálogo com preço; telhado marcado em dois cantos.
@@ -311,7 +311,7 @@ Depois:
 - [ ] Preços por fornecedor e por cidade.
 - [ ] Avisar quando o mesmo espaço está aberto em duas abas: a última a gravar vence. Vale para o app todo.
 
-## 0.41 — Planos com o guarda, pelúcia nova e mutirão (sai na 0.41.2)
+## 0.41 — Planos com o guarda, pelúcia nova e mutirão (publicada na 0.41.2)
 
 Feito:
 - Kit de planos aplicado nos lugares do mapa, com a cobrança desligada (`docs/PLANOS.md`).
@@ -354,7 +354,7 @@ Falta (decisões do dono):
 - Login e Rede da empresa: com ou sem trava.
 - Servidor da empresa (sincronização da equipe).
 
-## 0.40.1 — Arrumação do beta (sai na 0.41.2)
+## 0.40.1 — Arrumação do beta (publicada na 0.41.2)
 
 Feito:
 - Barra do quadro sem nada sobreposto; comentários abaixo dos botões da janela.

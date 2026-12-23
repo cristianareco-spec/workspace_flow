@@ -187,7 +187,7 @@ Prova: `tests/editor-tailwind-app-0.41.mjs`, no app de verdade: o arquivo contin
 
 ## 5. Projeto de casa: como ele entrou junto com o resto
 
-O Projeto de casa foi feito em outro ramo, em cima da 0.40.0. Ele sai na 0.41.2, junto com a Frota, o menu novo e os planos.
+O Projeto de casa foi feito em outro ramo, em cima da 0.40.0. Ele saiu na 0.41.2, junto com a Frota, o menu novo e os planos.
 O que ele faz está em [`RELATORIO-PASCAL.md`](RELATORIO-PASCAL.md) e no README. Aqui fica só o que a junção mudou.
 
 | O quê | Onde ficou | Como foi provado |
