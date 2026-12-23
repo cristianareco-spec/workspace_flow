@@ -1,7 +1,7 @@
 // Agente de mentira que fala como o Cursor, o Antigravity e o Copilot (0.41). A ordem dos avisos, os nomes e as respostas
 // que ele aceita são os que os programas de verdade mostraram; o que ele faz vem escrito no pedido, uma ordem por linha
 // (as mesmas do agente-falso.cjs, que passa a vez para este quando o trama abre um dos três).
-const fs = require('node:fs'), http = require('node:http'), path = require('node:path'), { spawn } = require('node:child_process');
+const fs = require('node:fs'), http = require('node:http'), path = require('node:path'), { casca } = require('./casca.cjs');
 const a = process.argv.slice(2), QUEM = process.env.TRAMA_FROTA_AGENTE, de = (o) => a[a.indexOf(o) + 1], cwd = process.cwd(), e = process.env;
 const anota = (o) => fs.appendFileSync(e.LOG_AGENTE || require('node:os').devNull, JSON.stringify(o) + '\n');
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms)), le = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
@@ -17,7 +17,7 @@ let passo = (() => { try { return fs.readFileSync(CONVERSA, 'utf8').split('\n').
 const passoAgy = (type, mais) => { const n = passo++; grava({ step_index: n, type, status: 'DONE', ...mais }); return n; };
 
 /* ---------- ganchos ---------- */
-const roda = (cmd, corpo) => new Promise((res) => { const p = spawn('sh', ['-c', cmd], { stdio: ['pipe', 'pipe', 'inherit'] }); let s = ''; p.stdout.on('data', (c) => { s += c; }); p.on('close', (cod) => res({ s, cod })); p.stdin.on('error', () => {}); p.stdin.end(corpo); vivo = p; });
+const roda = (cmd, corpo) => { const c = casca(cmd, corpo, QUEM); vivo = c.p; return c.fim; };
 let vivo = null;
 async function gancho(ev, d) {
   if (QUEM === 'cursor') { // plugin da tarefa e arquivo do projeto; um "deny" de qualquer um vale, e gancho que falha com failClosed também nega

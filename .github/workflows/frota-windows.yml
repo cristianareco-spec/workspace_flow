@@ -31,5 +31,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node tests/windows-abrir-0.41.cjs
-      - run: node tests/frota-agentes-dados-0.41.cjs
-      - run: node tests/apoio/motor-todos.cjs
+      # Segue até o fim mesmo com falha: assim uma rodada só mostra tudo o que falta.
+      - if: ${{ !cancelled() }}
+        run: node tests/frota-agentes-dados-0.41.cjs
+      - if: ${{ !cancelled() }}
+        run: node tests/apoio/motor-todos.cjs

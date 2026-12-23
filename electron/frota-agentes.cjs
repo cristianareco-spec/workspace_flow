@@ -459,7 +459,7 @@ const cursor = {
   digitar: (frase) => ['\x15', 120, `\x1b[200~${frase}\x1b[201~`, 150, '\r'],
   programa(file, { win, existe, listar }) {
     // o nome "cursor-agent" pode ter sido tomado por outro programa: aqui abre sempre a versão guardada na pasta dele
-    const V = /^\d{4}\.\d{1,2}\.\d{1,2}(?:-\d{2}-\d{2}-\d{2})?-[a-f0-9]+$/, P = win ? path.win32 : path;
+    const V = /^\d{4}\.\d{1,2}\.\d{1,2}(?:-\d{2}-\d{2}-\d{2})?-[a-f0-9]+$/, P = win ? path.win32 : path.posix;
     const dir = P.dirname(win ? file : real(file) ?? file), pai = P.basename(P.dirname(dir)) === 'versions' && V.test(P.basename(dir)) ? [dir] : [];
     const casa = win ? P.join(dir, 'versions') : P.join(P.dirname(P.dirname(file)), 'share', 'cursor-agent', 'versions');
     const num = (n) => n.split('-')[0].split('.').map((x) => x.padStart(4, '0')).join('') + n.slice(n.indexOf('-'));

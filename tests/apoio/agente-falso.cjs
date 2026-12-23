@@ -2,7 +2,7 @@
 // Claude Code (HTTP) e do Codex (comando). O Cursor, o Antigravity e o Copilot ficam em agente-outros.cjs. O que ele faz vem escrito no pedido, uma ordem por linha.
 if (/^(?:cursor|antigravity|copilot)$/.test(process.env.TRAMA_FROTA_AGENTE)) require('./agente-outros.cjs');
 else {
-const fs = require('fs'), http = require('http'), { spawn } = require('child_process');
+const fs = require('fs'), http = require('http'), { casca } = require('./casca.cjs');
 const a = process.argv.slice(2), claude = a.includes('--settings');
 fs.appendFileSync((process.env.LOG_AGENTE || require('os').devNull), JSON.stringify({ args: a, cwd: process.cwd() }) + '\n');
 const sid = claude ? (a[a.indexOf('--session-id') + 1] || a[a.indexOf('--resume') + 1]) : (a[0] === 'resume' ? a.find((x) => /^01a29e00/.test(x)) : '01a29e00-136c-79c0-9707-a608a2e225a8');
@@ -13,7 +13,7 @@ function sinal(ev, d = {}) {
     return new Promise((res) => { const q = http.request(h.url, { method: 'POST', headers: { ...h.headers, 'content-length': Buffer.byteLength(corpo) } }, (r) => { let s = ''; r.on('data', (c) => s += c); r.on('end', () => res(s ? JSON.parse(s) : {})); }); q.on('error', () => res({})); atual = q; q.end(corpo); }); }
   const linha = a.find((x) => x.startsWith('hooks.' + ev + '=')); if (!linha) return Promise.resolve({});
   const cmd = /command='([^']+)'/.exec(linha)[1];
-  return new Promise((res) => { const p = spawn('sh', ['-c', cmd], { stdio: ['pipe', 'pipe', 'inherit'] }); let s = ''; p.stdout.on('data', (c) => s += c); p.on('close', () => res(s ? JSON.parse(s) : {})); p.stdin.end(corpo); });
+  return casca(cmd, corpo, 'codex').fim.then(({ s }) => (s ? JSON.parse(s) : {}));
 }
 if (process.env.NAO_COMECA) process.exit(1);
 let atual = null;
