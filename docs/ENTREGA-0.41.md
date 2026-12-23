@@ -1,7 +1,8 @@
 # Entrega da 0.41: o que entrou, onde e como foi provado
 
-Este arquivo junta três tabelas. A primeira é a que o kit do app pede. A segunda mostra a prova das duas frentes da primeira
-pergunta. A terceira diz o que só a sua conta ou o seu computador podem confirmar.
+Este arquivo junta quatro partes. A primeira é a tabela que o kit do app pede. A segunda mostra a prova das duas frentes da
+primeira pergunta. A terceira diz o que só a sua conta ou o seu computador podem confirmar. A quarta conta o que as revisões
+independentes acharam na Frota e o que continua sendo limite.
 
 **Como ler:** ✅ colocada · ⏳ espera a cobrança existir · ➖ ficou de fora, com o motivo.
 
@@ -105,3 +106,33 @@ Prova: `tests/frota-varios-app-0.41.mjs`, `frota-motor-0.41.cjs`, `frota-convers
 | Agente instalado pelo npm, no Windows | Frota → Preparar os agentes: ele aparece na lista, e "Entrar" abre o terminal dele |
 | Os personagens num computador com placa de vídeo | Abrir Novelos e rolar a página |
 | Atualizar um agente de verdade | Quando sair uma versão nova, o cartão aparece na Frota: clicar em "Atualizar" |
+
+## 4. O que as revisões acharam na Frota
+
+Depois de pronta e testada, a Frota passou por duas rodadas de revisores que não tinham escrito o código. A tarefa deles era
+quebrar o motor. Cada achado virou primeiro um teste que falhava, e depois o conserto.
+
+| O que podia acontecer | Como ficou |
+|---|---|
+| Tarefas do Cursor, do Antigravity e do Copilot sumiam do quadro ao reabrir o app | ✅ Continuam no quadro |
+| Um comando de "só olhar" lia um arquivo fora da cópia, gravava ou rodava um programa sem perguntar | ✅ Conferido em três terminais de verdade (bash, dash e zsh) |
+| "Sempre" valia para mais do que a pessoa liberou | ✅ Só testes, revisão de código e montagem, com o nome exato |
+| Um recado do trama respondia "Sim" a um pedido aberto no terminal | ✅ Com um pedido aberto, o trama não digita nada |
+| O "sim" dado para a cópia liberava o mesmo comando no projeto | ✅ Cada resposta vale para um pedido só |
+| Um resultado gravado em pasta que o Git ignora sumia ao juntar | ✅ A janela avisa, e a cópia fica |
+| "Acertar" escrevia por cima de trabalho que só existia na cópia | ✅ Ele para e explica |
+| Um recado que o agente não leu se perdia | ✅ Vai junto com o próximo |
+| A conversa dizia que rodou um comando que ninguém permitiu | ✅ Mostra "Pediu permissão" ou "Você negou" |
+
+Prova: `tests/frota-revisao-0.41.cjs`, `frota-olhar-0.41.cjs`, `frota-juntar-0.41.cjs` e `frota-fila-0.41.cjs`.
+
+### Limites que continuam
+
+| Limite | O que fazer |
+|---|---|
+| A cópia evita misturar os trabalhos, mas não é um cofre: um comando que você permite pode mexer fora dela | Ler o comando antes de permitir. O pedido avisa quando ele roda fora da cópia. |
+| Os agentes param quando o app fecha | A tarefa e a conversa continuam. Clicar em "Continuar". |
+| `node_modules` e `.env` não vão para a cópia | O agente instala de novo, e pede permissão |
+| A cópia pode ficar no computador depois de juntar (Yarn, Prisma, Cypress e Rails deixam arquivos nela) | Abrir a tarefa: "A cópia ficou no computador" mostra o que existe só nela. Depois, "Tirar do quadro" pergunta antes de apagar. |
+| Num arquivo antigo do Windows, sem UTF-8, o agente pode trocar os acentos | Conferir as mudanças antes de juntar |
+| Nada disto foi testado em Windows ou Mac de verdade, nem com contas de verdade | Ver a parte 3 |

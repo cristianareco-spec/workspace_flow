@@ -181,7 +181,7 @@ const CASOS = {
   /** Num espaço, o fio continua dizendo em que pé a Frota está mesmo com o card fora da tela. */
   async longe() {
     const { p, muda, fecha } = await abrir({ onde: 'espaco', w: 1280, h: 800, montar: (F) => { F.lista = [F.tarefa('a', { titulo: 'Pagamento por Pix', atividade: 'permissao', antes: 'trabalhando', permissao: F.pedido('p1', 'npm install frete') }), F.tarefa('c', { titulo: 'Relatório' })]; } });
-    const fio = () => p.evaluate(() => document.querySelector('.react-flow__edge[data-id="l1"] .edge-path')?.style.stroke ?? 'sem fio'), perto = await fio(); ok(/warn/.test(perto), 'com o card na tela, o fio não mostra a espera: ' + perto);
+    const fio = () => p.evaluate(() => document.querySelector('.react-flow__edge[data-id="l1"] .edge-path')?.style.stroke ?? 'sem fio'); await p.waitForFunction(() => document.querySelector('.react-flow__edge[data-id="l1"] .edge-path'), null, { timeout: 8000 }).catch(() => {}); const perto = await fio(); ok(/warn/.test(perto), 'com o card na tela, o fio não mostra a espera: ' + perto);
     for (let i = 0; i < 4 && await p.locator('.fc').count(); i++) { await p.mouse.move(700, 110); await p.mouse.down({ button: 'middle' }); await p.mouse.move(1000, 110, { steps: 6 }); await p.mouse.up({ button: 'middle' }); await espera(250); }
     ok(await p.locator('.fc').count() === 0, 'o teste não tirou o card da tela'); ok(await fio() === perto, `com o card fora da tela, o fio virou ${await fio()}`);
     await muda((F) => { F.lista[1].ultimoSinal = Date.now(); }); await espera(250); ok(await p.locator('.tt-luz').count() > 0, 'com o card fora da tela, a luz não passa');

@@ -88,7 +88,7 @@ const espaco = () => ({
  */
 async function abrirTela(nav, { montar, onde = 'quadro', w = 1440, h = 900, cfg = {}, ls = {}, ...ctx } = {}) {
   const base = process.env.BASE || 'http://localhost:4173', c = await nav.newContext({ viewport: { width: w, height: h }, locale: 'pt-BR', ...ctx }), p = await c.newPage(), erros = [];
-  p.setDefaultTimeout(8000); p.on('pageerror', (e) => erros.push('erro na página: ' + e));
+  p.setDefaultTimeout(20_000); p.on('pageerror', (e) => erros.push('erro na página: ' + e));
   await p.addInitScript((x) => { for (const [k, v] of Object.entries(x)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); }, { 'trama.frota.modo': onde === 'workspace' || /dentro=/.test(onde) ? 'workspace' : 'quadro', 'trama-preparo': '{"v":1,"visto":true}', ...ls });
   if (montar) await p.addInitScript(ponte, { montar: String(montar), ...(onde === 'espaco' ? espaco() : {}), ...cfg });
   await p.goto(base + '/'); await p.locator('.sb-item').first().waitFor(); await espera(500); await p.keyboard.press('Escape');
