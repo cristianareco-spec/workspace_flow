@@ -13,7 +13,7 @@ import { EscolhaModelo } from './EscolhaModelo';
 import { ajustarAoMotor, nomeDoModelo } from '../data/modelosIA';
 import { useTrama } from '../data/store';
 import {
-  BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, soLeitura, contratar, criarDoZero, guiaDe, MARCA_BOT, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA, TOPETES,
+  BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, soLeitura, contratar, criarDoZero, guiaDe, MARCA_BOT, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA,
   type Avatar, type Novelo, type OficioId,
 } from '../data/novelos';
 
@@ -28,7 +28,7 @@ const FORMATOS: Pick<Avatar, 'bicho' | 'forma' | 'textura'>[] = [
   { bicho: 'pato', forma: 'ovo', textura: 'pelucia' }, { bicho: 'pato', forma: 'bola', textura: 'longo' },
 ];
 const sorteio = <T,>(l: readonly T[]) => l[Math.floor(Math.random() * l.length)];
-export const avatarSorteado = (): Avatar => normAvatar({ pelo: sorteio(PELOS), comprimento: sorteio([1, 2, 3]), olhos: sorteio(OLHOS), acessorio: 'nenhum', topete: sorteio(TOPETES), bochecha: Math.random() > 0.4, bicho: sorteio(BICHOS), forma: sorteio(FORMAS), textura: sorteio(TEXTURAS), sobrancelha: sorteio(SOBRANCELHAS), barriga: Math.random() > 0.5 });
+export const avatarSorteado = (): Avatar => normAvatar({ pelo: sorteio(PELOS), comprimento: sorteio([1, 2, 3]), olhos: sorteio(OLHOS), acessorio: 'nenhum', bochecha: Math.random() > 0.4, bicho: sorteio(BICHOS), forma: sorteio(FORMAS), textura: sorteio(TEXTURAS), sobrancelha: sorteio(SOBRANCELHAS), barriga: Math.random() > 0.5 });
 
 /** Modelo pronto: o contrato do ofício com os poderes dele (sem criar espaços até a pessoa ligar). */
 function doModelo(of: OficioId, id: string, por?: string): Novelo {

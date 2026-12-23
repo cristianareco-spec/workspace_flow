@@ -1,726 +1,524 @@
 /**
- * Pelúcia dos novelos (0.35): bichinhos de pelo de verdade, em 3D, desenhados no próprio app
- * (tudo em código: sem rede, sem modelo 3D de fora e sem imagem de fora).
+ * Os novelos em pelúcia (0.41): a mesma família do guarda dos planos. O pelo, os olhos de vidro, as luzes e o
+ * palco vêm de pelo.ts; aqui ficam o corpo de cada forma, o bicho (orelhas, focinho, bico), o rosto e o jeito
+ * de se mexer. As cores e os tamanhos saem de data/peloNovelo.ts; os objetos, de objetos.ts.
  *
- * Pelo: "cascas" (shell texturing). O corpo é desenhado N vezes, cada cópia um pouco mais para fora;
- * em cada casca só sobram os pontos onde passa um fio. Empilhadas, viram fios com raiz escura e ponta
- * clara, que caem com a gravidade e atrasam quando o corpo se mexe. Três texturas: pelúcia curta,
- * pelo longo e cacheado (bouclé, como toalha felpuda).
+ * Vida: cada um respira, pisca e olha em volta no próprio ritmo, e só um por vez mexe no objeto.
  *
- * Rosto: olhos brilhantes em peças separadas (globo, pupila que segue o mouse, pálpebras de cima e
- * de baixo) e sobrancelhas de pelo. Bichos: novelo, urso, gato e pato (orelhas, focinho, bico).
- *
- * Um único WebGL desenha todos os novelos da tela (o navegador só aguenta poucos contextos WebGL):
- * cada avatar é um <canvas> 2D que recebe a cópia do seu quadro. Fora da tela não desenha, e
- * com "menos movimento" ligado desenha um quadro só, parado.
+ * Um WebGL só desenha todos (ver o palco em pelo.ts): cada avatar é um <canvas> 2D que recebe a cópia do seu
+ * quadro. Fora da tela não desenha, miniatura desenha um quadro só e, com "reduzir movimento", todos ficam parados.
  */
 import * as THREE from 'three';
-import { PELO_COR, type Avatar } from '../data/novelos';
+import type { Avatar } from '../data/novelos';
+import { alturaDoPelo, camadasDe, misturar, movimentoDe, TONS, TONS_BARRIGA, TONS_ORELHA_GATO, tonsClaros, tonsDoBico, tonsSobrancelha, type Movimento, type Tons } from '../data/peloNovelo';
+import { montarObjeto, type Objeto } from './objetos';
+import { abrirPalco, amort, cair, calmo, desenharQuadros, desligarPalco, elipse, FORMA, lerp, luzes, malha, MAX_PALCO, MISTURA, mouse, OLHO, peludo, perto, quandoDesligar, qualidadeDoPelo, quandoMudarCalma, semTapa, ss, TEX, V, type Comprimento, type OpcoesPelo, type Pelagem, type Pente } from './pelo';
 
 export type HumorPelucia = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste';
-
-/* ---------- Shader do pelo ---------- */
-const RUIDO = /* glsl */ `
-float hash3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float vnoise(vec3 x){
-  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
-}`;
-
-const VERT = /* glsl */ `
-attribute vec3 dir;
-uniform float uN, uComp, uTop, uCacho, uRosto, uChapeu, uLongo, uOrelhas, uPiso;
-uniform vec3 uVento, uOlhoE, uOlhoD, uBoca;
-varying vec3 vDir, vNormal, vVista;
-varying float vH, vTopo;
-${RUIDO}
-void main(){
-  float h = (float(gl_InstanceID) + 1.0) / uN;
-  vec3 n = normalize(normal);
-  vec3 d = normalize(dir);
-  float m = 0.85 + 0.3 * vnoise(d * 4.0);
-  vec3 desvio = vec3(0.0);
-  float semPeso = 0.0;
-  // Topete (só no corpo)
-  if (uTop > -0.5 && uChapeu < 0.5) {
-    float tk = 1.0 - 0.55 * uLongo;
-    if (uTop < 0.5) { float up = smoothstep(0.78, 0.97, d.y); m += up * 0.4 * tk; desvio += vec3(0.2, 0.0, 0.8) * up * h * h * 0.7 * tk; }
-    else if (uTop < 1.5) { float up = smoothstep(0.6, 0.9, d.y); float esp = step(0.5, vnoise(d * 9.0)); m += up * (0.7 + 2.2 * esp) * tk; semPeso = up; }
-    else if (uTop < 2.5) { float up = smoothstep(0.66, 0.92, d.y); m += up * 1.3 * tk; desvio += vec3(sin(h * 9.0 + d.x * 14.0), 0.3, cos(h * 9.0 + d.z * 14.0)) * up * h * 0.9 * tk; }
-    else { float f = smoothstep(0.42, 0.7, d.y) * smoothstep(0.05, 0.5, d.z) * (1.0 - smoothstep(0.92, 1.0, d.y)); m += f * 1.3 * tk; desvio += vec3(0.0, -1.0, 0.35) * f * h * h * 1.8; }
-  }
-  // Rosto: o pelo baixa em volta dos olhos e da boca, como numa pelúcia costurada.
-  m *= mix(1.0, 0.1, uRosto * smoothstep(0.95, 0.985, dot(d, uOlhoE)));
-  m *= mix(1.0, 0.1, uRosto * smoothstep(0.95, 0.985, dot(d, uOlhoD)));
-  m *= mix(1.0, 0.25, uRosto * smoothstep(0.975, 0.995, dot(d, uBoca)));
-  // Nas orelhas o pelo é mais curto, para a ponta aparecer.
-  m *= mix(1.0, 0.14, uOrelhas * smoothstep(0.9, 0.98, max(dot(d, vec3(-0.5247, 0.8476, 0.0605)), dot(d, vec3(0.5247, 0.8476, 0.0605)))));
-  // Debaixo do chapéu o pelo fica baixinho.
-  m *= mix(1.0, 0.04, uChapeu * smoothstep(0.36, 0.5, d.y));
-  float len = uComp * m;
-  vec3 fofo = (vec3(vnoise(d * 5.0 + 1.3), vnoise(d * 5.0 + 7.1), vnoise(d * 5.0 + 3.7)) - 0.5) * 0.42;
-  // Cacheado: a superfície ganha gominhos e cada fio enrola em espiral.
-  float gomo = uCacho * 0.085 * smoothstep(0.3, 0.72, vnoise(d * 9.5));
-  vec3 t1 = normalize(cross(n, vec3(0.03, 1.0, 0.02)));
-  vec3 t2 = cross(n, t1);
-  float fase = vnoise(d * 13.0) * 12.566;
-  vec3 cacho = (t1 * sin(h * 8.0 + fase) + t2 * cos(h * 8.0 + fase)) * uCacho * 0.5;
-  vec3 p = position + n * (gomo + len * h);
-  p += (fofo * (1.0 - uCacho * 0.6) + desvio + cacho) * len * h;
-  p += (vec3(0.0, -0.36 - 0.22 * uLongo, 0.0) * (1.0 - semPeso) * (1.0 - uCacho * 0.75) + uVento) * len * h * h;
-  p.y = max(p.y, uPiso);
-  vH = h; vDir = d; vTopo = n.y;
-  vNormal = normalize(normalMatrix * normalize(n + (fofo + cacho * 0.6) * 0.6 * h));
-  vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  vVista = -mv.xyz;
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const FRAG = /* glsl */ `
-uniform vec3 uCor, uCor2, uPonta, uLuz;
-uniform float uDens, uCacho, uBarriga, uFino;
-varying vec3 vDir, vNormal, vVista;
-varying float vH, vTopo;
-${RUIDO}
-void main(){
-  vec3 b = normalize(vDir);
-  vec3 q = b * uDens;
-  vec3 c = floor(q);
-  vec3 f = fract(q) - 0.5;
-  vec3 j = vec3(hash3(c), hash3(c + 7.1), hash3(c + 3.3)) - 0.5;
-  vec3 d3 = f - j * 0.55;
-  d3 -= b * dot(d3, b);
-  float d = length(d3);
-  float rnd = hash3(c + 1.7);
-  // A maioria dos fios para um pouco antes; uns poucos vão até o fim e quebram o contorno.
-  float alto = hash3(c + 5.9) > 0.99 ? 0.8 : 0.6 + 0.3 * rnd;
-  float a = 1.0;
-  if (vH > 0.22) {
-    if (vH > alto) discard;
-    float raio = (0.74 * (1.0 - pow(vH / alto, 1.7)) + 0.1) * uFino;
-    a = (1.0 - smoothstep(raio * 0.45, raio, d)) * (1.0 - 0.5 * vH * vH);
-    if (a < 0.02) discard;
-  }
-  vec3 N = normalize(vNormal), V = normalize(vVista), L = normalize(uLuz);
-  // No contorno as pontas somem aos poucos: borda macia em vez de pontinhos soltos.
-  a *= 1.0 - 0.9 * smoothstep(0.5, 1.0, 1.0 - abs(dot(N, V))) * smoothstep(0.25, 1.0, vH);
-  if (a < 0.02) discard;
-  float dif = clamp((dot(N, L) + 0.7) / 1.7, 0.0, 1.0);
-  float ao = 0.5 + 0.5 * pow(vH, 0.7);
-  float chao = 0.66 + 0.34 * smoothstep(-0.9, 0.6, vTopo);
-  float borda = pow(1.0 - max(dot(N, V), 0.0), 2.4) * 0.34 * vH;
-  float brilho = pow(max(dot(reflect(-L, N), V), 0.0), 9.0) * 0.14 * vH;
-  float bz = dot(b, vec3(0.0, -0.3497, 0.9369)) + (vnoise(b * 6.0) - 0.5) * 0.1;
-  float mk = uBarriga * smoothstep(0.6, 0.8, bz);
-  vec3 base = mix(uCor, uCor2, mk);
-  vec3 ponta = mix(uPonta, mix(uCor2, vec3(1.0), 0.3), mk);
-  vec3 cor = mix(base * 0.72, ponta, smoothstep(0.1, 1.0, vH)) * (0.82 + 0.36 * rnd) * (0.9 + 0.2 * vnoise(b * 7.0));
-  vec3 col = cor * (0.6 + 0.62 * dif) * ao * chao + (borda + brilho) * mix(cor, vec3(1.0), 0.25);
-  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  col = max(mix(vec3(lum), col, 1.4), 0.0);
-  gl_FragColor = vec4(col, a);
-  #include <colorspace_fragment>
-}`;
-
-/* ---------- Cores ---------- */
-const CREME = 0xf4efe6, ESCURO = 0x1b1920;
-const corPelo = (pelo: Avatar['pelo']) => new THREE.Color(PELO_COR[pelo].hex);
-
-/* ---------- Formas do corpo ---------- */
 type Forma = Avatar['forma'];
-/** Leva um ponto da esfera para a forma do corpo (gordinho, com a base assentada no chão). */
-const ORELHA = [new THREE.Vector3(-0.52, 0.84, 0.06).normalize(), new THREE.Vector3(0.52, 0.84, 0.06).normalize()];
-function moldar(forma: Forma, d: THREE.Vector3, out = new THREE.Vector3(), bicho: Avatar['bicho'] = 'novelo') {
-  let x = d.x, y = d.y, z = d.z;
-  if (forma === 'almofada') { const k = 0.9 / Math.pow(x ** 4 + y ** 4 + z ** 4, 0.25); x *= k; y *= k; z *= k; }
-  else if (forma === 'pera') { const w = 1.1 - 0.36 * THREE.MathUtils.smoothstep(y, -0.5, 1); x *= w; z *= w; y *= 1.1; }
-  else if (forma === 'ovo') { const w = 1.1 - 0.26 * THREE.MathUtils.smoothstep(y, -0.3, 1); x *= w; z *= w; y *= 1.16; }
-  else { x *= 1.08; z *= 1.08; y *= 1.02; }
-  if (y < -0.62) y = -0.62 + (y + 0.62) * 0.7;
-  // Orelhas nascem do próprio corpo (o pelo continua por cima): pontudas no gato, redondas no urso.
-  if (bicho === 'gato' || bicho === 'urso') for (const e of ORELHA) {
-    const k = d.dot(e);
-    const b = bicho === 'gato' ? 0.64 * Math.pow(Math.max(0, 1 - Math.acos(Math.min(1, k)) / 0.34), 1.25) : 0.2 * THREE.MathUtils.smoothstep(k, 0.9, 0.99);
-    x += e.x * b; y += e.y * b; z += e.z * b;
-  }
-  return out.set(x, y, z);
+type Bicho = Avatar['bicho'];
+
+/* ---------- Corpo ---------- */
+const CHAO = -0.955, BAIXO = V(0, -1, 0), EIXO_Y = V(0, 1, 0), R_OLHO = 0.225;
+/** Cabeça estreita pede olhos mais abertos: assim eles ficam na mesma distância em todas as formas. */
+const OLHO_X: Record<Forma, number> = { bola: 0.325, pera: 0.395, ovo: 0.355, almofada: 0.315 };
+const BOCA = V(0, 0.2, 0.98).normalize(), BOCA_OCULOS = V(0, 0.115, 0.98).normalize(), BOCHECHAS = [V(-0.58, 0.22, 0.78).normalize(), V(0.58, 0.22, 0.78).normalize()];
+const olhosDe = (f: Forma) => [-1, 1].map((l) => V(l * OLHO_X[f], 0.46, 0.86).normalize());
+
+function silhueta(forma: Forma, d: THREE.Vector3, o: THREE.Vector3) {
+  const pescoco = Math.exp(-(((d.y - 0.02) / 0.18) ** 2));
+  if (forma === 'almofada') { const n = 3.4, k = (Math.abs(d.x) ** n + Math.abs(d.y) ** n + Math.abs(d.z) ** n) ** (-1 / n); return o.set(d.x * k * 0.95, d.y * k * 0.96, d.z * k * 0.8); }
+  if (forma === 'pera') { const w = 1.06 - 0.32 * ss(d.y, -0.5, 0.6) - 0.02 * pescoco; return o.set(d.x * w, d.y * 1.13, d.z * w * 0.95); }
+  if (forma === 'ovo') { const w = 0.93 - 0.17 * ss(d.y, -0.25, 0.92) - 0.02 * pescoco; return o.set(d.x * w, d.y * 1.2, d.z * w * 0.95); }
+  const w = 1.04 - 0.08 * ss(d.y, -0.2, 0.9) - 0.025 * pescoco; return o.set(d.x * w, d.y * 1.04, d.z * w * 0.94);
 }
-const corpos = new Map<string, THREE.BufferGeometry>();
-function corpoDe(forma: Forma, bicho: Avatar['bicho']) {
-  let g = corpos.get(forma + bicho);
-  if (g) return g;
-  g = new THREE.SphereGeometry(1, 80, 60);
-  const pos = g.attributes.position as THREE.BufferAttribute;
-  const dir = new Float32Array(pos.array as Float32Array);
-  const nor = g.attributes.normal as THREE.BufferAttribute;
-  const d = new THREE.Vector3(), p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    d.fromBufferAttribute(pos, i).normalize();
-    moldar(forma, d, p, bicho);
-    // Normal pela inclinação da própria forma (sem emenda na costura da esfera).
-    t1.set(d.z, 0, -d.x); if (t1.lengthSq() < 1e-6) t1.set(1, 0, 0); t1.normalize();
-    t2.crossVectors(d, t1).normalize();
-    moldar(forma, a.copy(d).addScaledVector(t1, 0.01).normalize(), a, bicho).sub(p);
-    moldar(forma, b.copy(d).addScaledVector(t2, 0.01).normalize(), b, bicho).sub(p);
-    a.cross(b).normalize(); if (a.dot(d) < 0) a.negate();
-    pos.setXYZ(i, p.x, p.y, p.z); nor.setXYZ(i, a.x, a.y, a.z);
+/** Gordinho, de bochecha cheia e assentado no chão, como o guarda, na forma que a pessoa escolheu. */
+function moldar(forma: Forma, d: THREE.Vector3, o = V()) {
+  const fundo = silhueta(forma, BAIXO, o).y;
+  silhueta(forma, d, o);
+  if (o.y < -0.72) o.y = -0.72 + (o.y + 0.72) * ((CHAO + 0.72) / (fundo + 0.72));
+  const olhos = olhosDe(forma);
+  return o.addScaledVector(d, 0.055 * (perto(d, BOCHECHAS[0], 0.32) + perto(d, BOCHECHAS[1], 0.32)) - 0.05 * (perto(d, olhos[0], 0.2) + perto(d, olhos[1], 0.2)));
+}
+
+/* ---------- Malhas guardadas ---------- */
+/** As malhas servem a vários novelos. As que ninguém usa ficam guardadas um pouco, para reabrir na hora. */
+const malhas = new Map<string, { g: THREE.BufferGeometry; n: number }>();
+function pegar(chave: string, fazer: () => THREE.BufferGeometry) {
+  let m = malhas.get(chave);
+  if (m) malhas.delete(chave); else m = { g: fazer(), n: 0 };
+  m.n++; malhas.set(chave, m);
+  return { g: m.g, largar: () => { m.n--; for (const [k, x] of malhas) { if (malhas.size <= 72) break; if (!x.n) { x.g.dispose(); malhas.delete(k); } } } };
+}
+const tubo = (pontos: THREE.Vector3[], r: number) => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(pontos[0], pontos[1], pontos[2]), 20, r, 8);
+/** Várias malhas numa só: um desenho em vez de vários. */
+function juntar(gs: THREE.BufferGeometry[]) {
+  const g = new THREE.BufferGeometry(), ix: number[] = []; let base = 0;
+  for (const x of gs) { for (const i of x.index!.array) ix.push(i + base); base += x.attributes.position.count; }
+  for (const k of Object.keys(gs[0].attributes)) g.setAttribute(k, new THREE.Float32BufferAttribute(gs.flatMap((x) => Array.from(x.attributes[k].array)), gs[0].attributes[k].itemSize));
+  for (const x of gs) x.dispose();
+  g.setIndex(ix); return g;
+}
+/** Almofadinha do pé: a sola e os três dedos. Nos dedos o desenho do pelo encolhe, para o fio ficar da mesma grossura. */
+function almofadinha() {
+  const dedo = (x: number) => {
+    const g = malha(elipse(0.045, 0.05, 0.03), 18, () => 0.75, cair), d = g.attributes.dir, k = (a: number, b: number) => Math.tan(0.47 * Math.min(1.6, Math.abs(Math.atan2(a, b))) * Math.sign(a));
+    for (let i = 0; i < d.count; i++) d.setXYZ(i, k(d.getX(i), d.getZ(i)), k(d.getY(i), d.getZ(i)), 1);
+    return g.translate(x * 0.092, 0.203 - Math.abs(x) * 0.03, -0.03);
+  };
+  return juntar([malha(elipse(0.145, 0.17, 0.05), 28, () => 1, cair), dedo(-1), dedo(0), dedo(1)]);
+}
+/** Os brilhos do olho: discos deitados no vidro. */
+function brilhos(brilha: boolean) {
+  const disco = (x: number, y: number, z: number, sx: number, sy = sx) => { const g = new THREE.SphereGeometry(1, 16, 10), o = new THREE.Object3D(); o.scale.set(sx, sy, 0.03); o.position.set(x, y, z); o.lookAt(2 * x, 2 * y, 2 * z); o.updateMatrix(); return g.applyMatrix4(o.matrix); };
+  return juntar([disco(-0.27, 0.36, 0.93, brilha ? 0.17 : 0.13, brilha ? 0.19 : 0.15), disco(0.25, -0.24, 0.965, brilha ? 0.085 : 0.05), ...(brilha ? [disco(0.3, 0.22, 0.95, 0.055)] : [])]);
+}
+/** Boca bordada: arco do guarda; no gato, em "w"; no urso, com o fio que desce do nariz. k: do triste (-1) ao sorriso (1). */
+const bocas = new Map<string, THREE.BufferGeometry>();
+function fioBoca(b: Bicho, k: number) {
+  const q = Math.round(k * 20) / 20, chave = b + q;
+  let g = bocas.get(chave);
+  if (!g) {
+    const r = 0.0125;
+    if (b === 'gato' && q > 0) g = juntar([-1, 1].map((l) => tubo([V(l * 0.112, 0.03 * q, -0.012), V(l * 0.062, -0.075 * q, 0.012), V(0, 0.022 * q, 0.008)], r)));
+    else if (b === 'urso') g = juntar([tubo([V(-0.085, 0.03 * q, -0.014), V(0, -0.06 * q, 0.012), V(0.085, 0.03 * q, -0.014)], r), tubo([V(0, 0.07, -0.004), V(0, 0.03, 0.004), V(0, -0.014 * q, 0.002)], r)]);
+    else g = tubo([V(-0.1, 0.035 * q, -0.012), V(0, -0.075 * q, 0.012), V(0.1, 0.035 * q, -0.012)], r);
+    bocas.set(chave, g);
   }
-  g.setAttribute('dir', new THREE.BufferAttribute(dir, 3));
-  corpos.set(forma + bicho, g);
   return g;
 }
 
-/* ---------- Peças compartilhadas ---------- */
-let G: Record<string, THREE.BufferGeometry> | null = null;
-function geos() {
-  if (G) return G;
-  const comDir = <T extends THREE.BufferGeometry>(g: T) => {
-    const p = g.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
-    const dir = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); dir.set([v.x, v.y, v.z], i * 3); }
-    g.setAttribute('dir', new THREE.BufferAttribute(dir, 3));
-    return g;
-  };
-  const arco = (r: number, t: number, ang: number) => new THREE.TorusGeometry(r, t, 10, 28, ang);
-  // Orelha de gato: uma gota pontuda (esfera puxada para cima).
-  const gota = new THREE.SphereGeometry(1, 28, 20);
-  { const p = gota.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { const y = p.getY(i); const k = 1 - 0.75 * THREE.MathUtils.smoothstep(y, -0.2, 1); p.setXYZ(i, p.getX(i) * k, y > 0 ? y * 1.5 : y * 0.6, p.getZ(i) * k * 0.55); } gota.computeVertexNormals(); }
-  G = {
-    tufo: comDir(new THREE.SphereGeometry(1, 28, 20)),
-    gota: comDir(gota),
-    bola: new THREE.SphereGeometry(1, 36, 28),
-    meia: new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-    disco: new THREE.CylinderGeometry(1, 1, 1, 40),
-    anel: new THREE.TorusGeometry(1, 0.12, 12, 40),
-    sorriso: arco(0.15, 0.026, Math.PI * 0.75),
-    circ: new THREE.CircleGeometry(1, 32),
-    cone: new THREE.ConeGeometry(1, 1, 24),
-    caixa: new THREE.BoxGeometry(1, 1, 1),
-  };
-  return G;
-}
+const costura = () => { let g = bocas.get('olho'); if (!g) bocas.set('olho', g = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V(-0.72, 0.02, 0.86), V(0, -0.52, 1.52), V(0.72, 0.02, 0.86)), 24, 0.05, 8)); return g; };
 
-const OLHO_E = new THREE.Vector3(-0.205, 0.45, 0.88).normalize();
-const OLHO_D = new THREE.Vector3(0.205, 0.45, 0.88).normalize();
-const BOCA = new THREE.Vector3(0, 0.2, 0.98).normalize();
-// Vetor nulo: o produto escalar dá 0 e nenhuma zona do rosto é ligada (um vetor "longe" ligava meio corpo).
-const LONGE = new THREE.Vector3(0, 0, 0);
-const COMP = { pelucia: [0.13, 0.19, 0.26], longo: [0.3, 0.42, 0.56], cacheado: [0.1, 0.14, 0.18] } as const;
-const R_OLHO = 0.19;
+/* ---------- Materiais que servem a todos ---------- */
+const mats = new Map<string, THREE.Material>();
+const material = <M extends THREE.Material>(k: string, f: () => M) => { if (!mats.has(k)) mats.set(k, f()); return mats.get(k) as M; };
+/** Linha da boca: escura, menos no grafite, onde ela sumiria. */
+const linhaBoca = (clara: boolean) => material('boca' + clara, () => new THREE.MeshStandardMaterial({ color: clara ? 0xd6d0da : 0x2a0f0b, roughness: 0.85 }));
+const verniz = (cor: number) => material('verniz' + cor, () => new THREE.MeshPhysicalMaterial({ color: cor, roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.12 }));
 
-type Olho = { raiz: THREE.Group; mira: THREE.Group; cima: THREE.Mesh; baixo: THREE.Mesh; sobr?: THREE.Object3D; lado: number; fechado: boolean };
-const amort = (atual: number, alvo: number, dt: number, vel = 12) => atual + (alvo - atual) * (1 - Math.exp(-vel * dt));
+/* ---------- Um novelo ---------- */
+type Olho = { raiz: THREE.Group; mira: THREE.Group; pup: THREE.Mesh; cima: THREE.Group; baixo: THREE.Group; risco: THREE.Mesh; sobr?: THREE.Group; lado: number; abre: number };
+type Maos = Record<'descansa' | 'trabalha' | 'festa' | 'acena' | 'junta' | 'caida', THREE.Vector3>;
+/** Um de cada vez: quem está num gesto, ou acabou de piscar, segura a vez dos outros. */
+const vez = { gesto: 0, pisca: 0 };
 
-/** Um novelo montado: corpo de pelo, rosto, bicho (orelhas, focinho, bico) e acessório. */
 export class Pelucia {
+  private a: Avatar;
   cena = new THREE.Scene();
-  cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-  corpo = new THREE.Group();
-  a: Avatar;
-  comp: number;
-  pelos: THREE.ShaderMaterial[] = [];
-  olhos: Olho[] = [];
-  boca: THREE.Mesh; bocaO: THREE.Mesh; bocaTriste: THREE.Mesh;
-  bicoBaixo?: THREE.Object3D;
-  braco: THREE.Group;
-  sombra: THREE.Mesh;
+  cam = new THREE.PerspectiveCamera(20.8, 1, 0.1, 40);
   humor: HumorPelucia = 'parado';
-  alvo = new THREE.Vector2(); olhar = new THREE.Vector2(); cabeca = new THREE.Vector2();
-  // Cada novelo tem o seu ritmo: nunca dois se mexem juntos.
-  semente = Math.random() * 100;
-  piscaAte = 0; proxPisca = 1 + Math.random() * 4; duplo = false;
-  sacada = 0; sacadaAlvo = new THREE.Vector2();
-  oba = 0; aceno = 0;
-  abre = 1; aperta = 0; sob = 0; sobGiro = 0;
-  private piso = -1;
-  private shells: number;
-  private descartar: { dispose(): void }[] = [];
-  private mat = <T extends THREE.Material>(m: T) => { this.descartar.push(m); return m; };
+  private corpo = new THREE.Group(); private dentro = new THREE.Group(); private rosto = new THREE.Group();
+  private pelos: Pelagem[] = []; private tapa = semTapa(); private lixo: { dispose(): void }[] = [];
+  private olhos: Olho[] = []; private orelhas: { g: THREE.Group; lado: number }[] = [];
+  private bracos: { g: THREE.Group; ombro: THREE.Vector3; mao: THREE.Vector3; lado: number }[] = []; private pes: { g: THREE.Group; x: number }[] = [];
+  private maos: Maos; private boca = new THREE.Mesh(); private bocaAberta = new THREE.Group(); private bicoBaixo?: THREE.Group; private sorriso = 0.7; private sorrisoFeito = NaN;
+  private objeto: Objeto | null; private sombra: THREE.Mesh; private claro = 1;
+  /* Cada um no seu ritmo: nunca dois se mexem juntos. */
+  private fase = Math.random() * 60; private ritmo = 0.86 + Math.random() * 0.28; private torto = Math.random() < 0.5 ? -1 : 1;
+  private olhar = new THREE.Vector2(); private cabeca = new THREE.Vector2(); private alvo = new THREE.Vector2();
+  private pisca = 1 + Math.random() * 3.5; private piscaT = 9; private passeio = 0; private passeioAlvo = new THREE.Vector2(); private piscadela = 3 + Math.random() * 5; private piscadelaT = 9;
+  private gesto = 3 + Math.random() * 9; private gestoT = 99; private gestoQual: 'objeto' | 'acena' | 'curioso' = 'objeto'; private orelhaT = 99; private orelhaProx = 2 + Math.random() * 6; private orelhaLado = 1;
+  private puloT = 99; private puloForte = 1; private acenoT = 99; private festa = 0; private acena = 0; private triste = 0; private foco = 0; private espera = 0; private mexe = 0; private curioso = 0;
+  private amassa = 0; private amassaV = 0; private vento = V(); private ventoV = V(); private rotAnt = 0; private yAnt = 0; private balanco = 0; private balancoV = 0; private rzAnt = 0;
 
-  constructor(a: Avatar, shells: number) {
-    this.a = a; this.shells = shells;
-    const g = geos();
-    const base = corPelo(a.pelo);
-    const comp = this.comp = COMP[a.textura][a.comprimento - 1];
-    this.piso = this.sup(new THREE.Vector3(0, -1, 0)).y - 0.05;
-    this.cam.position.set(0, 0.42, 7.5);
-    this.cam.lookAt(0, 0.16, 0);
-    this.cena.add(new THREE.HemisphereLight(0xffffff, 0x8a7f78, 1.6));
-    const sol = new THREE.DirectionalLight(0xffffff, 2.4); sol.position.set(-2.4, 3.2, 4); this.cena.add(sol);
-    const contra = new THREE.DirectionalLight(0xffffff, 1.1); contra.position.set(2.5, 2, -3); this.cena.add(contra);
-    this.cena.add(this.corpo);
-    const mat = this.mat;
+  constructor(a: Avatar, env: THREE.Texture, tam: number) {
+    this.a = a;
+    const cena = this.cena, { forma, bicho } = a, cascas = camadasDe(tam), segs = tam >= 180 ? 112 : tam >= 100 ? 92 : tam >= 70 ? 72 : 52, P = alturaDoPelo(a), tons = TONS[a.pelo];
+    const leve = tam < 100, f = cascas * 0.6, cachos = a.textura === 'cacheado', longo = a.textura === 'longo';
+    luzes(cena, env);
+    this.cam.position.set(0, 0.7, 8.4); this.cam.lookAt(0, 0.27, 0.2);
+    const circ = FORMA.circulo(), sup = (x: number, y: number, z: number) => moldar(forma, V(x, y, z).normalize());
+    const chao = material('chao', () => new THREE.MeshBasicMaterial({ map: TEX.sombra(), ...MISTURA }));
+    this.sombra = new THREE.Mesh(circ, chao); this.sombra.onBeforeRender = () => { chao.opacity = this.claro; }; this.sombra.rotation.x = -Math.PI / 2; this.sombra.position.set(0, CHAO - 0.03, 0.35); cena.add(this.sombra);
+    cena.add(this.corpo); this.corpo.position.y = CHAO; this.dentro.position.y = -CHAO; this.corpo.add(this.dentro);
+    const dentro = this.dentro; dentro.add(this.rosto);
 
-    // Sombra de contato no chão
-    const st = sombraTex(); this.descartar.push(st);
-    this.sombra = new THREE.Mesh(g.circ, mat(new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor })));
-    this.sombra.rotation.x = -Math.PI / 2; this.sombra.position.y = this.sup(new THREE.Vector3(0, -1, 0)).y - 0.06; this.sombra.scale.setScalar(1.45);
-    this.cena.add(this.sombra);
+    /* Onde o objeto encosta, o pelo baixa: nada afunda nem fica com fio atravessado na frente. */
+    const OLHOS = olhosDe(forma), orelha = bicho === 'gato' ? V(0.55, 0.82, 0.04).normalize() : V(0.66, 0.74, 0.02).normalize();
+    const temOrelha = bicho === 'gato' || bicho === 'urso', chapeu = a.acessorio === 'capacete' || a.acessorio === 'bone', noPeito = a.acessorio === 'cracha' || a.acessorio === 'gravata';
+    // O chapéu assenta onde a cabeça tem a largura dele: por dentro o pelo amassa, em volta ele sobe um pouco.
+    const aba = { y: 0, z: -0.02, r: forma === 'almofada' ? 0.6 : temOrelha ? 0.46 : 0.52, alto: 0.42 };
+    for (let i = 0; i < 40 && !aba.y; i++) { const p = sup(Math.sin(i * 0.03), Math.cos(i * 0.03), 0); if (p.x >= aba.r * 0.96) aba.y = p.y + P * 0.16 - (forma === 'almofada' ? 0.05 : 0.01); }
+    const PEITO = V(0, -0.3, 0.95).normalize(), ENTRE = V(0, 0.45, 0.89).normalize(), LADO = [V(-1, 0.3, 0.02).normalize(), V(1, 0.3, 0.02).normalize()], pp = V();
+    const boca = a.acessorio === 'oculos' && bicho !== 'urso' ? BOCA_OCULOS : BOCA;
+    const curto: Comprimento = (d) => {
+      const o = Math.max(perto(d, OLHOS[0], longo ? 0.25 : 0.215), perto(d, OLHOS[1], longo ? 0.25 : 0.215));
+      let k = (1 - 0.86 * Math.min(1, o * 1.15)) * (1 - (longo ? 0.62 : 0.5) * perto(d, boca, 0.32)) * (1 - 0.12 * ss(d.y, 0.7, 1)) * (1 - (longo ? 0.72 : 0.35) * ss(-d.y, longo ? 0.3 : 0.55, 0.8));
+      if (longo) k *= 1 - 0.45 * perto(d, ENTRE, 0.17);
+      if (temOrelha) k *= 1 - 0.55 * Math.max(perto(d, orelha, 0.26), perto(d, pp.copy(orelha).setX(-orelha.x), 0.26));
+      if (noPeito) k *= 1 - 0.45 * perto(d, PEITO, 0.36);
+      if (a.acessorio === 'fone') k *= (1 - 0.6 * Math.max(perto(d, LADO[0], 0.3), perto(d, LADO[1], 0.3))) * (1 - 0.42 * Math.exp(-(((d.z + 0.1) / 0.13) ** 2)) * ss(d.y, 0.2, 0.4));
+      if (chapeu) { moldar(forma, d, pp); k *= 1 - 0.84 * ss(pp.y, 0.3, 0.5) * (1 - ss(Math.hypot(pp.x, pp.z - aba.z), aba.r * 0.98, aba.r * 1.42)); }
+      return Math.max(0.1, k);
+    };
+    /* Penteado do guarda: sai do rosto, cai com o peso e assenta para trás no alto. O longo cai mais; o cacheado quase não cai. */
+    const centro = V(0, 0.36, 0.93).normalize(), queda = longo ? 1.15 : cachos ? 0.28 : 0.62;
+    const pente: Pente = (d, _n, o) => {
+      o.copy(d).sub(centro).normalize().multiplyScalar((cachos ? 0.3 : 0.55) * ss(d.z, -0.3, 0.6));
+      const alto = ss(d.y, 0.55, 0.95);
+      o.y -= queda * (1 - alto) * (1 - 0.95 * ss(-d.y, longo ? 0.05 : 0.35, longo ? 0.55 : 0.75)); o.z -= 0.6 * ss(d.y, 0.6, 1);
+      if (longo) o.x += d.x * 1.1 * alto;
+      if (cachos) return;
+      o.x += 0.22 * Math.sin(d.y * 9 + d.z * 4); o.y += 0.14 * Math.sin(d.x * 8 + 1.3); o.z += 0.16 * Math.sin(d.x * 6 - d.y * 5);
+    };
+    const chaveCorpo = ['corpo', forma, a.textura, temOrelha ? bicho : '', noPeito ? 'peito' : chapeu ? 'chapeu' : a.acessorio === 'fone' || a.acessorio === 'oculos' ? a.acessorio : '', segs].join('|');
+    dentro.add(this.peludo(chaveCorpo, () => malha((d, o) => moldar(forma, d, o), segs, curto, pente), { comp: P, cascas, rep: tam < 70 ? 0.8 : 1, mecha: cachos ? 0.5 : 1, ordem: 1, tons, jeito: { cachos, longo, barriga: a.barriga ? TONS_BARRIGA : undefined }, vento: this.vento, tapa: this.tapa }));
+    /* Altura do pelo num ponto do rosto: a boca e o nariz ficam na ponta dele, nem afundados nem voando. */
+    const naPonta = (d: THREE.Vector3, k = 0.94) => moldar(forma, d).addScaledVector(d, P * curto(d) * k);
 
-    // Corpo: miolo na cor da raiz + cascas de pelo
-    const geo = corpoDe(a.forma, a.bicho);
-    this.corpo.add(new THREE.Mesh(geo, mat(new THREE.MeshLambertMaterial({ color: base.clone().multiplyScalar(0.5) }))));
-    this.corpo.add(this.peludo(geo, base, comp, shells, { rosto: 1, top: ['liso', 'arrepiado', 'cacho', 'franja'].indexOf(a.topete), cacho: a.textura === 'cacheado' ? 1 : 0, dens: a.textura === 'longo' ? 1.2 : a.textura === 'cacheado' ? 0.8 : 1.25 }));
+    this.bicho(bicho, tons, cachos, f, leve, sup, orelha, P);
+    this.rostoDe(OLHOS, boca, sup, naPonta, tons, tam);
 
-    this.fiapos(geo, base, comp);
-
-    // Pezinhos
-    const pe = mat(new THREE.MeshStandardMaterial({ color: a.bicho === 'pato' ? corPelo('laranja') : base.clone().multiplyScalar(0.6), roughness: 0.95 }));
-    const chao = this.sup(new THREE.Vector3(0, -1, 0)).y;
-    for (const x of [-0.4, 0.4]) { const m = new THREE.Mesh(g.bola, pe); m.scale.set(0.12, 0.06, 0.17); m.position.set(x * 0.62, chao + 0.01, 0.62); this.corpo.add(m); }
-
-    // Olhos: globo branco brilhante, pupila que gira lá dentro, brilho fixo e pálpebras na cor do pelo.
-    const branco = mat(new THREE.MeshPhysicalMaterial({ color: 0xfdfcfa, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 }));
-    const iris = mat(new THREE.MeshPhysicalMaterial({ color: ESCURO, roughness: 0.1, clearcoat: 1 }));
-    const irisCor = mat(new THREE.MeshPhysicalMaterial({ color: 0x9c5a1e, roughness: 0.25, clearcoat: 1 }));
-    const luz = mat(new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    const linha = mat(new THREE.MeshStandardMaterial({ color: ESCURO, roughness: 0.5 }));
-    const palp = mat(new THREE.MeshLambertMaterial({ color: base.clone().multiplyScalar(0.8) }));
-    // Sobrancelha no tom escuro do próprio pelo (não um risco preto solto).
-    const sobCor = a.pelo === 'tinta' ? new THREE.Color(0x8d8a93) : base.clone().multiplyScalar(0.34);
-    const sobMat = mat(new THREE.MeshStandardMaterial({ color: sobCor, roughness: 1 }));
-    const grande = a.olhos === 'brilho' ? 1.14 : 1;
-    const r = R_OLHO * grande;
-    for (const [i, dir] of [OLHO_E, OLHO_D].entries()) {
-      const raiz = new THREE.Group();
-      raiz.position.copy(this.sup(dir)).multiplyScalar(1.0);
-      raiz.lookAt(raiz.position.clone().add(new THREE.Vector3(dir.x * 0.3, dir.y * 0.25, 1)));
-      const globo = new THREE.Mesh(g.bola, branco); globo.scale.setScalar(r); raiz.add(globo);
-      const mira = new THREE.Group(); raiz.add(mira);
-      const pup = new THREE.Mesh(g.bola, iris); pup.scale.set(r * (a.olhos === 'brilho' ? 0.44 : 0.34), r * (a.olhos === 'brilho' ? 0.47 : 0.37), r * 0.1); pup.position.z = r * 0.93; mira.add(pup);
-      const iri = new THREE.Mesh(g.bola, irisCor); iri.scale.set(pup.scale.x * 1.42, pup.scale.y * 1.42, r * 0.1); iri.position.z = r * 0.885; mira.add(iri);
-      const l1 = new THREE.Mesh(g.bola, luz); l1.scale.setScalar(r * 0.1); l1.position.set(-r * 0.28, r * 0.34, r * 0.92); raiz.add(l1);
-      if (a.olhos === 'brilho') { const l2 = new THREE.Mesh(g.bola, luz); l2.scale.setScalar(r * 0.07); l2.position.set(r * 0.26, -r * 0.2, r * 1.0); raiz.add(l2); }
-      const cima = new THREE.Mesh(g.meia, palp); cima.scale.setScalar(r * 1.07); raiz.add(cima);
-      const baixo = new THREE.Mesh(g.meia, palp); baixo.scale.setScalar(r * 1.07); raiz.add(baixo);
-      let sobr: THREE.Object3D | undefined;
-      if (a.sobrancelha !== 'nenhuma') {
-        const grossa = a.sobrancelha === 'grossa';
-        sobr = new THREE.Group();
-        const fio = this.peludo(g.tufo, sobCor, grossa ? 0.5 : 0.3, 12, { dens: 0.55 });
-        fio.scale.set(r * (grossa ? 0.8 : 0.72), r * (grossa ? 0.2 : 0.1), r * 0.2);
-        const miolo = new THREE.Mesh(g.bola, sobMat); miolo.scale.copy(fio.scale);
-        sobr.add(miolo, fio); raiz.add(sobr);
-      }
-      this.corpo.add(raiz);
-      this.olhos.push({ raiz, mira, cima, baixo, sobr, lado: i ? 1 : -1, fechado: a.olhos === 'piscando' && i === 1 });
+    /* braços: esticam do ombro até a mão */
+    const fr = sup(0.5, -0.42, 0.75), om = sup(0.88, -0.06, 0.47);
+    this.maos = {
+      descansa: V(0.44, -0.42, sup(0.4, -0.38, 0.84).z + 0.25), trabalha: V(0.3, -0.42, sup(0.28, -0.4, 0.88).z + 0.3), junta: V(0.31, -0.44, sup(0.28, -0.4, 0.88).z + 0.27),
+      festa: V(om.x + 0.36, 0.62, 0.42), acena: V(om.x + 0.34, 0.5, 0.62), caida: V(fr.x + 0.06, -0.6, fr.z + 0.3),
+    };
+    const compBraco = cachos ? 0.1 : longo ? 0.13 : 0.11, sBraco = leve ? 30 : 48;
+    for (const l of [-1, 1]) {
+      const g = new THREE.Group(); cena.add(g);
+      g.add(this.peludo('braco' + sBraco, () => malha((d, o) => { const k = d.y * 0.5 + 0.5, r = lerp(0.178, 0.15, k); return o.set(d.x * r, d.y * 0.42 - 0.36, d.z * r); }, sBraco, () => 1, cair), { comp: compBraco, cascas: f, rep: 0.42, mecha: cachos ? 0.3 : 0.7, ordem: 3, tons, jeito: { cachos } }));
+      this.bracos.push({ g, ombro: V(l * om.x * 0.86, -0.06, om.z * 0.88), mao: this.maos.descansa.clone().multiply(V(l, 1, 1)), lado: l });
     }
 
-    // Boca (sorriso, "o" de espera e tristinha)
-    const frente = a.bicho === 'urso' ? 0.17 : 0.03 + comp * 0.3;
-    const bocaRaiz = new THREE.Group(); bocaRaiz.position.copy(this.sup(BOCA)).addScaledVector(BOCA, frente); bocaRaiz.lookAt(bocaRaiz.position.clone().add(BOCA)); this.corpo.add(bocaRaiz);
-    bocaRaiz.scale.setScalar(0.5);
-    this.boca = new THREE.Mesh(g.sorriso, linha); this.boca.rotation.z = Math.PI + Math.PI * 0.125; bocaRaiz.add(this.boca);
-    this.bocaTriste = new THREE.Mesh(g.sorriso, linha); this.bocaTriste.rotation.z = Math.PI * 0.125; this.bocaTriste.position.y = -0.12; this.bocaTriste.scale.setScalar(0.7); bocaRaiz.add(this.bocaTriste);
-    this.bocaO = new THREE.Mesh(g.anel, linha); this.bocaO.scale.setScalar(0.055); bocaRaiz.add(this.bocaO);
-    if (a.bicho === 'pato') bocaRaiz.visible = false;
-
-    // Bochechas rosadas
-    if (a.bochecha) {
-      const tex = bochechaTex(); this.descartar.push(tex);
-      const bm = mat(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-      for (const x of [-1, 1]) {
-        const dir = new THREE.Vector3(0.42 * x, 0.24, 0.87).normalize();
-        const m = new THREE.Mesh(g.circ, bm); m.scale.setScalar(0.11); m.position.copy(this.sup(dir)).addScaledVector(dir, comp * 0.6 + 0.02);
-        m.lookAt(m.position.clone().add(dir)); this.corpo.add(m);
-      }
+    /* pés com almofadinha (os do pato são da cor do bico) */
+    const bico = tonsDoBico(a.pelo), pe = bicho === 'pato' ? bico.cima : tons, sola = bicho === 'pato' ? bico.sola : tonsClaros(a.pelo), px = forma === 'ovo' ? 0.64 : forma === 'pera' ? 0.72 : 0.69;
+    for (const l of [-1, 1]) {
+      const g = new THREE.Group(); g.position.set(l * px, CHAO + 0.235, 0.82); g.rotation.set(-0.16, l * 0.3, l * -0.2); cena.add(g); this.pes.push({ g, x: l * px });
+      g.add(this.peludo('pe' + sBraco, () => malha(elipse(0.235, 0.265, 0.25), sBraco, (d) => 1 - 0.75 * ss(d.z, 0.55, 0.85), (_d, _n, o) => { o.set(0, -0.3, -0.5); }), { comp: bicho === 'pato' ? 0.07 : 0.1, cascas: f, rep: 0.36, mecha: cachos ? 0.3 : 0.7, ordem: 3, tons: pe, jeito: { cachos: cachos && bicho !== 'pato' } }));
+      const s = this.peludo('sola', almofadinha, { comp: 0.03, cascas: leve ? 6 : 10, rep: 0.3, mecha: 0.2, ordem: 3, tons: sola, oco: true }); s.position.set(0, -0.035, 0.235); g.add(s);
     }
 
-    // Bracinho que acena (cresce do lado quando dá oi)
-    this.braco = new THREE.Group();
-    const ombro = new THREE.Vector3(0.93, -0.08, 0.3).normalize();
-    this.braco.position.copy(this.sup(ombro)).multiplyScalar(0.92);
-    const mao = this.peludo(g.tufo, base, comp * 2.2, 14, { dens: 0.6, cacho: a.textura === 'cacheado' ? 1 : 0 });
-    mao.scale.set(0.16, 0.34, 0.16); mao.position.y = 0.3;
-    const maoMiolo = new THREE.Mesh(g.bola, mat(new THREE.MeshLambertMaterial({ color: base.clone().multiplyScalar(0.6) }))); maoMiolo.scale.copy(mao.scale); maoMiolo.position.copy(mao.position);
-    this.braco.add(maoMiolo, mao); this.braco.scale.setScalar(0.001); this.corpo.add(this.braco);
-
-    this.bicho(a, base);
-    this.acessorio(a);
+    /* objeto */
+    this.objeto = montarObjeto(a, { sup, pelo: P, olhos: this.olhos.map((o) => ({ p: o.raiz.position, r: o.raiz.scale.x })), chapeu: aba });
+    if (this.objeto) { this.lixo.push(...this.objeto.lixo); if (this.objeto.naMao) cena.add(this.objeto.grupo); else dentro.add(this.objeto.grupo); }
+    this.pousa();
   }
 
-  /** Ponto na superfície do corpo, na direção dada. */
-  sup(dir: THREE.Vector3) { return moldar(this.a.forma, dir.clone().normalize(), new THREE.Vector3(), this.a.bicho); }
-
-  /** Fiapos soltos: fios finos de verdade que passam do contorno e dão o ar macio de pelúcia. */
-  private fiapos(geo: THREE.BufferGeometry, cor: THREE.Color, comp: number) {
-    const a = this.a;
-    if (this.shells < 50 || a.textura === 'cacheado') return;
-    const pos = geo.attributes.position as THREE.BufferAttribute, nor = geo.attributes.normal as THREE.BufferAttribute, dir = geo.attributes.dir as THREE.BufferAttribute;
-    const longo = a.textura === 'longo' ? 1 : 0;
-    const N = longo ? 520 : 300, SEG = 4;
-    const P = new Float32Array(N * SEG * 6), C = new Float32Array(N * SEG * 8);
-    // Sorteio com semente fixa: o mesmo novelo tem sempre os mesmos fiapos.
-    let sem = 1234567;
-    const rnd = () => { sem |= 0; sem = (sem + 0x6d2b79f5) | 0; let t = Math.imul(sem ^ (sem >>> 15), 1 | sem); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const p = new THREE.Vector3(), n = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3();
-    const ponta = cor.clone().lerp(new THREE.Color(0xffffff), 0.3), creme = new THREE.Color(CREME).lerp(new THREE.Color(0xffffff), 0.4);
-    const BAR = new THREE.Vector3(0, -0.3497, 0.9369), queda = 0.36 + 0.22 * longo;
-    let k = 0;
-    for (let tent = 0; k < N && tent < N * 12; tent++) {
-      const i = Math.floor(rnd() * pos.count);
-      d.fromBufferAttribute(dir, i);
-      if (rnd() > Math.sqrt(Math.max(0, 1 - d.y * d.y)) + 0.08) continue;
-      if (d.y < -0.4 || d.dot(OLHO_E) > 0.93 || d.dot(OLHO_D) > 0.93 || (d.z > 0.8 && d.y > 0.05 && d.y < 0.6 && Math.abs(d.x) < 0.45)) continue;
-      p.fromBufferAttribute(pos, i); n.fromBufferAttribute(nor, i);
-      n.x += (rnd() - 0.5) * 0.25; n.y += (rnd() - 0.5) * 0.25; n.z += (rnd() - 0.5) * 0.25; n.normalize();
-      const len = comp * (0.8 + 0.3 * rnd());
-      const c = a.barriga && d.dot(BAR) > 0.72 ? creme : ponta;
-      const forca = 0.22 + 0.2 * rnd();
-      for (let j = 0; j < SEG; j++) for (let e = 0; e < 2; e++) {
-        const u = (j + e) / SEG, t = 0.45 + 0.55 * u;
-        q.copy(p).addScaledVector(n, len * t); q.y -= queda * len * t * t; if (q.y < this.piso) q.y = this.piso;
-        const o = (k * SEG + j) * 2 + e;
-        P.set([q.x, q.y, q.z], o * 3);
-        C.set([c.r, c.g, c.b, forca * Math.pow(1 - u, 1.3)], o * 4);
-      }
-      k++;
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 4));
-    g.setDrawRange(0, k * SEG * 2);
-    this.descartar.push(g);
-    const m = this.mat(new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }));
-    const l = new THREE.LineSegments(g, m); l.renderOrder = 3; l.frustumCulled = false;
-    this.corpo.add(l);
-  }
-
-  /** Malha coberta de pelo (as cascas). */
-  private peludo(geo: THREE.BufferGeometry, cor: THREE.Color, comp: number, shells: number, o: { rosto?: number; top?: number; cacho?: number; dens?: number } = {}) {
-    const m = this.mat(new THREE.ShaderMaterial({
-      vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
-      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-      uniforms: {
-        uN: { value: shells }, uComp: { value: comp }, uTop: { value: o.top ?? -1 }, uChapeu: { value: o.rosto && (this.a.acessorio === 'bone' || this.a.acessorio === 'capacete') ? 1 : 0 }, uLongo: { value: this.a.textura === 'longo' ? 1 : 0 }, uOrelhas: { value: o.rosto && (this.a.bicho === 'gato' || this.a.bicho === 'urso') ? 1 : 0 }, uCacho: { value: o.cacho ?? 0 }, uRosto: { value: o.rosto ?? 0 },
-        uVento: { value: new THREE.Vector3() }, uOlhoE: { value: o.rosto ? OLHO_E : LONGE }, uOlhoD: { value: o.rosto ? OLHO_D : LONGE }, uBoca: { value: o.rosto && this.a.bicho === 'novelo' ? BOCA : LONGE },
-        uCor: { value: cor }, uCor2: { value: new THREE.Color(CREME) }, uBarriga: { value: o.rosto && this.a.barriga ? 1 : 0 }, uFino: { value: this.a.textura === 'longo' ? 0.6 : 1 },
-        uPiso: { value: o.rosto ? this.piso : -99 },
-        uPonta: { value: cor.clone().lerp(new THREE.Color(0xffffff), this.a.textura === 'longo' ? 0.16 : 0.08) }, uLuz: { value: new THREE.Vector3(-0.45, 0.62, 0.72) },
-        uDens: { value: (this.shells >= 72 ? 84 : this.shells >= 48 ? 68 : this.shells >= 30 ? 50 : 38) * (o.dens ?? 1) },
-      },
-    }));
-    this.pelos.push(m);
-    const x = new THREE.InstancedMesh(geo, m, shells);
-    x.frustumCulled = false;
-    this.descartar.push(x);
-    return x;
+  /** Malha guardada + pelo. O que é só deste novelo (material, cascas) sai com ele. */
+  private peludo(chave: string, fazer: () => THREE.BufferGeometry, o: OpcoesPelo) {
+    const m = pegar(chave, fazer), p = peludo(m.g, { jeito: {}, ...o, cascas: Math.max(6, Math.round(o.cascas)) });
+    this.lixo.push(...p.lixo, { dispose: m.largar }); this.pelos.push(p.pelo);
+    return p.grupo;
   }
 
   /** O que faz de um novelo um urso, um gato ou um pato. Desenhos nossos, sem copiar personagem de ninguém. */
-  private bicho(a: Avatar, base: THREE.Color) {
-    const g = geos(), mat = this.mat;
-    const claro = base.clone().lerp(new THREE.Color(CREME), 0.78);
-    const rosa = mat(new THREE.MeshStandardMaterial({ color: 0xf0a0ac, roughness: 0.8 }));
-    const escuro = mat(new THREE.MeshStandardMaterial({ color: ESCURO, roughness: 0.35 }));
-    const miolo = (cor: THREE.Color) => mat(new THREE.MeshLambertMaterial({ color: cor.clone().multiplyScalar(0.6) }));
-    const cacho = a.textura === 'cacheado' ? 1 : 0;
-    if (a.bicho === 'urso') {
-      const f = new THREE.Group(); const dir = new THREE.Vector3(0, 0.25, 0.97).normalize();
-      f.position.copy(this.sup(dir)).multiplyScalar(0.96); this.corpo.add(f);
-      const fur = this.peludo(g.tufo, claro, 0.3, 16, { dens: 0.6, cacho }); fur.scale.set(0.24, 0.17, 0.15);
-      const m = new THREE.Mesh(g.bola, miolo(claro)); m.scale.copy(fur.scale);
-      const nariz = new THREE.Mesh(g.bola, escuro); nariz.scale.set(0.08, 0.055, 0.05); nariz.position.set(0, 0.08, 0.18);
-      f.add(m, fur, nariz);
-    } else if (a.bicho === 'gato') {
-      const dir = new THREE.Vector3(0, 0.33, 0.94).normalize();
-      const p = this.sup(dir).addScaledVector(dir, this.comp * 0.55 + 0.02);
-      const nariz = new THREE.Mesh(g.bola, rosa); nariz.scale.set(0.055, 0.038, 0.04); nariz.position.copy(p); this.corpo.add(nariz);
-      // Miolo rosado das orelhas, como nos gatinhos de pelúcia.
-      const Y = new THREE.Vector3(0, 1, 0);
-      for (const e of ORELHA) {
-        const m = new THREE.Mesh(g.cone, rosa);
-        m.scale.set(0.11, 0.34, 0.02);
-        m.position.copy(this.sup(e)).addScaledVector(e, -0.36).add(new THREE.Vector3(0, 0, 0.15 + this.comp * 0.12));
-        m.quaternion.setFromUnitVectors(Y, e);
-        this.corpo.add(m);
+  private bicho(b: Bicho, tons: Tons, cachos: boolean, f: number, leve: boolean, sup: (x: number, y: number, z: number) => THREE.Vector3, e: THREE.Vector3, P: number) {
+    const s = leve ? 28 : 44, sobe: Pente = (_d, _n, o) => { o.set(0, 0.7, -0.2); }, claros = tonsClaros(this.a.pelo), bola = FORMA.bola();
+    if (b === 'gato' || b === 'urso') for (const l of [-1, 1]) {
+      const g = new THREE.Group(), base = sup(e.x * l, e.y, e.z); g.position.copy(base).multiplyScalar(b === 'gato' ? 0.93 : 1); this.dentro.add(g);
+      if (b === 'gato') {
+        // Gota pontuda, com a ponta redondinha. O miolo é rosado e fica para dentro.
+        const gota = (w: number, a: number, z: number) => (d: THREE.Vector3, o: THREE.Vector3) => { const r = w * (1.06 - 0.82 * ss(d.y, -0.9, 1.15)); return o.set(d.x * r, d.y > 0 ? d.y * a : d.y * a * 0.5, d.z * z * (1 - 0.35 * ss(d.y, 0, 1))); };
+        g.add(this.peludo('gato' + s, () => malha(gota(0.41, 0.47, 0.12), s, () => 1, sobe), { comp: 0.055 + P * 0.1, cascas: f * 0.7, rep: 0.34, mecha: 0.5, ordem: 0, tons }));
+        const m = this.peludo('gatom', () => malha(gota(0.25, 0.31, 0.05), 24, () => 1, sobe), { comp: 0.03, cascas: leve ? 6 : 9, rep: 0.24, mecha: 0.2, ordem: 0.5, tons: TONS_ORELHA_GATO, oco: true }); m.position.set(0, 0.055, 0.105); g.add(m);
+      } else {
+        g.add(this.peludo('urso' + s, () => malha((d, o) => o.set(d.x * 0.235, d.y * 0.225 + 0.09, d.z * 0.13), s, () => 1, sobe), { comp: 0.05 + P * 0.12, cascas: f * 0.7, rep: 0.32, mecha: 0.5, ordem: 0, tons, jeito: { cachos } }));
+        const m = this.peludo('ursom', () => malha(elipse(0.135, 0.13, 0.05), 24, () => 1, sobe), { comp: 0.03, cascas: leve ? 6 : 9, rep: 0.2, mecha: 0.2, ordem: 0.5, tons: claros, oco: true }); m.position.set(0, 0.1, 0.115); g.add(m);
       }
-    } else if (a.bicho === 'pato') {
-      const lar = mat(new THREE.MeshStandardMaterial({ color: corPelo('laranja'), roughness: 0.45 }));
-      const dir = new THREE.Vector3(0, 0.27, 0.96).normalize();
-      const b = new THREE.Group(); b.scale.setScalar(0.62); b.position.copy(this.sup(dir)).multiplyScalar(0.99); this.corpo.add(b);
-      const cima = new THREE.Mesh(g.bola, lar); cima.scale.set(0.27, 0.085, 0.3); cima.position.set(0, 0.03, 0.14);
-      const baixo = new THREE.Group(); const bm = new THREE.Mesh(g.bola, lar); bm.scale.set(0.21, 0.06, 0.23); bm.position.set(0, -0.045, 0.12); baixo.add(bm);
-      b.add(cima, baixo); this.bicoBaixo = baixo;
+      this.orelhas.push({ g, lado: l });
+    }
+    if (b === 'urso') {
+      const g = new THREE.Group(); g.position.copy(sup(0, 0.17, 0.985)); this.rosto.add(g);
+      g.add(this.peludo('focinho' + s, () => malha(elipse(0.255, 0.19, 0.17), s, (d) => 1 - 0.45 * ss(d.z, 0.5, 0.95), (d, _n, o) => { o.set(d.x * 0.6, d.y * 0.3 - 0.4, -0.2); }), { comp: 0.05, cascas: Math.min(f, 18), rep: 0.34, mecha: 0.4, ordem: 3, tons: claros }));
+      const n = new THREE.Mesh(bola, verniz(0x1a1416)); n.scale.set(0.082, 0.056, 0.055); n.position.set(0, 0.085, 0.175); g.add(n);
+    }
+    if (b === 'pato') {
+      // Bico largo de feltro, inclinado para a frente (dá para ver a parte de cima), com a ponta virada: a dobra é o sorriso.
+      const g = new THREE.Group(); g.position.copy(sup(0, 0.24, 0.97)).add(V(0, 0.012, P * 0.2)); g.rotation.x = 0.54; this.rosto.add(g);
+      const bico = tonsDoBico(this.a.pelo), curva = (d: THREE.Vector3) => 0.085 * ss(d.z, 0.2, 1) + 0.05 * d.x * d.x, feltro = { comp: 0.18, cascas: leve ? 7 : 12, rep: 0.3, mecha: 0.2, ordem: 3, tons: bico.cima }, reto: Pente = (_d, _n, o) => { o.set(0, 0, 0.5); };
+      const cima = this.peludo('bicoc' + s, () => malha((d, o) => o.set(d.x * (0.205 + 0.055 * ss(d.z, -0.3, 0.8)), d.y * (d.y > 0 ? 0.085 - 0.03 * ss(d.z, 0, 1) : 0.03) + curva(d), d.z * 0.27), s, () => 0.13, reto), feltro); cima.position.set(0, 0.03, 0.13); g.add(cima);
+      for (const l of [-1, 1]) { const n = new THREE.Mesh(FORMA.bola(), verniz(0x7a3208)); n.scale.set(0.015, 0.012, 0.024); n.position.set(l * 0.055, 0.13, 0.07); n.rotation.set(0.1, l * 0.3, 0); g.add(n); }
+      const baixo = new THREE.Group(); baixo.position.set(0, 0.005, 0.02); g.add(baixo); this.bicoBaixo = baixo;
+      const bb = this.peludo('bicob' + s, () => malha((d, o) => o.set(d.x * (0.17 + 0.045 * ss(d.z, -0.3, 0.8)), d.y * (d.y > 0 ? 0.03 : 0.07) + curva(d) * 0.7, d.z * 0.225), s, () => 0.13, reto), { ...feltro, tons: bico.baixo }); bb.position.set(0, -0.022, 0.13); baixo.add(bb);
     }
   }
 
-  private acessorio(a: Avatar) {
-    const g = geos(), mat = this.mat;
-    const R = 1.03 + this.comp * 0.7;
-    const topo = this.sup(new THREE.Vector3(0, 1, 0)).y;
-    const peca = (geo: THREE.BufferGeometry, m: THREE.Material, pos: number[], esc: number[], rot: number[] = [0, 0, 0], pai: THREE.Object3D = this.corpo) => {
-      const x = new THREE.Mesh(geo, m); x.position.set(pos[0], pos[1], pos[2]); x.scale.set(esc[0], esc[1], esc[2]); x.rotation.set(rot[0], rot[1], rot[2]); pai.add(x); return x;
-    };
-    const escuro = mat(new THREE.MeshStandardMaterial({ color: 0x2a2830, roughness: 0.35, metalness: 0.4 }));
-    switch (a.acessorio) {
-      case 'oculos': {
-        const vidro = mat(new THREE.MeshPhysicalMaterial({ color: 0xdfeefa, transparent: true, opacity: 0.18, roughness: 0.05 }));
-        for (const o of this.olhos) {
-          peca(g.anel, escuro, [0, 0, R_OLHO * 0.75], [R_OLHO * 1.25, R_OLHO * 1.25, R_OLHO * 1.25], [0, 0, 0], o.raiz);
-          peca(g.circ, vidro, [0, 0, R_OLHO * 0.76], [R_OLHO * 1.2, R_OLHO * 1.2, 1], [0, 0, 0], o.raiz);
-        }
-        break;
+  /** Olhos de vidro do guarda, com pálpebra de pelo; sobrancelha, bochecha e boca conforme a escolha. */
+  private rostoDe(dirs: THREE.Vector3[], bocaEm: THREE.Vector3, sup: (x: number, y: number, z: number) => THREE.Vector3, naPonta: (d: THREE.Vector3, k?: number) => THREE.Vector3, tons: Tons, tam: number) {
+    const a = this.a, bola = FORMA.bola(), circ = FORMA.circulo(), brilha = a.olhos === 'brilho', R = R_OLHO * (brilha ? 1.07 : 1), pequeno = tam < 100;
+    for (const [i, d] of dirs.entries()) {
+      const lado = i ? 1 : -1, raiz = new THREE.Group(); raiz.position.copy(sup(d.x, d.y, d.z)).addScaledVector(d, -0.035);
+      raiz.lookAt(raiz.position.clone().add(V(d.x * 0.35, 0.05, 1))); raiz.scale.setScalar(R); raiz.add(new THREE.Mesh(bola, OLHO.branco()));
+      const mira = new THREE.Group(); raiz.add(mira);
+      const ir = new THREE.Mesh(OLHO.gIris(), OLHO.iris()); ir.scale.set(brilha ? 1.1 : 1.012, brilha ? 1.1 : 1.012, 1.012); mira.add(ir);
+      const pup = new THREE.Mesh(OLHO.gPupila(), OLHO.preto()); pup.scale.setScalar(1.022); mira.add(pup);
+      const luz = pegar('brilhos' + brilha, () => brilhos(brilha)); this.lixo.push({ dispose: luz.largar }); raiz.add(new THREE.Mesh(luz.g, OLHO.brilho()));
+      // Raiz mais clara que a do corpo: o pelo daqui é curtinho e, fechado, ficaria uma mancha escura no rosto.
+      const tonsP: Tons = [misturar(tons[0], tons[1], 0.5), misturar(tons[1], tons[2], 0.12), tons[2]], cachos = a.textura === 'cacheado';
+      const palpebra = () => { const m = peludo(OLHO.gPalpebra(), { comp: 0.16, cascas: pequeno ? 8 : 12, rep: cachos ? 0.42 : 0.3, mecha: 0.4, ordem: 3, tons: tonsP, jeito: { cachos }, oco: true }), g = new THREE.Group(); this.lixo.push(...m.lixo); this.pelos.push(m.pelo); g.add(m.grupo); g.scale.setScalar(1.05); raiz.add(g); return g; };
+      const cima = palpebra(), baixo = palpebra();
+      // Olho fechado: a costura entre as duas pálpebras.
+      const risco = new THREE.Mesh(costura(), linhaBoca(a.pelo === 'tinta')); risco.visible = false; raiz.add(risco);
+      let sobr: THREE.Group | undefined;
+      if (a.sobrancelha !== 'nenhuma') {
+        const [w, h] = { doce: [0.42, 0.08], brava: [0.52, 0.125], grossa: [0.56, 0.17] }[a.sobrancelha];
+        sobr = new THREE.Group(); sobr.add(this.peludo(`sobr${a.sobrancelha}${lado}`, () => malha(elipse(w, h, 0.12), 24, (q) => 0.4 + 0.6 * Math.abs(q.y), (_d, _n, o) => { o.set(lado * 0.9, 0.2, 0); }), { comp: a.sobrancelha === 'doce' ? 0.13 : 0.2, cascas: pequeno ? 9 : 14, rep: 0.28, mecha: 0.5, ordem: 3, tons: tonsSobrancelha(a.pelo), oco: true })); raiz.add(sobr);
       }
-      case 'bone': case 'capacete': {
-        const bone = a.acessorio === 'bone';
-        const m = mat(new THREE.MeshStandardMaterial({ color: bone ? corPelo('coral') : corPelo('amarelo'), roughness: bone ? 0.85 : 0.3 }));
-        const t = new THREE.Group(); t.position.set(0, topo * 0.56, 0); t.rotation.set(-0.16, 0, 0.05); this.corpo.add(t);
-        const larg = this.sup(new THREE.Vector3(1, 0.75, 0)).x + this.comp * 0.7 + 0.12;
-        peca(g.meia, m, [0, 0, 0], [larg, topo * 0.56 + this.comp * 0.6, larg], [0, 0, 0], t);
-        if (bone) peca(g.disco, m, [0, 0.02, larg * 0.95], [larg * 0.6, 0.04, larg * 0.5], [0.1, 0, 0], t);
-        else peca(g.disco, m, [0, 0.02, 0], [larg * 1.16, 0.04, larg * 1.16], [0, 0, 0], t);
-        break;
-      }
-      case 'gravata': {
-        const m = mat(new THREE.MeshStandardMaterial({ color: corPelo('azul'), roughness: 0.6 }));
-        const p = this.sup(new THREE.Vector3(0, -0.62, 0.78));
-        peca(g.caixa, m, [0, p.y + 0.14, p.z + this.comp * 0.8 + 0.06], [0.17, 0.13, 0.08], [0.4, 0, 0]);
-        peca(g.cone, m, [0, p.y - 0.16, p.z + this.comp * 0.8], [0.16, 0.48, 0.04], [Math.PI + 0.5, 0, 0]);
-        break;
-      }
-      case 'fone': {
-        const almofada = mat(new THREE.MeshStandardMaterial({ color: corPelo('coral'), roughness: 0.7 }));
-        const lado = this.sup(new THREE.Vector3(1, 0.1, 0)).x + this.comp * 0.6;
-        const arco = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 10, 40, Math.PI), escuro); this.descartar.push(arco.geometry);
-        arco.scale.set(lado, topo + this.comp * 0.7 - 0.1, 1); arco.position.y = 0.1; this.corpo.add(arco);
-        for (const x of [-1, 1]) peca(g.disco, almofada, [x * lado, 0.1, 0], [0.26, 0.14, 0.26], [0, 0, Math.PI / 2]);
-        break;
-      }
-      case 'lupa': {
-        const vidro = mat(new THREE.MeshPhysicalMaterial({ color: 0xdfeefa, transparent: true, opacity: 0.3, roughness: 0.05 }));
-        const ouro = mat(new THREE.MeshStandardMaterial({ color: corPelo('amarelo'), roughness: 0.3, metalness: 0.6 }));
-        const lupa = new THREE.Group(); lupa.position.set(R * 0.98, -0.3, R * 0.45); lupa.rotation.set(0, -0.5, -0.5); this.corpo.add(lupa);
-        peca(g.anel, ouro, [0, 0.25, 0], [0.24, 0.24, 0.24], [0, 0, 0], lupa);
-        peca(g.circ, vidro, [0, 0.25, 0], [0.23, 0.23, 1], [0, 0, 0], lupa);
-        peca(g.disco, escuro, [0, -0.12, 0], [0.04, 0.34, 0.04], [0, 0, 0], lupa);
-        break;
-      }
-      case 'cracha': {
-        const papel = mat(new THREE.MeshStandardMaterial({ color: 0xfbfaf7, roughness: 0.8 }));
-        const faixa = mat(new THREE.MeshStandardMaterial({ color: corPelo('coral'), roughness: 0.7 }));
-        const p = this.sup(new THREE.Vector3(0.36, -0.6, 0.72));
-        const c = new THREE.Group(); c.position.set(p.x, p.y, p.z + this.comp * 0.9 + 0.06); c.rotation.set(-0.3, 0.3, 0.06); this.corpo.add(c);
-        peca(g.caixa, papel, [0, 0, 0], [0.4, 0.5, 0.03], [0, 0, 0], c);
-        peca(g.caixa, faixa, [0, 0.16, 0.018], [0.4, 0.13, 0.01], [0, 0, 0], c);
-        peca(g.caixa, escuro, [0, -0.06, 0.018], [0.25, 0.035, 0.01], [0, 0, 0], c);
-        peca(g.caixa, escuro, [0, -0.13, 0.018], [0.17, 0.035, 0.01], [0, 0, 0], c);
-        break;
-      }
+      this.rosto.add(raiz); this.olhos.push({ raiz, mira, pup, cima, baixo, risco, sobr, lado, abre: 0.9 });
     }
+    if (a.bochecha) {
+      const m = material('bochecha', () => new THREE.MeshBasicMaterial({ map: TEX.bochecha(), ...MISTURA }));
+      for (const d of BOCHECHAS) { const b = new THREE.Mesh(circ, m); b.position.copy(naPonta(d, 0.9)); b.lookAt(b.position.clone().add(d)); b.scale.set(0.19, 0.14, 1); b.renderOrder = 5; this.rosto.add(b); }
+    }
+    if (a.bicho === 'pato') return;
+    const g = new THREE.Group(); this.rosto.add(g);
+    if (a.bicho === 'urso') { g.position.copy(sup(0, 0.17, 0.985)).add(V(0, -0.045, 0.2)); g.rotation.x = 0.28; }
+    else { g.position.copy(naPonta(bocaEm)); g.lookAt(g.position.clone().add(V(0, 0.08, 1))); }
+    if (a.bicho === 'gato') { const n = new THREE.Mesh(bola, verniz(0xf08c9c)); n.scale.set(0.058, 0.04, 0.04); n.position.set(0, 0.075, 0.02); g.add(n); g.position.y -= 0.02; }
+    this.boca.material = linhaBoca(a.pelo === 'tinta' && a.bicho !== 'urso'); g.add(this.boca, this.bocaAberta);
+    const fundo = new THREE.Mesh(bola, material('fundo', () => new THREE.MeshStandardMaterial({ color: 0x4a0f0a, roughness: 0.9 }))); fundo.scale.set(0.105, 0.085, 0.022);
+    const lingua = new THREE.Mesh(bola, material('lingua', () => new THREE.MeshStandardMaterial({ color: 0xff8f86, roughness: 0.7 }))); lingua.scale.set(0.062, 0.042, 0.018); lingua.position.set(0, -0.036, 0.014);
+    this.bocaAberta.add(fundo, lingua); this.bocaAberta.position.y = -0.03;
   }
 
-  /** Avança a animação: t em segundos, dt do quadro, mouse (-1..1) e se o mouse está em cima. */
-  passo(t0: number, dt: number, mouse: THREE.Vector2 | null, perto: boolean) {
-    const t = t0 + this.semente;
-    const h = this.humor;
-    const feliz = h === 'feliz' || this.oba > 0;
-    // Para onde olhar: o mouse; parado há um tempo, olhadinhas pela sala.
-    if (mouse) this.alvo.copy(mouse);
-    else {
-      this.sacada -= dt;
-      if (this.sacada <= 0) { this.sacada = 0.7 + Math.random() * 2.2; this.sacadaAlvo.set((Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 0.8); }
-      this.alvo.copy(this.sacadaAlvo);
+  /** Menos cascas em computador lento: continua peludo, pesa menos. */
+  qualidade(k: number) { qualidadeDoPelo(this.pelos, k); }
+  /** Troca o humor. "Feliz" começa com um pulinho, uma vez só. */
+  muda(h: HumorPelucia) { if (h === this.humor) return; this.humor = h; if (h === 'feliz') this.pula(1); }
+  private pula(forte: number) { this.puloT = 0; this.puloForte = forte; this.amassaV -= 1.5 * forte; }
+  /** O mouse chegou: ele nota a pessoa, dá um pulinho e acena. */
+  oi(acena: boolean) { this.pula(0.45); if (acena) { this.acenoT = 0; this.gestoT = 99; } }
+  /** Pose parada do humor de agora, para a miniatura e para quem pede menos movimento. */
+  pousa() { this.puloT = this.acenoT = this.gestoT = 99; for (let i = 0; i < 40; i++) this.passo(0.4, 0.05, null, false, true); }
+
+  passo(t0: number, dt: number, mouse: THREE.Vector2 | null, perto: boolean, quieto = false, leve = false) {
+    const t = (t0 + this.fase) * this.ritmo, h = this.humor, ac = this.a.acessorio, R = Math.random;
+    this.puloT += dt; this.acenoT += dt; this.gestoT += dt; this.piscaT += dt; this.piscadelaT += dt; this.orelhaT += dt;
+    const trab = h === 'trabalhando', livre = h === 'parado' || h === 'feliz';
+
+    /* um gesto por vez, e só de um novelo */
+    this.gesto -= dt;
+    const dura = this.gestoQual === 'objeto' ? this.objeto?.dura ?? 2 : this.gestoQual === 'acena' ? 1.7 : 2.6;
+    if (this.gesto <= 0 && !quieto && !leve) {
+      if (t0 < vez.gesto || !livre || this.acenoT < 2 || this.puloT < 2) this.gesto = 0.5 + R() * 2;
+      else {
+        this.gestoQual = !this.objeto ? 'curioso' : ac === 'gravata' && R() < 0.6 ? 'acena' : 'objeto'; this.gestoT = 0; this.gesto = 8 + R() * 9;
+        vez.gesto = t0 + (this.gestoQual === 'objeto' ? this.objeto!.dura : this.gestoQual === 'acena' ? 1.7 : 2.6) + 0.6;
+        if (this.gestoQual === 'acena') this.acenoT = 0;
+      }
     }
-    if (h === 'trabalhando' && !perto) this.alvo.set(Math.sin(t * 2.3) * 0.6, -0.55 + Math.sin(t * 1.1) * 0.1);
-    if (h === 'esperando') this.alvo.set(0.75, 0.3);
-    if (h === 'triste') this.alvo.set(this.alvo.x * 0.3, -0.7);
-    // Os olhos chegam primeiro; a cabeça vai atrás, mais devagar.
-    this.olhar.set(amort(this.olhar.x, this.alvo.x, dt, 14), amort(this.olhar.y, this.alvo.y, dt, 14));
-    this.cabeca.set(amort(this.cabeca.x, this.alvo.x, dt, 4), amort(this.cabeca.y, this.alvo.y, dt, 4));
+    const gs = this.gestoT, kg = livre && gs < dura ? ss(gs, 0, 0.4) * (1 - ss(gs, dura - 0.45, dura)) : 0, noObjeto = this.gestoQual === 'objeto' ? kg : 0;
+    this.mexe = amort(this.mexe, noObjeto, dt, 16); this.curioso = amort(this.curioso, this.gestoQual === 'curioso' ? kg : 0, dt, 6);
+    const pulo = this.puloT < 1.15, salto = this.puloT > 0.16 && this.puloT < 0.7 ? Math.sin(((this.puloT - 0.16) / 0.54) * Math.PI) * this.puloForte : 0;
+    this.festa = amort(this.festa, pulo && this.puloForte === 1 ? 1 : 0, dt, 12);
+    this.acena = amort(this.acena, this.acenoT < 1.6 ? 1 : 0, dt, 10);
+    this.triste = amort(this.triste, h === 'triste' ? 1 : 0, dt, 5); this.foco = amort(this.foco, trab ? 1 : 0, dt, 7); this.espera = amort(this.espera, h === 'esperando' ? 1 : 0, dt, 5);
 
-    // Corpo: respira sempre; pula trabalhando e feliz; afunda triste.
-    const resp = Math.sin(t * 1.8);
-    let y = 0, sy = 1 + resp * 0.02, rz = 0, vel = 0;
-    if (h === 'trabalhando') { const b = Math.abs(Math.sin(t * 5.2)); y = b * 0.09; sy *= 1 - (1 - b) * 0.04; vel = Math.cos(t * 5.2) * Math.sign(Math.sin(t * 5.2)); }
-    if (feliz) { const b = Math.abs(Math.sin(t * 6.5)); y = b * 0.2; sy *= 1 + (b - 0.5) * 0.1; vel = Math.cos(t * 6.5) * Math.sign(Math.sin(t * 6.5)) * 1.3; }
-    if (h === 'esperando') rz = Math.sin(t * 1.3) * 0.04 - 0.1;
-    if (h === 'triste') { y = -0.05; sy *= 0.94 + Math.sin(t * 0.7) * 0.012; }
-    this.oba = Math.max(0, this.oba - dt);
-    this.aceno = Math.max(0, this.aceno - dt);
-    const sxz = 1 + (1 - sy) * 0.55;
-    this.corpo.position.y = y;
-    this.corpo.scale.set(sxz, sy, sxz);
-    this.corpo.rotation.set(-this.cabeca.y * 0.14, this.cabeca.x * 0.3, rz + Math.sin(t * 0.9) * 0.02 + (this.aceno > 0 ? -0.08 : 0));
-    this.sombra.scale.setScalar(1.7 - y * 1.2);
-    (this.sombra.material as THREE.MeshBasicMaterial).opacity = 1 - y * 1.5;
-    // O pelo atrasa em relação ao corpo (balança).
-    for (const m of this.pelos) (m.uniforms.uVento.value as THREE.Vector3).set(-(this.alvo.x - this.cabeca.x) * 0.5 + Math.sin(t * 1.7) * 0.05, -vel * 0.4, 0);
+    /* para onde olha: os olhos chegam primeiro, a cabeça vai atrás */
+    this.passeio -= dt;
+    if (this.passeio <= 0) { this.passeio = 1 + R() * 2.8; this.passeioAlvo.set((R() - 0.5) * 1.3, (R() - 0.42) * 0.7); }
+    if (quieto) this.alvo.set(0, 0); else this.alvo.copy(mouse ?? this.passeioAlvo);
+    if (trab && !perto) this.alvo.set(quieto ? 0.05 : Math.sin(t * 0.9) * 0.28, -0.92);
+    if (h === 'esperando') this.alvo.copy(mouse ?? new THREE.Vector2(0, 0.06));
+    if (h === 'triste') this.alvo.set(this.alvo.x * 0.2 + 0.12 * this.torto, -0.95);
+    if (noObjeto > 0.3) { if (ac === 'cracha' || ac === 'gravata') this.alvo.set(0.08, -1); else if (ac === 'capacete' || ac === 'bone') this.alvo.set(0.3, 0.75); else if (ac === 'fone') this.alvo.set(0, -0.15); else this.alvo.set(0.12, 0.05); }
+    if (this.acena > 0.4) this.alvo.copy(mouse ?? new THREE.Vector2(0, 0.05));
+    if (this.curioso > 0.2) this.alvo.set(0.55 * this.torto, 0.12);
+    this.olhar.set(amort(this.olhar.x, this.alvo.x, dt, 16), amort(this.olhar.y, this.alvo.y, dt, 16));
+    this.cabeca.set(amort(this.cabeca.x, this.alvo.x, dt, 4.2), amort(this.cabeca.y, this.alvo.y, dt, 4.2));
 
-    // Bracinho: cresce, acena três vezes, some.
-    const acenando = this.aceno > 0;
-    const sb = amort(this.braco.scale.x, acenando ? 1 : 0.001, dt, 10);
-    this.braco.scale.setScalar(sb);
-    this.braco.rotation.z = -0.9 + (acenando ? Math.sin(t0 * 13) * 0.45 : 0);
-
-    // Pálpebras e sobrancelhas por humor, tudo amortecido (nada dá tranco).
-    this.proxPisca -= dt;
-    if (this.proxPisca <= 0) {
-      this.piscaAte = t0 + 0.14;
-      this.proxPisca = !this.duplo && Math.random() < 0.18 ? 0.26 : 2 + Math.random() * 4;
-      this.duplo = this.proxPisca < 1;
+    /* corpo: respira, amassa como espuma e volta */
+    const passo = Math.min(dt, 0.04);
+    if (this.puloT - dt < 0.7 && this.puloT >= 0.7) this.amassaV -= 2.4 * this.puloForte;
+    this.amassaV += (-this.amassa * 170 - this.amassaV * 9) * passo; this.amassa += this.amassaV * passo;
+    const resp = quieto ? 0 : Math.sin(t * 1.85), musica = ac === 'fone' && !quieto ? Math.sin(t * 1.5) * (0.035 + 0.05 * this.mexe) * (1 - this.triste) : 0;
+    const y = salto * 0.22, sy = 1 + resp * 0.014 + this.amassa * 0.5 + salto * 0.05 - this.triste * 0.055 - this.foco * 0.012, sx = 1 + (1 - sy) * 0.6;
+    const ry = this.cabeca.x * 0.24, rz = (quieto ? 0 : Math.sin(t * 0.8) * 0.016) - this.cabeca.x * 0.035 + musica + this.torto * (this.espera * 0.115 + this.curioso * 0.13) - this.acena * 0.05;
+    this.corpo.position.y = CHAO + y; this.corpo.scale.set(sx, sy, sx);
+    this.corpo.rotation.set(-this.cabeca.y * 0.07 + this.triste * 0.06 + this.curioso * 0.05 + this.foco * 0.03, ry, rz);
+    // O pelo e o que está pendurado chegam depois do corpo.
+    if (dt > 0) {
+      const ax = -(ry - this.rotAnt) / dt * 0.16 - (rz - this.rzAnt) / dt * 0.12, ay = -(y - this.yAnt) / dt * 0.16; this.rotAnt = ry; this.yAnt = y;
+      this.balancoV += (-(rz - this.rzAnt) / dt * 9 - this.balanco * 60 - this.balancoV * 5) * passo; this.balanco = THREE.MathUtils.clamp(this.balanco + this.balancoV * passo, -0.4, 0.4); this.rzAnt = rz;
+      this.ventoV.x += ((ax - this.vento.x) * 90 - this.ventoV.x * 9) * passo; this.ventoV.y += ((ay - this.vento.y) * 90 - this.ventoV.y * 9) * passo; this.vento.addScaledVector(this.ventoV, passo).clampScalar(-0.5, 0.5);
     }
-    const piscando = t0 < this.piscaAte;
-    const sono = this.a.olhos === 'sono' ? 0.3 : 0;
-    const base = { parado: 0.96, trabalhando: 0.68, feliz: 0.9, esperando: 1.05, triste: 0.5 }[h];
-    const alvoAbre = piscando ? 0 : (feliz ? 0.9 : perto ? 1.12 : base) - sono;
-    this.abre = amort(this.abre, alvoAbre, dt, piscando ? 45 : 22);
-    this.aperta = amort(this.aperta, feliz ? 1 : 0, dt, 12);
-    const brava = this.a.sobrancelha === 'brava' ? 0.42 : this.a.sobrancelha === 'doce' ? -0.12 : 0;
-    this.sob = amort(this.sob, feliz || perto ? 0.07 : h === 'triste' ? 0.03 : h === 'trabalhando' ? -0.035 : 0, dt, 10);
-    this.sobGiro = amort(this.sobGiro, h === 'triste' ? -0.45 : h === 'trabalhando' ? 0.25 + brava * 0.4 : feliz ? brava * 0.3 - 0.1 : brava, dt, 10);
-    const r = R_OLHO * (this.a.olhos === 'brilho' ? 1.14 : 1);
+
+    /* rosto */
+    this.pisca -= dt; this.piscadela -= dt;
+    if (this.pisca <= 0) { if (pulo || t0 < vez.pisca) this.pisca = 0.12 + R() * 0.3; else { this.piscaT = 0; vez.pisca = t0 + 0.28; this.pisca = R() < 0.18 ? 0.3 : 2.2 + R() * 3.8; } }
+    if (this.piscadela <= 0) { this.piscadelaT = 0; this.piscadela = 5 + R() * 6; }
+    const sono = this.a.olhos === 'sono', base = sono ? 0.64 : 0.97, alegre = Math.max(this.festa, this.acena * 0.5);
+    const aberto = !quieto && this.piscaT < 0.12 ? 0 : lerp(base, sono ? 0.72 : 0.99, Math.max(alegre, perto ? 0.7 : 0, this.curioso)) - this.triste * (sono ? 0.12 : 0.26) - this.foco * (sono ? 0.06 : 0.16) + this.espera * 0.05 + (sono ? noObjeto * (ac === 'fone' ? -0.7 : 0.12) : 0);
+    const pupila = (this.a.olhos === 'brilho' ? 1.24 : 1) * (1 + 0.14 * this.festa + (perto ? 0.07 : 0) + 0.06 * this.espera + 0.08 * this.curioso);
+    // O canto da pálpebra acompanha a sobrancelha: o doce cai para fora, o bravo cai para dentro.
+    const jeito = { nenhuma: -0.09, doce: -0.13, brava: 0.12, grossa: 0 }[this.a.sobrancelha];
     for (const o of this.olhos) {
-      // Piscadinha: de vez em quando um olho só fecha, devagar.
-      const pisc = o.fechado && dt > 0 && Math.sin(t * 0.9) > 0.86;
-      const ab = pisc ? 0.05 : this.abre;
-      o.mira.rotation.set(-this.olhar.y * 0.42, this.olhar.x * 0.5, 0);
-      // Pálpebra de cima: deitada para trás (aberta) até cobrir a frente (fechada).
-      o.cima.rotation.x = amort(o.cima.rotation.x, THREE.MathUtils.lerp(1.5, -0.7, Math.min(1.15, ab)), dt || 1, 30);
-      o.baixo.rotation.set(THREE.MathUtils.lerp(1.0, 0.6, this.aperta), 0, Math.PI);
+      const fecha = this.a.olhos === 'piscando' && o.lado === 1 && (quieto || this.piscadelaT < 0.75) && !pulo;
+      o.abre = amort(o.abre, fecha ? 0 : aberto, dt, aberto === 0 ? 44 : 20);
+      // Na piscadela o olho murcha um pouco, senão vira uma bola de pelo.
+      const murcha = fecha || (this.a.olhos === 'piscando' && o.lado === 1) ? 1 - Math.min(1, o.abre / 0.9) : 0, r = R_OLHO * (this.a.olhos === 'brilho' ? 1.07 : 1) * (ac === 'lupa' && o.lado === 1 ? 1 + 0.2 * this.mexe : 1);
+      o.raiz.scale.set(r, r * (1 - 0.18 * murcha), r * (1 - 0.5 * murcha)); o.risco.visible = o.abre < 0.16;
+      o.mira.rotation.set(-this.olhar.y * 0.4, this.olhar.x * 0.48 - o.lado * 0.05, 0);
+      o.pup.scale.set(1.022 * pupila, 1.022 * pupila, 1.022);
+      // Pálpebra: para trás (aberta) até cobrir a frente (fechada). A de baixo sobe quando ri.
+      o.cima.rotation.set(lerp(1.15, -0.92, o.abre), 0, o.lado * (jeito * (1 - this.triste) - this.triste * 0.4));
+      o.baixo.rotation.set(lerp(1.02, 0.62, Math.max(this.festa, this.acena * 0.5, fecha ? 0.9 : 0, sono ? 0.25 : 0)), 0, Math.PI);
       if (o.sobr) {
-        o.sobr.position.set(o.lado * 0.03, r * 1.0 + 0.035 + this.sob, r * 0.72);
-        o.sobr.rotation.set(-0.3, 0, o.lado * this.sobGiro);
+        const s = this.a.sobrancelha, gira = s === 'brava' ? 0.34 : s === 'doce' ? -0.24 : -0.08, sobe = s === 'brava' ? -0.12 : s === 'doce' ? 0.05 : 0;
+        o.sobr.position.set(o.lado * 0.08, 1.25 + (ac === 'oculos' ? 0.24 : 0) + sobe + alegre * 0.2 + this.curioso * (o.lado === this.torto ? 0.24 : 0.04) + this.triste * 0.02 - this.foco * 0.08 + (perto ? 0.06 : 0) + noObjeto * 0.05, 0.62);
+        o.sobr.rotation.set(-0.2, o.lado * 0.25, o.lado * (gira * (1 - this.triste) - this.triste * 0.42 + this.foco * 0.16 - alegre * 0.1));
       }
     }
-    this.boca.visible = h !== 'esperando' && h !== 'triste';
-    this.boca.scale.setScalar(amort(this.boca.scale.x, feliz ? 1.4 : 1, dt, 12));
-    this.bocaO.visible = h === 'esperando';
-    this.bocaTriste.visible = h === 'triste';
-    if (this.bicoBaixo) this.bicoBaixo.rotation.x = amort(this.bicoBaixo.rotation.x, feliz || acenando ? 0.42 : h === 'esperando' ? 0.18 : 0, dt, 12);
+    const serio = { nenhuma: 0.75, doce: 0.8, brava: 0.3, grossa: 0.55 }[this.a.sobrancelha], riso = h === 'triste' ? -0.75 : trab ? serio * 0.5 : h === 'feliz' ? 1.15 : serio;
+    this.sorriso = amort(this.sorriso, Math.max(riso, this.acena > 0.3 ? 1.1 : -9), dt, 12);
+    const abreBoca = this.festa > 0.2;
+    if (this.bicoBaixo) this.bicoBaixo.rotation.x = Math.max(this.festa, this.acena * 0.55) * 0.42;
+    else {
+      const q = Math.round(this.sorriso * 20) / 20; if (q !== this.sorrisoFeito) { this.sorrisoFeito = q; this.boca.geometry = fioBoca(this.a.bicho, q); }
+      this.bocaAberta.scale.setScalar(Math.max(0.001, ss(this.festa, 0.2, 0.9)) * (this.a.bicho === 'novelo' ? 1 : 0.8)); this.bocaAberta.visible = abreBoca; this.boca.visible = !abreBoca;
+    }
+
+    /* orelhas: caem na tristeza e dão uma mexidinha de vez em quando */
+    this.orelhaProx -= dt; if (this.orelhaProx <= 0) { this.orelhaProx = 4 + R() * 8; this.orelhaT = 0; this.orelhaLado = R() < 0.5 ? -1 : 1; }
+    const gato = this.a.bicho === 'gato';
+    for (const o of this.orelhas) {
+      const treme = !quieto && o.lado === this.orelhaLado && this.orelhaT < 0.45 ? Math.sin(this.orelhaT * 28) * Math.exp(-this.orelhaT * 6) * 0.2 : 0;
+      o.g.rotation.set((gato ? -0.05 : -0.08) - this.triste * 0.12 + this.vento.y * 0.3, o.lado * 0.2, o.lado * (-(gato ? 0.3 : 0.5) - this.triste * (gato ? 0.5 : 0.22) + this.foco * 0.05 + this.festa * 0.06) + treme + this.balanco * 0.12);
+    }
+
+    /* braços e pés */
+    this.objeto?.mexer(this.mexe, gs, this.balanco);
+    this.corpo.updateMatrixWorld();
+    const lupa = this.objeto?.naMao ? this.objeto : null;
+    for (const [i, b] of this.bracos.entries()) {
+      const M = this.maos, direita = b.lado === 1, alvo = M.descansa.clone();
+      if (this.espera > 0.01) alvo.lerp(M.junta, this.espera);
+      if (this.foco > 0.01) { const r = quieto ? 0 : ss(Math.sin(t * 0.85), -0.45, 0.05); alvo.lerp(M.trabalha, this.foco * (lupa && direita ? 0.35 : 1)); alvo.y += this.foco * Math.sin(t * 8.5 + i * Math.PI) * 0.05 * r; alvo.x += this.foco * Math.sin(t * 4.2 + i * 2) * 0.02 * r; }
+      if (this.triste > 0.01) alvo.lerp(M.caida, this.triste);
+      if (lupa && direita) alvo.add(V(0.24 * (1 - this.foco * 0.5), 0.2 * (1 - this.triste), 0));
+      if (this.mexe > 0.01 && this.objeto && (direita || this.objeto.esquerda)) { const p = (direita ? this.objeto.direita : this.objeto.esquerda!).clone(); p.y -= CHAO; this.corpo.localToWorld(p); p.x *= b.lado; if (ac === 'capacete') p.y += Math.max(0, Math.sin(gs * 13)) * 0.09 * this.mexe; alvo.lerp(p, this.mexe); }
+      if (this.acena > 0.01 && direita) { alvo.lerp(M.acena, this.acena); alvo.x += Math.sin(this.acenoT * 12.5) * 0.12 * this.acena; }
+      if (this.festa > 0.01) { alvo.lerp(M.festa, this.festa); alvo.y += this.festa * (Math.sin(this.puloT * 17 + i) * 0.07 + y); if (lupa && direita) alvo.x -= 0.24 * this.festa; }
+      alvo.x *= b.lado;
+      b.mao.lerp(alvo, 1 - Math.exp(-dt * (this.foco > 0.5 ? 22 : 13)));
+      const o = b.ombro.clone(); o.y += y + (sy - 1) * 0.8 - this.triste * 0.075; o.x *= sx; o.applyAxisAngle(EIXO_Y, ry * 0.7);
+      const d = b.mao.clone().sub(o), comp = d.length();
+      b.g.position.copy(o); b.g.quaternion.setFromUnitVectors(BAIXO, d.normalize()); b.g.scale.set(1, comp / 0.7, 1);
+      // Com o braço para cima a lupa vira para dentro, para caber no quadro.
+      if (lupa && direita) { lupa.grupo.position.copy(b.mao).add(V(0, 0.03, 0.13)); lupa.grupo.rotation.z = lerp(lupa.grupo.rotation.z, 0.42, Math.max(this.festa, this.acena)); }
+    }
+    for (const [i, p] of this.pes.entries()) {
+      const l = i ? 1 : -1; p.g.position.y = CHAO + 0.235 + y * 0.8;
+      p.g.rotation.z = l * (-0.2 - this.festa * 0.2 + this.triste * 0.1) + (quieto || leve ? 0 : Math.max(0, Math.sin(t * 0.7 + i * 2.2) - 0.86) * Math.sin(t * 11) * 0.9) + (ac === 'fone' && i && !quieto ? Math.max(0, Math.sin(t * 3)) * -0.09 : 0);
+      p.g.rotation.x = -0.16 - this.festa * 0.25;
+    }
+
+    /* sombras no pelo da barriga (coordenadas do corpo) */
+    const poe = (k: number, x: number, yy: number, z: number, raio: number) => { const p = this.corpo.worldToLocal(V(x, yy, z)); this.tapa[k].set(p.x, p.y + CHAO, p.z, raio); };
+    for (const k of [0, 1]) { const s = this.objeto?.sombra?.[k]; if (s) this.tapa[k].set(s.p.x, s.p.y, s.p.z, s.r); }
+    for (const [i, b] of this.bracos.entries()) poe(2 + i, lerp(b.g.position.x, b.mao.x, 0.55), lerp(b.g.position.y, b.mao.y, 0.55) - 0.05, lerp(b.g.position.z, b.mao.z, 0.55), 0.27);
+    for (const [i, { g }] of this.pes.entries()) poe(4 + i, g.position.x, g.position.y, g.position.z - 0.05, 0.34);
+    this.sombra.scale.set(1.5 - y * 0.8, 0.95 - y * 0.5, 1); this.claro = 1 - y * 1.6;
   }
-
-  dispose() { for (const d of this.descartar) d.dispose(); }
+  dispose() { for (const d of this.lixo) d.dispose(); this.lixo = []; }
 }
 
-function degrade(cor: string) {
-  const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
-  const g = c.getContext('2d')!;
-  const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
-  gr.addColorStop(0, `rgba(${cor},0.7)`); gr.addColorStop(0.55, `rgba(${cor},0.28)`); gr.addColorStop(1, `rgba(${cor},0)`);
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+/* ---------- Os novelos da tela (o palco é o de pelo.ts) ---------- */
+type Vista = { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; a: Avatar; tam: number; px: number; mov: Movimento; p: Pelucia | null; humor: HumorPelucia; visivel: boolean; feito: boolean; prox: number; ult: number };
+const vistas = new Set<Vista>(), desligados = new Set<() => void>();
+let raf = 0, ultimo = 0, custo = 0, pior = 0, quadros = 0, qual = 1, folga = 1, cansado = false, rolou = -1e9, leva = 0, rajada = 0, rajadaEm = -1e9;
+/** Ninguém se mexe: a pessoa pediu menos movimento, ou o computador não dá conta nem com o pelo mais leve. */
+const imoveis = () => cansado || calmo();
+const repousar = () => { for (const v of vistas) if (v.mov !== 'parado') v.feito = false; };
+const io = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((es) => { for (const e of es) for (const v of vistas) if (v.cv === e.target) v.visivel = e.isIntersecting; acordar(); });
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) acordar(); });
+  addEventListener('scroll', () => { rolou = performance.now(); }, { capture: true, passive: true });
 }
-const bochechaTex = () => degrade('240,120,140');
-const sombraTex = () => degrade('40,34,30');
-
-/* ---------- Palco único: um WebGL para todos os novelos da tela ---------- */
-type Vista = { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; p: Pelucia; px: number; visivel: boolean; perto: boolean; vez: number; quieto: boolean };
-const MAX = 640;
-let renderer: THREE.WebGLRenderer | null | undefined;
-const vistas = new Set<Vista>();
-let raf = 0, ultimo = 0, folga = 0;
-const mouse = { x: 0, y: 0, at: -1e9 };
-const calmo = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-let io: IntersectionObserver | null = null;
 
 /**
  * Se a placa de vídeo falhar (erro ao desenhar ou contexto perdido, comum em alguns Windows), o 3D desliga
  * para o app inteiro e cada avatar troca para o desenho em SVG. Nunca deixa a tela em branco.
  */
-const desligados = new Set<() => void>();
 export function aoDesligar(f: () => void) { desligados.add(f); return () => { desligados.delete(f); }; }
-function desligar(e?: unknown) {
-  if (renderer === null) return;
+quandoDesligar((e) => {
   if (e) console.warn('Pelúcia 3D desligada, usando o desenho simples:', e);
-  try { renderer?.dispose(); } catch { /* */ }
-  renderer = null;
-  if (raf) { cancelAnimationFrame(raf); raf = 0; }
-  for (const v of vistas) { try { v.p.dispose(); } catch { /* */ } }
+  if (raf) cancelAnimationFrame(raf); raf = 0;
+  for (const v of vistas) { try { v.p?.dispose(); } catch { /* a placa já caiu */ } }
   vistas.clear();
-  for (const f of [...desligados]) { try { f(); } catch { /* */ } }
-}
-
-function palco(): THREE.WebGLRenderer | null {
-  if (renderer !== undefined) return renderer;
-  try {
-    const cv = document.createElement('canvas');
-    const r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
-    r.setPixelRatio(1); r.setSize(MAX, MAX, false); r.setClearColor(0x000000, 0);
-    r.outputColorSpace = THREE.SRGBColorSpace;
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); desligar('contexto do WebGL perdido'); });
-    // Primeiro desenho de teste: placa que aceita criar o contexto mas falha ao desenhar cai aqui.
-    r.render(new THREE.Scene(), new THREE.PerspectiveCamera());
-    renderer = r;
-    addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.at = performance.now(); }, { passive: true });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) acordar(); });
-  } catch { renderer = null; }
-  return renderer;
-}
-
+  for (const f of [...desligados]) { try { f(); } catch { /* um avatar não derruba os outros */ } }
+});
+/** Ligou ou desligou "reduzir movimento": todos voltam para a pose parada, e só depois seguem (ou não) se mexendo. */
+quandoMudarCalma(() => { repousar(); acordar(); });
 /** Há WebGL? Sem ele o app usa o novelo desenhado em SVG. */
-export const temPelucia = () => palco() !== null;
+export const temPelucia = () => abrirPalco() !== null;
 
-function desenhar(v: Vista) {
-  const r = renderer!;
-  // Desenha maior e reduz ao copiar: o pelo fica macio, sem chuvisco, até nos avatares pequenos.
-  const px = Math.min(MAX, v.px * (v.px <= 320 ? 2 : 1));
-  r.setViewport(0, 0, px, px); r.setScissor(0, 0, px, px); r.setScissorTest(true);
-  r.clear();
-  r.render(v.p.cena, v.p.cam);
-  v.g.clearRect(0, 0, v.cv.width, v.cv.height);
-  v.g.imageSmoothingQuality = 'high';
-  v.g.drawImage(r.domElement, 0, MAX - px, px, px, 0, 0, v.cv.width, v.cv.height);
+/** Desenha maior e reduz ao copiar: o pelo fica macio, sem chuvisco, até nos avatares pequenos. */
+const quadroDe = (v: Vista) => ({ cena: v.p!.cena, cam: v.p!.cam, g: v.g, px: Math.min(MAX_PALCO, Math.round(v.px * (qual < 0.7 ? 1 : v.px / v.tam >= 1.5 ? 1.4 : 2))) });
+/** Primeiro quadro, na pose parada. A miniatura fica nele e já devolve o que usou. */
+function primeiro(v: Vista) {
+  const p = v.p ??= new Pelucia(v.a, abrirPalco()!.env, v.tam);
+  p.humor = v.humor; p.qualidade(qual); p.pousa(); desenharQuadros([quadroDe(v)]); v.feito = true;
+  if (v.mov === 'parado') { p.dispose(); v.p = null; }
 }
-
-const t0 = performance.now();
-const ZERO = new THREE.Vector2();
 function quadro(agora: number) {
-  // Movimento reduzido: o quadro parado já foi desenhado; nada de animar (nem pegar uma piscadela no meio).
-  if (calmo()) { raf = 0; return; }
-  raf = vistas.size && !document.hidden ? requestAnimationFrame(quadro) : 0;
-  if (raf && agora - ultimo < 30 + folga) return;
-  const dt = Math.min(0.1, (agora - ultimo) / 1000);
-  ultimo = agora;
-  const t = (agora - t0) / 1000;
-  const recente = agora - mouse.at < 4000;
-  const ini = performance.now();
-  for (const v of vistas) {
-    if (!v.visivel || v.quieto) continue;
-    // Os pequenos desenham quadro sim, quadro não (o mouse em cima acorda na hora).
-    v.vez++;
-    if (v.px < 130 && !v.perto && v.vez % 2) continue;
-    const passo = v.px < 130 && !v.perto ? dt * 2 : dt;
-    let alvo: THREE.Vector2 | null = null;
-    const b = v.cv.getBoundingClientRect();
-    const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
-    if (recente) {
-      const esc = Math.max(180, Math.min(innerWidth, innerHeight) * 0.5);
-      alvo = new THREE.Vector2(Math.max(-1, Math.min(1, (mouse.x - cx) / esc)), Math.max(-1, Math.min(1, (cy - mouse.y) / esc)));
+  raf = 0;
+  if (document.hidden) return;
+  const parados = imoveis(), real = agora - ultimo; ultimo = agora;
+  let falta = false, vivos = false;
+  try {
+    // Os que acabaram de entrar na tela: primeiro os visíveis, alguns por quadro, para a página não travar.
+    const fila = [...vistas].filter((v) => !v.feito).sort((a, b) => +b.visivel - +a.visivel), ini = performance.now();
+    for (const v of fila) { if (performance.now() - ini > 10) { falta = true; break; } primeiro(v); }
+    // Só começam a se mexer quando todos já apareceram. Se desenhar pesa, a página rola primeiro e eles esperam.
+    const muitos = [...vistas].filter((v) => v.visivel && v.mov !== 'parado').length > 6;
+    const agoraMesmo: Vista[] = [], rolando = agora - rolou < 140 && (qual < 1 || folga > 1 || leva > 24);
+    if (!parados && !falta) for (const v of vistas) {
+      if (!v.visivel || !v.feito || v.mov === 'parado') continue;
+      vivos = true;
+      if (agora < v.prox || rolando) continue;
+      const cada = (v.tam >= 120 ? 15 : v.mov === 'leve' ? 48 : muitos ? 40 : 31) * folga; v.prox = Math.max(v.prox + cada, agora + cada * 0.5);
+      const dt = Math.min(0.4, (agora - v.ult) / 1000); v.ult = agora;
+      let m: THREE.Vector2 | null = null, perto = false;
+      if (agora - mouse.at < 3500) {
+        const b = v.cv.getBoundingClientRect(), k = Math.max(200, innerHeight * 0.45), lim = (n: number) => Math.max(-1, Math.min(1, n));
+        m = new THREE.Vector2(lim((mouse.x - b.left - b.width / 2) / k), lim((b.top + b.height * 0.4 - mouse.y) / k)); perto = mouse.x >= b.left && mouse.x <= b.right && mouse.y >= b.top && mouse.y <= b.bottom;
+      }
+      v.p!.passo(agora / 1000, dt, m, perto, false, v.mov === 'leve'); agoraMesmo.push(v);
     }
-    v.perto = recente && Math.abs(mouse.x - cx) < b.width / 2 && Math.abs(mouse.y - cy) < b.height / 2;
-    try { v.p.passo(t, Math.min(0.1, passo), alvo, v.perto); desenhar(v); } catch (e) { desligar(e); return; }
+    if (agoraMesmo.length) { const i = performance.now(); desenharQuadros(agoraMesmo.map(quadroDe)); leva = performance.now() - i; }
+  } catch (e) { desligarPalco(e); return; }
+  if (!vistas.size || !(falta || vivos)) { custo = pior = quadros = 0; return; }
+  raf = requestAnimationFrame(quadro);
+  // Mede o ritmo de verdade; se passar de 26 ms por quadro, tira cascas de pelo, depois desenha menos vezes. Sem placa de vídeo, todos descansam.
+  if (falta) return;
+  // O pior quadro não conta: pode ser só a máquina voltando de uma pausa.
+  custo += real; pior = Math.max(pior, real); quadros++;
+  if (quadros < 40 && custo - pior < 1600) return;
+  const med = (custo - pior) / (quadros - 1); custo = pior = quadros = 0;
+  if (med > 26) {
+    if (med > 400 || (med > 160 && qual <= 0.45)) { cansado = true; repousar(); }
+    else if (qual > 0.45) { qual = Math.max(0.45, qual - (med > 80 ? 0.55 : 0.2)); for (const v of vistas) v.p?.qualidade(qual); }
+    else folga = Math.min(12, folga * 1.6);
   }
-  // Computador lento: desenha menos vezes em vez de travar o app.
-  const custo = performance.now() - ini;
-  folga = custo > 24 ? Math.min(170, custo * 2) : Math.max(0, folga - 4);
+  else if (med < 19 && folga > 1) folga = Math.max(1, folga / 1.3);
 }
-function acordar() { if (!raf && vistas.size) raf = requestAnimationFrame(quadro); }
+function acordar() { if (!raf && vistas.size) { ultimo = performance.now(); raf = requestAnimationFrame(quadro); } }
 
 /** Liga um <canvas> a um novelo. Devolve quem troca o humor e quem solta (ou null sem WebGL). */
 export function montarPelucia(cv: HTMLCanvasElement, a: Avatar, tam: number, humor: HumorPelucia, quieto = false) {
-  if (!palco()) return null;
-  const dpr = Math.min(2, devicePixelRatio || 1);
-  const px = Math.round(tam * dpr);
-  cv.width = px; cv.height = px;
   const g = cv.getContext('2d');
-  if (!g) return null;
-  let p: Pelucia;
-  try { p = new Pelucia(a, tam >= 150 ? 84 : tam >= 100 ? 56 : tam >= 50 ? 36 : 24); } catch (e) { desligar(e); return null; }
-  p.humor = humor;
-  const v: Vista = { cv, g, p, px, visivel: true, perto: false, vez: 0, quieto };
-  io ??= new IntersectionObserver((es) => { for (const e of es) for (const x of vistas) if (x.cv === e.target) { x.visivel = e.isIntersecting; if (x.visivel) acordar(); } });
-  io.observe(cv);
-  vistas.add(v);
-  const parado = () => { try { p.proxPisca = 9; p.passo(0, 0.5, ZERO, false); p.passo(0, 0.5, ZERO, false); desenhar(v); } catch (e) { desligar(e); } };
-  parado();
-  if (renderer === null) return null;
+  if (!g || !abrirPalco()) return null;
+  const px = Math.round(tam * Math.min(2, devicePixelRatio || 1)), agora = performance.now();
+  if (cv.width !== px || cv.height !== px) cv.width = cv.height = px;
+  const v: Vista = { cv, g, a, tam, px, mov: movimentoDe(tam, quieto), p: null, humor, visivel: true, feito: false, prox: agora + Math.random() * 60, ult: agora };
+  vistas.add(v); io?.observe(cv);
+  // Poucos: aparecem na hora. Muitos de uma vez: os primeiros na hora e o resto nos quadros seguintes.
+  if (agora - rajadaEm > 60) { rajada = 0; rajadaEm = agora; }
+  if (rajada < 45) { try { primeiro(v); } catch (e) { desligarPalco(e); return null; } const fim = performance.now(); rajada += fim - agora; rajadaEm = fim; }
   acordar();
   return {
-    humor(h: HumorPelucia) { if (renderer && p.humor !== h) { if (h === 'feliz') p.oba = 1.2; p.humor = h; if (calmo() || quieto) parado(); } },
+    humor(h: HumorPelucia) {
+      if (v.humor === h || !vistas.has(v)) return;
+      v.humor = h;
+      if (v.mov === 'parado' || imoveis()) v.feito = false; else v.p?.muda(h);
+      acordar();
+    },
     /** O mouse chegou: ele nota você, dá um pulinho e acena. */
-    oi() { if (quieto) return; p.oba = 0.7; p.aceno = 1.5; acordar(); },
-    soltar() { vistas.delete(v); io?.unobserve(cv); p.dispose(); },
+    oi() { if (v.mov === 'parado' || imoveis()) return; v.p?.oi(v.mov === 'completo'); v.prox = 0; acordar(); },
+    soltar() { vistas.delete(v); io?.unobserve(cv); v.p?.dispose(); v.p = null; if (!vistas.size) cansado = false; },
   };
 }

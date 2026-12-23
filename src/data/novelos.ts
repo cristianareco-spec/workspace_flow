@@ -23,6 +23,7 @@ export const PELO_COR: Record<(typeof PELOS)[number], { nome: string; hex: strin
 export type Pelo = (typeof PELOS)[number];
 export const OLHOS = ['redondos', 'sono', 'brilho', 'piscando'] as const;
 export const ACESSORIOS = ['nenhum', 'oculos', 'bone', 'gravata', 'fone', 'capacete', 'lupa', 'cracha'] as const;
+/** Não aparece desde a 0.41: a pelúcia não tem ponta solta na cabeça. Fica no arquivo para os novelos antigos abrirem. */
 export const TOPETES = ['liso', 'arrepiado', 'cacho', 'franja'] as const;
 export const BICHOS = ['novelo', 'urso', 'gato', 'pato'] as const;
 export const FORMAS = ['bola', 'pera', 'ovo', 'almofada'] as const;
