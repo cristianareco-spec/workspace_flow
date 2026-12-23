@@ -51,7 +51,7 @@ export function IlhaNovelo() {
   const tirar = (id: string) => setEntregas((e) => (e.includes(id) ? e.filter((x) => x !== id) : e));
   // Viu o card, está visto: não volta quando ele sair da tela.
   useEffect(() => { for (const id of entregas) if (vistos[chaveFaz(id)]) tirar(id); }, [entregas, vistos]);
-  const entregue = entregas.map((id) => trabalhos.find((t) => t.id === id)).find((t) => t?.status === 'revisao');
+  const entregue = entregas.map((id) => trabalhos.find((t) => t.id === id)).find((t) => t?.status === 'revisao' && !vistos[chaveFaz(t.id)]);
   const quer = daVez ? 'pede' : entregue ? 'entrega' : fila.length ? 'depois' : andando.length ? 'faz' : 'nada';
   // O trabalho nasce um instante antes de o card avisar que está à vista. A pílula de andamento espera esse instante; sem isso ela pisca.
   const [firme, setFirme] = useState(false);
@@ -140,7 +140,7 @@ function Faixa({ jeito, de, n, humor, diz, titulo, sub, mais, pedido, acoes, fil
     // Entra um instante depois: se o card dela já estiver à vista, este aviso nem chega a aparecer.
     <motion.section className={`ag-faixa ${jeito}${pilha ? ' mais' : ''}${aberta ? ' aberta' : ''}`} role={jeito === 'ag-chama' ? 'alertdialog' : 'region'} aria-label={diz} style={{ '--cor': corDe(n), pointerEvents } as CSSProperties} onClickCapture={onClickCapture}
       onKeyDown={(e) => { if (e.key === 'Escape' && aberta) { e.stopPropagation(); setAberta(false); } }}
-      initial={calmo ? { opacity: 0 } : { y: 56, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={calmo ? { opacity: 0 } : { y: 40, opacity: 0, scale: 0.97, transition: { duration: 0.16 } }}
+      initial={calmo ? { opacity: 0 } : { y: 56, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={calmo ? { opacity: 0, transition: { duration: 0 } } : { y: 40, opacity: 0, scale: 0.97, transition: { duration: 0.16 } }}
       transition={calmo ? { duration: 0, delay: 0.25 } : { type: 'spring', stiffness: 300, damping: 24, delay: 0.25 }}>
       <AnimatePresence initial={false}>
         {aberta && (

@@ -41,23 +41,25 @@ for (let k = 0; k < 2; k++) {
   ok(await status(id, 'esperando') && await ate(p, (c) => c?.em === 'casa' && c.fase === 'guardado', 'nz', 6000), 'perguntou: volta ao card');
   v = await viagens(); ok(!v.includes('aviso'), `não corre para um aviso que não existe (${k}: ${v})`);
 }
-// A tela trava bem na hora em que o aviso nasce: o tempo travado não conta como "o aviso ficou".
-{
-  const id = await d.cena([...NOTAS, cardDe('nz', 800, 60)], [muda('v1', 'Preço travado'), apaga('v2')]);
+// A tela trava bem na hora da pergunta (é quando a pelúcia muda de cara), antes ou depois de o card desenhar. Nem assim o aviso aparece, e o tempo travado não conta como "o aviso ficou".
+for (const quando of ['antes', 'depois']) {
+  const id = await d.cena([...NOTAS, cardDe('nz', 800, 60)], [muda('v1', 'Preço travado ' + quando), apaga('v2')]);
   ok(await sentou(p, 'v1'), 'travada: mudou'); await colher(p);
-  await p.evaluate(() => {
-    window.travou = 0; window.__trava = true; let desde = 0;
+  await p.evaluate(([id, quando]) => {
+    window.travou = 0; window.apareceu = 0; window.__trava = true;
+    const trava = () => { if (window.travou) return; window.travou = 1; const t = performance.now(); while (performance.now() - t < 650); setTimeout(() => { window.__trava = false; }, 40); }, fim = performance.now() + 7000;
+    const larga = window.S.subscribe((s) => { if (s.trabalhos.find((t) => t.id === id)?.status === 'esperando') { larga(); if (quando === 'antes') trava(); } });
     const olha = () => {
-      const f = document.querySelector('.ag-ilha-lugar [data-aviso-de="nz"]:not([data-indo])')?.closest('.ag-faixa');
-      if (f && Number(getComputedStyle(f).opacity) > 0.4) desde ||= performance.now();
-      if (desde && performance.now() - desde > 130) { const t = performance.now(); while (performance.now() - t < 650); window.travou = 1; setTimeout(() => { window.__trava = false; }, 40); return; }
-      requestAnimationFrame(olha);
+      if (quando === 'depois' && document.querySelector('.nv-pergunta')) trava();
+      for (const x of document.querySelectorAll('.ag-ilha-lugar > *')) window.apareceu = Math.max(window.apareceu, Number(getComputedStyle(x).opacity));
+      if (performance.now() < fim) requestAnimationFrame(olha);
     };
     olha();
-  });
+  }, [id, quando]);
   await d.solta(2);
-  ok(await status(id, 'esperando') && await ate(p, (c) => c?.em === 'casa' && c.fase === 'guardado', 'nz', 6000) && await p.evaluate(() => window.travou === 1), 'travou e voltou ao card');
-  v = await viagens(); ok(!v.includes('aviso'), `tela travada: não corre para um aviso que vai sumir (${v})`);
+  ok(await status(id, 'esperando') && await ate(p, (c) => c?.em === 'casa' && c.fase === 'guardado', 'nz', 6000) && await p.evaluate(() => window.travou === 1), `${quando}: travou e voltou ao card`);
+  v = await viagens(); ok(!v.includes('aviso'), `${quando}: tela travada, não corre para o aviso (${v})`);
+  ok(await p.evaluate(() => window.apareceu < 0.05), `${quando}: o aviso nem chega a aparecer (${await p.evaluate(() => window.apareceu)})`);
 }
 // Longe do card, o aviso fica: aí sim ele vai.
 await d.cena(NOTAS, [muda('v1', 'Preço'), apaga('v2')]);

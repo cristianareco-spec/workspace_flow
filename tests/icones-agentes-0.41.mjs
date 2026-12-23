@@ -48,7 +48,8 @@ const casos = {
     for (const a of ['claude', 'codex', 'gemini', 'cursor', 'antigravity']) ok((await dentro('t-' + a))[0] === a, `terminal com ${a} mostra o ícone dele: ${await dentro('t-' + a)}`);
     for (const a of ['claude', 'codex', 'gemini', 'cursor']) ok((await dentro('a-' + a))[0] === a, `card do agente ${a} mostra o ícone dele: ${await dentro('a-' + a)}`);
     ok((await dentro('agentes')).includes('cursor'), 'card Agentes lista os programas com ícone: ' + await dentro('agentes'));
-    await espera(2600); // a entrada dos cards já terminou
+    // o mouse ficou onde abriu o espaço, em cima de um card, e de propósito os outros esmaecem um pouco: sai de cima antes de medir
+    await p.mouse.move(5, 995); await espera(2600); // a entrada dos cards já terminou
     for (const tema of ['light', 'dark']) {
       await p.evaluate((t) => { document.documentElement.dataset.theme = t; }, tema); await espera(350);
       for (const a of ['claude', 'codex', 'gemini', 'cursor', 'antigravity']) { const v = await visivel(p, p.locator(`.react-flow__node[data-id="t-${a}"] [data-agente]`).first()); ok(v > 0.14, `terminal, ${a} no ${tema}: só ${Math.round(v * 100)}% do ícone aparece`); }

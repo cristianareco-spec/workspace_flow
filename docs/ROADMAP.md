@@ -305,6 +305,8 @@ No modo leve, o quadro voltou a andar junto com o mouse. Desde a 0.40 ele ficava
 
 Novelos andando em computador sem placa de vídeo: com quatro ao mesmo tempo, de 27 para 51 quadros por segundo. Cada troca de expressão redesenhava o bicho (165 ms); agora a imagem pronta fica guardada.
 
+O aviso que aparece sozinho não pisca mais quando o card, ou a lista da tela Novelos, já mostra o mesmo pedido. Com "reduzir movimento", ele sai na hora em que você responde.
+
 Falta medir:
 - Os agentes da Frota trabalhando num Windows de verdade (o mapa e o aviso do disco já rodam lá, em "Testes no Windows", no GitHub).
 - Um mutirão com IA de verdade (os testes usam IA simulada) e a memória no Windows com 2 e 3 novelos pela assinatura.
