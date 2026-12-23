@@ -64,7 +64,7 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   const [tam, setTam] = useState({ w: 0, h: 0 });
   const [v, setV] = useState<Vis>({ x: 0, y: 0, k: 50 });
   const [rasc, setRasc0] = useState<Casa | null>(null), setRasc = (c: Casa | null) => { setRasc0(c); onRascunho(c); };
-  const [ini, setIni] = useState<Pt | null>(null), primeiro = useRef<Pt | null>(null);
+  const [ini, setIni] = useState<Pt | null>(null), primeiro = useRef<Pt | null>(null), apagou = useRef<{ t: number; p: Pt } | null>(null);
   const [cur, setCur] = useState<Encaixe | null>(null), [livre, setLivre] = useState<Pt | null>(null), [semIma, setSemIma] = useState(false); // Shift: a peça cai onde a mão está, e a sombra dela também
   const [txt, setTxt] = useState(''), [medida, setMedida] = useState<[Pt, Pt] | null>(null), [giro, setGiro] = useState(0), [espaco, setEspaco] = useState(false);
   const [sombra, setSombra] = useState<Pt | null>(null); // cômodo passando por um lugar ocupado
@@ -242,7 +242,13 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
     if (ferr === 'pilar') { const o = { ...pilarAqui(p, solto), id: novoId('c') }; poe({ ...casa.niveis[ni], pilares: [...casa.niveis[ni].pilares, o] }); entrou(o); return; }
     if (ferr === 'escada') { const o = { ...escadaEm(p), id: novoId('e') }; onCasa(darLugarNaEscada({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? { ...x, escadas: [...x.escadas, o] } : x)) }, ni)); entrou(o); return; }
     if (ferr === 'movel') { const o = { ...movelEm(p, solto), id: novoId('m') }; poe({ ...casa.niveis[ni], moveis: [...casa.niveis[ni].moveis, o] }); entrou(o); return; }
-    if (ferr === 'apagar') { const a = acharPeca(casa, id); if (!a) return; const b = casa.niveis[ni], comodo = a.lista === 'comodos'; poe(comodo ? apagarComodo(b, id!) : apagarPeca(b, id!), comodo ? id! : undefined); onSel(null); }
+    if (ferr === 'apagar') {
+      const a = acharPeca(casa, id), t = performance.now(); if (!a) return;
+      // O segundo clique de um duplo clique cairia no que estava embaixo: tirar a mesa levaria o cômodo junto.
+      if (apagou.current && t - apagou.current.t < 450 && dist(p, apagou.current.p) < 14 / v.k) return;
+      apagou.current = { t, p };
+      const b = casa.niveis[ni], comodo = a.lista === 'comodos'; poe(comodo ? apagarComodo(b, id!) : apagarPeca(b, id!), comodo ? id! : undefined); onSel(null);
+    }
   }
   function anda(e: PE<SVGSVGElement>) {
     let g = gesto.current; const t = tela(e), p = mundo(e), solto = e.shiftKey, toque = e.pointerType === 'touch';

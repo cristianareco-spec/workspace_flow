@@ -251,7 +251,7 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean; /** pixe
   }
 
   /* ---------- puxar a peça escolhida ---------- */
-  let arrasto: Arrasto | null = null, mao: { de: PointerEvent; ult: PointerEvent; novo: boolean; andou: boolean; id: string; pega: string; ini: [number, number]; /** altura em que a mão pegou */ alto: number; na?: { id: string; caixa: THREE.Box3 }; plano: THREE.Plane; raio: number } | null = null;
+  let arrasto: Arrasto | null = null, mao: { de: PointerEvent; ult: PointerEvent; novo: boolean; andou: boolean; id: string; pega: string; ini: [number, number]; /** altura em que a mão pegou */ alto: number; /** de onde a mão corre de lado: o ponto da tela, a altura ali e quanto a peça já tinha subido */ reta: { y: number; alto: number; ja: number } | null; na?: { id: string; caixa: THREE.Box3 }; plano: THREE.Plane; raio: number } | null = null;
   const tela = renderer.domElement, alcasG = new THREE.Group(), alcas: { pega: string; s: THREE.Sprite }[] = [], discos = [false, true].map((leva) => new THREE.SpriteMaterial({ map: disco(viva, leva), depthTest: false, depthWrite: false, toneMapped: false, sizeAttenuation: false })), dedoGrosso = matchMedia('(pointer: coarse)').matches;
   scene.add(alcasG);
   /** Metros por pixel a 1 metro da câmera. As alças têm sempre o mesmo tamanho na tela. */
@@ -299,7 +299,7 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean; /** pixe
     const g = sobMao(e); if (!g) return;
     const raio = raioDe(e).ray, w = g.pega === 'tudo' ? arrasto!.parede(destaque!) : null, plano = planoDaMao(raio, g.em, w?.u), q = raio.intersectPlane(plano, new THREE.Vector3());
     if (!q) return;
-    mao = { de: e, ult: e, novo: false, andou: false, id: destaque!, pega: g.pega, ini: [q.x, q.z], alto: q.y, ...(w ? { na: { id: w.id, caixa: caixaDaParede(w.id) } } : {}), plano, raio: Math.min(0.6, Math.max(0.04, 12 * porPixel() * camera.position.distanceTo(g.em))) };
+    mao = { de: e, ult: e, novo: false, andou: false, id: destaque!, pega: g.pega, ini: [q.x, q.z], alto: q.y, reta: { y: e.clientY, alto: q.y, ja: 0 }, ...(w ? { na: { id: w.id, caixa: caixaDaParede(w.id) } } : {}), plano, raio: Math.min(0.6, Math.max(0.04, 12 * porPixel() * camera.position.distanceTo(g.em))) };
     controls.enabled = false; tela.setPointerCapture(e.pointerId);
   };
   let devolvendo = false;
@@ -311,6 +311,16 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean; /** pixe
     if (!mao.andou && Math.hypot(e.clientX - mao.de.clientX, e.clientY - mao.de.clientY) < (e.pointerType === 'touch' ? 10 : 4)) return;
     mao.andou = mao.novo = true; mao.ult = e; tela.style.cursor = 'grabbing';
   };
+  /**
+   * Quanto a mão subiu. Vista de canto, a parede corre inclinada na tela, e a mão na horizontal passaria por subida: só conta o que
+   * passa da horizontal ou da linha da parede. Em outra parede, vale a altura da mão até ela chegar perto da altura de antes.
+   */
+  function subida(e: PointerEvent, q: THREE.Vector3): number {
+    const m = mao!, toda = q.y - m.alto; if (!m.reta && Math.abs(toda) < 0.3) m.reta = { y: e.clientY, alto: q.y, ja: toda };
+    if (!m.reta) return toda;
+    const h = raioDe({ clientX: e.clientX, clientY: m.reta.y }).ray.intersectPlane(m.plano, new THREE.Vector3()), deLado = h ? h.y - m.reta.alto : 0, foi = q.y - m.reta.alto;
+    return m.reta.ja + (foi * deLado > 0 ? Math.sign(foi) * Math.max(0, Math.abs(foi) - Math.abs(deLado)) : foi);
+  }
   /** Uma vez por quadro: conta onde a mão está. */
   function andar() {
     if (!mao?.novo) return;
@@ -319,9 +329,14 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean; /** pixe
     if (mao.na) {
       // A porta ou a janela só troca de parede quando a mão está mesmo por cima de outra, e não atrás da de agora: pelo vão de uma porta também se vê a de trás.
       const hs = raia.intersectObject(content!, true), visto = acertoVisto(hs), outra = visto && hs.flatMap((h) => { const p = h.distance < visto.distance + 0.06 ? pecaDe(h.object) : null, w = p && arrasto?.parede(id, p); return w && w.id !== mao!.na!.id ? [{ h, w }] : []; })[0];
-      if (outra && !(q && mao.na.caixa.containsPoint(q) && raia.ray.origin.distanceTo(q) < outra.h.distance + 0.3)) { q = outra.h.point.clone(); mao.na = { id: outra.w.id, caixa: caixaDaParede(outra.w.id) }; mao.plano = planoDaMao(raia.ray, q, outra.w.u); if (mao.plano.normal.y) mao.alto = q.y; /* no plano do chão a mão não sobe */ }
+      if (outra && !(q && mao.na.caixa.containsPoint(q) && raia.ray.origin.distanceTo(q) < outra.h.distance + 0.3)) {
+        // Parede em linha, ou logo depois da esquina: a mão segue de lado, e a altura é a de agora. Numa parede longe dali, a altura é a da mão.
+        const h = outra.h.point.clone(), ja = q && q.distanceTo(h) < 1 ? subida(e, q) : null;
+        q = h; mao.na = { id: outra.w.id, caixa: caixaDaParede(outra.w.id) }; mao.plano = planoDaMao(raia.ray, q, outra.w.u); mao.reta = ja === null ? null : { y: e.clientY, alto: q.y, ja };
+        if (mao.plano.normal.y) mao.alto = q.y; // no plano do chão a mão não sobe
+      }
     }
-    if (q && q.distanceTo(center) < radius * 8) arrasto?.anda({ id, pega, ini, sobe: q.y - mao.alto, ...(mao.na ? { na: mao.na.id } : {}) }, [q.x, q.z], { solto: e.shiftKey, raio, tela: [e.clientX - r.left, e.clientY - r.top] });
+    if (q && q.distanceTo(center) < radius * 8) arrasto?.anda({ id, pega, ini, sobe: subida(e, q), ...(mao.na ? { na: mao.na.id } : {}) }, [q.x, q.z], { solto: e.shiftKey, raio, tela: [e.clientX - r.left, e.clientY - r.top] });
   }
   function soltar(valeu: boolean) {
     if (!mao) return;
