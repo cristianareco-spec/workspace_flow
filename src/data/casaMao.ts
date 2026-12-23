@@ -3,7 +3,7 @@
  * à planta e ao 3D: entra a casa de antes, a peça, onde ela foi pega e onde a mão está agora; sai a casa como fica.
  */
 import {
-  acompanhar, acharPeca, alturaDaEscada, alturaDe, caixaDaEscada, compDe, dist, encostar, espDe, grudar, moverCanto, moverParede, moverPonto, mudarPeca, noTrecho, posicaoLivre,
+  acompanhar, acharPeca, alturaDaEscada, alturaDe, caixaDaEscada, compDe, dist, encostar, espDe, grudar, ladosCobertos, moverCanto, moverParede, moverPonto, mudarPeca, noTrecho, posicaoLivre,
   type Abertura, type Casa, type Encaixe, type Escada, type Movel, type Nivel, type Parede, type Pilar, type Pt, type Telhado, type TipoMovel,
 } from './casa';
 import { encaixeDoComodo, moverComodo } from './casaComodo';
@@ -37,13 +37,14 @@ export function paredePara(n: Nivel, p: Pt, w: number, raio: number, menos?: str
   for (const { q, k } of ps) { const pos = posicaoLivre(n, q.id, k.t * compDe(q) - (q.id === pego?.em ? pego.s : 0), w, menos); if (pos != null) return { q, pos }; }
   return null;
 }
-/** Onde o pilar fica. Rente a uma parede, entra nela com o lado comprido ao longo; longe de todas, fica virado como está. */
+/** Onde o pilar fica. Rente a uma parede, entra nela com o lado comprido ao longo; no encontro de duas, segue a que passa dos dois lados; longe de todas, fica virado como está. */
 export function pilarEm(n: Nivel, p: Pt, t: Pick<Pilar, 'w' | 'd'>, raio: number, solto: boolean): Pick<Pilar, 'p' | 'w' | 'd'> {
   const cheias = n.paredes.filter((x) => x.tipo !== 'aberto'), fino = Math.min(t.w, t.d), comprido = Math.max(t.w, t.d);
   const rente = solto ? undefined : cheias.map((x) => ({ ...noTrecho(p, x.a, x.b), alcance: (espDe(x) + fino) / 2 })).filter((x) => x.d < x.alcance).sort((a, b) => a.d - b.d)[0];
   const q = grudar(rente?.q ?? p, n.paredes, { raio, livre: solto }).p, ps = cheias.filter((x) => noTrecho(q, x.a, x.b).d < 0.02);
   if (!ps.length) return { p: q, w: t.w, d: t.d };
-  return { p: q, ...(ps.every((x) => Math.abs(x.b[0] - x.a[0]) > Math.abs(x.b[1] - x.a[1])) ? { w: comprido, d: fino } : { w: fino, d: comprido }) };
+  const [deitado, empe] = ladosCobertos(n, q, comprido, true);
+  return { p: q, ...((deitado === empe ? ps.every((x) => Math.abs(x.b[0] - x.a[0]) > Math.abs(x.b[1] - x.a[1])) : deitado > empe) ? { w: comprido, d: fino } : { w: fino, d: comprido }) };
 }
 /** A casa com o pavimento `k` trocado e o que depende dele acertado. Sem mudança, devolve a mesma casa. */
 export const comNivel = (base: Casa, k: number, m: Nivel): Casa => (m === base.niveis[k] ? base : acompanhar(base, { ...base, niveis: base.niveis.map((x, i) => (i === k ? m : x)) }));

@@ -422,7 +422,12 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
   const out: AvisoCasa[] = [];
   casa.niveis.forEach((n, ni) => {
     const amb = ambientes(n), topo = ni === casa.niveis.length - 1;
-    if (!amb.length) { if (n.paredes.some((p) => p.tipo !== 'muro' && p.tipo !== 'aberto')) out.push({ id: 'sem-comodo', ni, jaDiz: true, t: `${n.nome}: as paredes ainda não fecham nenhum cômodo.` }); return; }
+    const pedeEscada = () => { if (!topo && !n.escadas.length) out.push({ id: 'sem-escada', ni, acao: 'escada', jaDiz: true, t: `Falta a escada para subir ${doNivel(n)}.` }); };
+    if (!amb.length) {
+      if (n.paredes.some((p) => p.tipo !== 'muro' && p.tipo !== 'aberto')) out.push({ id: 'sem-comodo', ni, jaDiz: true, t: `${n.nome}: as paredes ainda não fecham nenhum cômodo.` });
+      if (!topo && ambientes(casa.niveis[ni + 1]).length) pedeEscada();
+      return;
+    }
     const abertos = abertosDe(n, amb);
     if (abertos.length) out.push({ id: 'comodo-aberto', ni, t: `${eLista(abertos.map((c) => c.nome))} ${abertos.length > 1 ? 'perderam uma parede e saíram' : 'perdeu uma parede e saiu'} da conta.` });
     const { entrada, presos, ilha, atras } = acessoDosComodos(casa, ni);
@@ -477,7 +482,7 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
     if (n.laje === 'nenhuma' && cima && areasDoNivel(cima).construida > 0) out.push({ id: 'sem-laje', ni, acao: 'laje', jaDiz: true, t: `Falta a laje entre ${n.nome} e ${cima.nome}.` });
     const solto = semApoio(casa, ni);
     if (solto && cima) out.push({ id: 'sem-apoio', ni: ni + 1, acao: 'ver', peca: solto.id, jaDiz: true, t: `${cima.nome} passa ${dec(solto.d)} m para fora ${doNivel(n)}, sem pilar embaixo.` });
-    if (!topo && !n.escadas.length) out.push({ id: 'sem-escada', ni, acao: 'escada', jaDiz: true, t: `Falta a escada para subir ${doNivel(n)}.` });
+    pedeEscada();
     for (const t of n.telhados) if (t.tipo !== 'laje' && t.incl < TELHAS[t.telha].min) { out.push({ id: 'telha-rasa', ni, acao: 'telha', t: `${TELHAS[t.telha].label} pede inclinação de ${TELHAS[t.telha].min}% ou mais.` }); break; }
   });
   const passa = foraDoLote(casa);

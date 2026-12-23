@@ -1625,7 +1625,9 @@ function estrutura(a: Nivel, m: Nivel, por: Map<string, Parede>): Nivel {
   // A viga é da parede: `null` quando a pessoa tirou a de lá.
   const vao = (v: Viga) => [v.a, v.b].sort((p, q) => p[0] - q[0] || p[1] - q[1]).flat(), dela = casar(v0.map(vao), va.map(vao), 0.1), parede = (ps: Parede[], v: Viga) => ps.find((w) => w.a === v.a && w.b === v.b)!.id;
   const daParede = new Map(v0.map((v, i) => [parede(a.paredes, v), va[dela[i]] ?? null]));
-  const pilares = [...mao.pilares, ...p1.flatMap((x, i) => { const v = pa[era[i]]; return fora.has(i) ? [] : v ? [dist(v.p, x.p) < 1e-6 ? v : { ...v, p: x.p }] : [x]; })];
+  // Continua com a medida dele e deita ou levanta conforme a parede em que ficou.
+  const poe = (v: Pilar, x: Pilar): Pilar => { const gira = v.w !== v.d && v.w > v.d !== x.w > x.d; return !gira && dist(v.p, x.p) < 1e-6 ? v : { ...v, p: x.p, ...(gira ? { w: v.d, d: v.w } : {}) }; };
+  const pilares = [...mao.pilares, ...p1.flatMap((x, i) => { const v = pa[era[i]]; return fora.has(i) ? [] : [v ? poe(v, x) : x]; })];
   const vigas = [...mao.vigas, ...auto(s1.vigas).flatMap((x) => { const v = daParede.get(parede(m.paredes, x)); return v === null ? [] : v ? [dist(v.a, x.a) + dist(v.b, x.b) < 1e-6 && v.h === x.h ? v : { ...v, a: x.a, b: x.b, h: x.h }] : [x]; })];
   // Mesma ordem de antes; as novas no fim.
   const ordem = <T extends { id: string }>(xs: T[], antes: T[]) => { const o = new Map(antes.map((x, i) => [x.id, i])); xs.sort((x, y) => (o.get(x.id) ?? 1e9) - (o.get(y.id) ?? 1e9)); return xs.length === antes.length && xs.every((x, i) => x === antes[i]); };
@@ -1856,10 +1858,15 @@ export function sugerirEstrutura(n: Nivel): Nivel {
   }
   return { ...n, pilares: pilares.map((p) => (p.auto ? aoLongo(n, p) : p)), vigas };
 }
+/** Quantos lados de um pilar a parede cobre, deitado e em pé. Onde há porta ou janela, ela não cobre. */
+export function ladosCobertos(n: Pick<Nivel, 'paredes' | 'aberturas'>, p: Pt, comprido: number, muro = false): [number, number] {
+  const cobre = (u: Pt) => [comprido / 2, -comprido / 2].filter((s) => { const q = mais(p, u, s); return n.paredes.some((w) => { if (w.tipo === 'aberto' || (w.tipo === 'muro' && !muro)) return false; const k = noTrecho(q, w.a, w.b), t = k.t * compDe(w); return k.d < 0.02 && !n.aberturas.some((o) => o.parede === w.id && Math.abs(t - o.pos) < o.w / 2); }); }).length;
+  return [cobre([1, 0]), cobre([0, 1])];
+}
 /** O pilar sugerido corre ao longo da parede que passa dos dois lados dele, e some dentro dela. No canto, fica em pé. */
 function aoLongo(n: Nivel, p: Pilar): Pilar {
-  const meio = Math.max(p.w, p.d) / 2, cobre = (u: Pt) => [meio, -meio].filter((s) => { const q = mais(p.p, u, s); return n.paredes.some((w) => { if (w.tipo === 'aberto' || w.tipo === 'muro') return false; const k = noTrecho(q, w.a, w.b), t = k.t * compDe(w); return k.d < 0.02 && !n.aberturas.some((o) => o.parede === w.id && Math.abs(t - o.pos) < o.w / 2); }); }).length;
-  return cobre([1, 0]) > cobre([0, 1]) ? { ...p, w: Math.max(p.w, p.d), d: Math.min(p.w, p.d) } : p;
+  const comprido = Math.max(p.w, p.d), [deitado, empe] = ladosCobertos(n, p.p, comprido);
+  return deitado > empe ? { ...p, w: comprido, d: Math.min(p.w, p.d) } : p;
 }
 
 /* ================= entrada de dados (arquivo, IA, versão antiga) ================= */

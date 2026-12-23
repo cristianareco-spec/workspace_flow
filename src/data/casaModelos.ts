@@ -115,23 +115,25 @@ export function mobiliar(casa: Casa, ni: number, menos?: Set<string>): Nivel {
   return { ...n, moveis };
 }
 
-/** Porta ou escada nova em cima de um móvel que o trama pôs: o cômodo se arruma de novo em volta dela. Nulo quando isso não resolve (a pessoa já mexeu ali, ou algum móvel ficaria sem lugar). */
-export function desviarMoveis(casa: Casa, ni: number): Nivel | null {
+/**
+ * Porta ou escada nova em cima de um móvel que o trama pôs: o cômodo se arruma de novo em volta dela. Quando isso não resolve (a pessoa
+ * já mexeu ali, ou algum móvel ficaria sem lugar), a porta recebe nulo e procura outro ponto; embaixo da escada, só aquele cômodo fica como está.
+ */
+export function desviarMoveis(casa: Casa, ni: number, de: 'porta' | 'escada' = 'porta'): Nivel | null {
   let n = casa.niveis[ni]; const amb = ambientes(n), portas = n.aberturas.filter((o) => o.tipo === 'porta').map((o) => ({ o, w: n.paredes.find((p) => p.id === o.parede)!, de: ladosDaAbertura(n, o) })), degraus = [0, 1].flatMap((k) => (casa.niveis[ni - k]?.escadas ?? []).map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni - k))));
   for (const { c, f } of amb) {
     const dele = n.moveis.filter((m) => naFace(m.p, f)), dela = portas.filter((p) => p.de.includes(c.id));
-    if (!dele.some((m) => { const cx = caixaGirada(m.p, m.w, m.d, m.rot); return m.auto && (dela.some(({ o, w }) => noCaminho(w, o.pos, o.w, cx)) || degraus.some((q) => seCruzam(q, cx))); })) continue;
-    if (dele.some((m) => !m.auto)) return null;
-    const resto = n.moveis.filter((m) => !dele.includes(m)), novos = mobiliar({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? { ...n, moveis: resto } : x)) }, ni, new Set(amb.filter((a) => a.c !== c).map((a) => a.c.id))).moveis.slice(resto.length);
+    if (!dele.some((m) => { const cx = caixaGirada(m.p, m.w, m.d, m.rot); return m.auto && (de === 'porta' ? dela.some(({ o, w }) => noCaminho(w, o.pos, o.w, cx)) : degraus.some((q) => seCruzam(q, cx))); })) continue;
+    const resto = n.moveis.filter((m) => !dele.includes(m)), novos = dele.some((m) => !m.auto) ? [] : mobiliar({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? { ...n, moveis: resto } : x)) }, ni, new Set(amb.filter((a) => a.c !== c).map((a) => a.c.id))).moveis.slice(resto.length);
     // Cada peça continua sendo a mesma, só muda de lugar.
     const vai = new Map(dele.map((m) => { const k = novos.findIndex((x) => x.tipo === m.tipo); return [m, k < 0 ? null : { ...novos.splice(k, 1)[0], id: m.id }] as const; }));
-    if ([...vai.values()].some((x) => !x)) return null;
+    if ([...vai.values()].some((x) => !x)) { if (de === 'porta') return null; continue; }
     n = { ...n, moveis: n.moveis.map((m) => vai.get(m) ?? m) };
   }
   return n;
 }
 /** Escada nova: os móveis que o trama pôs saem de baixo dela e do vão que ela abre em cima. No cômodo em que a pessoa já mexeu, ou sem outro lugar para eles, tudo fica como está e o aviso aparece. */
-export const darLugarNaEscada = (casa: Casa, ni: number): Casa => ({ ...casa, niveis: casa.niveis.map((n, i) => (i === ni || i === ni + 1 ? desviarMoveis(casa, i) ?? n : n)) });
+export const darLugarNaEscada = (casa: Casa, ni: number): Casa => ({ ...casa, niveis: casa.niveis.map((n, i) => (i === ni || i === ni + 1 ? desviarMoveis(casa, i, 'escada') ?? n : n)) });
 /** As portas e janelas que faltam, com o caminho livre: móvel que o trama pôs dá lugar à porta; do que a pessoa pôs, é a porta que foge. */
 export function abrirTudo(casa: Casa): Casa {
   const a = abrirAutomatico(casa), ns = a.niveis.map((n, i) => (n === casa.niveis[i] ? n : desviarMoveis(a, i)));

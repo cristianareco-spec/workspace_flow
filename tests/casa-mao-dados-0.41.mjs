@@ -47,6 +47,21 @@ const leva = (c, id, ini, p, op = {}) => X.levarPeca(c, { id, pega: op.pega ?? '
   const deita = no(leva(c, 'c1', [0, 0], [2.5, 0.02]), 'pilares', 'c1'), empe = no(leva({ ...c, niveis: [{ ...c.niveis[0], pilares: [deita] }] }, 'c1', deita.p, [5.02, 1.7]), 'pilares', 'c1'), solta = no(leva({ ...c, niveis: [{ ...c.niveis[0], pilares: [deita] }] }, 'c1', deita.p, [2.5, 2]), 'pilares', 'c1'); t('pilar: levado para outra parede, o lado comprido corre ao longo dela', perto(deita.w, 0.26) && perto(deita.d, 0.14) && perto(empe.p[0], 5) && perto(empe.w, 0.14) && perto(empe.d, 0.26), [deita, empe]); t('pilar: no meio do cômodo, fica como estava', perto(solta.w, 0.26) && perto(solta.d, 0.14) && !solta.auto, solta);
   const p = no(leva(c, 'c1', [0, 0], [5, 0.05]), 'pilares', 'c1'); t('pilar: gruda no canto e deixa de ser sugestão', perto(p.p[0], 5) && perto(p.p[1], 0) && !p.auto, p);
 }
+/* A parede andou: o pilar sugerido fica como a sugestão o poria ali, ao longo da parede em que está. */
+{
+  let vistos = 0; const tortos = [];
+  for (const m of M.MODELOS_CASA) { const c = m.faz(); c.niveis.forEach((n, ni) => { for (const w of n.paredes) for (const k of [-0.5, 0.3, 1]) {
+    const L = C.compDe(w), v = [(-(w.b[1] - w.a[1]) / L) * k, ((w.b[0] - w.a[0]) / L) * k], r = leva(c, w.id, w.a, [w.a[0] + v[0], w.a[1] + v[1]])?.casa; if (!r || r === c) continue;
+    r.niveis.forEach((x, i) => { const s = C.sugerirEstrutura(x).pilares; for (const p of x.pilares.filter((q) => q.auto)) { const q = s.find((y) => perto(y.p[0], p.p[0], 0.01) && perto(y.p[1], p.p[1], 0.01)); if (!q) continue; vistos++; if (q.w !== p.w || q.d !== p.d) tortos.push([m.id, ni, i, p.p, `${p.w}x${p.d}`, `${q.w}x${q.d}`]); } });
+  } }); }
+  t(`pilar sugerido acompanha a parede em que ficou (${vistos} conferidos)`, vistos > 1000 && !tortos.length, [tortos.length, ...tortos.slice(0, 4)]);
+}
+/* Pilar posto à mão no encontro de paredes: fica como o sugerido ficaria ali, dentro da parede que passa dos dois lados. */
+{
+  const t14 = { w: 0.14, d: 0.26 }, dois = M.MODELOS_CASA.find((m) => m.id === 'dois').faz(), r = X.pilarEm(dois.niveis[0], [3.2, 0], t14, 0.2, false); t('pilar no encontro da divisória com a fachada: deitado, dentro da fachada', perto(r.p[0], 3.2) && perto(r.p[1], 0) && r.w === 0.26 && r.d === 0.14, r);
+  let vistos = 0; const outros = []; for (const m of M.MODELOS_CASA) for (const n of m.faz().niveis) for (const p of n.pilares.filter((x) => x.auto)) { const q = X.pilarEm(n, p.p, t14, 0.05, false); vistos++; if (Math.hypot(q.p[0] - p.p[0], q.p[1] - p.p[1]) > 0.03 || q.w !== p.w) outros.push([m.id, n.nome, p.p, `${p.w}x${p.d}`, `${q.w}x${q.d}`]); }
+  t(`pilar posto à mão em cima do sugerido: igual a ele (${vistos} conferidos)`, vistos > 60 && !outros.length, [outros.length, ...outros.slice(0, 6)]);
+}
 /* Cômodo só entra onde cabe. */
 {
   const so = C.casaDeComodos([S('Sala', 0, 0, 5, 4), S('Depósito', 8, 0, 2, 2)]), id = so.niveis[0].comodos.find((c) => c.nome === 'Depósito').id, r = leva(so, id, [9, 1], [12, 3]), f = C.ambientes(r.casa.niveis[0]).find((a) => a.c.id === id).f;

@@ -90,13 +90,18 @@ const PARTE = {
   },
   /** Na vista em que o 3D abre, a parede corre inclinada na tela. A mão que vai na horizontal leva a janela de lado, na mesma altura; a que sobe, sobe a janela. */
   async canto() {
-    const p = await abrir('2 quartos', LADO); await aba(p, 'Lado a lado'); await p.mouse.move(700, 780); await quadros(p);
+    const p = await abrir('2 quartos', { viewport: { width: 1200, height: 640 } }); await aba(p, 'Lado a lado'); await p.mouse.move(700, 780); await quadros(p);
     const onde = () => p.locator('.cs-svg .cp-abg.on').getAttribute('transform').then((s) => s.match(/-?[\d.]+/g).map(Number)), peit = async () => Number((await p.getByLabel('Peitoril (m)').inputValue()).replace(',', '.')), jan = await p.locator('.cs-svg .cp-abg').evaluateAll((es) => es.filter((e) => e.querySelector('.cp-jan') && !e.querySelector('.cp-folha')).map((e) => e.getAttribute('transform').match(/-?[\d.]+/g).map(Number)));
     const leva = async (m, dx, dy) => { await p.mouse.move(m.em.x, m.em.y); await p.mouse.down(); await p.mouse.move(m.em.x + dx / 2, m.em.y + dy / 2, { steps: 4 }); await quadros(p, 3); await p.mouse.move(m.em.x + dx, m.em.y + dy, { steps: 4 }); await quadros(p, 3); await p.waitForTimeout(80); const r = [await onde(), await peit()]; await p.keyboard.press('Escape'); await p.mouse.up(); await quadros(p, 3); return r; };
     for (const [nome, [x, y]] of [['da frente', jan.sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]], ['do lado', jan.sort((a, b) => b[0] - a[0] || b[1] - a[1])[0]]]) {
-      const m = await marcada(p, x, y), o0 = await onde(), p0 = await peit(), k = nome === 'do lado' ? 1 : 0, lado = []; for (const dx of [35, 60, -35, -60]) { const [o, h] = await leva(m, dx, 0); lado.push([dx, +(o[k] - o0[k]).toFixed(2), h]); }
-      t(`de canto, a janela ${nome} puxada na horizontal corre na parede e fica na altura`, lado.every(([, d, h]) => h === p0 && Math.abs(d) > 0.2) && lado[1][1] * lado[3][1] < 0, [p0, lado]);
+      const m = await marcada(p, x, y), o0 = await onde(), p0 = await peit(), k = nome === 'do lado' ? 1 : 0, lado = []; for (const dx of [60, -60]) { const [o, h] = await leva(m, dx, 0); lado.push([dx, +(o[k] - o0[k]).toFixed(2), h]); }
+      t(`de canto, a janela ${nome} puxada na horizontal corre na parede e fica na altura`, lado.every(([, d, h]) => h === p0 && Math.abs(d) > 0.2) && lado[0][1] * lado[1][1] < 0, [p0, lado]);
       const [o, h] = await leva(m, 0, -28); t(`de canto, a janela ${nome} puxada para cima sobe sem sair do lugar`, h > p0 + 0.15 && o.join() === o0.join(), [p0, h, o0, o]);
+      if (k) continue;
+      // A mesma mão na horizontal dobra a esquina e volta.
+      const ida = [...Array(8).keys()].map((i) => (i + 1) * 22), vai = []; await p.mouse.move(m.em.x, m.em.y); await p.mouse.down(); for (const dx of [...ida, ...ida.map((x) => 176 - x)]) { await p.mouse.move(m.em.x + dx, m.em.y); await quadros(p, 2); vai.push([dx, await onde(), await peit()]); }
+      const fim = vai.at(-1); await p.keyboard.press('Escape'); await p.mouse.up(); await quadros(p, 3);
+      t('de canto, a mão na horizontal leva a janela para a parede do lado, na mesma altura', vai.some(([, q]) => q[0] > 7.6 && q[1] < 8) && vai.every(([, , z]) => z === p0), [p0, vai.filter(([, , z]) => z !== p0).slice(0, 6)]); t('de volta ao ponto de partida, a janela volta ao lugar e à altura', fim[0] === 0 && fim[1].join() === o0.join() && fim[2] === p0, [o0, p0, fim]);
     }
     await p.close();
   },

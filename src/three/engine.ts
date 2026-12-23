@@ -251,7 +251,7 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean; /** pixe
   }
 
   /* ---------- puxar a peça escolhida ---------- */
-  let arrasto: Arrasto | null = null, mao: { de: PointerEvent; ult: PointerEvent; novo: boolean; andou: boolean; id: string; pega: string; ini: [number, number]; /** altura em que a mão pegou */ alto: number; /** de onde a mão corre de lado: o ponto da tela, a altura ali e quanto a peça já tinha subido */ reta: { y: number; alto: number; ja: number } | null; na?: { id: string; caixa: THREE.Box3 }; plano: THREE.Plane; raio: number } | null = null;
+  let arrasto: Arrasto | null = null, mao: { de: PointerEvent; ult: PointerEvent; novo: boolean; andou: boolean; id: string; pega: string; ini: [number, number]; /** onde a mão pegou: a altura na tela, a altura na casa, a parede e o plano dela */ saiu: { y: number; alto: number; na?: string; plano: THREE.Plane }; /** de onde a subida se conta agora */ linha: { y: number; alto: number }; na?: { id: string; caixa: THREE.Box3 }; plano: THREE.Plane; raio: number } | null = null;
   const tela = renderer.domElement, alcasG = new THREE.Group(), alcas: { pega: string; s: THREE.Sprite }[] = [], discos = [false, true].map((leva) => new THREE.SpriteMaterial({ map: disco(viva, leva), depthTest: false, depthWrite: false, toneMapped: false, sizeAttenuation: false })), dedoGrosso = matchMedia('(pointer: coarse)').matches;
   scene.add(alcasG);
   /** Metros por pixel a 1 metro da câmera. As alças têm sempre o mesmo tamanho na tela. */
@@ -299,27 +299,38 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean; /** pixe
     const g = sobMao(e); if (!g) return;
     const raio = raioDe(e).ray, w = g.pega === 'tudo' ? arrasto!.parede(destaque!) : null, plano = planoDaMao(raio, g.em, w?.u), q = raio.intersectPlane(plano, new THREE.Vector3());
     if (!q) return;
-    mao = { de: e, ult: e, novo: false, andou: false, id: destaque!, pega: g.pega, ini: [q.x, q.z], alto: q.y, reta: { y: e.clientY, alto: q.y, ja: 0 }, ...(w ? { na: { id: w.id, caixa: caixaDaParede(w.id) } } : {}), plano, raio: Math.min(0.6, Math.max(0.04, 12 * porPixel() * camera.position.distanceTo(g.em))) };
+    const saiu = { y: e.clientY, alto: q.y, na: w?.id, plano };
+    mao = { de: e, ult: e, novo: false, andou: false, id: destaque!, pega: g.pega, ini: [q.x, q.z], saiu, linha: saiu, ...(w ? { na: { id: w.id, caixa: caixaDaParede(w.id) } } : {}), plano, raio: Math.min(0.6, Math.max(0.04, 12 * porPixel() * camera.position.distanceTo(g.em))) };
     controls.enabled = false; tela.setPointerCapture(e.pointerId);
   };
   let devolvendo = false;
+  /** A mão está no ponto em que pegou, ou tremeu ali. */
+  const noInicio = (e: PointerEvent) => Math.hypot(e.clientX - mao!.de.clientX, e.clientY - mao!.de.clientY) < (e.pointerType === 'touch' ? 10 : 4);
   const aoMover = (e: PointerEvent) => {
     if (!mao) { if (e.pointerType === 'mouse' && !e.buttons && arrasto) tela.style.cursor = sobMao(e) ? 'move' : ''; return; }
     if (e.pointerId !== mao.de.pointerId) return;
     // O botão soltou onde o navegador não viu: não vem pointerup.
     if (!(e.buttons & 1)) { soltar(mao.andou); return; }
-    if (!mao.andou && Math.hypot(e.clientX - mao.de.clientX, e.clientY - mao.de.clientY) < (e.pointerType === 'touch' ? 10 : 4)) return;
+    if (!mao.andou && noInicio(e)) return;
     mao.andou = mao.novo = true; mao.ult = e; tela.style.cursor = 'grabbing';
   };
-  /**
-   * Quanto a mão subiu. Vista de canto, a parede corre inclinada na tela, e a mão na horizontal passaria por subida: só conta o que
-   * passa da horizontal ou da linha da parede. Em outra parede, vale a altura da mão até ela chegar perto da altura de antes.
-   */
+  /** A altura, no plano em que a mão corre, de quem estivesse na mesma coluna da tela, em `y`. */
+  const alturaEm = (e: PointerEvent, y: number) => raioDe({ clientX: e.clientX, clientY: y }).ray.intersectPlane(mao!.plano, new THREE.Vector3())?.y;
+  /** Quanto a mão subiu. Vista de canto, a parede corre inclinada na tela, e a mão na horizontal passaria por subida: só conta o que passa da horizontal ou da linha da parede. */
   function subida(e: PointerEvent, q: THREE.Vector3): number {
-    const m = mao!, toda = q.y - m.alto; if (!m.reta && Math.abs(toda) < 0.3) m.reta = { y: e.clientY, alto: q.y, ja: toda };
-    if (!m.reta) return toda;
-    const h = raioDe({ clientX: e.clientX, clientY: m.reta.y }).ray.intersectPlane(m.plano, new THREE.Vector3()), deLado = h ? h.y - m.reta.alto : 0, foi = q.y - m.reta.alto;
-    return m.reta.ja + (foi * deLado > 0 ? Math.sign(foi) * Math.max(0, Math.abs(foi) - Math.abs(deLado)) : foi);
+    const { y, alto } = mao!.linha, deLado = (alturaEm(e, y) ?? alto) - alto, foi = q.y - alto;
+    return foi * deLado > 0 ? Math.sign(foi) * Math.max(0, Math.abs(foi) - Math.abs(deLado)) : foi;
+  }
+  /**
+   * A mão passou para outra parede. Na de onde saiu, ou em linha com ela, o plano é o mesmo: quem volta ao ponto de partida devolve a peça
+   * ao lugar. Depois da esquina, a altura continua contada de lá. Numa parede longe na tela (a de trás, vista por cima), ela recomeça dali.
+   */
+  function outraParede(e: PointerEvent, raio: THREE.Ray, h: THREE.Vector3, w: { id: string; u: [number, number] }): THREE.Vector3 {
+    const m = mao!, { saiu } = m, plano = planoDaMao(raio, h, w.u), mesmo = w.id === saiu.na || (Math.abs(plano.normal.dot(saiu.plano.normal)) > 0.999 && (plano.normal.y > 0.5 || Math.abs(saiu.plano.distanceToPoint(h)) < 0.2));
+    m.na = { id: w.id, caixa: caixaDaParede(w.id) }; m.plano = mesmo ? saiu.plano : plano;
+    const q = (mesmo && raio.intersectPlane(m.plano, new THREE.Vector3())) || h, la = alturaEm(e, saiu.y);
+    m.linha = mesmo || (la !== undefined && Math.abs(q.y - la) < 1.5) ? saiu : { y: e.clientY, alto: q.y };
+    return q;
   }
   /** Uma vez por quadro: conta onde a mão está. */
   function andar() {
@@ -328,13 +339,10 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean; /** pixe
     const { ult: e, plano, id, pega, ini, raio } = mao, raia = raioDe(e), r = tela.getBoundingClientRect(); let q = raia.ray.intersectPlane(plano, new THREE.Vector3());
     if (mao.na) {
       // A porta ou a janela só troca de parede quando a mão está mesmo por cima de outra, e não atrás da de agora: pelo vão de uma porta também se vê a de trás.
-      const hs = raia.intersectObject(content!, true), visto = acertoVisto(hs), outra = visto && hs.flatMap((h) => { const p = h.distance < visto.distance + 0.06 ? pecaDe(h.object) : null, w = p && arrasto?.parede(id, p); return w && w.id !== mao!.na!.id ? [{ h, w }] : []; })[0];
-      if (outra && !(q && mao.na.caixa.containsPoint(q) && raia.ray.origin.distanceTo(q) < outra.h.distance + 0.3)) {
-        // Parede em linha, ou logo depois da esquina: a mão segue de lado, e a altura é a de agora. Numa parede longe dali, a altura é a da mão.
-        const h = outra.h.point.clone(), ja = q && q.distanceTo(h) < 1 ? subida(e, q) : null;
-        q = h; mao.na = { id: outra.w.id, caixa: caixaDaParede(outra.w.id) }; mao.plano = planoDaMao(raia.ray, q, outra.w.u); mao.reta = ja === null ? null : { y: e.clientY, alto: q.y, ja };
-        if (mao.plano.normal.y) mao.alto = q.y; // no plano do chão a mão não sobe
-      }
+      const { na, saiu } = mao, hs = raia.intersectObject(content!, true), visto = acertoVisto(hs), outra = visto && hs.flatMap((h) => { const p = h.distance < visto.distance + 0.06 ? pecaDe(h.object) : null, w = p && arrasto?.parede(id, p); return w && w.id !== na.id ? [{ h, w }] : []; })[0];
+      // No ponto de partida vale a parede de onde a peça saiu, mesmo com outra encostada nela.
+      if (na.id !== saiu.na && noInicio(e)) { mao.na = { id: saiu.na!, caixa: caixaDaParede(saiu.na!) }; mao.plano = saiu.plano; mao.linha = saiu; q = raia.ray.intersectPlane(saiu.plano, new THREE.Vector3()); }
+      else if (outra && !(q && na.caixa.containsPoint(q) && raia.ray.origin.distanceTo(q) < outra.h.distance + 0.3)) q = outraParede(e, raia.ray, outra.h.point.clone(), outra.w);
     }
     if (q && q.distanceTo(center) < radius * 8) arrasto?.anda({ id, pega, ini, sobe: subida(e, q), ...(mao.na ? { na: mao.na.id } : {}) }, [q.x, q.z], { solto: e.shiftKey, raio, tela: [e.clientX - r.left, e.clientY - r.top] });
   }
