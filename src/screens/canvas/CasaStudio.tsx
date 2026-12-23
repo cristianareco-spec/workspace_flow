@@ -113,16 +113,16 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   const [op, setOp] = useState<Opcoes>({ parede: 'bloco14', porta: 'interna', janela: 'correr2', movel: 'cama', escada: 'reta', pilar: 'p14x26', telhado: 'duas', telha: 'ceramica' });
   const [mostra, setMostra] = useState<Mostra>({ moveis: true, nomes: true, cotas: true, abaixo: true }), [mapa, setMapa] = useState(false), [cam, setCam] = useState(false), [meio, setMeio] = useState(false);
   const [modo, setModo] = useState<Vista['modo']>('pilha'), [telhado, setTelhado] = useState(true), [estrutura, setEstrutura] = useState(false), [horaDia, setHora] = useState(14);
-  const [dica, setDica] = useState(''), [painel, setPainel] = useState(false), [estreito, setEstreito] = useState(() => window.innerWidth < 860);
+  const [dica, setDica] = useState(''), [vez, setVez] = useState(0), [painel, setPainel] = useState(false), [estreito, setEstreito] = useState(() => window.innerWidth < 860);
   const vazia = emBranco(casa), [comeco0, setComeco] = useState(vazia), comeco = comeco0 && !soVer;
   const prancheta = useRef<ControlePrancheta | null>(null), visor = useRef<Viewer | null>(null), foto = useRef<string | undefined>(undefined), raiz = useRef<HTMLDivElement>(null);
   const ni = Math.min(ni0, casa.niveis.length - 1), n = casa.niveis[ni], o = orcar(casa), [rasc, setRasc] = useState<Casa | null>(null), [troco, setTroco] = useState<{ v: number; k: number } | null>(null), quadro = useMemo(() => (comeco ? doQuadro() : null), [comeco]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { const r = () => setEstreito(window.innerWidth < 860); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r); }, []);
   useEffect(() => { if (estreito && aba === 'lado') setAba('planta'); }, [estreito, aba]);
-  useEffect(() => { if (!dica) return; const t = window.setTimeout(() => setDica(''), Math.max(3200, dica.length * 65)); return () => window.clearTimeout(t); }, [dica]);
-  /** Recado que vale até a próxima mudança dar certo ou a ferramenta trocar: o que não deu para fazer, ou o passo que falta. Depois disso ele diria o que já não é verdade. */
-  const porOra = useRef<{ t: string; f: Ferramenta } | null>(null), avisar = (t: string, f = ferr) => { porOra.current = { t, f }; setDica(t); }, passou = () => { const r = porOra.current; porOra.current = null; if (r) setDica((d) => (d === r.t ? '' : d)); };
+  useEffect(() => { if (!dica) return; const t = window.setTimeout(() => setDica(''), Math.max(3200, dica.length * 65)); return () => window.clearTimeout(t); }, [dica, vez]);
+  /** Recado que vale até a próxima mudança dar certo ou a ferramenta trocar: o que não deu para fazer, ou o passo que falta. Depois disso ele diria o que já não é verdade. O mesmo recado de novo recomeça o tempo na tela (`vez`). */
+  const porOra = useRef<{ t: string; f: Ferramenta } | null>(null), avisar = (t: string, f = ferr) => { porOra.current = { t, f }; setDica(t); setVez((n) => n + 1); }, passou = () => { const r = porOra.current; porOra.current = null; if (r) setDica((d) => (d === r.t ? '' : d)); };
   useEffect(() => { if (porOra.current && porOra.current.f !== ferr) passou(); }, [ferr]);
   const guardar = (c: Casa) => { passado.current.push(c); if (passado.current.length > 120) passado.current.shift(); futuro.current = []; };
   // O quadro mudou por fora (a IA, outra pessoa): entra a versão de lá, e a daqui fica no desfazer. O que saiu daqui também volta,
