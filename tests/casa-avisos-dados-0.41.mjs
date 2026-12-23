@@ -122,5 +122,14 @@ const troca = (c, ni, n) => ({ ...c, niveis: c.niveis.map((x, i) => (i === ni ? 
   t('pavimento "A" e pavimento "2": o aviso diz qual é', as.length === 2 && diz.join() === 'A,2', [as.map((a) => a.t), diz]);
   const nua = { ...so, niveis: so.niveis.map((n) => ({ ...n, pilares: [], vigas: [], escadas: [], laje: 'nenhuma' })) }, rep = avisosDaCasa(nua).filter((a) => { const o = K.ondeDoAviso(nua, a); return o && a.t.includes(o); }); t('a frase que já diz o pavimento não o repete', !rep.length && avisosDaCasa(nua).length > 3, rep.map((a) => a.t));
 }
+/* Duas peças iguais no mesmo ponto: uma esconde a outra na planta, e a conta soma as duas. */
+{
+  const com = (n, onde, xs, mais = {}) => ({ ...modelo('dois'), ...mais, niveis: [{ ...n, [onde]: [...n[onde], ...xs] }] }), n = modelo('dois').niveis[0], pilar = (id, x) => ({ id, p: [x, 1.6], w: 0.2, d: 0.2 }), sofa = (id, x, tipo = 'sofa') => ({ id, tipo, p: [x, 1.6], w: 1, d: 0.8, rot: 0 }), dobro = (c) => aviso(c, 'peca-dobrada');
+  const dois = com(n, 'pilares', [pilar('x1', 2.2), pilar('x2', 2.21)]), a = dobro(dois); t('dois pilares no mesmo ponto: a lista avisa que os dois entram na conta e leva até o de cima', a?.acao === 'ver' && a.peca === 'x2' && /Pilar/.test(a.t) && /na conta/.test(a.t) && orcar(dois).total > orcar(com(n, 'pilares', [pilar('x1', 2.2)])).total, a);
+  t('e tirar um resolve', !dobro(apaga(dois, 0, 'x2'))); t('dois pilares lado a lado, nada a dizer', !dobro(com(n, 'pilares', [pilar('x1', 2.2), pilar('x2', 2.5)])));
+  const incl = modelo('dois').incl, fora = dobro(com(n, 'moveis', [sofa('s1', 2.2), sofa('s2', 2.2), sofa('s3', 2.2)], { incl: { ...incl, moveis: false } })), dentro = dobro(com(n, 'moveis', [sofa('s1', 2.2), sofa('s2', 2.2), sofa('s3', 2.2)], { incl: { ...incl, moveis: true } }));
+  t('três sofás empilhados: diz quantos, e só fala em conta quando o móvel entra nela', /Sofá/.test(fora?.t ?? '') && /três/.test(fora.t) && !/na conta/.test(fora.t) && /na conta/.test(dentro?.t ?? ''), [fora?.t, dentro?.t]); t('móveis diferentes no mesmo ponto, nada a dizer', !dobro(com(n, 'moveis', [sofa('s1', 2.2), sofa('s2', 2.2, 'mesa')])));
+  const so = { ...C.novaCasa(), niveis: [{ ...C.novaCasa().niveis[0], pilares: [pilar('x1', 1), pilar('x2', 1)] }] }; t('vale também antes do primeiro cômodo', !!dobro(so), lista(so)); t('nenhuma casa pronta sai com peça dobrada', M.MODELOS_CASA.every((m) => !dobro(m.faz())));
+}
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-avisos: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

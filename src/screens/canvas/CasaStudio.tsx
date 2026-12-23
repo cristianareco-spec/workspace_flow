@@ -86,7 +86,7 @@ function Casa3D({ casa, rascunho, vista, sel, horaDia, escuro, visor, arrasto, b
   return <div className="cs-3d"><div ref={host} className="bs-gl" />{balao && <div className="cs-balao txt" style={{ left: Math.min((host.current?.clientWidth ?? 400) - 90, Math.max(90, balao.x)), top: balao.y > 70 ? balao.y - 46 : balao.y + 24 }}>{balao.t}</div>}{!pronto && !erro && <Esqueleto3D texto="Levantando as paredes" />}{erro && <div className="bs-err" role="alert">{erro}</div>}</div>;
 }
 
-function Comeco({ atual, doQuadro, onEscolha, onVolta }: { /** já há uma casa: dá para voltar a ela sem trocar */ onVolta?: (e: React.MouseEvent) => void; /** o preço do cartão já sai com a região, os preços e a margem dela */ atual: Casa; doQuadro: Casa | null; onEscolha: (c: Casa | null) => void }) {
+function Comeco({ atual, doQuadro, onEscolha, onVolta }: { /** já há uma casa: dá para voltar a ela sem trocar */ onVolta?: (e: React.MouseEvent) => void; /** o preço do cartão já sai com a região, os preços e a margem dela */ atual: Casa; doQuadro: Casa | null; onEscolha: (c: Casa | null, teclado: boolean) => void }) {
   const prontas = useMemo(() => MODELOS_CASA.map((m) => ({ m, casa: m.faz() })), []), modelos = useMemo(() => prontas.map(({ m, casa }) => { const c = trocarPlanta(atual, casa); return { m, casa, c, o: orcar(c) }; }), [prontas, atual]);
   // Aberta por um botão que saiu da tela: o foco vem para o título, e o leitor de tela diz onde a pessoa está.
   const titulo = useRef<HTMLHeadingElement>(null), troca = useRef(!!onVolta);
@@ -95,9 +95,9 @@ function Comeco({ atual, doQuadro, onEscolha, onVolta }: { /** já há uma casa:
     <div className="cs-comeco"><div>
       {onVolta && <button className="btn g sm cs-volta" onClick={onVolta}><Icon name="chev-l" size={14} />Voltar para a casa</button>}<h2 ref={titulo} tabIndex={-1}>Por onde começar</h2><p>Toda casa pronta abre inteira para editar, peça por peça.{onVolta && ' Escolher uma troca a casa de agora.'}</p>
       <div className="cs-cards">
-        <button className="cs-card novo" onClick={() => onEscolha(null)}><span className="cs-card-i"><EmblemaCasa tam={92} /></span><b>Do zero</b><small>Desenhe o primeiro cômodo</small></button>
-        {doQuadro && <button className="cs-card" onClick={() => onEscolha(doQuadro)}><span className="cs-card-i"><PlantaMini casa={doQuadro} w={200} h={128} nomes={false} /></span><b>A planta do quadro</b><small>{doQuadro.niveis[0].comodos.length === 1 ? '1 cômodo já desenhado' : `${doQuadro.niveis[0].comodos.length} cômodos já desenhados`}</small></button>}
-        {modelos.map(({ m, casa, c, o }) => <button key={m.id} className="cs-card" onClick={() => onEscolha(casa)}><span className="cs-card-i"><PlantaMini casa={casa} w={200} h={128} nomes={false} /></span><b>{m.nome}</b><small>{m2(o.area, 0)} m² · {money(c, o.total, 0)}</small></button>)}
+        <button className="cs-card novo" onClick={(e) => onEscolha(null, !e.detail)}><span className="cs-card-i"><EmblemaCasa tam={92} /></span><b>Do zero</b><small>Desenhe o primeiro cômodo</small></button>
+        {doQuadro && <button className="cs-card" onClick={(e) => onEscolha(doQuadro, !e.detail)}><span className="cs-card-i"><PlantaMini casa={doQuadro} w={200} h={128} nomes={false} /></span><b>A planta do quadro</b><small>{doQuadro.niveis[0].comodos.length === 1 ? '1 cômodo já desenhado' : `${doQuadro.niveis[0].comodos.length} cômodos já desenhados`}</small></button>}
+        {modelos.map(({ m, casa, c, o }) => <button key={m.id} className="cs-card" onClick={(e) => onEscolha(casa, !e.detail)}><span className="cs-card-i"><PlantaMini casa={casa} w={200} h={128} nomes={false} /></span><b>{m.nome}</b><small>{m2(o.area, 0)} m² · {money(c, o.total, 0)}</small></button>)}
       </div>
     </div></div>
   );
@@ -227,7 +227,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   };
   /** Sai de "Por onde começar" sem trocar nada. Pelo teclado, o foco volta ao botão que abriu a tela. */
   const voltarACasa = (teclado: boolean) => { setComeco(false); if (teclado) requestAnimationFrame(() => raiz.current?.querySelector<HTMLElement>('.cs-trocar')?.focus({ preventScroll: true })); };
-  const comecar = (c: Casa | null) => { if (c || !vazia) aplicar(trocarPlanta(casa, c ?? novaCasa()), casa, '*'); if (!vazia) setDica('Casa trocada. Desfazer traz a de antes de volta.'); setTroco(null); if (!c) setAba('planta'); setComeco(false); setNi(0); setFerr(c ? 'sel' : 'comodo'); };
+  const comecar = (c: Casa | null, teclado = false) => { if (c || !vazia) aplicar(trocarPlanta(casa, c ?? novaCasa()), casa, '*'); if (!vazia) setDica('Casa trocada. Desfazer traz a de antes de volta.'); setTroco(null); if (!c) setAba('planta'); setComeco(false); setNi(0); setFerr(c ? 'sel' : 'comodo'); if (teclado) requestAnimationFrame(() => (raiz.current?.querySelector<HTMLElement>('.cs-ferr .on') ?? raiz.current?.querySelector<HTMLElement>('[role="tab"].on'))?.focus({ preventScroll: true })); };
   /** Ao sair do 3D, guarda a vista para ser a foto do card. */
   const fotografar = () => { const v = visor.current; if (v && !vazia && !soVer) { v.destacar(null); foto.current = v.snapshot(760, true); } };
   const fechar = () => { fotografar(); onClose(foto.current); };

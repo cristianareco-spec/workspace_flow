@@ -417,16 +417,23 @@ function furamEmCima(casa: Casa, ni: number): { ps: Parede[]; telhado: boolean }
 const eLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}` : xs[0] ?? '');
 /** Em casa de mais de um pavimento: em qual deles está o que falta, quando a frase ainda não diz. */
 export const ondeDoAviso = (casa: Casa, a: AvisoCasa) => { const n = casa.niveis[a.ni]?.nome ?? ''; return casa.niveis.length > 1 && !a.jaDiz && !/^(A casa|Parte da casa)\b/.test(a.t) ? n : ''; };
+/** Peças iguais no mesmo ponto: uma esconde a outra na planta e no 3D, e a conta soma todas. */
+function dobradas(n: Nivel): { nome: string; ids: string[]; movel: boolean } | null {
+  const grupos: { nome: string; ps: { id: string; p: Pt }[]; movel?: true }[] = [{ nome: 'Pilar', ps: n.pilares }, { nome: 'Escada', ps: n.escadas }, ...(Object.keys(MOVEIS) as TipoMovel[]).map((k) => ({ nome: MOVEIS[k].label, ps: n.moveis.filter((m) => m.tipo === k), movel: true as const }))];
+  for (const { nome, ps, movel } of grupos) for (const o of ps) { const ids = ps.filter((x) => dist(x.p, o.p) < 0.05).map((x) => x.id); if (ids.length > 1) return { nome, ids, movel: !!movel }; }
+  return null;
+}
 /** O que está faltando e deixaria o custo menor do que a obra real. */
 export function avisosDaCasa(casa: Casa): AvisoCasa[] {
   const out: AvisoCasa[] = [];
   casa.niveis.forEach((n, ni) => {
     const amb = ambientes(n), topo = ni === casa.niveis.length - 1;
     const pedeEscada = () => { if (!topo && !n.escadas.length) out.push({ id: 'sem-escada', ni, acao: 'escada', jaDiz: true, t: `Falta a escada para subir ${doNivel(n)}.` }); };
+    const emDobro = () => { const d = dobradas(n); if (d) { const q = d.ids.length, conta = !d.movel || casa.incl.moveis; out.push({ id: 'peca-dobrada', ni, acao: 'ver', peca: d.ids[q - 1], t: `${d.nome}: há ${['duas', 'três', 'quatro'][q - 2] ?? q} peças no mesmo lugar${conta ? `, e ${q === 2 ? 'as duas' : 'todas'} entram na conta` : ''}.` }); } };
     if (!amb.length) {
       if (n.paredes.some((p) => p.tipo !== 'muro' && p.tipo !== 'aberto')) out.push({ id: 'sem-comodo', ni, jaDiz: true, t: `${n.nome}: as paredes ainda não fecham nenhum cômodo.` });
       if (!topo && ambientes(casa.niveis[ni + 1]).length) pedeEscada();
-      return;
+      emDobro(); return;
     }
     const abertos = abertosDe(n, amb);
     if (abertos.length) out.push({ id: 'comodo-aberto', ni, t: `${eLista(abertos.map((c) => c.nome))} ${abertos.length > 1 ? 'perderam uma parede e saíram' : 'perdeu uma parede e saiu'} da conta.` });
@@ -441,6 +448,7 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
       else if (escuros.length) out.push({ id: 'sem-janela', ni, acao: 'ver', peca: escuros[0].c.id, t: `${escuros[0].c.nome} está sem janela: nenhuma parede dá para fora.` });
     }
     if (atras.length) out.push({ id: 'passagem', ni, acao: 'ver', peca: atras[0].c.id, t: atras.length === 1 ? `${atras[0].c.nome} só tem entrada por dentro de ${atras[0].por.nome}.` : `${atras.length} cômodos só têm entrada por dentro de um quarto.` });
+    emDobro();
     // Um cômodo entrou na frente da janela do outro: ela fica, porque foi posta de propósito, mas a pessoa precisa saber.
     const dentro = n.aberturas.filter((o) => o.tipo === 'janela' && ladosDaAbertura(n, o).every((q) => q !== 'fora' && !['varanda', 'garagem'].includes(amb.find((a) => a.c.id === q)?.c.uso ?? '')));
     if (dentro.length) out.push({ id: 'janela-interna', ni, acao: 'ver', peca: dentro[0].id, t: dentro.length === 1 ? '1 janela dá para dentro de outro cômodo.' : `${dentro.length} janelas dão para dentro de outro cômodo.` });

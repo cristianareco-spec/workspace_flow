@@ -243,10 +243,11 @@ Feito:
 - 3D da casa em camadas, lado a lado com a planta. Card no quadro, 2 modelos na galeria, planta do quadro vira projeto, IA cria e muda a casa.
 
 Falta testar em uso real:
-- No app instalado (Windows) e num celular de verdade.
+- No app instalado (Windows).
 - Conferir os preços com uma cotação da sua região.
 
 Depois:
+- [ ] Tela de celular: fora do escopo por agora. O que já existe continua valendo, sem trabalho novo; acabamento e teste no aparelho ficam para outro momento.
 - [ ] Foto da planta no fundo, com escala, para desenhar por cima.
 - [ ] Escolher várias peças de uma vez para mover ou apagar.
 - [ ] Terreno com desnível e corte de terra no custo.
