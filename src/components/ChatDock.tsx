@@ -18,7 +18,7 @@ import { Carregando } from './MarcaMotion';
 const NAMES: Record<Provider, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
 const AGENT_NAMES: Record<AgentId, string> = { claude: 'Claude (minha conta)', codex: 'ChatGPT (minha conta)', gemini: 'Gemini (minha conta)' };
 const TOOL_LABEL: Record<string, string> = {
-  ver_frota: 'Vendo a Frota', ler_mudancas_frota: 'Lendo o que o agente mudou', dar_parecer_frota: 'Dando o parecer', propor_tarefa_frota: 'Propondo tarefas',
+  dicas_de_uso: 'Procurando no guia', ver_frota: 'Vendo a Frota', ler_mudancas_frota: 'Lendo o que o agente mudou', dar_parecer_frota: 'Dando o parecer', propor_tarefa_frota: 'Propondo tarefas',
   listar_espacos: 'Vendo os espaços', ler_quadro: 'Lendo o quadro', criar_espaco: 'Criando espaço', editar_espaco: 'Editando espaço',
   desenhar_mapa: 'Desenhando o mapa', montar_estrategia_marketing: 'Montando a estratégia de marketing', criar_elementos: 'Criando elementos', editar_elementos: 'Editando elementos', excluir_elementos: 'Excluindo',
   ligar_elementos: 'Ligando elementos', ler_material: 'Lendo material', capturar_pagina: 'Capturando página', ler_tela: 'Lendo a tela do sistema', explicar_tela: 'Explicando a tela', mostrar_na_tela: 'Mostrando na tela', organizar: 'Organizando o quadro',

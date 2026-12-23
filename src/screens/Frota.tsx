@@ -5,7 +5,7 @@
  * O trabalho acontece em electron/frota.cjs; aqui só se mostra e se decide.
  */
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { PageHeader, Shell } from '../components/Shell';
 import { Icon } from '../components/ui';
@@ -40,8 +40,8 @@ export default function Frota() {
   const agora = useAgora();
   const reduce = useQuieto();
   const [params, setParams] = useSearchParams();
-  const projeto = params.get('projeto') ?? '';
-  const [nova, setNova] = useState<Rascunho | null>(projeto && frotaReal && temAcesso('dev') ? { root: projeto, pedido: '' } : null);
+  const projeto = params.get('projeto') ?? '', pediram = !!projeto || params.has('nova'), navigate = useNavigate();
+  const [nova, setNova] = useState<Rascunho | null>(pediram && frotaReal && temAcesso('dev') ? { root: projeto, pedido: '' } : null);
   const modo = useModoFrota((s) => s.modo), projetos = useProjetosFrota();
   const propostas = useFrotaIA((s) => s.propostas), { limpar, dispensar } = useFrotaIA.getState();
   const aberta = lista.find((t) => t.id === params.get('tarefa'));
@@ -50,10 +50,10 @@ export default function Frota() {
   const irPara = useCallback((dentro: string) => setParams(dentro ? { dentro } : {}), [setParams]);
   const esquecer = useCallback(() => setParams((p) => { p.delete('tarefa'); p.delete('arquivo'); return p; }, { replace: true }), [setParams]);
   const criar = useCallback((r?: Rascunho) => comPlano('dev', () => setNova(r ?? { root: '', pedido: '' })), []);
-  // "Agente solto" e outros atalhos chegam pelo endereço, com a tela já aberta ou não
-  useEffect(() => { if (projeto && frotaReal && temAcesso('dev')) setNova({ root: projeto, pedido: '' }); }, [projeto]);
+  // "Agente solto", Jeitos de trabalhar e outros atalhos chegam pelo endereço, com a tela já aberta ou não
+  useEffect(() => { if (pediram && frotaReal && temAcesso('dev')) setNova({ root: projeto, pedido: '' }); }, [projeto, pediram]);
   // primeira vez aqui, sem nenhuma tarefa: a tela que prepara os agentes vem antes
-  useEffect(() => { if (!projeto && !useBoasvindas.getState().aberto && deveAbrirPreparo(lerMarca(), { real: preparoReal && frotaReal, lida, tarefas: lista.length })) abrirPreparo(); }, [lida]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!pediram && !useBoasvindas.getState().aberto && deveAbrirPreparo(lerMarca(), { real: preparoReal && frotaReal, lida, tarefas: lista.length })) abrirPreparo(); }, [lida]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (lida && frotaReal) limpar(lista.map((t) => t.id)); }, [lista, lida, limpar]);
   const teia = modo === 'workspace' && lida;
   const c = contar(lista, agora);
@@ -85,7 +85,7 @@ export default function Frota() {
         {!lida ? <Carregando texto="Abrindo a frota" /> : teia ? (
           <Suspense fallback={<div className="fr-vazio"><CarregandoTrama /></div>}><Workspace lista={lista} agora={agora} aberta={aberta?.id ?? ''} arquivo={params.get('arquivo') ?? ''} dentro={params.get('dentro') ?? ''} irPara={irPara} esquecer={esquecer} nova={criar} /></Suspense>
         ) : lista.length === 0 && propostas.length === 0 ? (
-          <div className="fr-vazio"><Estado tipo="vazio" titulo={projetos.length === 1 ? `${projetos[0][1]} está pronto.` : projetos.length ? `${projetos.length} projetos prontos.` : 'Nenhuma tarefa ainda.'} texto="Descreva o que você quer no projeto. Dá para ter vários agentes trabalhando ao mesmo tempo, sem um atrapalhar o outro." acao={<div className="fr-botoes">{projetos.length > 0 && <button className="btn" onClick={() => verFrota('workspace')}><Icon name="share" size={14} />Ver no Workspace</button>}{!projetos.length && <button className="btn" onClick={() => abrirPreparo('comecar')}><Icon name="folder" size={14} />Trazer um projeto</button>}<button className="btn p" onClick={() => criar()}><Icon name="plus" size={14} />Criar a primeira tarefa</button></div>} /></div>
+          <div className="fr-vazio"><Estado tipo="vazio" titulo={projetos.length === 1 ? `${projetos[0][1]} está pronto.` : projetos.length ? `${projetos.length} projetos prontos.` : 'Nenhuma tarefa ainda.'} texto="Descreva o que você quer no projeto. Dá para ter vários agentes trabalhando ao mesmo tempo, sem um atrapalhar o outro." acao={<div className="fr-botoes">{projetos.length > 0 && <button className="btn" onClick={() => verFrota('workspace')}><Icon name="share" size={14} />Ver no Workspace</button>}{!projetos.length && <button className="btn" onClick={() => abrirPreparo('comecar')}><Icon name="folder" size={14} />Trazer um projeto</button>}<button className="btn" onClick={() => navigate('/ajuda#jeito-primeira-tarefa')}><Icon name="route" size={14} />Como começar</button><button className="btn p" onClick={() => criar()}><Icon name="plus" size={14} />Criar a primeira tarefa</button></div>} /></div>
         ) : (<>
           {propostas.length > 0 && <section className="fr-propostas" aria-label={`Propostas da IA: ${propostas.length}`}>{propostas.map((p) => <CartaoProposta key={p.id} p={p} onAjustar={criar} />)}</section>}
           <LayoutGroup id="frota">
@@ -110,7 +110,7 @@ export default function Frota() {
         </>)}
       </div>
       <AnimatePresence>{aberta && !teia && <PainelTarefa key={aberta.id} t={aberta} agora={agora} arquivo={params.get('arquivo') ?? ''} onFechar={() => abrir(null)} />}</AnimatePresence>
-      <AnimatePresence>{nova && <NovaTarefa key="nova" inicial={nova} onFechar={() => { setNova(null); if (projeto) setParams({}, { replace: true }); }} onCriada={(id) => { if (nova.proposta) dispensar(nova.proposta); setNova(null); abrir(id); }} />}</AnimatePresence>
+      <AnimatePresence>{nova && <NovaTarefa key="nova" inicial={nova} onFechar={() => { setNova(null); if (pediram) setParams({}, { replace: true }); }} onCriada={(id) => { if (nova.proposta) dispensar(nova.proposta); setNova(null); abrir(id); }} />}</AnimatePresence>
     </Shell>
   );
 }

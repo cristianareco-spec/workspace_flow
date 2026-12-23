@@ -18,6 +18,26 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'jeitos-de-trabalhar', title: 'Jeitos de trabalhar: um caminho pronto para cada aperto', icon: 'route', version: '0.41',
+    what: 'São onze estratégias de uso, cinco para organizar o trabalho e seis para criar software com agentes. Você escolhe o que está apertando hoje e segue os passos.',
+    img: '/guia/jeitos.png', imgAlt: 'Ajuda, Jeitos de trabalhar: em cima, as duas frentes; no meio, seis jeitos para escolher; embaixo, o jeito A primeira tarefa com quatro passos presos a um fio, o primeiro já esticado e marcado como feito',
+    steps: [
+      'Abra Ajuda. A primeira página é Jeitos de trabalhar.',
+      'Escolha a frente: "Organizar o trabalho" ou "Criar software com agentes".',
+      'Clique no jeito que parece com o seu problema.',
+      'Siga o fio. O botão de cada passo abre a tela certa.',
+    ],
+    tips: [
+      'O fio estica sozinho nos passos que o trama consegue ver: agente pronto, projeto trazido, tarefa criada. Os outros passos ficam soltos, porque só você sabe se já fez.',
+      'Na busca da Ajuda, escreva o problema com as suas palavras, como "acabou o limite" ou "cliente sumiu".',
+      'Na tela Nova tarefa, clique em "Usar modelo de pedido". São quatro linhas para preencher, e o que você já escreveu fica.',
+    ],
+    ideas: [
+      'Pergunte para a IA do trama "como não perder pedido do WhatsApp?". Ela procura nos jeitos e no guia antes de responder.',
+      'Chegou gente nova na equipe? Mande a pessoa começar por "Um espaço por cliente" ou "A primeira tarefa".',
+    ],
+  },
+  {
     id: 'tramapify-dev', title: 'tramapify. dev: tudo para criar software, num plano só', icon: 'terminal', version: '0.41',
     what: 'É a parte do trama para quem cria software: a Frota de agentes, o código, o GitHub e o que está no ar. Tem a própria área no menu e o próprio plano, e já vem com tudo do plano trama.',
     img: '/guia/tramapify-dev.png', imgAlt: 'Tela do plano tramapify. dev: a logo em cima do coral, três colunas com o que já funciona, um bloco com o que está em construção e, embaixo, R$ 197,90 por mês e o botão Preparar os agentes',

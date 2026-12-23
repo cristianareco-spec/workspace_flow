@@ -3,7 +3,7 @@ import { SEED_SPACES } from '../demo/seed';
 import { MiniBoard } from '../components/MiniBoard';
 import { atalho } from '../data/atalho';
 import { canEdit, canManageTeam, useEspacosVisiveis, useMyRole } from '../data/account';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Shell, PageHeader } from '../components/Shell';
 import { COM_EXEMPLOS, useTrama } from '../data/store';
 import { config } from '../config';
@@ -33,6 +33,9 @@ export default function Espacos() {
   const [q, setQ] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState(false);
+  // "Novo espaço" pedido de outra tela (Ajuda, Jeitos de trabalhar)
+  const [params, setParams] = useSearchParams(), novo = params.get('novo');
+  useEffect(() => { if (!novo) return; setParams({}, { replace: true }); comEspaco(ativos, () => setCreating(true)); }, [novo]); // eslint-disable-line react-hooks/exhaustive-deps
   const [arq, setArq] = useState(false);
   const pronto = useDadosProntos();
   const nArq = spaces.filter((s) => s.arquivado).length;
@@ -90,7 +93,7 @@ export default function Espacos() {
                 {spaces.some((x) => !x.arquivado)
                   ? <Estado compacto tipo="vazio" titulo="Nada com esses filtros." texto="Troque ou limpe os filtros para ver os outros espaços." />
                   : <Estado tipo="vazio" titulo="Nenhum espaço ainda." texto="Comece pelo primeiro espaço. O resto se arruma."
-                      acao={canEdit(role) && plano ? <button className="btn p" onClick={() => comEspaco(ativos, () => setCreating(true))}><Icon name="plus" />Criar o primeiro espaço</button> : undefined} />}
+                      acao={canEdit(role) && plano ? <div className="fr-botoes"><button className="btn" onClick={() => navigate('/ajuda#jeito-espaco-cliente')}><Icon name="route" />Ver por onde começar</button><button className="btn p" onClick={() => comEspaco(ativos, () => setCreating(true))}><Icon name="plus" />Criar o primeiro espaço</button></div> : undefined} />}
               </div>
             )}
           </div>

@@ -6,6 +6,7 @@ import { ESFORCOS, MODELOS } from '../../screens/canvas/agentesInfo';
 import { fraseDoErro } from '../../data/voz';
 import { nomesDeProjeto } from '../../data/frota';
 import { lembrarProjetos, ultimoProjeto, useFrota, useProjetosFrota } from '../../data/frotaStore';
+import { comModelo } from '../../data/jeitos';
 import { largarRascunho, useRascunho } from '../../data/rascunhos';
 import { useQuemFaz, usouAgente } from '../../data/quemFaz';
 import { Icon } from '../ui';
@@ -52,6 +53,8 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
     try { const t = await desktop!.frota!.criar({ root, pedido, agente, modelo, esforco }); usouAgente(agente); largarRascunho(chave); onCriada(t.id); } catch (e) { setErro(fraseDoErro(e, 'começar a tarefa')); setIndo(''); }
   };
 
+  /** O que a pessoa já escreveu fica. O cursor vai para a primeira linha do modelo. */
+  const usarModelo = () => { const x = comModelo(pedido); setPedido(x); const em = x.indexOf('Onde: ') + 6; requestAnimationFrame(() => { campo.current?.focus(); campo.current?.setSelectionRange(em, em); }); };
   const cancelar = () => { if (chave !== 'barra') largarRascunho(chave); onFechar(); };
 
   return (
@@ -75,9 +78,9 @@ export function NovaTarefa({ inicial, onFechar, onCriada }: { inicial: Rascunho;
             {proj && !proj.pronto && <div className="fr-aviso"><p>Este projeto ainda não tem histórico de versões. A frota precisa dele para fazer cópias e juntar o trabalho com segurança.</p><button type="button" className="btn sm" disabled={!!indo} onClick={() => void preparar()}>{indo === 'preparar' ? 'Criando…' : 'Criar histórico'}</button></div>}
             {!!proj?.semGravar && <p className="fr-dica">Há {proj.semGravar === 1 ? '1 arquivo' : `${proj.semGravar} arquivos`} com mudança ainda não gravada. O agente parte da última versão gravada e não vê essas mudanças.</p>}
           </div>
-          <label className="fr-campo"><Rotulo icone="pen">O que você quer?</Rotulo>
-            <textarea ref={campo} className="field" rows={6} value={pedido} maxLength={40000} onChange={(e) => setPedido(e.target.value)} placeholder={'Coloque um campo de busca na lista de clientes.\nEle filtra pelo nome enquanto a pessoa digita.'} />
-          </label>
+          <div className="fr-campo"><div className="fr-linha fr-rot"><Rotulo icone="pen">O que você quer?</Rotulo>{comModelo(pedido) !== pedido && <button type="button" className="btn g sm" title="Quatro linhas para preencher: onde, hoje, quero e está certo quando" onClick={usarModelo}><Icon name="list" size={13} />Usar modelo de pedido</button>}</div>
+            <textarea ref={campo} aria-label="O que você quer?" className="field" rows={6} value={pedido} maxLength={40000} onChange={(e) => setPedido(e.target.value)} placeholder={'Coloque um campo de busca na lista de clientes.\nEle filtra pelo nome enquanto a pessoa digita.'} />
+          </div>
           <fieldset className="fr-campo"><Rotulo como="legend" icone="terminal">Quem faz</Rotulo>
             <EscolherAgente agente={agente} onEscolher={setEscolhido} />
           </fieldset>

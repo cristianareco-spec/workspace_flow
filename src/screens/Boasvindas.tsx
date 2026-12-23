@@ -41,7 +41,7 @@ function PassoEspaco({ feito }: { feito: () => void }) {
   const salvar = () => { const n = nome.trim(); if (!n) return; comEspaco(espacos, () => { criar(n); notify(`Espaço "${n}" criado.`); feito(); }); };
   return (
     <div className="bv-corpo">
-      <h2 id="bv-titulo">Como se chama o seu espaço?</h2>
+      <Titulo n={2} grande tom="voce" icone="grid"><span id="bv-titulo">Como se chama o seu espaço?</span></Titulo>
       <p className="bv-lead">Um espaço é o quadro de um projeto, cliente ou time. Dá para criar outros depois.</p>
       <label className="bv-campo">
         <span>Nome do espaço</span>
@@ -62,7 +62,7 @@ function PassoFerramentas({ feito }: { feito: () => void }) {
   useEffect(() => { if (!qual) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setQual(null); } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true); }, [qual]);
   return (
     <div className="bv-corpo">
-      <h2 id="bv-titulo">Conecte o que você já usa</h2>
+      <Titulo n={2} grande tom="ia" icone="plug"><span id="bv-titulo">Conecte o que você já usa</span></Titulo>
       <p className="bv-lead">{ligacaoReal ? 'Antes de conectar, você vê o que o trama pode e o que nunca faz.' : 'Isto é uma demonstração. As conexões funcionam no app para computador.'}</p>
       <div className="bv-ferr">{FERRAMENTAS.map((f, i) => <LinhaFerramenta key={f.id} f={f} i={i} ligada={!!ligadas[f.id]} abrir={() => setQual(f.id)} />)}</div>
       <div className="bv-linha"><button type="button" className="btn p" onClick={feito}><Icon name="ok" size={14} />{n ? `Continuar com ${n} ${n === 1 ? 'conectada' : 'conectadas'}` : 'Pronto, continuar'}</button></div>
@@ -109,7 +109,7 @@ function PassoPessoas({ feito, ir }: { feito: () => void; ir: (rota: string) => 
   const salvar = () => { const n = nome.trim(); if (!n) return; add(n); setNome(''); notify(`${n} entrou na equipe.`); };
   return (
     <div className="bv-corpo">
-      <h2 id="bv-titulo">Quem trabalha com você?</h2>
+      <Titulo n={2} grande tom="voce" icone="users"><span id="bv-titulo">Quem trabalha com você?</span></Titulo>
       <p className="bv-lead">As pessoas daqui aparecem nos espaços, nas tarefas e nas conversas. Por enquanto ninguém recebe convite: o trama só registra a equipe neste computador.</p>
       <ul className="bv-pessoas">
         {lista.slice(0, 8).map(([id, p]) => (
@@ -138,7 +138,7 @@ function PassoNovelo({ feito }: { feito: () => void }) {
   const oficios = OFICIOS.filter((o) => o.pronto && o.id !== 'fiscal');
   return (
     <div className="bv-corpo">
-      <h2 id="bv-titulo">Contrate seu primeiro Novelo</h2>
+      <Titulo n={2} grande tom="ia" icone="spark"><span id="bv-titulo">Contrate seu primeiro Novelo</span></Titulo>
       <p className="bv-lead">Um Novelo é um ajudante de IA com um ofício. Ele só faz o que você liberar, e tudo que mexe aparece para você aprovar.</p>
       <VeuPlano recurso="novelos"><div className="bv-oficios" role="list">
         {oficios.map((o) => (
@@ -162,7 +162,7 @@ function Lista({ e }: { e: EstadoBV }) {
   const R = 9, C = 2 * Math.PI * R;
   return (
     <div className={`bv-lista${aberta ? ' aberta' : ''}`}>
-      <button type="button" className="bv-lista-b" aria-expanded={aberta} onClick={() => setAberta(!aberta)}>
+      <button type="button" className="bv-lista-b" title="Primeiros passos" aria-label={`Primeiros passos, ${pr.feitos} de ${pr.total}`} aria-expanded={aberta} onClick={() => setAberta(!aberta)}>
         <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r={R} className="trk" /><circle cx="12" cy="12" r={R} className="val" style={{ strokeDasharray: `${(pr.feitos / pr.total) * C} ${C}` }} transform="rotate(-90 12 12)" /></svg>
         <span>Primeiros passos</span><small>{pr.feitos}/{pr.total}</small>
       </button>

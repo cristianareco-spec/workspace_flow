@@ -43,7 +43,7 @@ export type Risco = 'leitura' | 'externo' | 'escrita' | 'apagar' | 'codigo' | 'f
 /** Toda ferramenta do trama tem um risco. A que não está aqui é negada (falha fechada). */
 export const RISCO: Record<string, Risco> = {
   listar_espacos: 'leitura', ler_quadro: 'leitura', ler_material: 'leitura', listar_arquivos: 'leitura', ler_codigo: 'leitura', buscar_codigo: 'leitura',
-  ver_frota: 'leitura', ler_mudancas_frota: 'leitura', // dar parecer e propor ainda não são dos novelos: fora daqui, a trava nega
+  dicas_de_uso: 'leitura', ver_frota: 'leitura', ler_mudancas_frota: 'leitura', // dar parecer e propor ainda não são dos novelos: fora daqui, a trava nega
   capturar_pagina: 'externo', ler_tela: 'externo', explicar_tela: 'externo',
   criar_elementos: 'escrita', editar_elementos: 'escrita', ligar_elementos: 'escrita', organizar: 'escrita', desenhar_mapa: 'escrita',
   montar_estrategia_marketing: 'escrita', editar_espaco: 'escrita', registrar_investigacao: 'escrita', registrar_achado_qa: 'escrita', mostrar_na_tela: 'escrita',

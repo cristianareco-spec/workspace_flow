@@ -26,6 +26,7 @@ import * as codigo from './codigo';
 import { prontosAgora } from '../data/quemFaz';
 import { marcaDe, semChaves, somarLeitura, acharTarefa, normParecer, normPropostas, resumoParaIA, textoDasMudancas, useFrotaIA } from '../data/frotaIA';
 import { projetosDaFrota, useFrota } from '../data/frotaStore';
+import { JEITOS, buscarJeitos, buscarTopicos, paraIA } from '../data/jeitos';
 import { DEV_SIZE, DEVICE_SIZE, devFromSpec, devToSpec, type DevData, type DevKind } from '../data/dev';
 import { BUILD_KINDS, BUILD_LABEL, BUILD_PRESETS, COVERS, CROPS, FLOORS3D, FRAME_COLORS, PROFILES, ROOFS, budget, buildParts, newBuild, normBuild, type BuildData, type BuildKind } from '../data/build';
 
@@ -1309,6 +1310,10 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
         logAction(via, `Rodou o projeto (${cmd.comando})`, t.space);
       }
       return { output: { terminal_id: tid, comando: cmd.comando, instalar: cmd.instalar || null, ja_estava_rodando: !!ja, ...(cmd.porta ? { endereco: `http://localhost:${cmd.porta}`, dica: 'Para ver a interface, crie um elemento tipo interface com esse endereço em url e a mesma pasta.' } : {}) }, summary: `Rodou ${cmd.comando}` };
+    }
+    case 'dicas_de_uso': {
+      const q = str(args.assunto) ?? '', { GUIA } = await import('../docs/guia'), js = buscarJeitos(q), ts = buscarTopicos(q, GUIA);
+      return { output: js.length || ts.length ? { jeitos: js.map(paraIA), recursos: ts.map((t) => ({ nome: t.title, para_que_serve: t.what, passos: t.steps, dicas: t.tips?.slice(0, 4), onde_ver: `Ajuda → ${t.title}` })) } : { nada: 'O guia não tem nada com essas palavras.', jeitos_que_existem: JEITOS.map((j) => `${j.nome}: ${j.quando}`) }, summary: js.length || ts.length ? `Achou no guia: ${[...js.map((j) => j.nome), ...ts.map((t) => t.title.split(':')[0])].slice(0, 2).join(', ')}` : 'Não achou no guia' };
     }
     case 'ver_frota': {
       const { lista } = useFrota.getState(), { propostas, pareceres } = useFrotaIA.getState();

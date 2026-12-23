@@ -73,7 +73,7 @@ body:has(.fr-painel.solto) .bv-lista { z-index: 59; } /* os primeiros passos fic
 .fr-ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px 16px; margin: 0; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; }
 .fr-ficha .fr-antes { color: var(--text-3); } .fr-ficha .fr-antes small { font-size: 12px; } .fr-ficha .fr-antes svg, .fr-ficha .fr-antes img { opacity: .7; }
 .fr-ficha dd { margin: 4px 0 0; display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
-.fr-abrir { align-self: flex-start; margin-left: -8px; }
+.fr-abrir { align-self: flex-start; margin-left: -8px; } .fr-abrir:empty { display: none; }
 .fr-arqs { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 .fr-arqs:empty { display: none; }
 .fr-arqs li + li { border-top: 1px solid var(--border); }
@@ -99,6 +99,8 @@ body:has(.fr-painel.solto) .bv-lista { z-index: 59; } /* os primeiros passos fic
 .fr-form > .fr-campo { flex: none; }
 .fr-campo > .rot { padding: 0; font-size: 13px; font-weight: 600; color: var(--text); }
 fieldset.fr-campo > .rot { margin-bottom: 7px; }
+/* o rótulo do pedido divide a linha com o modelo pronto */
+.fr-rot { justify-content: space-between; min-height: 26px; } .fr-rot > .rot { font-size: 13px; font-weight: 600; color: var(--text); }
 .fr-linha { display: flex; gap: 8px; align-items: center; }
 .fr-linha > .field { flex: 1; }
 .fr-pasta { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; font-size: 13.5px; }

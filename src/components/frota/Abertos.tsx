@@ -16,6 +16,7 @@ import { podeFechar } from '../../data/porSalvar';
 import { CanvasCtx, useCanvasActions, type CanvasActions } from '../../screens/canvas/context';
 import { Carregando } from '../MarcaMotion';
 import { MotorLogo } from '../NoveloUI';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from '../ui';
 import { Rotulo, Titulo } from '../Titulo';
 import type { IconName } from '../icons';
@@ -83,7 +84,7 @@ const idEditor = (tarefa: string, arquivo: string) => `ed-${tarefa}-${arquivo.re
 /** As tarefas que mexeram neste arquivo: a pedida e as outras do projeto ainda abertas. */
 const donasDe = (lista: TarefaFrota[], t: TarefaFrota, arquivo: string) => lista.filter((x) => x.root === t.root && (x.id === t.id || (!x.juntada && x.arquivos?.some((a) => a.arquivo === arquivo))));
 export function ArquivoAberto({ donas, id, arquivo, ferramentas, semTitulo }: { donas: TarefaFrota[]; id: string; arquivo: string; ferramentas?: React.ReactNode; semTitulo?: boolean }) {
-  const [quem, setQuem] = useState(id), t = donas.find((x) => x.id === quem) ?? donas[0];
+  const [quem, setQuem] = useState(id), t = donas.find((x) => x.id === quem) ?? donas[0], navigate = useNavigate();
   const [editar, setEditar] = useState(false), lido = useDiff(t, arquivo, editar);
   const [d, setD] = useState<DadoCard>(() => ({ kind: 'codigo', title: arquivo.split('/').pop() ?? arquivo, file: arquivo, tabs: [arquivo] }));
   useEffect(() => { setQuem(id); }, [id, arquivo]);
@@ -97,6 +98,7 @@ export function ArquivoAberto({ donas, id, arquivo, ferramentas, semTitulo }: { 
         <div className="ar-ops">
           {!t.juntada && <div className="seg" role="tablist" aria-label="Jeito de ver">{([['Mudanças', false], ['Editar', true]] as const).map(([n, v]) => <button key={n} role="tab" aria-selected={editar === v} className={editar === v ? 'on' : ''} disabled={v && !!t.exemplo} onClick={() => setEditar(v)}>{n}</button>)}</div>}
           {donas.length > 1 && <div className="seg" role="tablist" aria-label="De qual agente">{donas.map((x) => <button key={x.id} role="tab" aria-selected={x.id === t.id} className={x.id === t.id ? 'on' : ''} title={x.titulo} onClick={() => setQuem(x.id)}><MotorLogo a={x.agente} size={14} /><span className="ell">{x.titulo}</span></button>)}</div>}
+          {donas.length > 1 && <button className="btn g sm" onClick={() => navigate('/ajuda#jeito-agentes-juntos')}><Icon name="route" size={13} />Como evitar a briga</button>}
           {editar && <span className="ar-nota">{t.viva && t.atividade !== 'parado' ? 'O agente trabalha nesta mesma cópia. Seu texto só vale depois de salvar.' : 'Você edita a cópia do agente. O projeto não muda.'}</span>}
         </div>
       </header>

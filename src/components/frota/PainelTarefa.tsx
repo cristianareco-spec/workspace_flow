@@ -11,6 +11,7 @@ import { useOutroPronto } from '../../data/quemFaz';
 import { diffExemplo, linhasDoDiff, semLinhas, situacao, tempoCurto } from '../../data/frota';
 import { enviado, useRascunho } from '../../data/rascunhos';
 import { fraseDoErro } from '../../data/voz';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from '../ui';
 import { Rotulo, Titulo } from '../Titulo';
 import { MotorLogo } from '../NoveloUI';
@@ -47,7 +48,7 @@ export function PainelTarefa({ t, agora, arquivo = '', onFechar }: { t: TarefaFr
 
 /** `arquivo`: já abre nas mudanças dele ('*' = na lista). `semTitulo`: a janela já mostra o nome na barra dela. */
 export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }: { t: TarefaFrota; agora: number; arquivo?: string; ferramentas?: React.ReactNode; semTitulo?: boolean }) {
-  const s = situacao(t, agora);
+  const s = situacao(t, agora), navigate = useNavigate();
   const precisaTerminal = ['pergunta', 'confianca', 'sem_sinal', 'conta', 'ferramentas', 'comeco'].includes(s.id);
   // sem conta, ou com o limite do plano no fim, outra assinatura pode continuar
   const outro = useOutroPronto(t.agente, !t.exemplo && (s.id === 'conta' || (s.id === 'falhou' && !!t.limite)));
@@ -83,7 +84,10 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
           <div><Rotulo como="dt" icone="git-branch">{t.juntada ? 'Juntada em' : 'Vai para'}</Rotulo><dd>{t.base}</dd></div>
           <div><Rotulo como="dt" icone="clock">Criada</Rotulo><dd>{tempoCurto(agora - t.criada) === 'agora' ? 'agora' : `há ${tempoCurto(agora - t.criada)}`}</dd></div>
         </dl>
-        {!t.juntada && !t.exemplo && <button className="btn sm g fr-abrir" onClick={() => void abrirPasta(t)}><Icon name="folder" size={13} />Abrir a cópia no computador</button>}
+        <div className="fr-botoes fr-abrir">
+          {!t.juntada && !t.exemplo && <button className="btn sm g" onClick={() => void abrirPasta(t)}><Icon name="folder" size={13} />Abrir a cópia no computador</button>}
+          {s.id === 'revisar' && <button className="btn sm g" onClick={() => navigate('/ajuda#jeito-conferir')}><Icon name="route" size={13} />Como conferir sem programar</button>}
+        </div>
       </div>}
       {vista === 'mudancas' && <Mudancas t={t} inicial={arquivo === '*' ? '' : arquivo} />}
       {vista === 'terminal' && <div className="fr-term nodrag">

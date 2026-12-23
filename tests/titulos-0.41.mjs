@@ -13,9 +13,7 @@ const ANTES = {
   'src/components/Markdown.tsx': 2,
   'src/components/NoveloUI.tsx': 8,
   'src/components/agentes/Tempo.tsx': 1,
-  'src/screens/Ajuda.tsx': 5,
   'src/screens/Ajustes.tsx': 1,
-  'src/screens/Boasvindas.tsx': 4,
   'src/screens/Conexoes.tsx': 1,
   'src/screens/Espacos.tsx': 1,
   'src/screens/LoginEmpresa.tsx': 1,
@@ -34,6 +32,8 @@ const ANTES = {
 };
 /** Títulos com marca própria, maior que a do Titulo: quantos são e qual é a marca. */
 const MARCA_PROPRIA = {
+  'src/components/Jeitos.tsx': [2, 'o ícone grande da página, ao lado, e o nó numerado de cada passo, logo acima'],
+  'src/screens/Ajuda.tsx': [1, 'o ícone grande do tópico, ao lado'],
   'src/components/LigarFerramenta.tsx': [1, 'os dois logos ligados pelo fio, logo acima'],
   'src/components/plano/Cobranca.tsx': [1, 'o emblema do plano, ao lado'],
   'src/components/plano/Planos.tsx': [3, 'o emblema de cada plano, no mesmo cabeçalho'],

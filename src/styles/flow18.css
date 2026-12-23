@@ -700,6 +700,14 @@ button.ss-file { width: 100%; padding: 0 6px; margin: 0 -6px; width: calc(100% +
 body:has(.bv-lista) { --alt-canto: 232px; }
 body:has(.cv-tools) .bv-lista { bottom: calc(var(--pe-mapa) + 184px); }
 @media (max-width: 1180px) { body:has(.cv-tools) .bv-lista { bottom: 82px; } }
+/* fora do quadro ela tampava quem está no menu (foto e nome). Com altura, o menu abre um lugar para ela; em janela baixa, fica só o anel, ao lado da foto; com o menu recolhido, vai para fora dele */
+body:has(.sb.wide) .bv-lista { bottom: 68px; } body:has(.bv-lista) .sb.wide .sb-me { margin-top: 54px; }
+body:has(.sb:not(.wide)) .bv-lista { left: 80px; }
+@media (max-height: 859px) {
+  body:has(.bv-lista) .sb.wide .sb-me { margin-top: 8px; } body:has(.bv-lista) .sb.wide .sb-who { visibility: hidden; }
+  body:has(.sb.wide) .bv-lista { left: 52px; bottom: 11px; } body:has(.sb.wide) .bv-lista-b { height: 34px; padding: 0 11px 0 6px; box-shadow: var(--e1); } body:has(.sb.wide) .bv-lista-b span { display: none; }
+  body:has(.sb.wide) .bv-lista-p { margin-left: -36px; }
+}
 
 /* ---------- 0.23 · Manual em HTML e senha ---------- */
 .share-opt.on { border-color: var(--accent); }
