@@ -88,10 +88,10 @@ let trabalhando = false;
 async function vez(prompt) {
   trabalhando = true;
   if (QUEM === 'cursor') { await gancho('beforeSubmitPrompt', { prompt, attachments: [] }); grava({ role: 'user', message: { content: [{ type: 'text', text: prompt }] } }); fs.mkdirSync(path.join(e.CURSOR_CONFIG_DIR, 'chats/h', sid), { recursive: true }); fs.writeFileSync(path.join(e.CURSOR_CONFIG_DIR, 'chats/h', sid, 'store.db'), ''); titulo('⏳ Working ···'); }
-  if (QUEM === 'antigravity') { passoAgy('USER_INPUT'); osc('working'); await gancho('PreInvocation', { invocationNum: 0, initialNumSteps: passo }); }
+  if (QUEM === 'antigravity') { passoAgy('USER_INPUT', { source: 'USER_EXPLICIT', content: `<USER_REQUEST>\n${prompt}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-23T02:57:07Z.\n</ADDITIONAL_METADATA>` }); osc('working'); await gancho('PreInvocation', { invocationNum: 0, initialNumSteps: passo }); }
   if (QUEM === 'copilot') { await gancho('SessionStart', { source: 'new' }); await gancho('UserPromptSubmit', { prompt }); grava({ type: 'user.message', data: { content: prompt } }); }
   const arq = (/arquivo (\S+)\. Leia e faça o que ele pede\.$/.exec(prompt) || [])[1];
-  for (const l of fs.readFileSync(arq, 'utf8').split('\n')) {
+  for (const l of (arq ? fs.readFileSync(arq, 'utf8') : prompt).split('\n')) { // sem arquivo, é a pessoa digitando no terminal
     const [, v, r] = /^(\w+) ?(.*)$/.exec(l) || []; if (!v) continue;
     if (v === 'escrever') { const [f, ...c] = r.split(' '), s = c.join(' ').replace(/\|/g, '\n') + '\n'; await arquivo('escrever', f, s, () => { fs.mkdirSync(path.dirname(path.resolve(f)), { recursive: true }); fs.writeFileSync(f, s); }); }
     if (v === 'ler') await arquivo('ler', r, '', () => {});

@@ -414,7 +414,7 @@ const antigravity = {
     const so = (hook_event_name, mais) => ({ avisos: [{ hook_event_name, ...base, ...mais }], quem: '', conversa });
     if (ev === 'SessionStart') return ajudante ? null : so('SessionStart');
     // vez nova por mensagem da pessoa, ou ele acordou sozinho porque um comando em segundo plano terminou?
-    if (ev === 'PreInvocation') { if (ajudante || d.invocationNum > 0) return null; const p = [...deTras(x.lerFim?.(d.transcriptPath))].find((j) => j.step_index === d.initialNumSteps - 1); return p && p.type !== 'USER_INPUT' ? null : so('UserPromptSubmit'); }
+    if (ev === 'PreInvocation') { if (ajudante || d.invocationNum > 0) return null; const p = [...deTras(x.lerFim?.(d.transcriptPath))].find((j) => j.step_index === d.initialNumSteps - 1); return p && p.type !== 'USER_INPUT' ? null : so('UserPromptSubmit', { prompt: pedidoAgy(p?.content) }); }
     if (ev === 'Stop') {
       const erro = d.terminationReason === 'ERROR';
       if (ajudante || (d.fullyIdle === false && !erro)) return null; // um comando ainda roda no fundo: ele acorda sozinho depois
@@ -453,6 +453,8 @@ const antigravity = {
   digitar: (frase) => [frase, 350, '\r'],
   programa: (file) => ({ file, antes: [] }), // no Windows é um .exe direto
 };
+/** Ele grava o que a pessoa escreveu dentro de uma etiqueta, junto com a hora e outros avisos dele. */
+const pedidoAgy = (c) => { const x = typeof c === 'string' ? c : ''; return /^\s*<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(x)?.[1] ?? x; };
 function ultimaRespostaAgy(texto) {
   for (const j of deTras(texto)) { if (j.type === 'USER_INPUT') return ''; if (j.type === 'PLANNER_RESPONSE' && typeof j.content === 'string' && j.content.trim()) return j.content; }
   return '';

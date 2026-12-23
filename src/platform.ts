@@ -350,7 +350,7 @@ export interface TarefaFrota {
   interrompida?: boolean;
   /** A tarefa já está no projeto, mas a cópia ficou no computador: por que, e o que existe só nela. */
   sobrou?: { motivo: string; guardados: string[] };
-  /** Quantas falas a conversa tem: quando muda, a tela lê de novo. */
+  /** Cresce a cada fala nova, e também quando a resposta chega depois: quando muda, a tela lê a conversa de novo. */
   falas?: number;
   /** O que o agente fez de verdade, na ordem (os últimos 80). */
   passos?: PassoFrota[];

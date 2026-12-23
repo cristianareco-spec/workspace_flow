@@ -39,7 +39,10 @@ rodar({
   async outros() {
     // cada programa conta a resposta de um jeito, e em dois deles ela chega depois do fim da vez
     const root = projetoNovo(), m = motor();
-    await Promise.all(['cursor', 'antigravity', 'copilot'].map(async (a) => { const t = await nova(m, root, `Com o ${a}\nler preco.txt`, a); await m.ate(t.id, (x) => !!x.resposta, `${a}: resposta`); await dorme(200); const l = m.f.conversa(t.id); igual(quem(l), ['voce', a], `${a}: duas falas`); ok(l[1].texto === m.t(t.id).resposta && l[1].texto.length > 0, `${a}: a resposta chega na conversa: ${JSON.stringify(l[1])}`); }));
+    await Promise.all(['cursor', 'antigravity', 'copilot'].map(async (a) => { const t = await nova(m, root, `Com o ${a}\nler preco.txt`, a); await m.ate(t.id, (x) => !!x.resposta, `${a}: resposta`); await dorme(200); const l = m.f.conversa(t.id); igual(quem(l), ['voce', a], `${a}: duas falas`); ok(l[1].texto === m.t(t.id).resposta && l[1].texto.length > 0, `${a}: a resposta chega na conversa: ${JSON.stringify(l[1])}`);
+      // o recado do trama não aparece com a frase que ele usa por baixo, e o que a pessoa digita no terminal entra como fala dela
+      await m.f.mandar(t.id, 'Leia de novo\nler preco.txt'); await m.ate(t.id, (x) => parado(x) && m.f.conversa(t.id).length === 4, `${a}: recado`); await dorme(150); m.terminais[t.id].write('ler package.json\r'); await m.ate(t.id, (x) => parado(x) && m.f.conversa(t.id).length === 6, `${a}: digitado no terminal`);
+      const z = m.f.conversa(t.id); igual([quem(z), z[2].texto, z[4].texto, fez(z[5])], [['voce', a, 'voce', a, 'voce', a], 'Leia de novo\nler preco.txt', 'ler package.json', ['leu package.json']], `${a}: o que a pessoa disse`); }));
     m.f.fechar();
   },
   async projeto() {
