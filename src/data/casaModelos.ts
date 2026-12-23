@@ -16,8 +16,8 @@ const POR_USO: Partial<Record<Uso, TipoMovel[]>> = {
 type Caixa = { x0: number; y0: number; x1: number; y1: number };
 const caixa = (ps: Pt[]): Caixa => ({ x0: Math.min(...ps.map((p) => p[0])), y0: Math.min(...ps.map((p) => p[1])), x1: Math.max(...ps.map((p) => p[0])), y1: Math.max(...ps.map((p) => p[1])) });
 const bate = (a: Caixa, b: Caixa, f = 0.02) => a.x0 < b.x1 - f && a.x1 > b.x0 + f && a.y0 < b.y1 - f && a.y1 > b.y0 + f;
-/** Cabe inteiro no cômodo (as pontas podem encostar na parede). */
-const cabeEm = (cs: Pt[], f: Face) => { const x0 = (cs[0][0] + cs[2][0]) / 2, y0 = (cs[0][1] + cs[2][1]) / 2; return cs.every(([x, y]) => naFace([x + (x0 - x) * 0.03, y + (y0 - y) * 0.03], f)); };
+/** Cabe inteiro no cômodo. As pontas podem encostar na parede, com folga de até 2 cm: nada do que é comprido, como o carro, entra nela. */
+const cabeEm = (cs: Pt[], f: Face) => { const x0 = (cs[0][0] + cs[2][0]) / 2, y0 = (cs[0][1] + cs[2][1]) / 2, k = Math.min(0.03, 0.02 / Math.hypot(cs[0][0] - x0, cs[0][1] - y0)); return cs.every(([x, y]) => naFace([x + (x0 - x) * k, y + (y0 - y) * k], f)); };
 /** Direção de a para b. */
 const rumo = (p: { a: Pt; b: Pt }): Pt => { const L = compDe(p) || 1; return [(p.b[0] - p.a[0]) / L, (p.b[1] - p.a[1]) / L]; };
 /** Espaço para abrir e passar na frente de uma porta, dos dois lados. */
@@ -127,7 +127,8 @@ export function desviarMoveis(casa: Casa, ni: number, de: 'porta' | 'escada' = '
     const resto = n.moveis.filter((m) => !dele.includes(m)), novos = dele.some((m) => !m.auto) ? [] : mobiliar({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? { ...n, moveis: resto } : x)) }, ni, new Set(amb.filter((a) => a.c !== c).map((a) => a.c.id))).moveis.slice(resto.length);
     // Cada peça continua sendo a mesma, só muda de lugar.
     const vai = new Map(dele.map((m) => { const k = novos.findIndex((x) => x.tipo === m.tipo); return [m, k < 0 ? null : { ...novos.splice(k, 1)[0], id: m.id }] as const; }));
-    if ([...vai.values()].some((x) => !x)) { if (de === 'porta') return null; continue; }
+    // O carro entra de frente: de lado na garagem não é outro lugar para ele.
+    if ([...vai].some(([m, x]) => !x || (m.tipo === 'carro' && (m.rot - x.rot) % 180 !== 0))) { if (de === 'porta') return null; continue; }
     n = { ...n, moveis: n.moveis.map((m) => vai.get(m) ?? m) };
   }
   return n;

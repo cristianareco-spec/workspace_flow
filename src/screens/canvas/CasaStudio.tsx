@@ -121,8 +121,9 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   useEffect(() => { const r = () => setEstreito(window.innerWidth < 860); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r); }, []);
   useEffect(() => { if (estreito && aba === 'lado') setAba('planta'); }, [estreito, aba]);
   useEffect(() => { if (!dica) return; const t = window.setTimeout(() => setDica(''), Math.max(3200, dica.length * 65)); return () => window.clearTimeout(t); }, [dica]);
-  /** O que não deu para fazer. Sai da tela assim que a próxima mudança dá certo: ficar ali diria que ela também falhou. */
-  const recusa = useRef(''), recusar = (t: string) => { recusa.current = t; setDica(t); };
+  /** Recado que vale até a próxima mudança dar certo ou a ferramenta trocar: o que não deu para fazer, ou o passo que falta. Depois disso ele diria o que já não é verdade. */
+  const porOra = useRef<{ t: string; f: Ferramenta } | null>(null), avisar = (t: string, f = ferr) => { porOra.current = { t, f }; setDica(t); }, passou = () => { const r = porOra.current; porOra.current = null; if (r) setDica((d) => (d === r.t ? '' : d)); };
+  useEffect(() => { if (porOra.current && porOra.current.f !== ferr) passou(); }, [ferr]);
   const guardar = (c: Casa) => { passado.current.push(c); if (passado.current.length > 120) passado.current.shift(); futuro.current = []; };
   // O quadro mudou por fora (a IA, outra pessoa): entra a versão de lá, e a daqui fica no desfazer. O que saiu daqui também volta,
   // às vezes atrasado, de um retrato velho do quadro: esse não entra, e a casa de agora é mandada de novo.
@@ -154,7 +155,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
    * `tirado`: o cômodo que a pessoa apagou, ou '*' quando a planta inteira é outra. Cômodo que some sem ela pedir vira recado, venha a mudança de onde vier.
    */
   const aplicar = (nova: Casa, de = casa, tirado?: string) => {
-    if (soVer || nova === de) return; if (recusa.current) { const t = recusa.current; recusa.current = ''; setDica((d) => (d === t ? '' : d)); } const c = acompanhar(de, nova); contar(de, c); guardar(de); envia(mesmoDesenho(c, de) ? c : { ...c, preview: undefined });
+    if (soVer || nova === de) return; passou(); const c = acompanhar(de, nova); contar(de, c); guardar(de); envia(mesmoDesenho(c, de) ? c : { ...c, preview: undefined });
     if (tirado !== '*') for (const m of c.niveis) { const a = de.niveis.find((x) => x.id === m.id), diz = a && avisoDeJuncao(a, m, tirado); if (diz) { setDica(diz); break; } }
   };
   /** Desfazer e refazer trocam a casa, nunca o nome do projeto. */
@@ -169,19 +170,19 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   const duplicar = () => {
     const a = acharPeca(casa, sel); if (!a || !sel) return; const x = casa.niveis[a.ni];
     if (a.lista === 'comodos') { const r = copiarComodo(x, sel); if (r) { aplicar(noNivel(a.ni, r.n)); setSel(r.id); } return; }
-    if (a.lista === 'aberturas') { const q = a.peca as Abertura, pos = posicaoLivre(x, q.parede, q.pos + q.w + 0.3, q.w); if (pos == null) { recusar('Não cabe outra nesta parede.'); return; } const novo = { ...q, id: novoId(q.tipo === 'janela' ? 'j' : 'o'), pos }; aplicar(noNivel(a.ni, { ...x, aberturas: [...x.aberturas, novo] })); setSel(novo.id); return; }
+    if (a.lista === 'aberturas') { const q = a.peca as Abertura, pos = posicaoLivre(x, q.parede, q.pos + q.w + 0.3, q.w); if (pos == null) { avisar('Não cabe outra nesta parede.'); return; } const novo = { ...q, id: novoId(q.tipo === 'janela' ? 'j' : 'o'), pos }; aplicar(noNivel(a.ni, { ...x, aberturas: [...x.aberturas, novo] })); setSel(novo.id); return; }
     if (a.lista !== 'moveis' && a.lista !== 'pilares' && a.lista !== 'escadas') return;
     const m = a.peca as Movel, d = a.lista === 'escadas' ? 1.2 : 0.3, novo = { ...m, id: novoId(a.lista[0]), p: [m.p[0] + d, m.p[1] + d] as Pt, auto: undefined }; aplicar(noNivel(a.ni, { ...x, [a.lista]: [...x[a.lista], novo] })); setSel(novo.id);
   };
   const girar = () => {
     const a = acharPeca(casa, sel); if (!a || !sel) return; const x = casa.niveis[a.ni];
-    if (a.lista === 'comodos') { const m = girarComodo(x, sel); if (m) aplicar(noNivel(a.ni, m)); else recusar('Girado, este cômodo não cabe aqui. Leve para um lugar livre antes.'); }
+    if (a.lista === 'comodos') { const m = girarComodo(x, sel); if (m) aplicar(noNivel(a.ni, m)); else avisar('Girado, este cômodo não cabe aqui. Leve para um lugar livre antes.'); }
     else if (a.lista === 'moveis' || a.lista === 'escadas') aplicar(noNivel(a.ni, mudarPeca(x, sel, { rot: ((a.peca as Movel).rot + 90) % 360 })));
   };
   /** Setas do teclado: qualquer peça anda 5 cm; com Shift, 50 cm. */
   const empurrar = (d: Pt) => {
     const a = acharPeca(casa, sel); if (!a || !sel) return; const x = casa.niveis[a.ni], r = (v: number) => Math.round(v * 1000) / 1000; let m: Nivel | null = null;
-    if (a.lista === 'comodos') { m = empurrarComodo(x, sel, d); if (!m) { recusar(OCUPADO); return; } }
+    if (a.lista === 'comodos') { m = empurrarComodo(x, sel, d); if (!m) { avisar(OCUPADO); return; } }
     else if (a.lista === 'paredes') m = moverParede(x, sel, d);
     else if (a.lista === 'aberturas') { const q = a.peca as Abertura, w = x.paredes.find((p) => p.id === q.parede) as Parede, L = compDe(w), t = ((w.b[0] - w.a[0]) * d[0] + (w.b[1] - w.a[1]) * d[1]) / L, pos = Math.abs(t) > 1e-6 ? posicaoLivre(x, w.id, q.pos + t, q.w, q.id) : null; if (pos != null) m = mudarPeca(x, sel, { pos }); }
     else if (a.lista === 'telhados') { const t = a.peca as Telhado; m = mudarPeca(x, sel, { x: r(t.x + d[0]), y: r(t.y + d[1]) }); }
@@ -202,7 +203,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
     },
     fim: (valeu) => {
       const m = mao3.current; mao3.current = null; setNo3(null); setRasc(null); if (!m || !valeu) return;
-      if (m.ocupado) { recusar(OCUPADO); return; }
+      if (m.ocupado) { avisar(OCUPADO); return; }
       // A casa mudou por fora durante o gesto (a IA, outra pessoa): refaz o movimento sobre a de agora.
       const f = m.de === casa ? m.casa : levarPeca(casa, m.g, m.p, m.solto, m.raio)?.casa; if (f) aplicar(f);
     },
@@ -213,7 +214,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   const telhadoTodo = (t: Pick<Telhado, 'tipo'> & Partial<Telhado>, k = ni) => {
     const n = casa.niveis[k], cima = casa.niveis[k + 1], antes = n.telhados[0], laje = t.tipo === 'laje', telha = t.telha ?? (antes && antes.tipo !== 'laje' ? antes.telha : op.telha);
     const novo = cobrir(n, { tipo: t.tipo, ...(laje ? {} : { telha, ...(t.incl ? { incl: t.incl } : {}), ...(t.beiral != null ? { beiral: t.beiral } : {}) }) }, cima);
-    if (cima && !novo.telhados.length) { setDica('O pavimento de cima já cobre este inteiro.'); return; }
+    if (cima && !novo.telhados.length) { avisar('O pavimento de cima já cobre este inteiro.'); return; }
     aplicar(noNivel(k, novo));
     setMostra((m) => ({ ...m, telhado: true }));
   };
@@ -227,7 +228,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
       const era = casa.niveis[a.ni], x = sugerirEstrutura(era), np = x.pilares.length - era.pilares.length, nv = x.vigas.length - era.vigas.length, conte = (k: number, um: string, mais: string) => (k > 0 ? [`${k} ${k === 1 ? um : mais}`] : []);
       aplicar(noNivel(a.ni, x)); setMostra((m) => ({ ...m, estrutura: true })); setDica(`${np + nv === 1 ? 'Entrou' : 'Entraram'} ${[...conte(np, 'pilar', 'pilares'), ...conte(nv, 'viga', 'vigas')].join(' e ')}.`);
     }
-    else if (a.acao === 'escada') { usar('escada'); setDica('Escolha a escada e clique na planta. Ela já abre o vão no pavimento de cima.'); }
+    else if (a.acao === 'escada') { usar('escada'); avisar('Escolha a escada e clique na planta. Ela já abre o vão no pavimento de cima.', 'escada'); }
     else if (a.acao === 'telha') aplicar({ ...casa, niveis: casa.niveis.map((x, i) => (i === a.ni ? { ...x, telhados: x.telhados.map((t) => (t.tipo === 'laje' ? t : { ...t, incl: Math.max(t.incl, TELHAS[t.telha].min) })) } : x)) });
   };
   /** Sai de "Por onde começar" sem trocar nada. Pelo teclado, o foco volta ao botão que abriu a tela. */
@@ -370,7 +371,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
         {comPlanta && !soVer && <nav className="cs-ferr" aria-label="Ferramentas">{FERRAMENTAS.map((f) => <button key={f.id} className={ferr === f.id ? 'on' : ''} aria-pressed={ferr === f.id} title={`${f.t} (${f.tecla})`} disabled={comeco} onClick={() => usar(f.id)}><Icon name={f.icon} size={18} /><span>{f.t}</span></button>)}</nav>}
         <main className="cs-palco">
           {comPlanta && <div className="cs-meia">
-            <Prancheta casa={casa} fora={no3 && rasc} ni={ni} ferr={ferr} op={op} sel={sel} soVer={soVer} mostra={{ ...mostra, estrutura: mostra.estrutura || ferr === 'pilar', telhado: mostra.telhado || ferr === 'telhado' }} custo={custo} controle={prancheta} delta={rasc ? sinal(oV.total - o.total) : undefined} onRascunho={setRasc} onSel={escolher} onCasa={(c, tirado) => aplicar(c, casa, tirado)} onDica={recusar} onMeio={setMeio} />
+            <Prancheta casa={casa} fora={no3 && rasc} ni={ni} ferr={ferr} op={op} sel={sel} soVer={soVer} mostra={{ ...mostra, estrutura: mostra.estrutura || ferr === 'pilar', telhado: mostra.telhado || ferr === 'telhado' }} custo={custo} controle={prancheta} delta={rasc ? sinal(oV.total - o.total) : undefined} onRascunho={setRasc} onSel={escolher} onCasa={(c, tirado) => aplicar(c, casa, tirado)} onDica={avisar} onMeio={setMeio} />
             <div className="cs-opbar"><div className="cs-ops">
               {(ferr === 'parede' || ferr === 'comodo') && <Select label="Tipo de parede" value={op.parede} options={ops<TipoParede>(PAREDES)} onChange={(parede) => setOp({ ...op, parede })} minWidth={230} />}
               {ferr === 'porta' && <Select label="Modelo de porta" value={op.porta} options={ops<ModeloPorta>(PORTAS)} onChange={(porta) => setOp({ ...op, porta })} minWidth={230} />}

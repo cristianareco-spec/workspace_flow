@@ -2,7 +2,7 @@
 import { registerHooks } from 'node:module';
 registerHooks({ resolve(s, c, n) { try { return n(s, c); } catch (e) { if (s.startsWith('.') && !/\.\w+$/.test(s)) return n(s + '.ts', c); throw e; } } });
 const C = await import('../src/data/casa.ts');
-const { casaDaPlanta, MODELOS_CASA, casaDeSpec, specDaCasa, modeloDe, trocarPlanta } = await import('../src/data/casaModelos.ts');
+const { casaDaPlanta, MODELOS_CASA, casaDeSpec, completar, specDaCasa, modeloDe, trocarPlanta } = await import('../src/data/casaModelos.ts');
 const { orcar, avisosDaCasa, CUB, SINAPI } = await import('../src/data/casaCusto.ts');
 // Régua: o SINAPI (média do país, todos os padrões) é o piso do padrão médio; o CUB médio, o piso do alto. O teto é o maior CUB.
 const PISO = { economico: SINAPI.m2.brasil * 0.85, medio: SINAPI.m2.brasil, alto: CUB.medio[0] };
@@ -121,6 +121,12 @@ for (const m of MODELOS_CASA) {
   t('o terreno fica do mesmo tamanho, com os mesmos recuos da frente e da esquerda', nova.lote.w === 10 && nova.lote.d === 25 && JSON.stringify(recuos(nova)) === JSON.stringify(recuos(dona)), [recuos(dona), recuos(nova), nova.lote]);
   t('o terreno que veio com a casa em L sai com ela', !trocarPlanta(de('ele'), de('dois')).lote && trocarPlanta(de('dois'), de('ele')).lote?.w === 17 && trocarPlanta(dona, de('ele')).lote.w === 10, [trocarPlanta(de('ele'), de('dois')).lote, trocarPlanta(de('dois'), de('ele')).lote]);
   t('começar do zero dentro do mesmo terreno', JSON.stringify(trocarPlanta(dona, novaCasa()).lote) === JSON.stringify(dona.lote)); t('planta do quadro traz o terreno dela', trocarPlanta(dona, { ...de('dois'), lote: { x: 0, y: 0, w: 8, d: 20 } }).lote.w === 8);
+}
+/* Móvel que o trama põe: em cômodo de qualquer uso e tamanho, não entra mais de 2 cm na parede. */
+{
+  let s = 7, quantos = 0; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), furam = [], usos = ['quarto', 'sala', 'cozinha', 'banheiro', 'servico', 'escritorio', 'garagem', 'varanda'];
+  for (let i = 0; i < 1500; i++) { const uso = usos[i % 8], w = +(1.5 + r() * 4).toFixed(2), d = +(1.5 + r() * 4.5).toFixed(2), n = completar(C.casaDeComodos([{ nome: uso, uso, x: 0, y: 0, w, d }]), { moveis: true }).niveis[0], f = C.ambientes(n)[0].f.poly, xs = f.map((q) => q[0]), ys = f.map((q) => q[1]); for (const m of n.moveis) { quantos++; if (C.caixaGirada(m.p, m.w, m.d, m.rot).some((q) => q[0] < Math.min(...xs) - 0.021 || q[0] > Math.max(...xs) + 0.021 || q[1] < Math.min(...ys) - 0.021 || q[1] > Math.max(...ys) + 0.021)) furam.push([uso, w, d, m.tipo]); } }
+  t(`${quantos} móveis postos pelo trama: nenhum dentro da parede`, quantos > 2000 && !furam.length, furam.slice(0, 5));
 }
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-modelos: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

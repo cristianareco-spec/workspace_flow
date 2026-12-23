@@ -122,6 +122,12 @@ const troca = (c, ni, n) => ({ ...c, niveis: c.niveis.map((x, i) => (i === ni ? 
   t('pavimento "A" e pavimento "2": o aviso diz qual é', as.length === 2 && diz.join() === 'A,2', [as.map((a) => a.t), diz]);
   const nua = { ...so, niveis: so.niveis.map((n) => ({ ...n, pilares: [], vigas: [], escadas: [], laje: 'nenhuma' })) }, rep = avisosDaCasa(nua).filter((a) => { const o = K.ondeDoAviso(nua, a); return o && a.t.includes(o); }); t('a frase que já diz o pavimento não o repete', !rep.length && avisosDaCasa(nua).length > 3, rep.map((a) => a.t));
 }
+/* Escada na frente da garagem: o carro não vira de lado nem entra na parede. Sem outra vaga, ele fica, e a lista diz por quê. */
+{
+  const c0 = modelo('sobrado'), carro = (c) => c.niveis[0].moveis.find((m) => m.tipo === 'carro'), ruins = [];
+  for (const x of [2.5, 3, 3.5, 4]) for (const y of [12.3, 12.65]) { const n = c0.niveis[0], c = M.darLugarNaEscada(troca(c0, 0, { ...n, escadas: [...n.escadas, { id: 'esc', p: [x, y], w: 0.9, tipo: 'reta', rot: 270 }] }), 0), k = carro(c), giro = (k.rot - carro(c0).rot) % 180; if (giro || aviso(c, 'movel-parede') || C.atravessado(c.niveis[0], k)) ruins.push([x, y, k.p, k.rot, lista(c)]); }
+  t('escada na frente da garagem: o carro continua de frente e fora da parede', !ruins.length, ruins);
+}
 /* Pilar solto, posto à mão, não é a estrutura: as vigas e os outros pilares continuam fora da conta. */
 {
   const c0 = modelo('dois'), n0 = c0.niveis[0], nua = { ...n0, pilares: [], vigas: [] }, um = troca(c0, 0, { ...nua, pilares: [{ id: 'meu', p: [2.2, 1.6], w: 0.2, d: 0.2 }] }), a = aviso(um, 'sem-estrutura');
