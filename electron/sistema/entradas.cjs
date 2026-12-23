@@ -376,21 +376,37 @@ function pontes(S) {
     if (d) S.pontes.set(nome, d);
   }
 }
+/** O nome do canal dentro do atalho: canal, `notas:${canal}` ou 'notas:' + canal. Mais que isso só se sabe rodando. */
+const NOME_DO_CANAL = /^(?:([\w$]+)|`([^`$]*)\$\{\s*([\w$]+)\s*\}([^`$]*)`|(['"])([^'"]*)\5\s*\+\s*([\w$]+))$/;
+/** for (const nome of ['a', 'b']) registra(nome, …): os nomes estão escritos na lista, então dá para saber todos. */
+function doLaco(S, dono, s, pos, nome) {
+  if (!/^[\w$]+$/.test(nome)) return [];
+  for (const m of [...s.slice(0, pos).matchAll(/\bfor\s*\(\s*(?:const|let|var)\s+([\w$]+)\s+of\s*\[/g)].reverse()) {
+    if (m[1] !== nome) continue;
+    const l = m.index + m[0].length - 1, z = fecha(s, l), fim = fecha(s, m.index + m[0].indexOf('(')), c = fim < 0 ? -1 : espaco(s, fim + 1, s.length);
+    if (z > 0 && c > 0 && (s[c] === '{' ? pos > c && pos < fecha(s, c) : pos === c)) return partes(s, l + 1, z).map((x) => E.textoFixo(S, dono, ...x)).filter(Boolean);
+  }
+  return [];
+}
 /** Electron: ipcMain.handle('canal', …), direto ou por um atalho do projeto. */
 function canais(S) {
   for (const arq of S.comTexto(/\bipcMain\b/)) {
     // const on = (canal, f) => ipcMain.handle(canal, …): quem registra é a função de dentro
-    const s = arq.esq, nomes = new Map([['ipcMain.handle', 0], ['ipcMain.on', 0], ['ipcMain.handleOnce', 0]]), dono = decl(arq, '', 0, s.length, { tipo: 'arquivo' });
+    const s = arq.esq, nomes = new Map(['ipcMain.handle', 'ipcMain.on', 'ipcMain.handleOnce'].map((x) => [x, { i: 0, antes: '', depois: '' }])), dono = decl(arq, '', 0, s.length, { tipo: 'arquivo' });
     for (const [n, l] of [...[...arq.nomes].filter(([, x]) => x.decl).map(([n, x]) => [n, x.decl]), ...arq.decls.flatMap((d) => (V.funcaoDe(d) ? [...V.locais(d)].flatMap(([n, x]) => x.filter((y) => y.funcao).map((y) => [n, decl(arq, n, y.funcao.ini, y.funcao.fim, { tipo: 'valor', v: [y.funcao.ini, y.funcao.fim] })])) : []))]) {
-      const f = V.funcaoDe(l), m = f && /\bipcMain\s*\.\s*(?:handle|on)\s*\(\s*([\w$]+)\s*,/.exec(s.slice(...f.corpo)), p = m && f.params.find((x) => x.nome === m[1]);
-      if (p && !p.chave) nomes.set(n, p.i);
+      const f = V.funcaoDe(l), m = f && /\bipcMain\s*\.\s*(?:handle|on)\s*\(/.exec(s.slice(...f.corpo)), a = m && f.corpo[0] + m.index + m[0].length, z = m && fecha(s, a - 1), g = m && z > a ? partes(s, a, z)[0] : undefined;
+      const x = g && NOME_DO_CANAL.exec(arq.cod.slice(...g).trim()), p = x && f.params.find((y) => y.nome === (x[1] ?? x[3] ?? x[7]));
+      if (p && !p.chave) nomes.set(n, { i: p.i, antes: x[2] ?? x[6] ?? '', depois: x[4] ?? '' });
     }
     for (const m of s.matchAll(/(?<![\w$.])(ipcMain\s*\.\s*(?:handleOnce|handle|on)|[A-Za-z_$][\w$]*)\s*\(/g)) {
-      const n = m[1].replace(/\s/g, ''), i = nomes.get(n);
+      const n = m[1].replace(/\s/g, ''), { i, antes, depois } = nomes.get(n) ?? {};
       if (i === undefined || /\bfunction\s*$/.test(s.slice(Math.max(0, m.index - 10), m.index))) continue;
-      const a = m.index + m[0].length, f = fecha(s, a - 1), g = f < 0 ? [] : partes(s, a, f), nome = g[i] && E.textoFixo(S, dono, ...g[i]);
-      if (!nome || !g[i + 1]) continue;
-      novaEntrada(S, 'api', `api:${nome}`, { nome, canal: true, arquivo: arq.caminho, linha: linhaDe(arq, m.index), ds: [marca(decl(arq, '', g[i + 1][0], f, { tipo: 'arquivo' }))] });
+      const a = m.index + m[0].length, f = fecha(s, a - 1), g = f < 0 ? [] : partes(s, a, f), texto = g[i] && E.textoFixo(S, dono, ...g[i]);
+      if (!g[i + 1]) continue;
+      for (const t of texto ? [texto] : doLaco(S, dono, s, m.index, s.slice(...g[i]).trim())) {
+        const nome = antes + t + depois;
+        novaEntrada(S, 'api', `api:${nome}`, { nome, canal: true, arquivo: arq.caminho, linha: linhaDe(arq, m.index), ds: [marca(decl(arq, '', g[i + 1][0], f, { tipo: 'arquivo' }))] });
+      }
     }
   }
 }

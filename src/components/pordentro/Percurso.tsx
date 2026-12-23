@@ -5,7 +5,7 @@ import { deCodigo, semFichas, type Parada, type Token } from '../../data/porDent
 import { LugarBtn, type Fazer } from './Ficha';
 
 export function Frase({ l, fz }: { l: Token[]; fz?: Fazer }) {
-  return <>{l.map((t, i) => (typeof t === 'string' ? t : fz ? <button key={i} type="button" className={`pd-ficha-b${deCodigo(t.tipo) ? ' pd-mono' : ''}`} onClick={() => fz.focar({ id: t.id })} onPointerEnter={() => fz.apontar(t.id)} onPointerLeave={() => fz.apontar(undefined)}>{t.nome}</button> : <b key={i} className={deCodigo(t.tipo) ? 'pd-mono' : ''}>{t.nome}</b>))}</>;
+  return <>{l.map((t, i) => (typeof t === 'string' ? t : fz && !t.fora ? <button key={i} type="button" className={`pd-ficha-b${deCodigo(t.tipo) ? ' pd-mono' : ''}`} onClick={() => fz.focar({ id: t.id })} onPointerEnter={() => fz.apontar(t.id)} onPointerLeave={() => fz.apontar(undefined)}>{t.nome}</button> : <b key={i} className={deCodigo(t.tipo) ? 'pd-mono' : ''}>{t.nome}</b>))}</>;
 }
 /** Tempo para ler a frase e ver o fio chegar. */
 export const tempoDe = (p: Parada) => 1700 + semFichas(p.texto).length * 38;

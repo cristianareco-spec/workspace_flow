@@ -11,7 +11,7 @@ const igual = (a, b, nome) => certo(JSON.stringify(a) === JSON.stringify(b), nom
 const vira = () => new Promise((r) => setTimeout(r, 0));
 
 const sistema = (...telas) => ({ modo: 'sistema', pecas: telas.map((t) => ({ id: `tela:${t}`, tipo: 'tela', nome: t })), fios: [], lacunas: [] });
-const leitura = (s, desde) => ({ sistema: s, arquivos: 3, cortado: false, ms: 10, quando: Date.now(), git: null, mudou: desde ? { desde, arquivos: 0, antigas: [], fios: { entrou: [], saiu: [] }, pecas: { entrou: [], saiu: [], mudou: [] } } : null });
+const leitura = (s, desde) => ({ sistema: s, arquivos: 3, cortado: false, ms: 10, quando: Date.now(), git: null, mudou: desde ? { desde, arquivos: 0, antigas: [], semDestino: [], fios: { entrou: [], saiu: [] }, pecas: { entrou: [], saiu: [], mudou: [] } } : null });
 function ponte() {
   const pedidos = [], paradas = []; let ouve;
   return {

@@ -12,7 +12,7 @@ import { fraseDoErro } from '../../data/voz';
 import { criarLeituras, type DaPasta, type Ponte } from '../pordentro/leituras';
 
 const proj = desktop?.proj;
-const IGUAL = { arquivos: 0, antigas: [], fios: { entrou: [], saiu: [] }, pecas: { entrou: [], saiu: [], mudou: [] } };
+const IGUAL = { arquivos: 0, antigas: [], semDestino: [], fios: { entrou: [], saiu: [] }, pecas: { entrou: [], saiu: [], mudou: [] } };
 const exemplo: Ponte = {
   sistema: async (pasta, antes) => {
     const tudo = (await import('../../data/porDentroExemplo.json')).default as unknown as Record<string, Omit<Leitura, 'ms' | 'quando'>>, l = tudo[pasta.replace(/^frota:/, '')] ?? tudo.projeto;

@@ -290,12 +290,13 @@ Modo dev, por dentro de um projeto (decidido pelo dono em 23/12: uma tela só, a
 - O mapa se refaz sozinho quando o código muda, com o de antes na tela até o novo chegar, e só com alguém olhando. No modo leve, só avisa.
 - O leitor só lê: nunca roda o projeto nem abre o `.env`. Da cópia de um agente a tela só conhece o nome (`frota:<id>`), nunca o caminho.
 - O cartão "O que mudou" da tarefa conta o que mudou no funcionamento, antes de juntar.
-- Provado no app de verdade, com um agente de mentira, num projeto comum e numa pasta de dentro de um repositório maior: do arquivo salvo ao mapa novo, de 1,5 a 2,5 segundos.
+- Uma API que sai, ou muda de endereço, com uma tela ainda chamando é o primeiro aviso: "Checkout ainda chama POST /api/pedidos, que não achei mais.", com a linha da chamada. O trama nunca diz que a tela parou de chamar quando quem saiu foi a API. Vale também para um link que ficou sem tela, um canal do Electron, uma tarefa com hora marcada e uma tabela que ficou sem definição.
+- Provado no app de verdade, com um agente de mentira, num projeto comum e numa pasta de dentro de um repositório maior: do arquivo salvo ao mapa novo, de 1,5 a 2,5 segundos. Provado também num Windows de verdade, sem agente: 1,6 segundo.
 
 No modo leve, o quadro voltou a andar junto com o mouse. Desde a 0.40 ele ficava 80 ms atrás.
 
 Falta medir:
-- O mapa se refazendo num Windows de verdade (aqui o aviso do disco do Windows foi só simulado).
+- Os agentes da Frota trabalhando num Windows de verdade (o mapa e o aviso do disco já rodam lá, em "Testes no Windows", no GitHub).
 - Um mutirão com IA de verdade (os testes usam IA simulada) e a memória no Windows com 2 e 3 novelos pela assinatura.
 - O gasto real de um trabalho de novelo, em tokens, com a assinatura ou a chave do dono (aqui a medida foi em letras).
 - A tela Novelos com 12 personagens num computador com placa de vídeo (aqui só há desenho por software).

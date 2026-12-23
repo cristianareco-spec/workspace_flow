@@ -109,6 +109,60 @@ igual(P.resumoDaMudanca(d.ix, d.m), '5 arquivos mudaram. No funcionamento: entro
 const so1 = muda(LOJA, { ...LOJA, 'app/page.tsx': `// oi\n${LOJA['app/page.tsx']}` }, 1);
 igual([P.resumoDaMudanca(so1.ix, so1.m), P.resumoDaMudanca(so1.ix, { ...so1.m, arquivos: 0 })], ['1 arquivo mudou, e o funcionamento continua igual.', 'Nada mudou desde então.'], 'mexeu no arquivo, não no funcionamento');
 
+/* ---------- a chamada que ficou sem destino: a frase não pode dizer que a tela parou de chamar ---------- */
+{
+  const frases = (x) => P.novidades(x.ix, x.m).map((v) => `${v.k}${v.tom ? `/${v.tom}` : ''} ${P.semFichas(v.texto)}`), sem = (o, ...l) => Object.fromEntries(Object.entries(o).filter(([k]) => !l.includes(k)));
+  const rota = LOJA['app/api/pedidos/route.ts'], soGet = { ...LOJA, 'app/api/pedidos/route.ts': rota.split('\n').slice(0, 4).join('\n') };
+  const q = muda(LOJA, soGet, 1), qn = P.novidades(q.ix, q.m);
+  igual(frases(q)[0], 'mudou/risco Pedidos ainda chama POST /api/pedidos, que não achei mais.', 'a API saiu e a tela continua chamando: é o primeiro aviso');
+  certo(!frases(q).some((t) => /Pedidos não chama mais/.test(t)), 'e nunca diz que a tela parou de chamar', frases(q));
+  igual([qn[0].prova.arquivo, qn[0].prova.linha, qn[0].ids], ['app/pedidos/page.tsx', 5, [id('/pedidos')]], 'com o lugar da chamada, para abrir e consertar');
+  const saiu = qn.find((v) => v.id === 'api:POST /api/pedidos');
+  igual([P.semFichas(saiu.texto), saiu.junto.map(P.semFichas), saiu.texto.filter((t) => typeof t !== 'string').map((t) => t.fora)], ['Saiu POST /api/pedidos.', [], [true]], 'quem ainda chama não aparece como quem chamava; e a peça que saiu não é um lugar para onde ir');
+  igual(P.resumoDaMudanca(q.ix, q.m), '1 arquivo mudou. No funcionamento: saíram 1 API e 1 serviço de fora; 1 chamada ficou sem destino.', 'o resumo conta a chamada, e não uma ligação que saiu');
+  igual(P.mudancaEmTexto(q.ix, q.m).split('\n')[1], '- Pedidos ainda chama POST /api/pedidos, que não achei mais. (app/pedidos/page.tsx:5)', 'o texto para copiar também');
+
+  const junto = muda(LOJA, { ...soGet, 'app/pedidos/page.tsx': LOJA['app/pedidos/page.tsx'].replace(/  const salvar = .*\n/, '').replace(' onClick={salvar}', '') }, 2), js = P.novidades(junto.ix, junto.m).find((v) => v.id === 'api:POST /api/pedidos');
+  igual([js.junto.map(P.semFichas), frases(junto).filter((t) => /risco|ainda|não chama mais/.test(t))], [['Quem chamava: Pedidos.'], []], 'saíram juntas: diz quem chamava, uma vez só');
+
+  const novo = muda(LOJA, { ...LOJA, 'app/pedidos/page.tsx': LOJA['app/pedidos/page.tsx'].replace('<main>', "<main><button onClick={() => fetch('/api/frete')}>Frete</button>") }, 1);
+  igual([frases(novo), P.resumoDaMudanca(novo.ix, novo.m)], [['mudou/atencao Pedidos agora chama GET /api/frete, que não achei neste projeto.'], '1 arquivo mudou. No funcionamento: 1 chamada ficou sem destino.'], 'chamada nova para o que não existe: avisa, sem alarme, e não diz que continua igual');
+  const un = P.uniao(novo.ix, novo.m); igual([[...un.so], [...un.pecas]], [[id('/pedidos')], [[id('/pedidos'), 'conferir']]], 'e a tela aparece no mapa do que mudou');
+
+  // Um link de menu para uma tela que saiu está em várias telas: uma frase só.
+  const menu = { ...LOJA, 'app/layout.tsx': "import Link from 'next/link';\nexport default function L({ children }) { return <div>{children}</div>; }" };
+  for (const t of ['a', 'b', 'c', 'd', 'e']) menu[`app/${t}/page.tsx`] = `import Link from 'next/link';\nexport default function T() { return <Link href="/clientes">Clientes</Link>; }`;
+  const mm = muda(menu, sem(menu, 'app/clientes/page.tsx'), 1), risco = P.novidades(mm.ix, mm.m).filter((v) => v.tom === 'risco');
+  igual([risco.map((v) => P.semFichas(v.texto)), risco[0].ids.length], [['A, B, C e mais 2 ainda abrem Clientes, que não achei mais.'], 5], 'várias telas com o mesmo problema: uma frase');
+  igual(P.uniao(q.ix, q.m).pecas.get(id('/pedidos')), 'conferir', 'no mapa, a tela que ficou sem destino pede para conferir');
+
+  // O mesmo link num componente que três telas usam é uma chamada só, num lugar só.
+  const comum = { ...LOJA, 'components/Menu.tsx': "import Link from 'next/link';\nexport const Menu = () => <Link href=\"/clientes\">Clientes</Link>;" };
+  for (const t of ['a', 'b', 'c']) comum[`app/${t}/page.tsx`] = "import { Menu } from '@/components/Menu';\nexport default function T() { return <Menu />; }";
+  const cm = muda(comum, sem(comum, 'app/clientes/page.tsx'), 1);
+  igual([P.novidades(cm.ix, cm.m).filter((v) => v.tom === 'risco').map((v) => P.semFichas(v.texto)), /(\d+) chamadas? fic\w+ sem destino/.exec(P.resumoDaMudanca(cm.ix, cm.m))?.[0]], [['A, B e C ainda abrem Clientes, que não achei mais.'], '1 chamada ficou sem destino'], 'um componente usado em três telas: uma chamada, e as três telas na frase');
+
+  // A tabela que o código usa e ninguém cria.
+  const semSql = muda(LOJA, { ...LOJA, 'supabase/migrations/1.sql': LOJA['supabase/migrations/1.sql'].replace('create table itens (id uuid);\n', '') }, 1), sq = P.novidades(semSql.ix, semSql.m);
+  igual([sq.map((v) => `${v.tom} ${P.semFichas(v.texto)}`), sq[0].junto.map(P.semFichas)], [['risco Não achei mais a definição da tabela itens.'], ['Quem ainda usa: DELETE /api/limpar e POST /api/pedidos.']], 'a definição da tabela saiu, e o código continua usando');
+  const volta = muda({ ...LOJA, 'supabase/migrations/1.sql': LOJA['supabase/migrations/1.sql'].replace('create table itens (id uuid);\n', '') }, LOJA, 1);
+  igual(frases(volta), ['mudou A tabela itens agora está definida neste projeto.'], 'e o contrário');
+  const usa = muda(LOJA, { ...LOJA, 'app/api/cupom/route.ts': "import { db } from '@/lib/db';\nexport async function GET() { return Response.json(await db.from('cupons').select()); }" }, 1);
+  igual(frases(usa), ['mudou/atencao Entrou a tabela cupons, que não achei definida neste projeto.', 'entrou Entrou GET /api/cupom.'].map((t) => t.replace('mudou/atencao Entrou', 'entrou/atencao Entrou')), 'tabela nova no código que ninguém cria');
+  const semBanco = sem(LOJA, 'supabase/migrations/1.sql'), livre = muda(semBanco, { ...semBanco, 'app/api/cupom/route.ts': "import { db } from '@/lib/db';\nexport async function GET() { return Response.json(await db.from('cupons').select()); }" }, 1);
+  igual(frases(livre), ['entrou Entrou GET /api/cupom.', 'entrou Entrou a tabela cupons.'], 'projeto que não guarda a definição de nenhuma tabela: não avisa');
+
+  certo([q, junto, novo, mm, semSql, usa].flatMap(frases).every((t) => /\.$/.test(t) && !/!|quebr|erro|perigo/i.test(t)), 'frases com ponto final e sem alarme');
+}
+
+/* ---------- a chamada sem destino na ficha e no texto ---------- */
+{
+  igual(P.semDestinoDe(ix, id('/pedidos')).map((x) => [x.endereco, x.gatilhos.map(P.dizGatilho), x.prova.arquivo, x.prova.linha]), [['GET /api/sumiu', ['Ao clicar em “Exportar”'], 'app/pedidos/page.tsx', 6]], 'a ficha da tela sabe o que ela chama e não existe');
+  igual(P.semDestinoDe(ix, id('/clientes')), [], 'e a das outras não');
+  igual(do_('sem-destino').itens[0].peca, id('/pedidos'), 'no painel, o aviso leva até a tela que chama');
+  certo(P.emTexto(ix, id('/pedidos')).includes('- Ao clicar em “Exportar”: chama GET /api/sumiu, que não achei neste projeto (app/pedidos/page.tsx:6)'), 'e o texto para copiar conta', P.emTexto(ix, id('/pedidos')));
+}
+
 /* ---------- busca e texto ---------- */
 igual([P.procurar(ix, 'pedidos')[0].nome, P.procurar(ix, 'PÉDIDOS').length > 2, P.procurar(ix, 'nome').map((p) => p.nome), P.procurar(ix, '  ')], ['Pedidos', true, ['clientes'], []], 'busca sem acento, por endereço e por coluna da tabela');
 const t = P.emTexto(ix, id('/pedidos'));

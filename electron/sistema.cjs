@@ -18,7 +18,7 @@ const { entradas, horario } = require('./sistema/entradas.cjs');
 const { gatilhos, junta, MAX_GATILHOS } = require('./sistema/gatilho.cjs');
 
 const ORDEM = ['tela', 'moldura', 'acao', 'api', 'tarefa', 'rotina', 'tabela', 'armazem', 'externo', 'modulo'];
-const MAX_ARQUIVO = 400 * 1024, MAX_PROVAS = 6, MAX_PASSOS = 6000, MAX_FUNDO = 16;
+const MAX_ARQUIVO = 400 * 1024, MAX_PROVAS = 6, MAX_PASSOS = 6000, MAX_FUNDO = 16, MAX_QUEM = 400;
 /** Serviços com nome próprio; os outros aparecem pelo endereço. */
 const NOMES = { stripe: 'Stripe', resend: 'Resend', openai: 'OpenAI', anthropic: 'Anthropic (Claude)', gemini: 'Google Gemini', groq: 'Groq', mistral: 'Mistral', slack: 'Slack', twilio: 'Twilio', sendgrid: 'SendGrid', 'e-mail': 'Envio de e-mail', mercadopago: 'Mercado Pago', paypal: 'PayPal', pagar: 'Pagar.me', asaas: 'Asaas', viacep: 'ViaCEP', notion: 'Notion', github: 'GitHub', linear: 'Linear', google: 'Google', discord: 'Discord', telegram: 'Telegram', whatsapp: 'WhatsApp', 'supabase auth': 'Login do Supabase', 'firebase auth': 'Login do Firebase', supabase: 'Supabase', posthog: 'PostHog', aws: 'AWS', brasilapi: 'BrasilAPI', hubspot: 'HubSpot', facebook: 'Meta (Facebook)', algolia: 'Algolia', n8n: 'n8n', 'google ads': 'Google Ads', 'google maps': 'Google Maps', 'google storage': 'Google Storage', 'google sheets': 'Google Planilhas', gmail: 'Gmail', firebase: 'Firebase', awesomeapi: 'AwesomeAPI (cotações)', clickup: 'ClickUp', pipedrive: 'Pipedrive', openstreetmap: 'OpenStreetMap', vercel: 'Vercel', cloudflare: 'Cloudflare', instagram: 'Instagram', linkedin: 'LinkedIn', microsoftonline: 'Login da Microsoft', elevenlabs: 'ElevenLabs', sentry: 'Sentry', expo: 'Expo' };
 const DOIS = /\.(?:com|net|org|gov|edu|co|ind|art|app|dev|blog|tec|log)\.[a-z]{2}$/i;
@@ -75,7 +75,14 @@ function* montar(S) {
     }
     return f;
   };
-  const lacuna = (tipo, pr, mais) => { const k = `${tipo}|${pr.arquivo}|${pr.linha}`; if (!lacunas.has(k)) lacunas.set(k, { tipo, arquivo: pr.arquivo, linha: pr.linha, trecho: pr.trecho, ...mais }); };
+  const lacuna = (tipo, pr, mais) => { const k = `${tipo}|${pr.arquivo}|${pr.linha}|${mais?.endereco ?? ''}`; let l = lacunas.get(k); if (!l) lacunas.set(k, l = { tipo, arquivo: pr.arquivo, linha: pr.linha, trecho: pr.trecho, ...mais }); return l; };
+  /** Uma chamada para um endereço que não existe aqui: fica guardado quem chama e em que momento. */
+  const semDestino = (e, pr, mais, caminho) => {
+    const l = lacuna('sem-destino', pr, mais), quem = l.quem ??= [];
+    let q = quem.find((x) => x.id === e.id);
+    if (!q) { if (quem.length >= MAX_QUEM) return; quem.push(q = { id: e.id }); }
+    if (caminho && (q.gatilhos?.length ?? 0) < MAX_GATILHOS) { const g = gatilhos(caminho); if (g) junta(q.gatilhos ??= [], g); }
+  };
   for (const e of S.entradas.values()) if (e.tipo !== 'moldura') poe(e);
   for (const t of S.tabelas.values()) if (t.arquivo) poe(t);
   const telas = [...S.entradas.values()].filter((e) => e.tipo === 'tela').map((e) => ({ id: e.id, partes: pedacos(rotaNormal(e.rota)) }));
@@ -88,19 +95,20 @@ function* montar(S) {
   const usa = (e, u, no) => {
     const { d } = no, arq = d.arq, via = ate(no), pr = provaDe(via, d, u.em);
     const naTela = e.tipo === 'tela' || e.tipo === 'moldura', caminho = naTela ? [...via, { d, em: u.em }] : undefined, liga = (tipo, para, selo = 'certo') => fio(e.id, tipo, para, pr, no.duvida ? 'suposicao' : selo, caminho);
+    const falta = (mais) => semDestino(e, pr, mais, caminho);
     if (u.t === 'fio') { const p = u.nasce(); poe(p); liga(u.tipo, p.id, u.selo); return; }
     if (u.t === 'lacuna') { lacuna(u.tipo, pr); return; }
     if (u.t === 'fora') { const p = poe(deFora(u.servico)); if (u.env?.length) p.env = [...new Set([...(p.env ?? []), ...u.env])]; liga('usa', p.id); return; }
     if (u.t === 'avisa') { const p = poe(deFora(u.servico)); if (u.env?.length) p.env = [...new Set([...(p.env ?? []), ...u.env])]; fio(p.id, 'avisa', e.id, pr, 'certo'); return; }
-    if (u.t === 'canal') { const id = `api:${u.nome}`; if (pecas.has(id)) liga('chama', id); else lacuna('sem-destino', pr, { endereco: u.nome }); return; }
-    if (u.t === 'procedimento') { const id = S.trpc.get(u.nome); if (id) liga('chama', id); else lacuna('sem-destino', pr, { endereco: u.nome }); return; }
-    if (u.t === 'funcao') { const id = `api:${u.nome}`; if (funcoes.includes(id)) liga('chama', id); else lacuna('sem-destino', pr, { endereco: u.nome }); return; }
+    if (u.t === 'canal') { const id = `api:${u.nome}`; if (pecas.has(id)) liga('chama', id); else falta({ endereco: u.nome }); return; }
+    if (u.t === 'procedimento') { const id = S.trpc.get(u.nome); if (id) liga('chama', id); else falta({ endereco: u.nome }); return; }
+    if (u.t === 'funcao') { const id = `api:${u.nome}`; if (funcoes.includes(id)) liga('chama', id); else falta({ endereco: u.nome }); return; }
     const x = endereco(u.m);
     if (u.t === 'link') {
       if (x.nada || x.externo || x.fora || x.param || !telas.length || /\.[a-z0-9]{2,5}$/i.test(x.caminho)) return;
       const c = casaRota(telas, x.caminho, undefined, false);
       if (c.alvos && c.alvos[0] !== e.id) liga('abre', c.alvos[0], c.selo);
-      else if (c.falta && !x.base && !/\*/.test(x.caminho) && u.m.length === 1 && x.caminho !== '/' && !casaRota(S.rotasApi, x.caminho, undefined, false).alvos) lacuna('sem-destino', pr, { endereco: x.caminho, tela: true });
+      else if (c.falta && !x.base && !/\*/.test(x.caminho) && u.m.length === 1 && x.caminho !== '/' && !casaRota(S.rotasApi, x.caminho, undefined, false).alvos) falta({ endereco: x.caminho, tela: true });
       return;
     }
     if (x.param || x.fora) return;
@@ -118,7 +126,7 @@ function* montar(S) {
     const c = casaRota(S.rotasApi, x.caminho, u.metodo, x.base);
     if (c.alvos) for (const id of c.alvos) liga('chama', id, c.selo);
     else if (x.caminho === '/' && x.base) lacuna('endereco', pr);
-    else if (!/\.(?:json|txt|md|csv|svg|png|jpe?g|webp|wasm|xml|html|mp4|pdf)$/i.test(x.caminho)) lacuna('sem-destino', pr, { endereco: `${u.metodo ? `${u.metodo} ` : ''}${x.caminho}`, ...(c.falta === 'metodo' ? { metodo: true } : {}), ...(x.base ? { base: true } : {}) });
+    else if (!/\.(?:json|txt|md|csv|svg|png|jpe?g|webp|wasm|xml|html|mp4|pdf)$/i.test(x.caminho)) falta({ endereco: `${u.metodo ? `${u.metodo} ` : ''}${x.caminho}`, ...(c.falta === 'metodo' ? { metodo: true } : {}), ...(x.base ? { base: true } : {}) });
   };
 
   /** Anda por tudo o que a entrada alcança, guardando o caminho de volta. */
@@ -153,8 +161,10 @@ function* montar(S) {
   const resto = [...S.entradas.values()];
   for (let i = 0; i < resto.length; i++) {
     const e = resto[i];
-    if (e.tipo === 'moldura') { const antes = fios.size; yield* caminha(e); if (fios.size > antes && [...fios.values()].some((f) => f.de === e.id)) poe(e); } else yield* caminha(e);
-    if (e.chama) { const c = casaRota(S.rotasApi, e.chama.caminho, 'GET', false), pr = prova(e.chama.arq, e.chama.em); if (c.alvos) fio(e.id, 'chama', c.alvos[0], pr, c.selo); else lacuna('sem-destino', pr, { endereco: e.chama.caminho }); }
+    yield* caminha(e);
+    // O que está em volta das telas só aparece quando chama ou guarda alguma coisa, mesmo que o destino não exista.
+    if (e.tipo === 'moldura' && ([...fios.values()].some((f) => f.de === e.id) || [...lacunas.values()].some((l) => l.quem?.some((q) => q.id === e.id)))) poe(e);
+    if (e.chama) { const c = casaRota(S.rotasApi, e.chama.caminho, 'GET', false), pr = prova(e.chama.arq, e.chama.em); if (c.alvos) fio(e.id, 'chama', c.alvos[0], pr, c.selo); else semDestino(e, pr, { endereco: e.chama.caminho }); }
     yield { feito: i + 1, total: resto.length };
   }
   noBanco(S, pecas, poe, fio);
@@ -221,11 +231,34 @@ function comparar(antes, depois) {
     const a = era.get(p.id), m = {};
     if (!a) return [];
     for (const c of ['guarda', 'rls']) if (!!a[c] !== !!p[c]) m[c] = p[c] ? 'entrou' : 'saiu';
+    // Tabela e função do banco aparecem também só pelo uso: o arquivo é de onde elas são criadas.
+    if (!!a.arquivo !== !!p.arquivo) m.definicao = p.arquivo ? 'entrou' : 'saiu';
     const n = (x) => (x.campos ?? []).map((c) => c.nome), x = new Set(n(a)), y = new Set(n(p)), campos = { entrou: n(p).filter((c) => !x.has(c)), saiu: n(a).filter((c) => !y.has(c)) };
     if (x.size && y.size && (campos.entrou.length || campos.saiu.length)) m.campos = campos;
     return Object.keys(m).length ? [{ id: p.id, ...m }] : [];
   });
-  return { pecas: { entrou: dif(depois.pecas, antes.pecas, eu).map(eu), saiu: dif(antes.pecas, depois.pecas, eu).map(eu), mudou }, fios: { entrou: dif(depois.fios, antes.fios, k), saiu: dif(antes.fios, depois.fios, k) } };
+  const sairam = dif(antes.pecas, depois.pecas, eu), fios = { entrou: dif(depois.fios, antes.fios, k), saiu: dif(antes.fios, depois.fios, k) };
+  return { pecas: { entrou: dif(depois.pecas, antes.pecas, eu).map(eu), saiu: sairam.map(eu), mudou }, fios, semDestino: ficaramSemDestino(antes, depois, sairam, fios.saiu) };
+}
+/**
+ * As chamadas que perderam o destino, ou que nasceram sem ele. A ligação some do mapa nos dois casos em que a API sai: quando a
+ * tela parou de chamar e quando ela continua chamando. Só o segundo está aqui, e é o que quebra o sistema de quem usa.
+ */
+function ficaramSemDestino(antes, depois, sairam, perdidos) {
+  const era = new Set(perdidos.map((f) => `${f.de}|${f.para}`)), ja = new Set(antes.lacunas.flatMap((l) => (l.quem ?? []).map((q) => `${q.id}|${l.endereco}`))), saiu = new Set(sairam.map((p) => p.id)), out = new Map();
+  const rotas = sairam.filter((p) => p.rota).map((p) => ({ id: p.id, tela: p.tipo === 'tela', metodo: /^api:([A-Z]+) \//.exec(p.id)?.[1], partes: pedacos(rotaNormal(p.rota)) }));
+  for (const l of depois.lacunas) {
+    if (l.tipo !== 'sem-destino') continue;
+    const [, metodo, caminho] = /^(?:([A-Z]+) )?(\/.*)$/.exec(l.endereco) ?? [], nome = `api:${l.endereco}`;
+    const alvos = saiu.has(nome) ? [nome] : (caminho && casaRota(rotas.filter((r) => r.tela === !!l.tela), caminho, metodo, l.base).alvos) || [];
+    for (const q of l.quem) {
+      const tinha = alvos.find((id) => era.has(`${q.id}|${id}`)), para = tinha ?? (l.base ? undefined : alvos[0]), chave = `${q.id}|${l.endereco}`;
+      // Sem destino antes e agora não é novidade; e o que tem o começo do endereço de fora pode ser outro sistema.
+      if (out.has(chave) || (!para && (l.base || ja.has(chave)))) continue;
+      out.set(chave, { de: q.id, ...(para ? { para } : {}), ...(tinha ? {} : { nova: true }), endereco: l.endereco, ...(l.tela ? { tela: true } : {}), prova: { arquivo: l.arquivo, linha: l.linha, trecho: l.trecho }, ...(q.gatilhos ? { gatilhos: q.gatilhos } : {}) });
+    }
+  }
+  return [...out.values()];
 }
 
 module.exports = { analisar, analisarAosPoucos, comparar, mascara, rotaNormal };

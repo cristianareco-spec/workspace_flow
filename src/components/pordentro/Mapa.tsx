@@ -4,17 +4,16 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../ui';
-import { TIPO, caminho, rotulo, verboDoTraco, type Fio, type Foco, type Indice, type Linha, type Mapa as TMapa, type Traco } from '../../data/porDentro';
+import { TIPO, caminho, rotulo, verboDoTraco, type Fio, type Foco, type Indice, type Linha, type Mapa as TMapa, type Marca, type Traco } from '../../data/porDentro';
 import type { NaPeca } from '../../data/frotaPorDentro';
 import { useModoLeve } from '../../data/modoLeve';
 import { MotorLogo } from '../NoveloUI';
 import { desenha, dobra, meio, planta, rolagemEm, rolagemPara, trajeto, type Desenho, type Planta, type Rota } from './planta';
 
-export type Marca = 'entrou' | 'saiu' | 'mudou';
 export type PassoNoMapa = { fio: Fio; cena?: string; /** Muda a cada passo, para o fio se desenhar de novo. */ n: number };
 type Props = {
   ix: Indice; m: TMapa; foco?: Foco; passo?: PassoNoMapa; passados?: Fio[];
-  marcaDaPeca?: (id: string) => Marca | undefined; marcaDoFio?: (t: Traco) => 'entrou' | 'saiu' | undefined;
+  marcaDaPeca?: (id: string) => Marca | undefined; marcaDoFio?: (t: Traco) => 'entrou' | 'saiu' | undefined; /** O que a ligação faz, em palavras. Quem compara o antes e o depois diz também no passado. */ verbo?: (t: Traco) => string;
   /** Os agentes que estão mexendo em cada peça. */ quem?: ReadonlyMap<string, NaPeca[]>;
   /** Uma linha acesa por fora (a ficha aponta para ela). */ aceso?: string;
   /** A ligação aberta na ficha. */ aberta?: string; /** Tocar num nó mostra a prova daquela ligação. */ aoTocarNo?: (t: Traco) => void;
@@ -51,7 +50,7 @@ const mede = (texto: string, mono: boolean, leve?: boolean) => {
   return regua.measureText(texto).width + 2;
 };
 
-export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, quem, aceso, aberta, aoTocarNo, aoTocar, aoVoltar, zoom, aoZoom }: Props) {
+export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, verbo = verboDoTraco, quem, aceso, aberta, aoTocarNo, aoTocar, aoVoltar, zoom, aoZoom }: Props) {
   const rola = useRef<HTMLDivElement>(null), base = useRef<SVGGElement>(null), luz = useRef<SVGGElement>(null), novo = useRef<SVGGElement>(null), velho = useRef<SVGGElement>(null), vai = useRef<SVGPathElement>(null), chega = useRef<SVGCircleElement>(null);
   const els = useRef(new Map<string, HTMLElement>()), vivo = useRef<{ pl?: Planta; s: number; antes: Map<string, number>; e: number; t0: number; raf: number; ancora?: { id: string; y: number }; guardada: number; eraFoco: boolean }>({ s: 0, antes: new Map(), e: 1, t0: 0, raf: 0, guardada: 0, eraFoco: false });
   const [tam, setTam] = useState<{ w: number; h: number } | null>(null), [letra, setLetra] = useState(0), [quente, setQuente] = useState<string | null>(null), [no, setNo] = useState<{ r: Rota; x: number; y: number } | null>(null), leve = useModoLeve((s) => s.leve);
@@ -215,7 +214,7 @@ export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, qu
               {linhas.map((p) => <LinhaDoMapa key={p.l.id} l={p.l} estilo={{ left: pl.colunas[p.col].x, width: pl.colunas[p.col].w, height: p.h }} duas={p.nome} seco={p.seco} estado={linhasAcesas ? (linhasAcesas.has(p.l.id) ? 'aceso' : p.l.k === 'titulo' ? '' : 'apagado') : ''} foco={foco?.id === p.l.id} marca={marcaDaPeca?.(p.l.id)} quem={naLinha(p.l, quem)}
                 guarda={(el) => { if (el) els.current.set(p.l.id, el); else els.current.delete(p.l.id); }} aoTocar={toca} aoPassar={setQuente} />)}
             </div>
-            {no && <DicaDoNo ix={ix} t={no.r.t} x={no.x} y={no.y} larg={pl.larg} alt={pl.alt} nome={(id) => pl.postos.get(id)?.l.nome ?? ''} />}
+            {no && <DicaDoNo ix={ix} t={no.r.t} x={no.x} y={no.y} larg={pl.larg} alt={pl.alt} nome={(id) => pl.postos.get(id)?.l.nome ?? ''} verbo={verbo} />}
           </div>
         </div>
       </div>}
@@ -235,9 +234,9 @@ export function Mapa({ ix, m, foco, passo, passados, marcaDaPeca, marcaDoFio, qu
 }
 
 /** O que este nó liga, em uma linha, e onde está a prova. */
-function DicaDoNo({ ix, t, x, y, larg, alt, nome }: { ix: Indice; t: Traco; x: number; y: number; larg: number; alt: number; nome: (id: string) => string }) {
+function DicaDoNo({ ix, t, x, y, larg, alt, nome, verbo }: { ix: Indice; t: Traco; x: number; y: number; larg: number; alt: number; nome: (id: string) => string; verbo: (t: Traco) => string }) {
   const f = t.fios[0], um = t.fios.length === 1, p = f.provas[0], direita = x > larg * 0.55, de = um ? ix.peca.get(f.de)?.nome : nome(t.de), para = um ? ix.peca.get(f.para)?.nome : nome(t.para);
-  return <div className="pd-dica" style={{ top: y > alt - 60 ? y - 54 : y + 12, ...(direita ? { right: larg - x - 6 } : { left: x - 6 }) }}><p><b>{de}</b> {verboDoTraco(t)} <b>{para}</b></p><small>{um ? (p ? `${p.arquivo.split('/').pop()}:${p.linha}` : '') : `${t.fios.length} ligações`}</small></div>;
+  return <div className="pd-dica" style={{ top: y > alt - 60 ? y - 54 : y + 12, ...(direita ? { right: larg - x - 6 } : { left: x - 6 }) }}><p><b>{de}</b> {verbo(t)} <b>{para}</b></p><small>{um ? (p ? `${p.arquivo.split('/').pop()}:${p.linha}` : '') : `${t.fios.length} ligações`}</small></div>;
 }
 
 /** O nome vai para duas linhas antes de ser cortado (planta.ts). O fim do endereço diz mais que o começo: o corte, se houver, é no meio. */
@@ -246,7 +245,7 @@ function Nome({ nome, duas }: { nome: string; duas?: [string, string] }) {
   const i = nome.lastIndexOf('/');
   return i > 0 ? <span className="pd-nome"><span>{nome.slice(0, i)}</span><b>{nome.slice(i)}</b></span> : <span className="pd-nome"><span>{nome}</span></span>;
 }
-const DIZ: Record<Marca, string> = { entrou: 'Entrou', saiu: 'Saiu', mudou: 'Mudou' };
+const DIZ: Record<Marca, string> = { entrou: 'Entrou', saiu: 'Saiu', mudou: 'Mudou', conferir: 'Conferir' };
 function LinhaDoMapa({ l, estilo, duas, seco, estado, foco, marca, quem, guarda, aoTocar, aoPassar }: { l: Linha; estilo: React.CSSProperties; duas?: [string, string]; seco?: boolean; estado: string; foco: boolean; marca?: Marca; quem: NaPeca[]; guarda: (el: HTMLElement | null) => void; aoTocar: (l: Linha) => void; aoPassar: (id: string | null) => void }) {
   if (l.k === 'titulo') return <div className="pd-tit" ref={guarda} style={estilo}><span>{l.nome}</span>{!!l.n && <em>{l.n}</em>}</div>;
   const r = l.peca ? rotulo(l.peca) : { nome: l.nome, mono: l.k === 'grupo', metodo: undefined }, p = l.peca;

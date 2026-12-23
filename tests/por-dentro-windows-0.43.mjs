@@ -41,12 +41,14 @@ try {
   await ir({ dentro: `p:${proj}`, ver: 'mapa' }); await ate(() => tem(/\/api\/entrega/), 'gravado por cima, com troca de nome, também aparece');
 
   /* ---------- o que mudou, e um commit que não mexe em arquivo nenhum ---------- */
-  await page.getByRole('tab', { name: /^O que mudou/ }).click(); await ate(async () => /\/api\/entrega/.test(await ficha.innerText()), 'o que mudou desde o último commit'); await foto('3-mudou');
+  await page.getByRole('tab', { name: /^O que mudou/ }).click(); await ate(async () => /\/api\/entrega/.test(await ficha.innerText()), 'o que mudou desde o último commit'); const lido = async () => (await ficha.innerText()).replace(/\s+/g, ' ');
+  ok(/Checkout \(detalhe\) agora chama GET \/api\/frete, que não achei neste projeto\./.test(await lido()), 'a API trocou de nome e a tela não: o trama avisa'); igual(await linha('Checkout').locator('u').innerText(), 'Conferir', 'e o mapa pede para conferir a tela'); await foto('3-mudou');
   const desde = () => page.getByLabel('Comparar desde').evaluate((s) => s.selectedOptions[0]?.text ?? ''); ok(/o último commit/.test(await desde()), 'compara com o último commit');
   git('add', '-A'); git('commit', '-qm', 'Preço da entrega'); await ate(async () => /A loja/.test(await desde()), 'o commit novo é percebido sozinho: agora compara com o de antes dele'); await ate(async () => /\/api\/entrega/.test(await ficha.innerText()), 'e continua contando o que entrou'); await foto('4-commit');
+  troca('server/rotas/pedidos.ts', ["pedidos.post('/',", "pedidos.post('/fechar',"]); await ate(async () => /Checkout \(detalhe\) ainda chama POST \/api\/pedidos, que não achei mais\./.test(await lido()), 'uma API que já existia muda de endereço: a tela que ficou chamando é o primeiro aviso'); ok(!/não chama mais/.test(await lido()), 'e o trama não diz que ela parou de chamar'); await foto('5-sem-destino');
 
   /* ---------- a prova abre o arquivo, e a pasta fica livre depois ---------- */
-  await ir({ dentro: `p:${proj}`, ver: 'mapa', foco: 'tela:/checkout/:id' }); await ficha.locator('.pd-lugar').first().click(); const jan = page.locator('.jn'); await jan.locator('.cm-content', { hasText: 'chama(' }).waitFor(); ok(true, 'a prova abre o arquivo dela'); await foto('5-prova'); await jan.getByRole('button', { name: 'Fechar janela' }).click(); await jan.waitFor({ state: 'detached' });
+  await ir({ dentro: `p:${proj}`, ver: 'mapa', foco: 'tela:/checkout/:id' }); await ficha.locator('.pd-lugar').first().click(); const jan = page.locator('.jn'); await jan.locator('.cm-content', { hasText: 'chama(' }).waitFor(); ok(true, 'a prova abre o arquivo dela'); await foto('6-prova'); await jan.getByRole('button', { name: 'Fechar janela' }).click(); await jan.waitFor({ state: 'detached' });
   await ir(); await page.locator('.pd').waitFor({ state: 'detached' }); await page.waitForTimeout(600);
   let livre = ''; try { fs.renameSync(proj, `${proj} 2`); fs.rmSync(`${proj} 2`, { recursive: true }); } catch (e) { livre = e.message; } igual(livre, '', 'fora da tela, o app larga a pasta: dá para renomear e apagar');
 } catch (e) { ok(false, String(e.message).split('\n').slice(0, 5).join(' | ')); if (fotos) await app.windows()[0]?.screenshot({ path: path.join(fotos, 'erro.png') }).catch(() => {}); }

@@ -3,7 +3,9 @@
 // Uso: npm run build && npx vite preview --port 4173 & node tests/por-dentro-tela-0.43.mjs [caso ...] [--fotos pasta]
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
-const exige = createRequire(import.meta.url), { chromium, espera, abrirTela } = exige('./apoio/ponte-tela.cjs'), LOJA = exige('../src/data/porDentroExemplo.json');
+import os from 'node:os';
+import path from 'node:path';
+const exige = createRequire(import.meta.url), { chromium, espera, abrirTela } = exige('./apoio/ponte-tela.cjs'), { montarLoja } = exige('./apoio/loja.cjs'), { ler: leDeVerdade } = exige('../electron/sistema/leitor.cjs'), LOJA = exige('../src/data/porDentroExemplo.json');
 let n = 0; const erros = [], ok = (c, m) => { n++; if (!c) erros.push(m); }, igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: veio ${JSON.stringify(a)?.slice(0, 260)}`);
 const pasta = process.argv.includes('--fotos') ? process.argv[process.argv.indexOf('--fotos') + 1] : ''; if (pasta) fs.mkdirSync(pasta, { recursive: true });
 const nav = await chromium.launch(), abrir = async (nome, o) => { const x = await abrirTela(nav, { reducedMotion: 'reduce', ...o }); return { ...x, foto: async (f) => { if (pasta) await x.p.screenshot({ path: `${pasta}/${nome}-${f}.png` }); }, fecha: async () => { erros.push(...x.erros.map((e) => `${nome}: ${e}`)); await x.fecha(); } }; };
@@ -16,7 +18,7 @@ const nomes = (p) => p.locator('.pd-mapa .pd-nome').evaluateAll((l) => l.map((x)
 const comLeitor = (F, cfg) => {
   const n = Date.now(), P = window.trama.proj, sai = (ms) => new Promise((r) => setTimeout(r, ms)); F.atraso = 60; F.mexeu = new Set(); F.andou = new Set(); F.vigia = true; F.dono = 'projeto';
   P.sistema = async (r, antes) => { F.reg('sistema', r, antes ?? null); for (const cb of F.andou) cb(r, { fase: 'lendo', feito: 12, total: 40 }); await Promise.race([sai(F.atraso), new Promise((r2) => { F.corta = r2; })]); if (F.parou) { F.parou = false; throw new Error('Leitura parada.'); } if (F.falha) throw new Error(F.falha);
-    const l = cfg.loja[r.startsWith('frota:') ? { a: 'ex1', b: 'ex3' }[r.slice(6)] : F.dono], igual = { arquivos: 0, antigas: [], fios: { entrou: [], saiu: [] }, pecas: { entrou: [], saiu: [], mudou: [] } };
+    const l = cfg.loja[r.startsWith('frota:') ? { a: 'ex1', b: 'ex3' }[r.slice(6)] : F.dono], igual = { arquivos: 0, antigas: [], semDestino: [], fios: { entrou: [], saiu: [] }, pecas: { entrou: [], saiu: [], mudou: [] } };
     return JSON.parse(JSON.stringify({ ...l, ms: 40, quando: Date.now(), git: { ramo: 'main', base: null, commits: [{ sha: 'c2', quando: n - 3600000, titulo: 'Segundo' }, { sha: 'c1', quando: n - 7200000, titulo: 'Primeiro' }] }, mudou: antes ? { ...(antes === 'origem' ? l.mudou : cfg.loja.ex3.mudou) ?? igual, desde: antes } : null })); };
   P.pararSistema = async (r) => { F.reg('pararSistema', r); F.parou = true; F.corta?.(); }; P.onSistema = (cb) => { F.andou.add(cb); return () => F.andou.delete(cb); };
   P.vigiar = async (r) => { F.reg('vigiar', r); await sai(10); return F.vigia; }; P.desvigiar = async (r) => { F.reg('desvigiar', r); }; P.onMexeu = (cb) => { F.mexeu.add(cb); return () => F.mexeu.delete(cb); };
@@ -106,6 +108,30 @@ const CASOS = {
     ok(/ajuste/i.test(await p.locator('.fr-comando').innerText()), 'a caixa pede um ajuste a este agente');
     await muda((F) => { Object.assign(F.lista[0], { juntada: { em: Date.now(), commit: 'x' }, viva: false, atividade: 'parado' }); }); await ate(async () => !(await onde(p)).lente, 'a tarefa entrou no projeto: a tela volta para o projeto'); await ate(() => p.locator('.tt-lente > button', { hasText: 'Código do projeto' }).isVisible(), 'e o alto diz isso');
     igual(await p.getByText('Não li').count(), 0, 'sem erro no caminho'); await fecha();
+  },
+
+  /** O agente tirou uma API que uma tela continua chamando, e pôs uma chamada para outra que não existe: é o primeiro aviso, em todo lugar. */
+  async destino() {
+    const topo = fs.mkdtempSync(path.join(os.tmpdir(), 'destino-')), base = montarLoja(topo), troca = (arq, de, para) => { const f = path.join(base, arq), s = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); if (!s.includes(de)) throw new Error(`a loja mudou: ${arq}`); fs.writeFileSync(f, s.replace(de, para)); };
+    troca('server/rotas/pedidos.ts', "pedidos.post('/', async (req, res) => {", "const fecharPedido = (async (req, res) => {"); troca('src/checkout/Checkout.tsx', '<h1>Fechar o pedido</h1>', "<h1>Fechar o pedido</h1>\n      <Botao onClick={() => chama('GET', '/api/frete')}>Calcular frete</Botao>");
+    const quebrada = await leDeVerdade(base, { antes: 'HEAD' }); fs.rmSync(topo, { recursive: true, force: true });
+    const { p, fecha, foto } = await ler('destino', { onde: '/frota?dentro=p:/p/loja&ver=mudou&lente=a', cfg: { loja: { ...LOJA, ex1: { ...quebrada, mudou: { ...quebrada.mudou, desde: 'origem' } } } } }), novas = ficha(p).locator('.pd-novas > li'); await novas.first().waitFor(); await foto('mudou');
+    const t = await novas.locator(':scope > div > p').allInnerTexts(); igual(t.slice(0, 2), ['Checkout (detalhe) ainda chama POST /api/pedidos, que não achei mais.', 'Checkout (detalhe) agora chama GET /api/frete, que não achei neste projeto.'], 'os dois avisos vêm primeiro');
+    ok(!t.some((x) => /Checkout.*não chama mais/.test(x)), `e nenhuma frase diz que a tela parou de chamar: ${t}`); igual([await novas.nth(0).locator(':scope > i').innerText(), await novas.nth(1).locator(':scope > i').innerText()], ['!', '!'], 'com o sinal de conferir'); ok(await novas.nth(0).locator('button.pd-lugar', { hasText: 'Checkout.tsx' }).isVisible(), 'e o lugar da chamada abre o arquivo');
+    ok(/2 chamadas ficaram sem destino/.test(await ficha(p).innerText()), 'o resumo conta as duas'); igual(await linha(p, 'Checkout').locator('u').innerText(), 'Conferir', 'no mapa, a tela pede para conferir');
+    // o que saiu é contado no passado: o lugar é de antes, e o nome não leva a lugar nenhum
+    const saiu = novas.filter({ hasText: 'Saiu POST /api/pedidos.' }); ok(/estava em pedidos\.ts:10/.test((await saiu.innerText()).replace(/\s+/g, ' ')), `o lugar é de antes: ${await saiu.innerText()}`); igual(await saiu.locator('button').count(), 0, 'e nada ali finge que abre');
+    // o nó da ligação: a chamada que continua no código
+    const nos = await p.locator('.pd-mapa .pd-velho').evaluate((g) => [...g.querySelectorAll('.vazado, .cheio, .ponto')].flatMap((c) => { const m = c.getScreenCTM(); return [...(c.getAttribute('d') ?? '').matchAll(/M\s*([\d.-]+)[ ,]([\d.-]+)/g)].map((x) => { const q = new DOMPoint(+x[1], +x[2]).matrixTransform(m); return [q.x, q.y]; }); })); let achou = '', vistos = '';
+    for (const [x, y] of nos) { await p.mouse.click(x + 2, y); await espera(80); achou = await ficha(p).innerText(); vistos += `${achou.replace(/\s+/g, ' ')} | `; if (/Chamada sem destino/.test(achou)) break; const v = ficha(p).getByRole('button', { name: 'Voltar' }); if (await v.count()) await v.click(); }
+    ok(/Checkout \(detalhe\) ainda chama POST \/api\/pedidos, que não achei mais\./.test(achou.replace(/\s+/g, ' ')) && /chama\('POST', '\/api\/pedidos'/.test(achou), `o nó mostra a linha que ainda chama: ${achou.slice(0, 200)}`); igual(await p.locator('.pd-dica p').innerText(), 'Checkout (detalhe) ainda chama POST /api/pedidos', 'e a dica do mouse diz o mesmo'); await foto('no');
+    ok(/POST \/api\/pedidos gravava em (?:Item|Pedido)/.test(vistos), `uma ligação que saiu é contada no passado: ${vistos.slice(0, 300)}`);
+    // na ficha da tela: o que ela chama e não existe, com o momento
+    await p.evaluate(() => { history.pushState({}, '', '/frota?dentro=p:/p/loja&ver=mapa&lente=a&foco=tela:/checkout/:id'); dispatchEvent(new PopStateEvent('popstate')); }); const sec = ficha(p).locator('.pd-sem'); await sec.waitFor(); const s = (await sec.innerText()).replace(/\s+/g, ' '); await sec.scrollIntoViewIfNeeded(); await foto('ficha');
+    ok(/Sem destino/.test(s) && /POST ?\/api\/pedidos/.test(s) && /GET ?\/api\/frete/.test(s) && /Ao clicar em “Fechar pedido”/.test(s) && /Ao clicar em “Calcular frete”/.test(s), `a ficha diz o que a tela chama e não existe: ${s}`); ok(/ainda chama/.test(await ficha(p).locator('.pd-novas').innerText()), 'e o que mudou nesta tela começa pelo aviso');
+    igual(await ficha(p).evaluate((e) => [...e.querySelectorAll('.pd-novas p, .pd-sem p, .pd-sem .pd-ir, .pd-estava')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline').map((x) => x.textContent)), [], 'nenhum texto cortado');
+    // e no cartão da tarefa
+    await p.evaluate(() => { history.pushState({}, '', '/frota?dentro=t:a'); dispatchEvent(new PopStateEvent('popstate')); }); const li = p.locator('.dt-func li').first(); await li.waitFor(); igual((await li.innerText()).replace(/\s+/g, ' ').trim(), '! Checkout (detalhe) ainda chama POST /api/pedidos, que não achei mais.', 'o cartão da tarefa também avisa'); await foto('tarefa'); await fecha();
   },
 
   /** Computador fraco: nada de ler sozinho. O trama avisa que mudou e espera a pessoa. */

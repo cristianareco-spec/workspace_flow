@@ -16,12 +16,14 @@ export type Peca = {
   campos?: { nome: string }[]; /** Regras de acesso do Supabase ligadas. */ rls?: boolean; regras?: number; env?: string[]; hora?: string; arquivos?: number;
 };
 export type Fio = { de: string; para: string; tipo: TipoFio; provas: Prova[]; gatilho?: Gatilho; gatilhos?: Gatilho[]; selo: 'certo' | 'suposicao'; /** Está em quase todas as telas (menu). */ comum?: boolean };
-export type Lacuna = Prova & { tipo: 'endereco' | 'sem-destino' | 'tabela'; endereco?: string; metodo?: boolean; base?: boolean; tela?: boolean };
+export type Lacuna = Prova & { tipo: 'endereco' | 'sem-destino' | 'tabela'; endereco?: string; metodo?: boolean; base?: boolean; tela?: boolean; /** Quem faz a chamada sem destino, e em que momento. */ quem?: { id: string; gatilhos?: Gatilho[] }[] };
+/** Uma chamada que perdeu o destino desde a comparação, ou que nasceu sem ele. */
+export type SemDestino = { de: string; /** A peça que saiu. Sem ela, o endereço nunca existiu neste projeto. */ para?: string; /** Esta tela não fazia esta chamada antes. */ nova?: boolean; endereco: string; tela?: boolean; prova: Prova; gatilhos?: Gatilho[] };
 export type Sistema = { modo: 'sistema' | 'pastas'; pecas: Peca[]; fios: Fio[]; lacunas: Lacuna[] };
 export type Commit = { sha: string; quando: number; titulo: string };
 export type Mudou = {
-  desde: string; arquivos: number; antigas: Peca[]; fios: { entrou: Fio[]; saiu: Fio[] };
-  pecas: { entrou: string[]; saiu: string[]; mudou: { id: string; guarda?: 'entrou' | 'saiu'; rls?: 'entrou' | 'saiu'; campos?: { entrou: string[]; saiu: string[] } }[] };
+  desde: string; arquivos: number; antigas: Peca[]; fios: { entrou: Fio[]; saiu: Fio[] }; semDestino: SemDestino[];
+  pecas: { entrou: string[]; saiu: string[]; mudou: { id: string; guarda?: 'entrou' | 'saiu'; rls?: 'entrou' | 'saiu'; /** Onde a tabela (ou a função do banco) é criada. */ definicao?: 'entrou' | 'saiu'; campos?: { entrou: string[]; saiu: string[] } }[] };
 };
 export type Leitura = { sistema: Sistema; arquivos: number; cortado: boolean; ms: number; quando: number; git: { ramo: string; commits: Commit[]; base: string | null } | null; mudou: Mudou | null };
 export type Andamento = { fase: 'lendo' | 'ligando' | 'comparando'; feito: number; total: number };
@@ -44,6 +46,9 @@ export const TIPO: Record<TipoPeca, [um: string, varios: string]> = {
 };
 export const conta = (n: number, [um, varios]: [string, string]) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
 export const VERBO: Record<TipoFio, string> = { abre: 'abre', chama: 'chama', le: 'lê', grava: 'grava em', usa: 'usa', avisa: 'avisa', aponta: 'está ligada a' };
+const VERBOS: Record<TipoFio, string> = { abre: 'abrem', chama: 'chamam', le: 'leem', grava: 'gravam em', usa: 'usam', avisa: 'avisam', aponta: 'estão ligadas a' };
+/** O que a ligação fazia, quando ela é de antes. */
+export const ERA: Record<TipoFio, string> = { abre: 'abria', chama: 'chamava', le: 'lia', grava: 'gravava em', usa: 'usava', avisa: 'avisava', aponta: 'estava ligada a' };
 const NAO: Record<TipoFio, string> = { abre: 'não abre mais', chama: 'não chama mais', le: 'não lê mais', grava: 'não grava mais em', usa: 'não usa mais', avisa: 'não avisa mais', aponta: 'não está mais ligada a' };
 /** "a, b e c". */
 export const lista = (l: string[], max = 99) => { const v = l.length > max ? [...l.slice(0, max), `mais ${l.length - max}`] : l; return v.length < 2 ? v.join('') : `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}`; };
@@ -104,7 +109,7 @@ export type Linha = { id: string; k: 'titulo' | 'peca' | 'grupo' | 'cena'; nome:
 export type Traco = { id: string; de: string; para: string; le: boolean; grava: boolean; certo: boolean; fios: Fio[] };
 export type Mapa = { colunas: Linha[][]; tracos: Traco[] };
 /** O que uma linha do mapa faz com a outra. */
-export const verboDoTraco = (t: Traco): string => (t.le && t.grava ? 'lê e grava' : t.grava ? 'grava em' : t.le ? 'lê' : VERBO[t.fios[0].tipo]);
+export const verboDoTraco = (t: Traco, foi?: boolean): string => (t.le && t.grava ? (foi ? 'lia e gravava' : 'lê e grava') : (foi ? ERA : VERBO)[t.grava ? 'grava' : t.le ? 'le' : t.fios[0].tipo]);
 const NO_MAPA = new Set<TipoFio>(['chama', 'le', 'grava', 'usa', 'avisa']);
 /** Muitas APIs viram grupos; até aqui, todas aparecem. */
 export const CABEM = 18;
@@ -244,7 +249,7 @@ export function quemUsa(ix: Indice, id: string): { direto: Uso[]; telas: Uso[] }
 }
 
 /* ---------- Passo a passo ---------- */
-export type Token = string | { id: string; nome: string; tipo: TipoPeca };
+export type Token = string | { id: string; nome: string; tipo: TipoPeca; /** Não está no projeto agora: é só o nome, e não um lugar para onde ir. */ fora?: true };
 export type Parada = { de: string; para: string; fio: Fio; texto: Token[]; prova: Prova; /** O momento da tela em que isso acontece. */ cena?: string };
 const ficha = (p: Peca): Token => ({ id: p.id, nome: p.nome, tipo: p.tipo });
 const artigo = (p: Peca) => (p.tipo === 'tela' ? 'a tela ' : p.tipo === 'tabela' ? 'a tabela ' : p.tipo === 'moldura' ? 'a moldura ' : '');
@@ -309,7 +314,7 @@ export function conferir(ix: Indice): Aviso[] {
   const out: Aviso[] = [], ps = ix.s.pecas, telas = ps.some((p) => p.tipo === 'tela'), sai = (p: Peca) => ix.sai.get(p.id) ?? [], chega = (p: Peca) => ix.chega.get(p.id) ?? [];
   const p1 = (n: number, um: string, varios: string) => (n === 1 ? um : varios.replace('#', n.toLocaleString('pt-BR')));
   const item = (p: Peca) => ({ nome: p.nome, peca: p.id, ...(p.arquivo ? { lugar: { arquivo: p.arquivo, linha: p.linha ?? 1 } } : {}) });
-  const daLacuna = (l: Lacuna) => ({ nome: l.endereco || l.trecho, lugar: { arquivo: l.arquivo, linha: l.linha } });
+  const daLacuna = (l: Lacuna) => { const quem = l.quem?.find((q) => ix.peca.has(q.id)); return { nome: l.endereco || l.trecho, ...(quem ? { peca: quem.id } : {}), lugar: { arquivo: l.arquivo, linha: l.linha } }; };
 
   const semRegra = ps.filter((p) => p.tipo === 'tabela' && !p.rls && /(?:^|\/)supabase\/.*\.sql$/.test(p.arquivo ?? '') && chega(p).some((f) => (f.tipo === 'le' || f.tipo === 'grava') && coluna(ix.peca.get(f.de)!) === 0));
   if (semRegra.length) out.push({ id: 'sem-rls', tom: 'risco', titulo: p1(semRegra.length, 'Uma tabela é usada direto pela tela e não achei regras de acesso (RLS) nela.', '# tabelas são usadas direto pela tela e não achei regras de acesso (RLS) nelas.'), texto: 'No Supabase, sem essas regras qualquer pessoa pode ler ou mudar os dados. Se você ligou pelo painel, está tudo certo: aqui só dá para ver o que está no código.', itens: semRegra.map(item) });
@@ -325,6 +330,9 @@ export function conferir(ix: Indice): Aviso[] {
   if (naHora.length) out.push({ id: 'na-hora', tom: 'info', titulo: p1(naHora.length, 'Um lugar monta o endereço ou o nome da tabela na hora.', '# lugares montam o endereço ou o nome da tabela na hora.'), texto: 'Só rodando o sistema dá para saber para onde vão.', itens: naHora.map(daLacuna) });
   return out;
 }
+
+/** O que esta peça chama e não existe neste projeto. O endereço que começa com algo de fora pode ser outro sistema, e não entra. */
+export const semDestinoDe = (ix: Indice, id: string) => ix.s.lacunas.flatMap((l) => (l.tipo !== 'sem-destino' || l.base || !l.endereco ? [] : (l.quem ?? []).filter((q) => q.id === id).map((q) => ({ endereco: l.endereco!, tela: !!l.tela, prova: { arquivo: l.arquivo, linha: l.linha, trecho: l.trecho } as Prova, gatilhos: q.gatilhos ?? [] }))));
 
 /* ---------- Quem mexe em quê ---------- */
 export type Celula = { le: boolean; grava: boolean; rotas: Fio[][] };
@@ -346,24 +354,51 @@ export function matriz(ix: Indice): Matriz {
 }
 
 /* ---------- O que mudou ---------- */
-export type Novidade = { id: string; k: 'entrou' | 'saiu' | 'mudou'; tom?: 'risco' | 'bom'; texto: Token[]; prova?: Prova | Lugar; /** Ligações que vieram junto com a peça. */ junto: Token[][] };
+export type Novidade = {
+  id: string; k: 'entrou' | 'saiu' | 'mudou'; tom?: 'risco' | 'atencao' | 'bom'; texto: Token[]; prova?: Prova | Lugar; /** O que veio junto: as ligações da peça nova, ou quem usava a que saiu. */ junto: Token[][];
+  /** De que peças a frase fala, quando são mais do que cabem nela. */ ids?: string[];
+};
+/** A chamada que continua no código quando a ligação saiu do mapa: a peça do outro lado é que não existe mais. */
+export function aindaChama(m: Mudou): (f: Pick<Fio, 'de' | 'para'>) => SemDestino | undefined {
+  const l = new Map(m.semDestino.filter((x) => x.para).map((x) => [`${x.de}|${x.para}`, x]));
+  return (f) => l.get(`${f.de}|${f.para}`);
+}
 /** O que mudou no funcionamento, do mais importante para o menos. `texto` já é a frase pronta. */
 export function novidades(ix: Indice, m: Mudou): Novidade[] {
-  const era = new Map(m.antigas.map((p) => [p.id, p])), acha = (id: string) => ix.peca.get(id) ?? era.get(id), entrou = new Set(m.pecas.entrou), saiu = new Set(m.pecas.saiu), out: Novidade[] = [];
-  const nome = (p: Peca): Token[] => [p.tipo === 'tela' ? 'a tela ' : p.tipo === 'tabela' ? 'a tabela ' : p.tipo === 'api' ? (/^[A-Z]+ \//.test(p.nome) ? '' : 'a API ') : p.tipo === 'externo' ? 'o serviço ' : p.tipo === 'acao' ? 'a ação ' : '', ficha(p)];
-  const vai = (f: Fio, nao: boolean): Token[] | undefined => { const de = acha(f.de), para = acha(f.para); return de && para && f.tipo !== 'aponta' ? [ficha(de), ` ${nao ? NAO[f.tipo] : `agora ${VERBO[f.tipo]}`} `, ficha(para), '.'] : undefined; };
+  const era = new Map(m.antigas.map((p) => [p.id, p])), acha = (id: string) => ix.peca.get(id) ?? era.get(id), entrou = new Set(m.pecas.entrou), saiu = new Set(m.pecas.saiu), ainda = aindaChama(m), out: Novidade[] = [];
+  const diz = (p: Peca): Token => (ix.peca.has(p.id) ? ficha(p) : { id: p.id, nome: p.nome, tipo: p.tipo, fora: true }), varias = (ids: string[], max = 3): Token[] => { const l = [...new Set(ids)].map(acha).filter((p): p is Peca => !!p), n = l.length > max ? max : l.length, resto = l.length - n; return l.slice(0, n).flatMap((p, i) => [...(i ? [i === n - 1 && !resto ? ' e ' : ', '] : []), diz(p)]).concat(resto ? [` e mais ${resto}`] : []); };
+  const nome = (p: Peca): Token[] => [p.tipo === 'tela' ? 'a tela ' : p.tipo === 'tabela' ? 'a tabela ' : p.tipo === 'api' ? (/^[A-Z]+ \//.test(p.nome) ? '' : 'a API ') : p.tipo === 'externo' ? 'o serviço ' : p.tipo === 'acao' ? 'a ação ' : p.tipo === 'rotina' ? 'a função do banco ' : '', diz(p)];
+  const vai = (f: Fio, nao: boolean): Token[] | undefined => { const de = acha(f.de), para = acha(f.para); return de && para && f.tipo !== 'aponta' ? [diz(de), ` ${nao ? NAO[f.tipo] : `agora ${VERBO[f.tipo]}`} `, diz(para), '.'] : undefined; };
   const lugar = (p: Peca) => (p.arquivo ? { arquivo: p.arquivo, linha: p.linha ?? 1 } : undefined);
+  // Quem ficou chamando o que não existe. Várias telas com o mesmo problema viram uma frase só.
+  const juntas = new Map<string, SemDestino[]>();
+  for (const x of m.semDestino) if (ix.peca.has(x.de)) { const k = `?${x.para ?? x.endereco}|${x.nova ? 'nova' : 'era'}`; juntas.set(k, [...(juntas.get(k) ?? []), x]); }
+  for (const [id, l] of juntas) {
+    const [x] = l, ids = [...new Set(l.map((y) => y.de))], para = x.para ? era.get(x.para) : undefined, tipo: TipoFio = x.tela ? 'abre' : 'chama';
+    out.push({ id, k: 'mudou', tom: para ? 'risco' : 'atencao', texto: [...varias(ids), ` ${x.nova ? 'agora' : 'ainda'} ${(ids.length > 1 ? VERBOS : VERBO)[tipo]} `, para ? diz(para) : { id: x.endereco, nome: x.endereco, tipo: 'api', fora: true }, para ? ', que não achei mais.' : ', que não achei neste projeto.'], prova: x.prova, junto: [], ids });
+  }
   for (const x of m.pecas.mudou) {
     const p = ix.peca.get(x.id); if (!p) continue;
+    if (x.definicao) {
+      const o = p.tipo === 'rotina' ? 'função do banco' : 'tabela', usam = (ix.chega.get(p.id) ?? []).filter((f) => f.tipo !== 'aponta').map((f) => f.de);
+      out.push(x.definicao === 'saiu' ? { id: `${x.id}|definicao`, k: 'mudou', tom: 'risco', texto: [`Não achei mais a definição da ${o} `, ficha(p), '.'], prova: undefined, junto: usam.length ? [['Quem ainda usa: ', ...varias(usam), '.']] : [], ids: usam } : { id: `${x.id}|definicao`, k: 'mudou', texto: [`A ${o} `, ficha(p), ' agora está definida neste projeto.'], prova: lugar(p), junto: [] });
+    }
     if (x.guarda) out.push({ id: `${x.id}|guarda`, k: 'mudou', tom: x.guarda === 'saiu' ? 'risco' : 'bom', texto: x.guarda === 'saiu' ? ['Não achei mais a conferência de login em ', ficha(p), '.'] : [ficha(p), ' agora confere o login.'], prova: x.guarda === 'saiu' ? lugar(p) : p.guarda, junto: [] });
     if (x.rls) out.push({ id: `${x.id}|rls`, k: 'mudou', tom: x.rls === 'saiu' ? 'risco' : 'bom', texto: x.rls === 'saiu' ? ['A tabela ', ficha(p), ' ficou sem regras de acesso (RLS).'] : ['A tabela ', ficha(p), ' ganhou regras de acesso (RLS).'], prova: lugar(p), junto: [] });
     if (x.campos) out.push({ id: `${x.id}|campos`, k: 'mudou', texto: ['A tabela ', ficha(p), ` ${lista([x.campos.entrou.length ? `ganhou ${lista(x.campos.entrou, 6)}` : '', x.campos.saiu.length ? `perdeu ${lista(x.campos.saiu, 6)}` : ''].filter(Boolean))}.`], prova: lugar(p), junto: [] });
   }
-  for (const id of m.pecas.entrou) { const p = ix.peca.get(id); if (p) out.push({ id, k: 'entrou', texto: ['Entrou ', ...nome(p), '.'], prova: lugar(p) ?? ix.chega.get(id)?.[0]?.provas[0], junto: m.fios.entrou.filter((f) => f.de === id).map((f) => vai(f, false)).filter((t): t is Token[] => !!t) }); }
-  for (const id of m.pecas.saiu) { const p = era.get(id); if (p) out.push({ id, k: 'saiu', texto: p.arquivo ? ['Saiu ', ...nome(p), '.'] : ['Ninguém mais usa ', ...nome(p), '.'], prova: lugar(p), junto: [] }); }
+  // Uma tabela que o código usa e ninguém cria só é novidade onde as outras são criadas no projeto.
+  const cria = ix.s.pecas.some((p) => p.tipo === 'tabela' && p.arquivo), semCriar = (p: Peca) => cria && !p.arquivo && (p.tipo === 'tabela' || p.tipo === 'rotina');
+  for (const id of m.pecas.entrou) { const p = ix.peca.get(id); if (p) out.push({ id, k: 'entrou', ...(semCriar(p) ? { tom: 'atencao' as const } : {}), texto: ['Entrou ', ...nome(p), semCriar(p) ? ', que não achei definida neste projeto.' : '.'], prova: lugar(p) ?? ix.chega.get(id)?.[0]?.provas[0], junto: m.fios.entrou.filter((f) => f.de === id).map((f) => vai(f, false)).filter((t): t is Token[] => !!t) }); }
+  for (const id of m.pecas.saiu) {
+    const p = era.get(id); if (!p) continue;
+    // Quem usava, e não "deixou de usar": quem saiu foi esta peça. Quem continua chamando já está no alto da lista.
+    const foram = m.fios.saiu.filter((f) => f.para === id && f.tipo !== 'aponta' && !saiu.has(f.de) && !ainda(f));
+    out.push({ id, k: 'saiu', texto: p.arquivo ? ['Saiu ', ...nome(p), '.'] : ['Ninguém mais usa ', ...nome(p), '.'], prova: lugar(p), junto: [...new Set(foram.map((f) => f.tipo))].map((t) => { const l = foram.filter((f) => f.tipo === t).map((f) => f.de); return [`Quem ${ERA[t].replace(' em', '')}: `, ...varias(l), '.']; }), ids: foram.map((f) => f.de) });
+  }
   for (const f of m.fios.entrou) if (!entrou.has(f.de)) { const t = vai(f, false); if (t) out.push({ id: chaveDoFio(f), k: 'entrou', texto: t, prova: f.provas[0], junto: [] }); }
-  for (const f of m.fios.saiu) if (!saiu.has(f.de)) { const t = vai(f, true); if (t) out.push({ id: `-${chaveDoFio(f)}`, k: 'saiu', texto: t, prova: undefined, junto: [] }); }
-  const o = (n: Novidade) => (n.tom === 'risco' ? 0 : n.tom === 'bom' ? 1 : n.k === 'entrou' && ix.peca.has(n.id) ? 2 : n.k === 'saiu' && era.has(n.id) ? 3 : n.k === 'mudou' ? 4 : 5);
+  for (const f of m.fios.saiu) if (!saiu.has(f.de) && !saiu.has(f.para)) { const t = vai(f, true); if (t) out.push({ id: `-${chaveDoFio(f)}`, k: 'saiu', texto: t, prova: undefined, junto: [] }); }
+  const o = (n: Novidade) => (n.tom === 'risco' ? 0 : n.tom === 'atencao' ? 1 : n.tom === 'bom' ? 2 : n.k === 'entrou' && ix.peca.has(n.id) ? 3 : n.k === 'saiu' && era.has(n.id) ? 4 : n.k === 'mudou' ? 5 : 6);
   return out.map((n, i) => ({ n, i })).sort((a, b) => o(a.n) - o(b.n) || a.i - b.i).map((x) => x.n);
 }
 /** "3 arquivos mudaram. No funcionamento: entrou 1 tela e 2 APIs; saiu 1 ligação." */
@@ -371,19 +406,23 @@ export function resumoDaMudanca(ix: Indice, m: Mudou): string {
   const arq = m.arquivos ? `${conta(m.arquivos, ['arquivo mudou', 'arquivos mudaram'])}` : '';
   if (!m.arquivos) return 'Nada mudou desde então.';
   const era = new Map(m.antigas.map((p) => [p.id, p])), por = (ids: string[], de: (id: string) => Peca | undefined) => SOLTO.map((t) => [t, ids.filter((id) => de(id)?.tipo === t).length] as const).filter(([, n]) => n).map(([t, n]) => conta(n, TIPO[t]));
-  const fe = m.fios.entrou.filter((f) => !m.pecas.entrou.includes(f.de) && f.tipo !== 'aponta').length, fs = m.fios.saiu.filter((f) => !m.pecas.saiu.includes(f.de) && f.tipo !== 'aponta').length;
+  const fe = m.fios.entrou.filter((f) => !m.pecas.entrou.includes(f.de) && f.tipo !== 'aponta').length, ainda = aindaChama(m), fs = m.fios.saiu.filter((f) => !m.pecas.saiu.includes(f.de) && f.tipo !== 'aponta' && !ainda(f)).length;
   const e = [...por(m.pecas.entrou, (id) => ix.peca.get(id)), ...(fe ? [conta(fe, ['ligação', 'ligações'])] : [])], s = [...por(m.pecas.saiu, (id) => era.get(id)), ...(fs ? [conta(fs, ['ligação', 'ligações'])] : [])];
-  const mud = m.pecas.mudou.length;
-  if (!e.length && !s.length && !mud) return `${arq}, e o funcionamento continua igual.`;
+  // A chamada é contada pelo lugar em que está escrita: um componente usado em três telas é uma só.
+  const mud = m.pecas.mudou.length, sem = new Set(m.semDestino.map((x) => `${x.endereco}|${x.prova.arquivo}:${x.prova.linha}`)).size;
+  if (!e.length && !s.length && !mud && !sem) return `${arq}, e o funcionamento continua igual.`;
   const varios = (l: string[]) => l.length > 1 || !l[0].startsWith('1 ');
-  return `${arq}. No funcionamento: ${[e.length ? `${varios(e) ? 'entraram' : 'entrou'} ${lista(e)}` : '', s.length ? `${varios(s) ? 'saíram' : 'saiu'} ${lista(s)}` : '', mud ? `${mud === 1 ? 'mudou por dentro 1 peça' : `mudaram por dentro ${mud} peças`}` : ''].filter(Boolean).join('; ')}.`;
+  return `${arq}. No funcionamento: ${[e.length ? `${varios(e) ? 'entraram' : 'entrou'} ${lista(e)}` : '', s.length ? `${varios(s) ? 'saíram' : 'saiu'} ${lista(s)}` : '', mud ? `${mud === 1 ? 'mudou por dentro 1 peça' : `mudaram por dentro ${mud} peças`}` : '', sem ? conta(sem, ['chamada ficou sem destino', 'chamadas ficaram sem destino']) : ''].filter(Boolean).join('; ')}.`;
 }
 
 /** O antes e o depois num mapa só: o que entrou, o que saiu, o que mudou por dentro e as telas que passam por ali. */
-export function uniao(ix: Indice, m: Mudou): { ix: Indice; so: Set<string>; pecas: Map<string, Novidade['k']>; fios: Map<string, 'entrou' | 'saiu'> } {
+export type Marca = Novidade['k'] | 'conferir';
+export function uniao(ix: Indice, m: Mudou): { ix: Indice; so: Set<string>; pecas: Map<string, Marca>; fios: Map<string, 'entrou' | 'saiu'> } {
   const antigas = m.antigas.filter((p) => !ix.peca.has(p.id)), saiu = m.fios.saiu.filter((f) => !ix.s.fios.some((x) => chaveDoFio(x) === chaveDoFio(f)));
-  const u = indice({ ...ix.s, pecas: [...ix.s.pecas, ...antigas], fios: [...ix.s.fios, ...saiu] }), pecas = new Map<string, Novidade['k']>(), fios = new Map<string, 'entrou' | 'saiu'>(), so = new Set<string>();
-  for (const x of m.pecas.mudou) pecas.set(x.id, 'mudou');
+  const u = indice({ ...ix.s, pecas: [...ix.s.pecas, ...antigas], fios: [...ix.s.fios, ...saiu] }), pecas = new Map<string, Marca>(), fios = new Map<string, 'entrou' | 'saiu'>(), so = new Set<string>();
+  // O que vale conferir na lista também se vê no mapa: ficou sem destino, sem login, sem regra de acesso ou sem definição.
+  for (const x of m.pecas.mudou) pecas.set(x.id, x.guarda === 'saiu' || x.rls === 'saiu' || x.definicao === 'saiu' ? 'conferir' : 'mudou');
+  for (const x of m.semDestino) pecas.set(x.de, 'conferir');
   for (const id of m.pecas.entrou) pecas.set(id, 'entrou');
   for (const id of m.pecas.saiu) pecas.set(id, 'saiu');
   for (const f of m.fios.entrou) if (f.tipo !== 'aponta' && f.tipo !== 'abre') fios.set(chaveDoFio(f), 'entrou');
@@ -403,7 +442,7 @@ export function marcaDoTraco(t: Traco, fios: ReadonlyMap<string, 'entrou' | 'sai
 /** O que mudou, em texto: serve para o pedido de revisão ou para contar à equipe. */
 export function mudancaEmTexto(ix: Indice, m: Mudou): string {
   const l = novidades(ix, m);
-  return [resumoDaMudanca(ix, m), ...l.flatMap((n) => [`- ${semFichas(n.texto)}${onde(n.prova)}`, ...n.junto.map((t) => `  - ${semFichas(t)}`)])].join('\n');
+  return [resumoDaMudanca(ix, m), ...l.flatMap((n) => [`- ${semFichas(n.texto)}${n.k === 'saiu' && n.prova ? ` (estava em ${n.prova.arquivo}:${n.prova.linha})` : onde(n.prova)}`, ...n.junto.map((t) => `  - ${semFichas(t)}`)])].join('\n');
 }
 
 /* ---------- Procurar e copiar ---------- */
@@ -421,6 +460,7 @@ export function emTexto(ix: Indice, id: string): string {
   const l = [`# ${maiuscula(TIPO[p.tipo][0])}: ${p.nome}${p.rota && p.tipo === 'tela' ? ` ${p.rota}` : ''}${onde(p.arquivo ? { arquivo: p.arquivo, linha: p.linha ?? 1 } : undefined)}`];
   if (p.guarda) l.push(`- Confere ${p.guarda.jeito === 'login' ? 'o login' : 'uma chave secreta'}${onde(p.guarda)}`);
   if (p.campos?.length) l.push(`- Colunas: ${p.campos.map((c) => c.nome).join(', ')}`);
+  for (const x of semDestinoDe(ix, id)) l.push(`- ${coluna(p) === 0 ? `${lista((x.gatilhos.length ? x.gatilhos : [undefined]).map(dizGatilho))}: ${VERBO[x.tela ? 'abre' : 'chama']}` : maiuscula(VERBO.chama)} ${x.endereco}, que não achei neste projeto${onde(x.prova)}`);
   if (coluna(p) === 0) for (const c of cenas(ix, id)) for (const x of c.passos) l.push(`- ${dizGatilho(c.gatilho)}: ${VERBO[x.fio.tipo]} ${x.alvo.nome}${onde(x.fio.provas[0])}`, ...x.depois.map((f) => `  - ${VERBO[f.tipo]} ${ix.peca.get(f.para)!.nome}${onde(f.provas[0])}`));
   else {
     for (const f of (ix.sai.get(id) ?? []).slice().sort(porTipo)) l.push(`- ${maiuscula(VERBO[f.tipo])} ${ix.peca.get(f.para)!.nome}${onde(f.provas[0])}`);

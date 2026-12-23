@@ -35,10 +35,12 @@ async function lerLoja() {
   return out;
 }
 const escrito = (o) => JSON.stringify(o) + '\n';
-module.exports = { montarLoja, lerLoja, escrito, GUARDADO, TAREFAS };
+/** O exemplo que está guardado. No Windows, o Git pode ter trocado o fim das linhas dele. */
+const guardado = () => (fs.existsSync(GUARDADO) ? fs.readFileSync(GUARDADO, 'utf8').replace(/\r\n/g, '\n') : '');
+module.exports = { montarLoja, lerLoja, escrito, guardado, TAREFAS };
 
 if (require.main === module) lerLoja().then((o) => {
-  const s = escrito(o), tem = fs.existsSync(GUARDADO) ? fs.readFileSync(GUARDADO, 'utf8') : '';
+  const s = escrito(o), tem = guardado();
   if (process.argv.includes('--grava')) { fs.writeFileSync(GUARDADO, s); console.log(`guardado: ${Math.round(s.length / 1024)} kB`); }
   else if (s === tem) console.log('o exemplo está em dia'); else { console.log('o exemplo mudou: rode com --grava'); process.exit(1); }
 });

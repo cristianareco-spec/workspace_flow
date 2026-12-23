@@ -149,7 +149,7 @@ function NoFuncionamento({ t }: { t: TarefaFrota }) {
     <div className="dt-func">
       <Rotulo icone="rede">No funcionamento</Rotulo>
       {lido && !novas.length && <p className="fr-dica">Continua igual: nenhuma tela, API ou tabela entrou ou saiu.</p>}
-      {lido && novas.length > 0 && <ul>{novas.slice(0, 3).map((n) => <li key={n.id} className={`${n.k}${n.tom ? ` ${n.tom}` : ''}`}><i aria-hidden="true">{n.tom === 'risco' ? '!' : SINAL[n.k]}</i>{semFichas(n.texto)}</li>)}</ul>}
+      {lido && novas.length > 0 && <ul>{novas.slice(0, 3).map((n) => <li key={n.id} className={`${n.k}${n.tom ? ` ${n.tom}` : ''}`}><i aria-hidden="true">{n.tom === 'risco' || n.tom === 'atencao' ? '!' : SINAL[n.k]}</i>{semFichas(n.texto)}</li>)}</ul>}
       {!lido && e?.lendo && <p className="fr-dica">Lendo a cópia do agente.</p>}
       <button type="button" className="dt-mapa nodrag" onClick={() => ir.mudou(t)}>{lido && novas.length > 3 ? `Ver no mapa, com mais ${novas.length - 3}` : 'Ver no mapa'}<Icon name="arrow" size={12} /></button>
     </div>

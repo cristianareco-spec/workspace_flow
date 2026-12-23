@@ -65,7 +65,7 @@ igual(de(t('a', ['src/clientes/Lista.tsx', 'server/clientes.ts'], { fazendo: 'Ed
 
 /* ---------- o que mudou nesta peça ---------- */
 {
-  const agora = indice({ modo: 'sistema', pecas, fios, lacunas: [] }), m = { desde: 'origem', arquivos: 2, antigas: [], fios: { entrou: [fios[0], fios[2]], saiu: [] }, pecas: { entrou: [], saiu: [], mudou: [{ id: 'api:GET /api/clientes', guarda: 'saiu' }] } }, l = novidades(agora, m);
+  const agora = indice({ modo: 'sistema', pecas, fios, lacunas: [] }), m = { desde: 'origem', arquivos: 2, antigas: [], semDestino: [], fios: { entrou: [fios[0], fios[2]], saiu: [] }, pecas: { entrou: [], saiu: [], mudou: [{ id: 'api:GET /api/clientes', guarda: 'saiu' }] } }, l = novidades(agora, m);
   igual([l.length, daPeca(l, 'tela:/checkout').length, daPeca(l, 'api:POST /api/pix').length, daPeca(l, 'api:GET /api/clientes').length, daPeca(l, 'tela:/clientes').length], [3, 1, 1, 2, 0], 'cada peça com o que fala dela, dos dois lados da ligação');
   const sinal = new Map([[chaveDoFio(fios[0]), 'entrou'], [chaveDoFio(fios[1]), 'saiu']]), tr = (...f) => marcaDoTraco({ fios: f }, sinal);
   igual([tr(fios[0]), tr(fios[0], fios[2]), tr(fios[1]), tr(fios[1], fios[2]), tr(fios[2])].map((x) => x ?? '-'), ['entrou', 'entrou', 'saiu', '-', '-'], 'a linha do mapa entrou se alguma ligação entrou; saiu só se todas saíram');

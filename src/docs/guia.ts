@@ -200,6 +200,7 @@ export const GUIA: Topic[] = [
       'Bolinha vazia lê o dado, bolinha cheia grava. Linha tracejada quer dizer que não deu para ter certeza só pelo código.',
       'Com "Ao vivo" aceso, o mapa muda junto com o código. No modo leve, ele avisa que o código mudou e espera o seu toque.',
       '"Vale conferir" aponta o que merece atenção, como uma API que grava dados sem conferir o login.',
+      'Se uma API sai ou muda de endereço e uma tela continua chamando, "O que mudou" avisa primeiro, com a linha. No mapa, essa tela aparece com "Conferir".',
       'Aperte / para achar uma tela, API ou tabela.',
       'O trama só lê. Ele não roda o seu projeto nem abre o arquivo .env.',
       'Entende projetos em JavaScript, TypeScript, Vue, Svelte, Astro e Python, com SQL ou Prisma.',

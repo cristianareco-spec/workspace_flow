@@ -4,7 +4,7 @@
 // Uso: node tests/por-dentro-leitor-0.43.cjs
 const fs = require('fs'), os = require('os'), path = require('path');
 const { execFileSync } = require('child_process');
-const { ler, interessa } = require('../electron/sistema/leitor.cjs'), { lerLoja, escrito, GUARDADO } = require('./apoio/loja.cjs');
+const { ler, interessa } = require('../electron/sistema/leitor.cjs'), { lerLoja, escrito, guardado } = require('./apoio/loja.cjs');
 
 let n = 0; const erros = [];
 const certo = (c, nome, veio) => { n++; if (!c) erros.push(`FALHOU: ${nome}${veio === undefined ? '' : `\n   veio: ${JSON.stringify(veio)}`}`); };
@@ -103,7 +103,7 @@ const LOJA = {
   const cort = await ler(b, { maxArquivos: 3 }); igual([cort.cortado, cort.arquivos <= 3], [true, true], 'pasta grande demais: lê até o limite e avisa');
 
   /* ---------- o exemplo da versão web é o que o leitor acha hoje ---------- */
-  igual(escrito(await lerLoja()) === fs.readFileSync(GUARDADO, 'utf8'), true, 'o exemplo guardado está em dia (senão: node tests/apoio/loja.cjs --grava)');
+  igual(escrito(await lerLoja()) === guardado(), true, 'o exemplo guardado está em dia (senão: node tests/apoio/loja.cjs --grava)');
 })().catch((e) => { erros.push(`ERRO: ${e.stack}`); }).finally(() => {
   fs.rmSync(raiz, { recursive: true, force: true });
   for (const e of erros) console.log(e);

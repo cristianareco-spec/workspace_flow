@@ -63,7 +63,7 @@ export function quemMexe(ix: Indice, tarefas: TarefaFrota[]): Map<string, NaPeca
 }
 
 /** Das novidades de uma cópia, as que falam desta peça. */
-export const daPeca = (l: Novidade[], id: string) => l.filter((n) => n.id === id || [n.texto, ...n.junto].some((t) => t.some((x) => typeof x !== 'string' && x.id === id)));
+export const daPeca = (l: Novidade[], id: string) => l.filter((n) => n.id === id || n.ids?.includes(id) || [n.texto, ...n.junto].some((t) => t.some((x) => typeof x !== 'string' && x.id === id)));
 
 /* ---------- pedir mudança aqui ---------- */
 const TIPO: Record<TipoPeca, string> = { tela: 'tela', moldura: 'moldura das telas', acao: 'ação do servidor', api: 'API', tarefa: 'tarefa com hora marcada', rotina: 'função do banco', tabela: 'tabela', armazem: 'lugar de guardar arquivos', externo: 'serviço de fora', modulo: 'parte do código' };

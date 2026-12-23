@@ -227,7 +227,7 @@ igual([rotaNormal('/'), rotaNormal('/A/b/'), rotaNormal('/docs/[...slug]')], ['/
   const d = comparar(antes, depois);
   igual(d.pecas, { entrou: ['tela:/', 'api:DELETE /api/pedidos'], saiu: [], mudou: [] }, 'o que entrou e o que saiu do sistema');
   igual(d.fios.entrou.map((f) => `${f.de} -${f.tipo}-> ${f.para}`).sort(), ['api:DELETE /api/pedidos -grava-> tabela:Pedido', 'tela:/ -chama-> api:GET /api/pedidos'], 'ligações novas');
-  igual(comparar(antes, antes), { pecas: { entrou: [], saiu: [], mudou: [] }, fios: { entrou: [], saiu: [] } }, 'nada mudou: nada para mostrar');
+  igual(comparar(antes, antes), { pecas: { entrou: [], saiu: [], mudou: [] }, fios: { entrou: [], saiu: [] }, semDestino: [] }, 'nada mudou: nada para mostrar');
   const mexeuLinha = analisar(M({ ...base, 'app/api/pedidos/route.ts': `// uma linha a mais\n${base['app/api/pedidos/route.ts']}` }));
   igual(comparar(antes, mexeuLinha).fios, { entrou: [], saiu: [] }, 'mudar de linha não é mudança no sistema');
 }
@@ -453,6 +453,97 @@ igual([rotaNormal('/'), rotaNormal('/A/b/'), rotaNormal('/docs/[...slug]')], ['/
   igual([d.pecas.entrou, d.pecas.saiu, d.fios], [[], [], { entrou: [], saiu: [] }], 'nenhuma peça nem ligação mudou');
   igual(d.pecas.mudou, [{ id: 'api:POST /api/p', guarda: 'saiu' }, { id: 'api:GET /api/p', guarda: 'entrou' }, { id: 'tabela:pedidos', campos: { entrou: ['desconto'], saiu: ['velho'] } }, { id: 'tabela:abertos', rls: 'entrou' }], 'o que mudou dentro de cada peça');
   igual(comparar(a, a).pecas.mudou, [], 'igual a si mesmo');
+}
+
+/* ---------- 22. a chamada que ficou sem destino: quem chama, em que momento, e se já era assim ---------- */
+{
+  const tela = (corpo) => `'use client';\nexport default function Pedidos() {\n${corpo}\n}`, vazio = 'export async function GET() { return new Response(); }', posta = vazio.replace('GET', 'POST');
+  const base = {
+    'package.json': JSON.stringify({ dependencies: { next: '15' } }),
+    'app/pedidos/page.tsx': tela("  const salvar = () => fetch('/api/pedidos', { method: 'POST' });\n  return <button onClick={salvar}>Salvar</button>;"),
+    'app/api/pedidos/route.ts': posta, 'app/api/outra/route.ts': vazio,
+  };
+  const le = (o) => analisar(M(o)), sem = (o, ...l) => Object.fromEntries(Object.entries(o).filter(([k]) => !l.includes(k)));
+  const compara = (a, b) => comparar(le(a), le(b)), curto = (d) => d.semDestino.map((x) => `${x.de} ${x.nova ? 'nova' : 'era'} ${x.para ?? '-'} ${x.endereco} ${x.prova.arquivo}:${x.prova.linha}`);
+
+  const semApi = sem(base, 'app/api/pedidos/route.ts'), s = le(semApi);
+  igual(s.lacunas.map((l) => [l.tipo, l.endereco, l.quem]), [['sem-destino', 'POST /api/pedidos', [{ id: 'tela:/pedidos', gatilhos: [{ t: 'clicar', x: 'Salvar' }] }]]], 'a lacuna diz que tela chama e em que momento');
+  const d = compara(base, semApi);
+  igual(curto(d), ['tela:/pedidos era api:POST /api/pedidos POST /api/pedidos app/pedidos/page.tsx:3'], 'a API saiu e a tela ainda chama, com o lugar de agora');
+  igual(d.semDestino[0].prova.trecho, "const salvar = () => fetch('/api/pedidos', { method: 'POST' });", 'e a linha escrita');
+  igual(d.semDestino[0].gatilhos, [{ t: 'clicar', x: 'Salvar' }], 'e o momento');
+
+  igual(curto(compara(base, { ...semApi, 'app/pedidos/page.tsx': tela('  return null;') })), [], 'a chamada saiu junto com a API: nada ficou solto');
+  igual(curto(compara(semApi, { ...semApi, 'app/pedidos/page.tsx': `// uma linha\n${semApi['app/pedidos/page.tsx']}` })), [], 'já não tinha destino antes: não é novidade');
+  igual(curto(compara(base, { ...base, 'app/api/pedidos/route.ts': vazio.replace('GET', 'PUT') })), ['tela:/pedidos era api:POST /api/pedidos POST /api/pedidos app/pedidos/page.tsx:3'], 'a API trocou de método e a tela não');
+  igual(curto(compara(base, { ...sem(base, 'app/api/pedidos/route.ts'), 'app/api/compras/route.ts': posta })), ['tela:/pedidos era api:POST /api/pedidos POST /api/pedidos app/pedidos/page.tsx:3'], 'a API trocou de endereço e a tela não');
+  igual(curto(compara(base, { ...sem(base, 'app/api/pedidos/route.ts'), 'app/api/compras/route.ts': posta, 'app/pedidos/page.tsx': base['app/pedidos/page.tsx'].replace('/api/pedidos', '/api/compras') })), [], 'as duas trocaram juntas');
+  igual(curto(compara(base, { ...base, 'app/pedidos/page.tsx': tela("  const salvar = () => { fetch('/api/pedidos', { method: 'POST' }); fetch('/api/frete'); };\n  return <button onClick={salvar}>Salvar</button>;") })), ['tela:/pedidos nova - GET /api/frete app/pedidos/page.tsx:3'], 'chamada nova para um endereço que não existe');
+
+  // O componente continua no projeto, mas a tela não usa mais: o texto da chamada ainda está lá, e ninguém chama.
+  const botao = { ...base, 'app/pedidos/Botao.tsx': base['app/pedidos/page.tsx'].replace('Pedidos', 'Botao'), 'app/pedidos/page.tsx': "import Botao from './Botao';\nexport default function Pedidos() { return <Botao />; }" };
+  igual(curto(compara(botao, sem(botao, 'app/api/pedidos/route.ts'))), ['tela:/pedidos era api:POST /api/pedidos POST /api/pedidos app/pedidos/Botao.tsx:3'], 'a chamada mora num componente da tela');
+  igual(curto(compara(botao, { ...sem(botao, 'app/api/pedidos/route.ts'), 'app/pedidos/page.tsx': 'export default function Pedidos() { return null; }' })), [], 'componente que a tela deixou de usar não conta como chamada dela');
+
+  // Com pedaço variável no endereço, e duas chamadas na mesma linha.
+  const varia = { ...base, 'app/pedidos/page.tsx': tela("  const abrir = (id) => Promise.all([fetch(`/api/pedidos/${id}`), fetch(`/api/pedidos/${id}/itens`)]);\n  return <button onClick={() => abrir(1)}>Abrir</button>;"), 'app/api/pedidos/[id]/route.ts': vazio, 'app/api/pedidos/[id]/itens/route.ts': vazio };
+  igual(curto(compara(varia, sem(varia, 'app/api/pedidos/[id]/route.ts', 'app/api/pedidos/[id]/itens/route.ts'))), ['tela:/pedidos era api:GET /api/pedidos/[id] GET /api/pedidos/* app/pedidos/page.tsx:4', 'tela:/pedidos era api:GET /api/pedidos/[id]/itens GET /api/pedidos/*/itens app/pedidos/page.tsx:4'], 'endereço com pedaço variável, e duas chamadas na mesma linha (a prova é onde o valor é dado, como nas ligações)');
+
+  // A tela trocou de endereço e a API saiu no mesmo trabalho.
+  igual(curto(compara(base, { ...sem(base, 'app/api/pedidos/route.ts', 'app/pedidos/page.tsx'), 'app/compras/page.tsx': base['app/pedidos/page.tsx'] })), ['tela:/compras nova api:POST /api/pedidos POST /api/pedidos app/compras/page.tsx:3'], 'tela nova que chama o que acabou de sair');
+
+  // O link para uma tela que saiu.
+  const link = { ...base, 'app/page.tsx': "import Link from 'next/link';\nexport default function Inicio() { return <Link href=\"/pedidos\">Pedidos</Link>; }" };
+  igual(compara(link, sem(link, 'app/pedidos/page.tsx')).semDestino.map((x) => [x.de, x.para, x.endereco, x.tela]), [['tela:/', 'tela:/pedidos', '/pedidos', true]], 'o link continua na tela, e o destino saiu');
+
+  // A moldura (o que está em volta de todas as telas) só aparece quando chama alguma coisa: uma chamada sem destino conta.
+  const mold = { ...base, 'app/layout.tsx': "'use client';\nexport default function Layout({ children }) { fetch('/api/outra'); return <div>{children}</div>; }" }, dm = compara(mold, sem(mold, 'app/api/outra/route.ts'));
+  igual([dm.pecas.saiu, curto(dm)], [['api:GET /api/outra'], ['moldura:/ era api:GET /api/outra GET /api/outra app/layout.tsx:2']], 'a moldura não some porque a API que ela chama saiu');
+
+  // Electron: o canal que saiu; e o canal que nunca existiu.
+  const el = { 'package.json': JSON.stringify({ main: 'main.cjs', dependencies: { react: '19', 'react-router-dom': '7', electron: '45' } }),
+    'main.cjs': "const { ipcMain } = require('electron');\nipcMain.handle('notas:ler', () => 1);\nipcMain.handle('notas:salvar', () => 2);",
+    'preload.cjs': "const { contextBridge, ipcRenderer } = require('electron');\ncontextBridge.exposeInMainWorld('ponte', { ler: () => ipcRenderer.invoke('notas:ler'), salvar: (t) => ipcRenderer.invoke('notas:salvar', t) });",
+    'src/App.tsx': "import { Routes, Route } from 'react-router-dom';\nimport Notas from './Notas';\nexport default function App() { return <Routes><Route path=\"/notas\" element={<Notas />} /></Routes>; }",
+    'src/Notas.tsx': "export default function Notas() { return <button onClick={() => window.ponte.salvar('a')}>Guardar</button>; }" };
+  const de = compara(el, { ...el, 'main.cjs': el['main.cjs'].replace("\nipcMain.handle('notas:salvar', () => 2);", '') });
+  igual(de.semDestino.map((x) => [x.de, x.para, x.endereco, x.gatilhos]), [['tela:/notas', 'api:notas:salvar', 'notas:salvar', [{ t: 'clicar', x: 'Guardar' }]]], 'Electron: o canal saiu do processo principal e a tela ainda chama');
+
+  // Horário marcado que chama uma API que saiu.
+  const cron = { ...base, 'vercel.json': JSON.stringify({ crons: [{ path: '/api/outra', schedule: '0 3 * * *' }] }) };
+  igual(compara(cron, sem(cron, 'app/api/outra/route.ts')).semDestino.map((x) => [x.de.split(':')[0], x.para, x.endereco]), [['tarefa', 'api:GET /api/outra', '/api/outra']], 'a tarefa com hora marcada também conta');
+
+  // Endereço que começa com algo de fora: só conta quando antes havia destino aqui.
+  const fora = { ...base, 'app/pedidos/page.tsx': tela("  const salvar = () => fetch(`${process.env.NEXT_PUBLIC_API}/api/pedidos`, { method: 'POST' });\n  return <button onClick={salvar}>Salvar</button>;") };
+  igual([curto(compara(fora, sem(fora, 'app/api/pedidos/route.ts'))).length, curto(compara(sem(base, 'app/api/pedidos/route.ts', 'app/pedidos/page.tsx'), sem(fora, 'app/api/pedidos/route.ts'))).length], [1, 0], 'começo do endereço que vem de fora: só quando antes tinha destino');
+}
+
+/* ---------- 22b. canal do Electron com começo fixo: h('ler', …) registra `notas:ler` ---------- */
+{
+  const el = (main) => fios(analisar(M({ 'package.json': JSON.stringify({ main: 'main.cjs', dependencies: { react: '19', 'react-router-dom': '7', electron: '45' } }), 'main.cjs': main,
+    'preload.cjs': "const { contextBridge, ipcRenderer } = require('electron');\ncontextBridge.exposeInMainWorld('ponte', { ler: () => ipcRenderer.invoke('notas:ler') });",
+    'src/App.tsx': "import { Routes, Route } from 'react-router-dom';\nimport Notas from './Notas';\nexport default function App() { return <Routes><Route path=\"/notas\" element={<Notas />} /></Routes>; }",
+    'src/Notas.tsx': "export default function Notas() { return <button onClick={() => window.ponte.ler()}>Ler</button>; }" })));
+  const com = (nome) => `const { ipcMain } = require('electron');\nconst fs = require('node:fs');\nfunction setup() {\n  const h = (nome, fn) => ipcMain.handle(${nome}, (e, ...a) => { confere(e); return fn(...a); });\n  h('ler', () => fs.readFileSync('notas.txt', 'utf8'));\n}\nsetup();`;
+  const quer = ['api:notas:ler -le-> armazem:disco', 'tela:/notas -chama-> api:notas:ler'];
+  igual(el(com('`notas:${nome}`')), quer, 'com crase');
+  igual(el(com("'notas:' + nome")), quer, 'com soma');
+  igual(el(com("nome.replace('x', 'y')")).length, 0, 'nome que passa por uma conta não é adivinhado');
+  const laco = (o) => el(`const { ipcMain } = require('electron');\nconst fs = require('node:fs');\n${o}`);
+  igual(laco("for (const nome of ['notas:ler', 'notas:apagar']) ipcMain.handle(nome, () => fs.readFileSync('notas.txt', 'utf8'));"), ['api:notas:apagar -le-> armazem:disco', ...quer], 'nomes escritos numa lista e registrados num laço');
+  igual(laco("const h = (n, f) => ipcMain.handle(`notas:${n}`, f);\nfor (const nome of ['ler', 'apagar']) { h(nome, () => fs.readFileSync('notas.txt', 'utf8')); }"), ['api:notas:apagar -le-> armazem:disco', ...quer], 'laço com chaves e começo fixo');
+  igual(laco("for (const nome of ['notas:ler']) { console.log(nome); }\nfunction outra(nome) { ipcMain.handle(nome, () => 1); }"), [], 'o mesmo nome fora do laço não é a mesma coisa');
+}
+
+/* ---------- 23. a definição de uma tabela saiu ou entrou, e o código continua usando ---------- */
+{
+  const base = { 'package.json': JSON.stringify({ dependencies: { next: '15', '@supabase/supabase-js': '2' } }), 'lib/db.ts': "import { createClient } from '@supabase/supabase-js';\nexport const db = createClient('a', 'b');",
+    'supabase/migrations/1.sql': 'create table pedidos (id int);', 'supabase/migrations/2.sql': 'create table cupons (id int, codigo text);',
+    'app/api/cupons/route.ts': "import { db } from '@/lib/db';\nexport async function GET() { return Response.json(await db.from('cupons').select()); }" };
+  const sem = { ...base }; delete sem['supabase/migrations/2.sql'];
+  const a = analisar(M(base)), b = analisar(M(sem)), solta = analisar(M({ ...base, 'supabase/migrations/3.sql': 'drop table cupons;' }));
+  igual([comparar(a, b).pecas, comparar(b, a).pecas], [{ entrou: [], saiu: [], mudou: [{ id: 'tabela:cupons', definicao: 'saiu' }] }, { entrou: [], saiu: [], mudou: [{ id: 'tabela:cupons', definicao: 'entrou' }] }], 'a tabela continua sendo usada, e a definição saiu (ou entrou)');
+  igual(comparar(a, solta).pecas.mudou, [{ id: 'tabela:cupons', definicao: 'saiu' }], 'uma migração que apaga a tabela também conta');
 }
 
 for (const e of erros) console.log(e);
