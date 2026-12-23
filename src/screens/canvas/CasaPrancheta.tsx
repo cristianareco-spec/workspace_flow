@@ -34,6 +34,8 @@ export type Opcoes = { parede: TipoParede; porta: ModeloPorta; janela: ModeloJan
 const r2 = (v: number) => Math.round(v * 100) / 100, r05 = (v: number) => Math.round(v * 20) / 20;
 const uni = (a: Pt, b: Pt): Pt => { const l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
 type Vis = { x: number; y: number; k: number };
+/** O lugar de uma peça que entrou: o ponto dela ou, na porta e na janela, a parede e a posição. */
+type Posta = { id: string; p?: Pt; parede?: string; pos?: number };
 /** De quem é o gesto: o ponteiro, o botão que ele segura e onde encostou na tela (no 'pan', o último lugar). `andou`: já não é um clique. */
 type Dono = { dedo: number; botao: number; x: number; y: number; andou?: boolean };
 /** `fim`: o último lugar que valeu, a casa de que partiu e a que deu. */
@@ -70,7 +72,7 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   const [sombra, setSombra] = useState<Pt | null>(null); // cômodo passando por um lugar ocupado
   const [cheio, setCheio] = useState<Pt | null>(null); // o mesmo, para cômodo pronto vindo do catálogo
   const c = rasc ?? fora ?? casa, n = c.niveis[ni], raio = 12 / v.k;
-  const [posta, setPosta] = useState<{ p: Pt; id: string; op: Opcoes } | null>(null); // a peça que acabou de entrar: enquanto ela estiver ali e a mão não sair, não mostra nem põe outra no mesmo lugar
+  const [posta, setPosta] = useState<{ p: Pt; o: Posta; op: Opcoes } | null>(null); // a peça que acabou de entrar: enquanto ela estiver ali e a mão não sair, não mostra nem põe outra no mesmo lugar
   const poe = (m: Nivel, tirado?: string) => { if (m !== casa.niveis[ni]) onCasa({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? m : x)) }, tirado); };
 
   useLayoutEffect(() => {
@@ -187,7 +189,8 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   /** O pilar que encostaria numa parede entra nela. O lado comprido corre com a parede, para ele sumir por dentro. */
   const pilarAqui = (p: Pt, solto: boolean): Pilar => ({ id: '', ...pilarEm(n, p, PILARES[op.pilar], raio, solto) });
   const modelo = ferr === 'janela' ? op.janela : op.porta, larg = ferr === 'janela' ? JANELAS[op.janela].w : PORTAS[op.porta].w;
-  const naPosta = (p: Pt) => !!posta && posta.op === op && dist(p, posta.p) < Math.max(ferr === 'porta' || ferr === 'janela' ? larg * 0.6 : 0, 14 / v.k) && [n.aberturas, n.pilares, n.escadas, n.moveis].some((xs) => xs.some((o) => o.id === posta.id)), alvo = livre && (ferr === 'porta' || ferr === 'janela') && !naPosta(livre) ? paredePara(n, livre, larg, Math.max(0.5, 26 / v.k)) : null;
+  const segue = (o: Posta) => [n.aberturas, n.pilares, n.escadas, n.moveis].some((xs: Posta[]) => xs.some((x) => x.id === o.id && x.parede === o.parede && Math.abs((x.pos ?? 0) - (o.pos ?? 0)) < 0.011 && (!x.p || !o.p || dist(x.p, o.p) < 0.011)));
+  const naPosta = (p: Pt) => !!posta && posta.op === op && dist(p, posta.p) < Math.max(ferr === 'porta' || ferr === 'janela' ? larg * 0.6 : 0, 14 / v.k) && segue(posta.o), alvo = livre && (ferr === 'porta' || ferr === 'janela') && !naPosta(livre) ? paredePara(n, livre, larg, Math.max(0.5, 26 / v.k)) : null;
 
   /** Mostra embaixo do ponteiro o que a ferramenta vai fazer ali. */
   const mira = (p: Pt, solto: boolean) => { setLivre(p); setSemIma(solto); if (posta && !naPosta(p)) setPosta(null); if (tracando) setCur(encaixe(p, solto)); };
@@ -233,7 +236,7 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   function colocar(p: Pt, solto: boolean, id: string | null) {
     if (soVer) return;
     if (ferr !== 'apagar' && naPosta(p)) return; // o segundo clique de um duplo clique
-    const entrou = (o: { id: string }) => { onSel(o.id); setPosta({ p, id: o.id, op }); };
+    const entrou = (o: Posta) => { onSel(o.id); setPosta({ p, o, op }); };
     if (ferr === 'porta' || ferr === 'janela') {
       const a = paredePara(n, p, larg, Math.max(0.5, 26 / v.k));
       if (!a) { onDica(n.paredes.length ? 'Aqui não cabe. Escolha um trecho livre de parede.' : 'Desenhe as paredes primeiro.'); return; }
