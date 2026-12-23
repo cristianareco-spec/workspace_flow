@@ -1,0 +1,49 @@
+name: Atualização no Windows
+
+# Instala a versão publicada num Windows limpo e deixa ela se atualizar sozinha para a versão deste ramo.
+# Confere o aviso, a instalação, os dados da pessoa e, no app atualizado, o mapa do projeto. Não publica nada.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['src/App.tsx', 'electron/main.cjs', 'package.json', 'build/**', 'tests/atualizacao-windows-*', 'tests/apoio/espacos-de-antes.json', '.github/workflows/atualizacao-windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  atualizar:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save --ignore-scripts playwright@1.63.0
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R "$GITHUB_REPOSITORY" -p 'Trama-Setup-*.exe' -D velho
+          # O instalador é o deste mesmo commit: espera o App Windows terminar de montar.
+          for i in $(seq 1 60); do
+            read -r id fim < <(gh run list -R "$GITHUB_REPOSITORY" --workflow windows.yml --commit "$GITHUB_SHA" --limit 1 --json databaseId,conclusion --jq '.[0] | "\(.databaseId) \(.conclusion)"') || true
+            [ -n "$fim" ] && break; sleep 10
+          done
+          gh run download -R "$GITHUB_REPOSITORY" -n Trama-instalador-windows -D novo "$id"
+          ls velho novo
+      - shell: bash
+        run: node tests/atualizacao-windows-0.41.mjs velho/*.exe novo/*.exe fotos
+      # O app que ficou instalado depois da atualização, com o mapa: telas, APIs, dados e o que mudou.
+      - shell: bash
+        run: node tests/por-dentro-windows-0.43.mjs fotos/mapa
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos-atualizacao
+          path: fotos
+          if-no-files-found: ignore
