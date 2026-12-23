@@ -228,16 +228,17 @@ Falta testar em uso real:
 ## 0.41 — Projeto de casa peça por peça (em preparo)
 
 Feito:
-- Desenho livre da casa: esticar paredes e cantos, cômodos com medida digitada, portas, janelas, escadas, pilares, telhados e móveis arrastados do catálogo com preço.
+- Desenho livre da casa: esticar paredes e cantos, cômodos com medida digitada; portas, janelas, escadas, pilares e móveis arrastados do catálogo com preço; telhado marcado em dois cantos.
 - Cômodo como peça: dez prontos no catálogo, com o preço real nesta casa; levar, girar, copiar, medir e apagar o cômodo inteiro.
 - Regras de projeto nas portas e na escada: por onde se entra em cada cômodo, para que lado a porta abre, espaço para começar e chegar, caminho livre entre as portas, janela onde a pessoa fica, porta livre de móveis. O que foge disso aparece em "Falta conferir".
 - Custo ao vivo por peça, por etapa e por cômodo, com material e mão de obra; preços trocáveis na tela ou por planilha; comparação com CUB e SINAPI.
-- Telhado, pilares e vigas acompanham as paredes. A viga cresce com o vão, e a sala aberta e a entrada da garagem ficam sem pilar no meio até 6 m.
+- Telhado, pilares e vigas acompanham as paredes. A viga cresce com o vão, e a sala aberta e a entrada da garagem ficam sem pilar no meio até 6 m (teto a 2,70 m ou mais).
 - Tela de toque: botões e campos do tamanho do dedo, no celular (de pé e deitado) e no tablet; dois dedos dão zoom, e puxar perto da parede já estica.
 - Teclado e leitor de tela: o foco segue a peça escolhida e cada mudança de valor é dita uma vez.
-- Puxar as peças direto no 3D, pelas alças. Lado a lado, o 3D cresce enquanto a parede é esticada na planta.
+- Puxar as peças direto no 3D, pelas alças; a janela também sobe e desce. Lado a lado, o 3D cresce enquanto a parede é esticada na planta.
+- Recado na hora quando uma mudança tira um cômodo da conta, com o nome dele e como voltar. Com mais de um pavimento, cada aviso diz de qual é.
 - 3D igual à conta: telha, cumeeira, empena, mureta, piso e vão da escada têm a mesma medida nos dois. O telhado fecha em casa em L, T, U e H, e nas de parede inclinada um aviso diz quanto ele passa. A casa inteira cabe na tela em qualquer aparelho.
-- Criar o projeto pelo celular: dedo parado no fundo do quadro abre o menu. A imagem exportada do quadro leva a planta e a foto do 3D.
+- Criar o projeto pelo celular: dedo parado no fundo do quadro abre o menu. A imagem exportada do quadro leva a planta ou a foto do 3D, como está no card.
 - Nada se perde: a última mudança é guardada ao fechar, e o app avisa quando o navegador não consegue gravar.
 - 3D da casa em camadas, lado a lado com a planta. Card no quadro, 2 modelos na galeria, planta do quadro vira projeto, IA cria e muda a casa.
 

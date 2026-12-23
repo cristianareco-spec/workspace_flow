@@ -72,11 +72,13 @@ SOFTWARE.
 
 ## Pascal Editor — https://github.com/pascalorg/editor
 
+- **Versão lida:** `297a880`, de 21/12/2026.
 - **Algoritmos adaptados (MIT), reescritos para o trama:** encontro de paredes em ângulo, achar os cômodos
-  pelo contorno das paredes, ordem de encaixe do cursor (canto, meio, eixo, grade), pavimentos empilhados,
-  separados ou só um, divisão do telhado em peças e medida da escada. Em `src/data/casa.ts` e no 3D da casa.
-- **Não usado:** modelos 3D, texturas, ícones, sons e a cena de exemplo do Pascal têm outra licença e não
-  estão no trama. O cálculo de custo é próprio (o Pascal não tem).
+  pelo contorno das paredes, ordem de encaixe do cursor (canto, meio, cruzamento, parede e grade), pavimentos
+  empilhados, separados ou só um, divisão do telhado em peças e medida da escada. Em `src/data/casa.ts` e no
+  3D da casa.
+- **Não usado:** os modelos 3D, as texturas, os ícones, os sons e a cena de exemplo do Pascal não têm licença
+  de uso registrada (`ASSETS.md` deles) e não estão no trama. O cálculo de custo é próprio (o Pascal não tem).
 
 ```
 MIT License
