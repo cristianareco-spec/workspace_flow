@@ -18,6 +18,7 @@ import { useTabKeys } from './components/SpaceTabs';
 import { Notice, notify } from './components/Notice';
 import { CarregandoTrama, JanelaPlano, TelaBloqueada } from './components/plano';
 import { assinarPlano } from './data/pagamento';
+import './data/plano'; // confere a licença desde a abertura do app, e não só quando alguém abre Ajustes
 import { Protecao } from './components/Protecao';
 import { insertNode } from './ai/tools';
 import { Icon } from './components/ui';

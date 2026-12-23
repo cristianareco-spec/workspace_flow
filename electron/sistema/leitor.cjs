@@ -110,7 +110,7 @@ async function ler(base, { antes, avisa, parou, maxArquivos } = {}) {
   return { sistema, arquivos: textos.size, cortado, ms: Date.now() - t, quando, git: await historico, mudou };
 }
 
-module.exports = { ler, interessa, historia };
+module.exports = { ler, interessa, historia, PULA };
 
 // Processo do leitor: recebe um pedido, conta o andamento e responde uma vez. Quem pediu fecha o processo.
 if (process.parentPort) process.parentPort.once('message', async ({ data: { base, antes } }) => {

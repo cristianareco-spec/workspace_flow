@@ -1,5 +1,6 @@
 /** Recursos do app de desktop (Electron). No navegador, `desktop` é undefined e o app usa o armazenamento do navegador. */
 import type { Clone, ProjetoConhecido, RepoAchado } from './data/comecar';
+import type { Andamento, Leitura } from './data/porDentro';
 import type { Programa, ProgramaId } from './data/preparo';
 
 export type Provider = 'anthropic' | 'openai' | 'gemini';
@@ -135,6 +136,14 @@ type Bridge = {
     points: (root: string) => Promise<ProjPoint[]>;
     point: (root: string, nome: string) => Promise<ProjPoint[]>;
     restore: (root: string, id: string) => Promise<ProjGit>;
+    /** Por dentro: como o sistema funciona, lido do código, e o que mudou desde um commit. Na cópia de um agente ("frota:id"), qualquer comparação é com o ponto de onde ela saiu. */
+    sistema: (root: string, antes?: string) => Promise<Leitura>;
+    pararSistema: (root: string) => Promise<boolean>;
+    onSistema: (cb: (root: string, p: Andamento) => void) => () => void;
+    /** Avisa quando o código do projeto que está na tela muda. false = este computador não deixa acompanhar a pasta. */
+    vigiar: (root: string) => Promise<boolean>;
+    desvigiar: (root: string) => Promise<boolean>;
+    onMexeu: (cb: (root: string, n: number) => void) => () => void;
     onProgress: (cb: (root: string, p: ProjProgress) => void) => () => void;
   };
   /** Depurador de Node: roda um arquivo, pausa nas linhas marcadas e mostra as variáveis. */

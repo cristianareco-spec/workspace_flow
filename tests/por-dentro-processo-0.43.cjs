@@ -12,16 +12,17 @@ const vira = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const erro = (p) => p.then(() => 'não falhou', (e) => e.message);
 const A = path.resolve('/projetos/a'), B = path.resolve('/projetos/b');
 
-function app({ limite, pergunta, copias = {}, origem } = {}) {
-  const fn = {}, filhos = [], enviados = [];
-  const { soltar } = setup({ origem,
-    ipcMain: { handle: (k, f) => { fn[k] = f; } }, trusted: (e) => { if (!e.dono) throw new Error('Sem permissão.'); }, ensure: async (r) => { if (r === 'proibida') throw new Error('Pasta não liberada.'); if (pergunta && r === A) await pergunta; if (r.startsWith('frota:')) { if (!copias[r]) throw new Error('Não achei esta tarefa.'); return path.resolve(copias[r]); } return path.resolve(r); }, send: (...a) => enviados.push(a), limite,
+function app({ limite, pergunta, copias = {}, origem, conferiu = [] } = {}) {
+  const fn = {}, filhos = [], enviados = [], vigia = { vigiando: null, pedidos: [], largou: [] };
+  const { soltar } = setup({ origem, vigia: ({ avisa }) => ({ vigiar: async (b) => { vigia.pedidos.push(b); vigia.vigiando = b; vigia.avisa = (k) => avisa(b, k); return !/sem-lugar/.test(b); }, largar: (b) => { vigia.largou.push(b); if (vigia.vigiando === b) vigia.vigiando = null; } }),
+    ipcMain: { handle: (k, f) => { fn[k] = f; } }, trusted: (e) => { if (!e.dono) throw new Error('Sem permissão.'); }, ensure: async (r) => { conferiu.push(r); if (r === 'proibida') throw new Error('Pasta não liberada.'); if (pergunta && r === A) await pergunta; if (r.startsWith('frota:')) { if (!copias[r]) throw new Error('Não achei esta tarefa.'); return path.resolve(copias[r]); } return path.resolve(r); }, send: (...a) => enviados.push(a), limite,
     abre: () => { const f = new EventEmitter(); f.morto = 0; f.pedido = null; f.kill = () => { f.morto++; setImmediate(() => f.emit('exit', 0)); }; f.postMessage = (m) => { f.pedido = m; }; filhos.push(f); return f; },
   });
   const e = { dono: true };
-  return { filhos, enviados, soltar, ler: (r, antes) => fn['proj:sistema'](e, r, antes), parar: (r) => fn['proj:sistema-parar'](e, r), cru: fn };
+  return { filhos, enviados, soltar, vigia, conferiu, vigiar: (r) => fn['proj:sistema-vigiar'](e, r), desvigiar: (r) => fn['proj:sistema-desvigiar'](e, r), ler: (r, antes) => fn['proj:sistema'](e, r, antes), parar: (r) => fn['proj:sistema-parar'](e, r), cru: fn };
 }
 
+setTimeout(() => { console.log([...erros, `por-dentro-processo: parou no meio depois de ${n} verificações (uma resposta que nunca veio)`].join('\n')); process.exit(1); }, 12000).unref();
 (async () => {
   {
     const a = app(), p = a.ler(A, 'HEAD'); await vira();
@@ -92,6 +93,36 @@ function app({ limite, pergunta, copias = {}, origem } = {}) {
     igual(a.filhos.at(-1).pedido.base, A, 'soltar uma pasta não mexe na leitura de outra'); a.soltar(path.resolve('/dados/copias/xis')); a.filhos.at(-1).emit('message', { ok: 5 }); igual(await w, 5, 'nem uma de nome parecido');
     // Sem a Frota (app ainda abrindo), a frase é clara e nada trava.
     const s = app({ copias: { [C]: '/dados/copias/x' } }); certo(/Frota/.test(await erro(s.ler(C, 'origem'))) && s.filhos.length === 0, 'cópia sem a Frota pronta: avisa e não lê');
+  }
+  {
+    // Entre pedir e chegar a vez, a cópia pode ter sido juntada, descartada ou ter o .git trocado: quem confere é a Frota, na hora de ler.
+    const C = 'frota:abcd-1234', copias = { [C]: '/dados/copias/x' }, a = app({ copias, origem: async () => 'a1b2c3d4' });
+    const p = a.ler(A), q = erro(a.ler(C, 'origem')); await vira();
+    igual([a.filhos.length, a.conferiu.filter((r) => r === C).length], [1, 1], 'na fila: a pasta foi conferida ao pedir');
+    delete copias[C]; a.filhos[0].emit('message', { ok: 1 }); await p;
+    igual([await q, a.filhos.length], ['Não achei esta tarefa.', 1], 'a cópia saiu enquanto esperava: a frase da Frota, e nenhum processo aberto');
+    copias[C] = '/dados/copias/x'; const r = a.ler(C, 'origem'); await vira(); copias[C] = '/dados/copias/x2'; a.filhos[1].emit('message', { ok: 2 }); igual(await r, 2, 'leu');
+    igual(a.conferiu.filter((x) => x === C).length, 4, 'cada leitura confere ao pedir e ao começar');
+  }
+  {
+    // Vigiar o projeto que está na tela, para o mapa se atualizar sozinho.
+    const C = 'frota:abcd-1234', a = app({ copias: { [C]: '/dados/copias/x' } });
+    igual([await a.vigiar(A), a.vigia.vigiando], [true, A], 'vigia o projeto da tela');
+    a.vigia.avisa(7); igual(a.enviados, [['proj:sistema-mexeu', A, 7]], 'mexeu: a tela recebe o nome do projeto e o número');
+    igual([await a.vigiar(C), a.vigia.pedidos], [false, [A]], 'a cópia de um agente já é acompanhada pela Frota: sem segundo vigia');
+    await a.desvigiar(A); igual([a.vigia.largou, a.vigia.vigiando], [[A], null], 'saiu da tela: larga');
+    igual(await a.vigiar(path.resolve('/projetos/sem-lugar')), false, 'o sistema não deixou: a tela fica sabendo');
+    certo(await erro(a.cru['proj:sistema-vigiar']({}, A)) === 'Sem permissão.' && await erro(a.cru['proj:sistema-desvigiar']({}, A)) === 'Sem permissão.', 'vigiar: só a janela do app pede');
+    certo(await erro(a.vigiar('proibida')) === 'Pasta não liberada.', 'vigiar: pasta sem liberação');
+  }
+  {
+    // Saiu da tela antes de responder à pergunta da pasta: nada fica vigiando sozinho.
+    let responde; const a = app({ pergunta: new Promise((ok) => { responde = ok; }) }), p = a.vigiar(A); await a.desvigiar(A); responde();
+    igual([await p, a.vigia.pedidos], [false, []], 'saiu antes de permitir: não começa a vigiar');
+    // a tela monta, desmonta e monta de novo num instante: vale a última
+    const b = app(), l = [b.vigiar(A), b.desvigiar(A), b.vigiar(A)]; await Promise.all(l); igual([await l[2], b.vigia.vigiando], [true, A], 'montou de novo: vigia');
+    const c = app(), m = [c.vigiar(A), c.vigiar(B), c.desvigiar(A)]; igual([await m[1], c.vigia.vigiando], [true, B], 'trocou de projeto: a saída do antigo não larga o novo');
+    c.soltar(B); igual(c.vigia.vigiando, null, 'a pasta vai ser apagada: o vigia dela sai antes');
   }
   if (erros.length) { console.log(erros.join('\n')); console.log(`\npor-dentro-processo: ${n - erros.length} ok, ${erros.length} falha(s)`); process.exit(1); }
   console.log(`por-dentro-processo: ${n} verificações ok`);

@@ -187,7 +187,7 @@ async function scan(root, progress = () => {}) {
 }
 
 /** O que dá para fazer, pelos cards do trama, na cópia de um agente. Gravar, enviar e voltar versões é da Frota. */
-const NA_COPIA = ['scan', 'list', 'read', 'write', 'search', 'symbols', 'diff', 'git', 'run', 'rename', 'delete'].map((x) => `proj:${x}`);
+const NA_COPIA = ['scan', 'list', 'read', 'write', 'search', 'symbols', 'diff', 'git', 'run', 'rename', 'delete', 'sistema', 'sistema-parar'].map((x) => `proj:${x}`);
 const MUDA = ['proj:write', 'proj:rename', 'proj:delete', 'proj:undo'];
 
 function setup({ getMain, userData, remoto, copias }) {
@@ -378,10 +378,10 @@ function setup({ getMain, userData, remoto, copias }) {
     else if (fs.existsSync(path.join(base, '.git')) || cur) { await fsp.writeFile(gi, cur + (cur && !cur.endsWith('\n') ? '\n' : '') + '# chaves locais (adicionado pelo trama)\n.env\n', 'utf8'); ignorado = true; protegido = true; }
     return { arquivo: '.env', criado, ignorado, protegido };
   });
-  require('./pordentro.cjs').setup({ ipcMain, trusted, ensure, send });
+  const { soltar } = require('./pordentro.cjs').setup({ ipcMain, trusted, ensure, send, origem: (root) => copias().referenciaDe(copiaDe(root)) });
   require('./oficina.cjs').setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick });
   // para o resto do app só valem pastas de verdade: a cópia de um agente não vira projeto de outra tarefa
-  return { allow, liberada: (root) => allowed.has(path.resolve(root)), ensure: async (root) => { if (copiaDe(root)) throw new Error('Escolha a pasta do projeto.'); return ensure(root); } };
+  return { allow, soltar, liberada: (root) => allowed.has(path.resolve(root)), ensure: async (root) => { if (copiaDe(root)) throw new Error('Escolha a pasta do projeto.'); return ensure(root); } };
 }
 
 module.exports = { setup, scan, areaOf, moduleOf, extOf, LANG };

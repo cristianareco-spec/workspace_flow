@@ -404,7 +404,7 @@ const pastas = projeto.setup({ getMain: () => mainWin, userData: DATA, remoto: (
 const trocando = (agente) => !!preparo?.trocando(agente);
 const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA, copia: (id) => frota.pasta(id), mexeu: (id) => frota.tocou(id), trocando });
 // Frota: vários agentes ao mesmo tempo, cada um na sua cópia do projeto (0.41).
-frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, ensure: pastas.ensure, trocando });
+frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, ensure: pastas.ensure, soltar: pastas.soltar, trocando });
 // Primeira abertura: prepara os agentes deste computador, traz o primeiro projeto e mantém os agentes em dia (0.41).
 let conversas = null;
 preparo = require('./preparo.cjs').setup({ getMain: () => mainWin, DATA, terminal, frota, conversas: { usando: (id) => conversas?.usando(id) ?? 0 } });

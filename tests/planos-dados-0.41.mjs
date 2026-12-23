@@ -25,6 +25,14 @@ ok(P.useAssinatura.getState().plano === 'trama' && P.useAssinatura.getState().li
 ok(P.PLANOS.dev.centavos === 19790 && P.precoPorMes('dev') === 'R$\u00a0197,90 por mês' && P.PLANOS.dev.nome === 'tramapify. dev', 'o plano de desenvolvimento, com o preço que o dono deu');
 await assinarPlano('trama').then(() => ok(false, 'sem cobrança ligada, assinar não pode dar certo'), (e) => ok(/não está ligada/.test(e.message), 'assinar avisa que a cobrança não está ligada'));
 
+// ---- a licença é conferida desde a abertura: quem faz isso trabalha só por ser carregado, então tem de vir junto com o app, e não só com a tela de Ajustes
+const raiz = fileURLToPath(new URL('..', import.meta.url)), junto = new Set(), fila = ['src/main.tsx'];
+while (fila.length) {
+  const f = fila.pop(); if (junto.has(f)) continue; junto.add(f);
+  for (const [, de] of readFileSync(path.join(raiz, f), 'utf8').matchAll(/^(?:import|export)\s(?!type\b)(?:[^'";]*?\sfrom\s+)?'(\.[^']+)'/gm)) { const b = path.posix.join(path.posix.dirname(f), de), achou = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'].map((x) => b + x).find((x) => /\.tsx?$/.test(x) && fs.existsSync(path.join(raiz, x))); if (achou) fila.push(achou); }
+}
+ok(junto.has('src/data/plano.ts') && !junto.has('src/screens/Ajustes.tsx') && junto.size > 100, `a conferência da licença vem na abertura do app (${junto.size} arquivos na abertura)`);
+
 // ---- plano padrão: nada trancado para quem já usa
 const CARDS = [['novelo'], ['mutirao'], ['pipe'], ['crm'], ['build'], ['cena'], ['dev', 'terminal'], ['dev', 'frota'], ['dev', 'n8n'], ['dev', 'passo'], ['dev', 'crm'], ['note'], ['step'], ['web'], ['dev', 'notion'], ['dev', 'clickup']];
 for (const [t, k] of CARDS) { ok(T.liberado(T.recursoDoCard(t, k)) && !T.recusaDaIA(T.recursoDoCard(t, k)), `padrão: ${t} ${k ?? ''} livre`); }

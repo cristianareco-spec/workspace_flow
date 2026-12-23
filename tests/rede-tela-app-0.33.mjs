@@ -40,7 +40,7 @@ try {
   await page.getByLabel('Client ID do token de serviço').fill('abcdef123456.access');
   await page.getByLabel('Client Secret do token de serviço').fill(SEG);
   await page.getByRole('button', { name: 'Salvar token' }).click(); await page.waitForTimeout(400);
-  r.recusa = await page.getByRole('status').last().innerText();
+  r.recusa = await page.getByRole('status').filter({ hasText: /\S/ }).last().innerText(); // a última que diz alguma coisa: há uma sempre pronta e vazia para o leitor de tela
   ok(/não o da página de login/.test(r.recusa), 'aceitou o endereço do login do Access: ' + r.recusa);
   await page.getByLabel('Endereço do sistema').fill('https://sistema.empresa.com.br/painel');
   await page.getByRole('button', { name: 'Salvar token' }).click(); await page.waitForTimeout(500);

@@ -5,12 +5,15 @@
  *
  * A pasta também pode ser a cópia de um agente da Frota, "frota:<id>": a tela só conhece esse nome. O caminho dela vem de
  * `ensure`, e o commit de onde ela saiu vem de `origem`. A tela não escolhe nenhum dos dois.
+ *
+ * Enquanto um projeto está na tela, o vigia (electron/sistema/vigia.cjs) diz quando o código dele muda. As cópias dos
+ * agentes não precisam: a Frota já acompanha cada uma.
  */
 const os = require('node:os'), path = require('node:path');
 const LEITOR = path.join(__dirname, 'sistema', 'leitor.cjs'), LIMITE = 120000, ORIGEM = 'origem';
 const eCopia = (root) => /^frota:/.test(String(root ?? '')), nomeDe = (root) => (eCopia(root) ? String(root) : path.resolve(String(root || '')));
 
-function setup({ ipcMain, trusted, ensure, send, abre, origem, limite = LIMITE }) {
+function setup({ ipcMain, trusted, ensure, send, abre, origem, limite = LIMITE, vigia: criar = require('./sistema/vigia.cjs').criarVigia }) {
   const lendo = new Map(); // pedido -> { quem, base, pronto, parou, para (fecha o processo), solta (responde a quem pediu) }
   let vez = Promise.resolve();
   const abrir = abre ?? (() => require('electron').utilityProcess.fork(LEITOR, [], { serviceName: 'trama leitor', stdio: 'ignore', execArgv: [`--max-old-space-size=${os.totalmem() < 5e9 ? 900 : 1800}`] }));
@@ -34,6 +37,9 @@ function setup({ ipcMain, trusted, ensure, send, abre, origem, limite = LIMITE }
     if (lendo.has(chave)) return lendo.get(chave).pronto;
     const it = { quem };
     const le = async () => {
+      if (it.parou) throw new Error('Leitura parada.');
+      // Confere a pasta de novo, já na vez: enquanto esperava, a cópia pode ter sido juntada ou descartada.
+      it.base = await ensure(root);
       if (!copia || !quando || it.parou) return roda(it, quando || undefined);
       if (!origem) throw new Error('A Frota ainda está abrindo.');
       const r = await roda(it, await origem(quem));
@@ -53,8 +59,22 @@ function setup({ ipcMain, trusted, ensure, send, abre, origem, limite = LIMITE }
   });
   // Sai da lista na hora: pedir de novo a mesma leitura começa outra, em vez de receber a que foi parada.
   const para = (qual) => { for (const [chave, it] of lendo) if (qual(it)) { lendo.delete(chave); it.parou = true; it.para?.(); it.solta(); } };
-  /** Esta pasta vai ser apagada: o Windows não apaga uma pasta com arquivo aberto, então a leitura dela sai antes. */
-  const soltar = (pasta) => para((it) => it.base === pasta || !!it.base?.startsWith(pasta + path.sep));
+  const vigia = criar({ avisa: (base, n) => send('proj:sistema-mexeu', base, n) });
+  let naTela = null; // o projeto que a tela quer acompanhar agora
+  ipcMain.handle('proj:sistema-vigiar', async (e, root) => {
+    trusted(e);
+    if (eCopia(root)) return false;
+    const quem = naTela = nomeDe(root), base = await ensure(root);
+    return naTela === quem && vigia.vigiar(base);
+  });
+  ipcMain.handle('proj:sistema-desvigiar', async (e, root) => {
+    trusted(e);
+    if (naTela === nomeDe(root)) naTela = null;
+    vigia.largar(nomeDe(root));
+    return true;
+  });
+  /** Esta pasta vai ser apagada: o Windows não apaga uma pasta com arquivo aberto, então quem a lê ou vigia sai antes. */
+  const soltar = (pasta) => { const dela = (b) => b === pasta || !!b?.startsWith(pasta + path.sep); para((it) => dela(it.base)); if (dela(naTela)) { vigia.largar(naTela); naTela = null; } };
   return { soltar };
 }
 
