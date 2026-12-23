@@ -86,7 +86,7 @@ const PERIGOS = [
   [/\brm\s+(?:-[a-z-]*\s+)*-[a-z]*[rf]|\bremove-item\b|\bdel\s+(?:\/\w\s+)*\/[sq]|\brmdir\s+\/s|\brd\s+\/s|\bgit\s+(?:clean|reset\s+--hard|checkout\s+--)|\bmkfs|\bdd\s+if=|\bshred\b|\bformat\s+[a-z]:/i, 'Apaga arquivos ou desfaz mudanças.'],
   [/\bdrop\s+(?:table|database|schema)\b|\btruncate\s+(?:table\s+)?\w|\bmigrate\s+reset\b|\bdb\s+(?:reset|push)\b|\bdelete\s+from\b/i, 'Pode apagar dados do banco.'],
   [/\bgit\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*push\b|\bgh\s+\w|\b(?:npm|pnpm|yarn)\s+publish\b|\bvercel\b|\bnetlify\s+deploy\b|\bwrangler\s+(?:deploy|publish)\b|\bfirebase\s+deploy\b|\bfly\s+deploy\b|\b(?:ssh|scp|rsync)\s/i, 'Envia ou publica algo fora deste computador.'],
-  [/(?:^|[\s/\\'"=])\.env(?!\.(?:example|sample|template)\b)(?:\.[\w-]+)?(?=$|[\s'"|;&)])|\bid_(?:rsa|ed25519)\b|\bcredentials\b|\.pem\b|\bprintenv\b/i, 'Mexe com chaves ou senhas do projeto.'],
+  [/(?:^|[\s/\\'"=:])\.env(?!\.(?:example|sample|template)\b)(?:\.[\w-]+)?(?=$|[\s'"|;&)])|\bid_(?:rsa|ed25519)\b|\bcredentials\b|\.pem\b|\bprintenv\b/i, 'Mexe com chaves ou senhas do projeto.'],
   [/\bgit\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*(?:stash\s+(?:drop|clear|pop)|update-ref|symbolic-ref|branch\s+(?:-[dDfmM]\b|--(?:delete|force|move))|tag\s+-[df]\b|reflog\s+(?:expire|delete)|gc\b|prune\b|remote\s+(?:add|remove|rm|set-url))/i, 'Mexe no histórico guardado do projeto, que esta cópia divide com ele.'],
   [/\bmklink\b|\bnew-item\b[^\n]*\b(?:junction|symboliclink)\b|\bln\s+-[a-z]*s/i, 'Liga esta cópia a outra pasta do computador.'],
   [/\bkillall\b|\btaskkill\b|\bpkill\b|\bshutdown\b|\breg\s+(?:add|delete)\b/i, 'Fecha programas ou mexe no sistema.'],
@@ -105,7 +105,7 @@ const REFAZ_ARQUIVO = /(?:^|\/)(?:[^/]+\.(?:log|tsbuildinfo|pyc)|\.eslintcache|\
 const seRefaz = (f) => REFAZ_PASTA.test(f) || REFAZ_ARQUIVO.test(f);
 
 const TERMINAL = /^(?:Bash|PowerShell)$/;
-const EDITA = /^(?:Edit|MultiEdit|Write|NotebookEdit|apply_patch)$/;
+const EDITA = /^(?:Edit|MultiEdit|Write|NotebookEdit|apply_patch|Delete)$/;
 const PERGUNTA = /^(?:AskUserQuestion|ExitPlanMode|request_user_input)$/;
 /** Caminho curto: dentro da cópia, a partir dela; fora, só o nome do arquivo. */
 function arquivoCurto(f, copia) {
@@ -117,7 +117,8 @@ function arquivoCurto(f, copia) {
 function fazendoDe(ferramenta, input = {}, copia = '') {
   const arq = input?.file_path ?? input?.notebook_path ?? input?.path;
   if (TERMINAL.test(ferramenta)) return `Rodando ${curto(input?.command, 80)}`;
-  if (EDITA.test(ferramenta)) return arq ? `Editando ${arquivoCurto(arq, copia)}` : 'Editando arquivos';
+  if (EDITA.test(ferramenta)) return arq ? `${ferramenta === 'Delete' ? 'Apagando' : 'Editando'} ${arquivoCurto(arq, copia)}` : 'Editando arquivos';
+  if (ferramenta === 'Terminal aberto') return 'Digitando num comando aberto';
   if (ferramenta === 'Read') return `Lendo ${arquivoCurto(arq, copia)}`;
   if (/^(?:Grep|Glob|LS)$/.test(ferramenta)) return 'Procurando no projeto';
   if (/^Web(?:Search|Fetch)$/.test(ferramenta)) return 'Pesquisando na internet';
@@ -130,9 +131,9 @@ function permissaoDe(ferramenta, input = {}) {
   // edição mostra o arquivo e o que entra nele; leitura e internet, o endereço; qualquer outra, tudo o que foi pedido
   const onde = String(input?.file_path ?? input?.notebook_path ?? input?.url ?? input?.path ?? input?.query ?? '');
   const entra = EDITA.test(ferramenta) ? [input?.content, input?.new_string, input?.new_source, input?.patch, input?.input, input?.command, ...(Array.isArray(input?.edits) ? input.edits.map((e) => e?.new_string) : [])].filter((x) => typeof x === 'string' && x).join('\n…\n') : '';
-  const alvo = cmd || (EDITA.test(ferramenta) && [onde, entra].filter(Boolean).join('\n\n')) || (/^(?:Read|WebFetch|WebSearch)$/.test(ferramenta) && onde) || JSON.stringify(input ?? {}, null, 1);
-  const oque = cmd ? 'rodar um comando' : EDITA.test(ferramenta) ? 'mudar um arquivo' : ferramenta === 'Read' ? 'ler um arquivo' : /^Web/.test(ferramenta) ? 'acessar a internet' : `usar ${curto(String(ferramenta).replace(/^mcp__/, '').replace(/__/g, ' '), 60)}`;
-  return { ferramenta: String(ferramenta ?? ''), oque, texto: alvo.slice(0, MAX_TEXTO), ...(alvo.length > MAX_TEXTO ? { cortado: true } : {}), motivo: curto(input?.description, 200), perigo: perigoDe(cmd || (EDITA.test(ferramenta) && onde) || alvo), sempre: podeSempre(ferramenta, input) };
+  const alvo = cmd || (EDITA.test(ferramenta) && [onde, entra].filter(Boolean).join('\n\n')) || (/^(?:Read|WebFetch|WebSearch)$/.test(ferramenta) && onde) || (ferramenta === 'Terminal aberto' ? 'O programa não mostra o que ele vai digitar.' : JSON.stringify(input ?? {}, null, 1));
+  const oque = cmd ? 'rodar um comando' : ferramenta === 'Delete' ? 'apagar um arquivo' : ferramenta === 'Terminal aberto' ? 'digitar num comando que já está aberto' : EDITA.test(ferramenta) ? 'mudar um arquivo' : ferramenta === 'Read' ? 'ler um arquivo' : /^Web/.test(ferramenta) ? 'acessar a internet' : `usar ${curto(String(ferramenta).replace(/^mcp__/, '').replace(/__/g, ' '), 60)}`;
+  return { ferramenta: String(ferramenta ?? ''), oque, texto: alvo.slice(0, MAX_TEXTO), ...(alvo.length > MAX_TEXTO ? { cortado: true } : {}), motivo: curto(input?.description, 200), perigo: ferramenta === 'Delete' ? 'Apaga arquivos ou desfaz mudanças.' : perigoDe(cmd || (EDITA.test(ferramenta) && onde) || alvo), sempre: podeSempre(ferramenta, input) };
 }
 
 const FALHAS = {
@@ -178,7 +179,7 @@ function passosDe(t, evento, d, agora) {
     case 'PostToolUseFailure': return mudarPasso(t, combinaCom(d, t.copia), { ok: false, fim: agora, erro: d.is_interrupt === true ? 'Você interrompeu.' : String(d.error ?? '').trim().slice(0, 1200) });
     case 'Interrompido': return t.passos?.at(-1)?.tipo === 'interrompeu' ? t : novoPasso(t, { tipo: 'interrompeu', alvo: '', em: agora });
     case 'Stop': return novoPasso(t, { tipo: 'terminou', alvo: '', em: agora });
-    case 'StopFailure': return novoPasso(t, { tipo: 'falhou', alvo: FALHAS[d.error] || 'A IA parou por um erro.', em: agora });
+    case 'StopFailure': return novoPasso(t, { tipo: 'falhou', alvo: FALHAS[d.error] || curto(d.detalhe, 160) || 'A IA parou por um erro.', em: agora });
     default: return t;
   }
 }
@@ -194,7 +195,7 @@ function permissaoRespondida(t, agora) {
 /** Aplica um sinal do agente. Devolve um objeto novo; sinal desconhecido não muda nada. */
 function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
   const d = dados && typeof dados === 'object' ? dados : {};
-  const CONHECIDOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'SessionEnd', 'Interrompido'];
+  const CONHECIDOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'SessionEnd', 'Interrompido', 'Segue'];
   if (!CONHECIDOS.includes(evento)) return t0;
   let t = { ...passosDe(t0, evento, d, agora), ultimoSinal: agora };
   delete t.confianca;
@@ -202,7 +203,7 @@ function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
   if (typeof d.session_id === 'string' && ID_SESSAO.test(d.session_id)) t.sessaoId = d.session_id;
   switch (evento) {
     case 'UserPromptSubmit': {
-      const { falha: _f, pergunta: _q, permissao: _p, antes: _a, fazendo: _z, conflito: _c, ...r } = t;
+      const { falha: _f, limite: _l, pergunta: _q, permissao: _p, antes: _a, fazendo: _z, conflito: _c, ...r } = t;
       return { ...r, conversou: true, atividade: 'trabalhando', desde: agora };
     }
     case 'PreToolUse': {
@@ -231,13 +232,17 @@ function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
     }
     case 'Notification': {
       if (d.notification_type === 'idle_prompt' || d.notification_type === 'agent_completed') return t.atividade === 'trabalhando' || t.atividade === 'conferindo' ? mudar(t, 'parado', agora) : t;
-      if (d.notification_type === 'agent_needs_input' || d.notification_type === 'elicitation_dialog') return t.atividade === 'permissao' ? t : mudar(t, 'pergunta', agora);
+      if (d.notification_type === 'agent_needs_input' || d.notification_type === 'elicitation_dialog') return t.atividade === 'permissao' ? t : mudar(d.message ? { ...t, pergunta: curto(d.message, 300) } : t, 'pergunta', agora);
       return t;
     }
     case 'Stop': case 'StopFailure': {
       const { permissao: _p, antes: _a, fazendo: _z, pergunta: _q, ...r } = t;
-      if (evento === 'StopFailure') return { ...r, atividade: 'falhou', desde: agora, falha: FALHAS[d.error] || 'A IA parou por um erro. Tente continuar daqui.' };
+      if (evento === 'StopFailure') return { ...r, atividade: 'falhou', desde: agora, ...(d.error === 'rate_limit' ? { limite: true } : {}), falha: FALHAS[d.error] || (d.detalhe ? `A IA parou por um erro: ${curto(d.detalhe, 240)}` : 'A IA parou por um erro. Tente continuar daqui.') };
       return { ...r, atividade: 'parado', desde: agora, turnos: (t.turnos || 0) + 1, resposta: String(d.last_assistant_message ?? '').trim().slice(0, 6000) };
+    }
+    case 'Segue': { // a pergunta que só aparecia no terminal foi respondida lá
+      if (t.atividade !== 'pergunta') return t0;
+      const { pergunta: _q, ...r } = t; return mudar(r, 'trabalhando', agora);
     }
     case 'Interrompido': { // a pessoa apertou Esc no terminal: o agente espera uma nova ordem
       const { permissao: _p, antes: _a, fazendo: _z, pergunta: _q, ...r } = t;
@@ -296,4 +301,4 @@ function programaDireto(agente, file, { win, existe, node }) {
   return js && node ? { file: node, antes: [js] } : null;
 }
 
-module.exports = { MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, perguntaConfianca, promptRecado, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };
+module.exports = { PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, perguntaConfianca, promptRecado, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };

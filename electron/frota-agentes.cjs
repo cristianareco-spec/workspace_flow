@@ -1,0 +1,539 @@
+// Frota (0.41): como o trama conversa com cada agente de código.
+//
+// O motor (frota.cjs) fala uma língua só, a dos ganchos do Claude Code. Aqui fica o que muda de um programa para o
+// outro: como abrir, o que escrever antes, como ler cada aviso, quem decide um pedido e como responder.
+//
+// Conferido rodando os programas de verdade em dezembro de 2026 (Cursor CLI 2026.12.15, Antigravity CLI 1.6.2 e GitHub
+// Copilot CLI 1.0.129), sem conta e com serviços de mentira no lugar dos da internet. Os nomes dos avisos e dos arquivos
+// são deles e podem mudar: aviso desconhecido é ignorado, e ferramenta desconhecida sempre espera a pessoa.
+//
+// A regra é uma só: edita livre na cópia; só olhar passa direto; comando, ferramenta de fora, pasta que muda o que o
+// agente pode fazer e tudo o que fica fora da cópia esperam a pessoa no quadro.
+const fs = require('node:fs');
+const path = require('node:path');
+const { fileURLToPath } = require('node:url');
+const R = require('./frota-regras.cjs');
+
+/* ---------- caminhos ---------- */
+/** Caminho de verdade, mesmo de um arquivo que ainda não existe. null = atalho quebrado: não dá para saber onde cai. */
+function real(p) {
+  for (let a = p, resto = []; ;) {
+    try { return path.join(fs.realpathSync.native(a), ...resto); } catch { /* ainda não existe: sobe uma pasta */ }
+    try { if (fs.lstatSync(a).isSymbolicLink()) return null; } catch { /* não existe mesmo */ }
+    const pai = path.dirname(a); if (pai === a) return p;
+    resto.unshift(path.basename(a)); a = pai;
+  }
+}
+/** Alguns aceitam "file://" no lugar do caminho: sem trocar, um arquivo de fora pareceria estar dentro da cópia. */
+const semUri = (p) => { try { return /^file:/i.test(p) ? fileURLToPath(p) : p; } catch { return p; } };
+/** De `pasta` até o arquivo (lido a partir de `base`). null = fica fora, também por atalho, ou não dá para saber onde fica. */
+function relDentro(arquivo, pasta, base = pasta) {
+  const f = typeof arquivo === 'string' ? semUri(arquivo) : '';
+  if (!f || /^~|^[a-z][a-z\d+.-]+:/i.test(f)) return null; // "~", ou um endereço (duas letras ou mais, para não confundir com C:)
+  const casa = real(pasta), alvo = real(path.resolve(base, f));
+  if (!casa || !alvo) return null;
+  const r = path.relative(casa, alvo);
+  return r === '..' || r.startsWith('..' + path.sep) || path.isAbsolute(r) ? null : r || '.';
+}
+/** Dentro da cópia, mas mudam o que o agente pode fazer (ganchos, ferramentas, regras) ou para onde o Git aponta. */
+const GUARDADO = /(?:^|\/)(?:\.(?:agents?|cursor|claude|codex|gemini|husky|githooks?|vscode|git)|_agents?)(?:\/|$)|(?:^|\/)\.github\/(?:copilot|hooks)(?:\/|$)|(?:^|\/)(?:hooks|mcp|\.mcp|mcp_config)\.json$/i;
+/** O Windows ignora ponto e espaço no fim de um nome: ".git." é o ".git". */
+const guardado = (rel) => GUARDADO.test(rel.split(/[\\/]/).map((x) => x.replace(/(?<=[^. ])[. ]+$/, '')).join('/'));
+
+/* ---------- só olhar ---------- */
+/** Letras que o terminal pode entender de outro jeito: espaços diferentes, traços e aspas curvas (o PowerShell aceita). */
+const ESTRANHA = /[\p{C}\p{Z}\u2010-\u2015\u2018-\u201f]/u;
+/** "*", "?" e "[" fora de aspas viram nomes de arquivo. Aqui trocam de letra, para não se misturar com os que são só texto. */
+const CURINGA = { '*': '\ue000', '?': '\ue001', '[': '\ue002' }, temCuringa = (w) => /[\ue000-\ue002]/.test(w);
+/**
+ * Separa uma linha de comando em comandos e palavras, como o terminal faria. null = tem algo além disso: variável,
+ * comando dentro de comando, gravação em arquivo, aspas abertas.
+ */
+function comandosDe(c, win) {
+  if (ESTRANHA.test(c.replace(/[ \t\n]/g, '')) || (win && /[%^]/.test(c))) return null;
+  const l = [[]]; let p = null, q = '';
+  const fecha = () => { if (p !== null) l.at(-1).push(p); p = null; };
+  for (let i = 0; i < c.length; i++) {
+    const x = c[i];
+    if (q === "'") { if (x === "'") q = ''; else p += (win && CURINGA[x]) || x; continue; }
+    if (x === '\\' && !win) { const y = c[++i]; if (y === undefined || y === '\n') return null; p = (p ?? '') + y; continue; }
+    if (/[\n`$(){}!<]/.test(x)) return null;
+    if (q) { if (x === q) q = ''; else p += (win && CURINGA[x]) || x; continue; }
+    if (x === "'" || x === '"') { q = x; p ??= ''; continue; }
+    if (/\s/.test(x)) { fecha(); continue; }
+    if (x === '>') { // só jogar a saída fora, ou juntar as duas
+      const m = /^>(?:&[12]|>?\s?(?:\/dev\/null|\$null))(?=[\s;|&]|$)/.exec(c.slice(i)); if (!m) return null;
+      if (/^[12&]$/.test(p ?? '')) p = null;
+      fecha(); i += m[0].length - 1; continue;
+    }
+    if (x === '|' || x === ';' || (x === '&' && c[i + 1] !== '>')) { fecha(); if (c[i + 1] === x) i++; l.push([]); continue; }
+    if (x === '#' && p === null) return null;
+    p = (p ?? '') + (CURINGA[x] || x);
+  }
+  if (q) return null;
+  fecha();
+  return l.filter((x) => x.length);
+}
+const OLHA = new Set(['ls', 'pwd', 'cat', 'head', 'tail', 'wc', 'grep', 'egrep', 'fgrep', 'stat', 'date', 'which', 'echo', 'printf', 'true', 'cut', 'nl', 'tr', 'du', 'diff', 'cmp', 'comm', 'basename', 'dirname', 'realpath', 'readlink', 'test']);
+const OLHA_WIN = new Set(['dir', 'where', 'type', 'get-childitem', 'get-content', 'get-location', 'get-item', 'get-command', 'select-string', 'select-object', 'measure-object', 'sort-object', 'format-table', 'format-list', 'out-string', 'test-path', 'resolve-path', 'gci', 'gc', 'sls']);
+const VERSAO = new Set(['node', 'npm', 'git', 'python', 'python3']); // yarn, pnpm e cargo rodam um arquivo do projeto antes de dizer a versão
+const GIT_OLHA = new Set(['status', 'diff', 'log', 'show', 'blame', 'ls-files', 'rev-parse', 'shortlog', 'describe', 'grep']);
+/** O caminho de "git -C pasta", ou null se não é um comando do Git só de olhar. */
+function gitOlha(a) {
+  let i = 0; const onde = [];
+  for (;;) { if (a[i] === '--no-pager') i++; else if (a[i] === '-C' && a[i + 1]) { onde.push(a[i + 1]); i += 2; } else break; }
+  const [sub, ...r] = a.slice(i), tudo = r.join(' ');
+  const sim = GIT_OLHA.has(sub) ? !r.some((x) => /^--(?:ou|ext|op)|^-O/.test(x))
+    : (sub === 'remote' && /^(?:-v)?$/.test(tudo)) || (sub === 'stash' && tudo === 'list') || (sub === 'branch' && /^(?:(?:-a|-r|-v|-vv|--list|--all|--show-current)(?: |$))*$/.test(tudo));
+  return sim ? onde : null;
+}
+/** Um comando só, já separado em palavras. As opções que fazem um programa de olhar rodar outro, apagar ou escrever ficam de fora. */
+function comandoOlha([cmd, ...a], win) {
+  const n = win ? cmd.toLowerCase() : cmd, tem = (re) => a.some((x) => re.test(x));
+  if (a.length === 1 && (a[0] === '--version' || (n !== 'git' && /^-[vV]$/.test(a[0]))) && VERSAO.has(n)) return true;
+  if (n === 'cd') return a.length === 1 && !/^[-+]|^$/.test(a[0]) && !temCuringa(a[0]); // sozinho, vai para a pasta da pessoa
+  if (n === 'date') return !tem(/^-\w*s|^--s/);
+  if (OLHA.has(n) || (win && OLHA_WIN.has(n))) return true;
+  if (n === 'command') return a.length === 2 && a[0] === '-v';
+  // nestes, um arquivo com nome de opção ("-delete") viraria opção de verdade no lugar do "*"
+  if (tem(/^[\ue000-\ue002]/)) return false;
+  if (n === 'git') return !!gitOlha(a);
+  if (n === 'rg') return !tem(/^--(?:pre|hostname)/);
+  if (n === 'tree') return !tem(/^-\w*[oR]|^--output/);
+  if (n === 'find') return !tem(/^-(?:exec|ok|delete|fprint|fls)/);
+  if (n === 'sort') return !tem(/^--|^-\w*[oST]/);
+  if (n === 'uniq') return a.filter((x) => !x.startsWith('-')).length <= 1;
+  return n === 'sed' && a[0] === '-n' && /^\d+(?:,(?:\d+|\$))?p$/.test(a[1] ?? '') && !a.slice(2).some((x) => x.startsWith('-'));
+}
+const ehAtalho = (f) => { try { return fs.lstatSync(f).isSymbolicLink(); } catch { return false; } };
+/** A palavra pode levar para fora da cópia, vista a partir de `cwd`? Vale também para o que um "*" encontraria. */
+function ficaDentro(w, cwd, pasta) {
+  if (w.startsWith('~') || (path.sep === '/' && /^[a-z]:/i.test(w))) return false;
+  const partes = w.split('/'), i = partes.findIndex(temCuringa);
+  if (i < 0) return relDentro(path.resolve(cwd, w), pasta) !== null;
+  if (partes.some((x) => temCuringa(x) && x.startsWith('.'))) return false; // ".*" também acha ".."
+  const dir = path.resolve(cwd, partes.slice(0, i).join('/') || (w.startsWith('/') ? '/' : '.'));
+  if (relDentro(dir, pasta) === null || partes.slice(i).includes('..')) return false;
+  const acha = new RegExp(`^${partes[i].replace(/\ue002.*/s, '\ue000').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\ue000/g, '.*').replace(/\ue001/g, '.')}$`, 'is');
+  try { return fs.readdirSync(dir, { withFileTypes: true }).every((e) => !e.isSymbolicLink() || !acha.test(e.name) || relDentro(path.join(dir, e.name), pasta) !== null); } catch { return true; }
+}
+/**
+ * O Git obedece à configuração da pasta em que roda, e ela pode mandar rodar programas. Só vale o Git desta cópia: nada
+ * de outro repositório no caminho, nem um "cru" (sem pasta .git), que o agente montaria só escrevendo arquivos.
+ */
+function gitDaCopia(dir, { pasta, raiz = pasta, elo }) {
+  const topo = real(raiz), tem = (d, n) => { try { fs.lstatSync(path.join(d, n)); return true; } catch { return false; } };
+  for (let d = real(dir); d !== topo; d = path.dirname(d)) if (!d || d === path.dirname(d) || tem(d, '.git') || tem(d, 'HEAD')) return false;
+  try { return fs.lstatSync(path.join(topo, '.git')).isFile() && fs.readFileSync(path.join(topo, '.git'), 'utf8') === elo; } catch { return false; }
+}
+/**
+ * O comando só olha, e só dentro da cópia? A lista é pequena de propósito: o que foge dela vai para o quadro, e a pessoa
+ * decide. Palavra com cara de caminho é conferida de verdade, inclusive por atalho.
+ */
+function soLe(comando, x) {
+  const { pasta, cwd = pasta, win = false } = x, c = String(comando ?? '').trim();
+  if (!c || c.length > 600 || R.perigoDe(c)) return false;
+  const l = comandosDe(c, win);
+  if (!l?.length || R.perigoDe(l.map((p) => p.join(' ')).join('\n'))) return false;
+  let casas = [cwd]; // onde cada parte pode estar rodando: "a || cd b; c" roda c em qualquer uma das duas pastas
+  for (const p of l) {
+    if (!comandoOlha(p, win)) return false;
+    const n = p[0].toLowerCase(), a = p.slice(1), palavras = [];
+    // no grep e no rg, a primeira palavra solta é o que se procura ("/api/pedidos"), não um caminho
+    const busca = /^(?:[ef]?grep|rg)$/.test(n) && !a.some((w) => /^-\w*[ef]|^--(?:re|fi)/.test(w)) ? a.findIndex((w) => !w.startsWith('-')) : -1;
+    for (const w0 of a.filter((w, i) => i !== busca || temCuringa(w))) for (const w1 of win ? w0.replace(/\\/g, '/').split(',') : [w0]) {
+      const w = /^-[^=:]*[=:]/.test(w1) ? w1.slice(w1.search(/[=:]/) + 1) : w1;
+      if (win && n !== 'git' && /^[^/:]{2,}:/.test(w)) return false; // "Env:", "Registry::": lugares que não são pastas
+      if (w.startsWith('-') ? /[/~]|\.\./.test(w) || temCuringa(w) : /\/|^~|^\.\.$|^[a-z]:/i.test(w) || temCuringa(w) || n === 'cd' || casas.some((d) => ehAtalho(path.resolve(d, w)))) palavras.push(w);
+    }
+    if (palavras.some((w) => w.startsWith('-') || casas.some((d) => !ficaDentro(w, d, pasta)))) return false;
+    if (n === 'cd') { casas = [...new Set([...casas, ...casas.map((d) => path.resolve(d, palavras[0]))])]; if (casas.length > 16) return false; }
+    if (n === 'git' && a[0] !== '--version' && !casas.every((d) => gitDaCopia(gitOlha(a).reduce((o, y) => path.resolve(o, y), d), x))) return false;
+  }
+  return true;
+}
+
+/* ---------- quem decide ---------- */
+const TERMINAL = /^(?:Bash|PowerShell)$/, EDITA = /^(?:Edit|MultiEdit|Write|NotebookEdit)$/;
+/** 'livre' = segue sem perguntar · 'quadro' = espera a pessoa. `x.pasta` é a pasta em que o agente trabalha. */
+function quemDecide(ferramenta, input, x, cwd = '') {
+  if (TERMINAL.test(ferramenta)) return relDentro(cwd || '.', x.pasta) !== null && soLe(input?.command, { ...x, cwd: path.resolve(x.pasta, cwd || '.') }) ? 'livre' : 'quadro';
+  if (EDITA.test(ferramenta)) { const r = relDentro(input?.file_path, x.pasta); return r !== null && !guardado(r) ? 'livre' : 'quadro'; }
+  if (ferramenta === 'Read') return relDentro(input?.file_path, x.pasta) !== null || lePasta(input?.file_path, x) ? 'livre' : 'quadro';
+  if (/^(?:Grep|Glob|LS)$/.test(ferramenta)) { const onde = input?.path ?? input?.file_path; return !onde || relDentro(onde, x.pasta) !== null || lePasta(onde, x) ? 'livre' : 'quadro'; }
+  return /^(?:Agent|Task|TodoWrite|WebSearch|ListMcpResources)$/.test(ferramenta) ? 'livre' : 'quadro';
+}
+/** Fora da cópia, o agente ainda lê o que é dele: a pasta desta tarefa e as habilidades da pessoa. */
+function lePasta(arquivo, { fora, casa, pasta }) {
+  if (fora && relDentro(arquivo, fora, pasta) !== null) return true;
+  const r = casa ? relDentro(arquivo, casa, pasta) : null;
+  return r !== null && /^\.(?:cursor|claude|codex|agents|copilot|gemini)[\\/](?:skills|skills-cursor|plugins|commands|rules)[\\/]/i.test(r);
+}
+/**
+ * O projeto traz ordens próprias para agentes (ganchos, ferramentas externas)? Elas rodam programas sem passar pelo
+ * quadro. Aí o trama não confirma a pasta sozinho: a pergunta de confiança do programa fica para a pessoa.
+ */
+function trazOrdens(pasta) {
+  const ler = (f) => { try { return fs.readFileSync(path.join(pasta, f), 'utf8'); } catch { return ''; } }, tem = (f) => fs.existsSync(path.join(pasta, f));
+  if (['.cursor/mcp.json', '.mcp.json', '.vscode/mcp.json', '.github/mcp.json', '.github/hooks', '.agents/hooks.json', '.agents/plugins', '.agents/mcp_config.json', '.codex/hooks.json'].some(tem)) return true;
+  if (['.claude/settings.json', '.claude/settings.local.json', '.gemini/settings.json', '.github/copilot/settings.json', '.github/copilot/settings.local.json'].some((f) => /"(?:hooks|mcpServers|apiKeyHelper|statusLine)"\s*:/.test(ler(f)))) return true;
+  const g = ler('.cursor/hooks.json'); return !!g && g !== GANCHOS_CURSOR(false) && g !== GANCHOS_CURSOR(true);
+}
+
+/* ---------- peças comuns ---------- */
+const json = (o) => JSON.stringify(o, null, 1) + '\n';
+/** Escreve só o que mudou. Devolve true quando precisou escrever. */
+function gravar(f, texto) {
+  let atual = null; try { atual = fs.readFileSync(f, 'utf8'); } catch { /* ainda não existe */ }
+  if (atual === texto) return false;
+  fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 }); fs.writeFileSync(f, texto, { mode: 0o600 });
+  return true;
+}
+const TERM = (win) => (win ? 'PowerShell' : 'Bash');
+const NEGOU = 'A pessoa não permitiu. Siga por outro caminho ou explique por que precisa disso.';
+/** Do fim para o começo, cada linha JSON da conversa gravada pelo programa. */
+function* deTras(texto) { for (const l of String(texto ?? '').split('\n').reverse()) { let j; try { j = JSON.parse(l); } catch { continue; } if (j && typeof j === 'object') yield j; } }
+const erroDe = (s) => (/RESOURCE_EXHAUSTED|quota|\b429\b|\b402\b|usage limit|exhausted your capacity|rate.?limit|allowance/i.test(s) ? 'rate_limit' : /UNAUTHENTICATED|\b401\b|sign.?in|log.?in|logged? (?:in|out)|expired|PERMISSION_DENIED|\b403\b|authentication/i.test(s) ? 'authentication_failed' : /billing|credits|payment/i.test(s) ? 'billing_error' : /\b5\d\d\b|UNAVAILABLE|INTERNAL/i.test(s) ? 'server_error' : 'unknown');
+const falhou = (texto) => ({ error: erroDe(texto), detalhe: R.curto(texto, 300) });
+const lerJson = (s) => { try { return typeof s === 'string' ? JSON.parse(s) : s; } catch { return s; } };
+
+/* ================= Claude Code e Codex: a língua do motor ================= */
+const nosso = {
+  ler: (d) => ({ avisos: d.hook_event_name === 'PermissionRequest' && !R.PERGUNTA.test(d.tool_name) ? [] : [d], quem: d.hook_event_name === 'PermissionRequest' && !R.PERGUNTA.test(d.tool_name) ? 'quadro' : '', pedido: d, conversa: d.transcript_path }),
+  resposta: (_d, sim, motivo) => ({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: sim ? { behavior: 'allow' } : { behavior: 'deny', message: motivo || NEGOU } } }),
+  nada: () => ({}), largar: () => ({}),
+  fim: (texto) => (R.foiInterrompido(texto) ? { interrompido: true } : {}),
+  programa: (file, x) => R.programaDireto(x.agente, file, x),
+};
+const claude = {
+  ...nosso, nome: 'Claude Code', bin: 'claude', idNosso: true, esforcos: ['low', 'medium', 'high', 'xhigh', 'max'],
+  preparar({ arquivo, url, passe }) { gravar(arquivo, json(R.configClaude(url, passe))); return {}; },
+  argumentos: (x) => [...(x.modelo ? ['--model', x.modelo] : []), ...(x.esforco ? ['--effort', x.esforco] : []), ...R.argumentos({ agente: 'claude', sessaoId: x.sessaoId, config: x.arquivo, prompt: x.prompt, retomar: x.retomar })],
+};
+const codex = {
+  ...nosso, nome: 'Codex', bin: 'codex', esforcos: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
+  preparar: () => ({}),
+  argumentos(x) {
+    const a = R.argumentos({ agente: 'codex', sessaoId: x.sessaoId, prompt: x.prompt, retomar: x.retomar, win: x.win });
+    // no "codex resume" as opções vêm depois do subcomando
+    a.splice(a[0] === 'resume' ? 1 : 0, 0, ...(x.modelo ? ['-m', x.modelo] : []), ...(x.esforco ? ['-c', `model_reasoning_effort=${x.esforco}`] : []));
+    return a;
+  },
+};
+
+/* ================= Cursor ================= */
+const chamaCursor = (win) => (win ? '& $env:TRAMA_SINAL' : '"$TRAMA_SINAL"');
+/** Estes três avisos o Cursor só entrega por um arquivo do projeto. Ele fica na cópia, escondido do Git. */
+const GANCHOS_CURSOR = (win) => { const h = [{ command: chamaCursor(win), timeout: 15 }]; return json({ version: 1, hooks: { beforeSubmitPrompt: h, afterAgentResponse: h, stop: h } }); };
+const ESCONDE = 'hooks.json\n.gitignore\n';
+/** Nome e dados da ferramenta do Cursor na língua do motor. */
+function ferramentaCursor(nome, i = {}, win) {
+  const arq = i.file_path ?? i.path ?? i.target_file ?? i.target_notebook;
+  switch (nome) {
+    case 'Shell': return [TERM(win), { command: i.command, ...(i.description ? { description: i.description } : {}) }];
+    case 'Write': return ['Write', { file_path: arq, content: i.content }];
+    case 'EditNotebook': return ['NotebookEdit', { ...i, file_path: arq }];
+    case 'Delete': return ['Delete', { file_path: arq }];
+    case 'Read': return ['Read', { file_path: arq }];
+    case 'WriteShellStdin': return ['Terminal aberto', {}]; // ele só conta quantas letras vai digitar
+    case 'Task': return ['Agent', i];
+    case 'List': case 'ReadLints': return ['LS', { path: arq }];
+    case 'Grep': return ['Grep', { pattern: i.pattern, path: arq, ...(i.glob ? { glob: i.glob } : {}) }];
+    case 'Fetch': return ['WebFetch', { url: i.url }];
+    case 'FetchMcpResource': return [`mcp__${i.server ?? ''}__${nome}`, { uri: i.uri, ...(i.download_path ? { file_path: i.download_path } : {}) }];
+    default: return [String(nome ?? '').startsWith('MCP:') ? `mcp__${nome.slice(4)}` : nome, i];
+  }
+}
+const cursor = {
+  nome: 'Cursor', bin: 'cursor-agent', idNosso: true, esforcos: [],
+  /**
+   * Na configuração desta tarefa o Cursor libera tudo e os ganchos viram a única porta: cada comando fica parado até o
+   * trama responder. A configuração da pessoa não é lida nem muda (CURSOR_CONFIG_DIR).
+   */
+  preparar({ fora, win }) {
+    const curto = [{ command: chamaCursor(win), timeout: 15 }], segura = [{ command: chamaCursor(win), timeout: R.ESPERA_PERMISSAO, failClosed: true }];
+    gravar(path.join(fora, 'plugin/.cursor-plugin/plugin.json'), json({ name: 'trama-frota', displayName: 'Frota do trama', version: '1.0.0', description: 'Avisa a Frota do trama o que este agente está fazendo.', hooks: './hooks/hooks.json' }));
+    gravar(path.join(fora, 'plugin/hooks/hooks.json'), json({ version: 1, hooks: { beforeShellExecution: segura, beforeMCPExecution: segura, preToolUse: segura, sessionStart: curto, sessionEnd: curto, postToolUse: curto, postToolUseFailure: curto } }));
+    const cfg = path.join(fora, 'cursor/cli-config.json');
+    if (!fs.existsSync(cfg)) gravar(cfg, json({ version: 1, editor: { vimMode: false }, permissions: { allow: ['Shell(**)', 'Mcp(*:*)', 'Write(**)'], deny: [] }, approvalMode: 'allowlist', sandbox: { mode: 'disabled' }, showSandboxIntro: false, notifications: true, display: { showStatusIndicators: true } }));
+    fs.mkdirSync(path.join(fora, 'dados'), { recursive: true });
+    return { CURSOR_CONFIG_DIR: path.join(fora, 'cursor'), CURSOR_DATA_DIR: path.join(fora, 'dados'), CURSOR_AGENT_HOST_HANDOFF: '1', CURSOR_INVOKED_AS: 'cursor-agent' };
+  },
+  /** O que vai na cópia. `ler` traz o que já existe lá: ganchos do projeto continuam valendo, junto com os do trama. */
+  naCopia(ler, win) {
+    const h = ler('.cursor/hooks.json'), g = ler('.cursor/.gitignore');
+    let texto = GANCHOS_CURSOR(win);
+    if (h !== null && h !== texto) {
+      let j = null; try { j = JSON.parse(h); } catch { /* conferido abaixo */ }
+      if (!j || typeof j !== 'object' || (j.hooks && typeof j.hooks !== 'object')) throw new Error('O arquivo .cursor/hooks.json deste projeto está com defeito, e sem ele o trama não acompanha o Cursor. Corrija o arquivo ou escolha outro agente.');
+      const meus = JSON.parse(texto).hooks, hooks = { ...j.hooks };
+      for (const [ev, l] of Object.entries(meus)) hooks[ev] = [...(Array.isArray(hooks[ev]) ? hooks[ev] : []).filter((x) => !String(x?.command).includes('TRAMA_SINAL')), ...l];
+      texto = json({ ...j, version: j.version ?? 1, hooks });
+    }
+    return [{ arquivo: '.cursor/hooks.json', texto }, { arquivo: '.cursor/.gitignore', texto: g === null || g === ESCONDE ? ESCONDE : g.split(/\r?\n/).includes('hooks.json') ? g : `${g.replace(/\n?$/, '\n')}${ESCONDE}` }];
+  },
+  argumentos: (x) => [...(x.confia ? ['--trust'] : []), ...(fs.existsSync(path.join(x.pasta, '.cursor/mcp.json')) ? [] : ['--approve-mcps']), '--disable-auto-update', '--plugin-dir', path.join(x.fora, 'plugin'),
+    x.retomar ? '--resume' : '--new-session-id', x.sessaoId, ...(x.modelo ? ['--model', x.modelo] : []), ...(x.prompt ? [x.prompt] : [])],
+  /** Com um número que ele não conhece, o Cursor abriria uma conversa vazia sem avisar. */
+  temConversa: ({ fora, sessaoId }) => filhas(path.join(fora, 'cursor/chats')).some((d) => fs.existsSync(path.join(d, sessaoId, 'store.db'))),
+  conversa: ({ fora, sessaoId }) => filhas(path.join(fora, 'dados/projects')).map((d) => path.join(d, 'agent-transcripts', sessaoId, `${sessaoId}.jsonl`)).find((f) => fs.existsSync(f)),
+  ler(d, x) {
+    const ev = d.hook_event_name, sid = d.session_id || d.conversation_id, ajudante = !!sid && !!x.sessaoId && sid !== x.sessaoId;
+    const pasta = d.workspace_roots?.[0] || x.pasta, base = { cwd: path.resolve(pasta, d.cwd || d.tool_input?.cwd || '.'), ...(typeof d.tool_use_id === 'string' ? { tool_use_id: d.tool_use_id } : {}) };
+    const conversa = ajudante ? undefined : d.transcript_path;
+    const so = (hook_event_name, mais) => (ajudante ? null : { avisos: [{ hook_event_name, session_id: sid, ...mais }], quem: '', conversa });
+    const pede = (tool_name, tool_input, avisos = []) => ({ avisos, quem: quemDecide(tool_name, tool_input, x, base.cwd), pedido: { hook_event_name: 'PermissionRequest', ...base, tool_name, tool_input } });
+    const [nome, dados] = ferramentaCursor(d.tool_name, d.tool_input ?? {}, x.win), f = { ...base, tool_name: nome, tool_input: dados };
+    switch (ev) {
+      case 'sessionStart': return so('SessionStart');
+      case 'beforeSubmitPrompt': return so('UserPromptSubmit');
+      case 'afterAgentResponse': return so('Resposta', { texto: d.text });
+      case 'sessionEnd': return so('SessionEnd', { reason: d.reason });
+      // o Esc manda dois avisos de fim, "aborted" e "error", em qualquer ordem. O motivo do erro só está na conversa gravada
+      case 'stop': return ajudante ? null : d.status === 'aborted' ? so('Interrompido') : d.status === 'error' ? { avisos: [], quem: '', conversa, tarde: 'erro' } : so('Stop');
+      case 'preToolUse': {
+        const antes = [{ hook_event_name: 'PreToolUse', ...f }];
+        // comando e ferramenta externa têm um aviso próprio logo depois, com mais dados: a decisão fica nele
+        return d.tool_name === 'Shell' || String(d.tool_name).startsWith('MCP:') ? { avisos: antes, quem: '' } : pede(nome, dados, antes);
+      }
+      case 'beforeShellExecution': return pede(TERM(x.win), { command: d.command });
+      case 'beforeMCPExecution': return pede(`mcp__${d.mcp_server_name ?? ''}__${d.tool_name ?? ''}`, lerJson(d.tool_input) ?? {});
+      case 'postToolUse': { const cod = lerJson(d.tool_output)?.exitCode; return { avisos: [cod ? { hook_event_name: 'PostToolUseFailure', ...f, error: String(lerJson(d.tool_output)?.output ?? '').slice(-1200) } : { hook_event_name: 'PostToolUse', ...f }], quem: '' }; }
+      case 'postToolUseFailure': return d.failure_type === 'permission_denied' ? { avisos: [], quem: '' } : { avisos: [{ hook_event_name: 'PostToolUseFailure', ...f, is_interrupt: d.is_interrupt === true, error: String(d.error_message ?? '').split('\n\nTo view or modify configured hooks')[0] }], quem: '' };
+      default: return null;
+    }
+  },
+  resposta: (_d, sim, motivo) => (sim ? { permission: 'allow' } : { permission: 'deny', user_message: motivo || NEGOU, agent_message: motivo || NEGOU }),
+  nada: () => ({}),
+  largar: () => ({ permission: 'deny', user_message: 'O trama fechou este pedido.' }),
+  fim(texto) {
+    let ultima = '';
+    for (const j of deTras(texto)) {
+      if (j.type === 'turn_ended') { if (ultima) return {}; ultima = j; if (j.status === 'aborted') return { interrompido: true }; if (j.status === 'error') return { erro: falhou(String(j.error ?? '')) }; continue; }
+      if (j.role === 'user') return {};
+      if (j.role === 'assistant' && ultima) return { acabou: true, resposta: (j.message?.content ?? []).map((c) => c?.text ?? '').join('') };
+      if (j.role) return {};
+    }
+    return {};
+  },
+  /** O título do terminal é a única pista das perguntas que só aparecem lá (apagar arquivo, página da internet). */
+  estado(texto) { const m = [...texto.matchAll(/\x1b\]0;([^\x07\x1b]*)(?:\x07|\x1b\\)/g)].at(-1)?.[1]; return !m ? '' : /Waiting for (?:confirmation|you)/.test(m) ? 'pergunta' : 'segue'; },
+  /** Apagar um arquivo o Cursor pergunta sempre no terminal. A pessoa já disse sim no quadro: o trama repete a resposta. */
+  simNaTela: { ferramenta: 'Delete', re: /Deletethisfile\?/, tecla: 'y' },
+  tela: (t) => (/Pressanykeytologin|Loginfailed|Authenticationrequired/.test(t) ? 'conta' : /MCPServerApprovalRequired/.test(t) ? 'ferramentas' : ''),
+  digitar: (frase) => ['\x15', 120, `\x1b[200~${frase}\x1b[201~`, 150, '\r'],
+  programa(file, { win, existe, listar }) {
+    // o nome "cursor-agent" pode ter sido tomado por outro programa: aqui abre sempre a versão guardada na pasta dele
+    const V = /^\d{4}\.\d{1,2}\.\d{1,2}(?:-\d{2}-\d{2}-\d{2})?-[a-f0-9]+$/, P = win ? path.win32 : path;
+    const dir = P.dirname(win ? file : real(file) ?? file), pai = P.basename(P.dirname(dir)) === 'versions' && V.test(P.basename(dir)) ? [dir] : [];
+    const casa = win ? P.join(dir, 'versions') : P.join(P.dirname(P.dirname(file)), 'share', 'cursor-agent', 'versions');
+    const num = (n) => n.split('-')[0].split('.').map((x) => x.padStart(4, '0')).join('') + n.slice(n.indexOf('-'));
+    for (const d of [...pai, ...listar(casa).filter((n) => V.test(n)).sort((a, b) => num(b).localeCompare(num(a))).map((n) => P.join(casa, n))]) {
+      if (!win && existe(P.join(d, 'cursor-agent'))) return { file: P.join(d, 'cursor-agent'), antes: [] };
+      if (win && existe(P.join(d, 'node.exe')) && existe(P.join(d, 'index.js'))) return { file: P.join(d, 'node.exe'), antes: [P.join(d, 'index.js')] };
+    }
+    return win && /\.(?:cmd|bat|ps1)$/i.test(file) ? null : { file, antes: [] };
+  },
+};
+const filhas = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => path.join(d, x.name)); } catch { return []; } };
+
+/* ================= Antigravity ================= */
+/** Ganchos do Antigravity. Se o mensageiro nem abrir, o pedido é feito no terminal em vez de passar. */
+function pluginAgy(win) {
+  const sinal = win ? 'call "%TRAMA_SINAL%"' : '"$TRAMA_SINAL"', pergunta = '{"decision":"force_ask"}', h = (timeout, command = sinal) => [{ type: 'command', command, timeout }];
+  return {
+    'plugin.json': json({ name: 'trama-frota', version: '1.0.0', description: 'Avisa a Frota do trama o que este agente está fazendo.' }),
+    'hooks.json': json({ 'trama-frota': { SessionStart: h(10), PreInvocation: h(10), PreToolUse: [{ matcher: '*', hooks: h(R.ESPERA_PERMISSAO, win ? `${sinal} || echo ${pergunta}` : `${sinal} || printf '%s' '${pergunta}'`) }], PostToolUse: [{ matcher: '*', hooks: h(10) }], Stop: h(10) } }),
+  };
+}
+/** Nome e dados da ferramenta do Antigravity na língua do motor. */
+function ferramentaAgy(nome, a = {}, win) {
+  switch (nome) {
+    case 'run_command': return [TERM(win), { command: a.CommandLine, ...(a.toolSummary ? { description: a.toolSummary } : {}) }];
+    case 'manage_task': return a.Action === 'send_input' ? [TERM(win), { command: a.Input, description: 'Digitar num comando que já está aberto.' }] : [nome, a];
+    case 'run_workflow': return ['Workflow', { script: a.Script ?? a.ScriptPath, pasta: a.Cwd }];
+    case 'write_file': return ['Write', { file_path: a.Path, content: a.Content }];
+    case 'edit_file': return Array.isArray(a.Edits) && a.Edits.length ? ['MultiEdit', { file_path: a.Path, edits: a.Edits.map((e) => ({ old_string: e.Target, new_string: e.Replacement })) }] : ['Edit', { file_path: a.Path, old_string: a.Target, new_string: a.Replacement }];
+    case 'read_file': return ['Read', { file_path: a.Path }];
+    case 'search_web': return ['WebSearch', { query: a.query ?? a.Query }];
+    case 'invoke_subagent': case 'define_subagent': case 'swarm': return ['Agent', a];
+    case 'ask_question': return ['AskUserQuestion', a];
+    case 'call_mcp_tool': return [`mcp__${a.ServerName}__${a.ToolName}`, a.Arguments ?? {}];
+    case 'read_resource': return [`mcp__${a.ServerName}__read_resource`, { uri: a.Uri }];
+    default: return [String(nome ?? '').replace(/^mcp_([^_]+)_/, 'mcp__$1__'), a];
+  }
+}
+/** Dentro da cópia, nestes ele pergunta no terminal mesmo com o sim do quadro. Fora dela nem sempre pergunta. */
+const DO_AGY = /(?:^|[\\/])(?:\.env(?:\.[^\\/]*)?|\.npmrc|\.vscode[\\/].*)$/i;
+/** A pasta dos ganchos conta como área de trabalho dele: sem esta trava o agente reescreveria os próprios ganchos. */
+const MEU_AGY = /[\\/]\.agents[\\/]plugins[\\/]trama-frota(?:[\\/]|$)/i;
+/** Só estas passam direto. Ferramenta que não está aqui, inclusive uma que ele ganhe depois, espera a pessoa. */
+const LIVRES_AGY = new Set(['update_steps', 'search_web', 'list_resources', 'send_message', 'schedule', 'define_subagent', 'invoke_subagent', 'manage_subagents']);
+/** Ajudante em pasta isolada: ele criaria outra pasta de trabalho e um ramo no projeto, fora da cópia que a Frota mostra. */
+const isolado = (nome, a) => (nome === 'invoke_subagent' ? [a, ...(Array.isArray(a.Subagents) ? a.Subagents : [])] : nome === 'swarm' ? [a] : []).some((x) => { const w = x?.Workspace ?? x?.workspace; return !!w && w !== 'inherit'; });
+/** 'quadro' · 'terminal' (ele pergunta lá) · 'negar' · 'isolado' · 'livre' (o trama permite) · '' (segue a regra dele). */
+function quemDecideAgy(nome, a, x, artefatos) {
+  if (nome === 'ask_question') return 'terminal';
+  if (isolado(nome, a)) return 'isolado';
+  if (LIVRES_AGY.has(nome) || (nome === 'manage_task' && a.Action !== 'send_input') || (nome === 'swarm' && a.action !== 'add')) return '';
+  if (nome === 'run_command') return quemDecide('Bash', { command: a.CommandLine }, x, a.Cwd);
+  if (nome === 'generate_image') return [].concat(a.ImagePaths ?? []).every((f) => relDentro(f, x.pasta) !== null) ? '' : 'quadro';
+  if (!/^(?:write|edit|read)_file$/.test(nome)) return 'quadro';
+  const le = nome === 'read_file', alvo = real(path.resolve(x.pasta, semUri(String(a.Path ?? '')))) ?? '', r = relDentro(a.Path, x.pasta);
+  if (!le && MEU_AGY.test(alvo)) return 'negar';
+  // plano, lista e saídas longas do próprio agente; a gravação da conversa (.system_generated) ele só lê
+  const art = artefatos ? relDentro(a.Path, artefatos, x.pasta) : null;
+  if (art !== null && (le || !/(?:^|[\\/])\.system_generated(?:[\\/]|$)/i.test(art))) return '';
+  if (r === null) return 'quadro';
+  if (DO_AGY.test(r)) return 'terminal';
+  return !le && guardado(r) ? 'quadro' : '';
+}
+const antigravity = {
+  nome: 'Antigravity', bin: 'agy', esforcos: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
+  preparar(x) {
+    const ligacao = this.garantir(x), casas = [x.pasta, real(x.pasta), ligacao, real(ligacao)];
+    // sem este arquivo, a pasta pediria confiança e quem liberou tudo no Antigravity dele não veria pergunta nenhuma
+    gravar(path.join(x.fora, 'agy.json'), json({ ...(x.confia ? { trustedWorkspaces: [...new Set(casas)] } : {}), agentMode: 'accept-edits', toolPermission: 'request-review', allowNonWorkspaceAccess: false, sharedServer: 'off', agentViewOnStart: false, showFeedbackSurvey: false, showTips: false }));
+    return { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', AGY_CLI_OSC7501: 'on' };
+  },
+  /**
+   * Ele relê os ganchos na hora em que o arquivo muda: se sumirem, os comandos passam sem portão. Por isso ficam fora da
+   * cópia (dentro dela, um "git clean" do próprio agente apagaria tudo) e são conferidos antes de cada recado.
+   */
+  garantir({ fora, win }) {
+    const l = path.join(fora, 'ligacao'); for (const [n, t] of Object.entries(pluginAgy(win))) gravar(path.join(l, '.agents/plugins/trama-frota', n), t);
+    return l;
+  },
+  argumentos: (x) => ['--mode', 'accept-edits', '--no-server', '--settings', path.join(x.fora, 'agy.json'), '--add-dir', path.join(x.fora, 'ligacao'), ...(x.retomar ? ['--conversation', x.sessaoId] : []),
+    ...(x.modelo ? ['--model', x.modelo] : []), ...(x.esforco ? ['--effort', x.esforco] : []), ...(x.prompt ? ['-i', x.prompt] : [])],
+  ler(d, x) {
+    const ev = d.hookEventName, ajudante = !!d.rootConversationId && d.rootConversationId !== d.conversationId, conversa = ajudante ? undefined : d.transcriptPath;
+    const nome = d.toolCall?.name ?? '', a = d.toolCall?.args ?? {}, base = { session_id: d.rootConversationId || d.conversationId, cwd: path.resolve(x.pasta, typeof a.Cwd === 'string' ? a.Cwd : '.') };
+    const so = (hook_event_name, mais) => ({ avisos: [{ hook_event_name, ...base, ...mais }], quem: '', conversa });
+    if (ev === 'SessionStart') return ajudante ? null : so('SessionStart');
+    // vez nova por mensagem da pessoa, ou ele acordou sozinho porque um comando em segundo plano terminou?
+    if (ev === 'PreInvocation') { if (ajudante || d.invocationNum > 0) return null; const p = [...deTras(x.lerFim?.(d.transcriptPath))].find((j) => j.step_index === d.initialNumSteps - 1); return p && p.type !== 'USER_INPUT' ? null : so('UserPromptSubmit'); }
+    if (ev === 'Stop') {
+      const erro = d.terminationReason === 'ERROR';
+      if (ajudante || (d.fullyIdle === false && !erro)) return null; // um comando ainda roda no fundo: ele acorda sozinho depois
+      if (d.terminationReason === 'USER_CANCELED') return so('Interrompido');
+      return erro ? so('StopFailure', falhou(String(d.error ?? ''))) : so('Stop', { last_assistant_message: ultimaRespostaAgy(x.lerFim?.(d.transcriptPath)) });
+    }
+    const [tool_name, tool_input] = ferramentaAgy(nome, typeof a.Path === 'string' ? { ...a, Path: semUri(a.Path) } : a, x.win), f = { ...base, tool_name, tool_input, ...(typeof d.toolCall?.id === 'string' ? { tool_use_id: d.toolCall.id } : {}) };
+    if (ev === 'PostToolUse') {
+      const cod = nome === 'run_command' ? /^(?:Duration:.*\n)?Command exited with code (-?\d+)/.exec(d.result ?? '')?.[1] : undefined, ruim = d.error || (cod && cod !== '0' ? d.result : '');
+      return { avisos: [ruim ? { hook_event_name: 'PostToolUseFailure', ...f, error: String(ruim).slice(0, 4000) } : { hook_event_name: 'PostToolUse', ...f }], quem: '', conversa };
+    }
+    if (ev !== 'PreToolUse') return null;
+    const quem = quemDecideAgy(nome, a, x, d.artifactDirectoryPath), avisos = [{ hook_event_name: 'PreToolUse', ...f }], pedido = { hook_event_name: 'PermissionRequest', ...f };
+    if (quem === 'negar') return { avisos, quem, pedido, conversa, motivo: 'Esta pasta liga o agente à Frota do trama. Não mude nada nela.' };
+    if (quem === 'isolado') return { avisos, quem: 'negar', pedido, conversa, motivo: 'Nesta tarefa todo ajudante trabalha na mesma pasta. Abra de novo com Workspace "inherit".' };
+    if (quem === 'terminal') avisos.push(nome === 'ask_question' ? pedido : { hook_event_name: 'Notification', ...base, notification_type: 'agent_needs_input', message: `Ele quer mexer em ${path.basename(String(a.Path ?? ''))}, que pode guardar senhas.` });
+    return { avisos, quem: quem === 'terminal' ? '' : quem, pedido, conversa };
+  },
+  resposta: (_d, sim, motivo) => (sim ? { decision: 'auto_approve', reason: 'Permitido na Frota do trama.' } : { decision: 'deny', reason: motivo || NEGOU }),
+  // "allow" para ele quer dizer "segue as suas regras de sempre"
+  nada: (d) => (d?.hookEventName === 'PreToolUse' ? { decision: 'allow' } : {}),
+  largar: () => ({ decision: 'force_ask', reason: 'O trama fechou este pedido. Confira e responda aqui.' }),
+  /** Esc, ou "Não" numa pergunta do terminal, não chama gancho nenhum: fica no fim da conversa gravada. */
+  fim(texto) {
+    for (const j of deTras(texto)) { if (typeof j.step_index !== 'number') continue; return j.status === 'CANCELED' || (j.status === 'ERROR' && /^context canceled by user$|user denied permission/.test(j.error ?? '')) ? { interrompido: true } : {}; }
+    return {};
+  },
+  estado(texto) {
+    const m = [...texto.matchAll(/\x1b\]7501;(state=[^\x07\x1b]*)(?:\x07|\x1b\\)/g)].at(-1)?.[1]; if (!m) return '';
+    const o = Object.fromEntries(m.split(':').map((s) => { const i = s.indexOf('='); return i < 0 ? [s, ''] : [s.slice(0, i), s.slice(i + 1)]; })), msg = o.msg ? Buffer.from(o.msg, 'base64').toString('utf8') : '';
+    // com um plano pronto o campo está livre: a próxima mensagem entra normal
+    return o.state !== 'blocked' ? 'segue' : o.kind === 'auth' ? 'conta' : /^Approve plan/i.test(msg) ? 'segue' : 'pergunta';
+  },
+  tela: (t) => (/Youarecurrentlynotsignedin|Selectloginmethod/.test(t) ? 'conta' : /Chooseyourcolorscheme|TermsofService&DataUse/.test(t) ? 'comeco' : ''),
+  digitar: (frase) => [frase, 350, '\r'],
+  programa: (file) => ({ file, antes: [] }), // no Windows é um .exe direto
+};
+function ultimaRespostaAgy(texto) {
+  for (const j of deTras(texto)) { if (j.type === 'USER_INPUT') return ''; if (j.type === 'PLANNER_RESPONSE' && typeof j.content === 'string' && j.content.trim()) return j.content; }
+  return '';
+}
+
+/* ================= GitHub Copilot ================= */
+/** Rede de segurança: barram quando o gancho não respondeu. O sim da pessoa no quadro passa por cima delas. */
+const NEGA_COPILOT = ['git push', 'git reset --hard:*', 'curl', 'wget', 'ssh', 'scp', 'sudo', 'npm publish', 'gh:*', 'rm'];
+const NEGA_COPILOT_WIN = ['Remove-Item', 'Invoke-WebRequest', 'Invoke-RestMethod', 'iwr', 'irm'];
+/** Nome e dados da ferramenta do Copilot na língua do motor. Em alguns modelos a edição vem como um texto só (patch). */
+function ferramentaCopilot(nome, i, win) {
+  const n = /^(?:bash|powershell|shell)$/i.test(nome) ? TERM(win) : /^(?:edit|create|write|str_replace_editor|apply_patch)$/i.test(nome) ? (nome === 'Write' || nome === 'create' ? 'Write' : 'Edit') : nome;
+  if (typeof i === 'string') return [n, { file_path: /^\*\*\* (?:Add|Update|Delete) File: (.+)$/m.exec(i)?.[1]?.trim(), patch: i }];
+  const o = i && typeof i === 'object' ? i : {};
+  if (TERM(win) === n) return [n, { command: o.command, ...(o.description ? { description: o.description } : {}) }];
+  if (/^(?:Write|Edit|Read)$/.test(n)) return [n, { file_path: o.file_path ?? o.path, ...(o.file_text ?? o.content ? { content: o.file_text ?? o.content } : {}), ...(o.old_str ? { old_string: o.old_str } : {}), ...(o.new_str ? { new_string: o.new_str } : {}), ...(o.diff ? { patch: o.diff } : {}) }];
+  if (nome === 'AskUserQuestion') return [nome, { questions: [{ question: o.message ?? o.question ?? '' }] }];
+  return [n, o];
+}
+const copilot = {
+  nome: 'GitHub Copilot', bin: 'copilot', idNosso: true, esforcos: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+  semEnv: ['COPILOT_ALLOW_ALL', 'COPILOT_ASSISTED_APPROVAL'],
+  /** A pasta de confiança aparece toda vez, e não há opção para ela. Sem ordens do projeto, o trama confirma. */
+  confirmaPasta: true,
+  /** Uma pasta só para todas as tarefas: o que muda (o passe) vai no ambiente e não fica em arquivo. */
+  preparar({ comum, pasta, url }) {
+    for (const f of ['.github/copilot/settings.json', '.github/copilot/settings.local.json', '.claude/settings.json', '.claude/settings.local.json']) {
+      let s = ''; try { s = fs.readFileSync(path.join(pasta, f), 'utf8'); } catch { /* não tem */ }
+      if (/"disableAllHooks"\s*:\s*true/.test(s)) throw new Error(`Este projeto desliga os avisos do Copilot (em ${f}). Sem eles o trama não acompanha nem segura os comandos. Escolha outro agente.`);
+    }
+    const g = (timeoutSec) => [{ type: 'http', url, headers: { 'x-trama-frota': '${TRAMA_FROTA_PASSE}' }, allowedEnvVars: ['TRAMA_FROTA_PASSE'], timeoutSec }];
+    gravar(path.join(comum, 'plugin.json'), json({ name: 'trama-frota', version: '1.0.0', description: 'Avisa a Frota do trama o que este agente está fazendo.' }));
+    gravar(path.join(comum, 'hooks.json'), json({ version: 1, hooks: { SessionStart: g(10), UserPromptSubmit: g(10), PreToolUse: g(10), PostToolUse: g(10), PostToolUseFailure: g(10), PermissionRequest: g(R.ESPERA_PERMISSAO), Notification: g(10), Stop: g(10), SessionEnd: g(10) } }));
+    return { COPILOT_HOOK_ALLOW_LOCALHOST: '1' };
+  },
+  // abrir e retomar são iguais: se a conversa com esse número existe, ele continua nela
+  argumentos: (x) => ['--plugin-dir', x.comum, '--session-id', x.sessaoId, '--mode', 'interactive', ...[...NEGA_COPILOT, ...(x.win ? NEGA_COPILOT_WIN : [])].map((c) => `--deny-tool=shell(${c})`),
+    ...(x.modelo ? ['--model', x.modelo] : []), ...(x.esforco ? ['--reasoning-effort', x.esforco] : []), ...(x.prompt ? ['-i', x.prompt] : [])],
+  conversa: ({ casa, env, sessaoId }) => path.join(env?.COPILOT_HOME || path.join(casa, '.copilot'), 'session-state', sessaoId, 'events.jsonl'),
+  ler(d, x) {
+    const ev = d.hook_event_name || (d.hookName === 'permissionRequest' ? 'PermissionRequest' : ''), sid = d.session_id || d.sessionId;
+    const ajudante = !!d.agent_id || (!!sid && !!x.sessaoId && sid !== x.sessaoId), base = { cwd: d.cwd || x.pasta, ...(typeof d.tool_use_id === 'string' ? { tool_use_id: d.tool_use_id } : {}) };
+    const so = (hook_event_name, mais) => (ajudante ? null : { avisos: [{ hook_event_name, session_id: sid, ...mais }], quem: '' });
+    const [tool_name, tool_input] = ferramentaCopilot(d.tool_name ?? d.toolName ?? '', d.tool_input ?? d.toolInput, x.win), f = { ...base, tool_name, tool_input };
+    switch (ev) {
+      case 'SessionStart': case 'UserPromptSubmit': return so(ev);
+      case 'SessionEnd': return so(ev, { reason: d.reason });
+      case 'Stop': { const s = so(ev); return s && { ...s, tarde: 'resposta' }; } // o texto final é gravado um instante depois
+      case 'PreToolUse': return { avisos: [{ hook_event_name: ev, ...f }], quem: '' };
+      case 'PostToolUse': { const t = String(d.tool_result?.text_result_for_llm ?? ''), cod = TERMINAL.test(tool_name) ? /exit code (-?\d+)>?\s*$/.exec(t)?.[1] : undefined; return { avisos: [cod && cod !== '0' ? { hook_event_name: 'PostToolUseFailure', ...f, error: t.slice(-1200) } : { hook_event_name: ev, ...f }], quem: '' }; }
+      case 'PostToolUseFailure': return { avisos: [{ hook_event_name: ev, ...f, error: typeof d.error === 'string' ? d.error : d.error?.message }], quem: '' };
+      case 'PermissionRequest': return { avisos: [], quem: quemDecide(tool_name, tool_input, x, d.cwd), pedido: { hook_event_name: ev, ...f } };
+      case 'Notification': return d.notification_type === 'permission_prompt' ? { avisos: [{ hook_event_name: ev, notification_type: 'agent_needs_input', message: R.curto(d.message, 200) }], quem: '' } : { avisos: [{ hook_event_name: ev, notification_type: d.notification_type }], quem: '' };
+      default: return null;
+    }
+  },
+  resposta: (_d, sim, motivo) => (sim ? { behavior: 'allow' } : { behavior: 'deny', message: motivo || NEGOU }),
+  // sem opinião num pedido de comando, ele rodaria sozinho para quem liberou tudo no Copilot dela
+  nada: (d) => (d?.hookName === 'permissionRequest' ? { behavior: 'deny', message: 'O trama não entendeu este pedido.' } : {}),
+  largar: () => ({ behavior: 'deny', message: 'O trama fechou este pedido.' }),
+  fim(texto) {
+    for (const j of deTras(texto)) {
+      if (j.agentId) continue;
+      if (j.type === 'user.message') return {};
+      if (j.type === 'abort') return { interrompido: true };
+      if (j.type === 'session.error') return { erro: falhou(`${j.data?.statusCode ?? ''} ${j.data?.errorType ?? ''} ${j.data?.message ?? ''}`) };
+      if (j.type === 'assistant.message') return !j.data?.toolRequests?.length && String(j.data?.content ?? '').trim() ? { resposta: j.data.content } : {};
+    }
+    return {};
+  },
+  tela: (t) => (/Pleaseuse\/logintosignin/.test(t) ? 'conta' : ''),
+  digitar: (frase) => [frase, 350, '\r'],
+  programa(file, { win, existe, node, arch = process.arch }) {
+    if (!win || !/\.(?:cmd|bat|ps1)$/i.test(file)) return { file, antes: [] };
+    // os argumentos têm espaço e parênteses: pelo atalho .cmd chegariam quebrados
+    const j = path.win32.join, nm = j(path.win32.dirname(file), 'node_modules'), pac = `copilot-win32-${arch === 'arm64' ? 'arm64' : 'x64'}`;
+    const exe = [j(nm, '@github', 'copilot', 'node_modules', '@github', pac, 'copilot.exe'), j(nm, '@github', pac, 'copilot.exe')].find(existe);
+    if (exe) return { file: exe, antes: [] };
+    const js = j(nm, '@github', 'copilot', 'npm-loader.js');
+    return node && existe(js) ? { file: node, antes: [js] } : null;
+  },
+};
+
+/** Os agentes que a Frota sabe usar, na ordem em que aparecem. */
+const AGENTES = { claude, codex, cursor, antigravity, copilot };
+
+module.exports = { AGENTES, relDentro, guardado, soLe, gitDaCopia, quemDecide, trazOrdens, GANCHOS_CURSOR, pluginAgy, ESCONDE, erroDe };
