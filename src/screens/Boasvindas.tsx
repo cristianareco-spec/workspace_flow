@@ -239,7 +239,7 @@ export function Boasvindas() {
                       <li key={p.id} className={`${ok ? 'ok' : ''}${on ? ' on' : ''}${e.pulados.includes(p.id) ? ' pulou' : ''}`}>
                         <button type="button" onClick={() => mudar((x) => ({ ...x, atual: p.id }))} aria-current={on ? 'step' : undefined}>
                           <span className="bv-n">{ok ? <Icon name="ok" size={12} /> : i + 1}</span>
-                          <span className="bv-p"><b>{p.titulo}</b><small>{e.pulados.includes(p.id) && !ok ? 'Pulado, dá para voltar' : p.resumo}</small></span>
+                          <span className="bv-p"><b>{p.titulo}</b><small>{e.pulados.includes(p.id) && !ok && p.id !== e.atual ? 'Pulado, dá para voltar' : p.resumo}</small></span>
                         </button>
                       </li>
                     );
