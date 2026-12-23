@@ -26,19 +26,35 @@ function real(p) {
 }
 /** Alguns aceitam "file://" no lugar do caminho: sem trocar, um arquivo de fora pareceria estar dentro da cópia. */
 const semUri = (p) => { try { return /^file:/i.test(p) ? fileURLToPath(p) : p; } catch { return p; } };
-/** De `pasta` até o arquivo (lido a partir de `base`). null = fica fora, também por atalho, ou não dá para saber onde fica. */
-function relDentro(arquivo, pasta, base = pasta) {
-  const f = typeof arquivo === 'string' ? semUri(arquivo) : '';
-  if (!f || /^~|^[a-z][a-z\d+.-]+:/i.test(f)) return null; // "~", ou um endereço (duas letras ou mais, para não confundir com C:)
-  const casa = real(pasta), alvo = real(path.resolve(base, f));
-  if (!casa || !alvo) return null;
+/** O nome do servidor em "\\servidor\pasta". */
+const servidor = (p) => (/^[\\/]{2}[^\\/]/.test(p) ? p.split(/[\\/]+/)[1].toLowerCase() : '');
+/**
+ * Onde `f` cai de verdade, lido a partir de `base`. null = não dá para saber. Com ".." depois de um atalho há duas
+ * respostas: uns programas só cortam o nome da pasta, o terminal sobe a partir de onde o atalho leva. Só vale se as
+ * duas derem no mesmo lugar.
+ */
+function cai(f, base) {
+  const nome = real(path.resolve(base, f)); if (!nome || !/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(f)) return nome;
+  let a = path.isAbsolute(f) ? path.parse(path.resolve(base, f)).root : real(base);
+  for (const p of f.slice(path.parse(f).root.length).split(path.sep === '/' ? '/' : /[\\/]/)) if (a && p && p !== '.') a = p === '..' ? path.dirname(a) : real(path.join(a, p));
+  return a === nome ? nome : null;
+}
+/** De `pasta` até `f` (lido a partir de `base`). null = fica fora, também por atalho, ou não dá para saber onde fica. */
+function dentro(f, pasta, base) {
+  if (servidor(f) && servidor(f) !== servidor(pasta)) return null; // só de perguntar por ele, o Windows já se apresenta ao servidor
+  const casa = real(pasta), alvo = cai(f, base); if (!casa || !alvo) return null;
   const r = path.relative(casa, alvo);
   return r === '..' || r.startsWith('..' + path.sep) || path.isAbsolute(r) ? null : r || '.';
 }
+/** O mesmo, para o caminho que um agente mandou. */
+function relDentro(arquivo, pasta, base = pasta) {
+  const f = typeof arquivo === 'string' ? semUri(arquivo) : '';
+  return !f || /^~|^[a-z][a-z\d+.-]+:/i.test(f) ? null : dentro(f, pasta, base); // "~", ou um endereço (duas letras ou mais, para não confundir com C:)
+}
 /** Dentro da cópia, mas mudam o que o agente pode fazer (ganchos, ferramentas, regras) ou para onde o Git aponta. */
 const GUARDADO = /(?:^|\/)(?:\.(?:agents?|cursor|claude|codex|gemini|husky|githooks?|vscode|git)|_agents?)(?:\/|$)|(?:^|\/)\.github\/(?:copilot|hooks)(?:\/|$)|(?:^|\/)(?:hooks|mcp|\.mcp|mcp_config)\.json$/i;
-/** O Windows ignora ponto e espaço no fim de um nome: ".git." é o ".git". */
-const guardado = (rel) => GUARDADO.test(rel.split(/[\\/]/).map((x) => x.replace(/(?<=[^. ])[. ]+$/, '')).join('/'));
+/** O Windows ignora ponto e espaço no fim de um nome (".git." é o ".git") e o que vem depois de ":"; o Mac, letras que não aparecem. */
+const guardado = (rel) => GUARDADO.test(rel.split(/[\\/]/).map((x) => x.replace(/\p{DI}/gu, '').replace(/(?<=.):.*$/s, '').replace(/(?<=[^. ])[. ]+$/, '')).join('/'));
 
 /* ---------- só olhar ---------- */
 /** Letras que o terminal pode entender de outro jeito: espaços diferentes, traços e aspas curvas (o PowerShell aceita). */
@@ -51,23 +67,24 @@ const CURINGA = { '*': '\ue000', '?': '\ue001', '[': '\ue002' }, temCuringa = (w
  */
 function comandosDe(c, win) {
   if (ESTRANHA.test(c.replace(/[ \t\n]/g, '')) || (win && /[%^]/.test(c))) return null;
-  const l = [[]]; let p = null, q = '';
-  const fecha = () => { if (p !== null) l.at(-1).push(p); p = null; };
+  const l = [[]]; let p = null, q = '', solta = true; // solta = a palavra está sem aspas nem barra
+  const fecha = () => { if (p !== null) l.at(-1).push(p); p = null; solta = true; };
   for (let i = 0; i < c.length; i++) {
     const x = c[i];
     if (q === "'") { if (x === "'") q = ''; else p += (win && CURINGA[x]) || x; continue; }
-    if (x === '\\' && !win) { const y = c[++i]; if (y === undefined || y === '\n') return null; p = (p ?? '') + y; continue; }
+    if (x === '\\' && !win) { const y = c[++i]; if (y === undefined || y === '\n') return null; p = (p ?? '') + (q && !/[$`"\\]/.test(y) ? x + y : y); solta = false; continue; } // entre aspas, a barra só vale antes destes
     if (/[\n`$(){}!<]/.test(x)) return null;
     if (q) { if (x === q) q = ''; else p += (win && CURINGA[x]) || x; continue; }
-    if (x === "'" || x === '"') { q = x; p ??= ''; continue; }
+    if (x === "'" || x === '"') { q = x; p ??= ''; solta = false; continue; }
     if (/\s/.test(x)) { fecha(); continue; }
+    if (x === '&' && c[i + 1] === '>') { if (win) return null; fecha(); continue; } // "..&>x" é ".." e, à parte, a saída
     if (x === '>') { // só jogar a saída fora, ou juntar as duas
       const m = /^>(?:&[12]|>?\s?(?:\/dev\/null|\$null))(?=[\s;|&]|$)/.exec(c.slice(i)); if (!m) return null;
-      if (/^[12&]$/.test(p ?? '')) p = null;
+      if (solta && /^[12]$/.test(p ?? '')) p = null;
       fecha(); i += m[0].length - 1; continue;
     }
-    if (x === '|' || x === ';' || (x === '&' && c[i + 1] !== '>')) { fecha(); if (c[i + 1] === x) i++; l.push([]); continue; }
-    if (x === '#' && p === null) return null;
+    if (x === '|' || x === ';' || x === '&') { fecha(); if (c[i + 1] === x) i++; l.push([]); continue; }
+    if (p === null && (x === '#' || (x === '=' && /[\w./-]/.test(c[i + 1] ?? '')))) return null; // no zsh, "=ls" é o endereço do programa ls
     p = (p ?? '') + (CURINGA[x] || x);
   }
   if (q) return null;
@@ -78,47 +95,75 @@ const OLHA = new Set(['ls', 'pwd', 'cat', 'head', 'tail', 'wc', 'grep', 'egrep',
 const OLHA_WIN = new Set(['dir', 'where', 'type', 'get-childitem', 'get-content', 'get-location', 'get-item', 'get-command', 'select-string', 'select-object', 'measure-object', 'sort-object', 'format-table', 'format-list', 'out-string', 'test-path', 'resolve-path', 'gci', 'gc', 'sls']);
 const VERSAO = new Set(['node', 'npm', 'git', 'python', 'python3']); // yarn, pnpm e cargo rodam um arquivo do projeto antes de dizer a versão
 const GIT_OLHA = new Set(['status', 'diff', 'log', 'show', 'blame', 'ls-files', 'rev-parse', 'shortlog', 'describe', 'grep']);
-/** O caminho de "git -C pasta", ou null se não é um comando do Git só de olhar. */
+/** Letras do Git que levam um valor colado: o que vem depois delas é texto, não opção ("-STODO" procura TODO). */
+const GIT_LEVA = { grep: 'efABCm' }, letra = (x, leva, qual) => new RegExp(`^-[^-${leva}${qual}]*[${qual}]`).test(x);
+/** Um comando do Git só de olhar: as pastas de "-C", o nome dele e o que vem depois. null = não é. */
 function gitOlha(a) {
   let i = 0; const onde = [];
   for (;;) { if (a[i] === '--no-pager') i++; else if (a[i] === '-C' && a[i + 1]) { onde.push(a[i + 1]); i += 2; } else break; }
-  const [sub, ...r] = a.slice(i), tudo = r.join(' ');
-  const sim = GIT_OLHA.has(sub) ? !r.some((x) => /^--(?:ou|ext|op)|^-\w*O/.test(x))
+  const [sub, ...r] = a.slice(i), tudo = r.join(' '); if (onde.some(temCuringa)) return null;
+  const sim = GIT_OLHA.has(sub) ? !r.some((x) => /^--(?:o[=pu]|ext)/.test(x) || letra(x, GIT_LEVA[sub] ?? 'SGLUMCBlnX', 'O'))
     : (sub === 'remote' && /^(?:-v)?$/.test(tudo)) || (sub === 'stash' && tudo === 'list') || (sub === 'branch' && /^(?:(?:-a|-r|-v|-vv|--list|--all|--show-current)(?: |$))*$/.test(tudo));
-  return sim ? onde : null;
+  return sim ? { onde, sub, resto: r } : null;
 }
-/** Um comando só, já separado em palavras. As opções que fazem um programa de olhar rodar outro, apagar ou escrever ficam de fora. */
+/** As opções que fazem um programa de olhar ler uma lista de arquivos de qualquer lugar, gravar, apagar ou rodar outro. */
+const NUNCA = { du: /^--f/, wc: /^--f/, rg: /^--(?:pre|hostname)/, tree: /^-\w*[oR]|^--output/, find: /^-(?:exec|ok|delete|fprint|fls|files0)/, sort: /^--|^-\w*[oST]/, date: /^-\w*s|^--s|^\d{6}/ };
+/** As opções que fazem um programa entrar nos atalhos que achar pelo caminho. No Windows antigo, a procura por pastas já entra. */
+const SEGUE = { grep: /^-\w*[RS]|^--de/, ls: /^-\w*L|^--de/, du: /^-\w*L|^--de/, rg: /^-\w*L|^--fo/, tree: /^-\w*l/, find: /^-(?:L|follow)$/, diff: /^-\w*r|^--rec/ };
+SEGUE.egrep = SEGUE.fgrep = SEGUE.grep;
+const SEGUE_WIN = { ...SEGUE, ls: /^-(?:r|fol)/i }; for (const n of ['dir', 'gci', 'get-childitem']) SEGUE_WIN[n] = SEGUE_WIN.ls;
+/** "test" compara textos e olha arquivos. Conta fica de fora: uma conta pode chamar um comando (test 'x[$(rm -rf .)]' -eq 1). */
+function testeSimples(a) {
+  const i = a.findIndex((x) => x === '-a' || x === '-o'); if (i > 0) return testeSimples(a.slice(0, i)) && testeSimples(a.slice(i + 1));
+  return !a.some(temCuringa) && ((a.length === 2 && /^-[defhLnrswxz]$/.test(a[0])) || (a.length === 3 && a[1] === '='));
+}
+/** O mesmo cuidado no "printf": nomes de arquivo achados por "*" só entram em "%s", que não faz conta. */
+function printfSimples(a) {
+  const depois = a[0] === '--', [f, ...r] = depois ? a.slice(1) : a;
+  return f !== undefined && (depois || !f.startsWith('-')) && !temCuringa(f) && ![f, ...r].some((x) => /[$`]/.test(x)) && (/^(?:[^%]|%[s%])*$/.test(f) || !r.some(temCuringa));
+}
+/** Um comando só, já separado em palavras: ele só olha? */
 function comandoOlha([cmd, ...a], win) {
   const n = win ? cmd.toLowerCase() : cmd, tem = (re) => a.some((x) => re.test(x));
   if (a.length === 1 && (a[0] === '--version' || (n !== 'git' && /^-[vV]$/.test(a[0]))) && VERSAO.has(n)) return true;
   if (n === 'cd') return a.length === 1 && !/^[-+]|^$/.test(a[0]) && !temCuringa(a[0]); // sozinho, vai para a pasta da pessoa
-  if (n === 'date') return !tem(/^-\w*s|^--s/) && !a.some(temCuringa);
-  // estes dois fazem conta com o que recebem, e uma conta pode chamar um comando: test -v 'x[$(rm -rf .)]'
-  if (n === 'test') return a.length === 2 && /^-[defhLnrswxz]$/.test(a[0]) && !temCuringa(a[1]);
-  if (n === 'printf') return a.length > 0 && !a[0].startsWith('-') && !a.some((x) => temCuringa(x) || /[$`]/.test(x));
+  if (Object.hasOwn(NUNCA, n) && tem(NUNCA[n])) return false;
+  if (n === 'date') return !a.some(temCuringa);
+  if (n === 'test') return testeSimples(a);
+  if (n === 'printf') return printfSimples(a);
   if (OLHA.has(n) || (win && OLHA_WIN.has(n))) return true;
   if (n === 'command') return a.length === 2 && a[0] === '-v';
   // nestes, um arquivo com nome de opção ("-delete") viraria opção de verdade no lugar do "*"
   if (tem(/^[\ue000-\ue002]/)) return false;
   if (n === 'git') return !!gitOlha(a);
-  if (n === 'rg') return !tem(/^--(?:pre|hostname)/);
-  if (n === 'tree') return !tem(/^-\w*[oR]|^--output/);
-  if (n === 'find') return !tem(/^-(?:exec|ok|delete|fprint|fls)/);
-  if (n === 'sort') return !tem(/^--|^-\w*[oST]/);
-  if (n === 'uniq') return a.filter((x) => !x.startsWith('-')).length <= 1;
+  if (/^(?:rg|tree|find|sort)$/.test(n)) return true;
+  if (n === 'uniq') return !a.some(temCuringa) && a.filter((x) => x === '-' || !x.startsWith('-')).length <= 1; // o segundo arquivo é onde ele grava
   return n === 'sed' && a[0] === '-n' && /^\d+(?:,(?:\d+|\$))?p$/.test(a[1] ?? '') && !a.slice(2).some((x) => x.startsWith('-'));
 }
+/** Quantos nomes dá para conferir na hora. Passou disso, a pessoa decide: a tela não pode travar. */
+const MAX_NOMES = 20_000;
 const ehAtalho = (f) => { try { return fs.lstatSync(f).isSymbolicLink(); } catch { return false; } };
+const nomesDe = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch { return []; } }; // arquivo, ou não existe
+/** O que um pedaço com "*" encontraria. Na dúvida ("[a-z]"), aceita a mais. */
+const padrao = (p) => new RegExp(`^${p.replace(/\ue002.*/s, '\ue000').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\ue000/g, '.*').replace(/\ue001/g, '.')}$`, 'is');
+/** Tudo o que os "*" encontrariam a partir de `dir` fica na cópia? */
+function acha(dir, [p, ...resto], pasta, conta) {
+  if (p === undefined) return true;
+  if (!temCuringa(p)) return (!p || dentro(p, pasta, dir) !== null) && acha(path.join(dir, p), resto, pasta, conta);
+  const nomes = nomesDe(dir); if ((conta.n -= nomes.length) < 0) return false;
+  // "**" pode ser só um "*", ou esta pasta e todas as de baixo. "***" ainda entra nos atalhos
+  if (/^\ue000{2,}$/.test(p)) return p.length === 2 && acha(dir, ['\ue000', ...resto], pasta, conta) && (!resto.length || acha(dir, resto, pasta, conta)) && nomes.every((e) => !e.isDirectory() || acha(path.join(dir, e.name), [p, ...resto], pasta, conta));
+  const re = padrao(p);
+  return nomes.every((e) => !re.test(e.name) || ((!e.isSymbolicLink() || dentro(e.name, pasta, dir) !== null) && (!resto.length || acha(path.join(dir, e.name), resto, pasta, conta))));
+}
 /** A palavra pode levar para fora da cópia, vista a partir de `cwd`? Vale também para o que um "*" encontraria. */
 function ficaDentro(w, cwd, pasta) {
   if (w.startsWith('~') || (path.sep === '/' && /^[a-z]:/i.test(w))) return false;
-  const partes = w.split('/'), i = partes.findIndex(temCuringa);
-  if (i < 0) return relDentro(path.resolve(cwd, w), pasta) !== null;
-  if (partes.some((x) => temCuringa(x) && x.startsWith('.'))) return false; // ".*" também acha ".."
-  const dir = path.resolve(cwd, partes.slice(0, i).join('/') || (w.startsWith('/') ? '/' : '.'));
-  if (relDentro(dir, pasta) === null || partes.slice(i).includes('..')) return false;
-  const acha = new RegExp(`^${partes[i].replace(/\ue002.*/s, '\ue000').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\ue000/g, '.*').replace(/\ue001/g, '.')}$`, 'is');
-  try { return fs.readdirSync(dir, { withFileTypes: true }).every((e) => !e.isSymbolicLink() || !acha.test(e.name) || relDentro(path.join(dir, e.name), pasta) !== null); } catch { return true; }
+  const partes = w.split('/'), i = partes.findIndex(temCuringa); if (i < 0) return dentro(w, pasta, cwd) !== null;
+  if (partes.some((x) => temCuringa(x) && x.startsWith('.')) || partes.slice(i).includes('..')) return false; // ".*" também acha ".."
+  if (!i && nomesDe(cwd).some((e) => e.name.startsWith('-') && padrao(partes[0]).test(e.name))) return false; // um arquivo chamado "-R" viraria opção no lugar do "*"
+  const comeco = partes.slice(0, i).join('/') || (w.startsWith('/') ? '/' : '.');
+  return dentro(comeco, pasta, cwd) !== null && acha(cai(comeco, cwd), partes.slice(i), pasta, { n: MAX_NOMES });
 }
 /**
  * O Git obedece à configuração da pasta em que roda, e ela pode mandar rodar programas. Só vale o Git desta cópia: nada
@@ -129,6 +174,41 @@ function gitDaCopia(dir, { pasta, raiz = pasta, elo }) {
   for (let d = real(dir); d !== topo; d = path.dirname(d)) if (!d || d === path.dirname(d) || tem(d, '.git') || tem(d, 'HEAD')) return false;
   try { return fs.lstatSync(path.join(topo, '.git')).isFile() && fs.readFileSync(path.join(topo, '.git'), 'utf8') === elo; } catch { return false; }
 }
+/** As pastas em que um programa que entra em atalhos vai olhar. Na dúvida, a pasta atual entra junto. */
+function ondeOlha(n, a, win) {
+  const l = [], pasta = (w) => (temCuringa(w) ? w.split('/').slice(0, w.split('/').findIndex(temCuringa)).join('/') || (w.startsWith('/') ? '/' : '.') : w);
+  // a letra ou o nome destas opções leva a palavra seguinte, que não é um arquivo
+  const leva = win && /^(?:ls|dir|gci|get-childitem)$/.test(n) ? /^-(?!(?:r\w*|f|fi|file|fo\w*|d|directory|h\w*|n\w*|p\w*|literalp\w*|lp)$)\w+$/i : /grep$/.test(n) ? /^-(?:(?![efABCmdD])\w)*[efABCmdD]$/ : null;
+  if (!leva) return [...(n === 'diff' ? [] : ['.']), ...a.filter((w) => !w.startsWith('-')).map(pasta)];
+  let falta = /grep$/.test(n), certo = true; // falta = ainda não vi o que se procura
+  for (let i = 0; i < a.length; i++) {
+    const w = a[i]; if (!w.startsWith('-') || w === '-') { l.push(w); continue; }
+    if (w === '--') { l.push(...a.slice(i + 1)); break; }
+    if (/^--/.test(w)) certo &&= /=|^--(?:color|recursive|dereference-recursive|line-number|ignore-case|files-with-matches|fixed-strings|extended-regexp|word-regexp)$/.test(w); else if (falta && /^-(?:(?![efABCmdD])\w)*[ef]/.test(w)) falta = false;
+    if (leva.test(w)) i++;
+  }
+  if (falta) l.shift();
+  return certo && l.length ? l.slice(0, win ? 1 : undefined).map(pasta) : ['.', ...l.map(pasta)];
+}
+/** Entrando em todas as pastas e atalhos a partir daqui, tudo fica na cópia? */
+function semSaida(l, pasta) {
+  const vistas = new Set(); let n = MAX_NOMES;
+  for (const fila = [...l]; fila.length;) {
+    const d = fila.pop(); if (!d) return false; if (vistas.has(d)) continue; vistas.add(d);
+    const nomes = nomesDe(d); if ((n -= nomes.length) < 0) return false;
+    for (const e of nomes) {
+      const f = path.join(d, e.name); if (e.isDirectory()) { fila.push(f); continue; } if (!e.isSymbolicLink()) continue;
+      const r = real(f); if (!r) continue; if (dentro(r, pasta, pasta) === null) return false; fila.push(r); // atalho quebrado não leva a nada
+    }
+  }
+  return true;
+}
+/** Onde está o que se procura num grep, que não é um caminho ("/api/pedidos"). -1 = veio numa opção. */
+function ondeBusca(a) {
+  const k = a.indexOf('--'), antes = k < 0 ? a : a.slice(0, k); if (antes.some((w) => /^-\w*[ef]|^--(?:re|fi|exclude-f|ignore-f)/.test(w))) return -1;
+  const i = antes.findIndex((w) => !w.startsWith('-')); return i < 0 && k >= 0 ? k + 1 : i;
+}
+const PROGRAMA_WIN = ['.com', '.exe', '.bat', '.cmd', '.vbs', '.js', '.wsf', '.ps1'];
 /**
  * O comando só olha, e só dentro da cópia? A lista é pequena de propósito: o que foge dela vai para o quadro, e a pessoa
  * decide. Palavra com cara de caminho é conferida de verdade, inclusive por atalho.
@@ -141,17 +221,26 @@ function soLe(comando, x) {
   let casas = [cwd]; // onde cada parte pode estar rodando: "a || cd b; c" roda c em qualquer uma das duas pastas
   for (const p of l) {
     if (!comandoOlha(p, win)) return false;
-    const n = p[0].toLowerCase(), a = p.slice(1), palavras = [];
-    // no grep e no rg, a primeira palavra solta é o que se procura ("/api/pedidos"), não um caminho
-    const busca = /^(?:[ef]?grep|rg)$/.test(n) && !a.some((w) => /^-\w*[ef]|^--(?:re|fi)/.test(w)) ? a.findIndex((w) => !w.startsWith('-')) : -1;
-    for (const w0 of a.filter((w, i) => i !== busca || temCuringa(w))) for (const w1 of win ? w0.replace(/\\/g, '/').split(',') : [w0]) {
-      const w = /^-[^=:]*[=:]/.test(w1) ? w1.slice(w1.search(/[=:]/) + 1) : w1;
-      if (win && n !== 'git' && /^[^/:]{2,}:/.test(w)) return false; // "Env:", "Registry::": lugares que não são pastas
-      if (w.startsWith('-') ? /[/~]|\.\./.test(w) || temCuringa(w) : /\/|^~|^\.\.$|^[a-z]:/i.test(w) || temCuringa(w) || n === 'cd' || casas.some((d) => ehAtalho(path.resolve(d, w)))) palavras.push(w);
+    const n = p[0].toLowerCase(), palavras = []; let a = p.slice(1), aqui = casas, busca = /^(?:[ef]?grep|rg)$/.test(n);
+    // o cmd.exe procura o programa primeiro na pasta em que está: ali, um "npm.cmd" do agente rodaria no lugar do de verdade
+    if (win && casas.some((d) => PROGRAMA_WIN.some((e) => fs.existsSync(path.join(d, n + e))))) return false;
+    if (n === 'git' && a[0] !== '--version') {
+      const g = gitOlha(a); a = g.resto; busca = g.sub === 'grep';
+      aqui = casas.map((d) => g.onde.reduce((o, y) => (o && ficaDentro(win ? y.replace(/\\/g, '/') : y, o, pasta) ? cai(y, o) : null), d));
+      if (!aqui.every((d) => d && gitDaCopia(d, x))) return false;
     }
-    if (palavras.some((w) => w.startsWith('-') || casas.some((d) => !ficaDentro(w, d, pasta)))) return false;
+    const so = busca ? ondeBusca(a) : -1, texto = /^(?:echo|printf|basename|dirname|true)$/.test(n);
+    for (const w0 of a.filter((w, i) => i !== so || temCuringa(w))) for (const w1 of win ? w0.replace(/\\/g, '/').split(',') : [w0]) {
+      const w = /^-[^=:]*[=:]/.test(w1) ? w1.slice(w1.search(/[=:]/) + 1) : w1;
+      if (texto) { if (temCuringa(w) || w.startsWith('~')) palavras.push(w); continue; } // estes só repetem o que recebem: "/api" não é lido
+      if (win && n !== 'git' && /:/.test(w.replace(/^[a-z]:/i, ''))) return false; // "Env:", "FileSystem::C:", "a.txt:escondido": lugares que não são pastas
+      if (w.startsWith('-') ? /[/~]|\.\./.test(w) || temCuringa(w) || (w.length < 256 && aqui.some((d) => [...w].some((_, k) => ehAtalho(path.resolve(d, w.slice(k)))))) // "-fatalho"
+        : /\/|^~|^\.\.$|^[a-z]:/i.test(w) || temCuringa(w) || n === 'cd' || aqui.some((d) => ehAtalho(path.resolve(d, w)))) palavras.push(w);
+    }
+    if (palavras.some((w) => /^-./.test(w) || aqui.some((d) => !ficaDentro(w, d, pasta)))) return false;
+    const segue = (win ? SEGUE_WIN : SEGUE)[n];
+    if (segue && a.some((w) => segue.test(w)) && !semSaida(aqui.flatMap((d) => ondeOlha(n, win ? a.flatMap((w) => w.replace(/\\/g, '/').split(',')) : a, win).map((w) => cai(w, d))), pasta)) return false;
     if (n === 'cd') { casas = [...new Set([...casas, ...casas.map((d) => path.resolve(d, palavras[0]))])]; if (casas.length > 16) return false; }
-    if (n === 'git' && a[0] !== '--version' && !casas.every((d) => gitDaCopia(gitOlha(a).reduce((o, y) => path.resolve(o, y), d), x))) return false;
   }
   return true;
 }
@@ -237,14 +326,14 @@ const codex = {
 const chamaCursor = (win) => (win ? '& $env:TRAMA_SINAL' : '"$TRAMA_SINAL"');
 /** Estes três avisos o Cursor só entrega por um arquivo do projeto. Ele fica na cópia, escondido do Git. */
 const GANCHOS_CURSOR = (win) => { const h = [{ command: chamaCursor(win), timeout: 15 }]; return json({ version: 1, hooks: { beforeSubmitPrompt: h, afterAgentResponse: h, stop: h } }); };
-const ESCONDE = 'hooks.json\n.gitignore\n';
+const ESCONDE = 'hooks.json\n.gitignore\n', NOSSAS = /(^|\n)hooks\.json\r?\n\.gitignore(?:\r?\n|$)/;
 /**
  * Um arquivo de `naCopia` que já era do projeto, sem o que o trama pôs nele: é essa parte que aparece na lista e vai na
  * junção. Igual ao do projeto, volta com o texto dele. null = não dá para separar as duas coisas.
  */
 function semNossos(arquivo, texto, original) {
   if (texto === original) return original;
-  if (arquivo.endsWith('.gitignore')) { const s = texto.endsWith(ESCONDE) ? texto.slice(0, -ESCONDE.length) : texto; return s.trimEnd() === original.trimEnd() ? original : s; }
+  if (arquivo.endsWith('.gitignore')) { const s = NOSSAS.test(original) ? texto : texto.replace(NOSSAS, '$1'), lf = (x) => x.replace(/\r\n/g, '\n').trimEnd(); return lf(s) === lf(original) ? original : s; }
   try {
     const de = JSON.parse(original), j = JSON.parse(texto), nosso = (x) => String(x?.command).includes('TRAMA_SINAL');
     for (const [ev, l] of Object.entries(j.hooks ?? {})) if (Array.isArray(l) && l.some(nosso)) { j.hooks[ev] = l.filter((x) => !nosso(x)); if (!j.hooks[ev].length && !de.hooks?.[ev]) delete j.hooks[ev]; }
@@ -572,4 +661,4 @@ const copilot = {
 /** Os agentes que a Frota sabe usar, na ordem em que aparecem. */
 const AGENTES = { claude, codex, cursor, antigravity, copilot };
 
-module.exports = { AGENTES, semNossos, relDentro, guardado, soLe, gitDaCopia, quemDecide, trazOrdens, GANCHOS_CURSOR, pluginAgy, ESCONDE, erroDe };
+module.exports = { AGENTES, semNossos, relDentro, guardado, comandosDe, soLe, gitDaCopia, quemDecide, trazOrdens, GANCHOS_CURSOR, pluginAgy, ESCONDE, erroDe };

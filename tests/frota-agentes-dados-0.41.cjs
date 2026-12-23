@@ -35,7 +35,7 @@ ok(!A.soLe('git status', { ...x, cwd: path.join(C, 'cru') }), 'Git numa pasta qu
 for (const d of ['cru', 'outro']) fs.rmSync(path.join(C, d), { recursive: true });
 // PowerShell
 const W = { ...x, win: true };
-for (const c of ['Get-ChildItem', 'dir src', 'Get-Content src\\a.ts', 'gci -Recurse | select-object -first 5', 'Get-Content -Path:src\\a.ts', 'Select-String -Pattern x -Path src\\a.ts', 'git show HEAD:src/a.ts', 'ls src 2>$null']) ok(A.soLe(c, W), 'Windows, devia passar: ' + c);
+for (const c of ['Get-ChildItem', 'dir src', 'Get-Content src\\a.ts', 'gci src | select-object -first 5', 'Get-Content -Path:src\\a.ts', 'Select-String -Pattern x -Path src\\a.ts', 'git show HEAD:src/a.ts', 'ls src 2>$null']) ok(A.soLe(c, W), 'Windows, devia passar: ' + c);
 for (const c of ['Remove-Item x', 'Get-Content ..\\x', 'Get-Content -Path:..\\..\\x', 'Get-Content -Path ..\\*', "Get-Content '..\\*'", 'Get-Content a,..\\..\\b', 'Get-ChildItem Env:', 'gci env:', 'gc Registry::HKLM\\x', 'Get-Content C:\\x', 'type %USERPROFILE%\\x', 'type ^.^.\\x', 'ls; .\\x.ps1', '& .\\x.ps1', '. .\\x.ps1', 'gci | % { x }', 'gci | Out-File x', 'iex x', 'Get-Content “..\\x”', 'gc \u2013Path ..\\x']) ok(!A.soLe(c, W), 'Windows, devia ir para o quadro: ' + c);
 
 /* ---------- quem decide (Cursor e Copilot) ---------- */
