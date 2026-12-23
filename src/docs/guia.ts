@@ -94,11 +94,11 @@ export const GUIA: Topic[] = [
   {
     id: 'agentes-em-dia', title: 'Agentes em dia: versão nova com um clique', icon: 'download', version: '0.41',
     what: 'O trama avisa quando um agente deste computador tem versão nova, e atualiza com um clique seu. Vale para Claude Code, Codex, Cursor, Antigravity, GitHub Copilot, opencode, Aider e Gemini CLI.',
-    img: '/guia/agentes-em-dia.png', imgAlt: 'Frota com um cartão no canto: 3 agentes têm versão nova. Claude Code e Codex mostram a versão de antes e a nova; o Cursor espera a tarefa Tela de pagamento. Embaixo, os botões Atualizar todos, Ver e Agora não',
+    img: '/guia/agentes-em-dia.png', imgAlt: 'Frota com um cartão no canto: 3 agentes têm versão nova. Claude Code e Codex mostram a versão de antes e a nova; o Cursor espera, aberto na tarefa Tela de pagamento. Embaixo, os botões Atualizar todos, Ver e Agora não',
     steps: [
       'Saiu versão nova? Um cartão aparece no canto, com a versão que você tem e a nova.',
       'Clique em "Atualizar todos". Vai um de cada vez, e o anel em volta do logo mostra quem espera, quem está indo e quem terminou.',
-      'Quem está trabalhando fica para depois, e a linha dele diz o que falta: a tarefa acabar ou o terminal fechar. Aí é só clicar em "Atualizar".',
+      'Quem está aberto numa tarefa ou num terminal fica para depois, e a linha dele diz onde. Feche o agente ali e clique em "Atualizar".',
       'Quer atualizar só um? Clique em "Ver" e use o "Atualizar" da linha dele.',
       'Não atualizou? "Ver o motivo" mostra o que o programa respondeu, com "Tentar de novo" ao lado.',
     ],

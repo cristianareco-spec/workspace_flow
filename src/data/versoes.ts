@@ -32,6 +32,8 @@ export type Item = { id: ProgramaId; de: string; para: string };
 export const itensDe = (l: Programa[]): Item[] => l.flatMap((p) => (p.nova && p.versao ? [{ id: p.id, de: p.versao, para: p.nova }] : []));
 export const juntarVistas = (v: Vistas, itens: Item[]): Vistas => itens.reduce((s, i) => (s[i.id] && !maisNova(i.para, s[i.id]) ? s : { ...s, [i.id]: i.para }), v);
 
+export const tirarVistas = (v: Vistas, ids: ProgramaId[]): Vistas => Object.fromEntries(Object.entries(v).filter(([id]) => !ids.includes(id as ProgramaId)));
+
 const mexendo = (p: Programa) => !!p.fila || p.rodando?.acao === 'atualizar';
 /** Quem tem versão que a pessoa ainda não viu. O ocupado vem junto: o cartão diz por que ele espera. */
 export const porAvisar = (l: Programa[], v: Vistas) => l.filter((p) => p.nova && !mexendo(p) && (!v[p.id] || maisNova(p.nova, v[p.id])));

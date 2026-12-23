@@ -2,7 +2,7 @@
 // Uso: node --experimental-strip-types tests/versoes-dados-0.41.mjs
 import { createRequire } from 'node:module';
 import { IDS, INFO, acaoDe, dizer, dizerOcupado, jeitoFio, trocaDe, vistos } from '../src/data/preparo.ts';
-import { andamento, deveAnunciar, dizerItem, faseDe, guardarVistas, itensDe, juntarVistas, lerVistas, maisNova, porAvisar, tituloDe } from '../src/data/versoes.ts';
+import { andamento, deveAnunciar, dizerItem, faseDe, guardarVistas, itensDe, juntarVistas, lerVistas, maisNova, porAvisar, tirarVistas, tituloDe } from '../src/data/versoes.ts';
 const motor = createRequire(import.meta.url)('../electron/versoes.cjs');
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); }; const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
 const p = (id, mais = {}) => ({ id, estado: 'pronto', versao: '1.0.0', ...mais }), ids = (l) => l.map((x) => x.id);
@@ -26,7 +26,7 @@ igual(porAvisar(L, lerVistas(guardarVistas(v))), [], 'nem ao abrir o app de novo
 const saiu = (id, nova) => L.map((x) => (x.id === id ? { ...x, nova } : x));
 igual(ids(porAvisar(saiu('claude', '2.1.358'), v)), ['claude'], 'saiu a próxima: volta, só com o agente dela');
 igual(porAvisar(saiu('claude', '2.1.356'), v), [], 'a fonte voltou atrás: não é novidade');
-igual(juntarVistas({ claude: '2.1.400' }, itens).claude, '2.1.400', 'o que já foi visto não volta atrás');
+igual(juntarVistas({ claude: '2.1.400' }, itens).claude, '2.1.400', 'o que já foi visto não volta atrás'); igual(tirarVistas({ claude: '2.1.357', codex: '0.180.0' }, ['codex', 'cursor']), { claude: '2.1.357' }, 'a pessoa quis atualizar e ele estava ocupado: ainda vale avisar');
 // o que está guardado pode ter sido mexido: na dúvida, ninguém viu nada, e só número de versão conta
 for (const x of [null, undefined, '', '{', '[]', '"x"', 'null', '{"v":1}', '{"v":1,"vistas":null}', '{"v":1,"vistas":["2.1.357"]}', '{"v":1,"vistas":{"claude":{"a":1},"rm":"1.0.0","codex":"999.9.9-beta"}}']) igual(lerVistas(x), {}, `guardado estranho: ${x}`);
 // todos ocupados: espera um ficar livre. Um livre: aparece, e o ocupado vai junto, com o motivo
@@ -59,17 +59,17 @@ igual(tituloDe('falhou', lin(['claude', 'pronto'], ['codex', 'falhou'])), 'Codex
 igual(tituloDe('falhou', lin(['claude', 'falhou'], ['codex', 'falhou'])), '2 agentes não atualizaram', 'dois falharam');
 igual([tituloDe('esperando', lin(['cursor', 'esperando'], ['codex', 'pronto'])), tituloDe('esperando', lin(['cursor', 'esperando'], ['codex', 'esperando']))], ['Cursor ficou esperando', '2 agentes ficaram esperando'], 'quem ficou esperando');
 igual([tituloDe('fim', lin(['claude', 'pronto'])), tituloDe('fim', lin(['claude', 'pronto'], ['codex', 'pronto']))], ['Claude Code em dia', 'Tudo em dia'], 'no fim');
-igual(dizerItem('esperando', c({ ocupado: { onde: 'frota', nome: 'Arrumar a loja', n: 1 } }), I), 'Espera a tarefa “Arrumar a loja”', 'o ocupado diz por quê');
+igual(dizerItem('esperando', c({ ocupado: { onde: 'frota', nome: 'Arrumar a loja', n: 1 } }), I), 'Aberto na tarefa “Arrumar a loja”', 'o ocupado diz por quê');
 igual(dizerItem('falhou', c(T(3)), I), 'Continua na 2.1.340', 'falhou: a versão antiga segue valendo');
 igual(dizerItem('falhou', p('claude', { estado: 'falta', versao: undefined, ...T(5) }), I), 'Precisa instalar de novo', 'falhou e quebrou');
 igual([dizerItem('livre', c(), I), dizerItem('indo', c(T()), I), dizerItem('fila', c({ fila: true }), I), dizerItem('pronto', p('claude', { versao: '2.1.357' }), I)], ['', '', '', ''], 'nos outros, o cartão mostra as versões');
 // quem está trabalhando, e o que fazer para liberar
 igual([['frota', 1, 'Arrumar a loja'], ['frota', 3, 'Arrumar a loja'], ['terminal', 1], ['terminal', 2], ['conversa', 1], ['conta', 1]].map(([onde, n, nome]) => dizerOcupado({ onde, n, nome })),
-  ['Espera a tarefa “Arrumar a loja”', 'Espera 3 tarefas da Frota', 'Feche o terminal dele no quadro', 'Feche os 2 terminais dele no quadro', 'Espera a conversa terminar', 'Espera você entrar na conta'], 'o motivo de esperar');
+  ['Aberto na tarefa “Arrumar a loja”', 'Aberto em 3 tarefas da Frota', 'Aberto num terminal do quadro', 'Aberto em 2 terminais do quadro', 'Espera a conversa terminar', 'Espera você entrar na conta'], 'o motivo de esperar');
 
 // ---- a linha da janela Preparar os agentes
 igual(dizer(c()), { texto: 'Versão 2.1.340 → 2.1.357', tom: 'neutro' }, 'linha com versão nova');
-igual(dizer(c({ ocupado: { onde: 'terminal', n: 1 } })), { texto: 'Versão 2.1.340 → 2.1.357. Feche o terminal dele no quadro', tom: 'neutro' }, 'linha ocupada');
+igual(dizer(c({ ocupado: { onde: 'terminal', n: 1 } })), { texto: 'Versão 2.1.340 → 2.1.357. Aberto num terminal do quadro', tom: 'neutro' }, 'linha ocupada');
 igual(dizer(c({ estado: 'instalado' })).texto, 'Versão 2.1.340 → 2.1.357', 'instalado, sem saber da conta');
 igual(dizer(c({ estado: 'entrar' })).texto, 'Falta entrar na conta', 'a conta vem antes da versão');
 igual(dizer(c({ fila: true })), { texto: 'Na fila para atualizar', tom: 'ia' }, 'na fila');

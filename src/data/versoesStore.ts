@@ -6,14 +6,15 @@ import { create } from 'zustand';
 import { desktop } from '../platform';
 import type { Programa, ProgramaId } from './preparo';
 import { atualizarProgramas, usePreparo } from './preparoStore';
-import { CHAVE_EM_DIA, deveAnunciar, guardarVistas, itensDe, juntarVistas, lerVistas, porAvisar, type Item } from './versoes';
+import { CHAVE_EM_DIA, deveAnunciar, guardarVistas, itensDe, juntarVistas, lerVistas, porAvisar, tirarVistas, type Item, type Vistas } from './versoes';
 
 type Loja = { /** O que está no cartão. Vazio = sem cartão. */ itens: Item[]; /** A pessoa guardou o andamento: o cartão volta no fim, com o resultado. */ guardado: boolean };
 export const useEmDia = create<Loja>(() => ({ itens: [], guardado: false }));
 const { setState: por, getState: ver } = useEmDia, lista = () => usePreparo.getState().lista;
 
 const vistas = () => { try { return lerVistas(localStorage.getItem(CHAVE_EM_DIA)); } catch { return {}; } };
-export const marcarVistas = (itens: Item[]) => { try { localStorage.setItem(CHAVE_EM_DIA, guardarVistas(juntarVistas(vistas(), itens))); } catch { /* sem armazenamento: vale até fechar */ } };
+const lembrar = (v: Vistas) => { try { localStorage.setItem(CHAVE_EM_DIA, guardarVistas(v)); } catch { /* sem armazenamento: vale até fechar */ } };
+export const marcarVistas = (itens: Item[]) => lembrar(juntarVistas(vistas(), itens));
 
 /** Pergunta às fontes oficiais. O motor cuida de ser no máximo uma vez por dia, e só pelos agentes instalados. */
 export const procurarVersoes = async () => { const l = await desktop?.preparo?.novidades().catch(() => null); if (l) usePreparo.setState({ lista: l }); };
@@ -28,6 +29,8 @@ export async function atualizarAgentes(ids: ProgramaId[]) {
   const meus = itensDe(lista().filter((p) => ids.includes(p.id))), novo = (i: Item) => meus.find((x) => x.id === i.id);
   marcarVistas(meus);
   await atualizarProgramas(ids);
+  // a pessoa disse sim, e o ocupado ficou para trás: se ela não fechar o cartão, o aviso dele volta quando ele estiver livre
+  lembrar(tirarVistas(vistas(), lista().filter((p) => ids.includes(p.id) && p.nova && p.ocupado).map((p) => p.id)));
   // só com a resposta: antes dela, com a janela aberta, pareceria que nada está andando, e o cartão se despediria
   por((s) => ({ guardado: false, itens: [...s.itens.map((i) => novo(i) ?? i), ...meus.filter((i) => !s.itens.some((x) => x.id === i.id))] }));
 }

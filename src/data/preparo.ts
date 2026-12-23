@@ -50,10 +50,10 @@ export function avisoFrota(l: Programa[]): string {
   return bons.length && !bons.some((p) => INFO[p.id].frota) ? `O ${INFO[bons[0].id].nome} abre no terminal do quadro. Na Frota trabalham ${juntarNomes(IDS.filter((id) => INFO[id].frota).map((id) => INFO[id].nome))}.` : '';
 }
 
-/** Por que a atualização espera, e o que libera. */
+/** Por que a atualização espera: onde o agente está aberto, trabalhando ou parado à espera da pessoa. É ali que ele se fecha. */
 export function dizerOcupado({ onde, n, nome }: Ocupado): string {
-  if (onde === 'frota') return n > 1 ? `Espera ${n} tarefas da Frota` : `Espera a tarefa “${nome}”`;
-  if (onde === 'terminal') return n > 1 ? `Feche os ${n} terminais dele no quadro` : 'Feche o terminal dele no quadro';
+  if (onde === 'frota') return n > 1 ? `Aberto em ${n} tarefas da Frota` : `Aberto na tarefa “${nome}”`;
+  if (onde === 'terminal') return n > 1 ? `Aberto em ${n} terminais do quadro` : 'Aberto num terminal do quadro';
   return onde === 'conta' ? 'Espera você entrar na conta' : 'Espera a conversa terminar';
 }
 
