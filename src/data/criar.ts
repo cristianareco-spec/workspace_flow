@@ -13,7 +13,7 @@ export type QuickKind =
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-rosca' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
   | 'embed' | 'dev-notion' | 'dev-clickup' | 'dev-crm' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
-  | 'cena' | 'crm-vivo' | 'pipe-fase' | 'novelo' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'w-agenda' | 'w-habito' | 'w-operacao' | 'w-mes' | 'w-dia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
+  | 'cena' | 'crm-vivo' | 'pipe-fase' | 'novelo' | 'mutirao' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'w-agenda' | 'w-habito' | 'w-operacao' | 'w-mes' | 'w-dia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
   | 'dev-codigo' | 'dev-arquivos' | 'dev-sessoes' | 'dev-agentes' | 'dev-ambientes' | 'dev-banco' | 'dev-raiox' | 'dev-qa' | 'dev-frota'
   | 'au-n8n' | 'au-webhook' | 'au-agenda' | 'au-formulario' | 'au-whatsapp' | 'au-telegram' | 'au-slack' | 'au-discord' | 'au-gmail' | 'au-planilha' | 'au-notion' | 'au-clickup' | 'au-http' | 'au-campos' | 'au-se' | 'au-esperar' | 'au-codigo' | 'au-agente' | 'au-claude' | 'au-memoria';
 
@@ -61,6 +61,7 @@ export const QUICK: Record<QuickKind, ItemCriar> = {
   text: { label: 'Texto', diz: 'Escreva direto no quadro, sem moldura.', busca: 'título escrever rótulo legenda', kind: 'text', w: 268, h: 70, group: 'Fluxo', key: 'T' },
   'pipe-fase': { label: 'Pipe', diz: 'Um processo em fases: o card anda de uma para a outra.', busca: 'kanban processo colunas pipefy trello', kind: 'pipe', w: 300, h: 420, group: 'Fluxo' },
   novelo: { label: 'Novelo', diz: 'Um bot de IA que trabalha dentro do quadro.', busca: 'robô agente assistente ia inteligência bichinho', kind: 'novelo', w: 360, h: 460, group: 'Novelos' },
+  mutirao: { label: 'Mutirão', diz: 'Vários novelos juntos no mesmo trabalho.', busca: 'equipe turma agentes robôs orquestrar juntos dividir plano', kind: 'mutirao', w: 1120, h: 640, group: 'Novelos' },
   'crm-vivo': { label: 'CRM vivo', diz: 'Mostra quem chamar hoje para vender.', busca: 'cliente lead negócio contato venda comercial dinheiro', apelido: 'vendas', kind: 'crm', w: 380, h: 320, group: 'Vendas' },
   card: { label: 'Card', diz: 'Título, texto, etiquetas, pessoas e subtarefas.', busca: 'cartão ficha', kind: 'card', w: 320, h: 132, group: 'Cards' },
   hub: { label: 'Hub / fonte', diz: 'O centro de onde saem as ligações.', busca: 'núcleo origem ia principal', kind: 'hub', w: 150, h: 170, group: 'Cards' },
@@ -246,7 +247,7 @@ const DEPOIS: Record<string, QuickKind[]> = {
   step: ['step', 'decision', 'checklist', 'note'], decision: ['step', 'pill', 'note', 'decision'], shape: ['shape', 'diamond', 'pill', 'note'], note: ['note', 'card', 'step', 'checklist'],
   checklist: ['step', 'note', 'card', 'checklist'], card: ['card', 'group', 'note', 'checklist'], hub: ['card', 'group', 'hub', 'note'], group: ['group', 'card', 'table', 'note'], table: ['table', 'note', 'dev-banco', 'dev-dado'],
   app: ['app-documento', 'app-planilha', 'note', 'step'], widget: GRAFICOS, crm: GRAFICOS, pipe: ['pipe-fase', 'w-barras', 'w-rosca', 'note'], pipecard: ['note', 'checklist', 'card', 'app-documento'],
-  novelo: ['checklist', 'note', 'card', 'pipe-fase'], build: ['note', 'app-planilha', 'canteiro', 'w-status'], canteiro: ['canteiro', 'w-habito', 'note', 'b-horta'], cena: ['w-status', 'w-metrica', 'note', 'cena'],
+  novelo: ['checklist', 'note', 'card', 'pipe-fase'], mutirao: ['checklist', 'note', 'card', 'pipe-fase'], build: ['note', 'app-planilha', 'canteiro', 'w-status'], canteiro: ['canteiro', 'w-habito', 'note', 'b-horta'], cena: ['w-status', 'w-metrica', 'note', 'cena'],
 };
 const DEV: Record<string, QuickKind[]> = {
   passo: ['au-se', 'au-esperar', 'au-whatsapp', 'au-planilha'], n8n: ['au-n8n', 'w-status', 'note', 'step'], tela: ['dev-celular', 'dev-computador', 'note', 'decision'], notion: GRAFICOS, clickup: GRAFICOS, crm: GRAFICOS,

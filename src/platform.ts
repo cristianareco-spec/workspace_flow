@@ -1,5 +1,6 @@
 /** Recursos do app de desktop (Electron). No navegador, `desktop` é undefined e o app usa o armazenamento do navegador. */
 import type { Clone, ProjetoConhecido, RepoAchado } from './data/comecar';
+import type { Andamento, Leitura } from './data/porDentro';
 import type { Programa, ProgramaId } from './data/preparo';
 
 export type Provider = 'anthropic' | 'openai' | 'gemini';
@@ -10,7 +11,7 @@ export type ChatMsg =
   | { role: 'user'; text: string; shown?: string; at: number }
   | { role: 'assistant'; text: string; calls?: ToolCall[]; raw?: unknown; model?: string; note?: string; at: number }
   | { role: 'tool'; results: { id: string; name: string; ok: boolean; output: string; summary?: string }[]; at: number };
-export type ChatTurn = { text: string; calls: ToolCall[]; note: string; raw: unknown; model: string; usage: { input?: number; output?: number; cached?: number } };
+export type ChatTurn = { text: string; calls: ToolCall[]; note: string; raw: unknown; model: string; usage: { /** Entrada nova (sem o que veio do cache). */ input?: number; output?: number; /** Lido do cache e gravado nele. */ cached?: number; written?: number; /** Letras de instruções e ferramentas, que vão em toda volta. */ fixo?: number } };
 /** Uso do plano por assinatura: percentual usado na janela, quando renova e quando foi lido. */
 export type LimiteIa = { usado: number | null; janela?: string; renova?: number | null; semana?: number; estado?: string; at: number };
 export type McpConfig = { command: string; args: string[]; env: Record<string, string> };
@@ -21,6 +22,8 @@ type Bridge = {
   win: { theme: (t: 'light' | 'dark', puro?: boolean) => void };
   state: { load: () => string | null; save: (json: string) => void; saveNow?: (json: string) => void };
   memoria?: { onAlta: (cb: (alta: boolean) => void) => () => void };
+  /** 0.41: chave pública de teste das licenças; vazia no app instalado. */
+  licencaChaveTeste?: () => string;
   saveFile: (name: string, bytes: ArrayBuffer) => Promise<string>;
   ai: {
     status: () => Promise<Record<Provider, boolean> & { encrypted: boolean; anthropicLogin?: boolean }>;
@@ -28,6 +31,8 @@ type Bridge = {
     models: (p: Provider) => Promise<string[]>;
     generate: (req: { provider: Provider; model: string; prompt: string; context: string }) => Promise<{ map: unknown; model: string; usage: { input?: number; output?: number } }>;
     chat: (req: { id: string; provider: Provider; model: string; messages: ChatMsg[]; /** Só estas ferramentas (novelos). */ ferramentas?: string[]; /** Instruções somadas às do trama. */ sistemaExtra?: string }) => Promise<ChatTurn>;
+    /** Ficha dos campos próprios de um ou mais tipos de elemento (0.41). */
+    campos?: (tipos: unknown) => Promise<unknown>;
     abort: (id: string) => void;
     onDelta: (cb: (id: string, delta: string) => void) => () => void;
   };
@@ -131,6 +136,14 @@ type Bridge = {
     points: (root: string) => Promise<ProjPoint[]>;
     point: (root: string, nome: string) => Promise<ProjPoint[]>;
     restore: (root: string, id: string) => Promise<ProjGit>;
+    /** Por dentro: como o sistema funciona, lido do código, e o que mudou desde um commit. Na cópia de um agente ("frota:id"), qualquer comparação é com o ponto de onde ela saiu. */
+    sistema: (root: string, antes?: string) => Promise<Leitura>;
+    pararSistema: (root: string) => Promise<boolean>;
+    onSistema: (cb: (root: string, p: Andamento) => void) => () => void;
+    /** Avisa quando o código do projeto que está na tela muda. false = este computador não deixa acompanhar a pasta. */
+    vigiar: (root: string) => Promise<boolean>;
+    desvigiar: (root: string) => Promise<boolean>;
+    onMexeu: (cb: (root: string, n: number) => void) => () => void;
     onProgress: (cb: (root: string, p: ProjProgress) => void) => () => void;
   };
   /** Depurador de Node: roda um arquivo, pausa nas linhas marcadas e mostra as variáveis. */
@@ -301,11 +314,13 @@ type Bridge = {
     escolher: (id: AgentId) => Promise<string | null>;
     install: (id: AgentId) => Promise<void>;
     login: (id: AgentId) => Promise<void>;
-    run: (req: { id: string; agent: AgentId; prompt: string; /** Trabalho de novelo: só o servidor do trama, pela trava. */ novelo?: { token: string; ferramentas: string[] }; sistema?: string; /** Modelo (0.38): vai como --model / -m; vazio = padrão da assinatura. */ modelo?: string }) => Promise<{ text: string; usage?: string; tokens?: number; limite?: LimiteIa }>;
+    run: (req: { id: string; agent: AgentId; prompt: string; /** Trabalho de novelo: só o servidor do trama, pela trava. */ novelo?: { token: string; ferramentas: string[] }; sistema?: string; /** Modelo (0.38): vai como --model / -m; vazio = padrão da assinatura. */ modelo?: string }) => Promise<{ text: string; usage?: string; /** O que a conversa inteira gastou (0.41). */ gasto?: import('./data/gasto').Uso; fixo?: number; /** Só em trabalho de novelo: falhou, mas gastou. */ erro?: string; limite?: LimiteIa }>;
     /** Quanto do plano de cada IA já foi usado (última leitura). */
     limites?: () => Promise<Partial<Record<AgentId, LimiteIa>>>;
     abort: (id: string) => void;
     onDelta: (cb: (id: string, delta: string) => void) => () => void;
+    /** O total que o trabalho de novelo já gastou, enquanto ele anda (0.42). Hoje só o Claude Code avisa no meio. */
+    onGasto?: (cb: (id: string, uso: import('./data/gasto').Uso, /** Vai continuar trabalhando depois desta volta. */ segue: boolean) => void) => () => void;
     mcpList: () => Promise<McpServer[]>;
     mcpSave: (list: McpServer[]) => Promise<boolean>;
   };

@@ -12,11 +12,11 @@ import { desktop } from '../platform';
 import { TEMPLATES, buildTemplate } from './canvas/templates';
 import { Thumb } from './canvas/extras';
 import { MarketingWizard } from './MarketingWizard';
-import { guardarEstrategia } from '../data/marketing';
+import { estrategia, guardarEstrategia } from '../data/marketing';
 import type { TramaNode } from '../data/types';
 import { MontarProcessos } from '../components/MontarProcessos';
 import { guardarMontado } from '../data/processos';
-import { comEspaco } from '../data/travas';
+import { cardsLiberados, comEspaco, liberado } from '../data/travas';
 
 type Area = { id: string; t: string; s: string; icon: IconName; color: string; tpl: string[] };
 export const AREAS: Area[] = [
@@ -45,6 +45,8 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
   const list = useMemo(() => a.tpl.map((id) => TEMPLATES.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t), [a]);
   const thumbs = useMemo(() => new Map(list.map((t) => { try { return [t.id, buildTemplate(t).nodes] as const; } catch { return [t.id, [] as TramaNode[]] as const; } })), [list]);
   const go = (tpl?: string, dev?: boolean) => comEspaco(ativos, () => {
+    // O modelo pode ter cards de um recurso pago: confere antes, para não gastar o espaço com um quadro vazio.
+    if (tpl ? !cardsLiberados(thumbs.get(tpl) ?? []) : dev && !liberado('dev')) return;
     const id = createSpace(name.trim() || (tpl ? TEMPLATES.find((t) => t.id === tpl)?.name : undefined) || 'Novo espaço', undefined, a.t);
     navigate(`/espacos/${id}${tpl ? `?modelo=${tpl}` : dev ? '?modelo=projeto' : ''}`);
     onClose();
@@ -70,6 +72,7 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
           </nav>
           {wizard ? (
             <MarketingWizard initialName={name} onBack={() => setWizard(false)} onDone={(b) => comEspaco(ativos, () => {
+              if (!cardsLiberados(buildTemplate({ id: 'mk', cat: 'Marketing', ...estrategia(b) }).nodes)) return;
               const id = createSpace(name.trim() || `Marketing · ${b.negocio}`, undefined, a.t);
               navigate(`/espacos/${id}?modelo=${guardarEstrategia(b)}`);
               onClose();
@@ -78,6 +81,7 @@ export function NewSpaceDialog({ onClose }: { onClose: () => void }) {
             <div className="ns-main">
               <MontarProcessos
                 onConstruir={(r) => comEspaco(ativos, () => {
+                  if (!liberado('pipes')) return;
                   const id = createSpace(name.trim() || r.processos.map((p) => p.nome).slice(0, 3).join(' · ') || 'Processos', undefined, a.t);
                   navigate(`/espacos/${id}?modelo=${guardarMontado(r)}`);
                   onClose();

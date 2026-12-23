@@ -133,10 +133,7 @@
 .fr-comando-pe { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .fr-comando-pe .fr-quem { max-width: 172px; }
 .fr-comando-pe select { width: auto; max-width: 150px; height: 32px; }
-/* O aviso sobe para não cobrir a barra de comando. */
-body:has(.fr-comando) .toast.notice { bottom: 122px; }
-body:has(.fr-area.dividida .fr-comando) .toast.notice { bottom: 174px; }
-@media (max-width: 1180px) { body:has(.fr-comando) .toast.notice { bottom: 174px; } }
+/* Os avisos sobem para não cobrir a barra de comando: a conta é uma só, `--ilha-base`, em agentes-painel.css. */
 /* Sem espaço dos dois lados, a barra sobe para não bater no zoom; mais estreito ainda, os avisos descem uma linha. */
 @container livre (max-width: 936px) { .fr-comando { bottom: 68px; width: min(620px, calc(100% - 32px)); } }
 @container livre (max-width: 560px) { .tt-avisos { top: 60px; } }

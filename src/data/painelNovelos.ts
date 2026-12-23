@@ -4,7 +4,7 @@
  * esperas, quadro de agentes, organograma, tabela e árvore de decisão, cadeia de decisão).
  * Nada aqui muda dados: entra a lista de trabalhos e de novelos, sai o que cada vista desenha.
  */
-import { CONFERINDO, decidir, espacoDe, lerParecer, ferramentasDe, normNovelo, resumir, RISCO, TODO_TRAMA, type EstadoTrabalho, type Novelo, type Passo, type Risco, type StatusTrabalho, type Trabalho } from './novelos.ts';
+import { CONFERINDO, daCasa, decidir, espacoDe, lerParecer, ferramentasDe, normNovelo, resumir, RISCO, TODO_TRAMA, type EstadoTrabalho, type Novelo, type Passo, type Risco, type StatusTrabalho, type Trabalho } from './novelos.ts';
 
 // ---------- comuns ----------
 
@@ -30,6 +30,51 @@ export function raizDe(todos: Trabalho[], id: string): Trabalho | undefined {
   for (let i = 0; t?.pai && i < 10; i++) { const p = todos.find((x) => x.id === t!.pai); if (!p) break; t = p; }
   return t;
 }
+/** Uma pergunta que espera a pessoa: quem perguntou, a entrega a que pertence e quando nasceu. */
+export type PerguntaAberta = { t: Trabalho; raiz: Trabalho; em: number };
+/** A hora da pergunta. Trabalho guardado sem ela: a do último passo em que ele perguntou. */
+const horaDaPergunta = (t: Trabalho) => t.pergunta?.em ?? t.passos.filter((p) => p.tipo === 'perguntou').at(-1)?.at ?? t.inicio;
+/**
+ * Tudo o que espera a resposta da pessoa agora, de quem trabalha e do próprio mutirão, na ordem em que chegou.
+ * O aviso, a pilha de pedidos e o card leem daqui: é uma pergunta por vez, nunca uma por cima da outra.
+ */
+export function perguntasAbertas(todos: Trabalho[]): PerguntaAberta[] {
+  return todos.filter((t) => t.status === 'esperando' && t.pergunta).map((t) => ({ t, raiz: raizDe(todos, t.id) ?? t, em: horaDaPergunta(t) })).sort((a, b) => a.em - b.em);
+}
+
+/** Como uma entrega terminou, para o aviso: `bem`, `confira` (há o que ver antes de aprovar) ou `mal`. */
+export type Fecho = { tom: 'bem' | 'confira' | 'mal'; titulo: string; nota?: string };
+/** A primeira linha, inteira quando cabe num aviso; comprida, termina numa palavra. */
+const primeiraLinha = (s: string | undefined, n = 180) => {
+  const l = (s ?? '').trim().split('\n')[0].trim();
+  return l.length <= n ? l || undefined : `${l.slice(0, n).replace(/\s+\S*$/, '')}…`;
+};
+/** A última linha: na resposta de quem bateu no limite, é onde o app diz por que encerrou. */
+const ultimaLinha = (s: string | undefined) => primeiraLinha((s ?? '').trim().split('\n').at(-1));
+export function comoTerminou(t: Trabalho, novelos: Pick<Novelo, 'id' | 'nome'>[]): Fecho {
+  const m = t.mutirao, nome = novelos.find((n) => n.id === t.novelo)?.nome ?? 'O novelo', p = t.parecer;
+  const k = m?.tarefas.filter((x) => x.estado === 'pronta').length ?? 0, n = m?.tarefas.length ?? 0, soltas = m?.tarefas.filter((x) => x.estado === 'pronta' && x.ressalvas?.length).length ?? 0;
+  const parte = !!m && k < n;
+  const f: Fecho = m
+    ? m.parado ? { tom: 'confira', titulo: `Você parou a turma com ${k} de ${n} ${n === 1 ? 'tarefa pronta' : 'tarefas prontas'}.` }
+      : !k ? { tom: 'mal', titulo: 'A turma não terminou nenhuma tarefa.' }
+        : parte ? { tom: 'confira', titulo: `A turma terminou ${k} de ${n} tarefas.` }
+          : soltas ? { tom: 'confira', titulo: 'A turma terminou.', nota: `Ficou algo por arrumar em ${soltas} ${soltas === 1 ? 'tarefa' : 'tarefas'}.` }
+            : { tom: 'bem', titulo: 'A turma terminou.' }
+    : t.acabou === 'falhou' ? { tom: 'mal', titulo: `${nome} não conseguiu terminar.`, nota: primeiraLinha(t.resposta) }
+      : t.acabou === 'limite' ? { tom: 'confira', titulo: `${nome} parou antes do fim.`, nota: ultimaLinha(t.resposta) }
+        : t.acabou === 'fechou' ? { tom: 'confira', titulo: `O trama fechou antes de ${nome === 'O novelo' ? 'o novelo' : nome} terminar.` }
+          : t.acabou === 'parado' ? { tom: 'confira', titulo: `Você parou ${nome === 'O novelo' ? 'o novelo' : nome} no meio.` }
+            : { tom: 'bem', titulo: `${nome} terminou.` };
+  if (!p) return f;
+  // O parecer nunca melhora o que já não estava bem: aprovar o que ficou pronto não é aprovar o que falta.
+  if (p.texto === CONFERINDO) return { tom: f.tom === 'mal' ? 'mal' : 'confira', titulo: f.titulo, nota: `${p.por} está conferindo.` };
+  if (!p.ok) return { tom: f.tom === 'mal' ? 'mal' : 'confira', titulo: f.titulo, nota: `${p.por} achou o que ver: ${primeiraLinha(p.texto, 140) ?? 'abra para ler.'}` };
+  return { ...f, nota: f.nota ?? `${p.por} conferiu ${f.tom === 'bem' ? 'e aprovou' : 'o que ficou pronto'}.` };
+}
+/** Numa linha, o que há para saber antes de aprovar. Nada quando está tudo bem. "Terminou." não diz o problema: aí vale a nota. */
+export const resumoDoFecho = (f: Fecho) => (f.tom === 'bem' ? undefined : / terminou\.$/.test(f.titulo) ? f.nota : f.titulo);
+
 export function duracao(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return '–';
   if (ms < 1000) return `${Math.round(ms)} ms`;
@@ -55,6 +100,8 @@ export type Evento = {
   grupo: string;
   /** Trabalho a que o evento pertence (para aprovar ou responder). */
   trabalho: string;
+  /** Só na pergunta aberta: qual é (a resposta vale para ela e para nenhuma outra). */
+  em?: number;
 };
 const RISCO_TIPO: Record<Risco, TipoEvento> = { leitura: 'leu', externo: 'leu', escrita: 'editou', apagar: 'editou', codigo: 'editou', fora: 'ferramenta', equipe: 'passou' };
 export function tipoDoPasso(p: Passo): TipoEvento {
@@ -87,7 +134,7 @@ export function linhaDoTempo(todos: Trabalho[], raiz: string): Evento[] {
     if (faixa && t.fim && !ABERTO(t.status)) ev.push({ id: `${t.id}:fim`, tipo: 'pronto', at: t.fim, novelo: t.novelo, texto: t.resposta ? `devolveu: ${t.resposta.slice(0, 140)}` : 'devolveu o trabalho', faixa, junta: t.id, grupo: 'Trabalho', trabalho: t.id });
   }
   const r = fam[0];
-  if (r.pergunta && r.status === 'esperando') ev.push({ id: `${r.id}:pergunta`, tipo: 'pergunta', at: Math.max(r.inicio, ...r.passos.map((p) => p.at)) + 1, novelo: r.novelo, texto: r.pergunta.texto, ferramenta: r.pergunta.ferramenta, grupo: 'Entrega', trabalho: r.id });
+  if (r.pergunta && r.status === 'esperando') ev.push({ id: `${r.id}:pergunta`, tipo: 'pergunta', at: Math.max(r.inicio, ...r.passos.map((p) => p.at)) + 1, novelo: r.novelo, texto: r.pergunta.texto, ferramenta: r.pergunta.ferramenta, grupo: 'Entrega', trabalho: r.id, em: r.pergunta.em });
   if (r.fim && !ABERTO(r.status)) ev.push({ id: `${r.id}:fim`, tipo: r.status === 'falhou' ? 'erro' : 'pronto', at: r.fim, novelo: r.novelo, texto: `${STATUS_TXT[r.status]}${r.resposta ? `: ${r.resposta.slice(0, 160)}` : ''}`, grupo: 'Entrega', trabalho: r.id });
   return ev.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
 }
@@ -363,8 +410,10 @@ export function regraAplicada(n: Novelo, est: EstadoTrabalho, ferramenta: string
   const risco = Object.hasOwn(RISCO, ferramenta) ? RISCO[ferramenta] : undefined;
   if (!risco) return 'inexistente';
   if (!ferramentasDe(n).includes(ferramenta)) return 'contrato';
-  if (est.passos > n.maxPassos) return 'passos';
-  if (est.tokens > n.maxTokens) return 'tokens';
+  // Mostrar o plano, entregar e consultar campos não gastam passo: o limite não vale para eles.
+  const livre = daCasa(ferramenta);
+  if (!livre && est.passos > n.maxPassos) return 'passos';
+  if (!livre && est.tokens > n.maxTokens) return 'tokens';
   const esp = espacoDe(args);
   if (esp && !n.espacos.includes(TODO_TRAMA) && !new Set([chamadoEm, ...n.espacos].filter(Boolean)).has(esp)) return 'espaco';
   if (ferramenta === 'desenhar_mapa' && !esp) return 'mapaSemEspaco';
@@ -398,8 +447,8 @@ export function arvoreDecisao(t: Trabalho): Ramo3[] {
   const muda = resumir(t.reg);
   const ja = muda.criados + muda.mudados + muda.apagados;
   return [
-    { id: 'sim', titulo: 'Deixar seguir', consequencias: [r === 'apagar' ? 'os elementos somem do quadro (dá para desfazer o trabalho inteiro depois)' : r === 'codigo' ? 'o arquivo de código é alterado' : 'o novelo usa a ferramenta e continua', 'o trabalho volta a rodar'], arriscado: r === 'apagar' || r === 'codigo', escolhaDoNovelo: true },
-    { id: 'nao', titulo: 'Não deixar', consequencias: ['o novelo segue sem esse passo', 'nada é apagado nem alterado por ele'], arriscado: false, escolhaDoNovelo: false },
+    { id: 'sim', titulo: 'Permitir', consequencias: [r === 'apagar' ? 'os elementos somem do quadro (dá para desfazer o trabalho inteiro depois)' : r === 'codigo' ? 'o arquivo de código é alterado' : 'o novelo usa a ferramenta e continua', 'o trabalho volta a rodar'], arriscado: r === 'apagar' || r === 'codigo', escolhaDoNovelo: true },
+    { id: 'nao', titulo: 'Recusar', consequencias: ['o novelo segue sem esse passo', 'nada é apagado nem alterado por ele'], arriscado: false, escolhaDoNovelo: false },
     { id: 'desfazer', titulo: 'Parar e desfazer tudo', consequencias: [ja ? `${ja} mudanças voltam ao que eram` : 'não há mudanças para voltar', 'o trabalho termina'], arriscado: ja > 0, escolhaDoNovelo: false },
   ];
 }

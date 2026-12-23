@@ -18,7 +18,8 @@ function programa(bin, p) {
   const js = path.join(bin, 'node_modules', { claude: '@anthropic-ai/claude-code/cli.js', codex: '@openai/codex/bin/codex.js' }[p]); fs.mkdirSync(path.dirname(js), { recursive: true }); fs.writeFileSync(js, `require(${JSON.stringify(agente)});\n`);
   fs.writeFileSync(path.join(bin, `${p}.cmd`), `@echo off\r\nif "%1"=="--version" (echo 9.9& exit /b 0)\r\nif "%1"=="login" exit /b 0\r\nif "%1"=="auth" (echo {"loggedIn": true}& exit /b 0)\r\n"${process.execPath}" "${js}" %*\r\n`);
 }
-/** `varios` = o computador também tem o Cursor, o Antigravity e o Copilot; a conta de cada um está em T/conta-<programa>. */
+/** APP_ASAR=<pacote>/resources/app.asar abre o que o instalador entrega, no lugar do código desta pasta.
+ * `varios` = o computador também tem o Cursor, o Antigravity e o Copilot; a conta de cada um está em T/conta-<programa>. */
 export async function abrirFrota(pasta, { varios = false } = {}) {
   const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-frota-app-')); const bin = path.join(T, 'bin'), proj = path.join(T, 'loja'), ud = path.join(T, 'dados');
@@ -34,7 +35,7 @@ export async function abrirFrota(pasta, { varios = false } = {}) {
   fs.writeFileSync(path.join(proj, 'package.json'), '{"scripts":{"test":"true"}}\n'); fs.writeFileSync(path.join(proj, 'preco.txt'), 'um\ndois\ntres\n');
   g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-qm', 'inicio');
 
-  const app = await _electron.launch({ executablePath: req('electron'), args: [raiz, '--no-sandbox', '--user-data-dir=' + ud], timeout: 40000, env: ambiente(T) });
+  const app = await _electron.launch({ executablePath: req('electron'), args: [process.env.APP_ASAR || raiz, '--no-sandbox', '--user-data-dir=' + ud], timeout: 40000, env: ambiente(T) });
   const processo = app.process(), page = await app.firstWindow(); page.setDefaultTimeout(WIN ? 25_000 : 9000);
   page.on('pageerror', (e) => erros.push('erro na página: ' + e));
   await app.evaluate(({ BrowserWindow, dialog }, proj) => {

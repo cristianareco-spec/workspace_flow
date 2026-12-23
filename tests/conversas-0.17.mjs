@@ -11,10 +11,10 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error' && !/web\.whatsapp|telegram|slack|Failed to load resource/.test(m.text())) errors.push(m.text()); });
 await page.goto(base + '/');
 await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
-await page.waitForTimeout(700);
-// 2. Modelo com base do Notion
-await page.mouse.click(700, 250); await page.keyboard.press('m');
-await page.waitForTimeout(400);
+await page.locator('.react-flow__pane').waitFor();
+// 2. Modelo com base do Notion. A tecla só vale depois que o quadro começa a ouvir, e com a máquina ocupada isso passa de qualquer espera fixa.
+const modelos = page.locator('.tpl-cats');
+for (let i = 0; i < 12 && !(await modelos.isVisible()); i++) { await page.mouse.click(700, 250); await page.keyboard.press('m'); await modelos.waitFor({ timeout: 2500 }).catch(() => {}); }
 await page.locator('.tpl-cats button', { hasText: 'Gestão de projetos' }).first().click();
 await page.getByRole('button', { name: 'Inserir modelo Gestão de condomínio' }).first().click();
 await page.waitForTimeout(900);
@@ -62,3 +62,4 @@ await page.waitForTimeout(900);
 await page.screenshot({ path: `${out}/c5-trazidos.png` });
 console.log(JSON.stringify({ errors, panel, closed, detail, found, trazidos: after - before, box: !!b }));
 await browser.close();
+if (errors.length || panel !== 1 || closed !== 0 || detail !== 1 || found < 1 || after <= before || !b) process.exit(1);

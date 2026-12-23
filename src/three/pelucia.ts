@@ -14,7 +14,7 @@ import { alturaDoPelo, camadasDe, misturar, movimentoDe, TONS, TONS_BARRIGA, TON
 import { montarObjeto, type Objeto } from './objetos';
 import { abrirPalco, amort, cair, calmo, desenharQuadros, desligarPalco, elipse, FORMA, lerp, luzes, malha, MAX_PALCO, MISTURA, mouse, OLHO, peludo, perto, quandoDesligar, qualidadeDoPelo, quandoMudarCalma, semTapa, ss, TEX, V, type Comprimento, type OpcoesPelo, type Pelagem, type Pente } from './pelo';
 
-export type HumorPelucia = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste';
+export type HumorPelucia = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste' | 'dormindo';
 type Forma = Avatar['forma'];
 type Bicho = Avatar['bicho'];
 
@@ -119,7 +119,7 @@ export class Pelucia {
   private olhar = new THREE.Vector2(); private cabeca = new THREE.Vector2(); private alvo = new THREE.Vector2();
   private pisca = 1 + Math.random() * 3.5; private piscaT = 9; private passeio = 0; private passeioAlvo = new THREE.Vector2(); private piscadela = 3 + Math.random() * 5; private piscadelaT = 9;
   private gesto = 3 + Math.random() * 9; private gestoT = 99; private gestoQual: 'objeto' | 'acena' | 'curioso' = 'objeto'; private orelhaT = 99; private orelhaProx = 2 + Math.random() * 6; private orelhaLado = 1;
-  private puloT = 99; private puloForte = 1; private acenoT = 99; private festa = 0; private acena = 0; private triste = 0; private foco = 0; private espera = 0; private mexe = 0; private curioso = 0;
+  private puloT = 99; private puloForte = 1; private acenoT = 99; private festa = 0; private acena = 0; private triste = 0; private foco = 0; private espera = 0; private dorme = 0; private mexe = 0; private curioso = 0;
   private amassa = 0; private amassaV = 0; private vento = V(); private ventoV = V(); private rotAnt = 0; private yAnt = 0; private balanco = 0; private balancoV = 0; private rzAnt = 0;
 
   constructor(a: Avatar, env: THREE.Texture, tam: number) {
@@ -280,7 +280,7 @@ export class Pelucia {
   muda(h: HumorPelucia) { if (h === this.humor) return; this.humor = h; if (h === 'feliz') this.pula(1); }
   private pula(forte: number) { this.puloT = 0; this.puloForte = forte; this.amassaV -= 1.5 * forte; }
   /** O mouse chegou: ele nota a pessoa, dá um pulinho e acena. */
-  oi(acena: boolean) { this.pula(0.45); if (acena) { this.acenoT = 0; this.gestoT = 99; } }
+  oi(acena: boolean) { if (this.humor === 'dormindo') return; this.pula(0.45); if (acena) { this.acenoT = 0; this.gestoT = 99; } }
   /** Pose parada do humor de agora, para a miniatura e para quem pede menos movimento. */
   pousa() { this.puloT = this.acenoT = this.gestoT = 99; for (let i = 0; i < 40; i++) this.passo(0.4, 0.05, null, false, true); }
 
@@ -305,7 +305,7 @@ export class Pelucia {
     const pulo = this.puloT < 1.15, salto = this.puloT > 0.16 && this.puloT < 0.7 ? Math.sin(((this.puloT - 0.16) / 0.54) * Math.PI) * this.puloForte : 0;
     this.festa = amort(this.festa, pulo && this.puloForte === 1 ? 1 : 0, dt, 12);
     this.acena = amort(this.acena, this.acenoT < 1.6 ? 1 : 0, dt, 10);
-    this.triste = amort(this.triste, h === 'triste' ? 1 : 0, dt, 5); this.foco = amort(this.foco, trab ? 1 : 0, dt, 7); this.espera = amort(this.espera, h === 'esperando' ? 1 : 0, dt, 5);
+    this.triste = amort(this.triste, h === 'triste' ? 1 : 0, dt, 5); this.foco = amort(this.foco, trab ? 1 : 0, dt, 7); this.espera = amort(this.espera, h === 'esperando' ? 1 : 0, dt, 5); this.dorme = amort(this.dorme, h === 'dormindo' ? 1 : 0, dt, 3);
 
     /* para onde olha: os olhos chegam primeiro, a cabeça vai atrás */
     this.passeio -= dt;
@@ -314,6 +314,7 @@ export class Pelucia {
     if (trab && !perto) this.alvo.set(quieto ? 0.05 : Math.sin(t * 0.9) * 0.28, -0.92);
     if (h === 'esperando') this.alvo.copy(mouse ?? new THREE.Vector2(0, 0.06));
     if (h === 'triste') this.alvo.set(this.alvo.x * 0.2 + 0.12 * this.torto, -0.95);
+    if (h === 'dormindo') this.alvo.set(0.1 * this.torto, -0.7);
     if (noObjeto > 0.3) { if (ac === 'cracha' || ac === 'gravata') this.alvo.set(0.08, -1); else if (ac === 'capacete' || ac === 'bone') this.alvo.set(0.3, 0.75); else if (ac === 'fone') this.alvo.set(0, -0.15); else this.alvo.set(0.12, 0.05); }
     if (this.acena > 0.4) this.alvo.copy(mouse ?? new THREE.Vector2(0, 0.05));
     if (this.curioso > 0.2) this.alvo.set(0.55 * this.torto, 0.12);
@@ -324,9 +325,9 @@ export class Pelucia {
     const passo = Math.min(dt, 0.04);
     if (this.puloT - dt < 0.7 && this.puloT >= 0.7) this.amassaV -= 2.4 * this.puloForte;
     this.amassaV += (-this.amassa * 170 - this.amassaV * 9) * passo; this.amassa += this.amassaV * passo;
-    const resp = quieto ? 0 : Math.sin(t * 1.85), musica = ac === 'fone' && !quieto ? Math.sin(t * 1.5) * (0.035 + 0.05 * this.mexe) * (1 - this.triste) : 0;
-    const y = salto * 0.22, sy = 1 + resp * 0.014 + this.amassa * 0.5 + salto * 0.05 - this.triste * 0.055 - this.foco * 0.012, sx = 1 + (1 - sy) * 0.6;
-    const ry = this.cabeca.x * 0.24, rz = (quieto ? 0 : Math.sin(t * 0.8) * 0.016) - this.cabeca.x * 0.035 + musica + this.torto * (this.espera * 0.115 + this.curioso * 0.13) - this.acena * 0.05;
+    const resp = quieto ? 0 : lerp(Math.sin(t * 1.85), Math.sin(t * 1.2) * 2.3, this.dorme), musica = ac === 'fone' && !quieto ? Math.sin(t * 1.5) * (0.035 + 0.05 * this.mexe) * (1 - this.triste) * (1 - this.dorme) : 0;
+    const y = salto * 0.22, sy = 1 + resp * 0.014 + this.amassa * 0.5 + salto * 0.05 - this.triste * 0.055 - this.dorme * 0.035 - this.foco * 0.012, sx = 1 + (1 - sy) * 0.6;
+    const ry = this.cabeca.x * 0.24, rz = (quieto ? 0 : Math.sin(t * 0.8) * 0.016) - this.cabeca.x * 0.035 + musica + this.torto * (this.espera * 0.115 + this.curioso * 0.13 + this.dorme * 0.06) - this.acena * 0.05;
     this.corpo.position.y = CHAO + y; this.corpo.scale.set(sx, sy, sx);
     this.corpo.rotation.set(-this.cabeca.y * 0.07 + this.triste * 0.06 + this.curioso * 0.05 + this.foco * 0.03, ry, rz);
     // O pelo e o que está pendurado chegam depois do corpo.
@@ -341,7 +342,7 @@ export class Pelucia {
     if (this.pisca <= 0) { if (pulo || t0 < vez.pisca) this.pisca = 0.12 + R() * 0.3; else { this.piscaT = 0; vez.pisca = t0 + 0.28; this.pisca = R() < 0.18 ? 0.3 : 2.2 + R() * 3.8; } }
     if (this.piscadela <= 0) { this.piscadelaT = 0; this.piscadela = 5 + R() * 6; }
     const sono = this.a.olhos === 'sono', base = sono ? 0.64 : 0.97, alegre = Math.max(this.festa, this.acena * 0.5);
-    const aberto = !quieto && this.piscaT < 0.12 ? 0 : lerp(base, sono ? 0.72 : 0.99, Math.max(alegre, perto ? 0.7 : 0, this.curioso)) - this.triste * (sono ? 0.12 : 0.26) - this.foco * (sono ? 0.06 : 0.16) + this.espera * 0.05 + (sono ? noObjeto * (ac === 'fone' ? -0.7 : 0.12) : 0);
+    const aberto = h === 'dormindo' || (!quieto && this.piscaT < 0.12) ? 0 : lerp(base, sono ? 0.72 : 0.99, Math.max(alegre, perto ? 0.7 : 0, this.curioso)) - this.triste * (sono ? 0.12 : 0.26) - this.foco * (sono ? 0.06 : 0.16) + this.espera * 0.05 + (sono ? noObjeto * (ac === 'fone' ? -0.7 : 0.12) : 0);
     const pupila = (this.a.olhos === 'brilho' ? 1.24 : 1) * (1 + 0.14 * this.festa + (perto ? 0.07 : 0) + 0.06 * this.espera + 0.08 * this.curioso);
     // O canto da pálpebra acompanha a sobrancelha: o doce cai para fora, o bravo cai para dentro.
     const jeito = { nenhuma: -0.09, doce: -0.13, brava: 0.12, grossa: 0 }[this.a.sobrancelha];
@@ -362,7 +363,7 @@ export class Pelucia {
         o.sobr.rotation.set(-0.2, o.lado * 0.25, o.lado * (gira * (1 - this.triste) - this.triste * 0.42 + this.foco * 0.16 - alegre * 0.1));
       }
     }
-    const serio = { nenhuma: 0.75, doce: 0.8, brava: 0.3, grossa: 0.55 }[this.a.sobrancelha], riso = h === 'triste' ? -0.75 : trab ? serio * 0.5 : h === 'feliz' ? 1.15 : serio;
+    const serio = { nenhuma: 0.75, doce: 0.8, brava: 0.3, grossa: 0.55 }[this.a.sobrancelha], riso = h === 'triste' ? -0.75 : h === 'dormindo' ? 0.35 : trab ? serio * 0.5 : h === 'feliz' ? 1.15 : serio;
     this.sorriso = amort(this.sorriso, Math.max(riso, this.acena > 0.3 ? 1.1 : -9), dt, 12);
     const abreBoca = this.festa > 0.2;
     if (this.bicoBaixo) this.bicoBaixo.rotation.x = Math.max(this.festa, this.acena * 0.55) * 0.42;
@@ -376,7 +377,7 @@ export class Pelucia {
     const gato = this.a.bicho === 'gato';
     for (const o of this.orelhas) {
       const treme = !quieto && o.lado === this.orelhaLado && this.orelhaT < 0.45 ? Math.sin(this.orelhaT * 28) * Math.exp(-this.orelhaT * 6) * 0.2 : 0;
-      o.g.rotation.set((gato ? -0.05 : -0.08) - this.triste * 0.12 + this.vento.y * 0.3, o.lado * 0.2, o.lado * (-(gato ? 0.3 : 0.5) - this.triste * (gato ? 0.5 : 0.22) + this.foco * 0.05 + this.festa * 0.06) + treme + this.balanco * 0.12);
+      o.g.rotation.set((gato ? -0.05 : -0.08) - this.triste * 0.12 + this.vento.y * 0.3, o.lado * 0.2, o.lado * (-(gato ? 0.3 : 0.5) - this.triste * (gato ? 0.5 : 0.22) - this.dorme * (gato ? 0.28 : 0.12) + this.foco * 0.05 + this.festa * 0.06) + treme + this.balanco * 0.12);
     }
 
     /* braços e pés */

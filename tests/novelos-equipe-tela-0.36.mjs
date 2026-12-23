@@ -3,6 +3,7 @@
 // desfazer tudo desfaz também o que o ajudante fez, e a ficha conta passou/recebeu/conferiu.
 // Uso: npm run build && npx vite preview --port 4173 &  node tests/novelos-equipe-tela-0.36.mjs [pasta para fotos]
 import { createRequire } from 'node:module';
+import { ateABarra } from './util-quadro.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const out = process.argv[2];
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
@@ -132,8 +133,10 @@ ok(/lupa/i.test(r.parecer) && /cumprem/.test(r.parecer), 'parecer no card: ' + r
 const ts = await p.evaluate(() => { const k = Object.keys((dispatchEvent(new Event('trama:gravar')), localStorage)).find((x) => x.endsWith(':v1')); return JSON.parse((dispatchEvent(new Event('trama:gravar')), localStorage).getItem(k)).state.trabalhos; });
 const pingoTb = ts.find((t) => t.pai && !t.fiscal && t.passos.some((x) => x.ferramenta === 'passar_para_novelo'));
 ok(pingoTb && pingoTb.passos.some((x) => x.tipo === 'negado'), 'ajudante sem equipe não passa adiante');
-r.barra = await p.locator('.nv-barra-it').allInnerTexts();
-ok(r.barra.length === 1 && /Zé deixou 2 mudanças/.test(r.barra[0]) && /1 ajudante/.test(r.barra[0]), 'uma barra por entrega: ' + r.barra.join(' | '));
+const barra = await ateABarra(p);
+r.barra = barra.texto.replace(/\s+/g, ' ');
+ok((await p.locator('.ag-revisa').count()) === 1 && /Zé deixou 2 mudanças/.test(r.barra) && /1 ajudante/.test(r.barra), 'uma barra por entrega: ' + r.barra);
+await barra.voltar();
 await foto(p, 'equipe-03-card');
 if (process.env.GUIA) { // o print da Ajuda chega perto do card, e o quadro volta para onde estava
   const c = await card.boundingBox(); await p.mouse.move(c.x + c.width / 2, c.y); await p.keyboard.down('Control'); for (let i = 0; i < 12 && (await card.boundingBox()).width < 330; i++) { await p.mouse.wheel(0, -60); await p.waitForTimeout(60); } await p.keyboard.up('Control');
@@ -158,7 +161,7 @@ await foto(p, 'equipe-05-ajustar');
 await card.getByRole('button', { name: 'Aprovar' }).click();
 await p.waitForTimeout(400);
 ok(await card.locator('.nv-st.st-aprovado').count() >= 1, 'aprovado por você');
-r.segunda = await p.locator('.react-flow__node', { hasText: 'Segunda' }).count(); r.nosF = await p.locator('.react-flow__node').count(); ok(r.nosF === 29, 'a nota fica: ' + r.segunda + ' / ' + r.nosF);
+r.segunda = await p.locator('.react-flow__node', { hasText: 'Segunda' }).count(); r.nosF = await p.locator('.react-flow__node').count(); ok(r.nosF === nos0 + 1, 'a nota fica: ' + r.segunda + ' / ' + r.nosF);
 
 // Terceiro: desfazer enquanto o Fiscal ainda confere (não pode travar nem mentir no aviso).
 await p.evaluate(() => { window.__turnos = {}; window.__segura = true; });

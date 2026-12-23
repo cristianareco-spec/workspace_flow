@@ -4,8 +4,8 @@ import { useMemo } from 'react';
 import type { Board, TramaNode } from '../data/types';
 import { varsDoEspaco, type CoresEspaco } from '../data/cores';
 
-const PADRAO: Record<string, [number, number]> = { step: [240, 88], decision: [210, 96], milestone: [190, 40], doc: [240, 150], image: [240, 110], media: [240, 150], note: [280, 60], checklist: [240, 150], phase: [1000, 880] };
-const COR: Record<string, string> = { step: 'var(--k-step)', decision: 'var(--k-decision)', milestone: 'var(--k-milestone)', doc: 'var(--k-doc)', image: 'var(--k-image)', media: 'var(--k-media)', link: 'var(--k-link)', checklist: 'var(--k-checklist)', note: 'var(--k-note)' };
+const PADRAO: Record<string, [number, number]> = { step: [240, 88], decision: [210, 96], milestone: [190, 40], doc: [240, 150], image: [240, 110], media: [240, 150], note: [280, 60], checklist: [240, 150], phase: [1000, 880], novelo: [360, 460], mutirao: [1120, 640] };
+const COR: Record<string, string> = { step: 'var(--k-step)', decision: 'var(--k-decision)', milestone: 'var(--k-milestone)', doc: 'var(--k-doc)', image: 'var(--k-image)', media: 'var(--k-media)', link: 'var(--k-link)', checklist: 'var(--k-checklist)', note: 'var(--k-note)', novelo: 'var(--brand)' };
 const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && /^\d/.test(v) ? parseFloat(v) : undefined);
 
 type Caixa = { id: string; x: number; y: number; w: number; h: number; tipo: string; grupo: boolean };
@@ -61,7 +61,7 @@ export function MiniBoard({ board, height = 148, cores }: { board: Board | undef
       <svg viewBox={d.vb} preserveAspectRatio="xMidYMid meet" width="100%" height="100%" aria-hidden="true">
         {d.cx.filter((c) => c.grupo).map((c) => <rect key={c.id} className="mini-grupo" x={c.x} y={c.y} width={c.w} height={c.h} rx={10 * t} strokeWidth={t} />)}
         {d.fios.map(([a, b], i) => <line key={i} className="mini-fio" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} strokeWidth={t} />)}
-        {d.cx.filter((c) => !c.grupo).map((c) => (
+        {d.cx.filter((c) => !c.grupo).map((c) => c.tipo === 'mutirao' ? <Tear key={c.id} c={c} t={t} /> : (
           <g key={c.id}>
             <rect className={`mini-el${c.tipo === 'note' ? ' nota' : ''}`} x={c.x} y={c.y} width={c.w} height={c.h} rx={Math.min(3 * t, c.h / 3)} strokeWidth={t} />
             <rect x={c.x} y={c.y} width={Math.max(2.5 * t, c.w * 0.04)} height={c.h} rx={1.2 * t} fill={COR[c.tipo] ?? 'var(--text-3)'} />
@@ -69,5 +69,20 @@ export function MiniBoard({ board, height = 148, cores }: { board: Board | undef
         ))}
       </svg>
     </div>
+  );
+}
+
+/** O mutirão em miniatura: os fios de cada um e a malha que eles tecem. */
+const FIOS = ['var(--c-azul-ln)', 'var(--brand)', 'var(--c-amarelo-ln)'];
+function Tear({ c, t }: { c: Caixa; t: number }) {
+  const linha = (i: number) => c.y + c.h * (0.3 + 0.2 * i);
+  return (
+    <g>
+      <rect className="mini-el" x={c.x} y={c.y} width={c.w} height={c.h} rx={Math.min(3 * t, c.h / 3)} strokeWidth={t} />
+      {FIOS.map((cor, i) => <g key={cor}>
+        <line x1={c.x + c.w * 0.07} x2={c.x + c.w * 0.68} y1={linha(i)} y2={linha(i)} stroke={cor} strokeWidth={Math.max(1.6 * t, c.h * 0.03)} strokeLinecap="round" />
+        <rect x={c.x + c.w * 0.77} y={linha(i) - c.h * 0.1} width={c.w * 0.16} height={c.h * 0.2} fill={cor} />
+      </g>)}
+    </g>
   );
 }

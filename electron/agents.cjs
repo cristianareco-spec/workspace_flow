@@ -18,6 +18,9 @@ const path = require('node:path');
 const { spawn, execFile } = require('node:child_process');
 const { ipcMain, dialog } = require('electron');
 const { CHAT_SYSTEM } = require('./tools.cjs');
+const { ferramentasDoNovelo, sistemaNovelo } = require('./tools-novelo.cjs');
+const { medidor } = require('./gasto.cjs');
+const { leitor } = require('./leitura.cjs');
 const { acharPrograma, envComPath, definirEscolhidos, lancar: launch } = require('./caminhos.cjs');
 const { comoInstalar, POR_ID } = require('./programas.cjs');
 
@@ -34,20 +37,50 @@ function claudeLogado() {
   return false;
 }
 /**
- * Sem arquivo de login à vista (Mac e Codex podem usar o cofre do sistema), quem responde é o próprio programa: a mesma
- * pergunta da primeira abertura (electron/programas.cjs), para as duas telas nunca discordarem.
+ * O programa está com a conta aberta? Quem responde é ele mesmo, com a pergunta da primeira abertura
+ * (electron/programas.cjs), para as duas telas nunca discordarem. Devolve true, false ou null (não deu para saber:
+ * versão sem o comando, tempo esgotado), e aí vale o arquivo.
+ * 0.40.1: o arquivo de configuração do Claude guarda a conta mesmo com a sessão vencida; por isso, nele, a pergunta
+ * vem antes do arquivo. A resposta fica guardada por 5 minutos (não abre o programa a cada minuto).
  */
-const perguntaLogin = async (id, file) => (await POR_ID.get(id).conta((args) => new Promise((res) => {
-  const [cmd, a, o] = launch(file, args);
-  const p = execFile(cmd, a, { timeout: 8000, windowsHide: true, ...o, env: { ...envComPath(), NO_OPEN_BROWSER: '1' } }, (err, out, se) => res({ cod: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: `${out}\n${se}` }));
-  p.stdin?.end();
-}), { arquivo: () => false })) === 'pronto';
+const respostasLogin = new Map();
+/** O que o texto do programa diz, quando a resposta não vem no formato de sempre. */
+const lerLogin = (err, out) => {
+  const t = String(out || '');
+  try { const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (typeof j.loggedIn === 'boolean') return j.loggedIn; } catch { /* não é JSON */ }
+  if (/not logged|n[ãa]o est[áa] logad|logged out|sign in|log in/i.test(t)) return false;
+  if (err) return /unknown|unrecognized|não reconhecido|invalid/i.test(t + String(err.message || '')) || err.killed ? null : false;
+  return /logged in|logado/i.test(t) ? true : null;
+};
+const perguntar = async (id, file) => {
+  let texto = null;
+  const r = await POR_ID.get(id)?.conta((args) => new Promise((res) => {
+    const [cmd, a, extra] = launch(file, args);
+    // sem abrir navegador nem ficar esperando alguém digitar
+    const p = execFile(cmd, a, { timeout: 10000, windowsHide: true, env: { ...envComPath(), NO_OPEN_BROWSER: '1' }, ...extra }, (err, out, se) => {
+      const tudo = `${out || ''}\n${se || ''}`;
+      texto = lerLogin(err, tudo);
+      res({ cod: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: tudo });
+    });
+    p.stdin?.end();
+  }), { arquivo: () => false });
+  return r === 'pronto' ? true : r === 'entrar' ? false : texto;
+};
+const perguntaLogin = (id, file) => {
+  const chave = `${id}|${file}`, g = respostasLogin.get(chave);
+  if (g && Date.now() - g.em < 5 * 60000) return g.p;
+  const p = perguntar(id, file).catch(() => null);
+  respostasLogin.set(chave, { em: Date.now(), p });
+  return p;
+};
 
 const AGENTS = {
   claude: {
     name: 'Claude (Claude Code)', bin: 'claude',
     login: 'claude',
     logged: () => claudeLogado(),
+    // pergunta antes do arquivo: o arquivo guarda a conta mesmo com a sessão vencida
+    perguntarAntes: true,
     extraPaths: [path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local')],
   },
   codex: {
@@ -75,8 +108,8 @@ const version = (file) => {
   return versoes.get(chave);
 };
 const versao0 = (file) => new Promise((res) => {
-  const [cmd, args, o] = launch(file, ['--version']);
-  execFile(cmd, args, { timeout: 8000, windowsHide: true, ...o, env: envComPath() }, (err, out) => res(err ? undefined : String(out).trim().split('\n')[0].slice(0, 60)));
+  const [cmd, args, extra] = launch(file, ['--version']);
+  execFile(cmd, args, { timeout: 8000, windowsHide: true, env: envComPath(), ...extra }, (err, out) => res(err ? undefined : String(out).trim().split('\n')[0].slice(0, 60)));
 });
 /** Abre um terminal visível rodando o comando (instalar ou entrar na conta): a pessoa vê tudo. */
 function terminal(command) {
@@ -155,10 +188,11 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando =
 
   ipcMain.handle('agents:status', async (e, forcar) => {
     trusted(e);
+    if (forcar) respostasLogin.clear(); // "Procurar de novo" pergunta de novo
     return Promise.all(Object.entries(AGENTS).map(async ([id, a]) => {
       const file = which(a.bin, a.extraPaths, !!forcar);
-      let loggedIn = !!file && a.logged();
-      if (file && !loggedIn) loggedIn = await perguntaLogin(id, file).catch(() => false);
+      let loggedIn = false;
+      if (file) loggedIn = (a.perguntarAntes || !a.logged() ? await perguntaLogin(id, file) : true) ?? a.logged();
       return { id, name: a.name, installed: !!file, loggedIn, version: file ? await version(file) : undefined, path: file || undefined };
     }));
   });
@@ -235,8 +269,10 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando =
     const file = which(a.bin, a.extraPaths);
     if (!file) throw new Error(`${a.name} não está instalado. Instale em Ajustes → Inteligência artificial → Usar minha conta.`);
     if (trocando(req.agent)) throw new Error(`${a.name} está sendo atualizado agora. Espere terminar e tente de novo.`);
-    const run = path.join(DIR, `${req.agent}-${Date.now().toString(36)}`);
-    fs.mkdirSync(run, { recursive: true });
+    // Pasta só deste turno, com nome sorteado pelo sistema: pelo horário, dois novelos que começassem no mesmo
+    // milésimo dividiam a pasta, e um trabalhava com a permissão do outro (0.42).
+    fs.mkdirSync(DIR, { recursive: true });
+    const run = fs.mkdtempSync(path.join(DIR, `${req.agent}-`));
     const trama0 = mcpConfig();
     // Trabalho de novelo: só o servidor do trama, com o token do trabalho e as ferramentas do contrato.
     const nv = req.novelo && /^[a-f0-9]{32}$/.test(String(req.novelo.token)) ? { token: String(req.novelo.token), ferramentas: (Array.isArray(req.novelo.ferramentas) ? req.novelo.ferramentas : []).map(String).filter((x) => /^[a-z_]{2,40}$/.test(x)).join(',') } : null;
@@ -288,26 +324,28 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando =
       args = ['-p', ' ', '--output-format', 'stream-json', ...(modelo ? ['-m', modelo] : []), '--allowed-mcp-server-names', 'trama', ...extra.map((s) => s.name)];
       cwd = run;
     }
-    const prompt = `${CHAT_SYSTEM}${nv && req.sistema ? `\n\n${String(req.sistema).slice(0, 20000)}` : ''}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
-    const [cmd, argv, o] = launch(file, args);
-    const child = spawn(cmd, argv, { cwd, env, windowsHide: true, ...o, stdio: ['pipe', 'pipe', 'pipe'] });
+    const doNovelo = nv ? nv.ferramentas.split(',').filter(Boolean) : [];
+    const instrucoes = nv && req.sistema ? `${sistemaNovelo(doNovelo)}\n\n${String(req.sistema).slice(0, 20000)}` : CHAT_SYSTEM;
+    const prompt = `${instrucoes}\n\nVocê está dentro do trama. Para ler ou mudar o quadro, use as ferramentas do servidor MCP "trama".\n\nPedido:\n${String(req.prompt || '')}`;
+    const [cmd, argv, opLaunch] = launch(file, args);
+    const child = spawn(cmd, argv, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...opLaunch });
     running.set(req.id, Object.assign(child, { agente: req.agent }));
     const send = (d) => { const w = getMain(); if (d && w && !w.isDestroyed()) w.webContents.send('agents:delta', req.id, d); };
-    let buf = '', text = '', usage = '', errText = '', limite = null, tokens = 0;
+    let buf = '', text = '', usage = '', limite = null;
+    const leu = leitor(req.agent, a.name), conta = medidor(req.agent);
     const onLine = (line) => {
       let o;
       try { o = JSON.parse(line); } catch { return; }
       const lim = req.agent === 'claude' ? limiteClaude(o) : req.agent === 'codex' ? limiteCodex(o) : null;
       if (lim) { limite = lim; gravarLimite(req.agent, lim); }
-      if (o.type === 'result' && o.usage) tokens = (Number(o.usage.input_tokens) || 0) + (Number(o.usage.output_tokens) || 0);
-      if (o.type === 'turn.completed' && o.usage) tokens = (Number(o.usage.input_tokens) || 0) + (Number(o.usage.output_tokens) || 0);
-      if (o.type === 'result' && o.stats) tokens = Number(o.stats.total_tokens ?? o.stats.totalTokens) || tokens;
+      leu.linha(o);
+      // O gasto anda junto com o trabalho: quem coordena para o novelo assim que o orçamento acaba (0.42).
+      if (conta.linha(o) && nv) { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send('agents:gasto', req.id, conta.total(), conta.segue()); }
       // Claude Code
       if (o.type === 'stream_event' && o.event?.delta?.type === 'text_delta') { text += o.event.delta.text; send(o.event.delta.text); }
       if (o.type === 'result' && req.agent === 'claude') {
         // resultado com erro (sessão vencida, limite, etc.) não é resposta: vira aviso, sem custo
-        if (o.is_error) { if (!text) errText = String(o.result || 'Erro do Claude Code.'); }
-        else {
+        if (!o.is_error) {
           if (!text && o.result) { text = String(o.result); send(text); }
           if (o.total_cost_usd != null) usage = `custo estimado US$ ${Number(o.total_cost_usd).toFixed(4)} (descontado do seu plano)`;
         }
@@ -319,23 +357,25 @@ function setup({ getMain, DATA, readSecrets, writeSecrets, mcpConfig, trocando =
         if (t) { text += (text ? '\n\n' : '') + t; send((text.length > t.length ? '\n\n' : '') + t); }
       }
       if (o.type === 'turn.completed' && o.usage) usage = `${o.usage.input_tokens ?? '?'} tokens de entrada · ${o.usage.output_tokens ?? '?'} de saída`;
-      if (o.type === 'error' || o.type === 'turn.failed') errText = String(o.message || o.error?.message || 'Erro do Codex.');
       // Gemini
       if (o.type === 'message' && o.role === 'assistant' && o.content) { text += o.content; send(o.content); }
       if (o.type === 'result' && req.agent === 'gemini' && o.stats) usage = `${o.stats.total_tokens ?? o.stats.totalTokens ?? '?'} tokens`;
     };
     child.stdout.on('data', (c) => { buf += c; let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i).trim()); buf = buf.slice(i + 1); } });
-    child.stderr.on('data', (c) => { errText = (errText + c).slice(-2000); });
+    child.stderr.on('data', (c) => leu.stderr(c));
     child.stdin.end(prompt);
     try {
       const code = await new Promise((res, rej) => { child.on('error', rej); child.on('close', res); });
       if (buf.trim()) onLine(buf.trim());
-      if (!text && !(nv && code === 0)) {
-        const why = errText.trim();
-        if (/log ?in|auth|credential|unauthori|401|expired/i.test(why)) throw new Error(`${a.name}: ${/expired|refresh/i.test(why) ? 'a sua sessão venceu' : 'você ainda não entrou na sua conta'}. Clique em Entrar de novo e tente outra vez.`);
-        throw new Error(why ? `${a.name}: ${why.split('\n').filter(Boolean).slice(-3).join(' ').slice(0, 400)}` : `${a.name} terminou sem resposta (código ${code}).`);
+      const gasto = conta.total(), erro = leu.erro({ novelo: !!nv, codigo: code, texto: text });
+      if (erro) {
+        if (leu.faltaEntrar()) respostasLogin.clear(); // a próxima leitura pergunta de novo
+        // Trabalho de novelo que falhou depois de gastar: o gasto volta junto com o erro (0.41).
+        if (nv && gasto) return { text, usage, erro, gasto, ...(limite ? { limite } : {}) };
+        throw new Error(erro);
       }
-      return { text, usage, tokens, ...(limite ? { limite } : {}) };
+      // Medidor (0.41): o que gastou e as letras que vão em toda volta, antes da conversa.
+      return { text, usage, ...(gasto ? { gasto } : {}), ...(nv ? { fixo: instrucoes.length + JSON.stringify(ferramentasDoNovelo(doNovelo)).length } : {}), ...(limite ? { limite } : {}) };
     } finally {
       running.delete(req.id);
       for (const f of cleanup) { try { fs.rmSync(f, { force: true }); } catch { /* */ } }

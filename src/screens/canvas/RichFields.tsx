@@ -15,12 +15,12 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 function Txt({ id, value, placeholder, onDone, area, rows = 3 }: { id: string; value: string; placeholder?: string; onDone: (v: string) => void; area?: boolean; rows?: number }) {
   const common = {
-    key: id + value, className: 'sp-input', defaultValue: value, placeholder,
+    className: 'sp-input', defaultValue: value, placeholder,
     onBlur: (e: { target: { value: string } }) => { if (e.target.value !== value) onDone(e.target.value); },
   };
   return area
-    ? <textarea {...common} rows={rows} style={{ height: 'auto', padding: '6px 8px', resize: 'vertical', fontFamily: 'var(--mono)', lineHeight: '16px' }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) (e.target as HTMLTextAreaElement).blur(); }} />
-    : <input {...common} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />;
+    ? <textarea key={id + value} {...common} rows={rows} style={{ height: 'auto', padding: '6px 8px', resize: 'vertical', fontFamily: 'var(--mono)', lineHeight: '16px' }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) (e.target as HTMLTextAreaElement).blur(); }} />
+    : <input key={id + value} {...common} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />;
 }
 const iconOptions = (none = 'Sem ícone') => [{ value: '-', label: none }, ...Object.entries(TECH_ICONS).map(([k, t]) => ({
   value: k, label: t.label, hint: t.group,

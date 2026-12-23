@@ -258,8 +258,25 @@ const TOOLS = [
   },
   {
     name: 'ler_quadro',
-    description: 'Lê o quadro de um espaço (ou o workspace de uma etapa): cada elemento com id, tipo, textos, posição, tamanho e fase; e as ligações. Leia antes de editar.',
-    input_schema: { type: 'object', properties: { ...where }, required: ['espaco_id'] },
+    description: 'Lê o quadro de um espaço (ou o workspace de uma etapa): cada elemento com id, tipo, textos, posição, tamanho e fase; e as ligações. Leia antes de editar. Em quadro grande, leia só o pedaço: fase, tipo, busca ou ids (os filtros se somam).',
+    input_schema: {
+      type: 'object',
+      properties: {
+        ...where,
+        fase: { type: 'string', description: 'Id ou nome de uma fase, ou nome do pipe: ela e o que está dentro.' },
+        tipo: { type: 'array', items: { type: 'string' }, description: 'Só estes tipos, ex.: ["card_pipe"].' },
+        busca: { type: 'string', description: 'Só o que tem estas palavras.' },
+        ids: { type: 'array', items: { type: 'string' } },
+        resumo: { type: 'boolean', description: 'Só a lista: id, tipo, título, fase e dias parado.' },
+        pular: { type: 'number', description: 'Segue uma lista comprida: o proximo da resposta anterior.' },
+      },
+      required: ['espaco_id'],
+    },
+  },
+  {
+    name: 'chamar_mutirao',
+    description: 'Chama os novelos (a equipe de IA da pessoa) para fazer um trabalho grande juntos. Eles montam um plano, a pessoa aprova na tela Novelos e só então cada um faz a sua parte. Use só quando ela pedir a equipe, os novelos ou um mutirão. Com receita, o plano já vem pronto.',
+    input_schema: { type: 'object', properties: { espaco_id: { type: 'string' }, objetivo: { type: 'string', description: 'O que precisa ficar pronto, completo e concreto.' }, receita: { type: 'string', description: 'Nome de uma receita guardada, no lugar do objetivo.' }, valores: { type: 'object', description: 'Campos da receita, pelo nome.' } }, required: ['espaco_id'] },
   },
   {
     name: 'criar_espaco',
@@ -502,6 +519,56 @@ const TOOLS_NOVELO = [
     name: 'passar_para_novelo',
     description: 'Passa uma parte do trabalho para um novelo da sua equipe e espera o relatório dele. Ele trabalha no mesmo espaço, só com os poderes que vocês dois têm.',
     input_schema: { type: 'object', properties: { novelo_id: { type: 'string' }, pedido: { type: 'string', description: 'O que ele deve fazer, bem claro e completo.' } }, required: ['novelo_id', 'pedido'] },
+  },
+  // Entregas de um mutirão (0.42): quem lidera entrega o plano, o Fiscal entrega o parecer. O trama confere e devolve o que corrigir.
+  {
+    name: 'entregar_plano',
+    description: 'Entrega o plano pronto, em tarefas com dono. O trama confere e devolve o que corrigir. A pessoa aprova antes de qualquer tarefa começar.',
+    input_schema: {
+      type: 'object', required: ['tarefas'],
+      properties: {
+        tarefas: {
+          type: 'array', description: 'De 1 a 12 tarefas.',
+          items: {
+            type: 'object', required: ['id', 'titulo', 'pedido', 'novelo_id'],
+            properties: {
+              id: { type: 'string', description: 'Curto e único, ex.: textos.' },
+              titulo: { type: 'string' },
+              pedido: { type: 'string', description: 'Completo: quem faz não vê esta conversa nem as outras tarefas.' },
+              novelo_id: { type: 'string', description: 'Quem faz, da lista de participantes.' },
+              depende: { type: 'array', items: { type: 'string' }, description: 'Ids das tarefas que precisam terminar antes. Sem isso, pode ser feita ao mesmo tempo que as outras.' },
+              pronto: { type: 'string', description: 'Como saber que ficou pronto, em uma frase.' },
+              conferir: {
+                type: 'array', description: 'O que o trama confere sozinho no fim da tarefa. Só o que dá para contar ou ler no quadro.',
+                items: {
+                  type: 'object', required: ['o_que'],
+                  properties: {
+                    o_que: { type: 'string', enum: ['criou', 'mudou', 'na_fase', 'campo', 'texto'], description: 'criou ou mudou elementos; na_fase: quantos ficaram na fase; campo: card de pipe com o campo preenchido; texto: o que deve aparecer.' },
+                    tipo: { type: 'string', description: 'criou/mudou: tipo do elemento.' },
+                    minimo: { type: 'number', description: 'Quantos, no mínimo. Padrão: 1.' },
+                    fase: { type: 'string', description: 'na_fase: nome da fase.' },
+                    campo: { type: 'string', description: 'campo: nome do campo.' },
+                    contem: { type: 'string', description: 'texto: palavra ou frase.' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'dar_parecer',
+    description: 'Entrega o seu parecer sobre o trabalho inteiro. Com ajustes, só as tarefas citadas são refeitas.',
+    input_schema: {
+      type: 'object', required: ['aprovado', 'texto'],
+      properties: {
+        aprovado: { type: 'boolean', description: 'true só quando dá para usar como está.' },
+        texto: { type: 'string', description: 'Até 4 frases para a pessoa.' },
+        ajustes: { type: 'array', items: { type: 'object', required: ['tarefa_id', 'o_que'], properties: { tarefa_id: { type: 'string' }, o_que: { type: 'string', description: 'O que precisa mudar, concreto.' } } }, description: 'Vazio quando aprovado.' },
+      },
+    },
   },
 ];
 

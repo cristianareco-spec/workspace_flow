@@ -1,0 +1,64 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Cliente {
+  id      String   @id @default(cuid())
+  nome    String
+  email   String   @unique
+  pedidos Pedido[]
+}
+
+model Pedido {
+  id         String      @id @default(cuid())
+  cliente    Cliente     @relation(fields: [clienteId], references: [id])
+  clienteId  String
+  itens      Item[]
+  pagamentos Pagamento[]
+  total      Decimal
+  cep        String?
+  dia        String
+  mes        String
+  fechado    Boolean     @default(false)
+  enviado    Boolean     @default(false)
+}
+
+model Item {
+  id         String  @id @default(cuid())
+  pedido     Pedido  @relation(fields: [pedidoId], references: [id])
+  pedidoId   String
+  nome       String
+  preco      Decimal
+  quantidade Int
+  reservado  Boolean @default(false)
+}
+
+model Pagamento {
+  id       String  @id @default(cuid())
+  pedido   Pedido  @relation(fields: [pedidoId], references: [id])
+  pedidoId String
+  codigo   String  @unique
+  pago     Boolean @default(false)
+}
+
+model Usuario {
+  id      String   @id @default(cuid())
+  nome    String
+  email   String   @unique
+  senha   String
+  sessoes Sessao[]
+}
+
+model Sessao {
+  chave     String  @id @default(cuid())
+  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+  usuarioId String
+}
+
+model Codigo {
+  id     String   @id @default(cuid())
+  email  String
+  numero String
+  criado DateTime @default(now())
+}

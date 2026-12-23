@@ -187,7 +187,7 @@ async function scan(root, progress = () => {}) {
 }
 
 /** O que dá para fazer, pelos cards do trama, na cópia de um agente. Gravar, enviar e voltar versões é da Frota. */
-const NA_COPIA = ['scan', 'list', 'read', 'write', 'search', 'symbols', 'diff', 'git', 'run', 'rename', 'delete'].map((x) => `proj:${x}`);
+const NA_COPIA = ['scan', 'list', 'read', 'write', 'search', 'symbols', 'diff', 'git', 'run', 'rename', 'delete', 'sistema', 'sistema-parar'].map((x) => `proj:${x}`);
 const MUDA = ['proj:write', 'proj:rename', 'proj:delete', 'proj:undo'];
 
 function setup({ getMain, userData, remoto, copias }) {
@@ -211,13 +211,16 @@ function setup({ getMain, userData, remoto, copias }) {
   const save = () => { try { fs.writeFileSync(store, JSON.stringify([...allowed].slice(-40))); } catch { /* */ } };
   const allow = (root) => { const p = path.resolve(root); allowed.delete(p); allowed.add(p); save(); };
   /** Pasta liberada? Se não, pergunta numa janela do sistema (o quadro não consegue responder por você). */
+  /** As perguntas que estão na tela agora: quem precisa da mesma pasta espera a mesma resposta. */
+  const perguntas = new Map();
   async function ensure(root) {
     const id = copiaDe(root);
     if (id) { const f = copias?.(); if (!f) throw new Error('A Frota ainda está abrindo.'); const p = path.resolve(f.pasta(id)); deAgente.add(p); return p; }
     const base = path.resolve(String(root || ''));
-    if (!root || !fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
+    if (!root || !path.isAbsolute(String(root)) || !fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
     if (allowed.has(base)) return base;
-    const r = await dialog.showMessageBox(getMain(), { type: 'question', buttons: ['Permitir', 'Cancelar'], defaultId: 0, cancelId: 1, title: 'Abrir pasta no trama', message: 'Permitir que o trama leia e edite arquivos desta pasta?', detail: base });
+    if (!perguntas.has(base)) perguntas.set(base, dialog.showMessageBox(getMain(), { type: 'question', buttons: ['Permitir', 'Cancelar'], defaultId: 0, cancelId: 1, title: 'Abrir pasta no trama', message: 'Permitir que o trama leia e edite arquivos desta pasta?', detail: base }).finally(() => perguntas.delete(base)));
+    const r = await perguntas.get(base);
     if (r.response !== 0) throw new Error('Pasta não liberada.');
     allow(base);
     return base;
@@ -378,9 +381,10 @@ function setup({ getMain, userData, remoto, copias }) {
     else if (fs.existsSync(path.join(base, '.git')) || cur) { await fsp.writeFile(gi, cur + (cur && !cur.endsWith('\n') ? '\n' : '') + '# chaves locais (adicionado pelo trama)\n.env\n', 'utf8'); ignorado = true; protegido = true; }
     return { arquivo: '.env', criado, ignorado, protegido };
   });
+  const { soltar } = require('./pordentro.cjs').setup({ ipcMain, trusted, ensure, send, origem: (root) => copias().referenciaDe(copiaDe(root)) });
   require('./oficina.cjs').setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick });
   // para o resto do app só valem pastas de verdade: a cópia de um agente não vira projeto de outra tarefa
-  return { allow, liberada: (root) => allowed.has(path.resolve(root)), ensure: async (root) => { if (copiaDe(root)) throw new Error('Escolha a pasta do projeto.'); return ensure(root); } };
+  return { allow, soltar, liberada: (root) => allowed.has(path.resolve(root)), ensure: async (root) => { if (copiaDe(root)) throw new Error('Escolha a pasta do projeto.'); return ensure(root); } };
 }
 
 module.exports = { setup, scan, areaOf, moduleOf, extOf, LANG };

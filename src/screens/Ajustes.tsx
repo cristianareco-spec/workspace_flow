@@ -19,8 +19,8 @@ import { Contas, FontesDados, Head, N8nConexao, McpExtras, MinhaConta } from './
 import { AvisosPrefs } from '../components/Avisos';
 import { RedeEmpresa } from './RedeEmpresa';
 import { LoginEmpresa } from './LoginEmpresa';
-import { MeuPlano } from '../components/plano';
-import { COBRANCA_LIGADA } from '../data/pagamento';
+import { PlanoAjustes } from './PlanoAjustes';
+import { MOSTRA_PLANO } from '../data/plano';
 import { AgenteIcone } from '../components/AgenteIcone';
 import { EsqueletoLista } from '../components/agentes/Esqueleto';
 
@@ -33,7 +33,10 @@ const PROVIDERS: { id: Provider; name: string; company: string; keyUrl: string; 
 type Sec = 'perfil' | 'plano' | 'login' | 'ia' | 'conta' | 'contas' | 'fontes' | 'n8n' | 'avisos' | 'mcpx' | 'mcp' | 'dados' | 'rede' | 'atualizacoes' | 'desempenho';
 
 export default function Ajustes() {
-  const [sec, setSec] = useState<Sec>(() => (new URLSearchParams(location.search || location.hash.split('?')[1] || '').get('secao') as Sec) || 'perfil');
+  const [sec, setSec] = useState<Sec>(() => {
+    const s = new URLSearchParams(location.search || location.hash.split('?')[1] || '').get('secao') as Sec | null;
+    return !s || (s === 'plano' && !MOSTRA_PLANO) ? 'perfil' : s;
+  });
   const item = (k: Sec, label: string) => <button className={sec === k ? 'on' : ''} onClick={() => setSec(k)}>{label}</button>;
   return (
     <Shell>
@@ -42,7 +45,7 @@ export default function Ajustes() {
         <nav className="cfg-nav" aria-label="Seções">
           <span className="lbl mono t3">CONFIGURAÇÕES</span>
           {item('perfil', 'Perfil e aparência')}
-          {COBRANCA_LIGADA && item('plano', 'Meu plano')}
+          {MOSTRA_PLANO && item('plano', 'Meu plano')}
           {item('login', 'Login da empresa')}
           <span className="lbl mono t3">INTEGRAÇÕES</span>
           {item('contas', 'Contas conectadas')}
@@ -61,9 +64,9 @@ export default function Ajustes() {
         </nav>
         <div style={{ overflow: 'auto', paddingBottom: 24 }}>
           {sec === 'perfil' && <Perfil />}
-          {COBRANCA_LIGADA && sec === 'plano' && <section className="cfg-sec"><Head icone="coin" title="Meu plano" sub="O que você assina, quando renova e os recibos." /><MeuPlano /></section>}
           {sec === 'desempenho' && <Desempenho />}
           {sec === 'login' && <LoginEmpresa />}
+          {MOSTRA_PLANO && sec === 'plano' && <PlanoAjustes />}
           {sec === 'ia' && <IA />}
           {sec === 'conta' && <MinhaConta />}
           {sec === 'contas' && <Contas />}

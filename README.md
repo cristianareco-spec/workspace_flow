@@ -254,6 +254,8 @@ electron/
   ai.cjs                   geração de mapas (Claude, ChatGPT, Gemini)
   chat.cjs                 turnos de conversa com ferramentas nos três provedores
   tools.cjs                definição das ferramentas da IA (chat e MCP)
+  tools-novelo.cjs         a versão curta das ferramentas, para os novelos
+  gasto.cjs                quanto cada assinatura diz que gastou
   browser.cjs              navegador interno e captura de páginas
   map-schema.json          instruções e formato do mapa gerado pela IA
   mcp-stdio.cjs            servidor MCP usado pelo Claude Desktop
@@ -435,6 +437,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 - **Calendário do trama**: toda data abre o mesmo calendário (`src/components/CampoData.tsx`), com digitação, grade com teclado, mês e ano, Hoje, Amanhã e +1 semana. Nenhum `input type=date` sobrou. Teste: `node tests/calendario-0.34.mjs [pasta]`.
 - **Nada some debaixo de outro card**: ao soltar um elemento em cima de outro, o menor fica sempre por cima e continua pegável; selecionar um card grande não cobre mais os pequenos; o que está na mão vem para a frente enquanto anda; o editor de código expandido devolve a camada ao reduzir. Código: `empilharAoSoltar`, `paraFrenteAoPegar` em `src/screens/canvas/arrange.ts`. Testes: `node tests/camadas-0.34.mjs`, `node tests/camadas-app-0.34.mjs`.
 - **Plano da equipe** (proposta, nada construído): `docs/PLANO-EQUIPE.md`.
+- **Orquestração de agentes** (mutirão): `docs/PLANO-ORQUESTRACAO.md`.
 - **Foto de perfil**: no perfil da pessoa, clique no círculo da foto; a imagem vira JPEG 128×128 guardado só neste computador (`src/data/foto.ts`) e aparece em todo avatar.
 
 ## Sessões dos agentes: pull request, interface ao vivo e fluxo das telas (0.33)
@@ -624,6 +627,8 @@ Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub
 - **Sinais de verdade**: os ganchos de cada programa (Claude Code e Copilot por HTTP; Codex, Cursor e Antigravity por comando, `electron/frota-sinal.cjs`) avisam o app por `127.0.0.1`, com um código por tarefa. É deles que vêm os estados, os passos e as luzes.
 - **Quadro**: Construindo, Validando, Em revisão e Pronto (`src/data/frota.ts`, `src/components/frota/`).
 - **Workspace** (`Workspace.tsx`, `Palco.tsx`, `Fio.tsx`, `Nos.tsx`, `Abertos.tsx`): a teia do projeto. O fio diz em que pé está, com ou sem cor: luz correndo (uma ação do agente), parado no meio (espera a pessoa), arrebentado (erro), remendo (deu erro e foi arrumado), costurado (no projeto). Cada cartão abre no lugar, numa janela ou por dentro, como outro workspace: passos do agente, arquivos com editor, terminal na cópia. Um projeto que já existe abre com partes, linguagens e total de linhas.
+- **Por dentro do projeto** (`ProjetoPorDentro.tsx`, `TopoDentro.tsx`, `src/components/pordentro/`, `src/data/porDentro.ts`): além das pastas, o projeto se abre em Mapa (qual tela chama qual API e em que dado ela mexe), Dados (quem lê e quem grava) e O que mudou. Cada ligação mostra o arquivo e a linha que a provam. Dá para olhar o código do projeto ou a cópia de cada agente, percorrer um caminho passo a passo e pedir uma mudança naquele lugar. O mapa se refaz sozinho quando o código muda. Quando uma API sai ou muda de endereço e uma tela continua chamando, esse é o primeiro aviso, com a linha.
+- **O leitor** (`electron/sistema.cjs`, `electron/sistema/`, `electron/pordentro.cjs`): lê JavaScript, TypeScript, Vue, Svelte, Astro, Python, SQL e Prisma num processo só dele. Só leitura: não roda o projeto, não abre o `.env`, não segue atalho para fora da pasta e esconde segredos nos trechos. Na versão web, a mesma tela mostra a loja de `tests/apoio/loja/`, lida pelo mesmo leitor (`node tests/apoio/loja.cjs --grava` refaz).
 - **Conversa ao lado do Workspace** (`useCoberto.ts`, `useCamera.ts`, `src/data/frotaEspaco.ts`): com a conversa com a IA aberta, o quadro, a barra, os avisos, as janelas e o painel da tarefa usam o espaço que sobra. Com menos de 320 px livres, ela só flutua por cima. Quando fecha, o quadro volta para onde estava.
 - **Card da Frota** (`src/screens/canvas/FrotaCard.tsx`, `src/data/frotaPulso.ts`): vai em qualquer espaço, e as ligações dele acendem. O quadro de "Abrir meu projeto de código" já nasce com ele.
 - **IA do Trama na Frota** (`src/data/frotaIA.ts`): `ver_frota`, `ler_mudancas_frota`, `dar_parecer_frota` e `propor_tarefa_frota`. Ela olha, dá parecer e propõe; nunca começa, permite, junta ou descarta.
@@ -634,7 +639,8 @@ Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub
 - **Permissão do seu jeito**: permitir uma vez, sempre nesta tarefa ou sempre neste projeto. Só comando simples de conferência (teste, lint, build) entra em "sempre", sem opção que troque de pasta ou de programa; mudou um `package.json` ou o `Makefile`, volta a perguntar e diz qual mudou. Não existe modo que nunca pergunta.
 - **Agentes em dia** (`electron/versoes.cjs`, `src/data/versoes.ts`, `AgentesEmDia.tsx`): uma vez por dia o app pergunta à fonte oficial de cada agente instalado se existe versão nova. É um GET simples, que não leva nada da pessoa. O cartão mostra a versão de antes e a nova; "Atualizar todos" vai um por vez, e o agente aberto numa tarefa espera. Fora do app instalado nada vai à internet, a não ser com `TRAMA_FONTES=oficiais`.
 - **Limites**: a cópia não é um cofre; os agentes param quando o app fecha; `node_modules` e `.env` não vão para a cópia; "Sempre nesta tarefa" ou "Sempre neste projeto" num comando de teste deixa rodar o código que o agente escreveu. opencode, Aider e Gemini CLI abrem só no terminal do quadro. Pede Git 2.38 ou mais novo.
-- Ideia e fluxo inspirados no [Agent Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator) (Apache 2.0). Nenhum código dele foi copiado.
+- Ideia e fluxo inspirados no [Agent Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator) (Apache 2.0). A ideia de mostrar o caminho da tela até o dado veio do [archify](https://github.com/tt-a1i/archify) (Apache 2.0). Nenhum código deles foi copiado.
+- Testes do por dentro: `node tests/por-dentro-dados-0.43.cjs`, `por-dentro-leitor-0.43.cjs`, `por-dentro-processo-0.43.cjs`, `por-dentro-vigia-0.43.cjs`, `por-dentro-regras-0.43.mjs`, `por-dentro-planta-0.43.mjs`, `por-dentro-estado-0.43.mjs`, `por-dentro-frota-0.43.mjs`; na tela, `por-dentro-tela-0.43.mjs [caso]`; no app, `npm run build && xvfb-run -a -s "-screen 0 1600x1000x24" node tests/por-dentro-app-0.43.mjs [topo|dentro]`; no app, sem agente, no Linux e no Windows, `node tests/por-dentro-windows-0.43.mjs [pasta]` (roda sozinho no GitHub, em "Testes no Windows").
 - Testes: `node tests/frota-dados-0.41.mjs`, `frota-teia-0.41.mjs`, `frota-dentro-0.41.mjs`, `frota-abertos-0.41.mjs`, `frota-espaco-0.41.mjs`, `frota-pulso-dados-0.41.mjs`, `node tests/frota-motor-0.41.cjs [parte]` e, no app de verdade com agentes de mentira, `xvfb-run -a node tests/frota-app-0.41.mjs`, `frota-workspace-app-0.41.mjs`, `frota-abrir-app-0.41.mjs`, `frota-card-app-0.41.mjs`, `frota-cliques-app-0.41.mjs`, `frota-varios-app-0.41.mjs` (cinco agentes juntos) e `conversa-tarefa-app-0.41.mjs`. Regras: `agentes-frota-0.41.mjs`, `frota-agentes-dados-0.41.cjs`, `frota-guarda-0.41.cjs`, `frota-conversa-motor-0.41.cjs`. No navegador: `frota-tela-0.41.mjs [caso ...]`, `quem-faz-tela-0.41.mjs [caso ...]`, `conversa-tarefa-tela-0.41.mjs [caso ...]`, `frota-conversa-0.41.mjs [caso ...]`, `frota-larguras-0.41.mjs` e `titulos-tela-0.41.mjs`. Prints da Ajuda: `guia-frota-0.41.mjs`.
 
 ## Primeira abertura e projeto novo (0.41, em preparo)
@@ -654,9 +660,59 @@ Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub
 
 ## Criar aqui e jeitos de trabalhar (0.41, em preparo)
 
-- **Menu Criar aqui** (`src/data/criar.ts`, `src/components/MenuCriar.tsx`, `MiniCard.tsx`): cada opção mostra o retrato do card, a busca entende outras palavras ("zap", "kanban") e o contorno aponta onde o card vai nascer. Botão Criar ou tecla `/`.
+- **Menu Criar aqui** (`src/data/criar.ts`, `src/screens/canvas/MenuCriar.tsx`, `MiniCard.tsx`): cada opção mostra o retrato do card, a busca entende outras palavras ("zap", "kanban") e o contorno aponta onde o card vai nascer. Botão Criar ou tecla `/`.
 - **Jeitos de trabalhar** (`src/data/jeitos.ts`, `src/components/Jeitos.tsx`, em Ajuda): onze estratégias, cinco para organizar o trabalho e seis para criar software. Cada passo tem o botão que abre a tela, e os passos feitos se marcam sozinhos. A IA lê o mesmo conteúdo com `dicas_de_uso`.
 - Testes: `criar-dados-0.41.mjs`, `criar-tela-0.41.mjs`, `cabecalho-espaco-0.41.mjs`, `conversas-largura-0.41.mjs`, `jeitos-dados-0.41.mjs`, `jeitos-tela-0.41.mjs`, `jeitos-app-0.41.mjs`. Prints: `guia-criar-0.41.mjs`.
+
+## Planos com o guarda e a mesma pelúcia em todos os novelos (0.41, em preparo)
+
+- **Os planos já existem no código, com a cobrança desligada**: hoje nada fica trancado para ninguém e nenhuma trava aparece. Para ligar, veja `docs/PLANOS.md`.
+- **O bloqueio é o guarda do kit**: um novelo de pelúcia abraçado num cadeado. Ele aparece só em plano e cobrança, um por tela.
+- **Nada some nem trava**: a trava só vale para criar coisa nova. O que já existe abre, edita e exporta.
+- **A IA respeita o plano**: se o recurso não está no plano, ela explica em vez de criar.
+- **Licença offline**: texto assinado (Ed25519) que o app confere sozinho, sem internet. O app só tem a chave pública (`src/data/licencaPublica.ts`).
+  - Criar as chaves, uma vez, no computador de quem vende: `node scripts/licenca.mjs chaves`. A chave secreta fica em `~/.trama-licencas/privada.pem`, nunca no repositório.
+  - Emitir: `node scripts/licenca.mjs emitir --para "Nome da empresa" [--plano trama|dev] [--dias 365]`.
+- **Todos os novelos têm a pelúcia do guarda** (`src/three/pelo.ts`, `src/three/pelucia.ts`): pelo denso e assentado, sem ponta solta, olhos de vidro, braços e pés. O objeto é do ofício e o jeito vem dele (à noite, ou esperando a vez, ele dorme): o Garimpeiro espia pela lupa, o Mestre de obras bate no capacete, o Fiscal ajeita os óculos.
+- **Novelos já criados abrem iguais** (cor, bicho, forma e objeto). O topete saiu do editor e do desenho; o valor antigo continua salvo.
+- **Computador sem placa de vídeo**: em poucos quadros o guarda vira foto e os novelos viram desenho simples, da mesma cor. O app não trava.
+- **Ícone novo do app**: o "t." branco no coral, com o ponto preto. Aparece no instalador, na barra de tarefas, na aba e dentro do app. Para refazer: `node scripts/icone.mjs` (gera `build/icon.png`, `build/icon.ico` e `public/favicon.svg` a partir de `public/brand/simbolo-coral.svg`).
+- **Novelos mais leves** (fase 0 de `docs/PLANO-ORQUESTRACAO.md`), sem mudar nenhuma tela:
+  - Recebem ferramentas curtas (`electron/tools-novelo.cjs`): de 87 a 90 mil letras para no máximo 15 mil. O detalhe de cada tipo de elemento vem por `ver_campos`, só quando precisa.
+  - Atalhos `mover_card`, `criar_card` e `anotar` (`src/data/atalhos.ts`). Viram a ferramenta de sempre antes da trava: valem as mesmas permissões, regras de fase, prévia e desfazer.
+  - Leem só o pedaço do quadro (`src/data/recorte.ts`): fase, tipo, busca ou ids. Quadro grande vem como lista, em partes se precisar, e não como texto cortado.
+  - Um ajudante devolve um relatório de até 1.500 letras (6.000 se ele só pesquisou). A resposta inteira continua salva no trabalho dele.
+  - Medidor de gasto em cada trabalho (`src/data/gasto.ts`, `electron/gasto.cjs`). Ainda não aparece na tela.
+  - Testes: `node tests/novelos-leve-0.41.mjs`, `VITE_URL=http://localhost:5174 node tests/novelos-leve-tela-0.41.mjs` e `xvfb-run -a node tests/novelos-leve-app-0.41.mjs [pasta]`. Nenhum gasta IA.
+- **Mutirão: vários novelos num trabalho só** (`docs/PLANO-ORQUESTRACAO.md`):
+  - Como usar: no quadro, botão **Criar** (ou a tecla `/`, ou botão direito no vazio), **Novelos**, **Mutirão**. Diga o que quer pronto, toque em quem ajuda e aprove o plano. Também dá para pedir no chat: "chame um mutirão para…".
+  - O card mostra um fio por ajudante, um ponto por tarefa e a malha da entrega crescendo. O que eles criam aparece tracejado no quadro até você aprovar ou desfazer.
+  - **Avisos de aprovação** numa faixa fina, embaixo e no meio da tela (`src/components/agentes/IlhaNovelo.tsx`). Eles não repetem o que o card já mostra (`aVista.ts`).
+  - **Novelos andando** (`src/components/passeio/`): quem trabalha sai do card, rola até o elemento que está lendo ou mudando de verdade e volta. Quando precisa de você, corre até o aviso. Não recebe clique e nenhum card muda de tamanho. Testes: `node tests/passeio-dados-0.42.mjs`, `node tests/faixa-dados-0.42.mjs` e, com `VITE_URL=http://localhost:5174`, `node tests/passeio-{quadro,aviso,telas,limites,certo,lugar,frente,licenca}-0.42.mjs [pasta de fotos]`.
+  - O app coordena, sem gastar IA: ordem das tarefas, até 3 novelos juntos, orçamento, conferência e nova tentativa só do que falhou.
+  - Fechou o app? Pausa e continua de onde parou. Desfazer devolve o quadro ao começo, mesmo com vários novelos no mesmo quadro.
+  - **Receitas**: um mutirão aprovado vira receita, com campos para preencher. Seis já vêm prontas. **Rituais**: a receita começa sozinha quando um card entra na fase, no dia e hora marcados ou na ronda do Plantonista. As duas ficam nas abas do card.
+  - Testes: `node tests/mutirao-{registro,dados,motor,receitas,rituais,guardar,assinatura}-0.42.mjs`, `VITE_URL=http://localhost:5174 node tests/mutirao-app-0.42.mjs [pasta]`, `... tests/mutirao-rituais-app-0.42.mjs`, `... tests/mutirao-tela-0.42.mjs [pasta de fotos]`, `... tests/mutirao-plano-0.42.mjs` (mudar o plano, clique duplo, gasto no máximo), `... tests/mutirao-avisos-0.42.mjs` (a fila de avisos) e `... xvfb-run -a node tests/mutirao-electron-0.42.mjs`; as regras da tela em `node tests/tear-dados-0.42.mjs`. A IA é simulada: nenhum gasta a sua.
+- Testes: `node tests/planos-dados-0.41.mjs`, `node tests/pelucia-0.41.mjs`, `node tests/cobranca-0.41.mjs`, `node tests/janela-estreita-0.41.mjs`, `node tests/plano-tela-0.41.mjs [pasta]` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.
+
+## Arrumação do beta: barra do quadro, comentários, Novelos e Pessoas (0.40.1, em preparo)
+
+- **Barra do quadro em três colunas**: Mapa, Cronograma, Trilha e Rede ficam no centro quando cabem e andam para a esquerda quando a direita precisa. Nada fica por cima de outra coisa. Em janela estreita, as abas e os botões Comentários e Apresentar ficam só com o ícone.
+- **Comentários de uma tela** começam abaixo dos botões da janela do Windows (uma regra antiga ganhava da correção da 0.39).
+- **Uso do plano vencido**: depois que o plano renova, a leitura antiga não vale. Sai o "resta 0% · já renovou"; fica "plano renovado".
+- **Novelos com a equipe vazia**: os três passos numa faixa e os modelos na largura toda, sem coluna sobrando.
+- **Pessoas e equipe**: visão do gestor, acesso numa tabela com colunas alinhadas (o papel explicado na linha) e os quatro papéis em cartões.
+- **Teste no Windows (sessão do computador)**:
+  - o Claude só aparece como "assinatura ligada" depois que `claude auth status` confirma a entrada (antes valia só o arquivo de login, e a tarefa falhava com "sessão venceu");
+  - o Codex abre pelo `cmd` do Windows com os argumentos certos, e a resposta chega em UTF-8 (antes vinha "não é reconhecido" e acentos trocados);
+  - "Primeiros passos" e a ilha do agente não cobrem mais a barra do quadro;
+  - "Conecte suas ferramentas" não abre mais por cima das boas-vindas: agora só abre quando a pessoa pede;
+  - novelo do modelo Despachante já vem com a descrição;
+  - Estrutura mostra o nome de cada fase e só abre sozinha em tela larga;
+  - o modal "Criar um novelo" escurece o menu lateral também;
+  - a roda do mouse rola a fase um passo por clique e só passa para o quadro num gesto novo.
+- **Card do agente**: o texto dos passos e do erro usa a largura toda (um nome de classe repetido espremia o texto numa coluna estreita, uma palavra por linha), o chip "Não deu certo" fica inteiro e, quando a sessão vence, o botão **Entrar de novo** fica no próprio card. O erro não aparece mais duas vezes.
+- Testes: `xvfb-run -a node tests/beta-tela-app-0.40.mjs [pasta]`, `node tests/agentes-windows-dados-0.40.mjs` e a medida do texto do card em `tests/novelos-tela-0.35.mjs`.
 
 ## Leve: quadro grande fluido e pouca memória (0.40, publicada)
 

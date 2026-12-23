@@ -10,6 +10,9 @@
 .dt-arqs .dt-mais { color: var(--text-2); font-weight: 600; }
 .dt-arqs code { flex: 1; min-width: 0; font: 12px var(--mono); direction: rtl; unicode-bidi: plaintext; }
 .dt-arqs small { font-size: 11px; color: var(--text-3); }
+.dt-func { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.dt-func ul { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; } .dt-func li { position: relative; padding-left: 16px; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; } .dt-func li i { position: absolute; left: 1px; top: 0; color: var(--text-3); font: 600 12px/1.5 var(--mono); font-style: normal; } .dt-func .entrou i, .dt-func .bom i { color: var(--ok); } .dt-func .saiu i, .dt-func .risco i { color: var(--crit); } .dt-func .atencao i { color: var(--warn); }
+.dt-mapa { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: 600 12px var(--font); cursor: pointer; } .dt-mapa:hover { background: var(--hover); color: var(--text); }
 
 .dt-passo { display: flex; align-items: center; gap: 9px; width: 196px; height: 62px; padding: 0 12px 0 10px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; transition: border-color var(--t-click) var(--ease), box-shadow var(--t-click) var(--ease); }
 .dt-passo:hover { border-color: var(--text-3); box-shadow: var(--e1); }

@@ -224,3 +224,9 @@ b.kp-carregando-tit { display: block; margin-top: 12px; font: 900 20px/1.2 var(-
 .tela-carregando .kp-carregando { animation: kp-espera 180ms ease-out 260ms both; }
 @keyframes kp-espera { from { opacity: 0; } }
 .kp-limite-topo b { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Licença que confirma o plano neste computador (Ajustes, Meu plano). */
+.kp-licenca { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; max-width: 720px; font-size: 13px; color: var(--text-2); }
+.kp-licenca > span { flex: 1 1 220px; }
+.kp-licenca .field { flex: 1 1 260px; min-width: 0; font-family: var(--mono); font-size: 12px; }
+.kp-licenca small { flex-basis: 100%; color: var(--crit); font-size: 12px; }

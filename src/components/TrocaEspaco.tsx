@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { Icon } from './ui';
 import { useProjLoad } from './ProjetoLoader';
-import { live as aiLive } from '../ai/live';
+import { gravarAbertos } from '../ai/live';
 import { useTrama } from '../data/store';
 import { decifrar, ehEnvelope, type Envelope } from '../data/cofreArquivo';
 import { ARQ, higienizar, lerArquivo, validarPacote, type Pacote, type Quadro } from '../data/manualHtml';
@@ -39,7 +39,7 @@ async function embutir(url: string): Promise<string> {
  * nomes dos responsáveis e as imagens embutidas. Pastas do computador e comandos não viajam (ver `higienizar`).
  */
 export async function montarPacote(space: Space, mapa?: Blob | null): Promise<{ pacote: Pacote; fora: number }> {
-  aiLive.flush.forEach((f) => f()); // grava o que está na tela antes de ler
+  gravarAbertos();
   const st = useTrama.getState();
   const board = higienizar(st.boards[space.id]);
   const sub: Record<string, Quadro> = {};

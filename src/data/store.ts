@@ -5,7 +5,10 @@ import type { Activity, AiLog, Arrowhead, Board, ColorName, ElStyle, LineShape, 
 import { config, initials } from '../config';
 import { SEED_ACTIVITY, SEED_BOARDS, SEED_ME, SEED_PEOPLE, SEED_SPACES } from '../demo/seed';
 import { type AgentId, desktop, type ChatMsg, type Provider } from '../platform';
-import { aparar, CONFERINDO, normNovelo, type Novelo, type Trabalho } from './novelos';
+import { aparar, MAX_NOVELOS, normNovelo, type Novelo, type Trabalho } from './novelos';
+import { aoReabrir } from './reabrir';
+import { MAX_RECEITAS, mudarReceita, normReceita, todasAsReceitas, type Receita } from './receitas';
+import { MAX_RITUAIS, mudarRitual, normRitual, type Ritual } from './rituais';
 
 /**
  * Dados do app. No desktop ficam num arquivo na pasta do usuário (dados.json, com backup diário);
@@ -80,6 +83,20 @@ type State = {
   salvarNovelo: (n: Novelo) => void;
   demitirNovelo: (id: string) => void;
   salvarTrabalho: (t: Trabalho) => void;
+  /** Receitas guardadas e rituais ligados (0.42). As receitas prontas do trama só entram aqui quando já foram usadas. */
+  receitas: Receita[];
+  rituais: Ritual[];
+  salvarReceita: (r: Receita) => void;
+  /** A conta de aprovações e gasto da receita, que a pessoa não edita. */
+  contarReceita: (r: Receita) => void;
+  apagarReceita: (id: string) => void;
+  salvarRitual: (r: Ritual) => void;
+  /** O que o ritual já fez, que a pessoa não edita. */
+  contarRitual: (r: Ritual) => void;
+  apagarRitual: (id: string) => void;
+  /** Licença do plano trama (0.41), como foi colada. Conferida pela assinatura em plano.ts; sozinha, não libera nada. */
+  licenca?: string;
+  setLicenca: (texto?: string) => void;
 };
 export type ChatThread = { at: number; title: string; msgs: ChatMsg[] };
 export type LibItem = { id: string; at: number; name: string; thumb?: string; nodes: TramaNode[]; edges: TramaEdge[] };
@@ -111,14 +128,23 @@ export function novaConta() {
 const now = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const newId = (base: string) => base + '-' + Math.random().toString(36).slice(2, 8);
 
+/** Troca o item de mesmo id, ou põe no começo. */
+const comItem = <T extends { id: string }>(l: T[], x: T): T[] => (l.some((y) => y.id === x.id) ? l.map((y) => (y.id === x.id ? x : y)) : [x, ...l]);
+
+/**
+ * Quem grava um quadro pode chegar depois que o espaço foi apagado: o quadro aberto grava 400 ms depois da última mudança,
+ * e um novelo termina o passo que começou. Gravar traria o quadro de volta, sem espaço e para sempre no arquivo da pessoa.
+ */
+const temEspaco = (s: Pick<State, 'spaces'>, chave: string) => { const id = chave.split('~')[0]; return s.spaces.some((x) => x.id === id); };
+
 export const useTrama = create<State>()(
   persist(
     (set, get) => ({
       ...initial,
       settings: { provider: 'anthropic', models: { anthropic: 'claude-opus-5-5', openai: '', gemini: '' }, theme: 'light' },
       aiLog: [],
-      saveBoard: (id, board) => set((s) => ({ boards: { ...s.boards, [id]: { ...s.boards[id], ...board } } })),
-      replaceBoard: (id, board) => set((s) => ({ boards: { ...s.boards, [id]: { ...s.boards[id], ...board, rev: (s.boards[id]?.rev ?? 0) + 1 } } })),
+      saveBoard: (id, board) => set((s) => (temEspaco(s, id) ? { boards: { ...s.boards, [id]: { ...s.boards[id], ...board } } } : s)),
+      replaceBoard: (id, board) => set((s) => (temEspaco(s, id) ? { boards: { ...s.boards, [id]: { ...s.boards[id], ...board, rev: (s.boards[id]?.rev ?? 0) + 1 } } } : s)),
       createSpace: (pedido = 'Novo espaço', kind = 'Implantação', tipo) => {
         const id = newId('espaco');
         // 0.21: nomes não se repetem ("Novo espaço", "Novo espaço 2"…) e a criação entra na atividade.
@@ -197,14 +223,29 @@ export const useTrama = create<State>()(
       }),
       novelos: [],
       trabalhos: [],
+      receitas: [],
+      rituais: [],
+      setLicenca: (texto) => set(() => ({ licenca: texto?.trim() || undefined })),
       salvarNovelo: (n0) => set((s) => {
         const n = normNovelo(n0);
         if (!n) return {};
         const tem = s.novelos.some((x) => x.id === n.id);
-        return { novelos: tem ? s.novelos.map((x) => (x.id === n.id ? n : x)) : [...s.novelos, n].slice(0, 40) };
+        return { novelos: tem ? s.novelos.map((x) => (x.id === n.id ? n : x)) : [...s.novelos, n].slice(0, MAX_NOVELOS) };
       }),
       demitirNovelo: (id) => set((s) => ({ novelos: s.novelos.filter((x) => x.id !== id).map((x) => (x.equipe?.includes(id) || x.revisor === id ? { ...x, equipe: x.equipe?.filter((e) => e !== id), revisor: x.revisor === id ? undefined : x.revisor } : x)) })),
       salvarTrabalho: (t) => set((s) => ({ trabalhos: aparar(s.trabalhos.some((x) => x.id === t.id) ? s.trabalhos.map((x) => (x.id === t.id ? t : x)) : [t, ...s.trabalhos]) })),
+      salvarReceita: (r0) => set((s) => {
+        const r = normReceita(r0), antes = r && todasAsReceitas(s.receitas).find((x) => x.id === r.id);
+        return !r || (antes?.origem !== 'sua' && s.receitas.filter((x) => x.origem === 'sua').length >= MAX_RECEITAS) ? {} : { receitas: comItem(s.receitas, mudarReceita(antes || undefined, r)) };
+      }),
+      contarReceita: (r) => set((s) => ({ receitas: comItem(s.receitas, r) })),
+      apagarReceita: (id) => set((s) => ({ receitas: s.receitas.filter((x) => x.id !== id) })),
+      salvarRitual: (r0) => set((s) => {
+        const r = normRitual(r0), antes = r && s.rituais.find((x) => x.id === r.id);
+        return !r || (!antes && s.rituais.length >= MAX_RITUAIS) ? {} : { rituais: comItem(s.rituais, mudarRitual(antes || undefined, r, Date.now())) };
+      }),
+      contarRitual: (r) => set((s) => (s.rituais.some((x) => x.id === r.id) ? { rituais: comItem(s.rituais, r) } : {})),
+      apagarRitual: (id) => set((s) => ({ rituais: s.rituais.filter((x) => x.id !== id) })),
       openChat: (scope, at) => set((s) => {
         const hist = s.chatHistory[scope] ?? [];
         const t = hist.find((h) => h.at === at);
@@ -224,18 +265,19 @@ export const useTrama = create<State>()(
         if (versao < 2 && desktop) return {} as State; // os dados soltos do navegador interno, só o preload limpa (e só na conta nova)
         return antigo as State;
       },
-      // Trabalho de novelo que ficou "rodando" quando o app fechou não volta sozinho: vira revisão (se mudou algo) ou parado.
-      onRehydrateStorage: () => (s) => {
-        // Um trabalho mudou o quadro se ele ou alguém da equipe dele (em qualquer nível) mudou.
-        const todos = s?.trabalhos ?? [];
-        const mudouAlgo = (id: string, fundo = 0): boolean => fundo < 8 && todos.some((x) => x.pai === id && !x.fiscal && (Object.keys(x.reg ?? {}).length > 0 || mudouAlgo(x.id, fundo + 1)));
-        for (const t of todos) if (t.status === 'rodando' || t.status === 'esperando') {
-          const { pergunta: _p, ...resto } = t; void _p;
-          const mudou = !t.fiscal && (Object.keys(t.reg ?? {}).length > 0 || mudouAlgo(t.id));
-          s!.salvarTrabalho({ ...resto, status: mudou ? 'revisao' : 'parado', fim: t.fim ?? Date.now(), resposta: t.resposta ?? 'O app foi fechado no meio deste trabalho.' });
-        }
-        // Parecer que ficou "conferindo" quando o app fechou: o Fiscal não terminou.
-        for (const t of s?.trabalhos ?? []) if (t.parecer?.texto === CONFERINDO) s!.salvarTrabalho({ ...t, parecer: { ...t.parecer, ok: false, texto: 'O app foi fechado antes do Fiscal terminar. Confira você.' } });
+      // O que veio do arquivo é conferido aqui, antes de virar o estado do app: nada é regravado durante a abertura, e
+      // nenhuma tela chega a ver um dado estragado.
+      merge: (guardado, atual) => {
+        const g = (guardado ?? {}) as Partial<State>;
+        const lista = <T,>(v: unknown, senao: T[]): T[] => (Array.isArray(v) ? (v as T[]).filter((x) => x && typeof x === 'object') : senao);
+        return {
+          ...atual, ...g,
+          // Trabalho de novelo que estava no meio quando o app fechou (as regras estão em reabrir.ts).
+          trabalhos: aoReabrir(lista(g.trabalhos, atual.trabalhos), Date.now()),
+          // Receita ou ritual que veio estragado sai da lista em vez de quebrar a tela.
+          receitas: lista<Receita>(g.receitas, atual.receitas).map(normReceita).filter((r): r is Receita => !!r),
+          rituais: lista<Ritual>(g.rituais, atual.rituais).map(normRitual).filter((r): r is Ritual => !!r),
+        };
       },
     },
   ),

@@ -10,6 +10,7 @@ import { prepararAgente } from '../../data/preparoStore';
 import { useOutroPronto } from '../../data/quemFaz';
 import { diffExemplo, linhasDoDiff, semLinhas, situacao, tempoCurto } from '../../data/frota';
 import { enviado, useRascunho } from '../../data/rascunhos';
+import { pedidoDe } from '../../data/frotaPorDentro';
 import { fraseDoErro } from '../../data/voz';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../ui';
@@ -110,14 +111,14 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
 function Rodape({ t, trabalhando, revisar, meio, fala, indo, fazer }: { t: TarefaFrota; trabalhando: boolean; revisar: boolean; meio: boolean; fala: boolean; indo: boolean; fazer: (fn: (t: TarefaFrota) => Promise<unknown>) => Promise<void> }) {
   const chave = `ajuste:${t.id}`, [texto, setTexto] = useRascunho(chave);
   const lendo = useLendo(t), { para, setPara, passa } = useParaQuem(t);
-  const enviar = () => { const x = texto.trim(); if (x || passa) void fazer(async (y) => { if (await (passa ? passar(y, para, x) : mandar(y, x))) enviado(chave, x); }); };
+  const enviar = () => { const x = pedidoDe(texto); if (x || passa) void fazer(async (y) => { if (await (passa ? passar(y, para, x) : mandar(y, x))) enviado(chave, texto); }); };
   return (
     <footer className="fr-rodape nodrag">
       {fala && <div className="fr-ajuste">
         <textarea className="field" rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={passa ? `O ${NOME_FROTA[para]} lê o pedido e o que já foi feito. Quer dizer mais alguma coisa?` : 'Quer algum ajuste? Escreva aqui.'} aria-label="Pedir ajuste ao agente" onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar(); } }} />
         <div className="fr-para">
           <SeletorAgente agente={para} onEscolher={setPara} label="Quem continua a tarefa" disabled={indo} />
-          <button className={`btn${passa ? ' p' : ''}`} disabled={indo || !(passa || texto.trim())} onClick={enviar}><Icon name={passa ? 'arrow' : 'send'} size={13} />{passa ? 'Passar tarefa' : 'Pedir ajuste'}</button>
+          <button className={`btn${passa ? ' p' : ''}`} disabled={indo || !(passa || pedidoDe(texto))} onClick={enviar}><Icon name={passa ? 'arrow' : 'send'} size={13} />{passa ? 'Passar tarefa' : 'Pedir ajuste'}</button>
         </div>
       </div>}
       <div className="fr-botoes">

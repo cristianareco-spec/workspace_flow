@@ -61,7 +61,7 @@ export function ChatDock() {
   const history = useTrama((s) => s.chatHistory[scope]) ?? [];
   const spaceName = useTrama((s) => s.spaces.find((x) => x.id === scope)?.name);
   const [keys, setKeys] = useState<Record<Provider, boolean> | null>(null);
-  const [agents, setAgents] = useState<AgentInfo[]>([]);
+  const [agents, setAgents] = useState<AgentInfo[]>(); // vazio = ainda não respondeu
   const [text, setText] = useState('');
   const [busy, setBusyState] = useState(false);
   const setBusy = (b: boolean) => { setBusyState(b); useChatUI.setState({ busy: b }); };
@@ -78,6 +78,20 @@ export function ChatDock() {
   const stopped = useRef(false);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const campo = useRef<HTMLFormElement | null>(null);
+  // Os avisos moram embaixo, no meio da tela. Se o campo de escrever estiver no caminho deles, eles sobem (`--chat-topo`) e não tapam o que a pessoa escreve.
+  const abreCaminho = useCallback(() => {
+    const r = campo.current?.getBoundingClientRect(), meio = innerWidth / 2, raiz = document.documentElement.style;
+    if (r && r.right > meio - 310 && r.left < meio + 310 && innerHeight - r.bottom < 160) raiz.setProperty('--chat-topo', `${Math.round(innerHeight - r.top)}px`);
+    else raiz.removeProperty('--chat-topo');
+  }, []);
+  const medeCampo = useCallback((el: HTMLFormElement | null) => {
+    campo.current = el;
+    if (!el) return;
+    const o = new ResizeObserver(abreCaminho);
+    o.observe(el); window.addEventListener('resize', abreCaminho);
+    return () => { o.disconnect(); window.removeEventListener('resize', abreCaminho); campo.current = null; abreCaminho(); };
+  }, [abreCaminho]);
 
   // Ao abrir, a conversa acompanha o espaço em que a pessoa está.
   useEffect(() => {
@@ -112,7 +126,7 @@ export function ChatDock() {
   }, [text]);
 
   const configured = (Object.keys(NAMES) as Provider[]).filter((k) => keys?.[k]);
-  const ready = agents.filter((x) => x.installed && x.loggedIn).map((x) => x.id);
+  const ready = (agents ?? []).filter((x) => x.installed && x.loggedIn).map((x) => x.id);
   const via: AgentId | undefined = settings.chatVia && ready.includes(settings.chatVia) ? settings.chatVia : (!configured.length ? ready[0] : undefined);
   const provider = via ? undefined : configured.includes(settings.provider) ? settings.provider : configured[0];
   const label = via ? AGENT_NAMES[via] : provider ? NAMES[provider] : 'IA';
@@ -121,12 +135,14 @@ export function ChatDock() {
   const pick = (v: string) => (v.startsWith('agent:') ? setSettings({ chatVia: v.slice(6) as AgentId }) : setSettings({ provider: v as Provider, chatVia: undefined }));
 
   // Pedido que já vem para enviar (ex.: "Desenhar com IA" nos modelos): manda assim que a IA estiver pronta.
+  // As chaves respondem na hora; a conta da pessoa demora mais. Quem conversa por ela espera, em vez de desistir ou gastar a chave.
+  const esperaConta = !agents && (!configured.length || !!settings.chatVia);
   useEffect(() => {
-    if (!pending.current || !keys || busy) return;
+    if (!pending.current || !keys || esperaConta || busy) return;
     const t = pending.current;
     pending.current = '';
     if (provider || via) { void sendRef.current?.(t); useChatUI.getState().foi?.(); useChatUI.setState({ foi: undefined }); }
-  }, [keys, provider, via, busy]);
+  }, [keys, provider, via, busy, esperaConta]);
   const sendRef = useRef<((raw: string) => Promise<void>) | null>(null);
 
   const send = useCallback(async (raw: string) => {
@@ -201,7 +217,7 @@ export function ChatDock() {
       {open && (
         <motion.aside
           layout={!reduce}
-          drag dragControls={drag} dragListener={false} dragMomentum={false} dragElastic={0.06} dragConstraints={area} onDragEnd={parou}
+          drag dragControls={drag} dragListener={false} dragMomentum={false} dragElastic={0.06} dragConstraints={area} onDragEnd={() => { abreCaminho(); parou(); }}
           className={`chat-dock${big ? ' big' : ''}`}
           role="complementary"
           aria-label="Conversa com a IA"
@@ -209,6 +225,7 @@ export function ChatDock() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.94 }}
           transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+          onAnimationComplete={abreCaminho} onLayoutAnimationComplete={abreCaminho}
         >
           <header className="chat-hd" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button, [role="combobox"], .sel')) drag.start(e); }}>
             <span className="chat-mark"><Icon name="spark" /></span>
@@ -239,7 +256,7 @@ export function ChatDock() {
           <div className="chat-list" ref={list}>
             {!desktop ? (
               <Setup web />
-            ) : keys && !provider && !via ? (
+            ) : keys && !esperaConta && !provider && !via ? (
               <Setup />
             ) : msgs.length === 0 && !busy ? (
               <div className="chat-empty">
@@ -247,7 +264,7 @@ export function ChatDock() {
                 <p>Eu leio e mexo no trama: crio mapas, fluxogramas, notas, etapas com conteúdo pronto e organizo o workspace de cada etapa. Tudo pode ser desfeito com Ctrl+Z.</p>
                 <div className="chat-sugs">
                   {suggestions.map((s, i) => (
-                    <motion.button key={s} className="chat-sug" onClick={() => send(s)} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>{s}</motion.button>
+                    <motion.button key={s} className="chat-sug" onClick={() => (esperaConta ? useChatUI.getState().ask(s, true) : send(s))} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>{s}</motion.button>
                   ))}
                 </div>
               </div>
@@ -268,7 +285,7 @@ export function ChatDock() {
           </div>
 
           {desktop && (provider || via) && (
-            <form className="chat-in" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+            <form ref={medeCampo} className="chat-in" onSubmit={(e) => { e.preventDefault(); send(text); }}>
               <textarea
                 ref={input}
                 rows={1}

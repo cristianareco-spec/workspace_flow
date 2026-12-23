@@ -271,11 +271,14 @@ class Cena {
 /* ---------- Os guardas da tela (o palco é o de pelo.ts) ---------- */
 type Vista = { cv: HTMLCanvasElement; g: CanvasRenderingContext2D; c: Cena; px: number; visivel: boolean };
 const vistas = new Set<Vista>(), aoFalhar = new Set<() => void>();
-let raf = 0, ultimo = 0, custo = 0, quadros = 0, qual = 1;
+let raf = 0, ultimo = 0, custo = 0, quadros = 0, qual = 1, lentos = 0, pesado = false;
 const io = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((es) => { for (const e of es) for (const v of vistas) if (v.cv === e.target) v.visivel = e.isIntersecting; acordar(); });
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) acordar(); });
 
-quandoDesligar(() => { if (raf) cancelAnimationFrame(raf); raf = 0; vistas.clear(); for (const f of [...aoFalhar]) f(); });
+function largar() { if (raf) cancelAnimationFrame(raf); raf = 0; vistas.clear(); for (const f of [...aoFalhar]) f(); }
+quandoDesligar(largar);
+/** Sem placa de vídeo cada quadro prende a janela, e quem veio escolher um plano não consegue nem clicar. Fica a foto, e os próximos já nascem nela. */
+function ficarNaFoto() { pesado = true; for (const v of vistas) { io?.unobserve(v.cv); v.c.dispose(); } largar(); aoFalhar.clear(); }
 function desenhar(v: Vista) {
   desenharQuadros([{ cena: v.c.cena, cam: v.c.cam, g: v.g, px: Math.min(MAX_PALCO, Math.round(v.px * (qual < 0.7 ? 1 : v.px < 500 ? 2 : 1.5))) }]);
 }
@@ -293,14 +296,17 @@ function quadro(agora: number) {
       v.c.passo(agora / 1000, dt, m); desenhar(v);
     }
   } catch (e) { desligarPalco(e); return; }
+  // Quatro quadros seguidos acima de 250 ms não é engasgo: é um computador sem placa de vídeo.
+  if (real >= 250) { if (++lentos >= 4) ficarNaFoto(); return; }
+  lentos = 0;
   // Mede o ritmo de verdade; se passar de 26 ms por quadro, tira cascas de pelo.
-  if (real < 250) { custo += real; if (++quadros === 40) { const med = custo / quadros; custo = quadros = 0; if (med > 26 && qual > 0.45) { qual = Math.max(0.45, qual - 0.2); for (const v of vistas) v.c.qualidade(qual); } } }
+  { custo += real; if (++quadros === 40) { const med = custo / quadros; custo = quadros = 0; if (med > 26 && qual > 0.45) { qual = Math.max(0.45, qual - 0.2); for (const v of vistas) v.c.qualidade(qual); } } }
 }
 function acordar() { if (!raf && vistas.size) { ultimo = performance.now(); raf = requestAnimationFrame(quadro); } }
 
 /** Liga um canvas ao guarda. Devolve null quando não há WebGL. */
 export function montarGuarda(cv: HTMLCanvasElement, tam: number, estado: EstadoGuarda, cadeadoClaro: boolean, falhou: () => void) {
-  const p = abrirPalco(), g = cv.getContext('2d');
+  const p = pesado ? null : abrirPalco(), g = cv.getContext('2d');
   if (!p || !g) return null;
   const px = Math.round(tam * Math.min(2, devicePixelRatio || 1)); cv.width = cv.height = px;
   const c = new Cena(p.env, tam >= 180 ? 56 : 40);

@@ -4,6 +4,8 @@
  * Os mesmos passos servem para personalizar um novelo que já existe.
  */
 import { useMemo, useState } from 'react';
+import { liberado } from '../data/travas';
+import { notify } from './Notice';
 import { motion, useReducedMotion } from 'motion/react';
 import { Rotulo, Titulo } from './Titulo';
 import { Icon } from './ui';
@@ -14,7 +16,7 @@ import { EscolhaModelo } from './EscolhaModelo';
 import { ajustarAoMotor, nomeDoModelo } from '../data/modelosIA';
 import { useTrama } from '../data/store';
 import {
-  BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, soLeitura, contratar, criarDoZero, guiaDe, MARCA_BOT, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA,
+  BICHOS, PELO_COR, FORMAS, TEXTURAS, SOBRANCELHAS, aplicarPoderes, oficio, soLeitura, contratar, criarDoZero, guiaDe, MARCA_BOT, MAX_NOVELOS, MOTORES, normAvatar, OFICIOS, OLHOS, PASSOS, PELOS, PODERES, poderesDe, TODO_TRAMA,
   type Avatar, type Novelo, type OficioId,
 } from '../data/novelos';
 
@@ -34,7 +36,8 @@ export const avatarSorteado = (): Avatar => normAvatar({ pelo: sorteio(PELOS), c
 /** Modelo pronto: o contrato do ofício com os poderes dele (sem criar espaços até a pessoa ligar). */
 function doModelo(of: OficioId, id: string, por?: string): Novelo {
   const n = contratar(of, id, Date.now(), por);
-  return aplicarPoderes(n, poderesDe(n).filter((p) => p !== 'espacos'));
+  // 0.40.1 (QA): o novelo do modelo nasce com a descrição do modelo como função (antes ficava vazia)
+  return aplicarPoderes({ ...n, funcao: n.funcao || oficio(of)?.faz }, poderesDe(n).filter((p) => p !== 'espacos'));
 }
 
 export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { modelo?: OficioId; id: string }; onClose: () => void; onSave: (n: Novelo) => void }) {
@@ -58,8 +61,14 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
   const equipe = n.equipe ?? [];
   const marcarEquipe = (id: string, liga: boolean) => set({ equipe: liga ? [...equipe, id].slice(0, 8) : equipe.filter((x) => x !== id) });
   const titulo = editando ? `Personalizar ${n.nome}` : `Criar um ${MARCA_BOT.um}`;
-  const salvar = () => onSave({ ...n, nome: n.nome.trim() || `${MARCA_BOT.Um} sem nome` });
+  const salvar = () => {
+    // Criar pede o plano; personalizar quem já existe, nunca. O teto é de quantos o app guarda.
+    if (!editando && !liberado('novelos')) return;
+    if (!editando && todos.length >= MAX_NOVELOS) { notify(`Até ${MAX_NOVELOS} ${MARCA_BOT.uns}. Demita um para criar outro.`, 'info'); return; }
+    onSave({ ...n, nome: n.nome.trim() || `${MARCA_BOT.Um} sem nome` });
+  };
   const trocar = (id: string, liga: boolean) => setN((x) => aplicarPoderes(x, [...poderesDe(x).filter((p) => p !== id), ...(liga ? [id] : [])]));
+
 
   return (
     <motion.div className="nv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
@@ -103,7 +112,6 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                   <label className="nv-campo nv-linha"><Rotulo icone="cpu">Modelo</Rotulo>
                     <EscolhaModelo key={n.motor} compacto motor={n.motor} valor={n.modelo} onChange={(m) => set({ modelo: m })} />
                   </label>
-                  <button type="button" className="btn p nv-criar" disabled={!nomeOk} onClick={salvar}>{editando ? 'Salvar' : `Criar ${MARCA_BOT.um}`}</button>
                   <div className="nv-rapido-mais">
                     <button type="button" className="nv-sug" onClick={() => ir(1)}><Icon name="palette" size={12} />Aparência completa</button>
                     <button type="button" className="nv-sug" onClick={() => ir(3)}><Icon name="lock" size={12} />Poderes: {guia.nomeNivel}</button>
@@ -229,7 +237,8 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
           {etapa === 2 && !nomeOk && <small className="t3">Dê um nome para continuar.</small>}
           {etapa > 0 && etapa < ETAPAS.length - 1 && <button className="btn s" disabled={!nomeOk} onClick={salvar}>{editando ? 'Salvar' : `Criar ${MARCA_BOT.um}`}</button>}
           {etapa > 0 && etapa < ETAPAS.length - 1 && <button className="btn p s" disabled={etapa === 2 && !nomeOk} onClick={() => ir(etapa + 1)}>Continuar</button>}
-          {etapa === ETAPAS.length - 1 && <button className="btn p s" disabled={!nomeOk} onClick={salvar}>{editando ? 'Salvar' : `Criar ${MARCA_BOT.um}`}</button>}
+          {/* Na primeira e na última etapa, criar é a ação principal: fica sempre à vista */}
+          {(etapa === 0 || etapa === ETAPAS.length - 1) && <button className="btn p s" disabled={!nomeOk} onClick={salvar}>{editando ? 'Salvar' : `Criar ${MARCA_BOT.um}`}</button>}
         </footer>
       </motion.div>
     </motion.div>

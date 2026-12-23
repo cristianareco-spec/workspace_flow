@@ -25,7 +25,7 @@ await page.getByRole('link', { name: /Pessoas/ }).first().click(); await page.wa
 const gestor = page.getByRole('region', { name: 'Visão do gestor' });
 ok(await gestor.count() === 1, 'Dono devia ver a Visão do gestor');
 ok(await gestor.locator('.gestor-c').count() === Object.keys(s0.people).length, 'um cartão por pessoa');
-ok(/ETAPAS? EM ABERTO/.test(await gestor.locator('.gestor-h').innerText()), 'faltou o total em aberto');
+ok(/etapas? em aberto/.test(await gestor.locator('.tit').first().innerText()), 'faltou o total em aberto');
 await page.screenshot({ path: 'shots/gestor.png' });
 await gestor.locator('.gestor-quem').first().click(); await page.waitForTimeout(300);
 ok(await page.getByRole('dialog', { name: /Perfil de/ }).count() === 1, 'clicar na pessoa devia abrir o perfil');

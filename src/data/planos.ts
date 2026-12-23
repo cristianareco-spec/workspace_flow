@@ -83,7 +83,7 @@ export const valor = (centavos: number) => (centavos / 100).toLocaleString('pt-B
 export const precoPorMes = (id: PlanoId) => { const c = PLANOS[id].centavos; return c == null ? 'em breve' : c === 0 ? 'grátis' : `R$\u00a0${valor(c)} por mês`; };
 
 /* ---------- Recursos que podem ser bloqueados ---------- */
-export type Recurso = 'espacos' | 'novelos' | 'pipes' | 'cena3d' | 'automacoes' | 'dev' | 'sso' | 'auditoria';
+export type Recurso = 'espacos' | 'novelos' | 'pipes' | 'cena3d' | 'automacoes' | 'dev' | 'equipe' | 'sso' | 'auditoria';
 export const RECURSOS: Record<Recurso, { nome: string; exige: PlanoId; icone: NomeIconePlano; titulo: string; texto: string }> = {
   espacos: { nome: 'Espaços', exige: 'trama', icone: 'espacos', titulo: 'Abra quantos espaços quiser.', texto: 'No plano trama, cada projeto ganha o próprio espaço, sem contar quantos já existem.' },
   novelos: { nome: 'Novelos', exige: 'trama', icone: 'novelo', titulo: 'Os novelos estão esperando por você.', texto: 'Eles movem cards, pesquisam e montam quadros. Você aprova ou desfaz cada mudança.' },
@@ -91,6 +91,8 @@ export const RECURSOS: Record<Recurso, { nome: string; exige: PlanoId; icone: No
   cena3d: { nome: 'Estruturas em 3D', exige: 'trama', icone: 'cena3d', titulo: 'Veja a obra antes da obra.', texto: 'Monte a estrutura em 3D e receba o orçamento peça a peça.' },
   automacoes: { nome: 'Automações', exige: 'trama', icone: 'automacao', titulo: 'Deixe o repetitivo com o trama.', texto: 'Ligue o quadro ao n8n e os passos de sempre acontecem sozinhos.' },
   dev: { nome: 'Desenvolvimento', exige: 'dev', icone: 'dev', titulo: 'Os seus agentes programando juntos.', texto: 'Frota, terminal, código e GitHub no mesmo lugar em que você planeja.' },
+  // Fora do kit original: regra do dono do produto, "no grátis só uma pessoa usa". Vale na entrada do app e em Pessoas.
+  equipe: { nome: 'Equipe', exige: 'trama', icone: 'empresa', titulo: 'Traga o time para dentro.', texto: 'Cada pessoa entra com o próprio PIN e faz só o que o papel dela permite.' },
   sso: { nome: 'Login da empresa', exige: 'teia', icone: 'empresa', titulo: 'Um login só para a empresa toda.', texto: 'O login da empresa chega com o plano teia, que ainda está em preparo.' },
   auditoria: { nome: 'Registro de auditoria', exige: 'teia', icone: 'auditoria', titulo: 'Saiba quem mudou o quê.', texto: 'O registro de auditoria chega com o plano teia, que ainda está em preparo.' },
 };

@@ -4,7 +4,7 @@ import { pegarEstrategia } from '../../data/marketing';
 import { editarPipe, pegarMontado, type LigPipe, type ProcRasc } from '../../data/processos';
 import { EditarProcesso } from './EditarProcesso';
 import { canEdit, podeVer, useMyRole } from '../../data/account';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import {
   ConnectionMode, NodeToolbar, Position, ReactFlow, ReactFlowProvider, SelectionMode, ViewportPortal, useEdgesState, useNodesState, useOnSelectionChange, useOnViewportChange, useReactFlow, useViewportStore,
   type Connection, type FinalConnectionState, type OnConnectEnd, type Viewport,
@@ -37,15 +37,17 @@ import { nodeTypes2 } from './nodes2';
 import { EmbedNode } from './EmbedNode';
 import { CrmNode } from './CrmNode';
 import { NoveloNode } from './NoveloNode';
+import { MutiraoNode } from './MutiraoNode';
+import { TAM_MUTIRAO } from '../../components/tear/lugar';
 import { PreviaNovelos } from './PreviaNovelos';
 import { CrmStudio } from './CrmStudio';
 import { novoCrm, type CrmData } from '../../data/crm';
 import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
 import { aplicarRolagem, deslocMax, deslocParaVer, prender, PASSO, type InfoRolagem } from '../../data/rolagemFase';
 
-const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode, novelo: NoveloNode };
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode, novelo: NoveloNode, mutirao: MutiraoNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
-const SPAWNABLE = new Set(['novelo', 'crm', 'build', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
+const SPAWNABLE = new Set(['novelo', 'mutirao', 'crm', 'build', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
 const sameQuick = (n: TramaNode): string => {
   const d = n.data as { app?: string; kind?: string; shape?: string };
   if (n.type === 'app') return `app-${d.app ?? 'documento'}`;
@@ -88,13 +90,13 @@ import { useRec } from '../../components/Recorder';
 import { applyDraft, handles, isDraft, layoutMap, type AiMap } from '../../ai/map';
 import { pdfPageCount } from './pdf';
 import { live as aiLive } from '../../ai/live';
+import { ramos, temasDe } from '../../data/ramos';
 import { useChatUI } from '../../components/ChatDock';
 import { FocusPanel, type Annotation, type Rect } from './FocusPanel';
 import { LiveScreen } from './LiveScreen';
 import { ConfigPop, CtxMenu, kindLabel, nodeTitle, type CtxAction } from './CardMenu';
 import { PainelComentarios } from '../../components/agentes/PainelComentarios';
 import { MarcasComentarios } from '../../components/agentes/MarcasComentarios';
-import { CursoresNovelos } from '../../components/agentes/CursoresNovelos';
 import { EsqueletoQuadro, useDadosProntos } from '../../components/agentes/Esqueleto';
 import { useComentariosUI } from '../../data/comentariosStore';
 import { canGoLive, imageToWeb, newTab, useLiveView } from './web';
@@ -187,8 +189,9 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     seenRev.current = board.rev ?? 0;
     // A mudança veio de fora (IA, MCP): guarda o estado atual para poder desfazer.
     history.current.push(structuredClone({ nodes: live.current.nodes.map(stripRuntime), edges: live.current.edges }));
-    setNodes(board.nodes);
-    setEdges(board.edges);
+    // O que a pessoa escolheu continua escolhido: o painel aberto, com o que ela está escrevendo, não fecha porque outra coisa mudou.
+    setNodes((l) => manterEscolha(l, board.nodes));
+    setEdges((l) => manterEscolha(l, board.edges));
   }, [board, setNodes, setEdges]);
   const [params, setParams] = useSearchParams();
   const view = (params.get('view') as View | null) ?? 'mapa';
@@ -290,6 +293,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const rolagemRef = useRef<Record<string, number>>({});
   const infoRolagemRef = useRef<Record<string, InfoRolagem>>({});
   const rodaAcum = useRef(0);
+  const rodaUltima = useRef(0);
   /** Roda do mouse sobre uma fase com rolagem (ou sobre um card dela): rola a coluna, não o quadro. */
   const rodaNaFase = useCallback((e: React.WheelEvent) => {
     if (e.ctrlKey || e.metaKey) return; // Ctrl + roda continua sendo zoom
@@ -301,13 +305,21 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (!fase || !info) return;
     if ((e.target as Element).closest('.nowheel, textarea, .pipe-opcoes')) return;
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // de lado: move o quadro
-    if ((e.deltaY < 0 && info.desloc <= 0) || (e.deltaY > 0 && info.desloc >= info.max)) return; // no fim: o quadro segue
+    // no fim, o quadro só segue num gesto novo: o mesmo giro que rolou a fase não empurra o quadro (QA 0.40.1)
+    const agoraRoda = performance.now(), seguido = agoraRoda - rodaUltima.current < 450;
+    if ((e.deltaY < 0 && info.desloc <= 0) || (e.deltaY > 0 && info.desloc >= info.max)) { if (seguido) { rodaUltima.current = agoraRoda; e.stopPropagation(); } return; }
+    rodaUltima.current = agoraRoda;
     if (live.current.nodes.some((n) => n.dragging)) { e.stopPropagation(); return; } // arrastando: não rola
     e.stopPropagation();
-    rodaAcum.current += e.deltaY;
-    if (Math.abs(rodaAcum.current) < 40) return;
-    const passos = Math.trunc(rodaAcum.current / 40);
-    rodaAcum.current -= passos * 40;
+    // roda de mouse: cada "clique" da roda rola um card (até um toque curto); trackpad soma de 40 em 40 px
+    let passos: number;
+    if (e.deltaMode !== 0 || Math.abs(e.deltaY) >= 50) { passos = Math.sign(e.deltaY); rodaAcum.current = 0; }
+    else {
+      rodaAcum.current += e.deltaY;
+      if (Math.abs(rodaAcum.current) < 40) return;
+      passos = Math.trunc(rodaAcum.current / 40);
+      rodaAcum.current -= passos * 40;
+    }
     useRolagemFases.getState().ir(fase, prender(info.desloc + passos * PASSO, info.max));
   }, []);
   // O zoom vai para uma variável CSS sem re-renderizar a tela (usada pela visão geral das fases).
@@ -451,6 +463,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (kind === 'cena') { d = { ...newScene(), ...d }; size = { width: 640, height: 460 }; }
     if (kind === 'crm') { d = { ...novoCrm(), ...d }; size = { width: 380, height: 320 }; }
     if (kind === 'novelo') { d = { novelo: useTrama.getState().novelos[0]?.id, ...d }; size = { width: 360, height: 460 }; }
+    if (kind === 'mutirao') size = { width: TAM_MUTIRAO.w, height: TAM_MUTIRAO.h };
     if (kind === 'pipe') { d = { ...normPipe({ pipe: 'Novo processo', fase: 'Entrada', ...d, pipeId: (d.pipeId as string) || uid() }) }; return { id, type: 'pipe', position: pos, data: d, width: 300, height: 420, dragHandle: '.pipe-hd', ...(parent ? { parentId: parent.id } : {}) }; }
     if (kind === 'dev') {
       const dk = (d.kind as DevKind) ?? 'tela';
@@ -587,7 +600,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const W = 300, PASSO = 420;
     const altura = (n: number) => Math.max(400, TOPO + n * (CARD_H + GAP) + 64);
     const base = em ? ns.find((n) => n.id === em && n.type === 'pipe') : undefined;
-    // a trava é para pipe novo: num que já existe, importar é editar
+    // A trava é para pipe novo. Num pipe que já existe, importar é editar.
     if (!base && !liberado('pipes')) return;
     const fb = base ? normPipe(base.data as Rec0) : undefined;
     const { props, cards } = fb ? juntarNoPipe(fb.props ?? [], imp0) : { props: imp0.props, cards: imp0.cards };
@@ -939,25 +952,10 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   }, [update, say]);
 
   /* ---------- Ramos: contagem de descendentes e elementos ocultos por ramos recolhidos ---------- */
-  const branchRoots = nodes.filter((n) => n.type === 'card' || n.type === 'hub').map((n) => `${n.id}${(n.data as { collapsed?: boolean }).collapsed ? '*' : ''}`).join(',');
-  const { branch, hiddenIds } = useMemo(() => {
-    const out = new Map<string, string[]>();
-    for (const e of edges) { if (e.source !== e.target) out.set(e.source, [...(out.get(e.source) ?? []), e.target]); }
-    const below = (id: string) => {
-      const seen = new Set<string>([id]); const q = [id];
-      while (q.length) { for (const t of out.get(q.shift()!) ?? []) if (!seen.has(t)) { seen.add(t); q.push(t); } }
-      seen.delete(id);
-      return seen;
-    };
-    const branch: Record<string, number> = {};
-    const hiddenIds = new Set<string>();
-    for (const tok of branchRoots ? branchRoots.split(',') : []) {
-      const closed = tok.endsWith('*'); const id = closed ? tok.slice(0, -1) : tok;
-      const d = below(id);
-      if (d.size) branch[id] = d.size;
-      if (closed) d.forEach((x) => hiddenIds.add(x));
-    }
-    return { branch, hiddenIds };
+  const branchRoots = temasDe(nodes).map((t) => `${t.id}${t.fechado ? '*' : ''}`).join(',');
+  const { abaixo: branch, escondidos: hiddenIds } = useMemo(() => {
+    const temas = branchRoots ? branchRoots.split(',').map((x) => ({ id: x.replace(/\*$/, ''), fechado: x.endsWith('*') })) : [];
+    return ramos(edges, temas);
   }, [edges, branchRoots]);
   useEffect(() => {
     const cur = useCanvasUI.getState().branch;
@@ -1761,25 +1759,50 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     update(focusNode.id, { notes: [...(((focusNode.data as { notes?: Annotation[] }).notes) ?? []), a] });
   };
 
-  const pick = (id: string) => {
+  const pick = (id: string, marcar = true) => {
     const internal = rf.getInternalNode(id);
-    setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })));
+    if (marcar) setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })));
     if (internal) {
-      const { x, y } = internal.internals.positionAbsolute;
-      rf.setCenter(x + (internal.measured.width ?? 280) / 2, y + (internal.measured.height ?? 100) / 2, { zoom: Math.max(rf.getZoom(), 0.86), duration: reduce ? 0 : 380 });
+      const { x, y } = internal.internals.positionAbsolute, w = internal.measured.width ?? (Number(internal.width) || 280), h = internal.measured.height ?? (Number(internal.height) || 100);
+      if (internal.type === 'mutirao') {
+        // A decisão fica no pé do mutirão: ele entra inteiro no espaço livre, sem o minimapa nem os painéis por cima.
+        const direita = (sel: string) => { const el = document.querySelector<HTMLElement>(sel); return el?.offsetParent ? el.getBoundingClientRect().right : 0; };
+        const esq = Math.max(24, direita('.structure-panel') + 12, direita('.react-flow__minimap') + 12), dir = window.innerWidth - 24;
+        const zoom = Math.max(0.6, Math.min(1, Math.max(rf.getZoom(), 0.86), (dir - esq) / w, (window.innerHeight - 142) / h));
+        const meio = w * zoom <= dir - esq + 1 ? (esq + dir - window.innerWidth) / 2 : 0;
+        // Turma grande não cabe inteira: fica à vista o pé, que é onde a pessoa decide.
+        const alto = h * zoom > window.innerHeight - 141 ? y + h - (window.innerHeight / 2 - 78) / zoom : y + h / 2 + 7 / zoom;
+        rf.setCenter(x + w / 2 - meio / zoom, alto, { zoom, duration: reduce ? 0 : 380 });
+      } else rf.setCenter(x + w / 2, y + h / 2, { zoom: Math.max(rf.getZoom(), 0.86), duration: reduce ? 0 : 380 });
     }
   };
 
-  // Links de outras telas: ?node=<id> abre o material ou centraliza o item.
+  /** Quem pediu para ver um elemento quer o quadro, não a janela ou a tela cheia que estava na frente. O endereço já troca a vista. */
+  const soMapa = () => {
+    setView3d(false); setCrmId(null); setCenaId(null); setStudio(null); setCardAberto(null); setJanela(null); setFocus(null); setSearch(false);
+    useLiveView.getState().hide();
+    window.dispatchEvent(new Event('trama:recolher'));
+  };
+
+  // Links de outras telas: ?node=<id> abre o material ou centraliza o item. Com &ver, só leva até ele: nada é marcado nem
+  // aberto, e o tracejado respira para mostrar qual é.
   const deepLink = useRef(params.get('node'));
+  // O mesmo vale para quem já está neste quadro (o aviso de um novelo, a busca). Trocar só um filtro da tela não conta.
+  const { key: ida } = useLocation(), jeito = useNavigationType();
+  useEffect(() => { const n = params.get('node'); if (n && jeito === 'PUSH') deepLink.current = n; /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [ida]);
   useEffect(() => {
     const id = deepLink.current;
     if (!id) return;
-    deepLink.current = null;
+    // Só esquece o pedido quando ele acontece: um redesenho neste meio tempo refaz a espera em vez de cancelar a ida.
     const t = window.setTimeout(() => {
+      deepLink.current = null;
       const n = live.current.nodes.find((x) => x.id === id);
       if (!n) return;
-      if (['doc', 'image', 'media'].includes(n.type!)) open(id);
+      soMapa();
+      if (params.has('ver')) {
+        pick(id, false);
+        if (!reduce) window.setTimeout(() => document.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.animate([{ outlineOffset: '4px' }, { outlineOffset: '16px' }, { outlineOffset: '4px' }], { duration: 620, iterations: 2, easing: 'ease-in-out' }), 420);
+      } else if (['doc', 'image', 'media'].includes(n.type!)) open(id);
       else pick(id);
     }, 250);
     return () => window.clearTimeout(t);
@@ -1939,7 +1962,6 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           {!empty && !zen && <MapAndZoom phases={nodes.filter((n) => n.type === 'phase').length} />}
           {menu && <FantasmaCriar onde={ondeNasce} de={menu.from} />}
           {cardsFrota && <PulsosDaFrota cards={cardsFrota} />}
-          {view === 'mapa' && present == null && <CursoresNovelos chave={boardKey} />}
           {view === 'mapa' && present == null && !focus && <MarcasComentarios espaco={spaceId} onAbrir={(id) => useComentariosUI.getState().abrir(spaceId, { tipo: 'elemento', id, espaco: spaceId })} />}
           {view === 'mapa' && present == null && !focus && selected.length > 0 && !selected.some((n) => n.dragging) && (
             <NodeToolbar nodeId={selected.map((n) => n.id)} position={Position.Top} offset={14} isVisible>
@@ -2145,7 +2167,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         </AnimatePresence>
 
         {toast && (
-          <div className="cv-float" style={{ left: '50%', transform: 'translateX(-50%)', bottom: 76, zIndex: 1400 }}>
+          <div className="cv-float" style={{ left: '50%', transform: 'translateX(-50%)', bottom: 'calc(var(--ilha-base, 74px) + var(--ilha-alto, 0px) + 2px)', zIndex: 1400 }}>
             <Toast text={toast.text} onUndo={toast.undo ? undo : undefined} />
           </div>
         )}
@@ -2319,6 +2341,11 @@ function seedStepBoard(step: TramaNode, all: TramaNode[]): { nodes: TramaNode[];
   return { nodes, edges: [] };
 }
 
+/** A lista nova, com o que já estava escolhido ainda escolhido. */
+function manterEscolha<T extends { id: string; selected?: boolean }>(antes: T[], agora: T[]): T[] {
+  const s = new Set(antes.filter((x) => x.selected).map((x) => x.id));
+  return s.size ? agora.map((x) => (s.has(x.id) ? { ...x, selected: true } : x)) : agora;
+}
 function stripRuntime(n: TramaNode): TramaNode {
   const { selected, dragging, measured, ...rest } = n as TramaNode & { measured?: unknown };
   void selected; void dragging; void measured;

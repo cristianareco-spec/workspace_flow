@@ -9,6 +9,8 @@ await p.getByRole('button', { name: 'Novo espaço', exact: true }).click(); awai
 await p.locator('.ns-area', { hasText: 'Dev e software' }).click(); await p.waitForTimeout(300);
 await p.getByRole('button', { name: 'Começar mapeando meu projeto de código' }).click();
 await p.waitForSelector('.pl', { state: 'detached', timeout: 8000 });
+// O projeto chega com a tela de "Trazendo…" na frente: espera ela sair com tudo no lugar.
+await p.waitForSelector('.react-flow__node', { timeout: 20000 }); await p.waitForSelector('.transf', { state: 'hidden', timeout: 20000 });
 await p.getByRole('button', { name: 'Recolher painel' }).click().catch(() => {});
 await p.keyboard.press('Escape'); await p.waitForTimeout(500);
 // ponto "pegável" de um nó: dentro dele, fora de .nodrag, e o nó está por cima ali

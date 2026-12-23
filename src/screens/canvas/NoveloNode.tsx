@@ -3,8 +3,8 @@
  * responde quando ele pergunta (apagar, código, mudança depois de ler conteúdo de fora) e,
  * no fim, aprova ou desfaz tudo o que ele fez. O card só guarda qual novelo é; o resto fica no store.
  */
-import { memo, useMemo, useState } from 'react';
-import { useReactFlow } from '@xyflow/react';
+import { memo, useMemo, useState, type CSSProperties, type HTMLAttributes } from 'react';
+import { useReactFlow, useViewportStore, type ViewportStore } from '@xyflow/react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../../components/ui';
 import { Ponto } from '../../components/MarcaMotion';
@@ -13,12 +13,16 @@ import { NoveloAvatar, type HumorNovelo } from '../../components/NoveloAvatar';
 import { MotorLogo } from '../../components/NoveloUI';
 import { notify } from '../../components/Notice';
 import { useTrama } from '../../data/store';
-import { CONFERINDO, MARCA_BOT, oficio, resumir, type Novelo, type Trabalho, poderesDe, poder, guiaDe } from '../../data/novelos';
+import { botoesDaPergunta, CONFERINDO, MARCA_BOT, oficio, resumir, type Novelo, type Trabalho, poderesDe, poder, guiaDe } from '../../data/novelos';
 import { aprovar, comecar, avisoDesfazer, desfazerTrabalho, NOME_AGENTE, pararTrabalho, responder, useFalaNovelo } from '../../ai/novelos';
-import type { AgentId } from '../../platform';
+import { desktop, type AgentId } from '../../platform';
 import { useCanvasActions } from './context';
 import { Ports, Resizer, useBorn, type P } from './nodes';
 import { abasDoTrabalho, abaValida, NOME_ABA, TAMANHO_ABA, trabalhoDoNavegador, type AbaNovelo } from '../../data/abasNovelo';
+import { chaveFaz, chavePede, useMostra } from '../../components/agentes/aVista';
+import { Trava } from '../../components/agentes/Trava';
+import { corDe } from '../../components/agentes/comum';
+import { useVago } from '../../components/passeio/loja';
 import { LinhaDoTempo } from '../../components/agentes/LinhaDoTempo';
 import { NavegadorDoTrabalho } from '../../components/agentes/AgenteNavegador';
 import { ArvoreTrabalho, Repasses } from '../../components/agentes/Equipe';
@@ -62,6 +66,10 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
   };
   const fala = useFalaNovelo((s) => (atual ? s.fala[atual.id] : ''));
   const [pedido, setPedido] = useState('');
+  // Enquanto o card está à vista, a ilha não repete o andamento dele.
+  const leio = useViewportStore((s: ViewportStore) => s.transform[2] >= 0.6), cartao = useMostra(atual && atual.status !== 'revisao' ? chaveFaz(atual.id) : undefined, leio);
+  // Enquanto ele anda pela tela, o lugar dele no card fica vago.
+  const vago = useVago(n?.id);
   const step = boardKey.includes('~') ? boardKey.split('~')[1] : '';
   const stepTitle = useTrama((s) => (step ? String((s.boards[spaceId]?.nodes.find((x) => x.id === step)?.data as { title?: string })?.title ?? '') : ''));
 
@@ -96,8 +104,8 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
   return (
     <div className={`nv-el${born}${selected ? ' sel' : ''}${ocupado ? ' ocupado' : ''}`}>
       <Resizer selected={selected} minWidth={300} minHeight={300} />
-      <header className="nv-el-hd">
-        <NoveloAvatar a={n.avatar} tam={58} humor={humor} titulo={n.nome} />
+      <header className="nv-el-hd" ref={cartao}>
+        <span className={`nv-el-casa${vago ? ' ps-vago' : ''}`} data-casa={n.id} style={{ '--cor': corDe(n) } as CSSProperties}><NoveloAvatar a={n.avatar} tam={58} humor={humor} titulo={n.nome} /></span>
         <div className="nv-el-nome">
           <b className="ell">{n.nome}</b>
           <span className="t3">{o.id === 'proprio' ? guiaDe(n).nomeNivel : o.nome}</span>
@@ -113,7 +121,7 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
       )}
 
       {atual && aba !== 'trabalho' && <div className="nv-el-corpo nv-el-vista nowheel nodrag" role="tabpanel" aria-label={NOME_ABA[aba]}>
-        {aba === 'linha' && <LinhaDoTempo trabalhos={trabalhos} novelos={novelos} raiz={atual.id} onResponder={responder} />}
+        {aba === 'linha' && <LinhaDoTempo trabalhos={trabalhos} novelos={novelos} raiz={atual.id} onResponder={(id, sim, em) => responder(id, sim, false, em)} />}
         {aba === 'navegador' && <NavegadorDoTrabalho trabalhoId={trabalhoDoNavegador(trabalhos, atual).id} />}
         {aba === 'equipe' && <div className="ag-col"><ArvoreTrabalho trabalhos={trabalhos} novelos={novelos} raiz={atual.id} onAbrir={() => {}} /><Repasses trabalhos={trabalhos} novelos={novelos} raiz={atual.id} /></div>}
         {aba === 'tempo' && <Cascata trabalhos={trabalhos} novelos={novelos} raiz={atual.id} />}
@@ -131,10 +139,10 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
           {atual.parecer && <Parecer p={atual.parecer} />}
           {atual.pai && !ocupado && <p className="t3 nv-parte">Parte de um trabalho maior: aprove ou desfaça no card de quem passou.</p>}
           {atual.status === 'revisao' && !atual.pai && (
-            <div className="row nv-revisar">
+            <AVistaAqui chave={chaveFaz(atual.id)} className="row nv-revisar">
               <button className="btn s nodrag" onClick={() => { const x = desfazerTrabalho(atual.id); notify(avisoDesfazer(x)); }}><Icon name="undo" size={13} />Desfazer tudo</button>
               <button className="btn p s nodrag" onClick={() => aprovar(atual.id)}><Icon name="check" size={13} />Aprovar</button>
-            </div>
+            </AVistaAqui>
           )}
           {!!atual.plano?.length && (
             <div className="nv-plano" aria-label="Plano do trabalho">
@@ -152,17 +160,12 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
             {atual.passos.filter((p) => p.tipo !== 'pensou').slice(-6).map((p, i) => <li key={i} className={`p-${p.tipo}`}><Icon name={ICONE[p.tipo] ?? 'check'} size={12} /><span>{p.texto}</span></li>)}
             {ocupado && atual.status === 'rodando' && <li className="p-agora"><Ponto jeito="pulsa" tam={8} /><span>{fala ? fala.slice(-160) : `${VOZ.pensando}…`}</span></li>}
           </ol>
-          {atual.status === 'esperando' && atual.pergunta && (
-            <div className="nv-pergunta" role="alertdialog" aria-label="O novelo precisa da sua decisão">
-              <b>{atual.pergunta.texto}</b>
-              {atual.pergunta.detalhe && <small>{atual.pergunta.detalhe}</small>}
-              <div className="row nv-pergunta-bt">
-                <button className="btn s nodrag" onClick={() => responder(atual.id, false)}>Recusar</button>
-                <button className="btn p s nodrag" onClick={() => responder(atual.id, true)}>Permitir</button>
-              </div>
-            </div>
+          {atual.status === 'esperando' && atual.pergunta && <PerguntaAqui t={atual} diz="O novelo precisa da sua decisão" />}
+          {!ocupado && atual.resposta && !(atual.status === 'falhou' && atual.passos.some((p) => p.texto === atual.resposta)) && <div className="nv-relatorio">{atual.resposta}</div>}
+          {/* 0.40.1: a sessão do Claude, Codex ou Gemini venceu: o botão que o aviso pede fica aqui mesmo. */}
+          {!ocupado && atual.status === 'falhou' && (motor === 'claude' || motor === 'codex' || motor === 'gemini') && desktop?.agents && [atual.resposta ?? '', ...atual.passos.map((p) => p.texto)].some((x) => /Entrar de novo/.test(x)) && (
+            <button className="btn s nodrag nv-entrar" onClick={() => { void desktop!.agents.login(motor); notify(`Abrimos a entrada do ${NOME_AGENTE[motor]} num terminal. Depois de entrar, mande o pedido de novo.`); }}><Icon name="user" size={13} />Entrar de novo</button>
           )}
-          {!ocupado && atual.resposta && <div className="nv-relatorio">{atual.resposta}</div>}
           {r && mudou > 0 && <p className="nv-resumo t3">{r.criados} criados · {r.mudados} mudados · {r.apagados} apagados{r.setas ? ` · ${r.setas} ligações` : ''}</p>}
         </>}
       </div>
@@ -181,6 +184,26 @@ export const NoveloNode = memo(function NoveloNode({ id, data, selected }: P<{ n
   );
 });
 
+/** A pergunta aberta (ou a entrega para aprovar) no card. À vista e legível, o aviso da tela não repete a mesma coisa. */
+function AVistaAqui({ chave, ...resto }: { chave: string } & HTMLAttributes<HTMLDivElement>) {
+  const leio = useViewportStore((s: ViewportStore) => s.transform[2] >= 0.6), ref = useMostra(chave, leio);
+  return <div ref={ref} {...resto} />;
+}
+/** A pergunta com os botões. Cada pergunta entra de novo (`em`): o clique que sobra da anterior não responde esta. */
+function PerguntaAqui({ t, diz }: { t: Trabalho; diz: string }) {
+  const q = t.pergunta!, b = botoesDaPergunta(q.ferramenta), chave = `${t.id}:${q.em}`;
+  return (
+    <AVistaAqui key={chave} chave={chavePede(t.id)} className="nv-pergunta" role="alertdialog" aria-label={diz}>
+      <b>{q.texto}</b>
+      {q.detalhe && <small className="nowheel">{q.detalhe}</small>}
+      <Trava chave={chave}><div className="row nv-pergunta-bt">
+        {b.nao && <button className="btn s nodrag" onClick={() => responder(t.id, false, false, q.em)}>{b.nao}</button>}
+        <button className="btn p s nodrag" onClick={() => responder(t.id, true, false, q.em)}>{b.sim}</button>
+      </div></Trava>
+    </AVistaAqui>
+  );
+}
+
 /** Um ajudante da equipe trabalhando neste trabalho: o que faz agora e, se ele perguntar, os botões. */
 function Ajudante({ t, n }: { t: Trabalho; n?: Novelo }) {
   const ult = t.passos.filter((p) => p.tipo !== 'pensou').slice(-1)[0];
@@ -193,16 +216,7 @@ function Ajudante({ t, n }: { t: Trabalho; n?: Novelo }) {
         <span className={`nv-st st-${t.status}`}>{ROTULO[t.status]}</span>
       </div>
       <small className="t3 ell">{t.status === 'rodando' ? (ult?.texto ?? 'Começando…') : `${r.criados} criados · ${r.mudados} mudados · ${r.apagados} apagados`}</small>
-      {t.status === 'esperando' && t.pergunta && (
-        <div className="nv-pergunta" role="alertdialog" aria-label={`${n?.nome ?? MARCA_BOT.Um} precisa da sua decisão`}>
-          <b>{t.pergunta.texto}</b>
-          {t.pergunta.detalhe && <small>{t.pergunta.detalhe}</small>}
-          <div className="row nv-pergunta-bt">
-            <button className="btn s nodrag" onClick={() => responder(t.id, false)}>Recusar</button>
-            <button className="btn p s nodrag" onClick={() => responder(t.id, true)}>Permitir</button>
-          </div>
-        </div>
-      )}
+      {t.status === 'esperando' && t.pergunta && <PerguntaAqui t={t} diz={`${n?.nome ?? MARCA_BOT.Um} precisa da sua decisão`} />}
     </div>
   );
 }

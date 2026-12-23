@@ -16,6 +16,7 @@ import './styles/estilos-card.css';
 import './styles/agentes.css';
 import './styles/carregando.css';
 import './styles/af-extras.css';
+import './styles/plano.css';
 import { applyBrand } from './config';
 import App from './App';
 

@@ -1,0 +1,123 @@
+/**
+ * O leitor (0.43): lê a pasta de um projeto e devolve como ele funciona (electron/sistema.cjs), e o que mudou desde um commit.
+ *
+ * No app roda num processo só dele, que fecha no fim (electron/pordentro.cjs): a memória volta para o computador, e um
+ * projeto que trave ou encha a memória não leva o app junto. Só leitura: o .env de verdade nunca é aberto, atalho para fora
+ * da pasta não é seguido, e o código do projeto nunca é executado.
+ */
+const fsp = require('node:fs').promises, path = require('node:path');
+const { execFile } = require('node:child_process');
+const { analisarAosPoucos, comparar } = require('../sistema.cjs');
+const { FORA } = require('./modulos.cjs');
+
+const PULA = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'vendor', '__pycache__', 'venv', 'release', 'target', 'Pods', 'bin', 'obj']);
+const INTERESSA = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|py|sql|prisma)$|(?:^|\/)(?:package|vercel|(?:ts|js)config(?:\.\w+)?)\.json$|(?:^|\/)\.env\.(?:example|sample|template)$/i;
+const interessa = (f) => INTERESSA.test(f) && !FORA.test(f);
+const MAX_ARQUIVOS = 20000, MAX_BYTES = 160e6, MAX_CODIGO = 400 * 1024, MAX_SQL = 2e6;
+const cabe = (f, bytes) => bytes <= (/\.sql$/i.test(f) ? MAX_SQL : MAX_CODIGO);
+const COMMIT = /^(?:HEAD|[0-9a-f]{7,40})$/;
+
+/** Os arquivos que contam a história do projeto, sem abrir nenhum. */
+async function lista(base, max) {
+  const out = [], pilha = [''];
+  while (pilha.length) {
+    const d = pilha.pop();
+    let l; try { l = await fsp.readdir(path.join(base, d), { withFileTypes: true }); } catch { continue; }
+    for (const e of l) {
+      const f = d ? `${d}/${e.name}` : e.name;
+      if (e.isDirectory()) { if (!PULA.has(e.name) && e.name[0] !== '.') pilha.push(f); }
+      else if (e.isFile() && interessa(f)) { if (out.length >= max) return { arquivos: out.sort(), cortado: true }; out.push(f); }
+    }
+  }
+  return { arquivos: out.sort(), cortado: false };
+}
+
+async function textosDe(base, { maxArquivos = MAX_ARQUIVOS, avisa, parou }) {
+  const { arquivos, cortado } = await lista(base, maxArquivos), textos = new Map();
+  let bytes = 0, corta = cortado;
+  for (let i = 0; i < arquivos.length && !parou?.(); i += 24) {
+    if (bytes > MAX_BYTES) { corta = true; break; }
+    const lote = await Promise.all(arquivos.slice(i, i + 24).map(async (f) => { try { const p = path.join(base, f), st = await fsp.stat(p); return cabe(f, st.size) ? await fsp.readFile(p, 'utf8') : undefined; } catch { return undefined; } }));
+    lote.forEach((t, k) => { if (t !== undefined) { textos.set(arquivos[i + k], t); bytes += t.length; } });
+    avisa?.({ fase: 'lendo', feito: Math.min(i + 24, arquivos.length), total: arquivos.length });
+  }
+  return { textos, cortado: corta };
+}
+
+/** Git só para ler, sem rodar nada que a configuração do projeto peça. */
+function git(base, args, { entrada, cru } = {}) {
+  return new Promise((ok) => {
+    const p = execFile('git', ['-c', 'core.fsmonitor=false', '-c', 'core.quotepath=false', ...args], { cwd: base, timeout: 30000, windowsHide: true, maxBuffer: 256 << 20, encoding: 'buffer', env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' } }, (e, out) => ok(e ? null : cru ? out : out.toString('utf8')));
+    p.on('error', () => ok(null));
+    p.stdin?.on('error', () => undefined);
+    p.stdin?.end(entrada ?? '');
+  });
+}
+const nomes = (s) => (s ?? '').split('\0').filter(Boolean);
+
+/**
+ * Ramo, últimos commits e onde este trabalho começou, para a pessoa escolher com o que comparar. Só a linha do próprio projeto:
+ * os commits de dentro de um ramo que entrou têm o mesmo código que a junção, e comparar com eles diria que nada mudou.
+ */
+async function historia(base) {
+  if ((await git(base, ['rev-parse', '--is-inside-work-tree']))?.trim() !== 'true') return null;
+  const [ramo, log, cabeca, padrao] = await Promise.all([git(base, ['symbolic-ref', '--quiet', '--short', 'HEAD']), git(base, ['log', '-12', '--first-parent', '--pretty=format:%H%x09%ct%x09%s']), git(base, ['rev-parse', '--verify', '--quiet', 'HEAD']), git(base, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])]);
+  const commits = (log ?? '').split('\n').filter(Boolean).map((l) => { const [sha, t, ...r] = l.split('\t'); return { sha, quando: +t * 1000, titulo: r.join('\t').slice(0, 120) }; });
+  let origem = null;
+  for (const r of commits.length ? [padrao?.trim(), 'origin/main', 'origin/master', 'main', 'master', 'develop'] : []) {
+    const m = r && (await git(base, ['merge-base', 'HEAD', r]))?.trim();
+    if (m) { origem = m === cabeca?.trim() ? null : m; if (origem || !/^(?:main|master|develop)$/.test(r)) break; }
+  }
+  return { ramo: ramo?.trim() || '', commits, base: origem };
+}
+
+/** Os textos como estavam num commit: os de hoje, com os arquivos que mudaram trocados pelos de antes. */
+async function comoEra(base, sha, textos) {
+  if (!COMMIT.test(String(sha))) throw new Error('Commit inválido.');
+  if ((await git(base, ['rev-parse', '--is-inside-work-tree']))?.trim() !== 'true') throw new Error('Esta pasta não tem histórico do git. Sem ele não dá para saber o que mudou.');
+  if (await git(base, ['cat-file', '-e', `${sha}^{commit}`]) === null) throw new Error(sha === 'HEAD' ? 'Este projeto ainda não tem nenhum commit para comparar.' : 'Não achei este commit no projeto.');
+  const [prefixo, mudados, novos] = await Promise.all([git(base, ['rev-parse', '--show-prefix']), git(base, ['diff', '--name-only', '-z', '--relative', '--no-renames', '--no-ext-diff', '--no-textconv', '--ignore-submodules', sha, '--', '.']), git(base, ['ls-files', '-o', '--exclude-standard', '-z', '--', '.'])]);
+  if (mudados === null) throw new Error('Não deu para comparar com este commit.');
+  const todos = [...new Set([...nomes(mudados), ...nomes(novos)])], antes = new Map(textos), meus = todos.filter((f) => interessa(f) && !f.includes('\n'));
+  for (const f of meus) antes.delete(f);
+  if (meus.length) {
+    const out = await git(base, ['cat-file', '--batch'], { entrada: meus.map((f) => `${sha}:${(prefixo ?? '').trimEnd()}${f}\n`).join(''), cru: true });
+    if (!out) throw new Error('Não deu para ler como os arquivos eram neste commit.');
+    for (let i = 0, k = 0; k < meus.length && i < out.length; k++) {
+      const fim = out.indexOf(10, i), m = /^[0-9a-f]+ (\w+) (\d+)$/.exec(out.toString('utf8', i, fim));
+      i = fim + 1;
+      if (!m) continue; // não existia neste commit
+      if (m[1] === 'blob' && cabe(meus[k], +m[2])) antes.set(meus[k], out.toString('utf8', i, i + +m[2]));
+      i += +m[2] + 1;
+    }
+  }
+  return { antes, arquivos: todos.length };
+}
+
+/**
+ * Lê a pasta. Com `antes` (um commit), diz também o que mudou de lá até agora.
+ * Devolve { sistema, arquivos, cortado, ms, quando, git: { ramo, commits, base } | null, mudou: { desde, arquivos, pecas, fios, antigas } | null }
+ */
+async function ler(base, { antes, avisa, parou, maxArquivos } = {}) {
+  const t = Date.now();
+  try { if (!(await fsp.stat(base)).isDirectory()) throw 0; } catch { throw new Error('Pasta não encontrada.'); }
+  const { textos, cortado } = await textosDe(base, { maxArquivos, avisa, parou }), quando = Date.now();
+  const historico = historia(base), era = antes ? await comoEra(base, antes, textos) : null;
+  const sistema = await analisarAosPoucos(textos, { fatia: 40, parou, avisa: (p) => avisa?.({ fase: 'ligando', ...p }) });
+  let mudou = null;
+  if (era && sistema) {
+    const igual = era.antes.size === textos.size && [...textos].every(([f, x]) => era.antes.get(f) === x);
+    const velho = igual ? sistema : await analisarAosPoucos(era.antes, { fatia: 40, parou, avisa: (p) => avisa?.({ fase: 'comparando', ...p }) });
+    if (velho) { const d = comparar(velho, sistema), saiu = new Set(d.pecas.saiu); mudou = { desde: antes, arquivos: era.arquivos, ...d, antigas: velho.pecas.filter((p) => saiu.has(p.id)) }; }
+  }
+  return { sistema, arquivos: textos.size, cortado, ms: Date.now() - t, quando, git: await historico, mudou };
+}
+
+module.exports = { ler, interessa, historia, PULA };
+
+// Processo do leitor: recebe um pedido, conta o andamento e responde uma vez. Quem pediu fecha o processo.
+if (process.parentPort) process.parentPort.once('message', async ({ data: { base, antes } }) => {
+  const diz = (m) => process.parentPort.postMessage(m);
+  let ultimo = 0;
+  try { diz({ ok: await ler(base, { antes, avisa: (p) => { const t = Date.now(); if (t - ultimo > 60 || p.feito === p.total) { ultimo = t; diz({ p }); } } }) }); } catch (e) { diz({ erro: String(e?.message ?? e) }); }
+});

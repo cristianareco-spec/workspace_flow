@@ -1,0 +1,331 @@
+/* Tear (0.42): o mutirão no quadro. Cada novelo desenrola o próprio fio, cada tarefa é um nó e a entrega é uma malha.
+   Prefixo te-. A cor de cada fio (--cor) é a do pelo do novelo; o resto vem dos tokens da marca. */
+
+.te-el {
+  --te-chao: color-mix(in srgb, var(--surface-2) 58%, var(--surface));
+  --te-lisa: color-mix(in srgb, var(--text) 5.5%, transparent);
+  position: relative; width: 100%; height: 100%; font-family: var(--font); color: var(--text); text-align: left;
+}
+.te-corpo { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; border-radius: 22px; background: var(--surface); box-shadow: var(--e3), 0 0 0 1px var(--border); }
+.te-el.te-sel .te-corpo { box-shadow: var(--e3), 0 0 0 2px var(--accent); }
+.te-el button { font-family: inherit; }
+.te-cima { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ---------- Topo: o que está acontecendo ---------- */
+.te-topo { display: flex; align-items: flex-start; gap: 28px; padding: 20px 24px 16px 28px; }
+.te-diz { flex: 1; min-width: 0; }
+.te-objetivo { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
+.te-objetivo > .ic { margin: -2px 6px 0 0; vertical-align: middle; color: var(--accent); }
+.te-frase { display: block; margin: 3px 0 0; font: 900 28px/34px var(--display); letter-spacing: -.02em; text-wrap: balance; }
+.te-frase .mt-palavra { display: inline-block; }
+.te-detalhe { margin: 5px 0 0; min-height: 20px; font-size: 14px; line-height: 20px; color: var(--text-2); text-wrap: pretty; }
+.te-lado { display: flex; align-items: center; gap: 12px; flex: none; }
+.te-gasto { display: flex; align-items: center; gap: 8px; }
+.te-gasto > span { display: flex; flex-direction: column; font-size: 12px; line-height: 16px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.te-gasto b { font: 800 16px/20px var(--display); color: var(--text); }
+.te-botoes { display: flex; gap: 6px; }
+
+/* ---------- O tear ---------- */
+.te-meio { position: relative; flex: 1; min-height: 0; display: flex; background: repeating-linear-gradient(90deg, var(--te-lisa) 0 1px, transparent 1px 13px), var(--te-chao); border-block: 1px solid var(--border); }
+.te-rola { --e: 0px; --d: 0px; flex: 1; min-width: 0; overflow: auto; scrollbar-width: thin; }
+.te-rola[data-esq='s'] { --e: 34px; }
+.te-rola[data-dir='s'] { --d: 34px; }
+.te-rola[data-esq='s'], .te-rola[data-dir='s'] { mask-image: linear-gradient(90deg, transparent, #000 var(--e), #000 calc(100% - var(--d)), transparent); }
+.te-tear { position: relative; margin: auto 0; }
+.te-centro { min-height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 18px 0 14px; }
+.te-ramais { position: absolute; left: 0; top: 0; z-index: 1; overflow: visible; pointer-events: none; }
+.te-ramais path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.te-r-plano { stroke: color-mix(in srgb, var(--cor) 78%, var(--text)); stroke-width: 3; stroke-dasharray: 9 8; opacity: .5; }
+.te-r-borda { stroke: color-mix(in srgb, var(--cor) 66%, var(--text)); stroke-width: 10.5; }
+.te-r-miolo { stroke: var(--cor); stroke-width: 8.5; }
+.te-r-torce { stroke: color-mix(in srgb, var(--cor) 58%, #1a1014); stroke-width: 1.1; }
+.te-r-luz { stroke: color-mix(in srgb, var(--cor) 55%, #fff); stroke-width: 1.8; opacity: .55; }
+
+.te-faixa { position: absolute; left: 0; right: 0; height: 0; }
+.te-pino { position: absolute; left: 17px; top: -13px; width: 13px; height: 26px; border-radius: 7px; z-index: 3; background: linear-gradient(90deg, color-mix(in srgb, var(--text) 72%, #fff), var(--text) 60%); box-shadow: 0 3px 5px -2px rgb(0 0 0 / .3); }
+.te-alinhavo { position: absolute; left: 24px; top: -1.7px; height: 3.5px; border-radius: 2px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--cor) 78%, var(--text)) 0 11px, transparent 11px 19px); opacity: .5; }
+/* A lã: torcida, com luz em cima e borda para aparecer em qualquer fundo, do creme ao grafite. */
+.te-fio { position: absolute; left: 24px; top: -5.5px; height: 11px; z-index: 2; border-radius: 6px; overflow: hidden; background: linear-gradient(color-mix(in srgb, var(--cor) 70%, #fff), var(--cor) 42%, color-mix(in srgb, var(--cor) 78%, #1a1014)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cor) 66%, var(--text)); }
+.te-fio > i { position: absolute; inset: 0 0 0 -10px; background: repeating-linear-gradient(118deg, transparent 0 5px, color-mix(in srgb, var(--cor) 58%, #1a1014) 5px 6.1px, transparent 6.1px 8px); }
+.te-fio.corre > i { animation: te-corre .42s linear infinite; }
+@keyframes te-corre { to { transform: translateX(calc(8px / sin(118deg))); } }
+.te-quem { position: absolute; left: 18px; top: 17px; width: 118px; z-index: 4; }
+.te-quem b { display: block; font: 800 15px/18px var(--display); overflow-wrap: anywhere; }
+.te-quem small { display: block; font-size: 12.5px; line-height: 16px; color: var(--text-2); }
+
+/* O pente: por onde os fios passam antes de virar malha. */
+.te-pente { position: absolute; top: 14px; bottom: 14px; width: 10px; z-index: 3; border-radius: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, var(--text)), color-mix(in srgb, var(--surface) 76%, var(--text))); box-shadow: 0 2px 6px rgb(0 0 0 / .14), inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent); }
+.te-pente i { position: absolute; left: 2px; width: 6px; height: 17px; margin-top: -8.5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 78%, transparent); }
+
+/* ---------- Cada tarefa ---------- */
+.te-estacao { position: absolute; z-index: 4; display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-align: center; border-radius: 14px; }
+.te-estacao b { max-width: 100%; padding: 0 6px; border-radius: 6px; background: var(--te-chao); font: 650 14px/18px var(--font); text-wrap: balance; overflow-wrap: anywhere; transition: color .15s; }
+.te-estacao small { max-width: 100%; margin-top: 1px; padding: 0 6px 1px; border-radius: 6px; background: var(--te-chao); font-size: 12.5px; line-height: 16px; color: var(--text-2); text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.te-estacao:hover b { color: var(--accent); }
+.te-estacao.on b { margin: -3px 0; padding: 3px 11px; border-radius: 9px; background: var(--solid-bg); color: var(--solid-fg); }
+.te-estacao.on small { margin-top: 5px; }
+.te-estacao.t-ok small { color: var(--ok); }
+.te-estacao.t-aviso small { color: var(--warn); }
+.te-estacao.t-erro small { color: var(--crit); font-weight: 600; }
+.te-estacao.t-pede small { color: var(--accent); font-weight: 650; }
+.te-estacao.t-agora small { color: var(--text); }
+.te-estacao.apagada { opacity: .55; }
+
+.te-no { display: block; width: 52px; height: 52px; }
+.te-no svg { display: block; overflow: visible; }
+.te-anel { fill: var(--surface); stroke: color-mix(in srgb, var(--cor) 72%, var(--text)); stroke-width: 3; stroke-dasharray: 4 4.3; }
+.te-n-vez .te-anel { stroke-width: 3.5; stroke-dasharray: none; }
+.te-anel-luz { fill: none; stroke: var(--cor); stroke-width: 2; animation: te-onda 1.9s var(--tr-ease-out) infinite; }
+@keyframes te-onda { from { r: 8px; opacity: .8; } to { r: 21px; opacity: 0; } }
+.te-n-fora .te-anel { stroke: var(--text-3); stroke-width: 2.2; stroke-dasharray: 2.5 3; }
+.te-volta { fill: var(--cor); stroke: color-mix(in srgb, var(--cor) 56%, var(--text)); stroke-width: 1.3; }
+.te-brilho { fill: none; stroke: color-mix(in srgb, var(--cor) 48%, #fff); stroke-width: 2.2; stroke-linecap: round; }
+.te-laco-b, .te-laco-c { fill: none; stroke-linecap: round; }
+.te-laco-b { stroke: color-mix(in srgb, var(--cor) 56%, var(--text)); stroke-width: 9.5; }
+.te-laco-c { stroke: var(--cor); stroke-width: 7; }
+.te-aviso { fill: var(--warn-fill); stroke: var(--te-chao); stroke-width: 2; }
+.te-corte { fill: var(--te-chao); }
+.te-fiapo { fill: none; stroke: var(--crit); stroke-width: 2.4; stroke-linecap: round; }
+.te-fiapo-2 { opacity: .55; }
+
+/* ---------- O novelo que rola ---------- */
+.te-novelo { position: absolute; left: 0; width: 72px; height: 72px; z-index: 5; pointer-events: none; }
+.te-novelo > div { width: 72px; height: 72px; transform-origin: 50% 52%; }
+.te-fiscal { top: -66px; }
+.te-balao { position: absolute; right: -4px; top: -6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--solid-bg); color: var(--solid-fg); font: 900 15px/1 var(--display); }
+.te-zzz { position: absolute; right: -12px; top: -8px; width: 34px; height: 34px; font: 900 14px/1 var(--display); color: var(--text-2); font-style: normal; }
+.te-zzz i { position: absolute; left: 0; bottom: 0; font-style: normal; opacity: 0; animation: te-zzz 3s ease-out infinite; }
+.te-zzz i:nth-child(2) { animation-delay: 1s; }
+.te-zzz i:nth-child(3) { animation-delay: 2s; }
+@keyframes te-zzz { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(20px, -24px) scale(1.2); opacity: 0; } }
+
+/* A lançadeira: o ponto da marca leva cada tarefa pronta até a malha. */
+.te-lanca { position: absolute; left: 0; top: 0; z-index: 9; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--brand); pointer-events: none; }
+
+/* ---------- A malha ---------- */
+.te-entrega { position: relative; flex: none; width: 236px; padding: 22px 34px 16px 20px; display: flex; flex-direction: column; justify-content: center; }
+.te-malha { position: relative; transform-origin: 50% 0; }
+.te-agulha { position: relative; z-index: 2; display: block; height: 9px; margin: 0 -13px -3px; border-radius: 5px; background: linear-gradient(color-mix(in srgb, var(--text) 72%, #fff), var(--text) 55%); }
+.te-agulha::before { content: ''; position: absolute; left: -9px; top: 0; border: 4.5px solid transparent; border-left: 0; border-right: 11px solid var(--text); }
+.te-agulha i { position: absolute; right: -8px; top: -5px; width: 19px; height: 19px; border-radius: 50%; background: var(--brand); }
+.te-carreiras { position: relative; filter: drop-shadow(0 5px 6px rgb(0 0 0 / .14)); }
+.te-carreira { position: relative; display: block; }
+.te-pontos { position: absolute; inset: 0; }
+.te-carreira::before { content: ''; position: absolute; inset: 0 2px; border: 0 dashed color-mix(in srgb, var(--cor) 82%, var(--text)); border-width: 0 2.5px; opacity: .5; }
+.te-carreira:last-child::before { border-bottom-width: 2.5px; }
+.te-carreira.c-tecida::before, .te-carreira.c-frouxa::before { display: none; }
+.te-carreira.c-partida::before { border-color: var(--crit); opacity: .8; }
+.te-carreira.c-tecendo::after { content: ''; position: absolute; inset: 3px 6px; border-radius: 4px; background: var(--cor); opacity: .16; animation: te-respira 1.8s ease-in-out infinite; }
+@keyframes te-respira { 50% { opacity: .34; } }
+.te-carreira.aceso .te-pontos { filter: brightness(1.12); }
+.te-carreira.aceso { z-index: 1; box-shadow: 0 0 0 2.5px var(--text); border-radius: 3px; }
+.te-solto { position: absolute; right: -15px; top: 20%; z-index: 2; }
+.te-solto path { fill: none; stroke: var(--cor); stroke-width: 4.5; stroke-linecap: round; }
+.te-onda { position: absolute; inset: 0; width: 100%; height: 100%; }
+.te-onda path { fill: none; stroke: var(--cor); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .75; }
+.te-malha.f-desfeito .te-carreira::before { display: none; }
+.te-etiqueta { position: absolute; left: 50%; bottom: -14px; z-index: 3; margin-left: -58px; width: 116px; padding: 6px 0 8px; text-align: center; border-radius: 9px; background: var(--solid-bg); color: var(--solid-fg); font: 900 17px/20px var(--display); letter-spacing: -.02em; transform-origin: 50% -40px; box-shadow: 0 5px 12px rgb(0 0 0 / .24); }
+.te-etiqueta i { display: inline-block; width: 5px; height: 5px; margin-left: 2px; border-radius: 50%; background: var(--brand); }
+.te-malha.te-mini { width: 84px; }
+.te-malha.te-mini .te-agulha { height: 5px; margin: 0 -7px -2px; }
+.te-malha.te-mini .te-agulha::before { left: -5px; border-width: 2.5px; border-left: 0; border-right-width: 6px; }
+.te-malha.te-mini .te-agulha i { width: 10px; height: 10px; right: -4px; top: -2.5px; }
+.te-malha.te-mini .te-carreira::before { border-width: 0 1.5px; inset: 0 1px; }
+.te-malha.te-mini .te-carreira:last-child::before { border-bottom-width: 1.5px; }
+
+.te-bola { display: block; flex: none; overflow: visible; }
+.te-bola-g { transition: transform 1.2s var(--tr-ease-out); }
+.te-bola-c { fill: var(--cor); stroke: color-mix(in srgb, var(--cor) 56%, var(--text)); stroke-width: 1.6; }
+.te-bola-r { fill: none; stroke: color-mix(in srgb, var(--cor) 62%, #1a1014); stroke-width: 1.9; stroke-linecap: round; opacity: .8; }
+.te-bola-l { fill: none; stroke: color-mix(in srgb, var(--cor) 40%, #fff); stroke-width: 2.6; stroke-linecap: round; }
+.te-bola-ponta { fill: none; stroke: color-mix(in srgb, var(--cor) 84%, var(--text)); stroke-width: 3; stroke-linecap: round; }
+
+/* ---------- Montando o plano ---------- */
+.te-cena { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 26px 24px; overflow: hidden; }
+.te-costura { position: relative; width: 100%; height: 170px; }
+.te-costura .te-lider { position: absolute; left: 50%; top: 0; width: 140px; height: 140px; margin-left: -70px; z-index: 2; }
+.te-costura .te-linha { position: absolute; left: -24px; right: 50%; top: 119px; height: 11px; border-radius: 6px; }
+.te-costura .te-linha .te-fio { left: 0; right: 0; top: 0; border-radius: 0; }
+.te-costura .te-risco.parado { animation: none; }
+.te-costura .te-risco { position: absolute; left: 50%; right: -24px; top: 123px; height: 3.5px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--cor) 78%, var(--text)) 0 11px, transparent 11px 19px); animation: te-puxa .8s linear infinite; }
+@keyframes te-puxa { from { background-position-x: 19px; } to { background-position-x: 0; } }
+.te-plateia { display: flex; justify-content: center; gap: 20px; margin-top: 12px; }
+.te-plateia > span { display: flex; flex-direction: column; align-items: center; font: 700 12.5px/16px var(--display); color: var(--text-2); }
+
+/* ---------- Rodapé: o que precisa de você ---------- */
+.te-pe-lugar { flex: none; }
+.te-pe { position: relative; flex: none; display: flex; align-items: center; gap: 16px; min-height: 50px; padding: 10px 24px 10px 28px; font-size: 13.5px; color: var(--text-2); }
+.te-pe.pede { min-height: 96px; padding: 16px 24px 16px 156px; background: var(--solid-bg); color: var(--solid-fg); }
+.te-pe-novelo { position: absolute; left: 24px; bottom: -8px; width: 118px; height: 118px; pointer-events: none; }
+.te-pe-dois { position: absolute; left: 20px; bottom: -8px; display: flex; pointer-events: none; }
+.te-pe-dois > * + * { margin-left: -34px; }
+.te-pe-txt { flex: 1; min-width: 0; }
+.te-pe-txt b { display: block; font: 800 16px/21px var(--display); text-wrap: pretty; }
+.te-pe-txt p { margin: 3px 0 0; font-size: 13px; line-height: 18px; color: color-mix(in srgb, var(--solid-fg) 74%, transparent); text-wrap: pretty; }
+.te-pe-txt pre { margin: 6px 0 0; max-height: 58px; overflow: auto; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--solid-fg) 10%, transparent); font: 12px/17px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.te-pe-txt ul { margin: 5px 0 0; padding: 0 0 0 16px; font-size: 13px; line-height: 18px; color: color-mix(in srgb, var(--solid-fg) 82%, transparent); }
+.te-pe-txt .te-link { padding: 0; border: 0; background: none; color: inherit; font: 600 13px/18px var(--font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.te-pe-bt { display: flex; align-items: center; gap: 8px; flex: none; }
+.te-pe.pede .btn { height: 38px; padding: 0 16px; border-radius: 12px; font-size: 14px; background: color-mix(in srgb, var(--solid-fg) 12%, transparent); border-color: transparent; color: var(--solid-fg); }
+.te-pe.pede .btn:hover { background: color-mix(in srgb, var(--solid-fg) 20%, transparent); }
+.te-pe.pede .btn.p { background: var(--brand); color: #0A0A0A; font-weight: 650; }
+.te-pe.pede .btn.p:hover { background: color-mix(in srgb, var(--brand) 86%, #fff); }
+.te-pe .te-quantos { padding: 2px 9px; border-radius: 99px; background: color-mix(in srgb, var(--solid-fg) 16%, transparent); font: 700 12px/18px var(--font); white-space: nowrap; }
+.te-pe-fim { margin-left: auto; font-variant-numeric: tabular-nums; }
+.te-mais-fio { display: flex; gap: 8px; }
+.te-mais-fio button { display: flex; align-items: center; gap: 7px; height: 46px; padding: 0 14px 0 9px; border: 0; border-radius: 13px; background: color-mix(in srgb, var(--solid-fg) 12%, transparent); color: var(--solid-fg); font: 700 14px/18px var(--display); cursor: pointer; white-space: nowrap; }
+.te-mais-fio button:hover { background: color-mix(in srgb, var(--solid-fg) 22%, transparent); }
+
+/* ---------- Ficha da tarefa ---------- */
+.te-ficha { position: absolute; top: 10px; right: 10px; bottom: 10px; z-index: 12; width: min(400px, calc(100% - 20px)); display: flex; flex-direction: column; border-radius: 16px; background: var(--surface); box-shadow: var(--e4), 0 0 0 1px var(--border); }
+.te-ficha header { display: flex; align-items: flex-start; gap: 12px; padding: 16px 14px 10px 18px; }
+.te-ficha header div { flex: 1; min-width: 0; }
+.te-ficha header h4 { margin: 0; font: 900 19px/24px var(--display); letter-spacing: -.01em; text-wrap: balance; }
+.te-ficha header small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 17px; color: var(--text-2); }
+.te-ficha-corpo { flex: 1; min-height: 0; overflow: auto; padding: 2px 18px 18px; display: flex; flex-direction: column; gap: 14px; font-size: 13.5px; line-height: 20px; }
+.te-ficha-corpo .tit { margin-bottom: 5px; }
+.te-ficha-corpo .rot { margin-bottom: 5px; }
+.te-ficha-corpo p { margin: 0; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.te-ficha-corpo ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.te-ficha-corpo li { display: flex; gap: 8px; color: var(--text-2); overflow-wrap: anywhere; }
+.te-ficha-corpo li .ic { flex: none; margin-top: 3px; }
+.te-ficha-corpo textarea, .te-ficha-corpo input, .te-ficha-corpo select, .te-form input, .te-form textarea, .te-form select { width: 100%; padding: 8px 11px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font: 13.5px/20px var(--font); resize: vertical; }
+.te-ficha footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--border); }
+.te-ficha .te-erro { color: var(--crit); }
+.te-link-t { padding: 0; border: 0; background: none; color: var(--text); font: 500 13.5px/20px var(--font); text-align: left; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; cursor: pointer; }
+.te-link-t:hover { text-decoration-color: currentColor; }
+.te-passos li small { margin-left: auto; padding-left: 8px; color: var(--text-3); font-size: 11.5px; white-space: nowrap; }
+
+/* ---------- Chamar a turma ---------- */
+.te-abas { display: flex; gap: 4px; padding: 16px 22px 0; }
+.te-abas button { position: relative; padding: 7px 14px; border: 0; border-radius: 99px; background: none; color: var(--text-2); font: 700 14px/20px var(--display); cursor: pointer; }
+.te-abas button:hover { color: var(--text); }
+.te-abas button[aria-selected='true'] { color: var(--solid-fg); }
+.te-abas button i { position: absolute; inset: 0; z-index: 0; border-radius: 99px; background: var(--solid-bg); }
+.te-abas button span { position: relative; z-index: 1; }
+.te-novo { flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; }
+.te-pergunta { padding: 14px 28px 16px; }
+.te-pergunta label, .te-convite { display: block; font: 900 34px/40px var(--display); letter-spacing: -.025em; }
+.te-pergunta p { margin: 8px 0 0; font-size: 17px; line-height: 26px; color: var(--text-2); text-wrap: pretty; }
+.te-pergunta textarea { display: block; width: 100%; min-height: 58px; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--text); font: 17px/26px var(--font); resize: none; outline: none; }
+.te-pergunta textarea::placeholder { color: var(--text-3); }
+.te-turma { position: relative; flex: 1; min-height: 262px; display: flex; align-items: center; overflow: auto hidden; background: repeating-linear-gradient(90deg, var(--te-lisa) 0 1px, transparent 1px 13px), var(--te-chao); border-block: 1px solid var(--border); }
+.te-turma-in { position: relative; flex: none; min-width: 100%; width: max-content; min-height: 254px; display: flex; align-items: flex-start; justify-content: center; padding: 0 28px; }
+.te-varal { position: absolute; left: 0; right: 0; top: 127px; height: 11px; }
+.te-varal .te-alinhavo { left: 0; right: 0; top: 4px; opacity: .6; }
+.te-chamado-lugar { position: relative; z-index: 2; width: 142px; display: flex; flex-direction: column; align-items: center; }
+.te-chamado-lugar > .te-fio { left: -1px; right: -1px; top: 127px; z-index: 0; border-radius: 0; }
+.te-chamado { position: relative; z-index: 1; width: 100%; display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.te-chamado .te-bicho { height: 178px; display: flex; align-items: flex-start; }
+.te-chamado .te-bicho > span { display: block; transform-origin: 50% 60%; }
+.te-chamado b { font: 800 16px/20px var(--display); overflow-wrap: anywhere; }
+.te-chamado small { font-size: 13px; line-height: 17px; color: var(--text-2); }
+.te-chamado[aria-pressed='false'] b, .te-chamado[aria-pressed='false'] small { opacity: .62; }
+.te-papel { display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; padding: 3px 10px; border: 0; border-radius: 99px; background: var(--solid-bg); color: var(--solid-fg); font: 700 11.5px/16px var(--font); }
+.te-papel i { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
+.te-papel.vazio { background: var(--surface); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--border-strong); opacity: 0; transition: opacity .15s; cursor: pointer; }
+.te-chamado-lugar:hover .te-papel.vazio, .te-papel.vazio:focus-visible { opacity: 1; }
+.te-vazio h4 { margin: 14px 0 0; font: 900 24px/30px var(--display); letter-spacing: -.02em; }
+.te-vazio p { margin: 0 0 12px; max-width: 420px; font-size: 14px; line-height: 21px; color: var(--text-2); text-wrap: pretty; }
+.te-solta { display: flex; align-items: center; gap: 12px; padding: 8px 22px; border: 0; background: var(--solid-bg); color: var(--solid-fg); font-size: 13.5px; line-height: 19px; text-align: left; cursor: pointer; }
+.te-solta span { flex: 1; }
+.te-solta b { font: 800 14px/20px var(--display); text-decoration: underline; text-underline-offset: 3px; }
+.te-montar { display: flex; align-items: center; gap: 22px; padding: 14px 24px 16px 28px; }
+.te-quanto { display: flex; align-items: flex-end; gap: 4px; }
+.te-quanto button { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; width: 82px; height: 74px; padding: 4px; border: 0; border-radius: 14px; background: none; color: var(--text-2); font: 700 12.5px/16px var(--display); cursor: pointer; }
+.te-quanto button:hover { background: var(--hover); }
+.te-quanto button[aria-checked='true'] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 2px var(--text); }
+.te-quanto button:not([aria-checked='true']) .te-bola { filter: grayscale(1) opacity(.5); }
+.te-montar p { flex: 1; margin: 0; font-size: 13px; line-height: 18px; color: var(--text-2); text-wrap: pretty; }
+.te-grande { height: 46px; padding: 0 22px; border-radius: 14px; font: 800 16px/20px var(--display); }
+
+/* ---------- Receitas, rituais e feitos ---------- */
+.te-lista { flex: 1; min-height: 0; overflow: auto; padding: 18px 24px 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; align-content: start; background: var(--te-chao); border-top: 1px solid var(--border); margin-top: 14px; }
+.te-cartao { position: relative; display: flex; gap: 16px; padding: 12px 18px 18px 18px; border: 0; border-radius: 16px; background: var(--surface); box-shadow: var(--e1), 0 0 0 1px var(--border); color: inherit; text-align: left; }
+button.te-cartao { cursor: pointer; transition: transform .18s var(--tr-ease-out), box-shadow .18s; }
+button.te-cartao:hover { transform: translateY(-3px); box-shadow: var(--e2), 0 0 0 1px var(--border-strong); }
+.te-cartao-txt { flex: 1; min-width: 0; padding-top: 8px; }
+.te-cartao b { display: block; font: 800 16px/21px var(--display); text-wrap: balance; }
+.te-cartao p { margin: 4px 0 0; font-size: 13px; line-height: 18px; color: var(--text-2); text-wrap: pretty; }
+.te-cartao small { display: block; margin-top: 7px; font-size: 12px; line-height: 16px; color: var(--text-3); }
+.te-mostra { flex: none; width: 96px; display: flex; flex-direction: column; align-items: center; }
+.te-mostra-quem { position: relative; z-index: 1; display: flex; justify-content: center; margin-bottom: -7px; }
+.te-mostra-quem > span + span { margin-left: -13px; }
+.te-mostra .te-malha { width: 84px; }
+button.te-cartao:hover .te-mostra-quem > span { animation: te-pulo .5s var(--tr-ease-out); }
+button.te-cartao:hover .te-mostra-quem > span + span { animation-delay: .09s; }
+@keyframes te-pulo { 40% { transform: translateY(-11px); } 72% { transform: translateY(0); } 84% { transform: translateY(-3px); } }
+/* A malha das listas é tecida quando aparece, na ordem das tarefas. */
+.te-lista .te-pontos { animation: te-tece .5s var(--tr-ease-out) backwards; }
+.te-lista .te-carreira:nth-child(2) .te-pontos { animation-delay: .16s; }
+.te-lista .te-carreira:nth-child(3) .te-pontos { animation-delay: .32s; }
+.te-lista .te-carreira:nth-child(n + 4) .te-pontos { animation-delay: .46s; }
+@keyframes te-tece { from { clip-path: inset(0 100% 0 0); } }
+.te-form { flex: 1; min-height: 0; overflow: auto; margin-top: 14px; padding: 20px 28px 24px; display: flex; gap: 34px; background: var(--te-chao); border-top: 1px solid var(--border); }
+.te-form-campos { flex: 1; max-width: 520px; display: flex; flex-direction: column; gap: 14px; }
+.te-form-campos label { display: block; font: 700 13.5px/19px var(--display); }
+.te-form-campos label > input, .te-form-campos label > textarea, .te-form-campos label > select { margin-top: 5px; font-weight: 400; }
+.te-form .tit.g h4 { font: 900 26px/32px var(--display); letter-spacing: -.02em; }
+.te-form p { margin: 0; font-size: 13.5px; line-height: 20px; color: var(--text-2); text-wrap: pretty; }
+.te-form ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; line-height: 19px; }
+.te-form li { display: flex; gap: 10px; align-items: flex-start; }
+.te-form li small { display: block; color: var(--text-2); }
+.te-acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.te-ritual { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 16px 20px; border-radius: 16px; background: var(--surface); box-shadow: var(--e1), 0 0 0 1px var(--border); }
+.te-ritual.desligado .te-ritual-txt { opacity: .6; }
+.te-ritual-txt { flex: 1; min-width: 0; }
+.te-ritual-txt b { display: block; font: 800 17px/23px var(--display); text-wrap: pretty; }
+.te-ritual-txt small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 17px; color: var(--text-2); }
+.te-ritual-txt small.te-erro { color: var(--crit); }
+.te-frase-ritual { font: 800 24px/44px var(--display); letter-spacing: -.01em; }
+.te-frase-ritual select, .te-frase-ritual input { display: inline-block; width: auto; max-width: 340px; height: 38px; margin: 0 4px; padding: 0 12px; border: 2px solid var(--text); border-radius: 12px; background: var(--surface); color: var(--text); font: 800 18px/24px var(--display); vertical-align: 2px; }
+.te-dias { display: inline-flex; gap: 4px; margin: 0 6px; vertical-align: 4px; }
+.te-dias button { width: 34px; height: 34px; border: 2px solid var(--border-strong); border-radius: 50%; background: var(--surface); color: var(--text-2); font: 800 13px/1 var(--display); cursor: pointer; }
+.te-dias button[aria-pressed='true'] { border-color: var(--text); background: var(--solid-bg); color: var(--solid-fg); }
+.te-vazio { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 320px; text-align: center; }
+.te-larga { grid-column: 1 / -1; }
+.te-larga p { margin: 0 0 0 6px; font-size: 13px; color: var(--text-2); }
+.te-passa { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.te-form-1 { flex-direction: column; gap: 20px; }
+.te-form-1 .te-form-campos { flex: none; }
+.te-frase-lugar { display: flex; align-items: flex-start; gap: 40px; }
+.te-frase-lugar > .te-frase-ritual { flex: 1; min-width: 0; }
+.te-frase-lugar .te-mostra { zoom: 1.35; margin-right: 10px; }
+/* Quem faz cada parte da receita, sentado no próprio fio. */
+.te-form .te-form-tarefas { flex: 1; gap: 14px; padding-top: 2px; }
+.te-form .te-form-tarefas li { position: relative; min-height: 112px; display: block; }
+.te-form-tarefas li > .nv-av, .te-form-tarefas li > :first-child { position: relative; z-index: 3; margin-left: 10px; }
+.te-form-tarefas .te-alinhavo { left: 0; right: 0; top: 69px; }
+.te-form-tarefas .te-fio { left: 0; right: 0; top: 65px; animation: te-desenrola .7s var(--tr-ease-out) backwards; animation-delay: calc(var(--i) * .16s); }
+.te-form-tarefas li.falta .te-fio { display: none; }
+@keyframes te-desenrola { from { clip-path: inset(-3px 100% -3px 0); } }
+.te-form-t { position: absolute; left: 100px; right: 0; bottom: calc(100% - 60px); }
+.te-form-t b { display: block; font: 800 16px/21px var(--display); text-wrap: balance; }
+.te-form li .te-form-t small { position: absolute; left: 0; top: calc(100% + 24px); font-size: 13px; line-height: 17px; white-space: nowrap; }
+.te-troca { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin: 8px 0; }
+.te-chave { position: relative; flex: none; width: 46px; height: 27px; padding: 0; border: 0; border-radius: 99px; background: var(--border-strong); cursor: pointer; transition: background-color .18s; }
+.te-chave i { position: absolute; left: 3px; top: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: transform .24s var(--tr-ease-spring); }
+.te-chave[aria-checked='true'] { background: var(--ok); }
+.te-chave[aria-checked='true'] i { transform: translateX(19px); }
+
+/* ---------- Fios do card até o que está sendo feito no quadro ---------- */
+.te-alcance { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: -1; }
+.te-alcance path { fill: none; stroke-linecap: round; }
+.te-al-b { stroke: color-mix(in srgb, var(--cor) 66%, var(--text)); stroke-width: 9; }
+.te-al-c { stroke: var(--cor); stroke-width: 7; }
+.te-al-t { stroke: color-mix(in srgb, var(--cor) 52%, #1a1014); stroke-width: 7; stroke-dasharray: 1.3 6.7; stroke-linecap: butt !important; }
+.te-al-t.corre { animation: te-vai .5s linear infinite; }
+@keyframes te-vai { to { stroke-dashoffset: -8; } }
+
+/* Bem afastado, fica o que se reconhece de longe: fios, nós, novelos e a malha. */
+.z-longe .te-estacao small, .z-longe .te-botoes, .z-longe .te-objetivo, .z-longe .te-detalhe { visibility: hidden; }
+html.leve .te-fio.corre > i, html.leve .te-anel-luz, html.leve .te-carreira.c-tecendo::after, html.leve .te-risco { animation: none; }
+html.leve .te-carreiras { filter: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .te-fio.corre > i, .te-anel-luz, .te-zzz i, .te-carreira.c-tecendo::after, .te-costura .te-risco, .te-lista .te-pontos, .te-mostra-quem > span, .te-form-tarefas .te-fio { animation: none; }
+  .te-zzz i { opacity: 1; }
+  .te-zzz i:nth-child(2) { transform: translate(10px, -10px); }
+  .te-zzz i:nth-child(3) { transform: translate(20px, -20px); }
+  .te-bola-g, button.te-cartao, .te-chave i { transition: none; }
+}

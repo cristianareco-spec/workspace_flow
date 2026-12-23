@@ -33,15 +33,21 @@ const antes = new Map<string, { x: number; y: number; w?: number; h?: number; z?
 export function ExpandBtn({ id }: { id: string }) {
   const rf = useReactFlow();
   const [on, setOn] = useState(antes.has(id));
+  const recolher = () => {
+    const prev = antes.get(id); if (!prev) return false;
+    antes.delete(id); setOn(false); document.body.classList.toggle('cd-max', antes.size > 0);
+    rf.setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, position: { x: prev.x, y: prev.y }, width: prev.w, height: prev.h, zIndex: prev.z } : n)));
+    return true;
+  };
+  // Alguém pediu para ver outro elemento do quadro: este sai da frente, sem levar a tela junto.
+  useEffect(() => {
+    window.addEventListener('trama:recolher', recolher);
+    return () => window.removeEventListener('trama:recolher', recolher);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, rf]);
   const toggle = () => {
     const me = rf.getNode(id); if (!me) return;
-    const prev = antes.get(id);
-    if (prev) {
-      antes.delete(id); setOn(false); document.body.classList.toggle('cd-max', antes.size > 0);
-      rf.setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, position: { x: prev.x, y: prev.y }, width: prev.w, height: prev.h, zIndex: prev.z } : n)));
-      window.setTimeout(() => void rf.fitView({ nodes: [{ id }], duration: 380, maxZoom: 1, padding: 0.4 }), 40);
-      return;
-    }
+    if (recolher()) { window.setTimeout(() => void rf.fitView({ nodes: [{ id }], duration: 380, maxZoom: 1, padding: 0.4 }), 40); return; }
     const pane = document.querySelector('.react-flow')?.getBoundingClientRect();
     const w = Math.max(560, Math.round((pane?.width ?? 1200) - 96)), h = Math.max(380, Math.round((pane?.height ?? 760) - 150));
     antes.set(id, { x: me.position.x, y: me.position.y, w: me.width, h: me.height, z: me.zIndex }); setOn(true); document.body.classList.add('cd-max');

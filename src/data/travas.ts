@@ -10,7 +10,7 @@ const LIVRES = new Set(['notion', 'clickup']);
 
 /** Que recurso um card do quadro usa (null = livre). `sub` é o `data.kind` dos cards do tipo "dev". */
 export function recursoDoCard(tipo?: string, sub?: unknown): Recurso | null {
-  if (tipo === 'novelo') return 'novelos';
+  if (tipo === 'novelo' || tipo === 'mutirao') return 'novelos';
   if (tipo === 'pipe' || tipo === 'crm') return 'pipes';
   if (tipo === 'build' || tipo === 'cena') return 'cena3d';
   if (tipo !== 'dev') return null;

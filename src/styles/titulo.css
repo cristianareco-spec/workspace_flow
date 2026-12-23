@@ -27,5 +27,5 @@
 .pg-tit > .tit-m { --m: 38px; background: var(--accent-bg); color: var(--accent); }
 /* O app abre em janelas de até 1024 px: a busca encolhe e os botões ficam só com o ícone, sem encostar no título. */
 .page-hd { gap: 16px; } .page-hd > .row { flex: 0 1 auto; min-width: 0; } .page-hd > .row > * { flex: none; }
-.page-hd > .row > .busca { flex: 0 1 280px; min-width: 0; }
+.page-hd > .row > .busca { flex: 0 1 280px; min-width: 0; } .page-hd > .row > form { flex: 0 1 auto; min-width: 0; } .page-hd form > .field { flex: 0 1 220px; min-width: 110px; }
 @media (max-width: 1240px) { .page-hd:has(.busca) .btn:not(.p) { gap: 0; font-size: 0; } .page-hd .busca-tecla { display: none; } }

@@ -25,6 +25,7 @@ export const PRONTO_DEV: GrupoDev[] = [
     { icone: 'dev', texto: 'Editor de código', nota: 'Busca, definição e depurador.', guia: 'oficina-codigo', destaque: true },
     { icone: 'terminal', texto: 'Terminal de verdade', nota: 'No quadro, ao lado do plano.', guia: 'terminal' },
     { icone: 'rede', texto: 'Mapa do projeto', nota: 'Telas, APIs, tabelas, total de linhas.', guia: 'modo-dev' },
+    { icone: 'pipes', texto: 'O sistema por dentro', nota: 'Da tela ao dado, com arquivo e linha.', guia: 'frota-por-dentro' },
     { icone: 'auditoria', texto: 'Raio-X', nota: 'Pergunte e veja onde está no código.', guia: 'raio-x' },
     { icone: 'teste', texto: 'Relatório de QA', nota: 'Um agente testa e anota o que achou.', guia: 'qa-agente' },
     { icone: 'automacao', texto: 'Edição visual', nota: 'Clique na tela e mude o estilo.', guia: 'edicao-visual' },

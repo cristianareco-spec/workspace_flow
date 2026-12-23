@@ -1,7 +1,7 @@
 /**
  * Avatar do novelo: a pelúcia em 3D (0.41, a mesma família do guarda dos planos) e o desenho simples dela em SVG
  * (nada de imagem de fora). Os dois leem as cores e o objeto de data/peloNovelo.ts. Estados: parado, trabalhando,
- * esperando, feliz (um pulinho, uma vez) e triste. Sem animação quando a pessoa pede menos movimento.
+ * esperando, feliz (um pulinho, uma vez), triste e dormindo (olhos fechados, respira fundo). Sem animação quando a pessoa pede menos movimento.
  */
 import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { montarPelucia as MontarPelucia } from '../three/pelucia';
@@ -15,7 +15,7 @@ import type { Avatar } from '../data/novelos';
 import { corDoObjeto, hexCss, TONS, tonsClaros, tonsDoBico, tonsSobrancelha } from '../data/peloNovelo';
 import { useModoLeve } from '../data/modoLeve';
 
-export type HumorNovelo = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste';
+export type HumorNovelo = 'parado' | 'trabalhando' | 'feliz' | 'esperando' | 'triste' | 'dormindo';
 
 /* ---------- Desenho simples (SVG) ---------- */
 type Forma = Avatar['forma'];
@@ -64,7 +64,7 @@ function Olhos({ a, humor, y }: { a: Avatar; humor: HumorNovelo; y: number }) {
       <g className="nv-olhos">
         {LADOS.map((x) => {
           const cx = x * 10.8;
-          if (o === 'piscando' && x === 1) return <path key={x} className="nv-tampa" d={`M${cx - 6.5} ${y}Q${cx} ${y + 6} ${cx + 6.5} ${y}`} />;
+          if (humor === 'dormindo' || (o === 'piscando' && x === 1)) return <path key={x} className="nv-tampa" d={`M${cx - 6.5} ${y}Q${cx} ${y + 6} ${cx + 6.5} ${y}`} />;
           return (
             <g key={x}>
               <circle className="nv-branco" cx={cx} cy={y} r={r} />

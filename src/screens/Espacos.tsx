@@ -52,18 +52,18 @@ export default function Espacos() {
   return (
     <Shell onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); search.current?.focus(); } }}>
         <PageHeader title="Espaços" icon="grid" actions={<>
-            <label className="busca">
+            <label className="busca esp-busca">
               <Icon name="search" />
               <input ref={search} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar espaços" placeholder="Buscar espaços e materiais" />
               {q ? <button type="button" className="busca-x" onClick={() => { setQ(''); search.current?.focus(); }} aria-label="Limpar busca"><Icon name="x" size={13} /></button>
                 : <kbd className="busca-tecla" aria-hidden>{atalho('K')}</kbd>}
             </label>
-            <button className="btn" title="Nova trilha" onClick={() => comEspaco(ativos, () => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`))}><Icon name="route" />Nova trilha</button>
-            {canEdit(role) && <button className="btn" title="Abrir um manual .html ou um .trama.json recebido" onClick={async () => { const id = await importarEspaco((m, importante) => { if (importante) window.alert(m); }); if (id) navigate(`/espacos/${id}`); }}><Icon name="folder" />Importar</button>}
+            <button className="btn" aria-label="Nova trilha" title="Nova trilha" onClick={() => comEspaco(ativos, () => navigate(`/espacos/${createSpace('Nova trilha', 'Trilha')}?view=trilha`))}><Icon name="route" /><span className="esp-rot">Nova trilha</span></button>
+            {canEdit(role) && <button className="btn" aria-label="Importar" title="Importar: abrir um manual .html ou um .trama.json recebido" onClick={async () => { const id = await importarEspaco((m, importante) => { if (importante) window.alert(m); }); if (id) navigate(`/espacos/${id}`); }}><Icon name="folder" /><span className="esp-rot">Importar</span></button>}
             {canEdit(role) && <button className="btn p" onClick={() => comEspaco(ativos, () => setCreating(true))}><Icon name="plus" />Novo espaço</button>}
         </>} />
 
-        <div className="row" style={{ padding: '4px 32px 16px', gap: 8, flex: 'none' }}>
+        <div className="row esp-filtros">
           <div className="seg">
             {(['Todos', 'Implantação', 'Trilha'] as const).map((t) => (
               <button key={t} className={type === t ? 'on' : ''} onClick={() => setType(t)}>{t}</button>
@@ -83,8 +83,8 @@ export default function Espacos() {
         </div>
 
         {plano === 'semente' && <div style={{ padding: '0 32px 16px', maxWidth: 420 }}><AvisoLimite nome="Espaços" usado={ativos} limite={ESPACOS_GRATIS} recurso="espacos" /></div>}
-        <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: activity.length ? 'minmax(0,1fr) 320px' : 'minmax(0,1fr)', gap: 24, padding: '0 32px 24px' }}>
-          <div style={{ overflow: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16, alignContent: 'start', padding: 2 }}>
+        <div className={`esp-corpo${activity.length ? ' com-lado' : ''}`}>
+          <div className="esp-cards">
             {!pronto && <EsqueletoEspacos />}
             {pronto && list.map((s) => <SpaceCard key={s.id} s={s} pode={canEdit(role)} />)}
             {pronto && !arq && !plano && <CardBloqueado recurso="espacos" />}
@@ -99,7 +99,7 @@ export default function Espacos() {
             )}
           </div>
           {/* Atividade recente só quando existe atividade de verdade nesta conta. */}
-          {activity.length > 0 && <aside className="card" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          {activity.length > 0 && <aside className="card esp-lado">
             <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
               <Titulo n={2} icone="history" lado={<span className="mono t3">HOJE</span>}>Atividade recente</Titulo>
             </div>
@@ -146,7 +146,7 @@ function SpaceCard({ s, pode }: { s: Space; pode: boolean }) {
   const isTrail = s.kind === 'Trilha';
   const to = isTrail ? `/espacos/${s.id}?view=trilha` : `/espacos/${s.id}`;
   return (
-    <Link className={`card sp${s.arquivado ? ' arq' : ''}`} to={to}>
+    <Link className={`card sp${s.arquivado ? ' arq' : ''}`} to={to} data-espaco={s.id}>
       {pode && (
         <span className="sp-acoes" ref={caixa}>
           <button className="btn g i sm" aria-label={`Ações de ${s.name}`} aria-haspopup="menu" aria-expanded={menu} title="Arquivar ou excluir" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMenu((v) => !v); }}><Icon name="more" /></button>

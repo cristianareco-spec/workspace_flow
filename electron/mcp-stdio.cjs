@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
-const { TOOLS: TODAS, TOOLS_NOVELO, CHAT_SYSTEM } = require('./tools.cjs');
+const { TOOLS: TODAS, CHAT_SYSTEM } = require('./tools.cjs');
+const { ferramentasDoNovelo } = require('./tools-novelo.cjs');
 
 const dataIdx = process.argv.indexOf('--data');
 const DATA = dataIdx > 0 ? process.argv[dataIdx + 1] : path.join(process.env.APPDATA || path.join(require('node:os').homedir(), '.config'), 'Trama');
@@ -22,9 +23,9 @@ setInterval(() => { if (updating()) process.exit(0); }, 1500).unref();
 // Só elas aparecem para a IA, e cada chamada leva o token: o app passa tudo pela trava do novelo.
 const NOVELO = /^[a-f0-9]{32}$/.test(process.env.TRAMA_NOVELO || '') ? process.env.TRAMA_NOVELO : '';
 const LIBERADAS = NOVELO ? new Set(String(process.env.TRAMA_FERRAMENTAS || '').split(',').filter(Boolean)) : null;
-// As ferramentas do próprio novelo (plano, equipe) só existem num trabalho de novelo.
-const DEFS = NOVELO ? [...TODAS, ...TOOLS_NOVELO] : TODAS;
-const TOOLS = DEFS.filter((t) => !LIBERADAS || LIBERADAS.has(t.name)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema }));
+// As ferramentas do próprio novelo (plano, equipe, atalhos) só existem num trabalho de novelo, na versão enxuta (0.41).
+const DEFS = NOVELO ? ferramentasDoNovelo([...LIBERADAS]) : TODAS;
+const TOOLS = DEFS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.input_schema }));
 
 function readInfo() {
   try { return JSON.parse(fs.readFileSync(INFO, 'utf8')); } catch { return null; }
@@ -73,7 +74,8 @@ async function handle(msg) {
         protocolVersion: params?.protocolVersion ?? '2025-06-18',
         capabilities: { tools: {} },
         serverInfo: { name: 'trama', version: '1.0.0' },
-        instructions: CHAT_SYSTEM,
+        // Num trabalho de novelo as instruções já vão no pedido: aqui elas iriam pela segunda vez.
+        instructions: NOVELO ? 'Ferramentas do trama para este trabalho. As instruções estão no pedido.' : CHAT_SYSTEM,
       } });
     }
     if (method === 'ping') return send({ jsonrpc: '2.0', id, result: {} });

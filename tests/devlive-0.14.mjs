@@ -1,11 +1,13 @@
 // Teste do modo desenvolvedor ao vivo (0.14) no navegador, com a ponte do Electron simulada:
 // terminal com saída, projeto ao vivo recebendo uma tela nova e GitHub com PRs desenhados no fluxo.
-// Uso: npm run build && npx vite preview --port 4173 & node tests/devlive-0.14.mjs scan.json [pasta]
+// Sem argumento, usa a loja de tests/util-projeto.mjs.
+// Uso: npm run build && npx vite preview --port 4173 & node tests/devlive-0.14.mjs [scan.json] [pasta]
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import { gravarProjeto, lerProjeto } from './util-projeto.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const base = process.env.BASE || 'http://localhost:4173';
-const scan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const scan = process.argv[2] ? JSON.parse(fs.readFileSync(process.argv[2], 'utf8')) : lerProjeto(gravarProjeto());
 const out = process.argv[3] || 'shots';
 
 const mock = (scan) => {
@@ -102,5 +104,8 @@ await page.screenshot({ path: `${out}/live-geral.png` });
 await t.screenshot({ path: `${out}/live-terminal.png` });
 await gh.screenshot({ path: `${out}/live-github.png` });
 await live.screenshot({ path: `${out}/live-aovivo.png` });
-console.log(JSON.stringify({ errors, prCount, feed, edges, prNodes: await page.locator('.dv-pr').count(), altera: await page.getByText('ALTERA', { exact: true }).count() }));
+const r = { errors, prCount, feed, edges, prNodes: await page.locator('.dv-pr').count(), altera: await page.getByText('ALTERA', { exact: true }).count() };
+console.log(JSON.stringify(r));
 await browser.close();
+// os PRs entram no fluxo e a tela nova (Configurações) aparece nas novidades
+process.exit(errors.length || prCount < 1 || r.prNodes < 1 || !feed.some((t) => /Configura/.test(t)) ? 1 : 0);

@@ -1,6 +1,6 @@
 /**
  * O cabeçalho do espaço cabe na menor janela do app (1024 px), também com os botões da janela do Windows (138 px à direita):
- * nada em cima de nada, o nome do espaço inteiro e as janelinhas dos botões abrindo onde dá para ver.
+ * nada em cima de nada, o nome do espaço inteiro, nenhum botão vazio e as janelinhas dos botões abrindo onde dá para ver.
  *   npm run build && npx vite preview --port 4173 &   →   node tests/cabecalho-espaco-0.41.mjs [pasta das fotos]
  */
 import { createRequire } from 'node:module';
@@ -15,9 +15,11 @@ await Promise.all([[1024, 640, 0], [1024, 640, 138], [1280, 800, 138], [1440, 90
       const c = document.querySelector('.cv-header'), tudo = [...c.querySelectorAll('button, a, .health, .av-stack')].map((e) => { const b = e.getBoundingClientRect(); return { t: (e.getAttribute('aria-label') || e.innerText).replace(/\s+/g, ' ').slice(0, 24), l: b.left, r: b.right }; }).filter((x) => x.r > x.l), bate = [];
       tudo.forEach((a, i) => tudo.slice(i + 1).forEach((b) => { if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && !(a.l <= b.l && a.r >= b.r) && !(b.l <= a.l && b.r >= a.r)) bate.push(`${a.t} × ${b.t}`); }));
       const nome = c.querySelector('.sp-tab.on'), txt = [...nome.querySelectorAll('*')].find((e) => /Novo espaço/.test(e.textContent) && !e.children.length) ?? nome;
-      return { bate, fora: tudo.filter((x) => x.r > innerWidth - fim).map((x) => x.t), cortado: txt.scrollWidth > txt.clientWidth + 1, semNome: [...c.querySelectorAll('button')].filter((b) => !(b.getAttribute('aria-label') || b.title || b.innerText.trim())).length };
+      return { bate, fora: tudo.filter((x) => x.r > innerWidth - fim).map((x) => x.t), cortado: txt.scrollWidth > txt.clientWidth + 1, semNome: [...c.querySelectorAll('button')].filter((b) => !(b.getAttribute('aria-label') || b.title || b.innerText.trim())).length,
+        // dois consertos de janela estreita, um escondendo o texto e o outro o ícone, deixaram as visões do espaço em branco (junção de 23/12)
+        vazios: [...c.querySelectorAll('button, a')].filter((b) => b.getBoundingClientRect().width && !(parseFloat(getComputedStyle(b).fontSize) > 6 && b.innerText.trim()) && ![...b.querySelectorAll('svg, img, canvas, .av')].some((x) => x.getBoundingClientRect().width > 6)).map((b) => b.title || b.getAttribute('aria-label') || b.textContent) };
     }, win);
-    ok(!r.bate.length, `${n}: um em cima do outro: ${r.bate}`); ok(!r.fora.length, `${n}: fora da tela: ${r.fora}`); ok(!r.cortado, `${n}: o nome do espaço aparece cortado`); ok(!r.semNome, `${n}: botão sem nome`);
+    ok(!r.bate.length, `${n}: um em cima do outro: ${r.bate}`); ok(!r.fora.length, `${n}: fora da tela: ${r.fora}`); ok(!r.cortado, `${n}: o nome do espaço aparece cortado`); ok(!r.semNome, `${n}: botão sem nome`); ok(!r.vazios.length, `${n}: botão vazio, sem texto nem ícone: ${r.vazios}`);
     if (pasta) await p.screenshot({ path: `${pasta}/cabecalho-${w}-${win}.png` });
     // o que abre a partir do cabeçalho fica inteiro na tela
     await p.getByRole('button', { name: 'Fundo e cores' }).click(); const j = await p.locator('.fundo-pop').boundingBox(); ok(j && j.x >= 0 && j.x + j.width <= w && j.y >= 40, `${n}: a janela de cores abre inteira: ${JSON.stringify(j)}`); await p.keyboard.press('Escape');

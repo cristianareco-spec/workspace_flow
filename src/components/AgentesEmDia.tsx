@@ -21,7 +21,7 @@ import type { IconName } from './icons';
 import { useQuieto } from './useQuieto';
 
 /** Janelas, a primeira abertura, painéis da direita, outros avisos, telas que ocupam tudo dentro do quadro e quem está apresentando: o cartão espera a vez. */
-const NA_FRENTE = '[aria-modal="true"], .abertura, .toast, .av-card, .transf-card, .chat-dock, .fr-painel, .cm-painel.pagina, .navd, .cv-com-pill, .presenting, .zen, .live[role="dialog"], .ms, .crm-st, .v3d, .dialog-back';
+const NA_FRENTE = '[aria-modal="true"], .abertura, .toast, .ag-faixa, .av-card, .transf-card, .chat-dock, .fr-painel, .cm-painel.pagina, .navd, .cv-com-pill, .presenting, .zen, .live[role="dialog"], .ms, .crm-st, .v3d, .dialog-back';
 const cantoLivre = () => !document.hidden && useRec.getState().phase === 'idle' && !document.querySelector(NA_FRENTE);
 
 const MARCA: Record<Fase, { tom: TomTitulo; icone: IconName }> = {

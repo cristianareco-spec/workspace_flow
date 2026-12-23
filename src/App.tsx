@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { usePlantao } from './ai/plantao';
+import { useMutiroes } from './ai/mutirao';
+import { useRituaisLigados } from './ai/rituais';
 import { useFrotaEscuta, useFrotaTrabalhando } from './data/frotaStore';
 import { useTrama } from './data/store';
 import { desktop } from './platform';
@@ -16,6 +18,7 @@ import { useTabKeys } from './components/SpaceTabs';
 import { Notice, notify } from './components/Notice';
 import { CarregandoTrama, JanelaPlano, TelaBloqueada } from './components/plano';
 import { assinarPlano } from './data/pagamento';
+import './data/plano'; // confere a licença desde a abertura do app, e não só quando alguém abre Ajustes
 import { Protecao } from './components/Protecao';
 import { insertNode } from './ai/tools';
 import { Icon } from './components/ui';
@@ -43,6 +46,7 @@ import { AgentesEmDia } from './components/AgentesEmDia';
 import { useAtualizandoAgentes } from './data/versoesStore';
 import { CentralNotificacoes } from './components/agentes/CentralNotificacoes';
 import { IlhaNovelo } from './components/agentes/IlhaNovelo';
+import { PasseioNovelos } from './components/passeio/Porteiro';
 import { Compartilhar } from './components/Compartilhar';
 
 export default function App() {
@@ -64,6 +68,8 @@ export default function App() {
   const navigate = useNavigate();
   useEffect(() => { live.navigate = navigate; setAvisoRota((r) => navigate(r)); }, [navigate]);
   usePlantao();
+  useMutiroes();
+  useRituaisLigados();
   useFrotaEscuta();
   useTabKeys();
   // Capturas do navegador interno entram no quadro aberto.
@@ -105,7 +111,8 @@ export default function App() {
       </Routes>
       </Suspense>
       </Protecao>
-      <IlhaNovelo />
+      <Protecao calada chave={rota}><IlhaNovelo /></Protecao>
+      <Protecao calada chave={rota}><PasseioNovelos /></Protecao>
       <ChatDock />
       <Integrar />
       <ProjetoLoader />

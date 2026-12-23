@@ -8,11 +8,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const req = createRequire(import.meta.url);
 const { _electron } = req('playwright');
+import { licencaDeTeste, ativarPlano } from './util-licenca.mjs';
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pasta = process.argv[2];
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
+// 0.41: o Plantonista é do Pro; o teste ativa uma licença de teste antes dele
+const lic = licencaDeTeste('Equipe Processos');
 const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-processos-'));
-const app = await _electron.launch({ executablePath: req('electron'), args: [raiz, '--no-sandbox', '--user-data-dir=' + ud], timeout: 40000 });
+const app = await _electron.launch({ executablePath: req('electron'), args: [raiz, '--no-sandbox', '--user-data-dir=' + ud], env: { ...process.env, TRAMA_CHAVE_LICENCA_TESTE: lic.chave }, timeout: 40000 });
 const page = await app.firstWindow();
 await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1600, 950));
 page.setDefaultTimeout(30000);
@@ -24,7 +27,10 @@ try {
   await page.getByRole('button', { name: /Pular por agora|Continuar/ }).click({ timeout: 2500 }).catch(() => {});
   // 0.37: a boas-vindas da primeira abertura (app novo) fica na frente; Esc pula e deixa a lista de primeiros passos
   await page.waitForSelector('.bv-fundo', { timeout: 2500 }).then(async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.bv-fundo', { state: 'detached', timeout: 5000 }); }).catch(() => {});
-  await page.getByRole('button', { name: 'Novo espaço', exact: true }).click();
+  // Com a chave de teste a cobrança vale desde o começo: a licença entra antes de criar o primeiro espaço
+  const ir = (pg, r) => pg.evaluate((x) => { history.pushState({}, '', '#' + x); window.dispatchEvent(new PopStateEvent('popstate')); }, r);
+  await ativarPlano(page, ir, lic.licenca); await ir(page, '/');
+  await page.getByRole('button', { name: 'Novo espaço', exact: true }).first().click();
   const dlg = page.getByRole('dialog', { name: 'Novo espaço' });
   await dlg.getByRole('button', { name: /Processos e pipes/ }).first().click();
   // no app, sem assinatura logada: o botão de IA explica por que não dá, o texto funciona

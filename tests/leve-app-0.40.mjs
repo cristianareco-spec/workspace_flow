@@ -34,6 +34,8 @@ try {
   ({ app, page } = await abrir());
   await page.waitForTimeout(1500);
   await page.waitForSelector('.bv-fundo', { timeout: 2500 }).then(async () => { await page.keyboard.press('Escape'); }).catch(() => {});
+  // 0.40.1: "Conecte suas ferramentas" só abre depois das boas-vindas; fecha também.
+  await page.waitForSelector('.itg-back', { timeout: 3000 }).then(async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.itg-back', { state: 'detached', timeout: 5000 }); }).catch(() => {});
   ok(!/Como você quer ser chamado/.test(await page.locator('body').innerText()), 'a conta não voltou depois de fechar');
   const memoria = await page.evaluate(() => navigator.deviceMemory);
   const leveAntes = await page.evaluate(() => document.documentElement.classList.contains('leve'));

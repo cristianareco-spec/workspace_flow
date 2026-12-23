@@ -46,7 +46,7 @@ const real = (p) => { for (const f of [fs.realpathSync.native, fs.realpathSync])
 /**
  * Motor, sem Electron (testado em tests/frota-motor-0.41.cjs).
  * - achar(agente): caminho do programa ou null
- * - largar(pasta): a cópia vai ser apagada, os terminais que a pessoa abriu nela fecham
+ * - largar(pasta): a cópia vai ser apagada, os terminais que a pessoa abriu nela fecham e a leitura dela para
  * - aoEsquecer(chave): a tarefa saiu do quadro, o histórico do terminal pode ser apagado
  * - abrir(chave, { file, args, cwd, env, aoSair, aoTexto }): abre num terminal e devolve { write, kill }
  * - confirmar({ titulo, detalhe, botao }): pergunta numa janela do sistema
@@ -1010,11 +1010,11 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   /** A pessoa mexeu num arquivo da cópia pelo editor do trama: conta de novo. */
   const tocou = (id) => { if (tarefas.has(id)) contar(id); };
   const copiaAberta = (id) => { const t = pegar(id); if (t.juntada) throw new Error('Esta tarefa já está no projeto: a cópia dela não existe mais.'); return pastaDe(id); };
-  return { conversa, liberados, tirarLiberado, tocou, copiaAberta, retrato, lista, projeto, preparar, criar, mandar, continuar, passar, parar: async (id) => { if (!vivos.has(id)) await travas.get(id)?.catch(() => {}); return parar(id); }, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, usando, pastaDe, fechar };
+  return { conversa, liberados, tirarLiberado, tocou, copiaAberta, referenciaDe: (id) => referencia(pegar(id)), retrato, lista, projeto, preparar, criar, mandar, continuar, passar, parar: async (id) => { if (!vivos.has(id)) await travas.get(id)?.catch(() => {}); return parar(id); }, responder, arquivos, diff, juntar, acertar, descartar, emAndamento, usando, pastaDe, fechar };
 }
 
 /** Liga a frota à janela do trama. */
-function setup({ getMain, DATA, terminal, ensure, trocando }) {
+function setup({ getMain, DATA, terminal, ensure, soltar = () => {}, trocando }) {
   const { ipcMain, dialog, shell, app } = require('electron');
   const { acharPrograma, envComPath } = require('./caminhos.cjs');
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
@@ -1022,7 +1022,7 @@ function setup({ getMain, DATA, terminal, ensure, trocando }) {
   const frota = criarFrota({
     DATA, env: envComPath, trocando,
     achar: (a) => acharPrograma(AGENTES[a]?.bin ?? a, a === 'claude' ? [path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local')] : []),
-    abrir: terminal.abrir, aoEsquecer: terminal.esquecer, largar: terminal.fecharEm,
+    abrir: terminal.abrir, aoEsquecer: terminal.esquecer, largar: (pasta) => { soltar(pasta); terminal.fecharEm(pasta); },
     confirmar: async ({ titulo, detalhe, botao, perigo }) => (await dialog.showMessageBox(getMain(), { type: perigo ? 'warning' : 'question', buttons: [botao, 'Cancelar'], defaultId: perigo ? 1 : 0, cancelId: 1, title: 'Frota do trama', message: titulo, detail: detalhe })).response === 0,
     aoMudar: (l) => { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send('frota:mudou', l); },
     avisar: (a) => { avisos.push(a); },
@@ -1045,7 +1045,7 @@ function setup({ getMain, DATA, terminal, ensure, trocando }) {
   h('diff', (id, f) => frota.diff(String(id), String(f)));
   h('pasta', (id) => shell.openPath(frota.pastaDe(String(id))));
   app.on('will-quit', () => frota.fechar()); // só quando vai fechar mesmo: a pessoa ainda pode escolher Voltar
-  return { emAndamento: frota.emAndamento, usando: frota.usando, pasta: frota.copiaAberta, tocou: frota.tocou, iniciar: (dir) => frota.preparar(dir, true) };
+  return { emAndamento: frota.emAndamento, usando: frota.usando, pasta: frota.copiaAberta, referenciaDe: frota.referenciaDe, tocou: frota.tocou, iniciar: (dir) => frota.preparar(dir, true) };
 }
 
 module.exports = { criarFrota, setup };

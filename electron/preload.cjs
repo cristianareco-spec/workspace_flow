@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('trama', {
     save: (json) => ipcRenderer.send('state:save', json),
     saveNow: (json) => ipcRenderer.sendSync('state:saveNow', json),
   },
+  // 0.41: chave pública de teste (vazia no app instalado)
+  licencaChaveTeste: () => ipcRenderer.sendSync('licenca:chaveTeste'),
   saveFile: (name, bytes) => ipcRenderer.invoke('file:save', name, bytes),
   ai: {
     status: () => ipcRenderer.invoke('ai:status'),
@@ -27,6 +29,7 @@ contextBridge.exposeInMainWorld('trama', {
     models: (provider) => ipcRenderer.invoke('ai:models', provider),
     generate: (req) => ipcRenderer.invoke('ai:generate', req),
     chat: (req) => ipcRenderer.invoke('ai:chat', req),
+    campos: (tipos) => ipcRenderer.invoke('ai:campos', tipos),
     abort: (id) => ipcRenderer.send('ai:chatAbort', id),
     onDelta: (cb) => {
       const h = (_e, id, d) => cb(id, d);
@@ -120,6 +123,14 @@ contextBridge.exposeInMainWorld('trama', {
     points: (root) => ipcRenderer.invoke('proj:points', root),
     point: (root, nome) => ipcRenderer.invoke('proj:point', root, nome),
     restore: (root, id) => ipcRenderer.invoke('proj:restore', root, id),
+    /** Por dentro: como o sistema funciona e, com um commit, o que mudou desde ele (só leitura). */
+    sistema: (root, antes) => ipcRenderer.invoke('proj:sistema', root, antes),
+    pararSistema: (root) => ipcRenderer.invoke('proj:sistema-parar', root),
+    onSistema: (cb) => { const h = (_e, root, p) => cb(root, p); ipcRenderer.on('proj:sistema-andou', h); return () => ipcRenderer.removeListener('proj:sistema-andou', h); },
+    /** Avisa quando o código do projeto que está na tela muda. Responde false se este computador não deixa acompanhar a pasta. */
+    vigiar: (root) => ipcRenderer.invoke('proj:sistema-vigiar', root),
+    desvigiar: (root) => ipcRenderer.invoke('proj:sistema-desvigiar', root),
+    onMexeu: (cb) => { const h = (_e, root, n) => cb(root, n); ipcRenderer.on('proj:sistema-mexeu', h); return () => ipcRenderer.removeListener('proj:sistema-mexeu', h); },
     onProgress: (cb) => { const h = (_e, root, p) => cb(root, p); ipcRenderer.on('proj:progress', h); return () => ipcRenderer.removeListener('proj:progress', h); },
   },
   agente: {
@@ -294,6 +305,11 @@ contextBridge.exposeInMainWorld('trama', {
       const h = (_e, id, d) => cb(id, d);
       ipcRenderer.on('agents:delta', h);
       return () => ipcRenderer.removeListener('agents:delta', h);
+    },
+    onGasto: (cb) => {
+      const h = (_e, id, uso, segue) => cb(id, uso, !!segue);
+      ipcRenderer.on('agents:gasto', h);
+      return () => ipcRenderer.removeListener('agents:gasto', h);
     },
     mcpList: () => ipcRenderer.invoke('agents:mcpList'),
     mcpSave: (list) => ipcRenderer.invoke('agents:mcpSave', list),

@@ -101,6 +101,15 @@ const CASOS = {
         await p.locator('.fr-cartao', { hasText: 'Tela de login' }).locator('.fr-titulo').click(); const aj = p.locator('.fr-painel textarea'); await aj.fill('Ajuste no painel'); await p.keyboard.press('Escape'); await espera(400); await p.locator('.fr-cartao', { hasText: 'Tela de login' }).locator('.fr-titulo').click(); ok(await aj.inputValue() === 'Ajuste no painel', 'Esc no painel jogou fora o ajuste');
         await fecha();
       })(),
+      // a resposta sobre a conta da pessoa pode chegar depois da das chaves: o pedido espera, e vai uma vez só
+      (async () => {
+        const { p, chamadas, fecha } = await abrir({ onde: 'workspace', montar: lista, cfg: { soConta: true, contaDemora: 700 } }), barra = p.locator('.fr-comando textarea'); await barra.fill('Loja completa com Pix'); await p.locator('.fr-comando').getByRole('button', { name: 'Dividir com a IA' }).click(); await espera(2200);
+        const foi = (await chamadas('agents.run')).filter(([, x]) => /Loja completa com Pix/.test(x)).length; ok(foi === 1 && await barra.inputValue() === '', `com a conta demorando a responder, "Dividir com a IA" mandou o pedido ${foi} vezes`); await fecha();
+      })(),
+      (async () => {
+        const { p, chamadas, fecha } = await abrir({ onde: 'workspace', montar: lista, cfg: { soConta: true, contaDemora: 900 } }); await p.keyboard.press('Control+j'); const sug = p.locator('.chat-sug').first(); await sug.click(); await espera(1900);
+        const idas = (await chamadas('agents.run')).length; ok(idas === 1, `sugestão clicada enquanto a conta responde: mandou ${idas} vezes`); await fecha();
+      })(),
       // sem IA ligada, "Dividir com a IA" não leva o texto embora
       (async () => {
         const { p, fecha } = await abrir({ onde: 'workspace', montar: lista, cfg: { semIA: true } }), barra = p.locator('.fr-comando textarea'); await barra.fill('Loja completa'); await p.locator('.fr-comando').getByRole('button', { name: 'Dividir com a IA' }).click(); await espera(600);
@@ -170,7 +179,7 @@ const CASOS = {
       // com um pedido na tela, arquivo e projeto novos não tiram o botão do lugar
       (async () => {
         const { p, muda, fecha } = await abrir({ onde: 'workspace', montar: (F) => { F.lista = [F.tarefa('a', { titulo: 'Pagamento por Pix', criada: Date.now() - 900000, atividade: 'permissao', antes: 'trabalhando', permissao: F.pedido('p1', 'npm install frete') }), F.tarefa('b', { titulo: 'Tela de login', criada: Date.now() - 800000, ...F.com(F.arqs(2, 'login/')) }), F.tarefa('c', { titulo: 'Relatório', criada: Date.now() - 700000, ...F.com(F.arqs(1, 'rel/')) })]; } });
-        const b = p.getByRole('button', { name: 'Permitir', exact: true }), a = await meio(b);
+        const b = p.getByRole('button', { name: 'Permitir', exact: true }); let a = await meio(b); for (let i = 0; i < 24; i++) { await espera(250); const x = await meio(b), parou = Math.hypot(x[0] - a[0], x[1] - a[1]) < 0.5; a = x; if (parou) break; } // a câmera ainda pode estar chegando
         await muda((F) => { Object.assign(F.lista[1], F.com(F.arqs(6, 'login/'))); F.lista[2].ultimoSinal = Date.now(); }); await espera(1100); let d = await meio(b); ok(Math.hypot(d[0] - a[0], d[1] - a[1]) < 3, `arquivos novos de outra tarefa moveram "Permitir" ${Math.round(Math.hypot(d[0] - a[0], d[1] - a[1]))} px`);
         await muda((F) => { F.lista.push(F.tarefa('z', { titulo: 'Página inicial', root: '/p/site', raiz: '/p/site', projeto: 'site', criada: Date.now() })); }); await espera(1100); d = await meio(b); ok(Math.hypot(d[0] - a[0], d[1] - a[1]) < 3, `um projeto novo moveu "Permitir" ${Math.round(Math.hypot(d[0] - a[0], d[1] - a[1]))} px`);
         await fecha();

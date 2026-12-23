@@ -1,7 +1,7 @@
 import { FundoBotao, useCoresDoEspaco } from '../../components/Fundo';
 import { useConversas } from '../../components/Conversas';
 import { atalho } from '../../data/atalho';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { MiniMap, useReactFlow, useViewportStore } from '@xyflow/react';
@@ -54,10 +54,10 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
         )}
       </div>
       {step ? null : <div className="center seg">
-        <button className={view === 'mapa' ? 'on' : ''} onClick={() => setView('mapa')}><Icon name="grid" />Mapa</button>
-        <button className={view === 'cronograma' ? 'on' : ''} onClick={() => setView('cronograma')}><Icon name="cal" />Cronograma</button>
-        <button className={view === 'trilha' ? 'on' : ''} onClick={() => setView('trilha')}><Icon name="route" />Trilha</button>
-        <button className={view === 'rede' ? 'on' : ''} onClick={() => setView('rede')}><Icon name="rede" />Rede</button>
+        <button className={view === 'mapa' ? 'on' : ''} title="Mapa" aria-label="Mapa" onClick={() => setView('mapa')}><Icon name="grid" />Mapa</button>
+        <button className={view === 'cronograma' ? 'on' : ''} title="Cronograma" aria-label="Cronograma" onClick={() => setView('cronograma')}><Icon name="cal" />Cronograma</button>
+        <button className={view === 'trilha' ? 'on' : ''} title="Trilha" aria-label="Trilha" onClick={() => setView('trilha')}><Icon name="route" />Trilha</button>
+        <button className={view === 'rede' ? 'on' : ''} title="Rede" aria-label="Rede" onClick={() => setView('rede')}><Icon name="rede" />Rede</button>
       </div>}
       <div className="row" style={{ gap: 8 }}>
         <span className="av-stack">
@@ -82,7 +82,7 @@ const MATERIAL_KINDS = new Set(['doc', 'image', 'media', 'link', 'checklist', 'n
 export function StructurePanel({ nodes, edges, selectedId, onPick, onOpen }: {
   nodes: TramaNode[]; edges: TramaEdge[]; selectedId: string | null; onPick: (id: string) => void; onOpen: (id: string) => void;
 }) {
-  const [open, setOpen] = useState(() => window.innerWidth >= 1200);
+  const [open, setOpen] = useState(() => window.innerWidth >= 1600); // 0.40.1 (QA): em tela menor cobria a primeira fase
   const [tab, setTab] = useState<'e' | 'm'>('e');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -163,7 +163,8 @@ export function StructurePanel({ nodes, edges, selectedId, onPick, onOpen }: {
                   const kd = k.data as Record<string, unknown>;
                   const kind = KIND[k.type as keyof typeof KIND];
                   const sel = selectedId === k.id;
-                  const nome = String(kd.title ?? kd.text ?? kd.name ?? kd.label ?? '').trim() || kind.label;
+                  // fase do pipe: o nome da fase (e do pipe), não o tipo do elemento
+                  const nome = (k.type === 'pipe' && kd.fase ? `${kd.fase}${kd.pipe ? ` · ${kd.pipe}` : ''}` : String(kd.title ?? kd.text ?? kd.name ?? kd.label ?? '').trim()) || kind.label;
                   return (
                     <button key={k.id} className="trow" onClick={() => onPick(k.id)} title={nome}
                       style={{ background: sel ? 'var(--accent-bg)' : undefined, color: sel ? 'var(--accent)' : undefined }}>
@@ -227,7 +228,7 @@ export function Inspector({ node, phase, space, flowIn, flowOut, materials, onCl
   const attached = new Set(d.attachments.map((a) => a.ref));
   const free = materials.filter((m) => !attached.has(m.id));
   return (
-    <aside className="float pop cv-float" style={{ right: 12, top: 60, width: 288, maxHeight: 'calc(100vh - 140px)', overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <aside className="float pop cv-float cv-inspetor" style={{ right: 12, top: 60, width: 288, maxHeight: 'calc(100vh - 140px)', overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="tag step mono"><Icon name="step" size={12} />ETAPA {d.n}</span>
         <button className="btn g i" aria-label="Fechar inspetor" onClick={onClose}><Icon name="x" /></button>
@@ -414,8 +415,18 @@ export function Toolbar({ onCriar, criando, tool, setTool, shape, setShape, onUp
     ['Exportar imagem', 'download', onExport, 'Ctrl+Shift+E'],
     ['Atalhos do teclado', 'keyboard', onKeys, '?'],
   ];
+  // Com as formas ou os traços abertos, a barra cresce: o aviso dos novelos e o "Desfazer" sobem junto.
+  const barra = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = barra.current, raiz = document.documentElement;
+    if (!el) return;
+    const medir = () => raiz.style.setProperty('--ferr-topo', `${16 + el.offsetHeight}px`);
+    medir();
+    const o = new ResizeObserver(medir); o.observe(el);
+    return () => { o.disconnect(); raiz.style.removeProperty('--ferr-topo'); };
+  }, []);
   return (
-    <div className="cv-float cv-tools" style={{ bottom: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+    <div ref={barra} className="cv-float cv-tools" style={{ bottom: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
       <AnimatePresence>
         {tool === 'r' && (
           <motion.div className="float row" role="toolbar" aria-label="Formas" style={{ padding: 4, borderRadius: 12, gap: 2 }}

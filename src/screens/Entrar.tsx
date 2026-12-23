@@ -14,6 +14,7 @@ import { checkPin, hashPin, pinSupported } from '../data/account';
 import { desktop, type SsoConfig, type SsoProvedor } from '../platform';
 import { pessoaDaEmpresa } from '../data/sso';
 import { BotaoEmpresa } from '../components/BotaoEmpresa';
+import { useTemAcesso } from '../data/planos';
 
 export default function Entrar() {
   const people = useTrama((s) => s.people);
@@ -30,7 +31,10 @@ export default function Entrar() {
   const [name, setName] = useState(people[ownerId]?.name ?? '');
   const [newPin, setNewPin] = useState('');
   const [busy, setBusy] = useState(false);
-  const [sso, setSso] = useState<SsoConfig | null>(null);
+  const [ssoCru, setSso] = useState<SsoConfig | null>(null);
+  // 0.41: sem o plano trama, só o dono entra. A equipe (PIN de outras pessoas e login da empresa) vem com ele.
+  const equipe = useTemAcesso('equipe');
+  const sso = equipe ? ssoCru : null;
   // Até saber se o login da empresa é exigido, a lista não aparece (nunca abre por engano).
   const [cfgPronta, setCfgPronta] = useState(!desktop?.sso);
   const [soDono, setSoDono] = useState(false);
@@ -58,7 +62,7 @@ export default function Entrar() {
     if (montado.current) setBusy(false);
   };
   const cancelarEmpresa = () => { desktop?.sso?.cancelar().catch(() => {}); };
-  const ids = Object.keys(people).sort((a, b) => (a === ownerId ? -1 : b === ownerId ? 1 : people[a].name.localeCompare(people[b].name)));
+  const ids = Object.keys(people).filter((id) => equipe || id === ownerId).sort((a, b) => (a === ownerId ? -1 : b === ownerId ? 1 : people[a].name.localeCompare(people[b].name)));
 
   const enter = async (id: string) => {
     const p = people[id];

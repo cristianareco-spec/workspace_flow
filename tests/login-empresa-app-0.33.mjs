@@ -7,13 +7,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { licencaDeTeste, ativarPlano } from './util-licenca.mjs';
 const req = createRequire(import.meta.url);
 const { _electron } = req('playwright');
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pasta = process.argv[2];
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-sso-'));
-const app = await _electron.launch({ executablePath: req('electron'), args: [raiz, '--no-sandbox', '--user-data-dir=' + ud], timeout: 40000 });
+// 0.41: o login da empresa é do Pro; o teste ativa uma licença de teste pela tela.
+const lic = licencaDeTeste('Empresa Teste');
+const ir = (pg, rota) => pg.evaluate((r) => { history.pushState({}, '', '#' + r); window.dispatchEvent(new PopStateEvent('popstate')); }, rota);
+const app = await _electron.launch({ executablePath: req('electron'), args: [raiz, '--no-sandbox', '--user-data-dir=' + ud], env: { ...process.env, TRAMA_CHAVE_LICENCA_TESTE: lic.chave }, timeout: 40000 });
 const page = await app.firstWindow();
 await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1600, 950));
 page.on('pageerror', (e) => erros.push('erro na página: ' + e));
@@ -31,6 +35,8 @@ try {
   await page.getByRole('button', { name: /Pular por agora|Continuar/ }).click({ timeout: 2500 }).catch(() => {});
   // 0.37: a boas-vindas da primeira abertura (app novo) fica na frente; Esc pula e deixa a lista de primeiros passos
   await page.waitForSelector('.bv-fundo', { timeout: 2500 }).then(async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.bv-fundo', { state: 'detached', timeout: 5000 }); }).catch(() => {});
+  await page.waitForSelector('.itg-back', { timeout: 3000 }).then(async () => { await page.keyboard.press('Escape'); await page.waitForSelector('.itg-back', { state: 'detached', timeout: 5000 }); }).catch(() => {});
+  await ativarPlano(page, ir, lic.licenca);
   await page.getByRole('link', { name: 'Ajustes' }).first().click(); await page.waitForTimeout(400);
   await page.getByRole('button', { name: 'Login da empresa' }).click(); await page.waitForTimeout(300);
   ok(await page.locator('.sso-prov img').count() === 3, 'faltam os logos dos provedores');

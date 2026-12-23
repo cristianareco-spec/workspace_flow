@@ -54,12 +54,14 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .nv-av .nv-corpo { animation: nv-respira 3.6s ease-in-out var(--nv-fase, 0s) infinite; }
-  .nv-av:not(.h-triste) .nv-olhos { animation: nv-pisca 5.2s var(--nv-fase, 0s) infinite; }
+  .nv-av.h-dormindo .nv-corpo { animation-name: nv-dorme; animation-duration: 5.4s; }
+  .nv-av:not(.h-triste, .h-dormindo) .nv-olhos { animation: nv-pisca 5.2s var(--nv-fase, 0s) infinite; }
   .nv-av.h-trabalhando .nv-mao { animation: nv-mexe .9s ease-in-out var(--nv-fase, 0s) infinite alternate; }
   .nv-av.h-trabalhando .nv-mao.d { animation-direction: alternate-reverse; }
   .nv-av.h-feliz .nv-corpo { animation: nv-oba .9s cubic-bezier(.3, 1.4, .5, 1) 1, nv-respira 3.6s ease-in-out 1s infinite; }
 }
 @keyframes nv-respira { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.012, .986); } }
+@keyframes nv-dorme { 0%, 100% { transform: scale(1, .985); } 50% { transform: scale(1.022, .962); } }
 @keyframes nv-pisca { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.08); } }
 @keyframes nv-mexe { from { transform: translateY(-1.4px); } to { transform: translateY(1.4px); } }
 @keyframes nv-oba { 0% { transform: translateY(0) scale(1.04, .95); } 35% { transform: translateY(-8px) scale(.97, 1.04); } 70% { transform: translateY(0) scale(1.04, .95); } 100% { transform: none; } }
@@ -130,7 +132,7 @@
 .nv-trab-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .nv-trab-txt b { font-size: 13px; font-weight: 500; }
 .nv-trab-txt small { font-size: 11.5px; }
-.nv-st { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; background: var(--surface-2); color: var(--text-2); white-space: nowrap; width: max-content; }
+.nv-st { display: inline-flex; align-items: center; height: auto; line-height: 1.35; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; background: var(--surface-2); color: var(--text-2); white-space: nowrap; width: max-content; }
 .nv-st.st-rodando { background: var(--c-azul-bg); color: var(--c-azul-fg); }
 .nv-st.st-esperando { background: var(--warn-bg); color: var(--warn); }
 .nv-st.st-revisao { background: var(--c-roxo-bg); color: var(--c-roxo-fg); }
@@ -178,6 +180,7 @@ label.nv-campo > .rot { margin-bottom: 4px; }
 /* Card do novelo no quadro */
 .nv-el { width: 100%; height: 100%; display: flex; flex-direction: column; border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--e2), 0 0 0 1px var(--border); font-family: var(--font); color: var(--text); overflow: hidden; text-align: left; }
 .nv-el.sel { box-shadow: var(--e2), 0 0 0 2px var(--accent); }
+.nv-el-casa { position: relative; flex: none; display: block; width: 58px; height: 58px; }
 .nv-el-hd { display: flex; align-items: center; gap: 12px; padding: 12px 16px 8px; }
 .nv-el-nome { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .nv-el-nome b { font-size: 15px; }
@@ -204,13 +207,16 @@ label.nv-campo > .rot { margin-bottom: 4px; }
 .nv-passos li.p-erro svg, .nv-passos li.p-negado svg, .nv-passos li.p-recusado svg { color: var(--crit); }
 .nv-passos li.p-perguntou svg { color: var(--warn); }
 .nv-passos li.p-agora { color: var(--text); }
+.nv-passos li > span { flex: 1; min-width: 0; overflow-wrap: break-word; }
 .nv-pontos { display: inline-flex; gap: 3px; margin-top: 6px; flex: none; }
 .nv-pontos b { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
 @media (prefers-reduced-motion: no-preference) { .nv-pontos b { animation: nv-ponto 1s infinite; } .nv-pontos b:nth-child(2) { animation-delay: .15s; } .nv-pontos b:nth-child(3) { animation-delay: .3s; } }
 @keyframes nv-ponto { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
-.nv-pergunta { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: var(--r-ctl); background: var(--warn-bg); }
+/* A pergunta gruda embaixo: com muitos passos antes dela, os botões continuam à vista. */
+.nv-pergunta { position: sticky; bottom: 0; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: var(--r-ctl); background: linear-gradient(var(--warn-bg), var(--warn-bg)), var(--surface); }
 .nv-pergunta b { font-size: 12.5px; line-height: 1.45; }
-.nv-pergunta small { font-size: 12px; color: var(--text-2); word-break: break-word; }
+/* Seis linhas e meia: a metade que aparece diz que há mais para rolar. */
+.nv-pergunta small { max-height: 110px; overflow: auto; line-height: 17px; font-size: 12px; color: var(--text-2); word-break: break-word; white-space: pre-wrap; }
 .nv-pergunta-bt { gap: 8px; justify-content: flex-end; }
 .nv-relatorio { font-size: 12.5px; line-height: 1.5; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--surface-2); white-space: pre-wrap; max-height: 180px; overflow: auto; }
 .nv-resumo { margin: 0; font-size: 11.5px; }
@@ -221,11 +227,6 @@ label.nv-campo > .rot { margin-bottom: 4px; }
 .nv-el-vazio { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; padding: 20px; }
 .nv-el-vazio b { font-size: 14px; text-align: center; margin-bottom: 4px; }
 .nv-escolher { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: var(--r-ctl); border: 0; background: var(--surface-2); color: var(--text); font: 500 13px var(--font); cursor: pointer; }
-
-/* Barra de revisão no quadro */
-.nv-barra { position: absolute; right: 16px; top: 16px; z-index: 30; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-.nv-barra-it { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 14px; background: var(--surface); box-shadow: 0 8px 24px rgb(var(--ink-rgb) / .16), 0 0 0 1px var(--border); font-size: 12.5px; }
-.nv-barra-it > span { max-width: 300px; }
 
 @media (max-width: 860px) { .nv-jan-corpo { grid-template-columns: 1fr; } }
 
@@ -311,7 +312,6 @@ canvas.nv-pelucia { display: block; flex: none; }
 .nv-campo.nv-linha { flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); } .nv-campo.nv-linha > .rot { margin: 0; }
 .nv-motor-sel { display: flex; align-items: center; gap: 6px; }
 .nv-motor-sel select { border: 0; background: transparent; color: var(--text); font: 600 13px var(--font); cursor: pointer; }
-.nv-criar { align-self: center; padding-inline: 28px; }
 .nv-rapido-mais { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .nv-rapido-mais .nv-sug { display: flex; align-items: center; gap: 6px; }
 .nv-modelos-fila { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
@@ -366,3 +366,22 @@ canvas.nv-pelucia { display: block; flex: none; }
 .protecao-tec { font-size: 12px; color: var(--text-3); }
 .protecao-tec summary { cursor: pointer; text-align: center; }
 .protecao-tec code { display: block; margin-top: 6px; }
+
+/* 0.40.1: equipe vazia. Três passos numa faixa só, numerados; os modelos ocupam a largura toda. */
+.nv-comece { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--e1), 0 0 0 1px var(--border); overflow: hidden; }
+.nv-comece li { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; }
+.nv-comece li + li { border-left: 1px solid var(--border); }
+.nv-comece i { flex: none; width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; font: 700 12.5px var(--font); font-style: normal; background: var(--accent-bg); color: var(--accent); }
+.nv-comece span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.nv-comece b { font-size: 13.5px; }
+.nv-comece small { font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+@media (max-width: 860px) { .nv-comece { grid-template-columns: 1fr; } .nv-comece li + li { border-left: 0; border-top: 1px solid var(--border); } }
+.nv-pg > .nv-oficios { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.nv-pg > .nv-oficios .nv-oficio { padding: 22px 18px 18px; }
+/* Faixa das IAs: uma linha de texto por cartão, o detalhe vai no título (passar o mouse). */
+.nv-motor-txt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nv-comece, .nv-motores { flex: none; }
+.nv-motores { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+/* 0.40.1 (QA): o relatório no card do novelo usa a largura toda (quebrava uma palavra por linha) */
+.nv-relatorio { align-self: stretch; width: 100%; min-width: 0; box-sizing: border-box; overflow-wrap: break-word; word-break: normal; }
+.nv-entrar { margin-top: 8px; }

@@ -268,6 +268,56 @@ Próximas fases da Frota:
 - [ ] Fase 4, o nosso a mais: aprovar vendo a tela antes e depois.
 - [ ] Depois: acompanhar pelo celular e rodar na nuvem.
 
+## 0.41 — Planos com o guarda, pelúcia nova e mutirão (em preparo)
+
+Feito:
+- Kit de planos aplicado nos lugares do mapa, com a cobrança desligada (`docs/PLANOS.md`).
+- Travas só na criação; o que já existe continua abrindo, editando e exportando. A IA também respeita o plano.
+- Licença assinada conferida offline (`scripts/licenca.mjs`), do plano trama ou do tramapify. dev.
+- A pelúcia do guarda em todos os novelos (`src/three/pelo.ts`), com objeto, jeito e humor por ofício, e o desenho simples refeito.
+- Sem placa de vídeo, o 3D sai de cena sozinho em vez de travar.
+- Janela estreita: em Espaços nada fica cortado (filtros, botões e atividade); no quadro, o minimapa sobe para cima da barra. "Criar novelo" fica sempre à vista.
+- Ícone novo do app ("t." no coral), gerado por `scripts/icone.mjs`.
+- Orquestração de agentes (`docs/PLANO-ORQUESTRACAO.md`): motor e telas prontos (mutirão, receitas e rituais), com um fio por ajudante e a malha da entrega.
+- Avisos de aprovação numa faixa fina, embaixo e no meio da tela, longe do botão de fechar. Dizem tudo o que vai ser gravado antes do seu "Permitir", e não tapam o campo em que você escreve para a IA.
+- O campo da conversa com a IA cresce com o texto (antes só a última linha aparecia).
+- Novelos andando pelo sistema: saem do card, rolam até o que estão lendo ou mudando de verdade, correm até o aviso quando precisam de você e voltam. Substitui o cursor de novelo da 0.37.
+- O painel da etapa continua aberto, com o que você digitava, quando um novelo muda outro elemento do quadro (antes fechava e perdia o texto).
+
+Modo dev, por dentro de um projeto (decidido pelo dono em 23/12: uma tela só, a da Frota):
+- "Ver por dentro" do projeto tem quatro jeitos de ver: Pastas (quem usa quem, com os agentes em cima do que mexem), Mapa (qual tela chama qual API e em que dado ela mexe), Dados (quem lê e quem grava) e O que mudou. O da tarefa mostra cada passo do agente. **Não criar outra tela "Por dentro".**
+- Cada ligação traz o arquivo e a linha. Dá para trocar entre o código do projeto e a cópia de cada agente, buscar, percorrer passo a passo e pedir uma mudança ali.
+- O mapa se refaz sozinho quando o código muda, com o de antes na tela até o novo chegar, e só com alguém olhando. No modo leve, só avisa.
+- O leitor só lê: nunca roda o projeto nem abre o `.env`. Da cópia de um agente a tela só conhece o nome (`frota:<id>`), nunca o caminho.
+- O cartão "O que mudou" da tarefa conta o que mudou no funcionamento, antes de juntar.
+- Uma API que sai, ou muda de endereço, com uma tela ainda chamando é o primeiro aviso: "Checkout ainda chama POST /api/pedidos, que não achei mais.", com a linha da chamada. O trama nunca diz que a tela parou de chamar quando quem saiu foi a API. Vale também para um link que ficou sem tela, um canal do Electron, uma tarefa com hora marcada e uma tabela que ficou sem definição.
+- Provado no app de verdade, com um agente de mentira, num projeto comum e numa pasta de dentro de um repositório maior: do arquivo salvo ao mapa novo, de 1,5 a 2,5 segundos. Provado também num Windows de verdade, sem agente: 1,6 segundo.
+
+No modo leve, o quadro voltou a andar junto com o mouse. Desde a 0.40 ele ficava 80 ms atrás.
+
+Falta medir:
+- Os agentes da Frota trabalhando num Windows de verdade (o mapa e o aviso do disco já rodam lá, em "Testes no Windows", no GitHub).
+- Um mutirão com IA de verdade (os testes usam IA simulada) e a memória no Windows com 2 e 3 novelos pela assinatura.
+- O gasto real de um trabalho de novelo, em tokens, com a assinatura ou a chave do dono (aqui a medida foi em letras).
+- A tela Novelos com 12 personagens num computador com placa de vídeo (aqui só há desenho por software).
+
+Falta (decisões do dono):
+- Ligar a cobrança, mostrar ou não o plano grátis e escolher o meio de pagamento.
+- Criar as chaves da licença no computador de quem vende e gravar a chave pública no app.
+- Login e Rede da empresa: com ou sem trava.
+- Servidor da empresa (sincronização da equipe).
+
+## 0.40.1 — Arrumação do beta (em preparo)
+
+Feito:
+- Barra do quadro sem nada sobreposto; comentários abaixo dos botões da janela.
+- "resta 0% · já renovou" corrigido.
+- Novelos e Pessoas e equipe reorganizados.
+- Correções do teste no Windows: login do Claude conferido de verdade, Codex pelo `cmd` em UTF-8, nada cobrindo a barra do quadro, janelas de boas-vindas uma de cada vez.
+- Card do agente: texto na largura toda, chip inteiro e botão "Entrar de novo" quando a sessão vence.
+
+Falta testar no Windows: agentes de verdade (Claude e Codex), aprovar e desfazer.
+
 ## 0.40 — Leve (publicada)
 
 Feito:

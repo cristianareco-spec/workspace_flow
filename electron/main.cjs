@@ -12,6 +12,7 @@ const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const ai = require('./ai.cjs');
 const { chatTurn, explainPage } = require('./chat.cjs');
+const { verCampos } = require('./tools-novelo.cjs');
 
 /* ---------- Blindagem ----------
  * No app instalado, o trama não abre em modo de inspeção: sem depurador no processo principal e sem porta de
@@ -135,6 +136,9 @@ ipcMain.on('state:save', (_e, json) => {
   timer = setTimeout(flush, 300);
 });
 // 0.40: ao fechar a janela, a página grava o que estava esperando e só segue depois de gravado.
+// 0.41: licença do Pro. Só rodando do código (testes e desenvolvimento) o app aceita uma chave pública de teste;
+// o app instalado ignora a variável e usa só a chave gravada no app.
+ipcMain.on('licenca:chaveTeste', (e) => { e.returnValue = app.isPackaged ? '' : String(process.env.TRAMA_CHAVE_LICENCA_TESTE || ''); });
 ipcMain.on('state:saveNow', (e, json) => {
   try { if (!restoring && typeof json === 'string') { clearTimeout(timer); pending = json; flush(); } } catch { /* disco cheio: o último arquivo continua */ }
   e.returnValue = true;
@@ -220,6 +224,8 @@ ipcMain.handle('ai:chat', async (e, req) => {
     return await chatTurn({ ...req, key, signal: ctrl.signal, onText: (d) => { if (!e.sender.isDestroyed()) e.sender.send('ai:chatDelta', req.id, d); } });
   } finally { chats.delete(req.id); }
 });
+// Ficha dos campos de um tipo de elemento, para o novelo que pediu (0.41). Só texto que já vem no app.
+ipcMain.handle('ai:campos', (_e, tipos) => verCampos(tipos));
 ipcMain.on('ai:chatAbort', (_e, id) => chats.get(id)?.abort());
 
 /* ---------- Pastas, backup e informações ---------- */
@@ -398,7 +404,7 @@ const pastas = projeto.setup({ getMain: () => mainWin, userData: DATA, remoto: (
 const trocando = (agente) => !!preparo?.trocando(agente);
 const terminal = require('./terminal.cjs').setup({ getMain: () => mainWin, DATA, copia: (id) => frota.pasta(id), mexeu: (id) => frota.tocou(id), trocando });
 // Frota: vários agentes ao mesmo tempo, cada um na sua cópia do projeto (0.41).
-frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, ensure: pastas.ensure, trocando });
+frota = require('./frota.cjs').setup({ getMain: () => mainWin, DATA, terminal, ensure: pastas.ensure, soltar: pastas.soltar, trocando });
 // Primeira abertura: prepara os agentes deste computador, traz o primeiro projeto e mantém os agentes em dia (0.41).
 let conversas = null;
 preparo = require('./preparo.cjs').setup({ getMain: () => mainWin, DATA, terminal, frota, conversas: { usando: (id) => conversas?.usando(id) ?? 0 } });

@@ -5,6 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PageHeader, Shell } from '../components/Shell';
 import { Rotulo, Titulo } from '../components/Titulo';
@@ -17,12 +18,17 @@ import { useTrama } from '../data/store';
 import { ficha, guiaDe, MARCA_BOT, oficio, OFICIOS, resumir, TODO_TRAMA, type Novelo, type OficioId } from '../data/novelos';
 import { aprovar, avisoDesfazer, desfazerTrabalho, responder } from '../ai/novelos';
 import { PilhaAprovacoes, pendentes } from '../components/agentes/Aprovacoes';
+import { enderecoDoNo, irAoTrabalho, porMutirao } from '../components/tear/lugar';
+import { podeReceber } from '../data/mutirao';
+import { familia, raizDe } from '../data/painelNovelos';
 import '../styles/agentes-painel.css';
 import { fazerRonda } from '../ai/plantao';
 import { NOME_ACHADO } from '../data/plantao';
 import { nomeDoModelo } from '../data/modelosIA';
 import type { TramaNode } from '../data/types';
 
+/** No lugar do id de um novelo: a turma inteira, num card de mutirão. */
+const TURMA = 'turma';
 const uid = () => 'nv-' + Math.random().toString(36).slice(2, 9);
 const STATUS: Record<string, string> = { rodando: 'Trabalhando', esperando: 'Esperando você', revisao: 'Para revisar', aprovado: 'Aprovado', desfeito: 'Desfeito', concluido: 'Concluído', falhou: 'Não deu certo', parado: 'Parado' };
 
@@ -52,13 +58,40 @@ export default function Novelos() {
   const navigate = useNavigate();
   const reduce = useReducedMotion();
   // as rondas do plantão têm lugar próprio, no cartão do Plantonista
-  const recentes = useMemo(() => trabalhos.filter((t) => !t.plantao).slice(0, 12), [trabalhos]);
+  const recentes = useMemo(() => {
+    // O mutirão aparece uma vez, com o que a turma toda fez; as tarefas dele ficam no card.
+    const tarefas = new Set(trabalhos.filter((t) => t.mutirao).flatMap((t) => familia(trabalhos, t.id).slice(1).map((x) => x.id)));
+    return trabalhos.filter((t) => !t.plantao && !tarefas.has(t.id)).slice(0, 12);
+  }, [trabalhos]);
+  const temTurma = novelos.some(podeReceber);
 
   const novo = (modelo?: OficioId) => setEdit({ id: uid(), modelo });
+  const vazia = novelos.length === 0 && recentes.length === 0;
+  const galeria = (
+        <div className="nv-oficios">
+          <motion.article className="nv-oficio nv-zero" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <NoveloAvatar a={oficio('proprio')!.avatar} tam={88} humor="feliz" titulo={`${MARCA_BOT.Um} do zero`} />
+            <b>Do zero</b>
+            <p>Escolha a aparência, a função e cada poder. O guia mostra o que ele pode fazer no seu workspace.</p>
+            <button className="btn p s" onClick={() => novo()}>Criar do zero</button>
+          </motion.article>
+          {OFICIOS.filter((o) => o.id !== 'proprio' && o.pronto).map((o, i) => (
+            <motion.article key={o.id} className={`nv-oficio${o.pronto ? '' : ' breve'}`} initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>
+              <NoveloAvatar a={o.avatar} tam={88} humor={o.pronto ? 'parado' : 'esperando'} titulo={`${MARCA_BOT.Um} ${o.nome}`} />
+              <b>{MARCA_BOT.Um} {o.nome}</b>
+              <p>{o.faz}</p>
+              {o.pronto ? <button className="btn s" onClick={() => novo(o.id)} aria-label={`Usar o modelo ${o.nome}`}>Usar modelo</button> : <span className="tag mono">EM BREVE</span>}
+            </motion.article>
+          ))}
+        </div>
+  );
 
   return (
     <Shell>
-      <PageHeader title={MARCA_BOT.Uns} icon="spark" actions={<button className="btn p" onClick={() => novo()}><Icon name="plus" size={14} />Criar {MARCA_BOT.um}</button>} />
+      <PageHeader title={MARCA_BOT.Uns} icon="spark" actions={<>
+        {temTurma && <button className="btn" onClick={() => setLevar(TURMA)} title="Vários novelos no mesmo pedido, com um plano que você aprova antes"><Icon name="users" size={14} />Chamar a turma</button>}
+        <button className="btn p" onClick={() => novo()}><Icon name="plus" size={14} />Criar {MARCA_BOT.um}</button>
+      </>} />
       <div className="nv-pg">
         <p className="nv-intro">Bichinhos de IA que você cria do zero e que trabalham no trama com a sua assinatura do Claude, do Codex ou do Gemini. Tudo o que um {MARCA_BOT.um} muda aparece tracejado no quadro, e você aprova ou desfaz o trabalho inteiro.</p>
         <FaixaMotores />
@@ -66,23 +99,24 @@ export default function Novelos() {
         {/* Só o que é de verdade: pedidos que esperam você. O acompanhamento de cada trabalho fica no card do novelo, no quadro. */}
         {pendentes(trabalhos).length > 0 && <section className="nv-sec-pend">
           <PilhaAprovacoes trabalhos={trabalhos} novelos={novelos} acoes={{
-            responder: (id, sim) => responder(id, sim),
+            responder: (id, sim, em) => responder(id, sim, false, em),
             aprovar: (id) => { aprovar(id); notify('Trabalho aprovado.'); },
             desfazer: (id) => { const x = desfazerTrabalho(id); notify(avisoDesfazer(x)); },
-            abrir: (id) => { const t = trabalhos.find((x) => x.id === id); if (t) navigate(`/espacos/${t.espaco}`); },
+            abrir: (id) => { const raiz = raizDe(trabalhos, id); if (raiz) navigate(irAoTrabalho(raiz)); },
           }} />
         </section>}
 
-        <div className="nv-cols">
-        <div className="nv-principal">
-        {novelos.length === 0 && <div className="nv-vazio-eq">
-          <b>Sua equipe ainda está vazia</b>
-          <ol>
-            <li><Icon name="plus" size={16} /><span><b>Crie um {MARCA_BOT.um}</b><small className="t3">Do zero ou a partir de um modelo, ao lado.</small></span></li>
-            <li><Icon name="grid" size={16} /><span><b>Chame num espaço</b><small className="t3">Ele vira um card no quadro, onde você faz o pedido.</small></span></li>
-            <li><Icon name="history" size={16} /><span><b>Acompanhe no próprio card</b><small className="t3">Linha do tempo, navegador, equipe e tempo aparecem em abas quando o trabalho tiver o que mostrar.</small></span></li>
+        {vazia ? <>
+          {/* Equipe vazia: os três passos numa faixa e os modelos na largura toda (sem coluna sobrando). */}
+          <ol className="nv-comece" aria-label="Como funciona">
+            <li><i>1</i><span><b>Crie um {MARCA_BOT.um}</b><small>Do zero ou a partir de um modelo.</small></span></li>
+            <li><i>2</i><span><b>Chame num espaço</b><small>Ele vira um card no quadro, onde você faz o pedido.</small></span></li>
+            <li><i>3</i><span><b>Acompanhe no card</b><small>O que ele muda aparece tracejado. Você aprova ou desfaz.</small></span></li>
           </ol>
-        </div>}
+          <Titulo n={2} tom="ia" icone="plus">Comece por um {MARCA_BOT.um}</Titulo>
+          {galeria}
+        </> : <div className="nv-cols">
+        <div className="nv-principal">
         {novelos.length > 0 && <>
           <Titulo n={2} tom="voce" icone="users">Sua equipe</Titulo>
           <div className="nv-equipe">
@@ -151,15 +185,16 @@ export default function Novelos() {
           <div className="card nv-trabs">
             {recentes.map((t) => {
               const n = novelos.find((x) => x.id === t.novelo);
-              const r = resumir(t.reg);
-              const sp = spaces.find((s) => s.id === t.espaco);
+              const fez = t.mutirao ? familia(trabalhos, t.id).map((x) => resumir(x.reg)) : [resumir(t.reg)], soma = (k: 'criados' | 'mudados' | 'apagados') => fez.reduce((s, x) => s + x[k], 0);
+              const r = { criados: soma('criados'), mudados: soma('mudados'), apagados: soma('apagados') };
+              const sp = spaces.find((s) => s.id === t.espaco), outros = (t.mutirao?.participantes ?? []).filter((x) => x !== t.novelo).length;
               const podeDesfazer = !t.pai && !t.fiscal && (t.status === 'revisao' || t.status === 'aprovado') && r.criados + r.mudados + r.apagados > 0;
               return (
                 <div key={t.id} className="nv-trab">
                   {n ? <NoveloAvatar a={n.avatar} tam={30} /> : <span style={{ width: 30 }} />}
-                  <span className="nv-trab-txt"><b className="ell">{t.pedido}</b><small className="t3">{n?.nome ?? 'Dispensado'} · {sp?.name ?? 'espaço removido'} · {r.criados} criados, {r.mudados} mudados, {r.apagados} apagados</small></span>
+                  <span className="nv-trab-txt"><b className="ell">{t.pedido}</b><small className="t3">{n?.nome ?? 'Dispensado'}{outros ? ` e mais ${outros}` : ''} · {sp?.name ?? 'espaço removido'} · {r.criados} criados, {r.mudados} mudados, {r.apagados} apagados</small></span>
                   <span className={`nv-st st-${t.status}`}>{STATUS[t.status]}</span>
-                  {sp && <button className="btn s ghost" onClick={() => navigate(`/espacos/${sp.id}`)}>Abrir</button>}
+                  {sp && <button className="btn s ghost" onClick={() => navigate(irAoTrabalho(raizDe(trabalhos, t.id) ?? t))}>Abrir</button>}
                   {podeDesfazer && <button className="btn s" onClick={() => { const x = desfazerTrabalho(t.id); notify(avisoDesfazer(x)); }}><Icon name="undo" size={13} />Desfazer</button>}
                 </div>
               );
@@ -169,42 +204,27 @@ export default function Novelos() {
         </div>
         <aside className="nv-lado">
         <Titulo n={2} tom="ia" icone="plus">Criar</Titulo>
-        <div className="nv-oficios">
-          <motion.article className="nv-oficio nv-zero" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-            <NoveloAvatar a={oficio('proprio')!.avatar} tam={88} humor="feliz" titulo={`${MARCA_BOT.Um} do zero`} />
-            <b>Do zero</b>
-            <p>Escolha a aparência, a função e cada poder. O guia mostra o que ele pode fazer no seu workspace.</p>
-            <button className="btn p s" onClick={() => novo()}>Criar do zero</button>
-          </motion.article>
-          {OFICIOS.filter((o) => o.id !== 'proprio' && o.pronto).map((o, i) => (
-            <motion.article key={o.id} className={`nv-oficio${o.pronto ? '' : ' breve'}`} initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>
-              <NoveloAvatar a={o.avatar} tam={88} humor={o.pronto ? 'parado' : 'esperando'} titulo={`${MARCA_BOT.Um} ${o.nome}`} />
-              <b>{MARCA_BOT.Um} {o.nome}</b>
-              <p>{o.faz}</p>
-              {o.pronto ? <button className="btn s" onClick={() => novo(o.id)} aria-label={`Usar o modelo ${o.nome}`}>Usar modelo</button> : <span className="tag mono">EM BREVE</span>}
-            </motion.article>
-          ))}
-        </div>
-
+        {galeria}
         </aside>
-        </div>
+        </div>}
       </div>
 
-      <AnimatePresence>
+      {/* no body: a janela escurece também o menu lateral (dentro da tela, o fundo parava no conteúdo) */}
+      {createPortal(<AnimatePresence>
         {edit && <CriarNovelo key={edit.id} inicial={edit} onClose={() => setEdit(null)} onSave={(n) => { const novoMesmo = !novelos.some((x) => x.id === n.id); salvar(n); setEdit(null); notify(novoMesmo ? `${n.nome} nasceu e está na equipe.` : `${n.nome} foi atualizado.`); }} />}
         {levar && (
           <motion.div className="nv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setLevar(null)}>
             <motion.div className="nv-jan pequena" role="dialog" aria-modal="true" aria-label="Escolher o espaço" initial={{ scale: 0.96 }} animate={{ scale: 1 }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') setLevar(null); }}>
-              <Titulo icone="grid">Em qual espaço?</Titulo>
+              <Titulo icone="grid">{levar === TURMA ? 'Onde a turma vai trabalhar?' : 'Em qual espaço?'}</Titulo>
               <div className="nv-lista-esp">
-                {spaces.filter((s) => !(s as { arquivado?: boolean }).arquivado).map((s) => <button key={s.id} className="nv-esp" onClick={() => { porNoQuadro(s.id, levar); setLevar(null); navigate(`/espacos/${s.id}`); }}>{s.name}</button>)}
+                {spaces.filter((s) => !(s as { arquivado?: boolean }).arquivado).map((s) => <button key={s.id} className="nv-esp" onClick={() => { const ir = levar === TURMA ? porMutirao(s.id) : enderecoDoNo(s.id, porNoQuadro(s.id, levar)); setLevar(null); navigate(ir); }}>{s.name}</button>)}
                 {!spaces.length && <p className="t3">Crie um espaço primeiro.</p>}
               </div>
               <div className="nv-jan-pe"><button className="btn s" onClick={() => setLevar(null)}>Cancelar</button></div>
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>, document.body)}
     </Shell>
   );
 }
