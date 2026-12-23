@@ -4,7 +4,7 @@
 // Uso: node tests/por-dentro-regras-0.43.mjs
 import { createRequire } from 'node:module';
 import * as P from '../src/data/porDentro.ts';
-const { analisar, comparar } = createRequire(import.meta.url)('../electron/sistema.cjs');
+const exige = createRequire(import.meta.url), { analisar, comparar } = exige('../electron/sistema.cjs');
 let n = 0; const erros = [];
 const certo = (c, nome, veio) => { n++; if (!c) erros.push(`FALHOU: ${nome}${veio === undefined ? '' : `\n   veio: ${JSON.stringify(veio)}`}`); };
 const igual = (a, b, nome) => certo(JSON.stringify(a) === JSON.stringify(b), nome, a);
@@ -27,6 +27,10 @@ const s = le(LOJA), ix = P.indice(s), id = (x) => `tela:${x}`;
 const m = P.mapa(ix);
 igual(m.colunas.map((c) => c.filter((l) => l.k === 'titulo').map((l) => `${l.nome} ${l.n}`)), [['Telas 3'], ['APIs 3'], ['Tabelas 4', 'Serviços de fora 1']], 'três colunas, com o que tem em cada uma');
 igual(m.colunas[0].filter((l) => l.k === 'peca').map((l) => l.nome), ['Início', 'Clientes', 'Pedidos'], 'telas: a inicial primeiro, depois pelo endereço');
+{ // O que fica em volta das telas (menu, topo) aparece na coluna, mas não é uma tela: a coluna conta o mesmo que a frase ao lado.
+  const ex = P.indice(exige('../src/data/porDentroExemplo.json').projeto.sistema), t = P.mapa(ex).colunas[0], telas = t.find((l) => l.nome === 'Telas').n;
+  certo(t.some((l) => l.peca?.tipo === 'moldura') && P.resumo(ex).contagem.startsWith(`${telas} telas,`), 'a coluna Telas e a frase contam igual', [telas, P.resumo(ex).contagem]);
+}
 igual(m.colunas[1][1].nome.startsWith('/api/pedidos'), true, 'API ligada a tela vem antes da solta');
 certo(m.tracos.some((t) => t.de === id('/clientes') && t.para === 'tabela:clientes' && t.grava && !t.le), 'tela que fala direto com a tabela tem fio direto');
 certo(!m.tracos.some((t) => t.fios.some((f) => f.tipo === 'abre' || f.tipo === 'aponta')), 'navegação e chave estrangeira não viram fio do mapa');

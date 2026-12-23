@@ -69,8 +69,10 @@ ok(await some('.ag-chama') && await some('.ag-ilha'), 'com o card à vista, o av
 /* ---------- 2. Algo cobre o card ---------- */
 await p.getByRole('button', { name: 'Cronograma' }).click();
 ok(await tem('.ag-chama', '1 de 2'), 'outra vista por cima do quadro: o aviso volta');
-await p.waitForTimeout(700); await abre(); await botao('Ver no quadro').click();
+await p.evaluate(() => window.addEventListener('trama:recolher', () => { window.chegou = true; }));
+await p.waitForTimeout(700); await abre(); await p.evaluate(() => { window.chegou = false; }); await botao('Ver no quadro').click();
 ok(await some('.ag-chama') && await tem('.te-pe', '1 de 2'), '"Ver no quadro" tira a outra vista da frente');
+await p.waitForFunction(() => window.chegou, null, { timeout: 8000 }); // a ida tira tudo da frente um instante depois do clique: o 3D aberto antes disso seria fechado por ela
 await p.evaluate(() => window.dispatchEvent(new CustomEvent('trama:view3d')));
 ok(await tem('.v3d', '') && await tem('.ag-chama', '1 de 2'), 'o 3D em tela cheia por cima: o aviso volta');
 await p.keyboard.press('Escape'); if (await p.locator('.v3d').count()) await p.locator('.v3d').getByRole('button', { name: /Fechar|Voltar/ }).first().click();

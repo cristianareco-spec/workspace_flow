@@ -141,7 +141,8 @@ export function mapa(ix: Indice, { abertos = new Set<string>(), so, foco }: { ab
     for (const [tipos, titulo] of SECOES[c]) {
       const ps = ix.s.pecas.filter((p) => tipos.includes(p.tipo) && visivel(p) && (p.tipo !== 'moldura' || so || (ix.sai.get(p.id)?.length ?? 0) > 0));
       if (!ps.length) continue;
-      col.push({ id: `titulo:${titulo}`, k: 'titulo', nome: titulo, n: ps.length, ids: [] });
+      // O que fica em volta das telas aparece na coluna, mas não é uma tela.
+      col.push({ id: `titulo:${titulo}`, k: 'titulo', nome: titulo, n: ps.filter((p) => p.tipo !== 'moldura').length, ids: [] });
       const poePeca = (p: Peca, dentro?: boolean) => { onde.set(p.id, p.id); altura.set(p.id, col.length); const n = nota(p); col.push({ id: p.id, k: 'peca', nome: rotulo(p).nome, peca: p, ids: [p.id], dentro, ...(n ? { nota: n } : {}) }); if (p.id === alvo?.id) for (const m of momentos) { for (const x of m.passos) doMomento.set(x.fio, [...(doMomento.get(x.fio) ?? []), col.length]); col.push({ id: `cena:${m.id}`, k: 'cena', nome: dizGatilho(m.gatilho), ids: [p.id], dentro: true }); } };
       if (c === 0) { [...ps].sort((a, b) => Number(b.rota === '/') - Number(a.rota === '/') || (a.rota ?? a.nome).localeCompare(b.rota ?? b.nome)).forEach((p) => poePeca(p)); continue; }
       if (ps.length <= CABEM || c === 2) { const y = new Map(ps.map((p) => [p.id, miudo(p.id) ? 1e8 : peso(p.id, 0)])); [...ps].sort((a, b) => y.get(a.id)! - y.get(b.id)! || a.nome.localeCompare(b.nome)).forEach((p) => poePeca(p)); continue; }

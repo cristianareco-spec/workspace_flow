@@ -687,7 +687,7 @@ Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub
 - **Mutirão: vários novelos num trabalho só** (`docs/PLANO-ORQUESTRACAO.md`):
   - Como usar: no quadro, botão **Criar** (ou a tecla `/`, ou botão direito no vazio), **Novelos**, **Mutirão**. Diga o que quer pronto, toque em quem ajuda e aprove o plano. Também dá para pedir no chat: "chame um mutirão para…".
   - O card mostra um fio por ajudante, um ponto por tarefa e a malha da entrega crescendo. O que eles criam aparece tracejado no quadro até você aprovar ou desfazer.
-  - **Avisos de aprovação** numa faixa fina, embaixo e no meio da tela (`src/components/agentes/IlhaNovelo.tsx`). Eles não repetem o que o card já mostra (`aVista.ts`).
+  - **Avisos de aprovação** numa faixa fina, embaixo e no meio da tela (`src/components/agentes/IlhaNovelo.tsx`). Eles não repetem o que o card, ou a lista da tela Novelos, já mostra (`aVista.ts`), nem por um instante: o card conta que está mostrando no mesmo desenho em que mostra (`tests/aviso-nao-pisca-0.43.mjs`).
   - **Novelos andando** (`src/components/passeio/`): quem trabalha sai do card, rola até o elemento que está lendo ou mudando de verdade e volta. Quando precisa de você, corre até o aviso. Não recebe clique e nenhum card muda de tamanho. Testes: `node tests/passeio-dados-0.42.mjs`, `node tests/faixa-dados-0.42.mjs` e, com `VITE_URL=http://localhost:5174`, `node tests/passeio-{quadro,aviso,telas,limites,certo,lugar,frente,licenca}-0.42.mjs [pasta de fotos]`.
   - O app coordena, sem gastar IA: ordem das tarefas, até 3 novelos juntos, orçamento, conferência e nova tentativa só do que falhou.
   - Fechou o app? Pausa e continua de onde parou. Desfazer devolve o quadro ao começo, mesmo com vários novelos no mesmo quadro.
