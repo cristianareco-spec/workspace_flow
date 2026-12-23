@@ -448,7 +448,8 @@ const antigravity = {
     // com um plano pronto o campo está livre: a próxima mensagem entra normal
     return o.state !== 'blocked' ? 'segue' : o.kind === 'auth' ? 'conta' : /^Approve plan/i.test(msg) ? 'segue' : 'pergunta';
   },
-  tela: (t) => (/Youarecurrentlynotsignedin|Selectloginmethod/.test(t) ? 'conta' : /Chooseyourcolorscheme|TermsofService&DataUse/.test(t) ? 'comeco' : ''),
+  // "You are currently not signed in" também aparece por um instante para quem tem conta, enquanto ele entra
+  tela: (t) => (/Selectloginmethod|Noauthenticationmethodsavailable/.test(t) ? 'conta' : /Chooseyourcolorscheme|TermsofService&DataUse/.test(t) ? 'comeco' : ''),
   digitar: (frase) => [frase, 350, '\r'],
   programa: (file) => ({ file, antes: [] }), // no Windows é um .exe direto
 };

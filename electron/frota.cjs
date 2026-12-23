@@ -406,10 +406,10 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     // alguns avisos piscam por um instante enquanto ele abre: só conta o que ficou
     v.relogio = setTimeout(() => {
       const x = tarefas.get(id); if (!x || vivos.get(id) !== v) return;
-      if (e === 'segue') { if (x.atividade === 'pergunta') aviso(id, { hook_event_name: 'Segue' }); }
+      if (e === 'segue') { if (x.naTela === 'conta') { const { naTela: _n, ...y } = x; por(id, y); } else if (x.atividade === 'pergunta') aviso(id, { hook_event_name: 'Segue' }); }
       else if (e === 'conta' && x.atividade === 'abrindo') { const { confianca: _c, ...y } = x; por(id, { ...y, naTela: 'conta' }); }
       else if (/^(?:trabalhando|conferindo)$/.test(x.atividade)) aviso(id, { hook_event_name: 'Notification', notification_type: 'agent_needs_input', message: e === 'conta' ? 'O programa pede para entrar na conta de novo. Responda no terminal.' : 'A pergunta está no terminal. Responda lá.' });
-    }, e === 'segue' ? 0 : 1200);
+    }, e === 'segue' ? 0 : e === 'conta' ? 5000 : 1200);
   }
   let ronda = null;
   const mostrar = (id) => {
