@@ -3,7 +3,7 @@
 /* em cima do que se usa embaixo da tela: a barra do quadro e a caixa de pedido do Workspace (o mesmo chão de .toast.notice) */
 .aed.quadro { --chao: 84px; } body:has(.fr-comando) .aed { --chao: 122px; } body:has(.fr-area.dividida .fr-comando) .aed { --chao: 174px; }
 @media (max-width: 1180px) { body:has(.fr-comando) .aed { --chao: 174px; } }
-body:has(:is(.presenting, .zen)) .aed { display: none; } /* começou a apresentar com ele na tela: volta no fim */
+body:has(:is(.presenting, .zen, .rec-pick, .rec-count, .rec-bar)) .aed { display: none; } /* começou a apresentar ou a gravar com ele na tela: volta no fim */
 .sr.aed-fala { position: fixed; top: 0; } /* solta no fim da página, ela criaria uma barra de rolagem */
 .aed .tit { --m: 28px; } .aed .tit h2 { font: 650 15px/20px var(--font); }
 .aed .tit.so { --m: 40px; gap: 12px; } .aed .tit.so .tit-m { background: none; }

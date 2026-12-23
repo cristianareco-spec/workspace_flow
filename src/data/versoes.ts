@@ -31,7 +31,7 @@ export const guardarVistas = (vistas: Vistas) => JSON.stringify({ v: 1, vistas }
 export type Item = { id: ProgramaId; de: string; para: string };
 export const itensDe = (l: Programa[]): Item[] => l.flatMap((p) => (p.nova && p.versao ? [{ id: p.id, de: p.versao, para: p.nova }] : []));
 export const juntarVistas = (v: Vistas, itens: Item[]): Vistas => itens.reduce((s, i) => (s[i.id] && !maisNova(i.para, s[i.id]) ? s : { ...s, [i.id]: i.para }), v);
-
+/** A pessoa quis atualizar e o agente estava ocupado: ainda vale avisar dele. */
 export const tirarVistas = (v: Vistas, ids: ProgramaId[]): Vistas => Object.fromEntries(Object.entries(v).filter(([id]) => !ids.includes(id as ProgramaId)));
 
 const mexendo = (p: Programa) => !!p.fila || p.rodando?.acao === 'atualizar';

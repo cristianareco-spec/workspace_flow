@@ -75,7 +75,12 @@ function Cartao() {
   // a janela Preparar os agentes conta a mesma coisa, com mais detalhe: aberta, ela é o aviso
   useEffect(() => { if (naJanela && fase !== 'indo') dispensar(true); }, [naJanela, fase, lista]);
   useEffect(() => { if (itens.length && !linhas.length) dispensar(); });
-  useEffect(() => { if (fase !== 'fim' || !linhas.length) return; const t = window.setTimeout(() => dispensar(), 6000); return () => window.clearTimeout(t); }, [fase, linhas.length]);
+  // "Em dia" sai sozinho depois de seis segundos à vista: escondido numa apresentação ou numa gravação, espera ela acabar
+  useEffect(() => {
+    if (fase !== 'fim' || !linhas.length) return;
+    let visto = 0; const t = window.setInterval(() => { if (caixa.current?.getClientRects().length && ++visto >= 6) dispensar(); }, 1000);
+    return () => window.clearInterval(t);
+  }, [fase, linhas.length]);
 
   // um agente só: o logo dele é a marca do título, e não há lista
   const { tom, icone } = MARCA[fase], titulo = tituloDe(fase, linhas), so = linhas.length === 1 ? linhas[0] : null;
