@@ -4,6 +4,7 @@
  * que mudaram, com o antes e o agora lado a lado, e deixa o instrutor reescrever ou dispensar cada ponto.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Rotulo, Titulo } from '../../components/Titulo';
 import { Icon } from '../../components/ui';
 import { Estado } from '../../components/MarcaMotion';
 import { desktop, exportText } from '../../platform';
@@ -96,8 +97,8 @@ export function Boletim({ nome, base, telas, ajustes, autor, onAjustes, onConclu
       <div className="bo-body">
         <aside className="bo-lado">
           <div className="bo-nums">{nums.map(([n, l, c]) => <div key={l} className={`bo-num ${n ? c : 'z'}`}><b>{n}</b><span>{l}</span></div>)}</div>
-          <label className="bo-recado"><span>Recado para a equipe</span><textarea rows={4} value={ajustes.recado ?? ''} placeholder="Ex.: O sistema atualiza na segunda. Leiam e façam a prova até sexta." aria-label="Recado para a equipe" onChange={(e) => onAjustes({ ...ajustes, recado: e.target.value || undefined })} onKeyDown={stop} /></label>
-          <h4>Telas no boletim <small>{bol.telas.length}</small></h4>
+          <label className="bo-recado"><Rotulo icone="chat">Recado para a equipe</Rotulo><textarea rows={4} value={ajustes.recado ?? ''} placeholder="Ex.: O sistema atualiza na segunda. Leiam e façam a prova até sexta." aria-label="Recado para a equipe" onChange={(e) => onAjustes({ ...ajustes, recado: e.target.value || undefined })} onKeyDown={stop} /></label>
+          <Titulo n={4} icone="monitor">Telas no boletim <span className="tit-n">{bol.telas.length}</span></Titulo>
           <nav className="bo-telas" aria-label="Telas que mudaram">
             {bol.telas.map((x) => (
               <button key={x.k} className={x.k === tela?.k ? 'on' : ''} onClick={() => { setSel(x.k); setFoco(null); }}>
@@ -122,7 +123,7 @@ export function Boletim({ nome, base, telas, ajustes, autor, onAjustes, onConclu
           <div className="bo-pontos">
             {tela.estado === 'nova' && <p className="bo-lead">Esta tela não existia no levantamento anterior. Ela tem {tela.depois?.itens.length ?? 0} elementos e já está no Manual, com tudo explicado.</p>}
             {tela.estado === 'saiu' && <p className="bo-lead">O sistema não abre mais esta tela. No recado, diga à equipe onde passou a ser feito o que se fazia aqui.</p>}
-            {tela.estado === 'mudou' && <h4>O que mudou nesta tela <small>{tela.mudancas.length}</small></h4>}
+            {tela.estado === 'mudou' && <Titulo n={4} icone="flag">O que mudou nesta tela <span className="tit-n">{tela.mudancas.length}</span></Titulo>}
             {tela.mudancas.map((m, k) => (
               <div key={m.k} className={`bo-ponto ${COR_MUD(m.tipo)}${foco === m.k ? ' on' : ''}`} onFocusCapture={() => setFoco(m.k)}>
                 <button className="bo-n" title="Mostrar nas fotos" onClick={() => setFoco(m.k)}>{k + 1}</button>

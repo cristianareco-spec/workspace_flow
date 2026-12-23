@@ -12,10 +12,7 @@ const ANTES = {
   'src/screens/Ajuda.tsx': 5,
   'src/screens/Boasvindas.tsx': 4,
   'src/screens/Espacos.tsx': 1,
-  'src/screens/canvas/Boletim.tsx': 3,
   'src/screens/canvas/FocusPanel.tsx': 2,
-  'src/screens/canvas/LiveScreen.tsx': 5,
-  'src/screens/canvas/ManualSistema.tsx': 1,
   'src/screens/canvas/NotionCard.tsx': 1,
   'src/screens/canvas/views.tsx': 1,
 };
@@ -25,6 +22,7 @@ const MARCA_PROPRIA = {
   'src/components/agentes/Tempo.tsx': [1, 'o quadradinho com a cor da fatia, a mesma do gráfico logo acima'],
   'src/components/plano/Cobranca.tsx': [1, 'o emblema do plano, ao lado'],
   'src/components/plano/Planos.tsx': [3, 'o emblema de cada plano, no mesmo cabeçalho'],
+  'src/screens/canvas/Boletim.tsx': [1, 'a etiqueta colorida antes do nome da tela: tela nova, mudou ou saiu'],
   'src/screens/canvas/MenuCriar.tsx': [1, 'o ícone colorido do grupo (.mcr-m)'],
 };
 const conta = {};
