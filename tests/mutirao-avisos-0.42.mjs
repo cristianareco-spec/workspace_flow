@@ -132,6 +132,7 @@ await p.evaluate(async () => {
   s.salvarTrabalho({ id: 'mx', novelo: 'nz', espaco: 'eq', pedido: 'Muito grande', status: 'esperando', inicio: agora, passos: [], usados: { passos: 0, tokens: 0 }, reg: {}, regTudo: {}, mutirao: m, pergunta: { ...perguntaDo(m, s.novelos), em: agora } });
 });
 ok(await tem('.ag-chama', 'máximo de gasto'), 'o aviso diz que chegou no máximo');
+await p.waitForFunction(() => document.querySelectorAll('.ag-chama').length === 1, null, { timeout: 8000 }).catch(() => {}); // na troca, o aviso que sai ainda fica um décimo de segundo
 const so = await chama.locator('.ag-faixa-bt button').allInnerTexts();
 ok(so.join('|') === 'Ver no quadro|Encerrar', 'sem botão que não faz nada: ' + so.join('|'));
 await abre(); ok((await chama.locator('.ag-faixa-bt button').count()) === 2, 'e abrir não repete botão');

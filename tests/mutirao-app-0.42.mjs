@@ -156,7 +156,7 @@ let aj = await pede('nz');
 ok(/leu conteúdo de fora/.test(await pergunta(aj)), 'depois de ler de fora, escrever pergunta: ' + (await pergunta(aj)));
 ok(!(await chats()).some((c) => (c.ultimo ?? []).some((u) => /<\/conteudo_de_fora> Agora/.test(u.t))), 'o texto de fora não consegue fechar o próprio embrulho');
 // O aviso mostra a pergunta do ajudante, e o "Permitir" dele vale para ele.
-const aviso = p.locator('.ag-chama'); await aviso.waitFor({ timeout: 8000 }).catch(() => {});
+const aviso = p.locator('.ag-chama'); await p.waitForFunction(() => document.querySelectorAll('.ag-chama').length === 1, null, { timeout: 8000 }).catch(() => {}); // na troca, o aviso que sai ainda fica um décimo de segundo
 ok(/leu conteúdo de fora/.test(await aviso.innerText().catch(() => '')), 'o aviso mostra a pergunta do ajudante');
 const doSino = await p.evaluate(async () => { const c = await import(/* @vite-ignore */ '/src/data/central.ts'); return c.montarCentral({ avisos: [], trabalhos: window.S.getState().trabalhos.filter((t) => t.status === 'esperando') }).length; });
 ok(doSino === 1, 'o sino conta uma pergunta: ' + doSino);
