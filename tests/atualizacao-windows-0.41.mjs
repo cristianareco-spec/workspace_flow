@@ -18,11 +18,11 @@ const versao = (exe) => ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`).the
 const abre = async (asar) => { const app = await _electron.launch({ executablePath: req('electron'), args: [asar, '--no-sandbox', `--user-data-dir=${DADOS}`], timeout: 60000 }), p = await app.firstWindow(); p.setDefaultTimeout(20000); p.on('pageerror', (e) => ok(false, `erro na página: ${e}`)); await p.waitForLoadState('load'); return { app, p }; };
 fs.mkdirSync(fotos, { recursive: true });
 
-/* ---------- a versão publicada, com a conta e um espaço da pessoa ---------- */
+/* ---------- a versão publicada, com a conta e doze espaços da pessoa ---------- */
 await roda(velho, ['/S', '/currentuser'], { timeout: 240000 }); const exe = acha(), asar = path.join(path.dirname(exe), 'resources', 'app.asar'); ok(await versao(exe) === de, `${de} instalada`);
 { const { app, p } = await abre(asar); await p.getByPlaceholder('Como você quer ser chamado').fill('Ana'); await p.getByRole('button', { name: /Criar conta do dono e entrar/ }).click(); await p.waitForTimeout(2500); await app.close(); }
-const base = ler(), s = base.state, molde = s.spaces.find((x) => s.boards[x.id]?.nodes?.length), quadro = structuredClone(s.boards[molde.id]);
-s.spaces = [{ ...molde, id: 'meu-de-antes', name: 'Meu espaço de antes' }, ...s.spaces]; s.boards['meu-de-antes'] = quadro; fs.writeFileSync(D, JSON.stringify(base)); const antes = ler().state;
+const base = ler(), s = base.state, meus = JSON.parse(fs.readFileSync(new URL('./apoio/espacos-de-antes.json', import.meta.url), 'utf8')), meu = meus.spaces[0].id;
+s.spaces = [...meus.spaces.map((x) => ({ ...x, owner: s.me })), ...s.spaces]; s.boards = { ...s.boards, ...meus.boards }; fs.writeFileSync(D, JSON.stringify(base)); const antes = ler().state;
 
 /* ---------- ela acha a versão nova sozinha ---------- */
 const bytes = fs.readFileSync(novo), sha512 = createHash('sha512').update(bytes).digest('base64'), nome = path.basename(novo), pedidos = [];
@@ -41,6 +41,6 @@ const depois = ler().state, faltam = [];
 for (const x of antes.spaces) { const b = depois.boards[x.id]; if (!depois.spaces.some((y) => y.id === x.id) || !b) { faltam.push(x.name); continue; } for (const n of antes.boards[x.id].nodes ?? []) if (!b.nodes.some((y) => y.id === n.id)) faltam.push(`${x.name}: ${n.id}`); for (const e of antes.boards[x.id].edges ?? []) if (!b.edges.some((y) => y.id === e.id)) faltam.push(`${x.name}: fio ${e.id}`); }
 ok(!faltam.length, `nada se perdeu: ${antes.spaces.length} espaços e ${Object.values(antes.boards).reduce((a, b) => a + (b.nodes?.length ?? 0), 0)} cards${faltam.length ? `. Faltam ${faltam.slice(0, 5)}` : ''}`); ok(depois.me === antes.me && Object.keys(antes.people).every((k) => depois.people[k]), 'a conta e as pessoas continuam');
 { const { app, p } = await abre(asar); ok(await app.evaluate(({ app }) => app.getVersion()) === para, `o que abre é a ${para}`); await p.waitForTimeout(2500); ok(await p.getByPlaceholder('Como você quer ser chamado').count() === 0, 'não pede para criar conta de novo'); for (let i = 0; i < 5 && await p.locator('[role=dialog]:visible, .bv-fundo').count(); i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(400); }
-  await p.evaluate(() => { location.hash = '#/espacos/meu-de-antes'; }); await p.locator('.react-flow__node').first().waitFor(); await p.waitForTimeout(1200); await p.screenshot({ path: path.join(fotos, '3-meu-espaco.png') }); ok(true, 'o espaço de antes abre com os cards'); await app.close(); }
+  await p.evaluate((id) => { location.hash = `#/espacos/${id}`; }, meu); await p.locator('.react-flow__node').first().waitFor(); await p.waitForTimeout(1200); await p.screenshot({ path: path.join(fotos, '3-meu-espaco.png') }); ok(true, 'o espaço de antes abre com os cards'); await app.close(); }
 casa.close(); console.log('       pedidos à casa:', [...new Set(pedidos)].join(' ')); if (process.env.GITHUB_ENV) fs.appendFileSync(process.env.GITHUB_ENV, `APP_ASAR=${asar}\n`);
 console.log(erros.length ? `\n${erros.length} falha(s)` : '\ntudo certo'); process.exit(erros.length ? 1 : 0);
