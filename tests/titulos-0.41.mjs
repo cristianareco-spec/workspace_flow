@@ -8,14 +8,10 @@ const arquivos = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) =
 const PRONTAS = [/^src\/components\/frota\//, /^src\/screens\/Frota\.tsx$/, /^src\/screens\/canvas\/FrotaCard\.tsx$/];
 /** Títulos crus que já existiam quando a regra chegou. Ao passar uma tela para o Titulo, baixe o número dela. */
 const ANTES = {
-  'src/components/CriarNovelo.tsx': 8,
   'src/components/Markdown.tsx': 2,
-  'src/components/NoveloUI.tsx': 8,
-  'src/components/agentes/Tempo.tsx': 1,
   'src/screens/Ajuda.tsx': 5,
   'src/screens/Boasvindas.tsx': 4,
   'src/screens/Espacos.tsx': 1,
-  'src/screens/Novelos.tsx': 13,
   'src/screens/canvas/Boletim.tsx': 3,
   'src/screens/canvas/CrmStudio.tsx': 8,
   'src/screens/canvas/FocusPanel.tsx': 2,
@@ -30,6 +26,7 @@ const ANTES = {
 /** Títulos com marca própria, maior que a do Titulo: quantos são e qual é a marca. */
 const MARCA_PROPRIA = {
   'src/components/LigarFerramenta.tsx': [1, 'os dois logos ligados pelo fio, logo acima'],
+  'src/components/agentes/Tempo.tsx': [1, 'o quadradinho com a cor da fatia, a mesma do gráfico logo acima'],
   'src/components/plano/Cobranca.tsx': [1, 'o emblema do plano, ao lado'],
   'src/components/plano/Planos.tsx': [3, 'o emblema de cada plano, no mesmo cabeçalho'],
   'src/screens/canvas/MenuCriar.tsx': [1, 'o ícone colorido do grupo (.mcr-m)'],

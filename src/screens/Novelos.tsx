@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PageHeader, Shell } from '../components/Shell';
+import { Rotulo, Titulo } from '../components/Titulo';
 import { Icon } from '../components/ui';
 import { NoveloAvatar } from '../components/NoveloAvatar';
 import { FaixaMotores, MOTOR_TXT, MotorLogo } from '../components/NoveloUI';
@@ -83,7 +84,7 @@ export default function Novelos() {
           </ol>
         </div>}
         {novelos.length > 0 && <>
-          <h2 className="nv-h2">Sua equipe</h2>
+          <Titulo n={2} tom="voce" icone="users">Sua equipe</Titulo>
           <div className="nv-equipe">
             {novelos.map((n) => {
               const f = ficha(trabalhos, n.id);
@@ -120,17 +121,17 @@ export default function Novelos() {
                   </div>
                   {/* Números na largura toda do card (na coluna do texto eles vazavam). */}
                   <dl className="nv-ficha">
-                    <div><dt>Trabalhos</dt><dd>{f.trabalhos}</dd></div>
-                    <div><dt>Aprovados</dt><dd>{f.taxa == null ? '–' : `${f.taxa}%`}</dd></div>
-                    <div><dt>Mudanças</dt><dd>{f.mudancas}</dd></div>
-                    <div><dt>Tokens</dt><dd>{f.tokens ? `${Math.round(f.tokens / 1000)} mil` : '–'}</dd></div>
+                    <div><Rotulo como="dt" icone="list">Trabalhos</Rotulo><dd>{f.trabalhos}</dd></div>
+                    <div><Rotulo como="dt" icone="ok">Aprovados</Rotulo><dd>{f.taxa == null ? '–' : `${f.taxa}%`}</dd></div>
+                    <div><Rotulo como="dt" icone="pen">Mudanças</Rotulo><dd>{f.mudancas}</dd></div>
+                    <div><Rotulo como="dt" icone="coin">Tokens</Rotulo><dd>{f.tokens ? `${Math.round(f.tokens / 1000)} mil` : '–'}</dd></div>
                   </dl>
                   {(f.passou + f.recebeu + f.conferiu + f.pareceres.ok + f.pareceres.ajustar) > 0 && <dl className="nv-ficha nv-ficha2">
-                    {n.oficio === 'fiscal' ? <div><dt>Conferiu</dt><dd>{f.conferiu}</dd></div> : <>
-                      <div><dt>Passou</dt><dd>{f.passou}</dd></div>
-                      <div><dt>Recebeu</dt><dd>{f.recebeu}</dd></div>
-                      <div><dt>Fiscal ok</dt><dd>{f.pareceres.ok}</dd></div>
-                      <div><dt>Ajustes</dt><dd>{f.pareceres.ajustar}</dd></div></>}
+                    {n.oficio === 'fiscal' ? <div><Rotulo como="dt" icone="search">Conferiu</Rotulo><dd>{f.conferiu}</dd></div> : <>
+                      <div><Rotulo como="dt" icone="send">Passou</Rotulo><dd>{f.passou}</dd></div>
+                      <div><Rotulo como="dt" icone="download">Recebeu</Rotulo><dd>{f.recebeu}</dd></div>
+                      <div><Rotulo como="dt" icone="check">Fiscal ok</Rotulo><dd>{f.pareceres.ok}</dd></div>
+                      <div><Rotulo como="dt" icone="reload">Ajustes</Rotulo><dd>{f.pareceres.ajustar}</dd></div></>}
                   </dl>}
                   <div className="nv-membro-acoes">
                     {n.oficio === 'plantonista'
@@ -146,7 +147,7 @@ export default function Novelos() {
         </>}
 
         {recentes.length > 0 && <>
-          <h2 className="nv-h2">Últimos trabalhos</h2>
+          <Titulo n={2} icone="history">Últimos trabalhos</Titulo>
           <div className="card nv-trabs">
             {recentes.map((t) => {
               const n = novelos.find((x) => x.id === t.novelo);
@@ -167,7 +168,7 @@ export default function Novelos() {
         </>}
         </div>
         <aside className="nv-lado">
-        <h2 className="nv-h2">Criar</h2>
+        <Titulo n={2} tom="ia" icone="plus">Criar</Titulo>
         <div className="nv-oficios">
           <motion.article className="nv-oficio nv-zero" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <NoveloAvatar a={oficio('proprio')!.avatar} tam={88} humor="feliz" titulo={`${MARCA_BOT.Um} do zero`} />
@@ -194,7 +195,7 @@ export default function Novelos() {
         {levar && (
           <motion.div className="nv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setLevar(null)}>
             <motion.div className="nv-jan pequena" role="dialog" aria-modal="true" aria-label="Escolher o espaço" initial={{ scale: 0.96 }} animate={{ scale: 1 }} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') setLevar(null); }}>
-              <h3>Em qual espaço?</h3>
+              <Titulo icone="grid">Em qual espaço?</Titulo>
               <div className="nv-lista-esp">
                 {spaces.filter((s) => !(s as { arquivado?: boolean }).arquivado).map((s) => <button key={s.id} className="nv-esp" onClick={() => { porNoQuadro(s.id, levar); setLevar(null); navigate(`/espacos/${s.id}`); }}>{s.name}</button>)}
                 {!spaces.length && <p className="t3">Crie um espaço primeiro.</p>}
