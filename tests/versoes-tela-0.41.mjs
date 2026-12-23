@@ -1,7 +1,7 @@
 /**
  * Agentes em dia na tela (0.41): o cartão aparece uma vez, no canto e sem cobrir nada; atualiza os livres e diz quem espera;
  * a falha leva ao motivo; "Agora não" vale até a próxima versão.
- *   npm run build && npx vite preview --port 4173 &   →   node tests/versoes-tela-0.41.mjs [aviso|todos|falha|depois|janela|muitos|claro|escuro|calma] [pasta das fotos]
+ *   npm run build && npx vite preview --port 4173 &   →   node tests/versoes-tela-0.41.mjs [aviso|todos|falha|depois|janela|muitos|claro|escuro|foco|calma] [pasta das fotos]
  */
 import { createRequire } from 'node:module';
 const { chromium, espera, abrirTela } = createRequire(import.meta.url)('./apoio/ponte-tela.cjs');
@@ -103,6 +103,11 @@ const casos = {
   },
   claro: () => lugares('light'),
   escuro: () => lugares('dark'),
+  async foco() {
+    // apresentando o quadro para alguém: nem aparece, nem fica na frente se já estava
+    const t = await abre(TRES, { onde: 'espaco' }), { p } = t, sai = p.locator('.present-bar').getByRole('button').last(); ok(await aparece(p), 'no quadro, aparece'); await p.getByRole('button', { name: 'Apresentar' }).click(); await p.locator('.present-bar').waitFor(); await espera(500); igual(await card(p).isVisible(), false, 'começou a apresentar: o cartão sai da frente'); await foto(p, 'apresentando'); await sai.click(); await p.locator('.present-bar').waitFor({ state: 'detached' }); await espera(300); igual(await card(p).isVisible(), true, 'terminou: volta'); erros.push(...t.erros); await t.fecha();
+    const a = await abrirTela(nav, { montar: () => {}, onde: 'espaco', cfg: { programas: UM } }); await a.p.getByRole('button', { name: 'Apresentar' }).click(); await a.p.locator('.present-bar').waitFor(); await conta(a.p); await espera(4200); igual(await card(a.p).count(), 0, 'apresentando: espera'); await a.p.locator('.present-bar').getByRole('button').last().click(); ok(await aparece(a.p), 'e aparece depois'); erros.push(...a.erros); await a.fecha();
+  },
   async calma() {
     const t = await abre(TRES, { reducedMotion: 'reduce' }), { p } = t; await aparece(p); await bot(p, 'Atualizar todos').click(); await muda(p, 'claude', trocando('claude')); await espera(300); igual(await card(p).evaluate((c) => c.getAnimations({ subtree: true }).length), 0, 'menos movimento: nada anda'); ok((await card(p).innerText()).includes('Atualizando'), 'e o texto conta o andamento'); await t.fecha();
     const l = await abre(TRES); await l.p.evaluate(() => document.documentElement.classList.add('leve')); await aparece(l.p); await bot(l.p, 'Atualizar todos').click(); await muda(l.p, 'claude', trocando('claude')); await espera(300); igual(await card(l.p).evaluate((c) => c.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length), 0, 'modo leve: nada anda'); await l.fecha();
