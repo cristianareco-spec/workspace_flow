@@ -245,7 +245,9 @@ Feito:
 Modo dev, o que já existe e o que falta (decidido em 23/12, para ninguém refazer):
 - Já existe, no ramo da Frota: "Ver por dentro" do projeto (pastas, quem usa quem e os agentes em cima do que mexem) e da tarefa (cada passo do agente). **Não criar outra tela "Por dentro".**
 - Pronto aqui e ainda não ligado no app: o leitor que diz qual tela chama qual API e o que ela lê ou grava, com arquivo e linha, e o que mudou desde um commit (`electron/sistema*`, `electron/pordentro.cjs`, `src/data/porDentro.ts`, `src/components/pordentro/`). Só lê: nunca roda o projeto nem abre o `.env`. Funciona também na cópia (git worktree) em que cada agente trabalha.
-- Falta: a sessão da Frota concordar com o lugar; ligar esse leitor dentro do "Ver por dentro" dela; e ler de novo sozinho quando o agente muda arquivos, para não virar uma foto parada.
+- Decidido pelo dono em 23/12: uma tela só. Esse leitor entra dentro do "Ver por dentro" da Frota. A sessão da Frota concordou com o lugar e com os encaixes.
+- Pronto aqui também: na cópia de um agente a tela só conhece o nome dela (`frota:<id>`), nunca o caminho, e a comparação é sempre com o ponto de onde ela saiu; e o mapa se atualiza sozinho enquanto o código muda, com o de antes na tela até o novo chegar, só com alguém olhando (no modo leve, só avisa que mudou).
+- Falta: juntar os dois ramos, ligar na tela da Frota e provar no app com um agente trabalhando.
 
 Falta medir:
 - Um mutirão com IA de verdade (os testes usam IA simulada) e a memória no Windows com 2 e 3 novelos pela assinatura.

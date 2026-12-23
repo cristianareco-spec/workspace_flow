@@ -12,14 +12,14 @@ const vira = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const erro = (p) => p.then(() => 'não falhou', (e) => e.message);
 const A = path.resolve('/projetos/a'), B = path.resolve('/projetos/b');
 
-function app({ limite, pergunta } = {}) {
+function app({ limite, pergunta, copias = {}, origem } = {}) {
   const fn = {}, filhos = [], enviados = [];
-  setup({
-    ipcMain: { handle: (k, f) => { fn[k] = f; } }, trusted: (e) => { if (!e.dono) throw new Error('Sem permissão.'); }, ensure: async (r) => { if (r === 'proibida') throw new Error('Pasta não liberada.'); if (pergunta && r === A) await pergunta; return path.resolve(r); }, send: (...a) => enviados.push(a), limite,
+  const { soltar } = setup({ origem,
+    ipcMain: { handle: (k, f) => { fn[k] = f; } }, trusted: (e) => { if (!e.dono) throw new Error('Sem permissão.'); }, ensure: async (r) => { if (r === 'proibida') throw new Error('Pasta não liberada.'); if (pergunta && r === A) await pergunta; if (r.startsWith('frota:')) { if (!copias[r]) throw new Error('Não achei esta tarefa.'); return path.resolve(copias[r]); } return path.resolve(r); }, send: (...a) => enviados.push(a), limite,
     abre: () => { const f = new EventEmitter(); f.morto = 0; f.pedido = null; f.kill = () => { f.morto++; setImmediate(() => f.emit('exit', 0)); }; f.postMessage = (m) => { f.pedido = m; }; filhos.push(f); return f; },
   });
   const e = { dono: true };
-  return { filhos, enviados, ler: (r, antes) => fn['proj:sistema'](e, r, antes), parar: (r) => fn['proj:sistema-parar'](e, r), cru: fn };
+  return { filhos, enviados, soltar, ler: (r, antes) => fn['proj:sistema'](e, r, antes), parar: (r) => fn['proj:sistema-parar'](e, r), cru: fn };
 }
 
 (async () => {
@@ -71,6 +71,27 @@ function app({ limite, pergunta } = {}) {
     const q = erro(a.ler(A)); await vira(); a.filhos[2].emit('message', { erro: 'Pasta não encontrada.' });
     igual(await q, 'Pasta não encontrada.', 'o erro do leitor chega como ele disse');
     const r = a.ler(A); await vira(); a.filhos[3].emit('message', { ok: 7 }); igual(await r, 7, 'depois de falhar, ler de novo funciona');
+  }
+  {
+    // A cópia de um agente da Frota: a tela só conhece "frota:<id>". O caminho dela e o commit de onde ela saiu ficam no app.
+    const C = 'frota:abcd-1234', D = 'frota:efgh-5678', a = app({ copias: { [C]: '/dados/copias/x', [D]: '/dados/copias/y' }, origem: async (r) => (r === C ? 'a1b2c3d4' : 'ffff0000') });
+    const p = a.ler(C, 'origem'); await vira();
+    igual(a.filhos[0].pedido, { base: path.resolve('/dados/copias/x'), antes: 'a1b2c3d4' }, 'cópia: o processo recebe a pasta de verdade e o commit de origem');
+    a.filhos[0].emit('message', { p: { fase: 'lendo', feito: 1, total: 2 } });
+    igual(a.enviados, [['proj:sistema-andou', C, { fase: 'lendo', feito: 1, total: 2 }]], 'cópia: o andamento sai com o nome dela, nunca com o caminho');
+    a.filhos[0].emit('message', { ok: { arquivos: 2, mudou: { desde: 'a1b2c3d4', arquivos: 1 } } });
+    igual(await p, { arquivos: 2, mudou: { desde: 'origem', arquivos: 1 } }, 'cópia: a comparação volta com o nome que a tela pediu');
+    // A tela não escolhe com que commit a cópia se compara: qualquer pedido de comparação vira a origem.
+    const q = a.ler(C, 'HEAD'); await vira(); igual(a.filhos[1].pedido.antes, 'a1b2c3d4', 'cópia: a comparação é sempre com a origem'); a.filhos[1].emit('message', { ok: { mudou: null } }); igual(await q, { mudou: null }, 'cópia: sem mudança também volta');
+    const r = a.ler(C); await vira(); igual(a.filhos[2].pedido, { base: path.resolve('/dados/copias/x') }, 'cópia: sem comparar, só lê'); a.filhos[2].emit('message', { ok: 3 }); await r;
+    const x = erro(a.ler(C, 'origem')), y = a.ler(D, 'origem'); await vira(); await a.parar(C); igual(await x, 'Leitura parada.', 'cópia: parar pelo nome dela'); await vira();
+    igual(a.filhos.at(-1).pedido, { base: path.resolve('/dados/copias/y'), antes: 'ffff0000' }, 'cópia: a de outro agente continua a dela'); a.filhos.at(-1).emit('message', { ok: 4 }); igual(await y, 4, 'e termina');
+    certo(await erro(a.ler('frota:nao-existe')) === 'Não achei esta tarefa.', 'cópia que não existe: a frase de quem sabe');
+    // Juntar ou descartar apaga a pasta: o Windows não apaga pasta com arquivo aberto, então a leitura dela sai antes.
+    const z = erro(a.ler(C, 'origem')), w = a.ler(A); await vira(); const n0 = a.filhos.length; a.soltar(path.resolve('/dados/copias/x')); igual([await z, a.filhos[n0 - 1].morto], ['Leitura parada.', 1], 'soltar a pasta fecha a leitura dela'); await vira();
+    igual(a.filhos.at(-1).pedido.base, A, 'soltar uma pasta não mexe na leitura de outra'); a.soltar(path.resolve('/dados/copias/xis')); a.filhos.at(-1).emit('message', { ok: 5 }); igual(await w, 5, 'nem uma de nome parecido');
+    // Sem a Frota (app ainda abrindo), a frase é clara e nada trava.
+    const s = app({ copias: { [C]: '/dados/copias/x' } }); certo(/Frota/.test(await erro(s.ler(C, 'origem'))) && s.filhos.length === 0, 'cópia sem a Frota pronta: avisa e não lê');
   }
   if (erros.length) { console.log(erros.join('\n')); console.log(`\npor-dentro-processo: ${n - erros.length} ok, ${erros.length} falha(s)`); process.exit(1); }
   console.log(`por-dentro-processo: ${n} verificações ok`);
