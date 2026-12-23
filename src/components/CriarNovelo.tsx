@@ -5,6 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { Rotulo, Titulo } from './Titulo';
 import { Icon } from './ui';
 import type { IconName } from './icons';
 import { NoveloAvatar } from './NoveloAvatar';
@@ -65,7 +66,7 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
       <motion.div className="nv-jan nv-cri" role="dialog" aria-modal="true" aria-label={titulo} initial={{ scale: 0.97, y: 8 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.98, opacity: 0 }}
         onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
         <header className="nv-jan-hd">
-          <h3>{titulo}</h3>
+          <Titulo grande tom="ia" icone={editando ? 'palette' : 'plus'}>{titulo}</Titulo>
           <button className="btn s ghost" onClick={onClose} aria-label="Fechar"><Icon name="x" size={14} /></button>
         </header>
         <ol className="nv-etapas" aria-label="Passos">
@@ -90,16 +91,16 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                   })}
                 </div>
                 <div className="nv-contrato nv-rapido-campos">
-                  <label className="nv-campo"><span>Nome <b className="nv-obrig">*</b></span><input value={n.nome} maxLength={40} placeholder={`Novo ${MARCA_BOT.um}`} onChange={(e) => set({ nome: e.target.value })} /></label>
-                  <label className="nv-campo"><span>Em que este {MARCA_BOT.um} deve ajudar?</span>
+                  <label className="nv-campo"><Rotulo icone="tag">Nome <b className="nv-obrig">*</b></Rotulo><input value={n.nome} maxLength={40} placeholder={`Novo ${MARCA_BOT.um}`} onChange={(e) => set({ nome: e.target.value })} /></label>
+                  <label className="nv-campo"><Rotulo icone="target">Em que este {MARCA_BOT.um} deve ajudar?</Rotulo>
                     <textarea rows={2} maxLength={400} placeholder="Cuidar do pipe de vendas, organizar o quadro ou pesquisar e trazer em cards." value={n.funcao ?? ''} onChange={(e) => set({ funcao: e.target.value })} />
                   </label>
-                  <label className="nv-campo nv-linha"><span>Motor</span>
+                  <label className="nv-campo nv-linha"><Rotulo icone="spark">Motor</Rotulo>
                     <span className="nv-motor-sel"><MotorLogo a={n.motor === 'auto' ? 'claude' : n.motor} size={14} />
                       <select value={n.motor} aria-label="Motor" onChange={(e) => { const motor = e.target.value as Novelo['motor']; set({ motor, modelo: ajustarAoMotor(n.modelo, motor) }); }}>{MOTORES.map((m) => <option key={m} value={m}>{MOTOR_TXT[m]}</option>)}</select>
                     </span>
                   </label>
-                  <label className="nv-campo nv-linha"><span>Modelo</span>
+                  <label className="nv-campo nv-linha"><Rotulo icone="cpu">Modelo</Rotulo>
                     <EscolhaModelo key={n.motor} compacto motor={n.motor} valor={n.modelo} onChange={(m) => set({ modelo: m })} />
                   </label>
                   <button type="button" className="btn p nv-criar" disabled={!nomeOk} onClick={salvar}>{editando ? 'Salvar' : `Criar ${MARCA_BOT.um}`}</button>
@@ -129,12 +130,12 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
               <div className="nv-cri-quem">
                 <NoveloAvatar a={n.avatar} tam={120} humor="feliz" titulo={n.nome || MARCA_BOT.Um} />
                 <div className="nv-contrato">
-                  <label className="nv-campo"><span>Nome</span><input autoFocus value={n.nome} maxLength={40} placeholder="Ex.: Zé do Pipe" onChange={(e) => set({ nome: e.target.value })} /></label>
-                  <label className="nv-campo"><span>Para que ele serve?</span>
+                  <label className="nv-campo"><Rotulo icone="tag">Nome</Rotulo><input autoFocus value={n.nome} maxLength={40} placeholder="Ex.: Zé do Pipe" onChange={(e) => set({ nome: e.target.value })} /></label>
+                  <label className="nv-campo"><Rotulo icone="target">Para que ele serve?</Rotulo>
                     <textarea rows={3} maxLength={400} placeholder="Ex.: Cuidar do meu pipe de vendas e cobrar o que falta em cada card." value={n.funcao ?? ''} onChange={(e) => set({ funcao: e.target.value })} />
                   </label>
                   <div className="nv-sugs">{FUNCOES.map((f) => <button key={f} type="button" className="nv-sug" onClick={() => set({ funcao: f })}>{f}</button>)}</div>
-                  <label className="nv-campo"><span>Jeito da casa (opcional)</span><textarea rows={3} maxLength={1200} placeholder="Ex.: Sempre escreva valores em reais. Nunca mova card sem responsável." value={n.jeito ?? ''} onChange={(e) => set({ jeito: e.target.value })} /></label>
+                  <label className="nv-campo"><Rotulo icone="book">Jeito da casa (opcional)</Rotulo><textarea rows={3} maxLength={1200} placeholder="Ex.: Sempre escreva valores em reais. Nunca mova card sem responsável." value={n.jeito ?? ''} onChange={(e) => set({ jeito: e.target.value })} /></label>
                 </div>
               </div>
             )}
@@ -165,7 +166,7 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
 
             {etapa === 4 && (
               <div className="nv-contrato">
-                <fieldset className="nv-campo"><legend>Onde pode trabalhar</legend>
+                <fieldset className="nv-campo"><Rotulo como="legend" icone="grid">Onde pode trabalhar</Rotulo>
                   <div className="nv-seg" role="radiogroup">
                     <button type="button" role="radio" aria-checked={alcance === 'chamado'} className={alcance === 'chamado' ? 'on' : ''} onClick={() => set({ espacos: [] })}>Onde eu chamar</button>
                     <button type="button" role="radio" aria-checked={alcance === 'escolhidos'} className={alcance === 'escolhidos' ? 'on' : ''} onClick={() => set({ espacos: spaces.slice(0, 1).map((s) => s.id) })}>Espaços escolhidos</button>
@@ -174,17 +175,17 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                   {alcance === 'escolhidos' && <div className="nv-esps">{spaces.map((s) => <label key={s.id} className="pp-chave"><input type="checkbox" checked={n.espacos.includes(s.id)} onChange={(e) => set({ espacos: e.target.checked ? [...n.espacos, s.id] : n.espacos.filter((x) => x !== s.id) })} /><span>{s.name}</span></label>)}</div>}
                   <small className="t3">Vale também para os workspaces das etapas, pipes e CRM desses espaços.{alcance === 'tudo' ? ' Com todo o trama, ele pode propor espaços novos (se você ligou esse poder), sempre com a sua confirmação.' : ''}</small>
                 </fieldset>
-                <fieldset className="nv-campo"><legend>Qual IA move ele</legend>
+                <fieldset className="nv-campo"><Rotulo como="legend" icone="spark">Qual IA move ele</Rotulo>
                   <div className="nv-motor-esc" role="radiogroup">
                     {MOTORES.map((m) => <button key={m} type="button" role="radio" aria-checked={n.motor === m} className={n.motor === m ? 'on' : ''} onClick={() => set({ motor: m, modelo: ajustarAoMotor(n.modelo, m) })}>
                       {m === 'auto' ? <Icon name="spark" size={14} /> : <MotorLogo a={m} size={14} />}<span>{MOTOR_TXT[m]}</span></button>)}
                   </div>
                   <small className="t3">No automático, ele usa a assinatura que já está logada no computador (Claude Code, Codex ou Gemini CLI) e só cai para a chave de API se nenhuma estiver.</small>
                 </fieldset>
-                <fieldset className="nv-campo"><legend>Modelo</legend>
+                <fieldset className="nv-campo"><Rotulo como="legend" icone="cpu">Modelo</Rotulo>
                   <EscolhaModelo key={n.motor} motor={n.motor} valor={n.modelo} onChange={(m) => set({ modelo: m })} />
                 </fieldset>
-                {!soLeitura(n.oficio) && <fieldset className="nv-campo"><legend>Equipe (pode passar partes do trabalho)</legend>
+                {!soLeitura(n.oficio) && <fieldset className="nv-campo"><Rotulo como="legend" icone="users">Equipe (pode passar partes do trabalho)</Rotulo>
                   {ajudantes.length ? <div className="nv-esps nv-equipe-esc">{ajudantes.map((o) => {
                     const on = equipe.includes(o.id);
                     return <label key={o.id} className="pp-chave"><input type="checkbox" checked={on} disabled={!on && equipe.length >= 8} onChange={(e) => marcarEquipe(o.id, e.target.checked)} />
@@ -192,14 +193,14 @@ export function CriarNovelo({ inicial, onClose, onSave }: { inicial: Novelo | { 
                   })}</div> : <small className="t3">Crie outros {MARCA_BOT.uns} (que não sejam Fiscal) para montar uma equipe.</small>}
                   <small className="t3">O ajudante só faz o que os dois podem, no mesmo espaço, com o orçamento que sobrar. Tudo cai na mesma revisão.</small>
                 </fieldset>}
-                {!soLeitura(n.oficio) && <label className="nv-campo"><span>Revisor (Fiscal confere antes de você)</span>
+                {!soLeitura(n.oficio) && <label className="nv-campo"><Rotulo icone="search">Revisor (Fiscal confere antes de você)</Rotulo>
                   <select value={n.revisor ?? ''} onChange={(e) => set({ revisor: e.target.value || undefined })} aria-label="Revisor">
                     <option value="">Sem revisor</option>
                     {fiscais.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
                   </select>
                   <small className="t3">{fiscais.length ? 'O parecer do Fiscal aparece no card. Quem aprova é sempre você.' : `Crie um ${MARCA_BOT.um} Fiscal para ter revisor.`}</small>
                 </label>}
-                <label className="nv-campo"><span>Orçamento por trabalho: <b>{n.maxPassos} passos</b></span>
+                <label className="nv-campo"><Rotulo icone="route">Orçamento por trabalho: <b>{n.maxPassos} passos</b></Rotulo>
                   <input type="range" min={PASSOS.min} max={PASSOS.max} value={n.maxPassos} onChange={(e) => set({ maxPassos: Number(e.target.value) })} aria-label="Passos por trabalho" />
                   <small className="t3">Quando o orçamento acaba, ele para e conta o que fez.</small>
                 </label>
@@ -244,9 +245,9 @@ export function GuiaNovelo({ n, guia }: { n: Novelo; guia: ReturnType<typeof gui
         <b>{guia.nomeNivel}</b>
         <div className="nv-medidor" aria-hidden="true">{[0, 1, 2, 3].map((i) => <i key={i} className={i <= guia.nivel ? 'on' : ''} />)}</div>
       </header>
-      <section><h4><Icon name="ok" size={13} />Faz sozinho, com prévia e desfazer</h4><ul>{guia.pode.map((x) => <li key={x}>{x}</li>)}</ul></section>
-      {guia.pede.length > 0 && <section className="pede"><h4><Icon name="alert" size={13} />Pede a sua confirmação</h4><ul>{guia.pede.map((x) => <li key={x}>{x}</li>)}</ul></section>}
-      <section className="nunca"><h4><Icon name="lock" size={13} />Nunca faz</h4><ul>{guia.nunca.map((x) => <li key={x}>{x}</li>)}</ul></section>
+      <section><Titulo n={4} tom="ok" icone="ok">Faz sozinho, com prévia e desfazer</Titulo><ul>{guia.pode.map((x) => <li key={x}>{x}</li>)}</ul></section>
+      {guia.pede.length > 0 && <section className="pede"><Titulo n={4} tom="atencao" icone="alert">Pede a sua confirmação</Titulo><ul>{guia.pede.map((x) => <li key={x}>{x}</li>)}</ul></section>}
+      <section className="nunca"><Titulo n={4} icone="lock">Nunca faz</Titulo><ul>{guia.nunca.map((x) => <li key={x}>{x}</li>)}</ul></section>
     </aside>
   );
 }

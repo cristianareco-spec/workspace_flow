@@ -4,6 +4,7 @@
  * edita e apaga. Os valores usam os mesmos editores do pop-up do card (pessoa, tags, seleção…).
  */
 import { useState } from 'react';
+import { Titulo } from '../../components/Titulo';
 import { Icon } from '../../components/ui';
 import type { IconName } from '../../components/icons';
 import type { TramaNode } from '../../data/types';
@@ -47,13 +48,13 @@ export function PipeRegras({ faseId, nodes, onClose }: { faseId: string; nodes: 
       cabeca={<span className="ppm-crumb"><i />{f.pipe}<Icon name="chev-r" size={12} />{f.fase}<Icon name="chev-r" size={12} />Regras</span>}>
       <div className="ppm-corpo ppr">
         <div className="ppm-main">
-          <h2 className="ppr-tit"><Icon name="spark" size={18} /> Regras automáticas</h2>
+          <Titulo n={2} grande tom="ia" icone="spark">Regras automáticas</Titulo>
           <p className="ppr-intro">Rodam sozinhas quando um card entra ou sai de <b>{f.fase}</b>, arrastando, pelo pop-up, pela tabela ou pela IA. Valem só para esta fase.</p>
           {(['entrar', 'sair'] as const).map((q) => {
             const lista = regras.filter((r) => r.quando === q);
             return (
               <section key={q} className="ppm-sec ppr-grupo" aria-label={q === 'entrar' ? 'Quando um card entra' : 'Quando um card sai'}>
-                <h3><Icon name={q === 'entrar' ? 'arrow' : 'back'} size={13} /> Quando um card {q === 'entrar' ? 'entra' : 'sai'} <span>{lista.length}</span></h3>
+                <Titulo icone={q === 'entrar' ? 'download' : 'upload'}>Quando um card {q === 'entrar' ? 'entra' : 'sai'} <span className="tit-n">{lista.length}</span></Titulo>
                 <ul className="ppr-lista">
                   {lista.map((r) => (
                     <li key={r.id} className={`ppr-regra${r.off ? ' off' : ''}`}>

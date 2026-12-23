@@ -7,36 +7,18 @@ const raiz = path.resolve(import.meta.dirname, '..'), erros = [];
 const arquivos = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? arquivos(path.join(d, x.name)) : x.name.endsWith('.tsx') ? [path.join(d, x.name)] : []));
 const PRONTAS = [/^src\/components\/frota\//, /^src\/screens\/Frota\.tsx$/, /^src\/screens\/canvas\/FrotaCard\.tsx$/];
 /** Títulos crus que já existiam quando a regra chegou. Ao passar uma tela para o Titulo, baixe o número dela. */
-const ANTES = {
-  'src/components/Avisos.tsx': 2,
-  'src/components/CriarNovelo.tsx': 8,
-  'src/components/Markdown.tsx': 2,
-  'src/components/NoveloUI.tsx': 8,
-  'src/components/agentes/Tempo.tsx': 1,
-  'src/screens/Ajustes.tsx': 1,
-  'src/screens/Conexoes.tsx': 1,
-  'src/screens/Espacos.tsx': 1,
-  'src/screens/LoginEmpresa.tsx': 1,
-  'src/screens/Novelos.tsx': 13,
-  'src/screens/RedeEmpresa.tsx': 1,
-  'src/screens/canvas/Boletim.tsx': 3,
-  'src/screens/canvas/CrmStudio.tsx': 8,
-  'src/screens/canvas/FocusPanel.tsx': 2,
-  'src/screens/canvas/LiveScreen.tsx': 5,
-  'src/screens/canvas/ManualSistema.tsx': 1,
-  'src/screens/canvas/NotionCard.tsx': 1,
-  'src/screens/canvas/PipeCardModal.tsx': 6,
-  'src/screens/canvas/PipeImportar.tsx': 7,
-  'src/screens/canvas/PipeRegras.tsx': 2,
-  'src/screens/canvas/views.tsx': 1,
-};
+const ANTES = {};
 /** Títulos com marca própria, maior que a do Titulo: quantos são e qual é a marca. */
 const MARCA_PROPRIA = {
   'src/components/Jeitos.tsx': [2, 'o ícone grande da página, ao lado, e o nó numerado de cada passo, logo acima'],
   'src/screens/Ajuda.tsx': [1, 'o ícone grande do tópico, ao lado'],
   'src/components/LigarFerramenta.tsx': [1, 'os dois logos ligados pelo fio, logo acima'],
+  'src/components/Markdown.tsx': [2, 'o traço da cor da marca ao lado (.md h3 e h4): o texto é da IA ou da pessoa, não dá para escolher ícone'],
+  'src/components/agentes/Tempo.tsx': [1, 'o quadradinho com a cor da fatia, a mesma do gráfico logo acima'],
   'src/components/plano/Cobranca.tsx': [1, 'o emblema do plano, ao lado'],
   'src/components/plano/Planos.tsx': [3, 'o emblema de cada plano, no mesmo cabeçalho'],
+  'src/screens/canvas/Boletim.tsx': [1, 'a etiqueta colorida antes do nome da tela: tela nova, mudou ou saiu'],
+  'src/screens/canvas/FocusPanel.tsx': [2, 'o número da seção em coral, dentro do papel do documento de exemplo'],
   'src/screens/canvas/MenuCriar.tsx': [1, 'o ícone colorido do grupo (.mcr-m)'],
 };
 const conta = {};

@@ -1,4 +1,5 @@
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Titulo } from '../../components/Titulo';
 import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { desktop, type PageBox, type PageItem } from '../../platform';
@@ -603,10 +604,10 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
           <button className="btn g sm" onClick={() => tab && patchTab(tab.id, { novos: [] })}>Dispensar</button>
         </div>
       )}
-      {side === 'left' && <h4>Explicações</h4>}
+      {side === 'left' && <Titulo n={4} icone="note">Explicações</Titulo>}
       {side === 'right' && items && (
         <>
-          <h4 className="row" style={{ justifyContent: 'space-between' }}>Elementos da tela <button className="btn g sm" onClick={() => setItems(null)}><Icon name="x" /></button></h4>
+          <Titulo n={4} icone="list" lado={<button className="btn g sm" onClick={() => setItems(null)}><Icon name="x" /></button>}>Elementos da tela</Titulo>
           <div className="live-items">
             {items.filter((it) => it.tipo !== 'secao' || it.rotulo.length < 40).slice(0, 60).map((it, k) => (
               <button key={k} className="live-item" onClick={() => addItem(it)} title="Adicionar como explicação" disabled={notes.some((n) => n.target === it.rotulo)}>
@@ -614,7 +615,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
               </button>
             ))}
           </div>
-          <h4>Explicações</h4>
+          <Titulo n={4} icone="note">Explicações</Titulo>
         </>
       )}
       {list.map(({ n, i }) => card(n, i))}
@@ -629,7 +630,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
   const INSTR = { clicar: 'Clique em', preencher: 'Clique no campo', apontar: 'Mostre onde fica', ver: '' } as const;
   const painelTreino = () => (
     <div className="live-col tr-col" aria-label="Treinamento guiado">
-      <h4>Treinamento guiado</h4>
+      <Titulo n={4} icone="flag">Treinamento guiado</Titulo>
       {tr && passo ? (
         <div className="tr-card">
           <div className="tr-prog" aria-label={`Passo ${tr.i + 1} de ${notes.length}`}><i style={{ width: `${(tr.i / notes.length) * 100}%` }} /></div>
@@ -674,7 +675,7 @@ export function LiveScreen({ node, tab: tab0, spaceId, stepId, onChange, onClose
       )}
       {feitos.length > 0 && (
         <>
-          <h4>Quem já treinou esta tela</h4>
+          <Titulo n={4} icone="users">Quem já treinou esta tela</Titulo>
           <div className="tr-lista">
             {feitos.slice(0, 12).map((t) => (
               <div key={t.id} className={`tr-linha${passou(t) ? ' ok' : ''}`} title={`${t.certos}/${t.passos} passos · ${t.erros} erros · ${tempo(t.seg)}`}>

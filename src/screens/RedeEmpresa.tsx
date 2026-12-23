@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { desktop, type RedeAcesso } from '../platform';
 import { BotaoCarregando } from '../components/plano';
+import { Titulo } from '../components/Titulo';
 
 const errText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 type Teste = Awaited<ReturnType<NonNullable<typeof desktop>['rede']['testar']>>;
@@ -17,8 +18,8 @@ export function RedeEmpresa() {
 
   const head = (
     <div>
-      <h2 className="h2" style={{ fontSize: 20, lineHeight: '28px', margin: 0 }}>Rede da empresa</h2>
-      <p className="t2" style={{ margin: '4px 0 0', fontSize: 13.5, lineHeight: '20px' }}>O trama sai pela mesma rede deste computador: VPN, proxy e certificados que o TI instalou já valem para todas as conexões.</p>
+      <Titulo n={2} grande icone="globe">Rede da empresa</Titulo>
+      <p className="t2" style={{ margin: '8px 0 0', fontSize: 13.5, lineHeight: '20px' }}>O trama sai pela mesma rede deste computador: VPN, proxy e certificados que o TI instalou já valem para todas as conexões.</p>
     </div>
   );
   if (!desktop) return <section className="cfg-sec">{head}<div className="card cfg-card t2">Disponível no app de desktop.</div></section>;

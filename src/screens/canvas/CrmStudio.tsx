@@ -8,6 +8,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
+import { Titulo } from '../../components/Titulo';
 import { Icon } from '../../components/ui';
 import { abrirLink } from '../../components/NavDentro';
 import { CampoData } from '../../components/CampoData';
@@ -54,7 +55,7 @@ export function CrmStudio({ data, onChange, onClose }: { data: Partial<CrmData>;
       <div className="crm-body">
         {d.negocios.length === 0 ? (
           <div className="crm-vazio">
-            <h2>Seu CRM começa com o primeiro negócio</h2>
+            <Titulo n={2} grande icone="target">Seu CRM começa com o primeiro negócio</Titulo>
             <p>Cada negócio tem sempre um próximo passo com data. A tela Hoje mostra, em ordem, o que fazer para vender.</p>
             <div><button className="crm-btn pri" onClick={() => setNovo(true)}><Icon name="plus" size={14} /> Cadastrar o primeiro</button>
               {COM_EXEMPLOS && <button className="crm-btn" onClick={() => set({ ...exemplo(Date.now()), title: d.title })}>Ver com dados de exemplo</button>}</div>
@@ -113,12 +114,12 @@ function Hoje({ d, agora, onAbrir, onFeito, onWhats, onAdiar }: { d: CrmData; ag
   return (
     <div className="crm-hoje">
       <div className="crm-hoje-top">
-        <h2>{agir.length === 0 ? 'Tudo em dia por hoje' : `${agir.length} ${agir.length === 1 ? 'coisa' : 'coisas'} para fazer hoje`}</h2>
+        <Titulo n={2} grande tom={agir.length ? 'atencao' : 'ok'} icone={agir.length ? 'clock' : 'check'}>{agir.length === 0 ? 'Tudo em dia por hoje' : `${agir.length} ${agir.length === 1 ? 'coisa' : 'coisas'} para fazer hoje`}</Titulo>
         {agir.length > 0 && <p>{brl(emJogo)} dependem disso. Comece de cima: a ordem já considera atraso, valor e chance de fechar.</p>}
         {agir.length === 0 && <p>Nenhum negócio atrasado, parado ou sem próximo passo.</p>}
       </div>
       <ul className="crm-lista">{agir.map(linha)}</ul>
-      {depois.length > 0 && <><h3 className="crm-sub">Amanhã</h3><ul className="crm-lista leve">{depois.map(linha)}</ul></>}
+      {depois.length > 0 && <><Titulo icone="cal">Amanhã</Titulo><ul className="crm-lista leve">{depois.map(linha)}</ul></>}
     </div>
   );
 }
@@ -358,7 +359,7 @@ function Numeros({ d, agora }: { d: CrmData; agora: number }) {
       </div>
 
       <section className="crm-graf larga">
-        <h3>Meta do mês</h3>
+        <Titulo tom={nm.meta && !nm.faltaMeta ? 'ok' : 'neutro'} icone="target">Meta do mês</Titulo>
         {nm.meta ? <>
           <div className="crm-metao"><i style={{ width: `${pct}%` }} /><u style={{ left: `${diaPct}%` }} title="Onde o mês está hoje" /></div>
           <div className="crm-metao-l"><b>{brl(nm.ganhoMes)}</b> de {brl(nm.meta)} ({pct}%)<span>{nm.faltaMeta ? `Faltam ${brl(nm.faltaMeta)}. ${nm.previsao >= nm.faltaMeta ? 'A previsão do funil cobre o que falta.' : `A previsão do funil cobre ${brl(nm.previsao)}: precisa de mais negócios.`}` : 'Meta batida.'} {nm.ritmo >= 0 ? 'No ritmo do mês.' : `${-nm.ritmo} pontos atrás do ritmo do mês (risco na barra = hoje).`}</span></div>
@@ -366,7 +367,7 @@ function Numeros({ d, agora }: { d: CrmData; agora: number }) {
       </section>
 
       <section className="crm-graf">
-        <h3>Funil <small>quantos chegaram em cada etapa e quantos seguiram</small></h3>
+        <Titulo icone="align-ch" dica="quantos chegaram em cada etapa e quantos seguiram">Funil</Titulo>
         <div className="crm-funilg">
           {nm.funil.map((f, i) => (
             <div key={f.id} className="crm-fl">
@@ -382,7 +383,7 @@ function Numeros({ d, agora }: { d: CrmData; agora: number }) {
       </section>
 
       <section className="crm-graf">
-        <h3>Vendas por semana <small>últimas 8 semanas</small></h3>
+        <Titulo icone="chart" dica="últimas 8 semanas">Vendas por semana</Titulo>
         {nm.semanas.some((s) => s.ganho > 0) ? (
           <div className="crm-barras">
             <div className="crm-eixo"><span>{curto(maxS)}</span><span>{curto(maxS / 2)}</span><span>0</span></div>
@@ -396,14 +397,14 @@ function Numeros({ d, agora }: { d: CrmData; agora: number }) {
       </section>
 
       <section className="crm-graf">
-        <h3>Por que se perde</h3>
+        <Titulo icone="alert">Por que se perde</Titulo>
         {nm.motivos.length ? <div className="crm-hbars">{nm.motivos.map((m) => (
           <Dica key={m.nome} t={`${m.qtd} ${m.qtd === 1 ? 'negócio' : 'negócios'} · ${brl(m.valor)} perdidos`}><div className="crm-hb"><span>{m.nome}</span><div><i className="neutro" style={{ width: `${(m.qtd / maxM) * 100}%` }} /></div><b>{m.qtd}</b></div></Dica>
         ))}</div> : <p className="crm-semdado">Nenhum negócio perdido registrado.</p>}
       </section>
 
       <section className="crm-graf">
-        <h3>De onde vêm os negócios <small className="crm-leg"><i /> vendido <i className="b" /> em aberto</small></h3>
+        <Titulo icone="route" lado={<span className="crm-leg"><i /> vendido <i className="b" /> em aberto</span>}>De onde vêm os negócios</Titulo>
         {nm.origens.length ? <div className="crm-hbars">{nm.origens.map((o) => (
           <Dica key={o.nome} t={`${o.qtd} ${o.qtd === 1 ? 'negócio' : 'negócios'} · ${brl(o.ganho)} vendidos · ${brl(o.aberto)} em aberto`}><div className="crm-hb"><span>{o.nome}</span><div className="pilha">{o.ganho > 0 && <i style={{ width: `${(o.ganho / maxO) * 100}%` }} />}{o.aberto > 0 && <i className="b" style={{ width: `${(o.aberto / maxO) * 100}%` }} />}</div><b>{curto(o.ganho + o.aberto)}</b></div></Dica>
         ))}</div> : <p className="crm-semdado">Sem negócios.</p>}

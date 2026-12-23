@@ -3,6 +3,7 @@ import { desktop, type SsoConfig, type SsoProvedor } from '../platform';
 import { useTrama } from '../data/store';
 import { rebaixarSemPin } from '../data/sso';
 import { BotaoEmpresa, LogoProvedor, PROVEDOR_SSO } from '../components/BotaoEmpresa';
+import { Titulo } from '../components/Titulo';
 import { ROLE_LABEL } from '../data/types';
 import { fraseDoErro } from '../data/voz';
 
@@ -44,8 +45,8 @@ export function LoginEmpresa() {
 
   const head = (
     <div>
-      <h2 className="h2" style={{ fontSize: 20, lineHeight: '28px', margin: 0 }}>Login da empresa</h2>
-      <p className="t2" style={{ margin: '4px 0 0', fontSize: 13.5, lineHeight: '20px' }}>A equipe entra no trama com a mesma conta que usa nos outros sistemas da empresa. Quem sai da empresa ou perde o acesso lá não entra mais aqui.</p>
+      <Titulo n={2} grande icone="key">Login da empresa</Titulo>
+      <p className="t2" style={{ margin: '8px 0 0', fontSize: 13.5, lineHeight: '20px' }}>A equipe entra no trama com a mesma conta que usa nos outros sistemas da empresa. Quem sai da empresa ou perde o acesso lá não entra mais aqui.</p>
     </div>
   );
   if (!desktop) return <section className="cfg-sec">{head}<div className="card cfg-card t2">Disponível no app de desktop.</div></section>;

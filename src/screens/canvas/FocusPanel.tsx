@@ -104,6 +104,8 @@ export function FocusPanel(p: Props) {
 }
 
 /* ---------- Documento (PDF) ---------- */
+/** O número da seção é a marca do título no papel. Mais escuro que o coral puro: o papel é branco nos dois temas. */
+const SECAO = { color: 'color-mix(in srgb, var(--accent) 80%, var(--ink))' };
 function firstPage(meta: string) {
   const m = meta.match(/(\d+)/);
   return m ? Number(m[1]) : 1;
@@ -173,7 +175,7 @@ function DocBody(p: Props) {
             </div>
             {page === 12 && d.title.startsWith('Manual do executor') ? (
               <>
-                <h3 style={{ margin: '20px 0 8px', fontSize: 17, lineHeight: '24px', color: 'var(--ink)', fontWeight: 600 }}>4.2 Preenchimento do checklist</h3>
+                <h3 style={{ margin: '20px 0 8px', fontSize: 17, lineHeight: '24px', color: 'var(--ink)', fontWeight: 600 }}><span style={SECAO}>4.2</span> Preenchimento do checklist</h3>
                 <p style={{ margin: '0 0 10px' }}>O checklist abre quando a ordem entra em execução. Os itens variam conforme o Tipo de Nota e o Centro de Trabalho do equipamento.</p>
                 <p style={{ margin: '0 0 10px' }}>Cada item deve ser marcado como Conforme, Não conforme ou Não se aplica.</p>
                 <p style={{ margin: '0 0 14px', background: 'color-mix(in srgb, var(--accent) 8%, transparent)', boxShadow: 'inset 2px 0 0 var(--accent)', color: 'var(--ink)', padding: '6px 10px', borderRadius: 2 }}>
@@ -197,7 +199,7 @@ function DocBody(p: Props) {
                     </>
                   )}
                 </figure>
-                <h3 style={{ margin: '18px 0 8px', fontSize: 15, lineHeight: '22px', color: 'var(--ink)', fontWeight: 600 }}>4.3 Itens não conformes</h3>
+                <h3 style={{ margin: '18px 0 8px', fontSize: 15, lineHeight: '22px', color: 'var(--ink)', fontWeight: 600 }}><span style={SECAO}>4.3</span> Itens não conformes</h3>
                 <p style={{ margin: 0 }}>Um item Não conforme gera uma nota de manutenção vinculada à ordem. O executor anexa foto e descreve o desvio antes de seguir.</p>
               </>
             ) : (
