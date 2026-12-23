@@ -1,0 +1,46 @@
+name: Testes no Windows
+
+# O leitor do código e o mapa ao vivo num Windows de verdade: lá os caminhos têm barra invertida, o sistema avisa as
+# mudanças de outro jeito, o Git troca o fim das linhas e uma pasta com arquivo aberto não se apaga.
+# Só testa. Não monta instalador e não publica nada.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  por-dentro:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Cada teste roda mesmo que o anterior falhe: assim uma rodada conta tudo.
+      - run: node tests/por-dentro-vigia-0.43.cjs
+      - if: ${{ !cancelled() }}
+        run: node tests/por-dentro-leitor-0.43.cjs
+      - if: ${{ !cancelled() }}
+        run: node tests/por-dentro-dados-0.43.cjs
+      - if: ${{ !cancelled() }}
+        run: node tests/por-dentro-processo-0.43.cjs
+      # O app de verdade, aberto na tela do Windows.
+      - if: ${{ !cancelled() }}
+        run: npm run build
+      - if: ${{ !cancelled() }}
+        run: npm install --no-save --ignore-scripts playwright@1.63.0
+      - if: ${{ !cancelled() }}
+        run: node tests/por-dentro-windows-0.43.mjs fotos-windows
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos-windows
+          path: fotos-windows
+          if-no-files-found: ignore

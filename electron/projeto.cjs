@@ -211,13 +211,16 @@ function setup({ getMain, userData, remoto, copias }) {
   const save = () => { try { fs.writeFileSync(store, JSON.stringify([...allowed].slice(-40))); } catch { /* */ } };
   const allow = (root) => { const p = path.resolve(root); allowed.delete(p); allowed.add(p); save(); };
   /** Pasta liberada? Se não, pergunta numa janela do sistema (o quadro não consegue responder por você). */
+  /** As perguntas que estão na tela agora: quem precisa da mesma pasta espera a mesma resposta. */
+  const perguntas = new Map();
   async function ensure(root) {
     const id = copiaDe(root);
     if (id) { const f = copias?.(); if (!f) throw new Error('A Frota ainda está abrindo.'); const p = path.resolve(f.pasta(id)); deAgente.add(p); return p; }
     const base = path.resolve(String(root || ''));
     if (!root || !path.isAbsolute(String(root)) || !fs.existsSync(base) || !fs.statSync(base).isDirectory()) throw new Error('Pasta não encontrada.');
     if (allowed.has(base)) return base;
-    const r = await dialog.showMessageBox(getMain(), { type: 'question', buttons: ['Permitir', 'Cancelar'], defaultId: 0, cancelId: 1, title: 'Abrir pasta no trama', message: 'Permitir que o trama leia e edite arquivos desta pasta?', detail: base });
+    if (!perguntas.has(base)) perguntas.set(base, dialog.showMessageBox(getMain(), { type: 'question', buttons: ['Permitir', 'Cancelar'], defaultId: 0, cancelId: 1, title: 'Abrir pasta no trama', message: 'Permitir que o trama leia e edite arquivos desta pasta?', detail: base }).finally(() => perguntas.delete(base)));
+    const r = await perguntas.get(base);
     if (r.response !== 0) throw new Error('Pasta não liberada.');
     allow(base);
     return base;
