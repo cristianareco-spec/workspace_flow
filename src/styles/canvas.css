@@ -177,7 +177,7 @@
 .note textarea { color: var(--cfg); flex: 1; }
 .note textarea::placeholder, .shape-text textarea::placeholder, .text-el textarea::placeholder { color: currentColor; opacity: .45; }
 .note .note-body { margin-top: 6px; overflow: auto; flex: 1; min-height: 0; }
-.note .md { --md-traco: var(--cln); color: inherit; font-size: 13px; line-height: 19px; } .note.c-branco .md { --md-traco: var(--accent); }
+.note .md { --md-traco: color-mix(in srgb, var(--cln) 70%, var(--cfg)); color: inherit; font-size: 13px; line-height: 19px; } .note.c-branco .md { --md-traco: var(--accent); }
 .note .md h3, .note .md h4 { color: inherit; margin-top: 8px; }
 .note .note-ph { margin: 6px 0 0; font-size: 13px; opacity: .5; }
 
