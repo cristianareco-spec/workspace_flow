@@ -122,6 +122,14 @@ const troca = (c, ni, n) => ({ ...c, niveis: c.niveis.map((x, i) => (i === ni ? 
   t('pavimento "A" e pavimento "2": o aviso diz qual é', as.length === 2 && diz.join() === 'A,2', [as.map((a) => a.t), diz]);
   const nua = { ...so, niveis: so.niveis.map((n) => ({ ...n, pilares: [], vigas: [], escadas: [], laje: 'nenhuma' })) }, rep = avisosDaCasa(nua).filter((a) => { const o = K.ondeDoAviso(nua, a); return o && a.t.includes(o); }); t('a frase que já diz o pavimento não o repete', !rep.length && avisosDaCasa(nua).length > 3, rep.map((a) => a.t));
 }
+/* Pilar solto, posto à mão, não é a estrutura: as vigas e os outros pilares continuam fora da conta. */
+{
+  const c0 = modelo('dois'), n0 = c0.niveis[0], nua = { ...n0, pilares: [], vigas: [] }, um = troca(c0, 0, { ...nua, pilares: [{ id: 'meu', p: [2.2, 1.6], w: 0.2, d: 0.2 }] }), a = aviso(um, 'sem-estrutura');
+  t('um pilar posto à mão não cala o aviso da estrutura', a?.acao === 'estrutura' && /1 pilar\b/.test(a.t) && /viga/.test(a.t), lista(um));
+  const feita = troca(um, 0, C.sugerirEstrutura(um.niveis[0])); t('resolvida, o aviso sai, o pilar da pessoa fica e a conta sobe', !aviso(feita, 'sem-estrutura') && feita.niveis[0].pilares.some((p) => p.id === 'meu') && orcar(feita).total > orcar(um).total + 5000, [lista(feita), orcar(um).total, orcar(feita).total]);
+  t('quem tem a estrutura e tira um pilar, ou põe outro, não ouve nada', !aviso(apaga(c0, 0, n0.pilares[0].id), 'sem-estrutura') && !aviso(troca(c0, 0, { ...n0, pilares: [...n0.pilares, { id: 'meu', p: [2.2, 1.6], w: 0.2, d: 0.2 }] }), 'sem-estrutura'));
+  t('sem pilar nenhum, mas com as vigas: a frase diz só o que falta', /está sem pilares\.$/.test(aviso(troca(c0, 0, { ...n0, pilares: [] }), 'sem-estrutura')?.t ?? ''), lista(troca(c0, 0, { ...n0, pilares: [] })));
+}
 /* Duas peças iguais no mesmo ponto: uma esconde a outra na planta, e a conta soma as duas. */
 {
   const com = (n, onde, xs, mais = {}) => ({ ...modelo('dois'), ...mais, niveis: [{ ...n, [onde]: [...n[onde], ...xs] }] }), n = modelo('dois').niveis[0], pilar = (id, x) => ({ id, p: [x, 1.6], w: 0.2, d: 0.2 }), sofa = (id, x, tipo = 'sofa') => ({ id, tipo, p: [x, 1.6], w: 1, d: 0.8, rot: 0 }), dobro = (c) => aviso(c, 'peca-dobrada');
@@ -129,6 +137,9 @@ const troca = (c, ni, n) => ({ ...c, niveis: c.niveis.map((x, i) => (i === ni ? 
   t('e tirar um resolve', !dobro(apaga(dois, 0, 'x2'))); t('dois pilares lado a lado, nada a dizer', !dobro(com(n, 'pilares', [pilar('x1', 2.2), pilar('x2', 2.5)])));
   const incl = modelo('dois').incl, fora = dobro(com(n, 'moveis', [sofa('s1', 2.2), sofa('s2', 2.2), sofa('s3', 2.2)], { incl: { ...incl, moveis: false } })), dentro = dobro(com(n, 'moveis', [sofa('s1', 2.2), sofa('s2', 2.2), sofa('s3', 2.2)], { incl: { ...incl, moveis: true } }));
   t('três sofás empilhados: diz quantos, e só fala em conta quando o móvel entra nela', /Sofá/.test(fora?.t ?? '') && /três/.test(fora.t) && !/na conta/.test(fora.t) && /na conta/.test(dentro?.t ?? ''), [fora?.t, dentro?.t]); t('móveis diferentes no mesmo ponto, nada a dizer', !dobro(com(n, 'moveis', [sofa('s1', 2.2), sofa('s2', 2.2, 'mesa')])));
+  // Louça entra na conta pela hidráulica, mesmo sem os móveis; carro não custa nada, mesmo com eles. A frase segue o preço.
+  const erradas = Object.keys(C.MOVEIS).flatMap((tipo) => [true, false].flatMap((moveis) => { const mais = { incl: { ...incl, moveis } }, um = com(n, 'moveis', [sofa('s1', 2.2, tipo)], mais), dois = com(n, 'moveis', [sofa('s1', 2.2, tipo), sofa('s2', 2.2, tipo)], mais), soma = orcar(dois).total - orcar(um).total, a = dobro(dois); return !a || /na conta/.test(a.t) !== soma > 0.5 ? [[tipo, moveis, Math.round(soma), a?.t]] : []; }));
+  t('móvel dobrado: a frase fala em conta só quando o segundo soma de verdade', !erradas.length, erradas);
   const so = { ...C.novaCasa(), niveis: [{ ...C.novaCasa().niveis[0], pilares: [pilar('x1', 1), pilar('x2', 1)] }] }; t('vale também antes do primeiro cômodo', !!dobro(so), lista(so)); t('nenhuma casa pronta sai com peça dobrada', M.MODELOS_CASA.every((m) => !dobro(m.faz())));
 }
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-avisos: sem erros', `(${ok} ok)`);

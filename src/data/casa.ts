@@ -1858,6 +1858,8 @@ export function sugerirEstrutura(n: Nivel): Nivel {
   }
   return { ...n, pilares: pilares.map((p) => (p.auto ? aoLongo(n, p) : p)), vigas };
 }
+/** A estrutura já entrou neste pavimento, mesmo que a pessoa tenha tirado parte dela. Pilar solto, posto à mão, não conta: as vigas e os outros pilares ainda faltam. */
+export const temEstrutura = (n: Pick<Nivel, 'pilares' | 'vigas'>) => n.vigas.length > 0 || n.pilares.some((p) => p.auto);
 /** Quantos lados de um pilar a parede cobre, deitado e em pé. Onde há porta ou janela, ela não cobre. */
 export function ladosCobertos(n: Pick<Nivel, 'paredes' | 'aberturas'>, p: Pt, comprido: number, muro = false): [number, number] {
   const cobre = (u: Pt) => [comprido / 2, -comprido / 2].filter((s) => { const q = mais(p, u, s); return n.paredes.some((w) => { if (w.tipo === 'aberto' || (w.tipo === 'muro' && !muro)) return false; const k = noTrecho(q, w.a, w.b), t = k.t * compDe(w); return k.d < 0.02 && !n.aberturas.some((o) => o.parede === w.id && Math.abs(t - o.pos) < o.w / 2); }); }).length;

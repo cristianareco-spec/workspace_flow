@@ -10,7 +10,7 @@
  */
 import { conv } from './build';
 import {
-  abertosDe, acessoDosComodos, aguasDe, alturaDe, ambientes, analisar, apoioDaEmpena, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, atravessado, caixaDaEscada, caixaGirada, comBeiral, compDe, contornoAcima, contornos, dentroDe, dist, divisas, emBalanco, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, foraDoLote, forroDe, inserirParede, integrados, JANELAS, ladosDaAbertura, MOVEIS, naFace, naLinha, nivelDeComodos, noCaminho, noTrecho, novaAbertura, patamaresDaEscada, PAREDES, PILARES, PORTAS_DA_RUA, PRECO_MAX, recorte, seCruzam, pontasComBeiral, pontasLivres, pontasNaPlanta, PORTAS, semAba, semCobertura, semJanela, semTeto, semVao, sobraDoTelhado, subidas, TELHAS, vagoEm, vaosDe, visto,
+  abertosDe, acessoDosComodos, aguasDe, alturaDe, ambientes, analisar, apoioDaEmpena, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, atravessado, caixaDaEscada, caixaGirada, comBeiral, compDe, contornoAcima, contornos, dentroDe, dist, divisas, emBalanco, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, foraDoLote, forroDe, inserirParede, integrados, JANELAS, ladosDaAbertura, MOVEIS, naFace, naLinha, nivelDeComodos, noCaminho, noTrecho, novaAbertura, patamaresDaEscada, PAREDES, PILARES, PORTAS_DA_RUA, PRECO_MAX, recorte, seCruzam, pontasComBeiral, pontasLivres, pontasNaPlanta, PORTAS, semAba, semCobertura, semJanela, semTeto, semVao, sobraDoTelhado, subidas, TELHAS, temEstrutura, vagoEm, vaosDe, visto,
   type Abertura, type Casa, type Lado, type ModeloPilar, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pt, type Regiao, type Telhado, type TipoMovel, type Uso,
 } from './casa';
 
@@ -418,9 +418,9 @@ const eLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')}
 /** Em casa de mais de um pavimento: em qual deles está o que falta, quando a frase ainda não diz. */
 export const ondeDoAviso = (casa: Casa, a: AvisoCasa) => { const n = casa.niveis[a.ni]?.nome ?? ''; return casa.niveis.length > 1 && !a.jaDiz && !/^(A casa|Parte da casa)\b/.test(a.t) ? n : ''; };
 /** Peças iguais no mesmo ponto: uma esconde a outra na planta e no 3D, e a conta soma todas. */
-function dobradas(n: Nivel): { nome: string; ids: string[]; movel: boolean } | null {
-  const grupos: { nome: string; ps: { id: string; p: Pt }[]; movel?: true }[] = [{ nome: 'Pilar', ps: n.pilares }, { nome: 'Escada', ps: n.escadas }, ...(Object.keys(MOVEIS) as TipoMovel[]).map((k) => ({ nome: MOVEIS[k].label, ps: n.moveis.filter((m) => m.tipo === k), movel: true as const }))];
-  for (const { nome, ps, movel } of grupos) for (const o of ps) { const ids = ps.filter((x) => dist(x.p, o.p) < 0.05).map((x) => x.id); if (ids.length > 1) return { nome, ids, movel: !!movel }; }
+function dobradas(n: Nivel): { nome: string; ids: string[] } | null {
+  const grupos: { nome: string; ps: { id: string; p: Pt }[] }[] = [{ nome: 'Pilar', ps: n.pilares }, { nome: 'Escada', ps: n.escadas }, ...(Object.keys(MOVEIS) as TipoMovel[]).map((k) => ({ nome: MOVEIS[k].label, ps: n.moveis.filter((m) => m.tipo === k) }))];
+  for (const { nome, ps } of grupos) for (const o of ps) { const ids = ps.filter((x) => dist(x.p, o.p) < 0.05).map((x) => x.id); if (ids.length > 1) return { nome, ids }; }
   return null;
 }
 /** O que está faltando e deixaria o custo menor do que a obra real. */
@@ -429,7 +429,7 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
   casa.niveis.forEach((n, ni) => {
     const amb = ambientes(n), topo = ni === casa.niveis.length - 1;
     const pedeEscada = () => { if (!topo && !n.escadas.length) out.push({ id: 'sem-escada', ni, acao: 'escada', jaDiz: true, t: `Falta a escada para subir ${doNivel(n)}.` }); };
-    const emDobro = () => { const d = dobradas(n); if (d) { const q = d.ids.length, conta = !d.movel || casa.incl.moveis; out.push({ id: 'peca-dobrada', ni, acao: 'ver', peca: d.ids[q - 1], t: `${d.nome}: há ${['duas', 'três', 'quatro'][q - 2] ?? q} peças no mesmo lugar${conta ? `, e ${q === 2 ? 'as duas' : 'todas'} entram na conta` : ''}.` }); } };
+    const emDobro = () => { const d = dobradas(n); if (d) { const q = d.ids.length, conta = custoDaPeca(orcar(casa), d.ids[q - 1]).total > 0; out.push({ id: 'peca-dobrada', ni, acao: 'ver', peca: d.ids[q - 1], t: `${d.nome}: há ${['duas', 'três', 'quatro'][q - 2] ?? q} peças no mesmo lugar${conta ? `, e ${q === 2 ? 'as duas' : 'todas'} entram na conta` : ''}.` }); } };
     if (!amb.length) {
       if (n.paredes.some((p) => p.tipo !== 'muro' && p.tipo !== 'aberto')) out.push({ id: 'sem-comodo', ni, jaDiz: true, t: `${n.nome}: as paredes ainda não fecham nenhum cômodo.` });
       if (!topo && ambientes(casa.niveis[ni + 1]).length) pedeEscada();
@@ -486,7 +486,8 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
     const finas = portas.filter(({ o }) => o.w < 0.595 && !['vao', 'portao'].includes(o.modelo));
     if (finas.length) out.push({ id: 'porta-estreita', ni, acao: 'ver', peca: finas[0].o.id, t: finas.length === 1 ? `1 porta tem só ${Math.round(finas[0].o.w * 100)} cm de largura.` : `${finas.length} portas têm menos de 60 cm de largura.` });
     if (presa.length) out.push({ id: 'movel-parede', ni, acao: 'ver', peca: presa[0].id, t: presa.length === 1 ? `${MOVEIS[presa[0].tipo].label}: há uma parede passando pelo meio.` : `${presa.length} móveis estão com uma parede passando pelo meio.` });
-    if (!n.pilares.length && n.paredes.some((p) => PAREDES[p.tipo].esp > 0.1 && p.tipo !== 'muro')) out.push({ id: 'sem-estrutura', ni, acao: 'estrutura', jaDiz: true, t: `${n.nome} está sem pilares e vigas.` });
+    const soltos = n.pilares.length;
+    if ((!soltos || !temEstrutura(n)) && n.paredes.some((p) => PAREDES[p.tipo].esp > 0.1 && p.tipo !== 'muro')) out.push({ id: 'sem-estrutura', ni, acao: 'estrutura', jaDiz: true, t: soltos ? `${n.nome} tem ${soltos === 1 ? '1 pilar' : `${soltos} pilares`} e nenhuma viga.` : `${n.nome} está sem pilares${n.vigas.length ? '' : ' e vigas'}.` });
     if (n.laje === 'nenhuma' && cima && areasDoNivel(cima).construida > 0) out.push({ id: 'sem-laje', ni, acao: 'laje', jaDiz: true, t: `Falta a laje entre ${n.nome} e ${cima.nome}.` });
     const solto = semApoio(casa, ni);
     if (solto && cima) out.push({ id: 'sem-apoio', ni: ni + 1, acao: 'ver', peca: solto.id, jaDiz: true, t: `${cima.nome} passa ${dec(solto.d)} m para fora ${doNivel(n)}, sem pilar embaixo.` });

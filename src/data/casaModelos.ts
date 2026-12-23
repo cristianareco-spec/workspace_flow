@@ -3,7 +3,7 @@
  * Todas nascem do mesmo jeito: retângulos dos cômodos → paredes → portas e janelas → estrutura → telhado → móveis.
  */
 import {
-  abrirAutomatico, acompanhar, ambientes, analisar, caixaGirada, caixaDaEscada, centroAbertura, comodosDe, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, daParaAndar, dentroDe, dist, divisas, fechaCaminho, integrados, escadaMedidas, inserirParede, JANELAS, ladosDaAbertura, medidaLivre, MOVEIS, moverParede, naFace, noCaminho, nivelDeComodos, novaAbertura, novoComodo, novoId, noTrecho, posicaoLivre, PORTAS, semCobertura, semTeto, seCruzam, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe, comGiro, patamaresDaEscada, usos, vagoEm,
+  abrirAutomatico, acompanhar, ambientes, analisar, caixaGirada, caixaDaEscada, centroAbertura, comodosDe, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, daParaAndar, dentroDe, dist, divisas, fechaCaminho, integrados, escadaMedidas, inserirParede, JANELAS, ladosDaAbertura, medidaLivre, MOVEIS, moverParede, naFace, noCaminho, nivelDeComodos, novaAbertura, novoComodo, novoId, noTrecho, posicaoLivre, PORTAS, semCobertura, semTeto, seCruzam, sincronizar, sugerirEstrutura, telhadoAutomatico, temEstrutura, usoDe, comGiro, patamaresDaEscada, usos, vagoEm,
   ACABAMENTOS, FORROS, FUNDACOES, PADROES, PRECO_MAX, PISOS, REGIOES, TELHADOS, TELHAS, USOS,
   type Abertura, type Acabamento, type Ambiente, type Casa, type Comodo, type Escada, type Face, type Forro, type LadoCom, type Lote, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type OpTelhado, type Parede, type Piso, type Pilar, type Pt, type Telhado, type TipoMovel, type TipoParede, type Uso, type Viga,
 } from './casa';
@@ -611,7 +611,7 @@ function recomeco(novos: Lido[], velhos: Velho[]): Pt {
 }
 /** Pilares e vigas da planta nova. O lugar que já existia e estava vazio continua vazio: a pessoa tirou. Andar que não tinha estrutura nenhuma ganha a dele inteira. */
 function estruturar(n: Nivel, v?: Nivel): Nivel {
-  const r = sugerirEstrutura(n); if (!v || !(v.pilares.length + v.vigas.length)) return r;
+  const r = sugerirEstrutura(n); if (!v || !temEstrutura(v)) return r;
   const quer = sugerirEstrutura(v), perto = (a: Pilar, b: Pilar) => dist(a.p, b.p) < 0.3, junto = (p: Pt, q: Pt) => dist(p, q) < 0.1, igual = (a: Viga, b: Viga) => (junto(a.a, b.a) && junto(a.b, b.b)) || (junto(a.a, b.b) && junto(a.b, b.a));
   const semP = quer.pilares.filter((p) => !v.pilares.some((x) => perto(x, p))), semV = quer.vigas.filter((p) => !v.vigas.some((x) => igual(x, p)));
   return { ...r, pilares: r.pilares.filter((p) => !p.auto || !semP.some((x) => perto(x, p))), vigas: r.vigas.filter((p) => !p.auto || !semV.some((x) => igual(x, p))) };
