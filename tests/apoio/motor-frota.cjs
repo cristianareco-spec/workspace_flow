@@ -53,4 +53,6 @@ async function rodar(PARTES) {
 }
 /** "Só a pessoa lê": no Windows quem cuida disso é a pasta dela, e estes números não dizem nada. */
 const soDela = (f, modo = 0) => WIN || (modo ? (fs.statSync(f).mode & 0o777) === modo : (fs.statSync(f).mode & 0o077) === 0);
-module.exports = { WIN, soDela, fs, path, T, g, ok, erros, dorme, falha, parado, projetoNovo, motor, rodar };
+/** O texto de um arquivo, com o fim de linha do Linux: no Windows o Git grava \r\n sozinho, e isso não muda o conteúdo. */
+const texto = (...p) => { const s = fs.readFileSync(path.join(...p), 'utf8'); return WIN ? s.replace(/\r\n/g, '\n') : s; };
+module.exports = { WIN, soDela, texto, fs, path, T, g, ok, erros, dorme, falha, parado, projetoNovo, motor, rodar };

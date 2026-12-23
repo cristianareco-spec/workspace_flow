@@ -1,7 +1,7 @@
 // Frota (0.41): o motor com Git de verdade, terminal de verdade e um agente de mentira que fala como o Claude Code
 // (gancho HTTP) e como o Codex (gancho por comando, passando pelo electron/frota-sinal.cjs).
 // Uso: node tests/frota-motor-0.41.cjs [parte]   (sem parte roda tudo; partes: outros, outrosTela, outrosCuidados, assumir, basico, permissao, juntar, conflito, trocado, aninhado, cuidados, passos, resto)
-const { WIN, soDela, fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
+const { texto, WIN, soDela, fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
 
 const PARTES = {
   // Cursor, Antigravity e Copilot: a mesma tarefa, cada um com o jeito dele de avisar e de receber a resposta
@@ -134,7 +134,7 @@ const PARTES = {
     ok(ta.mudou.mais === 3 && ta.mudou.menos === 1 && ta.resposta === 'Terminei.', 'contagem do claude ' + JSON.stringify(ta.mudou));
     ok(ta.arquivos?.length === 2 && ta.arquivos.every((x) => x.arquivo && !x.arquivo.startsWith('/')), 'nomes dos arquivos ao vivo ' + JSON.stringify(ta.arquivos));
     ok(tb.sessaoId === '01a29e00-136c-79c0-9707-a608a2e225a8', 'sessão do codex guardada');
-    ok(fs.readFileSync(path.join(root, 'preco.txt'), 'utf8') === 'um\ndois\ntres\n' && !fs.existsSync(path.join(root, 'outra.txt')), 'o projeto não muda enquanto os agentes trabalham');
+    ok(texto(root, 'preco.txt') === 'um\ndois\ntres\n' && !fs.existsSync(path.join(root, 'outra.txt')), 'o projeto não muda enquanto os agentes trabalham');
     ok(g(root, 'status', '--porcelain') === '', 'projeto limpo');
     const l = m.linhas(), la = l.find((x) => x.args?.includes('--settings')).args;
     ok(!la.some((x) => /[$`"&;]/.test(x)) && la.includes('--model') && la[la.indexOf('--model') + 1] === 'opus' && la[la.indexOf('--effort') + 1] === 'high', 'pedido não entra cru na linha de comando');
@@ -189,14 +189,14 @@ const PARTES = {
     await falha(m.f.juntar(a.id), /ainda está trabalhando/, 'juntar trabalhando');
     await m.ate(a.id, (t) => parado(t) && t.mudou.arquivos === 1, 'termina'); await dorme(500);
     const wt = m.copia(a.id);
-    m.sim = false; ok((await m.f.juntar(a.id)).ok === false && fs.readFileSync(path.join(root, 'preco.txt'), 'utf8').includes('dois'), 'sem confirmar, nada muda'); m.sim = true;
-    fs.writeFileSync(path.join(root, 'preco.txt'), 'mexido\n'); await falha(m.f.juntar(a.id), /não gravadas em preco\.txt/, 'projeto com mudança não gravada'); ok(fs.readFileSync(path.join(root, 'preco.txt'), 'utf8') === 'mexido\n', 'mudança da pessoa preservada'); g(root, 'checkout', '--', 'preco.txt');
+    m.sim = false; ok((await m.f.juntar(a.id)).ok === false && texto(root, 'preco.txt').includes('dois'), 'sem confirmar, nada muda'); m.sim = true;
+    fs.writeFileSync(path.join(root, 'preco.txt'), 'mexido\n'); await falha(m.f.juntar(a.id), /não gravadas em preco\.txt/, 'projeto com mudança não gravada'); ok(texto(root, 'preco.txt') === 'mexido\n', 'mudança da pessoa preservada'); g(root, 'checkout', '--', 'preco.txt');
     g(root, 'checkout', '-q', '-b', 'outro'); await falha(m.f.juntar(a.id), /ramo outro/, 'projeto em outro ramo'); g(root, 'checkout', '-q', 'main');
     fs.writeFileSync(path.join(wt, '.env'), 'X=1\n'); await falha(m.f.juntar(a.id), /chaves ou senhas/, 'arquivo de chaves'); fs.rmSync(path.join(wt, '.env'));
     fs.mkdirSync(path.join(wt, 'node_modules')); fs.writeFileSync(path.join(wt, 'node_modules/x'), '');
     const r = await m.f.juntar(a.id);
     ok(r.ok && !r.sobrou, 'juntou ' + JSON.stringify(r));
-    ok(fs.readFileSync(path.join(root, 'preco.txt'), 'utf8').includes('DOIS') && g(root, 'status', '--porcelain') === '', 'projeto com a mudança e limpo');
+    ok(texto(root, 'preco.txt').includes('DOIS') && g(root, 'status', '--porcelain') === '', 'projeto com a mudança e limpo');
     ok(!fs.existsSync(wt) && !g(root, 'branch').includes('trama/') && g(root, 'worktree', 'list').trim().split('\n').length === 1, 'cópia e ramo removidos');
     ok(!fs.existsSync(path.join(T, 'gancho-rodou')), 'ganchos do projeto não rodam');
     const t = m.t(a.id); ok(t.juntada?.commit && !t.viva && t.mudou.arquivos === 1, 'fato guardado');
@@ -214,7 +214,7 @@ const PARTES = {
     await m.f.acertar(b.id);
     await m.ate(b.id, (t) => parado(t) && t.turnos === 2 && !t.conflito, 'agente acerta');
     const l = await m.f.arquivos(b.id); ok(l.length === 1 && l[0].mais === 1, 'mostra só o que é desta tarefa ' + JSON.stringify(l));
-    ok((await m.f.juntar(b.id)).ok && fs.readFileSync(path.join(root, 'preco.txt'), 'utf8') === 'um\nBBB\nAAA\ntres\n', 'as duas mudanças no projeto');
+    ok((await m.f.juntar(b.id)).ok && texto(root, 'preco.txt') === 'um\nBBB\nAAA\ntres\n', 'as duas mudanças no projeto');
     m.f.fechar();
     // agente que não resolve: as marcas esquecidas não entram
     const m2 = motor({ NAO_RESOLVE: '1' }); const c = await m2.f.criar({ root, pedido: 'C\nescrever preco.txt zero', agente: 'claude' });
@@ -355,7 +355,7 @@ const PARTES = {
     ok(!(await m4.f.projeto(nova)).pronto, 'sem histórico'); const p = await m4.f.preparar(nova); ok(p.pronto && p.ramo === 'main' && p.semGravar === 0 && g(nova, 'ls-files').trim() === '.gitignore\nindex.html', 'histórico criado sem chaves: ' + g(nova, 'ls-files'));
     const mono = projetoNovo(); fs.mkdirSync(path.join(mono, 'apps/site'), { recursive: true }); fs.writeFileSync(path.join(mono, 'apps/site/a.txt'), 'a\n'); g(mono, 'add', '-A'); g(mono, '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'site');
     const s = await m4.f.criar({ root: path.join(mono, 'apps/site'), pedido: 'escrever a.txt b', agente: 'claude' }); await m4.ate(s.id, (x) => parado(x) && x.mudou.arquivos === 1, 'subpasta');
-    ok(m4.linhas()[0].cwd.endsWith(path.join('apps', 'site')) && (await m4.f.juntar(s.id)).ok && fs.readFileSync(path.join(mono, 'apps/site/a.txt'), 'utf8') === 'b\n', 'projeto numa subpasta'); m4.f.fechar();
+    ok(m4.linhas()[0].cwd.endsWith(path.join('apps', 'site')) && (await m4.f.juntar(s.id)).ok && texto(mono, 'apps/site/a.txt') === 'b\n', 'projeto numa subpasta'); m4.f.fechar();
   },
 };
 rodar(PARTES);

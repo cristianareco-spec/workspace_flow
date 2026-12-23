@@ -2,11 +2,11 @@
 // do motor: o que o Git ignora, os arquivos de ganchos que a frota divide com o projeto, "acertar" e pedidos ao mesmo tempo.
 // Motor e Git de verdade, agente de mentira. Uso: node tests/frota-juntar-0.41.cjs [parte]
 const { execFileSync } = require('node:child_process');
-const { WIN, fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
+const { texto, WIN, fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
 
 const H = '.cursor/hooks.json', GI = '.cursor/.gitignore';
 const igual = (a, b, m) => { const [x, y] = [a, b].map((v) => JSON.stringify(v)); ok(x === y, `${m}\n  deu:    ${x}\n  queria: ${y}`); };
-const ler = (...p) => { try { return fs.readFileSync(path.join(...p), 'utf8'); } catch (e) { return e.code; } };
+const ler = (...p) => { try { return texto(...p); } catch (e) { return e.code; } };
 const poe = (dir, arqs) => { for (const [f, c] of Object.entries(arqs)) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), c); } };
 const grava = (root, arqs, m = 'mais') => { poe(root, arqs); g(root, 'add', '-A'); g(root, '-c', 'core.hooksPath=/dev/null', 'commit', '--allow-empty', '-qm', m); };
 const novo = (arqs = {}) => { const root = projetoNovo(); grava(root, arqs); return root; };

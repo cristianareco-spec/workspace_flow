@@ -1,10 +1,10 @@
 // Frota (0.41): nada da pessoa se perde. Os casos raros em que juntar, apagar uma cópia ou reabrir o app poderia
 // estragar arquivos dela ou esconder um pedido. Mesmo motor, Git e agente de mentira de tests/frota-motor-0.41.cjs.
 // Uso: node tests/frota-guarda-0.41.cjs [parte]
-const { WIN, fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
+const { texto, WIN, fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
 const { execFileSync, spawn } = require('node:child_process');
 
-const ler = (...p) => { try { return fs.readFileSync(path.join(...p), 'utf8'); } catch (e) { return e.code; } };
+const ler = (...p) => { try { return texto(...p); } catch (e) { return e.code; } };
 const poe = (dir, arqs) => { for (const [f, c] of Object.entries(arqs)) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), c); } };
 const grava = (root, arqs, m = 'mais') => { poe(root, arqs); g(root, 'add', '-A'); g(root, '-c', 'core.hooksPath=/dev/null', 'commit', '--allow-empty', '-qm', m); };
 const situacao = (root) => g(root, 'status', '--porcelain', '-uall');
