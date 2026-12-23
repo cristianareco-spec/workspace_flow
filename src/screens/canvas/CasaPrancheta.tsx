@@ -77,8 +77,9 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   }, []);
   const enquadrar = useCallback(() => {
     if (!tam.w || !tam.h) return;
-    // À esquerda sobra lugar para o menu de pavimentos: ele não pode cobrir o canto que a pessoa quer puxar.
-    const b = limites(casa.niveis[ni], casa.lote), baixa = tam.h < 400, esq = tam.w < 480 ? 40 : 134, dir = tam.w < 700 ? 40 : 70, topo = baixa ? 84 : tam.w < 700 ? 112 : 92, pe = baixa ? 16 : 64, k = Math.max(8, Math.min(140, Math.min((tam.w - esq - dir) / Math.max(1, b.x1 - b.x0), (tam.h - topo - pe) / Math.max(1, b.y1 - b.y0))));
+    // À esquerda sobra lugar para o menu de pavimentos: ele não pode cobrir o canto que a pessoa quer puxar. Em coluna, mede o menu; deitado, ele fica embaixo.
+    const s = svg.current?.getBoundingClientRect(), menu = svg.current?.closest('.cs')?.querySelector('.cs-niveis')?.getBoundingClientRect(), coluna = !!s && !!menu && menu.height > menu.width * 0.6;
+    const b = limites(casa.niveis[ni], casa.lote), baixa = tam.h < 400, esq = coluna ? Math.min(menu!.right - s!.left + 13, tam.w * 0.4) : tam.w < 480 ? 40 : 134, dir = tam.w < 700 ? 40 : 70, topo = baixa ? 84 : tam.w < 700 ? 112 : 92, pe = baixa ? 16 : 64, k = Math.max(8, Math.min(140, Math.min((tam.w - esq - dir) / Math.max(1, b.x1 - b.x0), (tam.h - topo - pe) / Math.max(1, b.y1 - b.y0))));
     setV({ k, x: (tam.w + esq - dir) / 2 - ((b.x0 + b.x1) / 2) * k, y: topo + (tam.h - topo - pe) / 2 - ((b.y0 + b.y1) / 2) * k });
   }, [casa, ni, tam.w, tam.h]);
   // Enquadra ao abrir, ao trocar de pavimento e quando a área muda de tamanho; nunca no meio do desenho. Com a mão na planta, espera soltar:

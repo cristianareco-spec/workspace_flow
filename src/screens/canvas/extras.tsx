@@ -75,10 +75,12 @@ async function renderAgora(nodes: TramaNode[], edges: TramaEdge[], opts: RenderO
       p.setAttribute('style', `${p.getAttribute('style') ?? ''};stroke:${cs.stroke};stroke-width:${cs.strokeWidth};fill:${cs.fill};stroke-dasharray:${cs.strokeDasharray};opacity:${cs.opacity}`);
     });
     // Gráficos e ícones dentro dos elementos também pintam pelo CSS (classes e variáveis): leva a cor calculada.
+    // A planta da casa é desenhada em metros: sem dizer que o traço não cresce com ela, a parede sairia como um borrão.
     el.querySelectorAll<SVGElement>('.react-flow__node svg :is(path, circle, rect, line, polyline, polygon, ellipse, text, tspan)').forEach((p) => {
       const cs = getComputedStyle(p);
       inlined.push([p, p.getAttribute('style')]);
-      p.setAttribute('style', `${p.getAttribute('style') ?? ''};fill:${cs.fill};fill-opacity:${cs.fillOpacity};stroke:${cs.stroke};stroke-width:${cs.strokeWidth};stroke-dasharray:${cs.strokeDasharray};stroke-dashoffset:${cs.strokeDashoffset};stroke-linecap:${cs.strokeLinecap};opacity:${cs.opacity}`);
+      const letra = /^t(ext|span)$/.test(p.tagName) ? `;font-family:${cs.fontFamily};font-size:${cs.fontSize};font-weight:${cs.fontWeight};letter-spacing:${cs.letterSpacing}` : '';
+      p.setAttribute('style', `${p.getAttribute('style') ?? ''}${letra};fill:${cs.fill};fill-opacity:${cs.fillOpacity};stroke:${cs.stroke};stroke-width:${cs.strokeWidth};stroke-dasharray:${cs.strokeDasharray};stroke-dashoffset:${cs.strokeDashoffset};stroke-linecap:${cs.strokeLinecap};stroke-linejoin:${cs.strokeLinejoin};vector-effect:${cs.vectorEffect};paint-order:${cs.paintOrder};opacity:${cs.opacity}`);
     });
     if (kind === 'svg') return await toSvg(el, common);
     return await toBlob(el, common);

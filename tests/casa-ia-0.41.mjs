@@ -239,6 +239,7 @@ const dois = () => M.MODELOS_CASA.find((m) => m.id === 'dois').faz(), centro = (
   r = diz({ mudar_comodos: [{ nome: 'Quarto', largura_livre_m: 90 }] }); t('medida grande demais', r[1] && r[0].length === 1 && /Quarto/.test(r[0][0]) && /90/.test(r[0][0]), r[0]);
   r = diz({ aberturas: [{ comodo: 'Sala', lado: 'norte', tipo: 'correr4', largura_m: 9 }] }); t('abertura que não cabe no lado pedido', r[0].length === (r[1] ? 1 : 0), r);
   r = diz({ mudar_comodos: [{ nome: 'Quarto', largura_livre_m: 3.4, piso: 'vinilico' }], aberturas: [{ comodo: 'Sala', lado: 'sul', tipo: 'fixo' }] }); t('o que deu certo não aparece na lista', !r[1] && !r[0].length, r[0]);
+  { const l = [], x = M.casaDeSpec({ precos: { concreto: 1e30, areia: -3, bloco14: 9.9 } }, c, l); t('preço absurdo não entra, e a IA sabe', l.length === 2 && /concreto/.test(l[0]) && /areia/.test(l[1]) && x.prices.concreto === undefined && x.prices.areia === undefined && x.prices.bloco14 === 9.9, [l, x.prices]); }
   r = diz({ comodos: [{ nome: 'Quarto' }, { nome: 'Banheiro' }, { nome: 'Sala' }, { nome: 'Ateliê' }] }); t('cômodo novo sem medida fica de fora e a IA sabe', r[0].length === 1 && /Ateliê/.test(r[0][0]), r[0]);
 }
 

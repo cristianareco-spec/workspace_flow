@@ -10,8 +10,8 @@
  */
 import { conv } from './build';
 import {
-  acessoDosComodos, ambientes, analisar, apoioDaEmpena, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, atravessado, caixaDaEscada, caixaGirada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, foraDoLote, forroDe, inserirParede, integrados, JANELAS, ladosDaAbertura, MOVEIS, naFace, nivelDeComodos, noCaminho, novaAbertura, patamaresDaEscada, PAREDES, pontasLivres, PORTAS, semCobertura, semJanela, semTeto, TELHAS, vagoEm,
-  type Abertura, type Casa, type Face, type Lado, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pt, type Regiao, type Telhado, type TipoMovel, type Uso,
+  acessoDosComodos, ambientes, analisar, apoioDaEmpena, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, atravessado, caixaDaEscada, caixaGirada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, foraDoLote, forroDe, inserirParede, integrados, JANELAS, ladosDaAbertura, MOVEIS, naFace, nivelDeComodos, noCaminho, novaAbertura, patamaresDaEscada, PAREDES, PORTAS_DA_RUA, PRECO_MAX, seCruzam, pontasLivres, PORTAS, semCobertura, semJanela, semTeto, TELHAS, vagoEm,
+  type Abertura, type Casa, type Comodo, type Face, type Lado, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pt, type Regiao, type Telhado, type TipoMovel, type Uso,
 } from './casa';
 
 /** Custo médio por m² do SINAPI (IBGE), por região. */
@@ -385,12 +385,24 @@ export function precoPeca(casa: Casa, grupo: GrupoPeca, modelo: string, ni = 0):
 /* ================= conferência ================= */
 
 export type AvisoCasa = { id: string; t: string; ni: number; acao?: 'abrir' | 'telhado' | 'estrutura' | 'laje' | 'telha' | 'ver'; /** a peça de que o aviso fala */ peca?: string };
+/** Cômodo que se abriu: perdeu uma parede e saiu da conta, mas ainda tem parede nos outros lados. O que virou parte de outro, ou foi tirado, não entra. */
+function abertosDe(n: Nivel, amb: ReturnType<typeof ambientes>): Comodo[] {
+  const vivos = new Set(amb.map((a) => a.c.id)), lados = (p: Pt) => ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([x, y]) => n.paredes.some((w) => {
+    if (w.tipo === 'muro') return false;
+    const e = x ? 1 : 0, f = 1 - e, a = w.a[e] - p[e], b = w.b[e] - p[e]; if (a * b > 0 || a === b) return false;
+    const d = (w.a[f] + ((w.b[f] - w.a[f]) * a) / (a - b) - p[f]) * (x + y); return d > 0 && d < 12;
+  })).length;
+  return n.comodos.filter((c) => !vivos.has(c.id) && !amb.some((a) => dentroDe(c.p, a.f.poly)) && lados(c.p) > 2);
+}
+const eLista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}` : xs[0] ?? '');
 /** O que está faltando e deixaria o custo menor do que a obra real. */
 export function avisosDaCasa(casa: Casa): AvisoCasa[] {
   const out: AvisoCasa[] = [];
   casa.niveis.forEach((n, ni) => {
     const amb = ambientes(n), topo = ni === casa.niveis.length - 1;
     if (!amb.length) { if (n.paredes.some((p) => p.tipo !== 'muro' && p.tipo !== 'aberto')) out.push({ id: 'sem-comodo', ni, t: `${n.nome}: as paredes ainda não fecham nenhum cômodo.` }); return; }
+    const abertos = abertosDe(n, amb);
+    if (abertos.length) out.push({ id: 'comodo-aberto', ni, t: `${eLista(abertos.map((c) => c.nome))} ${abertos.length > 1 ? 'ficaram abertos e saíram' : 'ficou aberto e saiu'} da conta: falta uma parede.` });
     const { entrada, presos, ilha, atras } = acessoDosComodos(casa, ni);
     if (presos.length) out.push({ id: 'sem-porta', ni, acao: 'abrir', t: ilha ? `${presos.length} cômodos não têm porta para o resto da casa.` : presos.length === 1 ? `${presos[0].nome} está sem porta.` : `${presos.length} cômodos estão sem porta.` });
     else if (!entrada) out.push({ id: 'sem-entrada', ni, acao: 'abrir', t: 'A casa está sem porta para a rua.' });
@@ -403,7 +415,9 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
     // Um cômodo entrou na frente da janela do outro: ela fica, porque foi posta de propósito, mas a pessoa precisa saber.
     const dentro = n.aberturas.filter((o) => o.tipo === 'janela' && ladosDaAbertura(n, o).every((q) => q !== 'fora' && !['varanda', 'garagem'].includes(amb.find((a) => a.c.id === q)?.c.uso ?? '')));
     if (dentro.length) out.push({ id: 'janela-interna', ni, acao: 'ver', peca: dentro[0].id, t: dentro.length === 1 ? '1 janela dá para dentro de outro cômodo.' : `${dentro.length} janelas dão para dentro de outro cômodo.` });
-    const cima = casa.niveis[ni + 1];
+    const cima = casa.niveis[ni + 1], degraus = n.escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni))), embaixo = n.moveis.find((m) => m.tipo !== 'arvore' && degraus.some((q) => seCruzam(q, caixaGirada(m.p, m.w, m.d, m.rot))));
+    if (embaixo) out.push({ id: 'movel-escada', ni, acao: 'ver', peca: embaixo.id, t: `${MOVEIS[embaixo.tipo].label}: a escada passa por cima.` });
+    if (topo && n.escadas.length) out.push({ id: 'escada-solta', ni, acao: 'ver', peca: n.escadas[0].id, t: 'A escada não leva a nenhum pavimento.' });
     for (const e of n.escadas) {
       const H = alturaDaEscada(casa, ni), { pe, chega } = patamaresDaEscada(e, H, 0.6), semPe = !vagoEm(n, pe), naRua = !amb.some((a) => dentroDe(e.p, a.f.poly));
       if (semPe || (cima && ambientes(cima).length > 0 && (!vagoEm(cima, caixaDaEscada(e, H)) || !vagoEm(cima, chega)))) { out.push({ id: 'escada-presa', ni, acao: 'ver', peca: e.id, t: naRua ? 'A escada está fora da casa.' : semPe ? 'A escada começa colada numa parede.' : `A escada não tem onde chegar no ${cima!.nome.toLowerCase()}.` }); break; }
@@ -414,8 +428,10 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
     else if (n.telhados.length && semCobertura(n, casa.niveis[ni + 1]).length) out.push({ id: 'sem-telhado', ni, acao: 'telhado', t: topo ? 'Parte da casa está sem telhado.' : `Parte do ${n.nome.toLowerCase()} está sem cobertura.` });
     const portas = n.aberturas.filter((o) => o.tipo === 'porta').map((o) => ({ o, w: n.paredes.find((p) => p.id === o.parede)! })), presa = n.moveis.filter((m) => atravessado(n, m));
     // Menos de 45 cm livres diante da porta: ela não abre, ou ninguém passa.
-    const tampa = n.moveis.filter((m) => m.tipo !== 'arvore' && !presa.includes(m) && portas.some(({ o, w }) => noCaminho(w, o.pos, o.w, caixaGirada(m.p, m.w, m.d, m.rot), 0.45)));
+    const tampa = n.moveis.filter((m) => m.tipo !== 'arvore' && !presa.includes(m) && portas.some(({ o, w }) => !(m.tipo === 'carro' && o.modelo === 'portao') && noCaminho(w, o.pos, o.w, caixaGirada(m.p, m.w, m.d, m.rot), 0.45)));
     if (tampa.length) out.push({ id: 'movel-porta', ni, acao: 'ver', peca: tampa[0].id, t: tampa.length === 1 ? `${MOVEIS[tampa[0].tipo].label}: está na frente de uma porta.` : `${tampa.length} móveis estão na frente de uma porta.` });
+    const naRua = abertos.length ? [] : portas.filter(({ o }) => o.modelo !== 'vao' && !PORTAS_DA_RUA.includes(o.modelo as ModeloPorta) && ladosDaAbertura(n, o).includes('fora'));
+    if (naRua.length) out.push({ id: 'porta-rua', ni, acao: 'ver', peca: naRua[0].o.id, t: naRua.length === 1 ? '1 porta interna dá para a rua. Troque por uma de entrada ou de alumínio.' : `${naRua.length} portas internas dão para a rua. Troque por portas de entrada ou de alumínio.` });
     const finas = portas.filter(({ o }) => o.w < 0.595 && !['vao', 'portao'].includes(o.modelo));
     if (finas.length) out.push({ id: 'porta-estreita', ni, acao: 'ver', peca: finas[0].o.id, t: finas.length === 1 ? `1 porta tem só ${Math.round(finas[0].o.w * 100)} cm de largura.` : `${finas.length} portas têm menos de 60 cm de largura.` });
     if (presa.length) out.push({ id: 'movel-parede', ni, acao: 'ver', peca: presa[0].id, t: presa.length === 1 ? `${MOVEIS[presa[0].tipo].label}: há uma parede passando pelo meio.` : `${presa.length} móveis estão com uma parede passando pelo meio.` });
@@ -471,7 +487,7 @@ export function lerPrecosCSV(texto: string, casa: Casa): { prices: Record<string
     const id = c[ci];
     if (!Object.hasOwn(INSUMOS, id ?? '')) continue;
     lidos++;
-    const p = precoDe({ ...casa, labor: true }, id), m = numero(c[cm]), o = numero(c[co]);
+    const p = precoDe({ ...casa, labor: true }, id), [m, o] = [c[cm], c[co]].map((v) => { const x = numero(v); return x != null && x <= PRECO_MAX ? x : null; });
     if (m != null && Math.abs(m - p.mat) > 0.004) { prices[id] = m; mudou++; }
     if (o != null && Math.abs(o - p.mo) > 0.004) { prices[`${id}:mo`] = o; mudou++; }
   }

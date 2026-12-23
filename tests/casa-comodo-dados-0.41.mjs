@@ -292,5 +292,29 @@ for (const [A, B] of [['Quarto', 'Banheiro'], ['Banheiro', 'Quarto'], ['Sala', '
   }
   t(`${passos} passos de seta: nenhum cômodo some`, passos > 300 && !some.length, [passos, some.length, some.slice(0, 6)]); t('nem muda de tamanho', !area.length, area.slice(0, 6)); t('depois das setas, ele ainda sai inteiro para longe', !longe.length, [longe.length, longe.slice(0, 6)]);
 }
+/* Cômodo pronto posto com um clique: respeita o terreno marcado e não cai em cima da piscina */
+{
+  const fora = [], molha = [], passaDe = (c, n) => C.foraDoLote({ ...c, niveis: [n, ...c.niveis.slice(1)] }); let postos = 0;
+  for (const m of MODELOS_CASA) for (const lista of [['garagem', 'varanda', 'garagem'], ['varanda', 'quarto', 'garagem'], ['sala', 'banheiro', 'varanda']]) {
+    let c = m.faz();
+    for (const p of lista) {
+      const antes = passaDe(c, c.niveis[0]), r = Q.porPronto(c, 0, p); if (!r) continue; postos++;
+      const a = C.ambientes(r.n).find((k) => k.c.id === r.id), quintal = c.niveis[0].moveis.filter((k) => ['piscina', 'carro', 'mesa'].includes(k.tipo) && !C.ambientes(c.niveis[0]).some((z) => C.dentroDe(k.p, z.f.poly)));
+      if (['garagem', 'varanda'].includes(p) && antes < 0.1 && passaDe(c, r.n) > 0.1) fora.push([m.id, lista.join('+'), p, +passaDe(c, r.n).toFixed(2)]);
+      if (quintal.some((k) => C.seCruzam(C.caixaGirada(k.p, k.w, k.d, k.rot), [[a.f.x0, a.f.y0], [a.f.x1, a.f.y0], [a.f.x1, a.f.y1], [a.f.x0, a.f.y1]]))) molha.push([m.id, lista.join('+'), p]);
+      c = { ...c, niveis: [r.n, ...c.niveis.slice(1)] };
+    }
+  }
+  t(`${postos} cômodos prontos: garagem e varanda ficam dentro do terreno`, postos > 40 && !fora.length, fora); t('nenhum cai em cima da piscina ou da mesa do quintal', !molha.length, molha);
+}
+/* O uso escolhido na lista dá o nome, enquanto o nome for o que o app pôs */
+{
+  const c = (nome, uso = C.usoDe(nome)) => ({ ...C.novoComodo(nome, [1, 1]), uso }), v = (k, uso, ...outros) => Q.trocarUso(k, uso, outros).nome;
+  t('Cômodo 3 vira Quarto', v(c('Cômodo 3'), 'quarto', 'Sala', 'Cozinha') === 'Quarto'); t('Cômodo sem número também', v(c('Cômodo'), 'banheiro') === 'Banheiro');
+  t('já há um Quarto: o nome sai numerado', v(c('Cômodo 3'), 'quarto', 'Quarto', 'Quarto 2') === 'Quarto 3', v(c('Cômodo 3'), 'quarto', 'Quarto', 'Quarto 2'));
+  t('Banheiro escolhido por engano e trocado para Quarto muda de novo', v(c('Banheiro 2'), 'quarto', 'Banheiro') === 'Quarto');
+  t('nome que a pessoa escreveu fica', v(c('Ateliê da Ana'), 'escritorio') === 'Ateliê da Ana' && v(c('Quarto da Bia'), 'escritorio') === 'Quarto da Bia'); t('uso "outro" não muda o nome', v(c('Sala'), 'outro') === 'Sala');
+  const k = Q.trocarUso(c('Cômodo 3'), 'banheiro', []); t('o acabamento acompanha o uso', k.uso === 'banheiro' && k.parede === 'azulejo' && k.piso === C.USOS.banheiro.piso);
+}
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-comodo: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

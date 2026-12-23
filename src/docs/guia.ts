@@ -22,7 +22,7 @@ export const GUIA: Topic[] = [
     what: 'Desenhe a casa livre, como numa prancheta: estique paredes, arraste portas, janelas e móveis, mude o material de cada peça. O custo da obra muda na hora, junto com o desenho.',
     img: '/guia/projeto-casa.png', imgAlt: 'Projeto de casa aberto na planta: a parede da direita está sendo esticada, em coral, com a etiqueta do valor que ela soma; ao lado, o total da obra e o custo da peça escolhida',
     steps: [
-      'No quadro, abra o menu + e escolha "Projeto de casa". No card que aparece, clique em "Abrir projeto".',
+      'No quadro, clique com o botão direito no fundo (no celular, segure o dedo), escolha "Criar aqui…" e depois "Projeto de casa". No card que aparece, clique em "Abrir projeto".',
       'Escolha como começar: do zero, de um modelo pronto ou da planta que já está no quadro.',
       'Desenhe um cômodo (tecla C) clicando em dois cantos. Dá para digitar a medida, sempre por dentro: 4x3 e Enter.',
       'Para esticar, arraste a parede. O cômodo, o telhado, os pilares e as vigas vão junto, e a etiqueta mostra quanto a mudança soma ou tira.',
@@ -38,7 +38,7 @@ export const GUIA: Topic[] = [
       'Sala aberta para a cozinha e entrada da garagem ficam sem pilar no meio até 6 metros. A viga fica mais alta, e o custo acompanha.',
       'No celular, puxe perto da parede: não precisa acertar o meio dela. Com o aparelho deitado, cabe mais planta na tela.',
       'No 3D com "Estrutura" ligada, a parede fica transparente. Clique no que você vê atrás dela.',
-      'Já tem a planta no quadro? Na Vista 3D (Shift + 3), use "Fazer projeto".',
+      'Já tem a planta no quadro? Na Vista 3D (Shift + 3), use "Fazer projeto de casa", embaixo, no meio.',
       'Quer testar outra planta? "Começar de outro modelo" troca a casa e mantém a região, os seus preços, a margem e o terreno.',
       'A IA também mexe na casa. Peça "deixe o Quarto 2 com 4 metros de largura" ou "ponha mais um banheiro". A medida é por dentro, a mesma do painel.',
       'O projeto serve para planejar e comparar custos. Para construir, a obra precisa de um engenheiro ou arquiteto responsável.',

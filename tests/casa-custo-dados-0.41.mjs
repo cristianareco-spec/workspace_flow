@@ -113,6 +113,8 @@ const cheia = () => { const c = abrirAutomatico(casaDeComodos(AMB)); return casa
   const r = lerPrecosCSV(pc, casa);
   t('importa só o que mudou', r.mudou === 1 && r.prices.bloco14 === 3.75, r);
   t('planilha errada não quebra', lerPrecosCSV('qualquer coisa\n1;2;3', casa).mudou === 0);
+  { const abs = '9'.repeat(30), r2 = lerPrecosCSV(`codigo;material\nconcreto;${abs}\nbloco14;9,90`, casa); t('número absurdo na tabela não vira preço', r2.mudou === 1 && r2.lidos === 2 && r2.prices.concreto === undefined && r2.prices.bloco14 === 9.9, r2);
+    const g = C.normCasa({ ...casa, prices: { concreto: 1e30, bloco14: 9.9, areia: 1e9 } }); t('nem no projeto que chega de fora', g.prices.concreto === undefined && g.prices.bloco14 === 9.9 && g.prices.areia === 1e9, g.prices); }
   t('preço com milhar', lerPrecosCSV('codigo;item;unidade;material;mao\npiso_porcelanato;x;m²;1.234,50;10', casa).prices.piso_porcelanato === 1234.5);
 }
 /* 9. Avisos que ajudam a não errar o custo */

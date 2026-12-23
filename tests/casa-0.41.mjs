@@ -1,9 +1,9 @@
 // Projeto de casa na tela (0.41): cada gesto do desenho livre, com o valor da obra mudando junto; 3D, orçamento, celular e tema escuro.
-// Uso: npm run build && npx vite preview --port 4173 & node tests/casa-0.41.mjs [pasta] [livre|gestos|catalogo|conta|3d|quadro|celular|toque|leitor]
+// Uso: npm run build && npx vite preview --port 4173 & node tests/casa-0.41.mjs [pasta] [livre|gestos|catalogo|conta|uso|3d|quadro|card|celular|toque|leitor]
 import { createRequire } from 'node:module';
 import fs, { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'livre,gestos,catalogo,conta,3d,quadro,celular,toque,leitor').split(','), base = process.env.BASE || 'http://localhost:4173', DSF = Number(process.env.DSF || 1);
+const out = process.argv[2] || 'shots', partes = (process.argv[3] || 'livre,gestos,catalogo,conta,uso,3d,quadro,card,celular,toque,leitor').split(','), base = process.env.BASE || 'http://localhost:4173', DSF = Number(process.env.DSF || 1);
 mkdirSync(out, { recursive: true });
 let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
@@ -12,7 +12,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 async function emBranco(op = {}) {
   const { viewport: final, ...resto } = op, page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: DSF, ...resto });
   page.setDefaultTimeout(9000);
-  page.on('pageerror', (e) => erros.push('erro na página: ' + e)); page.on('console', (m) => { if (m.type() === 'error' && !/ERR_|Failed to load resource|containing a "key" prop/.test(m.text())) erros.push('console: ' + m.text().slice(0, 300)); });
+  page.on('pageerror', (e) => erros.push('erro na página: ' + e)); page.on('console', (m) => { if (m.type() === 'error' && !/ERR_|Failed to load resource|containing a "key" prop|base-uri/.test(m.text())) erros.push('console: ' + m.text().slice(0, 300)); });
   if (op.escuro) await page.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { document.documentElement.dataset.theme = 'dark'; }); });
   await page.goto(base + '/');
   await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
@@ -272,6 +272,27 @@ const PARTE = {
     await aba('Orçamento'); await p.getByRole('group', { name: 'Moeda' }).getByRole('button', { name: 'USD' }).click(); await p.getByRole('button', { name: 'Pôr no quadro' }).click(); await p.waitForTimeout(900); const cel = await p.locator('.react-flow__node-app').locator('td').allInnerTexts(), ruim = cel.filter((x) => /^\*?-?[\d.,]*\d$/.test(x.trim()) && !/^\*?-?\d{1,3}(\.\d{3})*(,\d{1,2})?$/.test(x.trim())); t('conta: planilha em dólar com números à brasileira', cel.length > 100 && !ruim.length, [cel.length, ruim.slice(0, 6)]);
     await p.screenshot({ path: `${out}/casa-conta-dolar.png` }); await p.close();
   },
+  /** O que a pessoa tenta pegar e escolher: a casa inteira à vista no "Lado a lado", a borda do telhado, o uso do cômodo e o preço. */
+  async uso() {
+    const p = await abrir({ viewport: { width: 1366, height: 768 } }), modelo = async (n) => { if (!(await p.locator('.cs-comeco').count())) { await p.keyboard.press('Escape'); await p.getByRole('button', { name: 'Começar de outro modelo' }).click(); } await p.locator('.cs-card', { hasText: n }).first().click(); await p.waitForTimeout(350); };
+    const coberto = () => p.evaluate(() => { const m = document.querySelector('.cs-niveis').getBoundingClientRect(), q = [...document.querySelectorAll('.cs-svg .cp-par .c')].map((e) => e.getBoundingClientRect()).filter((r) => r.left < m.right && r.right > m.left && r.top < m.bottom && r.bottom > m.top); return q.map((r) => [Math.round(r.left), Math.round(r.top)]); });
+    for (const m of ['2 quartos', 'Sobrado']) {
+      await modelo(m); await p.locator('.cs').getByRole('tab', { name: 'Lado a lado' }).click(); await p.waitForTimeout(500);
+      for (const [w, h] of [[1366, 768], [1280, 720]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(350); const c = await coberto(); t(`${m}, lado a lado em ${w}: o menu de pavimentos não cobre a casa`, !c.length, c); }
+      await p.screenshot({ path: `${out}/casa-uso-lado.png` }); await p.setViewportSize({ width: 1366, height: 768 }); await p.locator('.cs').getByRole('tab', { name: 'Planta', exact: true }).click(); await p.waitForTimeout(300);
+    }
+    // A borda do telhado é um traço fino e tracejado: o dedo e o mouse pegam em volta dele, sem tirar a parede de ninguém.
+    await modelo('2 quartos'); await p.locator('.cs-niveis .ver').click(); await p.locator('.cs-camadas').getByRole('switch', { name: 'Telhado' }).click(); await p.locator('.cs-niveis .ver').click(); await p.waitForTimeout(200);
+    const borda = await p.evaluate(() => { const g = document.querySelector('.cs-svg .cp-tel'), r = g.querySelector('rect').getBoundingClientRect(), id = g.dataset.peca, quem = (x, y) => document.elementFromPoint(x, y)?.closest('[data-peca]')?.dataset.peca; let certos = 0, todos = 0; for (let i = 0; i < 40; i++) for (const d of [-4, -2, 0, 2, 4]) { todos++; if (quem(r.right + d, r.top + r.height * (0.1 + i * 0.02)) === id) certos++; } return { certos, todos, x: r.right + 3, y: r.top + r.height * 0.37 }; });
+    t('a borda do telhado responde em toda a volta', borda.certos === borda.todos, borda); await p.mouse.click(borda.x, borda.y); await p.waitForTimeout(150); t('clicar perto da borda escolhe o telhado', (await conta(p, '.cp-tel.on')) === 1 && /telha/i.test(await p.locator('.cs-peca-hd').innerText())); await p.screenshot({ path: `${out}/casa-uso-telhado.png` });
+    await p.locator('.cs-num', { hasText: 'Beiral' }).locator('input').fill('0'); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+    const roubo = await p.evaluate(() => { const tel = document.querySelector('.cs-svg .cp-tel').dataset.peca; return [...document.querySelectorAll('.cs-svg .cp-par')].filter((e) => { const r = e.querySelector('.c').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[data-peca]')?.dataset.peca === tel; }).length; }); t('telhado sem beiral: a parede debaixo da borda continua sendo a parede', roubo === 0, roubo);
+    // Uso escolhido na lista dá nome ao cômodo; preço absurdo volta ao que era.
+    await modelo('Do zero'); await ferr(p, 'Cômodo'); await arrasta(p, [1, 1], [5, 4]); await p.keyboard.press('Escape'); await clica(p, 3, 2.5); const nome = () => p.locator('.cs-num', { hasText: 'Nome' }).locator('input').inputValue(); t('cômodo novo nasce sem uso no nome', /^Cômodo/.test(await nome()), await nome());
+    await p.locator('.cs-num', { hasText: 'Uso' }).locator('button, select').first().click(); await p.getByRole('option', { name: 'Quarto', exact: true }).click(); await p.waitForTimeout(200); t('escolhido o uso, o nome acompanha', (await nome()) === 'Quarto', await nome());
+    await p.locator('.cs').getByRole('tab', { name: 'Orçamento' }).click(); await p.locator('.cs-orc').waitFor(); const total = () => p.locator('.v3-title span').innerText(), preco = p.locator('.cs-preco input').first(), v0 = await total(), era = await preco.inputValue(); await preco.fill('9'.repeat(30)); await p.keyboard.press('Enter'); await p.waitForTimeout(200); t('preço absurdo volta ao que era', (await preco.inputValue()) === era && (await total()) === v0, [era, await preco.inputValue(), v0, await total()]);
+    await p.close();
+  },
   async quadro() {
     const { page: p } = await emBranco(), modelo = async (cat, nome) => { await p.mouse.click(700, 250); await p.keyboard.press('m'); await p.waitForTimeout(400); const c = p.locator('.tpl-cats button', { hasText: cat }).first(); if (await c.count()) { await c.click(); await p.waitForTimeout(250); } await p.getByRole('button', { name: `Inserir modelo ${nome}` }).first().click(); await p.waitForTimeout(700); };
     // planta desenhada no quadro vira projeto com custo
@@ -292,6 +313,21 @@ const PARTE = {
     await modelo('3D e orçamento', 'Projeto de sobrado'); await p.getByRole('button', { name: 'Ajustar à tela' }).click(); await p.waitForTimeout(700); t('o modelo entra com card, premissas e etapas', await p.locator('.react-flow__node-casa').count() === 2 && await p.locator('.cs-el', { hasText: 'Sobrado de 3 quartos' }).count() === 1);
     await p.getByRole('button', { name: 'Ajustar à tela' }).click(); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/casa-modelo.png` });
     await p.close();
+  },
+  /** O card da casa no quadro: Enter e "Editar conteúdo" abrem o projeto, e a imagem exportada tem as mesmas paredes da tela. */
+  async card() {
+    const { page: p } = await emBranco(); await p.locator('.react-flow__pane').click({ button: 'right', position: { x: 500, y: 300 } }); await p.getByText('Criar aqui…').first().click(); await p.getByRole('menuitem', { name: /Projeto de casa/ }).first().click(); await p.waitForTimeout(400);
+    await p.getByRole('button', { name: 'Abrir projeto' }).click(); await p.locator('.cs-card', { hasText: '2 quartos' }).first().click(); await p.locator('.cs-svg').waitFor(); await p.getByRole('button', { name: 'Fechar o projeto' }).click(); await p.waitForTimeout(500);
+    const el = p.locator('.cs-el').first(), abriu = async () => { await p.waitForTimeout(700); const n = await p.locator('.v3d.cs').count(); if (n) { await p.getByRole('button', { name: 'Fechar o projeto' }).click(); await p.waitForTimeout(400); } await p.keyboard.press('Escape'); await p.waitForTimeout(250); return n; };
+    await el.click({ position: { x: 60, y: 20 } }); await p.keyboard.press('Enter'); t('Enter no card abre o projeto', (await abriu()) === 1);
+    await el.click({ button: 'right', position: { x: 60, y: 20 } }); await p.getByRole('menuitem', { name: /Editar conteúdo/ }).click(); t('"Editar conteúdo" abre o projeto', (await abriu()) === 1);
+    // Quanta tinta de parede há no card, na tela e no arquivo, na mesma escala.
+    await p.mouse.click(1000, 700); await p.waitForTimeout(300); const cx = await el.boundingBox(), tela = await el.screenshot({ path: `${out}/casa-card-tela.png` });
+    await p.keyboard.press('Control+Shift+E'); const d = p.getByRole('dialog', { name: 'Exportar imagem' }); await d.waitFor(); await p.waitForTimeout(500);
+    const [bx] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), d.getByRole('button', { name: /Salvar PNG/ }).last().click()]); await bx.saveAs(`${out}/casa-card-exportado.png`);
+    const tinta = (b64) => p.evaluate(async (b64) => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const k = document.createElement('canvas'); k.width = i.width; k.height = i.height; const g = k.getContext('2d'); g.drawImage(i, 0, 0); const { data } = g.getImageData(0, 0, i.width, i.height); let n = 0; for (let q = 0; q < data.length; q += 4) if (data[q + 3] > 200 && data[q] < 70 && data[q + 1] < 70 && data[q + 2] < 75) n++; return { n, w: i.width, h: i.height }; }, b64);
+    const a = await tinta(tela.toString('base64')), b = await tinta(fs.readFileSync(`${out}/casa-card-exportado.png`).toString('base64')), zoom = await p.evaluate(() => Number(/scale\(([\d.]+)\)/.exec(document.querySelector('.react-flow__viewport').style.transform)[1])), naTela = a.n / (cx.width / zoom) ** 2 / (a.w / cx.width * zoom) ** 2, noArquivo = b.n / (cx.width / zoom) ** 2 / 4;
+    t('a planta exportada tem as mesmas paredes da tela', noArquivo > naTela * 0.6 && noArquivo < naTela * 2.5, { naTela, noArquivo, a, b, zoom }); await p.close();
   },
   async celular() {
     const p = await abrir({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

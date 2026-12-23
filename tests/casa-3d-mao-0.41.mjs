@@ -90,8 +90,8 @@ const PARTE = {
   async dedo() {
     const p = await abrir('2 quartos', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), dedos = await dedosDe(p), total = () => titulo(p).then((s) => Number(s.split('·')[1].replace(/[^\d]/g, ''))); await aba(p, '3D'); await semTelhado(p); await deCima(p);
     const c = await p.locator('.cs-3d canvas').boundingBox(), f0 = await foto(p), v0 = await total(); let m = null, nome = '';
-    // Procura uma parede tocando de cima para baixo perto do meio: a primeira que a pessoa acharia.
-    for (let y = 0.2; y < 0.8 && !/Parede|Muro/.test(nome); y += 0.012) { const q = { x: c.x + c.width * 0.36, y: c.y + c.height * y }; await dedos('touchStart', q); await dedos('touchEnd'); await p.waitForTimeout(90); nome = await p.locator('.cs-puxa').innerText().catch(() => ''); if (/Parede|Muro/.test(nome)) m = q; }
+    // Procura a parede do fundo tocando de cima para baixo, a partir do gramado: a primeira que a pessoa acharia.
+    for (let y = 0.2; y < 0.34 && !/^Bloco cer/.test(nome); y += 0.008) { const q = { x: c.x + c.width * 0.36, y: c.y + c.height * y }; await dedos('touchStart', q); await dedos('touchEnd'); await p.waitForTimeout(90); nome = await p.evaluate(() => document.querySelector('.cs-peca-hd h2')?.textContent ?? ''); if (/^Bloco cer/.test(nome)) m = q; }
     t('no celular, tocar numa parede do 3D escolhe a parede', !!m, nome); if (!m) { await p.close(); return; } await quadros(p); const sel = await foto(p); await p.screenshot({ path: `${out}/mao3d-celular-escolhe.png` });
     await dedos('touchStart', m); for (let i = 1; i <= 6; i++) await dedos('touchMove', { x: m.x, y: m.y - i * 7 }); await quadros(p); await p.waitForTimeout(150); const v1 = await total(); await p.screenshot({ path: `${out}/mao3d-celular-puxa.png` }); await dedos('touchEnd'); await p.waitForTimeout(250); t('um dedo na parede escolhida leva a parede e muda o valor', v1 !== v0 && (await total()) === v1, [v0, v1, await total()]);
     // Dois dedos, com o primeiro em cima da peça escolhida.

@@ -415,7 +415,6 @@ export function View3D({ nodes, onClose, onUpdate, onInsert, onCasa }: {
           <button className={`btn g ${spin ? 'on' : ''}`} aria-label="Girar sozinho" title="Girar sozinho" aria-pressed={spin} onClick={() => setSpin((v) => !v)}><Icon name="reload" /><span className="lbl">Girar sozinho</span></button>
           <button className="btn g" onClick={() => real ? viewer.current?.view('top') : setCam({ th: 0, ph: Math.PI / 2 - 0.001, s: fitS(0, Math.PI / 2 - 0.001) })}>Vista de cima</button>
           <button className="btn g" onClick={() => real ? viewer.current?.view('iso') : setCam({ ...START, s: fitS(START.th, START.ph) })}>Isométrica</button>
-          <button className="btn" aria-label="Fazer projeto de casa" title="Fazer projeto de casa: edite peça por peça e veja o custo" onClick={onCasa} disabled={!rooms.length}><Icon name="casa" /><span className="lbl">Fazer projeto</span></button>
           <button className="btn" aria-label="Inserir no quadro" title="Inserir no quadro" onClick={snapshot} disabled={!rooms.length}><Icon name="img" /><span className="lbl">Inserir no quadro</span></button>
           <button className="btn g i" aria-label="Fechar vista 3D" onClick={onClose}><Icon name="x" /></button>
         </div>
@@ -522,6 +521,7 @@ export function View3D({ nodes, onClose, onUpdate, onInsert, onCasa }: {
           </svg>
         )}
 
+        {rooms.length > 0 && <button className={`btn v3-fazer${real ? ' real' : ''}`} title="Edite peça por peça e veja o custo" onPointerDown={(e) => e.stopPropagation()} onClick={onCasa}><Icon name="casa" />Fazer projeto de casa</button>}
         {rooms.length > 0 && (
           <aside className="v3-panel left" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
             {real && <>

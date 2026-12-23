@@ -8,10 +8,10 @@ import { Icon } from '../../components/ui';
 import { Select } from '../../components/Select';
 import { money, CURRENCIES, type BudgetExtra, type Currency } from '../../data/build';
 import {
-  ACABAMENTOS, acompanhar, acharPeca, alturaDaEscada, alturaTelhado, ambientes, areaTelhado, areasDaCasa, comLaje, compDe, comNome, comUso, contornoAcima, escadaMedidas, FORROS, FUNDACOES, JANELAS, LAJES, loteDaCasa, medirParede, MOVEIS, mudarPeca, PADROES, PAREDES, PISOS, PORTAS, REGIOES, semTeto, TELHADOS, TELHAS, USOS,
+  ACABAMENTOS, acompanhar, acharPeca, alturaDaEscada, alturaTelhado, ambientes, areaTelhado, areasDaCasa, comLaje, compDe, comNome, contornoAcima, escadaMedidas, FORROS, FUNDACOES, JANELAS, LAJES, loteDaCasa, medirParede, MOVEIS, mudarPeca, PADROES, PRECO_MAX, PAREDES, PISOS, PORTAS, REGIOES, semTeto, TELHADOS, TELHAS, USOS,
   type Abertura, type Acabamento, type Casa, type Comodo, type Escada, type Forro, type Fundacao, type Laje, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pilar, type Piso, type Regiao, type Telha, type Telhado, type TipoMovel, type TipoParede, type TipoTelhado, type Uso, type Viga,
 } from '../../data/casa';
-import { apagarComodo, medidaLivre, medirComodo, porPronto, PRONTOS, type Pronto } from '../../data/casaComodo';
+import { apagarComodo, medidaLivre, medirComodo, porPronto, PRONTOS, trocarUso, type Pronto } from '../../data/casaComodo';
 import { avisosDaCasa, CUB, custoDaPeca, ETAPAS, nomeDerivado, orcar, precoPeca, qtdTexto, SINAPI, type AvisoCasa, type Etapa, type GrupoPeca } from '../../data/casaCusto';
 import { m2, metros, SimboloAbertura } from './CasaPlanta';
 import { MovelPlanta } from './furnish';
@@ -116,7 +116,7 @@ export function PainelPeca({ casa, id, onCasa, onApagar, onSel, onDuplicar, onGi
       campos = <>
         <Texto label="Nome" valor={c.nome} onChange={(v) => muda(comNome(c, v))} />
         {L && <><Numero label="Largura por dentro" un="m" valor={L.w} min={0.6} max={40} onChange={(w) => nivel(medirComodo(n, id, { w }), a.ni)} /><Numero label="Fundo por dentro" un="m" valor={L.d} min={0.6} max={40} onChange={(d) => nivel(medirComodo(n, id, { d }), a.ni)} /></>}
-        <Lista label="Uso" valor={c.uso} opcoes={ops<Uso>(USOS)} onChange={(uso) => muda(comUso(c, uso))} />
+        <Lista label="Uso" valor={c.uso} opcoes={ops<Uso>(USOS)} onChange={(uso) => muda(trocarUso(c, uso, n.comodos.filter((x) => x.id !== id).map((x) => x.nome)))} />
         <Lista label="Piso" valor={c.piso} opcoes={ops<Piso>(PISOS)} onChange={(v) => muda({ piso: v })} />
         <Lista label="Paredes" valor={c.parede} opcoes={ops<Acabamento>(ACABAMENTOS)} onChange={(v) => muda({ parede: v })} />
         {/* Teto de laje só onde há laje; sem ela, a conta usa gesso. */}<Lista label="Teto" valor={n.laje === 'nenhuma' && c.forro === 'laje' ? 'auto' : c.forro} opcoes={ops<Forro>(FORROS).filter((x) => x.value !== 'laje' || n.laje !== 'nenhuma')} onChange={(v) => muda({ forro: v })} />
@@ -291,7 +291,7 @@ function Recuos({ casa, onCasa }: { casa: Casa; onCasa: (c: Casa) => void }) {
 
 function Preco({ valor, mudou, label, onChange, onVolta }: { valor: number; mudou: boolean; label: string; onChange: (v: number) => void; onVolta: () => void }) {
   // Em preço, "1.500" é mil e quinhentos.
-  const [c] = useCampo(valor.toFixed(2).replace('.', ','), (t) => { const v = ler(/^\D*[1-9]\d{0,2}(\.\d{3})+\D*$/.test(t) ? t.replace(/\./g, '') : t); if (v != null && v >= 0 && Math.abs(v - valor) > 0.004) onChange(v); });
+  const [c] = useCampo(valor.toFixed(2).replace('.', ','), (t) => { const v = ler(/^\D*[1-9]\d{0,2}(\.\d{3})+\D*$/.test(t) ? t.replace(/\./g, '') : t); if (v != null && v >= 0 && v <= PRECO_MAX && Math.abs(v - valor) > 0.004) onChange(v); });
   return <span className="cs-preco"><input {...c} className={mudou ? 'mudou' : ''} inputMode="decimal" aria-label={label} onFocus={(e) => e.target.select()} />{mudou && <button aria-label="Voltar ao preço de referência" title="Voltar ao preço de referência" onClick={onVolta}><Icon name="undo" size={12} /></button>}</span>;
 }
 export function Orcamento({ casa, foco, soVer = false, onCasa, onSel, onInserir, onCsv, onPrecosBaixar, onPrecosLer, onCotacao }: {

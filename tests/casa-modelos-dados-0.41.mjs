@@ -2,7 +2,7 @@
 import { registerHooks } from 'node:module';
 registerHooks({ resolve(s, c, n) { try { return n(s, c); } catch (e) { if (s.startsWith('.') && !/\.\w+$/.test(s)) return n(s + '.ts', c); throw e; } } });
 const C = await import('../src/data/casa.ts');
-const { casaDaPlanta, MODELOS_CASA, casaDeSpec, specDaCasa, modeloDe } = await import('../src/data/casaModelos.ts');
+const { casaDaPlanta, MODELOS_CASA, casaDeSpec, specDaCasa, modeloDe, trocarPlanta } = await import('../src/data/casaModelos.ts');
 const { orcar, avisosDaCasa, CUB, SINAPI } = await import('../src/data/casaCusto.ts');
 // Régua: o SINAPI (média do país, todos os padrões) é o piso do padrão médio; o CUB médio, o piso do alto. O teto é o maior CUB.
 const PISO = { economico: SINAPI.m2.brasil * 0.85, medio: SINAPI.m2.brasil, alto: CUB.medio[0] };
@@ -10,6 +10,9 @@ let ok = 0; const erros = [];
 const t = (nome, cond, extra) => { if (cond) ok++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
 const cx = (ps) => ({ x0: Math.min(...ps.map((p) => p[0])), y0: Math.min(...ps.map((p) => p[1])), x1: Math.max(...ps.map((p) => p[0])), y1: Math.max(...ps.map((p) => p[1])) });
 
+/* Trocar de modelo: o nome que ninguém digitou acompanha a casa nova; o digitado fica */
+for (const a of MODELOS_CASA) for (const b of MODELOS_CASA) { const x = trocarPlanta(a.faz(), b.faz()).title, y = trocarPlanta({ ...a.faz(), title: 'Casa da praia' }, b.faz()).title; t(`${a.nome} → ${b.nome}: o nome acompanha`, x === b.faz().title, x); t(`${a.nome} → ${b.nome}: o nome digitado fica`, y === 'Casa da praia', y); }
+t('do modelo para o papel em branco', trocarPlanta(MODELOS_CASA[4].faz(), C.novaCasa()).title === C.novaCasa().title);
 for (const m of MODELOS_CASA) {
   const c = m.faz(), o = orcar(c), a = C.areasDaCasa(c);
   console.log(m.nome.padEnd(30), a.construida.toFixed(0).padStart(4) + ' m²', ('R$ ' + Math.round(o.total).toLocaleString('pt-BR')).padStart(12), 'R$/m² ' + Math.round(o.m2) + ' eq ' + Math.round(o.m2eq), c.niveis.map((n) => `${n.paredes.length}p ${n.aberturas.length}a ${n.pilares.length}i ${n.moveis.length}m`).join(' | '));

@@ -36,6 +36,8 @@ export const PORTAS = {
   vao: { label: 'Vão livre (sem porta)', w: 1, h: 2.1 },
 } as const;
 export type ModeloPorta = keyof typeof PORTAS;
+/** Portas feitas para dar para fora: aguentam chuva e têm fechadura de rua. */
+export const PORTAS_DA_RUA: ModeloPorta[] = ['externa', 'aluminio', 'correr', 'portao'];
 export const JANELAS = {
   correr2: { label: 'Janela de correr, 2 folhas', w: 1.2, h: 1, peit: 1.1 },
   correr4: { label: 'Janela de correr, 4 folhas', w: 2, h: 1.2, peit: 0.9 },
@@ -1354,6 +1356,11 @@ export function fechaCaminho(n: Nivel, cx: Pt[], pe: Pt[], barras: Pt[][] = []):
   const meio = (q: Pt[]): Pt => [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2], c = meio(cx), dono = ambientes(n).find((a) => naFace(c, a.f));
   return !!dono && daParaAndar(n, dono.c.id, [cx, ...barras], meio(pe)) === false;
 }
+/** Dois retângulos girados se cruzam por mais de `folga` metros? */
+export const seCruzam = (a: Pt[], b: Pt[], folga = 0.05) => [a, b].flatMap((q): Pt[] => [[q[1][0] - q[0][0], q[1][1] - q[0][1]], [q[3][0] - q[0][0], q[3][1] - q[0][1]]]).every(([x, y]) => {
+  const L = Math.hypot(x, y) || 1, [A, B] = [a, b].map((q) => q.map((p) => (p[0] * x + p[1] * y) / L));
+  return Math.min(Math.max(...A), Math.max(...B)) - Math.max(Math.min(...A), Math.min(...B)) > folga;
+});
 export function caixaGirada(p: Pt, w: number, d: number, rot: number): Pt[] {
   const a = (rot * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
   return ([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]] as Pt[]).map(([x, y]) => [p[0] + x * c - y * s, p[1] + x * s + y * c]);
@@ -1674,6 +1681,8 @@ export function sugerirEstrutura(n: Nivel): Nivel {
 /* ================= entrada de dados (arquivo, IA, versão antiga) ================= */
 
 /** Número de verdade ou escrito como texto. Vazio, nulo e sim/não não são zero: são falta de valor. */
+/** Teto de um preço. Acima disso é erro de digitação, e o total viraria uma fila de zeros. */
+export const PRECO_MAX = 1e9;
 const numero = (v: unknown) => { const x = typeof v === 'number' || (typeof v === 'string' && v.trim()) ? Number(v) : NaN; return Number.isFinite(x) ? x : null; };
 const num = (v: unknown, pad: number, lo = -1e4, hi = 1e4) => { const x = numero(v); return x == null ? pad : Math.max(lo, Math.min(hi, x)); };
 const ponto = (v: unknown): Pt | null => { const x = Array.isArray(v) ? numero(v[0]) : null, y = Array.isArray(v) ? numero(v[1]) : null; return x == null || y == null ? null : [x, y]; };
@@ -1714,8 +1723,8 @@ export function normCasa(d0: unknown): Casa {
     labor: d.labor !== false, margin: num(d.margin, 0, 0, 200), currency: um<Currency>(d.currency, { BRL: 1, USD: 1, EUR: 1 }, 'BRL'), rates: { USD: num(rt.USD, 5.5, 0.01, 1e3), EUR: num(rt.EUR, 6, 0.01, 1e3) },
     ...(Number.isFinite(d.ratesAt) ? { ratesAt: d.ratesAt as number } : {}),
     ...(lt && num(lt.w, 0) > 1 && num(lt.d, 0) > 1 ? { lote: { x: num(lt.x, 0), y: num(lt.y, 0), w: num(lt.w, 10), d: num(lt.d, 20) } } : {}),
-    ...(d.prices && typeof d.prices === 'object' ? { prices: Object.fromEntries(Object.entries(d.prices as Cru).map(([k, v]): [string, number] => [k, numero(v) ?? -1]).filter(([, v]) => v >= 0)) } : {}),
-    ...(Array.isArray(d.extras) ? { extras: lista(d.extras).map((x) => ({ t: txt(x.t, 'Item'), qty: num(x.qty, 1, 0, 1e7), unit: txt(x.unit, 'un'), price: num(x.price, 0, 0, 1e9), ...(typeof x.cat === 'string' ? { cat: x.cat } : {}) })) } : {}),
+    ...(d.prices && typeof d.prices === 'object' ? { prices: Object.fromEntries(Object.entries(d.prices as Cru).map(([k, v]): [string, number] => [k, numero(v) ?? -1]).filter(([, v]) => v >= 0 && v <= PRECO_MAX)) } : {}),
+    ...(Array.isArray(d.extras) ? { extras: lista(d.extras).map((x) => ({ t: txt(x.t, 'Item'), qty: num(x.qty, 1, 0, 1e7), unit: txt(x.unit, 'un'), price: num(x.price, 0, 0, PRECO_MAX), ...(typeof x.cat === 'string' ? { cat: x.cat } : {}) })) } : {}),
     ...(typeof d.preview === 'string' ? { preview: d.preview } : {}),
   };
   prontas.add(out);

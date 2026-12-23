@@ -32,9 +32,10 @@
 .cp-mov { opacity: .92; } .cp-mov * { stroke-width: .8; } .cp-mov.on .cp-pega { stroke: var(--cs-viva); stroke-width: 1.6; } @media (hover: hover) { .cp-mov:hover .cp-pega { stroke: var(--cs-viva); stroke-width: 1.6; } } .cp-mov.on .cp-pega { fill: color-mix(in srgb, var(--cs-viva) 14%, transparent); }
 .cp-pilar { fill: var(--cp-est); stroke: var(--cp-papel); stroke-width: 1; } .cp-pilar.on { fill: var(--cs-viva); }
 .cp-viga { stroke: var(--cp-est); stroke-width: 1.6; stroke-dasharray: 9 4 2 4; } .cp-viga.on { stroke: var(--cs-viva); stroke-width: 3; }
-.cp-tel rect { fill: color-mix(in srgb, var(--cp-traco) 6%, transparent); stroke: var(--cp-traco); stroke-width: 1.4; stroke-dasharray: 7 4; pointer-events: stroke; } .cp-tel path { stroke: var(--cp-traco); stroke-width: 1.2; pointer-events: none; fill: none; }
+.cp-tel rect { fill: color-mix(in srgb, var(--cp-traco) 6%, transparent); stroke: var(--cp-traco); stroke-width: 1.4; stroke-dasharray: 7 4; pointer-events: none; } .cp-tel path { stroke: var(--cp-traco); stroke-width: 1.2; pointer-events: none; fill: none; }
 .cp-tel.on rect { fill: color-mix(in srgb, var(--cs-viva) 10%, transparent); stroke: var(--cs-viva); stroke-width: 2; pointer-events: all; } .cp-tel.on path { stroke: var(--cs-viva); }
-.f-telhado .cp-tel rect, .f-apagar .cp-tel rect { pointer-events: stroke; }
+.f-telhado .cp-tel rect, .f-apagar .cp-tel rect { pointer-events: none; }
+.cp-tel-borda { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
 .cp-nome text { font-weight: 600; } .cp-nome .a { font-weight: 500; fill: var(--text-2); }
 .cp-cota path { fill: none; stroke: var(--cp-traco); stroke-width: 1; } .cp-cota text { fill: var(--text-2); font-weight: 500; font-variant-numeric: tabular-nums; }
 .cp-cota.viva path { stroke: var(--cs-viva); } .cp-cota.viva text { fill: var(--cs-viva); font-weight: 600; } .cp-cota.forte path { stroke-width: 2; }

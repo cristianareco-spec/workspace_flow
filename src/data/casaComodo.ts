@@ -1,6 +1,6 @@
 import {
-  abrirAutomatico, ambientes, analisar, centroAbertura, compDe, comodosDe, dentroDe, dist, espDe, fechar, inserirRetangulo, ladosDaAbertura, medidaLivre, moverParede, naParede, noTrecho, novoComodo, novoId, PAREDES, PASSAGEM, posicaoLivre, sobra,
-  type Abertura, type Ambiente, type Casa, type Comodo, type Escada, type Face, type Movel, type Nivel, type Parede, type Pt, type TipoParede, type Uso,
+  abrirAutomatico, ambientes, analisar, caixaGirada, centroAbertura, compDe, comodosDe, comUso, dentroDe, dist, espDe, fechar, inserirRetangulo, ladosDaAbertura, medidaLivre, moverParede, naParede, noTrecho, novoComodo, novoId, PAREDES, PASSAGEM, PORTAS_DA_RUA, posicaoLivre, seCruzam, sobra, USOS,
+  type Abertura, type Ambiente, type Casa, type Comodo, type Escada, type Face, type ModeloPorta, type Movel, type Nivel, type Parede, type Pt, type TipoParede, type Uso,
 } from './casa';
 import { desviarMoveis, mobiliar } from './casaModelos';
 export { medidaLivre } from './casa';
@@ -197,13 +197,17 @@ export function avisoDeJuncao(antes: Nivel, depois: Nivel): string | null {
   for (const { c } of ambientes(antes)) { const em = ids.has(c.id) ? undefined : agora.find((a) => dentroDe(c.p, a.f.poly)); if (em) return `${c.nome} virou parte de ${em.c.nome}. Para só integrar, desfaça e troque a parede por Limite aberto.`; }
   return null;
 }
-const PORTAS_DA_RUA: Abertura['modelo'][] = ['externa', 'aluminio', 'correr', 'portao'];
 /** Tira o cômodo inteiro. Se todas as paredes são também dos vizinhos, o espaço fica com o vizinho de divisa maior. */
+/** Outro uso escolhido na lista. O nome acompanha enquanto for um que o app pôs ("Cômodo 3", "Banheiro 2"); o que a pessoa escreveu fica. */
+export function trocarUso(c: Comodo, uso: Uso, outros: string[]): Comodo {
+  const doApp = (['Cômodo', USOS[c.uso].label] as string[]).includes(c.nome.replace(/\s+\d+$/, '')), nome = USOS[uso].label, ja = new Set(outros);
+  return { ...comUso(c, uso), ...(doApp && uso !== 'outro' ? { nome: ja.has(nome) ? proximoNome(nome, ja) : nome } : {}) };
+}
 export function apagarComodo(n: Nivel, id: string): Nivel {
   const q = pega(n, id);
   if (!q) return n;
   // Porta interna que dava para ele some, a não ser que o vizinho fique sem nenhuma. A de fora continua: volta a dar para a rua.
-  const sobram = n.aberturas.filter((o) => { if (o.tipo !== 'porta' || PORTAS_DA_RUA.includes(o.modelo) || q.aberturas.includes(o)) return false; const [x, y] = ladosDaAbertura(n, o), outro = x === id ? y : y === id ? x : null; return outro != null && outro !== 'fora' && reserva(n, outro) >= 0 && temOutraPorta(n, outro, o); });
+  const sobram = n.aberturas.filter((o) => { if (o.tipo !== 'porta' || PORTAS_DA_RUA.includes(o.modelo as ModeloPorta) || q.aberturas.includes(o)) return false; const [x, y] = ladosDaAbertura(n, o), outro = x === id ? y : y === id ? x : null; return outro != null && outro !== 'fora' && reserva(n, outro) >= 0 && temOutraPorta(n, outro, o); });
   return fechar(semEle({ ...q, aberturas: [...q.aberturas, ...sobram], ...(q.so.size || !q.divisa ? {} : { so: q.divisa }), resto: undefined }), n);
 }
 const proximoNome = (nome: string, nomes: Set<string>) => { const [, base, num] = /^(.*?)(?:\s+(\d+))?$/.exec(nome)!; let k = Math.max(2, Number(num || 1) + 1); while (nomes.has(`${base} ${k}`)) k++; return `${base} ${k}`; };
@@ -291,11 +295,16 @@ export function cantoPara(n: Nivel, a: Pt, s: Pt, w: number, d: number, tipo: Ti
   for (let k = 0; k < 2; k++) { const m = medidaAoDesenhar(n, a, b, tipo); if (!m || Math.hypot(w - m.w, d - m.d) < 0.002) break; b = [r3(b[0] + s[0] * (w - m.w)), r3(b[1] + s[1] * (d - m.d))]; }
   return b;
 }
-/** Onde encostar sem ninguém dizer: colado na casa, com parede para uma porta, sem tapar janela, no lado que deixa a casa mais compacta. */
-function encosto(n: Nivel, q: Pega): Pt | null {
+/**
+ * Onde encostar sem ninguém dizer: colado na casa, com parede para uma porta, sem tapar janela, no lado que deixa a casa mais compacta.
+ * Com o terreno marcado (`lote`), dentro dele vem primeiro, desde que não se entre por um quarto ou banheiro.
+ */
+function encosto(n: Nivel, q: Pega, lote?: Casa['lote']): Pt | null {
   const b = caixa(q), W = b.x1 - b.x0, D = b.y1 - b.y0, ps = n.paredes.filter((w) => w.tipo !== 'muro'); if (!ps.length) return [r3(-W / 2), r3(-D / 2)];
   const xs = ps.flatMap((w) => [w.a[0], w.b[0]]), ys = ps.flatMap((w) => [w.a[1], w.b[1]]), X0 = Math.min(...xs), X1 = Math.max(...xs), Y0 = Math.min(...ys), Y1 = Math.max(...ys), vistos = new Set<string>(), op: { d: Pt; s: number; lados: [Pt, Pt][] }[] = [];
-  const janelas = n.aberturas.filter((o) => ladosDaAbertura(n, o).includes('fora')).map((o) => ({ o, c: centroAbertura(n.paredes.find((w) => w.id === o.parede)!, o) }));
+  const as = ambientes(n), janelas = n.aberturas.filter((o) => ladosDaAbertura(n, o).includes('fora')).map((o) => ({ o, c: centroAbertura(n.paredes.find((w) => w.id === o.parede)!, o) }));
+  // Piscina, mesa e carro do quintal: nenhum cômodo cai em cima.
+  const quintal = n.moveis.filter((m) => m.tipo !== 'arvore' && !as.some((a) => dentroDe(m.p, a.f.poly))).map((m) => caixaGirada(m.p, m.w, m.d, m.rot));
   for (const x of linhas(ps, 0).flatMap((v) => [v, v - W])) for (const y of linhas(ps, 1).flatMap((v) => [v, v - D])) {
     const ch = `${x.toFixed(2)}|${y.toFixed(2)}`; if (vistos.has(ch)) continue; vistos.add(ch);
     const lados: [Pt, Pt][] = [[[x, y], [x + W, y]], [[x + W, y], [x + W, y + D]], [[x, y + D], [x + W, y + D]], [[x, y], [x, y + D]]];
@@ -309,14 +318,18 @@ function encosto(n: Nivel, q: Pega): Pt | null {
       const f = 1 - e, ini = e ? y : x, fim = ini + (e ? D : W), lado = e ? x : y, tam = e ? W : D; if (p.tipo === 'aberto' || Math.abs(p.a[e] - p.b[e]) > 0.01) return false;
       const g = Math.max(ini - p.a[e], p.a[e] - fim); return g > 0.05 && g < 0.95 && Math.min(Math.max(p.a[f], p.b[f]), lado + tam) - Math.max(Math.min(p.a[f], p.b[f]), lado) > 0.3;
     }));
-    op.push({ lados, d: [r3(x - b.x0), r3(y - b.y0)], s: w * d + (vao ? 60 : 0) + Math.max(w / d, d / w) * 6 + tapa - junto * 2 + Math.hypot(x + W / 2 - (X0 + X1) / 2, y + D / 2 - (Y0 + Y1) / 2) * 0.5 });
+    op.push({ lados, d: [r3(x - b.x0), r3(y - b.y0)], s: (quintal.some((c) => seCruzam(c, [[x, y], [x + W, y], [x + W, y + D], [x, y + D]])) ? 1000 : 0) + w * d + (vao ? 60 : 0) + Math.max(w / d, d / w) * 6 + tapa - junto * 2 + Math.hypot(x + W / 2 - (X0 + X1) / 2, y + D / 2 - (Y0 + Y1) / 2) * 0.5 });
   }
   // Melhor dar para a sala ou o corredor do que para um quarto ou a garagem.
-  const as = ambientes(n), porta = ({ lados }: { lados: [Pt, Pt][] }) => {
+  const porta = ({ lados }: { lados: [Pt, Pt][] }) => {
     const m = new Map<Uso, number>();
     lados.forEach(([a, c], i) => { const L = dist(a, c), fora: Pt = [[0, -0.2], [0.2, 0], [0, 0.2], [-0.2, 0]][i] as Pt; for (let t = 0.25; t < L; t += 0.25) { const p: Pt = [a[0] + ((c[0] - a[0]) * t) / L + fora[0], a[1] + ((c[1] - a[1]) * t) / L + fora[1]], u = as.find((x) => noVao(p, x.f))?.c.uso; if (u) m.set(u, (m.get(u) ?? 0) + 0.25); } });
     return Math.min(12, ...[...m].filter(([, v]) => v >= 0.9).map(([u]) => (u === 'varanda' ? 8 : PASSAGEM[u])));
   };
+  if (lote) for (const o of op) {
+    const [x, y] = [b.x0 + o.d[0], b.y0 + o.d[1]], passa = Math.max(lote.x - x, lote.y - y, x + W - lote.x - lote.w, y + D - lote.y - lote.d) > 0.1;
+    o.s += passa ? 300 : !['garagem', 'varanda'].includes(q.amb.c.uso) && porta(o) > 6 ? 600 : 0;
+  }
   const bons = op.sort((a, c) => a.s - c.s).slice(0, 240).filter((o) => cabe(q, n, leva(o.d), true)).slice(0, 24).map((o) => ({ ...o, s: o.s + porta(o) * 4 })).sort((a, c) => a.s - c.s);
   // Sem fechar um vão entre as paredes: ele viraria um cômodo que ninguém pediu.
   const quantos = comodosDe(n.paredes).length, limpo = bons.slice(0, 10).find((o) => comodosDe([...n.paredes, ...o.lados.map(([a, c], i) => ({ id: `x${i}`, a, b: c, tipo: 'bloco14' as const }))]).length === quantos + 1);
@@ -325,7 +338,7 @@ function encosto(n: Nivel, q: Pega): Pt | null {
 /** Põe um cômodo pronto: no ponto `p` (o meio dele) ou, sem ponto, encostado na casa. Já vem com porta, janela e móveis. */
 export function porPronto(casa: Casa, ni: number, t: Pronto, op: { parede?: TipoParede; p?: Pt; raio?: number } = {}): { n: Nivel; id: string } | null {
   const n = casa.niveis[ni], q = molde(t, op.parede ?? 'bloco14'), b = caixa(q);
-  const d = op.p ? pousoPerto(q, n, encaixa(q, n.paredes, [op.p[0] - (b.x0 + b.x1) / 2, op.p[1] - (b.y0 + b.y1) / 2], op.raio ?? 0.3, false)) : encosto(n, q);
+  const d = op.p ? pousoPerto(q, n, encaixa(q, n.paredes, [op.p[0] - (b.x0 + b.x1) / 2, op.p[1] - (b.y0 + b.y1) / 2], op.raio ?? 0.3, false)) : encosto(n, q, ni ? undefined : casa.lote);
   if (!d) return null;
   const ids = new Map<string, string>(), m = pousa(n, q, leva(d), ids), id = ids.get(q.amb.c.id)!, nomes = new Set(n.comodos.map((c) => c.nome)), nome = PRONTOS[t].label;
   const com = (x: Nivel): Casa => ({ ...casa, niveis: casa.niveis.map((y, i) => (i === ni ? x : y)) });

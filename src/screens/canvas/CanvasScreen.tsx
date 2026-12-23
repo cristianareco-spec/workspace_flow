@@ -66,7 +66,7 @@ import { View3D } from './View3D';
 import { BuildNode } from './BuildNode';
 import { CanteiroNode } from './CanteiroNode';
 import { BuildStudio } from './BuildStudio';
-import { CasaNode, CASA_SIZE } from './CasaNode';
+import { abrirCasa, CasaNode, CASA_SIZE } from './CasaNode';
 import { CasaStudio, type AbaCasa } from './CasaStudio';
 import { casaDoQuadro } from './casaDoQuadro';
 import { novaCasa, type Casa } from '../../data/casa';
@@ -1296,6 +1296,9 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     setNodes((ns) => ns.map((n) => (n.id === id && n.type === 'phase' ? { ...n, style: { ...n.style, width: w, height: h }, data: { ...n.data, w: Math.round(w), h: Math.round(h) } } : n)));
   }, [setNodes]);
 
+  /** O conteúdo da casa é o projeto inteiro: em vez de editar dentro do card, abre. */
+  const editar = useCallback((n: { id: string; type?: string }) => { if (n.type === 'casa') abrirCasa(n.id); else setEditing(n.id); }, [setEditing]);
+
   const phaseAction = useCallback((id: string, a: PhaseAction) => {
     if (a === 'rename') { setEditing(id); return; }
     const ph = live.current.nodes.find((n) => n.id === id);
@@ -1682,7 +1685,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         const sel = live.current.nodes.find((n) => n.selected);
         if (sel && ['doc', 'image', 'media', 'web'].includes(sel.type!)) open(sel.id);
         else if (sel?.type === 'step' && !stepId && !e.shiftKey) openStep(sel.id);
-        else if (sel) setEditing(sel.id);
+        else if (sel) editar(sel);
         else { const ed = live.current.edges.find((x) => x.selected); if (ed) setEditing(ed.id); }
       }
     };
@@ -1823,7 +1826,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const at = ctxMenu ?? cfg;
     const id = ctxMenu?.id ?? cfg?.id ?? null;
     if (a === 'config' && id && ctxMenu) { setCfg({ id, x: ctxMenu.x, y: ctxMenu.y }); setCtxMenu(null); }
-    else if (a === 'edit' && id) setEditing(id);
+    else if (a === 'edit' && id) { const n = nodes.find((x) => x.id === id); if (n) editar(n); else setEditing(id); }
     else if (a === 'open' && id) { const n = nodes.find((x) => x.id === id); if (n?.type === 'step') void openStep(id); else void open(id); }
     else if (a === 'ai') useChatUI.getState().toggle(true);
     else if (a === 'comment' && id) useComentariosUI.getState().abrir(spaceId, { tipo: 'elemento', id, espaco: spaceId });
@@ -1942,7 +1945,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           {view === 'mapa' && present == null && !focus && selected.length > 0 && !selected.some((n) => n.dragging) && (
             <NodeToolbar nodeId={selected.map((n) => n.id)} position={Position.Top} offset={14} isVisible>
               <SelectionBar nodes={selected} onPatch={patchSelected} onDuplicate={() => duplicate()} onDelete={removeSelected}
-                onOpen={() => open(selected[0].id)} onLive={() => goLive(selected[0].id)} onOpenStep={() => openStep(selected[0].id)} onEdit={() => setEditing(selected[0].id)} />
+                onOpen={() => open(selected[0].id)} onLive={() => goLive(selected[0].id)} onOpenStep={() => openStep(selected[0].id)} onEdit={() => editar(selected[0])} />
             </NodeToolbar>
           )}
           {view === 'mapa' && present == null && !focus && selected.length === 1 && !selected[0].dragging && SPAWNABLE.has(selected[0].type!) && !(selected[0].data as { locked?: boolean }).locked && (

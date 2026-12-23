@@ -27,7 +27,12 @@ try {
   // conta nova: a lista "Primeiros passos" não pode cobrir os pavimentos
   ok(await page.evaluate(() => { const e = document.querySelector('.cs [aria-label="Pavimentos"]'), r = e.getBoundingClientRect(); return [[.2, .2], [.5, .5], [.8, .9]].every(([x, y]) => e.contains(document.elementFromPoint(r.x + r.width * x, r.y + r.height * y))); }), 'algo cobre a lista de pavimentos');
   await page.getByRole('tab', { name: '3D', exact: true }).click(); await page.locator('.cs-3d canvas').waitFor(); await page.waitForTimeout(3000); if (pasta) await page.screenshot({ path: path.join(pasta, 'casa-app-3d.png') });
-  await page.getByRole('button', { name: 'Fechar o projeto' }).click(); await page.waitForTimeout(500); await app.close();
+  await page.getByRole('button', { name: 'Fechar o projeto' }).click(); await page.waitForTimeout(500);
+  // a foto do card mora neste computador; no espaço exportado ela vai junto, dentro do arquivo
+  const arq = path.join(ud, 'saida.trama.json'); await page.waitForTimeout(700); ok(/^trama:/.test(await page.locator('.cs-el img').first().getAttribute('src').catch(() => '') ?? ''), 'o card ficou sem a foto do 3D');
+  await app.evaluate(({ dialog }, f) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: f }); }, arq); await page.getByRole('button', { name: 'Compartilhar' }).click(); await page.getByRole('button', { name: /^Exportar espaço ?Arquivo/ }).click(); await page.waitForTimeout(1500);
+  { const d = JSON.parse(fs.readFileSync(arq, 'utf8')), v = d.board.nodes.find((x) => x.type === 'casa')?.data.preview ?? '', k = v.replace('trama-arq:', ''); ok(v.startsWith('trama-arq:') && /^data:image\//.test(d.arquivos[k] ?? ''), `a foto do card não foi no arquivo: ${String(v).slice(0, 60)}`); }
+  await page.keyboard.press('Escape'); await app.close();
 
   ({ app, page } = await abrir()); await page.waitForTimeout(1500);
   await page.waitForSelector('.bv-fundo', { timeout: 2000 }).then(() => page.keyboard.press('Escape')).catch(() => {});

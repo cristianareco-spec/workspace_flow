@@ -4,7 +4,7 @@
  */
 import {
   abrirAutomatico, acompanhar, ambientes, analisar, caixaGirada, caixaDaEscada, centroAbertura, comodosDe, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, daParaAndar, dentroDe, dist, divisas, fechaCaminho, integrados, escadaMedidas, inserirParede, JANELAS, ladosDaAbertura, medidaLivre, MOVEIS, moverParede, naFace, noCaminho, nivelDeComodos, novaAbertura, novoComodo, novoId, noTrecho, posicaoLivre, PORTAS, semCobertura, semTeto, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe, comGiro, patamaresDaEscada, usos, vagoEm,
-  ACABAMENTOS, FORROS, FUNDACOES, PADROES, PISOS, REGIOES, TELHADOS, TELHAS, USOS,
+  ACABAMENTOS, FORROS, FUNDACOES, PADROES, PRECO_MAX, PISOS, REGIOES, TELHADOS, TELHAS, USOS,
   type Abertura, type Acabamento, type Ambiente, type Casa, type Comodo, type Escada, type Face, type Forro, type LadoCom, type Lote, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type OpTelhado, type Parede, type Piso, type Pilar, type Pt, type Telhado, type TipoMovel, type TipoParede, type Uso, type Viga,
 } from './casa';
 
@@ -162,8 +162,10 @@ const frente = (c: Casa): Pt | null => { const ps = c.niveis[0].paredes.filter((
 export function trocarPlanta(de: Casa, para: Casa): Casa {
   const { regiao, incl, labor, margin, currency, rates, ratesAt, prices, extras, title } = de, dela = meu(de.lote), a = dela && frente(de), b = dela && frente(para);
   const lote = meu(para.lote) ?? (dela && a && b ? { ...dela, x: mil(dela.x + b[0] - a[0]), y: mil(dela.y + b[1] - a[1]) } : dela) ?? para.lote;
-  return { ...para, regiao, incl, labor, margin, currency, rates, ...(ratesAt ? { ratesAt } : {}), ...(prices ? { prices } : {}), ...(extras ? { extras } : {}), ...(lote ? { lote } : {}), ...(title && title !== novaCasa().title ? { title } : {}) };
+  return { ...para, regiao, incl, labor, margin, currency, rates, ...(ratesAt ? { ratesAt } : {}), ...(prices ? { prices } : {}), ...(extras ? { extras } : {}), ...(lote ? { lote } : {}), ...(title && title !== novaCasa().title && !TITULOS_PRONTOS.has(title) ? { title } : {}) };
 }
+/** O nome com que cada modelo nasce: ninguém digitou, então dá lugar ao do modelo novo. */
+const TITULOS_PRONTOS = new Set(['Kitnet', 'Casa de 2 quartos', 'Casa de 3 quartos', 'Sobrado', 'Casa em L']);
 export const MODELOS_CASA: ModeloCasa[] = [
   {
     id: 'kitnet', nome: 'Kitnet ou edícula', desc: '1 ambiente, cozinha e banheiro',
@@ -769,7 +771,7 @@ export function casaDeSpec(p0: unknown, atual?: Casa, /** recebe, em frases, o q
   if (p.mudar_comodos) c = mudarComodos(c, p.mudar_comodos, naoDeu);
   if (!doTerreo) c = abrirMais(c, soltas, naoDeu);
   const titulo = texto(p.titulo ?? p.texto), mg = num(p.margem), mo = logico(p.mao_de_obra), lw = medida(p.lote_largura_m, 1.5, 2000) ?? c.lote?.w, ld = medida(p.lote_fundo_m, 1.5, 2000) ?? c.lote?.d;
-  const precos = ehObj(p.precos) ? Object.fromEntries(Object.entries(p.precos).flatMap(([k, v]) => { const n = num(v); return n != null && n >= 0 ? [[k, n]] : []; })) : {};
+  const precos = ehObj(p.precos) ? Object.fromEntries(Object.entries(p.precos).flatMap(([k, v]) => { const n = num(v), vale = n != null && n >= 0 && n <= PRECO_MAX; if (n != null && !vale) naoDeu.push(`Preço de ${k}: ${n} está fora do possível, ficou como estava.`); return vale ? [[k, n]] : []; })) : {};
   const extras = itens(p.extras).flatMap((x) => {
     const t = texto(x.nome ?? x.texto), era = c.extras?.find((e) => sem(e.t) === sem(t)), preco = num(x.preco), qtd = num(x.qtd), cat = texto(x.categoria) || era?.cat;
     return t || preco != null ? [{ t: t || 'Item', qty: qtd != null && qtd >= 0 ? qtd : era?.qty ?? 1, unit: texto(x.unidade) || era?.unit || 'un', price: preco != null && preco >= 0 ? preco : era?.price ?? 0, ...(cat ? { cat } : {}) }] : [];
