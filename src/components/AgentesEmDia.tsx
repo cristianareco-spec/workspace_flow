@@ -3,7 +3,7 @@
  * mostra o andamento. Um fio liga os agentes, na ordem em que vão: tracejado no que falta, inteiro no que já foi.
  * Só existe no app para computador, e só para quem usa os agentes. Regras em src/data/versoes.ts.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import '../styles/agentes-em-dia.css';
@@ -49,7 +49,7 @@ function Detalhe({ i, a, p }: Linha) {
 
 function Cartao() {
   const lista = usePreparo((s) => s.lista), naJanela = usePreparo((s) => s.aberto && s.passo === 'preparar'), { itens, guardado } = useEmDia(), quieto = useQuieto(), noQuadro = useLocation().pathname.startsWith('/espacos/');
-  const caixa = useRef<HTMLElement>(null), [emCima, setEmCima] = useState(false);
+  const caixa = useRef<HTMLElement>(null);
   const linhas = itens.flatMap((i): Linha[] => { const p = lista.find((x) => x.id === i.id), a = andamento(p, i); return a ? [{ i, id: i.id, a, p }] : []; });
   const fase = faseDe(linhas.map((l) => l.a)), faltam = linhas.filter((l) => l.a !== 'pronto').map((l) => l.id), aberto = linhas.length > 0 && !(guardado && fase === 'indo');
 
@@ -75,15 +75,15 @@ function Cartao() {
   // a janela Preparar os agentes conta a mesma coisa, com mais detalhe: aberta, ela é o aviso
   useEffect(() => { if (naJanela && fase !== 'indo') dispensar(true); }, [naJanela, fase, lista]);
   useEffect(() => { if (itens.length && !linhas.length) dispensar(); });
-  useEffect(() => { if (fase !== 'fim' || !linhas.length || emCima) return; const t = window.setTimeout(() => dispensar(), 4500); return () => window.clearTimeout(t); }, [fase, linhas.length, emCima]);
+  useEffect(() => { if (fase !== 'fim' || !linhas.length) return; const t = window.setTimeout(() => dispensar(), 6000); return () => window.clearTimeout(t); }, [fase, linhas.length]);
 
   // um agente só: o logo dele é a marca do título, e não há lista
   const { tom, icone } = MARCA[fase], titulo = tituloDe(fase, linhas), so = linhas.length === 1 ? linhas[0] : null;
   return (<>
-    <div className="sr" role="status">{aberto && titulo}</div>
+    <div className="sr aed-fala" role="status">{aberto && titulo}</div>
     <AnimatePresence>
       {aberto && (
-        <motion.aside className={`aed${noQuadro ? ' quadro' : ''}`} data-fase={fase} ref={caixa} aria-label="Versões novas dos agentes" onPointerEnter={() => setEmCima(true)} onPointerLeave={() => setEmCima(false)}
+        <motion.aside className={`aed${noQuadro ? ' quadro' : ''}`} data-fase={fase} ref={caixa} aria-label="Versões novas dos agentes"
           initial={quieto ? false : { opacity: 0, y: 18, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={quieto ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 10, scale: .98 }} transition={quieto ? { duration: 0 } : { duration: .28, ease: [.2, 0, 0, 1] }}>
           {so ? <div data-programa={so.id} data-anda={so.a}><Titulo n={2} className="so" marca={<Anel id={so.id} a={so.a} />} dica={<Detalhe {...so} />}>{titulo}</Titulo></div>
             : <>

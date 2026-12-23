@@ -125,7 +125,7 @@ const base = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-versoes-'));
   igual('pergunta e guarda', [await v.perguntar(C(u1)), v.sabida(C(u1)), pedidos.length], ['2.1.357', '2.1.357', 1]);
   // o pedido: um GET, sem cookie, sem endereço de onde veio e sem nome de ninguém
   const p0 = pedidos[0], cab = JSON.stringify(p0.h).toLowerCase();
-  ok(`um GET simples: ${JSON.stringify(p0)}`, p0.metodo === 'GET' && p0.url === k1 && p0.h['user-agent'] === 'trama' && !p0.h.cookie && !p0.h.referer && !p0.h.authorization && !p0.h['content-length']);
+  ok(`um GET simples: ${JSON.stringify(p0)}`, p0.metodo === 'GET' && p0.url === k1 && p0.h['user-agent'] === 'trama' && p0.h['accept-language'] === 'en' && !p0.h.cookie && !p0.h.referer && !p0.h.authorization && !p0.h['content-length']);
   ok('nada da pessoa nem do computador no pedido', ![os.userInfo().username, os.hostname(), os.homedir(), 'linux', 'electron'].filter((x) => x.length > 2).some((x) => cab.includes(x.toLowerCase())));
   // uma vez por dia, mesmo fechando e abrindo o app
   await v.perguntar(C(u1)); await nova().perguntar(C(u1)); hoje = new Date(2026, 11, 23, 23, 59); await nova().perguntar(C(u1));

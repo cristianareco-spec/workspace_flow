@@ -57,7 +57,7 @@ async function lerTexto(url, { buscar, espera, maximo }) {
   const corta = new AbortController(); let timer;
   const prazo = new Promise((_, nao) => { timer = setTimeout(() => { corta.abort(); nao(new Error('A fonte demorou.')); }, espera); });
   const ler = async () => {
-    const r = await buscar(url, { method: 'GET', redirect: 'error', cache: 'no-store', credentials: 'omit', headers: { 'User-Agent': 'trama', Accept: '*/*' }, signal: corta.signal });
+    const r = await buscar(url, { method: 'GET', redirect: 'error', cache: 'no-store', credentials: 'omit', headers: { 'User-Agent': 'trama', Accept: '*/*', 'Accept-Language': 'en' }, signal: corta.signal }); // o idioma é fixo: sem isso iria o do computador
     if (r.status !== 200 || !r.body) throw new Error(`A fonte respondeu ${r.status}.`);
     const letras = new TextDecoder(); let texto = '', n = 0;
     for await (const parte of r.body) { n += parte.byteLength; if (n > maximo) throw new Error('Resposta grande demais.'); texto += letras.decode(parte, { stream: true }); }
