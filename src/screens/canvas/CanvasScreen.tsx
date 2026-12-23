@@ -11,6 +11,7 @@ import {
 } from '@xyflow/react';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { useTrama, type DrawDefaults } from '../../data/store';
+import { gravarPendentes } from '../../data/gravacao';
 import { config } from '../../config';
 import { KIND, type Attachment, type Ink, type PhaseData, type ShapeKind, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { Icon, PersonName, Toast } from '../../components/ui';
@@ -336,8 +337,11 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     future.current = [];
   }, []);
   // Abrir o estúdio 3D cria um ponto de desfazer (as mudanças dentro dele voltam de uma vez).
-  const studioId = studio?.id ?? casaAberta?.id;
+  const studioId = studio?.id;
   useEffect(() => { if (studioId) checkpoint(); }, [studioId, checkpoint]);
+  // O projeto de casa cria o ponto na primeira mudança: abrir só para olhar não apaga o refazer.
+  const casaMexida = useRef(false);
+  useEffect(() => { casaMexida.current = false; }, [casaAberta?.id]);
   useEffect(() => { if (cenaId) checkpoint(); }, [cenaId, checkpoint]);
   useEffect(() => { if (crmId) checkpoint(); }, [crmId, checkpoint]);
   const undo = useCallback(() => {
@@ -367,11 +371,19 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     toastTimer.current = window.setTimeout(() => setToast(null), 4000);
   }, []);
 
+  const aGravar = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!space) return;
-    const t = window.setTimeout(() => saveBoard(boardKey, { nodes: nodes.map(stripRuntime), edges, viewport: rf.getViewport() }), 400);
+    const grava = () => { aGravar.current = null; saveBoard(boardKey, { nodes: nodes.map(stripRuntime), edges, viewport: rf.getViewport() }); }, t = window.setTimeout(grava, 400);
+    aGravar.current = grava;
     return () => window.clearTimeout(t);
   }, [nodes, edges, boardKey, saveBoard, rf, space]);
+  // Fechou, recarregou ou trocou de aba antes desse instante: grava já. Sem nada esperando, não escreve por cima do que outra aba gravou.
+  useEffect(() => {
+    const sai = () => { if (!aGravar.current) return; aGravar.current(); gravarPendentes(); }, esconde = () => { if (document.visibilityState === 'hidden') sai(); };
+    window.addEventListener('pagehide', sai); window.addEventListener('beforeunload', sai); document.addEventListener('visibilitychange', esconde);
+    return () => { window.removeEventListener('pagehide', sai); window.removeEventListener('beforeunload', sai); document.removeEventListener('visibilitychange', esconde); };
+  }, []);
   // Ao sair da tela, grava na hora o que estiver pendente.
   // A IA (chat e MCP) grava direto no armazenamento: antes, o que está na tela é salvo.
   useEffect(() => {
@@ -1374,7 +1386,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      if (isTyping(e.target) || focus || view !== 'mapa' || document.querySelector('.v3d.cs')) return;
+      if (readOnly || isTyping(e.target) || focus || view !== 'mapa' || document.querySelector('.v3d.cs')) return;
       const files = Array.from(e.clipboardData?.files ?? []);
       const text = e.clipboardData?.getData('text/plain') ?? '';
       if (!files.length && !text) return;
@@ -1430,7 +1442,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     window.addEventListener('paste', onPaste);
     window.addEventListener('copy', onCopy);
     return () => { window.removeEventListener('paste', onPaste); window.removeEventListener('copy', onCopy); };
-  }, [ingest, focus, view, rf, addNodes, say]);
+  }, [ingest, focus, view, rf, addNodes, say, readOnly]);
 
   /* ---------- IA: rascunhos, aplicar, revisar, descartar ---------- */
   const onMap = useCallback((map: AiMap) => {
@@ -2232,7 +2244,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           {casaAberta && (() => {
             const cn = nodes.find((n) => n.id === casaAberta.id && n.type === 'casa');
             if (!cn) return null;
-            const quiet = (patch: Partial<Casa>) => setNodes((ns) => ns.map((n) => (n.id === cn.id ? { ...n, data: { ...n.data, ...patch } } : n)));
+            const quiet = (patch: Partial<Casa>) => { if (!casaMexida.current) { casaMexida.current = true; checkpoint(); } setNodes((ns) => ns.map((n) => (n.id === cn.id ? { ...n, data: { ...n.data, ...patch } } : n))); };
             const aoLado = () => { const a = rf.getInternalNode(cn.id)?.internals.positionAbsolute ?? cn.position; return { x: a.x + (cn.measured?.width ?? cn.width ?? CASA_SIZE.width) + 80, y: a.y }; };
             return (
               <CasaStudio key={cn.id} data={cn.data as Partial<Casa>} abaInicial={casaAberta.aba} escuro={document.documentElement.dataset.theme === 'dark'} soVer={readOnly} doQuadro={() => casaDoQuadro(nodes, (cn.data as Casa).title)} say={(t) => say(t, false)}
@@ -2241,7 +2253,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
                   setCasaAberta(null);
                   if (!foto) return;
                   // Guardar demora: se a casa mudou nesse meio tempo, a foto já não é dela.
-                  const url = await storeFile(await (await fetch(foto)).blob(), 'casa-3d.png');
+                  const url = await storeFile(await (await fetch(foto)).blob(), 'casa-3d.jpg');
                   setNodes((ns) => ns.map((n) => (n.id === cn.id && n.data === cn.data ? { ...n, data: { ...n.data, preview: url } } : n)));
                 }}
                 onImagem={async (png, title) => {

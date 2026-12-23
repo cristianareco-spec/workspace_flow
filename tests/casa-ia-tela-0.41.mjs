@@ -43,6 +43,15 @@ await caso('foto e ajustes', async () => {
   for (const [nome, d, m] of [['nome', x.nome, 12], ['margem', x.margem, 15], ['cômodo', x.comodo, 15], ['telhado', x.laje, 15], ['planta', x.planta, 15]]) ok(ajustes(d, m), `mudar ${nome} perdeu preço, item, terreno ou câmbio da pessoa: ` + JSON.stringify(Object.keys(seus).map((k) => d[k])).slice(0, 300));
 });
 
+/* O que não deu para fazer volta para a IA; nada feito não conta como editado. */
+await caso('resposta honesta', async () => {
+  const r = await page.evaluate(async () => {
+    const { runTool } = await import('/src/ai/tools.ts'), { live } = await import('/src/ai/live.ts'), { useTrama } = await import('/src/data/store.ts'), id = live.ui.spaceId, no = () => useTrama.getState().boards[id].nodes.find((n) => n.type === 'casa'), pede = (casa) => runTool('editar_elementos', { espaco_id: id, mudancas: [{ id: no().id, casa }] }, 'app');
+    return { nada: await pede({ mudar_comodos: [{ nome: 'Adega', largura_m: 3 }] }), meio: await pede({ margem: 14, mudar_comodos: [{ nome: 'Adega', largura_m: 3 }] }), tudo: await pede({ margem: 15 }), limpo: !JSON.stringify(no().data).includes('__naoDeu') };
+  });
+  ok(r.nada.output.editados === 0 && /Adega/.test(r.nada.output.nao_deu?.[0].motivos[0]) && /^Nada mudou; 1 pedido/.test(r.nada.summary), 'pedido impossível contou como feito: ' + JSON.stringify(r.nada)); ok(r.meio.output.editados === 1 && r.meio.output.nao_deu?.length === 1, 'pedido pela metade: ' + JSON.stringify(r.meio)); ok(r.tudo.output.editados === 1 && !r.tudo.output.nao_deu && r.limpo, 'sobrou marca no card: ' + JSON.stringify([r.tudo, r.limpo]));
+});
+
 /* Com o projeto aberto na tela, a IA alarga um cômodo: a planta e o total mudam ali, nada some e dá para desfazer. */
 await caso('estúdio aberto', async () => {
   const num = (s) => Number(s.replace(/[^\d]/g, '')), total = async () => num(await page.locator('.cs-obra b').innerText()), conta = (s) => page.locator('.cs-svg ' + s).count();

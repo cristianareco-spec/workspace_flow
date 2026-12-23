@@ -3,9 +3,9 @@
  * Todas nascem do mesmo jeito: retângulos dos cômodos → paredes → portas e janelas → estrutura → telhado → móveis.
  */
 import {
-  abrirAutomatico, acompanhar, ambientes, analisar, caixaGirada, caixaDaEscada, centroAbertura, comodosDe, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, daParaAndar, dentroDe, dist, divisas, fechaCaminho, integrados, escadaMedidas, inserirParede, JANELAS, ladosDaAbertura, medidaLivre, MOVEIS, moverParede, naFace, noCaminho, nivelDeComodos, novaAbertura, novoComodo, novoId, noTrecho, posicaoLivre, PORTAS, semTeto, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe, comGiro, patamaresDaEscada, usos, vagoEm,
+  abrirAutomatico, acompanhar, ambientes, analisar, caixaGirada, caixaDaEscada, centroAbertura, comodosDe, compDe, novaCasa, alturaDaEscada, casaDeComodos, casaPronta, daParaAndar, dentroDe, dist, divisas, fechaCaminho, integrados, escadaMedidas, inserirParede, JANELAS, ladosDaAbertura, medidaLivre, MOVEIS, moverParede, naFace, noCaminho, nivelDeComodos, novaAbertura, novoComodo, novoId, noTrecho, posicaoLivre, PORTAS, semCobertura, semTeto, sincronizar, sugerirEstrutura, telhadoAutomatico, usoDe, comGiro, patamaresDaEscada, usos, vagoEm,
   ACABAMENTOS, FORROS, FUNDACOES, PADROES, PISOS, REGIOES, TELHADOS, TELHAS, USOS,
-  type Abertura, type Acabamento, type Ambiente, type Casa, type Comodo, type Escada, type Face, type Forro, type LadoCom, type Lote, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type OpTelhado, type Parede, type Piso, type Pt, type Telhado, type TipoMovel, type TipoParede, type Uso,
+  type Abertura, type Acabamento, type Ambiente, type Casa, type Comodo, type Escada, type Face, type Forro, type LadoCom, type Lote, type ModeloJanela, type ModeloPorta, type Movel, type Nivel, type OpTelhado, type Parede, type Piso, type Pilar, type Pt, type Telhado, type TipoMovel, type TipoParede, type Uso, type Viga,
 } from './casa';
 
 /* ================= mobília automática ================= */
@@ -416,25 +416,45 @@ function reporParedes(antes: Nivel, n: Nivel): Nivel {
   });
   return paredes.length === n.paredes.length && paredes.every((p, i) => p === n.paredes[i]) ? n : { ...n, paredes };
 }
+/** Nomes dos cômodos da casa, para a IA acertar da próxima vez. */
+const osQueHa = (ns: Nivel[]) => { const l = [...new Set(ns.flatMap((n) => ambientes(n).map((a) => a.c.nome)))]; return l.length ? `Há: ${l.join(', ')}.` : 'A casa ainda não tem cômodo.'; };
+const porqueNaoAbriu = (ns: Nivel[], a: AberturaSpec) => {
+  const nome = PORTAS[a.modelo as ModeloPorta]?.label ?? JANELAS[a.modelo as ModeloJanela].label;
+  return ns.some((n) => (!a.pavimento || sem(a.pavimento) === sem(n.nome)) && ambientes(n).some((x) => sem(x.c.nome) === sem(a.comodo))) ? `${nome}: não há lugar no lado ${NOME_LADO[a.lado]} de ${a.comodo}.` : `${nome}: não há cômodo ${a.comodo}${a.pavimento ? ` em ${a.pavimento}` : ''}. ${osQueHa(ns)}`;
+};
 /** Portas e janelas do pedido numa planta refeita. A que já havia no mesmo lado do cômodo é a mesma, só muda de modelo e medida. */
-function abrirPedidas(n: Nivel, pedidas: AberturaSpec[]): Nivel {
+function abrirPedidas(n: Nivel, pedidas: AberturaSpec[], naoDeu: string[]): Nivel {
   let m = n; const prontas = new Set<string>();
   for (const a of pedidas) {
     const c = ambientes(m).find((x) => sem(x.c.nome) === sem(a.comodo))?.c, nova = novaAbertura('', 0, a.modelo), antes = new Set(m.aberturas), ts = c ? trechos(m).filter((t) => ladoEm(t, c.id) === a.lado) : [];
     const troca = m.aberturas.filter((o) => o.tipo === nova.tipo && !prontas.has(o.id)).map((o) => ({ o, t: ts.find((t) => t.p.id === o.parede && noTrecho(centroAbertura(t.p, o), t.a, t.b).d < 0.05) })).find((x) => x.t), { o, t } = troca ?? {};
     m = (o && t && pousar(m, { ...(o.modelo === a.modelo ? o : { ...nova, id: o.id, lado: o.lado, inv: o.inv }), ...(a.larg ? { w: prende(a.larg, 0.4, 8) } : {}) }, t.p, t, centroAbertura(t.p, o))) || abrirNoLado(m, a);
-    m.aberturas.forEach((x) => { if (!antes.has(x)) prontas.add(x.id); });
+    if (m.aberturas.every((x) => antes.has(x))) naoDeu.push(porqueNaoAbriu([m], a)); else m.aberturas.forEach((x) => { if (!antes.has(x)) prontas.add(x.id); });
   }
   return m;
 }
-/** Completa as portas e janelas que faltam: sem segunda entrada onde já se chegava e, se a divisa deixa, sem abrir em cima de um móvel ou da escada que já estavam ali. */
-function abrirQueFalta(c: Casa, moveis: Movel[][]): Casa {
+/** Quem chega a quem por porta ou lado aberto, a rua inclusive: a mesma resposta é o mesmo grupo. */
+function grupos(ns: Nivel[]): (q: string) => string {
+  const g = new Map<string, string>(), de = (q: string): string => { const x = g.get(q); return x && x !== q ? de(x) : q; }, une = (a: string, b: string) => { g.set(de(a), de(b)); };
+  for (const n of ns) { trechos(n).filter((t) => t.p.tipo === 'aberto').forEach((t) => une(t.antes, t.depois)); n.aberturas.filter((o) => o.tipo === 'porta').forEach((o) => une(...ladosDaAbertura(n, o))); }
+  return de;
+}
+/**
+ * O que já faltava na planta de antes continua faltando: a pessoa tirou. Completa-se o cômodo novo e o que o redesenho tirou de um antigo.
+ * Casa que ainda não tinha porta nem janela é completada inteira.
+ */
+function sentiuFalta(antes: Casa): (n: Nivel, o: Abertura) => boolean {
+  if (!antes.niveis.some((n) => n.aberturas.length)) return () => true;
+  const havia = new Set(antes.niveis.flatMap((n) => ambientes(n).map((a) => a.c.id))), de = grupos(antes.niveis), sem = new Set<string>(), chave = (o: Abertura) => (o.tipo === 'janela' ? 'janela' : o.modelo === 'portao' ? 'portao' : '');
+  abrirAutomatico(antes).niveis.forEach((n, i) => { const eram = new Set(antes.niveis[i].aberturas.map((o) => o.id)); n.aberturas.filter((o) => chave(o) && !eram.has(o.id)).forEach((o) => ladosDaAbertura(n, o).forEach((q) => sem.add(chave(o) + q))); });
+  return (n, o) => { const [a, b] = ladosDaAbertura(n, o), velhos = [a, b].filter((q) => q !== RUA); return velhos.some((q) => !havia.has(q)) || (chave(o) ? !velhos.some((q) => sem.has(chave(o) + q)) : de(a) === de(b)); };
+}
+/** Completa as portas e janelas que `falta` aceita: sem segunda entrada onde já se chegava e, se a divisa deixa, sem abrir em cima de um móvel ou da escada que já estavam ali. */
+function abrirQueFalta(c: Casa, moveis: Movel[][], falta: (n: Nivel, o: Abertura) => boolean): Casa {
   const r = abrirAutomatico(c);
   return { ...r, niveis: r.niveis.map((n, i) => {
-    const n0 = c.niveis[i], eram = new Set(n0.aberturas.map((o) => o.id)), grupo = new Map<string, string>(), de = (q: string): string => { const g = grupo.get(q); return g && g !== q ? de(g) : q; };
-    trechos(n0).filter((t) => t.p.tipo === 'aberto').forEach((t) => grupo.set(de(t.antes), de(t.depois)));
-    n0.aberturas.filter((o) => o.tipo === 'porta').forEach((o) => { const [a, b] = ladosDaAbertura(n0, o); grupo.set(de(a), de(b)); });
-    const portas = n.aberturas.filter((o) => !eram.has(o.id) && o.tipo === 'porta' && o.modelo !== 'portao'), sobra = new Set(portas.filter((o) => { const [a, b] = ladosDaAbertura(n, o); return de(a) === de(b); }));
+    const n0 = c.niveis[i], eram = new Set(n0.aberturas.map((o) => o.id)), de = grupos([n0]), novas = n.aberturas.filter((o) => !eram.has(o.id));
+    const portas = novas.filter((o) => o.tipo === 'porta' && o.modelo !== 'portao'), sobra = new Set([...novas.filter((o) => !falta(n, o)), ...portas.filter((o) => { const [a, b] = ladosDaAbertura(n, o); return de(a) === de(b); })]);
     const cxs = [...moveis[i].map((m) => caixa(caixaGirada(m.p, m.w, m.d, m.rot))), ...n0.escadas.map((e) => caixa(caixaDaEscada(e, alturaDaEscada(c, i))))], livre = (p: Parede, o: Abertura) => !cxs.some((x) => bate(passo(p, o), x));
     return portas.reduce((m, o) => {
       const t = sobra.has(o) ? undefined : trechos(m).find((x) => x.p.id === o.parede && noTrecho(centroAbertura(x.p, o), x.a, x.b).d < 0.05); if (!t || livre(t.p, o)) return m;
@@ -522,7 +542,13 @@ function recobrir(antes: Casa, c: Casa, de: (number | undefined)[], pedido: Part
     // Casa que estava sem telhado continua sem, até alguém pedir.
     if (v && !t0 && era.length && !pede.tipo && !pede.telha && pede.incl == null) return { ...n, telhados: [] };
     const cobre = semTeto(n, c.niveis[i + 1]), igual = t0 && op.tipo === t0.tipo && op.telha === t0.telha && op.incl === t0.incl && era.length === cobre.length && era.every((r, k) => (['x', 'y', 'w', 'd'] as const).every((z) => Math.abs(r[z] - cobre[k][z]) < 0.03));
-    return igual ? { ...n, telhados: v!.telhados } : cobrir(n, op, c.niveis[i + 1]);
+    if (igual) return { ...n, telhados: v!.telhados };
+    // O pedaço de onde a pessoa tirou o telhado continua descoberto: sai a peça que só serve para cobrir aquilo.
+    const cima = c.niveis[i + 1], nu = v && t0 ? semCobertura(v, i === topo ? undefined : antes.niveis[ni! + 1]) : [], vao = (a: number, b: number, x: number, y: number) => Math.max(0, Math.min(a + b, x + y) - Math.max(a, x)), m = cobrir(n, op, cima);
+    return nu.length ? m.telhados.reduce((z, t) => {
+      const resto = { ...z, telhados: z.telhados.filter((x) => x !== t) }, dela = semCobertura(resto, cima), area = dela.reduce((s, r) => s + r.w * r.d, 0), nua = dela.reduce((s, r) => s + nu.reduce((q, u) => q + vao(r.x, r.w, u.x, u.w) * vao(r.y, r.d, u.y, u.d), 0), 0);
+      return area && nua > area * 0.8 ? resto : z;
+    }, m) : m;
   }) };
 }
 
@@ -577,11 +603,18 @@ function recomeco(novos: Lido[], velhos: Velho[]): Pt {
   const [m] = [...votos.values()].sort((p, q) => q.q - p.q || Math.hypot(...p.d) - Math.hypot(...q.d));
   return m && m.q * 2 > new Set(pares.map((x) => x.a)).size ? m.d : [0, 0];
 }
+/** Pilares e vigas da planta nova. O lugar que já existia e estava vazio continua vazio: a pessoa tirou. Andar que não tinha estrutura nenhuma ganha a dele inteira. */
+function estruturar(n: Nivel, v?: Nivel): Nivel {
+  const r = sugerirEstrutura(n); if (!v || !(v.pilares.length + v.vigas.length)) return r;
+  const quer = sugerirEstrutura(v), perto = (a: Pilar, b: Pilar) => dist(a.p, b.p) < 0.3, junto = (p: Pt, q: Pt) => dist(p, q) < 0.1, igual = (a: Viga, b: Viga) => (junto(a.a, b.a) && junto(a.b, b.b)) || (junto(a.a, b.b) && junto(a.b, b.a));
+  const semP = quer.pilares.filter((p) => !v.pilares.some((x) => perto(x, p))), semV = quer.vigas.filter((p) => !v.vigas.some((x) => igual(x, p)));
+  return { ...r, pilares: r.pilares.filter((p) => !p.auto || !semP.some((x) => perto(x, p))), vigas: r.vigas.filter((p) => !p.auto || !semV.some((x) => igual(x, p))) };
+}
 /**
  * Refaz a planta dos pavimentos pedidos. O que a pessoa já tinha e o pedido não menciona continua: cômodo de mesmo nome mantém uso e acabamento,
  * parede no mesmo lugar mantém o material, portas, janelas, escadas e móveis voltam para onde estavam, e o telhado é do mesmo jeito. O que faltar é completado.
  */
-function redesenhar(casa: Casa, pedidos0: Pedido[], op: { telhado: Partial<OpTelhado> | null; moveis?: boolean }): Casa {
+function redesenhar(casa: Casa, pedidos0: Pedido[], op: { telhado: Partial<OpTelhado> | null; moveis?: boolean }, naoDeu: string[]): Casa {
   const topo0 = casa.niveis.length - 1, ult = pedidos0.length - 1, tinha = casa.niveis.some((n) => ambientes(n).length > 0), tipos = comuns(casa.niveis);
   const velhos = casa.niveis.flatMap((n, ni) => (pedidos0.some((q) => q.ni === ni && !q.ambs.length) ? [] : retratos(n).map((r): Velho => ({ ...r, ni }))));
   const [dx, dy] = recomeco(pedidos0.flatMap((q) => q.ambs), velhos), pedidos = pedidos0.map((q) => ({ ...q, ambs: q.ambs.map((a) => ({ ...a, x: a.x == null ? a.x : mil(a.x + dx), y: a.y == null ? a.y : mil(a.y + dy) })) }));
@@ -615,18 +648,18 @@ function redesenhar(casa: Casa, pedidos0: Pedido[], op: { telhado: Partial<OpTel
     // Escada só onde há andar em cima; a que a pessoa pôs no último continua.
     const sobe = i < ult || q.ni === topo0, nome = q.nome || velho?.nome || (i > 1 ? `${i}º andar` : i ? 'Superior' : 'Térreo'), qual = (id: string) => { const k = cs.findIndex((c) => c.v?.c.id === id); return k < 0 ? undefined : k; };
     // Mesmos cômodos, no mesmo lugar: as paredes são as que estavam, até as inclinadas, que retângulo nenhum descreve.
-    if (velho && cs.every((c) => c.fixo) && cs.length === ambientes(velho).length && antigos.every((t) => t.antes === t.depois || como(t, qual(t.antes), qual(t.depois)).tipo === t.p.tipo)) return abrirPedidas({ ...velho, ...base, nome, comodos: velho.comodos.map((c) => cs.find((k) => k.c.id === c.id)?.c ?? c), escadas: sobe ? velho.escadas : [] }, q.ab);
+    if (velho && cs.every((c) => c.fixo) && cs.length === ambientes(velho).length && antigos.every((t) => t.antes === t.depois || como(t, qual(t.antes), qual(t.depois)).tipo === t.p.tipo)) return abrirPedidas({ ...velho, ...base, nome, comodos: velho.comodos.map((c) => cs.find((k) => k.c.id === c.id)?.c ?? c), escadas: sobe ? velho.escadas : [] }, q.ab, naoDeu);
     let n: Nivel = { ...planta(cs, como, antigos.filter((t) => t.p.tipo === 'aberto' || especial(t)).flatMap((t) => [t.a, t.b])), id: velho?.id ?? novoId('n'), nome, ...base };
     if (velho) n = levarAberturas(velho, comSoltas(velho, n));
-    n = abrirPedidas(n, q.ab);
+    n = abrirPedidas(n, q.ab, naoDeu);
     if (!velho) return n;
     const onde = (z: Nivel) => { const quem = quemEm(z); return (p: Pt) => (z.paredes.some((w) => w.tipo !== 'muro' && noTrecho(p, w.a, w.b).d <= 0.2) ? 'parede' : quem(p) === RUA ? RUA : 'dentro'); }, era = onde(velho), agora = onde(n), fica = (p: Pt) => era(p) === agora(p);
     return { ...n, escadas: sobe ? levarEscadas(velho, n) : [], pilares: velho.pilares.filter((p) => !p.auto && fica(p.p)), vigas: velho.vigas.filter((v) => !v.auto && fica(v.a) && fica(v.b)) };
   });
   let c: Casa = { ...casa, niveis: postos };
   // A escada foge das portas; escolhido o lugar dela, as portas novas fogem da escada.
-  const moveis = pedidos.map((q) => (q.ni == null ? [] : casa.niveis[q.ni].moveis)), aberta = abrirQueFalta(c, moveis);
-  c = abrirQueFalta({ ...c, niveis: c.niveis.map((n, i) => (i < ult ? { ...n, escadas: porEscada(aberta, i, moveis[i]).escadas } : n)) }, moveis);
+  const moveis = pedidos.map((q) => (q.ni == null ? [] : casa.niveis[q.ni].moveis)), falta = sentiuFalta(casa), aberta = abrirQueFalta(c, moveis, falta);
+  c = abrirQueFalta({ ...c, niveis: c.niveis.map((n, i) => (i < ult ? { ...n, escadas: porEscada(aberta, i, moveis[i]).escadas } : n)) }, moveis, falta);
   // Casa sem móvel nenhum, ou cômodo que a pessoa deixou vazio, não ganha mobília sozinho.
   const temMovel = (v: Velho) => casa.niveis[v.ni].moveis.some((m) => naFace(m.p, v.f)), mobilia = op.moveis ?? (!tinha || casa.niveis.some((n) => { const quem = quemEm(n); return n.moveis.some((m) => quem(m.p) !== RUA); })), vazios = new Set(velhos.filter((v) => !temMovel(v)).map((v) => v.c.id));
   c = { ...c, niveis: c.niveis.map((n, i) => { const q = pedidos[i], v = q.ni == null ? undefined : casa.niveis[q.ni], quem = quemEm(n); return v ? { ...n, moveis: levarMoveis(c, i, v, false, casa.niveis.flatMap((x) => x.escadas)).filter((m) => mobilia || quem(m.p) === RUA) } : n; }) };
@@ -634,7 +667,7 @@ function redesenhar(casa: Casa, pedidos0: Pedido[], op: { telhado: Partial<OpTel
   const traco = (n: Nivel) => trechos(n).map((t) => [...t.a, ...t.b].join()).sort().join(' ');
   c = { ...c, niveis: c.niveis.map((n, i): Nivel => {
     const { ni, ambs } = pedidos[i], v = ni == null ? undefined : casa.niveis[ni], laje = i < ult && n.laje === 'nenhuma' ? 'trelicada' : n.laje;
-    return !ambs.length ? { ...postos[i], laje, escadas: n.escadas, moveis: n.moveis } : v && traco(v) === traco(n) && usos(v) === usos(n) ? { ...n, laje, pilares: v.pilares, vigas: v.vigas } : sugerirEstrutura({ ...n, laje });
+    return !ambs.length ? { ...postos[i], laje, escadas: n.escadas, moveis: n.moveis } : v && traco(v) === traco(n) && usos(v) === usos(n) ? { ...n, laje, pilares: v.pilares, vigas: v.vigas } : estruturar({ ...n, laje }, v);
   }) };
   if (mobilia) c = { ...c, niveis: c.niveis.map((n, i) => (pedidos[i].ambs.length ? mobiliar(c, i, op.moveis ? undefined : vazios) : n)) };
   return recobrir(casa, c, pedidos.map((q) => q.ni), op.telhado);
@@ -684,43 +717,46 @@ function medirComodo(casa: Casa, ni: number, id: string, fundo: boolean, alvo: n
   m = reporParedes(n, c); m = levarAberturas(n, { ...m, aberturas: m.aberturas.filter((q) => muros.has(q.parede)) }, true); m = { ...m, escadas: levarEscadas(n, m, true) };
   return { ...m, moveis: levarMoveis({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? m : x)) }, ni, n, true) };
 }
-/** Muda cômodos pelo nome, um a um. Nomes repetidos são atendidos na ordem; o que não existe é ignorado. */
-function mudarComodos(casa: Casa, v: unknown): Casa {
-  const todos = casa.niveis.flatMap((n, ni) => ambientes(n).map((a) => ({ ni, andar: sem(n.nome), nome: sem(a.c.nome), id: a.c.id }))), vez = new Map<string, number>();
+/** Muda cômodos pelo nome, um a um. Nomes repetidos são atendidos na ordem; o que não existe ou não cabe vai para `naoDeu`. */
+function mudarComodos(casa: Casa, v: unknown, naoDeu: string[]): Casa {
+  const todos = casa.niveis.flatMap((n, ni) => ambientes(n).map((a) => ({ ni, andar: sem(n.nome), nome: sem(a.c.nome), nome0: a.c.nome, id: a.c.id }))), vez = new Map<string, number>();
   let c = casa;
   for (const q of itens(v)) {
     const nome = sem(texto(q.nome)), andar = sem(texto(q.pavimento)), xs = todos.filter((x) => nome && x.nome === nome && (!andar || x.andar === andar)), i = vez.get(andar + nome) ?? 0, x = xs[Math.min(i, xs.length - 1)];
-    if (!x) continue;
+    if (!x) { naoDeu.push(`Não há cômodo ${texto(q.nome) || 'sem nome'}${andar ? ` em ${texto(q.pavimento)}` : ''}. ${osQueHa(casa.niveis)}`); continue; }
     vez.set(andar + nome, i + 1);
     const troca = (n: Nivel) => { c = { ...c, niveis: c.niveis.map((z, k) => (k === x.ni ? n : z)) }; }, n = c.niveis[x.ni];
     troca({ ...n, comodos: n.comodos.map((z) => (z.id === x.id ? vestir(z, { ...acabado(q), nome: texto(q.novo_nome).slice(0, 60) }) : z)) });
     // Por dentro é a medida que a pessoa vê na tela; de eixo a eixo é a do desenho. A diferença entre as duas é a espessura das paredes.
     for (const [campo, livre, fundo] of [[q.largura_m ?? q.largura, q.largura_livre_m, false], [q.fundo_m ?? q.fundo, q.fundo_livre_m, true]] as const) {
-      const r = retratos(c.niveis[x.ni]).find((z) => z.c.id === x.id), L = r && medidaLivre(r.f), a = entre(livre, 0.5, 60), m = a && L ? a + (fundo ? r.d - L.d : r.w - L.w) : a ?? entre(campo, 0.6, 60);
+      const ver = () => retratos(c.niveis[x.ni]).find((z) => z.c.id === x.id), r = ver(), L = r && medidaLivre(r.f), a = entre(livre, 0.5, 60), m = a && L ? a + (fundo ? r.d - L.d : r.w - L.w) : a ?? entre(campo, 0.6, 60);
       if (m) troca(medirComodo(c, x.ni, x.id, fundo, m));
+      // Conta para a IA quando a medida pedida não é a que ficou.
+      const pedida = num(livre) ?? num(campo), f = ver(), porDentro = num(livre) != null && f ? medidaLivre(f.f) : null, ficou = f && (porDentro ? (fundo ? porDentro.d : porDentro.w) : fundo ? f.d : f.w), br = (z: number) => String(Math.round(z * 100) / 100).replace('.', ',');
+      if (pedida != null && ficou != null && Math.abs(ficou - (porDentro || !m ? pedida : m)) > 0.02) naoDeu.push(`${x.nome0}: não deu para ter ${br(pedida)} m de ${fundo ? 'fundo' : 'largura'}. Ficou com ${br(ficou)} m.`);
     }
   }
   return acompanhar(casa, c);
 }
 /** Acrescenta portas e janelas à casa como está, no pavimento que tem o cômodo. */
-const abrirMais = (casa: Casa, pedidas: AberturaSpec[]) => pedidas.reduce((c, a) => { for (let i = 0; i < c.niveis.length; i++) { const n = c.niveis[i], m = a.pavimento && sem(a.pavimento) !== sem(n.nome) ? n : abrirNoLado(n, a); if (m !== n) return { ...c, niveis: c.niveis.map((x, k) => (k === i ? m : x)) }; } return c; }, casa);
+const abrirMais = (casa: Casa, pedidas: AberturaSpec[], naoDeu: string[]) => pedidas.reduce((c, a) => { for (let i = 0; i < c.niveis.length; i++) { const n = c.niveis[i], m = a.pavimento && sem(a.pavimento) !== sem(n.nome) ? n : abrirNoLado(n, a); if (m !== n) return { ...c, niveis: c.niveis.map((x, k) => (k === i ? m : x)) }; } naoDeu.push(porqueNaoAbriu(c.niveis, a)); return c; }, casa);
 
 /**
  * Casa a partir de uma descrição simples (a que a IA escreve). Com `comodos` ou `pavimentos`, refaz a planta e mantém o que o pedido não menciona;
  * com `mudar_comodos` e `aberturas`, mexe só ali; com o resto, muda só o que veio. O que faltar numa planta nova é completado: portas, janelas, pilares, vigas, telhado e móveis.
  */
-export function casaDeSpec(p0: unknown, atual?: Casa): Casa {
+export function casaDeSpec(p0: unknown, atual?: Casa, /** recebe, em frases, o que foi pedido e não deu para fazer */ naoDeu: string[] = []): Casa {
   const p = ehObj(p0) ? p0 : {}, h = medida(p.pe_direito, 2, 8), comAltura = (x: Casa): Casa => (h ? { ...x, niveis: x.niveis.map((n) => ({ ...n, h })) } : x);
   const b = comAltura(atual ?? casaDeComodos([])), nomes = new Set(b.niveis.flatMap((n) => n.comodos.map((c) => sem(c.nome))));
   // Só entra na planta o cômodo que dá para desenhar: com medida, ou com o nome de um que já existe.
-  const ler = (v: unknown) => lerComodos(v).filter((a) => (a.w && a.d) || nomes.has(sem(a.nome))), um = ler(p.comodos), soltas = lerAberturas(p.aberturas);
+  const ler = (v: unknown) => lerComodos(v).filter((a) => (a.w && a.d) || nomes.has(sem(a.nome)) || !naoDeu.push(`${a.nome || 'Cômodo sem nome'}: falta largura e fundo, ficou de fora.`)), um = ler(p.comodos), soltas = lerAberturas(p.aberturas);
   const pavs = ligarPavimentos(itens(p.pavimentos).map((x) => ({ nome: texto(x.nome).slice(0, 40), ambs: ler(x.comodos), ab: lerAberturas(x.aberturas), h: medida(x.pe_direito, 2, 8) })), b), doTerreo = !pavs.some((q) => q.ambs.length) && um.length > 0;
   const pedidos: Pedido[] = doTerreo ? [{ ni: 0, nome: '', ambs: um, ab: soltas }, ...b.niveis.slice(1).map((_, k) => ({ ni: k + 1, nome: '', ambs: [], ab: [] }))] : pavs;
   const tipo = achar(texto(p.telhado).replace(/-/g, ' '), TELHADOS), telha = achar(p.telha, TELHAS), incl = num(p.inclinacao), semTelhado = ['nenhum', 'sem', 'sem telhado'].includes(sem(p.telhado));
   const telhado = semTelhado ? null : { tipo, telha, ...(incl != null && incl >= 0 ? { incl: Math.min(200, incl) } : {}) }, mobiliada = logico(p.mobiliada);
   const modelo = MODELOS_CASA.find((m) => [m.id, sem(m.nome)].includes(sem(p.modelo_casa ?? p.modelo)));
   let c = b;
-  if (pedidos.some((q) => q.ambs.length)) c = redesenhar(b, pedidos, { telhado, moveis: mobiliada });
+  if (pedidos.some((q) => q.ambs.length)) c = redesenhar(b, pedidos, { telhado, moveis: mobiliada }, naoDeu);
   else {
     if (modelo) {
       // Casa pronta no lugar da atual: a planta é a do modelo; as contas e o terreno continuam os da pessoa.
@@ -728,10 +764,10 @@ export function casaDeSpec(p0: unknown, atual?: Casa): Casa {
     }
     if (semTelhado || tipo || telha || telhado?.incl != null) c = trocarTelhado(c, telhado);
     if (mobiliada != null) c = { ...c, niveis: c.niveis.map((n, i) => { const quem = quemEm(n); return mobiliada ? mobiliar(c, i) : { ...n, moveis: n.moveis.filter((m) => quem(m.p) === RUA) }; }) };
-    for (const q of pedidos) if (q.ni != null && !modelo) c = abrirMais({ ...c, niveis: c.niveis.map((n, i) => (i === q.ni && q.h ? { ...n, h: q.h } : n)) }, q.ab.map((a) => ({ ...a, pavimento: c.niveis[q.ni!].nome })));
+    for (const q of pedidos) if (q.ni != null && !modelo) c = abrirMais({ ...c, niveis: c.niveis.map((n, i) => (i === q.ni && q.h ? { ...n, h: q.h } : n)) }, q.ab.map((a) => ({ ...a, pavimento: c.niveis[q.ni!].nome })), naoDeu);
   }
-  if (p.mudar_comodos) c = mudarComodos(c, p.mudar_comodos);
-  if (!doTerreo) c = abrirMais(c, soltas);
+  if (p.mudar_comodos) c = mudarComodos(c, p.mudar_comodos, naoDeu);
+  if (!doTerreo) c = abrirMais(c, soltas, naoDeu);
   const titulo = texto(p.titulo ?? p.texto), mg = num(p.margem), mo = logico(p.mao_de_obra), lw = medida(p.lote_largura_m, 1.5, 2000) ?? c.lote?.w, ld = medida(p.lote_fundo_m, 1.5, 2000) ?? c.lote?.d;
   const precos = ehObj(p.precos) ? Object.fromEntries(Object.entries(p.precos).flatMap(([k, v]) => { const n = num(v); return n != null && n >= 0 ? [[k, n]] : []; })) : {};
   const extras = itens(p.extras).flatMap((x) => {

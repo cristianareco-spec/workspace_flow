@@ -90,7 +90,8 @@ function limparDados(v: unknown, fundo = 0): unknown {
     }
     return o;
   }
-  if (typeof v === 'string') return v.length > 400_000 ? v.slice(0, 400_000) : v;
+  // Imagem embutida cortada no meio não serve: ou vem inteira, ou não vem.
+  if (typeof v === 'string') return v.length <= 400_000 ? v : /^data:/i.test(v) ? undefined : v.slice(0, 400_000);
   if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
   if (typeof v === 'boolean' || v === null) return v;
   return undefined;

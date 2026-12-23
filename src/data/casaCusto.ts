@@ -412,6 +412,8 @@ export function avisosDaCasa(casa: Casa): AvisoCasa[] {
     // Menos de 45 cm livres diante da porta: ela não abre, ou ninguém passa.
     const tampa = n.moveis.filter((m) => m.tipo !== 'arvore' && !presa.includes(m) && portas.some(({ o, w }) => noCaminho(w, o.pos, o.w, caixaGirada(m.p, m.w, m.d, m.rot), 0.45)));
     if (tampa.length) out.push({ id: 'movel-porta', ni, acao: 'ver', peca: tampa[0].id, t: tampa.length === 1 ? `${MOVEIS[tampa[0].tipo].label}: está na frente de uma porta.` : `${tampa.length} móveis estão na frente de uma porta.` });
+    const finas = portas.filter(({ o }) => o.w < 0.595 && !['vao', 'portao'].includes(o.modelo));
+    if (finas.length) out.push({ id: 'porta-estreita', ni, acao: 'ver', peca: finas[0].o.id, t: finas.length === 1 ? `1 porta tem só ${Math.round(finas[0].o.w * 100)} cm de largura.` : `${finas.length} portas têm menos de 60 cm de largura.` });
     if (presa.length) out.push({ id: 'movel-parede', ni, acao: 'ver', peca: presa[0].id, t: presa.length === 1 ? `${MOVEIS[presa[0].tipo].label}: há uma parede passando pelo meio.` : `${presa.length} móveis estão com uma parede passando pelo meio.` });
     if (!n.pilares.length && n.paredes.some((p) => PAREDES[p.tipo].esp > 0.1 && p.tipo !== 'muro')) out.push({ id: 'sem-estrutura', ni, acao: 'estrutura', t: `${n.nome} está sem pilares e vigas.` });
     if (n.laje === 'nenhuma' && cima && areasDoNivel(cima).construida > 0) out.push({ id: 'sem-laje', ni, acao: 'laje', t: `Falta a laje entre ${n.nome} e ${cima.nome}.` });

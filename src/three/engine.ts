@@ -20,7 +20,8 @@ export type Viewer = {
   setLampOn(index: number, on: boolean): void;
   view(preset: 'iso' | 'top' | 'front' | 'side' | 'planta'): void;
   setAutoRotate(on: boolean): void;
-  snapshot(maxW?: number): string;
+  /** `foto`: JPEG, umas dez vezes mais leve que o PNG. É a que fica guardada no card. */
+  snapshot(maxW?: number, foto?: boolean): string;
   dispose(): void;
   /** Casa em camadas a partir da planta. */
   setHouse(h: HouseSpec): void;
@@ -486,14 +487,14 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     setLampOn(i, on) { if (lamps[i]) { lamps[i].on = on; applyLamps(); } },
     view,
     setAutoRotate(on) { controls.autoRotate = on; controls.autoRotateSpeed = 0.8; },
-    snapshot(maxW = 1600) {
+    snapshot(maxW = 1600, foto = false) {
       renderer.render(scene, camera);
       const src = renderer.domElement;
       const k = Math.min(1, maxW / src.width);
       const c = document.createElement('canvas');
       c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
       c.getContext('2d')!.drawImage(src, 0, 0, c.width, c.height);
-      return c.toDataURL('image/png');
+      return foto ? c.toDataURL('image/jpeg', 0.85) : c.toDataURL('image/png');
     },
     setHouse,
     setStyle(st) { style = st; applyStyle(); applyLight(); },

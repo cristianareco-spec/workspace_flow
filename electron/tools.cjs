@@ -213,7 +213,7 @@ const props = {
   /* ---- Projeto de casa (tipo casa) ---- */
   casa: {
     type: 'object',
-    description: 'Projeto de casa (tipo casa): a planta em metros. Numa casa que já existe, prefira mudar_comodos para mexer em um cômodo (nome, acabamento, largura, fundo) e aberturas para pôr porta ou janela: o resto da casa não sai do lugar. Mande comodos ou pavimentos só quando a planta mudar de verdade (cômodo novo, a menos ou em outro lugar): a casa é redesenhada com a lista inteira, e o que você não disser fica como a pessoa deixou enquanto couber. Sem eles, muda só o que vier (padrão, telhado, preços). Numa casa nova, portas, janelas, pilares, vigas, telhado e móveis que você não disser são completados. largura_m e fundo_m são de eixo a eixo das paredes; largura_livre_m e fundo_livre_m são por dentro, como a pessoa vê e costuma pedir. ler_quadro devolve as duas: x_m cresce para a direita e y_m para baixo (a frente da casa fica embaixo). Encoste os cômodos usando as mesmas coordenadas: a parede entre eles é uma só. Cômodo lido com formato irregular não é um retângulo: devolva igual ou mude por mudar_comodos.',
+    description: 'Projeto de casa (tipo casa): a planta em metros. Numa casa que já existe, prefira mudar_comodos para mexer em um cômodo (nome, acabamento, largura, fundo) e aberturas para pôr porta ou janela: o resto da casa não sai do lugar. Mande comodos ou pavimentos só quando a planta mudar de verdade (cômodo novo, a menos ou em outro lugar): a casa é redesenhada com a lista inteira, e o que você não disser fica como a pessoa deixou enquanto couber: porta, janela, pilar ou telhado que ela tirou não volta sozinho. Sem eles, muda só o que vier (padrão, telhado, preços). Numa casa nova, portas, janelas, pilares, vigas, telhado e móveis que você não disser são completados. largura_m e fundo_m são de eixo a eixo das paredes; largura_livre_m e fundo_livre_m são por dentro, como a pessoa vê e costuma pedir. ler_quadro devolve as duas: x_m cresce para a direita e y_m para baixo (a frente da casa fica embaixo). Encoste os cômodos usando as mesmas coordenadas: a parede entre eles é uma só. Cômodo lido com formato irregular não é um retângulo: devolva igual ou mude por mudar_comodos.',
     properties: {
       modelo_casa: { type: 'string', enum: ['kitnet', 'dois', 'tres', 'sobrado', 'ele'], description: 'Troca a planta inteira por uma casa pronta. Use só se a pessoa pedir um modelo.' },
       mudar_comodos: { type: 'array', description: 'Muda cômodos que já existem, pelo nome, sem redesenhar. Mande só os campos que mudam. Portas, janelas e móveis vão junto com as paredes.', items: MUDA_COMODO_CASA },
@@ -346,7 +346,7 @@ const TOOLS = [
   },
   {
     name: 'editar_elementos',
-    description: 'Muda elementos existentes: textos, conteúdo, posição, tamanho, cor, forma, fase, itens de checklist, status. Mande só o que muda.',
+    description: 'Muda elementos existentes: textos, conteúdo, posição, tamanho, cor, forma, fase, itens de checklist, status. Mande só o que muda. Se a resposta trouxer nao_deu, aquilo não foi feito: tente de outro jeito ou conte à pessoa.',
     input_schema: {
       type: 'object',
       properties: { ...where, mudancas: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, ...props }, required: ['id'] } } },

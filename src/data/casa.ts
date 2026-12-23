@@ -104,6 +104,7 @@ export type Abertura = {
   id: string; parede: string; /** centro, em metros a partir da ponta `a` da parede */ pos: number;
   tipo: 'porta' | 'janela'; modelo: ModeloPorta | ModeloJanela; w: number; h: number; peit: number;
   /** porta: abre para o outro lado / dobradiça na outra ponta */ lado?: boolean; inv?: boolean;
+  /** largura de antes de uma parede encolher o vão: volta a ela assim que couber */ quer?: number;
 };
 export type Comodo = { id: string; /** ponto dentro do cômodo: é o que liga nome e acabamento à área */ p: Pt; nome: string; uso: Uso; piso: Piso; parede: Acabamento; forro: Forro; /** vão que um cômodo deixou para trás ao mudar de lugar: cede o espaço até alguém mexer nele */ sobra?: true };
 export type Pilar = { id: string; p: Pt; w: number; d: number; auto?: boolean };
@@ -486,16 +487,16 @@ function acertarAberturas(n: Nivel, antes?: Nivel): Nivel {
   if (!n.aberturas.length) return n;
   const por = new Map(n.paredes.map((p) => [p.id, p])), era = new Map((antes?.aberturas ?? []).map((o) => [o.id, o]));
   let mudou = false;
-  const na = new Map<string, { o: Abertura; i: number; s: number }[]>();
+  const na = new Map<string, { o: Abertura; i: number; s: number; alvo: number }[]>();
   n.aberturas.forEach((o, i) => {
     const p = por.get(o.parede), L = p && p.tipo !== 'aberto' ? compDe(p) : 0;
     if (L < 0.5) { mudou = true; return; }
-    const [pa, pb] = pontasDe(n, p!).map((x) => Math.max(0.05, x)), w = Math.min(o.w, r2(L - pa - pb));
+    const [pa, pb] = pontasDe(n, p!).map((x) => Math.max(0.05, x)), alvo = Math.max(o.w, o.quer ?? 0), w = Math.min(alvo, r2(L - pa - pb));
     // Canto entortado pode deixar a parede sem lugar para o vão: menor que 40 cm não é porta nem janela.
     if (w < Math.min(o.w, VAO_MIN)) { mudou = true; return; }
     const pos = Math.max(w / 2 + pa, Math.min(L - w / 2 - pb, o.pos)), igual = Math.abs(pos - o.pos) < 1e-3 && w === o.w, v = era.get(o.id);
     if (!igual) mudou = true;
-    const x = { o: igual ? o : { ...o, pos: r2(pos), w }, i, s: v && (v.w !== o.w || v.parede !== o.parede) ? 2 : igual ? 1 : 0 }, g = na.get(o.parede);
+    const x = { o: igual ? o : { ...o, pos: r2(pos), w }, i, alvo, s: v && (v.w !== o.w || v.parede !== o.parede) ? 2 : igual ? 1 : 0 }, g = na.get(o.parede);
     if (g) g.push(x); else na.set(o.parede, [x]);
   });
   const lista: { o: Abertura; i: number }[] = [];
@@ -510,6 +511,7 @@ function acertarAberturas(n: Nivel, antes?: Nivel): Nivel {
         if (pos == null) continue;
         x.o = { ...x.o, pos, w };
       }
+      const quer = x.alvo - x.o.w > 0.005 ? x.alvo : undefined; if (quer !== x.o.quer) { mudou = true; x.o = { ...x.o, quer }; if (!quer) delete x.o.quer; }
       ficam.push(x);
     }
     lista.push(...ficam);
@@ -838,7 +840,7 @@ export function apagarPeca(n: Nivel, id: string): Nivel {
 }
 export function mudarPeca(n: Nivel, id: string, patch: Partial<Record<string, unknown>>): Nivel {
   for (const l of [...LISTAS, 'comodos'] as const) if ((n[l] as { id: string }[]).some((x) => x.id === id)) {
-    const m = { ...n, [l]: (n[l] as { id: string }[]).map((x) => (x.id === id ? { ...x, ...(l === 'comodos' ? { sobra: undefined } : l === 'moveis' ? { auto: undefined } : {}), ...patch } : x)) } as Nivel;
+    const m = { ...n, [l]: (n[l] as { id: string }[]).map((x) => (x.id === id ? { ...x, ...(l === 'comodos' ? { sobra: undefined } : l === 'moveis' ? { auto: undefined } : l === 'aberturas' && 'w' in patch ? { quer: undefined } : {}), ...patch } : x)) } as Nivel;
     return l === 'paredes' || l === 'aberturas' ? fechar(m, n) : m;
   }
   return n;
@@ -963,7 +965,6 @@ export const PASSAGEM: Record<Uso, number> = { circulacao: 0, sala: 1, varanda: 
 const ENTRADA: Uso[] = ['sala', 'circulacao', 'cozinha', 'outro', 'escritorio', 'servico', 'garagem', 'varanda', 'quarto', 'banheiro'];
 const JANELA_DO_USO: Partial<Record<Uso, ModeloJanela>> = { sala: 'correr4', quarto: 'correr2', cozinha: 'correr2', banheiro: 'maximar', servico: 'correr2', escritorio: 'correr2', outro: 'correr2', circulacao: 'fixo' };
 
-/** Põe as portas e janelas que faltam: uma entrada, um caminho até cada cômodo e luz em quem tem fachada. */
 /**
  * Por onde se chega em cada cômodo: da rua, no térreo; da escada, nos de cima. Até os `presos` não há porta;
  * em `atras` só se entra atravessando um quarto ou banheiro. O que é da suíte e a varanda do quarto não contam.
@@ -998,7 +999,7 @@ export function semJanela(n: Nivel): { c: Comodo; cabe: boolean }[] {
     c, cabe: div.some((d) => { const w = Math.min(JANELAS[JANELA_DO_USO[c.uso]!].w, d.ate - d.de - 0.12); return d.w.tipo !== 'aberto' && ((d.x === c.id && fora(d.y)) || (d.y === c.id && fora(d.x))) && w >= 0.4 && posicaoLivre(n, d.w.id, (d.de + d.ate) / 2, w, undefined, d.de, d.ate) != null; }),
   }));
 }
-/** Põe as portas e janelas que faltam. As portas fogem dos móveis que a pessoa pôs ou mexeu; com `tudo`, de qualquer móvel. */
+/** Põe as portas e janelas que faltam: uma entrada, um caminho até cada cômodo e luz em quem tem fachada. As portas fogem dos móveis que a pessoa pôs ou mexeu; com `tudo`, de qualquer móvel. */
 export function abrirAutomatico(casa: Casa, tudo = false): Casa {
   return { ...casa, niveis: casa.niveis.map((n0, ni) => {
     let n = n0;
@@ -1653,7 +1654,7 @@ export function normCasa(d0: unknown): Casa {
       aberturas: lista(n.aberturas).flatMap((o): Abertura[] => {
         if (!tem.has(String(o.parede))) return [];
         const jan = o.tipo === 'janela', mod = jan ? um(o.modelo, JANELAS, 'correr2') : um(o.modelo, PORTAS, 'interna'), m = jan ? JANELAS[mod as ModeloJanela] : PORTAS[mod as ModeloPorta];
-        return [{ id: id(o.id, jan ? 'j' : 'o'), parede: String(o.parede), pos: num(o.pos, 0, 0), tipo: jan ? 'janela' : 'porta', modelo: mod, w: num(o.w, m.w, 0.3, 12), h: num(o.h, m.h, 0.3, 6), peit: num(o.peit, jan ? JANELAS[mod as ModeloJanela].peit : 0, 0, 4), ...(o.lado ? { lado: true } : {}), ...(o.inv ? { inv: true } : {}) }];
+        return [{ id: id(o.id, jan ? 'j' : 'o'), parede: String(o.parede), pos: num(o.pos, 0, 0), tipo: jan ? 'janela' : 'porta', modelo: mod, w: num(o.w, m.w, 0.3, 12), h: num(o.h, m.h, 0.3, 6), peit: num(o.peit, jan ? JANELAS[mod as ModeloJanela].peit : 0, 0, 4), ...(o.lado ? { lado: true } : {}), ...(o.inv ? { inv: true } : {}), ...(numero(o.quer) != null && numero(o.quer)! > num(o.w, m.w, 0.3, 12) ? { quer: num(o.quer, m.w, 0.3, 12) } : {}) }];
       }),
       comodos: lista(n.comodos).flatMap((c): Comodo[] => { const p = ponto(c.p); if (!p) return []; const nome = txt(c.nome, 'Cômodo'), uso = um(c.uso, USOS, usoDe(nome)); return [{ id: id(c.id, 'c'), p, nome, uso, piso: um(c.piso, PISOS, USOS[uso].piso), parede: um(c.parede, ACABAMENTOS, 'pintura'), forro: um(c.forro, FORROS, 'auto'), ...(c.sobra === true ? { sobra: true as const } : {}) }]; }),
       pilares: lista(n.pilares).flatMap((x): Pilar[] => { const p = ponto(x.p); return p ? [{ id: id(x.id, 'i'), p, w: num(x.w, 0.14, 0.1, 2), d: num(x.d, 0.26, 0.1, 2), ...(x.auto ? { auto: true } : {}) }] : []; }),

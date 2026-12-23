@@ -178,5 +178,14 @@ t('o sobrado tem escada', M.MODELOS_CASA.find((m) => m.id === 'sobrado').faz().n
   // Escada fora da casa.
   const fora = poe(sala, { escadas: [{ id: 'e', p: [12, 3], w: 0.9, tipo: 'reta', rot: 0 }] }); t('escada fora da casa: o aviso diz isso', /fora da casa/.test(tem(fora, 'escada-presa')?.t ?? ''), tem(fora, 'escada-presa'));
 }
+/* Porta que uma parede estreitou: a tela avisa, e ela volta à largura de antes quando a parede sai. */
+{
+  const sob = M.MODELOS_CASA.find((m) => m.id === 'sobrado').faz(), n = sob.niveis[0], w = n.paredes.find((p) => Math.abs(p.a[0] - 5.7) < 0.01 && Math.abs(p.b[0] - 5.7) < 0.01), larg = (x) => x.aberturas.map((o) => `${o.id}:${o.w}`).sort().join(), estreita = (x) => avisosDaCasa({ ...sob, niveis: [x, sob.niveis[1]] }).find((a) => a.id === 'porta-estreita');
+  const a = C.moverParede(n, w.id, [1.5, 0]), b = C.moverParede(a, w.id, [-1.5, 0]), o = a.aberturas.find((x) => x.w < 0.6);
+  t('a parede estreitou a porta e a tela avisa qual', !!o && estreita(a)?.peca === o.id && /47 cm/.test(estreita(a).t), [o?.w, estreita(a)]); t('a parede volta e a porta volta à largura dela', larg(b) === larg(n) && !estreita(b), b.aberturas.filter((x) => n.aberturas.find((y) => y.id === x.id)?.w !== x.w)); t('sem sobra de marca', !b.aberturas.some((x) => 'quer' in x && x.quer !== undefined));
+  const g = C.normCasa(JSON.parse(JSON.stringify({ ...sob, niveis: [a, sob.niveis[1]] }))).niveis[0]; t('vale depois de fechar e abrir', larg(C.moverParede(g, w.id, [-1.5, 0])) === larg(n));
+  const minha = C.mudarPeca(a, o.id, { w: 0.42 }), depois = C.moverParede(minha, w.id, [-1.5, 0]); t('a largura que a pessoa digita vale mais', depois.aberturas.find((x) => x.id === o.id).w === 0.42, depois.aberturas.find((x) => x.id === o.id)?.w);
+  t('nas casas prontas nenhuma porta é estreita', M.MODELOS_CASA.every((m) => !avisosDaCasa(m.faz()).some((x) => x.id === 'porta-estreita')));
+}
 console.log(`casa-acessos: ${erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'sem erros'} (${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

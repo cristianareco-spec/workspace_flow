@@ -205,5 +205,42 @@ const dois = () => M.MODELOS_CASA.find((m) => m.id === 'dois').faz(), centro = (
   t('nada quebrou', !quebrou, quebrou);
 }
 
+/* ---- O que a pessoa tirou não volta quando a IA redesenha ---- */
+{
+  const lista = (c, ni = 0) => M.specDaCasa(c).pavimentos[ni].comodos, refaz = (c, mais = []) => M.casaDeSpec(c.niveis.length > 1 ? { pavimentos: M.specDaCasa(c).pavimentos.map((p, i) => ({ nome: p.nome, comodos: [...p.comodos, ...(i ? [] : mais)] })) } : { comodos: [...lista(c), ...mais] }, c);
+  const onde = (n, o) => C.centroAbertura(n.paredes.find((p) => p.id === o.parede), o), noLugar = (n, o, p) => n.aberturas.some((x) => x.tipo === o.tipo && C.dist(onde(n, x), p) < 0.4), dep = { nome: 'Depósito', x_m: 7.7, y_m: 5, largura_m: 2, fundo_m: 2 };
+  const sem1 = (c, ni, muda) => ({ ...c, niveis: c.niveis.map((n, i) => (i === ni ? muda(n) : n)) });
+  // cada porta e cada janela das casas prontas, tirada uma por vez
+  const voltou = []; let quantas = 0;
+  for (const m of M.MODELOS_CASA) { const c = m.faz(); c.niveis.forEach((n, ni) => n.aberturas.forEach((o) => { quantas++; const x = refaz(sem1(c, ni, (z) => C.apagarPeca(z, o.id))); if (noLugar(x.niveis[ni], o, onde(n, o)) || x.niveis[ni].aberturas.length !== n.aberturas.length - 1) voltou.push([m.id, o.modelo, x.niveis[ni].aberturas.length, n.aberturas.length]); })); }
+  t('porta ou janela tirada continua fora na mesma planta', quantas > 50 && !voltou.length, [voltou.length, quantas, voltou.slice(0, 6)]);
+  const d = M.MODELOS_CASA.find((m) => m.id === 'dois').faz(), n = d.niveis[0], jan = n.aberturas.filter((o) => o.tipo === 'janela'), comDep = jan.map((o) => { const x = refaz(sem1(d, 0, (z) => C.apagarPeca(z, o.id)), [dep]).niveis[0]; return [noLugar(x, o, onde(n, o)), C.ambientes(x).length]; });
+  t('com um cômodo a mais do outro lado, também', comDep.every(([v, q]) => !v && q === C.ambientes(n).length + 1), comDep);
+  const novo = refaz(d, [dep]).niveis[0], idDep = C.ambientes(novo).find((a) => a.c.nome === 'Depósito').c.id; t('o cômodo novo ganha a porta dele', novo.aberturas.some((o) => o.tipo === 'porta' && C.ladosDaAbertura(novo, o).includes(idDep)));
+  // o cômodo que o redesenho deixou sem passagem ganha outra
+  const l0 = lista(d), semCirc = M.casaDeSpec({ comodos: l0.filter((c) => !/circula/i.test(c.nome)).concat([]) }, d), presos = C.acessoDosComodos(semCirc, 0); t('sem a circulação, ninguém fica preso', !presos.presos.length, presos.presos);
+  // casa desenhada à mão, sem porta nenhuma: ali a IA completa
+  const nua = sem1(d, 0, (z) => ({ ...z, aberturas: [] })), cheia = refaz(nua, [dep]).niveis[0]; t('casa que ainda não tinha porta nem janela é completada', cheia.aberturas.length > 8, cheia.aberturas.length);
+  // pilar e telhado
+  const canto = n.pilares.find((p) => C.dist(p.p, [0, 0]) < 0.3), semP = refaz(sem1(d, 0, (z) => C.apagarPeca(z, canto.id)), [dep]).niveis[0], comP = refaz(d, [dep]).niveis[0];
+  t('pilar tirado do outro lado não volta', !semP.pilares.some((p) => C.dist(p.p, canto.p) < 0.3) && semP.pilares.length === comP.pilares.length - 1 && semP.pilares.some((p) => p.p[0] > 9), [semP.pilares.length, comP.pilares.length]);
+  const viga = n.vigas.find((v) => v.auto), semV = refaz(sem1(d, 0, (z) => C.apagarPeca(z, viga.id)), [dep]).niveis[0]; t('viga tirada também não', semV.vigas.length === comP.vigas.length - 1, [semV.vigas.length, comP.vigas.length]);
+  const nenhum = refaz(sem1(d, 0, (z) => ({ ...z, pilares: [], vigas: [] })), [dep]).niveis[0]; t('casa sem estrutura nenhuma é completada', nenhum.pilares.length === comP.pilares.length, nenhum.pilares.length);
+  const menor = [...n.telhados].sort((a, b) => a.w * a.d - b.w * b.d)[0], semT = refaz(sem1(d, 0, (z) => C.apagarPeca(z, menor.id)), [dep]).niveis[0], comT = refaz(d, [dep]).niveis[0], area = (z) => C.areaTelhado(z.telhados.map((x) => ({ ...x, beiral: 0 }))).planta;
+  t('pedaço de telhado tirado não volta, e o cômodo novo fica coberto', Math.abs(area(comT) - area(semT) - (area(n) - area(C.apagarPeca(n, menor.id)))) < 0.1 && area(comT) - area(semT) > 5 && semT.telhados.some((x) => x.x + x.w > 9.5), [n.telhados.length, semT.telhados.map((x) => [x.x, x.y, x.w, x.d]), area(comT), area(semT)]);
+}
+
+/* ---- A IA fica sabendo do que não deu ---- */
+{
+  const c = M.casaDeSpec({ comodos: [{ nome: 'Quarto', x_m: 0, y_m: 0, largura_m: 3, fundo_m: 3 }, { nome: 'Banheiro', x_m: 3, y_m: 0, largura_m: 2, fundo_m: 3 }, { nome: 'Sala', x_m: 0, y_m: 3, largura_m: 5, fundo_m: 4 }] }), diz = (p) => { const l = []; const x = M.casaDeSpec(p, c, l); return [l, JSON.stringify(x.niveis) === JSON.stringify(c.niveis)]; };
+  let r = diz({ mudar_comodos: [{ nome: 'Cozinha', largura_livre_m: 4 }] }); t('cômodo que não existe: diz qual e lista os que há', r[1] && r[0].length === 1 && /Cozinha/.test(r[0][0]) && /Quarto, Banheiro, Sala/.test(r[0][0]), r[0]);
+  r = diz({ aberturas: [{ comodo: 'Lavabo', lado: 'norte', tipo: 'correr2' }] }); t('porta ou janela em cômodo que não existe', r[1] && r[0].length === 1 && /Lavabo/.test(r[0][0]), r[0]);
+  r = diz({ mudar_comodos: [{ nome: 'Banheiro', largura_livre_m: 0.1 }] }); t('medida impossível', r[1] && r[0].length === 1 && /Banheiro/.test(r[0][0]) && /0,1/.test(r[0][0]), r[0]);
+  r = diz({ mudar_comodos: [{ nome: 'Quarto', largura_livre_m: 90 }] }); t('medida grande demais', r[1] && r[0].length === 1 && /Quarto/.test(r[0][0]) && /90/.test(r[0][0]), r[0]);
+  r = diz({ aberturas: [{ comodo: 'Sala', lado: 'norte', tipo: 'correr4', largura_m: 9 }] }); t('abertura que não cabe no lado pedido', r[0].length === (r[1] ? 1 : 0), r);
+  r = diz({ mudar_comodos: [{ nome: 'Quarto', largura_livre_m: 3.4, piso: 'vinilico' }], aberturas: [{ comodo: 'Sala', lado: 'sul', tipo: 'fixo' }] }); t('o que deu certo não aparece na lista', !r[1] && !r[0].length, r[0]);
+  r = diz({ comodos: [{ nome: 'Quarto' }, { nome: 'Banheiro' }, { nome: 'Sala' }, { nome: 'Ateliê' }] }); t('cômodo novo sem medida fica de fora e a IA sabe', r[0].length === 1 && /Ateliê/.test(r[0][0]), r[0]);
+}
+
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-ia: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

@@ -179,7 +179,7 @@ export function CasaStudio({ data, abaInicial = 'planta', escuro, soVer = false,
   };
   const comecar = (c: Casa | null) => { aplicar(trocarPlanta(casa, c ?? novaCasa())); setTroco(null); setComeco(false); setNi(0); setFerr(c ? 'sel' : 'comodo'); };
   /** Ao sair do 3D, guarda a vista para ser a foto do card. */
-  const fotografar = () => { const v = visor.current; if (v && !vazia && !soVer) { v.destacar(null); foto.current = v.snapshot(760); } };
+  const fotografar = () => { const v = visor.current; if (v && !vazia && !soVer) { v.destacar(null); foto.current = v.snapshot(760, true); } };
   const fechar = () => { fotografar(); onClose(foto.current); };
   const mudaAba = (a: AbaCasa) => { if (a === 'planta' || a === 'orcamento') fotografar(); setAba(a); if (a !== 'orcamento') setFoco(null); };
 

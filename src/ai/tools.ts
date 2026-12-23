@@ -2,6 +2,7 @@ import { normEstiloCard } from '../data/estilosCard';
 import { calcMover, darAvisos } from '../screens/canvas/pipesMover';
 import { CORES_PIPE, CARD_H, CARD_W, GAP, TOPO, aplicarRegras, diasNaFase, fraseRegra, lugarLivre, normCard, normPipe, normRegras, novoId, termometro, textoDoCard, type PipeProp, type PropTipo, type Regra, type RegraAviso } from '../data/pipes';
 import { useTrama } from '../data/store';
+import { canEdit, roleOf } from '../data/account';
 import { CANAIS, EQUIPES, OBJETIVOS, SEGMENTOS, estrategia, metas, type Brief, type Canal, type Equipe, type Objetivo, type Segmento } from '../data/marketing';
 import { COLORS, SHAPES, type Board, type PhaseData, type SpaceKind, type StepData, type TramaEdge, type TramaNode } from '../data/types';
 import { desktop } from '../platform';
@@ -284,7 +285,7 @@ function describe(n: TramaNode, all: TramaNode[]) {
     delete out.forma; delete out.cor;
     Object.assign(out, { titulo: c.title, casa: specDaCasa(c), avisos: avisosDaCasa(c).map((a) => a.t),
       orcamento: { moeda: c.currency, area_m2: +o.area.toFixed(1), por_m2: cv(o.m2), material: cv(o.mat), mao_de_obra: cv(o.mo), margem: cv(o.margem), total: cv(o.total), etapas: o.etapas.map((e) => ({ etapa: e.etapa, total: cv(e.total) })),
-        itens: [...o.linhas].sort((a, b) => b.total - a.total).slice(0, 25).map((l) => ({ id: l.id, item: l.t, qtd: +l.qtd.toFixed(2), unidade: l.un, total: cv(l.total) })) } });
+        itens: [...o.linhas].sort((a, b) => b.total - a.total).slice(0, 25).map((l) => ({ id: l.id, item: l.t, qtd: +(l.pecas ?? l.qtd).toFixed(2), unidade: l.un, total: cv(l.total) })) } });
   }
   if (n.type === 'build') {
     const b = normBuild(d as Partial<BuildData>), r = budget(b);
@@ -439,9 +440,10 @@ function dataFrom(type: string, p: Rec, base: Rec = {}): Rec {
     const q = { ...(p.casa && typeof p.casa === 'object' ? p.casa as Rec : {}), ...(p.titulo ?? p.texto ? { titulo: p.titulo ?? p.texto } : {}) }, antes = Array.isArray(d.niveis) ? normCasa(d as Partial<Casa>) : undefined;
     // Card que só mudou de lugar ou de tamanho: a casa fica como está.
     if (!antes || Object.keys(q).length) {
-      const nova = casaDeSpec(q, antes), desenho = (c?: Casa) => JSON.stringify([c?.niveis, c?.lote, c?.padrao]);
+      const naoDeu: string[] = [], nova = casaDeSpec(q, antes, naoDeu), desenho = (c?: Casa) => JSON.stringify([c?.niveis, c?.lote, c?.padrao]);
       if (desenho(nova) !== desenho(antes)) delete d.preview; // o desenho mudou: a foto é refeita
       Object.assign(d, nova);
+      if (naoDeu.length) d.__naoDeu = { motivos: naoDeu, igual: !!antes && JSON.stringify(nova) === JSON.stringify(antes) };
     }
   } else if (type === 'build') {
     delete d.color;
@@ -827,9 +829,15 @@ function regrasDaIA(lista: unknown[], props: PipeProp[], propDe: (nome: string, 
   return normRegras(out) ?? [];
 }
 
+/** O que a casa não conseguiu fazer do pedido viaja junto dos dados e sai antes de gravar. */
+type NaoFeito = { id: string; motivos: string[]; igual: boolean };
+function tirarNaoDeu(id: string, d: Rec): NaoFeito[] { const x = d.__naoDeu as Omit<NaoFeito, 'id'> | undefined; delete d.__naoDeu; return x ? [{ id, ...x }] : []; }
+const saidaNaoDeu = (xs: NaoFeito[]) => (xs.length ? { nao_deu: xs.map(({ id, motivos }) => ({ id, motivos })) } : {});
+const contaNaoDeu = (xs: NaoFeito[]) => { const q = xs.reduce((s, x) => s + x.motivos.length, 0); return q ? `; ${q} ${q === 1 ? 'pedido não deu' : 'pedidos não deram'} certo` : ''; };
+
 export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, opt: { mode?: LayoutMode; relative?: boolean; gap?: { x: number; y: number }; origin?: { x: number; y: number }; pipesPorNome?: boolean } = {}) {
   const cardsSoltos: { id: string; fase: string; card: ReturnType<typeof normCard> }[] = [];
-  const regrasRodadas: { titulo: string; onde: string; feitos: string[]; avisos: RegraAviso[] }[] = [];
+  const regrasRodadas: { titulo: string; onde: string; feitos: string[]; avisos: RegraAviso[] }[] = [], naoFeitos: NaoFeito[] = [];
   const ids = new Map<string, string>();
   const placed = new Map<string, { x: number; y: number; w: number; h: number }[]>();
   const created: TramaNode[] = [];
@@ -865,7 +873,7 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
     if (e.fase && type !== 'phase' && !parent) throw new Error(`Fase "${String(e.fase)}" não encontrada.`);
     const siblings = all.filter((n) => n.type === 'step' && n.parentId === parent?.id);
     const n = String(siblings.reduce((m, s) => Math.max(m, Number((s.data as StepData).n) || 0), 0) + 1).padStart(2, '0');
-    const data = dataFrom(type!, e, defaults(type!, n));
+    const data = dataFrom(type!, e, defaults(type!, n)); naoFeitos.push(...tirarNaoDeu(id, data));
     const sc = Number(data.scale) || ROOM_SCALE;
     const m = (k: string) => (num(e[k]) != null ? num(e[k])! * sc : undefined);
     let def = DEFAULT_SIZE[type!];
@@ -1053,7 +1061,7 @@ export function buildElements(nodes: TramaNode[], list: Rec[], links: unknown, o
     const precisa = pos.y + CARD_H + 72;
     if (precisa > (fase.height ?? 0)) { if (created.includes(fase)) fase.height = precisa; else crescer.set(fase.id, Math.max(crescer.get(fase.id) ?? 0, precisa)); }
   }
-  return { created, edges, ids, crescer, regrasRodadas };
+  return { created, edges, ids, crescer, regrasRodadas, naoFeitos };
 }
 
 /** Projeto de código de um quadro: o card indicado, ou o primeiro que tem pasta. O agente não escolhe pastas soltas. */
@@ -1074,7 +1082,12 @@ function plantar(t: { key: string; board: Board }, kind: DevKind, data: DevData)
 }
 
 /* ---------- Ferramentas ---------- */
+/** O que a IA pode fazer por quem só lê o espaço. */
+const SO_LE = new Set(['listar_espacos', 'ler_quadro', 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ler_material', 'ler_tela', 'mostrar_na_tela']);
+const podeMudar = () => canEdit(roleOf(useTrama.getState().me));
+
 export async function runTool(name: string, args: Rec, via: Via = 'app'): Promise<ToolResult> {
+  if (!SO_LE.has(name) && !podeMudar()) throw new Error('A pessoa entrou como Leitor: aqui ela só pode ler. Nada foi mudado. Quem edita o espaço pode fazer esta mudança.');
   const st = useTrama.getState();
   switch (name) {
     case 'listar_espacos': {
@@ -1133,8 +1146,8 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       const refOf = new Map([...r.ids].map(([ref, id]) => [id, ref]));
       return {
         output: { criados: r.created.map((c) => ({ id: c.id, tipo: KIND_OUT[c.type!], ...(refOf.has(c.id) ? { ref: refOf.get(c.id) } : {}) })), ligacoes: r.edges.length,
-          ...(r.regrasRodadas.length ? { regras_rodaram: r.regrasRodadas.map((x) => ({ card: x.titulo, fase: x.onde, fez: x.feitos })) } : {}) },
-        summary: `Criou ${r.created.length} ${r.created.length === 1 ? 'elemento' : 'elementos'}${r.edges.length ? ` e ${r.edges.length} ${r.edges.length === 1 ? 'ligação' : 'ligações'}` : ''}`,
+          ...(r.regrasRodadas.length ? { regras_rodaram: r.regrasRodadas.map((x) => ({ card: x.titulo, fase: x.onde, fez: x.feitos })) } : {}), ...saidaNaoDeu(r.naoFeitos) },
+        summary: `Criou ${r.created.length} ${r.created.length === 1 ? 'elemento' : 'elementos'}${r.edges.length ? ` e ${r.edges.length} ${r.edges.length === 1 ? 'ligação' : 'ligações'}` : ''}${contaNaoDeu(r.naoFeitos)}`,
       };
     }
     case 'montar_estrategia_marketing': {
@@ -1180,7 +1193,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       const list = Array.isArray(args.mudancas) ? (args.mudancas as Rec[]) : [];
       let nodes = t.board.nodes;
       const missing: string[] = [];
-      const movidos: string[] = [], naoMovidos: { id: string; motivo: string }[] = [], avisosMover: Parameters<typeof darAvisos>[0] = [];
+      const movidos: string[] = [], naoFeitos: NaoFeito[] = [], naoMovidos: { id: string; motivo: string }[] = [], avisosMover: Parameters<typeof darAvisos>[0] = [];
       for (const m of list) {
         const id = String(m.id);
         const cur = nodes.find((n) => n.id === id);
@@ -1207,6 +1220,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
         }
         let next: TramaNode = { ...cur, data: dataFrom(cur.type!, m, cur.data as Rec) };
         delete (next.data as Rec).__cards; // cards de uma fase existente se criam como card_pipe (fase_pipe = id da fase)
+        naoFeitos.push(...tirarNaoDeu(id, next.data as Rec));
         if ((next.data as Rec).__renomear) {
           // nome do pipe mudou: muda em todas as fases dele (mesmo pipeId), não só nesta
           delete (next.data as Rec).__renomear;
@@ -1255,10 +1269,10 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       }
       save(t.key, { nodes, edges: t.board.edges });
       darAvisos(avisosMover);
-      const ok = list.length - missing.length;
+      const ok = list.length - missing.length - naoFeitos.filter((x) => x.igual).length;
       logAction(via, `Editou ${ok} elementos`, t.space);
-      return { output: { editados: ok, ...(missing.length ? { nao_encontrados: missing } : {}), ...(movidos.length ? { movidos } : {}), ...(naoMovidos.length ? { nao_movidos: naoMovidos } : {}) },
-        summary: `Editou ${ok} ${ok === 1 ? 'elemento' : 'elementos'}${movidos.length ? `; ${movidos.join('; ')}` : ''}` };
+      return { output: { editados: ok, ...(missing.length ? { nao_encontrados: missing } : {}), ...(movidos.length ? { movidos } : {}), ...(naoMovidos.length ? { nao_movidos: naoMovidos } : {}), ...saidaNaoDeu(naoFeitos) },
+        summary: `${!ok && naoFeitos.length ? 'Nada mudou' : `Editou ${ok} ${ok === 1 ? 'elemento' : 'elementos'}`}${movidos.length ? `; ${movidos.join('; ')}` : ''}${contaNaoDeu(naoFeitos)}` };
     }
     case 'excluir_elementos': {
       const t = target(args);
@@ -1380,7 +1394,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       if (t && node) {
         const d = node.data as WebData;
         const tab = d.tabs[tabIx];
-        if (tab && !tab.thumb) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node!.id ? { ...n, data: { ...d, tabs: d.tabs.map((x, i) => (i === tabIx ? { ...x, thumb: r.file } : x)) } } : n)), edges: t.board.edges });
+        if (tab && !tab.thumb && podeMudar()) save(t.key, { nodes: t.board.nodes.map((n) => (n.id === node!.id ? { ...n, data: { ...d, tabs: d.tabs.map((x, i) => (i === tabIx ? { ...x, thumb: r.file } : x)) } } : n)), edges: t.board.edges });
       }
       const itens = r.itens.map((it) => ({ rotulo: it.rotulo, tipo: it.tipo, regiao: it.regiao, x: +((it.x + it.w / 2) / W).toFixed(3), y: +((it.y + it.h / 2) / H).toFixed(3), ...(it.valor ? { valor: it.valor } : {}), ...(it.desativado ? { desativado: true } : {}) }));
       return { output: { titulo: r.titulo, url: r.url, itens, texto: r.texto ?? '' }, summary: `Leu ${itens.length} elementos de ${r.titulo || url}` };
