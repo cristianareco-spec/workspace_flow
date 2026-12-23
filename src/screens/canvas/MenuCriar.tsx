@@ -13,6 +13,9 @@ import { useChatUI } from '../../components/ChatDock';
 import type { IconName } from '../../components/icons';
 import { MiniCard } from '../../components/MiniCard';
 import { SeloPlano } from '../../components/plano';
+import { LogoDev } from '../../components/LogoDev';
+import { marcaPadrao } from '../../config';
+import { useTemAcesso } from '../../data/planos';
 import { Titulo } from '../../components/Titulo';
 import { Icon } from '../../components/ui';
 import { useQuieto } from '../../components/useQuieto';
@@ -53,7 +56,7 @@ type Props = {
   aoCriar: (k: QuickKind) => void; /** Soltou o item arrastado em (x, y) da tela. */ aoSoltar: (k: QuickKind, x: number, y: number) => void; aoFechar: () => void;
 };
 export function MenuCriar({ nasce, origem, primeiro, aoCriar, aoSoltar, aoFechar }: Props) {
-  const quieto = useQuieto(), painel = useRef<HTMLDivElement>(null), lista = useRef<HTMLDivElement>(null), busca = useRef<HTMLInputElement>(null), trilhoEl = useRef<HTMLElement>(null);
+  const quieto = useQuieto(), temDev = useTemAcesso('dev'), painel = useRef<HTMLDivElement>(null), lista = useRef<HTMLDivElement>(null), busca = useRef<HTMLInputElement>(null), trilhoEl = useRef<HTMLElement>(null);
   const [q, setQ] = useState(''), [apontado, setApontado] = useState<string | null>(null), [atual, setAtual] = useState(''), [arrasta, setArrasta] = useState(false);
   const [recentes] = useState(() => lerRecentes().slice(0, NA_LINHA)), termo = q.trim();
 
@@ -184,7 +187,7 @@ export function MenuCriar({ nasce, origem, primeiro, aoCriar, aoSoltar, aoFechar
         <div ref={lista} className="mcr-lista" role="listbox" id="mcr-lista" aria-label="O que criar" onScroll={rolou}>
           {secoes.map((s) => (
             <section key={s.id} data-g={s.id} role="group" aria-label={s.nome} className={s.id === 'recentes' ? 'qmenu-rec' : undefined} style={tinta(s.cor)}>
-              <div className="qmenu-h"><span className="mcr-m"><Icon name={s.icone} /></span><h3>{s.nome}</h3><small>{s.diz}</small>{s.pago && <SeloPlano recurso={s.pago} />}</div>
+              <div className="qmenu-h"><span className="mcr-m"><Icon name={s.icone} /></span><h3>{s.nome}</h3><small>{s.diz}</small>{s.pago && <SeloPlano recurso={s.pago} />}{s.pago === 'dev' && temDev && marcaPadrao && <LogoDev altura={18} />}</div>
               <div className="mcr-grade">{s.itens.map((k) => { const id = `mcr-${s.id.replace(/\W/g, '')}-${k}`; return <Item key={k} id={id} k={k} viva={vivo?.id === id} aoApontar={setApontado} aoPegar={pegar} aoClicar={clicar} />; })}</div>
             </section>
           ))}

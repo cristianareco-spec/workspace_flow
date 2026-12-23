@@ -4,6 +4,9 @@
  * Abre na primeira vez, em "Novo projeto", pela Ajuda e para quem assinar o plano de desenvolvimento (abrirPreparo).
  * Regras em src/data/preparo.ts e comecar.ts; o que está acontecendo agora, em src/data/preparoStore.ts.
  */
+import { LogoDev } from '../components/LogoDev';
+import { marcaPadrao } from '../config';
+import { abrirPlanoDev } from '../data/planos';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -290,6 +293,7 @@ function Janela() {
         onKeyDown={(e) => { e.stopPropagation(); voltaDoTab(e, e.currentTarget); if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host')) { if (qual) setQual(null); else sair(); } }}
         initial={quieto ? false : { opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.98, transition: { duration: quieto ? 0 : 0.18 } }} transition={quieto ? { duration: 0 } : { type: 'spring', stiffness: 300, damping: 30 }}>
         <aside className="itg-wall">
+          {marcaPadrao && <button type="button" className="pr-marca" onClick={abrirPlanoDev} title="Ver tudo o que o plano inclui"><LogoDev altura={26} abre /></button>}
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={passo === 'ferramentas' ? 'f' : 'a'} className="pr-parede" initial={quieto ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={anda}>
               {passo === 'ferramentas' ? <><Parede ligadas={ligadas} lidas={lidas} apontada={apontada} abrir={setQual} /><div className="itg-conta" aria-live="polite">{!ligacaoReal && <span className="tag">Exemplo</span>}<b>{lidas ? `${nLigadas} de ${FERRAMENTAS.length} conectadas` : 'Conferindo o que já está conectado'}</b><span>Os agentes e a IA do trama usam o que você ligar.</span></div></>

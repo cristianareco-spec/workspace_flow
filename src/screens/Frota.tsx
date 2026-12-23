@@ -18,6 +18,7 @@ import { LINK_DOWNLOAD } from '../components/Compartilhar';
 import { contar, porColuna, type ColunaId } from '../data/frota';
 import { useFrotaIA } from '../data/frotaIA';
 import { frotaReal, useAgora, useFrota, useModoFrota, useProjetosFrota, verFrota } from '../data/frotaStore';
+import { comPlano, temAcesso } from '../data/planos';
 import { deveAbrirPreparo } from '../data/preparo';
 import { abrirPreparo, lerMarca, preparoReal } from '../data/preparoStore';
 import { useBoasvindas } from './boasvindasLoja';
@@ -40,7 +41,7 @@ export default function Frota() {
   const reduce = useQuieto();
   const [params, setParams] = useSearchParams();
   const projeto = params.get('projeto') ?? '';
-  const [nova, setNova] = useState<Rascunho | null>(projeto && frotaReal ? { root: projeto, pedido: '', agente: 'claude' } : null);
+  const [nova, setNova] = useState<Rascunho | null>(projeto && frotaReal && temAcesso('dev') ? { root: projeto, pedido: '', agente: 'claude' } : null);
   const modo = useModoFrota((s) => s.modo), projetos = useProjetosFrota();
   const propostas = useFrotaIA((s) => s.propostas), { limpar, dispensar } = useFrotaIA.getState();
   const aberta = lista.find((t) => t.id === params.get('tarefa'));
@@ -48,9 +49,9 @@ export default function Frota() {
   // no Workspace, por dentro de uma tarefa ou de um projeto (o botão voltar do sistema também volta)
   const irPara = useCallback((dentro: string) => setParams(dentro ? { dentro } : {}), [setParams]);
   const esquecer = useCallback(() => setParams((p) => { p.delete('tarefa'); p.delete('arquivo'); return p; }, { replace: true }), [setParams]);
-  const criar = useCallback((r?: Rascunho) => setNova(r ?? { root: '', pedido: '', agente: 'claude' }), []);
+  const criar = useCallback((r?: Rascunho) => comPlano('dev', () => setNova(r ?? { root: '', pedido: '', agente: 'claude' })), []);
   // "Agente solto" e outros atalhos chegam pelo endereço, com a tela já aberta ou não
-  useEffect(() => { if (projeto && frotaReal) setNova({ root: projeto, pedido: '', agente: 'claude' }); }, [projeto]);
+  useEffect(() => { if (projeto && frotaReal && temAcesso('dev')) setNova({ root: projeto, pedido: '', agente: 'claude' }); }, [projeto]);
   // primeira vez aqui, sem nenhuma tarefa: a tela que prepara os agentes vem antes
   useEffect(() => { if (!projeto && !useBoasvindas.getState().aberto && deveAbrirPreparo(lerMarca(), { real: preparoReal && frotaReal, lida, tarefas: lista.length })) abrirPreparo(); }, [lida]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (lida && frotaReal) limpar(lista.map((t) => t.id)); }, [lista, lida, limpar]);

@@ -15,7 +15,7 @@ import { Titulo } from '../components/Titulo';
 import { useQuieto } from '../components/useQuieto';
 import { useVez } from '../components/useVez';
 import { FERRAMENTAS, GRUPOS, buscarFerramentas, ferramenta, gaiola, type Ferramenta, type FerramentaId } from '../data/ferramentas';
-import { cobre, useAssinatura } from '../data/planos';
+import { temAcesso, useAssinatura } from '../data/planos';
 import { ligacaoReal, useConferirFerramentas, useFerramentas, useIntegrar, type Ligadas } from '../data/ferramentasStore';
 import '../styles/integrar.css';
 
@@ -36,7 +36,7 @@ export function Parede({ ligadas, lidas, apontada, abrir }: { ligadas: Ligadas; 
 
 /** Uma ferramenta da lista: o logo se mexe ao passar o mouse e o fio dela, na parede, vibra junto. */
 export function LinhaFerramenta({ f, ligada, i, abrir, apontar }: { f: Ferramenta; ligada: boolean; i: number; abrir: () => void; apontar?: () => void }) {
-  const quieto = useQuieto(), travada = useAssinatura((s) => !!f.recurso && !cobre(s.plano, f.recurso));
+  const quieto = useQuieto(), travada = useAssinatura((s) => !!f.recurso && !temAcesso(f.recurso, s));
   return (
     <motion.button type="button" className={`itg-row fi-toca${ligada ? ' on' : ''}`} onClick={abrir} onPointerEnter={apontar} onFocus={apontar} data-ligar={f.id}
       initial={quieto ? false : { opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: quieto ? 0 : 0.25, delay: quieto ? 0 : 0.05 + i * 0.03 }}>

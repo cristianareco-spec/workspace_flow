@@ -3,6 +3,7 @@
  * escolheu. Quem trabalha é electron/preparo.cjs e electron/comecar.cjs. No navegador nada é instalado nem baixado:
  * a mesma tela anda com exemplos, sempre identificados.
  */
+import { abrirBloqueio, temAcesso } from './planos';
 import { create } from 'zustand';
 import { desktop } from '../platform';
 import { notify } from '../components/Notice';
@@ -37,6 +38,8 @@ export async function conferirProgramas(forcar = false) { const l = await deskto
 
 /** Abre no passo pedido. Usada na primeira vez, por "Novo projeto", pela Ajuda e por quem assinar o plano de desenvolvimento. */
 export function abrirPreparo(passo?: PassoPreparo) {
+  // preparar agentes e trazer projetos é do tramapify. dev: sem ele, o que abre é o plano
+  if (!temAcesso('dev')) return abrirBloqueio('dev');
   const s = ver(); marcar({ visto: true });
   por({ aberto: true, pausado: false, passo: passo ?? (s.pausado ? s.passo : 'preparar'), ...(s.pausado || s.aberto ? {} : { escolhidos: [], ...(s.clone?.estado === 'indo' ? {} : { clone: null }) }) });
   void conferirProgramas();

@@ -116,8 +116,9 @@ b.kp-carregando-tit { display: block; margin-top: 12px; font: 900 20px/1.2 var(-
 /* ---------- Cards de plano ---------- */
 .kp-escolher { container-type: inline-size; width: 100%; }
 .kp-escolher > b.kp-titulo { margin: 0 40px 22px 0; font-size: 34px; }
-.kp-planos { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
-.kp-planos.com-gratis { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); }
+/* Os dois planos à venda lado a lado; o que ainda vem fica numa faixa embaixo. */
+.kp-planos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.kp-planos.com-gratis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .kp-plano { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 26px; border-radius: 24px; border: 1px solid var(--border); background: var(--surface); color: var(--text); overflow: hidden; }
 .kp-plano header { position: relative; }
 .kp-plano header .kp-emblema { margin-bottom: 16px; }
@@ -134,16 +135,21 @@ b.kp-carregando-tit { display: block; margin-top: 12px; font: 900 20px/1.2 var(-
 :root[data-theme='dark'] .kp-plano.principal { background: #18181B; border-color: var(--border); }
 .kp-plano.principal h3 { font-size: 40px; }
 .kp-plano.principal header { max-width: 60%; }
-.kp-plano-arte { position: absolute; right: -10px; top: -44px; color: rgb(255 255 255 / .3); pointer-events: none; }
-.kp-plano-duas { position: relative; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; padding-top: 24px; border-top: 1px solid var(--border); }
+.kp-plano-arte .kp-emblema { width: 172px; height: 172px; }
+.kp-plano-arte { position: absolute; right: -14px; top: -34px; color: rgb(255 255 255 / .3); pointer-events: none; }
+.kp-plano-duas { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding-top: 24px; border-top: 1px solid var(--border); }
 .kp-plano-obs { margin: 14px 0 0; font-size: 13px; line-height: 19px; color: var(--text-2); }
 .kp-plano.principal footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: auto; padding-top: 28px; }
 .kp-plano.principal footer small { font-size: 13px; line-height: 18px; color: var(--text-2); }
-.kp-plano.principal .kp-cta { height: 48px; padding: 0 24px; font-size: 15px; }
+.kp-plano.principal .kp-cta { height: 46px; padding: 0 24px; }
+.kp-plano.principal footer .kp-cta { flex: 1 1 100%; }
+/* O que não contém: o que é de desenvolvimento numa linha só dele, o que é de empresa em duas colunas. */
+.kp-plano.principal .kp-lista.fora { grid-template-columns: 1fr 1fr; gap: 9px 14px; font-size: 13px; }
+.kp-plano.principal .kp-lista.fora li:first-child { grid-column: 1 / -1; }
 
 .kp-preco { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 22px 0 24px; font: 600 15px/1.2 var(--font); color: var(--text-2); }
 .kp-preco b { font: 900 38px/1 var(--display); letter-spacing: -.04em; color: var(--text); font-variant-numeric: tabular-nums; }
-.principal .kp-preco b { font-size: 68px; }
+.principal .kp-preco b, .td-card .kp-preco b { font-size: 54px; }
 
 .kp-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: 14px; line-height: 20px; }
 .kp-lista li { display: flex; gap: 10px; align-items: flex-start; }
@@ -155,6 +161,11 @@ b.kp-carregando-tit { display: block; margin-top: 12px; font: 900 20px/1.2 var(-
 .kp-lista.fora li > .kp-ic { -webkit-mask: linear-gradient(45deg, #000 46%, transparent 46% 54%, #000 54%); mask: linear-gradient(45deg, #000 46%, transparent 46% 54%, #000 54%); }
 
 .kp-plano.breve { background: transparent; border: 1.5px dashed var(--border-strong); }
+.kp-plano.breve { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 18px 24px; }
+.kp-plano.breve header { display: flex; align-items: center; gap: 16px; } .kp-plano.breve header .kp-emblema { margin: 0; }
+.kp-plano.breve .kp-breve { margin: 0; font-size: 17px; }
+.kp-breve-lista { flex: 1 1 420px; } .kp-breve-lista .kp-lista { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; }
+.kp-plano.breve .kp-breve-lista .tit { margin-bottom: 8px; }
 .kp-plano.breve .kp-emblema { color: var(--text-3); }
 .kp-breve { display: flex; align-items: center; gap: 8px; margin: 22px 0 24px; font: 900 22px/1 var(--display); letter-spacing: -.02em; }
 /* O esqueleto do card escuro recalcula o cinza com o texto claro dele. */
@@ -174,7 +185,7 @@ b.kp-carregando-tit { display: block; margin-top: 12px; font: 900 20px/1.2 var(-
   .kp-plano-arte .kp-emblema { width: 140px; height: 140px; }
   .kp-plano-arte { right: -8px; top: -30px; }
   .kp-plano-duas { grid-template-columns: minmax(0, 1fr); }
-  .principal .kp-preco b { font-size: 56px; }
+  .kp-plano.principal .kp-lista.fora { grid-template-columns: minmax(0, 1fr); }
   .kp-plano .kp-cta { width: 100%; }
 }
 

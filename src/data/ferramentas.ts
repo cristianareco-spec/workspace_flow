@@ -11,7 +11,7 @@ export type Ferramenta = {
   id: FerramentaId; nome: string; grupo: (typeof GRUPOS)[number]; faz: string; via: Via;
   /** Cor do fio na parede: a cor principal da marca. Sem valor, o fio usa a cor do texto (marcas em preto e branco). */
   fio?: string;
-  /** Recurso do plano que esta ligação usa (src/data/planos.ts). Sem valor, é livre. */ recurso?: 'automacoes';
+  /** Recurso do plano que esta ligação usa (src/data/planos.ts). Sem valor, é livre. */ recurso?: 'automacoes' | 'dev';
   secao?: string; /** Roda no endereço da pessoa: pede o endereço antes da chave. */ endereco?: string; rotulo?: string; dica?: string; link?: string;
   /** O que o trama passa a poder fazer e o que nunca faz. */
   pode: string[]; nunca: string[];
@@ -31,7 +31,7 @@ export const FERRAMENTAS: Ferramenta[] = [
     faz: 'Cliques, conversões e ROAS reais.', pode: ['Ler investimento, cliques e conversões', 'Alimentar gráficos por dia e por campanha'], nunca: ['Criar, pausar ou editar campanhas', ...NUNCA_CHAVE] },
   { id: 'clickup', nome: 'ClickUp', fio: '#A259FF', grupo: 'Trabalho', via: 'chave', rotulo: 'Token pessoal', dica: 'pk_…', link: 'https://app.clickup.com/settings/apps',
     faz: 'Listas de tarefas como card.', pode: ['Ler listas e tarefas', 'Mudar o status e criar tarefas quando você pedir', 'Alimentar gráficos de progresso'], nunca: ['Apagar tarefas', ...NUNCA_CHAVE] },
-  { id: 'github', nome: 'GitHub', grupo: 'Trabalho', via: 'chave', rotulo: 'Token (só leitura)', dica: 'github_pat_…', link: 'https://github.com/settings/personal-access-tokens',
+  { id: 'github', nome: 'GitHub', grupo: 'Trabalho', via: 'chave', recurso: 'dev', rotulo: 'Token (só leitura)', dica: 'github_pat_…', link: 'https://github.com/settings/personal-access-tokens',
     faz: 'Pull requests e deploys no quadro.', pode: ['Ler pull requests, arquivos alterados e execuções', 'Avisar quando um deploy termina'], nunca: ['Escrever no repositório', ...NUNCA_CHAVE] },
   { id: 'google', nome: 'Google', fio: '#4285F4', grupo: 'Trabalho', via: 'conta',
     faz: 'Docs, Planilhas, Drive e Agenda.', pode: ['Abrir seus arquivos dentro do quadro, com edição', 'Manter a sessão só neste computador'], nunca: NUNCA_CONTA },

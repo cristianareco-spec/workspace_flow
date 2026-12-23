@@ -5,7 +5,7 @@ import { useTrama } from '../data/store';
 import { CANAIS, EQUIPES, OBJETIVOS, SEGMENTOS, estrategia, metas, type Brief, type Canal, type Equipe, type Objetivo, type Segmento } from '../data/marketing';
 import { COLORS, SHAPES, type Board, type PhaseData, type SpaceKind, type StepData, type TramaEdge, type TramaNode } from '../data/types';
 import { desktop } from '../platform';
-import { recusaDeEspaco, recusaDosCards } from '../data/travas';
+import { recusaDaIA, recusaDeEspaco, recusaDosCards } from '../data/travas';
 import { stepBoardKey } from '../screens/canvas/context';
 // O leitor de PDF só carrega quando a IA lê um PDF.
 const pdfText = (url: string, pages?: string) => import('../screens/canvas/pdf').then((m) => m.pdfText(url, pages));
@@ -1337,6 +1337,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app'): Promis
       return { output: { ok: true, visto_por: 'a pessoa, na tarefa da Frota' }, summary: p.veredito === 'aprovado' ? `Conferiu “${t.titulo}”: tudo certo` : `Pediu ajuste em “${t.titulo}”` };
     }
     case 'propor_tarefa_frota': {
+      const fora = recusaDaIA('dev'); if (fora) throw new Error(fora);
       const l = normPropostas(args, projetosDaFrota(), Date.now());
       useFrotaIA.getState().propor(l);
       return { output: { propostas: l.map((p) => ({ titulo: p.titulo, projeto: p.projeto || 'a pessoa escolhe' })), proximo_passo: 'Elas estão na tela da Frota. A pessoa começa as que aprovar.' }, summary: l.length === 1 ? 'Propôs 1 tarefa para a Frota' : `Propôs ${l.length} tarefas para a Frota` };

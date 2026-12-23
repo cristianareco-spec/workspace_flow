@@ -2,7 +2,7 @@
  * Onde cada recurso pago é travado dentro do quadro e na criação de espaços.
  * Regra: trava só CRIAR coisa nova. Abrir, ver, editar e exportar o que já existe nunca passa por aqui.
  */
-import { PLANOS, RECURSOS, abrirBloqueio, cobre, useAssinatura, type Recurso } from './planos.ts';
+import { PLANOS, RECURSOS, abrirBloqueio, temAcesso, useAssinatura, type Recurso } from './planos.ts';
 
 const AUTOMACAO = new Set(['n8n', 'passo']);
 /** Conexões e CRM que são do tipo "dev" por dentro, mas não são modo desenvolvedor para quem usa. */
@@ -22,7 +22,7 @@ export function recursoDoCard(tipo?: string, sub?: unknown): Recurso | null {
 
 /** Pode criar? Se não puder, abre a janela do bloqueio e devolve false. */
 export function liberado(r: Recurso | null): boolean {
-  if (!r || cobre(useAssinatura.getState().plano, r)) return true;
+  if (!r || temAcesso(r)) return true;
   abrirBloqueio(r);
   return false;
 }
@@ -33,7 +33,7 @@ export const cardsLiberados = (nos: { type?: string; data: unknown }[]) =>
 
 /** A IA também cria. Em vez de abrir a janela no meio da conversa, ela recebe esta frase e conta para a pessoa (null = pode criar). */
 export function recusaDaIA(r: Recurso | null): string | null {
-  if (!r || cobre(useAssinatura.getState().plano, r)) return null;
+  if (!r || temAcesso(r)) return null;
   const x = RECURSOS[r];
   return `Nada foi criado: "${x.nome}" faz parte do plano ${PLANOS[x.exige].nome}, e a pessoa não tem esse plano agora. Conte isso a ela e siga com o que não precisa desse recurso. O que já existe no quadro continua podendo ser aberto, editado e exportado.`;
 }

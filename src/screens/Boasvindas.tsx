@@ -17,6 +17,9 @@ import { LigarFerramenta } from '../components/LigarFerramenta';
 import { Tear, type FioTear } from '../components/Tear';
 import { Titulo } from '../components/Titulo';
 import { NoveloAvatarSvg } from '../components/NoveloAvatar';
+import { LogoDev } from '../components/LogoDev';
+import { TramaLogo } from '../components/TramaLogo';
+import { marcaPadrao } from '../config';
 import { CriarNovelo } from '../components/CriarNovelo';
 import { notify } from '../components/Notice';
 import { VeuPlano } from '../components/plano';
@@ -87,8 +90,9 @@ function Caminho({ escolher, depois }: { escolher: (c: CaminhoBV) => void; depoi
     <div className="bv-caminho">
       <Titulo n={2} grande tom="ia" icone="route" dica="O trama faz os dois. Você escolhe por onde começa."><span id="bv-titulo">O que você quer fazer primeiro?</span></Titulo>
       <div className="bv-dois">{op.map((o) => (
-        <button key={o.id} type="button" data-caminho={o.id} onClick={() => escolher(o.id)} onPointerEnter={() => setToque((t) => ({ ...t, [o.id]: t[o.id] + 1 }))}>
+        <button key={o.id} type="button" className="ld-zona trama-hover-zone" data-caminho={o.id} onClick={() => escolher(o.id)} onPointerEnter={() => setToque((t) => ({ ...t, [o.id]: t[o.id] + 1 }))}>
           <Amostra que={o.id} n={toque[o.id]} /><b>{o.nome}</b><small>{o.texto}</small>
+          {marcaPadrao && <span className="bv-plano">{o.id === 'software' ? <LogoDev altura={19} /> : <TramaLogo height={15} />}</span>}
         </button>
       ))}</div>
       <button type="button" className="btn g" onClick={depois}>Continuar depois</button>

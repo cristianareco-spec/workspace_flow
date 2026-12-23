@@ -20,11 +20,15 @@ import { LINK_DOWNLOAD, useCompartilhar } from './Compartilhar';
 import { useFrotaEspera } from '../data/frotaStore';
 import { useComentarios, useComentariosUI } from '../data/comentariosStore';
 import { SeloPlano } from './plano/Bloqueio';
+import { LogoDev } from './LogoDev';
+import { abrirPlanoDev } from '../data/planos';
 import { alvoDaPagina, chavePagina, contarAbertos, doEspaco, nomeDaPagina } from '../data/comentarios';
 
 const NAV: [string, IconName, string][] = [
-  ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Novelos', 'spark', '/novelos'], ['Frota', 'terminal', '/frota'], ['Pessoas', 'users', '/pessoas'],
+  ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Novelos', 'spark', '/novelos'], ['Pessoas', 'users', '/pessoas'],
 ];
+/** A área do tramapify. dev: o que envolve desenvolvimento fica aqui, separado do resto. */
+const DEV: [string, IconName, string][] = [['Frota', 'terminal', '/frota']];
 const OTHER: [string, IconName, string][] = [['Ajuda', 'book', '/ajuda'], ['Ajustes', 'cog', '/ajustes']];
 const SPRING = { type: 'spring', stiffness: 380, damping: 34 } as const;
 
@@ -113,7 +117,11 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
               </motion.div>
             )}
           </AnimatePresence>
-          {NAV.slice(1).map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} badge={to === '/frota' ? frotaEspera || undefined : to === '/pessoas' && peopleCount > 1 ? peopleCount : undefined} />)}
+          {NAV.slice(1).map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} badge={to === '/pessoas' && peopleCount > 1 ? peopleCount : undefined} />)}
+          {wide && marcaPadrao
+            ? <button className="sb-dev ld-zona" onClick={abrirPlanoDev} title="Ver tudo o que o plano inclui"><LogoDev altura={20} /><Icon name="chev-r" size={14} /></button>
+            : <div className="sb-sec">{wide ? 'DESENVOLVIMENTO' : '·'}</div>}
+          {DEV.map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} badge={frotaEspera || undefined} />)}
           <div className="sb-sec">{wide ? 'ATALHOS' : '·'}</div>
           <Item icon="spark" label="Conversar com a IA" wide={wide} on={chatOpen} onClick={() => useChatUI.getState().toggle()} />
           <Item icon="chat" label="Conversas (WhatsApp, Slack…)" wide={wide} on={comOpen} badge={unread || undefined} onClick={() => useConversas.getState().toggle()} />

@@ -2,6 +2,7 @@
 import { desktop, type TarefaFrota } from '../../platform';
 import { notify, notifyErro } from '../Notice';
 import { porSalvarEm } from '../../data/porSalvar';
+import { liberado } from '../../data/travas';
 
 const f = () => { const x = desktop?.frota; if (!x) throw new Error('Os agentes rodam no app para computador.'); return x; };
 async function tentar(acao: string, fn: () => Promise<unknown>) { try { return (await fn()) !== false; } catch (e) { notifyErro(e, acao); return false; } }
@@ -28,4 +29,4 @@ export const juntar = (t: TarefaFrota) => tentar('juntar', async () => {
 /** O que já se sabe de uma tarefa antes de ela começar (barra de comando, proposta da IA, botão do projeto). */
 export type Rascunho = { root: string; pedido: string; agente: 'claude' | 'codex'; /** Veio desta proposta: some quando a tarefa começa. */ proposta?: string; /** O campo de onde o texto veio (src/data/rascunhos.ts). */ chave?: string; /** Nenhum projeto vem escolhido: a pessoa diz qual é. */ escolher?: boolean };
 /** Começa a tarefa. Devolve o id, ou '' se não deu. */
-export async function comecar({ root, pedido, agente }: Rascunho) { let id = ''; await tentar('começar a tarefa', async () => { id = (await f().criar({ root, pedido, agente })).id; }); return id; }
+export async function comecar({ root, pedido, agente }: Rascunho) { let id = ''; if (!liberado('dev')) return id; await tentar('começar a tarefa', async () => { id = (await f().criar({ root, pedido, agente })).id; }); return id; }

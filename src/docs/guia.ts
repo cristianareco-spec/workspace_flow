@@ -18,6 +18,41 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'tramapify-dev', title: 'tramapify. dev: tudo para criar software, num plano só', icon: 'terminal', version: '0.41',
+    what: 'É a parte do trama para quem cria software: a Frota de agentes, o código, o GitHub e o que está no ar. Tem a própria área no menu e o próprio plano, e já vem com tudo do plano trama.',
+    img: '/guia/tramapify-dev.png', imgAlt: 'Tela do plano tramapify. dev: a logo em cima do coral, três colunas com o que já funciona, um bloco com o que está em construção e, embaixo, R$ 197,90 por mês e o botão Preparar os agentes',
+    steps: [
+      'No menu, clique na logo tramapify. dev. A tela mostra o preço e tudo o que o plano inclui.',
+      'Olhe o bloco "Em construção": é o que ainda não funciona.',
+      'Clique em "Preparar os agentes" para ligar os que você já tem.',
+      'A Frota fica no menu, logo embaixo da logo. No quadro, clique em Criar e abra o grupo Dev.',
+    ],
+    tips: [
+      'A cobrança ainda não começou. Por enquanto, está tudo aberto.',
+      'Quando ela começar, o que você já criou continua abrindo, editando e exportando. Só criar algo novo de desenvolvimento vai pedir o plano.',
+      'Os agentes usam a sua conta do Claude, do ChatGPT e das outras. Essas assinaturas são suas e não entram no preço.',
+    ],
+  },
+  {
+    id: 'primeira-abertura', title: 'Primeira abertura: ligar os agentes e trazer um projeto', icon: 'flag', version: '0.41',
+    what: 'Na primeira vez, o trama pergunta o que você quer fazer. Se for criar software, ele acha os agentes do computador, instala o que falta e traz o seu projeto.',
+    img: '/guia/primeira-abertura.png', imgAlt: 'Preparar os agentes: à esquerda, os logos dos agentes presos a fios, esticados os que estão prontos e soltos os que faltam; à direita, a lista com Pronto, Instalar e Entrar na conta',
+    steps: [
+      'Escolha "Organizar o trabalho" ou "Criar software com agentes". Isso só decide por onde começar: o trama faz os dois.',
+      'Em "Os agentes", veja quem está pronto. No que faltar, clique em "Instalar" ou em "Entrar na conta".',
+      'Em "As ferramentas", conecte o que você já usa.',
+      'Em "O projeto", baixe um repositório do GitHub, abra uma pasta, junte vários projetos ou comece do zero.',
+      'Clique em "Abrir na Frota". A teia do projeto aparece.',
+    ],
+    tips: [
+      'Fio esticado está pronto. Fio solto, ainda não.',
+      'Para voltar aqui depois: Ajuda, "Preparar os agentes". Na Frota, "Novo projeto" abre direto na última parte.',
+      'Quem escolhe "Organizar o trabalho" segue por quatro passos: o espaço, as ferramentas, a equipe e o primeiro Novelo. O que faltar fica em "Primeiros passos".',
+      'O repositório baixa pelo Git, e o trama avisa se ele falta ou está velho demais.',
+    ],
+    ideas: ['Juntar o site e o app do mesmo cliente e ver os dois na mesma teia', 'Abrir um agente solto só para testar uma ideia, sem projeto nenhum'],
+  },
+  {
     id: 'frota', title: 'Frota: vários agentes programando para você', icon: 'terminal', version: '0.41',
     what: 'Você descreve uma tarefa e um agente (Claude Code ou Codex) faz. Cada agente trabalha numa cópia do seu projeto, então dá para ter até 8 ao mesmo tempo sem um atrapalhar o outro. Nada entra no seu projeto sem você aprovar.',
     img: '/guia/frota.png', imgAlt: 'Tela Frota no modo Quadro: colunas Construindo, Validando, Em revisão e Pronto; um cartão pede permissão para rodar npm install e outro espera revisão',

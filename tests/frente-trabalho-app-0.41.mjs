@@ -49,7 +49,7 @@ try {
   await fechar(); await espera(700);
 
   await abrir(); await espera(1500); if (await page.getByPlaceholder('Sua senha').count()) erros.push('pediu senha sem ter senha'); await page.getByText('Entrar', { exact: true }).first().click({ timeout: 1500 }).catch(() => {});
-  if (!await no('').count()) { await page.locator('main a, main [role="link"], main .card').filter({ hasText: 'Dev e software' }).or(page.locator('[class*="space"], [class*="esp"]').filter({ hasText: 'Dev e software' })).last().click({ timeout: 4000 }).catch(() => {}); await espera(1800); }
+  if (!await no('').count()) { await page.locator('a.card.sp').first().click({ timeout: 4000 }).catch(() => {}); await espera(1800); }
   if (!await no('').count()) { await foto('erro-reabrir'); erros.push('depois de abrir de novo não achei o quadro: ' + (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 400)); }
   else { await page.keyboard.press('Shift+1'); await espera(1500); const tudo = await page.evaluate(() => document.querySelector('.react-flow').innerText); ok(await no('').count() === antes, `sumiu card: ${antes} antes, ${await no('').count()} depois`); ok(tudo.includes('Fechar pedidos da semana'), 'o nome da tarefa não ficou guardado'); ok(await no(':has(.el-step .status-dot.review)').count() === 1, 'a situação da tarefa não ficou guardada'); ok(await page.locator('.react-flow__edge').count() === 1, 'o fio não ficou guardado'); ok(tudo.includes('Convite da Júlia'), 'a tabela do Notion não ficou guardada');
     const notion = await page.evaluate(() => window.trama.notion.status()); ok(notion.token && notion.workspace === 'Loja da Ana', 'o Notion devia continuar ligado: ' + JSON.stringify(notion)); await foto('2-de-novo'); }
