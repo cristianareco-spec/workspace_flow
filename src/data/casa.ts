@@ -487,16 +487,16 @@ function acertarAberturas(n: Nivel, antes?: Nivel): Nivel {
   if (!n.aberturas.length) return n;
   const por = new Map(n.paredes.map((p) => [p.id, p])), era = new Map((antes?.aberturas ?? []).map((o) => [o.id, o]));
   let mudou = false;
-  const na = new Map<string, { o: Abertura; i: number; s: number; alvo: number }[]>();
+  const na = new Map<string, { o: Abertura; i: number; s: number; w0: number }[]>();
   n.aberturas.forEach((o, i) => {
     const p = por.get(o.parede), L = p && p.tipo !== 'aberto' ? compDe(p) : 0;
     if (L < 0.5) { mudou = true; return; }
-    const [pa, pb] = pontasDe(n, p!).map((x) => Math.max(0.05, x)), alvo = Math.max(o.w, o.quer ?? 0), w = Math.min(alvo, r2(L - pa - pb));
+    const [pa, pb] = pontasDe(n, p!).map((x) => Math.max(0.05, x)), w = Math.min(o.w, r2(L - pa - pb));
     // Canto entortado pode deixar a parede sem lugar para o vão: menor que 40 cm não é porta nem janela.
     if (w < Math.min(o.w, VAO_MIN)) { mudou = true; return; }
     const pos = Math.max(w / 2 + pa, Math.min(L - w / 2 - pb, o.pos)), igual = Math.abs(pos - o.pos) < 1e-3 && w === o.w, v = era.get(o.id);
     if (!igual) mudou = true;
-    const x = { o: igual ? o : { ...o, pos: r2(pos), w }, i, alvo, s: v && (v.w !== o.w || v.parede !== o.parede) ? 2 : igual ? 1 : 0 }, g = na.get(o.parede);
+    const x = { o: igual ? o : { ...o, pos: r2(pos), w }, i, w0: o.w, s: v && (v.w !== o.w || v.parede !== o.parede) ? 2 : igual ? 1 : 0 }, g = na.get(o.parede);
     if (g) g.push(x); else na.set(o.parede, [x]);
   });
   const lista: { o: Abertura; i: number }[] = [];
@@ -511,8 +511,17 @@ function acertarAberturas(n: Nivel, antes?: Nivel): Nivel {
         if (pos == null) continue;
         x.o = { ...x.o, pos, w };
       }
-      const quer = x.alvo - x.o.w > 0.005 ? x.alvo : undefined; if (quer !== x.o.quer) { mudou = true; x.o = { ...x.o, quer }; if (!quer) delete x.o.quer; }
+      if (x.w0 - x.o.w > 0.005) x.o = { ...x.o, quer: Math.max(x.w0, x.o.quer ?? 0) };
       ficam.push(x);
+    }
+    // A parede que estreitou uma porta saiu da frente: ela volta à largura de antes, ali mesmo. Abrir o projeto não muda nada.
+    if (antes) for (const x of ficam) {
+      const o = x.o, q = o.quer; if (!q || q <= o.w) continue;
+      const aqui = { paredes: n.paredes, aberturas: ficam.filter((y) => y !== x).map((y) => y.o) };
+      for (let w = q; w > o.w + 0.005; w = r2(w - 0.05)) {
+        const pos = posicaoLivre(aqui, id, o.pos, w); if (pos == null || Math.abs(pos - o.pos) > (w - o.w) / 2 + o.w * 0.2) continue;
+        x.o = { ...o, pos, w }; if (w >= q) delete x.o.quer; mudou = true; break;
+      }
     }
     lista.push(...ficam);
   }
