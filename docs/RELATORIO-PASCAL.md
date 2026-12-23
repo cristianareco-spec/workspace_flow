@@ -54,7 +54,8 @@ Ramo `claude/serene-edison-kssk7f`. Nada foi publicado nem juntado.
 - **Cômodo como peça.** Dez cômodos prontos entram com porta, janela e móveis, encostam na casa e podem ser levados, girados e copiados.
 - **Mapa de custo** na planta, custo por cômodo e comparação do preço por m² com o SINAPI e o CUB.
 - **Seus preços.** Troque um a um ou pela tabela, com região, padrão, margem e moeda.
-- Funciona no celular, sem internet, e quem só lê o quadro também vê o custo.
+- **Com o dedo também.** Em tela de toque, os botões e campos crescem, dois dedos dão zoom e a parede estica igual. Funciona sem internet.
+- **Quem só lê o quadro vê tudo.** Planta, 3D e custo aparecem; os botões que mudam a casa somem.
 
 ## O que ficou de fora
 
@@ -71,5 +72,6 @@ Ramo `claude/serene-edison-kssk7f`. Nada foi publicado nem juntado.
 
 - A lista de testes está no README, em "Projeto de casa peça por peça".
 - No Guia do app (Ajuda), procure "projeto de casa": são três tópicos com imagem.
+- **Ainda não testado**: celular e tablet de verdade (só telas simuladas), Safari e o app instalado no Windows e no Mac. A IA foi testada com respostas prontas, sem um modelo de verdade do outro lado.
 
 Os preços são de referência. O projeto ajuda a decidir e a pedir cotação, mas não substitui o orçamento do fornecedor nem o engenheiro ou o arquiteto.

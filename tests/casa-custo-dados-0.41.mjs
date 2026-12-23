@@ -320,5 +320,15 @@ for (const m of MODELOS_CASA) for (const moveis of [false, true]) {
   t('peça certa não ganha uma a mais', qtdTexto({ id: 'porta', qtd: 7.0000001, un: 'un' }) === '7' && qtdTexto({ id: 'porta', qtd: 7, un: 'un' }) === '7');
   t('item da pessoa fica como ela escreveu', qtdTexto({ id: 'extra:0', qtd: 1.5, un: 'un' }) === '1,5');
 }
+/* Preço do catálogo no andar de cima: parede e pilar lá não têm baldrame nem sapata, e o cartão tem de dizer o que a peça custa ali. */
+{
+  const { nivelDeComodos, inserirParede, novaAbertura } = C, uma = nivelDeComodos([{ nome: 'Sala', x: 0, y: 0, w: 8, d: 6 }]), casa = { ...novaCasa(), niveis: [uma, { ...nivelDeComodos([{ nome: 'Quarto', x: 0, y: 0, w: 8, d: 6 }]), nome: 'Superior', h: 2.6 }] };
+  for (const ni of [0, 1]) {
+    const n = casa.niveis[ni], poe = (m) => ({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? m : x)) }), onde = ni ? 'no andar de cima' : 'no térreo';
+    for (const tipo of ['bloco14', 'drywall']) { const m = inserirParede(n, [4, 0], [4, 6], tipo), w = m.paredes.find((q) => !n.paredes.some((y) => y.id === q.id)), real = custoDaPeca(orcar(poe(m)), w.id).total / (6 * n.h), v = precoPeca(casa, 'parede', tipo, ni).v; t(`${onde}, o cartão da parede ${tipo} diz o que ela custa`, Math.abs(v - real) < real * 0.02, [v, real]); }
+    const pilar = { id: 'px', p: [4, 3], w: 0.14, d: 0.26 }, real = custoDaPeca(orcar(poe({ ...n, pilares: [pilar] })), 'px').total, v = precoPeca(casa, 'pilar', '', ni).v; t(`${onde}, o cartão do pilar diz o que ele custa`, Math.abs(v - real) < real * 0.02, [v, real]);
+    const o = novaAbertura(n.paredes[0].id, 4, 'interna'), dr = custoDaPeca(orcar(poe({ ...n, aberturas: [o] })), o.id).total, dv = precoPeca(casa, 'porta', 'interna', ni).v; t(`${onde}, o cartão da porta diz o que ela custa`, Math.abs(dv - dr) < dr * 0.02, [dv, dr]);
+  }
+}
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-custo: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

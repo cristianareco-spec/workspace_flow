@@ -265,6 +265,8 @@ const PARTE = {
     await toca(2, 2); await toca(8, 6); await p.waitForTimeout(250); t('celular: dois toques fazem um cômodo', (await conta(p, '.cp-amb')) === 1);
     const v = await p.locator('.cs-puxa b').innerText(); t('celular: o valor fica à vista', /R\$\s[1-9]/.test(v), v);
     await ferr(p, 'Porta'); await toca(5, 6); t('celular: toque põe a porta', (await conta(p, '.cp-abg')) === 1); await p.screenshot({ path: `${out}/casa-cel-planta.png` });
+    const mb = await p.getByRole('button', { name: 'Mostrar' }).boundingBox(), nb = await p.locator('.cs-niveis').boundingBox(); t('celular: o botão Mostrar aparece inteiro, sem rolar', mb.x >= nb.x && mb.x + mb.width <= nb.x + nb.width, [mb, nb]);
+    await p.getByRole('button', { name: 'Mostrar' }).tap(); await p.waitForTimeout(150); const cb = await p.locator('.cs-camadas').boundingBox(); t('celular: a lista do Mostrar cabe na tela', cb.x >= 0 && cb.x + cb.width <= 390 && cb.y > 100, cb); await p.screenshot({ path: `${out}/casa-cel-mostrar.png` }); await p.getByRole('button', { name: 'Mostrar' }).tap();
     // esticar a parede com o dedo, e afastar com dois dedos
     await ferr(p, 'Selecionar'); await p.waitForTimeout(150); const dedo = await p.context().newCDPSession(p), toque = (type, ...pts) => dedo.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, id) => ({ x: q.x, y: q.y, id })) });
     const custo = async () => Number((await p.locator('.cs-puxa b').innerText()).replace(/[^\d]/g, '')), c0 = await custo(), de = await px(p, 8, 4.8), ate = await px(p, 9.5, 4.8);
@@ -275,6 +277,11 @@ const PARTE = {
     t('celular: dois dedos dão zoom sem mexer na casa', (await k()) < k0 * 0.8 && (await conta(p, '.cp-amb')) === n0 && (await custo()) === c1, [k0, await k(), c1, await custo()]);
     await p.locator('.cs-puxa').tap(); await p.waitForTimeout(250); await p.screenshot({ path: `${out}/casa-cel-painel.png` });
     const larg = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); t('celular: nada sai para o lado', larg[0] <= larg[1], larg);
+    // Todo botão e campo com lugar para o dedo: no resumo, na parede, na porta, no cômodo e no orçamento.
+    const baixos = () => p.locator('.cs :is(button, .cs-inp, .cs-sel, input:not(.cs-inp *))').evaluateAll((es) => es.map((e) => [e.getAttribute('aria-label') || e.textContent.trim().slice(0, 24) || e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width > 0 && (r.height < 35.5 || r.width < 31.5)).map(([n, r]) => `${n} ${Math.round(r.width)}x${Math.round(r.height)}`));
+    await p.getByRole('button', { name: 'Voltar ao resumo' }).tap(); await p.waitForTimeout(250); let bx = await baixos(); t('celular: o resumo tem botões do tamanho do dedo', (await p.locator('.cs-resumo').count()) === 1 && !bx.length, bx);
+    for (const [nome, x, y] of [['a parede', 6.5, 6], ['a porta', 5, 6], ['o cômodo', 7.4, 3]]) { if (await p.locator('.cs.painel').count()) await p.locator('.cs-puxa').tap(); await p.waitForTimeout(300); await toca(x, y); await p.waitForTimeout(150); await p.locator('.cs-puxa').tap(); await p.waitForTimeout(300); bx = await baixos(); t(`celular: ${nome} tem botões do tamanho do dedo`, (await p.locator('.cs-peca').count()) === 1 && !bx.length, [await p.locator('.cs-peca h2').allInnerTexts(), bx]); if (nome === 'a parede') await p.screenshot({ path: `${out}/casa-cel-parede.png` }); }
+    await p.getByRole('tab', { name: 'Orçamento' }).tap(); await p.waitForTimeout(400); bx = await baixos(); t('celular: o orçamento tem botões do tamanho do dedo', !bx.length, bx); await p.screenshot({ path: `${out}/casa-cel-orcamento.png` });
     await p.close();
   },
   // dedos: um coloca, desenha e arrasta; dois só mexem no zoom, com qualquer ferramenta

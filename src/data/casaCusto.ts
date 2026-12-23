@@ -333,15 +333,15 @@ export const custoDaPeca = (o: Orcamento, id: string): CustoPeca => o.porPeca.ge
 
 export type GrupoPeca = 'parede' | 'porta' | 'janela' | 'movel' | 'escada' | 'telhado' | 'pilar';
 const cacheCat = new WeakMap<Casa, Map<string, { v: number; un: string }>>();
-/** Quanto custa uma peça do catálogo com os preços desta casa: monta uma casa de prova com ela e lê o custo. */
-export function precoPeca(casa: Casa, grupo: GrupoPeca, modelo: string): { v: number; un: string } {
+/** Quanto custa uma peça do catálogo com os preços desta casa, no pavimento aberto: monta uma casa de prova com ela e lê o custo. */
+export function precoPeca(casa: Casa, grupo: GrupoPeca, modelo: string, ni = 0): { v: number; un: string } {
   let m = cacheCat.get(casa);
   if (!m) { m = new Map(); cacheCat.set(casa, m); }
-  const k = `${grupo}:${modelo}`, pronto = m.get(k);
+  const onde = grupo === 'telhado' ? casa.niveis.length - 1 : Math.min(ni, casa.niveis.length - 1), k = `${grupo}:${modelo}:${onde}`, pronto = m.get(k);
   if (pronto) return pronto;
-  // A casa de prova tem o pé-direito, a laje e o número de pavimentos desta.
-  const n = nivelDeComodos([{ nome: 'Prova', x: 0, y: 0, w: 8, d: 6 }]), { h, laje } = casa.niveis[grupo === 'telhado' ? casa.niveis.length - 1 : 0];
-  const mede = (x: Nivel, id: string) => custoDaPeca(orcar({ ...casa, extras: [], incl: { ...casa.incl, moveis: true }, niveis: [{ ...x, h, laje }, ...casa.niveis.slice(1).map(() => nivelDeComodos([]))] }), id).total;
+  // A casa de prova tem os pavimentos desta, e a peça fica no andar dela: em cima, parede não tem baldrame nem pilar tem sapata.
+  const n = nivelDeComodos([{ nome: 'Prova', x: 0, y: 0, w: 8, d: 6 }]), { h, laje } = casa.niveis[onde];
+  const mede = (x: Nivel, id: string) => custoDaPeca(orcar({ ...casa, extras: [], incl: { ...casa.incl, moveis: true }, niveis: casa.niveis.map((_, i) => (i === onde ? { ...x, h, laje } : nivelDeComodos([]))) }), id).total;
   const r = (() => {
     if (grupo === 'parede') { const x = inserirParede(n, [4, 0], [4, 6], modelo as Parede['tipo']), p = x.paredes.find((q) => !n.paredes.some((w) => w.id === q.id)); return { v: p ? mede(x, p.id) / (6 * h) : 0, un: 'm²' }; }
     if (grupo === 'porta' || grupo === 'janela') { const o = novaAbertura(n.paredes[0].id, 4, modelo as ModeloPorta); return { v: mede({ ...n, aberturas: [o] }, o.id), un: 'un.' }; }

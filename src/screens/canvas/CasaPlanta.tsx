@@ -128,7 +128,6 @@ function ParedePlanta({ p, poly, on, calor }: { p: Parede; poly?: Pt[]; on: stri
   );
 }
 
-/** Miniatura que se ajusta sozinha ao espaço (card, modelos prontos). */
 /** Emblema do projeto de casa, no traço da marca: linhas finas e o ponto coral, que cai no lugar da maçaneta. */
 export function EmblemaCasa({ tam = 96 }: { tam?: number }) {
   return (
@@ -138,6 +137,7 @@ export function EmblemaCasa({ tam = 96 }: { tam?: number }) {
     </svg>
   );
 }
+/** Miniatura que se ajusta sozinha ao espaço (card, modelos prontos). */
 export const PlantaMini = memo(function PlantaMini({ casa, ni = 0, w, h, nomes = true, moveis = true }: { casa: Casa; ni?: number; w: number; h: number; nomes?: boolean; moveis?: boolean }) {
   const b = limites({ ...casa.niveis[ni], telhados: [] }), f = 12, k = Math.min((w - f * 2) / Math.max(1, b.x1 - b.x0), (h - f * 2) / Math.max(1, b.y1 - b.y0));
   return (

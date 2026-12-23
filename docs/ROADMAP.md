@@ -233,6 +233,7 @@ Feito:
 - Regras de projeto nas portas e na escada: por onde se entra em cada cômodo, para que lado a porta abre, espaço para começar e chegar, caminho livre entre as portas, janela onde a pessoa fica. O que foge disso aparece em "Falta conferir".
 - Custo ao vivo por peça, por etapa e por cômodo, com material e mão de obra; preços trocáveis na tela ou por planilha; comparação com CUB e SINAPI.
 - Telhado, pilares e vigas acompanham as paredes. A viga cresce com o vão, e a sala aberta e a entrada da garagem ficam sem pilar no meio até 6 m.
+- Tela de toque: botões e campos do tamanho do dedo, no celular e no tablet; dois dedos dão zoom.
 - 3D da casa em camadas, lado a lado com a planta. Card no quadro, 2 modelos na galeria, planta do quadro vira projeto, IA cria e muda a casa.
 
 Falta testar em uso real:
