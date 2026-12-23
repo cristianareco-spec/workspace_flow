@@ -10,7 +10,7 @@
  */
 import { conv } from './build';
 import {
-  acessoDosComodos, alturaDe, ambientes, analisar, apoioDaEmpena, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, atravessado, caixaDaEscada, caixaGirada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, foraDoLote, forroDe, inserirParede, integrados, JANELAS, ladosDaAbertura, MOVEIS, naFace, nivelDeComodos, noCaminho, novaAbertura, patamaresDaEscada, PAREDES, PORTAS_DA_RUA, PRECO_MAX, recorte, seCruzam, pontasComBeiral, pontasLivres, PORTAS, semAba, semCobertura, semJanela, semTeto, sobraDoTelhado, subidas, TELHAS, vagoEm,
+  acessoDosComodos, alturaDe, ambientes, analisar, apoioDaEmpena, areaDe, areaTelhado, areasDaCasa, areasDoNivel, alturaDaEscada, atravessado, caixaDaEscada, caixaGirada, comBeiral, compDe, contornoAcima, contornos, dentroDe, ESP_LAJE, escadaMedidas, fechaCaminho, espDe, foraDoLote, forroDe, inserirParede, integrados, JANELAS, ladosDaAbertura, MOVEIS, naFace, naLinha, nivelDeComodos, noCaminho, novaAbertura, patamaresDaEscada, PAREDES, PORTAS_DA_RUA, PRECO_MAX, recorte, seCruzam, pontasComBeiral, pontasLivres, PORTAS, semAba, semCobertura, semJanela, semTeto, semVao, sobraDoTelhado, subidas, TELHAS, vagoEm, vaosDe, visto,
   type Abertura, type Casa, type Comodo, type Lado, type ModeloPorta, type Movel, type Nivel, type Padrao, type Parede, type Pt, type Regiao, type Telhado, type TipoMovel, type Uso,
 } from './casa';
 
@@ -75,10 +75,6 @@ const BLOCO: Partial<Record<Parede['tipo'], { id: string; m2: number; arg: numbe
 };
 const uni = (a: Pt, b: Pt): Pt => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
 type Reta = { a: Pt; b: Pt };
-/** Um ponto visto da reta: quanto andou ao longo dela, a partir de `a`, e quanto se afastou. */
-const visto = ({ a, b }: Reta) => { const u = uni(a, b); return (p: Pt): Pt => { const x = p[0] - a[0], y = p[1] - a[1]; return [x * u[0] + y * u[1], u[0] * y - u[1] * x]; }; };
-/** Está na mesma linha, com folga de 10 cm? */
-const naLinha = (r: Reta) => { const ver = visto(r); return (q: Reta) => Math.abs(ver(q.a)[1]) < 0.1 && Math.abs(ver(q.b)[1]) < 0.1; };
 /** Trecho de uma reta, em metros a partir de `a`. */
 type Faixa = [number, number];
 const trecho = (r: Reta, q: Reta): Faixa => { const [[a], [b]] = [q.a, q.b].map(visto(r)); return a < b ? [a, b] : [b, a]; };
@@ -196,14 +192,14 @@ export function levantar(casa: Casa): UsoInsumo[] {
   casa.niveis.forEach((n, ni) => {
     const terreo = ni === 0, cont = contornos(n.paredes), amb = ambientes(n), an = analisar(n.paredes), por = new Map(n.paredes.map((p) => [p.id, p]));
     // Vãos que cortam cada parede: os dela e os de outra na mesma linha, emendada ou desenhada em cima.
-    const vaos = new Map(n.paredes.map((p): [string, Abertura[]] => { const ver = visto(p), junto = naLinha(p); return [p.id, n.aberturas.flatMap((o) => { const q = por.get(o.parede); return q === p ? [o] : q && junto(q) ? [{ ...o, pos: ver(centroAbertura(q, o))[0] }] : []; })]; }));
+    const vaos = new Map(n.paredes.map((p) => [p.id, vaosDe(n, p)]));
     const pinta = (peca: string, dentro: boolean, m2: number) => { if (casa.incl.pintura) poe(peca, dentro ? 'pintura' : 'pintura_ext', m2); };
     const seco = (p: Parede) => p.tipo === 'drywall' || p.tipo === 'vidro' || p.tipo === 'aberto';
     // Trechos já atribuídos a um cômodo ou à rua, nos dois lados de cada parede.
     const coberto = new Map(n.paredes.map((p): [string, [Faixa[], Faixa[]]] => [p.id, [[], []]]));
     const cobre = (p: Parede, l: Lado) => { const f = trecho(p, l); coberto.get(p.id)![visto(p)(l.a)[0] === f[0] ? 0 : 1].push(f); return f; };
-    /** Buraco que as escadas do pavimento `k` abrem num contorno. Com uma parede em cima do vão, cada cômodo perde só a parte dele. */
-    const furo = (k: number, poly: Pt[], furos: Pt[][] = []) => (casa.niveis[k]?.escadas ?? []).reduce((s, e) => { const q = caixaDaEscada(e, alturaDaEscada(casa, k)); return s + areaDe(recorte(poly, q)) - furos.reduce((r, x) => r + areaDe(recorte(x, q)), 0); }, 0);
+    /** Buraco que as escadas do pavimento `k` abrem num contorno. Com uma parede em cima do vão, cada cômodo perde só a parte dele; duas escadas que se cruzam contam uma vez. */
+    const furo = (k: number, poly: Pt[], furos: Pt[][] = []) => (casa.niveis[k]?.escadas ?? []).map((e) => caixaDaEscada(e, alturaDaEscada(casa, k))).reduce((s, q, i, qs) => s + qs.slice(0, i).reduce((r, x) => semVao(r, x), [q]).reduce((r, p) => r + areaDe(recorte(poly, p)) - furos.reduce((m, x) => m + areaDe(recorte(x, p)), 0), 0), 0);
 
     /* acabamento: lado de dentro, cômodo por cômodo */
     for (const { c, f } of amb) {

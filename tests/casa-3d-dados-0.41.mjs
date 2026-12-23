@@ -136,5 +136,34 @@ const casas = { ...Object.fromEntries(M.MODELOS_CASA.map((m) => [m.nome, m.faz()
     const w = c.niveis[0].paredes.filter((p) => C.espDe(p) > 0.1).flatMap((p) => [0.2, 0.35, 0.5, 0.65, 0.8].flatMap((k) => [0.6, 1.2, 1.8, 2.3].map((y) => { ray.set(olho, new THREE.Vector3(p.a[0] + (p.b[0] - p.a[0]) * k, 0.15 + y, p.a[1] + (p.b[1] - p.a[1]) * k).sub(olho).normalize()); const hs = ray.intersectObject(g, true), s = hs.find((h) => !h.object.material.userData.fantasma); return s?.object.userData.fundo && donoDe(hs[0].object) === p.id ? donoDe(A.acertoVisto(hs).object) === p.id : null; }))).filter((x) => x != null); t(`${c.title}: a parede transparente continua clicável onde só há chão atrás`, w.length > 2 && w.every(Boolean), [w.length, w.filter(Boolean).length]); }
 }
 
+/* O vão da escada no piso e na laje: aberto por inteiro, sem abrir nada em volta, em qualquer lugar em que a escada fique. */
+{
+  const s = M.MODELOS_CASA.find((m) => m.id === 'sobrado').faz(), terreo = s.niveis[0], cima = s.niveis[1], e0 = terreo.escadas[0], outra = (p, x = {}) => ({ id: 'nova', p, w: 0.9, tipo: 'U', rot: 0, ...x }), poe = (es, n1 = cima) => ({ ...s, niveis: [{ ...terreo, escadas: es }, n1] });
+  const hall = C.ambientes(cima).find((a) => a.c.nome === 'Hall').f.poly, lx = Math.max(...hall.map((p) => p[0])), mx = (Math.min(...hall.map((p) => p[0])) + lx) / 2, y0 = Math.min(...hall.map((p) => p[1]));
+  const casos = { 'uma no lugar': s, 'metade para fora da casa': poe([e0, outra([8.25, 9.25])]), 'na quina da casa': poe([outra([0.1, 0.2])]), 'duas escadas, uma em cima da outra': poe([e0, outra([e0.p[0] + 0.5, e0.p[1] + 0.8])]), 'encostada certinho na parede': poe([outra([lx - 0.98, y0 + 1.6])]), 'virada 45 graus na divisa': poe([outra([4.1, 3.9], { rot: 45, tipo: 'reta' })]), 'parede de cima passando no meio': poe([e0], C.inserirParede(cima, [mx, y0 - 0.06], [mx, Math.max(...hall.map((p) => p[1])) + 0.06], 'bloco9')) };
+  for (const [nome, c] of Object.entries(casos)) {
+    const g = monta(c, { modo: 'separado' }), caixas = c.niveis[0].escadas.map((e) => C.caixaDaEscada(e, C.alturaDaEscada(c, 0))), ls = K.levantar(c), conta = (id, re) => ls.filter((l) => l.peca === id && re.test(l.insumo)).reduce((r, l) => r + l.qtd, 0);
+    const topo = (os) => { const ts = []; os.forEach((o) => faces(o, (p, q, r) => { const v = q.clone().sub(p).cross(r.clone().sub(p)); if (v.length() > 1e-9 && v.y > 0.99 * v.length()) ts.push([p, q, r].map((k) => [k.x, k.z])); })); return ts; }, area = (ts) => ts.reduce((r, [p, q, k]) => r + Math.abs((q[0] - p[0]) * (k[1] - p[1]) - (k[0] - p[0]) * (q[1] - p[1])) / 2, 0), perto = (q, poly, d) => poly.some((a, i) => C.noTrecho(q, a, poly[(i + 1) % poly.length]).d < d);
+    const pisos = [[`laje:${c.niveis[0].id}`, /^laje_/, C.analisar(c.niveis[0].paredes).fora.map((f) => f.poly)], ...C.ambientes(c.niveis[1]).map((a) => [a.c.id, /^contrapiso$/, [a.f.poly]])], ruim = [], errado = [];
+    for (const [id, re, polys] of pisos) {
+      const ts = topo(doGrupo(g, id).filter((o) => id.startsWith('laje') || o.userData.fundo)), a = area(ts), b = conta(id, re); if (Math.abs(a - b) > 0.02 + b * 0.002) ruim.push([id.slice(0, 5), +a.toFixed(2), +b.toFixed(2)]);
+      for (const poly of polys) { const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]); for (let x = Math.min(...xs) + 0.031; x < Math.max(...xs); x += 0.147) for (let y = Math.min(...ys) + 0.043; y < Math.max(...ys); y += 0.153) { const q = [x, y]; if (!C.dentroDe(q, poly) || perto(q, poly, 0.01) || caixas.some((k) => perto(q, k, 0.01))) continue; const tem = ts.filter((k) => C.dentroDe(q, k)).length, quer = caixas.some((k) => C.dentroDe(q, k)) ? 0 : 1; if (quer ? !tem : tem) errado.push([id.slice(0, 5), +x.toFixed(2), +y.toFixed(2), tem]); } }
+    }
+    t(`vão da escada, ${nome}: piso e laje do 3D com a área da conta`, !ruim.length, ruim); t(`vão da escada, ${nome}: aberto só onde a escada passa`, !errado.length, [errado.length, errado.slice(0, 4)]);
+  }
+}
+/* Cômodo desenhado dentro de outro, a menos de uma parede da borda: o piso de fora não passa por baixo dele. */
+{
+  const base = M.completar(C.casaDeComodos([S('Quarto', 0, 0, 7, 3.6)], { title: 'x' }), { telhado: { tipo: 'duas' } }), n = base.niveis[0], q = [[0.12, 0.9], [1.5, 0.9], [1.5, 2.6], [0.12, 2.6]]; let m = n; q.forEach((a, i) => { m = C.inserirParede(m, a, q[(i + 1) % 4], 'bloco14'); });
+  const c = { ...base, niveis: [m] }, am = C.ambientes(m), de = am.find((a) => C.dentroDe([5, 1.8], a.f.poly)), g = monta(c); let dentro = 0; doGrupo(g, de.c.id).filter((o) => o.userData.fundo).forEach((o) => faces(o, (a, b, k) => { if ([a, b, k].every((v) => v.y > 0) && C.dentroDe([0.8, 1.75], [a, b, k].map((v) => [v.x, v.z]))) dentro++; })); t('cômodo dentro de outro, colado na borda: só um piso em cada ponto', am.length === 2 && dentro === 0, [am.map((a) => [a.c.nome, +a.f.area.toFixed(2)]), dentro]);
+}
+/* Janela numa parede que divide a linha com outra, e azulejo de dois cômodos sem parede no meio, com uma janela que pega os dois: o vão fica aberto. */
+{
+  const base = M.completar(C.casaDeComodos([S('Sala', 0, 0, 5, 4)], { title: 'x' }), { telhado: { tipo: 'duas' } }), n = base.niveis[0], sul = n.paredes.find((p) => p.a[1] < 0.01 && p.b[1] < 0.01), sem = { ...n, aberturas: [] };
+  const dupla = { ...sem, paredes: [...sem.paredes, { id: 'dupla', a: [1, 0.02], b: [4, 0.02], tipo: 'bloco14' }], aberturas: [C.comGiro(sem, C.novaAbertura(sul.id, 2.5, 'correr2'))] }, c = { ...base, niveis: [dupla] }, g = monta(c, { telhado: false }), ray = new THREE.Raycaster(new THREE.Vector3(2.5, C.basesDe(c)[0] + 1.6, -3), new THREE.Vector3(0, 0, 1)), batida = ray.intersectObjects([...doGrupo(g, 'dupla'), ...doGrupo(g, sul.id)], true); t('janela em parede com outra na mesma linha continua aberta no 3D', !batida.length, batida.map((h) => +h.point.z.toFixed(2)));
+  const div = C.inserirParede({ ...sem, aberturas: [C.comGiro(sem, C.novaAbertura(sul.id, 2.5, 'correr4'))] }, [2.4, 0], [2.4, 4], 'aberto'), az = { ...base, niveis: [{ ...div, comodos: div.comodos.map((k) => ({ ...k, parede: 'azulejo' })) }] }, ga = monta(az, { telhado: false }), cob = []; for (const k of C.ambientes(az.niveis[0])) { ray.set(new THREE.Vector3(k.f.c[0], C.basesDe(az)[0] + 1.6, k.f.c[1]), new THREE.Vector3(0, 0, -1)); ray.ray.origin.x = k.f.c[0] < 2.4 ? 2.1 : 2.9; const h = ray.intersectObjects(doGrupo(ga, k.c.id).filter((q) => !q.userData.fundo), true)[0]; if (h && h.point.z < 0.5) cob.push([k.c.nome, +h.point.z.toFixed(2)]); }
+  t('azulejo não cobre a janela que pega dois cômodos', C.ambientes(az.niveis[0]).length === 2 && az.niveis[0].aberturas[0].pos === 2.5 && !cob.length, [az.niveis[0].aberturas[0].pos, cob]);
+}
+
 console.log(erros.length ? 'FALHAS:\n- ' + erros.join('\n- ') : 'casa-3d: sem erros', `(${ok} ok)`);
 process.exit(erros.length ? 1 : 0);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  ambientes, analisar, apoioDaEmpena, areaDe, basesDe, beirais, caixaDaEscada, alturaDaEscada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, escadaMedidas, espDe, ESP_LAJE, forroDe, ladosDaAbertura, noTrecho, PISOS, pontasComBeiral, pontasLivres, recorte, semAba, subidas, voltas,
+  ambientes, analisar, apoioDaEmpena, basesDe, beirais, caixaDaEscada, alturaDaEscada, centroAbertura, comBeiral, compDe, contornoAcima, contornos, dentroDe, escadaMedidas, espDe, ESP_LAJE, forroDe, noTrecho, PISOS, pontasComBeiral, pontasLivres, semAba, semVao, subidas, vaosDe, voltas,
   type Abertura, type Casa, type Escada, type Movel, type Nivel, type Parede, type Pt, type Subida, type Telhado,
 } from '../data/casa';
 import { bordasLivres, linhasDe } from '../data/casaCusto';
@@ -39,6 +39,14 @@ function quadro(k: string, faz: (g: CanvasRenderingContext2D, n: number) => void
 const azulejo = () => quadro('azulejo', (g, n) => { g.fillStyle = '#EEF3F4'; g.fillRect(0, 0, n, n); g.strokeStyle = '#C6D2D5'; g.lineWidth = 3; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo((i * n) / 4, 0); g.lineTo((i * n) / 4, n); g.moveTo(0, (i * n) / 4); g.lineTo(n, (i * n) / 4); g.stroke(); } }, 0.25);
 const tijolo = () => quadro('tijolo', (g, n) => { g.fillStyle = '#C9B7A6'; g.fillRect(0, 0, n, n); const h = n / 16, w = n / 5; for (let j = 0; j < 16; j++) for (let i = -1; i < 5; i++) { g.fillStyle = ['#A9583C', '#B4633F', '#9C4F36', '#AF6A4A'][(i * 7 + j * 3 + 8) % 4]; g.fillRect(i * w + (j % 2 ? w / 2 : 0) + 1.5, j * h + 1.5, w - 3, h - 3); } });
 
+/** Onde o trecho de `a` a `b` cruza o de `c` a `d`, de 0 a 1. */
+const cruzam = (a: Pt, b: Pt, c: Pt, d: Pt): number[] => {
+  const u = [b[0] - a[0], b[1] - a[1]], v = [d[0] - c[0], d[1] - c[1]], k = u[0] * v[1] - u[1] * v[0]; if (Math.abs(k) < 1e-9) return [];
+  const x = ((c[0] - a[0]) * v[1] - (c[1] - a[1]) * v[0]) / k, y = ((c[0] - a[0]) * u[1] - (c[1] - a[1]) * u[0]) / k; return x > 0 && x < 1 && y >= -1e-9 && y <= 1 + 1e-9 ? [x] : [];
+};
+/** Dois contornos que não se cruzam nem se encostam. */
+const longe = (p: Pt[], q: Pt[]) => p.every((a, i) => { const b = p[(i + 1) % p.length]; return q.every((c, j) => { const d = q[(j + 1) % q.length]; return noTrecho(a, c, d).d > 2e-3 && noTrecho(c, a, b).d > 2e-3 && !cruzam(a, b, c, d).length; }); });
+
 /** Junta faces numa malha só, com normal certa e desenho em metros. */
 class Malha {
   p: number[] = []; n: number[] = []; u: number[] = [];
@@ -53,15 +61,22 @@ class Malha {
     const o = ps[0].clone(), uv = desenho ?? ((q: THREE.Vector3): [number, number] => { const d = new THREE.Vector3().subVectors(q, o); return [d.dot(u), d.dot(v)]; });
     for (let i = 1; i + 1 < ps.length; i++) this.tri(ps[0], ps[i], ps[i + 1], n, uv);
   }
-  /** Sobe um contorno da planta entre duas alturas. */
+  /** Sobe um contorno da planta entre duas alturas. Furo que passa da borda, ou por cima de outro, abre só a parte que pega. */
   prisma(poly: Pt[], y0: number, y1: number, op: { furos?: Pt[][]; /** lados que ficam escondidos */ pula?: (a: Pt, b: Pt) => boolean } = {}) {
     if (poly.length < 3 || y1 - y0 < 1e-4) return;
     const sinal = (r: Pt[]) => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
+    const furos = (op.furos ?? []).filter((f) => Math.abs(sinal(f)) > 1e-4), solto = (f: Pt[]) => dentroDe(f[0], poly) && longe(f, poly) && furos.every((g) => g === f || (longe(f, g) && !dentroDe(f[0], g) && !dentroDe(g[0], f)));
+    const inteiros = furos.filter(solto), presos = furos.filter((f) => !solto(f));
+    /** Trechos de uma aresta onde existe piso de um lado só: é ali que aparece a espessura. */
+    const vistos = (a: Pt, b: Pt, dono: Pt[]): [Pt, Pt][] => {
+      const em = (k: number): Pt => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], cs = [0, 1, ...[poly, ...presos].filter((r) => r !== dono).flatMap((r) => r.flatMap((c, i) => cruzam(a, b, c, r[(i + 1) % r.length])))].sort((x, y) => x - y);
+      return cs.slice(1).flatMap((k, i): [Pt, Pt][] => { const q = em((k + cs[i]) / 2); return (k - cs[i]) * Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-3 && (dono === poly || dentroDe(q, poly)) && !presos.some((r) => r !== dono && dentroDe(q, r)) ? [[em(cs[i]), em(k)]] : []; });
+    };
     const paredes = (r: Pt[], fora: number) => {
       const s = Math.sign(sinal(r)) * fora;
       let corre = 0;
-      r.forEach((a, i) => {
-        const b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      (presos.length ? r.flatMap((a, i) => vistos(a, r[(i + 1) % r.length], r)) : r.map((a, i): [Pt, Pt] => [a, r[(i + 1) % r.length]])).forEach(([a, b]) => {
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (L < 1e-5 || op.pula?.(a, b)) return;
         const n = new THREE.Vector3((s * (b[1] - a[1])) / L, 0, (-s * (b[0] - a[0])) / L), A = corre, V = (q: Pt, y: number) => new THREE.Vector3(q[0], y, q[1]);
         const uv = (q: THREE.Vector3): [number, number] => [A + Math.hypot(q.x - a[0], q.z - a[1]), q.y];
@@ -70,10 +85,10 @@ class Malha {
       });
     };
     paredes(poly, 1);
-    op.furos?.forEach((f) => paredes(f, -1));
-    const v2 = (r: Pt[]) => r.map((q) => new THREE.Vector2(q[0], q[1])), todos = [...poly, ...(op.furos ?? []).flat()];
-    for (const t of THREE.ShapeUtils.triangulateShape(v2(poly), (op.furos ?? []).map(v2))) for (const [y, ny] of [[y1, 1], [y0, -1]] as const) {
-      const [a, b, c] = t.map((i) => new THREE.Vector3(todos[i][0], y, todos[i][1]));
+    furos.forEach((f) => paredes(f, -1));
+    const v2 = (r: Pt[]) => r.map((q) => new THREE.Vector2(q[0], q[1])), partes = (r: Pt[], fs: Pt[][] = []): Pt[][] => { const todos = [...r, ...fs.flat()]; return THREE.ShapeUtils.triangulateShape(v2(r), fs.map(v2)).map((t) => t.map((i) => todos[i])); };
+    for (const t of presos.flatMap((f) => partes(f)).reduce((r, v) => semVao(r, v), partes(poly, inteiros))) for (const [y, ny] of [[y1, 1], [y0, -1]] as const) for (let i = 1; i + 1 < t.length; i++) {
+      const [a, b, c] = [t[0], t[i], t[i + 1]].map((q) => new THREE.Vector3(q[0], y, q[1]));
       this.tri(a, b, c, new THREE.Vector3(0, ny, 0), (q) => [q.x, q.z]);
     }
   }
@@ -225,15 +240,6 @@ function escada3D(e: Escada, H: number, chao = 0) {
   return g;
 }
 
-/** Buracos da escada no piso de cima: só a parte que cai dentro do contorno, com 2 mm de folga da borda. */
-export function furosEm(poly: Pt[], buracos: Pt[][]): Pt[][] {
-  return buracos.flatMap((b) => {
-    if (b.every((q) => dentroDe(q, poly))) return [b];
-    const r = recorte(poly, b); if (r.length < 3 || areaDe(r) < 0.02) return [];
-    const x = r.reduce((v, p) => v + p[0], 0) / r.length, y = r.reduce((v, p) => v + p[1], 0) / r.length;
-    return [r.map((p): Pt => { const d = Math.hypot(p[0] - x, p[1] - y) || 1, k = Math.max(0, 1 - 0.003 / d); return [x + (p[0] - x) * k, y + (p[1] - y) * k]; })];
-  });
-}
 
 /** Janelas na parede de trás da bancada: trechos da largura dela, a partir do meio. O armário de cima não entra neles. */
 function janelasAtras(n: Nivel, m: Movel): Pt[] {
@@ -272,7 +278,7 @@ export function montarCasa(casa: Casa, v: Vista) {
     /* pisos, azulejo e luz */
     for (const { c, f } of amb) {
       const m = new Malha();
-      for (const r of voltas(f.poly, f.furos)) m.prisma(r.poly, y0 - 0.004, y0 + 0.012, { furos: [...r.furos, ...furosEm(r.poly, buracos)] });
+      for (const r of voltas(f.poly, f.furos)) m.prisma(r.poly, y0 - 0.004, y0 + 0.012, { furos: [...r.furos, ...buracos] });
       G.add(comAlcas(marca(deFundo(m.mesh(piso(PISOS[c.piso].tex), false)), c.id), { tudo: [f.c[0], y0 + 0.02, f.c[1]] }));
       if (c.parede !== 'pintura' && !v.estrutura) {
         const z = new Malha();
@@ -280,7 +286,7 @@ export function montarCasa(casa: Casa, v: Vista) {
           const p = n.paredes.find((x) => x.id === l.parede)!;
           if (espDe(p) === 0 || p.tipo === 'vidro' || l.len < 0.02) continue;
           const H = Math.min(n.h, p.h ?? n.h, c.parede === 'meia' ? 1.5 : 9), u = uni(l.a, l.b), nn = new THREE.Vector3(-u[1], 0, u[0]), t = (q: Pt) => (q[0] - l.a[0]) * u[0] + (q[1] - l.a[1]) * u[1];
-          const vaos = n.aberturas.filter((o) => o.parede === p.id && ladosDaAbertura(n, o).includes(c.id)).map((o) => { const q = t(centroAbertura(p, o)); return { a: q - o.w / 2, b: q + o.w / 2, y0: o.peit, y1: o.peit + o.h }; }).filter((o) => o.b > 0 && o.a < l.len).sort((a, b) => a.a - b.a);
+          const vaos = vaosDe(n, p).map((o) => { const q = t(centroAbertura(p, o)); return { a: q - o.w / 2, b: q + o.w / 2, y0: o.peit, y1: o.peit + o.h }; }).filter((o) => o.b > 0 && o.a < l.len).sort((a, b) => a.a - b.a);
           const em = (s: number, y: number) => new THREE.Vector3(l.a[0] + u[0] * s + nn.x * 0.006, y0 + y, l.a[1] + u[1] * s + nn.z * 0.006);
           const ret = (a: number, b: number, c0: number, c1: number) => { if (b - a > 0.005 && c1 - c0 > 0.005) { const uv = (q: THREE.Vector3): [number, number] => [(q.x - l.a[0]) * u[0] + (q.z - l.a[1]) * u[1], q.y - y0]; z.tri(em(a, c0), em(b, c0), em(b, c1), nn, uv); z.tri(em(a, c0), em(b, c1), em(a, c1), nn, uv); } };
           let x = 0;
@@ -301,13 +307,13 @@ export function montarCasa(casa: Casa, v: Vista) {
       const poly = cont.get(p.id);
       if (!poly) continue;
       const y0 = terreo && p.tipo === 'muro' ? 0 : base, H = p.h ?? (p.tipo === 'muro' ? 2 : n.h), u = uni(p.a, p.b), L = compDe(p), m = new Malha();
-      const vaos = n.aberturas.filter((o) => o.parede === p.id).sort((a, b) => a.pos - b.pos);
+      const vaos = vaosDe(n, p).filter((o) => o.pos + o.w / 2 > 1e-3 && o.pos - o.w / 2 < L - 1e-3).sort((a, b) => a.pos - b.pos);
       let x = -9;
       // As faces entre um pedaço e outro ficam dentro da parede: não se desenham (só o batente do vão).
       const em = (q: Pt) => (q[0] - p.a[0]) * u[0] + (q[1] - p.a[1]) * u[1], cortes: number[] = vaos.flatMap((o) => [o.pos - o.w / 2, o.pos + o.w / 2]);
       const pula = (a: Pt, b: Pt) => { const ta = em(a), tb = em(b); return Math.abs(ta - tb) < 1e-6 && cortes.some((c) => Math.abs(c - ta) < 1e-6); };
       for (const o of vaos) {
-        const a = o.pos - o.w / 2, b = o.pos + o.w / 2, alto = Math.min(H, o.peit + o.h), meia = espDe(p) / 2;
+        const a = Math.max(x, o.pos - o.w / 2), b = o.pos + o.w / 2, alto = Math.min(H, o.peit + o.h), meia = espDe(p) / 2; if (b - a < 1e-3) continue;
         m.prisma(fatia(poly, p.a, u, x, a), y0, y0 + H, { pula });
         const c = fatia(poly, p.a, u, a, b);
         if (o.peit > 0.01) m.prisma(c, y0, y0 + Math.min(H, o.peit), { pula });
@@ -324,7 +330,7 @@ export function montarCasa(casa: Casa, v: Vista) {
       if (m.p.length) G.add(comAlcas(marca(m.mesh(naRua.has(p.id) ? cor : recuada(cor)), p.id), L > 0.4 ? { a: [p.a[0], y0 + H, p.a[1]], b: [p.b[0], y0 + H, p.b[1]] } : {}));
       // Sem telhado, o topo da parede fica escuro, como na planta: dá para ler os cômodos de cima.
       if (!v.estrutura && p.tipo !== 'vidro' && p.tipo !== 'muro' && (v.modo === 'so' || (ni === topo ? !v.telhado : v.modo === 'separado'))) { const t = new Malha(); t.prisma(poly, y0 + H, y0 + H + 0.006); const o = t.mesh(liso('#4C525A', 0.9), false); o.userData.semContorno = true; G.add(marca(o, p.id)); }
-      for (const o of vaos) {
+      for (const o of n.aberturas.filter((x) => x.parede === p.id)) {
         const g = abertura3D(o, espDe(p), casa.padrao === 'economico' ? '#D5D8DB' : '#2C2F34'), c = centroAbertura(p, o);
         g.position.set(c[0], y0 + o.peit, c[1]); g.rotation.y = -Math.atan2(u[1], u[0]);
         G.add(marca(g, o.id));
@@ -347,7 +353,7 @@ export function montarCasa(casa: Casa, v: Vista) {
     const T = new THREE.Group();
     T.position.y = v.modo === 'separado' ? 1.3 : 0;
     const mostraLaje = v.modo !== 'so' && (ni < topo || v.telhado) && !(v.estrutura && ni === topo && !v.telhado);
-    if (esp > 0 && mostraLaje) for (const f of an.fora) { const m = new Malha(); m.prisma(f.poly, y0 + n.h, y0 + n.h + esp, { furos: furosEm(f.poly, n.escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni)))) }); T.add(marca(m.mesh(v.estrutura ? mat('laje-x', () => some(new THREE.MeshStandardMaterial({ color: '#7F858C', transparent: true, opacity: 0.4, depthWrite: false }))) : liso('#E9E5DD', 0.9)), `laje:${n.id}`)); }
+    if (esp > 0 && mostraLaje) for (const f of an.fora) { const m = new Malha(); m.prisma(f.poly, y0 + n.h, y0 + n.h + esp, { furos: n.escadas.map((e) => caixaDaEscada(e, alturaDaEscada(casa, ni))) }); T.add(marca(m.mesh(v.estrutura ? mat('laje-x', () => some(new THREE.MeshStandardMaterial({ color: '#7F858C', transparent: true, opacity: 0.4, depthWrite: false }))) : liso('#E9E5DD', 0.9)), `laje:${n.id}`)); }
     if (v.telhado && v.modo !== 'so') { const acima = contornoAcima(casa, ni), sobe = subidas(n, acima); for (const t of n.telhados) { const g = telhado3D(t, n, y0 + n.h + esp, v.estrutura ? fantasma() : fora, acima, sobe); T.add(comAlcas(marca(g, t.id), { tudo: [t.x + t.w / 2, new THREE.Box3().setFromObject(g).max.y, t.y + t.d / 2], ...Object.fromEntries(Object.entries(bordasDoTelhado(t)).map(([k, q]) => [k, [q[0], y0 + n.h + esp, q[1]]])) })); } }
     G.add(T);
     group.add(G);

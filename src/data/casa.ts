@@ -146,6 +146,16 @@ const rumo = (p: { a: Pt; b: Pt }) => uni(p.a, p.b);
 const r2 = (v: number) => Math.round(v * 1000) / 1000;
 const ponto1 = (p: Pt): Pt => [r2(p[0]), r2(p[1])];
 export const espDe = (p: Parede) => PAREDES[p.tipo].esp;
+type Reta = { a: Pt; b: Pt };
+/** Um ponto visto de uma parede: metros ao longo dela e metros para o lado. */
+export const visto = ({ a, b }: Reta) => { const u = uni(a, b); return (p: Pt): Pt => { const x = p[0] - a[0], y = p[1] - a[1]; return [x * u[0] + y * u[1], u[0] * y - u[1] * x]; }; };
+/** Está na mesma linha, com folga de 10 cm? */
+export const naLinha = (r: Reta) => { const ver = visto(r); return (q: Reta) => Math.abs(ver(q.a)[1]) < 0.1 && Math.abs(ver(q.b)[1]) < 0.1; };
+/** Vãos que cortam uma parede, com `pos` medida nela: os dela e os de outra na mesma linha, emendada ou desenhada em cima. */
+export function vaosDe(n: Nivel, p: Parede): Abertura[] {
+  const ver = visto(p), junto = naLinha(p);
+  return n.aberturas.flatMap((o) => { if (o.parede === p.id) return [o]; const q = n.paredes.find((x) => x.id === o.parede); return q && junto(q) ? [{ ...o, pos: ver(centroAbertura(q, o))[0] }] : []; });
+}
 /** Altura de uma parede em pé: a dela, ou até o teto; muro nasce com 2 m. */
 export const alturaDe = (n: Pick<Nivel, 'h'>, p: Pick<Parede, 'h' | 'tipo'>) => p.h ?? (p.tipo === 'muro' ? 2 : n.h);
 const areaSinal = (p: Pt[]) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
@@ -159,13 +169,22 @@ export function dentroDe(p: Pt, poly: Pt[]) {
   }
   return d;
 }
+/** A parte de um contorno que fica de um lado da reta de `a` a `b`: `s` 1 é o lado de dentro de um contorno anti-horário. */
+const doLado = (R: Pt[], a: Pt, b: Pt, s: number): Pt[] => {
+  const lado = (p: Pt) => s * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+  return R.flatMap((p, k) => { const q = R[(k + 1) % R.length], x = lado(p), y = lado(q), t = x / (x - y), m: Pt = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; return x >= 0 ? (y >= 0 ? [q] : [m]) : y >= 0 ? [m, q] : []; });
+};
 /** A parte de um contorno que cai dentro de um polígono convexo: um vão de escada, um retângulo. */
-export function recorte(poly: Pt[], convexo: Pt[]): Pt[] {
-  const s = Math.sign(areaSinal(convexo));
-  return convexo.reduce<Pt[]>((R, a, i) => {
-    const c = convexo[(i + 1) % convexo.length], lado = (p: Pt) => s * ((c[0] - a[0]) * (p[1] - a[1]) - (c[1] - a[1]) * (p[0] - a[0]));
-    return R.flatMap((p, k) => { const q = R[(k + 1) % R.length], x = lado(p), y = lado(q), t = x / (x - y), m: Pt = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; return x >= 0 ? (y >= 0 ? [q] : [m]) : y >= 0 ? [m, q] : []; });
-  }, poly);
+export function recorte(poly: Pt[], convexo: Pt[]): Pt[] { const s = Math.sign(areaSinal(convexo)); return convexo.reduce<Pt[]>((R, a, i) => doLado(R, a, convexo[(i + 1) % convexo.length], s), poly); }
+/** O que sobra de peças convexas quando se tira delas um vão convexo: também peças convexas, sem sobrepor. */
+export function semVao(pecas: Pt[][], vao: Pt[]): Pt[][] {
+  const s = Math.sign(areaSinal(vao));
+  return pecas.flatMap((r) => {
+    if (Math.abs(areaSinal(recorte(r, vao))) < 1e-7) return [r];
+    const fora: Pt[][] = []; let resto = r;
+    vao.forEach((a, i) => { const b = vao[(i + 1) % vao.length], x = doLado(resto, a, b, -s); if (Math.abs(areaSinal(x)) > 1e-7) fora.push(x); resto = doLado(resto, a, b, s); });
+    return fora;
+  });
 }
 /**
  * Contorno que se cruza, em voltas simples. Duas paredes mais juntas do que a espessura delas viram o contorno do cômodo
