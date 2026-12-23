@@ -1,6 +1,7 @@
 // Regra do dono na tela (0.41): cada título com conteúdo embaixo aparece com a marca dele, e a marca dá para enxergar.
 // Percorre a Frota e as telas do app no claro e no escuro, mede o contraste da marca (mínimo 3:1, WCAG) e se o título cabe.
 // Uso: npm run build && npx vite preview --port 4173 & node tests/titulos-tela-0.41.mjs [pasta para fotos] [frota ou app]
+// Com VER=1 ele lista, em cada vista, os títulos que achou e o contraste de cada marca.
 import { createRequire } from 'node:module';
 const { chromium, abrirTela } = createRequire(import.meta.url)('./apoio/ponte-tela.cjs');
 const base = process.env.BASE || 'http://localhost:4173', [pasta, parte] = process.argv.slice(2), erros = [], ok = (c, m) => { if (!c) erros.push(m); };
@@ -13,12 +14,14 @@ const medir = (p, dentro) => p.evaluate(([dentro, PROPRIA]) => {
   const sobre = (a, f) => [0, 1, 2].map((i) => a[i] * a[3] + f[i] * (1 - a[3])), fundo = (el) => { const l = []; for (let e = el; e; e = e.parentElement) l.push(cor(getComputedStyle(e).backgroundColor)); return l.reverse().reduce((f, a) => sobre(a, f), [255, 255, 255]); };
   const luz = (c) => { const [r, g, b] = c.map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, razao = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   const visivel = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(x).visibility !== 'hidden'; }, contra = (tinta, f) => razao(sobre(cor(tinta), f), f), r = [];
+  // o traço fica antes do texto: a caixa que corta o que passa dela (como a da nota) não pode comer o traço
+  const cortado = (t, s) => { const c = t.getBoundingClientRect(), z = c.width / t.offsetWidth, x = c.left + (parseFloat(s.left) + parseFloat(s.marginLeft)) * z; for (let e = t.parentElement; e; e = e.parentElement) if (getComputedStyle(e).overflowX !== 'visible' && x < e.getBoundingClientRect().left + e.clientLeft * z - 0.5) return true; return false; };
   for (const t of document.querySelectorAll(`${dentro} :is(.page-hd h1, h2, h3, h4, dt, legend)`)) {
     if (!visivel(t) || t.closest('.guia')) continue; // a Ajuda ainda está em ANTES
     const caixa = t.closest('.tit, .pg-tit'), par = PROPRIA.find(([onde]) => t.closest(onde)), linha = caixa ?? t, nome = t.textContent.trim().slice(0, 30);
     if (linha.clientWidth && linha.scrollWidth > linha.clientWidth + 1) r.push({ nome, sai: true });
     // texto da IA ou da pessoa: a marca é o traço ao lado
-    if (t.closest('.md')) { const s = getComputedStyle(t, '::before'); r.push(parseFloat(s.width) >= 3 && parseFloat(s.height) >= 8 ? { nome, contraste: contra(s.backgroundColor, fundo(t)) } : { nome, falta: true }); continue; }
+    if (t.closest('.md')) { const s = getComputedStyle(t, '::before'); r.push(parseFloat(s.width) >= 3 && parseFloat(s.height) >= 8 && !cortado(t, s) ? { nome, contraste: contra(s.backgroundColor, fundo(t)) } : { nome, falta: true }); continue; }
     const m = caixa ? caixa.querySelector('.tit-m') : t.matches('.rot') ? t.querySelector('svg') : par && t.closest(par[0]).querySelector(par[1]);
     if (!m || !visivel(m)) { r.push({ nome, falta: true }); continue; }
     const tinta = m.matches('svg, em, span:not(.tit-m)') ? m : m.querySelector('svg, img'); if (!tinta) { r.push({ nome, falta: true }); continue; }
