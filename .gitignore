@@ -25,3 +25,6 @@ dist-ssr
 .env
 release
 __pycache__
+
+# fotos que os testes de tela gravam
+/shots/
