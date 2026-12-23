@@ -229,9 +229,10 @@ Falta testar em uso real:
 
 Mexer na interface com a mão, vendo o código mudar ao lado, e salvar sem a IA no meio.
 
-- [ ] Parte 1, mexer e salvar: clicar num elemento da tela real, esticar, mudar espaço, cor e texto. O trama acha a linha do código, mostra a mudança ao lado e grava só ela.
+- [ ] Parte 1, mexer e salvar: clicar num elemento da tela real, esticar, mudar espaço, cor, degradê, sombra, borda e texto. O trama acha a linha do código, mostra a mudança ao lado e grava só ela.
 - [ ] Parte 2, telas sozinhas: ao importar um projeto, cada tela vira um cartão clicável no workspace.
-- [ ] Parte 3, montar e achar erros: colocar peças, arrastar para mudar a ordem, e consertar texto em cima de texto, texto cortado, pouco contraste e espaço desigual.
+- [ ] Parte 3, peças e IA: cartões, botões e modelos prontos, combinações de cor e sombra, opções da IA ao vivo na tela, os estados (carregando, vazio, erro, pronto) e "Achar erros" (texto em cima de texto, texto cortado, pouco contraste, espaço desigual).
+- [ ] Parte 4, o sistema inteiro: juntar "Mapear sistema" (0.32) e "Tela por tela" dos Ambientes (0.19) no Workspace da Frota, com cada tela ligada ao arquivo que a faz.
 
 ## 0.41 — Frota (sai na 0.41.1)
 
