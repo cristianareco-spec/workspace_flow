@@ -5,6 +5,14 @@ const { texto, WIN, soDela, fs, path, T, g, ok, dorme, falha, parado, projetoNov
 
 const PARTES = {
   // Cursor, Antigravity e Copilot: a mesma tarefa, cada um com o jeito dele de avisar e de receber a resposta
+  /** A mesma pasta com dois nomes: um atalho, um disco de rede, o nome curto do Windows. A tarefa fica no projeto que a pessoa escolheu. */
+  async atalho() {
+    const real = projetoNovo(), atalho = path.join(T, 'atalho da loja'), m = motor(); fs.symlinkSync(real, atalho, 'junction');
+    const t = await m.f.criar({ root: atalho, agente: 'claude', pedido: 'Atalho\nescrever novo.txt oi' }); await m.ate(t.id, parado, 'pelo atalho');
+    ok(m.t(t.id).raiz === atalho && (await m.f.projeto(atalho)).root === atalho, `a tarefa aparece no projeto escolhido, e não num segundo com outro nome: ${m.t(t.id).raiz}`);
+    ok((await m.f.juntar(t.id)).ok && texto(real, 'novo.txt') === 'oi\n', 'e o trabalho entra nele'); m.f.fechar();
+    const d = motor({}, m.DATA); ok(d.t(t.id)?.raiz === atalho, 'depois de fechar e abrir também'); d.f.fechar();
+  },
   async outros() {
     const root = projetoNovo(), m = motor(), NOMES = { cursor: 'Cursor', antigravity: 'Antigravity', copilot: 'GitHub Copilot' };
     const pedido = (q) => `Tela ${q}\nler preco.txt\nescrever ${q}/tela.txt linha 1|linha 2\nescrever ${q}.txt oi\ncomando git status\ncomando npm test\ncomando npm test\ncomando git push\nescrever ../fora-${q}.txt x\nfalhar npm run lint\najudante`;
@@ -316,7 +324,7 @@ const PARTES = {
     await m.f.acertar(gr.id); await m.ate(gr.id, (t) => parado(t) && t.turnos === 2, 'acerto sem resolver');
     await falha(m.f.juntar(gr.id), /duas versões/, 'marcas num arquivo grande'); g(cg, 'add', 'grande.txt'); await falha(m.f.juntar(gr.id), /duas versões/, 'marcas escondidas com git add');
     // a pasta do projeto dentro da cópia virou um atalho para fora
-    ok(path.relative(m.t(sub.id).raiz, fs.realpathSync.native(path.join(root, 'apps/site'))) === '' && path.relative(m.t(sub.id).root, fs.realpathSync.native(root)) === '', 'a tarefa sabe de que pasta saiu ' + m.t(sub.id).raiz);
+    ok(m.t(sub.id).raiz === path.join(root, 'apps', 'site') && path.relative(m.t(sub.id).root, fs.realpathSync.native(root)) === '', 'a tarefa sabe de que pasta saiu ' + m.t(sub.id).raiz);
     const cu = m.copia(sub.id), fora = path.join(T, 'fora-sub'); fs.mkdirSync(fora); await m.f.parar(sub.id); fs.renameSync(path.join(cu, 'apps/site'), path.join(cu, 'apps/antes')); fs.symlinkSync(fora, path.join(cu, 'apps/site'));
     const quantos = m.linhas().length; await falha(m.f.mandar(sub.id, 'Ajuste'), /trocada/, 'agente não reabre fora da cópia'); ok(m.linhas().length === quantos && !fs.readdirSync(fora).length, 'nada abriu nem foi escrito fora');
     // arquivo já preparado no projeto (git add) também tem aviso em português

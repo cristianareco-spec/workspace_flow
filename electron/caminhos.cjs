@@ -229,5 +229,17 @@ function lancar(file, args) {
 }
 /** O mesmo, para o terminal: lá uma lista também teria as aspas trocadas, e um texto só vai como está. */
 const paraTerminal = (file, args) => { const [f, a, o] = lancar(file, args); return [f, o.windowsVerbatimArguments ? a.join(' ') : a]; };
+/**
+ * Encerra um terminal quando o trama vai fechar. No Windows, o "kill" da biblioteca (node-pty) fica na fila até o programa
+ * escrever a primeira letra. Se o trama sai antes, a ordem se perde: o programa continua sozinho, e o trama fica preso em
+ * segundo plano esperando por ele. Preso, ele não abre de novo, porque só um trama roda por vez. Por isso, quem ainda não
+ * escreveu nada é encerrado pelo número dele. (_isReady e _agent são de dentro do node-pty: sem eles, vale só o "kill".)
+ */
+function encerrarTerminal(p) {
+  try { p.kill(); } catch { /* já fechou */ }
+  if (!WIN || p._isReady) return;
+  const pid = p._agent?.innerPid || p.pid;
+  if (pid > 0) try { process.kill(pid); } catch { /* já fechou */ }
+}
 
-module.exports = { lancar, paraTerminal, esquecerFaltas, definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };
+module.exports = { lancar, paraTerminal, encerrarTerminal, esquecerFaltas, definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };

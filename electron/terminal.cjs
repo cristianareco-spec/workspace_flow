@@ -14,7 +14,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { acharPrograma, envComPath } = require('./caminhos.cjs');
+const { acharPrograma, encerrarTerminal, envComPath } = require('./caminhos.cjs');
 const { ipcMain, app } = require('electron');
 
 const WIN = process.platform === 'win32';
@@ -297,7 +297,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     return [...sessions.values()].filter((s) => s.alive && own(PRESETS, s.preset) && (PRESETS[s.preset].bin === bin || naFrente(s) === bin)).length;
   };
 
-  const killAll = () => { for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); if (s.alive) try { s.p.kill(); } catch { /* */ } } };
+  const killAll = () => { for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); if (s.alive) encerrarTerminal(s.p); } };
   app.on('will-quit', killAll); // e não "before-quit": ali a pessoa ainda pode escolher Voltar
   return { abrir, esquecer, fecharEm, usando };
 }

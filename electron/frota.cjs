@@ -77,8 +77,11 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     clearTimeout(gravar); gravar = null;
     try { A.gravar(ARQ, [...tarefas.values()]); } catch { if (!fechando) gravar = setTimeout(salvarJa, 1500); } // o antivírus segura o arquivo por um instante
   };
-  /** O que a tela recebe: nada de caminho da cópia, passe ou comandos liberados. */
-  const publica = ({ copia: _c, prefixo, baseCommit: _b, liberados: _l, pasta: _s, recados: _r, elo: _e, conversou: _v, misturados: _m, nossos: _n, escritos: _w, porLer: _o, passos, ...t }) => ({ ...t, ...(passos ? { passos: passos.map(({ id: _i, ...p }) => p) } : {}), raiz: path.resolve(t.root, prefixo || '.') });
+  /**
+   * O que a tela recebe: nada de caminho da cópia, passe ou comandos liberados. `raiz` é o endereço que a pessoa escolheu: por
+   * um atalho, um disco de rede ou o nome curto do Windows, o Git responde outro, e o projeto apareceria duas vezes.
+   */
+  const publica = ({ copia: _c, prefixo, baseCommit: _b, liberados: _l, pasta: _s, recados: _r, elo: _e, conversou: _v, misturados: _m, nossos: _n, escritos: _w, porLer: _o, passos, ...t }) => ({ ...t, ...(passos ? { passos: passos.map(({ id: _i, ...p }) => p) } : {}), raiz: t.raiz ?? path.resolve(t.root, prefixo || '.') });
   const lista = () => [...tarefas.values()].map(publica);
   const mudou = () => {
     if (!gravar) gravar = setTimeout(salvarJa, 400);
@@ -729,7 +732,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const dentro = path.join(copia, prefixo);
     if (!fs.existsSync(dentro)) { await apagarCopia({ root: topo, copia, ramo }, true); throw new Error('Esta pasta ainda não entrou no histórico do projeto. Grave uma versão dela antes.'); }
     const pasta = fs.existsSync(path.join(dentro, '.trama')) ? `.trama-${id}` : '.trama';
-    const t = { id, root: topo, projeto: p.nome, titulo, pedido: texto, agente, ...(modelo ? { modelo } : {}), ...(esforco ? { esforco } : {}), ramo, base: p.ramo, baseCommit, prefixo, copia, pasta, elo: lerElo(copia), criada: agora(), viva: false, atividade: 'saiu', desde: agora(), turnos: 0, mudou: { arquivos: 0, mais: 0, menos: 0 } };
+    const t = { id, root: topo, raiz: p.root, projeto: p.nome, titulo, pedido: texto, agente, ...(modelo ? { modelo } : {}), ...(esforco ? { esforco } : {}), ramo, base: p.ramo, baseCommit, prefixo, copia, pasta, elo: lerElo(copia), criada: agora(), viva: false, atividade: 'saiu', desde: agora(), turnos: 0, mudou: { arquivos: 0, mais: 0, menos: 0 } };
     tarefas.set(id, t); falar(id, { primeira: true, em: t.criada, de: 'voce', texto });
     return comTrava(id, async () => {
       try { return await lancar(id, { prompt: R.promptInicial(titulo, escrever(t, 'pedido.md', texto)) }); }

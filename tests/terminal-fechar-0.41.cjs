@@ -1,0 +1,36 @@
+// O trama fecha com um programa que acabou de abrir num terminal (0.41). No Windows, o "kill" da biblioteca do terminal fica
+// na fila até o programa escrever a primeira letra. O trama saía sem dar a ordem, e ficava preso esperando o programa acabar:
+// preso, ele não abria de novo. Aqui outro processo faz o papel do trama: abre quatro terminais e sai na mesma hora.
+//   node tests/terminal-fechar-0.41.cjs
+const { spawn } = require('node:child_process'), fs = require('node:fs');
+const { encerrarTerminal } = require('../electron/caminhos.cjs');
+const WIN = process.platform === 'win32', dorme = (ms) => new Promise((r) => { setTimeout(r, ms); });
+
+async function trama(modo) {
+  const abre = () => require('@lydell/node-pty').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { name: 'xterm-256color', cols: 80, rows: 24, cwd: __dirname, env: process.env });
+  const ts = [1, 2, 3, 4].map(abre), pid = (t) => t._agent?.innerPid || t.pid;
+  while (ts.some((t) => !(pid(t) > 0))) await dorme(1);
+  fs.writeSync(1, JSON.stringify({ pids: ts.map(pid), naFila: WIN ? ts.filter((t) => !t._isReady).length : 0 }));
+  for (const t of ts) if (modo === 'kill') t.kill(); else encerrarTerminal(t);
+  process.exit(0);
+}
+async function rodada(modo) {
+  const c = spawn(process.execPath, [__filename, modo], { stdio: ['ignore', 'pipe', 'inherit'] }), de = Date.now(); let texto = '', preso = false;
+  c.stdout.on('data', (d) => { texto += d; });
+  await Promise.race([new Promise((r) => { c.on('exit', r); }), dorme(12_000).then(() => { preso = c.exitCode === null && c.signalCode === null; })]);
+  const ms = Date.now() - de; if (preso) c.kill('SIGKILL');
+  await dorme(800);
+  const { pids, naFila } = JSON.parse(texto), vivos = pids.filter((p) => { try { process.kill(p, 0); return true; } catch { return false; } });
+  for (const p of vivos) try { process.kill(p, 'SIGKILL'); } catch { /* já fechou */ }
+  return { ms, preso, vivos: vivos.length, naFila };
+}
+(async () => {
+  if (process.argv[2]) return trama(process.argv[2]);
+  const erros = [], ok = (c, m) => { if (!c) erros.push(m); };
+  // só para contar: é assim que a biblioteca se comporta sozinha. Se um dia ela mudar, este cuidado pode sair
+  if (WIN) console.log(`só com o "kill": ${JSON.stringify(await rodada('kill'))}`);
+  let naFila = 0;
+  for (let n = 1; n <= 5; n++) { const r = await rodada('encerrar'); naFila += r.naFila; console.log(`vez ${n}: ${JSON.stringify(r)}`); ok(!r.preso, `vez ${n}: o trama não ficou preso`); ok(!r.vivos, `vez ${n}: nenhum programa sobrou (${r.vivos})`); }
+  ok(!WIN || naFila > 0, 'o teste pegou terminais que ainda não tinham escrito nada');
+  console.log(JSON.stringify({ erros }, null, 1)); process.exit(erros.length ? 1 : 0);
+})();

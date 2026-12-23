@@ -12,9 +12,11 @@ on:
       - 'electron/terminal.cjs'
       - 'electron/preparo.cjs'
       - 'electron/main.cjs'
+      - 'electron/projeto.cjs'
       - 'tests/frota-*.cjs'
       - 'tests/frota-app-0.41.mjs'
       - 'tests/fechar-app-0.41.mjs'
+      - 'tests/terminal-fechar-0.41.cjs'
       - 'tests/apoio/**'
       - '.github/workflows/frota-windows.yml'
   workflow_dispatch:
@@ -37,6 +39,8 @@ jobs:
       # Segue até o fim mesmo com falha: assim uma rodada só mostra tudo o que falta.
       - if: ${{ !cancelled() }}
         run: node tests/frota-agentes-dados-0.41.cjs
+      - if: ${{ !cancelled() }}
+        run: node tests/terminal-fechar-0.41.cjs
       - if: ${{ !cancelled() }}
         run: node tests/apoio/motor-todos.cjs
 
