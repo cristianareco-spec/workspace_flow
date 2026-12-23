@@ -231,14 +231,13 @@ function lancar(file, args) {
 const paraTerminal = (file, args) => { const [f, a, o] = lancar(file, args); return [f, o.windowsVerbatimArguments ? a.join(' ') : a]; };
 /**
  * Encerra um terminal quando o trama vai fechar. No Windows, o "kill" da biblioteca (node-pty) fica na fila até o programa
- * escrever a primeira letra. Se o trama sai antes, a ordem se perde: o programa continua sozinho, e o trama fica preso em
- * segundo plano esperando por ele. Preso, ele não abre de novo, porque só um trama roda por vez. Por isso, quem ainda não
- * escreveu nada é encerrado pelo número dele. (_isReady e _agent são de dentro do node-pty: sem eles, vale só o "kill".)
+ * escrever a primeira letra, e o programa só nasce um instante depois de o terminal abrir. Fechando o trama nesse meio-tempo,
+ * o agente continuava rodando sozinho. Aqui quem ainda não nasceu não nasce mais, e quem acabou de nascer é encerrado.
+ * (_isReady e _agent são de dentro do node-pty; sem eles vale só o "kill". Serve só na saída: o aviso de fim não chega.)
  */
 function encerrarTerminal(p) {
-  try { p.kill(); } catch { /* já fechou */ }
-  if (!WIN || p._isReady) return;
-  const pid = p._agent?.innerPid || p.pid;
+  const a = WIN && !p._isReady ? p._agent : null, pid = a?.innerPid;
+  try { if (a?.kill) a.kill(); else p.kill(); } catch { /* já fechou */ }
   if (pid > 0) try { process.kill(pid); } catch { /* já fechou */ }
 }
 

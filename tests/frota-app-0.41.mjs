@@ -37,7 +37,7 @@ try {
   await painel.getByRole('tab', { name: 'Resumo' }).click(); await painel.getByLabel('Pedir ajuste ao agente').fill('escrever extra.txt sim'); await painel.getByRole('button', { name: 'Pedir ajuste' }).click();
   await painel.getByRole('tab', { name: 'Mudanças (3)' }).waitFor();
   // cancelar a confirmação não junta; confirmar junta
-  await app.evaluate(() => { globalThis.__d.resposta = 1; }); await painel.getByRole('button', { name: 'Juntar ao projeto' }).click(); await page.waitForTimeout(700); ok(ler('preco.txt').includes('dois'), 'cancelar não junta');
+  await app.evaluate(() => { globalThis.__d.resposta = 1; }); await painel.getByRole('button', { name: 'Juntar ao projeto' }).click(); while (!(await msgs()).some((m) => /^Juntar “Preço maior/.test(m))) await page.waitForTimeout(100); await page.waitForTimeout(700); ok(ler('preco.txt').includes('dois'), 'cancelar não junta');
   await app.evaluate(() => { globalThis.__d.resposta = 0; }); await painel.getByRole('button', { name: 'Juntar ao projeto' }).click();
   await col('pronto').locator('.fr-cartao', { hasText: 'Preço maior' }).waitFor(); ok(ler('preco.txt') === 'um\nAAA\ntres\n' && fs.existsSync(path.join(proj, 'extra.txt')), 'projeto recebeu a mudança');
   ok((await msgs()).filter((m) => /^Juntar “Preço maior/.test(m)).length === 2, 'confirmação nativa'); await painel.getByRole('button', { name: 'Fechar', exact: true }).click();

@@ -1,5 +1,5 @@
-// Fechar o trama com oito agentes, já trabalhando ou acabando de abrir (0.41): ele sai sozinho e nenhum agente sobra. Só uma
-// cópia do trama roda por vez: um processo preso ao fechar faria o programa "não abrir mais" até reiniciar o computador.
+// Fechar o trama com oito agentes, já trabalhando ou acabando de abrir (0.41): ele sai sozinho e nenhum agente continua
+// rodando sem ninguém ver. (Só um trama roda por vez: se ele ficasse preso ao fechar, também não abriria de novo.)
 // Uso: npm run build && xvfb-run -a node tests/fechar-app-0.41.mjs [quantas vezes]
 import { abrirFrota } from './apoio/app-frota.mjs';
 const vezes = Number(process.argv[2]) || 2, erros = [];
