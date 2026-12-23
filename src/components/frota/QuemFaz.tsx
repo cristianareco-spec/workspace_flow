@@ -25,7 +25,7 @@ export function EscolherAgente({ agente, onEscolher }: { agente?: AgenteFrota; o
           return (
             <label key={a} className={agente === a ? 'on' : ''}>
               <input type="radio" name="agente" checked={agente === a} onChange={() => onEscolher(a)} />
-              <MotorLogo a={a} size={18} /><span><b>{NOME_FROTA[a]}</b><small className={`t-${d.tom}`}>{d.texto}</small></span>
+              <MotorLogo a={a} size={18} mudo /><span><b>{NOME_FROTA[a]}</b><small className={`t-${d.tom}`}>{d.texto}</small></span>
             </label>
           );
         })}
@@ -47,7 +47,7 @@ const OUTRO = '+';
 export function SeletorAgente({ agente, onEscolher, label = 'Quem faz', disabled }: { agente?: AgenteFrota; onEscolher: (a: AgenteFrota) => void; label?: string; disabled?: boolean }) {
   const lista = usePreparo((s) => s.lista), aqui = instalados(lista), busca = procurando(lista), ver = DA_FROTA.filter((a) => a === agente || aqui.includes(a));
   if (!ver.length && !busca) return <button type="button" className="btn sm" disabled={disabled} onClick={prepararAgente}>Preparar um agente</button>;
-  const opcoes: Option<AgenteFrota | typeof OUTRO>[] = ver.map((a) => ({ value: a, label: NOME_FROTA[a], icon: <MotorLogo a={a} size={15} />, hint: lista.find((x) => x.id === a)?.estado === 'entrar' ? 'falta a conta' : undefined }));
+  const opcoes: Option<AgenteFrota | typeof OUTRO>[] = ver.map((a) => ({ value: a, label: NOME_FROTA[a], icon: <MotorLogo a={a} size={15} mudo />, hint: lista.find((x) => x.id === a)?.estado === 'entrar' ? 'falta a conta' : undefined }));
   if (ver.length < DA_FROTA.length) opcoes.push({ value: OUTRO, label: 'Preparar outro agente', icon: <span className="fr-mais-um" aria-hidden>+</span> });
   return <Select className="fr-quem" value={agente} options={opcoes} label={label} minWidth={218} disabled={disabled} placeholder={busca ? 'Procurando…' : 'Quem faz'} onChange={(v) => (v === OUTRO ? prepararAgente() : onEscolher(v))} />;
 }

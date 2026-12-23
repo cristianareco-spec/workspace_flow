@@ -29,6 +29,7 @@ async function vez(prompt) {
     if (v === 'falhar' || v === 'passar') { const d = { tool_name: 'Bash', tool_input: { command: r } }; await sinal('PreToolUse', d); await new Promise((z) => setTimeout(z, 250)); await sinal(v === 'falhar' ? 'PostToolUseFailure' : 'PostToolUse', { ...d, ...(v === 'falhar' ? { error: 'Command exited with non-zero status code 1\n1 teste falhou em Campo' } : {}) }); }
     if (v === 'esperar') await new Promise((z) => setTimeout(z, Number(r)));
     if (v === 'morrer') process.exit(3);
+    if (v === 'cair') { await sinal('StopFailure', { error: 'rate_limit' }); return; } // o limite do plano acabou
     if (v === 'Resolva') for (const f of fs.readFileSync(arq, 'utf8').split('\n').filter((x) => x.startsWith('- ')).map((x) => x.slice(2))) if (!process.env.NAO_RESOLVE) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').split('\n').filter((x) => !/^(<{7}|={7}|>{7})/.test(x)).join('\n'));
   }
   await sinal('Stop', { last_assistant_message: 'Terminei.' });

@@ -63,7 +63,7 @@ export function CartaoTarefa({ t, agora, projeto, ligado, onAbrir }: { t: Tarefa
   const fazer = (fn: (t: TarefaFrota) => Promise<unknown>) => async (e: React.MouseEvent) => { e.stopPropagation(); setIndo(true); await fn(t); setIndo(false); };
   // o limite de um plano acabou: quem tem outra assinatura não precisa esperar
   const outro = useOutroPronto(t.agente, s.id === 'falhou' && !!t.limite && !t.exemplo);
-  const acao = outro ? <button className="btn sm p" disabled={indo} onClick={fazer((x) => passar(x, outro))}><MotorLogo a={outro} size={13} />Continuar com o {NOME_FROTA[outro]}</button> : s.id === 'revisar' ? <button className="btn sm" onClick={onAbrir}>Revisar</button>
+  const acao = outro ? <button className="btn sm p" disabled={indo} onClick={fazer((x) => passar(x, outro))}><MotorLogo a={outro} size={13} mudo />Continuar com o {NOME_FROTA[outro]}</button> : s.id === 'revisar' ? <button className="btn sm" onClick={onAbrir}>Revisar</button>
     : s.id === 'conflito' ? <button className="btn sm p" disabled={indo} onClick={fazer(acertar)}>Pedir para acertar</button>
       : s.id === 'parou' || s.id === 'falhou' || s.id === 'interrompida' ? <button className="btn sm" disabled={indo} onClick={fazer(continuar)}><Icon name="play" size={12} />Continuar</button>
         : s.id === 'conta' ? <button className="btn sm p" onClick={onAbrir}><Icon name="user" size={13} />Entrar na conta</button>

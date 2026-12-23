@@ -126,7 +126,7 @@ const CASOS = {
       })(),
       (async () => {
         const { p, fecha } = await abrir({ onde: '/frota?dentro=t:b', montar: (F) => { F.lista = [F.tarefa('b', { titulo: 'Tela de login', atividade: 'parado', resposta: 'Pronto.', ...F.com(F.arqs(75, 'login/')) })]; } });
-        const cartao = p.locator('.react-flow__node-mudou'), n = await cartao.locator('.dt-arqs button').count(); ok(n === 75 || /mais 15 arquivos/.test(await cartao.innerText()), `75 arquivos mudaram, a lista mostra ${n} e não avisa dos outros`); await fecha();
+        const cartao = p.locator('.react-flow__node-mudou'), n = await cartao.locator('.dt-arqs button').count(); ok(n === 75 || /mais 15 arquivos/.test(await cartao.textContent()), `75 arquivos mudaram, a lista mostra ${n} e não avisa dos outros`); await fecha();
       })(),
     ]);
   },

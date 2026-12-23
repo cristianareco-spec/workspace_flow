@@ -5,11 +5,18 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const req = createRequire(import.meta.url); const { _electron } = req('playwright');
 export const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-export async function abrirFrota(pasta) {
+/** `varios` = o computador também tem o Cursor, o Antigravity e o Copilot; a conta de cada um está em T/conta-<programa>. */
+export async function abrirFrota(pasta, { varios = false } = {}) {
   const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-frota-app-')); const bin = path.join(T, 'bin'), proj = path.join(T, 'loja'), ud = path.join(T, 'dados');
   fs.mkdirSync(bin); fs.mkdirSync(proj);
   for (const p of ['claude', 'codex']) fs.writeFileSync(path.join(bin, p), `#!/bin/sh\ncase "$1" in --version) echo 9.9; exit;; login) exit 0;; auth) echo '{"loggedIn": true}'; exit 0;; esac\nexec "${process.execPath}" "${raiz}/tests/apoio/agente-falso.cjs" "$@"\n`, { mode: 0o755 });
+  // os outros três respondem à pergunta da conta como os de verdade: "status", "models" e, no Copilot, nada
+  const conta = (p, tem) => fs.writeFileSync(path.join(T, 'conta-' + p), tem ? 'sim' : 'nao');
+  if (varios) for (const [p, ordem, sem, com] of [['cursor-agent', 'status', 'Not logged in', 'Logged in as ana@exemplo.test'], ['agy', 'models', 'Please sign in first', 'falso-1'], ['copilot', 'nenhuma', '', '']]) {
+    conta(p, true);
+    fs.writeFileSync(path.join(bin, p), `#!/bin/sh\ncase "$1" in --version) echo '${p === 'cursor-agent' ? '2026.12.15-abc' : p === 'copilot' ? 'GitHub Copilot CLI 1.0.130' : '1.1.9'}'; exit;; ${ordem}) if [ "$(cat "${T}/conta-${p}")" = sim ]; then echo '${com}'; else echo '${sem}'; ${p === 'agy' ? 'exit 1;' : ''} fi; exit;; login) echo sim > "${T}/conta-${p}"; echo entrou; exit;; esac\nexec "${process.execPath}" "${raiz}/tests/apoio/agente-falso.cjs" "$@"\n`, { mode: 0o755 });
+  }
   const g = (...a) => execFileSync('git', ['-c', 'user.name=Ana', '-c', 'user.email=ana@exemplo.com', ...a], { cwd: proj, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   fs.writeFileSync(path.join(proj, 'package.json'), '{"scripts":{"test":"true"}}\n'); fs.writeFileSync(path.join(proj, 'preco.txt'), 'um\ndois\ntres\n');
   g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-qm', 'inicio');
@@ -37,5 +44,5 @@ export async function abrirFrota(pasta) {
     console.log(JSON.stringify({ erros }, null, 1)); process.exit(erros.length ? 1 : 0);
   };
   const falhou = async (e) => { erros.push(String(e.message).split('\n').slice(0, 4).join(' | ')); if (pasta) await page.screenshot({ path: `${pasta}/erro.png` }).catch(() => {}); };
-  return { app, page, proj, ud, g, erros, ok, foto, fechar, falhou };
+  return { app, page, proj, ud, g, erros, ok, foto, fechar, falhou, conta, T };
 }

@@ -56,7 +56,7 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
   useEffect(() => { if (arquivo) setAba('mudancas'); else if (precisaTerminal) setAba('terminal'); }, [precisaTerminal, arquivo]);
   const fazer = async (fn: (t: TarefaFrota) => Promise<unknown>) => { setIndo(true); await fn(t); setIndo(false); };
   const trava = indo || !!t.exemplo;
-  const seguirCom = outro && <button className="btn p" disabled={indo} onClick={() => void fazer((x) => passar(x, outro))}><MotorLogo a={outro} size={15} />Continuar com o {NOME_FROTA[outro]}</button>;
+  const seguirCom = outro && <button className="btn p" disabled={indo} onClick={() => void fazer((x) => passar(x, outro))}><MotorLogo a={outro} size={15} mudo />Continuar com o {NOME_FROTA[outro]}</button>;
   const abas: [Aba, string][] = [['resumo', 'Resumo'], ['mudancas', t.mudou.arquivos ? `Mudanças (${t.mudou.arquivos})` : 'Mudanças'], ...(t.juntada || t.exemplo ? [] : [['terminal', 'Terminal'] as [Aba, string]])];
   const vista = abas.some(([a]) => a === aba) ? aba : 'resumo';
   const trabalhando = t.viva && !s.precisa;
@@ -78,7 +78,7 @@ export function TarefaAberta({ t, agora, arquivo = '', ferramentas, semTitulo }:
         {t.resposta && <section><Titulo tom="agente" marca={<MotorLogo a={t.agente} size={14} />}>O que o agente respondeu</Titulo><div className="fr-resposta">{t.resposta}</div></section>}
         <section><Titulo tom="voce" icone="user">O pedido</Titulo><div className="fr-pedido">{t.pedido}</div></section>
         <dl className="fr-ficha">
-          <div><Rotulo como="dt" icone="terminal">Agente</Rotulo><dd><MotorLogo a={t.agente} size={14} />{NOME_FROTA[t.agente]}</dd>{!!t.jaFez?.length && <dd className="fr-antes" title={`Antes: ${t.jaFez.map((a) => NOME_FROTA[a]).join(', ')}`}><small>Antes</small>{t.jaFez.map((a) => <MotorLogo key={a} a={a} size={13} />)}</dd>}</div>
+          <div><Rotulo como="dt" icone="terminal">Agente</Rotulo><dd><MotorLogo a={t.agente} size={14} mudo />{NOME_FROTA[t.agente]}</dd>{!!t.jaFez?.length && <dd className="fr-antes" title={`Antes: ${t.jaFez.map((a) => NOME_FROTA[a]).join(', ')}`}><small>Antes</small>{t.jaFez.map((a) => <MotorLogo key={a} a={a} size={13} />)}</dd>}</div>
           <div><Rotulo como="dt" icone="folder">Projeto</Rotulo><dd>{t.projeto}</dd></div>
           <div><Rotulo como="dt" icone="git-branch">{t.juntada ? 'Juntada em' : 'Vai para'}</Rotulo><dd>{t.base}</dd></div>
           <div><Rotulo como="dt" icone="clock">Criada</Rotulo><dd>{tempoCurto(agora - t.criada) === 'agora' ? 'agora' : `há ${tempoCurto(agora - t.criada)}`}</dd></div>
