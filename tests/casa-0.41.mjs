@@ -124,6 +124,8 @@ const PARTE = {
     }
     await clica(p, 1, 1); await vai([2, 2]); r = await digita('4m'); t('digitar 4m não troca de ferramenta', r[0].join() === '16 m²' && /f-comodo/.test(r[1]), r); await desfaz();
     await ferr(p, 'Cômodo'); await clica(p, 1, 1); await vai([2, 2]); r = await digita('0x3'); t('medida zerada não vira outra medida', r[0].length === 0, r); await p.keyboard.press('Escape');
+    // Em milímetros, 4000x3000 faria uma casa de 12 milhões de m² (e, com cinco algarismos, a tela parava). O balão avisa na hora, e nem Enter nem clique fecham o cômodo.
+    { await ferr(p, 'Cômodo'); await clica(p, 1, 1); await vai([2, 2]); const T = Date.now(); r = await digita('4000x3000'); const ms = Date.now() - T, bal = await p.locator('.cs-balao').first().innerText(), d1 = await p.locator('.cs-dica').innerText(); await clica(p, 2, 2); await p.waitForTimeout(120); const n1 = (await areas(p)).length; for (let i = 0; i < 9; i++) await p.keyboard.press('Backspace'); r[2] = (await digita('4x3'))[0]; t('medida em milímetros é recusada na hora, e a certa ainda vale', r[0].length === 0 && n1 === 0 && ms < 3000 && /até 40 m/.test(bal) && /metros/.test(d1) && r[2].join() === '12 m²', [r, n1, ms, bal, d1]); await desfaz(); }
     // duas paredes do mesmo tamanho: o valor digitado numa não pode cair na outra
     await quarto(); await clica(p, 3, 1); await comp.fill('6'); await clica(p, 1, 3); await p.waitForTimeout(150); const daOutra = await medida(); await clica(p, 3, 1);
     t('o valor digitado fica na parede em que foi escrito', daOutra === '4' && (await medida()) === '6', [daOutra, await medida()]);

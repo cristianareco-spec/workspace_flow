@@ -45,6 +45,8 @@ type Gesto =
   | (Dono & { /** dedo com ferramenta: age quando sobe */ t: 'toque'; id: string | null });
 /** "4,5x3" → [4.5, 3]. Medida pela metade ("4x") ou zerada não vale. */
 const lerMedidas = (t: string) => { const m = t.replace(/,/g, '.').split('x').map(Number); return m.every((v) => v > 0) ? m : []; };
+/** O maior lado que se digita, o mesmo do painel. Acima disso a medida veio em centímetros ou milímetros. */
+const maiorLado = (f: Ferramenta) => (f === 'comodo' ? 40 : 80);
 
 export const OCUPADO = 'Esse lugar está ocupado. Solte fora da casa ou dentro de um cômodo maior.';
 const TOQUE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -148,23 +150,27 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
     const laje = op.telhado === 'laje', t: Telhado = { id: novoId('t'), x: r2(x), y: r2(y), w: r2(w), d: r2(d), tipo: op.telhado, eixo: w >= d ? 'x' : 'y', incl: laje ? 2 : Math.max(TELHAS[op.telha].min, op.telha === 'ceramica' || op.telha === 'concreto' ? 35 : 10), beiral: laje ? 0 : 0.6, telha: op.telha };
     poe({ ...casa.niveis[ni], telhados: [...casa.niveis[ni].telhados, t] }); onSel(t.id); parar();
   }
+  const lidas = lerMedidas(txt), demais = lidas.some((m) => m > maiorLado(ferr)), medidas = demais ? [] : lidas;
   /** Onde o trecho termina: na medida digitada ou, sem ela, no cursor. */
   function ponta(em = cur): Pt | null {
     if (!ini) return null;
-    const m = lerMedidas(txt), p = em?.p ?? [ini[0] + 1, ini[1]];
+    const m = medidas, p = em?.p ?? [ini[0] + 1, ini[1]];
     if (!m.length) return em?.p ?? null;
     if (ferr === 'comodo' || ferr === 'telhado') { const sx = p[0] < ini[0] ? -1 : 1, sy = p[1] < ini[1] ? -1 : 1; if (ferr === 'comodo') return cantoPara(casa.niveis[ni], ini, [sx, sy], m[0], m[1] ?? m[0], op.parede); return [r2(ini[0] + sx * m[0]), r2(ini[1] + sy * (m[1] ?? m[0]))]; }
     const u = dist(ini, p) > 0.01 ? uni(ini, p) : ([1, 0] as Pt); return [r2(ini[0] + u[0] * m[0]), r2(ini[1] + u[1] * m[0])];
   }
+  const emMetros = () => onDica(`A medida é em metros, até ${maiorLado(ferr)}. Exemplo: ${ferr === 'parede' ? '4,5' : '4x3'}.`);
   function digitado() {
-    const p = ini && lerMedidas(txt).length ? ponta() : null;
+    if (ini && demais) { emMetros(); return; }
+    const p = ini && medidas.length ? ponta() : null;
     if (!ini || !p) { onDica('Não entendi a medida. Exemplo: 4,5 ou 4x3.'); return; }
     fechaTraco(ini, p); setTxt('');
   }
   /** Fecha o trecho no que está desenhado: com a medida digitada, vale ela, e o cursor só diz o lado. */
   function fechaEm(q: Encaixe, arrastou = false) {
     if (!ini) return;
-    const m = lerMedidas(txt).length > 0, p = m ? ponta(q) : q.p; if (!p) return;
+    if (demais) { emMetros(); return; }
+    const m = medidas.length > 0, p = m ? ponta(q) : q.p; if (!p) return;
     fechaTraco(ini, p, m ? undefined : q.tipo, arrastou); if (m) setTxt('');
   }
   // Quanto o que está sendo desenhado vai custar, antes de soltar.
@@ -329,10 +335,10 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   const alca = sc && !rasc && !sombra ? cantoDaAlca(sc.poly) : null;
   const passo = v.k >= 70 ? 0.5 : v.k >= 18 ? 1 : 5, g1 = passo * v.k, R = (TOQUE ? 12 : 6) / v.k, puxa = ferr === 'sel' && !soVer;
   // Com a medida digitada, o desenho já tem o tamanho dela, e não o do cursor.
-  const fim = ini ? ponta() : cur?.p, digita = !!ini && lerMedidas(txt).length > 0, ret = ini && fim && (ferr === 'comodo' || ferr === 'telhado') ? { x: Math.min(ini[0], fim[0]), y: Math.min(ini[1], fim[1]), w: Math.abs(ini[0] - fim[0]), d: Math.abs(ini[1] - fim[1]) } : null;
+  const fim = ini ? ponta() : cur?.p, digita = !!ini && medidas.length > 0, ret = ini && fim && (ferr === 'comodo' || ferr === 'telhado') ? { x: Math.min(ini[0], fim[0]), y: Math.min(ini[1], fim[1]), w: Math.abs(ini[0] - fim[0]), d: Math.abs(ini[1] - fim[1]) } : null;
   // O balão diz a medida por dentro, a mesma do painel e dos cômodos prontos.
   const medido = ret && ferr === 'comodo' ? medidaAoDesenhar(casa.niveis[ni], ini!, fim!, op.parede, feito) ?? ((e) => ({ w: Math.max(0, ret.w - e), d: Math.max(0, ret.d - e), area: Math.max(0, ret.w - e) * Math.max(0, ret.d - e) }))(PAREDES[op.parede].esp) : ret && { ...ret, area: ret.w * ret.d };
-  const balao = ini && fim ? (txt ? txt.replace('x', ' × ') + ' m' : medido ? `${metros(medido.w)} × ${metros(medido.d)} m · ${m2(medido.area)} m²` : `${metros(dist(ini, fim))} m`) + (previa && delta ? ` · ${delta}` : '') : null;
+  const balao = ini && fim ? (demais ? `${txt.replace('x', ' × ')} m · até ${maiorLado(ferr)} m` : txt ? txt.replace('x', ' × ') + ' m' : medido ? `${metros(medido.w)} × ${metros(medido.d)} m · ${m2(medido.area)} m²` : `${metros(dist(ini, fim))} m`) + (previa && delta && !demais ? ` · ${delta}` : '') : null;
   const arrasta = (sombra || cheio || (rasc && delta)) && livre ? [livre[0] * v.k + v.x, livre[1] * v.k + v.y] : null;
   const [bx, by] = fim && !arrasta ? [fim[0] * v.k + v.x, fim[1] * v.k + v.y] : [0, 0];
   const solta = livre && !naPosta(livre) ? livre : null;
