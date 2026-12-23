@@ -5,7 +5,7 @@ import { corEscrita, hex, num, separar } from './valores.ts';
 
 export type Valores = Record<string, string>;
 /** O mesmo seletor escrito de outro jeito: espaços, aspas, comentários e o carimbo que o Vue põe em estilo "scoped". */
-export const normal = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\[data-v-[\da-f]+\]/g, '').replace(/["']/g, '').replace(/\s+/g, ' ').replace(/\s*([,>+~(){}:])\s*/g, '$1').trim().toLowerCase();
+export const normal = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\[data-v-[\da-f]+\]/g, '').replace(/["']/g, '').replace(/\s+/g, ' ').replace(/\s*([,>+~(){}:])\s*/g, '$1').trim().replace(/^&(?=[ >+~])\s*/, '').toLowerCase();
 /** CSS Modules troca o nome da classe na página. O nome do arquivo volta por aqui: _botao_1x2y3_4, Botao_botao__a1B2c ou Botao-module__a1B2c__botao. */
 export const nomeNoArquivo = (seletor: string) => seletor.replace(/\.((?:[\w-]|\\.)+)/g, (t, c: string) => { const m = /^_(.+)_[\w-]{5,8}_\d+$/.exec(c) ?? /-module__[\w-]{4,}__(.+)$/.exec(c) ?? /^[A-Z][\w-]*?_(.+)__[\w-]{4,}$/.exec(c); return m ? `.${m[1]}` : t; });
 
@@ -18,17 +18,23 @@ function caminhoDa(no: SyntaxNode, t: string): string[] {
   }
   return out;
 }
-/** O bloco { … } da regra. Quando ela aparece mais de uma vez, vale a última, como na página. */
+const indices = new WeakMap<Lido, Map<string, SyntaxNode>>(), blocos = new WeakMap<Lido, { lido: Lido; mais: number }[]>();
+/** Todas as regras do arquivo pelo caminho. Quando uma aparece mais de uma vez, vale a última, como na página. */
+function indiceDe(l: Lido): Map<string, SyntaxNode> {
+  const ja = indices.get(l); if (ja) return ja; const m = new Map<string, SyntaxNode>();
+  l.arvore.iterate({ enter: (r) => { if (r.name === 'RuleSet') { const b = r.node.getChild('Block'); if (b) m.set(caminhoDa(r.node, l.texto).join('|'), b); } } });
+  indices.set(l, m); return m;
+}
+/** O bloco { … } da regra. */
 export function acharRegra(l: Lido, caminho: string[]): SyntaxNode | null {
-  const quer = caminho.map(normal).join('|'), modulo = /\.module\.\w+$/.test(l.arquivo) ? caminho.map((x) => normal(nomeNoArquivo(x))).join('|') : quer; let achou: SyntaxNode | null = null;
-  l.arvore.iterate({ enter: (r) => { if (r.name === 'RuleSet') { const c = caminhoDa(r.node, l.texto).join('|'); if (c === quer || c === modulo) achou = r.node.getChild('Block'); } } });
-  return achou;
+  const m = indiceDe(l), certo = m.get(caminho.map(normal).join('|')); if (certo) return certo;
+  return /\.module\.\w+$/.test(l.arquivo) ? m.get(caminho.map((x) => normal(nomeNoArquivo(x))).join('|')) ?? null : null;
 }
 /** Os blocos <style> de um arquivo de página, cada um lido como estilo. `mais`: onde ele começa no arquivo. */
 export function estilosDentro(l: Lido): { lido: Lido; mais: number }[] {
-  const out: { lido: Lido; mais: number }[] = []; if (l.lingua !== 'html') return out;
+  if (l.lingua !== 'html') return []; const ja = blocos.get(l); if (ja) return ja; const out: { lido: Lido; mais: number }[] = [];
   l.arvore.iterate({ enter: (r) => { if (r.name === 'StyleText') { const x = ler(l.texto.slice(r.from, r.to), `${l.arquivo}#${r.from}.css`); if (x) out.push({ lido: x, mais: r.from }); } } });
-  return out;
+  blocos.set(l, out); return out;
 }
 
 /* ---------- as declarações de um bloco ---------- */
@@ -86,7 +92,9 @@ export function mudarBloco(t: string, bloco: SyntaxNode, valores: Valores, vars:
     if (i > f) troca(ds[i], v); else if (f >= 0 && (x === 'background-image' ? /^linear-gradient\([\s\S]*\)$/.test(t.slice(ds[f].vde, ds[f].vate).trim()) : separar(t.slice(ds[f].vde, ds[f].vate), ' ').length === 1 && !/gradient|url\(/.test(t.slice(ds[f].vde, ds[f].vate)))) troca(ds[f], v); else novas.push([x, v]);
   }
   if (novas.length) {
-    const u = ds[ds.length - 1], dentro = t.slice(bloco.from, bloco.to), quebra = dentro.includes('\n'), nl = dentro.includes('\r\n') ? '\r\n' : '\n';
+    // o novo entra depois da última linha da regra, também quando ela é um @apply
+    const ap = bloco.getChildren('AtRule').concat(bloco.getChildren('ApplyStatement')).filter((x) => !x.getChild('Block')).pop(), ud = ds[ds.length - 1], depoisDoAp = ap && (!ud || ap.from > ud.de), dentro = t.slice(bloco.from, bloco.to), quebra = dentro.includes('\n'), nl = dentro.includes('\r\n') ? '\r\n' : '\n';
+    const u = depoisDoAp ? { de: ap.from, fim: ap.to, ponto: t[ap.to - 1] === ';' } : ud;
     const recuo = u ? /[ \t]*$/.exec(t.slice(t.lastIndexOf('\n', u.de - 1) + 1, u.de))![0] : `${/^[ \t]*/.exec(t.slice(t.lastIndexOf('\n', bloco.from - 1) + 1))![0]}  `, linha = quebra && (!u || t.slice(t.lastIndexOf('\n', u.de - 1) + 1, u.de).trim() === '');
     const l = novas.map(([n, v]) => `${linha ? nl + recuo : ' '}${n}: ${v};`).join('');
     if (u) { const at = u.fim; out.push({ de: at, ate: at, novo: `${u.ponto ? '' : ';'}${l}` }); } else out.push({ de: bloco.from + 1, ate: bloco.from + 1, novo: linha ? l : `${l} ` });

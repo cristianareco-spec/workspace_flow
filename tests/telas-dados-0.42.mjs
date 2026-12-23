@@ -7,6 +7,8 @@ import { aplicar, atributo, classesEm, classesSoltas, conferir, elementoEm, ler,
 import { hex, lerDegrade, lerSombra, mesmoValor, sombraCss } from '../src/data/telas/valores.ts';
 import { GRUPOS, lerClasse, temaPadrao, trocasPara } from '../src/data/telas/tailwind.ts';
 import { acharRegra, mudarBloco } from '../src/data/telas/css.ts';
+import { linhasDe } from '../src/data/telas/linhas.ts';
+import { configDo, variaveisDo } from '../src/data/telas/tema.ts';
 import { lugarDe, planejar, resultado, somar } from '../src/data/telas/planejar.ts';
 
 const erros = []; let n = 0;
@@ -185,6 +187,18 @@ const CSS = `@import "tailwindcss";\n:root { --laranja: #e8590c; }\n.btn { paddi
   eq(m(['.a'], { gap: '1px', 'row-gap': '4px', 'column-gap': '4px' }, '.a {\r\n\tcolor: red\r\n}\r\n'), '.a {\r\n\tcolor: red;\r\n\tgap: 4px;\r\n\tgap: 1px;\r\n}\r\n', 'css: põe o ponto e vírgula que faltava');
 }
 
+{
+  const m = (t, cam, val) => { const l = ler(t, 'src/a.css'), b = acharRegra(l, cam); return b && resultado(t, 'src/a.css', mudarBloco(t, b, val)); };
+  eq(m('.btn {\n  @apply px-4 flex;\n}\n', ['.btn'], { color: '#000000' }), '.btn {\n  @apply px-4 flex;\n  color: #000000;\n}\n', 'css: o que entra vem depois do @apply'); eq(m('.a { color: red; &:hover { color: blue } .b { margin: 0 } }', ['.a', '& .b'], { 'margin-top': '4px' }), '.a { color: red; &:hover { color: blue } .b { margin: 4px 0 0 } }', 'css: regra dentro de regra');
+  // o código ao lado
+  const v = (t, e) => linhasDe(t, e).map((x) => `${x.n}${{ igual: ' ', sai: '-', entra: '+' }[x.jeito]}${x.texto}${x.marcas.length ? ` {${x.marcas.map((y) => x.texto.slice(y.de, y.ate)).join('|')}}` : ''}`), T = 'um\ndois px-4 b\ntres\n';
+  eq(v(T, [{ de: 8, ate: 12, novo: 'px-6' }]), ['1 um', '2-dois px-4 b {px-4}', '2+dois px-6 b {px-6}', '3 tres', '4 '], 'código: a linha que sai e a que entra'); eq(v(T, [{ de: 14, ate: 14, novo: '\n  novo;' }]), ['1 um', '2 dois px-4 b', '3+  novo; {  novo;}', '4 tres', '5 '], 'código: linha nova não repete a de cima');
+  eq(v('a\r\nb c\r\n', [{ de: 3, ate: 4, novo: 'B' }, { de: 5, ate: 6, novo: '' }]), ['1 a', '2-b c {b|c}', '2+B  {B}', '3 '], 'código: duas trocas na mesma linha, no Windows'); eq(v(T, []).length, 4, 'código: sem troca, só o arquivo');
+  // o tema do projeto
+  eq(variaveisDo('@import "tailwindcss";\n@theme inline { --color-primary: var(--primary); --spacing: 0.3rem }\n:root { --primary: oklch(0.2 0 0); }', true), { '--color-primary': 'var(--primary)', '--spacing': '0.3rem' }, 'tema do Tailwind 4');
+  const c = configDo(`module.exports = { prefix: '', theme: { spacing: spacing(), extend: { colors: { marca: '#e8590c', cinza: { DEFAULT: "#eee", 500: '#999' } }, borderRadius: { lg: 'var(--radius)' } } }, plugins: [require('x')] }`, 'tailwind.config.js'); eq([c.prefixo, c.theme.extend, 'spacing' in c.theme, c.theme.spacing], [false, { colors: { marca: '#e8590c', cinza: { 500: '#999', DEFAULT: '#eee' } }, borderRadius: { lg: 'var(--radius)' } }, true, undefined], 'configuração do Tailwind 3');
+}
+
 /* ---------- 6. o plano inteiro ---------- */
 /** Um elemento como a página contaria: as classes dele e quem manda, pelo Tailwind de bolso. */
 const pagina = (classes, mais = {}) => { const p = pinta(classes, 4), l = classes.split(' ').filter(Boolean); return { classes: l, ativas: l, css: {}, regras: [], ...mais, manda: { ...Object.fromEntries(Object.entries(p.quem).map(([k, t]) => [k, { classe: t, arquivo: 'src/index.css', caminho: [`.${t}`], seletor: `.${t}` }])), ...mais.manda } }; };
@@ -210,8 +224,8 @@ const est = (valores) => ({ tipo: 'estilo', valores }), txt = (de, para) => ({ t
   r = muda('const a = <i className={x ? "px-6 a" : "px-6 b"} />', app, 'i', pagina('px-6 b'), est(lado('padding', null, 8, null, 8))); eq(r.um, 'const a = <i className={x ? "px-6 a" : "px-2 b"} />', 'mas acha o ramo que está na tela');
   r = muda('const a = <i className={estilos(x)} />', app, 'i', pagina('px-6'), est(lado('padding', null, 8, null, 8))); eq([r.trocas.length, r.nao[0]?.motivo], [0, 'A classe deste elemento é montada enquanto o projeto roda.'], 'classe montada com o projeto rodando vai para a IA');
   r = muda('const a = <i {...p} />', app, 'i', pagina(''), est({ opacity: '0.5' })); eq(r.trocas.length, 0, 'com {...props} e sem classe à vista, não escreve');
-  r = muda(APP, app, 'section', pagina('cartao', { manda: { 'padding-left': { classe: 'cartao', arquivo: 'src/index.css', caminho: ['.cartao'], seletor: '.cartao' } } }), est(lado('padding', null, null, null, 30))); eq([Object.keys(r.out), r.out['src/index.css']], [['src/index.css'], CSS.replace('padding: 12px', 'padding: 12px 12px 12px 30px')], 'regra escrita no arquivo de estilos muda lá'); eq(r.previas[0].pega, { jeito: 'regra', seletor: '.cartao' }, 'e a prévia pega todos os da regra');
-  r = muda(APP, app, 'section', pagina('cartao', { regras: [{ arquivo: 'src/index.css', caminho: ['.cartao'], seletor: '.cartao' }] }), est({ opacity: '0.5' }), { p: { ...proj, tema: null } }); ok(/background: #fff;\n {2}opacity: 0\.5;/.test(r.out['src/index.css']), 'sem Tailwind, a regra que já é do elemento recebe o que falta');
+  r = muda(APP, app, 'section', pagina('cartao', { manda: { 'padding-left': { classe: 'cartao', arquivo: 'src/index.css', folha: '/p/i.css', caminho: ['.cartao'], seletor: '.cartao' } } }), est(lado('padding', null, null, null, 30))); eq([Object.keys(r.out), r.out['src/index.css']], [['src/index.css'], CSS.replace('padding: 12px', 'padding: 12px 12px 12px 30px')], 'regra escrita no arquivo de estilos muda lá'); eq(r.previas[0].pega, { jeito: 'regra', regra: { folha: '/p/i.css', caminho: ['.cartao'], seletor: '.cartao', arquivo: 'src/index.css' } }, 'e a prévia pega todos os da regra');
+  r = muda(APP, app, 'section', pagina('cartao', { regras: [{ arquivo: 'src/index.css', folha: '/p/i.css', caminho: ['.cartao'], seletor: '.cartao' }] }), est({ opacity: '0.5' }), { p: { ...proj, tema: null } }); ok(/background: #fff;\n {2}opacity: 0\.5;/.test(r.out['src/index.css']), 'sem Tailwind, a regra que já é do elemento recebe o que falta');
   // textos
   eq(muda(APP, app, 'h1', pagina(''), txt('Loja da obra', 'Loja {da} obra & <cia> &amp;')).um, APP.replace('>Loja da obra<', ">Loja {'{'}da{'}'} obra & &lt;cia&gt; &amp;amp;<"), 'texto com sinais do JSX');
   eq(muda(APP, app, 'p', pagina(''), txt('Entrega em dois dias & meio', 'Amanhã')).um, APP.replace('Entrega em dois\n        dias &amp; meio', 'Amanhã'), 'texto em várias linhas mantém o recuo'); eq(muda(APP, app, 'em', pagina(''), txt('Oi', "D'água \\ x")).um, APP.replace("'Oi'", "'D\\'água \\\\ x'"), 'texto entre aspas no código');
@@ -221,9 +235,11 @@ const est = (valores) => ({ tipo: 'estilo', valores }), txt = (de, para) => ({ t
   const H = '<!doctype html>\r\n<body>\r\n<h1 class="titulo">Oi &amp; tchau</h1>\r\n<p style="padding:0 24px">a</p>\r\n</body>', nu = { tema: null, estilos: {}, vars: [] };
   eq(muda(H, 'index.html', 'h1', pagina(''), txt('Oi & tchau', 'A < B'), { p: nu }).um, H.replace('Oi &amp; tchau', 'A &lt; B'), 'html: texto'); eq(muda(H, 'index.html', 'p', pagina('', { manda: { 'padding-left': { linha: true } } }), est({ ...lado('padding', null, null, null, 8), color: '#000000' }), { p: nu }).um, H.replace('padding:0 24px', 'padding:0 24px 0 8px; color: #000000'), 'html: estilo no elemento'); eq(muda(H, 'index.html', 'h1', pagina(''), est({ color: '#ff0000' }), { p: nu }).um, H.replace('<h1 class', '<h1 style="color: #ff0000" class'), 'html: estilo novo');
   eq(muda('\ufeff<style>\n.a { color: red; }\n</style>\n<b class="a">x</b>', 'index.html', 'b', pagina('a', { manda: { color: { classe: 'a', arquivo: '', caminho: ['.a'], seletor: '.a' } } }), est({ color: '#000000' }), { p: nu }).um, '\ufeff<style>\n.a { color: #000000; }\n</style>\n<b class="a">x</b>', 'html: regra no <style> da página, com BOM');
+  // nada estranho entra no código, venha da página ou da IA
+  for (const [p, v] of [['color', 'red}} onClick={x'], ['width', '10px" onload="x'], ['box-shadow', '0 0 1px red; }'], ['background-image', 'url(https://x)'], ['font-weight', '650'], ['position', 'fixed'], ['padding-left', 'auto'], ['opacity', '2']]) eq(muda(APP, app, 'p', pagina(''), est({ [p]: v })).trocas.length, 0, `recusa ${p}: ${v}`);
   // vários gestos no mesmo elemento viram uma troca só; dois elementos com a mesma regra não brigam
   const em = lugarDe({ lido: lb, el: lb.elementos[0] }); eq(somar([{ em, ...est({ width: '1px' }) }, { em, ...est({ width: '2px', height: '3px' }) }, { em, ...txt('a', 'b') }, { em, ...txt('b', 'c') }]), [{ em, ...est({ width: '2px', height: '3px' }) }, { em, ...txt('a', 'c') }], 'soma os gestos'); eq(somar([{ em, ...txt('a', 'b') }, { em, ...txt('b', 'a') }]), [], 'texto que voltou ao que era não muda nada');
-  const T = 'const A = () => <><i className="cartao" /><b className="cartao" /></>', l = ler(T, app), alvo = (i) => ({ lido: l, el: l.elementos[i], donos: [], pagina: pagina('cartao', { manda: Object.fromEntries(['padding-left', 'padding-right'].map((p) => [p, { classe: 'cartao', arquivo: 'src/index.css', caminho: ['.cartao'], seletor: '.cartao' }])) }) }), a = [alvo(0), alvo(1)];
+  const T = 'const A = () => <><i className="cartao" /><b className="cartao" /></>', l = ler(T, app), alvo = (i) => ({ lido: l, el: l.elementos[i], donos: [], pagina: pagina('cartao', { manda: Object.fromEntries(['padding-left', 'padding-right'].map((p) => [p, { classe: 'cartao', arquivo: 'src/index.css', folha: '/p/i.css', caminho: ['.cartao'], seletor: '.cartao' }])) }) }), a = [alvo(0), alvo(1)];
   const d = planejar([{ em: lugarDe(a[0]), ...est({ 'padding-left': '1px' }) }, { em: lugarDe(a[1]), ...est({ 'padding-left': '2px', 'padding-right': '3px' }) }], (x) => a.find((y) => lugarDe(y).coluna === x.coluna), proj); eq(resultado(CSS, 'src/index.css', d.trocas[0].edicoes), CSS.replace('padding: 12px', 'padding: 12px 3px 12px 2px'), 'dois elementos na mesma regra: uma troca só');
 }
 

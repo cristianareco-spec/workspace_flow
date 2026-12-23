@@ -51,7 +51,7 @@ export function mapaDo(modulo: string): { json?: Mapa; url?: string } | null {
 }
 
 /** Código que não é do projeto: o próprio React, as bibliotecas e o que o servidor de desenvolvimento injeta. */
-const DE_FORA = /node_modules|\/@(?:react-refresh|vite\/|id\/)|\/\.vite\/|react[-_]stack[-_]|webpack-internal:\/\/\/[^?]*\/next\/dist\/|\/next\/dist\/|^(?:node|chrome-extension|devtools):|<anonymous>/;
+export const DE_FORA = /node_modules|\/@(?:react-refresh|vite\/|id\/)|\/\.vite\/|react[-_]stack[-_]|webpack-internal:\/\/\/[^?]*\/next\/dist\/|\/next\/dist\/|^(?:node|chrome-extension|devtools):|<anonymous>/;
 /** As linhas da pilha que podem ser do projeto, na ordem. */
 export function quadrosDa(pilha: string): Quadro[] {
   const out: Quadro[] = [];
