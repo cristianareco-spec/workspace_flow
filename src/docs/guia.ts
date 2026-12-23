@@ -1145,7 +1145,7 @@ export const GUIA: Topic[] = [
     what: 'Uma tela só para ligar o que você já usa: CRM, anúncios, tarefas, conversas e IA. Antes de conectar, o trama mostra o que vai poder fazer e o que nunca faz.',
     img: '/guia/integracoes.png', imgAlt: 'Tela Conecte suas ferramentas com a parede de ícones à esquerda e a lista de ferramentas com o botão Conectar',
     steps: [
-      'Ela abre sozinha na primeira vez que você entra no app. Depois, clique em Integrações na barra lateral.',
+      'Nas boas-vindas, ela é o passo Conectar ferramentas. Depois, clique em Integrações na barra lateral.',
       'Clique numa ferramenta. Leia "O trama vai poder" e "O trama nunca vai".',
       'Cole a chave (o link Onde pegar a chave abre a página certa) e clique em Permitir e conectar.',
       'Google, Microsoft e Figma abrem a página oficial de login. WhatsApp, Slack e Discord abrem em Conversas.',
@@ -1614,11 +1614,12 @@ export const GUIA: Topic[] = [
       'O trama nunca vê nem guarda a sua senha. Só a sessão do serviço fica neste computador.',
       'Sites só usam microfone, câmera ou localização se você permitir na hora.',
       'Contas de empresa podem ter regras do administrador que bloqueiam apps de fora.',
+      'O Google pode recusar a entrada por aqui. O trama avisa e mostra o botão que abre no navegador do computador.',
     ],
   },
   {
     id: 'navegador-padrao', title: 'Navegador confiável e padrão', icon: 'globe', version: '0.12.1',
-    what: 'O navegador do trama se apresenta como um navegador comum: o login do Google, do Microsoft 365 e de outros serviços abre normalmente, e você pode deixar o trama como navegador padrão do Windows.',
+    what: 'O trama tem o próprio navegador, e você pode deixá-lo como navegador padrão do Windows. A maioria dos serviços aceita entrar por ele. Se um serviço recusar, o trama avisa e abre a página no navegador do computador.',
     img: '/guia/navegador.png', imgAlt: 'Ajustes, Contas conectadas, com o cartão Navegador do trama como padrão',
     steps: [
       'Vá em Ajustes → Contas conectadas e clique em Tornar padrão.',
@@ -1629,7 +1630,7 @@ export const GUIA: Topic[] = [
       'Janelas de login ("Entrar com Google", "Entrar com Microsoft") abrem numa janela própria, como em qualquer navegador, e fecham sozinhas no fim.',
       'O Windows não deixa nenhum programa se tornar padrão sozinho: o último clique é sempre seu.',
       'O trama continua sem ver nem guardar senhas. Só a sessão fica neste computador.',
-      'Se o Google ainda recusar, use Conectar em Contas conectadas e tente de novo depois de atualizar o trama.',
+      'O Google pode não aceitar a entrada por aqui. Quando isso acontece, aparece uma faixa com o botão Abrir no navegador do computador. Arquivo do Google com link aberto continua aparecendo no quadro, sem entrar em conta nenhuma.',
     ],
   },
   {

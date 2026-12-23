@@ -379,7 +379,7 @@ Na vista 3D da planta (Shift+3), o modo **Realista** monta a casa a partir dos c
 
 ## Interface nova, CRM e dia a dia (0.18)
 
-- **Integrações**: tela "Conecte suas ferramentas" no primeiro acesso do app e na barra lateral. Cada conexão mostra o que o Trama pode e o que nunca faz (`src/screens/Integrar.tsx`).
+- **Integrações**: tela "Conecte suas ferramentas" na barra lateral e, desde a 0.41, como um passo das boas-vindas. Cada conexão mostra o que o Trama pode e o que nunca faz (`src/screens/Integrar.tsx`).
 - **CRM de vendas**: card `crm` lê HubSpot, Pipedrive (só leitura, chave no cofre) ou base do Notion; indicadores, soma por etapa e avisos de negócio novo ou que mudou de etapa.
 - **Dia a dia**: cards Resumo do dia, Linha do tempo, Hábito e Calendário do mês (menu + › Dia a dia).
 - **Modelos** em Vendas e criação: CRM de vendas, Direção de arte e criação, Meu dia.
