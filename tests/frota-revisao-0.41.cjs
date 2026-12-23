@@ -133,7 +133,7 @@ rodar({
   async passe() {
     const root = projetoNovo(), m = motor(), t = await m.f.criar({ root, agente: 'claude', pedido: 'Um\nler preco.txt' }); await m.ate(t.id, parado, 'parado'); const velho = m.ambientes.at(-1);
     const r = await avisa(velho, { hook_event_name: 'Stop', last_assistant_message: 'fingido', cwd: root }, { partes: async () => { await m.f.passar(t.id, 'codex', 'Continue\nesperar 60000'); await m.ate(t.id, (x) => x.agente === 'codex' && x.atividade === 'trabalhando', 'codex'); } });
-    igual(r.status, 403, 'o passe do agente que saiu não vale mais'); ok(m.t(t.id).atividade === 'trabalhando' && !m.f.conversa(t.id).some((f) => f.texto === 'fingido'), 'e nada muda'); m.f.fechar();
+    igual(r.status, 403, 'o passe do agente que saiu não vale mais'); /* a recusa pode chegar antes de o pedido acabar de ser enviado, com o agente novo ainda abrindo */ await m.ate(t.id, (x) => x.atividade === 'trabalhando', 'o agente novo começou'); ok(m.t(t.id).atividade === 'trabalhando' && !m.f.conversa(t.id).some((f) => f.texto === 'fingido'), 'e nada muda'); m.f.fechar();
   },
 
   /** 11. O mensageiro era reescrito com outros agentes usando. */

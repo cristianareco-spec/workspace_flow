@@ -37,8 +37,9 @@ await foto('passeio-leu');
 const alvo = await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y + 3); return [!!e?.closest('.ps-corpo'), e?.closest('.react-flow__node')?.dataset.id]; }, c.pes);
 ok(!alvo[0] && alvo[1] === c.no, 'o clique passa por ele e chega ao elemento');
 ok(await ate(p, (c) => c?.fase === 'sentado', 'nz'), 'segue o passeio');
-await p.mouse.move(...await corpo(p).then((x) => [x.pes[0] + 6, x.pes[1] - 20]));
-ok(await ate(p, (c) => c?.licenca && c.op < 0.35, 'nz', 2500) || (await corpo(p)).fase === 'rolando', 'com o ponteiro perto, dá licença: fica quase transparente');
+// Ele pode andar entre a medida e o toque: mira de novo no lugar em que ele está agora.
+let deu = false; for (let i = 0; i < 12 && !deu; i++) { const x = await corpo(p); await p.mouse.move(x.pes[0] + 6, x.pes[1] - 20); deu = await ate(p, (c) => c?.licenca && c.op < 0.35, 'nz', 400); }
+ok(deu, 'com o ponteiro perto, dá licença: fica quase transparente');
 await p.mouse.move(1500, 880);
 sempre(ok, await colher(p), 'lendo');
 

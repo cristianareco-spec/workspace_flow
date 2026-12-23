@@ -35,6 +35,9 @@ ok(deitado.join('|') === 'Zé,true|Pingo,true|Lupa,true', 'a turma já vem chama
 await p.getByRole('button', { name: 'Montar o plano' }).click();
 ok((await p.evaluate(() => window.S.getState().trabalhos.length)) === 0 && (await p.evaluate(() => document.activeElement?.tagName)) === 'TEXTAREA', 'sem pedido não começa: leva ao campo');
 await p.locator('.te-pergunta textarea').fill('O lançamento da loja no quadro, com textos e canais.');
+// O anel de foco da marca vale para este campo: precisa de margem por dentro, com o texto na linha do título.
+const campo = await p.locator('.te-pergunta textarea').evaluate((e) => { const s = getComputedStyle(e), k = e.getBoundingClientRect().width / e.offsetWidth, x = e.getBoundingClientRect().left / k + parseFloat(s.paddingLeft), t = document.querySelector('.te-pergunta label').getBoundingClientRect().left / k; return { anel: s.boxShadow !== 'none', margem: Math.min(parseFloat(s.paddingLeft), parseFloat(s.paddingTop)), torto: Math.round(Math.abs(x - t)) }; });
+ok(campo.anel && campo.margem >= 4 && campo.torto <= 1, `o anel de foco não encosta no texto do pedido: ${JSON.stringify(campo)}`);
 await foto('tela-1-chamar');
 // A frase dura o que a IA demora. Sem placa de vídeo, as primeiras pelúcias prendem a página por segundos: olha desde antes do clique.
 const montando = frase('está montando o plano');

@@ -439,7 +439,7 @@ quandoDesligar((e) => {
   if (e) console.warn('Pelúcia 3D desligada, usando o desenho simples:', e);
   if (raf) cancelAnimationFrame(raf); raf = 0;
   for (const v of vistas) { try { v.p?.dispose(); } catch { /* a placa já caiu */ } }
-  vistas.clear();
+  vistas.clear(); guardadas.clear(); pontos = 0;
   for (const f of [...desligados]) { try { f(); } catch { /* um avatar não derruba os outros */ } }
 });
 /** Ligou ou desligou "reduzir movimento": todos voltam para a pose parada, e só depois seguem (ou não) se mexendo. */
@@ -458,11 +458,26 @@ function medirPrimeiro(ms: number) {
   if (!aquecido) { aquecido = true; return; } // o primeiro de todos também prepara a placa: não serve de medida
   medidos++; menor = Math.min(menor, ms); if (medidos >= 2 && menor > 120) cansado = true;
 }
+/**
+ * Parado, o mesmo bicho na mesma expressão é sempre a mesma imagem: fica guardada. Sem placa de vídeo cada desenho passa
+ * de 100 ms, e um novelo andando pelo quadro troca de expressão a toda hora. O teto é em pontos (2 milhões: uns 8 MB).
+ */
+const TETO = 2e6, guardadas = new Map<string, HTMLCanvasElement>();
+let pontos = 0;
+function guardar(k: string, v: Vista) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), n = v.px * v.px;
+  if (!g || n > TETO / 4) return;
+  c.width = c.height = v.px; g.drawImage(v.cv, 0, 0); guardadas.set(k, c); pontos += n;
+  for (const [velha, x] of guardadas) { if (pontos <= TETO) break; guardadas.delete(velha); pontos -= x.width * x.width; }
+}
 /** Primeiro quadro, na pose parada. A miniatura fica nele e já devolve o que usou. */
 function primeiro(v: Vista) {
+  const k = v.mov === 'parado' || imoveis() ? JSON.stringify([v.a, v.tam, v.px, v.humor, qual]) : '', ja = guardadas.get(k);
+  if (ja) { guardadas.delete(k); guardadas.set(k, ja); v.g.clearRect(0, 0, v.px, v.px); v.g.drawImage(ja, 0, 0); v.feito = true; return; } // volta para o fim da fila: a mais antiga sai primeiro
   const p = v.p ??= new Pelucia(v.a, abrirPalco()!.env, v.tam);
   p.humor = v.humor; p.qualidade(qual); p.pousa(); const ini = performance.now(); desenharQuadros([quadroDe(v)]); v.feito = true; if (v.mov !== 'parado') medirPrimeiro(performance.now() - ini);
   if (v.mov === 'parado') { p.dispose(); v.p = null; }
+  if (k) guardar(k, v);
 }
 function quadro(agora: number) {
   raf = 0;
