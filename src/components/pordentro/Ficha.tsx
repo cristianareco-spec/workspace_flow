@@ -1,0 +1,141 @@
+/**
+ * A ficha de "Por dentro" (0.43): em palavras, o que o mapa mostra em linhas. Toda frase leva ao arquivo e à linha que a prova.
+ * Sem nada escolhido, a conclusão primeiro: do que o sistema é feito, o que está no centro e o que vale conferir.
+ */
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Icon } from '../ui';
+import { TIPO, VERBO, CABEM_CENAS, cenas, chaveDoFio, coluna, comeco, conferir, deCodigo, dizGatilho, lista, quemUsa, resumo, rotulo, verboDoTraco, type Aviso, type Fio, type Foco, type Indice, type Lugar, type Parada, type Peca, type Prova, type TipoFio, type Traco, type Uso } from '../../data/porDentro';
+
+export type Fazer = { abrir: (arquivo: string, linha?: number) => void; focar: (f: Foco | undefined) => void; percorrer: (id: string, cena?: string) => void; copiar: (id: string) => void; apontar: (id?: string) => void };
+const curto = (a: string) => a.split('/').pop() ?? a;
+/** Endereço comprido quebra na barra, e não no meio da palavra. */
+export const Quebra = ({ t }: { t: string }) => <>{t.split(/(?<=[/:._-])(?=[^/:._-])/).map((x, i) => <Fragment key={i}>{i > 0 && <wbr />}{x}</Fragment>)}</>;
+export function LugarBtn({ l, abrir }: { l: Lugar; abrir: Fazer['abrir'] }) {
+  return <button type="button" className="pd-lugar" title={`Abrir ${l.arquivo}:${l.linha}`} onClick={(e) => { e.stopPropagation(); abrir(l.arquivo, l.linha); }}>{curto(l.arquivo)}:{l.linha}</button>;
+}
+/** O trecho do código que prova a ligação. Quando ela passa por outros arquivos, o caminho aparece inteiro. */
+export function ProvaDe({ p, abrir }: { p: Prova; abrir: Fazer['abrir'] }) {
+  const via = (p.via ?? []).filter((v) => v.arquivo !== p.arquivo || v.linha !== p.linha);
+  return (
+    <div className="pd-prova">
+      {via.length > 0 && <div className="pd-via">{via.map((v, i) => <span key={i}><LugarBtn l={v} abrir={abrir} /><i>→</i></span>)}<LugarBtn l={p} abrir={abrir} /></div>}
+      <code>{p.trecho || 'Sem trecho para mostrar.'}</code>
+    </div>
+  );
+}
+export const chaveDoPasso = (f: Fio, cena?: string) => `${cena ?? ''}|${chaveDoFio(f)}`;
+const TOM: Record<TipoFio, string> = { chama: 'chama', le: 'le', grava: 'grava', usa: 'usa', avisa: 'usa', abre: 'chama', aponta: 'chama' };
+const DIZ: Record<TipoFio, string> = { ...VERBO, grava: 'grava' };
+
+/** Uma ligação em palavras. Tocar mostra o trecho; o nome leva até a peça. */
+function Elo({ f, alvo, verbo, nota, dentro, agora, foi, fz }: { f: Fio; alvo: Peca; verbo?: string; nota?: string; dentro?: boolean; agora?: boolean; foi?: boolean; fz: Fazer }) {
+  const [aberto, setAberto] = useState(false), eu = useRef<HTMLLIElement>(null), p = f.provas[0], r = rotulo(alvo), via = p?.via?.[0] ?? p;
+  useEffect(() => { if (agora) eu.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [agora]);
+  return (
+    <li ref={eu} className={`pd-elo${dentro ? ' dentro' : ''}${agora ? ' agora' : ''}${foi ? ' foi' : ''}`} onPointerEnter={() => fz.apontar(alvo.id)} onPointerLeave={() => fz.apontar(undefined)}>
+      <div className="pd-elo-l">
+        <button type="button" className="pd-elo-b" aria-expanded={aberto} onClick={() => setAberto((x) => !x)}><i className={`pd-v ${TOM[f.tipo]}`}>{verbo ?? DIZ[f.tipo]}</i></button>
+        <button type="button" className={`pd-ir${r.mono ? ' pd-mono' : ''}`} title={`Ver ${alvo.nome} no mapa`} onClick={() => fz.focar({ id: alvo.id })}>{r.metodo && <i className="pd-met">{r.metodo}</i>}<span><Quebra t={r.nome} /></span></button>
+        {via && <LugarBtn l={via} abrir={fz.abrir} />}
+      </div>
+      {(nota || f.selo === 'suposicao') && <small className="pd-nota">{[nota, f.selo === 'suposicao' ? 'pelo que dá para ver no código' : ''].filter(Boolean).join(' · ')}</small>}
+      {(aberto || agora) && p && <ProvaDe p={p} abrir={fz.abrir} />}
+    </li>
+  );
+}
+function Guarda({ p, fz }: { p: Peca; fz: Fazer }) {
+  return p.guarda ? <li className="pd-elo dentro"><div className="pd-elo-l"><i className="pd-v guarda"><Icon name="lock" size={10} /></i><span className="pd-ir so">confere {p.guarda.jeito === 'login' ? 'o login' : 'uma chave secreta'}</span><LugarBtn l={p.guarda} abrir={fz.abrir} /></div></li> : null;
+}
+function Lista({ titulo, n, children }: { titulo: string; n?: number; children: ReactNode }) { return <section className="pd-sec"><h4>{titulo}{n !== undefined && <em>{n}</em>}</h4><ul>{children}</ul></section>; }
+/** Lista longa começa curta. */
+function Alguns<T>({ l, max = 30, faz }: { l: T[]; max?: number; faz: (x: T, i: number) => ReactNode }) {
+  const [tudo, setTudo] = useState(false);
+  return <>{(tudo ? l : l.slice(0, max)).map(faz)}{l.length > max && !tudo && <li><button type="button" className="pd-mais" onClick={() => setTudo(true)}>Mostrar mais {l.length - max}</button></li>}</>;
+}
+
+/* ---------- Sem nada escolhido ---------- */
+export function Geral({ ix, nome, fz }: { ix: Indice; nome: string; fz: Fazer }) {
+  const r = resumo(ix), av = conferir(ix), c = comeco(ix);
+  return (
+    <div className="pd-ficha">
+      <header><small>Projeto</small><h3>{nome}</h3></header>
+      <p className="pd-frase">{r.contagem}.</p>
+      {r.centro && <p className="pd-frase">No centro está <button type="button" className={`pd-ficha-b${deCodigo(r.centro.peca.tipo) ? ' pd-mono' : ''}`} onClick={() => fz.focar({ id: r.centro!.peca.id })} onPointerEnter={() => fz.apontar(r.centro!.peca.id)} onPointerLeave={() => fz.apontar(undefined)}>{r.centro.peca.nome}</button>: {r.centro.n} de {r.centro.de} {r.centro.quem[1]}.</p>}
+      {c && <div className="pd-atos"><button type="button" className="pd-bt forte" onClick={() => fz.percorrer(c.id)}><Icon name="play" size={12} />Percorrer {coluna(c) === 0 ? c.nome : rotulo(c).nome}</button></div>}
+      {av.length > 0 && <section className="pd-sec"><h4>Vale conferir<em>{av.length}</em></h4>{av.map((a) => <AvisoDe key={a.id} a={a} fz={fz} />)}</section>}
+      {!ix.s.pecas.length && <p className="pd-frase fraca">Não reconheci telas, APIs nem tabelas nesta pasta. Confira se é a pasta certa do projeto.</p>}
+    </div>
+  );
+}
+function AvisoDe({ a, fz }: { a: Aviso; fz: Fazer }) {
+  const [aberto, setAberto] = useState(a.tom === 'risco');
+  return (
+    <div className={`pd-aviso ${a.tom}`}>
+      <button type="button" aria-expanded={aberto} onClick={() => setAberto((x) => !x)}><i /><span>{a.titulo}</span><Icon name={aberto ? 'chev-d' : 'chev-r'} size={11} /></button>
+      {aberto && <div><p>{a.texto}</p><ul><Alguns l={a.itens} max={8} faz={(x, i) => <li key={i} className="pd-elo"><div className="pd-elo-l">{x.peca ? <button type="button" className="pd-ir pd-mono" onClick={() => fz.focar({ id: x.peca! })} onPointerEnter={() => fz.apontar(x.peca)} onPointerLeave={() => fz.apontar(undefined)}><span>{x.nome}</span></button> : <span className="pd-ir pd-mono so"><span>{x.nome}</span></span>}{x.lugar && <LugarBtn l={x.lugar} abrir={fz.abrir} />}</div></li>} /></ul></div>}
+    </div>
+  );
+}
+
+/* ---------- Uma ligação ---------- */
+/** O que um nó do mapa é, com o código que o prova. Num grupo, cada ligação de dentro dele. */
+export function Ligacao({ ix, t, nome, aoFechar, fz }: { ix: Indice; t: Traco; nome: (id: string) => string; aoFechar: () => void; fz: Fazer }) {
+  const um = t.fios.length === 1, peca = (id: string) => { const p = ix.peca.get(id)!, r = rotulo(p); return <button type="button" className={`pd-ficha-b${r.mono ? ' pd-mono' : ''}`} onClick={() => fz.focar({ id })}>{r.metodo ? `${r.metodo} ` : ''}{r.nome}</button>; };
+  return (
+    <div className="pd-ficha">
+      <header><button type="button" className="pd-volta" onClick={aoFechar}><Icon name="back" size={12} />Voltar</button><small>{um ? 'Ligação' : `${t.fios.length} ligações`}</small>
+        {!um && <h3>{nome(t.de)} {verboDoTraco(t)} {nome(t.para)}</h3>}</header>
+      <ul className="pd-ligs"><Alguns l={t.fios} max={14} faz={(f) => (
+        <li key={chaveDoFio(f)}><p className={um ? 'grande' : ''}>{peca(f.de)} {VERBO[f.tipo]} {peca(f.para)}</p>
+          {(f.gatilho || f.selo === 'suposicao') && <small className="pd-nota">{[f.gatilho ? dizGatilho(f.gatilho) : '', f.selo === 'suposicao' ? 'pelo que dá para ver no código' : ''].filter(Boolean).join(' · ')}</small>}
+          {f.provas.slice(0, um ? 8 : 2).map((p, i) => <div key={i}>{!p.via?.some((v) => v.arquivo !== p.arquivo || v.linha !== p.linha) && <LugarBtn l={p} abrir={fz.abrir} />}<ProvaDe p={p} abrir={fz.abrir} /></div>)}
+          {f.provas.length > (um ? 8 : 2) && <small className="pd-nota">e em mais {f.provas.length - (um ? 8 : 2)} {f.provas.length - (um ? 8 : 2) === 1 ? 'lugar' : 'lugares'}</small>}
+        </li>)} /></ul>
+    </div>
+  );
+}
+
+/* ---------- Uma peça ---------- */
+export function Ficha({ ix, foco, passo, foram, fz }: { ix: Indice; foco: Foco; passo?: Parada; foram: Set<string>; fz: Fazer }) {
+  const p = ix.peca.get(foco.id)!, r = rotulo(p), agora = passo && chaveDoPasso(passo.fio, passo.cena), daTela = coluna(p) === 0, cs = daTela ? cenas(ix, p.id) : [], grande = cs.length > CABEM_CENAS;
+  const elo = (f: Fio, alvo: Peca, x: { verbo?: string; nota?: string; dentro?: boolean; cena?: string } = {}) => { const k = chaveDoPasso(f, x.cena); return <Elo key={k} f={f} alvo={alvo} verbo={x.verbo} nota={x.nota} dentro={x.dentro} agora={k === agora} foi={foram.has(k)} fz={fz} />; };
+  const usos = daTela ? { direto: [], telas: [] } : quemUsa(ix, p.id), sai = (ix.sai.get(p.id) ?? []).filter((f) => f.tipo !== 'aponta' && f.tipo !== 'abre'), aponta = [...(ix.sai.get(p.id) ?? []).filter((f) => f.tipo === 'aponta').map((f) => ({ f, id: f.para })), ...(ix.chega.get(p.id) ?? []).filter((f) => f.tipo === 'aponta').map((f) => ({ f, id: f.de }))];
+  const abre = (ix.sai.get(p.id) ?? []).filter((f) => f.tipo === 'abre'), porOnde = [...new Map(usos.telas.filter((u) => u.por).map((u) => [u.peca.id, u])).values()], quando = (u: Uso) => (u.gatilhos.length ? lista([...new Set(u.gatilhos.map((g) => dizGatilho(g).replace(/^./, (x) => x.toLowerCase())))], 2) : undefined);
+  const grupos: [string, Uso[]][] = p.tipo === 'tabela' || p.tipo === 'armazem' ? [['Quem grava', usos.direto.filter((u) => u.tipo === 'grava')], ['Quem lê', usos.direto.filter((u) => u.tipo !== 'grava')]] : p.tipo === 'externo' ? [['Quem usa', usos.direto]] : p.tipo === 'modulo' ? [['Quem usa', usos.direto]] : [['Quem chama', usos.direto]];
+  const campos = p.campos ?? [], semRls = p.tipo === 'tabela' && !p.rls && /(?:^|\/)supabase\/.*\.sql$/.test(p.arquivo ?? '');
+  return (
+    <div className="pd-ficha">
+      <header><button type="button" className="pd-volta" onClick={() => fz.focar(undefined)}><Icon name="back" size={12} />Mapa inteiro</button>
+        <small>{TIPO[p.tipo][0].charAt(0).toUpperCase() + TIPO[p.tipo][0].slice(1)}</small>
+        <h3 className={r.mono ? 'pd-mono' : ''}>{r.metodo && <i className="pd-met forte">{r.metodo}</i>}<span><Quebra t={r.nome} /></span></h3>
+        <div className="pd-sub">{p.rota && p.tipo === 'tela' && <code>{p.rota}</code>}{p.hora && <span>{p.hora}</span>}{p.arquivo && <LugarBtn l={{ arquivo: p.arquivo, linha: p.linha ?? 1 }} abrir={fz.abrir} />}</div>
+      </header>
+      <div className="pd-atos">
+        {!grande && (cs.length > 0 || usos.direto.length + sai.length > 0) && <button type="button" className="pd-bt forte" onClick={() => fz.percorrer(p.id, foco.cena)}><Icon name="play" size={12} />Percorrer</button>}
+        <button type="button" className="pd-bt" title="Copiar esta explicação em texto, com arquivo e linha" onClick={() => fz.copiar(p.id)}><Icon name="copy" size={12} />Copiar</button>
+      </div>
+      {grande && <p className="pd-frase fraca">São {cs.length} momentos nesta tela. Escolha um para ver só o caminho dele.</p>}
+      {p.env && p.env.length > 0 && <p className="pd-frase fraca">Chaves no ambiente: {p.env.map((e) => <code key={e}>{e}</code>)}</p>}
+      {(p.rls || semRls) && <p className={`pd-frase${semRls ? ' alerta' : ' fraca'}`}>{p.rls ? `Regras de acesso (RLS) ligadas${p.regras ? `: ${p.regras}` : ''}.` : 'Não achei regras de acesso (RLS) no código.'}</p>}
+      {campos.length > 0 && <section className="pd-sec"><h4>Colunas<em>{campos.length}</em></h4><div className="pd-campos">{campos.slice(0, 24).map((c) => <code key={c.nome}>{c.nome}</code>)}{campos.length > 24 && <span>mais {campos.length - 24}</span>}</div></section>}
+
+      {cs.map((c) => <Momento key={c.id} titulo={dizGatilho(c.gatilho)} n={c.passos.length} fechado={grande && foco.cena !== c.id} so={foco.cena === c.id} aoEscolher={() => fz.focar(foco.cena === c.id ? { id: p.id } : { id: p.id, cena: c.id })} aoPercorrer={() => fz.percorrer(p.id, c.id)}>
+        {c.passos.map((x) => <div key={chaveDoPasso(x.fio, c.id)} className="pd-passo">{elo(x.fio, x.alvo, { cena: c.id })}{x.fio.tipo === 'chama' && <Guarda p={x.alvo} fz={fz} />}{x.depois.map((f) => elo(f, ix.peca.get(f.para)!, { dentro: true, cena: c.id }))}</div>)}
+      </Momento>)}
+      {!daTela && grupos.map(([t, l]) => l.length > 0 && <Lista key={t} titulo={t} n={l.length}><Alguns l={l} faz={(u) => elo(u.fio, u.peca, { verbo: u.tipo === 'chama' ? 'chama' : undefined, nota: quando(u) })} /></Lista>)}
+      {!daTela && (sai.length > 0 || p.guarda) && <Lista titulo="O que faz" n={sai.length}><Guarda p={p} fz={fz} /><Alguns l={sai} faz={(f) => elo(f, ix.peca.get(f.para)!)} /></Lista>}
+      {porOnde.length > 0 && <Lista titulo="Telas que chegam aqui" n={porOnde.length}><Alguns l={porOnde} max={12} faz={(u) => <li key={u.peca.id} className="pd-elo" onPointerEnter={() => fz.apontar(u.peca.id)} onPointerLeave={() => fz.apontar(undefined)}><div className="pd-elo-l"><button type="button" className="pd-ir" onClick={() => fz.focar({ id: u.peca.id })}><span>{u.peca.nome}</span></button><small className="pd-por">por {rotulo(u.por!).nome}</small></div></li>} /></Lista>}
+      {aponta.length > 0 && <Lista titulo="Ligada a" n={aponta.length}><Alguns l={aponta} max={12} faz={(a) => elo(a.f, ix.peca.get(a.id)!, { verbo: a.id === a.f.para ? 'aponta para' : 'vem de' })} /></Lista>}
+      {abre.length > 0 && !foco.cena && <Lista titulo="Leva para" n={abre.length}><Alguns l={abre} max={12} faz={(f) => elo(f, ix.peca.get(f.para)!)} /></Lista>}
+      {!cs.length && !sai.length && !usos.direto.length && !abre.length && !aponta.length && <p className="pd-frase fraca">{daTela ? 'Não achei nada que esta tela chame ou guarde. Pode ser uma página só de leitura.' : 'Não achei quem mexe aqui. Pode ser usada por outro sistema ou por uma biblioteca.'}</p>}
+    </div>
+  );
+}
+function Momento({ titulo, n, fechado, so, aoEscolher, aoPercorrer, children }: { titulo: string; n: number; fechado: boolean; so: boolean; aoEscolher: () => void; aoPercorrer: () => void; children: ReactNode }) {
+  return (
+    <section className={`pd-sec pd-mom${so ? ' so' : ''}`}>
+      <h4><button type="button" onClick={aoEscolher} aria-pressed={so} title={so ? 'Mostrar a tela inteira' : 'Ver só este caminho no mapa'}>{titulo}</button><em>{n}</em><button type="button" className="pd-play" aria-label={`Percorrer: ${titulo}`} title="Percorrer este caminho" onClick={aoPercorrer}><Icon name="play" size={10} /></button></h4>
+      {!fechado && <ul>{children}</ul>}
+    </section>
+  );
+}

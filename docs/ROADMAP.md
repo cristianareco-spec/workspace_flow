@@ -242,6 +242,11 @@ Feito:
 - Novelos andando pelo sistema: saem do card, rolam até o que estão lendo ou mudando de verdade, correm até o aviso quando precisam de você e voltam. Substitui o cursor de novelo da 0.37.
 - O painel da etapa continua aberto, com o que você digitava, quando um novelo muda outro elemento do quadro (antes fechava e perdia o texto).
 
+Modo dev, o que já existe e o que falta (decidido em 23/12, para ninguém refazer):
+- Já existe, no ramo da Frota: "Ver por dentro" do projeto (pastas, quem usa quem e os agentes em cima do que mexem) e da tarefa (cada passo do agente). **Não criar outra tela "Por dentro".**
+- Pronto aqui e ainda não ligado no app: o leitor que diz qual tela chama qual API e o que ela lê ou grava, com arquivo e linha, e o que mudou desde um commit (`electron/sistema*`, `electron/pordentro.cjs`, `src/data/porDentro.ts`, `src/components/pordentro/`). Só lê: nunca roda o projeto nem abre o `.env`. Funciona também na cópia (git worktree) em que cada agente trabalha.
+- Falta: a sessão da Frota concordar com o lugar; ligar esse leitor dentro do "Ver por dentro" dela; e ler de novo sozinho quando o agente muda arquivos, para não virar uma foto parada.
+
 Falta medir:
 - Um mutirão com IA de verdade (os testes usam IA simulada) e a memória no Windows com 2 e 3 novelos pela assinatura.
 - O gasto real de um trabalho de novelo, em tokens, com a assinatura ou a chave do dono (aqui a medida foi em letras).

@@ -48,10 +48,12 @@ const NAO: Record<TipoFio, string> = { abre: 'não abre mais', chama: 'não cham
 /** "a, b e c". */
 export const lista = (l: string[], max = 99) => { const v = l.length > max ? [...l.slice(0, max), `mais ${l.length - max}`] : l; return v.length < 2 ? v.join('') : `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}`; };
 export function dizGatilho(g?: Gatilho): string {
-  if (!g) return 'Também';
+  if (!g) return 'Não deu para saber quando';
   const x = g.x ? `“${g.x}”` : '';
-  return g.t === 'abrir' ? 'Ao abrir' : g.t === 'clicar' ? (x ? `Ao clicar em ${x}` : 'Num clique') : g.t === 'enviar' ? (x ? `Ao enviar ${x}` : 'Ao enviar o formulário') : x ? `Ao mudar ${x}` : 'Ao mudar um campo';
+  return g.t === 'abrir' ? 'Ao abrir' : g.t === 'clicar' ? (x ? `Ao clicar em ${x}` : 'Ao clicar') : g.t === 'enviar' ? (x ? `Ao enviar ${x}` : 'Ao enviar o formulário') : x ? `Ao mudar ${x}` : 'Ao mudar um campo';
 }
+/** O que tem nome de código aparece com letra de código. */
+export const deCodigo = (t: TipoPeca) => t === 'api' || t === 'tabela' || t === 'acao' || t === 'rotina' || t === 'modulo';
 /** O nome como aparece no mapa: o método separado do endereço. */
 export function rotulo(p: Peca): { metodo?: string; nome: string; mono: boolean } {
   if (p.tipo === 'api') {
@@ -59,7 +61,7 @@ export function rotulo(p: Peca): { metodo?: string; nome: string; mono: boolean 
     if (m) return { metodo: m[1] === 'TODOS' ? 'TODOS' : m[1], nome: m[2], mono: true };
     return { metodo: p.procedimento === 'mutation' ? 'GRAVA' : p.procedimento === 'query' ? 'LÊ' : p.canal ? 'CANAL' : p.funcao ? 'FUNÇÃO' : undefined, nome: p.nome, mono: true };
   }
-  return { nome: p.nome, mono: p.tipo === 'tabela' || p.tipo === 'acao' || p.tipo === 'rotina' || p.tipo === 'modulo' };
+  return { nome: p.nome, mono: deCodigo(p.tipo) };
 }
 
 /* ---------- Colunas do mapa ---------- */
@@ -97,33 +99,45 @@ export function agrupar(pecas: Peca[], alvo = 14): Grupo[] {
   return gs.map((g) => ({ nome: g.nome.join('/') || 'geral', ids: g.l.map((x) => x.p.id) })).sort((a, b) => a.nome.localeCompare(b.nome));
 }
 
-export type Linha = { id: string; k: 'titulo' | 'peca' | 'grupo' | 'mais'; nome: string; n?: number; peca?: Peca; /** As peças que esta linha representa. */ ids: string[]; aberto?: boolean; dentro?: boolean };
+export type Linha = { id: string; k: 'titulo' | 'peca' | 'grupo' | 'cena'; nome: string; n?: number; peca?: Peca; /** As peças que esta linha representa. */ ids: string[]; aberto?: boolean; dentro?: boolean; /** Em que momento a tela faz isso, quando é ela que leva até a peça em foco. */ nota?: string };
 /** Uma ligação entre duas linhas do mapa (junta as que têm as mesmas pontas). */
 export type Traco = { id: string; de: string; para: string; le: boolean; grava: boolean; certo: boolean; fios: Fio[] };
 export type Mapa = { colunas: Linha[][]; tracos: Traco[] };
+/** O que uma linha do mapa faz com a outra. */
+export const verboDoTraco = (t: Traco): string => (t.le && t.grava ? 'lê e grava' : t.grava ? 'grava em' : t.le ? 'lê' : VERBO[t.fios[0].tipo]);
 const NO_MAPA = new Set<TipoFio>(['chama', 'le', 'grava', 'usa', 'avisa']);
 /** Muitas APIs viram grupos; até aqui, todas aparecem. */
 export const CABEM = 18;
+/** Até aqui, os momentos da tela em foco aparecem como linhas; com mais que isso, escolhe-se um na ficha. */
+export const CABEM_CENAS = 12;
+/** O que está em foco no mapa: uma peça ou um momento só de uma tela. */
+export type Foco = { id: string; cena?: string };
 
 /** Peça que só existe para guardar preferência no navegador ou arquivo no computador: ajuda a entender, mas não é o assunto. */
 const miudo = (id: string) => id === 'armazem:navegador' || id === 'armazem:disco';
 
 /**
  * As colunas e as ligações. Com `so`, mostra só essas peças (o caminho de uma peça), sem juntar em grupos enquanto couber.
+ * Com `foco`, a tela aberta mostra cada momento dela numa linha, e os fios saem do momento certo.
  * A ordem de cada coluna segue a anterior, para os fios cruzarem o mínimo.
  */
-export function mapa(ix: Indice, { abertos = new Set<string>(), so }: { abertos?: Set<string>; so?: Set<string> } = {}): Mapa {
+export function mapa(ix: Indice, { abertos = new Set<string>(), so, foco }: { abertos?: Set<string>; so?: Set<string>; foco?: Foco } = {}): Mapa {
   if (ix.s.modo === 'pastas') return mapaDePastas(ix, so);
-  const colunas: Linha[][] = [[], [], []], onde = new Map<string, string>(), altura = new Map<string, number>();
+  const alvo = foco && ix.peca.get(foco.id), daTela = alvo && coluna(alvo) === 0 ? cenas(ix, alvo.id).filter((c) => !foco!.cena || c.id === foco!.cena) : [], momentos = daTela.length <= CABEM_CENAS && daTela.some((c) => c.gatilho) ? daTela : [];
+  // Foco numa API ou numa tabela: a tela que leva até ela diz em que momento.
+  const momento = (p: Peca) => { if (!alvo || coluna(alvo) === 0 || coluna(p) !== 0) return undefined; const g = (ix.sai.get(p.id) ?? []).filter((f) => NO_MAPA.has(f.tipo) && (!so || so.has(f.para))).flatMap(gatilhosDe).filter((x): x is Gatilho => !!x), l = [...new Set(g.map(dizGatilho))]; return l.length ? (l.length > 2 ? `${l[0]} e em mais ${l.length - 1} momentos` : lista(l.map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x)))) : undefined; };
+  // Com poucas peças à vista sobra lugar para dizer onde cada uma está no código.
+  const poucas = !!alvo && !!so && so.size <= 16, nota = (p: Peca) => momento(p) ?? (poucas && p.arquivo ? `${p.arquivo.split('/').pop()}:${p.linha ?? 1}` : undefined);
+  const colunas: Linha[][] = [[], [], []], onde = new Map<string, string>(), altura = new Map<string, number>(), doMomento = new Map<Fio, number[]>();
   const visivel = (p: Peca) => !so || so.has(p.id);
-  const peso = (id: string, vindo: 0 | 1) => { const v = [...(ix.chega.get(id) ?? []), ...(ix.sai.get(id) ?? [])].filter((f) => NO_MAPA.has(f.tipo)).map((f) => altura.get(f.para === id ? f.de : f.para)).filter((y): y is number => y !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : vindo ? 1e6 : 1e7; };
+  const peso = (id: string, vindo: 0 | 1) => { const v = [...(ix.chega.get(id) ?? []), ...(ix.sai.get(id) ?? [])].filter((f) => NO_MAPA.has(f.tipo)).flatMap((f) => doMomento.get(f) ?? [altura.get(f.para === id ? f.de : f.para)]).filter((y): y is number => y !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : vindo ? 1e6 : 1e7; };
   for (const c of [0, 1, 2] as const) {
     const col = colunas[c];
     for (const [tipos, titulo] of SECOES[c]) {
       const ps = ix.s.pecas.filter((p) => tipos.includes(p.tipo) && visivel(p) && (p.tipo !== 'moldura' || so || (ix.sai.get(p.id)?.length ?? 0) > 0));
       if (!ps.length) continue;
       col.push({ id: `titulo:${titulo}`, k: 'titulo', nome: titulo, n: ps.length, ids: [] });
-      const poePeca = (p: Peca, dentro?: boolean) => { onde.set(p.id, p.id); altura.set(p.id, col.length); col.push({ id: p.id, k: 'peca', nome: rotulo(p).nome, peca: p, ids: [p.id], dentro }); };
+      const poePeca = (p: Peca, dentro?: boolean) => { onde.set(p.id, p.id); altura.set(p.id, col.length); const n = nota(p); col.push({ id: p.id, k: 'peca', nome: rotulo(p).nome, peca: p, ids: [p.id], dentro, ...(n ? { nota: n } : {}) }); if (p.id === alvo?.id) for (const m of momentos) { for (const x of m.passos) doMomento.set(x.fio, [...(doMomento.get(x.fio) ?? []), col.length]); col.push({ id: `cena:${m.id}`, k: 'cena', nome: dizGatilho(m.gatilho), ids: [p.id], dentro: true }); } };
       if (c === 0) { [...ps].sort((a, b) => Number(b.rota === '/') - Number(a.rota === '/') || (a.rota ?? a.nome).localeCompare(b.rota ?? b.nome)).forEach((p) => poePeca(p)); continue; }
       if (ps.length <= CABEM || c === 2) { const y = new Map(ps.map((p) => [p.id, miudo(p.id) ? 1e8 : peso(p.id, 0)])); [...ps].sort((a, b) => y.get(a.id)! - y.get(b.id)! || a.nome.localeCompare(b.nome)).forEach((p) => poePeca(p)); continue; }
       const gs = agrupar(ps), y = new Map(gs.map((g) => [g, g.ids.reduce((s, id) => s + Math.min(1e6, peso(id, 1)), 0) / g.ids.length]));
@@ -136,16 +150,21 @@ export function mapa(ix: Indice, { abertos = new Set<string>(), so }: { abertos?
       }
     }
   }
-  return { colunas: colunas.filter((c) => c.length), tracos: tracos(ix, onde) };
+  const saem = foco && daTela.length ? (f: Fio) => (f.de !== foco.id ? undefined : daTela.filter((c) => c.passos.some((x) => x.fio === f)).map((c) => (momentos.length ? `cena:${c.id}` : foco.id))) : undefined;
+  return { colunas: colunas.filter((c) => c.length), tracos: tracos(ix, onde, saem) };
 }
-function tracos(ix: Indice, onde: Map<string, string>): Traco[] {
+/** `saem`: de que linhas um fio da tela em foco parte (uma por momento). */
+function tracos(ix: Indice, onde: Map<string, string>, saem?: (f: Fio) => string[] | undefined): Traco[] {
   const m = new Map<string, Traco>();
   for (const f of ix.s.fios) {
-    const de = onde.get(f.de), para = onde.get(f.para);
-    if (!de || !para || de === para || !(NO_MAPA.has(f.tipo) || ix.s.modo === 'pastas')) continue;
-    const k = `${de}>${para}`, t = m.get(k) ?? { id: k, de, para, le: false, grava: false, certo: false, fios: [] };
-    t.fios.push(f); if (f.tipo === 'le') t.le = true; if (f.tipo === 'grava') t.grava = true; if (f.selo === 'certo') t.certo = true;
-    m.set(k, t);
+    const onde1 = onde.get(f.de), para = onde.get(f.para);
+    if (!onde1 || !para || !(NO_MAPA.has(f.tipo) || ix.s.modo === 'pastas')) continue;
+    for (const de of new Set(saem?.(f) ?? [onde1])) {
+      if (de === para) continue;
+      const k = `${de}>${para}`, t = m.get(k) ?? { id: k, de, para, le: false, grava: false, certo: false, fios: [] };
+      t.fios.push(f); if (f.tipo === 'le') t.le = true; if (f.tipo === 'grava') t.grava = true; if (f.selo === 'certo') t.certo = true;
+      m.set(k, t);
+    }
   }
   return [...m.values()];
 }
@@ -162,13 +181,13 @@ function mapaDePastas(ix: Indice, so?: Set<string>): Mapa {
 }
 
 /* ---------- O caminho de uma peça ---------- */
-/** Tudo o que está no caminho de uma peça: quem chega nela e aonde ela leva, até a tela e até o dado. */
-export function caminho(ix: Indice, id: string): { pecas: Set<string>; fios: Set<Fio> } {
-  const pecas = new Set([id]), fios = new Set<Fio>(), eu = ix.peca.get(id);
+/** Tudo o que está no caminho de uma peça: quem chega nela e aonde ela leva, até a tela e até o dado. Com `cena`, só o que aquele momento da tela dispara. */
+export function caminho(ix: Indice, id: string, cena?: string): { pecas: Set<string>; fios: Set<Fio> } {
+  const pecas = new Set([id]), fios = new Set<Fio>(), eu = ix.peca.get(id), um = cena === undefined ? undefined : cenas(ix, id).find((c) => c.id === cena), so = um && new Set(um.passos.map((p) => p.fio));
   if (!eu) return { pecas, fios };
   const anda = (de: string, m: Map<string, Fio[]>, ponta: 'de' | 'para', n: number, vistos: Set<string>) => {
     for (const f of m.get(de) ?? []) {
-      if (!(NO_MAPA.has(f.tipo) || f.tipo === 'usa')) continue;
+      if (!NO_MAPA.has(f.tipo) || (n === 0 && so && !so.has(f))) continue;
       fios.add(f); pecas.add(f[ponta]);
       // Da tabela para a frente (gatilho do banco) e de volta de quem chama; nunca dá a volta por outra tela.
       if (n < 6 && !vistos.has(f[ponta])) { vistos.add(f[ponta]); if (ix.s.modo === 'sistema') anda(f[ponta], m, ponta, n + 1, vistos); }
@@ -226,7 +245,7 @@ export function quemUsa(ix: Indice, id: string): { direto: Uso[]; telas: Uso[] }
 
 /* ---------- Passo a passo ---------- */
 export type Token = string | { id: string; nome: string; tipo: TipoPeca };
-export type Parada = { de: string; para: string; fio: Fio; texto: Token[]; prova: Prova };
+export type Parada = { de: string; para: string; fio: Fio; texto: Token[]; prova: Prova; /** O momento da tela em que isso acontece. */ cena?: string };
 const ficha = (p: Peca): Token => ({ id: p.id, nome: p.nome, tipo: p.tipo });
 const artigo = (p: Peca) => (p.tipo === 'tela' ? 'a tela ' : p.tipo === 'tabela' ? 'a tabela ' : p.tipo === 'moldura' ? 'a moldura ' : '');
 const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -234,14 +253,15 @@ const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function paradas(ix: Indice, id: string, cena?: Cena): Parada[] {
   const eu = ix.peca.get(id), out: Parada[] = [], ja = new Set<string>();
   if (!eu) return out;
+  let momento: string | undefined;
   const poe = (f: Fio, g?: Gatilho) => {
     const k = `${chaveDoFio(f)}|${g?.t ?? ''}|${g?.x ?? ''}`; if (ja.has(k)) return; ja.add(k);
     const de = ix.peca.get(f.de)!, para = ix.peca.get(f.para)!, quem = artigo(de), talvez = f.selo === 'suposicao' ? 'pelo que dá para ver, ' : '';
     const inicio = g ? `${dizGatilho(g)}, ${talvez}${quem}` : maiuscula(`${talvez}${quem}`);
-    out.push({ de: f.de, para: f.para, fio: f, prova: f.provas[0], texto: [inicio, ficha(de), ` ${VERBO[f.tipo]} `, ficha(para), '.'] });
+    out.push({ de: f.de, para: f.para, fio: f, prova: f.provas[0], texto: [inicio, ficha(de), ` ${VERBO[f.tipo]} `, ficha(para), '.'], ...(momento !== undefined ? { cena: momento } : {}) });
   };
   const depois = (p: string, n = 0) => { for (const f of [...(ix.sai.get(p) ?? [])].filter((x) => NO_MAPA.has(x.tipo)).sort(porTipo)) { const tinha = ja.has(`${chaveDoFio(f)}||`); poe(f); if (!tinha && f.tipo === 'chama' && n < 3) depois(f.para, n + 1); } };
-  if (coluna(eu) === 0) { for (const c of cena ? [cena] : cenas(ix, id)) for (const p of c.passos) { poe(p.fio, c.gatilho); if (p.fio.tipo === 'chama') depois(p.alvo.id); } }
+  if (coluna(eu) === 0) { for (const c of cena ? [cena] : cenas(ix, id)) for (const p of c.passos) { momento = c.id; poe(p.fio, c.gatilho); if (p.fio.tipo === 'chama') depois(p.alvo.id); } }
   else {
     const { direto } = quemUsa(ix, id);
     for (const u of direto) { if (coluna(u.peca) !== 0) for (const c of (ix.chega.get(u.peca.id) ?? []).filter((f) => f.tipo === 'chama').slice(0, 3)) poe(c, gatilhosDe(c)[0]); poe(u.fio, coluna(u.peca) === 0 ? u.gatilhos[0] : undefined); }
@@ -261,14 +281,24 @@ export function resumo(ix: Indice): { contagem: string; centro?: { peca: Peca; n
   }
   const contagem = lista(SOLTO.filter((t) => n(t)).map((t) => conta(n(t), TIPO[t])));
   // O centro é a tabela em que mais telas chegam (ou mais APIs, quando o projeto não tem tela).
-  for (const [tipo, quem] of [['tela', ['tela chega nela', 'telas chegam nela']], ['api', ['API usa ela', 'APIs usam ela']]] as [TipoPeca, [string, string]][]) {
+  for (const [tipo, quem] of [['tela', ['tela chega nela', 'telas chegam nela']], ['api', ['API mexe nela', 'APIs mexem nela']]] as [TipoPeca, [string, string]][]) {
     const fontes = ix.s.pecas.filter((p) => p.tipo === tipo), votos = new Map<string, number>();
     for (const f of fontes) for (const t of new Set(chegaEm(ix, f.id).filter((x) => x.alvo.tipo === 'tabela').map((x) => x.alvo.id))) votos.set(t, (votos.get(t) ?? 0) + 1);
     const [id, q] = [...votos].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] ?? [];
-    if (id && q! > 1) return { contagem, centro: { peca: ix.peca.get(id)!, n: q!, de: fontes.length, quem } };
+    if (id && (q! > 2 || (q! > 1 && fontes.length < 5))) return { contagem, centro: { peca: ix.peca.get(id)!, n: q!, de: fontes.length, quem } };
     if (id) break;
   }
   return { contagem: contagem || 'Nada reconhecido' };
+}
+
+/** Por onde começar a olhar: a tela (ou a API) cujo caminho passa por mais peças, sem ser grande demais para percorrer. */
+export function comeco(ix: Indice): Peca | undefined {
+  const nota = (p: Peca) => { const n = (ix.sai.get(p.id) ?? []).filter((f) => NO_MAPA.has(f.tipo)).length; if (!n || (coluna(p) === 0 && cenas(ix, p.id).length > CABEM_CENAS)) return 0; const l = [...caminho(ix, p.id).pecas].filter((id) => !miudo(id)).length; return l > 30 ? 1 : l; };
+  for (const quais of [(p: Peca) => p.tipo === 'tela', (p: Peca) => p.tipo === 'api' || p.tipo === 'acao' || p.tipo === 'tarefa']) {
+    const [m] = ix.s.pecas.filter(quais).map((p) => ({ p, n: nota(p) })).filter((x) => x.n > 2).sort((a, b) => b.n - a.n || a.p.nome.localeCompare(b.p.nome));
+    if (m) return m.p;
+  }
+  return undefined;
 }
 
 /* ---------- Vale conferir ---------- */
@@ -345,7 +375,29 @@ export function resumoDaMudanca(ix: Indice, m: Mudou): string {
   const e = [...por(m.pecas.entrou, (id) => ix.peca.get(id)), ...(fe ? [conta(fe, ['ligação', 'ligações'])] : [])], s = [...por(m.pecas.saiu, (id) => era.get(id)), ...(fs ? [conta(fs, ['ligação', 'ligações'])] : [])];
   const mud = m.pecas.mudou.length;
   if (!e.length && !s.length && !mud) return `${arq}, e o funcionamento continua igual.`;
-  return `${arq}. No funcionamento: ${[e.length ? `entrou ${lista(e)}` : '', s.length ? `saiu ${lista(s)}` : '', mud ? `${mud === 1 ? 'mudou por dentro 1 peça' : `mudaram por dentro ${mud} peças`}` : ''].filter(Boolean).join('; ')}.`;
+  const varios = (l: string[]) => l.length > 1 || !l[0].startsWith('1 ');
+  return `${arq}. No funcionamento: ${[e.length ? `${varios(e) ? 'entraram' : 'entrou'} ${lista(e)}` : '', s.length ? `${varios(s) ? 'saíram' : 'saiu'} ${lista(s)}` : '', mud ? `${mud === 1 ? 'mudou por dentro 1 peça' : `mudaram por dentro ${mud} peças`}` : ''].filter(Boolean).join('; ')}.`;
+}
+
+/** O antes e o depois num mapa só: o que entrou, o que saiu, o que mudou por dentro e as telas que passam por ali. */
+export function uniao(ix: Indice, m: Mudou): { ix: Indice; so: Set<string>; pecas: Map<string, Novidade['k']>; fios: Map<string, 'entrou' | 'saiu'> } {
+  const antigas = m.antigas.filter((p) => !ix.peca.has(p.id)), saiu = m.fios.saiu.filter((f) => !ix.s.fios.some((x) => chaveDoFio(x) === chaveDoFio(f)));
+  const u = indice({ ...ix.s, pecas: [...ix.s.pecas, ...antigas], fios: [...ix.s.fios, ...saiu] }), pecas = new Map<string, Novidade['k']>(), fios = new Map<string, 'entrou' | 'saiu'>(), so = new Set<string>();
+  for (const x of m.pecas.mudou) pecas.set(x.id, 'mudou');
+  for (const id of m.pecas.entrou) pecas.set(id, 'entrou');
+  for (const id of m.pecas.saiu) pecas.set(id, 'saiu');
+  for (const f of m.fios.entrou) if (f.tipo !== 'aponta' && f.tipo !== 'abre') fios.set(chaveDoFio(f), 'entrou');
+  for (const f of saiu) if (f.tipo !== 'aponta' && f.tipo !== 'abre') fios.set(chaveDoFio(f), 'saiu');
+  for (const id of pecas.keys()) if (u.peca.has(id)) so.add(id);
+  for (const f of u.s.fios) if (fios.has(chaveDoFio(f))) { so.add(f.de); so.add(f.para); }
+  // Quem passa por ali: as telas que chegam no que mudou. Só sobe, para não trazer o sistema inteiro.
+  const fila = [...so]; for (let i = 0; i < fila.length && i < 400; i++) for (const f of u.chega.get(fila[i]) ?? []) if (f.tipo === 'chama' && !so.has(f.de)) { so.add(f.de); fila.push(f.de); }
+  return { ix: u, so, pecas, fios };
+}
+/** O que mudou, em texto: serve para o pedido de revisão ou para contar à equipe. */
+export function mudancaEmTexto(ix: Indice, m: Mudou): string {
+  const l = novidades(ix, m);
+  return [resumoDaMudanca(ix, m), ...l.flatMap((n) => [`- ${semFichas(n.texto)}${onde(n.prova)}`, ...n.junto.map((t) => `  - ${semFichas(t)}`)])].join('\n');
 }
 
 /* ---------- Procurar e copiar ---------- */

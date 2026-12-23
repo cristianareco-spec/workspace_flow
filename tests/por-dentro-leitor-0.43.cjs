@@ -79,6 +79,16 @@ const LOJA = {
   const s = await ler(web, { antes: 'HEAD' });
   igual([s.mudou.arquivos, s.mudou.pecas.entrou, s.mudou.pecas.saiu], [2, ['tela:/relatório do mês'], ['api:GET /api/velha', 'tabela:antigos']], 'subpasta: só o que é dela conta');
 
+  /* ---------- a cópia em que um agente trabalha (git worktree, como a Frota cria) ---------- */
+  const l = path.join(raiz, 'loja'), copia = path.join(raiz, 'copias', 'pix'); poe(l, LOJA); poe(l, { '.gitignore': '.env*\n!.env.example\nnode_modules\n.next\n' });
+  git(l, 'init', '-q', '-b', 'main'); git(l, 'add', '-A'); git(l, 'commit', '-q', '-m', 'um'); const saiu = git(l, 'rev-parse', 'HEAD'); git(l, 'worktree', 'add', '-q', '-b', 'pix', copia, saiu);
+  const zero = await ler(copia, { antes: saiu }); igual([zero.git.ramo, zero.mudou.arquivos, zero.mudou.fios.entrou.length], ['pix', 0, 0], 'cópia recém-criada: lê o projeto e nada mudou');
+  poe(copia, { 'app/api/pix/route.ts': "import { db } from '@/lib/db';\nexport async function POST() { await db.from('pagamentos').insert({}); return new Response(); }" }); git(copia, 'add', '-A'); git(copia, 'commit', '-q', '-m', 'Pix'); // metade com commit
+  poe(copia, { 'app/pedidos/page.tsx': "export default function P() { return <button onClick={() => fetch('/api/pix', { method: 'POST' })}>Pix</button>; }" }); // metade sem
+  const ag = (await ler(copia, { antes: saiu })).mudou;
+  igual([ag.arquivos, ag.fios.entrou.map((f) => `${f.de} -${f.tipo}-> ${f.para}`).sort(), ag.fios.saiu.map((f) => `${f.de} -${f.tipo}-> ${f.para}`)], [2, ['api:POST /api/pix -grava-> tabela:pagamentos', 'tela:/pedidos -chama-> api:POST /api/pix'], ['tela:/pedidos -chama-> api:POST /api/pedidos']], 'o que o agente mudou no funcionamento, com e sem commit');
+  igual([git(l, 'status', '--short'), (await ler(l, { antes: 'HEAD' })).mudou.arquivos], ['', 0], 'o projeto de onde a cópia saiu continua igual');
+
   /* ---------- atalho para fora da pasta e pasta enorme ---------- */
   const d = path.join(raiz, 'd'); poe(d, { 'package.json': '{"dependencies":{"next":"15"}}', 'app/page.tsx': 'export default function P() { return null; }' });
   poe(path.join(raiz, 'segredo'), { 'app/fora/page.tsx': 'export default function F() { return null; }' });

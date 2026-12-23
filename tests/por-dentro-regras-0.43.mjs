@@ -55,7 +55,7 @@ igual(so.colunas.map((c) => c.filter((l) => l.k === 'peca').length), [1, 2, 1], 
 const cs = P.cenas(ix, id('/pedidos'));
 igual(cs.map((c) => `${P.dizGatilho(c.gatilho)}: ${c.passos.map((p) => `${P.VERBO[p.fio.tipo]} ${p.alvo.nome} [${p.depois.map((f) => `${f.tipo} ${f.para}`)}]`)}`), ['Ao abrir: chama GET /api/pedidos [le tabela:pedidos]', 'Ao clicar em “Salvar”: chama POST /api/pedidos [grava tabela:itens,grava tabela:pedidos,usa externo:stripe]'], 'ao abrir primeiro, depois cada botão');
 igual(P.cenas(ix, id('/clientes')).map((c) => P.dizGatilho(c.gatilho)), ['Ao enviar “Criar cliente”'], 'formulário');
-igual([undefined, { t: 'clicar' }, { t: 'enviar' }, { t: 'mudar' }, { t: 'mudar', x: 'Status' }].map(P.dizGatilho), ['Também', 'Num clique', 'Ao enviar o formulário', 'Ao mudar um campo', 'Ao mudar “Status”'], 'o gatilho em palavras');
+igual([undefined, { t: 'clicar' }, { t: 'enviar' }, { t: 'mudar' }, { t: 'mudar', x: 'Status' }].map(P.dizGatilho), ['Não deu para saber quando', 'Ao clicar', 'Ao enviar o formulário', 'Ao mudar um campo', 'Ao mudar “Status”'], 'o gatilho em palavras');
 const pr = P.paradas(ix, id('/pedidos'));
 igual(pr.map((x) => P.semFichas(x.texto)), ['Ao abrir, a tela Pedidos chama GET /api/pedidos.', 'GET /api/pedidos lê pedidos.', 'Ao clicar em “Salvar”, a tela Pedidos chama POST /api/pedidos.', 'POST /api/pedidos grava em itens.', 'POST /api/pedidos grava em pedidos.', 'POST /api/pedidos usa Stripe.'], 'passo a passo: uma frase por salto');
 certo(pr.every((x) => x.prova.arquivo && x.prova.linha > 0 && x.prova.trecho), 'todo passo tem arquivo, linha e a linha escrita');
@@ -91,7 +91,7 @@ igual([cel('tabela:pedidos', id('/pedidos')), cel('tabela:itens', id('/pedidos')
 const semTela = Object.fromEntries(Object.entries(LOJA).filter(([f]) => !/page\.tsx$/.test(f)));
 igual(P.matriz(P.indice(le(semTela))).colunas.map((c) => c.nome).sort(), ['limpar', 'pedidos'], 'sem telas: por área de API');
 const soltas = P.indice(le({ ...semTela, 'app/page.tsx': 'export default function I() { return <p>oi</p>; }' }));
-igual([P.matriz(soltas).colunas.length, P.resumo(soltas).centro?.peca.nome, P.resumo(soltas).centro?.quem[1]], [2, 'itens', 'APIs usam ela'], 'telas que não chegam em nenhum dado: mostra pelas APIs');
+igual([P.matriz(soltas).colunas.length, P.resumo(soltas).centro?.peca.nome, P.resumo(soltas).centro?.quem[1]], [2, 'itens', 'APIs mexem nela'], 'telas que não chegam em nenhum dado: mostra pelas APIs');
 
 /* ---------- o que mudou, em frases ---------- */
 const depois = { ...LOJA,
@@ -105,7 +105,7 @@ igual(nv.map((v) => `${v.k}${v.tom ? `/${v.tom}` : ''} ${P.semFichas(v.texto)}`)
   'mudou/risco Não achei mais a conferência de login em POST /api/pedidos.', 'mudou/bom A tabela clientes ganhou regras de acesso (RLS).', 'entrou Entrou a tela Relatorio.', 'saiu Saiu DELETE /api/limpar.', 'mudou A tabela clientes ganhou email.', 'saiu POST /api/pedidos não grava em mais itens.',
 ].map((t) => t.replace('não grava em mais itens', 'não grava mais em itens')), 'risco primeiro, e cada mudança numa frase');
 igual(nv[2].junto.map(P.semFichas), ['Relatorio agora chama GET /api/pedidos.'], 'as ligações da tela nova vêm junto dela');
-igual(P.resumoDaMudanca(d.ix, d.m), '5 arquivos mudaram. No funcionamento: entrou 1 tela; saiu 1 API e 1 ligação; mudaram por dentro 2 peças.', 'resumo da mudança');
+igual(P.resumoDaMudanca(d.ix, d.m), '5 arquivos mudaram. No funcionamento: entrou 1 tela; saíram 1 API e 1 ligação; mudaram por dentro 2 peças.', 'resumo da mudança');
 const so1 = muda(LOJA, { ...LOJA, 'app/page.tsx': `// oi\n${LOJA['app/page.tsx']}` }, 1);
 igual([P.resumoDaMudanca(so1.ix, so1.m), P.resumoDaMudanca(so1.ix, { ...so1.m, arquivos: 0 })], ['1 arquivo mudou, e o funcionamento continua igual.', 'Nada mudou desde então.'], 'mexeu no arquivo, não no funcionamento');
 
