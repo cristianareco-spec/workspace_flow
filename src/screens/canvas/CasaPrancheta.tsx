@@ -66,7 +66,7 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   const [tam, setTam] = useState({ w: 0, h: 0 });
   const [v, setV] = useState<Vis>({ x: 0, y: 0, k: 50 });
   const [rasc, setRasc0] = useState<Casa | null>(null), setRasc = (c: Casa | null) => { setRasc0(c); onRascunho(c); };
-  const [ini, setIni] = useState<Pt | null>(null), primeiro = useRef<Pt | null>(null), apagou = useRef<{ t: number; p: Pt } | null>(null);
+  const [ini, setIni] = useState<Pt | null>(null), primeiro = useRef<Pt | null>(null), agiu = useRef<{ t: number; p: Pt; ferr: Ferramenta } | null>(null);
   const [cur, setCur] = useState<Encaixe | null>(null), [livre, setLivre] = useState<Pt | null>(null), [semIma, setSemIma] = useState(false); // Shift: a peça cai onde a mão está, e a sombra dela também
   const [txt, setTxt] = useState(''), [medida, setMedida] = useState<[Pt, Pt] | null>(null), [giro, setGiro] = useState(0), [espaco, setEspaco] = useState(false);
   const [sombra, setSombra] = useState<Pt | null>(null); // cômodo passando por um lugar ocupado
@@ -195,8 +195,8 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
   /** Mostra embaixo do ponteiro o que a ferramenta vai fazer ali. */
   const mira = (p: Pt, solto: boolean) => { setLivre(p); setSemIma(solto); if (posta && !naPosta(p)) setPosta(null); if (tracando) setCur(encaixe(p, solto)); };
   /** A ferramenta age no ponto: fecha o trecho aberto ou põe a peça. */
-  function age(p: Pt, solto: boolean, id: string | null) {
-    if (!tracando) { colocar(p, solto, id); return; }
+  function age(p: Pt, solto: boolean, id: string | null, dedo = false) {
+    if (!tracando) { colocar(p, solto, id, dedo); return; }
     const q = encaixe(p, solto); setCur(q); fechaEm(q);
   }
   function pinca() { const [a, b] = [...dedos.current.values()]; gesto.current = { t: 'pinca', d: dist(a, b), c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v }; }
@@ -233,10 +233,13 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
     age(p, solto, id);
   }
   /** Põe a peça da ferramenta atual no ponto. */
-  function colocar(p: Pt, solto: boolean, id: string | null) {
+  function colocar(p: Pt, solto: boolean, id: string | null, dedo = false) {
     if (soVer) return;
-    if (ferr !== 'apagar' && naPosta(p)) return; // o segundo clique de um duplo clique
-    const entrou = (o: Posta) => { onSel(o.id); setPosta({ p, o, op }); };
+    // O segundo clique de um duplo clique poria outra peça no mesmo lugar, ou tiraria o que estava embaixo da apagada: a mesa levaria o cômodo junto.
+    // O mouse que sai dali e volta quer outra peça. O dedo não mostra por onde andou e erra mais o ponto: nele vale o tempo entre os toques.
+    const t = performance.now(), u = agiu.current, valeu = () => { agiu.current = { t, p, ferr }; }, duplo = !!u && u.ferr === ferr && t - u.t < 450 && dist(p, u.p) < (dedo ? 32 : 14) / v.k;
+    if (ferr === 'apagar' ? duplo : (dedo && duplo) || naPosta(p)) return;
+    const entrou = (o: Posta) => { onSel(o.id); setPosta({ p, o, op }); valeu(); };
     if (ferr === 'porta' || ferr === 'janela') {
       const a = paredePara(n, p, larg, Math.max(0.5, 26 / v.k));
       if (!a) { onDica(n.paredes.length ? 'Aqui não cabe. Escolha um trecho livre de parede.' : 'Desenhe as paredes primeiro.'); return; }
@@ -246,10 +249,8 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
     if (ferr === 'escada') { const o = { ...escadaEm(p), id: novoId('e') }; onCasa(darLugarNaEscada({ ...casa, niveis: casa.niveis.map((x, i) => (i === ni ? { ...x, escadas: [...x.escadas, o] } : x)) }, ni)); entrou(o); return; }
     if (ferr === 'movel') { const o = { ...movelEm(p, solto), id: novoId('m') }; poe({ ...casa.niveis[ni], moveis: [...casa.niveis[ni].moveis, o] }); entrou(o); return; }
     if (ferr === 'apagar') {
-      const a = acharPeca(casa, id), t = performance.now(); if (!a) return;
-      // O segundo clique de um duplo clique cairia no que estava embaixo: tirar a mesa levaria o cômodo junto.
-      if (apagou.current && t - apagou.current.t < 450 && dist(p, apagou.current.p) < 14 / v.k) return;
-      apagou.current = { t, p };
+      const a = acharPeca(casa, id); if (!a) return;
+      valeu();
       const b = casa.niveis[ni], comodo = a.lista === 'comodos'; poe(comodo ? apagarComodo(b, id!) : apagarPeca(b, id!), comodo ? id! : undefined); onSel(null);
     }
   }
@@ -286,7 +287,7 @@ export function Prancheta({ casa, fora, ni, ferr: ferr0, op, sel, mostra, custo,
     gesto.current = null;
     if (g.t === 'pan') { if (!g.andou && g.sel !== undefined) onSel(g.sel); return; }
     if (g.t === 'traco') { if (Math.hypot(t[0] - g.x, t[1] - g.y) > 10) fechaEm(encaixe(p, solto), true); return; }
-    if (g.t === 'toque') { if (ferr === 'apagar' ? !g.andou : dentro(e)) age(p, solto, g.id); return; }
+    if (g.t === 'toque') { if (ferr === 'apagar' ? !g.andou : dentro(e)) age(p, solto, g.id, true); return; }
     if (!g.andou) { onSel(g.sel === undefined ? g.id : g.sel); return; }
     // A casa mudou por fora durante o gesto (a IA, outra pessoa): refaz o movimento sobre a de agora.
     const f = g.fim && (g.fim.de === casa ? g.fim.casa : levarPeca(casa, g, g.fim.p, g.fim.solto, raio)?.casa);
