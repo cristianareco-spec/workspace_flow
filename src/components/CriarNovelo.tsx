@@ -246,8 +246,8 @@ export function GuiaNovelo({ n, guia }: { n: Novelo; guia: ReturnType<typeof gui
         <div className="nv-medidor" aria-hidden="true">{[0, 1, 2, 3].map((i) => <i key={i} className={i <= guia.nivel ? 'on' : ''} />)}</div>
       </header>
       <section><Titulo n={4} tom="ok" icone="ok">Faz sozinho, com prévia e desfazer</Titulo><ul>{guia.pode.map((x) => <li key={x}>{x}</li>)}</ul></section>
-      {guia.pede.length > 0 && <section><Titulo n={4} tom="atencao" icone="alert">Pede a sua confirmação</Titulo><ul>{guia.pede.map((x) => <li key={x}>{x}</li>)}</ul></section>}
-      <section><Titulo n={4} icone="lock">Nunca faz</Titulo><ul>{guia.nunca.map((x) => <li key={x}>{x}</li>)}</ul></section>
+      {guia.pede.length > 0 && <section className="pede"><Titulo n={4} tom="atencao" icone="alert">Pede a sua confirmação</Titulo><ul>{guia.pede.map((x) => <li key={x}>{x}</li>)}</ul></section>}
+      <section className="nunca"><Titulo n={4} icone="lock">Nunca faz</Titulo><ul>{guia.nunca.map((x) => <li key={x}>{x}</li>)}</ul></section>
     </aside>
   );
 }
