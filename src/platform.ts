@@ -379,7 +379,7 @@ export interface TarefaFrota {
   /** Só na demonstração da versão web. */
   exemplo?: boolean;
 }
-export type TipoPasso = 'voce' | 'leu' | 'procurou' | 'editou' | 'rodou' | 'conferiu' | 'web' | 'ajudante' | 'usou' | 'terminou' | 'falhou' | 'caiu' | 'interrompeu' | 'passou';
+export type TipoPasso = 'voce' | 'leu' | 'procurou' | 'editou' | 'rodou' | 'conferiu' | 'web' | 'ajudante' | 'usou' | 'segue' | 'terminou' | 'falhou' | 'caiu' | 'interrompeu' | 'passou';
 /** `projeto`: nas próximas tarefas dele também. Só para conferências simples, como os testes. */
 export type RespostaFrota = 'sim' | 'nao' | 'sempre' | 'projeto';
 /** Uma fala da conversa de uma tarefa. */
@@ -389,7 +389,7 @@ export interface FalaFrota {
   quem?: AgenteFrota; oque?: 'passou';
   /** O que ele fez nesta vez. */
   passos?: Pick<PassoFrota, 'tipo' | 'alvo' | 'vezes' | 'ok' | 'negado'>[];
-  fim?: 'terminou' | 'falhou' | 'interrompeu' | 'caiu'; motivo?: string;
+  fim?: 'terminou' | 'segue' | 'falhou' | 'interrompeu' | 'caiu'; motivo?: string;
 }
 export interface PassoFrota {
   n: number; tipo: TipoPasso; alvo: string; em: number; fim?: number; vezes?: number;

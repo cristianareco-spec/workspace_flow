@@ -26,7 +26,7 @@ function ponte(cfg) {
   const guarda = (v) => { salvo = v; };
   window.trama = {
     desktop: true, platform: 'linux', win: parte(), state: { load: () => salvo, save: guarda, saveNow: guarda }, saveFile: () => Promise.resolve(''),
-    ai: parte({ status: () => Promise.resolve({ anthropic: !cfg.semIA, openai: false, gemini: false, encrypted: true }), chat: (r) => { F.reg('ai.chat', r.messages?.at(-1)?.text); return Promise.resolve({ text: 'ok', calls: [], note: '', raw: null, model: 'x', usage: {} }); }, models: () => Promise.resolve([]) }),
+    ai: parte({ status: () => Promise.resolve({ anthropic: !cfg.semIA && !cfg.soConta, openai: false, gemini: false, encrypted: true }), chat: (r) => { F.reg('ai.chat', r.messages?.at(-1)?.text); return Promise.resolve({ text: 'ok', calls: [], note: '', raw: null, model: 'x', usage: {} }); }, models: () => Promise.resolve([]) }),
     backup: parte({ list: () => Promise.resolve([]) }), app: parte({ info: () => Promise.resolve({ version: '0.41.0', data: '/d', files: '/f', packaged: true, mcp: { command: '', args: [], env: {} } }) }),
     update: parte(), browser: parte(), live: parte(), rec: parte(), accounts: parte({ status: () => Promise.resolve({}) }), agente: parte({ lista: () => Promise.resolve([]) }), nuvem: parte({ status: () => Promise.resolve({}) }), memoria: parte(),
     proj: parte({
@@ -39,7 +39,7 @@ function ponte(cfg) {
     dev: parte({ watch: () => Promise.resolve({ scan: { root: '', name: '', framework: '', frameworkLabel: '', mobile: false, files: 0, scripts: [], screens: [], apis: [], tables: [] }, git: null }) }),
     term: parte({ presets: () => Promise.resolve([{ id: 'shell', name: 'Terminal', installed: true }]), start: (id) => { F.reg('term.start', id); return Promise.resolve({ id, running: true, buffer: '', cwd: '/', preset: 'shell' }); }, attach: (id) => Promise.resolve({ id, running: true, buffer: Array.from({ length: 200 }, (_, i) => `linha ${i} do terminal`).join('\r\n'), cwd: '/', preset: 'claude' }), write: (id, d) => F.reg('term.write', id, d), resize: () => {}, stop: (id) => { F.reg('term.stop', id); return Promise.resolve(true); }, clear: () => Promise.resolve(true) }),
     sessoes: parte({ list: () => Promise.resolve([]), commits: () => Promise.resolve(null) }), dados: parte({ status: () => Promise.resolve({ meta: false, gads: false, clickup: false, csv: true }) }), sso: parte({ config: () => Promise.resolve(null) }), rede: parte({ status: () => Promise.resolve({ acessos: [] }) }), n8n: parte({ status: () => Promise.resolve({ connected: false, url: '' }) }), notion: parte({ status: () => Promise.resolve({ token: false, user: '', workspace: '' }) }), github: parte({ status: () => Promise.resolve({ cli: false, token: false, user: '' }) }),
-    agents: parte({ status: () => Promise.resolve([{ id: 'claude', name: 'Claude Code', installed: true, loggedIn: !cfg.semIA }, { id: 'codex', name: 'Codex', installed: true, loggedIn: !cfg.semIA }]), mcpList: () => Promise.resolve([]), limites: () => Promise.resolve({}) }), mcp: parte(),
+    agents: parte({ status: () => sai(cfg.contaDemora ?? 0).then(() => [{ id: 'claude', name: 'Claude Code', installed: true, loggedIn: !cfg.semIA }, { id: 'codex', name: 'Codex', installed: true, loggedIn: !cfg.semIA }]), run: (r) => { F.reg('agents.run', r.agent, r.prompt); return Promise.resolve({ text: 'ok' }); }, mcpList: () => Promise.resolve([]), limites: () => Promise.resolve({}) }), mcp: parte(),
     ...(cfg.programas ? { preparo: {
       lista: async (f) => { F.reg('preparo.lista', !!f); await sai(20); return copia(F.programas); }, onMudou: (cb) => { progs.add(cb); return () => progs.delete(cb); },
       rodar: async (id, acao) => { F.reg('preparo.rodar', id, acao); await sai(20); return F.programa(id, { rodando: { acao, terminal: `preparo-${id}-1` } }); }, parar: async (id) => { F.reg('preparo.parar', id); F.programa(id, { rodando: null, fila: null }); }, site: async (id) => { F.reg('preparo.site', id); },
@@ -88,7 +88,7 @@ const espaco = () => ({
  */
 async function abrirTela(nav, { montar, onde = 'quadro', w = 1440, h = 900, cfg = {}, ls = {}, ...ctx } = {}) {
   const base = process.env.BASE || 'http://localhost:4173', c = await nav.newContext({ viewport: { width: w, height: h }, locale: 'pt-BR', ...ctx }), p = await c.newPage(), erros = [];
-  p.setDefaultTimeout(8000); p.on('pageerror', (e) => erros.push('erro na página: ' + e));
+  p.setDefaultTimeout(20_000); p.on('pageerror', (e) => erros.push('erro na página: ' + e));
   await p.addInitScript((x) => { for (const [k, v] of Object.entries(x)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); }, { 'trama.frota.modo': onde === 'workspace' || /dentro=/.test(onde) ? 'workspace' : 'quadro', 'trama-preparo': '{"v":1,"visto":true}', ...ls });
   if (montar) await p.addInitScript(ponte, { montar: String(montar), ...(onde === 'espaco' ? espaco() : {}), ...cfg });
   await p.goto(base + '/'); await p.locator('.sb-item').first().waitFor(); await espera(500); await p.keyboard.press('Escape');

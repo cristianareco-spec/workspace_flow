@@ -8,10 +8,13 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const base = process.env.BASE || 'http://localhost:5199', [qual, pasta] = process.argv.slice(2), erros = [];
 const ok = (v, o) => { if (!v) erros.push(o); }, espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const nav = await chromium.launch(), PECAS = '.kp-selo, .kp-cadeado, .kp-guarda, .kp-veu, .kp-card, .kp-limite, .kp-tela';
-const abrir = async (plano) => {
+const abrir = async (plano, semPlaca) => {
   const c = await nav.newContext({ viewport: { width: 1440, height: 900 } }), p = await c.newPage(); p.setDefaultTimeout(9000);
   // sem placa de vídeo o guarda em 3D ocupa o processador inteiro: aqui ele aparece na foto dele (modo leve)
-  await p.addInitScript(() => { try { localStorage.setItem('trama-leve', 'sempre'); } catch { /* */ } }); p.on('pageerror', (e) => erros.push('erro na página: ' + String(e).slice(0, 200)));
+  await p.addInitScript((semPlaca) => {
+    try { localStorage.setItem('trama-leve', semPlaca ? 'nunca' : 'sempre'); } catch { /* */ }
+    if (semPlaca) for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) if (C) for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) if (C.prototype[f]) { const era = C.prototype[f]; C.prototype[f] = function (...a) { if (window.falhar) { window.falhou = (window.falhou ?? 0) + 1; throw new Error('a placa falhou'); } return era.apply(this, a); }; }
+  }, semPlaca); p.on('pageerror', (e) => erros.push('erro na página: ' + String(e).slice(0, 200)));
   await p.goto(base + '/'); await p.locator('.sb-item').first().waitFor(); await espera(700); await p.keyboard.press('Escape'); await espera(300);
   const mudar = (x) => p.evaluate(async (v) => { const m = await import('/src/data/planos.ts'); m.definirAssinatura({ plano: v, situacao: 'ativa' }); m.fecharPlano(); }, x);
   if (plano !== 'padrao') await mudar(plano);
@@ -45,6 +48,12 @@ const casos = {
     await p.locator('.qmenu .qm-i[data-k="dev-raiox"]').first().click(); await janela.waitFor(); ok(await janela.locator('.td').isVisible() && /197,90/.test(await janela.innerText()), 'card de desenvolvimento abre o tramapify. dev'); await p.keyboard.press('Escape'); await espera(400); ok(await t.conta('.react-flow__node') === nos, 'e nada foi criado');
     const ia = await p.evaluate(async () => { const { runTool } = await import('/src/ai/tools.ts'), { useTrama } = await import('/src/data/store.ts'), { useJanelaPlano } = await import('/src/data/planos.ts'); const id = useTrama.getState().spaces[0].id, conta = () => useTrama.getState().boards[id].nodes.length, a = conta(), r = {}; try { await runTool('criar_elementos', { espaco_id: id, elementos: [{ tipo: 'pipe', titulo: 'Vendas' }] }); r.pipe = 'criou'; } catch (e) { r.pipe = e.message; } r.igual = conta() === a; try { await runTool('criar_espaco', { nome: 'X' }); r.espaco = 'criou'; } catch (e) { r.espaco = e.message; } await runTool('criar_elementos', { espaco_id: id, elementos: [{ tipo: 'nota', texto: 'oi' }] }); r.nota = conta() === a + 1; r.janela = useJanelaPlano.getState().janela; return r; });
     ok(/plano trama/.test(ia.pipe) && ia.igual && /plano trama/.test(ia.espaco), 'a IA não cria o que o plano não cobre: ' + JSON.stringify(ia)); ok(ia.nota && ia.janela === null, 'a IA continua criando o que é livre, sem abrir janela'); await t.fecha();
+  },
+  /** A placa de vídeo abre o 3D e falha logo no primeiro desenho do guarda: fica a foto dele, e nunca um quadrado vazio. */
+  async placa() {
+    const t = await abrir('padrao', true), { p } = t;
+    await p.evaluate(async () => { (await import('/src/three/pelo.ts')).abrirPalco(); window.falhar = true; }); await t.mudar(null); await t.ir('Novelos'); await p.locator('.kp-guarda').waitFor(); await p.waitForFunction(() => window.falhou > 0); await espera(500);
+    ok(await t.conta('.kp-guarda.em3d') === 0 && await p.locator('.kp-guarda img:visible').count() > 0, 'sem a placa de vídeo, o guarda fica na foto'); await t.foto('placa'); await t.fecha();
   },
   async semente() {
     const t = await abrir('semente'); ok(await t.conta('.kp-limite') === 1 && /de 1/.test(await t.p.locator('.kp-limite').innerText()), 'grátis: medidor de espaços'); ok(await t.conta('.kp-card') === 0, 'grátis: sem card trancado na grade'); await t.foto('semente-espacos');

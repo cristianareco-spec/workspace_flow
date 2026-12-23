@@ -312,11 +312,10 @@ export function montarGuarda(cv: HTMLCanvasElement, tam: number, estado: EstadoG
   const c = new Cena(p.env, tam >= 180 ? 56 : 40);
   c.qualidade(qual); c.tema(cadeadoClaro);
   const v: Vista = { cv, g, c, px, visivel: true };
-  const mostrar = () => { try { if (calmo()) c.pousa(); desenhar(v); } catch (e) { desligarPalco(e); } };
+  const mostrar = () => { try { if (calmo()) c.pousa(); desenhar(v); return true; } catch (e) { desligarPalco(e); return false; } };
   aoFalhar.add(falhou); vistas.add(v); io?.observe(cv);
-  c.muda(estado); mostrar();
-  // Falhou logo no primeiro desenho: quem chamou fica com a foto.
-  if (!abrirPalco()) { aoFalhar.delete(falhou); io?.unobserve(cv); c.dispose(); return null; }
+  c.muda(estado);
+  if (!mostrar()) { aoFalhar.delete(falhou); io?.unobserve(cv); c.dispose(); return null; } // falhou no primeiro desenho: fica a foto
   acordar();
   let relogio = 0;
   return {

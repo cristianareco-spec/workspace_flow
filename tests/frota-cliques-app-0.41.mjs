@@ -36,7 +36,9 @@ try {
   await page.getByRole('tab', { name: 'Workspace' }).click(); const barra = page.getByLabel('O que você quer no projeto?'); await barra.waitFor(); await page.waitForTimeout(900);
   const dividir = page.locator('.fr-comando').getByRole('button', { name: 'Dividir com a IA' }); ok(await dividir.isDisabled(), 'sem pedido, não divide');
   const copias = g('worktree', 'list'); await barra.fill('Loja completa com Pix, estoque e relatório'); await dividir.click();
-  await page.waitForTimeout(1200); await foto('clique-dividir');
+  // o campo só limpa quando a conversa mandou mesmo; num computador ocupado isso passa de um segundo
+  for (let i = 0; i < 40 && await barra.inputValue(); i++) await page.waitForTimeout(250);
+  await page.waitForTimeout(600); await foto('clique-dividir');
   const conversa = await page.evaluate(() => [...document.querySelectorAll('.chat-dock, .chat, [class*="chat"]')].map((x) => x.innerText + [...x.querySelectorAll('textarea')].map((y) => y.value).join('\n')).join('\n'));
   ok(/Divida este pedido em tarefas para a Frota, no projeto “loja”/.test(conversa) && /Pix, estoque e relatório/.test(conversa), 'o pedido chega na conversa ' + conversa.slice(0, 300));
   ok(await barra.inputValue() === '' && g('worktree', 'list') === copias, 'dividir não começa nada');

@@ -14,7 +14,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { acharPrograma, envComPath } = require('./caminhos.cjs');
+const { acharPrograma, encerrarTerminal, envComPath } = require('./caminhos.cjs');
 const { ipcMain, app } = require('electron');
 
 const WIN = process.platform === 'win32';
@@ -260,6 +260,7 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
   function abrir(id, { file, args, cwd, env, nome, aoTexto, aoSair, preset = 'frota' }) {
     const key = safeId(id), old = sessions.get(key);
     if (old?.alive) throw new Error('Este terminal já está aberto.');
+    if (saindo) throw new Error('O trama está fechando.'); // uma tarefa ainda sendo preparada não abre um agente depois da saída
     const guarda = preset !== 'preparo'; // entrar na conta mostra códigos: isso não vai para o histórico em disco
     const p = loadPty().spawn(file, args, { name: 'xterm-256color', cols: 110, rows: 32, cwd, env: { ...env, TERM_PROGRAM: 'Trama', COLORTERM: 'truecolor' } });
     const s = { p, buf: old?.buf && preset === 'frota' ? old.buf + '\r\n' : '', preset, cwd, alive: true, logQ: guarda ? `\n===== ${new Date().toISOString()} · ${nome} · ${cwd} =====\n` : '', started: Date.now(), aviso: '' };
@@ -297,7 +298,8 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     return [...sessions.values()].filter((s) => s.alive && own(PRESETS, s.preset) && (PRESETS[s.preset].bin === bin || naFrente(s) === bin)).length;
   };
 
-  const killAll = () => { for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); if (s.alive) try { s.p.kill(); } catch { /* */ } } };
+  let saindo = false;
+  const killAll = () => { saindo = true; for (const [k, s] of sessions) { flushLog(k, s); clearInterval(s.timer); clearInterval(s.vigia); if (s.alive) encerrarTerminal(s.p); } };
   app.on('will-quit', killAll); // e não "before-quit": ali a pessoa ainda pode escolher Voltar
   return { abrir, esquecer, fecharEm, usando };
 }

@@ -61,7 +61,7 @@ export function ChatDock() {
   const history = useTrama((s) => s.chatHistory[scope]) ?? [];
   const spaceName = useTrama((s) => s.spaces.find((x) => x.id === scope)?.name);
   const [keys, setKeys] = useState<Record<Provider, boolean> | null>(null);
-  const [agents, setAgents] = useState<AgentInfo[]>([]);
+  const [agents, setAgents] = useState<AgentInfo[]>(); // vazio = ainda não respondeu
   const [text, setText] = useState('');
   const [busy, setBusyState] = useState(false);
   const setBusy = (b: boolean) => { setBusyState(b); useChatUI.setState({ busy: b }); };
@@ -126,7 +126,7 @@ export function ChatDock() {
   }, [text]);
 
   const configured = (Object.keys(NAMES) as Provider[]).filter((k) => keys?.[k]);
-  const ready = agents.filter((x) => x.installed && x.loggedIn).map((x) => x.id);
+  const ready = (agents ?? []).filter((x) => x.installed && x.loggedIn).map((x) => x.id);
   const via: AgentId | undefined = settings.chatVia && ready.includes(settings.chatVia) ? settings.chatVia : (!configured.length ? ready[0] : undefined);
   const provider = via ? undefined : configured.includes(settings.provider) ? settings.provider : configured[0];
   const label = via ? AGENT_NAMES[via] : provider ? NAMES[provider] : 'IA';
@@ -135,12 +135,14 @@ export function ChatDock() {
   const pick = (v: string) => (v.startsWith('agent:') ? setSettings({ chatVia: v.slice(6) as AgentId }) : setSettings({ provider: v as Provider, chatVia: undefined }));
 
   // Pedido que já vem para enviar (ex.: "Desenhar com IA" nos modelos): manda assim que a IA estiver pronta.
+  // As chaves respondem na hora; a conta da pessoa demora mais. Quem conversa por ela espera, em vez de desistir ou gastar a chave.
+  const esperaConta = !agents && (!configured.length || !!settings.chatVia);
   useEffect(() => {
-    if (!pending.current || !keys || busy) return;
+    if (!pending.current || !keys || esperaConta || busy) return;
     const t = pending.current;
     pending.current = '';
     if (provider || via) { void sendRef.current?.(t); useChatUI.getState().foi?.(); useChatUI.setState({ foi: undefined }); }
-  }, [keys, provider, via, busy]);
+  }, [keys, provider, via, busy, esperaConta]);
   const sendRef = useRef<((raw: string) => Promise<void>) | null>(null);
 
   const send = useCallback(async (raw: string) => {
@@ -254,7 +256,7 @@ export function ChatDock() {
           <div className="chat-list" ref={list}>
             {!desktop ? (
               <Setup web />
-            ) : keys && !provider && !via ? (
+            ) : keys && !esperaConta && !provider && !via ? (
               <Setup />
             ) : msgs.length === 0 && !busy ? (
               <div className="chat-empty">
@@ -262,7 +264,7 @@ export function ChatDock() {
                 <p>Eu leio e mexo no trama: crio mapas, fluxogramas, notas, etapas com conteúdo pronto e organizo o workspace de cada etapa. Tudo pode ser desfeito com Ctrl+Z.</p>
                 <div className="chat-sugs">
                   {suggestions.map((s, i) => (
-                    <motion.button key={s} className="chat-sug" onClick={() => send(s)} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>{s}</motion.button>
+                    <motion.button key={s} className="chat-sug" onClick={() => (esperaConta ? useChatUI.getState().ask(s, true) : send(s))} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>{s}</motion.button>
                   ))}
                 </div>
               </div>

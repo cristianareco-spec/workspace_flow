@@ -61,7 +61,7 @@ function configClaude(url, token) {
   return {
     hooks: {
       UserPromptSubmit: g(10), PreToolUse: g(10), PostToolUse: g(10), PostToolUseFailure: g(10), PermissionRequest: g(ESPERA_PERMISSAO),
-      Notification: g(10), Stop: g(10), StopFailure: g(10), SessionEnd: g(10),
+      Notification: g(10), SubagentStop: g(10), Stop: g(10), StopFailure: g(10), SessionEnd: g(10),
     },
     // mesmo que a pessoa tenha liberado comandos no Claude dela, estes sempre perguntam na frota
     permissions: { ask: [
@@ -99,18 +99,26 @@ const perigoDe = (cmd) => { const s = String(cmd ?? '').slice(0, MAX_TEXTO); ret
  * caminhos daqui de dentro e opções que não trocam de pasta, de configuração nem de programa. O resto pergunta toda vez:
  * "build:publish" publica, "npm test --prefix ../outro" sai da cópia e "make test deploy" faz as duas coisas.
  */
-const PARTE = 'unit|units|unidade|unitarios|integration|integracao|e2e|ci|types?|ts|js|css|html|styles|web|api|app|ui|server|client|all|todos|coverage|cov|quick|fast|smoke|node|browser|src|code';
+const PARTE = 'unit|units|unidade|unitarios|integration|integracao|e2e|ci|types?|ts|js|css|html|styles|web|api|app|ui|server|client|all|todos|coverage|cov|quick|fast|smoke|node|browser|src|code|fix|run|lint|check';
 const SIMPLES = new RegExp(`^(?:${[
-  `(?:npm|pnpm) t|(?:npm|pnpm|yarn|bun) (?:run )?(?:${CONFERE})(?::(?:${PARTE}))?`,
-  '(?:(?:npx|bunx)(?: --no-install| --no)? |pnpm exec |yarn )?(?:vitest(?: run)?|jest|mocha|ava|playwright test|cypress run|tsc(?: (?:-p|--project) \\w[\\w./-]*)?|eslint|oxlint|biome (?:check|lint)|prettier --check|pytest|ruff check|mypy|phpunit|rspec)',
+  `(?:npm|pnpm) t|(?:npm|pnpm|yarn|bun) (?:run )?(?:build:(?:prod|production|dev)|(?:${CONFERE})(?::(?:${PARTE}))?)`,
+  '(?:(?:npx|bunx)(?: --no-install| --no)? |pnpm exec |yarn )?(?:vitest(?: run)?|jest|mocha|ava|playwright test|cypress run|tsc|eslint|oxlint|biome (?:check|lint)|prettier --check|pytest|ruff check|mypy|phpunit|rspec)',
   'go (?:test|vet|build)|cargo (?:test|check|clippy|build)|python3? -m (?:pytest|unittest|mypy)|dotnet (?:test|build)|flutter (?:test|analyze)|node --test',
 ].join('|')})(?= |$)`);
 /** Nestes, a palavra seguinte é mais uma coisa a fazer, e não um arquivo para conferir. */
-const SO_ISSO = /^(?:make (?:test|lint|check|build)|mvn (?:test|verify)|(?:\.\/)?gradlew? (?:test|check|build))(?= |$)/;
-const OPCAO = /^(?:--|-[bqsvx]|-vv|--(?:run|ci|silent|verbose|quiet|coverage|bail|fix|strict|noEmit|runInBand|if-present|passWithNoTests|release|no-(?:watch|cache|color|emit)|watch(?:All)?=false|max-warnings=\d+|reporter=\w+))$/;
+const SO_ISSO = /^(?:make (?:test|lint|check|build)|mvn (?:test|verify)|(?:\.\/)?gradlew? (?:test|check|build))(?: (?:-[qsv]|--(?:quiet|silent|info|offline|no-daemon)))*$/;
+const OPCAO = /^(?:--|-[bkqstvx]|-vv|-(?:run|race|short|cover|count=\d+)|--(?:run|ci|silent|verbose|quiet|coverage|bail|fix|strict|noEmit|build|project|grep|ext|nocapture|runInBand|if-present|passWithNoTests|release|no-(?:watch|cache|color|emit)|watch(?:All)?=false|(?:max-warnings|test-threads)=\d+|(?:reporter|project)=[\w-]+))$/;
+/** Um arquivo ou pasta daqui de dentro (também "tests/x.py::test_y" e ".ts,.tsx"). Texto entre aspas, só no nome do teste. */
+const ALVO = /^[\w@.][\w@.,/-]*(?:::\w+)*$/, NOME = /^(["'])[\w .,:@/-]*\1$/, PEDE_NOME = /^(?:-[tk]|-run|--grep)$/;
+/** Uma conferência que roda arquivos só roda os de teste: "node --test deploy.js" rodaria o deploy. As que só analisam leem qualquer um. */
+const SO_ANALISA = /lint|tsc|type-?check|prettier|biome|mypy|ruff|vet|clippy|analyze|format/, RODA_TUDO = /mocha|unittest|node --test/;
+const PROGRAMA = /\.(?:[cm]?[jt]sx?|py|rb|php|sh)(?:::|$)/i, DE_TESTE = /(?:^|[/._-])(?:tests?|testes?|specs?|e2e|__tests__)(?=[/._-]|$)/i;
 function conferenciaSimples(c) {
-  const so = SO_ISSO.exec(c), m = so ?? SIMPLES.exec(c); if (!m) return false;
-  return c.slice(m[0].length).split(' ').slice(1).every((x) => OPCAO.test(x) || (!so && /^[\w@.][\w@./-]*$/.test(x) && !/(?:^|\/)\.\.(?:\/|$)/.test(x)));
+  if (SO_ISSO.test(c)) return true;
+  const m = SIMPLES.exec(c); if (!m) return false;
+  const l = c.slice(m[0].length + 1).match(/"[^"]*"|'[^']*'|[^ ]+/g) ?? [], pacote = /tsc$|^cargo/.test(m[0]);
+  if (l.join(' ') !== c.slice(m[0].length + 1)) return false; // tem algo que não é palavra separada por um espaço
+  return l.every((x, i) => OPCAO.test(x) || (pacote && x === '-p') || (NOME.test(x) && PEDE_NOME.test(l[i - 1] ?? '')) || (ALVO.test(x) && !/(?:^|\/)\.\.(?:\/|$)/.test(x) && (SO_ANALISA.test(m[0]) || DE_TESTE.test(x) || !(RODA_TUDO.test(m[0]) || PROGRAMA.test(x)))));
 }
 const podeSempre = (ferramenta, input) => TERMINAL.test(ferramenta) && typeof input?.command === 'string' && input.command.length <= 200 && conferenciaSimples(input.command) && !perigoDe(input.command);
 
@@ -118,11 +126,11 @@ const podeSempre = (ferramenta, input) => TERMINAL.test(ferramenta) && typeof in
 const SEGREDO = /(^|\/)(\.env(\.(?!example$|sample$|template$)[\w.-]+)?|[^/]*\.pem|[^/]*\.key|id_rsa|id_ed25519|credentials\.json|[^/]*\.p12|[^/]*\.pfx)$/i;
 
 /** O que instalar, montar ou testar cria de novo. Uma cópia com só isto pode sair sem perguntar nada. */
-const REFAZ_PASTA = /(?:^|\/)(?:node_modules|bower_components|vendor|Pods|\.trama(?:-[a-f0-9]{8})?|dist|build|out|target|coverage|test-results|playwright-report|storybook-static|\.(?:next|nuxt|output|svelte-kit|astro|angular|turbo|cache|parcel-cache|vite|vercel|netlify|wrangler|expo|nyc_output|gradle|dart_tool|idea|vscode|pytest_cache|mypy_cache|ruff_cache|tox|venv)|venv|__pycache__|[^/]+\.egg-info)(?:\/|$)/i;
-const REFAZ_ARQUIVO = /(?:^|\/)(?:[^/]+\.(?:log|tsbuildinfo|pyc)|\.eslintcache|\.stylelintcache|\.coverage|\.DS_Store|Thumbs\.db|desktop\.ini|next-env\.d\.ts)$/i;
+const REFAZ_PASTA = /(?:^|\/)(?:node_modules|bower_components|vendor|Pods|\.trama(?:-[a-f0-9]{8})?|dist|build|out|target|coverage|test-results|playwright-report|storybook-static|\.husky\/_|obj|_build|deps|htmlcov|\.build|\.react-router|\.nitro|\.(?:next|nuxt|output|svelte-kit|astro|angular|turbo|cache|parcel-cache|vite|vercel|netlify|wrangler|expo|nyc_output|gradle|dart_tool|idea|vscode|pytest_cache|mypy_cache|ruff_cache|tox|venv)|venv|__pycache__|[^/]+\.egg-info)(?:\/|$)/i;
+const REFAZ_ARQUIVO = /(?:^|\/)(?:[^/]+\.(?:log|tsbuildinfo|pyc)|\.eslintcache|\.phpunit\.result\.cache|\.yarn\/install-state\.gz|\.stylelintcache|\.coverage|\.DS_Store|Thumbs\.db|desktop\.ini|next-env\.d\.ts)$/i;
 const seRefaz = (f) => REFAZ_PASTA.test(f) || REFAZ_ARQUIVO.test(f);
 /** Destas pastas, as que também servem para guardar um resultado pedido. As outras são só de programas. */
-const podeSerResultado = (f) => /(?:^|\/)(?:out|output|build|dist|vendor|target)\/$/i.test(f);
+const podeSerResultado = (f) => /^(?:.*?\/)?(?:out|output|build|dist|target)(?=\/)/i.exec(f)?.[0] ?? '';
 
 const TERMINAL = /^(?:Bash|PowerShell)$/;
 const EDITA = /^(?:Edit|MultiEdit|Write|NotebookEdit|apply_patch|Delete)$/;
@@ -211,16 +219,18 @@ function passosDe(t, evento, d, agora) {
     case 'PostToolUseFailure': return mudarPasso(t, combinaCom(d, t.copia), { ok: false, fim: agora, erro: d.is_interrupt === true ? 'Você interrompeu.' : String(d.error ?? '').trim().slice(0, 1200) });
     case 'Interrompido': return t.passos?.at(-1)?.tipo === 'interrompeu' ? t : novoPasso(t, { tipo: 'interrompeu', alvo: '', em: agora });
     case 'Stop': return novoPasso(t, { tipo: 'terminou', alvo: '', em: agora });
+    case 'Ajudantes': return novoPasso(t, { tipo: 'segue', alvo: '', em: agora });
     case 'StopFailure': return novoPasso(t, { tipo: 'falhou', alvo: FALHAS[d.error] || curto(d.detalhe, 160) || 'A IA parou por um erro.', em: agora });
     default: return t;
   }
 }
 
 /** O que o agente fez desde a última mensagem, para a conversa guardada: sem os marcos, e no máximo 40. */
-const MARCO = /^(?:voce|terminou|falhou|interrompeu|caiu|passou)$/;
+const MARCO = /^(?:voce|segue|terminou|falhou|interrompeu|caiu|passou)$/;
 function vezDe(t) {
-  const l = t.passos ?? [], i = l.findLastIndex((p) => p.tipo === 'voce' || p.tipo === 'passou');
-  return l.slice(i + 1).filter((p) => !MARCO.test(p.tipo)).slice(-40).map(({ tipo, alvo, vezes, ok, negado }) => ({ tipo, alvo, ...(vezes > 1 ? { vezes } : {}), ...(ok === false ? { ok } : {}), ...(negado ? { negado } : {}) }));
+  if (t.atividade === 'abrindo') return []; // ele ainda não começou
+  const l = t.passos ?? [], ate = MARCO.test(l.at(-1)?.tipo) ? l.length - 1 : l.length, i = l.slice(0, ate).findLastIndex((p) => MARCO.test(p.tipo));
+  return l.slice(i + 1).filter((p) => !MARCO.test(p.tipo)).slice(-40).map(({ tipo, alvo, vezes, ok, negado, pediu }) => ({ tipo, alvo, ...(pediu && ok === undefined && !negado ? { pediu } : {}), ...(vezes > 1 ? { vezes } : {}), ...(ok === false ? { ok } : {}), ...(negado ? { negado } : {}) }));
 }
 
 /* ---------- sinais viram fatos ---------- */
@@ -234,11 +244,11 @@ function permissaoRespondida(t, agora) {
 /** Aplica um sinal do agente. Devolve um objeto novo; sinal desconhecido não muda nada. */
 function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
   const d = dados && typeof dados === 'object' ? dados : {};
-  const CONHECIDOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'SessionEnd', 'Interrompido', 'Segue'];
+  const CONHECIDOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'SessionEnd', 'Interrompido', 'Segue', 'Ajudantes', 'Acordou'];
   if (!CONHECIDOS.includes(evento)) return t0;
   let t = { ...passosDe(t0, evento, d, agora), ultimoSinal: agora };
   delete t.confianca; delete t.naTela;
-  if (/^(?:UserPromptSubmit|PreToolUse|PermissionRequest|Stop)$/.test(evento)) delete t.interrompida; // voltou a trabalhar
+  if (/^(?:UserPromptSubmit|PreToolUse|PermissionRequest|Stop|Ajudantes|Acordou)$/.test(evento)) delete t.interrompida; // voltou a trabalhar
   if (typeof d.session_id === 'string' && ID_SESSAO.test(d.session_id)) t.sessaoId = d.session_id;
   switch (evento) {
     case 'UserPromptSubmit': {
@@ -266,11 +276,12 @@ function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
         const q = d.tool_input?.questions?.[0]?.question ?? (d.tool_name === 'ExitPlanMode' ? 'O plano está pronto. Pode seguir?' : '');
         return mudar({ ...t, pergunta: curto(q, 300) }, 'pergunta', agora);
       }
-      const antes = t.atividade === 'permissao' ? t.antes : t.atividade === 'conferindo' ? 'conferindo' : 'trabalhando';
+      // respondido, ele volta ao que era: um ajudante pode pedir com o principal já parado, ou com uma pergunta aberta
+      const antes = t.atividade === 'permissao' ? t.antes : /^(?:conferindo|pergunta|parado|falhou)$/.test(t.atividade) ? t.atividade : 'trabalhando';
       return { ...t, atividade: 'permissao', desde: agora, antes, permissao: { ...permissaoDe(d.tool_name, d.tool_input), em: agora } };
     }
     case 'Notification': {
-      if (d.notification_type === 'idle_prompt' || d.notification_type === 'agent_completed') return t.atividade === 'trabalhando' || t.atividade === 'conferindo' ? mudar(t, 'parado', agora) : t;
+      if (d.notification_type === 'idle_prompt') return t.atividade === 'trabalhando' || t.atividade === 'conferindo' ? mudar(t, 'parado', agora) : t;
       if (d.notification_type === 'agent_needs_input' || d.notification_type === 'elicitation_dialog') return t.atividade === 'permissao' ? t : mudar(d.message ? { ...t, pergunta: curto(d.message, 300) } : t, 'pergunta', agora);
       return t;
     }
@@ -278,6 +289,15 @@ function aplicarSinal(t0, evento, dados = {}, agora = Date.now()) {
       const { permissao: _p, antes: _a, fazendo: _z, pergunta: _q, ...r } = t;
       if (evento === 'StopFailure') return { ...r, atividade: 'falhou', desde: agora, ...(d.error === 'rate_limit' ? { limite: true } : {}), falha: FALHAS[d.error] || (d.detalhe ? `A IA parou por um erro: ${curto(d.detalhe, 240)}` : 'A IA parou por um erro. Tente continuar daqui.') };
       return { ...r, atividade: 'parado', desde: agora, turnos: (t.turnos || 0) + 1, resposta: String(d.last_assistant_message ?? '').trim().slice(0, 6000) };
+    }
+    case 'Ajudantes': { // encerrou a própria vez, mas os ajudantes continuam: ele volta sozinho quando terminarem
+      const { permissao: _p, antes: _a, pergunta: _q, ...r } = t, n = d.ajudantes?.length ?? 1;
+      return mudar({ ...r, fazendo: n > 1 ? `Esperando ${n} ajudantes` : 'Esperando um ajudante' }, 'trabalhando', agora);
+    }
+    case 'Acordou': { // um ajudante (ou um comando no fundo) terminou. O pedido que outro deixou no quadro continua lá
+      if (t.atividade === 'permissao') return t;
+      const { falha: _f, limite: _l, pergunta: _q, fazendo: _z, ...r } = t;
+      return mudar(r, 'trabalhando', agora);
     }
     case 'Segue': { // a pergunta que só aparecia no terminal foi respondida lá
       if (t.atividade !== 'pergunta') return t0;
@@ -360,4 +380,4 @@ function programaDireto(agente, file, { win, existe, node }) {
   return js && node ? { file: node, antes: [js] } : null;
 }
 
-module.exports = { vezDe, PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, telaSemEspaco, perguntaConfianca, promptRecado, fraseDoTrama, arquivosDe, visivel, podeSerResultado, edita: (f) => EDITA.test(f), terminal: (f) => TERMINAL.test(f), recadoDePassagem, passou, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };
+module.exports = { combinaCom, vezDe, PERGUNTA, ESPERA_PERMISSAO, MAX_PASSOS, mudarPasso, AGENTES, ID_SESSAO, tituloDe, nomeRamo, promptInicial, argumentos, configClaude, ehConferencia, perigoDe, podeSempre, fazendoDe, permissaoDe, aplicarSinal, permissaoRespondida, fechou, telaSemEspaco, perguntaConfianca, promptRecado, fraseDoTrama, arquivosDe, visivel, podeSerResultado, edita: (f) => EDITA.test(f), terminal: (f) => TERMINAL.test(f), recadoDePassagem, passou, programaDireto, SEGREDO, seRefaz, foiInterrompido, curto };

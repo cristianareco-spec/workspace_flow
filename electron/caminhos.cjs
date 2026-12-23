@@ -217,10 +217,28 @@ function acharPrograma(bin, extras = [], forcar = false) {
   return null;
 }
 
-/** .cmd/.bat do Windows precisa passar pelo cmd.exe; os argumentos são sempre nossos (fixos). */
+/**
+ * .cmd/.bat do Windows (quem instala pelo npm) precisa passar pelo cmd.exe; os argumentos são sempre nossos (fixos).
+ * O cmd.exe não entende \" : sem as opções do terceiro item o Node troca as aspas, e ele responde que '"...codex.cmd"'
+ * não é reconhecido. Quem chama passa as opções adiante. O chcp faz os acentos da resposta chegarem certos.
+ */
 function lancar(file, args) {
-  if (WIN && /\.(cmd|bat)$/i.test(file)) return [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', [`"${file}"`, ...args.map((a) => (/[\s"&|<>^]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a))].join(' ')]];
-  return [file, args];
+  if (!WIN || !/\.(cmd|bat)$/i.test(file)) return [file, args, {}];
+  const linha = [`"${file}"`, ...args.map((a) => (/[\s"&|<>^%]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a))].join(' ');
+  return [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `"chcp 65001 >nul & ${linha}"`], { windowsVerbatimArguments: true }];
+}
+/** O mesmo, para o terminal: lá uma lista também teria as aspas trocadas, e um texto só vai como está. */
+const paraTerminal = (file, args) => { const [f, a, o] = lancar(file, args); return [f, o.windowsVerbatimArguments ? a.join(' ') : a]; };
+/**
+ * Encerra um terminal quando o trama vai fechar. No Windows, o "kill" da biblioteca (node-pty) fica na fila até o programa
+ * escrever a primeira letra, e o programa só nasce um instante depois de o terminal abrir. Fechando o trama nesse meio-tempo,
+ * o agente continuava rodando sozinho. Aqui quem ainda não nasceu não nasce mais, e quem acabou de nascer é encerrado.
+ * (_isReady e _agent são de dentro do node-pty; sem eles vale só o "kill". Serve só na saída: o aviso de fim não chega.)
+ */
+function encerrarTerminal(p) {
+  const a = WIN && !p._isReady ? p._agent : null, pid = a?.innerPid;
+  try { if (a?.kill) a.kill(); else p.kill(); } catch { /* já fechou */ }
+  if (pid > 0) try { process.kill(pid); } catch { /* já fechou */ }
 }
 
-module.exports = { lancar, esquecerFaltas, definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };
+module.exports = { lancar, paraTerminal, encerrarTerminal, esquecerFaltas, definirEscolhidos, buscaRasa, lerSaidaReg, acharPrograma, pathCompleto, envComPath, pastas, doCli, expandir, chavePath, _pastasConhecidas: pastasConhecidas };

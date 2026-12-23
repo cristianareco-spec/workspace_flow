@@ -4,13 +4,13 @@
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const pty = require('@lydell/node-pty');
-const { criarFrota } = require('../../electron/frota.cjs');
-const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
+const { criarFrota } = require('../../electron/frota.cjs'), { encerrarTerminal } = require('../../electron/caminhos.cjs');
+const erros = []; const ok = (c, m) => { if (!c) erros.push(m); }; const WIN = process.platform === 'win32';
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-frota-'));
 const g = (dir, ...a) => execFileSync('git', ['-c', 'user.name=Ana', '-c', 'user.email=ana@exemplo.com', '-c', 'commit.gpgsign=false', '-c', 'safe.directory=*', ...a], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
-const FALSO = path.join(__dirname, 'agente-falso.cjs');
+const FALSO = path.join(__dirname, 'agente-falso.cjs'), abertos = new Set();
 
 let seq = 0;
 function projetoNovo() {
@@ -27,14 +27,15 @@ function motor(extra = {}, DATA = path.join(T, `dados ${++seq}`), opcoes = {}) {
   const m = { DATA, sim: true, perguntas: [], log: path.join(T, `log-${++seq}`), mudancas: 0, ambientes: [], terminais: {}, naoMorre: false };
   fs.writeFileSync(m.log, '');
   m.f = criarFrota({
-    DATA, win: false, achar: (a) => (m.sem === a ? null : process.execPath),
-    env: () => ({ ...process.env, HOME: T, GIT_CONFIG_NOSYSTEM: '1', LOG_AGENTE: m.log, ...extra }),
+    DATA, win: WIN, achar: (a) => (m.sem === a ? null : process.execPath),
+    env: () => ({ ...process.env, HOME: T, USERPROFILE: T, ...(WIN ? {} : { GIT_CONFIG_NOSYSTEM: '1' }), // no Windows vale o Git como ele se instala: é ele que troca o fim de linha (autocrlf)
+      LOG_AGENTE: m.log, ...extra }),
     confirmar: async (p) => { m.perguntas.push(p); await dorme(0); return m.sim; }, aoMudar: (l) => { m.mudancas++; m.ultima = l; },
-    abrir: (chave, o) => { m.ambientes.push(o.env); const p = m.terminais[chave.slice(6)] = pty.spawn(o.file, [FALSO, ...o.args], { cwd: o.cwd, env: o.env, cols: 100, rows: 30 }); p.onData(o.aoTexto); p.onExit((e) => o.aoSair(e.exitCode)); return { write: (d) => p.write(d), kill: () => { if (!m.naoMorre) p.kill(); } }; },
+    abrir: (chave, o) => { m.ambientes.push(o.env); const p = m.terminais[chave.slice(6)] = pty.spawn(o.file, [FALSO, ...o.args], { cwd: o.cwd, env: o.env, cols: 100, rows: 30 }); abertos.add(p); p.onData(o.aoTexto); p.onExit((e) => { abertos.delete(p); o.aoSair(e.exitCode); }); return { write: (d) => p.write(d), kill: () => { if (!m.naoMorre) p.kill(); } }; },
     ...opcoes,
   });
   m.t = (id) => m.f.lista().find((x) => x.id === id);
-  m.ate = async (id, fn, oque, ms = 9000) => { const fim = Date.now() + ms; while (Date.now() < fim) { const t = m.t(id); if (t && fn(t)) return t; await dorme(40); } erros.push(`tempo esgotado: ${oque} → ${JSON.stringify(m.t(id))}`); return m.t(id); };
+  m.ate = async (id, fn, oque, ms = 9000) => { const fim = Date.now() + ms * (WIN ? 3 : 1); while (Date.now() < fim) { const t = m.t(id); if (t && fn(t)) return t; await dorme(40); } erros.push(`tempo esgotado: ${oque} → ${JSON.stringify(m.t(id))}`); return m.t(id); };
   m.linhas = () => fs.readFileSync(m.log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   m.copia = (id) => JSON.parse(fs.readFileSync(path.join(DATA, 'frota.json'), 'utf8')).find((x) => x.id === id).copia;
   return m;
@@ -45,7 +46,14 @@ const parado = (t) => t.atividade === 'parado';
 async function rodar(PARTES) {
   const quais = process.argv[2] ? [process.argv[2]] : Object.keys(PARTES);
   await Promise.all(quais.map((q) => PARTES[q]().catch((e) => erros.push(`${q}: ${e.stack}`))));
-  await dorme(300); fs.rmSync(T, { recursive: true, force: true, maxRetries: 3 });
+  for (const p of abertos) encerrarTerminal(p); // como o app faz ao sair (electron/terminal.cjs)
+  await dorme(300);
+  // no Windows, um terminal que ainda está fechando segura a pasta em que estava: a sobra não é defeito do motor
+  try { fs.rmSync(T, { recursive: true, force: true, maxRetries: WIN ? 6 : 3, retryDelay: 100 }); } catch (e) { if (!WIN) throw e; }
   console.log(JSON.stringify({ erros }, null, 1)); process.exit(erros.length ? 1 : 0);
 }
-module.exports = { fs, path, T, g, ok, erros, dorme, falha, parado, projetoNovo, motor, rodar };
+/** "Só a pessoa lê": no Windows quem cuida disso é a pasta dela, e estes números não dizem nada. */
+const soDela = (f, modo = 0) => WIN || (modo ? (fs.statSync(f).mode & 0o777) === modo : (fs.statSync(f).mode & 0o077) === 0);
+/** O texto de um arquivo, com o fim de linha do Linux: no Windows o Git grava \r\n sozinho, e isso não muda o conteúdo. */
+const texto = (...p) => { const s = fs.readFileSync(path.join(...p), 'utf8'); return WIN ? s.replace(/\r\n/g, '\n') : s; };
+module.exports = { WIN, soDela, texto, fs, path, T, g, ok, erros, dorme, falha, parado, projetoNovo, motor, rodar };

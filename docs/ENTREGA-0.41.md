@@ -1,7 +1,8 @@
 # Entrega da 0.41: o que entrou, onde e como foi provado
 
-Este arquivo junta três tabelas. A primeira é a que o kit do app pede. A segunda mostra a prova das duas frentes da primeira
-pergunta. A terceira diz o que só a sua conta ou o seu computador podem confirmar.
+Este arquivo junta quatro partes. A primeira é a tabela que o kit do app pede. A segunda mostra a prova das duas frentes da
+primeira pergunta. A terceira diz o que só a sua conta ou o seu computador podem confirmar. A quarta conta o que as revisões
+independentes acharam na Frota e o que continua sendo limite.
 
 **Como ler:** ✅ colocada · ⏳ espera a cobrança existir · ➖ ficou de fora, com o motivo.
 
@@ -102,7 +103,57 @@ Prova: `tests/frota-varios-app-0.41.mjs`, `frota-motor-0.41.cjs`, `frota-convers
 | Entrar na sua conta do Google pelo trama | Ajustes → Contas conectadas. Se o Google recusar, aparece o botão que abre no navegador do computador. |
 | WhatsApp, Slack e Notion com as suas contas | Conversas e Integrações, na barra lateral |
 | Cada agente com a sua assinatura | Frota → Preparar os agentes, e depois uma tarefa pequena com cada um |
-| O instalador no Windows | Só existe depois de publicar a versão |
+| O instalador no Windows, antes de publicar | Cada envio a este ramo já monta um, e confere que o app abre. No GitHub: Actions → App Windows → a execução mais recente → Artifacts → Trama-instalador-windows. |
+| Agente instalado pelo npm, no Windows | Frota → Preparar os agentes: ele aparece na lista, e "Entrar" abre o terminal dele |
 | Os personagens num computador com placa de vídeo | Abrir Novelos e rolar a página |
 | O mapa do projeto num projeto seu | Frota → Workspace → "Ver por dentro" → Mapa |
 | Atualizar um agente de verdade | Quando sair uma versão nova, o cartão aparece na Frota: clicar em "Atualizar" |
+
+## 4. O que as revisões acharam na Frota
+
+Depois de pronta e testada, a Frota passou por duas rodadas de revisores que não tinham escrito o código. A tarefa deles era
+quebrar o motor. Cada achado virou primeiro um teste que falhava, e depois o conserto.
+
+| O que podia acontecer | Como ficou |
+|---|---|
+| Tarefas do Cursor, do Antigravity e do Copilot sumiam do quadro ao reabrir o app | ✅ Continuam no quadro |
+| Um comando de "só olhar" lia um arquivo fora da cópia, gravava ou rodava um programa sem perguntar | ✅ Conferido em três terminais de verdade (bash, dash e zsh) |
+| "Sempre" valia para mais do que a pessoa liberou | ✅ Só testes, revisão de código e montagem, com o nome exato |
+| Um recado do trama respondia "Sim" a um pedido aberto no terminal | ✅ Com um pedido aberto, o trama não digita nada |
+| O "sim" dado para a cópia liberava o mesmo comando no projeto | ✅ Cada resposta vale para um pedido só |
+| Dois ajudantes pediam o mesmo comando, e o pedido do segundo sumia do quadro quando o do primeiro acabava | ✅ Fica no quadro até você responder |
+| Um resultado gravado em pasta que o Git ignora sumia ao juntar | ✅ A janela avisa, e a cópia fica |
+| "Acertar" escrevia por cima de trabalho que só existia na cópia | ✅ Ele para e explica |
+| O Claude Code avisava "terminei" com os ajudantes dele ainda escrevendo, e dava para juntar metade | ✅ O cartão espera o último ajudante, também depois de um Esc. Conferido no Claude Code de verdade, com uma IA de teste |
+| Um recado que o agente não leu se perdia | ✅ Vai junto com o próximo |
+| A conversa dizia que rodou um comando que ninguém permitiu | ✅ Mostra "Pediu permissão" ou "Você negou" |
+
+Prova: `tests/frota-revisao-0.41.cjs`, `frota-olhar-0.41.cjs`, `frota-juntar-0.41.cjs` e `frota-fila-0.41.cjs`.
+
+### O que apareceu ao testar num Windows de verdade
+A cada envio, o GitHub abre um Windows limpo e roda a Frota nele: o motor inteiro e o app na tela, com tarefas, permissões,
+terminal, conflito, junção e conversa. Os agentes são de teste, então nenhuma conta é usada.
+
+| O que acontecia | Como ficou |
+|---|---|
+| Fechando o trama logo depois de começar uma tarefa, o agente continuava rodando sozinho | ✅ Fecha junto com o trama |
+| A mesma pasta com dois nomes (atalho, disco de rede, nome curto do Windows) virava dois projetos, e o trama pedia permissão de novo | ✅ Um projeto só, com o nome que você escolheu |
+| "Sempre neste projeto" não era lembrado nessas pastas | ✅ Vale para a pasta, com qualquer um dos nomes |
+
+Também foi conferido lá: com um arquivo do projeto aberto em outro programa, "Juntar ao projeto" recusa e o projeto volta a ser
+o que era.
+
+Prova: `tests/frota-app-0.41.mjs`, `conversa-tarefa-app-0.41.mjs`, `fechar-app-0.41.mjs`, `terminal-fechar-0.41.cjs` e
+`tests/apoio/motor-todos.cjs`, chamados por `.github/workflows/frota-windows.yml`.
+
+### Limites que continuam
+
+| Limite | O que fazer |
+|---|---|
+| A cópia evita misturar os trabalhos, mas não é um cofre: um comando que você permite pode mexer fora dela | Ler o comando antes de permitir. O pedido avisa quando ele roda fora da cópia. |
+| Os agentes param quando o app fecha | A tarefa e a conversa continuam. Clicar em "Continuar". |
+| `node_modules` e `.env` não vão para a cópia | O agente instala de novo, e pede permissão |
+| A cópia pode ficar no computador depois de juntar (Yarn, Prisma, Cypress e Rails deixam arquivos nela) | Abrir a tarefa: "A cópia ficou no computador" mostra o que existe só nela. Depois, "Tirar do quadro" pergunta antes de apagar. |
+| Num arquivo antigo do Windows, sem UTF-8, o agente pode trocar os acentos | Conferir as mudanças antes de juntar |
+| O trama só conta os ajudantes que seguem no fundo quando o agente é o Claude Code. No Codex, no Cursor e no Copilot isso não foi conferido | Antes de juntar, olhar na aba Terminal da tarefa se ainda há algo rodando |
+| No Windows de verdade, a Frota foi testada com agentes de teste. Os programas oficiais com a sua conta ainda não foram abertos lá, e no Mac nada foi testado | Ver a parte 3 |

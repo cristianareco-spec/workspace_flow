@@ -1,10 +1,18 @@
 // Frota (0.41): o motor com Git de verdade, terminal de verdade e um agente de mentira que fala como o Claude Code
 // (gancho HTTP) e como o Codex (gancho por comando, passando pelo electron/frota-sinal.cjs).
 // Uso: node tests/frota-motor-0.41.cjs [parte]   (sem parte roda tudo; partes: outros, outrosTela, outrosCuidados, assumir, basico, permissao, juntar, conflito, trocado, aninhado, cuidados, passos, resto)
-const { fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
+const { texto, WIN, soDela, fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
 
 const PARTES = {
   // Cursor, Antigravity e Copilot: a mesma tarefa, cada um com o jeito dele de avisar e de receber a resposta
+  /** A mesma pasta com dois nomes: um atalho, um disco de rede, o nome curto do Windows. A tarefa fica no projeto que a pessoa escolheu. */
+  async atalho() {
+    const real = projetoNovo(), atalho = path.join(T, 'atalho da loja'), m = motor(); fs.symlinkSync(real, atalho, 'junction');
+    const t = await m.f.criar({ root: atalho, agente: 'claude', pedido: 'Atalho\nescrever novo.txt oi' }); await m.ate(t.id, parado, 'pelo atalho');
+    ok(m.t(t.id).raiz === atalho && (await m.f.projeto(atalho)).root === atalho, `a tarefa aparece no projeto escolhido, e não num segundo com outro nome: ${m.t(t.id).raiz}`);
+    ok((await m.f.juntar(t.id)).ok && texto(real, 'novo.txt') === 'oi\n', 'e o trabalho entra nele'); m.f.fechar();
+    const d = motor({}, m.DATA); ok(d.t(t.id)?.raiz === atalho, 'depois de fechar e abrir também'); d.f.fechar();
+  },
   async outros() {
     const root = projetoNovo(), m = motor(), NOMES = { cursor: 'Cursor', antigravity: 'Antigravity', copilot: 'GitHub Copilot' };
     const pedido = (q) => `Tela ${q}\nler preco.txt\nescrever ${q}/tela.txt linha 1|linha 2\nescrever ${q}.txt oi\ncomando git status\ncomando npm test\ncomando npm test\ncomando git push\nescrever ../fora-${q}.txt x\nfalhar npm run lint\najudante`;
@@ -109,7 +117,7 @@ const PARTES = {
     const { Worker } = require('node:worker_threads'), w = new Worker("const h=require('node:http').createServer((q,r)=>{q.resume();q.on('end',()=>{if(q.url==='/500')r.statusCode=500;r.end('{}')})}).listen(0,'127.0.0.1',()=>require('node:worker_threads').parentPort.postMessage(h.address().port))", { eval: true }), porta = await new Promise((ok2) => w.once('message', ok2)), U = `http://127.0.0.1:${porta}`;
     ok(JSON.parse(diz('cursor', '\ufeff{"hook_event_name":"beforeShellExecution"}', U)).permission === 'deny' && diz('cursor', { hook_event_name: 'preToolUse' }, U) === '{}' && JSON.parse(diz('cursor', { hook_event_name: 'preToolUse' }, `${U}/500`)).permission === 'deny' && JSON.parse(diz('antigravity', { hookEventName: 'PreToolUse' }, U)).decision === 'force_ask', 'resposta sem decisão não aprova comando'); await w.terminate();
     // o projeto já tem ganchos do Cursor: os dele continuam valendo, os do trama não entram na junção, e a atualização chega
-    const root = projetoNovo(), m = motor(), H = path.join(root, '.cursor/hooks.json'), deles = (n) => JSON.stringify({ version: 1, hooks: { stop: [{ command: `echo ${n} >> "${T}/deles"` }] } }, null, 2) + '\n';
+    const root = projetoNovo(), m = motor(), H = path.join(root, '.cursor/hooks.json'), deles = (n) => JSON.stringify({ version: 1, hooks: { stop: [{ command: WIN ? `[IO.File]::AppendAllText('${T}\\deles', "${n}\`n")` : `echo ${n} >> "${T}/deles"` }] } }, null, 2) + '\n';
     fs.mkdirSync(path.dirname(H)); fs.writeFileSync(H, deles('um')); g(root, 'add', '-A'); g(root, '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'ganchos');
     const { id } = await m.f.criar({ root, pedido: 'Um\nescrever preco.txt um|AAA|tres', agente: 'cursor' }); await m.ate(id, (x) => x.confianca, 'ordens do projeto: a pessoa confia'); m.terminais[id].write('a');
     await m.ate(id, (x) => parado(x) && x.mudou.arquivos === 1, 'termina com um arquivo só'); await dorme(300);
@@ -117,7 +125,7 @@ const PARTES = {
     ok(g(c, 'status', '--porcelain', '-uall') === '' || !g(c, 'status', '--porcelain', '-uall').includes('.cursor'), 'o arquivo do projeto não aparece como mudado');
     fs.writeFileSync(H, deles('dois')); fs.writeFileSync(path.join(root, 'preco.txt'), 'um\nBBB\ntres\n'); g(root, '-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'z');
     ok((await m.f.juntar(id)).conflito?.join() === 'preco.txt', 'bateu só no arquivo do trabalho'); await m.f.acertar(id); await m.ate(id, (x) => parado(x) && x.turnos === 2, 'acertou'); await dorme(300);
-    ok(fs.readFileSync(path.join(c, '.cursor/hooks.json'), 'utf8').includes('echo dois') && fs.readFileSync(path.join(c, '.cursor/hooks.json'), 'utf8').includes('TRAMA_SINAL'), 'a cópia recebeu a versão nova dos ganchos do projeto');
+    ok(fs.readFileSync(path.join(c, '.cursor/hooks.json'), 'utf8').includes('dois') && fs.readFileSync(path.join(c, '.cursor/hooks.json'), 'utf8').includes('TRAMA_SINAL'), 'a cópia recebeu a versão nova dos ganchos do projeto');
     const r = await m.f.juntar(id); ok(r.ok && !r.sobrou && fs.readFileSync(H, 'utf8') === deles('dois') && g(root, 'status', '--porcelain') === '', 'os ganchos do projeto ficam como eram ' + JSON.stringify(r));
     // alguém mudou o arquivo que o trama pôs: isso já é trabalho, e a cópia não some calada
     const b = await m.f.criar({ root: projetoNovo(), pedido: 'Dois\nescrever b.txt x', agente: 'cursor' }); await m.ate(b.id, (x) => parado(x) && x.mudou.arquivos === 1, 'termina'); await dorme(300);
@@ -134,7 +142,7 @@ const PARTES = {
     ok(ta.mudou.mais === 3 && ta.mudou.menos === 1 && ta.resposta === 'Terminei.', 'contagem do claude ' + JSON.stringify(ta.mudou));
     ok(ta.arquivos?.length === 2 && ta.arquivos.every((x) => x.arquivo && !x.arquivo.startsWith('/')), 'nomes dos arquivos ao vivo ' + JSON.stringify(ta.arquivos));
     ok(tb.sessaoId === '01a29e00-136c-79c0-9707-a608a2e225a8', 'sessão do codex guardada');
-    ok(fs.readFileSync(path.join(root, 'preco.txt'), 'utf8') === 'um\ndois\ntres\n' && !fs.existsSync(path.join(root, 'outra.txt')), 'o projeto não muda enquanto os agentes trabalham');
+    ok(texto(root, 'preco.txt') === 'um\ndois\ntres\n' && !fs.existsSync(path.join(root, 'outra.txt')), 'o projeto não muda enquanto os agentes trabalham');
     ok(g(root, 'status', '--porcelain') === '', 'projeto limpo');
     const l = m.linhas(), la = l.find((x) => x.args?.includes('--settings')).args;
     ok(!la.some((x) => /[$`"&;]/.test(x)) && la.includes('--model') && la[la.indexOf('--model') + 1] === 'opus' && la[la.indexOf('--effort') + 1] === 'high', 'pedido não entra cru na linha de comando');
@@ -180,7 +188,7 @@ const PARTES = {
     // o servidor local não aceita quem não tem o passe
     const cfg = JSON.parse(fs.readFileSync(path.join(m.DATA, 'frota/config', a.id + '.json'), 'utf8')); const url = cfg.hooks.Stop[0].hooks[0].url;
     ok((await fetch(url, { method: 'POST', body: '{}' })).status === 403 && (await fetch(url, { headers: cfg.hooks.Stop[0].hooks[0].headers })).status === 403, 'sem passe, recusado');
-    ok((fs.statSync(path.join(m.DATA, 'frota/config', a.id + '.json')).mode & 0o077) === 0, 'passe só para a pessoa');
+    ok(soDela(path.join(m.DATA, 'frota/config', a.id + '.json')), 'passe só para a pessoa');
     m.f.fechar();
   },
   async juntar() {
@@ -189,14 +197,14 @@ const PARTES = {
     await falha(m.f.juntar(a.id), /ainda está trabalhando/, 'juntar trabalhando');
     await m.ate(a.id, (t) => parado(t) && t.mudou.arquivos === 1, 'termina'); await dorme(500);
     const wt = m.copia(a.id);
-    m.sim = false; ok((await m.f.juntar(a.id)).ok === false && fs.readFileSync(path.join(root, 'preco.txt'), 'utf8').includes('dois'), 'sem confirmar, nada muda'); m.sim = true;
-    fs.writeFileSync(path.join(root, 'preco.txt'), 'mexido\n'); await falha(m.f.juntar(a.id), /não gravadas em preco\.txt/, 'projeto com mudança não gravada'); ok(fs.readFileSync(path.join(root, 'preco.txt'), 'utf8') === 'mexido\n', 'mudança da pessoa preservada'); g(root, 'checkout', '--', 'preco.txt');
+    m.sim = false; ok((await m.f.juntar(a.id)).ok === false && texto(root, 'preco.txt').includes('dois'), 'sem confirmar, nada muda'); m.sim = true;
+    fs.writeFileSync(path.join(root, 'preco.txt'), 'mexido\n'); await falha(m.f.juntar(a.id), /não gravadas em preco\.txt/, 'projeto com mudança não gravada'); ok(texto(root, 'preco.txt') === 'mexido\n', 'mudança da pessoa preservada'); g(root, 'checkout', '--', 'preco.txt');
     g(root, 'checkout', '-q', '-b', 'outro'); await falha(m.f.juntar(a.id), /ramo outro/, 'projeto em outro ramo'); g(root, 'checkout', '-q', 'main');
     fs.writeFileSync(path.join(wt, '.env'), 'X=1\n'); await falha(m.f.juntar(a.id), /chaves ou senhas/, 'arquivo de chaves'); fs.rmSync(path.join(wt, '.env'));
     fs.mkdirSync(path.join(wt, 'node_modules')); fs.writeFileSync(path.join(wt, 'node_modules/x'), '');
     const r = await m.f.juntar(a.id);
     ok(r.ok && !r.sobrou, 'juntou ' + JSON.stringify(r));
-    ok(fs.readFileSync(path.join(root, 'preco.txt'), 'utf8').includes('DOIS') && g(root, 'status', '--porcelain') === '', 'projeto com a mudança e limpo');
+    ok(texto(root, 'preco.txt').includes('DOIS') && g(root, 'status', '--porcelain') === '', 'projeto com a mudança e limpo');
     ok(!fs.existsSync(wt) && !g(root, 'branch').includes('trama/') && g(root, 'worktree', 'list').trim().split('\n').length === 1, 'cópia e ramo removidos');
     ok(!fs.existsSync(path.join(T, 'gancho-rodou')), 'ganchos do projeto não rodam');
     const t = m.t(a.id); ok(t.juntada?.commit && !t.viva && t.mudou.arquivos === 1, 'fato guardado');
@@ -214,7 +222,7 @@ const PARTES = {
     await m.f.acertar(b.id);
     await m.ate(b.id, (t) => parado(t) && t.turnos === 2 && !t.conflito, 'agente acerta');
     const l = await m.f.arquivos(b.id); ok(l.length === 1 && l[0].mais === 1, 'mostra só o que é desta tarefa ' + JSON.stringify(l));
-    ok((await m.f.juntar(b.id)).ok && fs.readFileSync(path.join(root, 'preco.txt'), 'utf8') === 'um\nBBB\nAAA\ntres\n', 'as duas mudanças no projeto');
+    ok((await m.f.juntar(b.id)).ok && texto(root, 'preco.txt') === 'um\nBBB\nAAA\ntres\n', 'as duas mudanças no projeto');
     m.f.fechar();
     // agente que não resolve: as marcas esquecidas não entram
     const m2 = motor({ NAO_RESOLVE: '1' }); const c = await m2.f.criar({ root, pedido: 'C\nescrever preco.txt zero', agente: 'claude' });
@@ -230,12 +238,12 @@ const PARTES = {
     await dorme(500);
     // repositório de fora com um filtro que rodaria um programa assim que o trama olhasse as mudanças
     const ruim = path.join(T, 'ruim'); fs.mkdirSync(ruim); g(ruim, 'init', '-q'); g(ruim, 'config', 'filter.x.clean', `touch "${T}/filtro-rodou"; cat`);
-    const ca = m.copia(a.id), elo = fs.readFileSync(path.join(ca, '.git'), 'utf8');
-    fs.writeFileSync(path.join(ca, '.gitattributes'), '* filter=x\n'); fs.writeFileSync(path.join(ca, '.git'), `gitdir: ${ruim}/.git\n`);
+    const ca = m.copia(a.id), elo = fs.readFileSync(path.join(ca, '.git'), 'utf8'), liga = (s) => { fs.rmSync(path.join(ca, '.git')); fs.writeFileSync(path.join(ca, '.git'), s); }; // no Windows ele é escondido, e só se troca apagando
+    fs.writeFileSync(path.join(ca, '.gitattributes'), '* filter=x\n'); liga(`gitdir: ${ruim}/.git\n`);
     await falha(m.f.arquivos(a.id), /ligação/, 'cópia ligada a outro lugar não é lida');
     await falha(m.f.juntar(a.id), /ligação/, 'cópia ligada a outro lugar não é juntada');
     ok(!fs.existsSync(path.join(T, 'filtro-rodou')), 'filtro de fora não roda');
-    fs.writeFileSync(path.join(ca, '.git'), elo); fs.rmSync(path.join(ca, '.gitattributes'));
+    liga(elo); fs.rmSync(path.join(ca, '.gitattributes'));
     ok((await m.f.arquivos(a.id)).length === 1, 'com a ligação certa volta a ler');
     const cb = m.copia(b.id), fora = path.join(T, 'fora'); fs.mkdirSync(fora);
     fs.rmSync(path.join(cb, '.trama'), { recursive: true }); fs.symlinkSync(fora, path.join(cb, '.trama'));
@@ -316,7 +324,7 @@ const PARTES = {
     await m.f.acertar(gr.id); await m.ate(gr.id, (t) => parado(t) && t.turnos === 2, 'acerto sem resolver');
     await falha(m.f.juntar(gr.id), /duas versões/, 'marcas num arquivo grande'); g(cg, 'add', 'grande.txt'); await falha(m.f.juntar(gr.id), /duas versões/, 'marcas escondidas com git add');
     // a pasta do projeto dentro da cópia virou um atalho para fora
-    ok(m.t(sub.id).raiz === path.join(root, 'apps/site') && m.t(sub.id).root === root, 'a tarefa sabe de que pasta saiu ' + m.t(sub.id).raiz);
+    ok(m.t(sub.id).raiz === path.join(root, 'apps', 'site') && path.relative(m.t(sub.id).root, fs.realpathSync.native(root)) === '', 'a tarefa sabe de que pasta saiu ' + m.t(sub.id).raiz);
     const cu = m.copia(sub.id), fora = path.join(T, 'fora-sub'); fs.mkdirSync(fora); await m.f.parar(sub.id); fs.renameSync(path.join(cu, 'apps/site'), path.join(cu, 'apps/antes')); fs.symlinkSync(fora, path.join(cu, 'apps/site'));
     const quantos = m.linhas().length; await falha(m.f.mandar(sub.id, 'Ajuste'), /trocada/, 'agente não reabre fora da cópia'); ok(m.linhas().length === quantos && !fs.readdirSync(fora).length, 'nada abriu nem foi escrito fora');
     // arquivo já preparado no projeto (git add) também tem aviso em português
@@ -355,7 +363,7 @@ const PARTES = {
     ok(!(await m4.f.projeto(nova)).pronto, 'sem histórico'); const p = await m4.f.preparar(nova); ok(p.pronto && p.ramo === 'main' && p.semGravar === 0 && g(nova, 'ls-files').trim() === '.gitignore\nindex.html', 'histórico criado sem chaves: ' + g(nova, 'ls-files'));
     const mono = projetoNovo(); fs.mkdirSync(path.join(mono, 'apps/site'), { recursive: true }); fs.writeFileSync(path.join(mono, 'apps/site/a.txt'), 'a\n'); g(mono, 'add', '-A'); g(mono, '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'site');
     const s = await m4.f.criar({ root: path.join(mono, 'apps/site'), pedido: 'escrever a.txt b', agente: 'claude' }); await m4.ate(s.id, (x) => parado(x) && x.mudou.arquivos === 1, 'subpasta');
-    ok(m4.linhas()[0].cwd.endsWith('apps/site') && (await m4.f.juntar(s.id)).ok && fs.readFileSync(path.join(mono, 'apps/site/a.txt'), 'utf8') === 'b\n', 'projeto numa subpasta'); m4.f.fechar();
+    ok(m4.linhas()[0].cwd.endsWith(path.join('apps', 'site')) && (await m4.f.juntar(s.id)).ok && texto(mono, 'apps/site/a.txt') === 'b\n', 'projeto numa subpasta'); m4.f.fechar();
   },
 };
 rodar(PARTES);

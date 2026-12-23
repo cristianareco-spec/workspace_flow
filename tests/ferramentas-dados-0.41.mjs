@@ -3,7 +3,7 @@
  *
  *   node --experimental-strip-types tests/ferramentas-dados-0.41.mjs
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { FERRAMENTAS, GRUPOS, buscarFerramentas, ferramenta, gaiola, temFerramenta } from '../src/data/ferramentas.ts';
 import { carreiras, cruzamentos, fioFirme, fioSolto } from '../src/data/tear.ts';
 
@@ -24,6 +24,9 @@ for (const f of FERRAMENTAS) {
   ok(!f.fio || /^#[0-9A-F]{6}$/i.test(f.fio), `${f.nome}: cor do fio válida`);
 }
 ok(!('mark' in FERRAMENTAS[0]), 'as letras no lugar do logo saíram');
+const src = new URL('../src/', import.meta.url), codigo = readdirSync(src, { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f));
+ok(codigo.length > 200, 'leu o código do app inteiro');
+for (const f of codigo) ok(!/\bmark: ['"][A-Z][a-z]?['"]/.test(readFileSync(new URL(f.replaceAll('\\', '/'), src), 'utf8')), `${f} trouxe de volta as letras no lugar dos logos`);
 ok(temFerramenta('figma') && !temFerramenta('orkut') && !temFerramenta('constructor'), 'só o que existe tem ícone');
 igual(ferramenta('gads').nome, 'Google Ads', 'acha pelo nome curto');
 igual(buscarFerramentas('AUTOMAÇÃO').map((f) => f.id), ['claude', 'n8n'], 'a busca não liga para acento nem maiúscula');

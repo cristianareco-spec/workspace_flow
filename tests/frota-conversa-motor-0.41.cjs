@@ -2,7 +2,7 @@
 // - a conversa não se perde: fechar o app, trocar de agente e juntar ao projeto não apagam nenhuma fala
 // - "Sempre neste projeto" vale para as próximas tarefas dele, cai quando o package.json muda e dá para tirar
 // Motor de verdade, com o agente de mentira. Uso: node tests/frota-conversa-motor-0.41.cjs [parte]
-const { fs, path, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
+const { soDela, fs, path, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
 const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
 const quem = (l) => l.map((x) => (x.de === 'agente' ? x.quem : x.de)), fez = (f) => f.passos.map((p) => `${p.tipo} ${p.alvo}`);
 const nova = async (m, root, pedido, agente = 'claude') => { const t = await m.f.criar({ root, agente, pedido }); return m.ate(t.id, parado, `${agente}: ${pedido.slice(0, 30)}`); };
@@ -23,7 +23,7 @@ rodar({
     // continuar depois de reabrir soma, e não recomeça
     await n.f.mandar(t.id, 'Mais uma\nler preco.txt'); await n.ate(t.id, (x) => parado(x) && x.falas >= 11, 'depois de reabrir'); igual(quem(n.f.conversa(t.id)).slice(-2), ['voce', 'codex'], 'soma no fim');
     // uma linha cortada (o computador desligou no meio) não leva o resto
-    const arq = path.join(m.DATA, 'frota-conversas', `${t.id}.jsonl`); ok((fs.statSync(arq).mode & 0o077) === 0, 'só a pessoa lê o arquivo'); fs.appendFileSync(arq, '\n{"em":1,"de":"voce","tex'); await n.f.mandar(t.id, 'Depois do susto\nler preco.txt'); await n.ate(t.id, (x) => parado(x) && x.falas >= 13, 'depois da linha cortada'); igual([n.f.conversa(t.id).length, n.f.conversa(t.id).at(-2).texto.split('\n')[0]], [13, 'Depois do susto'], 'só a linha ruim some');
+    const arq = path.join(m.DATA, 'frota-conversas', `${t.id}.jsonl`); ok(soDela(arq), 'só a pessoa lê o arquivo'); fs.appendFileSync(arq, '\n{"em":1,"de":"voce","tex'); await n.f.mandar(t.id, 'Depois do susto\nler preco.txt'); await n.ate(t.id, (x) => parado(x) && x.falas >= 13, 'depois da linha cortada'); igual([n.f.conversa(t.id).length, n.f.conversa(t.id).at(-2).texto.split('\n')[0]], [13, 'Depois do susto'], 'só a linha ruim some');
     // juntou ao projeto: ainda dá para ler. Tirou do quadro: o arquivo vai junto
     await n.f.juntar(t.id); ok(!!n.t(t.id).juntada && n.f.conversa(t.id).length === 13, 'depois de juntar, a conversa continua'); await n.f.descartar(t.id); ok(!fs.existsSync(arq), 'sair do quadro leva a conversa'); await falha(Promise.resolve().then(() => n.f.conversa(t.id)), /não encontrada/, 'tarefa que saiu'); n.f.fechar();
   },

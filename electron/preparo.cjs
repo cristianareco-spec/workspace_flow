@@ -204,14 +204,14 @@ function temLogin(id, casa, env = process.env) {
 /** Liga à janela do trama. `frota`, `terminal` e `conversas` sabem quais agentes estão em uso agora. */
 function setup({ getMain, DATA, terminal, frota, conversas }) {
   const { app, ipcMain, net, shell } = require('electron');
-  const { acharPrograma, envComPath, esquecerFaltas, lancar } = require('./caminhos.cjs');
+  const { acharPrograma, envComPath, esquecerFaltas, lancar, paraTerminal } = require('./caminhos.cjs');
   const { fetchRede } = require('./rede.cjs');
   const HOME = require('node:os').homedir();
   const rodar = (file, args, ms) => new Promise((res) => {
-    const [cmd, a] = lancar(file, args);
+    const [cmd, a, o] = lancar(file, args);
     // sem isto alguns programas abrem o navegador ou tentam se atualizar só porque alguém perguntou a versão
     const env = { ...envComPath(), NO_OPEN_BROWSER: '1', NO_COLOR: '1', DISABLE_AUTOUPDATER: '1', AGY_CLI_DISABLE_AUTO_UPDATE: 'true' };
-    const p = execFile(cmd, a, { cwd: HOME, timeout: ms, windowsHide: true, maxBuffer: 1 << 20, env }, (err, out, se) => res({ cod: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: `${out}\n${se}` }));
+    const p = execFile(cmd, a, { cwd: HOME, timeout: ms, windowsHide: true, maxBuffer: 1 << 20, ...o, env }, (err, out, se) => res({ cod: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: `${out}\n${se}` }));
     p.stdin?.end();
   });
   // Em desenvolvimento nada vai à internet sem alguém pedir: TRAMA_FONTES=oficiais lê as fontes de verdade, e os testes
@@ -224,7 +224,7 @@ function setup({ getMain, DATA, terminal, frota, conversas }) {
   };
   const p = criarPreparo({
     versoes, ocupado, canal: (id, f) => canalDe(id, f, ambiente({ casa: HOME, env: envComPath(), tem: (b) => !!acharPrograma(b) })),
-    casa: HOME, rodar, lancar, arquivo: (id) => temLogin(id, HOME), esquecer: terminal.esquecer,
+    casa: HOME, rodar, lancar: paraTerminal, arquivo: (id) => temLogin(id, HOME), esquecer: terminal.esquecer,
     achar: (bin, forcar) => { esquecerFaltas(bin); return acharPrograma(bin, [], forcar); },
     abrir: (id, o) => terminal.abrir(id, { ...o, env: envComPath(), preset: 'preparo' }),
     aoMudar: (x) => { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send('preparo:mudou', x); },

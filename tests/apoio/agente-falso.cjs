@@ -2,7 +2,7 @@
 // Claude Code (HTTP) e do Codex (comando). O Cursor, o Antigravity e o Copilot ficam em agente-outros.cjs. O que ele faz vem escrito no pedido, uma ordem por linha.
 if (/^(?:cursor|antigravity|copilot)$/.test(process.env.TRAMA_FROTA_AGENTE)) require('./agente-outros.cjs');
 else {
-const fs = require('fs'), http = require('http'), { spawn } = require('child_process');
+const fs = require('fs'), http = require('http'), { casca } = require('./casca.cjs');
 const a = process.argv.slice(2), claude = a.includes('--settings');
 fs.appendFileSync((process.env.LOG_AGENTE || require('os').devNull), JSON.stringify({ args: a, cwd: process.cwd() }) + '\n');
 const sid = claude ? (a[a.indexOf('--session-id') + 1] || a[a.indexOf('--resume') + 1]) : (a[0] === 'resume' ? a.find((x) => /^01a29e00/.test(x)) : '01a29e00-136c-79c0-9707-a608a2e225a8');
@@ -13,7 +13,7 @@ function sinal(ev, d = {}) {
     return new Promise((res) => { const q = http.request(h.url, { method: 'POST', headers: { ...h.headers, 'content-length': Buffer.byteLength(corpo) } }, (r) => { let s = ''; r.on('data', (c) => s += c); r.on('end', () => res(s ? JSON.parse(s) : {})); }); q.on('error', () => res({})); atual = q; q.end(corpo); }); }
   const linha = a.find((x) => x.startsWith('hooks.' + ev + '=')); if (!linha) return Promise.resolve({});
   const cmd = /command='([^']+)'/.exec(linha)[1];
-  return new Promise((res) => { const p = spawn('sh', ['-c', cmd], { stdio: ['pipe', 'pipe', 'inherit'] }); let s = ''; p.stdout.on('data', (c) => s += c); p.on('close', () => res(s ? JSON.parse(s) : {})); p.stdin.end(corpo); });
+  return casca(cmd, corpo, 'codex').fim.then(({ s }) => (s ? JSON.parse(s) : {}));
 }
 if (process.env.NAO_COMECA) process.exit(1);
 let atual = null;
@@ -23,7 +23,9 @@ async function vez(prompt) {
   for (const l of (arq ? fs.readFileSync(arq, 'utf8') : prompt).split('\n')) { // sem arquivo, é a pessoa digitando no terminal
     const [, v, r] = /^(\w+) ?(.*)$/.exec(l) || []; if (!v) continue;
     if (v === 'escrever') { const [f, ...c] = r.split(' '); await sinal('PreToolUse', { tool_name: claude ? 'Write' : 'apply_patch', tool_input: { file_path: process.cwd() + '/' + f } }); fs.mkdirSync(require('path').dirname(f), { recursive: true }); fs.writeFileSync(f, c.join(' ').replace(/\|/g, '\n') + '\n'); await sinal('PostToolUse', { tool_name: claude ? 'Write' : 'apply_patch', tool_input: { file_path: process.cwd() + '/' + f } }); }
-    if (v === 'comando') { const d = { tool_name: 'Bash', tool_input: { command: r } }; await sinal('PreToolUse', d); const x = await sinal('PermissionRequest', d); fs.appendFileSync((process.env.LOG_AGENTE || require('os').devNull), JSON.stringify({ cmd: r, r: x.hookSpecificOutput?.decision?.behavior ?? 'nada' }) + '\n'); if (x.hookSpecificOutput?.decision?.behavior !== 'deny') await sinal('PostToolUse', d); }
+    if (v === 'comando') { const d = { tool_name: 'Bash', tool_input: { command: r } }; await sinal('PreToolUse', d); const x = await sinal('PermissionRequest', d); fs.appendFileSync((process.env.LOG_AGENTE || require('os').devNull), JSON.stringify({ cmd: r, r: x.hookSpecificOutput?.decision?.behavior ?? 'nada' }) + '\n');
+      if (!x.hookSpecificOutput) await new Promise((z) => setTimeout(z, 1000)); // sem decisão, a pergunta fica no terminal, e a pessoa leva um tempo para responder lá
+      if (x.hookSpecificOutput?.decision?.behavior !== 'deny') await sinal('PostToolUse', d); }
     if (v === 'noterminal') { const d = { tool_name: 'Bash', tool_input: { command: r } }; sinal('PermissionRequest', d); await new Promise((z) => setTimeout(z, 700)); atual.destroy(); await new Promise((z) => setTimeout(z, 500)); }
     if (v === 'ler') { const d = { tool_name: 'Read', tool_input: { file_path: process.cwd() + '/' + r } }; await sinal('PreToolUse', d); await sinal('PostToolUse', d); }
     if (v === 'falhar' || v === 'passar') { const d = { tool_name: 'Bash', tool_input: { command: r } }; await sinal('PreToolUse', d); await new Promise((z) => setTimeout(z, 250)); await sinal(v === 'falhar' ? 'PostToolUseFailure' : 'PostToolUse', { ...d, ...(v === 'falhar' ? { error: 'Command exited with non-zero status code 1\n1 teste falhou em Campo' } : {}) }); }
