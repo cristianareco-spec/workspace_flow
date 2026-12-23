@@ -13,7 +13,6 @@ const ANTES = {
   'src/screens/Boasvindas.tsx': 4,
   'src/screens/Espacos.tsx': 1,
   'src/screens/canvas/Boletim.tsx': 3,
-  'src/screens/canvas/CrmStudio.tsx': 8,
   'src/screens/canvas/FocusPanel.tsx': 2,
   'src/screens/canvas/LiveScreen.tsx': 5,
   'src/screens/canvas/ManualSistema.tsx': 1,
