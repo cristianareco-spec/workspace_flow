@@ -83,6 +83,16 @@ independentes acharam na Frota e o que continua sendo limite.
 
 Prova: `tests/frente-trabalho-app-0.41.mjs`, `chaves-0.41.cjs` e `conversas-app-0.41.mjs`.
 
+### As ferramentas em cada porta
+
+A mesma tela, com os logos presos aos fios. Muda só o que faz sentido ali (`ferramentasPara`, em `src/data/ferramentas.ts`).
+
+| Por onde a pessoa entra | O que aparece |
+|---|---|
+| Abriu o trama pela primeira vez, "Organizar o trabalho" | As 14 do dia a dia. Nada de desenvolvimento |
+| Assinou o tramapify. dev, ou escolheu "Criar software com agentes" | Desenvolvimento primeiro (GitHub), depois as outras. O que já foi ligado aparece ligado |
+| Integrações, na barra lateral | Todas as 15. O GitHub fica em Desenvolvimento |
+
 ### Criar software com agentes
 > "Claude Code, Codex, Cursor e outros, trabalhando juntos no seu projeto."
 

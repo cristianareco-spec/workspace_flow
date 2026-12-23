@@ -5,7 +5,7 @@
  * Autossuficiente: <Boasvindas /> decide sozinho se aparece (depois do login, na primeira vez ou sem espaços).
  * Reabrir: abrirBoasvindas() de ./boasvindasLoja (botão "Primeiros passos" na Ajuda). Regras em src/data/boasvindas.ts.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon } from '../components/ui';
@@ -24,13 +24,14 @@ import { CriarNovelo } from '../components/CriarNovelo';
 import { notify } from '../components/Notice';
 import { VeuPlano } from '../components/plano';
 import { comEspaco } from '../data/travas';
-import { FERRAMENTAS, ferramenta, type FerramentaId } from '../data/ferramentas';
+import { ferramenta, ferramentasPara, type FerramentaId } from '../data/ferramentas';
 import { ligacaoReal, useConferirFerramentas, useFerramentas } from '../data/ferramentasStore';
 import { abrirPreparo } from '../data/preparoStore';
 import { OFICIOS, type OficioId } from '../data/novelos';
-import { PASSOS_BV, concluir, deveAbrir, escolherCaminho, esconderLista, mostraLista, perguntaCaminho, progresso, pular, pularTudo, retomar, sincronizar, type CaminhoBV, type EstadoBV } from '../data/boasvindas';
+import { PASSOS_BV, concluir, deveAbrir, escolherCaminho, esconderLista, mostraLista, perguntaCaminho, progresso, pular, pularTudo, retomar, sincronizar, type CaminhoBV, type EstadoBV, type PassoBV } from '../data/boasvindas';
 import { abrirBoasvindas, gravar, useBoasvindas } from './boasvindasLoja';
-import { LinhaFerramenta } from './Integrar';
+import { useQuieto } from '../components/useQuieto';
+import { ListaFerramentas, Parede } from './Integrar';
 
 const uid = () => 'nv-' + Math.random().toString(36).slice(2, 10);
 
@@ -55,19 +56,43 @@ function PassoEspaco({ feito }: { feito: () => void }) {
   );
 }
 
-/** As ferramentas de verdade, com o logo de cada uma. Conectar acontece aqui mesmo. */
-function PassoFerramentas({ feito }: { feito: () => void }) {
-  const { ligadas } = useFerramentas(), [qual, setQual] = useState<FerramentaId | null>(null), n = FERRAMENTAS.filter((f) => ligadas[f.id]).length;
+/**
+ * A mesma tela de Integrações: o tear à esquerda e a lista à direita. Aqui só entra o que serve para o dia a dia; o que é
+ * de desenvolvimento fica na preparação do tramapify. dev. Os quatro passos viram uma linha no alto para o tear caber.
+ */
+const DO_DIA = ferramentasPara('trabalho');
+function TelaFerramentas({ e, mudar, sair }: { e: EstadoBV; mudar: (f: (x: EstadoBV) => EstadoBV) => void; sair: () => void }) {
+  const { ligadas, lidas } = useFerramentas(), quieto = useQuieto(), n = DO_DIA.filter((f) => ligadas[f.id]).length;
+  const [qual, setQual] = useState<FerramentaId | null>(null), [apontada, setApontada] = useState({ id: '', n: 0 });
+  const apontar = useCallback((id: string) => setApontada((a) => ({ id, n: a.n + 1 })), []), ir = (atual: PassoBV) => mudar((x) => ({ ...x, atual }));
   useConferirFerramentas(true);
-  useEffect(() => { if (!qual) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setQual(null); } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true); }, [qual]);
+  useEffect(() => { if (!qual) return; const k = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { ev.stopPropagation(); setQual(null); } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true); }, [qual]);
   return (
-    <div className="bv-corpo">
-      <Titulo n={2} grande tom="ia" icone="plug"><span id="bv-titulo">Conecte o que você já usa</span></Titulo>
-      <p className="bv-lead">{ligacaoReal ? 'Antes de conectar, você vê o que o trama pode e o que nunca faz.' : 'Isto é uma demonstração. As conexões funcionam no app para computador.'}</p>
-      <div className="bv-ferr">{FERRAMENTAS.map((f, i) => <LinhaFerramenta key={f.id} f={f} i={i} ligada={!!ligadas[f.id]} abrir={() => setQual(f.id)} />)}</div>
-      <div className="bv-linha"><button type="button" className="btn p" onClick={feito}><Icon name="ok" size={14} />{n ? `Continuar com ${n} ${n === 1 ? 'conectada' : 'conectadas'}` : 'Pronto, continuar'}</button></div>
-      <AnimatePresence>{qual && <LigarFerramenta key={qual} f={ferramenta(qual)} ligada={!!ligadas[qual]} fechar={() => setQual(null)} sair={() => useBoasvindas.getState().fechar()} />}</AnimatePresence>
-    </div>
+    <>
+      <motion.aside className="itg-wall" initial={quieto ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: quieto ? 0 : 0.25 }}>
+        <Parede lista={DO_DIA} ligadas={ligadas} lidas={lidas} apontada={apontada} abrir={setQual} />
+        <div className="itg-conta" aria-live="polite">
+          {!ligacaoReal && <span className="tag">Exemplo</span>}
+          <b>{lidas ? `${n} de ${DO_DIA.length} conectadas` : 'Conferindo o que já está conectado'}</b>
+          <span>{n ? 'Fio esticado está conectado. Fio solto, ainda não.' : 'Conecte uma e veja o fio dela esticar.'}</span>
+        </div>
+      </motion.aside>
+      <section className="itg-main">
+        <header className="pr-hd"><ol className="pr-passos">{PASSOS_BV.map((p) => <li key={p.id} className={p.id === 'ferramentas' ? 'on' : e.concluidos.includes(p.id) ? 'ok' : ''}><button type="button" aria-current={p.id === 'ferramentas' ? 'step' : undefined} onClick={() => ir(p.id)}><i>{p.id !== 'ferramentas' && e.concluidos.includes(p.id) && <Icon name="ok" size={10} />}</i>{p.curto}</button></li>)}</ol></header>
+        <div className="pr-corpo">
+          <Titulo n={2} grande tom="ia" icone="plug" dica="Antes de conectar, você vê o que o trama pode e o que nunca faz."><span id="bv-titulo">Conecte o que você já usa</span></Titulo>
+          {!ligacaoReal && <div className="itg-note"><Icon name="lock" size={15} />Isto é uma demonstração. As conexões funcionam no app para computador.</div>}
+          <ListaFerramentas lista={DO_DIA} ligadas={ligadas} abrir={setQual} apontar={apontar} />
+        </div>
+        <footer className="itg-ft pr-pe">
+          <button type="button" className="btn g" onClick={() => mudar(pularTudo)} title="Fecha agora; a lista Primeiros passos fica no canto para continuar depois">Continuar depois</button>
+          <span className="grow" />
+          <button type="button" className="btn g" onClick={() => ir('espaco')}><Icon name="back" size={13} />Voltar</button>
+          <button type="button" className={`btn${n ? ' p' : ''}`} onClick={() => mudar((x) => (n ? concluir : pular)(x, 'ferramentas'))}>{n ? 'Continuar' : 'Pular este passo'}</button>
+        </footer>
+      </section>
+      <AnimatePresence>{qual && <LigarFerramenta key={qual} f={ferramenta(qual)} ligada={!!ligadas[qual]} fechar={() => setQual(null)} sair={sair} />}</AnimatePresence>
+    </>
   );
 }
 
@@ -221,15 +246,15 @@ export function Boasvindas() {
   const ir = (rota: string) => { fechar(); navigate(rota); };
   const passo = e?.atual ?? 'espaco';
   const idx = PASSOS_BV.findIndex((p) => p.id === passo);
-  const feito = () => mudar((x) => concluir(x, passo)), pergunta = !!e && perguntaCaminho(e);
+  const feito = () => mudar((x) => concluir(x, passo)), pergunta = !!e && perguntaCaminho(e), tear = !pergunta && passo === 'ferramentas';
   return (
     <>
       <AnimatePresence>
         {aberto && e && (
           <motion.div className="bv-fundo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduzir ? 0 : 0.2 }}>
-            <motion.div className={`bv${pergunta ? ' pergunta' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bv-titulo"
+            <motion.div className={`bv${pergunta ? ' pergunta' : tear ? ' parede' : ''}`} role="dialog" aria-modal="true" aria-labelledby="bv-titulo"
               initial={reduzir ? false : { opacity: 0, y: 14, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduzir ? { opacity: 0 } : { opacity: 0, y: 8 }} transition={{ duration: reduzir ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}>
-              {pergunta ? <Caminho depois={() => mudar(pularTudo)} escolher={(c) => { mudar((x) => escolherCaminho(x, c)); if (c === 'software') abrirPreparo(); }} /> : <>
+              {pergunta ? <Caminho depois={() => mudar(pularTudo)} escolher={(c) => { mudar((x) => escolherCaminho(x, c)); if (c === 'software') abrirPreparo(); }} /> : tear ? <TelaFerramentas e={e} mudar={mudar} sair={fechar} /> : <>
               <aside className="bv-lado">
                 <span className="bv-marca">Boas-vindas ao trama</span>
                 <ol className="bv-passos">
@@ -252,7 +277,6 @@ export function Boasvindas() {
                   <motion.div key={passo} className="bv-anim" initial={reduzir ? false : { opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={reduzir ? { opacity: 0 } : { opacity: 0, x: -12 }} transition={{ duration: reduzir ? 0 : 0.2 }}>
                     <span className="bv-etapa mono">PASSO {idx + 1} DE {PASSOS_BV.length}</span>
                     {passo === 'espaco' && <PassoEspaco feito={feito} />}
-                    {passo === 'ferramentas' && <PassoFerramentas feito={feito} />}
                     {passo === 'pessoas' && <PassoPessoas feito={feito} ir={ir} />}
                     {passo === 'novelo' && <PassoNovelo feito={feito} />}
                   </motion.div>

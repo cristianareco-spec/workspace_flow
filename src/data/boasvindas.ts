@@ -9,11 +9,11 @@
 
 export const CHAVE_BOASVINDAS = 'trama-boasvindas';
 export type PassoBV = 'espaco' | 'ferramentas' | 'pessoas' | 'novelo';
-export const PASSOS_BV: { id: PassoBV; titulo: string; resumo: string; icone: 'grid' | 'plug' | 'users' | 'spark' }[] = [
-  { id: 'espaco', titulo: 'Seu espaço', resumo: 'Dê um nome ao espaço onde o trabalho acontece.', icone: 'grid' },
-  { id: 'ferramentas', titulo: 'Conectar ferramentas', resumo: 'Ligue o que você já usa.', icone: 'plug' },
-  { id: 'pessoas', titulo: 'Sua equipe', resumo: 'Quem trabalha com você no trama.', icone: 'users' },
-  { id: 'novelo', titulo: 'Primeiro Novelo', resumo: 'Escolha um ofício e ganhe um ajudante de IA.', icone: 'spark' },
+export const PASSOS_BV: { id: PassoBV; titulo: string; /** Nome curto, para quando os passos viram uma linha só. */ curto: string; resumo: string; icone: 'grid' | 'plug' | 'users' | 'spark' }[] = [
+  { id: 'espaco', titulo: 'Seu espaço', curto: 'Espaço', resumo: 'Dê um nome ao espaço onde o trabalho acontece.', icone: 'grid' },
+  { id: 'ferramentas', titulo: 'Conectar ferramentas', curto: 'Ferramentas', resumo: 'Ligue o que você já usa.', icone: 'plug' },
+  { id: 'pessoas', titulo: 'Sua equipe', curto: 'Equipe', resumo: 'Quem trabalha com você no trama.', icone: 'users' },
+  { id: 'novelo', titulo: 'Primeiro Novelo', curto: 'Novelo', resumo: 'Escolha um ofício e ganhe um ajudante de IA.', icone: 'spark' },
 ];
 const IDS = PASSOS_BV.map((p) => p.id);
 

@@ -4,7 +4,7 @@
  * Testado em tests/ferramentas-dados-0.41.mjs.
  */
 export type FerramentaId = 'hubspot' | 'pipedrive' | 'notion' | 'meta' | 'gads' | 'clickup' | 'github' | 'google' | 'microsoft' | 'figma' | 'whatsapp' | 'slack' | 'discord' | 'claude' | 'n8n';
-export const GRUPOS = ['Vendas e CRM', 'Marketing', 'Trabalho', 'Conversas', 'IA e automação'] as const;
+export const GRUPOS = ['Vendas e CRM', 'Marketing', 'Trabalho', 'Conversas', 'IA e automação', 'Desenvolvimento'] as const;
 /** chave: cola um token · conta: entra pela página oficial · ajustes: tem tela própria em Ajustes · conversas: abre no painel Conversas. */
 export type Via = 'chave' | 'conta' | 'ajustes' | 'conversas';
 export type Ferramenta = {
@@ -31,8 +31,6 @@ export const FERRAMENTAS: Ferramenta[] = [
     faz: 'Cliques, conversões e ROAS reais.', pode: ['Ler investimento, cliques e conversões', 'Alimentar gráficos por dia e por campanha'], nunca: ['Criar, pausar ou editar campanhas', ...NUNCA_CHAVE] },
   { id: 'clickup', nome: 'ClickUp', fio: '#A259FF', grupo: 'Trabalho', via: 'chave', rotulo: 'Token pessoal', dica: 'pk_…', link: 'https://app.clickup.com/settings/apps',
     faz: 'Listas de tarefas como card.', pode: ['Ler listas e tarefas', 'Mudar o status e criar tarefas quando você pedir', 'Alimentar gráficos de progresso'], nunca: ['Apagar tarefas', ...NUNCA_CHAVE] },
-  { id: 'github', nome: 'GitHub', grupo: 'Trabalho', via: 'chave', recurso: 'dev', rotulo: 'Token (só leitura)', dica: 'github_pat_…', link: 'https://github.com/settings/personal-access-tokens',
-    faz: 'Pull requests e deploys no quadro.', pode: ['Ler pull requests, arquivos alterados e execuções', 'Avisar quando um deploy termina'], nunca: ['Escrever no repositório', ...NUNCA_CHAVE] },
   { id: 'google', nome: 'Google', fio: '#4285F4', grupo: 'Trabalho', via: 'conta',
     faz: 'Docs, Planilhas, Drive e Agenda.', pode: ['Abrir seus arquivos dentro do quadro, com edição', 'Manter a sessão só neste computador'], nunca: NUNCA_CONTA },
   { id: 'microsoft', nome: 'Microsoft 365', fio: '#7FBA00', grupo: 'Trabalho', via: 'conta',
@@ -49,12 +47,25 @@ export const FERRAMENTAS: Ferramenta[] = [
     faz: 'A IA que desenha e edita os quadros.', pode: ['Criar e editar cards quando você pedir', 'Ler o quadro aberto para responder'], nunca: ['Agir fora do quadro sem você pedir', 'Guardar a chave fora do cofre'] },
   { id: 'n8n', nome: 'n8n', fio: '#FB6E96', grupo: 'IA e automação', via: 'chave', recurso: 'automacoes', endereco: 'https://seu-n8n.com', rotulo: 'Chave de API do n8n', dica: '', link: 'https://docs.n8n.io/api/authentication/',
     faz: 'Automações que rodam no seu n8n.', pode: ['Listar, criar e ativar automações', 'Mostrar as últimas execuções'], nunca: ['Rodar automações fora do seu n8n', ...NUNCA_CHAVE] },
+  { id: 'github', nome: 'GitHub', grupo: 'Desenvolvimento', via: 'chave', recurso: 'dev', rotulo: 'Token (só leitura)', dica: 'github_pat_…', link: 'https://github.com/settings/personal-access-tokens',
+    faz: 'Pull requests e deploys no quadro.', pode: ['Ler pull requests, arquivos alterados e execuções', 'Avisar quando um deploy termina'], nunca: ['Escrever no repositório', ...NUNCA_CHAVE] },
 ];
 export const temFerramenta = (f: unknown): f is FerramentaId => FERRAMENTAS.some((x) => x.id === f);
 export const ferramenta = (id: FerramentaId) => FERRAMENTAS.find((x) => x.id === id)!;
 
+/**
+ * Cada porta mostra o que faz sentido ali, na mesma tela:
+ * - trabalho: a primeira abertura do trama. Só o dia a dia, nada de desenvolvimento.
+ * - dev: a preparação do tramapify. dev. O que é de desenvolvimento vem primeiro; o que já foi ligado aparece ligado.
+ * - sem porta: Integrações, com todas.
+ */
+export type Porta = 'trabalho' | 'dev';
+export const ferramentasPara = (p?: Porta) => p === 'trabalho' ? FERRAMENTAS.filter((f) => f.recurso !== 'dev') : p === 'dev' ? [...FERRAMENTAS].sort((a, b) => Number(b.recurso === 'dev') - Number(a.recurso === 'dev')) : FERRAMENTAS;
+/** Os grupos na ordem em que aparecem na lista, sem grupo vazio. */
+export const porGrupo = (l: Ferramenta[]) => [...new Set(l.map((f) => f.grupo))].map((g) => [g, l.filter((f) => f.grupo === g)] as const);
+
 const simples = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-export const buscarFerramentas = (q: string) => { const t = simples(q); return t ? FERRAMENTAS.filter((f) => simples(`${f.nome} ${f.faz} ${f.grupo}`).includes(t)) : FERRAMENTAS; };
+export const buscarFerramentas = (q: string, l = FERRAMENTAS) => { const t = simples(q); return t ? l.filter((f) => simples(`${f.nome} ${f.faz} ${f.grupo}`).includes(t)) : l; };
 
 /* ---------- a parede ----------
  * Uma gaiola de carretéis: na tecelagem, é a estante de onde saem os fios do urdume. Cada ferramenta tem o seu pino e a
@@ -62,7 +73,7 @@ export const buscarFerramentas = (q: string) => { const t = simples(q); return t
 /** Pinos em quatro alturas: vizinho de raia nunca fica na mesma linha, e o fio passa livre entre os logos. */
 const ALTURAS = [0, 2, 1, 3];
 export type Pino = { id: FerramentaId; x: number; y: number; ligada: boolean };
-export function gaiola(ligadas: Partial<Record<FerramentaId, boolean>>, o: { larg: number; topo: number; passo: number; margem: number }): Pino[] {
-  const vao = (o.larg - o.margem * 2) / (FERRAMENTAS.length - 1);
-  return FERRAMENTAS.map((f, i) => ({ id: f.id, x: Math.round(o.margem + i * vao), y: o.topo + ALTURAS[i % ALTURAS.length] * o.passo, ligada: !!ligadas[f.id] }));
+export function gaiola(ligadas: Partial<Record<FerramentaId, boolean>>, o: { larg: number; topo: number; passo: number; margem: number }, l = FERRAMENTAS): Pino[] {
+  const vao = (o.larg - o.margem * 2) / (l.length - 1);
+  return l.map((f, i) => ({ id: f.id, x: Math.round(o.margem + i * vao), y: o.topo + ALTURAS[i % ALTURAS.length] * o.passo, ligada: !!ligadas[f.id] }));
 }
