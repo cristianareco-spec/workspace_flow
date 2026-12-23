@@ -1,7 +1,7 @@
 // Frota (0.41): o motor com Git de verdade, terminal de verdade e um agente de mentira que fala como o Claude Code
 // (gancho HTTP) e como o Codex (gancho por comando, passando pelo electron/frota-sinal.cjs).
 // Uso: node tests/frota-motor-0.41.cjs [parte]   (sem parte roda tudo; partes: outros, outrosTela, outrosCuidados, assumir, basico, permissao, juntar, conflito, trocado, aninhado, cuidados, passos, resto)
-const { fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
+const { WIN, soDela, fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
 
 const PARTES = {
   // Cursor, Antigravity e Copilot: a mesma tarefa, cada um com o jeito dele de avisar e de receber a resposta
@@ -109,7 +109,7 @@ const PARTES = {
     const { Worker } = require('node:worker_threads'), w = new Worker("const h=require('node:http').createServer((q,r)=>{q.resume();q.on('end',()=>{if(q.url==='/500')r.statusCode=500;r.end('{}')})}).listen(0,'127.0.0.1',()=>require('node:worker_threads').parentPort.postMessage(h.address().port))", { eval: true }), porta = await new Promise((ok2) => w.once('message', ok2)), U = `http://127.0.0.1:${porta}`;
     ok(JSON.parse(diz('cursor', '\ufeff{"hook_event_name":"beforeShellExecution"}', U)).permission === 'deny' && diz('cursor', { hook_event_name: 'preToolUse' }, U) === '{}' && JSON.parse(diz('cursor', { hook_event_name: 'preToolUse' }, `${U}/500`)).permission === 'deny' && JSON.parse(diz('antigravity', { hookEventName: 'PreToolUse' }, U)).decision === 'force_ask', 'resposta sem decisão não aprova comando'); await w.terminate();
     // o projeto já tem ganchos do Cursor: os dele continuam valendo, os do trama não entram na junção, e a atualização chega
-    const root = projetoNovo(), m = motor(), H = path.join(root, '.cursor/hooks.json'), deles = (n) => JSON.stringify({ version: 1, hooks: { stop: [{ command: `echo ${n} >> "${T}/deles"` }] } }, null, 2) + '\n';
+    const root = projetoNovo(), m = motor(), H = path.join(root, '.cursor/hooks.json'), deles = (n) => JSON.stringify({ version: 1, hooks: { stop: [{ command: WIN ? `[IO.File]::AppendAllText('${T}\\deles', "${n}\`n")` : `echo ${n} >> "${T}/deles"` }] } }, null, 2) + '\n';
     fs.mkdirSync(path.dirname(H)); fs.writeFileSync(H, deles('um')); g(root, 'add', '-A'); g(root, '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'ganchos');
     const { id } = await m.f.criar({ root, pedido: 'Um\nescrever preco.txt um|AAA|tres', agente: 'cursor' }); await m.ate(id, (x) => x.confianca, 'ordens do projeto: a pessoa confia'); m.terminais[id].write('a');
     await m.ate(id, (x) => parado(x) && x.mudou.arquivos === 1, 'termina com um arquivo só'); await dorme(300);
@@ -180,7 +180,7 @@ const PARTES = {
     // o servidor local não aceita quem não tem o passe
     const cfg = JSON.parse(fs.readFileSync(path.join(m.DATA, 'frota/config', a.id + '.json'), 'utf8')); const url = cfg.hooks.Stop[0].hooks[0].url;
     ok((await fetch(url, { method: 'POST', body: '{}' })).status === 403 && (await fetch(url, { headers: cfg.hooks.Stop[0].hooks[0].headers })).status === 403, 'sem passe, recusado');
-    ok((fs.statSync(path.join(m.DATA, 'frota/config', a.id + '.json')).mode & 0o077) === 0, 'passe só para a pessoa');
+    ok(soDela(path.join(m.DATA, 'frota/config', a.id + '.json')), 'passe só para a pessoa');
     m.f.fechar();
   },
   async juntar() {
@@ -316,7 +316,7 @@ const PARTES = {
     await m.f.acertar(gr.id); await m.ate(gr.id, (t) => parado(t) && t.turnos === 2, 'acerto sem resolver');
     await falha(m.f.juntar(gr.id), /duas versões/, 'marcas num arquivo grande'); g(cg, 'add', 'grande.txt'); await falha(m.f.juntar(gr.id), /duas versões/, 'marcas escondidas com git add');
     // a pasta do projeto dentro da cópia virou um atalho para fora
-    ok(m.t(sub.id).raiz === path.join(root, 'apps/site') && m.t(sub.id).root === root, 'a tarefa sabe de que pasta saiu ' + m.t(sub.id).raiz);
+    ok(path.relative(m.t(sub.id).raiz, fs.realpathSync.native(path.join(root, 'apps/site'))) === '' && path.relative(m.t(sub.id).root, fs.realpathSync.native(root)) === '', 'a tarefa sabe de que pasta saiu ' + m.t(sub.id).raiz);
     const cu = m.copia(sub.id), fora = path.join(T, 'fora-sub'); fs.mkdirSync(fora); await m.f.parar(sub.id); fs.renameSync(path.join(cu, 'apps/site'), path.join(cu, 'apps/antes')); fs.symlinkSync(fora, path.join(cu, 'apps/site'));
     const quantos = m.linhas().length; await falha(m.f.mandar(sub.id, 'Ajuste'), /trocada/, 'agente não reabre fora da cópia'); ok(m.linhas().length === quantos && !fs.readdirSync(fora).length, 'nada abriu nem foi escrito fora');
     // arquivo já preparado no projeto (git add) também tem aviso em português
@@ -355,7 +355,7 @@ const PARTES = {
     ok(!(await m4.f.projeto(nova)).pronto, 'sem histórico'); const p = await m4.f.preparar(nova); ok(p.pronto && p.ramo === 'main' && p.semGravar === 0 && g(nova, 'ls-files').trim() === '.gitignore\nindex.html', 'histórico criado sem chaves: ' + g(nova, 'ls-files'));
     const mono = projetoNovo(); fs.mkdirSync(path.join(mono, 'apps/site'), { recursive: true }); fs.writeFileSync(path.join(mono, 'apps/site/a.txt'), 'a\n'); g(mono, 'add', '-A'); g(mono, '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'site');
     const s = await m4.f.criar({ root: path.join(mono, 'apps/site'), pedido: 'escrever a.txt b', agente: 'claude' }); await m4.ate(s.id, (x) => parado(x) && x.mudou.arquivos === 1, 'subpasta');
-    ok(m4.linhas()[0].cwd.endsWith('apps/site') && (await m4.f.juntar(s.id)).ok && fs.readFileSync(path.join(mono, 'apps/site/a.txt'), 'utf8') === 'b\n', 'projeto numa subpasta'); m4.f.fechar();
+    ok(m4.linhas()[0].cwd.endsWith(path.join('apps', 'site')) && (await m4.f.juntar(s.id)).ok && fs.readFileSync(path.join(mono, 'apps/site/a.txt'), 'utf8') === 'b\n', 'projeto numa subpasta'); m4.f.fechar();
   },
 };
 rodar(PARTES);

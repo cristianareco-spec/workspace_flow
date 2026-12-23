@@ -2,7 +2,7 @@
 // que ele aceita são os que os programas de verdade mostraram; o que ele faz vem escrito no pedido, uma ordem por linha
 // (as mesmas do agente-falso.cjs, que passa a vez para este quando o trama abre um dos três).
 const fs = require('node:fs'), http = require('node:http'), path = require('node:path'), { casca } = require('./casca.cjs');
-const a = process.argv.slice(2), QUEM = process.env.TRAMA_FROTA_AGENTE, de = (o) => a[a.indexOf(o) + 1], cwd = process.cwd(), e = process.env;
+const a = process.argv.slice(2), QUEM = process.env.TRAMA_FROTA_AGENTE, de = (o) => a[a.indexOf(o) + 1], cwd = process.cwd(), e = process.env, CASA = process.platform === 'win32' ? e.USERPROFILE : e.HOME;
 const anota = (o) => fs.appendFileSync(e.LOG_AGENTE || require('node:os').devNull, JSON.stringify(o) + '\n');
 const dorme = (ms) => new Promise((r) => setTimeout(r, ms)), le = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 anota({ args: a, cwd, quem: QUEM, env: Object.fromEntries(Object.entries(e).filter(([k]) => /^(?:CURSOR|AGY|COPILOT)_/.test(k))) });
@@ -11,7 +11,7 @@ const pedido = QUEM === 'cursor' ? (/^-/.test(a.at(-1)) || a.at(-1) === sid ? ''
 const titulo = (t) => process.stdout.write(`\x1b]0;Teste - ${t}\x07`), osc = (s, msg) => process.stdout.write(`\x1b]7501;state=${s}:app=antigravity${msg ? `:msg=${Buffer.from(msg).toString('base64')}` : ''}\x07`);
 
 /* ---------- a conversa que cada um grava ---------- */
-const CONVERSA = { cursor: () => path.join(e.CURSOR_DATA_DIR, 'projects/copia/agent-transcripts', sid, `${sid}.jsonl`), antigravity: () => path.join(e.HOME, '.agy-falso', sid, 'transcript_full.jsonl'), copilot: () => path.join(e.COPILOT_HOME || path.join(e.HOME, '.copilot'), 'session-state', sid, 'events.jsonl') }[QUEM]();
+const CONVERSA = { cursor: () => path.join(e.CURSOR_DATA_DIR, 'projects/copia/agent-transcripts', sid, `${sid}.jsonl`), antigravity: () => path.join(CASA, '.agy-falso', sid, 'transcript_full.jsonl'), copilot: () => path.join(e.COPILOT_HOME || path.join(CASA, '.copilot'), 'session-state', sid, 'events.jsonl') }[QUEM]();
 const grava = (o) => { fs.mkdirSync(path.dirname(CONVERSA), { recursive: true }); fs.appendFileSync(CONVERSA, JSON.stringify(o) + '\n'); };
 let passo = (() => { try { return fs.readFileSync(CONVERSA, 'utf8').split('\n').filter(Boolean).length; } catch { return 0; } })();
 const passoAgy = (type, mais) => { const n = passo++; grava({ step_index: n, type, status: 'DONE', ...mais }); return n; };
@@ -28,7 +28,7 @@ async function gancho(ev, d) {
   }
   if (QUEM === 'antigravity') {
     const g = le(path.join(de('--add-dir'), '.agents/plugins/trama-frota/hooks.json'))?.['trama-frota']?.[ev]; if (!g) return {};
-    const x = await roda((g[0].hooks ?? g)[0].command, JSON.stringify({ hookEventName: ev, conversationId: sid, rootConversationId: sid, cwd, workspacePaths: [cwd, de('--add-dir')], transcriptPath: CONVERSA, artifactDirectoryPath: path.join(e.HOME, '.agy-falso', sid, 'arte'), modelName: 'falso', ...d })); try { return JSON.parse(x.s); } catch { return {}; }
+    const x = await roda((g[0].hooks ?? g)[0].command, JSON.stringify({ hookEventName: ev, conversationId: sid, rootConversationId: sid, cwd, workspacePaths: [cwd, de('--add-dir')], transcriptPath: CONVERSA, artifactDirectoryPath: path.join(CASA, '.agy-falso', sid, 'arte'), modelName: 'falso', ...d })); try { return JSON.parse(x.s); } catch { return {}; }
   }
   const h = le(path.join(de('--plugin-dir'), 'hooks.json')).hooks[ev]?.[0]; if (!h || !e.COPILOT_HOOK_ALLOW_LOCALHOST) return {};
   const corpo = JSON.stringify(ev === 'PermissionRequest' ? { hookName: 'permissionRequest', sessionId: sid, timestamp: Date.now(), cwd, ...d, permissionSuggestions: [] } : { hook_event_name: ev, session_id: sid, timestamp: new Date().toISOString(), cwd, ...d });

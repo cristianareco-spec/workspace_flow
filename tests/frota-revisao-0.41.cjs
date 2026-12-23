@@ -3,7 +3,7 @@
 // - juntar não apaga o que o agente escreveu · pedido fora da cópia avisa · o que falha não vira conversa
 // Motor de verdade, com o agente de mentira. Uso: node tests/frota-revisao-0.41.cjs [parte]
 const http = require('node:http');
-const { fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
+const { WIN, soDela, fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
 const R = require('../electron/frota-regras.cjs'), { AGENTES, soLe, quemDecide } = require('../electron/frota-agentes.cjs');
 const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
 const commit = (root, m) => { g(root, 'add', '-A'); g(root, '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', m); };
@@ -139,8 +139,8 @@ rodar({
 
   /** 11. O mensageiro era reescrito com outros agentes usando. */
   async mensageiro() {
-    const root = projetoNovo(), m = motor(), t = await m.f.criar({ root, agente: 'codex', pedido: 'Um\nler preco.txt' }); await m.ate(t.id, parado, 'um'); const f = path.join(m.DATA, 'frota/sinal.sh'), antes = fs.statSync(f); await dorme(50);
-    const u = await m.f.criar({ root, agente: 'codex', pedido: 'Dois\nler preco.txt' }); await m.ate(u.id, parado, 'dois'); const depois = fs.statSync(f); igual([depois.ino, depois.mtimeMs], [antes.ino, antes.mtimeMs], 'igual, fica como está'); ok((depois.mode & 0o777) === 0o700, 'só a pessoa roda');
+    const root = projetoNovo(), m = motor(), t = await m.f.criar({ root, agente: 'codex', pedido: 'Um\nler preco.txt' }); await m.ate(t.id, parado, 'um'); const f = path.join(m.DATA, WIN ? 'frota/sinal.cmd' : 'frota/sinal.sh'), antes = fs.statSync(f); await dorme(50);
+    const u = await m.f.criar({ root, agente: 'codex', pedido: 'Dois\nler preco.txt' }); await m.ate(u.id, parado, 'dois'); const depois = fs.statSync(f); igual([depois.ino, depois.mtimeMs], [antes.ino, antes.mtimeMs], 'igual, fica como está'); ok(soDela(f, 0o700), 'só a pessoa roda');
     fs.writeFileSync(f, 'estragado'); const v = await m.f.criar({ root, agente: 'codex', pedido: 'Três\nler preco.txt' }); await m.ate(v.id, parado, 'estragado, ele conserta'); m.f.fechar();
   },
 

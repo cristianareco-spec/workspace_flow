@@ -2,7 +2,7 @@
 // do motor: o que o Git ignora, os arquivos de ganchos que a frota divide com o projeto, "acertar" e pedidos ao mesmo tempo.
 // Motor e Git de verdade, agente de mentira. Uso: node tests/frota-juntar-0.41.cjs [parte]
 const { execFileSync } = require('node:child_process');
-const { fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
+const { WIN, fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
 
 const H = '.cursor/hooks.json', GI = '.cursor/.gitignore';
 const igual = (a, b, m) => { const [x, y] = [a, b].map((v) => JSON.stringify(v)); ok(x === y, `${m}\n  deu:    ${x}\n  queria: ${y}`); };
@@ -54,7 +54,7 @@ rodar({
       ok((await m.f.juntar(t.id)).conflito, 'o projeto mudou o mesmo arquivo'); await m.f.acertar(t.id); await vez(m, t, 2); igual(await lista(m, t), ['preco.txt'], 'o que veio do projeto não conta como mudança do agente');
       poeGancho(t.copia); igual(await lista(m, t), [H, 'preco.txt'], 'a mudança aparece na lista'); await m.f.juntar(t.id); ok(/do agente/.test(ler(root, H)), 'e entra no projeto'); limpo(root, 'depois do acertar'); m.f.fechar();
     }
-    for (const mexe of [true, false]) { // é um atalho para outro arquivo do projeto
+    for (const mexe of WIN ? [] : [true, false]) { // é um atalho para outro arquivo do projeto (no Windows o Git grava o atalho como um texto comum)
       const m = motor(), root = projetoNovo(); poe(root, { 'config/ganchos.json': ganchos('a') }); fs.mkdirSync(path.join(root, '.cursor')); fs.symlinkSync('../config/ganchos.json', path.join(root, H)); grava(root, {});
       const t = await tarefa(m, root, 'cursor', 'Ganchos\nescrever novo.txt oi'); if (mexe) poeGancho(t.copia); const r = await m.f.juntar(t.id);
       igual([r.ok, r.guardados, fs.existsSync(t.copia)], mexe ? [true, [H], true] : [true, [], false], `atalho, ${mexe ? 'o agente mudou: a cópia fica' : 'ninguém mexeu: a cópia sai'}`); igual([fs.readlinkSync(path.join(root, H)), ler(root, H)], ['../config/ganchos.json', ganchos('a')], 'atalho: o projeto fica como era'); m.f.fechar();

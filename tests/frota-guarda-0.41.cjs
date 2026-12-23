@@ -1,8 +1,8 @@
 // Frota (0.41): nada da pessoa se perde. Os casos raros em que juntar, apagar uma cópia ou reabrir o app poderia
 // estragar arquivos dela ou esconder um pedido. Mesmo motor, Git e agente de mentira de tests/frota-motor-0.41.cjs.
 // Uso: node tests/frota-guarda-0.41.cjs [parte]
-const { fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
-const { execFileSync } = require('node:child_process');
+const { WIN, fs, path, T, g, ok, dorme, falha, parado, projetoNovo, motor, rodar } = require('./apoio/motor-frota.cjs');
+const { execFileSync, spawn } = require('node:child_process');
 
 const ler = (...p) => { try { return fs.readFileSync(path.join(...p), 'utf8'); } catch (e) { return e.code; } };
 const poe = (dir, arqs) => { for (const [f, c] of Object.entries(arqs)) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), c); } };
@@ -16,7 +16,11 @@ async function tarefa(m, root, trabalho, extra = {}) {
   return { id: t.id, copia: c };
 }
 /** Prende um arquivo como o Windows faz com um programa aberto. Devolve quem solta, ou null se não der aqui. */
-function prender(f) {
+async function prender(f) {
+  if (WIN) { // aberto sem dividir com ninguém, como o Excel faz com uma planilha
+    const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `$f = [IO.File]::Open('${f.replace(/'/g, "''")}', 'Open', 'Read', 'None'); 'preso'; [void][Console]::In.ReadLine(); $f.Close()`], { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
+    await new Promise((r) => p.stdout.once('data', r)); return () => new Promise((r) => { p.once('exit', r); p.stdin.end('\n'); });
+  }
   try { execFileSync('chattr', ['+i', f], { stdio: 'ignore' }); return () => execFileSync('chattr', ['-i', f]); } catch { /* sem chattr */ }
   if (process.getuid?.() === 0) return null;
   const d = path.dirname(f); fs.chmodSync(d, 0o555); return () => fs.chmodSync(d, 0o755);
@@ -69,9 +73,9 @@ rodar({
       const t = await tarefa(m, root, (c) => { poe(c, { 'a.txt': 'do agente\n', 'm.txt': 'do agente\n', 'z.txt': 'do agente\n', 'novo.txt': 'novo\n', 'aa/bb/fundo.txt': 'novo\n' }); fs.rmSync(path.join(c, 'sai.txt')); fs.rmSync(path.join(c, 'vira')); poe(c, { 'vira/x.txt': 'x\n' }); });
       poe(root, { 'pessoa.txt': 'NAO gravado\n', 'capitulo.txt': 'NAO gravado\n', 'solto.txt': 'novo da pessoa\n' });
       const foto = () => JSON.stringify([situacao(root), g(root, 'rev-parse', 'HEAD'), g(root, 'stash', 'list'), ...[...Object.keys(base), 'solto.txt', 'novo.txt', 'aa', 'vira/x.txt'].map((f) => `${f}=${ler(root, f)}`), fs.existsSync(path.join(root, '.git/index.lock')), fs.existsSync(path.join(root, '.git/MERGE_HEAD'))]);
-      const antes = foto(), solta = presos.map((f) => prender(path.join(root, f)));
+      const antes = foto(), solta = await Promise.all(presos.map((f) => prender(path.join(root, f))));
       if (solta.includes(null)) { console.log('  (sem como prender arquivo aqui: parte "preso" pulada)'); break; }
-      try { await falha(m.f.juntar(t.id), /m\.txt.*aberto em outro programa/s, `arquivo preso (${presos})`); } finally { solta.forEach((f) => f()); }
+      try { await falha(m.f.juntar(t.id), /m\.txt.*aberto em outro programa/s, `arquivo preso (${presos})`); } finally { await Promise.all(solta.map((f) => f())); }
       ok(foto() === antes, `preso (${presos}): o projeto volta a ser o que era\n antes ${antes}\n depois ${foto()}`);
       ok((await m.f.juntar(t.id)).ok && ler(root, 'm.txt') === 'do agente\n' && ler(root, 'vira/x.txt') === 'x\n' && ler(root, 'sai.txt') === 'ENOENT', `preso (${presos}): solto, entra inteiro`);
       ok(ler(root, 'pessoa.txt') === 'NAO gravado\n' && ler(root, 'capitulo.txt') === 'NAO gravado\n' && ler(root, 'solto.txt') === 'novo da pessoa\n', `preso (${presos}): o que a pessoa não gravou continua`);
@@ -98,6 +102,7 @@ rodar({
   },
   // Git sem o que a frota precisa: avisa antes de o agente trabalhar
   async antigo() {
+    if (WIN) return; // aqui o Git de mentira é um arquivo do sh, que o Windows não abre
     const velho = gitFalso('[ "$V" = version ] && { echo "git version 2.30.1.windows.1"; exit 0; }\n[ "$V" = merge-tree ] && exit 129'), m = motor(velho.env), root = projetoNovo();
     await falha(m.f.criar({ root, pedido: 'x', agente: 'claude' }), /Git deste computador é antigo \(2\.30\.1\).*git-scm\.com/s, 'Git antigo'); ok(!m.f.lista().length && !g(root, 'branch').includes('trama/'), 'nada criado'); m.f.fechar();
   },
