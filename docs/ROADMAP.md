@@ -235,11 +235,19 @@ Feito:
 - IA do Trama olha, dá parecer e propõe tarefas.
 - Conversa com a IA ao lado do Workspace: o quadro, a barra e as janelas se arrumam no espaço que sobra.
 - Carregamento "tramando".
-- Todo título com conteúdo embaixo ganha uma marca (Frota e topo das páginas).
+- Todo título com conteúdo embaixo ganha uma marca.
+- Várias assinaturas juntas: cada tarefa com um agente, e outro continua quando o limite de um plano acaba.
+- Conversa da tarefa em balões, que não se perde, e permissão lembrada por projeto.
+- Primeira abertura: uma pergunta, a preparação dos agentes e o projeto trazido de um repositório, de uma pasta ou do zero.
+- Ferramentas e agentes com logo de verdade; menu Criar aqui com o retrato de cada card.
+- Kit do app: planos, guarda, carregamentos e os personagens de pelúcia; plano tramapify. dev com a logo animada.
+- Jeitos de trabalhar: onze estratégias de uso na Ajuda.
 
 Falta testar em uso real:
 - No Windows, com cada um dos cinco agentes logado: começar, permitir, ajustar, juntar e continuar depois de fechar o app.
 - Um projeto grande (mais de mil arquivos) com três agentes ou mais.
+- A entrada na conta do Google pelo navegador do trama.
+- Os personagens num computador com placa de vídeo.
 
 Regra dos títulos, telas que faltam (contadas em `tests/titulos-0.41.mjs`):
 - [ ] Novelos e criação de novelo, CRM, Pipes, Guia de uso, Boas-vindas, Boletim, Ao vivo, Avisos.

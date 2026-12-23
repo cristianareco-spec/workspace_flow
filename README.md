@@ -621,17 +621,41 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub Copilot), que trabalha numa cópia do projeto. O projeto só muda quando a pessoa junta.
 
 - **Cópia por tarefa** (`electron/frota.cjs`): ramo `trama/<nome>-<4 letras>` numa pasta própria do app (`git worktree`), até 8 agentes ao mesmo tempo. Editar na cópia é livre; comando arriscado pede permissão com o texto inteiro na tela. Juntar confere a versão que a pessoa viu, pede confirmação do sistema e nunca força um conflito.
-- **Sinais de verdade**: os ganchos do Claude Code (HTTP) e do Codex (comando, `electron/frota-sinal.cjs`) avisam o app por `127.0.0.1`, com um código por tarefa. É deles que vêm os estados, os passos e as luzes.
+- **Sinais de verdade**: os ganchos de cada programa (Claude Code e Copilot por HTTP; Codex, Cursor e Antigravity por comando, `electron/frota-sinal.cjs`) avisam o app por `127.0.0.1`, com um código por tarefa. É deles que vêm os estados, os passos e as luzes.
 - **Quadro**: Construindo, Validando, Em revisão e Pronto (`src/data/frota.ts`, `src/components/frota/`).
 - **Workspace** (`Workspace.tsx`, `Palco.tsx`, `Fio.tsx`, `Nos.tsx`, `Abertos.tsx`): a teia do projeto. O fio diz em que pé está, com ou sem cor: luz correndo (uma ação do agente), parado no meio (espera a pessoa), arrebentado (erro), remendo (deu erro e foi arrumado), costurado (no projeto). Cada cartão abre no lugar, numa janela ou por dentro, como outro workspace: passos do agente, arquivos com editor, terminal na cópia. Um projeto que já existe abre com partes, linguagens e total de linhas.
 - **Conversa ao lado do Workspace** (`useCoberto.ts`, `useCamera.ts`, `src/data/frotaEspaco.ts`): com a conversa com a IA aberta, o quadro, a barra, os avisos, as janelas e o painel da tarefa usam o espaço que sobra. Com menos de 320 px livres, ela só flutua por cima. Quando fecha, o quadro volta para onde estava.
 - **Card da Frota** (`src/screens/canvas/FrotaCard.tsx`, `src/data/frotaPulso.ts`): vai em qualquer espaço, e as ligações dele acendem. O quadro de "Abrir meu projeto de código" já nasce com ele.
 - **IA do Trama na Frota** (`src/data/frotaIA.ts`): `ver_frota`, `ler_mudancas_frota`, `dar_parecer_frota` e `propor_tarefa_frota`. Ela olha, dá parecer e propõe; nunca começa, permite, junta ou descarta.
-- **Tramando** (`src/components/Tramando.tsx`): carregamento da marca. O tecido cresce na medida da leitura.
+- **Tramando** (`CarregandoTrama` em `src/components/plano/Cobranca.tsx`): o carregamento oficial da marca. O tecido cresce na medida da leitura, e nunca inventa um progresso que não mediu.
 - **Títulos com marca** (`src/components/Titulo.tsx`, `src/styles/titulo.css`): todo título com conteúdo embaixo traz um ícone, e a cor diz de quem é o conteúdo. Vale na Frota e no topo de todas as páginas; `node tests/titulos-0.41.mjs` cobra a regra nas telas novas, e `tests/titulos-tela-0.41.mjs` mede na tela, no claro e no escuro.
-- **Limites**: a cópia não é um cofre; os agentes param quando o app fecha; `node_modules` e `.env` não vão para a cópia; "Sempre nesta tarefa" num comando de teste deixa rodar o código que o agente escreveu.
+- **Várias assinaturas** (`electron/frota-agentes.cjs`, `src/data/agentesFrota.ts`, `QuemFaz.tsx`): cada tarefa vai para um agente, na conta dele. Acabou o limite de um plano, outro agente continua na mesma cópia (`passar`), com um recado do que já foi feito.
+- **Conversa da tarefa** (`electron/frota-conversa.cjs`, `ConversaTarefa.tsx`): o pedido, os recados, o que foi digitado no terminal e as respostas, em balões. Fica no computador, sobrevive a fechar o app, trocar de agente e juntar, e sai junto com a tarefa.
+- **Permissão do seu jeito**: permitir uma vez, sempre nesta tarefa ou sempre neste projeto. Só comando simples de conferência (teste, lint) entra em "sempre"; mudou o `package.json`, volta a perguntar. Não existe modo que nunca pergunta.
+- **Limites**: a cópia não é um cofre; os agentes param quando o app fecha; `node_modules` e `.env` não vão para a cópia; "Sempre nesta tarefa" ou "Sempre neste projeto" num comando de teste deixa rodar o código que o agente escreveu. opencode, Aider e Gemini CLI abrem só no terminal do quadro. Pede Git 2.38 ou mais novo.
 - Ideia e fluxo inspirados no [Agent Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator) (Apache 2.0). Nenhum código dele foi copiado.
-- Testes: `node tests/frota-dados-0.41.mjs`, `frota-teia-0.41.mjs`, `frota-dentro-0.41.mjs`, `frota-abertos-0.41.mjs`, `frota-espaco-0.41.mjs`, `frota-pulso-dados-0.41.mjs`, `node tests/frota-motor-0.41.cjs [parte]` e, no app de verdade com agentes de mentira, `xvfb-run -a node tests/frota-app-0.41.mjs`, `frota-workspace-app-0.41.mjs`, `frota-abrir-app-0.41.mjs`, `frota-card-app-0.41.mjs` e `frota-cliques-app-0.41.mjs`. No navegador: `frota-conversa-0.41.mjs [caso ...]`, `frota-larguras-0.41.mjs` e `titulos-tela-0.41.mjs`.
+- Testes: `node tests/frota-dados-0.41.mjs`, `frota-teia-0.41.mjs`, `frota-dentro-0.41.mjs`, `frota-abertos-0.41.mjs`, `frota-espaco-0.41.mjs`, `frota-pulso-dados-0.41.mjs`, `node tests/frota-motor-0.41.cjs [parte]` e, no app de verdade com agentes de mentira, `xvfb-run -a node tests/frota-app-0.41.mjs`, `frota-workspace-app-0.41.mjs`, `frota-abrir-app-0.41.mjs`, `frota-card-app-0.41.mjs`, `frota-cliques-app-0.41.mjs`, `frota-varios-app-0.41.mjs` (cinco agentes juntos) e `conversa-tarefa-app-0.41.mjs`. Regras: `agentes-frota-0.41.mjs`, `frota-agentes-dados-0.41.cjs`, `frota-guarda-0.41.cjs`, `frota-conversa-motor-0.41.cjs`. No navegador: `frota-tela-0.41.mjs [caso ...]`, `quem-faz-tela-0.41.mjs [caso ...]`, `conversa-tarefa-tela-0.41.mjs [caso ...]`, `frota-conversa-0.41.mjs [caso ...]`, `frota-larguras-0.41.mjs` e `titulos-tela-0.41.mjs`. Prints da Ajuda: `guia-frota-0.41.mjs`.
+
+## Primeira abertura e projeto novo (0.41, em preparo)
+
+- **Uma pergunta só** (`src/screens/Boasvindas.tsx`, `src/data/boasvindas.ts`): organizar o trabalho ou criar software com agentes. A primeira segue para os passos de sempre; a segunda abre a preparação.
+- **Preparar os agentes** (`src/screens/Preparo.tsx`, `electron/preparo.cjs`, `programas.cjs`): acha os programas do computador, instala o que falta, abre a entrada na conta e mostra o estado mudando na hora.
+- **Trazer o projeto** (`electron/comecar.cjs`): clonar com progresso e cancelar, criar do zero, abrir uma pasta, abrir vários repositórios juntos ou começar com um agente solto.
+- **Ferramentas com logo de verdade** (`src/components/FerramentaIcone.tsx`, `AgenteIcone.tsx`, `Tear.tsx`): cada conexão é um fio do tear. A chave é conferida no serviço antes de aparecer como conectada (`electron/conferir-chave.cjs`).
+- Testes: `boasvindas-dados.mjs`, `preparo-dados-0.41.mjs`, `preparo-0.41.cjs`, `comecar-0.41.cjs`, `projetos-0.41.cjs`, `ferramentas-dados-0.41.mjs`, `chaves-0.41.cjs`; na tela `preparo-tela-0.41.mjs [caso ...]`, `ferramentas-tela-0.41.mjs`, `icones-agentes-0.41.mjs`; no app `preparo-app-0.41.mjs`, `conversas-app-0.41.mjs` e `frente-trabalho-app-0.41.mjs`.
+
+## tramapify. dev, o plano de desenvolvimento (0.41, em preparo)
+
+- Tudo que é de desenvolvimento fica num plano próprio, com área separada no menu e a logo animada na abertura (`src/components/LogoDev.tsx`, `src/components/plano/PlanoDev.tsx`). O preço da tela é um exemplo.
+- A lista do plano sai de `src/data/planoDev.ts`: o que está pronto precisa ter um tópico na Ajuda, e o que ainda não existe aparece em "Em construção".
+- **Nada trava enquanto a cobrança não existe** (`COBRANCA_LIGADA` em `src/data/pagamento.ts`). O bloqueio do app é só visual: quem confirma um pagamento é um servidor.
+- Testes: `planos-dados-0.41.mjs`; com o servidor de desenvolvimento, `planos-tela-0.41.mjs [sem|padrao|semente]` e `plano-dev-tela-0.41.mjs [livre|trama|assinar|calma]`. Prints: `guia-dev-0.41.mjs`.
+
+## Criar aqui e jeitos de trabalhar (0.41, em preparo)
+
+- **Menu Criar aqui** (`src/data/criar.ts`, `src/components/MenuCriar.tsx`, `MiniCard.tsx`): cada opção mostra o retrato do card, a busca entende outras palavras ("zap", "kanban") e o contorno aponta onde o card vai nascer. Botão Criar ou tecla `/`.
+- **Jeitos de trabalhar** (`src/data/jeitos.ts`, `src/components/Jeitos.tsx`, em Ajuda): onze estratégias, cinco para organizar o trabalho e seis para criar software. Cada passo tem o botão que abre a tela, e os passos feitos se marcam sozinhos. A IA lê o mesmo conteúdo com `dicas_de_uso`.
+- Testes: `criar-dados-0.41.mjs`, `criar-tela-0.41.mjs`, `cabecalho-espaco-0.41.mjs`, `conversas-largura-0.41.mjs`, `jeitos-dados-0.41.mjs`, `jeitos-tela-0.41.mjs`, `jeitos-app-0.41.mjs`. Prints: `guia-criar-0.41.mjs`.
 
 ## Leve: quadro grande fluido e pouca memória (0.40, publicada)
 
