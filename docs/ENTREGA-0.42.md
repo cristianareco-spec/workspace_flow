@@ -1,7 +1,7 @@
 # Entrega da 0.42: Editor de telas, parte 1
 
-Este arquivo conta o que entrou, onde ficou, como foi provado e o que ainda é limite. A versão está no ramo de trabalho como
-0.42.0. **Ela não foi publicada.** Só sai com a palavra do dono.
+Este arquivo conta o que entrou, onde ficou, como foi provado e o que ainda é limite. A versão é a 0.42.0,
+**publicada em 23/12/2026** com a palavra do dono.
 
 **Como ler:** ✅ pronto e testado · 🟡 funciona, com um limite · ➖ ficou de fora, com o motivo.
 

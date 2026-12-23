@@ -619,7 +619,7 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
-## Editor de telas: mexa na tela e o código muda junto (0.42, ainda não publicada)
+## Editor de telas: mexa na tela e o código muda junto (0.42.0, publicada)
 
 A tela de verdade do seu projeto abre numa janela do workspace da Frota. Você clica numa parte, muda com o mouse e salva. O trama acha a linha do código e grava só ela.
 

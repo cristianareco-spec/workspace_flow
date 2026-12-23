@@ -38,7 +38,10 @@ try {
   await painel.getByLabel('esquerda').first().fill('24'); await espera(400); ok(!/\.(text-white|px-4|bg-orange-600)/.test(await painel.locator('.ve-onde').innerText()), 'o painel não promete gravar na classe do Tailwind');
   const salvar = painel.locator('.ve-ft .btn.p'); ok(/IA/.test(await salvar.innerText()), 'o botão de salvar passa o pedido para a IA'); if (fotos) await p.screenshot({ path: path.join(fotos, 'tailwind-botao.png') });
   await salvar.click(); await espera(900); ok(fs.readFileSync(css, 'utf8') === ANTES, 'o arquivo de estilos continua igual, byte por byte');
-  const pedido = await p.locator('textarea').evaluateAll((l) => l.map((x) => x.value).join('\n')).catch(() => ''), conversa = await p.locator('body').innerText(); ok(/Fechar pedido/.test(pedido + conversa) && /padding-left: 24px/.test(pedido + conversa), 'o pedido para a IA fala só daquele botão'); if (fotos) await p.screenshot({ path: path.join(fotos, 'tailwind-pedido.png') });
+  // o pedido aparece quando a conversa abre: com o computador ocupado isso passa de um segundo, então o teste espera por ele
+  let tudo = ''; const fala = () => /Fechar pedido/.test(tudo) && /padding-left: 24px/.test(tudo);
+  for (let i = 0; i < 40 && !fala(); i++) { if (i) await espera(200); tudo = `${await p.locator('textarea').evaluateAll((l) => l.map((x) => x.value).join('\n')).catch(() => '')}\n${await p.locator('body').innerText()}`; }
+  ok(fala(), 'o pedido para a IA fala só daquele botão'); ok(fs.readFileSync(css, 'utf8') === ANTES, 'e o arquivo de estilos segue igual depois de o pedido abrir'); if (fotos) await p.screenshot({ path: path.join(fotos, 'tailwind-pedido.png') });
   // 2. o cartão tem regra própria no arquivo: essa grava, e só ela muda
   await p.locator('.chat-dock, .cd, .chat').first().getByRole('button', { name: /^Fechar/ }).first().click(); await espera(500); await toca('.cartao'); await espera(300); await painel.getByLabel('cima').first().fill('20'); await espera(400); ok((await painel.locator('.ve-onde').innerText()).includes('.cartao'), 'o cartão grava na regra dele');
   await painel.locator('.ve-ft .btn.p').click(); await espera(900); ok(fs.readFileSync(css, 'utf8') === ANTES.replace('  border: 1px solid #ddd;\n', '  border: 1px solid #ddd;\n  padding-top: 20px;\n'), 'e muda só a linha dele: ' + JSON.stringify(fs.readFileSync(css, 'utf8')));
