@@ -222,6 +222,9 @@ textarea.field { height: auto; padding: 8px 10px; line-height: 20px; resize: ver
 .md li { margin: 2px 0; }
 .md code { font: 400 12px var(--mono); background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
 .md > :first-child { margin-top: 0; }
+/* Título do texto escrito pela IA ou pela pessoa: aqui não dá para escolher um ícone, então a marca é um traço ao lado. */
+.md :is(h3, h4) { position: relative; padding-left: .75em; }
+.md :is(h3, h4)::before { content: ''; position: absolute; left: 0; inset-block: calc((1lh - .8em) / 2); width: max(3px, .16em); border-radius: 2px; background: var(--md-traco, var(--accent)); }
 
 /* ---------- Cronograma e Trilha ---------- */
 .view-pane { position: absolute; inset: 48px 0 0 0; background: var(--canvas); overflow: auto; z-index: 6; }

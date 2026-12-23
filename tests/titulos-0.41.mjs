@@ -8,7 +8,6 @@ const arquivos = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) =
 const PRONTAS = [/^src\/components\/frota\//, /^src\/screens\/Frota\.tsx$/, /^src\/screens\/canvas\/FrotaCard\.tsx$/];
 /** Títulos crus que já existiam quando a regra chegou. Ao passar uma tela para o Titulo, baixe o número dela. */
 const ANTES = {
-  'src/components/Markdown.tsx': 2,
   'src/screens/Ajuda.tsx': 5,
   'src/screens/Boasvindas.tsx': 4,
   'src/screens/Espacos.tsx': 1,
@@ -19,6 +18,7 @@ const ANTES = {
 /** Títulos com marca própria, maior que a do Titulo: quantos são e qual é a marca. */
 const MARCA_PROPRIA = {
   'src/components/LigarFerramenta.tsx': [1, 'os dois logos ligados pelo fio, logo acima'],
+  'src/components/Markdown.tsx': [2, 'o traço da cor da marca ao lado (.md h3 e h4): o texto é da IA ou da pessoa, não dá para escolher ícone'],
   'src/components/agentes/Tempo.tsx': [1, 'o quadradinho com a cor da fatia, a mesma do gráfico logo acima'],
   'src/components/plano/Cobranca.tsx': [1, 'o emblema do plano, ao lado'],
   'src/components/plano/Planos.tsx': [3, 'o emblema de cada plano, no mesmo cabeçalho'],

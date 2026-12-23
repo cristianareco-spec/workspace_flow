@@ -177,7 +177,7 @@
 .note textarea { color: var(--cfg); flex: 1; }
 .note textarea::placeholder, .shape-text textarea::placeholder, .text-el textarea::placeholder { color: currentColor; opacity: .45; }
 .note .note-body { margin-top: 6px; overflow: auto; flex: 1; min-height: 0; }
-.note .md { color: inherit; font-size: 13px; line-height: 19px; }
+.note .md { --md-traco: var(--cln); color: inherit; font-size: 13px; line-height: 19px; } .note.c-branco .md { --md-traco: var(--accent); }
 .note .md h3, .note .md h4 { color: inherit; margin-top: 8px; }
 .note .note-ph { margin: 6px 0 0; font-size: 13px; opacity: .5; }
 
@@ -940,6 +940,9 @@ textarea.sp-input { height: auto; }
 .note.fit textarea { font-size: inherit; line-height: inherit; margin: 0; min-height: 1.4em; text-align: inherit; }
 .note.fit .note-ph { font-size: 14px; margin: 0; }
 .note.fit.ta-center .md ul, .note.fit.ta-center .md ol { display: inline-block; text-align: left; margin-inline: auto; }
+/* Nota centralizada ou à direita: o traço do título anda junto do texto, não na borda. */
+.note:is(.ta-center, .ta-right) .md :is(h3, h4) { padding-left: 0; }
+.note:is(.ta-center, .ta-right) .md :is(h3, h4)::before { position: static; display: inline-block; height: .8em; margin-right: .45em; vertical-align: -.05em; }
 
 /* Painel de propriedades como pop-up ao lado do elemento (0.11): sem barra de rolagem visível */
 .style-panel.pop { right: auto; top: 0; left: 0; display: block; column-gap: 12px; column-fill: balance; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding: 10px 10px 4px; transition: none; box-shadow: 0 12px 40px rgb(0 0 0 / .28), 0 0 0 1px rgb(var(--fg-rgb) / .06); }
