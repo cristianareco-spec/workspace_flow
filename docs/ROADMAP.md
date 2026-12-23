@@ -228,7 +228,7 @@ Falta testar em uso real:
 ## 0.41 — Frota (em preparo)
 
 Feito:
-- Agentes em paralelo (Claude Code e Codex), cada um numa cópia do projeto, com quadro ao vivo, permissão por comando e junção só com a aprovação da pessoa.
+- Agentes em paralelo (Claude Code, Codex, Cursor, Antigravity e GitHub Copilot), cada um numa cópia do projeto, com quadro ao vivo, permissão por comando e junção só com a aprovação da pessoa.
 - Workspace da Frota: teia ao vivo, fios que mostram o estado, cartões que abrem no lugar, em janela ou por dentro, edição e terminal na cópia do agente.
 - Projeto que já existe abre com partes, linguagens e total de linhas.
 - Card da Frota em qualquer espaço e no quadro do projeto de código.
@@ -238,7 +238,7 @@ Feito:
 - Todo título com conteúdo embaixo ganha uma marca (Frota e topo das páginas).
 
 Falta testar em uso real:
-- No Windows, com Claude Code e Codex logados: começar, permitir, ajustar, juntar e continuar depois de fechar o app.
+- No Windows, com cada um dos cinco agentes logado: começar, permitir, ajustar, juntar e continuar depois de fechar o app.
 - Um projeto grande (mais de mil arquivos) com três agentes ou mais.
 
 Regra dos títulos, telas que faltam (contadas em `tests/titulos-0.41.mjs`):

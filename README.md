@@ -618,7 +618,7 @@ Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
 ## Frota: agentes em paralelo, com a teia ao vivo (0.41, em preparo)
 
-Uma tarefa vai para um agente (Claude Code ou Codex), que trabalha numa cópia do projeto. O projeto só muda quando a pessoa junta.
+Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub Copilot), que trabalha numa cópia do projeto. O projeto só muda quando a pessoa junta.
 
 - **Cópia por tarefa** (`electron/frota.cjs`): ramo `trama/<nome>-<4 letras>` numa pasta própria do app (`git worktree`), até 8 agentes ao mesmo tempo. Editar na cópia é livre; comando arriscado pede permissão com o texto inteiro na tela. Juntar confere a versão que a pessoa viu, pede confirmação do sistema e nunca força um conflito.
 - **Sinais de verdade**: os ganchos do Claude Code (HTTP) e do Codex (comando, `electron/frota-sinal.cjs`) avisam o app por `127.0.0.1`, com um código por tarefa. É deles que vêm os estados, os passos e as luzes.

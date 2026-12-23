@@ -12,7 +12,7 @@ export type GrupoDev = { id: string; nome: string; tom: 'agente' | 'codigo' | 'o
 export const PRONTO_DEV: GrupoDev[] = [
   { id: 'agentes', nome: 'Os agentes trabalhando', tom: 'agente', icone: 'terminal', itens: [
     { icone: 'terminal', texto: 'Frota de agentes', nota: 'Vários de uma vez, uma tarefa cada.', guia: 'frota', destaque: true },
-    { icone: 'chave', texto: 'As suas assinaturas', nota: 'Claude Code e Codex, na sua conta.', guia: 'frota' },
+    { icone: 'chave', texto: 'As suas assinaturas', nota: 'Cinco agentes, cada um na conta dele.', guia: 'varias-assinaturas' },
     { icone: 'pacote', texto: 'Uma cópia para cada tarefa', nota: 'Um não mexe no trabalho do outro.', guia: 'frota' },
     { icone: 'cadeado', texto: 'Só entra o que você aprova', nota: 'Comando perigoso também pergunta.', guia: 'frota', destaque: true },
     { icone: 'rede', texto: 'A teia ao vivo', nota: 'Quem mexe em qual arquivo, na hora.', guia: 'frota-workspace', destaque: true },
@@ -41,7 +41,7 @@ export const EM_CONSTRUCAO: ItemDev[] = [
   { icone: 'automacao', texto: 'Conserto automático', nota: 'Falhou no teste, o agente arruma.' },
   { icone: 'rede', texto: 'Um chefe para a equipe', nota: 'Um divide o trabalho, outro revisa.' },
   { icone: 'cadeado-aberto', texto: 'Aprovar vendo a tela', nota: 'O antes e o depois, lado a lado.' },
-  { icone: 'terminal', texto: 'Mais agentes na Frota', nota: 'Cursor, Antigravity, Copilot e outros.' },
+  { icone: 'cadeado', texto: 'Permissão do seu jeito', nota: 'Cada projeto lembra o que você deixa.' },
   { icone: 'pacote', texto: 'Agentes em dia', nota: 'Aviso de versão nova e um botão.' },
   { icone: 'recibo', texto: 'Conversa que não se perde', nota: 'Em balões, mesmo fechando o app.' },
 ];
