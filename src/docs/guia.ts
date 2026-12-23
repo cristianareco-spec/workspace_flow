@@ -60,7 +60,7 @@ export const GUIA: Topic[] = [
     steps: [
       'Escolha "Organizar o trabalho" ou "Criar software com agentes". Isso só decide por onde começar: o trama faz os dois.',
       'Em "Os agentes", veja quem está pronto. No que faltar, clique em "Instalar" ou em "Entrar na conta".',
-      'Em "As ferramentas", conecte o que você já usa.',
+      'Em "As ferramentas", conecte o que você já usa. O que é de desenvolvimento vem primeiro.',
       'Em "O projeto", baixe um repositório do GitHub, abra uma pasta, junte vários projetos ou comece do zero.',
       'Clique em "Abrir na Frota". A teia do projeto aparece.',
     ],
@@ -1194,13 +1194,14 @@ export const GUIA: Topic[] = [
     what: 'Uma tela só para ligar o que você já usa: CRM, anúncios, tarefas, conversas e IA. Antes de conectar, o trama mostra o que vai poder fazer e o que nunca faz.',
     img: '/guia/integracoes.png', imgAlt: 'Tela Conecte suas ferramentas com a parede de ícones à esquerda e a lista de ferramentas com o botão Conectar',
     steps: [
-      'Nas boas-vindas, ela é o passo Conectar ferramentas. Depois, clique em Integrações na barra lateral.',
+      'Na primeira abertura, ela é o passo Ferramentas, com as 14 do dia a dia. Depois, clique em Integrações na barra lateral e veja todas.',
       'Clique numa ferramenta. Leia "O trama vai poder" e "O trama nunca vai".',
       'Cole a chave (o link Onde pegar a chave abre a página certa) e clique em Permitir e conectar.',
       'Google, Microsoft e Figma abrem a página oficial de login. WhatsApp, Slack e Discord abrem em Conversas.',
     ],
     tips: [
       'As chaves ficam só no cofre deste computador. Senhas nunca passam pelo trama.',
+      'O GitHub fica no grupo Desenvolvimento e faz parte do plano tramapify. dev.',
       'Desconectar apaga a chave do cofre na hora.',
       'Não achou a ferramenta? Dá para ligar por MCP em Ajustes → Servidores MCP extras.',
     ],

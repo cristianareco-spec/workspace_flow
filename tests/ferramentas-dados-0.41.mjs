@@ -4,7 +4,7 @@
  *   node --experimental-strip-types tests/ferramentas-dados-0.41.mjs
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { FERRAMENTAS, GRUPOS, buscarFerramentas, ferramenta, gaiola, temFerramenta } from '../src/data/ferramentas.ts';
+import { FERRAMENTAS, GRUPOS, buscarFerramentas, ferramenta, ferramentasPara, gaiola, porGrupo, temFerramenta } from '../src/data/ferramentas.ts';
 import { carreiras, cruzamentos, fioFirme, fioSolto } from '../src/data/tear.ts';
 
 let erros = 0, feitos = 0;
@@ -43,6 +43,15 @@ ok(new Set(g.map((p) => p.x)).size === 15, 'cada uma tem a sua raia');
 ok(g.every((p) => p.x - TAM / 2 >= 0 && p.x + TAM / 2 <= o.larg), 'nenhum logo sai da parede');
 for (const a of g) for (const b of g) if (a !== b && b.y > a.y) ok(Math.abs(a.x - b.x) > TAM / 2, `o fio de ${a.id} não passa por trás do logo de ${b.id}: ${Math.abs(a.x - b.x)} px`);
 for (const a of g) for (const b of g) if (a.id < b.id && a.y === b.y) ok(Math.abs(a.x - b.x) > TAM + 8, `${a.id} e ${b.id} não encostam`);
+
+/* ---------- cada porta mostra o que faz sentido ali ---------- */
+const ids = (l) => l.map((f) => f.id), dia = ferramentasPara('trabalho'), dev = ferramentasPara('dev');
+igual(dia.length, 14, 'a primeira abertura do trama traz 14 ferramentas'); ok(!ids(dia).includes('github') && dia.every((f) => f.recurso !== 'dev' && f.grupo !== 'Desenvolvimento'), 'e nenhuma é de desenvolvimento');
+igual([...ids(dev)].sort(), [...ids(FERRAMENTAS)].sort(), 'quem assina o Dev vê todas'); igual([dev[0].id, porGrupo(dev)[0][0]], ['github', 'Desenvolvimento'], 'com as de desenvolvimento primeiro');
+ok(FERRAMENTAS.every((f) => (f.grupo === 'Desenvolvimento') === (f.recurso === 'dev')), 'o que é do plano Dev está no grupo Desenvolvimento, e só ele'); igual(ids(ferramentasPara()), ids(FERRAMENTAS), 'em Integrações aparecem todas');
+igual(porGrupo(FERRAMENTAS).map(([n]) => n), [...GRUPOS], 'os grupos saem na ordem da tela'); igual(porGrupo(dia).flatMap(([, l]) => ids(l)).sort(), [...ids(dia)].sort(), 'agrupar não perde nenhuma'); igual(ids(buscarFerramentas('git', dia)), [], 'a busca olha só a lista daquela porta');
+const g14 = gaiola({ notion: true }, o, dia); igual([g14.length, g14.filter((p) => p.ligada).length, new Set(g14.map((p) => p.x)).size], [14, 1, 14], 'a parede acompanha a lista'); igual([g14[0].x, g14.at(-1).x], [o.margem, o.larg - o.margem], 'e usa a largura toda');
+for (const a of g14) for (const b of g14) if (a !== b && b.y > a.y) ok(Math.abs(a.x - b.x) > TAM / 2, `com 14, o fio de ${a.id} não passa por trás do logo de ${b.id}`);
 
 /* ---------- os fios ---------- */
 const comandos = (d) => d.replace(/[^A-Za-z]/g, ''), nums = (d) => d.match(/-?\d+(\.\d+)?/g).map(Number);

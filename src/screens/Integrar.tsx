@@ -1,7 +1,8 @@
 /**
  * Conecte suas ferramentas. À esquerda, a parede: cada ferramenta com o logo de verdade e um fio. A conectada desce
  * esticada e entra no tecido; a que falta fica pendurada. À direita, a lista. As duas metades se apontam.
- * Abre pela barra lateral, em Integrações. Na primeira abertura as mesmas ferramentas aparecem dentro do preparo.
+ * Abre pela barra lateral, em Integrações. A primeira abertura e a preparação do tramapify. dev usam a mesma parede e a
+ * mesma lista, cada uma com o que faz sentido ali (ferramentasPara).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -14,22 +15,22 @@ import { Tear, type FioTear } from '../components/Tear';
 import { Titulo } from '../components/Titulo';
 import { useQuieto } from '../components/useQuieto';
 import { useVez } from '../components/useVez';
-import { FERRAMENTAS, GRUPOS, buscarFerramentas, ferramenta, gaiola, type Ferramenta, type FerramentaId } from '../data/ferramentas';
+import { FERRAMENTAS, GRUPOS, buscarFerramentas, ferramenta, gaiola, porGrupo, type Ferramenta, type FerramentaId } from '../data/ferramentas';
 import { temAcesso, useAssinatura } from '../data/planos';
 import { ligacaoReal, useConferirFerramentas, useFerramentas, useIntegrar, type Ligadas } from '../data/ferramentasStore';
 import '../styles/integrar.css';
 
-const ICONE: Record<(typeof GRUPOS)[number], IconName> = { 'Vendas e CRM': 'coin', Marketing: 'target', Trabalho: 'folder', Conversas: 'chat', 'IA e automação': 'spark' };
+const ICONE: Record<(typeof GRUPOS)[number], IconName> = { 'Vendas e CRM': 'coin', Marketing: 'target', Trabalho: 'folder', Conversas: 'chat', 'IA e automação': 'spark', Desenvolvimento: 'terminal' };
 const LARG = 440, ALT = 488, PENTE = 398;
 
-export function Parede({ ligadas, lidas, apontada, abrir }: { ligadas: Ligadas; lidas: boolean; apontada: { id: string; n: number }; abrir: (id: FerramentaId) => void }) {
-  const quieto = useQuieto(), vez = useVez(!quieto, FERRAMENTAS.length), n = FERRAMENTAS.filter((f) => ligadas[f.id]).length;
-  const fios = useMemo<FioTear[]>(() => gaiola(ligadas, { larg: LARG, topo: 46, passo: 82, margem: 32 }).map((p, i) => ({
+export function Parede({ lista = FERRAMENTAS, ligadas, lidas, apontada, abrir }: { lista?: Ferramenta[]; ligadas: Ligadas; lidas: boolean; apontada: { id: string; n: number }; abrir: (id: FerramentaId) => void }) {
+  const quieto = useQuieto(), vez = useVez(!quieto, lista.length), n = lista.filter((f) => ligadas[f.id]).length;
+  const fios = useMemo<FioTear[]>(() => gaiola(ligadas, { larg: LARG, topo: 46, passo: 82, margem: 32 }, lista).map((p, i) => ({
     id: p.id, nome: ferramenta(p.id).nome, x: p.x, y: p.y, cor: ferramenta(p.id).fio, jeito: p.ligada ? 'firme' : lidas ? 'solto' : 'procurando',
     toque: apontada.id === p.id ? apontada.n : 0,
     // cada logo se mexe uma vez ao entrar, de novo quando é a vez dele e quando a lista aponta para ele
     icone: <FerramentaIcone f={p.id} size={28} mudo anda={quieto ? undefined : 1 + (vez.i === i ? vez.n : 0) + (apontada.id === p.id ? apontada.n * 1000 : 0)} />,
-  })), [ligadas, lidas, apontada, vez, quieto]);
+  })), [lista, ligadas, lidas, apontada, vez, quieto]);
   return <Tear larg={LARG} alt={ALT} pente={PENTE} fios={fios} tam={48} aoTocar={(id) => abrir(id as FerramentaId)} dica={(f) => `${f.nome}: ${f.jeito === 'firme' ? 'conectado' : 'conectar'}`}
     faixas={[{ id: 'trama', y: PENTE + 26, vezes: 5, vao: 9, jeito: n ? 'firme' : 'solto' }]} />;
 }
@@ -45,6 +46,16 @@ export function LinhaFerramenta({ f, ligada, i, abrir, apontar }: { f: Ferrament
       {travada && !ligada ? <SeloPlano recurso={f.recurso!} /> : <span className={`itg-chip${ligada ? ' on' : ''}`}>{ligada ? <><i />Conectado</> : 'Conectar'}</span>}
     </motion.button>
   );
+}
+
+/** A lista ao lado da parede, em grupos. */
+export function ListaFerramentas({ lista, ligadas, abrir, apontar }: { lista: Ferramenta[]; ligadas: Ligadas; abrir: (id: FerramentaId) => void; apontar: (id: string) => void }) {
+  return porGrupo(lista).map(([g, itens]) => (
+    <section key={g} aria-label={g}>
+      <Titulo n={3} icone={ICONE[g]} className="itg-g">{g}</Titulo>
+      {itens.map((f, i) => <LinhaFerramenta key={f.id} f={f} i={i} ligada={!!ligadas[f.id]} abrir={() => abrir(f.id)} apontar={() => apontar(f.id)} />)}
+    </section>
+  ));
 }
 
 export function Integrar() {
@@ -83,15 +94,7 @@ function Dialogo() {
           </header>
           <div className="itg-list">
             {!ligacaoReal && <div className="itg-note"><Icon name="lock" size={15} />Isto é uma demonstração. As conexões funcionam no app para computador.</div>}
-            {GRUPOS.map((g) => {
-              const itens = lista.filter((f) => f.grupo === g);
-              return itens.length > 0 && (
-                <section key={g} aria-label={g}>
-                  <Titulo n={3} icone={ICONE[g]} className="itg-g">{g}</Titulo>
-                  {itens.map((f, i) => <LinhaFerramenta key={f.id} f={f} i={i} ligada={!!ligadas[f.id]} abrir={() => setQual(f.id)} apontar={() => apontar(f.id)} />)}
-                </section>
-              );
-            })}
+            <ListaFerramentas lista={lista} ligadas={ligadas} abrir={setQual} apontar={apontar} />
             {!lista.length && <div className="itg-note">Nada encontrado. Dá para ligar outras ferramentas por MCP em Ajustes.</div>}
           </div>
           <footer className="itg-ft"><span className="t3">Você volta aqui pela barra lateral, em Integrações.</span><button className="btn p" onClick={hide}>Pronto</button></footer>

@@ -24,14 +24,14 @@ import { notify } from '../components/Notice';
 import { useTecladoPreso, voltaDoTab } from '../components/teclado';
 import { useQuieto } from '../components/useQuieto';
 import { dizerConhecido, dizerFase, mesmaPasta, nomeDePasta, nomeDoEndereco, parteDoClone, tempoClone, type ProjetoConhecido, type RepoAchado } from '../data/comecar';
-import { FERRAMENTAS, ferramenta, GRUPOS, type FerramentaId } from '../data/ferramentas';
+import { ferramenta, ferramentasPara, type FerramentaId } from '../data/ferramentas';
 import { ligacaoReal, useConferirFerramentas, useFerramentas } from '../data/ferramentasStore';
 import { frotaReal, lembrarProjetos, useAgora, verFrota } from '../data/frotaStore';
 import { acaoDe, avisoFrota, dizer, falta, fases, INFO, PASSOS, tearAgentes, trocaDe, vistos, type Programa, type ProgramaId } from '../data/preparo';
 import { atualizarAgentes } from '../data/versoesStore';
 import { cancelarClone, clonarProjeto, conferirProgramas, criarHistorico, escolherProjeto, fecharPreparo, irPasso, lerMarca, pararPrograma, pausarPreparo, preparoReal, rodarPrograma, soltarProjeto, terminarPreparo, usePreparo } from '../data/preparoStore';
 import { fraseDoErro } from '../data/voz';
-import { LinhaFerramenta, Parede } from './Integrar';
+import { ListaFerramentas, Parede } from './Integrar';
 import '../styles/preparo.css';
 
 const XTerm = lazy(() => import('./canvas/DevLive').then((m) => ({ default: m.XTerm })));
@@ -120,18 +120,15 @@ function PassoAgentes({ apontar }: { apontar: (id: string) => void }) {
 }
 
 /* ---------- passo 2: as ferramentas ---------- */
+/** O que é de desenvolvimento vem primeiro. As outras continuam aqui: quem tem o plano Dev tem o trama inteiro. */
+const DO_DEV = ferramentasPara('dev');
 function PassoFerramentas({ abrir, apontar }: { abrir: (id: FerramentaId) => void; apontar: (id: string) => void }) {
   const { ligadas } = useFerramentas();
   return (
     <>
       <Titulo n={2} grande tom="ia" icone="plug" dica="É opcional. Antes de conectar, você vê o que o trama pode e o que nunca faz.">Que ferramentas você já usa?</Titulo>
       {!ligacaoReal && <div className="itg-note"><Icon name="lock" size={15} />Isto é uma demonstração. As conexões funcionam no app para computador.</div>}
-      {GRUPOS.map((g) => (
-        <section key={g} aria-label={g}>
-          <Titulo n={3} icone="plug" className="itg-g">{g}</Titulo>
-          {FERRAMENTAS.filter((f) => f.grupo === g).map((f, i) => <LinhaFerramenta key={f.id} f={f} i={i} ligada={!!ligadas[f.id]} abrir={() => abrir(f.id)} apontar={() => apontar(f.id)} />)}
-        </section>
-      ))}
+      <ListaFerramentas lista={DO_DEV} ligadas={ligadas} abrir={abrir} apontar={apontar} />
     </>
   );
 }
@@ -264,7 +261,7 @@ export function Preparo() {
 function Janela() {
   const { passo, lista, escolhidos, clone, soAgentes } = usePreparo(), quieto = useQuieto(), navigate = useNavigate(), caixa = useRef<HTMLDivElement>(null), corpo = useRef<HTMLDivElement>(null);
   const [apontada, setApontada] = useState(NADA), [qual, setQual] = useState<FerramentaId | null>(null), [conhecidos, setConhecidos] = useState<ProjetoConhecido[] | null>(preparoReal ? null : EXEMPLOS), [indo, setIndo] = useState(false);
-  const { ligadas, lidas } = useFerramentas(), nLigadas = FERRAMENTAS.filter((f) => ligadas[f.id]).length, { atual } = fases(passo), motivo = falta(lista), prontos = lista.filter((p) => INFO[p.id].papel === 'agente' && ['pronto', 'instalado'].includes(p.estado)).length;
+  const { ligadas, lidas } = useFerramentas(), nLigadas = DO_DEV.filter((f) => ligadas[f.id]).length, { atual } = fases(passo), motivo = falta(lista), prontos = lista.filter((p) => INFO[p.id].papel === 'agente' && ['pronto', 'instalado'].includes(p.estado)).length;
   useConferirFerramentas(passo === 'ferramentas');
   const apontar = useCallback((id: string) => setApontada((a) => ({ id, n: a.n + 1 })), []);
   const sair = useCallback(() => { if (!usePreparo.getState().soAgentes && !lerMarca().feito && usePreparo.getState().clone?.estado !== 'indo') notify('Você volta aqui em Ajuda, em Preparar os agentes.'); fecharPreparo(); }, []);
@@ -303,7 +300,7 @@ function Janela() {
           {marcaPadrao && <button type="button" className="pr-marca" onClick={abrirPlanoDev} title="Ver tudo o que o plano inclui"><LogoDev altura={26} abre /></button>}
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={passo === 'ferramentas' ? 'f' : 'a'} className="pr-parede" initial={quieto ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={anda}>
-              {passo === 'ferramentas' ? <><Parede ligadas={ligadas} lidas={lidas} apontada={apontada} abrir={setQual} /><div className="itg-conta" aria-live="polite">{!ligacaoReal && <span className="tag">Exemplo</span>}<b>{lidas ? `${nLigadas} de ${FERRAMENTAS.length} conectadas` : 'Conferindo o que já está conectado'}</b><span>Os agentes e a IA do trama usam o que você ligar.</span></div></>
+              {passo === 'ferramentas' ? <><Parede lista={DO_DEV} ligadas={ligadas} lidas={lidas} apontada={apontada} abrir={setQual} /><div className="itg-conta" aria-live="polite">{!ligacaoReal && <span className="tag">Exemplo</span>}<b>{lidas ? `${nLigadas} de ${DO_DEV.length} conectadas` : 'Conferindo o que já está conectado'}</b><span>Os agentes e a IA do trama usam o que você ligar.</span></div></>
                 : <><TearDosAgentes apontada={apontada} tocar={tocar} /><Legenda n={prontos} /></>}
             </motion.div>
           </AnimatePresence>
