@@ -7,7 +7,7 @@
 import type { HumorNovelo } from '../NoveloAvatar';
 import type { Alvo, Trabalho } from '../../data/novelos';
 import { arrumaFalas, curva, destino, duracao, ETIQUETA, falaCurta, ponto, recorte, SOBE_NA_BEIRA, solta, trecho, voltasDaBola, type Andante, type Caixa, type Cena, type Destino, type Fala, type P } from '../../data/passeio';
-import { useQuadroAberto } from '../agentes/aVista';
+import { chaveFaz, chavePede, mostraAgora, useQuadroAberto } from '../agentes/aVista';
 import { areaLivre, avisoDe, cantoDe, casaDe, jaSeVe, leva, lugarDe, ondeSenta, quadroNaFrente, TAM, tapado, telaCheia, textoDaVista, veEspaco, veNo, vistaDe, type Lugar, type Vista } from './cena';
 import { esquece, saiDeCasa, vaiAoAviso } from './loja';
 
@@ -22,8 +22,8 @@ const PERDIDO = 1100, APAGA = 180, FESTA = 900;
 const RAIO = 17, PERTO = 160;
 /** Entregou ou falhou, e o aviso ainda não apareceu: espera por ele um pouco antes de ir embora sozinho. */
 const ESPERA_AVISO = 1200;
-/** Com a casa dele à vista, um aviso pode sumir logo, porque a pergunta já está lá: ele só corre se o aviso ficar. */
-const FICOU = 420;
+/** Com a casa dele à vista, um aviso pode sumir logo, porque a pergunta já está lá: ele só corre se o aviso ficar este tempo. Se o card já mostra a pergunta, tem ainda mais paciência. */
+const FICOU = 420, VAI_SUMIR = 2500;
 /** O passo acabou de acontecer: dá para ver ele chegar. Mais velho que isto, ele já está lá. */
 const AGORINHA = 2600;
 const tempoDeLer = (s: string) => Math.min(6000, 1500 + s.length * 45);
@@ -48,8 +48,8 @@ type Corpo = Fala & {
   /** Até quando ele fica montado e invisível, só para a pelúcia desenhar a primeira imagem. */
   aquece: number;
   vez: string; toqueEm: number; passo: number; lido: number;
-  /** Desde quando dá para ver o aviso dele; 0: não há, ou ainda não apareceu. */
-  avisoEm: number;
+  /** Há quanto tempo dá para ver o aviso dele. Só conta enquanto a tela responde: um computador lento trava justo quando o aviso nasce. Sem valor: não há aviso, ou ainda não apareceu. */
+  avisoHa?: number;
   fim?: { at: number; humor?: HumorNovelo };
 };
 
@@ -142,7 +142,7 @@ export function criarPalco(avisa: (ids: string[]) => void) {
   }
 
   /* ---------- Decidir ---------- */
-  function pensa(t: number) {
+  function pensa(t: number, passou: number) {
     const agora = Date.now(), q = quadro(), frente = !!q && quadroNaFrente(), cheia = telaCheia(), viu = new Map<string, ReturnType<typeof veNo>>(), vao: { c: Corpo; d: Destino; ja: boolean }[] = [], filas = new Map<string, Corpo[]>();
     area = areaLivre(); canto = q ? cantoDe(area) : undefined; atras = !!q && !frente;
     const senta = (no: string) => (q && ondeSenta(q, no)) ?? no;
@@ -151,8 +151,9 @@ export function criarPalco(avisa: (ids: string[]) => void) {
     for (const c of [...corpos.values()]) {
       if (!c.pecas) continue;
       const casa = !!q && !!casaDe(c.id, area), chama = avisoDe(c.a);
-      c.avisoEm = !chama ? 0 : c.avisoEm || (jaSeVe(chama) ? t : 0);
-      const aviso = !!c.avisoEm && (!casa || t - c.avisoEm > FICOU), espera = !!chama && !aviso && (!!c.fim || c.a.pede != null);
+      c.avisoHa = !chama ? undefined : c.avisoHa !== undefined ? c.avisoHa + passou : jaSeVe(chama) ? 0 : undefined;
+      const noCard = casa && !!chama && (c.fim ? mostraAgora(chaveFaz(c.a.raiz)) : mostraAgora(chavePede(c.a.trabalho)) || mostraAgora(chavePede(c.a.raiz)));
+      const aviso = c.avisoHa !== undefined && (!casa || c.avisoHa > (noCard ? VAI_SUMIR : FICOU)), espera = !!chama && !aviso && (!!c.fim || c.a.pede != null);
       let d: Destino;
       if (c.fim) {
         if (c.fase === 'guardado') { tira(c.id); continue; }
@@ -311,7 +312,7 @@ export function criarPalco(avisa: (ids: string[]) => void) {
     if (!document.hidden) {
       const dt = Math.min(100, t - antes);
       antes = t;
-      if (t - tique >= TIQUE - 5) { tique = t; pensa(t); }
+      if (t - tique >= TIQUE - 5) { const passou = Math.min(t - tique, TIQUE); tique = t; pensa(t, passou); }
       le(t);
       for (const c of corpos.values()) desenha(c, t, dt);
     }
@@ -340,9 +341,9 @@ export function criarPalco(avisa: (ids: string[]) => void) {
       let novo = false;
       for (const a of l) {
         const c = corpos.get(a.novelo);
-        if (c) { if (c.a.raiz !== a.raiz) c.avisoEm = 0; c.a = a; c.fim = undefined; continue; }
+        if (c) { if (c.a.raiz !== a.raiz) c.avisoHa = undefined; c.a = a; c.fim = undefined; continue; }
         novo = true;
-        corpos.set(a.novelo, { id: a.novelo, a, cara: { humor: 'trabalhando', fala: '' }, fase: 'guardado', d: { em: 'nada' }, lado: 'd', larg: ETIQUETA.toda, esc: 1, i: 0, n: 1, desde: 0, fila: 0, turma: 1, chegou: 0, medido: 0, estilo: '', perdido: 0, apaga: 0, aquece: 0, vez: '', toqueEm: -1e9, passo: 0, lido: 0, avisoEm: 0 });
+        corpos.set(a.novelo, { id: a.novelo, a, cara: { humor: 'trabalhando', fala: '' }, fase: 'guardado', d: { em: 'nada' }, lado: 'd', larg: ETIQUETA.toda, esc: 1, i: 0, n: 1, desde: 0, fila: 0, turma: 1, chegou: 0, medido: 0, estilo: '', perdido: 0, apaga: 0, aquece: 0, vez: '', toqueEm: -1e9, passo: 0, lido: 0 });
       }
       for (const [id, c] of [...corpos]) {
         if (c.fim || l.some((a) => a.novelo === id)) continue;

@@ -230,7 +230,7 @@ Quem trabalha sai do próprio card, vira uma bola de lã, rola até o que está 
 
 - **Nada é encenado.** O destino vem do passo gravado pelo motor (`Passo.alvo`: o que a ferramenta leu, criou, mudou ou ligou), da pergunta aberta ou do fim do trabalho. Sem isso, ele fica em casa.
 - **Um corpo só.** Enquanto anda, o lugar dele no card, na pílula e no aviso fica vago.
-- **O aviso certo.** Ele só corre até o aviso do trabalho que está fazendo, e só se o aviso ficar na tela. A entrega de ontem esperando "Aprovar" não chama ninguém.
+- **O aviso certo.** Ele só corre até o aviso do trabalho que está fazendo, e só se o aviso ficar na tela. Se o card dele já mostra a pergunta, ele espera: o aviso vai sumir sozinho, mesmo num computador que travou por um instante. A entrega de ontem esperando "Aprovar" não chama ninguém.
 - **Senta no que dá para ver.** Card escondido pela rolagem da fase: senta na fase. Elemento dentro de um ramo fechado: não passa por lá. Fora da vista ou embaixo de um painel: espera na beira, acima da pílula, virado para lá.
 - **Não atrapalha.** Não recebe clique, fica quase transparente perto do ponteiro e em cima do elemento que você escolheu, e some atrás de janelas e menus. O fio e a luz do elemento somem junto: nada dele aparece sozinho. A fala tem no máximo duas linhas. Nenhum card muda de tamanho nem de desenho.
 - **Card na tela inteira, Cronograma, Trilha e Rede** contam como outra tela: quem mostra ele é a pílula.

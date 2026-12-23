@@ -29,6 +29,25 @@ function coberto(el: HTMLElement) {
   const r = el.getBoundingClientRect(), dono = el.closest('.react-flow__node') ?? el;
   return [0.2, 0.5, 0.8].filter((k) => { const x = naFrente(r.left + r.width * k, r.top + r.height / 2); return !!x && !dono.contains(x) && !x.contains(el); }).length > 1;
 }
+const TOPO = 48, PE = 62, QUASE = 0.85;
+/**
+ * O mesmo que `useMostra` conclui, só que medido na hora. O aviso fica sabendo um instante depois (e bem depois, se a tela travar);
+ * quem precisa decidir antes disso, como o novelo que anda pela tela, pergunta aqui.
+ */
+export function mostraAgora(chave: string): boolean {
+  for (const el of document.querySelectorAll<HTMLElement>(`[data-mostra~="${CSS.escape(chave)}"]`)) {
+    const r = el.getBoundingClientRect();
+    let [x0, y0, x1, y1] = [Math.max(r.left, 0), Math.max(r.top, TOPO), Math.min(r.right, innerWidth), Math.min(r.bottom, innerHeight - PE)];
+    // O que rola por dentro do card também corta.
+    for (let p = el.parentElement; p && !p.classList.contains('react-flow__node'); p = p.parentElement) {
+      if (getComputedStyle(p).overflow === 'visible') continue;
+      const c = p.getBoundingClientRect();
+      [x0, y0, x1, y1] = [Math.max(x0, c.left), Math.max(y0, c.top), Math.min(x1, c.right), Math.min(y1, c.bottom)];
+    }
+    if (r.width && r.height && x1 > x0 && y1 > y0 && (x1 - x0) * (y1 - y0) > QUASE * r.width * r.height && !coberto(el)) return true;
+  }
+  return false;
+}
 /** Enquanto `ativo`, confere de tempos em tempos: nenhuma camada do app avisa quando abre por cima do quadro. */
 function useOlhar(ativo: boolean, ve: () => boolean) {
   const [r, setR] = useState(true);
@@ -53,10 +72,15 @@ export function useMostra(chave: string | string[] | undefined, legivel = true):
   const [el, setEl] = useState<HTMLElement | null>(null), [dentro, setDentro] = useState(false), chaves = Array.isArray(chave) ? chave.join('\n') : chave;
   useEffect(() => {
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    const o = new IntersectionObserver((es) => setDentro(es[es.length - 1].intersectionRatio > 0.85), { threshold: [0, 0.86, 1], rootMargin: '-48px 0px -62px 0px' });
+    const o = new IntersectionObserver((es) => setDentro(es[es.length - 1].intersectionRatio > QUASE), { threshold: [0, QUASE + 0.01, 1], rootMargin: `-${TOPO}px 0px -${PE}px 0px` });
     o.observe(el);
     return () => { o.disconnect(); setDentro(false); };
   }, [el]);
+  useEffect(() => {
+    if (!el || !legivel || !chaves) return;
+    el.dataset.mostra = chaves.split('\n').join(' ');
+    return () => { delete el.dataset.mostra; };
+  }, [el, legivel, chaves]);
   const mostra = useOlhar(!!el && dentro && legivel && !!chaves, () => !!el && !coberto(el));
   useEffect(() => {
     if (!mostra || !chaves) return;

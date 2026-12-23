@@ -6,7 +6,8 @@ const { p, ok, foto, roteiro, espera, montar, ir, tem, chamar, fim } = await abr
 // Um computador lento: o card demora a avisar que a pergunta já está à vista. Nesse meio tempo o aviso nasce e some, sem aparecer.
 await p.addInitScript(() => {
   const De = window.IntersectionObserver;
-  window.IntersectionObserver = class extends De { constructor(f, o) { super((l, eu) => (window.__lento ? setTimeout(() => f(l, eu), window.__lento) : f(l, eu)), o); } };
+  // `__trava`: a tela vai travar; o recado só é entregue um instante depois de ela voltar.
+  window.IntersectionObserver = class extends De { constructor(f, o) { super((l, eu) => { const entrega = () => (window.__trava ? setTimeout(entrega, 60) : f(l, eu)); return window.__lento ? setTimeout(entrega, window.__lento) : entrega(); }, o); } };
 });
 await montar();
 const d = diretor({ p, roteiro }); await d.podeApagar('nz', 'np');
@@ -39,6 +40,24 @@ for (let k = 0; k < 2; k++) {
   ok(await sentou(p, 'v1'), 'mudou'); await p.waitForTimeout(140 * k); await colher(p); await d.solta(2);
   ok(await status(id, 'esperando') && await ate(p, (c) => c?.em === 'casa' && c.fase === 'guardado', 'nz', 6000), 'perguntou: volta ao card');
   v = await viagens(); ok(!v.includes('aviso'), `não corre para um aviso que não existe (${k}: ${v})`);
+}
+// A tela trava bem na hora em que o aviso nasce: o tempo travado não conta como "o aviso ficou".
+{
+  const id = await d.cena([...NOTAS, cardDe('nz', 800, 60)], [muda('v1', 'Preço travado'), apaga('v2')]);
+  ok(await sentou(p, 'v1'), 'travada: mudou'); await colher(p);
+  await p.evaluate(() => {
+    window.travou = 0; window.__trava = true; let desde = 0;
+    const olha = () => {
+      const f = document.querySelector('.ag-ilha-lugar [data-aviso-de="nz"]:not([data-indo])')?.closest('.ag-faixa');
+      if (f && Number(getComputedStyle(f).opacity) > 0.4) desde ||= performance.now();
+      if (desde && performance.now() - desde > 130) { const t = performance.now(); while (performance.now() - t < 650); window.travou = 1; setTimeout(() => { window.__trava = false; }, 40); return; }
+      requestAnimationFrame(olha);
+    };
+    olha();
+  });
+  await d.solta(2);
+  ok(await status(id, 'esperando') && await ate(p, (c) => c?.em === 'casa' && c.fase === 'guardado', 'nz', 6000) && await p.evaluate(() => window.travou === 1), 'travou e voltou ao card');
+  v = await viagens(); ok(!v.includes('aviso'), `tela travada: não corre para um aviso que vai sumir (${v})`);
 }
 // Longe do card, o aviso fica: aí sim ele vai.
 await d.cena(NOTAS, [muda('v1', 'Preço'), apaga('v2')]);
