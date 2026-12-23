@@ -21,6 +21,7 @@ const MARCA_PROPRIA = {
   'src/components/plano/Cobranca.tsx': [1, 'o emblema do plano, ao lado'],
   'src/components/plano/Planos.tsx': [3, 'o emblema de cada plano, no mesmo cabeçalho'],
   'src/screens/canvas/Boletim.tsx': [1, 'a etiqueta colorida antes do nome da tela: tela nova, mudou ou saiu'],
+  'src/screens/canvas/CasaStudio.tsx': [1, 'o ponto coral da marca, que fecha a frase grande da primeira tela'],
   'src/screens/canvas/FocusPanel.tsx': [2, 'o número da seção em coral, dentro do papel do documento de exemplo'],
   'src/screens/canvas/MenuCriar.tsx': [1, 'o ícone colorido do grupo (.mcr-m)'],
 };

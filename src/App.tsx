@@ -5,6 +5,7 @@ import { useMutiroes } from './ai/mutirao';
 import { useRituaisLigados } from './ai/rituais';
 import { useFrotaEscuta, useFrotaTrabalhando } from './data/frotaStore';
 import { useTrama } from './data/store';
+import { aoGravar } from './data/gravacao';
 import { desktop } from './platform';
 import { useUpdate } from './updates';
 import { handleMcp } from './ai/mcp';
@@ -65,6 +66,8 @@ export default function App() {
   useEffect(() => { if (!marcaPadrao) tirarCarga(); }, []);
   useEffect(() => { if (desktop) document.documentElement.classList.add('desktop', `os-${desktop.platform}`); }, []);
   useEffect(() => desktop?.mcp.onCall(handleMcp), []);
+  // Navegador sem espaço: a pessoa precisa saber na hora, antes de perder o que está fazendo.
+  useEffect(() => { aoGravar((r) => (r === 'falhou' ? notify('Não deu para gravar: o navegador está sem espaço. Exporte o espaço em Compartilhar e apague o que não usa.', 'erro') : notify('Voltou a gravar.'))); return () => aoGravar(null); }, []);
   const navigate = useNavigate();
   useEffect(() => { live.navigate = navigate; setAvisoRota((r) => navigate(r)); }, [navigate]);
   usePlantao();

@@ -42,6 +42,12 @@ const obra = (est: El, premissas: string, etapas: [string, string, string?][]): 
   ...etapas.map(([t, txt, sit], i): El => ({ tipo: 'card', acabamento: 'dividido', ref: 'c' + i, x: i * 330, y: H + 70, titulo: t, texto: txt, icone: 'engrenagem', etiquetas: [{ texto: `Semana ${i + 1}`, cor: 'azul' }], ...(sit ? { situacao: sit, cor_situacao: sit === 'Concluído' ? 'verde' : 'laranja' } : {}) })),
   ];
 };
+/** Projeto de casa com premissas e as etapas da obra ao lado. */
+const projetoCasa = (titulo: string, casa: El, etapas: [string, string][]): El[] => [
+  { tipo: 'casa', ref: 'E', x: 0, y: 0, titulo, casa },
+  { tipo: 'nota', acabamento: 'dobra', x: 420, y: 0, largura: 300, altura: 360, rotulo: 'PREMISSAS', cor: 'amarelo', texto: '- Preço de referência, em reais. Troque pelo do seu fornecedor em Orçamento.\n- Terreno plano e solo firme.\n- Não entram projeto, taxas, terreno e móveis.\n- Mude uma parede e o total muda junto.\n- Obra de verdade pede engenheiro ou arquiteto.' },
+  ...etapas.map(([t, txt], i): El => ({ tipo: 'card', acabamento: 'dividido', ref: 'c' + i, x: i * 330, y: 430, titulo: t, texto: txt, icone: 'engrenagem', etiquetas: [{ texto: `Etapa ${i + 1}`, cor: 'azul' }] })),
+];
 /** Canteiro solto no quadro (planta do catálogo, formato e medidas em cm). */
 const bed = (ref: string, x: number, y: number, planta: string, formato = 'canteiro', more: El = {}): El => ({ tipo: 'canteiro', ref, x, y, planta, formato, ...more });
 /** Vaso redondo com o volume pedido (litros): diâmetro = altura. */
@@ -356,6 +362,16 @@ export const TEMPLATES: Template[] = [
   },
 
   /* ---------- 3D e orçamento ---------- */
+  {
+    id: 'casa-tres', cat: '3D e orçamento', name: 'Projeto de casa com 3 quartos', desc: 'Planta editável, 3D e custo peça por peça. Suíte, varanda e garagem.',
+    els: projetoCasa('Casa de 3 quartos', { modelo_casa: 'tres' }, [['Fundação e estrutura', 'Baldrame, sapatas, pilares e vigas.'], ['Paredes e telhado', 'Blocos, madeiramento e telhas.'], ['Instalações', 'Elétrica, água e esgoto antes do reboco.'], ['Acabamento', 'Reboco, pisos, portas, janelas e pintura.']]),
+    links: obraLinks(4),
+  },
+  {
+    id: 'casa-sobrado', cat: '3D e orçamento', name: 'Projeto de sobrado', desc: 'Dois andares com escada, planta editável, 3D e custo peça por peça.',
+    els: projetoCasa('Sobrado de 3 quartos', { modelo_casa: 'sobrado' }, [['Fundação e térreo', 'Baldrame, sapatas, pilares e paredes de baixo.'], ['Laje e escada', 'Laje entre os andares e a escada.'], ['Andar de cima', 'Paredes, vigas e telhado.'], ['Acabamento', 'Reboco, pisos, portas, janelas e pintura.']]),
+    links: obraLinks(4),
+  },
   {
     id: 'b-estufa', cat: '3D e orçamento', name: 'Estufa de tomates', desc: 'Estufa em arco 8 × 24 m com filme, gotejo e luzes. Orçamento peça a peça.',
     els: obra({ estrutura: 'estufa', titulo: 'Estufa de tomates', largura_m: 8, comprimento_m: 24, telhado: 'arco', cultura: 'tomate', fileiras: 5, irrigacao: true, luminarias: 8 },

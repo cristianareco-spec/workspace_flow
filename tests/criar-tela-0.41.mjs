@@ -18,7 +18,7 @@ const casos = {
     await p.locator('.tb-criar').click(); await menu(p).waitFor(); await espera(220); await livre('botão'); igual(await p.evaluate(() => document.activeElement?.className), 'qmenu-busca', 'o teclado já está na busca'); igual(await p.locator('.tb-criar').getAttribute('aria-expanded'), 'true', 'o botão diz que está aberto');
     const m = await cx(menu(p)), f = await cx(p.locator('.mcr-fantasma')); ok(f[0] >= m[0] + m[2] || f[0] + f[2] <= m[0], `pelo botão, o contorno fica do lado do menu: ${m} · ${f}`); await foto(p, 'botao');
     igual(await tortos(p), [], 'nenhum logo fora do centro');
-    igual(await p.locator('.mcr-lista .qmenu-h h3').allInnerTexts(), ['Fluxo', 'Novelos', 'Vendas', 'Cards', 'Dev', 'Apps', 'Conectar', 'Automação', 'Dia a dia', 'Widgets', 'Marketing', '3D e orçamento', 'Horta e sítio'], 'os 13 grupos, na ordem'); igual(await p.locator('.qm-i').count(), 110, 'as 110 opções');
+    igual(await p.locator('.mcr-lista .qmenu-h h3').allInnerTexts(), ['Fluxo', 'Novelos', 'Vendas', 'Cards', 'Dev', 'Apps', 'Conectar', 'Automação', 'Dia a dia', 'Widgets', 'Marketing', '3D e orçamento', 'Horta e sítio'], 'os 13 grupos, na ordem'); igual(await p.locator('.qm-i').count(), 111, 'as 111 opções');
     igual(await p.locator('.mcr-lista section').evaluateAll((l) => l.filter((s) => !s.querySelector('.qmenu-h .mcr-m svg') || !s.querySelector('.qmenu-h small')?.textContent).length), 0, 'todo título tem marca e uma linha de explicação'); igual(await p.locator('.qm-i').evaluateAll((l) => l.filter((i) => !i.querySelector('.qm-r svg, .qm-r img')).length), 0, 'toda opção tem retrato');
     igual(await p.locator('.kp-selo').count(), 0, 'com tudo liberado, nenhum selo'); ok(Number(await p.locator('.bv-lista').evaluate((e) => getComputedStyle(e).opacity)) === 0, 'a pílula não passa por cima do menu');
     await p.keyboard.press('Escape'); await menu(p).waitFor({ state: 'detached' }); igual(await p.locator('.mcr-fantasma').count(), 0, 'sem menu, sem contorno');
@@ -93,7 +93,7 @@ const casos = {
     await p.locator('.mcr-t', { hasText: 'Conectar' }).click(); await espera(250); const s = await cx(p.locator('.mcr-lista section[data-g="Conectar"] .qmenu-h')), q = await cx(p.locator('.mcr-lista')); ok(Math.abs(s[1] - q[1]) <= 2, 'o grupo aparece na hora, sem deslizar'); await fim(t, 'calma');
   },
   async site() {
-    const t = await abre({ montar: undefined }), { p } = t; await p.locator('.tb-criar').click(); await menu(p).waitFor(); await espera(200); igual(await p.locator('.qm-i').count(), 110, 'no site são as mesmas opções'); await item(p, 'Checklist').click(); await espera(500); igual(await cards(p).count(), 1, 'e cria igual'); await fim(t, 'site');
+    const t = await abre({ montar: undefined }), { p } = t; await p.locator('.tb-criar').click(); await menu(p).waitFor(); await espera(200); igual(await p.locator('.qm-i').count(), 111, 'no site são as mesmas opções'); await item(p, 'Checklist').click(); await espera(500); igual(await cards(p).count(), 1, 'e cria igual'); await fim(t, 'site');
   },
 };
 for (const [n, f] of Object.entries(casos)) if (!pedidos.length || pedidos.includes(n)) try { await f(); } catch (e) { erros.push(`${n}: ${String(e).split('\n')[0]}`); }

@@ -1,8 +1,8 @@
 # Entrega da 0.41: o que entrou, onde e como foi provado
 
-Este arquivo junta quatro partes. A primeira é a tabela que o kit do app pede. A segunda mostra a prova das duas frentes da
+Este arquivo junta cinco partes. A primeira é a tabela que o kit do app pede. A segunda mostra a prova das duas frentes da
 primeira pergunta. A terceira diz o que só a sua conta ou o seu computador podem confirmar. A quarta conta o que as revisões
-independentes acharam na Frota e o que continua sendo limite.
+independentes acharam na Frota e o que continua sendo limite. A quinta conta como o Projeto de casa entrou junto com o resto.
 
 **Como ler:** ✅ colocada · ⏳ espera a cobrança existir · ➖ ficou de fora, com o motivo.
 
@@ -118,6 +118,8 @@ Prova: `tests/frota-varios-app-0.41.mjs`, `frota-motor-0.41.cjs`, `frota-convers
 | Os personagens num computador com placa de vídeo | Abrir Novelos e rolar a página |
 | O mapa do projeto num projeto seu | Frota → Workspace → "Ver por dentro" → Mapa |
 | Atualizar um agente de verdade | Quando sair uma versão nova, o cartão aparece na Frota: clicar em "Atualizar" |
+| O Projeto de casa no seu computador | Num quadro: Criar → "Projeto de casa" → "Casa de 2 quartos". Esticar uma parede, abrir o 3D e o Orçamento. |
+| Os preços da casa contra um orçamento seu | No Orçamento da casa: "Trazer preços", ou trocar um a um. Os que vêm no trama são de referência. |
 
 ## 4. O que as revisões acharam na Frota
 
@@ -182,3 +184,27 @@ Prova: `tests/editor-tailwind-app-0.41.mjs`, no app de verdade: o arquivo contin
 | Num arquivo antigo do Windows, sem UTF-8, o agente pode trocar os acentos | Conferir as mudanças antes de juntar |
 | O trama só conta os ajudantes que seguem no fundo quando o agente é o Claude Code. No Codex, no Cursor e no Copilot isso não foi conferido | Antes de juntar, olhar na aba Terminal da tarefa se ainda há algo rodando |
 | No Windows de verdade, a Frota foi testada com agentes de teste. Os programas oficiais com a sua conta ainda não foram abertos lá, e no Mac nada foi testado | Ver a parte 3 |
+
+## 5. Projeto de casa: como ele entrou junto com o resto
+
+O Projeto de casa foi feito em outro ramo, em cima da 0.40.0. Ele sai na 0.41.2, junto com a Frota, o menu novo e os planos.
+O que ele faz está em [`RELATORIO-PASCAL.md`](RELATORIO-PASCAL.md) e no README. Aqui fica só o que a junção mudou.
+
+| O quê | Onde ficou | Como foi provado |
+|---|---|---|
+| Card no menu "Criar aqui", com a foto da casa. A busca acha por "casa", "planta baixa", "obra", "sobrado" e "reforma" | `src/data/criar.ts`, `src/components/MiniCard.tsx`, `public/criar/casa.webp` | `tests/criar-dados-0.41.mjs`, `tests/criar-tela-0.41.mjs` |
+| No plano, a casa usa o mesmo recurso das estruturas em 3D | `src/data/travas.ts` | `tests/planos-dados-0.41.mjs` |
+| Títulos do painel com a marca (regra do dono) | `CasaPainel.tsx`, `src/styles/casa.css` | `tests/titulos-0.41.mjs` |
+| As opções da planta não cobrem mais a medida da casa | `src/styles/casa.css`, `CasaPrancheta.tsx` | `tests/casa-teclas-0.41.mjs`, parte `cobre` |
+| A faixa dos novelos fica embaixo, entre os pavimentos e o painel do custo | `src/styles/casa.css` | `tests/casa-teclas-0.41.mjs`, parte `cobre` |
+| No cartão do quadro, o nome do cômodo só aparece onde cabe | `CasaPlanta.tsx` | `tests/casa-0.41.mjs`, parte `modelo` |
+| A miniatura do modelo "Casa inteligente" perdeu a mancha vermelha (já vinha da 0.40.0) | `src/screens/canvas/extras.tsx` | `tests/casa-0.41.mjs`, parte `modelo` |
+| A IA de quem só lê continua só lendo, agora também com as ferramentas da Frota | `src/ai/tools.ts` | `tests/casa-ia-0.41.mjs` |
+| O app de verdade num Windows: desenhar, abrir o 3D, guardar a foto, exportar, fechar e abrir de novo | `.github/workflows/testes-windows.yml`, trabalho `casa` | roda a cada envio deste ramo |
+
+**O que mudou de lugar:** a faixa dos novelos ficava no alto quando a casa estava aberta. Agora fica embaixo, como no resto
+do trama. As provas de tela da casa rodam em tamanho de computador (1440, 1280 e 1024 de largura). As de celular e tablet
+continuam no arquivo e rodam com `CELULAR=1` ou pedindo a parte pelo nome.
+
+**Ainda não testado:** celular e tablet de verdade, Safari e Mac. A IA foi testada com respostas prontas, sem um modelo de
+verdade do outro lado. Os preços não foram comparados com o orçamento de um fornecedor.

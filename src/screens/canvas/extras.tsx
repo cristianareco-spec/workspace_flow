@@ -75,10 +75,12 @@ async function renderAgora(nodes: TramaNode[], edges: TramaEdge[], opts: RenderO
       p.setAttribute('style', `${p.getAttribute('style') ?? ''};stroke:${cs.stroke};stroke-width:${cs.strokeWidth};fill:${cs.fill};stroke-dasharray:${cs.strokeDasharray};opacity:${cs.opacity}`);
     });
     // Gráficos e ícones dentro dos elementos também pintam pelo CSS (classes e variáveis): leva a cor calculada.
+    // A planta da casa é desenhada em metros: sem dizer que o traço não cresce com ela, a parede sairia como um borrão.
     el.querySelectorAll<SVGElement>('.react-flow__node svg :is(path, circle, rect, line, polyline, polygon, ellipse, text, tspan)').forEach((p) => {
       const cs = getComputedStyle(p);
       inlined.push([p, p.getAttribute('style')]);
-      p.setAttribute('style', `${p.getAttribute('style') ?? ''};fill:${cs.fill};fill-opacity:${cs.fillOpacity};stroke:${cs.stroke};stroke-width:${cs.strokeWidth};stroke-dasharray:${cs.strokeDasharray};stroke-dashoffset:${cs.strokeDashoffset};stroke-linecap:${cs.strokeLinecap};opacity:${cs.opacity}`);
+      const letra = /^t(ext|span)$/.test(p.tagName) ? `;font-family:${cs.fontFamily};font-size:${cs.fontSize};font-weight:${cs.fontWeight};letter-spacing:${cs.letterSpacing}` : '';
+      p.setAttribute('style', `${p.getAttribute('style') ?? ''}${letra};fill:${cs.fill};fill-opacity:${cs.fillOpacity};stroke:${cs.stroke};stroke-width:${cs.strokeWidth};stroke-dasharray:${cs.strokeDasharray};stroke-dashoffset:${cs.strokeDashoffset};stroke-linecap:${cs.strokeLinecap};stroke-linejoin:${cs.strokeLinejoin};vector-effect:${cs.vectorEffect};paint-order:${cs.paintOrder};opacity:${cs.opacity}`);
     });
     if (kind === 'svg') return await toSvg(el, common);
     return await toBlob(el, common);
@@ -279,11 +281,13 @@ export function Thumb({ nodes }: { nodes: TramaNode[] }) {
         if (n.type === 'note') return <rect key={n.id} x={x} y={y} width={w} height={h} rx={3} {...st} fill={d.color ? fill : 'var(--c-amarelo-bg)'} />;
         const lnc = d.color && d.color !== 'acento' ? `var(--c-${d.color}-ln)` : 'var(--accent)';
         if (n.type === 'hub') { const r = Math.min(w, h - 30) / 2; return <g key={n.id}><circle cx={x + w / 2} cy={y + r} r={r} fill={lnc} fillOpacity={0.18} stroke={lnc} strokeWidth={sw} /><circle cx={x + w / 2} cy={y + r} r={r * 0.5} fill={lnc} /></g>; }
-        if (n.type === 'pin') return <circle key={n.id} cx={x + w / 2} cy={y + h / 3} r={Math.max(6, w / 2.4)} fill={lnc} />;
+        if (n.type === 'pin') return <circle key={n.id} cx={x + w / 2} cy={y + h / 3} r={Math.max(6, Math.min(w / 2.4, 18))} fill={lnc} />; /* do tamanho do pino no quadro: com a largura do nome, vários viram uma mancha */
         if (n.type === 'app') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={10} {...st} fill="var(--surface)" /><rect x={x} y={y} width={w} height={Math.min(34, h / 5)} rx={10} fill="var(--surface-2)" />
           {[0.35, 0.5, 0.65].map((f) => <rect key={f} x={x + w * 0.08} y={y + h * f} width={w * 0.7} height={Math.max(4, h / 28)} rx={2} fill="var(--text-3)" opacity={0.6} />)}</g>;
         if (n.type === 'build') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={12} {...st} fill="var(--surface)" />
           <path d={`M${x + w * 0.18} ${y + h * 0.55}L${x + w * 0.5} ${y + h * 0.22}L${x + w * 0.82} ${y + h * 0.55}V${y + h * 0.7}H${x + w * 0.18}Z`} fill="var(--c-verde-bg)" stroke="var(--text-3)" strokeWidth={sw} /></g>;
+        if (n.type === 'casa') return <g key={n.id}><rect x={x} y={y} width={w} height={h} rx={12} {...st} fill="var(--surface)" />
+          <path d={`M${x + w * 0.2} ${y + h * 0.18}H${x + w * 0.8}V${y + h * 0.68}H${x + w * 0.2}ZM${x + w * 0.52} ${y + h * 0.18}V${y + h * 0.68}M${x + w * 0.52} ${y + h * 0.42}H${x + w * 0.8}`} fill="var(--c-laranja-bg)" stroke="var(--text-3)" strokeWidth={sw} /></g>;
         if (n.type === 'cena') {
           const sc = n.data as { accent?: string; style?: string; bg?: string };
           const ac = sc.accent ?? 'var(--accent)', dk = sc.style === 'neon' || sc.bg === 'escuro';

@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildGroup, type SceneSpec } from './models';
 import { buildHouse, type Anchor, type HouseSpec } from './house';
+import { acertoVisto, alcaNaMao, cabe, enquadrar, janelaDe } from './mira';
 import { floorTex, sheetTex, skyTex } from './textures';
 
 export type Style3D = 'realista' | 'maquete' | 'traco' | 'azul' | 'zonas';
@@ -18,9 +19,10 @@ export type Viewer = {
   setXray(on: boolean): void;
   setLamps(level: number): void;
   setLampOn(index: number, on: boolean): void;
-  view(preset: 'iso' | 'top' | 'front' | 'side'): void;
+  view(preset: 'iso' | 'top' | 'front' | 'side' | 'planta'): void;
   setAutoRotate(on: boolean): void;
-  snapshot(maxW?: number): string;
+  /** `foto`: JPEG, umas dez vezes mais leve que o PNG. É a que fica guardada no card. */
+  snapshot(maxW?: number, foto?: boolean): string;
   dispose(): void;
   /** Casa em camadas a partir da planta. */
   setHouse(h: HouseSpec): void;
@@ -31,9 +33,49 @@ export type Viewer = {
   setLabels(mode: LabelMode): void;
   focus(x: number, z: number, r?: number): void;
   onPick(cb: ((id: string) => void) | null): void;
+  /** Cena pronta, montada fora (projeto de casa). Depois do primeiro enquadramento a câmera só anda se a casa inteira aparecia e deixaria de aparecer, ou se a vista (`quadro`) mudou. */
+  setGrupo(g: GrupoPronto): void;
+  /** Clique numa peça da cena pronta: o id vem de `userData.peca`; null quando o clique cai fora. */
+  onPeca(cb: ((id: string | null) => void) | null): void;
+  /** Contorna a peça escolhida. */
+  destacar(id: string | null): void;
+  /** Deixa puxar a peça escolhida com a mão. Fora dela, arrastar continua girando a câmera. */
+  onArrasto(cb: Arrasto | null): void;
+  /** Larga a peça que está na mão, sem valer. Diz se havia uma. */
+  largar(): boolean;
 };
+/** Quem recebe a mão no 3D. Os lugares vêm em metros do chão: `x` e `z` da cena são o `x` e o `y` da planta. */
+export type Arrasto = {
+  /** A peça sai do lugar puxada por ela mesma, só pelas alças, ou não sai? */ pode: (id: string) => 'peca' | 'alca' | null;
+  /** Porta e janela correm no plano da parede: devolve a parede em que a peça está ou, com `outra`, essa, se a peça puder ir para lá. `u`: o rumo dela na planta. */
+  parede: (id: string, outra?: string) => { id: string; u: [number, number] } | null;
+  /** `ini`: onde a mão pegou; `sobe`: quantos metros ela subiu; `na`: a parede que está debaixo dela; `p`: onde está agora; `raio`: quantos metros valem 12 pixels ali; `tela`: o ponteiro dentro do 3D. */
+  anda: (g: { id: string; pega: string; ini: [number, number]; sobe: number; na?: string }, p: [number, number], op: { solto: boolean; raio: number; tela: [number, number] }) => void;
+  /** Largou. `valeu` é falso quando a pessoa desistiu no meio. */ fim: (valeu: boolean) => void;
+};
+export type GrupoPronto = { group: THREE.Group; lamps: { pos: THREE.Vector3; mesh: THREE.Mesh; color: string; on: boolean }[]; /** empilhada, separada, só um pavimento */ quadro?: string; /** peça ainda na mão: a câmera espera soltar para enquadrar de novo */ rascunho?: boolean };
 
-export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): Viewer {
+/** Materiais e texturas que um pedaço da cena usa, contando os que o estilo trocou por outros. */
+function usadosEm(o: THREE.Object3D | null) {
+  const s = new Set<THREE.Material | THREE.Texture>();
+  o?.traverse((x) => {
+    for (const m of [(x as THREE.Mesh).material, (x.userData.orig as { mat?: THREE.Material } | undefined)?.mat].flat()) {
+      if (!m || s.has(m)) continue;
+      s.add(m); for (const v of Object.values(m)) if (v instanceof THREE.Texture) s.add(v);
+    }
+  });
+  return s;
+}
+
+/** Disco de puxar, igual ao da planta: liso estica, com setas leva a peça inteira. */
+function disco(cor: string, leva: boolean) {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 96;
+  g.beginPath(); g.arc(48, 48, 41, 0, 7); g.fillStyle = '#FFFFFF'; g.fill(); g.lineWidth = leva ? 6 : 12; g.strokeStyle = cor; g.stroke();
+  if (leva) { g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; g.beginPath(); for (const [x, y] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { const p = (a: number, b: number): [number, number] => [48 + x * a - y * b, 48 + y * a + x * b]; g.moveTo(48, 48); g.lineTo(...p(24, 0)); g.moveTo(...p(15, 9)); g.lineTo(...p(24, 0)); g.lineTo(...p(15, -9)); } g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+export function createViewer(host: HTMLElement, opts: { dark?: boolean; /** pixels tapados pelos botões em cima e embaixo, na hora de enquadrar */ margem?: () => { topo: number; base: number } } = {}): Viewer {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
@@ -81,11 +123,25 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
   let style: Style3D = 'realista';
   const center = new THREE.Vector3();
 
-  function disposeObj(o: THREE.Object3D) {
-    o.traverse((x) => {
-      const m = x as THREE.Mesh;
-      if (m.geometry) m.geometry.dispose();
-    });
+  const sobras = new Set<THREE.Material | THREE.Texture>();
+  /** Tira da cena o conteúdo de agora e põe o novo. */
+  function trocar<G extends THREE.Group | null>(novo: G): G {
+    usadosEm(content).forEach((m) => sobras.add(m));
+    content?.traverse((x) => (x as THREE.Mesh).geometry?.dispose());
+    content?.removeFromParent();
+    if (novo) scene.add(novo);
+    return novo;
+  }
+  /**
+   * Material e textura são de uso comum (ficam guardados de uma vista para outra) e cada renderizador deixa um ouvinte neles:
+   * sem soltar tudo no fim, a vista fechada nunca sai da memória. Enquanto está aberta, o que saiu de cena fica de reserva,
+   * porque costuma voltar (telhado, móveis, pavimento) e compilar de novo trava a tela. Outra vista aberta que use o mesmo
+   * material sobe a cópia dela de novo.
+   */
+  function limpar(reserva = 0) {
+    if (sobras.size <= reserva) return;
+    const fica = usadosEm(content);
+    sobras.forEach((m) => { if (!fica.has(m)) m.dispose(); }); sobras.clear();
   }
 
   function applyLight() {
@@ -106,7 +162,9 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     hemi.intensity = night ? 0.12 : 0.25 + elev * 0.4;
     hemi.color.set(night ? '#2A3A66' : '#DCEBFF');
     renderer.toneMappingExposure = night ? 1.25 : 0.92;
-    scene.background = style === 'realista' ? skyTex(night, !!opts.dark && !night) : new THREE.Color(BG[style]);
+    const ceu = style === 'realista' ? skyTex(night, !!opts.dark && !night) : null;
+    if (ceu) sobras.add(ceu);
+    scene.background = ceu ?? new THREE.Color(BG[style]);
     scene.environmentIntensity = night ? 0.15 : 0.3 + elev * 0.25;
     (ground.material as THREE.MeshStandardMaterial).color.set(night ? '#5A6A58' : '#C9D8BE');
     if (style === 'traco') { hemi.intensity = 1.1; scene.environmentIntensity = 0.6; sun.intensity = 1.2; renderer.toneMappingExposure = 1; }
@@ -140,11 +198,9 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
   for (let i = 0; i < 10; i++) { const p = new THREE.PointLight('#FFD9A0', 0, 10, 1.6); p.visible = false; pointLights.push(p); scene.add(p); }
 
   function setScene(spec: SceneSpec) {
-    if (content) { scene.remove(content); disposeObj(content); }
     leaveHouse(); style = 'realista';
     const built = buildGroup(spec);
-    content = built.group; covers = built.covers; lamps = built.lamps;
-    scene.add(content);
+    content = trocar(built.group); covers = built.covers; lamps = built.lamps;
     // Enquadra a estrutura, não a paisagem ao redor.
     const box = new THREE.Box3();
     content.children.forEach((ch) => { if (!ch.userData.decor) box.expandByObject(ch); });
@@ -166,9 +222,192 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     if (firstFrame || !camera.userData.placed) { view('iso'); camera.userData.placed = true; }
   }
 
-  function view(preset: 'iso' | 'top' | 'front' | 'side') {
-    const d = radius * (preset === 'top' ? 2.5 : 2.3);
-    const dir = preset === 'top' ? new THREE.Vector3(0.001, 1, 0.001) : preset === 'front' ? new THREE.Vector3(0, 0.35, 1) : preset === 'side' ? new THREE.Vector3(1, 0.35, 0) : new THREE.Vector3(1, 0.75, 1.1);
+  /* ---------- cena pronta (projeto de casa): clique na peça e contorno ---------- */
+  let pecaCb: ((id: string | null) => void) | null = null, destaque: string | null = null;
+  // A mesma cor de escolha da planta. `toneMapped`: a luz da cena não muda a cor da marca.
+  const tinta = getComputedStyle(host).getPropertyValue('--accent').trim(), viva = /^(#|rgb|hsl)/.test(tinta) ? tinta : '#D93A17';
+  const contorno = new THREE.LineBasicMaterial({ color: viva, depthTest: false, transparent: true, opacity: 0.95, toneMapped: false });
+  const pecaDe = (o: THREE.Object3D | null): string | null => { for (let x = o; x; x = x.parent) if (x.userData.peca) return x.userData.peca as string; return null; };
+  function contornar() {
+    const velhos: THREE.Object3D[] = []; porAlcas([]);
+    content?.traverse((o) => { if (o.userData.contorno) velhos.push(o); });
+    velhos.forEach((o) => { o.removeFromParent(); (o as THREE.LineSegments).geometry.dispose(); });
+    if (!destaque || !content) return;
+    const alvos: THREE.Object3D[] = [];
+    content.traverse((o) => { if (o.userData.peca === destaque) alvos.push(o); });
+    for (const o of alvos) {
+      const ms: THREE.Mesh[] = [];
+      o.traverse((x) => { if ((x as THREE.Mesh).isMesh && !x.userData.semContorno) ms.push(x as THREE.Mesh); });
+      // Peça de uma malha só: arestas de verdade. Móvel com muitas partes: a caixa dele.
+      if (ms.length === 1) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(ms[0].geometry, 30), contorno); l.userData.contorno = true; l.renderOrder = 20; l.raycast = () => {}; ms[0].add(l); }
+      else if (ms.length) {
+        const inv = o.matrixWorld.clone().invert(), box = new THREE.Box3(), b1 = new THREE.Box3();
+        ms.forEach((m) => { m.geometry.computeBoundingBox(); b1.copy(m.geometry.boundingBox!).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); box.union(b1); });
+        const s = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), l = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s.x, s.y, s.z)), contorno);
+        l.position.copy(c); l.userData.contorno = true; l.renderOrder = 20; l.raycast = () => {}; o.add(l);
+      }
+    }
+    if (arrasto?.pode(destaque)) porAlcas(alvos.flatMap((o) => Object.entries((o.userData.alcas ?? {}) as Record<string, [number, number, number]>).map(([pega, p]) => ({ pega, em: new THREE.Vector3(...p).applyMatrix4(o.parent!.matrixWorld) }))));
+  }
+
+  /* ---------- puxar a peça escolhida ---------- */
+  let arrasto: Arrasto | null = null, mao: { de: PointerEvent; ult: PointerEvent; novo: boolean; andou: boolean; id: string; pega: string; ini: [number, number]; /** onde a mão pegou: a altura na tela, a altura na casa, a parede e o plano dela */ saiu: { y: number; alto: number; na?: string; plano: THREE.Plane }; /** de onde a subida se conta agora */ linha: { y: number; alto: number }; na?: { id: string; caixa: THREE.Box3 }; plano: THREE.Plane; raio: number } | null = null;
+  const tela = renderer.domElement, alcasG = new THREE.Group(), alcas: { pega: string; s: THREE.Sprite }[] = [], discos = [false, true].map((leva) => new THREE.SpriteMaterial({ map: disco(viva, leva), depthTest: false, depthWrite: false, toneMapped: false, sizeAttenuation: false })), dedoGrosso = matchMedia('(pointer: coarse)').matches;
+  scene.add(alcasG);
+  /** Metros por pixel a 1 metro da câmera. As alças têm sempre o mesmo tamanho na tela. */
+  const porPixel = () => (2 * Math.tan((camera.fov * Math.PI) / 360)) / (host.clientHeight || 600);
+  const discoDe = (pega: string) => (pega === 'tudo' ? 30 : 19) * (dedoGrosso ? 1.4 : 1);
+  const medirAlcas = () => alcas.forEach(({ pega, s }) => s.scale.setScalar(porPixel() * discoDe(pega)));
+  function porAlcas(ps: { pega: string; em: THREE.Vector3 }[]) {
+    alcasG.clear(); alcas.length = 0;
+    for (const { pega, em } of ps) { const s = new THREE.Sprite(discos[pega === 'tudo' ? 1 : 0]); s.position.copy(em); s.renderOrder = 21; alcasG.add(s); alcas.push({ pega, s }); }
+    medirAlcas();
+  }
+  const raioDe = (e: { clientX: number; clientY: number }) => { const r = tela.getBoundingClientRect(), raio = new THREE.Raycaster(); raio.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera); return raio; };
+  /** O que a mão pega naquele ponto: uma alça ou a própria peça escolhida. */
+  function sobMao(e: PointerEvent): { pega: string; em: THREE.Vector3 } | null {
+    const pode = destaque && content ? arrasto?.pode(destaque) : null; if (!pode) return null;
+    const r = tela.getBoundingClientRect(), naTela = alcas.flatMap(({ pega, s }) => { const q = s.position.clone().project(camera); return q.z < 1 ? [{ pega, em: s.position.clone(), x: ((q.x + 1) / 2) * r.width + r.left, y: ((1 - q.y) / 2) * r.height + r.top, raio: discoDe(pega) / 2, longe: s.position.distanceTo(camera.position) }] : []; });
+    const alca = alcaNaMao(naTela, e.clientX, e.clientY, e.pointerType === 'touch' ? 26 : 14);
+    if (alca || pode === 'alca') return alca;
+    // O azulejo é do cômodo e cobre a parede: com a parede escolhida, pegar no azulejo é pegar nela.
+    const hs = raioDe(e).intersectObject(content!, true), visto = acertoVisto(hs), hit = visto && hs.find((h) => h.distance < visto.distance + 0.06 && pecaDe(h.object) === destaque);
+    return hit ? { pega: 'tudo', em: hit.point } : null;
+  }
+  const planoDa = (u: [number, number], p: THREE.Vector3) => new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(-u[1], 0, u[0]), p);
+  /**
+   * O plano onde a mão corre. Porta e janela correm no plano da parede, a não ser que ela esteja de quina ou que a casa seja vista de cima:
+   * de cima a altura não aparece, e a peça só corre de lado, como na planta. O resto corre no plano do chão, na altura em que a mão pegou.
+   * Com a câmera quase deitada esse plano some: a peça corre de lado, de frente para quem olha.
+   */
+  function planoDaMao(raio: THREE.Ray, em: THREE.Vector3, u?: [number, number]): THREE.Plane {
+    const olha = camera.getWorldDirection(new THREE.Vector3()), desce = Math.abs(raio.direction.y), deCima = Math.abs(olha.y) > 0.87 || desce > 0.94, parede = u && !deCima && planoDa(u, em);
+    if (parede && Math.abs(raio.direction.dot(parede.normal)) > 0.12) return parede;
+    return new THREE.Plane().setFromNormalAndCoplanarPoint(desce < 0.12 ? olha.setY(0).normalize() : new THREE.Vector3(0, 1, 0), em);
+  }
+  /** Onde a parede está na cena, com uma folga para a mão que passa um pouco da borda. */
+  const caixaDaParede = (id: string) => { const b = new THREE.Box3(); content?.traverse((o) => { if ((o as THREE.Mesh).isMesh && pecaDe(o) === id) b.expandByObject(o); }); return b.expandByScalar(0.25); };
+  const aoPegar = (e: PointerEvent) => {
+    if (mao) {
+      if (e.pointerType !== 'touch') return;
+      // Segundo dedo: a pessoa quer o zoom. A peça volta para o lugar, e a câmera recebe também o primeiro dedo, que não tinha visto.
+      const { pointerId, pointerType, isPrimary, clientX, clientY } = mao.ult; largar();
+      devolvendo = true; tela.dispatchEvent(new PointerEvent('pointerdown', { pointerId, pointerType, isPrimary, clientX, clientY, button: 0, buttons: 1, bubbles: true })); devolvendo = false;
+      return;
+    }
+    if (devolvendo || e.button !== 0 || !e.isPrimary) return;
+    const g = sobMao(e); if (!g) return;
+    const raio = raioDe(e).ray, w = g.pega === 'tudo' ? arrasto!.parede(destaque!) : null, plano = planoDaMao(raio, g.em, w?.u), q = raio.intersectPlane(plano, new THREE.Vector3());
+    if (!q) return;
+    const saiu = { y: e.clientY, alto: q.y, na: w?.id, plano };
+    mao = { de: e, ult: e, novo: false, andou: false, id: destaque!, pega: g.pega, ini: [q.x, q.z], saiu, linha: saiu, ...(w ? { na: { id: w.id, caixa: caixaDaParede(w.id) } } : {}), plano, raio: Math.min(0.6, Math.max(0.04, 12 * porPixel() * camera.position.distanceTo(g.em))) };
+    controls.enabled = false; tela.setPointerCapture(e.pointerId);
+  };
+  let devolvendo = false;
+  /** A mão está no ponto em que pegou, ou tremeu ali. */
+  const noInicio = (e: PointerEvent) => Math.hypot(e.clientX - mao!.de.clientX, e.clientY - mao!.de.clientY) < (e.pointerType === 'touch' ? 10 : 4);
+  const aoMover = (e: PointerEvent) => {
+    if (!mao) { if (e.pointerType === 'mouse' && !e.buttons && arrasto) tela.style.cursor = sobMao(e) ? 'move' : ''; return; }
+    if (e.pointerId !== mao.de.pointerId) return;
+    // O botão soltou onde o navegador não viu: não vem pointerup.
+    if (!(e.buttons & 1)) { soltar(mao.andou); return; }
+    if (!mao.andou && noInicio(e)) return;
+    mao.andou = mao.novo = true; mao.ult = e; tela.style.cursor = 'grabbing';
+  };
+  /** A altura, no plano em que a mão corre, de quem estivesse na mesma coluna da tela, em `y`. */
+  const alturaEm = (e: PointerEvent, y: number) => raioDe({ clientX: e.clientX, clientY: y }).ray.intersectPlane(mao!.plano, new THREE.Vector3())?.y;
+  /** Quanto a mão subiu. Vista de canto, a parede corre inclinada na tela, e a mão na horizontal passaria por subida: só conta o que passa da horizontal ou da linha da parede. */
+  function subida(e: PointerEvent, q: THREE.Vector3): number {
+    const { y, alto } = mao!.linha, deLado = (alturaEm(e, y) ?? alto) - alto, foi = q.y - alto;
+    return foi * deLado > 0 ? Math.sign(foi) * Math.max(0, Math.abs(foi) - Math.abs(deLado)) : foi;
+  }
+  /**
+   * A mão passou para outra parede. Na de onde saiu, ou em linha com ela, o plano é o mesmo: quem volta ao ponto de partida devolve a peça
+   * ao lugar. Depois da esquina, a altura continua contada de lá. Numa parede longe na tela (a de trás, vista por cima), ela recomeça dali.
+   */
+  function outraParede(e: PointerEvent, raio: THREE.Ray, h: THREE.Vector3, w: { id: string; u: [number, number] }): THREE.Vector3 {
+    const m = mao!, { saiu } = m, plano = planoDaMao(raio, h, w.u), mesmo = w.id === saiu.na || (Math.abs(plano.normal.dot(saiu.plano.normal)) > 0.999 && (plano.normal.y > 0.5 || Math.abs(saiu.plano.distanceToPoint(h)) < 0.2));
+    m.na = { id: w.id, caixa: caixaDaParede(w.id) }; m.plano = mesmo ? saiu.plano : plano;
+    const q = (mesmo && raio.intersectPlane(m.plano, new THREE.Vector3())) || h, la = alturaEm(e, saiu.y);
+    m.linha = mesmo || (la !== undefined && Math.abs(q.y - la) < 1.5) ? saiu : { y: e.clientY, alto: q.y };
+    return q;
+  }
+  /** Uma vez por quadro: conta onde a mão está. */
+  function andar() {
+    if (!mao?.novo) return;
+    mao.novo = false;
+    const { ult: e, plano, id, pega, ini, raio } = mao, raia = raioDe(e), r = tela.getBoundingClientRect(); let q = raia.ray.intersectPlane(plano, new THREE.Vector3());
+    if (mao.na) {
+      // A porta ou a janela só troca de parede quando a mão está mesmo por cima de outra, e não atrás da de agora: pelo vão de uma porta também se vê a de trás.
+      const { na, saiu } = mao, hs = raia.intersectObject(content!, true), visto = acertoVisto(hs), outra = visto && hs.flatMap((h) => { const p = h.distance < visto.distance + 0.06 ? pecaDe(h.object) : null, w = p && arrasto?.parede(id, p); return w && w.id !== na.id ? [{ h, w }] : []; })[0];
+      // No ponto de partida vale a parede de onde a peça saiu, mesmo com outra encostada nela.
+      if (na.id !== saiu.na && noInicio(e)) { mao.na = { id: saiu.na!, caixa: caixaDaParede(saiu.na!) }; mao.plano = saiu.plano; mao.linha = saiu; q = raia.ray.intersectPlane(saiu.plano, new THREE.Vector3()); }
+      else if (outra && !(q && na.caixa.containsPoint(q) && raia.ray.origin.distanceTo(q) < outra.h.distance + 0.3)) q = outraParede(e, raia.ray, outra.h.point.clone(), outra.w);
+    }
+    if (q && q.distanceTo(center) < radius * 8) arrasto?.anda({ id, pega, ini, sobe: subida(e, q), ...(mao.na ? { na: mao.na.id } : {}) }, [q.x, q.z], { solto: e.shiftKey, raio, tela: [e.clientX - r.left, e.clientY - r.top] });
+  }
+  function soltar(valeu: boolean) {
+    if (!mao) return;
+    if (valeu) andar();
+    // Largar uma alça sem puxar não é clicar no que está atrás dela.
+    if (mao.andou || mao.pega !== 'tudo') desceu = null;
+    const andou = mao.andou; mao = null; controls.enabled = true; tela.style.cursor = '';
+    if (andou) arrasto?.fim(valeu);
+  }
+  const aoLargar = (e: PointerEvent) => { if (mao && e.pointerId === mao.de.pointerId) soltar(mao.andou && e.type === 'pointerup'); };
+  function largar() { const tinha = !!mao; soltar(false); return tinha; }
+  // Saiu da janela ou da aba com a peça na mão: ninguém conta quando ela soltou.
+  const aoSair = () => { largar(); }, aoEsconder = () => { if (document.hidden) largar(); };
+  // Na descida, antes da câmera: quem pega a peça não gira a casa.
+  host.addEventListener('pointerdown', aoPegar, true); host.addEventListener('pointerup', aoLargar, true); host.addEventListener('pointercancel', aoLargar, true);
+  tela.addEventListener('pointermove', aoMover); window.addEventListener('blur', aoSair); document.addEventListener('visibilitychange', aoEsconder);
+
+  /** Caixa da casa, sem o que está em volta. */
+  const caixa = new THREE.Box3();
+  let quadro = '', cabiaAntes: boolean | null = null;
+  /** Põe a casa inteira na tela, olhando do mesmo lado de agora ou da direção pedida. */
+  function mirar(dir = camera.position.clone().sub(controls.target), anda = false) {
+    const { alvo, pos } = enquadrar(caixa, dir, camera, opts.margem && janelaDe(opts.margem(), host.clientHeight || 600));
+    if (anda && !matchMedia('(prefers-reduced-motion: reduce)').matches) { tween = { t0: controls.target.clone(), t1: alvo, p0: camera.position.clone(), p1: pos, k: 0 }; return; }
+    tween = null; controls.target.copy(alvo); camera.position.copy(pos); controls.update();
+  }
+  // Quem pega a câmera no meio do caminho fica com ela.
+  controls.addEventListener('start', () => { if (camera.userData.grupo) tween = null; });
+  function setGrupo(g: GrupoPronto) {
+    // Com a câmera ainda andando, vale o lugar aonde ela vai.
+    if (tween && camera.userData.grupo) { controls.target.copy(tween.t1); camera.position.copy(tween.p1); tween = null; controls.update(); }
+    const cabia = cabiaAntes ?? (!!camera.userData.grupo && cabe(caixa, camera)), outra = quadro !== (g.quadro ?? ''); quadro = g.quadro ?? '';
+    // Com a peça na mão a câmera fica parada: se ela andasse, a peça andaria junto. Enquadra ao soltar, se a casa cabia antes.
+    cabiaAntes = g.rascunho ? cabia : null;
+    leaveHouse(); style = 'realista';
+    content = trocar(g.group); covers = []; lamps = g.lamps;
+    content.updateMatrixWorld(true);
+    caixa.makeEmpty();
+    content.children.forEach((ch) => { if (!ch.userData.decor) caixa.expandByObject(ch); });
+    if (caixa.isEmpty()) caixa.set(new THREE.Vector3(-4, 0, -4), new THREE.Vector3(4, 2, 4));
+    const size = caixa.getSize(new THREE.Vector3()), c = caixa.getCenter(new THREE.Vector3());
+    center.set(c.x, size.y * 0.35, c.z);
+    radius = Math.max(4, Math.hypot(size.x, size.z) / 2, size.y * 0.9);
+    controls.maxDistance = radius * 12; controls.minDistance = 1;
+    if (!camera.userData.grupo) { camera.userData.grupo = true; view('iso'); camera.userData.placed = true; }
+    else if (!g.rascunho && cabia && (outra || !cabe(caixa, camera))) mirar(undefined, true);
+    applyLight(); contornar();
+  }
+  let desceu: { x: number; y: number } | null = null;
+  const aoDescer = (e: PointerEvent) => { desceu = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; };
+  const aoSubir = (e: PointerEvent) => {
+    if (!pecaCb || !desceu || !content || Math.hypot(e.clientX - desceu.x, e.clientY - desceu.y) > 5) return;
+    const hit = acertoVisto(raioDe(e).intersectObject(content, true));
+    pecaCb(hit ? pecaDe(hit.object) : null);
+  };
+  renderer.domElement.addEventListener('pointerdown', aoDescer);
+  renderer.domElement.addEventListener('pointerup', aoSubir);
+
+  function view(preset: 'iso' | 'top' | 'front' | 'side' | 'planta') {
+    const d = radius * (preset === 'top' || preset === 'planta' ? 2.5 : 2.3);
+    // 'planta' olha de cima com o norte para cima, igual ao desenho 2D.
+    const dir = preset === 'planta' ? new THREE.Vector3(0, 1, 0.001) : preset === 'top' ? new THREE.Vector3(0.001, 1, 0.001) : preset === 'front' ? new THREE.Vector3(0, 0.35, 1) : preset === 'side' ? new THREE.Vector3(1, 0.35, 0) : new THREE.Vector3(1, 0.75, 1.1);
+    if (camera.userData.grupo) { mirar(dir); return; }
     camera.position.copy(center).add(dir.normalize().multiplyScalar(d));
     controls.target.copy(center);
     controls.update();
@@ -325,12 +564,10 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     edgesBuilt = false; edgeCache.forEach((g) => g.dispose()); edgeCache.clear();
   }
   function setHouse(h: HouseSpec) {
-    if (content) { scene.remove(content); disposeObj(content); }
     leaveHouse();
     const built = buildHouse(h);
     house = built; houseSpec = h;
-    content = built.group; covers = []; lamps = built.lamps;
-    scene.add(content);
+    content = trocar(built.group); covers = []; lamps = built.lamps;
     content.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) o.userData.orig = { mat: m.material, sy: m.scale.y, py: m.position.y } as Orig; });
     // folha de desenho sob a casa
     const b = built.bounds, W = b.x1 - b.x0, D = b.z1 - b.z0, margin = 3;
@@ -376,10 +613,12 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
 
   let raf = 0, alive = true;
   const resize = () => {
-    const w = host.clientWidth || 800, h = host.clientHeight || 600;
+    const w = host.clientWidth || 800, h = host.clientHeight || 600, cabia = !!camera.userData.grupo && cabe(caixa, camera);
     renderer.setSize(w, h, false);
     renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
-    camera.aspect = w / h; camera.updateProjectionMatrix();
+    camera.aspect = w / h; camera.updateProjectionMatrix(); medirAlcas();
+    // Celular que vira, painel que abre: a casa que aparecia inteira continua inteira.
+    if (cabia && !cabe(caixa, camera)) mirar();
   };
   const ro = new ResizeObserver(resize);
   ro.observe(host);
@@ -388,9 +627,9 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     if (!alive) return;
     raf = requestAnimationFrame(loop);
     if (document.hidden) return;
-    stepHouse();
+    andar(); stepHouse();
     controls.update();
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); limpar(400);
     if (labelMode !== 'off' && house) placeLabels();
   };
   loop();
@@ -403,14 +642,14 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
     setLampOn(i, on) { if (lamps[i]) { lamps[i].on = on; applyLamps(); } },
     view,
     setAutoRotate(on) { controls.autoRotate = on; controls.autoRotateSpeed = 0.8; },
-    snapshot(maxW = 1600) {
+    snapshot(maxW = 1600, foto = false) {
       renderer.render(scene, camera);
       const src = renderer.domElement;
       const k = Math.min(1, maxW / src.width);
       const c = document.createElement('canvas');
       c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
       c.getContext('2d')!.drawImage(src, 0, 0, c.width, c.height);
-      return c.toDataURL('image/png');
+      return foto ? c.toDataURL('image/jpeg', 0.85) : c.toDataURL('image/png');
     },
     setHouse,
     setStyle(st) { style = st; applyStyle(); applyLight(); },
@@ -433,11 +672,20 @@ export function createViewer(host: HTMLElement, opts: { dark?: boolean } = {}): 
       tween = { t0: controls.target.clone(), t1: to, p0: camera.position.clone(), p1: to.clone().add(dir.multiplyScalar(Math.max(4, r * 2.6))), k: 0 };
     },
     onPick(cb) { pickCb = cb; },
+    setGrupo,
+    onPeca(cb) { pecaCb = cb; },
+    destacar(id) { if (id !== destaque) { destaque = id; contornar(); } },
+    onArrasto(cb) { arrasto = cb; contornar(); },
+    largar,
     dispose() {
       alive = false; overlay.remove(); cancelAnimationFrame(raf); ro.disconnect(); controls.dispose();
-      if (content) disposeObj(content);
+      renderer.domElement.removeEventListener('pointerdown', aoDescer); renderer.domElement.removeEventListener('pointerup', aoSubir);
+      arrasto = null; host.removeEventListener('pointerdown', aoPegar, true); host.removeEventListener('pointerup', aoLargar, true); host.removeEventListener('pointercancel', aoLargar, true);
+      tela.removeEventListener('pointermove', aoMover); window.removeEventListener('blur', aoSair); document.removeEventListener('visibilitychange', aoEsconder); discos.forEach((m) => { m.map?.dispose(); m.dispose(); });
+      leaveHouse(); content = trocar(null); limpar();
       envTex.dispose(); pmrem.dispose(); renderer.dispose();
-      renderer.domElement.remove();
+      // O navegador só aguenta uns 16 contextos e mata o mais antigo, que pode ser o de outra tela 3D: devolve este já.
+      renderer.forceContextLoss(); renderer.domElement.remove();
     },
   };
 }

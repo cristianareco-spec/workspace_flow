@@ -265,3 +265,24 @@ export const RoomFurniture = memo(function RoomFurniture({ name, w, h, use }: { 
     </svg>
   );
 });
+
+/** Um móvel do projeto de casa visto de cima, centrado em (0, 0), com as costas para cima. */
+export const MovelPlanta = memo(function MovelPlanta({ tipo, w, d }: { tipo: string; w: number; d: number }) {
+  const x = -w / 2, y = -d / 2;
+  switch (tipo) {
+    case 'cama': case 'solteiro': return <Bed x={x} y={y} w={w} l={d} />;
+    case 'sofa': return <Sofa x={x} y={y} w={w} d={d} />;
+    case 'tv': return <g>{r(x, y, w, d, WOOD2, 0.02)}{r(x + w * 0.15, y + d * 0.3, w * 0.7, 0.07, DARK, 0.02)}</g>;
+    case 'mesa': return <DiningTable x={x} y={y} w={w} h={d} />;
+    case 'armario': return <Wardrobe x={x} y={y} w={w} d={d} />;
+    case 'geladeira': return <g>{r(x, y, w, d, STEEL, 0.04)}<path d={`M${x + 0.06} ${y + d - 0.06}H${x + w - 0.06}`} stroke={DARK} strokeWidth={0.03} /></g>;
+    case 'fogao': return <g>{r(x, y, w, d, DARK, 0.03)}{[[0.27, 0.3], [0.73, 0.3], [0.27, 0.72], [0.73, 0.72]].map(([a, b], i) => <circle key={i} cx={x + w * a} cy={y + d * b} r={Math.min(w, d) * 0.14} fill="none" stroke="#BDBDBD" strokeWidth={0.02} />)}</g>;
+    case 'pia': return w > 1 ? <Counter x={x} y={y} w={w} d={d} sink={w / 2 - 0.38} /> : <g>{r(x, y, w, d, STONE, 0.02)}<ellipse cx={0} cy={y + d * 0.52} rx={Math.min(0.24, w / 3)} ry={Math.min(0.16, d / 3)} fill={WHITE} stroke={LN} strokeWidth={SW} /></g>;
+    case 'vaso': return <g>{r(x, y, w, d * 0.28, WHITE, 0.04)}<ellipse cx={0} cy={y + d * 0.64} rx={w * 0.45} ry={d * 0.36} fill={WHITE} stroke={LN} strokeWidth={SW} /></g>;
+    case 'chuveiro': return <g transform={`scale(${w / 0.9} ${d / 0.9})`}><Shower x={-0.45} y={-0.45} /></g>;
+    case 'carro': return <g transform={`scale(${w / 1.8} ${d / 4.4})`}><Car x={-0.9} y={-2.2} rot={180} /></g>;
+    case 'piscina': return <g>{r(x, y, w, d, '#E9E4D8', 0.1)}{r(x + 0.2, y + 0.2, w - 0.4, d - 0.4, '#8CCDE0', 0.08)}</g>;
+    case 'arvore': return <Tree x={0} y={0} s={Math.min(w, d)} />;
+    default: return r(x, y, w, d, FAB);
+  }
+});

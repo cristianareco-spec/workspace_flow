@@ -9,6 +9,15 @@ import type { PersistStorage, StorageValue } from 'zustand/middleware';
 const pendentes = new Set<() => void>();
 export function gravarPendentes() { pendentes.forEach((f) => f()); }
 
+/** 0.41: quem ouve fica sabendo quando a gravação falha (navegador sem espaço) e quando volta. Enquanto falhar, avisa de novo a cada minuto. */
+let ouvinte: ((r: 'falhou' | 'voltou') => void) | null = null, falhou = 0;
+export const aoGravar = (f: typeof ouvinte) => { ouvinte = f; };
+function resultado(deu: boolean) {
+  if (deu) { if (falhou) { falhou = 0; ouvinte?.('voltou'); } return; }
+  if (falhou && Date.now() - falhou < 60_000) return;
+  falhou = Date.now(); ouvinte?.('falhou');
+}
+
 export function gravacaoAdiada<S>(base: PersistStorage<S>, gravarJa?: (json: string) => void, espera = 500): PersistStorage<S> {
   let valor: StorageValue<S> | null = null, nome = '', t: ReturnType<typeof setTimeout> | undefined;
   const agora = (final = false) => {
@@ -16,7 +25,9 @@ export function gravacaoAdiada<S>(base: PersistStorage<S>, gravarJa?: (json: str
     if (!valor) return;
     const v = valor; valor = null;
     if (final && gravarJa) { try { gravarJa(JSON.stringify(v)); return; } catch { /* cai no normal */ } }
-    void base.setItem(nome, v);
+    // Sem espaço, o navegador recusa. O que não coube continua esperando a próxima vez.
+    const ruim = () => { valor ??= v; resultado(false); };
+    try { const r: unknown = base.setItem(nome, v); if (r instanceof Promise) r.then(() => resultado(true), ruim); else resultado(true); } catch { ruim(); }
   };
   pendentes.add(() => agora(true));
   if (typeof window !== 'undefined') {

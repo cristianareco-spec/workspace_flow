@@ -11,6 +11,7 @@ import {
 } from '@xyflow/react';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { useTrama, type DrawDefaults } from '../../data/store';
+import { gravarPendentes } from '../../data/gravacao';
 import { config } from '../../config';
 import { KIND, type Attachment, type Ink, type PhaseData, type ShapeKind, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { Icon, PersonName, Toast } from '../../components/ui';
@@ -45,9 +46,9 @@ import { novoCrm, type CrmData } from '../../data/crm';
 import { WIDGET_EMPTY, WIDGET_SIZE } from './defaults';
 import { aplicarRolagem, deslocMax, deslocParaVer, prender, PASSO, type InfoRolagem } from '../../data/rolagemFase';
 
-const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode, novelo: NoveloNode, mutirao: MutiraoNode };
+const nodeTypes = { ...nodeTypes1, ...nodeTypes2, build: BuildNode, casa: CasaNode, embed: EmbedNode, canteiro: CanteiroNode, cena: CenaNode, dev: DevNode, crm: CrmNode, pipe: PipeNode, pipecard: PipeCardNode, novelo: NoveloNode, mutirao: MutiraoNode };
 /** Elementos que mostram os botões + para nascer outro elemento já ligado. */
-const SPAWNABLE = new Set(['novelo', 'mutirao', 'crm', 'build', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
+const SPAWNABLE = new Set(['novelo', 'mutirao', 'crm', 'build', 'casa', 'canteiro', 'cena', 'dev', 'step', 'decision', 'milestone', 'note', 'text', 'shape', 'table', 'card', 'hub', 'app', 'group', 'widget', 'doc', 'image', 'link', 'checklist', 'web', 'media']);
 const sameQuick = (n: TramaNode): string => {
   const d = n.data as { app?: string; kind?: string; shape?: string };
   if (n.type === 'app') return `app-${d.app ?? 'documento'}`;
@@ -68,6 +69,10 @@ import { View3D } from './View3D';
 import { BuildNode } from './BuildNode';
 import { CanteiroNode } from './CanteiroNode';
 import { BuildStudio } from './BuildStudio';
+import { abrirCasa, CasaNode, CASA_SIZE } from './CasaNode';
+import { CasaStudio, type AbaCasa } from './CasaStudio';
+import { casaDoQuadro } from './casaDoQuadro';
+import { novaCasa, type Casa } from '../../data/casa';
 import { CenaStudio } from './CenaStudio';
 import { CenaNode } from './CenaNode';
 import { DevNode } from './DevNode';
@@ -95,6 +100,7 @@ import { useChatUI } from '../../components/ChatDock';
 import { FocusPanel, type Annotation, type Rect } from './FocusPanel';
 import { LiveScreen } from './LiveScreen';
 import { ConfigPop, CtxMenu, kindLabel, nodeTitle, type CtxAction } from './CardMenu';
+import { useDedoParado } from './dedoParado';
 import { PainelComentarios } from '../../components/agentes/PainelComentarios';
 import { MarcasComentarios } from '../../components/agentes/MarcasComentarios';
 import { EsqueletoQuadro, useDadosProntos } from '../../components/agentes/Esqueleto';
@@ -168,6 +174,8 @@ const COMUM = { w: 320, h: 130 };
 const EDIT_ON_CREATE = new Set<string>(['note', 'text', 'shape', 'step', 'decision', 'card', 'hub', 'group', 'table', 'pin', 'app', 'widget', 'room']);
 const uid = () => 'n-' + Math.random().toString(36).slice(2, 9);
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+/** Janelas que tampam o quadro inteiro (card do pipe, novelo, projeto de casa): com uma aberta, tecla nenhuma é do quadro. */
+const POR_CIMA = '.ppm-fundo, .nv-fundo, .v3d.cs';
 
 function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | null }) {
   const space = useTrama((s) => s.spaces.find((x) => x.id === spaceId));
@@ -240,6 +248,12 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     window.addEventListener('trama:build', open);
     return () => window.removeEventListener('trama:build', open);
   }, []);
+  const [casaAberta, setCasaAberta] = useState<{ id: string; aba: AbaCasa } | null>(null);
+  useEffect(() => {
+    const open = (e: Event) => { const d = (e as CustomEvent<{ id: string; aba?: AbaCasa }>).detail; if (d?.id) { setCasaAberta({ id: d.id, aba: d.aba ?? 'planta' }); setToast(null); } };
+    window.addEventListener('trama:casa', open);
+    return () => window.removeEventListener('trama:casa', open);
+  }, []);
   const [crmId, setCrmId] = useState<string | null>(null);
   useEffect(() => {
     const open = (e: Event) => { const d = (e as CustomEvent<{ id: string }>).detail; if (d?.id) setCrmId(d.id); };
@@ -257,7 +271,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      if (document.querySelector('.ppm-fundo, .nv-fundo')) return;
+      if (document.querySelector(POR_CIMA)) return;
       if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Digit3') { e.preventDefault(); setView3d(true); }
     };
     window.addEventListener('trama:view3d', open3d);
@@ -278,6 +292,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   const [menu, setMenu] = useState<{ flow: { x: number; y: number }; from?: { node: string; handle: string }; avoid?: boolean } | null>(null);
   /** Menu do botão direito (sobre um card ou no vazio) e janela Configurar. */
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; id: string | null } | null>(null);
+  const dedoParado = useDedoParado();
   const [cfg, setCfg] = useState<{ id: string; x: number; y: number } | null>(null);
   const [toast, setToast] = useState<{ text: string; undo: boolean } | null>(null);
   const [focus, setFocus] = useState<{ id: string; stepId: string | null; from: Rect; prevViewport: Viewport; closing: boolean } | null>(null);
@@ -345,6 +360,9 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   // Abrir o estúdio 3D cria um ponto de desfazer (as mudanças dentro dele voltam de uma vez).
   const studioId = studio?.id;
   useEffect(() => { if (studioId) checkpoint(); }, [studioId, checkpoint]);
+  // O projeto de casa cria o ponto na primeira mudança: abrir só para olhar não apaga o refazer.
+  const casaMexida = useRef(false);
+  useEffect(() => { casaMexida.current = false; }, [casaAberta?.id]);
   useEffect(() => { if (cenaId) checkpoint(); }, [cenaId, checkpoint]);
   useEffect(() => { if (crmId) checkpoint(); }, [crmId, checkpoint]);
   const undo = useCallback(() => {
@@ -374,11 +392,19 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     toastTimer.current = window.setTimeout(() => setToast(null), 4000);
   }, []);
 
+  const aGravar = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!space) return;
-    const t = window.setTimeout(() => saveBoard(boardKey, { nodes: nodes.map(stripRuntime), edges, viewport: rf.getViewport() }), 400);
+    const grava = () => { aGravar.current = null; saveBoard(boardKey, { nodes: nodes.map(stripRuntime), edges, viewport: rf.getViewport() }); }, t = window.setTimeout(grava, 400);
+    aGravar.current = grava;
     return () => window.clearTimeout(t);
   }, [nodes, edges, boardKey, saveBoard, rf, space]);
+  // Fechou, recarregou ou trocou de aba antes desse instante: grava já. Sem nada esperando, não escreve por cima do que outra aba gravou.
+  useEffect(() => {
+    const sai = () => { if (!aGravar.current) return; aGravar.current(); gravarPendentes(); }, esconde = () => { if (document.visibilityState === 'hidden') sai(); };
+    window.addEventListener('pagehide', sai); window.addEventListener('beforeunload', sai); document.addEventListener('visibilitychange', esconde);
+    return () => { window.removeEventListener('pagehide', sai); window.removeEventListener('beforeunload', sai); document.removeEventListener('visibilitychange', esconde); };
+  }, []);
   // Ao sair da tela, grava na hora o que estiver pendente.
   // A IA (chat e MCP) grava direto no armazenamento: antes, o que está na tela é salvo.
   useEffect(() => {
@@ -472,6 +498,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       const sz = dk === 'tela' ? DEVICE_SIZE[(d.device as keyof typeof DEVICE_SIZE) ?? 'celular'] : DEV_SIZE[dk];
       size = { width: sz.w, height: sz.h };
     }
+    if (kind === 'casa') { d = { ...novaCasa(), ...d }; size = { ...CASA_SIZE }; }
     if (kind === 'build') { d = { ...newBuild((d.kind as BuildKind) ?? 'estufa'), ...d }; size = { width: 340, height: 330 }; }
     if (kind === 'lanes') {
       d = { title: '', lanes: ['', '', ''], color: 'cinza', ...d };
@@ -508,8 +535,11 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     return () => window.removeEventListener('trama:pipejanela', on);
   }, []);
   useEffect(() => { if (janela && janela.k !== 'importar' && !nodes.some((n) => n.id === janela.id)) setJanela(null); }, [janela, nodes]);
-  // card apagado ou desfeito com o pop-up aberto: o pop-up fecha de vez (não volta sozinho num refazer)
-  useEffect(() => { if (cardAberto && !nodes.some((n) => n.id === cardAberto)) setCardAberto(null); }, [cardAberto, nodes]);
+  // card apagado ou desfeito com o pop-up (ou o projeto de casa) aberto: fecha de vez, não volta sozinho num refazer
+  useEffect(() => {
+    if (cardAberto && !nodes.some((n) => n.id === cardAberto)) setCardAberto(null);
+    if (casaAberta && !nodes.some((n) => n.id === casaAberta.id)) setCasaAberta(null);
+  }, [cardAberto, casaAberta, nodes]);
   /** A fase cresce para caber os cards (nunca encolhe sozinha). */
   /** Faltam campos para entrar: avisa o que falta e abre o card para preencher. */
   const bloqueado = (b: { card: string; titulo: string; fase: string; faltam: string[] }) => {
@@ -1292,6 +1322,9 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     setNodes((ns) => ns.map((n) => (n.id === id && n.type === 'phase' ? { ...n, style: { ...n.style, width: w, height: h }, data: { ...n.data, w: Math.round(w), h: Math.round(h) } } : n)));
   }, [setNodes]);
 
+  /** O conteúdo da casa é o projeto inteiro: em vez de editar dentro do card, abre. */
+  const editar = useCallback((n: { id: string; type?: string }) => { if (n.type === 'casa') abrirCasa(n.id); else setEditing(n.id); }, [setEditing]);
+
   const phaseAction = useCallback((id: string, a: PhaseAction) => {
     if (a === 'rename') { setEditing(id); return; }
     const ph = live.current.nodes.find((n) => n.id === id);
@@ -1382,7 +1415,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      if (isTyping(e.target) || focus || view !== 'mapa') return;
+      if (readOnly || isTyping(e.target) || focus || view !== 'mapa' || document.querySelector('.v3d.cs')) return;
       const files = Array.from(e.clipboardData?.files ?? []);
       const text = e.clipboardData?.getData('text/plain') ?? '';
       if (!files.length && !text) return;
@@ -1401,7 +1434,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       ingest(files, files.length ? [] : [text]);
     };
     const onCopy = (e: ClipboardEvent) => {
-      if (isTyping(e.target) || focus || view !== 'mapa') return;
+      if (isTyping(e.target) || focus || view !== 'mapa' || document.querySelector('.v3d.cs')) return;
       const ids = comCardsDasFases(live.current.nodes, new Set(live.current.nodes.filter((n) => n.selected && n.type !== 'phase').map((n) => n.id)));
       if (!ids.size || window.getSelection()?.toString()) return;
       // pai copiado junto: o filho guarda o pai e a posição dentro dele; sem o pai: posição no quadro
@@ -1438,7 +1471,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     window.addEventListener('paste', onPaste);
     window.addEventListener('copy', onCopy);
     return () => { window.removeEventListener('paste', onPaste); window.removeEventListener('copy', onCopy); };
-  }, [ingest, focus, view, rf, addNodes, say]);
+  }, [ingest, focus, view, rf, addNodes, say, readOnly]);
 
   /* ---------- IA: rascunhos, aplicar, revisar, descartar ---------- */
   const onMap = useCallback((map: AiMap) => {
@@ -1595,8 +1628,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   useEffect(() => {
     const keys: Record<string, Tool> = { v: 'v', h: 'h', e: 'e', d: 'd', n: 'n', t: 't', r: 'r', a: 'a', l: 'l', p: 'p', x: 'x', k: 'k', f: 'f', c: 'c' };
     const down = (e: KeyboardEvent) => {
-      // pop-up do card aberto: nenhuma tecla vale para o quadro
-      if (isTyping(e.target) || useLiveView.getState().open || document.querySelector('.ppm-fundo, .nv-fundo')) return;
+      // pop-up do card ou projeto de casa aberto: nenhuma tecla vale para o quadro
+      if (isTyping(e.target) || useLiveView.getState().open || document.querySelector(POR_CIMA)) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch(true); return; }
       // Terminal selecionado: o que a pessoa digita vai para o terminal, não vira atalho nem nota (0.27).
@@ -1679,7 +1712,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         const sel = live.current.nodes.find((n) => n.selected);
         if (sel && ['doc', 'image', 'media', 'web'].includes(sel.type!)) open(sel.id);
         else if (sel?.type === 'step' && !stepId && !e.shiftKey) openStep(sel.id);
-        else if (sel) setEditing(sel.id);
+        else if (sel) editar(sel);
         else { const ed = live.current.edges.find((x) => x.selected); if (ed) setEditing(ed.id); }
       }
     };
@@ -1846,7 +1879,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     const at = ctxMenu ?? cfg;
     const id = ctxMenu?.id ?? cfg?.id ?? null;
     if (a === 'config' && id && ctxMenu) { setCfg({ id, x: ctxMenu.x, y: ctxMenu.y }); setCtxMenu(null); }
-    else if (a === 'edit' && id) setEditing(id);
+    else if (a === 'edit' && id) { const n = nodes.find((x) => x.id === id); if (n) editar(n); else setEditing(id); }
     else if (a === 'open' && id) { const n = nodes.find((x) => x.id === id); if (n?.type === 'step') void openStep(id); else void open(id); }
     else if (a === 'ai') useChatUI.getState().toggle(true);
     else if (a === 'comment' && id) useComentariosUI.getState().abrir(spaceId, { tipo: 'elemento', id, espaco: spaceId });
@@ -1913,6 +1946,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           onNodeContextMenu={(e, n) => openCtx(e, n)}
           onPaneContextMenu={(e) => openCtx(e as React.MouseEvent)}
           onSelectionContextMenu={(e, ns) => openCtx(e, ns[0])}
+          {...dedoParado(openCtx)}
           onDoubleClick={(e) => {
             if (readOnly) return;
             // Duplo clique no vazio cria uma nota já em edição.
@@ -1941,7 +1975,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           selectionMode={SelectionMode.Partial}
           nodesDraggable={!pan && !readOnly && tool !== 'c'}
           nodesConnectable={!readOnly}
-          deleteKeyCode={readOnly || cardAberto || janela ? null : ['Backspace', 'Delete']}
+          deleteKeyCode={readOnly || cardAberto || janela || casaAberta ? null : ['Backspace', 'Delete']}
           multiSelectionKeyCode="Shift"
           connectionLineStyle={{ stroke: 'var(--accent-line)', strokeWidth: 1.5 }}
         >
@@ -1966,7 +2000,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           {view === 'mapa' && present == null && !focus && selected.length > 0 && !selected.some((n) => n.dragging) && (
             <NodeToolbar nodeId={selected.map((n) => n.id)} position={Position.Top} offset={14} isVisible>
               <SelectionBar nodes={selected} onPatch={patchSelected} onDuplicate={() => duplicate()} onDelete={removeSelected}
-                onOpen={() => open(selected[0].id)} onLive={() => goLive(selected[0].id)} onOpenStep={() => openStep(selected[0].id)} onEdit={() => setEditing(selected[0].id)} />
+                onOpen={() => open(selected[0].id)} onLive={() => goLive(selected[0].id)} onOpenStep={() => openStep(selected[0].id)} onEdit={() => editar(selected[0])} />
             </NodeToolbar>
           )}
           {view === 'mapa' && present == null && !focus && selected.length === 1 && !selected[0].dragging && SPAWNABLE.has(selected[0].type!) && !(selected[0].data as { locked?: boolean }).locked && (
@@ -2208,6 +2242,13 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         <AnimatePresence>
           {view3d && (
             <View3D nodes={nodes} onClose={() => setView3d(false)} onUpdate={update}
+              onCasa={() => {
+                if (readOnly) { say('Quem só lê não cria projeto no quadro', false); return; }
+                const c = casaDoQuadro(nodes, nodes.find((n) => n.type === 'room') ? 'Projeto da planta' : undefined); if (!c) return;
+                const all = live.current.nodes.map((n) => { const a = rf.getInternalNode(n.id)?.internals.positionAbsolute ?? n.position; return { x: a.x + (n.measured?.width ?? n.width ?? 200), y: a.y }; });
+                const n = makeNode('casa', { x: Math.max(...all.map((p) => p.x)) + 120, y: Math.min(...all.map((p) => p.y)) }, { ...c });
+                addNodes([n]); setView3d(false); setCasaAberta({ id: n.id, aba: 'planta' }); setToast(null);
+              }}
               onInsert={async (png, w, h) => {
                 const url = await storeFile(png, 'vista-3d.png');
                 const all = live.current.nodes.filter((n) => n.type !== 'phase');
@@ -2253,6 +2294,38 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
                   const n = makeNode('image', { x: a.x + (cn.measured?.width ?? 640) + 80, y: a.y }, { title: `${(cn.data as SceneData).title} · 3D`, url });
                   addNodes([{ ...n, width: 640, height: 400 }]);
                   say('Imagem da cena 3D inserida ao lado');
+                }} />
+            );
+          })()}
+        </AnimatePresence>
+        <AnimatePresence>
+          {casaAberta && (() => {
+            const cn = nodes.find((n) => n.id === casaAberta.id && n.type === 'casa');
+            if (!cn) return null;
+            const quiet = (patch: Partial<Casa>) => { if (!casaMexida.current) { casaMexida.current = true; checkpoint(); } setNodes((ns) => ns.map((n) => (n.id === cn.id ? { ...n, data: { ...n.data, ...patch } } : n))); };
+            const aoLado = () => { const a = rf.getInternalNode(cn.id)?.internals.positionAbsolute ?? cn.position; return { x: a.x + (cn.measured?.width ?? cn.width ?? CASA_SIZE.width) + 80, y: a.y }; };
+            return (
+              <CasaStudio key={cn.id} data={cn.data as Partial<Casa>} abaInicial={casaAberta.aba} escuro={document.documentElement.dataset.theme === 'dark'} soVer={readOnly} doQuadro={() => casaDoQuadro(nodes, (cn.data as Casa).title)} say={(t) => say(t, false)}
+                onChange={quiet}
+                onClose={async (foto) => {
+                  setCasaAberta(null);
+                  if (!foto) return;
+                  // Guardar demora: se a casa mudou nesse meio tempo, a foto já não é dela.
+                  const url = await storeFile(await (await fetch(foto)).blob(), 'casa-3d.jpg');
+                  setNodes((ns) => ns.map((n) => (n.id === cn.id && n.data === cn.data ? { ...n, data: { ...n.data, preview: url } } : n)));
+                }}
+                onImagem={async (png, title) => {
+                  // A moldura nasce na proporção da imagem (6 px de borda em volta e 32 do título): cortada, a planta perderia um lado da casa.
+                  const blob = await (await fetch(png)).blob(), im = await createImageBitmap(blob), alto = Math.round((628 * im.height) / im.width) + 44; im.close();
+                  const url = await storeFile(blob, 'casa.png'), n = makeNode('image', aoLado(), { title, url });
+                  addNodes([{ ...n, width: 640, height: alto }]);
+                  say('Imagem do projeto posta ao lado');
+                }}
+                onPlanilha={(content, title) => {
+                  const at = aoLado(), n = makeNode('app', { x: at.x, y: at.y + 420 }, { app: 'planilha', title, content });
+                  addNodes([{ ...n, width: 640, height: Math.min(900, 80 + content.split('\n').length * 26) }], [{ id: uid(), source: cn.id, target: n.id, type: 'flow', data: { label: 'ORÇAMENTO', shape: 'curve', dots: true } } as TramaEdge]);
+                  setCasaAberta(null);
+                  say('Planilha do orçamento posta e ligada ao projeto');
                 }} />
             );
           })()}

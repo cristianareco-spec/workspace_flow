@@ -137,7 +137,8 @@ function stove(w: number, d: number) {
   return g;
 }
 
-function sink(w: number, d: number, h = 0.88) {
+/** `janelas`: trechos da largura com janela atrás, onde o armário de cima não entra. */
+function sink(w: number, d: number, janelas: [number, number][] = [], h = 0.88) {
   const g = new THREE.Group();
   box(g, MAT.branco(), 0, 0.08, 0, w, h - 0.11, d);
   box(g, MAT.preto(), 0, 0, 0.03, w, 0.08, d - 0.06);
@@ -149,9 +150,13 @@ function sink(w: number, d: number, h = 0.88) {
   const doors = Math.max(1, Math.round(w / 0.5));
   for (let i = 1; i < doors; i++) box(g, MAT.preto(), -w / 2 + (w / doors) * i, 0.12, d / 2 + 0.001, 0.006, h - 0.2, 0.004);
   if (w >= 1.5) {
-    // armários superiores
-    box(g, MAT.branco(), 0, 1.5, -d / 2 + 0.18, w, 0.7, 0.35);
-    for (let i = 1; i < doors; i++) box(g, MAT.preto(), -w / 2 + (w / doors) * i, 1.52, -d / 2 + 0.355, 0.006, 0.66, 0.004);
+    // armários superiores, só onde a parede de trás é cheia
+    let x = -w / 2;
+    for (const [a, b] of [...janelas.map(([p, q]) => [p - 0.05, q + 0.05]).sort((p, q) => p[0] - q[0]), [w / 2, w / 2]]) {
+      const l = Math.min(a, w / 2) - x, n = Math.max(1, Math.round(l / 0.5));
+      if (l >= 0.4) { box(g, MAT.branco(), x + l / 2, 1.5, -d / 2 + 0.18, l, 0.7, 0.35); for (let i = 1; i < n; i++) box(g, MAT.preto(), x + (l / n) * i, 1.52, -d / 2 + 0.355, 0.006, 0.66, 0.004); }
+      x = Math.max(x, b);
+    }
   }
   return g;
 }
@@ -281,7 +286,7 @@ export function pendant(drop = 0.8) {
 }
 
 /** Monta o móvel pelo ícone usado na planta. */
-export function furniture(icon: string, w: number, d: number, H = 2.7): THREE.Group {
+export function furniture(icon: string, w: number, d: number, H = 2.7, janelas: [number, number][] = []): THREE.Group {
   switch (icon) {
     case 'sofa': return sofa(w, d);
     case 'cama': return bed(w, d);
@@ -289,7 +294,7 @@ export function furniture(icon: string, w: number, d: number, H = 2.7): THREE.Gr
     case 'armario': return wardrobe(w, d);
     case 'geladeira': return fridge(w, d);
     case 'fogao': return stove(w, d);
-    case 'pia': return sink(w, d);
+    case 'pia': return sink(w, d, janelas);
     case 'vaso': return toilet(w, d);
     case 'chuveiro': return shower(w, d);
     case 'tv': return tv(w, d);

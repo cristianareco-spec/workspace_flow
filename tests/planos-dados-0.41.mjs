@@ -41,7 +41,7 @@ ok(fez === 3 && janela() === null && T.recusaDeEspaco(50) === null, 'padrão: es
 
 // ---- sem plano: criar é travado, o resto não
 plano(null);
-for (const [t, k, r] of [['novelo', '', 'novelos'], ['mutirao', '', 'novelos'], ['pipe', '', 'pipes'], ['dev', 'crm', 'pipes'], ['build', '', 'cena3d'], ['cena', '', 'cena3d'], ['dev', 'n8n', 'automacoes'], ['dev', 'terminal', 'dev'], ['dev', 'frota', 'dev']]) {
+for (const [t, k, r] of [['novelo', '', 'novelos'], ['mutirao', '', 'novelos'], ['pipe', '', 'pipes'], ['dev', 'crm', 'pipes'], ['build', '', 'cena3d'], ['cena', '', 'cena3d'], ['casa', '', 'cena3d'], ['dev', 'n8n', 'automacoes'], ['dev', 'terminal', 'dev'], ['dev', 'frota', 'dev']]) {
   P.fecharPlano(); ok(T.recursoDoCard(t, k) === r, `${t} ${k} pede ${r}`); ok(!T.liberado(T.recursoDoCard(t, k)) && janela()?.recurso === r, `${t} ${k} abre a janela certa`);
 }
 for (const [t, k] of [['note'], ['step'], ['web'], ['widget'], ['dev', 'notion'], ['dev', 'clickup']]) ok(T.recursoDoCard(t, k) === null, `${t} ${k ?? ''} é livre em qualquer plano`);

@@ -80,12 +80,23 @@ vínculo com elas. De onde veio cada desenho:
 - **Antigravity:** Orca, https://github.com/stablyai/orca (MIT, © 2026 Lovecast Inc.).
 - **Aider:** redesenhado a partir do ícone do site oficial, https://aider.chat (Apache License 2.0, http://www.apache.org/licenses/LICENSE-2.0).
 
+## Pascal Editor — https://github.com/pascalorg/editor
+
+- **Versão lida:** `297a880`, de 21/12/2026.
+- **Algoritmos adaptados (MIT), reescritos para o trama:** encontro de paredes em ângulo, achar os cômodos
+  pelo contorno das paredes, ordem de encaixe do cursor (canto, meio, cruzamento, parede e grade), pavimentos
+  empilhados, separados ou só um, divisão do telhado em peças e medida da escada. Em `src/data/casa.ts` e no
+  3D da casa.
+- **Não usado:** os modelos 3D, as texturas, os ícones, os sons e a cena de exemplo do Pascal não têm licença
+  de uso registrada (`ASSETS.md` deles) e não estão no trama. O cálculo de custo é próprio (o Pascal não tem).
+
 ```
 MIT License
 
 Copyright (c) 2023 LobeHub
 Copyright (c) 2025 opencode
 Copyright (c) 2026 Lovecast Inc.
+Copyright (c) 2026 Pascal Group Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

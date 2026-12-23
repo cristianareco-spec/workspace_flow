@@ -12,15 +12,14 @@ import { useProjLoad } from './ProjetoLoader';
 import { gravarAbertos } from '../ai/live';
 import { useTrama } from '../data/store';
 import { decifrar, ehEnvelope, type Envelope } from '../data/cofreArquivo';
-import { ARQ, higienizar, lerArquivo, validarPacote, type Pacote, type Quadro } from '../data/manualHtml';
+import { ARQ, CAMPOS_IMG, higienizar, lerArquivo, validarPacote, type Pacote, type Quadro } from '../data/manualHtml';
 import type { Board, Space, SpaceKind } from '../data/types';
 import { importText, storeFile } from '../platform';
 
 /** Elementos que este trama sabe desenhar. O que vier fora desta lista não entra na importação. */
-export const TIPOS = new Set(['phase', 'pipe', 'pipecard', 'step', 'decision', 'milestone', 'note', 'text', 'doc', 'image', 'media', 'link', 'checklist', 'shape', 'draw', 'line', 'web', 'table', 'lanes', 'room', 'opening', 'card', 'hub', 'app', 'group', 'pin', 'widget', 'build', 'embed', 'canteiro', 'cena', 'dev']);
+export const TIPOS = new Set(['phase', 'pipe', 'pipecard', 'step', 'decision', 'milestone', 'note', 'text', 'doc', 'image', 'media', 'link', 'checklist', 'shape', 'draw', 'line', 'web', 'table', 'lanes', 'room', 'opening', 'card', 'hub', 'app', 'group', 'pin', 'widget', 'build', 'casa', 'embed', 'canteiro', 'cena', 'dev']);
 
 const IMG_MAX = 6_000_000, TOTAL_MAX = 60_000_000;
-const CAMPOS_IMG = ['url', 'thumb', 'photo', 'foto', 'bg', 'image', 'imagem', 'logo'];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const lerData = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
 
@@ -41,9 +40,9 @@ async function embutir(url: string): Promise<string> {
 export async function montarPacote(space: Space, mapa?: Blob | null): Promise<{ pacote: Pacote; fora: number }> {
   gravarAbertos();
   const st = useTrama.getState();
-  const board = higienizar(st.boards[space.id]);
+  const board = higienizar(st.boards[space.id], undefined, true);
   const sub: Record<string, Quadro> = {};
-  for (const [k, q] of Object.entries(st.boards)) if (k.startsWith(space.id + '~')) { const h = higienizar(q); if (h.nodes.length) sub[k.slice(space.id.length + 1)] = h; }
+  for (const [k, q] of Object.entries(st.boards)) if (k.startsWith(space.id + '~')) { const h = higienizar(q, undefined, true); if (h.nodes.length) sub[k.slice(space.id.length + 1)] = h; }
   const arquivos: Record<string, string> = {};
   const visto = new Map<string, string>();
   let total = 0, fora = 0, seq = 0;
@@ -54,6 +53,7 @@ export async function montarPacote(space: Space, mapa?: Blob | null): Promise<{ 
     for (const [k, x] of Object.entries(o)) {
       if (typeof x !== 'string' || !CAMPOS_IMG.includes(k)) { await trocar(x); continue; }
       if (!x || /^https?:\/\//i.test(x)) continue; // endereço da internet segue como link
+      if (/^trama:/i.test(x) && !/\.(png|jpe?g|gif|webp|avif)$/i.test(x)) { delete o[k]; continue; } // vídeo e documento guardados aqui não viajam: nem abre
       let chave = visto.get(x);
       if (chave === undefined) {
         const data = total < TOTAL_MAX ? await embutir(x) : '';

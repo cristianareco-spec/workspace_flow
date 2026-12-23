@@ -238,10 +238,11 @@ const TAB_CATS: { k: 'todos' | PinCat; label: string }[] = [
   { k: 'energia', label: 'Energia' }, { k: 'camera', label: 'Câmeras' }, { k: 'som', label: 'Som' }, { k: 'agua', label: 'Água' }, { k: 'limpeza', label: 'Limpeza' }, { k: 'rede', label: 'Rede' }, { k: 'geral', label: 'Outros' },
 ];
 
-export function View3D({ nodes, onClose, onUpdate, onInsert }: {
+export function View3D({ nodes, onClose, onUpdate, onInsert, onCasa }: {
   nodes: TramaNode[]; onClose: () => void;
   onUpdate: (id: string, patch: Record<string, unknown>) => void;
   onInsert: (png: Blob, w: number, h: number) => void;
+  /** leva a planta para o projeto de casa, com custo */ onCasa: () => void;
 }) {
   const scene = useMemo(() => buildScene(nodes), [nodes]);
   const { rooms, openings, furniture, items, pins } = scene;
@@ -520,6 +521,7 @@ export function View3D({ nodes, onClose, onUpdate, onInsert }: {
           </svg>
         )}
 
+        {rooms.length > 0 && <button className={`btn v3-fazer${real ? ' real' : ''}`} title="Edite peça por peça e veja o custo" onPointerDown={(e) => e.stopPropagation()} onClick={onCasa}><Icon name="casa" />Fazer projeto de casa</button>}
         {rooms.length > 0 && (
           <aside className="v3-panel left" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
             {real && <>

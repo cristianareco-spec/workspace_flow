@@ -619,7 +619,7 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
-## Frota: agentes em paralelo, com a teia ao vivo (0.41.1)
+## Frota: agentes em paralelo, com a teia ao vivo (0.41.2)
 
 Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub Copilot), que trabalha numa cópia do projeto. O projeto só muda quando a pessoa junta.
 
@@ -643,7 +643,7 @@ Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub
 - Testes do por dentro: `node tests/por-dentro-dados-0.43.cjs`, `por-dentro-leitor-0.43.cjs`, `por-dentro-processo-0.43.cjs`, `por-dentro-vigia-0.43.cjs`, `por-dentro-regras-0.43.mjs`, `por-dentro-planta-0.43.mjs`, `por-dentro-estado-0.43.mjs`, `por-dentro-frota-0.43.mjs`; na tela, `por-dentro-tela-0.43.mjs [caso]`; no app, `npm run build && xvfb-run -a -s "-screen 0 1600x1000x24" node tests/por-dentro-app-0.43.mjs [topo|dentro]`; no app, sem agente, no Linux e no Windows, `node tests/por-dentro-windows-0.43.mjs [pasta]` (roda sozinho no GitHub, em "Testes no Windows").
 - Testes: `node tests/frota-dados-0.41.mjs`, `frota-teia-0.41.mjs`, `frota-dentro-0.41.mjs`, `frota-abertos-0.41.mjs`, `frota-espaco-0.41.mjs`, `frota-pulso-dados-0.41.mjs`, `node tests/frota-motor-0.41.cjs [parte]` e, no app de verdade com agentes de mentira, `xvfb-run -a node tests/frota-app-0.41.mjs`, `frota-workspace-app-0.41.mjs`, `frota-abrir-app-0.41.mjs`, `frota-card-app-0.41.mjs`, `frota-cliques-app-0.41.mjs`, `frota-varios-app-0.41.mjs` (cinco agentes juntos) e `conversa-tarefa-app-0.41.mjs`. Regras: `agentes-frota-0.41.mjs`, `frota-agentes-dados-0.41.cjs`, `frota-guarda-0.41.cjs`, `frota-conversa-motor-0.41.cjs`. No navegador: `frota-tela-0.41.mjs [caso ...]`, `quem-faz-tela-0.41.mjs [caso ...]`, `conversa-tarefa-tela-0.41.mjs [caso ...]`, `frota-conversa-0.41.mjs [caso ...]`, `frota-larguras-0.41.mjs` e `titulos-tela-0.41.mjs`. Prints da Ajuda: `guia-frota-0.41.mjs`.
 
-## Primeira abertura e projeto novo (0.41.1)
+## Primeira abertura e projeto novo (0.41.2)
 
 - **Uma pergunta só** (`src/screens/Boasvindas.tsx`, `src/data/boasvindas.ts`): organizar o trabalho ou criar software com agentes. A primeira segue para os passos de sempre; a segunda abre a preparação.
 - **Preparar os agentes** (`src/screens/Preparo.tsx`, `electron/preparo.cjs`, `programas.cjs`): acha os programas do computador, instala o que falta, abre a entrada na conta e mostra o estado mudando na hora.
@@ -651,20 +651,20 @@ Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub
 - **Ferramentas com logo de verdade** (`src/components/FerramentaIcone.tsx`, `AgenteIcone.tsx`, `Tear.tsx`): cada conexão é um fio do tear. A chave é conferida no serviço antes de aparecer como conectada (`electron/conferir-chave.cjs`).
 - Testes: `boasvindas-dados.mjs`, `preparo-dados-0.41.mjs`, `preparo-0.41.cjs`, `comecar-0.41.cjs`, `projetos-0.41.cjs`, `ferramentas-dados-0.41.mjs`, `chaves-0.41.cjs`; na tela `preparo-tela-0.41.mjs [caso ...]`, `ferramentas-tela-0.41.mjs`, `icones-agentes-0.41.mjs`; no app `preparo-app-0.41.mjs`, `conversas-app-0.41.mjs` e `frente-trabalho-app-0.41.mjs`.
 
-## tramapify. dev, o plano de desenvolvimento (0.41.1)
+## tramapify. dev, o plano de desenvolvimento (0.41.2)
 
 - Tudo que é de desenvolvimento fica num plano próprio, com área separada no menu e a logo animada na abertura (`src/components/LogoDev.tsx`, `src/components/plano/PlanoDev.tsx`). O preço da tela é um exemplo.
 - A lista do plano sai de `src/data/planoDev.ts`: o que está pronto precisa ter um tópico na Ajuda, e o que ainda não existe aparece em "Em construção".
 - **Nada trava enquanto a cobrança não existe** (`COBRANCA_LIGADA` em `src/data/pagamento.ts`). O bloqueio do app é só visual: quem confirma um pagamento é um servidor.
 - Testes: `planos-dados-0.41.mjs`; com o servidor de desenvolvimento, `planos-tela-0.41.mjs [sem|padrao|semente]` e `plano-dev-tela-0.41.mjs [livre|trama|assinar|calma]`. Prints: `guia-dev-0.41.mjs`.
 
-## Criar aqui e jeitos de trabalhar (0.41.1)
+## Criar aqui e jeitos de trabalhar (0.41.2)
 
 - **Menu Criar aqui** (`src/data/criar.ts`, `src/screens/canvas/MenuCriar.tsx`, `MiniCard.tsx`): cada opção mostra o retrato do card, a busca entende outras palavras ("zap", "kanban") e o contorno aponta onde o card vai nascer. Botão Criar ou tecla `/`.
 - **Jeitos de trabalhar** (`src/data/jeitos.ts`, `src/components/Jeitos.tsx`, em Ajuda): onze estratégias, cinco para organizar o trabalho e seis para criar software. Cada passo tem o botão que abre a tela, e os passos feitos se marcam sozinhos. A IA lê o mesmo conteúdo com `dicas_de_uso`.
 - Testes: `criar-dados-0.41.mjs`, `criar-tela-0.41.mjs`, `cabecalho-espaco-0.41.mjs`, `conversas-largura-0.41.mjs`, `jeitos-dados-0.41.mjs`, `jeitos-tela-0.41.mjs`, `jeitos-app-0.41.mjs`. Prints: `guia-criar-0.41.mjs`.
 
-## Planos com o guarda e a mesma pelúcia em todos os novelos (0.41.1)
+## Planos com o guarda e a mesma pelúcia em todos os novelos (0.41.2)
 
 - **Os planos já existem no código, com a cobrança desligada**: hoje nada fica trancado para ninguém e nenhuma trava aparece. Para ligar, veja `docs/PLANOS.md`.
 - **O bloqueio é o guarda do kit**: um novelo de pelúcia abraçado num cadeado. Ele aparece só em plano e cobrança, um por tela.
@@ -695,7 +695,7 @@ Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub
   - Testes: `node tests/mutirao-{registro,dados,motor,receitas,rituais,guardar,assinatura}-0.42.mjs`, `VITE_URL=http://localhost:5174 node tests/mutirao-app-0.42.mjs [pasta]`, `... tests/mutirao-rituais-app-0.42.mjs`, `... tests/mutirao-tela-0.42.mjs [pasta de fotos]`, `... tests/mutirao-plano-0.42.mjs` (mudar o plano, clique duplo, gasto no máximo), `... tests/mutirao-avisos-0.42.mjs` (a fila de avisos) e `... xvfb-run -a node tests/mutirao-electron-0.42.mjs`; as regras da tela em `node tests/tear-dados-0.42.mjs`. A IA é simulada: nenhum gasta a sua.
 - Testes: `node tests/planos-dados-0.41.mjs`, `node tests/pelucia-0.41.mjs`, `node tests/cobranca-0.41.mjs`, `node tests/janela-estreita-0.41.mjs`, `node tests/plano-tela-0.41.mjs [pasta]` e `xvfb-run -a node tests/plano-app-0.41.mjs [pasta]`.
 
-## Arrumação do beta: barra do quadro, comentários, Novelos e Pessoas (0.41.1)
+## Arrumação do beta: barra do quadro, comentários, Novelos e Pessoas (0.41.2)
 
 - **Barra do quadro em três colunas**: Mapa, Cronograma, Trilha e Rede ficam no centro quando cabem e andam para a esquerda quando a direita precisa. Nada fica por cima de outra coisa. Em janela estreita, as abas e os botões Comentários e Apresentar ficam só com o ícone.
 - **Comentários de uma tela** começam abaixo dos botões da janela do Windows (uma regra antiga ganhava da correção da 0.39).
@@ -713,6 +713,24 @@ Uma tarefa vai para um agente (Claude Code, Codex, Cursor, Antigravity ou GitHub
   - a roda do mouse rola a fase um passo por clique e só passa para o quadro num gesto novo.
 - **Card do agente**: o texto dos passos e do erro usa a largura toda (um nome de classe repetido espremia o texto numa coluna estreita, uma palavra por linha), o chip "Não deu certo" fica inteiro e, quando a sessão vence, o botão **Entrar de novo** fica no próprio card. O erro não aparece mais duas vezes.
 - Testes: `xvfb-run -a node tests/beta-tela-app-0.40.mjs [pasta]`, `node tests/agentes-windows-dados-0.40.mjs` e a medida do texto do card em `tests/novelos-tela-0.35.mjs`.
+
+## Projeto de casa peça por peça (0.41.2)
+
+- **Desenho livre** (`CasaStudio.tsx`, `CasaPrancheta.tsx`): estique paredes e cantos, desenhe cômodos (com a medida por dentro digitada, como `4x3`), arraste portas, janelas, móveis, escadas e pilares do catálogo com preço, marque o telhado em dois cantos, meça e apague. Telhado, pilares e vigas acompanham a parede que se mexe (`acompanhar` em `src/data/casa.ts`); o que foi ajustado à mão não é refeito.
+- **Cômodo como peça** (`src/data/casaComodo.ts`): dez cômodos prontos (quarto, sala, cozinha, banheiro, garagem…) entram com porta, janela e móveis, num toque ou arrastados até a planta. Qualquer cômodo pode ser levado, girado, copiado, medido por dentro e apagado; as paredes divididas com o vizinho ficam. O catálogo mostra a diferença real que cada um faz no total desta casa.
+- **Regras de projeto** (`abrirAutomatico`, `comGiro` e `acessoDosComodos` em `src/data/casa.ts`): as portas automáticas dão para a passagem certa (banheiro da suíte só para o quarto, quarto longe da cozinha e da garagem) e abrem para dentro do cômodo; a escada precisa de espaço para começar e para chegar e não pode fechar o caminho entre as portas (`daParaAndar`, `fechaCaminho`). O que foge disso vira aviso, não erro, e também o quarto, a sala, a cozinha ou o escritório sem janela (`semJanela`), que deixaria o orçamento menor que a obra; cômodos sem ligação com o resto da casa, porta com menos de 60 cm, móvel na frente da porta, peças iguais no mesmo ponto (`dobradas`), porta ou janela mais alta que a parede, telhado que não cobre tudo ou que passa demais da casa e casa maior que o terreno também aparecem. A mobília automática respeita o mesmo caminho e sai de baixo da escada nova, se houver outro lugar para ela (o móvel posto à mão fica, e um aviso aponta); o carro nasce na vaga, de frente para a rua. Pilar sugerido não fica no meio da sala aberta nem da entrada da garagem: ali o vão vai até 6 m, com viga mais alta (`sugerirEstrutura`).
+- **Custo ao vivo** (`src/data/casaCusto.ts`): cada peça vira quantidade de material e mão de obra. O total muda durante o desenho e o arraste, com a diferença na tela. Dá para ver o custo por peça, por etapa e por cômodo (e no "Mapa de custo", na planta), comparar o preço por m² com CUB e SINAPI, trocar preços um a um ou pela tabela (CSV) e pôr a planilha no quadro. Quando uma mudança tira um cômodo da conta, a tela diz qual foi e como voltar (`avisoDeJuncao`).
+- **Mexer no 3D** (`src/data/casaMao.ts`, `onArrasto` em `src/three/engine.ts`): clique na peça no 3D e puxe pelas alças; parede, ponta, cômodo, móvel, escada, pilar e borda do telhado; a janela anda na parede e também sobe e desce (com a casa vista de cima, só anda). A conta do gesto é a mesma da planta, e o valor muda antes de soltar. Lado a lado (em tela larga), o 3D cresce enquanto a parede é esticada na planta.
+- **Vistas**: planta, 3D (com telhado, sem telhado ou com as paredes transparentes, para ver pilares e vigas; pavimentos separados), lado a lado (não aparece no celular) e orçamento. A câmera do 3D mostra a casa inteira entre os botões, em qualquer tela, e o clique atravessa a parede transparente (`src/three/mira.ts`). O 3D e a conta usam as mesmas funções: cumeeira, empena e platibanda (`linhasDe`, `apoioDaEmpena`, `bordasLivres`), parede que sobe até a telha (`subidas`), beiral que some onde um telhado encosta em outro (`semAba`, `pontasComBeiral`) e vão de escada, porta e janela (`semVao`, `vaosDe`). "Falta conferir" aponta o que falta e o que ficou estranho; "Resolver" faz e "Ver" mostra a peça.
+- **Como começar**: do zero, de um modelo (kitnet, 2 e 3 quartos, sobrado, casa em L), da planta do quadro (Vista 3D → "Fazer projeto de casa"), da galeria de modelos ou pedindo para a IA (tipo `casa`). Trocar de modelo no meio mantém região, preços, margem, itens à parte, terreno e o padrão que a pessoa escolheu (`trocarPlanta`).
+- **Celular, teclado e leitor de tela**: de pé e deitado, com texto maior; o dedo a até 16 px da parede já a estica; o Tab segue no painel da peça escolhida; um anúncio só por mudança de valor.
+- **Quadro** (`src/screens/canvas/dedoParado.ts`): dedo parado meio segundo no fundo do quadro abre o menu do botão direito, para criar o projeto no celular e no tablet. A imagem exportada do quadro leva o card como está na tela: a planta ou, depois de abrir o 3D, a foto dele.
+- **Guardar**: a última mudança fica salva mesmo se a página fechar em seguida. Com o navegador cheio, o trama avisa que não gravou (`src/data/gravacao.ts`). A foto do card é JPEG, leve.
+- **IA**: porta, janela, pilar, viga ou telhado que a pessoa tirou não volta quando a IA redesenha a casa, e o que não coube volta para ela em `nao_deu`. Leitor não muda nada, nem pela IA.
+- **Preços**: de referência (SINAPI/IBGE nov/2026 e CUB out/2026), com ajuste por região e padrão. Não substitui o orçamento do fornecedor nem o projeto de um engenheiro ou arquiteto.
+- **Visual**: segue o guia da marca. Traço em tinta, estrutura em azul, telhado em cinza; coral só para o que está escolhido e para ações.
+- **De onde veio**: o que foi aproveitado do Pascal Editor, o que ficou de fora e por quê está em [`docs/RELATORIO-PASCAL.md`](docs/RELATORIO-PASCAL.md).
+- Testes: `node tests/casa-dados-0.41.mjs`, `casa-comodo-dados`, `casa-acessos-dados`, `casa-modelos-dados`, `casa-custo-dados`, `casa-avisos-dados`, `casa-mao-dados`, `casa-3d-dados` e `casa-telhado-dados` (o 3D contra a conta, sem navegador) e `casa-ia`; na tela, com o servidor no ar, `BASE=http://localhost:5199 node tests/casa-0.41.mjs [pasta] [livre|gestos|catalogo|conta|uso|recados|3d|quadro|card|modelo|segura|celular|toque|leitor]`, `casa-3d-tela-0.41.mjs [pasta] [computador|celular|deitado|tablet|cresce|clique]`, `casa-3d-mao-0.41.mjs [pasta] [parede|ponta|gira|junto|frente|canto|cima|comodo|dedo|leitor]`, `casa-acesso-0.41.mjs [pasta] [parte]`, `casa-comodo-0.41.mjs [pasta] [mouse|catalogo|ocupado|avisos|toque]`, `casa-teclas-0.41.mjs [pasta] [parte]`, `casa-guarda-0.41.mjs` e `casa-ia-tela-0.41.mjs` (os três últimos e a parte `leitor` do `casa-3d-mao` pedem o servidor de desenvolvimento, não o build); as imagens do guia, `node tests/guia-casa-0.41.mjs`; no app instalado, `xvfb-run -a node tests/casa-app-0.41.mjs [pasta]`.
 
 ## Leve: quadro grande fluido e pouca memória (0.40, publicada)
 

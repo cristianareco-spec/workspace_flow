@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { RoomFurniture, type RoomUse } from './furnish';
-import { Handle, NodeResizer, Position, useNodes, useReactFlow, useViewportStore, type NodeProps } from '@xyflow/react';
+import { Handle, NodeResizer, Position, useNode, useNodes, useReactFlow, useViewportStore, type NodeProps } from '@xyflow/react';
 import { Avatar, Icon } from '../../components/ui';
 import type {
   ChecklistData, DecisionData, DocData, DrawData, ElStyle, ImageData, Ink, LineData, LinkData, MediaData, MilestoneData, NoteData, PhaseData, ShapeData, StepData, TextData, TramaNode, WebData,
@@ -606,7 +606,7 @@ export const WebNode = memo(function WebNode({ id, data, selected, width, height
 });
 
 /* ---------- Materiais: clicar abre o conteúdo ---------- */
-function Material({ id, className, children, width = 280 }: { id: string; className: string; children: ReactNode; width?: number | undefined }) {
+function Material({ id, className, children, width = 280 }: { id: string; className: string; children: ReactNode; /** null: enche a moldura que a pessoa esticou */ width?: number | null }) {
   const born = useBorn(id);
   const { open } = useCanvasActions();
   return (
@@ -665,10 +665,12 @@ function PhoneSketch() {
 }
 
 export const ImageNode = memo(function ImageNode({ id, data, selected, width }: P<ImageData>) {
+  // O quadro entrega em `width` a largura medida, mesmo sem nenhuma gravada. Só a gravada enche a moldura: sem ela, a imagem tem a largura de sempre, e não a do arquivo.
+  const n = useNode(id), gravada = (n?.width ?? n?.style?.width) != null;
   return (
     <>
     <Resizer selected={selected} minWidth={140} minHeight={100} />
-    <Material id={id} className={`image${width != null ? ' sized' : ''}`} width={width != null ? undefined : 220}>
+    <Material id={id} className={`image${width != null ? ' sized' : ''}`} width={gravada ? null : undefined}>
       <div style={{ padding: 6 }}>
         <div className="thumb">{data.url ? <img src={data.url} alt="" draggable={false} /> : <PhoneSketch />}</div>
         <div className="row" style={{ gap: 6, padding: '8px 4px 2px', flexWrap: 'nowrap' }}>

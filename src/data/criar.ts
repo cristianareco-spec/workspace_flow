@@ -12,7 +12,7 @@ export type QuickKind =
   | 'card' | 'hub' | 'group' | 'pin' | 'table'
   | 'app-email' | 'app-planilha' | 'app-documento' | 'app-chat' | 'app-kanban' | 'app-navegador' | 'app-codigo' | 'app-terminal' | 'app-painel'
   | 'w-metrica' | 'w-barras' | 'w-linha' | 'w-medidor' | 'w-interruptor' | 'w-nivel' | 'w-status' | 'w-anel' | 'w-rosca' | 'w-ranking' | 'w-pessoa' | 'w-cartaz'
-  | 'embed' | 'dev-notion' | 'dev-clickup' | 'dev-crm' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar'
+  | 'embed' | 'dev-notion' | 'dev-clickup' | 'dev-crm' | 'com-whatsapp' | 'com-slack' | 'b-estufa' | 'b-cobertura' | 'b-pergolado' | 'b-tenda' | 'b-galpao' | 'b-solar' | 'casa'
   | 'cena' | 'crm-vivo' | 'pipe-fase' | 'novelo' | 'mutirao' | 'dev-celular' | 'dev-computador' | 'dev-agente' | 'dev-dado' | 'dev-terminal' | 'w-midia' | 'w-cultivos' | 'w-funil' | 'w-persona' | 'w-calendario' | 'w-agenda' | 'w-habito' | 'w-operacao' | 'w-mes' | 'w-dia' | 'dev-aovivo' | 'dev-github' | 'canteiro' | 'b-horta' | 'b-oficina' | 'b-celeiro' | 'b-atelie' | 'b-conteiner' | 'b-cisterna' | 'b-galinheiro' | 'b-composteira' | 'b-lenheiro' | 'b-adega' | 'b-deposito' | 'b-cabana'
   | 'dev-codigo' | 'dev-arquivos' | 'dev-sessoes' | 'dev-agentes' | 'dev-ambientes' | 'dev-banco' | 'dev-raiox' | 'dev-qa' | 'dev-frota'
   | 'au-n8n' | 'au-webhook' | 'au-agenda' | 'au-formulario' | 'au-whatsapp' | 'au-telegram' | 'au-slack' | 'au-discord' | 'au-gmail' | 'au-planilha' | 'au-notion' | 'au-clickup' | 'au-http' | 'au-campos' | 'au-se' | 'au-esperar' | 'au-codigo' | 'au-agente' | 'au-claude' | 'au-memoria';
@@ -149,6 +149,7 @@ export const QUICK: Record<QuickKind, ItemCriar> = {
   'w-persona': wid('persona', 'Persona', 'O retrato do seu cliente ideal.', 'público alvo perfil', 320, 330, 'Marketing'),
   'w-calendario': wid('calendario', 'Calendário de conteúdo', 'O que publicar em cada dia e em cada canal.', 'post instagram redes sociais', 620, 300, 'Marketing'),
 
+  casa: { label: 'Projeto de casa', diz: 'Desenhe a planta e veja a casa em 3D, com o custo da obra.', busca: 'planta baixa construir construção obra 3d arquitetura engenharia reforma sobrado cômodo quarto imóvel orçamento', apelido: 'casa', kind: 'casa', w: 380, h: 360, group: '3D e orçamento' },
   'b-estufa': obra('estufa', 'Estufa', 'Cobertura, plantas dentro e o preço de tudo.', 'plantas', '3D e orçamento'),
   'b-cobertura': obra('cobertura', 'Cobertura', 'Um teto para garagem, quintal ou área externa.', 'telhado', '3D e orçamento'),
   'b-pergolado': obra('pergolado', 'Pergolado', 'Madeira aberta em cima, para sombra leve.', 'jardim', '3D e orçamento'),
@@ -247,7 +248,7 @@ const DEPOIS: Record<string, QuickKind[]> = {
   step: ['step', 'decision', 'checklist', 'note'], decision: ['step', 'pill', 'note', 'decision'], shape: ['shape', 'diamond', 'pill', 'note'], note: ['note', 'card', 'step', 'checklist'],
   checklist: ['step', 'note', 'card', 'checklist'], card: ['card', 'group', 'note', 'checklist'], hub: ['card', 'group', 'hub', 'note'], group: ['group', 'card', 'table', 'note'], table: ['table', 'note', 'dev-banco', 'dev-dado'],
   app: ['app-documento', 'app-planilha', 'note', 'step'], widget: GRAFICOS, crm: GRAFICOS, pipe: ['pipe-fase', 'w-barras', 'w-rosca', 'note'], pipecard: ['note', 'checklist', 'card', 'app-documento'],
-  novelo: ['checklist', 'note', 'card', 'pipe-fase'], mutirao: ['checklist', 'note', 'card', 'pipe-fase'], build: ['note', 'app-planilha', 'canteiro', 'w-status'], canteiro: ['canteiro', 'w-habito', 'note', 'b-horta'], cena: ['w-status', 'w-metrica', 'note', 'cena'],
+  novelo: ['checklist', 'note', 'card', 'pipe-fase'], mutirao: ['checklist', 'note', 'card', 'pipe-fase'], build: ['note', 'app-planilha', 'canteiro', 'w-status'], casa: ['note', 'checklist', 'app-planilha', 'casa'], canteiro: ['canteiro', 'w-habito', 'note', 'b-horta'], cena: ['w-status', 'w-metrica', 'note', 'cena'],
 };
 const DEV: Record<string, QuickKind[]> = {
   passo: ['au-se', 'au-esperar', 'au-whatsapp', 'au-planilha'], n8n: ['au-n8n', 'w-status', 'note', 'step'], tela: ['dev-celular', 'dev-computador', 'note', 'decision'], notion: GRAFICOS, clickup: GRAFICOS, crm: GRAFICOS,

@@ -12,7 +12,7 @@ const LIVRES = new Set(['notion', 'clickup']);
 export function recursoDoCard(tipo?: string, sub?: unknown): Recurso | null {
   if (tipo === 'novelo' || tipo === 'mutirao') return 'novelos';
   if (tipo === 'pipe' || tipo === 'crm') return 'pipes';
-  if (tipo === 'build' || tipo === 'cena') return 'cena3d';
+  if (tipo === 'build' || tipo === 'cena' || tipo === 'casa') return 'cena3d';
   if (tipo !== 'dev') return null;
   const k = String(sub ?? '');
   if (k === 'crm') return 'pipes';

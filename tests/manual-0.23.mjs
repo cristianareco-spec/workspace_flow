@@ -50,6 +50,12 @@ t('id repetido, tipo ruim, posição ruim e tipo desconhecido saem', limpo.nodes
 t('sem poluição de protótipo', ({}).polui === undefined && !Object.prototype.hasOwnProperty.call(limpo.nodes.find((n) => n.id === 'g').data, '__proto__'));
 t('ligação órfã sai', limpo.edges.length === 1);
 
+// Imagens guardadas neste computador: ficam só enquanto o pacote vai embutir; em qualquer outra hora, saem.
+const local = { nodes: [{ id: 'k', type: 'casa', position: { x: 0, y: 0 }, data: { title: 'Casa', preview: 'trama://arquivos/foto.jpg' } }, { id: 'i', type: 'image', position: { x: 0, y: 0 }, data: { url: 'trama://arquivos/a.png', clip: 'trama://arquivos/v.mp4' } }, { id: 'w', type: 'image', position: { x: 0, y: 0 }, data: { url: 'blob:http://x/1', bg: 'file:///etc/passwd' } }] };
+const dado = (q, id) => q.nodes.find((n) => n.id === id).data;
+t('endereço deste computador não viaja', !('preview' in dado(higienizar(local), 'k')) && !('url' in dado(higienizar(local), 'i')) && !('url' in dado(higienizar(local), 'w')));
+t('quem vai embutir recebe as imagens, e só elas', dado(higienizar(local, undefined, true), 'k').preview === 'trama://arquivos/foto.jpg' && dado(higienizar(local, undefined, true), 'i').url === 'trama://arquivos/a.png' && dado(higienizar(local, undefined, true), 'w').url === 'blob:http://x/1' && !('clip' in dado(higienizar(local, undefined, true), 'i')) && !('bg' in dado(higienizar(local, undefined, true), 'w')));
+
 // Pacote e página
 const pacote = validarPacote({ formato: 'trama-espaco', versao: 2, exportadoEm: '2026-12-19T10:00:00Z', space: { id: 'esp', name: 'Treino <b>Vendas</b>', kind: 'Implantação' },
   board: { nodes: [

@@ -6,7 +6,7 @@ const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const chaves = Object.keys(QUICK);
 
 // nomes: curtos, únicos, com explicação para quem nunca usou
-ok(chaves.length === 110, `são 110 opções, vieram ${chaves.length}`);
+ok(chaves.length === 111, `são 111 opções, vieram ${chaves.length}`);
 const nomes = new Map();
 for (const k of chaves) {
   const q = QUICK[k];
@@ -29,11 +29,12 @@ const acha = (t) => buscarCriar(t); const primeiro = (t, k) => ok(acha(t)[0] ===
 // no meio da digitação a lista não pode sumir: a última palavra ainda está pela metade
 for (const [t, k] of [['frota (ag', 'dev-frota'], ['frota a', 'dev-frota'], ['frota ag', 'dev-frota'], ['grafico de l', 'w-linha'], ['grafico de li', 'w-linha'], ['lista de t', 'checklist'], ['banco d', 'dev-banco']]) primeiro(t, k);
 const tem = (t, ...ks) => { const l = acha(t); for (const k of ks) ok(l.includes(k), `"${t}" devia trazer ${k}, veio ${l.slice(0, 8)}`); };
-ok(acha('').length === 110 && acha('   ').length === 110, 'busca vazia mostra tudo');
+ok(acha('').length === 111 && acha('   ').length === 111, 'busca vazia mostra tudo');
 primeiro('zap', 'com-whatsapp'); tem('zap', 'au-whatsapp'); primeiro('nota', 'note'); primeiro('post it', 'note'); primeiro('checkl', 'checklist'); ok(acha('checkl').length === 1, 'checkl traz um só');
 tem('grafico', 'w-barras', 'w-linha', 'w-rosca'); ok(acha('gráfico').join() === acha('GRAFICO').join(), 'acento e maiúscula não mudam a busca');
 tem('cliente', 'crm-vivo', 'w-persona'); primeiro('pizza', 'w-rosca'); tem('excel', 'app-planilha', 'embed', 'au-planilha'); primeiro('frota', 'dev-frota'); primeiro('raio x', 'dev-raiox'); primeiro('raio-x', 'dev-raiox');
 primeiro('crm vivo', 'crm-vivo'); primeiro('terminal', 'dev-terminal'); primeiro('estufa', 'b-estufa'); tem('horta', 'b-horta', 'canteiro'); tem('claude', 'dev-terminal', 'au-claude'); primeiro('n8n', 'au-n8n'); tem('instagram', 'w-calendario');
+for (const q of ['casa', 'projeto de casa', 'planta baixa', 'construir uma casa', 'orçamento da obra', 'sobrado', 'engenharia', 'reforma']) primeiro(q, 'casa'); tem('planta', 'casa', 'canteiro');
 // frase inteira, do jeito que se fala
 primeiro('gráfico de linha', 'w-linha'); primeiro('criar uma nota', 'note'); primeiro('quero fazer um checklist', 'checklist'); primeiro('lista de tarefas', 'checklist'); primeiro('lista', 'checklist'); primeiro('lista do clickup', 'dev-clickup'); primeiro('clickup', 'dev-clickup'); primeiro('base do notion', 'dev-notion'); primeiro('agenda', 'w-mes'); primeiro('tarefa', 'step'); tem('orçamento', 'b-estufa', 'cena'); primeiro('vendas', 'crm-vivo'); primeiro('slack', 'com-slack'); tem('enviar', 'au-slack', 'au-gmail'); tem('banco de dados', 'dev-banco', 'table'); tem('mandar zap', 'au-whatsapp'); tem('mandar e-mail', 'au-gmail');
 tem('dinheiro', 'w-metrica', 'crm-vivo'); tem('faturamento', 'w-metrica', 'w-barras'); tem('reunião', 'w-agenda'); tem('bug', 'dev-qa'); tem('site', 'dev-ambientes', 'app-navegador'); tem('ideia', 'note'); tem('vendas', 'crm-vivo', 'w-funil'); ok(acha('de').length > 0 && acha('nova').length > 0, 'só palavra de ligação ainda mostra alguma coisa');
@@ -47,7 +48,7 @@ const c = (o) => combina(o);
 ok(c({ tipo: 'step' })[0] === 'step' && c({ tipo: 'step' }).includes('decision'), 'depois da etapa vem outra etapa');
 ok(c({ tipo: 'dev', sub: 'passo', passo: 'agente' }).includes('au-claude'), 'o agente da automação pede um modelo');
 ok(c({ tipo: 'dev', sub: 'notion' }).includes('w-rosca') && c({ tipo: 'pipe' }).includes('w-barras'), 'de uma base sai um gráfico');
-for (const o of ['step', 'decision', 'shape', 'note', 'checklist', 'card', 'hub', 'group', 'table', 'app', 'widget', 'embed', 'novelo', 'mutirao', 'crm', 'pipe', 'pipecard', 'build', 'cena', 'canteiro', 'milestone', 'image', 'doc', 'coisa'].map((tipo) => ({ tipo })).concat(['passo', 'n8n', 'terminal', 'codigo', 'arquivos', 'tela', 'notion', 'banco', 'agente', 'frota', 'github'].map((sub) => ({ tipo: 'dev', sub })))) {
+for (const o of ['step', 'decision', 'shape', 'note', 'checklist', 'card', 'hub', 'group', 'table', 'app', 'widget', 'embed', 'novelo', 'mutirao', 'crm', 'pipe', 'pipecard', 'build', 'casa', 'cena', 'canteiro', 'milestone', 'image', 'doc', 'coisa'].map((tipo) => ({ tipo })).concat(['passo', 'n8n', 'terminal', 'codigo', 'arquivos', 'tela', 'notion', 'banco', 'agente', 'frota', 'github'].map((sub) => ({ tipo: 'dev', sub })))) {
   const l = c(o); ok(l.length === 4 && l.every((k) => QUICK[k]) && new Set(l).size === 4, `combina ${JSON.stringify(o)}: ${l}`);
 }
 

@@ -212,6 +212,7 @@
 
 /* Imagem redimensionável */
 .image.sized { display: flex; flex-direction: column; }
+.image .hd { pointer-events: none; } /* o quadradinho é só o desenho: por baixo está a alça que estica */
 .image.sized > div { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .image.sized .thumb { flex: 1; height: auto; }
 
@@ -911,6 +912,9 @@ textarea.sp-input { height: auto; }
 .hs-map g:hover rect { fill-opacity: 0.45; }
 .hs-map g, .hs-map g:focus { outline: none; }
 .v3-stage .v3-panel { z-index: 5; }
+/* Leva a planta para o projeto de casa. Fica na cena, e não na barra, que já é cheia: assim aparece em qualquer largura. */
+.v3-fazer { position: absolute; left: 0; right: 0; bottom: 16px; width: max-content; margin-inline: auto; z-index: 6; box-shadow: 0 10px 30px rgb(40 30 90 / 0.16); }
+.v3-fazer.real { bottom: 64px; }
 .hs-map g:focus-visible rect { stroke-width: 0.12; }
 .hs-map text { fill: currentColor; opacity: 0.8; font-family: var(--font); pointer-events: none; }
 .hs-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

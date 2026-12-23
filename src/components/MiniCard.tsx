@@ -184,12 +184,12 @@ const RETRATO: Record<QuickKind, () => ReactElement> = {
   'w-persona': () => <>{folha(18, 6, 84, 64)}<rect x="18.5" y="6.5" width="30" height="63" rx="6" fill={c('roxo', 'bg')} />{rosto(33.5, 26, 10.4, 'roxo')}{lin(24.5, 42, 18, 0.85, 3.2, c('roxo', 'fg'))}{lin(27, 48.6, 13, 0.45, 2.6, c('roxo', 'fg'))}{([[13, 'verde'], [32, 'rosa'], [51, 'azul']] as const).map(([y, cor], i) => <g key={cor} className="mc-surge" style={vez(i)}>{lin(55, y, 17, 0.95, 2.8, c(cor))}{lin(55, y + 5.6, [40, 36, 38][i], 0.3, 2.6)}{lin(55, y + 10, [31, 25, 33][i], 0.3, 2.6)}</g>)}</>,
   'w-calendario': () => <>{folha(8, 9, 104, 58)}{['S', 'T', 'Q', 'Q', 'S'].map((d, i) => { const x = 13 + i * 19.4; return <g key={i}>{txt(d, x + 8.2, 19.6, 6.4, { meio: true, mono: true, cor: T3, peso: 600 })}<rect x={x} y="24" width="16.4" height="37" rx="3" fill="var(--surface-2)" /></g>; })}{([[0, 27, 'rosa'], [1, 38, 'azul'], [2, 27, 'amarelo'], [2, 42, 'rosa'], [3, 33, 'verde'], [4, 27, 'azul'], [4, 42, 'laranja']] as const).map(([k, y, cor], i) => <g key={i} className="mc-surge" style={vez(i)}><rect x={14.8 + k * 19.4} y={y} width="12.8" height="12" rx="2.6" fill={c(cor)} />{lin(17 + k * 19.4, y + 7.4, 8.4, 0.9, 2, '#fff')}</g>)}</>,
 
-  'b-estufa': () => foto('estufa'), 'b-cobertura': () => foto('cobertura'), 'b-pergolado': () => foto('pergolado'), 'b-tenda': () => foto('tenda'), 'b-galpao': () => foto('galpao'), 'b-solar': () => foto('solar'), cena: () => foto('cena'),
+  casa: () => foto('casa'), 'b-estufa': () => foto('estufa'), 'b-cobertura': () => foto('cobertura'), 'b-pergolado': () => foto('pergolado'), 'b-tenda': () => foto('tenda'), 'b-galpao': () => foto('galpao'), 'b-solar': () => foto('solar'), cena: () => foto('cena'),
   canteiro: () => <Canteiro />,
   'b-horta': () => foto('horta'), 'b-oficina': () => foto('oficina'), 'b-celeiro': () => foto('celeiro'), 'b-atelie': () => foto('atelie'), 'b-conteiner': () => foto('conteiner'), 'b-cisterna': () => foto('cisterna'),
   'b-galinheiro': () => foto('galinheiro'), 'b-composteira': () => foto('composteira'), 'b-lenheiro': () => foto('lenheiro'), 'b-adega': () => foto('adega'), 'b-deposito': () => foto('deposito'), 'b-cabana': () => foto('cabana'),
 };
-const E_FOTO = /^(b-|cena$)/;
+const E_FOTO = /^(b-|cena$|casa$)/;
 
 /** O retrato, no tamanho que o lugar der (proporção 120 por 76). Quem usa põe `fi-toca` em volta e `viva` quando o item está apontado. */
 export function MiniCard({ k }: { k: QuickKind }) {

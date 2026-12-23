@@ -234,7 +234,7 @@ Mexer na interface com a mão, vendo o código mudar ao lado, e salvar sem a IA 
 - [ ] Parte 3, peças e IA: cartões, botões e modelos prontos, combinações de cor e sombra, opções da IA ao vivo na tela, os estados (carregando, vazio, erro, pronto) e "Achar erros" (texto em cima de texto, texto cortado, pouco contraste, espaço desigual).
 - [ ] Parte 4, o sistema inteiro: juntar "Mapear sistema" (0.32) e "Tela por tela" dos Ambientes (0.19) no Workspace da Frota, com cada tela ligada ao arquivo que a faz.
 
-## 0.41 — Frota (sai na 0.41.1)
+## 0.41 — Frota (sai na 0.41.2)
 
 Feito:
 - Agentes em paralelo (Claude Code, Codex, Cursor, Antigravity e GitHub Copilot), cada um numa cópia do projeto, com quadro ao vivo, permissão por comando e junção só com a aprovação da pessoa.
@@ -277,7 +277,41 @@ Próximas fases da Frota:
 - [ ] Fase 4, o nosso a mais: aprovar vendo a tela antes e depois.
 - [ ] Depois: acompanhar pelo celular e rodar na nuvem.
 
-## 0.41 — Planos com o guarda, pelúcia nova e mutirão (sai na 0.41.1)
+## 0.41 — Projeto de casa peça por peça (sai na 0.41.2)
+
+Feito:
+- Desenho livre da casa: esticar paredes e cantos, cômodos com medida digitada; portas, janelas, escadas, pilares e móveis arrastados do catálogo com preço; telhado marcado em dois cantos.
+- Cômodo como peça: dez prontos no catálogo, com o preço real nesta casa; levar, girar, copiar, medir e apagar o cômodo inteiro.
+- Regras de projeto nas portas e na escada: por onde se entra em cada cômodo, para que lado a porta abre, espaço para começar e chegar, caminho livre entre as portas, janela onde a pessoa fica, porta livre de móveis. O que foge disso aparece em "Falta conferir".
+- Custo ao vivo por peça, por etapa e por cômodo, com material e mão de obra; preços trocáveis na tela ou por planilha; comparação com CUB e SINAPI.
+- Telhado, pilares e vigas acompanham as paredes. A viga cresce com o vão, e a sala aberta e a entrada da garagem ficam sem pilar no meio até 6 m (teto a 2,70 m ou mais).
+- Tela de toque: botões e campos do tamanho do dedo, no celular (de pé e deitado) e no tablet; dois dedos dão zoom, e puxar perto da parede já estica.
+- Teclado e leitor de tela: o foco segue a peça escolhida e cada mudança de valor é dita uma vez.
+- Puxar as peças direto no 3D, pelas alças; a janela também sobe e desce. Lado a lado, o 3D cresce enquanto a parede é esticada na planta.
+- Recado na hora quando uma mudança tira um cômodo da conta, com o nome dele e como voltar. Com mais de um pavimento, cada aviso diz de qual é.
+- 3D igual à conta: telha, cumeeira, empena, mureta, piso e vão da escada têm a mesma medida nos dois. O telhado fecha em casa em L, T, U e H, e nas de parede inclinada um aviso diz quanto ele passa. A casa inteira cabe na tela em qualquer aparelho.
+- Criar o projeto pelo celular: dedo parado no fundo do quadro abre o menu. A imagem exportada do quadro leva a planta ou a foto do 3D, como está no card.
+- Nada se perde: a última mudança é guardada ao fechar, e o app avisa quando o navegador não consegue gravar.
+- 3D da casa em camadas, lado a lado com a planta. Card no quadro, 2 modelos na galeria, planta do quadro vira projeto, IA cria e muda a casa.
+
+Falta testar em uso real:
+- No app instalado (Windows).
+- Conferir os preços com uma cotação da sua região.
+
+Depois:
+- [ ] Tela de celular: fora do escopo por agora. O que já existe continua valendo, sem trabalho novo; acabamento e teste no aparelho ficam para outro momento.
+- [ ] Foto da planta no fundo, com escala, para desenhar por cima.
+- [ ] Escolher várias peças de uma vez para mover ou apagar.
+- [ ] Terreno com desnível e corte de terra no custo.
+- [ ] Exportar para outros programas de projeto (DXF e IFC).
+- [ ] Telhado que acompanha parede inclinada.
+- [ ] Andar por dentro da casa, na altura dos olhos.
+- [ ] IA mexendo numa parede ou porta de cada vez, sem reenviar os cômodos.
+- [ ] Mais de um cenário da mesma casa, lado a lado, para comparar custo.
+- [ ] Preços por fornecedor e por cidade.
+- [ ] Avisar quando o mesmo espaço está aberto em duas abas: a última a gravar vence. Vale para o app todo.
+
+## 0.41 — Planos com o guarda, pelúcia nova e mutirão (sai na 0.41.2)
 
 Feito:
 - Kit de planos aplicado nos lugares do mapa, com a cobrança desligada (`docs/PLANOS.md`).
@@ -320,7 +354,7 @@ Falta (decisões do dono):
 - Login e Rede da empresa: com ou sem trava.
 - Servidor da empresa (sincronização da equipe).
 
-## 0.40.1 — Arrumação do beta (sai na 0.41.1)
+## 0.40.1 — Arrumação do beta (sai na 0.41.2)
 
 Feito:
 - Barra do quadro sem nada sobreposto; comentários abaixo dos botões da janela.

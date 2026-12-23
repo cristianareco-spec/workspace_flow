@@ -6,7 +6,7 @@ name: Testes no Windows
 on:
   push:
     branches: ['claude/**']
-    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
+    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/casa-*', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
   workflow_dispatch:
 
 permissions:
@@ -43,4 +43,44 @@ jobs:
         with:
           name: fotos-windows
           path: fotos-windows
+          if-no-files-found: ignore
+
+  # O projeto de casa no app de verdade: desenha, abre o 3D, guarda a foto no computador, exporta o espaço, fecha e abre de novo.
+  # No Windows mudam o lugar dos arquivos guardados e o desenho 3D sem placa de vídeo.
+  casa:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # As contas da casa: medidas, cômodos, custo e o 3D contra o orçamento. Sem navegador.
+      - run: node --experimental-strip-types --no-warnings tests/casa-dados-0.41.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/casa-custo-dados-0.41.mjs
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/casa-3d-dados-0.41.mjs
+      - if: ${{ !cancelled() }}
+        run: npx vite build
+      # Só para dirigir o app: não entra no projeto nem baixa navegador.
+      - if: ${{ !cancelled() }}
+        run: npm install --no-save --ignore-scripts playwright@1.63.0
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        shell: powershell
+        continue-on-error: true
+      - if: ${{ !cancelled() }}
+        run: mkdir fotos-casa
+      - if: ${{ !cancelled() }}
+        run: node tests/casa-app-0.41.mjs fotos-casa
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos-casa-windows
+          path: fotos-casa
+          retention-days: 7
           if-no-files-found: ignore

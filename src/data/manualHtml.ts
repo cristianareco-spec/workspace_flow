@@ -75,22 +75,27 @@ export function mdHtml(texto: unknown): string {
 /* ---------- O que viaja no arquivo ---------- */
 const TIPO_OK = /^[a-z][a-z0-9-]{0,30}$/;
 const urlOk = (u: unknown) => { const t = s(u); return /^https?:\/\//i.test(t) || /^data:image\/(png|jpe?g|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/i.test(t) || t.startsWith(ARQ); };
-const CAMPOS_URL = ['url', 'thumb', 'photo', 'foto', 'bg', 'image', 'imagem', 'logo', 'clip'];
+/** Campos que guardam imagem: viajam embutidos no arquivo. */
+export const CAMPOS_IMG = ['url', 'thumb', 'photo', 'foto', 'bg', 'image', 'imagem', 'logo', 'preview'];
+const CAMPOS_URL = [...CAMPOS_IMG, 'clip'];
+/** Endereço que só vale neste computador (no app) ou nesta aba (no navegador). */
+const daqui = (u: string) => /^(trama:\/\/arquivos\/|blob:)/i.test(u);
 
-function limparDados(v: unknown, fundo = 0): unknown {
+function limparDados(v: unknown, fundo = 0, embutir = false): unknown {
   if (fundo > 12) return undefined;
-  if (Array.isArray(v)) return v.slice(0, 5000).map((x) => limparDados(x, fundo + 1)).filter((x) => x !== undefined);
+  if (Array.isArray(v)) return v.slice(0, 5000).map((x) => limparDados(x, fundo + 1, embutir)).filter((x) => x !== undefined);
   if (v && typeof v === 'object') {
     const o: Rec = {};
     for (const [k, x] of Object.entries(v as Rec)) {
       if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
-      if (CAMPOS_URL.includes(k) && typeof x === 'string') { if (urlOk(x)) o[k] = x; continue; }
-      const y = limparDados(x, fundo + 1);
+      if (CAMPOS_URL.includes(k) && typeof x === 'string') { if (urlOk(x) || (embutir && CAMPOS_IMG.includes(k) && daqui(x))) o[k] = x; continue; }
+      const y = limparDados(x, fundo + 1, embutir);
       if (y !== undefined) o[k] = y;
     }
     return o;
   }
-  if (typeof v === 'string') return v.length > 400_000 ? v.slice(0, 400_000) : v;
+  // Imagem embutida cortada no meio não serve: ou vem inteira, ou não vem.
+  if (typeof v === 'string') return v.length <= 400_000 ? v : /^data:/i.test(v) ? undefined : v.slice(0, 400_000);
   if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
   if (typeof v === 'boolean' || v === null) return v;
   return undefined;
@@ -100,9 +105,10 @@ function limparDados(v: unknown, fundo = 0): unknown {
  * Deixa um quadro pronto para sair do computador ou para entrar nele.
  * Tira o que é desta máquina (pasta do projeto, comando que roda sozinho, sessão de terminal) e o que
  * não é dado (funções, endereços que não sejam http(s) ou imagem embutida). `tipos`, quando vem,
- * descarta elementos que este trama não conhece.
+ * descarta elementos que este trama não conhece. `embutir`: quem chama vai trocar logo as imagens guardadas
+ * aqui por cópias dentro do arquivo, então os endereços delas ficam.
  */
-export function higienizar(q: unknown, tipos?: Set<string>): Quadro {
+export function higienizar(q: unknown, tipos?: Set<string>, embutir = false): Quadro {
   const bruto = (q ?? {}) as { nodes?: unknown; edges?: unknown };
   const nodes: No[] = [];
   const ids = new Set<string>();
@@ -113,7 +119,7 @@ export function higienizar(q: unknown, tipos?: Set<string>): Quadro {
     if (!id || id.length > 80 || ids.has(id) || !TIPO_OK.test(type) || (tipos && !tipos.has(type))) continue;
     const x = Number(p?.x), y = Number(p?.y);
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-    const data = (limparDados(n.data) ?? {}) as Rec;
+    const data = (limparDados(n.data, 0, embutir) ?? {}) as Rec;
     if (type === 'dev' || type === 'embed') {
       for (const k of ['root', 'auto', 'usar', 'sessao', 'session', 'pid', 'watching', 'cwd', 'env']) delete data[k];
       if (type === 'dev' && data.kind === 'terminal' && data.preset === 'rodar') data.preset = 'shell';
