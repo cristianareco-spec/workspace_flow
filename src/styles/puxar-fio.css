@@ -1,0 +1,123 @@
+/* Puxar o fio (0.43): o fio de lã por cima das ligações, a laçada, o novelo, a ficha e a história. Ver screens/canvas/fio/. */
+.canvas-root { --la: var(--brand); --la-b: color-mix(in srgb, var(--brand) 62%, #1a1014); --la-t: color-mix(in srgb, var(--brand) 66%, #1a1014); }
+
+/* ---------- o quadro com o fio na mão ---------- */
+/* Quem está fora do caminho continua no lugar, bem fraco: dá para saber onde você está. */
+.puxando .react-flow__node { opacity: .15; cursor: pointer; transition: opacity .32s var(--ease); }
+.puxando .react-flow__node-phase { opacity: .4; }
+.puxando .react-flow__node * { pointer-events: none !important; }
+.puxando .react-flow__edge { opacity: .16; transition: opacity .32s var(--ease); }
+.puxando .react-flow__edge:has(.pf-la) { opacity: 1; }
+.puxando .edge-label { opacity: .1; pointer-events: none !important; transition: opacity .32s var(--ease); }
+.puxando .react-flow__edge:has(.pf-la) :is(.edge-path, .edge-flow) { opacity: .25; }
+.puxando .react-flow__edge:has(.pf-la) .edge-head { stroke: var(--la-b) !important; } .puxando .react-flow__edge:has(.pf-la) :is(polygon, circle).edge-head { fill: var(--la) !important; }
+/* Escrevendo, a pessoa escolhe o próximo elemento: os outros ficam à vista. */
+.escrevendo .react-flow__node { opacity: .5; }
+/* Barras de criar e de editar esperam: aqui o quadro é para olhar. */
+.puxando :is(.cv-tools, .structure-panel, .struct-btn, .react-flow__handle, .bv-lista) { visibility: hidden; }
+.contando :is(.cv-header, .react-flow__minimap, .mm-tag, .cv-zoom, .ro-banner) { visibility: hidden; }
+.contando .react-flow__panel { visibility: hidden; }
+
+/* ---------- a lã ---------- */
+.pf-la path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pf-la .b { stroke: var(--la-b); stroke-width: calc(5.6px * var(--e, 1)); }
+.pf-la .m { stroke: var(--la); stroke-width: calc(4.1px * var(--e, 1)); }
+.pf-la .t { stroke: var(--la-t); stroke-width: calc(4.1px * var(--e, 1)); stroke-linecap: butt; }
+/* O que já foi contado fica no quadro, sem chamar atenção. */
+.pf-la.passado { opacity: .45; }
+.pf-laco { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; z-index: 100000; }
+.pf-laco .pf-la :is(.b, .m) { stroke-dasharray: 1 1.01; stroke-dashoffset: 1; animation: pf-laca .62s var(--tr-ease-in-out) var(--depois) forwards; }
+.pf-laco .pf-la .t { stroke-dasharray: 1.1 3.3; opacity: 0; animation: pf-torce .2s linear calc(var(--depois) + .56s) forwards; }
+@keyframes pf-laca { from { stroke-dashoffset: 1; opacity: 0; } 4% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes pf-torce { to { opacity: 1; } }
+
+/* ---------- o novelo ---------- */
+.pf-novelo { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 100001; }
+.pf-novelo > * { position: absolute; transform-origin: 50% 100%; scale: var(--e, 1); transition: opacity .12s, transform .3s var(--tr-ease-spring); }
+.pf-pelucia { left: -27px; top: -47px; } .pf-pelucia .nv-av { display: block; }
+.pf-pelucia::before { content: ''; position: absolute; left: 22%; right: 22%; bottom: 8%; height: 8px; border-radius: 50%; background: rgb(0 0 0 / .24); filter: blur(4px); }
+.pf-novelo > .pf-bola { left: -15px; top: -15px; transform-origin: 50% 50%; transform: scale(.3); opacity: 0; }
+.pf-novelo[data-rola] > .pf-bola { transform: none; opacity: 1; }
+.pf-novelo[data-rola] > .pf-pelucia { transform: scale(.45); opacity: 0; transition: opacity .1s, transform .12s; }
+.pf-bola { position: relative; flex: none; display: inline-block; border-radius: 50%; background: radial-gradient(circle at 34% 26%, color-mix(in srgb, var(--la) 58%, #fff), var(--la) 46%, color-mix(in srgb, var(--la) 72%, #1a1014)); box-shadow: 0 3px 8px -2px rgb(0 0 0 / .42); }
+.pf-bola .pf-voltas { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; transform: rotate(var(--giro, 0deg)); }
+.pf-voltas path { fill: none; stroke: color-mix(in srgb, var(--la) 56%, #1a1014); stroke-width: 1.6; stroke-linecap: round; }
+.pf-voltas path + path { stroke: color-mix(in srgb, var(--la) 52%, #fff); stroke-width: 1.4; opacity: .85; }
+
+/* ---------- a ficha ---------- */
+.pf-ficha { right: 12px; top: 60px; width: 344px; max-height: calc(100% - 72px); display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: var(--r-panel); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; animation: pf-entra .28s var(--tr-ease-out); }
+@keyframes pf-entra { from { opacity: 0; transform: translateX(14px); } }
+.pf-ficha > * { flex: none; }
+.pf-ficha > .tit > .tit-m, .pf-conta .tit-m { background: none; }
+.pf-ficha > .tit h2 { font: 800 18px/23px var(--display); text-wrap: balance; }
+.pf-lados { display: grid; grid-template-columns: 1.15fr .85fr 1.1fr; } .pf-lados button { justify-content: center; gap: 6px; padding: 0 4px; white-space: nowrap; }
+.pf-lados b { font: 600 11px/1 var(--font); font-variant-numeric: tabular-nums; color: var(--text-3); } .pf-lados .on b { color: var(--accent); }
+.pf-diz { margin: 0; font: 500 15px/22px var(--font); color: var(--text); text-wrap: pretty; }
+.pf-dica { margin: 0; font: 400 12.5px/18px var(--font); color: var(--text-3); text-wrap: pretty; }
+.pf-ficha section { display: flex; flex-direction: column; gap: 6px; }
+.pf-nomes { display: flex; flex-direction: column; gap: 1px; margin: 0 -8px; }
+.pf-nomes button { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 32px; padding: 6px 8px; border: 0; border-radius: 9px; background: none; text-align: left; cursor: pointer; }
+.pf-nomes button:hover { background: var(--hover); }
+.pf-nomes span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13.5px/20px var(--font); }
+.pf-nomes small { flex: none; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/18px var(--font); color: var(--text-3); }
+.pf-ficha footer { display: flex; flex-wrap: wrap; gap: 8px; } .pf-ficha footer .btn { min-height: 34px; }
+.pf-volta { align-self: flex-start; max-width: 100%; overflow: hidden; }
+.pf-guardadas { padding-top: 12px; border-top: 1px solid var(--border); }
+.pf-ficha:focus, .pf-conta:focus { outline: none; } .pf-manda .btn[aria-disabled="true"] { opacity: .45; cursor: default; }
+.pf-ficha :is(button, input, textarea):focus-visible, .pf-conta button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* A fila: um fio de lã de cima a baixo, com um nó em cada elemento. */
+.pf-fila { --no: 15px; list-style: none; margin: 0; padding: 0; }
+.pf-fila li { position: relative; padding: 5px 0 5px 30px; }
+.pf-fila li::before { content: ''; position: absolute; left: 5px; top: 0; bottom: 0; width: 5px; background: repeating-linear-gradient(160deg, var(--la-t) 0 1.2px, var(--la) 1.2px 4.4px); }
+.pf-fila li:first-child::before { top: 20px; border-radius: 4px 4px 0 0; } .pf-fila li:last-child::before { bottom: auto; height: 20px; border-radius: 0 0 4px 4px; } .pf-fila li:only-child::before { display: none; }
+.pf-fila li::after { content: ''; position: absolute; left: 0; bottom: 14px; width: var(--no); height: var(--no); border-radius: 50%; background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--la) 60%, #fff), var(--la) 52%, var(--la-b)); box-shadow: 0 0 0 3px var(--surface); }
+.pf-fila li:last-child:not(:first-child)::before { height: auto; bottom: 22px; }
+.pf-fila li > small { display: block; font: 400 12px/16px var(--font); color: var(--text-3); padding: 2px 8px; margin-left: -8px; }
+.pf-fila li > button:first-of-type { width: calc(100% + 8px); margin-left: -8px; padding: 6px 8px; min-height: 32px; border: 0; border-radius: 9px; background: none; text-align: left; font: 500 14px/20px var(--font); cursor: pointer; overflow-wrap: anywhere; } .pf-fila li > button:first-of-type:hover { background: var(--hover); }
+.pf-fila:not(.pf-passos) li { animation: pf-surge .3s var(--tr-ease-out) backwards; } @keyframes pf-surge { from { opacity: 0; transform: translateY(-6px); } }
+
+/* ---------- escrever a história ---------- */
+.pf-escreve .pf-nome { height: 38px; font: 600 15px/20px var(--font); }
+.pf-passos li::after { top: 14px; bottom: auto; }
+.pf-passos li:last-child:not(:first-child)::before { bottom: auto; height: 20px; }
+/* O que ainda não foi contado é fio solto: só o contorno. */
+.pf-passos li:not(.aqui)::after { background: var(--surface); box-shadow: inset 0 0 0 3px var(--la), 0 0 0 3px var(--surface); }
+.pf-passos li:is(.sumiu, .oculto) { opacity: .6; } .pf-passos li.oculto small { display: block; font: 400 12px/16px var(--font); color: var(--text-3); } .pf-passos li.oculto > button { cursor: default; } .pf-passos li.sumiu > button:first-of-type { padding-right: 40px; text-decoration: line-through; cursor: default; }
+.pf-passos .pf-tira { position: absolute; right: 0; top: 5px; }
+.pf-campo { display: flex; flex-direction: column; gap: 6px; padding: 1px 0 4px; }
+.pf-campo input { height: 34px; font-weight: 600; } .pf-campo textarea { min-height: 84px; font: 400 13.5px/19px var(--font); field-sizing: content; max-height: 220px; resize: none; }
+.pf-mexe { display: flex; gap: 2px; justify-content: flex-end; }
+.pf-certeza { color: var(--crit); }
+.pf-abas { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; padding: 2px; }
+.pf-abas button { flex: none; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 30px; padding: 0 11px; border: 1px solid var(--border); border-radius: 99px; background: none; font: 500 12.5px/1 var(--font); color: var(--text-2); cursor: pointer; }
+.pf-abas .on { background: var(--solid-bg); color: var(--solid-fg); border-color: transparent; }
+
+/* ---------- contar a história ---------- */
+.pf-conta { left: 50%; bottom: 20px; width: min(720px, calc(100% - 40px)); transform: translateX(-50%); padding: 26px 24px 14px; border-radius: 22px; box-shadow: var(--e3); z-index: 60; }
+.pf-linha { position: relative; height: 14px; margin: 0 10px 18px; }
+.pf-linha::before, .pf-la-h { content: ''; position: absolute; top: 5px; height: 5px; border-radius: 3px; }
+.pf-linha::before { left: 0; right: 0; top: 6px; height: 3px; background: var(--border-strong); }
+.pf-la-h { left: 0; width: calc(var(--ate) * 100%); background: repeating-linear-gradient(110deg, var(--la-t) 0 1.2px, var(--la) 1.2px 4.4px); transition: width .7s var(--tr-ease-in-out); }
+.pf-linha button { position: absolute; top: -5px; width: 24px; height: 24px; margin-left: -12px; padding: 0; border: 0; background: none; cursor: pointer; }
+.pf-linha button::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--border-strong); transition: background .3s, box-shadow .3s; }
+.pf-linha button:is(.foi, .aqui)::before { inset: 6px; background: var(--la); box-shadow: inset 0 0 0 2px var(--la-b); } .pf-linha button:hover::before { box-shadow: inset 0 0 0 2px var(--la); }
+.pf-anda { position: absolute; top: -7px; margin-left: -12px; z-index: 1; pointer-events: none; transition: left .7s var(--tr-ease-in-out); }
+.pf-fala { min-height: 92px; } .pf-fala > div { animation: pf-diz .36s var(--tr-ease-out); } @keyframes pf-diz { from { opacity: 0; transform: translateY(7px); } }
+.pf-fala .tit { --m: 34px; align-items: flex-start; } .pf-fala .tit-m { border-radius: 50%; background: var(--solid-bg) !important; color: var(--solid-fg); } .pf-num { font: 800 16px/1 var(--display); }
+.pf-fala .tit h2 { font: 800 24px/34px var(--display); letter-spacing: -.01em; text-wrap: balance; }
+.pf-fala p { margin: 4px 0 0 46px; font: 400 16px/25px var(--font); color: var(--text-2); text-wrap: pretty; white-space: pre-wrap; }
+.pf-manda { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.pf-manda > span { font: 500 13px/20px var(--font); color: var(--text-3); font-variant-numeric: tabular-nums; margin-left: 4px; white-space: nowrap; } .pf-manda > .pf-nomeh { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pf-toca { position: relative; border-radius: 50%; background: var(--accent); border-color: transparent; color: var(--accent-fg); } .pf-toca:hover { background: var(--accent-hover); }
+/* Tocando sozinha: o anel mostra quanto falta para o próximo passo. */
+@property --pf-volta { syntax: '<number>'; inherits: false; initial-value: 0; }
+.pf-anel { position: absolute; inset: -5px; border-radius: 50%; background: conic-gradient(var(--accent) calc(var(--pf-volta) * 1turn), var(--border) 0); mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); animation: pf-anel var(--dura) linear forwards; } @keyframes pf-anel { to { --pf-volta: 1; } }
+
+@media (max-width: 1180px) { .pf-ficha { width: 308px; } .pf-lados button { font-size: 12.5px; gap: 5px; } }
+@media (max-height: 720px) { .pf-fala { min-height: 78px; } .pf-fala .tit h2 { font-size: 21px; line-height: 30px; } .pf-fala p { font-size: 15px; line-height: 22px; } .pf-conta { padding: 22px 20px 12px; bottom: 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .pf-ficha, .pf-fala > div, .pf-fila:not(.pf-passos) li { animation: none; }
+  .pf-laco .pf-la :is(.b, .m) { animation: none; stroke-dashoffset: 0; } .pf-laco .pf-la .t { animation: none; opacity: 1; }
+  .pf-la-h, .pf-anda, .pf-novelo > *, .puxando :is(.react-flow__node, .react-flow__edge, .edge-label) { transition: none; }
+}

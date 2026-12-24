@@ -14,10 +14,10 @@ function Tip({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /** Barra flutuante sobre o elemento selecionado: editar, abrir, duplicar e excluir (o estilo fica no painel de propriedades). */
-export function SelectionBar({ nodes, onDuplicate, onDelete, onOpen, onOpenStep, onEdit, onLive }: {
+export function SelectionBar({ nodes, onDuplicate, onDelete, onOpen, onOpenStep, onEdit, onLive, onFio }: {
   nodes: TramaNode[];
   onPatch: (patch: Record<string, unknown>) => void;
-  onDuplicate: () => void; onDelete: () => void; onOpen: () => void; onOpenStep: () => void; onEdit: () => void; onLive: () => void;
+  onDuplicate: () => void; onDelete: () => void; onOpen: () => void; onOpenStep: () => void; onEdit: () => void; onLive: () => void; /** Só quando o elemento tem alguma ligação. */ onFio?: () => void;
 }) {
   const one = nodes.length === 1 ? nodes[0] : null;
   const type = one?.type;
@@ -40,6 +40,7 @@ export function SelectionBar({ nodes, onDuplicate, onDelete, onOpen, onOpenStep,
       {one && canGoLive(one) && <Tip label="Transformar o print no sistema real, com explicações"><button className="btn g" onClick={onLive}><Icon name="monitor" />Tela ao vivo</button></Tip>}
       {one && ['doc', 'image', 'media'].includes(type!) && <Tip label="Abrir conteúdo"><button className="btn g" onClick={onOpen}><Icon name="open" />Abrir</button></Tip>}
       {nodes.some((n) => n.type === 'room' || n.type === 'opening' || n.type === 'pin') && <Tip label="Ver a planta em 3D (girar, paredes, cores e dispositivos)"><button className="btn g" onClick={() => window.dispatchEvent(new CustomEvent('trama:view3d'))}><Icon name="frame" />Vista 3D</button></Tip>}
+      {onFio && <Tip label="Ver de onde vem e aonde leva (⇧ F)"><button className="btn g" onClick={onFio}><Icon name="laser" />Puxar o fio</button></Tip>}
       {btn(nodes.length > 1 ? `Duplicar ${nodes.length} itens (${atalho('D')})` : `Duplicar (${atalho('D')})`, 'copy', onDuplicate)}
       {btn(nodes.length > 1 ? `Excluir ${nodes.length} itens` : 'Excluir (Delete)', 'trash', onDelete, false, true)}
       {one && <Editado ed={(one.data as { ed?: { por: string; em: number } }).ed} />}

@@ -8,6 +8,7 @@ import { corpoHtml, paginaHtml } from '../../data/manualHtml';
 import { importarEspaco, montarPacote } from '../../components/TrocaEspaco';
 import { mapaPng, type Unselect } from './extras';
 import { montarQuadroHtml } from './quadroExport';
+import type { Historia } from '../../data/puxarFio';
 import { acompanhar, tamanho } from '../../components/Transferencias';
 import { KIND, type ChecklistData, type PhaseData, type Space, type StepData, type TramaEdge, type TramaNode } from '../../data/types';
 import { orderedPhases } from './views';
@@ -59,7 +60,7 @@ export function SearchPalette({ nodes, onPick, onClose }: { nodes: TramaNode[]; 
 }
 
 /* ---------- Compartilhar ---------- */
-export function ShareDialog({ space, nodes, vivos, unselect, edges, raiz, onClose, say }: { space: Space; nodes: TramaNode[]; /** com as medidas da tela, para a página do espaço */ vivos?: TramaNode[]; unselect?: Unselect; edges: TramaEdge[]; /** o quadro na tela é o principal (não uma subtela) */ raiz: boolean; onClose: () => void; say: (t: string) => void }) {
+export function ShareDialog({ space, nodes, vivos, unselect, edges, historias, raiz, onClose, say }: { historias?: Historia[]; space: Space; nodes: TramaNode[]; /** com as medidas da tela, para a página do espaço */ vivos?: TramaNode[]; unselect?: Unselect; edges: TramaEdge[]; /** o quadro na tela é o principal (não uma subtela) */ raiz: boolean; onClose: () => void; say: (t: string) => void }) {
   const [manual, setManual] = useState(false);
   const [senha, setSenha] = useState('');
   const [comMapa, setComMapa] = useState(true);
@@ -77,7 +78,7 @@ export function ShareDialog({ space, nodes, vivos, unselect, edges, raiz, onClos
     const tr = acompanhar(arq, 'saida', 3, 'passos');
     try {
       setFazendo('Copiando o quadro…'); tr.passo(0, 'Copiando o quadro e as telas');
-      const html = await montarQuadroHtml(vivos ?? nodes, edges, space.name, { senha: senhaP || undefined, unselect, passo: (t) => setFazendo(t + '…') });
+      const html = await montarQuadroHtml(vivos ?? nodes, edges, space.name, { senha: senhaP || undefined, historias, unselect, passo: (t) => setFazendo(t + '…') });
       tr.passo(1, 'Montando a página'); tr.passo(2, 'Salvando o arquivo');
       const r = await exportText(arq, html, 'text/html');
       if (r) { tr.fim(`${tamanho(new Blob([html]).size)} · ${senhaP ? 'protegido por senha' : 'sem senha'}`); setMsg(`Página salva: ${r}. Abre em qualquer navegador, sem internet${senhaP ? '. Envie a senha por outro canal, separado do arquivo' : ''}.`); }

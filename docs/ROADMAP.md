@@ -265,6 +265,17 @@ Pedidos do dono em 24/12/2026, ainda sem data:
 - [ ] Outras caixas do Windows que ainda aparecem (confirmações de Novelos, Espaços, Ajustes e cards de código, e os pedidos de permissão dos agentes).
 - [ ] Mover e reordenar partes da tela arrastando, no Editor de telas.
 
+## 0.43 — Puxar o fio e história do quadro (em construção)
+
+Estudo do archify a pedido do dono: trazer a ideia, com acabamento e elementos do trama.
+
+- [x] Puxar o fio: alcance de um elemento (de onde vem, aonde leva) e o caminho até outro, com o novelo desenrolando a lã.
+- [x] História do quadro: sugerida, editável, guardada, contada em "Apresentar" e escrita pela IA (`contar_historia`).
+- [x] A página do espaço exportada conta a história, sem internet e com senha.
+- [ ] Vídeo da história, para mandar no WhatsApp e nas redes.
+- [ ] Saúde do código no "Por dentro": peças que dependem uma da outra em círculo e arquivos de que tudo depende.
+- [ ] Os novelos também escreverem histórias, quando o "Desfazer" deles cobrir isso.
+
 ## 0.42 — Editor de telas (em construção)
 
 Mexer na interface com a mão, vendo o código mudar ao lado, e salvar sem a IA no meio.

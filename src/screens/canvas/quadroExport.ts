@@ -5,6 +5,8 @@ import { useTrama } from '../../data/store';
  */
 import { KIND, type TramaEdge, type TramaNode } from '../../data/types';
 import { itensDoQuadro, limparSvg, paginaQuadro, type QuadroPacote } from '../../data/quadroHtml';
+import { historiasProntas, montarGrafo, type Historia } from '../../data/puxarFio';
+import { historiaDoQuadro, nomeDe } from './fio/historias';
 import { cifrar } from '../../data/cofreArquivo';
 import { render, type Unselect } from './extras';
 
@@ -39,7 +41,7 @@ async function fotografarTelas() {
   return desfazer;
 }
 
-export async function montarQuadroHtml(nodes: TramaNode[], edges: TramaEdge[], nome: string, opts: { senha?: string; unselect?: Unselect; passo?: (t: string) => void } = {}) {
+export async function montarQuadroHtml(nodes: TramaNode[], edges: TramaEdge[], nome: string, opts: { senha?: string; historias?: Historia[]; unselect?: Unselect; passo?: (t: string) => void } = {}) {
   opts.passo?.('Fotografando as telas ao vivo');
   const desfazer = await fotografarTelas();
   const escuro = document.documentElement.dataset.theme === 'dark';
@@ -52,8 +54,12 @@ export async function montarQuadroHtml(nodes: TramaNode[], edges: TramaEdge[], n
     svg = decodeURIComponent(url.slice(url.indexOf(',') + 1));
   } finally { desfazer.forEach((f) => f()); }
   const { itens, ligacoes, roteiro } = itensDoQuadro(nodes, edges, rotuloDe, (id) => useTrama.getState().people[id]?.name ?? id);
+  // As histórias guardadas vão junto; num quadro sem fases nem grupos, a sugerida, como no Apresentar. Só fala do que foi desenhado.
+  const naFoto = new Set([...svg.matchAll(/data-id="([^"]+)"/g)].map((x) => x[1])), aVista = nodes.filter((n) => naFoto.has(n.id));
+  const guardadas = opts.historias ?? [], sugerida = guardadas.length || itens.some((i) => i.grupo) ? null : historiaDoQuadro(aVista, edges);
+  const porId = new Map(nodes.map((n) => [n.id, n])), historias = historiasProntas(montarGrafo(aVista, edges), sugerida && sugerida.passos.length > 2 ? [sugerida] : guardadas, (id) => nomeDe(porId.get(id)));
   const fundo = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim();
-  const pacote: QuadroPacote = { nome, exportadoEm: new Date().toISOString(), largura: m.w, altura: m.h, zoom: m.zoom, dx: m.x, dy: m.y, fundo, escuro, svg: limparSvg(svg), itens, ligacoes, roteiro };
+  const pacote: QuadroPacote = { nome, exportadoEm: new Date().toISOString(), largura: m.w, altura: m.h, zoom: m.zoom, dx: m.x, dy: m.y, fundo, escuro, svg: limparSvg(svg), itens, ligacoes, roteiro, ...(historias.length ? { historias } : {}) };
   if (opts.senha) { opts.passo?.('Protegendo com a senha'); return paginaQuadro(pacote, await cifrar(JSON.stringify(pacote), opts.senha)); }
   return paginaQuadro(pacote);
 }

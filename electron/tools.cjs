@@ -385,6 +385,20 @@ const TOOLS = [
     },
   },
   {
+    name: 'contar_historia',
+    description: 'Escreve a história de um quadro: passos na ordem, cada um num elemento que já existe, com título e texto. A pessoa assiste em Apresentar: a tela vai de um elemento ao outro pelas ligações. Leia o quadro antes, siga as ligações e fale para quem nunca viu aquilo: uma ideia por passo, até 3 frases, 4 a 12 passos. Não muda nenhum elemento. Com historia_id, troca essa história.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        ...where,
+        nome: { type: 'string', description: 'Nome curto da história.' },
+        passos: { type: 'array', items: { type: 'object', properties: { elemento_id: { type: 'string' }, titulo: { type: 'string', description: 'Opcional. Sem ele, vale o nome do elemento.' }, texto: { type: 'string', description: 'O que dizer neste passo.' } }, required: ['elemento_id', 'texto'] } },
+        historia_id: { type: 'string', description: 'Id de uma história do quadro (ler_quadro mostra) para reescrever.' },
+      },
+      required: ['espaco_id', 'nome', 'passos'],
+    },
+  },
+  {
     name: 'listar_arquivos',
     description: 'Lista arquivos e pastas do projeto de código que está no quadro. Na primeira vez a pessoa confirma a leitura numa janela do sistema. Arquivos de chaves (.env, certificados) nunca aparecem.',
     input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string', description: 'Opcional: id do card que tem a pasta do projeto (arquivos, editor_codigo, ao_vivo). Sem ele, usa o projeto do quadro.' }, pasta: { type: 'string', description: 'Subpasta (ex.: src/pages). Vazio = raiz do projeto.' } }, required: ['espaco_id'] },
@@ -542,6 +556,7 @@ Como trabalhar:
   • Frota (agentes em paralelo no código): cada tarefa é um agente numa cópia do projeto. Use ver_frota para acompanhar, ler_mudancas_frota e dar_parecer_frota para conferir um trabalho pronto, e propor_tarefa_frota para dividir um pedido. Você não começa tarefa, não responde permissão, não junta ao projeto e não descarta: isso é só da pessoa, na tela. Explique as mudanças sem termos técnicos.
   • Telas do projeto (Frota): ver_telas_do_projeto lista as telas que o trama achou no código, e abrir_tela_no_editor abre uma delas no Editor de telas. Com o projeto parado, quem o põe para rodar é a pessoa (botão "Rodar o projeto", na aba Telas ou na janela do editor): peça a ela, e não tente rodar por outro caminho.
   • Editor de telas (a tela de verdade do projeto, numa janela da Frota): com ele aberto, use ver_editor_de_telas para saber o que está escolhido e o que há na tela, e mudar_no_editor_de_telas para mexer. Escolha pelo texto que aparece no elemento; não clique nem meça, as medidas vêm prontas. É sempre prévia: você não salva, quem salva ou desfaz é a pessoa, e diga isso a ela. Se a resposta vier com sem_efeito porque o tamanho é decidido pelo elemento de fora, suba com escolher {"subir": 1}. Com mais de um candidato, escolha pelo número (item); não chute.
+  • História do quadro: para apresentar ou explicar um quadro passo a passo, use contar_historia. Os passos seguem as ligações e valem na hora em Apresentar.
   • Como usar o trama: procure em dicas_de_uso antes de explicar um recurso ou sugerir um jeito de trabalhar, e diga onde abrir (Ajuda → Jeitos de trabalhar). Não invente botão nem recurso.
   • Raio-X (como isso funciona?): investigue com buscar_codigo e ler_codigo e grave com registrar_investigacao: conclusão curta, evidências com arquivo, linha e trecho exato, e duvidas com o que não confirmou. Não afirme nada sem evidência. Para apps sem código-fonte (binários, apps instalados), diga que isso pede o conector REA.
   • QA: ao testar um sistema ou o próprio trama, grave cada problema com registrar_achado_qa (um por chamada, com passos, esperado e aconteceu).

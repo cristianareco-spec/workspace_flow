@@ -12,11 +12,12 @@
  *   e endereços estranhos não viajam no arquivo nem são aceitos na importação.
  */
 import type { Envelope } from './cofreArquivo';
+import { limparHistorias, type Historia } from './puxarFio.ts';
 
 type Rec = Record<string, unknown>;
 export type No = { id: string; type?: string; position: { x: number; y: number }; parentId?: string; data: Rec; width?: number; height?: number; [k: string]: unknown };
 export type Liga = { id: string; source: string; target: string; [k: string]: unknown };
-export type Quadro = { nodes: No[]; edges: Liga[] };
+export type Quadro = { nodes: No[]; edges: Liga[]; /** as histórias do quadro (0.43) */ historias?: Historia[] };
 export type Pacote = {
   formato: 'trama-espaco'; versao: 2; exportadoEm: string;
   space: Rec & { id: string; name: string };
@@ -109,7 +110,7 @@ function limparDados(v: unknown, fundo = 0, embutir = false): unknown {
  * aqui por cópias dentro do arquivo, então os endereços delas ficam.
  */
 export function higienizar(q: unknown, tipos?: Set<string>, embutir = false): Quadro {
-  const bruto = (q ?? {}) as { nodes?: unknown; edges?: unknown };
+  const bruto = (q ?? {}) as { nodes?: unknown; edges?: unknown; historias?: unknown };
   const nodes: No[] = [];
   const ids = new Set<string>();
   for (const n of (Array.isArray(bruto.nodes) ? bruto.nodes : []).slice(0, 5000) as Rec[]) {
@@ -147,7 +148,8 @@ export function higienizar(q: unknown, tipos?: Set<string>, embutir = false): Qu
     eids.add(id);
     edges.push({ id, source, target, type: 'flow', sourceHandle: lado(e.sourceHandle), targetHandle: lado(e.targetHandle), data: (limparDados(e.data) ?? {}) as Rec });
   }
-  return { nodes, edges };
+  const historias = limparHistorias(bruto.historias);
+  return { nodes, edges, ...(historias.length ? { historias } : {}) };
 }
 
 /** Confere e limpa um pacote recebido (de um .trama.json ou de um HTML exportado). Lança se não for um espaço do trama. */

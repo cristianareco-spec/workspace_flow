@@ -6,6 +6,7 @@ import { config, initials } from '../config';
 import { SEED_ACTIVITY, SEED_BOARDS, SEED_ME, SEED_PEOPLE, SEED_SPACES } from '../demo/seed';
 import { type AgentId, desktop, type ChatMsg, type Provider } from '../platform';
 import { aparar, MAX_NOVELOS, normNovelo, type Novelo, type Trabalho } from './novelos';
+import { limparHistorias, type Historia } from './puxarFio';
 import { aoReabrir } from './reabrir';
 import { MAX_RECEITAS, mudarReceita, normReceita, todasAsReceitas, type Receita } from './receitas';
 import { MAX_RITUAIS, mudarRitual, normRitual, type Ritual } from './rituais';
@@ -41,6 +42,8 @@ type State = {
   settings: Settings;
   aiLog: AiLog[];
   saveBoard: (id: string, board: Board) => void;
+  /** As histórias do quadro (puxar o fio). Não mexe nos elementos, então o quadro aberto não recarrega. */
+  guardarHistorias: (id: string, historias: Historia[]) => void;
   /** Troca o quadro inteiro vindo de fora da tela (IA, MCP, importação); o canvas aberto recarrega. */
   replaceBoard: (id: string, board: Pick<Board, 'nodes' | 'edges'>) => void;
   createSpace: (name?: string, kind?: SpaceKind, tipo?: string) => string;
@@ -135,6 +138,8 @@ const comItem = <T extends { id: string }>(l: T[], x: T): T[] => (l.some((y) => 
  * Quem grava um quadro pode chegar depois que o espaço foi apagado: o quadro aberto grava 400 ms depois da última mudança,
  * e um novelo termina o passo que começou. Gravar traria o quadro de volta, sem espaço e para sempre no arquivo da pessoa.
  */
+/** Histórias que vieram num arquivo: só o que dá para ler, e nada quando não há nenhuma. */
+const comHistorias = (q: { historias?: unknown }) => { const l = limparHistorias(q.historias); return l.length ? { historias: l } : {}; };
 const temEspaco = (s: Pick<State, 'spaces'>, chave: string) => { const id = chave.split('~')[0]; return s.spaces.some((x) => x.id === id); };
 
 export const useTrama = create<State>()(
@@ -144,6 +149,7 @@ export const useTrama = create<State>()(
       settings: { provider: 'anthropic', models: { anthropic: 'claude-opus-5-5', openai: '', gemini: '' }, theme: 'light' },
       aiLog: [],
       saveBoard: (id, board) => set((s) => (temEspaco(s, id) ? { boards: { ...s.boards, [id]: { ...s.boards[id], ...board } } } : s)),
+      guardarHistorias: (id, historias) => set((s) => (temEspaco(s, id) ? { boards: { ...s.boards, [id]: { ...(s.boards[id] ?? { nodes: [], edges: [] }), historias } } } : s)),
       replaceBoard: (id, board) => set((s) => (temEspaco(s, id) ? { boards: { ...s.boards, [id]: { ...s.boards[id], ...board, rev: (s.boards[id]?.rev ?? 0) + 1 } } } : s)),
       createSpace: (pedido = 'Novo espaço', kind = 'Implantação', tipo) => {
         const id = newId('espaco');
@@ -183,8 +189,8 @@ export const useTrama = create<State>()(
         const id = get().spaces.some((s) => s.id === space.id) ? newId('espaco') : space.id;
         // As subtelas (o quadro de dentro de cada etapa) entram junto, na chave "espaço~etapa".
         const dentro: Record<string, Board> = {};
-        for (const [etapa, q] of Object.entries(sub ?? {})) dentro[`${id}~${etapa}`] = { nodes: q.nodes, edges: q.edges };
-        set((s) => ({ spaces: [{ ...space, id }, ...s.spaces], boards: { ...s.boards, ...dentro, [id]: { nodes: board.nodes, edges: board.edges, viewport: board.viewport } } }));
+        for (const [etapa, q] of Object.entries(sub ?? {})) dentro[`${id}~${etapa}`] = { nodes: q.nodes, edges: q.edges, ...comHistorias(q) };
+        set((s) => ({ spaces: [{ ...space, id }, ...s.spaces], boards: { ...s.boards, ...dentro, [id]: { nodes: board.nodes, edges: board.edges, viewport: board.viewport, ...comHistorias(board) } } }));
         return id;
       },
       addPerson: (name) => {

@@ -1,5 +1,6 @@
 import type { EstiloCard } from './estilosCard';
 import type { DataSrc } from '../platform';
+import type { Historia } from './puxarFio';
 import type { Edge, Node, Viewport } from '@xyflow/react';
 import type { IconName } from '../components/icons';
 
@@ -288,7 +289,7 @@ export type Space = {
 
 /** Cursor de outra pessoa no quadro (coordenadas do canvas). Virá do tempo real do backend. */
 export type Presence = { who: PersonId; x: number; y: number };
-export type Board = { nodes: TramaNode[]; edges: TramaEdge[]; viewport?: Viewport; presence?: Presence[]; /** muda quando algo de fora (IA, MCP, importação) altera o quadro */ rev?: number };
+export type Board = { nodes: TramaNode[]; edges: TramaEdge[]; viewport?: Viewport; presence?: Presence[]; /** muda quando algo de fora (IA, MCP, importação) altera o quadro */ rev?: number; /** Puxar o fio: as histórias contadas passo a passo neste quadro. */ historias?: Historia[] };
 
 export type Activity = { who: PersonId | 'claude'; label: string; what: string; obj: string; where: string; when: string };
 

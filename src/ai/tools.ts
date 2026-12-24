@@ -23,6 +23,7 @@ import { bedDims, bedPlants, BED_FORMS } from '../screens/canvas/CanteiroNode';
 import { kindSummary } from '../data/buildKinds';
 import { filtroDe, recortar } from '../data/recorte';
 import { alvoDaLeitura } from '../data/passeio';
+import { limparHistorias, type Historia } from '../data/puxarFio';
 import type { Alvo } from '../data/novelos';
 import { newScene, normScene, sceneFromSpec, sceneToSpec, type SceneData } from '../data/scene';
 import { achado, evidencias, type Troca } from '../data/agente';
@@ -155,7 +156,7 @@ function target(args: Rec) {
   const key = stepId ? stepBoardKey(spaceId, stepId) : spaceId;
   live.flush.get(key)?.();
   const board: Board = useTrama.getState().boards[key] ?? { nodes: [], edges: [] };
-  return { space, key, step, board: { nodes: [...board.nodes], edges: [...board.edges] } };
+  return { space, key, step, board: { nodes: [...board.nodes], edges: [...board.edges], historias: board.historias } };
 }
 
 type Quadro = { nodes: TramaNode[]; edges: TramaEdge[] };
@@ -1134,6 +1135,8 @@ const elementos = (n: number) => conta(n, 'elemento', 'elementos');
 /** O que a IA pode fazer por quem só lê o espaço. */
 const SO_LE = new Set(['listar_espacos', 'ler_quadro', 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ler_material', 'ler_tela', 'mostrar_na_tela', 'dicas_de_uso', 'ver_frota', 'ler_mudancas_frota', 'ver_editor_de_telas', 'ver_telas_do_projeto', 'abrir_tela_no_editor']);
 const podeMudar = () => canEdit(roleOf(useTrama.getState().me));
+/** As histórias do quadro para a IA. `curto`: leu só um pedaço do quadro, então vai só o nome de cada uma. */
+const historiasDe = (l: Historia[] | undefined, curto: boolean) => (l?.length ? { historias: l.map((h) => ({ id: h.id, nome: h.nome, passos: curto ? h.passos.length : h.passos.map((p) => ({ elemento_id: p.alvo, titulo: p.titulo || undefined, texto: p.texto })) })) } : {});
 
 export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /** Leitura do quadro: acima disto (em letras) vai o índice. 0 = sempre inteiro. */ cabe?: number; /** Chamado em cada gravação do quadro, na hora: só o que esta ferramenta mudou. */ aoGravar?: AoGravar } = {}): Promise<ToolResult> {
   if (!SO_LE.has(name) && !podeMudar()) throw new Error('A pessoa entrou como Leitor: aqui ela só pode ler. Nada foi mudado. Quem edita o espaço pode fazer esta mudança.');
@@ -1150,7 +1153,7 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       const r = recortar(t.board.nodes.map((n) => describe(n, t.board.nodes)), t.board.edges.filter((e) => !e.data?.attach).map((e) => ({ id: e.id, de: e.source, para: e.target, ...edgeStyleOut(e) })), filtroDe(args), op.cabe);
       const out = {
         espaco: { id: t.space.id, nome: t.space.name, tipo: t.space.kind }, ...(t.step ? { etapa: { id: t.step.id, titulo: (t.step.data as StepData).title } } : {}),
-        ...r,
+        ...r, ...historiasDe(t.board.historias, r.elementos.length < t.board.nodes.length || !!args.resumo),
       };
       const de = t.step ? 'uma etapa' : t.space.name, todos = t.board.nodes.length;
       return { output: out, summary: r.elementos.length < todos ? `Leu ${r.elementos.length} de ${elementos(todos)} de ${de}` : `Leu ${elementos(todos)} de ${de}`, alvo: alvoDaLeitura(t.key, r.elementos.map((e) => String(e.id))) };
@@ -1347,6 +1350,20 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
       save(t.key, { nodes: t.board.nodes, edges: [...t.board.edges, ...edges] }, op.aoGravar);
       logAction(via, `Ligou ${edges.length} elementos`, t.space);
       return { output: { criadas: edges.map((e) => e.id) }, summary: `Criou ${edges.length} ${edges.length === 1 ? 'ligação' : 'ligações'}` };
+    }
+    case 'contar_historia': {
+      const t = target(args), tem = new Set(t.board.nodes.filter((n) => n.type !== 'phase').map((n) => n.id)), antes = t.board.historias ?? [];
+      const velha = str(args.historia_id) ? antes.find((h) => h.id === str(args.historia_id)) : undefined;
+      if (str(args.historia_id) && !velha) throw new Error('Não achei essa história neste quadro. Leia o quadro de novo para ver o id.');
+      const pedidos = (Array.isArray(args.passos) ? (args.passos as Rec[]) : []).map((p) => ({ alvo: str(p?.elemento_id) ?? '', titulo: p?.titulo, texto: p?.texto }));
+      // O mesmo passo de antes continua sendo o mesmo: quem está com a história aberta não perde o lugar.
+      const livres = [...(velha?.passos ?? [])], passos = pedidos.filter((p) => tem.has(p.alvo)).map((p) => { const k = livres.findIndex((x) => x.alvo === p.alvo); return { ...p, id: k < 0 ? undefined : livres.splice(k, 1)[0].id }; });
+      const [nova] = limparHistorias([{ id: velha?.id, nome: args.nome ?? velha?.nome, passos }]);
+      if (!nova) throw new Error('Mande passos com ids de elementos deste quadro (fase não vale). Leia o quadro antes.');
+      st.guardarHistorias(t.key, velha ? antes.map((h) => (h.id === velha.id ? nova : h)) : [...antes, nova]);
+      logAction(via, `${velha ? 'Reescreveu' : 'Escreveu'} a história “${nova.nome}”`, t.space);
+      const fora = pedidos.length - nova.passos.length;
+      return { output: { historia_id: nova.id, passos: nova.passos.length, ...(fora ? { deixados_de_fora: fora } : {}), onde: 'A pessoa assiste em Apresentar e muda os textos com Shift+F.' }, summary: `${velha ? 'Reescreveu' : 'Escreveu'} a história “${nova.nome}”, com ${conta(nova.passos.length, 'passo', 'passos')}`, alvo: alvoDaLeitura(t.key, nova.passos.map((p) => p.alvo)) };
     }
     case 'listar_arquivos': case 'ler_codigo': case 'buscar_codigo': case 'editar_codigo': case 'rodar_projeto': {
       let t = target(args);

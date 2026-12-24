@@ -43,7 +43,7 @@ function usePlace(x: number, y: number) {
 }
 
 export type CtxAction =
-  | 'config' | 'edit' | 'open' | 'ai' | 'comment' | 'duplicate' | 'copy' | 'front' | 'back' | 'lock' | 'unlock' | 'library' | 'delete'
+  | 'config' | 'edit' | 'open' | 'fio' | 'ai' | 'comment' | 'duplicate' | 'copy' | 'front' | 'back' | 'lock' | 'unlock' | 'library' | 'delete'
   | 'create' | 'note' | 'paste' | 'templates' | 'all' | 'fit';
 type Item = { a: CtxAction; label: string; icon: IconName; kbd?: string; danger?: boolean } | 'sep';
 
@@ -62,10 +62,11 @@ export function CtxMenu({ x, y, node, count, readOnly, onAct, onColor, onClose }
   const locked = !!(node?.data as { locked?: boolean } | undefined)?.locked;
   const many = count > 1;
   const items: Item[] = node
-    ? readOnly ? [{ a: 'copy', label: 'Copiar', icon: 'copy', kbd: 'Ctrl C' }]
+    ? readOnly ? [...(!many && node.type !== 'phase' ? [{ a: 'fio', label: 'Puxar o fio daqui', icon: 'laser', kbd: '⇧ F' } as Item] : []), { a: 'copy', label: 'Copiar', icon: 'copy', kbd: 'Ctrl C' }]
       : [
         ...(!many ? [{ a: 'config', label: 'Configurar card…', icon: 'cog' } as Item, { a: 'edit', label: 'Editar conteúdo', icon: 'type', kbd: 'Enter' } as Item] : []),
         ...(!many && ['step', 'doc', 'image', 'media', 'web'].includes(node.type!) ? [{ a: 'open', label: node.type === 'step' ? 'Abrir o workspace da etapa' : 'Abrir', icon: 'open' } as Item] : []),
+        ...(!many ? [{ a: 'fio', label: 'Puxar o fio daqui', icon: 'laser', kbd: '⇧ F' } as Item] : []),
         { a: 'ai', label: many ? `Pedir à IA sobre os ${count} itens` : 'Pedir à IA sobre este card', icon: 'spark', kbd: 'Ctrl J' },
         ...(!many ? [{ a: 'comment', label: 'Comentar', icon: 'comment' } as Item] : []),
         'sep',

@@ -7,6 +7,7 @@ import { useReactFlow } from '@xyflow/react';
 import { usePulsos } from '../../data/frotaPulso';
 import { vaoNoMeio } from '../../data/frotaFios';
 import '../../styles/luz.css';
+import { FioDeLa } from './fio/FioDeLa';
 
 const INTO: Record<string, [number, number]> = { left: [1, 0], right: [-1, 0], top: [0, 1], bottom: [0, -1] };
 /** Cor do traço de uma ligação (cores livres, acento ou a linha padrão do tema). */
@@ -67,6 +68,7 @@ export const FlowEdge = memo(function FlowEdge(p: EdgeProps<TramaEdge>) {
       <path d={path} fill="none" pathLength={parou ? 1 : undefined} className={`edge-path${attach ? ' attach' : ''}${hot ? ' hot' : ''}`}
         style={{ ...(color ? { stroke: color } : {}), strokeWidth: w, ...(parou ? { strokeDasharray: vaoNoMeio(p.sourceX, p.sourceY, p.targetX, p.targetY, false, parou === 'erro' ? 34 : 18) } : dash ? { strokeDasharray: dash } : {}), strokeLinecap: d.dotted ? 'round' : undefined }} />
       {d.animated && !attach && <path d={path} fill="none" className="edge-flow" style={{ stroke: color ?? 'var(--line)', strokeWidth: w + 1.5 }} />}
+      <FioDeLa id={p.id} d={path} />
       {luz && <path key={pulso.em} d={path} pathLength={1} className={`tt-luz${sai ? '' : ' volta'}`} aria-hidden />}
       {color && arrows !== 'none' && <Head x={p.targetX} y={p.targetY} d={toT} kind={head} color={color} w={Math.max(1.25, w)} />}
       {color && arrows === 'both' && <Head x={p.sourceX} y={p.sourceY} d={toS} kind={head} color={color} w={Math.max(1.25, w)} />}
@@ -86,8 +88,8 @@ export const FlowEdge = memo(function FlowEdge(p: EdgeProps<TramaEdge>) {
             const tag = d.tag ?? (/^\d{1,3}$/.test(d.label) ? 'badge' : undefined);
             const fill = d.color ? edgeColor(d.color) : 'var(--accent)';
             return tag
-              ? <span className={`edge-label edge-${tag}${hot ? ' hot' : ''}`} style={{ left: lx, top: ly, pointerEvents: 'all', cursor: 'text', background: fill, borderColor: fill }} onDoubleClick={() => setEditing(p.id)}>{d.label}</span>
-              : <span className={`edge-label mono${hot ? ' hot' : ''}${d.color ? ' tinted' : ''}`} style={{ left: lx, top: ly, pointerEvents: 'all', cursor: 'text', ...(d.color && !hot ? { color: edgeColor(d.color), borderColor: edgeColor(d.color) } : {}) }} onDoubleClick={() => setEditing(p.id)}>{d.label}</span>;
+              ? <span data-lig={p.id} className={`edge-label edge-${tag}${hot ? ' hot' : ''}`} style={{ left: lx, top: ly, pointerEvents: 'all', cursor: 'text', background: fill, borderColor: fill }} onDoubleClick={() => setEditing(p.id)}>{d.label}</span>
+              : <span data-lig={p.id} className={`edge-label mono${hot ? ' hot' : ''}${d.color ? ' tinted' : ''}`} style={{ left: lx, top: ly, pointerEvents: 'all', cursor: 'text', ...(d.color && !hot ? { color: edgeColor(d.color), borderColor: edgeColor(d.color) } : {}) }} onDoubleClick={() => setEditing(p.id)}>{d.label}</span>;
           })()}
         </EdgeLabelRenderer>
       ) : null}
