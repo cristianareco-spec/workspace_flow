@@ -4,7 +4,7 @@
  */
 import { create } from 'zustand';
 import { desktop } from '../platform';
-import { comRecado, juntarRecados, lerFila, limparFila, semRecado, type Fila, type Recado } from './frotaFala';
+import { cabemJuntos, comRecado, juntarRecados, lerFila, limparFila, semRecado, type Fila, type Recado } from './frotaFala';
 import { fraseDoErro } from './voz';
 
 const CHAVE = 'trama.frota.fila';
@@ -29,25 +29,45 @@ export function porNaFila(id: string, texto: string): boolean {
   por(comLista(f, id, l)); return true;
 }
 export function tirarDaFila(id: string, n: number) { const f = useFila.getState().fila; por(comLista(f, id, semRecado(f[id] ?? NADA, n))); }
-/** O texto que iria agora: a fila inteira e, no fim, o que a pessoa acabou de escrever. */
-export const textoDaFila = (id: string, mais = '') => juntarRecados([...(useFila.getState().fila[id] ?? NADA), ...(mais.trim() ? [{ texto: mais.trim() }] : [])]);
-/** Estes recados já foram (por outro caminho, como passar a tarefa a outro agente). */
-export function foramDaFila(id: string, quais: Recado[]) { const f = useFila.getState().fila, n = new Set(quais.map((r) => r.n)); por(comLista(f, id, (f[id] ?? NADA).filter((r) => !n.has(r.n)))); }
+/** Estes recados já foram. */
+function foramDaFila(id: string, quais: Recado[]) { const f = useFila.getState().fila, n = new Set(quais.map((r) => r.n)); por(comLista(f, id, (f[id] ?? NADA).filter((r) => !n.has(r.n)))); }
 export const filaDe = (id: string) => useFila.getState().fila[id] ?? NADA;
+/** O número de quem ainda não é da fila (os dela começam em 1). */
+const NOVO = 0;
+/**
+ * O que iria agora, numa mensagem só: o começo da fila que cabe e, no fim, o que a pessoa acabou de escrever, se couber
+ * também. `comNovo`: o recado novo vai nesta mensagem (ou não há recado novo).
+ */
+function levar(id: string, mais = '') {
+  const x = mais.trim(), vao = cabemJuntos([...filaDe(id), ...(x ? [{ n: NOVO, texto: x, em: 0 }] : [])]);
+  return { texto: juntarRecados(vao), foram: vao.filter((r) => r.n !== NOVO), comNovo: !x || vao.some((r) => r.n === NOVO) };
+}
+/**
+ * Para passar a tarefa a outro agente: `texto` é o que ele lê (a fila que cabe e o recado novo). Com a tarefa passada,
+ * `foi()` tira da fila o que foi e guarda nela o recado novo que não coube. Devolve false se ele ficou de fora.
+ */
+export function paraPassar(id: string, mais = '') { const v = levar(id, mais); return { texto: v.texto, foi: () => { foramDaFila(id, v.foram); return v.comNovo || porNaFila(id, mais); } }; }
 /** As tarefas que não existem mais levam a fila junto. */
 export function manterFilas(vivas: ReadonlySet<string>) { const f = useFila.getState().fila, n = limparFila(f, vivas); if (n !== f) por(n); }
 
 /**
- * Manda a fila inteira numa mensagem só. `mais`: o que a pessoa acabou de escrever vai junto, no fim. Só sai da fila o
- * que foi de verdade: o que ela escrever enquanto isso continua esperando. Se não der, cada recado guarda o motivo.
+ * Manda a fila numa mensagem só: tudo o que cabe nela, e o resto espera a vez seguinte. `mais`: o que a pessoa acabou de
+ * escrever vai junto, no fim. Só sai da fila o que foi de verdade: o que ela escrever enquanto isso continua esperando.
+ * Se não der, cada recado guarda o motivo. `novo`: o que foi feito do recado novo (foi junto, ficou na fila para a vez
+ * seguinte porque não coube, ou ficou de fora). `ocupada`: já há um recado a caminho.
  */
-export async function entregarFila(id: string, mais = ''): Promise<{ ok: boolean; erro?: string }> {
-  const st = useFila.getState(), l = st.fila[id] ?? NADA, texto = textoDaFila(id, mais);
-  if (!texto || st.indo[id]) return { ok: false };
+export async function entregarFila(id: string, mais = ''): Promise<{ ok: boolean; erro?: string; novo?: 'foi' | 'fila' | 'fora'; ocupada?: boolean }> {
+  const st = useFila.getState(), v = levar(id, mais), texto = v.texto;
+  if (st.indo[id]) return { ok: false, ocupada: true };
+  if (!texto) return { ok: false };
   const f = desktop?.frota; if (!f) return { ok: false, erro: 'Os agentes rodam no app para computador.' };
-  const vai: Indo = { texto, em: Date.now(), ns: l.map((r) => r.n) };
+  const vai: Indo = { texto, em: Date.now(), ns: v.foram.map((r) => r.n) };
   useFila.setState({ indo: { ...st.indo, [id]: vai } });
-  try { await f.mandar(id, texto); foramDaFila(id, l); useFila.setState((s) => ({ entregue: { ...s.entregue, [id]: vai } })); return { ok: true }; }
+  try {
+    await f.mandar(id, texto); foramDaFila(id, v.foram); useFila.setState((s) => ({ entregue: { ...s.entregue, [id]: vai } }));
+    // o recado novo não coube nesta mensagem: entra na fila, agora que abriu lugar nela
+    return { ok: true, ...(mais.trim() ? { novo: v.comNovo ? 'foi' as const : porNaFila(id, mais) ? 'fila' as const : 'fora' as const } : {}) };
+  }
   catch (e) {
     const erro = fraseDoErro(e, 'entregar o recado'), agora = useFila.getState().fila, n = new Set(vai.ns);
     if (agora[id]) por({ ...agora, [id]: agora[id].map((r) => (n.has(r.n) ? { ...r, erro } : r)) });

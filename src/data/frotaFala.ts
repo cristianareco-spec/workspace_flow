@@ -1,7 +1,7 @@
 /**
  * Falar com o agente pela conversa da tarefa (0.42.1). O programa do agente só recebe um recado quando está parado. Enquanto
  * ele trabalha, o que a pessoa escreve espera numa fila e vai sozinho quando a vez dele acaba bem. Depois de erro, de
- * interrupção ou de o app fechar, nada vai sozinho: quem manda é a pessoa.
+ * interrupção, de o app fechar ou de uma entrega que falhou, nada vai sozinho: quem manda é a pessoa.
  * Aqui fica só a regra. Quem guarda e entrega é src/data/frotaFilaStore.ts.
  */
 import type { TarefaFrota } from '../platform';
@@ -47,8 +47,19 @@ export function comRecado(l: Recado[], texto: string, em: number): Recado[] {
   return !x || l.length >= MAX_FILA ? l : [...l, { n: Math.max(0, ...l.map((r) => r.n)) + 1, texto: x, em }];
 }
 export const semRecado = (l: Recado[], n: number) => l.filter((r) => r.n !== n);
-/** A fila vai inteira, numa mensagem só, na ordem em que foi escrita. */
+/** A fila vai numa mensagem só, na ordem em que foi escrita. */
 export const juntarRecados = (l: Pick<Recado, 'texto'>[]) => l.map((r) => r.texto).join('\n\n');
+/**
+ * O que vai agora: o começo da fila que, junto, cabe no que o agente aceita numa mensagem. O resto espera a vez seguinte, e
+ * ninguém fura a ordem. O primeiro sempre vai: se ele sozinho não couber, quem diz é o motor.
+ */
+export function cabemJuntos<T extends Pick<Recado, 'texto'>>(l: T[], max = MAX_RECADO): T[] {
+  let n = 0, tam = 0;
+  for (const r of l) { tam += (n ? 2 : 0) + r.texto.length; if (n && tam > max) break; n++; }
+  return l.slice(0, n);
+}
+/** Depois de uma entrega que falhou, a fila não vai mais sozinha: o agente pode ter lido, e mandar duas vezes é pior do que esperar a pessoa. */
+export const vaiSozinha = (l: Pick<Recado, 'erro'>[]) => l.length > 0 && !l.some((r) => r.erro);
 /** O que ficou guardado no computador. Qualquer coisa torta vira fila vazia. */
 export function lerFila(cru: string | null): Fila {
   let x: unknown; try { x = JSON.parse(cru ?? ''); } catch { return {}; }

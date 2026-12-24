@@ -5,8 +5,8 @@
 // - o tamanho do cartão aberto e o tamanho da letra, lidos do que ficou guardado.
 // Uso: node --experimental-strip-types --no-warnings tests/frota-fala-0.42.mjs
 import { situacao } from '../src/data/frota.ts';
-import { ondeVai, entregaSozinho, comRecado, semRecado, juntarRecados, lerFila, limparFila, MAX_FILA, MAX_RECADO, abaInicial, lerAcompanhar, pedeTerminal } from '../src/data/frotaFala.ts';
-import { ABERTO, LIMITE_ABERTO, tamanhoAberto, lerTamanhos, montarTeia, LARG } from '../src/data/frotaTeia.ts';
+import { ondeVai, entregaSozinho, comRecado, semRecado, juntarRecados, cabemJuntos, vaiSozinha, lerFila, limparFila, MAX_FILA, MAX_RECADO, abaInicial, lerAcompanhar, pedeTerminal } from '../src/data/frotaFala.ts';
+import { ABERTO, LIMITE_ABERTO, tamanhoAberto, lerTamanhos, semTamanhosDe, montarTeia, LARG } from '../src/data/frotaTeia.ts';
 import { LETRAS, lerLetra, letraDoTerminal } from '../src/data/frotaLetra.ts';
 const erros = []; let feitas = 0; const ok = (c, m) => { feitas++; if (!c) erros.push(m); };
 const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: veio ${JSON.stringify(a)}, esperava ${JSON.stringify(b)}`);
@@ -109,5 +109,23 @@ igual(LETRAS.map((x) => x.id), ['normal', 'maior', 'grande'], 'três tamanhos');
 ok(LETRAS[0].vezes === 1 && LETRAS[1].vezes > 1 && LETRAS[2].vezes > LETRAS[1].vezes && LETRAS[2].vezes <= 1.3, 'cada um maior que o outro, sem exagero');
 igual(lerLetra('maior'), 'maior', 'lê o que ficou guardado'); for (const x of [null, '', 'gigante', '2']) igual(lerLetra(x), 'normal', `letra guardada torta (${x})`);
 ok(letraDoTerminal('normal') === 12.5 && letraDoTerminal('maior') > 12.5 && letraDoTerminal('grande') > letraDoTerminal('maior'), 'o terminal acompanha');
+
+/* ---------- revisão independente: o que cabe numa mensagem só, e o que não vai sozinho ---------- */
+{
+  const R = (n, tam, erro) => ({ n, texto: 'x'.repeat(tam), em: n, ...(erro ? { erro } : {}) }), ns = (l) => l.map((r) => r.n);
+  igual(cabemJuntos([]), [], 'fila vazia: nada vai');
+  igual(ns(cabemJuntos([R(1, 10), R(2, 20)])), [1, 2], 'cabem todos: vão todos');
+  igual(ns(cabemJuntos([R(1, 25_000), R(2, 25_000), R(3, 10)])), [1], 'juntos passam do que o agente aceita numa mensagem: vai o começo da fila, e ninguém fura a ordem');
+  igual(ns(cabemJuntos([R(1, 20_000), R(2, 19_998)])), [1, 2], 'a linha entre um recado e outro entra na conta: 20000 + 2 + 19998 cabe');
+  igual(ns(cabemJuntos([R(1, 20_000), R(2, 19_999)])), [1], 'e uma letra a mais já não cabe');
+  igual(ns(cabemJuntos([R(1, MAX_RECADO), R(2, 1)])), [1], 'um recado do tamanho máximo vai sozinho');
+  ok(juntarRecados(cabemJuntos([R(1, 15_000), R(2, 15_000), R(3, 15_000)])).length <= MAX_RECADO, 'o que vai nunca passa do que o agente aceita');
+  igual(ns(cabemJuntos([R(1, MAX_RECADO + 5), R(2, 1)])), [1], 'a fila nunca trava: o primeiro sempre vai, e o motor diz o que achou dele');
+  ok(!vaiSozinha([]), 'sem fila, nada vai sozinho');
+  ok(vaiSozinha([R(1, 5), R(2, 5)]), 'fila sem erro vai sozinha quando a vez acaba bem');
+  ok(!vaiSozinha([R(1, 5, 'O agente não confirmou o recado.'), R(2, 5)]), 'depois de uma entrega que falhou, quem manda de novo é a pessoa: o agente pode ter lido');
+  igual(semTamanhosDe({ 't:a': { w: 500, h: 500 }, 't:z': { w: 600, h: 500 }, 'a:/p|x.ts': { w: 400, h: 300 } }, new Set(['a'])), { 't:a': { w: 500, h: 500 }, 'a:/p|x.ts': { w: 400, h: 300 } }, 'tarefa que saiu da frota leva o tamanho do cartão dela, e o dos arquivos fica');
+  { const m = { 't:a': { w: 500, h: 500 } }; ok(semTamanhosDe(m, new Set(['a'])) === m, 'sem tamanho para tirar, devolve o mesmo objeto'); }
+}
 
 console.log(erros.length ? `- ${erros.join('\n- ')}\nfrota-fala: ${erros.length} de ${feitas} falharam` : `frota-fala: ${feitas} conferências, tudo certo`); process.exitCode = erros.length ? 1 : 0;

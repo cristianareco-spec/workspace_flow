@@ -6,15 +6,25 @@ import { NOME_FROTA } from '../../data/agentesFrota';
 import { prepararAgente } from '../../data/preparoStore';
 import { liberado } from '../../data/travas';
 import { quemFazAgora, usouAgente } from '../../data/quemFaz';
+import { entregarFila, paraPassar, temFila } from '../../data/frotaFilaStore';
 
 const f = () => { const x = desktop?.frota; if (!x) throw new Error('Os agentes rodam no app para computador.'); return x; };
 async function tentar(acao: string, fn: () => Promise<unknown>) { try { return (await fn()) !== false; } catch (e) { notifyErro(e, acao); return false; } }
 
 export const responder = (t: TarefaFrota, r: RespostaFrota) => tentar('responder', () => f().responder(t.id, t.permissao?.id ?? '', r));
-export const mandar = (t: TarefaFrota, texto: string) => tentar('mandar o recado', async () => { await f().mandar(t.id, texto); notify('Recado entregue ao agente.'); });
+/** O que esperava na fila da conversa vai na frente, na mesma mensagem: o agente lê na ordem em que a pessoa escreveu. */
+export const mandar = (t: TarefaFrota, texto: string) => tentar('mandar o recado', async () => {
+  if (!temFila(t.id)) { await f().mandar(t.id, texto); notify('Recado entregue ao agente.'); return; }
+  const r = await entregarFila(t.id, texto);
+  if (!r.ok) { notify(r.erro ?? (r.ocupada ? 'Um recado está a caminho do agente. Tente de novo em um instante.' : 'Escreva o que o agente deve fazer.'), r.erro ? 'erro' : 'info'); return false; }
+  notify(r.novo === 'fila' ? 'O recado não coube junto com a fila. Ele vai quando o agente terminar a vez.' : 'Recado entregue ao agente.'); return r.novo !== 'fora';
+});
 export const continuar = (t: TarefaFrota) => tentar('continuar', () => f().continuar(t.id));
 /** Outro agente continua a mesma tarefa, na mesma cópia. `texto`: o que a pessoa quer dizer a ele, se quiser. */
-export const passar = (t: TarefaFrota, agente: AgenteFrota, texto = '') => tentar('passar a tarefa', async () => { await f().passar(t.id, agente, texto); usouAgente(agente); notify(`O ${NOME_FROTA[agente]} continua daqui, na mesma cópia.`); });
+export const passar = (t: TarefaFrota, agente: AgenteFrota, texto = '') => tentar('passar a tarefa', async () => {
+  // quem assume lê também o que esperava na fila, na frente do recado novo
+  const v = paraPassar(t.id, texto); await f().passar(t.id, agente, v.texto); const tudo = v.foi(); usouAgente(agente); notify(`O ${NOME_FROTA[agente]} continua daqui, na mesma cópia.`); return tudo;
+});
 export const parar = (t: TarefaFrota) => tentar('parar o agente', async () => { await f().parar(t.id); notify('Agente parado. O que ele já fez continua guardado.'); });
 export const acertar = (t: TarefaFrota) => tentar('pedir o acerto', async () => { await f().acertar(t.id); notify('O agente está juntando as duas versões.'); });
 export const descartar = (t: TarefaFrota) => tentar('descartar', () => f().descartar(t.id));

@@ -10,8 +10,8 @@ import { NOME_FROTA } from '../../data/agentesFrota';
 import { situacao } from '../../data/frota';
 import { dizPasso } from '../../data/frotaDentro';
 import { falasDoExemplo, FIM, naVez, quando, vezAberta } from '../../data/frotaConversa';
-import { juntarRecados, MAX_FILA, ondeVai, type OndeVai } from '../../data/frotaFala';
-import { entregarFila, filaDe, foramDaFila, porNaFila, tirarDaFila, useEntregue, useFilaDe, useFilaIndo, viuEntregue } from '../../data/frotaFilaStore';
+import { MAX_FILA, MAX_RECADO, ondeVai, type OndeVai } from '../../data/frotaFala';
+import { entregarFila, porNaFila, tirarDaFila, useEntregue, useFilaDe, useFilaIndo, viuEntregue } from '../../data/frotaFilaStore';
 import { pedidoDe } from '../../data/frotaPorDentro';
 import { enviado, useRascunho } from '../../data/rascunhos';
 import { fraseDoErro } from '../../data/voz';
@@ -49,14 +49,14 @@ function Fez({ passos, vivo }: { passos: PassoFrota[]; vivo?: boolean }) {
 function Agente({ quem, hora, vivo, novo, children }: { quem: AgenteFrota; hora?: string; vivo?: boolean; novo?: boolean; children: React.ReactNode }) {
   return <li className={`fcv-fala agente${vivo ? ' viva' : ''}${novo ? ' fcv-novo' : ''}`}><span className="fcv-logo">{vivo ? <AgenteVivo a={quem} size={20} /> : <MotorLogo a={quem} size={17} mudo />}</span><div><header><b>{NOME_FROTA[quem] ?? quem}</b>{hora && <time>{hora}</time>}</header>{children}</div></li>;
 }
-/** Um balão da pessoa que ainda não é da conversa guardada: na fila, a caminho ou recém-entregue. */
-function Meu({ texto, estado, erro, children }: { texto: string; estado: string; erro?: string; children?: React.ReactNode }) {
+/** Um balão da pessoa que ainda não é da conversa guardada: na fila, a caminho ou recém-entregue. `calado`: o motivo é o mesmo do balão de cima, e não se repete. */
+function Meu({ texto, estado, erro, calado, children }: { texto: string; estado: string; erro?: string; calado?: boolean; children?: React.ReactNode }) {
   return (
     <li className={`fcv-fala voce fcv-novo${estado === 'agora' ? '' : ' espera'}${erro ? ' ruim' : ''}`}>
       <div>
         <header><b>Você</b><time>{estado === 'enviando' ? <><Ponto jeito="pula" tam={6} />enviando</> : estado}</time>{children}</header>
         <div className="fcv-balao">{texto}</div>
-        {erro && <p className="fcv-fim ruim" role="alert"><Icon name="alert" size={13} />{erro}</p>}
+        {erro && !calado && <p className="fcv-fim ruim" role="alert"><Icon name="alert" size={13} />{erro}</p>}
       </div>
     </li>
   );
@@ -71,30 +71,30 @@ const NOTA: Partial<Record<OndeVai, (nome: string) => string>> = {
 function Compor({ t, onde, quem, onTerminal }: { t: TarefaFrota; onde: OndeVai; quem: ParaQuem; onTerminal?: () => void }) {
   const chave = `ajuste:${t.id}`, [texto, setTexto] = useRascunho(chave), campo = useAltura(texto);
   const { para, setPara } = quem, passa = quem.passa && onde === 'agora', nome = NOME_FROTA[t.agente] ?? t.agente;
-  const indo = useFilaIndo(t.id), cheia = useFilaDe(t.id).length >= MAX_FILA;
+  const indo = useFilaIndo(t.id), naFila = useFilaDe(t.id), cheia = naFila.length >= MAX_FILA, falhou = naFila.some((r) => r.erro);
   const [ocupado, setOcupado] = useState(false), [aviso, setAviso] = useState('');
   useEffect(() => { setAviso(''); }, [onde, t.id]);
   const x = pedidoDe(texto), fala = onde === 'agora' || onde === 'fila', trava = ocupado || !!indo;
+  // quem mandou pelo botão continua escrevendo: o foco volta ao campo, a não ser que a pessoa já esteja em outro lugar
+  const aoCampo = () => { const c = campo.current, em = document.activeElement; if (c && (!em || em === document.body || c.form?.contains(em))) c.focus(); };
   const enviar = async () => {
     if (trava || !fala) return;
     setAviso('');
-    if (passa) {
-      // quem assume lê também o que estava esperando na fila
-      const levou = filaDe(t.id); setOcupado(true);
-      if (await passar(t, para, juntarRecados([...levou, ...(x ? [{ texto: x }] : [])]))) { foramDaFila(t.id, levou); enviado(chave, texto); }
-      setOcupado(false); return;
-    }
-    if (!x) return;
-    if (onde === 'fila') { if (porNaFila(t.id, x)) enviado(chave, texto); else setAviso(`A fila já tem ${MAX_FILA} recados. Tire um, ou espere o agente ler.`); return; }
-    // parado: vai agora, junto com o que ficou esperando. O recado aparece na conversa na mesma hora.
-    const entrou = porNaFila(t.id, x); if (entrou) enviado(chave, texto);
-    setOcupado(true); const r = await entregarFila(t.id, entrou ? '' : x); setOcupado(false);
-    if (r.ok) { if (!entrou) enviado(chave, texto); } else if (r.erro && !entrou) setAviso(r.erro);
+    try {
+      // quem assume lê também o que estava esperando na fila (acoes.ts)
+      if (passa) { setOcupado(true); if (await passar(t, para, x)) enviado(chave, texto); setOcupado(false); return; }
+      if (!x) return;
+      if (onde === 'fila') { if (porNaFila(t.id, x)) enviado(chave, texto); else setAviso(`A fila já tem ${MAX_FILA} recados. Tire um, ou espere o agente ler.`); return; }
+      // parado: vai agora, junto com o que ficou esperando. O recado aparece na conversa na mesma hora.
+      const entrou = porNaFila(t.id, x); if (entrou) enviado(chave, texto);
+      setOcupado(true); const r = await entregarFila(t.id, entrou ? '' : x); setOcupado(false);
+      if (r.ok) { if (!entrou && r.novo !== 'fora') enviado(chave, texto); } else if (r.erro && !entrou) setAviso(r.erro);
+    } finally { aoCampo(); }
   };
-  const nota = aviso || (onde === 'fila' && cheia ? `A fila está cheia (${MAX_FILA} recados).` : NOTA[onde]?.(nome)) || '';
+  const nota = aviso || (onde === 'fila' ? (cheia ? `A fila está cheia (${MAX_FILA} recados).` : falhou ? `Um recado não foi entregue. Mande de novo quando o ${nome} terminar a vez.` : '') : '') || NOTA[onde]?.(nome) || '';
   return (
     <form className="fcv-compor nodrag nowheel" data-onde={onde} data-caixa-foco onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
-      <textarea ref={campo} rows={1} value={texto} disabled={!fala} onChange={(e) => setTexto(e.target.value)} aria-label="Escrever para o agente"
+      <textarea ref={campo} rows={1} value={texto} maxLength={MAX_RECADO} disabled={!fala} onChange={(e) => setTexto(e.target.value)} aria-label="Escrever para o agente"
         placeholder={passa ? `O ${NOME_FROTA[para]} lê o pedido e o que já foi feito. Quer dizer mais alguma coisa?` : onde === 'fila' ? 'Escreva o próximo recado…' : `Escreva para o ${nome}…`}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void enviar(); } }} />
       <div className="fcv-compor-barra">
@@ -134,6 +134,10 @@ export function ConversaTarefa({ t, agora, quem, onTerminal }: { t: TarefaFrota;
   const esperando = fila.filter((r) => !indo?.ns.includes(r.n));
   const [mandando, setMandando] = useState(false);
   const mandarFila = async () => { setMandando(true); await entregarFila(t.id); setMandando(false); };
+  // tirado pelo teclado, o botão some: o foco vai para o campo de recado (ou para a conversa, se não há campo), e não para o vazio
+  const tirar = (n: number) => { tirarDaFila(t.id, n); const c = caixa.current; (c?.parentElement?.querySelector<HTMLTextAreaElement>('.fcv-compor textarea:not(:disabled)') ?? c)?.focus(); };
+  // tarefa que já está no projeto não tem mais para quem mandar
+  const espera = onde === 'pronta' ? 'não enviado' : 'na fila';
   /* ---------- quem chega com a conversa aberta entra devagar ---------- */
   const [desde, setDesde] = useState<number | null>(null);
   useEffect(() => { if (l) setDesde((d) => d ?? l.length); }, [l]);
@@ -148,6 +152,9 @@ export function ConversaTarefa({ t, agora, quem, onTerminal }: { t: TarefaFrota;
   };
   const aoFim = () => { const c = caixa.current; if (c) { c.scrollTop = c.scrollHeight; noFim.current = true; setSubiu(false); } };
   useLayoutEffect(() => { const c = caixa.current; if (c && noFim.current) c.scrollTop = c.scrollHeight; }, [l, passos.length, t.atividade, fila.length, indo, entregue]);
+  // o botão de voltar ao fim e o aviso de erro são desta conversa e podem mudar a altura sem o olho de baixo ver: a medida acompanha. Sem isso, a rolagem
+  // seguinte da pessoa parecia mudança de tamanho, e quem subia para reler era puxado de volta. Só nessas duas horas: com o cartão sendo esticado, quem mede é o olho
+  useLayoutEffect(() => { const c = caixa.current; if (c) medido.current = { h: c.scrollHeight, c: c.clientHeight }; }, [subiu, erro]);
   // o cartão esticou, a letra mudou ou o campo de recado cresceu: quem estava no fim continua no fim
   useEffect(() => {
     const c = caixa.current; if (!c || typeof ResizeObserver === 'undefined') return;
@@ -174,15 +181,15 @@ export function ConversaTarefa({ t, agora, quem, onTerminal }: { t: TarefaFrota;
           {vez && l && <Agente quem={t.agente} vivo={trabalha}><Fez passos={passos} vivo={!t.permissao} />{t.permissao ? <section className="fcv-pede"><Titulo tom="atencao" icone="lock">Pede para {t.permissao.oque}</Titulo><Permissao t={t} /></section> : !passos.length && <p className="fcv-fim fcv-pensa"><Carregando tam="p" texto={t.atividade === 'abrindo' ? 'Abrindo…' : t.passos?.at(-1)?.tipo === 'segue' ? `${t.fazendo || 'Esperando os ajudantes'}…` : 'Pensando…'} /></p>}</Agente>}
           {indo && <Meu texto={indo.texto} estado="enviando" />}
           {esperando.map((r, i) => (
-            <Meu key={r.n} texto={r.texto} estado="na fila" erro={r.erro}>
+            <Meu key={r.n} texto={r.texto} estado={espera} erro={r.erro} calado={!!r.erro && esperando[i - 1]?.erro === r.erro}>
               {onde === 'agora' && i === 0 && !indo && <button type="button" className="fcv-acao" disabled={mandando} onClick={() => void mandarFila()}>Mandar agora</button>}
-              <button type="button" className="fcv-acao" disabled={mandando} onClick={() => tirarDaFila(t.id, r.n)} aria-label={`Tirar da fila: ${r.texto.slice(0, 40)}`}>Tirar</button>
+              <button type="button" className="fcv-acao" disabled={mandando} onClick={() => tirar(r.n)} aria-label={`Tirar da fila: ${r.texto.slice(0, 40)}`}>Tirar</button>
             </Meu>))}
         </ol>
         {subiu && <button type="button" className="fcv-desce" onClick={aoFim}><Icon name="chev-d" size={13} />Ir para o fim</button>}
       </div>
       {onde !== 'pronta' && <Compor key={t.id} t={t} onde={onde} quem={quem} onTerminal={onTerminal} />}
-      <span className="fcv-sr" role="status">{esperando.length ? `${esperando.length} ${esperando.length === 1 ? 'recado' : 'recados'} na fila para o ${nome}.` : ''}</span>
+      <span className="fcv-sr" role="status">{!esperando.length ? '' : onde === 'pronta' ? (esperando.length === 1 ? '1 recado não foi enviado.' : `${esperando.length} recados não foram enviados.`) : `${esperando.length} ${esperando.length === 1 ? 'recado' : 'recados'} na fila para o ${nome}.`}</span>
     </>
   );
 }

@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import type { DevData, DevKind } from './dev';
 import type { Coberto } from './frotaEspaco';
-import { caberAberto, CHAVE_TAMANHOS, lerTamanhos, type Tam } from './frotaTeia';
+import { caberAberto, CHAVE_TAMANHOS, lerTamanhos, semTamanhosDe, type Tam } from './frotaTeia.ts'; // com a extensão: os testes de regra abrem este arquivo direto no node
 
 /** Um card de código do trama numa janela, a interface do projeto rodando, ou o Editor de telas e o código dele solto. */
 export type DadoCard = Omit<DevData, 'kind'> & { kind: DevKind | 'interface' | 'telas' | 'telas-codigo'; url?: string; /** Na janela Telas, o código que ela soltou; no código solto, a janela Telas dele. */ par?: string };
@@ -43,10 +43,11 @@ export function aoLado<J extends Lugar>(j: J, tela: Tela): J {
 /** O cartão que a pessoa está esticando agora: ele muda de lugar na hora, sem deslizar (Palco.tsx). */
 export const esticando = { id: '' };
 const tamanhosGuardados = (): Record<string, Tam> => { try { return lerTamanhos(localStorage.getItem(CHAVE_TAMANHOS)); } catch { return {}; } };
+const guardarTamanhos = (tam: Record<string, Tam>) => { try { if (Object.keys(tam).length) localStorage.setItem(CHAVE_TAMANHOS, JSON.stringify(tam)); else localStorage.removeItem(CHAVE_TAMANHOS); } catch { /* sem armazenamento */ } };
 
 type Abertos = {
   janelas: Janela[]; /** Cartões abertos no próprio quadro. */ aqui: ReadonlySet<string>; tela: Tela;
-  /** O tamanho que a pessoa deu a cada cartão aberto no quadro. Fica guardado no computador. */ tam: Record<string, Tam>; /** `null` volta ao tamanho de sempre. */ esticar: (id: string, tam: Tam | null) => void;
+  /** O tamanho que a pessoa deu a cada cartão aberto no quadro. Fica guardado no computador. */ tam: Record<string, Tam>; /** `null` volta ao tamanho de sempre. */ esticar: (id: string, tam: Tam | null) => void; /** Tarefa que saiu da frota leva o tamanho do cartão dela. */ esquecer: (vivas: ReadonlySet<string>) => void;
   /** `sai`: o cartão do quadro que vira esta janela, para não ficar aberto nos dois lugares. */ janela: (c: Conteudo, sai?: string) => string; fechar: (id: string) => void; frente: (id: string) => void; /** A pessoa pôs a janela aqui. `sai`: mas não embaixo da conversa. */ por: (id: string, x: Partial<Janela>, sai?: boolean) => void;
   /** A área mudou de tamanho, ou a conversa com a IA abriu, fechou ou mudou de lado. */ medir: (tela: Tela) => void;
   mudarCard: (id: string, d: Partial<DadoCard>) => void; abrirAqui: (id: string, sim?: boolean) => void; limpar: (vivas: ReadonlySet<string>, copias: ReadonlySet<string>) => void;
@@ -55,9 +56,9 @@ export const useAbertos = create<Abertos>((set, get) => ({
   janelas: [], aqui: new Set(), tela: { w: 1200, h: 700 }, tam: tamanhosGuardados(),
   esticar: (id, novo) => {
     const { [id]: _antes, ...resto } = get().tam, tam = novo ? { ...resto, [id]: caberAberto({ w: Math.round(novo.w), h: Math.round(novo.h) }, id) } : resto;
-    try { if (Object.keys(tam).length) localStorage.setItem(CHAVE_TAMANHOS, JSON.stringify(tam)); else localStorage.removeItem(CHAVE_TAMANHOS); } catch { /* sem armazenamento */ }
-    set({ tam });
+    guardarTamanhos(tam); set({ tam });
   },
+  esquecer: (vivas) => { const antes = get().tam, tam = semTamanhosDe(antes, vivas); if (tam !== antes) { guardarTamanhos(tam); set({ tam }); } },
   janela: (c, sai) => {
     const id = idDe(c), l = get().janelas, z = Math.max(0, ...l.map((j) => j.z)) + 1;
     const aqui = new Set(get().aqui); aqui.delete(id); if (sai) aqui.delete(sai);

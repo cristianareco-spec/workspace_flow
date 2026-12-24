@@ -5,8 +5,9 @@ import { desktop, type TarefaFrota } from '../platform';
 import { useAvisos } from '../components/Avisos';
 import { CHAVE_PROJETOS, CHAVE_ULTIMO, comProjetos, lerProjetos, mesmaPasta, nomeDaRaiz, semProjeto } from './comecar';
 import { avisoDe, contar, emAndamento, exemploAnda, exemplosFrota, situacao, type SituacaoId } from './frota';
-import { entregaSozinho } from './frotaFala';
-import { entregarFila, manterFilas, temFila } from './frotaFilaStore';
+import { useAbertos } from './frotaAbertos';
+import { entregaSozinho, vaiSozinha } from './frotaFala';
+import { entregarFila, filaDe, manterFilas, useFila } from './frotaFilaStore';
 import { exemplosIA, useFrotaIA } from './frotaIA';
 import { usePulsos } from './frotaPulso';
 
@@ -55,12 +56,15 @@ export const naFrota = () => /(^|#)\/frota/.test(window.location.protocol === 'f
 function receber(veio: TarefaFrota[]) {
   const lista = Array.isArray(veio) ? veio : [], primeira = !useFrota.getState().lida; // resposta torta não pode derrubar o app inteiro
   useFrota.setState({ lista, lida: true });
-  if (Array.isArray(veio)) manterFilas(new Set(lista.map((t) => t.id)));
+  // tarefa que saiu da frota leva a fila e o tamanho do cartão dela
+  if (Array.isArray(veio)) { const vivas = new Set(lista.map((t) => t.id)); manterFilas(vivas); useAbertos.getState().esquecer(vivas); }
   for (const t of lista) {
     const antes = vistos.get(t.id), s = situacao(t).id, a = avisoDe(t, antes), rota = `/frota?tarefa=${t.id}`;
     vistos.set(t.id, s);
     // a vez acabou bem e há recado esperando: ele vai agora, e ninguém é avisado de uma revisão que ainda não chegou
-    if (!primeira && temFila(t.id) && entregaSozinho(antes, s)) { void entregarFila(t.id).then((r) => { if (r.erro) useAvisos.getState().push({ svc: 'frota', title: t.titulo, body: `O recado da fila não foi entregue. ${r.erro}`, tone: 'erro', rota }); }); continue; }
+    if (!primeira && vaiSozinha(filaDe(t.id)) && entregaSozinho(antes, s)) { void entregarFila(t.id).then((r) => { if (r.erro) useAvisos.getState().push({ svc: 'frota', title: t.titulo, body: `O recado da fila não foi entregue. ${r.erro}`, tone: 'erro', rota }); }); continue; }
+    // um recado está a caminho: a revisão que parece pronta ainda não chegou
+    if (useFila.getState().indo[t.id]) continue;
     // quem já está olhando a Frota vê a mudança no quadro
     if (a && !primeira && !(naFrota() && document.hasFocus())) useAvisos.getState().push({ svc: 'frota', ...a, rota });
   }

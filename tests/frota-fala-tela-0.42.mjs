@@ -1,6 +1,6 @@
 /**
  * Falar com o agente pela conversa da tarefa, o cartão que estica e a letra maior (0.42.1), na tela, com uma ponte de mentira.
- *   npm run build && npx vite preview --port 4173 &   →   node tests/frota-fala-tela-0.42.mjs [fila|erro|onde|gosto|letra|esticar|vivo] [pasta das fotos]
+ *   npm run build && npx vite preview --port 4173 &   →   node tests/frota-fala-tela-0.42.mjs [fila|erro|onde|gosto|letra|esticar|vivo|revisao] [pasta das fotos]
  */
 import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url), { chromium, espera, abrirTela } = req('./apoio/ponte-tela.cjs'), { montarConversa } = req('./apoio/conversa-exemplo.cjs');
@@ -315,6 +315,120 @@ const casos = {
       await p.getByRole('button', { name: 'Ir para o fim' }).click(); await espera(300); ok(await c.evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight) < 4, 'o botão leva ao fim'); ok(await p.getByRole('button', { name: 'Ir para o fim' }).count() === 0, 'e some');
       erros.push(...t.erros); await t.fecha();
     }
+  },
+  /** O que a revisão independente achou (0.42.1): fila maior que uma mensagem, entrega que falhou, ordem, rolagem e foco. */
+  async revisao() {
+    const parado = `Object.assign(F.lista[0], { atividade: 'parado', resposta: 'Pronto. A busca está na lista.', turnos: 1 });`;
+    // o motor de verdade recusa mais de 40 000 letras numa mensagem (electron/frota.cjs, lerPedido)
+    const comLimite = `{ const m0 = F.aoMandar; F.aoMandar = (t, texto) => { if (texto.length > 40000) throw new Error('Pedido grande demais. Resuma ou divida em duas tarefas.'); m0(t, texto); }; }`;
+    const acabar = (t) => t.muda((F) => { Object.assign(F.lista[0], { atividade: 'parado', resposta: 'Pronto.', turnos: (F.lista[0].turnos ?? 0) + 1 }); });
+    // cada achado no seu canto: um que falha não esconde os outros
+    const bloco = (f) => f().catch((e) => erros.push(`revisao: ${e.stack?.slice(0, 500)}`));
+    const guardadaDe = (l) => ({ 'trama.frota.fila': JSON.stringify({ [ID]: l.map((texto, i) => ({ n: i + 1, texto, em: i + 1 })) }) });
+    await bloco(async () => {
+      // dois recados grandes: juntos passam do que o agente aceita numa mensagem
+      const t = await abrirTela(nav, { montar: cena(comLimite) }), { p } = t; await abre(p); const c = campo(p);
+      igual(await c.getAttribute('maxlength'), '40000', 'o campo de recado tem o mesmo limite dos outros campos de pedido');
+      await c.fill('a'.repeat(25000)); await c.press('Enter'); await espera(250); await c.fill('b'.repeat(25000)); await c.press('Enter'); await espera(250);
+      igual((await guardada(p)).map((x) => x.length), [25000, 25000], 'dois recados grandes na fila');
+      await acabar(t); ok(await ate(async () => (await t.chamadas('mandar')).length === 1), 'a vez acabou: a fila começa a ir');
+      igual((await t.chamadas('mandar')).map((x) => x[1].length), [25000], 'vai só o que cabe numa mensagem');
+      ok(await ate(async () => (await guardada(p)).length === 1), 'o que não coube continua na fila'); await espera(400);
+      igual(await p.locator('.fcv-fala.voce.ruim').count(), 0, 'e nenhum recado fica marcado com erro');
+      await acabar(t); ok(await ate(async () => (await t.chamadas('mandar')).length === 2), 'na vez seguinte vai o resto');
+      igual((await t.chamadas('mandar')).map((x) => x[1][0]), ['a', 'b'], 'na ordem em que foi escrito'); ok(await ate(async () => (await guardada(p)).length === 0), 'e a fila esvazia');
+      erros.push(...t.erros.map((e) => `fila grande: ${e}`)); await t.fecha();
+    });
+    await bloco(async () => {
+      // uma entrega que falhou não se repete sozinha: o agente pode ter lido, e mandar duas vezes é pior do que esperar a pessoa
+      const t = await abrirTela(nav, { montar: cena(`F.mandarErro = 'O agente não confirmou o recado. Abra o terminal da tarefa e confira.';`), ls: guardadaDe(['Recado um.', 'Recado dois.']) }), { p } = t; await abre(p);
+      await acabar(t); ok(await ate(async () => (await t.chamadas('mandar')).length === 1), 'a vez acabou: tenta entregar');
+      ok(await ate(async () => (await p.locator('.fcv-fala.voce.ruim').count()) === 2), 'não deu: os dois recados ficam marcados');
+      igual(await p.locator('.fcv-fala.voce.ruim [role=alert]').count(), 1, 'o motivo aparece uma vez, e não uma por recado');
+      // o agente volta a trabalhar (leu o recado, afinal) e acaba a vez de novo
+      await t.muda((F) => { Object.assign(F.lista[0], { atividade: 'trabalhando', desde: Date.now(), ultimoSinal: Date.now() }); delete F.lista[0].resposta; }); await espera(350);
+      igual(await p.locator('.fcv-compor-nota').innerText(), 'Um recado não foi entregue. Mande de novo quando o Codex terminar a vez.', 'a nota diz que agora é com a pessoa');
+      await p.evaluate(() => { window.__f.mandarErro = ''; }); await acabar(t); await espera(900);
+      igual((await t.chamadas('mandar')).length, 1, 'a vez acabou de novo: o que falhou não vai sozinho outra vez'); igual((await guardada(p)).length, 2, 'e continua guardado');
+      await p.getByRole('button', { name: 'Mandar agora' }).click();
+      ok(await ate(async () => (await t.chamadas('mandar')).length === 2), 'quem manda de novo é a pessoa'); ok(await ate(async () => (await guardada(p)).length === 0), 'e aí a fila esvazia');
+      erros.push(...t.erros.map((e) => `entrega que falhou: ${e}`)); await t.fecha();
+    });
+    await bloco(async () => {
+      // o ajuste pedido pelo resumo não passa na frente do que já esperava na fila
+      const t = await abrirTela(nav, { montar: cena(parado), ls: guardadaDe(['Recado que esperava.']) }), { p } = t; await abre(p);
+      igual(await aba(p), 'Resumo', 'parado: abre no resumo'); const aj = p.locator('.fr-rodape .fr-ajuste');
+      await aj.locator('textarea').fill('Deixe o botão verde.'); await aj.getByRole('button', { name: 'Pedir ajuste' }).click();
+      ok(await ate(async () => (await t.chamadas('mandar')).length === 1), 'o ajuste do resumo vai');
+      igual(await t.chamadas('mandar'), [[ID, 'Recado que esperava.\n\nDeixe o botão verde.']], 'com a fila na frente, na ordem em que a pessoa escreveu');
+      ok(await ate(async () => (await guardada(p)).length === 0), 'e a fila esvazia'); await espera(500); igual((await t.chamadas('mandar')).length, 1, 'nada vai duas vezes');
+      erros.push(...t.erros.map((e) => `ajuste do resumo: ${e}`)); await t.fecha();
+    });
+    await bloco(async () => {
+      // no cartão aberto do Workspace: quem sobe para reler pela segunda vez também não é puxado para o fim
+      const t = await abrirTela(nav, { montar: cena(), onde: 'workspace' }), { p } = t;
+      await p.locator('.tt-tarefa .fr-titulo', { hasText: 'Busca de clientes' }).first().click(); await p.locator('.tt-aberto').waitFor(); await espera(1300);
+      const c = p.locator('.tt-aberto .fcv'), fim = () => c.evaluate((e) => Math.round(e.scrollHeight - e.scrollTop - e.clientHeight)), botao = p.locator('.tt-aberto').getByRole('button', { name: 'Ir para o fim' });
+      const passo = (k) => t.muda((F, n) => { const x = F.lista[0]; x.passos = [...x.passos, { n: 100 + n, tipo: 'leu', alvo: `src/arquivo-${n}.ts`, em: Date.now(), ok: true }]; x.ultimoSinal = Date.now(); }, k);
+      ok(await fim() < 4, `no cartão do Workspace, a conversa abre no fim (${await fim()} px)`); const h0 = await c.evaluate((e) => e.scrollHeight);
+      await c.evaluate((e) => { e.scrollTop = 0; }); await espera(300); ok(await botao.isVisible(), 'cartão: subiu, aparece "Ir para o fim"');
+      igual(await c.evaluate((e) => e.scrollHeight), h0, 'cartão: o botão não muda o tamanho da conversa');
+      await passo(1); await espera(450); ok(await c.evaluate((e) => e.scrollTop) < 40, 'cartão: o agente deu um passo, e quem relê continua onde estava');
+      await botao.click(); await espera(300); ok(await fim() < 4, 'cartão: o botão leva ao fim'); igual(await botao.count(), 0, 'cartão: e some');
+      await c.evaluate((e) => { e.scrollTop = 0; }); await espera(300); ok(await botao.count() === 1 && await botao.isVisible(), 'cartão: subiu de novo, o botão volta');
+      await passo(2); await espera(450); ok(await c.evaluate((e) => e.scrollTop) < 40, `cartão: outro passo do agente não puxa para o fim (${await c.evaluate((e) => Math.round(e.scrollTop))} px)`);
+      erros.push(...t.erros.map((e) => `rolagem no cartão: ${e}`)); await t.fecha();
+    });
+    await bloco(async () => {
+      // escrever um recado de várias linhas não tira a conversa do fim
+      const t = await abrirTela(nav, { montar: cena() }), { p } = t; await abre(p);
+      const c = p.locator('.fr-painel .fcv'), fim = () => c.evaluate((e) => Math.round(e.scrollHeight - e.scrollTop - e.clientHeight)), cp = campo(p);
+      ok(await fim() < 4, 'no painel, a conversa abre no fim'); await cp.click();
+      for (let i = 0; i < 6; i++) { await cp.pressSequentially(`linha ${i}`); await cp.press('Shift+Enter'); } await espera(250);
+      ok(await cp.evaluate((e) => e.offsetHeight) > 100, `o campo cresce com as linhas (${await cp.evaluate((e) => e.offsetHeight)} px)`);
+      await cp.pressSequentially(' e mais um pouco de texto', { delay: 25 }); await espera(450);
+      ok(await fim() < 4, `com o campo alto, cada letra digitada deixa a conversa no fim (ficou a ${await fim()} px)`); igual(await p.getByRole('button', { name: 'Ir para o fim' }).count(), 0, 'e o botão de voltar ao fim não aparece sem a pessoa subir');
+      erros.push(...t.erros.map((e) => `campo alto: ${e}`)); await t.fecha();
+    });
+    await bloco(async () => {
+      // o foco não cai no vazio: depois de pôr na fila pelo botão e depois de tirar um recado pelo teclado
+      const t = await abrirTela(nav, { montar: cena() }), { p } = t; await abre(p);
+      const cp = campo(p), form = p.locator('.fcv-compor'), foco = () => p.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName);
+      await cp.fill('Um.'); await form.getByRole('button', { name: 'Pôr na fila' }).click(); await espera(250);
+      igual(await foco(), 'Escrever para o agente', 'depois de pôr na fila pelo botão, o foco volta para o campo');
+      await cp.fill('Dois.'); await cp.press('Enter'); await espera(200);
+      await p.getByRole('button', { name: 'Tirar da fila: Um.' }).focus(); await p.keyboard.press('Enter'); await espera(250);
+      igual(await esperando(p), ['Dois.'], 'tirou pelo teclado'); igual(await foco(), 'Escrever para o agente', 'e o foco vai para o campo, em vez de sumir');
+      erros.push(...t.erros.map((e) => `foco: ${e}`)); await t.fecha();
+    });
+    await bloco(async () => {
+      // tarefa que já está no projeto: o recado que ficou não diz mais que está na fila
+      const junta = `Object.assign(F.lista[0], { atividade: 'parado', viva: false, juntada: { em: Date.now(), commit: 'abc' }, resposta: 'Pronto.' });`;
+      const t = await abrirTela(nav, { montar: cena(junta), ls: guardadaDe(['Recado que não foi.']) }), { p } = t; await abre(p);
+      if (await aba(p) !== 'Conversa') { await p.getByRole('tab', { name: 'Conversa' }).click(); await espera(400); }
+      igual(await esperando(p), ['Recado que não foi.'], 'tarefa já no projeto: o recado que ficou continua à vista');
+      igual(await p.locator('.fcv-fala.voce.espera time').innerText(), 'não enviado', 'mas não diz mais que está na fila');
+      igual(await p.locator('.fcv-sr').innerText(), '1 recado não foi enviado.', 'e quem não vê a tela ouve a mesma coisa');
+      igual(await p.locator('.fcv').getByRole('button', { name: /^Tirar da fila/ }).count(), 1, 'dá para tirar');
+      erros.push(...t.erros.map((e) => `já no projeto: ${e}`)); await t.fecha();
+    });
+    await bloco(async () => {
+      // a vez acabou e o recado da fila está a caminho: ninguém é chamado para revisar o que ainda vai mudar
+      const t = await abrirTela(nav, { montar: cena(`F.mandarMs = 2200;`), ls: guardadaDe(['Recado que esperava.']) }), { p } = t;
+      await p.locator('.sb-item', { hasText: 'Espaços' }).first().click(); await espera(700);
+      await t.muda((F) => { Object.assign(F.lista[0], { atividade: 'parado', resposta: 'Pronto.', turnos: 1, mudou: { arquivos: 0, mais: 0, menos: 0 } }); });
+      ok(await ate(async () => (await t.chamadas('mandar')).length === 1), 'fora da Frota: a vez acabou e a fila começa a ir');
+      await t.muda((F) => { F.lista[0].mudou = { arquivos: 2, mais: 52, menos: 2 }; }); await espera(900);
+      const corpo = await p.locator('body').innerText();
+      ok(!/Pronto para você revisar|Respondeu sem mudar arquivos/.test(corpo), 'com o recado a caminho, a pessoa não é chamada para revisar');
+      erros.push(...t.erros.map((e) => `aviso com recado a caminho: ${e}`)); await t.fecha();
+    });
+    await bloco(async () => {
+      // o tamanho guardado do cartão de uma tarefa que não existe mais sai do computador
+      const t = await abrirTela(nav, { montar: cena(), ls: { 'trama.frota.aberto': JSON.stringify({ [`t:${ID}`]: { w: 600, h: 560 }, 't:jasaiu': { w: 700, h: 600 }, 'a:/p|x.ts': { w: 420, h: 300 } }) } }), { p } = t; await espera(700);
+      igual(await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('trama.frota.aberto') ?? '{}')).sort()), ['a:/p|x.ts', `t:${ID}`].sort(), 'tamanho de cartão de tarefa que saiu da frota não fica guardado');
+      erros.push(...t.erros.map((e) => `tamanhos: ${e}`)); await t.fecha();
+    });
   },
 };
 for (const [n, f] of Object.entries(casos)) if (!qual || qual === n) await f().catch((e) => erros.push(`${n}: ${e.stack?.slice(0, 900)}`));

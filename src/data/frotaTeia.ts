@@ -36,6 +36,11 @@ export const caberAberto = ({ w, h }: Tam, id: string): Tam => { const m = LIMIT
 export function tamanhoAberto(id: string, tamanhos: Record<string, Tam> = {}): Tam {
   const x = tamanhos[id]; return x ? caberAberto(x, id) : ehTarefa(id) ? ABERTO.tarefa : ABERTO.arquivo;
 }
+/** Tarefa que saiu da frota leva o tamanho do cartão dela. O dos arquivos fica: é do projeto. Sem nada para tirar, devolve o mesmo objeto. */
+export function semTamanhosDe(tam: Record<string, Tam>, vivas: ReadonlySet<string>): Record<string, Tam> {
+  const ks = Object.keys(tam), fica = ks.filter((k) => !ehTarefa(k) || vivas.has(k.slice(2)));
+  return fica.length === ks.length ? tam : Object.fromEntries(fica.map((k) => [k, tam[k]]));
+}
 /** O que ficou guardado no computador. Qualquer coisa torta fica de fora. */
 export function lerTamanhos(cru: string | null): Record<string, Tam> {
   let x: unknown; try { x = JSON.parse(cru ?? ''); } catch { return {}; }

@@ -144,6 +144,8 @@ export const GUIA: Topic[] = [
     ],
     tips: [
       'A fila guarda até 5 recados por tarefa e continua lá se você fechar o trama.',
+      'Um recado não foi entregue? Ele fica vermelho, com o motivo, e não vai mais sozinho. Com o agente parado, clique em "Mandar agora", ou em "Tirar".',
+      'Recados muito grandes vão em partes: o que não cabe numa mensagem espera a vez seguinte, na mesma ordem.',
       'O agente parou no meio? Escreva assim mesmo: o recado abre o agente de novo.',
       'Quando o programa espera uma resposta no terminal, o campo avisa e o botão "Abrir o terminal" leva você até lá.',
       'Prefere acompanhar pelo terminal? Clique na aba "Terminal". O trama lembra a sua escolha nas próximas tarefas.',
