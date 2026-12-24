@@ -7,12 +7,14 @@ const base = process.env.BASE || 'http://localhost:4173';
 const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
 const b = await chromium.launch();
 const nova = async (w, h = 700) => { const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', (e) => erros.push(w + ': ' + e.message)); await p.addInitScript(() => { localStorage.setItem('trama.integrar.visto', '1'); localStorage.setItem('trama-leve', 'sempre'); }); return p; };
-const cortados = (p, dir) => p.evaluate((dir) => [...document.querySelectorAll('.page-hd button, .page-hd label, .page-hd h1, .esp-filtros button, .esp-cards .card, .esp-lado')].filter((e) => {
+// A dica dos botões do alto (0.42) é um texto escondido que sai para fora do botão. Ela não é o rótulo dele: fica de fora da medida.
+const SEM_DICA = '[data-dica]::after { display: none !important; }';
+const cortados = async (p, dir) => { if (!(await p.$('style[data-sem-dica]'))) await p.addStyleTag({ content: SEM_DICA }).then((e) => e.evaluate((x) => x.setAttribute('data-sem-dica', ''))); return p.evaluate((dir) => [...document.querySelectorAll('.page-hd button, .page-hd label, .page-hd h1, .esp-filtros button, .esp-cards .card, .esp-lado')].filter((e) => {
   const r = e.getBoundingClientRect(); if (!r.width) return false;
   const naBeira = r.right > innerWidth - (e.closest('.page-hd') ? dir : 0) + 1 || r.left < 0;
   const espremido = e.matches('button') && (e.scrollWidth > e.clientWidth + 1 || r.height > 44);
   return naBeira || espremido;
-}).map((e) => (e.getAttribute('aria-label') || e.textContent).slice(0, 30)), dir);
+}).map((e) => (e.getAttribute('aria-label') || e.textContent).slice(0, 30)), dir); };
 const telas = async (w, dir, rotas) => {
   const p = await nova(w);
   for (const rota of rotas) {
@@ -31,7 +33,7 @@ const quadro = async (w) => {
   ok(r.tools > 0 && !r.barra && !r.zoom, `${w}px: minimapa coberto: ${JSON.stringify(r)}`); await p.close();
 };
 await Promise.all([
-  telas(1024, 138, ['/', '/novelos', '/pessoas', '/materiais', '/trilhas', '/ajustes']), telas(820, 0, ['/', '/novelos']),
+  telas(1024, 138, ['/', '/novelos', '/pessoas', '/materiais', '/trilhas', '/ajustes', '/ajuda', '/frota']), telas(820, 0, ['/', '/novelos', '/pessoas', '/materiais', '/trilhas', '/ajustes', '/ajuda', '/frota']),
   (async () => { for (const w of [1240, 1440, 1680]) await quadro(w); })(),
 ].map((x) => x.catch((e) => erros.push(String(e).slice(0, 300)))));
 await b.close();

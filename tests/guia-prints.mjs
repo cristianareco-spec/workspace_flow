@@ -1,51 +1,28 @@
-// Gera os prints do Guia de uso (public/guia/*.png) com o app de desktop simulado.
-// Uso: npm run build && npx vite preview --port 4173 & node tests/guia-prints.mjs
+// Gera os prints do Guia de uso (public/guia/*.png) com o app de desktop simulado: criar, nota, painel, conectar, contas, minha-ia e mcp.
+// Uso: npm run build && npx vite preview --port 4173 & node tests/guia-prints.mjs [pasta: public/guia]
 import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const base = process.env.BASE || 'http://localhost:4173';
+const { chromium, abrirTela } = createRequire(import.meta.url)('./apoio/ponte-tela.cjs');
 const out = process.argv[2] || 'public/guia';
 
-// Ponte do Electron simulada: só o necessário para as telas aparecerem como no app.
-const mock = () => {
-  const values = {
-    'state.load': null,
-    'ai.status': { anthropic: false, openai: false, gemini: false, encrypted: true },
-    'accounts.status': { google: true, microsoft: true, notion: false, trello: false, atlassian: false, figma: false, miro: false, airtable: false },
-    'agents.status': [
-      { id: 'claude', name: 'Claude (Claude Code)', installed: true, loggedIn: true, version: '2.1.352 (Claude Code)' },
-      { id: 'codex', name: 'ChatGPT (Codex)', installed: true, loggedIn: false, version: 'codex-cli 0.179.0' },
-      { id: 'gemini', name: 'Gemini (Gemini CLI)', installed: false, loggedIn: false },
-    ],
-    'agents.mcpList': [{ name: 'stitch', url: 'https://stitch.googleapis.com/mcp', headers: { 'X-Goog-Api-Key': '••••' }, on: true }],
-    'app.info': { version: '0.11.0', data: 'C:\\Users\\voce\\AppData\\Roaming\\Trama', files: '', packaged: true, mcp: { command: 'Trama.exe', args: [], env: {} } },
-    'backup.list': [],
-  };
-  const make = (path) => new Proxy(function () {}, {
-    get(_t, k) {
-      if (k === 'then') return undefined;
-      if (path === '' && k === 'desktop') return true;
-      if (path === '' && k === 'platform') return 'win32';
-      return make(path ? `${path}.${String(k)}` : String(k));
-    },
-    apply() {
-      const last = path.split('.').pop();
-      if (path === 'state.load') return null;
-      if (/^on[A-Z]/.test(last)) return () => {};
-      return Promise.resolve(path in values ? values[path] : null);
-    },
-  });
-  window.trama = make('');
+// O que a ponte do Electron responde além do padrão: contas ligadas, os três agentes e um servidor MCP.
+const montar = () => {
+  const t = window.trama, de = (v) => () => Promise.resolve(v);
+  t.accounts.status = de({ google: true, microsoft: true, notion: false, trello: false, atlassian: false, figma: false, miro: false, airtable: false });
+  t.agents.status = de([
+    { id: 'claude', name: 'Claude (Claude Code)', installed: true, loggedIn: true, version: '2.1.352 (Claude Code)' },
+    { id: 'codex', name: 'ChatGPT (Codex)', installed: true, loggedIn: false, version: 'codex-cli 0.179.0' },
+    { id: 'gemini', name: 'Gemini (Gemini CLI)', installed: false, loggedIn: false },
+  ]);
+  t.agents.mcpList = de([{ name: 'stitch', url: 'https://stitch.googleapis.com/mcp', headers: { 'X-Goog-Api-Key': '••••' }, on: true }]);
 };
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1 });
-await page.addInitScript(mock);
-const errors = [];
-page.on('pageerror', (e) => errors.push(String(e)));
+const tela = await abrirTela(browser, { montar, onde: '/', w: 1440, h: 860 }), page = tela.p, errors = tela.erros;
+await page.addStyleTag({ content: '.primeiros, .pp-bolha, .pp, .bv-lista { display: none !important }' });
 const shot = (name) => page.screenshot({ path: `${out}/${name}.png` });
+const ir = async (u) => { await page.evaluate((x) => { history.pushState({}, '', x); dispatchEvent(new PopStateEvent('popstate')); }, u); await page.waitForTimeout(900); };
 
-await page.goto(base + '/');
-await page.getByRole('button', { name: 'Novo espaço', exact: true }).click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
+await page.getByRole('button', { name: 'Novo espaço', exact: true }).first().click(); await page.getByRole('button', { name: 'Começar em branco' }).click();
 await page.waitForTimeout(800);
 // criar: nota recém-criada, vazia e em edição
 await page.keyboard.press('n'); await page.mouse.click(560, 320); await page.waitForTimeout(500);
@@ -68,11 +45,11 @@ await shot('painel');
 await page.mouse.click(1100, 760); await page.waitForTimeout(200);
 await page.keyboard.press('g'); await page.waitForTimeout(700);
 await shot('conectar');
-for (const [sec, name] of [['contas', 'contas'], ['conta', 'minha-ia'], ['mcpx', 'mcp']]) {
-  await page.goto(`${base}/ajustes?secao=${sec}`); await page.waitForTimeout(700);
+await ir('/ajustes?secao=contas');
+for (const [secao, name] of [['Contas conectadas', 'contas'], ['Usar minha conta de IA', 'minha-ia'], ['Servidores MCP extras', 'mcp']]) {
+  await page.getByRole('button', { name: secao, exact: true }).click(); await page.mouse.move(900, 820); await page.waitForTimeout(700);
   await shot(name);
 }
-await page.goto(`${base}/ajuda#arquivos`); await page.waitForTimeout(600);
-await page.screenshot({ path: `${process.argv[3] || out}/../guia-tela.png` });
 console.log(JSON.stringify({ errors }));
 await browser.close();
+if (errors.length) process.exit(1);

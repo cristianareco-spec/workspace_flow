@@ -17,7 +17,9 @@ try {
   const d = page.getByRole('dialog', { name: 'Nova tarefa' }), campo = d.getByLabel('O que você quer?'); await campo.waitFor(); ok((await campo.inputValue()).startsWith('Onde: \n'), 'o modelo chega na janela'); await foto('modelo');
   await d.getByRole('button', { name: /Escolher pasta|Trocar/ }).click(); await d.getByText('ramo main').waitFor();
   await campo.fill('Onde: preco.txt\nescrever preco.txt um|dois|quatro\nEstá certo quando: aparece quatro'); await d.getByRole('button', { name: 'Começar' }).click(); await d.waitFor({ state: 'detached' });
-  await page.locator('.fr-painel').getByText('Pronto para você revisar').first().waitFor({ timeout: 15000 }); await page.getByRole('button', { name: 'Como conferir sem programar' }).click(); await page.locator('.jt-painel').waitFor(); await page.waitForTimeout(400); igual(await nome(), 'Conferir sem saber programar', 'da revisão para o jeito de conferir');
+  await page.locator('.fr-painel').getByText('Pronto para você revisar').first().waitFor({ timeout: 15000 });
+  // quem abriu a tarefa com o agente trabalhando fica na conversa (0.42); o caminho para conferir está no resumo
+  await page.locator('.fr-painel').getByRole('tab', { name: 'Resumo' }).click(); await page.getByRole('button', { name: 'Como conferir sem programar' }).click(); await page.locator('.jt-painel').waitFor(); await page.waitForTimeout(400); igual(await nome(), 'Conferir sem saber programar', 'da revisão para o jeito de conferir');
   await page.goBack(); await page.locator('.fr-quadro').waitFor(); ok((await rota()).startsWith('#/frota'), 'voltar traz para a Frota: ' + await rota());
   await page.evaluate(() => { location.hash = '#/ajuda#jeito-primeira-tarefa'; }); await page.locator('.jt-painel').waitFor(); await page.waitForTimeout(900); igual(await feitos(), [true, true, true, false], 'agente, projeto e tarefa de verdade esticam o fio'); await foto('fio');
   ok(!!proj, 'projeto');

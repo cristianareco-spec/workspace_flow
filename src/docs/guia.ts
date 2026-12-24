@@ -402,7 +402,7 @@ export const GUIA: Topic[] = [
   {
     id: 'processos-montar', title: 'Monte o processo da sua empresa', icon: 'route', version: '0.37',
     what: 'Um espaço de processos não nasce desenhado. Você descreve o processo (ou pede para a IA montar), junta os que precisar (comercial, implantação, CS, diretoria, dev, suporte…), ajusta as fases e liga um processo ao outro. O quadro nasce limpo, sem cards de exemplo.',
-    img: '/guia/processos-montar.png', imgAlt: 'Novo espaço, área Processos e pipes: processos Vendas B2B, Implantação e Customer Success com as fases numeradas, o tipo de cada fase (etapa, conclusão, fim alternativo), o limite de dias e a ligação "Card em Ganho cria card em Implantação"; no rodapé, Construir 3 processos',
+    img: '/guia/processos-montar.png', imgAlt: 'Novo espaço, área Processos e pipes: o processo Customer Success com as fases numeradas, o tipo de cada fase (etapa, conclusão, fim alternativo), o limite de dias e a ligação "Card em No ar cria card em Customer Success"; no rodapé, Construir 3 processos',
     steps: [
       'Clique em "Novo espaço" e escolha "Processos e pipes".',
       'Escreva como é o seu processo, por exemplo "comercial com 5 fases, implantação e CS", e clique em "Montar com IA" (no app do computador) ou "Montar pelo texto". Ou clique nos botões de "Juntar" para trazer um processo pronto para ajustar.',
@@ -955,7 +955,7 @@ export const GUIA: Topic[] = [
   {
     id: 'reservado', title: 'Espaço reservado e quem editou por último', icon: 'lock', version: '0.26',
     what: 'Um espaço reservado some para quem não é o dono dele, Dono ou Admin. E cada card mostra quem mexeu nele por último e há quanto tempo.',
-    img: '/guia/reservado.png', imgAlt: 'Tela de espaços com o menu de ações de um espaço aberto, mostrando a opção Reservar',
+    img: '/guia/reservado.png', imgAlt: 'Tela de espaços: o primeiro espaço com a etiqueta Reservado e o menu de ações do vizinho aberto, na opção Reservar',
     steps: [
       'Na tela Espaços, abra os três pontinhos do espaço e clique em Reservar.',
       'O espaço ganha a etiqueta RESERVADO e some das listas, da Rede e das abas das outras pessoas.',
@@ -1056,7 +1056,7 @@ export const GUIA: Topic[] = [
   {
     id: 'arquivar', title: 'Arquivar ou excluir um espaço', icon: 'folder', version: '0.24',
     what: 'Na tela inicial, cada espaço tem um menu de três pontinhos para arquivar ou excluir. Arquivar tira da frente sem apagar; excluir apaga de vez.',
-    img: '/guia/arquivar.png', imgAlt: 'Tela inicial com o menu de três pontinhos de um espaço aberto, mostrando Arquivar e Excluir',
+    img: '/guia/arquivar.png', imgAlt: 'Tela inicial com o menu de três pontinhos de um espaço aberto, mostrando Arquivar, Reservar e Excluir',
     steps: [
       'Na tela inicial, passe o mouse no espaço e clique nos três pontinhos, no canto de cima.',
       'Arquivar: o espaço sai da lista e vai para Arquivados. Nada é apagado.',
@@ -1457,7 +1457,7 @@ export const GUIA: Topic[] = [
   {
     id: 'avisos', title: 'Avisos de mensagens e deploys', icon: 'chat', version: '0.17',
     what: 'Chegou mensagem no WhatsApp, Slack, Discord ou Gmail abertos em Conversas, ou um deploy terminou no GitHub? Um cartão desliza no canto esquerdo com o ícone, quem mandou e o começo da mensagem.',
-    img: '/guia/avisos.png', imgAlt: 'Cartão de aviso do WhatsApp com foto, nome, mensagem e botão Responder',
+    img: '/guia/avisos.png', imgAlt: 'Ajustes, Avisos, com o cartão de aviso do WhatsApp no canto da tela: nome, mensagem e Responder',
     steps: [
       'Abra Conversas (Ctrl+Shift+M) e entre no serviço uma vez (QR code no WhatsApp, login nos outros).',
       'Pode fechar o painel: a conversa fica carregada e o aviso chega mesmo assim.',
@@ -1760,7 +1760,7 @@ export const GUIA: Topic[] = [
   {
     id: 'comecar', title: 'Criar no canvas', icon: 'plus', version: '0.11',
     what: 'Tudo o que você cria nasce vazio e já pronto para digitar: nada de título ou texto de exemplo para apagar.',
-    img: '/guia/criar.png', imgAlt: 'Card recém-criado, vazio, com o cursor no título',
+    img: '/guia/criar.png', imgAlt: 'Nota recém-criada, vazia, com o painel de estilo ao lado',
     steps: [
       'Escolha uma ferramenta na barra de baixo (Nota, Forma, Texto) e clique no canvas.',
       'Ou passe o mouse num elemento e clique no + do lado para criar outro já ligado.',

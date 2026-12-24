@@ -225,6 +225,26 @@ Feito:
 Falta testar em uso real:
 - Abrir uma pasta de verdade no app do Windows, clicar em Rodar e ver a Interface carregar.
 
+## 0.42.1 — Ajustes pedidos pelo dono antes da parte 2 (pronta no ramo, à espera da publicação)
+
+- [x] Pergunta de "Descartar" da Frota e de "Fechar sem salvar" no visual do trama, sem a caixa do Windows e sem texto cortado.
+- [x] Janela "Modelos prontos" com o mesmo visual do "Criar aqui".
+- [x] Barra lateral reorganizada: IA, conversas, comentários, sino e tema no alto de toda tela. A lua vira sol, com passagem suave de um tema ao outro.
+- [x] Frota: falar com o agente pela conversa da tarefa (com fila enquanto ele trabalha), cartão que estica, letra maior e ícone do agente se mexendo.
+- [x] Editor de telas: esticar e mexer com mais conforto, e um caminho para a IA mexer como prévia, sem salvar.
+- [x] Revisão independente da conversa da Frota, com os achados consertados (fila grande, entrega que falhou, ordem dos recados, rolagem e foco).
+
+Pedidos do dono em 24/12/2026, ainda sem data:
+
+- [ ] Ligar por MCP ou por chave: Notion, Vercel, Supabase, Google Cloud, Firebase, ChatGPT, Codex e Gemini (com geração de imagem para arrastar para a tela).
+- [ ] Biblioteca de estilos prontos dentro do Editor de telas (entra na parte 3).
+- [ ] Avisos dos agentes por fora do trama, no alto da tela do computador.
+- [ ] App para Mac e para Linux. Celular só depois da validação.
+- [ ] Reuniões: levar para o trama o que o agente ouviu numa reunião.
+- [ ] Quadro comum com muitos fluxos fica lento no zoom (relato do dono, ainda sem medida).
+- [ ] Outras caixas do Windows que ainda aparecem (confirmações de Novelos, Espaços, Ajustes e cards de código, e os pedidos de permissão dos agentes).
+- [ ] Mover e reordenar partes da tela arrastando, no Editor de telas.
+
 ## 0.42 — Editor de telas (em construção)
 
 Mexer na interface com a mão, vendo o código mudar ao lado, e salvar sem a IA no meio.

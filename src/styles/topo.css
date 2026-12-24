@@ -98,6 +98,15 @@ html[data-tema-vai]::view-transition-old(tema-botao), html[data-tema-vai]::view-
   .page-hd > .row > .busca:focus-within { min-width: 172px; }
   .page-hd form > .field { min-width: 72px; }
 }
+/* Mais estreita que isso só no navegador (o app não deixa): a busca vira só a lupa e abre quando a pessoa clica ou já escreveu.
+   Sem isso, os cinco botões do alto empurravam o tema para fora da janela na tela Espaços. */
+@container cabeca (max-width: 560px) {
+  .page-hd > .row { gap: 6px !important; }
+  .page-hd > .row > .busca:not(:focus-within):not(:has(input:not(:placeholder-shown))) { flex: 0 0 36px !important; min-width: 36px; gap: 0; padding: 0 9px; cursor: pointer; }
+  .page-hd > .row > .busca:not(:focus-within):not(:has(input:not(:placeholder-shown))) > :not(.ic) { flex: 0 1 0; width: 0; min-width: 0; padding: 0; opacity: 0; }
+  .page-hd > .row:has(.busca input:not(:placeholder-shown)) > .btn:not(.p) { display: none; }
+  .page-hd > .row > .busca:is(:focus-within, :has(input:not(:placeholder-shown))) { min-width: 120px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .tpo-corpo, .tpo-mordida, .tpo-raios, :is(.tpo-b, .ct-sino)[data-dica]::after { transition: none; }

@@ -2,33 +2,18 @@
 // Uso: npm run build && npx vite preview --port 4173 & node tests/guia-navegador.mjs
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const base = process.env.BASE || 'http://localhost:4173';
-const mock = () => {
-  const values = { 'state.load': null, 'accounts.status': { google: true, microsoft: true }, 'browser.makeDefault': 'settings', 'app.info': { version: '0.12.1', packaged: true } };
-  const make = (path) => new Proxy(function () {}, {
-    get(_t, k) {
-      if (k === 'then') return undefined;
-      if (path === '' && k === 'desktop') return true;
-      if (path === '' && k === 'platform') return 'win32';
-      return make(path ? `${path}.${String(k)}` : String(k));
-    },
-    apply() {
-      const last = path.split('.').pop();
-      if (/^on[A-Z]/.test(last)) return () => {};
-      return Promise.resolve(path in values ? values[path] : null);
-    },
-  });
-  window.trama = make('');
+const { abrirTela } = createRequire(import.meta.url)('./apoio/ponte-tela.cjs');
+const montar = () => {
+  const t = window.trama, de = (v) => () => Promise.resolve(v);
+  t.accounts.status = de({ google: true, microsoft: true }); t.browser.makeDefault = de('settings');
 };
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1440, height: 860 } });
-await page.addInitScript(mock);
-const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
-await page.goto(base + '/ajustes?secao=contas'); await page.waitForTimeout(700);
+const tela = await abrirTela(browser, { montar, onde: '/ajustes?secao=contas', w: 1440, h: 860 }), page = tela.p, errors = tela.erros;
+await page.addStyleTag({ content: '.primeiros, .pp-bolha, .pp, .bv-lista { display: none !important }' });
 await page.getByRole('button', { name: 'Tornar padrão' }).click(); await page.waitForTimeout(400);
 const msg = await page.getByText('Definir padrão').count();
 await page.screenshot({ path: (process.argv[2] || 'public/guia') + '/navegador.png' });
-await page.goto(base + '/ajuda#navegador-padrao'); await page.waitForTimeout(600);
+await page.evaluate(() => { history.pushState({}, '', '/ajuda#navegador-padrao'); dispatchEvent(new PopStateEvent('popstate')); }); await page.waitForTimeout(900);
 const guia = await page.getByText('Navegador confiável e padrão').count();
 console.log(JSON.stringify({ errors, msg, guia }));
 await browser.close();

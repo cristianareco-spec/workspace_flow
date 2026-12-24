@@ -619,6 +619,18 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Ajustes pedidos pelo dono antes da parte 2 do editor (0.42.1, pronta para publicar)
+
+- **Perguntas no visual do trama:** "Descartar" da Frota e "Fechar sem salvar" aparecem na tela do app, com o texto inteiro e dois botões. Quem apaga algo abre com o foco em Cancelar.
+- **Modelos prontos:** a janela ganhou o mesmo visual do "Criar aqui": categorias com ícone, busca em todas elas, retratos que carregam com a marca. Um interruptor "Peças / Modelos" liga as duas janelas.
+- **No alto de toda tela:** IA, conversas, comentários, sino e tema ficam no canto de cima, à direita. O sino mostra o número de novidades. A lua vira sol, e o tema novo entra varrendo a tela. A barra lateral ficou só com os lugares do trama, e Integrações foi para Outros.
+- **Falar com o agente (Frota):** a conversa da tarefa tem um campo de recado. Com o agente parado, vai na hora. Com ele trabalhando, espera numa fila de até 5 e vai sozinho quando a vez acaba. Fila grande vai em partes, na mesma ordem. Um recado que não foi entregue fica marcado e espera a pessoa mandar de novo.
+- **Cartão que estica e letra maior (Frota):** no Workspace, o cartão aberto estica pelo canto e guarda o tamanho. Três tamanhos de letra valem para a conversa, o resumo, as mudanças e o terminal. O ícone de cada agente se mexe enquanto ele trabalha.
+- **Editor de telas mais confortável:** o clique no texto de um botão escolhe o botão. As alças aparecem só no lado que responde, e a borda inteira puxa. O puxão para onde o espaço acaba, e o número avisa "no limite". Nada pula ao soltar.
+- **A IA no Editor de telas:** a conversa com a IA (e um agente de fora, pelo MCP) enxerga a tela pelo nome das partes, escolhe pelo texto e muda como prévia. Ela nunca salva: quem grava é a pessoa. Na primeira vez, o trama pergunta se a IA pode ler aquele projeto. O que foi digitado nos campos da tela não vai para ela.
+
+Guia de uso: Ajuda → "No alto de toda tela", "Falar com o agente" e "Editor de telas". Testes novos: `tests/pergunta-*`, `tests/modelos-tela-0.42.mjs`, `tests/topo-*`, `tests/frota-fala-*` e `tests/telas-esticar-*`, `tests/telas-soltar-*`, `tests/telas-ia-*`.
+
 ## Editor de telas: mexa na tela e o código muda junto (0.42.0, publicada)
 
 A tela de verdade do seu projeto abre numa janela do workspace da Frota. Você clica numa parte, muda com o mouse e salva. O trama acha a linha do código e grava só ela.

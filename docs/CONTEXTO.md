@@ -4,7 +4,7 @@ Documento de passagem: tudo o que um novo assistente (ou outra conta do Claude) 
 para continuar o projeto sem perder nada. Leia também `docs/ROADMAP.md` (lista do que foi pedido,
 entregue e pendente) e `README.md` (manual do usuário).
 
-Estado em 23/12/2026: **versão 0.42.0 publicada**, com o Editor de telas (parte 1). As partes 2, 3 e 4 do editor ainda não começaram.
+Estado em 24/12/2026: **versão 0.42.0 publicada**, com o Editor de telas (parte 1). A **0.42.1 está pronta no ramo `claude/amazing-fermat-lrth8q`**, à espera da palavra do dono para publicar: perguntas no visual do trama, Modelos prontos refeito, o alto de toda tela (sino, tema, IA), falar com o agente pela conversa da Frota, cartão que estica e Editor de telas mais confortável, com um caminho para a IA mexer como prévia. As partes 2, 3 e 4 do editor ainda não começaram (a parte 2 já foi aprovada).
 
 - Repositório: https://github.com/cristianareco-spec/workspace_flow
 - Última versão: https://github.com/cristianareco-spec/workspace_flow/releases/tag/v0.42.0
