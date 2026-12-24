@@ -55,7 +55,7 @@ async function abrir(op = {}) {
   await p.getByRole('radio', { name: 'Usar' }).click(); await espera(300); ok(await p.locator('.tp').count() === 0, 'no modo de usar o painel sai da frente'); await clica('.botao'); ok(await p.locator('.tp').count() === 0, 'e o clique é da página'); await p.getByRole('radio', { name: 'Editar' }).click(); await espera(300);
   // fechar com mudança por salvar pergunta
   const falas = []; let sim = false; const passou = await perguntasDaTela(p, falas, () => sim);
-  await bt('Fechar janela').click(); await passou(); ok(falas[0] === 'Fechar sem salvar as alterações?' && await p.locator('.jn').count() === 1, 'fechar com mudança pergunta', falas); sim = true; await bt('Fechar janela').click(); await passou(); await espera(300); ok(await p.locator('.jn').count() === 0, 'e com o sim fecha');
+  await bt('Fechar janela').click(); await passou(); ok(falas[0] === 'Fechar sem salvar as alterações?' && await p.locator('.jn').count() === 1, 'fechar com mudança pergunta', falas); sim = true; await bt('Fechar janela').click(); await passou(); await p.locator('.jn').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {}); ok(await p.locator('.jn').count() === 0, 'e com o sim fecha');
   await p.locator('.tt-projeto').getByRole('button', { name: 'Telas' }).click(); await p.locator('.tl-espera').waitFor({ state: 'detached' }); await espera(700); ok(await css('article.cartao', 'paddingTop', 0) === '16px', 'aberta de novo, a tela vem limpa'); falas.length = 0; await bt('Fechar janela').click(); await espera(500); ok(!falas.length && await p.locator('.jn').count() === 0, 'sem mudança fecha sem perguntar');
   ok(!t.erros.length, 'nenhum erro na página', t.erros); await t.fecha();
 }

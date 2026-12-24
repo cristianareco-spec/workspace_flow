@@ -15,6 +15,8 @@ import { roteiro } from './pagina.ts';
 import { chaveDe, lugarDe, planejar, resultado, somar, type Alvo, type Lugar, type Manda, type Operacao, type Plano, type RegraVista } from './planejar.ts';
 import { montarPaleta, type Paleta } from './tema.ts';
 import { mesmoValor, px } from './valores.ts';
+import { comTamanhoProprio, resumoParaIA, semMedidaPresa } from './esticar.ts';
+import { acharCoisa, agoraLimpo, alcasLimpas, coisasLimpas, linhasDaTela, relato, DA_TELA, type Coisa, type Escolha, type PedidoIA, type Recusa } from './paraIA.ts';
 
 /** A página do projeto: um navegador dentro do app, um quadro na web, ou o navegador do teste. */
 export type Pagina = { rodar: (codigo: string) => Promise<unknown>; url: () => string; recarregar: () => void };
@@ -36,7 +38,7 @@ const NADA: Vista = { fase: 'abrindo', modo: 'editar', el: null, achando: false,
 
 const nomeDo = (a: string) => a.split('/').pop() ?? a, pausa = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), plural = (n: number, um: string, mais: string) => `${n} ${n === 1 ? um : mais}`;
 /** Uma família de propriedades é uma mudança só para a pessoa: puxar o canto muda largura e altura. */
-const familia = (p: string) => (/^(width|height)$/.test(p) ? 'tamanho' : /radius$/.test(p) ? 'cantos' : /^(padding|margin)-/.exec(p)?.[1] ?? (/^border-/.test(p) ? 'borda' : /gap$/.test(p) ? 'vão' : p));
+const familia = (p: string) => (/^(width|height|flex-grow|flex-basis)$/.test(p) ? 'tamanho' : /radius$/.test(p) ? 'cantos' : /^(padding|margin)-/.exec(p)?.[1] ?? (/^border-/.test(p) ? 'borda' : /gap$/.test(p) ? 'vão' : p));
 const contar = (ops: Operacao[]) => somar(ops).reduce((n, o) => n + (o.tipo === 'texto' ? 1 : new Set(Object.keys(o.valores).map(familia)).size), 0);
 
 /** Leituras repetidas em seguida não voltam ao disco. Antes de gravar, a leitura é sempre direta. */
@@ -171,7 +173,7 @@ export class Sessao {
     const v = this.vivo, el = this.v.el; if (!v?.alvo || !el) { this.por({ onde: null }); return; }
     // antes da primeira mudança vale um ensaio, com a propriedade que a pessoa mais mexe entre as que ele já define
     const k = chaveDe(v.lugar), feitas = this.passos.flatMap((s) => s.ops).filter((o) => chaveDe(o.em) === k), p0 = ['padding-left', 'background-color', 'font-size', 'width', 'color'].find((p) => v.alvo!.pagina.manda[p]) ?? 'padding-left', ensaio: Operacao[] = [{ tipo: 'estilo', em: v.lugar, valores: { [p0]: /color/.test(p0) ? '#010203' : `${Math.round(px(v.css[p0])) + 7}px` } }];
-    const plano = feitas.length ? this.plano : this.planejar(ensaio), ops = feitas.length ? feitas : ensaio, doEl = plano.previas.filter((p) => p.em === k), regra = plano.previas.find((p) => p.pega.jeito === 'regra' && Object.keys(p.por).some((x) => ops.some((o) => o.tipo === 'estilo' && x in o.valores)));
+    const plano = feitas.length ? this.plano : this.planejar(ensaio), ops = feitas.length ? feitas : ensaio, doEl = plano.previas.filter((p) => p.em === k), regra = plano.previas.find((p) => p.pega.jeito === 'regra' && (!p.de || p.de.includes(k)) && Object.keys(p.por).some((x) => ops.some((o) => o.tipo === 'estilo' && x in o.valores)));
     const e = v.alvo.el, comp = e.componente && /^[A-Z]/.test(e.componente) ? e.componente : '', dono = doEl.length && doEl.every((p) => p.pega.jeito === 'fonte' && p.pega.dono !== undefined) ? v.alvo.donos[(doEl[0].pega as { dono: number }).dono] : null;
     let onde: Onde; const asVezes = doEl.find((p) => p.pega.jeito === 'fonte' && p.pega.asVezes), nesta = async (p: Plano['previas'][number]) => (await this.api<number>('quantos', this.daPrevia(p))) ?? 1;
     if (regra && regra.pega.jeito === 'regra') { const s = nomeNoArquivo(regra.pega.regra.seletor.replace(/:is\(([^()]*)\)/g, '$1')), q = await nesta(regra); onde = { jeito: 'regra', quantos: q, frase: `Vale para tudo que usa ${s}${q > 1 ? `: ${q} nesta tela` : ''}` }; }
@@ -189,14 +191,17 @@ export class Sessao {
 
   /* ---------- mudar ---------- */
   /** Uma mudança de estilo no escolhido: da mão, do teclado ou do painel. O mesmo `gesto` troca o que ele mesmo tinha posto. */
-  mudar(pedidos: Valores, gesto = `m${++this.g}`, fim = true) {
-    const valores = valoresLimpos(pedidos), el = this.v.el;
+  mudar(pedidos: Valores, gesto = `m${++this.g}`, fim = true) { void this.mudarE(pedidos, gesto, fim); }
+  /** O mesmo, para quem espera a tela responder antes de continuar (a IA). */
+  private async mudarE(pedidos: Valores, gesto: string, fim: boolean): Promise<void> {
+    // quem preenche o espaço que sobra ganha tamanho próprio junto com a medida: sem isso a largura escrita não muda nada
+    const limpos = valoresLimpos(pedidos), el = this.v.el, valores = el ? comTamanhoProprio(limpos, el) : limpos;
     // o painel só pede o que dá para escrever. Se um valor não passa, ele não some calado: a pessoa fica sabendo
-    if (fim && Object.keys(valores).length < Object.keys(pedidos ?? {}).length) this.por({ recado: { tom: 'atencao', texto: 'Este valor não tem um jeito certo de escrever aqui.' } });
+    if (fim && Object.keys(limpos).length < Object.keys(pedidos ?? {}).length) this.por({ recado: { tom: 'atencao', texto: 'Este valor não tem um jeito certo de escrever aqui.' } });
     if (!el || this.v.fase !== 'pronta' || !Object.keys(valores).length) return;
-    if (!this.vivo) { this.rascunho = { valores: { ...(this.rascunho?.gesto === gesto ? {} : this.rascunho?.valores), ...valores }, gesto, fim }; void this.api('mostrar', [...this.previas(), { chaves: [el.nasceu.chave], tirar: [], por: this.rascunho.valores }]); return; }
+    if (!this.vivo) { this.rascunho = { valores: { ...(this.rascunho?.gesto === gesto ? {} : this.rascunho?.valores), ...valores }, gesto, fim }; await this.api('mostrar', [...this.previas(), { chaves: [el.nasceu.chave], tirar: [], por: this.rascunho.valores }]); return; }
     const por = new Map<string, Operacao & { tipo: 'estilo' }>(); for (const [p, x] of Object.entries(valores)) { const em = this.lugarPara(this.vivo, p), k = chaveDe(em), o = por.get(k) ?? { tipo: 'estilo' as const, em, valores: {} }; o.valores[p] = x; por.set(k, o); }
-    this.passo(gesto, [...por.values()]); void this.atualizar(fim ? { em: this.vivo, valores, gesto } : undefined);
+    this.passo(gesto, [...por.values()]); await this.atualizar(fim ? { em: this.vivo, valores, gesto } : undefined);
   }
   /**
    * Dois cartões da mesma linha do código podem estar em situações diferentes (um ativo, outro não). Se quem manda na
@@ -259,7 +264,7 @@ export class Sessao {
   private async atualizar(fim?: { em: Vivo; valores: Valores; gesto: string }) {
     this.plano = this.planejar(this.passos.flatMap((p) => p.ops)); const limpo = this.plano.trocas.some((t) => t.edicoes.length);
     this.por({ mudancas: contar(this.passos.flatMap((p) => p.ops)), grava: limpo ? this.contarGrava() : 0, desfaz: this.passos.length + this.salvos.length > 0, refaz: this.refeitos.length > 0, falta: this.plano.nao.filter((n) => n.em).map((n) => ({ chave: n.em!, props: n.props, motivo: n.motivo })), ...(this.v.recado?.tom === 'ok' && Date.now() - this.recadoEm > 2500 ? { recado: null } : {}) });
-    this.mostrarCodigo(); const r = await this.pintar(); if (fim && r) this.fezEfeito(fim, r.css); if (fim || !this.passos.length) void this.contarOnde();
+    this.mostrarCodigo(); const r = await this.pintar(); if (fim && r) await this.fezEfeito(fim, r.css); if (fim || !this.passos.length) void this.contarOnde();
   }
   private contarGrava() { const fora = this.plano.nao, l = this.operacoes().map((o) => (o.tipo === 'texto' ? (fora.some((n) => n.em === chaveDe(o.em) && n.props.includes('texto')) ? null : o) : { ...o, valores: Object.fromEntries(Object.entries(o.valores).filter(([p]) => !fora.some((n) => (n.em === undefined || n.em === chaveDe(o.em)) && n.props.includes(p)))) })).filter((o): o is Operacao => !!o && (o.tipo === 'texto' || Object.keys(o.valores).length > 0)); return contar(l); }
   /** Põe a prévia na página. Durante um arrasto chegam muitas: só a última importa. */
@@ -269,12 +274,24 @@ export class Sessao {
     this.pintando = false; if (r && this.v.el) this.por({ css: r.css }); return r;
   }
   /** Uma medida que o espaço em volta não deixa mudar não vira código: a pessoa fica sabendo, e o valor volta. */
-  private fezEfeito({ em, valores, gesto }: { em: Vivo; valores: Valores; gesto: string }, css: Valores) {
+  private async fezEfeito({ em, valores, gesto }: { em: Vivo; valores: Valores; gesto: string }, css: Valores) {
     const u = this.passos[this.passos.length - 1]; if (this.vivo !== em || u?.gesto !== gesto) return;
     const presos = Object.entries(valores).filter(([p, v]) => /^-?[\d.]+px$/.test(v) && !mesmoValor(p, css[p], v)); if (!presos.length) return;
-    let volta = false; for (const o of u.ops) if (o.tipo === 'estilo') for (const [p, v] of presos) if (o.valores[p] === v) { const real = css[p], antes = em.css[p], anda = /px$/.test(real ?? '') && Math.abs(px(real) - px(antes)) > 1 && Math.abs(px(real) - px(v)) < Math.abs(px(antes) - px(v)); if (anda) o.valores[p] = `${Math.round(px(real))}px`; else { delete o.valores[p]; volta = true; } }
+    // o que fica tem que se sustentar: escrito no código, a tela mostra ele mesmo. Numa linha cheia, o tamanho que a tela
+    // mostra com o pedido não é esse: guardá-lo faria o elemento encolher de novo. Quem acha o valor certo é a página
+    const fica = new Map<string, string | null>();
+    for (const [p, v] of presos) {
+      const real = css[p], antes = em.css[p], anda = /px$/.test(real ?? '') && Math.abs(px(real) - px(antes)) > 1 && Math.abs(px(real) - px(v)) < Math.abs(px(antes) - px(v)); let f: string | null = null;
+      if (anda) { const n = /px$/.test(antes ?? '') ? await this.api<number | null>('firme', p, px(antes), px(v)) : null; f = n === null || n === undefined ? `${Math.round(px(real))}px` : Math.abs(n - px(antes)) > 1 ? `${Math.round(n)}px` : null; }
+      fica.set(p, f);
+    }
+    if (this.vivo !== em || this.passos[this.passos.length - 1] !== u) return;
+    let volta = false; for (const o of u.ops) if (o.tipo === 'estilo') for (const [p, v] of presos) if (o.valores[p] === v) { const f = fica.get(p); if (f) o.valores[p] = f; else { delete o.valores[p]; volta = true; } }
+    // a medida não ficou: o que entrou junto para ela valer também não fica
+    if (volta && this.v.el) { const fica = semMedidaPresa(Object.assign({}, ...u.ops.map((o) => (o.tipo === 'estilo' ? o.valores : {}))) as Valores, this.v.el); for (const o of u.ops) if (o.tipo === 'estilo') for (const p of Object.keys(o.valores)) if (!(p in fica)) delete o.valores[p]; }
     u.ops = u.ops.filter((o) => o.tipo === 'texto' || Object.keys(o.valores).length); if (!u.ops.length) this.passos.pop();
-    if (volta) this.por({ recado: { tom: 'atencao', texto: presos.some(([p]) => /^(width|height)$/.test(p)) ? 'Quem decide este tamanho é o elemento de fora. Escolha ele, ou mude o espaço em volta.' : 'Esta mudança não teve efeito nesta tela, então não guardei.', ia: true } }); void this.atualizar();
+    const medida = presos.some(([p]) => /^(width|height)$/.test(p));
+    if (volta) this.por({ recado: { tom: 'atencao', texto: medida && css.display === 'inline' ? 'Este texto acompanha a linha: largura e altura não valem para ele. Mude a letra ou os espaços, ou escolha o elemento de fora.' : medida ? 'Quem decide este tamanho é o elemento de fora. Escolha ele, ou mude o espaço em volta.' : 'Esta mudança não teve efeito nesta tela, então não guardei.', ia: true } }); await this.atualizar();
   }
 
   /* ---------- o código ao lado ---------- */
@@ -439,12 +456,128 @@ export class Sessao {
   /* ---------- pedir à IA ---------- */
   /** As mudanças deste ponto do código, em qualquer situação dele (ativo, desligado). */
   private daqui(): Operacao[] { const k = (l: Lugar) => (l.arquivo ? `${l.arquivo}:${l.linha}:${l.coluna}` : chaveDe(l)), v = this.vivo; return v ? this.operacoes().filter((o) => k(o.em) === k(v.lugar)) : []; }
+  /** Como dizer um lugar do código a quem vai ler: a tag, o componente, o arquivo e a linha. */
+  private chamar(x: Lugar | null, viv: Vivo | null) { return x?.arquivo ? `<${x.tag}>${x.componente ? ` do componente ${x.componente}` : ''}, em ${x.arquivo}, linha ${x.linha}` : viv ? `<${viv.visto.tag}${viv.classes.length ? ` class="${viv.classes.join(' ').slice(0, 160)}"` : ''}>` : 'este elemento'; }
   /** O pedido com tudo o que o trama já sabe: lugar, valores e o que não pode mudar. */
   pedido(soAqui = false, livre = ''): string {
-    const v = this.vivo, faltam = this.sobra(), l: string[] = [], nome = (x: Lugar | null, viv: Vivo | null) => (x?.arquivo ? `<${x.tag}>${x.componente ? ` do componente ${x.componente}` : ''}, em ${x.arquivo}, linha ${x.linha}` : viv ? `<${viv.visto.tag}${viv.classes.length ? ` class="${viv.classes.join(' ').slice(0, 160)}"` : ''}>` : 'este elemento');
+    const v = this.vivo, faltam = this.sobra(), l: string[] = [], nome = (x: Lugar | null, viv: Vivo | null) => this.chamar(x, viv);
     if (livre) l.push(`${livre.trim().replace(/[.\s]*$/, '')}.`, `O elemento é ${nome(v?.lugar ?? null, v)}.`);
     const ops = soAqui ? this.daqui() : faltam; if (ops.length) l.push(livre ? 'Junto com isso, deixe assim:' : 'Faça estas mudanças de aparência no código:');
     for (const o of ops) { const viv = this.vivos.get(chaveDe(o.em)) ?? null, onde = nome(o.em, viv); if (o.tipo === 'texto') l.push(`- ${onde}: troque o texto "${o.de}" por "${o.para}".`); else l.push(`- ${onde}: ${Object.entries(o.valores).map(([p, x]) => `${p}: ${x}${viv?.css[p] && viv.css[p] !== x ? ` (hoje ${viv.css[p]})` : ''}`).join('; ')}.`); }
     if (soAqui) l.push(`Vale só para este lugar. Os outros que usam o mesmo código continuam como estão.`); l.push('Use o jeito do projeto (as classes, as variáveis e os componentes que ele já tem) e não mude mais nada.'); return l.join('\n');
+  }
+
+  /* ---------- o caminho da IA (0.42.1) ---------- */
+  /** A lista da tela que a IA leu por último: o número de um item vale para ela. */
+  private listaIA: Coisa[] = [];
+  private async ate(f: () => boolean, ms: number) { const t = Date.now(), k = this.op.pressa ?? 1; while (!f()) { if (Date.now() - t > ms * k) return false; await pausa(25); } return true; }
+  /** Espera a tela ficar parada: aberta, com o escolhido achado no código e sem ninguém mexendo. Devolve o motivo, se não ficar. */
+  private async parada(ms: number): Promise<string> {
+    if (!this.pagina) return 'A tela do projeto não está aberta neste editor.';
+    const v = () => this.v; if (await this.ate(() => v().fase === 'pronta' && this.aberta && !v().achando && !v().puxando && !v().mexendo && !v().escrevendo && !this.pintando, ms)) return '';
+    return v().fase === 'salvando' ? 'O editor está salvando agora. Tente de novo em instantes.' : v().fase !== 'pronta' || !this.aberta ? 'A tela do projeto ainda está abrindo. Tente de novo em instantes.' : v().escrevendo ? 'A pessoa está escrevendo um texto na tela. Espere ela terminar.' : v().achando ? 'O editor ainda procura este elemento no código. Tente de novo em instantes.' : 'A pessoa está mexendo na tela agora. Espere ela soltar.';
+  }
+  /** A IA pediu para mexer com o editor no modo Usar: ele volta para Editar, e a resposta conta. */
+  private async paraEditar(): Promise<boolean> { if (this.v.modo === 'editar') return false; this.por({ modo: 'editar' }); await this.api('modo', 'editar'); return true; }
+  /**
+   * A IA escolhe sem clicar: pelo texto que a pessoa vê, pela tag, pelo número da lista, ou subindo para o de fora.
+   * Com mais de um candidato ela não chuta: devolve todos, e a IA escolhe pelo número.
+   */
+  private async escolherIA(e: Escolha): Promise<{ erro?: string; varios?: string[]; lista?: string[] }> {
+    let lugar: number[], da: Coisa | null = null;
+    if (e.subir) {
+      const l = this.v.el?.lugar; if (!l) return { erro: 'Nada está escolhido para subir a partir dele.' };
+      if (l.length - e.subir < 2) return { erro: 'Não há elemento mais de fora que este nesta tela.' }; lugar = l.slice(0, l.length - e.subir);
+    } else {
+      // pelo número vale a lista que a IA leu; pelo texto, a tela de agora
+      if (e.item === undefined || !this.listaIA.length) this.listaIA = coisasLimpas(await this.api('coisas', 400));
+      const r = acharCoisa(this.listaIA, e);
+      if ('nenhum' in r) return { erro: e.item !== undefined ? 'Esse item não está na lista.' : `Não achei ${e.texto ? `“${e.texto}”` : `<${e.tag}>`} nesta tela.`, lista: linhasDaTela(this.listaIA).itens };
+      if ('varios' in r) return { varios: linhasDaTela(this.listaIA, r.varios).itens };
+      da = this.listaIA[r.um]; lugar = da.lugar;
+    }
+    const n = this.v.el?.n; if (!(await this.api<boolean>('escolher', lugar, true))) return { erro: 'Esse elemento não está mais na tela.', lista: linhasDaTela(this.listaIA = coisasLimpas(await this.api('coisas', 400))).itens };
+    if (!(await this.ate(() => !!this.v.el && this.v.el.n !== n && !this.v.achando, 9000))) return { erro: 'O editor não conseguiu escolher este elemento agora. Tente de novo.' };
+    // pelo número: a tela pode ter mudado desde que a IA leu a lista
+    if (da && e.item !== undefined && this.v.el!.tag !== da.tag) return { erro: 'A tela mudou desde a lista.', lista: linhasDaTela(this.listaIA = coisasLimpas(await this.api('coisas', 400))).itens };
+    await this.contarOnde(); return {};
+  }
+  /** O escolhido para a IA: medido como a tela mostra agora, com o caminho até ele e o lugar no código. */
+  private async escolhidoIA(): Promise<Record<string, unknown> | string> {
+    const el = this.v.el, v = this.vivo; if (!el) return 'Nada escolhido. Escolha pelo texto que aparece no elemento (escolher), ou peça para a pessoa clicar nele.';
+    const a = agoraLimpo(await this.api('agora')), alcas = alcasLimpas(await this.api('alcas')), classe = (c: string) => { const p = c.split(/\s+/)[0] ?? ''; return p && p.length <= 28 ? `.${p}` : ''; };
+    // o texto vem só da leitura de agora: num campo ela traz o rótulo, nunca o que foi digitado
+    const o = resumoParaIA({ tag: el.tag, componente: el.componente, textos: a?.texto ? [a.texto] : [], caixa: a?.caixa ?? el.caixa, pai: el.pai, filhos: el.filhos, css: a?.css ?? this.v.css }, alcas);
+    o.caminho = el.trilha.slice(-5).map((t) => `${t.tag}${classe(t.classes)}`).join(' > ');
+    o.no_codigo = v?.alvo ? `${v.lugar.arquivo}, linha ${v.lugar.linha}` : this.v.motivo === 'varios' ? 'Mais de um lugar do código pode ser este elemento. O trama mostra a prévia, e quem grava é um agente de código.' : this.v.motivo === 'outra-pasta' ? 'Ele vem de fora da pasta do projeto. O trama mostra a prévia, mas não grava ali.' : 'O trama não achou este elemento no código. Ele mostra a prévia, e quem grava é um agente de código.';
+    if (this.v.onde) o.vale_para = this.v.onde.frase;
+    return o;
+  }
+  private porSalvarIA(): Record<string, unknown> | string {
+    const ops = this.operacoes(); if (!ops.length) return 'nada';
+    const lista = ops.slice(0, 20).map((o) => { const onde = this.chamar(o.em, this.vivos.get(chaveDe(o.em)) ?? null); return o.tipo === 'texto' ? `${onde}: texto “${o.de}” → “${o.para}”` : `${onde}: ${Object.entries(o.valores).map(([p, x]) => `${p}: ${x}`).join('; ')}`; });
+    return { mudancas: this.v.mudancas, o_trama_grava: this.v.grava, lista, ...(this.v.falta.length ? { so_um_agente_grava: this.v.falta.map((f) => `${f.props.join(', ')}: ${f.motivo}`) } : {}) };
+  }
+  /** O que a IA lê do editor: o escolhido, o que está por salvar e, se ela pedir, o que há na tela. Com `escolher`, escolhe antes de ler. */
+  async paraIA(op: { lista?: boolean; escolher?: Escolha | null } = {}): Promise<Record<string, unknown>> {
+    const espera = await this.parada(5000); if (espera) return { situacao: espera };
+    const o: Record<string, unknown> = {};
+    if (op.escolher) {
+      const voltou = await this.paraEditar(), r = await this.escolherIA(op.escolher);
+      if (r.erro) { o.nao_escolhi = r.erro; if (r.lista) o.na_tela = r.lista; } else if (r.varios) { o.nao_escolhi = 'Há mais de um elemento assim. Escolha pelo número: escolher { "item": número }.'; o.candidatos = r.varios; }
+      if (voltou) o.modo = 'O editor estava no modo Usar: voltei para Editar.';
+    }
+    o.modo ??= this.v.modo === 'editar' ? 'editar' : 'usar: a pessoa está usando a tela. Para mexer, o editor volta para editar.';
+    o.escolhido = await this.escolhidoIA(); o.por_salvar = this.porSalvarIA();
+    if (op.lista && !o.na_tela) { const l = linhasDaTela(this.listaIA = coisasLimpas(await this.api('coisas', 400))); o.na_tela = l.itens; if (l.mais) o.na_tela_mais = l.mais; }
+    o.aviso = DA_TELA; return o;
+  }
+  /**
+   * A IA muda o escolhido pelos mesmos passos da mão: prévia na tela, código ao lado e desfazer. A resposta diz o que
+   * entrou, o que o espaço em volta segurou, o que não teve efeito e como o elemento ficou. Nunca grava: salvar, e
+   * desfazer o que já foi salvo, é só da pessoa.
+   */
+  async mudarIA(p: PedidoIA): Promise<Record<string, unknown>> {
+    const espera = await this.parada(8000); if (espera) throw new Error(espera);
+    const o: Record<string, unknown> = {}, recusado: Recusa[] = [...p.recusados], mudou: string[] = [], fecha = async (nada = '') => {
+      if (mudou.length) o.mudou = mudou; if (recusado.length) o.recusado = recusado; if (nada || !(mudou.length || o.ajustado || o.desfez)) o.nada_mudou = nada || 'Nada mudou na tela.';
+      o.escolhido = await this.escolhidoIA(); o.por_salvar = this.porSalvarIA(); o.lembrete = 'É uma prévia: nada foi gravado no código. A pessoa confere na tela e salva (Ctrl+S) ou desfaz (Ctrl+Z).'; o.aviso = DA_TELA; return o;
+    };
+    if (await this.paraEditar()) o.modo = 'O editor estava no modo Usar: voltei para Editar.';
+    if (p.desfazer) {
+      // só o que ainda não foi salvo: voltar um arquivo gravado é decisão da pessoa
+      const s = this.passos.pop(); if (!s) recusado.push({ o_que: 'desfazer', motivo: 'Não há mudança por salvar. O que já foi salvo, só a pessoa desfaz.' });
+      else { this.refeitos.push(s); await this.atualizar(); o.desfez = s.ops.map((x) => (x.tipo === 'texto' ? `texto “${x.de}” → “${x.para}”` : Object.entries(x.valores).map(([k, y]) => `${k}: ${y}`).join('; '))).join('; '); }
+    }
+    if (p.escolher) {
+      const r = await this.escolherIA(p.escolher);
+      if (r.varios) { o.candidatos = r.varios; return fecha('Há mais de um elemento assim, então não mudei nada. Escolha pelo número: escolher { "item": número }.'); }
+      if (r.erro) { if (r.lista) o.na_tela = r.lista; return fecha(`${r.erro} Não mudei nada.${r.lista ? ' Escolha pelo número da lista.' : ''}`); }
+    }
+    const el = this.v.el, v = this.vivo, quer = Object.keys(p.valores).length > 0 || !!p.texto;
+    if (quer && (!el || !v)) return fecha('Nada está escolhido no editor. Mande escolher com o texto que aparece no elemento, ou peça para a pessoa clicar nele.');
+    if (el && v && Object.keys(p.valores).length) {
+      const gesto = `m${++this.g}`; await this.mudarE(p.valores, gesto, true);
+      const u = this.passos[this.passos.length - 1], ficou: Valores = u?.gesto === gesto ? Object.assign({}, ...u.ops.map((x) => (x.tipo === 'estilo' ? x.valores : {}))) : {}, r = relato(p.valores, ficou);
+      mudou.push(...r.mudou); if (r.ajustado.length) { o.ajustado = r.ajustado; o.ajustado_por_que = 'O espaço em volta não deixa passar disso.'; }
+      if (r.sem_efeito.length) { o.sem_efeito = r.sem_efeito; o.por_que = `${this.v.recado?.tom === 'atencao' ? this.v.recado.texto : 'Esta mudança não teve efeito nesta tela.'}${r.sem_efeito.some((x) => /^(width|height):/.test(x)) ? ' Para escolher o elemento de fora: escolher { "subir": 1 }.' : ''}`; }
+      if (r.junto.length) { o.junto = r.junto; o.junto_por_que = 'Ele preenchia o espaço que sobra: para a medida valer, passou a ter tamanho próprio.'; }
+    }
+    if (el && v && p.texto) {
+      const textos = el.textos, de = p.texto.de || (textos.length === 1 ? textos[0] : ''), nao = (motivo: string) => { recusado.push({ o_que: 'texto', motivo }); }, a = agoraLimpo(await this.api('agora'));
+      // o que está num campo é da pessoa: a IA não lê nem troca
+      if (!a || a.campo || /^(input|select|textarea)$/.test(el.tag)) nao('O texto de um campo não muda por aqui. Mude o rótulo ao lado dele, ou o arquivo do projeto.');
+      else if (!textos.length) nao('Este elemento não tem texto escrito direto nele. Escolha o elemento de dentro, que tem o texto.');
+      else if (!textos.includes(de)) nao(`Diga em texto_atual qual texto trocar. Este elemento tem: ${textos.slice(0, 6).map((t) => `“${t.slice(0, 60)}”`).join(', ')}.`);
+      else if (de === p.texto.para) nao('O texto já é este.');
+      else {
+        if (v.alvo && !this.textosDe.has(de)) this.textosDe.set(de, await this.loc.textos(de));
+        // a mesma conta de quando a pessoa dá dois cliques: só escreve se o texto está num lugar só do código
+        const plano = v.alvo ? this.planejar([{ tipo: 'texto', em: v.lugar, de, para: `${de} .` }]) : null;
+        if (!plano || plano.nao.length) nao(`${plano?.nao[0]?.motivo ?? 'Não achei este texto no código.'} Para trocar, mude o arquivo do projeto.`);
+        else { this.passo(`m${++this.g}`, [{ tipo: 'texto', em: v.lugar, de, para: p.texto.para }]); await this.atualizar(); mudou.push(`texto: “${de}” → “${p.texto.para}”`); }
+      }
+    }
+    if (this.vivo) await this.contarOnde(); return fecha();
   }
 }

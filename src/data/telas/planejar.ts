@@ -27,7 +27,7 @@ export type Projeto = { tema: Tema | null; /** Arquivos de estilo já lidos, pel
 /** Em quem a mudança aparece. `fonte`: os que nasceram na mesma linha (e têm estas classes); `regra`: todos os que a regra pega. */
 export type Pega = { jeito: 'fonte'; tem: string[]; /** Só os que vêm deste uso do componente: 0 é o mais perto. */ dono?: number; /** O pedaço do código só vale para um tipo ou uma situação (variant="outline", ativo ? … : …). */ asVezes?: boolean } | { jeito: 'regra'; regra: RegraVista };
 /** `em`: a chave do elemento em que a mudança nasceu (vazia quando a regra é de vários). */
-export type Previa = { em?: string; pega: Pega; tirar: string[]; por: Valores; texto?: { de: string; para: string } };
+export type Previa = { em?: string; /** Numa regra: os elementos que pediram a mudança. A regra pode ser de vários. */ de?: string[]; pega: Pega; tirar: string[]; por: Valores; texto?: { de: string; para: string } };
 export type Plano = { trocas: { arquivo: string; edicoes: Edicao[] }[]; previas: Previa[]; /** O que ficou de fora, e por quê. */ nao: { em?: string; props: string[]; motivo: string }[] };
 
 const MOTIVO = {
@@ -44,7 +44,9 @@ type Bloco = NonNullable<ReturnType<typeof acharRegra>>;
 type Regra = { lido: Lido; /** Onde o estilo começa, quando ele está dentro de outro arquivo. */ mais: number; bloco: Bloco };
 /** As trocas de todas as mudanças. Dois elementos que usam a mesma regra ou a mesma classe caem no mesmo pedaço do código. */
 class Soma {
-  mapa = new Map<string, Edicao[]>(); regras = new Map<string, Regra & { vista: RegraVista; v: Valores }>();
+  mapa = new Map<string, Edicao[]>(); regras = new Map<string, Regra & { vista: RegraVista; v: Valores; de: string[] }>();
+  /** O elemento que está pedindo agora: a regra guarda de quem veio cada mudança. */
+  agora = '';
   /** Falso quando outra mudança já quis outra coisa no mesmo pedaço: aí nada entra. */
   por(l: { arquivo: string; e: Edicao }[]): boolean {
     const novas = l.filter(({ arquivo, e }) => !(this.mapa.get(arquivo) ?? []).some((x) => x.de === e.de && x.ate === e.ate && x.novo === e.novo));
@@ -52,7 +54,7 @@ class Soma {
     for (const { arquivo, e } of novas) this.mapa.set(arquivo, [...(this.mapa.get(arquivo) ?? []), e]);
     return true;
   }
-  regra(r: Regra, vista: RegraVista, v: Valores) { const k = `${r.lido.arquivo}:${r.mais + r.bloco.from}`, x = this.regras.get(k); if (x) Object.assign(x.v, v); else this.regras.set(k, { ...r, vista, v: { ...v } }); }
+  regra(r: Regra, vista: RegraVista, v: Valores) { const k = `${r.lido.arquivo}:${r.mais + r.bloco.from}`, x = this.regras.get(k); if (x) { Object.assign(x.v, v); if (!x.de.includes(this.agora)) x.de.push(this.agora); } else this.regras.set(k, { ...r, vista, v: { ...v }, de: [this.agora] }); }
 }
 
 /* ---------- classes ---------- */
@@ -174,7 +176,7 @@ function texto(a: Alvo, de: string, para: string, p: Projeto, soma: Soma, plano:
 }
 
 /* ---------- o que pode ser pedido ---------- */
-const MEDIDA = /^-?\d+(\.\d+)?px$/, PALAVRA: Record<string, RegExp> = { 'text-align': /^(left|center|right|justify|start|end)$/, 'border-style': /^(none|solid|dashed|dotted|double)$/, 'font-weight': /^[1-9]00$/, 'flex-direction': /^(row|column)(-reverse)?$/, 'justify-content': /^(normal|flex-start|flex-end|start|end|center|space-between|space-around|space-evenly|stretch)$/, 'align-items': /^(normal|flex-start|flex-end|start|end|center|stretch|baseline)$/, 'justify-items': /^(normal|start|end|center|stretch)$/ };
+const MEDIDA = /^-?\d+(\.\d+)?px$/, PALAVRA: Record<string, RegExp> = { 'text-align': /^(left|center|right|justify|start|end)$/, 'border-style': /^(none|solid|dashed|dotted|double)$/, 'font-weight': /^[1-9]00$/, 'flex-direction': /^(row|column)(-reverse)?$/, 'justify-content': /^(normal|flex-start|flex-end|start|end|center|space-between|space-around|space-evenly|stretch)$/, 'align-items': /^(normal|flex-start|flex-end|start|end|center|stretch|baseline)$/, 'justify-items': /^(normal|start|end|center|stretch)$/, 'flex-grow': /^\d+(\.\d+)?$/, 'flex-basis': /^(auto|0%|\d+(\.\d+)?px)$/ };
 /**
  * O valor é um dos que o painel, a mão ou a IA podem pedir? Nada vindo da página ou da IA vai ao código sem passar por
  * aqui: só propriedade conhecida, e o valor tem de ser um que o próprio editor saberia escrever, do começo ao fim.
@@ -208,7 +210,7 @@ export function somar(ops: Operacao[]): Operacao[] {
 export function planejar(ops: Operacao[], alvo: (l: Lugar) => Alvo | null, p: Projeto): Plano {
   const soma = new Soma(), plano: Plano = { trocas: [], previas: [], nao: [] };
   for (const op of somar(ops)) {
-    const a = alvo(op.em), n = [plano.previas.length, plano.nao.length], em = chaveDe(op.em);
+    const a = alvo(op.em), n = [plano.previas.length, plano.nao.length], em = chaveDe(op.em); soma.agora = em;
     if (!a || !podeEscrever(a.lido.arquivo)) plano.nao.push({ props: op.tipo === 'estilo' ? Object.keys(op.valores) : ['texto'], motivo: MOTIVO.fora });
     else if (op.tipo === 'estilo') {
       const l = Object.entries(op.valores), bons = l.filter(([x, v]) => valido(x, v)), maus = l.filter(([x, v]) => !valido(x, v)).map(([x]) => x);
@@ -218,7 +220,7 @@ export function planejar(ops: Operacao[], alvo: (l: Lugar) => Alvo | null, p: Pr
   }
   for (const r of soma.regras.values()) {
     const e = mudarBloco(r.lido.texto, r.bloco, r.v, p.vars)?.map((x) => ({ arquivo: r.lido.arquivo, e: { de: x.de + r.mais, ate: x.ate + r.mais, novo: x.novo } }));
-    if (!e || !soma.por(e)) plano.nao.push({ props: Object.keys(r.v), motivo: e ? MOTIVO.briga : MOTIVO.valor }); else plano.previas.push({ pega: { jeito: 'regra', regra: { folha: r.vista.folha, caminho: r.vista.caminho, seletor: r.vista.seletor, arquivo: r.lido.arquivo } }, tirar: [], por: r.v });
+    if (!e || !soma.por(e)) plano.nao.push({ props: Object.keys(r.v), motivo: e ? MOTIVO.briga : MOTIVO.valor }); else plano.previas.push({ de: r.de, pega: { jeito: 'regra', regra: { folha: r.vista.folha, caminho: r.vista.caminho, seletor: r.vista.seletor, arquivo: r.lido.arquivo } }, tirar: [], por: r.v });
   }
   const lidos = new Map([...Object.values(p.estilos), ...somar(ops).flatMap((o) => { const a = alvo(o.em); return a ? [a.lido, ...a.donos.map((d) => d.lido)] : []; })].map((l) => [l.arquivo, l.texto]));
   // o que voltou ao valor de antes não é mudança

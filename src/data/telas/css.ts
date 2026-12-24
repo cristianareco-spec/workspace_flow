@@ -73,6 +73,14 @@ const fechar = (v: string[]) => (v.length === 2 ? (v[0] === v[1] ? [v[0]] : v) :
 /** Valor pronto para o arquivo: a cor em #rrggbb, ou o nome dela no projeto quando existe (var(--laranja)). */
 const escrito = (prop: string, v: string, vars: [string, string][]) => { if (/color$/.test(prop)) { const h = hex(v); return vars.find(([, x]) => hex(x) === h)?.[0] ?? (h ? corEscrita(h) : v); } return vars.find(([, x]) => x === v)?.[0] ?? v; };
 
+/** `flex: …` nas três partes: crescer, encolher e base. null quando não dá para ler com certeza (var(), calc(), a base escrita antes). */
+function lerFlex(v: string): [string, string, string] | null {
+  const p = separar(v.trim(), ' '), n = (x: string) => /^\d+(\.\d+)?$/.test(x), larg = (x: string) => /^(auto|content|(max|min|fit)-content|\d+(\.\d+)?(px|%|r?em|ch|vw|vh))$/.test(x);
+  if (p.length === 1) return p[0] === 'none' ? ['0', '0', 'auto'] : p[0] === 'auto' ? ['1', '1', 'auto'] : p[0] === 'initial' ? ['0', '1', 'auto'] : n(p[0]) ? [p[0], '1', '0%'] : larg(p[0]) ? ['1', '1', p[0]] : null;
+  if (p.length === 2) return n(p[0]) && n(p[1]) ? [p[0], p[1], '0%'] : n(p[0]) && larg(p[1]) ? [p[0], '1', p[1]] : null;
+  return p.length === 3 && n(p[0]) && n(p[1]) && (larg(p[2]) || p[2] === '0') ? [p[0], p[1], p[2]] : null;
+}
+
 /** As trocas dentro de um bloco. null: a regra usa um jeito de escrever que não dá para mudar com certeza. */
 export function mudarBloco(t: string, bloco: SyntaxNode, valores: Valores, vars: [string, string][] = []): Edicao[] | null {
   const ds = declaracoes(t, bloco), out: Edicao[] = [], novas: [string, string][] = [], falta = new Map(Object.entries(valores)), ult = (...n: string[]) => ds.reduce((a, d, i) => (n.includes(d.nome) ? i : a), -1);
@@ -100,6 +108,17 @@ export function mudarBloco(t: string, bloco: SyntaxNode, valores: Valores, vars:
     if (v.length <= 3) { const c = falta.get('border-color'), s = falta.get('border-style'); if (larg >= 0) { poe('w', novas[larg][1]); novas.splice(larg, 1); } if (s) { poe('s', s); falta.delete('border-style'); } if (c) { poe('c', escrito('border-color', c, vars)); falta.delete('border-color'); } troca(ds[b], v.join(' ')); }
   } else if (b < 0 && larg >= 0 && falta.has('border-style') && ult('border-style', 'border-color') < 0) {
     const c = falta.get('border-color'); novas[larg] = ['border', [novas[larg][1], falta.get('border-style')!, c && escrito('border-color', c, vars)].filter(Boolean).join(' ')]; falta.delete('border-style'); falta.delete('border-color');
+  }
+  // flex escrito numa linha só (flex: 1): a parte muda ali mesmo, quando é ali que ela foi escrita por último
+  const fx = ult('flex'), tres = fx >= 0 ? lerFlex(t.slice(ds[fx].vde, ds[fx].vate)) : null;
+  if (fx >= 0) {
+    let mudou = false;
+    for (const [x, k] of [['flex-grow', 0], ['flex-basis', 2]] as const) {
+      const v = falta.get(x); if (v === undefined || ult(x) > fx) continue;
+      // valor que só a página sabe (var, calc): a parte entra depois dele, numa linha dela
+      falta.delete(x); if (!tres) novas.push([x, v]); else if (tres[k] !== v) { tres[k] = v; mudou = true; }
+    }
+    if (tres && mudou) troca(ds[fx], tres.join(' '));
   }
   for (const [x, v0] of falta) {
     const v = escrito(x, v0, vars), i = ult(x, LOGICA[x]), f = x === 'background-color' || x === 'background-image' ? ult('background') : -1;
@@ -139,6 +158,13 @@ export function mudarEstiloJsx(l: Lido, a: Atributo, valores: Valores, vars: [st
   let o: SyntaxNode | null = l.arvore.resolveInner(v.de, 1); while (o && o.name !== 'JSXEscape') o = o.parent; o = o?.getChild('ObjectExpression') ?? null; if (!o) return null;
   const ps = o.getChildren('Property').map((p) => { const k = p.firstChild!, val = p.lastChild!; return { p, nome: k.name === 'Spread' ? '...' : t.slice(k.from, k.to).replace(/^['"]|['"]$/g, ''), val, dois: !!p.getChild(':') }; });
   const out: Edicao[] = [], novas: string[] = [], aspas = aspasDe(t), acha = (n: string) => { let r = -1; ps.forEach((x, i) => { if (x.nome === n) r = i; }); return r; };
+  // flex escrito numa linha só (flex: 1): a parte muda ali mesmo. Parte solta ao lado do atalho deixa o React perdido quando ela sai: ele tira o crescer, e o atalho não volta
+  const fx = acha('flex'), fy = fx >= 0 ? ps[fx] : null; valores = { ...valores };
+  if (fy && fy.dois && (fy.val.name === 'String' || fy.val.name === 'Number') && !ps.some((y, k) => k > fx && y.nome === '...')) {
+    const tres = lerFlex(t.slice(fy.val.from, fy.val.to).replace(/^['"]|['"]$/g, '')); let mudou = false;
+    if (tres) for (const [x, k] of [['flex-grow', 0], ['flex-basis', 2]] as const) { const v0 = valores[x]; if (v0 === undefined || acha(camelo(x)) > fx) continue; delete valores[x]; if (tres[k] !== v0) { tres[k] = v0; mudou = true; } }
+    if (tres && mudou) out.push({ de: fy.val.from, ate: fy.val.to, novo: valorJs('flex', tres.join(' '), fy.val.name === 'String' ? t[fy.val.from] : aspas) });
+  }
   for (const [prop, v0] of juntar(valores, (n) => acha(camelo(n)) >= 0)) {
     const x = escrito(prop, v0, vars), i = acha(camelo(prop)), depois = ps.some((y, k) => i >= 0 && k > i && (y.nome === '...' || (Object.entries(JUNTAS).some(([c, l2]) => camelo(c) === y.nome && l2.includes(prop)))));
     if (i < 0) { novas.push(`${camelo(prop)}: ${valorJs(prop, x, aspas)}`); continue; }

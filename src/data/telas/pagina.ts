@@ -35,7 +35,7 @@ export type Aviso =
 export type NaPrevia = { chaves: string[]; /** Só os que têm estas classes. */ tem?: string[]; /** Só os que vêm deste uso do componente. */ dono?: { i: number; chaves: string[] }; regra?: { folha: string; caminho: string[] }; tirar: string[]; por: Record<string, string>; texto?: { de: string; para: string } };
 
 /** As propriedades que o painel mexe. `border-color` e `border-style` valem pelos quatro lados. */
-export const PROPS = [...GRUPOS.flatMap((g) => g.partes), 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-align', 'color', 'background-color', 'background-image', 'border-color', 'border-style', 'opacity', 'box-shadow', 'justify-content', 'align-items', 'justify-items', 'flex-direction'];
+export const PROPS = [...GRUPOS.flatMap((g) => g.partes), 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-align', 'color', 'background-color', 'background-image', 'border-color', 'border-style', 'opacity', 'box-shadow', 'justify-content', 'align-items', 'justify-items', 'flex-direction', 'flex-grow', 'flex-basis'];
 type Cfg = { fora: string; props: string[]; escala: number; modo: 'editar' | 'usar'; css: string };
 const ESTILO = `
 :host{all:initial}
@@ -48,10 +48,16 @@ const ESTILO = `
 .eu{outline:calc(2px*var(--k)) solid #d93a17}
 .nome{background:#d93a17;color:#fff;padding:calc(1px*var(--k)) calc(6px*var(--k));border-radius:calc(5px*var(--k));font-size:calc(11px*var(--k));white-space:nowrap}
 .val{background:#d93a17;color:#fff;padding:calc(2px*var(--k)) calc(8px*var(--k));border-radius:calc(6px*var(--k));font-size:calc(12px*var(--k));font-variant-numeric:tabular-nums;white-space:nowrap}
-.pega{pointer-events:auto;width:calc(18px*var(--k));height:calc(18px*var(--k));margin:calc(-9px*var(--k)) 0 0 calc(-9px*var(--k));display:none;place-items:center}
-.pega.v{display:grid}
-.pega i{width:calc(9px*var(--k));height:calc(9px*var(--k));background:#fff;border:calc(2px*var(--k)) solid #d93a17;border-radius:calc(2.5px*var(--k))}
+.pega{pointer-events:auto}
+.pega i{position:absolute;left:var(--cx,50%);top:var(--cy,50%);translate:-50% -50%;width:calc(9px*var(--k));height:calc(9px*var(--k));background:#fff;border:calc(2px*var(--k)) solid #d93a17;border-radius:calc(2.5px*var(--k))}
+.pega.x i{left:var(--fio);top:50%;width:calc(6px*var(--k));height:min(calc(22px*var(--k)),60%);border-radius:calc(3px*var(--k))}
+.pega.y i{top:var(--fio);left:50%;height:calc(6px*var(--k));width:min(calc(22px*var(--k)),60%);border-radius:calc(3px*var(--k))}
+.pega.mini i{display:none}
 .pega:hover i,.pega.on i{background:#d93a17}
+.pega.x::before,.pega.y::before{content:"";position:absolute;background:#d93a17;opacity:0;border-radius:9px}
+.pega.x::before{top:0;bottom:0;left:var(--fio);width:calc(3px*var(--k));translate:-50% 0}
+.pega.y::before{left:0;right:0;top:var(--fio);height:calc(3px*var(--k));translate:0 -50%}
+.pega:hover::before,.pega.on::before{opacity:1}
 .faixa{pointer-events:auto;background:rgba(255,106,61,.26)}
 .faixa.vazia{background:transparent}
 .faixa:hover,.faixa.on{background:rgba(255,106,61,.5)}
@@ -82,7 +88,8 @@ function naPagina(cfg: Cfg) {
   const novo = (c: string, dentro: Node = raiz) => { const e = D.createElement('div'); e.className = c; dentro.appendChild(e); return e; };
   const vidro = novo('vidro'), passa = novo('c passa'), passaNome = novo('c nome'), irmaos: HTMLElement[] = [], faixas: Record<string, HTMLElement> = {}, vaos: HTMLElement[] = [], eu = novo('c eu');
   for (const l of ['top', 'right', 'bottom', 'left']) { faixas[l] = novo(`c faixa ${l === 'left' || l === 'right' ? 'x' : 'y'}`); faixas[l].dataset.p = `padding-${l}`; }
-  const pegas: Record<string, HTMLElement> = {}; for (const [k, c] of Object.entries({ n: 'ns', s: 'ns', e: 'ew', w: 'ew', nw: 'nwse', se: 'nwse', ne: 'nesw', sw: 'nesw' })) { pegas[k] = novo('c pega'); pegas[k].dataset.p = k; pegas[k].style.cursor = `${c}-resize`; pegas[k].appendChild(D.createElement('i')); }
+  // um lado inteiro dá para puxar (x: os lados em pé, y: os deitados). Os cantos ficam por cima deles
+  const pegas: Record<string, HTMLElement> = {}; for (const [k, c] of Object.entries({ n: 'ns', s: 'ns', e: 'ew', w: 'ew', nw: 'nwse', se: 'nwse', ne: 'nesw', sw: 'nesw' })) { pegas[k] = novo(`c pega${k.length > 1 ? '' : c === 'ew' ? ' x' : ' y'}`); pegas[k].dataset.p = k; pegas[k].style.cursor = `${c}-resize`; pegas[k].appendChild(D.createElement('i')); }
   const val = novo('c val'), sonda = novo('c');
   // enquanto a pessoa mexe, nada desliza de um valor para o outro: o que se lê da página é sempre o valor final
   const parada = new CSSStyleSheet(); parada.replaceSync('*,*::before,*::after{transition:none!important}');
@@ -105,7 +112,9 @@ function naPagina(cfg: Cfg) {
   const DE: Record<string, string> = { 'border-color': 'border-top-color', 'border-style': 'border-top-style' };
   /** As propriedades que uma animação da página está mexendo agora. Transição não conta: ela acaba sozinha. */
   const animadas = (e: Element): Set<string> => { const s = new Set<string>(); try { for (const a of e.getAnimations()) { if (a.playState !== 'running' || (typeof CSSTransition !== 'undefined' && a instanceof CSSTransition)) continue; for (const q of (a.effect as KeyframeEffect | null)?.getKeyframes() ?? []) for (const k of Object.keys(q)) if (!/^(offset|easing|composite|computedOffset)$/.test(k)) s.add(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)); } } catch { /* navegador sem esta leitura */ } return s; };
-  const lerCss = (e: Element) => { const s = estilo(e), o: Record<string, string> = {}; for (const p of [...cfg.props, 'display', 'position', 'flex-wrap', 'grid-template-columns']) { const v = s.getPropertyValue(DE[p] ?? p); o[p] = /color$|shadow$|image$/.test(p) ? emHex(v) : v; } return o; };
+  /** Texto solto no meio da linha: largura e altura não valem para ele, e o navegador devolve o que foi escrito como se valesse. */
+  const semMedida = (e: Element, display: string) => display === 'inline' && !e.matches('img,video,canvas,svg,math,iframe,embed,object,audio,input,select,textarea,button');
+  const lerCss = (e: Element) => { const s = estilo(e), o: Record<string, string> = {}, solto = semMedida(e, s.display); for (const p of [...cfg.props, 'display', 'position', 'flex-wrap', 'grid-template-columns']) { const v = s.getPropertyValue(DE[p] ?? p); o[p] = /color$|shadow$|image$/.test(p) ? emHex(v) : solto && (p === 'width' || p === 'height') ? 'auto' : v; } return o; };
 
   /* ---------- onde o elemento nasceu ---------- */
   const fibraDe = (e: any) => { for (const x of Object.keys(e)) if (x.startsWith('__reactFiber$')) { const f = e[x], p = e[`__reactProps$${x.slice(13)}`], a = f?.alternate; return a && p && f.memoizedProps !== p && a.memoizedProps === p ? a : f; } return null; };
@@ -167,7 +176,7 @@ function naPagina(cfg: Cfg) {
    * mesma importância, e o próprio navegador diz qual marca venceu. Depois as marcas saem.
    */
   const quemManda = (e: HTMLElement) => {
-    const l: Vista[] = [], classes = new Set(e.classList), conta: Record<string, string> = { ...GEMEAS }, props = new Set(cfg.props), marcas: [CSSStyleDeclaration, string][] = [];
+    const l: Vista[] = [], classes = new Set(e.classList), conta: Record<string, string> = { ...GEMEAS }, props = new Set(cfg.props), marcas: [CSSStyleDeclaration, string][] = [], escrito = e.getAttribute('style');
     if (estilo(e).direction === 'rtl') for (const [a, b] of [['padding-left', 'padding-right'], ['margin-left', 'margin-right'], ['border-left-width', 'border-right-width']]) for (const x in conta) conta[x] = conta[x] === a ? b : conta[x] === b ? a : conta[x];
     andar(e, (r) => { const ultimo = r.caminho.find((c) => !c.startsWith('@')) ?? '', f = fichas(ultimo).filter((c) => classes.has(c)).sort((a, b) => a.length - b.length); r.classe = f.pop() ?? ''; l.push(r); });
     const marcar = (s: CSSStyleDeclaration, v: string) => { const feitas = new Set<string>(); for (const q of [...s] as string[]) { const p = conta[q] ?? q; if (!props.has(p)) continue; const imp = s.getPropertyPriority(q), n = `--tl-${p}`; if (feitas.has(n) && !imp) continue; feitas.add(n); s.setProperty(n, v, imp); marcas.push([s, n]); } };
@@ -176,7 +185,8 @@ function naPagina(cfg: Cfg) {
       l.forEach((r, i) => marcar(r.estilo, String(i))); marcar(e.style, 'eu'); const c = estilo(e);
       for (const p of cfg.props) { const v = c.getPropertyValue(`--tl-${p}`).trim(), r = v === '' || v === 'eu' ? null : l[Number(v)]; const auto = (s: CSSStyleDeclaration) => (p.startsWith('margin') && [p, ...Object.keys(conta).filter((x) => conta[x] === p)].some((x) => s.getPropertyValue(x) === 'auto') ? { auto: true } : {});
         manda[p] = v === 'eu' ? { linha: true, ...auto(e.style) } : r ? { folha: r.folha, caminho: r.caminho, seletor: r.seletor, ...(r.classe ? { classe: r.classe } : {}), ...auto(r.estilo) } : null; }
-    } finally { for (const [s, n] of marcas) s.removeProperty(n); if (!e.getAttribute('style')) e.removeAttribute('style'); }
+      // as marcas saem, e o atributo volta letra por letra: o navegador reescreve o style quando alguém mexe nele
+    } finally { for (const [s, n] of marcas) s.removeProperty(n); if (e.getAttribute('style') !== escrito) { if (escrito === null) e.removeAttribute('style'); else e.setAttribute('style', escrito); } }
     return { manda, ativas: [...new Set(l.filter((r) => r.ativa && r.classe).map((r) => r.classe))], regras: l.filter((r) => r.ativa).slice(-40).map(({ folha, caminho, seletor }) => ({ folha, caminho, seletor })) };
   };
 
@@ -229,6 +239,15 @@ function naPagina(cfg: Cfg) {
     react ??= [...(D.body?.querySelectorAll('*') ?? [])].slice(0, 60).some((o) => fibraDe(o)); if (react) while (e && e !== D.body && !fibraDe(e)) e = e.parentElement;
     return e as HTMLElement | null;
   };
+  /**
+   * O clique pega a peça inteira (o botão, o link) e não o texto ou o ícone de dentro dela: é ela que a pessoa quer
+   * esticar. Com a peça já escolhida, o clique entra. Um cartão inteiro que é um link não conta: ali vale o que está embaixo do mouse.
+   */
+  const PECA = 'button,[role="button"],a,summary,[role="tab"],[role="menuitem"],[role="link"],[role="option"]';
+  const pecaDe = (e: HTMLElement | null): HTMLElement | null => {
+    const p = e?.parentElement?.closest<HTMLElement>(PECA) ?? null; if (!e || !p || nosso(p) || (sel && p.contains(sel)) || (react && !fibraDe(p))) return e;
+    const h = p.getBoundingClientRect().height; return h > 0 && h <= 72 ? p : e;
+  };
   const caixaDe = (e: Element): Caixa => { const r = e.getBoundingClientRect(); return { x: r1(r.x), y: r1(r.y), w: r1(r.width), h: r1(r.height) }; };
   const nomeado = (e: Element) => { const o = origem(e); return { tag: e.tagName.toLowerCase(), componente: o.componente, classes: classeDe(e) }; };
   const trilhaDe = (e: Element) => { const l: NaTela['trilha'] = []; for (let x: Element | null = e; x && x !== R; x = x.parentElement) l.unshift(nomeado(x)); return l.slice(-60); };
@@ -246,8 +265,8 @@ function naPagina(cfg: Cfg) {
   };
   const marcaIrmaos = () => { irmaosDe = sel ? (indice().get(chaveDe(sel)) ?? []).filter((e) => e !== sel).slice(0, 60) : []; };
   /** As setas do teclado: toques seguidos são um gesto só, e ele fecha no elemento em que começou, nunca no seguinte. */
-  let solta2 = 0, andando: { p: string; v: number } | null = null; const largaSetas = () => { clearTimeout(solta2); const a = andando; if (!a) return; andando = null; muda({ [a.p]: `${a.v}px` }, true); };
-  const escolher = (e: HTMLElement | null) => { fecharTexto(); largaSetas(); sel = e; trilhaSel = e ? lugarDo(e) : []; n++; parte = ''; marcaIrmaos(); assina = assinatura(); diz(e ? { t: 'escolheu', el: ficha() } : { t: 'nada' }); passaEm(null); desenha(true); };
+  let solta2 = 0, andando: { p: string; v: number } | null = null; const largaSetas = () => { clearTimeout(solta2); const a = andando; if (!a) return; andando = null; muda({ [a.p]: `${a.v}px` }, true); resondar(); };
+  const escolher = (e: HTMLElement | null) => { fecharTexto(); largaSetas(); sel = e; trilhaSel = e ? lugarDo(e) : []; n++; parte = ''; pedido = null; marcaIrmaos(); assina = assinatura(); diz(e ? { t: 'escolheu', el: ficha() } : { t: 'nada' }); passaEm(null); clearTimeout(sondaEm); resp = e ? sondar(e) : null; desenha(true); };
 
   /* ---------- o desenho por cima ---------- */
   let emPassa: Element | null = null, ultima = '', ultCaixa = '';
@@ -269,14 +288,26 @@ function naPagina(cfg: Cfg) {
   const desenha = (tudo = false) => {
     if (!sel || !sel.isConnected || modo !== 'editar') { some(eu, val, ...Object.values(pegas), ...Object.values(faixas), ...vaos, ...irmaos); if (ultima) { ultima = ultCaixa = ''; diz({ t: 'caixa', caixa: null }); } return; }
     const c = caixaDe(sel), s = estilo(sel), b = ['top', 'right', 'bottom', 'left'].map((l) => px(s.getPropertyValue(`border-${l}-width`))), p = ['top', 'right', 'bottom', 'left'].map((l) => px(s.getPropertyValue(`padding-${l}`)));
-    const g = vaosDe(sel), id = JSON.stringify([c, b, p, k, g, parte, indo]); if (id === ultima && !tudo) return; ultima = id;
+    const g = vaosDe(sel), id = JSON.stringify([c, b, p, k, g, parte, indo, vezSonda]); if (id === ultima && !tudo) return; ultima = id;
     poe(eu, c); const vazio = s.display === 'inline' || /^(img|input|textarea|select|video|canvas|svg|br|hr|iframe)$/i.test(sel.tagName) && !p.some(Boolean);
     // faixa sem espaço ainda: uma beirada fina que dá para puxar
     const fina = Math.min(7 * k, c.w / 5, c.h / 5), em = (i: number) => (p[i] > 1 ? p[i] : fina), dx = c.x + b[3], dy = c.y + b[0], dw = c.w - b[1] - b[3], dh = c.h - b[0] - b[2];
     const onde: Record<string, Caixa> = { top: { x: dx, y: dy, w: dw, h: em(0) }, bottom: { x: dx, y: dy + dh - em(2), w: dw, h: em(2) }, left: { x: dx, y: dy + (p[0] > 1 ? p[0] : 0), w: em(3), h: dh - (p[0] > 1 ? p[0] : 0) - (p[2] > 1 ? p[2] : 0) }, right: { x: dx + dw - em(1), y: dy + (p[0] > 1 ? p[0] : 0), w: em(1), h: dh - (p[0] > 1 ? p[0] : 0) - (p[2] > 1 ? p[2] : 0) } };
     ['top', 'right', 'bottom', 'left'].forEach((l, i) => { const f = faixas[l]; if (vazio || c.w < 14 * k || c.h < 14 * k) { some(f); return; } poe(f, onde[l]); f.classList.toggle('vazia', p[i] <= 1); f.classList.toggle('on', parte === `padding-${l}`); });
-    const meio: Record<string, [number, number]> = { nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5], se: [1, 1], s: [0.5, 1], sw: [0, 1], w: [0, 0.5] };
-    for (const [q, [x, y]] of Object.entries(meio)) { const h = pegas[q], curto = c.h <= 28 * k, fino = c.w <= 36 * k; if (s.display === 'inline' || (curto && fino ? q !== 'se' : (curto || fino) && q.length > 1)) { some(h); continue; } h.style.transform = `translate(${c.x + c.w * x}px,${c.y + c.h * y}px)`; h.classList.add('v'); h.classList.toggle('on', parte === q); }
+    // só aparece a alça que responde: a de um lado preso pelo espaço em volta enganaria a mão
+    const r = resp?.de === sel ? resp : null, anda = (q: string) => !!r && (r.fora[q] > 0 || r.dentro[q] > 0), FORA = 8 * k, DENTRO = 3 * k, T = 16 * k, pequeno = c.w < 40 * k || c.h < 40 * k;
+    for (const q of ['n', 's', 'e', 'w']) {
+      const h = pegas[q], pe = q === 'e' || q === 'w'; if (!anda(q)) { some(h); continue; }
+      // a faixa pega o lado inteiro, quase toda do lado de fora: por dentro ficam os espaços
+      poe(h, pe ? { x: q === 'e' ? c.x + c.w - DENTRO : c.x - FORA, y: c.y, w: FORA + DENTRO, h: c.h } : { x: c.x, y: q === 's' ? c.y + c.h - DENTRO : c.y - FORA, w: c.w, h: FORA + DENTRO });
+      h.style.setProperty('--fio', `${q === 'e' || q === 's' ? DENTRO : FORA}px`); h.classList.toggle('mini', (pe ? c.h : c.w) < 30 * k); h.classList.toggle('on', parte === q);
+    }
+    for (const q of ['nw', 'ne', 'se', 'sw']) {
+      const h = pegas[q]; if (!anda(q[0]) || !anda(q[1])) { some(h); continue; }
+      // num elemento pequeno o canto fica por fora, para não cobrir o que a pessoa está vendo
+      const cx = q[1] === 'e' ? c.x + c.w : c.x, cy = q[0] === 's' ? c.y + c.h : c.y, em = pequeno ? 2 * k : T / 2, x = q[1] === 'e' ? cx - em : cx - (T - em), y = q[0] === 's' ? cy - em : cy - (T - em);
+      poe(h, { x, y, w: T, h: T }); h.style.setProperty('--cx', `${cx - x}px`); h.style.setProperty('--cy', `${cy - y}px`); h.classList.toggle('on', parte === q);
+    }
     while (vaos.length < g.length) { const v = novo('c faixa vao'); raiz.insertBefore(v, eu); vaos.push(v); }
     vaos.forEach((v, i) => { const x = g[i]; if (!x) { some(v); return; } v.className = `c faixa vao ${x.eixo}${parte === (x.eixo === 'x' ? 'column-gap' : 'row-gap') ? ' on' : ''}`; v.dataset.p = x.eixo === 'x' ? 'column-gap' : 'row-gap'; poe(v, x.c); });
     while (irmaos.length < irmaosDe.length) { const v = novo('c irmao'); raiz.insertBefore(v, eu); irmaos.push(v); }
@@ -288,35 +319,94 @@ function naPagina(cfg: Cfg) {
   let vivo = true; const laco = () => { if (!vivo) return; if (sel && !sel.isConnected) reachar(); desenha(); if (emPassa && !emPassa.isConnected) passaEm(null); requestAnimationFrame(laco); };
 
   /* ---------- puxar ---------- */
-  const val2 = (e: Element, p: string) => px(estilo(e).getPropertyValue(p));
   const texto = (v: Record<string, string>) => { const l = Object.entries(v), t = (x: string) => String(Math.round(parseFloat(x))); return v.width && v.height ? `${t(v.width)} × ${t(v.height)}` : l.length ? t(l[0][1]) : ''; };
-  const muda = (valores: Record<string, string>, fim: boolean) => { diz({ t: 'muda', valores, gesto, fim }); mostraValor(fim ? '' : texto(valores)); };
-  /** Quanto o tamanho precisa crescer para a borda andar um ponto: num elemento centralizado, o dobro. */
-  const fator = (e: HTMLElement, eixo: 'width' | 'height', lado: 'left' | 'right' | 'top' | 'bottom') => meu(() => {
-    const s = e.style, a = e.getBoundingClientRect(), v = s.getPropertyValue(eixo), i = s.getPropertyPriority(eixo), t = s.getPropertyValue('transition'), ti = s.getPropertyPriority('transition');
-    s.setProperty('transition', 'none', 'important'); s.setProperty(eixo, `${val2(e, eixo) + 10}px`, 'important'); const d = Math.abs(e.getBoundingClientRect()[lado] - a[lado]);
-    if (v) s.setProperty(eixo, v, i); else s.removeProperty(eixo); if (t) s.setProperty('transition', t, ti); else s.removeProperty('transition'); if (!s.length && !previas.get(e)?.estilo) e.removeAttribute('style');
-    const g = previas.get(e); if (g) g.pos.estilo = e.getAttribute('style'); return d > 1 ? Math.min(2.5, 10 / d) : 1;
+  /** O tamanho que o puxão pediu por último. O número ao lado mostra o que a página fez com ele. */
+  let pedido: Record<string, string> | null = null, respondeu = true, cortado = false;
+  const real = () => { if (!sel || !pedido) return ''; const cs = estilo(sel), l: string[] = []; let preso = cortado; for (const p of ['width', 'height']) if (pedido[p]) { const v = px(cs.getPropertyValue(p)); l.push(String(Math.round(v))); if (Math.abs(v - px(pedido[p])) > 0.75) preso = true; } return l.join(' × ') + (preso ? ' · no limite' : ''); };
+  const muda = (valores: Record<string, string>, fim: boolean) => {
+    diz({ t: 'muda', valores, gesto, fim }); const tamanho = !fim && (valores.width !== undefined || valores.height !== undefined);
+    // o tamanho pedido pode não caber: quem diz o número é a página, quando a prévia chega
+    if (tamanho) { pedido = valores; if (!respondeu || !val.classList.contains('v')) mostraValor(texto(valores)); respondeu = false; } else { pedido = null; mostraValor(fim ? '' : texto(valores)); }
+  };
+  /**
+   * Para que lado o elemento estica. Cada lado diz quanto o tamanho precisa mudar para a borda andar um ponto, para
+   * fora e para dentro (0: a borda não sai do lugar). Um botão centralizado pede o dobro; um alinhado à direita só anda
+   * pela esquerda. `proprio`: a medida em que ele preenche o espaço que sobra e só responde com tamanho próprio.
+   */
+  type Resposta = { de: HTMLElement; fora: Record<string, number>; dentro: Record<string, number>; proprio: '' | 'width' | 'height' };
+  let resp: Resposta | null = null, vezSonda = 0, sondaEm = 0;
+  const proprioDe = (e: HTMLElement): Resposta['proprio'] => { const p = e.parentElement, cp = p && estilo(p), s = estilo(e); if (!cp || !/^(inline-)?flex$/.test(cp.display) || /^(absolute|fixed)$/.test(s.position)) return ''; return parseFloat(s.flexGrow) > 0 || s.flexBasis !== 'auto' ? (/^column/.test(cp.flexDirection) ? 'height' : 'width') : ''; };
+  /** Medir mexe no estilo do elemento por um instante. No fim o atributo volta letra por letra, e a página não percebe a visita. */
+  const medindo = <T,>(e: HTMLElement, f: (s: CSSStyleDeclaration) => T): T => meu(() => {
+    const antes = e.getAttribute('style'), igualAntes = assina === assinatura();
+    // ler o atributo antes de tirar: sem a leitura, o navegador devolve um style="" vazio para a página logo depois
+    try { return f(e.style); } finally { if (antes === null) { e.getAttribute('style'); e.removeAttribute('style'); } else e.setAttribute('style', antes); if (igualAntes) assina = assinatura(); }
   });
+  /** Mede mexendo de verdade no tamanho, dez pontos para cada lado, e desfaz. Nada disso chega ao código nem ao app. */
+  const sondar = (e: HTMLElement): Resposta => medindo(e, (s) => {
+    const era = ['width', 'height', 'flex-grow', 'flex-basis'].map((p) => [p, s.getPropertyValue(p), s.getPropertyPriority(p)] as const), cs = estilo(e), pr = proprioDe(e);
+    const fora: Record<string, number> = { n: 0, s: 0, e: 0, w: 0 }, dentro = { ...fora }, f = (d: number, passo: number) => (d >= passo / 4 ? Math.min(4, passo / d) : 0), repor = (quais: string[]) => { for (const [p, v, i] of era) if (quais.includes(p)) { if (v) s.setProperty(p, v, i); else s.removeProperty(p); } };
+    for (const eixo of ['width', 'height'] as const) {
+      const v = px(cs.getPropertyValue(eixo)), [a, b, ini, fim] = eixo === 'width' ? ['w', 'e', 'left', 'right'] as const : ['n', 's', 'top', 'bottom'] as const, menos = Math.min(10, v);
+      if (pr === eixo) { s.setProperty('flex-grow', '0', 'important'); s.setProperty('flex-basis', 'auto', 'important'); }
+      s.setProperty(eixo, `${v}px`, 'important'); const r0 = e.getBoundingClientRect();
+      s.setProperty(eixo, `${v + 10}px`, 'important'); const r1 = e.getBoundingClientRect(); fora[b] = f(r1[fim] - r0[fim], 10); fora[a] = f(r0[ini] - r1[ini], 10);
+      if (menos >= 2) { s.setProperty(eixo, `${v - menos}px`, 'important'); const r2 = e.getBoundingClientRect(); dentro[b] = f(r0[fim] - r2[fim], menos); dentro[a] = f(r2[ini] - r0[ini], menos); }
+      repor(pr === eixo ? [eixo, 'flex-grow', 'flex-basis'] : [eixo]);
+    }
+    vezSonda++; return { de: e, fora, dentro, proprio: pr };
+  });
+  /**
+   * O valor mais perto do pedido que se sustenta: escrito no elemento, a página mostra ele mesmo. Numa linha cheia,
+   * passar do espaço aperta o elemento e os vizinhos; o que fica é o maior tamanho que ainda cabe. Mede mexendo de
+   * verdade, como a sonda, e desfaz. Nulo quando não dá para saber (o tamanho de agora já não se sustenta).
+   */
+  const firme = (e: HTMLElement, p: string, de: number, para: number): number | null => { const sx = W.scrollX, sy = W.scrollY, r = medindo(e, (s) => {
+    const junto = proprioDe(e) === p, cs = estilo(e);
+    const vale = (c: number) => { s.setProperty(p, `${c}px`, 'important'); return Math.abs(px(cs.getPropertyValue(p)) - c) <= 0.05; }; let r: number | null = null;
+    if (junto) { s.setProperty('flex-grow', '0', 'important'); s.setProperty('flex-basis', 'auto', 'important'); }
+    if (vale(para)) r = para; else if (vale(de)) { let bom = de, ruim = para; for (let i = 0; i < 16 && Math.abs(ruim - bom) > 0.5; i++) { const m = (bom + ruim) / 2; if (vale(m)) bom = m; else ruim = m; } const perto = para > de ? Math.floor(ruim) : Math.ceil(ruim); r = (para > de ? perto > bom : perto < bom) && vale(perto) ? perto : para > de ? Math.max(Math.floor(bom + 0.01), de) : Math.min(Math.ceil(bom - 0.01), de); }
+    return r;
+  });
+    // medir pode ter encurtado a página por um instante: a rolagem volta para onde estava
+    if (W.scrollX !== sx || W.scrollY !== sy) W.scrollTo(sx, sy); return r;
+  };
+  /** A página mudou (uma prévia, o servidor, a janela): mede de novo, sem atrapalhar quem está puxando. */
+  const resondar = () => { clearTimeout(sondaEm); sondaEm = window.setTimeout(() => { if (!sel || !sel.isConnected || indo || escrevendo || andando || modo !== 'editar') return; resp = sondar(sel); desenha(true); }, 120); };
   type Mexida = { clientX: number; clientY: number; altKey: boolean; shiftKey: boolean; buttons?: number };
   /** O puxão em andamento. Fora da página o mouse é do trama, que conta por aqui onde ele está. */
   let puxao: { anda: (m: Mexida) => void; solta: () => void } | null = null;
   const puxar = (ev: PointerEvent, p: string, alvo: HTMLElement) => {
     if (!sel) return; const e = sel, s = estilo(e), x0 = ev.clientX, y0 = ev.clientY, caixaBorda = s.boxSizing === 'border-box', w0 = px(s.width), h0 = px(s.height), limite = (v: number) => Math.max(0, Math.round(v));
     largaSetas(); parte = p; gesto++; indo = true; alvo.setPointerCapture(ev.pointerId); diz({ t: 'pega', parte: p }); vidro.style.cursor = alvo.style.cursor || getComputedStyle(alvo).cursor;
-    const eixoX = /e|w/.test(p), eixoY = /n|s/.test(p), pega = p.length <= 2, fx = pega && eixoX ? fator(e, 'width', p.includes('e') ? 'right' : 'left') : 1, fy = pega && eixoY ? fator(e, 'height', p.includes('s') ? 'bottom' : 'top') : 1;
+    const eixoX = /e|w/.test(p), eixoY = /n|s/.test(p), pega = p.length <= 2, r = pega ? (resp?.de === e ? resp : (resp = sondar(e))) : null, ladoX = p.includes('e') ? 'e' : 'w', ladoY = p.includes('s') ? 's' : 'n';
+    // para o lado em que a borda não anda, o pedido segue o mouse: o número ao lado avisa que parou no limite
+    const fat = (q: string, paraFora: boolean) => (r ? (paraFora ? r.fora[q] : r.dentro[q]) : 0) || 1, proporcao = pega && eixoX && eixoY && /^(img|svg|video|canvas)$/i.test(e.tagName) && w0 > 0 && h0 > 0;
     const minX = caixaBorda ? px(s.paddingLeft) + px(s.paddingRight) + px(s.borderLeftWidth) + px(s.borderRightWidth) : 0, minY = caixaBorda ? px(s.paddingTop) + px(s.paddingBottom) + px(s.borderTopWidth) + px(s.borderBottomWidth) : 0, v0 = pega ? 0 : px(s.getPropertyValue(p)), op: Record<string, string> = { 'padding-left': 'padding-right', 'padding-right': 'padding-left', 'padding-top': 'padding-bottom', 'padding-bottom': 'padding-top' };
     let ult: Record<string, string> = {}, quadroPed = 0, ultimoEv: Mexida = ev;
+    // até onde dá para ir: além disso a linha aperta os vizinhos, e ao soltar o tamanho pularia. Mede aos poucos, um pouco à frente do mouse
+    const lim: Record<string, { bom: number; fim: number | null } | null> = {};
+    const cabe = (eixo: 'width' | 'height', v: number, v0: number, piso: number) => {
+      if (Math.abs(v - v0) < 0.5) return v; const mais = v > v0, k = eixo + (mais ? '+' : '-'), l = k in lim ? lim[k] : (lim[k] = { bom: v0, fim: null }); if (!l) return v;
+      if (l.fim === null && (mais ? v > l.bom : v < l.bom)) { const alvo = mais ? v + 64 : Math.max(piso, v - 64), r = firme(e, eixo, l.bom, alvo); if (r === null) { lim[k] = null; return v; } if (Math.abs(r - alvo) < 0.01) l.bom = alvo; else l.fim = r; }
+      if (l.fim !== null && (mais ? v > l.fim : v < l.fim)) { cortado = true; return l.fim; } return v;
+    };
     const conta = (m: Mexida): Record<string, string> => {
       const dx = m.clientX - x0, dy = m.clientY - y0;
-      if (pega) return { ...(eixoX ? { width: `${Math.max(Math.round(minX), limite(w0 + (p.includes('e') ? dx : -dx) * fx))}px` } : {}), ...(eixoY ? { height: `${Math.max(Math.round(minY), limite(h0 + (p.includes('s') ? dy : -dy) * fy))}px` } : {}) };
+      if (pega) {
+        const ox = ladoX === 'e' ? dx : -dx, oy = ladoY === 's' ? dy : -dy; let w = w0 + ox * fat(ladoX, ox >= 0), h = h0 + oy * fat(ladoY, oy >= 0); cortado = false;
+        // imagem e ícone pelo canto guardam a proporção: manda o eixo que mais andou. Com Shift, cada medida fica livre
+        const junto = proporcao && !m.shiftKey; if (junto) { if (Math.abs(ox) >= Math.abs(oy)) h = h0 * (Math.max(0, w) / w0); else w = w0 * (Math.max(0, h) / h0); }
+        if (eixoX) { const c = cabe('width', w, w0, minX); if (junto && c !== w) h = h0 * (c / w0); w = c; } if (eixoY) { const c = cabe('height', h, h0, minY); if (junto && c !== h) w = w0 * (c / h0); h = c; }
+        return { ...(eixoX ? { width: `${Math.max(Math.round(minX), limite(w))}px` } : {}), ...(eixoY ? { height: `${Math.max(Math.round(minY), limite(h))}px` } : {}) };
+      }
       const d = p === 'padding-left' || p === 'column-gap' ? dx : p === 'padding-right' ? -dx : p === 'padding-top' || p === 'row-gap' ? dy : -dy, v = `${limite(v0 + d)}px`;
       // Alt puxa os dois lados juntos; com Shift, os quatro
       return p.startsWith('padding') && m.shiftKey ? { 'padding-top': v, 'padding-right': v, 'padding-bottom': v, 'padding-left': v } : p.startsWith('padding') && m.altKey ? { [p]: v, [op[p]]: v } : { [p]: v };
     };
     // sem botão apertado, a pessoa soltou onde a página não viu
-    const anda = (m: Mexida) => { if (m.buttons === 0) { solta(); return; } ultimoEv = m; if (quadroPed) return; quadroPed = requestAnimationFrame(() => { quadroPed = 0; const v = conta(ultimoEv); if (JSON.stringify(v) !== JSON.stringify(ult)) { ult = v; muda(v, false); } }); };
-    const solta = () => { if (puxao?.solta !== solta) return; puxao = null; cancelAnimationFrame(quadroPed); alvo.removeEventListener('pointermove', anda); alvo.removeEventListener('pointerup', solta); alvo.removeEventListener('pointercancel', solta); alvo.removeEventListener('lostpointercapture', solta); indo = false; vidro.style.cursor = ''; const v = conta(ultimoEv), moveu = Math.abs(ultimoEv.clientX - x0) + Math.abs(ultimoEv.clientY - y0) > 1; if (moveu || Object.keys(ult).length) muda(v, true); else mostraValor(''); diz({ t: 'larga' }); desenha(true); };
+    const anda = (m: Mexida) => { if (m.buttons === 0) { solta(); return; } ultimoEv = m; if (quadroPed) return; quadroPed = requestAnimationFrame(() => { quadroPed = 0; const era = cortado, v = conta(ultimoEv); if (JSON.stringify(v) !== JSON.stringify(ult)) { ult = v; muda(v, false); } else if (era !== cortado && pedido && respondeu) mostraValor(real()); }); };
+    const solta = () => { if (puxao?.solta !== solta) return; puxao = null; cancelAnimationFrame(quadroPed); alvo.removeEventListener('pointermove', anda); alvo.removeEventListener('pointerup', solta); alvo.removeEventListener('pointercancel', solta); alvo.removeEventListener('lostpointercapture', solta); indo = false; vidro.style.cursor = ''; const v = conta(ultimoEv), moveu = Math.abs(ultimoEv.clientX - x0) + Math.abs(ultimoEv.clientY - y0) > 1; if (moveu || Object.keys(ult).length) muda(v, true); else mostraValor(''); pedido = null; cortado = false; diz({ t: 'larga' }); resondar(); desenha(true); };
     puxao = { anda, solta }; alvo.addEventListener('pointermove', anda); alvo.addEventListener('pointerup', solta); alvo.addEventListener('pointercancel', solta); alvo.addEventListener('lostpointercapture', solta);
   };
   /** As setas mexem no que a pessoa tocou por último: um espaço, um vão ou o tamanho. */
@@ -358,10 +448,10 @@ function naPagina(cfg: Cfg) {
   liga(raiz, 'pointerdown', (e: PointerEvent) => {
     const a = e.target as HTMLElement; if (a.tagName === 'TEXTAREA') return; if (e.button) return; e.preventDefault(); e.stopPropagation(); largaFila(); fecharTexto(); casa.focus({ preventScroll: true });
     const p = a.closest<HTMLElement>('[data-p]'); if (p) { puxar(e, p.dataset.p!, p); return; }
-    const alvo = embaixo(e.clientX, e.clientY); if (alvo !== sel) escolher(alvo);
+    const alvo = pecaDe(embaixo(e.clientX, e.clientY)); if (alvo !== sel) escolher(alvo);
   });
-  liga(raiz, 'pointermove', (e: PointerEvent) => { if (indo) return; const a = e.target as HTMLElement; if (a !== vidro) { passaEm(null); return; } const x = embaixo(e.clientX, e.clientY); if (x !== emPassa) passaEm(x === sel ? null : x); });
-  liga(raiz, 'pointerleave', () => passaEm(null)); liga(D, 'mouseleave', () => passaEm(null));
+  liga(raiz, 'pointermove', (e: PointerEvent) => { if (indo) return; const a = e.target as HTMLElement; if (a !== vidro) { passaEm(null); return; } const x = pecaDe(embaixo(e.clientX, e.clientY)); if (x !== emPassa) passaEm(x === sel ? null : x); });
+  liga(raiz, 'pointerleave', () => passaEm(null)); liga(D, 'mouseleave', () => passaEm(null)); liga(window, 'resize', resondar);
   liga(raiz, 'dblclick', (e: MouseEvent) => {
     if ((e.target as HTMLElement).tagName === 'TEXTAREA') return; e.preventDefault(); e.stopPropagation(); if (!sel) return;
     casa.style.setProperty('display', 'none', 'important'); const r = (D as any).caretPositionFromPoint?.(e.clientX, e.clientY), q = r?.offsetNode ?? D.caretRangeFromPoint?.(e.clientX, e.clientY)?.startContainer; casa.style.setProperty('display', 'block', 'important'); alojar();
@@ -385,10 +475,10 @@ function naPagina(cfg: Cfg) {
   let folhas = 0, assina = '', espera = 0; const assinatura = () => (sel ? [classeDe(sel), previas.has(sel) ? previas.get(sel)!.estilo : sel.getAttribute('style'), limpo(sel.textContent).slice(0, 200), folhas, sel.isConnected].join('|') : `${folhas}`);
   /** A página mudou sozinha. Um texto que ela escreveu deixa de ser prévia, mesmo que tenha ficado igual. */
   const viu = (l: MutationRecord[]) => { if (!l.length) return; mapa = react = null; for (const m of l) if (m.type === 'characterData') for (const a of previas.values()) a.textos = a.textos.filter((x) => x[0] !== m.target); };
-  const obs = new MutationObserver((l) => { viu(l); if (sel?.isConnected) trilhaSel = lugarDo(sel); if (l.some((m) => m.target === D.head || (m.target.parentElement ?? m.target as Element)?.closest?.('head,style'))) folhas++; clearTimeout(espera); espera = window.setTimeout(() => { if (sel) marcaIrmaos(); const a = assinatura(); if (a !== assina && !indo && !escrevendo) { assina = a; diz({ t: 'mexeu' }); } desenha(true); }, 140); });
+  const obs = new MutationObserver((l) => { viu(l); if (sel?.isConnected) trilhaSel = lugarDo(sel); if (l.some((m) => m.target === D.head || (m.target.parentElement ?? m.target as Element)?.closest?.('head,style'))) folhas++; clearTimeout(espera); espera = window.setTimeout(() => { if (sel) marcaIrmaos(); const a = assinatura(); if (a !== assina && !indo && !escrevendo) { assina = a; diz({ t: 'mexeu' }); } resondar(); desenha(true); }, 140); });
   const meu = <T,>(f: () => T): T => { viu(obs.takeRecords()); try { return f(); } finally { obs.takeRecords(); } };
   /** O elemento escolhido saiu da página: procura o que ficou no lugar dele. */
-  const reachar = () => { const e = doLugar(trilhaSel) as HTMLElement | null; if (e && sel && e.tagName === sel.tagName) { sel = e; marcaIrmaos(); } else sel = null; if (!sel) escolher(null); };
+  const reachar = () => { const e = doLugar(trilhaSel) as HTMLElement | null; if (e && sel && e.tagName === sel.tagName) { sel = e; marcaIrmaos(); resondar(); } else sel = null; if (!sel) escolher(null); };
   obs.observe(R, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'href'] });
 
   const temaDaPagina = (): TemaDaPagina => semPrevia(() => {
@@ -398,6 +488,19 @@ function naPagina(cfg: Cfg) {
     const raizReact = [D.body, ...(D.body?.querySelectorAll('*') ?? [])].slice(0, 60).map((e) => e && fibraDe(e)).find(Boolean), src = [...D.scripts].map((s) => s.src).join(' ');
     return { rem: px(cs.fontSize) || 16, vars, cores: cores.lista(40).filter(([c]) => c && c !== '#00000000'), nomes: nomes.lista(80), sombras: sombras.lista(12), raios: raios.lista(12), tw: /cdn\.tailwindcss\.com/.test(src) ? '3' : /@tailwindcss\/browser/.test(src) ? '4' : '', react: raizReact ? ('_debugStack' in raizReact ? '19' : '_debugSource' in raizReact ? '18' : 'pronta') : '', vue: !!D.querySelector('[data-v-app]') || [...(D.body?.children ?? [])].some((e) => '__vue_app__' in e) };
   });
+  /* ---------- o que a IA lê ---------- */
+  const CTRL = `${PECA},input,select,textarea,img,video,canvas,svg,h1,h2,h3,h4,h5,h6`;
+  /** O nome pelo qual a pessoa chama o elemento: o texto dele, ou o rótulo de um campo ou de uma imagem. Nunca o que foi digitado num campo. */
+  const CAMPO = 'input,select,textarea,[contenteditable]:not([contenteditable="false"])', campo = (e: Element) => e.matches(CAMPO);
+  /** O texto à vista dentro de um elemento, sem o desenho dos ícones e sem nada que esteja dentro de um campo. */
+  const aVista = (e: Element) => { const w = D.createTreeWalker(e, NodeFilter.SHOW_TEXT), o: string[] = []; for (let x = w.nextNode() as Text | null; x && o.length < 60; x = w.nextNode() as Text | null) if (x.data.trim() && !x.parentElement?.closest(`svg,script,style,${CAMPO}`)) o.push(x.data); return o.join(' ').slice(0, 400); };
+  const dito = (e: HTMLElement, controle: boolean) => {
+    const i = e as HTMLInputElement, a = (n: string) => e.getAttribute(n) ?? '';
+    if (campo(e)) return a('aria-label') || a('placeholder') || a('data-placeholder') || (i.labels?.[0] ? aVista(i.labels[0]) : '') || (e.tagName === 'INPUT' && /^(submit|button|reset)$/.test(i.type) ? i.value : '') || a('title') || a('name');
+    if (/^(IMG|VIDEO|CANVAS|svg)$/.test(e.tagName)) return a('alt') || a('aria-label') || a('title') || (e.tagName === 'svg' ? e.querySelector(':scope > title')?.textContent ?? '' : '');
+    return (controle ? aVista(e) : textosDe(e).map((t) => t.data).join(' ').slice(0, 400)) || a('aria-label') || a('title') || e.querySelector('svg > title')?.textContent || '';
+  };
+
   const api = {
     modo(m: 'editar' | 'usar') { modo = m; parar(m === 'editar'); vidro.style.display = m === 'editar' ? '' : 'none'; if (m === 'usar') { fecharTexto(); passaEm(null); } else alojar(); desenha(true); },
     escala(x: number) { escala(x); desenha(true); },
@@ -405,10 +508,33 @@ function naPagina(cfg: Cfg) {
     /** O botão "Escrever" do painel: o mesmo que dois cliques no primeiro texto do escolhido. */
     querEscrever() { const t = sel && textosDe(sel)[0]; if (!t) return false; pontoTexto = t; diz({ t: 'texto?', de: limpo(previas.get(sel!)?.textos.find((x) => x[0] === t)?.[1] ?? t.data) }); return true; },
     /** Escolhe pelo caminho na página, ou alguém da trilha do escolhido. */
-    escolher(l: number[] | null) { const e = l && (doLugar(l) as HTMLElement | null); escolher(e && e !== R && !nosso(e) ? e : null); return !!sel; },
+    escolher(l: number[] | null, ver = false) { const e = l && (doLugar(l) as HTMLElement | null); escolher(e && e !== R && !nosso(e) ? e : null); if (ver && sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return !!sel; },
     subir(quantos = 1) { let e = sel; for (let i = 0; i < quantos && e?.parentElement && e.parentElement !== R; i++) e = e.parentElement; if (e && e !== sel) { escolher(e); e.scrollIntoView({ block: 'nearest' }); } },
     /** Põe as mudanças na página. Devolve como o escolhido ficou. */
-    mostrar(l: NaPrevia[]) { meu(() => { tirar(); atual = l; por(); }); if (sel) marcaIrmaos(); desenha(true); return sel ? { caixa: caixaDe(sel), css: lerCss(sel) } : null; },
+    mostrar(l: NaPrevia[]) { meu(() => { tirar(); atual = l; por(); }); if (sel) marcaIrmaos(); if (pedido) { respondeu = true; mostraValor(real()); } resondar(); desenha(true); return sel ? { caixa: caixaDe(sel), css: lerCss(sel) } : null; },
+    /** Os lados do escolhido que respondem ao puxão, e a medida em que ele ganha tamanho próprio ao ser esticado. É o que a IA lê antes de mudar um tamanho. */
+    alcas() { if (!sel) return null; const r = resp?.de === sel ? resp : (resp = sondar(sel)), anda = (q: string) => r.fora[q] > 0 || r.dentro[q] > 0; return { lados: ['e', 'n', 'ne', 'nw', 's', 'se', 'sw', 'w'].filter((q) => [...q].every(anda)), proprio: r.proprio ? [r.proprio] : [] }; },
+    /** O escolhido como a tela mostra agora, com as mudanças: a caixa, o estilo e o texto que a pessoa lê nele. */
+    /** Entre o tamanho de antes e o pedido, o valor mais perto do pedido que a página mostra como foi escrito. */
+    firme(p: string, de: number, para: number) { return sel && cfg.props.includes(p) && Number.isFinite(de) && Number.isFinite(para) ? firme(sel, p, de, para) : null; },
+    agora() { return sel ? { caixa: caixaDe(sel), css: lerCss(sel), texto: limpo(dito(sel, sel.matches(CTRL))).slice(0, 120), campo: campo(sel) || !!sel.closest(CAMPO) } : null; },
+    /**
+     * O que a pessoa chama pelo nome nesta tela, na ordem da página: botões, links, campos, títulos, imagens e textos.
+     * É o que a IA lê para escolher sem clicar. O que a pessoa digitou nos campos fica de fora.
+     */
+    coisas(max = 400) {
+      const out: { lugar: number[]; tag: string; texto: string; w: number; h: number }[] = [], l = D.body ? D.body.querySelectorAll<HTMLElement>('*') : [];
+      for (let i = 0; i < l.length && i < 8000 && out.length < max; i++) {
+        const e = l[i]; if (nosso(e)) continue; const escreve = campo(e), controle = escreve || e.matches(CTRL); if (!controle && !textosDe(e).length) continue;
+        // o que está dentro de uma área de escrever é da pessoa: entra a área, pelo nome, e nada de dentro
+        if (!escreve && e.parentElement?.closest(CAMPO)) continue;
+        // o desenho de dentro de um ícone não é uma coisa da tela, e o texto de dentro de um botão é o botão: a mesma regra do clique
+        const s: Element | null = e.closest('svg'); if (s && s !== e) continue; const p = e.parentElement?.closest<HTMLElement>(PECA); if (p && !nosso(p)) { const h = p.getBoundingClientRect().height; if (h > 0 && h <= 72) continue; }
+        const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1 || estilo(e).visibility === 'hidden') continue;
+        out.push({ lugar: lugarDo(e), tag: e.tagName.toLowerCase(), texto: limpo(dito(e, controle)).slice(0, 80), w: r1(r.width), h: r1(r.height) });
+      }
+      return out;
+    },
     /** O que se sabe de um elemento que não é o escolhido. */
     fichaDe(l: number[], tag: string) { const e = doLugar(l) as HTMLElement | null; return e && e.tagName.toLowerCase() === tag && !nosso(e) ? ficha(e) : null; },
     /** Este lugar é de uma biblioteca: o que nasceu ali passa a valer pelo ponto do projeto em que ela foi usada. */
@@ -442,7 +568,7 @@ function naPagina(cfg: Cfg) {
     /** Os endereços em que a página pegou este arquivo do projeto, do mais novo ao mais velho. */
     modulos(arquivo: string) { const l = performance.getEntriesByType('resource').map((x) => x.name).filter((u) => { try { const p = decodeURIComponent(new URL(u).pathname).replace(/^\/@fs/, ''); return p.length > 4 && (`/${arquivo}`.endsWith(p) || p.endsWith(`/${arquivo}`)); } catch { return false; } }); return [...new Set([...l.reverse(), `${location.origin}/${arquivo.split('/').map(encodeURIComponent).join('/')}`])]; },
     pegar: (u: string, guardado: boolean) => fetch(u, guardado ? { cache: 'only-if-cached', mode: 'same-origin' } : { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : null), () => null),
-    sair() { puxao?.solta(); largaSetas(); vivo = false; escrevendo = null; meu(tirar); atual = []; obs.disconnect(); clearTimeout(espera); clearTimeout(solta2); for (const f of desliga) f(); parar(false); casa.remove(); delete W.__telas; },
+    sair() { puxao?.solta(); largaSetas(); vivo = false; escrevendo = null; meu(tirar); atual = []; obs.disconnect(); clearTimeout(espera); clearTimeout(solta2); clearTimeout(sondaEm); for (const f of desliga) f(); parar(false); casa.remove(); delete W.__telas; },
   };
   try { performance.setResourceTimingBufferSize(5000); } catch { /* navegador antigo */ }
   W.__telas = api; alojar(); api.modo(modo); assina = assinatura(); laco(); diz({ t: 'pronta' }); return 'ok';

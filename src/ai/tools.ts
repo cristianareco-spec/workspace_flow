@@ -1132,7 +1132,7 @@ const conta = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : 
 const elementos = (n: number) => conta(n, 'elemento', 'elementos');
 
 /** O que a IA pode fazer por quem só lê o espaço. */
-const SO_LE = new Set(['listar_espacos', 'ler_quadro', 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ler_material', 'ler_tela', 'mostrar_na_tela', 'dicas_de_uso', 'ver_frota', 'ler_mudancas_frota']);
+const SO_LE = new Set(['listar_espacos', 'ler_quadro', 'listar_arquivos', 'ler_codigo', 'buscar_codigo', 'ler_material', 'ler_tela', 'mostrar_na_tela', 'dicas_de_uso', 'ver_frota', 'ler_mudancas_frota', 'ver_editor_de_telas']);
 const podeMudar = () => canEdit(roleOf(useTrama.getState().me));
 
 export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /** Leitura do quadro: acima disto (em letras) vai o índice. 0 = sempre inteiro. */ cabe?: number; /** Chamado em cada gravação do quadro, na hora: só o que esta ferramenta mudou. */ aoGravar?: AoGravar } = {}): Promise<ToolResult> {
@@ -1380,6 +1380,22 @@ export async function runTool(name: string, args: Rec, via: Via = 'app', op: { /
     case 'dicas_de_uso': {
       const q = str(args.assunto) ?? '', { GUIA } = await import('../docs/guia'), js = buscarJeitos(q), ts = buscarTopicos(q, GUIA);
       return { output: js.length || ts.length ? { jeitos: js.map(paraIA), recursos: ts.map((t) => ({ nome: t.title, para_que_serve: t.what, passos: t.steps, dicas: t.tips?.slice(0, 4), onde_ver: `Ajuda → ${t.title}` })) } : { nada: 'O guia não tem nada com essas palavras.', jeitos_que_existem: JEITOS.map((j) => `${j.nome}: ${j.quando}`) }, summary: js.length || ts.length ? `Achou no guia: ${[...js.map((j) => j.nome), ...ts.map((t) => t.title.split(':')[0])].slice(0, 2).join(', ')}` : 'Não achou no guia' };
+    }
+    case 'ver_editor_de_telas': case 'mudar_no_editor_de_telas': {
+      const { editoresAbertos } = await import('../components/telas/sessoes'), { useAbertos } = await import('../data/frotaAbertos'), { escolhaDaIA, pedidoDaIA } = await import('../data/telas/paraIA');
+      // o da frente vem primeiro: é o que a pessoa está olhando
+      const z = new Map(useAbertos.getState().janelas.map((j) => [j.id, j.z])), abertos = editoresAbertos().sort((a, b) => (z.get(b.id) ?? -1) - (z.get(a.id) ?? -1)), mudar = name === 'mudar_no_editor_de_telas';
+      const rotulo = (e: (typeof abertos)[number]) => { const copia = e.root.startsWith('frota:') ? useFrota.getState().lista.find((t) => t.id === e.root.slice(6)) : null; return { id: e.id, ...(e.root.startsWith('frota:') ? { copia_da_tarefa: copia?.titulo ?? e.root.slice(6) } : { projeto: e.root.split(/[\\/]/).filter(Boolean).pop() ?? e.root }) }; };
+      const abrir = 'A pessoa abre na Frota: clica em "Workspace" e, no cartão do projeto, em "Telas".';
+      if (!abertos.length) { if (mudar) throw new Error(`Nenhum Editor de telas está aberto. ${abrir}`); return { output: { editores: [], como_abrir: abrir }, summary: 'Nenhum editor de telas aberto' }; }
+      const qual = str(args.editor), e = qual ? abertos.find((x) => x.id === qual) : abertos[0];
+      if (!e) throw new Error(`Não achei esse editor. Abertos: ${abertos.map((x) => x.id).join(', ')}.`);
+      // a tela é do projeto da pessoa: ver ou mexer nela pede a mesma licença de ler o código dele. Na web o editor só abre o exemplo
+      if (desktop?.agente) { const raiz = e.root.startsWith('frota:') ? useFrota.getState().lista.find((t) => t.id === e.root.slice(6))?.root ?? '' : e.root; if (!raiz) throw new Error('Não achei o projeto deste editor.'); await codigo.liberar(raiz, 'ler', via); }
+      const quem = { editor: rotulo(e), ...(abertos.length > 1 ? { editores: abertos.map(rotulo) } : {}) }, tagDe = (o: Rec) => (o.escolhido && typeof o.escolhido === 'object' ? `<${String((o.escolhido as Rec).tag)}>` : '');
+      if (!mudar) { const o = await e.s.paraIA({ lista: args.listar === true, escolher: escolhaDaIA(args.escolher) }); return { output: { ...quem, ...o }, summary: tagDe(o) ? `Olhou ${tagDe(o)} no editor de telas` : 'Olhou o editor de telas' }; }
+      const o = await e.s.mudarIA(pedidoDaIA(args)), feitas = Array.isArray(o.mudou) ? o.mudou.length : 0, ajustadas = Array.isArray(o.ajustado) ? o.ajustado.length : 0;
+      return { output: { ...quem, ...o }, summary: feitas + ajustadas ? `Mudou ${tagDe(o) || 'a tela'} no editor (prévia)` : o.desfez ? 'Desfez a última mudança no editor de telas' : 'Não mudou a tela' };
     }
     case 'ver_frota': {
       const { lista } = useFrota.getState(), { propostas, pareceres } = useFrotaIA.getState();

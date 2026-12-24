@@ -96,13 +96,16 @@ const ABAS: Record<Aba, { t: string; i: IconName; C: (p: P) => React.ReactNode }
 type Props = { s: Sessao; v: Vista; /** O tamanho da página reduzida e onde ela fica na área. */ area: { w: number; h: number }; folha: { x: number; y: number; e: number }; aba: Aba | null; aoAbrir: (a: Aba | null) => void; pedindo: boolean; aoPedir: (sim: boolean) => void; mandar: (texto: string) => void };
 export function Painel({ s, v, area, folha, aba, aoAbrir, pedindo, aoPedir, mandar }: Props) {
   const el = v.el!, quem = quemE(el), abas = abasDe(el), aberta = aba && abas.includes(aba) ? aba : null, p: P = { el, css: v.css, paleta: v.paleta, por: (x, g, f) => s.mudar(x, g, f) };
-  const caixa = useRef<HTMLElement>(null), [tam, setTam] = useState({ w: 312, h: 300 }), [lugar, setLugar] = useState<{ x: number; y: number } | null>(null), dentro = useRef(false), preso = useRef<{ x: number; y: number } | null>(null), espera = useRef(0), visto = useRef(-1), [texto, setTexto] = useState('');
+  const caixa = useRef<HTMLElement>(null), [tam, setTam] = useState({ w: 312, h: 300 }), [lugar, setLugar] = useState<{ x: number; y: number } | null>(null), dentro = useRef(false), preso = useRef<{ x: number; y: number } | null>(null), espera = useRef(0), visto = useRef(-1), devendo = useRef<(() => void) | null>(null), [texto, setTexto] = useState('');
   useLayoutEffect(() => { const e = caixa.current!, mede = () => setTam((t) => (t.w === e.offsetWidth && t.h === e.offsetHeight ? t : { w: e.offsetWidth, h: e.offsetHeight })); mede(); const o = new ResizeObserver(mede); o.observe(e); return () => { o.disconnect(); window.clearTimeout(espera.current); }; }, []);
   const c = el.caixa, x0 = folha.x + c.x * folha.e, y0 = folha.y + c.y * folha.e, w = c.w * folha.e, h = c.h * folha.e, cabe = (q: { x: number; y: number }) => ({ x: Math.max(8, Math.min(area.w - tam.w - 8, q.x)), y: Math.max(8, Math.min(area.h - tam.h - 8, q.y)) });
+  /** Fica onde está, a não ser que não caiba: aí anda só o que falta para caber. */
+  const ajusta = (l: { x: number; y: number } | null) => { if (!l) return l; const n = cabe(l); return n.x === l.x && n.y === l.y ? l : n; };
   // perto do elemento, e parado enquanto a pessoa mexe: ninguém acerta um botão que foge
   useLayoutEffect(() => {
-    window.clearTimeout(espera.current); const novo = visto.current !== el.n, por = () => { visto.current = el.n; setLugar(preso.current ? cabe(preso.current) : lugarDoPainel({ x: x0, y: y0, w, h }, area, tam)); };
-    if (novo) por(); else if (dentro.current || v.mexendo) setLugar((l) => l && cabe(l)); else espera.current = window.setTimeout(por, 160);
+    window.clearTimeout(espera.current); const novo = visto.current !== el.n, por = () => { devendo.current = null; visto.current = el.n; setLugar(preso.current ? cabe(preso.current) : lugarDoPainel({ x: x0, y: y0, w, h }, area, tam)); };
+    // com o mouse em cima, o painel fica devendo a mudança de lugar. Ele paga quando o mouse sair, e só se estiver tampando o elemento (que pode ter crescido por baixo)
+    if (novo) por(); else { devendo.current = por; if (dentro.current || v.mexendo) setLugar(ajusta); else espera.current = window.setTimeout(por, 160); }
     // a posição só depende de onde o elemento está, do espaço e do tamanho do painel
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [el.n, x0, y0, w, h, area.w, area.h, tam.w, tam.h, v.mexendo]);
@@ -116,7 +119,7 @@ export function Painel({ s, v, area, folha, aba, aoAbrir, pedindo, aoPedir, mand
   const enviar = () => { if (texto.trim()) { mandar(texto.trim()); setTexto(''); aoPedir(false); } };
   return (
     <section ref={caixa} className={`tp float${v.puxando ? ' longe' : ''}`} aria-label={`Ajustes: ${quem.nome}`} style={{ maxHeight: Math.max(180, area.h - 16), transform: `translate(${Math.round(lugar?.x ?? -999)}px, ${Math.round(lugar?.y ?? 0)}px)` }}
-      onPointerEnter={() => { dentro.current = true; }} onPointerLeave={() => { dentro.current = false; }}>
+      onPointerEnter={() => { dentro.current = true; window.clearTimeout(espera.current); setLugar(ajusta); }} onPointerLeave={() => { dentro.current = false; const por = devendo.current, tampa = !!lugar && lugar.x < x0 + w && x0 < lugar.x + tam.w && lugar.y < y0 + h && y0 < lugar.y + tam.h; if (por && tampa && !v.mexendo) { window.clearTimeout(espera.current); espera.current = window.setTimeout(por, 160); } }}>
       <header className="tp-hd" onPointerDown={mover} onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button')) { preso.current = null; visto.current = -1; setLugar(lugarDoPainel({ x: x0, y: y0, w, h }, area, tam)); } }}>
         <Titulo n={3} tom="ia" icone="target" lado={<>{temPai && <button type="button" className="tp-pai" onClick={() => s.escolherPai(1)} title="Escolher o que está em volta desta parte"><Icon name="group" size={13} />Em volta</button>}<button type="button" className="tp-x" onClick={() => s.soltar()} aria-label="Fechar os ajustes" title="Fechar (Esc)"><Icon name="x" size={14} /></button></>}>{quem.nome}</Titulo>
       </header>

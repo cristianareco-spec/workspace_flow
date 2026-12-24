@@ -58,6 +58,8 @@ export function sessaoDe(id: string, root: string): Sessao {
   return s;
 }
 export const sessaoAberta = (id: string) => ABERTAS.get(id);
+/** Os editores abertos, para as ferramentas da IA: a janela, a pasta e a sessão de cada um. */
+export const editoresAbertos = () => [...ABERTAS].map(([id, s]) => ({ id, root: EDITORES.get(id)?.root ?? '', s }));
 const nada = () => () => undefined, vazio = () => null;
 export const useVista = (s: Sessao) => useSyncExternalStore(s.assinar, s.vista);
 export const useVistaDe = (s: Sessao | undefined): Vista | null => useSyncExternalStore(s?.assinar ?? nada, s?.vista ?? vazio);

@@ -116,6 +116,7 @@ const SOZINHAS: Record<string, (v: string, c: Contexto) => string> = {
 const FAMILIA: Record<string, RegExp> = {
   'font-size': /^text-/, 'font-weight': /^font-/, 'line-height': /^leading-/, 'letter-spacing': /^tracking-/, 'text-align': /^text-(?:left|center|right|justify|start|end)$/, color: /^text-/, 'background-color': /^bg-/, 'border-color': /^border-/,
   'border-style': /^border-(?:solid|dashed|dotted|double|hidden|none)$/, opacity: /^opacity-/, 'justify-content': /^justify-(?!items-|self-)/, 'align-items': /^items-/, 'justify-items': /^justify-items-/, 'flex-direction': /^flex-(?:row|col)/,
+  'flex-grow': /^(?:flex-)?grow(?:-|$)/, 'flex-basis': /^basis-/,
 };
 const daFamilia = (prop: string, m: string | null | undefined): m is string => !!m && FAMILIA[prop].test(lerClasse(m).base);
 /** A classe que manda sai quando é da família da nova. Senão ela fica, e a nova entra ao lado, com as mesmas condições (md:, hover:). */
@@ -158,6 +159,31 @@ function degrade(v: string, c: Contexto, s: Saida): boolean {
   s.por['background-image'] = degradeCss(d, c.tema.v === 4 ? 'in oklab' : ''); return true;
 }
 
+/** As classes que escrevem as três partes do flex de uma vez: crescer, encolher e base. */
+const FLEX: Record<string, [string, string, string]> = { 'flex-1': ['1', '1', '0%'], 'flex-auto': ['1', '1', 'auto'], 'flex-initial': ['0', '1', 'auto'], 'flex-none': ['0', '0', 'auto'] };
+const cresce = (v: string, t: Tema) => (v === '1' ? 'grow' : v === '0' || (t.v === 4 && /^\d+$/.test(v)) ? `grow-${v}` : `grow-[${v}]`);
+const base = (v: string, t: Tema) => `basis-${v === 'auto' ? 'auto' : /px$/.test(v) ? espaco(px(v), t) : `[${v}]`}`;
+/**
+ * Crescer e base de um item de flex. Quem manda costuma ser uma classe só para as duas (flex-1): ela vira a que diz o
+ * mesmo com a parte nova (flex-initial). Sem uma assim, a classe fica e a da parte entra ao lado: no CSS do Tailwind,
+ * grow-0 e basis-auto vêm depois de flex-1 e ganham dela.
+ */
+function flexivel(valores: Record<string, string>, c: Contexto, s: Saida): void {
+  const pedido = { 'flex-grow': valores['flex-grow'], 'flex-basis': valores['flex-basis'] }, feito = new Set<string>();
+  for (const m of new Set([c.manda['flex-grow'], c.manda['flex-basis']])) {
+    const tres = m ? FLEX[lerClasse(m).base] : undefined; if (!m || !tres) continue;
+    const g = c.manda['flex-grow'] === m ? pedido['flex-grow'] : undefined, b = c.manda['flex-basis'] === m ? pedido['flex-basis'] : undefined; if (g === undefined && b === undefined) continue;
+    const fica = [g ?? tres[0], tres[1], b ?? tres[2]], nome = Object.keys(FLEX).find((k) => FLEX[k].every((x, i) => x === fica[i])); if (!nome) continue;
+    if (nome !== lerClasse(m).base) { s.trocas.push({ sai: m, entra: como(m, nome) }); s.tirar.push(m); }
+    if (g !== undefined) feito.add('flex-grow'); if (b !== undefined) feito.add('flex-basis');
+  }
+  for (const x of ['flex-grow', 'flex-basis'] as const) {
+    const v = pedido[x]; if (v === undefined) continue;
+    if (!feito.has(x)) { const m = c.manda[x]; poe(x, m, como(m, x === 'flex-grow' ? cresce(v, c.tema) : base(v, c.tema)), s); }
+    s.por[x] = v;
+  }
+}
+
 /** As trocas de classe para o elemento ficar assim. `nao`: propriedades que nenhuma classe resolve com certeza. */
 export function trocasPara(valores: Record<string, string>, c: Contexto): Saida & { nao: string[] } {
   const s: Saida = { trocas: [], tirar: [], por: {} }, nao: string[] = [];
@@ -167,6 +193,7 @@ export function trocasPara(valores: Record<string, string>, c: Contexto): Saida 
   if (valores['font-size'] !== undefined) tamanho(valores['font-size'], c, s);
   if (valores['box-shadow'] !== undefined) sombra(valores['box-shadow'], c, s);
   if (valores['background-image'] !== undefined && !degrade(valores['background-image'], c, s)) nao.push('background-image');
-  for (const x of Object.keys(valores)) if (!SOZINHAS[x] && !grupoDe(x) && !/^(font-size|box-shadow|background-image)$/.test(x)) nao.push(x);
+  if (valores['flex-grow'] !== undefined || valores['flex-basis'] !== undefined) flexivel(valores, c, s);
+  for (const x of Object.keys(valores)) if (!SOZINHAS[x] && !grupoDe(x) && !/^(font-size|box-shadow|background-image|flex-grow|flex-basis)$/.test(x)) nao.push(x);
   return { ...s, nao };
 }
