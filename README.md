@@ -619,6 +619,20 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
+## Puxar o fio e história do quadro (0.43, em construção)
+
+Um quadro ligado passa a se explicar. O novelo rola pelas ligações de verdade, desenrolando a lã, e o resto do quadro apaga.
+
+- **Puxar o fio:** escolha um elemento e aperte Shift+F (ou o botão da barra, ou o botão direito). A ficha diz de onde vem, aonde leva e quantos elementos entram. Clique em outro elemento e aparece o caminho mais curto. Só leitura: não muda o quadro.
+- **História:** uma sequência de passos com título e texto, guardada no quadro (`Board.historias`). "Apresentar" conta a história guardada; num quadro sem fases, sugere uma na ordem das ligações. Dá para editar, reordenar e ter várias.
+- **IA:** `contar_historia` escreve a história pela conversa e pelo MCP, sem tocar nos elementos. Os novelos não têm essa ferramenta, porque o "Desfazer" deles ainda não cobre histórias.
+- **Página do espaço:** o arquivo HTML exportado conta a mesma história, com o fio, sem internet. Com senha, a história vai cifrada junto.
+- **Onde fica:** regras em `src/data/puxarFio.ts`; tela em `src/screens/canvas/fio/`; a página em `src/data/quadroHtml.ts`.
+- **Limites:** o fio só segue ligações desenhadas. Ainda não há vídeo da história.
+- A ideia de explorar e narrar um diagrama veio do [archify](https://github.com/tt-a1i/archify) (Apache 2.0). O desenho, o código e os textos são do trama.
+
+Guia de uso: Ajuda → "Puxar o fio" e "História do quadro". Testes: `node tests/puxar-fio-dados-0.43.mjs` e, com `npx vite --port 5174`, `node tests/puxar-fio-tela-0.43.mjs [pasta]`. Prints: `node tests/guia-puxar-fio-0.43.mjs`.
+
 ## Editor de telas: mexa na tela e o código muda junto (0.42.0, publicada)
 
 A tela de verdade do seu projeto abre numa janela do workspace da Frota. Você clica numa parte, muda com o mouse e salva. O trama acha a linha do código e grava só ela.

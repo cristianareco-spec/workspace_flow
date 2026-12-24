@@ -33,6 +33,9 @@ const comCardsDasFases = (ns: TramaNode[], ids: Set<string>) => {
   return ids;
 };
 import { SelectionBar } from './SelectionBar';
+import { PuxarFio } from './fio/PuxarFio';
+import { useFio } from './fio/estado';
+import { paraApresentar, puxar } from './fio/historias';
 import { LINE_PAD, nodeTypes as nodeTypes1 } from './nodes';
 import { nodeTypes2 } from './nodes2';
 import { EmbedNode } from './EmbedNode';
@@ -1005,6 +1008,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   rolagemRef.current = rolagem.desloc;
   infoRolagemRef.current = rolagem.info;
   const shownNodes = useMemo(() => (hiddenIds.size ? rolagem.lista.map((n) => (hiddenIds.has(n.id) ? { ...n, hidden: true, selected: false } : n)) : rolagem.lista), [rolagem, hiddenIds]);
+  const aVista = useRef(shownNodes);
+  aVista.current = shownNodes;
 
   /* ---------- Clique no vazio com ferramenta de criação ---------- */
   const onPaneClick = useCallback((e: React.MouseEvent) => {
@@ -1571,12 +1576,23 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     setPresent(k);
     rf.fitBounds(slides[k].rect, { padding: 0.08, duration: reduce ? 0 : 520 });
   }, [slides, rf, reduce]);
+  /* ---------- Puxar o fio (0.43): explorar e contar o quadro. Tudo mora em ./fio ---------- */
+  const modoFio = useFio((s) => (s.quadro === boardKey ? s.modo?.k : undefined)), contando = modoFio === 'contar';
+  const puxarFio = useCallback((id: string | null) => {
+    const aviso = puxar(boardKey, id, aVista.current, live.current.edges, useTrama.getState().boards[boardKey]?.historias ?? []);
+    if (aviso) { say(aviso, false); return; }
+    setNodes((l) => l.map((n) => (n.selected ? { ...n, selected: false } : n))); setEdges((l) => l.map((e) => (e.selected ? { ...e, selected: false } : e)));
+    setAiOpen(false); setHovered(null); setMenu(null); setCfg(null); setTool('v');
+  }, [boardKey, say, setNodes, setEdges]);
   const startPresent = useCallback(() => {
+    const historia = paraApresentar(aVista.current, live.current.edges, useTrama.getState().boards[boardKey]?.historias ?? [], slides.length > 0);
     setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
     setAiOpen(false);
     document.documentElement.requestFullscreen?.().catch(() => {});
+    if (historia) { setPresent(null); useFio.getState().entrar(boardKey, historia); return; }
+    useFio.getState().soltar();
     window.setTimeout(() => goSlide(0), 120);
-  }, [goSlide, setNodes]);
+  }, [goSlide, setNodes, boardKey, slides]);
   const stopPresent = useCallback(() => {
     setPresent(null);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -1656,6 +1672,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         return;
       }
       if (focus) return;
+      if (e.shiftKey && !mod && !e.altKey && e.code === 'KeyF') { e.preventDefault(); const sel = live.current.nodes.filter((n) => n.selected && n.type !== 'phase'); puxarFio(sel.length === 1 ? sel[0].id : null); return; }
       // Leitor: só navega (Shift+número para enquadrar), sem atalhos que editam.
       if (readOnly && !(e.shiftKey && /^Digit[0-9]$/.test(e.code))) return;
       if (mod && e.key.toLowerCase() === 'z' && e.shiftKey) { e.preventDefault(); redo(); return; }
@@ -1793,6 +1810,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
   };
 
   const pick = (id: string, marcar = true) => {
+    if (modoFio === 'puxar') { useFio.getState().mudar({ de: id, ate: undefined }); return; } // buscou com o fio na mão: puxa o dele
     const internal = rf.getInternalNode(id);
     if (marcar) setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === id })));
     if (internal) {
@@ -1881,6 +1899,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     if (a === 'config' && id && ctxMenu) { setCfg({ id, x: ctxMenu.x, y: ctxMenu.y }); setCtxMenu(null); }
     else if (a === 'edit' && id) { const n = nodes.find((x) => x.id === id); if (n) editar(n); else setEditing(id); }
     else if (a === 'open' && id) { const n = nodes.find((x) => x.id === id); if (n?.type === 'step') void openStep(id); else void open(id); }
+    else if (a === 'fio' && id) puxarFio(id);
     else if (a === 'ai') useChatUI.getState().toggle(true);
     else if (a === 'comment' && id) useComentariosUI.getState().abrir(spaceId, { tipo: 'elemento', id, espaco: spaceId });
     else if (a === 'duplicate') duplicate();
@@ -1901,13 +1920,13 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
       }).catch(() => say('Use Ctrl+V para colar', false));
     }
   };
-  const ctx = { presenting: present != null, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey, spawn, duplicate: (id: string) => duplicate([id]), remove: removeOne, toggleBranch, convert, insert: (ns: TramaNode[], es: TramaEdge[] = []) => addNodes(ns, es, false), pipe: pipeOp };
+  const ctx = { presenting: present != null || contando, open: (id: string) => { open(id); }, update, checkpoint, resized, openStep, phaseAction, reshape, spaceId, boardKey, spawn, duplicate: (id: string) => duplicate([id]), remove: removeOne, toggleBranch, convert, insert: (ns: TramaNode[], es: TramaEdge[] = []) => addNodes(ns, es, false), pipe: pipeOp };
 
   return (
     <CanvasCtx.Provider value={ctx}>
       <div
         ref={rootRef}
-        className={`canvas-root grid-bg ui ${stepId ? 'enter-zoom' : ''} ${leaving ? 'leaving' : ''} ${far ? 'z-far' : ''} ${zoomedOut ? 'z-longe' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus ? 'dim-others' : ''} ${present != null ? 'presenting' : ''} ${zen ? 'zen' : ''} ${readOnly ? 'read-only' : ''} ${grid ? 'snap-grid' : ''} tool-${tool}`}
+        className={`canvas-root grid-bg ui ${stepId ? 'enter-zoom' : ''} ${leaving ? 'leaving' : ''} ${far ? 'z-far' : ''} ${zoomedOut ? 'z-longe' : ''} ${pan ? 'space-pan' : ''} ${tool === 'h' ? 'tool-h' : ''} ${create ? 'tool-create' : ''} ${tool === 'c' ? 'show-ports' : ''} ${hovered && !focus && !modoFio ? 'dim-others' : ''} ${present != null || contando ? 'presenting' : ''} ${modoFio ? 'puxando' : ''} ${contando ? 'contando' : ''} ${modoFio === 'escrever' ? 'escrevendo' : ''} ${zen ? 'zen' : ''} ${readOnly ? 'read-only' : ''} ${grid ? 'snap-grid' : ''} tool-${tool}`}
         onMouseMove={(e) => { mouse.current = { x: e.clientX, y: e.clientY }; }}
         onPointerDownCapture={fioDown}
         onWheelCapture={rodaNaFase}
@@ -1970,12 +1989,13 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           panOnScroll
           zoomOnScroll={false}
           zoomOnPinch
-          panOnDrag={pan ? true : [1]}
-          selectionOnDrag={!pan && tool === 'v'}
+          panOnDrag={pan || modoFio ? true : [1]}
+          selectionOnDrag={!pan && !modoFio && tool === 'v'}
+          elementsSelectable={!modoFio}
           selectionMode={SelectionMode.Partial}
-          nodesDraggable={!pan && !readOnly && tool !== 'c'}
-          nodesConnectable={!readOnly}
-          deleteKeyCode={readOnly || cardAberto || janela || casaAberta ? null : ['Backspace', 'Delete']}
+          nodesDraggable={!pan && !modoFio && !readOnly && tool !== 'c'}
+          nodesConnectable={!readOnly && !modoFio}
+          deleteKeyCode={readOnly || modoFio || cardAberto || janela || casaAberta ? null : ['Backspace', 'Delete']}
           multiSelectionKeyCode="Shift"
           connectionLineStyle={{ stroke: 'var(--accent-line)', strokeWidth: 1.5 }}
         >
@@ -2000,7 +2020,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
           {view === 'mapa' && present == null && !focus && selected.length > 0 && !selected.some((n) => n.dragging) && (
             <NodeToolbar nodeId={selected.map((n) => n.id)} position={Position.Top} offset={14} isVisible>
               <SelectionBar nodes={selected} onPatch={patchSelected} onDuplicate={() => duplicate()} onDelete={removeSelected}
-                onOpen={() => open(selected[0].id)} onLive={() => goLive(selected[0].id)} onOpenStep={() => openStep(selected[0].id)} onEdit={() => editar(selected[0])} />
+                onOpen={() => open(selected[0].id)} onLive={() => goLive(selected[0].id)} onOpenStep={() => openStep(selected[0].id)} onEdit={() => editar(selected[0])}
+                onFio={selected.length === 1 && edges.some((e) => e.source === selected[0].id || e.target === selected[0].id) ? () => puxarFio(selected[0].id) : undefined} />
             </NodeToolbar>
           )}
           {view === 'mapa' && present == null && !focus && selected.length === 1 && !selected[0].dragging && SPAWNABLE.has(selected[0].type!) && !(selected[0].data as { locked?: boolean }).locked && (
@@ -2012,6 +2033,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             ))
           )}
         </ReactFlow>
+        {view === 'mapa' && <PuxarFio nodes={shownNodes} edges={edges} quadro={boardKey} readOnly={readOnly} pedirIA={openClaude} dizer={(t) => say(t, false)} porFases={slides.length ? () => { useFio.getState().soltar(); goSlide(0); } : undefined} />}
         {fio && (
           <svg className="fio-conector" aria-hidden>
             <line x1={fio.x1} y1={fio.y1} x2={fio.x2} y2={fio.y2} />
@@ -2179,6 +2201,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             <button className="btn g i" aria-label="Fase anterior" disabled={present === 0} onClick={() => goSlide(present - 1)}><Icon name="chev-r" style={{ transform: 'scaleX(-1)' }} /></button>
             <span className="mono" style={{ padding: '0 6px' }}>{slides.length ? `FASE ${present + 1} DE ${slides.length} · ${slides[present]?.title.toUpperCase()}` : 'VISÃO GERAL'}</span>
             <button className="btn g i" aria-label="Próxima fase" disabled={present >= slides.length - 1} onClick={() => goSlide(present + 1)}><Icon name="chev-r" /></button>
+            {!!board.historias?.length && <button className="btn" onClick={startPresent}><Icon name="play" />Contar a história</button>}
             <button className="btn" onClick={stopPresent}>Sair <span className="mono t3">ESC</span></button>
           </div>
         )}
@@ -2366,7 +2389,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         {tplOpen && <TemplatesDialog onInsert={insertTemplate} onClose={() => setTplOpen(false)} onAsk={desktop ? (t) => { setAiOpen(false); useChatUI.getState().ask(t, true); } : undefined} />}
         {exportOpen && <ExportDialog nodes={nodes} edges={edges} name={space.name} onClose={() => setExportOpen(false)} say={(t) => say(t, false)} unselect={unselect} />}
         {keysOpen && <ShortcutsDialog onClose={() => setKeysOpen(false)} />}
-        {share && <ShareDialog space={space} nodes={nodes.map(stripRuntime)} vivos={nodes} unselect={unselect} edges={edges} raiz={!stepId} onClose={() => setShare(false)} say={(t) => say(t, false)} />}
+        {share && <ShareDialog space={space} nodes={nodes.map(stripRuntime)} vivos={nodes} unselect={unselect} edges={edges} historias={board.historias} raiz={!stepId} onClose={() => setShare(false)} say={(t) => say(t, false)} />}
 
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => { ingest(Array.from(e.target.files ?? []), []); e.target.value = ''; }} />
       </div>

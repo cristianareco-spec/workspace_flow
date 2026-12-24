@@ -117,6 +117,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Archify — https://github.com/tt-a1i/archify
+
+- **Só a ideia:** focar um elemento e o que ele alcança, traçar o caminho entre dois, e contar um diagrama passo a passo
+  (`src/data/puxarFio.ts`, `src/screens/canvas/fio/` e o leitor em `src/data/quadroHtml.ts`), e o caminho da tela até o
+  dado no "Por dentro" da Frota. O desenho, os textos e todo o código são do Trama; nenhum trecho foi copiado.
+- O Archify é distribuído sob a licença Apache 2.0, com partes sob a licença MIT (Copyright (c) 2026 tt-a1i e (c) 2025 Cocoon AI).
+
 ## Logos das ferramentas (`src/components/FerramentaIcone.tsx`)
 
 - **Notion, Meta, Google Ads, ClickUp, GitHub, Google, Figma, Slack, Discord, Claude e a letra do Pipedrive:** SVG Logos,

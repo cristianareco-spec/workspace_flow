@@ -153,6 +153,7 @@ export function emPalavras(ferramenta: string, args: Args, q: OndeVai): string {
       return bloco(`Mudar ${nome(e.id)}${diz ? `: ${diz}` : r.campos.length || r.aparencia.length ? '' : ', sem dizer o quê'}`, r.campos, r.aparencia);
     }));
     case 'ligar_elementos': return juntar(itens('ligacoes').map(ligar));
+    case 'contar_historia': return bloco(`Escrever a história “${inteiro(limpa(args.nome)) || 'História'}”, com ${plural(itens('passos').length, 'passo', 'passos')}`, itens('passos').map((p, i): Campo => [`${i + 1}. ${nome(p.elemento_id)}`, inteiro([limpa(p.titulo), limpa(p.texto)].filter(Boolean).join('. '))]));
     case 'organizar': return `Arrumar a posição de ${textos('ids').length ? plural(textos('ids').length, 'elemento', 'elementos') : 'tudo neste quadro'}`;
     case 'excluir_elementos': {
       const ids = textos('ids'), vai = new Set(ids), pai = (id: string) => q.nos.find((x) => x.id === id)?.parentId;

@@ -327,6 +327,8 @@
 
 /* Modo zen e grade */
 .zen .structure-panel, .zen .react-flow__minimap { display: none !important; }
+/* a foto não pega o quadro no meio de um acender ou apagar */
+.exporting .canvas-root :is(.react-flow__node, .react-flow__edge, .edge-label) { transition: none !important; }
 .exporting .react-flow__node.selected > .el, .exporting .selected > .shape-el::after { box-shadow: none !important; }
 
 /* ---------- Tela ao vivo: cartão no canvas (mini navegador) ---------- */

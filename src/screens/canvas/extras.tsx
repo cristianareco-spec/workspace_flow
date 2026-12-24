@@ -12,6 +12,7 @@ import { mermaidFile, toDrawio, toPdf } from './exporters';
 import { TEMPLATES, TEMPLATE_CATS, buildTemplate, type Template } from './templates';
 import { projectTemplate } from '../../data/devProject';
 import { importarProjeto } from '../../components/ProjetoLoader';
+import { useFio } from './fio/estado';
 
 /* ---------- Exportar imagem (PNG, SVG, copiar) ---------- */
 type Scope = 'all' | 'sel';
@@ -61,6 +62,9 @@ async function renderAgora(nodes: TramaNode[], edges: TramaEdge[], opts: RenderO
     style: { width: `${w}px`, height: `${h}px`, transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` },
   };
   const restore = opts.unselect?.();
+  // 0.43: com o fio na mão, metade do quadro está apagada. Solta para a foto e devolve depois.
+  const fio = useFio.getState();
+  fio.soltar();
   // 0.40: o quadro só desenha o que aparece; para a foto, desenha tudo por um instante
   useDesenharTudo.setState({ on: true });
   await frames(); await frames();
@@ -89,6 +93,7 @@ async function renderAgora(nodes: TramaNode[], edges: TramaEdge[], opts: RenderO
     inlined.forEach(([p, st]) => (st == null ? p.removeAttribute('style') : p.setAttribute('style', st)));
     document.documentElement.classList.remove('exporting');
     restore?.();
+    if (fio.modo && fio.quadro && !useFio.getState().modo) fio.entrar(fio.quadro, fio.modo);
   }
 }
 
@@ -450,7 +455,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
     ['Para frente de tudo', 'Ctrl+Shift+]'], ['Para trás de tudo', 'Ctrl+Shift+['], ['Espelhar horizontal / vertical', 'Shift+H / Shift+V'],
   ]],
   ['Visualizar', [
-    ['Buscar', 'Ctrl+K'], ['Zoom 100%', 'Ctrl+0'], ['Aproximar / afastar', 'Ctrl+ / Ctrl−'], ['Encaixar na grade', "Ctrl+'"], ['Guias de alinhamento', 'Alt+S'],
+    ['Buscar', 'Ctrl+K'], ['Puxar o fio do elemento, ou contar o quadro', 'Shift+F'], ['Zoom 100%', 'Ctrl+0'], ['Aproximar / afastar', 'Ctrl+ / Ctrl−'], ['Encaixar na grade', "Ctrl+'"], ['Guias de alinhamento', 'Alt+S'],
     ['Modo zen', 'Alt+Z'], ['Biblioteca', 'Alt+B'], ['Exportar (PNG, SVG, PDF, draw.io, Mermaid)', 'Ctrl+Shift+E'], ['Copiar como PNG', 'Shift+Alt+C'], ['Vista 3D da planta', 'Shift+3'], ['Atalhos', '?'],
   ]],
 ];

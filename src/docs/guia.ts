@@ -18,6 +18,53 @@ export type Topic = {
 
 export const GUIA: Topic[] = [
   {
+    id: 'puxar-fio', title: 'Puxar o fio: veja o caminho dentro do quadro', icon: 'route', version: '0.43',
+    what: 'Você escolhe um elemento e o novelo rola pelas ligações dele. O que faz parte do caminho fica aceso, o resto apaga. Serve para entender um quadro cheio e para saber o que é afetado quando algo muda.',
+    img: '/guia/puxar-fio.png', imgAlt: 'Quadro Aplicação web com um fio de lã coral indo de Usuário até Banco de dados, o novelo sentado no último elemento, os outros elementos apagados e, à direita, a ficha com os quatro passos do caminho',
+    steps: [
+      'No quadro, clique num elemento que tenha ligações.',
+      'Clique em "Puxar o fio", na barra que aparece, ou aperte Shift + F. No botão direito também tem.',
+      'Na ficha, escolha o lado: "De onde vem", "Os dois" ou "Aonde leva". O número mostra quantos elementos entram.',
+      'Clique em outro elemento do quadro. O fio mostra o caminho mais curto entre os dois.',
+      'Gostou do caminho? "Virar história" transforma ele numa apresentação. Clique em "Guardar" para ela ficar no quadro.',
+    ],
+    tips: [
+      'Puxar o fio não muda nada no quadro. Aperte Esc e tudo volta.',
+      'Os nomes na ficha são botões: clique e o fio passa a sair daquele elemento.',
+      'Quem só pode ver o quadro também puxa o fio.',
+      'O fio segue as ligações que você desenhou. Dois elementos perto um do outro, sem ligação, não contam.',
+    ],
+    ideas: [
+      'Vai trocar uma ferramenta? Puxe o fio dela em "Aonde leva" e veja o que depende dela.',
+      'Uma etapa atrasou? "De onde vem" mostra tudo o que ela esperava.',
+    ],
+    keys: [['Shift + F', 'puxar o fio do elemento escolhido'], ['Esc', 'voltar um passo ou soltar o fio']],
+  },
+  {
+    id: 'historia-quadro', title: 'História do quadro: apresente passo a passo', icon: 'play', version: '0.43',
+    what: 'O quadro se explica sozinho. A cada passo o novelo leva o fio até o próximo elemento, com um título e uma frase embaixo. Dá para contar ao vivo ou mandar num arquivo.',
+    img: '/guia/historia-quadro.png', imgAlt: 'Apresentação de um quadro: o novelo sentado no elemento API, o fio que chegou até ele, e embaixo a legenda do passo 5 com a linha do tempo da história',
+    steps: [
+      'Clique em "Apresentar", no alto do quadro. Sem história guardada e sem fases, o trama sugere uma, do começo ao fim.',
+      'Passe com as setas do teclado, ou aperte P para ele contar sozinho.',
+      'Clique em "Editar" para mudar os textos, a ordem ou tirar um passo. A história fica guardada no quadro.',
+      'Com a história aberta, clique num elemento do quadro para ele entrar como o próximo passo.',
+      'Para mandar a alguém, clique em "Compartilhar" e em "Exportar espaço como página". O arquivo conta a mesma história, até sem internet.',
+    ],
+    tips: [
+      'Peça na conversa: "conte a história deste quadro para um cliente". A IA escreve os textos, sem mexer nos elementos.',
+      'Um quadro pode ter várias histórias, uma para cada público.',
+      'Apagou um elemento que estava na história? O passo dele é pulado, e aparece riscado na edição.',
+      'Num quadro com fases, "Apresentar" passa pelas fases até você guardar uma história. Depois, dá para trocar entre as duas na barra de baixo.',
+      'Uma história vai até 40 passos. A sugestão fica nos 12 elementos mais ligados, para não cansar quem assiste.',
+    ],
+    ideas: [
+      'Mande a página com senha para o cliente entender o projeto antes da reunião.',
+      'Faça uma história para quem está chegando na equipe e deixe no quadro.',
+    ],
+    keys: [['← →', 'passo anterior e próximo'], ['P', 'contar sozinho ou pausar'], ['Esc', 'sair']],
+  },
+  {
     id: 'jeitos-de-trabalhar', title: 'Jeitos de trabalhar: um caminho pronto para cada aperto', icon: 'route', version: '0.41',
     what: 'São onze estratégias de uso, cinco para organizar o trabalho e seis para criar software com agentes. Você escolhe o que está apertando hoje e segue os passos.',
     img: '/guia/jeitos.png', imgAlt: 'Ajuda, Jeitos de trabalhar: em cima, as duas frentes; no meio, seis jeitos para escolher; embaixo, o jeito A primeira tarefa com quatro passos presos a um fio, o primeiro já esticado e marcado como feito',

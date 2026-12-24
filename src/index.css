@@ -280,7 +280,7 @@ textarea.field { height: auto; padding: 8px 10px; line-height: 20px; resize: ver
 .palette-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: 0; background: none; font: 400 14px var(--font); color: var(--text); text-align: left; cursor: pointer; }
 .palette-row.on, .palette-row:hover { background: var(--accent-bg); }
 .present-bar { left: 50%; transform: translateX(-50%); bottom: 20px; padding: 6px; border-radius: 12px; gap: 6px; z-index: 40; }
-.presenting .cv-header, .presenting .cv-float:not(.present-bar), .presenting .react-flow__minimap { display: none !important; }
+.presenting .cv-header, .presenting .cv-float:not(.present-bar, .pf-conta), .presenting .react-flow__minimap { display: none !important; }
 .content-box { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; max-height: 180px; overflow: auto; }
 .content-box .md { font-size: 13px; line-height: 19px; }
 .insp-sel { height: 26px; border: 1px solid transparent; border-radius: 6px; background: transparent; font: 400 13px var(--font); color: var(--text); padding: 0 4px; min-width: 0; flex: 1; cursor: pointer; }

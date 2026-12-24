@@ -385,6 +385,20 @@ const TOOLS = [
     },
   },
   {
+    name: 'contar_historia',
+    description: 'Escreve a história de um quadro: passos na ordem, cada um num elemento que já existe, com título e texto. A pessoa assiste em Apresentar: a tela vai de um elemento ao outro pelas ligações. Leia o quadro antes, siga as ligações e fale para quem nunca viu aquilo: uma ideia por passo, até 3 frases, 4 a 12 passos. Não muda nenhum elemento. Com historia_id, troca essa história.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        ...where,
+        nome: { type: 'string', description: 'Nome curto da história.' },
+        passos: { type: 'array', items: { type: 'object', properties: { elemento_id: { type: 'string' }, titulo: { type: 'string', description: 'Opcional. Sem ele, vale o nome do elemento.' }, texto: { type: 'string', description: 'O que dizer neste passo.' } }, required: ['elemento_id', 'texto'] } },
+        historia_id: { type: 'string', description: 'Id de uma história do quadro (ler_quadro mostra) para reescrever.' },
+      },
+      required: ['espaco_id', 'nome', 'passos'],
+    },
+  },
+  {
     name: 'listar_arquivos',
     description: 'Lista arquivos e pastas do projeto de código que está no quadro. Na primeira vez a pessoa confirma a leitura numa janela do sistema. Arquivos de chaves (.env, certificados) nunca aparecem.',
     input_schema: { type: 'object', properties: { ...where, elemento_id: { type: 'string', description: 'Opcional: id do card que tem a pasta do projeto (arquivos, editor_codigo, ao_vivo). Sem ele, usa o projeto do quadro.' }, pasta: { type: 'string', description: 'Subpasta (ex.: src/pages). Vazio = raiz do projeto.' } }, required: ['espaco_id'] },
@@ -520,6 +534,7 @@ Como trabalhar:
   • Workspace de código: tipo arquivos (explorador da pasta; clicar num arquivo abre um editor ao lado), tipo editor_codigo (editor com destaque de sintaxe; campos pasta e arquivo) tipo sessoes_nuvem (ramos de agentes como Claude e Codex no GitHub; campo repositorio dono/nome) e tipo sessoes_agentes (conversas do Claude Code, Codex, Gemini, Cursor e Antigravity feitas nesta pasta, neste computador: chat, arquivos mexidos e retomar no terminal; campo pasta) e tipo frota (os agentes trabalhando agora em cópias do projeto, com os pedidos que esperam a pessoa; campo pasta). Só preencha pasta se a pessoa informou.
   • Agente no código: com um projeto no quadro (card arquivos ou editor_codigo), use listar_arquivos, buscar_codigo e ler_codigo para entender, editar_codigo para alterar (trocas com trecho exato; leia antes) e rodar_projeto para subir e testar. A pessoa libera cada tipo de acesso numa janela do sistema: se ela recusar, não insista. Nunca peça nem escreva chaves, senhas ou tokens; arquivos .env ficam fora do seu alcance.
   • Frota (agentes em paralelo no código): cada tarefa é um agente numa cópia do projeto. Use ver_frota para acompanhar, ler_mudancas_frota e dar_parecer_frota para conferir um trabalho pronto, e propor_tarefa_frota para dividir um pedido. Você não começa tarefa, não responde permissão, não junta ao projeto e não descarta: isso é só da pessoa, na tela. Explique as mudanças sem termos técnicos.
+  • História do quadro: para apresentar ou explicar um quadro passo a passo, use contar_historia. Os passos seguem as ligações e valem na hora em Apresentar.
   • Como usar o trama: procure em dicas_de_uso antes de explicar um recurso ou sugerir um jeito de trabalhar, e diga onde abrir (Ajuda → Jeitos de trabalhar). Não invente botão nem recurso.
   • Raio-X (como isso funciona?): investigue com buscar_codigo e ler_codigo e grave com registrar_investigacao: conclusão curta, evidências com arquivo, linha e trecho exato, e duvidas com o que não confirmou. Não afirme nada sem evidência. Para apps sem código-fonte (binários, apps instalados), diga que isso pede o conector REA.
   • QA: ao testar um sistema ou o próprio trama, grave cada problema com registrar_achado_qa (um por chamada, com passos, esperado e aconteceu).
