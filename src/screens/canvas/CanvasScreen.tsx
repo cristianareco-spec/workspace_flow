@@ -60,7 +60,8 @@ const sameQuick = (n: TramaNode): string => {
 import { StylePanel, STYLEABLE, panelTypes, type ArrangeAction } from './StylePanel';
 import { cabe, calcMover, darAvisos } from './pipesMover';
 import { align, distribute, empilharAoSoltar, flip, lineGeom, paraFrenteAoPegar, setGroup, setLock, snapToObjects, zorder, type Guides } from './arrange';
-import { ExportDialog, LibraryPanel, ShortcutsDialog, TemplatesDialog, copyPng } from './extras';
+import { ExportDialog, LibraryPanel, ShortcutsDialog, copyPng } from './extras';
+import { TemplatesDialog } from './Modelos';
 import { TEMPLATES, buildTemplate, type Template } from './templates';
 import { importarProjeto } from '../../components/ProjetoLoader';
 import { cardsLiberados, liberado, recursoDoCard } from '../../data/travas';
@@ -942,6 +943,9 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
 
   const abrirCriarRef = useRef(abrirCriar); abrirCriarRef.current = abrirCriar;
   const fecharMenu = useCallback(() => setMenu(null), []);
+  /** As duas janelas de criar levam uma à outra: Peças (um card por vez) e Modelos (vários cards já ligados). */
+  const irAosModelos = useCallback(() => { setMenu(null); setTplOpen(true); }, []);
+  const irAsPecas = useCallback(() => { setTplOpen(false); abrirCriar(); }, [abrirCriar]);
   /** O pedaço da tela onde o card nasce, num tamanho comum: o menu abre ao lado dele. */
   const menuNasce = useMemo<Caixa>(() => {
     const box = rootRef.current?.getBoundingClientRect(), tam = COMUM; if (!menu || !box) return { x: 0, y: 0, ...tam };
@@ -1223,6 +1227,8 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     say(`Modelo “${tp.name}” inserido`);
   }, [rf, checkpoint, setNodes, setEdges, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const fecharModelos = useCallback(() => setTplOpen(false), []);
+  const mapearProjeto = useCallback(() => { void importarProjeto(insertTemplate, say); }, [insertTemplate, say]);
   // Novo espaço com modelo recomendado (?modelo=id) ou com o projeto de código (?modelo=projeto).
   const modelo = params.get('modelo');
   useEffect(() => {
@@ -2186,7 +2192,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
         {menu && (
           <>
             <button aria-label="Fechar menu" onClick={() => setMenu(null)} style={{ position: 'absolute', inset: 0, background: 'transparent', border: 0, zIndex: 19 }} />
-            <MenuCriar nasce={menuNasce} origem={menuOrigem} primeiro={nodes.some((n) => n.type === 'dev') ? 'Dev' : undefined} aoCriar={createFromMenu} aoSoltar={largarDoMenu} aoFechar={fecharMenu} />
+            <MenuCriar nasce={menuNasce} origem={menuOrigem} primeiro={nodes.some((n) => n.type === 'dev') ? 'Dev' : undefined} aoCriar={createFromMenu} aoSoltar={largarDoMenu} aoFechar={fecharMenu} aoModelos={irAosModelos} />
           </>
         )}
 
@@ -2363,7 +2369,7 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
             );
           })()}
         </AnimatePresence>
-        {tplOpen && <TemplatesDialog onInsert={insertTemplate} onClose={() => setTplOpen(false)} onAsk={desktop ? (t) => { setAiOpen(false); useChatUI.getState().ask(t, true); } : undefined} />}
+        {tplOpen && <TemplatesDialog onInsert={insertTemplate} onClose={fecharModelos} aoPecas={readOnly ? undefined : irAsPecas} aoProjeto={mapearProjeto} onAsk={desktop ? (t) => { setAiOpen(false); useChatUI.getState().ask(t, true); } : undefined} />}
         {exportOpen && <ExportDialog nodes={nodes} edges={edges} name={space.name} onClose={() => setExportOpen(false)} say={(t) => say(t, false)} unselect={unselect} />}
         {keysOpen && <ShortcutsDialog onClose={() => setKeysOpen(false)} />}
         {share && <ShareDialog space={space} nodes={nodes.map(stripRuntime)} vivos={nodes} unselect={unselect} edges={edges} raiz={!stepId} onClose={() => setShare(false)} say={(t) => say(t, false)} />}

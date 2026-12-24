@@ -49,13 +49,24 @@ const Item = memo(function Item({ id, k, viva, aoApontar, aoPegar, aoClicar }: {
   );
 });
 
+/** Troca entre as duas janelas de criar: Peças (um card por vez, este menu) e Modelos (vários cards já ligados, Modelos.tsx). */
+export function TrocaCriar({ aqui, aoTrocar }: { aqui: 'pecas' | 'modelos'; aoTrocar: () => void }) {
+  return (
+    <div className="seg mcr-troca" role="group" aria-label="O que criar" onMouseDown={(e) => e.preventDefault()}>
+      <button type="button" className={aqui === 'pecas' ? 'on' : ''} aria-pressed={aqui === 'pecas'} title="Um card por vez" onClick={aqui === 'pecas' ? undefined : aoTrocar}>Peças</button>
+      <button type="button" className={aqui === 'modelos' ? 'on' : ''} aria-pressed={aqui === 'modelos'} title="Vários cards já ligados" onClick={aqui === 'modelos' ? undefined : aoTrocar}>Modelos</button>
+    </div>
+  );
+}
+
 type Props = {
   /** Onde o card nasce, na área do quadro: o menu abre ao lado. */ nasce: Caixa;
   /** De onde a linha saiu, quando o card nasce ligado. */ origem?: OrigemCriar & { nome: string };
   /** Grupo que vem primeiro (num quadro de código, o Dev). */ primeiro?: GrupoCriar;
   aoCriar: (k: QuickKind) => void; /** Soltou o item arrastado em (x, y) da tela. */ aoSoltar: (k: QuickKind, x: number, y: number) => void; aoFechar: () => void;
+  /** Troca para os modelos prontos (some quando o card nasce ligado: modelo não nasce ligado). */ aoModelos?: () => void;
 };
-export function MenuCriar({ nasce, origem, primeiro, aoCriar, aoSoltar, aoFechar }: Props) {
+export function MenuCriar({ nasce, origem, primeiro, aoCriar, aoSoltar, aoFechar, aoModelos }: Props) {
   const quieto = useQuieto(), temDev = useTemAcesso('dev'), painel = useRef<HTMLDivElement>(null), lista = useRef<HTMLDivElement>(null), busca = useRef<HTMLInputElement>(null), trilhoEl = useRef<HTMLElement>(null);
   const [q, setQ] = useState(''), [apontado, setApontado] = useState<string | null>(null), [atual, setAtual] = useState(''), [arrasta, setArrasta] = useState(false);
   const [recentes] = useState(() => lerRecentes().slice(0, NA_LINHA)), termo = q.trim();
@@ -168,7 +179,8 @@ export function MenuCriar({ nasce, origem, primeiro, aoCriar, aoSoltar, aoFechar
       style={{ left: lugar?.x ?? 0, top: lugar?.y ?? 0, width: lugar?.w, height: lugar?.h, visibility: lugar ? 'visible' : 'hidden', transformOrigin: lugar ? `${nasce.x + nasce.w / 2 - lugar.x}px ${nasce.y + nasce.h / 2 - lugar.y}px` : undefined }}
       initial={quieto ? { opacity: 0 } : { opacity: 0, scale: 0.94 }} animate={{ opacity: arrasta ? 0 : 1, scale: 1 }} transition={{ duration: quieto ? 0.01 : 0.16, ease: [0.2, 0, 0, 1] }} onKeyDown={tecla}>
       <header className="mcr-topo">
-        <Titulo n={2} tom="voce" icone={origem ? 'conn' : 'plus'} title={origem?.nome} dica={origem ? 'O card novo já nasce ligado.' : 'Clique para criar. Arraste para escolher o lugar.'}>{origem ? <>Criar ligado a <em>{origem.nome}</em></> : 'Criar aqui'}</Titulo>
+        <Titulo n={2} tom="voce" icone={origem ? 'conn' : 'plus'} title={origem?.nome} dica={origem ? 'O card novo já nasce ligado.' : aoModelos ? 'Clique para criar, ou arraste.' : 'Clique para criar. Arraste para escolher o lugar.'}>{origem ? <>Criar ligado a <em>{origem.nome}</em></> : 'Criar aqui'}</Titulo>
+        {aoModelos && !origem && <TrocaCriar aqui="pecas" aoTrocar={aoModelos} />}
         <div className="mcr-busca">
           <Icon name="search" />
           <input ref={busca} className="qmenu-busca" value={q} placeholder="Buscar: nota, gráfico, zap…" aria-label="Buscar elemento para criar" spellCheck={false} autoComplete="off"

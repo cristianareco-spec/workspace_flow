@@ -1,0 +1,64 @@
+/* Modelos prontos (0.42.1, src/screens/canvas/Modelos.tsx): a mesma língua do "Criar aqui" (menu-criar.css), em janela.
+   O trilho, a marca das categorias, a busca e o título das seções vêm de lá; aqui ficam a janela, os retratos e o pedido à IA. */
+.mdl { width: min(1120px, calc(100vw - 40px)); height: min(760px, calc(100vh - 40px)); max-width: none; max-height: none; margin: auto; padding: 0; border-radius: 18px; overflow: hidden; color: var(--text); container: mcr / inline-size; box-shadow: var(--e4); }
+.mdl[open] { display: flex; flex-direction: column; animation: mdl-abre .2s var(--tr-ease-out, ease-out) both; }
+.mdl::backdrop { background: rgb(8 10 15 / .34); animation: mdl-fundo .18s ease-out both; }
+@keyframes mdl-abre { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+@keyframes mdl-fundo { from { opacity: 0; } }
+.mdl .mcr-busca .btn.i { width: 26px; height: 26px; }
+/* a pílula de primeiros passos sai do caminho enquanto a janela está aberta */
+body:has(.mdl) .bv-lista { opacity: 0; pointer-events: none; }
+
+/* topo */
+.mdl-topo { flex: none; display: flex; align-items: center; gap: 14px; padding: 13px 12px 12px 18px; border-bottom: 1px solid var(--border); }
+.mdl-topo .tit { flex: 1; min-width: 0; } .mdl-topo .tit h2 { font: 650 17px/22px var(--display); letter-spacing: -.01em; white-space: nowrap; }
+.mdl-topo .tit small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mdl-topo .mcr-busca { flex: 0 1 300px; }
+.mdl-x { flex: none; }
+
+/* corpo: as categorias cabem todas na altura que houver (cada linha encolhe até 24 px antes de o trilho rolar) */
+.mdl-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); container-type: size; }
+.mdl-corpo .mcr-trilho { --alt: clamp(24px, calc((100cqh - 16px) / var(--n, 16)), 32px) !important; }
+.mdl-corpo .mcr-trilho::after { height: calc(var(--alt) - 12px); top: 14px; }
+.mdl-lista { position: relative; min-height: 0; overflow-y: auto; padding: 0 14px 14px; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.mdl-lista section { padding-bottom: 12px; }
+.mdl-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; }
+
+/* um modelo: o retrato, o nome e o que ele traz */
+.mdl-card { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 6px 6px 10px; border: 0; border-radius: 14px; background: none; color: var(--text); font: 400 13px/18px var(--font); text-align: left; cursor: pointer; scroll-margin: 48px 0 10px; }
+.mdl-retrato { display: grid; place-items: center; height: 116px; margin-bottom: 5px; padding: 8px; border-radius: 10px; background-color: var(--canvas); background-image: radial-gradient(rgb(var(--ink-rgb) / .1) .7px, transparent .8px); background-size: 9px 9px; box-shadow: inset 0 0 0 1px var(--border); transition: box-shadow var(--t-fast), transform var(--t-fast); }
+.mdl-retrato > svg { width: 100%; height: 100%; animation: mdl-chega .22s ease-out both; }
+@keyframes mdl-chega { from { opacity: 0; } }
+.mdl-card b { padding: 0 2px; font: 600 13.5px/18px var(--font); overflow-wrap: anywhere; }
+.mdl-diz { padding: 0 2px; font: 400 12px/16px var(--font); color: var(--text-3); overflow-wrap: anywhere; }
+.mdl-card.viva { background: var(--hover); } .mdl-card.viva .mdl-retrato { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.mdl-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mdl-card:active .mdl-retrato { transform: scale(.985); }
+.mdl-card:disabled { cursor: progress; }
+/* mapear o projeto: o retrato é o convite */
+.mdl-proj .mdl-retrato { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent); }
+.mdl-proj code { font: 500 11px/14px var(--mono); color: var(--text-3); }
+.mdl-nada { margin: 18px 4px; }
+
+/* pé: pedir o desenho para a IA. Os exemplos quebram de linha, nunca ficam um em cima do outro. */
+.mdl-ia { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 18px; padding: 12px 16px 13px 18px; border-top: 1px solid var(--border); background: var(--surface-2); }
+.mdl-ia .tit h3 { font: 650 14px/20px var(--display); white-space: nowrap; }
+.mdl-pedido { display: flex; gap: 8px; min-width: 0; }
+.mdl-pedido .field { flex: 1; height: 38px; border-radius: 10px; border-color: var(--border-strong); }
+.mdl-pedido .field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+.mdl-pedido .btn { flex: none; height: 38px; padding: 0 14px; border-radius: 10px; }
+.mdl-ideias { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.mdl-ideia { min-height: 28px; max-width: 100%; padding: 4px 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font: 500 12.5px/18px var(--font); text-align: left; cursor: pointer; transition: border-color var(--t-fast), color var(--t-fast); }
+.mdl-ideia:hover { border-color: var(--accent); color: var(--text); }
+.mdl-ideia:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* janela do navegador bem estreita: as categorias viram uma fileira em cima */
+@container mcr (max-width: 760px) {
+  .mdl-corpo { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); container-type: normal; }
+  .mdl-corpo .mcr-trilho { --alt: 32px !important; flex-direction: row; gap: 4px; padding: 7px 12px; overflow: auto hidden; border: 0; border-bottom: 1px solid var(--border); } .mdl-corpo .mcr-trilho::before, .mdl-corpo .mcr-trilho::after { display: none; }
+  .mdl-corpo .mcr-t { padding: 0 10px 0 5px; } .mdl-corpo .mcr-t[aria-current] { background: var(--accent-bg); }
+  .mdl-topo { flex-wrap: wrap; gap: 10px; } .mdl-topo .tit small { display: none; }
+  .mdl-ia { grid-template-columns: minmax(0, 1fr); } .mdl-ideias { grid-column: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .mdl[open], .mdl::backdrop, .mdl-retrato > svg { animation: none; } }
+html.leve .mdl[open], html.leve .mdl::backdrop, html.leve .mdl-retrato > svg { animation: none !important; }

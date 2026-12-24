@@ -24,6 +24,7 @@ const MARCA_PROPRIA = {
   'src/screens/canvas/CasaStudio.tsx': [1, 'o ponto coral da marca, que fecha a frase grande da primeira tela'],
   'src/screens/canvas/FocusPanel.tsx': [2, 'o número da seção em coral, dentro do papel do documento de exemplo'],
   'src/screens/canvas/MenuCriar.tsx': [1, 'o ícone colorido do grupo (.mcr-m)'],
+  'src/screens/canvas/Modelos.tsx': [1, 'o ícone colorido da categoria (.mcr-m), o mesmo desenho do "Criar aqui"'],
 };
 const conta = {};
 for (const f of arquivos(path.join(raiz, 'src'))) {

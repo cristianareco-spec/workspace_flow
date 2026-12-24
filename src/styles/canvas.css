@@ -482,16 +482,7 @@
 .sp-input:focus { outline: none; border-color: var(--accent); }
 .room-sw { border: 2px solid var(--text); border-radius: 3px; background: var(--surface); }
 
-/* Modelos prontos */
-.dialog.tpl-dlg { width: 1040px; max-width: calc(100vw - 40px); height: min(720px, calc(100vh - 60px)); display: flex; flex-direction: column; }
-.tpl-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px 1fr; }
-.tpl-cats { border-right: 1px solid var(--border); padding: 10px; display: flex; flex-direction: column; gap: 2px; overflow: auto; }
-.tpl-cats > .btn { justify-content: flex-start; height: 34px; width: 100%; }
-.tpl-ai { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
-.tpl-ai textarea { resize: vertical; font: 13px var(--font); width: 100%; }
-.tpl-ideas { display: flex; flex-direction: column; gap: 4px; }
-.tpl-ideas .chip { text-align: left; font: 12px var(--font); color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; cursor: pointer; }
-.tpl-ideas .chip:hover { border-color: var(--accent); color: var(--text); }
+/* Modelos prontos: a janela mora em modelos.css (0.42.1); aqui ficam os cards de modelo do "Novo espaço" */
 .tpl-grid { padding: 14px; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-content: start; }
 .tpl-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; color: var(--text); font: 13px var(--font); transition: border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast); }
 .tpl-card:hover { border-color: var(--accent); box-shadow: var(--e2); transform: translateY(-1px); }

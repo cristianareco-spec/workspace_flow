@@ -4,14 +4,11 @@ import { getNodesBounds, getViewportForBounds } from '@xyflow/react';
 import { toBlob, toSvg } from 'html-to-image';
 import { Icon } from '../../components/ui';
 import { useTrama, type LibItem } from '../../data/store';
-import { desktop, type ProjectScan } from '../../platform';
+import { desktop } from '../../platform';
 import type { TramaEdge, TramaNode } from '../../data/types';
 import { sizeOf, absOf } from './arrange';
 import { useDesenharTudo } from './context';
 import { mermaidFile, toDrawio, toPdf } from './exporters';
-import { TEMPLATES, TEMPLATE_CATS, buildTemplate, type Template } from './templates';
-import { projectTemplate } from '../../data/devProject';
-import { importarProjeto } from '../../components/ProjetoLoader';
 
 /* ---------- Exportar imagem (PNG, SVG, copiar) ---------- */
 type Scope = 'all' | 'sel';
@@ -321,74 +318,7 @@ export function Thumb({ nodes }: { nodes: TramaNode[] }) {
   );
 }
 
-/* ---------- Modelos prontos ---------- */
-/** Modo desenvolvedor: escolhe a pasta do projeto e desenha telas, rotas, APIs e tabelas do código real. */
-function ProjectCard({ onInsert }: { onInsert: (t: Template) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  // Só no modo de desenvolvimento do Vite: os testes entregam um projeto já lido.
-  const fake = import.meta.env.DEV ? (window as unknown as { __tramaScan?: ProjectScan }).__tramaScan : undefined;
-  const go = async () => {
-    if (fake) { onInsert(projectTemplate(fake)); return; }
-    setErr(''); setBusy(true);
-    try { await importarProjeto(onInsert, setErr); } finally { setBusy(false); }
-  };
-  return (
-    <button className="tpl-card tpl-proj" onClick={() => void go()} disabled={busy} aria-label="Mapear projeto de código de uma pasta">
-      <span className="tpl-thumb tpl-proj-art"><Icon name="folder" size={26} /><code>src/app/page.tsx</code></span>
-      <b>{busy ? 'Lendo o projeto…' : 'Mapear meu projeto de código'}</b>
-      <span className="t3">{err || (desktop?.dev ? 'Escolha a pasta: o trama lê telas, rotas, links, APIs e tabelas (Next.js, React Router, Expo, SvelteKit, Nuxt, Prisma, SQL) e desenha o fluxo. Só leitura.' : 'Disponível no app de desktop.')}</span>
-    </button>
-  );
-}
-
-export function TemplatesDialog({ onInsert, onClose, onAsk }: { onInsert: (t: Template) => void; onClose: () => void; onAsk?: (text: string) => void }) {
-  const [cat, setCat] = useState<string>('Processos');
-  const [q, setQ] = useState('');
-  const [prompt, setPrompt] = useState('');
-  const built = useMemo(() => new Map(TEMPLATES.map((t) => { try { return [t.id, buildTemplate(t).nodes] as const; } catch { return [t.id, [] as TramaNode[]] as const; } })), []);
-  const k = q.trim().toLowerCase();
-  const list = TEMPLATES.filter((t) => (k ? (t.name + ' ' + t.desc + ' ' + t.cat).toLowerCase().includes(k) : t.cat === cat));
-  const ideas = ['Arquitetura de um e-commerce com pagamentos e filas', 'Planta de apartamento 2 quartos com 60 m²', 'Processo de contratação com raias para RH, gestor e candidato', 'Modelo de banco de dados de uma clínica'];
-  return (
-    <div className="dialog-back" onMouseDown={onClose}>
-      <div className="dialog float pop tpl-dlg" role="dialog" aria-label="Modelos prontos" onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-        <div className="row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderBottom: '1px solid var(--border)', gap: 12 }}>
-          <span className="row" style={{ fontWeight: 600, gap: 8 }}><Icon name="library" />Modelos prontos</span>
-          <input className="field" placeholder="Buscar modelo" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 240, marginLeft: 'auto' }} autoFocus />
-          <button className="btn g i" aria-label="Fechar" onClick={onClose}><Icon name="x" /></button>
-        </div>
-        <div className="tpl-body">
-          <nav className="tpl-cats" aria-label="Categorias">
-            {TEMPLATE_CATS.map((c) => (
-              <button key={c} className={`btn g${!k && cat === c ? ' on' : ''}`} aria-pressed={!k && cat === c} onClick={() => { setCat(c); setQ(''); }}>{c}<span className="t3" style={{ marginLeft: 'auto', fontSize: 11 }}>{TEMPLATES.filter((t) => t.cat === c).length}</span></button>
-            ))}
-            {onAsk && (
-              <div className="tpl-ai">
-                <div className="mono t3" style={{ marginBottom: 6 }}>DESENHAR COM IA</div>
-                <textarea className="field" rows={4} value={prompt} placeholder="Descreva o que quer desenhar…" onChange={(e) => setPrompt(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && prompt.trim()) { onAsk(prompt.trim()); onClose(); } }} />
-                <button className="btn p sm" disabled={!prompt.trim()} onClick={() => { onAsk(prompt.trim()); onClose(); }}><Icon name="spark" />Desenhar</button>
-                <div className="tpl-ideas">{ideas.map((i) => <button key={i} className="chip" onClick={() => setPrompt(i)}>{i}</button>)}</div>
-              </div>
-            )}
-          </nav>
-          <div className="tpl-grid">
-            {!k && cat === 'Dev e produto' && <ProjectCard onInsert={(t) => { onInsert(t); onClose(); }} />}
-            {list.map((t) => (
-              <button key={t.id} className="tpl-card" onClick={() => { onInsert(t); onClose(); }} aria-label={`Inserir modelo ${t.name}`}>
-                <span className="tpl-thumb"><Thumb nodes={built.get(t.id) ?? []} /></span>
-                <b>{t.name}</b>
-                <span className="t3">{t.desc}</span>
-              </button>
-            ))}
-            {!list.length && <p className="t3" style={{ padding: 12 }}>Nenhum modelo com esse nome. Descreva para a IA desenhar.</p>}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+/* A janela "Modelos prontos" mora em ./Modelos.tsx (0.42.1). */
 
 export function LibraryPanel({ onInsert, onAddSelection, canAdd, onClose }: { onInsert: (item: Pick<LibItem, 'nodes' | 'edges'>) => void; onAddSelection: () => void; canAdd: boolean; onClose: () => void }) {
   const mine = useTrama((s) => s.library);
