@@ -95,6 +95,13 @@ type Bridge = {
     onOpenCom: (cb: (id: string) => void) => () => void;
     disconnect: (id: string) => Promise<void>;
   };
+  /** Retratos das telas do projeto (0.43): a foto de cada tela. Só de endereços deste computador, e só do projeto (nunca da cópia de um agente). */
+  retratos?: {
+    /** As fotos que já existem deste projeto. */ ver: (root: string) => Promise<Record<string, Retrato>>;
+    /** Fotografa estas telas, uma de cada vez. Um pedido novo do mesmo projeto fica no lugar do anterior. */ tirar: (root: string, itens: { id: string; url: string }[]) => Promise<{ total: number; feitos: number; parou?: 'trocado' | 'parado' | 'sem-resposta' }>;
+    parar: (root: string) => Promise<void>;
+    /** Cada foto que chega. `andando`: a tela está sendo fotografada agora. */ onRetrato: (cb: (root: string, id: string, r: Retrato | { andando: true }) => void) => () => void;
+  };
   /** Portão dos agentes: a pessoa libera, numa janela do sistema, que uma IA leia, edite ou rode um projeto. */
   agente?: {
     permitir: (root: string, acao: 'ler' | 'editar' | 'rodar', quem: 'app' | 'mcp') => Promise<boolean>;
@@ -408,6 +415,8 @@ export interface PassoFrota {
   /** true deu certo, false falhou; sem valor = ainda rodando, ou o programa não contou. */
   ok?: boolean; erro?: string; pediu?: boolean; negado?: boolean;
 }
+/** A foto de uma tela do projeto. `foi`: a tela abriu em outro caminho (um login, por exemplo). `fora`: ela leva para fora deste computador. */
+export interface Retrato { /** Imagem pronta para um <img>; vazia quando não há foto. */ foto: string; quando: number; url: string; foi?: string; fora?: string; /** Só quando a tela respondeu com erro (404, 500). */ status?: number; erro?: string; /** A foto ficou diferente da anterior. */ mudou?: boolean }
 export interface ArquivoFrota { arquivo: string; mais: number; menos: number; novo: boolean }
 export interface ProjetoFrota { root: string; nome: string; ramo: string; semGravar: number; pronto: boolean }
 /** Saída crua do git log da sessão (electron/sessoes.cjs → commits). */

@@ -410,6 +410,8 @@ function setup({ getMain, userData, remoto, copias }) {
     return { arquivo: '.env', criado, ignorado, protegido };
   });
   const { soltar } = require('./pordentro.cjs').setup({ ipcMain, trusted, ensure, send, origem: (root) => copias().referenciaDe(copiaDe(root)) });
+  // os retratos das telas são do projeto que roda neste computador: nem da cópia de um agente, nem de um ramo aberto no GitHub
+  require('./retratos.cjs').setup({ ipcMain: ipcReal, trusted, send, userData, ensure: async (root) => { if (remoto?.()?.eh(root)) throw new Error('Os retratos são de um projeto deste computador.'); return ensure(root); } });
   require('./oficina.cjs').setup({ ipcMain, dialog, trusted, ensure, inside, git, status, send, walk, extOf, LANG, MAX_SIZE, tick });
   // para o resto do app só valem pastas de verdade: a cópia de um agente não vira projeto de outra tarefa
   return { allow, soltar, liberada: (root) => allowed.has(path.resolve(root)), ensure: async (root) => { if (copiaDe(root)) throw new Error('Escolha a pasta do projeto.'); return ensure(root); } };

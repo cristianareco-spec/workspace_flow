@@ -136,6 +136,13 @@ contextBridge.exposeInMainWorld('trama', {
     onMexeu: (cb) => { const h = (_e, root, n) => cb(root, n); ipcRenderer.on('proj:sistema-mexeu', h); return () => ipcRenderer.removeListener('proj:sistema-mexeu', h); },
     onProgress: (cb) => { const h = (_e, root, p) => cb(root, p); ipcRenderer.on('proj:progress', h); return () => ipcRenderer.removeListener('proj:progress', h); },
   },
+  /** Retratos das telas do projeto (0.43): a foto de cada tela, tirada por uma janela que ninguém vê. Só endereços deste computador. */
+  retratos: {
+    ver: (root) => ipcRenderer.invoke('telas:retratos', root),
+    tirar: (root, itens) => ipcRenderer.invoke('telas:retratar', root, itens),
+    parar: (root) => ipcRenderer.invoke('telas:retratos-parar', root),
+    onRetrato: (cb) => { const h = (_e, root, id, r) => cb(root, id, r); ipcRenderer.on('telas:retrato', h); return () => ipcRenderer.removeListener('telas:retrato', h); },
+  },
   agente: {
     permitir: (root, acao, quem) => ipcRenderer.invoke('agente:permitir', root, acao, quem),
     lista: () => ipcRenderer.invoke('agente:lista'),

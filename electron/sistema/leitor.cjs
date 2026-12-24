@@ -11,25 +11,33 @@ const { analisarAosPoucos, comparar } = require('../sistema.cjs');
 const { FORA } = require('./modulos.cjs');
 
 const PULA = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'vendor', '__pycache__', 'venv', 'release', 'target', 'Pods', 'bin', 'obj']);
-const INTERESSA = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|py|sql|prisma)$|(?:^|\/)(?:package|vercel|(?:ts|js)config(?:\.\w+)?)\.json$|(?:^|\/)\.env\.(?:example|sample|template)$/i;
+const INTERESSA = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|py|sql|prisma|html?)$|(?:^|\/)(?:package|vercel|(?:ts|js)config(?:\.\w+)?)\.json$|(?:^|\/)\.env\.(?:example|sample|template)$/i;
 const interessa = (f) => INTERESSA.test(f) && !FORA.test(f);
 const MAX_ARQUIVOS = 20000, MAX_BYTES = 160e6, MAX_CODIGO = 400 * 1024, MAX_SQL = 2e6;
+/** Páginas .html: bastam as primeiras. Um manual gerado, com milhares delas, não é o projeto. */
+const MAX_PAGINAS = 600, PAGINA = /\.html?$/i;
 const cabe = (f, bytes) => bytes <= (/\.sql$/i.test(f) ? MAX_SQL : MAX_CODIGO);
 const COMMIT = /^(?:HEAD|[0-9a-f]{7,40})$/;
 
 /** Os arquivos que contam a história do projeto, sem abrir nenhum. */
 async function lista(base, max) {
-  const out = [], pilha = [''];
+  const out = [], paginas = [], pilha = [''];
+  // as páginas mais perto da raiz primeiro: são as do site, e não as de um manual gerado lá no fundo
+  const com = (l) => [...l, ...paginas.sort((a, b) => a.split('/').length - b.split('/').length || (a < b ? -1 : 1)).slice(0, MAX_PAGINAS)].sort();
   while (pilha.length) {
     const d = pilha.pop();
     let l; try { l = await fsp.readdir(path.join(base, d), { withFileTypes: true }); } catch { continue; }
     for (const e of l) {
       const f = d ? `${d}/${e.name}` : e.name;
       if (e.isDirectory()) { if (!PULA.has(e.name) && e.name[0] !== '.') pilha.push(f); }
-      else if (e.isFile() && interessa(f)) { if (out.length >= max) return { arquivos: out.sort(), cortado: true }; out.push(f); }
+      else if (e.isFile() && interessa(f)) {
+        if (PAGINA.test(f)) { if (paginas.length < max) paginas.push(f); continue; }
+        if (out.length >= max) return { arquivos: com(out), cortado: true };
+        out.push(f);
+      }
     }
   }
-  return { arquivos: out.sort(), cortado: false };
+  return { arquivos: com(out), cortado: false };
 }
 
 async function textosDe(base, { maxArquivos = MAX_ARQUIVOS, avisa, parou }) {

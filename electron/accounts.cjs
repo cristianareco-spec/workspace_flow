@@ -5,6 +5,7 @@
 // que fica só na pasta do navegador do trama neste computador, como num Chrome comum. Para sair,
 // "Desconectar" apaga os cookies e os dados daquele serviço.
 const { app, BrowserWindow, dialog, ipcMain, session } = require('electron');
+const { calada } = require('./retratos.cjs');
 
 const PARTITION = 'persist:trama-navegador';
 // Conversas (WhatsApp, Telegram, Slack, Discord, Gather) ficam numa sessão separada: não dividem
@@ -42,6 +43,8 @@ function setup({ getMain, openBrowser }) {
 
   function harden(s) {
     s.setPermissionRequestHandler((wc, permission, callback, details) => {
+      // a janela escondida que tira o retrato das telas (electron/retratos.cjs) não ganha nem pergunta nada
+      if (calada(wc)) return callback(false);
       if (ALWAYS.has(permission)) return callback(true);
       const what = ASK[permission];
       if (!what) return callback(false);
@@ -57,7 +60,7 @@ function setup({ getMain, openBrowser }) {
         detail: 'Só permita se você confia neste site. A escolha vale até fechar o trama.',
       }).then(({ response }) => { const ok = response === 0; remembered.set(key, ok); callback(ok); }).catch(() => callback(false));
     });
-    s.setPermissionCheckHandler((_wc, permission) => ALWAYS.has(permission));
+    s.setPermissionCheckHandler((wc, permission) => !calada(wc) && ALWAYS.has(permission));
     // Downloads sempre perguntam onde salvar.
     s.on('will-download', (_e, item) => { item.setSaveDialogOptions({ title: 'Salvar arquivo baixado' }); });
   }

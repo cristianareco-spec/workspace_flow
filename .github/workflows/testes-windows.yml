@@ -6,7 +6,7 @@ name: Testes no Windows
 on:
   push:
     branches: ['claude/**']
-    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/casa-*', 'tests/telas-*', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
+    paths: ['electron/**', 'src/**', 'tests/por-dentro-*', 'tests/casa-*', 'tests/telas-*', 'tests/retratos-*', 'tests/apoio/app-telas.mjs', 'tests/apoio/telas-sessao.mjs', 'tests/apoio/telas-mundo.mjs', 'tests/apoio/telas-camera.cjs', 'tests/apoio/loja/**', 'tests/apoio/loja.cjs', '.github/workflows/testes-windows.yml']
   workflow_dispatch:
 
 permissions:
@@ -101,6 +101,11 @@ jobs:
       # O que a revisão independente achou: quem manda gravar, o que vira código e a conferência depois de salvar.
       - if: ${{ !cancelled() }}
         run: node --experimental-strip-types --no-warnings tests/telas-revisao-0.42.mjs
+      # Parte 2 (0.43): as telas do projeto viram cartões. As regras que acham as telas e a fila dos retratos, sem navegador.
+      - if: ${{ !cancelled() }}
+        run: node --experimental-strip-types --no-warnings tests/telas-projeto-0.43.mjs
+      - if: ${{ !cancelled() }}
+        run: node tests/retratos-0.43.mjs
       - if: ${{ !cancelled() }}
         run: npx vite build
       # Só para dirigir o app: não entra no projeto nem baixa navegador.
@@ -115,6 +120,9 @@ jobs:
         run: mkdir fotos-telas
       - if: ${{ !cancelled() }}
         run: node tests/telas-app-0.42.mjs fotos-telas
+      # A câmera de verdade dos retratos: uma janela que ninguém vê fotografa um projetinho deste computador, e nunca sai dele.
+      - if: ${{ !cancelled() }}
+        run: node tests/telas-camera-0.43.mjs fotos-telas/camera
       - if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:

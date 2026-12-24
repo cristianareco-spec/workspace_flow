@@ -16,6 +16,7 @@ const banco = require('./sistema/banco.cjs');
 const { usosDe } = require('./sistema/usos.cjs');
 const { entradas, horario } = require('./sistema/entradas.cjs');
 const { gatilhos, junta, MAX_GATILHOS } = require('./sistema/gatilho.cjs');
+const { paginas } = require('./sistema/paginas.cjs');
 
 const ORDEM = ['tela', 'moldura', 'acao', 'api', 'tarefa', 'rotina', 'tabela', 'armazem', 'externo', 'modulo'];
 const MAX_ARQUIVO = 400 * 1024, MAX_PROVAS = 6, MAX_PASSOS = 6000, MAX_FUNDO = 16, MAX_QUEM = 400;
@@ -57,6 +58,8 @@ function* passos(textos) {
   const cria = banco.criadores(S).re;
   for (const c of S.caminhos) { const src = textos.get(c); if (src.length < MAX_ARQUIVO) { if (src.search(cria) >= 0 || /\bmongoose\b|@Entity\b|__tablename__|\bmodels\.Model\b|\btable\s*=\s*True\b/.test(src)) { const a = S.abre(c); if (a) banco.deCodigo(S, a); } else if (src.length > 3000 && S.caminhos.length < 1500) S.abre(c); } yield; }
   entradas(S, folhas);
+  // Um site sem framework: as páginas .html são as telas (sistema/paginas.cjs).
+  if (![...S.entradas.values()].some((e) => e.tipo === 'tela')) { const p = paginas(textos); for (const t of p.telas) S.entradas.set(t.id, t); S.daPagina = p.fios; }
   yield;
   return yield* montar(S);
 }
@@ -167,6 +170,7 @@ function* montar(S) {
     if (e.chama) { const c = casaRota(S.rotasApi, e.chama.caminho, 'GET', false), pr = prova(e.chama.arq, e.chama.em); if (c.alvos) fio(e.id, 'chama', c.alvos[0], pr, c.selo); else semDestino(e, pr, { endereco: e.chama.caminho }); }
     yield { feito: i + 1, total: resto.length };
   }
+  for (const l of S.daPagina ?? []) { const f = fio(l.de, 'abre', l.para, l.prova, 'certo'); if (l.gatilho) junta(f.gatilhos ??= [], [l.gatilho]); if (l.comum) f.comum = true; }
   noBanco(S, pecas, poe, fio);
   semTelas(S, poe, fio, pecas);
   // Um menu que está em todas as telas não é o que cada uma tem de próprio.

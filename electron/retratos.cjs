@@ -1,0 +1,261 @@
+/**
+ * Retratos das telas (0.43, parte 2 do Editor de telas): a foto de cada tela do projeto, para os cartões da vista Telas.
+ *
+ * Uma janela que ninguém vê abre os endereços do projeto, um de cada vez, e fotografa. Ela só abre endereço deste computador
+ * (localhost e 127.0.0.1): se a página tenta sair daí, a ida é barrada e o cartão conta para onde ela ia. Usa a sessão do
+ * navegador do trama, então um login feito no Editor de telas vale aqui. Não abre outra janela, não mostra caixa de aviso,
+ * não baixa arquivo e não toca som. O que a página escreve nunca vira comando: daqui só sai a foto.
+ *
+ * As fotos ficam na memória e numa pasta do próprio app (retratos, nos dados do trama), para aparecerem na hora da próxima
+ * vez. A fila, a memória e o disco não dependem do Electron (`criar`), e por isso têm teste próprio; a câmera de verdade é
+ * `cameraDe`.
+ */
+const fs = require('node:fs'), fsp = fs.promises, path = require('node:path'), crypto = require('node:crypto');
+
+const PARTITION = 'persist:trama-navegador'; // a mesma de electron/browser.cjs e accounts.cjs
+const LARG = 1280, ALT = 800, FOTO = 640, MAX_TELAS = 60, GUARDA_DIAS = 45, MAX_PROJETOS = 40;
+// ESPERA: até a tela montar. SOBRA: montada, quanto ainda se espera um pedido que não termina. QUIETA: até ela parar de mexer.
+const ESPERA = 20000, SOBRA = 5000, QUIETA = 7500;
+const DEMOROU = 'A tela demorou demais para abrir.';
+const BAIXA = 'Este endereço baixa um arquivo. Não é uma tela.';
+const dorme = (ms) => new Promise((r) => setTimeout(r, ms));
+const h16 = (s) => crypto.createHash('sha1').update(String(s)).digest('hex').slice(0, 16);
+const comPrazo = (p, ms, frase) => { let t; return Promise.race([p, new Promise((_, falha) => { t = setTimeout(() => falha(new Error(frase)), ms); })]).finally(() => clearTimeout(t)); };
+
+/** Só endereço deste computador, sem usuário nem senha. A mesma regra de `enderecoLocal` (src/data/telas/gente.ts). */
+function local(t) {
+  try { const u = new URL(String(t)); return /^https?:$/.test(u.protocol) && !u.username && !u.password && /^(([a-z0-9-]+\.)*localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname) ? u.href : ''; } catch { return ''; }
+}
+/** As janelas que só fotografam. A sessão do navegador não concede nem pergunta nada por elas (electron/accounts.cjs). */
+const caladas = new WeakSet();
+const calada = (wc) => !!wc && typeof wc === 'object' && caladas.has(wc);
+const lugarDe = (u) => { try { return new URL(u).hostname || 'outro endereço'; } catch { return 'outro endereço'; } };
+/** O que a tela pediu, já conferido: no máximo 60 telas, cada uma com um nome curto e um endereço deste computador. */
+function pedidos(itens) {
+  const out = [], vistos = new Set();
+  for (const x of Array.isArray(itens) ? itens : []) {
+    const id = typeof x?.id === 'string' ? x.id : '', url = local(x?.url);
+    if (!id || id.length > 400 || !url || vistos.has(id)) continue;
+    vistos.add(id); out.push({ id, url }); if (out.length >= MAX_TELAS) break;
+  }
+  return out;
+}
+/** Duas fotos pequenas da mesma tela são diferentes? Um cursor piscando não conta; um bloco que mudou, sim. */
+function difere(a, b) {
+  if (!a || !b || a.length !== b.length || !a.length) return false;
+  let soma = 0, fortes = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); soma += d; if (d > 40) fortes++; }
+  return soma / a.length > 3 || fortes > a.length * 0.02;
+}
+
+/* ---------- a página parou de mexer? ---------- */
+// Roda dentro da página. Espera as letras, depois um instante sem pedido novo e sem pedaço novo na tela, e por fim as
+// animações de entrada que têm fim. Tudo com limite: uma página que não para nunca também ganha foto.
+const ASSENTOU = `new Promise((ok) => {
+  let ult = performance.now(); const t0 = ult, toca = () => { ult = performance.now(); };
+  try { new PerformanceObserver(toca).observe({ type: 'resource' }); } catch (e) {}
+  try { new MutationObserver(toca).observe(document.documentElement, { subtree: true, childList: true }); } catch (e) {}
+  const anima = () => { try {
+    const l = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && Number.isFinite(a.effect.getComputedTiming().endTime));
+    return l.length ? Promise.race([Promise.allSettled(l.map((a) => a.finished)), new Promise((r) => setTimeout(r, 1200))]) : Promise.resolve();
+  } catch (e) { return Promise.resolve(); } };
+  const fim = () => { let foi = false; const vai = () => { if (!foi) { foi = true; ok(true); } }; anima().then(() => { try { requestAnimationFrame(() => requestAnimationFrame(vai)); } catch (e) {} setTimeout(vai, 260); }, vai); };
+  const olha = () => { const a = performance.now(); if (a - ult > 520 || a - t0 > 4500) fim(); else setTimeout(olha, 90); };
+  const comeca = () => setTimeout(olha, 180);
+  try { document.fonts.ready.then(comeca, comeca); } catch (e) { comeca(); }
+})`;
+
+/* ---------- a câmera de verdade: uma janela do Electron que ninguém vê ---------- */
+/**
+ * Abre o endereço e espera a tela assentar. Olha os avisos da própria janela, e não a resposta do `loadURL`: ela dá erro
+ * quando a página troca de endereço sozinha (um login) e quando chega um aviso atrasado da tela anterior.
+ * Devolve se alguma tela chegou a abrir. `r` recebe o que a guarda viu (`fora`, `baixa`) e a resposta do servidor (`status`).
+ */
+function abrir(wc, url, r) {
+  return new Promise((ok, falha) => {
+    let aqui = false, dom = false, erro = null, fim = false, quieto, sobra;
+    const eventos = [];
+    const liga = (nome, f) => { wc.on(nome, f); eventos.push([nome, f]); };
+    const acaba = (parar) => {
+      if (fim) return; fim = true; clearTimeout(quieto); clearTimeout(sobra); clearTimeout(prazo);
+      if (!wc.isDestroyed()) { for (const [n, f] of eventos) wc.removeListener(n, f); if (parar) wc.stop(); }
+      if (erro) falha(erro); else ok(aqui && !wc.isDestroyed());
+    };
+    // a tela não montou no prazo: não há o que fotografar. Montada e ainda carregando: vale a foto do que há
+    const prazo = setTimeout(() => { if (!dom) erro = new Error(DEMOROU); acaba(true); }, ESPERA);
+    liga('did-start-loading', () => clearTimeout(quieto));
+    // parou de carregar. Uma página que manda para outro endereço por conta própria começa de novo logo em seguida: espera um instante
+    liga('did-stop-loading', () => { clearTimeout(quieto); quieto = setTimeout(() => { if (wc.isDestroyed() || !wc.isLoading()) acaba(); }, 160); });
+    liga('did-navigate', (_e, _u, codigo) => { aqui = true; dom = false; clearTimeout(sobra); r.status = codigo > 0 ? codigo : undefined; });
+    liga('dom-ready', () => { if (!aqui) return; dom = true; clearTimeout(sobra); sobra = setTimeout(() => acaba(true), SOBRA); });
+    liga('did-fail-load', (_e, codigo, nome, _onde, principal) => {
+      // -3 é "desisti": acompanha a ida barrada pela guarda, a troca de endereço pela própria página e o arquivo que ia baixar
+      if (!principal || codigo === -3) return;
+      erro = Object.assign(new Error(`A tela não abriu (${nome || codigo}).`), { calado: /^ERR_(CONNECTION_(REFUSED|RESET|CLOSED|FAILED)|ADDRESS_UNREACHABLE|EMPTY_RESPONSE)$/.test(String(nome)) });
+    });
+    liga('destroyed', () => acaba());
+    wc.loadURL(url).catch(() => undefined);
+  }).then((abriu) => { if (!abriu && !r.fora) throw new Error(r.baixa ? BAIXA : 'A tela não abriu.'); return abriu; });
+}
+/** Tira a tela da janela: os relógios e os pedidos dela param, e nada dela respinga na foto seguinte. */
+async function limpar(wc) {
+  if (wc.isDestroyed()) return;
+  try { wc.stop(); await comPrazo(wc.loadURL('about:blank'), 3000, 'espera'); } catch { /* segue: o que importa é ela ter saído */ }
+  for (let n = 0; n < 40 && !wc.isDestroyed() && wc.isLoading(); n++) await dorme(25);
+  await dorme(15); // os avisos que já estavam a caminho chegam antes da próxima tela
+}
+
+// A janela desenha fora da tela (offscreen). Numa janela só escondida a página quase para: as animações de entrada ficam
+// pela metade e a foto sai apagada. Assim a página anima como se estivesse aberta, e nada aparece para a pessoa.
+function cameraDe({ BrowserWindow }) {
+  let win = null, soltar = () => undefined, vez = null; // `vez`: a foto que está sendo tirada agora
+  const fechar = () => { soltar(); soltar = () => undefined; if (win && !win.isDestroyed()) win.destroy(); win = null; };
+  const abre = () => {
+    if (win && !win.isDestroyed()) return win;
+    win = new BrowserWindow({ show: false, width: LARG, height: ALT, useContentSize: true, skipTaskbar: true, focusable: false, webPreferences: { partition: PARTITION, offscreen: { deviceScaleFactor: 1 }, contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, disableDialogs: true, backgroundThrottling: false } });
+    const wc = win.webContents, ses = wc.session;
+    caladas.add(wc);
+    wc.setAudioMuted(true);
+    try { wc.setFrameRate(30); } catch { /* sem isto ela desenha no ritmo padrão */ }
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    wc.on('will-prevent-unload', (e) => e.preventDefault()); // "quer mesmo sair?" não segura a fila
+    // A página só anda dentro deste computador. A guarda fica até a janela fechar: a página pode tentar sair a qualquer
+    // momento, e este aviso chega depois de a abertura já ter dado erro. Um quadro embutido de outro site (um vídeo, um
+    // mapa) faz parte da tela e fica.
+    const sai = (e, u, _noLugar, principal) => { const para = e?.url ?? u, topo = e?.isMainFrame ?? principal ?? true; if (topo && !local(para)) { e.preventDefault(); if (vez) vez.fora = lugarDe(para); } };
+    wc.on('will-navigate', sai); wc.on('will-redirect', sai);
+    // última trava: se mesmo assim uma página de outro lugar abrir aqui, a janela fecha na hora
+    wc.on('did-navigate', (_e, u) => { if (/^https?:/i.test(String(u)) && !local(u)) { if (vez) vez.fora = lugarDe(u); fechar(); } });
+    const baixar = (e, _item, quem) => { if (quem === wc) { e.preventDefault(); if (vez) vez.baixa = true; } };
+    ses.on('will-download', baixar); soltar = () => ses.removeListener('will-download', baixar);
+    return win;
+  };
+  return {
+    /** Abre o endereço e devolve a foto. `fora`: para onde a página tentou sair. `foi`: o caminho em que ela parou, quando é outro. */
+    async tirar(url) {
+      if (!local(url)) throw new Error('Só fotografo endereços deste computador.');
+      const wc = abre().webContents, r = {};
+      // começa de uma folha em branco: sem isto, o mesmo endereço (ou só o # diferente) não recarrega
+      if (wc.getURL() && wc.getURL() !== 'about:blank') await limpar(wc);
+      vez = r;
+      try {
+        const abriu = await abrir(wc, url, r);
+        // a ida para fora foi barrada antes de qualquer tela abrir: não há foto
+        if (!abriu) return semSobras(r);
+        await comPrazo(wc.executeJavaScript(ASSENTOU, true), QUIETA, 'espera').catch(() => undefined);
+        if (wc.isDestroyed()) return semSobras(r);
+        const fim = local(wc.getURL()); if (fim) { const a = new URL(fim), b = new URL(url); if (a.pathname.replace(/\/$/, '') !== b.pathname.replace(/\/$/, '')) r.foi = a.pathname; }
+        let img = await comPrazo(wc.capturePage(), 8000, 'A foto demorou demais.');
+        if (img.isEmpty()) { await dorme(300); img = await comPrazo(wc.capturePage(), 8000, 'A foto demorou demais.'); }
+        if (img.isEmpty()) throw new Error('A foto saiu vazia.');
+        r.jpg = img.resize({ width: FOTO, quality: 'good' }).toJPEG(76);
+        r.marca = img.resize({ width: 24, height: 15, quality: 'good' }).toBitmap();
+        return semSobras(r);
+      } catch (e) { if (r.baixa && !e?.calado) throw new Error(BAIXA); throw e; }
+      finally { vez = null; if (win && !win.isDestroyed()) await limpar(wc); }
+    },
+    fechar,
+  };
+}
+const semSobras = (r) => { delete r.baixa; if (!(r.status > 0)) delete r.status; return r; };
+
+/* ---------- a fila, a memória e o disco ---------- */
+/**
+ * `camera`: quem fotografa (`tirar(url)` e `fechar()`). `pasta`: onde as fotos ficam guardadas. `avisa(quem, id, retrato)`: conta
+ * à tela cada foto que chega. Uma foto por vez, de todos os projetos: a janela é uma só.
+ */
+function criar({ camera, pasta, avisa = () => undefined, agora = Date.now }) {
+  const mem = new Map(), marcas = new Map(), fila = [];
+  let rodando = false;
+  const dirDe = (base) => path.join(pasta, h16(base)), arqDe = (base, id) => path.join(dirDe(base), `${h16(id)}.jpg`);
+  const emUrl = (jpg) => `data:image/jpeg;base64,${jpg.toString('base64')}`;
+
+  async function doDisco(base) {
+    const m = new Map();
+    try {
+      const ix = JSON.parse(await fsp.readFile(path.join(dirDe(base), 'indice.json'), 'utf8'));
+      for (const [id, x] of Object.entries(ix?.itens ?? {}).slice(0, MAX_TELAS * 2)) {
+        if (!x || typeof x !== 'object' || !local(x.url)) continue;
+        let foto = ''; try { foto = emUrl(await fsp.readFile(arqDe(base, id))); } catch { /* a foto sumiu: fica só o que se sabe dela */ }
+        m.set(id, { foto, quando: Number(x.quando) || 0, url: x.url, ...(typeof x.foi === 'string' ? { foi: x.foi } : {}), ...(typeof x.fora === 'string' ? { fora: x.fora } : {}), ...(Number(x.status) >= 400 ? { status: Number(x.status) } : {}) });
+      }
+    } catch { /* primeira vez neste projeto */ }
+    return m;
+  }
+  async function daBase(base) {
+    if (!mem.has(base)) {
+      mem.set(base, await doDisco(base));
+      // guarda poucos projetos na memória; o que está na fila não sai
+      for (const k of mem.keys()) { if (mem.size <= 4) break; if (k !== base && !fila.some((j) => j.rodada.base === k)) mem.delete(k); }
+    }
+    return mem.get(base);
+  }
+  async function guardaIndice(base) {
+    const m = mem.get(base); if (!m) return;
+    const itens = Object.fromEntries([...m].map(([id, { foto: _f, erro: _e, mudou: _m, ...x }]) => [id, x]));
+    try { await fsp.mkdir(dirDe(base), { recursive: true }); await fsp.writeFile(path.join(dirDe(base), 'indice.json'), JSON.stringify({ versao: 1, itens })); } catch { /* sem disco: as fotos valem até fechar o app */ }
+  }
+  const acabou = (r) => { if (r.falta > 0 || r.fim) return; r.fim = true; void guardaIndice(r.base).finally(() => r.ok({ total: r.total, feitos: r.feitos, ...(r.parou ? { parou: r.parou } : {}) })); };
+
+  async function roda() {
+    if (rodando) return; rodando = true;
+    try {
+      for (let j = fila.shift(); j; j = fila.shift()) {
+        const r = j.rodada;
+        if (r.parou) { r.falta--; acabou(r); continue; }
+        avisa(r.quem, j.id, { andando: true });
+        const m = await daBase(r.base), antes = m.get(j.id); let x;
+        try { x = await camera.tirar(j.url); } catch (e) { x = { erro: String(e?.message ?? e).slice(0, 200), calado: !!e?.calado }; }
+        // o servidor do projeto parou de responder: não adianta tentar as outras telas
+        if (x.calado) { if (++r.calados >= 2) r.parou = 'sem-resposta'; } else r.calados = 0;
+        const k = `${r.base}\n${j.id}`, mudou = !!x.jpg && difere(marcas.get(k), x.marca); if (x.marca) marcas.set(k, x.marca);
+        const ret = {
+          foto: x.jpg ? emUrl(x.jpg) : x.fora ? '' : antes?.foto ?? '', quando: x.jpg ? agora() : x.fora ? 0 : antes?.quando ?? 0, url: j.url,
+          ...(x.foi ? { foi: x.foi } : {}), ...(x.fora ? { fora: x.fora } : {}), ...(x.status >= 400 ? { status: x.status } : {}), ...(x.erro ? { erro: x.calado ? 'O projeto não respondeu.' : x.erro } : {}), ...(mudou ? { mudou: true } : {}),
+        };
+        m.set(j.id, ret);
+        if (x.jpg) { try { await fsp.mkdir(dirDe(r.base), { recursive: true }); await fsp.writeFile(arqDe(r.base, j.id), x.jpg); } catch { /* sem disco */ } r.feitos++; }
+        avisa(r.quem, j.id, ret);
+        r.falta--; acabou(r);
+      }
+    } finally { rodando = false; try { camera.fechar(); } catch { /* já fechou */ } if (fila.length) void roda(); }
+  }
+
+  return {
+    /** As fotos que já existem deste projeto, da memória ou do disco. */
+    async ver(base) { return Object.fromEntries(await daBase(base)); },
+    /** Fotografa estas telas. Um pedido novo do mesmo projeto fica no lugar do que ainda esperava. Responde quando termina. */
+    tirar(base, quem, itens) {
+      for (let i = fila.length - 1; i >= 0; i--) if (fila[i].rodada.base === base) { const [j] = fila.splice(i, 1); j.rodada.parou ||= 'trocado'; j.rodada.falta--; acabou(j.rodada); }
+      return new Promise((ok) => {
+        const r = { base, quem, total: itens.length, falta: itens.length, feitos: 0, calados: 0, ok };
+        if (!itens.length) { ok({ total: 0, feitos: 0 }); return; }
+        for (const it of itens) fila.push({ ...it, rodada: r });
+        void roda();
+      });
+    },
+    /** Larga o que ainda esperava deste projeto. A foto que está sendo tirada termina. */
+    parar(base) { for (const j of fila) if (j.rodada.base === base) j.rodada.parou ||= 'parado'; },
+    /** Apaga do disco as fotos de projetos que ninguém abre há muito tempo. Só mexe na pasta das fotos. */
+    async faxina() {
+      try {
+        const l = (await Promise.all((await fsp.readdir(pasta, { withFileTypes: true })).filter((d) => d.isDirectory() && /^[0-9a-f]{16}$/.test(d.name)).map(async (d) => ({ nome: d.name, t: (await fsp.stat(path.join(pasta, d.name, 'indice.json')).catch(() => ({ mtimeMs: 0 }))).mtimeMs })))).sort((a, b) => b.t - a.t);
+        const velho = agora() - GUARDA_DIAS * 864e5;
+        for (const [i, d] of l.entries()) if (i >= MAX_PROJETOS || d.t < velho) await fsp.rm(path.join(pasta, d.nome), { recursive: true, force: true });
+      } catch { /* a pasta ainda não existe */ }
+    },
+  };
+}
+
+/** Liga a fila ao app. A tela só diz a pasta do projeto e os endereços; os dois são conferidos aqui. */
+function setup({ ipcMain, trusted, ensure, send, userData, camera }) {
+  const m = criar({ camera: camera ?? cameraDe(require('electron')), pasta: path.join(userData, 'retratos'), avisa: (quem, id, r) => send('telas:retrato', quem, id, r) });
+  // as fotos são do projeto que está no ar; a cópia de um agente não roda aqui
+  const base = async (root) => { if (/^frota:/.test(String(root ?? ''))) throw new Error('Os retratos são do projeto, não da cópia de um agente.'); return ensure(root); };
+  ipcMain.handle('telas:retratos', async (e, root) => { trusted(e); return m.ver(await base(root)); });
+  ipcMain.handle('telas:retratar', async (e, root, itens) => { trusted(e); return m.tirar(await base(root), String(root), pedidos(itens)); });
+  ipcMain.handle('telas:retratos-parar', async (e, root) => { trusted(e); m.parar(await base(root)); });
+  setTimeout(() => void m.faxina(), 45000).unref?.();
+  return m;
+}
+
+module.exports = { setup, criar, cameraDe, calada, local, pedidos, difere, LARG, ALT, FOTO, MAX_TELAS };
