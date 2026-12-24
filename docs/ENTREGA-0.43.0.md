@@ -2,7 +2,8 @@
 
 Este arquivo conta o que entrou, onde ficou, como foi provado e o que ainda é limite. A versão é a 0.43.0. Ela está
 **pronta no ramo `claude/amazing-fermat-lrth8q`, à espera da palavra do dono para publicar**. A 0.42.1 vem antes dela, no
-mesmo ramo (o ponto para publicar só a 0.42.1 é o commit `86e12eb`).
+mesmo ramo (o ponto para publicar só a 0.42.1 é o commit `86e12eb`). A 0.43.0 traz tudo o que está na 0.42.1, mais o
+conserto da leitura de projetos do Vite (seção 4), que a 0.42.1 ainda não tem.
 
 **Como ler:** ✅ pronto e testado · 🟡 funciona, com um limite · ➖ ficou de fora, com o motivo.
 
@@ -11,14 +12,14 @@ mesmo ramo (o ponto para publicar só a 0.42.1 é o commit `86e12eb`).
 | Peça | Onde ficou | Situação | Observação |
 |---|---|---|---|
 | As telas do projeto em cartões | Frota → Workspace → **Ver por dentro** → aba **Telas** | ✅ | Um cartão por tela, até 60. A entrada vem primeiro, depois as telas que ela abre. Um fio liga cada tela às que ela abre. O lugar que a pessoa dá aos cartões fica guardado. |
-| Achar as telas no código | `electron/sistema/` e `src/data/telasProjeto.ts` | 🟡 | Next, React Router, Remix, Vue Router, TanStack Router, Nuxt, SvelteKit, pastas de telas e, novo nesta parte, sites de HTML simples (`electron/sistema/paginas.cjs`). O leitor só lê texto: não roda nada e não abre o `.env`. No React Router e no Vue Router, a rota-mãe com tela própria também vira cartão. A que só deixa passar (um guarda de login, o lugar das filhas) e a que tem uma filha no mesmo endereço continuam sem cartão. Em páginas Vue e Svelte ainda não há fios, e Astro e Angular ficaram de fora. |
+| Achar as telas no código | `electron/sistema/` e `src/data/telasProjeto.ts` | 🟡 | Next, React Router, Remix, Vue Router, TanStack Router, Nuxt, SvelteKit, pastas de telas e, novo nesta parte, sites de HTML simples (`electron/sistema/paginas.cjs`). O leitor só lê texto: não roda nada e não abre o `.env`. No React Router e no Vue Router, a rota-mãe com tela própria também vira cartão. A que só deixa passar (um guarda de login, o lugar das filhas) e a que tem uma filha no mesmo endereço continuam sem cartão. A lista que dá lugar à filha é tela, e tem cartão. Em páginas Vue e Svelte ainda não há fios, e Astro e Angular ficaram de fora. |
 | Projeto servido num caminho (`/loja/`) | `electron/sistema/comeco.cjs` e `comecoDe` em `telasProjeto.ts` | 🟡 | Quem decide o começo é quem monta o endereço das telas. Com roteador (React Router, Vue Router, TanStack), vale o que ele diz. Nas telas que vêm das pastas (Next, SvelteKit, Nuxt, React Router 7), vale a configuração do framework. A do Vite ou do Vue CLI só conta quando o roteador diz que segue (`import.meta.env.BASE_URL`), ou quando não há roteador. Retratos, editor e IA usam o endereço com o começo. Só vale texto fixo e sem dúvida: com variável, conta, valor que muda ao publicar, ou telas que não dividem o mesmo começo, o trama não chuta. |
 | Site de HTML simples numa pasta | `electron/sistema/paginas.cjs` | ✅ | O nome da pasta pública (`public`, `www` e parecidas) não entra no endereço. Uma pasta comum (`docs`, `src`, `static`) só é a raiz quando o site inteiro está nela. Na dúvida, nada fica de fora: o endereço leva o nome da pasta. Num projeto Vite, `public/` é servido na raiz. Relatório de testes, manual gerado e vitrine de peças não viram telas. |
 | O retrato de cada tela | `electron/retratos.cjs` | ✅ | Uma janela que ninguém vê abre cada tela e fotografa. Só abre endereços deste computador. Não mostra aviso, não abre janela, não baixa arquivo, não toca som e não ganha permissão. As fotos ficam na memória e numa pasta do próprio app. |
 | Página que tenta sair do computador | A mesma janela | ✅ | A ida é barrada. O cartão diz "sai para" e o nome do lugar. Provado com um site de mentira que anota quem bate nele: ninguém bateu. |
 | Endereço com código (`/pedido/:id`) | No cartão | ✅ | Usa o exemplo que o próprio código escreve num link. Sem exemplo, o cartão pede um, com um campo para cada pedaço que muda, e diz o que falta. Um ponto sozinho não serve de exemplo. O que a pessoa digita fica só neste computador. |
 | Tela atrás de login | Editor de telas e retratos na mesma sessão | ✅ | A tela sai com a foto da tela de entrar e o cartão diz "abriu em". A pessoa entra pelo Editor de telas, clica em "Atualizar", e os retratos passam a mostrar as telas de dentro. |
-| Tela de sair | `encerraSessao` em `telasProjeto.ts` e `encerra` em `retratos.cjs` | 🟡 | Fica sem retrato, e o cartão diz por quê. O trama reconhece pelo endereço (`/sair`, `/logout` e parecidos), sem contar o começo do projeto. Uma tela que encerra a sessão com outro endereço ele não tem como saber. |
+| Tela de sair | `encerraSessao` em `telasProjeto.ts` e `encerra` em `retratos.cjs` | 🟡 | Fica sem retrato, e o cartão diz por quê. O trama reconhece pelo endereço: `/sair`, `/logout` e parecidos, em qualquer pedaço dele. E não segue uma página que vai para lá sozinha, nem quando ela troca de endereço sem recarregar. Uma tela que encerra a sessão com outro endereço ele não tem como saber. |
 | Retrato sempre em dia | `rodadaDevida` em `telasProjeto.ts`, `TelasDoProjeto.tsx` e `electron/sistema/vigia.cjs` | ✅ | O trama guarda uma assinatura do código. Só fotografa de novo quando o código ou o estilo mudou, mesmo que a mudança tenha sido com o trama fechado. Voltar para a aba não fotografa tudo outra vez. Com a janela escondida, espera. No modo leve, só quando a pessoa pede. "Atualizar" tira todos de novo. |
 | De quem é o endereço | `src/components/telas/useRodar.ts` | 🟡 | Se o endereço de costume do projeto está ocupado por outro, o trama avisa e não fotografa a tela errada. Programa que já estava rodando fica com a nota "já estava rodando". Quem prova de quem é o endereço é o Editor de telas: se era de outro projeto, as fotos erradas são apagadas. |
 | Cópia de um agente | Lente da aba Telas | ✅ | A tela que só existe na cópia não abre no editor nem ganha retrato, e o botão diz por quê. O editor e os retratos são sempre do projeto no ar. |
@@ -34,7 +35,26 @@ mesmo ramo (o ponto para publicar só a 0.42.1 é o commit `86e12eb`).
 
 ## 2. Como foi provado
 
-Em andamento: esta parte fecha junto com a 0.43.0.
+Tudo foi rodado em 24/12/2026. A rodada completa de telas no navegador é do commit `3be77cc`. Os consertos da quarta
+revisão vieram depois dela e mexeram no leitor, na câmera e na aba Telas. Por isso as outras rodadas foram refeitas
+inteiras no código final, e a do navegador foi refeita nos 20 testes dessa área.
+
+| Rodada | Resultado |
+|---|---|
+| Regras, sem tela (116 arquivos), no código final | 115 passaram. `novelos-leve-0.41.mjs` é a falha antiga (3 de 206, desde a 0.41.2). |
+| Telas no navegador (125 arquivos), no commit `3be77cc` | 123 passaram: 120 com três de cada vez e os três da Casa 3D um por vez. Os outros dois tinham o teste errado, e não o app: `frota-tela-0.41` media o cartão enquanto ele ainda crescia, e o exemplo de `telas-no-ar-0.43` escrevia o começo do endereço de um jeito que a regra nova recusa. Ajustados, passaram. |
+| Telas desta parte, do Editor e da Frota (20 arquivos), no código final | Os 20 passaram, com aqueles dois. |
+| App de verdade no Linux (41 arquivos), no código final | Os 41 passaram de primeira, um de cada vez. |
+| Leitor com projetos de fora | 112 moldes oficiais do Vite (`create-vite` 4 a 9): lidos, com a entrada achada em todos. 200 mil projetos estragados ao acaso: nenhuma quebra. 50 arquivos feitos para travar: o pior leva 1,2 segundo. |
+| Tipos, regras de escrita e de título | `tsc -b`, `oxlint` nos arquivos tocados, `voz-0.38` (473 arquivos) e `titulos-0.41` sem erros. |
+| Windows de verdade (GitHub), no commit `cc833b4` | Passaram o instalador, a Frota e os testes da aba Telas, da câmera, do leitor e da Casa. Os dois ensaios do caminho inteiro e o da câmera rodaram lá também. |
+
+**O caminho inteiro no app** foi feito com dois projetos React com rotas, postos no ar de verdade: um na raiz
+(`tests/telas-vista-app-0.43.mjs`) e outro servido em `/loja/` (`tests/telas-caminho-app-0.43.mjs`). Cada tela tem uma cor
+só, e a cor do retrato prova que a câmera abriu o endereço certo.
+
+**A câmera** tem ensaio próprio no Electron (`tests/telas-camera-0.43.mjs`, 63 conferências), contra um servidor que anota
+cada pedido: nenhum chegou ao site de fora, e nenhum à tela de sair.
 
 ## 3. O que os testes acharam no caminho
 
@@ -124,12 +144,40 @@ segurança. Todos foram reproduzidos e consertados, cada um com um teste que fal
 - **Site de HTML.** A pasta do site era escolhida antes de separar o que é gerado. Um manual gerado em `docs/` escondia a
   loja que morava em outra pasta, e um modelo em `src/` fazia o mesmo. Agora a escolha é feita só entre as páginas que
   valem, e na dúvida nada fica de fora (`paginas.cjs`).
-- **Começo esquecido em três lugares.** A IA recebia "abriu em" com o começo e o endereço das telas sem ele. Pedir uma
-  tela pelo endereço inteiro não achava nada. E num projeto servido em `/sair`, toda tela era tratada como tela de sair.
-  Os três agora descontam o começo (`telasParaIA.ts`, `TelasDoProjeto.tsx` e `retratos.cjs`).
+- **Começo esquecido em dois lugares.** A IA recebia "abriu em" com o começo e o endereço das telas sem ele. E pedir uma
+  tela pelo endereço inteiro não achava nada. Os dois agora descontam o começo (`telasParaIA.ts`). A regra da tela de sair
+  também passou a descontar, e a quarta revisão mostrou que isso abria uma brecha: foi desfeito.
 - **Leitor de páginas.** Quando o peso das páginas passava do teto, sobrava a página de entrada, e não as do fundo. E um
   site de duas páginas ao lado de um manual gerado com centenas dizia que a leitura era "uma parte do projeto". Os dois
   foram consertados (`leitor.cjs`).
+
+**Quarta revisão: o leitor e a câmera, com o resultado inteiro**
+
+Um quarto revisor montou projetos de exemplo de cada tipo, arquivos feitos para travar a leitura e projetos estragados ao
+acaso. Achou dois pontos de segurança e uma falha que vinha de antes da 0.42.0. O que ele apontou foi reproduzido e
+consertado, cada ponto com um teste que falhava antes.
+
+- **Projeto do Vite que não era lido.** Importar algo com o endereço começando em `/` derrubava a leitura inteira: sem
+  telas e sem mapa. É o que fazia o projeto React, Preact, Solid ou Svelte criado pelo Vite (`create-vite` até a versão
+  8), com o `/vite.svg` dele. A falha está na 0.42.0 publicada. O conserto é de `modulos.cjs`. Conferido com 112 moldes
+  oficiais do Vite, de sete versões: a 0.42.0 quebra em 40, e esta lê todos e acha a entrada. Depois do conserto, 200 mil
+  projetos estragados ao acaso foram lidos sem nenhuma quebra.
+- **Tela de sair, por dentro da página.** Uma página que troca de endereço sem recarregar (`<Navigate to="/logout">`), ou
+  que abre a tela de sair num quadro embutido, passava pela câmera. Agora a página para e espera a resposta do trama antes
+  de cada troca. Se for para a tela de sair, a janela fecha antes de a tela montar. O quadro embutido fica em branco
+  (`retratos.cjs` e `retratos-preload.cjs`).
+- **Projeto servido no próprio endereço de sair.** Um projeto que dissesse ser servido em `/auth/logout` fazia a câmera
+  abrir a tela de sair. Agora vale o endereço inteiro, sem descontar o começo.
+- **Cartão que sumia.** A lista que dá lugar à filha (`id ? <Outlet /> : <Tabela />`) era tratada como guarda. A mãe com
+  tela própria e sem página de índice, no React Router 7, e a rota escrita com `lazy` também ficavam sem cartão. No
+  TanStack Router escrito por código, a filha perdia o endereço da mãe.
+- **Começo do endereço perdido.** Um roteador que só aparece nos testes, ou num arquivo antigo que ninguém usa, apagava o
+  começo do projeto. A mesma palavra em outro ponto da configuração (a opção de um plugin, o endereço de uma API) fazia o
+  mesmo. Agora só conta o que pode mesmo trocar o valor.
+- **Site ao lado de um manual enorme.** Mais de 600 páginas geradas numa pasta tomavam o lugar do site da pasta vizinha.
+  Agora as pastas se revezam na leitura (`leitor.cjs`).
+- **Leitura que podia travar.** Um arquivo de página, de rotas ou de configuração, enorme e torto, prendia a leitura por
+  até um minuto. O pior caso que sobrou leva pouco mais de um segundo.
 
 **Fica como limite.** O que os revisores apontaram e não muda nesta versão está na seção 5, com o motivo de cada um.
 
@@ -143,7 +191,7 @@ testes) e o comportamento no macOS (os testes rodam em Linux e em Windows).
   lido, contar uma visita), o retrato também faz. Vale para o projeto em desenvolvimento, neste computador.
 - **Tela de sair só é reconhecida pelo endereço.** `/sair`, `/logout`, `/signout` e parecidos. Uma tela que encerra a sessão
   com outro endereço, ou por um pedido feito por trás ao abrir, é fotografada como as outras, e a pessoa teria de entrar
-  de novo.
+  de novo. A palavra vale em qualquer pedaço do endereço: num projeto servido em `/logout/`, nenhuma tela ganha retrato.
 - **Depois de entrar pelo Editor de telas, os retratos não mudam sozinhos.** A pessoa clica em "Atualizar". Mudar o código
   também renova.
 - **Caso raro do projeto parado.** Se o comando é interrompido enquanto ainda está subindo e o terminal fica aberto, uma
@@ -156,7 +204,7 @@ testes) e o comportamento no macOS (os testes rodam em Linux e em Windows).
   comportamento do navegador do trama desde antes.
 - **Os fios não mostram o sentido.** Dizem que duas telas se ligam, sem dizer quem abre quem.
 - **Até 60 telas por projeto.** Acima disso, a aba mostra as 60 primeiras e diz a conta, como em "60 de 71 telas".
-- **O caminho inteiro no app, com o projeto no ar, foi provado com um projeto React com rotas.** Para os outros tipos
+- **O caminho inteiro no app, com o projeto no ar, foi provado com dois projetos React com rotas.** Para os outros tipos
   (Next, Remix, Vue Router, TanStack Router, Nuxt, SvelteKit e HTML simples), o que tem teste é a leitura: quais telas,
   qual endereço e qual arquivo. Nenhum deles foi posto no ar dentro do app.
 - **Tela sem endereço próprio fica sem retrato.** Em projeto sem rotas no código, só a entrada é fotografada. Para ver ou
@@ -169,14 +217,17 @@ testes) e o comportamento no macOS (os testes rodam em Linux e em Windows).
 - **Rotas montadas por código** (endereço calculado, lista que vem de outro arquivo) ficam de fora, sem chute.
 - **A tela de projeto parado mostra `localhost:5173` como exemplo de endereço,** mesmo quando o projeto usa outra porta.
 - **O começo do endereço só vale como texto fixo e sem dúvida.** Se ele vem de uma variável, de uma conta, de um "se",
-  de um valor que só existe na versão publicada, ou de uma configuração montada por partes (`mergeConfig`), o trama não
-  adivinha: os cartões usam o endereço sem começo. O mesmo quando as telas do projeto não dividem todas o mesmo começo
-  (dois apps na pasta, dois roteadores). Do roteador, o trama entende o texto fixo e `import.meta.env.BASE_URL`. Com a
-  lente na cópia de um agente, vale o começo escrito na cópia.
+  de uma constante, de um valor que só existe na versão publicada, ou de uma configuração montada por partes
+  (`mergeConfig`), o trama não adivinha: os cartões usam o endereço sem começo. O mesmo quando as telas do projeto não
+  dividem todas o mesmo começo (dois apps na pasta, dois roteadores). Do roteador, o trama entende o texto fixo e
+  `import.meta.env.BASE_URL`. Com a lente na cópia de um agente, vale o começo escrito na cópia.
 - **Site numa pasta comum com páginas fora dela.** Se há páginas em `docs/` e em outra pasta, o trama não escolhe uma
   das duas: o endereço de cada página leva o nome da pasta.
-- **O guarda de login só é reconhecido pelo que devolve.** Um componente que devolve as filhas sozinhas (`<Outlet />`,
-  `children`) é guarda. Se ele põe qualquer coisa em volta ou ao lado delas, o trama trata como tela.
+- **O guarda de login é reconhecido pelo que mostra.** Se, fora as filhas, ele só mostra uma espera ("Carregando…"), a ida
+  para o login ou um "sem acesso" curto, não vira cartão. Com uma tela de erro completa no mesmo arquivo, ainda vira.
+- **Página de entrada com mais de 400 KB** (uma imagem escrita dentro do HTML, por exemplo) não é lida.
+- **Site e manual gerado dentro da mesma pasta de cima** (`apps/site` e `apps/manual`): a aba pode dizer que leu uma parte
+  do projeto, mesmo tendo lido o site inteiro.
 - **Roteador de `#`** (HashRouter, `createWebHashHistory`) ainda não tem os endereços lidos.
 - **Pedaços paralelos do Next** (`@equipe`) ainda podem virar cartão, com o endereço da pasta de cima.
 - **Pedaço composto no endereço** (`usuarios-[grupo]`) não tem exemplo pedido.
