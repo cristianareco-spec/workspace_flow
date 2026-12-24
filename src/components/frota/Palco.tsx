@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Background, BackgroundVariant, ConnectionMode, ReactFlow, ReactFlowProvider, useViewportStore, type Edge, type Node, type NodeChange, type NodeTypes } from '@xyflow/react';
+import { esticando } from '../../data/frotaAbertos';
 import { entrada } from '../../data/frotaFios';
 import type { DadosFio, XY } from '../../data/frotaTeia';
 import { Icon } from '../ui';
@@ -69,7 +70,7 @@ function Cena({ montar, tipos, larguras, mostrar, juntos, camadas, vigia, avisos
   useLayoutEffect(() => {
     const de = new Map<string, XY>(), ate = new Map(nos.map((n) => [n.id, n.position])), L = lugar.current;
     for (const id of [...L.keys()]) if (!ate.has(id)) L.delete(id);
-    for (const [id, a] of ate) { const x = L.get(id); if (x && pronto && !quieto && pegando.current !== id && Math.hypot(x.x - a.x, x.y - a.y) > 1) de.set(id, x); else L.set(id, a); }
+    for (const [id, a] of ate) { const x = L.get(id); if (x && pronto && !quieto && pegando.current !== id && esticando.id !== id && Math.hypot(x.x - a.x, x.y - a.y) > 1) de.set(id, x); else L.set(id, a); }
     // quem interrompeu um deslize também libera os botões no fim
     let r = 0, solta = 0; const libera = () => { solta = window.setTimeout(() => setMexendo(false), 220); }, para = () => { cancelAnimationFrame(r); window.clearTimeout(solta); };
     if (!de.size) { setPos(new Map(L)); libera(); return para; }
@@ -115,6 +116,12 @@ function Cena({ montar, tipos, larguras, mostrar, juntos, camadas, vigia, avisos
     const s = new Set(abertosAgora.split('\n').filter(Boolean)), antes = abertosAntes.current; abertosAntes.current = s;
     const novo = antes && [...s].find((id) => !antes.has(id)); if (novo) camera.levar(novo);
   }, [abertosAgora, camera]);
+  // esticou um cartão aberto: se uma beira dele saiu da vista, a câmera traz de volta
+  const tamAntes = useRef<Map<string, string> | null>(null), tamAgora = nos.filter((n) => n.data.aberto).map((n) => `${n.id}\t${larguras(n)}x${n.data.altura}`).join('\n');
+  useEffect(() => {
+    const m = new Map(tamAgora.split('\n').filter(Boolean).map((l) => l.split('\t') as [string, string])), antes = tamAntes.current; tamAntes.current = m;
+    const mudou = antes && [...m].find(([id, t]) => antes.has(id) && antes.get(id) !== t); if (mudou) camera.mostrar(mudou[0]);
+  }, [tamAgora, camera]);
   useEffect(() => { camera.espaco(); }, [cob, camera]);
   useEffect(() => { if (pronto) camera.avisou(); }, [avisos, pronto, camera]);
   useEffect(() => {

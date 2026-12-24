@@ -28,7 +28,9 @@ try {
 
   // 3. abre no próprio quadro, escreve ali e vira janela sem ficar aberto nos dois lugares
   if (await aberto.count() === 0) await page.locator('.tt-tarefa .fr-cartao').first().click(); await aberto.waitFor(); await page.waitForTimeout(700); await foto('ab-aqui');
-  await aberto.getByLabel(/ajuste/i).first().fill('escrever src/login/Codigo.tsx b'); await aberto.getByRole('button', { name: 'Pedir ajuste' }).click(); await aberto.getByRole('tab', { name: 'Mudanças (2)' }).waitFor();
+  // 0.42.1: o cartão abriu com o agente trabalhando, então está na conversa, e o ajuste é escrito no campo de recado dela
+  ok(await aberto.locator('[role=tab][aria-selected=true]').innerText() === 'Conversa', 'aberto com o agente trabalhando, o cartão fica na conversa'); ok(await aberto.getByLabel(/ajuste/i).count() === 0, 'na conversa, o rodapé não repete o campo de ajuste');
+  await aberto.getByLabel('Escrever para o agente').fill('escrever src/login/Codigo.tsx b'); await aberto.getByRole('button', { name: 'Enviar' }).click(); await aberto.getByRole('tab', { name: 'Mudanças (2)' }).waitFor();
   await aberto.getByRole('button', { name: 'Abrir numa janela' }).click(); await janela.waitFor(); await aberto.waitFor({ state: 'detached' });
   const b0 = await janela.boundingBox(), alca = await janela.locator('.jn-barra').boundingBox(); await page.mouse.move(alca.x + 160, alca.y + 18); await page.mouse.down(); await page.mouse.move(alca.x - 140, alca.y + 78, { steps: 6 }); await page.mouse.up(); const b1 = await janela.boundingBox(); ok(b0.x - b1.x > 250 && b1.y - b0.y > 40, 'a janela arrasta');
   const c = { x: b1.x + b1.width - 6, y: b1.y + b1.height - 6 }; await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(c.x + 60, c.y - 80, { steps: 5 }); await page.mouse.up(); const b2 = await janela.boundingBox(); ok(b2.width - b1.width > 40 && b1.height - b2.height > 60, 'a janela estica'); await foto('ab-janela');

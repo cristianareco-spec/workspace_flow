@@ -1,0 +1,40 @@
+/* O agente trabalhando (0.42.1). Cada um se mexe do seu jeito; o desenho é o ícone real (AgenteIcone.tsx). */
+.agv { position: relative; display: inline-grid; place-items: center; line-height: 0; }
+.agv > .ic-agente { display: block; overflow: visible; }
+
+/* Claude: anda no lugar, balança os braços e pisca */
+.agv-claude :is(.agv-perna, .agv-braco, .agv-tronco) { transform-box: fill-box; }
+.agv-claude .agv-tronco { transform-origin: 50% 100%; animation: agv-danca 1.12s var(--tr-ease-in-out, ease-in-out) infinite; }
+.agv-claude .agv-perna { transform-origin: 50% 0; animation: agv-passo .56s steps(1) infinite; }
+.agv-claude .agv-perna.p1 { animation-delay: -.28s; }
+.agv-claude .agv-braco { animation: agv-braco 1.12s var(--tr-ease-in-out, ease-in-out) infinite; }
+.agv-claude .agv-braco.d { animation-delay: -.56s; }
+.agv-claude .agv-palpebra { opacity: 0; animation: agv-pisca 3.4s steps(1) infinite; }
+@keyframes agv-passo { 0%, 100% { transform: none; } 50% { transform: scaleY(.42); } }
+@keyframes agv-danca { 0%, 100% { transform: translateY(0) rotate(-3deg); } 25% { transform: translateY(-.9px) rotate(0); } 50% { transform: translateY(0) rotate(3deg); } 75% { transform: translateY(-.9px) rotate(0); } }
+@keyframes agv-braco { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes agv-pisca { 0%, 91%, 100% { opacity: 0; } 92%, 96% { opacity: 1; } }
+
+/* Codex: o traço do ">_" pisca, e o desenho respira */
+.agv-codex > .ic-agente { animation: agv-respira 2.4s var(--tr-ease-in-out, ease-in-out) infinite; }
+.agv-tecla { animation: agv-tecla 1.06s steps(1) infinite; }
+@keyframes agv-tecla { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes agv-respira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+
+/* Antigravity: flutua */
+.agv-antigravity > .ic-agente { animation: agv-flutua 2.2s var(--tr-ease-in-out, ease-in-out) infinite; }
+.agv-antigravity::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: -3px; height: 2px; border-radius: 99px; background: currentColor; opacity: .18; animation: agv-sombra 2.2s var(--tr-ease-in-out, ease-in-out) infinite; }
+@keyframes agv-flutua { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-2px); } }
+@keyframes agv-sombra { 0%, 100% { transform: scaleX(1); opacity: .22; } 50% { transform: scaleX(.6); opacity: .1; } }
+
+/* Gemini: cintila */
+.agv-gemini > .ic-agente { animation: agv-cintila 2.6s var(--tr-ease-in-out, ease-in-out) infinite; }
+@keyframes agv-cintila { 0%, 100% { transform: rotate(0) scale(.92); } 50% { transform: rotate(90deg) scale(1.08); } }
+
+/* Cursor, Copilot, opencode, Aider e Devin: balançam */
+.agv:is(.agv-cursor, .agv-copilot, .agv-opencode, .agv-aider, .agv-devin) > .ic-agente { animation: agv-balanca 1.5s var(--tr-ease-in-out, ease-in-out) infinite; transform-origin: 50% 90%; }
+@keyframes agv-balanca { 0%, 100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-1.5px) rotate(5deg); } }
+
+html.leve .agv *, html.leve .agv::after { animation: none !important; }
+html.leve .agv-tecla { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .agv *, .agv::after { animation: none !important; } .agv-tecla { opacity: 0; } }

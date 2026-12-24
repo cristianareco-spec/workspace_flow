@@ -1,4 +1,4 @@
-/** Refaz os prints do guia que falam da Frota (0.41): quadro, workspace, por dentro do projeto, card, várias assinaturas, conversa da tarefa e permissão por projeto. Precisa do build em 4173 ou em BASE.
+/** Refaz os prints do guia que falam da Frota (0.41): quadro, workspace, por dentro do projeto, card, várias assinaturas, conversa da tarefa, permissão por projeto e falar com o agente (0.42.1). Precisa do build em 4173 ou em BASE.
  *   BASE=http://localhost:4173 node tests/guia-frota-0.41.mjs [pasta: public/guia] */
 import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url), { chromium, abrirTela } = req('./apoio/ponte-tela.cjs'), { montarConversa } = req('./apoio/conversa-exemplo.cjs');
@@ -27,4 +27,13 @@ const c = await abrirTela(nav, { montar: montarConversa, w: 1440, h: 900 }), r =
 await r.locator('.fr-cartao .fr-titulo', { hasText: 'Busca de clientes' }).click(); await r.getByRole('tab', { name: 'Conversa' }).click(); await r.locator('.fcv li').first().waitFor(); await espera(500);
 await r.locator('.fcv').evaluate((e) => { e.scrollTop = 0; }); await espera(400); await r.screenshot({ path: `${pasta}/conversa-tarefa.png` });
 await c.muda((F) => { const t = F.lista[0]; t.atividade = 'permissao'; t.permissao = F.pedido('p1', 'npm test'); t.passos.at(-1).pediu = true; F.emitir(); }); await r.locator('.fcv .fr-perm').waitFor(); await r.locator('.fcv').evaluate((e) => { e.scrollTop = e.scrollHeight; }); await espera(900); await r.screenshot({ path: `${pasta}/permissao-projeto.png` });
-await nav.close(); console.log('guia-frota: 7 prints'); process.exit(0);
+// falar com o agente (0.42.1): o cartão aberto no Workspace, esticado, com o agente trabalhando e dois recados na fila
+const montarFala = (F) => {
+  const a = Date.now(), m = 60000, t = F.tarefa('f1', { titulo: 'Busca de clientes', pedido: 'Coloque um campo de busca na lista de clientes.', agente: 'claude', atividade: 'trabalhando', falas: 1, ...F.com([{ arquivo: 'src/telas/Clientes.tsx', mais: 34, menos: 2, novo: false }, { arquivo: 'src/busca.ts', mais: 18, menos: 0, novo: true }]) });
+  t.passos = [{ n: 1, tipo: 'voce', alvo: '', em: a - 4 * m }, { n: 2, tipo: 'leu', alvo: 'src/telas/Clientes.tsx', em: a - 3 * m, ok: true, vezes: 2 }, { n: 3, tipo: 'editou', alvo: 'src/busca.ts', em: a - m, ok: true }, { n: 4, tipo: 'conferiu', alvo: 'npm test', em: a - 4000 }];
+  F.lista = [t]; F.conversas = { f1: [{ em: a - 4 * m, de: 'voce', texto: 'Coloque um campo de busca na lista de clientes.\nEle filtra pelo nome e pelo telefone.' }] };
+};
+const agora = Date.now(), guardado = { 'trama.frota.fila': JSON.stringify({ f1: [{ n: 1, texto: 'Mostre também quantos clientes apareceram.', em: agora - 40000 }, { n: 2, texto: 'E deixe o campo um pouco maior.', em: agora - 9000 }] }), 'trama.frota.aberto': JSON.stringify({ 't:f1': { w: 640, h: 690 } }) };
+const f = await abrirTela(nav, { montar: montarFala, onde: 'workspace', ls: guardado, w: 1600, h: 950 }), v = f.p; await v.addStyleTag({ content: '.bv-lista { display: none !important }' });
+await v.locator('.tt-tarefa .fr-titulo', { hasText: 'Busca de clientes' }).first().click(); await v.locator('.tt-aberto .fcv-fala.voce.espera').nth(1).waitFor(); await v.mouse.move(800, 24); await espera(1800); await v.screenshot({ path: `${pasta}/falar-agente.png` });
+await nav.close(); console.log('guia-frota: 8 prints'); process.exit(0);

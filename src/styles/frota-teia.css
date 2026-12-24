@@ -100,6 +100,14 @@
 .tt-aberto .fr-corpo { padding: 14px 16px; gap: 16px; cursor: auto; user-select: text; }
 .tt-aberto .fr-rodape { padding: 10px 16px; }
 .tt-aberto .fr-ph .tit.g { --m: 30px; gap: 10px; } .tt-aberto .fr-ph .tit.g h2 { font-size: 16px; line-height: 22px; }
+/* o canto de esticar o cartão aberto (0.42.1): do lado esquerdo do projeto ele cresce para a esquerda, e o canto muda de lado */
+/* sem mexer na animação de entrada do cartão: tirar e pôr de volta faria ele entrar de novo ao soltar */
+.tt-aberto { position: relative; } .tt-estica[data-esticando] .tt-aberto { box-shadow: var(--e3), 0 0 0 2px var(--accent); user-select: none; }
+/* 16 px: o que sobra entre a beira do cartão e os botões do rodapé, para o canto não roubar o clique deles */
+.tt-canto { position: absolute; right: 0; bottom: 0; z-index: 4; width: 16px; height: 16px; padding: 0; border: 0; border-radius: 0 0 15px; background: none; cursor: nwse-resize; touch-action: none; }
+.tt-canto::after { content: ''; position: absolute; right: 4px; bottom: 4px; width: 7px; height: 7px; border-right: 2px solid var(--text-3); border-bottom: 2px solid var(--text-3); border-radius: 0 0 4px; transition: border-color var(--t-click) var(--ease), transform var(--t-click) var(--ease); }
+.tt-canto.esq { right: auto; left: 0; border-radius: 0 0 0 15px; cursor: nesw-resize; } .tt-canto.esq::after { right: auto; left: 4px; border-right: 0; border-left: 2px solid var(--text-3); border-radius: 0 0 0 4px; }
+.tt-canto:hover::after, .tt-canto.pego::after, .tt-canto:focus-visible::after { border-color: var(--accent); transform: scale(1.25); } .tt-canto:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 
 .fr-area { grid-column: 1 / -1; align-self: stretch; position: relative; min-width: 0; min-height: 0; border-top: 1px solid var(--border); background: var(--canvas); overflow: hidden; isolation: isolate; /* as janelas soltas nunca passam por cima da conversa */ }
 .fr-cena { position: absolute; inset: 0; }

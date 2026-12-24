@@ -28,7 +28,8 @@ const DEVIN: [string, string][] = [['#3969CA', 'M2.033 9.867l2.554 1.483a.589.58
 /** Grade de 6 por 5 do ícone do Aider, medida no original. */
 const AIDER = 'M6.42 1h8.37v4.4H6.42zM14.79 5.4h2.79v13.2h-2.79zM6.42 9.8h9v4.4h-9zM3.63 14.2h2.79v4.4H3.63zM6.42 18.6h8.37V23H6.42zM17.58 18.6h2.79V23h-2.79z';
 
-function Desenho({ a, g }: { a: IconeAgenteId; g: string }) {
+/** O desenho de dentro do ícone (num `svg` de 24 por 24). `g` é o começo dos ids dos degradês. Exportado para o agente que se mexe (AgenteVivo.tsx). */
+export function Desenho({ a, g }: { a: IconeAgenteId; g: string }) {
   switch (a) {
     case 'claude': return <path d={CLAUDE} fill="#D97757" fillRule="evenodd" clipRule="evenodd" />;
     // o ">_" é um furo no desenho: o branco embaixo o mantém igual ao original também no tema escuro

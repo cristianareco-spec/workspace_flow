@@ -77,6 +77,14 @@ export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[
       return { x: v.x + v.w / 2 - (x + width / 2) * zoom, y: (v.topo + v.h - v.pe) / 2 + 4 - (y + height / 2) * zoom, zoom };
     });
     const levar = (id: string, so = false) => { const n = acha(id); if (!n) return false; olhar = { em: 'cartao', id }; ultimo = id; ir(noCartao(n), 420, so); return true; };
+    /** A pessoa esticou um cartão aberto: sem mexer no zoom, a câmera anda só o que falta para ele aparecer inteiro. Se ele não cabe nesse zoom, fica onde está: quem escolhe para onde olhar é a pessoa. */
+    const mostrar = (id: string) => {
+      const n = acha(id); if (!n || !caixa.current) return;
+      const a = onde(), z = a.zoom, v = vista(), t = caixaDe(n), [x, y, w, h] = [t.x * z, t.y * z, t.width * z, t.height * z];
+      if (w > v.w - 24 || h > v.h - v.topo - v.pe) return;
+      const dx = trazer(a.x + x, a.x + x + w, v.x + 12, v.x + v.w - 12), dy = trazer(a.y + y, a.y + y + h, v.topo, v.h - v.pe);
+      if (dx || dy) { ultimo = id; ir({ ...a, x: a.x + dx, y: a.y + dy }, 260, true); }
+    };
     /** Um grupo inteiro na vista vale mais que letras maiores: a pessoa conta quantos são e chega perto se quiser. */
     const juntar = (quais: Camadas, so = false) => { if (!caber(quais(agora.current.nos), 420, 0.4, so, 0.4)) return false; olhar = { em: 'grupo', quais }; return true; };
     /** A pessoa pôs a câmera num lugar: ela vai para o lado com o espaço livre e leva junto o último cartão em que a pessoa mexeu. */
@@ -95,7 +103,7 @@ export function useCamera(caixa: RefObject<HTMLDivElement | null>, nos: NoPalco[
     /** Agora não: a pessoa arrasta, escreve, acabou de mexer no quadro ou está com o cursor num cartão. */
     const agoraNao = () => mao.apertada || navega || escrevendo() || performance.now() - gesto < 3000 || !!caixa.current?.querySelector('.react-flow__node:hover');
     return {
-      quadro, levar, juntar,
+      quadro, levar, juntar, mostrar,
       /** Onde a teia começa a se abrir. */ perto: (id: string) => { caber([[id]], 0, 0.7); },
       /** Quem manda na câmera é a pessoa, ou um cartão que ela pediu. */ ocupada: () => olhar.em !== 'quadro' && olhar.em !== 'tudo',
       devolver: () => { olhar = { em: 'quadro' }; },

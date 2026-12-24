@@ -116,9 +116,9 @@ export const GUIA: Topic[] = [
   {
     id: 'conversa-tarefa', title: 'Conversa da tarefa: o que você pediu e o que o agente fez', icon: 'chat', version: '0.41',
     what: 'Cada tarefa guarda a conversa inteira, em balões: o seu pedido, os recados, cada passo do agente e o que ele respondeu. Fechar o trama, trocar de agente e juntar ao projeto não apagam nada.',
-    img: '/guia/conversa-tarefa.png', imgAlt: 'Tarefa aberta na aba Conversa: o pedido da pessoa à direita, a resposta do Claude Code com os passos num fio, e o Codex continuando a tarefa',
+    img: '/guia/conversa-tarefa.png', imgAlt: 'Tarefa aberta na aba Conversa: o pedido da pessoa à direita, a resposta do Claude Code com os passos num fio e o texto arrumado, e, embaixo, o campo para escrever ao Codex, que continua a tarefa',
     steps: [
-      'Abra uma tarefa e clique em "Conversa". Ela já abre no fim, no que acontece agora.',
+      'Abra uma tarefa. Com o agente trabalhando, ela já abre na aba "Conversa", no fim, no que acontece agora. Nas outras horas, clique em "Conversa".',
       'O que você disse fica à direita. O que o agente fez fica à esquerda, com um nó para cada passo: o que leu, o que escreveu, o que testou.',
       'O agente pediu permissão? Responda ali mesmo, no meio da conversa.',
       'Outro agente assumiu? Uma linha marca a troca, e as falas do primeiro continuam no lugar.',
@@ -129,6 +129,28 @@ export const GUIA: Topic[] = [
       'Subiu para reler? A tela não puxa você de volta quando chega uma fala nova.',
     ],
     ideas: ['Reler na segunda o que o agente fez na sexta', 'Copiar a explicação do agente para mandar ao cliente'],
+  },
+  {
+    id: 'falar-agente', title: 'Falar com o agente: escreva na conversa, mesmo com ele trabalhando', icon: 'send', version: '0.42',
+    what: 'A conversa da tarefa tem um campo para escrever ao agente. Com ele parado, o recado vai na hora. Com ele trabalhando, o recado espera na fila e vai sozinho quando a vez acaba. O cartão estica e a letra aumenta, para acompanhar com conforto.',
+    img: '/guia/falar-agente.png', imgAlt: 'Cartão de uma tarefa aberto no Workspace da Frota, esticado: o Claude Code trabalhando, com os passos num fio, dois recados da pessoa esperando na fila, com a marca "na fila", e o campo "Escreva o próximo recado"',
+    steps: [
+      'Abra uma tarefa. Enquanto o agente trabalha, o ícone dele se mexe e os passos aparecem um a um.',
+      'Escreva no campo de baixo e aperte Enter. Com o agente ocupado, o recado fica tracejado, com a marca "na fila".',
+      'Quando a vez acaba, a fila vai inteira, numa mensagem só, e o agente volta a trabalhar.',
+      'Mudou de ideia? Clique em "Tirar" no recado que ainda espera.',
+      'No Workspace, puxe o canto do cartão aberto para esticar. Dois cliques no canto voltam ao tamanho de sempre.',
+      'Nos três "A" do alto do cartão, escolha o tamanho da letra. Vale para a conversa, o resumo, as mudanças e o terminal.',
+    ],
+    tips: [
+      'A fila guarda até 5 recados por tarefa e continua lá se você fechar o trama.',
+      'O agente parou no meio? Escreva assim mesmo: o recado abre o agente de novo.',
+      'Quando o programa espera uma resposta no terminal, o campo avisa e o botão "Abrir o terminal" leva você até lá.',
+      'Prefere acompanhar pelo terminal? Clique na aba "Terminal". O trama lembra a sua escolha nas próximas tarefas.',
+      'Pelo teclado, o canto do cartão estica com as setas. Com Shift, o passo é maior.',
+    ],
+    keys: [['Enter', 'Manda o recado, ou põe na fila'], ['Shift + Enter', 'Quebra a linha']],
+    ideas: ['Deixar três ajustes na fila e ir almoçar', 'Acompanhar dois agentes lado a lado, com os cartões esticados'],
   },
   {
     id: 'permissao-projeto', title: 'Permissão por projeto: ele lembra o que você já deixou', icon: 'unlock', version: '0.41',

@@ -9,7 +9,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { desktop, type ProjectIndex, type ProjProgress, type TarefaFrota } from '../../platform';
-import { ABERTO, LARG, montarTeia, SEM_LUGARES, type NoTeia, type XY } from '../../data/frotaTeia';
+import { LARG, montarTeia, SEM_LUGARES, tamanhoAberto, type NoTeia, type XY } from '../../data/frotaTeia';
 import { MEDIDA, montarProjeto, montarTarefa, PASTA_ABERTA, type NoDentro } from '../../data/frotaDentro';
 import { idDe, useAbertos } from '../../data/frotaAbertos';
 import { emAndamento, nomesDeProjeto, situacao } from '../../data/frota';
@@ -107,12 +107,13 @@ export function AbrirProjeto({ lista, irPara }: { lista: TarefaFrota[]; irPara: 
 }
 
 /* ---------- a teia das tarefas ---------- */
-const largTeia = (n: NoPalco) => (n.data.aberto ? ABERTO[n.type as 'tarefa' | 'arquivo'].w : LARG[n.type as NoTeia['type']]);
 function Teia({ lista, agora, aberta, arquivo, esquecer, nova, irPara, ver, viu }: Pick<Props, 'lista' | 'agora' | 'aberta' | 'arquivo' | 'esquecer' | 'nova' | 'irPara'> & { /** Pediram para ver as propostas da IA. */ ver: boolean; viu: () => void }) {
-  const propostas = useFrotaIA((s) => s.propostas), aqui = useAbertos((s) => s.aqui), projetos = useProjetosFrota();
+  const propostas = useFrotaIA((s) => s.propostas), aqui = useAbertos((s) => s.aqui), tamanhos = useAbertos((s) => s.tam), projetos = useProjetosFrota();
   const [movidos, setMovidos] = useState(lerMovidos), [mostrar, setMostrar] = useState<{ id: string; vez: number } | null>(null);
   const lugares = useRef(SEM_LUGARES), vez = useRef(0); // onde cada cartão está: ninguém troca de lugar porque outro mudou
-  const montar = useCallback((alturas: Map<string, number>) => { const x = montarTeia(lista, { propostas, agora, alturas, movidos, abertos: aqui, lugares: lugares.current, projetos }); lugares.current = x.lugares; return x as unknown as { nos: NoPalco[]; fios: FioPalco[] }; }, [lista, propostas, agora, movidos, aqui, projetos]);
+  const montar = useCallback((alturas: Map<string, number>) => { const x = montarTeia(lista, { propostas, agora, alturas, movidos, abertos: aqui, tamanhos, lugares: lugares.current, projetos }); lugares.current = x.lugares; return x as unknown as { nos: NoPalco[]; fios: FioPalco[] }; }, [lista, propostas, agora, movidos, aqui, tamanhos, projetos]);
+  // aberto, vale a largura que a pessoa deu ao cartão
+  const largTeia = useCallback((n: NoPalco) => (n.data.aberto ? tamanhoAberto(n.id, tamanhos).w : LARG[n.type as NoTeia['type']]), [tamanhos]);
   const levar = useCallback((id: string) => setMostrar({ id, vez: ++vez.current }), []);
   // a IA propôs: a câmera traz as propostas e o projeto delas. Fora da vista, um botão espera a pessoa
   const [juntos, setJuntos] = useState<{ quais: Camadas; vez: number; so?: boolean } | null>(null), [longe, setLonge] = useState<string[]>([]), vistas = useRef<Set<string> | null>(null);

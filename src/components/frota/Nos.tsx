@@ -1,14 +1,14 @@
 /** Os cartões dos três workspaces da Frota: a teia das tarefas, uma tarefa por dentro e um projeto por dentro. */
 import { createContext, lazy, memo, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { Handle, Position, useReactFlow, type NodeProps } from '@xyflow/react';
 import { desktop, type ProjEntry, type TarefaFrota } from '../../platform';
-import { ABERTO, type NoTeia } from '../../data/frotaTeia';
+import { caberAberto, tamanhoAberto, type NoTeia, type Tam } from '../../data/frotaTeia';
 import { dizPasso, NA_RAIZ, PASTA_ABERTA, type NoDentro } from '../../data/frotaDentro';
 import { ORIGEM } from '../../data/frotaPorDentro';
 import { useModoLeve } from '../../data/modoLeve';
 import { novidades, semFichas } from '../../data/porDentro';
 import { ICONE_PASSO } from './passos';
-import { abrirTelas, useAbertos } from '../../data/frotaAbertos';
+import { abrirTelas, esticando, useAbertos } from '../../data/frotaAbertos';
 import { situacao, tempoCurto } from '../../data/frota';
 import { esquecerProjeto, frotaReal } from '../../data/frotaStore';
 import { fioSolto } from '../../data/tear';
@@ -34,7 +34,7 @@ type P<N extends { type: string; data: unknown }, K extends N['type']> = NodePro
 const Pontas = () => <>{([['e', Position.Left], ['d', Position.Right], ['c', Position.Top], ['b', Position.Bottom]] as const).map(([id, p]) => <Handle key={id} id={id} type="source" position={p} isConnectable={false} className="tt-ponta" />)}</>;
 const mil = (n: number) => n.toLocaleString('pt-BR');
 /** Um cartão aberto no quadro. Recebe o foco, Esc recolhe e o foco volta ao cartão pequeno de onde a pessoa abriu. */
-function Aberto({ id, nome, w, h, children }: { id: string; nome: string; w: number; h: number; children: React.ReactNode }) {
+function Aberto({ id, nome, w, h, children, canto }: { id: string; nome: string; w: number; h: number; children: React.ReactNode; /** O canto de esticar, quando o cartão estica. */ canto?: React.ReactNode }) {
   const caixa = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const el = caixa.current!, no = el.closest('.react-flow__node'), a = document.activeElement;
@@ -42,7 +42,52 @@ function Aberto({ id, nome, w, h, children }: { id: string; nome: string; w: num
     if (!a || a === document.body || no?.contains(a)) el.focus({ preventScroll: true });
     return () => { if (el.contains(document.activeElement)) requestAnimationFrame(() => no?.querySelector<HTMLElement>('.fr-titulo, .tt-arq > button, .dt-pasta > button')?.focus({ preventScroll: true })); };
   }, []);
-  return <section ref={caixa} tabIndex={-1} className="tt-aberto" style={{ width: w, height: h }} aria-label={nome} onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host,.cm-editor')) { e.stopPropagation(); useAbertos.getState().abrirAqui(id, false); } }}><Pontas />{children}</section>;
+  return <section ref={caixa} tabIndex={-1} className="tt-aberto" style={{ width: w, height: h }} aria-label={nome} onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host,.cm-editor')) { e.stopPropagation(); useAbertos.getState().abrirAqui(id, false); } }}><Pontas />{children}{canto}</section>;
+}
+const PASSO = 24;
+/**
+ * Um cartão aberto que estica pelo canto (0.42.1). Enquanto a pessoa arrasta, só ele muda; ao soltar, o tamanho fica guardado
+ * e a teia abre espaço para ele. `paraEsq`: do lado esquerdo do projeto ele cresce para a esquerda, e o canto fica ali.
+ * `x`: onde o quadro pôs o cartão. Do lado esquerdo, o lugar muda quando a largura muda, e só então o arrasto acaba de vez.
+ */
+function Estica({ id, nome, paraEsq, x, children }: { id: string; nome: string; paraEsq?: boolean; x: number; children: React.ReactNode }) {
+  const guardado = useAbertos((s) => s.tam[id]), base = tamanhoAberto(id, guardado ? { [id]: guardado } : {}), flow = useReactFlow();
+  const [vivo, setVivo] = useState<{ tam: Tam; de: Tam } | null>(null), solto = useRef(0), tam = vivo?.tam ?? base;
+  const acaba = () => { window.clearTimeout(solto.current); solto.current = 0; setVivo(null); if (esticando.id === id) esticando.id = ''; };
+  // o quadro já pôs o cartão no lugar novo: daqui em diante vale só o tamanho guardado
+  useLayoutEffect(() => { if (solto.current) acaba(); }, [x]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { window.clearTimeout(solto.current); if (esticando.id === id) esticando.id = ''; }, [id]);
+  /**
+   * Guarda o tamanho novo (`null`: o de sempre). Do lado esquerdo o cartão ainda vai mudar de lugar: até o quadro pôr ele
+   * lá, vale o tamanho de agora com a margem que segura a beira direita, e o cartão não desliza (o quadro olha `esticando`).
+   */
+  const guardar = (novo: Tam | null, de: Tam) => {
+    const para = novo ?? tamanhoAberto(id, {});
+    if (para.w === de.w && para.h === de.h) return acaba();
+    useAbertos.getState().esticar(id, novo);
+    if (!paraEsq || para.w === de.w) return acaba();
+    esticando.id = id; setVivo({ tam: para, de }); window.clearTimeout(solto.current); solto.current = window.setTimeout(acaba, 400);
+  };
+  const pegar = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const alvo = e.currentTarget, z = flow.getZoom() || 1, x0 = e.clientX, y0 = e.clientY, de = base, lado = paraEsq ? -1 : 1;
+    let ultimo = de;
+    alvo.setPointerCapture(e.pointerId); esticando.id = id; window.clearTimeout(solto.current); solto.current = 0;
+    const anda = (ev: PointerEvent) => { ultimo = caberAberto({ w: Math.round(de.w + (lado * (ev.clientX - x0)) / z), h: Math.round(de.h + (ev.clientY - y0) / z) }, id); setVivo({ tam: ultimo, de }); };
+    const solta = () => {
+      alvo.removeEventListener('pointermove', anda); alvo.removeEventListener('pointerup', solta); alvo.removeEventListener('pointercancel', solta);
+      guardar(ultimo, de);
+    };
+    alvo.addEventListener('pointermove', anda); alvo.addEventListener('pointerup', solta); alvo.addEventListener('pointercancel', solta);
+  };
+  const tecla = (e: React.KeyboardEvent) => {
+    const d = e.shiftKey ? PASSO * 3 : PASSO, m: Record<string, [number, number]> = { ArrowRight: [paraEsq ? -d : d, 0], ArrowLeft: [paraEsq ? d : -d, 0], ArrowDown: [0, d], ArrowUp: [0, -d] }, por = m[e.key];
+    if (!por) return;
+    e.preventDefault(); e.stopPropagation(); guardar(caberAberto({ w: base.w + por[0], h: base.h + por[1] }, id), base);
+  };
+  const canto = <button type="button" className={`tt-canto nodrag nopan${paraEsq ? ' esq' : ''}${vivo ? ' pego' : ''}`} onPointerDown={pegar} onKeyDown={tecla} onDoubleClick={() => guardar(null, base)} aria-label={`Esticar o cartão. Agora com ${tam.w} por ${tam.h}.`} title="Arraste para esticar. As setas também esticam, e dois cliques voltam ao tamanho de sempre." />;
+  return <div className="tt-estica" data-esticando={vivo ? '' : undefined} style={paraEsq && vivo ? { marginLeft: vivo.de.w - vivo.tam.w } : undefined}><Aberto id={id} nome={nome} {...tam} canto={canto}>{children}</Aberto></div>;
 }
 
 /* ---------- a teia ---------- */
@@ -69,21 +114,21 @@ const NoProjeto = memo(function NoProjeto({ data: d }: P<NoTeia, 'projeto'>) {
     </section>
   );
 });
-const NoTarefa = memo(function NoTarefa({ id, data: { t, aberto } }: P<NoTeia, 'tarefa'>) {
+const NoTarefa = memo(function NoTarefa({ id, positionAbsoluteX: x, data: { t, aberto, paraEsq } }: P<NoTeia, 'tarefa'>) {
   const { agora } = useContext(CenaCtx), ir = useContext(IrCtx), c = { k: 'tarefa', id: t.id } as const, dentro = () => ir.dentroTarefa(t.id);
   const barra = <Barrinha id={id} c={c} dentro={dentro} aberto={aberto} />;
-  if (aberto) return <Aberto id={id} nome={`Tarefa: ${t.titulo}`} {...ABERTO.tarefa}><TarefaAberta t={t} agora={agora} ferramentas={barra} /></Aberto>;
+  if (aberto) return <Estica id={id} nome={`Tarefa: ${t.titulo}`} paraEsq={paraEsq} x={x}><TarefaAberta t={t} agora={agora} ferramentas={barra} /></Estica>;
   return <div className="tt-tarefa tem-barra" onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button, .fr-perm')) dentro(); }}><Pontas />{barra}<CartaoTarefa t={t} agora={agora} projeto={false} ligado={false} onAbrir={() => useAbertos.getState().abrirAqui(id)} /></div>;
 });
 const NoProposta = memo(function NoProposta({ data: { p } }: P<NoTeia, 'proposta'>) {
   const { nova } = useContext(CenaCtx);
   return <div className="tt-tarefa"><Pontas /><CartaoProposta p={p} onAjustar={nova} /></div>;
 });
-const NoArquivo = memo(function NoArquivo({ id, data: d }: P<NoTeia, 'arquivo'>) {
+const NoArquivo = memo(function NoArquivo({ id, positionAbsoluteX: x, data: d }: P<NoTeia, 'arquivo'>) {
   const { abrirAqui, janela } = useAbertos.getState();
   if (d.resto) return <div className="tt-arq tt-resto"><Pontas /><button className="nodrag" onClick={() => janela({ k: 'tarefa', id: d.donas[0].id, arquivo: '*' })}>e mais {d.resto} {d.resto === 1 ? 'arquivo' : 'arquivos'}{!!d.brigas && <b>{d.brigas} em disputa</b>}</button></div>;
   const i = d.arquivo.lastIndexOf('/') + 1, briga = d.donas.length > 1, barra = <Barrinha id={id} c={{ k: 'arquivo', id: d.donas[0].id, arquivo: d.arquivo }} aberto={d.aberto} />;
-  if (d.aberto) return <Aberto id={id} nome={d.arquivo} {...ABERTO.arquivo}><ArquivoAberto donas={d.donas} id={d.donas[0].id} arquivo={d.arquivo} ferramentas={barra} /></Aberto>;
+  if (d.aberto) return <Estica id={id} nome={d.arquivo} paraEsq={d.paraEsq} x={x}><ArquivoAberto donas={d.donas} id={d.donas[0].id} arquivo={d.arquivo} ferramentas={barra} /></Estica>;
   return (
     <div className={`tt-arq tem-barra${briga ? ' briga' : ''}${d.agora.length ? ' vivo' : ''}`} title={d.arquivo}>
       <Pontas />{barra}

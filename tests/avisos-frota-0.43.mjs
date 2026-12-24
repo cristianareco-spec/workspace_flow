@@ -20,7 +20,12 @@ const embola = (p) => p.evaluate((pecas) => {
   }
   return { r, tem: l.map(([n]) => n).join(' ') };
 }, PECAS);
-const confere = async (p, nome, tem) => { await espera(500); const x = await embola(p); ok(x.tem === tem, `${nome}: na tela estava ${x.tem}, e era para estar ${tem}`); ok(!x.r.length, `${nome}: ${x.r.join('; ')}`); if (pasta) await p.screenshot({ path: `${pasta}/avisos-${nome.replace(/\W+/g, '-')}.png` }); };
+/**
+ * O que vale é o lugar final de cada peça. As três janelas do teste desenham o boneco do novelo ao mesmo tempo e sem placa de
+ * vídeo: uma página pode passar mais de meio segundo sem desenhar, e os avisos só sobem no quadro seguinte. Então a conferência
+ * espera o meio segundo de sempre e, se a tela ainda não assentou, olha de novo por até 3 segundos.
+ */
+const confere = async (p, nome, tem) => { await espera(500); let x = await embola(p); for (const fim = Date.now() + 3000; (x.tem !== tem || x.r.length) && Date.now() < fim;) { await espera(100); x = await embola(p); } ok(x.tem === tem, `${nome}: na tela estava ${x.tem}, e era para estar ${tem}`); ok(!x.r.length, `${nome}: ${x.r.join('; ')}`); if (pasta) await p.screenshot({ path: `${pasta}/avisos-${nome.replace(/\W+/g, '-')}.png` }); };
 
 /** Um novelo que quer apagar uma nota e espera a resposta. */
 const chama = (p) => p.evaluate(async () => {

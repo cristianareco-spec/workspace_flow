@@ -53,7 +53,8 @@ export function SeletorAgente({ agente, onEscolher, label = 'Quem faz', disabled
 }
 
 /** Para quem vai o recado: o agente da tarefa ou outro, que assume daqui. Volta para o da tarefa quando ela muda de mãos. */
-export function useParaQuem(t: TarefaFrota) {
+export type ParaQuem = { para: AgenteFrota; setPara: (a: AgenteFrota) => void; passa: boolean };
+export function useParaQuem(t: TarefaFrota): ParaQuem {
   const [para, setPara] = useState<AgenteFrota>(t.agente);
   useEffect(() => { setPara(t.agente); }, [t.agente, t.id]);
   useEffect(conferirSePreciso, []);
