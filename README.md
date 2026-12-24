@@ -657,7 +657,7 @@ Guia de uso: Ajuda → "Telas do projeto". Testes: `tests/telas-projeto-0.43.mjs
 
 Guia de uso: Ajuda → "No alto de toda tela", "Falar com o agente" e "Editor de telas". Testes novos: `tests/pergunta-*`, `tests/modelos-tela-0.42.mjs`, `tests/topo-*`, `tests/frota-fala-*` e `tests/telas-esticar-*`, `tests/telas-soltar-*`, `tests/telas-ia-*`.
 
-## Puxar o fio e história do quadro (0.43, em construção)
+## Puxar o fio e história do quadro (0.43.0, pronta no ramo, à espera da publicação)
 
 Um quadro ligado passa a se explicar. O novelo rola pelas ligações de verdade, desenrolando a lã, e o resto do quadro apaga.
 

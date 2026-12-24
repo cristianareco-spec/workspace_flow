@@ -81,13 +81,21 @@ export const PhaseNode = memo(function PhaseNode({ id, data }: P<PhaseData>) {
   );
 });
 
+/**
+ * A visão de longe escreve no tamanho da tela, e não no do quadro. O zoom (--z) fica só nela: na raiz do quadro, ele passa
+ * de pai para filho e cada passo do zoom refaz a aparência de todos os elementos (ver tests/zoom-leve-0.43.mjs).
+ */
+function DeLonge({ children }: { children: ReactNode }) {
+  const z = useViewportStore((s) => s.transform[2]);
+  return <div className="phase-over" style={{ '--z': z } as CSSProperties}>{children}</div>;
+}
 function PhaseOverview({ id, title, label, color }: { id: string; title: string; label: string; color: string }) {
   const nodes = useNodes<TramaNode>();
   const kids = nodes.filter((n) => n.parentId === id && ['step', 'decision', 'milestone', 'doc'].includes(n.type!))
     .sort((a, b) => (a.type === 'milestone' ? 1 : 0) - (b.type === 'milestone' ? 1 : 0) || Number((a.data as StepData).n ?? 50) - Number((b.data as StepData).n ?? 50));
   const pills = kids.slice(0, 8);
   return (
-    <div className="phase-over">
+    <DeLonge>
       <span className="serif">{title}</span>
       <span className="mono" style={{ color }}>{label}</span>
       {pills.map((k) => {
@@ -99,7 +107,7 @@ function PhaseOverview({ id, title, label, color }: { id: string; title: string;
           </span>
         );
       })}
-    </div>
+    </DeLonge>
   );
 }
 

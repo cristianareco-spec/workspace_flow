@@ -5,6 +5,9 @@ Este arquivo conta o que entrou, onde ficou, como foi provado e o que ainda é l
 mesmo ramo (o ponto para publicar só a 0.42.1 é o commit `86e12eb`). A 0.43.0 traz tudo o que está na 0.42.1, mais o
 conserto da leitura de projetos do Vite (seção 4), que a 0.42.1 ainda não tem.
 
+A 0.43.0 traz também o **Puxar o fio e a história do quadro**, feitos em outro ramo e já na linha principal. As duas partes
+foram juntadas no commit `d573e36`. O que ele faz e os limites dele estão no `README.md`, na seção com esse nome.
+
 **Como ler:** ✅ pronto e testado · 🟡 funciona, com um limite · ➖ ficou de fora, com o motivo.
 
 ## 1. O que entrou
@@ -45,6 +48,8 @@ inteiras no código final, e a do navegador foi refeita nos 20 testes dessa áre
 | Telas no navegador (125 arquivos), no commit `3be77cc` | 123 passaram: 120 com três de cada vez e os três da Casa 3D um por vez. Os outros dois tinham o teste errado, e não o app: `frota-tela-0.41` media o cartão enquanto ele ainda crescia, e o exemplo de `telas-no-ar-0.43` escrevia o começo do endereço de um jeito que a regra nova recusa. Ajustados, passaram. |
 | Telas desta parte, do Editor e da Frota (20 arquivos), no código final | Os 20 passaram, com aqueles dois. |
 | App de verdade no Linux (41 arquivos), no código final | Os 41 passaram de primeira, um de cada vez. |
+| Código junto com o "Puxar o fio" (`d573e36`), regras (117 arquivos) e telas no navegador (123 arquivos) | Passou tudo, fora a falha antiga do `novelos-leve-0.41` e o `desempenho-0.40`, que mede velocidade: com três testes ao mesmo tempo ele deu 20 quadros por segundo, e sozinho passa. |
+| Zoom do quadro cheio, depois do conserto | `zoom-leve-0.43.mjs` (novo, reprovou antes do conserto) e os 12 testes do quadro passaram. `desempenho-0.40` sozinho: zoom a 49 quadros por segundo. |
 | Leitor com projetos de fora | 112 moldes oficiais do Vite (`create-vite` 4 a 9): lidos, com a entrada achada em todos. 200 mil projetos estragados ao acaso: nenhuma quebra. 50 arquivos feitos para travar: o pior leva 1,2 segundo. |
 | Tipos, regras de escrita e de título | `tsc -b`, `oxlint` nos arquivos tocados, `voz-0.38` (473 arquivos) e `titulos-0.41` sem erros. |
 | Windows de verdade (GitHub), no commit `cc833b4` | Passaram o instalador, a Frota e os testes da aba Telas, da câmera, do leitor e da Casa. Os dois ensaios do caminho inteiro e o da câmera rodaram lá também. |

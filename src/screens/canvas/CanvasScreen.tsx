@@ -6,7 +6,7 @@ import { EditarProcesso } from './EditarProcesso';
 import { canEdit, podeVer, useMyRole } from '../../data/account';
 import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ConnectionMode, NodeToolbar, Position, ReactFlow, ReactFlowProvider, SelectionMode, ViewportPortal, useEdgesState, useNodesState, useOnSelectionChange, useOnViewportChange, useReactFlow, useViewportStore,
+  ConnectionMode, NodeToolbar, Position, ReactFlow, ReactFlowProvider, SelectionMode, ViewportPortal, useEdgesState, useNodesState, useOnSelectionChange, useReactFlow, useViewportStore,
   type Connection, type FinalConnectionState, type OnConnectEnd, type Viewport,
 } from '@xyflow/react';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
@@ -341,9 +341,6 @@ function CanvasScreen({ spaceId, stepId }: { spaceId: string; stepId: string | n
     }
     useRolagemFases.getState().ir(fase, prender(info.desloc + passos * PASSO, info.max));
   }, []);
-  // O zoom vai para uma variável CSS sem re-renderizar a tela (usada pela visão geral das fases).
-  useOnViewportChange({ onChange: (v) => rootRef.current?.style.setProperty('--z', String(v.zoom)) });
-  useEffect(() => { rootRef.current?.style.setProperty('--z', String(rf.getZoom())); }, [rf]);
   // Última etapa selecionada: clicar num material muda a seleção, mas o conteúdo deve abrir "a partir" da etapa.
   const lastStep = useRef<string | null>(null);
   useOnSelectionChange<TramaNode, TramaEdge>({ onChange: ({ nodes: sel }) => {

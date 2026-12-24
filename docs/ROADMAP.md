@@ -261,17 +261,20 @@ Pedidos do dono em 24/12/2026, ainda sem data:
 - [ ] Avisos dos agentes por fora do trama, no alto da tela do computador.
 - [ ] App para Mac e para Linux. Celular só depois da validação.
 - [ ] Reuniões: levar para o trama o que o agente ouviu numa reunião.
-- [ ] Quadro comum com muitos fluxos fica lento no zoom (relato do dono, ainda sem medida).
+- [x] Quadro comum com muitos fluxos ficava lento no zoom (relato do dono). O valor do zoom morava na raiz do quadro, e cada passo refazia a aparência de tudo: 2.353 dos 2.358 elementos. Agora mora só na visão geral das fases, a única que usa: 2 por passo. Num quadro com 192 elementos e 356 ligações, de 23 para 54 quadros por segundo. Teste: `tests/zoom-leve-0.43.mjs`.
 - [ ] Outras caixas do Windows que ainda aparecem (confirmações de Novelos, Espaços, Ajustes e cards de código, e os pedidos de permissão dos agentes).
 - [ ] Mover e reordenar partes da tela arrastando, no Editor de telas.
 
-## 0.43 — Puxar o fio e história do quadro (em construção)
+## 0.43.0 — Puxar o fio e história do quadro (pronta no ramo, à espera da publicação)
 
 Estudo do archify a pedido do dono: trazer a ideia, com acabamento e elementos do trama.
 
 - [x] Puxar o fio: alcance de um elemento (de onde vem, aonde leva) e o caminho até outro, com o novelo desenrolando a lã.
 - [x] História do quadro: sugerida, editável, guardada, contada em "Apresentar" e escrita pela IA (`contar_historia`).
 - [x] A página do espaço exportada conta a história, sem internet e com senha.
+
+Ficou para depois:
+
 - [ ] Vídeo da história, para mandar no WhatsApp e nas redes.
 - [ ] Saúde do código no "Por dentro": peças que dependem uma da outra em círculo e arquivos de que tudo depende.
 - [ ] Os novelos também escreverem histórias, quando o "Desfazer" deles cobrir isso.
