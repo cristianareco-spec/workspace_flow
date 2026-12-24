@@ -15,6 +15,7 @@ import { SpaceTabs } from '../../components/SpaceTabs';
 import { abrirJanela } from './PipeJanela';
 import { BotaoComentarios } from '../../components/agentes/PainelComentarios';
 import { BotaoNotificacoes } from '../../components/agentes/CentralNotificacoes';
+import { BotaoTema } from '../../components/Topo';
 
 /* ---------- Barra superior (48px) ---------- */
 export type View = 'mapa' | 'cronograma' | 'trilha' | 'rede';
@@ -69,6 +70,7 @@ export function TopBar({ space, step, onRename, people, online, view, setView, o
         <BotaoNotificacoes />
         <BotaoComentarios espaco={space.id} />
         <FundoBotao spaceId={space.id} />
+        <BotaoTema />
         <button className="btn cv-curto2" title="Apresentar" onClick={onPresent}><Icon name="play" />Apresentar</button>
         <button className="btn p cv-curto3" title="Compartilhar" onClick={onShare}><Icon name="share" />Compartilhar</button>
       </div>

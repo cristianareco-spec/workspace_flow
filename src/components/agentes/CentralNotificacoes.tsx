@@ -1,11 +1,11 @@
 /**
- * Central de notificações: o sino da barra lateral (ou o da barra do quadro) abre uma pilha de cartões (um em cima, os
- * outros empilhados atrás), com setas e passagem automática que para ao passar o mouse, ao focar
+ * Central de notificações: o sino do alto de cada tela (0.42.1: saiu da barra lateral) abre uma pilha de cartões (um em
+ * cima, os outros empilhados atrás), com setas e passagem automática que para ao passar o mouse, ao focar
  * e com "reduzir movimento". Junta o histórico de avisos (últimos 50) e os trabalhos de Novelos
  * que esperam a pessoa (só leitura). Regras de tipo, prioridade e ordem em src/data/central.ts.
  * Comportamento inspirado no agent-issue-stack do affectUI; código próprio.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { create } from 'zustand';
@@ -16,22 +16,29 @@ import { useTrama } from '../../data/store';
 import { nomeDoServico, openAviso, useAvisos } from '../Avisos';
 import { ROTULO_PRIORIDADE, ROTULO_TIPO, anterior, haQuanto, montarCentral, proximo, type ItemCentral, type TipoItem } from '../../data/central';
 
-/** ancora: de onde o painel abre. 'menu' = ao lado da barra lateral; 'topo' = embaixo do sino da barra do quadro. */
-type Ancora = 'menu' | 'topo';
-export const useCentral = create<{ aberta: boolean; ancora: Ancora; alternar: (v?: boolean, ancora?: Ancora) => void }>((set) => ({
+export const useCentral = create<{ aberta: boolean; alternar: (v?: boolean) => void }>((set) => ({
   aberta: false,
-  ancora: 'menu',
-  alternar: (v, ancora) => set((s) => ({ aberta: v ?? !s.aberta, ...(ancora ? { ancora } : {}) })),
+  alternar: (v) => set((s) => ({ aberta: v ?? !s.aberta })),
 }));
 
-/** Sino com o número de novidades, para barras que não têm o menu lateral (ex.: o quadro). */
+/** O último número que o sino mostrou. Fica fora do componente: trocar de tela não faz o sino tocar de novo. */
+let visto = -1;
+
+/**
+ * O sino do alto, igual em toda tela (telas do trama e o quadro). Tem mais presença que os botões vizinhos: é por ele
+ * que o trabalho chama a pessoa. Quando chega novidade, balança uma vez e solta uma onda.
+ */
 export function BotaoNotificacoes() {
   const n = useContagemCentral();
-  const on = useCentral((s) => s.aberta && s.ancora === 'topo');
+  const on = useCentral((s) => s.aberta);
+  const [toque, setToque] = useState(0);
+  useEffect(() => { if (n > 0 && n > visto) setToque((t) => t + 1); visto = n; }, [n]);
   return (
-    <button data-central-sino className={`btn g i cm-botao ct-sino${on ? ' on' : ''}`} aria-pressed={on} aria-label={`Notificações${n ? `, ${n} novas` : ''}`}
-      title={n ? `Notificações: ${n} ${n === 1 ? 'nova' : 'novas'}` : 'Notificações'} onClick={() => useCentral.getState().alternar(undefined, 'topo')}>
-      <Icon name="bell" />{n > 0 && <span className="cm-botao-n ct-sino-n">{n > 99 ? '99+' : n}</span>}
+    <button type="button" data-central-sino className={`btn i ct-sino${n ? ' tem' : ''}${on ? ' on' : ''}`} aria-pressed={on} aria-label={`Notificações${n ? `, ${n} ${n === 1 ? 'nova' : 'novas'}` : ''}`}
+      data-dica={n ? `Notificações: ${n} ${n === 1 ? 'nova' : 'novas'}` : 'Notificações'} onClick={() => useCentral.getState().alternar()}>
+      {toque > 0 && <span key={`o${toque}`} className="ct-sino-onda" aria-hidden />}
+      <span key={toque} className={`ct-sino-i${toque ? ' toca' : ''}`}><Icon name="bell" /></span>
+      {n > 0 && <span className="cm-botao-n ct-sino-n">{n > 99 ? '99+' : n}</span>}
     </button>
   );
 }
@@ -82,8 +89,18 @@ function Cartao({ it, agora, onAgir, onDispensar }: { it: ItemCentral; agora: nu
 /** Painel da central (pilha de cartões). Renderize uma vez; abre pelo sino (useCentral). */
 export function CentralNotificacoes() {
   const aberta = useCentral((s) => s.aberta);
-  const ancora = useCentral((s) => s.ancora);
   const alternar = useCentral((s) => s.alternar);
+  // O painel abre embaixo do sino, onde quer que ele esteja (cabeçalho das telas, barra do quadro, janela larga ou estreita).
+  const [lugar, setLugar] = useState<{ top: number; right: number }>();
+  useLayoutEffect(() => {
+    if (!aberta) return;
+    const medir = () => {
+      const r = document.querySelector('[data-central-sino]')?.getBoundingClientRect();
+      setLugar(r && r.width ? { top: Math.round(r.bottom + 10), right: Math.max(12, Math.round(window.innerWidth - r.right - 4)) } : undefined);
+    };
+    medir(); window.addEventListener('resize', medir);
+    return () => window.removeEventListener('resize', medir);
+  }, [aberta]);
   const itens = useItensCentral();
   const historico = useAvisos((s) => s.historico);
   const esquecer = useAvisos((s) => s.esquecer);
@@ -139,8 +156,8 @@ export function CentralNotificacoes() {
   return (
     <AnimatePresence>
       {aberta && (
-        <motion.div ref={caixa} className={`ct-painel float${ancora === 'topo' ? ' topo' : ''}`} role="dialog" aria-label="Central de notificações" tabIndex={-1}
-          initial={reduce ? { opacity: 0 } : { opacity: 0, ...(ancora === 'topo' ? { y: -8 } : { x: -12 }), scale: 0.98 }} animate={{ opacity: 1, x: 0, y: 0, scale: 1 }} exit={reduce ? { opacity: 0 } : { opacity: 0, ...(ancora === 'topo' ? { y: -8 } : { x: -12 }), scale: 0.98 }}
+        <motion.div ref={caixa} className="ct-painel float" style={lugar} role="dialog" aria-label="Central de notificações" tabIndex={-1}
+          initial={reduce ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
           transition={{ type: 'spring', stiffness: 460, damping: 36 }}
           onMouseEnter={() => setPausa(true)} onMouseLeave={() => setPausa(false)}
           onFocus={(e) => { if (e.target !== caixa.current) setPausa(true); }} onBlur={() => setPausa(false)}

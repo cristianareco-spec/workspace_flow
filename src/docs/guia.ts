@@ -212,6 +212,25 @@ export const GUIA: Topic[] = [
     ],
   },
   {
+    id: 'no-alto', title: 'No alto de toda tela: IA, conversas, comentários, sino e tema', icon: 'bell', version: '0.42',
+    what: 'O que acompanha você em qualquer tela mora no canto de cima, à direita: a IA, as conversas, os comentários, o sino dos avisos e o tema. A barra lateral ficou só com os lugares do trama.',
+    img: '/guia/no-alto.png', imgAlt: 'Tela Espaços com os cinco botões no canto de cima, à direita: IA, conversas, comentários, o sino e a lua do tema. O sino está aberto, com a lista de notificações embaixo dele',
+    steps: [
+      'Olhe para o canto de cima, à direita. Os cinco botões estão em todas as telas.',
+      'O primeiro abre a conversa com a IA. O segundo abre as Conversas, com WhatsApp, Slack e os outros.',
+      'O terceiro abre os comentários da tela em que você está.',
+      'O sino toca e mostra um número quando chega algo que precisa de você. Clique nele e a lista abre logo embaixo.',
+      'A lua troca para o tema escuro: ela vira sol e a tela muda de um lado ao outro. Clique no sol para voltar.',
+    ],
+    tips: [
+      'Passe o mouse em cima de um botão para ver o nome dele.',
+      'Dentro de um espaço, o sino, os comentários e o tema ficam na barra de cima do quadro. A IA e as Conversas ficam na barra de baixo.',
+      'Integrações fica embaixo na barra lateral, junto de Ajuda e Ajustes.',
+      'Com a janela estreita, os botões da tela viram só ícone para tudo caber.',
+    ],
+    keys: [['Ctrl+J', 'Conversar com a IA'], ['Ctrl+Shift+M', 'Abrir as Conversas']],
+  },
+  {
     id: 'editor-telas', title: 'Editor de telas: mexa na tela e o código muda junto', icon: 'monitor', version: '0.42',
     what: 'Abre a tela de verdade do seu projeto numa janela do workspace. Você clica num botão, num cartão ou num texto, muda com o mouse, e o trama acha a linha do código e grava só ela.',
     img: '/guia/editor-telas.png', imgAlt: 'Janela Telas no workspace da Frota: à esquerda a loja de exemplo, com um cartão escolhido e o painel de ajustes; à direita o código, com o trecho que sai em vermelho e o que entra em verde, e um fio ligando o cartão à linha',
@@ -1130,9 +1149,10 @@ export const GUIA: Topic[] = [
   {
     id: 'tema', title: 'Tema claro e escuro', icon: 'panel', version: '0.21',
     what: 'Troque entre claro e escuro quando quiser. A escolha fica salva neste computador.',
-    img: '/guia/tema.png', imgAlt: 'Tela inicial no tema escuro, com o botão de tema ao lado do nome na barra lateral',
+    img: '/guia/tema.png', imgAlt: 'Tela inicial no tema escuro, com o sol do botão de tema no canto de cima, à direita',
     steps: [
-      'Na barra lateral, embaixo, ao lado do seu nome, clique no botão de tema (sol ou lua).',
+      'No canto de cima, à direita, clique na lua. Ela vira sol e o tema escuro entra de um lado ao outro da tela.',
+      'Clique no sol para voltar ao tema claro.',
       'Ou abra Ajustes: a primeira seção, Perfil e aparência, tem os botões Claro e Escuro.',
       'Os cards de código, o terminal e as imagens exportadas seguem o tema escolhido.',
     ],
@@ -1379,12 +1399,12 @@ export const GUIA: Topic[] = [
   },
   {
     id: 'chat-flutuante', title: 'Conversa com a IA em janela flutuante', icon: 'chat', version: '0.18',
-    what: 'A conversa com a IA abre numa janela solta no canto, que não empurra o quadro. Dá para arrastar, expandir e trocar de IA sem sair dela.',
-    img: '/guia/chat-flutuante.png', imgAlt: 'Janela flutuante da conversa com a IA no canto inferior direito do quadro',
+    what: 'A conversa com a IA abre numa janela solta no canto, que não empurra o quadro. Dá para arrastar, expandir e trocar de IA sem sair dela. O ícone no alto da janela mostra quem está respondendo.',
+    img: '/guia/chat-flutuante.png', imgAlt: 'Janela flutuante da conversa com a IA no canto inferior direito do quadro, com o ícone do Claude no alto e as sugestões de pedido',
     steps: [
-      'Aperte Ctrl+J ou clique em Conversar com a IA na barra lateral.',
+      'Aperte Ctrl+J ou clique no botão da IA, no canto de cima, à direita. Dentro de um espaço, ele fica na barra de baixo.',
       'Arraste pelo cabeçalho para mudar de lugar. O botão de expandir deixa a janela grande.',
-      'Escolha a IA no seletor embaixo do campo de texto.',
+      'Escolha quem responde no seletor embaixo do campo de texto. Cada opção tem o ícone da IA.',
     ],
   },
   {

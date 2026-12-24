@@ -93,7 +93,10 @@ button.cfg-chip:hover { transform: translateY(-1px); filter: brightness(.96); }
 .chat-dock .chat-in textarea { flex: none; border: 0; outline: 0; background: transparent; box-shadow: none; padding: 2px 0; min-height: 24px; }
 .chat-in-bar { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .chat-ctx { display: inline-flex; align-items: center; gap: 5px; height: 26px; max-width: 150px; padding: 0 9px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); font: 500 11.5px var(--font); white-space: nowrap; overflow: hidden; }
-.chat-model { max-width: 190px; }
+/* Quem responde aparece inteiro, com o ícone; se faltar espaço, quem encolhe é a etiqueta do espaço (o nome dele já está no alto da janela). */
+.chat-model { flex: none; max-width: 236px; }
+.chat-in-bar > .chat-ctx { flex: 0 1 auto; min-width: 52px; }
+.chat-ctx > .ic-agente { flex: none; }
 .chat-dock .chat-send { border-radius: 99px; transition: transform var(--t-panel) cubic-bezier(.3, 1.5, .5, 1), background var(--t-click), opacity var(--t-click); }
 .chat-dock .chat-send:not(:disabled):hover { transform: scale(1.1) rotate(-8deg); }
 
@@ -1860,7 +1863,6 @@ body:has(.sb:not(.wide)) .bv-lista { left: 80px; }
 @container (max-width: 1120px) { .cv-header .cm-botao:not(.i) { width: 36px; padding: 0; gap: 0; font-size: 0; } .cv-header .cm-botao:not(.i) .cm-botao-n { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; } }
 @container (max-width: 1030px) { .cv-header .cv-curto2 { width: 36px; padding: 0; gap: 0; font-size: 0; } }
 @container (max-width: 940px) { .cv-header .cv-curto3 { width: 36px; padding: 0; gap: 0; font-size: 0; } }
-.cm-painel.pagina { top: calc(16px + var(--janela-alt)); }
 
 /* Busca das telas: uma caixa só. O foco acende a borda da caixa, nunca um quadro dentro dela. */
 .busca { display: inline-flex; align-items: center; gap: 8px; width: 280px; height: 32px; padding: 0 6px 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text-3); cursor: text; transition: border-color var(--t-fast, .15s), box-shadow var(--t-fast, .15s); }
@@ -1957,10 +1959,8 @@ html.leve *, html.leve *::before, html.leve *::after{
   transition-duration:0s !important;
 }
 
-/* Comentários numa tela do trama: começa abaixo dos botões da janela (Windows, 48 px). A regra antiga
-   (carregando.css, carregada depois) ganhava desta; agora a especificidade é maior. */
-html .cm-painel.pagina { top: calc(16px + var(--janela-alt)); }
-html.os-win32 .cm-painel.pagina { top: 56px; }
+/* Comentários numa tela do trama: o painel começa embaixo do cabeçalho em qualquer sistema (ver carregando.css). Os
+   botões da janela ficam dentro do cabeçalho, então não é preciso descontar nada aqui. */
 
 /* 0.40.1: Pessoas e equipe. Três blocos com o mesmo cabeçalho: visão do gestor, acesso (tabela com
    colunas alinhadas e a explicação do papel na própria linha) e os papéis em cartões iguais. */

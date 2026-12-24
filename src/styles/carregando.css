@@ -106,8 +106,9 @@
   position: absolute; right: 12px; top: 60px; bottom: 76px; z-index: 30; width: 340px; max-width: calc(100% - 24px);
   display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; font-size: 13px;
 }
-/* Numa tela do trama (fora do quadro): flutua à direita da janela, por cima do conteúdo. */
-.cm-painel.pagina { position: fixed; top: 16px; bottom: 16px; right: 16px; z-index: 900; max-width: calc(100vw - var(--side-w, 68px) - 32px); }
+/* Numa tela do trama (fora do quadro): flutua à direita da janela, por cima do conteúdo. Começa embaixo do cabeçalho
+   (72 px): o botão que abre e fecha o painel mora lá, no grupo do alto, e tem de continuar à mão. */
+.cm-painel.pagina { position: fixed; top: 78px; bottom: 16px; right: 16px; z-index: 900; max-width: calc(100vw - var(--side-w, 68px) - 32px); }
 .cm-painel-hd { display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px 14px; border-bottom: 1px solid var(--border); }
 .cm-painel-hd b { font-size: 14px; }
 .cm-conta { font: 500 11px var(--mono); color: var(--text-3); white-space: nowrap; }
@@ -177,13 +178,13 @@
 /* =========================================================================
    Central de notificações (CentralNotificacoes): pilha de cartões
    ========================================================================= */
+/* Abre embaixo do sino: o lugar certo (top e right) vem medido do botão. Estes valores valem se o sino não estiver na tela. */
 .ct-painel {
-  position: fixed; left: calc(var(--side-w, 68px) + 12px); top: clamp(80px, 28vh, 320px); z-index: 950; width: 360px; max-width: calc(100vw - var(--side-w, 68px) - 24px);
+  position: fixed; right: 12px; top: 58px; z-index: 950; width: 360px; max-width: calc(100vw - 24px); transform-origin: top right;
   padding: 12px 12px 10px; border-radius: 16px; display: flex; flex-direction: column; gap: 10px; outline: none;
+  -webkit-app-region: no-drag; /* abre encostada no cabeçalho, que no app arrasta a janela */
 }
-.ct-painel.topo { left: auto; right: 12px; top: 58px; max-width: calc(100vw - 24px); }
-/* Sino da barra do quadro: só o ícone, com o número no canto. */
-.ct-sino .ct-sino-n { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 9.5px; line-height: 16px; box-shadow: 0 0 0 2px var(--surface); }
+/* O sino e o número dele estão em topo.css. */
 .ct-hd { display: flex; align-items: center; gap: 8px; padding: 0 0 0 4px; }
 .ct-hd b { font-size: 14px; }
 .ct-pos { font: 500 11px var(--mono); color: var(--text-3); }

@@ -68,7 +68,7 @@ const foto = async (p, nome) => { if (out) await p.screenshot({ path: `${out}/${
   await p.waitForTimeout(1500); await foto(p, '05-quadro-claro');
   await p.goto('http://localhost:4173/'); await p.waitForTimeout(2200);
   // 5. Tema escuro (pelo botão do app, para valer o caminho real)
-  await p.locator('.sb-tema').click(); await p.waitForTimeout(700);
+  await p.locator('.tpo-tema').click(); await p.waitForTimeout(1100); // a troca varre a tela (0,6 s)
   t('escuro ligado', (await p.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
   t('escuro: acento coral 500', (await v(p, '--accent')).toUpperCase() === '#FF5A36');
   t('escuro: texto do acento tinta', (await v(p, '--accent-fg')).toUpperCase() === '#0A0A0A');
@@ -87,7 +87,7 @@ const foto = async (p, nome) => { if (out) await p.screenshot({ path: `${out}/${
   await p.locator('a[href^="/espacos/"], .space-card, [class*="card"]').first().click().catch(() => {});
   await p.waitForTimeout(1500); await foto(p, '05-quadro-escuro');
   await p.goto('http://localhost:4173/'); await p.waitForTimeout(2200);
-  await p.locator('.sb-tema').click(); await p.waitForTimeout(700);
+  await p.locator('.tpo-tema').click(); await p.waitForTimeout(1100); // a troca varre a tela (0,6 s)
   t('sem erros de página', erros.length === 0, erros.join(' | '));
   // 6. Miniatura real do espaço e cabeçalho limpo
   const casa = await p.evaluate(() => ({ minis: document.querySelectorAll('.card.sp .mini svg').length, els: document.querySelectorAll('.card.sp .mini-el').length, cards: document.querySelectorAll('.card.sp').length, txt: document.body.innerText }));

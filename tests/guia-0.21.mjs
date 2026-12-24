@@ -43,8 +43,8 @@ await page.screenshot({ path: 'public/guia/atalhos.png' });
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
 // Tema
-await page.goto('http://localhost:4173/'); await page.locator('.sb-tema').waitFor(); await page.waitForTimeout(2600); // a abertura do app sai antes da foto
-await page.locator('.sb-tema').click(); await page.waitForTimeout(500);
+await page.goto('http://localhost:4173/'); await page.locator('.tpo-tema').waitFor(); await page.waitForTimeout(2600); // a abertura do app sai antes da foto
+await page.locator('.tpo-tema').click(); await page.waitForTimeout(1100);
 await page.screenshot({ path: 'public/guia/tema.png' });
-await page.locator('.sb-tema').click();
+await page.locator('.tpo-tema').click(); await page.waitForTimeout(1100);
 await b.close(); console.log('imagens do guia 0.21 geradas');

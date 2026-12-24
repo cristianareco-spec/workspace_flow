@@ -1,0 +1,107 @@
+/* =========================================================================
+   O grupo do alto (Topo.tsx, 0.42.1): IA, conversas, comentários, sino e tema.
+   Fica à direita do cabeçalho de toda tela, depois dos botões da própria tela.
+   ========================================================================= */
+.tpo { flex: none; display: flex; align-items: center; gap: 2px; margin-left: 6px; padding-left: 12px; border-left: 1px solid var(--border); }
+.btn.tpo-b { position: relative; width: 34px; height: 34px; border-radius: 10px; }
+.tpo-b > .ic { width: 17px; height: 17px; }
+.btn.tpo-ia { color: var(--accent); } /* a IA do trama: a marca, na cor dela */
+.btn.tpo-ia:hover { color: var(--accent); background: var(--accent-bg); }
+.tpo-n { position: absolute; top: 0; right: -1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: var(--accent-fg, #fff); font: 650 10px/16px var(--font); text-align: center; box-shadow: 0 0 0 2px var(--canvas); pointer-events: none; }
+
+/* A dica aparece logo, embaixo do botão. O `title` do navegador demora e não segue o tema. */
+:is(.tpo-b, .ct-sino)[data-dica]::after {
+  content: attr(data-dica); position: absolute; top: calc(100% + 9px); left: 50%; z-index: 6; translate: -50% -3px; padding: 5px 9px; border-radius: 8px;
+  background: var(--solid-bg); color: var(--solid-fg); font: 500 12px/16px var(--font); letter-spacing: 0; white-space: nowrap; opacity: 0; pointer-events: none;
+  transition: opacity var(--t-click) var(--ease), translate var(--t-click) var(--ease);
+}
+:is(.tpo-b, .ct-sino)[data-dica]:is(:hover, :focus-visible)::after { opacity: 1; translate: -50% 0; transition-delay: .18s; }
+/* os dois da ponta ficam junto da beira da janela: a dica abre para dentro */
+.tpo > :is(:last-child, :nth-last-child(2))[data-dica]::after, .cv-header :is(.tpo-b, .ct-sino)[data-dica]::after { left: auto; right: 0; translate: 0 -3px; }
+.tpo > :is(:last-child, :nth-last-child(2))[data-dica]:is(:hover, :focus-visible)::after, .cv-header :is(.tpo-b, .ct-sino)[data-dica]:is(:hover, :focus-visible)::after { translate: 0 0; }
+/* com o painel do botão aberto, a dica não fica em cima dele */
+:is(.tpo-b, .ct-sino)[aria-pressed='true']::after { display: none; }
+
+/* ---------- O sino: tem mais presença que os vizinhos, é por ele que o trabalho chama a pessoa ---------- */
+.btn.ct-sino { position: relative; flex: none; width: 36px; height: 36px; margin: 0 4px; padding: 0; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); box-shadow: var(--e1); }
+.btn.ct-sino:hover { background: var(--surface-2); }
+.ct-sino .ic { width: 18px; height: 18px; }
+.ct-sino-i { display: grid; transform-origin: 50% 10%; }
+.btn.ct-sino.tem { border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); color: var(--accent); }
+.btn.ct-sino.on { border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: var(--accent); }
+.ct-sino .ct-sino-n { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 10.5px; line-height: 18px; box-shadow: 0 0 0 2px var(--canvas); pointer-events: none; }
+/* chegou novidade: o sino balança uma vez e solta duas ondas */
+.ct-sino-i.toca { animation: sino-toca .95s cubic-bezier(.3, 1.3, .5, 1) both; }
+.ct-sino-onda { position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; animation: sino-onda 1.5s var(--ease) 2 both; }
+@keyframes sino-toca { 0% { rotate: 0deg; } 16% { rotate: 17deg; } 34% { rotate: -14deg; } 52% { rotate: 9deg; } 70% { rotate: -5deg; } 100% { rotate: 0deg; } }
+@keyframes sino-onda { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 38%, transparent); } 75%, 100% { box-shadow: 0 0 0 8px transparent; } }
+
+/* Na barra do quadro o sino entra na fila dos outros botões, sem margem a mais. Na janela mais estreita que o app aceita
+   (1024 px com os botões do Windows), o tema sai dessa barra para as visões não encostarem: ele continua no alto das outras telas. */
+.cv-header .btn.ct-sino { margin: 0; }
+@container (max-width: 940px) { .cv-header .tpo-tema { display: none; } }
+
+/* ---------- Lua que vira sol ---------- */
+.tpo-astro { overflow: visible; --tpo-mola: cubic-bezier(.34, 1.45, .5, 1); }
+.tpo-astro circle { vector-effect: non-scaling-stroke; }
+.tpo-corpo { transform-origin: 12px 12px; transition: transform .52s var(--tpo-mola); }
+.tpo-mordida { transition: transform .52s var(--tpo-mola); }
+.tpo-raios { transform-origin: 12px 12px; opacity: 0; transform: rotate(-80deg) scale(.3); transition: transform .52s var(--tpo-mola), opacity .22s var(--ease); }
+.tpo-astro.sol .tpo-corpo { transform: scale(.5); }
+.tpo-astro.sol .tpo-mordida { transform: translate(10px, -10px); }
+.tpo-astro.sol .tpo-raios { opacity: 1; transform: none; transition-delay: .1s; }
+.tpo-tema:active .tpo-astro { scale: .9; }
+.tpo-tema { transition: background-color .35s var(--ease), box-shadow .35s var(--ease), color var(--t-fast); }
+
+/* ---------- Troca de tema: a tela nova entra varrendo de um lado ao outro, com a beira macia ---------- */
+html[data-tema-vai]::view-transition-old(root), html[data-tema-vai]::view-transition-new(root) { mix-blend-mode: normal; }
+html[data-tema-vai]::view-transition-old(root) { animation: none; }
+html[data-tema-vai]::view-transition-new(root) {
+  animation: tema-varre-dir .62s cubic-bezier(.62, 0, .2, 1) both;
+  -webkit-mask: linear-gradient(90deg, #000 0 50%, transparent 55%) 100% 0 / 250% 100% no-repeat; mask: linear-gradient(90deg, #000 0 50%, transparent 55%) 100% 0 / 250% 100% no-repeat;
+}
+html[data-tema-vai='esq']::view-transition-new(root) {
+  animation-name: tema-varre-esq;
+  -webkit-mask: linear-gradient(270deg, #000 0 50%, transparent 55%) 0% 0 / 250% 100% no-repeat; mask: linear-gradient(270deg, #000 0 50%, transparent 55%) 0% 0 / 250% 100% no-repeat;
+}
+/* O botão do tema fica vivo durante a varredura: a lua vira sol na hora do clique, numa pastilha que já tem as cores novas.
+   (Sem isso, o botão só apareceria pronto quando a varredura chegasse nele, e a transformação ficaria escondida.) */
+html[data-tema-vai] .tpo-tema { view-transition-name: tema-botao; background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong), var(--e1); }
+html[data-tema-vai]::view-transition-group(tema-botao) { animation: none; }
+html[data-tema-vai]::view-transition-old(tema-botao), html[data-tema-vai]::view-transition-new(tema-botao) { animation-duration: .16s; }
+@keyframes tema-varre-dir { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0% 0; mask-position: 0% 0; } }
+@keyframes tema-varre-esq { from { -webkit-mask-position: 0% 0; mask-position: 0% 0; } to { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
+
+/* ---------- O cabeçalho das telas com o grupo do alto ---------- */
+.page-hd { container: cabeca / inline-size; position: relative; z-index: 5; }
+/* Janela estreita: primeiro os botões da tela ficam só com o ícone; o grupo do alto mantém o lugar. */
+@container cabeca (max-width: 940px) {
+  .page-hd > .row > .btn:not(.p):not(.i), .page-hd > .row > .seg > button { gap: 0; font-size: 0; }
+  .page-hd > .row > .btn:not(.p):not(.i) { width: 36px; padding: 0; }
+  .page-hd .busca-tecla { display: none; }
+}
+@container cabeca (max-width: 760px) {
+  .page-hd > .row > .btn.p, .page-hd form > .btn.p { gap: 0; font-size: 0; width: 36px; padding: 0; }
+  .page-hd > .row > .busca, .page-hd > .row > label.row { flex: 0 1 190px !important; width: auto !important; min-width: 96px; }
+  .page-hd form > .field { flex: 0 1 150px; width: auto !important; min-width: 90px; }
+  .tpo { margin-left: 2px; padding-left: 8px; gap: 0; }
+}
+/* A janela mais estreita que o app aceita (1024 px, barra aberta e os botões do Windows): tudo encolhe um pouco e nada some.
+   Enquanto a pessoa busca, os botões secundários saem da frente e o campo ganha espaço para o texto. */
+@container cabeca (max-width: 620px) {
+  .page-hd > .pg-tit { gap: 10px; }
+  .page-hd > .pg-tit > .tit-m { --m: 30px; }
+  .btn.tpo-b { width: 32px; }
+  .btn.ct-sino { width: 34px; height: 34px; margin: 0 3px; }
+  .page-hd > .row > .busca { min-width: 84px; }
+  .page-hd > .row:has(.busca:focus-within) > .btn:not(.p) { display: none; }
+  .page-hd > .row > .busca:focus-within { min-width: 172px; }
+  .page-hd form > .field { min-width: 72px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tpo-corpo, .tpo-mordida, .tpo-raios, :is(.tpo-b, .ct-sino)[data-dica]::after { transition: none; }
+  .ct-sino-i.toca, .ct-sino-onda { animation: none; }
+}
+html.leve :is(.tpo-corpo, .tpo-mordida, .tpo-raios) { transition: none; }
+html.leve .ct-sino-i.toca, html.leve .ct-sino-onda { animation: none; }

@@ -14,9 +14,15 @@ import { Select } from './Select';
 import { EsqueletoConversa } from './agentes/Esqueleto';
 import { fraseDoErro, VOZ } from '../data/voz';
 import { Carregando } from './MarcaMotion';
+import { AgenteIcone, type IconeAgenteId } from './AgenteIcone';
+import { Titulo } from './Titulo';
+import type { IconName } from './icons';
+import { atalho } from '../data/atalho';
 
 const NAMES: Record<Provider, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
 const AGENT_NAMES: Record<AgentId, string> = { claude: 'Claude (minha conta)', codex: 'ChatGPT (minha conta)', gemini: 'Gemini (minha conta)' };
+/** O ícone real de quem responde. A chave de API usa o ícone da mesma casa que a conta. */
+const ICONE_IA: Record<Provider, IconeAgenteId> = { anthropic: 'claude', openai: 'codex', gemini: 'gemini' };
 const TOOL_LABEL: Record<string, string> = {
   dicas_de_uso: 'Procurando no guia', ver_frota: 'Vendo a Frota', ler_mudancas_frota: 'Lendo o que o agente mudou', dar_parecer_frota: 'Dando o parecer', propor_tarefa_frota: 'Propondo tarefas',
   listar_espacos: 'Vendo os espaços', ler_quadro: 'Lendo o quadro', criar_espaco: 'Criando espaço', editar_espaco: 'Editando espaço',
@@ -131,7 +137,11 @@ export function ChatDock() {
   const provider = via ? undefined : configured.includes(settings.provider) ? settings.provider : configured[0];
   const label = via ? AGENT_NAMES[via] : provider ? NAMES[provider] : 'IA';
   const choice = via ? `agent:${via}` : provider;
-  const choices = [...configured.map((k) => ({ value: k as string, label: `${NAMES[k]} (chave de API)` })), ...ready.map((k) => ({ value: `agent:${k}`, label: AGENT_NAMES[k] }))];
+  const quem: IconeAgenteId | undefined = via ?? (provider ? ICONE_IA[provider] : undefined);
+  const choices = [
+    ...configured.map((k) => ({ value: k as string, label: `${NAMES[k]} (chave de API)`, icon: <AgenteIcone a={ICONE_IA[k]} size={15} mudo /> })),
+    ...ready.map((k) => ({ value: `agent:${k}`, label: AGENT_NAMES[k], icon: <AgenteIcone a={k} size={15} mudo /> })),
+  ];
   const pick = (v: string) => (v.startsWith('agent:') ? setSettings({ chatVia: v.slice(6) as AgentId }) : setSettings({ provider: v as Provider, chatVia: undefined }));
 
   // Pedido que já vem para enviar (ex.: "Desenhar com IA" nos modelos): manda assim que a IA estiver pronta.
@@ -206,9 +216,9 @@ export function ChatDock() {
 
   const stop = () => { stopped.current = true; desktop?.ai.abort(turnId.current); desktop?.agents?.abort(turnId.current); };
   const fresh = () => { useTrama.getState().newChat(scope); setError(''); setHist(false); input.current?.focus(); };
-  const suggestions = scope === 'geral'
-    ? ['Crie um espaço de implantação completo para um cliente novo, com conteúdo pronto', 'Monte uma trilha de treinamento para usuários finais', 'Resuma o andamento de todos os espaços']
-    : ['Monte o mapa completo desta implantação, com conteúdo pronto em cada etapa', 'Desenhe um fluxograma do processo de atendimento com decisões', 'Revise o mapa e sugira o que está faltando', 'Prepare o workspace da etapa selecionada com roteiro e checklist'];
+  const suggestions: [IconName, string][] = scope === 'geral'
+    ? [['grid', 'Crie um espaço de implantação completo para um cliente novo, com conteúdo pronto'], ['route', 'Monte uma trilha de treinamento para usuários finais'], ['history', 'Resuma o andamento de todos os espaços']]
+    : [['grid', 'Monte o mapa completo desta implantação, com conteúdo pronto em cada etapa'], ['conn', 'Desenhe um fluxograma do processo de atendimento com decisões'], ['search', 'Revise o mapa e sugira o que está faltando'], ['panel', 'Prepare o workspace da etapa selecionada com roteiro e checklist']];
 
   return (
     <>
@@ -228,7 +238,8 @@ export function ChatDock() {
           onAnimationComplete={abreCaminho} onLayoutAnimationComplete={abreCaminho}
         >
           <header className="chat-hd" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button, [role="combobox"], .sel')) drag.start(e); }}>
-            <span className="chat-mark"><Icon name="spark" /></span>
+            {/* quem responde, com o ícone de verdade; enquanto trabalha, ele se mexe */}
+            <span className={`chat-mark${quem ? ' real' : ''}${busy ? ' vivo' : ''}`}>{quem ? <AgenteIcone a={quem} size={19} mudo /> : <Icon name="spark" />}</span>
             <div className="grow" style={{ minWidth: 0 }}>
               <div className="chat-title">{label}</div>
               <div className="chat-sub">{spaceName ? `Em ${spaceName}` : 'Todos os espaços'}</div>
@@ -260,11 +271,11 @@ export function ChatDock() {
               <Setup />
             ) : msgs.length === 0 && !busy ? (
               <div className="chat-empty">
-                <div className="chat-hello">Do que você precisa?</div>
-                <p>Eu leio e mexo no trama: crio mapas, fluxogramas, notas, etapas com conteúdo pronto e organizo o workspace de cada etapa. Tudo pode ser desfeito com Ctrl+Z.</p>
+                <Titulo n={2} tom="ia" icone="spark" grande dica="A IA do trama lê e mexe nos seus espaços.">Do que você precisa?</Titulo>
+                <p>Peça do seu jeito. Eu crio mapas, fluxogramas, notas e etapas com conteúdo pronto, e organizo o workspace de cada etapa. Tudo pode ser desfeito com {atalho('Z')}.</p>
                 <div className="chat-sugs">
-                  {suggestions.map((s, i) => (
-                    <motion.button key={s} className="chat-sug" onClick={() => (esperaConta ? useChatUI.getState().ask(s, true) : send(s))} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}>{s}</motion.button>
+                  {suggestions.map(([icone, s], i) => (
+                    <motion.button key={s} className="chat-sug" onClick={() => (esperaConta ? useChatUI.getState().ask(s, true) : send(s))} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i }}><Icon name={icone} />{s}</motion.button>
                   ))}
                 </div>
               </div>
@@ -298,7 +309,7 @@ export function ChatDock() {
                 <span className="chat-ctx" title="A IA enxerga este espaço e o que está selecionado"><Icon name="target" size={12} /><span className="ell">{spaceName ?? 'Todos os espaços'}</span></span>
                 {choices.length > 1
                   ? <Select className="ghost sm chat-model" label="Qual IA responde" value={choice!} onChange={pick} options={choices} minWidth={230} />
-                  : <span className="chat-ctx"><Icon name="spark" size={12} />{label}</span>}
+                  : <span className="chat-ctx" title="Quem responde">{quem ? <AgenteIcone a={quem} size={13} mudo /> : <Icon name="spark" size={12} />}{label}</span>}
                 <span className="grow" />
               {busy ? (
                 <button type="button" className="btn i chat-send stop" aria-label="Parar" title="Parar" onClick={stop}><Icon name="stop" /></button>
@@ -354,7 +365,7 @@ function Setup({ web }: { web?: boolean }) {
   const inSpace = !!live.ui.spaceId;
   return (
     <div className="chat-empty">
-      <div className="chat-hello">Conecte uma IA</div>
+      <Titulo n={2} tom="atencao" icone="plug" grande dica="Falta escolher quem responde.">Conecte uma IA</Titulo>
       {web ? (
         <p>A conversa com ferramentas funciona no app de desktop. Aqui no navegador você pode gerar o mapa no Claude ou no ChatGPT e colar a resposta.</p>
       ) : (

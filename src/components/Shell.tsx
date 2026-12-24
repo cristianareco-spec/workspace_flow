@@ -11,18 +11,16 @@ import { Avatar, Icon } from './ui';
 import '../styles/titulo.css';
 import type { IconName } from './icons';
 import { spaceDot, useOpenTabs } from './SpaceTabs';
-import { useChatUI } from './ChatDock';
-import { useConversas } from './Conversas';
 import { useIntegrar } from '../data/ferramentasStore';
-import { useCentral, useContagemCentral } from './agentes/CentralNotificacoes';
 import { PainelComentarios } from './agentes/PainelComentarios';
+import { Topo } from './Topo';
 import { LINK_DOWNLOAD, useCompartilhar } from './Compartilhar';
 import { useFrotaEspera } from '../data/frotaStore';
-import { useComentarios, useComentariosUI } from '../data/comentariosStore';
+import { useComentariosUI } from '../data/comentariosStore';
 import { SeloPlano } from './plano/Bloqueio';
 import { LogoDev } from './LogoDev';
 import { abrirPlanoDev } from '../data/planos';
-import { alvoDaPagina, chavePagina, contarAbertos, doEspaco, nomeDaPagina } from '../data/comentarios';
+import { alvoDaPagina, chavePagina, nomeDaPagina } from '../data/comentarios';
 
 const NAV: [string, IconName, string][] = [
   ['Espaços', 'grid', '/'], ['Trilhas', 'route', '/trilhas'], ['Materiais', 'folder', '/materiais'], ['Novelos', 'spark', '/novelos'], ['Pessoas', 'users', '/pessoas'],
@@ -58,23 +56,14 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
   const name = useTrama((s) => s.people[s.me]?.name ?? '');
   const peopleCount = useTrama((s) => Object.keys(s.people).length);
   const signOut = useTrama((s) => s.signOut);
-  const tema = useTrama((s) => s.settings.theme);
-  const setSettings = useTrama((s) => s.setSettings);
   const role = useMyRole();
   const reduce = useReducedMotion();
   const navigate = useNavigate();
   const tabs = useOpenTabs();
-  const chatOpen = useChatUI((s) => s.open);
-  const comOpen = useConversas((s) => s.open);
-  const unread = useConversas((s) => Object.values(s.unread).reduce((a, b) => a + b, 0));
-  const centralAberta = useCentral((s) => s.aberta);
-  const centralAncora = useCentral((s) => s.ancora);
-  const novidades = useContagemCentral();
   const frotaEspera = useFrotaEspera();
-  // Comentários desta tela (qualquer tela fora do quadro): escopo "pagina:/rota".
+  // Comentários desta tela (qualquer tela fora do quadro): escopo "pagina:/rota". O botão que abre fica no alto (Topo).
   const rota = useLocation().pathname;
   const chaveCm = chavePagina(rota);
-  const cmAbertos = useComentarios((s) => contarAbertos(doEspaco(s.lista, chaveCm)));
   const cmAberto = useComentariosUI((s) => s.aberto && s.espaco === chaveCm);
   const [wide, setWide] = useState(() => localStorage.getItem('trama.barra') !== '0');
   const [openSub, setOpenSub] = useState(true);
@@ -124,13 +113,9 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
             ? <button className="sb-dev ld-zona" onClick={abrirPlanoDev} title="Ver tudo o que o plano inclui"><LogoDev altura={20} /><Icon name="chev-r" size={14} /></button>
             : <div className="sb-sec">{wide ? 'DESENVOLVIMENTO' : '·'}</div>}
           {DEV.map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} badge={frotaEspera || undefined} />)}
-          <div className="sb-sec">{wide ? 'ATALHOS' : '·'}</div>
-          <Item icon="spark" label="Conversar com a IA" wide={wide} on={chatOpen} onClick={() => useChatUI.getState().toggle()} />
-          <Item icon="chat" label="Conversas (WhatsApp, Slack…)" wide={wide} on={comOpen} badge={unread || undefined} onClick={() => useConversas.getState().toggle()} />
-          <Item icon="plug" label="Integrações" wide={wide} onClick={() => useIntegrar.getState().show()} />
-          <span data-central-sino style={{ display: 'contents' }}><Item icon="bell" label="Notificações" wide={wide} on={centralAberta && centralAncora === 'menu'} badge={novidades || undefined} onClick={() => useCentral.getState().alternar(undefined, 'menu')} /></span>
-          <span data-cm-gatilho style={{ display: 'contents' }}><Item icon="comment" label="Comentários desta tela" wide={wide} on={cmAberto} badge={cmAbertos || undefined} onClick={() => useComentariosUI.getState().alternar(chaveCm)} /></span>
+          {/* 0.42.1: os atalhos saíram daqui. IA, conversas, comentários, sino e tema ficam no alto de toda tela (Topo). */}
           <div className="sb-sec" style={{ marginTop: 'auto' }}>{wide ? 'OUTROS' : '·'}</div>
+          <Item icon="plug" label="Integrações" wide={wide} onClick={() => useIntegrar.getState().show()} />
           {OTHER.map(([label, icon, to]) => <Item key={to} icon={icon} label={label} to={to} wide={wide} />)}
           {LINK_DOWNLOAD && <Item icon="share" label="Compartilhar o trama" wide={wide} onClick={() => useCompartilhar.getState().abrir()} />}
         </LayoutGroup>
@@ -141,9 +126,6 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
               <b className="ell">{name}</b><small>{ROLE_LABEL[role]}</small>
             </motion.span>
           )}
-          {wide && <button className="sb-out sb-tema" onClick={() => setSettings({ theme: tema === 'dark' ? 'light' : 'dark' })} title={tema === 'dark' ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'} aria-label={tema === 'dark' ? 'Tema claro' : 'Tema escuro'}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{tema === 'dark' ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5" /></> : <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5z" />}</svg>
-          </button>}
           {wide && <button className="sb-out" onClick={signOut} title="Sair e trocar de pessoa" aria-label="Sair"><Icon name="lock" size={15} /></button>}
         </div>
       </motion.nav>
@@ -156,7 +138,10 @@ export function Shell({ children, onKeyDown }: { children: ReactNode; onKeyDown?
   );
 }
 
-/** `icon`: o mesmo do menu, para a pessoa saber onde está (regra dos títulos, ver Titulo.tsx). */
+/**
+ * `icon`: o mesmo do menu, para a pessoa saber onde está (regra dos títulos, ver Titulo.tsx).
+ * À direita, depois dos botões da tela, vem sempre o grupo do alto (Topo): IA, conversas, comentários, sino e tema.
+ */
 export function PageHeader({ title, icon, actions }: { title: string; icon: IconName; actions?: ReactNode }) {
   return (
     <header className="row page-hd" style={{ height: 72, padding: '0 32px', justifyContent: 'space-between', flex: 'none' }}>
@@ -167,7 +152,7 @@ export function PageHeader({ title, icon, actions }: { title: string; icon: Icon
           <h1 className="h1" style={config.team ? { marginTop: 2 } : undefined}>{title}</h1>
         </div>
       </div>
-      <div className="row" style={{ gap: 8 }}>{actions}</div>
+      <div className="row" style={{ gap: 8 }}>{actions}<Topo /></div>
     </header>
   );
 }

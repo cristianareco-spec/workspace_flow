@@ -17,7 +17,7 @@ const abrir = async ({ plano, paga, tema, calma, w = 1440, h = 900, leve } = {})
   if (leve) await p.addInitScript(() => { try { localStorage.setItem('trama-leve', 'sempre'); } catch { /* */ } });
   if (paga) await p.route(/\/src\/data\/pagamento\.ts/, (r) => r.fulfill({ contentType: 'text/javascript', body: COBRANCA }));
   await p.goto(base + '/'); await p.locator('.sb-item').first().waitFor(); await espera(700); await p.keyboard.press('Escape'); await espera(300);
-  if (tema === 'escuro') { await p.locator('.sb-tema').click(); await espera(300); }
+  if (tema === 'escuro') { await p.locator('.tpo-tema').click(); await espera(1100); }
   const mudar = (x) => p.evaluate(async (v) => { const m = await import('/src/data/planos.ts'); m.definirAssinatura({ plano: v, situacao: 'ativa' }); m.fecharPlano(); }, x);
   if (plano !== undefined) await mudar(plano);
   const dev = p.locator('dialog.kp-janela[open] .td');
