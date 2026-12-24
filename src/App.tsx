@@ -49,6 +49,7 @@ import { CentralNotificacoes } from './components/agentes/CentralNotificacoes';
 import { IlhaNovelo } from './components/agentes/IlhaNovelo';
 import { PasseioNovelos } from './components/passeio/Porteiro';
 import { Compartilhar } from './components/Compartilhar';
+import { Perguntas } from './components/Pergunta';
 
 export default function App() {
   const theme = useTrama((s) => s.settings.theme);
@@ -93,7 +94,7 @@ export default function App() {
   }), []);
   const rota = useLocation().pathname;
   const gate = useTrama((s) => !!s.signedOut || (!!desktop && !s.welcomed && !s.owner));
-  if (gate) return <><Entrar /><Notice /></>;
+  if (gate) return <><Entrar /><Notice /><Perguntas /></>;
   return (
     <>
       {marcaPadrao && <Abertura />}
@@ -134,6 +135,7 @@ export default function App() {
       <Recorder />
       <Notice />
       <UpdateBanner />
+      <Perguntas />
     </>
   );
 }

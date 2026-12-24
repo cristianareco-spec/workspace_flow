@@ -3,7 +3,7 @@
 // Usa uma ponte de mentira (tests/apoio/ponte-tela.cjs), então roda no navegador e em segundos.
 // Uso: npm run build && npx vite preview --port 4173 & node tests/frota-tela-0.41.mjs [caso ...]
 import { createRequire } from 'node:module';
-const { chromium, espera, abrirTela } = createRequire(import.meta.url)('./apoio/ponte-tela.cjs');
+const { chromium, espera, abrirTela, perguntasDaTela } = createRequire(import.meta.url)('./apoio/ponte-tela.cjs');
 const erros = [], ok = (c, m) => { if (!c) erros.push(m); };
 const nav = await chromium.launch(), abrir = async (o) => { const x = await abrirTela(nav, o); return { ...x, fecha: async () => { erros.push(...x.erros); await x.fecha(); } }; };
 const caixa = (l) => l.boundingBox();
@@ -36,20 +36,20 @@ const CASOS = {
   /** Fechar a janela do editor pergunta antes de jogar fora o que não foi salvo. */
   async editor() {
     const montar = (F) => { const em = Date.now() - 60000; F.lista = [F.tarefa('b', { titulo: 'Tela de login', atividade: 'parado', resposta: 'Pronto.', ...F.com([{ arquivo: 'src/login/Login.tsx', mais: 3, menos: 1, novo: false }]), passos: [{ n: 1, tipo: 'voce', alvo: '', em }, { n: 2, tipo: 'leu', alvo: 'src/total.ts', em: em + 1000, ok: true, fim: em + 1500 }, { n: 3, tipo: 'editou', alvo: 'src/login/Login.tsx', em: em + 2000, ok: true, fim: em + 2500 }, { n: 4, tipo: 'terminou', alvo: '', em: em + 3000, ok: true }] })]; };
-    const { p, chamadas, fecha } = await abrir({ montar, onde: '/frota?dentro=t:b' }); const perguntas = []; let sim = false; p.on('dialog', (d) => { perguntas.push(d.message()); void (sim ? d.accept() : d.dismiss()); });
+    const { p, chamadas, fecha } = await abrir({ montar, onde: '/frota?dentro=t:b' }); const perguntas = []; let sim = false; const passou = await perguntasDaTela(p, perguntas, () => sim);
     const passo = p.locator('.dt-passo', { hasText: 'total.ts' }), jan = p.locator('.jn'), texto = jan.locator('.cm-content');
     await passo.click(); await texto.waitFor(); await texto.click(); await p.keyboard.type('// dez minutos de trabalho'); await espera(200);
-    await jan.getByRole('button', { name: 'Fechar janela' }).click(); await espera(300); ok(perguntas.length === 1 && await jan.count() === 1, `fechar pelo X com texto por salvar: perguntou ${perguntas.length} vez(es), janela ${await jan.count() ? 'aberta' : 'fechada'}`);
+    await jan.getByRole('button', { name: 'Fechar janela' }).click(); await passou(); ok(perguntas.length === 1 && await jan.count() === 1, `fechar pelo X com texto por salvar: perguntou ${perguntas.length} vez(es), janela ${await jan.count() ? 'aberta' : 'fechada'}`);
     if (await jan.count()) {
-      await jan.locator('.jn-barra').click({ position: { x: 200, y: 10 } }); await p.keyboard.press('Escape'); await espera(300); ok(perguntas.length === 2 && await jan.count() === 1, 'Esc com texto por salvar fechou sem perguntar');
+      await jan.locator('.jn-barra').click({ position: { x: 200, y: 10 } }); await p.keyboard.press('Escape'); await passou(); ok(perguntas.length === 2 && await jan.count() === 1, 'Esc com texto por salvar fechou sem perguntar');
       ok((await texto.innerText()).includes('dez minutos'), 'o texto por salvar sumiu depois de dizer não');
-      await p.keyboard.press('Escape').catch(() => {}); sim = true; await jan.getByRole('button', { name: 'Depurar' }).click(); await espera(300); await jan.getByRole('button', { name: 'Fechar janela' }).click(); await espera(500);
+      await p.keyboard.press('Escape').catch(() => {}); await passou(); sim = true; await jan.getByRole('button', { name: 'Depurar' }).click(); await espera(300); await jan.getByRole('button', { name: 'Fechar janela' }).click(); await passou(); await espera(300);
       ok(await jan.count() === 0, 'a pessoa confirmou e a janela não fechou'); ok((await chamadas('dbg.start')).length === 1 && (await chamadas('dbg.cmd')).some((a) => a.includes('parar')), 'fechar a janela do editor deixou o programa rodando');
     }
     // "Editar" dentro do arquivo: trocar de aba não perde o que foi escrito; fechar a janela pergunta
     sim = false; perguntas.length = 0; await p.locator('.dt-arqs button', { hasText: 'Login.tsx' }).click(); await jan.getByRole('tab', { name: 'Editar' }).click(); await texto.waitFor(); await texto.click(); await p.keyboard.type('// meu ajuste'); await espera(200);
     await jan.getByRole('tab', { name: 'Mudanças' }).click(); await espera(300); await jan.getByRole('tab', { name: 'Editar' }).click(); await texto.waitFor(); await espera(300); ok((await texto.innerText()).includes('meu ajuste'), 'ir a Mudanças e voltar perdeu o que estava no editor');
-    await jan.locator('.jn-barra').getByRole('button', { name: 'Fechar janela' }).click(); await espera(300); ok(perguntas.length === 1 && await jan.count() === 1, 'fechar a janela do arquivo com texto por salvar não perguntou');
+    await jan.locator('.jn-barra').getByRole('button', { name: 'Fechar janela' }).click(); await passou(); ok(perguntas.length === 1 && await jan.count() === 1, 'fechar a janela do arquivo com texto por salvar não perguntou');
     // o que só está no editor não entraria no projeto, e a cópia some depois de juntar: primeiro a pessoa salva
     const jb = p.locator('.jn-barra'), b0 = await jb.boundingBox(); await p.mouse.move(b0.x + 200, b0.y + 12); await p.mouse.down(); await p.mouse.move(b0.x - 200, b0.y + 12, { steps: 6 }); await p.mouse.up();
     const juntar = p.getByRole('button', { name: /^Juntar( ao projeto)?$/ }).first(); await juntar.dispatchEvent('click'); await espera(500); ok((await chamadas('juntar')).length === 0, 'juntou com texto por salvar no editor'); ok(await p.getByText('Você tem texto por salvar em src/login/Login.tsx. Salve antes de juntar.').isVisible(), 'não disse o que falta salvar');

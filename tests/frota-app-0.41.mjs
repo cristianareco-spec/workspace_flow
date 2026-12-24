@@ -40,7 +40,7 @@ try {
   await app.evaluate(() => { globalThis.__d.resposta = 1; }); await painel.getByRole('button', { name: 'Juntar ao projeto' }).click(); while (!(await msgs()).some((m) => /^Juntar “Preço maior/.test(m))) await page.waitForTimeout(100); await page.waitForTimeout(700); ok(ler('preco.txt').includes('dois'), 'cancelar não junta');
   await app.evaluate(() => { globalThis.__d.resposta = 0; }); await painel.getByRole('button', { name: 'Juntar ao projeto' }).click();
   await col('pronto').locator('.fr-cartao', { hasText: 'Preço maior' }).waitFor(); ok(ler('preco.txt') === 'um\nAAA\ntres\n' && fs.existsSync(path.join(proj, 'extra.txt')), 'projeto recebeu a mudança');
-  ok((await msgs()).filter((m) => /^Juntar “Preço maior/.test(m)).length === 2, 'confirmação nativa'); await painel.getByRole('button', { name: 'Fechar', exact: true }).click();
+  { const j = await app.evaluate(() => globalThis.__d.msgs.filter((m) => /^Juntar “Preço maior/.test(m.message)).map((m) => !!m.naTela)); ok(j.join() === 'true,true', 'juntar pergunta as duas vezes, e no visual do trama (não na caixa do sistema): ' + JSON.stringify(j)); } await painel.getByRole('button', { name: 'Fechar', exact: true }).click();
   // conflito: avisa, o agente acerta, junta
   await cartao('Aviso de frete').getByRole('button', { name: 'Juntar' }).click(); await cartao('Aviso de frete').getByText('Bateu com outra mudança').waitFor(); await foto('quadro-conflito');
   await cartao('Aviso de frete').getByRole('button', { name: 'Pedir para acertar' }).click(); await cartao('Aviso de frete').getByRole('button', { name: 'Juntar' }).waitFor(); await cartao('Aviso de frete').getByRole('button', { name: 'Juntar' }).click();
@@ -48,7 +48,13 @@ try {
   // aviso fora da Frota, parar, continuar, descartar
   await cartao('Relatório').click(); await painel.getByRole('button', { name: 'Parar' }).click(); await cartao('Relatório').getByText('Parou no meio').waitFor(); await foto('parou');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await foto('escuro'); await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
-  await painel.getByRole('button', { name: 'Descartar' }).click(); await cartao('Relatório').waitFor({ state: 'detached' });
+  // descartar: a pergunta é do trama, com o foco em Cancelar; aqui o teste clica de verdade
+  await page.evaluate(() => { window.__perguntaNaMao = true; }); await painel.getByRole('button', { name: 'Descartar' }).click(); const perg = page.locator('dialog.pg[open]'); await perg.waitFor(); await page.waitForTimeout(350);
+  { const v = await page.evaluate(() => { const d = document.querySelector('dialog.pg[open]'); return { t: d.querySelector('h2').textContent, det: d.querySelector('.pg-det').textContent, foco: document.activeElement?.textContent, modal: d.matches(':modal'), b: [...d.querySelectorAll('.btn')].map((x) => x.textContent) }; }); ok(/^Descartar “Relatório.*”\?$/.test(v.t) && /Não dá para desfazer/.test(v.det) && v.foco === 'Cancelar' && v.modal && v.b.join() === 'Cancelar,Descartar', 'descartar pergunta na tela do trama: ' + JSON.stringify(v)); }
+  await foto('pergunta-descartar'); await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await foto('pergunta-descartar-escuro'); await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await perg.getByRole('button', { name: 'Cancelar' }).click(); await perg.waitFor({ state: 'detached' }); await page.waitForTimeout(400); ok(await cartao('Relatório').count() === 1, 'cancelar mantém a tarefa');
+  await painel.getByRole('button', { name: 'Descartar' }).click(); await perg.waitFor(); await page.waitForTimeout(260); await perg.getByRole('button', { name: 'Descartar' }).click(); await cartao('Relatório').waitFor({ state: 'detached' }); await page.evaluate(() => { window.__perguntaNaMao = false; });
+  ok(!(await app.evaluate(() => globalThis.__d.msgs.some((m) => /^Descartar/.test(m.message)))), 'e a caixa do sistema não abriu para o descartar');
   await criar('Pergunta de fora\nesperar 4000\ncomando npm install'); await page.evaluate(() => { location.hash = '#/trilhas'; });
   await page.locator('.av-card, .aviso, [class*=av-]', { hasText: 'Pergunta de fora' }).first().waitFor(); await foto('aviso-fora');
   ok(g('worktree', 'list').trim().split('\n').length === 2 && g('status', '--porcelain') === '', 'só a cópia da tarefa aberta existe e o projeto está limpo');

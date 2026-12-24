@@ -13,6 +13,7 @@ function ponte(cfg) {
   window.__f = F;
   F.emitir = () => { const l = JSON.parse(JSON.stringify(F.lista)); for (const cb of F.cbs) cb(l); };
   F.reg = (nome, ...a) => F.chamadas.push({ nome, a });
+  F.esperas = {}; F.seqPergunta = 0; F.pergunta = (q) => new Promise((r) => { const id = ++F.seqPergunta; F.esperas[id] = r; F.abrirPergunta?.(id, q); });
   F.tarefa = (id, x = {}) => ({ id, root: '/p/loja', raiz: '/p/loja', projeto: 'loja', titulo: 'Tarefa ' + id, pedido: 'Pedido ' + id, agente: 'claude', ramo: 'trama/' + id, base: 'main', criada: agora - 600000, viva: true, atividade: 'trabalhando', desde: agora - 60000, ultimoSinal: agora - 1000, turnos: 0, mudou: { arquivos: 0, mais: 0, menos: 0 }, arquivos: [], passos: [{ n: 1, tipo: 'voce', alvo: '', em: agora - 60000 }], retrato: 'r0', ...x });
   F.pedido = (id, texto, x = {}) => ({ id, ferramenta: 'Bash', oque: 'rodar um comando', texto, motivo: '', perigo: '', sempre: true, em: Date.now(), ...x });
   F.arqs = (n, pre = 'src/') => Array.from({ length: n }, (_, i) => ({ arquivo: `${pre}pasta${i % 7}/Arquivo${i}.tsx`, mais: 3 + (i % 9), menos: i % 4, novo: i % 5 === 0 }));
@@ -52,6 +53,8 @@ function ponte(cfg) {
       novo: async (n) => { F.reg('comecar.novo', n); await sai(60); if (F.negar) throw new Error('Já existe uma pasta com esse nome.'); return '/casa/Projetos/loja-da-ana'; }, solto: async () => { F.reg('comecar.solto'); return '/casa/Projetos/rascunhos'; },
       varios: () => Promise.resolve({ pasta: '~/Obras', repos: F.repos }), trazer: async (l) => { F.reg('comecar.trazer', l); await sai(40); return F.negar ? [] : l; }, conhecidos: async () => { await sai(F.atrasoConhecidos ?? 60); return F.conhecidos; }, onClone: (cb) => { clones.add(cb); return () => clones.delete(cb); },
     } } : {}),
+    // a pergunta do processo principal (0.42.1): o teste faz o papel dele com F.pergunta({...}), que espera a resposta da tela
+    pergunta: { onAbrir: (cb) => { F.abrirPergunta = cb; return () => { F.abrirPergunta = null; }; }, onFechar: (cb) => { F.fecharPergunta = cb; return () => { F.fecharPergunta = null; }; }, responder: (id, sim) => { F.reg('pergunta.resposta', id, sim); F.esperas[id]?.(sim); delete F.esperas[id]; } },
     frota: {
       lista: () => sai(5).then(() => JSON.parse(JSON.stringify(F.lista))), onMudou: (cb) => { F.cbs.add(cb); return () => F.cbs.delete(cb); },
       projeto: async (r) => { await sai(F.atrasoProjeto[r] ?? 40); if (F.projetos[r] === null) throw new Error('Esta pasta não existe mais.'); return { root: r, nome: r.split('/').pop(), ramo: 'main', semGravar: 0, pronto: true, ...(F.projetos[r] || {}) }; },
@@ -65,7 +68,7 @@ function ponte(cfg) {
       arquivos: async (id) => { await sai(20); return de(id)?.arquivos ?? []; }, retrato: () => Promise.resolve('r'),
       diff: async (id, a) => { await sai(20); const d = F.diffs[a]; if (d?.erro) throw new Error(d.erro); return d ?? '@@ -1,2 +1,3 @@\n um\n-dois\n+dois novo\n+tres\n'; },
       juntar: async (id) => { F.reg('juntar', id); await sai(300); const t = de(id); t.juntada = { em: Date.now(), commit: 'abc' }; t.viva = false; t.atividade = 'parado'; setTimeout(F.emitir, 60); return { ok: true }; },
-      acertar: async (id) => { F.reg('acertar', id); return de(id); }, descartar: async (id) => { F.reg('descartar', id); F.lista = F.lista.filter((t) => t.id !== id); setTimeout(F.emitir, 60); return true; }, pasta: () => Promise.resolve(''),
+      acertar: async (id) => { F.reg('acertar', id); return de(id); }, descartar: async (id) => { F.reg('descartar', id); if (F.perguntaAoDescartar && !(await F.pergunta({ titulo: `Descartar “${de(id)?.titulo}”?`, detalhe: 'A cópia desta tarefa é apagada. O projeto não muda. Não dá para desfazer.', botao: 'Descartar', perigo: true, icone: 'trash' }))) return false; F.lista = F.lista.filter((t) => t.id !== id); setTimeout(F.emitir, 60); return true; }, pasta: () => Promise.resolve(''),
     },
   };
   if (cfg.programas) F.programas = cfg.programas;
@@ -123,4 +126,21 @@ const tortos = (p, sel = '[data-ferramenta], [data-agente]') => p.evaluate((sel)
   return [...new Set(l.filter((_, i) => com[i].some((a, k) => Math.hypot(a[0] - sem[i][k][0], a[1] - sem[i][k][1]) > larg[i] * 0.02)).map((s) => s.getAttribute('data-ferramenta') ?? s.getAttribute('data-agente')))];
 }, sel);
 
-module.exports = { tortos, chromium, espera, abrirTela, visivel };
+/**
+ * As perguntas do trama aparecem na tela desde a 0.42.1 (antes, caixa do navegador). Responde como o teste respondia
+ * a caixa: guarda o título em `falas` e clica no botão que `sim()` mandar. Devolve `passou()`, que espera a pergunta
+ * aberta sair da tela (sem pergunta nenhuma, volta logo).
+ */
+async function perguntasDaTela(p, falas, sim) {
+  await p.exposeFunction('__perguntaDoTeste', (t) => { falas.push(t); return !!sim(); });
+  await p.evaluate(() => {
+    const ver = () => {
+      const d = document.querySelector('dialog.pg[open]:not([data-teste])'); if (!d) return; d.dataset.teste = '1';
+      // os primeiros 200 ms da pergunta não contam: clica depois disso, e de novo se ela ainda estiver lá
+      void window.__perguntaDoTeste(d.querySelector('h2')?.textContent ?? '').then((s) => { const clicar = () => { if (!d.isConnected) return; d.querySelector(s ? '.pg-sim' : '.pg-nao')?.click(); setTimeout(clicar, 150); }; setTimeout(clicar, 260); });
+    };
+    new MutationObserver(ver).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] }); ver();
+  });
+  return async () => { await espera(200); await p.locator('dialog.pg').waitFor({ state: 'detached' }); await espera(150); };
+}
+module.exports = { tortos, chromium, espera, abrirTela, visivel, perguntasDaTela };

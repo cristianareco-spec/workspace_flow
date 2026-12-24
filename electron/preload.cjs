@@ -196,6 +196,12 @@ contextBridge.exposeInMainWorld('trama', {
       return () => ipcRenderer.removeListener('term:exit', h);
     },
   },
+  /** Pergunta no visual do trama (0.42.1): o principal pede, a tela mostra e responde. Só acusa o recebimento com a tela ouvindo. */
+  pergunta: {
+    onAbrir: (cb) => { const h = (_e, id, p) => { ipcRenderer.send('pergunta:vista', id); cb(id, p); }; ipcRenderer.on('pergunta:abrir', h); return () => ipcRenderer.removeListener('pergunta:abrir', h); },
+    onFechar: (cb) => { const h = (_e, id) => cb(id); ipcRenderer.on('pergunta:fechar', h); return () => ipcRenderer.removeListener('pergunta:fechar', h); },
+    responder: (id, sim) => ipcRenderer.send('pergunta:resposta', id, sim === true),
+  },
   /** Frota (0.41): vários agentes ao mesmo tempo, cada um na sua cópia do projeto. */
   frota: {
     lista: () => ipcRenderer.invoke('frota:lista'),

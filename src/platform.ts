@@ -225,6 +225,12 @@ type Bridge = {
     conhecidos: () => Promise<ProjetoConhecido[]>;
     onClone: (cb: (c: Clone) => void) => () => void;
   };
+  /** Pergunta no visual do trama (0.42.1): o processo principal pede e a tela mostra (electron/pergunta.cjs). */
+  pergunta?: {
+    onAbrir: (cb: (id: number, p: { titulo: string; detalhe?: string; botao?: string; perigo?: boolean; aviso?: boolean; icone?: string }) => void) => () => void;
+    onFechar: (cb: (id: number) => void) => () => void;
+    responder: (id: number, sim: boolean) => void;
+  };
   /** Frota (0.41): vários agentes ao mesmo tempo, cada um na sua cópia do projeto (electron/frota.cjs). */
   frota?: {
     lista: () => Promise<TarefaFrota[]>;

@@ -151,10 +151,10 @@ function UmaJanela({ j, lista, agora, frente }: { j: Janela; lista: TarefaFrota[
   const mudar = useMemo(() => (x: Partial<DadoCard>) => useAbertos.getState().mudarCard(j.id, x), [j.id]);
   const donas = c.k === 'arquivo' && t ? donasDe(lista, t, c.arquivo) : [], editores = useRef<string[]>([]);
   useEffect(() => { editores.current = c.k === 'arquivo' ? donas.map((x) => idEditor(x.id, c.arquivo)) : [j.id]; });
-  const fechar = useMemo(() => () => {
+  const fechar = useMemo(() => async () => {
     // o código solto não se perde ao fechar: volta para o lado da tela dele
     if (c.k === 'card' && c.d.kind === 'telas-codigo') { encaixarCodigo(j.id); return; }
-    if (!podeFechar(editores.current)) return;
+    if (!(await podeFechar(editores.current))) return;
     if (c.k === 'card' && c.d.kind === 'telas' && c.d.par) useAbertos.getState().fechar(c.d.par);
     if (c.k === 'card' && c.d.kind === 'terminal') void desktop?.term?.stop(j.id);
     useAbertos.getState().fechar(j.id);
@@ -173,14 +173,14 @@ function UmaJanela({ j, lista, agora, frente }: { j: Janela; lista: TarefaFrota[
   return (
     <motion.section ref={caixa} tabIndex={-1} className={`jn${frente ? ' frente' : ''}`} role="dialog" aria-label={titulo} style={{ left: j.x, top: j.y, width: j.w, height: j.h, zIndex: 20 + j.z }}
       initial={quieto ? false : { opacity: 0, scale: 0.94, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: quieto ? 1 : 0.96 }} transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-      onPointerDownCapture={() => st.frente(j.id)} onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host,.cm-editor,input,textarea')) fechar(); }}>
+      onPointerDownCapture={() => st.frente(j.id)} onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('.term-host,.cm-editor,input,textarea')) void fechar(); }}>
       <header className="jn-barra" onPointerDown={pegar('mover')} onDoubleClick={encher}>
         {t ? <MotorLogo a={t.agente} size={14} /> : c.k === 'card' && <Icon name={ICONE_CARD[c.d.kind] ?? 'doc'} size={14} />}<b className="ell" title={titulo}>{titulo}</b>{de && <span className="ell" title={de}>{de}</span>}
         <span className="grow" />
         {c.k === 'tarefa' && <button onClick={() => ir.dentroTarefa(c.id)} aria-label="Ver por dentro" title="Ver por dentro, passo a passo"><Icon name="route" size={13} /></button>}
         {c.k === 'tarefa' && ir.naTeia && <button onClick={() => st.abrirAqui(j.id)} aria-label="Prender no quadro" title="Prender no quadro"><Icon name="back" size={13} /></button>}
         <button onClick={encher} aria-label="Tela cheia" title="Tela cheia, ou volta ao tamanho de antes"><Icon name="expand" size={13} /></button>
-        <button onClick={fechar} aria-label="Fechar janela" title="Fechar"><Icon name="x" size={14} /></button>
+        <button onClick={() => void fechar()} aria-label="Fechar janela" title="Fechar"><Icon name="x" size={14} /></button>
       </header>
       <div className="jn-corpo">
         {c.k === 'card' && (c.d.kind === 'telas' || c.d.kind === 'telas-codigo') ? <Suspense fallback={<Carregando texto="Abrindo" />}>{c.d.kind === 'telas' ? <Telas id={j.id} d={c.d} de={c.de} mudar={mudar} /> : <CodigoSolto id={j.id} d={c.d} de={c.de} />}</Suspense>

@@ -1,0 +1,21 @@
+/* A pergunta do trama (0.42.1): no lugar da caixa do Windows. Ver src/components/Pergunta.tsx. */
+.pg { width: min(440px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: var(--e4); overflow: auto; }
+.pg::backdrop { background: rgb(0 0 0 / .45); }
+.pg[open] { animation: pg-abre 220ms var(--tr-ease-out); }
+.pg[open]::backdrop { animation: pg-fundo 180ms ease-out; }
+@keyframes pg-abre { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@keyframes pg-fundo { from { opacity: 0; } }
+.pg-corpo { padding: 22px 22px 18px; }
+/* título comprido quebra em linhas, e a marca fica na primeira */
+.pg .tit { align-items: flex-start; }
+.pg .tit h2 { font: 700 17px/24px var(--font); padding-top: 5px; }
+/* o texto começa embaixo do título, não embaixo da marca */
+.pg-det { margin: 8px 0 0 46px; font: 400 13.5px/20px var(--font); color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.pg-pe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.pg-pe .btn { height: 36px; padding: 0 16px; font-weight: 600; }
+.pg.perigo .pg-sim { background: var(--crit); border-color: var(--crit); color: var(--canvas); }
+.pg.perigo .pg-sim:hover { filter: brightness(.93); }
+.pg-pe .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pg.perigo .pg-sim:focus-visible { outline-color: var(--crit); }
+@media (prefers-reduced-motion: reduce) { .pg[open], .pg[open]::backdrop { animation: none; } }
+html.leve .pg[open], html.leve .pg[open]::backdrop { animation: none; }

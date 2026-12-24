@@ -2,7 +2,7 @@
 // Uso: BASE=http://localhost:4173 node tests/telas-tela-0.42.mjs [pasta de fotos]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
-const req = createRequire(import.meta.url), { chromium, espera, abrirTela } = req('./apoio/ponte-tela.cjs'), pasta = process.argv[2]; if (pasta) mkdirSync(pasta, { recursive: true });
+const req = createRequire(import.meta.url), { chromium, espera, abrirTela, perguntasDaTela } = req('./apoio/ponte-tela.cjs'), pasta = process.argv[2]; if (pasta) mkdirSync(pasta, { recursive: true });
 let n = 0; const erros = [], ok = (c, t, x) => { n++; if (!c) { erros.push(t); console.log('FALHOU', t, x === undefined ? '' : JSON.stringify(x)); } };
 const eq = (a, b, t) => ok(JSON.stringify(a) === JSON.stringify(b), t, { a, b });
 const nav = await chromium.launch(), recusas = [];
@@ -54,8 +54,8 @@ async function abrir(op = {}) {
   // usar a página
   await p.getByRole('radio', { name: 'Usar' }).click(); await espera(300); ok(await p.locator('.tp').count() === 0, 'no modo de usar o painel sai da frente'); await clica('.botao'); ok(await p.locator('.tp').count() === 0, 'e o clique é da página'); await p.getByRole('radio', { name: 'Editar' }).click(); await espera(300);
   // fechar com mudança por salvar pergunta
-  const falas = []; let sim = false; p.on('dialog', (d) => { falas.push(d.message()); void (sim ? d.accept() : d.dismiss()); });
-  await bt('Fechar janela').click(); await espera(400); ok(falas[0] === 'Fechar sem salvar as alterações?' && await p.locator('.jn').count() === 1, 'fechar com mudança pergunta', falas); sim = true; await bt('Fechar janela').click(); await espera(600); ok(await p.locator('.jn').count() === 0, 'e com o sim fecha');
+  const falas = []; let sim = false; const passou = await perguntasDaTela(p, falas, () => sim);
+  await bt('Fechar janela').click(); await passou(); ok(falas[0] === 'Fechar sem salvar as alterações?' && await p.locator('.jn').count() === 1, 'fechar com mudança pergunta', falas); sim = true; await bt('Fechar janela').click(); await passou(); await espera(300); ok(await p.locator('.jn').count() === 0, 'e com o sim fecha');
   await p.locator('.tt-projeto').getByRole('button', { name: 'Telas' }).click(); await p.locator('.tl-espera').waitFor({ state: 'detached' }); await espera(700); ok(await css('article.cartao', 'paddingTop', 0) === '16px', 'aberta de novo, a tela vem limpa'); falas.length = 0; await bt('Fechar janela').click(); await espera(500); ok(!falas.length && await p.locator('.jn').count() === 0, 'sem mudança fecha sem perguntar');
   ok(!t.erros.length, 'nenhum erro na página', t.erros); await t.fecha();
 }
@@ -72,7 +72,7 @@ async function abrir(op = {}) {
   { const c = await p.locator('.jn').nth(1).locator('.jn-canto').boundingBox(), l = await larg(1); await p.mouse.move(c.x + 8, c.y + 8); await p.mouse.down(); await p.mouse.move(c.x - 40, c.y - 60, { steps: 5 }); await p.mouse.up(); await espera(300); ok(Math.abs(await larg(1) - (l - 48)) < 14, 'a janela do código estica como as outras', [l, await larg(1)]); }
   await bt('Aumentar: Espaço dos lados').click(); await espera(500); ok(/24px/.test((await t.linhas()).filter((x) => x.j === 'entra').map((x) => x.m).join('')), 'o código solto continua mudando junto', await css('.botao', 'paddingLeft'));
   await bt('Encaixar na tela').click(); await espera(800); ok(await p.locator('.jn').count() === 1 && await p.locator('.jn .tl .tc').count() === 1 && await larg(0) > antes - 90, 'encaixar traz o código de volta');
-  await bt('Soltar numa janela').click(); await espera(700); p.on('dialog', (d) => void d.accept()); await p.locator('.jn').first().getByRole('button', { name: 'Fechar janela' }).click(); await espera(700); ok(await p.locator('.jn').count() === 0, 'fechar a tela leva o código junto');
+  await bt('Soltar numa janela').click(); await espera(700); const passou = await perguntasDaTela(p, [], () => true); await p.locator('.jn').first().getByRole('button', { name: 'Fechar janela' }).click(); await passou(); await espera(500); ok(await p.locator('.jn').count() === 0, 'fechar a tela leva o código junto');
   ok(!t.erros.length, 'nenhum erro na página com o código solto', t.erros); await t.fecha();
 }
 

@@ -49,7 +49,7 @@ const real = (p) => { for (const f of [fs.realpathSync.native, fs.realpathSync])
  * - largar(pasta): a cópia vai ser apagada, os terminais que a pessoa abriu nela fecham e a leitura dela para
  * - aoEsquecer(chave): a tarefa saiu do quadro, o histórico do terminal pode ser apagado
  * - abrir(chave, { file, args, cwd, env, aoSair, aoTexto }): abre num terminal e devolve { write, kill }
- * - confirmar({ titulo, detalhe, botao }): pergunta numa janela do sistema
+ * - confirmar({ titulo, detalhe, botao, perigo, icone }): pergunta à pessoa (no app, no visual do trama)
  * - avisar({ titulo, detalhe }): conta à pessoa algo que ela precisa saber (a lista de tarefas estragou)
  * - trocando(agente): o programa está sendo atualizado agora, e abrir no meio da troca daria errado
  */
@@ -169,7 +169,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
   async function preparar(root, novo = false) {
     const dir = path.resolve(String(root || ''));
     if (!novo && (await projeto(dir)).pronto) return projeto(dir);
-    if (!novo && !(await confirmar({ titulo: 'Criar o histórico deste projeto?', detalhe: `${dir}\n\nO trama cria o histórico de versões (Git) e grava a primeira versão. Fica tudo neste computador.`, botao: 'Criar histórico' }))) return null;
+    if (!novo && !(await confirmar({ titulo: 'Criar o histórico deste projeto?', detalhe: `${dir}\n\nO trama cria o histórico de versões (Git) e grava a primeira versão. Fica tudo neste computador.`, botao: 'Criar histórico', icone: 'history' }))) return null;
     const topo = novo ? '' : (await git(dir, ['rev-parse', '--show-toplevel'], { aceita: [0, 128] })).out.trim();
     if (!topo) await git(dir, ['init', '-b', 'main']);
     const gi = path.join(dir, '.gitignore');
@@ -878,7 +878,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const t = pegar(id);
     if (!t.juntada) {
       const n = t.mudou.arquivos, longe = (t.escritos ?? []).filter((f) => fs.existsSync(path.join(t.copia, f)));
-      if (!(await confirmar({ titulo: `Descartar “${t.titulo}”?`, detalhe: `${n ? `${n === 1 ? '1 arquivo mudado some' : `${n} arquivos mudados somem`} com a cópia.` : 'A cópia desta tarefa é apagada.'}${longe.length ? ` Some também o que o agente escreveu fora do Git: ${nomes(longe)}.` : ''} O projeto não muda. Não dá para desfazer.`, botao: 'Descartar', perigo: true }))) return false;
+      if (!(await confirmar({ titulo: `Descartar “${t.titulo}”?`, detalhe: `${n ? `${n === 1 ? '1 arquivo mudado some' : `${n} arquivos mudados somem`} com a cópia.` : 'A cópia desta tarefa é apagada.'}${longe.length ? ` Some também o que o agente escreveu fora do Git: ${nomes(longe)}.` : ''} O projeto não muda. Não dá para desfazer.`, botao: 'Descartar', perigo: true, icone: 'trash' }))) return false;
       await parar(id);
       if (vivos.has(id)) throw new Error('O agente não fechou. Encerre o programa dele no terminal da tarefa e tente de novo.');
       if (await apagarCopia(t, true)) throw new Error('Não consegui apagar a cópia. Feche os programas que usam essa pasta e tente de novo.');
@@ -887,7 +887,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
       if (vivos.has(id)) throw new Error('O agente não fechou. Encerre o programa dele no terminal da tarefa e tente de novo.');
       const ficou = await apagarCopia(t, false);
       if (ficou) {
-        if (!(await confirmar({ titulo: 'Apagar também a cópia que sobrou?', detalhe: `O trabalho aprovado já está no projeto, mas esta cópia ficou no computador. ${ficou.guardados.length ? `Existem só nela: ${nomes(ficou.guardados)}.` : ficou.motivo}\n\n${t.copia}\n\nNão dá para desfazer.`, botao: 'Apagar a cópia', perigo: true }))) return false;
+        if (!(await confirmar({ titulo: 'Apagar também a cópia que sobrou?', detalhe: `O trabalho aprovado já está no projeto, mas esta cópia ficou no computador. ${ficou.guardados.length ? `Existem só nela: ${nomes(ficou.guardados)}.` : ficou.motivo}\n\n${t.copia}\n\nNão dá para desfazer.`, botao: 'Apagar a cópia', perigo: true, icone: 'trash' }))) return false;
         if (await apagarCopia(t, true)) throw new Error('Não consegui apagar a cópia. Feche os programas que usam essa pasta e tente de novo.');
       }
     }
@@ -942,7 +942,7 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
     const versao = await temCommit(t.copia), antes = await J.encontro(git, t.root, 'HEAD', versao);
     if (antes.conflito) return conflito(id, antes.conflito);
     const n = l.length, so = await soDoAgente(t, versao), pastas = (await git(t.copia, ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'])).out.split('\0').map(R.podeSerResultado).filter((x, i, a) => x && a.indexOf(x) === i);
-    if (!(await confirmar({ titulo: `Juntar “${t.titulo}” ao projeto?`, detalhe: `${n === 1 ? '1 arquivo muda' : `${n} arquivos mudam`} em ${t.projeto}, no ramo ${t.base}. Fica neste computador: nada é enviado para o GitHub.${pastas.length ? `\n\nFica de fora ${nomes(pastas.map((f) => f.replace(/\/$/, '')))}, porque o Git deste projeto ignora. Se tem um resultado lá, copie antes.` : ''}${so.length ? `\n\nAtenção: as duas versões não se misturaram em ${nomes(so)}. Fica só a versão do agente, e o que o projeto tinha de novo ali sai.` : ''}`, botao: 'Juntar', perigo: so.length > 0 }))) return { ok: false };
+    if (!(await confirmar({ titulo: `Juntar “${t.titulo}” ao projeto?`, detalhe: `${n === 1 ? '1 arquivo muda' : `${n} arquivos mudam`} em ${t.projeto}, no ramo ${t.base}. Fica neste computador: nada é enviado para o GitHub.${pastas.length ? `\n\nFica de fora ${nomes(pastas.map((f) => f.replace(/\/$/, '')))}, porque o Git deste projeto ignora. Se tem um resultado lá, copie antes.` : ''}${so.length ? `\n\nAtenção: as duas versões não se misturaram em ${nomes(so)}. Fica só a versão do agente, e o que o projeto tinha de novo ali sai.` : ''}`, botao: 'Juntar', perigo: so.length > 0, icone: 'git-merge' }))) return { ok: false };
     // o projeto pode ter mudado com a pergunta aberta: o encontro é refeito agora, uma junção por vez
     const r = await naVez(t.root, async () => { await conferirProjeto(); return J.avancar({ git, root: t.root, versao, titulo: t.titulo, autor: await autor(t.root) }); });
     if (r.conflito) return conflito(id, r.conflito);
@@ -1014,8 +1014,10 @@ function criarFrota({ DATA, achar, abrir, confirmar, aoMudar = () => {}, largar 
 }
 
 /** Liga a frota à janela do trama. */
-function setup({ getMain, DATA, terminal, ensure, soltar = () => {}, trocando }) {
+function setup({ getMain, DATA, terminal, ensure, soltar = () => {}, trocando, perguntar }) {
   const { ipcMain, dialog, shell, app } = require('electron');
+  // no app a pergunta aparece no visual do trama (electron/pergunta.cjs); sem ela, a caixa do sistema
+  const pergunta = perguntar ?? (async (p) => (await dialog.showMessageBox(getMain(), { type: p.perigo ? 'warning' : 'question', buttons: p.aviso ? [p.botao] : [p.botao, 'Cancelar'], defaultId: p.perigo && !p.aviso ? 1 : 0, cancelId: p.aviso ? 0 : 1, title: p.janela, message: p.titulo, detail: p.detalhe, ...(p.aviso ? { noLink: true } : {}) })).response === 0);
   const { acharPrograma, envComPath } = require('./caminhos.cjs');
   const trusted = (e) => { if (e.sender !== getMain()?.webContents) throw new Error('Sem permissão.'); };
   const HOME = require('node:os').homedir(), avisos = [];
@@ -1023,14 +1025,14 @@ function setup({ getMain, DATA, terminal, ensure, soltar = () => {}, trocando })
     DATA, env: envComPath, trocando,
     achar: (a) => acharPrograma(AGENTES[a]?.bin ?? a, a === 'claude' ? [path.join(HOME, '.local', 'bin'), path.join(HOME, '.claude', 'local')] : []),
     abrir: terminal.abrir, aoEsquecer: terminal.esquecer, largar: (pasta) => { soltar(pasta); terminal.fecharEm(pasta); },
-    confirmar: async ({ titulo, detalhe, botao, perigo }) => (await dialog.showMessageBox(getMain(), { type: perigo ? 'warning' : 'question', buttons: [botao, 'Cancelar'], defaultId: perigo ? 1 : 0, cancelId: 1, title: 'Frota do trama', message: titulo, detail: detalhe })).response === 0,
+    confirmar: ({ titulo, detalhe, botao, perigo, icone }) => pergunta({ janela: 'Frota do trama', titulo, detalhe, botao, perigo, icone }),
     aoMudar: (l) => { const w = getMain(); if (w && !w.isDestroyed()) w.webContents.send('frota:mudou', l); },
     avisar: (a) => { avisos.push(a); },
   });
   const h = (nome, fn) => ipcMain.handle(`frota:${nome}`, (e, ...a) => { trusted(e); return fn(...a); });
   h('lista', () => {
     // a janela já existe quando a tela pede a lista: antes disso não há onde mostrar
-    for (const a of avisos.splice(0)) void dialog.showMessageBox(getMain(), { type: 'warning', buttons: ['Entendi'], title: 'Frota do trama', message: a.titulo, detail: a.detalhe, noLink: true });
+    for (const a of avisos.splice(0)) void pergunta({ janela: 'Frota do trama', titulo: a.titulo, detalhe: a.detalhe, botao: 'Entendi', aviso: true, perigo: true });
     return frota.lista();
   });
   h('projeto', async (root) => frota.projeto(await ensure(root)));

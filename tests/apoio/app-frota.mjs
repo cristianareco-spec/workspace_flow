@@ -20,6 +20,29 @@ function programa(bin, p) {
 }
 /** APP_ASAR=<pacote>/resources/app.asar abre o que o instalador entrega, no lugar do código desta pasta.
  * `varios` = o computador também tem o Cursor, o Antigravity e o Copilot; a conta de cada um está em T/conta-<programa>. */
+/**
+ * As perguntas da Frota aparecem no visual do trama desde a 0.42.1 (antes, caixa do Windows). O teste responde do mesmo
+ * jeito de antes: a pergunta entra em `__d.msgs` e o botão clicado é o que `__d.resposta` manda (0 confirma, 1 cancela).
+ * Quem quer clicar por conta própria liga `window.__perguntaNaMao = true` na página.
+ */
+export async function responderPerguntas(app, page) {
+  await page.exposeFunction('__perguntaDoTeste', (o) => app.evaluate((_e, x) => { (globalThis.__d ??= { msgs: [], resposta: 0 }).msgs?.push(x); return globalThis.__d.resposta ?? 0; }, o));
+  const vigia = function vigia() { // com nome: ela chama a si mesma dentro da página
+    // só a janela do app pergunta: as páginas de dentro (a tela do editor, o navegador) ficam de fora
+    if (window.top !== window || window.__vigiaPergunta) return;
+    if (!document.documentElement) { document.addEventListener('readystatechange', vigia, { once: true }); return; }
+    window.__vigiaPergunta = true;
+    const ver = () => {
+      const d = document.querySelector('dialog.pg[open]:not([data-teste])'); if (!d || window.__perguntaNaMao) return; d.dataset.teste = '1';
+      const sim = d.querySelector('.pg-sim'), nao = d.querySelector('.pg-nao');
+      void window.__perguntaDoTeste({ message: d.querySelector('h2')?.textContent ?? '', detail: d.querySelector('.pg-det')?.textContent ?? '', buttons: [sim?.textContent, ...(nao ? ['Cancelar'] : [])], naTela: true })
+        .then((r) => { const clicar = () => { if (!d.isConnected) return; (r === 0 || !nao ? sim : nao)?.click(); setTimeout(clicar, 150); }; setTimeout(clicar, 260); }); // os primeiros 200 ms da pergunta não contam
+    };
+    new MutationObserver(ver).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] }); ver();
+  };
+  await page.addInitScript(vigia); await page.evaluate(vigia);
+}
+
 export async function abrirFrota(pasta, { varios = false } = {}) {
   const erros = []; const ok = (c, m) => { if (!c) erros.push(m); };
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'trama-frota-app-')); const bin = path.join(T, 'bin'), proj = path.join(T, 'loja'), ud = path.join(T, 'dados');
@@ -45,6 +68,7 @@ export async function abrirFrota(pasta, { varios = false } = {}) {
     dialog.showMessageBoxSync = () => 0;
     dialog.showMessageBox = async (_w, o) => { globalThis.__d.msgs.push(o); return { response: globalThis.__d.resposta }; };
   }, proj);
+  await responderPerguntas(app, page);
   const foto = async (n) => { if (pasta) { await page.waitForTimeout(450); await page.screenshot({ path: `${pasta}/${n}.png` }); } };
   await page.getByPlaceholder('Como você quer ser chamado').fill('Ana'); await page.getByRole('button', { name: 'Criar conta do dono e entrar' }).click();
   // a primeira abertura tem teste próprio (preparo-app): aqui a Frota já foi preparada

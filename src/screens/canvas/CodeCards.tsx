@@ -492,7 +492,7 @@ export function CodigoBody({ id, d }: { id: string; d: DevData }) {
         {active && <button className="cd-btn" title="Recarregar este arquivo do disco" aria-label="Recarregar" onClick={() => { if (!buf?.dirty || window.confirm('Descartar as alterações e recarregar do disco?')) void show(shown.current.indexOf(active) === 1 ? 1 : 0, active, true); }}><Icon name="history" size={14} /></button>}
         <button className={`cd-save${dirtyN ? ' on' : ''}`} onClick={() => void save(dirtyN > 1)} disabled={!dirtyN} title={dirtyN > 1 ? 'Salvar todos (Ctrl+Shift+S)' : 'Salvar (Ctrl+S)'}>{dirtyN > 1 ? `Salvar ${dirtyN}` : 'Salvar'}</button>
         <ExpandBtn id={id} />
-        <button className="cd-btn" title="Fechar o card" aria-label="Fechar" onClick={() => { if (podeFechar([id])) remove(id); }}><Icon name="x" size={14} /></button>
+        <button className="cd-btn" title="Fechar o card" aria-label="Fechar" onClick={() => { void podeFechar([id]).then((sim) => { if (sim) remove(id); }); }}><Icon name="x" size={14} /></button>
       </div>
       <div className="cd-tabs nodrag nowheel" role="tablist" aria-label="Arquivos abertos" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY + e.deltaX; }}>
         {tabs.map((t) => {
