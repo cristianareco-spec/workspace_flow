@@ -44,7 +44,13 @@ function servidores() {
       case '/volta': return t(200, pag('#f39c12', '<script>history.back()</script>'));
       case '/manda-sair': return t(302, '', { location: '/logout' });
       case '/sair-js': return t(200, pag('#e67e22', '<script>location.href = "/conta/sair"</script>'));
-      case '/logout': case '/conta/sair': pedidosSair.push(u.pathname); return t(200, pag('#000001'));
+      // sem recarregar a página, como faz um <Navigate to="/logout"> do React Router: a tela de sair monta e pede para encerrar
+      case '/spa-sair': return t(200, pag('#884ea0', '<script>history.replaceState({}, "", "/logout"); fetch("/api/encerra-replace", { method: "POST" })</script>'));
+      case '/spa-sair-depois': return t(200, pag('#884ea1', '<script>setTimeout(() => { history.pushState({}, "", "conta/sair?x=1"); fetch("/api/encerra-push", { method: "POST" }); }, 250)</script>'));
+      case '/spa-azul': return t(200, pag('#444444', '<script>history.pushState({}, "", "/azul?de=spa"); history.replaceState({ a: 1 }, ""); document.body.style.background = "#1f4fd1"</script>'));
+      case '/spa-quadro': return t(200, pag('#d35402', '<iframe srcdoc="oi"></iframe><iframe src="/spa-sair" width="300" height="200"></iframe>'));
+      case '/quadro-sair': return t(200, pag('#d35403', '<iframe src="/logout" width="300" height="200"></iframe><iframe src="/manda-sair" width="300" height="200"></iframe>'));
+      case '/logout': case '/conta/sair': case '/api/encerra-replace': case '/api/encerra-push': pedidosSair.push(u.pathname); return t(200, pag('#000001'));
       case '/longa': return t(200, pag('#27ae60', '<script>history.pushState({}, "", "/" + "a".repeat(5000))</script>'));
       case '/gesto': return t(200, pag('#c0392c', '<script>setInterval(() => { if (navigator.userActivation && navigator.userActivation.hasBeenActive) document.body.style.background = "#00ff00"; }, 40)</script>'));
       default: return t(404, pag('#222222'));
@@ -78,7 +84,7 @@ app.whenReady().then(async () => {
     }
     // as telas difíceis, uma depois da outra na mesma câmera: o que uma faz não pode estragar a foto da seguinte
     const dif = out.dificeis = {};
-    for (const [nome, rota] of [['imprime', '/imprime'], ['depois de imprimir', '/azul'], ['fecha', '/fecha'], ['depois de fechar', '/azul'], ['volta', '/volta'], ['manda-sair', '/manda-sair'], ['sair-js', '/sair-js'], ['longa', '/longa'], ['gesto', '/gesto'], ['trava', '/trava'], ['depois de travar', '/azul']]) {
+    for (const [nome, rota] of [['imprime', '/imprime'], ['depois de imprimir', '/azul'], ['fecha', '/fecha'], ['depois de fechar', '/azul'], ['volta', '/volta'], ['manda-sair', '/manda-sair'], ['sair-js', '/sair-js'], ['spa-sair', '/spa-sair'], ['spa-sair-depois', '/spa-sair-depois'], ['spa-quadro', '/spa-quadro'], ['spa-azul', '/spa-azul'], ['quadro-sair', '/quadro-sair'], ['longa', '/longa'], ['gesto', '/gesto'], ['trava', '/trava'], ['depois de travar', '/azul']]) {
       const t0 = Date.now();
       try { const r = await cam.tirar(base + rota); dif[nome] = { ms: Date.now() - t0, foto: !!r.jpg, ...(r.jpg ? { centro: ponto(r.jpg, 0.75, 0.75).rgb } : {}), foi: r.foi && r.foi.length > 80 ? `${r.foi.slice(0, 12)}…` : r.foi, foiLetras: r.foi?.length, fora: r.fora }; }
       catch (e) { dif[nome] = { ms: Date.now() - t0, erro: String(e?.message ?? e), calado: !!e?.calado, lento: !!e?.lento }; }

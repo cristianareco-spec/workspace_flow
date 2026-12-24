@@ -68,16 +68,35 @@ function daLazy(S, d) {
 }
 /** O arquivo todo como uma declaração só (página Vue ou Svelte, função na nuvem). */
 function inteiro(arq) { return arq.tudoJunto ??= decl(arq, '', 0, arq.esq.length, { tipo: 'arquivo' }); }
+/**
+ * O componente que vale dentro de uma marca: o último dos que aparecem direto no miolo dela, ou o que tem nome de
+ * tela. Os que estão dentro de outro componente são dele. Procurado uma vez por marca: com centenas de rotas uma
+ * dentro da outra, cada rota não relê tudo o que tem dentro. -1 quando não há nenhum.
+ */
+function eleitoDe(els, i) {
+  const el = els[i];
+  if (el.eleito !== undefined) return el.eleito;
+  let ultimo = -1, tela = -1;
+  for (let j = i + 1; j < els.length && els[j].ini < el.fecha; j++) {
+    const x = els[j];
+    if (x.ini < el.abre || x.fim > el.fecha || !/^[A-Z]/.test(x.nome)) continue;
+    ultimo = j;
+    if (tela < 0 && /(?:Page|Screen|View|Tela|Pagina)$/.test(x.nome)) tela = j;
+    while (j + 1 < els.length && els[j + 1].ini < x.fim) j++;
+  }
+  return (el.eleito = tela >= 0 ? tela : ultimo);
+}
+/** A primeira marca a partir de uma posição. As marcas vêm na ordem em que estão escritas. */
+function marcaEm(els, pos) { let a = 0, b = els.length; while (a < b) { const m = (a + b) >> 1; if (els[m].ini < pos) a = m + 1; else b = m; } return a; }
 /** Dentro de <Protegida><Clientes /></Protegida>, a tela é Clientes. */
 function telaDoJsx(S, d, ini, fim) {
-  const els = d.arq.els.filter((x) => x.ini >= ini && x.fim <= fim);
-  let el = els.find((x) => !els.some((y) => y !== x && y.ini <= x.ini && y.fim >= x.fim));
-  while (el) {
-    const dentro = els.filter((x) => x !== el && x.ini >= el.abre && x.fim <= el.fecha && /^[A-Z]/.test(x.nome)), filhos = dentro.filter((x) => !dentro.some((y) => y !== x && y.ini <= x.ini && y.fim >= x.fim));
-    if (!filhos.length) break;
-    el = filhos.find((x) => /(?:Page|Screen|View|Tela|Pagina)$/.test(x.nome)) ?? filhos[filhos.length - 1];
-  }
-  return el && /^[A-Z]/.test(el.nome) && !el.nome.includes('.') ? { nome: el.nome, em: el.ini + 1 } : undefined;
+  const els = d.arq.els;
+  let i = marcaEm(els, ini);
+  while (i < els.length && els[i].ini < fim && els[i].fim > fim) i++;
+  if (i >= els.length || els[i].fim > fim) return undefined;
+  for (let j; (j = eleitoDe(els, i)) >= 0;) i = j;
+  const el = els[i];
+  return /^[A-Z]/.test(el.nome) && !el.nome.includes('.') ? { nome: el.nome, em: el.ini + 1 } : undefined;
 }
 
 /* ---------- Telas ---------- */
@@ -106,7 +125,8 @@ function rotasEscritas(S, arq, app) {
   const texto = ([a, b]) => { const m = /^(['"`])([^'"`$\\]*)\1$/.exec(arq.cod.slice(a, b)); return m ? m[2] : undefined; };
   const modulo = (v) => { const t = v && texto(v), c = t === undefined ? undefined : junta(app, t); return c && S.tem(c) ? S.abre(c) : undefined; };
   /** O miolo da lista guardada numa constante deste arquivo. */
-  const daConstante = (nome) => {
+  const guardadas = new Map(), daConstante = (nome) => { if (!guardadas.has(nome)) guardadas.set(nome, leConstante(nome)); return guardadas.get(nome); };
+  const leConstante = (nome) => {
     const m = new RegExp(`(?<![\\w$.])(?:const|let|var)\\s+${nome.replace(/\$/g, '\\$')}(?![\\w$])[^=;]*=\\s*\\[`).exec(s), a = m ? m.index + m[0].length - 1 : -1, f = a < 0 ? -1 : fecha(s, a);
     return f < 0 ? undefined : [a + 1, f];
   };
@@ -116,24 +136,41 @@ function rotasEscritas(S, arq, app) {
     if (s[v[0]] === '[') return fecha(s, v[0]) === v[1] - 1 ? [v[0] + 1, v[1] - 1] : undefined;
     return NOME.test(s.slice(v[0], v[1])) ? daConstante(s.slice(v[0], v[1])) : undefined;
   };
-  const anda = (ini, fim, base, prof) => {
-    if (prof > 12) return;
-    // uma chamada, ou uma lista espalhada (...outras). O ...prefix() é chamada: os três pontos não são o ponto de um objeto
+  /** As chamadas escritas direto numa lista, na ordem. A lista espalhada (...outras) entra no lugar dela. */
+  function* chamadas(ini, fim, prof) {
+    // o ...prefix() é chamada: os três pontos não são o ponto de um objeto
     const re = /(?:(?<=\.\.\.)|(?<![\w$.]))(index|route|layout|prefix)\s*\(|\.\.\.\s*([A-Za-z_$][\w$]*)(?![\w$]*\s*[.(])/g; re.lastIndex = ini;
     for (let m; (m = re.exec(s)) && m.index < fim;) {
-      if (m[2]) { const d = daConstante(m[2]); if (d) anda(d[0], d[1], base, prof + 1); continue; }
+      if (m[2]) { const d = prof > 12 ? undefined : daConstante(m[2]); if (d) yield* chamadas(d[0], d[1], prof + 1); continue; }
       const abre = m.index + m[0].length - 1, f = fecha(s, abre);
       if (f < 0 || f > fim) continue;
       re.lastIndex = f + 1;
-      const args = partes(s, abre + 1, f), filhas = (de) => args.slice(de).map(lista).find(Boolean);
-      if (m[1] === 'index') { const a = modulo(args[0]); if (a) telaDoModulo(S, limpa(base), a); continue; }
-      if (m[1] === 'layout') { const d = filhas(1); if (d) anda(d[0], d[1], base, prof + 1); continue; }
+      const args = partes(s, abre + 1, f);
+      yield { tipo: m[1], args, filhas: (de) => args.slice(de).map(lista).find(Boolean) };
+    }
+  }
+  /** Entre as filhas, há uma que fica com o endereço da mãe? É a index(), também a de dentro de um layout(). */
+  const temInicio = ([a, b], prof) => {
+    if (prof > 12) return false;
+    for (const { tipo, args, filhas } of chamadas(a, b, prof)) { if (tipo === 'index' && modulo(args[0])) return true; const d = tipo === 'layout' ? filhas(1) : undefined; if (d && temInicio(d, prof + 1)) return true; }
+    return false;
+  };
+  const anda = (ini, fim, base, prof) => {
+    if (prof > 12) return;
+    for (const { tipo, args, filhas } of chamadas(ini, fim, prof)) {
+      if (tipo === 'index') { const a = modulo(args[0]); if (a) telaDoModulo(S, limpa(base), a); continue; }
+      if (tipo === 'layout') { const d = filhas(1); if (d) anda(d[0], d[1], base, prof + 1); continue; }
       const caminho = args[0] && texto(args[0]);
       if (caminho === undefined) continue; // endereço montado por código: não dá para saber
       const rota = `${base}/${caminho}`;
-      if (m[1] === 'prefix') { const d = filhas(1); if (d) anda(d[0], d[1], rota, prof + 1); continue; }
+      if (tipo === 'prefix') { const d = filhas(1); if (d) anda(d[0], d[1], rota, prof + 1); continue; }
       const a = modulo(args[1]), d = filhas(2);
-      if (d && /\S/.test(s.slice(d[0], d[1]))) { if (a) moldura(S, limpa(rota), a, entrega(S, a, 'default')); anda(d[0], d[1], rota, prof + 1); continue; }
+      if (d && /\S/.test(s.slice(d[0], d[1]))) {
+        // a mãe com tela própria também é tela, quando nenhuma filha fica com o endereço dela. A que só deixa passar, não
+        const dela = a && entrega(S, a, 'default');
+        if (a) { if (dela && !soPassa(dela) && !temInicio(d, prof + 1)) telaDoModulo(S, limpa(rota), a); else moldura(S, limpa(rota), a, dela); }
+        anda(d[0], d[1], rota, prof + 1); continue;
+      }
       if (/^\/?\*$/.test(caminho)) continue; // a página de "não achei"
       if (a) telaDoModulo(S, limpa(rota), a);
     }
@@ -218,11 +255,29 @@ function espalha(arq, el) {
  * (ele segue o empacotador: import.meta.env.BASE_URL) ou só { arquivo } (uma conta: só se sabe com o projeto rodando).
  * Aqui nada é resolvido nem seguido: quem junta tudo é comeco.cjs.
  */
+/** Arquivo que só serve aos testes ou à vitrine de peças: o nome diz, ou ele importa a ferramenta de teste. */
+const DE_TESTE = /(?:^|\/)(?:__test__|testes|testing|test[-_]?(?:utils?|helpers?|setup))(?:\/|\.[cm]?[jt]sx?$)|(?:^|\/)setup[-_]?tests?\.[cm]?[jt]sx?$/i;
+/** Mais roteadores que isto num arquivo só não é um app: é texto torto, e o começo fica em dúvida. */
+const MAX_ROTEADORES = 40;
+const USA_TESTE = /\bfrom\s*['"](?:@testing-library\/|@storybook\/|@vitest\/|@jest\/|@playwright\/|(?:vitest|jest|enzyme|cypress)['"/])/;
+/** O arquivo por onde o app começa: o nome diz, ou é ele que monta o app na página. */
+const COMECA = /(?:^|\/)(?:main|index|client|bootstrap|entry[-.]?\w*)\.[cm]?[jt]sx?$/i, MONTA = /\b(?:createRoot|hydrateRoot|createApp)\s*\(|\bReactDOM\s*\.\s*render\s*\(/;
+/** Os arquivos que algum outro importa. */
+function usados(S) {
+  const r = new Set();
+  for (const arq of S.comTexto(/\b(?:import|require)\b/)) for (const m of arq.esq.matchAll(/\b(?:from|import|require)\s*\(?\s*(['"`])/g)) {
+    const a = m.index + m[0].length, f = arq.esq.indexOf(m[1], a), c = f > a && f - a < 300 ? S.resolve(arq.caminho, arq.cod.slice(a, f)) : undefined;
+    if (c && c !== arq.caminho) r.add(c);
+  }
+  return r;
+}
 function roteadoresDe(S) {
   const achados = [];
   for (const arq of S.comTexto(/<[\w$.]*Router\b|\bcreate(?:Browser)?Router\s*\(|\bcreateWebHistory\s*\(/)) {
-    if (arq.lang !== 'js') continue;
+    // o roteador montado em volta de uma peça para testar não diz onde o app é servido
+    if (arq.lang !== 'js' || DE_TESTE.test(arq.caminho) || USA_TESTE.test(arq.cod)) continue;
     const s = arq.esq, poe = (x) => achados.push({ arquivo: arq.caminho, ...x });
+    let quantos = 0; const demais = () => ++quantos > MAX_ROTEADORES && !!poe({});
     const doValor = ([a, b]) => { const t = C.textoFixo(s, arq.cod, a, b); poe(t !== undefined ? { v: t } : C.segue(arq.src, a, b) ? { segue: true } : {}); };
     const daChave = (k, nome) => { const x = k.valor(nome); if (x.ausente) poe({ v: '' }); else if (x.v) doValor(x.v); else poe({}); };
     /** As chaves de um argumento que é um objeto escrito ali mesmo. */
@@ -230,6 +285,7 @@ function roteadoresDe(S) {
     for (const el of arq.els ?? []) {
       const tipo = tipoDeRoteador(arq, el);
       if (!tipo) continue;
+      if (demais()) break;
       const a = atributos(arq, el), b = a.get('basename') ?? a.get('basepath') ?? (tipo === 'wouter' ? a.get('base') : undefined);
       if (tipo === 'wouter' && a.has('hook')) continue; // o wouter com outro jeito de ler o endereço (o de #, o de memória)
       if (!b) { if (tipo !== 'outro') poe(espalha(arq, el) ? {} : { v: '' }); continue; }
@@ -237,6 +293,7 @@ function roteadoresDe(S) {
     }
     for (const m of s.matchAll(/(?<![\w$.])(createBrowserRouter|createRouter|createWebHistory)\s*\(/g)) {
       if (/\bfunction\s*\*?\s*$/.test(s.slice(Math.max(0, m.index - 16), m.index))) continue; // a função do próprio projeto com esse nome
+      if (demais()) break;
       const a = m.index + m[0].length - 1, f = fecha(s, a);
       if (f < 0) { poe({}); continue; }
       const args = partes(s, a + 1, f);
@@ -247,13 +304,26 @@ function roteadoresDe(S) {
       if (k?.tem('routeTree')) daChave(k, 'basepath');
     }
   }
+  // os roteadores não combinam: a cópia velha do app (App.old.tsx), que nenhum arquivo usa, não tem voz
+  if (new Set(achados.map((x) => `${x.segue ?? ''} ${x.v}`)).size > 1) {
+    const u = usados(S), l = achados.filter((x) => COMECA.test(x.arquivo) || u.has(x.arquivo) || MONTA.test(S.abre(x.arquivo).esq));
+    if (l.length) return l;
+  }
   return achados;
 }
 /** O que fica em volta de várias telas (layout): só aparece se fizer alguma coisa. */
-/** O que não mostra nada de seu: o lugar das filhas, um desvio, um provedor. */
-const PASSA = /^(?:Outlet|Navigate|Redirect|RouterView|router-view|Suspense|suspense|Fragment|React\.Fragment|StrictMode|React\.StrictMode|Transition|transition|KeepAlive|keep-alive|template|slot|component)?$|(?:Provider|Boundary)$/;
+/** O que não mostra nada de seu: o lugar das filhas, um desvio, um provedor, o lugar dos avisos, a ferramenta de quem desenvolve. */
+const PASSA = /^(?:Outlet|Navigate|Redirect|RouterView|router-view|Suspense|suspense|Fragment|React\.Fragment|StrictMode|React\.StrictMode|Transition|transition|KeepAlive|keep-alive|template|slot|component|ScrollRestoration|Toaster|ToastContainer|SignedIn|SignedOut|RedirectToSignIn)?$|(?:Provider|Boundary|Devtools)$/;
 /** O lugar onde as filhas aparecem. */
 const LUGAR = /^(?:Outlet|RouterView|router-view)$/;
+/** O que um guarda mostra quando não deixa passar: a espera, a tela de entrar, o aviso de que a pessoa não pode. */
+const ESPERA = /\b(?:load(?:ing|er)|carregando|carregador|aguard|espere\b|verificando|checking|redirec|spin|skeleton|esquelet|splash|(?:circular|linear) ?progress|progress ?(?:bar|circle|indicator)|log ?in\b|sign ?in\b|entrar\b|sem ?acesso|acesso ?negado|no ?access|access ?denied|(?:sem|no) ?permiss|n[aã]o ?(?:autorizad|permitid)|unauthori|not ?(?:allowed|authori)|forbidden|proibid|40[13]\b)/i;
+/** LoadingSpinner, MUISpinner: as palavras de um nome, separadas. */
+const palavras = (t) => t.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2');
+/** Marcas que só arrumam o lugar das outras ou montam um aviso, e as que mostram conteúdo de tela. */
+const ARRUMA = /^(?:Box|Flex|Center|[HV]?Stack|Container|Grid|Typography|Text|Title|Heading|Paper|View|Group|Result|Button|Link|NavLink|(?:Alert|Card)\w*)$/, CONTEUDO = /^(?:table|ul|ol|dl|form|input|select|textarea|nav|aside)$/;
+/** O nome children usado como resposta: devolvido, ou escolhido num "se" (ok ? children : …). Tirado das propriedades não conta. */
+const DEVOLVE_FILHAS = /(?:\breturn\b|\?|=>|&&|:)\s*(?:\(\s*)?(?:props\s*\.\s*)?children\b(?!\s*[,}=.])/g;
 /**
  * Todas as marcas do <template> de uma página Vue só deixam passar? Lido uma vez por arquivo, de ponta a ponta e sem
  * voltar atrás: um arquivo enorme, com mil <template> ou comentários sem fechar, não prende a leitura.
@@ -290,18 +360,27 @@ function soPassaLido(d) {
   if (!els.length) return d.tipo !== 'arquivo' && /\buseOutlet\s*\(|\bchildren\b/.test(texto);
   const contam = semEsperas(els);
   if (contam.every((x) => PASSA.test(x.nome))) return true;
-  // Com marcas dele: ainda é guarda quando o lugar das filhas aparece sozinho numa das respostas (return <Outlet />), e
-  // o resto é o que ele mostra enquanto espera ou quando desvia. Com alguma coisa em volta ou ao lado do lugar das
-  // filhas (um menu, um título), é tela.
-  const raizDe = (p) => els.find((x) => x.ini <= p && x.fim > p);
-  const lugares = [
-    ...els.filter((x) => LUGAR.test(x.nome)).map((x) => raizDe(x.ini)),
-    ...[...texto.matchAll(/\breturn\s+(?:props\s*\.\s*)?children\b/g)].map(() => undefined), // devolve as filhas sem nada em volta
-    // {children} só é o lugar das filhas dentro de uma marca: fora dela é o nome sendo tirado das propriedades
-    ...[...texto.matchAll(/\{\s*(?:props\s*\.\s*)?children\s*\}/g)].map((m) => raizDe(d.ini + m.index)).filter(Boolean),
-  ];
-  if (!lugares.length || lugares.length > 12) return false;
-  return lugares.every((raiz) => !raiz || contam.every((x) => x.ini < raiz.ini || x.fim > raiz.fim || PASSA.test(x.nome)));
+  // Com marcas dele: ainda é guarda quando devolve as filhas e cada marca é só a espera, a tela de entrar ou o aviso de
+  // que a pessoa não pode. Com qualquer outra coisa (um menu em volta, a lista que cede o lugar à filha), é tela.
+  const filhas = els.filter((x) => LUGAR.test(x.nome)).map((x) => x.ini);
+  for (const m of texto.matchAll(DEVOLVE_FILHAS)) filhas.push(d.ini + m.index + m[0].length - 1);
+  // {children} só é o lugar das filhas dentro de uma marca: fora dela é o nome sendo tirado das propriedades
+  for (const m of [...texto.matchAll(/\{\s*(?:props\s*\.\s*)?children\s*\}/g)].slice(0, 40)) { const p = d.ini + m.index; if (els.some((x) => x.ini <= p && x.fim > p)) filhas.push(p); }
+  let ate = -1, quantas = 0;
+  for (const x of filhas.length ? contam : []) {
+    if (x.ini < ate || PASSA.test(x.nome)) continue;
+    if (++quantas > 12 || !soEspera(d, els, x, filhas)) return false;
+    ate = x.fim;
+  }
+  return filhas.length > 0;
+}
+/** Uma marca do guarda, com tudo o que há dentro dela: é só a espera, a tela de entrar ou o aviso de que a pessoa não pode? */
+function soEspera(d, els, x, filhas) {
+  if (filhas.some((p) => p >= x.ini && p < x.fim)) return false; // as filhas aparecem dentro dela: é uma moldura
+  const dentro = els.filter((y) => y.ini >= x.ini && y.fim <= x.fim);
+  if (dentro.length > 12 || dentro.some(({ nome }) => (/^[a-z]/.test(nome) ? CONTEUDO.test(nome) : !PASSA.test(nome) && !ARRUMA.test(nome) && !ESPERA.test(palavras(nome))))) return false;
+  // o nome da marca, o texto dela ou o que ela diz de si (className="spinner", status="403")
+  return ESPERA.test(palavras(d.arq.cod.slice(x.ini, Math.min(x.fim, x.ini + 3000))));
 }
 /** O que está escrito na própria rota, sem um componente do projeto por trás (element: <Outlet />, component: RouterView), só deixa passar? */
 function passaDireto(S, arq, modulo, [a, b]) {
@@ -313,8 +392,50 @@ function passaDireto(S, arq, modulo, [a, b]) {
 function moldura(S, rota, arq, d) {
   if (d) novaEntrada(S, 'moldura', `moldura:${rota}`, { nome: rota === '/' ? 'Em volta de todas as telas' : `Em volta de ${rota}`, rota, arquivo: d.arq.caminho, linha: linhaDe(d.arq, d.em ?? d.ini), ds: [marca(d, { tela: true })] });
 }
+/** As constantes de um arquivo: o nome, e onde o valor começa. Lidas uma vez. */
+const constantes = (arq) => (arq.consts ??= new Map([...arq.esq.matchAll(/(?<![\w$.])(?:const|let|var)\s+([\w$]+)\s*(?::[^=;\n]{0,200})?=(?![=>])\s*/g)].map((m) => [m[1], m.index + m[0].length])));
+/** Onde o valor de um nome está escrito: neste arquivo, ou no arquivo de onde ele veio. */
+function ondeVale(S, arq, nome, voltas = 0) {
+  const em = constantes(arq).get(nome);
+  if (em !== undefined) return { arq, em };
+  const imp = arq.nomes?.get(nome), c = imp?.de && voltas < 4 ? S.resolve(arq.caminho, imp.de) : undefined, de = c && S.abre(c);
+  return de?.esq ? ondeVale(S, de, imp.nome && !/^(?:default|\*)$/.test(imp.nome) ? imp.nome : nome, voltas + 1) : undefined;
+}
+const naChave = (arq, ini) => `${arq.caminho}\n${ini}`;
+/**
+ * TanStack Router por código: a mãe de cada rota é a que `getParentRoute: () => nome` diz, e não a que está em volta
+ * dela no arquivo. O endereço é o da mãe mais o pedaço da rota; a mãe sem caminho (só uma moldura) passa o dela adiante.
+ * `rota`: null quando a mãe não foi achada (o trama não inventa o endereço). `temFilhas`, `tomada`: a rota é mãe de
+ * outra, e uma das filhas fica com o endereço dela.
+ */
+function rotasPorCodigo(S) {
+  const l = new Map(), raiz = { rota: '/' };
+  for (const arq of S.comTexto(/\bgetParentRoute\s*:/)) for (const m of arq.esq.matchAll(/(?<![\w$.])getParentRoute\s*:\s*\(\s*\)\s*=>\s*\(?\s*([\w$]+)/g)) {
+    const ini = abreObjeto(arq.esq, m.index), f = ini < 0 ? -1 : fecha(arq.esq, ini);
+    if (f < 0 || l.has(naChave(arq, ini))) continue;
+    const p = chaves(arq, ini + 1, f).get('path');
+    l.set(naChave(arq, ini), { arq, nome: m[1], temCaminho: !!p, pedaco: !p ? '' : p.v ? textoEm(S, arq, p.v) : undefined });
+  }
+  const maeDe = (r) => {
+    const o = ondeVale(S, r.arq, r.nome), t = o && o.arq.esq.slice(o.em, o.em + 200);
+    if (!t) return undefined;
+    if (/^(?:createRootRoute|rootRoute|new\s+RootRoute)/.test(t)) return raiz;
+    const m = /^(?:createRoute|new\s+Route)\s*(?:<[^()]{0,120}>\s*)?\(\s*(?=\{)/.exec(t);
+    return m ? l.get(naChave(o.arq, o.em + m[0].length)) : undefined;
+  };
+  for (const r of l.values()) {
+    const fila = []; let x = r;
+    while (x && x.rota === undefined && !x.vista) { x.vista = true; fila.push(x); x.mae = maeDe(x); x = x.mae; }
+    // parou na raiz, numa já resolvida, numa mãe que não existe, ou deu a volta
+    let base = x?.rota ?? null;
+    for (const y of fila.reverse()) { base = base === null || y.pedaco === undefined || base.length > MAX_ROTA ? null : limpa(`${base}/${y.pedaco}`); y.rota = base; if (y.mae) y.mae.temFilhas = true; }
+  }
+  for (const r of l.values()) if (r.rota !== null && r.temCaminho) for (let x = r.mae, n = 0; x && x.rota === r.rota && n < 40; x = x.temCaminho ? undefined : x.mae, n++) x.tomada = true;
+  return l;
+}
 /** React Router, Vue Router, TanStack e React Navigation: rotas escritas no código. */
 function telasDeRotas(S) {
+  const porCodigo = rotasPorCodigo(S);
   for (const arq of S.comTexto(/<Route\b|\bpath\s*:|\bcreate(?:File|Lazy|Root)?\w*Route\w*\b|\.Screen\b/)) {
     const deps = S.dono(arq.caminho)?.deps ?? {};
     if (!Object.keys(deps).some((k) => /^(?:react-router|vue-router|wouter|@tanstack\/react-router|@react-navigation|@reach\/router|preact-router|react-native)/.test(k))) continue;
@@ -322,7 +443,7 @@ function telasDeRotas(S) {
     for (const el of arq.els) {
       const nav = /\.Screen$/.test(el.nome);
       if (el.nome !== 'Route' && !nav && !/^(?:PrivateRoute|ProtectedRoute|PublicRoute|AuthRoute|RotaPrivada)$/.test(el.nome)) continue;
-      const a = atributos(arq, el), alvo = a.get('element') ?? a.get('component') ?? a.get('Component') ?? a.get('children') ?? a.get('render'), p = a.get(nav ? 'name' : 'path');
+      const a = atributos(arq, el), alvo = a.get('element') ?? a.get('component') ?? a.get('Component') ?? a.get('children') ?? a.get('render') ?? a.get('lazy'), p = a.get(nav ? 'name' : 'path');
       nos.push({ ini: el.ini, fim: el.fim, dentro: [el.abre, el.fecha], path: p?.texto ?? (p?.v ? textoEm(S, arq, p.v) : undefined), index: a.has('index'), alvo: alvo?.v, filho: !alvo && el.fecha > el.abre ? [el.abre, el.fecha] : undefined, nav });
       vistos.add(el.ini);
     }
@@ -334,7 +455,7 @@ function telasDeRotas(S) {
       // a rota sem tela que só manda para outro endereço (redirect, ou um loader que desvia) não vira cartão, mas é dona do endereço dela
       const so = !alvo && !k.has('children') && (k.has('redirect') || (k.has('loader') && /\bredirect\w*\s*\(/.test(s.slice(ini, f))));
       if (!alvo && !k.has('children') && !so) continue;
-      nos.push({ ini, fim: f + 1, dentro: k.get('children')?.v ?? [f, f], path: k.get('path')?.v ? textoEm(S, arq, k.get('path').v) : undefined, index: k.has('index'), alvo: alvo?.v ?? (alvo ? [alvo.ini, alvo.fim] : undefined), pai: /\bgetParentRoute\s*:/.test(s.slice(ini, f)), desvia: k.has('redirect'), so });
+      nos.push({ ini, fim: f + 1, dentro: k.get('children')?.v ?? [f, f], path: k.get('path')?.v ? textoEm(S, arq, k.get('path').v) : undefined, index: k.has('index'), alvo: alvo?.v ?? (alvo ? [alvo.ini, alvo.fim] : undefined), cod: porCodigo.get(naChave(arq, ini)), desvia: k.has('redirect'), so });
     }
     if (!nos.some((n) => !n.so)) continue;
     (arq.rotasEm ??= []).push(...nos.filter((n) => !n.so).map((n) => [n.ini, n.fim]));
@@ -347,8 +468,9 @@ function telasDeRotas(S) {
       while (abertos.length && abertos[abertos.length - 1].fim <= n.ini) abertos.pop();
       let mae; for (let i = abertos.length - 1; i >= 0 && !mae; i--) { const x = abertos[i]; if (n.ini >= x.dentro[0] && n.fim <= x.dentro[1]) mae = x; }
       const p = n.path ?? '', base = mae ? mae.rota : '';
-      n.rota = p.startsWith('/') ? p : base.length > MAX_ROTA ? base : `${base}/${p}`;
+      n.rota = n.cod?.rota ?? (p.startsWith('/') ? p : base.length > MAX_ROTA ? base : `${base}/${p}`);
       if (mae) mae.temFilhos = true;
+      if (n.cod?.temFilhas) n.temFilhos = true;
       abertos.push(n);
       if ((n.index || n.path !== undefined) && n.rota.length <= MAX_ROTA) { const r = limpa(n.rota); if (!porRota.has(r)) porRota.set(r, []); porRota.get(r).push(n); }
     }
@@ -356,7 +478,8 @@ function telasDeRotas(S) {
     const tomado = (n, r) => { for (const x of porRota.get(r) ?? []) { if (x.ini >= n.dentro[1]) break; if (x !== n && x.ini >= n.dentro[0] && x.fim <= n.dentro[1]) return true; } return false; };
     for (const n of nos) {
       if (n.so || n.rota.length > MAX_ROTA) continue;
-      const temFilhos = !!n.temFilhos;
+      // tela de app de celular (React Navigation), ou rota de mãe desconhecida: o nome dela não é um endereço que abre
+      const temFilhos = !!n.temFilhos, solta = n.nav || n.cod?.rota === null ? { suposta: true } : {};
       let rota = n.rota;
       if (rota === '/*' || rota === '*' || /\/\*$/.test(rota)) { if (!temFilhos && !n.path?.replace(/\/?\*$/, '')) continue; rota = rota.replace(/\/?\*$/, ''); }
       const v = n.alvo ?? n.filho;
@@ -369,12 +492,11 @@ function telasDeRotas(S) {
         // no Vue Router), abrir /clientes mostra a própria mãe, com o lugar das filhas vazio. O que está escrito nela é
         // dela, e não um menu. Fica de fora a que só deixa passar (um guarda, um provedor) e a que só desvia.
         // O que está escrito na própria rota conta igual: element: <Outlet /> e component: RouterView só deixam passar.
-        const propria = n.alvo && !n.desvia && !!n.path?.replace(/\/?\*$/, '') && !(d ? soPassa(d) : passaDireto(S, arq, modulo, n.alvo)) && !tomado(n, limpa(rota));
-        if (!propria || !tela(S, limpa(rota), arq, d, d ? undefined : { linha: linhaDe(arq, n.ini) })) moldura(S, limpa(rota), arq, d);
+        const propria = n.alvo && !n.desvia && !!n.path?.replace(/\/?\*$/, '') && !(d ? soPassa(d) : passaDireto(S, arq, modulo, n.alvo)) && !n.cod?.tomada && !tomado(n, limpa(rota));
+        if (!propria || !tela(S, limpa(rota), arq, d, { ...(d ? {} : { linha: linhaDe(arq, n.ini) }), ...solta })) moldura(S, limpa(rota), arq, d);
         continue;
       }
-      // tela de app de celular (React Navigation): o nome dela não é endereço de site
-      tela(S, limpa(rota), arq, d, { ...(d ? {} : { linha: linhaDe(arq, n.ini) }), ...(n.nav ? { suposta: true } : {}) });
+      tela(S, limpa(rota), arq, d, { ...(d ? {} : { linha: linhaDe(arq, n.ini) }), ...solta });
     }
   }
   const achadas = [];
@@ -384,6 +506,7 @@ function telasDeRotas(S) {
     const k = chaves(arq, o + 1, fecha(arq.esq, o)), modulo = decl(arq, '', 0, arq.esq.length, { tipo: 'arquivo' }), c = k.get('component'), d = c?.v && alvoDaRota(S, arq, modulo, c.v);
     const id = arq.cod.slice(a, f), p = id.split('/').filter(Boolean);
     if (p.length && p[p.length - 1][0] === '_') continue; // moldura sem endereço (_auth): não é tela
+    if (c?.v && (d ? soPassa(d) : passaDireto(S, arq, modulo, c.v))) continue; // só deixa passar as filhas (um guarda): também não
     // o grupo entre parênteses e a moldura saem do endereço; "posts_" é "posts" fora da moldura dele
     achadas.push({ inicio: id.endsWith('/'), rota: limpa(p.filter((x) => x[0] !== '_' && !/^\(.*\)$/.test(x)).map((x) => x.replace(/_$/, '')).join('/')), arq, d, k });
   }

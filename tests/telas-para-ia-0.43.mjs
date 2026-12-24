@@ -153,6 +153,10 @@ const ix = le(LOJA), m = T.telasDe(ix), de = (rota) => m.telas.find((t) => t.rot
   igual(da({ fotos: { [ped.id]: { foto: 'x', url: 'http://localhost:3000/docs/pedidos/12', foi: '/docs/pedidos/12/itens' } } }).abre_em, '/pedidos/12/itens', 'o retrato tirado no endereço que o próprio código escreve continua contando para onde a tela mandou, e sem o começo do projeto, como o endereço das telas');
   igual(da({ fotos: { [ped.id]: { foto: 'x', url: 'http://localhost:3000/pedidos/12', foi: '/pedidos/12/itens' } } }).abre_em, undefined, 'a foto tirada fora do começo não é a do endereço do código');
   igual(da({ digitados: { [ped.id]: { id: '77' } }, fotos: { [ped.id]: { foto: 'x', url: 'http://localhost:3000/docs/pedidos/77', foi: '/docs/pedidos/77/itens' } } }).abre_em, undefined, 'e o retrato tirado com o valor da pessoa continua sem contar');
+  { // o projeto servido no próprio endereço de sair: nenhuma tela dele é aberta pela IA, e a lista já diz
+    const so = le({ ...LOJA, 'next.config.mjs': "export default { basePath: '/auth/logout' };" }), l = I.telasParaIA(T.telasDe(so), so);
+    igual([T.comecoDe(so.s), l.telas.length > 0 && l.telas.every((t) => t.encerra_sessao === true)], ['/auth/logout', true], 'projeto servido no endereço de sair: a lista da IA marca todas as telas como de sair');
+  }
   // a IA pode pedir a tela pelo endereço que vê no navegador, com o começo do projeto
   const com = T.comecoDe(ix.s), acha = (q, c = com) => { const a = I.acharTela(m, q, c); return 'tela' in a ? a.tela.rota : 'candidatas' in a ? 'várias' : 'nada'; };
   igual([acha('/docs/clientes'), acha('http://localhost:3000/docs/clientes/'), acha('/docs/pedidos/[id]'), acha('/docs'), acha('/docs/')], ['/clientes', '/clientes', '/pedidos/[id]', '/', '/'], 'a tela pedida pelo endereço inteiro, com o começo do projeto, é achada');

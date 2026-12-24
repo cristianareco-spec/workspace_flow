@@ -22,11 +22,12 @@ const COMUNS = ['static', 'site', 'web', 'html', 'src', 'app', 'docs'];
  * Com um index.html na raiz do projeto, é a própria raiz. Sem ele, é a pasta pública (public, www…) que tem um
  * index.html, ou a pasta comum (docs, src, static…) em que todas as páginas estão: o endereço das páginas dela não
  * leva o nome da pasta. Na dúvida (duas pastas públicas, páginas espalhadas), a raiz é a do projeto e nada fica de fora.
+ * `modelos`: as entradas montadas na hora (o index.html do Vue CLI). Elas não são telas, mas dizem qual é a pasta pública.
  */
-function raizDoSite(arqs) {
+function raizDoSite(arqs, modelos) {
   if (arqs.some((c) => /^index\.html?$/i.test(c))) return '';
-  const comInicio = [...new Set(arqs.filter((c) => /^[^/]+\/index\.html?$/i.test(c)).map((c) => c.split('/')[0]))];
-  const publicas = comInicio.filter((d) => PUBLICAS.includes(d.toLowerCase()));
+  const pastas = (l) => [...new Set(l.filter((c) => /^[^/]+\/index\.html?$/i.test(c)).map((c) => c.split('/')[0]))], publica = (d) => PUBLICAS.includes(d.toLowerCase());
+  const comInicio = pastas(arqs), publicas = comInicio.some(publica) ? comInicio.filter(publica) : pastas(modelos).filter(publica);
   if (publicas.length) return publicas.length === 1 ? publicas[0] : '';
   return comInicio.find((d) => COMUNS.includes(d.toLowerCase()) && arqs.every((c) => c.startsWith(`${d}/`))) ?? '';
 }
@@ -35,21 +36,45 @@ const MODELO = /\{%[\s\-+]|\{\{\s*[#>/]|<\?(?:php|=)|<%[=\s\-@#]|<#(?:include|if
 const INTEIRA = /<!doctype\s+html|<html[\s>]|<body[\s>]/i;
 const ENTIDADE = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', middot: '·', laquo: '«', raquo: '»', copy: '©', reg: '®' };
 
+/**
+ * Cada marca com um destes nomes, do "<" ao primeiro ">". Numa passada só: se uma não fecha, nenhuma depois dela fecha.
+ * (Um regex que procura o fim de cada uma relê a página inteira a cada marca torta e prende a leitura.)
+ */
+function* marcas(s, nomes) {
+  const abre = new RegExp(`<(?:${nomes})\\b`, 'gi');
+  for (let m; (m = abre.exec(s));) { const f = s.indexOf('>', abre.lastIndex); if (f < 0) return; yield { ini: m.index, fim: f + 1, txt: s.slice(m.index, f + 1) }; abre.lastIndex = f + 1; }
+}
+/** Onde está o fecho de uma marca, a partir de uma posição: [começo, fim]. */
+function fechoDe(s, nome, de) { const re = new RegExp(`</${nome}\\s*>`, 'gi'); re.lastIndex = de; const m = re.exec(s); return m ? [m.index, m.index + m[0].length] : undefined; }
+/** O miolo da primeira marca com este nome. */
+function miolo(s, nome) { const m = marcas(s, nome).next().value, f = m && fechoDe(s, nome, m.fim); return f ? s.slice(m.fim, f[0]) : undefined; }
+/** Sem os <script> e <style> inteiros. O que nunca fecha fica como está. */
+function semCodigo(s) {
+  const abre = /<(script|style)\b/gi, nunca = new Set(); let out = '', i = 0;
+  for (let m; (m = abre.exec(s));) {
+    const n = m[1].toLowerCase(), f = nunca.has(n) ? undefined : fechoDe(s, n, abre.lastIndex);
+    if (!f) { nunca.add(n); continue; }
+    out += `${s.slice(i, m.index)} `; i = abre.lastIndex = f[1];
+  }
+  return out + s.slice(i);
+}
+/** Sem as marcas. Depois do último ">" não há mais marca inteira: o resto fica como está. */
+const semMarcas = (s) => { const u = s.lastIndexOf('>') + 1; return s.slice(0, u).replace(/<[^>]*>/g, ' ') + s.slice(u); };
+
 /** O que se lê de um trecho de HTML: sem etiquetas, com as letras de verdade, num espaço só. */
-const escrito = (s) => s.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ' ').replace(/<[^>]*>/g, ' ')
+const escrito = (s) => semMarcas(semCodigo(s))
   .replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]{2,8}));/gi, (t, d, x, n) => { if (n) return ENTIDADE[n.toLowerCase()] ?? t; const c = d ? Number(d) : parseInt(x, 16); return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : ' '; })
   .replace(/\s+/g, ' ').trim();
 const curto = (t, max) => (t.length > max ? `${t.slice(0, max - 1).trim()}…` : t);
 /** O comentário some, e cada letra continua no lugar: a linha de um link não muda. */
-const semComentario = (s) => s.replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ' '));
+const semComentario = (s) => { const u = s.lastIndexOf('-->') + 3; return u < 3 ? s : s.slice(0, u).replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ' ')) + s.slice(u); };
 const bonito = (s) => s.replace(/[-_]+/g, ' ').trim().replace(/^./, (c) => c.toUpperCase());
 
 /** "sobre.html" → /sobre.html; "contato/index.html" → /contato/; "index.html" → /. */
 const rotaDe = (c) => `/${c.replace(/(^|\/)index\.html?$/i, '$1')}`;
 const nomeDoArquivo = (rota) => { const p = rota.split('/').filter(Boolean), u = p[p.length - 1]; return u ? bonito(u.replace(PAGINA, '')) : 'Início'; };
 function nomeDa(src, rota) {
-  const t = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(src), h = /<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/i.exec(src) ?? /<h2\b[^>]*>([\s\S]*?)<\/h2\s*>/i.exec(src);
-  return curto(escrito(t?.[1] ?? '') || escrito(h?.[1] ?? '') || nomeDoArquivo(rota), 80);
+  return curto(escrito(miolo(src, 'title') ?? '') || escrito(miolo(src, 'h1') ?? miolo(src, 'h2') ?? '') || nomeDoArquivo(rota), 80);
 }
 /** "Serviços | Oficina" e "Preços | Oficina": a marca que se repete sai, e fica o que é de cada página. */
 function semMarca(nomes) {
@@ -81,25 +106,33 @@ function destino(daRota, href, base) {
 
 const ATR = (nome) => new RegExp(`(?<![\\w-])${nome}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i');
 const valor = (m) => m?.[1] ?? m?.[2] ?? m?.[3];
-/** Os lugares da página que levam a outro endereço: link, formulário e botão que troca o endereço. */
+/** O nome do botão que envia o formulário: o <button> que envia, ou o <input type="submit">. */
+function botaoDe(dentro) {
+  for (const b of marcas(dentro, 'button')) { if (/\btype\s*=\s*["']?(?:button|reset)/i.test(b.txt)) continue; const f = fechoDe(dentro, 'button', b.fim); if (f) return escrito(dentro.slice(b.fim, f[0])); break; }
+  for (const i of marcas(dentro, 'input')) if (/\btype\s*=\s*["']?submit/i.test(i.txt)) return valor(ATR('value').exec(i.txt)) ?? '';
+  return '';
+}
+/**
+ * Os lugares da página que levam a outro endereço: link, formulário e botão que troca o endereço. Os três vêm na ordem
+ * da página, e só os MAX_LINKS primeiros contam: cada procura para quando tem os dela.
+ */
 function saidas(s) {
-  const l = [];
-  for (const m of s.matchAll(/<(?:a|area)\b[^>]*>/gi)) { const h = valor(ATR('href').exec(m[0])); if (h !== undefined) l.push({ em: m.index, href: h }); }
-  for (const m of s.matchAll(/<form\b[^>]*>/gi)) {
-    const h = valor(ATR('action').exec(m[0])); if (h === undefined) continue;
-    const fim = s.indexOf('</form', m.index), dentro = s.slice(m.index, fim < 0 ? m.index + 6000 : fim);
-    const b = /<button\b(?![^>]*\btype\s*=\s*["']?(?:button|reset))[^>]*>([\s\S]*?)<\/button\s*>/i.exec(dentro), i = /<input\b(?=[^>]*\btype\s*=\s*["']?submit)[^>]*>/i.exec(dentro);
-    l.push({ em: m.index, href: h, gatilho: { t: 'enviar', x: curto(b ? escrito(b[1]) : i ? valor(ATR('value').exec(i[0])) ?? '' : '', 42) } });
+  const links = [], envios = [], trocas = [];
+  for (const m of marcas(s, 'a|area')) { const h = valor(ATR('href').exec(m.txt)); if (h !== undefined && links.push({ em: m.ini, href: h }) >= MAX_LINKS) break; }
+  for (const m of marcas(s, 'form')) {
+    const h = valor(ATR('action').exec(m.txt)); if (h === undefined) continue;
+    const fim = s.indexOf('</form', m.ini), dentro = s.slice(m.ini, fim < 0 ? m.ini + 6000 : fim);
+    if (envios.push({ em: m.ini, href: h, gatilho: { t: 'enviar', x: curto(botaoDe(dentro), 42) } }) >= MAX_LINKS) break;
   }
   // onclick="location.href='x.html'", location.assign('x.html'), window.open('x.html')
   for (const m of s.matchAll(/\b(?:location(?:\.href)?\s*=\s*|location\.(?:assign|replace)\s*\(\s*|window\.open\s*\(\s*)(?:&quot;|&#39;|["'`])([^"'`&<>\s]{1,300})/gi)) {
     // dentro de um atributo, quem dispara é o elemento: o texto dele é o nome do botão
-    const abre = s.lastIndexOf('<', m.index), fecha = s.indexOf('>', abre), tag = /^<([a-z][\w-]*)\b[^>]*\bon\w+\s*=/i.exec(s.slice(abre, m.index));
+    const abre = s.lastIndexOf('<', m.index), fecha = s.indexOf('>', abre), tag = fecha > m.index && /^<([a-z][\w-]*)\b[^>]*\bon\w+\s*=/i.exec(s.slice(abre, m.index));
     let gatilho;
-    if (tag && fecha > m.index) { const f = s.toLowerCase().indexOf(`</${tag[1].toLowerCase()}`, fecha); gatilho = { t: 'clicar', x: curto(f < 0 ? '' : escrito(s.slice(fecha + 1, f)), 42) }; }
-    l.push({ em: m.index, href: m[1], gatilho });
+    if (tag) { const re = new RegExp(`</${tag[1]}`, 'gi'); re.lastIndex = fecha; const f = re.exec(s); gatilho = { t: 'clicar', x: curto(f ? escrito(s.slice(fecha + 1, f.index)) : '', 42) }; }
+    if (trocas.push({ em: m.index, href: m[1], gatilho }) >= MAX_LINKS) break;
   }
-  return l.sort((a, b) => a.em - b.em).slice(0, MAX_LINKS);
+  return [...links, ...envios, ...trocas].sort((a, b) => a.em - b.em).slice(0, MAX_LINKS);
 }
 
 /**
@@ -113,11 +146,13 @@ function paginas(textos) {
   // Primeiro, as páginas que valem: inteiras, servidas como estão e escritas pelo projeto. A pasta do site é escolhida
   // entre elas: um manual gerado em docs/ ou um modelo em src/ não tiram o site do lugar.
   const vale = (c) => { const src = textos.get(c); return typeof src === 'string' && src.length <= MAX_PAGINA && INTEIRA.test(src.slice(0, 6000)) && !MODELO.test(src) && !gerada(src); };
-  const todas = [...textos.keys()].filter((c) => PAGINA.test(c) && !NAO_E_SITE.test(c) && !FORA.test(c) && vale(c)), raiz = raizDoSite(todas), vite = !raiz && doVite(textos);
+  const todas = [...textos.keys()].filter((c) => PAGINA.test(c) && !NAO_E_SITE.test(c) && !FORA.test(c) && vale(c)), vite = doVite(textos);
+  const daPublica = (c) => vite && c.startsWith('public/'), modelos = [...textos.keys()].filter((c) => /^[^/]+\/index\.html?$/i.test(c) && !daPublica(c) && MODELO.test(String(textos.get(c))));
+  const raiz = raizDoSite(todas.filter((c) => !daPublica(c)), modelos);
   /** O caminho da página como o site serve: sem a pasta de onde ele sai. */
-  const servida = (c) => (raiz ? c.slice(raiz.length + 1) : vite && c.startsWith('public/') ? c.slice(7) : c);
+  const servida = (c) => (daPublica(c) ? c.slice(7) : raiz ? c.slice(raiz.length + 1) : c);
   // com o site numa pasta (public/), o que está fora dela não é servido junto: não é página do site
-  const arqs = (raiz ? todas.filter((c) => c.startsWith(`${raiz}/`)) : todas)
+  const arqs = (raiz ? todas.filter((c) => daPublica(c) || c.startsWith(`${raiz}/`)) : todas)
     .sort((a, b) => a.split('/').length - b.split('/').length || Number(!/(^|\/)index\.html?$/i.test(a)) - Number(!/(^|\/)index\.html?$/i.test(b)) || (a < b ? -1 : 1));
   const l = [];
   for (const c of arqs) {
@@ -132,7 +167,7 @@ function paginas(textos) {
   for (const x of l) for (const k of [x.rota, `/${servida(x.c)}`, x.rota.replace(PAGINA, ''), x.rota.length > 1 ? x.rota.replace(/\/$/, '') : x.rota]) if (!acha.has(k)) acha.set(k, x.rota);
   const telas = l.map((x, i) => ({ id: id(x.rota), tipo: 'tela', nome: nomes[i], rota: x.rota, arquivo: x.c, linha: 1, ds: [] })), fios = [];
   for (const x of l) {
-    const s = semComentario(x.src), lin = linhas(x.src), base = valor(ATR('href').exec(/<base\b[^>]*>/i.exec(s)?.[0] ?? '')), daBase = base && /^\//.test(base) ? `${base.replace(/[^/]*$/, '')}` : undefined;
+    const s = semComentario(x.src), lin = linhas(x.src), base = valor(ATR('href').exec(marcas(s, 'base').next().value?.txt ?? '')), daBase = base && /^\//.test(base) ? base.slice(0, base.lastIndexOf('/') + 1) : undefined;
     for (const u of saidas(s)) {
       const alvo = acha.get(destino(x.rota, u.href, daBase) ?? '');
       if (!alvo || alvo === x.rota) continue;

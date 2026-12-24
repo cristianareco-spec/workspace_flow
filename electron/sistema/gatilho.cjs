@@ -8,7 +8,7 @@ const AO_ABRIR = /^(?:useEffect|useLayoutEffect|useSWR\w*|useQuery|useQueries|us
 const CLICA = /^(?:on(?:Click|Press|Tap|DoubleClick|MouseDown|PointerDown|LongPress|Confirm\w*|Save|Delete|Remove|Add|Create|Close|Open|Toggle|Select|Action|Buy|Pay)|@click|v-on:click)$/i, ENVIA = /^(?:onSubmit|action|formAction|@submit(?:\.\w+)*)$/, MUDA = /^on(?:Change\w*|Input|Blur|Value\w*|Checked\w*|Drop|KeyDown|KeyUp|Search|Scroll)$/;
 /** Só o que se lê: "× Fechar" vira "Fechar" e "›" sozinho não é nome de botão. */
 const enxuga = (t) => {
-  const x = t.replace(/&\w+;/g, ' ').replace(/\s+/g, ' ').replace(/^[^\p{L}\p{N}"'“‘(#$@]+|[^\p{L}\p{N}"'”’)!?.…%]+$/gu, '');
+  const x = t.slice(0, 400).replace(/&\w+;/g, ' ').replace(/\s+/g, ' ').replace(/^[^\p{L}\p{N}"'“‘(#$@]+|[^\p{L}\p{N}"'”’)!?.…%]+$/gu, '');
   return !/[\p{L}\p{N}]/u.test(x) ? '' : x.length > 42 ? `${x.slice(0, 41).trim()}…` : x;
 };
 

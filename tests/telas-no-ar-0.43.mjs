@@ -37,11 +37,11 @@ const PROJETO = {
 const sistema = analisar(new Map(Object.entries(PROJETO)));
 igual(sistema.pecas.filter((p) => p.tipo === 'tela').map((p) => p.rota).sort(), ['/', '/clientes'], 'o projeto de teste tem duas telas');
 // o segundo projeto tem endereços com pedaços que mudam; e a cópia de um agente tem uma tela a mais que o primeiro
-const rotas = (l) => `import { createRoot } from 'react-dom/client';\nimport { BrowserRouter, Routes, Route } from 'react-router-dom';\n${l.map(([, n]) => `import ${n} from './pages/${n}';`).join('\n')}\ncreateRoot(document.getElementById('root')!).render(<BrowserRouter><Routes>${l.map(([r, n]) => `<Route path="${r}" element={<${n} />} />`).join('')}</Routes></BrowserRouter>);`;
+const rotas = (l, marca = '') => `import { createRoot } from 'react-dom/client';\nimport { BrowserRouter, Routes, Route } from 'react-router-dom';\n${l.map(([, n]) => `import ${n} from './pages/${n}';`).join('\n')}\ncreateRoot(document.getElementById('root')!).render(<BrowserRouter${marca}><Routes>${l.map(([r, n]) => `<Route path="${r}" element={<${n} />} />`).join('')}</Routes></BrowserRouter>);`;
 const pagina = (n) => `export default function ${n}() { return <h1>${n}</h1>; }`;
-const projeto = (l) => ({ 'package.json': PROJETO['package.json'], 'src/main.tsx': rotas(l), ...Object.fromEntries(l.map(([, n]) => [`src/pages/${n}.tsx`, pagina(n)])) });
-// o segundo projeto é servido num caminho (/painel/): o leitor acha isso na configuração dele
-const sistema2 = analisar(new Map(Object.entries({ ...projeto([['/', 'Inicio'], ['/lojas/:loja/pedidos/:id', 'Pedido'], ['/blog/:slug?', 'Blog']]), 'vite.config.ts': "import { defineConfig } from 'vite';\nexport default defineConfig({ base: '/painel/' });" })));
+const projeto = (l, marca) => ({ 'package.json': PROJETO['package.json'], 'src/main.tsx': rotas(l, marca), ...Object.fromEntries(l.map(([, n]) => [`src/pages/${n}.tsx`, pagina(n)])) });
+// o segundo projeto é servido num caminho (/painel/): o roteador segue o Vite, e o leitor acha o começo na configuração dele
+const sistema2 = analisar(new Map(Object.entries({ ...projeto([['/', 'Inicio'], ['/lojas/:loja/pedidos/:id', 'Pedido'], ['/blog/:slug?', 'Blog']], ' basename={import.meta.env.BASE_URL}'), 'vite.config.ts': "import { defineConfig } from 'vite';\nexport default defineConfig({ base: '/painel/' });" })));
 igual([sistema2.pecas.filter((p) => p.tipo === 'tela').map((p) => p.rota).sort(), sistema2.comeco], [['/', '/blog/:slug?', '/lojas/:loja/pedidos/:id'], '/painel'], 'o segundo projeto tem telas com pedaços que mudam, e é servido em /painel');
 const copia = analisar(new Map(Object.entries(projeto([['/', 'Inicio'], ['/clientes', 'Clientes'], ['/novidades', 'Novidades']]))));
 const cmd = (porta, livre = false) => ({ comando: 'npm run dev', instalar: '', porta, motivo: 'package.json', gerenciador: 'npm', checks: { node: true, gerenciador: true, dependencias: true, portaLivre: livre } });

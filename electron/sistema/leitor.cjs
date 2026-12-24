@@ -38,9 +38,12 @@ async function lista(base, max) {
   // O código vem primeiro, e as páginas depois: um manual enorme em .html não tira o código da leitura.
   // Das páginas, as mais perto da raiz: são as do site, e não as de um manual gerado lá no fundo. A ordem fica essa
   // até o fim: se o peso delas passar do teto, as que sobram são as do fundo, e nunca a página de entrada.
+  // Na mesma altura, as pastas se revezam: um manual de mil páginas não toma o lugar do site da pasta vizinha.
   // `paginasDeFora`: as pastas (a primeira do caminho) das páginas que não entraram; null quando nem deu para contar.
   const fim = (cortado) => {
-    paginas.sort((a, b) => a.split('/').length - b.split('/').length || (a < b ? -1 : 1));
+    const altura = (c) => c.split('/').length, entrada = (c) => Number(!/(?:^|\/)index\.html?$/i.test(c)), vez = new Map(), da = new Map();
+    for (const c of paginas.sort((a, b) => altura(a) - altura(b) || entrada(a) - entrada(b) || (a < b ? -1 : 1))) { const k = `${altura(c)}/${topo(c)}`; da.set(c, vez.get(k) ?? 0); vez.set(k, da.get(c) + 1); }
+    paginas.sort((a, b) => altura(a) - altura(b) || da.get(a) - da.get(b) || (a < b ? -1 : 1));
     return { arquivos: [...out.sort(), ...paginas.slice(0, MAX_PAGINAS)], estilos: estilos.sort(), cortado, paginasDeFora: [...new Set(paginas.slice(MAX_PAGINAS).map(topo)), ...(demais ? [null] : [])] };
   };
   while (pilha.length) {

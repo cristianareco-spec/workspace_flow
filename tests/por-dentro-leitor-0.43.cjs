@@ -157,6 +157,12 @@ const LOJA = {
     const mt = path.join(raiz, 'com-muitas'); poe(mt, { 'index.html': pag('Início') }); for (let i = 0; i < 605; i++) poe(mt, { [`artigos/a-${i}.html`]: `<!doctype html><html><head><title>Artigo ${i}</title></head><body><p>texto</p></body></html>` });
     const muitas = await ler(mt);
     igual([telas(muitas).includes('tela:/'), muitas.cortado], [true, true], 'num site com mais páginas do que o trama lê, a leitura avisa que é uma parte');
+    { // as pastas se revezam: um manual enorme, antes no alfabeto e na mesma altura, não toma o lugar do site da pasta vizinha
+      const v = path.join(raiz, 'site-e-manual'); poe(v, { 'web/index.html': pag('Painel'), 'web/config.html': pag('Configuração') });
+      for (let i = 0; i < 700; i++) poe(v, { [`doc/a${i}.html`]: `<!doctype html><html><head><meta name="generator" content="Doxygen 1.9"/><title>Classe ${i}</title></head><body>x</body></html>` });
+      const r = await ler(v, {});
+      igual([telas(r).some((x) => /config\.html$/.test(x)), telas(r).length], [true, 2], 'um manual gerado com 700 páginas na pasta ao lado: as telas do site continuam lidas');
+    }
   }
 
   /* ---------- o exemplo da versão web é o que o leitor acha hoje ---------- */

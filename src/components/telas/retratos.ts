@@ -49,20 +49,19 @@ const vez = new Map<string, number>();
 /**
  * Uma rodada: fotografa estas telas, na ordem. Uma rodada nova do mesmo projeto fica no lugar da que ainda esperava.
  * `aoFim` roda antes de a tela saber que a rodada acabou: quem pediu fecha as contas dele, e a tela decide a próxima já com elas.
- * `comeco`: o começo do endereço do projeto servido num caminho (`/loja`); o app precisa dele para saber qual é a tela de sair.
  */
-export async function tirarRetratos(root: string, itens: { id: string; url: string }[], aoFim?: (fim: Fim) => void, comeco = '') {
+export async function tirarRetratos(root: string, itens: { id: string; url: string }[], aoFim?: (fim: Fim) => void) {
   ouvir(); if (!desktop?.retratos || !itens.length) return;
   const n = (vez.get(root) ?? 0) + 1; vez.set(root, n); faltam.set(root, new Set(itens.map((x) => x.id)));
   por(root, () => ({ rodada: { total: itens.length, feitos: 0 }, parou: '' }));
   let fim: Fim;
-  try { const r = await desktop.retratos.tirar(root, itens, false, comeco); fim = r.parou === 'sem-resposta' ? 'calado' : r.parou ? 'trocada' : 'feita'; } catch { fim = 'recusou'; }
+  try { const r = await desktop.retratos.tirar(root, itens, false); fim = r.parou === 'sem-resposta' ? 'calado' : r.parou ? 'trocada' : 'feita'; } catch { fim = 'recusou'; }
   aoFim?.(fim);
   if (vez.get(root) !== n) return;
   faltam.delete(root); por(root, () => ({ agora: '', rodada: null, parou: fim === 'calado' || fim === 'recusou' ? fim : '' }));
 }
 /** Só esta tela, sem mexer na rodada: a pessoa trocou o exemplo do endereço, ou pediu para tentar de novo. */
-export function tirarUm(root: string, id: string, url: string, comeco = '') { ouvir(); por(root, () => ({})); void desktop?.retratos?.tirar(root, [{ id, url }], true, comeco).catch(() => undefined); }
+export function tirarUm(root: string, id: string, url: string) { ouvir(); por(root, () => ({})); void desktop?.retratos?.tirar(root, [{ id, url }], true).catch(() => undefined); }
 /** Larga o que ainda esperava. A foto que está sendo tirada termina. */
 export function pararRetratos(root: string) { void desktop?.retratos?.parar(root).catch(() => undefined); }
 

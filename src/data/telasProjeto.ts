@@ -57,14 +57,11 @@ const sobe = (s: string) => s === '.' || s === '..';
  * na raiz. Só pastas com letras, números, ponto, traço e til: qualquer outra coisa não vale.
  */
 export function comecoDe(s?: { comeco?: unknown } | null): string {
-  const c = typeof s?.comeco === 'string' ? s.comeco.trim().replace(/\/+$/, '') : '';
+  const c = typeof s?.comeco === 'string' && s.comeco.length <= 200 ? s.comeco.trim().replace(/\/+$/, '') : '';
   return c.length <= 80 && /^(?:\/[\w.~-]+)+$/.test(c) && !c.split('/').some(sobe) ? c : '';
 }
-/** O caminho de um endereço, sem o que vem depois de `?` e `#`, e sem o começo do projeto (`/loja/clientes` → `/clientes`). Vazio quando não é um endereço. */
-export function rotaDe(url: string, comeco = ''): string {
-  let p = ''; try { p = new URL(url).pathname; } catch { return ''; }
-  return semComeco(p, comeco);
-}
+/** O caminho de um endereço, sem o que vem depois de `?` e `#`. Vazio quando não é um endereço. */
+export function rotaDe(url: string): string { try { return new URL(url).pathname; } catch { return ''; } }
 /** Um caminho sem o começo do projeto (`/loja/clientes` → `/clientes`, `/loja` → `/`). O que não começa por ele fica como está. */
 export const semComeco = (caminho: string, comeco = ''): string => (comeco && (caminho === comeco || caminho.startsWith(`${comeco}/`)) ? caminho.slice(comeco.length) || '/' : caminho);
 /** O valor inteiro é só ponto? */
@@ -124,7 +121,8 @@ const SAI = /^(sair|deslogar|desconectar|log[-_]?(out|off)|sign[-_]?(out|off)|en
 /**
  * Abrir este caminho tira a pessoa da conta dela no projeto (sair, logout)? O retrato é tirado na mesma sessão do Editor de
  * telas, para o login feito lá valer: uma tela assim fica sem retrato, e a IA não a abre. Cada pedaço é olhado por inteiro:
- * `/sair-do-grupo` não é sair. A mesma regra de `encerra` em electron/retratos.cjs.
+ * `/sair-do-grupo` não é sair. Vale o endereço inteiro, com o começo do projeto. A mesma regra de `encerra` em
+ * electron/retratos.cjs.
  */
 export function encerraSessao(caminho: string): boolean {
   return caminho.split(/[?#]/)[0].split('/').some((p) => { let x = p; try { x = decodeURIComponent(p); } catch { /* fica como veio */ } return SAI.test(x.toLowerCase().replace(/\.[a-z0-9]{2,5}$/, '')); });

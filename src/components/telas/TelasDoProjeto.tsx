@@ -86,7 +86,7 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
   /* os retratos */
   const { fotos, agora, rodada, parou, visto } = useRetratos(root), cam = temCamera && !demo;
   // a tela de sair fica de fora: a câmera usa a sessão do Editor de telas, e abrir essa tela tiraria a pessoa da conta dela
-  const itens = useMemo(() => (cam && noAr && m ? m.telas.flatMap((t) => { const url = novas.has(t.id) ? '' : enderecos.get(t.id) ?? ''; return url && !encerraSessao(rotaDe(url, comeco)) ? [{ id: t.id, url }] : []; }) : []), [cam, noAr, m, enderecos, novas, comeco]);
+  const itens = useMemo(() => (cam && noAr && m ? m.telas.flatMap((t) => { const url = novas.has(t.id) ? '' : enderecos.get(t.id) ?? ''; return url && !encerraSessao(rotaDe(url)) ? [{ id: t.id, url }] : []; }) : []), [cam, noAr, m, enderecos, novas]);
   useEffect(() => { if (cam) void verRetratos(root); }, [cam, root]);
   // o Editor de telas provou que quem responde no endereço é outro projeto: as fotos tiradas dele não são deste
   useEffect(() => aoProvar((d) => { if (d.root === root && d.dono === 'outro') esquecerRetratos(root); }), [root]);
@@ -99,8 +99,8 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
     void tirarRetratos(root, lista, (fim) => {
       if (fim === 'feita') { c.falhas = 0; if (inteira) { c.visual = v; if (codigo) retratosValem(root, codigo); } }
       else if (fim !== 'trocada') c.falhas++;
-    }, comeco);
-  }, [root, visual, codigo, comeco]);
+    });
+  }, [root, visual, codigo]);
   /*
    * A câmera só trabalha sozinha quando há o que fotografar (data/telasProjeto.ts → rodadaDevida): as telas sem retrato, e tudo
    * de novo quando o código ou o estilo mudou desde a última rodada inteira. Voltar à aba não fotografa o projeto outra vez.
@@ -150,9 +150,9 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
     exemplo: (t, v) => {
       const limpo = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim().slice(0, 200)]).filter(([, x]) => x && exemploServe(x)));
       setExemplos((a) => { const n = { ...a }; if (Object.keys(limpo).length) n[t.id] = limpo; else delete n[t.id]; guardar(EXEMPLOS, root, Object.keys(n).length ? n : undefined); return n; });
-      const url = noAr && cam ? enderecoDe(r.url, t, { ...(ix ? exemplosDe(ix, t) : {}), ...limpo }, comeco) : ''; if (url) tirarUm(root, t.id, url, comeco);
+      const url = noAr && cam ? enderecoDe(r.url, t, { ...(ix ? exemplosDe(ix, t) : {}), ...limpo }, comeco) : ''; if (url) tirarUm(root, t.id, url);
     },
-    deNovo: (t) => { const url = enderecos.get(t.id); if (url && cam) tirarUm(root, t.id, url, comeco); },
+    deNovo: (t) => { const url = enderecos.get(t.id); if (url && cam) tirarUm(root, t.id, url); },
   }), [demo, noAr, rodada, fotos, agora, enderecos, valores, quem, novas, comeco, verTarefa, root, nome, pasta, lente, ir, olhar.lente, cam, r.url, ix]);
 
   if (!ix || !leitura || !m) return (
@@ -274,7 +274,7 @@ const ABRIU_EM = 'Ao abrir este endereço, o projeto levou para outro. Pode ser 
 const SAI_PARA = 'A tela tentou sair deste computador. O trama não deixou.';
 /** O retrato, ou o motivo de ainda não haver um. Tocar abre a tela no editor. */
 function Foto({ t, f, url, nova, c }: { t: TelaProj; f?: Retrato; url: string; nova: boolean; c: Ctx }) {
-  const agora = c.agora === t.id, [pulsa, setPulsa] = useState(false), sai = !c.demo && !t.solta && encerraSessao(url ? rotaDe(url, c.comeco) : t.rota);
+  const agora = c.agora === t.id, [pulsa, setPulsa] = useState(false), sai = !c.demo && !t.solta && encerraSessao(url ? rotaDe(url) : `${c.comeco}${t.rota}`);
   // a foto ficou diferente da anterior: o cartão acende um instante
   useEffect(() => { if (!f?.mudou) return; setPulsa(true); const h = window.setTimeout(() => setPulsa(false), 1600); return () => window.clearTimeout(h); }, [f?.quando, f?.mudou]);
   const motivo: [IconName, string] | null = c.demo ? null

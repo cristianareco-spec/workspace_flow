@@ -84,7 +84,8 @@ export async function abrirTelaIA(root: string, projeto: string, pedido: string,
     url = t.solta ? enderecoDaTela(base, '/', {}, comeco) : enderecoDaTela(base, t.rota, { ...exemplosDe(ix, t), ...exemplosGuardados(root)[t.id], ...exemploDaIA(t, exemplo) }, comeco);
     if (!url) throw new Error(`O endereço desta tela tem um pedaço que muda a cada vez (${t.pedacos.join(', ')}), e falta um exemplo. Mande exemplo com um valor para cada pedaço, ou peça para a pessoa escolher um no cartão da tela, na aba Telas.`);
     // o exemplo também conta: /conta/:acao com "sair" é a tela de sair
-    if (!t.solta && encerraSessao(rotaDe(url, comeco))) return sair();
+    // e o começo do projeto também: a entrada de um projeto servido em /auth/logout é a própria tela de sair
+    if (encerraSessao(rotaDe(url))) return sair();
   }
   const id = abrirTelas(root, projeto, url); mostrar();
   // dá um tempo para a tela abrir: a próxima ferramenta já encontra o editor pronto

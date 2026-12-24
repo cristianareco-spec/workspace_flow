@@ -140,7 +140,7 @@ contextBridge.exposeInMainWorld('trama', {
   /** Retratos das telas do projeto (0.43): a foto de cada tela, tirada por uma janela que ninguém vê. Só endereços deste computador. */
   retratos: {
     ver: (root) => ipcRenderer.invoke('telas:retratos', root),
-    tirar: (root, itens, junta, comeco) => ipcRenderer.invoke('telas:retratar', root, itens, junta === true, typeof comeco === 'string' ? comeco : ''),
+    tirar: (root, itens, junta) => ipcRenderer.invoke('telas:retratar', root, itens, junta === true),
     parar: (root) => ipcRenderer.invoke('telas:retratos-parar', root),
     esquecer: (root) => ipcRenderer.invoke('telas:retratos-esquecer', root),
     onRetrato: (cb) => { const h = (_e, root, id, r) => cb(root, id, r); ipcRenderer.on('telas:retrato', h); return () => ipcRenderer.removeListener('telas:retrato', h); },

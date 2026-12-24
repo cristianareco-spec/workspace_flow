@@ -27,7 +27,7 @@ const eConfig = (c) => CONFIG.test(c) && !LONGE.test(c);
 
 /** '/loja/' → '/loja'. Só pastas com letras, números, ponto, traço e til. Qualquer outra coisa não é começo. */
 function limpo(v) {
-  const t = String(v ?? '').trim().replace(/\/+$/, '');
+  const x = String(v ?? '').trim(), t = x.length > 200 ? '' : x.replace(/\/+$/, ''); // o tamanho vem antes: milhares de barras prendiam a leitura
   return t.length <= 80 && /^(?:\/[\w.~-]+)+$/.test(t) && !t.split('/').some((p) => p === '.' || p === '..') ? t : '';
 }
 const pula = (s, i, fim = s.length) => { while (i < fim && /\s/.test(s[i])) i++; return i; };
@@ -58,7 +58,7 @@ function chavesDe(esq, cod, a, b) {
     // um objeto espalhado ou uma chave calculada: o que veio antes pode ter sido trocado
     if (c === '.' || c === '[') { mexe = Math.max(mexe, ++ordem); continue; }
     let nome, i;
-    if (c === '"' || c === "'" || c === '`') { const f = esq.indexOf(c, x + 1); if (f < 0 || f >= y) { mexe = Infinity; continue; } nome = cod.slice(x + 1, f); i = f + 1; }
+    if (c === '"' || c === "'" || c === '`') { const f = esq.indexOf(c, x + 1); if (f < 0 || f >= y) { mexe = Infinity; continue; } nome = cod.slice(x + 1, f); i = f + 1; if (nome.includes('\\')) { mexe = Math.max(mexe, ++ordem); continue; } }
     else { const m = /^[\w$]+/.exec(esq.slice(x, Math.min(y, x + 120))); if (!m) { mexe = Infinity; continue; } nome = m[0]; i = x + m[0].length; }
     i = pula(esq, i, y);
     if (esq[i] === ':') { poe(nome, [pula(esq, i + 1, y), y]); continue; }
@@ -84,6 +84,8 @@ function acabou(L, f, b) {
   if (/^(?:as|satisfies)\s/.test(resto)) return true;
   return b === undefined && !/^[.?|&+\-*/%([=<>!^~,:]|^(?:instanceof|in)\b/.test(resto);
 }
+/** Funções que juntam dois objetos num só: o segundo pode trocar o que o primeiro diz. */
+const JUNTA = /(?:merge|assign|defu|extend|override|compose\w*Config)/i;
 const palavraAntes = (s, i) => /([A-Za-z_$][\w$]*)\s*$/.exec(s.slice(Math.max(0, i - 40), i))?.[1] ?? '';
 
 /**
@@ -110,7 +112,7 @@ function objetos(L, a, b, fundo) {
   if (s.startsWith('=>', j)) return daSeta(L, j + 2, b, fundo);
   if (s[j] === '(') {
     // chamada: defineConfig({ … }), withX(config), withA(opções)(config). A configuração é o primeiro argumento da última.
-    if (/(?:merge|assign|defu|extend|override|compose\w*Config)/i.test(m[0])) return NAO_SEI;
+    if (JUNTA.test(m[0])) return NAO_SEI;
     const lim = b ?? s.length;
     let f = fecha(s, j, MAX_CONFIG); if (f < 0) return NAO_SEI;
     for (let d = pula(s, f + 1, lim), voltas = 0; d < lim && s[d] === '(' && voltas < 6; d = pula(s, f + 1, lim), voltas++) { j = d; f = fecha(s, j, MAX_CONFIG); if (f < 0) return NAO_SEI; }
@@ -144,8 +146,8 @@ function daFuncao(L, i, b, fundo) {
   return g < 0 || !acabou(L, g, b) ? NAO_SEI : dosRetornos(L, d + 1, g, fundo);
 }
 /**
- * Tudo o que uma função pode devolver: cada "return" do corpo dela. Os blocos de "se", "para" e "tente" contam; o que
- * está dentro de outra função ou de um objeto, não. Um "return" sem nada, ou com uma conta, e não dá mais para saber.
+ * Tudo o que uma função pode devolver: cada "return" do corpo dela. Os blocos de "se", "caso", "para" e "tente" contam;
+ * o que está dentro de outra função ou de um objeto, não. Um "return" sem nada, ou com uma conta, e não dá mais para saber.
  */
 function dosRetornos(L, a, b, fundo) {
   const s = L.esq, out = [], pilha = [];
@@ -157,13 +159,13 @@ function dosRetornos(L, a, b, fundo) {
     if (c === '{') {
       const p = recua(s, i, a) - 1, antes = p < a ? ';' : s[p];
       const bloco = !pilha.length && (antes === ')' ? fechou.em === p && /^(?:if|for|while|switch|catch|with|await)$/.test(fechou.antes)
-        : antes === ';' || antes === '{' || antes === '}' || /^(?:else|try|finally|do|catch)$/.test(palavraAntes(s, p + 1)));
+        : antes === ';' || antes === ':' || antes === '{' || antes === '}' || /^(?:else|try|finally|do|catch)$/.test(palavraAntes(s, p + 1)));
       if (bloco) { i++; continue; }
       const f = fecha(s, i, MAX_CONFIG); if (f < 0 || f > b) return NAO_SEI;
       i = f + 1; continue;
     }
     if (c === 'r' && !pilha.length && s.startsWith('return', i) && !/[\w$.]/.test(s[i - 1] ?? '') && !/[\w$]/.test(s[i + 6] ?? '')) {
-      const r = objetos(L, i + 6, undefined, fundo + 1); if (!r) return NAO_SEI;
+      const r = /^[^\S\n]*\n/.test(s.slice(i + 6, i + 400)) ? NAO_SEI : objetos(L, i + 6, undefined, fundo + 1); if (!r) return NAO_SEI;
       achou = true; out.push(...r); i += 6; continue;
     }
     i++;
@@ -180,7 +182,7 @@ function doNome(L, nome, fundo) {
 }
 function doNomeLido(L, nome, fundo) {
   const s = L.esq, n = nome.replace(/\$/g, '\\$');
-  if (new RegExp(`(?<![\\w$.])${n}\\s*(?:\\.\\s*[\\w$]+\\s*|\\[[^\\]\\n]{0,80}\\]\\s*)+(?:[-+*/%|&^?]{0,2})=(?![=>])|\\bObject\\s*\\.\\s*assign\\s*\\(\\s*${n}(?![\\w$])`).test(s)) return NAO_SEI;
+  if (new RegExp(`(?<![\\w$.])${n}\\s*(?:\\.\\s*[\\w$]+\\s*|\\[[^\\]\\n]{0,80}\\]\\s*){1,8}(?:[-+*/%|&^?]{0,2})=(?![=>])|\\bObject\\s*\\.\\s*assign\\s*\\(\\s*${n}(?![\\w$])`).test(s)) return NAO_SEI;
   const decl = [...s.matchAll(new RegExp(`(?<![\\w$.])(?:const|let|var)\\s+${n}(?![\\w$])\\s*(?::[^=;]{0,200})?=(?![=>])`, 'g'))];
   const func = [...s.matchAll(new RegExp(`(?<![\\w$.])(?:async\\s+)?function\\s*\\*?\\s*${n}\\s*\\(`, 'g'))];
   const soltas = [...s.matchAll(new RegExp(`(?<![\\w$.])${n}\\s*(?:[-+*/%|&^?]{0,2})=(?![=>])`, 'g'))];
@@ -204,6 +206,58 @@ function noCaminho(L, [a, b], caminho) {
   const i = k.v[0], f = L.esq[i] === '{' ? fecha(L.esq, i, MAX_CONFIG) : -1;
   return f < 0 || recua(L.esq, k.v[1], i) - 1 !== f ? NAO_SEI : noCaminho(L, [i + 1, f], caminho.slice(1));
 }
+/** Onde abre o que está em volta da posição i: a chave, o colchete ou o parêntese. -1 quando nada está em volta, ou quando abre longe demais. */
+function emVolta(s, i) {
+  let p = 0;
+  for (let j = i - 1, ate = Math.max(0, i - 20000); j >= ate; j--) { const c = s.charCodeAt(j); if (c === 41 || c === 93 || c === 125) p++; else if ((c === 40 || c === 91 || c === 123) && --p < 0) return j; }
+  return -1;
+}
+/** Este objeto, escrito fora da configuração, pode entrar nela? É o que recebe outro por dentro, o que vai junto numa chamada, o que uma função devolve e o que também é entregue. */
+function entraNela(L, i, f) {
+  const s = L.esq, e = recua(s, i) - 1, volta = s[e] === ',' || s[e] === ':' ? emVolta(s, i) : -1;
+  if (partes(s, i + 1, f).some(([x]) => s.startsWith('...', x))) return true;
+  if (/(?:(?<![\w$.])return|=>\s*\()\s*$/.test(s.slice(Math.max(0, i - 60), i)) || /(?<![\w$])exports['"`]?\s*\]?\s*=\s*$/.test(L.cod.slice(Math.max(0, i - 60), i))) return true;
+  if (s[e] === '(') return JUNTA.test(palavraAntes(s, e));
+  return s[e] === ',' && s[volta] === '(';
+}
+/** Esta menção da chave, fora da configuração, pode trocar o valor escrito nela? */
+function podeTrocar(L, m, chave, v) {
+  const s = L.esq, a = recua(s, m.index) - 1, z = pula(s, m.index + m[0].length), solta = s[a] === '[' && s[z] === ']';
+  if (m[1]) {
+    const antes = s.slice(Math.max(0, m.index - 200), m.index);
+    if (/(?<![\w$])(?:defineProperty|set)\s*\([^()]*,\s*$/.test(antes)) return true; // defineProperty(c, 'base', …)
+    const d = solta ? pula(s, z + 1) : z;
+    if (solta && (/^[-+*/%|&^?]{0,2}=(?![=>])/.test(s.slice(d, d + 4)) || /(?<![\w$.])delete\s[^;\n]*$/.test(antes))) return true; // c['base'] = …, delete c['base']
+    if (s[d] !== ':') return false; // só o nome dela entre aspas, ou a leitura dela
+  }
+  if (!/[{,]/.test(s[solta ? recua(s, a) - 1 : a] ?? '')) return false; // let base: string, x ? base : y: não é a chave de um objeto
+  let i = emVolta(s, solta ? a : m.index);
+  if (i < 0) return true;
+  for (let n = 0; n < MAX_FUNDO; n++) {
+    if (s[i] !== '{') return false; // um parâmetro, uma lista
+    const f = fecha(s, i, MAX_CONFIG); if (f < 0) return true;
+    if (!n) {
+      if (/^(?:=(?![=>])|\)\s*(?:\{|=>))/.test(s.slice(pula(s, f + 1), pula(s, f + 1) + 20))) return false; // const { base: raiz } = config: só lê
+      const k = solta ? undefined : chavesDe(s, L.cod, i + 1, f).valor(chave).v, t = k && textoFixo(s, L.cod, k[0], k[1]);
+      if (t !== undefined && limpo(t) === v) return false; // o mesmo valor
+    }
+    if (entraNela(L, i, f)) return true;
+    if (s[recua(s, i) - 1] !== ':') return false;
+    i = emVolta(s, i); if (i < 0) return true; // o objeto que está dentro de outro: vale o de fora
+  }
+  return true;
+}
+/**
+ * O valor escrito na configuração pode ser trocado em outro ponto do arquivo? `outra.base = …`, `delete c.base`, ou outro
+ * objeto com a mesma chave que entra na configuração: aí só se sabe com o projeto rodando. Ler a chave não troca nada,
+ * nem escrevê-la com o mesmo valor, nem a de um objeto à parte (a opção de um plugin, o endereço de uma API).
+ */
+function trocadaFora(L, chave, objs, v) {
+  const acha = (t, re) => [...t.matchAll(new RegExp(re, 'g'))].filter((m) => !objs.some(([a, b]) => m.index >= a && m.index < b));
+  if (acha(L.esq, `\\.\\s*${chave}\\s*[-+*/%|&^?]{0,2}=(?![=>])|\\bdelete\\s[^;\\n]{0,120}?\\.\\s*${chave}(?![\\w$])`).length) return true;
+  const l = [...acha(L.esq, `(?<![\\w$.])${chave}\\s*:`), ...acha(L.cod, `(['"\`])${chave}\\1`)];
+  return l.length > 40 || l.some((m) => podeTrocar(L, m, chave, v));
+}
 /**
  * O começo que um arquivo de configuração diz: '/loja', ou vazio quando ele não diz, quando serve na raiz e quando
  * não dá para saber só lendo. Todas as respostas que a configuração pode dar têm de ser a mesma.
@@ -221,7 +275,8 @@ function daConfig(c, src) {
     if (escritos.size > 1) return '';
     vistos.add([...escritos][0] ?? '');
   }
-  return vistos.size === 1 ? [...vistos][0] : '';
+  const v = vistos.size === 1 ? [...vistos][0] : '';
+  return v && ONDE[tipo].some((caminho) => trocadaFora(L, caminho.at(-1), objs, v)) ? '' : v;
 }
 
 /* ---------- Juntando: o começo de cada tela, e o do projeto ---------- */

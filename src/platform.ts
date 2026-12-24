@@ -98,7 +98,7 @@ type Bridge = {
   /** Retratos das telas do projeto (0.43): a foto de cada tela. Só de endereços deste computador, e só do projeto (nunca da cópia de um agente). */
   retratos?: {
     /** As fotos que já existem deste projeto. */ ver: (root: string) => Promise<Record<string, Retrato>>;
-    /** Fotografa estas telas, uma de cada vez. Um pedido novo do mesmo projeto fica no lugar do anterior; com `junta`, entra na fila sem largar o resto. `comeco`: o começo do endereço do projeto servido num caminho (/loja). */ tirar: (root: string, itens: { id: string; url: string }[], junta?: boolean, comeco?: string) => Promise<{ total: number; feitos: number; parou?: 'trocado' | 'parado' | 'sem-resposta' }>;
+    /** Fotografa estas telas, uma de cada vez. Um pedido novo do mesmo projeto fica no lugar do anterior; com `junta`, entra na fila sem largar o resto. */ tirar: (root: string, itens: { id: string; url: string }[], junta?: boolean) => Promise<{ total: number; feitos: number; parou?: 'trocado' | 'parado' | 'sem-resposta' }>;
     parar: (root: string) => Promise<void>;
     /** Esquece as fotos deste projeto: eram de outro, que respondia no endereço dele. */ esquecer: (root: string) => Promise<void>;
     /** Cada foto que chega. `andando`: a tela está sendo fotografada agora. */ onRetrato: (cb: (root: string, id: string, r: Retrato | { andando: true }) => void) => () => void;

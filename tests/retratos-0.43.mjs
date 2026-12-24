@@ -36,8 +36,8 @@ for (const u of ['https://exemplo.com/', 'http://localhost.exemplo.com/', 'http:
 /* ---------- a câmera de mentira ---------- */
 const jpg = (t) => Buffer.from(`foto de ${t}`), marca = (v) => Buffer.alloc(24 * 15 * 4, v);
 function camera(respostas = {}) {
-  const c = { pedidos: [], pressas: [], comecos: [], abertas: 0, maximo: 0, fechou: 0, demora: 5, respostas,
-    async tirar(url, o) { c.pedidos.push(url); c.pressas.push(!!o?.pressa); c.comecos.push(o?.comeco ?? ''); c.abertas++; c.maximo = Math.max(c.maximo, c.abertas); await dorme(c.demora); c.abertas--; const r = c.respostas[url]; if (r instanceof Error) throw r; return typeof r === 'function' ? r() : r ?? { jpg: jpg(url), marca: marca(100) }; },
+  const c = { pedidos: [], pressas: [], abertas: 0, maximo: 0, fechou: 0, demora: 5, respostas,
+    async tirar(url, o) { c.pedidos.push(url); c.pressas.push(!!o?.pressa); c.abertas++; c.maximo = Math.max(c.maximo, c.abertas); await dorme(c.demora); c.abertas--; const r = c.respostas[url]; if (r instanceof Error) throw r; return typeof r === 'function' ? r() : r ?? { jpg: jpg(url), marca: marca(100) }; },
     fechar() { c.fechou++; } };
   return c;
 }
@@ -247,11 +247,10 @@ const dado = (foto) => Buffer.from(String(foto).split(',')[1] ?? '', 'base64').t
   igual(c.pedidos, [U('/')], 'a câmera só recebeu o endereço local');
   igual(enviados.map((a) => [a[0], a[1], a[2], a[3].andando ? 'andando' : 'foto']), [['telas:retrato', '/proj/liberado', 'tela:/', 'andando'], ['telas:retrato', '/proj/liberado', 'tela:/', 'foto']], 'a tela recebe cada foto pelo nome do projeto que ela pediu');
   igual(Object.keys(await maos['telas:retratos']({ dono: true }, '/proj/liberado')), ['tela:/'], 'e pode pedir as que já existem');
-  // o começo do projeto vem junto do pedido, é conferido aqui, e segue até a câmera
-  c.pedidos.length = 0; c.comecos.length = 0;
-  igual(await maos['telas:retratar']({ dono: true }, '/proj/liberado', [{ id: 'tela:/', url: U('/sair/') }, { id: 'tela:/sair', url: U('/sair/sair') }], false, '/sair'), { total: 1, feitos: 1 }, 'num projeto servido em /sair, a entrada dele ganha retrato e a tela de sair não');
-  igual([c.pedidos, c.comecos], [[U('/sair/')], ['/sair']], 'e a câmera recebe o começo do projeto junto do endereço');
-  igual(await maos['telas:retratar']({ dono: true }, '/proj/liberado', [{ id: 'tela:/', url: U('/sair/') }], false, '/../sair'), { total: 0, feitos: 0 }, 'um começo torto não vale: a regra de sempre continua');
+  // o app confere o endereço inteiro: nada que a tela mande muda a regra da tela de sair
+  c.pedidos.length = 0;
+  igual(await maos['telas:retratar']({ dono: true }, '/proj/liberado', [{ id: 'tela:/', url: U('/logout/') }, { id: 'tela:/a', url: U('/loja/conta/logout') }, { id: 'tela:/b', url: U('/loja/') }], false, '/logout'), { total: 1, feitos: 1 }, 'endereço com um pedaço de sair não entra na fila, nem dizendo que o projeto é servido ali');
+  igual(c.pedidos, [U('/loja/')], 'e a câmera só recebe o que não encerra a sessão');
   igual(await maos['telas:retratos-parar']({ dono: true }, '/proj/liberado'), undefined, 'parar não devolve nada'); void m;
 }
 
@@ -260,15 +259,9 @@ const dado = (foto) => Buffer.from(String(foto).split(',')[1] ?? '', 'base64').t
   igual(R.pedidos([{ id: 'a', url: 'http://localhost:1/' }, { id: 'b', url: 'http://localhost:1/sair' }, { id: 'c', url: 'http://localhost:1/conta/logout?x=1' }, { id: 'd', url: 'http://localhost:1/saida' }]).map((x) => x.id), ['a', 'd'], 'endereço que encerra a sessão não é fotografado, nem se a tela pedir');
   for (const u of ['/encerrarsessao', '/encerrar-sessao', '/encerrar_sessão', '/Logout', '/conta/signout.php']) certo(R.encerra(`http://localhost:1${u}`), `${u} é tela de sair`);
   for (const u of ['/encerrar', '/sessao', '/sair-do-grupo', '/logoutros']) certo(!R.encerra(`http://localhost:1${u}`), `${u} não é tela de sair`);
-  // o projeto servido num caminho: o começo dele não é uma tela. Um projeto servido em /sair não faz de toda tela uma tela de sair
-  const emSair = [{ id: 'tela:/', url: 'http://localhost:5173/sair/' }, { id: 'tela:/clientes', url: 'http://localhost:5173/sair/clientes' }, { id: 'tela:/sair', url: 'http://localhost:5173/sair/sair' }, { id: 'tela:/conta/logout', url: 'http://localhost:5173/sair/conta/logout' }];
-  igual(R.pedidos(emSair, '/sair').map((x) => x.id), ['tela:/', 'tela:/clientes'], 'num projeto servido em /sair, as telas dele são fotografadas, e a de sair de verdade continua de fora');
-  igual(R.pedidos(emSair).map((x) => x.id), [], 'sem saber o começo do projeto, vale a regra de sempre');
-  igual(R.pedidos(emSair, '/sair').map((x) => x.comeco), ['/sair', '/sair'], 'a câmera fica sabendo o começo, para a guarda dela');
-  igual(R.pedidos([{ id: 'a', url: 'http://localhost:1/' }]), [{ id: 'a', url: 'http://localhost:1/' }], 'e sem começo o pedido conferido continua igual');
-  for (const [u, c, v] of [['/loja/sair', '/loja', true], ['/loja/conta/logout', '/loja', true], ['/sair/clientes', '/sair', false], ['/sair', '/sair', false], ['/sair/', '/sair', false], ['/sair/sair', '/sair', true], ['/sairam/sair', '/sair', true], ['/logout', '/sair', true], ['/sair/clientes', '', true]]) igual(R.encerra(`http://localhost:1${u}`, c), v, `${u}, com o projeto em "${c}": ${v ? 'é' : 'não é'} tela de sair`);
-  // o começo que não é um caminho simples não vale: a regra de sempre continua
-  for (const torto of ['/sair/..', '//sair', 'sair', '/sair?x', '/sa ir', 7, null, { a: 1 }, '/' + 'x'.repeat(90)]) igual(R.pedidos(emSair.slice(0, 2), torto).length, 0, `começo torto (${JSON.stringify(torto)?.slice(0, 20)}) não muda a regra`);
+  // vale o endereço inteiro, num projeto servido na raiz ou num caminho (/loja/): a palavra de sair em qualquer pedaço barra
+  for (const u of ['/loja/sair', '/loja/conta/logout', '/logout', '/logout/', '/auth/logout', '/api/auth/signout', '/sair.html', '/LOGOUT', '/sair/clientes', '/log%6Fut']) certo(R.encerra(`http://localhost:1${u}`, '/logout'), `${u}: tem um pedaço de sair, e fica sem retrato`);
+  igual(R.pedidos([{ id: 'a', url: 'http://localhost:1/logout' }, { id: 'b', url: 'http://localhost:1/auth/logout/' }, { id: 'c', url: 'http://localhost:1/loja/' }], '/logout'), [{ id: 'c', url: 'http://localhost:1/loja/' }], 'um projeto que diz ser servido no próprio endereço de sair não abre a tela de sair');
   const quadro = fs.readFileSync(new URL('../src/components/telas/Quadro.tsx', import.meta.url), 'utf8'), doEditor = /partition: '([^']+)'/.exec(quadro)?.[1];
   certo(!!doEditor && R.PARTITION === doEditor, 'a câmera usa a mesma sessão do Editor de telas: o login feito lá vale para os retratos', [R.PARTITION, doEditor]);
   certo(!['persist:trama-navegador', 'persist:trama-conversas'].includes(R.PARTITION), 'e não a do navegador nem a das conversas: página de projeto não roda com as contas da pessoa', R.PARTITION);

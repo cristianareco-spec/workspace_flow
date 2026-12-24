@@ -46,7 +46,7 @@ export function telasParaIA(m: Telas, ix: Indice, o: { digitados?: Record<string
       ...(t.leva.length ? { abre: t.leva.map((l) => `${curto(nome.get(l.para) ?? l.para.replace(/^tela:/, ''))}${l.quando ? ` (${curto(l.quando, 60)})` : ''}`) } : {}),
       ...(t.apis ? { apis: t.apis } : {}), ...(t.tabelas ? { tabelas: t.tabelas } : {}), ...(t.login ? { pede_login: true as const } : {}), ...(t.noMenu ? { no_menu: true as const } : {}),
       ...(t.pedacos.length ? { pede_no_endereco: t.pedacos, exemplo: digitou ? 'escolhido pela pessoa' as const : falta.length ? 'falta' as const : doCodigo } : {}),
-      ...(o.fotos ? { retrato: f?.foto ? 'tem' as const : 'não tem' as const } : {}), ...(!t.solta && encerraSessao(t.rota) ? { encerra_sessao: true as const } : {}),
+      ...(o.fotos ? { retrato: f?.foto ? 'tem' as const : 'não tem' as const } : {}), ...(encerraSessao(t.solta ? comeco : `${comeco}${t.rota}`) ? { encerra_sessao: true as const } : {}),
       // sem o começo do projeto, como o `endereco` de cada tela: a IA liga uma coisa à outra
       ...(f?.foi && limpo ? { abre_em: curto(semComeco(f.foi, comeco)) } : {}), ...(f?.fora ? { tenta_sair_para: limpo ? curto(f.fora) : 'outro site' } : {}), ...(f?.status && f.status >= 400 ? { resposta: f.status } : {}),
       ...(f?.erro ? { erro_ao_abrir: limpo ? curto(f.erro.replace(/\bhttps?:\/\/[^\s'"<>)]+/gi, '(endereço)')) : 'A tela não abriu.' } : {}),
@@ -63,7 +63,7 @@ export type Achada = { tela: TelaProj } | { candidatas: TelaProj[] } | { nada: t
  * no navegador) também acha a tela; o endereço escrito sem o começo continua ganhando.
  */
 export function acharTela(m: Telas, pedido: string, comeco = ''): Achada {
-  const q = pedido.trim(); if (!q) return { nada: true };
+  const q = pedido.trim().slice(0, 500); if (!q) return { nada: true };
   const semBarra = (r: string) => (r.length > 1 ? r.replace(/\/+$/, '') : r), rota = semBarra(q.replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0] || '/');
   const porRota = m.telas.filter((t) => semBarra(t.rota) === rota || t.id === q);
   if (porRota.length === 1) return { tela: porRota[0] };

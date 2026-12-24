@@ -546,6 +546,19 @@ igual([rotaNormal('/'), rotaNormal('/A/b/'), rotaNormal('/docs/[...slug]')], ['/
   igual(comparar(a, solta).pecas.mudou, [{ id: 'tabela:cupons', definicao: 'saiu' }], 'uma migração que apaga a tabela também conta');
 }
 
+/* ---------- import que começa com "/" (a pasta public, ou a raiz do Vite) não é um pacote de fora ---------- */
+{
+  const pk = (d) => JSON.stringify({ name: 'vite-project', dependencies: d, devDependencies: { vite: '6' } });
+  const lido = (o) => { try { return analisar(M(o)).pecas.map((p) => `${p.tipo} ${p.rota ?? p.nome}`).sort(); } catch (e) { return `quebrou: ${e.message}`; } };
+  // o projeto React que o create-vite criava até a versão 8: o desenho do Vite vem de "/vite.svg"
+  igual(lido({ 'package.json': pk({ react: '19', 'react-dom': '19' }), 'src/main.jsx': "import { createRoot } from 'react-dom/client'\nimport App from './App.jsx'\ncreateRoot(document.getElementById('root')).render(<App />)",
+    'src/App.jsx': "import { useState } from 'react'\nimport reactLogo from './assets/react.svg'\nimport viteLogo from '/vite.svg'\nfunction App() { const [n, setN] = useState(0)\n return (<><img src={viteLogo} /><img src={reactLogo} /><button onClick={() => setN((c) => c + 1)}>{n}</button></>) }\nexport default App" }), ['tela /'], 'o projeto React de fábrica do Vite é lido');
+  igual(lido({ 'package.json': pk({ vue: '3' }), 'src/App.vue': "<script setup>\nimport Ola from './components/Ola.vue'\nimport logo from '/vite.svg'\n</script>\n<template><img :src=\"logo\" /><Ola /></template>", 'src/components/Ola.vue': '<template><h1>Oi</h1></template>' }), ['tela /'], 'e um projeto Vue que importa do mesmo jeito também');
+  // o que a tela usa de lá não é achado, e o resto dela continua sendo lido
+  const usa = (corpo, topo) => lido({ 'package.json': pk({ react: '19', 'react-router-dom': '7' }), 'src/App.tsx': `${topo}\nimport { Routes, Route } from 'react-router-dom';\nfunction A() { ${corpo} }\nexport default function App() { return <Routes><Route path="/a" element={<A />} /></Routes>; }` });
+  for (const [topo, corpo] of [["import Logo from '/logo.svg?react';", 'return <Logo />;'], ["import { Botao } from '/src/ui/Botao';", 'return <Botao />;'], ["import { api } from '/lib/api';", 'const [d] = [api.get()]; return <p>{d}</p>;'], ["import { carrega } from '/lib/api';", 'useEffect(() => { carrega(); }, []); return <p>a</p>;'], ["import { salvar } from '/lib/salvar';", 'return <button onClick={salvar}>Salvar</button>;'], ["import x from '';", 'return <button onClick={x}>{x()}</button>;'], ["import * as tudo from '/';", 'return <tudo.A b={tudo.c()} />;']]) igual(usa(corpo, topo), ['tela /a'], `${topo} não derruba a leitura`);
+}
+
 for (const e of erros) console.log(e);
 console.log(`por-dentro-dados: ${ok} ok, ${erros.length} falha(s)`);
 process.exit(erros.length ? 1 : 0);

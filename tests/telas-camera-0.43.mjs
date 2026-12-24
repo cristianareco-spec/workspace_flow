@@ -98,6 +98,11 @@ igual(o.noFim, ['about:blank'], 'entre as fotos a janela fica em branco: nada de
   igual(o.pedidosSair ?? ['?'], [], 'nenhuma tela de sair foi aberta pela câmera');
   certo(d['manda-sair']?.foto !== true && /tela de sair/.test(d['manda-sair']?.erro ?? ''), `redirecionamento para a tela de sair: sem foto, com o motivo: ${JSON.stringify(d['manda-sair'])}`);
   certo(/tela de sair/.test(d['sair-js']?.erro ?? ''), `script que manda para a tela de sair: o motivo é dito: ${JSON.stringify(d['sair-js'])}`);
+  // nem quando a página troca de endereço sem recarregar (um <Navigate to="/logout">): a janela para antes de a tela de sair montar
+  for (const x of ['spa-sair', 'spa-sair-depois', 'spa-quadro']) certo(d[x]?.foto !== true && /tela de sair/.test(d[x]?.erro ?? '') && d[x].ms < 6000, `${x}: vai para a tela de sair sem recarregar, fica sem foto, com o motivo e sem demora: ${JSON.stringify(d[x])}`);
+  certo(d['spa-azul']?.foto === true && d['spa-azul']?.foi === '/azul', `trocar de endereço sem recarregar, para outra tela, continua valendo: ${JSON.stringify(d['spa-azul'])}`);
+  cor(d['spa-azul']?.centro, '#1f4fd1', 'e a foto é a da tela em que ela parou');
+  cor(d['quadro-sair']?.centro, '#d35403', 'um quadro embutido com a tela de sair fica em branco, e a tela em volta ganha a foto');
   // o que a página escreve no próprio endereço não cresce sem limite na memória nem no disco
   certo(d.longa?.foto === true && (d.longa?.foiLetras ?? 1e9) <= 300, `um endereço enorme, escrito pela página, chega cortado: ${JSON.stringify(d.longa)}`);
   // a espera pela tela assentar não empresta um clique da pessoa à página

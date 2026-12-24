@@ -258,7 +258,9 @@ function doModulo(S, arq, de, nome, prof) {
   // O cliente do Prisma pode ser gerado dentro do projeto (e nem estar guardado nele).
   if (nome === 'PrismaClient' && S.modelos.size) return { pacote: '@prisma/client', nome };
   if (m) { if (nome === '*' && m.exps.get('default') && !m.exps.has('__esModule') && m.exps.size === 1 && !m.tudo.length) return exportado(S, m, 'default', prof); return exportado(S, m, nome, prof); }
-  return c || de[0] === '.' ? undefined : { ...nomeDoPacote(de), nome };
+  // "/vite.svg" vem da pasta public (ou da raiz do Vite) e "./x" vem do projeto: nenhum dos dois é um pacote de fora.
+  const p = c || de[0] === '.' ? undefined : nomeDoPacote(de);
+  return p?.pacote ? { ...p, nome } : undefined;
 }
 /** Um nome dentro de um arquivo. */
 function nomeDe(S, arq, nome, prof = 0) {

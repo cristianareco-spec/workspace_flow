@@ -135,10 +135,11 @@ const mascaraSql = (src) => src.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, branco);
 
 /** Vue e Svelte: só o que está em <script> é código; o resto vira espaço, sem mexer nas posições. */
 function soScript(src) {
-  let saida = '', ult = 0;
-  for (const m of src.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
-    const a = m.index + m[0].indexOf('>') + 1, b = a + m[1].length;
-    saida += branco(src.slice(ult, a)) + src.slice(a, b); ult = b;
+  const abre = /<script\b/gi, fim = /<\/script>/gi; let saida = '', ult = 0;
+  while (abre.exec(src)) {
+    const a = src.indexOf('>', abre.lastIndex) + 1; if (!a) break;
+    fim.lastIndex = a; const z = fim.exec(src); if (!z) break; // sem fecho daqui em diante: nenhum outro <script> é inteiro
+    saida += branco(src.slice(ult, a)) + src.slice(a, z.index); ult = z.index; abre.lastIndex = fim.lastIndex;
   }
   return saida + branco(src.slice(ult));
 }

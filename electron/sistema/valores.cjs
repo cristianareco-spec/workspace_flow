@@ -118,7 +118,7 @@ function localEm(d, nome, pos) {
   const doModulo = d.tipo === 'arquivo' ? d.arq.nomes.get(nome)?.decl : undefined;
   let r;
   for (const x of l) {
-    if (doModulo && x.v && doModulo.v && x.v[0] === doModulo.v[0]) continue;
+    if (doModulo && (x.funcao && !x.v ? x.funcao.fim === doModulo.fim : x.v && doModulo.v && x.v[0] === doModulo.v[0])) continue;
     if (x.em === undefined) x.em = emVolta(d, x.funcao && !x.v ? x.ini - 1 : x.ini)[0] ?? null;
     if (x.em && !(pos >= x.em.ini && pos < x.em.fim)) continue;
     if (!r || (x.ini <= pos && (x.ini >= r.ini || r.ini > pos))) r = x;
