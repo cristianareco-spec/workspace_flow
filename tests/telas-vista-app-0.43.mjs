@@ -86,7 +86,9 @@ try {
 
   /* ---------- a tela que tenta sair do computador ---------- */
   ok(await temCor('/parceiro', COR['/parceiro']), 'a tela que manda para outro site é fotografada antes de sair', await cor('/parceiro'));
-  eq((await cartao('/parceiro').locator('.tq-selo-foto').innerText()).trim(), 'sai para 127.0.0.2', 'e o cartão diz para onde ela tenta ir');
+  // o selo tem duas partes: o que aparece, e a explicação que só o leitor de tela lê
+  const selo = (rota) => cartao(rota).locator('.tq-selo-foto').evaluate((el) => { const c = el.cloneNode(true), l = c.querySelector('.tq-so-leitor'), oculto = l?.textContent ?? ''; l?.remove(); return [c.textContent.trim(), oculto]; });
+  { const [visto, oculto] = await selo('/parceiro'); eq(visto, 'sai para 127.0.0.2', 'e o cartão diz para onde ela tenta ir'); ok(/tentou sair deste computador/.test(oculto), 'com a explicação para quem usa leitor de tela', oculto); }
   eq(bateram, [], 'a câmera não foi até o site de fora');
 
   /* ---------- a janela dos retratos não ganha permissão, e a tela de sair fica sem retrato ---------- */
@@ -121,7 +123,7 @@ try {
     await editor().getByRole('button', { name: 'Fechar janela' }).click(); await espera(700); await t.app.evaluate(() => { globalThis.__d.resposta = 0; }); }
 
   /* ---------- a tela atrás do login: quem entra pelo Editor de telas aparece logado no retrato ---------- */
-  ok(await temCor('/conta', COR['/entrar']), 'a tela que pede login sai com a foto da tela de entrar', await cor('/conta')); eq((await cartao('/conta').locator('.tq-selo-foto').innerText()).trim(), 'abriu em /entrar', 'e o cartão diz onde ela foi parar');
+  ok(await temCor('/conta', COR['/entrar']), 'a tela que pede login sai com a foto da tela de entrar', await cor('/conta')); { const [visto, oculto] = await selo('/conta'); eq(visto, 'abriu em /entrar', 'e o cartão diz onde ela foi parar'); ok(/o projeto levou para outro/.test(oculto), 'com a explicação para quem usa leitor de tela', oculto); }
   await cartao('/entrar').getByRole('button', { name: 'Editar', exact: true }).click(); await t.pronta(); await editor().getByRole('radio', { name: 'Usar' }).click(); await espera(300);
   await t.clica('#entra'); ok(await naTela('/conta'), 'a pessoa entra pelo Editor de telas, no modo Usar', await t.dentro('location.pathname').catch(() => ''));
   // a página do projeto, no editor: uma sessão só dela, e permissão só com a palavra da pessoa (a janela é do sistema: 1 é "Bloquear")

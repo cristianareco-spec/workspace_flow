@@ -11,19 +11,23 @@ mesmo ramo (o ponto para publicar só a 0.42.1 é o commit `86e12eb`).
 | Peça | Onde ficou | Situação | Observação |
 |---|---|---|---|
 | As telas do projeto em cartões | Frota → Workspace → **Ver por dentro** → aba **Telas** | ✅ | Um cartão por tela, até 60. A entrada vem primeiro, depois as telas que ela abre. Um fio liga cada tela às que ela abre. O lugar que a pessoa dá aos cartões fica guardado. |
-| Achar as telas no código | `electron/sistema/` e `src/data/telasProjeto.ts` | 🟡 | Next, React Router, Remix, Vue Router, TanStack Router, Nuxt, SvelteKit, pastas de telas e, novo nesta parte, sites de HTML simples (`electron/sistema/paginas.cjs`). O leitor só lê texto: não roda nada e não abre o `.env`. Em páginas Vue e Svelte ainda não há fios, e Astro e Angular ficaram de fora. |
+| Achar as telas no código | `electron/sistema/` e `src/data/telasProjeto.ts` | 🟡 | Next, React Router, Remix, Vue Router, TanStack Router, Nuxt, SvelteKit, pastas de telas e, novo nesta parte, sites de HTML simples (`electron/sistema/paginas.cjs`). O leitor só lê texto: não roda nada e não abre o `.env`. No React Router e no Vue Router, a rota-mãe com tela própria também vira cartão. Em páginas Vue e Svelte ainda não há fios, e Astro e Angular ficaram de fora. |
+| Projeto servido num caminho (`/loja/`) | `electron/sistema/comeco.cjs` e `comecoDe` em `telasProjeto.ts` | 🟡 | O trama lê o começo do endereço na configuração (Vite, Next, SvelteKit, Nuxt, Vue CLI, React Router) e no roteador do projeto. Retratos, editor e IA usam o endereço com ele. Só vale texto fixo: variável e dois apps com começos diferentes ficam sem chute. |
+| Site de HTML simples numa pasta | `electron/sistema/paginas.cjs` | ✅ | O nome da pasta de onde o site sai (`public`, `www`, `static` e parecidas) não entra no endereço. Num projeto Vite, `public/` é servido na raiz. Relatório de testes, manual gerado e vitrine de peças não viram telas. |
 | O retrato de cada tela | `electron/retratos.cjs` | ✅ | Uma janela que ninguém vê abre cada tela e fotografa. Só abre endereços deste computador. Não mostra aviso, não abre janela, não baixa arquivo, não toca som e não ganha permissão. As fotos ficam na memória e numa pasta do próprio app. |
 | Página que tenta sair do computador | A mesma janela | ✅ | A ida é barrada. O cartão diz "sai para" e o nome do lugar. Provado com um site de mentira que anota quem bate nele: ninguém bateu. |
-| Endereço com código (`/pedido/:id`) | No cartão | ✅ | Usa o exemplo que o próprio código escreve num link. Sem exemplo, o cartão pede um. O que a pessoa digita fica só neste computador. |
+| Endereço com código (`/pedido/:id`) | No cartão | ✅ | Usa o exemplo que o próprio código escreve num link. Sem exemplo, o cartão pede um, com um campo para cada pedaço que muda, e diz o que falta. Um ponto sozinho não serve de exemplo. O que a pessoa digita fica só neste computador. |
 | Tela atrás de login | Editor de telas e retratos na mesma sessão | ✅ | A tela sai com a foto da tela de entrar e o cartão diz "abriu em". A pessoa entra pelo Editor de telas, clica em "Atualizar", e os retratos passam a mostrar as telas de dentro. |
 | Tela de sair | `encerraSessao` em `telasProjeto.ts` e `encerra` em `retratos.cjs` | 🟡 | Fica sem retrato, e o cartão diz por quê. O trama reconhece pelo endereço (`/sair`, `/logout` e parecidos). Uma tela que encerra a sessão com outro endereço ele não tem como saber. |
-| Retrato sempre em dia | `src/components/telas/TelasDoProjeto.tsx` e `electron/sistema/vigia.cjs` | ✅ | O código mudou, o retrato se renova sozinho, com calma. No modo leve, só quando a pessoa pede. "Atualizar" tira todos de novo. |
+| Retrato sempre em dia | `rodadaDevida` em `telasProjeto.ts`, `TelasDoProjeto.tsx` e `electron/sistema/vigia.cjs` | ✅ | O trama guarda uma assinatura do código. Só fotografa de novo quando o código ou o estilo mudou, mesmo que a mudança tenha sido com o trama fechado. Voltar para a aba não fotografa tudo outra vez. Com a janela escondida, espera. No modo leve, só quando a pessoa pede. "Atualizar" tira todos de novo. |
+| De quem é o endereço | `src/components/telas/useRodar.ts` | 🟡 | Se o endereço de costume do projeto está ocupado por outro, o trama avisa e não fotografa a tela errada. Programa que já estava rodando fica com a nota "já estava rodando". Quem prova de quem é o endereço é o Editor de telas: se era de outro projeto, as fotos erradas são apagadas. |
+| Cópia de um agente | Lente da aba Telas | ✅ | A tela que só existe na cópia não abre no editor nem ganha retrato, e o botão diz por quê. O editor e os retratos são sempre do projeto no ar. |
 | Do cartão para o resto | Botões do cartão | ✅ | "Editar" abre a tela no Editor de telas. "Código" abre o arquivo. "Mapa" mostra o que a tela chama. O último botão pede uma mudança a um agente. |
 | Aviso de uma vez | Aba Pastas | ✅ | "Achei 5 telas neste projeto.", com o botão "Ver as telas". Aparece uma vez por projeto. |
 | Voltar para todas as telas | Janela do Editor de telas | ✅ | O botão ao lado do endereço leva à aba Telas. |
 | A IA lista as telas e abre uma | `ver_telas_do_projeto` e `abrir_tela_no_editor` | ✅ | Só leitura, e só com a licença de ler o projeto. Não roda o projeto, não adivinha a porta, não recebe o exemplo digitado nem as fotos, e não abre a tela de sair. |
 | Projeto parado com o terminal aberto | `src/components/telas/useRodar.ts` | 🟡 | A janela diz que parou, mostra "Rodar o projeto" e "Ver o terminal", e acorda sozinha quando o projeto volta. Sobra um caso raro, descrito nos limites. |
-| Permissões das páginas do projeto | `electron/accounts.cjs` | ✅ | A página do projeto só usa câmera, microfone, avisos ou localização se a pessoa deixar. Antes, no Editor de telas, ganhava tudo sem perguntar. |
+| Permissões das páginas do projeto | `electron/accounts.cjs` | ✅ | A página do projeto só usa câmera, microfone, avisos ou localização se a pessoa deixar. Antes, no Editor de telas, ganhava tudo sem perguntar. A resposta vale só na sessão em que foi dada: navegador, conversas e páginas do projeto não dividem. |
 | Trava das sessões | `guardWebviews` em `electron/browser.cjs` | ✅ | Página embutida só entra em três sessões: a do navegador, a das conversas e a das páginas do projeto. A trava antiga não segurava. |
 | Versão web (demonstração) | A mesma aba, com a loja de exemplo | ✅ | Cinco páginas de exemplo no lugar dos retratos. Nada sai do navegador. |
 | Guia de uso com imagem | Ajuda → "Telas do projeto" | ✅ | Print em `public/guia/telas-projeto.png`, refeito por `tests/guia-telas-projeto-0.43.mjs`. |
@@ -34,7 +38,7 @@ Em andamento: esta parte fecha junto com a 0.43.0.
 
 ## 3. O que os testes acharam no caminho
 
-Cinco defeitos apareceram enquanto as provas eram escritas. Cada um ganhou um teste que falhava antes do conserto.
+Seis defeitos apareceram enquanto as provas eram escritas. Cada um ganhou um teste que falhava antes do conserto.
 
 - **Janela presa em "Tramando…".** Existia desde a 0.42.0. Com o projeto parado e o terminal dele ainda aberto, uma janela
   nova do Editor de telas ficava esperando para sempre. Agora ela diz "O projeto está parado.", com o botão de rodar.
@@ -58,7 +62,54 @@ Cinco defeitos apareceram enquanto as provas eram escritas. Cada um ganhou um te
 
 ## 4. A revisão independente
 
-Em andamento: esta parte fecha junto com a 0.43.0.
+Dois revisores leram a parte 2 sem ver a conversa de quem escreveu. Um olhou a câmera e as sessões. O outro olhou a vista
+e as regras. Nenhum achou falha grave de segurança. O que acharam foi consertado, e cada conserto tem um teste que falhava
+antes dele.
+
+**Câmera e sessões**
+
+- **Tela que imprime.** Uma tela que chamava a impressão abria a caixa do sistema na frente da pessoa e segurava todos os
+  retratos. Agora, na janela dos retratos, imprimir e fechar a janela não fazem nada (`electron/retratos-preload.cjs`).
+- **Tela que trava.** Ela segurava a fila inteira. Agora perde a janela, e a foto seguinte começa numa janela nova. Depois de
+  duas telas lentas seguidas o prazo encurta, e depois de seis a rodada para.
+- **Clique de mentira.** A janela dos retratos não finge um toque da pessoa: o que só vale com um clique não acontece nela.
+- **Tela de sair.** A câmera não segue uma página até a tela de sair, e a lista de nomes cresceu (`/deslogar`,
+  `/encerrar-sessao`, `/signoff` e parecidos).
+- **Exemplo digitado.** Ele ainda podia chegar à IA por um retrato antigo ou pelo nome de um site. Agora a IA só fica
+  sabendo do retrato tirado no endereço que o próprio código monta.
+- **Tamanho.** O que vem da página (um caminho, o nome de um site) e o endereço pedido têm tamanho máximo, na memória e no
+  disco.
+- **Uma foto não respinga na outra.** Entre duas fotos, a janela sai da tela anterior, com os relógios e os pedidos parados.
+- **Sem janela, sem fila.** Com o trama sem janela para mostrar as fotos, a fila para.
+- **Páginas .html.** Um site dentro de `public/` saía com `/public/contato.html`, e o retrato era um erro 404. Relatórios e
+  manuais gerados viravam dezenas de "telas". E um manual grande podia tirar o código da leitura. Os três foram consertados
+  (`paginas.cjs` e `leitor.cjs`).
+- **Permissão que valia em todo lugar.** A resposta dada num site valia nas três sessões. Agora vale só na sessão em que
+  foi dada (`tests/sessoes-permissao-0.43.cjs`).
+
+**Vista e regras**
+
+- **Projeto no ar.** Sete casos em que a faixa ficava presa, ou mostrava o endereço de outro projeto: o endereço guardado
+  passou a ser um só por projeto, o endereço só achado nunca é guardado como de confiança, "Rodar de novo" não derruba mais
+  um servidor que está funcionando, e o comando que não consegue começar aparece como falha.
+- **Retratos a cada visita.** Voltar para a aba fotografava o projeto inteiro de novo. Agora vale a assinatura do código.
+- **Exemplo do endereço.** O formulário aceitava um endereço incompleto, e `..` como exemplo trocava de pasta. Agora há um
+  campo por pedaço, "Usar" espera o endereço fechar, e o cartão diz o que falta.
+- **Cópia de um agente.** A tela que só existia na cópia abria um erro 404 no editor. Agora o botão fica desligado, com o
+  motivo.
+- **Projeto servido num caminho.** Com `base: '/app/'` no Vite, `basePath` no Next ou `basename` no React Router, todo
+  retrato era a página de erro. O revisor sugeriu aproveitar o caminho do endereço impresso no terminal. A decisão foi
+  outra: ler o começo no código do projeto, e nunca confiar em endereço digitado ou impresso.
+- **Rota-mãe.** No React Router, `clientes` com a filha `:id` não virava cartão. Agora vira, quando nenhuma filha fica com
+  o endereço dela. O guarda de login e o provedor, que só deixam passar, continuam sem cartão.
+- **Leitor de tela e textos.** Os selos ("login", "menu", "sem endereço", "abriu em") ganharam a explicação escrita para
+  quem usa leitor de tela, o botão do exemplo ganhou nome, a faixa avisa as mudanças, e o aviso das Pastas aparece uma vez.
+- **O que a vista guarda.** As listas por projeto não tinham teto. Agora guardam os 200 projetos mexidos por último.
+
+**Fica como limite.** O que os revisores apontaram e não muda nesta versão está na seção 5, com o motivo de cada um.
+
+**Não deu para conferir aqui.** O bloqueio de som e de fala na janela dos retratos (não há como ouvir nesta máquina de
+testes) e o comportamento no macOS (os testes rodam em Linux e em Windows).
 
 ## 5. Limites, ditos com clareza
 
@@ -66,7 +117,8 @@ Em andamento: esta parte fecha junto com a 0.43.0.
 - **O retrato abre a tela como a pessoa abriria.** Se abrir uma tela já faz alguma coisa no projeto (marcar um aviso como
   lido, contar uma visita), o retrato também faz. Vale para o projeto em desenvolvimento, neste computador.
 - **Tela de sair só é reconhecida pelo endereço.** `/sair`, `/logout`, `/signout` e parecidos. Uma tela que encerra a sessão
-  com outro endereço é fotografada como as outras, e a pessoa teria de entrar de novo.
+  com outro endereço, ou por um pedido feito por trás ao abrir, é fotografada como as outras, e a pessoa teria de entrar
+  de novo.
 - **Depois de entrar pelo Editor de telas, os retratos não mudam sozinhos.** A pessoa clica em "Atualizar". Mudar o código
   também renova.
 - **Caso raro do projeto parado.** Se o comando é interrompido enquanto ainda está subindo e o terminal fica aberto, uma
@@ -91,14 +143,29 @@ Em andamento: esta parte fecha junto com a 0.43.0.
 - **Astro e Angular** ainda não têm as telas lidas. A aba diz "Nenhuma tela".
 - **Rotas montadas por código** (endereço calculado, lista que vem de outro arquivo) ficam de fora, sem chute.
 - **A tela de projeto parado mostra `localhost:5173` como exemplo de endereço,** mesmo quando o projeto usa outra porta.
+- **O começo do endereço só vale como texto fixo.** Se o `base` vem de uma variável, ou se a pasta tem dois apps com
+  começos diferentes, o trama não adivinha: os cartões usam o endereço sem começo. Com a lente na cópia de um agente, vale
+  o começo escrito na cópia.
+- **Roteador de `#`** (HashRouter, `createWebHashHistory`) ainda não tem os endereços lidos.
+- **Pedaços paralelos do Next** (`@equipe`) ainda podem virar cartão, com o endereço da pasta de cima.
+- **Pedaço composto no endereço** (`usuarios-[grupo]`) não tem exemplo pedido.
+- **Site sem Vite com páginas na raiz e em `public/`.** As de `public/` saem com `/public/` no endereço.
+- **De quem é o endereço.** Um servidor de outro projeto, rodado fora do trama no endereço de costume deste, só é
+  desmascarado quando a pessoa abre o Editor de telas.
+- **Depois de uma mudança só de estilo,** vista com a aba aberta, a visita seguinte pode tirar uma rodada a mais.
+- **A IA que abre uma tela lê os textos dela.** É assim que ela trabalha no editor. O exemplo digitado e as fotos não vão.
+- **Nas páginas do projeto,** link que abre outro programa (e-mail, telefone), acesso direto a pastas do computador,
+  gravação da tela e USB ficam negados.
+- **Som e fala na janela dos retratos, e o macOS,** não foram conferidos nesta máquina de testes.
 
 ## 6. Onde está o código
 
 - Regras: `src/data/telasProjeto.ts` (telas, ordem, endereço, lugar dos cartões, tela de sair) e `src/data/telasParaIA.ts`
   (o que a IA recebe).
-- Leitor: `electron/sistema/paginas.cjs` (sites de HTML simples), `electron/sistema/leitor.cjs` e `electron/sistema/vigia.cjs`
-  (aviso de mudança só de estilo).
-- Câmera: `electron/retratos.cjs`. Ponte: `window.trama.retratos` em `electron/preload.cjs` e `src/platform.ts`.
+- Leitor: `electron/sistema/entradas.cjs` (rotas, rota-mãe e o começo escrito no roteador), `electron/sistema/comeco.cjs` (o
+  começo escrito na configuração), `electron/sistema/paginas.cjs` (sites de HTML simples), `electron/sistema/leitor.cjs`
+  (a pasta, a assinatura do código) e `electron/sistema/vigia.cjs` (aviso de mudança só de estilo).
+- Câmera: `electron/retratos.cjs` e `electron/retratos-preload.cjs`. Ponte: `window.trama.retratos` em `electron/preload.cjs` e `src/platform.ts`.
 - Tela: `src/components/telas/TelasDoProjeto.tsx`, `retratos.ts`, `guardado.ts`, `AchouTelas.tsx`, `telasIA.ts` e
   `src/styles/telas-projeto.css`. A aba entra por `src/data/frotaPorDentro.ts`, `TopoDentro.tsx` e `Workspace.tsx`.
 - Projeto parado: `src/components/telas/useRodar.ts`, `Telas.tsx`.

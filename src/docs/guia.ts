@@ -250,8 +250,10 @@ export const GUIA: Topic[] = [
     tips: [
       'O fio liga uma tela às telas que ela abre.',
       'Com o projeto parado, os cartões continuam lá. Os retratos já tirados ficam guardados para a próxima vez.',
-      'Mudou o código? O retrato se renova sozinho. "Atualizar" tira todos de novo.',
-      'Endereço com código, como /pedido/:id, usa um exemplo que o próprio código escreve. Se não houver, o cartão pede um. Ele fica só neste computador e não vai para a IA.',
+      'Mudou o código ou o estilo? O retrato se renova sozinho. Voltar para a aba não fotografa tudo de novo. "Atualizar" tira todos.',
+      'Endereço com código, como /pedido/:id, usa um exemplo que o próprio código escreve. Se não houver, o cartão pede um, com um campo para cada pedaço que muda. Ele fica só neste computador e não vai para a IA.',
+      'Projeto servido num caminho, como /loja/? O trama lê isso na configuração do projeto e abre cada tela no endereço certo.',
+      'Se o endereço de costume estiver ocupado por outro projeto, o trama avisa e não fotografa a tela errada.',
       'Tela que pede login sai com a foto da tela de entrar. Entre no projeto pelo Editor de telas, no modo "Usar", e clique em "Atualizar". Os retratos passam a mostrar as telas de dentro.',
       'A tela de sair fica sem retrato. Abrir essa tela encerraria a sua sessão no projeto.',
       'Os retratos são tirados numa janela que você não vê. Ela só abre endereços deste computador, não mostra avisos e não ganha permissão nenhuma.',
@@ -261,7 +263,7 @@ export const GUIA: Topic[] = [
       'O ícone de um agente no cartão mostra que uma tarefa mexeu naquela tela.',
       'O retrato abre a tela como você abriria. Se abrir uma tela já faz alguma coisa no projeto, como marcar um aviso como lido, o retrato também faz.',
       'Parou e não sabe por quê? "Ver o terminal" mostra o que o projeto respondeu.',
-      'Acha telas em projetos Next, React Router, Remix, Vue Router, TanStack Router, Nuxt e SvelteKit, e em sites de HTML simples. Mostra até 60 telas.',
+      'Acha telas em projetos Next, React Router, Remix, Vue Router, TanStack Router, Nuxt e SvelteKit, e em sites de HTML simples, mesmo dentro de uma pasta como public. Mostra até 60 telas.',
       'Projeto sem rotas no código? A tela de entrada ganha retrato. As outras aparecem marcadas com "sem endereço": o trama não tem como abrir cada uma sozinho. "Editar" abre o projeto na entrada.',
     ],
     ideas: [
