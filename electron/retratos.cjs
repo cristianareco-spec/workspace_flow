@@ -204,7 +204,9 @@ const semSobras = (r) => { delete r.baixa; delete r.sairia; if (!(r.status > 0))
  */
 function criar({ camera, pasta, avisa = () => undefined, agora = Date.now, vivo = () => true }) {
   const mem = new Map(), marcas = new Map(), fila = [];
-  let rodando = false, emCurso = ''; // `emCurso`: o projeto da foto que está sendo tirada agora
+  // `esquecidos`: quantas vezes as fotos de cada projeto foram esquecidas. `some`: a promessa de apagar as dele do disco
+  const esquecidos = new Map(), some = new Map();
+  let rodando = false, emCurso = '', atual = null; // `emCurso`: o projeto da foto que está sendo tirada agora; `atual`: a rodada dela
   const curto = (v) => String(v).slice(0, MAX_FATO);
   const dirDe = (base) => path.join(pasta, h16(base)), arqDe = (base, id) => path.join(dirDe(base), `${h16(id)}.jpg`);
   const emUrl = (jpg) => `data:image/jpeg;base64,${jpg.toString('base64')}`;
@@ -223,6 +225,7 @@ function criar({ camera, pasta, avisa = () => undefined, agora = Date.now, vivo 
     return m;
   }
   async function daBase(base) {
+    await some.get(base); // as fotos deste projeto estão sendo apagadas: só depois se lê o que ficou
     if (!mem.has(base)) {
       mem.set(base, await doDisco(base));
       // guarda poucos projetos na memória; o que está na fila, ou com a foto sendo tirada agora, não sai
@@ -248,9 +251,11 @@ function criar({ camera, pasta, avisa = () => undefined, agora = Date.now, vivo 
         if (!r.parou && !vivo()) r.parou = 'parado';
         if (r.parou) { r.falta--; acabou(r); continue; }
         avisa(r.quem, j.id, { andando: true });
-        emCurso = r.base;
-        const m = await daBase(r.base), antes = m.get(j.id); let x;
+        emCurso = r.base; atual = r;
+        const m = await daBase(r.base), antes = m.get(j.id), vez = esquecidos.get(r.base) ?? 0; let x;
         try { x = await camera.tirar(j.url, { pressa: r.lentos >= PRESSA }); } catch (e) { x = { erro: String(e?.message ?? e).slice(0, 200), calado: !!e?.calado, lento: !!e?.lento }; }
+        // as fotos deste projeto foram esquecidas no meio desta: ela não fica guardada nem aparece na tela
+        if ((esquecidos.get(r.base) ?? 0) !== vez) { r.falta--; acabou(r); continue; }
         // o servidor do projeto parou de responder: não adianta tentar as outras telas
         if (x.calado) { if (++r.calados >= 2) r.parou = 'sem-resposta'; } else r.calados = 0;
         // telas lentas em seguida: as próximas esperam menos, e muitas seguidas param a rodada. Uma que responde devolve a paciência
@@ -267,7 +272,7 @@ function criar({ camera, pasta, avisa = () => undefined, agora = Date.now, vivo 
         avisa(r.quem, j.id, ret);
         r.falta--; acabou(r);
       }
-    } finally { rodando = false; emCurso = ''; try { camera.fechar(); } catch { /* já fechou */ } if (fila.length) void roda(); }
+    } finally { rodando = false; emCurso = ''; atual = null; try { camera.fechar(); } catch { /* já fechou */ } if (fila.length) void roda(); }
   }
 
   return {
@@ -289,6 +294,20 @@ function criar({ camera, pasta, avisa = () => undefined, agora = Date.now, vivo 
     },
     /** Larga o que ainda esperava deste projeto. A foto que está sendo tirada termina. */
     parar(base) { for (const j of fila) if (j.rodada.base === base) j.rodada.parou ||= 'parado'; },
+    /**
+     * Esquece as fotos deste projeto, na memória e no disco: eram de outro projeto, que respondia no endereço dele.
+     * A rodada dele para, e a foto que estava sendo tirada não é guardada. Só mexe na pasta das fotos.
+     */
+    esquecer(base) {
+      esquecidos.set(base, (esquecidos.get(base) ?? 0) + 1);
+      if (atual?.base === base) atual.parou ||= 'parado';
+      for (let i = fila.length - 1; i >= 0; i--) if (fila[i].rodada.base === base) { const [j] = fila.splice(i, 1); j.rodada.parou ||= 'parado'; j.rodada.falta--; acabou(j.rodada); }
+      mem.delete(base);
+      for (const k of [...marcas.keys()]) if (k.startsWith(`${base}\n`)) marcas.delete(k);
+      const antes = some.get(base) ?? Promise.resolve(), p = antes.then(() => fsp.rm(dirDe(base), { recursive: true, force: true })).catch(() => undefined).finally(() => { if (some.get(base) === p) some.delete(base); });
+      some.set(base, p);
+      return p;
+    },
     /** Apaga do disco as fotos de projetos que ninguém abre há muito tempo. Só mexe na pasta das fotos. */
     async faxina() {
       try {
@@ -311,6 +330,7 @@ function setup({ ipcMain, trusted, ensure, send, userData, camera, vivo }) {
   ipcMain.handle('telas:retratos', async (e, root) => { trusted(e); return m.ver(await base(root)); });
   ipcMain.handle('telas:retratar', async (e, root, itens, junta) => { trusted(e); return m.tirar(await base(root), String(root), pedidos(itens), junta === true); });
   ipcMain.handle('telas:retratos-parar', async (e, root) => { trusted(e); m.parar(await base(root)); });
+  ipcMain.handle('telas:retratos-esquecer', async (e, root) => { trusted(e); await m.esquecer(await base(root)); });
   setTimeout(() => void m.faxina(), 45000).unref?.();
   return m;
 }

@@ -491,5 +491,39 @@ igual(T.rotaDe('isto não é endereço'), '', 'o que não é endereço não tem 
   igual(doTerminal(ultimaRodada('$ npm install && npm run dev\r\nLocal: http://localhost:3000/\r\n', 'npm run dev'), 3000), 'http://localhost:3000/', 'o comando vem depois da instalação, na mesma linha');
 }
 
+/* ---------- quando a câmera fotografa sem ninguém pedir ---------- */
+{
+  const tela = (id) => ({ id, url: `http://localhost:5173/${id}` }), itens = [tela('a'), tela('b'), tela('c')], f = (quando) => ({ foto: 'data:x', quando }), ids = (p) => p?.itens.map((x) => x.id);
+  const base = { itens, fotos: {}, tentadas: new Set(), codigo: 'S1', valeu: 'S1', estilo: false, desde: 1000, mudouEm: 0, ultima: 0, falhas: 0, leve: false, agora: 50_000 };
+  const todas = { a: f(10), b: f(20), c: f(30) };
+  let p = T.rodadaDevida({ ...base, valeu: '' });
+  igual([ids(p), p?.inteira, p?.em], [['a', 'b', 'c'], true, 50_000], 'primeira vez no projeto: todas as telas, na hora, e a rodada vale como inteira');
+  igual(T.rodadaDevida({ ...base, fotos: todas }), null, 'voltar à aba com o código igual e todas as telas com retrato: nada a fotografar');
+  p = T.rodadaDevida({ ...base, fotos: { a: f(10), c: f(30) } });
+  igual([ids(p), p?.inteira, p?.em], [['b'], false, 50_000], 'uma tela nova sem retrato: só ela, na hora, e isso não vale como rodada inteira');
+  igual(T.rodadaDevida({ ...base, fotos: { a: f(10), c: f(30) }, tentadas: new Set(['b']) }), null, 'a tela que a câmera já tentou sozinha não é tentada de novo a cada visita');
+  igual(T.rodadaDevida({ ...base, fotos: { a: f(10), b: { foto: '', quando: 0 }, c: f(30) }, tentadas: new Set(['b']) }), null, 'nem a que tentou e ficou sem foto');
+  p = T.rodadaDevida({ ...base, codigo: 'S2', fotos: { a: f(30), c: f(10) }, desde: 40_000 });
+  igual([ids(p), p?.inteira, p?.em], [['b', 'c', 'a'], true, 50_000], 'o código mudou com a aba fechada: tudo de novo, na hora; primeiro a tela sem retrato, depois o retrato mais antigo');
+  p = T.rodadaDevida({ ...base, codigo: 'S2', fotos: todas, desde: 49_000, mudouEm: 49_000, ultima: 45_000 });
+  igual([ids(p), p?.em], [['a', 'b', 'c'], 45_000 + T.INTERVALO], 'mudança vista ao vivo, logo depois de uma rodada: espera o intervalo desde a última');
+  p = T.rodadaDevida({ ...base, codigo: 'S2', fotos: todas, desde: 49_000, mudouEm: 49_000, ultima: 1000 });
+  igual(p?.em, 49_000 + T.ASSENTA, 'mudança vista ao vivo, com a última rodada longe: espera só o código assentar');
+  p = T.rodadaDevida({ ...base, codigo: 'S2', fotos: { a: f(41_000), b: f(20), c: f(42_000) }, desde: 40_000 });
+  igual([ids(p), p?.inteira], [['b'], true], 'rodada interrompida: o que já foi fotografado depois da mudança não repete');
+  p = T.rodadaDevida({ ...base, codigo: 'S2', fotos: { a: f(41_000), b: f(41_500), c: f(42_000) }, desde: 40_000 });
+  igual([ids(p), p?.inteira], [[], true], 'tudo já fotografado depois da mudança: rodada inteira sem tela nenhuma (os retratos passam a valer)');
+  p = T.rodadaDevida({ ...base, estilo: true, fotos: todas, desde: 49_000, mudouEm: 49_000 });
+  igual([ids(p), p?.inteira], [['a', 'b', 'c'], true], 'só uma folha de estilo mudou: os retratos se renovam');
+  igual(T.rodadaDevida({ ...base, leve: true, codigo: 'S2', valeu: '' }), null, 'no modo leve a câmera não trabalha sozinha, nem na primeira vez');
+  igual(T.rodadaDevida({ ...base, codigo: '', valeu: 'S1', fotos: todas }), null, 'sem saber o código de agora (a leitura é da cópia de um agente): nada de renovar');
+  igual(ids(T.rodadaDevida({ ...base, codigo: '', valeu: 'S1', fotos: { a: f(10) } })), ['b', 'c'], 'e as telas sem retrato continuam ganhando o delas');
+  igual(T.rodadaDevida({ ...base, itens: [], valeu: '' }), null, 'projeto parado (nenhuma tela com endereço): nada');
+  p = T.rodadaDevida({ ...base, valeu: '', falhas: 1, ultima: 40_000 });
+  igual(p?.em, 40_000 + T.INTERVALO * 2, 'o projeto não respondeu uma vez: a câmera tenta de novo, com mais calma');
+  igual(T.rodadaDevida({ ...base, valeu: '', falhas: 2, ultima: 40_000 })?.em, 40_000 + T.INTERVALO * 4, 'duas vezes: espera o dobro');
+  igual(T.rodadaDevida({ ...base, valeu: '', falhas: T.MAX_FALHAS, ultima: 40_000 }), null, 'três vezes seguidas: para de tentar sozinha, até a pessoa pedir ou o projeto voltar');
+}
+
 console.log(erros.length ? `${erros.join('\n')}\ntelas-projeto: ${erros.length} de ${n} falharam` : `telas-projeto: ${n} conferências, tudo certo`);
 process.exit(erros.length ? 1 : 0);

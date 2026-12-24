@@ -132,6 +132,25 @@ const dado = (foto) => Buffer.from(String(foto).split(',')[1] ?? '', 'base64').t
   igual(await m2.tirar('/p', 'P', itens('/1', '/2', '/3')), { total: 3, feitos: 2 }, 'uma tela sem resposta entre duas que respondem não para a rodada');
 }
 
+/* ---------- as fotos eram de outro projeto: esquecer ---------- */
+{
+  const c = camera(), avisos = [], pasta = path.join(dir, 'esq'), m = R.criar({ camera: c, pasta, avisa: (quem, id, r) => { if (!r.andando) avisos.push(id); } });
+  await m.tirar('/p', 'P', itens('/1', '/2')); await m.tirar('/outro', 'O', itens('/1'));
+  igual([Object.keys(await m.ver('/p')).length, fs.readdirSync(pasta).length], [2, 2], 'dois projetos com fotos guardadas');
+  await m.esquecer('/p');
+  igual([await m.ver('/p'), Object.keys(await m.ver('/outro')).length, fs.readdirSync(pasta).length], [{}, 1, 1], 'esquecer um projeto apaga as fotos dele da memória e do disco, e só as dele');
+  igual(await R.criar({ camera: camera(), pasta }).ver('/p'), {}, 'amanhã, ao abrir o trama, elas não voltam');
+  // no meio de uma rodada: a foto que estava sendo tirada não é guardada nem mostrada, e o resto da fila é largado
+  c.demora = 40; avisos.length = 0; c.pedidos.length = 0;
+  const rodada = m.tirar('/p', 'P', itens('/1', '/2', '/3')); await dorme(15);
+  await m.esquecer('/p');
+  igual(await rodada, { total: 3, feitos: 0, parou: 'parado' }, 'a rodada em curso para');
+  igual([c.pedidos, avisos, await m.ver('/p')], [[U('/1')], [], {}], 'a foto que estava no meio não aparece na tela nem fica guardada, e as outras nem são tiradas');
+  // e o projeto volta a ser fotografado normalmente depois
+  c.demora = 5; igual(await m.tirar('/p', 'P', itens('/1')), { total: 1, feitos: 1 }, 'depois de esquecer, uma rodada nova funciona');
+  igual(Object.keys(await m.ver('/p')), ['tela:/1'], 'e a foto nova fica guardada');
+}
+
 /* ---------- a tela que demora demais não segura as outras ---------- */
 {
   const lenta = () => Object.assign(new Error('A tela demorou demais para abrir.'), { lento: true });
@@ -218,11 +237,12 @@ const dado = (foto) => Buffer.from(String(foto).split(',')[1] ?? '', 'base64').t
 {
   const maos = {}, enviados = [], c = camera();
   const m = R.setup({ ipcMain: { handle: (nome, f) => { maos[nome] = f; } }, trusted: (e) => { if (!e.dono) throw new Error('Sem permissão.'); }, ensure: async (root) => { if (root !== '/proj/liberado') throw new Error('Pasta não liberada.'); return '/proj/liberado'; }, send: (...a) => enviados.push(a), userData: path.join(dir, 'g'), camera: c });
-  igual(Object.keys(maos).sort(), ['telas:retratar', 'telas:retratos', 'telas:retratos-parar'], 'três pedidos, e mais nenhum');
+  igual(Object.keys(maos).sort(), ['telas:retratar', 'telas:retratos', 'telas:retratos-esquecer', 'telas:retratos-parar'], 'quatro pedidos, e mais nenhum');
   const falha = async (f) => { try { await f(); return ''; } catch (e) { return e.message; } };
   igual(await falha(() => maos['telas:retratar']({ dono: false }, '/proj/liberado', itens('/'))), 'Sem permissão.', 'só a janela do trama pode pedir');
   igual(await falha(() => maos['telas:retratar']({ dono: true }, '/outra/pasta', itens('/'))), 'Pasta não liberada.', 'e só de uma pasta que a pessoa abriu');
   igual(await falha(() => maos['telas:retratos']({ dono: true }, 'frota:abc')), 'Os retratos são do projeto, não da cópia de um agente.', 'a cópia de um agente não tem retrato próprio');
+  igual([await falha(() => maos['telas:retratos-esquecer']({ dono: false }, '/proj/liberado')), await falha(() => maos['telas:retratos-esquecer']({ dono: true }, '/outra/pasta'))], ['Sem permissão.', 'Pasta não liberada.'], 'esquecer as fotos passa pelas mesmas duas portas');
   igual(await maos['telas:retratar']({ dono: true }, '/proj/liberado', [...itens('/'), { id: 'tela:/fora', url: 'https://exemplo.com/' }, { id: 'tela:/arquivo', url: 'file:///etc/passwd' }]), { total: 1, feitos: 1 }, 'endereço de fora do computador nem entra na fila');
   igual(c.pedidos, [U('/')], 'a câmera só recebeu o endereço local');
   igual(enviados.map((a) => [a[0], a[1], a[2], a[3].andando ? 'andando' : 'foto']), [['telas:retrato', '/proj/liberado', 'tela:/', 'andando'], ['telas:retrato', '/proj/liberado', 'tela:/', 'foto']], 'a tela recebe cada foto pelo nome do projeto que ela pediu');

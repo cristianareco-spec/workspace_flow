@@ -44,8 +44,10 @@
 .tq-de-novo:not(:disabled):hover { transform: translateX(-50%) translateY(-1px); }
 
 /* ---------- o exemplo de um endereço que muda ---------- */
-.tq-exemplo { box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; width: 100%; aspect-ratio: 16 / 10; padding: 10px; border: 1px dashed var(--border-strong); border-radius: 10px; background: var(--canvas); overflow: hidden; }
-.tq-exemplo p { margin: 0; color: var(--text-2); font: 400 11.5px/15px var(--font); }
+.tq-exemplo { box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; width: 100%; aspect-ratio: 16 / 10; padding: 10px; border: 1px dashed var(--border-strong); border-radius: 10px; background: var(--canvas); }
+/* sem cortar: com mais pedaços ou um aviso, o formulário cresce, e o cartão com ele */
+.tq-exemplo p { margin: 0; color: var(--text-2); font: 400 11.5px/15px var(--font); overflow-wrap: anywhere; }
+.tq-exemplo .tq-exemplo-aviso { color: var(--crit); } .tq-exemplo .tq-exemplo-aviso:empty { display: none; }
 .tq-exemplo label { display: flex; align-items: center; gap: 8px; min-width: 0; } .tq-exemplo label span { flex: none; max-width: 90px; color: var(--text-2); font: 500 11.5px/16px var(--mono); overflow: hidden; text-overflow: ellipsis; }
 .tq-exemplo .field { flex: 1; min-width: 0; height: 26px; padding: 0 8px; font-size: 12px; }
 .tq-exemplo > div { display: flex; gap: 6px; margin-top: auto; }

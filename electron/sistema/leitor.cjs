@@ -7,6 +7,7 @@
  */
 const fsp = require('node:fs').promises, path = require('node:path');
 const { execFile } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const { analisarAosPoucos, comparar } = require('../sistema.cjs');
 const { FORA } = require('./modulos.cjs');
 
@@ -16,12 +17,15 @@ const interessa = (f) => INTERESSA.test(f) && !FORA.test(f);
 const MAX_ARQUIVOS = 20000, MAX_BYTES = 160e6, MAX_CODIGO = 400 * 1024, MAX_SQL = 2e6;
 /** Páginas .html: bastam as primeiras. Um manual gerado, com milhares delas, não é o projeto. */
 const MAX_PAGINAS = 600, PAGINA = /\.html?$/i;
+/** Folhas de estilo, fora as que uma ferramenta gera. Não entram no mapa, mas mudam a cara das telas. */
+const ESTILO = /\.(?:css|scss|sass|less|styl|pcss)$/i, GERADO = /\.min\.css$/i, MAX_ESTILOS = 4000;
+const estilo = (f) => ESTILO.test(f) && !GERADO.test(f);
 const cabe = (f, bytes) => bytes <= (/\.sql$/i.test(f) ? MAX_SQL : MAX_CODIGO);
 const COMMIT = /^(?:HEAD|[0-9a-f]{7,40})$/;
 
-/** Os arquivos que contam a história do projeto, sem abrir nenhum. */
+/** Os arquivos que contam a história do projeto, sem abrir nenhum. E as folhas de estilo, que só entram na assinatura. */
 async function lista(base, max) {
-  const out = [], paginas = [], pilha = [''];
+  const out = [], paginas = [], estilos = [], pilha = [''];
   // as páginas mais perto da raiz primeiro: são as do site, e não as de um manual gerado lá no fundo
   const com = (l) => [...l, ...paginas.sort((a, b) => a.split('/').length - b.split('/').length || (a < b ? -1 : 1)).slice(0, MAX_PAGINAS)].sort();
   while (pilha.length) {
@@ -32,24 +36,30 @@ async function lista(base, max) {
       if (e.isDirectory()) { if (!PULA.has(e.name) && e.name[0] !== '.') pilha.push(f); }
       else if (e.isFile() && interessa(f)) {
         if (PAGINA.test(f)) { if (paginas.length < max) paginas.push(f); continue; }
-        if (out.length >= max) return { arquivos: com(out), cortado: true };
+        if (out.length >= max) return { arquivos: com(out), estilos: estilos.sort(), cortado: true };
         out.push(f);
       }
+      else if (e.isFile() && estilo(f) && estilos.length < MAX_ESTILOS) estilos.push(f);
     }
   }
-  return { arquivos: com(out), cortado: false };
+  return { arquivos: com(out), estilos: estilos.sort(), cortado: false };
 }
 
 async function textosDe(base, { maxArquivos = MAX_ARQUIVOS, avisa, parou }) {
-  const { arquivos, cortado } = await lista(base, maxArquivos), textos = new Map();
+  const { arquivos, estilos, cortado } = await lista(base, maxArquivos), textos = new Map(), marca = createHash('sha1');
   let bytes = 0, corta = cortado;
   for (let i = 0; i < arquivos.length && !parou?.(); i += 24) {
     if (bytes > MAX_BYTES) { corta = true; break; }
     const lote = await Promise.all(arquivos.slice(i, i + 24).map(async (f) => { try { const p = path.join(base, f), st = await fsp.stat(p); return cabe(f, st.size) ? await fsp.readFile(p, 'utf8') : undefined; } catch { return undefined; } }));
-    lote.forEach((t, k) => { if (t !== undefined) { textos.set(arquivos[i + k], t); bytes += t.length; } });
+    lote.forEach((t, k) => { if (t !== undefined) { textos.set(arquivos[i + k], t); bytes += t.length; marca.update(`${arquivos[i + k]}\0${t.length}\0`); marca.update(t); } });
     avisa?.({ fase: 'lendo', feito: Math.min(i + 24, arquivos.length), total: arquivos.length });
   }
-  return { textos, cortado: corta };
+  // as folhas de estilo não são abertas: para saber se alguma mudou, bastam o tamanho e a hora de cada uma
+  for (let i = 0; i < estilos.length && !parou?.(); i += 48) {
+    const lote = await Promise.all(estilos.slice(i, i + 48).map((f) => fsp.stat(path.join(base, f)).then((st) => `${f}\0${st.size}\0${Math.round(st.mtimeMs)}\0`, () => '')));
+    for (const x of lote) marca.update(x);
+  }
+  return { textos, cortado: corta, assinatura: marca.digest('hex').slice(0, 20) };
 }
 
 /** Git só para ler, sem rodar nada que a configuração do projeto peça. */
@@ -104,12 +114,14 @@ async function comoEra(base, sha, textos) {
 
 /**
  * Lê a pasta. Com `antes` (um commit), diz também o que mudou de lá até agora.
- * Devolve { sistema, arquivos, cortado, ms, quando, git: { ramo, commits, base } | null, mudou: { desde, arquivos, pecas, fios, antigas } | null }
+ * Devolve { sistema, arquivos, cortado, ms, quando, assinatura, git: { ramo, commits, base } | null, mudou: { desde, arquivos, pecas, fios, antigas } | null }
+ * `assinatura`: um texto curto que só muda quando o código lido ou uma folha de estilo muda. Quem guarda algo tirado do código
+ * (os retratos das telas) sabe por ela se ainda vale, mesmo que a mudança tenha acontecido com o trama fechado.
  */
 async function ler(base, { antes, avisa, parou, maxArquivos } = {}) {
   const t = Date.now();
   try { if (!(await fsp.stat(base)).isDirectory()) throw 0; } catch { throw new Error('Pasta não encontrada.'); }
-  const { textos, cortado } = await textosDe(base, { maxArquivos, avisa, parou }), quando = Date.now();
+  const { textos, cortado, assinatura } = await textosDe(base, { maxArquivos, avisa, parou }), quando = Date.now();
   const historico = historia(base), era = antes ? await comoEra(base, antes, textos) : null;
   const sistema = await analisarAosPoucos(textos, { fatia: 40, parou, avisa: (p) => avisa?.({ fase: 'ligando', ...p }) });
   let mudou = null;
@@ -118,10 +130,10 @@ async function ler(base, { antes, avisa, parou, maxArquivos } = {}) {
     const velho = igual ? sistema : await analisarAosPoucos(era.antes, { fatia: 40, parou, avisa: (p) => avisa?.({ fase: 'comparando', ...p }) });
     if (velho) { const d = comparar(velho, sistema), saiu = new Set(d.pecas.saiu); mudou = { desde: antes, arquivos: era.arquivos, ...d, antigas: velho.pecas.filter((p) => saiu.has(p.id)) }; }
   }
-  return { sistema, arquivos: textos.size, cortado, ms: Date.now() - t, quando, git: await historico, mudou };
+  return { sistema, arquivos: textos.size, cortado, ms: Date.now() - t, quando, assinatura, git: await historico, mudou };
 }
 
-module.exports = { ler, interessa, historia, PULA };
+module.exports = { ler, interessa, estilo, historia, PULA };
 
 // Processo do leitor: recebe um pedido, conta o andamento e responde uma vez. Quem pediu fecha o processo.
 if (process.parentPort) process.parentPort.once('message', async ({ data: { base, antes } }) => {

@@ -12,14 +12,11 @@
  * projeto de novo. Quem ouve são os retratos da vista Telas.
  */
 const fs = require('node:fs'), fsp = fs.promises, path = require('node:path');
-const { PULA, interessa } = require('./leitor.cjs');
+const { PULA, interessa, estilo } = require('./leitor.cjs');
 
 /** O lugar do diário na lista de vigias abertos: não é nome de pasta do projeto. */
 const DIARIO = ':git';
 const conta = (nome) => !PULA.has(nome) && nome[0] !== '.';
-/** Folhas de estilo, fora as que uma ferramenta gera. */
-const ESTILO = /\.(?:css|scss|sass|less|styl|pcss)$/i, GERADO = /\.min\.css$/i;
-const estilo = (f) => ESTILO.test(f) && !GERADO.test(f);
 /** Pasta que saiu do lugar não dá mais para olhar: sem ponto no nome, pode ter sido uma. */
 const parecePasta = (rel) => !path.posix.basename(rel).includes('.');
 

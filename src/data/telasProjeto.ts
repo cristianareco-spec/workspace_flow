@@ -43,6 +43,12 @@ function pedaco(p: string): Pedaco | null {
 const partesDe = (rota: string) => rota.split('/').filter(Boolean);
 /** Os nomes dos pedaços que mudam: `/pedidos/[id]` e `/pedidos/:id` têm o pedaço `id`. */
 export const pedacosDe = (rota: string): string[] => partesDe(rota).flatMap((p) => pedaco(p)?.nome ?? []);
+/** Os pedaços que mudam, um de cada nome, com o que cada um aceita: `opcional` pode ficar vazio. */
+export function moldesDe(rota: string): { nome: string; opcional: boolean }[] {
+  const m = new Map<string, boolean>();
+  for (const p of partesDe(rota)) { const x = pedaco(p); if (x) m.set(x.nome, (m.get(x.nome) ?? true) && x.opcional); }
+  return [...m].map(([nome, opcional]) => ({ nome, opcional }));
+}
 /** O caminho de um endereço, sem o que vem depois de `?` e `#`. Vazio quando não é um endereço. */
 export function rotaDe(url: string): string { try { return new URL(url).pathname; } catch { return ''; } }
 /** Um ponto sozinho, ou dois: num endereço, quer dizer "esta pasta" e "a pasta de cima". */
@@ -175,4 +181,40 @@ export function montarTelas(l: TelaProj[], { alturas, movidos = {} }: { alturas:
     fios.push({ id: `${t.id}>${x.para}`, source: t.id, target: x.para, sourceHandle: sai, targetHandle: chega, type: 'fio', data: { jeito: 'usa', ...(longe ? { longe } : {}) } });
   }
   return { nos, fios };
+}
+
+/* ---------- quando a câmera fotografa sem ninguém pedir ---------- */
+/** Os retratos se renovam sozinhos quando o código muda, mas não a cada tecla: espera o código assentar, e dá um intervalo. */
+export const ASSENTA = 3500, INTERVALO = 20_000;
+/** Rodadas seguidas que pararam porque o projeto não respondeu: depois disso a câmera espera a pessoa pedir. */
+export const MAX_FALHAS = 3;
+export type ParaFoto = { id: string; url: string };
+export type Devida = { itens: ParaFoto[]; /** Cobre tudo o que faltava do projeto: no fim, os retratos valem para o código de agora. */ inteira: boolean; /** A hora de começar. */ em: number };
+export type Camera = {
+  /** As telas que têm endereço para abrir agora. */ itens: ParaFoto[];
+  /** O retrato de cada tela. `foto` vazia: a câmera tentou e não saiu. Sem entrada: ela nunca tentou. */ fotos: Record<string, { foto?: string; quando?: number } | undefined>;
+  /** As telas que a câmera já tentou sozinha desde que o trama abriu. */ tentadas: ReadonlySet<string>;
+  /** A assinatura do código de agora (vazia: não se sabe, ou a leitura é da cópia de um agente) e a da última rodada inteira. */ codigo: string; valeu: string;
+  /** Uma folha de estilo mudou depois da última rodada inteira. */ estilo: boolean;
+  /** Desde quando o código e o estilo são os de agora: o retrato tirado depois disso já é o novo. */ desde: number;
+  /** A hora em que a mudança foi vista acontecer, com a vista aberta. 0: já estava assim quando a vista abriu. */ mudouEm: number;
+  /** A hora em que a última rodada começou, e quantas seguidas não chegaram ao fim. */ ultima: number; falhas: number;
+  leve: boolean; agora: number;
+};
+/**
+ * O que a câmera fotografa sem ninguém pedir, e quando. Nada, se os retratos que há valem para o código de agora: voltar à
+ * aba não fotografa o projeto inteiro de novo.
+ * - O código ou o estilo mudou desde a última rodada inteira: tudo o que ainda não foi fotografado depois da mudança.
+ * - Fora isso, só as telas que ainda não têm retrato, uma tentativa de cada por abertura do trama.
+ * No modo leve, nada: os retratos saem quando a pessoa pede.
+ */
+export function rodadaDevida(c: Camera): Devida | null {
+  if (c.leve || !c.itens.length || c.falhas >= MAX_FALHAS) return null;
+  const espera = c.falhas ? c.ultima + INTERVALO * 2 ** c.falhas : 0, tem = (id: string) => !!c.fotos[id]?.foto, quando = (id: string) => (tem(id) ? c.fotos[id]!.quando ?? 0 : 0);
+  if ((c.codigo && c.codigo !== c.valeu) || c.estilo) {
+    const velhos = c.itens.filter((x) => !(tem(x.id) && quando(x.id) >= c.desde)).sort((a, b) => quando(a.id) - quando(b.id));
+    return { itens: velhos, inteira: true, em: Math.max(c.agora, espera, c.mudouEm ? Math.max(c.mudouEm + ASSENTA, c.ultima + INTERVALO) : 0) };
+  }
+  const faltam = c.itens.filter((x) => !tem(x.id) && !c.tentadas.has(x.id));
+  return faltam.length ? { itens: faltam, inteira: false, em: Math.max(c.agora, espera) } : null;
 }

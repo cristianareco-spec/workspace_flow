@@ -11,7 +11,7 @@ import { abrirTelas, useAbertos } from '../../data/frotaAbertos';
 import { comPedido, desdeDe, fimDoTexto, pedidoAqui, quemMexe, type NaPeca, type Olhar } from '../../data/frotaPorDentro';
 import { useModoLeve } from '../../data/modoLeve';
 import { guardarRascunho } from '../../data/rascunhos';
-import { contagem, encerraSessao, enderecoDaTela, enderecoDe, exemplosDe, LARG_TELA, montarTelas, rotaDe, telasDe, type TelaProj, type XY } from '../../data/telasProjeto';
+import { contagem, encerraSessao, enderecoDaTela, enderecoDe, exemploServe, exemplosDe, LARG_TELA, moldesDe, montarTelas, rodadaDevida, rotaDe, telasDe, type ParaFoto, type TelaProj, type XY } from '../../data/telasProjeto';
 import { abrirEditor, abrirTerminal, copiaDe } from '../frota/Abertos';
 import { leituras, leReal, useDaPasta, useLido, useVigia, useVigiar } from '../frota/lido';
 import { Pontas } from '../frota/Nos';
@@ -24,13 +24,17 @@ import { Titulo } from '../Titulo';
 import type { IconName } from '../icons';
 import { Icon } from '../ui';
 import { EXEMPLOS, LUGARES, ENDERECO, enderecoGuardado, exemplosGuardados, guardar, ler, marcarTelasVistas, soPontos, type Exemplos } from './guardado';
-import { pararRetratos, temCamera, tirarRetratos, tirarUm, useRetratos, verRetratos } from './retratos';
+import { codigoDosRetratos, contaDe, esquecerRetratos, pararRetratos, retratosValem, temCamera, tirarRetratos, tirarUm, useRetratos, verRetratos } from './retratos';
 import { enderecoTelaExemplo } from './sessoes';
-import { liberou, responde, useRodar } from './useRodar';
+import { aoProvar, liberou, origemDe, responde, useRodar } from './useRodar';
 
 const editorAberto = (root: string) => useAbertos.getState().janelas.some((j) => j.c.k === 'card' && j.c.d.kind === 'telas' && j.c.d.root === root);
-/** Os retratos se renovam sozinhos quando o código muda, mas não a cada tecla: espera o código assentar, e dá um intervalo. */
-const ASSENTA = 3500, INTERVALO = 20_000;
+/** A janela do trama está à vista? Com ela escondida, a câmera espera. */
+function useVisivel(): boolean {
+  const [v, setV] = useState(() => !document.hidden);
+  useEffect(() => { const f = () => setV(!document.hidden); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
+  return v;
+}
 const FASE = { lendo: 'Lendo os arquivos', ligando: 'Ligando telas, APIs e tabelas', comparando: 'Comparando o antes e o depois' };
 const haQuanto = (ms: number) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 1 ? 'agora há pouco' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
 const vezes = (n: number, um: string, mais: string) => `${n} ${n === 1 ? um : mais}`;
@@ -39,7 +43,7 @@ const vezes = (n: number, um: string, mais: string) => `${n} ${n === 1 ? um : ma
 type Ctx = {
   demo: boolean; /** O projeto responde num endereço deste computador. */ noAr: boolean; /** Há uma rodada de retratos em curso. */ rodando: boolean;
   fotos: Record<string, Retrato>; agora: string; enderecos: Map<string, string>; valores: Map<string, Record<string, string>>;
-  quem: Map<string, NaPeca[]>; /** Telas que só existem na cópia do agente: o projeto no ar ainda não as tem. */ novas: Set<string>;
+  quem: Map<string, NaPeca[]>; /** Telas que só existem na cópia do agente: o projeto no ar ainda não as tem. */ novas: Set<string>; /** A vista mostra a cópia de um agente; o editor e os retratos são do projeto no ar. */ copia: boolean;
   abrir: (t: TelaProj) => void; codigo?: (t: TelaProj) => void; mapa: (t: TelaProj) => void; pedir: (t: TelaProj) => void;
   exemplo: (t: TelaProj, v: Record<string, string>) => void; deNovo: (t: TelaProj) => void; verTarefa: (id: string) => void;
 };
@@ -78,32 +82,47 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
   const enderecos = useMemo(() => new Map((m?.telas ?? []).map((t) => [t.id, demo ? enderecoTelaExemplo(t.rota) : noAr ? enderecoDe(r.url, t, valores.get(t.id)) : ''])), [m, demo, noAr, r.url, valores]);
 
   /* os retratos */
-  const { fotos, agora, rodada, calado } = useRetratos(root), cam = temCamera && !demo, emRodada = useRef(false); emRodada.current = !!rodada;
+  const { fotos, agora, rodada, parou, visto } = useRetratos(root), cam = temCamera && !demo;
   // a tela de sair fica de fora: a câmera usa a sessão do Editor de telas, e abrir essa tela tiraria a pessoa da conta dela
   const itens = useMemo(() => (cam && noAr && m ? m.telas.flatMap((t) => { const url = novas.has(t.id) ? '' : enderecos.get(t.id) ?? ''; return url && !encerraSessao(rotaDe(url)) ? [{ id: t.id, url }] : []; }) : []), [cam, noAr, m, enderecos, novas]);
-  const fila = useRef(itens); fila.current = itens;
   useEffect(() => { if (cam) void verRetratos(root); }, [cam, root]);
-  // a primeira rodada, quando o projeto entra no ar. As telas que ainda não têm foto vão na frente
-  const origem = noAr ? r.url : '', primeira = useRef(''), ultima = useRef(0);
+  // o Editor de telas provou que quem responde no endereço é outro projeto: as fotos tiradas dele não são deste
+  useEffect(() => aoProvar((d) => { if (d.root === root && d.dono === 'outro') esquecerRetratos(root); }), [root]);
+  // o código de agora, pela leitura do próprio projeto. A da cópia de um agente não conta: os retratos são do projeto no ar
+  const codigo = lente ? '' : leitura?.assinatura ?? '', visual = useVigia((s) => s.visuais[root] ?? 0), visivel = useVisivel(), origem = noAr ? origemDe(r.url) : '';
+  // o projeto voltou a responder, ou mudou de endereço: a câmera volta a tentar sozinha
+  useEffect(() => { if (origem) contaDe(root).falhas = 0; }, [origem, root]);
+  const pedir = useCallback((lista: ParaFoto[], inteira: boolean) => {
+    const c = contaDe(root), v = visual; c.ultima = Date.now(); for (const x of lista) c.tentadas.add(x.id);
+    void tirarRetratos(root, lista, (fim) => {
+      if (fim === 'feita') { c.falhas = 0; if (inteira) { c.visual = v; if (codigo) retratosValem(root, codigo); } }
+      else if (fim !== 'trocada') c.falhas++;
+    });
+  }, [root, visual, codigo]);
+  /*
+   * A câmera só trabalha sozinha quando há o que fotografar (data/telasProjeto.ts → rodadaDevida): as telas sem retrato, e tudo
+   * de novo quando o código ou o estilo mudou desde a última rodada inteira. Voltar à aba não fotografa o projeto outra vez.
+   * Com a janela escondida ou o projeto parado, o pedido não se perde: a conta é refeita quando a janela volta, e quando o
+   * projeto volta. No modo leve, só quando a pessoa pede.
+   */
+  const mudouEm = useRef(0), jaVi = useRef('');
   useEffect(() => {
-    if (!itens.length || primeira.current === origem) return; primeira.current = origem; ultima.current = Date.now();
-    void tirarRetratos(root, [...itens].sort((a, b) => Number(!!fotos[a.id]?.foto) - Number(!!fotos[b.id]?.foto)));
-  }, [itens, origem, root]); // eslint-disable-line react-hooks/exhaustive-deps
-  // o código mudou: os retratos se renovam, com calma. No modo leve só quando a pessoa pede
-  // o código (uma leitura nova) ou só o estilo (o vigia avisa, sem ler de novo)
-  const visual = useVigia((s) => s.visuais[root] ?? 0), lido = leitura?.quando ? `${leitura.quando}:${visual}` : '', visto = useRef(lido);
-  useEffect(() => {
-    if (!lido || lido === visto.current) return; const antes = visto.current; visto.current = lido;
-    if (!antes || leve || !fila.current.length) return;
-    // com uma rodada em curso, espera ela acabar: trocar de rodada a cada mudança deixaria as últimas telas sempre sem foto.
-    // E se alguém já mandou fotografar depois desta mudança (o botão Atualizar), os retratos já são os novos
-    const mudou = Date.now();
-    const dispara = () => { if (document.hidden || !fila.current.length || ultima.current >= mudou) return; if (emRodada.current) { t = window.setTimeout(dispara, 2000); return; } ultima.current = Date.now(); void tirarRetratos(root, fila.current); };
-    let t = window.setTimeout(dispara, Math.max(ASSENTA, ultima.current + INTERVALO - Date.now()));
+    const c = contaDe(root), k = codigo ? `${codigo}\n${visual}` : '';
+    // a mudança vista acontecer com a vista aberta espera o projeto assentar; a que já estava feita ao abrir, não
+    if (k && k !== jaVi.current) { if (jaVi.current) mudouEm.current = Date.now(); jaVi.current = k; }
+    if (k && k !== c.desde.chave) c.desde = { chave: k, quando: Date.now() };
+    c.visual ??= visual;
+    if (!cam || !visto || !visivel || rodada || !itens.length) return;
+    const devida = () => rodadaDevida({ itens, fotos, tentadas: c.tentadas, codigo, valeu: codigoDosRetratos(root), estilo: visual !== c.visual, desde: c.desde.quando, mudouEm: mudouEm.current, ultima: c.ultima, falhas: c.falhas, leve, agora: Date.now() });
+    const p = devida(); if (!p) return;
+    // nada ficou para trás desta mudança: os retratos que há já valem para o código de agora
+    if (!p.itens.length) { c.visual = visual; if (codigo) retratosValem(root, codigo); return; }
+    // a conta é refeita na hora de começar: o que mudou enquanto esperava (uma rodada pedida à mão, por exemplo) entra nela
+    const t = window.setTimeout(() => { const q = devida(); if (q?.itens.length && q.em <= Date.now() + 50) pedir(q.itens, q.inteira); }, Math.max(0, p.em - Date.now()));
     return () => window.clearTimeout(t);
-  }, [lido, leve, root]);
+  }, [cam, visto, visivel, rodada, itens, fotos, codigo, visual, leve, root, pedir]);
   useEffect(() => () => { if (cam) pararRetratos(root); }, [cam, root]);
-  const atualizar = () => { if (!itens.length) return; ultima.current = Date.now(); void tirarRetratos(root, itens); };
+  const atualizar = () => { if (!itens.length) return; contaDe(root).falhas = 0; pedir(itens, true); };
 
   /* o quadro */
   const [movidos, setMovidos] = useState<Record<string, XY>>(() => soPontos(ler<Record<string, XY>>(LUGARES)[root]));
@@ -116,9 +135,10 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
   useEffect(() => { const url = pedida.current && enderecos.get(pedida.current); if (!url) return; pedida.current = ''; if (editorAberto(root)) abrirTelas(root, nome, url); }, [enderecos, root, nome]);
 
   const ctx = useMemo<Ctx>(() => ({
-    demo, noAr, rodando: !!rodada, fotos, agora, enderecos, valores, quem, novas, verTarefa,
+    demo, noAr, rodando: !!rodada, fotos, agora, enderecos, valores, quem, novas, copia: !!lente, verTarefa,
     // a tela sem endereço próprio aparece por dentro do app: o editor abre na entrada do projeto, e a pessoa chega até ela
-    abrir: (t) => { const url = t.solta ? (noAr ? enderecoDaTela(r.url, '/') : '') : enderecos.get(t.id); pedida.current = url || t.solta ? '' : t.id; abrirTelas(root, nome, url || undefined); },
+    // a tela que só existe na cópia do agente não abre no editor: o projeto no ar ainda não a tem
+    abrir: (t) => { if (novas.has(t.id)) return; const url = t.solta ? (noAr ? enderecoDaTela(r.url, '/') : '') : enderecos.get(t.id); pedida.current = url || t.solta ? '' : t.id; abrirTelas(root, nome, url || undefined); },
     codigo: leReal ? (t) => { if (t.arquivo) abrirEditor(pasta, t.arquivo, lente?.titulo ?? nome, t.linha ?? 1); } : undefined,
     mapa: (t) => ir({ ver: 'mapa', lente: olhar.lente, foco: t.id }),
     pedir: (t) => {
@@ -126,7 +146,7 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
       requestAnimationFrame(() => { const c = raiz.current?.querySelector<HTMLTextAreaElement>('.fr-comando textarea'); if (!c) return; c.focus(); const i = fimDoTexto(c.value); c.setSelectionRange(i, i); });
     },
     exemplo: (t, v) => {
-      const limpo = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim().slice(0, 200)]).filter(([, x]) => x));
+      const limpo = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim().slice(0, 200)]).filter(([, x]) => x && exemploServe(x)));
       setExemplos((a) => { const n = { ...a }; if (Object.keys(limpo).length) n[t.id] = limpo; else delete n[t.id]; guardar(EXEMPLOS, root, Object.keys(n).length ? n : undefined); return n; });
       const url = noAr && cam ? enderecoDe(r.url, t, { ...(ix ? exemplosDe(ix, t) : {}), ...limpo }) : ''; if (url) tirarUm(root, t.id, url);
     },
@@ -150,7 +170,7 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
     <div className="tq" ref={raiz}>
       <TelasCtx.Provider value={ctx}>
         <Palco montar={montar} tipos={TIPOS as never} larguras={largura} doAlto onArrastar={arrastar} movidos={Object.keys(movidos).length > 0} onArrumar={() => { setMovidos({}); guardar(LUGARES, root, undefined); }}>
-          <Faixa conta={contagem(m)} demo={demo} r={r} noAr={noAr} rodada={rodada} calado={calado} fotos={itens.filter((x) => fotos[x.id]?.foto).length} podem={itens.length} copia={!!lente} atualizar={atualizar} abrirEditor={() => abrirTelas(root, nome)} terminal={() => abrirTerminal(root, nome)} />
+          <Faixa conta={contagem(m)} demo={demo} r={r} noAr={noAr} rodada={rodada} parou={parou} leve={leve} fotos={itens.filter((x) => fotos[x.id]?.foto).length} podem={itens.length} copia={!!lente} atualizar={atualizar} abrirEditor={() => abrirTelas(root, nome)} terminal={() => abrirTerminal(root, nome)} />
           {children}
         </Palco>
       </TelasCtx.Provider>
@@ -160,8 +180,8 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
 const largura = () => LARG_TELA;
 
 /* ---------- a faixa do alto: em que pé está o projeto e os retratos ---------- */
-type FaixaProps = { conta: string; demo: boolean; r: ReturnType<typeof useRodar>; noAr: boolean; rodada: { total: number; feitos: number } | null; calado: boolean; fotos: number; podem: number; copia: boolean; atualizar: () => void; abrirEditor: () => void; terminal: () => void };
-function Faixa({ conta, demo, r, noAr, rodada, calado, fotos, podem, copia, atualizar, abrirEditor, terminal }: FaixaProps) {
+type FaixaProps = { conta: string; demo: boolean; r: ReturnType<typeof useRodar>; noAr: boolean; rodada: { total: number; feitos: number } | null; parou: '' | 'calado' | 'recusou'; leve: boolean; fotos: number; podem: number; copia: boolean; atualizar: () => void; abrirEditor: () => void; terminal: () => void };
+function Faixa({ conta, demo, r, noAr, rodada, parou, leve, fotos, podem, copia, atualizar, abrirEditor, terminal }: FaixaProps) {
   const lugar = (() => { try { return new URL(r.url).host; } catch { return ''; } })(), vivo = !demo && r.fase === 'no-ar' && !r.caiu;
   // rodando há um tempo sem o terminal contar o endereço: o projeto pode já estar no ar, e a pessoa escreve onde
   const [demora, setDemora] = useState(false);
@@ -188,7 +208,10 @@ function Faixa({ conta, demo, r, noAr, rodada, calado, fotos, podem, copia, atua
             : r.fase === 'parado' ? <><button key="rodar" className="btn sm p" onClick={agir(() => void r.rodar())} title={r.deOutro ? 'Roda este projeto. Com o endereço de sempre ocupado, ele pode abrir em outro.' : undefined}><Icon name="play" size={13} />Rodar o projeto</button>{r.deOutro && <button key="olhar" className="btn sm" onClick={agir(r.olhar)} title="Confere de novo quem está neste endereço.">Olhar de novo</button>}{verTerminal}</>
               : r.caiu ? <><button key="rodar-de-novo" className="btn sm p" onClick={agir(() => void r.rodar())}>Rodar de novo</button>{verTerminal}</>
                 : null;
-  const retratos = rodada ? `Tirando os retratos: ${Math.min(rodada.total, rodada.feitos + 1)} de ${rodada.total}.` : calado ? 'O projeto não respondeu.' : podem > 0 ? (fotos === podem ? vezes(fotos, 'retrato', 'retratos') : `${fotos} de ${vezes(podem, 'retrato', 'retratos')}`) : '';
+  // a rodada que parou no meio fala dos retratos, e não do projeto: a faixa acabou de dizer que ele está no ar
+  const retratos = rodada ? `Tirando os retratos: ${Math.min(rodada.total, rodada.feitos + 1)} de ${rodada.total}.`
+    : parou === 'calado' ? 'Os retratos pararam no meio. O projeto demorou a responder.' : parou === 'recusou' ? 'Não deu para tirar os retratos.'
+      : podem > 0 ? (fotos === podem ? vezes(fotos, 'retrato', 'retratos') : `${fotos} de ${vezes(podem, 'retrato', 'retratos')}`) : '';
   return (
     // o número é a folga que o quadro deixa embaixo da faixa: os fios que dão a volta por cima da primeira fila passam ali
     <div ref={raiz} className="float tq-faixa" data-faixa-do-alto="40" role="group" aria-label="As telas do projeto" tabIndex={-1}>
@@ -198,8 +221,8 @@ function Faixa({ conta, demo, r, noAr, rodada, calado, fotos, podem, copia, atua
       {acoes}
       {vivo && <>
         {r.achado && <span className="tq-f-t fraco" title="Já havia um programa neste endereço quando o trama olhou. Se as fotos forem de outro projeto, pare o outro e rode este.">já estava rodando<span className="tq-so-leitor">. Já havia um programa neste endereço quando o trama olhou. Se as fotos forem de outro projeto, pare o outro e rode este.</span></span>}
-        <span className={`tq-f-t${rodada ? '' : calado ? ' erro' : ' fraco'}`} role="status">{rodada && <i className="tq-ponto vivo" />}{retratos}</span>
-        {!rodada && podem > 0 && <button className="btn sm" onClick={agir(atualizar)} title="Fotografar todas as telas de novo"><Icon name="reload" size={13} />Atualizar</button>}
+        <span className={`tq-f-t${rodada ? '' : parou ? ' erro' : ' fraco'}`} role="status">{rodada && <i className="tq-ponto vivo" />}{retratos}</span>
+        {!rodada && podem > 0 && <button className="btn sm" onClick={agir(atualizar)} title={leve ? 'No modo leve, o trama só tira os retratos quando você pede.' : 'Fotografar todas as telas de novo'}><Icon name="reload" size={13} />{leve && !fotos ? 'Tirar os retratos' : 'Atualizar'}</button>}
         {r.temTerminal && <button className="btn sm i" onClick={r.verTerminal} title="Ver o terminal que roda o projeto. Se você fechar o terminal, o projeto para." aria-label="Ver o terminal do projeto"><Icon name="terminal" size={13} /></button>}
       </>}
       {copia && noAr && <span className="tq-f-t fraco">Os retratos são do projeto no ar, não da cópia do agente.</span>}
@@ -216,11 +239,11 @@ const NoTela = memo(function NoTela({ data: { t } }: { data: { t: TelaProj } }) 
     <section className={`tq-card${vivo ? ' vivo' : ''}`} aria-label={`Tela ${t.nome}`}>
       <Pontas />
       <header className="tq-alto">
-        {t.solta ? <span className="tq-selo" title="O código não dá um endereço a esta tela: ela aparece por dentro do app, depois de um clique. O Editor de telas abre na entrada do projeto.">sem endereço</span>
+        {t.solta ? <Selo dica="O código não dá um endereço a esta tela: ela aparece por dentro do app, depois de um clique. O Editor de telas abre na entrada do projeto.">sem endereço</Selo>
           : <code className="tq-rota" title={t.rota}>{t.rota}</code>}
-        {t.login && <span className="tq-selo" title="O código confere o login antes de mostrar esta tela"><Icon name="lock" size={11} />login</span>}
-        {t.noMenu && <span className="tq-selo" title="Está no menu que aparece em todas as telas">menu</span>}
-        {!!f?.status && <span className="tq-selo erro" title={`O projeto respondeu ${f.status} para este endereço`}>{f.status}</span>}
+        {t.login && <Selo dica="O código confere o login antes de mostrar esta tela."><Icon name="lock" size={11} />login</Selo>}
+        {t.noMenu && <Selo dica="Está no menu que aparece em todas as telas.">menu</Selo>}
+        {!!f?.status && <Selo tom="erro" dica={`O projeto respondeu ${f.status} para este endereço.`}>{f.status}</Selo>}
         {quem.length > 0 && <span className="tq-quem nodrag">{quem.slice(0, 3).map((x) => <button key={x.id} type="button" className={x.vivo ? 'vivo' : ''} onClick={() => c.verTarefa(x.id)} title={`${AGENTES[x.agente].nome} ${x.vivo ? 'está mexendo nesta tela agora' : 'mexeu nesta tela'}: ${x.titulo}`} aria-label={`Ver a tarefa do ${AGENTES[x.agente].nome}: ${x.titulo}`}><MotorLogo a={x.agente} size={13} /></button>)}</span>}
       </header>
       {trocando || falta
@@ -228,18 +251,25 @@ const NoTela = memo(function NoTela({ data: { t } }: { data: { t: TelaProj } }) 
         : <Foto t={t} f={f} url={url} nova={nova} c={c} />}
       <Titulo tom="voce" icone="monitor" title={t.nome}>{t.nome}</Titulo>
       {t.arquivo && <p className="tq-arq" title={t.arquivo}>{t.arquivo}</p>}
-      {(fatos.length > 0 || (pede && !falta)) && <p className="tq-fatos">{fatos.join(' · ')}{pede && !falta && !c.demo && <button type="button" className="tq-ex nodrag" onClick={() => setTrocando(!trocando)} title="Esta tela pede um código no endereço. Toque para trocar o exemplo.">{Object.values(valores).filter(Boolean).join(' / ') || 'sem exemplo'}<Icon name="pen" size={10} /></button>}</p>}
+      {(fatos.length > 0 || (pede && !falta)) && <p className="tq-fatos">{fatos.join(' · ')}{pede && !falta && !c.demo && <button type="button" className="tq-ex nodrag" onClick={() => setTrocando(!trocando)} title="O endereço desta tela tem um pedaço que muda. Toque para trocar o exemplo." aria-label={`Exemplo usado no endereço: ${Object.values(valores).filter(Boolean).join(' / ') || 'nenhum'}. Trocar`}>{Object.values(valores).filter(Boolean).join(' / ') || 'sem exemplo'}<Icon name="pen" size={10} /></button>}</p>}
       <div className="tq-acoes nodrag">
-        <button className="btn sm p" onClick={() => c.abrir(t)} title={t.solta ? 'Abrir o projeto no Editor de telas, na entrada. Chegue até esta tela no modo Usar.' : 'Abrir esta tela no Editor de telas, mexer nela e ver o código mudar'}><Icon name="cursor" size={13} />Editar</button>
-        {c.codigo && t.arquivo && <button className="btn sm" onClick={() => c.codigo!(t)} title={`Abrir ${t.arquivo}`}><Icon name="doc" size={13} />Código</button>}
-        <button className="btn sm" onClick={() => c.mapa(t)} title="Ver no mapa o que esta tela chama e em que dado ela mexe"><Icon name="rede" size={13} />Mapa</button>
-        <button className="btn sm i" onClick={() => c.pedir(t)} title="Pedir uma mudança nesta tela a um agente" aria-label={`Pedir uma mudança na tela ${t.nome}`}><Icon name="spark" size={13} /></button>
+        <button className="btn sm p" onClick={() => c.abrir(t)} disabled={nova} title={nova ? 'Esta tela só existe na cópia do agente. Dá para editar depois de juntar.' : t.solta ? 'Abrir o projeto no Editor de telas, na entrada. Chegue até esta tela no modo Usar.' : c.copia ? 'Abrir esta tela no Editor de telas. O editor mostra o projeto no ar, e não a cópia do agente.' : 'Abrir esta tela no Editor de telas, mexer nela e ver o código mudar.'}><Icon name="cursor" size={13} />Editar</button>
+        {c.codigo && t.arquivo && <button className="btn sm" onClick={() => c.codigo!(t)} title={c.copia ? `Abrir ${t.arquivo}, na cópia do agente.` : `Abrir ${t.arquivo}.`}><Icon name="doc" size={13} />Código</button>}
+        <button className="btn sm" onClick={() => c.mapa(t)} title="Ver no mapa o que esta tela chama e em que dado ela mexe."><Icon name="rede" size={13} />Mapa</button>
+        <button className="btn sm i" onClick={() => c.pedir(t)} title="Pedir uma mudança nesta tela a um agente." aria-label={`Pedir uma mudança na tela ${t.nome}`}><Icon name="spark" size={13} /></button>
       </div>
     </section>
   );
 });
 const TIPOS = { tela: NoTela };
+/** Um selo curto, com a explicação para quem passa o mouse e para quem usa leitor de tela. */
+function Selo({ dica, tom, children }: { dica: string; tom?: 'erro'; children: ReactNode }) {
+  return <span className={`tq-selo${tom ? ` ${tom}` : ''}`} title={dica}>{children}<span className="tq-so-leitor">. {dica}</span></span>;
+}
 
+// o endereço pode ter levado à tela de entrar, ou a outro lugar que o próprio projeto escolhe: o selo não adivinha qual
+const ABRIU_EM = 'Ao abrir este endereço, o projeto levou para outro. Pode ser a tela de entrar, ou um desvio do próprio projeto. Se for a de entrar, entre pelo Editor de telas, no modo Usar, e clique em Atualizar.';
+const SAI_PARA = 'A tela tentou sair deste computador. O trama não deixou.';
 /** O retrato, ou o motivo de ainda não haver um. Tocar abre a tela no editor. */
 function Foto({ t, f, url, nova, c }: { t: TelaProj; f?: Retrato; url: string; nova: boolean; c: Ctx }) {
   const agora = c.agora === t.id, [pulsa, setPulsa] = useState(false), sai = !c.demo && !t.solta && encerraSessao(url ? rotaDe(url) : t.rota);
@@ -255,19 +285,19 @@ function Foto({ t, f, url, nova, c }: { t: TelaProj; f?: Retrato; url: string; n
             : !c.noAr ? ['monitor', 'O retrato aparece com o projeto no ar.']
               : !url ? ['monitor', 'Sem endereço para abrir.']
                 : agora ? null : c.rodando ? ['clock', 'Na fila do retrato.'] : ['camera', 'Sem retrato ainda.'];
-  const dica = f?.foto ? `Retrato ${haQuanto(Date.now() - f.quando)}${f.foi ? `. Abriu em ${f.foi}` : ''}${f.fora ? `. Tenta sair para ${f.fora}` : ''}${f.erro ? `. Da última vez: ${f.erro}` : ''}. Toque para editar esta tela.` : sai ? 'Toque para abrir no Editor de telas. Abrir esta tela encerra a sua sessão no projeto.' : t.solta ? 'Toque para abrir o projeto no Editor de telas, na entrada.' : 'Toque para abrir esta tela no Editor de telas.';
+  const dica = nova ? 'Esta tela só existe na cópia do agente. O retrato vem depois de juntar.' : f?.foto ? `Retrato ${haQuanto(Date.now() - f.quando)}${f.foi ? `. Abriu em ${f.foi}` : ''}${f.fora ? `. Tenta sair para ${f.fora}` : ''}${f.erro ? `. Da última vez: ${f.erro.replace(/[.\s]+$/, '')}` : ''}. Toque para editar esta tela.` : sai ? 'Toque para abrir no Editor de telas. Abrir esta tela encerra a sua sessão no projeto.' : t.solta ? 'Toque para abrir o projeto no Editor de telas, na entrada.' : 'Toque para abrir esta tela no Editor de telas.';
   const falhou = !agora && !c.demo && !!f?.erro && !f.foto && !!url;
   return (
     <div className={`tq-foto${pulsa ? ' mudou' : ''}${agora ? ' agora' : ''}`}>
-      <button type="button" className="tq-foto-b nodrag" onClick={() => c.abrir(t)} title={dica} aria-label={t.solta ? `Abrir o projeto no Editor de telas, para chegar na tela ${t.nome}` : `Editar a tela ${t.nome}`}>
+      <button type="button" className="tq-foto-b nodrag" onClick={() => c.abrir(t)} disabled={nova} title={dica} aria-label={nova ? `Tela ${t.nome}, só na cópia do agente` : t.solta ? `Abrir o projeto no Editor de telas, para chegar na tela ${t.nome}` : `Editar a tela ${t.nome}`}>
         {c.demo && url ? <iframe src={url} title="" tabIndex={-1} aria-hidden loading="lazy" sandbox="allow-same-origin" />
           : f?.foto && !motivo ? <img src={f.foto} alt="" draggable={false} /> : null}
         {motivo && <span className={`tq-vazio${falhou ? ' com-botao' : ''}`}><Icon name={motivo[0]} size={18} /><span>{motivo[1]}</span></span>}
         {!motivo && !f?.foto && !c.demo && <span className="tq-vazio espera" />}
       </button>
       {agora && <span className="tq-selo-foto"><i />Fotografando</span>}
-      {!agora && !!f?.foto && !!f.foi && <span className="tq-selo-foto" title="A tela mandou para outro endereço do projeto. Costuma ser o login: entre pelo Editor de telas, no modo Usar, e clique em Atualizar.">abriu em {f.foi}</span>}
-      {!agora && !!f?.foto && !!f.fora && <span className="tq-selo-foto" title="A tela tentou sair deste computador. O trama não deixou.">sai para {f.fora}</span>}
+      {!agora && !!f?.foto && !!f.foi && <span className="tq-selo-foto" title={ABRIU_EM}>abriu em {f.foi}<span className="tq-so-leitor">. {ABRIU_EM}</span></span>}
+      {!agora && !!f?.foto && !!f.fora && <span className="tq-selo-foto" title={SAI_PARA}>sai para {f.fora}<span className="tq-so-leitor">. {SAI_PARA}</span></span>}
       {falhou && <button type="button" className="btn sm tq-de-novo nodrag" onClick={() => c.deNovo(t)}>Tentar de novo</button>}
     </div>
   );
@@ -275,12 +305,18 @@ function Foto({ t, f, url, nova, c }: { t: TelaProj; f?: Retrato; url: string; n
 
 /** O exemplo para um endereço que muda: `/pedidos/[id]` só abre com um `id` de verdade. Fica guardado neste computador. */
 function Exemplo({ t, valores, obrigatorio, aoUsar, aoFechar }: { t: TelaProj; valores: Record<string, string>; obrigatorio: boolean; aoUsar: (v: Record<string, string>) => void; aoFechar?: () => void }) {
-  const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(t.pedacos.map((p) => [p, valores[p] ?? '']))), cheio = t.pedacos.some((p) => v[p]?.trim());
+  const moldes = useMemo(() => moldesDe(t.rota), [t.rota]), [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(moldes.map((x) => [x.nome, valores[x.nome] ?? ''])));
+  const tem = (n: string) => !!v[n]?.trim(), cheio = moldes.some((x) => tem(x.nome)), faltam = moldes.filter((x) => !x.opcional && !tem(x.nome)).map((x) => x.nome), ruim = moldes.some((x) => !exemploServe(v[x.nome] ?? ''));
+  // com tudo vazio, quem já tinha um exemplo pode tirar o dela; fora isso, cada pedaço que o endereço exige precisa de um valor
+  const pode = !ruim && (!faltam.length || (!obrigatorio && !cheio));
+  const aviso = ruim ? 'Um ponto sozinho não serve de exemplo: no endereço, ele troca de pasta.' : cheio && faltam.length ? `Falta ${faltam.length > 1 ? 'os valores de' : 'o valor de'} ${faltam.join(', ')}.` : '';
   return (
-    <form className="tq-exemplo nodrag nopan" onSubmit={(e) => { e.preventDefault(); if (cheio || !obrigatorio) aoUsar(v); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') aoFechar?.(); }}>
-      <p>{obrigatorio ? 'Esta tela pede um código no endereço. Escreva um que exista no projeto.' : 'O exemplo usado no endereço desta tela.'}</p>
-      {t.pedacos.slice(0, 3).map((p, i) => <label key={p}><span>{p}</span><input className="field" value={v[p] ?? ''} onChange={(e) => setV({ ...v, [p]: e.target.value })} placeholder="ex.: 12" maxLength={200} spellCheck={false} autoFocus={i === 0 && !obrigatorio} /></label>)}
-      <div><button className="btn sm p" disabled={obrigatorio && !cheio}>Usar</button>{aoFechar && <button type="button" className="btn sm" onClick={aoFechar}>Cancelar</button>}</div>
+    <form className="tq-exemplo nodrag nopan" onSubmit={(e) => { e.preventDefault(); if (pode) aoUsar(v); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') aoFechar?.(); }}>
+      <p>{obrigatorio ? 'O endereço desta tela tem um pedaço que muda. Escreva um valor que exista no projeto.' : 'O exemplo usado no endereço desta tela.'}</p>
+      {moldes.map((x, i) => <label key={x.nome}><span title={x.nome}>{x.nome}</span><input className="field" value={v[x.nome] ?? ''} onChange={(e) => setV({ ...v, [x.nome]: e.target.value })} placeholder={x.opcional ? 'pode ficar vazio' : /id$|^n$|num(?:ero)?$|cod(?:igo|e)$/i.test(x.nome) ? 'ex.: 12' : 'ex.: um que exista'} maxLength={200} spellCheck={false} autoFocus={i === 0 && !obrigatorio} /></label>)}
+      {/* sempre na tela: quem usa leitor de tela ouve o motivo de o botão não aceitar */}
+      <p className="tq-exemplo-aviso" role="status">{aviso}</p>
+      <div><button className="btn sm p" disabled={!pode}>Usar</button>{aoFechar && <button type="button" className="btn sm" onClick={aoFechar}>Cancelar</button>}</div>
     </form>
   );
 }

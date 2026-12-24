@@ -236,7 +236,7 @@ export const GUIA: Topic[] = [
     ],
   },
   {
-    id: 'telas-projeto', title: 'Telas do projeto: cada tela vira um cartão, com o retrato dela', icon: 'camera', version: '0.43',
+    id: 'telas-projeto', title: 'Telas do projeto: cada tela vira um cartão com retrato', icon: 'camera', version: '0.43',
     what: 'O trama lê o código do seu projeto, acha as telas e mostra cada uma como um cartão do workspace. Com o projeto rodando, cada cartão ganha o retrato da tela de verdade.',
     img: '/guia/telas-projeto.png', imgAlt: 'Aba Telas do projeto loja, na Frota: cinco cartões, um para cada tela, com o retrato, o endereço, o nome e os botões Editar e Mapa; um fio liga a tela de entrada às telas que ela abre',
     steps: [

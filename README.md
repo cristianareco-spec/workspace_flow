@@ -619,7 +619,7 @@ Espaço + arrastar move · Ctrl/⌘ + rolagem dá zoom · ⌘0 100% · ⌘Z desf
 Enter abre o workspace da etapa (Shift+Enter edita) · Esc volta ao mapa · Delete apaga
 Duplo clique no vazio cria uma nota · duplo clique num elemento edita
 
-## Telas do projeto: cada tela vira um cartão, com o retrato dela (0.43.0, pronta no ramo, à espera da publicação)
+## Telas do projeto: cada tela vira um cartão com retrato (0.43.0, pronta no ramo, à espera da publicação)
 
 É a parte 2 do Editor de telas. Você traz um projeto para a Frota e o trama acha as telas no código. Cada uma vira um cartão do workspace, com o retrato da tela de verdade.
 

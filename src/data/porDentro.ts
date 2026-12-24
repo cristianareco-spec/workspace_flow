@@ -26,7 +26,7 @@ export type Mudou = {
   desde: string; arquivos: number; antigas: Peca[]; fios: { entrou: Fio[]; saiu: Fio[] }; semDestino: SemDestino[];
   pecas: { entrou: string[]; saiu: string[]; mudou: { id: string; guarda?: 'entrou' | 'saiu'; rls?: 'entrou' | 'saiu'; /** Onde a tabela (ou a função do banco) é criada. */ definicao?: 'entrou' | 'saiu'; campos?: { entrou: string[]; saiu: string[] } }[] };
 };
-export type Leitura = { sistema: Sistema; arquivos: number; cortado: boolean; ms: number; quando: number; git: { ramo: string; commits: Commit[]; base: string | null } | null; mudou: Mudou | null };
+export type Leitura = { sistema: Sistema; arquivos: number; cortado: boolean; ms: number; quando: number; /** Só muda quando o código lido ou uma folha de estilo muda (electron/sistema/leitor.cjs). O projeto de exemplo não tem. */ assinatura?: string; git: { ramo: string; commits: Commit[]; base: string | null } | null; mudou: Mudou | null };
 export type Andamento = { fase: 'lendo' | 'ligando' | 'comparando'; feito: number; total: number };
 
 /* ---------- Índice ---------- */

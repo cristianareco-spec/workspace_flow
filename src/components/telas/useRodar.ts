@@ -40,7 +40,7 @@ export async function deOutroProjeto(root: string, url: string): Promise<boolean
 }
 /** Um lugar avisa o outro (a janela do editor e a faixa da aba Telas): este projeto entrou no ar. */
 const NO_AR = 'trama:projeto-no-ar';
-const origemDe = (url: string) => { try { return new URL(url).origin; } catch { return ''; } };
+export const origemDe = (url: string) => { try { return new URL(url).origin; } catch { return ''; } };
 /**
  * A conferência forte é a do Editor de telas: com a página aberta, ele lê de que pasta veio o código dela (`deQuem`). O que
  * ele descobre vale para os dois lugares: provado que é outro projeto, a aba Telas para de fotografar esse endereço.
@@ -52,6 +52,10 @@ export function provado(root: string, url: string, dono: 'este' | 'outro' | '') 
   const origem = origemDe(url); if (!origem || !dono) return;
   if (dono === 'outro') DE_OUTRO.set(root, origem); else if (DE_OUTRO.get(root) === origem) DE_OUTRO.delete(root);
   window.dispatchEvent(new CustomEvent(DONO, { detail: { root, origem, dono } }));
+}
+/** Ouve o que o Editor de telas prova sobre quem responde num endereço. Devolve como parar de ouvir. */
+export function aoProvar(f: (d: { root: string; origem: string; dono: 'este' | 'outro' }) => void): () => void {
+  const ouve = (e: Event) => f((e as CustomEvent).detail); window.addEventListener(DONO, ouve); return () => window.removeEventListener(DONO, ouve);
 }
 /** O endereço que estava com outro projeto ficou livre, ou já não se sabe de quem é? Aí vale olhar de novo. */
 export async function liberou(root: string, url: string): Promise<boolean> {

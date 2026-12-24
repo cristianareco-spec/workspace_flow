@@ -100,6 +100,7 @@ type Bridge = {
     /** As fotos que já existem deste projeto. */ ver: (root: string) => Promise<Record<string, Retrato>>;
     /** Fotografa estas telas, uma de cada vez. Um pedido novo do mesmo projeto fica no lugar do anterior; com `junta`, entra na fila sem largar o resto. */ tirar: (root: string, itens: { id: string; url: string }[], junta?: boolean) => Promise<{ total: number; feitos: number; parou?: 'trocado' | 'parado' | 'sem-resposta' }>;
     parar: (root: string) => Promise<void>;
+    /** Esquece as fotos deste projeto: eram de outro, que respondia no endereço dele. */ esquecer: (root: string) => Promise<void>;
     /** Cada foto que chega. `andando`: a tela está sendo fotografada agora. */ onRetrato: (cb: (root: string, id: string, r: Retrato | { andando: true }) => void) => () => void;
   };
   /** Portão dos agentes: a pessoa libera, numa janela do sistema, que uma IA leia, edite ou rode um projeto. */

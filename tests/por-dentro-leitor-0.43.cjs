@@ -37,6 +37,22 @@ const LOJA = {
   certo(!JSON.stringify(r).includes('abacaxi'), 'o .env de verdade não aparece em lugar nenhum');
   igual([r.arquivos, r.cortado, r.git, r.mudou], [6, false, null, null], 'quantos arquivos, sem corte e sem git');
   certo(r.ms > 0 && r.quando > 1e12, 'tempo e hora da leitura', [r.ms, r.quando]);
+  // a assinatura: diz se o código ou o estilo mudou entre duas leituras, sem ninguém precisar ter visto a mudança acontecer
+  {
+    const z = path.join(raiz, 'assina'); poe(z, { ...LOJA, 'app/tela.css': '.a { color: red; }', 'app/tela.min.css': '.a{}', 'imagens/logo.svg': '<svg/>' });
+    const s1 = (await ler(z, {})).assinatura, s2 = (await ler(z, {})).assinatura;
+    certo(typeof s1 === 'string' && /^[0-9a-f]{20}$/.test(s1), 'a leitura traz a assinatura do código', s1);
+    igual(s2, s1, 'ler de novo sem mudar nada: a mesma assinatura');
+    fs.writeFileSync(path.join(z, 'README.md'), '# Outra coisa'); fs.writeFileSync(path.join(z, '.env'), 'SENHA=outra'); fs.writeFileSync(path.join(z, 'imagens/logo.svg'), '<svg></svg>'); fs.writeFileSync(path.join(z, 'app/tela.min.css'), '.b{}');
+    igual((await ler(z, {})).assinatura, s1, 'o que o leitor não lê (texto solto, .env, imagem, estilo gerado) não muda a assinatura');
+    fs.writeFileSync(path.join(z, 'app/pedidos/page.tsx'), LOJA['app/pedidos/page.tsx'].replace('Salvar', 'Gravar'));
+    const s3 = (await ler(z, {})).assinatura; certo(s3 !== s1, 'mudou uma palavra numa tela: a assinatura é outra', [s1, s3]);
+    fs.writeFileSync(path.join(z, 'app/tela.css'), '.a { color: blue; }');
+    const s4 = (await ler(z, {})).assinatura; certo(s4 !== s3, 'mudou uma folha de estilo: a assinatura é outra', [s3, s4]);
+    fs.writeFileSync(path.join(z, 'app/nova.css'), '.n {}');
+    certo((await ler(z, {})).assinatura !== s4, 'entrou uma folha de estilo nova: a assinatura é outra');
+    certo(!fs.readFileSync(path.join(z, '.env'), 'utf8').includes('abacaxi') && !JSON.stringify(await ler(z, {})).includes('SENHA'), 'e o .env continua sem ser aberto');
+  }
   certo(passos.length > 1 && passos.every((p) => p.feito <= p.total && p.total > 0 && ['lendo', 'ligando'].includes(p.fase)), 'progresso com conta de verdade', passos.slice(0, 4));
   igual([passos.at(-1).fase, passos.at(-1).feito === passos.at(-1).total], ['ligando', true], 'o progresso termina no fim');
   await ler(a, { antes: 'HEAD' }).then(() => certo(false, 'comparar sem git avisa'), (e) => certo(/git/i.test(e.message), 'comparar sem git avisa', e.message));

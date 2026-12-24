@@ -18,7 +18,7 @@ import { copiaDe } from './Abertos';
 import { leituras, leReal, useDaPasta, useVigia } from './lido';
 
 const VISTAS: [Vista | undefined, string, IconName, string][] = [
-  [undefined, 'Pastas', 'folder', 'As pastas do projeto, ligadas pelo que usam'], ['telas', 'Telas', 'monitor', 'Cada tela do projeto num cartão, com o retrato dela'], ['mapa', 'Mapa', 'rede', 'Que tela chama qual API, e em que dado ela mexe'],
+  [undefined, 'Pastas', 'folder', 'As pastas do projeto, ligadas pelo que usam'], ['telas', 'Telas', 'monitor', 'Cada tela do projeto num cartão com retrato'], ['mapa', 'Mapa', 'rede', 'Que tela chama qual API, e em que dado ela mexe'],
   ['dados', 'Dados', 'grid', 'Quem lê e quem grava cada dado'], ['mudou', 'O que mudou', 'history', 'As telas, APIs e dados que entraram ou saíram'],
 ];
 const haQuanto = (ms: number) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };

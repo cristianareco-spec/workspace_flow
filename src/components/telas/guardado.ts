@@ -1,12 +1,13 @@
 /**
  * O que a vista Telas guarda neste computador, por projeto (0.43): onde a pessoa pôs os cartões, o exemplo que ela escolheu
- * para cada endereço com um pedaço que muda, e o último endereço em que o projeto esteve no ar. Fica no armazenamento do
- * app, neste computador. O exemplo é da pessoa: a IA só fica sabendo que ele existe (data/telasParaIA.ts).
+ * para cada endereço com um pedaço que muda, o último endereço em que o projeto esteve no ar, e a assinatura do código que
+ * os retratos guardados mostram. Fica no armazenamento do app, neste computador. O exemplo é da pessoa: a IA só fica sabendo
+ * que ele existe (data/telasParaIA.ts).
  */
 import type { XY } from '../../data/telasProjeto';
 
 type Guardado<T> = Record<string, T>;
-export const LUGARES = 'trama.telas.lugares', EXEMPLOS = 'trama.telas.exemplos', ENDERECO = 'trama.telas.endereco';
+export const LUGARES = 'trama.telas.lugares', EXEMPLOS = 'trama.telas.exemplos', ENDERECO = 'trama.telas.endereco', RODADA = 'trama.telas.rodada';
 /** Por tela, o valor de cada pedaço do endereço. */
 export type Exemplos = Record<string, Record<string, string>>;
 

@@ -2,7 +2,7 @@
  * As telas do projeto em cartões (0.43, parte 2 do Editor de telas) no app de verdade, com um projeto de verdade no ar.
  *
  * O caminho inteiro da pessoa: traz o projeto para a Frota, abre a aba Telas, vê um cartão por tela, roda o projeto, e a
- * câmera escondida tira o retrato de cada uma. Depois: a tela que pede um código no endereço, a tela que tenta sair do
+ * câmera escondida tira o retrato de cada uma. Depois: a tela com um pedaço do endereço que muda, a tela que tenta sair do
  * computador, a tela de sair (que fica sem retrato), a tela que pede permissões, abrir o Editor de telas pelo cartão, a IA
  * de fora, o login feito no editor que vale para os retratos, o retrato que se renova quando o código muda, e o projeto que para.
  *
@@ -79,7 +79,7 @@ try {
   await t.foto('vista-2-retratos');
 
   /* ---------- a tela sem exemplo: a pessoa escreve um ---------- */
-  const cli = cartao('/cliente/:nome'); ok(/pede um código no endereço/.test(await cli.locator('.tq-exemplo').innerText()), 'sem exemplo no código, o cartão pede um'); eq(await cli.locator('.tq-foto').count(), 0, 'e não fotografa um endereço inventado');
+  const cli = cartao('/cliente/:nome'); ok(/tem um pedaço que muda/.test(await cli.locator('.tq-exemplo').innerText()), 'sem exemplo no código, o cartão pede um'); eq(await cli.locator('.tq-foto').count(), 0, 'e não fotografa um endereço inventado');
   await cli.locator('.tq-exemplo input').fill(DIGITADO); await cli.getByRole('button', { name: 'Usar' }).click();
   ok(await temCor('/cliente/:nome', COR['/cliente/:nome']), 'com o exemplo, o retrato vem', await cor('/cliente/:nome')); eq((await cli.locator('.tq-ex').innerText()).trim(), DIGITADO, 'e o exemplo fica à vista, para trocar');
   eq(await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('trama.telas.exemplos') ?? '{}'))[0]), { 'tela:/cliente/:nome': { nome: DIGITADO } }, 'o exemplo fica guardado neste computador');

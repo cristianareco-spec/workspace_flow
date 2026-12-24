@@ -142,6 +142,7 @@ contextBridge.exposeInMainWorld('trama', {
     ver: (root) => ipcRenderer.invoke('telas:retratos', root),
     tirar: (root, itens, junta) => ipcRenderer.invoke('telas:retratar', root, itens, junta === true),
     parar: (root) => ipcRenderer.invoke('telas:retratos-parar', root),
+    esquecer: (root) => ipcRenderer.invoke('telas:retratos-esquecer', root),
     onRetrato: (cb) => { const h = (_e, root, id, r) => cb(root, id, r); ipcRenderer.on('telas:retrato', h); return () => ipcRenderer.removeListener('telas:retrato', h); },
   },
   agente: {
