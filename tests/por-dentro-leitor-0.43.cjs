@@ -118,6 +118,34 @@ const LOJA = {
   igual((await ler(d, {})).sistema.pecas.map((p) => p.id), ['tela:/'], 'atalho para fora da pasta não é seguido');
   const cort = await ler(b, { maxArquivos: 3 }); igual([cort.cortado, cort.arquivos <= 3], [true, true], 'pasta grande demais: lê até o limite e avisa');
 
+  /* ---------- a configuração que diz o endereço do projeto: é lida, e só ela, entre os *.config.* ---------- */
+  igual(['vite.config.ts', 'next.config.mjs', 'svelte.config.js', 'nuxt.config.ts', 'vue.config.js', 'react-router.config.ts', 'web/vite.config.ts', 'apps/web/next.config.js'].filter((f) => !interessa(f)), [], 'as configurações que dizem o endereço do projeto são lidas');
+  igual(['tailwind.config.js', 'postcss.config.cjs', 'eslint.config.mjs', 'vitest.config.ts', 'playwright.config.ts', 'a/b/c/vite.config.ts', 'node_modules/x/vite.config.js', '.cache/vite.config.js', 'tests/vite.config.ts', 'dist/vite.config.js'].filter(interessa), [], 'as outras configurações continuam de fora');
+  {
+    const v = path.join(raiz, 'vite'), cfg = (base) => `import { defineConfig } from 'vite';\nexport default defineConfig({ base: '${base}', plugins: [] });`;
+    poe(v, { 'package.json': JSON.stringify({ dependencies: { react: '19', 'react-router-dom': '7', vite: '6' } }), 'vite.config.ts': cfg('/loja/'), 'src/main.tsx': "import { BrowserRouter, Routes, Route } from 'react-router-dom';\nimport A from './A';\nexport const App = () => <BrowserRouter basename={import.meta.env.BASE_URL}><Routes><Route path=\"/clientes\" element={<A />} /></Routes></BrowserRouter>;", 'src/A.tsx': 'export default function A() { return <h1>A</h1>; }' });
+    const um = await ler(v, {});
+    igual([um.sistema.comeco, um.sistema.pecas.filter((x) => x.tipo === 'tela').map((x) => x.id)], ['/loja', ['tela:/clientes']], 'o leitor devolve o começo do endereço junto com as telas');
+    poe(v, { 'vite.config.ts': cfg('/outra/') }); const dois = await ler(v, {});
+    igual([dois.sistema.comeco, dois.assinatura !== um.assinatura], ['/outra', true], 'mudar o começo muda a assinatura: os retratos antigos deixam de valer');
+  }
+
+  /* ---------- páginas .html: lidas depois do código, sem tirar o código da leitura, e nunca as de pasta gerada ---------- */
+  igual(['index.html', 'public/sobre.html', 'docs/guia.htm'].filter((f) => !interessa(f)), [], 'as páginas de um site são lidas');
+  igual(['htmlcov/index.html', 'storybook-static/iframe.html', '_site/a.html', 'coverage/lcov-report/x.html', 'playwright-report/index.html', 'templates/base.html', 'tests/fixtures/a.html', 'tmp/b.html'].filter(interessa), [], 'as de pasta gerada, de modelo e de teste nem são abertas');
+  {
+    const g = path.join(raiz, 'grande'), pag = (t) => `<!doctype html><html><head><title>${t}</title></head><body>${'<p>texto</p>'.repeat(200)}</body></html>`, telas = (r) => r.sistema.pecas.filter((x) => x.tipo === 'tela').map((x) => x.id).sort();
+    poe(g, { 'package.json': JSON.stringify({ dependencies: { next: '15' } }), 'app/page.tsx': 'export default function P() { return <h1>oi</h1>; }', 'app/pedidos/page.tsx': 'export default function P() { return <h1>pedidos</h1>; }', 'lib/a.ts': 'export const a = 1;' });
+    for (let i = 0; i < 40; i++) poe(g, { [`aa-manual/pagina-${i}.html`]: pag(`Manual ${i}`) }); // 40 páginas de 2,5 KB, antes do código no alfabeto
+    const r = await ler(g, { maxBytes: 50_000 });
+    igual([telas(r), r.cortado, r.arquivos], [['tela:/', 'tela:/pedidos'], false, 44], 'o código é lido antes das páginas: um manual em .html, mesmo vindo antes no alfabeto, não tira o código da leitura');
+    const c = await ler(g, { maxBytesPaginas: 30_000 });
+    igual([telas(c), c.cortado, c.arquivos < 44], [['tela:/', 'tela:/pedidos'], false, true], 'as páginas têm um teto só delas: passou dele, o código continua inteiro, e a leitura não diz que faltou projeto');
+    const h = path.join(raiz, 'so-paginas'); poe(h, { 'index.html': pag('Início') }); for (let i = 0; i < 40; i++) poe(h, { [`pagina-${i}.html`]: pag(`Página ${i}`) });
+    const inteiro = await ler(h), parte = await ler(h, { maxBytesPaginas: 30_000 });
+    igual([inteiro.cortado, telas(inteiro).length, parte.cortado, telas(parte).length < 41], [false, 41, true, true], 'num site só de páginas, passar do teto delas é ler uma parte do projeto, e a leitura avisa');
+  }
+
   /* ---------- o exemplo da versão web é o que o leitor acha hoje ---------- */
   igual(escrito(await lerLoja()) === guardado(), true, 'o exemplo guardado está em dia (senão: node tests/apoio/loja.cjs --grava)');
 })().catch((e) => { erros.push(`ERRO: ${e.stack}`); }).finally(() => {

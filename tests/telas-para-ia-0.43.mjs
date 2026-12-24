@@ -145,5 +145,15 @@ const ix = le(LOJA), m = T.telasDe(ix), de = (rota) => m.telas.find((t) => t.rot
   const a = I.acharTela(m, 'Clientes'); certo('tela' in a && a.tela.solta === true, 'e continua achável pelo nome', a);
 }
 
+/* ---------- o projeto servido num caminho: o retrato foi tirado depois de /docs ---------- */
+{
+  const ix = le({ ...LOJA, 'next.config.mjs': "export default { basePath: '/docs' };" }), m = T.telasDe(ix), ped = m.telas.find((t) => t.rota === '/pedidos/[id]');
+  igual(T.comecoDe(ix.s), '/docs', 'o leitor achou o começo do endereço');
+  const da = (o) => I.telasParaIA(m, ix, o).telas.find((t) => t.endereco === '/pedidos/[id]');
+  igual(da({ fotos: { [ped.id]: { foto: 'x', url: 'http://localhost:3000/docs/pedidos/12', foi: '/docs/pedidos/12/itens' } } }).abre_em, '/docs/pedidos/12/itens', 'o retrato tirado no endereço que o próprio código escreve continua contando para onde a tela mandou');
+  igual(da({ fotos: { [ped.id]: { foto: 'x', url: 'http://localhost:3000/pedidos/12', foi: '/pedidos/12/itens' } } }).abre_em, undefined, 'a foto tirada fora do começo não é a do endereço do código');
+  igual(da({ digitados: { [ped.id]: { id: '77' } }, fotos: { [ped.id]: { foto: 'x', url: 'http://localhost:3000/docs/pedidos/77', foi: '/docs/pedidos/77/itens' } } }).abre_em, undefined, 'e o retrato tirado com o valor da pessoa continua sem contar');
+}
+
 console.log(erros.length ? `${erros.join('\n')}\ntelas-para-ia: ${erros.length} de ${n} falharam` : `telas-para-ia: ${n} conferências, tudo certo`);
 process.exit(erros.length ? 1 : 0);

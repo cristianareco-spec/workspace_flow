@@ -17,6 +17,7 @@ const { usosDe } = require('./sistema/usos.cjs');
 const { entradas, horario } = require('./sistema/entradas.cjs');
 const { gatilhos, junta, MAX_GATILHOS } = require('./sistema/gatilho.cjs');
 const { paginas } = require('./sistema/paginas.cjs');
+const { comecoDe } = require('./sistema/comeco.cjs');
 
 const ORDEM = ['tela', 'moldura', 'acao', 'api', 'tarefa', 'rotina', 'tabela', 'armazem', 'externo', 'modulo'];
 const MAX_ARQUIVO = 400 * 1024, MAX_PROVAS = 6, MAX_PASSOS = 6000, MAX_FUNDO = 16, MAX_QUEM = 400;
@@ -61,7 +62,9 @@ function* passos(textos) {
   // Um site sem framework: as páginas .html são as telas (sistema/paginas.cjs).
   if (![...S.entradas.values()].some((e) => e.tipo === 'tela')) { const p = paginas(textos); for (const t of p.telas) S.entradas.set(t.id, t); S.daPagina = p.fios; }
   yield;
-  return yield* montar(S);
+  // O projeto servido num caminho (/loja/): as telas ficam depois dele. Só entra na leitura quando existe.
+  const sistema = yield* montar(S), comeco = comecoDe(textos, S.comecos);
+  return comeco ? { ...sistema, comeco } : sistema;
 }
 
 function* montar(S) {

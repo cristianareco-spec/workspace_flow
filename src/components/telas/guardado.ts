@@ -12,7 +12,16 @@ export const LUGARES = 'trama.telas.lugares', EXEMPLOS = 'trama.telas.exemplos',
 export type Exemplos = Record<string, Record<string, string>>;
 
 export const ler = <T>(chave: string): Guardado<T> => { try { const x = JSON.parse(localStorage.getItem(chave) ?? '{}'); return x && typeof x === 'object' ? (x as Guardado<T>) : {}; } catch { return {}; } };
-export const guardar = <T>(chave: string, root: string, v: T | undefined) => { try { const tudo = ler<T>(chave); if (v === undefined) delete tudo[root]; else tudo[root] = v; localStorage.setItem(chave, JSON.stringify(tudo)); } catch { /* sem armazenamento: vale até fechar */ } };
+/** Quantos projetos cada lista guarda. Passou disso, saem os que foram guardados há mais tempo. */
+export const MAX_PROJETOS = 200;
+export const guardar = <T>(chave: string, root: string, v: T | undefined) => {
+  try {
+    const tudo = ler<T>(chave);
+    delete tudo[root]; // o que é mexido agora volta para o fim da fila
+    if (v !== undefined) { tudo[root] = v; const ks = Object.keys(tudo); for (const k of ks.slice(0, Math.max(0, ks.length - MAX_PROJETOS))) delete tudo[k]; }
+    localStorage.setItem(chave, JSON.stringify(tudo));
+  } catch { /* sem armazenamento: vale até fechar */ }
+};
 
 /** Só o que tem cara de lugar: o que veio estragado do armazenamento não move cartão nenhum. */
 export const soPontos = (m: unknown): Record<string, XY> => (m && typeof m === 'object' ? Object.fromEntries(Object.entries(m as Record<string, XY>).filter(([, v]) => Number.isFinite(v?.x) && Number.isFinite(v?.y))) : {});

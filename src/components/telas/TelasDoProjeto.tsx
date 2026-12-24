@@ -11,7 +11,7 @@ import { abrirTelas, useAbertos } from '../../data/frotaAbertos';
 import { comPedido, desdeDe, fimDoTexto, pedidoAqui, quemMexe, type NaPeca, type Olhar } from '../../data/frotaPorDentro';
 import { useModoLeve } from '../../data/modoLeve';
 import { guardarRascunho } from '../../data/rascunhos';
-import { contagem, encerraSessao, enderecoDaTela, enderecoDe, exemploServe, exemplosDe, LARG_TELA, moldesDe, montarTelas, rodadaDevida, rotaDe, telasDe, type ParaFoto, type TelaProj, type XY } from '../../data/telasProjeto';
+import { comecoDe, contagem, encerraSessao, enderecoDaTela, enderecoDe, exemploServe, exemplosDe, LARG_TELA, moldesDe, montarTelas, rodadaDevida, rotaDe, telasDe, type ParaFoto, type TelaProj, type XY } from '../../data/telasProjeto';
 import { abrirEditor, abrirTerminal, copiaDe } from '../frota/Abertos';
 import { leituras, leReal, useDaPasta, useLido, useVigia, useVigiar } from '../frota/lido';
 import { Pontas } from '../frota/Nos';
@@ -43,7 +43,7 @@ const vezes = (n: number, um: string, mais: string) => `${n} ${n === 1 ? um : ma
 type Ctx = {
   demo: boolean; /** O projeto responde num endereço deste computador. */ noAr: boolean; /** Há uma rodada de retratos em curso. */ rodando: boolean;
   fotos: Record<string, Retrato>; agora: string; enderecos: Map<string, string>; valores: Map<string, Record<string, string>>;
-  quem: Map<string, NaPeca[]>; /** Telas que só existem na cópia do agente: o projeto no ar ainda não as tem. */ novas: Set<string>; /** A vista mostra a cópia de um agente; o editor e os retratos são do projeto no ar. */ copia: boolean;
+  quem: Map<string, NaPeca[]>; /** Telas que só existem na cópia do agente: o projeto no ar ainda não as tem. */ novas: Set<string>; /** A vista mostra a cópia de um agente; o editor e os retratos são do projeto no ar. */ copia: boolean; /** O começo do endereço das telas, num projeto servido em /loja/. */ comeco: string;
   abrir: (t: TelaProj) => void; codigo?: (t: TelaProj) => void; mapa: (t: TelaProj) => void; pedir: (t: TelaProj) => void;
   exemplo: (t: TelaProj, v: Record<string, string>) => void; deNovo: (t: TelaProj) => void; verTarefa: (id: string) => void;
 };
@@ -79,12 +79,14 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
   /* o endereço de cada tela: o exemplo que a pessoa escolheu, ou um que o próprio código escreve */
   const [exemplos, setExemplos] = useState<Exemplos>(() => exemplosGuardados(root));
   const valores = useMemo(() => new Map((m?.telas ?? []).filter((t) => t.pedacos.length).map((t) => [t.id, { ...(ix ? exemplosDe(ix, t) : {}), ...exemplos[t.id] }])), [m, ix, exemplos]);
-  const enderecos = useMemo(() => new Map((m?.telas ?? []).map((t) => [t.id, demo ? enderecoTelaExemplo(t.rota) : noAr ? enderecoDe(r.url, t, valores.get(t.id)) : ''])), [m, demo, noAr, r.url, valores]);
+  // o projeto servido num caminho (/loja/): o começo vem da leitura do código, nunca do endereço que o terminal imprimiu
+  const comeco = useMemo(() => comecoDe(leitura?.sistema), [leitura]);
+  const enderecos = useMemo(() => new Map((m?.telas ?? []).map((t) => [t.id, demo ? enderecoTelaExemplo(t.rota) : noAr ? enderecoDe(r.url, t, valores.get(t.id), comeco) : ''])), [m, demo, noAr, r.url, valores, comeco]);
 
   /* os retratos */
   const { fotos, agora, rodada, parou, visto } = useRetratos(root), cam = temCamera && !demo;
   // a tela de sair fica de fora: a câmera usa a sessão do Editor de telas, e abrir essa tela tiraria a pessoa da conta dela
-  const itens = useMemo(() => (cam && noAr && m ? m.telas.flatMap((t) => { const url = novas.has(t.id) ? '' : enderecos.get(t.id) ?? ''; return url && !encerraSessao(rotaDe(url)) ? [{ id: t.id, url }] : []; }) : []), [cam, noAr, m, enderecos, novas]);
+  const itens = useMemo(() => (cam && noAr && m ? m.telas.flatMap((t) => { const url = novas.has(t.id) ? '' : enderecos.get(t.id) ?? ''; return url && !encerraSessao(rotaDe(url, comeco)) ? [{ id: t.id, url }] : []; }) : []), [cam, noAr, m, enderecos, novas, comeco]);
   useEffect(() => { if (cam) void verRetratos(root); }, [cam, root]);
   // o Editor de telas provou que quem responde no endereço é outro projeto: as fotos tiradas dele não são deste
   useEffect(() => aoProvar((d) => { if (d.root === root && d.dono === 'outro') esquecerRetratos(root); }), [root]);
@@ -135,10 +137,10 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
   useEffect(() => { const url = pedida.current && enderecos.get(pedida.current); if (!url) return; pedida.current = ''; if (editorAberto(root)) abrirTelas(root, nome, url); }, [enderecos, root, nome]);
 
   const ctx = useMemo<Ctx>(() => ({
-    demo, noAr, rodando: !!rodada, fotos, agora, enderecos, valores, quem, novas, copia: !!lente, verTarefa,
+    demo, noAr, rodando: !!rodada, fotos, agora, enderecos, valores, quem, novas, copia: !!lente, comeco, verTarefa,
     // a tela sem endereço próprio aparece por dentro do app: o editor abre na entrada do projeto, e a pessoa chega até ela
     // a tela que só existe na cópia do agente não abre no editor: o projeto no ar ainda não a tem
-    abrir: (t) => { if (novas.has(t.id)) return; const url = t.solta ? (noAr ? enderecoDaTela(r.url, '/') : '') : enderecos.get(t.id); pedida.current = url || t.solta ? '' : t.id; abrirTelas(root, nome, url || undefined); },
+    abrir: (t) => { if (novas.has(t.id)) return; const url = t.solta ? (noAr ? enderecoDaTela(r.url, '/', {}, comeco) : '') : enderecos.get(t.id); pedida.current = url || t.solta ? '' : t.id; abrirTelas(root, nome, url || undefined); },
     codigo: leReal ? (t) => { if (t.arquivo) abrirEditor(pasta, t.arquivo, lente?.titulo ?? nome, t.linha ?? 1); } : undefined,
     mapa: (t) => ir({ ver: 'mapa', lente: olhar.lente, foco: t.id }),
     pedir: (t) => {
@@ -148,10 +150,10 @@ export function TelasDoProjeto({ root, nome, tarefas, olhar, lente, ir, verTaref
     exemplo: (t, v) => {
       const limpo = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim().slice(0, 200)]).filter(([, x]) => x && exemploServe(x)));
       setExemplos((a) => { const n = { ...a }; if (Object.keys(limpo).length) n[t.id] = limpo; else delete n[t.id]; guardar(EXEMPLOS, root, Object.keys(n).length ? n : undefined); return n; });
-      const url = noAr && cam ? enderecoDe(r.url, t, { ...(ix ? exemplosDe(ix, t) : {}), ...limpo }) : ''; if (url) tirarUm(root, t.id, url);
+      const url = noAr && cam ? enderecoDe(r.url, t, { ...(ix ? exemplosDe(ix, t) : {}), ...limpo }, comeco) : ''; if (url) tirarUm(root, t.id, url);
     },
     deNovo: (t) => { const url = enderecos.get(t.id); if (url && cam) tirarUm(root, t.id, url); },
-  }), [demo, noAr, rodada, fotos, agora, enderecos, valores, quem, novas, verTarefa, root, nome, pasta, lente, ir, olhar.lente, cam, r.url, ix]);
+  }), [demo, noAr, rodada, fotos, agora, enderecos, valores, quem, novas, comeco, verTarefa, root, nome, pasta, lente, ir, olhar.lente, cam, r.url, ix]);
 
   if (!ix || !leitura || !m) return (
     <div className="fr-ws fr-vazio">{
@@ -272,7 +274,7 @@ const ABRIU_EM = 'Ao abrir este endereço, o projeto levou para outro. Pode ser 
 const SAI_PARA = 'A tela tentou sair deste computador. O trama não deixou.';
 /** O retrato, ou o motivo de ainda não haver um. Tocar abre a tela no editor. */
 function Foto({ t, f, url, nova, c }: { t: TelaProj; f?: Retrato; url: string; nova: boolean; c: Ctx }) {
-  const agora = c.agora === t.id, [pulsa, setPulsa] = useState(false), sai = !c.demo && !t.solta && encerraSessao(url ? rotaDe(url) : t.rota);
+  const agora = c.agora === t.id, [pulsa, setPulsa] = useState(false), sai = !c.demo && !t.solta && encerraSessao(url ? rotaDe(url, c.comeco) : t.rota);
   // a foto ficou diferente da anterior: o cartão acende um instante
   useEffect(() => { if (!f?.mudou) return; setPulsa(true); const h = window.setTimeout(() => setPulsa(false), 1600); return () => window.clearTimeout(h); }, [f?.quando, f?.mudou]);
   const motivo: [IconName, string] | null = c.demo ? null

@@ -10,13 +10,19 @@ const { execFile } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { analisarAosPoucos, comparar } = require('../sistema.cjs');
 const { FORA } = require('./modulos.cjs');
+const { eConfig } = require('./comeco.cjs');
+const { NAO_E_SITE } = require('./paginas.cjs');
 
 const PULA = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'vendor', '__pycache__', 'venv', 'release', 'target', 'Pods', 'bin', 'obj']);
 const INTERESSA = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|py|sql|prisma|html?)$|(?:^|\/)(?:package|vercel|(?:ts|js)config(?:\.\w+)?)\.json$|(?:^|\/)\.env\.(?:example|sample|template)$/i;
-const interessa = (f) => INTERESSA.test(f) && !FORA.test(f);
-const MAX_ARQUIVOS = 20000, MAX_BYTES = 160e6, MAX_CODIGO = 400 * 1024, MAX_SQL = 2e6;
 /** Páginas .html: bastam as primeiras. Um manual gerado, com milhares delas, não é o projeto. */
-const MAX_PAGINAS = 600, PAGINA = /\.html?$/i;
+const MAX_PAGINAS = 600, MAX_BYTES_PAGINAS = 40e6, PAGINA = /\.html?$/i;
+/**
+ * O que o leitor abre: o código, as páginas de um site (fora as de pasta gerada, de teste ou de modelo) e, entre os
+ * arquivos de configuração, só os que dizem em que endereço o projeto é servido (sistema/comeco.cjs).
+ */
+const interessa = (f) => (INTERESSA.test(f) && !FORA.test(f) && !(PAGINA.test(f) && NAO_E_SITE.test(f))) || eConfig(f);
+const MAX_ARQUIVOS = 20000, MAX_BYTES = 160e6, MAX_CODIGO = 400 * 1024, MAX_SQL = 2e6;
 /** Folhas de estilo, fora as que uma ferramenta gera. Não entram no mapa, mas mudam a cara das telas. */
 const ESTILO = /\.(?:css|scss|sass|less|styl|pcss)$/i, GERADO = /\.min\.css$/i, MAX_ESTILOS = 4000;
 const estilo = (f) => ESTILO.test(f) && !GERADO.test(f);
@@ -26,8 +32,10 @@ const COMMIT = /^(?:HEAD|[0-9a-f]{7,40})$/;
 /** Os arquivos que contam a história do projeto, sem abrir nenhum. E as folhas de estilo, que só entram na assinatura. */
 async function lista(base, max) {
   const out = [], paginas = [], estilos = [], pilha = [''];
-  // as páginas mais perto da raiz primeiro: são as do site, e não as de um manual gerado lá no fundo
-  const com = (l) => [...l, ...paginas.sort((a, b) => a.split('/').length - b.split('/').length || (a < b ? -1 : 1)).slice(0, MAX_PAGINAS)].sort();
+  // O código vem primeiro, e as páginas depois: um manual enorme em .html não tira o código da leitura.
+  // Das páginas, as mais perto da raiz: são as do site, e não as de um manual gerado lá no fundo.
+  const com = (l) => [...l.sort(), ...paginas.sort((a, b) => a.split('/').length - b.split('/').length || (a < b ? -1 : 1)).slice(0, MAX_PAGINAS).sort()];
+  const sobrou = () => paginas.length > MAX_PAGINAS;
   while (pilha.length) {
     const d = pilha.pop();
     let l; try { l = await fsp.readdir(path.join(base, d), { withFileTypes: true }); } catch { continue; }
@@ -36,22 +44,25 @@ async function lista(base, max) {
       if (e.isDirectory()) { if (!PULA.has(e.name) && e.name[0] !== '.') pilha.push(f); }
       else if (e.isFile() && interessa(f)) {
         if (PAGINA.test(f)) { if (paginas.length < max) paginas.push(f); continue; }
-        if (out.length >= max) return { arquivos: com(out), estilos: estilos.sort(), cortado: true };
+        if (out.length >= max) return { arquivos: com(out), estilos: estilos.sort(), cortado: true, paginasDeFora: sobrou() };
         out.push(f);
       }
       else if (e.isFile() && estilo(f) && estilos.length < MAX_ESTILOS) estilos.push(f);
     }
   }
-  return { arquivos: com(out), estilos: estilos.sort(), cortado: false };
+  return { arquivos: com(out), estilos: estilos.sort(), cortado: false, paginasDeFora: sobrou() };
 }
 
-async function textosDe(base, { maxArquivos = MAX_ARQUIVOS, avisa, parou }) {
-  const { arquivos, estilos, cortado } = await lista(base, maxArquivos), textos = new Map(), marca = createHash('sha1');
-  let bytes = 0, corta = cortado;
+async function textosDe(base, { maxArquivos = MAX_ARQUIVOS, maxBytes = MAX_BYTES, maxBytesPaginas = MAX_BYTES_PAGINAS, avisa, parou }) {
+  const { arquivos, estilos, cortado, paginasDeFora } = await lista(base, maxArquivos), textos = new Map(), marca = createHash('sha1');
+  let bytes = 0, daPagina = 0, corta = cortado, semPaginas = paginasDeFora;
   for (let i = 0; i < arquivos.length && !parou?.(); i += 24) {
-    if (bytes > MAX_BYTES) { corta = true; break; }
+    // As páginas têm a conta delas: o que pesam não entra na do código, que já foi lido. E as que ficam de fora não
+    // querem dizer que faltou código: quem decide se isso importa é a leitura, quando as telas vêm das páginas.
+    if (PAGINA.test(arquivos[i])) { if (daPagina > maxBytesPaginas) { semPaginas = true; break; } }
+    else if (bytes > maxBytes) { corta = true; break; }
     const lote = await Promise.all(arquivos.slice(i, i + 24).map(async (f) => { try { const p = path.join(base, f), st = await fsp.stat(p); return cabe(f, st.size) ? await fsp.readFile(p, 'utf8') : undefined; } catch { return undefined; } }));
-    lote.forEach((t, k) => { if (t !== undefined) { textos.set(arquivos[i + k], t); bytes += t.length; marca.update(`${arquivos[i + k]}\0${t.length}\0`); marca.update(t); } });
+    lote.forEach((t, k) => { if (t !== undefined) { textos.set(arquivos[i + k], t); bytes += t.length; if (PAGINA.test(arquivos[i + k])) daPagina += t.length; marca.update(`${arquivos[i + k]}\0${t.length}\0`); marca.update(t); } });
     avisa?.({ fase: 'lendo', feito: Math.min(i + 24, arquivos.length), total: arquivos.length });
   }
   // as folhas de estilo não são abertas: para saber se alguma mudou, bastam o tamanho e a hora de cada uma
@@ -59,7 +70,7 @@ async function textosDe(base, { maxArquivos = MAX_ARQUIVOS, avisa, parou }) {
     const lote = await Promise.all(estilos.slice(i, i + 48).map((f) => fsp.stat(path.join(base, f)).then((st) => `${f}\0${st.size}\0${Math.round(st.mtimeMs)}\0`, () => '')));
     for (const x of lote) marca.update(x);
   }
-  return { textos, cortado: corta, assinatura: marca.digest('hex').slice(0, 20) };
+  return { textos, cortado: corta, semPaginas, assinatura: marca.digest('hex').slice(0, 20) };
 }
 
 /** Git só para ler, sem rodar nada que a configuração do projeto peça. */
@@ -118,10 +129,10 @@ async function comoEra(base, sha, textos) {
  * `assinatura`: um texto curto que só muda quando o código lido ou uma folha de estilo muda. Quem guarda algo tirado do código
  * (os retratos das telas) sabe por ela se ainda vale, mesmo que a mudança tenha acontecido com o trama fechado.
  */
-async function ler(base, { antes, avisa, parou, maxArquivos } = {}) {
+async function ler(base, { antes, avisa, parou, maxArquivos, maxBytes, maxBytesPaginas } = {}) {
   const t = Date.now();
   try { if (!(await fsp.stat(base)).isDirectory()) throw 0; } catch { throw new Error('Pasta não encontrada.'); }
-  const { textos, cortado, assinatura } = await textosDe(base, { maxArquivos, avisa, parou }), quando = Date.now();
+  const { textos, cortado: semCodigo, semPaginas, assinatura } = await textosDe(base, { maxArquivos, maxBytes, maxBytesPaginas, avisa, parou }), quando = Date.now();
   const historico = historia(base), era = antes ? await comoEra(base, antes, textos) : null;
   const sistema = await analisarAosPoucos(textos, { fatia: 40, parou, avisa: (p) => avisa?.({ fase: 'ligando', ...p }) });
   let mudou = null;
@@ -130,6 +141,8 @@ async function ler(base, { antes, avisa, parou, maxArquivos } = {}) {
     const velho = igual ? sistema : await analisarAosPoucos(era.antes, { fatia: 40, parou, avisa: (p) => avisa?.({ fase: 'comparando', ...p }) });
     if (velho) { const d = comparar(velho, sistema), saiu = new Set(d.pecas.saiu); mudou = { desde: antes, arquivos: era.arquivos, ...d, antigas: velho.pecas.filter((p) => saiu.has(p.id)) }; }
   }
+  // páginas .html de fora só são "uma parte do projeto" quando as telas dele vêm das páginas
+  const cortado = semCodigo || (semPaginas && !!sistema?.pecas.some((p) => p.tipo === 'tela' && PAGINA.test(p.arquivo ?? '')));
   return { sistema, arquivos: textos.size, cortado, ms: Date.now() - t, quando, assinatura, git: await historico, mudou };
 }
 

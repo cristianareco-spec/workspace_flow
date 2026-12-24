@@ -15,7 +15,7 @@ import { abrirTelas, useAbertos } from '../../data/frotaAbertos';
 import type { Indice } from '../../data/porDentro';
 import { enderecoLocal } from '../../data/telas/gente';
 import { acharTela, DO_CODIGO, exemploDaIA, telasParaIA } from '../../data/telasParaIA';
-import { encerraSessao, enderecoDaTela, exemplosDe, rotaDe, telasDe } from '../../data/telasProjeto';
+import { comecoDe, encerraSessao, enderecoDaTela, exemplosDe, rotaDe, telasDe } from '../../data/telasProjeto';
 import { leituras } from '../frota/lido';
 import { enderecoGuardado, exemplosGuardados } from './guardado';
 import { retratosDe, verRetratos } from './retratos';
@@ -79,10 +79,12 @@ export async function abrirTelaIA(root: string, projeto: string, pedido: string,
       return { tela: t.nome, aberta: false, output: { ...quem(id), aberta: false, motivo: 'O projeto está parado: a tela só aparece com ele no ar.', proximo_passo: 'A janela do Editor de telas abriu, sem a tela. Quem põe o projeto para rodar é a pessoa, nessa janela ou na aba Telas. Com o projeto no ar, chame abrir_tela_no_editor de novo.', aviso: DO_CODIGO } };
     }
     // do exemplo mais fraco ao mais forte: o que o código escreve, o que a pessoa escolheu, e o que veio neste pedido
-    url = t.solta ? enderecoDaTela(base, '/') : enderecoDaTela(base, t.rota, { ...exemplosDe(ix, t), ...exemplosGuardados(root)[t.id], ...exemploDaIA(t, exemplo) });
+    // o projeto servido num caminho (/loja/): o começo vem da leitura do código, e não do que a IA mandou
+    const comeco = comecoDe(ix.s);
+    url = t.solta ? enderecoDaTela(base, '/', {}, comeco) : enderecoDaTela(base, t.rota, { ...exemplosDe(ix, t), ...exemplosGuardados(root)[t.id], ...exemploDaIA(t, exemplo) }, comeco);
     if (!url) throw new Error(`O endereço desta tela tem um pedaço que muda a cada vez (${t.pedacos.join(', ')}), e falta um exemplo. Mande exemplo com um valor para cada pedaço, ou peça para a pessoa escolher um no cartão da tela, na aba Telas.`);
     // o exemplo também conta: /conta/:acao com "sair" é a tela de sair
-    if (!t.solta && encerraSessao(rotaDe(url))) return sair();
+    if (!t.solta && encerraSessao(rotaDe(url, comeco))) return sair();
   }
   const id = abrirTelas(root, projeto, url); mostrar();
   // dá um tempo para a tela abrir: a próxima ferramenta já encontra o editor pronto

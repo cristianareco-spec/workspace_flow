@@ -40,8 +40,9 @@ igual(sistema.pecas.filter((p) => p.tipo === 'tela').map((p) => p.rota).sort(), 
 const rotas = (l) => `import { createRoot } from 'react-dom/client';\nimport { BrowserRouter, Routes, Route } from 'react-router-dom';\n${l.map(([, n]) => `import ${n} from './pages/${n}';`).join('\n')}\ncreateRoot(document.getElementById('root')!).render(<BrowserRouter><Routes>${l.map(([r, n]) => `<Route path="${r}" element={<${n} />} />`).join('')}</Routes></BrowserRouter>);`;
 const pagina = (n) => `export default function ${n}() { return <h1>${n}</h1>; }`;
 const projeto = (l) => ({ 'package.json': PROJETO['package.json'], 'src/main.tsx': rotas(l), ...Object.fromEntries(l.map(([, n]) => [`src/pages/${n}.tsx`, pagina(n)])) });
-const sistema2 = analisar(new Map(Object.entries(projeto([['/', 'Inicio'], ['/lojas/:loja/pedidos/:id', 'Pedido'], ['/blog/:slug?', 'Blog']]))));
-igual(sistema2.pecas.filter((p) => p.tipo === 'tela').map((p) => p.rota).sort(), ['/', '/blog/:slug?', '/lojas/:loja/pedidos/:id'], 'o segundo projeto tem telas com pedaços que mudam');
+// o segundo projeto é servido num caminho (/painel/): o leitor acha isso na configuração dele
+const sistema2 = analisar(new Map(Object.entries({ ...projeto([['/', 'Inicio'], ['/lojas/:loja/pedidos/:id', 'Pedido'], ['/blog/:slug?', 'Blog']]), 'vite.config.ts': "import { defineConfig } from 'vite';\nexport default defineConfig({ base: '/painel/' });" })));
+igual([sistema2.pecas.filter((p) => p.tipo === 'tela').map((p) => p.rota).sort(), sistema2.comeco], [['/', '/blog/:slug?', '/lojas/:loja/pedidos/:id'], '/painel'], 'o segundo projeto tem telas com pedaços que mudam, e é servido em /painel');
 const copia = analisar(new Map(Object.entries(projeto([['/', 'Inicio'], ['/clientes', 'Clientes'], ['/novidades', 'Novidades']]))));
 const cmd = (porta, livre = false) => ({ comando: 'npm run dev', instalar: '', porta, motivo: 'package.json', gerenciador: 'npm', checks: { node: true, gerenciador: true, dependencias: true, portaLivre: livre } });
 
@@ -328,8 +329,10 @@ try {
       await t.foto('exemplo');
       await form.locator('input').nth(1).fill('12'); ok(await usar.isEnabled(), 'com os dois pedaços, dá para usar');
       await usar.click();
-      const alvo = `http://localhost:${PA}/lojas/centro/pedidos/12`;
-      ok(await ate(async () => (await t.chamadas('retratos.tirar')).some((c) => c[1].includes(alvo)), 8000), 'e a câmera fotografa o endereço montado com os dois', (await t.chamadas('retratos.tirar')).map((c) => c[1]));
+      const alvo = `http://localhost:${PA}/painel/lojas/centro/pedidos/12`, pedidos = async () => (await t.chamadas('retratos.tirar')).flatMap((c) => c[1]);
+      ok(await ate(async () => (await pedidos()).includes(alvo), 8000), 'e a câmera fotografa o endereço montado com os dois, depois do começo do projeto (/painel)', await pedidos());
+      const fora = (await pedidos()).filter((u) => !String(u).startsWith(`http://localhost:${PA}/painel/`));
+      igual([fora, (await pedidos()).includes(`http://localhost:${PA}/painel/`)], [[], true], 'num projeto servido em /painel, nenhum retrato é pedido fora dele, e a entrada é /painel/');
       // o pedaço que pode faltar
       const blog = cartao('/blog/:slug?');
       igual([await blog.locator('.tq-foto').count(), await blog.locator('.tq-exemplo').count()], [1, 0], 'a tela com um pedaço que pode faltar não pede exemplo: o endereço fecha sem ele');

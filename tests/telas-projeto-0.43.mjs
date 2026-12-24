@@ -78,6 +78,69 @@ igual(T.enderecoDaTela('http://localhost:3000/', '/pedidos/[id]'), '', 'sem exem
 igual(T.enderecoDaTela('http://localhost:3000/', '/pedidos/[id]', { id: 'A 12' }), 'http://localhost:3000/pedidos/A%2012', 'com exemplo, tem');
 igual(T.enderecoDaTela('http://localhost:3000/', '/docs/[[...partes]]'), 'http://localhost:3000/docs', 'o resto que pode faltar some do endereço');
 igual(T.enderecoDaTela('http://localhost:3000/', '/docs/[...partes]', { partes: 'guia/começo' }), 'http://localhost:3000/docs/guia/come%C3%A7o', 'o resto aceita mais de um nível');
+
+/* ---------- o projeto servido num caminho: /loja/clientes, e não /clientes ---------- */
+igual(T.enderecoDaTela('http://localhost:5173/', '/clientes', {}, '/loja'), 'http://localhost:5173/loja/clientes', 'com o começo do endereço, a tela fica depois dele');
+igual(T.enderecoDaTela('http://localhost:5173', '/', {}, '/loja'), 'http://localhost:5173/loja/', 'e a entrada é o próprio começo');
+igual(T.enderecoDaTela('http://localhost:3000/outra/coisa?x=1', '/pedidos/[id]', { id: '12' }, '/docs'), 'http://localhost:3000/docs/pedidos/12', 'o começo vem da configuração do projeto, nunca do endereço que o terminal imprimiu');
+igual(T.enderecoDe('http://localhost:5173', { rota: '/clientes', solta: false }, {}, '/loja'), 'http://localhost:5173/loja/clientes', 'o endereço do cartão leva o começo');
+igual(T.enderecoDe('http://localhost:5173', { rota: '/clientes', solta: true }, {}, '/loja'), '', 'a tela sem endereço continua sem');
+igual([T.comecoDe({ comeco: '/loja' }), T.comecoDe({ comeco: '/loja/' }), T.comecoDe({ comeco: '/a/b-c/d.e' }), T.comecoDe({}), T.comecoDe(undefined)], ['/loja', '/loja', '/a/b-c/d.e', '', ''], 'o começo, sem a barra do fim');
+igual(['//fora.com', '/a/../b', '/..', '/.', 'http://x', '/a b', '/a?x', '/a#b', 'loja', '/', '', 12, null, `/${'a'.repeat(90)}`, '/a\\b', '/%2e%2e'].map((c) => T.comecoDe({ comeco: c })).filter(Boolean), [], 'um começo que não é só pasta não vale');
+igual([T.rotaDe('http://localhost:5173/loja/clientes?x=1', '/loja'), T.rotaDe('http://localhost:5173/loja', '/loja'), T.rotaDe('http://localhost:5173/loja/', '/loja'), T.rotaDe('http://localhost:5173/lojas/x', '/loja'), T.rotaDe('http://localhost:5173/x', '')], ['/clientes', '/', '/', '/lojas/x', '/x'], 'o caminho de dentro do projeto, sem o começo');
+igual(T.encerraSessao(T.rotaDe('http://localhost:5173/sair/clientes', '/sair')), false, 'um projeto servido em /sair não faz de toda tela uma tela de sair');
+igual(T.encerraSessao(T.rotaDe('http://localhost:5173/loja/sair', '/loja')), true, 'e a tela de sair continua sendo');
+{ // o leitor acha o começo no roteador e na configuração do projeto, e só no que está escrito como texto fixo
+  const PAG = { 'src/A.tsx': 'export default function A() { return <h1>A</h1>; }' }, deps = (d) => JSON.stringify({ dependencies: d });
+  const rr = (roteador, config, mais = {}) => ({ 'package.json': deps({ react: '19', 'react-router-dom': '7', vite: '6' }), ...(config === undefined ? {} : { 'vite.config.ts': `import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\nexport default defineConfig({ ${config} plugins: [react()] });` }), 'src/main.tsx': `import { BrowserRouter, Routes, Route } from 'react-router-dom';\nimport A from './A';\nexport const App = () => <BrowserRouter${roteador}><Routes><Route path="/clientes" element={<A />} /></Routes></BrowserRouter>;`, ...PAG, ...mais });
+  const c = (o) => { const ix = le(o); return [T.comecoDe(ix.s), T.telasDe(ix).telas.map((t) => t.rota).join(' ')]; }, so = (o) => c(o)[0];
+  igual(c(rr(' basename={import.meta.env.BASE_URL}', "base: '/loja/',")), ['/loja', '/clientes'], 'Vite: o começo vem de base, e as telas continuam as mesmas');
+  igual(so(rr('', "base: './',")), '', 'Vite: base relativa não é começo');
+  igual(so(rr('', "base: '/',")), '', 'Vite: a raiz não é começo');
+  igual(so(rr('', "base: process.env.BASE ?? '/loja/',")), '', 'Vite: o que vem de uma variável só se sabe com o projeto rodando');
+  igual(so(rr('', "base: '/loja/' + nome,")), '', 'Vite: texto montado não vale');
+  igual(so(rr('', 'base: `/${nome}/`,')), '', 'Vite: crase com variável não vale');
+  igual(so(rr('', "build: { base: '/x/' }, server: { base: '/y/' },")), '', 'Vite: base dentro de outra chave não é a do projeto');
+  igual(so(rr('', "// base: '/velho/',\n")), '', 'o que está num comentário não conta');
+  igual(so(rr('', '', { 'vite.config.ts': "import { defineConfig } from 'vite';\nimport { VitePWA } from 'vite-plugin-pwa';\nexport default defineConfig({ plugins: [VitePWA({ base: '/pwa/' })] });" })), '', 'Vite: a opção de um plugin não é a do projeto');
+  igual(so(rr('', '', { 'vite.config.ts': "import { defineConfig } from 'vite';\nexport default defineConfig(({ mode }) => ({ base: '/loja/', plugins: [] }));" })), '/loja', 'Vite: configuração escrita como função');
+  igual(so(rr('', '', { 'vite.config.ts': "const config = { base: '/loja/' };\nmodule.exports = config;" })), '/loja', 'Vite: configuração guardada num nome');
+  igual(so(rr(' basename="/painel"', undefined)), '/painel', 'React Router: basename no roteador');
+  igual(so(rr(" basename={'/painel/'}", undefined)), '/painel', 'React Router: basename entre chaves');
+  igual(so(rr(' basename="/painel"', "base: '/loja/',")), '/painel', 'o roteador ganha da configuração');
+  igual(so(rr(' basename={BASE}', "base: '/loja/',")), '/loja', 'roteador com variável: vale a configuração');
+  igual(so({ ...rr('', undefined), 'src/main.tsx': "import { createBrowserRouter } from 'react-router-dom';\nimport A from './A';\nexport const router = createBrowserRouter([{ path: '/clientes', element: <A /> }], { basename: '/painel' });" }), '/painel', 'React Router: createBrowserRouter com basename');
+  igual(so({ ...rr(' basename="/um"', undefined), 'src/outro.tsx': "import { BrowserRouter } from 'react-router-dom';\nexport const B = () => <BrowserRouter basename=\"/dois\" />;" }), '', 'dois roteadores com começos diferentes: o trama não adivinha');
+  igual(so({ ...rr('', undefined), 'src/main.tsx': "import { createBrowserRouter } from 'react-router-dom';\nimport A from './A';\nexport const router = createBrowserRouter([{ path: '/clientes', element: <A />, handle: { basename: '/falso' } }]);" }), '', 'um basename perdido dentro de uma rota não é o do roteador');
+  igual(so({ ...rr('', undefined), 'src/main.tsx': "import { createBrowserRouter } from 'react-router-dom';\nimport A from './A';\nconst opcoes = { basename: '/painel' };\nexport const router = createBrowserRouter([{ path: '/clientes', element: <A /> }], opcoes);" }), '', 'opções do roteador numa variável: o trama não adivinha');
+  igual(so({ ...rr('', undefined), 'src/main.tsx': "import { HashRouter, Routes, Route } from 'react-router-dom';\nimport A from './A';\nexport const App = () => <HashRouter basename=\"/painel\"><Routes><Route path=\"/clientes\" element={<A />} /></Routes></HashRouter>;" }), '', 'no roteador de #, o basename não é começo de endereço');
+  igual(so({ ...rr('', undefined), 'src/util.ts': "import path from 'node:path';\nexport const basename = path.basename('/painel/x');\nexport const o = { basename: '/falso' };" }), '', 'um basename que não é do roteador não conta');
+  igual(so({ ...rr('', undefined), 'web/vite.config.ts': "export default { base: '/loja/' };" }), '/loja', 'a configuração pode estar uma pasta abaixo');
+  igual(so({ ...rr('', undefined), 'a/b/c/vite.config.ts': "export default { base: '/fundo/' };", 'node_modules/x/vite.config.js': "export default { base: '/nm/' };", 'tests/vite.config.ts': "export default { base: '/teste/' };" }), '', 'configuração lá no fundo, de biblioteca ou de teste não conta');
+  igual(so({ ...rr('', undefined), 'web/vite.config.ts': "export default { base: '/loja/' };", 'admin/vite.config.ts': "export default { base: '/admin/' };" }), '', 'dois apps com começos diferentes: o trama não adivinha');
+  const vue = (historia, mais = {}) => ({ 'package.json': deps({ vue: '3', 'vue-router': '4' }), 'src/router.ts': `import { createRouter, createWebHistory } from 'vue-router';\nimport A from './A.vue';\nexport default createRouter({ history: createWebHistory(${historia}), routes: [{ path: '/clientes', component: A }] });`, 'src/A.vue': '<template><h1>A</h1></template>', ...mais });
+  igual(c(vue("'/app/'")), ['/app', '/clientes'], 'Vue Router: createWebHistory com o começo');
+  igual(so(vue('')), '', 'Vue Router: sem começo');
+  igual(so(vue('import.meta.env.BASE_URL', { 'vite.config.ts': "export default { base: '/loja/' };" })), '/loja', 'Vue Router que segue o Vite');
+  igual(so(vue('process.env.BASE_URL', { 'vue.config.js': "module.exports = { publicPath: '/app/', devServer: { port: 8080 } };" })), '/app', 'Vue CLI: publicPath');
+  igual(so(vue('', { 'vue.config.js': "module.exports = { configureWebpack: { output: { publicPath: '/cdn/' } } };" })), '', 'Vue CLI: publicPath de dentro do webpack não é o do projeto');
+  const next = (cfg) => ({ 'package.json': deps({ next: '15', react: '19' }), 'app/clientes/page.tsx': 'export default function C() { return <h1>C</h1>; }', ...cfg });
+  igual(c(next({ 'next.config.mjs': "/** @type {import('next').NextConfig} */\nconst nextConfig = { basePath: '/docs', images: { path: '/img' } };\nexport default nextConfig;" })), ['/docs', '/clientes'], 'Next: basePath');
+  igual(so(next({ 'next.config.js': "const withX = require('x');\nmodule.exports = withX({ reactStrictMode: true, basePath: \"/docs\" });" })), '/docs', 'Next: basePath dentro de um embrulho');
+  igual(so(next({ 'next.config.ts': 'export default { basePath: process.env.BASE_PATH };' })), '', 'Next: basePath de variável');
+  igual(so(next({})), '', 'Next: sem configuração, sem começo');
+  const sk = (cfg) => ({ 'package.json': deps({ '@sveltejs/kit': '2', svelte: '5' }), 'src/routes/clientes/+page.svelte': '<h1>C</h1>', 'svelte.config.js': cfg });
+  igual(c(sk("export default { kit: { paths: { base: '/app' } } };")), ['/app', '/clientes'], 'SvelteKit: paths.base');
+  igual(so(sk("export default { kit: { alias: { base: '/src/base' } } };")), '', 'SvelteKit: outra chave chamada base não conta');
+  const nuxt = (cfg) => ({ 'package.json': deps({ nuxt: '3', vue: '3' }), 'pages/clientes.vue': '<template><h1>C</h1></template>', 'nuxt.config.ts': cfg });
+  igual(c(nuxt("export default defineNuxtConfig({ app: { baseURL: '/painel/' } });")), ['/painel', '/clientes'], 'Nuxt: app.baseURL');
+  igual(so(nuxt("export default defineNuxtConfig({ runtimeConfig: { public: { baseURL: '/api' } } });")), '', 'Nuxt: baseURL de outra coisa não conta');
+  igual(so(nuxt("export default { router: { base: '/velho/' } };")), '/velho', 'Nuxt 2: router.base');
+  igual(so({ 'package.json': deps({ react: '19', '@tanstack/react-router': '1' }), 'src/main.tsx': "import { createRouter, createRootRoute, createRoute } from '@tanstack/react-router';\nimport A from './A';\nconst raiz = createRootRoute();\nconst a = createRoute({ getParentRoute: () => raiz, path: '/clientes', component: A });\nexport const router = createRouter({ routeTree: raiz.addChildren([a]), basepath: '/app' });", ...PAG }), '/app', 'TanStack Router: basepath');
+  igual(so({ 'package.json': deps({ react: '19', '@react-router/dev': '7', 'react-router': '7' }), 'react-router.config.ts': "import type { Config } from '@react-router/dev/config';\nexport default { basename: '/app', ssr: true } satisfies Config;", 'app/routes.ts': "import { index } from '@react-router/dev/routes';\nexport default [index('./home.tsx')];", 'app/home.tsx': 'export default function H() { return <h1>H</h1>; }' }), '/app', 'React Router (modo framework): basename na configuração');
+  igual(so(rr('', "base: '/a/../b/',")), '', 'um começo com ponto-ponto não vale');
+  igual(Object.keys(le(rr('', undefined)).s).includes('comeco'), false, 'sem começo, a leitura não ganha campo novo');
+}
 igual(T.enderecoDaTela('http://localhost:3000/', '/perfil/:nome?'), 'http://localhost:3000/perfil', 'o pedaço com interrogação pode faltar');
 igual(T.enderecoDaTela('nada', '/clientes'), '', 'sem endereço do projeto, nada');
 igual(T.enderecoDaTela('http://localhost:3000/', '/x/:id', { id: '../../etc' }), 'http://localhost:3000/x/..%2F..%2Fetc', 'o exemplo não sai do lugar dele');
@@ -235,6 +298,75 @@ igual(T.rotaDe('isto não é endereço'), '', 'o que não é endereço não tem 
   // muitas páginas: fica um teto, com as mais perto da raiz
   const muitas = analisar(new Map(Object.entries(Object.fromEntries([['index.html', pag('Início', '')], ...Array.from({ length: 700 }, (_, i) => [`docs/v${i % 7}/pagina-${i}.html`, pag(`Página ${i}`, '')])]))));
   certo(muitas.pecas.filter((x) => x.tipo === 'tela').length <= 300 && muitas.pecas.some((x) => x.id === 'tela:/'), 'um site com centenas de páginas tem um teto, e a entrada fica', muitas.pecas.length);
+}
+
+/* ---------- React Router e Vue Router: a rota-mãe com tela própria também é um cartão ---------- */
+{
+  const comp = (n) => `export default function ${n}() { return <h1>${n}</h1>; }`, IMP = ['Clientes', 'Cliente', 'Layout', 'Home', 'Sobre'].map((n) => `import ${n} from './${n}';`).join('\n');
+  const base = { 'package.json': JSON.stringify({ dependencies: { react: '19', 'react-router-dom': '7' } }), 'src/Clientes.tsx': "import { Outlet, Link } from 'react-router-dom';\nexport default function Clientes() { return <div><Link to=\"/clientes/7\">Sete</Link><Outlet /></div>; }", ...Object.fromEntries(['Cliente', 'Layout', 'Home', 'Sobre'].map((n) => [`src/${n}.tsx`, comp(n)])) };
+  const lista = (ix) => T.telasDe(ix, 99).telas.map((t) => `${t.rota} ${t.arquivo}`).sort();
+  const jsx = (rotas) => le({ ...base, 'src/main.tsx': `import { Routes, Route, Navigate } from 'react-router-dom';\n${IMP}\nexport const App = () => <Routes>${rotas}</Routes>;` });
+  const mae = jsx('<Route path="clientes" element={<Clientes />}><Route path=":id" element={<Cliente />} /></Route>'), tm = T.telasDe(mae, 99).telas;
+  igual(lista(mae), ['/clientes src/Clientes.tsx', '/clientes/:id src/Cliente.tsx'], 'a rota-mãe com elemento e filhas é uma tela: a lista aparece em /clientes');
+  igual([tm.find((t) => t.rota === '/clientes')?.leva.map((x) => x.para), tm.find((t) => t.rota === '/clientes/:id')?.noMenu, T.exemplosDe(mae, tm.find((t) => t.rota === '/clientes/:id') ?? { id: '', rota: '/', pedacos: [] })], [['tela:/clientes/:id'], false, { id: '7' }], 'a lista leva ao detalhe com um fio, o detalhe não ganha o selo de menu, e o exemplo vem do link da lista');
+  igual(lista(jsx('<Route path="/" element={<Layout />}><Route index element={<Home />} /><Route path="sobre" element={<Sobre />} /></Route>')), ['/ src/Home.tsx', '/sobre src/Sobre.tsx'], 'com uma filha index, a tela daquele endereço é a filha, e a mãe só fica em volta');
+  igual(lista(jsx('<Route element={<Layout />}><Route path="/sobre" element={<Sobre />} /></Route>')), ['/sobre src/Sobre.tsx'], 'a moldura sem endereço não é tela');
+  igual(lista(jsx('<Route path="/" element={<Layout />}><Route path="sobre" element={<Sobre />} /></Route>')), ['/ src/Layout.tsx', '/sobre src/Sobre.tsx'], 'sem filha index, o endereço da mãe abre a própria mãe');
+  igual(lista(jsx('<Route path="/" element={<Layout />}><Route element={<Clientes />}><Route index element={<Home />} /></Route><Route path="sobre" element={<Sobre />} /></Route>')), ['/ src/Home.tsx', '/sobre src/Sobre.tsx'], 'a filha index pode estar dentro de uma moldura sem endereço');
+  igual(lista(jsx('<Route path="/" element={<Layout />}><Route index element={<Navigate to="/sobre" />} /><Route path="sobre" element={<Sobre />} /></Route>')), ['/sobre src/Sobre.tsx'], 'quando o endereço da mãe só manda para outro, ele não vira tela');
+  const obj = (rotas) => le({ ...base, 'src/main.tsx': `import { createBrowserRouter } from 'react-router-dom';\n${IMP}\nexport const router = createBrowserRouter(${rotas});` });
+  igual(lista(obj("[{ path: '/clientes', element: <Clientes />, children: [{ path: ':id', element: <Cliente /> }] }]")), ['/clientes src/Clientes.tsx', '/clientes/:id src/Cliente.tsx'], 'rotas em objeto: a mãe com elemento e filhas é tela');
+  igual(lista(obj("[{ path: '/', element: <Layout />, children: [{ index: true, element: <Home /> }, { path: 'clientes', element: <Clientes /> }] }]")), ['/ src/Home.tsx', '/clientes src/Clientes.tsx'], 'rotas em objeto: com index, a mãe só fica em volta');
+  // a mãe que só deixa passar (um guarda, um provedor) não mostra nada de seu: o endereço dela não é tela
+  const guarda = (corpo) => le({ ...base, 'src/Guarda.tsx': `import { Outlet, Navigate } from 'react-router-dom';\nexport default function Guarda() { ${corpo} }`, 'src/main.tsx': `import { Routes, Route } from 'react-router-dom';\n${IMP}\nimport Guarda from './Guarda';\nexport const App = () => <Routes><Route path="/admin" element={<Guarda />}><Route path="clientes" element={<Clientes />} /></Route></Routes>;` });
+  igual(lista(guarda("const u = useAuth(); if (!u) return <Navigate to=\"/entrar\" replace />; return <Outlet />;")), ['/admin/clientes src/Clientes.tsx'], 'o guarda que só deixa passar ou desvia não vira tela');
+  igual(lista(guarda('return <TemaProvider><Suspense fallback={null}><Outlet /></Suspense></TemaProvider>;')), ['/admin/clientes src/Clientes.tsx'], 'nem o provedor em volta das filhas');
+  igual(lista(guarda('return useOutlet();')), ['/admin/clientes src/Clientes.tsx'], 'nem o que devolve as filhas sem escrever nenhuma marca');
+  igual(lista(guarda('return <main><h1>Administração</h1><Outlet /></main>;')), ['/admin src/Guarda.tsx', '/admin/clientes src/Clientes.tsx'], 'com alguma coisa de seu na tela, é tela');
+  igual(lista(jsx('<Route path="clientes" element={<Clientes />}><Route path=":id" element={<Cliente />} /><Route path="*" element={<Sobre />} /></Route>')), ['/clientes src/Clientes.tsx', '/clientes/:id src/Cliente.tsx'], 'a filha que pega qualquer endereço não fica com o endereço da mãe');
+  igual(lista(jsx('<Route path="/clientes" element={<Clientes />}><Route path=":id" element={<Cliente />} /></Route><Route path="/clientes" element={<Sobre />} />')), ['/clientes src/Clientes.tsx', '/clientes/:id src/Cliente.tsx'], 'dois donos para o mesmo endereço: vale o primeiro');
+  const vueSo = (rotas, casca) => le({ 'package.json': JSON.stringify({ dependencies: { vue: '3', 'vue-router': '4' } }), 'src/router.ts': `import { createRouter, createWebHistory } from 'vue-router';\nimport Casca from './Casca.vue';\nimport Lista from './Lista.vue';\nexport default createRouter({ history: createWebHistory(), routes: ${rotas} });`, 'src/Casca.vue': casca, 'src/Lista.vue': '<template><h1>Lista</h1></template>' });
+  igual(lista(vueSo("[{ path: '/painel', component: Casca, children: [{ path: 'lista', component: Lista }] }]", '<template>\n  <!-- <h1>antigo</h1> -->\n  <router-view />\n</template>')), ['/painel/lista src/Lista.vue'], 'Vue Router: a casca que só tem o lugar das filhas não é tela');
+  igual(lista(vueSo("[{ path: '/painel', component: Casca, children: [{ path: 'lista', component: Lista }] }]", '<template><nav><router-link to="/painel/lista">Lista</router-link></nav><router-view /></template>')), ['/painel src/Casca.vue', '/painel/lista src/Lista.vue'], 'Vue Router: a casca com menu próprio é a tela do endereço dela');
+  igual(lista(vueSo("[{ path: '/painel', component: Casca, redirect: '/painel/lista', children: [{ path: 'lista', component: Lista }] }]", '<template><nav>menu</nav><router-view /></template>')), ['/painel/lista src/Lista.vue'], 'Vue Router: a mãe que desvia para uma filha não é tela');
+  const vue = le({ 'package.json': JSON.stringify({ dependencies: { vue: '3', 'vue-router': '4' } }), 'src/router.ts': "import { createRouter, createWebHistory } from 'vue-router';\nimport Clientes from './Clientes.vue';\nimport Cliente from './Cliente.vue';\nimport Casca from './Casca.vue';\nimport Inicio from './Inicio.vue';\nexport default createRouter({ history: createWebHistory(), routes: [{ path: '/clientes', component: Clientes, children: [{ path: ':id', component: Cliente }] }, { path: '/', component: Casca, children: [{ path: '', component: Inicio }] }] });", ...Object.fromEntries(['Clientes', 'Cliente', 'Casca', 'Inicio'].map((n) => [`src/${n}.vue`, `<template><h1>${n}</h1></template>`])) });
+  igual(lista(vue), ['/ src/Inicio.vue', '/clientes src/Clientes.vue', '/clientes/:id src/Cliente.vue'], 'Vue Router: a mãe com componente e filhas é tela; com uma filha de caminho vazio, a tela é a filha');
+}
+
+/* ---------- o site dentro de uma pasta (public/), e as páginas que uma ferramenta gerou ---------- */
+{
+  const pag = (titulo, corpo = '', cabeca = '') => `<!doctype html>\n<html>\n<head><title>${titulo}</title>${cabeca}</head>\n<body>\n${corpo}\n</body>\n</html>`;
+  const telas = (o) => T.telasDe(P.indice(analisar(new Map(Object.entries(o)))), 999).telas, rotas = (o) => telas(o).map((t) => t.rota).sort();
+  const SITE = { 'package.json': JSON.stringify({ name: 'site', scripts: { start: 'serve public' } }), 'public/index.html': pag('Início', '<a href="/contato.html">Contato</a> <a href="blog/">Blog</a>'), 'public/contato.html': pag('Contato', '<a href="/">Voltar</a>'), 'public/blog/index.html': pag('Blog', '<a href="../contato.html">Contato</a>') };
+  const t = telas(SITE), de = (r) => t.find((x) => x.rota === r);
+  igual(t.map((x) => x.rota).sort(), ['/', '/blog/', '/contato.html'], 'o site que mora em public/ tem os endereços sem o nome da pasta');
+  igual([de('/')?.arquivo, de('/contato.html')?.arquivo, de('/blog/')?.arquivo], ['public/index.html', 'public/contato.html', 'public/blog/index.html'], 'e cada tela continua apontando para o arquivo de verdade');
+  igual([de('/')?.leva.map((x) => x.para).sort(), de('/contato.html')?.leva.map((x) => x.para), de('/blog/')?.leva.map((x) => x.para)], [['tela:/blog/', 'tela:/contato.html'], ['tela:/'], ['tela:/contato.html']], 'os links que começam na raiz do site acham a página');
+  igual(T.enderecoDaTela('http://localhost:3000', de('/contato.html')?.rota ?? '/nao-achou'), 'http://localhost:3000/contato.html', 'o retrato é tirado no endereço em que o site serve a página');
+  igual(rotas({ ...SITE, 'docs/index.html': pag('Manual'), 'docs/api.html': pag('API') }), ['/', '/blog/', '/contato.html'], 'com o site em public/, as páginas de outra pasta não são do site');
+  igual(rotas({ 'index.html': pag('Início'), 'public/extra.html': pag('Extra') }), ['/', '/public/extra.html'], 'com página na raiz do projeto, a raiz do site é a do projeto');
+  igual(rotas({ 'a/index.html': pag('A'), 'b/index.html': pag('B') }), ['/a/', '/b/'], 'pasta de nome qualquer não é tomada por raiz do site');
+  igual(rotas({ 'verificacao-do-buscador.html': pag('ok'), 'public/index.html': pag('Início'), 'public/sobre.html': pag('Sobre') }), ['/', '/sobre.html'], 'uma página solta na raiz do projeto, sem index.html, não tira o site de public/');
+  igual(rotas({ 'sobre.html': pag('Sobre'), 'contato.html': pag('Contato') }), ['/contato.html', '/sobre.html'], 'sem index.html em lugar nenhum, a raiz do site é a do projeto');
+  igual(rotas({ 'WWW/index.html': pag('Início'), 'WWW/sobre.html': pag('Sobre') }), ['/', '/sobre.html'], 'www, static, site e as outras pastas conhecidas valem, com maiúscula ou não');
+  igual(rotas({ 'docs/index.html': pag('Início'), 'static/index.html': pag('Outro') }), ['/'], 'entre duas pastas conhecidas, vale a mais comum, e a outra fica de fora');
+  // Vite sem framework: o index.html fica na raiz do projeto, e o que está em public/ é servido na raiz do site
+  const VITE = { 'package.json': JSON.stringify({ name: 'site', devDependencies: { vite: '6' } }), 'index.html': pag('Início', '<a href="/sobre.html">Sobre</a> <a href="contato/">Contato</a>'), 'public/sobre.html': pag('Sobre', '<a href="/">Voltar</a>'), 'contato/index.html': pag('Contato') };
+  const tv = telas(VITE);
+  igual([tv.map((x) => `${x.rota} ${x.arquivo}`).sort(), tv.find((x) => x.rota === '/')?.leva.map((x) => x.para).sort(), tv.find((x) => x.rota === '/sobre.html')?.leva.map((x) => x.para)], [['/ index.html', '/contato/ contato/index.html', '/sobre.html public/sobre.html'], ['tela:/contato/', 'tela:/sobre.html'], ['tela:/']], 'num site Vite, a página de public/ tem o endereço sem o nome da pasta, e os links acham ela');
+  igual(rotas({ ...VITE, 'package.json': JSON.stringify({ name: 'site' }), 'vite.config.js': 'export default {};' }), ['/', '/contato/', '/sobre.html'], 'vale também quando o Vite só aparece pela configuração dele');
+  igual(rotas({ ...VITE, 'sobre.html': pag('Sobre da raiz') }), ['/', '/contato/', '/sobre.html'], 'duas páginas no mesmo endereço: fica uma só');
+  // as páginas que uma ferramenta escreveu: relatório de cobertura, manual da API, vitrine de peças
+  const GERADAS = {
+    'htmlcov/index.html': pag('Coverage report'), 'storybook-static/index.html': pag('Storybook'), '_site/index.html': pag('Jekyll'), 'playwright-report/index.html': pag('Playwright'),
+    'apidocs/index.html': pag('API'), 'coverage/lcov-report/index.html': pag('lcov'), 'tmp/rascunho.html': pag('Rascunho'),
+    'docs/index.html': pag('Minha lib', '', '<meta name="generator" content="TypeDoc 0.27">'), 'docs/modules.html': pag('Módulos', '', '<meta name="generator" content="TypeDoc 0.27">'),
+    'manual/index.html': pag('Bem-vindo', '', '<meta name="generator" content="Sphinx 7.2">'), 'manual/api.html': `<!-- Generated by javadoc -->\n${pag('API')}`,
+    'ref/index.html': pag('JSDoc: Home'), 'cobertura/index.html': pag('Tudo', '<table class="coverage-summary"></table>'),
+  };
+  igual(rotas({ 'package.json': JSON.stringify({ name: 'api', dependencies: { express: '4' } }), 'server.js': "const app = require('express')();\napp.get('/api/x', (q, r) => r.json({}));", ...GERADAS }), [], 'num projeto só de servidor, relatório, manual gerado e vitrine de peças não viram telas');
+  igual(rotas({ 'index.html': pag('Início', '<a href="sobre.html">Sobre</a>'), 'sobre.html': pag('Sobre'), ...GERADAS }), ['/', '/sobre.html'], 'e num site, as telas são só as páginas do site');
+  igual(rotas({ 'docs/index.html': pag('Padaria'), 'docs/cardapio.html': pag('Cardápio') }), ['/', '/cardapio.html'], 'um site escrito à mão em docs/ continua valendo');
 }
 
 /* ---------- do disco: o leitor de verdade abre as páginas da pasta, e não se afoga num site gerado ---------- */
@@ -523,6 +655,20 @@ igual(T.rotaDe('isto não é endereço'), '', 'o que não é endereço não tem 
   igual(p?.em, 40_000 + T.INTERVALO * 2, 'o projeto não respondeu uma vez: a câmera tenta de novo, com mais calma');
   igual(T.rodadaDevida({ ...base, valeu: '', falhas: 2, ultima: 40_000 })?.em, 40_000 + T.INTERVALO * 4, 'duas vezes: espera o dobro');
   igual(T.rodadaDevida({ ...base, valeu: '', falhas: T.MAX_FALHAS, ultima: 40_000 }), null, 'três vezes seguidas: para de tentar sozinha, até a pessoa pedir ou o projeto voltar');
+}
+
+/* ---------- o que a vista guarda por projeto tem teto: os projetos mais antigos saem ---------- */
+{
+  const loja = new Map(); globalThis.localStorage = { getItem: (k) => loja.get(k) ?? null, setItem: (k, v) => { loja.set(k, String(v)); }, removeItem: (k) => { loja.delete(k); } };
+  const G = await import('../src/components/telas/guardado.ts');
+  for (let i = 0; i < G.MAX_PROJETOS + 30; i++) G.guardar(G.ENDERECO, `/projetos/p${i}`, `http://localhost:${3000 + i}`);
+  const chaves = () => Object.keys(G.ler(G.ENDERECO));
+  igual([chaves().length, chaves()[0], G.enderecoGuardado(`/projetos/p${G.MAX_PROJETOS + 29}`), G.enderecoGuardado('/projetos/p0')], [G.MAX_PROJETOS, '/projetos/p30', `http://localhost:${3000 + G.MAX_PROJETOS + 29}`, ''], 'passou do teto de projetos: os que foram guardados há mais tempo saem, e os novos ficam');
+  G.guardar(G.ENDERECO, '/projetos/p30', 'http://localhost:9999'); G.guardar(G.ENDERECO, '/projetos/novo', 'http://localhost:1');
+  igual([G.enderecoGuardado('/projetos/p30'), G.enderecoGuardado('/projetos/p31'), chaves().length], ['http://localhost:9999', '', G.MAX_PROJETOS], 'o projeto mexido agora volta para o fim da fila: quem sai é o seguinte');
+  G.guardar(G.ENDERECO, '/projetos/novo', undefined);
+  igual([G.enderecoGuardado('/projetos/novo'), chaves().length], ['', G.MAX_PROJETOS - 1], 'e apagar um continua apagando só ele');
+  delete globalThis.localStorage;
 }
 
 console.log(erros.length ? `${erros.join('\n')}\ntelas-projeto: ${erros.length} de ${n} falharam` : `telas-projeto: ${n} conferências, tudo certo`);

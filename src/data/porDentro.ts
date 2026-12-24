@@ -20,7 +20,7 @@ export type Fio = { de: string; para: string; tipo: TipoFio; provas: Prova[]; ga
 export type Lacuna = Prova & { tipo: 'endereco' | 'sem-destino' | 'tabela'; endereco?: string; metodo?: boolean; base?: boolean; tela?: boolean; /** Quem faz a chamada sem destino, e em que momento. */ quem?: { id: string; gatilhos?: Gatilho[] }[] };
 /** Uma chamada que perdeu o destino desde a comparação, ou que nasceu sem ele. */
 export type SemDestino = { de: string; /** A peça que saiu. Sem ela, o endereço nunca existiu neste projeto. */ para?: string; /** Esta tela não fazia esta chamada antes. */ nova?: boolean; endereco: string; tela?: boolean; prova: Prova; gatilhos?: Gatilho[] };
-export type Sistema = { modo: 'sistema' | 'pastas'; pecas: Peca[]; fios: Fio[]; lacunas: Lacuna[] };
+export type Sistema = { modo: 'sistema' | 'pastas'; pecas: Peca[]; fios: Fio[]; lacunas: Lacuna[]; /** O começo do endereço das telas, num projeto servido em /loja/ (electron/sistema/comeco.cjs). Falta quando é na raiz. */ comeco?: string };
 export type Commit = { sha: string; quando: number; titulo: string };
 export type Mudou = {
   desde: string; arquivos: number; antigas: Peca[]; fios: { entrou: Fio[]; saiu: Fio[] }; semDestino: SemDestino[];

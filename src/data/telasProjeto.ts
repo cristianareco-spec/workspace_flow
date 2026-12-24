@@ -49,10 +49,22 @@ export function moldesDe(rota: string): { nome: string; opcional: boolean }[] {
   for (const p of partesDe(rota)) { const x = pedaco(p); if (x) m.set(x.nome, (m.get(x.nome) ?? true) && x.opcional); }
   return [...m].map(([nome, opcional]) => ({ nome, opcional }));
 }
-/** O caminho de um endereço, sem o que vem depois de `?` e `#`. Vazio quando não é um endereço. */
-export function rotaDe(url: string): string { try { return new URL(url).pathname; } catch { return ''; } }
 /** Um ponto sozinho, ou dois: num endereço, quer dizer "esta pasta" e "a pasta de cima". */
 const sobe = (s: string) => s === '.' || s === '..';
+/**
+ * O começo do endereço de todas as telas, num projeto servido em `/loja/`. Vem da leitura do projeto (o leitor acha no
+ * roteador e na configuração), nunca de um endereço digitado ou impresso no terminal. Vazio quando o projeto é servido
+ * na raiz. Só pastas com letras, números, ponto, traço e til: qualquer outra coisa não vale.
+ */
+export function comecoDe(s?: { comeco?: unknown } | null): string {
+  const c = typeof s?.comeco === 'string' ? s.comeco.trim().replace(/\/+$/, '') : '';
+  return c.length <= 80 && /^(?:\/[\w.~-]+)+$/.test(c) && !c.split('/').some(sobe) ? c : '';
+}
+/** O caminho de um endereço, sem o que vem depois de `?` e `#`, e sem o começo do projeto (`/loja/clientes` → `/clientes`). Vazio quando não é um endereço. */
+export function rotaDe(url: string, comeco = ''): string {
+  let p = ''; try { p = new URL(url).pathname; } catch { return ''; }
+  return comeco && (p === comeco || p.startsWith(`${comeco}/`)) ? p.slice(comeco.length) || '/' : p;
+}
 /** O valor inteiro é só ponto? */
 export const soPonto = (v: string): boolean => sobe(v.trim());
 /** Este valor serve de exemplo no cartão da tela? Um ponto sozinho (ou dois), mesmo entre barras, mudaria de pasta, e não serve. */
@@ -60,10 +72,11 @@ export const exemploServe = (v: string): boolean => !v.split('/').some((p) => so
 /**
  * O endereço de uma tela no projeto que está no ar. Vazio quando falta o exemplo de um pedaço que muda, ou quando não há
  * endereço do projeto. O exemplo entra como texto: a barra dele não muda de pasta, e um exemplo que é só ponto (`.` ou `..`,
- * que o endereço leria como "a pasta de cima") não vale.
+ * que o endereço leria como "a pasta de cima") não vale. `comeco`: o começo do endereço do projeto (`comecoDe`), quando há.
  */
-export function enderecoDaTela(base: string, rota: string, exemplos: Record<string, string> = {}): string {
+export function enderecoDaTela(base: string, rota: string, exemplos: Record<string, string> = {}, comeco = ''): string {
   let origem = ''; try { origem = new URL(base).origin; } catch { return ''; }
+  origem += comecoDe({ comeco });
   const partes: string[] = [];
   for (const p of partesDe(rota)) {
     const x = pedaco(p); if (!x) { partes.push(p); continue; }
@@ -75,7 +88,7 @@ export function enderecoDaTela(base: string, rota: string, exemplos: Record<stri
   return `${origem}/${partes.join('/')}${partes.length && rota.endsWith('/') ? '/' : ''}`;
 }
 /** O endereço de uma tela para abrir e fotografar. Vazio também quando ela não tem endereço próprio (`solta`). */
-export const enderecoDe = (base: string, t: Pick<TelaProj, 'rota' | 'solta'>, exemplos: Record<string, string> = {}): string => (t.solta ? '' : enderecoDaTela(base, t.rota, exemplos));
+export const enderecoDe = (base: string, t: Pick<TelaProj, 'rota' | 'solta'>, exemplos: Record<string, string> = {}, comeco = ''): string => (t.solta ? '' : enderecoDaTela(base, t.rota, exemplos, comeco));
 
 /** O endereço escrito num link serve de exemplo para o molde? Devolve o valor de cada pedaço que muda. */
 function casa(molde: string[], l: string[]): Record<string, string> | null {

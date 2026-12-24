@@ -44,10 +44,12 @@ const ASK = { media: 'usar o microfone e a câmera', notifications: 'mostrar not
 
 function setup({ getMain, openBrowser }) {
   const ses = (p = PARTITION) => session.fromPartition(p);
-  const remembered = new Map(); // origem+permissão → resposta da pessoa nesta execução
 
   // `casa`: a sessão das páginas do projeto. Só nela um endereço deste computador (http) também pode pedir, com a mesma pergunta.
   function harden(s, { casa = false } = {}) {
+    // origem+permissão → resposta da pessoa nesta execução. Cada sessão tem a lista dela: permitir um site no navegador
+    // não libera o mesmo endereço dentro das conversas nem numa página do projeto.
+    const remembered = new Map();
     s.setPermissionRequestHandler((wc, permission, callback, details) => {
       // a janela escondida que tira o retrato das telas (electron/retratos.cjs) não ganha nem pergunta nada
       if (calada(wc)) return callback(false);
