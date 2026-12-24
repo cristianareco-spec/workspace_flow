@@ -180,7 +180,11 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
       if (s.logQ.length > 8000) flushLog(key, s);
       send('term:data', key, d);
       // o comando do botão Rodar falhou (programa ausente, erro de instalação, servidor caiu): avisa o card
-      if (preset === 'rodar' && !s.failed && s.desde.includes(rodar.MARCA)) { s.failed = true; send('term:fail', key, true); }
+      if (preset === 'rodar' && !s.failed && s.desde.includes(rodar.MARCA)) {
+        s.failed = true; send('term:fail', key, true);
+        // falhou com a porta já atendendo: quem está nela é outro programa, e não o servidor deste terminal (0.43)
+        s.alheia = rodar.portaAberta(porta).catch(() => false);
+      }
       // depois da falha a pessoa rodou outro comando e o servidor subiu: o card deixa de dizer "falhou"
       else if (s.failed && rodar.SUBIU.test(d)) { s.failed = false; send('term:fail', key, false); }
       if (!typed) setTimeout(typeCmd, 250);
@@ -195,8 +199,10 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
       s.vigia = setInterval(async () => {
         if (!s.alive || ocupado) return;
         ocupado = true;
-        const up = await rodar.portaAberta(porta).catch(() => false);
+        const up = await rodar.portaAberta(porta).catch(() => false), alheia = up && s.failed && await s.alheia;
         ocupado = false;
+        if (!up) s.alheia = undefined; // a porta ficou livre: quem atender nela daqui em diante é deste terminal
+        if (alheia) return;
         if (up === !!s.up && s.up !== undefined) return;
         if (up) { s.up = true; if (s.failed) { s.failed = false; send('term:fail', key, false); } send('term:server', key, true); }
         else if (s.up) { s.up = false; send('term:server', key, false); }
@@ -216,7 +222,8 @@ function setup({ getMain, DATA, copia, mexeu = () => {}, trocando = () => false 
     if (!s || !s.alive) return 'parado';
     if (s.preset !== 'rodar' || !s.cmdLine) return 'nao';
     if (s.porta && await require('./rodar.cjs').portaAberta(s.porta).catch(() => false)) return 'rodando';
-    const parado = s.up === false || s.failed || Date.now() - s.started > 30_000;
+    // a porta está fechada (visto acima). Se ela já atendeu alguma vez, o servidor caiu, mesmo que o vigia ainda não tenha visto
+    const parado = s.up !== undefined || s.failed || Date.now() - s.started > 30_000;
     if (!parado) return 'subindo';
     if (s.failed) { s.failed = false; send('term:fail', safeId(id), false); }
     s.up = undefined; s.started = Date.now(); s.desde = '';

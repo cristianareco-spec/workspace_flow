@@ -141,10 +141,12 @@ export function useRodar(janela: string, root: string, de: string, ultimo: strin
       const cmd = r.cmd ?? await desktop.proj.run(root).catch(() => null), st = useAbertos.getState(); if (!cmd) { por({ fase: 'sem-comando' }); return; }
       DE_OUTRO.delete(root); let t = terminalDe(root);
       // o terminal do projeto já está com o servidor de pé (outra janela do trama rodou, ou a pessoa rodou ali à mão): é só
-      // olhar de novo. Fechar esse terminal derrubaria o projeto que está funcionando
-      if (t && !usar) { const s = await desktop.term.attach(t).catch(() => null) as ({ running?: boolean; failed?: boolean; server?: boolean } | null); if (s?.running && !s.failed && s.server === true) { await ver(); return; } }
+      // olhar de novo. Fechar esse terminal derrubaria o projeto que está funcionando. O terminal conta com atraso que o
+      // servidor caiu: com a porta fechada, não há o que olhar, e o projeto roda
+      const ocupada = !!cmd.porta && await responde(`http://localhost:${cmd.porta}/`);
+      if (t && !usar && (ocupada || !cmd.porta)) { const s = await desktop.term.attach(t).catch(() => null) as ({ running?: boolean; failed?: boolean; server?: boolean } | null); if (s?.running && !s.failed && s.server === true) { await ver(); return; } }
       // a porta é de outro programa: o terminal de antes não roda por cima dele. Um novo tenta do zero, e o projeto pode escolher outra porta
-      const ocupada = !!cmd.porta && await responde(`http://localhost:${cmd.porta}/`); if (t && ocupada) { void desktop.term.stop(t); st.fechar(t); t = ''; }
+      if (t && ocupada) { void desktop.term.stop(t); st.fechar(t); t = ''; }
       vez.current++; // uma olhada que ainda estava a caminho não desfaz o "subindo"
       livre.current = !ocupada; subiu.current = false; saida.current = ''; const feito = usar === 'npm' && cmd.alternativa ? { ...cmd, ...cmd.alternativa } : cmd;
       if (t) { st.mudarCard(t, { auto: true, ...(usar ? { usar } : {}) }); term.current = t; }
